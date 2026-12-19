@@ -51,7 +51,7 @@ G.Run = (() => {
     // ---- random cards with the rarity weights ----
     rollRarity(mode) {
       // elite path merchants: rare / epic / legendary / mythic odds roughly tripled
-      const w = mode === 'special' ? [0, 10, 42, 27, 18, 3] : RN.has('clover') ? [30, 27, 18, 13, 9, 3] : G.RARITIES.map((r) => r.weight);
+      const w = mode === 'special' ? [0, 10, 43.5, 27, 18, 1.5] : RN.has('clover') ? [30, 27, 19.5, 13, 9, 1.5] : G.RARITIES.map((r) => r.weight); // mythics halved everywhere, the difference goes to rares
       let x = rnd() * w.reduce((a, b) => a + b, 0);
       for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return G.RARITIES[i].id; }
       return 'common';

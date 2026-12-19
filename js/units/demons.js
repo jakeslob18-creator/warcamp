@@ -700,8 +700,8 @@
 
     // ---------------- depth / normal buffer ----------------
     const DEP = new Float32Array(N).fill(-1e9), NX = new Float32Array(N), NY = new Float32Array(N), NZ = new Float32Array(N);
-    const U = new Float32Array(N), V = new Float32Array(N), MAT = new Uint8Array(N), PART = new Uint8Array(N), DARK = new Float32Array(N);
-    // materials: 1 rock, 2 horn, 3 hoof/claw, 4 wing bone
+    const U = new Float32Array(N), V = new Float32Array(N), MAT = new Uint8Array(N), PART = new Uint8Array(N), DARK = new Float32Array(N), MC = new Uint8Array(N * 3);
+    // materials: 1 rock, 2 horn, 3 hoof/claw, 4 wing bone, 5 wing membrane (colour baked, stored in MC)
     let partN = 0;
     const put = (i, d, nx, ny, nz, u, v, mat, part, dark) => { if (d <= DEP[i]) return; DEP[i] = d; NX[i] = nx; NY[i] = ny; NZ[i] = nz; U[i] = u; V[i] = v; MAT[i] = mat; PART[i] = part; DARK[i] = dark; };
     // capsule from A to B (model coords) with radii ra -> rb, at depth z0 (model units, + = toward the viewer)
@@ -746,13 +746,13 @@
     const Hp = (x, y) => [HD[0] + x, HD[1] + y];
 
     // ---------------- 2D layer behind the body: wing membranes ----------------
-    const [cv, g] = A.canvas(PW, PH); g.imageSmoothingEnabled = false;
+    const [cv, g] = A.canvas(PW, PH); g.imageSmoothingEnabled = false; const gW = g;
     const wr = wing === 1 ? 0.32 : wing === 2 ? -0.5 : sw * 0.06;
     const wingGeo = (J, Wr0, F0, E0, rotK) => { const rot = wr * rotK, R2 = ([x, y]) => { const dx = x - J[0], dy = y - J[1]; return [J[0] + dx * Math.cos(rot) - dy * Math.sin(rot), J[1] + dx * Math.sin(rot) + dy * Math.cos(rot)]; };
       return { J, Wr: R2(Wr0), F: F0.map(R2), E: R2(E0) }; };
-    const farW = wingGeo(T0(-2, -108), T0(-18, -174), [T0(-48, -168), T0(-64, -146), T0(-58, -122)], T0(-14, -110), 0.85);
-    const nearW = wingGeo(T0(-12, -104), T0(-60, -170), [T0(-104, -150), T0(-118, -116), T0(-104, -84)], T0(-30, -82), 1);
-    const membrane = (w, base, lit) => {
+    const farW = wingGeo(T0(-2, -110), T0(-16, -176), [T0(-46, -170), T0(-62, -148), T0(-56, -124)], T0(-12, -110), 0.85);
+    const nearW = wingGeo(T0(-8, -108), T0(-56, -172), [T0(-100, -152), T0(-116, -118), T0(-102, -86)], T0(-22, -84), 1); // rooted on the near shoulder blade
+    const membrane = (w, base, lit, g = gW) => {
       const { J, Wr, F, E } = w, P2 = (p) => [p[0] * k, p[1] * k], edge = [J, Wr];
       F.forEach((t, i) => { edge.push(t); const n = F[i + 1] || E, mx = (t[0] + n[0]) / 2, my = (t[1] + n[1]) / 2; edge.push([mx + (Wr[0] - mx) * 0.26, my + (Wr[1] - my) * 0.26]); });
       edge.push(E);
@@ -767,12 +767,16 @@
       g.strokeStyle = 'rgba(255,96,24,0.55)'; g.lineWidth = Math.max(1, 0.7 * k);
       F.forEach((t) => { const a = lerp2(Wr, t, 0.2), b = lerp2(Wr, t, 0.85); g.beginPath(); g.moveTo(a[0] * k, a[1] * k); g.lineTo(b[0] * k, b[1] * k); g.stroke(); });
     };
-    membrane(farW, '#1c0807', '#4a120c');
-    membrane(nearW, '#2a0c09', '#7a2412');
+    membrane(farW, '#1c0807', '#4a120c', gW);
+    // the near wing sits OVER his back: its membrane is baked on its own canvas and written into the depth buffer
+    // in front of the torso (but behind the near arm), so it reads as attached at the shoulder blade
+    { const [nc, ng] = A.canvas(PW, PH); membrane(nearW, '#2a0c09', '#7a2412', ng);
+      const md = ng.getImageData(0, 0, PW, PH).data, zW = 21 * k;
+      for (let i = 0; i < N; i++) if (md[i * 4 + 3] > 110 && zW > DEP[i]) { DEP[i] = zW; MAT[i] = 5; PART[i] = 250; DARK[i] = 0; MC[i * 3] = md[i * 4]; MC[i * 3 + 1] = md[i * 4 + 1]; MC[i * 3 + 2] = md[i * 4 + 2]; } }
 
     // ---------------- volumes (back to front by depth) ----------------
     // wing bones: arm to the wrist, then the fingers; hooked thumb claw
-    for (const [w, z] of [[farW, -46], [nearW, -32]]) {
+    for (const [w, z] of [[farW, -46], [nearW, 22]]) {
       cap(w.J, w.Wr, 4.2, 3, z, 4, z < -40 ? 0.35 : 0.12); ell(w.Wr, 3.4, 3.4, 0, z + 1, 4, z < -40 ? 0.35 : 0.12);
       w.F.forEach((t) => cap(w.Wr, t, 2.1, 0.9, z - 1, 4, z < -40 ? 0.35 : 0.12));
       const ux = w.Wr[0] - w.J[0], uy = w.Wr[1] - w.J[1], ul = Math.hypot(ux, uy) || 1;
@@ -812,11 +816,11 @@
     horn(-4, -2, -2, 0.42, 11);                                                              // far horn, mostly hidden
     const hornPts = horn(-6, -1, 10, 0, 12.5);                                               // near horn
     // near arm in front: deltoid boulder, bicep, huge forearm, fist
-    cap(NS, NE, 7.4, 6.4, 18, 1); ell(lerp2(NS, NE, 0.45), 7.2, 6, Math.atan2(NE[1] - NS[1], NE[0] - NS[0]), 20, 1, 0, 6);
-    cap(NE, NH, 7.6, 5.6, 19, 1); ell(lerp2(NE, NH, 0.35), 7.6, 6.4, Math.atan2(NH[1] - NE[1], NH[0] - NE[0]), 21, 1, 0, 6);
-    ell(NS, 14, 12, -0.3, 22, 1, 0, 11);                                                     // shoulder boulder
-    ell(NH, 6.4, 6, 0, 22, 1);                                                               // fist
-    for (let i = 0; i < 3; i++) cap([NH[0] - 3.6 + i * 3.4, NH[1] - 4.4], [NH[0] - 2.6 + i * 3.4, NH[1] - 8.6], 1.3, 0.3, 24, 3); // knuckle claws
+    cap(NS, NE, 7.4, 6.4, 24, 1); ell(lerp2(NS, NE, 0.45), 7.2, 6, Math.atan2(NE[1] - NS[1], NE[0] - NS[0]), 26, 1, 0, 6);
+    cap(NE, NH, 7.6, 5.6, 25, 1); ell(lerp2(NE, NH, 0.35), 7.6, 6.4, Math.atan2(NH[1] - NE[1], NH[0] - NE[0]), 27, 1, 0, 6);
+    ell(NS, 14, 12, -0.3, 28, 1, 0, 11);                                                     // shoulder boulder
+    ell(NH, 6.4, 6, 0, 28, 1);                                                               // fist
+    for (let i = 0; i < 3; i++) cap([NH[0] - 3.6 + i * 3.4, NH[1] - 4.4], [NH[0] - 2.6 + i * 3.4, NH[1] - 8.6], 1.3, 0.3, 30, 3); // knuckle claws
 
     // ---------------- shade ----------------
     const RK = ['#050304', '#0c0708', '#150d0c', '#221411', '#331d17', '#4a2a1f', '#6c3f2b'].map(A.hex);
@@ -858,7 +862,8 @@
         const ring = (U[i] / k) % 3.2 < 0.9;
         let ri = Math.max(0, Math.min(5, Math.floor(b * 6) - (ring ? 1 : 0)));
         col = HN[ri]; if (ring && b > 0.62 && hash(x, y, 9) < 0.1) col = LAVA[1];     // a few embers caught in the ridges
-      } else if (m === 3) col = HF[Math.max(0, Math.min(3, Math.floor(b * 4)))];
+      } else if (m === 5) col = [MC[i * 3], MC[i * 3 + 1], MC[i * 3 + 2]];          // near wing membrane: baked colour
+      else if (m === 3) col = HF[Math.max(0, Math.min(3, Math.floor(b * 4)))];
       else col = BN[Math.max(0, Math.min(4, Math.floor(b * 5)))];
       const o = i * 4; D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 255;
     }
@@ -871,12 +876,20 @@
     // glowing details over the shading: white-hot slanted eyes with orange halos, a faint ember mouth line, the chest core
     const P2 = (p) => [Math.round(p[0] * k), Math.round(p[1] * k)];
     const dot = (p, c2, w = 1, h = 1) => { const [x, y] = P2(p); g.fillStyle = c2; g.fillRect(x, y, w, h); };
-    for (const [ex, ey, s2] of [[13, -2, 1], [5.5, -2.6, 0.7]]) {
-      const [x, y] = P2(Hp(ex, ey)), r = Math.max(1, Math.round(1.6 * s2 * k));
-      g.fillStyle = '#ff5a10'; g.fillRect(x - r - 1, y - 1, r * 2 + 2, 3);
-      g.fillStyle = '#ffd27a'; g.fillRect(x - r, y - 1, r * 2, 2);
-      g.fillStyle = '#ffffff'; g.fillRect(x - r + 1, y - 1, Math.max(1, r * 2 - 2), 1);
-    }
+    // slanted, evil eyes: thin burning slits angled down toward the bridge of the snout ("\ /"), a dark brow shadow
+    // pressed over each, white-hot cores fading to yellow and orange at the tips. The near eye is the bigger, left one.
+    const slit = (ex, ey, len, dir) => {                      // dir +1: slopes down to the right, -1: down to the left
+      const [x0, y0] = P2(Hp(ex, ey)), n = Math.max(3, Math.round(len * k));
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1), x = x0 + i - (n >> 1), y = y0 + Math.round((dir > 0 ? t : 1 - t) * n * 0.5) - (n >> 2);
+        const mid = Math.abs(t - 0.55) < 0.3;
+        g.fillStyle = '#0a0405'; g.fillRect(x, y - 1, 1, 1);                                   // brow shadow above
+        g.fillStyle = mid ? '#ffffff' : t < 0.12 || t > 0.9 ? '#ff5a10' : '#ffd27a'; g.fillRect(x, y, 1, 1);
+        if (mid) { g.fillStyle = len > 6 ? '#ffd27a' : '#ff7a1a'; g.fillRect(x, y + 1, 1, 1); if (len > 6) { g.fillStyle = '#ff5a10'; g.fillRect(x, y + 2, 1, 1); } } // glow bleeding below the slit
+      }
+    };
+    slit(5, -2.4, 8, 1);      // near eye
+    slit(13.5, -2.8, 5, -1);  // far eye, closer to the snout
     { const [x1, y1] = P2(Hp(9, 7.4)), [x2] = P2(Hp(17, 7)); g.fillStyle = '#a8300e'; g.fillRect(x1, y1, Math.max(1, x2 - x1), 1); }
     { const [x, y] = P2(core); g.fillStyle = '#ffb33a'; g.fillRect(x - 2, y - 1, 4, 3); g.fillStyle = '#fff2b8'; g.fillRect(x - 1, y, 2, 1); }
 
