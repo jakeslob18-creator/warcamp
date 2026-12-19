@@ -1,5 +1,5 @@
 // Offline support for the installed app. Bump VERSION whenever game files change.
-const VERSION = 'warcamp-v0.8';
+const VERSION = 'warcamp-v0.8.1';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/data.js', 'js/art.js', 'js/terrain.js', 'js/fx.js', 'js/battle.js', 'js/core.js', 'js/cards.js', 'js/emblem.js', 'js/skin.js', 'js/title.js', 'js/music.js', 'js/mapart.js', 'js/units/goblins.js', 'js/units/humans.js', 'js/units/dragons.js', 'js/units/beasts.js', 'js/units/giants.js', 'js/units/undead.js', 'js/units/demons.js', 'js/units/celestial.js', 'js/units/orcs.js', 'js/balance.js', 'js/run.js', 'js/ui.js', 'js/menu.js', 'js/sandbox.js', 'js/scenes.js'];
 
@@ -16,6 +16,9 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then((r) => { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)); return r; })
+  if (url.pathname.endsWith('/version.txt')) return; // always straight from the network
+  // revalidate with the server every time (GitHub Pages lets browsers cache files for 10 minutes otherwise)
+  const fresh = new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' });
+  e.respondWith(fetch(fresh).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)); } return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
