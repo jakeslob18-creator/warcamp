@@ -90,7 +90,7 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Bottom-right toggles: fullscreen, music, sound effects.
 
 ## Menus and screen
-- The game adapts to the device: the screen is 360 logical px tall on wide screens (width grows up to 900, so a 20:9 phone gets about 780) and 640 wide on squarer screens (height grows up to 480 on 4:3 tablets). Battlefields are generated at that size, the shop counters, map and menus stretch to use it, and only screens beyond those limits get a thin blurred margin.
+- The game adapts to the device: the screen is 360 logical px tall on wide screens (width grows up to 720 = 2:1; longer phones get slim blurred side margins) and 640 wide on squarer screens (height grows up to 480 on 4:3 tablets). Battlefields are generated at that size, the shop counters, map and menus stretch to use it, and only screens beyond those limits get a thin blurred margin.
 - Phones go fullscreen on the first tap in a browser tab (Settings → Auto fullscreen to turn off); the installed app is always fullscreen.
 - Title screen: New Run, Continue, Encyclopedia, Settings (and Install app when the browser offers it).
 - In a run, the menu plaque (top-right) pauses the game and opens: music and sound-effect volume sliders with mute buttons, fullscreen on/off, the Encyclopedia, and Main Menu (the run is kept; Continue resumes from the last map stop or shop).

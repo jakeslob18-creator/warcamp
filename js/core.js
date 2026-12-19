@@ -10,11 +10,11 @@ G.initScreen = (cv) => {
   const fit = (force) => {
     const dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight, key = vw + 'x' + vh + '@' + dpr;
     if (!force && key === last) return; last = key;
-    // Adaptive logical size: the screen is always 360 logical px tall on wide screens (the width grows, up to 900)
-    // and 640 wide on squarer screens (the height grows, up to 480). Scenes lay out against G.W / G.H, so phones,
+    // Adaptive logical size: the screen is always 360 logical px tall on wide screens (the width grows, up to 720 = 2:1)
+    // (up to 720) and 640 wide on squarer screens (the height grows, up to 480). Scenes lay out against G.W / G.H, so phones,
     // tablets and monitors all use their whole screen. Past those limits a small blurred margin fills the rest.
     const asp = vw / Math.max(1, vh);
-    if (asp >= 16 / 9) { G.W = Math.min(900, Math.round(360 * asp)); G.H = 360; }
+    if (asp >= 16 / 9) { G.W = Math.min(720, Math.round(360 * asp)); G.H = 360; } // up to 2:1; longer phones get slim side margins so the field keeps a comfortable length
     else { G.W = 640; G.H = Math.min(480, Math.round(640 / asp)); }
     G.FIELD_H = G.H - 88;
     const S = Math.min(vw / G.W, vh / G.H) * dpr;

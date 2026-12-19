@@ -96,7 +96,9 @@
     const TL = 23, SL = 22, kneeN = ik(hipN, [footN[0], footN[1] - 4], TL, SL, 1), kneeF = ik(hipF, [footF[0], footF[1] - 4], TL, SL, 1);
     // torso and head
     const cx = hun * 4 + lean, chestY = -67 + hun * 5 + bob + crouch;
-    const shN = [cx + 11 * b, chestY - 9 + hun * 2], shF = [cx - 14 * b, chestY - 8];
+    // side view: the near shoulder sits on the side of the ribcage (its arm hangs beside the body, not out of the chest);
+    // the far shoulder is just behind it, so the far arm is mostly hidden by the torso and only peeks out where it swings
+    const shN = [cx + 3 * b, chestY - 10 + hun * 2], shF = [cx - 6 * b, chestY - 9];
     const headR = spec.headR || 9.5, head = [cx + (spec.headX != null ? spec.headX : 11) * Math.min(1.25, b) + hun * 6 + lean * 0.3, chestY - 21 + hun * 9];
     // arms: hand targets per pose, elbows by IK
     const UL = 21 * aL, FL = 20 * aL, reach = UL + FL, fists = spec.weapon === 'fists', two = spec.twoHand;

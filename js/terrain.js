@@ -725,46 +725,161 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     styx:   { stone: '#3e3046', dark: '#22182a', light: '#5e4a66', roof: '#1a1020', banner: '#2a8a5a', gate: '#1a1018', spikes: 1, skulls: 1 },
     throne: { stone: '#4e1612', dark: '#2a0806', light: '#742a20', roof: '#140404', banner: '#ff4a10', gate: '#1a0604', spikes: 1, skulls: 1, lava: 1 },
   }[STYLE];
-  const X0 = 566, TOW = [[44, 17], [228 + DY, 17], [112 + DY / 2, 11], [162 + DY / 2, 11]], GY = DY / 2; // castle art is drawn at 566.. then placed at +DX
-  const castleImg = FORT ? cached(`k${STYLE}:${H}`, () => {
-    const K = CAS, [c, gg] = A.canvas(640 - X0, H), P = A.pen(gg), R2 = A.rng(77 + biomeIdx), X = (x) => x - X0;
-    P.r(X(612), 0, 28, H, A.shade(K.dark, -0.4));
-    for (let y = 4; y < H; y += 24 + R2() * 12) { P.r(X(616), y, 22, 13, K.roof); P.r(X(616), y, 22, 3, A.shade(K.roof, 0.25)); P.r(X(620), y + 8, 4, 5, '#120a08'); }
-    P.r(X(588), 0, 10, H, K.stone);
-    for (let y = 0; y < H; y += 4) { P.r(X(588), y, 10, 1, K.dark); P.r(X(588) + ((y / 4) % 2 ? 2 : 6), y, 1, 4, K.dark); }
-    P.r(X(598), 0, 14, H, K.light); for (let y = 0; y < H; y += 6) P.r(X(598), y, 14, 1, A.shade(K.light, -0.18));
-    P.r(X(609), 0, 3, H, K.stone);
-    for (let y = 0; y < H; y += 8) { P.r(X(594), y, 5, 5, K.light); P.r(X(594), y + 5, 5, 3, K.dark); }
-    const tower = (cy, r) => { P.e(X(600) - 4, cy + 4, r, r, K.dark); P.e(X(600), cy, r, r, K.stone);
-      for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; P.r(X(600) + Math.cos(a) * (r - 2) - 1.5, cy + Math.sin(a) * (r - 2) - 1.5, 3, 3, k % 2 ? K.light : K.dark); }
-      P.e(X(600), cy, r - 4, r - 4, K.roof); P.p([[X(600), cy], [X(600) + r - 4, cy], [X(600), cy + r - 4]], A.shade(K.roof, -0.28)); P.p([[X(600), cy], [X(600) - r + 4, cy], [X(600), cy - r + 4]], A.shade(K.roof, 0.18));
-      P.e(X(600), cy, 1.6, 1.6, A.shade(K.roof, 0.5)); if (K.snow) P.e(X(600) - 2, cy - 3, r * 0.5, r * 0.3, '#f4faff'); };
-    for (const [cy, r] of TOW) tower(cy, r);
-    P.r(X(589), 122 + GY, 22, 32, K.stone); P.r(X(592), 124 + GY, 18, 28, K.roof); P.r(X(592), 124 + GY, 18, 3, A.shade(K.roof, 0.25));
-    P.r(X(582), 126 + GY, 8, 24, '#0c0806'); P.e(X(586), 126 + GY, 4, 4, '#0c0806');
-    for (let x = X(582); x < X(590); x += 2) P.r(x, 128 + GY, 1, 22, K.gate);
-    for (let y = 130; y < 150; y += 4) P.r(X(582), y + GY, 8, 1, '#3a3a40');
-    P.r(X(567), 128 + GY, 16, 22, '#6a4a2e'); for (let x = X(567); x < X(583); x += 3) P.r(x, 128 + GY, 1, 22, '#4a321e');
-    for (const by of [66, 194 + DY]) { P.r(X(588), by, 7, 16, K.banner); P.p([[X(588), by + 16], [X(595), by + 16], [X(591.5), by + 21]], K.banner); P.r(X(590), by + 5, 3, 3, K.skulls ? '#e8dcc0' : '#ffd23a'); }
-    if (K.moss) for (let k = 0; k < 70; k++) P.px(X(588) + R2() * 10, R2() * H, R2() < 0.5 ? '#4a8a30' : '#3a6a26');
-    if (K.snow) { for (let y = 0; y < H; y += 8) P.r(X(594), y, 5, 2, '#f4faff'); P.r(X(598), 0, 2, H, '#eef6fc'); }
-    if (K.lava) for (let k = 0; k < 40; k++) P.px(X(588) + R2() * 10, R2() * H, R2() < 0.5 ? '#ff6a1a' : '#ffb040');
-    if (K.crystal) for (const [cy] of TOW) { P.p([[X(600), cy - 15], [X(602.5), cy - 4], [X(597.5), cy - 4]], '#d4f4ff'); P.p([[X(605), cy - 10], [X(606.5), cy - 3], [X(603.5), cy - 3]], '#a8dcf4'); }
-    if (K.spikes) for (let y = 4; y < H; y += 9) { if (y > 118 + GY && y < 158 + GY) continue; P.p([[X(588), y], [X(579), y + 2], [X(588), y + 4]], '#1a1416'); }
-    if (K.skulls) for (let y = 12; y < H; y += 32) { P.e(X(596.5), y, 2.2, 2, '#e8dcc0'); P.px(X(596), y, '#1a0808'); }
-    return A.finish(c, { seed: 91, noise: 0.1, grad: 0 });
-  }) : null;
-  function drawCastle(ctx, time) {
-    ctx.save(); ctx.translate(DX, 0);
-    const gr = ctx.createLinearGradient(552, 0, 588, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.32)'); ctx.fillStyle = gr; ctx.fillRect(552, 0, 36, H);
-    ctx.drawImage(castleImg, X0, 0);
-    for (const [cy, r] of TOW) { // pennants on the tower roofs
-      ctx.fillStyle = '#2a1a10'; ctx.fillRect(599, cy - 12, 1, 12);
-      for (let i = 0; i < 7; i++) { ctx.fillStyle = CAS.banner; ctx.fillRect(600 + i, (cy - 12 + Math.sin(time * 5 - i * 0.7 + cy) * 1.2) | 0, 1, 4 - (i >> 1)); }
+  // Side / three-quarter view, like our camp: the curtain wall is a column of upright wall sections receding up the
+  // field (each one hides the lower part of the one behind it), with round towers and a gatehouse standing in it.
+  // Every piece is a sprite that is y-sorted together with the units (see T.drawables).
+  const WX = 588 + DX, GY = DY / 2, WCX = WX + 12; // WX = the wall's front face (T.wallX); WCX = the wall's centre line
+  const CONE = { lush: 1, snow: 1, cobble: 1, ice: 1, styx: 1 }[STYLE] === 1;
+  const castle = [];
+  const csprite = (k, sd) => cached(`ks${STYLE}:${k}:${sd}`, () => castleSpr(k, sd));
+  // stone face with brick courses, lit from the top-left
+  function bricks(P, R2, x, y, w, h, base, o = {}) {
+    P.r(x, y, w, h, base);
+    for (let yy = y + 1, row = 0; yy < y + h - 1; yy += 4, row++) {
+      let xx = x + (row % 2 ? -3 : 0);
+      while (xx < x + w) { const bw = 5 + ((R2() * 4) | 0), x1 = Math.max(x, xx), x2 = Math.min(x + w, xx + bw);
+        if (x2 - x1 >= 1) P.r(x1, yy, x2 - x1, 3, A.shade(base, (R2() - 0.5) * 0.12 + (o.left ? 0.05 * (1 - (x1 - x) / w) : 0)));
+        if (xx + bw < x + w) P.r(xx + bw, yy, 1, 3, A.shade(base, -0.32));
+        xx += bw + 1; }
+      P.r(x, yy + 3, w, 1, A.shade(base, -0.3));
     }
-    if (CAS.torch || CAS.lava) { glow(ctx, 586, 124 + GY, 16, 0.3); glow(ctx, 586, 152 + GY, 16, 0.3); flame(ctx, 586, 124 + GY, 0.6, time, 1); flame(ctx, 586, 152 + GY, 0.6, time, 2); }
-    if (CAS.lava) { ctx.globalAlpha = 0.18 + Math.sin(time * 2) * 0.08; ctx.fillStyle = '#ff5a1a'; ctx.fillRect(586, 0, 2, H); ctx.globalAlpha = 1; }
-    ctx.restore();
+  }
+  function extras(P, R2, x, y, w, h, o = {}) { // biome dressing on a stone face
+    const K = CAS;
+    if (K.moss) for (let k = 0; k < w * h / 40; k++) { const px = x + R2() * w, py = y + h - Math.pow(R2(), 1.8) * h; P.px(px, py, R2() < 0.5 ? '#4a8a30' : '#3a6a26'); if (R2() < 0.3) P.px(px, py - 1, '#5aa03a'); }
+    if (K.lava) for (let k = 0; k < Math.max(1, w / 12); k++) { let px = x + 2 + R2() * (w - 4), py = y + h - 2; for (let s = 0; s < 4 + R2() * 6; s++) { P.px(px, py, R2() < 0.35 ? '#ffb040' : '#ff5a14'); px += (R2() - 0.5) * 2.4; py -= 1 + R2(); } }
+    if (K.snow && o.top != null) { P.r(x, o.top, w, 2, '#f4faff'); for (let k = 0; k < w / 4; k++) P.px(x + R2() * w, o.top + 2, '#e4f0f8'); }
+  }
+  function castleSpr(kind, sd) {
+    const K = CAS, R2 = A.rng(sd * 31 + biomeIdx * 7 + 5), fin = (c, o) => A.finish(c, Object.assign({ seed: sd + 3, noise: 0.05, grad: 0.1 }, o));
+    if (kind === 'wall') { // one thin slice of the curtain wall seen from the front: the field-side merlon (or crenel), the walkway, the inner parapet
+      const tall = sd % 2 === 0, [c, gg] = A.canvas(24, 36), P = A.pen(gg), walk = A.shade(K.stone, 0.1);
+      bricks(P, R2, 0, 10, 24, 26, A.shade(K.stone, -0.06), { left: true });
+      P.r(5, 4, 14, 6, walk); if (sd % 2) P.r(6, 9, 13, 1, A.shade(walk, -0.16)); if (sd % 3 === 0) P.r(6 + ((sd * 5) % 10), 4, 1, 5, A.shade(walk, -0.14)); // paving
+      P.r(5, 4, 1, 6, A.shade(K.dark, -0.1)); // shadow of the parapet on the walkway
+      if (tall) { P.r(0, 0, 5, 10, A.shade(K.stone, 0.04)); P.r(0, 0, 5, 2, K.light); P.r(4, 2, 1, 8, A.shade(K.stone, -0.25)); }
+      else { P.r(0, 5, 5, 5, A.shade(K.stone, 0.02)); P.r(0, 5, 5, 1, K.light); }
+      P.r(19, 6, 5, 4, A.shade(K.stone, -0.12)); P.r(19, 6, 5, 1, A.shade(K.light, -0.12));
+      extras(P, R2, 0, 10, 24, 26, {});
+      if (K.moss && sd % 3 === 2) { P.px(1, 9, '#4a8a30'); P.px(2, 9, '#5aa03a'); }
+      if (K.snow) { P.r(0, tall ? 0 : 5, 5, 2, '#f4faff'); P.r(5, 4, 14, 1, '#eef6fc'); P.r(19, 6, 5, 1, '#f4faff'); }
+      if (K.crystal && sd === 4) P.p([[1, tall ? 1 : 6], [2.5, tall ? -6 + 6 : 0], [4, tall ? 1 : 6]], '#d4f4ff');
+      if (K.lava && sd === 3) { P.px(10, 6, '#ff8a2a'); P.px(11, 7, '#ffb040'); }
+      if (K.skulls && sd === 1) { P.e(2.5, 7.5, 2.2, 2, '#e8dcc0'); P.px(1.6, 7.5, '#1a0808'); P.px(3.4, 7.5, '#1a0808'); }
+      return fin(c, { grad: 0.06 });
+    }
+    if (kind === 'tower' || kind === 'turret') { // round tower, front view: plinth, cylinder body, machicolations, crenels or a cone roof
+      const big = kind === 'tower', bw = big ? 30 : 18, bh = big ? 46 : 30, rh = CONE ? (big ? 28 : 18) : (big ? 9 : 7), w = bw + 10, h = bh + rh + 8;
+      const [c, gg] = A.canvas(w, h), P = A.pen(gg), x0 = 5, y0 = h - bh;
+      for (let x = 0; x < bw; x++) { const t = x / (bw - 1), f = 0.26 - t * 0.6 - (t < 0.08 ? 0.08 : 0); P.r(x0 + x, y0, 1, bh, A.shade(K.stone, f)); }
+      for (let y = y0 + 3, row = 0; y < h - 5; y += 5, row++) { // curved courses and joints
+        for (let x = 0; x < bw; x++) { const t = (x / (bw - 1)) * 2 - 1, cy = y + Math.round(Math.sqrt(Math.max(0, 1 - t * t)) * 1.5); P.px(x0 + x, cy, A.shade(K.stone, -0.3 - (t > 0 ? t * 0.25 : 0))); }
+        for (let a = -1.35 + (row % 2) * 0.22; a < 1.4; a += 0.42) { const jx = x0 + Math.round((Math.sin(a) + 1) / 2 * (bw - 1)), t = (jx - x0) / (bw - 1) * 2 - 1, cy = y + Math.round(Math.sqrt(Math.max(0, 1 - t * t)) * 1.5);
+          P.r(jx, cy + 1, 1, 4, A.shade(K.stone, -0.28 - (t > 0 ? t * 0.2 : 0))); }
+      }
+      // plinth (battered base)
+      P.p([[x0 - 3, h], [x0 + bw + 3, h], [x0 + bw + 1, h - 6], [x0 - 1, h - 6]], A.shade(K.stone, -0.18)); P.r(x0 - 1, h - 6, bw + 2, 1, A.shade(K.light, -0.15));
+      // machicolation band
+      P.r(x0 - 2, y0 - 5, bw + 4, 5, A.shade(K.stone, 0.06)); P.r(x0 - 2, y0 - 5, bw + 4, 1, K.light);
+      for (let x = x0 - 1; x < x0 + bw + 1; x += 4) P.r(x, y0 - 1, 2, 2, '#140c10');
+      if (CONE) { // conical roof with tile rows and a finial
+        const ry = y0 - 5, ax = x0 + bw / 2, top = ry - rh + 4;
+        P.p([[x0 - 4, ry], [x0 + bw + 4, ry], [ax, top]], K.roof);
+        P.p([[ax, top], [x0 + bw + 4, ry], [ax + 1, ry]], A.shade(K.roof, -0.3));
+        P.p([[ax, top], [x0 - 4, ry], [x0 + 2, ry]], A.shade(K.roof, 0.18));
+        for (let yy = top + 5; yy < ry; yy += 4) { const k = (yy - top) / (ry - top), hw = (bw / 2 + 4) * k; P.r(ax - hw, yy, hw * 2, 1, A.shade(K.roof, -0.38)); }
+        P.r(x0 - 4, ry, bw + 8, 2, A.shade(K.roof, -0.45));
+        P.r(ax - 0.5, top - 3, 1.5, 3, '#c8a040');
+        if (K.snow) { P.p([[ax, top], [ax - 5, top + 8], [ax + 4, top + 7]], '#f4faff'); P.r(x0 - 4, ry - 1, bw + 8, 1, '#eef6fc'); }
+        if (K.crystal) { P.p([[ax - 4, top + 9], [ax - 2, top + 1], [ax, top + 9]], '#d4f4ff'); }
+      } else { // open crenellated top: the far rim and the tower floor behind the front merlons
+        const ty = y0 - 5; P.e(x0 + bw / 2, ty - 1, bw / 2 + 2, 3, A.shade(K.dark, -0.35));
+        for (let x = x0 - 2; x < x0 + bw + 2; x += 6) { P.r(x, ty - rh + 2, 4, rh - 2, A.shade(K.stone, 0.1 - (x - x0) / bw * 0.4)); P.r(x, ty - rh + 2, 4, 1, K.light); }
+        if (K.snow) for (let x = x0 - 2; x < x0 + bw + 2; x += 6) P.r(x, ty - rh + 2, 4, 2, '#f4faff');
+      }
+      // window and arrow slits
+      if (big) { const wx = x0 + bw / 2 - 2, wy = y0 + 7; P.r(wx, wy + 2, 4, 6, '#140c10'); P.e(wx + 2, wy + 2, 2, 2, '#140c10'); P.r(wx + 1, wy + 4, 2, 4, '#5a3a20'); P.px(wx + 1, wy + 4, '#ffb040'); P.px(wx + 2, wy + 5, '#ff8a2a'); }
+      for (const t of big ? [0.22, 0.5, 0.78] : [0.5]) { const sx = x0 + Math.round(t * (bw - 1)); P.r(sx, y0 + (big ? 24 : 10), 1, 6, '#140c10'); }
+      extras(P, R2, x0, y0, bw, bh, {});
+      if (K.skulls && big) for (let k = 0; k < 3; k++) { const sx = x0 + 6 + k * 9, sy = h - 10; P.e(sx, sy, 2.4, 2.1, '#e8dcc0'); P.px(sx - 1, sy, '#1a0808'); P.px(sx + 1, sy, '#1a0808'); }
+      if (K.spikes) for (let y = y0 + 6; y < h - 8; y += 8) { P.p([[x0, y], [x0 - 5, y + 1], [x0, y + 2]], '#2a2228'); }
+      return fin(c, { noise: 0.06, grad: 0.12 });
+    }
+    if (kind === 'gate') { // gatehouse front: crenellated block, arched gate with a half-raised portcullis, banner above
+      const [c, gg] = A.canvas(40, 50), P = A.pen(gg);
+      bricks(P, R2, 0, 10, 40, 40, A.shade(K.stone, 0.04), { left: true });
+      for (let x = 0; x < 40; x += 7) { P.r(x, 3, 5, 7, A.shade(K.stone, 0.1)); P.r(x, 3, 5, 1, K.light); }
+      P.r(0, 10, 40, 1, K.light);
+      const ax = 20, top = 24; // arch
+      P.e(ax, top + 6, 10, 10, A.shade(K.light, -0.05)); P.r(ax - 10, top + 6, 20, 20, A.shade(K.light, -0.05)); // voussoirs
+      for (let k = 0; k < 9; k++) { const a = Math.PI + k / 8 * Math.PI; P.px(ax + Math.cos(a) * 9.5, top + 6 + Math.sin(a) * 9.5, A.shade(K.stone, -0.35)); }
+      P.e(ax, top + 6, 8, 8, '#0c0806'); P.r(ax - 8, top + 6, 16, 20, '#0c0806');
+      for (let x = ax - 7; x <= ax + 7; x += 3) P.r(x, top - 1, 1, 15, K.gate === '#2a0c06' ? '#5a2a1a' : A.shade(K.gate, 0.15)); // portcullis bars (raised half way)
+      for (let y = top + 2; y < top + 14; y += 4) P.r(ax - 7, y, 15, 1, A.shade(K.gate, 0.1));
+      for (let x = ax - 7; x <= ax + 7; x += 3) P.p([[x - 0.5, top + 14], [x + 1.5, top + 14], [x + 0.5, top + 17]], A.shade(K.gate, 0.25));
+      // banner above the arch
+      P.r(ax - 5, 12, 10, 9, K.banner); P.p([[ax - 5, 21], [ax + 5, 21], [ax, 24]], K.banner); P.r(ax - 5, 12, 10, 1, '#c8a040');
+      if (K.skulls) { P.e(ax, 16, 2.6, 2.4, '#e8dcc0'); P.px(ax - 1, 16, '#1a0808'); P.px(ax + 1, 16, '#1a0808'); } else { P.r(ax - 1, 15, 3, 3, '#ffd23a'); }
+      extras(P, R2, 0, 10, 40, 40, { top: 3 });
+      return fin(c, { noise: 0.05 });
+    }
+    if (kind === 'house') { // a small house inside the walls, peeking over: plastered/stone walls and a steep roof
+      const [c, gg] = A.canvas(24, 26), P = A.pen(gg), wall = A.shade(K.stone, 0.18);
+      P.r(3, 12, 18, 14, wall); P.r(3, 12, 18, 1, A.shade(wall, 0.2)); P.r(15, 12, 6, 14, A.shade(wall, -0.18));
+      P.r(7, 16, 3, 4, '#140c10'); P.px(8, 17, sd % 2 ? '#ffb040' : '#3a2a20'); P.r(13, 19, 4, 7, A.shade(K.gate, -0.1));
+      P.p([[0, 13], [12, 1], [24, 13]], K.roof); P.p([[12, 1], [24, 13], [13, 13]], A.shade(K.roof, -0.28));
+      for (let y = 5; y < 13; y += 3) P.r(12 - (y - 1), y, (y - 1) * 2, 1, A.shade(K.roof, -0.36));
+      P.r(16, 2, 3, 6, A.shade(K.stone, -0.1)); // chimney
+      if (K.snow) { P.p([[2, 12], [12, 2], [22, 12], [12, 5]], '#f4faff'); }
+      return fin(c, { noise: 0.06 });
+    }
+    if (kind === 'spikes') { // iron spikes / sharpened stakes in front of the wall
+      const [c, gg] = A.canvas(14, 12), P = A.pen(gg), col = '#2a2228';
+      P.l(2, 11, 12, 2, 1.6, col); P.l(2, 3, 12, 11, 1.6, col); P.p([[11, 1], [14, 0], [12.5, 3]], '#8a8288'); P.p([[11, 12], [14, 12], [12.5, 9]], '#8a8288');
+      return fin(c, { noise: 0.05 });
+    }
+    return null;
+  }
+  // background behind the castle: the inner ward to the right of the wall, darker toward the wall (its shadow)
+  const castleBack = FORT ? cached(`kb${STYLE}:${W}x${H}`, () => {
+    const K = CAS, R2 = A.rng(77 + biomeIdx), x0 = WX + 24, [c, gg] = A.canvas(Math.max(8, W - x0), H), P = A.pen(gg), w = c.width;
+    P.r(0, 0, w, H, A.shade(K.dark, -0.1));
+    for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? -4 : 0; x < w; x += 9) P.r(x + 1, y + 1, 7, 4, A.shade(K.dark, (R2() - 0.5) * 0.14 + 0.06));
+    const gr = gg.createLinearGradient(0, 0, Math.min(w, 26), 0); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); gg.fillStyle = gr; gg.fillRect(0, 0, w, H);
+    if (K.snow) for (let k = 0; k < w * H / 30; k++) P.px(R2() * w, R2() * H, '#e8f2fa');
+    if (K.lava) for (let k = 0; k < 6; k++) { let px = 6 + R2() * (w - 8), py = R2() * H; for (let s = 0; s < 10; s++) { P.px(px, py, '#c8401a'); px += (R2() - 0.5) * 3; py += 1.5; } }
+    return c;
+  }) : null;
+  function drawCastle(ctx, time) { // background part (before units): the inner ward and the wall's shadow on the ground in front
+    ctx.drawImage(castleBack, WX + 24, 0);
+    const gr = ctx.createLinearGradient(WX - 16, 0, WX + 2, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.28)'); ctx.fillStyle = gr; ctx.fillRect(WX - 16, 0, 18, H);
+    if (CAS.lava) { ctx.globalAlpha = 0.14 + Math.sin(time * 2) * 0.06; ctx.fillStyle = '#ff5a1a'; ctx.fillRect(WX - 3, 0, 2, H); ctx.globalAlpha = 1; }
+  }
+  if (FORT) {
+    const GB = 160 + GY, TB = [52, 246 + DY].concat(H >= 330 ? [GB - 54 - GY * 0.5, GB + 46 + GY * 0.5] : []); // base y of gatehouse and towers
+    const busy = (y) => Math.abs(y - GB) < 20 || TB.some((b) => y > b - 14 && y < b + 2);
+    for (let y = -2, k = 0; y < H + 34; y += 6, k++) if (!busy(y)) castle.push({ k: 'wall', x: WX, y, sd: k % 6 });
+    for (const b of TB) castle.push({ k: 'tower', x: WCX, y: b, sd: 1, flag: true });
+    castle.push({ k: 'gate', x: WCX + 3, y: GB, sd: 1 }, { k: 'turret', x: WCX - 16, y: GB + 1, sd: 2 }, { k: 'turret', x: WCX + 22, y: GB - 2, sd: 3, flag: true });
+    if (CAS.torch || CAS.lava) castle.push({ k: 'torch', x: WCX - 10, y: GB + 2 }, { k: 'torch', x: WCX + 16, y: GB + 2 });
+    if (CAS.spikes) for (let y = 70; y < H - 20; y += 22) if (Math.abs(y - GB) > 30) castle.push({ k: 'spikes', x: WX - 7, y, sd: 1 });
+    for (let y = 26 + ((seed || 1) % 17), k = 0; y < H + 10; y += 64 + ((k * 23) % 20), k++) castle.push({ k: 'house', x: WX + 38 + (k % 2) * 6 + Math.min(DX, 40) * ((k % 3) / 3), y, sd: k % 3 });
+    if (DX >= 30) for (let y = 60, k = 0; y < H; y += 80, k++) castle.push({ k: 'house', x: WX + 62 + (k % 2) * 8, y: y + 20, sd: (k + 1) % 3 });
+  }
+  function drawCastlePiece(ctx, pc, time) {
+    if (pc.k === 'torch') {
+      ctx.fillStyle = '#2a1a10'; ctx.fillRect(pc.x, pc.y - 22, 2, 8); ctx.fillStyle = '#4a3a30'; ctx.fillRect(pc.x - 1, pc.y - 24, 4, 2);
+      glow(ctx, pc.x + 1, pc.y - 27, 16, 0.3); flame(ctx, pc.x + 1, pc.y - 24, 0.6, time, pc.x); return;
+    }
+    const im = csprite(pc.k, pc.sd || 1); if (!im) return;
+    const left = pc.k === 'wall' ? pc.x : (pc.x - im.width / 2) | 0, top = (pc.y - im.height) | 0;
+    if (pc.k !== 'wall') { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(pc.x + 4, pc.y - 1, im.width * 0.5, 3, 0, 0, 7); ctx.fill(); }
+    ctx.drawImage(im, left, top);
+    if (pc.flag) { // pennant on the roof (or the battlements), waving
+      const fx = pc.x, fy = top + (CONE ? 2 : 4);
+      ctx.fillStyle = '#2a1a10'; ctx.fillRect(fx, fy - 12, 1, 12);
+      for (let i = 0; i < 8; i++) { ctx.fillStyle = i < 2 ? A.shade(CAS.banner, -0.25) : CAS.banner; ctx.fillRect(fx + 1 + i, (fy - 12 + Math.sin(time * 5 - i * 0.7 + pc.y) * 1.2) | 0, 1, 4 - (i >> 1)); }
+    }
   }
 
 
@@ -894,7 +1009,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
   };
   // camp pieces are y-sorted together with the units
-  T.drawables = (time) => camp.map((pc) => ({ y: pc.y, draw: (ctx) => drawCamp(ctx, pc, time) }));
+  T.drawables = (time) => camp.map((pc) => ({ y: pc.y, draw: (ctx) => drawCamp(ctx, pc, time) })).concat(castle.map((pc) => ({ y: pc.y, draw: (ctx) => drawCastlePiece(ctx, pc, time) })));
 
   // ---------- ambience over everything: light shafts, mist, particles, foreground, vignette ----------
   const AR = A.rng((seed || 1) + 99), NPART = 64, px_ = new Float32Array(NPART), py_ = new Float32Array(NPART), ps_ = new Float32Array(NPART);

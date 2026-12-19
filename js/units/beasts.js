@@ -272,6 +272,7 @@
     if (o.tail) o.tail(P, cx, hipY, u, ph);
     // back leg + back arm
     leg(-1.8 * u - sw * 1.3 * u, sk2);
+    P.e(cx + lean - shW * 0.88, tTop + 1.6 * u, 1.8 * u, 1.7 * u, sk2); // far shoulder, behind the chest
     const backArm = arm(cx + lean - shW * 0.8, tTop + 1.6 * u, 1.7 - sw * 0.25, 1.55 - sw * 0.2, sk2, false);
     if (o.weapon2 && t3) o.weapon2(P, backArm[0], backArm[1], u, pose, T, true);
     leg(1.8 * u + sw * 1.3 * u, skin);
@@ -292,8 +293,8 @@
     // head
     const hx = cx + lean + (o.headX || 1.2) * u, hy = tTop - (o.headUp || 0.4) * u;
     const face = o.head(P, hx, hy, u, pose, T, R);
-    // shoulders + front arm
-    P.e(cx + lean - shW * 0.88, tTop + 1.6 * u, 1.8 * u, 1.7 * u, sk2); P.e(cx + lean + shW * 0.9, tTop + 1.6 * u, 1.9 * u, 1.8 * u, skin);
+    // near shoulder + front arm (the far shoulder is drawn with the back arm, behind the torso)
+    P.e(cx + lean + shW * 0.9, tTop + 1.6 * u, 1.9 * u, 1.8 * u, skin);
     if (o.pauldron) o.pauldron(P, cx + lean + shW * 0.9, tTop + 1.2 * u, u, T);
     const [a1, a2] = pose.atk === 1 ? (o.windup || [-2.2, -2.8]) : pose.atk === 2 ? (o.strike || [0.55, 0.85]) : [1.25 + sw * 0.2, 1.1 + sw * 0.25];
     const [hx2, hy2] = arm(cx + lean + shW * 0.9, tTop + 1.7 * u, a1, a2, skin, true);
@@ -319,14 +320,16 @@
   const bullHead = (P, hx, hy, u, pose, T) => {
     const hr = 2.6 * u, fur = '#5a3a26', mz = '#7a5a46';
     const hornC = T >= 3 ? '#f4ecd8' : '#d8ccb0', hl = T >= 2 ? 1.25 : 1;
-    P.l(hx - hr * 0.4, hy - hr * 0.6, hx - hr * 1.6 * hl, hy - hr * 1.3 * hl, 1.2 * u, sh(hornC, -0.2)); // far horn
+    // far horn: a darker crescent just behind the near one (out, then curving forward and up)
+    P.l(hx - hr * 0.3, hy - hr * 0.7, hx - hr * 0.95 * hl, hy - hr * 1.0 * hl, 1.3 * u, sh(hornC, -0.25)); P.l(hx - hr * 0.95 * hl, hy - hr * 1.0 * hl, hx - hr * 0.45 * hl, hy - hr * 1.65 * hl, 0.9 * u, sh(hornC, -0.25));
     P.e(hx, hy, hr * 1.05, hr * 1.05, fur);
     P.p([[hx + hr * 0.3, hy - hr * 0.5], [hx + hr * 2.1, hy + hr * 0.1], [hx + hr * 2, hy + hr * 1.1], [hx + hr * 0.3, hy + hr * 0.9]], mz);
     P.e(hx + hr * 1.95, hy + hr * 0.6, hr * 0.5, hr * 0.55, '#8a6a58'); P.px(hx + hr * 2.1, hy + hr * 0.5, '#1a0e0a');
     if (T >= 2) { const g2 = T >= 3 ? GOLD : '#c8ccd4'; P.l(hx + hr * 2.05, hy + hr * 0.9, hx + hr * 2.05, hy + hr * 1.35, Math.max(1, 0.4 * u), g2); P.l(hx + hr * 1.75, hy + hr * 1.3, hx + hr * 2.3, hy + hr * 1.3, Math.max(1, 0.4 * u), g2); }
     // horn: base up, curving forward
-    P.l(hx + hr * 0.1, hy - hr * 0.7, hx + hr * 0.2 - hr * 0.6 * hl, hy - hr * 1.6 * hl, 1.4 * u, hornC);
-    P.l(hx + hr * 0.2 - hr * 0.6 * hl, hy - hr * 1.6 * hl, hx + hr * 0.9 * hl, hy - hr * 2.4 * hl, 1 * u, hornC);
+    P.l(hx + hr * 0.15, hy - hr * 0.7, hx - hr * 0.45 * hl, hy - hr * 1.05 * hl, 1.6 * u, hornC);
+    P.l(hx - hr * 0.45 * hl, hy - hr * 1.05 * hl, hx + hr * 0.1 * hl, hy - hr * 1.6 * hl, 1.2 * u, hornC);
+    P.l(hx + hr * 0.1 * hl, hy - hr * 1.6 * hl, hx + hr * 0.75 * hl, hy - hr * 1.85 * hl, 0.8 * u, sh(hornC, 0.15)); // tip curls forward
     if (T >= 3) P.l(hx + hr * 0.15, hy - hr * 0.75, hx, hy - hr * 1.05, 1.5 * u, GOLD);
     P.e(hx - hr * 0.7, hy - hr * 0.1, hr * 0.45, hr * 0.25, sh(fur, -0.2)); // ear
     const eyeC = T >= 3 ? '#ff4020' : '#1a0e0a';
