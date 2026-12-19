@@ -44,7 +44,7 @@
       ability: { id: 'cerberus_breath', mana: 65, name: 'Triple Inferno', desc: 'All three heads breathe fire at once in a wide fan.',
         up: ['T2: Longer breath, and the flames linger on the ground.', 'T3: The outer heads breathe poison and lightning.'] } },
     balor: { name: 'Balor', race: 'Demons', cls: 'brawler', rarity: 'mythic', count: 1, hp: 1100, atk: 72, armor: 45,
-      range: 28, speed: 26, aspd: 1.4, cost: 9, sprite: 'dm_balor', weapon: 'sword', fly: true, poise: 220, big: true, rad: 32, foot: [9, 'claw'],
+      range: 28, speed: 26, aspd: 1.4, cost: 9, sprite: 'dm_balor', weapon: 'sword', fly: true, poise: 220, big: true, rad: 24, foot: [7, 'claw'],
       dmgType: 'fire', resist: { fire: 1, lightning: 0.5 }, passive: 'balor', biomes: ['throne', 'hell'],
       ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, splits the sky with its lightning sword, lashes the field with its fire whip and lands in an explosion of flame. Wreathed in fire, and explodes when slain.',
         up: ['T2: More lightning jumps; the whip drags enemies in.', 'T3: A bigger landing explosion.'] } },
@@ -685,7 +685,7 @@
   function balor(pose, tier) {
     // side-on (facing right) like every other unit. Three layers, each outlined on its own:
     // back = both wings + the far (whip) arm · mid = legs, torso, head, horns · front = the near (sword) arm and blade
-    const W = 256, H = 204, [cb, gb, PB] = mk(W, H, 0.8), [cm, gm, PM] = mk(W, H, 0.8), [cf, gf, PF] = mk(W, H, 0.8);
+    const SZ = 0.58, W = 256, H = 204, [cb, gb, PB] = mk(W, H, SZ), [cm, gm, PM] = mk(W, H, SZ), [cf, gf, PF] = mk(W, H, SZ); // ~72% of the dragon-sized v4
     const ph = pose.walk || 0, atk = pose.atk || 0, wing = pose.wing || 0, sw = Math.sin(ph * Math.PI / 2);
     const RK = ['#0b0606', '#211110', '#341a15', '#4a261c'], RKH = '#68362a';        // charred coal rock, dark -> lit
     const HN = ['#0f0b0c', '#211a1b', '#362c2b', '#544541'];                          // coal-dark horn
@@ -707,6 +707,7 @@
     let seamSeed = 7;
     const seamFn = (Q) => (pts0, hot, w = 1) => {
       const pts = jag(pts0, 0.8 * w, seamSeed += 13);
+      for (let i = 1; i < pts.length; i++) Q.l(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 3.6 * w, hot ? '#5a1c0c' : '#401409');
       for (let i = 1; i < pts.length; i++) Q.l(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 2 * w, hot ? '#b8340e' : '#7e220a');
       for (let i = 1; i < pts.length; i++) Q.l(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 0.85 * w, hot ? '#ffc048' : '#ff6a1a');
     };
@@ -718,7 +719,7 @@
       const Wr = R2(Wr0), F = F0.map(R2), E = R2(E0), edge = [J, Wr];
       F.forEach((t, i) => { edge.push(t); const n = F[i + 1] || E, mx = (t[0] + n[0]) / 2, my = (t[1] + n[1]) / 2; edge.push([mx + (Wr[0] - mx) * 0.24, my + (Wr[1] - my) * 0.24]); });
       edge.push(E);
-      PB.p(edge, mem);
+      { const far = F[Math.min(1, F.length - 1)], gr = gb.createLinearGradient(J[0], J[1], far[0], far[1]); gr.addColorStop(0, SH(mem, -0.25)); gr.addColorStop(0.6, mem); gr.addColorStop(1, SH(mem, 0.55)); PB.p(edge, gr); }
       F.forEach((t, i) => { const n = F[i + 1] || E, mx = (t[0] + n[0]) / 2, my = (t[1] + n[1]) / 2; // each panel darkens toward its scalloped trailing edge
         PB.p([[Wr[0] + (t[0] - Wr[0]) * 0.35, Wr[1] + (t[1] - Wr[1]) * 0.35], t, [mx + (Wr[0] - mx) * 0.24, my + (Wr[1] - my) * 0.24], [Wr[0] + (n[0] - Wr[0]) * 0.5, Wr[1] + (n[1] - Wr[1]) * 0.5]], SH(mem, -0.35)); });
       PB.p([J, Wr, [Wr[0] + (F[0][0] - Wr[0]) * 0.3, Wr[1] + (F[0][1] - Wr[1]) * 0.3], [J[0] + (F[0][0] - J[0]) * 0.18, J[1] + (F[0][1] - J[1]) * 0.18]], SH(mem, 0.08));
@@ -738,7 +739,7 @@
     PB.l(FE[0], FE[1], FH[0], FH[1], 13.5, RK[1]); PB.e((FE[0] + FH[0]) / 2 - 1.5, (FE[1] + FH[1]) / 2, 4.6, 6, RK[2]);   // heavy forearm
     PB.e(FH[0], FH[1], 6.6, 6, RK[1]); for (let i = 0; i < 3; i++) PB.p([[FH[0] - 3.6 + i * 3.2, FH[1] + 4], [FH[0] - 2.6 + i * 3.2, FH[1] + 8], [FH[0] - 1.6 + i * 3.2, FH[1] + 4]], CLAW);
     PB.l(FH[0], FH[1], FH[0] + (FH[0] - FE[0]) * 0.28, FH[1] + (FH[1] - FE[1]) * 0.28, 3, '#2a120a');                   // the whip's grip
-    fin(cb, gb, 97 + ph * 3 + wing * 7 + atk * 11, { noise: 0.04, grad: 0.08 });
+    fin(cb, gb, 97 + ph * 3 + wing * 7 + atk * 11, { noise: 0.06, grad: 0.08 });
 
     // ---------- MID: striding digitigrade legs, the plated torso in profile, the head thrust forward ----------
     const P = (pts, col) => PM.p(pts.map(([x, y]) => T0(x, y)), col);
@@ -800,7 +801,12 @@
       pts.forEach(([x, y], i) => { if (i % 3 || i >= n - 1) return; const [qx, qy] = pts[i + 1], dx = qx - x, dy = qy - y, dl = Math.hypot(dx, dy) || 1, w = wd(i) * 0.95;
         PM.l(x - (dy / dl) * w, y + (dx / dl) * w, x + (dy / dl) * w, y - (dx / dl) * w, 0.8, HN[3]); });                    // growth ridges
       return pts; })();
-    fin(cm, gm, 151 + ph * 3 + wing * 7 + atk * 11, { noise: 0.03, grad: 0.08 });
+    const volume = (g2, x0, y0, x1, y1, core) => { g2.save(); g2.globalCompositeOperation = 'source-atop';
+      const lg = g2.createLinearGradient(x0, y0, x1, y1); lg.addColorStop(0, 'rgba(255,214,180,0.16)'); lg.addColorStop(0.45, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(0,0,0,0.42)'); g2.fillStyle = lg; g2.fillRect(0, 0, W, H);
+      if (core) { const rg = g2.createRadialGradient(core[0], core[1], 2, core[0], core[1], 34); rg.addColorStop(0, 'rgba(255,120,40,0.34)'); rg.addColorStop(1, 'rgba(255,60,10,0)'); g2.fillStyle = rg; g2.fillRect(0, 0, W, H); }
+      g2.restore(); };
+    volume(gm, cx - 30, by - 150, cx + 10, by, T0(27, -92));
+    fin(cm, gm, 151 + ph * 3 + wing * 7 + atk * 11, { noise: 0.07, grad: 0.08 });
     seamLayer(cm, (Q) => { const sm = seamFn(Q);
       sm([T0(30, -100), T0(27, -90), T0(24, -80)], true, 1.1);                                                              // down the front of the chest
       sm([T0(31, -86), T0(22, -81), T0(12, -83)], false, 0.85);                                                             // under the pec
@@ -825,7 +831,8 @@
     const blade = []; for (let i = 0; i <= 8; i++) { const s2 = i / 8, j = (i % 2 ? 2.6 : -2.6) * (1 - s2 * 0.6); blade.push([hdx + dx * (6 + L * s2) + nx * j, hdy + dy * (6 + L * s2) + ny * j]); }
     PF.p([...blade.map(([x, y]) => [x + nx * 2.6, y + ny * 2.6]), ...blade.slice().reverse().map(([x, y]) => [x - nx * 2.6, y - ny * 2.6])], '#34447a');
     for (let i = 0; i < 3; i++) PF.p([[hdx - 4.4 + i * 3.6, hdy - 6.2], [hdx - 2.6 + i * 3.6, hdy - 10], [hdx - 1 + i * 3.6, hdy - 5.8]], CLAW); // knuckle claws
-    fin(cf, gf, 211 + ph * 3 + wing * 7 + atk * 11, { noise: 0.03, grad: 0.08 });
+    volume(gf, shx - 20, shy - 20, hdx + 10, hdy + 30, null);
+    fin(cf, gf, 211 + ph * 3 + wing * 7 + atk * 11, { noise: 0.07, grad: 0.08 });
     seamLayer(cf, (Q) => { const sm = seamFn(Q);
       sm([[shx - 9, shy + 4], [shx - 2, shy + 1], [shx + 4, shy + 5], [shx + 8, shy + 9]], true, 0.85);
       sm([[ex, ey], [(ex + hdx) / 2 + 2, (ey + hdy) / 2], [hdx, hdy]], false, 0.75);
