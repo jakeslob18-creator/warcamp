@@ -22,3 +22,4 @@ Chrome can only install it from an **https** web address, so host this folder so
 3. It opens fullscreen in landscape with its own icon, and plays offline after the first launch.
 
 To update, re-upload the files and bump `VERSION` in `sw.js`. The installed app updates the next time it opens online.
+ 
