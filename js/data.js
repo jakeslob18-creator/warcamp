@@ -121,6 +121,14 @@ G.RELICS = {
   bandolier: { name: 'Bandolier', desc: '+1 spell slot.', icon: 'belt' },
   trophies:  { name: 'Trophy Rack', desc: '+$3 after every won battle.', icon: 'skull' },
   bigpacks:  { name: 'Overstuffed Packs', desc: 'Packs show one extra card.', icon: 'pack' },
+  warhorn:       { name: 'War Horn', desc: 'Your units deal +25% damage for the first 8s of each battle.', icon: 'horn' },
+  ironskin:      { name: 'Ironbark Salve', desc: 'All your units +6 armor.', icon: 'salve' },
+  fieldmedic:    { name: 'Field Medic', desc: 'Your units regenerate 1.5% max HP per second.', icon: 'medkit' },
+  quartermaster: { name: 'Quartermaster', desc: 'Booster packs cost $4 instead of $5.', icon: 'sack' },
+  whistle:       { name: "Tamer's Whistle", desc: 'Taming chance 75% instead of 50%.', icon: 'whistle' },
+  treasuremap:   { name: 'Treasure Map', desc: 'Treasure caches give +$6 gold, and +$4 gold alongside gems, scrolls and recruits.', icon: 'tmap' },
+  charter:       { name: 'Guild Charter', desc: 'Elite merchants stock one extra card (6 slots).', icon: 'charter' },
+  dice:          { name: 'Loaded Dice', desc: 'Rerolls never cost more than $3.', icon: 'dice' },
 };
 for (const k in G.RELICS) G.RELICS[k].id = k;
 
@@ -138,7 +146,7 @@ G.BIOMES = [
 ];
 
 // Team size starts at 5 and grows each stage
-G.teamSizeForStage = (i) => 5 + i * 2;
+G.teamSizeForStage = (i) => 6 + i * 3; // starts at 6, +3 per stage
 
 // Tier scaling. Swarms (count >= 3) gain bodies; everyone gains stats.
 G.tierStats = (def, tier) => {

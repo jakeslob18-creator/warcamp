@@ -18,7 +18,7 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 - Duplicates merge: 2 copies = Tier 2 and 3 copies = Tier 3. Swarms gain bodies (3 → 5 → 7) and every unit gains stats.
 - Mythics are unique and can never evolve.
 - Hand limits are 10 unit cards and 3 spells (+1 with the Bandolier relic).
-- Team size: each card costs team size by strength (a common = 1, the dragon = 6). The cap starts at 5 and gains +2 per stage.
+- Team size: each card costs team size by strength (a common = 1, the dragon = 6). The cap starts at 6 and gains +3 per stage.
 
 ## Combat (implemented)
 - Ranged units **kite** backwards at reduced speed while they keep shooting.
@@ -66,8 +66,13 @@ Every unit has a species and a class. A trait counts distinct card types fielded
 Each tier upgrade raises stats, changes the unit's look (Tier 2 gear, Tier 3 elite trim), and upgrades its ability (`ability.up` in data.js).
 Before buying or taking a duplicate, or using a gem, the game previews current vs next tier side by side.
 
+## Relics (permanent run upgrades)
+Haggler's Coin, Four-Leaf Clover, War Chest, War Banner, Whetstone, Bandolier, Trophy Rack, Overstuffed Packs, plus:
+War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic (1.5% HP/s regen), Quartermaster (packs $4), Tamer's Whistle (75% tame chance), Treasure Map (more gold from caches), Guild Charter (elite merchants +1 card), Loaded Dice (rerolls capped at $3).
+
 ## Controls
 - Mouse wheel or two-finger pinch zooms the battlefield; drag empty ground to pan. The − / + / 1× buttons are in the top-right.
+- Details: hover a card/relic/trait with the mouse, or press-and-hold on touch (the detail card stays pinned until your next tap). Tap selects (Buy / Take / Sell appear on the card).
 - Bottom-right toggles: fullscreen, music, sound effects.
 
 ## Next up / ideas

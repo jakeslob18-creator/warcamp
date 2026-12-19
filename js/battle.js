@@ -3,6 +3,8 @@
 G.Battle = function (cfg) {
   const A = G.Art, R = A.rng(cfg.seed || 1), S = G.Sfx || { play() {} };
   const T = G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress });
+  // player relics that act in combat (team 0 only)
+  const REL = new Set(cfg.relics || (G.Run && G.Run.s && G.Run.s.relics) || []);
   const B = { T, units: [], proj: [], parts: [], decals: [], items: [], texts: [], bolts: [], rings: [],
     time: 0, over: false, winner: -1, endT: 0, shake: 0, started: false, traits: [[], []] };
   const FX = G.FX(B, R); B.FX = FX;
@@ -26,7 +28,7 @@ G.Battle = function (cfg) {
       def, card, team, x, y, z: 0, vx: 0, vy: 0, vz: 0, mvx: 0, mvy: 0,
       tier: def.rarity === 'mythic' ? 3 : tier, // mythics fight with their strongest ability
       hp: tut ? 3 : st.hp * (card.boss ? 1.25 : 1), maxhp: tut ? 3 : st.hp * (card.boss ? 1.25 : 1),
-      atk: tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss ? 1.15 : 1), armor: st.armor,
+      atk: tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss ? 1.15 : 1), armor: Math.min(90, st.armor + (team === 0 && REL.has('ironskin') ? 6 : 0)),
       range: def.range * K, speed: def.speed * K * (0.9 + R() * 0.2), aspd: def.aspd, atkT: 0.3 + R() * def.aspd,
       mana: 0, manaMax: def.ability ? def.ability.mana : 0, face: team ? -1 : 1, spr, rad, big,
       hover: def.sprite === 'archmage', alt: def.sprite === 'archmage' ? 24 : 0, poiseD: 0, grounded: 0, stun: 0,
@@ -97,6 +99,7 @@ G.Battle = function (cfg) {
     const arm = Math.min(90, t.armor + buff(t, 'armor')) * (o.pierce ? 0.5 : 1);
     let eff = amt * (src ? buff(src, 'atk') : 1) * (1 - arm / 100);
     if (src && src.bloodrage && src.hp < src.maxhp * 0.5) eff *= 1 + src.bloodrage;
+    if (src && src.team === 0 && REL.has('warhorn') && B.time < 8) eff *= 1.25;
     if (o.crit) eff *= o.crit;
     if (o.fire && t.fireRes) eff *= 1 - t.fireRes;
     t.hp -= eff; t.flash = 0.12;
@@ -149,6 +152,7 @@ G.Battle = function (cfg) {
     }
     const t = p.tgt, hitPos = t && t.alive && Math.hypot(t.x - p.tx, t.y - p.ty) < t.rad + 7;
     const hit = hitPos && (p.chance == null || R() < p.chance);
+    if (hit && p.kind === 'arrow') S.play('arrowHit');
     if (hit) { damage(p.src, t, p.dmg, { poise: p.poise, knock: p.knock, crit: p.crit }); if (p.kind === 'firebolt') t.burn = Math.max(t.burn, 1.5); if (p.stun) { stunU(t, p.stun); FX.text(t.x, t.y - t.spr.h - 14, 'STUNNED', '#ffd23a', 0.9); } }
     else if (p.kind === 'arrow' && !p.pierceLine) B.decals.push({ k: 'arrow', x: p.tx + (R() - 0.5) * 6, y: p.ty + (R() - 0.5) * 4, a: Math.atan2(p.ty - p.sy, p.tx - p.sx) });
     else if (p.kind === 'boulder') { T.crater(p.tx, p.ty, 6); FX.dust(p.tx, p.ty, 8); S.play('thud'); }
@@ -210,7 +214,7 @@ G.Battle = function (cfg) {
         if (!flying(v)) { leap(u, v, (T2 ? 2.5 : 2) * u.ap); u.pounceChain = T3 ? 1 : 0; } break; }
       case 'fireball': shoot(u, t, { kind: 'fireball', dmg: AP * (T2 ? 3.5 : 3), aoe: T2 ? 34 : 26, ignite: 1, split: T3, speed: 170, aim: { x: t.x, y: t.y }, arc: 10 }); break;
       case 'regen': heal(u, u.maxhp * (T2 ? 0.45 : 0.35)); u.wounds.length = 0; if (T3) u.buffs.push({ k: 'hot', v: 0.05, t: 5 }); break;
-      case 'firebreath': u.channel = { id: 'breath', t: T3 ? 4 : 3.2, tick: 0 }; u.grounded = 0; S.play('roar'); break;
+      case 'firebreath': u.channel = { id: 'breath', t: T3 ? 4 : 3.2, tick: 0 }; u.grounded = 0; S.play('roar'); S.play('whoosh'); break;
       case 'chain': {
         let cur = t, hit = new Set(), pts = [[u.x, u.y - u.alt - u.spr.h * 0.7]], dmg = AP * 2.2; const n = T3 ? 9 : T2 ? 7 : 5;
         for (let k = 0; k < n && cur; k++) {
@@ -280,6 +284,7 @@ G.Battle = function (cfg) {
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
     for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
     if (u.regen) healQ(u, u.regen * u.maxhp * dt);
+    if (u.team === 0 && REL.has('fieldmedic') && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * 0.015 * dt);
     if (u.invis > 0) u.invis -= dt;
     if (u.after > 0) { u.after -= dt; if (u.after <= 0 && u.alt < 4) { label(u, 'Aftershock'); doStomp(u, 0.7, 54); } }
     // fire

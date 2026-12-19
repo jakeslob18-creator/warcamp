@@ -63,7 +63,7 @@ G.Run = (() => {
     // ---- shop ----
     // After-battle shop: rerollable cards + relic + packs. Path merchant (special): 5 elite slots (cards and items), no rerolls, no packs.
     newShop(special) {
-      const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs: special ? [] : [{ kind: 'unit', price: 5 }, { kind: 'spell', price: 5 }], relic: null };
+      const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs: special ? [] : [{ kind: 'unit', price: RN.has('quartermaster') ? 4 : 5 }, { kind: 'spell', price: RN.has('quartermaster') ? 4 : 5 }], relic: null };
       RN.fillSlots();
       const left = Object.keys(G.RELICS).filter((r) => !s.relics.includes(r));
       if (left.length && !special) s.shop.relic = pick(left);
@@ -76,7 +76,7 @@ G.Run = (() => {
     },
     fillSlots() { const sh = RN.s.shop; sh.slots = [];
       if (sh.special) {
-        for (let i = 0; i < 3; i++) { let c = RN.randomCard(rnd() < 0.8 ? 'unit' : 'spell', 'special'), g = 0; while (g++ < 8 && sh.slots.some((o) => o.card && o.card.id === c.id)) c = RN.randomCard(rnd() < 0.8 ? 'unit' : 'spell', 'special'); sh.slots.push({ card: c, price: Math.round(G.cardPrice(c) * 1.25) }); }
+        for (let i = 0, nc = RN.has('charter') ? 4 : 3; i < nc; i++) { let c = RN.randomCard(rnd() < 0.8 ? 'unit' : 'spell', 'special'), g = 0; while (g++ < 8 && sh.slots.some((o) => o.card && o.card.id === c.id)) c = RN.randomCard(rnd() < 0.8 ? 'unit' : 'spell', 'special'); sh.slots.push({ card: c, price: Math.round(G.cardPrice(c) * 1.25) }); }
         for (let i = 0; i < 2; i++) { let it = RN.randomItem(), g = 0; while (g++ < 6 && it.item.type === 'relic' && sh.slots.some((o) => o.item && o.item.id === it.item.id)) it = RN.randomItem(); sh.slots.push(it); }
         return;
       }
@@ -87,7 +87,7 @@ G.Run = (() => {
       if (it.type === 'relic') return { name: G.RELICS[it.id].name, desc: G.RELICS[it.id].desc + ' (Relic, lasts the whole run.)', col: '#ffc531' };
       return { name: 'Muster Horn', desc: '+1 team size for the rest of the run.', col: '#6aa8ff' };
     },
-    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 2; if (sh.special) return Infinity; if (RN.has('haggler') && sh.rerolls === 0) return 0; return 2 + sh.rerolls - (RN.has('haggler') ? 1 : 0); },
+    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 2; if (sh.special) return Infinity; if (RN.has('haggler') && sh.rerolls === 0) return 0; const c = 2 + sh.rerolls - (RN.has('haggler') ? 1 : 0); return RN.has('dice') ? Math.min(3, c) : c; },
 
     // ---- rewards ----
     // Unused team slots pay out: field a leaner army for more gold (high risk, high reward).
@@ -161,12 +161,13 @@ G.Run = (() => {
     },
 
     // ---- events ----
+    // extraGold: bonus coins found alongside a non-gold cache (Treasure Map); add it when the chest opens
     rollEvent() {
-      const x = rnd();
-      if (x < 0.35) return { type: 'gold', amount: 6 + ((rnd() * 10) | 0) };
-      if (x < 0.6) return { type: 'gem', rarity: RN.rollRarity() === 'mythic' ? 'legendary' : RN.rollRarity() };
-      if (x < 0.85) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3) };
-      return { type: 'card', card: RN.randomCard('unit') };
+      const x = rnd(), map = RN.has('treasuremap'), extra = map ? 4 : 0;
+      if (x < 0.35) return { type: 'gold', amount: 6 + ((rnd() * 10) | 0) + (map ? 6 : 0), extraGold: 0 };
+      if (x < 0.6) { const r = RN.rollRarity(); return { type: 'gem', rarity: r === 'mythic' ? 'legendary' : r, extraGold: extra }; }
+      if (x < 0.85) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3), extraGold: extra };
+      return { type: 'card', card: RN.randomCard('unit'), extraGold: extra };
     },
     useGem(gemIdx, card) { const g = RN.s.gems[gemIdx]; if (!g || G.UNITS[card.id].rarity !== g || (card.tier || 1) >= 3 || g === 'mythic') return false; card.tier = (card.tier || 1) + 1; RN.s.gems.splice(gemIdx, 1); return true; },
     rnd, pick,
