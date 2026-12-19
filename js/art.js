@@ -85,143 +85,249 @@ G.Art = (() => {
     cyclops:      { h: 46, skin: '#6b5a48', cloth: '#d08a30', build: 1.7, loin: '#d08a30', eyes: '#ffe04a', cyc: 1, tusks: 1, muscles: 1, weapon: 'fists', longarms: 1 },
   };
 
+  // Blade colour by tier: dull → polished → gleaming
+  const METAL = ['#b8bcc4', '#dfe4ec', '#ffffff'];
+  const GOLD = '#f0c038', STEEL = '#a4adb8', RUST = '#8a7a66';
+
   function weapon(P, kind, hx, hy, ang, u, s) {
-    const dx = Math.cos(ang), dy = Math.sin(ang);
+    const dx = Math.cos(ang), dy = Math.sin(ang), M = s.metal || METAL[0], hilt = s.tier >= 3 ? GOLD : '#a07a30';
     const W = (len, wid, col) => P.l(hx - dx * u, hy - dy * u, hx + dx * len * u, hy + dy * len * u, wid, col);
     const tip = (len) => [hx + dx * len * u, hy + dy * len * u];
+    const big = s.tier >= 2 ? 1.15 : 1;
     switch (kind) {
-      case 'shank': case 'dagger': W(3.5, 1, '#c8ccd4'); break;
-      case 'sword': W(7, 1.4, '#dfe4ea'); P.l(hx - dy * 1.5 * u, hy + dx * 1.5 * u, hx + dy * 1.5 * u, hy - dx * 1.5 * u, 1, '#a07a30'); break;
-      case 'pitchfork': { W(10, 1, '#8a6238'); const [tx, ty] = tip(10); for (const o of [-1.2, 0, 1.2]) P.l(tx - dy * o * u, ty + dx * o * u, tx + dx * 2.5 * u - dy * o * u, ty + dy * 2.5 * u + dx * o * u, 1, '#b8bcc4'); break; }
-      case 'spear': { W(11, 1, '#7a5a34'); const [tx, ty] = tip(11); P.p([[tx - dy * u, ty + dx * u], [tx + dx * 3 * u, ty + dy * 3 * u], [tx + dy * u, ty - dx * u]], '#d0d4dc'); break; }
-      case 'axe': { W(6, 1.3, '#6b4a2e'); const [tx, ty] = tip(5); P.e(tx - dy * 1.2 * u, ty + dx * 1.2 * u, 2 * u, 2.2 * u, '#b8bcc4'); break; }
-      case 'greataxe': { W(10, 1.6, '#5a3a22'); const [tx, ty] = tip(8.5); P.e(tx - dy * 2 * u, ty + dx * 2 * u, 3 * u, 3.4 * u, '#c4c8d0'); P.e(tx + dy * 1.5 * u, ty - dx * 1.5 * u, 2 * u, 2.4 * u, '#a8acb4'); break; }
-      case 'club': { W(9, 2.6 * u, '#6b4a2e'); const [tx, ty] = tip(9); P.e(tx, ty, 2.4 * u, 2.4 * u, '#7a5636'); break; }
-      case 'bow': P.l(hx + dx * 2 * u - 4 * u * dy, hy - 4 * u, hx + dx * 2 * u, hy + 4 * u, 1, '#8a6238'); P.e(hx + dx * 3 * u, hy, 1.2 * u, 4.5 * u, 'rgba(0,0,0,0)');
-        { const g = s.g; g.strokeStyle = '#8a6238'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(hx + u, hy, 2.4 * u, 5 * u, 0, -1.4, 1.4); g.stroke(); P.l(hx + u, hy - 5 * u, hx + u, hy + 5 * u, 0.6, '#e8e0c8'); } break;
-      case 'sling': P.l(hx, hy, hx + dx * 3 * u, hy + dy * 3 * u + 2 * u, 0.8, '#a08050'); P.e(hx + dx * 3 * u, hy + dy * 3 * u + 2 * u, 0.8 * u, 0.8 * u, '#888'); break;
-      case 'staff': { P.l(hx, hy + 6 * u, hx + dx * u, hy - 8 * u, 1.2, '#6b4a2e'); P.e(hx + dx * u, hy - 9 * u, 1.6 * u, 1.6 * u, s.orb); break; }
-      case 'twin': W(4.5, 1, '#d8c8ff'); P.l(hx - 2 * u, hy, hx - 2 * u + 3 * u, hy - 3 * u, 1, '#d8c8ff'); break;
+      case 'shank': case 'dagger': W(3.5 * big, 1, M); if (s.tier >= 2) P.l(hx - dy * u, hy + dx * u, hx + dy * u, hy - dx * u, 1, hilt); break;
+      case 'sword': W(7 * big, 1.4, M); P.l(hx - dy * 1.5 * u, hy + dx * 1.5 * u, hx + dy * 1.5 * u, hy - dx * 1.5 * u, 1, hilt); break;
+      case 'pitchfork': { W(10, 1, '#8a6238'); const [tx, ty] = tip(10); for (const o of [-1.2, 0, 1.2]) P.l(tx - dy * o * u, ty + dx * o * u, tx + dx * 2.5 * big * u - dy * o * u, ty + dy * 2.5 * big * u + dx * o * u, 1, M); break; }
+      case 'spear': { W(11, 1, s.tier >= 3 ? GOLD : '#7a5a34'); const [tx, ty] = tip(11); P.p([[tx - dy * u * big, ty + dx * u * big], [tx + dx * 3 * big * u, ty + dy * 3 * big * u], [tx + dy * u * big, ty - dx * u * big]], M); break; }
+      case 'axe': { W(6, 1.3, '#6b4a2e'); const [tx, ty] = tip(5); P.e(tx - dy * 1.2 * u, ty + dx * 1.2 * u, 2 * big * u, 2.2 * big * u, M); break; }
+      case 'greataxe': { W(10, 1.6, s.tier >= 3 ? '#3a2418' : '#5a3a22'); const [tx, ty] = tip(8.5); P.e(tx - dy * 2 * u, ty + dx * 2 * u, 3 * big * u, 3.4 * big * u, M); P.e(tx + dy * 1.5 * u, ty - dx * 1.5 * u, 2 * big * u, 2.4 * big * u, s.tier >= 3 ? GOLD : '#a8acb4'); break; }
+      case 'club': { W(9, 2.6 * u, '#6b4a2e'); const [tx, ty] = tip(9); P.e(tx, ty, 2.4 * big * u, 2.4 * big * u, '#7a5636');
+        if (s.tier >= 2) for (let k = 0; k < 3; k++) P.px(tx - u + k * u, ty - 2.2 * u, '#d8dce4'); break; }
+      case 'bow': { const g = s.g, col = s.tier >= 3 ? GOLD : s.tier >= 2 ? '#5a3a1e' : '#8a6238';
+        g.strokeStyle = col; g.lineWidth = 1.2 + (s.tier >= 2 ? 0.4 : 0); g.beginPath(); g.ellipse(hx + u, hy, 2.4 * u, 5 * u * big, 0, -1.4, 1.4); g.stroke(); P.l(hx + u, hy - 5 * u * big, hx + u, hy + 5 * u * big, 0.6, '#e8e0c8'); break; }
+      case 'sling': P.l(hx, hy, hx + dx * 3 * u, hy + dy * 3 * u + 2 * u, 0.8, '#a08050'); P.e(hx + dx * 3 * u, hy + dy * 3 * u + 2 * u, 0.8 * u * big, 0.8 * u * big, '#888'); break;
+      case 'staff': { P.l(hx, hy + 6 * u, hx + dx * u, hy - 8 * u, 1.2, s.tier >= 3 ? GOLD : '#6b4a2e');
+        if (s.tier >= 2) P.e(hx + dx * u, hy - 9 * u, 2.4 * u, 2.4 * u, shade(s.orb, -0.35));
+        P.e(hx + dx * u, hy - 9 * u, 1.6 * u * big, 1.6 * u * big, s.orb); if (s.tier >= 3) P.e(hx + dx * u, hy - 9 * u, 0.8 * u, 0.8 * u, '#ffffff'); break; }
+      case 'twin': W(4.5 * big, 1, s.tier >= 3 ? '#f0e0ff' : '#d8c8ff'); P.l(hx - 2 * u, hy, hx - 2 * u + 3 * u * big, hy - 3 * u * big, 1, s.tier >= 3 ? '#f0e0ff' : '#d8c8ff'); break;
       case 'fists': break;
     }
   }
 
   function humanoid(s, pose) {
-    const h = Math.round(s.h * G.SCALE), u = h / 16, b = s.build || 1;
+    if (s.cyc) return brute(s, pose);
+    const T = pose.tier || 1, t2 = T >= 2, t3 = T >= 3;
+    const h = Math.round(s.h * G.SCALE), u = h / 16, b = (s.build || 1) * (t3 ? 1.06 : 1);
     const W = Math.ceil(h * 2.4), H = Math.ceil(h * 1.9);
     const [c, g] = canvas(W, H), P = pen(g);
     const cx = W / 2, fy = Math.round(h * 1.75);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6 * u;
     const legL = (s.hunch ? 5.5 : 5) * u, hipY = fy - legL - bob;
-    const tH = 5.5 * u * (s.cyc ? 1.15 : 1), tW = 5 * u * b, tTop = hipY - tH + (s.hunch ? u : 0);
-    const hr = 2.4 * u * (s.head || 1) * (s.cyc ? 0.75 : 1);
+    const tH = 5.5 * u, tW = 5 * u * b, tTop = hipY - tH + (s.hunch ? u : 0);
+    const hr = 2.4 * u * (s.head || 1);
     const hx = cx + (s.hunch ? 2.2 * u : 0.4 * u), hy = tTop - hr * 0.8;
     const skinD = shade(s.skin, -0.3), clothD = shade(s.cloth, -0.3);
-    const leg = (o, col) => { P.r(cx + o - 0.9 * u * b, hipY, 1.9 * u * b, legL, col); P.r(cx + o - 0.9 * u * b, fy - 1.2 * u, 2.6 * u * b, 1.2 * u, '#3a2a1e'); };
-    // tail (kobold)
+    const caster = !!s.robe, giant = !!s.hunch, gob = s.ears === 'gob';
+    const plate = gob ? RUST : STEEL, trim = t3 ? GOLD : plate;
+    const leg = (o, col) => { P.r(cx + o - 0.9 * u * b, hipY, 1.9 * u * b, legL, col); P.r(cx + o - 0.9 * u * b, fy - 1.2 * u, 2.6 * u * b, 1.2 * u, t2 && !giant && !caster ? '#2a2018' : '#3a2a1e');
+      if (t2 && !giant && !caster) P.r(cx + o - 0.9 * u * b, fy - 2.6 * u, 1.9 * u * b, 1.2 * u, t3 ? GOLD : plate); };
+    // T3 cape (behind everything)
+    if (t3 && !giant) P.p([[cx - tW * 0.45, tTop + 0.6 * u], [cx + tW * 0.2, tTop + 0.6 * u], [cx - tW * 0.4 - 1.2 * u, fy - 0.6 * u], [cx - tW * 0.95 - 2.2 * u + sw * u, fy - 1.6 * u]],
+      s.cape || (caster ? shade(s.cloth, -0.45) : gob ? '#6a2a1a' : '#9a1a2a'));
     if (s.tail) P.l(cx - 2 * u, hipY, cx - 6 * u, fy - u, 2 * u, skinD);
     // back arm
-    const shY = tTop + 1.2 * u, armL = (s.longarms ? 7.5 : 5) * u;
-    const back = -sw * 0.6;
+    const shY = tTop + 1.2 * u, armL = (s.longarms ? 7.5 : 5) * u, back = -sw * 0.6;
     P.l(cx - tW * 0.45, shY, cx - tW * 0.45 + Math.sin(back) * armL, shY + Math.cos(back) * armL, 2 * u * b, skinD);
+    if (t2 && giant) P.l(cx - tW * 0.45 + Math.sin(back) * armL * 0.6, shY + Math.cos(back) * armL * 0.6, cx - tW * 0.45 + Math.sin(back) * armL * 0.8, shY + Math.cos(back) * armL * 0.8, 2.3 * u * b, t3 ? GOLD : '#6a6e78');
     // legs
     const legCol = s.pants || (s.robe ? clothD : skinD);
     leg(-sw * 1.6 * u - u * 0.6, shade(legCol, -0.15)); leg(sw * 1.6 * u + u * 0.6, legCol);
     // torso
     if (s.robe) P.p([[cx - tW * 0.55, tTop], [cx + tW * 0.55, tTop], [cx + tW * 0.8, fy - u], [cx - tW * 0.8, fy - u]], s.cloth);
     else P.e(cx, tTop + tH * 0.5, tW * 0.6, tH * 0.55, s.muscles ? s.skin : s.cloth);
-    if (s.muscles) { // pecs + abs like the reference brute
+    if (s.muscles) {
       P.e(cx - tW * 0.2, tTop + tH * 0.3, tW * 0.25, tH * 0.16, shade(s.skin, 0.1));
       P.e(cx + tW * 0.22, tTop + tH * 0.3, tW * 0.25, tH * 0.16, shade(s.skin, 0.1));
       for (let k = 0; k < 3; k++) P.r(cx - u * 0.6, tTop + tH * (0.5 + k * 0.14), u * 1.2 + 1, 1, skinD);
     }
+    // body gear by tier
+    if (t2 && !caster && !giant && !s.muscles) {
+      P.e(cx + tW * 0.05, tTop + tH * 0.42, tW * 0.5, tH * 0.34, plate);
+      if (gob) { P.r(cx - tW * 0.3, tTop + tH * 0.3, tW * 0.35, tH * 0.25, '#6a5a48'); P.px(cx + tW * 0.25, tTop + tH * 0.3, '#d8d0c0'); P.px(cx - tW * 0.1, tTop + tH * 0.55, '#d8d0c0'); }
+      else P.r(cx - tW * 0.05, tTop + tH * 0.15, Math.max(1, u * 0.6), tH * 0.55, t3 ? GOLD : shade(plate, 0.25));
+    }
+    if (caster && t2) { P.r(cx - tW * 0.8, fy - 2 * u, tW * 1.6, Math.max(1, 0.9 * u), t3 ? GOLD : '#d0d0dc'); P.r(cx - tW * 0.45, tTop, tW * 0.9, Math.max(1, 0.9 * u), t3 ? GOLD : '#d0d0dc');
+      if (t3) for (let k = 0; k < 3; k++) P.px(cx - tW * 0.3 + k * tW * 0.3, tTop + tH * 0.5, '#fff6c0'); }
+    if (giant && t2) for (let k = 0; k < 5; k++) P.e(cx - tW * 0.35 + k * tW * 0.18, tTop + tH * 0.18 + Math.abs(k - 2) * -0.3 * u, 0.7 * u, 0.7 * u, '#ece4cc');
+    if (giant && t3) { P.l(cx - tW * 0.3, tTop + tH * 0.35, cx - tW * 0.05, tTop + tH * 0.75, 1, '#a01818'); P.l(cx + tW * 0.1, tTop + tH * 0.35, cx + tW * 0.35, tTop + tH * 0.75, 1, '#a01818'); }
     if (s.loin) { P.p([[cx - tW * 0.6, hipY - u], [cx + tW * 0.6, hipY - u], [cx + tW * 0.5, hipY + 3 * u], [cx, hipY + 2 * u], [cx - tW * 0.5, hipY + 3.4 * u]], s.loin); }
-    else if (!s.robe) P.r(cx - tW * 0.55, hipY - u, tW * 1.1, 1.3 * u, '#3a2618');
+    if (!s.robe) P.r(cx - tW * 0.55, hipY - u, tW * 1.1, 1.3 * u, t3 ? GOLD : t2 ? '#4a2e1a' : '#3a2618');
     // head
     if (s.hood) P.e(hx, hy, hr * 1.25, hr * 1.2, s.hood);
-    P.e(hx, hy, hr, hr * (s.cyc ? 1.05 : 1), s.skin);
-    if (s.ears === 'gob') { P.p([[hx - hr * 0.6, hy - hr * 0.3], [hx - hr * 2.1, hy - hr * 0.9], [hx - hr * 0.6, hy + hr * 0.3]], s.skin); }
+    if (s.hood && t3) P.r(hx - hr * 1.1, hy + hr * 0.75, hr * 2.2, Math.max(1, u * 0.7), GOLD);
+    P.e(hx, hy, hr, hr, s.skin);
+    if (s.ears === 'gob') { P.p([[hx - hr * 0.6, hy - hr * 0.3], [hx - hr * 2.1, hy - hr * 0.9], [hx - hr * 0.6, hy + hr * 0.3]], s.skin); if (t3) P.px(hx - hr * 1.3, hy - hr * 0.35, GOLD); }
     if (s.ears === 'elf') { P.p([[hx - hr * 0.7, hy - hr * 0.1], [hx - hr * 1.7, hy - hr * 0.9], [hx - hr * 0.7, hy + hr * 0.3]], s.skin); }
     if (s.snout) P.e(hx + hr * 0.9, hy + hr * 0.25, hr * 0.7, hr * 0.45, s.skin);
     if (s.hair) P.e(hx - hr * 0.2, hy - hr * 0.55, hr * 0.95, hr * 0.55, s.hair);
-    if (s.mohawk) P.r(hx - hr * 0.5, hy - hr * 1.6, hr * 0.9, hr * 0.9, s.mohawk);
-    if (s.helmet) { P.e(hx, hy - hr * 0.35, hr * 1.1, hr * 0.8, s.helmet); P.r(hx + hr * 0.2, hy - hr * 0.1, hr * 0.8, 1, '#3a4450'); }
-    if (s.horns) { P.l(hx - hr * 0.5, hy - hr * 0.6, hx - hr * 1.6, hy - hr * 1.7, 1.4 * u, s.horns); P.l(hx + hr * 0.5, hy - hr * 0.6, hx + hr * 1.3, hy - hr * 1.8, 1.4 * u, s.horns); }
-    if (s.hat === 'straw') { P.e(hx, hy - hr * 0.6, hr * 1.9, hr * 0.45, '#e8c860'); P.e(hx, hy - hr * 0.95, hr * 0.95, hr * 0.6, '#d8b850'); }
-    if (s.hat === 'wizard') { P.e(hx, hy - hr * 0.6, hr * 1.7, hr * 0.4, s.cloth); P.p([[hx - hr, hy - hr * 0.7], [hx + hr, hy - hr * 0.7], [hx - hr * 0.6, hy - hr * 3.4]], s.cloth); }
-    if (s.beard) P.p([[hx - hr * 0.4, hy + hr * 0.1], [hx + hr * 1.1, hy + hr * 0.1], [hx + hr * 0.3, hy + hr * 2.4]], s.beard);
+    if (s.mohawk) P.r(hx - hr * 0.5, hy - hr * (t2 ? 2 : 1.6), hr * 0.9, hr * (t2 ? 1.3 : 0.9), s.mohawk);
+    let helm = false;
+    if (s.helmet) { helm = true; P.e(hx, hy - hr * 0.35, hr * 1.1, hr * 0.8, t2 ? shade(s.helmet, 0.2) : s.helmet); P.r(hx + hr * 0.2, hy - hr * 0.1, hr * 0.8, 1, '#3a4450'); if (t3) P.r(hx - hr * 1.0, hy - hr * 0.2, hr * 2.0, 1, GOLD); }
+    else if (t2 && !caster && !giant && !s.hood && !s.hat && !s.horns && !s.mohawk && !s.hair) {
+      helm = true; // gear-up helmet: goblins get a dented pot, others an iron cap with nose guard
+      if (gob) { P.e(hx - hr * 0.05, hy - hr * 0.5, hr * 1.05, hr * 0.65, RUST); P.r(hx - hr * 1.05, hy - hr * 0.35, hr * 2.1, 1, '#5a4a3a'); }
+      else { P.e(hx, hy - hr * 0.45, hr * 1.05, hr * 0.7, STEEL); P.r(hx + hr * 0.45, hy - hr * 0.3, 1, hr * 0.7, '#5a6470'); if (t3) P.r(hx - hr * 1.0, hy - hr * 0.3, hr * 2.0, 1, GOLD); }
+    }
+    if (t2 && s.hair && s.ears === 'elf') P.r(hx - hr * 0.9, hy - hr * 0.6, hr * 1.8, 1, t3 ? GOLD : '#d0d8e0'); // circlet
+    if (t2 && s.hair && !s.ears) P.r(hx - hr * 0.95, hy - hr * 0.55, hr * 1.9, 1, t3 ? GOLD : '#8a6238'); // hobbit headband
+    if (t3 && helm) P.p([[hx - hr * 0.1, hy - hr * 0.95], [hx - hr * 1.6, hy - hr * 1.9], [hx - hr * 0.3, hy - hr * 1.6], [hx + hr * 0.5, hy - hr * 1.0]], '#c8202a'); // plume
+    if (s.horns) { const hc = t3 ? GOLD : s.horns; P.l(hx - hr * 0.5, hy - hr * 0.6, hx - hr * (t2 ? 1.9 : 1.6), hy - hr * (t2 ? 2.0 : 1.7), 1.4 * u, hc); P.l(hx + hr * 0.5, hy - hr * 0.6, hx + hr * (t2 ? 1.5 : 1.3), hy - hr * (t2 ? 2.1 : 1.8), 1.4 * u, hc); }
+    if (s.hat === 'straw') { P.e(hx, hy - hr * 0.6, hr * 1.9, hr * 0.45, '#e8c860'); P.e(hx, hy - hr * 0.95, hr * 0.95, hr * 0.6, '#d8b850'); if (t2) P.r(hx - hr * 0.95, hy - hr * 0.75, hr * 1.9, 1, t3 ? GOLD : '#a0302a'); }
+    if (s.hat === 'wizard') { P.e(hx, hy - hr * 0.6, hr * 1.7, hr * 0.4, s.cloth); P.p([[hx - hr, hy - hr * 0.7], [hx + hr, hy - hr * 0.7], [hx - hr * 0.6, hy - hr * 3.4]], s.cloth);
+      if (t2) P.r(hx - hr, hy - hr * 0.85, hr * 2, Math.max(1, u * 0.6), t3 ? GOLD : '#d0d0dc'); if (t3) P.e(hx - hr * 0.6, hy - hr * 3.3, 0.9 * u, 0.9 * u, '#fff6a0'); }
+    if (s.beard) P.p([[hx - hr * 0.4, hy + hr * 0.1], [hx + hr * 1.1, hy + hr * 0.1], [hx + hr * 0.3, hy + hr * (t3 ? 2.8 : 2.4)]], s.beard);
     if (s.mask) P.r(hx - hr * 0.2, hy + hr * 0.15, hr * 1.2, hr * 0.5, '#14101e');
-    // eyes
+    // eyes (T3: glowing)
     const eye = s.eyes || '#1a1414';
-    if (s.cyc) { P.e(hx + hr * 0.35, hy - hr * 0.1, hr * 0.38, hr * 0.32, '#f4f0d0'); P.px(hx + hr * 0.5, hy - hr * 0.1, '#140c08'); P.r(hx - hr * 0.2, hy - hr * 0.55, hr, 1, skinD); }
+    if (t3 && s.eyes) { const ge = shade(s.eyes, 0.45); P.r(hx + hr * 0.3, hy - hr * 0.15, 2, 1, ge); if (hr > 3) P.r(hx - hr * 0.1, hy - hr * 0.15, 2, 1, ge); }
     else { P.px(hx + hr * 0.45, hy - hr * 0.05, eye); if (hr > 3) P.px(hx + hr * 0.05, hy - hr * 0.05, eye); }
     if (s.tusks) { P.px(hx + hr * 0.4, hy + hr * 0.55, '#f0ead0'); P.px(hx + hr * 0.8, hy + hr * 0.5, '#f0ead0'); if (hr > 4) P.r(hx + hr * 0.1, hy + hr * 0.45, hr * 0.8, 1, '#f0ead0'); }
+    // back shoulder pad
+    if (t2 && !caster && !giant) P.e(cx - tW * 0.4, shY - 0.2 * u, 1.5 * u * b, 1.1 * u, shade(t3 ? GOLD : plate, -0.25));
     // front arm + weapon
     const a = s.weapon === 'fists' ? (pose.atk === 1 ? -2.6 : pose.atk === 2 ? -1.05 : 0.15 + sw * 0.2)
       : pose.atk === 1 ? -2.4 : pose.atk === 2 ? 0.5 : (s.weapon === 'bow' && pose.shoot ? -0.05 : -0.9 + sw * 0.25);
     const fsx = cx + tW * 0.35, ex = fsx + Math.cos(a + 1.2) * armL * 0.95, ey = shY + Math.sin(a + 1.2) * armL * 0.95;
     const handX = s.weapon === 'bow' ? fsx + armL * 0.9 : ex, handY = s.weapon === 'bow' ? shY + u : ey;
-    if (s.shield) P.e(cx + tW * 0.55, tTop + tH * 0.55, 1.6 * u, 3 * u, s.shield);
+    if (s.shield) { if (t3) P.e(cx + tW * 0.55, tTop + tH * 0.55, 1.6 * u + 1, 3 * u + 1, GOLD); P.e(cx + tW * 0.55, tTop + tH * 0.55, 1.6 * u, 3 * u, t2 ? shade(s.shield, 0.15) : s.shield);
+      if (t2) P.r(cx + tW * 0.55 - 0.5, tTop + tH * 0.55 - 2 * u, 1, 4 * u, t3 ? GOLD : '#d0d8e0'); }
     P.l(fsx, shY, handX, handY, 2 * u * b, s.robe ? s.cloth : s.skin);
+    if (t2 && giant) P.l(fsx + (handX - fsx) * 0.6, shY + (handY - shY) * 0.6, fsx + (handX - fsx) * 0.8, shY + (handY - shY) * 0.8, 2.3 * u * b, t3 ? GOLD : '#6a6e78');
+    if (t2 && !caster && !giant) { P.e(fsx, shY - 0.1 * u, 1.6 * u * b, 1.2 * u, t3 ? GOLD : plate); if (!gob) P.px(fsx, shY - 0.6 * u, shade(t3 ? GOLD : plate, 0.4)); }
     if (s.weapon === 'fists') P.e(handX, handY, 1.7 * u, 1.7 * u, s.skin);
-    if (!pose.unarmed) weapon(P, s.weapon, handX, handY, a, u, { orb: s.orb, g });
-    return { c: finish(c, { seed: h * 13 + (pose.walk || 0) }), ax: cx, ay: fy, h };
+    if (!pose.unarmed) weapon(P, s.weapon, handX, handY, a, u, { orb: s.orb, g, tier: T, metal: METAL[T - 1] });
+    return { c: finish(c, { seed: h * 13 + (pose.walk || 0) }), ax: cx, ay: fy, h, face: { x: hx + hr * 0.15, y: hy + (s.hat === 'wizard' ? -hr * 0.2 : 0), r: hr } };
+  }
+
+  // The Cyclops: a hunched, massively muscled one-eyed brute (like the reference art)
+  function brute(s, pose) {
+    const T = pose.tier || 1, t2 = T >= 2, t3 = T >= 3;
+    const h = Math.round(s.h * G.SCALE), u = h / 16;
+    const W = Math.ceil(h * 2.1), H = Math.ceil(h * 1.6);
+    const [c, g] = canvas(W, H), P = pen(g);
+    const cx = Math.round(W * 0.44), fy = Math.round(h * 1.52);
+    const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
+    const skin = s.skin, sk2 = shade(skin, -0.3), sk3 = shade(skin, 0.16), dark = shade(skin, -0.5);
+    const legL = 4.4 * u, hipY = fy - legL - bob, waist = 2.9 * u, shW = 5.6 * u, tTop = hipY - 6.6 * u;
+    const leg = (o, col) => {
+      P.e(cx + o, hipY + 1.1 * u, 2.1 * u, 2.3 * u, col);
+      P.r(cx + o - 1.45 * u, hipY + 1.6 * u, 2.9 * u, legL - 2.2 * u, col);
+      P.e(cx + o + 0.7 * u, fy - 0.75 * u, 2.3 * u, 1 * u, shade(col, -0.25));
+    };
+    const arm = (sx, sy, a1, a2, col, front) => {
+      const ex = sx + Math.cos(a1) * 3.5 * u, ey = sy + Math.sin(a1) * 3.5 * u, fx = ex + Math.cos(a2) * 3.3 * u, fy2 = ey + Math.sin(a2) * 3.3 * u;
+      P.l(sx, sy, ex, ey, 3 * u, col); P.l(ex, ey, fx, fy2, 2.6 * u, col);
+      if (front) P.e(sx + (ex - sx) * 0.55, sy + (ey - sy) * 0.55 - 0.5 * u, 1.1 * u, 0.8 * u, sk3); // bicep highlight
+      if (t2) P.l(ex + (fx - ex) * 0.55, ey + (fy2 - ey) * 0.55, ex + (fx - ex) * 0.8, ey + (fy2 - ey) * 0.8, 2.9 * u, t3 ? GOLD : '#5e626c'); // bracer
+      if (t3) P.l(sx + (ex - sx) * 0.35, sy + (ey - sy) * 0.35, sx + (ex - sx) * 0.5, sy + (ey - sy) * 0.5, 3.2 * u, GOLD); // armband
+      P.e(fx, fy2, 1.8 * u, 1.7 * u, col); P.r(fx - 0.6 * u, fy2 - 0.4 * u, 1.2 * u, Math.max(1, 0.25 * u), front ? sk2 : dark);
+    };
+    // back leg + back arm (darker)
+    leg(-1.9 * u - sw * 1.3 * u, sk2);
+    arm(cx - shW * 0.85, tTop + 1.7 * u, 1.75 - sw * 0.25, 1.6 - sw * 0.2, sk2, false);
+    leg(1.9 * u + sw * 1.3 * u, skin);
+    // torso: broad V-shaped chest, thick waist
+    P.p([[cx - shW, tTop + 1.2 * u], [cx + shW, tTop + 1.2 * u], [cx + waist, hipY], [cx - waist, hipY]], skin);
+    P.e(cx, tTop + 2.6 * u, shW * 0.95, 2.8 * u, skin);
+    P.e(cx, hipY - 1.4 * u, waist * 1.1, 1.9 * u, skin);
+    P.e(cx - shW * 0.4, tTop + 2.4 * u, shW * 0.44, 1.5 * u, sk3); P.e(cx + shW * 0.4, tTop + 2.4 * u, shW * 0.44, 1.5 * u, sk3);
+    P.r(cx - shW * 0.75, tTop + 3.8 * u, shW * 0.65, Math.max(1, 0.35 * u), sk2); P.r(cx + shW * 0.1, tTop + 3.8 * u, shW * 0.65, Math.max(1, 0.35 * u), sk2);
+    P.r(cx - 0.2 * u, tTop + 4 * u, Math.max(1, 0.4 * u), hipY - tTop - 4.6 * u, sk2);
+    for (let k = 0; k < 3; k++) { P.r(cx - 1.6 * u, tTop + (4.9 + k * 1.15) * u, 3.2 * u, Math.max(1, 0.3 * u), sk2); }
+    if (t2) for (let k = 0; k < 6; k++) P.e(cx - shW * 0.55 + k * shW * 0.22, tTop + 1.6 * u + Math.abs(k - 2.5) * -0.25 * u, 0.55 * u, 0.7 * u, '#ece4cc'); // bone necklace
+    if (t3) { P.l(cx - shW * 0.6, tTop + 2 * u, cx - shW * 0.25, tTop + 3.4 * u, Math.max(1, 0.5 * u), '#a01818'); P.l(cx + shW * 0.25, tTop + 2 * u, cx + shW * 0.6, tTop + 3.4 * u, Math.max(1, 0.5 * u), '#a01818'); }
+    // loincloth with a ragged hem
+    const lc = s.loin || '#d08a30';
+    P.p([[cx - waist * 1.15, hipY - 0.7 * u], [cx + waist * 1.15, hipY - 0.7 * u], [cx + waist * 1.0, hipY + 2.2 * u], [cx + waist * 0.5, hipY + 1.5 * u], [cx + waist * 0.1, hipY + 2.6 * u], [cx - waist * 0.35, hipY + 1.6 * u], [cx - waist * 0.8, hipY + 2.4 * u], [cx - waist * 1.05, hipY + 1.4 * u]], lc);
+    P.r(cx - waist * 1.15, hipY - 0.9 * u, waist * 2.3, Math.max(1, 0.6 * u), t3 ? GOLD : '#6a3a18');
+    if (t3) { P.e(cx, hipY - 0.6 * u, 0.9 * u, 0.9 * u, '#ece4cc'); P.px(cx - 0.3 * u, hipY - 0.7 * u, '#140c10'); P.px(cx + 0.3 * u, hipY - 0.7 * u, '#140c10'); }
+    // head sunk between the shoulders
+    const hr = 2.15 * u, hx = cx + 1.0 * u, hy = tTop + 0.1 * u;
+    P.e(hx - hr * 0.95, hy + 0.1 * u, hr * 0.32, hr * 0.42, sk2); // ear
+    P.e(hx, hy, hr, hr * 1.05, skin);
+    P.r(hx - hr * 0.85, hy - hr * 0.62, hr * 1.75, hr * 0.34, sk2); // heavy brow
+    const iris = t3 ? '#fff6a0' : '#ffd23a';
+    if (t3) P.e(hx + hr * 0.28, hy - hr * 0.08, hr * 0.62, hr * 0.52, '#ffb020');
+    P.e(hx + hr * 0.28, hy - hr * 0.08, hr * 0.5, hr * 0.42, '#f4f0dc');
+    P.e(hx + hr * 0.36, hy - hr * 0.08, hr * 0.28, hr * 0.28, iris);
+    P.r(hx + hr * 0.36, hy - hr * 0.16, Math.max(1, 0.4 * u), Math.max(1, 0.5 * u), '#140c08');
+    P.r(hx - hr * 0.1, hy + hr * 0.5, hr * 0.95, Math.max(1, 0.35 * u), dark); // mouth
+    P.r(hx + hr * 0.05, hy + hr * 0.3, Math.max(1, 0.35 * u), hr * 0.25, '#f0ead0'); P.r(hx + hr * 0.6, hy + hr * 0.3, Math.max(1, 0.35 * u), hr * 0.25, '#f0ead0'); // tusks
+    // deltoids
+    P.e(cx - shW * 0.9, tTop + 1.7 * u, 1.9 * u, 1.8 * u, sk2);
+    P.e(cx + shW * 0.92, tTop + 1.7 * u, 2 * u, 1.9 * u, skin);
+    if (t2) { P.e(cx + shW * 0.95, tTop + 1.3 * u, 1.9 * u, 1.1 * u, t3 ? GOLD : '#6a6e78'); P.p([[cx + shW * 0.7, tTop + 0.6 * u], [cx + shW * 0.8, tTop - 1.4 * u], [cx + shW * 1.0, tTop + 0.5 * u]], '#d8dce4'); P.p([[cx + shW * 1.05, tTop + 0.7 * u], [cx + shW * 1.25, tTop - 1.0 * u], [cx + shW * 1.3, tTop + 0.9 * u]], '#d8dce4'); }
+    // front arm: hanging / wind-up overhead / punch
+    const [a1, a2] = pose.atk === 1 ? [-1.95, -2.5] : pose.atk === 2 ? [0.25, 0.15] : [1.25 + sw * 0.2, 1.1 + sw * 0.2];
+    arm(cx + shW * 0.92, tTop + 1.8 * u, a1, a2, skin, true);
+    return { c: finish(c, { seed: h * 13 + (pose.walk || 0) + T * 7, noise: 0.12 }), ax: cx, ay: fy, h, face: { x: hx + hr * 0.2, y: hy, r: hr } };
   }
 
   // ---------- QUADRUPEDS ----------
   function wolf(pose) {
-    const K = G.SCALE, [c, g] = canvas(Math.ceil(30 * K), Math.ceil(20 * K)), P = pen(g); g.scale(K, K); const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2);
-    const fur = '#7a7068', d = '#56504a';
+    const T = pose.tier || 1, K = G.SCALE, [c, g] = canvas(Math.ceil(30 * K), Math.ceil(20 * K)), P = pen(g); g.scale(K, K); const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2);
+    const fur = T >= 3 ? '#8a8078' : '#7a7068', d = '#56504a';
     P.l(6, 9, 1, 5 + sw, 2.4, fur); // tail
     for (const [x, o, col] of [[9, -sw, d], [19, sw, d], [10, sw, fur], [20, -sw, fur]]) P.l(x, 11, x + o * 2, 17, 2, col);
     P.e(14, 10, 8, 4, fur); P.e(14, 12, 6, 2, '#a09890');
+    if (T >= 3) { P.e(12, 7.5, 6, 2.2, '#a4adb8'); P.r(7, 7, 10, 1, GOLD); }
     const jaw = pose.atk ? 2 : 0;
     P.e(23, 7, 4, 3.4, fur); P.p([[25, 6], [30, 7 - jaw * 0.3], [25, 9]], fur); P.p([[25, 9], [29, 10 + jaw], [25, 10]], d);
-    P.p([[21, 5], [22, 1], [24, 5]], d); P.px(25, 6, '#ffd040');
+    P.p([[21, 5], [22, 1], [24, 5]], d);
+    if (T >= 2) { P.l(20.5, 4.5, 20.5, 10.5, 1.6, '#4a2e1a'); P.px(20, 4, '#d8dce4'); P.px(21, 7, '#d8dce4'); P.px(20, 10, '#d8dce4'); }
+    if (T >= 3) { P.r(24, 5, 2, 1, '#fff080'); } else P.px(25, 6, '#ffd040');
     g.setTransform(1, 0, 0, 1, 0, 0);
-    return { c: finish(c, { seed: 3 }), ax: 15 * K, ay: 18 * K, h: 12 * K };
+    return { c: finish(c, { seed: 3 }), ax: 15 * K, ay: 18 * K, h: 12 * K, face: { x: 25 * K, y: 7 * K, r: 4 * K } };
   }
 
   // Dragon family (drake / elder / wyrm). k = scale, pal = colours
   function dragon(pose, k, pal) {
+    const T = pose.tier || 1;
     const W = Math.ceil(132 * k), H = Math.ceil(96 * k);
     const [c, g] = canvas(W, H), P = pen(g); g.scale(k, k);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), wing = pose.wing || 0, open = pose.atk ? 1 : 0;
     const body = pal.body, dk = shade(body, -0.35), belly = pal.belly, bone = pal.bone, mem = pal.mem;
-    // far wing
+    const horn = T >= 3 ? GOLD : bone, spike = T >= 3 ? '#e0b040' : bone;
     const wingPts = (o) => wing === 1 ? [[64 + o, 42], [38 + o, 2], [58 + o, 6], [80 + o, 0], [92 + o, 14], [74 + o, 44]]
       : wing === 2 ? [[64 + o, 42], [30 + o, 58], [50 + o, 66], [70 + o, 72], [84 + o, 60], [76 + o, 44]]
       : [[58 + o, 44], [44 + o, 16], [60 + o, 20], [76 + o, 14], [80 + o, 44]];
     P.p(wingPts(-6), shade(mem, -0.3));
-    // tail
     for (let i = 0; i < 14; i++) { const t = i / 13; P.e(40 - t * 36, 62 + Math.sin(t * 3 + 1) * 10 + t * 6, 9 - t * 7.5, 8 - t * 6.5, i % 2 ? body : dk); }
-    // far legs
+    if (T >= 2) for (let i = 0; i < 5; i++) { const t = (i + 1) / 7, tx = 40 - t * 36, ty = 62 + Math.sin(t * 3 + 1) * 10 + t * 6 - (8 - t * 6.5); P.p([[tx - 2, ty + 1], [tx, ty - 4], [tx + 2, ty + 1]], spike); }
     P.l(46, 62, 44 - sw * 4, 84, 7, dk); P.l(82, 62, 84 + sw * 4, 84, 6, dk);
-    // body
     P.e(64, 56, 28, 17, body); P.e(66, 64, 22, 8, belly);
     for (let i = 0; i < 6; i++) P.r(52 + i * 5, 62, 1, 7, shade(belly, -0.25));
-    // neck
     for (let i = 0; i < 7; i++) { const t = i / 6; P.e(86 + t * 14, 48 - t * 22, 9 - t * 2.5, 8 - t * 2, body); }
-    // head
     const hx = 110, hy = 24;
     P.e(hx, hy, 11, 7, body); P.p([[hx + 4, hy - 4], [hx + 20, hy - 1], [hx + 19, hy + 3], [hx + 4, hy + 4]], body);
     P.p([[hx + 2, hy + 3], [hx + 18, hy + 4 + open * 8], [hx + 2, hy + 8 + open * 3]], dk);
     if (open) { P.p([[hx + 4, hy + 4], [hx + 17, hy + 4], [hx + 15, hy + 9]], '#7a1a1a'); for (let i = 0; i < 4; i++) P.r(hx + 6 + i * 3, hy + 4, 1, 2, '#f0ead0'); }
     else for (let i = 0; i < 4; i++) P.r(hx + 6 + i * 3, hy + 4, 1, 2, '#f0ead0');
-    P.l(hx - 4, hy - 4, hx - 18, hy - 14, 3, bone); P.l(hx, hy - 5, hx - 10, hy - 16, 2.4, bone);
-    P.e(hx + 5, hy - 2, 1.4, 1.1, pal.eye);
-    // near legs + claws
+    P.l(hx - 4, hy - 4, hx - 18, hy - 14, 3, horn); P.l(hx, hy - 5, hx - 10, hy - 16, 2.4, horn);
+    if (T >= 2) { P.l(hx - 6, hy + 2, hx - 17, hy - 2, 2.2, horn); P.l(hx + 8, hy - 4, hx + 6, hy - 9, 1.8, horn); } // extra horns + nose horn
+    if (T >= 3) P.e(hx + 5, hy - 2, 2.4, 1.8, shade(pal.eye, 0.3));
+    P.e(hx + 5, hy - 2, 1.4, 1.1, T >= 3 ? '#fff4a0' : pal.eye);
     P.l(50, 62, 48 + sw * 4, 86, 8, body); P.l(80, 62, 82 - sw * 4, 86, 7, body);
-    for (const x of [48 + sw * 4, 82 - sw * 4]) for (let i = 0; i < 3; i++) P.l(x, 86, x + 2 + i * 2, 89, 1.2, bone);
-    // near wing (membrane + bones)
+    for (const x of [48 + sw * 4, 82 - sw * 4]) for (let i = 0; i < 3; i++) P.l(x, 86, x + 2 + i * 2, 89, 1.2, T >= 3 ? GOLD : bone);
     const wp = wingPts(4); P.p(wp, mem);
     for (let i = 1; i < wp.length - 1; i++) P.l(wp[0][0], wp[0][1], wp[i][0], wp[i][1], 1.6, bone);
-    // spines
-    for (let i = 0; i < 6; i++) P.p([[46 + i * 8, 41 - (i > 3 ? (i - 3) * 2 : 0)], [49 + i * 8, 35 - i], [52 + i * 8, 41]], bone);
+    const sh = T >= 2 ? 3 : 0;
+    for (let i = 0; i < 6; i++) P.p([[46 + i * 8, 41 - (i > 3 ? (i - 3) * 2 : 0)], [49 + i * 8, 35 - i - sh], [52 + i * 8, 41]], spike);
     g.setTransform(1, 0, 0, 1, 0, 0);
     finish(c, { seed: 99, noise: 0.14, grad: 0.15 });
-    if (pal.vein) veins(c, pal.vein, 11 + (pose.walk || 0), Math.round(30 * k), [20 * k, 18 * k, 100 * k, 70 * k]);
-    return { c, ax: 64 * k, ay: 88 * k, h: 80 * k };
+    const vein = pal.vein || (T >= 3 ? '#ff9a20' : null);
+    if (vein) veins(c, T >= 3 ? shade(vein, 0.3) : vein, 11 + (pose.walk || 0), Math.round(30 * k * (T >= 3 ? 1.9 : T >= 2 ? 1.3 : 1) * (pal.vein ? 1 : 0.6)), [20 * k, 18 * k, 100 * k, 70 * k]);
+    return { c, ax: 64 * k, ay: 88 * k, h: 80 * k, face: { x: (hx + 6) * k, y: (hy + 1) * k, r: 12 * k } };
   }
   const DRAGONS = {
     drake:  [0.42, { body: '#4a7a3a', belly: '#c8b870', bone: '#d8c890', mem: '#6a4a3a', eye: '#ffcc30' }],
@@ -230,18 +336,22 @@ G.Art = (() => {
   };
 
   // ---------- SPRITE SETS ----------
+  // sprite(key, tier = 1): every frame carries { c, ax, ay, h, face: {x, y, r} }
   const cache = {};
-  function sprite(key) {
-    if (cache[key]) return cache[key];
-    const set = {};
-    const gen = (pose) => key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose);
+  function sprite(key, tier = 1) {
+    tier = Math.max(1, Math.min(3, tier | 0 || 1));
+    const ck = key + '|' + tier;
+    if (cache[ck]) return cache[ck];
+    const set = { tier };
+    const gen = (pose) => { pose.tier = tier; return key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose); };
     set.walk = [0, 1, 2, 3].map((w) => gen({ walk: w }));
     set.atk = [gen({ atk: 1 }), gen({ atk: 2 })];
     set.unarmed = [0, 1, 2, 3].map((w) => gen({ walk: w, unarmed: true }));
     if (DRAGONS[key]) set.fly = [gen({ wing: 1, walk: 0 }), gen({ wing: 2, walk: 0 }), gen({ wing: 1, atk: 1 })];
     if (SPEC[key] && SPEC[key].weapon === 'bow') set.shoot = gen({ shoot: true });
     set.h = set.walk[0].h;
-    return (cache[key] = set);
+    set.face = set.walk[0].face;
+    return (cache[ck] = set);
   }
 
   // ---------- SCENERY ----------

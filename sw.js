@@ -1,7 +1,7 @@
 // Offline support for the installed app. Bump VERSION whenever game files change.
-const VERSION = 'warcamp-v0.1.4';
+const VERSION = 'warcamp-v0.2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/data.js', 'js/art.js', 'js/terrain.js', 'js/fx.js', 'js/battle.js', 'js/core.js', 'js/run.js', 'js/ui.js', 'js/scenes.js'];
+  'js/data.js', 'js/art.js', 'js/terrain.js', 'js/fx.js', 'js/battle.js', 'js/core.js', 'js/cards.js', 'js/music.js', 'js/mapart.js', 'js/run.js', 'js/ui.js', 'js/scenes.js'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

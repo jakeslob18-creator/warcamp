@@ -5,9 +5,10 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 ## Core loop
 1. **Free starter pack.** Pick 1 of 4 unit cards.
 2. **First skirmish** vs 2 goblins. It can't be lost.
-3. **Rewards:** $10 for the territory (fortress $15, boss $20), +$1 per surviving *card* (not per unit), plus interest of $1 per $10 held, capped at $5.
+3. **Rewards:** $10 for the territory (fortress $15, boss $20, tame $6), +$1 per **unused team slot** (field a leaner army for more gold: high risk, high reward), plus interest of $1 per $10 held, capped at $5.
 4. **Shop** (Balatro layout): a rerollable card row on top, a relic bottom-left ($20), packs bottom-right ($5 creature / $5 magic). A reroll costs $2, then +1 per reroll, and the cost resets every shop.
-5. **Next Round:** choose a path on a left-to-right map. The nodes are battles, fortresses, treasure, wild tame battles, shops, rare merchants, and the boss.
+5. **Next Round:** choose a path on a left-to-right map. The nodes are battles, fortresses, treasure, wild tame battles, elite merchants, and the boss.
+   - **Elite merchants** (shop nodes on the path) have 5 slots (3 cards + 2 items), no rerolls and no packs. Rare, epic, legendary and mythic odds are roughly tripled (0/10/42/27/18/3). Items: gemstones, relics, and the Muster Horn (+1 team size).
 6. Beat the boss to clear the stage. Team size goes up by 2, then you move to the next biome.
 
 ## Cards
@@ -54,6 +55,20 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 - Dragonkind: Kobolds, Young Drake, Elder Stormscale (legendary), Ashen Wyrm (mythic placeholder)
 - Giants: Forest Troll, Cyclops
 - Beasts: Dire Wolves
+
+## Traits (TFT-style)
+Every unit has a species and a class. A trait counts distinct card types fielded.
+- Classes: Tank (armor), Brawler (max HP), Ranger (damage grows with distance), Marksman (attack speed), Assassin (crits; ×4 backstabs at 3), Mage (ability power + starting mana).
+- Species: Goblins (attack speed + frenzy), Orcs (bloodrage below 50% HP), Humans (armor, regen at 6), Elves (dodge), Dragonkind (burn on hit, fire resistance), Giants (HP, unstoppable at 2), Beasts (lifesteal).
+- Exact thresholds and values live in `G.TRAITS` in data.js.
+
+## Evolution
+Each tier upgrade raises stats, changes the unit's look (Tier 2 gear, Tier 3 elite trim), and upgrades its ability (`ability.up` in data.js).
+Before buying or taking a duplicate, or using a gem, the game previews current vs next tier side by side.
+
+## Controls
+- Mouse wheel or two-finger pinch zooms the battlefield; drag empty ground to pan. The − / + / 1× buttons are in the top-right.
+- Bottom-right toggles: fullscreen, music, sound effects.
 
 ## Next up / ideas
 - Race synergies (TFT traits), e.g. 3 Goblins = +attack speed

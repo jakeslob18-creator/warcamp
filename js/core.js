@@ -1,6 +1,7 @@
 // ===== WARCAMP — engine core: screen scaling, input, text, sound, cards =====
 G.W = 640; G.H = 360;
-G.FONT = '"Pixelify Sans", "Courier New", monospace';
+G.FONT = '"Alegreya Sans", "Trebuchet MS", sans-serif';   // body / numbers: readable with a calligraphic feel
+G.FONT_H = '"Cinzel", Georgia, serif';                       // headings: fantasy capitals
 
 // ---------- canvas + crisp scaling (integer device-pixel scale, pixel art stays sharp, text stays crisp) ----------
 G.initScreen = (cv) => {
@@ -37,12 +38,29 @@ G.initInput = (cv) => {
   const I = G.input;
   const pos = (e) => { const r = cv.getBoundingClientRect(); I.x = ((e.clientX - r.left) / r.width) * G.W; I.y = ((e.clientY - r.top) / r.height) * G.H; };
   const find = () => { for (let i = I.hits.length - 1; i >= 0; i--) { const h = I.hits[i]; if (I.x >= h.x && I.x <= h.x + h.w && I.y >= h.y && I.y <= h.y + h.h) return h; } return null; };
+  // two-finger pinch: tracked separately; it cancels any press/drag in progress
+  const ptrs = new Map(), lp = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * G.W, ((e.clientY - r.top) / r.height) * G.H]; };
+  const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; };
   cv.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {} pos(e); I.down = true; I.sx = I.x; I.sy = I.y; I.moved = false;
-    G.Sfx.unlock(); const h = find(); I.pressHit = h; if (h && h.down) h.down(I.x, I.y);
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    ptrs.set(e.pointerId, lp(e));
+    G.Sfx.unlock(); if (G.Music) G.Music.unlock();
+    if (ptrs.size === 2) { // start pinch
+      if (I.drag && I.drag.cancel) I.drag.cancel(); I.drag = null; I.pressHit = null; I.down = false; I.pinch = pinchState(); return;
+    }
+    if (ptrs.size > 2) return;
+    pos(e); I.down = true; I.sx = I.x; I.sy = I.y; I.moved = false;
+    const h = find(); I.pressHit = h; if (h && h.down) h.down(I.x, I.y);
   });
-  cv.addEventListener('pointermove', (e) => { pos(e); if (I.down && Math.hypot(I.x - I.sx, I.y - I.sy) > 4) I.moved = true; if (I.drag && I.drag.move) I.drag.move(I.x, I.y); });
+  cv.addEventListener('pointermove', (e) => {
+    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, lp(e));
+    if (I.pinch && ptrs.size === 2) { const p = pinchState(); if (G.scene && G.scene.pinch) G.scene.pinch(p.d / I.pinch.d, p.mx, p.my, p.mx - I.pinch.mx, p.my - I.pinch.my); I.pinch = p; return; }
+    pos(e); if (I.down && Math.hypot(I.x - I.sx, I.y - I.sy) > 4) I.moved = true; if (I.drag && I.drag.move) I.drag.move(I.x, I.y);
+  });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); pos(e); if (G.scene && G.scene.wheel) G.scene.wheel(e.deltaY, I.x, I.y); }, { passive: false });
   const up = (e) => {
+    ptrs.delete(e.pointerId);
+    if (I.pinch) { if (ptrs.size < 2) I.pinch = null; return; }
     pos(e); if (!I.down) return; I.down = false;
     if (I.drag) { const d = I.drag; I.drag = null; if (d.drop) d.drop(I.x, I.y, I.moved); return; }
     // Hit regions are rebuilt every frame, so a tap is "released while still inside what you pressed"
@@ -60,10 +78,18 @@ G.hit = (x, y, w, h, o) => G.input.hits.push(Object.assign({ x, y, w, h }, o));
 G.over = (x, y, w, h) => { const I = G.input; return I.x >= x && I.x <= x + w && I.y >= y && I.y <= y + h; };
 
 // ---------- drawing helpers ----------
-G.txt = (c, s, x, y, col = '#fff', size = 8, align = 'left', outline = true) => {
-  c.font = `${size}px ${G.FONT}`; c.textAlign = align; c.textBaseline = 'middle';
+// size is in logical px (canvas is 640x360). Pass head=true for the Cinzel heading face.
+G.txt = (c, s, x, y, col = '#fff', size = 8, align = 'left', outline = true, head = false) => {
+  c.font = `${head ? 700 : 700} ${size}px ${head ? G.FONT_H : G.FONT}`; c.textAlign = align; c.textBaseline = 'middle';
   if (outline) { c.lineJoin = 'round'; c.strokeStyle = '#140c10'; c.lineWidth = Math.max(2, size / 3.5); c.strokeText(s, x, y); }
   c.fillStyle = col; c.fillText(s, x, y);
+};
+// word-wrapped text; returns the y below the last line
+G.wrap = (c, s, x, y, maxW, size = 10, col = '#e8dcc0', lh = 1.25, align = 'left') => {
+  c.font = `700 ${size}px ${G.FONT}`; const words = String(s).split(' '); let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { G.txt(c, line, x, y, col, size, align); y += size * lh; line = w; c.font = `700 ${size}px ${G.FONT}`; } else line = t; }
+  if (line) { G.txt(c, line, x, y, col, size, align); y += size * lh; }
+  return y;
 };
 G.panel = (c, x, y, w, h, col = '#2a2030', edge = '#140c10', lite) => {
   c.fillStyle = edge; c.fillRect(x - 1, y - 1, w + 2, h + 2);
@@ -92,71 +118,6 @@ G.makeIcons = () => {
   G.gemIcon = {}; for (const r of G.RARITIES) G.gemIcon[r.id] = G.Art.icon('gem', r.color);
 };
 G.SPELL_ICON = { heal: 'heart', lightning: 'bolt', drums: 'drum', fireball: 'flame', meteor: 'meteor' };
-
-// ---------- cards ----------
-G.uid = () => Math.random().toString(36).slice(2, 9);
-G.cardDef = (card) => (card.kind === 'spell' ? G.SPELLS[card.id] : G.UNITS[card.id]);
-G.cardPrice = (card) => G.RAR[G.cardDef(card).rarity].price;
-G.sellPrice = (card) => Math.max(1, Math.floor(G.cardPrice(card) / 2) * (card.tier || 1));
-
-G.drawCard = (c, card, x, y, w, h, o = {}) => {
-  const def = G.cardDef(card), rar = G.RAR[def.rarity], spell = card.kind === 'spell';
-  const t = o.time || 0;
-  c.save(); c.translate(Math.round(x), Math.round(y));
-  // frame
-  c.fillStyle = '#140c10'; c.fillRect(-1, -1, w + 2, h + 2);
-  c.fillStyle = rar.color; c.fillRect(0, 0, w, h);
-  if (def.rarity === 'mythic' || def.rarity === 'legendary') { c.fillStyle = `rgba(255,255,255,${0.15 + Math.sin(t * 4) * 0.12})`; c.fillRect(0, 0, w, h); }
-  const ah = Math.round(h * 0.7);
-  // art window
-  const bg = spell ? '#2a1e3a' : G.RACES[def.race] || '#444';
-  const gr = c.createLinearGradient(0, 2, 0, ah); gr.addColorStop(0, G.Art.shade(bg, -0.25)); gr.addColorStop(1, G.Art.shade(bg, -0.7));
-  c.fillStyle = gr; c.fillRect(2, 2, w - 4, ah);
-  c.save(); c.beginPath(); c.rect(2, 2, w - 4, ah); c.clip();
-  if (spell) {
-    const ic = G.icons[G.SPELL_ICON[card.id]], s = Math.max(1, Math.floor((w - 8) / 16));
-    c.fillStyle = 'rgba(255,255,255,0.06)'; c.beginPath(); c.arc(w / 2, ah / 2 + 2, w * 0.38, 0, 7); c.fill();
-    c.drawImage(ic, Math.round(w / 2 - 8 * s), Math.round(ah / 2 + 2 - 8 * s + Math.sin(t * 2) * 1.5), 16 * s, 16 * s);
-  } else {
-    const spr = G.Art.sprite(def.sprite).walk[0], cw = spr.c.width, chh = spr.ay;
-    const avail = ah - 4, sc = avail / (chh * 0.95);
-    c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(w / 2, ah - 2, w * 0.3, 3, 0, 0, 7); c.fill();
-    if (sc >= 1) { const s = Math.min(Math.floor(sc), Math.floor((w - 6) / (cw * 0.62)) || 1) || 1; c.drawImage(spr.c, Math.round(w / 2 - spr.ax * s), Math.round(ah + 1 - spr.ay * s), cw * s, spr.c.height * s); }
-    else { // big beast: crop to the head and shoulders, art-forward
-      const s = Math.max(0.5, Math.min(1, (w * 1.7) / cw)), fx = cw * 0.92 - (w - 4) / s, fy = chh * 0.0;
-      c.imageSmoothingEnabled = false; c.drawImage(spr.c, fx, fy, (w - 4) / s, ah / s, 2, 2, w - 4, ah);
-    }
-  }
-  c.restore();
-  // name strip
-  c.fillStyle = 'rgba(20,12,16,0.82)'; c.fillRect(2, ah - 9, w - 4, 10);
-  const nm = def.name.length * 3.6 > w - 6 && w < 60 ? def.name.split(' ').slice(-1)[0] : def.name;
-  G.txt(c, nm, w / 2, ah - 4, '#fff', w < 60 ? 6 : 7, 'center', false);
-  // stats row: attack (left), armor (middle), health (right)
-  c.fillStyle = '#1e1622'; c.fillRect(2, ah + 2, w - 4, h - ah - 4);
-  if (spell) {
-    G.txt(c, def.kind === 'heal' ? `HEAL ${def.power}` : def.kind === 'buff' ? '+40% ATK' : `DMG ${def.power}`, w / 2, ah + (h - ah) / 2, '#e8d8ff', w < 60 ? 6 : 7, 'center', false);
-  } else {
-    const st = G.tierStats(def, card.tier || 1), cy = ah + (h - ah) / 2 + 0.5, fs = w < 60 ? 6 : 7, is = w < 60 ? 6 : 8;
-    const cols = [[G.icons.sword, Math.round(st.atk), '#ffb0a0'], [G.icons.shield, st.armor, '#b8d0ff'], [G.icons.heart, st.hp, '#ff8a9a']];
-    cols.forEach(([ic, v, col], i) => { const cx = 2 + ((w - 4) / 3) * (i + 0.5); c.drawImage(ic, Math.round(cx - is - 1), Math.round(cy - is / 2), is, is); G.txt(c, String(v), cx + 1, cy, col, fs, 'left', false); });
-    // tier pips + swarm count + team cost
-    for (let i = 0; i < (def.rarity === 'mythic' ? 0 : card.tier || 1); i++) { c.fillStyle = '#140c10'; c.fillRect(3 + i * 5, 3, 5, 5); c.fillStyle = '#ffd23a'; c.fillRect(4 + i * 5, 4, 3, 3); }
-    if (st.count > 1) G.txt(c, '×' + st.count, 4, ah - 15, '#fff', 7, 'left');
-    c.fillStyle = '#140c10'; c.fillRect(w - 12, 2, 10, 10); c.fillStyle = '#3d6bff'; c.fillRect(w - 11, 3, 8, 8); G.txt(c, String(def.cost), w - 7, 7.5, '#fff', 7, 'center', false);
-  }
-  if (o.sel) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(-2, -2, w + 4, h + 4); }
-  if (o.dim) { c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(-1, -1, w + 2, h + 2); }
-  c.restore();
-};
-G.drawCardBack = (c, x, y, w, h, col = '#b04dff', label = '') => {
-  c.save(); c.translate(Math.round(x), Math.round(y));
-  c.fillStyle = '#140c10'; c.fillRect(-1, -1, w + 2, h + 2); c.fillStyle = col; c.fillRect(0, 0, w, h);
-  c.fillStyle = G.Art.shade(col, -0.35); for (let i = 0; i < w; i += 6) c.fillRect(i, 0, 3, h);
-  c.fillStyle = G.Art.shade(col, 0.3); c.fillRect(4, 4, w - 8, h - 8); c.fillStyle = G.Art.shade(col, -0.2); c.fillRect(6, 6, w - 12, h - 12);
-  if (label) G.txt(c, label, w / 2, h / 2, '#fff', 8, 'center');
-  c.restore();
-};
 
 // ---------- sound: tiny WebAudio synth for punchy, satisfying effects ----------
 G.Sfx = (() => {

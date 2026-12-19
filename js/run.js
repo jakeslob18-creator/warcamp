@@ -14,7 +14,7 @@ G.Run = (() => {
     hasSave() { try { const d = JSON.parse(localStorage.getItem(SAVE)); return !!(d && d.started); } catch (e) { return false; } },
     clear() { try { localStorage.removeItem(SAVE); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
-    teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 2 : 0),
+    teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 2 : 0) + (RN.s.bonusTeam || 0),
     spellMax: () => 3 + (RN.has('bandolier') ? 1 : 0),
     biome: () => RN.s.stage,
 
@@ -37,7 +37,8 @@ G.Run = (() => {
 
     // ---- random cards with the rarity weights ----
     rollRarity(mode) {
-      const w = mode === 'special' ? [0, 25, 35, 22, 14, 4] : RN.has('clover') ? [30, 27, 18, 13, 9, 3] : G.RARITIES.map((r) => r.weight);
+      // elite path merchants: rare / epic / legendary / mythic odds roughly tripled
+      const w = mode === 'special' ? [0, 10, 42, 27, 18, 3] : RN.has('clover') ? [30, 27, 18, 13, 9, 3] : G.RARITIES.map((r) => r.weight);
       let x = rnd() * w.reduce((a, b) => a + b, 0);
       for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return G.RARITIES[i].id; }
       return 'common';
@@ -60,22 +61,41 @@ G.Run = (() => {
     },
 
     // ---- shop ----
+    // After-battle shop: rerollable cards + relic + packs. Path merchant (special): 5 elite slots (cards and items), no rerolls, no packs.
     newShop(special) {
       const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs: special ? [] : [{ kind: 'unit', price: 5 }, { kind: 'spell', price: 5 }], relic: null };
       RN.fillSlots();
       const left = Object.keys(G.RELICS).filter((r) => !s.relics.includes(r));
-      if (left.length) s.shop.relic = pick(left);
+      if (left.length && !special) s.shop.relic = pick(left);
     },
-    fillSlots() { const sh = RN.s.shop, n = sh.special ? 5 : 4; sh.slots = [];
-      for (let i = 0; i < n; i++) { const c = RN.randomCard(rnd() < 0.75 ? 'unit' : 'spell', sh.special ? 'special' : null); sh.slots.push({ card: c, price: Math.round(G.cardPrice(c) * (sh.special ? 1.5 : 1)) }); } },
-    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 2; if (RN.has('haggler') && sh.rerolls === 0) return 0; return 2 + sh.rerolls - (RN.has('haggler') ? 1 : 0); },
+    randomItem() {
+      const left = Object.keys(G.RELICS).filter((r) => !RN.s.relics.includes(r)), x = rnd();
+      if (x < 0.55) { const rar = pick(['uncommon', 'rare', 'rare', 'epic', 'epic', 'legendary']); return { item: { type: 'gem', rarity: rar }, price: { uncommon: 5, rare: 8, epic: 12, legendary: 16 }[rar] }; }
+      if (x < 0.8 && left.length) return { item: { type: 'relic', id: pick(left) }, price: 18 };
+      return { item: { type: 'muster' }, price: 15 };
+    },
+    fillSlots() { const sh = RN.s.shop; sh.slots = [];
+      if (sh.special) {
+        for (let i = 0; i < 3; i++) { let c = RN.randomCard(rnd() < 0.8 ? 'unit' : 'spell', 'special'), g = 0; while (g++ < 8 && sh.slots.some((o) => o.card && o.card.id === c.id)) c = RN.randomCard(rnd() < 0.8 ? 'unit' : 'spell', 'special'); sh.slots.push({ card: c, price: Math.round(G.cardPrice(c) * 1.25) }); }
+        for (let i = 0; i < 2; i++) { let it = RN.randomItem(), g = 0; while (g++ < 6 && it.item.type === 'relic' && sh.slots.some((o) => o.item && o.item.id === it.item.id)) it = RN.randomItem(); sh.slots.push(it); }
+        return;
+      }
+      for (let i = 0; i < 4; i++) { const c = RN.randomCard(rnd() < 0.75 ? 'unit' : 'spell', null); sh.slots.push({ card: c, price: G.cardPrice(c) }); } },
+    buyItem(it) { const s = RN.s; if (it.type === 'gem') s.gems.push(it.rarity); else if (it.type === 'relic') s.relics.push(it.id); else if (it.type === 'muster') s.bonusTeam = (s.bonusTeam || 0) + 1; },
+    itemInfo(it) {
+      if (it.type === 'gem') return { name: `${G.RAR[it.rarity].name} Gemstone`, desc: `Evolves any ${G.RAR[it.rarity].name.toLowerCase()} unit one tier, no duplicate needed.`, col: G.RAR[it.rarity].color };
+      if (it.type === 'relic') return { name: G.RELICS[it.id].name, desc: G.RELICS[it.id].desc + ' (Relic, lasts the whole run.)', col: '#ffc531' };
+      return { name: 'Muster Horn', desc: '+1 team size for the rest of the run.', col: '#6aa8ff' };
+    },
+    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 2; if (sh.special) return Infinity; if (RN.has('haggler') && sh.rerolls === 0) return 0; return 2 + sh.rerolls - (RN.has('haggler') ? 1 : 0); },
 
     // ---- rewards ----
-    reward(survivors, kind) {
+    // Unused team slots pay out: field a leaner army for more gold (high risk, high reward).
+    reward(unused, kind) {
       const s = RN.s, lines = [];
       const interest = Math.min(RN.has('warchest') ? 10 : 5, Math.floor(s.money / 10));
-      lines.push(['Territory claimed', kind === 'elite' ? 15 : kind === 'boss' ? 20 : 10]);
-      lines.push([`Surviving cards ×${survivors}`, survivors]);
+      lines.push(['Territory claimed', kind === 'elite' ? 15 : kind === 'boss' ? 20 : kind === 'tame' ? 6 : 10]);
+      if (unused > 0) lines.push([`Unused team slots ×${unused}`, unused]);
       if (interest) lines.push([`Interest ($1 per $10)`, interest]);
       if (RN.has('trophies')) lines.push(['Trophy Rack', 3]);
       return lines;
@@ -85,7 +105,7 @@ G.Run = (() => {
     genMap() {
       const cols = 8, nodes = [], edges = [];
       nodes.push({ id: 'start', col: 0, y: 0.5, type: 'camp' });
-      const typeW = [['battle', 42], ['event', 18], ['tame', 15], ['shop', 12], ['elite', 8], ['special', 5]];
+      const typeW = [['battle', 42], ['event', 18], ['tame', 15], ['shop', 14], ['elite', 11]];
       const rollType = () => { let x = rnd() * 100; for (const [t, w] of typeW) { x -= w; if (x <= 0) return t; } return 'battle'; };
       const prev = [[nodes[0]]];
       for (let c = 1; c < cols - 1; c++) {

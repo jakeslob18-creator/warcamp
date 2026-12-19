@@ -151,3 +151,88 @@ G.tierStats = (def, tier) => {
     armor: Math.min(90, def.armor + (tier - 1) * 5),
   };
 };
+
+// ===== CLASSES (sub-category of every unit) =====
+// tank = armor · brawler = extra health · ranger = damage grows with distance · marksman = attack speed
+// assassin = crits + stronger stealth opener · mage = ability power + starting mana
+G.CLASS_OF = {
+  goblin_stabbers: 'brawler', goblin_slingers: 'ranger', farmhands: 'brawler', hobbits: 'brawler', militia_archers: 'marksman',
+  orc_grunts: 'brawler', kobolds: 'tank', elf_scouts: 'marksman', footmen: 'tank', goblin_sneaks: 'assassin',
+  orc_berserker: 'brawler', elf_rangers: 'ranger', dire_wolves: 'assassin', pyromancer: 'mage', elf_shadowblade: 'assassin',
+  orc_warchief: 'tank', forest_troll: 'brawler', young_drake: 'brawler', archmage: 'mage', cyclops: 'brawler',
+  elder_dragon: 'tank', ashen_wyrm: 'tank',
+};
+for (const k in G.UNITS) G.UNITS[k].cls = G.CLASS_OF[k] || 'brawler';
+
+// ===== ABILITY UPGRADES (what each ability gains at Tier 2 / Tier 3) =====
+G.ABILITY_UP = {
+  frenzy:     ['T2: Lasts 4s and +30% move speed.', 'T3: Also heals for 50% of damage dealt while frenzied.'],
+  bigrock:    ['T2: 3.5× damage and knocks the target back.', 'T3: 4× damage and stuns for 1.2s.'],
+  charge:     ['T2: 2.5× damage and knocks the target back.', 'T3: Pierces through the line, skewering everyone in the path.'],
+  snack:      ['T2: Heals 60% and puts out flames.', 'T3: Shares the food: nearby allies heal 30%.'],
+  aimed:      ['T2: 3.5× damage.', 'T3: 4× damage and the arrow pierces through the whole line.'],
+  warcry:     ['T2: Also grants +15 armor.', 'T3: Also heals nearby allies 15% HP.'],
+  shieldwall: ['T2: +45 armor for 5s.', 'T3: Nearby allies also gain +25 armor.'],
+  firepot:    ['T2: Bigger splash, double damage.', 'T3: A huge blaze that scorches a wide area.'],
+  volley:     ['T2: Looses 6 arrows.', 'T3: Looses 9 arrows.'],
+  vanish:     ['T2: Stays hidden 4s and heals 20%.', 'T3: The next backstab hits ×4 (or more with Assassins).'],
+  whirlwind:  ['T2: Spins longer and harder.', 'T3: The spin drags nearby enemies in.'],
+  pounce:     ['T2: 2.5× damage on landing.', 'T3: Chain-leaps to a second victim.'],
+  fireball:   ['T2: Bigger blast, 3.5× damage.', 'T3: Splits into 3 explosions.'],
+  regen:      ['T2: Heals 45%.', 'T3: Heals 35% now plus 5% per second for 5s.'],
+  firebreath: ['T2: Hotter flames, +35% damage.', 'T3: Wider, longer breath that leaves the ground burning.'],
+  chain:      ['T2: Jumps to 7 enemies.', 'T3: Jumps to 9 enemies and stuns each one.'],
+  stomp:      ['T2: Wider shockwave, more damage.', 'T3: A second aftershock follows.'],
+};
+for (const k in G.UNITS) { const a = G.UNITS[k].ability; if (a) a.up = G.ABILITY_UP[a.id] || []; }
+
+// ===== TRAITS (TFT-style). Count = DISTINCT card types fielded with that trait. =====
+// vals[i] is the effect strength at level i+1 (read by battle.js).
+G.TRAITS = {
+  // --- species: unique effects ---
+  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3], vals: [0.15, 0.3], icon: 'coin', color: '#7cc24a',
+    levels: ['Goblins +15% attack speed.', 'Goblins +30% attack speed, and frenzy when an ally falls nearby.'] },
+  Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3], vals: [0.3, 0.6], icon: 'drum', color: '#5e8f3a',
+    levels: ['Bloodrage: Orcs below 50% HP deal +30% damage.', 'Bloodrage: Orcs below 50% HP deal +60% damage.'] },
+  Humans:     { name: 'Humans', kind: 'species', thresholds: [2, 4, 6], vals: [5, 10, 18], icon: 'banner', color: '#d9a066',
+    levels: ['Discipline: Humans +5 armor.', 'Discipline: Humans +10 armor.', 'Discipline: Humans +18 armor and regenerate 1% HP/s.'] },
+  Elves:      { name: 'Elves', kind: 'species', thresholds: [2, 3], vals: [0.15, 0.3], icon: 'clover', color: '#8fd6c8',
+    levels: ['Grace: Elves dodge 15% of attacks.', 'Grace: Elves dodge 30% of attacks.'] },
+  Dragonkind: { name: 'Dragonkind', kind: 'species', thresholds: [2, 3], vals: [0.5, 0.75], icon: 'flame', color: '#6a7bd8',
+    levels: ['Dragon blood: attacks set targets burning; -50% fire damage taken.', 'Dragon blood: longer burns; -75% fire damage taken.'] },
+  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2], vals: [0.2, 0.4], icon: 'stone', color: '#b07a52',
+    levels: ['Colossus: Giants +20% max HP.', 'Colossus: Giants +40% max HP and cannot be stunned.'] },
+  Beasts:     { name: 'Beasts', kind: 'species', thresholds: [1], vals: [0.25], icon: 'paw', color: '#a08060',
+    levels: ['Pack hunger: Beasts heal 25% of damage dealt.'] },
+  // --- classes: simple stat bonuses ---
+  tank:     { name: 'Tank', kind: 'class', thresholds: [2, 4], vals: [15, 30], icon: 'shield', color: '#6a9aff',
+    levels: ['Tanks +15 armor.', 'Tanks +30 armor.'] },
+  brawler:  { name: 'Brawler', kind: 'class', thresholds: [2, 4, 6], vals: [0.2, 0.45, 0.8], icon: 'heart', color: '#e8384a',
+    levels: ['Brawlers +20% max HP.', 'Brawlers +45% max HP.', 'Brawlers +80% max HP.'] },
+  ranger:   { name: 'Ranger', kind: 'class', thresholds: [2], vals: [0.6], icon: 'bolt', color: '#4cc05a',
+    levels: ['Rangers deal up to +60% damage the farther the target is.'] },
+  marksman: { name: 'Marksman', kind: 'class', thresholds: [2], vals: [0.4], icon: 'belt', color: '#e8c860',
+    levels: ['Marksmen +40% attack speed.'] },
+  assassin: { name: 'Assassin', kind: 'class', thresholds: [2, 3], vals: [0.2, 0.35], icon: 'skull', color: '#b04dff',
+    levels: ['Assassins 20% crit chance (×1.8).', 'Assassins 35% crit chance and backstabs hit ×4.'] },
+  mage:     { name: 'Mage', kind: 'class', thresholds: [1, 2], vals: [0.25, 0.5], icon: 'scroll', color: '#3d8bff',
+    levels: ['Mages: abilities +25% power, start with 30% mana.', 'Mages: abilities +50% power, start with 50% mana.'] },
+};
+for (const k in G.TRAITS) G.TRAITS[k].id = k;
+G.CLASS_NAMES = { tank: 'Tank', brawler: 'Brawler', ranger: 'Ranger', marksman: 'Marksman', assassin: 'Assassin', mage: 'Mage' };
+
+// cards: array of card objects (spells/unknown ids ignored). Returns traits with count > 0,
+// active first (highest level, then count), then inactive by count.
+G.activeTraits = (cards) => {
+  const ids = new Set((cards || []).filter((c) => c && G.UNITS[c.id] && c.kind !== 'spell').map((c) => c.id));
+  const counts = {};
+  for (const id of ids) { const u = G.UNITS[id]; counts[u.race] = (counts[u.race] || 0) + 1; counts[u.cls] = (counts[u.cls] || 0) + 1; }
+  const out = [];
+  for (const k in counts) {
+    const t = G.TRAITS[k]; if (!t) continue;
+    const count = counts[k]; let level = 0; while (level < t.thresholds.length && count >= t.thresholds[level]) level++;
+    out.push({ id: k, name: t.name, kind: t.kind, count, thresholds: t.thresholds, level, desc: t.levels[Math.max(0, level - 1)],
+      next: level < t.thresholds.length ? t.thresholds[level] : null, icon: t.icon, color: t.color, val: level ? t.vals[level - 1] : 0 });
+  }
+  return out.sort((a, b) => (b.level > 0) - (a.level > 0) || b.level - a.level || b.count - a.count || a.name.localeCompare(b.name));
+};
