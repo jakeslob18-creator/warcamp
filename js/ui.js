@@ -354,7 +354,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'Working title · prototype v0.8.8', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'Working title · prototype v0.8.9', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -363,10 +363,16 @@ G.resume = () => { const s = RN.s; if (s.resumeShop && s.shop) G.go(G.ShopScene(
 // ---------- booster pack opening ----------
 G.PackScene = (kind, cards, o = {}) => {
   G.townMusic();
-  let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false;
+  let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false, burst = false;
   const n = cards.length; let gap, cw, ch, x0, BY; // layout follows the screen size (BY = space added below the cards on tall screens)
   const lay = () => { gap = n > 5 ? 8 : 12 + Math.max(0, Math.min(10, (G.W - 640) / 20)); cw = Math.min(92 + Math.max(0, G.H - 360) * 0.25, Math.floor((G.W - 24 - (n - 1) * gap) / n)); ch = Math.round(cw * 1.39); x0 = (G.W - (n * cw + (n - 1) * gap)) / 2; BY = G.H - 360 - (ch - 128); }; lay();
-  const col = kind === 'spell' ? '#3d6bff' : '#c0402a';
+  const col = kind === 'spell' ? '#3d6bff' : '#c0402a', warm = kind === 'spell' ? '150,205,255' : '255,200,120';
+  const OPEN = 1.25, STAG = 0.09, FLY = 0.55; // pack animation length, delay between cards, card flight time
+  const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+  const back = (v) => { v = Math.max(0, Math.min(1, v)); const k = 1.5; return 1 + (k + 1) * (v - 1) ** 3 + k * (v - 1) ** 2; }; // ease out with a small overshoot
+  const lift = cards.map(() => 0), motes = [];
+  const pack = () => { const pk = Math.min(1.4, 1 + Math.max(0, G.H - 360) / 240), pw = 116 * pk, ph = 164 * pk, cy = 62 + (G.H - 360) * 0.2 + ph / 2; return { pw, ph, cx: G.W / 2, cy, mouth: cy - ph / 2 + Math.max(5, ph * 0.09) }; };
+  const spawnMotes = () => { const P = pack(); for (let i = 0; i < 28; i++) motes.push({ x: P.cx + (Math.random() - 0.5) * P.pw * 0.8, y: P.mouth + Math.random() * 4, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 80, life: 0.7 + Math.random() * 0.8, max: 1.5, s: Math.random() < 0.3 ? 2 : 1 }); };
   const finish = () => { if (done) return; done = true; (o.after || (() => G.go(G.ShopScene())))(); };
   const take = (cd) => {
     const r = RN.addCard(cd);
@@ -374,41 +380,77 @@ G.PackScene = (kind, cards, o = {}) => {
     if (r.merged) { G.Sfx.play('tierup'); G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); } else G.Sfx.play('buy');
     RN.save(); finish();
   };
+  // the pack, drawn around its centre so it can sway, squash and sink smoothly
+  const drawPackAt = (c, t, tear, a, dx, dy, rot, sc, sy) => {
+    const P = pack(); if (a <= 0.01) return;
+    c.save(); c.globalAlpha = a; c.translate(P.cx + dx, P.cy + dy); c.rotate(rot); c.scale(sc, sc * sy);
+    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, hover: true, jumbo: o.jumbo });
+    else G.drawCardBack(c, -P.pw / 2, -P.ph / 2, P.pw, P.ph, col, kind === 'spell' ? 'MAGIC' : 'CREATURE');
+    c.restore();
+  };
   return {
     noQuit: true,
     resize: lay,
-    update(dt) { pt += dt; if (phase === 'pack' && pt > 0.9) { phase = 'reveal'; pt = 0; G.Sfx.play('pack'); } },
+    update(dt) {
+      pt += dt;
+      if (phase === 'pack' && pt > 0.95 && !burst) { burst = true; spawnMotes(); }
+      if (phase === 'pack' && pt > OPEN) { phase = 'reveal'; pt = 0; G.Sfx.play('pack'); }
+      for (const m of motes) { m.x += m.vx * dt; m.y += m.vy * dt; m.vx *= 1 - dt * 1.5; m.vy = m.vy * (1 - dt * 1.2) + 10 * dt; m.life -= dt; }
+      for (let i = motes.length - 1; i >= 0; i--) if (motes[i].life <= 0) motes.splice(i, 1);
+      cards.forEach((_, i) => { lift[i] += ((sel === i ? 8 : 0) - lift[i]) * Math.min(1, dt * 14); });
+    },
     draw(c, t) {
       lay();
       const gr = c.createRadialGradient(G.W / 2, 150, 10, G.W / 2, 150, 380 * Math.max(1, G.W / 640)); gr.addColorStop(0, '#3a2a4a'); gr.addColorStop(1, '#120a16'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
       for (let i = 0; i < 30; i++) { c.fillStyle = 'rgba(255,220,150,0.25)'; const yy = (i * 53 - t * 14 * (1 + i % 3)) % G.H; c.fillRect((i * 97 + t * 10) % G.W, yy < 0 ? yy + G.H : yy, 1, 1); }
+      const P = pack();
+      { // a warm bloom that swells as the pack opens and settles once the cards are out
+        const b = phase === 'pack' ? sm((pt - 0.7) / 0.4) : 1 - 0.65 * sm(pt / 1.1);
+        if (b > 0.01) { const R = 200 * Math.max(1, G.H / 360), bl = c.createRadialGradient(P.cx, P.mouth, 4, P.cx, P.mouth, R);
+          bl.addColorStop(0, `rgba(${warm},${0.32 * b})`); bl.addColorStop(0.45, `rgba(${warm},${0.1 * b})`); bl.addColorStop(1, `rgba(${warm},0)`);
+          c.fillStyle = bl; c.fillRect(P.cx - R, P.mouth - R, R * 2, R * 2); }
+      }
       G.txt(c, o.title || `${o.jumbo ? 'Jumbo' : 'Standard'} ${kind === 'spell' ? 'Magic' : 'Creature'} Pack`, G.W / 2, 22, o.jumbo ? '#ffc531' : '#fff', 17, 'center', true, true);
       G.txt(c, 'Choose 1 card', G.W / 2, 42, '#d8cce0', 12, 'center');
+      const drawMotes = () => { for (const m of motes) { const a = Math.min(1, m.life / 0.4); c.fillStyle = `rgba(255,${kind === 'spell' ? 235 : 225},${kind === 'spell' ? 255 : 160},${a})`; c.fillRect(m.x - m.s / 2, m.y - m.s / 2, m.s, m.s); } };
       if (phase === 'pack') {
-        const sh = Math.sin(pt * 40) * pt * 4, tear = Math.max(0, (pt - 0.55) / 0.35);
-        if (tear > 0 && !packTorn) { packTorn = true; G.Sfx.play('packTear'); }
-        const pk = Math.min(1.4, 1 + Math.max(0, G.H - 360) / 240);
-        if (G.drawPack) G.drawPack(c, kind, G.W / 2 - 58 * pk + sh, 62 + (G.H - 360) * 0.2 - pt * 6, 116 * pk, 164 * pk, t, { tear, hover: true, jumbo: o.jumbo });
-        else G.drawCardBack(c, G.W / 2 - 55 + sh, 70 - pt * 6, 110, 154, col, kind === 'spell' ? 'MAGIC' : 'CREATURE');
-        G.hit(0, 0, G.W, G.H, { click: () => { pt = 0.9; } });
+        const intro = sm(pt / 0.35), pop = back(pt / 0.45);
+        const sway = Math.sin(Math.max(0, pt - 0.25) * 17) * 0.055 * sm((pt - 0.25) / 0.25) * (1 - sm((pt - 0.6) / 0.3)); // a gentle rocking that builds, then settles as it tears
+        const tr = (pt - 0.6) / 0.45, tear = sm(tr);
+        if (tr > 0 && !packTorn) { packTorn = true; G.Sfx.play('packTear'); }
+        const squash = 1 - 0.045 * Math.sin(Math.PI * Math.max(0, Math.min(1, tr)));
+        drawPackAt(c, t, tear, intro, 0, (1 - intro) * 36 - 6 * sm((pt - 0.6) / 0.6), sway, 0.86 + 0.14 * pop, squash);
+        drawMotes();
+        G.hit(0, 0, G.W, G.H, { click: () => { if (pt < OPEN) { pt = OPEN; if (!burst) { burst = true; spawnMotes(); } } } });
         return;
       }
+      { const e = sm(pt / 0.5); drawPackAt(c, t, 1, 1 - e, 0, -6 + e * P.ph * 0.55, 0, 1 - 0.12 * e, 1); } // the empty pack sinks away beneath the cards
       cards.forEach((cd, i) => {
-        const k = G.ease((pt - i * 0.12) * 3), fx = G.W / 2 - cw / 2 + (x0 + i * (cw + gap) - (G.W / 2 - cw / 2)) * k;
-        const y = 58 + (1 - k) * 40 - (sel === i ? 8 : 0) + Math.sin(t * 2 + i) * 1.5;
-        const flip = Math.min(1, Math.max(0, (pt - i * 0.12 - 0.25) * 4));
-        if (flip > 0 && flip < 1 && !cd._s) { cd._s = 1; G.Sfx.play('cardPlace', { i }); }
-        const sx = Math.abs(Math.cos(flip * Math.PI)), front = flip > 0.5;
-        c.save(); c.translate(fx + cw / 2, y); c.scale(Math.max(0.05, sx), 1);
-        if (!front || flip < 1) { if (front) G.drawCard(c, cd, -cw / 2, 0, cw, ch, { time: t, sel: sel === i }); else G.drawCardBack(c, -cw / 2, 0, cw, ch, col); }
-        c.restore();
-        if (front && flip >= 1) G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: 9 });
-        if (front) {
+        const t0 = 0.04 + i * STAG, u = (pt - t0) / FLY; if (u <= 0) return;
+        const e = G.ease(u), tx = x0 + i * (cw + gap) + cw / 2, settle = sm(u);
+        const ty = 58 + ch / 2 - lift[i] + Math.sin(t * 2 + i) * 1.5 * settle;
+        const sy0 = P.mouth + 22, cx = P.cx + (tx - P.cx) * e, cy = sy0 + (ty - sy0) * e - Math.sin(Math.PI * Math.min(1, u)) * 10; // rise out of the pack's mouth and fan out
+        const sc = 0.42 + 0.58 * back(u), rot = (1 - e) * (i - (n - 1) / 2) * 0.22, alpha = sm(u * 4);
+        const fr = (pt - t0 - FLY * 0.62) / 0.34, flip = sm(fr);
+        if (fr > 0 && !cd._s) { cd._s = 1; G.Sfx.play('cardPlace', { i }); }
+        const sx = Math.max(0.04, Math.abs(Math.cos(flip * Math.PI))), front = flip > 0.5, sq = 1 + 0.07 * Math.sin(Math.PI * flip);
+        const fx = tx - cw / 2, y = ty - ch / 2, settled = flip >= 1 && u >= 1, rar = G.RAR[G.cardDef(cd).rarity];
+        const rp = (pt - t0 - FLY * 0.62 - 0.17) / 0.6; // a soft glow of the card's rarity colour blooms behind it as it lands face-up
+        if (rp > 0 && rp < 1) { const k = Math.sin(Math.PI * Math.min(1, rp * 1.6)) * (rp < 0.62 ? 1 : 1 - (rp - 0.62) / 0.38);
+          c.save(); c.globalAlpha = Math.max(0, k) * (rar.idx >= 2 ? 0.9 : 0.55); c.shadowColor = rar.color; c.shadowBlur = 22; c.fillStyle = rar.color;
+          c.fillRect(fx + 4, y + 4, cw - 8, ch - 8); c.restore(); }
+        if (!settled) {
+          c.save(); c.globalAlpha = alpha; c.translate(cx, cy); c.rotate(rot); c.scale(sc * sx, sc * sq);
+          if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else G.drawCardBack(c, -cw / 2, -ch / 2, cw, ch, col);
+          c.restore();
+        } else G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: 9 });
+        if (front && settled) {
           if (RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + 10, '#ffd23a', 11, 'center', true, true);
-          if (G.RAR[G.cardDef(cd).rarity].idx >= 3 && flip >= 1) { c.strokeStyle = G.RAR[G.cardDef(cd).rarity].color; c.globalAlpha = 0.4 + Math.sin(t * 5) * 0.3; c.lineWidth = 2; c.strokeRect(fx - 3, y - 3, cw + 6, ch + 6); c.globalAlpha = 1; }
-          G.hit(fx, y, cw, ch, { info: cd, click: () => { sel = i; G.Sfx.play('cardSelect'); } });
+          if (rar.idx >= 3) { c.strokeStyle = rar.color; c.globalAlpha = 0.4 + Math.sin(t * 5) * 0.3; c.lineWidth = 2; c.strokeRect(fx - 3, y - 3, cw + 6, ch + 6); c.globalAlpha = 1; }
         }
+        if (front) G.hit(fx, y, cw, ch, { info: cd, click: () => { sel = i; G.Sfx.play('cardSelect'); } });
       });
+      drawMotes();
       if (sel >= 0) {
         const cd = cards[sel], def = G.cardDef(cd), ev = G.evolveTarget(cd);
         const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. Hover or hold the card to preview it.` : def.ability ? `${def.ability.name}: ${def.ability.desc}` : def.desc || '';

@@ -415,8 +415,11 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     } else if (G.Emblem) { // the Warcamp campfire emblem
       G.Emblem.draw(c, cx, cy + r * 0.05, r * 2.35, t, { glow: false });
     }
-    const sx = ((t * 0.5) % 1.6) * w * 1.6 - w * 0.6; // foil sheen
-    c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.moveTo(sx, h); c.lineTo(sx + w * 0.18, h); c.lineTo(sx + w * 0.6, 0); c.lineTo(sx + w * 0.42, 0); c.fill();
+    { // foil sheen: a soft diagonal band of light sweeping across
+      const sx = ((t * 0.5) % 1.6) * w * 1.6 - w * 0.6, mx = sx + w * 0.3, my = h / 2, L = Math.hypot(h, w * 0.42), nx = h / L, ny = w * 0.42 / L, bw = w * 0.16;
+      const sg = c.createLinearGradient(mx - nx * bw, my - ny * bw, mx + nx * bw, my + ny * bw);
+      sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.2)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = sg; c.beginPath(); c.moveTo(sx - w * 0.2, h); c.lineTo(sx + w * 0.38, h); c.lineTo(sx + w * 0.8, 0); c.lineTo(sx + w * 0.22, 0); c.fill(); }
     for (let i = 0; i < 6; i++) { const a = (t * 1.7 + i * 1.3) % 1; if (a < 0.5) { c.fillStyle = `rgba(255,255,255,${0.9 - a * 1.8})`; const px = (((i * 37) % 100) / 100) * w, py = by0 + (((i * 61) % 100) / 100) * (by1 - by0); c.fillRect(px - 1.5, py, 3, 0.7); c.fillRect(px, py - 1.5, 0.7, 3); } }
     c.restore();
     const ts = fit(c, 'WARCAMP', Math.min(20, w * 0.2), w * 0.84, 5, true);
@@ -435,13 +438,16 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, top ? y0 + hs - 1 : y0, w, 0.7);
     };
     seal(by1, false);
-    if (tear < 1) { c.save(); c.globalAlpha = 1 - tear * 0.9;
-      c.translate(w * 0.5 + tear * w * 0.45, by0 - tear * h * 0.35); c.rotate(-tear * 0.6); c.translate(-w * 0.5, -by0);
+    if (tear < 1) { // the torn strip peels off to the right along a smooth arc, fading as it goes
+      const e = tear * tear * (3 - 2 * tear), a0 = c.globalAlpha;
+      c.save(); c.globalAlpha = a0 * (1 - tear * tear);
+      c.translate(w * 0.5 + e * w * 0.6, by0 - e * h * 0.3 + e * e * h * 0.12); c.rotate(-e * 0.55); c.translate(-w * 0.5, -by0);
       seal(0, true); c.restore(); }
-    if (tear > 0) { // ragged opening with light spilling out
+    if (tear > 0) { // ragged opening with a soft glow welling up from inside
       c.fillStyle = '#100a0e'; c.beginPath(); c.moveTo(1, by0); for (let i = 0; i <= 12; i++) c.lineTo(1 + (i / 12) * (w - 2), by0 + (i % 2 ? 2 : 0)); c.lineTo(w - 1, by0 + 3); c.lineTo(1, by0 + 3); c.fill();
-      c.fillStyle = `rgba(255,240,190,${Math.min(0.8, tear)})`;
-      for (let i = 0; i < 5; i++) { const xx = w * (0.15 + i * 0.17); c.beginPath(); c.moveTo(xx - 2, by0); c.lineTo(xx + 2, by0); c.lineTo(xx + 6 + i * 2, by0 - h * 0.35 * tear); c.lineTo(xx - 6 - i * 2, by0 - h * 0.35 * tear); c.fill(); }
+      const lc = spell ? '190,230,255' : '255,236,180', gr = c.createRadialGradient(w / 2, by0, 1, w / 2, by0, w * 0.7);
+      gr.addColorStop(0, `rgba(${lc},${0.75 * tear})`); gr.addColorStop(0.35, `rgba(${lc},${0.3 * tear})`); gr.addColorStop(1, `rgba(${lc},0)`);
+      c.save(); c.translate(w / 2, by0); c.scale(1, 0.55); c.translate(-w / 2, -by0); c.fillStyle = gr; c.beginPath(); c.arc(w / 2, by0, w * 0.7, 0, 7); c.fill(); c.restore();
     }
     c.restore();
   };
