@@ -6,31 +6,44 @@ G.FONT_H = '"Cinzel", Georgia, serif';                       // headings: fantas
 // ---------- canvas + crisp scaling (integer device-pixel scale, pixel art stays sharp, text stays crisp) ----------
 G.initScreen = (cv) => {
   G.cv = cv; G.ctx = cv.getContext('2d');
-  const fit = () => {
-    const dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight;
-    const css = Math.min(vw / G.W, vh / G.H), S = Math.max(0.5, css * dpr); // exact fit: margins only where the screen's shape differs from 16:9
-    // the canvas fills the whole screen; the 640x360 play area sits centred in it (offset OX/OY device px), and the
-    // margins around it are filled with a blurred, mirrored continuation of the scene (see G.drawBleed) - no black bars
+  let last = '';
+  const fit = (force) => {
+    const dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight, key = vw + 'x' + vh + '@' + dpr;
+    if (!force && key === last) return; last = key;
+    // Adaptive logical size: the screen is always 360 logical px tall on wide screens (the width grows, up to 900)
+    // and 640 wide on squarer screens (the height grows, up to 480). Scenes lay out against G.W / G.H, so phones,
+    // tablets and monitors all use their whole screen. Past those limits a small blurred margin fills the rest.
+    const asp = vw / Math.max(1, vh);
+    if (asp >= 16 / 9) { G.W = Math.min(900, Math.round(360 * asp)); G.H = 360; }
+    else { G.W = 640; G.H = Math.min(480, Math.round(640 / asp)); }
+    G.FIELD_H = G.H - 88;
+    const S = Math.min(vw / G.W, vh / G.H) * dpr;
     cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
     cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
     G.S = S; G.dpr = dpr; G.OX = Math.max(0, Math.round((cv.width - G.W * S) / 2)); G.OY = Math.max(0, Math.round((cv.height - G.H * S) / 2));
     G.portrait = vh > vw * 1.05;
+    if (G.scene && G.scene.resize) G.scene.resize();
   };
-  window.addEventListener('resize', fit); fit();
+  G.refit = fit;
+  window.addEventListener('resize', () => fit()); window.addEventListener('orientationchange', () => setTimeout(() => fit(true), 120));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => fit());
+  fit(true);
 };
 
 // ---------- fullscreen (needs a tap/click; some embedded viewers and iPhone Safari don't allow it) ----------
 G.isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-G.toggleFullscreen = () => {
+G.autoFullscreen = (v) => { try { if (v !== undefined) localStorage.setItem('warcamp_autofs', v ? '1' : '0'); return localStorage.getItem('warcamp_autofs') !== '0'; } catch (e) { return true; } };
+G.toggleFullscreen = (quiet) => {
+  const blocked = () => { if (quiet !== true) G.fsBlocked(); };
   const d = document, el = d.documentElement;
   try {
     if (G.isFullscreen()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
     const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (!req || d.fullscreenEnabled === false) { G.fsBlocked(); return; }
+    if (!req || d.fullscreenEnabled === false) { blocked(); return; }
     const p = req.call(el, { navigationUI: 'hide' });
     const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} };
-    if (p && p.then) p.then(lock, G.fsBlocked); else lock();
-  } catch (e) { G.fsBlocked(); }
+    if (p && p.then) p.then(lock, blocked); else lock();
+  } catch (e) { blocked(); }
 };
 G.fsBlocked = () => G.toast && G.toast('Fullscreen is blocked here. Open the game in its own browser tab, or Add to Home Screen.', '#ffb070');
 ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => window.dispatchEvent(new Event('resize'))));
@@ -49,6 +62,7 @@ G.initInput = (cv) => {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     ptrs.set(e.pointerId, lp(e));
     G.Sfx.unlock(); if (G.Music) G.Music.unlock();
+    if (!G._fsTried && e.pointerType === 'touch') { G._fsTried = true; if (G.autoFullscreen() && !G.standalone && !G.isFullscreen()) G.toggleFullscreen(true); }
     if (ptrs.size === 2) { // start pinch
       if (I.drag && I.drag.cancel) I.drag.cancel(); I.drag = null; I.pressHit = null; I.down = false; I.pinch = pinchState(); return;
     }

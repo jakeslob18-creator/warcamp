@@ -768,8 +768,174 @@
     return { c, ax: cx, ay: fy, h: fy - (pl.hy - pl.hr), face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.6 * s } };
   }
 
+
+  // ---------- GOBLIN KING: the Great Goblin — a huge, pale, obese goblin hunched on a ram-skull staff ----------
+  // T1 crude bone crown, rag loincloth, plain skull staff → T2 jagged iron crown, fur cape, skull belt, looted chain, bigger skull
+  // → T3 heavy gold-and-iron crown with gems, filthy ermine mantle, jewelled rings, and the skull's eyes blaze with green goblin-magic
+  function kingGen(pose, T) {
+    const s = K * (T >= 3 ? 1.1 : T >= 2 ? 1.05 : 1), atk = pose.atk || 0, ph = pose.walk || 0;
+    const W = Math.ceil(72 * s), HC = Math.ceil(60 * s), S = surf(W, HC), P = S.P;
+    const cx0 = 24 * s, fy = 56 * s;
+    const sw = atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.7;
+    const lean = atk === 2 ? 2.4 : atk === 1 ? -0.9 : 0, dip = atk === 2 ? 1.3 : atk === 1 ? -0.5 : 0;
+    // u = units right of the body centre, v = units above the feet; the upper body leans and bobs
+    const X = (u) => cx0 + u * s, Y = (v) => fy - v * s;
+    const UX = (u) => X(u + lean), UY = (v) => Y(v - bob - dip), HX = (u) => X(u + lean * 0.5);
+    const sk = tones('#c99a84'), SORE = '#8e3a36', BLOT = '#bb7a6c', WART = '#a37662', MOUTH = '#3a1418', TOOTH = '#efe2b4';
+    const HORN = '#b49c74', HORND = '#7e6a4c';
+    const furC = T >= 3 ? '#d8cdb6' : '#6e5a44', fur = tones(furC);
+
+    // --- fur cape / ermine mantle behind the body ---
+    if (T >= 2) {
+      const sway = atk ? (atk === 1 ? -1 : 1.5) : sw * 0.6, low = T >= 3 ? 3.2 : 5.5;
+      const pts = [[UX(-7.5), UY(26)], [UX(4), UY(26.6)], [UX(-1), UY(low + 2)], [X(-4 + sway), Y(low)], [X(-7 + sway), Y(low + 1.4)], [X(-10 + sway), Y(low - 0.4)], [X(-13.5 + sway), Y(low + 1.6)], [UX(-14), UY(17)]];
+      P.p(pts, fur.d);
+      P.clipP(pts, () => { for (let k = 0; k < 6; k++) P.l(UX(-12 + k * 2.4), UY(24), X(-12.5 + k * 2.2 + sway), Y(low + 1), 1, fur.dd);
+        if (T >= 3) for (let k = 0; k < 9; k++) P.r(UX(-13 + (k * 37 % 13)), UY(8 + (k * 53 % 16)), 0.9 * s, 1.6 * s, '#1a1214'); });
+    }
+    // --- back arm (hangs long, knuckles near the knees) ---
+    const bsh = [UX(-6.6), UY(23.4)];
+    const bh = atk === 1 ? [UX(-13.5), UY(12)] : atk === 2 ? [UX(-8.5), UY(9.5)] : [UX(-11.4 - sw * 1.3), UY(8)];
+    const be = [(bsh[0] + bh[0]) / 2 - 2.4 * s, (bsh[1] + bh[1]) / 2 + 0.6 * s];
+    P.limb(bsh[0], bsh[1], be[0], be[1], 5.4 * s, sk.d); P.limb(be[0], be[1], bh[0], bh[1], 4.6 * s, sk.d);
+    P.se(bh[0], bh[1], 2.6 * s, 2.4 * s, sk.d); P.l(bh[0] - 1.4 * s, bh[1] + 1.2 * s, bh[0] + 1.6 * s, bh[1] + 1.1 * s, 1, sk.dd);
+    if (T >= 3) { P.px(bh[0] + 0.6 * s, bh[1] + 0.2 * s, C.gold); P.px(bh[0] - 0.8 * s, bh[1] + 0.4 * s, C.gold); }
+    // --- stubby bowed legs and big bare feet ---
+    const leg = (off, front) => {
+      const col = front ? sk.b : sk.d, step = (front ? 1 : -1) * sw * 2.2, lift = atk ? 0 : Math.max(0, (front ? 1 : -1) * sw) * 1.1;
+      const hip = [HX(off * 0.55), Y(9.5 - bob - dip * 0.5)], knee = [X(off * 1.3 + step * 0.5 + (off > 0 ? 1.3 : -1.5)), Y(5 - bob * 0.4)], ank = [X(off + step), Y(1.5 + lift)];
+      P.limb(hip[0], hip[1], knee[0], knee[1], 5.8 * s, col); P.limb(knee[0], knee[1], ank[0], ank[1], 4.8 * s, col);
+      const fx = ank[0] + 1.6 * s, fyy = Y(0.9 + lift);
+      P.se(fx, fyy, 3.9 * s, 1.6 * s, col);
+      for (let k = 0; k < 3; k++) P.r(fx + (1.1 + k * 0.95) * s, fyy - 0.2 * s, 1, 1.2 * s, front ? sk.d : sk.dd); // toes
+    };
+    leg(-3.6, false); leg(3.4, true);
+    // --- ragged loincloth (and a belt of skulls from T2) ---
+    const lc = T >= 3 ? '#3a2834' : T >= 2 ? '#3a363e' : '#4e4236', lt = tones(lc);
+    const loin = [[HX(-7.4), Y(11 - bob)], [HX(7.6), Y(11 - bob)], [HX(6.8), Y(4.4)], [HX(4.8), Y(5.6)], [HX(3.2), Y(3.1)], [HX(1.2), Y(4.9)], [HX(-0.8), Y(2.7)], [HX(-3), Y(4.7)], [HX(-5.1), Y(3.4)], [HX(-7), Y(5.6)]];
+    P.p(loin, lt.b); P.clipP(loin, () => { P.l(HX(1), Y(10), HX(0), Y(3), 1.2 * s, lt.d); P.l(HX(-4), Y(10), HX(-4.6), Y(4), 1, lt.d); P.l(HX(5), Y(10), HX(5.5), Y(5), 1, lt.d); });
+    if (T >= 2) for (const [u, v, r] of [[-8.6, 9.2, 1.5], [9.6, 9, 1.4], [-6.4, 7.4, 1.2]]) { P.se(HX(u), Y(v - bob), r * s, r * 0.9 * s, C.bone); P.px(HX(u - 0.35 * r), Y(v - bob), C.ink); P.px(HX(u + 0.35 * r), Y(v - bob), C.ink); }
+    // --- chest and sloping shoulders ---
+    P.se(UX(0), UY(20.6), 9.4 * s, 6 * s, sk.b);
+    P.se(UX(-6.4), UY(23), 3.4 * s, 3 * s, sk.d);
+    // --- the belly: huge, pear-shaped, hanging over the loincloth; jiggles as he walks ---
+    const jig = atk ? (atk === 2 ? 0.5 : -0.3) : (ph % 2 ? 0.5 : -0.3);
+    const bcx = UX(2), bcy = UY(13.6 - jig * 0.4), brx = 11.4 * s, bry = (9.2 + jig * 0.3) * s;
+    P.se(bcx, bcy, brx, bry, sk.b);
+    P.clipE(bcx, bcy, brx, bry, () => {
+      P.e(bcx + 1 * s, bcy + bry * 0.95, brx * 0.95, bry * 0.42, sk.d); // underside in shadow
+      P.e(bcx - brx * 0.3, bcy - bry * 0.5, brx * 0.34, bry * 0.24, sk.l); P.e(bcx - brx * 0.36, bcy - bry * 0.58, brx * 0.13, bry * 0.08, sk.h); // lit top
+      P.l(bcx - brx * 0.55, bcy + bry * 0.4, bcx + brx * 0.2, bcy + bry * 0.55, 1, sk.d); // fat fold
+      for (const [u, v, rx, ry] of [[-5.4, -1.6, 1.6, 1.1], [5.2, 3.2, 1.3, 0.9]]) P.e(bcx + u * s, bcy + v * s, rx * s, ry * s, BLOT); // blotches
+    });
+    P.e(bcx + 2.2 * s, bcy + 1.4 * s, 0.9 * s, 0.7 * s, sk.dd); P.px(bcx + 2 * s, bcy + 0.6 * s, sk.l); // navel
+    for (const [u, v] of [[-5.2, -1.5], [5.3, 3.3]]) P.px(bcx + u * s, bcy + v * s, SORE); // sores
+    for (const [u, v] of [[-1.5, -5.4], [7.2, 1.2], [-7.6, 2.6]]) { P.px(bcx + u * s, bcy + v * s, WART); P.px(bcx + (u - 0.6) * s, bcy + (v - 0.6) * s, sk.h); } // warts
+    P.l(UX(-5.6), UY(19.2), UX(-0.8), UY(18.8), 1, sk.d); P.l(UX(1.4), UY(18.6), UX(6), UY(19.1), 1, sk.d); // sagging chest above the belly
+    // --- looted chain (T2) / gold chain and medallion (T3) ---
+    if (T >= 2) {
+      const chain = T >= 3 ? C.gold : C.iron;
+      for (let k = 0; k <= 12; k++) { const t = k / 12, u = -4.4 + t * 11, v = 24.4 - Math.sin(t * Math.PI) * 4.6; P.px(UX(u), UY(v), k % 2 ? shade(chain, -0.3) : chain); }
+      if (T >= 3) { P.se(UX(1.2), UY(19.6), 1.5 * s, 1.5 * s, C.gold); P.e(UX(1.2), UY(19.6), 0.7 * s, 0.7 * s, '#e02040'); }
+      else { P.e(UX(-0.2), UY(20.2), 0.8 * s, 0.8 * s, C.gold); P.r(UX(1.8), UY(20.6), 0.8 * s, 1.6 * s, C.bone); P.e(UX(3.8), UY(20.6), 0.7 * s, 0.8 * s, '#a87418'); }
+    }
+    // --- the staff hand position for this pose ---
+    let hand, a, Ld;
+    if (atk === 1) { hand = [X(10.6 + lean), UY(30)]; a = -2.3; Ld = 17 * s; }
+    else if (atk === 2) { hand = [X(18.5 + lean), UY(14.5)]; a = 0.55; Ld = 17 * s; }
+    else { hand = [X(17.6), UY(17.6 - bob * 0.3)]; a = -1.62 + sw * 0.03; Ld = (fy - 0.4 * s - hand[1]) / Math.max(0.3, -Math.sin(a)); }
+    // --- front arm: thick, reaching forward to the staff (the fist is drawn over the staff later) ---
+    const fsh = [UX(5.2), UY(22.6)], fe = [(fsh[0] + hand[0]) / 2 + 0.4 * s, (fsh[1] + hand[1]) / 2 + 2 * s];
+    P.limb(fsh[0], fsh[1], fe[0], fe[1], 5.4 * s, sk.b); P.limb(fe[0], fe[1], hand[0], hand[1], 4.7 * s, sk.b);
+    P.e(fe[0] - 0.6 * s, fe[1] - 1.2 * s, 1.6 * s, 1 * s, sk.l); P.px(fe[0] + 0.8 * s, fe[1] - 0.4 * s, BLOT);
+    // --- fur collar (T2) / thick ermine mantle collar (T3) ---
+    if (T >= 2) {
+      const n = T >= 3 ? 8 : 6;
+      for (let k = 0; k < n; k++) { const t = k / (n - 1), u = -9 + t * 15.5, v = 24.4 + Math.sin(t * Math.PI) * 1.2; P.se(UX(u), UY(v), (T >= 3 ? 2.4 : 1.9) * s, (T >= 3 ? 1.9 : 1.5) * s, furC); }
+      if (T >= 3) for (let k = 0; k < 6; k++) P.r(UX(-8.4 + k * 2.6), UY(24 + (k % 2) * 1.2), 0.8 * s, 1.3 * s, '#1a1214');
+    }
+    // --- head, pushed forward on the hunched shoulders: jowls, droopy ears, wrinkled bald dome, beady eyes, huge crooked grin ---
+    const hx = UX(7.4), hy = UY(30.2), hr = 5 * s;
+    P.se(UX(7.2), UY(25.8), 5.6 * s, 3 * s, sk.b); // double chin, sagging onto the chest
+    P.l(UX(3), UY(24.2), UX(10.6), UY(24.6), 1, sk.dd);
+    P.p([[hx - 1.2 * s, hy - 4 * s], [hx - 2.8 * s, hy - 2.4 * s], [hx - 7.4 * s, hy - 3.4 * s]], sk.d); // far ear tip behind the crown
+    const ear = [[hx - 3 * s, hy - 3 * s], [hx - 2.6 * s, hy + 2.2 * s], [hx - 12.6 * s, hy + 2.8 * s]];
+    P.p([[ear[0][0], ear[0][1] - 1.2 * s], [ear[1][0], ear[1][1] + 1.2 * s], [ear[2][0] - 1.4 * s, ear[2][1] + 0.6 * s]], sk.dd); // dark rim so the ear reads against the hunched shoulder
+    P.p(ear, sk.b); P.p([[hx - 3.6 * s, hy - 1.4 * s], [hx - 3.2 * s, hy + 1.3 * s], [hx - 10.4 * s, hy + 2.4 * s]], '#8e4c44'); // inner ear
+    P.l(ear[0][0], ear[0][1] + 0.4 * s, ear[2][0] + 1 * s, ear[2][1] - 0.4 * s, 1, sk.h); // lit upper edge
+    P.px(hx - 8 * s, hy + 2.6 * s, BLOT);
+    P.se(hx, hy, hr * 1.02, hr * 0.94, sk.b);
+    for (let k = 0; k < 3; k++) P.l(hx - 2 * s, hy - (3 - k * 0.8) * s, hx + 1.8 * s, hy - (3.2 - k * 0.8) * s, 1, sk.d); // forehead wrinkles
+    P.l(hx + 0.6 * s, hy - 1.1 * s, hx + 4.8 * s, hy - 1.4 * s, 1.6 * s, sk.dd); P.l(hx + 0.8 * s, hy - 1.9 * s, hx + 4.4 * s, hy - 2.1 * s, 1, sk.l); // heavy brow
+    for (const ex of [1.7, 4]) { P.r(hx + ex * s - 1, hy - 0.4 * s, 2, 2, C.ink); P.px(hx + ex * s, hy - 0.4 * s, T >= 3 ? '#ffd040' : '#ffe9a0'); } // beady eyes
+    P.se(hx + 5.2 * s, hy + 0.9 * s, 1.7 * s, 1.5 * s, sk.b); P.px(hx + 5.8 * s, hy + 1.7 * s, sk.dd); // bulbous nose
+    const mouth = [[hx - 0.8 * s, hy + 2.3 * s], [hx + 6 * s, hy + 1.8 * s], [hx + 5.2 * s, hy + 3.4 * s], [hx + 0.6 * s, hy + 3.8 * s]];
+    P.p(mouth, MOUTH);
+    for (let k = 0; k < 6; k++) if (k !== 2) P.r(hx + (-0.2 + k * 1.05) * s, hy + (2.3 - k * 0.1) * s, Math.max(1, 0.8 * s), Math.max(1, (k % 2 ? 1 : 0.8) * s), TOOTH); // crooked top teeth, one missing
+    for (let k = 0; k < 3; k++) P.r(hx + (1 + k * 1.5) * s, hy + 3.1 * s, Math.max(1, 0.7 * s), 1, TOOTH);
+    P.e(hx + 3.4 * s, hy + 1.2 * s, 1.2 * s, 0.6 * s, sk.l); // cheek pushed up by the grin
+    P.px(hx - 1.4 * s, hy + 3.4 * s, WART); P.px(hx + 0.4 * s, hy - 3.6 * s, BLOT);
+    // --- crown ---
+    const cy0 = hy - hr * 0.72, cw = hr * 1.0;
+    let crownTop = cy0;
+    if (T === 1) { // crude bone crown lashed with twine
+      P.r(hx - cw, cy0 - 0.7 * s, cw * 2, 1.4 * s, C.boneD);
+      [2.4, 3.4, 2.8, 3.6, 2.2].forEach((h, k) => { const x = hx - cw + (k + 0.5) * (2 * cw / 5), tip = cy0 - h * s; P.p([[x - 0.8 * s, cy0 - 0.4 * s], [x + (k % 2 ? 0.4 : -0.4) * s, tip], [x + 0.8 * s, cy0 - 0.4 * s]], C.bone); P.px(x - 0.2 * s, tip + 1.2 * s, C.white); crownTop = Math.min(crownTop, tip); });
+      for (let k = 0; k < 4; k++) P.px(hx - cw + (k + 1) * (2 * cw / 5), cy0 - 0.1 * s, C.leatherD);
+    } else if (T === 2) { // jagged iron spikes, riveted band, one bent spike
+      P.r(hx - cw * 1.05, cy0 - 0.9 * s, cw * 2.1, 1.7 * s, C.ironD);
+      [3.2, 4.4, 3.6, 4.8, 3.4, 4].forEach((h, k) => { const x = hx - cw + (k + 0.5) * (2 * cw / 6), bend = k === 4 ? 1.2 : 0, tip = cy0 - h * s; P.p([[x - 0.75 * s, cy0 - 0.6 * s], [x + bend * s, tip], [x + 0.75 * s, cy0 - 0.6 * s]], k % 2 ? C.iron : shade(C.iron, -0.12)); P.px(x - 0.2 * s, cy0 - 1.6 * s, C.steelL); crownTop = Math.min(crownTop, tip); });
+      for (let k = 0; k < 5; k++) P.px(hx - cw + (k + 0.7) * (2 * cw / 5), cy0 - 0.2 * s, C.stud);
+    } else { // heavy gold-and-iron crown with gems
+      P.r(hx - cw * 1.1, cy0 - 1.1 * s, cw * 2.2, 2.1 * s, C.ironD); P.r(hx - cw * 1.1, cy0 - 1.1 * s, cw * 2.2, Math.max(1, 0.6 * s), C.gold);
+      [3.6, 5.2, 4.2, 5.8, 4.2, 5.2, 3.6].forEach((h, k) => { const x = hx - cw * 1.05 + (k + 0.5) * (2.1 * cw / 7), tip = cy0 - 1 * s - h * s; P.p([[x - 0.7 * s, cy0 - 0.9 * s], [x, tip], [x + 0.7 * s, cy0 - 0.9 * s]], k % 2 ? C.gold : C.iron); P.px(x, tip + 1, k % 2 ? C.goldL : C.steelL); crownTop = Math.min(crownTop, tip); });
+      P.e(hx + 0.4 * s, cy0 - 0.1 * s, 0.9 * s, 0.8 * s, '#e02040'); P.e(hx - cw * 0.6, cy0 - 0.1 * s, 0.6 * s, 0.6 * s, '#40c060'); P.e(hx + cw * 0.75, cy0 - 0.1 * s, 0.6 * s, 0.6 * s, '#3a6aff');
+    }
+    // --- the staff: gnarled wood, leather wraps, a horned ram skull and a dangling charm ---
+    const Lu = (T >= 2 ? 21 : 20) * s, dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
+    const bt = [hand[0] - dx * Ld, hand[1] - dy * Ld], tp = [hand[0] + dx * Lu, hand[1] + dy * Lu];
+    const wob = [0, 0.45, -0.35, 0.55, -0.3, 0.25, 0], pts = wob.map((w, i) => { const t = i / (wob.length - 1); return [bt[0] + (tp[0] - bt[0]) * t + nx * w * s, bt[1] + (tp[1] - bt[1]) * t + ny * w * s]; });
+    for (let i = 0; i < pts.length - 1; i++) P.l(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 2.1 * s, C.woodD);
+    for (let i = 0; i < pts.length - 1; i++) P.l(pts[i][0] - nx * 0.55 * s, pts[i][1] - ny * 0.55 * s, pts[i + 1][0] - nx * 0.55 * s, pts[i + 1][1] - ny * 0.55 * s, 0.8 * s, C.wood);
+    for (let i = 1; i < pts.length - 1; i++) { const sd = i % 2 ? 1 : -1; P.se(pts[i][0] + nx * sd * 0.9 * s, pts[i][1] + ny * sd * 0.9 * s, 0.9 * s, 0.9 * s, C.wood); P.px(pts[i][0] + nx * sd * 0.9 * s, pts[i][1] + ny * sd * 0.9 * s, C.woodD); } // knots
+    for (let k = 0; k < 3; k++) { const t = Lu - (2.6 + k * 1.1) * s, x = hand[0] + dx * t, y = hand[1] + dy * t; P.l(x - nx * 1.3 * s, y - ny * 1.3 * s, x + nx * 1.3 * s, y + ny * 1.3 * s, 0.9 * s, k % 2 ? C.leatherD : C.leather); } // leather wrap under the skull
+    // ram skull in the staff's frame: a long-muzzled skull with dark sockets and ridged horns curling down beside it
+    const g = S.g; g.save(); g.translate(tp[0], tp[1]); g.rotate(a + Math.PI / 2);
+    const hk = T >= 3 ? 1.2 : T >= 2 ? 1.08 : 0.78, turn = T >= 2 ? 1.7 : 1.25; // a young goat skull at T1, a great curling ram at T3
+    for (const side of [-1, 1]) {
+      let px0 = side * 1.5 * s, py0 = -4 * s;
+      for (let i = 1; i <= 16; i++) { const t = i / 16, an = -Math.PI * 0.85 + t * Math.PI * turn, r = (2.6 - t * 1.5) * s * hk, cxh = side * (3.2 * hk) * s, cyh = -1.8 * s;
+        const qx = cxh + side * Math.cos(an) * r, qy = cyh + Math.sin(an) * r;
+        P.l(px0, py0, qx, qy, Math.max(1, (1.7 - t * 0.9) * s * hk), i % 3 === 0 ? HORND : HORN); px0 = qx; py0 = qy; }
+    }
+    P.se(0, -2.4 * s, 2.3 * s, 2.2 * s, C.bone); // cranium
+    P.p([[-1.4 * s, -1.6 * s], [1.6 * s, -1.6 * s], [0.9 * s, 2.8 * s], [-0.5 * s, 2.8 * s]], C.bone); // long muzzle
+    P.l(-0.2 * s, -0.6 * s, 0.3 * s, 2.4 * s, 1, C.boneD);
+    const eyeC = T >= 3 ? '#7dff6a' : '#1a0e0c';
+    P.e(-1 * s, -2 * s, 0.75 * s, 0.85 * s, eyeC); P.e(1.1 * s, -2 * s, 0.75 * s, 0.85 * s, eyeC);
+    if (T >= 3) { P.px(-1 * s, -2 * s, '#e8ffd0'); P.px(1.1 * s, -2 * s, '#e8ffd0'); }
+    P.px(-0.2 * s, 2.2 * s, '#1a0e0c'); P.px(0.6 * s, 2.2 * s, '#1a0e0c'); // nostrils
+    if (T >= 2) { P.l(-1.6 * s, 2.4 * s, -2.6 * s, 5.2 * s, 1.1 * s, '#2a6a8a'); P.l(1.8 * s, 2.6 * s, 2.8 * s, 5 * s, 1.1 * s, '#c84a2a'); } // fetish feathers
+    g.restore();
+    if (T >= 3) for (let k = 0; k < 7; k++) { const an = k * 0.9 + (ph + atk) * 0.6, r = (5 + (k % 3)) * s; P.px(tp[0] + Math.cos(an) * r, tp[1] + Math.sin(an) * r * 0.8, k % 2 ? '#7dff6a' : '#c8ff9a'); } // goblin-magic sparks
+    // charm hanging straight down from below the skull, swinging as he walks
+    { const at = [hand[0] + dx * (Lu - 3.6 * s), hand[1] + dy * (Lu - 3.6 * s)], swing = (atk ? (atk === 1 ? -1.2 : 1.6) : sw * 0.8) * s, end = [at[0] + swing, at[1] + 4.6 * s];
+      P.l(at[0], at[1], end[0], end[1], 1, C.rope);
+      if (T >= 3) { P.se(end[0], end[1] + 0.8 * s, 1.1 * s, 1.1 * s, C.gold); P.px(end[0], end[1] + 0.8 * s, '#e02040'); }
+      else if (T >= 2) { P.se(end[0], end[1] + 0.8 * s, 1.1 * s, 1 * s, C.bone); P.px(end[0] - 0.4 * s, end[1] + 0.6 * s, C.ink); P.px(end[0] + 0.4 * s, end[1] + 0.6 * s, C.ink); }
+      else P.se(end[0], end[1] + 0.9 * s, 1 * s, 1.2 * s, C.leather); }
+    // --- the meaty fist wrapped round the staff ---
+    P.se(hand[0], hand[1], 2.5 * s, 2.3 * s, sk.b);
+    for (let k = 0; k < 3; k++) P.l(hand[0] - 1.6 * s, hand[1] - 1 * s + k * 0.9 * s, hand[0] + 1.6 * s, hand[1] - 1.2 * s + k * 0.9 * s, 1, sk.d); // fingers round the wood
+    if (T >= 3) { P.px(hand[0] + 0.8 * s, hand[1] - 0.2 * s, C.gold); P.px(hand[0] + 0.8 * s, hand[1] - 0.2 * s - 1, '#40c060'); P.px(hand[0] - 0.6 * s, hand[1] + 0.7 * s, C.gold); }
+    if (atk === 2) for (let k = 0; k < 6; k++) { const an = Math.PI + k * 0.45, r = (3 + k % 2) * s; P.px(tp[0] + Math.cos(an) * r + 2 * s, Math.min(fy - 1, tp[1] + 2.5 * s + Math.sin(an) * r * 0.4), k % 2 ? '#c8b896' : '#8e8068'); } // impact dust
+    const c = finishS(S, 131 + ph * 3 + T * 11 + atk * 17, { noise: 0.03, grad: 0.05 });
+    return { c, ax: cx0, ay: fy, h: fy - crownTop, face: { x: hx + 1.4 * s, y: hy + 0.6 * s, r: hr * 1.45 } };
+  }
+
   // ---------- register sprites ----------
   for (const key of Object.keys(SPECS)) A.register(key, humanoidGen(key), {});
+  A.register('goblin_king', kingGen, {}); // the Great Goblin has his own rig
   A.register('worg', worgGen, {});
   A.register('worg_rider', riderGen, {});
   A.register('goblin_stomper', stomperGen, {});
@@ -928,7 +1094,7 @@
         up: ['T2: 5 shells with bigger blasts.', 'T3: Twin cannons: 8 incendiary shells.'] } },
     // --- legendary ---
     goblin_king: { name: 'Goblin King', race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 330, atk: 24, armor: 25,
-      range: 14, speed: 24, aspd: 1.3, cost: 6, sprite: 'goblin_king', weapon: 'staff', passive: 'gob_court', rad: 8, foot: [3, 'boot'],
+      range: 14, speed: 24, aspd: 1.3, cost: 6, sprite: 'goblin_king', weapon: 'staff', passive: 'gob_court', rad: 12, big: true, foot: [5, 'bare'],
       ability: { id: 'gob_royal', mana: 55, name: 'Royal Summons', desc: 'Calls 3 goblin warriors whose gear matches the King\'s tier. Two guards start at his side.',
         up: ['T2: Calls 4, and the King\'s goblins hit 25% harder.', 'T3: Calls 6, led by a Hobgoblin captain.'] } },
     // --- hidden summon ---

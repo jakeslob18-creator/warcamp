@@ -56,6 +56,11 @@
     const fs = G.isFullscreen();
     G.button(c, fs ? 'On' : 'Off', sx, y - 11, 64, 22, fs ? '#3d8b4a' : '#5a4a6a', G.toggleFullscreen, { size: 11 });
     if (G.standalone) G.txt(c, 'Installed app', sx + 74, y, '#9a90a8', 10, 'left');
+    y += 30;
+    G.txt(c, 'Auto fullscreen', PX + 46, y, '#f0e4c8', 12, 'left', true);
+    const af = G.autoFullscreen ? G.autoFullscreen() : false;
+    G.button(c, af ? 'On' : 'Off', sx, y - 11, 64, 22, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
+    G.txt(c, 'phones, on first tap', sx + 74, y, '#9a90a8', 10, 'left');
     return y + 22;
   }
 
@@ -73,7 +78,7 @@
       back() { if (confirm) confirm = false; else G.overlay = null; },
       draw(c, t) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const PW = 316, PH = confirm ? 150 : 254, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const PW = 316, PH = confirm ? 150 : 284, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
           G.wrap(c, 'Your run is kept. Continue picks up from your last stop on the map or in the shop; a battle in progress starts over.', PX + PW / 2, PY + 58, PW - 40, 11, '#e8dcc0', 1.3, 'center');
@@ -101,7 +106,7 @@
       back() { G.overlay = null; },
       draw(c) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const PW = 316, PH = 196, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const PW = 316, PH = 226, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         panelFrame(c, PX, PY, PW, PH, 'Settings');
         const y = settingsRows(c, PX, PY + 60, PW);
         G.button(c, 'Done', PX + PW / 2 - 64, y + 6, 128, 26, '#3d8b4a', () => (G.overlay = null), { size: 13 });
@@ -122,10 +127,11 @@
   }
   function codexOverlay(onBack) {
     const L = lists(), st = { tab: 'units', tier: 1, race: 'All', scroll: 0, sel: -1 };
-    const CW = 58, CH = 80, GAP = 8, COLS = 9, GX = Math.round((G.W - (COLS * CW + (COLS - 1) * GAP)) / 2), TOP = 60;
-    let items = [], layout = [], contentH = 0, vel = 0;
+    const CW = 58, CH = 80, GAP = 8, TOP = 60;
+    let COLS = 9, GX = 0, builtW = 0, items = [], layout = [], contentH = 0, vel = 0; // columns follow the screen width
     const card = (it) => (it.spell ? { id: it.id, kind: 'spell', uid: 'cx_' + it.id } : { id: it.id, kind: 'unit', tier: st.tier, uid: 'cx_' + it.id });
     const rebuild = () => {
+      builtW = G.W; COLS = Math.max(6, Math.floor((G.W - 20 + GAP) / (CW + GAP))); GX = Math.round((G.W - (COLS * CW + (COLS - 1) * GAP)) / 2);
       const src = L[st.tab]; items = st.tab === 'spells' || st.race === 'All' ? src : src.filter((u) => u.d.race === st.race);
       layout = []; let y = 0, col = 0, lastRace = null;
       items.forEach((it, i) => {
@@ -145,6 +151,7 @@
       step(d) { if (!items.length) return; st.sel = (st.sel + d + items.length) % items.length; G.Sfx.play('cardHover'); },
       draw(c, t) {
         // inertia after a flick
+        if (builtW !== G.W) rebuild(); else st.scroll = Math.max(0, Math.min(maxScroll(), st.scroll));
         if (!G.input.drag && Math.abs(vel) > 0.1) { st.scroll = Math.max(0, Math.min(maxScroll(), st.scroll + vel)); vel *= 0.9; }
         c.fillStyle = '#18111c'; c.fillRect(-400, -400, G.W + 800, G.H + 800);
         if (G.Skin && G.Skin.shopBackdrop) { c.save(); c.globalAlpha = 0.18; G.Skin.shopBackdrop(c, t, true); c.restore(); }
@@ -158,9 +165,10 @@
       G.button(c, st.sel >= 0 ? '◂ List' : '◂ Back', 6, 6, 64, 22, '#5a4a6a', () => o.back(), { size: 11 });
       G.txt(c, 'Encyclopedia', 80, 17, '#ffd23a', 15, 'left', true, true);
       const tabs = [['units', 'Units', L.units.length], ['summons', 'Summons', L.summons.length], ['spells', 'Spells', L.spells.length]];
-      let x = 214; for (const [k, lab, n] of tabs) { const w = k === 'summons' ? 98 : 80; G.button(c, `${lab} ${n}`, x, 6, w, 22, st.tab === k ? '#b08a2a' : '#4a3e58', () => setTab(k), { size: 11 }); x += w + 4; }
-      G.txt(c, 'Tier', 504, 17, st.tab === 'spells' ? '#6a6070' : '#cfc6d8', 10, 'right');
-      for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), 508 + (i - 1) * 42, 6, 38, 22, st.tier === i ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 12, disabled: st.tab === 'spells' });
+      const tx0 = Math.max(214, Math.round(214 + (G.W - 640) * 0.45)); let x = tx0; for (const [k, lab, n] of tabs) { const w = k === 'summons' ? 98 : 80; G.button(c, `${lab} ${n}`, x, 6, w, 22, st.tab === k ? '#b08a2a' : '#4a3e58', () => setTab(k), { size: 11 }); x += w + 4; }
+      const tb = G.W - 132;
+      G.txt(c, 'Tier', tb - 4, 17, st.tab === 'spells' ? '#6a6070' : '#cfc6d8', 10, 'right');
+      for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), tb + (i - 1) * 42, 6, 38, 22, st.tier === i ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 12, disabled: st.tab === 'spells' });
     }
     function drawGrid(c, t) {
       // species filter chips

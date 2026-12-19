@@ -4,7 +4,8 @@
 // so trampling, burning, craters, blood and footprints all repaint per pixel with soft edges.
 G.Terrain = function (biomeIdx, seed, opts = {}) {
   const B = G.BIOMES[biomeIdx] || G.BIOMES[0], A = G.Art, R = A.rng(seed || 1);
-  const W = 640, H = 272, CS = 4, CW = W / CS, CH = H / CS, N = CW * CH, NP = W * H;
+  // size adapts to the screen (wider phones get a wider field); everything right of centre is laid out from DX
+  const W = Math.max(640, Math.round((opts.w || 640) / 4) * 4), H = Math.max(272, Math.round((opts.h || 272) / 4) * 4), DX = W - 640, DY = H - 272, CS = 4, CW = W / CS, CH = H / CS, N = CW * CH, NP = W * H;
   const GRASS = 0, DIRT = 1, BURNT = 2, WATER = 3, CRATER = 4;
   const type = new Uint8Array(N), fuel = new Float32Array(N), fire = new Float32Array(N), blood = new Float32Array(N), natural = new Uint8Array(N);
   const [cv, g] = A.canvas(W, H);
@@ -12,7 +13,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const T = { W, H, CS, cv, trees: [], decor: [], biome: B, onSpawn: null };
   const FORT = !!opts.fortress;
   T.campX = 50;                     // our camp occupies x 0..campX (palisade line)
-  T.wallX = FORT ? 588 : null;      // fortress: front face of the enemy castle wall
+  T.wallX = FORT ? 588 + DX : null;      // fortress: front face of the enemy castle wall
   const STYLE = ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'][biomeIdx] || 'lush';
   const SNOWY = STYLE === 'snow' || STYLE === 'ice';
   const hx = A.hex, sh = (c, f) => hx(A.shade(c, f));
@@ -50,7 +51,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const shoreCol = WTYPE === 'pond' ? (STYLE === 'lush' ? hx('#4a3a22') : hx('#25272e')) : WTYPE === 'ice' ? hx('#f2f8fc') : hx('#241410');
 
   // ---------- per-pixel baked layers (cached per biome+seed: rebuilding the same field is nearly free) ----------
-  const KEY = biomeIdx + ':' + (seed || 1) + (FORT ? ':f' : ''), CACHE = G._tcache || (G._tcache = new Map()), HIT = CACHE.get(KEY);
+  const KEY = biomeIdx + ':' + (seed || 1) + (FORT ? ':f' : '') + ':' + W + 'x' + H, CACHE = G._tcache || (G._tcache = new Map()), HIT = CACHE.get(KEY);
   let wn, gi, gv, di, soil, wm, wi, shore, glowPts, waterPts, wf;
   const pm = new Uint8Array(NP), pd = new Uint8Array(NP); // footprints: flatten amount, heavy imprint (1 inner, 2 rim)
   const clone = (o) => Object.assign({}, o, { img: null });
@@ -176,11 +177,11 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
   };
   const nPatch = STYLE === 'lush' ? 5 : STYLE === 'snow' ? 3 : STYLE === 'ash' ? 3 : 0;
-  for (let k = 0; k < nPatch; k++) patch(90 + R() * (FORT ? 440 : 510), 60 + R() * 150, 14 + R() * 26, 8 + R() * 12);
+  for (let k = 0; k < nPatch; k++) patch(90 + R() * ((FORT ? 440 : 510) + DX), 60 + R() * (150 + DY), 14 + R() * 26, 8 + R() * 12);
   // our camp: trodden ground behind the palisade, and a worn track leading out of its gate
   for (let y = 0; y < H; y++) for (let x = 0; x < 60; x++) { const p = y * W + x, d = x - 46 + (n2[p] - 0.5) * 12; if (d < 0 || (d < 6 && wn[p] < (6 - d) / 6)) soil[p] = 1; }
   { let x = 56, y = 148; for (let s = 0; s < 9; s++) { patch(x, y, 5, 3); x += 6; y += (R() - 0.5) * 3; } }
-  if (FORT) for (let y = 0; y < H; y++) for (let x = 560; x < W; x++) { const p = y * W + x, d = 582 - x + (n2[p] - 0.5) * 10; if (d < 0 || (d < 8 && wn[p] < (8 - d) / 8)) soil[p] = 1; }
+  if (FORT) for (let y = 0; y < H; y++) for (let x = 560 + DX; x < W; x++) { const p = y * W + x, d = 582 + DX - x + (n2[p] - 0.5) * 10; if (d < 0 || (d < 8 && wn[p] < (8 - d) / 8)) soil[p] = 1; }
   if (STYLE === 'lush') for (let k = 0; k < 2; k++) { let x = R() * W, y = 40 + R() * 190, a = (R() - 0.5) * 0.6; for (let s = 0; s < 40; s++) { patch(x, y, 5, 3); x += Math.cos(a) * 6; y += Math.sin(a) * 4; a += (R() - 0.5) * 0.5; } }
 
   // ---------- water bodies: pond / frozen lake / lava pools ----------
@@ -192,7 +193,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   };
   const pools = STYLE === 'lush' ? [[1, 58, 30]] : STYLE === 'snow' ? [[1, 52, 26]] : STYLE === 'cobble' ? [[3, 17, 9]] : STYLE === 'ice' ? [[2, 27, 15]] : STYLE === 'styx' ? [[1, 56, 26]] : [[2, 24, 14]];
   for (const [n, rx, ry] of pools) for (let k = 0; k < n; k++) {
-    const side = n > 1 ? k % 2 === 0 : R() < 0.5, cx = side ? 112 + R() * 96 : 418 + R() * (FORT ? 70 : 130), cy = (n > 1 ? k % 2 === 0 : R() < 0.5) ? 92 + R() * 10 : 176 + R() * 10;
+    const side = n > 1 ? k % 2 === 0 : R() < 0.5, cx = side ? 112 + R() * (96 + DX * 0.3) : 418 + DX * 0.6 + R() * ((FORT ? 70 : 130) + DX * 0.3), cy = (n > 1 ? k % 2 === 0 : R() < 0.5) ? 92 + R() * 10 : 176 + DY + R() * 10;
     const prx = rx * (0.88 + R() * 0.24), pry = ry * (0.88 + R() * 0.24);
     pool(cx, cy, prx, pry); wf.pools.push([cx, cy, prx, pry]);
   }
@@ -247,7 +248,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const place = (x, y, maxH) => { if (nearWater(x, y)) return; let sp = pickSp(); if (sp === lastSp && R() < 0.6) sp = pickSp(); lastSp = sp;
     T.trees.push({ x, y, sp, maxH, size: 0.84 + R() * 0.3, flip: R() < 0.5, tint: (R() * 3) | 0, seed: 1 + ((R() * 12) | 0), hp: 60, burning: 0, burnt: false, fallen: false, img: null }); };
   // a dense tree line along the top and bottom edges; top trees sit low enough that their crowns are never cropped
-  const TH = { oak: 52, pine: 46, dead: 52, shroom: 40, icicle: 46 }[B.tree] || 50, xMax = FORT ? 566 : W + 8;
+  const TH = { oak: 52, pine: 46, dead: 52, shroom: 40, icicle: 46 }[B.tree] || 50, xMax = FORT ? 566 + DX : W + 8;
   for (let x = 6; x < xMax; x += 19 + R() * 15) { const y = TH + 2 + R() * 5; place(x + R() * 6, y, y - 1); }
   for (let x = -4; x < xMax; x += 21 + R() * 17) place(x + R() * 8, H - 1 - R() * 4, 96);
   // leaf litter and shade under the canopy edges (forest)
@@ -267,12 +268,12 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const BURNABLE = { bush: 1, fern: 1, log: 1, shrooms: 1, snowshrub: 1 };
   const UNDER = { lush: ['bush', 'fern', 'bush', 'shrooms'], snow: ['snowshrub', 'snowrock'], ash: ['lavarock', 'stump'], cobble: ['stalagmite', 'crystals', 'rock'], ice: ['icecrystal', 'snowrock'],
     magma: ['lavarock', 'stalagmite'], hell: ['spikes', 'skull', 'lavarock'], styx: ['spikes', 'skull', 'ribs'], throne: ['spikes', 'skull'] }[STYLE];
-  for (let x = 62; x < (FORT ? 560 : W - 4); x += 14 + R() * 16) for (const y of [TH + 4 + R() * 12, H - 46 - R() * 14]) {
+  for (let x = 62; x < (FORT ? 560 + DX : W - 4); x += 14 + R() * 16) for (const y of [TH + 4 + R() * 12, H - 46 - R() * 14]) {
     if (R() < 0.45 || wm[(y | 0) * W + (x | 0)]) continue; const kind = UNDER[(R() * UNDER.length) | 0];
     T.decor.push({ x: x + R() * 6, y, kind, seed: 1 + ((R() * 6) | 0), burnable: !!BURNABLE[kind], burnt: false, img: null }); }
   for (const [kind, n] of PROPS) for (let k = 0; k < n; k++) {
     for (let tries = 0; tries < 8; tries++) {
-      const edgeBand = R() < 0.55, x = 66 + R() * ((FORT ? 562 : W - 8) - 66), y = edgeBand ? (R() < 0.5 ? 60 + R() * 16 : 200 + R() * 18) : 76 + R() * 120;
+      const edgeBand = R() < 0.55, x = 66 + R() * ((FORT ? 562 + DX : W - 8) - 66), y = edgeBand ? (R() < 0.5 ? 60 + R() * 16 : 200 + DY + R() * 18) : 76 + R() * (120 + DY);
       if (wm[(y | 0) * W + (x | 0)]) continue;
       T.decor.push({ x, y, kind, seed: 1 + ((R() * 6) | 0), burnable: !!BURNABLE[kind], burnt: false, img: null }); break;
     }
@@ -590,7 +591,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     hell: ['#120404', '#2a0c08', 'rgba(16,2,0,'], styx: ['#0e0812', '#22162a', 'rgba(8,4,12,'], throne: ['#0c0202', '#260806', 'rgba(14,0,0,'] }[STYLE];
   const CAVE = STYLE === 'cobble' || STYLE === 'ice' || STYLE === 'magma';
   const RIM = { ash: '#c0461a', magma: '#ff6a1a', hell: '#ff5a1a', throne: '#ff4a10', styx: '#3ac478', ice: '#bfe8ff', cobble: '#4a5060' }[STYLE];
-  const backCv = cached(`fb${STYLE}:${seed}`, () => {
+  const backCv = cached(`fb${STYLE}:${seed}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H), Rr = A.rng((seed || 1) + 17), P = A.pen(gg);
     if (STYLE === 'lush') { for (let x = -10; x < W + 10; x += 9 + Rr() * 8) P.e(x, 6 + Rr() * 14, 13 + Rr() * 9, 10 + Rr() * 6, Rr() < 0.5 ? FR[0] : FR[1]);
       for (let x = -10; x < W + 10; x += 14) P.e(x + Rr() * 6, 2 + Rr() * 8, 6, 4, '#2a5a20'); }
@@ -604,7 +605,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
     return c;
   });
-  const shadeCv = cached(`fs${STYLE}`, () => {
+  const shadeCv = cached(`fs${STYLE}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H);
     let gr = gg.createLinearGradient(0, 0, 0, 62); gr.addColorStop(0, FR[2] + (CAVE ? 0.7 : 0.55) + ')'); gr.addColorStop(1, FR[2] + '0)'); gg.fillStyle = gr; gg.fillRect(0, 0, W, 62);
     gr = gg.createLinearGradient(0, H - 46, 0, H); gr.addColorStop(0, FR[2] + '0)'); gr.addColorStop(1, FR[2] + (CAVE ? 0.6 : 0.42) + ')'); gg.fillStyle = gr; gg.fillRect(0, H - 46, W, 46);
@@ -670,13 +671,13 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const cimg = (k, sd) => cached(`c${STYLE}:${k}:${sd}`, () => campSpr(k, sd));
   const camp = [];
   { const Rc = A.rng((seed || 1) + 5), cx = T.campX;
-    for (let y = 58; y <= 228; y += 5) { if (y > 132 && y < 164) continue; camp.push({ k: 'stake', x: cx - 3 + (Rc() - 0.5) * 2, y, sd: (Rc() * 8) | 0 }); }
-    for (const y of [74, 106, 186, 218]) camp.push({ k: 'chev', x: cx + 4, y, sd: 1 });
-    camp.push({ k: 'tent', x: 20, y: 104, sd: 1 }, { k: 'tent', x: 22, y: 214, sd: 2 }, { k: 'fire', x: 23, y: 158 }, { k: 'crates', x: 38, y: 126, sd: 1 },
-      { k: 'barrel', x: 7, y: 130, sd: 1 }, { k: 'rack', x: 37, y: 192, sd: 1 }, { k: 'banner', x: 43, y: 86 });
-    if (CST.torch) camp.push({ k: 'torch', x: cx - 1, y: 132 }, { k: 'torch', x: cx - 1, y: 166 });
-    if (CST.lamp) camp.push({ k: 'lamp', x: 8, y: 182, sd: 1 }, { k: 'lamp', x: 36, y: 72, sd: 2 });
-    if (CST.skull) camp.push({ k: 'totem', x: 8, y: 184, sd: 1 });
+    for (let y = 58; y <= 228 + DY; y += 5) { if (y > 132 + DY / 2 && y < 164 + DY / 2) continue; camp.push({ k: 'stake', x: cx - 3 + (Rc() - 0.5) * 2, y, sd: (Rc() * 8) | 0 }); }
+    for (const y of [74, 106, 186 + DY, 218 + DY]) camp.push({ k: 'chev', x: cx + 4, y, sd: 1 });
+    camp.push({ k: 'tent', x: 20, y: 104, sd: 1 }, { k: 'tent', x: 22, y: 214 + DY, sd: 2 }, { k: 'fire', x: 23, y: 158 + DY / 2 }, { k: 'crates', x: 38, y: 126 + DY / 2, sd: 1 },
+      { k: 'barrel', x: 7, y: 130 + DY / 2, sd: 1 }, { k: 'rack', x: 37, y: 192 + DY, sd: 1 }, { k: 'banner', x: 43, y: 86 });
+    if (CST.torch) camp.push({ k: 'torch', x: cx - 1, y: 132 + DY / 2 }, { k: 'torch', x: cx - 1, y: 166 + DY / 2 });
+    if (CST.lamp) camp.push({ k: 'lamp', x: 8, y: 182 + DY, sd: 1 }, { k: 'lamp', x: 36, y: 72, sd: 2 });
+    if (CST.skull) camp.push({ k: 'totem', x: 8, y: 184 + DY, sd: 1 });
   }
   const flame = (ctx, x, y, s, time, ph) => {
     for (let k = 0; k < 5; k++) { const h = (3 + Math.sin(time * 13 + k * 1.9 + ph) * 1.6 + (k === 2 ? 3 : 0)) * s, fx = x + (k - 2) * 1.6 * s;
@@ -724,9 +725,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     styx:   { stone: '#3e3046', dark: '#22182a', light: '#5e4a66', roof: '#1a1020', banner: '#2a8a5a', gate: '#1a1018', spikes: 1, skulls: 1 },
     throne: { stone: '#4e1612', dark: '#2a0806', light: '#742a20', roof: '#140404', banner: '#ff4a10', gate: '#1a0604', spikes: 1, skulls: 1, lava: 1 },
   }[STYLE];
-  const X0 = 566, TOW = [[44, 17], [228, 17], [112, 11], [162, 11]];
-  const castleImg = FORT ? cached(`k${STYLE}`, () => {
-    const K = CAS, [c, gg] = A.canvas(W - X0, H), P = A.pen(gg), R2 = A.rng(77 + biomeIdx), X = (x) => x - X0;
+  const X0 = 566, TOW = [[44, 17], [228 + DY, 17], [112 + DY / 2, 11], [162 + DY / 2, 11]], GY = DY / 2; // castle art is drawn at 566.. then placed at +DX
+  const castleImg = FORT ? cached(`k${STYLE}:${H}`, () => {
+    const K = CAS, [c, gg] = A.canvas(640 - X0, H), P = A.pen(gg), R2 = A.rng(77 + biomeIdx), X = (x) => x - X0;
     P.r(X(612), 0, 28, H, A.shade(K.dark, -0.4));
     for (let y = 4; y < H; y += 24 + R2() * 12) { P.r(X(616), y, 22, 13, K.roof); P.r(X(616), y, 22, 3, A.shade(K.roof, 0.25)); P.r(X(620), y + 8, 4, 5, '#120a08'); }
     P.r(X(588), 0, 10, H, K.stone);
@@ -739,29 +740,31 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       P.e(X(600), cy, r - 4, r - 4, K.roof); P.p([[X(600), cy], [X(600) + r - 4, cy], [X(600), cy + r - 4]], A.shade(K.roof, -0.28)); P.p([[X(600), cy], [X(600) - r + 4, cy], [X(600), cy - r + 4]], A.shade(K.roof, 0.18));
       P.e(X(600), cy, 1.6, 1.6, A.shade(K.roof, 0.5)); if (K.snow) P.e(X(600) - 2, cy - 3, r * 0.5, r * 0.3, '#f4faff'); };
     for (const [cy, r] of TOW) tower(cy, r);
-    P.r(X(589), 122, 22, 32, K.stone); P.r(X(592), 124, 18, 28, K.roof); P.r(X(592), 124, 18, 3, A.shade(K.roof, 0.25));
-    P.r(X(582), 126, 8, 24, '#0c0806'); P.e(X(586), 126, 4, 4, '#0c0806');
-    for (let x = X(582); x < X(590); x += 2) P.r(x, 128, 1, 22, K.gate);
-    for (let y = 130; y < 150; y += 4) P.r(X(582), y, 8, 1, '#3a3a40');
-    P.r(X(567), 128, 16, 22, '#6a4a2e'); for (let x = X(567); x < X(583); x += 3) P.r(x, 128, 1, 22, '#4a321e');
-    for (const by of [66, 194]) { P.r(X(588), by, 7, 16, K.banner); P.p([[X(588), by + 16], [X(595), by + 16], [X(591.5), by + 21]], K.banner); P.r(X(590), by + 5, 3, 3, K.skulls ? '#e8dcc0' : '#ffd23a'); }
+    P.r(X(589), 122 + GY, 22, 32, K.stone); P.r(X(592), 124 + GY, 18, 28, K.roof); P.r(X(592), 124 + GY, 18, 3, A.shade(K.roof, 0.25));
+    P.r(X(582), 126 + GY, 8, 24, '#0c0806'); P.e(X(586), 126 + GY, 4, 4, '#0c0806');
+    for (let x = X(582); x < X(590); x += 2) P.r(x, 128 + GY, 1, 22, K.gate);
+    for (let y = 130; y < 150; y += 4) P.r(X(582), y + GY, 8, 1, '#3a3a40');
+    P.r(X(567), 128 + GY, 16, 22, '#6a4a2e'); for (let x = X(567); x < X(583); x += 3) P.r(x, 128 + GY, 1, 22, '#4a321e');
+    for (const by of [66, 194 + DY]) { P.r(X(588), by, 7, 16, K.banner); P.p([[X(588), by + 16], [X(595), by + 16], [X(591.5), by + 21]], K.banner); P.r(X(590), by + 5, 3, 3, K.skulls ? '#e8dcc0' : '#ffd23a'); }
     if (K.moss) for (let k = 0; k < 70; k++) P.px(X(588) + R2() * 10, R2() * H, R2() < 0.5 ? '#4a8a30' : '#3a6a26');
     if (K.snow) { for (let y = 0; y < H; y += 8) P.r(X(594), y, 5, 2, '#f4faff'); P.r(X(598), 0, 2, H, '#eef6fc'); }
     if (K.lava) for (let k = 0; k < 40; k++) P.px(X(588) + R2() * 10, R2() * H, R2() < 0.5 ? '#ff6a1a' : '#ffb040');
     if (K.crystal) for (const [cy] of TOW) { P.p([[X(600), cy - 15], [X(602.5), cy - 4], [X(597.5), cy - 4]], '#d4f4ff'); P.p([[X(605), cy - 10], [X(606.5), cy - 3], [X(603.5), cy - 3]], '#a8dcf4'); }
-    if (K.spikes) for (let y = 4; y < H; y += 9) { if (y > 118 && y < 158) continue; P.p([[X(588), y], [X(579), y + 2], [X(588), y + 4]], '#1a1416'); }
+    if (K.spikes) for (let y = 4; y < H; y += 9) { if (y > 118 + GY && y < 158 + GY) continue; P.p([[X(588), y], [X(579), y + 2], [X(588), y + 4]], '#1a1416'); }
     if (K.skulls) for (let y = 12; y < H; y += 32) { P.e(X(596.5), y, 2.2, 2, '#e8dcc0'); P.px(X(596), y, '#1a0808'); }
     return A.finish(c, { seed: 91, noise: 0.1, grad: 0 });
   }) : null;
   function drawCastle(ctx, time) {
+    ctx.save(); ctx.translate(DX, 0);
     const gr = ctx.createLinearGradient(552, 0, 588, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.32)'); ctx.fillStyle = gr; ctx.fillRect(552, 0, 36, H);
     ctx.drawImage(castleImg, X0, 0);
     for (const [cy, r] of TOW) { // pennants on the tower roofs
       ctx.fillStyle = '#2a1a10'; ctx.fillRect(599, cy - 12, 1, 12);
       for (let i = 0; i < 7; i++) { ctx.fillStyle = CAS.banner; ctx.fillRect(600 + i, (cy - 12 + Math.sin(time * 5 - i * 0.7 + cy) * 1.2) | 0, 1, 4 - (i >> 1)); }
     }
-    if (CAS.torch || CAS.lava) { glow(ctx, 586, 124, 16, 0.3); glow(ctx, 586, 152, 16, 0.3); flame(ctx, 586, 124, 0.6, time, 1); flame(ctx, 586, 152, 0.6, time, 2); }
+    if (CAS.torch || CAS.lava) { glow(ctx, 586, 124 + GY, 16, 0.3); glow(ctx, 586, 152 + GY, 16, 0.3); flame(ctx, 586, 124 + GY, 0.6, time, 1); flame(ctx, 586, 152 + GY, 0.6, time, 2); }
     if (CAS.lava) { ctx.globalAlpha = 0.18 + Math.sin(time * 2) * 0.08; ctx.fillStyle = '#ff5a1a'; ctx.fillRect(586, 0, 2, H); ctx.globalAlpha = 1; }
+    ctx.restore();
   }
 
 
@@ -896,9 +899,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // ---------- ambience over everything: light shafts, mist, particles, foreground, vignette ----------
   const AR = A.rng((seed || 1) + 99), NPART = 64, px_ = new Float32Array(NPART), py_ = new Float32Array(NPART), ps_ = new Float32Array(NPART);
   for (let i = 0; i < NPART; i++) { px_[i] = AR(); py_[i] = AR(); ps_[i] = AR(); }
-  const vigCv = cached(`v${STYLE}`, () => { const [c, gg] = A.canvas(W, H), gr = gg.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 380);
+  const vigCv = cached(`v${STYLE}:${W}x${H}`, () => { const [c, gg] = A.canvas(W, H), gr = gg.createRadialGradient(W / 2, H / 2, 150 * W / 640, W / 2, H / 2, 380 * W / 640);
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${CAVE ? 0.55 : STYLE === 'lush' ? 0.3 : 0.42})`); gg.fillStyle = gr; gg.fillRect(0, 0, W, H); return c; });
-  const fgCv = cached(`g${STYLE}:${seed}`, () => { const [c, gg] = A.canvas(W, 16), P = A.pen(gg), Rr = A.rng((seed || 1) + 3);
+  const fgCv = cached(`g${STYLE}:${seed}:${W}`, () => { const [c, gg] = A.canvas(W, 16), P = A.pen(gg), Rr = A.rng((seed || 1) + 3);
     if (STYLE === 'lush') for (let x = 0; x < W; x += 2) { const h = 3 + Rr() * 10; P.l(x, 16, x + (Rr() - 0.5) * 4, 16 - h, 1.4, Rr() < 0.5 ? '#163e12' : '#1e5018'); if (Rr() < 0.1) P.e(x, 16 - h, 1.2, 1, '#2e6a22'); }
     else if (SNOWY) { for (let x = -8; x < W + 8; x += 10 + Rr() * 10) P.e(x, 16, 12 + Rr() * 8, 5 + Rr() * 4, '#dfeaf2'); for (let x = 0; x < W; x += 3) if (Rr() < 0.3) P.px(x, 12 + Rr() * 3, '#ffffff'); }
     else for (let x = -6; x < W + 6; x += 8 + Rr() * 12) P.e(x, 17, 6 + Rr() * 7, 3 + Rr() * 5, FR[0]);
@@ -932,7 +935,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         const x = ((rx * W + time * 9 * (0.5 + rs) + Math.sin(time + i) * 6) % W + W) % W, y = (ry * H + time * (16 + rs * 22)) % H;
         ctx.globalAlpha = 0.85; ctx.fillStyle = '#ffffff'; ctx.fillRect(x | 0, y | 0, rs > 0.75 ? 2 : 1, rs > 0.75 ? 2 : 1);
       } else if (STYLE === 'cobble') {
-        if (i < 6) { const ph = (time * 0.45 + rs * 3) % 1, x = 80 + rx * 480, y = 24 + ph * ph * 220; ctx.globalAlpha = (1 - ph) * 0.8; ctx.fillStyle = '#9ac8ff'; ctx.fillRect(x | 0, y | 0, 1, 2); }
+        if (i < 6) { const ph = (time * 0.45 + rs * 3) % 1, x = 80 + rx * (W - 160), y = 24 + ph * ph * (H - 52); ctx.globalAlpha = (1 - ph) * 0.8; ctx.fillStyle = '#9ac8ff'; ctx.fillRect(x | 0, y | 0, 1, 2); }
         else { const x = rx * W + Math.sin(time * 0.3 + i) * 10, y = ry * H + Math.cos(time * 0.25 + i * 2) * 8; ctx.globalAlpha = 0.25 + 0.2 * Math.sin(time + i); ctx.fillStyle = '#d8d0c0'; ctx.fillRect(x | 0, y | 0, 1, 1); }
       } else { // embers rise, ash drifts down
         if (i % 3) { const x = ((rx * W + Math.sin(time * 0.8 + i) * 12) % W + W) % W, y = H - (ry * H + time * (12 + rs * 26)) % H;

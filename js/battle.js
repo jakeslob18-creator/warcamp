@@ -2,14 +2,14 @@
 // cfg: { biome, seed, allies:[{card,x,y}], enemies:[{card,x,y}], atkMul, tutorial }
 G.Battle = function (cfg) {
   const A = G.Art, R = A.rng(cfg.seed || 1), S = G.Sfx || { play() {} };
-  const T = G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress });
+  const T = G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress, w: cfg.w, h: cfg.h });
   // player relics that act in combat (team 0 only)
   const REL = new Set(cfg.relics || (G.Run && G.Run.s && G.Run.s.relics) || []);
   const B = { T, units: [], proj: [], parts: [], decals: [], items: [], texts: [], bolts: [], rings: [],
     beams: [], rises: [], time: 0, over: false, winner: -1, endT: 0, shake: 0, started: false, traits: [[], []], tv: [{}, {}], tlv: [{}, {}] };
   const FX = G.FX(B, R); B.FX = FX;
   T.onSpawn = (k, x, y) => (k === 'smoke' ? FX.smoke(x, y) : FX.splinters(x, y));
-  const X0 = Math.max(6, (T.campX || 0) + 4), X1 = T.wallX ? T.wallX - 6 : 634, Y0 = 26, Y1 = 266;
+  const X0 = Math.max(6, (T.campX || 0) + 4), X1 = T.wallX ? T.wallX - 6 : T.W - 6, Y0 = 26, Y1 = T.H - 6;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const warned = {}, warnOnce = (k, e) => { if (!warned[k]) { warned[k] = 1; try { console.warn('[warcamp]', k, (e && e.message) || e || ''); } catch (_) {} } };
   const MAXU = 140; // unit cap (summons, risen zombies)

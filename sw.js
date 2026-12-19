@@ -1,5 +1,5 @@
 // Offline support for the installed app. Bump VERSION whenever game files change.
-const VERSION = 'warcamp-v0.6';
+const VERSION = 'warcamp-v0.7';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/data.js', 'js/art.js', 'js/terrain.js', 'js/fx.js', 'js/battle.js', 'js/core.js', 'js/cards.js', 'js/emblem.js', 'js/skin.js', 'js/title.js', 'js/music.js', 'js/mapart.js', 'js/units/goblins.js', 'js/units/humans.js', 'js/units/dragons.js', 'js/units/beasts.js', 'js/units/giants.js', 'js/units/undead.js', 'js/units/demons.js', 'js/units/celestial.js', 'js/balance.js', 'js/run.js', 'js/ui.js', 'js/menu.js', 'js/scenes.js'];
 
