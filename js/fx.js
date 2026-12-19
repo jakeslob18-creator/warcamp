@@ -11,17 +11,75 @@ G.FX = function (B, R) {
   }
   const F = {
     text: (x, y, s, c, sz = 1) => B.texts.push({ x, y, s, c, sz, t: 0.9, vy: -26 }),
-    blood(x, y, z, n, dir, u) {
-      for (let i = 0; i < n; i++) add({ k: 'b', x, y, z, vx: (R() - 0.5) * 50 + dir * R() * 50, vy: (R() - 0.5) * 24, vz: 30 + R() * 70, life: 2, c: R() < 0.5 ? '#9a1010' : '#d42020', s: R() < 0.2 ? 2 : 1, g: 320 });
+    blood(x, y, z, n, dir, u) { // flesh bleeds (in its own colour); stone/metal/ice throw chips; spirits just flicker
+      const mat = u && u.def ? G.matOf(u.def) : 'flesh'; if (mat === 'spirit') return;
+      const bc = u && u.def ? G.bloodOf(u.def) : G.BLOODC.flesh, wet = mat === 'flesh' || mat === 'undead';
+      for (let i = 0; i < n; i++) add({ k: 'b', x, y, z, vx: (R() - 0.5) * 50 + dir * R() * 50, vy: (R() - 0.5) * 24, vz: 30 + R() * 70, life: 2, c: R() < 0.5 ? bc[1] : bc[2], s: R() < 0.2 ? 2 : 1, g: 320, dry: !wet || mat === 'undead' });
     },
     gibs(u, power) { // one-shot: explode into chunks that stay on the ground
-      const pal = palette(u), n = Math.round((u.big ? 40 : 8 + u.rad * 1.2) * Math.min(2, power)), h = u.spr.h;
+      const pal = palette(u), n = Math.round((u.big ? 40 : 8 + u.rad * 1.2) * Math.min(2, power)), h = u.spr.h, mat = G.matOf(u.def), meat = mat === 'flesh' ? G.bloodOf(u.def)[0] : null;
       for (let i = 0; i < n; i++) add({ k: 'gib', x: u.x + (R() - 0.5) * u.rad, y: u.y + (R() - 0.5) * 4, z: u.alt + u.z + R() * h, vx: (R() - 0.5) * 140 * power, vy: (R() - 0.5) * 70 * power, vz: 60 + R() * 140 * power,
-        life: 9, c: R() < 0.35 ? '#8a0c0c' : pal[(R() * pal.length) | 0], w: 1 + ((R() * (u.big ? 5 : 3)) | 0), h: 1 + ((R() * (u.big ? 4 : 2)) | 0), g: 360, bounce: 1 });
+        life: 9, c: meat && R() < 0.35 ? meat : pal[(R() * pal.length) | 0], w: 1 + ((R() * (u.big ? 5 : 3)) | 0), h: 1 + ((R() * (u.big ? 4 : 2)) | 0), g: 360, bounce: 1, dry: !meat });
       F.blood(u.x, u.y, u.alt + h * 0.5, 22 + n, 0, u);
-      for (let i = 0; i < 10; i++) T.bleed(u.x + (R() - 0.5) * u.rad * 3, u.y + (R() - 0.5) * u.rad * 1.6, 0.35);
+      if (meat) for (let i = 0; i < 10; i++) T.bleed(u.x + (R() - 0.5) * u.rad * 3, u.y + (R() - 0.5) * u.rad * 1.6, 0.35);
+      else F.dust(u.x, u.y, u.big ? 24 : 10);
     },
     corpse(u) { B.decals.push({ k: 'corpse', u, x: u.x, y: u.y, face: u.face }); T.bleed(u.x, u.y, 0.5); T.bleed(u.x + u.face * -3, u.y + 1, 0.3); },
+    // animated death: topple (bipeds), buckle and slump (quadrupeds), crash from the sky (flyers), crumble (constructs),
+    // dissipate (spirits), collapse into bones (skeletons). Ends in a resting corpse decal (or rubble / nothing).
+    die(u, src) {
+      const S = u.spr, body = G.bodyOf(u.def, S), mat = G.matOf(u.def), air = u.alt + u.z > 6;
+      const dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, big = u.big || u.rad > 17, small = !big && (u.rad < 7 || (u.def.count || 1) >= 3);
+      const T0 = { biped: 0.62, quad: 0.72, spider: 0.5, blob: 0.6, serpent: 0.95, bones: 0.38, construct: 0.55, spirit: 0.8 }[body] || 0.6;
+      const d = { u, spr: S, body, mat, def: u.def, x: u.x, y: u.y, face: u.face, dir, sign: dir === u.face ? 1 : -1, t: 0, T: T0 * (big ? 1.55 : small ? 0.75 : 1),
+        f: S.walk[0], ff: air && S.fly ? S.fly[0] : null, alt: air ? u.alt + u.z : 0, vz: 0, spin: 0, big, small, hit: false, rad: u.rad, h: S.h || S.walk[0].ay };
+      if (air && body === 'spirit') d.alt = 0;
+      (B.dying || (B.dying = [])).push(d);
+      const bc = G.bloodOf(u.def), cx = u.x, top = d.alt + d.h * 0.5;
+      if (body === 'construct') { // crumble: chunks in the unit's own colours + a dust cloud
+        const pal = palette(u), n = Math.min(60, Math.round((big ? 40 : 10) + u.rad * 0.9));
+        for (let i = 0; i < n; i++) add({ k: 'gib', x: cx + (R() - 0.5) * u.rad * 1.4, y: u.y + (R() - 0.5) * 4, z: d.alt + R() * d.h, vx: (R() - 0.5) * 90 + dir * 25, vy: (R() - 0.5) * 40, vz: 20 + R() * 90,
+          life: 9, c: pal[(R() * pal.length) | 0], w: 1 + ((R() * (big ? 4 : 3)) | 0), h: 1 + ((R() * (big ? 3 : 2)) | 0), g: 380, bounce: 1, dry: true });
+        F.dust(cx, u.y, big ? 26 : 10); if (mat === 'magma') for (let i = 0; i < 6; i++) F.smoke(cx + (R() - 0.5) * u.rad, u.y); if (big) B.shake = Math.max(B.shake, 6);
+      } else if (body === 'spirit') {
+        const ec = G.elemColOf(u.def); for (let i = 0; i < (big ? 30 : 14); i++) add({ k: 'p', x: cx + (R() - 0.5) * u.rad * 1.6, y: u.y, z: R() * d.h, vx: (R() - 0.5) * 30, vy: (R() - 0.5) * 8, vz: 10 + R() * 30, life: 0.6 + R() * 0.6, c: R() < 0.3 ? '#ffffff' : ec, s: R() < 0.3 ? 2 : 1, g: 0, fade: 1 });
+      } else if (mat !== 'spirit') {
+        F.blood(cx, u.y, top, small ? 4 : 10, dir, u);
+        if (body === 'biped' && !small && !['Beasts', 'Aberrations'].includes(u.def.race) && R() < 0.75) // the weapon flies out of the hand
+          add({ k: 'gib', x: cx + u.face * u.rad * 0.6, y: u.y + 1, z: d.alt + d.h * 0.55, vx: -dir * (20 + R() * 30), vy: (R() - 0.5) * 16, vz: 50 + R() * 40, life: 9, c: R() < 0.5 ? '#c8ccd4' : '#9a9ea8', w: big ? 6 : 3, h: 1, g: 360, bounce: 1, dry: true });
+      }
+      return d;
+    },
+    // death for something that isn't a unit (e.g. a rider's mount): { spr, x, y, face, alt, body, def, dir }
+    dieAt(o) {
+      const fake = { spr: o.spr, def: o.def || { id: o.id || 'mount', sprite: o.id || 'mount', race: o.race || 'Beasts', body: o.body || 'quad' }, x: o.x, y: o.y, face: o.face || 1, alt: o.alt || 0, z: 0, big: !!o.big, rad: o.rad || 12 };
+      return F.die(fake, o.dir ? { x: o.x - o.dir } : null);
+    },
+    dyingUpdate(dt) {
+      const L = B.dying; if (!L || !L.length) return;
+      for (let i = L.length - 1; i >= 0; i--) {
+        const d = L[i]; d.age = (d.age || 0) + dt;
+        if (d.alt > 0) { // falling out of the sky: gravity and a little spin, then a crash
+          d.vz += 420 * dt; d.alt -= d.vz * dt; d.spin = Math.min(0.7, d.spin + dt * (d.big ? 0.8 : 1.6)); d.x += d.dir * 10 * dt;
+          if (d.alt <= 0) { d.alt = 0; d.ff = null; d.spin = 0; F.dust(d.x, d.y, d.big ? 30 : 10); B.shake = Math.max(B.shake, d.big ? 9 : 2); if (d.big) { T.trample(d.x, d.y, d.rad * 0.9, 1); T.crater(d.x, d.y, d.rad * 0.4); } d.t = d.T * 0.55; }
+          continue;
+        }
+        d.t += dt; const p = d.t / d.T, imp = { biped: 0.72, quad: 0.82, spider: 0.6, blob: 0.7, serpent: 0.75, bones: 0.7 }[d.body];
+        if (d.body !== 'spirit' && d.body !== 'construct' && p < (imp || 0.7)) d.x += d.dir * (d.small ? 16 : d.big ? 5 : 10) * dt * (1 - p);
+        if (d.body === 'spirit' && R() < dt * 30) F.mote(d.x + (R() - 0.5) * d.rad * 1.4, d.y, d.h * (0.2 + R() * 0.7), R() < 0.3 ? '#ffffff' : G.elemColOf(d.def), 0.5);
+        if (imp && !d.hit && p >= imp) { d.hit = true; // impact
+          const hx = d.body === 'biped' ? d.x + d.face * d.sign * d.h * 0.5 : d.x;
+          F.dust(hx, d.y, d.big ? 28 : d.small ? 3 : 8); if (d.body === 'biped') F.dust(d.x, d.y, d.small ? 1 : 3);
+          if (d.big) { B.shake = Math.max(B.shake, 8); T.trample(d.x, d.y, d.rad * 0.9, 1); const pal = d.u && d.u.spr ? palette(d.u) : ['#6a5a4a'];
+            for (let k = 0; k < 14; k++) add({ k: 'gib', x: hx + (R() - 0.5) * d.rad, y: d.y + (R() - 0.5) * 4, z: 2, vx: (R() - 0.5) * 90, vy: (R() - 0.5) * 30, vz: 30 + R() * 60, life: 6, c: R() < 0.5 ? '#6a5a44' : pal[(R() * pal.length) | 0], w: 2, h: 1, g: 360, bounce: 1, dry: true }); }
+          if (d.mat === 'flesh') { T.bleed(d.x, d.y, d.small ? 0.25 : 0.55); T.bleed(hx, d.y + 1, d.small ? 0.15 : 0.35); }
+        }
+        if (p >= 1) { L.splice(i, 1);
+          if (d.body === 'bones') B.decals.push({ k: 'dead', r: G.bonesOf(d.f, d.big), x: d.x, y: d.y, face: d.face });
+          else if (d.body !== 'spirit' && d.body !== 'construct') B.decals.push({ k: 'dead', r: G.restOf(d.f, d.body, d.sign, d.mat), x: d.x, y: d.y, face: d.face });
+        }
+      }
+    },
     dust(x, y, n) { for (let i = 0; i < n; i++) add({ k: 'p', x: x + (R() - 0.5) * 8, y: y + (R() - 0.5) * 3, z: 1, vx: (R() - 0.5) * 40, vy: (R() - 0.5) * 10, vz: 8 + R() * 18, life: 0.6 + R() * 0.5, c: '#b8a080', s: 2, g: 0, fade: 1 }); },
     smoke(x, y) { add({ k: 'p', x, y, z: 2, vx: (R() - 0.5) * 6, vy: 0, vz: 12 + R() * 10, life: 1.6, c: '#3a3434', s: 3, g: 0, fade: 1, grow: 1 }); },
     splinters(x, y) { for (let i = 0; i < 14; i++) add({ k: 'gib', x, y, z: 10 + R() * 14, vx: (R() - 0.5) * 120, vy: (R() - 0.5) * 50, vz: 40 + R() * 90, life: 6, c: R() < 0.5 ? '#6a4628' : '#3a7d32', w: 2, h: 1, g: 340, bounce: 1 }); },
@@ -42,16 +100,17 @@ G.FX = function (B, R) {
     PCOL: { bolt: '#c070ff', poison: '#7aff5a', frost: '#9ae4ff', acid: '#c8ff3a', lightning: '#9ad0ff', eye: '#ff5aff', chain: '#b0b0b8', radiant: '#fff0a0' },
     sparkle(x, y, c, n) { for (let i = 0; i < n; i++) add({ k: 'p', x: x + (R() - 0.5) * 12, y, z: R() * 6, vx: 0, vy: 0, vz: 16 + R() * 16, life: 0.8, c, s: 1, g: 0, fade: 1 }); },
     update(dt) {
+      F.dyingUpdate(dt);
       for (const p of P) {
         p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= (p.g || 0) * dt;
         if (p.flame) { p.c = p.life > 0.35 ? '#ffd060' : p.life > 0.2 ? '#ff7a1a' : '#a02a10'; if (p.z < 2 && R() < 0.08) T.ignite(p.x, p.y, 4, 0.7); }
         if (p.grow) p.s = Math.min(6, p.s + dt * 4);
         if (p.g && p.z <= 0) {
           p.z = 0;
-          if (p.k === 'b') { T.bleed(p.x, p.y, 0.12); p.life = 0; }
+          if (p.k === 'b') { if (!p.dry) T.bleed(p.x, p.y, 0.12); p.life = 0; }
           else if (p.k === 'gib') {
-            if (p.bounce && p.vz < -40) { p.vz = -p.vz * 0.3; p.vx *= 0.5; p.vy *= 0.5; p.bounce = 0; T.bleed(p.x, p.y, 0.2); }
-            else { p.life = 0; B.decals.push({ k: 'chunk', x: p.x, y: p.y, c: p.c, w: p.w, h: p.h }); if (p.c === '#8a0c0c' || R() < 0.5) T.bleed(p.x, p.y, 0.25); }
+            if (p.bounce && p.vz < -40) { p.vz = -p.vz * 0.3; p.vx *= 0.5; p.vy *= 0.5; p.bounce = 0; if (!p.dry) T.bleed(p.x, p.y, 0.2); }
+            else { p.life = 0; B.decals.push({ k: 'chunk', x: p.x, y: p.y, c: p.c, w: p.w, h: p.h }); if (!p.dry && (p.c === '#8a0c0c' || R() < 0.5)) T.bleed(p.x, p.y, 0.25); }
           } else { p.vz = 0; p.vx *= 0.8; p.vy *= 0.8; }
         }
       }
@@ -76,6 +135,177 @@ G.corpseOf = (() => { const m = new Map(); return (spr) => { if (m.has(spr)) ret
   g.translate(c.height, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(60,0,0,0.38)'; g.fillRect(0, 0, w.width, w.height);
   const o = { c: w, ax: c.height - f.ay, ay: f.ax }; m.set(spr, o); return o; }; })();
 
+// ---------- bodies & materials: how a unit dies and how its wounds look ----------
+// body: biped | quad | spider | blob | serpent | bones | construct | spirit   (def.body overrides the guess)
+// mat:  flesh | stone | metal | ice | magma | undead | spirit                 (def.material overrides the guess)
+G.bboxOf = (() => { const m = new WeakMap(); return (c) => { let b = m.get(c); if (b) return b;
+  const D = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (D[(y * c.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = c.width - 1; y1 = c.height - 1; }
+  b = { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1, D }; m.set(c, b); return b; }; })();
+G.bodyOf = (() => {
+  const m = new Map();
+  const QUAD = new Set(['worg_riders', 'hound_rider', 'boar_riders', 'war_elephant', 'cerberus', 'chimera', 'druid_stag', 'druid_bear', 'drake_rider', 'hydra', 'wyvern', 'wyvern_rider', 'phoenix', 'wild_boars', 'wolves', 'dire_wolves', 'ice_wolves', 'worgs', 'brown_bear', 'hellhound', 'giant_rats']);
+  const BIPED = new Set(['orc_berserker', 'orc_warchief', 'black_orc', 'balor', 'deva', 'planetar', 'solar', 'goblin_minion', 'dragonfolk', 'kobolds', 'farmhands', 'human_cleric']);
+  const BLOB = new Set(['gibbering_mouther', 'lemure', 'intellect_devourer', 'beholder']);
+  const SPIRIT = new Set(['fire_elemental', 'water_elemental', 'air_elemental', 'wraith', 'spectre']);
+  return (def, spr) => {
+    const k = def.id || def.sprite; if (m.has(k)) return m.get(k);
+    let b = def.body;
+    if (!b) {
+      const id = def.id || '';
+      if (SPIRIT.has(id)) b = 'spirit';
+      else if (def.race === 'Constructs') b = 'construct';
+      else if (/^skeleton/.test(id)) b = 'bones';
+      else if (BLOB.has(id)) b = 'blob';
+      else if (id === 'giant_spiders') b = 'spider';
+      else if (id === 'purple_wurm') b = 'serpent';
+      else if (QUAD.has(id) || /dragon$/.test(id)) b = 'quad';
+      else if (BIPED.has(id) || def.race === 'Angels') b = 'biped';
+      else { const bb = spr && spr.walk ? G.bboxOf(spr.walk[0].c) : null; b = bb && bb.w / bb.h >= 1.35 ? 'quad' : 'biped'; }
+    }
+    m.set(k, b); return b;
+  };
+})();
+G.matOf = (() => {
+  const m = new Map(), MAGMA = new Set(['balor', 'lava_golem', 'hellhound', 'cerberus', 'hound_rider', 'fire_elemental', 'phoenix']), METAL = new Set(['animated_armor', 'steel_construct', 'goblin_stomper', 'goblin_cannon']);
+  return (def) => {
+    const k = def.id || def.sprite; if (m.has(k)) return m.get(k);
+    let r = def.material;
+    if (!r) { const id = def.id || '', b = G.bodyOf(def, null);
+      r = b === 'spirit' ? 'spirit' : MAGMA.has(id) ? 'magma' : METAL.has(id) ? 'metal' : id === 'ice_golem' ? 'ice' : def.race === 'Constructs' ? 'stone' : def.race === 'Undead' ? 'undead' : 'flesh'; }
+    m.set(k, r); return r;
+  };
+})();
+G.BLOODC = { flesh: ['#5a0606', '#a81414', '#d42020'], magma: ['#7a1a04', '#ff6a14', '#ffd060'], undead: ['#1e1a14', '#4a4636', '#6a6a52'], stone: ['#1a1612', '#4a443c', '#9a9288'], metal: ['#18161c', '#4a4c56', '#e8ecf4'], ice: ['#2a4a66', '#6aa8d8', '#e8f8ff'], spirit: ['#000', '#000', '#000'] };
+G.bloodOf = (def) => { const mat = G.matOf(def); if (mat !== 'flesh') return G.BLOODC[mat]; return def.race === 'Aberrations' ? ['#2a0a3a', '#7a2aa8', '#b060e0'] : def.race === 'Angels' ? ['#8a6a20', '#e8c050', '#fff0a0'] : def.race === 'Demons' ? ['#3a0404', '#8a0c0c', '#c01818'] : G.BLOODC.flesh; };
+G.elemColOf = (def) => ({ fire_elemental: '#ff8a2a', water_elemental: '#5ab0ff', air_elemental: '#e8f4ff', wraith: '#8affd0', spectre: '#b8c0ff', phoenix: '#ffb040' })[def.id] || (def.element === 'fire' ? '#ff8a2a' : '#c8d0e0');
+
+// resting pose for a dead body, baked once per frame canvas: { c, ox, oy } relative to the ground point, unit facing right.
+// sign: +1 fell forward, -1 fell backward (bipeds); quads/blobs ignore it.
+G.REST = {
+  biped: (g, f, sign, bb) => { g.translate(0, -((sign > 0 ? bb.x1 - f.ax : f.ax - bb.x0) - 1)); g.rotate(sign * Math.PI / 2); },
+  quad: (g) => { g.rotate(0.1); g.scale(1.06, 0.58); },
+  spider: (g, f, s, bb) => { g.translate(0, -(bb.y1 - bb.y0) * 0.5); g.scale(0.92, -0.5); g.translate(0, (f.ay - bb.y0) * 0.0); },
+  blob: (g) => { g.scale(1.22, 0.38); },
+  serpent: (g) => { g.scale(1.02, 0.55); },
+};
+G.restOf = (() => { const m = new WeakMap(); return (f, body, sign, mat) => {
+  let e = m.get(f.c); if (!e) m.set(f.c, (e = {})); const key = body + sign + mat; if (e[key]) return e[key];
+  const bb = G.bboxOf(f.c), S = Math.ceil(Math.max(f.c.width, f.c.height) * 2.2) + 8, cx = S / 2 | 0, cy = S / 2 | 0;
+  const [c, g] = G.Art.canvas(S, S); g.imageSmoothingEnabled = false; g.translate(cx, cy); (G.REST[body] || G.REST.quad)(g, f, sign, bb);
+  g.drawImage(f.c, -Math.round(f.ax), -Math.round(f.ay)); g.setTransform(1, 0, 0, 1, 0, 0);
+  // settle it onto the ground line: nothing should poke more than 1px below the feet
+  const b2 = G.bboxOf(c), drop = Math.min(0, cy + 1 - b2.y1);
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = mat === 'flesh' ? 'rgba(40,6,6,0.36)' : 'rgba(10,8,12,0.38)'; g.fillRect(0, 0, S, S);
+  const [o, og] = G.Art.canvas(b2.w, b2.h); og.drawImage(c, b2.x0, b2.y0, b2.w, b2.h, 0, 0, b2.w, b2.h);
+  return (e[key] = { c: o, ox: b2.x0 - cx, oy: b2.y0 - cy + (b2.y1 > cy + 1 ? cy + 1 - b2.y1 : 0) + 0 * drop });
+}; })();
+// a heap of bones for collapsed skeletons, coloured from the skeleton's own palette
+G.bonesOf = (() => { const m = new WeakMap(); return (f, big) => {
+  if (m.has(f.c)) return m.get(f.c);
+  const bb = G.bboxOf(f.c), D = bb.D, W = f.c.width, cols = [];
+  for (let i = 0; i < D.length && cols.length < 40; i += 4 * 7) if (D[i + 3] > 200 && D[i] + D[i + 1] + D[i + 2] > 420) cols.push(`rgb(${D[i]},${D[i + 1]},${D[i + 2]})`);
+  if (!cols.length) cols.push('#e8dcc0', '#c8bca0');
+  const pw = Math.max(12, Math.min(big ? 90 : 34, Math.round(bb.w * 1.3))), ph = Math.max(6, Math.round(pw * 0.42)), R = G.Art.rng(W * 31 + bb.h);
+  const [c, g] = G.Art.canvas(pw + 4, ph + 6), px = (x, y, cc) => { g.fillStyle = cc; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
+  const n = Math.round(pw / 3) + 3;
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) {
+    const r = G.Art.rng(i * 97 + W), x = 2 + r() * pw, y = 3 + ph * 0.3 + r() * ph * 0.65, a = r() * Math.PI, L = 2 + r() * (big ? 9 : 4), cc = cols[(r() * cols.length) | 0];
+    for (let t = -L / 2; t <= L / 2; t += 0.5) { const qx = x + Math.cos(a) * t, qy = y + Math.sin(a) * t * 0.6; if (pass === 0) { g.fillStyle = '#18141a'; g.fillRect(Math.round(qx) - 1, Math.round(qy) - 1, 3, 3); } else px(qx, qy, cc); }
+    if (pass === 1) { px(x + Math.cos(a) * L / 2 + 1, y + Math.sin(a) * L * 0.3, cc); px(x - Math.cos(a) * L / 2 - 1, y - Math.sin(a) * L * 0.3, cc); }
+  }
+  // the skull on top
+  const sx = 2 + pw * (0.35 + R() * 0.3), sy = 2 + ph * 0.25, sk = big ? 3 : 1;
+  g.fillStyle = '#18141a'; g.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 4 * sk + 2, 3 * sk + 2); g.fillStyle = cols[0]; g.fillRect(Math.round(sx), Math.round(sy), 4 * sk, 3 * sk);
+  g.fillStyle = '#18141a'; g.fillRect(Math.round(sx) + sk, Math.round(sy) + sk, sk, sk); g.fillRect(Math.round(sx) + 2 * sk + (sk > 1 ? 1 : 0), Math.round(sy) + sk, sk, sk);
+  const o = { c, ox: -Math.round(c.width / 2), oy: -c.height + 2 }; m.set(f.c, o); return o;
+}; })();
+
+// wound overlays baked into a copy of the frame (cached per frame / material / level): marks stay inside the silhouette
+G.woundOf = (() => { const m = new WeakMap(); return (c, mat, lvl, bloodC) => {
+  if (!lvl || mat === 'spirit') return c;
+  let e = m.get(c); if (!e) m.set(c, (e = {})); const key = mat + lvl + (bloodC ? bloodC[1] : ''); if (e[key]) return e[key];
+  const bb = G.bboxOf(c), D = bb.D, W = c.width, H = c.height, op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && D[(y * W + x) * 4 + 3] > 120;
+  const [o, g] = G.Art.canvas(W, H); g.drawImage(c, 0, 0);
+  const R = G.Art.rng(W * 131 + H * 7 + (mat.charCodeAt(0) * 3)), col = bloodC || G.BLOODC[mat] || G.BLOODC.flesh;
+  const pick = () => { for (let k = 0; k < 30; k++) { const x = bb.x0 + 1 + ((R() * (bb.w - 2)) | 0), y = bb.y0 + 2 + ((R() * (bb.h - 3)) | 0); if (op(x, y)) return [x, y]; } return null; };
+  const dot = (x, y, cc) => { if (op(x, y)) { g.fillStyle = cc; g.fillRect(x, y, 1, 1); } };
+  const n = [0, 3, 6, 10][lvl] + Math.round(bb.w * bb.h / 900) * lvl;
+  if (mat === 'flesh' || mat === 'undead') {
+    for (let i = 0; i < n; i++) { const p = pick(); if (!p) continue; const [x, y] = p;
+      dot(x, y, col[0]); dot(x + 1, y, col[0]); if (R() < 0.6) dot(x, y - 1, col[0]); dot(x, y + 1, col[1]); if (R() < 0.5) dot(x + 1, y + 1, col[2]); if (R() < 0.4) dot(x, y + 2, col[1]); }
+    if (lvl >= 2) for (let i = 0; i < lvl; i++) { const p = pick(); if (!p) continue; let [x, y] = p; const dx = R() < 0.5 ? 1 : -1; // a slash
+      for (let k = 0; k < 4 + lvl; k++) { dot(x, y, col[0]); dot(x, y + 1, col[2]); x += dx; y += R() < 0.6 ? 1 : 0; } }
+    if (mat === 'undead') { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < n / 2; i++) { const p = pick(); if (p) g.fillRect(p[0], p[1], R() < 0.5 ? 2 : 1, 1); } g.globalCompositeOperation = 'source-over'; }
+    if (lvl >= 3) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = mat === 'undead' ? 'rgba(0,0,0,0.16)' : 'rgba(60,0,0,0.14)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
+  } else { // stone / metal / ice / magma: cracks (glowing for magma), chipped edges
+    const crackC = mat === 'magma' ? ['#ff6a14', '#ffd060'] : mat === 'metal' ? ['#1a1820', '#e8ecf4'] : mat === 'ice' ? ['#2a5a80', '#ffffff'] : ['#16120e', '#8a8278'];
+    for (let i = 0; i < Math.ceil(n * 0.6); i++) { const p = pick(); if (!p) continue; let [x, y] = p; const L = 4 + ((R() * (3 + lvl * 2)) | 0);
+      for (let k = 0; k < L; k++) { dot(x, y, crackC[0]); if (mat !== 'stone' && R() < 0.45) dot(x + 1, y, crackC[1]); x += R() < 0.5 ? 1 : -1; y += R() < 0.7 ? 1 : 0; } }
+    if (mat !== 'magma') { g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < n; i++) { for (let k = 0; k < 25; k++) { const x = bb.x0 + ((R() * bb.w) | 0), y = bb.y0 + ((R() * bb.h) | 0); if (op(x, y) && (!op(x - 1, y) || !op(x + 1, y) || !op(x, y - 1))) { g.fillRect(x, y, lvl > 1 ? 2 : 1, lvl > 2 ? 2 : 1); break; } } }
+      g.globalCompositeOperation = 'source-over'; }
+    else if (lvl >= 3) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,110,30,0.12)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
+  }
+  e[key] = o; return o;
+}; })();
+G.hurtLvl = (u) => { const f = u.hp / u.maxhp; return f <= 0.2 ? 3 : f <= 0.45 ? 2 : f <= 0.7 ? 1 : 0; };
+
+// ---------- which sprite frame a unit shows right now (shared by the renderer and the rope physics) ----------
+G.unitFrame = (u, time) => {
+  const S = u.spr, fl = u.alt > 6 || u.z > 6;
+  if (S.fly && (fl || u.channel)) return S.fly[2] && u.swing > 0 ? S.fly[2] : S.fly[((time * 6 + u.anim) | 0) % 2];
+  if (u.swing > 0) return S.shoot && u.def.ranged ? S.shoot : S.atk[u.swing > 0.13 ? 0 : 1];
+  return (u.unarmed ? S.unarmed : S.walk)[u.moving ? (u.anim | 0) % 4 : 0];
+};
+
+// ---------- ropes, chains and whips: pixel-crisp, drawn 1 px at a time along the simulated points ----------
+G.ROPE_COLS = { whip: { out: '#1e120c', a: '#7a4a2a', b: '#5a3420' }, chain: { out: '#18161c', a: '#c4c8d4', b: '#6a6e78' }, rope: { out: '#2a1e12', a: '#b8986a', b: '#8a6a44' } };
+G.drawRope = (c, r, ox = 0, oy = 0, alpha = 1) => {
+  const sp = r.s, n = r.n, X = r.x, Y = r.y, kind = sp.kind || 'rope', col = sp.colors || G.ROPE_COLS[kind] || G.ROPE_COLS.rope, w0 = sp.width || (kind === 'rope' ? 1 : 2);
+  if (alpha < 1) c.globalAlpha = alpha;
+  for (let pass = sp.glow ? -1 : 0; pass < 2; pass++) {
+    let step = 0;
+    if (pass === -1) c.globalAlpha = 0.22 * alpha;
+    for (let i = 0; i < n; i++) {
+      const x1 = X[i] + ox, y1 = Y[i] + oy, x2 = X[i + 1] + ox, y2 = Y[i + 1] + oy, m = Math.max(1, Math.ceil(Math.abs(x2 - x1) > Math.abs(y2 - y1) ? Math.abs(x2 - x1) : Math.abs(y2 - y1)));
+      for (let k = 0; k < m; k++, step++) {
+        const t = k / m, px = Math.round(x1 + (x2 - x1) * t), py = Math.round(y1 + (y2 - y1) * t), along = (i + t) / n;
+        const w = kind === 'whip' ? (along < 0.45 ? w0 : along < 0.8 ? Math.max(1, w0 - 1) : 1) : w0;
+        if (pass === -1) { if (step % 2 === 0) { c.fillStyle = sp.glow; c.fillRect(px - 2, py - 2, w + 4, w + 4); } continue; }
+        if (pass === 0) { c.fillStyle = col.out; c.fillRect(px - 1, py - 1, w + 2, w + 2); continue; }
+        if (kind === 'chain') { const link = (step >> 1) & 1; c.fillStyle = link ? col.a : col.b; if (Math.abs(x2 - x1) > Math.abs(y2 - y1) ? link : !link) c.fillRect(px, py, w, w > 1 ? w - 1 : 1); else c.fillRect(px, py, w > 1 ? w - 1 : 1, w); }
+        else { c.fillStyle = (step >> 1) & 1 ? col.a : col.b; c.fillRect(px, py, w, w); }
+      }
+    }
+    if (pass === -1) c.globalAlpha = alpha;
+  }
+  // tip item
+  const tx = Math.round(X[n] + ox), ty = Math.round(Y[n] + oy), dx = X[n] - X[n - 1], dy = Y[n] - Y[n - 1], dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl, tk = sp.tipScale || 1;
+  const px = (x, y, w, h, cc) => { c.fillStyle = cc; c.fillRect(Math.round(x), Math.round(y), w, h); };
+  switch (sp.tip) {
+    case 'hook': { // a barbed hook continuing the chain, curling back
+      const L = 4 * tk, ex = tx + ux * L, ey = ty + uy * L, bx = ex - ux * 2.4 * tk - uy * 2.6 * tk, by = ey - uy * 2.4 * tk + ux * 2.6 * tk;
+      for (const [cc, o] of [['#18161c', 1], [sp.hookC || '#dfe3ea', 0]]) { c.fillStyle = cc; for (let q = 0; q <= 1; q += 0.25) { c.fillRect(Math.round(tx + (ex - tx) * q) - o, Math.round(ty + (ey - ty) * q) - o, 1 + o * 2, 1 + o * 2); c.fillRect(Math.round(ex + (bx - ex) * q) - o, Math.round(ey + (by - ey) * q) - o, 1 + o * 2, 1 + o * 2); } }
+      px(bx, by, 1, 1, '#ffffff'); break; }
+    case 'censer': { // a domed, perforated censer hanging from its ring, fumes glowing through the holes
+      const pc = sp.potC || '#8a7a4a', hi = sp.potH || '#c8b070', fu = sp.fumeC || '#9aff6a';
+      px(tx - 1, ty - 1, 3, 2, '#18161c'); px(tx, ty, 1, 1, hi);                 // ring
+      px(tx - 2, ty + 1, 5, 5, '#18161c'); px(tx - 3, ty + 3, 7, 3, '#18161c'); // outline: dome + wider bowl
+      px(tx - 1, ty + 2, 3, 1, hi); px(tx - 2, ty + 3, 5, 2, pc); px(tx - 1, ty + 5, 3, 1, pc);
+      px(tx - 1, ty + 3, 1, 1, fu); px(tx + 1, ty + 3, 1, 1, fu); px(tx, ty + 4, 1, 1, fu); break; }
+    case 'lantern': { // a soul lantern: cage + glowing core
+      c.globalAlpha = 0.3 * alpha; px(tx - 4, ty - 1, 8, 8, sp.lampC || '#7affe0'); c.globalAlpha = alpha;
+      px(tx - 2, ty, 5, 6, '#18161c'); px(tx - 1, ty + 1, 3, 4, sp.lampC || '#7affe0'); px(tx, ty + 2, 1, 2, '#ffffff'); break; }
+    case 'charm': px(tx - 2, ty, 4, 4, '#18161c'); px(tx - 1, ty + 1, 2, 2, sp.charmC || '#e8dcc0'); px(tx - 1, ty + 2, 1, 1, '#3a2a1a'); break;
+    case 'stone': px(tx - 1, ty - 1, 3, 3, '#18161c'); px(tx, ty, 1, 1, '#9a9aa0'); break;
+    case 'spike': px(tx - 3, ty - 3, 6, 6, '#18161c'); px(tx - 2, ty - 2, 4, 4, '#8a8e98'); px(tx - 2, ty - 2, 2, 2, '#c8ccd4'); px(tx - 4, ty, 1, 1, '#c8ccd4'); px(tx + 3, ty, 1, 1, '#c8ccd4'); px(tx, ty - 4, 1, 1, '#c8ccd4'); px(tx, ty + 3, 1, 1, '#c8ccd4'); break;
+  }
+  if (r.crack > 0) { px(tx - 2, ty, 5, 1, '#ffffff'); px(tx, ty - 2, 1, 5, '#ffffff'); if (sp.embers) { px(tx - 1, ty - 1, 3, 3, '#fff6c0'); } }
+  c.globalAlpha = 1;
+};
+
 // ---------- render ----------
 G.drawBattle = (ctx, B, time, opts = {}) => {
   const T = B.T;
@@ -86,6 +316,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   for (const d of B.decals) {
     if (d.k === 'chunk') { ctx.fillStyle = d.c; ctx.fillRect(d.x | 0, d.y | 0, d.w, d.h); }
     else if (d.k === 'arrow') { ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - Math.cos(d.a) * 4, d.y - 3); ctx.stroke(); }
+    else if (d.k === 'dead') { const r = d.r; ctx.save(); ctx.translate(d.x | 0, d.y | 0); if (d.face < 0) ctx.scale(-1, 1); ctx.drawImage(r.c, r.ox, r.oy); ctx.restore(); }
     else if (d.k === 'corpse') { const c = G.corpseOf(d.u.spr); ctx.save(); ctx.translate(d.x | 0, d.y | 0); if (d.face < 0) ctx.scale(-1, 1); ctx.drawImage(c.c, -c.c.width * 0.6 | 0, -c.c.height + 2); ctx.restore(); }
   }
   for (const it of B.items) { ctx.strokeStyle = '#c8ccd4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(it.x - 3, it.y); ctx.lineTo(it.x + 3, it.y - 1); ctx.stroke(); if ((time * 4 | 0) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(it.x | 0, (it.y - 3) | 0, 1, 1); } }
@@ -104,7 +335,9 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // y-sorted world
   const list = T.drawables(time);
   for (const u of B.units) if (u.alive && !u.gone) list.push({ y: u.y + (u.alt > 6 ? 60 : 0), draw: (c) => drawUnit(c, u, time) });
+  if (B.dying) for (const d of B.dying) list.push({ y: d.y - 0.5 + (d.alt > 6 ? 60 : 0), draw: (c) => drawDying(c, d) });
   list.sort((a, b) => a.y - b.y).forEach((o) => o.draw(ctx));
+  if (B.ropes) for (const fr of B.ropes) if (!(fr.s.back && fr.u && fr.u.alive && !fr.u.gone)) G.drawRope(ctx, fr.r, 0, -(fr.z || 0), fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1);
   // projectiles
   for (const p of B.proj) {
     const x = p.x, y = p.y - p.z;
@@ -166,21 +399,57 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   for (const t of B.texts) { ctx.globalAlpha = Math.min(1, t.t * 3); G.txt(ctx, t.s, t.x, t.y, t.c, 7 * t.sz, 'center'); ctx.globalAlpha = 1; }
   ctx.restore();
 
-  function drawUnit(c, u, time) {
-    const S = u.spr, fl = u.alt > 6 || u.z > 6;
-    let f;
-    if (S.fly && (fl || u.channel)) f = S.fly[2] && u.swing > 0 ? S.fly[2] : S.fly[((time * 6 + u.anim) | 0) % 2];
-    else if (u.swing > 0) f = S.shoot && u.def.ranged ? S.shoot : S.atk[u.swing > 0.13 ? 0 : 1];
-    else f = (u.unarmed ? S.unarmed : S.walk)[u.moving ? (u.anim | 0) % 4 : 0];
-    const bob = u.hover ? Math.sin(time * 3 + u.anim) * 2 : 0;
-    const y = Math.round(u.y - u.alt - u.z + bob), x = Math.round(u.x);
-    c.save(); c.translate(x, y); if (u.face < 0) c.scale(-1, 1);
-    if (u.invis > 0) c.globalAlpha = 0.25 + Math.sin(time * 20) * 0.08;
+  function drawDying(c, d) {
+    const p = Math.min(1, d.t / d.T), f = d.ff || d.f, ea = (q) => q * q;
+    if (d.alt > 0) { c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(d.x, d.y, d.rad * 0.7, d.rad * 0.3, 0, 0, 7); c.fill(); }
+    c.save(); c.translate(Math.round(d.x), Math.round(d.y - d.alt)); if (d.face < 0) c.scale(-1, 1);
+    let alpha = 1, darken = 0;
+    if (d.alt > 0) c.rotate(d.spin); // nose dips as it drops
+    else switch (d.body) {
+      case 'biped': { const bb = G.bboxOf(f.c), oyE = -((d.sign > 0 ? bb.x1 - f.ax : f.ax - bb.x0) - 1);
+        let k, ang, oy; if (p < 0.72) { k = ea(p / 0.72); ang = d.sign * Math.PI / 2 * k; oy = oyE * k; }
+        else { const q = (p - 0.72) / 0.28, b = Math.sin(q * Math.PI); ang = d.sign * Math.PI / 2 * (1 - 0.07 * b); oy = oyE - b * (d.big ? 3 : 2); }
+        c.translate(0, Math.round(oy)); c.rotate(ang); darken = p * 0.36; break; }
+      case 'quad': case 'serpent': { let sy, sx = 1, rot;
+        if (p < 0.3) { const q = p / 0.3; sy = 1 - 0.16 * q; rot = -0.06 * Math.sin(q * Math.PI); }
+        else if (p < 0.82) { const q = Math.pow((p - 0.3) / 0.52, 1.6); sy = 0.84 - 0.26 * q; sx = 1 + 0.06 * q; rot = 0.1 * q; }
+        else { const q = (p - 0.82) / 0.18; sy = 0.58 + 0.03 * Math.sin(q * Math.PI); sx = 1.06; rot = 0.1; }
+        if (d.body === 'serpent') { rot = 0; sx = Math.min(sx, 1.02); sy = Math.max(sy, 0.55); }
+        c.rotate(rot); c.scale(sx, sy); darken = p * 0.36; break; }
+      case 'spider': { const bb = G.bboxOf(f.c), hh = bb.y1 - bb.y0;
+        if (p < 0.5) { c.scale(1, 1 - 0.5 * (p / 0.5)); } else { const q = (p - 0.5) / 0.5; c.translate(0, -hh * 0.5 * q); c.scale(0.92 + 0.08 * (1 - q), -0.5 * q || -0.001); }
+        darken = p * 0.36; break; }
+      case 'blob': { const q = ea(Math.min(1, p / 0.7)); c.scale(1 + 0.22 * q, 1 - 0.62 * q); darken = p * 0.36; break; }
+      case 'bones': { const q = ea(Math.min(1, p / 0.7)); c.translate((Math.random() - 0.5) * (1 - q), 0); c.scale(1 + 0.15 * q, 1 - 0.8 * q); alpha = 1 - Math.max(0, (p - 0.75) / 0.25); break; }
+      case 'construct': { c.translate(0, Math.round(d.h * 0.3 * p)); c.scale(1 + 0.12 * p, 1 - 0.45 * p); alpha = 1 - p; break; }
+      case 'spirit': { c.translate(0, -12 * p); c.scale(1 + 0.35 * p + Math.sin(p * 20) * 0.04, 1 + 0.15 * p); alpha = Math.pow(1 - p, 1.3); break; }
+    }
+    if (alpha < 1) c.globalAlpha = Math.max(0, alpha);
     c.drawImage(f.c, -Math.round(f.ax), -Math.round(f.ay));
-    // wounds: dark gashes + bright blood that accumulate as the unit gets hurt
-    const w = f.c.width, h = f.ay;
-    for (const wd of u.wounds) { const wx = -f.ax + w * (0.3 + wd.fx * 0.4), wy = -h + h * (0.25 + wd.fy * 0.6);
-      c.fillStyle = '#5a0808'; c.fillRect(wx | 0, wy | 0, wd.big ? 3 : 2, 1); c.fillStyle = '#d42020'; c.fillRect(wx | 0, (wy + 1) | 0, 1, wd.big ? 2 : 1); }
+    if (darken > 0) { c.globalAlpha = darken * alpha; c.drawImage(G.tintOf(f.c, d.mat === 'flesh' ? '#280606' : '#0a080c'), -Math.round(f.ax), -Math.round(f.ay)); }
+    if ((d.age || 0) < 0.08) { c.globalAlpha = 0.8; c.drawImage(G.whiteOf(f.c), -Math.round(f.ax), -Math.round(f.ay)); }
+    c.restore();
+  }
+  function drawUnit(c, u, time) {
+    const f = G.unitFrame(u, time), lvl = G.hurtLvl(u), mat = G.matOf(u.def);
+    const bob = u.hover ? Math.sin(time * 3 + u.anim) * 2 : 0, grounded = u.alt < 4 && u.z < 2;
+    const limp = lvl >= 2 && u.moving && grounded && mat !== 'spirit' ? ((u.anim | 0) % 2 ? 1 : 0) : 0;
+    const fl = u.flinch > 0 ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
+    const y = Math.round(u.y - u.alt - u.z + bob + limp), x = Math.round(u.x) + fl;
+    const RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
+    // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
+    const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || !!a.s.back !== back) continue;
+      G.drawRope(c, r, x + u.face * (a.x - f.ax) - r.x[0], y + (a.y - f.ay) - r.y[0], ra); } };
+    if (RL) rope(true);
+    if (B.ropes.length) for (const fr of B.ropes) if (fr.u === u && fr.s.back) G.drawRope(c, fr.r, 0, -(fr.z || 0), (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * ra); // ability ropes held in the far hand
+    c.save(); c.translate(x, y); if (u.face < 0) c.scale(-1, 1);
+    if (lvl >= 2 && u.moving && grounded && !u.big) c.rotate(lvl >= 3 ? 0.07 : 0.04); // hunched forward when badly hurt
+    if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); c.scale(1 - 0.05 * k, 1 + 0.04 * k); }
+    if (u.invis > 0) c.globalAlpha = 0.25 + Math.sin(time * 20) * 0.08;
+    else if (mat === 'spirit' && lvl >= 2) c.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(time * (lvl >= 3 ? 17 : 9) + u.anim));
+    // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
+    c.drawImage(lvl ? G.woundOf(f.c, mat, lvl, mat === 'flesh' ? G.bloodOf(u.def) : null) : f.c, -Math.round(f.ax), -Math.round(f.ay));
+    const h = f.ay;
     const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; c.drawImage(G.tintOf(f.c, col), -Math.round(f.ax), -Math.round(f.ay)); c.globalAlpha = 1; };
     if (u.zombie) tint('#5a8a2a', 0.45);
     if (st.frozen > 0) tint('#9ae4ff', 0.6); else if (st.frost) tint('#bfefff', 0.25);
@@ -190,6 +459,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.charm) tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1);
     if (u.flash > 0) { c.globalAlpha = Math.min(1, u.flash * 8); c.drawImage(G.whiteOf(f.c), -Math.round(f.ax), -Math.round(f.ay)); }
     c.restore();
+    if (RL) rope(false);
     if (u.burn > 0) for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#ff6a1a' : '#ffd040'; c.fillRect(x - u.rad + ((k * 7 + time * 50) % (u.rad * 2)), y - h * 0.4 - ((time * 30 + k * 5) % (h * 0.6)), 2, 3); }
     const bf = u.buffs.find((b) => b.k === 'armor'); if (bf) { c.strokeStyle = 'rgba(120,180,255,0.6)'; c.beginPath(); c.ellipse(x, y - h / 2, u.rad + 3, h / 2 + 2, 0, 0, 7); c.stroke(); }
   }

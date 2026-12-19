@@ -71,6 +71,7 @@
     purple_wurm: { hp: 1550, atk: 105, armor: 50 },
     solar: { atk: 68 },
     balor: { hp: 1200 },
+    wyvern_rider: { tierMul: [0.72, 1.5, 2.5] }, // flying makes him hard to answer at T1
     goblin_minion: { hp: 24, atk: 5, armor: 10 }, // the King's and Chieftain's summons
   };
   G.BALANCE = B;

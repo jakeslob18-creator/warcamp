@@ -155,12 +155,15 @@
   AB.chain_whirl = (api, u, t, tier) => {
     const R = tier >= 2 ? 44 : 36; let tick = 0, ang = 0;
     api.S.play('swish');
+    u._ropeHide = api.B.time + 1.65; // the held chains are swapped for the whirling ones
+    const spec = Object.assign({}, CD_CHAIN[tier] || CD_CHAIN[1], { len: R, segs: 11, g: 0, damp: 0.9, stiff: 0.22 });
+    for (let k = 0; k < 2; k++) { const off = k * Math.PI; // ground-plane ropes, drawn 12 px up: they sweep round the devil and trail behind the spin
+      api.rope({ s: spec, u, life: 1.6, fade: 0.2, z: 12, ground: null,
+        a: () => [u.x + Math.cos(ang + off) * 3, u.y + Math.sin(ang + off) * 1.6],
+        b: () => [u.x + Math.cos(ang + off - 0.35) * R, u.y + Math.sin(ang + off - 0.35) * R * 0.55], pull: 0.55 }); }
     api.channel(u, 1.6, (api, u, dt, el) => {
       u.swing = 0.12; ang += dt * 14;
-      for (let k = 0; k < 3; k++) { // the whirling chains: steel links and sparks on a circle
-        const a = ang + k * 2.09;
-        for (let i = 1; i <= 5; i++) part(api, { x: u.x + Math.cos(a) * R * (i / 5), y: u.y + Math.sin(a) * R * 0.55 * (i / 5), z: 10, life: 0.06, c: i === 5 ? '#e8e8f0' : '#8a8a98', s: i === 5 ? 3 : 2, fade: 0 });
-      }
+      if (api.R() < dt * 20) { const a = ang + (api.R() < 0.5 ? 0 : Math.PI) - 0.45; part(api, { x: u.x + Math.cos(a) * R, y: u.y + Math.sin(a) * R * 0.55, z: 12, life: 0.12, c: '#fff4c0', s: 1, fade: 1 }); } // sparks off the hooks
       tick -= dt; if (tick > 0) return; tick = 0.25;
       api.S.play('swish');
       for (const v of api.enemies(u)) {
@@ -173,8 +176,14 @@
         u._hooked = true;
         const far = api.enemies(u).filter((v) => !api.flying(v) && api.dist(u, v) < 150).sort((a, b) => api.dist(u, b) - api.dist(u, a))[0];
         if (far) {
-          for (let i = 0; i < 10; i++) part(api, { x: u.x + (far.x - u.x) * i / 10, y: u.y + (far.y - u.y) * i / 10, z: 10, life: 0.25, c: '#c8c8d8', s: 2 });
-          far.x += (u.x - far.x) * 0.8; far.y += (u.y - far.y) * 0.8;
+          // the hook flies out on its chain (with slack), bites, drags the victim in over a third of a second, then the chain snaps back
+          const hand = () => [u.x + u.face * 6, u.y - u.alt - u.spr.h * 0.62], tgtP = () => [far.x, far.y - far.alt - far.spr.h * 0.5];
+          const L0 = api.dist(u, far) * 1.12 + 10, stop = [u.x + u.face * 14, u.y];
+          api.rope({ s: Object.assign({}, CD_CHAIN[3], { len: L0, segs: 16 }), u, life: 0.72, fade: 0.12, ground: () => far.y + 1, a: hand, shrink: 0,
+            b: (fr) => { const t2 = fr.age;
+              if (t2 < 0.14) { const [hx2, hy2] = hand(), [tx2, ty2] = tgtP(), q = t2 / 0.14; return [hx2 + (tx2 - hx2) * q, hy2 + (ty2 - hy2) * q - Math.sin(q * Math.PI) * 18]; }
+              if (t2 < 0.46) { if (far.alive) { far.x += (stop[0] - far.x) * 0.16; far.y += (stop[1] - far.y) * 0.16; } fr.shrink = 1.4; return tgtP(); }
+              const [hx2, hy2] = hand(), [tx2, ty2] = tgtP(), q = Math.min(1, (t2 - 0.46) / 0.2); fr.shrink = 3; return [tx2 + (hx2 - tx2) * q, ty2 + (hy2 - ty2) * q]; } });
           api.damage(u, far, u.atk * u.ap * 2, {}); if (far.alive && !far.stunImm) far.stun = Math.max(far.stun || 0, 1);
           api.text(far.x, headY(far) - 6, 'HOOKED!', '#ff8a8a', 1);
         }
@@ -186,7 +195,7 @@
   AB.balor_wrath = (api, u, t, tier) => {
     let tickW = 0, struck = false, landed = false;
     api.S.play('roar');
-    u.hover = true;
+    u.hover = true; u._ropeHide = api.B.time + 2.7; // the held whip is replaced by the lashes
     api.channel(u, 2.6, (api, u, dt, el) => {
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u));
       if (tgt) u.face = Math.sign(tgt.x - u.x) || u.face;
@@ -210,7 +219,11 @@
         if (tickW <= 0 && tgt) {
           tickW = 0.3; api.S.play('whoosh');
           const ang = Math.atan2(tgt.y - u.y, tgt.x - u.x);
-          for (let i = 0; i < 12; i++) { const s = i / 11, a = ang + Math.sin(s * 3 + el * 9) * 0.35; part(api, { x: u.x + Math.cos(a) * 80 * s, y: u.y + Math.sin(a) * 48 * s, z: 18 - s * 14, life: 0.18, c: s > 0.8 ? '#fff0a0' : '#ff7a1a', s: 3, flame: 1 }); }
+          { // the fire whip: drawn back over the shoulder, snapped at the target, then let fly
+            const hand = () => [u.x - u.face * 12, u.y - (u.alt || 0) - u.spr.h * 0.66], tx = tgt.x, ty = tgt.y - 3;
+            api.rope({ s: BALOR_LASH, u, life: 0.5, fade: 0.16, ground: () => u.y + 1, a: hand, pull: 0.42,
+              b: (fr) => { const [hx2, hy2] = hand(); return fr.age < 0.08 ? [hx2 - u.face * 40, hy2 - 34] : fr.age < 0.22 ? [tx, ty] : null; } });
+          }
           const hits = inCone(api, u, u.x, u.y, ang, 80, 0.85);
           for (const v of hits) { api.damage(u, v, u.atk * u.ap * 0.55, { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); } }
           if (tier >= 2) { const far = hits.filter((v) => !api.flying(v) && !v.stunImm).sort((a, b) => api.dist(u, b) - api.dist(u, a))[0]; if (far) { const d = api.dist(u, far) || 1; far.vx = (u.x - far.x) / d * 140; far.vy = (u.y - far.y) / d * 80; } }
@@ -535,6 +548,11 @@
     return frame(c, ox, oy, 44, fhx, fhy, 5.5);
   }
 
+  const CERB_CHAIN = { kind: 'chain', len: 11, segs: 4, width: 2, colors: { out: '#18161c', a: '#9a9aa6', b: '#4a4a54' }, damp: 0.975 };
+  // the chain devil's chains (physics ropes): a swung hook-chain in the near hand, a shorter one dangling from the far hand
+  const CD_CHAIN = { 1: { kind: 'chain', len: 30, segs: 10, tip: 'hook', width: 2 }, 2: { kind: 'chain', len: 32, segs: 10, tip: 'hook', width: 2, tipScale: 1.15 },
+    3: { kind: 'chain', len: 34, segs: 11, tip: 'hook', width: 2, tipScale: 1.4, colors: { out: '#18161c', a: '#d0d4de', b: '#6a4844' }, hookC: '#f0f2f6' } };
+  const CD_CHAIN_BACK = { kind: 'chain', len: 15, segs: 6, tip: 'hook', width: 1, back: true };
   // ======================================================================================
   // CHAIN DEVIL (kyton): T1 two hooked arm chains · T2 chains bound round the body, extra hooks, spiked pauldron · T3 a cloak of chains, bladed hooks, iron mask, molten runes
   // ======================================================================================
@@ -578,24 +596,20 @@
     // weapon arm swinging the hooked chain
     const sx = cx + 6, sy = by - 33 - bob;
     let hand, path;
-    if (atk === 1) { hand = [sx + 1, sy - 8]; path = curve(hand[0], hand[1], sx - 12, sy - 24, sx - 22, sy - 8, 10); }
-    else if (atk === 2) { hand = [sx + 7, sy + 1]; path = curve(hand[0], hand[1], sx + 22, sy - 6, sx + 38, sy + 4, 12); }
-    else { hand = [sx + 3, sy + 8]; path = curve(hand[0], hand[1], sx + 6 + sw * 2, sy + 14, sx + 3 + sw * 3, sy + 21, 7); }
+    // the swung hook-chain and the far hand's chain are physics ropes (CD_CHAIN below), anchored to the hands
+    if (atk === 1) hand = [sx + 1, sy - 8]; else if (atk === 2) hand = [sx + 7, sy + 1]; else hand = [sx + 3, sy + 8];
     P.l(sx, sy, hand[0], hand[1], 3.2, S[1]); P.e(hand[0], hand[1], 1.9, 1.9, S[1]);
     for (let k = 0; k < 2; k++) P.l(sx + (hand[0] - sx) * (0.3 + k * 0.3) - 1.4, sy + (hand[1] - sy) * (0.3 + k * 0.3), sx + (hand[0] - sx) * (0.3 + k * 0.3) + 1.4, sy + (hand[1] - sy) * (0.3 + k * 0.3) + 0.6, 0.8, LE[1]);
-    thick(path);
-    const [kx, ky] = path[path.length - 1], [px2, py2] = path[path.length - 2], ka = Math.atan2(ky - py2, kx - px2);
-    hook(kx, ky, ka, tier >= 3 ? 1.8 : 1.4, tier >= 3 ? '#e0e4ec' : '#c8ccd4');
-    if (tier >= 3) P.p([[kx, ky], [kx + Math.cos(ka) * 5, ky + Math.sin(ka) * 5], [kx + Math.cos(ka + 0.6) * 3, ky + Math.sin(ka + 0.6) * 3]], '#d8dce4'); // blade on the hook
-    const bp = curve(cx - 9, by - 23, cx - 11 - sw, by - 16, cx - 9 - sw * 2, by - 10, 5);
-    thick(bp); hook(bp[bp.length - 1][0], bp[bp.length - 1][1], 1.6, 1.1, '#c8ccd4');
+    path = [hand, hand];
     if (tier >= 2) for (const [x, y] of [[cx - 5, by - 22], [cx + 5, by - 21]]) { thick([[x, y - bob], [x + sw, y + 4]]); hook(x + sw, y + 4, 1.6, 1, '#c8ccd4'); }
     fin(c, g, 111 + ph + tier * 13);
     glow(c, (Q) => {
       Q.px(hx + 0.6, hy - 0.6, tier >= 3 ? '#ff3a2a' : '#f4f4ff'); Q.px(hx + 2.6, hy - 0.4, tier >= 3 ? '#ff3a2a' : '#f4f4ff');
-      if (tier >= 3) { path.forEach(([x, y], i) => i % 3 === 1 && Q.px(x, y, '#ff4a2a')); for (const [x, y] of [[cx - 3, by - 31], [cx + 2, by - 27], [cx, by - 24], [cx - 4, by - 26]]) Q.px(x, y - bob, '#ff4a2a'); }
+      if (tier >= 3) { for (const [x, y] of [[cx - 3, by - 31], [cx + 2, by - 27], [cx, by - 24], [cx - 4, by - 26]]) Q.px(x, y - bob, '#ff4a2a'); }
     });
-    return frame(c, cx, by, 44, hx, hy, 5);
+    const fr = frame(c, cx, by, 44, hx, hy, 5), kk = c._k || K, sp = CD_CHAIN[tier] || CD_CHAIN[1];
+    fr.ropes = [{ x: hand[0] * kk, y: hand[1] * kk, a: Math.atan2(hand[1] - sy, hand[0] - sx), s: sp }, { x: (cx - 9) * kk, y: (by - 23.6) * kk, a: 1.9, s: CD_CHAIN_BACK }];
+    return fr;
   }
 
   // ======================================================================================
@@ -639,7 +653,7 @@
       if (tier >= 3) horn(P, X - 1 * s, Y - 4 * s, 0.6, -1, 6.4 * s, 1.5 * s, '#e8dcc0', '#9a8a60');
       hp.push([X, Y, s]);
     });
-    if (tier >= 3) { chain(P, [[ox + 22, oy - 18], [ox + 26, oy - 11], [ox + 24, oy - 6]], '#9a9aa6', '#4a4a54'); chain(P, [[ox + 12, oy - 40], [ox + 6, oy - 36], [ox + 4, oy - 31]], '#9a9aa6', '#4a4a54'); }
+    // T3: broken chains hanging from the collars are physics ropes (CERB_CHAIN), anchored below
     // near legs + claws
     for (const [bx, o] of [[-13, sw], [15, -sw]]) { P.l(ox + bx, oy - 14, ox + bx + o * 4, oy - 1, 5, F[1]); P.l(ox + bx - 1, oy - 13, ox + bx - 1 + o * 3, oy - 6, 1, F[2]); for (let i = 0; i < 3; i++) P.l(ox + bx + o * 4, oy - 1, ox + bx + o * 4 + 1.6 + i, oy + 0.4, 0.9, '#d8c8a0'); }
     fin(c, g, 131 + ph + tier * 17, { noise: 0.14 });
@@ -653,147 +667,187 @@
       });
       if (tier >= 2) for (let i = 0; i < 3; i++) flame(Q, ox - 12 + i * 7, oy - 31.5, 2.4, ph * 1.4 + i, hot);
     });
-    return frame(c, ox, oy, 60, hp[1][0] + 2, hp[1][1], 7);
+    const fr = frame(c, ox, oy, 60, hp[1][0] + 2, hp[1][1], 7), kc = c._k || K;
+    if (tier >= 3) fr.ropes = [{ x: (ox + 22) * kc, y: (oy - 18) * kc, a: 1.2, s: CERB_CHAIN }, { x: (ox + 12) * kc, y: (oy - 40) * kc, a: 2.2, s: CERB_CHAIN }];
+    return fr;
   }
 
   // ======================================================================================
-  // BALOR (mythic): winged lord of flame, lightning sword in the right hand, fire whip in the left
+  // BALOR (mythic): a hulking great demon of charred, coal-dark rock plates split by glowing lava seams; massive
+  // shoulders and forearms, a small fierce head sunk low between them with white-hot eyes and dark coal ram horns;
+  // huge bat wings raised high behind, framing him like an arch with clawed tips; short thick digitigrade legs.
+  // Lightning sword in the near hand, the FIRE WHIP in the far hand (far arm behind the torso). The whip itself is a
+  // physics rope (battle.js rope section) anchored to the far fist through frame.ropes.
   // ======================================================================================
-  // ======================================================================================
-  // BALOR (mythic): a hulking demon of charred volcanic rock split by glowing lava seams; a molten face under a
-  // heavy brow, great swept-back horns, ragged bat wings, a lightning sword in the near hand and a fire whip
-  // trailing from the far hand (the far arm sits behind the torso). Few big shapes, a tight palette.
-  // ======================================================================================
+  const BALOR_WHIP = { kind: 'whip', len: 78, segs: 15, back: true, width: 3, handle: 1, stiff: 0.34, crackV: 340, embers: 5,
+    colors: { out: '#3a0a04', a: '#ffe070', b: '#ff8a20' }, glow: '#ff5a10' };
+  const BALOR_LASH = Object.assign({}, BALOR_WHIP, { len: 96, segs: 16, back: true, handle: 0, crackV: 300 });
   function balor(pose, tier) {
-    // three layers, each finished (outlined) on its own so the forms read clearly against each other:
-    // back = wings + far arm + fire whip · mid = legs + torso + head · front = sword arm + blade.
-    // Lava seams are drawn onto the rock of the mid and front layers only (source-atop).
-    const [cb, gb, PB] = mk(168, 172, 0.84), [cm, gm, PM] = mk(168, 172, 0.84), [cf, gf, PF] = mk(168, 172, 0.84);
+    // three layers, each finished (outlined) on its own: back = wings + far arm · mid = legs, torso, head, horns · front = sword arm + blade
+    const W = 232, H = 184, [cb, gb, PB] = mk(W, H, 0.84), [cm, gm, PM] = mk(W, H, 0.84), [cf, gf, PF] = mk(W, H, 0.84);
     const ph = pose.walk || 0, atk = pose.atk || 0, wing = pose.wing || 0, sw = Math.sin(ph * Math.PI / 2);
-    const RK = ['#120a09', '#26150f', '#3a2219', '#5a3628'];          // charred rock, dark -> lit
-    const HORN = ['#2a1e19', '#54423a', '#8e7866'], MEM = ['#2e0d0b', '#40130f'], WB = ['#55302a', '#6a3c32'];
-    const cx = 90, by = 166, bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 1.4;
-    const T0 = (x, y) => [cx + x, by + y - bob];
+    const RK = ['#0b0606', '#211110', '#341a15', '#4a261c'], RKH = '#68362a';        // charred coal rock, dark -> lit
+    const HN = ['#0f0b0c', '#211a1b', '#362c2b', '#544541'];                          // coal-dark horn
+    const MEM = ['#1a0808', '#2a0c0a'], WB = ['#2a1512', '#3c1f18'], CLAW = '#5a4a40';
+    const cx = 104, by = 180, bob = wing ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.4;
+    const lean = atk === 1 ? -3 : atk === 2 ? 4 : 0;
+    const T0 = (x, y) => [cx + x + lean * (-y / 100), by + y - bob];
     const k = cb._k || K;
     const seamLayer = (cv, draw) => { // lava seams clipped to the layer's own pixels
       const [ov, og] = A.canvas(cv.width, cv.height); og.scale(k, k); draw(A.pen(og));
       const im = og.getImageData(0, 0, ov.width, ov.height), d = im.data; for (let i = 3; i < d.length; i += 4) d[i] = d[i] > 70 ? 255 : 0; og.putImageData(im, 0, 0);
       const cg = cv.getContext('2d'); cg.save(); cg.setTransform(1, 0, 0, 1, 0, 0); cg.globalCompositeOperation = 'source-atop'; cg.drawImage(ov, 0, 0); cg.restore();
     };
-    const jag = (pts, amp, seed) => { // jitter a polyline into an organic crack
+    const jag = (pts, amp, seed) => {
       const out = [pts[0]]; let n0 = seed;
-      for (let i = 1; i < pts.length; i++) { const [x1, y1] = pts[i - 1], [x2, y2] = pts[i], L2 = Math.hypot(x2 - x1, y2 - y1), n = Math.max(2, Math.round(L2 / 3.2)), px2 = -(y2 - y1) / (L2 || 1), py2 = (x2 - x1) / (L2 || 1);
+      for (let i = 1; i < pts.length; i++) { const [x1, y1] = pts[i - 1], [x2, y2] = pts[i], L2 = Math.hypot(x2 - x1, y2 - y1), n = Math.max(2, Math.round(L2 / 3.4)), px2 = -(y2 - y1) / (L2 || 1), py2 = (x2 - x1) / (L2 || 1);
         for (let j = 1; j <= n; j++) { n0 = (n0 * 9301 + 49297) % 233280; const o = j < n ? (n0 / 233280 - 0.5) * 2 * amp : 0, s2 = j / n; out.push([x1 + (x2 - x1) * s2 + px2 * o, y1 + (y2 - y1) * s2 + py2 * o]); } }
       return out; };
     let seamSeed = 7;
-    const seamFn = (Q) => (pts0, hot, w = 1) => { // a crack along a polyline: dark-red edge, bright core, a stub branch or two
-      const pts = jag(pts0, 1.3 * w, seamSeed += 13);
-      for (let i = 1; i < pts.length; i++) Q.l(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 2 * w, hot ? '#d0441a' : '#9a2c0e');
-      for (let i = 2; i < pts.length - 1; i += 4) { const [x, y] = pts[i], a2 = (i * 1.7 + seamSeed) % 6.28; Q.l(x, y, x + Math.cos(a2) * 3 * w, y + Math.sin(a2) * 3 * w, 1.2 * w, hot ? '#d0441a' : '#9a2c0e'); }
-      for (let i = 1; i < pts.length; i++) Q.l(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 0.8 * w, hot ? '#ffd860' : '#ff7a1a');
+    const seamFn = (Q) => (pts0, hot, w = 1) => {
+      const pts = jag(pts0, 0.8 * w, seamSeed += 13);
+      for (let i = 1; i < pts.length; i++) Q.l(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 2 * w, hot ? '#b8340e' : '#7e220a');
+      for (let i = 1; i < pts.length; i++) Q.l(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 0.85 * w, hot ? '#ffc048' : '#ff6a1a');
     };
-    // ---------- BACK: bat wings (shoulder -> long arm bone -> wrist -> fingers), far arm, fire whip ----------
-    const flap = wing ? 0 : sw * 2.5;
-    const W0 = wing === 1 ? { w: [-14, -42], f: [[-6, -24], [-28, -16], [-46, -2], [-48, 18]] }
-      : wing === 2 ? { w: [-30, 6], f: [[-24, 4], [-30, 20], [-24, 34], [-8, 40]] }
-      : { w: [-18, -32 - flap], f: [[-8, -16], [-28, -8], [-40, 6], [-38, 22]] };
-    const drawWing = (J, s, mem, bone, rot = 0, sx = 1) => {
-      const R2 = ([x, y]) => { const r = [x * Math.cos(rot) - y * Math.sin(rot), x * Math.sin(rot) + y * Math.cos(rot)]; return [r[0] * sx, r[1]]; };
-      const w2 = R2(W0.w), Wr = [J[0] + w2[0] * s, J[1] + w2[1] * s], F = W0.f.map((v) => { const r = R2(v); return [Wr[0] + r[0] * s, Wr[1] + r[1] * s]; });
-      const edge = [J, Wr]; F.forEach((t, i) => { edge.push(t); const n = F[i + 1] || [J[0] + 6 * s * sx, J[1] + 18 * s], mx = (t[0] + n[0]) / 2, my = (t[1] + n[1]) / 2; edge.push([mx + (Wr[0] - mx) * 0.22, my + (Wr[1] - my) * 0.22]); });
-      edge.push([J[0] + 6 * s * sx, J[1] + 18 * s]);
+
+    // ---------- BACK: the two great wings rising high behind (an arch framing him), then the far arm ----------
+    const wr = wing === 1 ? 0.16 : wing === 2 ? -0.52 : sw * 0.05;  // up-stroke / down-stroke / a little flap on the walk
+    const drawWing = (side, J, Wr0, F0, E0, mem, bone) => {
+      const rot = side * -wr, R2 = ([x, y]) => { const dx = x - J[0], dy = y - J[1]; return [J[0] + dx * Math.cos(rot) - dy * Math.sin(rot), J[1] + dx * Math.sin(rot) + dy * Math.cos(rot)]; };
+      const Wr = R2(Wr0), F = F0.map(R2), E = R2(E0), edge = [J, Wr];
+      F.forEach((t, i) => { edge.push(t); const n = F[i + 1] || E, mx = (t[0] + n[0]) / 2, my = (t[1] + n[1]) / 2; edge.push([mx + (Wr[0] - mx) * 0.24, my + (Wr[1] - my) * 0.24]); });
+      edge.push(E);
       PB.p(edge, mem);
-      PB.l(J[0], J[1], Wr[0], Wr[1], 3.4, bone); PB.e(Wr[0], Wr[1], 2.2, 2.2, bone);
-      F.forEach((t) => { PB.l(Wr[0], Wr[1], t[0], t[1], 1.8, bone); PB.p([[t[0] - 1.3, t[1] + 0.9], [t[0] + (t[0] - Wr[0]) * 0.08, t[1] + (t[1] - Wr[1]) * 0.08 - 1.4], [t[0] + 1.3, t[1] + 0.9]], HORN[2]); });
-      PB.p([[Wr[0] - 1.6, Wr[1]], [Wr[0] - 1, Wr[1] - 6], [Wr[0] + 1.6, Wr[1] - 0.6]], HORN[2]); // thumb claw
+      F.forEach((t, i) => { const n = F[i + 1] || E, mx = (t[0] + n[0]) / 2, my = (t[1] + n[1]) / 2; // each panel darkens toward its scalloped trailing edge
+        PB.p([[Wr[0] + (t[0] - Wr[0]) * 0.35, Wr[1] + (t[1] - Wr[1]) * 0.35], t, [mx + (Wr[0] - mx) * 0.24, my + (Wr[1] - my) * 0.24], [Wr[0] + (n[0] - Wr[0]) * 0.5, Wr[1] + (n[1] - Wr[1]) * 0.5]], SH(mem, -0.35)); });
+      PB.p([J, Wr, [Wr[0] + (F[0][0] - Wr[0]) * 0.3, Wr[1] + (F[0][1] - Wr[1]) * 0.3], [J[0] + (F[0][0] - J[0]) * 0.18, J[1] + (F[0][1] - J[1]) * 0.18]], SH(mem, 0.08));
+      PB.l(J[0], J[1], Wr[0], Wr[1], 4.6, bone); PB.e(Wr[0], Wr[1], 2.8, 2.8, bone);                                   // arm bone to the wrist (the top corner)
+      F.forEach((t) => { PB.l(Wr[0], Wr[1], t[0], t[1], 2.2, bone); PB.p([[t[0] - 1.4, t[1]], [t[0] + (t[0] - Wr[0]) * 0.07, t[1] + (t[1] - Wr[1]) * 0.07 + 2.4], [t[0] + 1.4, t[1]]], CLAW); });
+      const ux = Wr[0] - J[0], uy = Wr[1] - J[1], ul = Math.hypot(ux, uy) || 1;                                         // the hooked claw on top
+      PB.p([[Wr[0] - 2.2, Wr[1] + 1], [Wr[0] + (ux / ul) * 9 + side * 2, Wr[1] + (uy / ul) * 9 - 1], [Wr[0] + 2.2, Wr[1] - 1.4]], CLAW);
       return { J, Wr, F };
     };
-    const farW = drawWing([cx + 4, by - 96 - bob], 1.0, MEM[0], WB[0], wing === 2 ? 0.1 : 0.25, -0.62); // far wing: behind the head, foreshortened, spreading to the other side
-    const nearW = drawWing([cx + 6, by - 90 - bob], 1.22, MEM[1], WB[1]);
-    const whipAng = atk === 2 ? 0.3 : atk === 1 ? -1.7 : 2.3;
-    const fsx = cx - 17, fsy = by - 88 - bob, fex = cx - 27, fey = by - 70 - bob, fhx = cx - 29 + (atk === 1 ? -4 : 0), fhy = by - 55 - bob + (atk === 1 ? -10 : 0);
-    const whip = curve(fhx, fhy, fhx + Math.cos(whipAng) * 26 - 14, fhy + Math.sin(whipAng) * 22 + 16 + sw * 3, fhx + Math.cos(whipAng) * 46, fhy + Math.sin(whipAng) * 30 + 30, 26);
-    PB.l(fsx, fsy, fex, fey, 10, RK[1]); PB.l(fex, fey, fhx, fhy, 8.6, RK[1]);
-    PB.e(fhx, fhy + 1, 4.8, 4.4, RK[1]); for (let i = 0; i < 3; i++) PB.p([[fhx - 3 + i * 2.6, fhy + 3.6], [fhx - 2.4 + i * 2.6, fhy + 7], [fhx - 1.6 + i * 2.6, fhy + 3.6]], RK[2]);
-    whip.forEach(([x, y], i) => PB.e(x, y, 2.2 - i * 0.05, 2.2 - i * 0.05, i % 3 ? '#5a1408' : '#7a1c0c'));
-    fin(cb, gb, 97 + ph * 3 + wing * 7 + atk * 11, { noise: 0.08, grad: 0.1 });
+    const farW = drawWing(-1, T0(-16, -100), T0(-54, -158), [T0(-82, -128), T0(-92, -98), T0(-80, -72)], T0(-34, -72), MEM[0], WB[0]);
+    const nearW = drawWing(1, T0(16, -100), T0(58, -160), [T0(88, -130), T0(98, -100), T0(86, -74)], T0(40, -74), MEM[1], WB[1]);
+    // far arm (darker, its shoulder tucked behind the torso): heavy upper arm, huge forearm, the whip fist
+    const FS = T0(-34, -94);
+    const [FE, FH] = atk === 1 ? [T0(-52, -102), T0(-58, -122)] : atk === 2 ? [T0(-42, -76), T0(-24, -62)] : [T0(-48 - sw, -74), T0(-46 - sw * 2, -54)];
+    PB.e(FS[0], FS[1], 12, 10.5, RK[1]); PB.e(FS[0] - 3, FS[1] - 4, 7, 4, RK[2]);                                        // deltoid boulder
+    PB.l(FS[0], FS[1], FE[0], FE[1], 13, RK[1]); PB.e(FE[0], FE[1], 6.6, 6.6, RK[0]);
+    PB.l(FE[0], FE[1], FH[0], FH[1], 14.5, RK[1]); PB.e((FE[0] + FH[0]) / 2 - 2, (FE[1] + FH[1]) / 2, 5, 6.4, RK[2]);    // heavy forearm
+    PB.e(FH[0], FH[1], 7, 6.4, RK[1]); for (let i = 0; i < 3; i++) PB.p([[FH[0] - 4 + i * 3.4, FH[1] + 4.4], [FH[0] - 3 + i * 3.4, FH[1] + 8.6], [FH[0] - 2 + i * 3.4, FH[1] + 4.4]], CLAW);
+    PB.l(FH[0], FH[1], FH[0] + (FH[0] - FE[0]) * 0.28, FH[1] + (FH[1] - FE[1]) * 0.28, 3, '#2a120a');                   // the whip's grip
+    fin(cb, gb, 97 + ph * 3 + wing * 7 + atk * 11, { noise: 0.04, grad: 0.08 });
 
-    // ---------- MID: legs, torso, head ----------
+    // ---------- MID: short thick digitigrade legs, the massive plated torso, the head sunk between the traps ----------
+    const P = (pts, col) => PM.p(pts.map(([x, y]) => T0(x, y)), col);
     const legs = [];
-    for (const [o, ci, w, s2] of [[-8, 0, 10.4, -sw], [7, 1, 11.4, sw]]) {
-      const col = RK[ci + 1], hipX = cx + o, hipY = by - 50 - bob, kx = cx + o + 7 + s2 * 5, ky = by - 30, ax = kx - 9, ay = by - 11;
-      legs.push([hipX, hipY, kx, ky, ax, ay]);
-      PM.l(hipX, hipY, kx, ky, w, col); PM.e(hipX + 2, hipY + 5, w * 0.62, w * 0.8, SH(col, 0.14));
-      PM.l(kx, ky, ax, ay, w * 0.72, col); PM.e(kx, ky, w * 0.46, w * 0.44, RK[ci]);
-      PM.l(ax, ay, ax + 4, by - 2.6, w * 0.54, col);
-      PM.p([[ax, by - 4.4], [ax + 9, by - 4.4], [ax + 10, by], [ax - 0.6, by]], '#090505'); PM.px(ax + 4.4, by - 2, '#2a1a16');
+    for (const [o, ci, s2] of [[-15, 1, -sw], [15, 2, sw]]) {
+      const sd = Math.sign(o), col = RK[ci], lift = wing ? 0 : Math.max(0, s2) * 3.5, fwd = wing ? 0 : s2 * 3;
+      const hip = [cx + o + lean * 0.45, by - 42 - bob];
+      const kn = wing ? [cx + o + sd * 4, by - 33] : [cx + o + sd * 8 + fwd, by - 26 - lift];
+      const hk = wing ? [cx + o + sd * 10, by - 23] : [cx + o + sd * 3 + fwd, by - 12 - lift];
+      const hf = wing ? [cx + o + sd * 6, by - 16] : [cx + o + sd * 6 + fwd * 1.3, by - 2 - lift * 0.6];
+      legs.push([hip, kn, hk, hf]);
+      PM.l(hip[0], hip[1], kn[0], kn[1], 21, col); PM.e(hip[0] + sd * 3, hip[1] + 6, 9, 10, SH(col, 0.1));          // thick thigh + quad boulder
+      PM.e(hip[0] + sd * 5, hip[1] + 3, 4.5, 4, RK[ci + 1]);
+      PM.l(kn[0], kn[1], hk[0], hk[1], 14, col); PM.e(kn[0] + sd, kn[1], 6.6, 5.6, RK[ci + 1]);                      // shin + knee plate
+      PM.l(hk[0], hk[1], hf[0], hf[1], 10, col); PM.e(hk[0] + sd * 1.4, hk[1] - 1, 3.4, 3, RK[ci + 1]);
+      PM.p([[hf[0] - 7, hf[1] - 3], [hf[0] + 7, hf[1] - 3], [hf[0] + 8.6, hf[1] + 2.4], [hf[0] - 8.6, hf[1] + 2.4]], '#0a0606'); // cloven hoof
+      PM.l(hf[0], hf[1] - 2.4, hf[0], hf[1] + 2.4, 1.1, '#000000'); PM.l(hf[0] - 6, hf[1] - 2.2, hf[0] - 1.4, hf[1] - 2.2, 0.8, '#2e1c18');
     }
-    // torso: hunched trapezius hump, deep chest thrust forward, lats tapering to a narrow waist
-    PM.p([T0(-18, -95), T0(2, -103), T0(20, -97), T0(30, -84), T0(27, -71), T0(19, -59), T0(11, -48), T0(-11, -48), T0(-19, -62), T0(-25, -80)], RK[1]);
-    PM.p([T0(-16, -93), T0(2, -101), T0(18, -96), T0(10, -89), T0(-4, -90)], RK[3]);                 // lit trapezius
-    PM.p([T0(0, -90), T0(20, -92), T0(29, -82), T0(26, -72), T0(12, -70), T0(1, -74)], RK[2]);         // near pec mass (lit)
-    PM.e(cx + 14, by - 84 - bob, 7, 3.4, RK[3]);
-    PM.p([T0(-20, -84), T0(0, -90), T0(1, -74), T0(-10, -70), T0(-19, -72)], SH(RK[1], 0.06));          // far pec in shadow
-    PM.p([T0(2, -70), T0(17, -68), T0(12, -52), T0(2, -50)], SH(RK[1], 0.1));                          // belly, softly lit
-    PM.p([T0(-11, -48), T0(11, -48), T0(9, -43), T0(-9, -43)], RK[0]);
-    // head: low on a thick neck, heavy brow, jutting jaw, big ridged horns sweeping back
-    const hx = cx + 23, hy = by - 104 - bob;
-    const hornPts = (x, y, len, rise, curl) => curve(x, y, x - len * 0.5, y - rise, x - len, y - rise * 0.3 + curl, 10);
-    const horns = [[hornPts(hx - 5, hy - 7, 30, 20, 2), 4.4], [hornPts(hx, hy - 8, 38, 26, -2), 5.2]];
-    for (const [hp, w0] of horns) hp.forEach(([x, y], i) => { const r = w0 * (1 - i / 11.5); PM.e(x, y, r, r, i < 4 ? HORN[0] : HORN[1]); if (i % 2 === 1) PM.e(x + 0.3, y - r * 0.5, r * 0.55, r * 0.3, HORN[2]); });
-    PM.e(hx - 7, hy + 9, 10, 7, RK[1]);
-    PM.e(hx, hy, 11, 9.6, RK[2]); PM.e(hx - 2.4, hy - 3, 8, 5.4, RK[3]);
-    PM.p([[hx - 6, hy - 5.8], [hx + 9, hy - 7], [hx + 12.4, hy - 2.6], [hx - 4, hy - 1.6]], RK[0]);    // heavy brow
-    PM.p([[hx + 1, hy - 0.6], [hx + 14, hy - 1.6], [hx + 13.4, hy + 8], [hx + 2, hy + 10.4]], RK[1]); // jaw
-    PM.p([[hx + 3, hy + 3], [hx + 13, hy + 2], [hx + 11.6, hy + 7.8 + (atk ? 1.8 : 0)], [hx + 4, hy + 8.6 + (atk ? 1.8 : 0)]], '#3a0e06');
-    fin(cm, gm, 151 + ph * 3 + wing * 7 + atk * 11, { noise: 0.1, grad: 0.12 });
+    // the torso: a dark base (it shows as the cracks between the plates), then chunky rock plates lit from the upper right
+    P([[-46, -92], [-36, -101], [-15, -109], [17, -109], [38, -101], [48, -92], [45, -80], [36, -67], [24, -54], [20, -46], [10, -40.6], [-8, -40.6], [-18, -46], [-22, -54], [-32, -67], [-41, -80]], RK[0]);
+    P([[-44, -92.4], [-35, -99.8], [-15, -107.6], [-9, -105.4], [-11, -98.4], [-26, -95.4]], RK[1]);                    // far trap
+    P([[11, -105.4], [17, -107.6], [37, -99.8], [46, -92.4], [28, -95.4], [13, -98.4]], RK[3]);                         // near trap (lit)
+    P([[-40, -93], [-25, -94.4], [-10, -97], [-1.2, -96.6], [-1.2, -80], [-12, -75], [-26, -77], [-38, -84]], RK[2]);  // far pec
+    P([[1.2, -96.6], [12, -97], [27, -94.4], [43, -93], [41, -84], [30, -76], [14, -74], [1.2, -80]], RK[3]);           // near pec (lit)
+    P([[-38, -81], [-27, -75.4], [-14.4, -72.4], [-13.6, -56], [-21, -54], [-31, -67]], RK[1]);                         // far oblique
+    P([[40, -81], [30, -74.6], [16.4, -72], [15.6, -56], [23, -54], [35, -67]], RK[2]);                                  // near oblique
+    P([[-12.6, -72.6], [-1.2, -77.6], [-1.2, -65.6], [-12, -63.6]], RK[2]); P([[1.2, -77.6], [14.6, -72.4], [14, -63.6], [1.2, -65.6]], RK[3]); // abs
+    P([[-12, -62.2], [-1.2, -64.2], [-1.2, -54.2], [-11.4, -53]], RK[1]); P([[1.2, -64.2], [13.8, -62.2], [13.2, -53], [1.2, -54.2]], RK[2]);
+    P([[-17, -51.6], [18, -51.6], [17.4, -46.4], [9, -42], [-7, -42], [-16, -46.4]], RK[1]);                           // lower belly plate (the V)
+    // lit top facets (chunky, readable clusters)
+    P([[3, -96], [12, -96.4], [27, -93.6], [41, -92.2], [40, -89], [26, -90], [12, -92], [3, -92]], RKH);
+    P([[14, -106.4], [36, -98.6], [42, -94.6], [30, -96.8], [16, -102]], RKH);
+    P([[-38, -92.4], [-25, -93.6], [-10, -96.2], [-3, -96], [-3, -93], [-12, -93], [-26, -90.6], [-37, -89.6]], RK[3]);
+    P([[3, -76.6], [13.6, -72.6], [13.4, -70.4], [3, -73.6]], RKH); P([[-11.6, -72.2], [-3, -76], [-3, -73.4], [-11.4, -70.2]], RK[3]);
+    // head: low between the traps; a heavy angry brow, broad jaw, dark coal ram horns curled round the ears
+    const hx = cx + 3 + lean * 1.1, hy = by - 113 - bob;
+    const horn = (side) => { // side 1 = near (right), -1 = far (left): rises from the crown, rolls out over the top, down round the ear, curls in
+      const n = 30, pts = [], ccx = hx + side * 15, ccy = hy - 1.5, th0 = -2.55, th1 = 3.75;
+      for (let i = 0; i <= n; i++) { const t = i / n, th = th0 + t * (th1 - th0), r = 10.4 - t * 6.4; pts.push([ccx + side * Math.cos(th) * r, ccy + Math.sin(th) * r]); }
+      const wd = (i) => 3.5 - (i / n) * 2.1, base = HN[side > 0 ? 1 : 0], lit = HN[side > 0 ? 2 : 1], rim = HN[side > 0 ? 3 : 2];
+      pts.forEach(([x, y], i) => PM.e(x, y, wd(i), wd(i), base));
+      pts.forEach(([x, y], i) => { const [qx, qy] = pts[Math.min(n, i + 1)], dx = qx - x, dy = qy - y, dl = Math.hypot(dx, dy) || 1, ox = dy / dl * side, oy = -dx / dl * side; // the outer (upper) edge
+        const sx2 = side * ox > 0 || oy < 0 ? 1 : 0.4; PM.e(x + ox * wd(i) * 0.45, y + oy * wd(i) * 0.45, wd(i) * 0.5, wd(i) * 0.42, sx2 > 0.5 ? lit : base); });
+      pts.forEach(([x, y], i) => { if (i % 3 || i >= n - 1) return; const [qx, qy] = pts[i + 1], dx = qx - x, dy = qy - y, dl = Math.hypot(dx, dy) || 1, w = wd(i) * 0.95;
+        PM.l(x - (dy / dl) * w, y + (dx / dl) * w, x + (dy / dl) * w, y - (dx / dl) * w, 0.8, rim); });                         // growth ridges
+      return pts;
+    };
+    { const [fsx, fsy] = T0(-43, -93); PM.e(fsx, fsy, 12.5, 11.5, RK[1]); PM.e(fsx + 1.5, fsy - 4, 8, 4.4, RK[2]); PM.e(fsx + 2, fsy - 6.4, 4, 1.6, RK[3]); } // far shoulder boulder
+    // cracks between the plates: dark, chunky, so the plates read even at 1x
+    const gapL = (pts, w) => { for (let i = 1; i < pts.length; i++) { const [a1, b1] = T0(...pts[i - 1]), [a2, b2] = T0(...pts[i]); PM.l(a1, b1, a2, b2, w, RK[0]); } };
+    gapL([[0, -98], [0, -46]], 1.6); gapL([[-38, -84], [-26, -77], [-12, -75], [0, -80], [14, -74], [30, -76], [41, -84]], 1.4);
+    gapL([[-13, -64.6], [0, -66.6], [14, -64.6]], 1.2); gapL([[-12, -53.6], [0, -55], [13.6, -53.6]], 1.2); gapL([[-17, -52.4], [18, -52.4]], 1.1);
+    gapL([[-13.2, -73], [-13, -55]], 1.1); gapL([[15.4, -72.6], [14.8, -55]], 1.1); gapL([[-11, -98.6], [-26, -95.4], [-44, -92.6]], 1.1); gapL([[13, -98.6], [28, -95.4], [46, -92.6]], 1.1);
+    PM.e(hx, hy, 10, 9.6, RK[2]); PM.e(hx + 2, hy - 4, 6.4, 3.6, RK[3]);                                                 // cranium
+    PM.p([[hx - 9, hy + 0.6], [hx + 11, hy + 0.2], [hx + 10.2, hy + 7.4], [hx + 4.6, hy + 11.4], [hx - 3, hy + 11.4], [hx - 8.4, hy + 7]], RK[1]); // broad jaw
+    PM.p([[hx + 1, hy + 6], [hx + 9.4, hy + 5.4], [hx + 4.4, hy + 10.4], [hx - 1, hy + 10]], RK[2]);                   // lit chin
+    PM.p([[hx - 10, hy - 5.4], [hx + 1, hy - 1.6], [hx + 12, hy - 6.2], [hx + 12.4, hy - 2.6], [hx + 1, hy + 1.2], [hx - 10, hy - 2]], RK[0]); // heavy V brow
+    PM.l(hx - 8, hy - 5, hx, hy - 2, 0.9, RK[3]); PM.l(hx + 2, hy - 2.2, hx + 11, hy - 5.8, 0.9, RKH);                   // brow ridge catch-light
+    PM.px(hx + 0.4, hy + 3.6, RK[0]); PM.px(hx + 3.4, hy + 3.4, RK[0]);                                                  // nostrils
+    const hornF = horn(-1), hornN = horn(1);
+    fin(cm, gm, 151 + ph * 3 + wing * 7 + atk * 11, { noise: 0.03, grad: 0.08 });
     seamLayer(cm, (Q) => { const sm = seamFn(Q);
-      sm([T0(3, -99), T0(1, -88), T0(3, -77), T0(0, -64), T0(2, -49)], true, 1.15);                 // sternum
-      sm([T0(3, -77), T0(13, -72), T0(25, -74)], true); sm([T0(2, -76), T0(-8, -71), T0(-18, -75)], true);   // under the pecs
-      sm([T0(1, -88), T0(11, -90), T0(19, -92)], false, 0.85); sm([T0(1, -88), T0(-9, -87), T0(-17, -91)], false, 0.85);
-      sm([T0(0, -64), T0(9, -61), T0(16, -64)], true, 0.9); sm([T0(1, -57), T0(-8, -58)], false, 0.85);
-      sm([T0(-14, -80), T0(-20, -66)], false, 0.75); sm([T0(22, -82), T0(27, -78)], true, 0.8);
-      for (const [hipX, hipY, kx, ky, ax, ay] of legs) { sm([[hipX + 1, hipY + 3], [(hipX + kx) / 2 + 2, (hipY + ky) / 2 - 1], [kx, ky]], false, 0.85); Q.e(kx, ky, 1.5, 1.5, '#ff9a2a'); sm([[kx, ky], [(kx + ax) / 2 + 1, (ky + ay) / 2], [ax, ay]], false, 0.7); }
-      sm([[hx - 12, hy + 6], [hx - 6, hy + 12]], false, 0.8);
+      sm([T0(0, -98), T0(0, -88), T0(0, -80)], true, 1.15); sm([T0(0, -80), T0(0, -70), T0(0, -58)], false, 0.9);     // sternum + linea alba
+      sm([T0(1, -80), T0(14, -74.6), T0(24, -77)], false, 0.85); sm([T0(-1, -80), T0(-12, -75.4)], false, 0.8);          // under the pecs
+      sm([T0(-20, -94), T0(-24, -86), T0(-32, -82)], false, 0.7);                                                          // a crack through the far pec
+      sm([T0(33, -100), T0(24, -97)], false, 0.65);
+      for (const [hip, kn] of legs) sm([[hip[0], hip[1] + 5], [(hip[0] + kn[0]) / 2 + 1, (hip[1] + kn[1]) / 2], kn], false, 0.8);
+      sm([[hx - 8, hy + 2], [hx - 4, hy + 7]], false, 0.55);                                                               // cheek
     });
 
-    // ---------- FRONT: sword arm and the lightning blade ----------
-    const aa = atk === 1 ? -2.45 : atk === 2 ? 0.6 : -0.45 + sw * 0.08;
-    const shx = cx + 18, shy = by - 88 - bob;
-    const ex = shx + Math.cos(aa + 1.5) * 12, ey = shy + Math.sin(aa + 1.5) * 12, hdx = ex + Math.cos(aa + 0.9) * 11, hdy = ey + Math.sin(aa + 0.9) * 11;
-    PF.e(shx, shy - 1, 10.6, 9.4, RK[2]); PF.e(shx - 2.6, shy - 4.4, 6, 3.6, RK[3]);
-    PF.l(shx, shy + 2, ex, ey, 10, RK[2]); PF.l(ex, ey, hdx, hdy, 9, RK[2]); PF.e(ex, ey, 5, 5, RK[1]);
-    PF.e(hdx, hdy, 5.2, 5, RK[2]);
-    const L = 58, dx = Math.cos(aa), dy = Math.sin(aa), nx = -dy, ny = dx;
-    PF.l(hdx - dx * 6, hdy - dy * 6, hdx + dx * 3, hdy + dy * 3, 3, '#1a100c');
-    PF.l(hdx + dx * 3 + nx * 7, hdy + dy * 3 + ny * 7, hdx + dx * 3 - nx * 7, hdy + dy * 3 - ny * 7, 3.4, '#2a2230');
-    const blade = []; for (let i = 0; i <= 8; i++) { const s2 = i / 8, j = (i % 2 ? 2.4 : -2.4) * (1 - s2 * 0.6); blade.push([hdx + dx * (5 + L * s2) + nx * j, hdy + dy * (5 + L * s2) + ny * j]); }
-    PF.p([...blade.map(([x, y]) => [x + nx * 2.4, y + ny * 2.4]), ...blade.slice().reverse().map(([x, y]) => [x - nx * 2.4, y - ny * 2.4])], '#34447a');
-    for (let i = 0; i < 3; i++) PF.p([[hdx - 3 + i * 2.4, hdy - 4.8], [hdx - 1.6 + i * 2.4, hdy - 7.6], [hdx - 0.6 + i * 2.4, hdy - 4.4]], RK[0]);
-    fin(cf, gf, 211 + ph * 3 + wing * 7 + atk * 11, { noise: 0.1, grad: 0.12 });
+    // ---------- FRONT: the near arm (shoulder boulder, huge forearm, clawed fist) with the lightning blade ----------
+    const S = T0(41, -95), shx = S[0], shy = S[1];
+    const aa = atk === 1 ? -2.2 : atk === 2 ? 0.45 : -0.7 + sw * 0.05;
+    const [ex, ey] = atk === 1 ? [shx + 16, shy - 8] : atk === 2 ? [shx + 16, shy + 12] : [shx + 9, shy + 20];
+    const [hdx, hdy] = atk === 1 ? [shx + 10, shy - 26] : atk === 2 ? [shx + 28, shy + 20] : [shx + 12, shy + 36];
+    PF.l(shx, shy + 3, ex, ey, 14, RK[2]); PF.e((shx + ex) / 2 + 2.4, (shy + ey) / 2, 7, 6, RK[3]);                        // upper arm + bicep
+    PF.l(ex, ey, hdx, hdy, 15, RK[2]); PF.e((ex + hdx) / 2 + 1.6, (ey + hdy) / 2, 6, 7.4, RK[3]); PF.e(ex, ey, 6.4, 6.4, RK[1]); // forearm
+    PF.e(shx, shy, 14, 12, RK[2]); PF.e(shx + 1, shy - 4, 9, 5, RK[3]); PF.e(shx + 1, shy - 6.4, 5, 2, RKH);               // shoulder boulder
+    PF.e(hdx, hdy, 7.6, 7, RK[2]); PF.e(hdx + 1.6, hdy - 1.6, 4, 3, RK[3]);
+    const L = 64, dx = Math.cos(aa), dy = Math.sin(aa), nx = -dy, ny = dx;
+    PF.l(hdx - dx * 7, hdy - dy * 7, hdx + dx * 4, hdy + dy * 4, 3.4, '#1a100c');
+    PF.l(hdx + dx * 4 + nx * 8, hdy + dy * 4 + ny * 8, hdx + dx * 4 - nx * 8, hdy + dy * 4 - ny * 8, 3.6, '#2a2230');
+    const blade = []; for (let i = 0; i <= 8; i++) { const s2 = i / 8, j = (i % 2 ? 2.6 : -2.6) * (1 - s2 * 0.6); blade.push([hdx + dx * (6 + L * s2) + nx * j, hdy + dy * (6 + L * s2) + ny * j]); }
+    PF.p([...blade.map(([x, y]) => [x + nx * 2.6, y + ny * 2.6]), ...blade.slice().reverse().map(([x, y]) => [x - nx * 2.6, y - ny * 2.6])], '#34447a');
+    for (let i = 0; i < 3; i++) PF.p([[hdx - 4.4 + i * 3.6, hdy - 6.2], [hdx - 2.6 + i * 3.6, hdy - 10], [hdx - 1 + i * 3.6, hdy - 5.8]], CLAW); // knuckle claws
+    fin(cf, gf, 211 + ph * 3 + wing * 7 + atk * 11, { noise: 0.03, grad: 0.08 });
     seamLayer(cf, (Q) => { const sm = seamFn(Q);
-      sm([[shx - 8, shy - 2], [shx, shy + 4], [shx + 8, shy - 3]], true);
-      sm([[shx + 1, shy + 5], [(shx + ex) / 2 + 1, (shy + ey) / 2], [ex, ey]], false); sm([[ex, ey], [(ex + hdx) / 2, (ey + hdy) / 2], [hdx, hdy]], false);
-      Q.e(ex, ey, 1.7, 1.7, '#ffa030');
+      sm([[shx - 10, shy + 3], [shx - 3, shy + 1], [shx + 3, shy + 5], [shx + 7, shy + 9]], true, 0.85);
+      sm([[ex, ey], [(ex + hdx) / 2 + 2, (ey + hdy) / 2], [hdx, hdy]], false, 0.75);
     });
 
     // composite: back, mid, front
     gb.setTransform(1, 0, 0, 1, 0, 0); gb.drawImage(cm, 0, 0); gb.drawImage(cf, 0, 0);
-    // glowing details on top: face, wing veins, lightning blade, fire whip, a few embers
+    // glowing details: white-hot eyes with orange halos, a faint mouth glow, wing veins, ember-lit horn ridges, the blade
     glow(cb, (G2) => {
-      G2.e(hx + 4.4, hy - 2.6, 2, 1.1, '#fff2a0'); G2.e(hx + 9.4, hy - 3.1, 1.7, 1, '#fff2a0');
-      { const o = atk ? 1.8 : 0, top = [], bot = []; // jagged grin of molten light
-        for (let i = 0; i <= 6; i++) { const x = hx + 3.4 + i * 1.55; top.push([x, hy + (i % 2 ? 4.6 : 2.8) - i * 0.12]); bot.push([x, hy + (i % 2 ? 5.6 : 7.6) + o - i * 0.1]); }
-        G2.p([...top, ...bot.reverse()], '#ff7a1a'); G2.l(hx + 4.6, hy + 5.4 + o * 0.5, hx + 11.6, hy + 4.8 + o * 0.5, 0.9, '#ffe080'); }
-      for (const { Wr, F } of [farW, nearW]) F.forEach((t, i) => { if (i % 2 === 0) G2.l(Wr[0] + (t[0] - Wr[0]) * 0.25, Wr[1] + (t[1] - Wr[1]) * 0.25, Wr[0] + (t[0] - Wr[0]) * 0.8, Wr[1] + (t[1] - Wr[1]) * 0.8, 0.7, '#b8340e'); });
-      G2.l(blade[0][0], blade[0][1], blade[blade.length - 1][0], blade[blade.length - 1][1], 1.9, '#eef8ff');
+      for (const [ex2, ey2, sl, r2] of [[hx - 4, hy + 0.2, 1, 1], [hx + 6, hy - 0.2, -1, 0.95]]) { // slanted, angry, white-hot
+        G2.e(ex2, ey2, 3.4 * r2, 2.2 * r2, '#ff5a10'); G2.l(ex2 - 2.2 * r2, ey2 - sl * 0.7, ex2 + 2.2 * r2, ey2 + sl * 0.7, 1.5, '#ffd27a');
+        G2.l(ex2 - 1.5 * r2, ey2 - sl * 0.45, ex2 + 1.5 * r2, ey2 + sl * 0.45, 0.9, '#ffffff'); }
+      G2.l(hx - 1, hy + 7.4, hx + 5, hy + 7.1, 0.6, '#a8300e');
+      for (const { Wr, F } of [farW, nearW]) F.forEach((t) => G2.l(Wr[0] + (t[0] - Wr[0]) * 0.22, Wr[1] + (t[1] - Wr[1]) * 0.22, Wr[0] + (t[0] - Wr[0]) * 0.78, Wr[1] + (t[1] - Wr[1]) * 0.78, 0.7, '#a8300e'));
+      for (const pts of [hornF, hornN]) for (let i = 3; i < pts.length - 4; i += 6) G2.px(pts[i][0], pts[i][1] + 1.5, '#b83a14');
+      G2.l(blade[0][0], blade[0][1], blade[blade.length - 1][0], blade[blade.length - 1][1], 2, '#eef8ff');
       for (let i = 0; i < blade.length - 1; i++) G2.l(blade[i][0], blade[i][1], blade[i + 1][0], blade[i + 1][1], 1.2, '#8ad0ff');
       for (let i = 0; i < 3; i++) { const kk = (i * 3 + ph) % 8, [bx, by2] = blade[kk], sg = i % 2 ? 1 : -1; G2.l(bx, by2, bx + nx * sg * (5 + i * 2) + dx * 2, by2 + ny * sg * (5 + i * 2) + dy * 2, 0.8, '#c8ecff'); }
-      whip.forEach(([x, y], i) => { G2.e(x, y, 1.3 - i * 0.03, 1.3 - i * 0.03, i % 2 ? '#ff7a1a' : '#ffb83a'); if (i % 8 === 4) flame(G2, x, y, 2.2 - i * 0.04, ph * 2 + i, true); });
-      flame(G2, hx - 9, hy - 9, 3, ph * 1.7, false); flame(G2, hx - 15, hy - 5, 2.4, ph * 1.7 + 2, false);
-      for (let i = 0; i < 4; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; G2.px(cx - 12 + i * 9 + Math.sin(ph + i) * 2, by - 100 - r2 * 22 - bob, i % 2 ? '#ffb040' : '#ff6a1a'); }
+      G2.e(...T0(0, -90), 2.2, 1.7, '#ffe070');                                                                                  // hot core where the seams meet
+      for (let i = 0; i < 3; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; G2.px(cx - 20 + i * 18 + Math.sin(ph + i) * 2, by - 112 - r2 * 22 - bob, i % 2 ? '#ffb040' : '#ff6a1a'); }
     });
-    return frame(cb, cx, by, 114, hx + 4, hy, 12);
+    const fr = frame(cb, cx, by, 120, hx, hy - 4, 30);
+    fr.ropes = [{ x: FH[0] * k, y: FH[1] * k, a: Math.atan2(FH[1] - FE[1], FH[0] - FE[0]), s: BALOR_WHIP }];
+    return fr;
   }
 
   // ======================================================================================

@@ -1,0 +1,113 @@
+// ===== WARCAMP — sandbox: summon any unit, at any tier, on either side, and watch them fight =====
+// Tap the left half of the field to place your side, the right half for the enemy. Tap a placed group to remove it,
+// drag it to move it. Pick units from the encyclopedia; the tier buttons change the tier of the next summon.
+G.SandboxScene = () => {
+  G.setMusic('battle1');
+  const st = { pick: null, tier: 1, biome: 0, fort: false, speed: 1, phase: 'setup', seed: 1234, recent: [] };
+  let FW = Math.max(640, Math.ceil(G.W)), FH = Math.max(272, G.FIELD_H), placed = [], B = null, uid = 0, drag = null, endT = 0;
+  const MAX = 40;
+  const sideOf = (x) => (x < FW / 2 ? 0 : 1);
+  const build = () => {
+    const al = placed.filter((p) => p.side === 0).map((p) => ({ card: p.card, x: p.x, y: p.y }));
+    const en = placed.filter((p) => p.side === 1).map((p) => ({ card: p.card, x: p.x, y: p.y }));
+    B = G.Battle({ biome: st.biome, seed: st.seed, allies: al, enemies: en, relics: [], fortress: st.fort, w: FW, h: FH });
+  };
+  build();
+  const clampPos = (x, y) => [Math.max((B.T.campX || 50) + 10, Math.min((B.T.wallX ? B.T.wallX - 12 : FW - 14), x)), Math.max(34, Math.min(FH - 14, y))];
+  const place = (x, y) => {
+    if (!st.pick) { openPicker(); return; }
+    if (placed.length >= MAX) { G.toast(`That's plenty (${MAX} groups)`, '#ffb070'); return; }
+    const [px, py] = clampPos(x, y);
+    placed.push({ card: { id: st.pick, kind: 'unit', tier: st.tier, uid: 'sb' + (++uid) }, x: px, y: py, side: sideOf(px) });
+    build(); G.Sfx.play('place'); G.Sfx.play('cardPlace');
+  };
+  const openPicker = () => G.Menu.codex(() => (G.overlay = null), { tier: st.tier, pick: (it, tier) => {
+    G.overlay = null; st.pick = it.id; st.tier = tier;
+    st.recent = [it.id].concat(st.recent.filter((r) => r !== it.id)).slice(0, 8);
+  } });
+  const reset = () => { st.phase = 'setup'; endT = 0; build(); };
+  const fight = () => { if (!placed.some((p) => p.side === 0) || !placed.some((p) => p.side === 1)) { G.toast('Put units on both sides first', '#ffb070'); G.Sfx.play('deny'); return; } st.phase = 'fight'; build(); B.start(); G.Sfx.play('whoosh'); };
+
+  return {
+    sandbox: true,
+    resize() { if (st.phase === 'setup') { const k = (Math.max(640, Math.ceil(G.W))) / FW; FW = Math.max(640, Math.ceil(G.W)); FH = Math.max(272, G.FIELD_H); placed.forEach((p) => { p.x *= k; }); build(); } },
+    update(dt) {
+      if (st.phase !== 'fight') return;
+      for (let i = 0; i < st.speed; i++) B.update(dt);
+      if (B.over) endT += dt;
+    },
+    draw(c, t) {
+      // field
+      if (st.phase === 'setup') G.hit(0, 20, G.W, FH - 20, { down: (x0, y0) => { G.input.drag = { move: () => {}, drop: (mx, my, moved) => { if (!moved && my < FH) place(mx, my); } }; } });
+      c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
+      G.drawBattle(c, B, t);
+      if (st.phase === 'setup') {
+        // the two halves
+        c.fillStyle = 'rgba(61,120,255,0.06)'; c.fillRect(0, 20, FW / 2, FH - 20);
+        c.fillStyle = 'rgba(255,60,60,0.06)'; c.fillRect(FW / 2, 20, FW / 2, FH - 20);
+        c.fillStyle = 'rgba(255,255,255,0.25)'; for (let y = 24; y < FH - 4; y += 8) c.fillRect(Math.round(FW / 2), y, 1, 4);
+        for (const p of placed) {
+          const col = p.side ? '255,90,80' : '90,150,255';
+          c.strokeStyle = `rgba(${col},${0.55 + Math.sin(t * 4) * 0.2})`; c.lineWidth = 1; c.beginPath(); c.ellipse(p.x, p.y + 2, 15, 6, 0, 0, 7); c.stroke();
+        }
+      }
+      c.restore();
+      if (st.phase === 'setup') {
+        // placed groups: drag to move, tap to remove; hover/hold for details
+        for (const p of placed) G.hit(p.x - 16, p.y - 30, 32, 38, { info: p.card, down: () => { drag = p; G.input.drag = { move: (mx, my) => { const [px, py] = clampPos(mx, my); p.x = px; p.y = py; p.side = sideOf(px); }, drop: (mx, my, moved) => { drag = null; if (!moved) { placed = placed.filter((q) => q !== p); G.Sfx.play('sell'); } build(); } }; } });
+        G.txt(c, 'YOUR SIDE', 70, 30, '#9ac0ff', 10); G.txt(c, 'ENEMIES', G.W - 34, 30, '#ff9a9a', 10, 'right');
+      }
+      // header
+      { const label = 'Sandbox' + (st.phase === 'fight' ? ` · ${Math.floor(B.time)}s` : ''); c.font = `700 12px ${G.FONT_H}`; const lw = c.measureText(label).width + 14;
+        c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - lw / 2, 2, lw, 16); G.txt(c, label, G.W / 2, 10, '#ffd23a', 12, 'center', true, true); }
+      if (st.phase === 'fight') {
+        const a = B.units.filter((u) => u.alive && u.team === 0).length, e = B.units.filter((u) => u.alive && u.team === 1).length;
+        c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - 30, 20, 60, 15); G.txt(c, `${a}`, G.W / 2 - 8, 27.5, '#6aa8ff', 12, 'right'); G.txt(c, 'vs', G.W / 2, 27.5, '#cfc6d8', 9, 'center'); G.txt(c, `${e}`, G.W / 2 + 8, 27.5, '#ff6a6a', 12);
+        if (B.over && endT > 0.6) {
+          const won = B.winner === 0, msg = B.winner === 0 ? 'Your side wins' : B.winner === 1 ? 'The enemies win' : 'Draw';
+          c.fillStyle = 'rgba(8,4,10,0.55)'; c.fillRect(G.W / 2 - 120, FH / 2 - 26, 240, 44);
+          G.txt(c, msg, G.W / 2, FH / 2 - 4, won ? '#7dff8a' : B.winner === 1 ? '#ff7a6a' : '#ffd23a', 18, 'center', true, true);
+        }
+      }
+      drawBar(c, t);
+    },
+  };
+
+  function drawBar(c, t) {
+    if (G.Skin && G.Skin.woodBar) G.Skin.woodBar(c, 0, FH, G.W, G.H - FH); else { c.fillStyle = '#2a1e18'; c.fillRect(0, FH, G.W, G.H - FH); }
+    const y0 = FH + 8;
+    if (st.phase === 'fight') {
+      G.button(c, `${st.speed}× speed`, 12, y0 + 10, 96, 30, '#5a4a6a', () => (st.speed = st.speed % 3 + 1), { size: 12 });
+      G.button(c, 'Reset', 118, y0 + 10, 96, 30, '#c0602a', reset, { size: 13 });
+      G.txt(c, B.over ? 'Reset to change the setup and fight again' : 'Battle in progress...', 230, y0 + 25, '#cfc6d8', 11, 'left');
+      return;
+    }
+    // selected unit (tap to choose another)
+    const cw = 50, ch = 70;
+    if (st.pick) G.drawCard(c, { id: st.pick, kind: 'unit', tier: st.tier, uid: 'sb_pick' }, 8, y0, cw, ch, { time: t, sel: true });
+    else { c.fillStyle = '#140c10'; c.fillRect(7, y0 - 1, cw + 2, ch + 2); c.fillStyle = '#3a2a32'; c.fillRect(8, y0, cw, ch); G.txt(c, '+', 8 + cw / 2, y0 + 28, '#ffd23a', 22, 'center', true, true); G.txt(c, 'Pick', 8 + cw / 2, y0 + 52, '#e8dcc0', 10, 'center'); }
+    G.hit(8, y0, cw, ch, { click: openPicker, info: st.pick ? { id: st.pick, kind: 'unit', tier: st.tier } : null });
+    // tier
+    G.txt(c, 'Tier', 66, y0 + 6, '#cfc6d8', 9);
+    for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), 64 + (i - 1) * 30, y0 + 14, 27, 20, st.tier === i ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 11 });
+    G.button(c, 'Choose unit', 64, y0 + 40, 87, 22, '#3d6bff', openPicker, { size: 11 });
+    // recent picks
+    const rx = 162, rw = 36, rh = 50, room = G.W - rx - 250;
+    const n = Math.max(0, Math.min(st.recent.length, Math.floor((room + 4) / (rw + 4))));
+    if (n) G.txt(c, 'Recent', rx, y0 + 4, '#a098b0', 9);
+    st.recent.slice(0, n).forEach((id, i) => { const x = rx + i * (rw + 4), on = id === st.pick;
+      G.drawCard(c, { id, kind: 'unit', tier: st.tier, uid: 'sb_r' + id }, x, y0 + 10, rw, rh, { time: t, sel: on });
+      G.hit(x, y0 + 10, rw, rh, { click: () => { st.pick = id; G.Sfx.play('cardSelect'); } }); });
+    if (!n) G.wrap(c, 'Pick a unit, then tap the left half of the field for your side or the right half for enemies. Tap a unit to remove it, drag to move it.', rx, y0 + 10, Math.max(120, room), 10, '#cfc6d8', 1.2);
+    // right: battlefield options and fight
+    const bx = G.W - 244;
+    G.txt(c, G.BIOMES[st.biome].name, bx + 70, y0 + 8, '#f0e4c8', 10, 'center');
+    G.button(c, '‹', bx, y0 + 16, 26, 20, '#4a3e58', () => { st.biome = (st.biome + G.BIOMES.length - 1) % G.BIOMES.length; build(); }, { size: 13 });
+    G.button(c, 'Field', bx + 30, y0 + 16, 80, 20, '#4a3e58', () => { st.seed = (Math.random() * 1e6) | 0; build(); }, { size: 10 });
+    G.button(c, '›', bx + 114, y0 + 16, 26, 20, '#4a3e58', () => { st.biome = (st.biome + 1) % G.BIOMES.length; build(); }, { size: 13 });
+    G.button(c, st.fort ? 'Castle: on' : 'Castle: off', bx, y0 + 42, 68, 22, st.fort ? '#8a6a2a' : '#4a3e58', () => { st.fort = !st.fort; placed.forEach((p) => { const [px, py] = clampPos(p.x, p.y); p.x = px; p.y = py; }); build(); placed.forEach((p) => { const [px, py] = clampPos(p.x, p.y); p.x = px; p.y = py; }); build(); }, { size: 10 });
+    G.button(c, 'Clear', bx + 72, y0 + 42, 68, 22, '#7a4a3a', () => { placed = []; build(); }, { size: 11, disabled: !placed.length });
+    G.button(c, 'FIGHT!', G.W - 96, y0 + 14, 88, 46, '#c0402a', fight, { size: 15, disabled: !placed.length });
+    G.txt(c, `${placed.filter((p) => !p.side).length} vs ${placed.filter((p) => p.side).length}`, G.W - 52, y0 + 6, '#cfc6d8', 9, 'center');
+  }
+};

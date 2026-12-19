@@ -177,7 +177,7 @@ G.Battle = function (cfg) {
     if (type) eff *= 1 - resistOf(t, type);
     if (t.dmgRed) eff *= 1 - t.dmgRed;
     if (eff <= 0) return 0;
-    t.hp -= eff; t.flash = 0.12;
+    t.hp -= eff; t.flash = 0.12; t.flinch = 0.1; t.flinchDir = src ? (Math.sign(t.x - src.x) || -t.face) : -t.face;
     if (t.manaMax && !t.channel) t.mana = Math.min(t.manaMax, t.mana + (eff / t.maxhp) * 40);
     const z = t.alt + t.z + t.spr.h * 0.5, frac = eff / t.maxhp;
     const tcol = o.crit ? '#ffd23a' : type === 'burn' ? '#ff8a2a' : type === 'poison' ? '#8aff6a' : type === 'frost' ? '#9ae4ff' : type === 'lightning' ? '#cfe4ff' : type === 'acid' ? '#d8ff4a' : '#fff';
@@ -185,6 +185,8 @@ G.Battle = function (cfg) {
     if (!o.fire || R() < 0.2) FX.blood(t.x, t.y, z, Math.min(14, 2 + frac * 30), src ? Math.sign(t.x - src.x) || 1 : 0, t);
     if (frac > 0.07 && t.wounds.length < 7) t.wounds.push({ fx: 0.25 + R() * 0.5, fy: 0.2 + R() * 0.6, big: frac > 0.25 });
     if (o.knock && t.rad < 10 && !flying(t) && !t.stunImm) { const dx = Math.sign(t.x - (src ? src.x : t.x - 1)) || 1; t.vx += dx * o.knock; t.vz = Math.max(t.vz, o.knock * 0.8); t.z = Math.max(t.z, 0.5); }
+    if (!o.knock && frac > 0.15 && t.hp > 0 && t.rad < 10 && !t.big && !flying(t) && !t.stunImm) t.vx += t.flinchDir * Math.min(45, frac * 140); // heavy hits shove you back
+    if (t.hp > 0 && (frac > 0.22 || (o.crit && o.crit >= 1.5))) t.hitStop = 0.06; // a beat of hit-stop on big blows
     if (o.poise && t.def.poise && t.alt > 6) { t.poiseD += o.poise; if (t.poiseD >= t.def.poise) knockDown(t); }
     if (src && src.alive) {
       const ls = src.ls + buffSum(src, 'ls'); if (ls) healQ(src, eff * ls);
@@ -220,15 +222,23 @@ G.Battle = function (cfg) {
     t.alive = false; t.hp = 0;
     if (t.swallowed) { const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
     const infects = !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
-    if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill)); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); }
-    else { FX.corpse(t); FX.blood(t.x, t.y, 4, 10, 0, t); S.play('die'); }
-    if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); }
+    if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill)); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
+    else { FX.die(t, src); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
     if (src && src.alive && src.manaMax) src.mana = Math.min(src.manaMax, src.mana + 8);
     for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { v.buffs.push({ k: 'aspd', v: 1.5, t: 3 }); if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }
     // plague: victims of infected units rise as weakened zombies on the infector's team
     if (infects && !gib && !['Constructs', 'Undead', 'Angels'].includes(t.def.race))
       B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: src.team, uid: (src.card && src.card.uid) || 'z' });
     runPassive(src, 'onKill', t);
+  }
+  // badly hurt: blood drips, stone dust, sparks, embers or flickering wisps, by material
+  function hurtFx(u) {
+    const mat = G.matOf(u.def), x = u.x + (R() - 0.5) * u.rad * 1.2, z = u.alt + u.z + u.spr.h * (0.25 + R() * 0.5);
+    if (mat === 'flesh' || mat === 'undead') FX.drip(x, u.y, z, G.bloodOf(u.def)[1]);
+    else if (mat === 'magma') FX.fireBit(x, u.y, z);
+    else if (mat === 'metal') FX.mote(x, u.y, z, R() < 0.5 ? '#ffd080' : '#ffffff', 0.3);
+    else if (mat === 'spirit') FX.mote(x, u.y, z, G.elemColOf(u.def), 0.5);
+    else FX.drip(x, u.y, z, mat === 'ice' ? '#d8f0ff' : '#9a9288');
   }
   function heal(u, amt) { if (!u.alive) return; u.hp = Math.min(u.maxhp, u.hp + amt); if (u.hp > u.maxhp * 0.5) u.wounds.length = Math.min(u.wounds.length, 2); FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 6); }
   function knockDown(t) {
@@ -460,6 +470,7 @@ G.Battle = function (cfg) {
 
   function step(u, dt) {
     const ox = u.x, oy = u.y;
+    if (u.hitStop > 0) { u.hitStop -= dt; u.flash = Math.max(0, u.flash - dt); return; }
     // swallowed: digested inside the swallower, popped out if it dies
     if (u.swallowed) {
       const by = u.swallowed.by; u.x = by.x; u.y = by.y;
@@ -474,7 +485,8 @@ G.Battle = function (cfg) {
       if (d <= sp + 1) { u.x = bt.x; u.y = bt.y; erupt(u); } else { u.x += (dx / d) * sp; u.y += (dy / d) * sp; u.face = Math.sign(dx) || u.face; if (R() < dt * 12) FX.dust(u.x, u.y, 2); if (R() < dt * 4) T.trample(u.x, u.y, Math.max(3, u.rad * 0.5), 0.5); }
       finishStep(u, ox, oy, dt); return;
     }
-    u.moving = false; u.flash = Math.max(0, u.flash - dt); u.swing = Math.max(0, u.swing - dt);
+    u.moving = false; u.flash = Math.max(0, u.flash - dt); u.swing = Math.max(0, u.swing - dt); if (u.flinch > 0) u.flinch -= dt;
+    { const hl = G.hurtLvl(u); if (hl >= 2 && R() < dt * (hl >= 3 ? 3 : 1.3)) hurtFx(u); }
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
     for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
     if (u.regen) healQ(u, u.regen * u.maxhp * dt);
@@ -621,12 +633,93 @@ G.Battle = function (cfg) {
     else { B.proj.push({ kind: id === 'meteor' ? 'meteor' : 'fireball', x: x - 80, y, z: 260, sx: x - 80, sy: y, sz: 260, tx: x, ty: y, tz: 0, t: 0, T: id === 'meteor' ? 0.9 : 0.6, arc: 0, aoe: sp.radius, dmg: sp.power, ignite: sp.ignite, crater: sp.crater, src: null, spin: 0 }); }
   };
 
+  // ---------- rope / chain / whip physics ----------
+  // Sprite frames can carry rope anchors: frame.ropes = [{ x, y, a, s }] (canvas px relative to the frame, a = the hand's
+  // direction in sprite space facing right, s = a shared spec object). Each live unit keeps one verlet rope per anchor,
+  // pinned at the hand (and, for whips/flails, a rigid grip segment along the hand's direction). Gravity, damping, a
+  // little bending stiffness for whips, and the unit's ground line as a floor. Specs:
+  //   { kind: 'whip'|'chain'|'rope', len (px), segs, back (draw behind the body), width, colors: { out, a, b }, glow,
+  //     tip: 'hook'|'censer'|'charm'|'lantern'|'stone'|'spike', handle (grip segments), stiff, damp, g, crackV, embers, smoke }
+  // Free ropes (thrown chains, whirling chains) live in B.ropes and are driven by abilities through api.rope().
+  B.ropes = [];
+  const SQ = Math.sqrt;
+  function newRope(sp, ax, ay, ang) {
+    const n = sp.segs || 10, L = sp.len || 30, r = { s: sp, n, seg: L / n, x: new Float32Array(n + 1), y: new Float32Array(n + 1), px: new Float32Array(n + 1), py: new Float32Array(n + 1), ax, ay, cd: 0, crack: 0, tipV: 0 };
+    for (let i = 0; i <= n; i++) { r.x[i] = r.px[i] = ax + (i ? Math.cos(ang) * r.seg * 0.5 : 0); r.y[i] = r.py[i] = ay + i * r.seg * 0.85; }
+    return r;
+  }
+  function simRope(r, ax, ay, ang, ground, dt) {
+    const sp = r.s, n = r.n, seg = r.seg, x = r.x, y = r.y, px = r.px, py = r.py, whip = sp.kind === 'whip';
+    const SUB = whip ? 3 : 2, h = dt / SUB, gr = (sp.g == null ? 520 : sp.g) * h * h, damp = sp.damp || (whip ? 0.986 : sp.kind === 'chain' ? 0.978 : 0.982);
+    const IT = whip ? 6 : 4, stiff = sp.stiff == null ? (whip ? 0.3 : 0) : sp.stiff, hl = sp.handle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
+    const ox = r.ax, oy = r.ay; r.ax = ax; r.ay = ay;
+    const jump = Math.abs(ax - ox) + Math.abs(ay - oy) > 80; // teleports (summons, leaps) re-seat the rope instead of flinging it
+    if (jump) for (let i = 0; i <= n; i++) { x[i] += ax - ox; y[i] += ay - oy; px[i] += ax - ox; py[i] += ay - oy; }
+    for (let k = 1; k <= SUB; k++) {
+      const qx = jump ? ax : ox + (ax - ox) * k / SUB, qy = jump ? ay : oy + (ay - oy) * k / SUB;
+      for (let i = 1; i <= n; i++) { const vx = (x[i] - px[i]) * damp, vy = (y[i] - py[i]) * damp; px[i] = x[i]; py[i] = y[i]; x[i] += vx; y[i] += vy + gr; }
+      x[0] = px[0] = qx; y[0] = py[0] = qy;
+      for (let t = 0; t < IT; t++) {
+        if (hl) { x[1] = qx + ca * seg * hl; y[1] = qy + sa * seg * hl; }
+        for (let i = 0; i < n; i++) {
+          const dx = x[i + 1] - x[i], dy = y[i + 1] - y[i], d = SQ(dx * dx + dy * dy) || 1e-4, df = (d - seg) / d;
+          if (i === 0 || (hl && i === 1)) { x[i + 1] -= dx * df; y[i + 1] -= dy * df; }
+          else { const hx = dx * df * 0.5, hy = dy * df * 0.5; x[i] += hx; y[i] += hy; x[i + 1] -= hx; y[i + 1] -= hy; }
+        }
+        if (stiff) for (let i = 2; i <= n; i++) { // whips: each segment leans toward the previous one's direction (stiff near the grip)
+          const ex = x[i - 1] - x[i - 2], ey = y[i - 1] - y[i - 2], el = SQ(ex * ex + ey * ey) || 1, w = stiff * (1 - i / (n + 1));
+          x[i] += (x[i - 1] + (ex / el) * seg - x[i]) * w; y[i] += (y[i - 1] + (ey / el) * seg - y[i]) * w;
+        }
+      }
+      for (let i = 2; i <= n; i++) if (y[i] > ground) { y[i] = ground; px[i] = x[i] - (x[i] - px[i]) * 0.55; py[i] = y[i]; } // drag on the floor
+    }
+    if (r.cd > 0) r.cd -= dt; if (r.crack > 0) r.crack -= dt;
+    return (r.tipV = SQ((x[n] - px[n]) ** 2 + (y[n] - py[n]) ** 2) / h);
+  }
+  const ropeParts = (r, u, sp, dt, ground) => {
+    const n = r.n;
+    if (sp.kind === 'whip' && r.tipV > (sp.crackV || 380) && r.cd <= 0) { // the crack: a flash and sparks at the tip
+      r.cd = 0.32; r.crack = 0.1; const z = ground - r.y[n];
+      for (let i = 0; i < 6; i++) { const a = R() * 6.28, v = 40 + R() * 60; B.parts.length < 1400 && B.parts.push({ k: 'p', x: r.x[n], y: ground, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4, vz: Math.sin(a) * v * 0.6, life: 0.18 + R() * 0.12, c: i % 2 ? '#fff6c0' : (sp.embers ? '#ffb040' : '#ffffff'), s: 1, g: 0, fade: 1 }); }
+      S.play('arrowHit', { pitch: 9, vol: 0.35 });
+    }
+    if (sp.embers && R() < dt * sp.embers) { const k = 2 + ((R() * (n - 2)) | 0); FX.fireBit(r.x[k], ground, ground - r.y[k], 1); }
+    if (sp.smoke && R() < dt * sp.smoke) B.parts.length < 1400 && B.parts.push({ k: 'p', x: r.x[n] + (R() - 0.5) * 2, y: ground, z: ground - r.y[n] - 1, vx: (R() - 0.5) * 5, vy: 0, vz: 7 + R() * 6, life: 0.8 + R() * 0.4, c: R() < 0.5 ? (sp.smokeC || '#6a8a4a') : (sp.fumeC || '#9aff6a'), s: 1, g: 0, fade: 1 }); // thin wisps of fume
+  };
+  function unitRopes(u, dt) {
+    const f = G.unitFrame(u, B.time), L = f.ropes; if (!L) return;
+    const rs = u._ropes || (u._ropes = []);
+    const X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z + (u.hover ? Math.sin(B.time * 3 + u.anim) * 2 : 0)), ground = u.y + 1;
+    for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a) continue;
+      const ax = X + u.face * (a.x - f.ax), ay = Y + (a.y - f.ay), ang = u.face > 0 ? a.a : Math.PI - a.a;
+      let r = rs[i]; if (!r || r.s !== a.s) r = rs[i] = newRope(a.s, ax, ay, ang);
+      simRope(r, ax, ay, ang, ground, dt); ropeParts(r, u, a.s, dt, ground);
+    }
+  }
+  // free ropes: { s, a(fr) -> [x, y] start pin, b(fr) -> [x, y] end target (or null), pull (0..1, 1 = pinned), life, ang,
+  //               ground, shrink (fraction of length lost per second), z (draw height offset for ground-plane ropes), onEnd }
+  function freeRope(o) { const fr = Object.assign({ t: o.life || 1, age: 0 }, o), [ax, ay] = o.a(fr); fr.r = newRope(o.s, ax, ay, o.ang || Math.PI / 2); const b0 = o.b && o.b(fr); if (b0) { const [bx, by] = b0; const r = fr.r; for (let i = 0; i <= r.n; i++) { r.x[i] = r.px[i] = ax + (bx - ax) * i / r.n; r.y[i] = r.py[i] = ay + (by - ay) * i / r.n; } } B.ropes.push(fr); return fr; }
+  function stepFreeRopes(dt) {
+    for (const fr of B.ropes) {
+      fr.t -= dt; fr.age += dt; const r = fr.r, [ax, ay] = fr.a(fr);
+      if (fr.shrink) r.seg = Math.max(0.4, r.seg * (1 - fr.shrink * dt));
+      const gnd = typeof fr.ground === 'function' ? fr.ground(fr) : fr.ground == null ? 1e9 : fr.ground;
+      simRope(r, ax, ay, fr.ang == null ? Math.PI / 2 : fr.ang, gnd, dt);
+      const tb = fr.b && fr.b(fr); // end target: pinned (pull 1) or tugged toward it; null = let it fly free
+      if (tb) { const n = r.n, k = fr.pull == null ? 1 : fr.pull; r.x[n] += (tb[0] - r.x[n]) * k; r.y[n] += (tb[1] - r.y[n]) * k; }
+      if (fr.u) ropeParts(r, fr.u, r.s, dt, gnd < 1e8 ? gnd : r.y[r.n] + 2);
+    }
+    for (let i = B.ropes.length - 1; i >= 0; i--) if (B.ropes[i].t <= 0) { const fr = B.ropes[i]; B.ropes.splice(i, 1); if (fr.onEnd) try { fr.onEnd(fr); } catch (e) { warnOnce('rope', e); } }
+  }
+  B.stepRopes = (dt) => { for (const u of B.units) if (u.alive && !u.gone) unitRopes(u, dt); if (B.ropes.length) stepFreeRopes(dt); };
+
   // ---------- main update ----------
   B.update = (dt) => {
-    if (!B.started) { T.update(dt); FX.update(dt); return; }
+    if (!B.started) { T.update(dt); FX.update(dt); B.stepRopes(dt); return; }
     B.time += dt; T.update(dt);
     for (const u of B.units) if (u.alive) step(u, dt);
     separate();
+    B.stepRopes(dt);
     for (const p of B.proj) { p.t += dt; const s = Math.min(1, p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
       if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1);
       else if (FX.PCOL[p.kind] && R() < 0.5) FX.mote(p.x, p.y, p.z, p.color || FX.PCOL[p.kind], 0.25);
@@ -669,6 +762,7 @@ G.Battle = function (cfg) {
     nearest: (u, list) => (list || []).reduce((b, v) => (!b || dist(u, v) < dist(u, b) ? v : b), null),
     text: (x, y, s, c, z) => FX.text(x, y, s, c || '#fff', z || 1),
     label: (u, s) => label(u, s), stun: (u, s) => stunU(u, s), resist: resistOf,
+    rope: (o) => freeRope(o), // physics rope driven by an ability (see the rope section above)
   };
   B.start = () => { B.started = true; S.play('horn'); for (const u of B.units.slice()) runPassive(u, 'onStart'); };
   return B;

@@ -97,6 +97,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Encyclopedia: every unit, summon/transformation and spell, filterable by species, with Tier I / II / III buttons that update all stats, names and ability text. Tap a card for the full sheet; swipe or use the arrows to browse.
 - If the game files can't load (bad connection, blocked network), the loading screen says so and offers Reload instead of hanging.
 
+## Sandbox and combat feel (v0.8)
+- Sandbox (main menu): pick any unit or summon from the encyclopedia at any tier, tap the left half of the field for your side or the right half for enemies, drag to move, tap to remove; change biome, reroll the field, toggle a fortress castle; fight at 1-3x speed and reset.
+- Orcs: Wyvern Rider (legendary; javelins + wyvern bite/poison, dismounts and fights on foot when the wyvern dies), Boar Riders (uncommon cavalry), Black Orc Ironhide (epic tank with cleave and taunt).
+- Physics ropes: whips, chains, censers, lanterns and charms are live verlet ropes that swing, drag and crack (Balor's whip, chain devil, cerberus, plague bearer, wraith, skeleton dragon, Goblin King).
+- Deaths by body type: humanoids fall back from the blow, animals slump onto their side, big units topple with a quake, flyers crash, golems crumble, spirits fade, skeletons collapse into bone piles.
+- Progressive damage: wounds/cracks appear at 70/45/20% HP, badly hurt units limp and drip, hits cause flinches, knockback and hit-stop on heavy blows.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

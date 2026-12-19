@@ -81,7 +81,7 @@
         const PW = 316, PH = confirm ? 150 : 284, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
-          G.wrap(c, 'Your run is kept. Continue picks up from your last stop on the map or in the shop; a battle in progress starts over.', PX + PW / 2, PY + 58, PW - 40, 11, '#e8dcc0', 1.3, 'center');
+          G.wrap(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept. Continue picks up from your last stop on the map or in the shop; a battle in progress starts over.', PX + PW / 2, PY + 58, PW - 40, 11, '#e8dcc0', 1.3, 'center');
           G.button(c, 'Main Menu', PX + 24, PY + PH - 40, 128, 28, '#c0402a', () => { G.overlay = null; G.popup = null; G.handSel = null; if (G.tip) { G.tip.sticky = null; G.tip.info = null; } G.go(G.TitleScene()); }, { size: 13 });
           G.button(c, 'Cancel', PX + PW - 24 - 128, PY + PH - 40, 128, 28, '#5a4a6a', () => (confirm = false), { size: 13 });
           return;
@@ -125,8 +125,9 @@
     const spells = Object.entries(G.SPELLS).map(([id, d]) => ({ id, d, spell: true })).sort((a, b) => rarIdx(a.d.rarity) - rarIdx(b.d.rarity) || a.d.name.localeCompare(b.d.name));
     return { units, summons, spells };
   }
-  function codexOverlay(onBack) {
-    const L = lists(), st = { tab: 'units', tier: 1, race: 'All', scroll: 0, sel: -1 };
+  // opts.pick(item, tier): picker mode (sandbox) - tapping a card chooses it instead of opening its sheet; no spells tab
+  function codexOverlay(onBack, opts = {}) {
+    const L = lists(), st = { tab: 'units', tier: opts.tier || 1, race: 'All', scroll: 0, sel: -1 };
     const CW = 58, CH = 80, GAP = 8, TOP = 60;
     let COLS = 9, GX = 0, builtW = 0, items = [], layout = [], contentH = 0, vel = 0; // columns follow the screen width
     const card = (it) => (it.spell ? { id: it.id, kind: 'spell', uid: 'cx_' + it.id } : { id: it.id, kind: 'unit', tier: st.tier, uid: 'cx_' + it.id });
@@ -163,8 +164,8 @@
     function drawHeader(c, t) {
       if (G.Skin && G.Skin.woodBar) G.Skin.woodBar(c, 0, 0, G.W, 34); else { c.fillStyle = '#3a2a22'; c.fillRect(0, 0, G.W, 34); }
       G.button(c, st.sel >= 0 ? '◂ List' : '◂ Back', 6, 6, 64, 22, '#5a4a6a', () => o.back(), { size: 11 });
-      G.txt(c, 'Encyclopedia', 80, 17, '#ffd23a', 15, 'left', true, true);
-      const tabs = [['units', 'Units', L.units.length], ['summons', 'Summons', L.summons.length], ['spells', 'Spells', L.spells.length]];
+      G.txt(c, opts.pick ? 'Choose a unit' : 'Encyclopedia', 80, 17, '#ffd23a', 15, 'left', true, true);
+      const tabs = [['units', 'Units', L.units.length], ['summons', 'Summons', L.summons.length]].concat(opts.pick ? [] : [['spells', 'Spells', L.spells.length]]);
       const tx0 = Math.max(214, Math.round(214 + (G.W - 640) * 0.45)); let x = tx0; for (const [k, lab, n] of tabs) { const w = k === 'summons' ? 98 : 80; G.button(c, `${lab} ${n}`, x, 6, w, 22, st.tab === k ? '#b08a2a' : '#4a3e58', () => setTab(k), { size: 11 }); x += w + 4; }
       const tb = G.W - 132;
       G.txt(c, 'Tier', tb - 4, 17, st.tab === 'spells' ? '#6a6070' : '#cfc6d8', 10, 'right');
@@ -199,7 +200,7 @@
       G.hit(0, TOP, G.W, G.H - TOP, { down: (x0, y0) => { const s0 = st.scroll; let ly = y0, lt = performance.now(); vel = 0;
         G.input.drag = { move: (mx, my) => { const n = performance.now(); vel = -(my - ly) * 16 / Math.max(8, n - lt); ly = my; lt = n; st.scroll = Math.max(0, Math.min(maxScroll(), s0 - (my - y0))); },
           drop: (mx, my, moved) => { if (moved) return; vel = 0; const oy2 = TOP - Math.round(st.scroll);
-            for (const L2 of layout) if (!L2.head && mx >= L2.x && mx <= L2.x + CW && my >= oy2 + L2.y && my <= oy2 + L2.y + CH) { st.sel = L2.i; G.Sfx.play('card'); return; } } }; } });
+            for (const L2 of layout) if (!L2.head && mx >= L2.x && mx <= L2.x + CW && my >= oy2 + L2.y && my <= oy2 + L2.y + CH) { if (opts.pick) { G.Sfx.play('cardSelect'); opts.pick(items[L2.i], st.tier); return; } st.sel = L2.i; G.Sfx.play('card'); return; } } }; } });
     }
     function drawDetail(c, t) {
       const it = items[st.sel]; if (!it) { st.sel = -1; return; }
@@ -232,7 +233,7 @@
   G.Menu = {
     open() { G.overlay = menuOverlay(); G.Sfx.play('card'); },
     settings() { G.overlay = settingsOverlay(); G.Sfx.play('card'); },
-    codex(onBack) { G.overlay = codexOverlay(onBack || (() => (G.overlay = null))); G.Sfx.play('card'); },
+    codex(onBack, opts) { G.overlay = codexOverlay(onBack || (() => (G.overlay = null)), opts); G.Sfx.play('card'); },
     escape() { if (G.overlay) { if (G.overlay.back) G.overlay.back(); else G.overlay = null; } else if (G.popup) G.popup = null; else if (!(G.scene && G.scene.isTitle)) G.Menu.open(); },
     // small wooden plaque with three bars, top-right corner of every scene except the title
     button(c) {

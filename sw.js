@@ -1,7 +1,7 @@
 // Offline support for the installed app. Bump VERSION whenever game files change.
-const VERSION = 'warcamp-v0.7.1';
+const VERSION = 'warcamp-v0.8';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/data.js', 'js/art.js', 'js/terrain.js', 'js/fx.js', 'js/battle.js', 'js/core.js', 'js/cards.js', 'js/emblem.js', 'js/skin.js', 'js/title.js', 'js/music.js', 'js/mapart.js', 'js/units/goblins.js', 'js/units/humans.js', 'js/units/dragons.js', 'js/units/beasts.js', 'js/units/giants.js', 'js/units/undead.js', 'js/units/demons.js', 'js/units/celestial.js', 'js/balance.js', 'js/run.js', 'js/ui.js', 'js/menu.js', 'js/scenes.js'];
+  'js/data.js', 'js/art.js', 'js/terrain.js', 'js/fx.js', 'js/battle.js', 'js/core.js', 'js/cards.js', 'js/emblem.js', 'js/skin.js', 'js/title.js', 'js/music.js', 'js/mapart.js', 'js/units/goblins.js', 'js/units/humans.js', 'js/units/dragons.js', 'js/units/beasts.js', 'js/units/giants.js', 'js/units/undead.js', 'js/units/demons.js', 'js/units/celestial.js', 'js/units/orcs.js', 'js/balance.js', 'js/run.js', 'js/ui.js', 'js/menu.js', 'js/sandbox.js', 'js/scenes.js'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

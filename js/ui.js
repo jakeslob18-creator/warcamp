@@ -323,11 +323,11 @@ G.TitleScene = () => {
       const has = RN.hasSave();
       G.button(c, 'New Run', G.W / 2 - 80, 186 + oy, 160, 34, '#c0402a', () => { RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => G.go(G.BattleScene('tutorial')) })); }, { size: 15 });
       if (has) G.button(c, 'Continue', G.W / 2 - 80, 230 + oy, 160, 30, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 13 });
-      const fy = (has ? 272 : 232) + oy, row = [['Encyclopedia', '#3d6bff', () => G.Menu.codex()], ['Settings', '#5a4a6a', () => G.Menu.settings()]];
+      const fy = (has ? 272 : 232) + oy, row = [['Encyclopedia', '#3d6bff', () => G.Menu.codex()], ['Sandbox', '#8a5a2a', () => G.go(G.SandboxScene())], ['Settings', '#5a4a6a', () => G.Menu.settings()]];
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
-      const bw = row.length > 2 ? 104 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
+      const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'Working title · prototype v0.7', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'Working title · prototype v0.8', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

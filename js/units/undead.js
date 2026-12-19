@@ -254,6 +254,14 @@
     return { c: f.c, ax: cx, ay: fy, h: fy - hy0 + 3, face: { x: hx0 + 2.5, y: hy0 + 2.5, r: 4.5 } };
   }
 
+  // swung censers and the wraith's soul lantern are physics ropes (battle.js rope section)
+  const PLAGUE_CENSER = { 1: { kind: 'rope', len: 6, segs: 3, width: 1, tip: 'censer', potC: '#6a5a3a', fumeC: '#c8e070', smoke: 5, smokeC: '#8aa04a' },
+    2: { kind: 'chain', len: 7, segs: 3, width: 1, tip: 'censer', potC: '#4a4a3a', potH: '#8a8a72', fumeC: '#9aff6a', smoke: 7, smokeC: '#6ac83a' },
+    3: { kind: 'chain', len: 8, segs: 4, width: 1, tip: 'censer', potC: '#5a5440', potH: '#a89a6a', fumeC: '#b8ff7a', smoke: 9, smokeC: '#6ac83a' } };
+  const PLAGUE_BELT = { kind: 'chain', len: 5, segs: 3, width: 1, tip: 'censer', back: true, potC: '#3a3a2e', fumeC: '#9aff6a', smoke: 4, smokeC: '#5aa83a' };
+  const WRAITH_LANTERN = { kind: 'chain', len: 7, segs: 3, width: 1, tip: 'lantern', lampC: '#5af0d0', damp: 0.97 };
+  const WRAITH_CHAIN = { kind: 'chain', len: 6, segs: 3, width: 1, back: true };
+  const SKD_CHAIN = { kind: 'chain', len: 14, segs: 5, width: 2, colors: { out: '#1a120c', a: '#b0703c', b: '#6a3a1c' }, damp: 0.975 }; // skeleton dragon's broken collar chain (rusty)
   // ---------- plague bearer: T1 hooded bloated corpse with a rag censer · T2 beaked plague mask, iron censer · T3 bone-horned, two censers, rune-cloth ----------
   function plague(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3;
@@ -268,8 +276,8 @@
       if (t2) { P.e(cxn, cyn, (big ? 2.1 : 1.7) * u, 1.5 * u, '#3e3e30'); P.r(cxn - 1.7 * u, cyn - 0.4 * u, 3.4 * u, 0.7 * u, '#6a6a52'); for (let k = 0; k < 3; k++) P.px(cxn - u + k * u, cyn + 0.3 * u, '#1a1a12'); }
       else { P.e(cxn, cyn, 1.6 * u, 1.4 * u, '#6a5a3a'); P.l(cxn - 1.4 * u, cyn - 0.4 * u, cxn + 1.4 * u, cyn + 0.4 * u, 1, '#4a3a22'); } // knotted rag pouch
       return [cxn, cyn]; };
-    // T3: second censer chained to the belt (behind)
-    let c2 = null; if (t3) c2 = censer(cx - 3.4 * u, hipY - 1 * u, false);
+    // T3: second censer chained to the belt (behind) — a physics rope now (PLAGUE_BELT), anchored here
+    const belt = t3 ? [cx - 3.4 * u, hipY - 1 * u] : null;
     // legs
     P.l(cx - 1.4 * u - sw * u, hipY, cx - 1.6 * u - sw * 1.4 * u, fy - 0.6 * u, 2.2 * u, fleshD); P.l(cx + 1.4 * u + sw * u, hipY, cx + 1.6 * u + sw * 1.4 * u, fy - 0.6 * u, 2.2 * u, flesh);
     P.r(cx - 3 * u - sw * 1.4 * u, fy - u, 2.6 * u, u, '#2a2018'); P.r(cx + 0.6 * u + sw * 1.4 * u, fy - u, 2.6 * u, u, '#2a2018');
@@ -291,15 +299,16 @@
     // arm + censer
     const a = pose.atk === 1 ? -1.8 : pose.atk === 2 ? 0.7 : 0.2 + sw * 0.2;
     const sx = cx + 2 * u, sy = tTop + 1.8 * u, hx2 = sx + Math.cos(a + 0.6) * 4.6 * u, hy2 = sy + Math.sin(a + 0.6) * 4.6 * u;
-    P.l(sx, sy, hx2, hy2, 2 * u, robe); P.e(hx2, hy2, 0.9 * u, 0.9 * u, flesh);
-    const [cxn, cyn] = censer(hx2, hy2, t3);
+    P.l(sx, sy, hx2, hy2, 2 * u, robe); P.e(hx2, hy2, 0.9 * u, 0.9 * u, flesh); // the censer itself swings on a physics chain (PLAGUE_CENSER)
     A.finish(f.c, { seed: 51 + tier + (pose.walk || 0), noise: 0.15 });
     const fume = (x0, y0, n) => { for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? '#7aff5a' : '#4ac83a'; g.globalAlpha = 0.85; g.fillRect(Math.round(x0 + (R() - 0.5) * 4 * u), Math.round(y0 - 1.6 * u - R() * 5 * u), k % 3 ? 1 : 2, 1); g.globalAlpha = 1; } };
-    fume(cxn, cyn, t2 ? 7 : 4); if (c2) fume(c2[0], c2[1], 5);
+    void fume; void censer;
     for (let k = 0; k < (t3 ? 5 : 3); k++) glow(g, cx - 1.6 * u + k * (t3 ? 1.1 : 1.8) * u, bellyY + ((k % 3) - 1) * 1.3 * u, '#c8ff5a', false);
     for (const [gx, gy, gc] of glows) glow(g, gx, gy, gc, false);
     const eye = t2 ? '#7aff5a' : '#e0f0a0'; glow(g, hx + hr * 0.3, hy - hr * 0.1, eye, false); if (!t2) glow(g, hx + hr * 0.75, hy - hr * 0.1, eye, false);
-    return { c: f.c, ax: cx, ay: fy, h, face: { x: hx + hr * 0.4, y: hy, r: hr * 1.35 } };
+    const ropes = [{ x: hx2, y: hy2, a: a + 0.6, s: PLAGUE_CENSER[tier] || PLAGUE_CENSER[1] }];
+    if (belt) ropes.push({ x: belt[0], y: belt[1], a: 1.6, s: PLAGUE_BELT });
+    return { c: f.c, ax: cx, ay: fy, h, face: { x: hx + hr * 0.4, y: hy, r: hr * 1.35 }, ropes };
   }
 
   // ---------- skeleton minotaur (pixel-precise): T1 bare bones, loin-rag, crude stone axe, chipped horn
@@ -404,7 +413,7 @@
       else for (let k = 0; k < 10; k++) P.px(cx - 2 * u + R() * 4.4 * u, top + 2.6 * u + R() * 4.4 * u, k % 2 ? '#b8b0f8' : '#6a62b0'); } // tattered ghost-mail
     else for (let k = 0; k < 3; k++) P.l(cx - 2 * u + k * 1.6 * u, top + 3 * u, cx - 2.6 * u + k * 1.8 * u, top + 8 * u, 1, bodyD);
     if (t2) { const ch = spectre ? '#d8d2ff' : '#9aa2ac'; for (const off of t3 ? [0, 2.2] : [0]) { P.l(cx - 3 * u, top + 4 * u + off * u, cx + 3.2 * u, top + 6.6 * u + off * u, 1, ch); for (let k = 0; k < 5; k++) P.px(cx - 2.6 * u + k * 1.4 * u, top + 4.3 * u + off * u + k * 0.55 * u, shade(ch, 0.3)); }
-      if (!spectre) { P.l(cx - 2.4 * u, top + 8 * u, cx - 3 * u - wave * u, top + 10.4 * u, 1, ch);  } } // hanging chain + soul lantern
+      } // (the hanging chain and the soul lantern are physics ropes: WRAITH_CHAIN / WRAITH_LANTERN)
     // hood / helm + face void
     if (spectre) {
       if (t2) { P.e(hx, hy, hr * 1.15, hr * 1.1, '#b8b0f8'); P.r(hx - hr * 0.3, hy - hr * 0.1, hr * 1.4, hr * 0.5, '#2a2050'); }
@@ -419,15 +428,16 @@
     if (spectre && t2 && !pose.unarmed) weapon(P, g, 'ghostblade', ex, ey, a - 0.5, u, tier, glows);
     else if (!spectre && t3 && !pose.unarmed) weapon(P, g, 'scythe', ex, ey, a, u, tier, glows, SOUL);
     else for (let k = 0; k < 3; k++) P.l(ex, ey, ex + Math.cos(a + (k - 1) * 0.35) * (t2 ? 2.8 : 2.2) * u, ey + Math.sin(a + (k - 1) * 0.35) * (t2 ? 2.8 : 2.2) * u, 1, '#d8e8ec');
-    if (!spectre && t2 && !t3) { const lx = ex + 0.6 * u, ly = ey + 3.4 * u; P.l(ex, ey, lx, ly - 1.8 * u, 1, '#9aa2ac'); // soul lantern swinging from the claw
-      P.r(lx - 1.3 * u, ly - 1.5 * u, 2.6 * u, 3 * u, '#6a6250'); P.r(lx - 0.7 * u, ly - 0.9 * u, 1.4 * u, 1.8 * u, '#2a9a86'); P.r(lx - 1.6 * u, ly - 2 * u, 3.2 * u, 0.8 * u, '#4a4438'); P.r(lx - 0.6 * u, ly + 1.5 * u, 1.2 * u, 0.7 * u, '#4a4438'); glows.push([lx, ly, SOUL, true]); }
+    const lantern = !spectre && t2 && !t3; // soul lantern swinging from the claw
     A.finish(f.c, { seed: 71 + tier + (pose.walk || 0), noise: 0.1, outline: spectre ? '#1a1430' : '#0a1014' });
     dither(f.c, spectre ? '#a8a0f0' : '#3a4a58', cx - 6 * u, top, 12 * u, 13 * u, 3);
     if (spectre) { if (t2) { glow(g, hx + hr * 0.15, hy + hr * 0.1, '#e8e0ff', true); glow(g, hx + hr * 0.75, hy + hr * 0.1, '#e8e0ff', false); } else { glow(g, hx - hr * 0.05, hy - hr * 0.1, '#e8e0ff', false); glow(g, hx + hr * 0.55, hy - hr * 0.1, '#e8e0ff', false); } }
     else { glow(g, hx + hr * 0.05, hy + hr * 0.1, SOUL, true); glow(g, hx + hr * 0.6, hy + hr * 0.1, SOUL, true); }
     for (const [gx, gy, gc, gb] of glows) glow(g, gx, gy, gc, !!gb);
     motes(g, R, t3 ? 10 : t2 ? 7 : 4, cx - 6 * u, top + 2 * u, 9 * u, 12 * u, spectre ? VIOLET : SOUL);
-    return { c: f.c, ax: cx, ay: fy, h, face: { x: hx + hr * 0.35, y: hy + hr * 0.1, r: hr * 1.3 } };
+    const ropes = !spectre && t2 ? [{ x: cx - 2.4 * u, y: top + 8 * u, a: 1.8, s: WRAITH_CHAIN }] : null;
+    if (lantern) ropes.push({ x: ex, y: ey, a: 1.4, s: WRAITH_LANTERN });
+    return { c: f.c, ax: cx, ay: fy, h, face: { x: hx + hr * 0.35, y: hy + hr * 0.1, r: hr * 1.3 }, ropes };
   }
 
   // ---------- necromancer: T1 tattered hermit with a gnarled staff · T2 skull pauldrons, bone crown, skull staff · T3 lich-lord: black robes, runes, floating grimoire, orbiting skulls ----------
@@ -578,6 +588,7 @@
       curve(bx, by, bx - 6, by + len * 0.55, end[0], end[1], 2.1, i % 2 ? boneS : bone); ends.push(end); }
     for (let i = 0; i < ends.length - 1; i++) P.l(ends[i][0], ends[i][1], ends[i + 1][0], ends[i + 1][1], 1.5, boneD);
     // ---- neck: S-curve of shrinking vertebrae up to the skull ----
+    let collarAt = null;
     const neckPt = (t) => [90 + t * 28 - Math.sin(t * Math.PI) * 5, 54 - t * 22 - Math.sin(t * Math.PI) * 3 + hb * t];
     for (let i = 0; i <= 9; i++) { const t = i / 9, [nx, ny] = neckPt(t); P.e(nx, ny, 3.2 - t * 0.9, 2.9 - t * 0.7, i % 2 ? bone : boneS);
       if (i % 2 === 1 && i < 9) P.p([[nx - 1.5, ny - 1.8], [nx - 2.6, ny - 5.6], [nx + 0.8, ny - 2]], t3 ? PLATE : boneS); }
@@ -612,7 +623,7 @@
     } else if (!t3) { // T2: rusty chain wrapped through the ribs, iron collar with a broken dangling chain, banded horn
       for (let i = 0; i < 9; i++) { const p = lerp([60, 57], [84, 76], i / 8); P.e(p[0], p[1], i % 2 ? 1.4 : 2.2, i % 2 ? 1.1 : 1.6, i % 2 ? RUSTD : RUST); P.px(p[0] - 0.6, p[1] - 0.6, '#c88a54'); }
       const [cx, cy] = neckPt(0.2); P.e(cx, cy, 3.8, 4.6, IRON); P.e(cx, cy, 3.8, 1.3, shade(IRON, 0.25)); P.px(cx - 2, cy, '#c8ccd4'); P.px(cx + 2, cy, '#c8ccd4');
-      for (let i = 0; i < 4; i++) P.e(cx - 1 + (i % 2) * 0.6, cy + 5 + i * 2.6, i % 2 ? 1 : 1.5, 1.3, i % 2 ? RUSTD : RUST);
+      collarAt = [cx, cy + 3.6]; // the broken chain dangling from the collar is a physics rope (SKD_CHAIN)
       P.l(hx - 11, hy - 10, hx - 9, hy - 13, 2.4, IRON);
     } else { // T3: black plate barding
       for (let i = 0; i <= 5; i++) { const [sx, sy] = spine(i / 5), [qx, qy] = spine(Math.min(1, i / 5 + 0.2));
@@ -639,7 +650,7 @@
     { const [cx, cy] = S(75, 71.4); glow(g, cx, cy, '#d8ffc8', true); }
     if (open) { const m = rot([140, hy + 6]); const [mx, my] = S(m[0], m[1] - 1); for (let i = 0; i < (wing ? 14 : 8); i++) dot(g, mx + R() * 16 * k, my + (R() - 0.5) * 8 * k, i % 3 ? NECRO : '#e8ffd8'); }
     motes(g, R, t3 ? 14 : t2 ? 7 : 3, 50 * k, 50 * k, 50 * k, 40 * k, NECRO);
-    return { c: f.c, ax: Math.round(74 * k), ay: Math.round(100 * k), h: Math.round(88 * k), face: { x: (hx + 8) * k, y: (hy + 1) * k, r: 15 * k } };
+    return { c: f.c, ax: Math.round(74 * k), ay: Math.round(100 * k), h: Math.round(88 * k), face: { x: (hx + 8) * k, y: (hy + 1) * k, r: 15 * k }, ropes: collarAt ? [{ x: collarAt[0] * k, y: collarAt[1] * k, a: Math.PI / 2, s: SKD_CHAIN }] : null };
   }
 
   // ---------- register sprites ----------

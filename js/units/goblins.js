@@ -772,6 +772,9 @@
   // ---------- GOBLIN KING: the Great Goblin — a huge, pale, obese goblin hunched on a ram-skull staff ----------
   // T1 crude bone crown, rag loincloth, plain skull staff → T2 jagged iron crown, fur cape, skull belt, looted chain, bigger skull
   // → T3 heavy gold-and-iron crown with gems, filthy ermine mantle, jewelled rings, and the skull's eyes blaze with green goblin-magic
+  const KING_CHARM = { 1: { kind: 'rope', len: 7, segs: 3, width: 1, tip: 'charm', charmC: '#9a6a44', damp: 0.97 },
+    2: { kind: 'rope', len: 7, segs: 3, width: 1, tip: 'charm', charmC: '#e8dcc0', damp: 0.97 },
+    3: { kind: 'chain', len: 8, segs: 3, width: 1, tip: 'charm', charmC: '#f0c040', colors: { out: '#2a1a08', a: '#f0c040', b: '#a8781c' }, damp: 0.97 } };
   function kingGen(pose, T) {
     const s = K * (T >= 3 ? 1.1 : T >= 2 ? 1.05 : 1), atk = pose.atk || 0, ph = pose.walk || 0;
     const W = Math.ceil(72 * s), HC = Math.ceil(60 * s), S = surf(W, HC), P = S.P;
@@ -918,19 +921,15 @@
     if (T >= 2) { P.l(-1.6 * s, 2.4 * s, -2.6 * s, 5.2 * s, 1.1 * s, '#2a6a8a'); P.l(1.8 * s, 2.6 * s, 2.8 * s, 5 * s, 1.1 * s, '#c84a2a'); } // fetish feathers
     g.restore();
     if (T >= 3) for (let k = 0; k < 7; k++) { const an = k * 0.9 + (ph + atk) * 0.6, r = (5 + (k % 3)) * s; P.px(tp[0] + Math.cos(an) * r, tp[1] + Math.sin(an) * r * 0.8, k % 2 ? '#7dff6a' : '#c8ff9a'); } // goblin-magic sparks
-    // charm hanging straight down from below the skull, swinging as he walks
-    { const at = [hand[0] + dx * (Lu - 3.6 * s), hand[1] + dy * (Lu - 3.6 * s)], swing = (atk ? (atk === 1 ? -1.2 : 1.6) : sw * 0.8) * s, end = [at[0] + swing, at[1] + 4.6 * s];
-      P.l(at[0], at[1], end[0], end[1], 1, C.rope);
-      if (T >= 3) { P.se(end[0], end[1] + 0.8 * s, 1.1 * s, 1.1 * s, C.gold); P.px(end[0], end[1] + 0.8 * s, '#e02040'); }
-      else if (T >= 2) { P.se(end[0], end[1] + 0.8 * s, 1.1 * s, 1 * s, C.bone); P.px(end[0] - 0.4 * s, end[1] + 0.6 * s, C.ink); P.px(end[0] + 0.4 * s, end[1] + 0.6 * s, C.ink); }
-      else P.se(end[0], end[1] + 0.9 * s, 1 * s, 1.2 * s, C.leather); }
+    // the charm hanging below the skull is a physics rope (KING_CHARM): it swings with the staff and settles when he stops
+    const charmAt = [hand[0] + dx * (Lu - 3.6 * s), hand[1] + dy * (Lu - 3.6 * s)];
     // --- the meaty fist wrapped round the staff ---
     P.se(hand[0], hand[1], 2.5 * s, 2.3 * s, sk.b);
     for (let k = 0; k < 3; k++) P.l(hand[0] - 1.6 * s, hand[1] - 1 * s + k * 0.9 * s, hand[0] + 1.6 * s, hand[1] - 1.2 * s + k * 0.9 * s, 1, sk.d); // fingers round the wood
     if (T >= 3) { P.px(hand[0] + 0.8 * s, hand[1] - 0.2 * s, C.gold); P.px(hand[0] + 0.8 * s, hand[1] - 0.2 * s - 1, '#40c060'); P.px(hand[0] - 0.6 * s, hand[1] + 0.7 * s, C.gold); }
     if (atk === 2) for (let k = 0; k < 6; k++) { const an = Math.PI + k * 0.45, r = (3 + k % 2) * s; P.px(tp[0] + Math.cos(an) * r + 2 * s, Math.min(fy - 1, tp[1] + 2.5 * s + Math.sin(an) * r * 0.4), k % 2 ? '#c8b896' : '#8e8068'); } // impact dust
     const c = finishS(S, 131 + ph * 3 + T * 11 + atk * 17, { noise: 0.03, grad: 0.05 });
-    return { c, ax: cx0, ay: fy, h: fy - crownTop, face: { x: hx + 1.4 * s, y: hy + 0.6 * s, r: hr * 1.45 } };
+    return { c, ax: cx0, ay: fy, h: fy - crownTop, face: { x: hx + 1.4 * s, y: hy + 0.6 * s, r: hr * 1.45 }, ropes: [{ x: charmAt[0], y: charmAt[1], a: Math.PI / 2, s: KING_CHARM[T] || KING_CHARM[1] }] };
   }
 
   // ---------- register sprites ----------
