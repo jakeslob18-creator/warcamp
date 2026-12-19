@@ -809,8 +809,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       }
       frogs.forEach((fr, i) => { // frogs sit on pads, croak, and hop to a neighbouring pad
         const L = fr.route.length, cyc = time / fr.period + fr.off, ci = Math.floor(cyc), ph = cyc - ci, hf = 0.12;
-        const at = (k) => { if (L < 2) return fr.route[0]; const m = k % (2 * L - 2); return fr.route[m < L ? m : 2 * L - 2 - m]; };
-        const A0 = wf.pads[at(ci)], A1 = wf.pads[at(ci + 1)], f = A1[0] >= A0[0] ? 1 : -1;
+        const at = (k) => { if (L < 2) return fr.route[0]; const P = 2 * L - 2, m = ((k % P) + P) % P; return fr.route[m < L ? m : P - m]; };
+        const A0 = wf.pads[at(ci)], A1 = wf.pads[at(ci + 1)] || A0; if (!A0) return; const f = A1[0] >= A0[0] ? 1 : -1;
         if (ph < 1 - hf || L < 2) drawFrog(ctx, A0[0], A0[1], f, -1, ((time + fr.croak) % 3.2) < 0.35);
         else { const h = (ph - (1 - hf)) / hf; drawFrog(ctx, A0[0] + (A1[0] - A0[0]) * h, A0[1] + (A1[1] - A0[1]) * h, f, h, false); }
       });

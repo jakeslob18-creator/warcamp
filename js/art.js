@@ -337,18 +337,21 @@ G.Art = (() => {
 
   // ---------- SPRITE SETS ----------
   // sprite(key, tier = 1): every frame carries { c, ax, ay, h, face: {x, y, r} }
-  const cache = {};
+  const cache = {}, REG = {};
+  // Unit family files register their own generators: G.Art.register(key, (pose, tier) => frame, { fly, shoot })
+  function register(key, fn, opts = {}) { REG[key] = { fn, opts }; for (const k in cache) if (k.startsWith(key + '|')) delete cache[k]; }
   function sprite(key, tier = 1) {
     tier = Math.max(1, Math.min(3, tier | 0 || 1));
     const ck = key + '|' + tier;
     if (cache[ck]) return cache[ck];
     const set = { tier };
-    const gen = (pose) => { pose.tier = tier; return key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose); };
+    const reg = REG[key];
+    const gen = (pose) => { pose.tier = tier; if (reg) return reg.fn(pose, tier); return key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose); };
     set.walk = [0, 1, 2, 3].map((w) => gen({ walk: w }));
     set.atk = [gen({ atk: 1 }), gen({ atk: 2 })];
     set.unarmed = [0, 1, 2, 3].map((w) => gen({ walk: w, unarmed: true }));
-    if (DRAGONS[key]) set.fly = [gen({ wing: 1, walk: 0 }), gen({ wing: 2, walk: 0 }), gen({ wing: 1, atk: 1 })];
-    if (SPEC[key] && SPEC[key].weapon === 'bow') set.shoot = gen({ shoot: true });
+    if (reg ? reg.opts.fly : DRAGONS[key]) set.fly = [gen({ wing: 1, walk: 0 }), gen({ wing: 2, walk: 0 }), gen({ wing: 1, atk: 1 })];
+    if (reg ? reg.opts.shoot : SPEC[key] && SPEC[key].weapon === 'bow') set.shoot = gen({ shoot: true });
     set.h = set.walk[0].h;
     set.face = set.walk[0].face;
     return (cache[ck] = set);
@@ -392,6 +395,7 @@ G.Art = (() => {
   function icon(kind, col) {
     const [c, g] = canvas(16, 16), P = pen(g);
     switch (kind) {
+      case 'wagon': P.r(2, 6, 12, 6, '#8a5a2a'); P.p([[2, 6], [8, 1], [14, 6]], '#d8c8a0'); P.e(4.5, 13, 2, 2, '#3a2a1a'); P.e(11.5, 13, 2, 2, '#3a2a1a'); P.r(6, 8, 4, 3, '#c0402a'); break;
       case 'coin': P.e(8, 8, 6, 6, '#f0c030'); P.e(8, 8, 3.5, 3.5, '#d89a18'); P.r(7, 5, 2, 6, '#fff0a0'); break;
       case 'gem': P.p([[8, 2], [14, 7], [8, 14], [2, 7]], col); P.p([[8, 2], [11, 7], [8, 9], [5, 7]], shade(col, 0.4)); break;
       case 'scroll': P.r(3, 4, 10, 8, '#e8d8a8'); P.e(3, 8, 1.6, 4.2, '#c8b080'); P.e(13, 8, 1.6, 4.2, '#c8b080'); P.r(5, 6, 6, 1, '#7a5a34'); P.r(5, 9, 5, 1, '#7a5a34'); break;
@@ -428,5 +432,5 @@ G.Art = (() => {
     return finish(c, { seed: 5, noise: 0.05 });
   }
 
-  return { sprite, tree, decor, icon, shade, hex, rng, finish, canvas, pen, SPEC };
+  return { sprite, register, REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC };
 })();

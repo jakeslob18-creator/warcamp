@@ -1,0 +1,78 @@
+// ===== WARCAMP — central balance overrides (v0.5) =====
+// Loaded after every unit family file. Each entry overwrites fields on G.UNITS[id], so the family files keep their
+// original numbers and every balance tweak lives in one place. Tuned from round-robin sims (see DESIGN.md).
+(() => {
+  const B = {
+    // --- commons ---
+    orc_axethrowers: { hp: 12, atk: 2.6 },
+    skeleton_archers: { hp: 6, atk: 2, armor: 0 },
+    elf_scouts: { hp: 8, atk: 2 },
+    wild_boars: { hp: 14 },
+    glade_sentinels: { hp: 14 },
+    orc_drummers: { count: 2, hp: 18 },
+    giant_rats: { count: 4, hp: 8, atk: 2.2 },
+    goblin_stabbers: { hp: 12, atk: 3.2 },
+    goblin_slingers: { hp: 7, atk: 2.5 },
+    zombies: { hp: 15, atk: 2.5, speed: 24 },
+    wolves: { hp: 11, atk: 3.4 },
+    imp: { hp: 7, atk: 2.4 },
+    hobbits: { hp: 13, atk: 2.5 },
+    farmhands: { hp: 12, atk: 2.5 },
+    giant_spiders: { hp: 13, atk: 2.6 },
+    orc_grunts: { hp: 26 },
+    // --- uncommons ---
+    hobgoblins: { hp: 19, armor: 20 },
+    elf_rangers: { atk: 3.6 },
+    goblin_shamans: { hp: 17 },
+    wraith: { hp: 25 },
+    dire_wolves: { hp: 22, atk: 6 },
+    clay_golem: { hp: 62, atk: 8 },
+    intellect_devourer: { hp: 18, atk: 6 },
+    hedge_witch: { hp: 30, atk: 6 },
+    hellhound: { hp: 19 },
+    worgs: { hp: 38 },
+    orc_berserker: { hp: 52, atk: 11 },
+    ogre: { hp: 56 },
+    // --- rares ---
+    earth_elemental: { hp: 115, armor: 30 },
+    ice_golem: { hp: 85, armor: 25 },
+    stone_golem: { hp: 100, armor: 35 },
+    goblin_stomper: { hp: 95 },
+    forest_troll: { hp: 110 },
+    pyromancer: { hp: 40, atk: 8 },
+    warlock: { hp: 48, atk: 11 },
+    elf_shadowblade: { hp: 45, atk: 13 },
+    elven_lifebinder: { hp: 65, atk: 9 },
+    goblin_chieftain: { hp: 85, atk: 12 },
+    worg_riders: { hp: 70, atk: 12 },
+    owlbear: { hp: 125, atk: 14 },
+    drake_rider: { hp: 95 },
+    fire_elemental: { hp: 95 },
+    // --- epics ---
+    beholder: { hp: 110, atk: 12 },
+    mind_flayer: { hp: 120, atk: 13 },
+    archmage: { hp: 85, atk: 13 },
+    vampire: { hp: 130 },
+    chain_devil: { hp: 200, atk: 17 },
+    cyclops: { hp: 300 },
+    steel_construct: { hp: 220, armor: 40 },
+    fire_giant: { hp: 215, atk: 20 },
+    war_elephant: { hp: 225 },
+    lava_golem: { hp: 220 },
+    // --- legendaries (dragons: weak wyrmlings, huge adults) ---
+    red_dragon: { tierMul: [0.55, 1.5, 2.95] }, white_dragon: { tierMul: [0.55, 1.5, 2.95] }, green_dragon: { tierMul: [0.55, 1.5, 2.95] },
+    blue_dragon: { tierMul: [0.55, 1.5, 2.95] }, black_dragon: { tierMul: [0.55, 1.5, 2.95] },
+    phoenix: { hp: 230, atk: 24 },
+    planetar: { atk: 30 },
+    goblin_king: { hp: 380, atk: 28, tierMul: [1, 1.7, 2.9] },
+    storm_giant: { tierMul: [1, 1.7, 2.9] },
+    necromancer: { hp: 340 },
+    // --- mythics (≈ a T3 legendary; adult dragons slightly stronger) ---
+    purple_wurm: { hp: 1550, atk: 105, armor: 50 },
+    solar: { atk: 68 },
+    balor: { hp: 1200 },
+    goblin_minion: { hp: 24, atk: 5, armor: 10 }, // the King's and Chieftain's summons
+  };
+  G.BALANCE = B;
+  for (const id in B) { const d = G.UNITS[id]; if (d) Object.assign(d, B[id]); }
+})();

@@ -1,6 +1,8 @@
 // ===== WARCAMP — game data =====
 // Stats scale: standard unit ~10 HP, adult dragon ~500 HP. Armor 0-90 = % damage reduction.
 window.G = window.G || {};
+G.ABILITIES = G.ABILITIES || {}; // id -> (api, unit, target, tier) => {}  (see CONTRACT.md)
+G.PASSIVES = G.PASSIVES || {};   // id -> { onStart, onTick, onHit, onKill, onDeath }
 
 G.RARITIES = [
   { id: 'common',    name: 'Common',    color: '#9aa0a6', weight: 45, price: 3 },
@@ -150,7 +152,8 @@ G.teamSizeForStage = (i) => 6 + i * 3; // starts at 6, +3 per stage
 
 // Tier scaling. Swarms (count >= 3) gain bodies; everyone gains stats.
 G.tierStats = (def, tier) => {
-  const m = [1, 1.6, 2.5][tier - 1];
+  tier = Math.max(1, Math.min(3, tier || 1));
+  const m = (def.tierMul && def.tierMul[tier - 1]) || [1, 1.6, 2.5][tier - 1];
   const swarm = def.count >= 3;
   return {
     count: def.count + (swarm ? (tier - 1) * 2 : 0),
@@ -159,6 +162,9 @@ G.tierStats = (def, tier) => {
     armor: Math.min(90, def.armor + (tier - 1) * 5),
   };
 };
+
+// Card / tooltip name for a tier (forms that change by tier: wyrmling → young → adult, spectator → gauth → beholder)
+G.unitName = (def, tier) => (def && def.tierNames && def.tierNames[(tier || 1) - 1]) || (def ? def.name : '?');
 
 // ===== CLASSES (sub-category of every unit) =====
 // tank = armor · brawler = extra health · ranger = damage grows with distance · marksman = attack speed
@@ -210,8 +216,20 @@ G.TRAITS = {
     levels: ['Dragon blood: attacks set targets burning; -50% fire damage taken.', 'Dragon blood: longer burns; -75% fire damage taken.'] },
   Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2], vals: [0.2, 0.4], icon: 'stone', color: '#b07a52',
     levels: ['Colossus: Giants +20% max HP.', 'Colossus: Giants +40% max HP and cannot be stunned.'] },
-  Beasts:     { name: 'Beasts', kind: 'species', thresholds: [1], vals: [0.25], icon: 'paw', color: '#a08060',
-    levels: ['Pack hunger: Beasts heal 25% of damage dealt.'] },
+  Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4], vals: [0.15, 0.3], icon: 'paw', color: '#a08060',
+    levels: ['Pack hunger: Beasts heal 15% of damage dealt.', 'Pack hunger: Beasts heal 30% of damage dealt.'] },
+  Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4], vals: [0.25, 0.45], icon: 'skull', color: '#9ab890',
+    levels: ['Undying: each Undead rises once at 25% HP when slain.', 'Undying: Undead rise once at 45% HP and hit 15% harder.'] },
+  Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3], vals: [1.5, 3], icon: 'flame', color: '#d8402a',
+    levels: ['Hellfire: Demon attacks set targets burning (1.5s).', 'Hellfire: longer burns (3s) and +20% damage to burning targets.'] },
+  Angels:     { name: 'Angels', kind: 'species', thresholds: [1, 2, 3], vals: [0.01, 0.02, 0.035], icon: 'heart', color: '#ffe9a0',
+    levels: ['Radiance: allies near an Angel regenerate 1% HP/s.', 'Radiance: allies near an Angel regenerate 2% HP/s.', 'Radiance: allies near an Angel regenerate 3.5% HP/s.'] },
+  Aberrations:{ name: 'Aberrations', kind: 'species', thresholds: [1, 2], vals: [12, 25], icon: 'question', color: '#c070ff',
+    levels: ['Mind rot: Aberration hits drain 12 mana from the target.', 'Mind rot: hits drain 25 mana; Aberrations +20% ability power.'] },
+  Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 4], vals: [0.15, 0.3], icon: 'shield', color: '#a8a8b8',
+    levels: ['Plated: Constructs take 15% less damage.', 'Plated: Constructs take 30% less damage and are immune to poison.'] },
+  Mythic:     { name: 'Mythic', kind: 'species', thresholds: [1], vals: [0.2], icon: 'crown', color: '#ff3d5e',
+    levels: ['Mythic might: unaligned Mythics +20% HP and damage.'] },
   // --- classes: simple stat bonuses ---
   tank:     { name: 'Tank', kind: 'class', thresholds: [2, 4], vals: [15, 30], icon: 'shield', color: '#6a9aff',
     levels: ['Tanks +15 armor.', 'Tanks +30 armor.'] },
@@ -225,9 +243,15 @@ G.TRAITS = {
     levels: ['Assassins 20% crit chance (×1.8).', 'Assassins 35% crit chance and backstabs hit ×4.'] },
   mage:     { name: 'Mage', kind: 'class', thresholds: [1, 2], vals: [0.25, 0.5], icon: 'scroll', color: '#3d8bff',
     levels: ['Mages: abilities +25% power, start with 30% mana.', 'Mages: abilities +50% power, start with 50% mana.'] },
+  summoner: { name: 'Summoner', kind: 'class', thresholds: [1, 2], vals: [0.3, 0.6], icon: 'scroll', color: '#8a6ad8',
+    levels: ['Summons +30% HP and damage.', 'Summons +60% HP and damage; summoners start with 30% mana.'] },
+  shapeshifter: { name: 'Shapeshifter', kind: 'class', thresholds: [1, 2], vals: [0.15, 0.3], icon: 'paw', color: '#c09060',
+    levels: ['Shapeshifters transform 15% earlier and heal 25% more when they do.', 'Shapeshifters transform 30% earlier and heal 50% more.'] },
+  support:  { name: 'Support', kind: 'class', thresholds: [1, 2], vals: [0.08, 0.15], icon: 'banner', color: '#7dff8a',
+    levels: ['Allies near a Support +8% attack speed.', 'Allies near a Support +15% attack speed and +5 armor.'] },
 };
 for (const k in G.TRAITS) G.TRAITS[k].id = k;
-G.CLASS_NAMES = { tank: 'Tank', brawler: 'Brawler', ranger: 'Ranger', marksman: 'Marksman', assassin: 'Assassin', mage: 'Mage' };
+G.CLASS_NAMES = { tank: 'Tank', brawler: 'Brawler', ranger: 'Ranger', marksman: 'Marksman', assassin: 'Assassin', mage: 'Mage', summoner: 'Summoner', shapeshifter: 'Shapeshifter', support: 'Support' };
 
 // cards: array of card objects (spells/unknown ids ignored). Returns traits with count > 0,
 // active first (highest level, then count), then inactive by count.

@@ -6,18 +6,19 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 1. **Free starter pack.** Pick 1 of 4 unit cards.
 2. **First skirmish** vs 2 goblins. It can't be lost.
 3. **Rewards:** $10 for the territory (fortress $15, boss $20, tame $6), +$1 per **unused team slot** (field a leaner army for more gold: high risk, high reward), plus interest of $1 per $10 held, capped at $5.
-4. **Shop** (Balatro layout): a rerollable card row on top, a relic bottom-left ($20), packs bottom-right ($5 creature / $5 magic). A reroll costs $2, then +1 per reroll, and the cost resets every shop.
+4. **Shop** (Balatro layout): a rerollable card row on top, a relic bottom-left ($20), packs bottom-right ($5 creature / $5 magic). A reroll costs $2, then +1 per reroll, and the cost resets every shop. Each pack has a 22% chance to be a **Jumbo** pack ($7, two extra choices).
 5. **Next Round:** choose a path on a left-to-right map. The nodes are battles, fortresses, treasure, wild tame battles, elite merchants, and the boss.
    - **Elite merchants** (shop nodes on the path) have 5 slots (3 cards + 2 items), no rerolls and no packs. Rare, epic, legendary and mythic odds are roughly tripled (0/10/42/27/18/3). Items: gemstones, relics, and the Muster Horn (+1 team size).
-6. Beat the boss to clear the stage. Team size goes up by 2, then you move to the next biome.
+6. Beat the boss to clear the stage. Team size goes up by 3, then you move to the next biome.
 
 ## Cards
 - There are only 3 stats: **ATK** (bottom-left), **ARMOR** (middle, 0–90 = % damage reduction), and **HP** (right).
-- Scale: a standard unit has about 10 HP and an adult dragon about 500. Dragons have high armor; cyclopes have low armor and huge HP.
+- Scale: a standard unit has about 10 HP and an adult dragon over 1,000. Dragons have high armor; cyclopes have low armor and huge HP.
 - Rarity sets shop odds, pack odds and power: Common 45%, Uncommon 25%, Rare 14%, Epic 9%, Legendary 6%, Mythic 1%.
 - Duplicates merge: 2 copies = Tier 2 and 3 copies = Tier 3. Swarms gain bodies (3 → 5 → 7) and every unit gains stats.
 - Mythics are unique and can never evolve.
 - Hand limits are 10 unit cards and 3 spells (+1 with the Bandolier relic).
+- Balance tweaks live in one place, `js/balance.js`, tuned from round-robin battle sims within each rarity.
 - Team size: each card costs team size by strength (a common = 1, the dragon = 6). The cap starts at 6 and gains +3 per stage.
 
 ## Combat (implemented)
@@ -47,19 +48,32 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 - **World 2, underground:** Hollow Caves → Rimeglass Grotto → Magma Veins
 - **World 3, Hell:** Avernus Wastes → River Styx → Throne of Ash (final demon lord, placeholder)
 
-## Races in the prototype
-- Goblins: Stabbers, Slingers, Sneaks
-- Humans: Farmers, Hobbits, Militia Archers, Footmen, Pyromancer, Sky Archmage
-- Orcs: Grunts, Berserker, Warchief
-- Elves: Scouts, Rangers, Shadowblade
-- Dragonkind: Kobolds, Young Drake, Elder Stormscale (legendary), Ashen Wyrm (mythic placeholder)
-- Giants: Forest Troll, Cyclops
-- Beasts: Dire Wolves
+## Species and units (v0.5)
+About 107 collectible units across 13 species, each with three tiers that change name, gear and look (e.g. orc T1 bare-chested, T2 studded leather and a better weapon, T3 metal plate and dual weapons).
+- **Goblins:** Stabbers, Slingers, Bombers, Sneaks, Hobgoblin Legion, Goblin Shaman (healer), Chieftain, Worg Riders, Goblin Stomper (steam mech, tank), Cannon Walker (steam mech, ranged), **Goblin King** (legendary; his summoned goblins scale each evolve).
+- **Orcs:** Grunts, Axe-Throwers, War-Drummers, Berserker, Warchief, Orc Shaman (healer).
+- **Humans:** Farmers, Hobbits, Militia Archers, Crossbowmen, Torchbearers, Footmen, Hedge Witch, Human Druid (turns into a bear), Cleric (healer), Pyromancer, Warlock, Sky Archmage, War Elephant (epic), **Colossus** (legendary statue), **Phoenix** (legendary; reborn at 75%, then 25%, then dies).
+- **Elves:** Scouts, Glade Sentinels, Rangers, Shadowblade, Spellweaver, Elf Druid (turns into a stag), Lifebinder (healer), **Ent** (legendary).
+- **Dragonkind:** Kobold Spearmen and Slingers, Dragonfolk, Drake Rider, Wyvern, Hydra (regrows two heads per head lost unless burned/acid), and the five chromatic dragons: **Red** (fire), **White** (frost), **Green** (poison), **Blue** (lightning), **Black** (acid). Each grows Wyrmling (horse-size, about epic strength) → Young (elephant-size) → Adult (huge, a little stronger than a mythic).
+- **Beasts:** Giant Rats, Wolves, Boars, Spiders, Dire Wolves, Worgs, Brown Bear, Owlbear, Minotaur, Werewolf (a battered villager who transforms at half HP and heals fully), Vampire (lifesteal), Yeti, Chimera, **Purple Wurm** (mythic; burrows and swallows small units). Ice Wolves appear as enemies in the cold.
+- **Giants:** Ogre, Forest Troll (regenerates), Hill Giant, Cyclops (rips boulders out of the ground and throws them), Frost, Fire and Storm Giants.
+- **Constructs:** Animated Armor, Clay, Stone, Ice, Steel and Lava Golems, and the four rare Elementals (fire, water, earth, air).
+- **Undead:** Zombies and the Plague Bearer (their kills rise as zombies), Skeleton Warriors and Archers, Wraith, Spectre, Skeleton Minotaur, Draugr, **Necromancer** (raises skeletons at T1, skeleton minotaurs at T2, a skeleton dragon at T3).
+- **Demons:** Imp (poison), Lemures, Quasits, Hellhounds, Hellhound Rider, Chain Devil (chain AOE), Cerberus, **Balor** (mythic; flies, lightning sword and fire whip).
+- **Aberrations:** Gibbering Mouther, Intellect Devourer, Spectator → Gauth → **Beholder** (eye rays and an anti-magic cone), **Mind Flayer** (mind blast, dominate, extract brain).
+- **Angels:** Deva (healer), Planetar (legendary), **Solar** (mythic).
+- Mythics are unique, about as strong as a T3 legendary, and cost 9 team size.
+
+## Status effects
+Burn (damage over time, spreads fire), Poison (stacks ×3, ignores armor), Frost (slows; 3 stacks freeze), Lightning (brief stun that chains), Acid (−15 armor). Dragons are immune to their own element, and other units use them too (imp poison, fire giant burn, and so on).
+
+## Healers and druids
+Clerics, shamans, the Lifebinder and the Deva heal the most wounded allies and cleanse statuses. Fielding any druid adds +25% to tame chance; druids shapeshift into a beast at low HP and recover 50% HP. Tamed beasts join one tier higher.
 
 ## Traits (TFT-style)
 Every unit has a species and a class. A trait counts distinct card types fielded.
-- Classes: Tank (armor), Brawler (max HP), Ranger (damage grows with distance), Marksman (attack speed), Assassin (crits; ×4 backstabs at 3), Mage (ability power + starting mana).
-- Species: Goblins (attack speed + frenzy), Orcs (bloodrage below 50% HP), Humans (armor, regen at 6), Elves (dodge), Dragonkind (burn on hit, fire resistance), Giants (HP, unstoppable at 2), Beasts (lifesteal).
+- Classes: Tank (armor), Brawler (max HP), Ranger (damage grows with distance), Marksman (attack speed), Assassin (crits; ×4 backstabs at 3), Mage (ability power + starting mana), Summoner, Shapeshifter, Support.
+- Species: Goblins (attack speed + frenzy), Orcs (bloodrage below 50% HP), Humans (armor, regen at 6), Elves (dodge), Dragonkind (burn on hit, fire resistance), Giants (HP, unstoppable at 2), Beasts (lifesteal), Undead (rise once when slain), Demons (hellfire burns), Angels (healing aura), Aberrations (mana drain), Constructs (damage reduction), Mythic (unaligned mythics +20%).
 - Exact thresholds and values live in `G.TRAITS` in data.js.
 
 ## Evolution
@@ -67,8 +81,8 @@ Each tier upgrade raises stats, changes the unit's look (Tier 2 gear, Tier 3 eli
 Before buying or taking a duplicate, or using a gem, the game previews current vs next tier side by side.
 
 ## Relics (permanent run upgrades)
-Haggler's Coin, Four-Leaf Clover, War Chest, War Banner, Whetstone, Bandolier, Trophy Rack, Overstuffed Packs, plus:
-War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic (1.5% HP/s regen), Quartermaster (packs $4), Tamer's Whistle (75% tame chance), Treasure Map (more gold from caches), Guild Charter (elite merchants +1 card), Loaded Dice (rerolls capped at $3).
+Haggler's Coin (rerolls start at $0), Four-Leaf Clover, War Chest, War Banner, Whetstone, Bandolier, Trophy Rack, Overstuffed Packs, plus:
+War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic (1.5% HP/s regen), Quartermaster (25% off everything in shops), Merchant's Wagon (a third booster pack in every shop), Tamer's Whistle (75% tame chance), Treasure Map (more gold from caches), Guild Charter (elite merchants +1 card), Loaded Dice (rerolls capped at $3).
 
 ## Controls
 - Mouse wheel or two-finger pinch zooms the battlefield; drag empty ground to pan. The − / + / 1× buttons are in the top-right.
@@ -76,8 +90,7 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Bottom-right toggles: fullscreen, music, sound effects.
 
 ## Next up / ideas
-- Race synergies (TFT traits), e.g. 3 Goblins = +attack speed
-- More statuses (poison, ice), more spells and relics, and more events
+- More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
 - Hand-drawn pixel art to replace the procedural sprites; music
 - Balance pass on enemy budgets and prices

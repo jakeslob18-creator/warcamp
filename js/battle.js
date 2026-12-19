@@ -6,11 +6,18 @@ G.Battle = function (cfg) {
   // player relics that act in combat (team 0 only)
   const REL = new Set(cfg.relics || (G.Run && G.Run.s && G.Run.s.relics) || []);
   const B = { T, units: [], proj: [], parts: [], decals: [], items: [], texts: [], bolts: [], rings: [],
-    time: 0, over: false, winner: -1, endT: 0, shake: 0, started: false, traits: [[], []] };
+    beams: [], rises: [], time: 0, over: false, winner: -1, endT: 0, shake: 0, started: false, traits: [[], []], tv: [{}, {}], tlv: [{}, {}] };
   const FX = G.FX(B, R); B.FX = FX;
   T.onSpawn = (k, x, y) => (k === 'smoke' ? FX.smoke(x, y) : FX.splinters(x, y));
   const X0 = Math.max(6, (T.campX || 0) + 4), X1 = T.wallX ? T.wallX - 6 : 634, Y0 = 26, Y1 = 266;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const warned = {}, warnOnce = (k, e) => { if (!warned[k]) { warned[k] = 1; try { console.warn('[warcamp]', k, (e && e.message) || e || ''); } catch (_) {} } };
+  const MAXU = 140; // unit cap (summons, risen zombies)
+  function safeSprite(key, tier) {
+    try { const sp = A.sprite(key, tier); if (sp && sp.walk && sp.walk[0] && sp.walk[0].c) return sp; } catch (e) { warnOnce('sprite:' + key, e); }
+    return A.sprite('footman', tier);
+  }
+  const tierVal = (v, tier) => (Array.isArray(v) ? (v[tier - 1] != null ? v[tier - 1] : v[v.length - 1]) : v);
   const clampU = (u) => { u.x = Math.max(X0, Math.min(X1, u.x)); u.y = Math.max(Y0 + (u.big ? 62 : u.spr.h > 40 ? 30 : 0), Math.min(Y1, u.y)); };
   // foot length (px) + print shape per sprite
   const FOOT = { goblin: [2, 'bare'], goblin_sling: [2, 'bare'], goblin_sneak: [2, 'bare'], farmer: [2, 'boot'], hobbit: [2, 'bare'], archer: [2, 'boot'],
@@ -20,23 +27,29 @@ G.Battle = function (cfg) {
 
   // ---------- units ----------
   function makeUnit(card, team, x, y) {
-    const def = G.UNITS[card.id], tier = card.tier || 1, st = G.tierStats(def, tier), spr = A.sprite(def.sprite, tier);
-    const big = def.sprite === 'dragon' || def.sprite === 'wyrm';
-    const K = G.SCALE, rad = (big ? 26 * (def.sprite === 'wyrm' ? 1.2 : 1) : def.sprite === 'cyclops' ? 13 : def.sprite === 'troll' ? 9 : def.sprite === 'drake' ? 12 : def.sprite === 'wolf' ? 6 : Math.max(3, spr.h / K * 0.28)) * K;
+    const def = G.UNITS[card.id], tier = Math.max(1, Math.min(3, card.tier || 1)), st = G.tierStats(def, tier), spr = safeSprite(def.sprite, tier);
+    const big = !!def.big || def.sprite === 'dragon' || def.sprite === 'wyrm';
+    const K = G.SCALE;
+    let rad = def.rad != null ? tierVal(def.rad, tier) : null;
+    if (rad == null) rad = (big ? 26 * (def.sprite === 'wyrm' ? 1.2 : 1) : def.sprite === 'cyclops' ? 13 : def.sprite === 'troll' ? 9 : def.sprite === 'drake' ? 12 : def.sprite === 'wolf' ? 6 : Math.max(3, spr.h / K * 0.28)) * K;
     const tut = cfg.tutorial && team === 1;
+    const hover = def.hover != null ? !!def.hover : def.sprite === 'archmage';
+    const hp = tut ? 3 : st.hp * (card.boss ? 1.25 : 1), atk = tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss ? 1.15 : 1);
+    const armorAdd = team === 0 && REL.has('ironskin') ? 6 : 0;
+    const fs = def.foot || FOOT[def.sprite] || [Math.max(2, Math.min(9, Math.round(rad / 3))), big ? 'claw' : 'boot'];
     return {
       def, card, team, x, y, z: 0, vx: 0, vy: 0, vz: 0, mvx: 0, mvy: 0,
       tier: def.rarity === 'mythic' ? 3 : tier, // mythics fight with their strongest ability
-      hp: tut ? 3 : st.hp * (card.boss ? 1.25 : 1), maxhp: tut ? 3 : st.hp * (card.boss ? 1.25 : 1),
-      atk: tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss ? 1.15 : 1), armor: Math.min(90, st.armor + (team === 0 && REL.has('ironskin') ? 6 : 0)),
+      hp, maxhp: hp, atk, armor: Math.min(90, st.armor + armorAdd), armorAdd, hpMul: st.hp ? hp / st.hp : 1, atkMul0: st.atk ? atk / st.atk : 1,
       range: def.range * K, speed: def.speed * K * (0.9 + R() * 0.2), aspd: def.aspd, atkT: 0.3 + R() * def.aspd,
-      mana: 0, manaMax: def.ability ? def.ability.mana : 0, face: team ? -1 : 1, spr, rad, big,
-      hover: def.sprite === 'archmage', alt: def.sprite === 'archmage' ? 24 : 0, poiseD: 0, grounded: 0, stun: 0,
-      unarmed: false, invis: def.rogue ? 7 : 0, wounds: [], burn: 0, buffs: [], anim: R() * 4, swing: 0, flash: 0,
+      mana: 0, manaMax: def.ability ? def.ability.mana : 0, face: team ? -1 : 1, spr, rad, big, foot: fs,
+      hover, alt: hover ? 24 : 0, poiseD: 0, grounded: 0, stun: 0,
+      unarmed: false, invis: def.rogue ? 7 : 0, wounds: [], burn: 0, burnDps: 0, buffs: [], anim: R() * 4, swing: 0, flash: 0,
       alive: true, tgt: null, retarget: 0, shotMul: 1, leapMul: 0, channel: null, pend: null, moving: false, heavy: !!def.heavy || big,
       stride: R() * 4, footSide: 1, after: 0, pounceChain: 0,
+      status: {}, resist: def.resist || {}, revives: def.revive ? def.revive.slice() : null, gone: null, burrowCd: 2 + R() * 2,
       // trait-driven stats (filled by applyTraits)
-      aspdMul: 1, ap: 1, critC: 0, backMul: 3, backBonus: 0, dodge: 0, fireRes: 0, burnHit: 0, ls: 0, bloodrage: 0, regen: 0, stunImm: false, rangerK: 0, gobFrenzy: false,
+      aspdMul: 1, ap: 1, critC: 0, backMul: 3, backBonus: 0, dodge: 0, fireRes: 0, burnHit: 0, ls: def.lifesteal || 0, bloodrage: 0, regen: def.regen || 0, stunImm: false, rangerK: 0, gobFrenzy: false,
     };
   }
   function spawnCard(c, team) {
@@ -52,39 +65,97 @@ G.Battle = function (cfg) {
   cfg.enemies.forEach((c) => spawnCard(c, 1));
 
   // ---------- traits (both teams) ----------
+  function traitUnit(u) {
+    const v = B.tv[u.team] || {}, lv = B.tlv[u.team] || {}, r = u.def.race, c = u.def.cls;
+    if (r === 'Goblins' && v.Goblins) { u.aspdMul *= 1 + v.Goblins; u.gobFrenzy = lv.Goblins >= 2; }
+    if (r === 'Orcs' && v.Orcs) u.bloodrage = v.Orcs;
+    if (r === 'Humans' && v.Humans) { u.armor = Math.min(90, u.armor + v.Humans); if (lv.Humans >= 3) u.regen = Math.max(u.regen, 0.01); }
+    if (r === 'Elves' && v.Elves) u.dodge = v.Elves;
+    if (r === 'Dragonkind' && v.Dragonkind) { u.fireRes = v.Dragonkind; u.burnHit = lv.Dragonkind >= 2 ? 3 : 1.5; }
+    if (r === 'Giants' && v.Giants) { u.maxhp *= 1 + v.Giants; u.hp = u.maxhp; u.stunImm = lv.Giants >= 2; }
+    if (r === 'Beasts' && v.Beasts) u.ls += v.Beasts;
+    if (r === 'Undead' && v.Undead) { u.undeadRise = v.Undead; if (lv.Undead >= 2) u.atk *= 1.15; }
+    if (r === 'Demons' && v.Demons) { u.burnHit = Math.max(u.burnHit, v.Demons); if (lv.Demons >= 2) u.vsBurn = 0.2; }
+    if (r === 'Angels' && v.Angels) u.angelAura = v.Angels;
+    if (r === 'Aberrations' && v.Aberrations) { u.manaDrain = v.Aberrations; if (lv.Aberrations >= 2) u.apMul2 = 1.2; }
+    if (r === 'Constructs' && v.Constructs) { u.dmgRed = v.Constructs; if (lv.Constructs >= 2) u.poisonImm = true; }
+    if (r === 'Mythic' && v.Mythic) { u.maxhp *= 1 + v.Mythic; u.hp = u.maxhp; u.atk *= 1 + v.Mythic; }
+    if (c === 'tank' && v.tank) u.armor = Math.min(90, u.armor + v.tank);
+    if (c === 'brawler' && v.brawler) { u.maxhp *= 1 + v.brawler; u.hp = u.maxhp; }
+    if (c === 'ranger' && v.ranger) u.rangerK = v.ranger;
+    if (c === 'marksman' && v.marksman) u.aspdMul *= 1 + v.marksman;
+    if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul = 4; }
+    if (c === 'mage' && v.mage) { u.ap = 1 + v.mage; u.mana = u.manaMax * (lv.mage >= 2 ? 0.5 : 0.3); }
+    if (c === 'summoner' && lv.summoner >= 2) u.mana = Math.max(u.mana, u.manaMax * 0.3);
+    if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; u.shiftHeal = lv.shapeshifter >= 2 ? 0.5 : 0.25; }
+    if (c === 'support' && v.support) { u.supportAura = v.support; u.supportArmor = lv.support >= 2 ? 5 : 0; }
+    if (u.apMul2) u.ap *= u.apMul2;
+    u.hpMul = u.maxhp / Math.max(1, G.tierStats(u.def, u.card.tier || 1).hp);
+  }
   function applyTraits(team, list) {
     const v = {}, lv = {};
     for (const t of list) if (t.level) { v[t.id] = t.val; lv[t.id] = t.level; }
-    for (const u of B.units) {
-      if (u.team !== team) continue;
-      const r = u.def.race, c = u.def.cls;
-      if (r === 'Goblins' && v.Goblins) { u.aspdMul *= 1 + v.Goblins; u.gobFrenzy = lv.Goblins >= 2; }
-      if (r === 'Orcs' && v.Orcs) u.bloodrage = v.Orcs;
-      if (r === 'Humans' && v.Humans) { u.armor = Math.min(90, u.armor + v.Humans); if (lv.Humans >= 3) u.regen = 0.01; }
-      if (r === 'Elves' && v.Elves) u.dodge = v.Elves;
-      if (r === 'Dragonkind' && v.Dragonkind) { u.fireRes = v.Dragonkind; u.burnHit = lv.Dragonkind >= 2 ? 3 : 1.5; }
-      if (r === 'Giants' && v.Giants) { u.maxhp *= 1 + v.Giants; u.hp = u.maxhp; u.stunImm = lv.Giants >= 2; }
-      if (r === 'Beasts' && v.Beasts) u.ls = v.Beasts;
-      if (c === 'tank' && v.tank) u.armor = Math.min(90, u.armor + v.tank);
-      if (c === 'brawler' && v.brawler) { u.maxhp *= 1 + v.brawler; u.hp = u.maxhp; }
-      if (c === 'ranger' && v.ranger) u.rangerK = v.ranger;
-      if (c === 'marksman' && v.marksman) u.aspdMul *= 1 + v.marksman;
-      if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul = 4; }
-      if (c === 'mage' && v.mage) { u.ap = 1 + v.mage; u.mana = u.manaMax * (lv.mage >= 2 ? 0.5 : 0.3); }
-    }
+    B.tv[team] = v; B.tlv[team] = lv;
+    for (const u of B.units) if (u.team === team) traitUnit(u);
   }
   if (G.activeTraits) {
     B.traits = [G.activeTraits(cfg.allies.map((c) => c.card)), cfg.tutorial ? [] : G.activeTraits(cfg.enemies.map((c) => c.card))];
     applyTraits(0, B.traits[0]); applyTraits(1, B.traits[1]);
   }
 
-  const enemiesOf = (u) => B.units.filter((v) => v.alive && v.team !== u.team);
-  const alliesOf = (u) => B.units.filter((v) => v.alive && v.team === u.team);
+  const enemiesOf = (u) => B.units.filter((v) => v.alive && !v.gone && v.team !== u.team);
+  const alliesOf = (u) => B.units.filter((v) => v.alive && !v.gone && v.team === u.team);
   const flying = (u) => u.alt > 6 || u.z > 10;
   const buff = (u, k) => u.buffs.reduce((m, b) => (b.k === k ? (k === 'armor' ? m + b.v : m * b.v) : m), k === 'armor' ? 0 : 1);
   const buffSum = (u, k) => u.buffs.reduce((m, b) => (b.k === k ? m + b.v : m), 0);
   const stunU = (v, s) => { if (!v.stunImm) v.stun = Math.max(v.stun, s); };
   const label = (u, s) => FX.text(u.x, u.y - u.alt - u.z - u.spr.h - 10, s, '#9ad0ff', 0.9);
+  function runPassive(u, hook, a, b) {
+    if (!u || !u.def || !u.def.passive) return;
+    const P = G.PASSIVES[u.def.passive]; if (!P || !P[hook]) return;
+    try { return P[hook](B.api, u, a, b); } catch (e) { warnOnce('passive:' + u.def.passive + '.' + hook, e); }
+  }
+
+  // ---------- status effects: burn, poison, frost/freeze, lightning, acid ----------
+  const normType = (t) => (t === 'fire' ? 'burn' : t === 'shock' ? 'lightning' : t === 'ice' || t === 'freeze' || t === 'cold' ? 'frost' : t);
+  function resistOf(u, type) {
+    if (!type || !u) return 0;
+    const ty = type === 'burn' ? 'fire' : type === 'ice' || type === 'freeze' ? 'frost' : type === 'shock' ? 'lightning' : type;
+    let r = (u.resist && u.resist[ty]) || 0;
+    if (ty === 'fire' && u.fireRes) r = Math.max(r, u.fireRes);
+    if (ty === 'poison' && u.poisonImm) r = 1;
+    return Math.max(0, Math.min(1, r));
+  }
+  function clearStatus(u) { u.status = {}; u.burn = 0; u.burnDps = 0; }
+  function applyStatus(u, type, dur, power, src) {
+    if (!u || !u.alive || u.gone) return;
+    type = normType(type);
+    const r = resistOf(u, type); if (r >= 1) return;
+    dur = (dur || 2) * (1 - r * 0.5); power = (power || 0) * (1 - r);
+    const st = u.status;
+    if (type === 'burn') { u.burn = Math.max(u.burn, dur); if (power) u.burnDps = Math.max(u.burnDps || 0, power); }
+    else if (type === 'poison') { const p = st.poison || (st.poison = { t: 0, dps: 0, n: 0 }); p.t = Math.max(p.t, dur); p.dps = Math.max(p.dps, power || 1); p.n = Math.min(3, p.n + 1); p.src = src || p.src; }
+    else if (type === 'frost') {
+      const f = st.frost || (st.frost = { t: 0, stacks: [] }); f.t = Math.max(f.t, dur); f.stacks = f.stacks.filter((x) => B.time - x < 3); f.stacks.push(B.time);
+      if (f.stacks.length >= 3 && !(st.frozen > 0)) { f.stacks = []; st.frozen = u.stunImm ? 0.6 : 1.5; u.stun = Math.max(u.stun, st.frozen); FX.text(u.x, u.y - u.spr.h - 12, 'FROZEN', '#9ae4ff', 1.1); S.play('clank'); }
+    } else if (type === 'lightning') {
+      stunU(u, 0.4); st.shock = 0.4;
+      if (power > 0) {
+        const nb = B.units.filter((v) => v.alive && !v.gone && v !== u && v.team === u.team && dist(v, u) < 55).sort((a, b) => dist(a, u) - dist(b, u))[0];
+        if (nb) { FX.bolt(u.x, u.y - u.alt - u.spr.h * 0.5, nb.x, nb.y - nb.alt - nb.spr.h * 0.5, '#9ad0ff'); damage(src && src.alive ? src : null, nb, power * 0.5, { type: 'lightning', noStatus: true }); stunU(nb, 0.2); }
+      }
+    } else if (type === 'acid') { const a = st.acid || (st.acid = { t: 0, dps: 0 }); a.t = Math.max(a.t, dur); a.dps = Math.max(a.dps, power || 1); a.src = src || a.src; }
+  }
+  // default status from a damage type (basic attacks with dmgType, typed projectiles / explosions): [duration, power as fraction of attack]
+  const DEF_ST = { burn: [2, 0.15], poison: [3, 0.25], frost: [2, 0], lightning: [0.4, 0.3], acid: [3, 0.2] };
+  function hitStatus(src, t, type, dmg) { const ty = normType(type), d = DEF_ST[ty]; if (!d || !t || !t.alive) return; applyStatus(t, ty, d[0], (src && src.atk ? src.atk : dmg || 4) * d[1], src); }
+  function onBasicHit(u, t, eff) {
+    if (!u || !t || !t.alive) return;
+    const d = u.def;
+    if (d.dmgType) hitStatus(u, t, d.dmgType);
+    if (d.onHit && R() < (d.onHit.chance == null ? 1 : d.onHit.chance)) applyStatus(t, d.onHit.status, d.onHit.dur, d.onHit.power != null ? d.onHit.power : u.atk * 0.2, u);
+    runPassive(u, 'onHit', t, eff || 0);
+  }
   // enemies near the segment a→b (extended by ext px)
   function onLine(u, ax, ay, bx, by, ext, w) {
     const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
@@ -94,39 +165,70 @@ G.Battle = function (cfg) {
   // ---------- damage ----------
   function healQ(u, amt) { if (u.alive && amt > 0) u.hp = Math.min(u.maxhp, u.hp + amt); }
   function damage(src, t, amt, o = {}) {
-    if (!t.alive) return 0;
-    if (t.dodge && src && !o.fire && !o.explode && R() < t.dodge) { FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
-    const arm = Math.min(90, t.armor + buff(t, 'armor')) * (o.pierce ? 0.5 : 1);
+    if (!t || !t.alive || t.gone) return 0;
+    if (t.dodge && src && !o.fire && !o.explode && !o.type && R() < t.dodge) { FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
+    const type = o.type ? normType(o.type) : o.fire ? 'burn' : null;
+    const arm = Math.max(0, Math.min(90, t.armor + buff(t, 'armor') - (t.status.acid ? 15 : 0))) * (o.pierce ? 0.5 : 1);
     let eff = amt * (src ? buff(src, 'atk') : 1) * (1 - arm / 100);
     if (src && src.bloodrage && src.hp < src.maxhp * 0.5) eff *= 1 + src.bloodrage;
     if (src && src.team === 0 && REL.has('warhorn') && B.time < 8) eff *= 1.25;
+    if (src && src.vsBurn && t.burn > 0) eff *= 1 + src.vsBurn;
     if (o.crit) eff *= o.crit;
-    if (o.fire && t.fireRes) eff *= 1 - t.fireRes;
+    if (type) eff *= 1 - resistOf(t, type);
+    if (t.dmgRed) eff *= 1 - t.dmgRed;
+    if (eff <= 0) return 0;
     t.hp -= eff; t.flash = 0.12;
     if (t.manaMax && !t.channel) t.mana = Math.min(t.manaMax, t.mana + (eff / t.maxhp) * 40);
     const z = t.alt + t.z + t.spr.h * 0.5, frac = eff / t.maxhp;
-    if (eff >= 0.3) FX.text(t.x, t.y - z - 6, Math.max(1, Math.round(eff)).toString(), o.crit ? '#ffd23a' : o.fire ? '#ff8a2a' : '#fff', o.crit ? 1.6 : 1);
+    const tcol = o.crit ? '#ffd23a' : type === 'burn' ? '#ff8a2a' : type === 'poison' ? '#8aff6a' : type === 'frost' ? '#9ae4ff' : type === 'lightning' ? '#cfe4ff' : type === 'acid' ? '#d8ff4a' : '#fff';
+    if (eff >= 0.3) FX.text(t.x, t.y - z - 6, Math.max(1, Math.round(eff)).toString(), tcol, o.crit ? 1.6 : 1);
     if (!o.fire || R() < 0.2) FX.blood(t.x, t.y, z, Math.min(14, 2 + frac * 30), src ? Math.sign(t.x - src.x) || 1 : 0, t);
     if (frac > 0.07 && t.wounds.length < 7) t.wounds.push({ fx: 0.25 + R() * 0.5, fy: 0.2 + R() * 0.6, big: frac > 0.25 });
     if (o.knock && t.rad < 10 && !flying(t) && !t.stunImm) { const dx = Math.sign(t.x - (src ? src.x : t.x - 1)) || 1; t.vx += dx * o.knock; t.vz = Math.max(t.vz, o.knock * 0.8); t.z = Math.max(t.z, 0.5); }
     if (o.poise && t.def.poise && t.alt > 6) { t.poiseD += o.poise; if (t.poiseD >= t.def.poise) knockDown(t); }
     if (src && src.alive) {
       const ls = src.ls + buffSum(src, 'ls'); if (ls) healQ(src, eff * ls);
-      if (src.burnHit && !o.fire && t.alive) t.burn = Math.max(t.burn, src.burnHit);
+      if (src.burnHit && !o.fire && t.alive) applyStatus(t, 'burn', src.burnHit, 0, src);
+      if (src.manaDrain && t.manaMax) t.mana = Math.max(0, t.mana - src.manaDrain);
     }
+    runPassive(t, 'onDamaged', src, eff);
     if (t.bloodrage && !t.raged && t.hp > 0 && t.hp < t.maxhp * 0.5) { t.raged = true; FX.text(t.x, t.y - t.spr.h - 14, 'BLOODRAGE', '#ff4a3a', 1.1); }
+    if (t.alive && t.def.transform && !t.transformed) {
+      const tr = t.def.transform, at = (tr.at != null ? tr.at : 0.5) + (t.shiftEarly || 0);
+      if (t.hp <= t.maxhp * at) { doTransform(t, tr.into, { heal: (tr.heal != null ? tr.heal : 1) + (t.shiftHeal || 0) }); return eff; }
+    }
     if (t.hp <= 0) kill(t, src, eff, o);
-    else S.play(o.fire ? 'sizzle' : t.armor > 30 ? 'clank' : 'hit');
+    else S.play(type === 'burn' ? 'sizzle' : t.armor > 30 ? 'clank' : 'hit');
     return eff;
   }
   function kill(t, src, eff, o) {
+    o = o || {};
+    if (!t.swallowed) {
+      if (runPassive(t, 'onDeath', src)) { if (t.hp <= 0) t.hp = 1; return; }
+      if (t.revives && t.revives.length) { // Phoenix-style rebirth
+        const f = t.revives.shift(); clearStatus(t); t.hp = t.maxhp * f; t.stun = 0;
+        FX.explosion(t.x, t.y, 18); FX.ring(t.x, t.y, 32, '#ffb040'); FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'REBORN', '#ffd060', 1.4); T.ignite(t.x, t.y, 12, 0.6); S.play('roar');
+        return;
+      }
+      if (t.def.transform && !t.transformed) { doTransform(t, t.def.transform.into, { heal: (t.def.transform.heal != null ? t.def.transform.heal : 1) + (t.shiftHeal || 0) }); return; }
+      if (t.undeadRise && !t.risen) { // Undead trait: rise once
+        t.risen = true; clearStatus(t); t.hp = t.maxhp * t.undeadRise; t.stun = Math.max(t.stun, 0.8);
+        FX.smoke(t.x, t.y - 4); FX.dust(t.x, t.y, 8); FX.text(t.x, t.y - t.spr.h - 12, 'RISES', '#b8d8a0', 1.1);
+        return;
+      }
+    }
     t.alive = false; t.hp = 0;
-    const overkill = eff / t.maxhp;
-    if (overkill >= 0.9 || o.explode) { FX.gibs(t, 1 + Math.min(2.5, overkill)); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); }
+    if (t.swallowed) { const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
+    const infects = !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
+    if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill)); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); }
     else { FX.corpse(t); FX.blood(t.x, t.y, 4, 10, 0, t); S.play('die'); }
     if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); }
     if (src && src.alive && src.manaMax) src.mana = Math.min(src.manaMax, src.mana + 8);
     for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { v.buffs.push({ k: 'aspd', v: 1.5, t: 3 }); if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }
+    // plague: victims of infected units rise as weakened zombies on the infector's team
+    if (infects && !gib && !['Constructs', 'Undead', 'Angels'].includes(t.def.race))
+      B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: src.team, uid: (src.card && src.card.uid) || 'z' });
+    runPassive(src, 'onKill', t);
   }
   function heal(u, amt) { if (!u.alive) return; u.hp = Math.min(u.maxhp, u.hp + amt); if (u.hp > u.maxhp * 0.5) u.wounds.length = Math.min(u.wounds.length, 2); FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 6); }
   function knockDown(t) {
@@ -134,15 +236,80 @@ G.Battle = function (cfg) {
     FX.text(t.x, t.y - t.z - t.spr.h - 6, 'GROUNDED!', '#ffd23a', 1.4); S.play('thud');
   }
 
+  function doTransform(u, id, o = {}) {
+    const d2 = G.UNITS[id]; if (!d2 || !u.alive) { if (!d2) warnOnce('transform:' + id); return false; }
+    const tier = u.card.tier || 1, st = G.tierStats(d2, tier);
+    u.transformed = true; u.def = d2; u.spr = safeSprite(d2.sprite, tier);
+    u.maxhp = st.hp * (u.hpMul || 1); u.atk = st.atk * (u.atkMul0 || 1); u.armor = Math.min(90, st.armor + (u.armorAdd || 0));
+    u.range = d2.range * G.SCALE; u.speed = d2.speed * G.SCALE; u.aspd = d2.aspd;
+    u.manaMax = d2.ability ? d2.ability.mana : 0; u.mana = Math.min(u.mana, u.manaMax);
+    u.rad = d2.rad != null ? tierVal(d2.rad, tier) : Math.max(u.rad, Math.max(3, u.spr.h * 0.28));
+    u.big = !!d2.big || u.big; u.heavy = !!d2.heavy || u.big; u.resist = d2.resist || u.resist;
+    u.ls = Math.max(u.ls, d2.lifesteal || 0); u.regen = Math.max(u.regen, d2.regen || 0);
+    if (d2.foot) u.foot = d2.foot; if (d2.hover != null) { u.hover = !!d2.hover; }
+    if (d2.revive) u.revives = d2.revive.slice();
+    u.hp = Math.min(u.maxhp, Math.max(0, u.hp) + (o.heal || 0) * u.maxhp); if (u.hp <= 0) u.hp = 1;
+    clearStatus(u); u.stun = 0; u.channel = null; u.pend = null; u.wounds.length = 0;
+    FX.smoke(u.x, u.y - 6); FX.smoke(u.x + 4, u.y - 10); FX.dust(u.x, u.y, 14); FX.ring(u.x, u.y, 26, '#ffd060');
+    FX.text(u.x, u.y - u.spr.h - 12, G.unitName(d2, tier).toUpperCase(), '#ffd060', 1.1); S.play('roar');
+    runPassive(u, 'onStart');
+    return true;
+  }
+  const aliveCount = () => { let n = 0; for (const v of B.units) if (v.alive) n++; return n; };
+  function summon(owner, id, tier, x, y, o = {}) {
+    if (!G.UNITS[id]) { warnOnce('summon:' + id); return null; }
+    if (aliveCount() >= MAXU) return null;
+    const team = owner ? owner.team : (o.team != null ? o.team : 1);
+    const u = makeUnit({ id, tier: tier || 1, uid: ((owner && owner.card && owner.card.uid) || 'sum') + '~' }, team, x, y);
+    u.summoned = true; u.owner = owner || null; if (o.life) u.life = o.life;
+    traitUnit(u);
+    const sm = (B.tv[team] && B.tv[team].summoner) || 0, sc = (o.scale || 1) * (1 + sm);
+    if (sc !== 1) { u.maxhp *= sc; u.hp = u.maxhp; u.atk *= sc; }
+    u.face = owner ? owner.face : u.face;
+    clampU(u); B.units.push(u);
+    FX.dust(u.x, u.y, 8); FX.ring(u.x, u.y, 14, team ? '#ff8a6a' : '#8ab0ff');
+    runPassive(u, 'onStart');
+    return u;
+  }
+  function charm(t, dur, src) {
+    if (!t || !t.alive || t.gone || !src || t.team === src.team) return;
+    const d = (dur || 4) * (t.big ? 0.5 : 1);
+    t.charm = { t: d, team: t.charm ? t.charm.team : t.team }; t.team = src.team; t.tgt = null; t.retarget = 0; t.pend = null;
+    FX.text(t.x, t.y - t.spr.h - 12, 'CHARMED', '#ff8aff', 1.1); FX.ring(t.x, t.y, 14, '#ff8aff');
+  }
+  function swallow(u, t) {
+    if (!t || !t.alive || t.gone || !u || !u.alive) return false;
+    if (t.big || t.rad > 7.5) { damage(u, t, u.atk * u.ap * 2.5, { knock: 40 }); return false; }
+    t.gone = 'swallowed'; t.swallowed = { by: u, t: 0 }; t.tgt = null; t.channel = null; t.pend = null; t.charm = null;
+    u.belly = (u.belly || 0) + 1;
+    FX.blood(t.x, t.y, 6, 12, 0, t); FX.text(t.x, t.y - 14, 'GULP!', '#ff8a8a', 1.3); S.play('splat');
+    return true;
+  }
+  function burrow(u, x, y) {
+    if (!u || !u.alive || u.gone) return;
+    u.gone = 'burrow'; u.burrowTo = { x: Math.max(X0, Math.min(X1, x)), y: Math.max(Y0, Math.min(Y1, y)) }; u.channel = null; u.pend = null; u.alt = 0;
+    FX.dust(u.x, u.y, 16); T.crater(u.x, u.y, Math.max(6, u.rad * 0.6)); S.play('thud');
+  }
+  function erupt(u) {
+    u.gone = null; u.burrowCd = 7; B.shake = Math.max(B.shake, u.big ? 9 : 4);
+    T.crater(u.x, u.y, Math.max(8, u.rad * 0.9)); FX.dust(u.x, u.y, 30); FX.ring(u.x, u.y, u.rad + 30, '#b89060'); S.play('boom');
+    for (const v of enemiesOf(u)) if (!flying(v) && dist(u, v) < u.rad + 30) {
+      damage(u, v, u.atk * u.ap * 1.5, {});
+      if (v.alive && !v.big && !v.stunImm) { v.vz = 140; v.z = 1; v.vx = (v.x - u.x) * 1.5; v.vy = (v.y - u.y) * 1; stunU(v, 0.6); }
+    }
+  }
+
   // ---------- projectiles ----------
   function shoot(u, t, o) {
+    o = o || {};
+    if (!t || !t.spr) { if (!o.aim && t) o.aim = { x: t.x, y: t.y }; if (!o.aim) return; t = { x: o.aim.x, y: o.aim.y, mvx: 0, mvy: 0, alt: 0, z: 0, spr: { h: 0 }, rad: 4, alive: false }; }
     const sx = u.x + u.face * 4, sy = u.y, sz = u.alt + u.z + u.spr.h * 0.6;
     const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = Math.max(0.12, d / sp);
     const tx = o.aim ? o.aim.x : t.x + t.mvx * fl, ty = o.aim ? o.aim.y : t.y + t.mvy * fl;
     const tz = o.aim ? 0 : t.alt + t.z + t.spr.h * 0.5;
     if (u.rangerK && o.dmg && !o.aoe) o.dmg *= 1 + u.rangerK * Math.min(1, d / Math.max(1, u.range));
     B.proj.push(Object.assign({ x: sx, y: sy, z: sz, sx, sy, sz, tx, ty, tz, t: 0, T: fl, arc: o.arc != null ? o.arc : d * 0.12, src: u, tgt: t, spin: 0 }, o));
-    S.play(o.kind === 'arrow' ? 'bow' : o.kind === 'arcane' || o.kind === 'firebolt' || o.kind === 'fireball' ? 'zap' : 'throw');
+    S.play(o.kind === 'arrow' ? 'bow' : ['arcane', 'firebolt', 'fireball', 'bolt', 'frost', 'lightning', 'eye', 'radiant', 'acid', 'poison'].includes(o.kind) ? 'zap' : 'throw');
   }
   function resolve(p) {
     if (p.aoe) {
@@ -153,7 +320,14 @@ G.Battle = function (cfg) {
     const t = p.tgt, hitPos = t && t.alive && Math.hypot(t.x - p.tx, t.y - p.ty) < t.rad + 7;
     const hit = hitPos && (p.chance == null || R() < p.chance);
     if (hit && p.kind === 'arrow') S.play('arrowHit');
-    if (hit) { damage(p.src, t, p.dmg, { poise: p.poise, knock: p.knock, crit: p.crit }); if (p.kind === 'firebolt') t.burn = Math.max(t.burn, 1.5); if (p.stun) { stunU(t, p.stun); FX.text(t.x, t.y - t.spr.h - 14, 'STUNNED', '#ffd23a', 0.9); } }
+    if (hit) {
+      const eff = damage(p.src, t, p.dmg, { poise: p.poise, knock: p.knock, crit: p.crit, type: p.type });
+      if (p.kind === 'firebolt') applyStatus(t, 'burn', 1.5, 0, p.src);
+      if (p.type && !p.basic && p.status !== false) hitStatus(p.src, t, p.type, p.dmg);
+      if (p.stun && t.alive) { stunU(t, p.stun); FX.text(t.x, t.y - t.spr.h - 14, 'STUNNED', '#ffd23a', 0.9); }
+      if (p.basic) onBasicHit(p.src, t, eff);
+      if (p.onHit) { try { p.onHit(B.api, t); } catch (e) { warnOnce('proj.onHit', e); } }
+    }
     else if (p.kind === 'arrow' && !p.pierceLine) B.decals.push({ k: 'arrow', x: p.tx + (R() - 0.5) * 6, y: p.ty + (R() - 0.5) * 4, a: Math.atan2(p.ty - p.sy, p.tx - p.sx) });
     else if (p.kind === 'boulder') { T.crater(p.tx, p.ty, 6); FX.dust(p.tx, p.ty, 8); S.play('thud'); }
     if (p.pierceLine && p.src) { // the shot keeps going through the line
@@ -172,8 +346,12 @@ G.Battle = function (cfg) {
     FX.explosion(x, y, r); B.shake = Math.max(B.shake, r / 4); S.play('boom');
     if (o.ignite) { T.ignite(x, y, r * 0.9, o.ignite); T.scorch(x, y, r * 0.45); }
     if (o.crater) T.crater(x, y, r * 0.55);
-    for (const v of B.units) if (v.alive && (src ? v.team !== src.team : v.team === 1) && Math.hypot(v.x - x, v.y - y) < r + v.rad) {
-      damage(src, v, dmg, { explode: true, fire: !!o.ignite, knock: o.knock || 60 }); if (o.ignite && v.alive) v.burn = 3;
+    const ty = o.type ? normType(o.type) : null;
+    for (const v of B.units) if (v.alive && !v.gone && (src ? v.team !== src.team : v.team === 1) && Math.hypot(v.x - x, v.y - y) < r + v.rad) {
+      damage(src, v, dmg, { explode: true, fire: !!o.ignite, knock: o.knock != null ? o.knock : 60, type: ty || undefined });
+      if (o.ignite && v.alive) applyStatus(v, 'burn', 3, 0, src);
+      if (ty && v.alive) hitStatus(src, v, ty, dmg);
+      if (o.onHit && v.alive) { try { o.onHit(B.api, v); } catch (e) { warnOnce('explode.onHit', e); } }
     }
   }
 
@@ -189,6 +367,7 @@ G.Battle = function (cfg) {
   function cast(u) {
     const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0;
     label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : ''));
+    if (G.ABILITIES[ab.id]) { try { G.ABILITIES[ab.id](B.api, u, t, u.tier); } catch (e) { warnOnce('ability:' + ab.id, e); } return; } // abilities registered by unit family files
     switch (ab.id) {
       case 'frenzy': { const d = T2 ? 4 : 3; u.buffs.push({ k: 'aspd', v: 2, t: d }); if (T2) u.buffs.push({ k: 'spd', v: 1.3, t: d }); if (T3) u.buffs.push({ k: 'ls', v: 0.5, t: d }); FX.ring(u.x, u.y, 12, '#ff4a3a'); break; }
       case 'bigrock': u.shotMul = (T3 ? 4 : T2 ? 3.5 : 3) * u.ap; u.shotStun = T3 ? 1.2 : 0; u.shotKnock = T2 ? 60 : 0; break;
@@ -228,6 +407,7 @@ G.Battle = function (cfg) {
   }
   function channelTick(u, dt) {
     const c = u.channel; c.t -= dt; c.tick -= dt;
+    if (c.fn) { c.el = (c.el || 0) + dt; try { c.fn(B.api, u, dt, c.el); } catch (e) { warnOnce('channel', e); u.channel = null; return; } if (c.t <= 0 && u.channel === c) u.channel = null; return; } // custom channel from a registered ability
     const T2 = u.tier >= 2, T3 = u.tier >= 3;
     if (c.id === 'spin') {
       u.face = Math.sin(B.time * 30) > 0 ? 1 : -1; u.swing = 0.1;
@@ -251,7 +431,7 @@ G.Battle = function (cfg) {
           c.tick = 0.15;
           for (let s = 0.3; s <= 1; s += 0.23) { const fx = mx + Math.cos(ang) * len * s, fy = u.y + Math.sin(ang) * len * s; T.ignite(fx, fy, (10 * k + s * 8) * (T3 ? 1.3 : 1), T3 ? 1 : 0.8); if (T3 && R() < 0.3) T.scorch(fx, fy, 6); }
           for (const v of enemiesOf(u)) { const a = Math.atan2(v.y - u.y, v.x - mx), d = Math.hypot(v.x - mx, v.y - u.y);
-            if (d < len && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < half) { damage(u, v, u.atk * u.ap * 0.22 * (T2 ? 1.35 : 1), { fire: true, pierce: true }); if (v.alive) v.burn = 3.5 * (1 - (v.fireRes || 0) * 0.5); } }
+            if (d < len && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < half) { damage(u, v, u.atk * u.ap * 0.22 * (T2 ? 1.35 : 1), { fire: true, pierce: true }); if (v.alive) applyStatus(v, 'burn', 3.5, 0, u); } }
         }
       }
     }
@@ -273,13 +453,27 @@ G.Battle = function (cfg) {
   function moveTo(u, px, py, mul, dt) {
     const dx = px - u.x, dy = py - u.y, d = Math.hypot(dx, dy);
     if (d < 1) return;
-    const s = u.speed * mul * buff(u, 'spd') * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * dt;
+    const s = u.speed * mul * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * dt;
     u.x += (dx / d) * Math.min(s, d); u.y += (dy / d) * Math.min(s, d); u.moving = true;
     if (Math.abs(dx) > 2) u.face = Math.sign(dx);
   }
 
   function step(u, dt) {
     const ox = u.x, oy = u.y;
+    // swallowed: digested inside the swallower, popped out if it dies
+    if (u.swallowed) {
+      const by = u.swallowed.by; u.x = by.x; u.y = by.y;
+      if (!by.alive) { u.gone = null; u.swallowed = null; u.stun = 1; u.z = 1; u.vz = 90; u.vx = (R() - 0.5) * 80; FX.blood(u.x, u.y, 8, 10, 0, u); FX.text(u.x, u.y - 14, 'spat out!', '#ffd0a0', 1); return; }
+      u.swallowed.t += dt; damageTick(u, u.maxhp * 0.22 * dt, by); return;
+    }
+    if (u.life != null) { u.life -= dt; if (u.life <= 0) { u.alive = false; FX.dust(u.x, u.y, 10); FX.smoke(u.x, u.y - 6); return; } }
+    if (u.charm) { u.charm.t -= dt; if (u.charm.t <= 0) { u.team = u.charm.team; u.charm = null; u.tgt = null; u.retarget = 0; } }
+    // burrowing: untargetable underground travel, then erupt
+    if (u.gone === 'burrow') {
+      const bt = u.burrowTo, dx = bt.x - u.x, dy = bt.y - u.y, d = Math.hypot(dx, dy), sp = u.speed * 1.8 * dt;
+      if (d <= sp + 1) { u.x = bt.x; u.y = bt.y; erupt(u); } else { u.x += (dx / d) * sp; u.y += (dy / d) * sp; u.face = Math.sign(dx) || u.face; if (R() < dt * 12) FX.dust(u.x, u.y, 2); if (R() < dt * 4) T.trample(u.x, u.y, Math.max(3, u.rad * 0.5), 0.5); }
+      finishStep(u, ox, oy, dt); return;
+    }
     u.moving = false; u.flash = Math.max(0, u.flash - dt); u.swing = Math.max(0, u.swing - dt);
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
     for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
@@ -290,11 +484,20 @@ G.Battle = function (cfg) {
     // fire
     if (u.alt < 4 && u.z < 2 && T.fireAt(u.x, u.y)) u.burn = Math.max(u.burn, 2.5);
     if (u.burn > 0) {
-      u.burn -= dt; damageTick(u, (1.2 + u.maxhp * 0.02) * dt * (1 - u.fireRes));
+      u.burn -= dt; damageTick(u, (1.2 + u.maxhp * 0.02 + (u.burnDps || 0)) * dt * (1 - resistOf(u, 'fire'))); if (u.burn <= 0) u.burnDps = 0;
       if (R() < dt * 14) FX.fireBit(u.x + (R() - 0.5) * u.rad * 2, u.y - u.alt - R() * u.spr.h, u.z);
       if (u.alt < 4 && R() < dt * 2) T.ignite(u.x, u.y, 3, 0.5);
       if (!u.alive) return;
     }
+    // other statuses
+    const st = u.status;
+    if (st.poison) { const p = st.poison; p.t -= dt; damageTick(u, p.dps * p.n * dt * (1 - resistOf(u, 'poison')), p.src); if (R() < dt * 5) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.3 + R() * 0.5), '#7aff5a'); if (p.t <= 0) st.poison = null; if (!u.alive) return; }
+    if (st.acid) { const a = st.acid; a.t -= dt; damageTick(u, a.dps * dt * (1 - resistOf(u, 'acid')), a.src); if (R() < dt * 6) FX.drip(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.2 + R() * 0.6), '#c8ff3a'); if (a.t <= 0) st.acid = null; if (!u.alive) return; }
+    if (st.frost) { st.frost.t -= dt; if (R() < dt * 3) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * R(), '#e8f8ff'); if (st.frost.t <= 0) st.frost = null; }
+    if (st.frozen > 0) st.frozen -= dt;
+    if (st.shock > 0) st.shock -= dt;
+    if (u.def.passive) runPassive(u, 'onTick', dt);
+    if (!u.alive) return;
     // physics (launched, knocked down, charging, pouncing)
     if (u.z > 0 || u.vz > 0) {
       u.z += u.vz * dt; u.vz -= 320 * dt; u.x += u.vx * dt; u.y += u.vy * dt; clampU(u);
@@ -316,7 +519,8 @@ G.Battle = function (cfg) {
     if (u.channel) { channelTick(u, dt); return; }
     // pending melee hit (lands mid-swing)
     if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.tgt.alive && dist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
-      damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock });
+      const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType });
+      onBasicHit(u, p.tgt, eff);
       if (p.back) { FX.text(p.tgt.x, p.tgt.y - 26, 'BACKSTAB!', '#ff4a6a', 1.3); S.play('crit'); } else if (p.crit) S.play('crit'); } } }
     // unarmed: go fetch the weapon
     if (u.unarmed) {
@@ -330,7 +534,9 @@ G.Battle = function (cfg) {
     if (!t) { finishStep(u, ox, oy, dt); return; }
     if (u.manaMax && u.mana >= u.manaMax && !u.pend) { cast(u); finishStep(u, ox, oy, dt); return; }
     const d = dist(u, t), reach = u.range + u.rad + t.rad;
-    const aspd = u.aspd / (buff(u, 'aspd') * u.aspdMul);
+    const aspd = u.aspd / (buff(u, 'aspd') * u.aspdMul * (u.status.frost ? 0.6 : 1));
+    // burrowers travel underground to far targets
+    if (u.def.burrow && (u.burrowCd -= dt) <= 0 && d > 70 && !flying(t) && !u.pend) { burrow(u, t.x, t.y); finishStep(u, ox, oy, dt); return; }
     u.atkT -= dt;
     // melee vs flyer → throw weapon / boulder
     if (!u.def.ranged && u.alt < 6 && flying(t)) {
@@ -359,7 +565,7 @@ G.Battle = function (cfg) {
       if (u.manaMax) u.mana = Math.min(u.manaMax, u.mana + 10);
       const critRoll = u.critC && R() < u.critC ? 1.8 : null;
       if (u.def.ranged) {
-        shoot(u, t, { kind: u.def.proj, dmg: u.atk * u.shotMul, speed: u.def.proj === 'rock' ? 170 : 230, crit: critRoll || (u.shotMul > 1 ? 1 : null),
+        shoot(u, t, { kind: u.def.proj || 'arrow', dmg: u.atk * u.shotMul, speed: u.def.proj === 'rock' ? 170 : 230, crit: critRoll || (u.shotMul > 1 ? 1 : null), type: u.def.dmgType, basic: true, color: u.def.projColor,
           knock: u.shotKnock || (u.shotMul > 1 ? 50 : 0), stun: u.shotStun || 0, pierceLine: !!u.shotPierce });
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {
@@ -370,7 +576,11 @@ G.Battle = function (cfg) {
     }
     finishStep(u, ox, oy, dt);
   }
-  function damageTick(u, amt) { u.hp -= amt; if (u.hp <= 0) kill(u, null, amt, { fire: true }); }
+  function damageTick(u, amt, src) {
+    if (!u.alive || amt <= 0) return; u.hp -= amt;
+    if (u.def.transform && !u.transformed && u.hp > 0) { const tr = u.def.transform; if (u.hp <= u.maxhp * ((tr.at != null ? tr.at : 0.5) + (u.shiftEarly || 0))) { doTransform(u, tr.into, { heal: (tr.heal != null ? tr.heal : 1) + (u.shiftHeal || 0) }); return; } }
+    if (u.hp <= 0) kill(u, src && src.alive ? src : null, amt, { fire: true });
+  }
   function finishStep(u, ox, oy, dt) {
     clampU(u);
     u.mvx = (u.x - ox) / dt; u.mvy = (u.y - oy) / dt;
@@ -380,7 +590,7 @@ G.Battle = function (cfg) {
       const md = Math.hypot(u.x - ox, u.y - oy);
       if (md > 0.01 && md < 20) {
         u.stride += md;
-        const f = FOOT[u.def.sprite] || [2, 'boot'];
+        const f = u.foot || FOOT[u.def.sprite] || [2, 'boot'];
         if (u.stride >= f[0] * 1.8 + 1.5) {
           u.stride = 0; u.footSide = -u.footSide;
           const ang = Math.atan2(u.y - oy, u.x - ox), px = -Math.sin(ang), py = Math.cos(ang), off = f[0] * 0.6 + (u.big ? 6 : 0);
@@ -388,14 +598,14 @@ G.Battle = function (cfg) {
             T.footstep(u.x + px * off * u.footSide, u.y + py * off * u.footSide * 0.5, ang, f[0], f[1]);
             if (u.big) T.footstep(u.x - Math.cos(ang) * u.rad * 0.9 - px * off * u.footSide, u.y - Math.sin(ang) * u.rad * 0.3 - py * off * u.footSide * 0.5, ang, f[0], f[1]);
           } else if (u.heavy) T.trample(u.x, u.y, u.rad * 0.7, 0.6);
-          if (u.heavy) { FX.dust(u.x + px * off * u.footSide, u.y, 2); if (u.big || u.def.sprite === 'cyclops') B.shake = Math.max(B.shake, 1.5); }
+          if (u.heavy) { FX.dust(u.x + px * off * u.footSide, u.y, 2); if (u.big || u.rad >= 12) B.shake = Math.max(B.shake, 1.5); }
         }
       }
     }
     if (u.hp < u.maxhp * 0.5 && R() < dt * 2) FX.blood(u.x, u.y, u.spr.h * 0.4, 1, 0, u);
   }
   function separate() {
-    const us = B.units.filter((u) => u.alive && u.alt < 6 && u.z < 2);
+    const us = B.units.filter((u) => u.alive && !u.gone && u.alt < 6 && u.z < 2);
     for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
       const a = us[i], b = us[j], dx = b.x - a.x, dy = b.y - a.y, min = (a.rad + b.rad) * 0.85, d2 = dx * dx + dy * dy;
       if (d2 < min * min && d2 > 0.0001) { const d = Math.sqrt(d2), push = (min - d) / 2, wa = b.rad / (a.rad + b.rad); a.x -= (dx / d) * push * wa * 2; a.y -= (dy / d) * push * wa * 2; b.x += (dx / d) * push * (1 - wa) * 2; b.y += (dy / d) * push * (1 - wa) * 2; }
@@ -407,7 +617,7 @@ G.Battle = function (cfg) {
     const sp = G.SPELLS[id];
     if (sp.kind === 'heal') { for (const u of B.units) if (u.alive && u.team === 0 && Math.hypot(u.x - x, u.y - y) < sp.radius) heal(u, sp.power + u.maxhp * 0.2); FX.ring(x, y, sp.radius, '#7dff8a'); S.play('heal'); }
     else if (sp.kind === 'buff') { for (const u of B.units) if (u.alive && u.team === 0) { u.buffs.push({ k: 'atk', v: 1 + sp.power, t: 6 }); FX.sparkle(u.x, u.y - 10, '#ff8a3a', 2); } S.play('roar'); }
-    else if (id === 'lightning') { B.bolts.push({ pts: [[x + (R() - 0.5) * 30, -10], [x + (R() - 0.5) * 20, y * 0.4], [x + (R() - 0.5) * 10, y * 0.7], [x, y]], t: 0.35 }); explode(x, y, sp.radius, sp.power, null, { ignite: sp.ignite, knock: 20 }); S.play('zap'); }
+    else if (id === 'lightning') { B.bolts.push({ pts: [[x + (R() - 0.5) * 30, -10], [x + (R() - 0.5) * 20, y * 0.4], [x + (R() - 0.5) * 10, y * 0.7], [x, y]], t: 0.35 }); explode(x, y, sp.radius, sp.power, null, { ignite: sp.ignite, knock: 20, type: 'lightning' }); S.play('zap'); }
     else { B.proj.push({ kind: id === 'meteor' ? 'meteor' : 'fireball', x: x - 80, y, z: 260, sx: x - 80, sy: y, sz: 260, tx: x, ty: y, tz: 0, t: 0, T: id === 'meteor' ? 0.9 : 0.6, arc: 0, aoe: sp.radius, dmg: sp.power, ignite: sp.ignite, crater: sp.crater, src: null, spin: 0 }); }
   };
 
@@ -418,8 +628,23 @@ G.Battle = function (cfg) {
     for (const u of B.units) if (u.alive) step(u, dt);
     separate();
     for (const p of B.proj) { p.t += dt; const s = Math.min(1, p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
-      if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1); if (s >= 1) { p.done = true; p.aoe && !p.src ? explode(p.tx, p.ty, p.aoe, p.dmg, null, p) : resolve(p); } }
+      if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1);
+      else if (FX.PCOL[p.kind] && R() < 0.5) FX.mote(p.x, p.y, p.z, p.color || FX.PCOL[p.kind], 0.25);
+      if (s >= 1) { p.done = true; p.aoe && !p.src ? explode(p.tx, p.ty, p.aoe, p.dmg, null, p) : resolve(p); } }
     B.proj = B.proj.filter((p) => !p.done);
+    // plague rises
+    if (B.rises.length) for (const r of B.rises) { r.t -= dt; if (r.t <= 0 && !r.done) { r.done = true;
+      if (aliveCount() < MAXU && G.UNITS[r.id]) { const z = makeUnit({ id: r.id, tier: r.tier, uid: r.uid + '~z' }, r.team, r.x, r.y);
+        z.maxhp *= 0.4; z.hp = z.maxhp; z.atk *= 0.5; z.speed *= 0.8; z.infected = true; z.zombie = true; z.revives = null; z.summoned = true; clampU(z); B.units.push(z);
+        FX.dust(z.x, z.y, 10); FX.text(z.x, z.y - z.spr.h - 8, 'INFECTED', '#9ad060', 1); S.play('die'); } } }
+    if (B.rises.length > 20) B.rises = B.rises.filter((r) => !r.done);
+    // auras (Angels heal, Support haste)
+    B.auraT = (B.auraT || 0) - dt;
+    if (B.auraT <= 0) { B.auraT = 0.5;
+      for (const a of B.units) if (a.alive && !a.gone && (a.angelAura || a.supportAura)) for (const v of B.units) if (v.alive && !v.gone && v.team === a.team && dist(a, v) < 70) {
+        if (a.angelAura) { healQ(v, v.maxhp * a.angelAura * 0.5); if (R() < 0.12) FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#ffe9a0', 1); }
+        if (a.supportAura) { v.buffs.push({ k: 'aspd', v: 1 + a.supportAura, t: 0.6 }); if (a.supportArmor) v.buffs.push({ k: 'armor', v: a.supportArmor, t: 0.6 }); }
+      } }
     FX.update(dt);
     if (B.time > 60) for (const u of B.units) if (u.alive) damageTick(u, u.maxhp * 0.02 * (B.time - 60) * dt * 0.5);
     if (!B.over) {
@@ -428,6 +653,23 @@ G.Battle = function (cfg) {
     } else B.endT -= dt;
   };
   B.survivingCards = () => { const set = new Set(); for (const u of B.units) if (u.alive && u.team === 0) set.add(u.card.uid); return set; };
-  B.start = () => { B.started = true; S.play('horn'); };
+  // ---------- API for unit family files (abilities / passives) — see CONTRACT.md ----------
+  B.api = {
+    B, T, FX, R, S, get units() { return B.units; },
+    damage: (src, t, amt, o) => damage(src, t, amt, o || {}),
+    heal: (u, amt) => heal(u, amt),
+    status: applyStatus,
+    shoot: (u, t, o) => shoot(u, t, Object.assign({ kind: 'bolt', dmg: u ? u.atk : 5 }, o || {})),
+    explode: (x, y, r, dmg, src, o) => explode(x, y, r, dmg, src, o || {}),
+    summon, transform: (u, id, o) => doTransform(u, id, o || {}),
+    channel: (u, dur, fn) => { u.channel = { id: 'custom', t: dur, tick: 0, fn, el: 0 }; },
+    buff: (u, k, v, t) => u.buffs.push({ k, v, t }),
+    charm, swallow, burrow,
+    enemies: enemiesOf, allies: alliesOf, dist, flying,
+    nearest: (u, list) => (list || []).reduce((b, v) => (!b || dist(u, v) < dist(u, b) ? v : b), null),
+    text: (x, y, s, c, z) => FX.text(x, y, s, c || '#fff', z || 1),
+    label: (u, s) => label(u, s), stun: (u, s) => stunU(u, s), resist: resistOf,
+  };
+  B.start = () => { B.started = true; S.play('horn'); for (const u of B.units.slice()) runPassive(u, 'onStart'); };
   return B;
 };

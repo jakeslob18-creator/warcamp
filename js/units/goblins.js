@@ -1,0 +1,1051 @@
+// ===== WARCAMP — goblins & orcs family: unit data, sprites and abilities (see CONTRACT.md) =====
+// Goblins, hobgoblins, orcs, worgs and goblin steam-walkers. Every unit's tiers tell a story:
+// T1 crude scavenged gear → T2 studded leather and real iron → T3 metal plate, trophies, banners, dual weapons.
+(() => {
+  const A = G.Art, K = G.SCALE, shade = A.shade, hex = A.hex;
+  // shared palette
+  const C = {
+    gold: '#f2c23a', goldD: '#a87418', goldL: '#fff0a0',
+    steel: '#b4bec8', steelD: '#66707c', steelL: '#e8eef4', iron: '#7a7f88', ironD: '#43464e', rust: '#8c6a4c', rustD: '#5a4030',
+    leather: '#7e5230', leatherD: '#4e3018', leatherL: '#a8743e', stud: '#d4d8de',
+    wood: '#8e5c30', woodD: '#5a3818', woodL: '#b88048', rope: '#c0a066', bone: '#ece2c6', boneD: '#b8aa86',
+    fur: '#6e5a44', furD: '#463626', furL: '#9a8266', red: '#b0262c', redD: '#6e1418', cloth: '#6a4a2c',
+    ink: '#140c10', white: '#fffaf0', fire: '#ffb040', fireL: '#fff2a0', smoke: '#8a8a8e',
+  };
+  const tones = (c) => ({ dd: shade(c, -0.52), d: shade(c, -0.28), b: c, l: shade(c, 0.2), h: shade(c, 0.42) });
+
+  // Snap every opaque pixel to the nearest colour actually drawn: crisp pixel-art edges, no blurry blends.
+  function crisp(c, used) {
+    const pal = [...used].filter((s) => typeof s === 'string' && s[0] === '#' && s.length === 7).map(hex);
+    if (!pal.length) return;
+    const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 100) { d[i + 3] = 0; continue; }
+      let best = 0, bd = 1e9;
+      for (let k = 0; k < pal.length; k++) { const p = pal[k], a = d[i] - p[0], b = d[i + 1] - p[1], e = d[i + 2] - p[2], dd = a * a + b * b + e * e; if (dd < bd) { bd = dd; best = k; } }
+      const p = pal[best]; d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+  }
+  // A drawing surface that remembers its palette
+  function surf(w, h) {
+    const [c, g] = A.canvas(w, h), P0 = A.pen(g), used = new Set();
+    const P = {
+      e: (x, y, rx, ry, col) => { used.add(col); P0.e(x, y, rx, ry, col); },
+      r: (x, y, w2, h2, col) => { used.add(col); P0.r(x, y, w2, h2, col); },
+      p: (pts, col) => { used.add(col); P0.p(pts, col); },
+      l: (x1, y1, x2, y2, w2, col) => { used.add(col); P0.l(x1, y1, x2, y2, Math.max(1.1, w2), col); },
+      px: (x, y, col) => { used.add(col); P0.px(x, y, col); },
+      // run fn with drawing clipped to an ellipse (for shading inside a shape)
+      clipE: (x, y, rx, ry, fn) => { g.save(); g.beginPath(); g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, 7); g.clip(); fn(); g.restore(); },
+      clipP: (pts, fn) => { g.save(); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.clip(); fn(); g.restore(); },
+      // shaded ellipse: base, shadow bottom-right, highlight top-left
+      se: (x, y, rx, ry, col, k = 1) => { const t = tones(col); P.e(x, y, rx, ry, t.b); P.clipE(x, y, rx, ry, () => { P.e(x + rx * 0.45 * k, y + ry * 0.5 * k, rx * 0.95, ry * 0.9, t.d); P.e(x - rx * 0.35, y - ry * 0.4, rx * 0.45, ry * 0.4, t.l); }); },
+      // shaded limb: thick line with a lit edge and a dark edge
+      limb: (x1, y1, x2, y2, w, col) => { const t = tones(col), dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+        P.l(x1, y1, x2, y2, w, t.b);
+        if (w >= 2.4) { P.l(x1 + nx * w * 0.28, y1 + ny * w * 0.28, x2 + nx * w * 0.28, y2 + ny * w * 0.28, w * 0.35, t.d); P.l(x1 - nx * w * 0.25, y1 - ny * w * 0.25, x2 - nx * w * 0.25, y2 - ny * w * 0.25, w * 0.28, t.l); } },
+    };
+    return { c, g, P, used };
+  }
+  const finishS = (S, seed, o = {}) => { crisp(S.c, S.used); return A.finish(S.c, Object.assign({ seed, noise: 0.05, grad: 0.08 }, o)); };
+  const ang = (a) => [Math.cos(a), Math.sin(a)];
+
+  // ---------- weapons: (P, hand x, hand y, blade angle, unit size u, tier) ----------
+  // T1 crude (bone, flint, rust, wood) → T2 iron → T3 steel with trophies / trim
+  const WEAP = {
+    shank(P, x, y, a, u, T) {
+      const [dx, dy] = ang(a), nx = -dy, ny = dx;
+      const L = (T >= 3 ? 4.6 : T >= 2 ? 4.2 : 3.6) * u;
+      P.l(x - dx * u * 0.8, y - dy * u * 0.8, x, y, 1.6, T >= 3 ? C.leatherD : C.rope); // grip
+      if (T === 1) { P.p([[x + nx * 0.7 * u, y + ny * 0.7 * u], [x + dx * L, y + dy * L], [x - nx * 0.5 * u, y - ny * 0.5 * u]], C.boneD); P.px(x + dx * L * 0.5, y + dy * L * 0.5, C.bone); }
+      else {
+        P.l(x + nx * 1.1 * u, y + ny * 1.1 * u, x - nx * 1.1 * u, y - ny * 1.1 * u, 1.2, T >= 3 ? C.gold : C.iron); // guard
+        const curve = T >= 3 ? 0.9 * u : 0;
+        P.p([[x + nx * 0.7 * u, y + ny * 0.7 * u], [x + dx * L * 0.6 + nx * curve, y + dy * L * 0.6 + ny * curve], [x + dx * L, y + dy * L], [x - nx * 0.6 * u, y - ny * 0.6 * u]], T >= 3 ? C.steel : C.iron);
+        P.l(x + dx * u * 0.6, y + dy * u * 0.6, x + dx * L * 0.85, y + dy * L * 0.85, 1.1, T >= 3 ? C.steelL : C.steel);
+        if (T >= 3) P.px(x - dx * u * 0.9, y - dy * u * 0.9, C.gold);
+      }
+    },
+    sword(P, x, y, a, u, T) {
+      const [dx, dy] = ang(a), nx = -dy, ny = dx, L = (T >= 3 ? 9 : T >= 2 ? 7 : 6) * u, w = (T >= 2 ? 0.95 : 0.8) * u;
+      P.l(x - dx * u * 1.3, y - dy * u * 1.3, x, y, 1.6, C.leatherD);
+      P.px(x - dx * u * 1.6, y - dy * u * 1.6, T >= 3 ? C.gold : C.iron);
+      P.l(x + nx * 1.6 * u, y + ny * 1.6 * u, x - nx * 1.6 * u, y - ny * 1.6 * u, 1.4, T >= 3 ? C.gold : T >= 2 ? C.iron : C.rust);
+      const blade = T >= 3 ? C.steel : T >= 2 ? C.iron : C.rust;
+      P.p([[x + nx * w, y + ny * w], [x + dx * L + nx * w * 0.6, y + dy * L + ny * w * 0.6], [x + dx * (L + 1.6 * u), y + dy * (L + 1.6 * u)], [x + dx * L - nx * w * 0.6, y + dy * L - ny * w * 0.6], [x - nx * w, y - ny * w]], blade);
+      P.l(x + dx * u, y + dy * u, x + dx * L, y + dy * L, 1.1, T >= 3 ? C.steelL : shade(blade, 0.3));
+      if (T === 1) { P.px(x + dx * L * 0.4 + nx * w * 0.5, y + dy * L * 0.4 + ny * w * 0.5, C.rustD); P.px(x + dx * L * 0.7 - nx * w * 0.4, y + dy * L * 0.7 - ny * w * 0.4, C.rustD); }
+    },
+    axe(P, x, y, a, u, T) {
+      const [dx, dy] = ang(a), nx = -dy, ny = dx, L = (T >= 2 ? 6.5 : 6) * u;
+      P.l(x - dx * u, y - dy * u, x + dx * L, y + dy * L, 1.7, T >= 3 ? C.leatherD : C.wood);
+      const hx = x + dx * (L - 1.6 * u), hy = y + dy * (L - 1.6 * u);
+      if (T === 1) { // flint head lashed on with rope
+        P.p([[hx, hy], [hx + nx * 2.4 * u + dx * 0.8 * u, hy + ny * 2.4 * u + dy * 0.8 * u], [hx + nx * 2.8 * u - dx * 1.2 * u, hy + ny * 2.8 * u - dy * 1.2 * u], [hx - dx * 1.6 * u, hy - dy * 1.6 * u]], '#8a8478');
+        P.l(hx - nx * 0.4 * u, hy - ny * 0.4 * u, hx + nx * 0.8 * u, hy + ny * 0.8 * u, 1.3, C.rope);
+      } else {
+        const bl = T >= 3 ? C.steel : C.iron, R2 = T >= 3 ? 3.4 : 2.8;
+        P.p([[hx + dx * 1.2 * u, hy + dy * 1.2 * u], [hx + nx * R2 * u + dx * 2 * u, hy + ny * R2 * u + dy * 2 * u], [hx + nx * (R2 + 0.6) * u - dx * 1.6 * u, hy + ny * (R2 + 0.6) * u - dy * 1.6 * u], [hx - dx * 1.2 * u, hy - dy * 1.2 * u]], bl);
+        P.l(hx + nx * (R2 - 0.2) * u + dx * 1.6 * u, hy + ny * (R2 - 0.2) * u + dy * 1.6 * u, hx + nx * (R2 + 0.3) * u - dx * 1.2 * u, hy + ny * (R2 + 0.3) * u - dy * 1.2 * u, 1.1, T >= 3 ? C.steelL : C.steel);
+        if (T >= 3) P.p([[hx - nx * 0.3 * u, hy - ny * 0.3 * u], [hx - nx * 2.2 * u + dx * 0.4 * u, hy - ny * 2.2 * u + dy * 0.4 * u], [hx - nx * 0.3 * u + dx * 1 * u, hy - ny * 0.3 * u + dy * 1 * u]], C.steelD); // back spike
+      }
+    },
+    greataxe(P, x, y, a, u, T) {
+      const [dx, dy] = ang(a), nx = -dy, ny = dx, L = (T >= 3 ? 11.5 : T >= 2 ? 10.5 : 9.5) * u;
+      P.l(x - dx * 2 * u, y - dy * 2 * u, x + dx * L, y + dy * L, 2, T >= 3 ? '#3a2416' : C.wood);
+      if (T >= 2) for (let k = 0; k < 3; k++) P.px(x + dx * (1.5 + k * 1.4) * u, y + dy * (1.5 + k * 1.4) * u, C.leatherL); // grip wrap
+      const hx = x + dx * (L - 2.6 * u), hy = y + dy * (L - 2.6 * u);
+      if (T === 1) { // crude cleaver slab of rusty iron
+        P.p([[hx - dx * 1.8 * u, hy - dy * 1.8 * u], [hx + nx * 3.4 * u - dx * 2.2 * u, hy + ny * 3.4 * u - dy * 2.2 * u], [hx + nx * 3.6 * u + dx * 2.2 * u, hy + ny * 3.6 * u + dy * 2.2 * u], [hx + dx * 2 * u, hy + dy * 2 * u]], C.rust);
+        P.px(hx + nx * 2 * u, hy + ny * 2 * u, C.rustD); P.px(hx + nx * 2.6 * u + dx * u, hy + ny * 2.6 * u + dy * u, C.rustD);
+        P.l(hx + nx * 3.4 * u - dx * 1.8 * u, hy + ny * 3.4 * u - dy * 1.8 * u, hx + nx * 3.6 * u + dx * 1.8 * u, hy + ny * 3.6 * u + dy * 1.8 * u, 1.1, '#b0a090');
+        return;
+      }
+      const bl = T >= 3 ? C.steel : C.iron, r = T >= 3 ? 4.6 : 3.8;
+      for (const s of [1, -1]) { // double-bladed
+        const rr = s > 0 ? r : r * 0.8;
+        P.p([[hx - dx * 1.6 * u, hy - dy * 1.6 * u], [hx + s * nx * rr * u - dx * 2.6 * u, hy + s * ny * rr * u - dy * 2.6 * u], [hx + s * nx * (rr + 0.8) * u, hy + s * ny * (rr + 0.8) * u], [hx + s * nx * rr * u + dx * 2.6 * u, hy + s * ny * rr * u + dy * 2.6 * u], [hx + dx * 1.6 * u, hy + dy * 1.6 * u]], bl);
+        P.l(hx + s * nx * (rr + 0.3) * u - dx * 2 * u, hy + s * ny * (rr + 0.3) * u - dy * 2 * u, hx + s * nx * (rr + 0.5) * u + dx * 1.8 * u, hy + s * ny * (rr + 0.5) * u + dy * 1.8 * u, 1.1, T >= 3 ? C.steelL : C.steel);
+      }
+      if (T >= 3) { P.p([[x + dx * (L + 0.2 * u), y + dy * (L + 0.2 * u)], [x + dx * (L + 2.6 * u), y + dy * (L + 2.6 * u)], [x + dx * L + nx * 0.8 * u, y + dy * L + ny * 0.8 * u]], C.steelD); // spike tip
+        P.e(hx - dx * 2.2 * u + nx * 0.6 * u, hy - dy * 2.2 * u + ny * 0.6 * u + u, 0.9 * u, 0.9 * u, C.bone); } // skull charm
+    },
+    spear(P, x, y, a, u, T) {
+      const [dx, dy] = ang(a), nx = -dy, ny = dx, L = (T >= 3 ? 13 : 11) * u;
+      P.l(x - dx * 3 * u, y - dy * 3 * u, x + dx * L, y + dy * L, 1.4, T >= 3 ? C.woodD : C.wood);
+      const tx = x + dx * L, ty = y + dy * L;
+      const tip = T === 1 ? C.boneD : T >= 3 ? C.steel : C.iron, len = T === 1 ? 2.2 : 3;
+      P.p([[tx + nx * u * 0.9, ty + ny * u * 0.9], [tx + dx * len * u, ty + dy * len * u], [tx - nx * u * 0.9, ty - ny * u * 0.9]], tip);
+      if (T === 1) P.l(tx - nx * 0.6 * u, ty - ny * 0.6 * u, tx + nx * 0.6 * u - dx * u, ty + ny * 0.6 * u - dy * u, 1.1, C.rope);
+      if (T >= 3) { // pennant
+        const px0 = tx - dx * 2.2 * u, py0 = ty - dy * 2.2 * u;
+        P.p([[px0, py0], [px0 - nx * 3.6 * u - dx * 0.6 * u, py0 - ny * 3.6 * u - dy * 0.6 * u + u], [px0 - dx * 2.6 * u, py0 - dy * 2.6 * u]], C.red);
+      }
+    },
+    club(P, x, y, a, u, T) {
+      const [dx, dy] = ang(a), nx = -dy, ny = dx, L = 7.5 * u;
+      const tx = x + dx * L, ty = y + dy * L;
+      P.l(x - dx * u, y - dy * u, tx, ty, 2.2 * u, T >= 3 ? C.ironD : C.wood);
+      P.e(tx, ty, 2.1 * u, 2.1 * u, T >= 3 ? C.iron : C.woodL);
+      if (T >= 2) for (let k = 0; k < 5; k++) { const aa = a + (k - 2) * 0.7, [cx2, cy2] = ang(aa); P.l(tx + cx2 * 1.6 * u, ty + cy2 * 1.6 * u, tx + cx2 * 3 * u, ty + cy2 * 3 * u, 1.1, T >= 3 ? C.steelL : C.stud); }
+      if (T >= 3) P.l(tx - dx * 2.6 * u - nx * u, ty - dy * 2.6 * u - ny * u, tx - dx * 2.6 * u + nx * u, ty - dy * 2.6 * u + ny * u, 1.3, C.gold);
+    },
+    scepter(P, x, y, a, u, T) {
+      const [dx, dy] = ang(a), L = (T >= 3 ? 10 : 8) * u, tx = x + dx * L, ty = y + dy * L;
+      P.l(x - dx * 2 * u, y - dy * 2 * u, tx, ty, 1.5, T === 1 ? C.boneD : C.gold);
+      if (T === 1) { P.e(tx, ty, 1.6 * u, 1.4 * u, C.bone); P.px(tx + 0.5 * u, ty - 0.2 * u, C.ink); }
+      else {
+        for (let k = -1; k <= 1; k++) P.p([[tx + k * 1.3 * u - 0.6 * u, ty], [tx + k * 1.3 * u, ty - 2.2 * u], [tx + k * 1.3 * u + 0.6 * u, ty]], C.gold);
+        P.r(tx - 2 * u, ty - 0.4 * u, 4 * u, 1.2 * u, C.goldD);
+        P.e(tx, ty - 0.9 * u, (T >= 3 ? 1.4 : 1) * u, (T >= 3 ? 1.4 : 1) * u, T >= 3 ? '#ff4060' : '#4a7aff');
+        if (T >= 3) P.px(tx - 0.4 * u, ty - 1.4 * u, C.white);
+      }
+    },
+    totem(P, x, y, a, u, T) {
+      // a shaman's staff held upright: hand position is mid-shaft
+      const top = y - 9 * u, bx = x + 0.5 * u;
+      P.l(bx, y + 6 * u, bx + 0.6 * u, top, 1.5, C.woodD);
+      if (T >= 2) for (const s of [-1, 1]) { P.l(bx + 0.6 * u, top + 2 * u, bx + 0.6 * u + s * 2.2 * u, top + 4.6 * u, 1.1, s > 0 ? '#3a8ad8' : '#e05a3a'); P.px(bx + 0.6 * u + s * 2.2 * u, top + 4.8 * u, C.white); } // feathers
+      P.e(bx + 0.6 * u, top, 2 * u, 1.8 * u, C.bone); P.r(bx - 0.6 * u, top + 0.6 * u, 2.4 * u, 1 * u, C.boneD);
+      const eye = T >= 3 ? '#7dff6a' : C.ink;
+      P.px(bx + 0.1 * u, top - 0.2 * u, eye); P.px(bx + 1.3 * u, top - 0.2 * u, eye);
+      if (T >= 2) { P.l(bx - 1.6 * u, top - 1.6 * u, bx - 0.6 * u, top - 3.4 * u, 1.2, C.bone); P.l(bx + 2.8 * u, top - 1.6 * u, bx + 1.8 * u, top - 3.4 * u, 1.2, C.bone); } // horns
+      if (T >= 3) { P.r(bx - 0.2 * u, top + 3 * u, 1.8 * u, 0.9 * u, C.gold); P.r(bx - 0.2 * u, top + 5.2 * u, 1.8 * u, 0.9 * u, C.gold); }
+    },
+    sling(P, x, y, a, u, T, o = {}) {
+      const [dx, dy] = ang(a);
+      if (o.swing) { // whirling overhead
+        P.l(x, y, x + dx * 3 * u, y - 3.4 * u, 1.1, C.rope); P.e(x + dx * 3 * u, y - 3.6 * u, (T >= 2 ? 1 : 0.8) * u, (T >= 2 ? 1 : 0.8) * u, T >= 3 ? C.iron : '#8a8478');
+        if (T >= 3) P.px(x + dx * 3 * u, y - 4.8 * u, C.steelL);
+        return;
+      }
+      P.l(x, y, x + dx * 1.2 * u, y + 2.6 * u, 1.1, C.rope); P.e(x + dx * 1.2 * u, y + 3 * u, 0.9 * u, 0.9 * u, T >= 2 ? C.leather : C.rope);
+    },
+    bomb(P, x, y, a, u, T) {
+      const r = (T >= 3 ? 2.2 : T >= 2 ? 1.9 : 1.6) * u, bx = x + 0.4 * u, by = y - r * 0.6;
+      P.se(bx, by, r, r, '#30303a');
+      if (T >= 2) P.l(bx - r, by, bx + r, by, 1.1, C.iron);
+      P.px(bx - r * 0.4, by - r * 0.5, '#8a8aa0');
+      P.l(bx + r * 0.4, by - r * 0.8, bx + r * 0.9, by - r * 1.6, 1.1, C.rope);
+      P.px(bx + r * 0.9, by - r * 1.7, C.fireL); P.px(bx + r * 1.2, by - r * 1.9, C.fire);
+    },
+    hatchet(P, x, y, a, u, T) { WEAP.axe(P, x, y, a, u * 0.75, T); },
+    mallet(P, x, y, a, u, T) { // drum beater
+      const [dx, dy] = ang(a), L = 4 * u;
+      P.l(x - dx * u, y - dy * u, x + dx * L, y + dy * L, 1.2, C.boneD); P.e(x + dx * L, y + dy * L, 1.1 * u, 1.1 * u, T >= 3 ? C.redD : C.bone);
+    },
+  };
+
+  // ---------- species heads (face right) ----------
+  function headGob(G, o = {}) {
+    const { P, hx, hy, hr, atk, sk } = G;
+    const droop = o.droop || 0;
+    P.p([[hx - hr * 0.3, hy - hr * 0.4], [hx - hr * 2.6, hy - hr * 1.2 + droop * hr], [hx - hr * 2.2, hy - hr * 0.55 + droop * hr * 0.8], [hx - hr * 0.4, hy + hr * 0.35]], sk.b);
+    P.p([[hx - hr * 0.6, hy - hr * 0.2], [hx - hr * 2.2, hy - hr * 0.95 + droop * hr], [hx - hr * 1.9, hy - hr * 0.65 + droop * hr * 0.8], [hx - hr * 0.6, hy + hr * 0.12]], sk.d);
+    if (o.earring) P.px(hx - hr * 1.5, hy - hr * 0.3 + droop * hr * 0.8, C.gold);
+    P.se(hx, hy, hr * 1.05, hr * 0.95, sk.b);
+    P.e(hx + hr * 0.45, hy + hr * 0.42, hr * 0.78, hr * 0.5, sk.b);
+    P.clipE(hx + hr * 0.45, hy + hr * 0.42, hr * 0.78, hr * 0.5, () => P.e(hx + hr * 0.7, hy + hr * 0.75, hr * 0.8, hr * 0.4, sk.d));
+    P.p([[hx + hr * 0.5, hy - hr * 0.28], [hx + hr * 1.6, hy + hr * 0.32], [hx + hr * 1.0, hy + hr * 0.52], [hx + hr * 0.6, hy + hr * 0.25]], sk.l);
+    P.px(hx + hr * 1.15, hy + hr * 0.4, sk.d);
+    const ex = hx + hr * 0.3, ey = hy - hr * 0.2;
+    P.r(ex - 0.5, ey - 0.6, Math.max(2, hr * 0.55), Math.max(2, hr * 0.42), o.eye || '#ffe24a');
+    P.px(ex + Math.max(1, hr * 0.32), ey, C.ink);
+    P.l(ex - hr * 0.4, ey - hr * 0.5, ex + hr * 0.55, ey - hr * 0.22, 1.1, sk.dd);
+    if (atk) { P.p([[hx + hr * 0.05, hy + hr * 0.48], [hx + hr * 1.05, hy + hr * 0.42], [hx + hr * 0.75, hy + hr * 1.0], [hx + hr * 0.15, hy + hr * 0.9]], '#5a1018'); P.px(hx + hr * 0.3, hy + hr * 0.52, C.white); P.px(hx + hr * 0.8, hy + hr * 0.48, C.white); }
+    else { P.l(hx + hr * 0.02, hy + hr * 0.62, hx + hr * 0.98, hy + hr * 0.55, 1.1, sk.dd); P.px(hx + hr * 0.55, hy + hr * 0.7, C.white); }
+    if (o.scar) P.l(hx + hr * 0.1, hy - hr * 0.6, hx + hr * 0.5, hy + hr * 0.1, 1.1, sk.dd);
+  }
+  function headOrc(G, o = {}) {
+    const { P, hx, hy, hr, atk, sk } = G;
+    P.p([[hx - hr * 0.6, hy - hr * 0.25], [hx - hr * 1.55, hy - hr * 0.8], [hx - hr * 0.75, hy + hr * 0.3]], sk.d);
+    P.se(hx, hy - hr * 0.1, hr, hr * 0.92, sk.b);
+    P.se(hx + hr * 0.3, hy + hr * 0.52, hr * 0.98, hr * 0.62, sk.b, 0.8);
+    P.r(hx - hr * 0.15, hy - hr * 0.5, hr * 1.25, Math.max(1.5, hr * 0.34), sk.d); // brow ridge
+    P.r(hx + hr * 0.4, hy - hr * 0.16, Math.max(2, hr * 0.42), Math.max(1, hr * 0.26), o.eye || '#ff3a24');
+    P.e(hx + hr * 1.02, hy + hr * 0.06, hr * 0.3, hr * 0.3, sk.l);
+    if (atk) P.p([[hx + hr * 0.1, hy + hr * 0.55], [hx + hr * 1.22, hy + hr * 0.5], [hx + hr * 1.0, hy + hr * 1.05], [hx + hr * 0.2, hy + hr * 0.98]], '#4a0e14');
+    else P.l(hx + hr * 0.1, hy + hr * 0.6, hx + hr * 1.18, hy + hr * 0.58, 1.1, sk.dd);
+    const tl = o.bigTusks ? 0.62 : 0.48;
+    for (const tx of [hx + hr * 0.5, hx + hr * 1.05]) P.p([[tx - hr * 0.14, hy + hr * 0.7], [tx + hr * 0.02, hy + hr * (0.7 - tl)], [tx + hr * 0.16, hy + hr * 0.7]], C.bone);
+    if (o.scar) { P.l(hx + hr * 0.6, hy - hr * 0.8, hx + hr * 0.75, hy + hr * 0.2, 1.1, shade(sk.b, 0.25)); }
+    if (o.paint) { P.r(hx + hr * 0.25, hy - hr * 0.05, hr * 0.9, Math.max(1, hr * 0.22), o.paint); }
+  }
+  function headHob(G, o = {}) {
+    const { P, hx, hy, hr, atk, sk } = G;
+    P.p([[hx - hr * 0.4, hy - hr * 0.3], [hx - hr * 1.9, hy - hr * 0.85], [hx - hr * 0.5, hy + hr * 0.3]], sk.b);
+    P.p([[hx - hr * 0.6, hy - hr * 0.15], [hx - hr * 1.5, hy - hr * 0.6], [hx - hr * 0.6, hy + hr * 0.12]], sk.d);
+    P.se(hx, hy, hr, hr * 0.95, sk.b);
+    P.se(hx + hr * 0.35, hy + hr * 0.45, hr * 0.85, hr * 0.52, sk.b, 0.8);
+    P.e(hx + hr * 1.0, hy + hr * 0.1, hr * 0.36, hr * 0.34, '#6a7aa8'); // blue-tinged hobgoblin nose
+    P.r(hx + hr * 0.3, hy - hr * 0.2, Math.max(2, hr * 0.45), Math.max(1, hr * 0.3), '#ffd84a');
+    P.px(hx + hr * 0.62, hy - hr * 0.12, C.ink);
+    P.l(hx + hr * 0.05, hy - hr * 0.5, hx + hr * 0.8, hy - hr * 0.32, 1.1, sk.dd);
+    if (atk) { P.p([[hx + hr * 0.15, hy + hr * 0.55], [hx + hr * 1.1, hy + hr * 0.5], [hx + hr * 0.9, hy + hr * 0.95]], '#4a0e14'); P.px(hx + hr * 0.4, hy + hr * 0.58, C.white); P.px(hx + hr * 0.8, hy + hr * 0.55, C.white); }
+    else { P.l(hx + hr * 0.15, hy + hr * 0.62, hx + hr * 1.05, hy + hr * 0.6, 1.1, sk.dd); P.px(hx + hr * 0.5, hy + hr * 0.68, C.white); P.px(hx + hr * 0.85, hy + hr * 0.66, C.white); }
+  }
+
+  // ---------- reusable gear ----------
+  const gear = {
+    loin(G, col) { const { P, cx, hipY, tW, u } = G; P.p([[cx - tW * 0.48, hipY - 0.6 * u], [cx + tW * 0.5, hipY - 0.6 * u], [cx + tW * 0.42, hipY + 2.2 * u], [cx + tW * 0.1, hipY + 1.5 * u], [cx - tW * 0.15, hipY + 2.5 * u], [cx - tW * 0.45, hipY + 1.6 * u]], col); },
+    belt(G, col, buckle) { const { P, cx, hipY, tW, u } = G; P.r(cx - tW * 0.5, hipY - 1.1 * u, tW * 1.02, Math.max(1.5, 0.9 * u), col); if (buckle) P.r(cx + tW * 0.1, hipY - 1.2 * u, Math.max(2, 0.9 * u), Math.max(2, 1.1 * u), buckle); },
+    rags(G, col) { // torn tunic with a ragged hem
+      const { P, cx, tTop, hipY, tW, u, lean } = G, t = tones(col);
+      P.p([[cx - tW * 0.5 + lean * 0.4, tTop + 0.6 * u], [cx + tW * 0.48 + lean * 0.8, tTop + 0.6 * u], [cx + tW * 0.46, hipY + 0.9 * u], [cx + tW * 0.2, hipY + 0.3 * u], [cx, hipY + 1.2 * u], [cx - tW * 0.25, hipY + 0.4 * u], [cx - tW * 0.48, hipY + 1 * u]], t.b);
+      P.l(cx + tW * 0.3 + lean * 0.7, tTop + 1 * u, cx + tW * 0.36, hipY, 1.2, t.d);
+      P.px(cx - tW * 0.1, tTop + 2.6 * u, t.dd); P.px(cx + tW * 0.15, tTop + 3.6 * u, t.l);
+    },
+    vest(G, col, studs) { // (studded) leather vest
+      const { P, cx, tTop, hipY, tW, u, lean } = G, t = tones(col);
+      const pts = [[cx - tW * 0.5 + lean * 0.4, tTop + 0.5 * u], [cx + tW * 0.5 + lean * 0.8, tTop + 0.5 * u], [cx + tW * 0.44, hipY - 0.3 * u], [cx - tW * 0.46, hipY - 0.3 * u]];
+      P.p(pts, t.b); P.clipP(pts, () => { P.e(cx + tW * 0.5, hipY - 1 * u, tW * 0.5, (hipY - tTop) * 0.7, t.d); P.e(cx - tW * 0.4, tTop + 1 * u, tW * 0.3, 1.2 * u, t.l); });
+      P.l(cx + tW * 0.05 + lean * 0.6, tTop + 0.8 * u, cx + tW * 0.02, hipY - 0.5 * u, 1.1, t.dd); // lacing seam
+      if (studs) for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) P.px(cx - tW * 0.32 + k * tW * 0.3 + lean * 0.6 * (1 - r / 3), tTop + (1.4 + r * 1.35) * u, k === 1 && r === 1 ? C.steelL : C.stud);
+    },
+    plate(G, col, trim) { // metal cuirass with a centre ridge, highlight and rivets
+      const { P, cx, tTop, hipY, tW, u, lean } = G, t = tones(col);
+      const pts = [[cx - tW * 0.52 + lean * 0.4, tTop + 0.3 * u], [cx + tW * 0.52 + lean * 0.8, tTop + 0.3 * u], [cx + tW * 0.46, hipY - 0.6 * u], [cx, hipY + 0.2 * u], [cx - tW * 0.48, hipY - 0.6 * u]];
+      P.p(pts, t.b);
+      P.clipP(pts, () => { P.e(cx + tW * 0.55, hipY - 1.4 * u, tW * 0.45, (hipY - tTop) * 0.8, t.d); P.e(cx - tW * 0.25, tTop + 1.6 * u, tW * 0.22, 1.4 * u, t.h); });
+      P.l(cx + tW * 0.1 + lean * 0.6, tTop + 0.6 * u, cx + tW * 0.05, hipY - 0.2 * u, 1.1, t.l);
+      P.l(cx - tW * 0.45 + lean * 0.4, tTop + (hipY - tTop) * 0.55, cx + tW * 0.45 + lean * 0.6, tTop + (hipY - tTop) * 0.55, 1.1, t.dd);
+      for (const k of [-0.35, 0.35]) P.px(cx + tW * k + lean * 0.6, tTop + 1.1 * u, trim || C.stud);
+      if (trim) P.l(cx - tW * 0.5 + lean * 0.4, tTop + 0.4 * u, cx + tW * 0.5 + lean * 0.8, tTop + 0.4 * u, 1.2, trim);
+    },
+    pauldron(G, x, y, col, o = {}) {
+      const { P, u } = G, r = (o.r || 1.7) * u;
+      P.se(x, y, r * 1.1, r * 0.85, col);
+      P.l(x - r * 0.9, y + r * 0.4, x + r * 0.9, y + r * 0.4, 1.1, shade(col, -0.4));
+      if (o.spikes) for (let k = 0; k < o.spikes; k++) { const sx = x - r * 0.6 + k * r * 0.6; P.p([[sx - 0.5 * u, y - r * 0.5], [sx, y - r * 1.5], [sx + 0.5 * u, y - r * 0.5]], o.spikeCol || C.steelL); }
+      if (o.skull) { P.e(x, y - r * 0.1, r * 0.6, r * 0.55, C.bone); P.px(x - r * 0.2, y - r * 0.15, C.ink); P.px(x + r * 0.25, y - r * 0.15, C.ink); }
+      if (o.trim) P.l(x - r, y - r * 0.2, x + r * 0.8, y - r * 0.55, 1.1, o.trim);
+    },
+    bracer(G, x1, y1, x2, y2, col, studs) { const { P, u } = G; P.l(x1 + (x2 - x1) * 0.35, y1 + (y2 - y1) * 0.35, x1 + (x2 - x1) * 0.78, y1 + (y2 - y1) * 0.78, 2.1 * u * G.b, col); if (studs) P.px(x1 + (x2 - x1) * 0.56, y1 + (y2 - y1) * 0.56 - 0.3 * u, C.stud); },
+    cape(G, col) {
+      const { P, cx, tTop, fy, tW, u, sw } = G, t = tones(col);
+      const pts = [[cx - tW * 0.35, tTop + 0.6 * u], [cx + tW * 0.15, tTop + 0.6 * u], [cx - tW * 0.4 - 1 * u, fy - 1.2 * u], [cx - tW * 0.7 - 2.4 * u + sw * 0.6 * u, fy - 1.8 * u], [cx - tW * 0.95 - 2.8 * u + sw * u, fy - 3.4 * u]];
+      P.p(pts, t.b); P.l(cx - tW * 0.4, tTop + 2 * u, cx - tW * 0.8 - 2 * u + sw * u, fy - 2.6 * u, 1.2, t.d);
+    },
+    fur(G, col) { // fur mantle across the shoulders
+      const { P, cx, tTop, tW, u, lean } = G, t = tones(col);
+      for (let k = 0; k < 6; k++) P.e(cx - tW * 0.55 + k * tW * 0.22 + lean * 0.5, tTop + 0.7 * u + (k % 2) * 0.4 * u, 1.3 * u, 1.1 * u, k % 2 ? t.b : t.l);
+      P.e(cx - tW * 0.1 + lean * 0.5, tTop + 1.4 * u, tW * 0.55, 0.9 * u, t.d);
+    },
+    banner(G, col, sigil) { // trophy banner on a pole strapped to the back
+      const { P, cx, tTop, tW, u, hy, hr, sw } = G, px0 = cx - tW * 0.45, top = hy - hr * 2.6 - 4 * u;
+      P.l(px0, tTop + 3 * u, px0 - 0.5 * u, top, 1.4, C.woodD);
+      const w = 4.2 * u, fl = sw * 0.6 * u;
+      P.p([[px0 - 0.5 * u, top + 0.6 * u], [px0 - 0.5 * u - w, top + 0.4 * u + fl], [px0 - 0.5 * u - w + 0.8 * u, top + 3.2 * u + fl], [px0 - 0.5 * u - w, top + 6 * u + fl], [px0 - 0.5 * u, top + 6.2 * u]], col);
+      if (sigil) { P.e(px0 - 0.5 * u - w * 0.5, top + 3.2 * u + fl * 0.5, 1.1 * u, 1 * u, sigil); P.px(px0 - 0.5 * u - w * 0.6, top + 3.1 * u + fl * 0.5, C.ink); P.px(px0 - 0.5 * u - w * 0.38, top + 3.1 * u + fl * 0.5, C.ink); }
+      P.e(px0 - 0.5 * u, top - 0.4 * u, 0.8 * u, 0.8 * u, C.gold);
+    },
+    skulls(G, n) { const { P, cx, hipY, tW, u } = G; for (let k = 0; k < n; k++) { const x = cx - tW * 0.35 + k * tW * 0.3, y = hipY + 0.6 * u; P.e(x, y, 0.8 * u, 0.75 * u, C.bone); P.px(x - 0.3 * u, y - 0.1 * u, C.ink); P.px(x + 0.3 * u, y - 0.1 * u, C.ink); } },
+    necklace(G, col) { const { P, cx, tTop, tW, u, lean } = G; for (let k = 0; k < 5; k++) P.px(cx - tW * 0.3 + k * tW * 0.15 + lean * 0.6, tTop + 1 * u + Math.abs(k - 2) * -0.25 * u + 0.6 * u, col); },
+    paint(G, col) { const { P, cx, tTop, hipY, tW, u, lean } = G; P.l(cx - tW * 0.35 + lean * 0.5, tTop + 1.4 * u, cx + tW * 0.3 + lean * 0.7, tTop + 2.4 * u, 1.2, col); P.l(cx - tW * 0.3 + lean * 0.5, tTop + 2.8 * u, cx + tW * 0.32 + lean * 0.6, tTop + 3.8 * u, 1.2, col); },
+  };
+
+  // ---------- the humanoid rig ----------
+  // sp: { H, build, headK, legK, armK, lean, species, skin, eye, grow, wa(atk,sw,def), backArm(atk,sw,def),
+  //       legCol(T), boot(T), torso(G), back(G), head(G) , headGear(G), front(G), armGear(G, side, sx,sy,ex,ey,hx,hy),
+  //       weapon(T), weapon2(T), face }
+  function figure(sp, pose) {
+    const T = pose.tier || 1, atk = pose.atk || 0;
+    const H = Math.round(sp.H * (1 + (T - 1) * (sp.grow || 0))), u = H / 16, b = (sp.build || 1) * (1 + (T - 1) * (sp.bulk || 0));
+    const W = Math.ceil(H * 2.9), HC = Math.ceil(H * 2.15);
+    const S = surf(W, HC), P = S.P;
+    const cx = Math.round(W * 0.42), fy = Math.round(H * 1.95);
+    const ph = pose.walk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
+    const legL = 5 * u * (sp.legK || 1), hipY = fy - legL - bob + (atk === 2 ? 0.5 * u : 0);
+    const tH = 5.4 * u * (sp.torsoK || 1), tW = 5 * u * b;
+    const lean = (sp.lean || 0) * u + (atk === 2 ? 0.9 * u : atk === 1 ? -0.5 * u : 0);
+    const tTop = hipY - tH;
+    const hr = 2.3 * u * (sp.headK || 1);
+    const hx = cx + 0.6 * u + lean * 1.2 + (sp.headDX || 0) * u, hy = tTop - hr * 0.7 + (sp.headDY || 0) * u;
+    const sk = tones(sp.skin);
+    const shY = tTop + 1.2 * u, bsx = cx - tW * 0.34 + lean * 0.5, fsx = cx + tW * 0.32 + lean * 0.75;
+    const Gx = { P, u, b, T, pose, atk, sw, cx, fy, hipY, tTop, tH, tW, hx, hy, hr, sk, lean, shY, W, H, sp };
+    // weapon + arm angles
+    let wa = atk === 1 ? -2.35 : atk === 2 ? 0.55 : -0.95 + sw * 0.22;
+    if (sp.wa) wa = sp.wa(atk, sw, wa, T);
+    const armL = 5.2 * u * (sp.armK || 1), aw = 1.9 * u * b * (sp.armW || 1);
+    const armA = wa + 1.25, eA = armA + 0.4, hA = armA - 0.3;
+    const ex = fsx + Math.cos(eA) * armL * 0.5, ey = shY + Math.sin(eA) * armL * 0.5;
+    const hxf = ex + Math.cos(hA) * armL * 0.52, hyf = ey + Math.sin(hA) * armL * 0.52;
+    let bA = atk === 1 ? 0.75 : atk === 2 ? 2.25 : Math.PI / 2 + 0.2 - sw * 0.55;
+    if (sp.backArm) bA = sp.backArm(atk, sw, bA, T);
+    const bex = bsx + Math.cos(bA + 0.25) * armL * 0.5, bey = shY + Math.sin(bA + 0.25) * armL * 0.5;
+    const bhx = bex + Math.cos(bA - 0.2) * armL * 0.5, bhy = bey + Math.sin(bA - 0.2) * armL * 0.5;
+    Object.assign(Gx, { hand: [hxf, hyf], bhand: [bhx, bhy], wa, bA });
+    const armCol = (side) => (sp.sleeve ? sp.sleeve(T, side) : null) || (side === 'back' ? sk.d : sk.b);
+
+    if (sp.back) sp.back(Gx);
+    // back arm (+ off-hand weapon)
+    const bc = armCol('back');
+    P.limb(bsx, shY, bex, bey, aw * 0.95, bc); P.limb(bex, bey, bhx, bhy, aw * 0.85, bc);
+    if (sp.armGear) sp.armGear(Gx, 'back', bsx, shY, bex, bey, bhx, bhy);
+    P.e(bhx, bhy, aw * 0.55, aw * 0.55, sk.d);
+    const w2 = sp.weapon2 && sp.weapon2(T);
+    if (w2 && !pose.unarmed) WEAP[w2](P, bhx, bhy, bA - 1.25 + (atk ? 0 : -0.2), u, T, {});
+    // legs
+    const lw = 1.9 * u * b * (sp.legW || 1), lc = (sp.legCol && sp.legCol(T)) || sk.b, boot = sp.boot && sp.boot(T);
+    const leg = (off, col, front) => {
+      const kx = cx + off * 0.8 + 0.5 * u, ky = hipY + legL * 0.5, fx = cx + off * 1.15, fyy = fy - 0.5 * u;
+      P.limb(cx + off * 0.3, hipY, kx, ky, lw, col); P.limb(kx, ky, fx, fyy, lw * 0.9, col);
+      if (boot) { P.r(fx - lw * 0.5, fyy - 1.8 * u, lw, 1.8 * u, front ? boot : shade(boot, -0.2)); P.e(fx + 0.6 * u, fy - 0.6 * u, lw * 0.85, 0.75 * u, front ? boot : shade(boot, -0.2)); }
+      else { P.e(fx + 0.7 * u, fy - 0.55 * u, lw * 0.8, 0.65 * u, col); P.px(fx + 1.4 * u, fy - 0.4 * u, shade(col, -0.35)); }
+      if (sp.legGear) sp.legGear(Gx, kx, ky, fx, fyy, front);
+    };
+    leg(-sw * 1.7 * u - 0.6 * u, shade(lc, -0.18), false);
+    leg(sw * 1.7 * u + 0.6 * u, lc, true);
+    // torso
+    const tc = sp.torsoCol ? sp.torsoCol(T) : sk.b, tt = tones(tc);
+    const tp = [[cx - tW * 0.5 + lean * 0.4, tTop + 0.4 * u], [cx + tW * 0.5 + lean * 0.8, tTop + 0.4 * u], [cx + tW * 0.42, hipY + 0.3 * u], [cx - tW * 0.44, hipY + 0.3 * u]];
+    P.p(tp, tt.b); P.e(cx + lean * 0.6, tTop + 0.9 * u, tW * 0.52, 1.2 * u, tt.b);
+    if (sp.belly) P.se(cx + tW * 0.15, hipY - tH * 0.35, tW * 0.62, tH * 0.42, tc);
+    P.clipP(tp, () => { P.e(cx + tW * 0.55, hipY - tH * 0.25, tW * 0.42, tH * 0.7, tt.d); P.e(cx - tW * 0.3 + lean * 0.4, tTop + 1.5 * u, tW * 0.22, 1.2 * u, tt.l); });
+    if (sp.muscles) { P.e(cx - tW * 0.12 + lean * 0.5, tTop + 1.9 * u, tW * 0.24, 0.9 * u, tt.l); P.e(cx + tW * 0.22 + lean * 0.6, tTop + 1.9 * u, tW * 0.22, 0.9 * u, tt.b);
+      for (let k = 0; k < 3; k++) P.r(cx - 0.2 * u + lean * 0.3, tTop + (3 + k * 0.9) * u, 1.2 * u, Math.max(1, 0.35 * u), tt.d); }
+    if (sp.torso) sp.torso(Gx);
+    // head
+    (sp.species === 'orc' ? headOrc : sp.species === 'hob' ? headHob : headGob)(Gx, sp.face ? sp.face(T) : {});
+    if (sp.headGear) sp.headGear(Gx);
+    if (sp.front) sp.front(Gx);
+    // front arm + weapon
+    const fc = armCol('front');
+    P.limb(fsx, shY, ex, ey, aw, fc); P.limb(ex, ey, hxf, hyf, aw * 0.9, fc);
+    if (sp.armGear) sp.armGear(Gx, 'front', fsx, shY, ex, ey, hxf, hyf);
+    const wpn = sp.weapon && sp.weapon(T);
+    if (wpn && !pose.unarmed) WEAP[wpn](P, hxf, hyf, wa, u, T, { swing: atk === 1 });
+    P.e(hxf, hyf, aw * 0.55, aw * 0.55, sk.b);
+    if (sp.after) sp.after(Gx);
+    const c = finishS(S, (sp.seed || 5) + (pose.walk || 0) * 3 + T * 11 + atk * 17);
+    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 } };
+  }
+
+  // ---------- head-gear helpers ----------
+  const helm = {
+    pot(G) { const { P, hx, hy, hr, u } = G; P.se(hx - hr * 0.05, hy - hr * 0.55, hr * 1.12, hr * 0.62, C.rust); P.r(hx - hr * 1.15, hy - hr * 0.35, hr * 2.3, Math.max(1, u * 0.6), C.rustD); P.px(hx + hr * 0.4, hy - hr * 0.8, '#b08c6a'); },
+    horned(G, horn = C.bone) { const { P, hx, hy, hr, u } = G;
+      P.l(hx - hr * 0.6, hy - hr * 0.7, hx - hr * 1.5, hy - hr * 1.9, 1.6 * u, horn); P.l(hx + hr * 0.4, hy - hr * 0.8, hx + hr * 0.9, hy - hr * 2.0, 1.5 * u, horn);
+      P.se(hx, hy - hr * 0.5, hr * 1.12, hr * 0.68, C.iron); P.r(hx - hr * 1.12, hy - hr * 0.3, hr * 2.25, Math.max(1, u * 0.6), C.ironD);
+      P.r(hx + hr * 0.55, hy - hr * 0.35, Math.max(1, u * 0.6), hr * 0.85, C.ironD); },
+    cap(G, col) { const { P, hx, hy, hr, u } = G; P.se(hx - hr * 0.1, hy - hr * 0.58, hr * 1.0, hr * 0.5, col); P.r(hx + hr * 0.2, hy - hr * 0.45, hr * 1.0, Math.max(1, u * 0.5), shade(col, -0.3)); },
+    hood(G, col, mask, open) { const { P, hx, hy, hr, u } = G;
+      if (open) { // an open cowl: covers the crown and the back of the head but leaves the face in view
+        P.p([[hx - hr * 1.35, hy - hr * 0.1], [hx - hr * 0.35, hy + hr * 0.25], [hx - hr * 0.95, hy + hr * 1.25]], shade(col, -0.22));
+        P.se(hx - hr * 0.5, hy - hr * 0.4, hr * 1.0, hr * 0.98, col);
+        P.p([[hx - hr * 0.3, hy - hr * 1.28], [hx + hr * 0.75, hy - hr * 0.95], [hx + hr * 1.05, hy - hr * 0.5], [hx + hr * 0.1, hy - hr * 0.55], [hx - hr * 0.5, hy - hr * 0.5]], col);
+        P.l(hx + hr * 0.1, hy - hr * 0.5, hx + hr * 1.0, hy - hr * 0.52, 1, shade(col, -0.45));
+        P.px(hx - hr * 0.2, hy - hr * 1.05, shade(col, 0.35)); return; }
+      P.se(hx - hr * 0.25, hy - hr * 0.2, hr * 1.25, hr * 1.12, col); P.e(hx + hr * 0.5, hy + hr * 0.15, hr * 0.7, hr * 0.7, '#140e14');
+      if (mask) P.r(hx + hr * 0.1, hy + hr * 0.3, hr * 1.1, hr * 0.55, mask); },
+    topknot(G, col) { const { P, hx, hy, hr, u } = G; P.e(hx - hr * 0.35, hy - hr * 1.0, hr * 0.45, hr * 0.45, col); P.l(hx - hr * 0.5, hy - hr * 1.2, hx - hr * 1.3, hy - hr * 0.4, 1.3 * u, col); },
+    mohawk(G, col, tall) { const { P, hx, hy, hr, u } = G; P.p([[hx - hr * 0.9, hy - hr * 0.6], [hx - hr * 0.6, hy - hr * (tall ? 2.0 : 1.6)], [hx + hr * 0.1, hy - hr * (tall ? 2.2 : 1.7)], [hx + hr * 0.5, hy - hr * 0.8]], col); P.l(hx - hr * 0.4, hy - hr * 1.5, hx + hr * 0.2, hy - hr * 1.7, 1.1, shade(col, 0.3)); },
+    crown(G, T) { const { P, hx, hy, hr, u } = G, y = hy - hr * 0.75, w = hr * (T >= 3 ? 1.25 : 1.05), hgt = hr * (T >= 3 ? 1.3 : T >= 2 ? 0.95 : 0.7), col = T >= 2 ? C.gold : C.iron;
+      P.r(hx - w, y - u * 0.2, w * 2, Math.max(2, u), T >= 2 ? C.goldD : C.ironD);
+      for (let k = 0; k < (T >= 3 ? 5 : 4); k++) { const x = hx - w + (k + 0.5) * (2 * w / (T >= 3 ? 5 : 4)); P.p([[x - u * 0.55, y], [x, y - hgt + (k % 2) * u * 0.5], [x + u * 0.55, y]], col); if (T >= 2) P.px(x, y - hgt + (k % 2) * u * 0.5, C.goldL); }
+      if (T >= 2) P.e(hx + hr * 0.1, y + u * 0.3, u * 0.7, u * 0.6, T >= 3 ? '#e02040' : '#3a6aff');
+      if (T >= 3) { P.e(hx - w * 0.6, y + u * 0.3, u * 0.45, u * 0.45, '#40c060'); P.e(hx + w * 0.7, y + u * 0.3, u * 0.45, u * 0.45, '#40c060'); } },
+    feathers(G, T) { const { P, hx, hy, hr, u } = G, n = T >= 3 ? 7 : 4, cols = ['#d83a2a', '#f0c038', '#3a8ad8', '#f4f0e0'];
+      for (let k = 0; k < n; k++) { const a = -2.6 + k * (1.5 / (n - 1)), len = hr * (T >= 3 ? 2.3 : 1.8); P.l(hx - hr * 0.2, hy - hr * 0.6, hx - hr * 0.2 + Math.cos(a) * len, hy - hr * 0.6 + Math.sin(a) * len, 1.5 * u, cols[k % 4]); }
+      P.r(hx - hr * 1.0, hy - hr * 0.75, hr * 2.0, Math.max(1.5, u * 0.8), T >= 3 ? C.gold : C.leather); },
+  };
+  const studVestOrPlate = (G, T, cols) => (T >= 3 ? gear.plate(G, cols[2] || C.steel, cols[3]) : T >= 2 ? gear.vest(G, cols[1] || C.leather, true) : null);
+
+  const SPECS = {
+    // ===== GOBLIN STABBERS: rags + bone shank → studded leather, pot helm, iron dagger → scrap plate, horned helm, dual daggers =====
+    goblin: { H: 18, headK: 1.38, legK: 0.82, build: 0.88, species: 'gob', skin: '#72b03c', lean: 0.5, seed: 21,
+      face: (T) => ({ eye: T >= 3 ? '#ff7a30' : '#ffe24a', earring: T >= 2, scar: T >= 3 }),
+      legCol: (T) => (T >= 2 ? '#5a4632' : null), boot: (T) => (T >= 3 ? C.ironD : T >= 2 ? C.leatherD : null),
+      torso(G) { const T = G.T;
+        if (T === 1) { gear.rags(G, '#7a5a34'); gear.belt(G, C.rope); }
+        else if (T === 2) { gear.loin(G, '#6a4a2c'); gear.vest(G, C.leather, true); gear.belt(G, C.leatherD, C.iron); }
+        else { gear.loin(G, '#5a3a20'); gear.plate(G, '#8c8a84'); G.P.r(G.cx - G.tW * 0.3, G.tTop + 2.4 * G.u, G.tW * 0.35, 1.6 * G.u, C.rust); G.P.px(G.cx - G.tW * 0.25, G.tTop + 2.8 * G.u, C.stud); gear.belt(G, C.leatherD, C.gold); gear.skulls(G, 1); } },
+      headGear(G) { if (G.T === 2) helm.pot(G); if (G.T >= 3) helm.horned(G); },
+      armGear(G, side, sx, sy, ex, ey, hx, hy) { if (G.T >= 2) gear.bracer(G, ex, ey, hx, hy, C.leatherD, G.T >= 3); if (G.T >= 3 && side === 'front') gear.pauldron(G, sx, sy, C.iron, { spikes: 2, r: 1.4 }); },
+      weapon: () => 'shank', weapon2: (T) => (T >= 3 ? 'shank' : null) },
+
+    // ===== GOBLIN SLINGERS: rags + cap → hooded jerkin, rock pouch → studded leather, feathered band, bandolier, iron shot =====
+    goblin_sling: { H: 18, headK: 1.38, legK: 0.82, build: 0.86, species: 'gob', skin: '#80bc48', lean: 0.3, seed: 33,
+      face: (T) => ({ eye: '#ffe24a', droop: 0.15 }),
+      legCol: (T) => (T >= 2 ? '#4a3a2a' : null), boot: (T) => (T >= 2 ? C.leatherD : null),
+      wa: (atk, sw, d) => (atk === 1 ? -1.7 : atk === 2 ? -0.15 : -0.6 + sw * 0.15),
+      back(G) { if (G.T >= 2) { const { P, cx, tTop, tW, u } = G; P.se(cx - tW * 0.55, tTop + 3.6 * u, 1.5 * u, 1.8 * u, C.leatherD); } },
+      torso(G) { const T = G.T;
+        if (T === 1) { gear.rags(G, '#8a6a3c'); gear.belt(G, C.rope); }
+        else { gear.loin(G, '#5a4a2c'); gear.vest(G, T >= 3 ? '#6a4628' : '#7a5a30', T >= 3); gear.belt(G, C.leatherD, T >= 3 ? C.iron : null);
+          const { P, cx, hipY, tW, u } = G; P.se(cx + tW * 0.38, hipY - 0.2 * u, 1.1 * u, 1.1 * u, C.leather); // rock pouch
+          if (T >= 3) { P.l(G.cx - G.tW * 0.45 + G.lean * 0.4, G.tTop + 0.8 * u, G.cx + G.tW * 0.42, G.hipY - 1.2 * u, 1.3, C.leatherD); for (let k = 0; k < 3; k++) P.px(G.cx - G.tW * 0.2 + k * G.tW * 0.22, G.tTop + (1.8 + k * 1.1) * u, C.iron); } } },
+      headGear(G) { if (G.T === 1) helm.cap(G, C.leather); else if (G.T === 2) helm.hood(G, '#3e5a2a', null, true); else { helm.cap(G, '#5a3a22'); const { P, hx, hy, hr, u } = G; P.l(hx - hr * 0.8, hy - hr * 0.8, hx - hr * 1.8, hy - hr * 2.2, 1.4 * u, '#d83a2a'); P.l(hx - hr * 0.6, hy - hr * 0.85, hx - hr * 1.1, hy - hr * 2.3, 1.1 * u, '#f4f0e0'); } },
+      armGear(G, side, sx, sy, ex, ey, hx, hy) { if (G.T >= 3) gear.bracer(G, ex, ey, hx, hy, C.leatherD, true); },
+      weapon: () => 'sling' },
+
+    // ===== GOBLIN SNEAKS: dark rags + scarf → hood, cloak, twin daggers → black studded leather, skull mask, venom blades =====
+    goblin_sneak: { H: 18, headK: 1.36, legK: 0.84, build: 0.82, species: 'gob', skin: '#5c9634', lean: 1.2, seed: 47,
+      face: (T) => ({ eye: T >= 3 ? '#c070ff' : '#ff5a3a', droop: 0.3 }),
+      legCol: () => '#2a2632', boot: (T) => (T >= 2 ? '#1c1820' : null), sleeve: (T, side) => (side === 'back' ? '#221e2a' : '#2e2a38'),
+      back(G) { if (G.T >= 2) gear.cape(G, G.T >= 3 ? '#1a1622' : '#2a2434'); },
+      torso(G) { if (G.T === 1) { gear.rags(G, '#2e2a38'); gear.belt(G, '#1c1820'); } else { gear.vest(G, G.T >= 3 ? '#1e1a26' : '#2a2632', G.T >= 3); gear.belt(G, '#141018', G.T >= 3 ? C.steel : null); } },
+      headGear(G) { const { P, hx, hy, hr, u } = G;
+        if (G.T === 1) P.r(hx + hr * 0.05, hy + hr * 0.3, hr * 1.2, hr * 0.5, '#3a3444');
+        else helm.hood(G, G.T >= 3 ? '#16121c' : '#26222e', G.T >= 3 ? null : '#3a3444');
+        if (G.T >= 3) { P.r(hx + hr * 0.1, hy + hr * 0.15, hr * 1.1, hr * 0.7, C.bone); P.px(hx + hr * 0.4, hy + hr * 0.35, C.ink); P.px(hx + hr * 0.8, hy + hr * 0.35, C.ink); P.r(hx + hr * 0.3, hy - hr * 0.2, 2, 1, '#e0a0ff'); } },
+      after(G) { if (G.T >= 3 && !G.pose.unarmed) { const { P, hand, bhand, u } = G; P.px(hand[0] + 2 * u, hand[1] + 1.6 * u, '#7dff6a'); P.px(bhand[0] + 1.5 * u, bhand[1] + 1.8 * u, '#7dff6a'); } },
+      weapon: () => 'shank', weapon2: (T) => (T >= 2 ? 'shank' : null) },
+
+    // ===== ORC GRUNTS: bare chest + flint axe → studded leather, iron axe → steel plate, horned helm, DUAL axes =====
+    orc: { H: 24, headK: 1.0, build: 1.22, species: 'orc', skin: '#5e9038', lean: 0.4, seed: 61, muscles: true, grow: 0.04,
+      face: (T) => ({ scar: T >= 2, bigTusks: T >= 3, eye: T >= 3 ? '#ffb030' : '#ff3a24' }),
+      legCol: (T) => (T >= 3 ? '#3a3a40' : '#4a3424'), boot: (T) => (T >= 3 ? C.ironD : T >= 2 ? C.leatherD : null),
+      torso(G) { const T = G.T; gear.loin(G, T >= 3 ? '#5a2018' : '#6a4a2c');
+        if (T === 2) { gear.vest(G, C.leather, true); gear.belt(G, C.leatherD, C.iron); }
+        else if (T >= 3) { gear.plate(G, C.steel); gear.belt(G, C.leatherD, C.steelD); }
+        else gear.belt(G, C.rope); },
+      headGear(G) { if (G.T === 1) helm.topknot(G, '#1e1a16'); if (G.T === 2) { helm.topknot(G, '#1e1a16'); } if (G.T >= 3) helm.horned(G, C.boneD); },
+      armGear(G, side, sx, sy, ex, ey, hx, hy) {
+        if (G.T === 2) { gear.bracer(G, ex, ey, hx, hy, C.leatherD, true); if (side === 'front') gear.pauldron(G, sx, sy, C.fur, { r: 1.6 }); }
+        if (G.T >= 3) { gear.bracer(G, ex, ey, hx, hy, C.steelD); gear.pauldron(G, sx, sy, side === 'front' ? C.steel : C.steelD, { spikes: side === 'front' ? 3 : 0, r: 1.8 }); } },
+      weapon: () => 'axe', weapon2: (T) => (T >= 3 ? 'axe' : null) },
+
+    // ===== ORC BERSERKER: war paint + rusty cleaver-axe → fur kilt, bone necklace, bandages, double iron axe → blood paint, spiked shoulder, chains, steel axe =====
+    berserker: { H: 27, headK: 0.96, build: 1.45, species: 'orc', skin: '#5a8a34', lean: 0.9, seed: 73, muscles: true, grow: 0.05, bulk: 0.05,
+      face: (T) => ({ scar: true, bigTusks: T >= 2, eye: T >= 3 ? '#ff2a1a' : '#ff5a24', paint: T >= 3 ? '#b01818' : '#3a5ab0' }),
+      legCol: () => '#3a2618', boot: (T) => (T >= 2 ? C.furD : null),
+      torso(G) { const T = G.T, { P } = G; gear.paint(G, T >= 3 ? '#b01818' : '#3a5ab0');
+        if (T >= 2) { gear.loin(G, C.fur); gear.necklace(G, C.bone); } else gear.loin(G, '#6a2a22');
+        gear.belt(G, T >= 3 ? C.ironD : C.leatherD, T >= 3 ? C.steel : null);
+        if (T >= 3) { P.l(G.cx - G.tW * 0.4 + G.lean * 0.4, G.tTop + 1 * G.u, G.cx + G.tW * 0.4, G.hipY - 1.4 * G.u, 1.3, C.iron); P.l(G.cx - G.tW * 0.4 + G.lean * 0.4, G.tTop + 1.6 * G.u, G.cx + G.tW * 0.4, G.hipY - 0.8 * G.u, 1.1, C.ironD); } },
+      headGear(G) { helm.mohawk(G, G.T >= 3 ? '#e02818' : '#c0301a', G.T >= 2); },
+      armGear(G, side, sx, sy, ex, ey, hx, hy) {
+        if (G.T >= 2) gear.bracer(G, ex, ey, hx, hy, '#e8e0d0');
+        if (G.T >= 3 && side === 'front') gear.pauldron(G, sx, sy, C.ironD, { spikes: 3, r: 2.0, spikeCol: C.steel }); },
+      weapon: () => 'greataxe' },
+
+    // ===== ORC WARCHIEF: fur mantle + leather → iron armour, horned helm, skull belt → black spiked plate, trophy banner, gold trim, cape =====
+    warchief: { H: 30, headK: 0.92, build: 1.5, species: 'orc', skin: '#4c7c2e', lean: 0.3, seed: 89, grow: 0.04, bulk: 0.03,
+      face: (T) => ({ scar: true, bigTusks: true, eye: T >= 3 ? '#ffd040' : '#ff3a24' }),
+      legCol: (T) => (T >= 2 ? '#34343a' : '#3a2418'), boot: (T) => (T >= 2 ? C.ironD : C.leatherD),
+      back(G) { if (G.T >= 3) { gear.cape(G, '#7a1018'); gear.banner(G, '#8a1a1a', C.bone); } },
+      torso(G) { const T = G.T;
+        if (T === 1) { gear.vest(G, C.leather, false); gear.belt(G, C.leatherD, C.iron); }
+        else if (T === 2) { gear.plate(G, C.iron); gear.belt(G, C.leatherD, C.bone); gear.skulls(G, 2); }
+        else { gear.plate(G, '#3e3c44', C.gold); gear.belt(G, '#1e1c22', C.gold); gear.skulls(G, 3); }
+        gear.fur(G, T >= 3 ? '#2e2620' : C.fur); },
+      headGear(G) { if (G.T === 1) helm.topknot(G, '#141210'); else helm.horned(G, G.T >= 3 ? C.gold : C.bone);
+        if (G.T >= 3) { const { P, hx, hy, hr, u } = G; for (let k = 0; k < 3; k++) P.p([[hx - hr * 0.6 + k * hr * 0.55 - u * 0.4, hy - hr * 1.05], [hx - hr * 0.6 + k * hr * 0.55, hy - hr * 1.7], [hx - hr * 0.6 + k * hr * 0.55 + u * 0.4, hy - hr * 1.05]], C.gold); } },
+      armGear(G, side, sx, sy, ex, ey, hx, hy) {
+        if (G.T >= 2) { gear.bracer(G, ex, ey, hx, hy, G.T >= 3 ? '#3e3c44' : C.ironD, true); gear.pauldron(G, sx, sy, G.T >= 3 ? '#3e3c44' : C.iron, { spikes: G.T >= 3 ? 3 : 0, skull: side === 'front', trim: G.T >= 3 ? C.gold : null, r: 2.1 }); } },
+      weapon: () => 'greataxe' },
+
+    // ===== HOBGOBLIN: leather + round shield + rusty short sword → banded mail, half-helm, legion shield → red lacquered plate, crested helm, tower shield, longsword =====
+    hobgoblin: { H: 21, headK: 1.08, build: 1.05, species: 'hob', skin: '#c8643a', lean: 0.1, seed: 101, grow: 0.03,
+      legCol: (T) => (T >= 3 ? '#5a1a1a' : '#4a3a2a'), boot: (T) => (T >= 3 ? C.ironD : C.leatherD),
+      back(G) { if (G.T >= 3) gear.cape(G, '#6a1414'); },
+      torso(G) { const T = G.T;
+        if (T === 1) { gear.vest(G, C.leather, false); gear.belt(G, C.leatherD, C.iron); }
+        else if (T === 2) { gear.plate(G, C.iron); const { P, cx, tTop, tW, u, lean } = G; for (let k = 1; k < 4; k++) P.l(cx - tW * 0.48 + lean * 0.4, tTop + k * 1.3 * u, cx + tW * 0.48 + lean * 0.7, tTop + k * 1.3 * u, 1.1, C.ironD); gear.belt(G, C.leatherD, C.iron); }
+        else { gear.plate(G, '#a82a24', C.gold); gear.belt(G, '#2a1410', C.gold); } },
+      headGear(G) { const { P, hx, hy, hr, u } = G;
+        if (G.T === 1) helm.topknot(G, '#1a1414');
+        else { P.se(hx - hr * 0.05, hy - hr * 0.5, hr * 1.1, hr * 0.68, G.T >= 3 ? '#a82a24' : C.iron); P.r(hx - hr * 1.1, hy - hr * 0.3, hr * 2.2, Math.max(1, u * 0.6), G.T >= 3 ? C.gold : C.ironD);
+          P.r(hx - hr * 0.9, hy - hr * 0.3, Math.max(1, u * 0.7), hr * 0.9, G.T >= 3 ? '#7a1a16' : C.ironD); // cheek guard
+          if (G.T >= 3) P.p([[hx - hr * 0.9, hy - hr * 0.95], [hx - hr * 0.2, hy - hr * 1.9], [hx + hr * 0.5, hy - hr * 1.0]], '#e8d040'); } }, // crest
+      front(G) { const { P, cx, tTop, tH, tW, u, T, lean } = G, x = cx + tW * 0.5 + lean * 0.8, y = tTop + tH * 0.55;
+        if (T === 1) { P.se(x, y, 2.6 * u, 2.8 * u, C.wood); P.e(x, y, 2.6 * u, 2.8 * u, C.wood); P.clipE(x, y, 2.6 * u, 2.8 * u, () => { P.l(x - 3 * u, y - u, x + 3 * u, y - u, 1.1, C.woodD); P.l(x - 3 * u, y + u, x + 3 * u, y + u, 1.1, C.woodD); }); P.e(x, y, 0.9 * u, 0.9 * u, C.iron); }
+        else { const w = (T >= 3 ? 3.2 : 2.8) * u, h = (T >= 3 ? 5.4 : 4.4) * u, col = T >= 3 ? '#a82a24' : '#8a2a24';
+          P.r(x - w, y - h * 0.55, w * 2, h, T >= 3 ? C.gold : C.ironD); P.r(x - w + 1, y - h * 0.55 + 1, w * 2 - 2, h - 2, col);
+          P.r(x - 0.5 * u, y - h * 0.5, u, h * 0.95, T >= 3 ? C.gold : C.iron); P.r(x - w + 1, y - 0.5 * u, w * 2 - 2, u, T >= 3 ? C.gold : C.iron);
+          P.e(x, y, 1 * u, 1 * u, T >= 3 ? C.goldL : C.steel); } },
+      armGear(G, side, sx, sy, ex, ey, hx, hy) { if (G.T >= 2 && side === 'front') gear.pauldron(G, sx, sy, G.T >= 3 ? '#a82a24' : C.iron, { r: 1.6, trim: G.T >= 3 ? C.gold : null }); },
+      weapon: () => 'sword' },
+
+    // ===== GOBLIN CHIEFTAIN: skull headdress + fur + skull totem → feather headdress, bone armour, war paint → grand feather crown, gold, glowing totem, banner =====
+    goblin_chief: { H: 21, headK: 1.32, legK: 0.85, build: 1.0, species: 'gob', skin: '#62a434', lean: 0.2, seed: 117, grow: 0.04,
+      face: (T) => ({ eye: T >= 3 ? '#7dff6a' : '#ffe24a', earring: true, scar: T >= 2 }),
+      legCol: () => '#4a3424', boot: (T) => (T >= 2 ? C.furD : null),
+      wa: (atk, sw) => (atk === 1 ? -1.9 : atk === 2 ? -0.6 : -1.25 + sw * 0.1),
+      back(G) { if (G.T >= 3) { gear.cape(G, '#5a2a6a'); gear.banner(G, '#2a6a2a', C.bone); } },
+      torso(G) { const T = G.T; gear.loin(G, '#6a4a2c');
+        if (T >= 2) { const { P, cx, tTop, tW, u, lean } = G; for (let k = 0; k < 3; k++) { P.r(cx - tW * 0.35 + lean * 0.5, tTop + (1.4 + k * 1.2) * u, tW * 0.75, Math.max(1, 0.7 * u), C.bone); } }
+        gear.belt(G, C.leatherD, T >= 3 ? C.gold : C.bone); gear.fur(G, T >= 3 ? '#e8e0d0' : C.fur);
+        if (T >= 3) gear.necklace(G, C.gold); },
+      headGear(G) { const { P, hx, hy, hr, u } = G;
+        if (G.T === 1) { P.se(hx - hr * 0.1, hy - hr * 0.75, hr * 0.85, hr * 0.6, C.bone); P.px(hx + hr * 0.1, hy - hr * 0.75, C.ink); P.px(hx + hr * 0.45, hy - hr * 0.75, C.ink); }
+        else { helm.feathers(G, G.T); if (G.T >= 2) P.r(hx + hr * 0.15, hy + hr * 0.05, hr * 0.9, Math.max(1, hr * 0.2), '#e04030'); } },
+      weapon: () => 'totem' },
+
+    // ===== GOBLIN KING: bent iron crown, red robe, bone sceptre → gold crown, purple robe, ermine, gold sceptre → towering crown, ermine cape, gold breastplate, ruby sceptre =====
+    goblin_king: { H: 25, headK: 1.3, legK: 0.78, build: 1.28, species: 'gob', skin: '#6aa83a', lean: -0.2, seed: 131, belly: true, grow: 0.05, bulk: 0.04,
+      face: (T) => ({ eye: T >= 3 ? '#ffd040' : '#ffe24a', earring: T >= 2, droop: 0.25 }),
+      torsoCol: (T) => (T >= 2 ? '#5a2a7a' : '#9a2a24'),
+      sleeve: (T, side) => (T >= 2 ? (side === 'back' ? '#3e1a56' : '#5a2a7a') : side === 'back' ? '#6a1a18' : '#9a2a24'),
+      legCol: (T) => (T >= 2 ? '#4a2068' : '#7a2420'), boot: (T) => (T >= 2 ? '#3a2410' : null),
+      wa: (atk, sw) => (atk === 1 ? -2.0 : atk === 2 ? -0.4 : -1.15 + sw * 0.12),
+      back(G) { if (G.T >= 3) { gear.cape(G, '#6a2a8a'); const { P, cx, tTop, tW, u, fy } = G; P.l(cx - tW * 0.95 - 2.6 * u, fy - 3.4 * u, cx - tW * 0.35, tTop + 0.8 * u, 1.6 * u, '#f0ece0'); } },
+      torso(G) { const { P, cx, hipY, tW, fy, u, T, tTop, lean } = G, rc = T >= 2 ? '#5a2a7a' : '#9a2a24';
+        P.p([[cx - tW * 0.5, hipY - 0.5 * u], [cx + tW * 0.55, hipY - 0.5 * u], [cx + tW * 0.62, fy - 1.6 * u], [cx - tW * 0.58, fy - 1.6 * u]], rc); // robe skirt
+        P.l(cx + tW * 0.15, hipY, cx + tW * 0.2, fy - 1.8 * u, 1.1, shade(rc, -0.35));
+        if (T >= 2) P.r(cx - tW * 0.58, fy - 2.4 * u, tW * 1.2, Math.max(1.5, 0.9 * u), '#f0ece0');
+        if (T >= 3) { gear.plate(G, C.gold); P.e(cx + lean * 0.6, tTop + 2.4 * u, 1.1 * u, 1.1 * u, '#e02040'); }
+        gear.belt(G, T >= 2 ? C.gold : C.leatherD, T >= 2 ? '#e02040' : C.iron);
+        if (T >= 2) { for (let k = 0; k < 7; k++) P.e(cx - tW * 0.55 + k * tW * 0.18 + lean * 0.5, tTop + 0.7 * u, 1.2 * u, 1.1 * u, '#f0ece0'); for (let k = 0; k < 3; k++) P.px(cx - tW * 0.35 + k * tW * 0.35 + lean * 0.5, tTop + 0.8 * u, C.ink); } },
+      headGear(G) { helm.crown(G, G.T); },
+      after(G) { if (G.T >= 2) { const { P, hand, u } = G; P.px(hand[0] + 0.6 * u, hand[1] - 0.4 * u, C.gold); } },
+      weapon: () => 'scepter' },
+
+    // ===== GOBLIN MINION (summoned by the King; tier follows the King): club → spear → helm, sword, royal tabard =====
+    goblin_minion: { H: 17, headK: 1.38, legK: 0.82, build: 0.86, species: 'gob', skin: '#7ab444', lean: 0.5, seed: 141,
+      face: (T) => ({ eye: '#ffe24a' }), legCol: (T) => (T >= 2 ? '#5a4632' : null), boot: (T) => (T >= 2 ? C.leatherD : null),
+      torso(G) { const T = G.T, { P, cx, tTop, hipY, tW, u, lean } = G;
+        if (T === 1) gear.rags(G, '#8a6a3c'); else gear.vest(G, C.leather, T >= 3);
+        P.p([[cx - tW * 0.2 + lean * 0.5, tTop + 0.8 * u], [cx + tW * 0.25 + lean * 0.7, tTop + 0.8 * u], [cx + tW * 0.22, hipY + 1.2 * u], [cx - tW * 0.18, hipY + 1.2 * u]], '#e8c030'); // royal tabard
+        P.e(cx + lean * 0.6, tTop + 2.4 * u, 0.7 * u, 0.7 * u, '#9a2a24');
+        gear.belt(G, C.leatherD); },
+      headGear(G) { if (G.T >= 3) helm.pot(G); },
+      weapon: (T) => (T >= 3 ? 'sword' : T >= 2 ? 'spear' : 'club') },
+
+    // ===== GOBLIN BOMBERS: rags, goggles up, satchel → leather apron, goggles down, bomb bandolier → iron helm, barrel pack with fuses, big bombs =====
+    goblin_bomber: { H: 18, headK: 1.38, legK: 0.82, build: 0.9, species: 'gob', skin: '#6ca83a', lean: 0.3, seed: 153, throwRelease: true,
+      face: (T) => ({ eye: '#ffe24a', scar: T >= 3 }),
+      legCol: (T) => (T >= 2 ? '#4a3a2a' : null), boot: (T) => (T >= 2 ? C.leatherD : null),
+      wa: (atk, sw) => (atk === 1 ? -2.6 : atk === 2 ? -0.1 : -1.5 + sw * 0.1),
+      back(G) { const { P, cx, tTop, tW, u, T } = G;
+        if (T >= 3) { P.r(cx - tW * 0.95, tTop + 0.4 * u, 2.6 * u, 4.4 * u, C.wood); P.r(cx - tW * 0.95, tTop + 1.2 * u, 2.6 * u, 0.7 * u, C.ironD); P.r(cx - tW * 0.95, tTop + 3.4 * u, 2.6 * u, 0.7 * u, C.ironD); P.l(cx - tW * 0.7, tTop + 0.4 * u, cx - tW * 0.9, tTop - 1.4 * u, 1.1, C.rope); P.px(cx - tW * 0.9, tTop - 1.6 * u, C.fireL); }
+        else P.se(cx - tW * 0.6, tTop + 3.4 * u, 1.8 * u, 1.6 * u, C.leather); },
+      torso(G) { const T = G.T, { P, cx, tTop, hipY, tW, u, lean } = G;
+        if (T === 1) gear.rags(G, '#7a5a34'); else { gear.rags(G, '#5a4a3a'); P.p([[cx - tW * 0.2 + lean * 0.5, tTop + 1.2 * u], [cx + tW * 0.45 + lean * 0.7, tTop + 1.2 * u], [cx + tW * 0.42, hipY + 1.4 * u], [cx - tW * 0.15, hipY + 1.4 * u]], '#8a6a4a'); }
+        if (T >= 2) { P.l(cx - tW * 0.45 + lean * 0.4, tTop + 0.8 * u, cx + tW * 0.42, hipY - 1.2 * u, 1.3, C.leatherD); for (let k = 0; k < 3; k++) P.se(cx - tW * 0.25 + k * tW * 0.3 + lean * 0.4, tTop + (1.6 + k * 1.1) * u, 0.8 * u, 0.8 * u, '#30303a'); }
+        gear.belt(G, C.leatherD); if (T >= 3) { P.px(cx - tW * 0.1, tTop + 3 * u, '#2a2a2a'); P.px(cx + tW * 0.2, tTop + 2 * u, '#2a2a2a'); } },
+      headGear(G) { const { P, hx, hy, hr, u, T } = G;
+        if (T >= 3) helm.pot(G);
+        const gy = T >= 2 ? hy - hr * 0.2 : hy - hr * 0.75;
+        P.r(hx - hr * 0.9, gy - 0.3 * u, hr * 2.0, Math.max(1, 0.6 * u), C.leatherD);
+        P.se(hx + hr * 0.35, gy, Math.max(1.4, hr * 0.38), Math.max(1.4, hr * 0.38), '#8a6a3a'); P.e(hx + hr * 0.35, gy, Math.max(1, hr * 0.24), Math.max(1, hr * 0.24), T >= 2 ? '#8ad0ff' : '#5a8aa8'); },
+      weapon: () => 'bomb' },
+
+    // ===== ORC AXE-THROWERS: bare chest + one hatchet → studded harness with three axes → chain mail, iron helm, steel axe bandolier =====
+    orc_axe: { H: 23, headK: 1.0, build: 1.15, species: 'orc', skin: '#669a3c', lean: 0.4, seed: 167, muscles: true, throwRelease: true,
+      face: (T) => ({ scar: T >= 3, eye: '#ff4a2a', paint: T >= 3 ? '#e0d040' : null }),
+      legCol: () => '#4a3424', boot: (T) => (T >= 2 ? C.leatherD : null),
+      wa: (atk, sw) => (atk === 1 ? -2.5 : atk === 2 ? 0.1 : -1.0 + sw * 0.2),
+      back(G) { if (G.T >= 2) { const { P, cx, tTop, tW, u, T } = G; for (let k = 0; k < (T >= 3 ? 4 : 3); k++) WEAP.hatchet(P, cx - tW * 0.5 - k * 0.4 * u, tTop + 3.6 * u + k * 0.6 * u, -1.9 - k * 0.25, u, T); } },
+      torso(G) { const T = G.T; gear.loin(G, '#5a3a24');
+        if (T === 2) gear.vest(G, C.leather, true);
+        if (T >= 3) { gear.plate(G, C.iron); const { P, cx, tTop, tW, u, lean } = G; for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) P.px(cx - tW * 0.35 + k * tW * 0.23 + lean * 0.5, tTop + (1.6 + r * 1.2) * u, C.ironD); }
+        gear.belt(G, C.leatherD, T >= 2 ? C.iron : null);
+        if (T === 1) WEAP.hatchet(G.P, G.cx - G.tW * 0.2, G.hipY - 0.6 * G.u, 1.7, G.u, 1); },
+      headGear(G) { if (G.T >= 3) { const { P, hx, hy, hr, u } = G; P.se(hx, hy - hr * 0.5, hr * 1.1, hr * 0.66, C.iron); P.r(hx - hr * 1.1, hy - hr * 0.3, hr * 2.2, Math.max(1, u * 0.6), C.ironD); } else helm.topknot(G, '#1e1a16'); },
+      armGear(G, side, sx, sy, ex, ey, hx, hy) { if (G.T >= 2) gear.bracer(G, ex, ey, hx, hy, G.T >= 3 ? C.ironD : C.leatherD, true); },
+      weapon: () => 'hatchet' },
+
+    // ===== ORC DRUMMERS: hand drum on a strap → big war drum, fur → huge skull-trimmed drum with banner poles, iron pauldrons =====
+    orc_drummer: { H: 23, headK: 1.0, build: 1.2, species: 'orc', skin: '#5a8c36', lean: 0.0, seed: 179, muscles: true,
+      face: (T) => ({ eye: '#ff4a2a', paint: '#e0d040' }),
+      legCol: () => '#4a3424', boot: (T) => (T >= 2 ? C.furD : null),
+      wa: (atk, sw) => (atk === 1 ? -2.0 : atk === 2 ? 0.7 : -0.2 + sw * 0.3),
+      backArm: (atk, sw) => (atk === 2 ? 0.5 : atk === 1 ? 1.2 : 0.9 + sw * 0.3),
+      back(G) { if (G.T >= 3) { const { P, cx, tTop, u, hy, hr, sw } = G; for (const [dx, col] of [[-2.4, '#b0262c'], [-4.2, '#e0c040']]) { const x = cx + dx * u, top = hy - hr * 2.2 - 3 * u; P.l(x, tTop + 2 * u, x, top, 1.2, C.woodD); P.p([[x, top + 0.5 * u], [x - 3.2 * u, top + 1.2 * u + sw * 0.5 * u], [x, top + 2.8 * u]], col); } } },
+      torso(G) { const T = G.T; gear.loin(G, '#5a3a24'); gear.belt(G, C.leatherD, T >= 2 ? C.bone : null); if (T >= 2) gear.fur(G, C.fur); gear.necklace(G, C.bone); },
+      headGear(G) { helm.topknot(G, '#1e1a16'); if (G.T >= 3) helm.horned(G, C.boneD); },
+      armGear(G, side, sx, sy) { if (G.T >= 3) gear.pauldron(G, sx, sy, C.iron, { r: 1.6, spikes: side === 'front' ? 2 : 0 }); },
+      front(G) { const { P, cx, tTop, tH, tW, u, T } = G, r = (T >= 3 ? 3.6 : T >= 2 ? 3.0 : 2.2) * u, x = cx + tW * 0.55, y = tTop + tH * (T >= 2 ? 0.75 : 0.95);
+        P.l(cx - tW * 0.4, tTop + 0.8 * u, x, y - r, 1.2, C.leatherD); // strap
+        P.r(x - r, y - r * 0.6, r * 2, r * 1.25, T >= 3 ? '#6a2a1a' : C.wood); P.e(x, y + r * 0.62, r, r * 0.38, shade(T >= 3 ? '#6a2a1a' : C.wood, -0.3));
+        P.e(x, y - r * 0.6, r, r * 0.38, '#e8dcc0'); P.e(x - r * 0.3, y - r * 0.68, r * 0.35, r * 0.12, C.white);
+        for (let k = 0; k < 4; k++) P.l(x - r + k * r * 0.66, y - r * 0.4, x - r + k * r * 0.66 + r * 0.33, y + r * 0.5, 1.1, C.rope);
+        if (T >= 3) for (const s of [-1, 1]) { P.e(x + s * r * 0.75, y, 0.9 * u, 0.85 * u, C.bone); P.px(x + s * r * 0.75 - 0.3 * u, y - 0.1 * u, C.ink); } },
+      weapon: () => 'mallet', weapon2: () => 'mallet' },
+  };
+  const humanoidGen = (key) => (pose, tier) => {
+    const sp = SPECS[key], p = Object.assign({}, pose, { tier });
+    if (sp.throwRelease && pose.atk === 2) p.unarmed = true; // the bomb / axe has just left the hand
+    return figure(sp, p);
+  };
+
+  // ---------- WORG (and the mount under a worg rider) ----------
+  // T1 lean scarred hunter → T2 spiked collar + harness → T3 iron back plates, skull face plate, war paint, bigger
+  function drawWorg(P, ox, oy, s, pose, T, o = {}) {
+    const ph = pose.walk || 0, atk = pose.atk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6;
+    const fur = o.fur || '#5c5048', f = tones(fur), X = (x) => ox + x * s, Y = (y) => oy + (y + (y < 20 ? bob : 0)) * s;
+    const lunge = atk === 2 ? 2.2 : atk === 1 ? -1 : 0, headDrop = atk === 2 ? 1.6 : atk === 1 ? -0.8 : 0;
+    P.l(X(4), Y(9), X(-2), Y(13 + sw * 0.8), 3.2 * s, f.d); P.l(X(-2), Y(13 + sw * 0.8), X(-4), Y(16), 2.2 * s, f.b); // tail
+    for (const [x, o2] of [[7, -sw], [21 + lunge * 0.4, sw]]) { // far legs
+      P.limb(X(x), Y(13), X(x + o2 * 2 - 0.5), Y(18), 2.4 * s, f.dd); P.limb(X(x + o2 * 2 - 0.5), Y(18), X(x + o2 * 2.6), Y(23), 1.8 * s, f.dd); P.e(X(x + o2 * 2.6 + 0.8), Y(23.2), 1.6 * s, 0.8 * s, f.dd); }
+    P.se(X(14), Y(11), 10.5 * s, 5.6 * s, fur);
+    P.e(X(16), Y(14.2), 7 * s, 2.2 * s, f.l); // belly fur
+    for (let k = 0; k < 7; k++) P.p([[X(6 + k * 2.4), Y(6.6 - (k > 4 ? (k - 4) * 0.5 : 0))], [X(7 + k * 2.4), Y(3.6 - Math.sin(k) * 0.6)], [X(8.4 + k * 2.4), Y(6.6)]], k % 2 ? f.d : f.dd); // shaggy spine
+    for (let k = 0; k < 4; k++) P.l(X(9 + k * 3.2), Y(7), X(8 + k * 3.2), Y(12), 1.1, f.d); // brindle stripes
+    if (T >= 3) {
+      for (let k = 0; k < 3; k++) { P.se(X(9 + k * 4.4), Y(6.8), 2.6 * s, 1.6 * s, C.iron); P.px(X(9 + k * 4.4), Y(6.2), C.steelL); }
+      P.l(X(18), Y(9), X(21), Y(13), 1.3 * s, '#b01818'); P.l(X(15), Y(9.5), X(17.5), Y(13.5), 1.3 * s, '#b01818');
+    }
+    if (T >= 2 && !o.rider) { P.l(X(10), Y(6), X(11), Y(15), 1.3 * s, C.leatherD); P.l(X(17), Y(6), X(18), Y(15.5), 1.3 * s, C.leatherD); }
+    const hx = 27 + lunge, hy = 7.5 + headDrop;
+    P.se(X(22 + lunge * 0.5), Y(8.4 + headDrop * 0.5), 4.6 * s, 4.4 * s, fur);
+    P.p([[X(hx - 1.6), Y(hy - 3.6)], [X(hx - 0.4), Y(hy - 7.2)], [X(hx + 1.2), Y(hy - 3.4)]], f.d); // ear
+    P.se(X(hx), Y(hy), 3.6 * s, 3.1 * s, fur);
+    const jaw = atk === 2 ? 3 : atk === 1 ? 1 : 0.3;
+    P.p([[X(hx + 1.5), Y(hy - 1.4)], [X(hx + 7.4), Y(hy + 0.2)], [X(hx + 7.2), Y(hy + 1.4)], [X(hx + 1.5), Y(hy + 1.6)]], fur);
+    P.px(X(hx + 7.2), Y(hy + 0.1), C.ink);
+    P.p([[X(hx + 1), Y(hy + 1.8)], [X(hx + 6.6), Y(hy + 1.8 + jaw)], [X(hx + 1.4), Y(hy + 3.2 + jaw * 0.5)]], f.d);
+    if (jaw > 1) { P.p([[X(hx + 1.6), Y(hy + 1.6)], [X(hx + 6.8), Y(hy + 1.5)], [X(hx + 6.2), Y(hy + 1.7 + jaw)], [X(hx + 1.6), Y(hy + 2.6 + jaw * 0.4)]], '#6a1018');
+      for (let k = 0; k < 3; k++) { P.px(X(hx + 3 + k * 1.3), Y(hy + 1.7), C.white); P.px(X(hx + 3.4 + k * 1.3), Y(hy + 1.5 + jaw), C.white); } }
+    else for (let k = 0; k < 3; k++) P.px(X(hx + 3 + k * 1.3), Y(hy + 1.9), C.white);
+    P.r(X(hx + 0.8), Y(hy - 1.4), Math.max(2, 1.4 * s), Math.max(1, 0.8 * s), T >= 3 ? '#ff5020' : '#ffd030');
+    P.l(X(hx - 0.2), Y(hy - 2.4), X(hx + 2.6), Y(hy - 1.6), 1.1, f.dd);
+    if (T >= 2) { P.l(X(hx - 2.4), Y(hy - 2.4), X(hx - 1.4), Y(hy + 3), 1.8 * s, C.leatherD); for (let k = 0; k < 3; k++) P.px(X(hx - 2.2 + k * 0.4), Y(hy - 1.6 + k * 1.6), C.stud); }
+    if (T >= 3) { P.p([[X(hx + 0.2), Y(hy - 2.6)], [X(hx + 4.6), Y(hy - 1.4)], [X(hx + 4.4), Y(hy + 0.2)], [X(hx + 0.2), Y(hy + 0.4)]], C.bone); P.px(X(hx + 1.6), Y(hy - 1.2), '#ff5020'); P.l(X(hx + 0.6), Y(hy - 2.8), X(hx - 1.2), Y(hy - 5.4), 1.2 * s, C.bone); }
+    for (const [x, o2] of [[9, sw], [23 + lunge * 0.6, -sw - (atk === 2 ? 1 : 0)]]) { // near legs
+      P.limb(X(x), Y(12), X(x + o2 * 2), Y(18), 2.8 * s, fur); P.limb(X(x + o2 * 2), Y(18), X(x + o2 * 2.8), Y(23), 2.1 * s, fur); P.e(X(x + o2 * 2.8 + 0.9), Y(23.3), 1.8 * s, 0.9 * s, f.d);
+      for (let k = 0; k < 2; k++) P.px(X(x + o2 * 2.8 + 1.8 + k * 0.6), Y(23.6), C.bone); }
+    return { hx: X(hx), hy: Y(hy), backX: X(14), backY: Y(5.6) };
+  }
+  function worgGen(pose, T) {
+    const s = K * (T >= 3 ? 1.15 : T >= 2 ? 1.06 : 1), W = Math.ceil(44 * s), H = Math.ceil(30 * s);
+    const S = surf(W, H), ox = 6 * s, oy = 4 * s;
+    const r = drawWorg(S.P, ox, oy, s, pose, T);
+    const c = finishS(S, 201 + (pose.walk || 0) * 3 + T * 7 + (pose.atk || 0) * 5);
+    return { c, ax: ox + 15 * s, ay: oy + 24 * s, h: 22 * s, face: { x: r.hx + 1.5 * s, y: r.hy, r: 4.5 * s } };
+  }
+
+  // ---------- WORG RIDER: bareback + crude spear → saddle, leather, iron spear → barded worg, iron-clad rider, lance + pennant ----------
+  function riderGen(pose, T) {
+    const s = K * (T >= 3 ? 1.18 : T >= 2 ? 1.1 : 1.04), W = Math.ceil(48 * s), H = Math.ceil(46 * s);
+    const S = surf(W, H), P = S.P, ox = 6 * s, oy = 18 * s, atk = pose.atk || 0;
+    const r = drawWorg(P, ox, oy, s, pose, T, { rider: true, fur: '#544840' });
+    if (T >= 2) { P.p([[r.backX - 5 * s, r.backY + 0.6 * s], [r.backX + 4 * s, r.backY + 0.6 * s], [r.backX + 3.4 * s, r.backY + 5 * s], [r.backX - 4.4 * s, r.backY + 5 * s]], T >= 3 ? '#7a1818' : C.leather);
+      P.r(r.backX - 5 * s, r.backY + 0.4 * s, 9 * s, 1.2 * s, T >= 3 ? C.gold : C.leatherD); }
+    else P.p([[r.backX - 4 * s, r.backY + 0.8 * s], [r.backX + 3 * s, r.backY + 0.8 * s], [r.backX + 2.4 * s, r.backY + 3.6 * s], [r.backX - 3.4 * s, r.backY + 3.6 * s]], C.fur);
+    const sk = tones('#74b23e'), sx = r.backX + 0.6 * s, sy = r.backY;
+    const bob = pose.walk ? Math.abs(Math.cos(pose.walk * Math.PI / 2)) * 0.8 * s : 0;
+    const torsoTop = sy - 7.4 * s - bob, lean = atk === 2 ? 1.6 * s : atk === 1 ? -0.8 * s : 0.4 * s;
+    P.limb(sx + 0.6 * s, sy - 0.6 * s, sx + 2 * s, sy + 3.4 * s, 1.9 * s, T >= 2 ? '#4a3a2a' : sk.b);
+    P.e(sx + 2.6 * s, sy + 4 * s, 1.4 * s, 0.8 * s, T >= 2 ? C.leatherD : sk.d);
+    const tc = T >= 3 ? C.steel : T >= 2 ? C.leather : '#7a5a34';
+    P.p([[sx - 2.2 * s + lean * 0.4, torsoTop], [sx + 2.4 * s + lean, torsoTop], [sx + 2 * s, sy], [sx - 2.2 * s, sy]], tc);
+    if (T >= 3) P.l(sx + 0.4 * s + lean * 0.7, torsoTop + 0.6 * s, sx + 0.2 * s, sy - 0.4 * s, 1.1, C.steelL);
+    if (T === 2) for (let k = 0; k < 3; k++) P.px(sx - 1 * s + k * 1.2 * s + lean * 0.6, torsoTop + 2.4 * s, C.stud);
+    const G2 = { P, hx: sx + 1.4 * s + lean * 1.2, hy: torsoTop - 2.6 * s, hr: 3.1 * s, atk, sk, u: s };
+    headGob(G2, { eye: '#ffe24a', droop: 0.35 });
+    if (T === 2) helm.pot(G2);
+    if (T >= 3) helm.horned(G2);
+    const wa = atk === 1 ? -0.9 : atk === 2 ? -0.05 : -0.35;
+    const shx = sx + 1.6 * s + lean * 0.8, shy = torsoTop + 1.4 * s, hx = shx + Math.cos(wa + 1.0) * 4.2 * s, hy = shy + Math.sin(wa + 1.0) * 4.2 * s;
+    P.limb(shx, shy, hx, hy, 1.8 * s, T >= 3 ? C.steelD : sk.b);
+    if (!pose.unarmed) WEAP.spear(P, hx, hy, wa, s * 1.05, T);
+    P.e(hx, hy, 1 * s, 1 * s, sk.b);
+    const c = finishS(S, 223 + (pose.walk || 0) * 3 + T * 7 + atk * 5);
+    return { c, ax: ox + 15 * s, ay: oy + 24 * s, h: oy + 24 * s - (G2.hy - G2.hr), face: { x: G2.hx + 0.6 * s, y: G2.hy, r: 4 * s } };
+  }
+
+  // ---------- GOBLIN STEAM-WALKERS ----------
+  const cog = (P, x, y, r, col) => { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; P.e(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.28, r * 0.28, col); } P.se(x, y, r, r, col); P.e(x, y, r * 0.35, r * 0.35, shade(col, -0.45)); };
+  const planks = (P, x, y, w, h, col, seams = 3, vertical = false) => { const t = tones(col); P.r(x, y, w, h, t.b); P.r(x, y + h - Math.max(1, h * 0.18), w, Math.max(1, h * 0.18), t.d); P.r(x, y, w, Math.max(1, h * 0.12), t.l);
+    for (let k = 1; k < seams; k++) vertical ? P.r(x + (w * k) / seams, y, 1, h, t.dd) : P.r(x, y + (h * k) / seams, w, 1, t.dd); };
+  const rivets = (P, x, y, w, n, col = C.stud) => { for (let k = 0; k < n; k++) P.px(x + (k + 0.5) * (w / n), y, col); };
+  const smoke = (P, x, y, s, ph, n) => { for (let k = 0; k < n; k++) { const yy = y - (k * 3.2 + (ph % 4) * 0.8) * s, xx = x - k * 1.4 * s - (ph % 2) * 0.4 * s; P.e(xx, yy, (1.3 + k * 0.55) * s, (1.1 + k * 0.45) * s, k % 2 ? '#9a9aa0' : '#7e7e86'); } };
+  function pilot(P, x, y, s, T, atk, sw) { // goblin pilot head + shoulders peeking out of the cab
+    const sk = tones('#6ca83a');
+    P.p([[x - 2.4 * s, y + 1 * s], [x + 2.6 * s, y + 1 * s], [x + 2.2 * s, y + 4 * s], [x - 2.2 * s, y + 4 * s]], T >= 3 ? C.iron : C.leather);
+    const G2 = { P, hx: x + 0.8 * s, hy: y - 1.8 * s, hr: 3 * s, atk, sk, u: s };
+    headGob(G2, { eye: '#ffe24a' });
+    if (T >= 3) helm.pot(G2);
+    P.r(G2.hx - G2.hr * 0.9, G2.hy - G2.hr * 0.2 - 0.3 * s, G2.hr * 2, Math.max(1, 0.6 * s), C.leatherD);
+    P.se(G2.hx + G2.hr * 0.35, G2.hy - G2.hr * 0.2, 1.4 * s, 1.4 * s, '#8a6a3a'); P.e(G2.hx + G2.hr * 0.35, G2.hy - G2.hr * 0.2, 0.9 * s, 0.9 * s, '#8ad0ff');
+    P.l(x + 2 * s, y + 2 * s, x + 4.4 * s, y + 3.4 * s + sw * 0.6 * s, 1.4 * s, sk.b);
+    P.l(x + 4.4 * s, y + 3.4 * s + sw * 0.6 * s, x + 4 * s, y + 6 * s, 1.1, C.ironD);
+    return G2;
+  }
+  // GOBLIN STOMPER (brawler): wooden frame + mallet → iron patches, banded hammer, 2 stacks, headlamp → riveted plating, spiked hammer, furnace, 3 stacks, banner
+  function stomperGen(pose, T) {
+    const s = K * (T >= 3 ? 1.12 : T >= 2 ? 1.05 : 1), W = Math.ceil(56 * s), H = Math.ceil(58 * s);
+    const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2);
+    const cx = 24 * s, fy = 54 * s, bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2 * s;
+    const cabY = fy - 30 * s - bob, cabW = 20 * s, cabH = 14 * s, cabX = cx - cabW / 2;
+    const wood = C.wood;
+    const stacks = T >= 3 ? 3 : T >= 2 ? 2 : 1;
+    for (let k = 0; k < stacks; k++) { const x = cabX + 1.4 * s + k * 3.2 * s, top = cabY - (8 + k * 1.6) * s; P.r(x, top, 2.4 * s, cabY - top + 2 * s, k === 0 ? C.ironD : C.iron); P.r(x - 0.6 * s, top, 3.6 * s, 1.4 * s, C.ironD); smoke(P, x + 1.2 * s, top - 1.8 * s, s, ph + k, 3); }
+    const leg = (off, front) => { const hx = cx + off * 0.4, kx = cx + off + 2 * s, ky = fy - 12 * s, fx = cx + off * 1.2, col = front ? wood : shade(wood, -0.25);
+      P.limb(hx, cabY + cabH - 2 * s, kx, ky, 4.4 * s, col); P.l(hx, cabY + cabH - 1 * s, kx, ky, 1.6 * s, T >= 2 ? C.steel : C.ironD);
+      P.se(kx, ky, 2.4 * s, 2.4 * s, T >= 2 ? C.iron : C.ironD); P.limb(kx, ky, fx, fy - 3 * s, 4 * s, col);
+      planks(P, fx - 4.4 * s, fy - 3.6 * s, 9 * s, 3.6 * s, front ? C.woodD : shade(C.woodD, -0.2), 2, true); if (T >= 2) rivets(P, fx - 4 * s, fy - 3 * s, 8 * s, 3, C.stud); };
+    leg(-sw * 4 * s - 3 * s, false);
+    P.limb(cabX + 2 * s, cabY + 5 * s, cabX - 3 * s, cabY + 12 * s + sw * s, 3 * s, shade(wood, -0.3));
+    leg(sw * 4 * s + 3 * s, true);
+    planks(P, cabX, cabY, cabW, cabH, wood, 4);
+    P.r(cabX - 1 * s, cabY - 1.4 * s, cabW + 2 * s, 2 * s, C.woodD);
+    if (T >= 2) { P.r(cabX + 2 * s, cabY + 4 * s, 7 * s, 6 * s, C.ironD); rivets(P, cabX + 2 * s, cabY + 4.8 * s, 7 * s, 3); rivets(P, cabX + 2 * s, cabY + 9.2 * s, 7 * s, 3); }
+    if (T >= 3) { P.r(cabX + 10 * s, cabY + 3 * s, 9 * s, 9 * s, C.iron); rivets(P, cabX + 10 * s, cabY + 4 * s, 9 * s, 4); P.r(cabX + 12 * s, cabY + 7.6 * s, 5 * s, 2.6 * s, '#ff8a20'); P.r(cabX + 12.6 * s, cabY + 8.2 * s, 3.8 * s, 1.2 * s, C.fireL); }
+    cog(P, cabX + 5 * s, cabY + cabH - 3 * s, 2.6 * s, T >= 2 ? C.gold : C.iron);
+    if (T >= 2) { P.e(cabX + cabW + 0.4 * s, cabY + 3 * s, 1.4 * s, 1.4 * s, '#fff0a0'); P.r(cabX + cabW - 0.8 * s, cabY + 1.6 * s, 1.4 * s, 2.8 * s, C.ironD); }
+    const pl = pilot(P, cabX + cabW * 0.45, cabY - 2.8 * s, s, T, atk, sw);
+    if (T >= 3) { const x = cabX - 0.5 * s, top = cabY - 18 * s; P.l(x, cabY, x, top, 1.2, C.woodD); P.p([[x, top + 0.5 * s], [x - 5 * s, top + 1.6 * s + sw * 0.6 * s], [x, top + 4 * s]], '#2a7a2a'); }
+    const sa = atk === 1 ? -2.0 : atk === 2 ? 0.9 : 0.2 + sw * 0.15, shx = cabX + cabW - 2 * s, shy = cabY + 5 * s;
+    const ex = shx + Math.cos(sa) * 8 * s, ey = shy + Math.sin(sa) * 8 * s;
+    P.se(shx, shy, 2.6 * s, 2.6 * s, C.iron);
+    P.limb(shx, shy, ex, ey, 3.4 * s, wood); P.l(shx, shy, ex, ey, 1.2 * s, T >= 2 ? C.steel : C.ironD);
+    const hl = (T >= 3 ? 7 : T >= 2 ? 6 : 5) * s, hw = (T >= 3 ? 4.2 : 3.4) * s, [nx, ny] = ang(sa + Math.PI / 2), [dx, dy] = ang(sa);
+    const hp = [[ex - nx * hl * 0.5 - dx * hw * 0.5, ey - ny * hl * 0.5 - dy * hw * 0.5], [ex + nx * hl * 0.5 - dx * hw * 0.5, ey + ny * hl * 0.5 - dy * hw * 0.5], [ex + nx * hl * 0.5 + dx * hw * 0.5, ey + ny * hl * 0.5 + dy * hw * 0.5], [ex - nx * hl * 0.5 + dx * hw * 0.5, ey - ny * hl * 0.5 + dy * hw * 0.5]];
+    P.p(hp, T >= 3 ? C.iron : C.woodL);
+    if (T >= 2) for (const f of [-0.3, 0.3]) P.l(ex + nx * hl * f - dx * hw * 0.5, ey + ny * hl * f - dy * hw * 0.5, ex + nx * hl * f + dx * hw * 0.5, ey + ny * hl * f + dy * hw * 0.5, 1.3 * s, T >= 3 ? C.steelL : C.iron);
+    if (T >= 3) for (const f of [-0.5, 0, 0.5]) { const bx = ex + nx * hl * f + dx * hw * 0.5, by = ey + ny * hl * f + dy * hw * 0.5; P.p([[bx - nx * 0.6 * s, by - ny * 0.6 * s], [bx + dx * 2 * s, by + dy * 2 * s], [bx + nx * 0.6 * s, by + ny * 0.6 * s]], C.steelL); }
+    const c = finishS(S, 241 + ph * 3 + T * 7 + atk * 5, { noise: 0.06 });
+    return { c, ax: cx, ay: fy, h: fy - (pl.hy - pl.hr), face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.6 * s } };
+  }
+  // GOBLIN CANNON WALKER (ranged): wooden stilts + one small cannon → iron plate, bigger gun, ammo crate → twin cannons, gold bands, 2 stacks, war flag
+  function cannonGen(pose, T) {
+    const s = K * (T >= 3 ? 1.1 : T >= 2 ? 1.05 : 1), W = Math.ceil(64 * s), H = Math.ceil(64 * s);
+    const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2);
+    const cx = 26 * s, fy = 60 * s, bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.4 * s;
+    const recoil = atk === 2 ? -1.6 * s : 0;
+    const bodyY = fy - 34 * s - bob, bW = 22 * s, bH = 11 * s, bX = cx - bW / 2 + recoil;
+    const leg = (off, front) => { const col = front ? C.wood : shade(C.wood, -0.25), hx = cx + off * 0.3 + recoil, kx = cx + off - 4 * s, ky = fy - 16 * s, fx = cx + off * 1.2;
+      P.limb(hx, bodyY + bH - 1 * s, kx, ky, 3.4 * s, col); P.se(kx, ky, 2.2 * s, 2.2 * s, T >= 2 ? C.iron : C.ironD); P.limb(kx, ky, fx, fy - 2.6 * s, 3 * s, col);
+      P.l(hx, bodyY + bH, kx, ky, 1.2 * s, C.ironD);
+      P.p([[fx - 4 * s, fy], [fx + 5 * s, fy], [fx + 3 * s, fy - 3 * s], [fx - 3 * s, fy - 3 * s]], front ? C.woodD : shade(C.woodD, -0.25)); };
+    leg(-sw * 4 * s - 3 * s, false);
+    for (let k = 0; k < (T >= 3 ? 2 : 1); k++) { const x = bX + 1.6 * s + k * 3.4 * s, top = bodyY - (9 + k * 2) * s; P.r(x, top, 2.4 * s, bodyY - top + 1 * s, C.ironD); P.r(x - 0.6 * s, top, 3.6 * s, 1.4 * s, C.iron); smoke(P, x + 1.2 * s, top - 1.6 * s, s, ph + k, 3); }
+    leg(sw * 4 * s + 3 * s, true);
+    P.se(cx + recoil, bodyY + bH * 0.5, bW * 0.55, bH * 0.62, C.wood);
+    P.clipE(cx + recoil, bodyY + bH * 0.5, bW * 0.55, bH * 0.62, () => { for (let k = 1; k < 5; k++) P.r(bX + (bW * k) / 5, bodyY - 2 * s, 1, bH + 4 * s, C.woodD); });
+    P.r(bX + 1 * s, bodyY + 1.6 * s, bW - 2 * s, 1.4 * s, C.ironD); P.r(bX + 1 * s, bodyY + bH - 2.4 * s, bW - 2 * s, 1.4 * s, C.ironD);
+    if (T >= 2) { P.r(bX + 3 * s, bodyY + 3.4 * s, 8 * s, 5 * s, C.iron); rivets(P, bX + 3 * s, bodyY + 4 * s, 8 * s, 4);
+      P.r(bX - 3 * s, bodyY + 3 * s, 5 * s, 5 * s, C.woodL); P.r(bX - 3 * s, bodyY + 4.8 * s, 5 * s, 1, C.woodD); for (let k = 0; k < 2; k++) P.se(bX - 1.8 * s + k * 2.4 * s, bodyY + 2.4 * s, 1.1 * s, 1.1 * s, '#30303a'); }
+    cog(P, cx + recoil + 6 * s, bodyY + bH - 1 * s, 2.4 * s, T >= 2 ? C.gold : C.iron);
+    const pl = pilot(P, bX + 5 * s, bodyY - 3.6 * s, s, T, atk, sw);
+    const ca = atk === 1 ? -0.38 : -0.12, n = T >= 3 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      const by = bodyY + (k ? 1.6 : -1.4) * s + (n === 1 ? 0.6 * s : 0), bx = cx + recoil + 1 * s, L = (T >= 2 ? 15 : 12) * s, R = (T >= 2 ? 2.6 : 2.2) * s, [dx, dy] = ang(ca);
+      P.l(bx, by, bx + dx * L, by + dy * L, R * 2, k ? C.ironD : C.iron);
+      P.l(bx + dy * R * 0.5, by - dx * R * 0.5, bx + dx * L + dy * R * 0.5, by + dy * L - dx * R * 0.5, 1.1, C.steel);
+      for (const f of [0.35, 0.95]) P.l(bx + dx * L * f - dy * R * 1.2, by + dy * L * f + dx * R * 1.2, bx + dx * L * f + dy * R * 1.2, by + dy * L * f - dx * R * 1.2, 1.6 * s, T >= 3 ? C.gold : C.ironD);
+      P.se(bx, by, R * 1.3, R * 1.3, C.ironD);
+      if (atk === 2) { const mx = bx + dx * (L + 2 * s), my = by + dy * (L + 2 * s); P.e(mx + 1.6 * s, my, 3.2 * s, 2.4 * s, '#ff8a20'); P.e(mx + 1.2 * s, my, 1.8 * s, 1.4 * s, C.fireL); }
+    }
+    if (T >= 3) { const x = bX + bW - 1 * s, top = bodyY - 14 * s; P.l(x, bodyY, x, top, 1.2, C.woodD); P.p([[x, top + 0.5 * s], [x - 5 * s, top + 1.6 * s + sw * 0.6 * s], [x, top + 3.6 * s]], '#c02a2a'); }
+    const c = finishS(S, 263 + ph * 3 + T * 7 + atk * 5, { noise: 0.06 });
+    return { c, ax: cx, ay: fy, h: fy - (pl.hy - pl.hr), face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.6 * s } };
+  }
+
+  // ---------- register sprites ----------
+  for (const key of Object.keys(SPECS)) A.register(key, humanoidGen(key), {});
+  A.register('worg', worgGen, {});
+  A.register('worg_rider', riderGen, {});
+  A.register('goblin_stomper', stomperGen, {});
+  A.register('goblin_cannon', cannonGen, {});
+
+  // ---------- one more spec: the GOBLIN SHAMAN (uses the same rig) ----------
+  // rag robe + bone mask + skull stick → hooded rune robe, feather totem → dark robe with glowing runes, antler headdress, wisps
+  SPECS.goblin_shaman = { H: 18, headK: 1.36, legK: 0.8, build: 0.86, species: 'gob', skin: '#66a03a', lean: 0.4, seed: 191,
+    face: (T) => ({ eye: T >= 2 ? '#9dff7a' : '#ffe24a', droop: 0.4 }),
+    torsoCol: (T) => (T >= 3 ? '#2a2236' : T >= 2 ? '#4a3a5a' : '#6a5a3a'), sleeve: (T, side) => (T >= 3 ? '#221c2c' : T >= 2 ? (side === 'back' ? '#3a2e48' : '#4a3a5a') : null),
+    legCol: (T) => (T >= 2 ? '#2a2232' : null),
+    wa: (atk, sw) => (atk === 1 ? -1.9 : atk === 2 ? -0.7 : -1.25 + sw * 0.1),
+    torso(G) { const { P, cx, hipY, tW, fy, u, T, tTop, lean } = G, rc = T >= 3 ? '#2a2236' : T >= 2 ? '#4a3a5a' : '#6a5a3a';
+      P.p([[cx - tW * 0.5, hipY - 0.5 * u], [cx + tW * 0.52, hipY - 0.5 * u], [cx + tW * 0.6, fy - 1.6 * u], [cx + tW * 0.2, fy - 2.2 * u], [cx - tW * 0.15, fy - 1.4 * u], [cx - tW * 0.56, fy - 1.8 * u]], rc);
+      if (T >= 2) for (let k = 0; k < 3; k++) P.px(cx - tW * 0.2 + k * tW * 0.25, hipY + (1 + k * 0.9) * u, T >= 3 ? '#7dff6a' : '#c0a0e0');
+      if (T >= 3) { P.px(cx + lean * 0.6, tTop + 2 * u, '#7dff6a'); P.px(cx - tW * 0.2 + lean * 0.5, tTop + 3 * u, '#7dff6a'); }
+      gear.belt(G, C.rope); gear.necklace(G, C.bone); },
+    headGear(G) { const { P, hx, hy, hr, u, T } = G;
+      if (T >= 2) helm.hood(G, T >= 3 ? '#1e1828' : '#3a2e48');
+      P.p([[hx + hr * 0.05, hy - hr * 0.55], [hx + hr * 1.25, hy - hr * 0.25], [hx + hr * 1.1, hy + hr * 0.45], [hx + hr * 0.1, hy + hr * 0.35]], C.bone); // bone mask
+      P.px(hx + hr * 0.55, hy - hr * 0.15, T >= 2 ? '#9dff7a' : C.ink);
+      if (T >= 3) for (const s of [-1, 1]) { P.l(hx - hr * 0.2, hy - hr * 0.9, hx - hr * 0.2 + s * hr * 1.2, hy - hr * 2.3, 1.2 * u, C.boneD); P.l(hx - hr * 0.2 + s * hr * 0.8, hy - hr * 1.8, hx - hr * 0.2 + s * hr * 1.5, hy - hr * 1.6, 1.1 * u, C.boneD); } },
+    after(G) { if (G.T >= 3) { const { P, hand, u, sw } = G; P.e(hand[0] + 2 * u, hand[1] - 11 * u + sw * u, 0.9 * u, 0.9 * u, '#7dff6a'); P.e(hand[0] - 2.4 * u, hand[1] - 8 * u - sw * u, 0.7 * u, 0.7 * u, '#b0ff9a'); } },
+    weapon: () => 'totem' };
+  A.register('goblin_shaman', humanoidGen('goblin_shaman'), {});
+
+  // ===== ORC SHAMAN: bones & feathers, a ram-skull staff → war paint, fur mantle, a carved totem staff → a glowing spirit mask, feathered mantle, spirit wisps =====
+  const SPIRIT = '#7af0e0', SPIRIT_L = '#d8fff8';
+  WEAP.spiritstaff = (P, x, y, a, u, T) => {
+    const [dx, dy] = ang(a), top = [x + dx * 11 * u, y + dy * 11 * u], bot = [x - dx * 7 * u, y - dy * 7 * u];
+    const at = (k) => [x + dx * k * u, y + dy * k * u];
+    if (T === 1) { // a gnarled bough topped with a ram skull, feathers and bone charms on a cord
+      P.l(bot[0], bot[1], top[0], top[1], 1.6, C.wood); P.l(bot[0] + 0.5, bot[1], top[0] + 0.5, top[1], 1.1, C.woodD);
+      const [sx, sy] = top; P.e(sx, sy, 1.9 * u, 1.6 * u, C.bone); P.r(sx - 0.2 * u, sy + 0.4 * u, 1.9 * u, 1.1 * u, C.boneD);
+      P.px(sx - 0.4 * u, sy - 0.2 * u, C.ink); P.px(sx + 0.8 * u, sy - 0.2 * u, C.ink);
+      for (const s2 of [-1, 1]) { P.l(sx + s2 * 1.2 * u, sy - 0.8 * u, sx + s2 * 2.6 * u, sy - 0.2 * u, 1.2, C.boneD); P.l(sx + s2 * 2.6 * u, sy - 0.2 * u, sx + s2 * 2.3 * u, sy + 1.2 * u, 1.1, C.boneD); }
+      const [cx2, cy2] = at(7); P.l(cx2, cy2, cx2 - 1.2 * u, cy2 + 3.2 * u, 1.1, C.rope);
+      P.l(cx2 - 1.2 * u, cy2 + 3.2 * u, cx2 - 1.8 * u, cy2 + 6 * u, 1.3, '#d83a2a'); P.l(cx2 - 0.6 * u, cy2 + 3 * u, cx2 - 0.4 * u, cy2 + 5.6 * u, 1.2, C.white);
+      P.px(cx2 - 1.2 * u, cy2 + 3.3 * u, C.bone);
+      return; }
+    // T2+: a thick carved totem: two stacked faces, painted, with outstretched feather wings
+    P.l(bot[0], bot[1], top[0], top[1], 2.2, C.woodD); P.l(bot[0] - 0.4, bot[1], top[0] - 0.4, top[1], 1.2, C.wood);
+    const face = (cxf, cyf, w, h, paint, eye) => {
+      P.r(cxf - w, cyf - h, w * 2, h * 2, C.wood); P.r(cxf - w, cyf + h * 0.6, w * 2, h * 0.4, C.woodD); P.r(cxf - w, cyf - h, w * 0.5, h * 2, C.woodL);
+      P.r(cxf - w, cyf - h * 0.35, w * 2, Math.max(1, h * 0.3), paint);
+      P.px(cxf - w * 0.45, cyf - h * 0.25, eye); P.px(cxf + w * 0.45, cyf - h * 0.25, eye);
+      P.r(cxf - w * 0.55, cyf + h * 0.35, w * 1.1, Math.max(1, h * 0.28), C.ink); P.px(cxf - w * 0.2, cyf + h * 0.35, C.bone); P.px(cxf + w * 0.25, cyf + h * 0.35, C.bone); };
+    const glow = T >= 3;
+    const [f1x, f1y] = at(6.5), [f2x, f2y] = at(10);
+    face(f1x, f1y, 1.6 * u, 1.5 * u, '#2a8a9a', glow ? SPIRIT : C.ink);
+    for (const s2 of [-1, 1]) { // feather wings between the faces
+      const wx = f2x, wy = f2y + 1.6 * u;
+      P.p([[wx, wy - 0.6 * u], [wx + s2 * 4.2 * u, wy - 1.6 * u], [wx + s2 * 3.6 * u, wy + 0.6 * u], [wx, wy + 0.8 * u]], s2 > 0 ? '#d83a2a' : C.white);
+      P.l(wx + s2 * 1.2 * u, wy, wx + s2 * 3.6 * u, wy - 0.9 * u, 1.1, s2 > 0 ? '#8a1e18' : C.boneD); }
+    face(f2x, f2y, 1.8 * u, 1.7 * u, '#d83a2a', glow ? SPIRIT_L : C.ink);
+    P.p([[f2x - 1.8 * u, f2y - 1.7 * u], [f2x, f2y - 3.6 * u], [f2x + 1.8 * u, f2y - 1.7 * u]], C.woodD); // carved crest
+    if (glow) { // spirit fire crowning the totem, gold bands
+      P.e(f2x, f2y - 4.6 * u, 1.3 * u, 1.9 * u, SPIRIT); P.e(f2x, f2y - 4.2 * u, 0.7 * u, 1.1 * u, SPIRIT_L);
+      P.r(f1x - 1.7 * u, f1y + 1.6 * u, 3.4 * u, 0.8 * u, C.gold); P.px(f1x - 1.2 * u, f1y + 1.7 * u, C.goldL); }
+    else { const [cx2, cy2] = at(3.5); P.l(cx2, cy2, cx2 - 1.4 * u, cy2 + 3 * u, 1.1, C.rope); P.e(cx2 - 1.4 * u, cy2 + 3.4 * u, 0.8 * u, 0.7 * u, C.bone); }
+  };
+  SPECS.orc_shaman = { H: 23, headK: 1.02, build: 1.1, species: 'orc', skin: '#5a8a3a', lean: 0.15, seed: 211, grow: 0.03,
+    face: (T) => ({ eye: T >= 2 ? '#ffb030' : '#ff4a2a', paint: T >= 2 ? '#ece6d8' : null, scar: T >= 2 }),
+    legCol: (T) => (T >= 3 ? '#2e3a3c' : T >= 2 ? '#4a3424' : null), boot: (T) => (T >= 2 ? C.furD : null),
+    sleeve: (T, side) => (T >= 3 ? (side === 'back' ? '#24303a' : '#2e3e48') : null),
+    wa: (atk, sw) => (atk === 1 ? -1.95 : atk === 2 ? -0.75 : -1.3 + sw * 0.1),
+    backArm: (atk, sw) => (atk === 1 ? -0.4 : atk === 2 ? 0.5 : 1.3 + sw * 0.3),
+    back(G) { if (G.T >= 3) { const { P, cx, tTop, hipY, tW, u, sw } = G; // a long feathered cloak behind the body
+      const cols = ['#d83a2a', C.white, '#2a8a9a', C.white];
+      for (let k = 0; k < 7; k++) { const x = cx - tW * 0.65 + k * tW * 0.2, len = (5 + (k % 3)) * u;
+        P.p([[x - 0.9 * u, tTop + 0.5 * u], [x + 0.9 * u, tTop + 0.5 * u], [x + 0.6 * u - sw * 0.3 * u, hipY + len * 0.5], [x - 0.5 * u - sw * 0.3 * u, hipY + len * 0.6]], cols[k % 4]); } } },
+    torso(G) { const { P, cx, tTop, tH, tW, u, T, lean, hipY } = G;
+      gear.loin(G, T >= 3 ? '#2a4a5a' : T >= 2 ? '#6a4a2c' : C.fur);
+      gear.belt(G, T >= 2 ? C.leatherD : C.rope, T >= 2 ? C.bone : null);
+      if (T === 1) { gear.necklace(G, C.bone); P.e(cx + lean * 0.6, tTop + 2.4 * u, 0.9 * u, 0.8 * u, C.bone); P.px(cx + lean * 0.6 - 0.3 * u, tTop + 2.3 * u, C.ink); P.px(cx + lean * 0.6 + 0.3 * u, tTop + 2.3 * u, C.ink); }
+      if (T >= 2) { gear.paint(G, T >= 3 ? SPIRIT : '#ece6d8'); gear.fur(G, T >= 3 ? '#3a4a52' : C.fur); gear.necklace(G, T >= 3 ? SPIRIT_L : C.bone); }
+      if (T >= 3) { for (let k = 0; k < 3; k++) P.px(cx - tW * 0.15 + k * tW * 0.22 + lean * 0.5, hipY - tH * 0.3 + (k % 2) * u, SPIRIT);
+        gear.skulls(G, 2); } },
+    headGear(G) { const { P, hx, hy, hr, u, T } = G;
+      if (T <= 2) { helm.topknot(G, '#1e1a16');
+        for (const [dx2, col] of (T === 1 ? [[-0.2, '#d83a2a'], [0.25, C.white]] : [[-0.5, '#d83a2a'], [-0.1, C.white], [0.3, '#2a8a9a']])) P.l(hx - hr * 0.35, hy - hr * 1.15, hx - hr * (1.2 + dx2), hy - hr * 2.0, 1.3 * u, col);
+        if (T === 2) { P.l(hx - hr * 0.9, hy - hr * 0.9, hx + hr * 0.1, hy - hr * 1.25, 1.2, C.bone); P.px(hx - hr * 0.95, hy - hr * 0.95, C.boneD); } // a bone through the topknot
+        return; }
+      // T3: a carved spirit mask with glowing eyes and a crown of teal and white feathers
+      for (let k = 0; k < 6; k++) { const a2 = -2.75 + k * 0.33, len = hr * 2.4; P.l(hx - hr * 0.1, hy - hr * 0.6, hx - hr * 0.1 + Math.cos(a2) * len, hy - hr * 0.6 + Math.sin(a2) * len, 1.5 * u, k % 2 ? C.white : '#2a8a9a'); }
+      P.p([[hx - hr * 0.05, hy - hr * 1.05], [hx + hr * 1.3, hy - hr * 0.75], [hx + hr * 1.45, hy + hr * 0.2], [hx + hr * 1.0, hy + hr * 1.05], [hx + hr * 0.15, hy + hr * 0.9], [hx - hr * 0.1, hy - hr * 0.1]], C.wood);
+      P.p([[hx + hr * 0.95, hy - hr * 0.8], [hx + hr * 1.3, hy - hr * 0.75], [hx + hr * 1.45, hy + hr * 0.2], [hx + hr * 1.0, hy + hr * 1.05]], C.woodD);
+      P.r(hx + hr * 0.05, hy - hr * 0.55, hr * 1.3, Math.max(1, hr * 0.22), '#d83a2a');
+      P.r(hx + hr * 0.25, hy + hr * 0.45, hr * 0.95, Math.max(1, hr * 0.2), '#2a8a9a');
+      P.r(hx + hr * 0.35, hy - hr * 0.2, Math.max(2, hr * 0.36), Math.max(1.5, hr * 0.3), SPIRIT); P.px(hx + hr * 0.45, hy - hr * 0.15, SPIRIT_L);
+      P.r(hx + hr * 0.95, hy - hr * 0.2, Math.max(1.5, hr * 0.3), Math.max(1.5, hr * 0.3), SPIRIT);
+      P.r(hx + hr * 0.45, hy + hr * 0.72, hr * 0.7, Math.max(1, hr * 0.18), C.ink);
+      for (const s2 of [-1, 1]) P.p([[hx + hr * 0.7 + s2 * hr * 0.55, hy - hr * 1.0], [hx + hr * 0.7 + s2 * hr * 0.9, hy - hr * 1.9], [hx + hr * 0.7 + s2 * hr * 0.25, hy - hr * 1.05]], C.boneD); },
+    armGear(G, side, sx, sy, ex, ey, hx, hy) {
+      if (G.T === 1) gear.bracer(G, ex, ey, hx, hy, C.bone, false);
+      else if (G.T === 2) { gear.bracer(G, ex, ey, hx, hy, C.leatherD, false); if (side === 'front') gear.pauldron(G, sx, sy, C.fur, { r: 1.5 }); }
+      else { gear.bracer(G, ex, ey, hx, hy, '#2a4a5a', false); if (side === 'front') gear.pauldron(G, sx, sy, '#3a4a52', { r: 1.6 }); } },
+    after(G) { const { P, u, T, sw, bhand, hy, hr, hx } = G;
+      if (T >= 2) { P.e(bhand[0], bhand[1] - 0.6 * u, 0.9 * u, 0.9 * u, T >= 3 ? SPIRIT : '#8ad0c0'); } // a spirit charm cupped in the off hand
+      if (T >= 3) for (let k = 0; k < 3; k++) { const a2 = k * 2.1 + sw * 0.6, rx = hx - hr * 0.2 + Math.cos(a2) * hr * 2.6, ry = hy + hr * 1.6 + Math.sin(a2) * hr * 1.4;
+        P.e(rx, ry, 0.8 * u, 0.8 * u, k ? SPIRIT : SPIRIT_L); P.px(rx - 0.8 * u, ry + 0.9 * u, SPIRIT); } },
+    weapon: () => 'spiritstaff' };
+  A.register('orc_shaman', humanoidGen('orc_shaman'), {});
+
+  // ---------- unit data ----------
+  const U = {
+    // --- common ---
+    goblin_bombers: { name: 'Goblin Bombers', race: 'Goblins', cls: 'ranger', rarity: 'common', count: 3, hp: 6, atk: 2.5, armor: 0,
+      range: 85, speed: 32, aspd: 1.5, cost: 1, sprite: 'goblin_bomber', ranged: true, kite: true, proj: 'pot', weapon: 'shank', foot: [2, 'boot'],
+      ability: { id: 'gob_bigbomb', mana: 50, name: 'Big Bomb', desc: 'Lobs a bomb that explodes and sets the ground alight.',
+        up: ['T2: Bigger blast that throws enemies off their feet.', 'T3: A cluster bomb that bursts into three explosions.'] } },
+    orc_axethrowers: { name: 'Orc Axe-Throwers', race: 'Orcs', cls: 'marksman', rarity: 'common', count: 2, hp: 16, atk: 3.5, armor: 5,
+      range: 85, speed: 28, aspd: 1.3, cost: 1, sprite: 'orc_axe', ranged: true, proj: 'weapon', weapon: 'axe', foot: [3, 'boot'],
+      ability: { id: 'orc_axestorm', mana: 50, name: 'Axe Storm', desc: 'Hurls 3 axes at different enemies.',
+        up: ['T2: 5 axes, and each one staggers.', 'T3: 7 axes that cleave through the whole line.'] } },
+    orc_drummers: { name: 'Orc War-Drummers', race: 'Orcs', cls: 'support', rarity: 'common', count: 1, hp: 22, atk: 3, armor: 5,
+      range: 12, speed: 26, aspd: 1.2, cost: 1, sprite: 'orc_drummer', weapon: 'club', foot: [3, 'boot'],
+      ability: { id: 'orc_drums', mana: 45, name: 'War Drums', desc: 'Nearby allies attack 30% faster for 4s.',
+        up: ['T2: The beat also grants +20% damage.', 'T3: The drums carry further and heal allies 10%.'] } },
+    // --- uncommon ---
+    hobgoblins: { name: 'Hobgoblin Legion', race: 'Goblins', cls: 'tank', rarity: 'uncommon', count: 2, hp: 26, atk: 5, armor: 30,
+      range: 12, speed: 24, aspd: 1.1, cost: 2, sprite: 'hobgoblin', weapon: 'sword', foot: [2, 'boot'],
+      ability: { id: 'gob_phalanx', mana: 55, name: 'Shield Lock', desc: '+40 armor, and nearby goblins +15 armor, for 4s.',
+        up: ['T2: Also +30% attack while locked in.', 'T3: The whole formation heals 15%.'] } },
+    worgs: { name: 'Worgs', race: 'Beasts', cls: 'brawler', rarity: 'uncommon', count: 1, hp: 32, atk: 7, armor: 10,
+      range: 12, speed: 48, aspd: 0.9, cost: 2, sprite: 'worg', weapon: 'bite', tameable: true, biomes: ['forest', 'tundra'], rad: 8, foot: [3, 'paw'],
+      ability: { id: 'gob_maul', mana: 45, name: 'Savage Maul', desc: 'Leaps on the nearest enemy, biting for double damage and knocking it down.',
+        up: ['T2: Heals 40% of the damage it deals.', 'T3: Howls on landing: nearby beasts and goblins +25% attack.'] } },
+    goblin_shamans: { name: 'Goblin Shamans', race: 'Goblins', cls: 'support', rarity: 'uncommon', count: 1, hp: 20, atk: 4, armor: 0,
+      range: 105, speed: 28, aspd: 1.4, cost: 2, sprite: 'goblin_shaman', ranged: true, kite: true, proj: 'poison', dmgType: 'poison', projColor: '#7dff6a', weapon: 'staff', foot: [2, 'bare'], passive: 'gob_healer',
+      tierNames: ['Goblin Shaman', 'Goblin Hexer', 'Goblin Witch-Doctor'],
+      ability: { id: 'gob_mend', mana: 45, name: 'Swamp Mend', desc: 'Brews a healing fog over the most wounded allies: heals 30% HP and cleanses poison, burns and acid.',
+        up: ['T2: Heals 40%, and the fog curses nearby enemies with poison.', 'T3: Heals 50%, then keeps mending 4% HP/s for 4s; the curse becomes a lingering plague.'] } },
+    orc_shamans: { name: 'Orc Shaman', race: 'Orcs', cls: 'support', rarity: 'rare', count: 1, hp: 70, atk: 7, armor: 10,
+      range: 100, speed: 26, aspd: 1.3, cost: 3, sprite: 'orc_shaman', ranged: true, kite: true, proj: 'bolt', projColor: '#7af0e0', weapon: 'staff', foot: [3, 'bare'], passive: 'gob_healer',
+      tierNames: ['Orc Shaman', 'Orc Spirit-Talker', 'Orc Spirit-Caller'],
+      ability: { id: 'orc_spirits', mana: 70, name: 'Ancestral Spirits', desc: 'Heals nearby allies 25% HP and sends them into a Bloodlust: +35% attack speed for 4s.',
+        up: ['T2: Spirit Link: heals 35%, and the Bloodlust adds +20% damage and 20% lifesteal.', 'T3: Spirits answer from afar: double the reach, 40% heal, and the link mends 3% HP/s for 5s.'] } },
+    // --- rare ---
+    goblin_chieftain: { name: 'Goblin Chieftain', race: 'Goblins', cls: 'support', rarity: 'rare', count: 1, hp: 60, atk: 8, armor: 15,
+      range: 12, speed: 30, aspd: 1.0, cost: 3, sprite: 'goblin_chief', weapon: 'staff', foot: [2, 'bare'],
+      ability: { id: 'gob_rally', mana: 50, name: 'Rally the Horde', desc: 'All goblins +40% attack speed and +25% damage for 5s.',
+        up: ['T2: The rally also heals goblins 20%.', 'T3: Two goblin warriors rush in to join the fight.'] } },
+    worg_riders: { name: 'Worg Riders', race: 'Goblins', cls: 'assassin', rarity: 'rare', count: 1, hp: 55, atk: 10, armor: 15,
+      range: 16, speed: 52, aspd: 1.0, cost: 3, sprite: 'worg_rider', weapon: 'spear', rad: 9, foot: [3, 'paw'],
+      ability: { id: 'gob_ridedown', mana: 50, name: 'Ride Down', desc: 'Charges through the enemy line, spearing everyone in the path.',
+        up: ['T2: Tramples enemies aside and the worg savages the target.', 'T3: The charge whips the riders into a frenzy (+50% attack speed).'] } },
+    goblin_stomper: { name: 'Goblin Stomper', race: 'Goblins', cls: 'tank', rarity: 'rare', count: 1, hp: 135, atk: 12, armor: 30,
+      range: 18, speed: 20, aspd: 1.6, cost: 3, sprite: 'goblin_stomper', weapon: 'fists', heavy: true, rad: 11, foot: [6, 'boot'],
+      ability: { id: 'gob_pistonslam', mana: 55, name: 'Piston Slam', desc: 'Smashes the ground, damaging and stunning nearby enemies.',
+        up: ['T2: A bigger shockwave that throws enemies back.', 'T3: Overdrive: a second slam, and the furnace vents fire.'] } },
+    // --- epic ---
+    goblin_cannon: { name: 'Goblin Cannon Walker', race: 'Goblins', cls: 'marksman', rarity: 'epic', count: 1, hp: 150, atk: 16, armor: 25,
+      range: 150, speed: 18, aspd: 1.9, cost: 4, sprite: 'goblin_cannon', ranged: true, proj: 'boulder', weapon: 'fists', heavy: true, rad: 11, foot: [6, 'boot'],
+      ability: { id: 'gob_barrage', mana: 60, name: 'Barrage', desc: 'Fires 3 explosive shells into the enemy ranks.',
+        up: ['T2: 5 shells with bigger blasts.', 'T3: Twin cannons: 8 incendiary shells.'] } },
+    // --- legendary ---
+    goblin_king: { name: 'Goblin King', race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 330, atk: 24, armor: 25,
+      range: 14, speed: 24, aspd: 1.3, cost: 6, sprite: 'goblin_king', weapon: 'staff', passive: 'gob_court', rad: 8, foot: [3, 'boot'],
+      ability: { id: 'gob_royal', mana: 55, name: 'Royal Summons', desc: 'Calls 3 goblin warriors whose gear matches the King\'s tier. Two guards start at his side.',
+        up: ['T2: Calls 4, and the King\'s goblins hit 25% harder.', 'T3: Calls 6, led by a Hobgoblin captain.'] } },
+    // --- hidden summon ---
+    goblin_minion: { name: 'Royal Goblin', race: 'Goblins', cls: 'brawler', rarity: 'common', count: 1, hp: 12, atk: 3, armor: 5,
+      range: 10, speed: 34, aspd: 0.9, cost: 1, sprite: 'goblin_minion', weapon: 'club', hidden: true, foot: [2, 'bare'],
+      ability: { id: 'frenzy', mana: 40, name: 'Frenzy', desc: 'Attack twice as fast for 3s.' } },
+  };
+  for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
+  // the Orc Warchief is the orc chieftain: a front-line leader with higher stats than other low-tier units
+  if (G.UNITS.orc_warchief) G.UNITS.orc_warchief.foot = [3, 'boot'];
+
+  // ---------- abilities ----------
+  const AB = G.ABILITIES, PS = G.PASSIVES;
+  const AP = (u) => u.atk * (u.ap || 1);
+  const foes = (api, u) => api.enemies(u).filter((v) => !(v.invis > 0) && !v.gone);
+  const segDist = (v, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((v.x - ax) * dx + (v.y - ay) * dy) / L2)); return Math.hypot(v.x - ax - dx * t, v.y - ay - dy * t); };
+  const fling = (api, src, v, power) => { if (!v.alive || v.rad >= 14 || v.stunImm || api.flying(v)) return; const a = Math.atan2(v.y - src.y, v.x - src.x); v.vx = Math.cos(a) * 90 * power; v.vy = Math.sin(a) * 50 * power; v.vz = 130 * power; v.z = Math.max(v.z, 1); };
+  const leapAt = (u, v, mul) => { u.vx = (v.x - u.x) * 2.2; u.vy = (v.y - u.y) * 2.2; u.z = 1; u.vz = 120; u.tgt = v; u.leapMul = mul; };
+  const summonAround = (api, u, id, tier, n, o = {}) => { const out = []; if (!api.summon) return out;
+    for (let i = 0; i < n; i++) { const a = (i / Math.max(1, n)) * Math.PI * 2 + api.R() * 0.5, d = 14 + api.R() * 10; const m = api.summon(u, id, tier, u.x + Math.cos(a) * d + u.face * 6, u.y + Math.sin(a) * d * 0.7, o); if (m) out.push(m); }
+    return out; };
+
+  AB.gob_bigbomb = (api, u, t, T) => { if (!t) return;
+    api.shoot(u, t, { kind: 'pot', dmg: AP(u) * (T >= 2 ? 3 : 2.2), aoe: T >= 2 ? 26 : 20, ignite: 1, knock: T >= 2 ? 90 : 50, split: T >= 3, arc: 34, speed: 140, aim: { x: t.x, y: t.y } }); };
+
+  AB.orc_axestorm = (api, u, t, T) => {
+    const es = foes(api, u).sort((a, b) => api.dist(u, a) - api.dist(u, b)).slice(0, 8), n = T >= 3 ? 7 : T >= 2 ? 5 : 3;
+    if (!es.length) return;
+    for (let i = 0; i < n; i++) { const v = es[i % es.length]; api.shoot(u, v, { kind: 'weapon', dmg: AP(u) * 1.3, speed: 200 + i * 14, arc: 10, stun: T >= 2 ? 0.3 : 0, pierceLine: T >= 3 }); } };
+
+  AB.orc_drums = (api, u, t, T) => { const r = T >= 3 ? 115 : 80;
+    for (const v of api.allies(u)) if (api.dist(u, v) < r) { api.buff(v, 'aspd', 1.3, 4); if (T >= 2) api.buff(v, 'atk', 1.2, 4); if (T >= 3) api.heal(v, v.maxhp * 0.1); }
+    api.FX.ring(u.x, u.y, r, '#e0c040'); api.FX.ring(u.x, u.y, r * 0.6, '#ff8a3a'); api.S.play('horn'); };
+
+  AB.gob_phalanx = (api, u, t, T) => {
+    api.buff(u, 'armor', 40, 4); if (T >= 2) api.buff(u, 'atk', 1.3, 4);
+    for (const v of api.allies(u)) if (v !== u && api.dist(u, v) < 52 && v.def.race === 'Goblins') { api.buff(v, 'armor', 15, 4); if (T >= 3) api.heal(v, v.maxhp * 0.15); }
+    if (T >= 3) api.heal(u, u.maxhp * 0.15);
+    api.FX.ring(u.x, u.y, 52, '#e0b040'); api.S.play('clank'); };
+
+  AB.gob_maul = (api, u, t, T) => {
+    const v = foes(api, u).filter((e) => !api.flying(e) && api.dist(u, e) < 150).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0] || t;
+    if (!v || api.flying(v)) return;
+    leapAt(u, v, 2 * (u.ap || 1)); api.stun && api.stun(v, 0.7);
+    if (T >= 2) api.buff(u, 'ls', 0.4, 2.5);
+    if (T >= 3) { for (const a of api.allies(u)) if (api.dist(u, a) < 80 && (a.def.race === 'Beasts' || a.def.race === 'Goblins')) api.buff(a, 'atk', 1.25, 4); api.FX.ring(u.x, u.y, 80, '#ffd040'); api.S.play('roar'); } };
+
+  // ---- healers ----
+  const cleanse = (v) => { if (!v.status) return; delete v.status.poison; delete v.status.acid; v.burn = 0; v.burnDps = 0; };
+  const hurt = (v) => 1 - v.hp / v.maxhp;
+  // the heal lands on the wounded: centre it on the ally cluster with the most missing HP
+  const healSpot = (api, u, reach, r) => { const al = api.allies(u).filter((v) => !v.gone && api.dist(u, v) < reach);
+    let best = null, bs = -1;
+    for (const c of al) { let sc = 0; for (const v of al) if (Math.hypot(v.x - c.x, v.y - c.y) < r) sc += hurt(v) * (v.def.big ? 1.3 : 1); if (sc > bs) { bs = sc; best = c; } }
+    return best ? { x: best.x, y: best.y } : { x: u.x, y: u.y }; };
+  const plague = (api, u, x, y, r, T) => { const dur = T >= 3 ? 6 : 4, pw = AP(u) * (T >= 3 ? 0.8 : 0.55); let n = 0;
+    for (const v of foes(api, u)) if (Math.hypot(v.x - x, v.y - y) < r + v.rad) { api.status(v, 'poison', dur, pw, u); n++; }
+    for (let k = 0; k < (T >= 3 ? 8 : 4); k++) api.FX.smoke(x + (api.R() - 0.5) * r, y + (api.R() - 0.5) * r * 0.5);
+    return n; };
+  // healers start the fight a third charged and gather mana faster while friends nearby are hurt
+  PS.gob_healer = { onStart(api, u) { u.mana = Math.max(u.mana || 0, (u.manaMax || 0) * 0.35); },
+    onTick(api, u, dt) { if (!u.manaMax || u.channel || u.mana >= u.manaMax || u.mana < 0.5 && (u._hRest = (u._hRest || 0) + dt) < 3) return; if (u.mana >= 0.5) u._hRest = 0; u._hT = (u._hT || 0) - dt;
+      if (u._hT <= 0) { u._hT = 0.5; let miss = 0, n = 0; for (const v of api.allies(u)) if (!v.gone && api.dist(u, v) < 150) { miss += hurt(v); n++; } u._hNeed = n ? miss / n : 0; }
+      u.mana = Math.min(u.manaMax, u.mana + dt * (1 + 6 * (u._hNeed || 0))); } };
+  AB.gob_mend = (api, u, t, T) => {
+    const r = T >= 3 ? 58 : T >= 2 ? 50 : 42, pct = T >= 3 ? 0.5 : T >= 2 ? 0.4 : 0.3, sp = healSpot(api, u, 150, r);
+    api.FX.ring(sp.x, sp.y, r, '#7dff6a'); api.FX.ring(sp.x, sp.y, r * 0.55, '#c8ffb0'); api.S.play('heal');
+    for (let k = 0; k < 6; k++) api.FX.smoke(sp.x + (api.R() - 0.5) * r, sp.y + (api.R() - 0.5) * r * 0.5);
+    for (const v of api.allies(u)) if (!v.gone && Math.hypot(v.x - sp.x, v.y - sp.y) < r + v.rad) { api.heal(v, v.maxhp * pct); cleanse(v); if (T >= 3) api.buff(v, 'hot', 0.04, 4); }
+    if (T >= 2) { const e = foes(api, u).filter((v) => api.dist(u, v) < 170).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0];
+      if (e) { plague(api, u, e.x, e.y, T >= 3 ? 46 : 34, T); api.FX.ring(e.x, e.y, T >= 3 ? 46 : 34, '#5ac83a'); } } };
+  // the old Plague Hex stays registered for any saved card or enemy that still points at it
+  AB.gob_hex = (api, u, t, T) => { if (!t) return; const r = T >= 3 ? 50 : T >= 2 ? 40 : 30; plague(api, u, t.x, t.y, r, T); api.FX.ring(t.x, t.y, r, '#7dff6a'); api.S.play('zap'); };
+
+  AB.orc_spirits = (api, u, t, T) => {
+    const r = T >= 3 ? 180 : T >= 2 ? 110 : 100, pct = T >= 3 ? 0.4 : T >= 2 ? 0.35 : 0.25;
+    for (const v of api.allies(u)) if (!v.gone && api.dist(u, v) < r + v.rad) {
+      api.heal(v, v.maxhp * pct); api.buff(v, 'aspd', 1.35, 4);
+      if (T >= 2) { api.buff(v, 'atk', 1.2, 4); api.buff(v, 'ls', 0.2, 4); }
+      if (T >= 3) api.buff(v, 'hot', 0.03, 5);
+      if (v !== u) api.FX.beam(u.x, u.y - u.spr.h * 0.8, v.x, v.y - v.spr.h * 0.5, '#7af0e0', 1); }
+    api.FX.ring(u.x, u.y, Math.min(r, 120), '#7af0e0'); api.FX.ring(u.x, u.y, Math.min(r, 120) * 0.55, '#ff6a3a');
+    api.text(u.x, u.y - u.spr.h - 10, 'BLOODLUST', '#ff8a5a', 0.9); api.S.play('horn'); };
+
+  AB.gob_rally = (api, u, t, T) => {
+    for (const v of api.allies(u)) if (v.def.race === 'Goblins') { api.buff(v, 'aspd', 1.4, 5); api.buff(v, 'atk', 1.25, 5); if (T >= 2) api.heal(v, v.maxhp * 0.2); }
+    api.FX.ring(u.x, u.y, 90, '#7dff6a'); api.S.play('roar');
+    if (T >= 3) summonAround(api, u, 'goblin_minion', 2, 2); };
+
+  AB.gob_ridedown = (api, u, t, T) => { if (!t) return;
+    const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, L = d + 40;
+    const bx = u.x + ux * L, by = u.y + uy * L;
+    for (const v of foes(api, u)) if (!api.flying(v) && segDist(v, u.x, u.y, bx, by) < 9 + v.rad) { api.damage(u, v, AP(u) * 1.6, { knock: T >= 2 ? 60 : 30 }); if (T >= 2) fling(api, u, v, 0.6); }
+    if (T >= 2 && t.alive) api.damage(u, t, AP(u) * 0.8, {});
+    u.vx = ux * 210; u.vy = uy * 210; u.z = 0.5; u.vz = 30;
+    api.FX.dust(u.x, u.y, 10); api.S.play('roar');
+    if (T >= 3) api.buff(u, 'aspd', 1.5, 4); };
+
+  const slam = (api, u, r, mul, power) => {
+    api.T.crater(u.x + u.face * 10, u.y, 9 * power); api.T.trample(u.x, u.y, r * 0.7, 0.7); api.FX.dust(u.x, u.y, 18 * power); api.FX.ring(u.x, u.y, r, '#d8b070'); api.B.shake = Math.max(api.B.shake, 7 * power); api.S.play('boom');
+    for (const v of foes(api, u)) if (!api.flying(v) && api.dist(u, v) < r + v.rad) { api.damage(u, v, AP(u) * mul, {}); if (v.alive) { api.stun && api.stun(v, 0.8); if (power > 1) fling(api, u, v, 0.8); } } };
+  AB.gob_pistonslam = (api, u, t, T) => {
+    slam(api, u, T >= 2 ? 52 : 40, 1.4, T >= 2 ? 1.2 : 1);
+    if (T >= 3) { api.T.ignite(u.x, u.y, 26, 0.7); let done = false; api.channel(u, 0.75, (api2, uu, dt, el) => { if (!done && el >= 0.6) { done = true; slam(api2, uu, 56, 1.1, 1.2); } }); } };
+
+  AB.gob_barrage = (api, u, t, T) => {
+    const es = foes(api, u); if (!es.length) return;
+    const n = T >= 3 ? 8 : T >= 2 ? 5 : 3;
+    for (let i = 0; i < n; i++) { const v = es[(api.R() * es.length) | 0];
+      api.shoot(u, v, { kind: T >= 3 ? 'fireball' : 'boulder', dmg: AP(u) * 1.5, aoe: T >= 2 ? 22 : 18, ignite: T >= 3 ? 0.8 : 0, knock: 50, arc: 44, speed: 150 + i * 12, aim: { x: v.x + (api.R() - 0.5) * 16, y: v.y + (api.R() - 0.5) * 10 } }); }
+    api.FX.smoke(u.x + u.face * 14, u.y - 30); api.S.play('boom'); };
+
+  // The Goblin King: two guards at his side from the start, and more on every Royal Summons
+  const royal = (api, u, n) => { const T = u.tier || 1, ms = summonAround(api, u, 'goblin_minion', T, n); if (T >= 2) for (const m of ms) api.buff(m, 'atk', 1.25, 999); return ms; };
+  PS.gob_court = { onStart(api, u) { royal(api, u, 2); } };
+  AB.gob_royal = (api, u, t, T) => {
+    royal(api, u, T >= 3 ? 6 : T >= 2 ? 4 : 3);
+    if (T >= 3 && G.UNITS.hobgoblins) summonAround(api, u, 'hobgoblins', 2, 1);
+    api.FX.ring(u.x, u.y, 40, '#f2c23a'); api.S.play('horn'); };
+})();
