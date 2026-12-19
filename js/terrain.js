@@ -958,6 +958,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   }
 
   // ---------- ground pass ----------
+  const NOFIRE = [];
   T.drawGround = (ctx, time) => {
     if (dirty) { g.putImageData(img, 0, 0); dirty = false; }
     ctx.drawImage(cv, 0, 0);
@@ -988,7 +989,15 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       if (o.sp) { if (o.fallen) continue; const w = o.burnt ? 7 : Math.max(8, (treeImg(o).width || 30) * 0.34); ctx.beginPath(); ctx.ellipse(o.x + 5, o.y - 1, w, o.burnt ? 2.5 : 4.5, 0, 0, 7); ctx.fill(); }
       else { propImg(o); ctx.beginPath(); ctx.ellipse(o.x + 2, o.y - 0.5, o.img.width * 0.42, 2, 0, 0, 7); ctx.fill(); }
     }
+    // burning ground cells are merged into the same back-to-front pass, so flames behind a tree stay behind it
+    const fl = burning.size ? Array.from(burning).sort((p, q) => p - q) : NOFIRE; let fi = 0;
+    const flameCell = (i) => { const x = (i % CW) * CS, y = ((i / CW) | 0) * CS, f = Math.min(1, fire[i]), k = (time * 12 + i * 7.3) % 3 | 0;
+      ctx.fillStyle = '#ff5a14'; ctx.fillRect(x, y + 1 - k, CS, 3 + k * f);
+      ctx.fillStyle = '#ffb02a'; ctx.fillRect(x + 1, y + 1 - k, 2, 2 + k);
+      if ((i + k) % 3 === 0) { ctx.fillStyle = '#fff0a0'; ctx.fillRect(x + 1, y - k, 1, 1); } };
+    const flamesTo = (yLim) => { while (fi < fl.length && ((fl[fi] / CW) | 0) * CS + CS <= yLim) flameCell(fl[fi++]); };
     for (const o of items) {
+      flamesTo(o.y);
       if (!o.sp) { ctx.drawImage(o.img, (o.x - o.img.width / 2) | 0, (o.y - o.img.height) | 0); continue; }
       const t = o;
       if (t.fallen) { const im = logImg(t); ctx.drawImage(im, (t.x - im.width / 2) | 0, (t.y - im.height + 2) | 0); continue; }
@@ -1001,12 +1010,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
     ctx.drawImage(shadeCv, 0, 0); // depth: darker toward the top and bottom edges
     if (FORT) drawCastle(ctx, time);
-    for (const i of burning) {
-      const x = (i % CW) * CS, y = ((i / CW) | 0) * CS, f = Math.min(1, fire[i]), k = (time * 12 + i * 7.3) % 3 | 0;
-      ctx.fillStyle = '#ff5a14'; ctx.fillRect(x, y + 1 - k, CS, 3 + k * f);
-      ctx.fillStyle = '#ffb02a'; ctx.fillRect(x + 1, y + 1 - k, 2, 2 + k);
-      if ((i + k) % 3 === 0) { ctx.fillStyle = '#fff0a0'; ctx.fillRect(x + 1, y - k, 1, 1); }
-    }
+    while (fi < fl.length) flameCell(fl[fi++]); // flames in front of every tree
   };
   // camp pieces are y-sorted together with the units
   T.drawables = (time) => camp.map((pc) => ({ y: pc.y, draw: (ctx) => drawCamp(ctx, pc, time) })).concat(castle.map((pc) => ({ y: pc.y, draw: (ctx) => drawCastlePiece(ctx, pc, time) })));

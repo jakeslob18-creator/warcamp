@@ -85,7 +85,7 @@ G.Run = (() => {
     },
     randomItem() {
       const left = Object.keys(G.RELICS).filter((r) => !RN.s.relics.includes(r)), x = rnd();
-      if (x < 0.55) { const rar = pick(['uncommon', 'rare', 'rare', 'epic', 'epic', 'legendary']); return { item: { type: 'gem', rarity: rar }, price: RN.price({ uncommon: 5, rare: 8, epic: 12, legendary: 16 }[rar]) }; }
+      if (x < 0.55) { const rar = pick(['uncommon', 'rare', 'rare', 'epic', 'epic', 'legendary']); return { item: { type: 'gem', rarity: rar }, price: RN.price({ uncommon: 10, rare: 15, epic: 22, legendary: 30 }[rar]) }; }
       if (x < 0.8 && left.length) return { item: { type: 'relic', id: pick(left) }, price: RN.price(18) };
       return { item: { type: 'muster' }, price: RN.price(15) };
     },

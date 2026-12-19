@@ -188,7 +188,7 @@
   //  PHOENIX — a blazing bird. T1 ember plumage, T2 long flaming tail + crest, T3 white-blue core and streaming plumes.
   // =====================================================================
   function phoenix(pose, tier) {
-    const T = tier, t2 = T >= 2, t3 = T >= 3, sc = [1, 1.15, 1.3][T - 1];
+    const T = tier, t2 = T >= 2, t3 = T >= 3, sc = [1.2, 1.38, 1.56][T - 1]; // sized up a little (v0.8.4)
     const W = 88 * sc, H = 72 * sc, [c, g, P] = cv(W, H);
     const fly = !!pose.wing, ph = pose.walk || 0, mode = fly ? pose.wing : 0;
     const cx = W * 0.6, fy = H - 16 * sc; // room below the anchor for the down-stroke
@@ -422,7 +422,7 @@
       range: 140, speed: 30, aspd: 1.2, cost: 9, sprite: 'cel_solar', ranged: true, proj: 'arrow', projColor: '#ffe680', fly: true, hover: true, poise: 110, rad: 11, passive: 'angel',
       ability: { id: 'solar_wrath', mana: 55, name: 'Solar Wrath', desc: 'Up close it cleaves with its flaming greatsword; at range it looses a Slaying Arrow that executes enemies below 30% health.', up: ['Mythic: always fights at full strength.', 'Mythic: cannot evolve.'] } },
     phoenix: { name: 'Phoenix', race: 'Humans', cls: 'mage', rarity: 'legendary', count: 1, hp: 280, atk: 30, armor: 20,
-      range: 95, speed: 36, aspd: 1.2, cost: 6, sprite: 'cel_phoenix', ranged: true, kite: true, proj: 'firebolt', fly: true, hover: true, poise: 60, rad: 10,
+      range: 95, speed: 36, aspd: 1.2, cost: 6, sprite: 'cel_phoenix', ranged: true, kite: true, proj: 'firebolt', fly: true, hover: true, poise: 60, rad: 12,
       dmgType: 'fire', resist: { fire: 1 }, revive: [0.75, 0.25], passive: 'phoenix',
       ability: { id: 'phoenix_flare', mana: 60, name: 'Firestorm Dive', desc: 'Dives through the enemy line in a streak of flame, burning everything in its path. Rises from its ashes twice (75%, then 25%).', up: ['T2: Wider, hotter dive.', 'T3: Leaves a long burning trail and heals 10% as it dives.'] } },
   };

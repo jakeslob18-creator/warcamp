@@ -6,6 +6,12 @@ G.SandboxScene = () => {
   const st = { pick: null, tier: 1, biome: 0, fort: false, speed: 1, phase: 'setup', seed: 1234, recent: [] };
   let FW = Math.max(640, Math.ceil(G.W)), FH = Math.max(272, G.FIELD_H), placed = [], B = null, uid = 0, drag = null, endT = 0;
   const MAX = 40;
+  // camera: wheel / pinch / +- buttons to zoom, drag the ground to pan (same feel as real battles)
+  const cam = { z: 1, x: 0, y: 0 };
+  const toWorld = (sx, sy) => [cam.x + sx / cam.z, cam.y + sy / cam.z];
+  const toScreen = (wx, wy) => [(wx - cam.x) * cam.z, (wy - cam.y) * cam.z];
+  const clampCam = () => { cam.z = Math.max(Math.max(1, G.W / FW), Math.min(3, cam.z)); cam.x = Math.max(0, Math.min(Math.max(0, FW - G.W / cam.z), cam.x)); cam.y = Math.max(0, Math.min(FH - FH / cam.z, cam.y)); };
+  const zoomAt = (f, sx, sy) => { const [wx, wy] = toWorld(sx, sy); cam.z *= f; clampCam(); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); };
   const sideOf = (x) => (x < FW / 2 ? 0 : 1);
   const build = () => {
     const al = placed.filter((p) => p.side === 0).map((p) => ({ card: p.card, x: p.x, y: p.y }));
@@ -30,6 +36,8 @@ G.SandboxScene = () => {
 
   return {
     sandbox: true,
+    wheel(dy, x, y) { if (y < FH) zoomAt(Math.exp(-dy * 0.0018), x, y); },
+    pinch(r, mx, my, dx, dy) { zoomAt(r, mx, Math.min(my, FH)); cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); },
     resize() { if (st.phase === 'setup') { const k = (Math.max(640, Math.ceil(G.W))) / FW; FW = Math.max(640, Math.ceil(G.W)); FH = Math.max(272, G.FIELD_H); placed.forEach((p) => { p.x *= k; }); build(); } },
     update(dt) {
       if (st.phase !== 'fight') return;
@@ -38,8 +46,10 @@ G.SandboxScene = () => {
     },
     draw(c, t) {
       // field
-      if (st.phase === 'setup') G.hit(0, 20, G.W, FH - 20, { down: (x0, y0) => { G.input.drag = { move: () => {}, drop: (mx, my, moved) => { if (!moved && my < FH) place(mx, my); } }; } });
+      // ground: tap to place (setup), drag to pan
+      G.hit(0, 20, G.W, FH - 20, { down: (x0, y0) => { let lx = x0, ly = y0; G.input.drag = { move: (mx, my) => { cam.x -= (mx - lx) / cam.z; cam.y -= (my - ly) / cam.z; lx = mx; ly = my; clampCam(); }, drop: (mx, my, moved) => { if (!moved && my < FH && st.phase === 'setup') { const [wx, wy] = toWorld(mx, my); place(wx, wy); } } }; } });
       c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
+      c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
       G.drawBattle(c, B, t);
       if (st.phase === 'setup') {
         // the two halves
@@ -54,8 +64,8 @@ G.SandboxScene = () => {
       c.restore();
       if (st.phase === 'setup') {
         // placed groups: drag to move, tap to remove; hover/hold for details
-        for (const p of placed) G.hit(p.x - 16, p.y - 30, 32, 38, { info: p.card, down: () => { drag = p; G.input.drag = { move: (mx, my) => { const [px, py] = clampPos(mx, my); p.x = px; p.y = py; p.side = sideOf(px); }, drop: (mx, my, moved) => { drag = null; if (!moved) { placed = placed.filter((q) => q !== p); G.Sfx.play('sell'); } build(); } }; } });
-        G.txt(c, 'YOUR SIDE', 70, 30, '#9ac0ff', 10); G.txt(c, 'ENEMIES', G.W - 34, 30, '#ff9a9a', 10, 'right');
+        for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; G.hit(sx - 16 * z, sy - 30 * z, 32 * z, 38 * z, { info: p.card, down: () => { drag = p; G.input.drag = { move: (mx, my) => { const [wx, wy] = toWorld(mx, my), [px, py] = clampPos(wx, wy); p.x = px; p.y = py; p.side = sideOf(px); }, drop: (mx, my, moved) => { drag = null; if (!moved) { placed = placed.filter((q) => q !== p); G.Sfx.play('sell'); } build(); } }; } }); }
+        if (cam.z < 1.05) { G.txt(c, 'YOUR SIDE', 70, 30, '#9ac0ff', 10); G.txt(c, 'ENEMIES', G.W - 96, 30, '#ff9a9a', 10, 'right'); }
       }
       // header
       { const label = 'Sandbox' + (st.phase === 'fight' ? ` · ${Math.floor(B.time)}s` : ''); c.font = `700 12px ${G.FONT_H}`; const lw = c.measureText(label).width + 14;
@@ -69,6 +79,9 @@ G.SandboxScene = () => {
           G.txt(c, msg, G.W / 2, FH / 2 - 4, won ? '#7dff8a' : B.winner === 1 ? '#ff7a6a' : '#ffd23a', 18, 'center', true, true);
         }
       }
+      G.button(c, '−', G.W - 80, 24, 22, 20, '#4a3e58', () => zoomAt(1 / 1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z <= Math.max(1, G.W / FW) + 0.01 });
+      G.button(c, '+', G.W - 54, 24, 22, 20, '#4a3e58', () => zoomAt(1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z >= 2.99 });
+      if (cam.z > 1.01) G.button(c, '1×', G.W - 28, 24, 24, 20, '#4a3e58', () => { cam.z = 1; clampCam(); }, { size: 10 });
       drawBar(c, t);
     },
   };

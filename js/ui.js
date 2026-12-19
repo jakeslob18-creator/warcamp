@@ -258,18 +258,45 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
   let x = 8, hovI = -1;
   all.forEach((card, i) => { if (G.over(x + (i >= s.hand.length ? 8 : 0), y, step, ch)) hovI = i; x += step; });
   x = 8;
+  // gem mode: a gem was tapped - eligible units glow, tapping one previews and applies the evolution
+  const gm = G.gemSel && s.gems[G.gemSel.gi] === G.gemSel.rar && !opts.onCard ? G.gemSel : (G.gemSel = null);
+  const fits = (cd) => gm && cd.kind !== 'spell' && G.UNITS[cd.id] && G.UNITS[cd.id].rarity === gm.rar && (cd.tier || 1) < 3;
+  const useOn = (cd) => G.showCard(cd, [{ label: 'Use gem', col: '#3d8b4a', fn: () => { RN.useGem(gm.gi, cd); G.gemSel = null; G.Sfx.play('gem'); G.Sfx.play('tierup'); G.toast(`${G.UNITS[cd.id].name} evolved to Tier ${cd.tier}!`, '#ffd23a'); RN.save(); } }], null, { allowOwned: true });
   all.forEach((card, i) => {
     if (i === s.hand.length) x += 8;
     card._hx = x;
-    G.hit(x, y, i === all.length - 1 ? cw : step, ch, { info: card, click: () => { if (opts.onCard) return opts.onCard(card); G.handSel = G.handSel === card ? null : card; G.Sfx.play('cardSelect'); } });
+    G.hit(x, y, i === all.length - 1 ? cw : step, ch, { info: card, click: () => { if (opts.onCard) return opts.onCard(card); if (gm) { if (fits(card)) useOn(card); else { G.Sfx.play('deny'); G.toast(`This gem evolves ${G.RAR[gm.rar].name.toLowerCase()} units`, '#ffb070'); } return; } G.handSel = G.handSel === card ? null : card; G.Sfx.play('cardSelect'); } });
     card._hx = x; x += step;
   });
   const sel = G.handSel && all.includes(G.handSel) && !opts.onCard ? G.handSel : null;
   const order = all.map((cd, i) => i).sort((a, b) => (a === hovI) - (b === hovI) || (all[a] === sel) - (all[b] === sel));
-  for (const i of order) { const cd = all[i]; G.drawCardFx(c, cd, cd._hx, y, cw, ch, { time: t, hover: i === hovI && (G.input.ptype === 'mouse' || !G.input.ptype), sel: cd === sel, dim: opts.dim && opts.dim(cd) }); }
+  for (const i of order) { const cd = all[i], ok = fits(cd); G.drawCardFx(c, cd, cd._hx, y, cw, ch, { time: t, hover: i === hovI && (G.input.ptype === 'mouse' || !G.input.ptype), sel: cd === sel || ok, dim: (opts.dim && opts.dim(cd)) || (gm && !ok) });
+    if (ok) { const col = G.RAR[gm.rar].color, pu = 0.55 + Math.sin(t * 6) * 0.35; c.save(); c.globalAlpha = pu; c.strokeStyle = col; c.lineWidth = 2; c.strokeRect(cd._hx - 2, y - 2, cw + 4, ch + 4); c.restore();
+      c.fillStyle = '#140c10'; c.fillRect(cd._hx + cw / 2 - 20, y - 13, 40, 12); c.fillStyle = col; c.fillRect(cd._hx + cw / 2 - 19, y - 12, 38, 10); G.txt(c, 'EVOLVE', cd._hx + cw / 2, y - 7, '#140c10', 8, 'center', false, true); } }
+  if (gm) { // banner: what to do, and how to back out
+    const col = G.RAR[gm.rar].color, bw = 300, bx = Math.round(G.W / 2 - bw / 2), by = y - 30;
+    c.fillStyle = 'rgba(14,8,16,0.9)'; c.fillRect(bx, by, bw, 22); c.fillStyle = col; c.fillRect(bx, by, 3, 22);
+    c.drawImage(G.gemIcon[gm.rar], bx + 8, by + 2, 18, 18);
+    const n = all.filter(fits).length;
+    const rn = G.RAR[gm.rar].name.toLowerCase(), an = /^[aeiou]/.test(rn) ? 'an' : 'a';
+    G.txt(c, n ? `Tap ${an} ${rn} unit to evolve it` : `No ${G.RAR[gm.rar].name.toLowerCase()} units to evolve yet`, bx + 32, by + 11, n ? '#fff' : '#ff9a8a', 11, 'left', true);
+    G.button(c, 'Cancel', bx + bw - 62, by + 2, 58, 18, '#5a4a6a', () => (G.gemSel = null), { size: 10 });
+  }
   if (sel) {
     G.button(c, `Sell $${G.sellPrice(sel)}`, Math.min(G.W - 84, Math.max(4, sel._hx + cw / 2 - 40)), y - 36, 80, 24, '#b0402a', () => { RN.sell(sel); G.handSel = null; G.Sfx.play('sell'); RN.save(); }, { size: 12 }); }
-  s.gems.forEach((g, i) => { const gx = G.W - 92 - i * 20, gy = y + 4; c.drawImage(G.gemIcon[g], gx, gy, 18, 18); G.hit(gx - 2, gy - 2, 22, 22, { click: () => G.gemPicker(i) }); });
+  // gem pouch (right end of the strip): bigger gems, a glow when one can be used now, tap to start evolving
+  if (s.gems.length && !opts.onCard) {
+    const gw = 76, gx0 = G.W - gw - 4, gy0 = y - 2, per = Math.min(26, (gw - 8) / Math.max(1, s.gems.length));
+    c.fillStyle = 'rgba(20,12,24,0.85)'; c.fillRect(gx0, gy0, gw, ch + 4); c.strokeStyle = 'rgba(201,160,80,0.55)'; c.strokeRect(gx0 + 0.5, gy0 + 0.5, gw - 1, ch + 3);
+    G.txt(c, 'GEMS', gx0 + gw / 2, gy0 + 8, '#ffc531', 9, 'center', true, true);
+    s.gems.forEach((g, i) => {
+      const gx = gx0 + 4 + i * per, gy = gy0 + 18 + (i % 2) * 6, usable = s.hand.some((cd) => G.UNITS[cd.id] && G.UNITS[cd.id].rarity === g && (cd.tier || 1) < 3), on = gm && gm.gi === i;
+      if (usable || on) { const gl = c.createRadialGradient(gx + 12, gy + 12, 2, gx + 12, gy + 12, 16); gl.addColorStop(0, on ? 'rgba(255,255,255,0.7)' : `rgba(255,230,140,${0.3 + Math.sin(t * 4 + i) * 0.15})`); gl.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gl; c.fillRect(gx - 6, gy - 6, 36, 36); }
+      c.drawImage(G.gemIcon[g], gx, gy + (on ? -2 : 0), 24, 24);
+      G.hit(gx - 2, gy - 2, 28, 28, { info: { item: { type: 'gem', rarity: g } }, click: () => { G.gemSel = on ? null : { gi: i, rar: g }; G.handSel = null; G.Sfx.play('cardSelect'); } });
+    });
+    G.txt(c, gm ? 'Pick a unit' : 'Tap a gem', gx0 + gw / 2, gy0 + ch - 2, '#a098b0', 8, 'center');
+  }
 };
 G.gemPicker = (gi) => {
   const rar = RN.s.gems[gi];
@@ -327,7 +354,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'Working title · prototype v0.8.3', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'Working title · prototype v0.8.4', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

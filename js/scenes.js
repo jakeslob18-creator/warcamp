@@ -256,7 +256,8 @@ G.ShopScene = () => {
     s.money -= slot.price; slot.sold = true; G.Sfx.play(r.merged ? 'tierup' : 'buy');
     if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save();
   };
-  const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold'); s.money -= slot.price; slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save(); };
+  const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold'); s.money -= slot.price; slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save();
+    if (slot.item.type === 'gem') { const g = slot.item.rarity; G.gemSel = { gi: s.gems.length - 1, rar: g }; G.toast(s.hand.some((cd) => G.UNITS[cd.id].rarity === g && (cd.tier || 1) < 3) ? 'Tap a glowing unit below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
   const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold'); s.money -= cst; sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll'); RN.save(); };
   const next = () => { s.shop = null; s.resumeShop = false; if (!s.map) RN.genMap(); RN.save(); G.go(G.MapScene()); };
   return {
@@ -294,7 +295,7 @@ G.ShopScene = () => {
         G.hit(x, y, cw, ch, { info: sl.item ? { item: sl.item } : sl.card, click: () => { pick = on ? null : sl; G.Sfx.play('cardSelect'); } });
         if (on) G.button(c, `Buy $${sl.price}`, x + 6, y + ch + 6, cw - 12, 24, '#3d8b4a', () => { pick = null; sl.item ? buyItem(sl) : buyCard(sl); }, { disabled: s.money < sl.price, size: 13 });
         else { G.panel(c, x + 16, y + ch + 8, cw - 32, 20, '#1a1220'); G.txt(c, `$${sl.price}`, x + cw / 2, y + ch + 18, s.money >= sl.price ? '#ffd23a' : '#b06a5a', 14, 'center'); G.hit(x, y + ch + 6, cw, 24, { click: () => { pick = sl; G.Sfx.play('cardSelect'); } }); }
-        if (sl.item) { G.wrap(c, RN.itemInfo(sl.item).name.replace('Gemstone', 'Gem'), x + cw / 2, y + ch + 38, cw + 6, 9, '#e0d8ea', 1.1, 'center'); return; }
+        if (sl.item) { const nm = sl.item.type === 'gem' ? `Evolves ${/^[aeiou]/i.test(G.RAR[sl.item.rarity].name) ? 'an' : 'a'} ${G.RAR[sl.item.rarity].name.toLowerCase()} unit` : RN.itemInfo(sl.item).name; G.wrap(c, nm, x + cw / 2, y + ch + 38, cw + 10, 9, sl.item.type === 'gem' ? G.RAR[sl.item.rarity].color : '#e0d8ea', 1.1, 'center'); return; }
         const st = RN.canAdd(sl.card); if (st === 'merge') G.txt(c, 'EVOLVES', x + cw / 2, y + ch + 35, '#7dff8a', 10, 'center', true, true); else if (on && st !== 'ok') G.txt(c, st, x + cw / 2, y + ch + 35, '#ff9a8a', 9, 'center');
       });
       if (elite) {
