@@ -1,5 +1,5 @@
 # Warcamp prototype
-
+ 
 Open `index.html` in a browser, or serve this folder (`python3 -m http.server`) and visit it.
 There's no build step and no dependencies. It runs on desktop and mobile (touch), and landscape is recommended.
 
