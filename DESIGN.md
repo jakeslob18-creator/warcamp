@@ -14,7 +14,7 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 ## Cards
 - There are only 3 stats: **ATK** (bottom-left), **ARMOR** (middle, 0–90 = % damage reduction), and **HP** (right).
 - Scale: a standard unit has about 10 HP and an adult dragon over 1,000. Dragons have high armor; cyclopes have low armor and huge HP.
-- Rarity sets shop odds, pack odds and power: Common 45%, Uncommon 25%, Rare 14%, Epic 9%, Legendary 6%, Mythic 1%.
+- Rarity sets shop odds, pack odds and power: Common 45%, Uncommon 25%, Rare 14.5%, Epic 9%, Legendary 6%, Mythic 0.5%.
 - Duplicates merge: 2 copies = Tier 2 and 3 copies = Tier 3. Swarms gain bodies (3 → 5 → 7) and every unit gains stats.
 - Mythics are unique and can never evolve.
 - Hand limits are 10 unit cards and 3 spells (+1 with the Bandolier relic).
