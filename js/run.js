@@ -1,0 +1,150 @@
+// ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
+G.Run = (() => {
+  const SAVE = 'warcamp_run_v1';
+  let R = G.Art.rng(Date.now() & 0xffffff);
+  const rnd = () => R(), pick = (a) => a[(rnd() * a.length) | 0];
+  const RN = {
+    s: null,
+    fresh() {
+      RN.s = { stage: 0, money: 0, hand: [], spells: [], relics: [], gems: [], map: null, node: 'start', visited: ['start'], shop: null, stats: { wins: 0, kills: 0 }, seed: (Math.random() * 1e9) | 0, started: false };
+      R = G.Art.rng(RN.s.seed);
+    },
+    save() { try { localStorage.setItem(SAVE, JSON.stringify(RN.s)); } catch (e) {} },
+    load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.started) { RN.s = d; R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
+    hasSave() { try { const d = JSON.parse(localStorage.getItem(SAVE)); return !!(d && d.started); } catch (e) { return false; } },
+    clear() { try { localStorage.removeItem(SAVE); } catch (e) {} },
+    has: (r) => RN.s.relics.includes(r),
+    teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 2 : 0),
+    spellMax: () => 3 + (RN.has('bandolier') ? 1 : 0),
+    biome: () => RN.s.stage,
+
+    // ---- collection: duplicates merge into higher tiers ----
+    canAdd(card) {
+      if (card.kind === 'spell') return RN.s.spells.length < RN.spellMax() ? 'ok' : 'Spell slots full';
+      const def = G.UNITS[card.id], same = RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < 3);
+      if (def.rarity === 'mythic' && RN.s.hand.some((c) => c.id === card.id)) return 'Mythics are unique';
+      if (same && def.rarity !== 'mythic') return 'merge';
+      return RN.s.hand.length < 10 ? 'ok' : 'Unit hand full (10)';
+    },
+    addCard(card) {
+      const r = RN.canAdd(card);
+      if (r === 'merge') { const same = RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < 3); same.tier = (same.tier || 1) + 1; return { ok: true, merged: same }; }
+      if (r !== 'ok') return { ok: false, msg: r };
+      const c = { uid: G.uid(), id: card.id, kind: card.kind, tier: card.tier || 1 };
+      (card.kind === 'spell' ? RN.s.spells : RN.s.hand).push(c); return { ok: true, card: c };
+    },
+    sell(card) { const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } },
+
+    // ---- random cards with the rarity weights ----
+    rollRarity(mode) {
+      const w = mode === 'special' ? [0, 25, 35, 22, 14, 4] : RN.has('clover') ? [30, 27, 18, 13, 9, 3] : G.RARITIES.map((r) => r.weight);
+      let x = rnd() * w.reduce((a, b) => a + b, 0);
+      for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return G.RARITIES[i].id; }
+      return 'common';
+    },
+    randomCard(kind, mode) {
+      for (let tries = 0; tries < 30; tries++) {
+        const rar = RN.rollRarity(mode);
+        const pool = Object.values(kind === 'spell' ? G.SPELLS : G.UNITS).filter((d) => d.rarity === rar && (kind === 'spell' || !G.TAMEABLE.includes(d.id) || d.rarity !== 'uncommon' || rnd() < 0.6));
+        if (pool.length) return { id: pick(pool).id, kind, tier: 1 };
+      }
+      return { id: kind === 'spell' ? 'heal' : 'goblin_stabbers', kind, tier: 1 };
+    },
+    packCards(kind) { const n = (kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0), out = [];
+      while (out.length < n) { const c = RN.randomCard(kind); if (!out.some((o) => o.id === c.id) || out.length > 6) out.push(c); } return out; },
+    starterPack() { // 4 commons/uncommons, always a mix of melee and ranged
+      const ids = ['goblin_stabbers', 'farmhands', 'hobbits', 'orc_grunts', 'kobolds', 'militia_archers', 'elf_scouts', 'goblin_slingers'];
+      const out = []; while (out.length < 3) { const id = pick(ids); if (!out.some((c) => c.id === id)) out.push({ id, kind: 'unit', tier: 1 }); }
+      out.push({ id: pick(['footmen', 'orc_berserker', 'elf_rangers', 'goblin_sneaks', 'dire_wolves']), kind: 'unit', tier: 1 });
+      return out;
+    },
+
+    // ---- shop ----
+    newShop(special) {
+      const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs: special ? [] : [{ kind: 'unit', price: 5 }, { kind: 'spell', price: 5 }], relic: null };
+      RN.fillSlots();
+      const left = Object.keys(G.RELICS).filter((r) => !s.relics.includes(r));
+      if (left.length) s.shop.relic = pick(left);
+    },
+    fillSlots() { const sh = RN.s.shop, n = sh.special ? 5 : 4; sh.slots = [];
+      for (let i = 0; i < n; i++) { const c = RN.randomCard(rnd() < 0.75 ? 'unit' : 'spell', sh.special ? 'special' : null); sh.slots.push({ card: c, price: Math.round(G.cardPrice(c) * (sh.special ? 1.5 : 1)) }); } },
+    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 2; if (RN.has('haggler') && sh.rerolls === 0) return 0; return 2 + sh.rerolls - (RN.has('haggler') ? 1 : 0); },
+
+    // ---- rewards ----
+    reward(survivors, kind) {
+      const s = RN.s, lines = [];
+      const interest = Math.min(RN.has('warchest') ? 10 : 5, Math.floor(s.money / 10));
+      lines.push(['Territory claimed', kind === 'elite' ? 15 : kind === 'boss' ? 20 : 10]);
+      lines.push([`Surviving cards ×${survivors}`, survivors]);
+      if (interest) lines.push([`Interest ($1 per $10)`, interest]);
+      if (RN.has('trophies')) lines.push(['Trophy Rack', 3]);
+      return lines;
+    },
+
+    // ---- map: left to right web of nodes ----
+    genMap() {
+      const cols = 8, nodes = [], edges = [];
+      nodes.push({ id: 'start', col: 0, y: 0.5, type: 'camp' });
+      const typeW = [['battle', 42], ['event', 18], ['tame', 15], ['shop', 12], ['elite', 8], ['special', 5]];
+      const rollType = () => { let x = rnd() * 100; for (const [t, w] of typeW) { x -= w; if (x <= 0) return t; } return 'battle'; };
+      const prev = [[nodes[0]]];
+      for (let c = 1; c < cols - 1; c++) {
+        const n = 2 + ((rnd() * 3) | 0), col = [];
+        for (let i = 0; i < n; i++) {
+          let type = c === 1 ? 'battle' : rollType();
+          if (c === 4 && i === 0) type = 'shop';
+          if (c === 6 && i === n - 1) type = rnd() < 0.5 ? 'shop' : 'event';
+          const nd = { id: `n${c}_${i}`, col: c, y: (i + 0.5) / n + (rnd() - 0.5) * 0.08, type }; nodes.push(nd); col.push(nd);
+        }
+        prev.push(col);
+      }
+      const boss = { id: 'boss', col: cols - 1, y: 0.5, type: 'boss' }; nodes.push(boss); prev.push([boss]);
+      for (let c = 0; c < prev.length - 1; c++) {
+        const A = prev[c], Bc = prev[c + 1];
+        A.forEach((a, i) => { const j = Math.round((i / Math.max(1, A.length - 1)) * (Bc.length - 1)); edges.push([a.id, Bc[j].id]); if (rnd() < 0.45 && Bc[j + 1]) edges.push([a.id, Bc[j + 1].id]); });
+        Bc.forEach((b) => { if (!edges.some((e) => e[1] === b.id)) { const a = A[Math.min(A.length - 1, Math.round((Bc.indexOf(b) / Math.max(1, Bc.length - 1)) * (A.length - 1)))]; edges.push([a.id, b.id]); } });
+      }
+      RN.s.map = { nodes, edges }; RN.s.node = 'start'; RN.s.visited = ['start'];
+    },
+    nextNodes() { return RN.s.map.edges.filter((e) => e[0] === RN.s.node).map((e) => RN.s.map.nodes.find((n) => n.id === e[1])); },
+
+    // ---- enemy armies: an army in front, a bigger "boss" creature behind ----
+    enemyArmy(kind, col) {
+      const st = RN.s.stage, d = st + (col || 0) / 7;
+      if (kind === 'tutorial') return [{ card: { id: 'goblin_stabbers', kind: 'unit', tier: 1, n: 2, uid: 'e0' }, x: 430, y: 146 }];
+      if (kind === 'tame') { const id = pick(G.TAMEABLE.filter((t) => (st < 1 ? t !== 'cyclops' && t !== 'young_drake' : true))); const tier = st >= 4 ? 3 : st >= 2 ? 2 : 1; return [{ card: { id, kind: 'unit', tier, uid: 'w0' }, x: 470, y: 146, wild: true }]; }
+      const maxRar = Math.min(5, 1 + Math.floor(d * 0.9) + (kind === 'elite' ? 1 : 0));
+      let budget = 1.5 + d * 2.4 + (kind === 'elite' ? 3 : 0);
+      const pool = Object.values(G.UNITS).filter((u) => G.RAR[u.rarity].idx <= Math.min(maxRar, 3) && u.rarity !== 'mythic');
+      const races = [pick(['Goblins', 'Orcs', 'Humans', 'Elves', 'Dragonkind']), pick(['Goblins', 'Orcs', 'Beasts', 'Giants'])];
+      const army = []; let guard = 0;
+      while (budget > 0.5 && guard++ < 40) {
+        const opts = pool.filter((u) => u.cost <= budget + 0.5 && (races.includes(u.race) || rnd() < 0.25));
+        if (!opts.length) break; const u = pick(opts); budget -= u.cost;
+        const tier = Math.min(3, 1 + (rnd() < d * 0.35 ? 1 : 0) + (rnd() < (d - 3) * 0.3 ? 1 : 0));
+        army.push({ card: { id: u.id, kind: 'unit', tier, uid: 'e' + army.length } });
+      }
+      // place: melee in front, ranged behind
+      const melee = army.filter((a) => !G.UNITS[a.card.id].ranged), ranged = army.filter((a) => G.UNITS[a.card.id].ranged);
+      melee.forEach((a, i) => { a.x = 380 + (i % 2) * 24 + rnd() * 10; a.y = 50 + ((i + 0.5) / melee.length) * 190; });
+      ranged.forEach((a, i) => { a.x = 500 + rnd() * 30; a.y = 60 + ((i + 0.5) / ranged.length) * 170; });
+      // the boss behind the army
+      const bossByStage = ['forest_troll', 'cyclops', 'young_drake', 'cyclops', 'elder_dragon', 'elder_dragon', 'elder_dragon', 'ashen_wyrm', 'ashen_wyrm'];
+      if (kind === 'boss') army.push({ card: { id: bossByStage[st], kind: 'unit', tier: st >= 6 ? 2 : 1, boss: true, uid: 'boss' }, x: 585, y: 146 });
+      else if (st > 0 || col >= 3 || kind === 'elite') { const bp = pool.filter((u) => G.RAR[u.rarity].idx >= Math.min(2, maxRar - 1) && u.cost >= 2); if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / 2)), boss: true, uid: 'b' }, x: 590, y: 120 + rnd() * 50 }); }
+      return army;
+    },
+
+    // ---- events ----
+    rollEvent() {
+      const x = rnd();
+      if (x < 0.35) return { type: 'gold', amount: 6 + ((rnd() * 10) | 0) };
+      if (x < 0.6) return { type: 'gem', rarity: RN.rollRarity() === 'mythic' ? 'legendary' : RN.rollRarity() };
+      if (x < 0.85) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3) };
+      return { type: 'card', card: RN.randomCard('unit') };
+    },
+    useGem(gemIdx, card) { const g = RN.s.gems[gemIdx]; if (!g || G.UNITS[card.id].rarity !== g || (card.tier || 1) >= 3 || g === 'mythic') return false; card.tier = (card.tier || 1) + 1; RN.s.gems.splice(gemIdx, 1); return true; },
+    rnd, pick,
+  };
+  return RN;
+})();

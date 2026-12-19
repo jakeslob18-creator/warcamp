@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Warcamp prototype</title>
+<meta name="claude:search" content="A playable pixel-art roguelike card auto-battler prototype in the spirit of Balatro and Teamfight Tactics. Open booster packs, drag unit cards onto a forest battlefield, watch armies fight with gore, fire and destructible terrain, then spend gold in a shop and pick a path on a left-to-right map. Works with mouse or touch on PC and phones.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0c070e">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; }
+  html, body { height: 100%; margin: 0; background: #0c070e; overflow: hidden; overscroll-behavior: none; }
+  body { display: flex; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
+  #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ffd23a; font: 18px "Pixelify Sans", monospace; background: #0c070e; }
+</style>
+<div id="boot">Raising the war camp…</div>
+<canvas id="game"></canvas>
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/core.js"></script>
+<script src="js/run.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/scenes.js"></script>
+<script>
+{
+  const start = (data) => {
+    // keep a run alive across page updates
+    try { if (data && data.started && !localStorage.getItem('warcamp_run_v1')) localStorage.setItem('warcamp_run_v1', JSON.stringify(data)); } catch (e) {}
+    document.getElementById('boot').remove(); G.boot();
+  };
+  const go = () => { const h = window.claude && window.claude.hot; h && h.ready ? h.ready(start) : start((h && h.data) || {}); };
+  const fonts = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('12px "Pixelify Sans"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
+  fonts.then(go, go);
+  // Installable app (Android "Install app" / Add to Home screen) when hosted on your own site.
+  if (!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname) && location.protocol !== 'file:') {
+    const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.appendChild(l);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); G.installPrompt = e; });
+    window.addEventListener('appinstalled', () => { G.installPrompt = null; G.toast && G.toast('Installed! Open Warcamp from your home screen.', '#7dff8a'); });
+  }
+  G.standalone = (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || navigator.standalone === true;
+}
+</script>

@@ -1,0 +1,21 @@
+// Offline support for the installed app. Bump VERSION whenever game files change.
+const VERSION = 'warcamp-v0.1.4';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
+  'js/data.js', 'js/art.js', 'js/terrain.js', 'js/fx.js', 'js/battle.js', 'js/core.js', 'js/run.js', 'js/ui.js', 'js/scenes.js'];
+
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+// Game files: network first (so updates arrive), cache as fallback when offline. Fonts: cache first.
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET') return;
+  if (url.hostname.includes('fonts.g')) {
+    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)); return r; })));
+    return;
+  }
+  if (url.origin !== location.origin) return;
+  e.respondWith(fetch(e.request).then((r) => { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)); return r; })
+    .catch(() => caches.match(e.request, { ignoreSearch: true })));
+});

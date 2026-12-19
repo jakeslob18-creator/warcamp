@@ -1,0 +1,153 @@
+// ===== WARCAMP — game data =====
+// Stats scale: standard unit ~10 HP, adult dragon ~500 HP. Armor 0-90 = % damage reduction.
+window.G = window.G || {};
+
+G.RARITIES = [
+  { id: 'common',    name: 'Common',    color: '#9aa0a6', weight: 45, price: 3 },
+  { id: 'uncommon',  name: 'Uncommon',  color: '#4cc05a', weight: 25, price: 5 },
+  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 14, price: 8 },
+  { id: 'epic',      name: 'Epic',      color: '#b04dff', weight: 9,  price: 12 },
+  { id: 'legendary', name: 'Legendary', color: '#ffc531', weight: 6,  price: 18 },
+  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 1,  price: 30 },
+];
+G.RAR = Object.fromEntries(G.RARITIES.map((r, i) => [r.id, Object.assign(r, { idx: i })]));
+
+G.RACES = {
+  Goblins: '#7cc24a', Orcs: '#5e8f3a', Humans: '#d9a066', Elves: '#8fd6c8',
+  Dragonkind: '#6a7bd8', Giants: '#b07a52', Beasts: '#a08060',
+};
+
+// flags: ranged, kite, fly, rogue, heavy (tramples + throws boulders), poise (fall threshold for flyers)
+// ability: id + mana needed. proj: projectile look for ranged.
+G.UNITS = {
+  // ---------- COMMON ----------
+  goblin_stabbers: { name: 'Goblin Stabbers', race: 'Goblins', rarity: 'common', count: 3, hp: 8, atk: 2, armor: 0,
+    range: 10, speed: 36, aspd: 0.8, cost: 1, sprite: 'goblin', weapon: 'shank',
+    ability: { id: 'frenzy', mana: 40, name: 'Frenzy', desc: 'Attack twice as fast for 3s.' } },
+  goblin_slingers: { name: 'Goblin Slingers', race: 'Goblins', rarity: 'common', count: 3, hp: 6, atk: 2, armor: 0,
+    range: 95, speed: 32, aspd: 1.3, cost: 1, sprite: 'goblin_sling', ranged: true, kite: true, proj: 'rock',
+    ability: { id: 'bigrock', mana: 50, name: 'Big Rock', desc: 'Hurl a heavy rock for triple damage.' } },
+  farmhands: { name: 'Pitchfork Farmers', race: 'Humans', rarity: 'common', count: 3, hp: 10, atk: 2, armor: 0,
+    range: 13, speed: 28, aspd: 1.0, cost: 1, sprite: 'farmer', weapon: 'pitchfork',
+    ability: { id: 'charge', mana: 40, name: 'Charge', desc: 'Lunge forward and skewer for double damage.' } },
+  hobbits: { name: 'Hobbit Scrappers', race: 'Humans', rarity: 'common', count: 3, hp: 9, atk: 2, armor: 5,
+    range: 10, speed: 30, aspd: 0.9, cost: 1, sprite: 'hobbit', weapon: 'dagger',
+    ability: { id: 'snack', mana: 50, name: 'Second Breakfast', desc: 'Eat a snack and heal 50% HP.' } },
+  militia_archers: { name: 'Militia Archers', race: 'Humans', rarity: 'common', count: 3, hp: 8, atk: 3, armor: 0,
+    range: 115, speed: 28, aspd: 1.4, cost: 1, sprite: 'archer', ranged: true, kite: true, proj: 'arrow',
+    ability: { id: 'aimed', mana: 50, name: 'Aimed Shot', desc: 'A careful shot for triple damage.' } },
+  orc_grunts: { name: 'Orc Grunts', race: 'Orcs', rarity: 'common', count: 2, hp: 22, atk: 4, armor: 10,
+    range: 12, speed: 27, aspd: 1.1, cost: 1, sprite: 'orc', weapon: 'axe',
+    ability: { id: 'warcry', mana: 50, name: 'War Cry', desc: '+50% attack to nearby allies for 4s.' } },
+  kobolds: { name: 'Kobold Spearmen', race: 'Dragonkind', rarity: 'common', count: 3, hp: 7, atk: 2, armor: 15,
+    range: 14, speed: 33, aspd: 0.9, cost: 1, sprite: 'kobold', weapon: 'spear',
+    ability: { id: 'firepot', mana: 50, name: 'Fire Pot', desc: 'Lob a pot of oil that sets the ground ablaze.' } },
+  elf_scouts: { name: 'Elf Scouts', race: 'Elves', rarity: 'common', count: 2, hp: 9, atk: 3, armor: 0,
+    range: 125, speed: 34, aspd: 1.2, cost: 1, sprite: 'elf', ranged: true, kite: true, proj: 'arrow',
+    ability: { id: 'volley', mana: 60, name: 'Volley', desc: 'Loose 4 arrows at once.' } },
+
+  // ---------- UNCOMMON ----------
+  footmen: { name: 'Footmen', race: 'Humans', rarity: 'uncommon', count: 2, hp: 24, atk: 4, armor: 30,
+    range: 12, speed: 24, aspd: 1.1, cost: 2, sprite: 'footman', weapon: 'sword',
+    ability: { id: 'shieldwall', mana: 50, name: 'Shield Wall', desc: '+35 armor for 4s.' } },
+  goblin_sneaks: { name: 'Goblin Sneaks', race: 'Goblins', rarity: 'uncommon', count: 2, hp: 10, atk: 4, armor: 0,
+    range: 10, speed: 44, aspd: 0.8, cost: 2, sprite: 'goblin_sneak', weapon: 'shank', rogue: true,
+    ability: { id: 'vanish', mana: 60, name: 'Vanish', desc: 'Turn invisible again and reposition for another backstab.' } },
+  orc_berserker: { name: 'Orc Berserker', race: 'Orcs', rarity: 'uncommon', count: 1, hp: 45, atk: 9, armor: 10,
+    range: 14, speed: 30, aspd: 1.0, cost: 2, sprite: 'berserker', weapon: 'greataxe',
+    ability: { id: 'whirlwind', mana: 50, name: 'Whirlwind', desc: 'Spin and hit everything nearby.' } },
+  elf_rangers: { name: 'Elf Rangers', race: 'Elves', rarity: 'uncommon', count: 2, hp: 14, atk: 5, armor: 5,
+    range: 145, speed: 34, aspd: 1.1, cost: 2, sprite: 'elf_ranger', ranged: true, kite: true, proj: 'arrow',
+    ability: { id: 'volley', mana: 60, name: 'Volley', desc: 'Loose 4 arrows at once.' } },
+  dire_wolves: { name: 'Dire Wolves', race: 'Beasts', rarity: 'uncommon', count: 2, hp: 18, atk: 5, armor: 5,
+    range: 11, speed: 50, aspd: 0.8, cost: 2, sprite: 'wolf', weapon: 'bite',
+    ability: { id: 'pounce', mana: 40, name: 'Pounce', desc: 'Leap onto the weakest enemy in reach.' } },
+
+  // ---------- RARE ----------
+  pyromancer: { name: 'Pyromancer', race: 'Humans', rarity: 'rare', count: 1, hp: 26, atk: 7, armor: 0,
+    range: 115, speed: 26, aspd: 1.3, cost: 3, sprite: 'pyro', ranged: true, kite: true, proj: 'firebolt',
+    ability: { id: 'fireball', mana: 60, name: 'Fireball', desc: 'Explodes on impact, setting units and grass alight.' } },
+  elf_shadowblade: { name: 'Elf Shadowblade', race: 'Elves', rarity: 'rare', count: 1, hp: 30, atk: 9, armor: 10,
+    range: 11, speed: 46, aspd: 0.75, cost: 3, sprite: 'shadowblade', weapon: 'twinblades', rogue: true,
+    ability: { id: 'vanish', mana: 60, name: 'Vanish', desc: 'Turn invisible again and reposition for another backstab.' } },
+  orc_warchief: { name: 'Orc Warchief', race: 'Orcs', rarity: 'rare', count: 1, hp: 85, atk: 12, armor: 25,
+    range: 15, speed: 26, aspd: 1.2, cost: 3, sprite: 'warchief', weapon: 'greataxe',
+    ability: { id: 'warcry', mana: 50, name: 'War Cry', desc: '+50% attack to nearby allies for 4s.' } },
+  forest_troll: { name: 'Forest Troll', race: 'Giants', rarity: 'rare', count: 1, hp: 130, atk: 12, armor: 5,
+    range: 18, speed: 22, aspd: 1.5, cost: 3, sprite: 'troll', weapon: 'club', heavy: true,
+    ability: { id: 'regen', mana: 60, name: 'Regenerate', desc: 'Knits flesh back together, healing 35%.' } },
+  young_drake: { name: 'Young Drake', race: 'Dragonkind', rarity: 'rare', count: 1, hp: 75, atk: 9, armor: 40,
+    range: 16, speed: 34, aspd: 1.1, cost: 3, sprite: 'drake', weapon: 'bite', fly: true, poise: 40,
+    ability: { id: 'firebreath', mana: 70, name: 'Fire Breath', desc: 'Climbs high and breathes a cone of fire.' } },
+
+  // ---------- EPIC ----------
+  archmage: { name: 'Sky Archmage', race: 'Humans', rarity: 'epic', count: 1, hp: 55, atk: 11, armor: 10,
+    range: 135, speed: 30, aspd: 1.2, cost: 4, sprite: 'archmage', ranged: true, fly: true, poise: 16, proj: 'arcane',
+    ability: { id: 'chain', mana: 60, name: 'Chain Lightning', desc: 'Lightning arcs between up to 5 enemies.' } },
+  cyclops: { name: 'Cyclops', race: 'Giants', rarity: 'epic', count: 1, hp: 270, atk: 26, armor: 5,
+    range: 24, speed: 20, aspd: 1.8, cost: 5, sprite: 'cyclops', weapon: 'fists', heavy: true,
+    ability: { id: 'stomp', mana: 60, name: 'Earthshaker Stomp', desc: 'Cracks the ground, launching nearby units.' } },
+
+  // ---------- LEGENDARY ----------
+  elder_dragon: { name: 'Elder Stormscale', race: 'Dragonkind', rarity: 'legendary', count: 1, hp: 500, atk: 34, armor: 60,
+    range: 30, speed: 26, aspd: 1.5, cost: 6, sprite: 'dragon', weapon: 'bite', fly: true, poise: 140,
+    ability: { id: 'firebreath', mana: 70, name: 'Inferno', desc: 'Takes to the sky and bathes the field in fire.' } },
+
+  // ---------- MYTHIC (placeholder) ----------
+  ashen_wyrm: { name: 'Ashen Wyrm', race: 'Dragonkind', rarity: 'mythic', count: 1, hp: 950, atk: 55, armor: 70,
+    range: 36, speed: 24, aspd: 1.5, cost: 8, sprite: 'wyrm', weapon: 'bite', fly: true, poise: 260,
+    ability: { id: 'firebreath', mana: 60, name: 'Cinder Apocalypse', desc: 'Scorches everything. Cannot evolve.' } },
+};
+for (const k in G.UNITS) G.UNITS[k].id = k;
+
+// Wild creatures that can appear in tame battles
+G.TAMEABLE = ['dire_wolves', 'forest_troll', 'young_drake', 'cyclops'];
+
+G.SPELLS = {
+  heal:      { name: 'Healing Light',   rarity: 'common',   radius: 45, power: 25, kind: 'heal', desc: 'Heal allies in an area.' },
+  lightning: { name: 'Lightning Strike',rarity: 'uncommon', radius: 24, power: 45, kind: 'dmg', ignite: 0.4, desc: 'A bolt from above. May ignite grass.' },
+  drums:     { name: 'War Drums',       rarity: 'uncommon', radius: 999, power: 0.4, kind: 'buff', desc: 'All allies +40% attack for 6s.' },
+  fireball:  { name: 'Fireball',        rarity: 'rare',     radius: 34, power: 40, kind: 'dmg', ignite: 1, desc: 'Big explosion. Sets everything on fire.' },
+  meteor:    { name: 'Meteor',          rarity: 'epic',     radius: 55, power: 130, kind: 'dmg', ignite: 1, crater: true, desc: 'Leaves a smoking crater.' },
+};
+for (const k in G.SPELLS) G.SPELLS[k].id = k;
+
+G.RELICS = {
+  haggler:   { name: 'Haggler\'s Coin', desc: 'First reroll in every shop is free.', icon: 'coin' },
+  clover:    { name: 'Four-Leaf Clover', desc: 'Rarer cards show up more often.', icon: 'clover' },
+  warchest:  { name: 'War Chest', desc: 'Interest cap raised from $5 to $10.', icon: 'chest' },
+  banner:    { name: 'War Banner', desc: '+2 team size.', icon: 'banner' },
+  whetstone: { name: 'Whetstone', desc: 'All your units deal +15% damage.', icon: 'stone' },
+  bandolier: { name: 'Bandolier', desc: '+1 spell slot.', icon: 'belt' },
+  trophies:  { name: 'Trophy Rack', desc: '+$3 after every won battle.', icon: 'skull' },
+  bigpacks:  { name: 'Overstuffed Packs', desc: 'Packs show one extra card.', icon: 'pack' },
+};
+for (const k in G.RELICS) G.RELICS[k].id = k;
+
+// 9 stages. grass = flammable ground colours, trample = what heavy feet leave behind
+G.BIOMES = [
+  { name: 'Whisperwood',     stage: '1-1', grass: ['#5d9b3a', '#4c8530', '#76b347'], dirt: '#8a6238', burnt: '#2d2621', flam: 1,   tree: 'oak',   decor: 'mushroom', water: '#3f8f7f', sky: '#2b4a2a' },
+  { name: 'Frostfang Tundra',stage: '1-2', grass: ['#dfe9f0', '#c3d3df', '#f4f9fc'], dirt: '#7c8794', burnt: '#46505c', flam: 0.1, tree: 'pine',  decor: 'icerock', water: '#7ab6d6', sky: '#3a4f66' },
+  { name: 'Cinderpeak',      stage: '1-3', grass: ['#6b5a4c', '#57493e', '#7d6a58'], dirt: '#4a3a2e', burnt: '#1e1714', flam: 0.35, tree: 'dead',  decor: 'ember',   water: '#e0562a', sky: '#3d1d14' },
+  { name: 'Hollow Caves',    stage: '2-1', grass: ['#4a4f5c', '#3d4250', '#5a6070'], dirt: '#2e2a2a', burnt: '#1a1818', flam: 0.2, tree: 'shroom', decor: 'crystal', water: '#2f5f8a', sky: '#121418' },
+  { name: 'Rimeglass Grotto',stage: '2-2', grass: ['#8fb2c9', '#7598b0', '#acd0e4'], dirt: '#4b5866', burnt: '#2b3440', flam: 0.05, tree: 'icicle', decor: 'crystal', water: '#9fd8f0', sky: '#141e2a' },
+  { name: 'Magma Veins',     stage: '2-3', grass: ['#3d2c2a', '#2f2220', '#4d3834'], dirt: '#241a18', burnt: '#120c0b', flam: 0.3, tree: 'dead',  decor: 'ember',   water: '#ff7a1a', sky: '#1d0c08' },
+  { name: 'Avernus Wastes',  stage: '3-1', grass: ['#7a3a2c', '#64301f', '#8f4a36'], dirt: '#4a2216', burnt: '#1c0d08', flam: 0.6, tree: 'dead',  decor: 'bones',   water: '#c2281c', sky: '#2a0806' },
+  { name: 'River Styx',      stage: '3-2', grass: ['#4a3550', '#3b2942', '#5d4566'], dirt: '#2a1e2e', burnt: '#140c16', flam: 0.4, tree: 'dead',  decor: 'bones',   water: '#3b8f5a', sky: '#14081a' },
+  { name: 'Throne of Ash',   stage: '3-3', grass: ['#5a2420', '#481c18', '#6d2e28'], dirt: '#2e1210', burnt: '#100605', flam: 0.7, tree: 'dead',  decor: 'bones',   water: '#ff4a10', sky: '#1a0303' },
+];
+
+// Team size starts at 5 and grows each stage
+G.teamSizeForStage = (i) => 5 + i * 2;
+
+// Tier scaling. Swarms (count >= 3) gain bodies; everyone gains stats.
+G.tierStats = (def, tier) => {
+  const m = [1, 1.6, 2.5][tier - 1];
+  const swarm = def.count >= 3;
+  return {
+    count: def.count + (swarm ? (tier - 1) * 2 : 0),
+    hp: Math.round(def.hp * m),
+    atk: Math.round(def.atk * m * 10) / 10,
+    armor: Math.min(90, def.armor + (tier - 1) * 5),
+  };
+};
