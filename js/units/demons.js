@@ -804,9 +804,9 @@
     // neck and head: a thick neck, cranium, heavy brow, short broad muzzle, jaw
     cap(T0(10, -112), HD, 9.5, 7.5, 2, 1);
     ell(HD, 11, 10, 0, 4, 1);
-    ell(Hp(8, -4.5), 10, 4.4, -0.08, 8, 1, 0, 5);                                            // brow ridge
-    ell(Hp(12, 3), 9.5, 6.4, 0.12, 6, 1);                                                    // muzzle
-    ell(Hp(6, 8.5), 9, 4.6, 0.1, 5, 1, 0.08);                                                // jaw
+    ell(Hp(4.5, -4.2), 7.2, 4, 0.1, 8, 1, 0, 5);                                             // brow ridge, low and heavy over the eye
+    cap(Hp(3, 1.5), Hp(21, 7.5), 7, 1.1, 6, 1);                                              // upper beak: a pointed snout angled down and forward
+    cap(Hp(2, 8), Hp(15, 10.5), 5.2, 1.2, 5, 1, 0.1);                                        // lower jaw, shorter, tucked under
     // ram horns: thick ridged spirals from the crown, back over the top, down behind the ear and curling forward
     const horn = (cxo, cyo, z, dark, r0) => {
       const n = 26, ccx = HD[0] + cxo, ccy = HD[1] + cyo, pts = [];
@@ -888,9 +888,13 @@
         if (mid) { g.fillStyle = len > 6 ? '#ffd27a' : '#ff7a1a'; g.fillRect(x, y + 1, 1, 1); if (len > 6) { g.fillStyle = '#ff5a10'; g.fillRect(x, y + 2, 1, 1); } } // glow bleeding below the slit
       }
     };
-    slit(5, -2.4, 8, 1);      // near eye
-    slit(13.5, -2.8, 5, -1);  // far eye, closer to the snout
-    { const [x1, y1] = P2(Hp(9, 7.4)), [x2] = P2(Hp(17, 7)); g.fillStyle = '#a8300e'; g.fillRect(x1, y1, Math.max(1, x2 - x1), 1); }
+    slit(5, -2.4, 8, 1);      // the one visible eye
+    { // the mouth: a jagged molten seam running down and forward along the beak, zig-zagging like teeth
+      const [x1, y1] = P2(Hp(5, 5.4)), [x2, y2] = P2(Hp(19, 8.6)), n = Math.max(4, x2 - x1);
+      for (let i = 0; i <= n; i++) { const t = i / n, x = Math.round(x1 + (x2 - x1) * t), yb = y1 + (y2 - y1) * t, up = i % 3 === 1, y = Math.round(yb) + (up ? -1 : 0);
+        g.fillStyle = '#5a1608'; g.fillRect(x, y + 1, 1, 1);
+        g.fillStyle = up ? '#ffd27a' : t > 0.85 ? '#c8400e' : '#ff7a1a'; g.fillRect(x, y, 1, 1);
+        if (up) { g.fillStyle = '#ff5a10'; g.fillRect(x, y + 1, 1, 1); } } }
     { const [x, y] = P2(core); g.fillStyle = '#ffb33a'; g.fillRect(x - 2, y - 1, 4, 3); g.fillStyle = '#fff2b8'; g.fillRect(x - 1, y, 2, 1); }
 
     // ---------------- the lightning sword (in front of everything) ----------------
