@@ -346,10 +346,11 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     c.lineWidth = Math.max(0.5, r * 0.04); c.beginPath(); c.arc(cx, cy, r * 0.8, 0, 7); c.stroke();
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.fillStyle = gold; c.beginPath(); c.arc(cx + Math.cos(a) * r * 0.9, cy + Math.sin(a) * r * 0.9, Math.max(0.5, r * 0.04), 0, 7); c.fill(); }
     const fl = (s, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(cx, cy - r * 0.55 * s); c.quadraticCurveTo(cx + r * 0.32 * s, cy - r * 0.05 * s, cx + r * 0.2 * s, cy + r * 0.3 * s); c.lineTo(cx - r * 0.2 * s, cy + r * 0.3 * s); c.quadraticCurveTo(cx - r * 0.32 * s, cy - r * 0.05 * s, cx, cy - r * 0.55 * s); c.fill(); };
-    for (const d of [-1, 1]) { c.save(); c.translate(cx, cy); c.rotate(d * Math.PI / 4); c.fillStyle = '#140c10'; c.fillRect(-r * 0.07 - 0.5, -r * 0.72 - 0.5, r * 0.14 + 1, r * 1.2 + 1);
+    if (!G.Emblem) for (const d of [-1, 1]) { c.save(); c.translate(cx, cy); c.rotate(d * Math.PI / 4); c.fillStyle = '#140c10'; c.fillRect(-r * 0.07 - 0.5, -r * 0.72 - 0.5, r * 0.14 + 1, r * 1.2 + 1);
       c.fillStyle = '#dfe6ee'; c.fillRect(-r * 0.07, -r * 0.72, r * 0.14, r * 1.0); c.fillStyle = gold; c.fillRect(-r * 0.24, r * 0.26, r * 0.48, r * 0.09); c.fillStyle = '#6a3a1a'; c.fillRect(-r * 0.05, r * 0.33, r * 0.1, r * 0.17); c.restore(); }
-    fl(1, '#ff6a1a'); fl(0.62, '#ffc040'); fl(0.3, '#fff2a0');
-    c.fillStyle = '#5a3418'; c.fillRect(cx - r * 0.34, cy + r * 0.3, r * 0.68, Math.max(1, r * 0.1));
+    if (G.Emblem) { c.restore(); c.save(); c.beginPath(); c.arc(cx, cy, r * 0.78, 0, 7); c.clip(); const gl = c.createRadialGradient(cx, cy, 1, cx, cy, r * 0.8); gl.addColorStop(0, 'rgba(255,150,60,0.45)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gl; c.fillRect(cx - r, cy - r, r * 2, r * 2); c.restore(); c.save(); G.Emblem.draw(c, cx, cy - r * 0.04, r * 1.4, 0.4, { glow: false }); }
+    else { fl(1, '#ff6a1a'); fl(0.62, '#ffc040'); fl(0.3, '#fff2a0');
+    c.fillStyle = '#5a3418'; c.fillRect(cx - r * 0.34, cy + r * 0.3, r * 0.68, Math.max(1, r * 0.1)); }
     c.restore();
   }
   G.drawCardBack = (c, x, y, w, h, col = '#b04dff', label = '') => {
@@ -409,20 +410,10 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       for (const off of [0, Math.PI / 4]) { c.beginPath(); for (let i = 0; i <= 4; i++) { const a = off + i * Math.PI / 2 + t * 0.3; const px = cx + Math.cos(a) * r * 0.72, py = cy + Math.sin(a) * r * 0.72; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); } // eight-point arcane star
       c.beginPath(); c.arc(cx, cy, r * 0.36, 0, 7); c.stroke();
       for (let i = 0; i < 10; i++) { const a = i * 0.628 - t * 0.5; c.fillStyle = trim; c.fillRect(cx + Math.cos(a) * r * 0.86 - 0.7, cy + Math.sin(a) * r * 0.86 - 0.7, 1.4, Math.max(1.4, r * 0.1)); }
-      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(cx, cy, Math.max(1, r * 0.12), 0, 7); c.fill();
-    } else { // roaring dragon head
-      let fr2 = null; try { const set2 = G.Art.sprite('dragon', 3); fr2 = (set2.atk && set2.atk[0]) || set2.walk[0]; } catch (e) { fr2 = null; }
-      if (fr2 && fr2.c) {
-        const sc = fr2.c, fc = fr2.face && fr2.face.r ? fr2.face : { x: sc.width * 0.78, y: sc.height * 0.3, r: sc.height * 0.12 };
-        const side = Math.min(Math.max(fc.r * 6, sc.height * 0.45), sc.width, sc.height);
-        const cx0 = Math.max(0, Math.min(sc.width - side, fc.x - side * 0.62)), cy0 = Math.max(0, Math.min(sc.height - side, fc.y - side * 0.42));
-        const kk = (r * 2.3) / side;
-        const sils = G._packSils || (G._packSils = new WeakMap());
-        let sil = sils.get(sc); if (!sil) { sil = document.createElement('canvas'); sil.width = sc.width; sil.height = sc.height; const g2 = sil.getContext('2d'); g2.drawImage(sc, 0, 0); g2.globalCompositeOperation = 'source-in'; g2.fillStyle = '#1a0808'; g2.fillRect(0, 0, sil.width, sil.height); sils.set(sc, sil); }
-        c.imageSmoothingEnabled = false;
-        c.drawImage(sil, cx0, cy0, side, side, cx - (side * kk) / 2 + 1.5, cy - (side * kk) / 2 + 1.5, side * kk, side * kk);
-        c.drawImage(sc, cx0, cy0, side, side, cx - (side * kk) / 2, cy - (side * kk) / 2, side * kk, side * kk);
-      }
+      if (G.Emblem) G.Emblem.draw(c, cx, cy + r * 0.04, r * 1.45, t, { spell: true, glow: false });
+      else { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(cx, cy, Math.max(1, r * 0.12), 0, 7); c.fill(); }
+    } else if (G.Emblem) { // the Warcamp campfire emblem
+      G.Emblem.draw(c, cx, cy + r * 0.05, r * 2.35, t, { glow: false });
     }
     const sx = ((t * 0.5) % 1.6) * w * 1.6 - w * 0.6; // foil sheen
     c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.moveTo(sx, h); c.lineTo(sx + w * 0.18, h); c.lineTo(sx + w * 0.6, 0); c.lineTo(sx + w * 0.42, 0); c.fill();

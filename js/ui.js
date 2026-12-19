@@ -308,9 +308,9 @@ G.TitleScene = () => {
       c.save(); c.translate(0, 44); G.drawBattle(c, B, t); c.restore();
       c.fillStyle = 'rgba(10,6,14,0.5)'; c.fillRect(0, 0, G.W, G.H);
       const y = 88 + Math.sin(t * 1.5) * 3;
-      G.txt(c, 'WARCAMP', G.W / 2 + 3, y + 4, '#140c10', 62, 'center', false, true);
-      G.txt(c, 'WARCAMP', G.W / 2, y, '#ffd23a', 62, 'center', true, true);
-      G.txt(c, 'Claim the land, card by card', G.W / 2, y + 44, '#f0e4c8', 14, 'center');
+      if (G.TitleLogo) G.TitleLogo.draw(c, G.W / 2, y - 6, t);
+      else { G.txt(c, 'WARCAMP', G.W / 2 + 3, y + 4, '#140c10', 62, 'center', false, true); G.txt(c, 'WARCAMP', G.W / 2, y, '#ffd23a', 62, 'center', true, true); }
+      G.txt(c, 'Claim the land, card by card', G.W / 2, y + (G.TitleLogo ? 50 : 44), '#f0e4c8', 14, 'center');
       const has = RN.hasSave();
       G.button(c, 'New Run', G.W / 2 - 80, 186, 160, 34, '#c0402a', () => { RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => G.go(G.BattleScene('tutorial')) })); }, { size: 15 });
       if (has) G.button(c, 'Continue', G.W / 2 - 80, 230, 160, 30, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 13 });
