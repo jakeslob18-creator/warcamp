@@ -9,6 +9,7 @@ G.Music = (() => {
   const LS = 'warcamp_music_mute', LOOK = 0.3, FADE = 1.5;
   let muted = false; try { muted = localStorage.getItem(LS) === '1'; } catch (e) {}
   let vol = 0.18, duckF = 1, E = null, cur = null, want = null, timer = null;
+  try { const v = parseFloat(localStorage.getItem('warcamp_music_vol')); if (v >= 0 && v <= 0.35) vol = v; } catch (e) {}
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -299,7 +300,7 @@ G.Music = (() => {
     get track() { return want; },
     get muted() { return muted; },
     toggle() { muted = !muted; try { localStorage.setItem(LS, muted ? '1' : '0'); } catch (e) {} applyMaster(); },
-    get volume() { return vol; }, set volume(v) { vol = Math.max(0, Math.min(0.35, v)); applyMaster(); }, // capped: above ~0.35 the mix can clip
+    get volume() { return vol; }, set volume(v) { vol = Math.max(0, Math.min(0.35, v)); applyMaster(); try { localStorage.setItem('warcamp_music_vol', String(vol)); } catch (e) {} }, // capped: above ~0.35 the mix can clip
     duck(on) { duckF = on ? 0.5 : 1; applyMaster(); },
     _renderOffline(name, seconds = 8, volume) {
       const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; const sr = 44100;

@@ -89,6 +89,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Details: hover a card/relic/trait with the mouse, or press-and-hold on touch (the detail card stays pinned until your next tap). Tap selects (Buy / Take / Sell appear on the card).
 - Bottom-right toggles: fullscreen, music, sound effects.
 
+## Menus and screen
+- The game fills the whole screen. The 640x360 play area is scaled to fit exactly, and any leftover margin (a phone wider than 16:9, a 4:3 tablet) shows a blurred, mirrored continuation of the current scene instead of black bars.
+- Title screen: New Run, Continue, Encyclopedia, Settings (and Install app when the browser offers it).
+- In a run, the menu plaque (top-right) pauses the game and opens: music and sound-effect volume sliders with mute buttons, fullscreen on/off, the Encyclopedia, and Main Menu (the run is kept; Continue resumes from the last map stop or shop).
+- Encyclopedia: every unit, summon/transformation and spell, filterable by species, with Tier I / II / III buttons that update all stats, names and ability text. Tap a card for the full sheet; swipe or use the arrows to browse.
+- If the game files can't load (bad connection, blocked network), the loading screen says so and offers Reload instead of hanging.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

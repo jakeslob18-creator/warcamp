@@ -8,10 +8,13 @@ G.initScreen = (cv) => {
   G.cv = cv; G.ctx = cv.getContext('2d');
   const fit = () => {
     const dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight;
-    const css = Math.min(vw / G.W, vh / G.H), S = Math.max(1, Math.floor(css * dpr * 4) / 4);
-    cv.width = Math.round(G.W * S); cv.height = Math.round(G.H * S);
-    cv.style.width = (cv.width / dpr) + 'px'; cv.style.height = (cv.height / dpr) + 'px';
-    G.S = S; G.portrait = vh > vw * 1.05;
+    const css = Math.min(vw / G.W, vh / G.H), S = Math.max(0.5, css * dpr); // exact fit: margins only where the screen's shape differs from 16:9
+    // the canvas fills the whole screen; the 640x360 play area sits centred in it (offset OX/OY device px), and the
+    // margins around it are filled with a blurred, mirrored continuation of the scene (see G.drawBleed) - no black bars
+    cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+    cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
+    G.S = S; G.dpr = dpr; G.OX = Math.max(0, Math.round((cv.width - G.W * S) / 2)); G.OY = Math.max(0, Math.round((cv.height - G.H * S) / 2));
+    G.portrait = vh > vw * 1.05;
   };
   window.addEventListener('resize', fit); fit();
 };
@@ -36,10 +39,11 @@ G.fsBlocked = () => G.toast && G.toast('Fullscreen is blocked here. Open the gam
 G.input = { x: -99, y: -99, down: false, hits: [], drag: null };
 G.initInput = (cv) => {
   const I = G.input;
-  const pos = (e) => { const r = cv.getBoundingClientRect(); I.x = ((e.clientX - r.left) / r.width) * G.W; I.y = ((e.clientY - r.top) / r.height) * G.H; };
+  const toL = (e) => { const r = cv.getBoundingClientRect(), k = cv.width / r.width; return [((e.clientX - r.left) * k - G.OX) / G.S, ((e.clientY - r.top) * k - G.OY) / G.S]; };
+  const pos = (e) => { [I.x, I.y] = toL(e); };
   const find = G.findHit = () => { for (let i = I.hits.length - 1; i >= 0; i--) { const h = I.hits[i]; if (I.x >= h.x && I.x <= h.x + h.w && I.y >= h.y && I.y <= h.y + h.h) return h; } return null; };
   // two-finger pinch: tracked separately; it cancels any press/drag in progress
-  const ptrs = new Map(), lp = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * G.W, ((e.clientY - r.top) / r.height) * G.H]; };
+  const ptrs = new Map(), lp = toL;
   const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; };
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
@@ -57,10 +61,10 @@ G.initInput = (cv) => {
   cv.addEventListener('pointermove', (e) => {
     if (!I.down && e.pointerType) I.ptype = e.pointerType;
     if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, lp(e));
-    if (I.pinch && ptrs.size === 2) { const p = pinchState(); if (G.scene && G.scene.pinch) G.scene.pinch(p.d / I.pinch.d, p.mx, p.my, p.mx - I.pinch.mx, p.my - I.pinch.my); I.pinch = p; return; }
+    if (I.pinch && ptrs.size === 2) { const p = pinchState(); if (!G.overlay && G.scene && G.scene.pinch) G.scene.pinch(p.d / I.pinch.d, p.mx, p.my, p.mx - I.pinch.mx, p.my - I.pinch.my); I.pinch = p; return; }
     pos(e); if (I.down && Math.hypot(I.x - I.sx, I.y - I.sy) > (I.ptype === 'mouse' ? 4 : 10)) I.moved = true; if (I.drag && I.drag.move) I.drag.move(I.x, I.y);
   });
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); pos(e); if (G.scene && G.scene.wheel) G.scene.wheel(e.deltaY, I.x, I.y); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); pos(e); const o = G.overlay; if (o) { if (o.wheel) o.wheel(e.deltaY, I.x, I.y); return; } if (G.scene && G.scene.wheel) G.scene.wheel(e.deltaY, I.x, I.y); }, { passive: false });
   const up = (e) => {
     ptrs.delete(e.pointerId);
     if (I.pinch) { if (ptrs.size < 2) I.pinch = null; return; }
@@ -78,7 +82,7 @@ G.initInput = (cv) => {
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('selectstart', (e) => e.preventDefault());
-  window.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') { G.toggleFullscreen(); return; } if (G.scene && G.scene.key) G.scene.key(e.key); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') { G.toggleFullscreen(); return; } if (e.key === 'Escape' && G.Menu) { G.Menu.escape(); return; } if (G.overlay) return; if (G.scene && G.scene.key) G.scene.key(e.key); });
 };
 G.hit = (x, y, w, h, o) => G.input.hits.push(Object.assign({ x, y, w, h }, o));
 G.over = (x, y, w, h) => { const I = G.input; return I.x >= x && I.x <= x + w && I.y >= y && I.y <= y + h; };
@@ -130,11 +134,11 @@ G.SPELL_ICON = { heal: 'heart', lightning: 'bolt', drums: 'drum', fireball: 'fla
 // play(name, { pitch (semitones), vol (0..1), i (index, e.g. cash-out line) })
 G.Sfx = (() => {
   let ac = null, master = null, muted = false; const last = {}, ends = [];
-  try { muted = localStorage.getItem('warcamp_mute') === '1'; } catch (e) {}
+  let vol = 1; try { muted = localStorage.getItem('warcamp_mute') === '1'; const v = parseFloat(localStorage.getItem('warcamp_sfx_vol')); if (v >= 0 && v <= 1) vol = v; } catch (e) {}
   // master chain: gain -> gentle compressor (glues layered hits, prevents clipping)
   const chain = (ctx) => {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.15;
-    const m = ctx.createGain(); m.gain.value = 0.9; m.connect(comp); comp.connect(ctx.destination); return m;
+    const m = ctx.createGain(); m.gain.value = 0.9 * vol; m.connect(comp); comp.connect(ctx.destination); return m;
   };
   const unlock = () => { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = chain(ac); } catch (e) {} };
   const NB = new WeakMap();
@@ -231,8 +235,10 @@ G.Sfx = (() => {
   return {
     unlock, get muted() { return muted; },
     toggle() { muted = !muted; try { localStorage.setItem('warcamp_mute', muted ? '1' : '0'); } catch (e) {} },
+    get volume() { return vol; },
+    set volume(v) { vol = Math.max(0, Math.min(1, v)); if (master) master.gain.value = 0.9 * vol; try { localStorage.setItem('warcamp_sfx_vol', String(vol)); } catch (e) {} },
     play(n, o = {}) {
-      if (muted || G.Sfx.quiet || !ac || !SND[n]) return;
+      if (muted || vol <= 0 || G.Sfx.quiet || !ac || !SND[n]) return;
       const now = performance.now(); if (now - (last[n] || 0) < (FAST[n] || 40)) return; last[n] = now;
       // voice cap for phones: drop combat sounds when lots are already ringing
       const t = ac.currentTime; while (ends.length && ends[0] < t) ends.shift();

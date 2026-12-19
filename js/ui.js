@@ -299,13 +299,14 @@ G.armyPopup = () => { G.popup = { draw(c, t) {
 G.TitleScene = () => {
   G.setMusic('town1');
   const mk = () => G.Battle({ biome: 0, seed: (Math.random() * 1e6) | 0,
-    allies: [{ card: { id: 'farmhands', tier: 2, uid: 'a' }, x: 200, y: 120 }, { card: { id: 'militia_archers', tier: 1, uid: 'b' }, x: 100, y: 180 }, { card: { id: 'pyromancer', tier: 1, uid: 'c' }, x: 60, y: 110 }],
-    enemies: [{ card: { id: 'goblin_stabbers', tier: 2, uid: 'd' }, x: 440, y: 130 }, { card: { id: 'orc_grunts', tier: 1, uid: 'e' }, x: 460, y: 200 }, { card: { id: 'goblin_sneaks', tier: 1, uid: 'f' }, x: 520, y: 90 }] });
+    allies: [{ card: { id: 'farmhands', tier: 2, uid: 'a' }, x: 200, y: 120 }, { card: { id: 'militia_archers', tier: 1, uid: 'b' }, x: 140, y: 180 }, { card: { id: 'pyromancer', tier: 1, uid: 'c' }, x: 120, y: 110 }],
+    enemies: [{ card: { id: 'goblin_stabbers', tier: 2, uid: 'd' }, x: 440, y: 130 }, { card: { id: 'orc_grunts', tier: 1, uid: 'e' }, x: 460, y: 200 }, { card: { id: 'goblin_sneaks', tier: 1, uid: 'f' }, x: 500, y: 90 }] });
   let B = mk(); B.start();
   return {
+    isTitle: true,
     update(dt) { G.Sfx.quiet = true; B.update(dt); G.Sfx.quiet = false; if (B.over && B.endT < -1.5) { B = mk(); B.start(); } },
     draw(c, t) {
-      c.save(); c.translate(0, 44); G.drawBattle(c, B, t); c.restore();
+      { const k = G.H / G.FIELD_H; c.save(); c.translate(G.W / 2, 0); c.scale(k, k); c.translate(-G.W / 2, 0); G.drawBattle(c, B, t); c.restore(); } // field scaled to fill the screen
       c.fillStyle = 'rgba(10,6,14,0.5)'; c.fillRect(0, 0, G.W, G.H);
       const y = 88 + Math.sin(t * 1.5) * 3;
       if (G.TitleLogo) G.TitleLogo.draw(c, G.W / 2, y - 6, t);
@@ -314,12 +315,11 @@ G.TitleScene = () => {
       const has = RN.hasSave();
       G.button(c, 'New Run', G.W / 2 - 80, 186, 160, 34, '#c0402a', () => { RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => G.go(G.BattleScene('tutorial')) })); }, { size: 15 });
       if (has) G.button(c, 'Continue', G.W / 2 - 80, 230, 160, 30, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 13 });
-      const fy = has ? 272 : 232;
-      if (G.installPrompt) {
-        G.button(c, 'Fullscreen', G.W / 2 - 125, fy, 120, 24, '#5a4a6a', G.toggleFullscreen, { size: 11 });
-        G.button(c, 'Install app', G.W / 2 + 5, fy, 120, 24, '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }, { size: 11 });
-      } else if (!G.standalone) G.button(c, G.isFullscreen() ? 'Exit fullscreen' : 'Fullscreen', G.W / 2 - 60, fy, 120, 24, '#5a4a6a', G.toggleFullscreen, { size: 11 });
-      G.txt(c, 'Working title · prototype v0.5', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      const fy = has ? 272 : 232, row = [['Encyclopedia', '#3d6bff', () => G.Menu.codex()], ['Settings', '#5a4a6a', () => G.Menu.settings()]];
+      if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
+      const bw = row.length > 2 ? 104 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
+      row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
+      G.txt(c, 'Working title · prototype v0.6', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -339,6 +339,7 @@ G.PackScene = (kind, cards, o = {}) => {
     RN.save(); finish();
   };
   return {
+    noQuit: true,
     update(dt) { pt += dt; if (phase === 'pack' && pt > 0.9) { phase = 'reveal'; pt = 0; G.Sfx.play('pack'); } },
     draw(c, t) {
       const gr = c.createRadialGradient(G.W / 2, 150, 10, G.W / 2, 150, 380); gr.addColorStop(0, '#3a2a4a'); gr.addColorStop(1, '#120a16'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
@@ -483,25 +484,6 @@ G.GameOverScene = (why) => { G.setMusic('town' + G.world()); return { draw(c, t)
   G.button(c, 'Try again', G.W / 2 - 70, 210, 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
 } }; };
 
-// ---------- corner toggles: fullscreen, music, sound effects ----------
-function drawToggles(c) {
-  const y = G.H - 13, items = [
-    ['fs', G.W - 60, G.isFullscreen(), G.toggleFullscreen],
-    ['music', G.W - 40, !(G.Music && G.Music.muted), () => G.Music && G.Music.toggle()],
-    ['sfx', G.W - 20, !G.Sfx.muted, () => G.Sfx.toggle()],
-  ];
-  for (const [k, x, on, fn] of items) {
-    const hov = G.over(x - 3, y - 3, 18, 18);
-    c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(x - 3, y - 3, 18, 18);
-    c.fillStyle = hov ? '#ffd23a' : on || k === 'fs' ? '#e0d8ea' : '#7a7088';
-    if (k === 'fs') { const p = on ? 2 : 0; for (const [ax, ay, dx, dy] of [[x, y, 1, 1], [x + 11, y, -1, 1], [x, y + 11, 1, -1], [x + 11, y + 11, -1, -1]]) { const ox = ax + dx * p, oy = ay + dy * p; c.fillRect(dx > 0 ? ox : ox - 3, oy, 4, 1); c.fillRect(ox, dy > 0 ? oy : oy - 3, 1, 4); } }
-    if (k === 'music') { c.fillRect(x + 3, y + 8, 4, 4); c.fillRect(x + 6, y + 1, 1, 9); c.fillRect(x + 6, y + 1, 5, 2); c.fillRect(x + 10, y + 1, 1, 3); }
-    if (k === 'sfx') { c.fillRect(x + 1, y + 4, 3, 4); c.beginPath(); c.moveTo(x + 4, y + 4); c.lineTo(x + 8, y + 1); c.lineTo(x + 8, y + 11); c.lineTo(x + 4, y + 8); c.fill(); if (on) { c.fillRect(x + 10, y + 4, 1, 4); c.fillRect(x + 12, y + 2, 1, 8); } }
-    if (!on && k !== 'fs') { c.strokeStyle = '#ff5a5a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y + 12); c.lineTo(x + 12, y); c.stroke(); }
-    G.hit(x - 4, y - 4, 20, 20, { click: fn });
-  }
-}
-
 // ---------- main loop ----------
 G.boot = () => {
   const cv = document.getElementById('game');
@@ -511,21 +493,22 @@ G.boot = () => {
   let last = performance.now();
   const frame = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; G.time += dt; G.dt = dt;
-    const c = G.ctx; c.setTransform(G.S, 0, 0, G.S, 0, 0); c.imageSmoothingEnabled = false;
+    const c = G.ctx; c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.imageSmoothingEnabled = false;
     G.input.hits = [];
     if (G.moneyShown != null && RN.s) { G.moneyShown += (RN.s.money - G.moneyShown) * Math.min(1, dt * 8); if (Math.abs(G.moneyShown - RN.s.money) < 0.5) G.moneyShown = RN.s.money; }
     else if (RN.s) G.moneyShown = RN.s.money;
-    if (G.scene.update) G.scene.update(dt);
+    if (G.scene.update && !G.overlay) G.scene.update(dt);
     G.scene.draw(c, G.time);
     if (G.popup) drawPopup(c, G.time);
-    updateTip(dt); drawTip(c, G.time);
+    if (G.overlay) { G.overlay.draw(c, G.time); G.tip.info = null; G.tip.sticky = null; } else { updateTip(dt); drawTip(c, G.time); }
     G.toasts = (G.toasts || []).filter((o) => (o.t -= dt) > 0);
     G.toasts.forEach((o, i) => { c.globalAlpha = Math.min(1, o.t * 3); G.txt(c, o.s, G.W / 2, 64 + i * 20 - (2 - o.t) * 6, o.col, 14, 'center'); c.globalAlpha = 1; });
-    drawToggles(c);
+    G.Menu.button(c);
     if (G.fade) { G.fade.t -= dt; const a = G.fade.t > 0 ? 1 - G.fade.t / 0.25 : 0; if (G.fade.t <= 0 && G.fade.next) { G.scene = G.fade.next; G.popup = null; G.fade = { t: -0.0001, out: 0.25 }; }
       if (G.fade.out != null) { G.fade.out -= dt; c.fillStyle = `rgba(8,4,10,${Math.max(0, G.fade.out / 0.25)})`; c.fillRect(0, 0, G.W, G.H); if (G.fade.out <= 0) G.fade = null; }
       else { c.fillStyle = `rgba(8,4,10,${a})`; c.fillRect(0, 0, G.W, G.H); } }
     if (G.portrait) { c.fillStyle = 'rgba(8,4,10,0.92)'; c.fillRect(0, 0, G.W, G.H); G.txt(c, 'Rotate your device to landscape', G.W / 2, G.H / 2, '#ffd23a', 22, 'center', true, true); }
+    G.drawBleed(c);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

@@ -1,0 +1,262 @@
+// ===== WARCAMP — menu overlay (settings, back to main menu), the encyclopedia, and full-screen margins =====
+// G.overlay is a modal layer drawn over the current scene; while it is open the scene is paused and gets no input.
+//   G.Menu.open() / G.Menu.settings() / G.Menu.codex()     open the in-run menu, the settings panel, the encyclopedia
+//   G.Menu.button(c)                                        the small menu plaque in the top-right corner of every scene
+//   G.drawBleed(c)                                          fills the screen margins around the 640x360 play area
+(() => {
+  const pct = (v) => Math.round(v * 100) + '%';
+  const MUSIC_MAX = 0.35;
+  const dim = (c) => { c.fillStyle = 'rgba(8,4,10,0.74)'; c.fillRect(0, 0, G.W, G.H); };
+  const block = () => G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => {} });
+
+  // ---------- slider: a wooden track with a brass knob; drag or tap anywhere on it ----------
+  G.slider = (c, x, y, w, v, onChange, o = {}) => {
+    const ty = Math.round(y), hov = G.over(x - 8, ty - 9, w + 16, 18) || (G.input.drag && G.input.drag.slider === o.id);
+    v = Math.max(0, Math.min(1, v));
+    c.fillStyle = '#140c10'; c.fillRect(x - 1, ty - 4, w + 2, 8);
+    c.fillStyle = '#3a2a22'; c.fillRect(x, ty - 3, w, 6);
+    c.fillStyle = o.off ? '#6a6070' : (o.col || '#ffa630'); c.fillRect(x, ty - 3, Math.round(w * v), 6);
+    c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(x, ty - 3, Math.round(w * v), 1);
+    for (let i = 1; i < 4; i++) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(x + Math.round(w * i / 4), ty - 3, 1, 6); }
+    const kx = Math.round(x + w * v);
+    c.fillStyle = '#140c10'; c.fillRect(kx - 5, ty - 8, 10, 16);
+    c.fillStyle = hov ? '#fff0a8' : '#e2b450'; c.fillRect(kx - 4, ty - 7, 8, 14);
+    c.fillStyle = '#9a6a20'; c.fillRect(kx - 4, ty + 4, 8, 3); c.fillStyle = '#fff6c8'; c.fillRect(kx - 4, ty - 7, 8, 1);
+    const set = (px) => onChange(Math.max(0, Math.min(1, (px - x) / w)));
+    G.hit(x - 10, ty - 10, w + 20, 20, { down: (px) => { set(px); G.input.drag = { slider: o.id, move: (mx) => set(mx), drop: () => {} }; } });
+  };
+
+  // a small square icon button (speaker / note) that toggles mute
+  function muteBtn(c, x, y, kind, on, fn) {
+    const hov = G.over(x, y, 20, 20);
+    c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, 22, 22); c.fillStyle = hov ? '#5a4436' : '#3a2a22'; c.fillRect(x, y, 20, 20);
+    c.fillStyle = on ? (hov ? '#fff0a8' : '#f0e4c8') : '#7a7088';
+    const X = x + 4, Y = y + 4;
+    if (kind === 'music') { c.fillRect(X + 2, Y + 8, 4, 4); c.fillRect(X + 5, Y + 1, 1, 9); c.fillRect(X + 5, Y + 1, 6, 2); c.fillRect(X + 10, Y + 1, 1, 9); c.fillRect(X + 7, Y + 8, 4, 3); }
+    else { c.fillRect(X, Y + 4, 3, 4); c.beginPath(); c.moveTo(X + 3, Y + 4); c.lineTo(X + 7, Y + 1); c.lineTo(X + 7, Y + 11); c.lineTo(X + 3, Y + 8); c.fill(); if (on) { c.fillRect(X + 9, Y + 4, 1, 4); c.fillRect(X + 11, Y + 2, 1, 8); } }
+    if (!on) { c.strokeStyle = '#ff5a5a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 3, y + 17); c.lineTo(x + 17, y + 3); c.stroke(); }
+    G.hit(x - 2, y - 2, 24, 24, { click: fn });
+  }
+
+  // ---------- the settings rows, shared by the in-run menu and the title's settings panel ----------
+  function settingsRows(c, PX, y, PW) {
+    const M = G.Music, sx = PX + 142, sw = PW - 142 - 56;
+    G.txt(c, 'Music', PX + 46, y, '#f0e4c8', 12, 'left', true);
+    muteBtn(c, PX + 16, y - 10, 'music', !(M && M.muted), () => M && M.toggle());
+    G.slider(c, sx, y, sw, M ? M.volume / MUSIC_MAX : 0.5, (v) => { if (M) { M.volume = v * MUSIC_MAX; if (M.muted && v > 0) M.toggle(); } }, { id: 'music', off: M && M.muted });
+    G.txt(c, M && !M.muted ? pct(M.volume / MUSIC_MAX) : 'Off', sx + sw + 12, y, '#cfc6d8', 11, 'left', true);
+    y += 34;
+    G.txt(c, 'Sound effects', PX + 46, y, '#f0e4c8', 12, 'left', true);
+    muteBtn(c, PX + 16, y - 10, 'sfx', !G.Sfx.muted, () => G.Sfx.toggle());
+    let lastPing = 0;
+    G.slider(c, sx, y, sw, G.Sfx.volume, (v) => { G.Sfx.volume = v; if (G.Sfx.muted && v > 0) G.Sfx.toggle(); const n = performance.now(); if (n - lastPing > 120) { lastPing = n; G.Sfx.play('cardHover'); } }, { id: 'sfx', off: G.Sfx.muted });
+    G.txt(c, !G.Sfx.muted ? pct(G.Sfx.volume) : 'Off', sx + sw + 12, y, '#cfc6d8', 11, 'left', true);
+    y += 30;
+    G.txt(c, 'Fullscreen', PX + 46, y, '#f0e4c8', 12, 'left', true);
+    const fs = G.isFullscreen();
+    G.button(c, fs ? 'On' : 'Off', sx, y - 11, 64, 22, fs ? '#3d8b4a' : '#5a4a6a', G.toggleFullscreen, { size: 11 });
+    if (G.standalone) G.txt(c, 'Installed app', sx + 74, y, '#9a90a8', 10, 'left');
+    return y + 22;
+  }
+
+  function panelFrame(c, PX, PY, PW, PH, title) {
+    G.panel(c, PX, PY, PW, PH, '#2a1d18', '#140c10', '#c9a050');
+    G.hit(PX, PY, PW, PH, { click: () => {} });
+    G.txt(c, title, PX + PW / 2, PY + 20, '#ffd23a', 17, 'center', true, true);
+    c.fillStyle = 'rgba(201,160,80,0.45)'; c.fillRect(PX + 20, PY + 36, PW - 40, 1);
+  }
+
+  // ---------- in-run menu ----------
+  function menuOverlay() {
+    let confirm = false;
+    const o = {
+      back() { if (confirm) confirm = false; else G.overlay = null; },
+      draw(c, t) {
+        dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
+        const PW = 316, PH = confirm ? 150 : 254, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        if (confirm) {
+          panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
+          G.wrap(c, 'Your run is kept. Continue picks up from your last stop on the map or in the shop; a battle in progress starts over.', PX + PW / 2, PY + 58, PW - 40, 11, '#e8dcc0', 1.3, 'center');
+          G.button(c, 'Main Menu', PX + 24, PY + PH - 40, 128, 28, '#c0402a', () => { G.overlay = null; G.popup = null; G.handSel = null; if (G.tip) { G.tip.sticky = null; G.tip.info = null; } G.go(G.TitleScene()); }, { size: 13 });
+          G.button(c, 'Cancel', PX + PW - 24 - 128, PY + PH - 40, 128, 28, '#5a4a6a', () => (confirm = false), { size: 13 });
+          return;
+        }
+        panelFrame(c, PX, PY, PW, PH, 'Menu');
+        const y = settingsRows(c, PX, PY + 60, PW);
+        c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(PX + 20, y - 4, PW - 40, 1);
+        const bw = (PW - 48 - 10) / 2;
+        G.button(c, 'Resume', PX + 24, y + 8, bw, 28, '#3d8b4a', () => (G.overlay = null), { size: 13 });
+        G.button(c, 'Encyclopedia', PX + 34 + bw, y + 8, bw, 28, '#3d6bff', () => G.Menu.codex(() => (G.overlay = menuOverlay())), { size: 12 });
+        const locked = G.scene && G.scene.noQuit;
+        G.button(c, 'Main Menu', PX + 24, y + 44, PW - 48, 26, '#9a3a2a', () => (confirm = true), { size: 12, disabled: locked });
+        if (locked) G.txt(c, 'Finish opening this pack first', PX + PW / 2, y + 80, '#ffb070', 10, 'center');
+      },
+    };
+    return o;
+  }
+
+  // ---------- settings panel (from the title screen) ----------
+  function settingsOverlay() {
+    return {
+      back() { G.overlay = null; },
+      draw(c) {
+        dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
+        const PW = 316, PH = 196, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        panelFrame(c, PX, PY, PW, PH, 'Settings');
+        const y = settingsRows(c, PX, PY + 60, PW);
+        G.button(c, 'Done', PX + PW / 2 - 64, y + 6, 128, 26, '#3d8b4a', () => (G.overlay = null), { size: 13 });
+      },
+    };
+  }
+
+  // ---------- encyclopedia ----------
+  const RACE_ORDER = ['Goblins', 'Orcs', 'Humans', 'Elves', 'Dragonkind', 'Beasts', 'Giants', 'Constructs', 'Undead', 'Demons', 'Aberrations', 'Angels'];
+  const rIdx = (r) => { const i = RACE_ORDER.indexOf(r); return i < 0 ? 99 : i; };
+  const rarIdx = (r) => (G.RAR[r] ? G.RAR[r].idx : 0);
+  function lists() {
+    const U = Object.entries(G.UNITS).map(([id, d]) => ({ id, d }));
+    const sortU = (a, b) => rIdx(a.d.race) - rIdx(b.d.race) || rarIdx(a.d.rarity) - rarIdx(b.d.rarity) || (a.d.cost || 0) - (b.d.cost || 0) || a.d.name.localeCompare(b.d.name);
+    const units = U.filter((u) => !u.d.hidden).sort(sortU), summons = U.filter((u) => u.d.hidden).sort(sortU);
+    const spells = Object.entries(G.SPELLS).map(([id, d]) => ({ id, d, spell: true })).sort((a, b) => rarIdx(a.d.rarity) - rarIdx(b.d.rarity) || a.d.name.localeCompare(b.d.name));
+    return { units, summons, spells };
+  }
+  function codexOverlay(onBack) {
+    const L = lists(), st = { tab: 'units', tier: 1, race: 'All', scroll: 0, sel: -1 };
+    const CW = 58, CH = 80, GAP = 8, COLS = 9, GX = Math.round((G.W - (COLS * CW + (COLS - 1) * GAP)) / 2), TOP = 60;
+    let items = [], layout = [], contentH = 0, vel = 0;
+    const card = (it) => (it.spell ? { id: it.id, kind: 'spell', uid: 'cx_' + it.id } : { id: it.id, kind: 'unit', tier: st.tier, uid: 'cx_' + it.id });
+    const rebuild = () => {
+      const src = L[st.tab]; items = st.tab === 'spells' || st.race === 'All' ? src : src.filter((u) => u.d.race === st.race);
+      layout = []; let y = 0, col = 0, lastRace = null;
+      items.forEach((it, i) => {
+        const group = st.tab === 'spells' ? G.RAR[it.d.rarity].name : it.d.race;
+        if (group !== lastRace && (st.race === 'All' || st.tab === 'spells')) { if (col) { y += CH + GAP; col = 0; } layout.push({ head: group, y, n: items.filter((u) => (st.tab === 'spells' ? G.RAR[u.d.rarity].name : u.d.race) === group).length }); y += 18; lastRace = group; }
+        layout.push({ i, x: GX + col * (CW + GAP), y }); col++; if (col >= COLS) { col = 0; y += CH + GAP; }
+      });
+      contentH = y + (col ? CH + GAP : 0) + 6; st.scroll = Math.max(0, Math.min(st.scroll, contentH - (G.H - TOP)));
+    };
+    rebuild();
+    const maxScroll = () => Math.max(0, contentH - (G.H - TOP));
+    const setTab = (tab) => { st.tab = tab; st.race = 'All'; st.scroll = 0; st.sel = -1; rebuild(); G.Sfx.play('cardHover'); };
+    const races = (tab) => ['All'].concat(RACE_ORDER.filter((r) => L[tab].some((u) => u.d.race === r)));
+    const o = {
+      back() { if (st.sel >= 0) st.sel = -1; else onBack(); },
+      wheel(dy) { if (st.sel < 0) { st.scroll = Math.max(0, Math.min(maxScroll(), st.scroll + dy * 0.5)); vel = 0; } else if (dy) o.step(dy > 0 ? 1 : -1); },
+      step(d) { if (!items.length) return; st.sel = (st.sel + d + items.length) % items.length; G.Sfx.play('cardHover'); },
+      draw(c, t) {
+        // inertia after a flick
+        if (!G.input.drag && Math.abs(vel) > 0.1) { st.scroll = Math.max(0, Math.min(maxScroll(), st.scroll + vel)); vel *= 0.9; }
+        c.fillStyle = '#18111c'; c.fillRect(-400, -400, G.W + 800, G.H + 800);
+        if (G.Skin && G.Skin.shopBackdrop) { c.save(); c.globalAlpha = 0.18; G.Skin.shopBackdrop(c, t, true); c.restore(); }
+        block();
+        if (st.sel >= 0) drawDetail(c, t); else drawGrid(c, t);
+        drawHeader(c, t);
+      },
+    };
+    function drawHeader(c, t) {
+      if (G.Skin && G.Skin.woodBar) G.Skin.woodBar(c, 0, 0, G.W, 34); else { c.fillStyle = '#3a2a22'; c.fillRect(0, 0, G.W, 34); }
+      G.button(c, st.sel >= 0 ? '◂ List' : '◂ Back', 6, 6, 64, 22, '#5a4a6a', () => o.back(), { size: 11 });
+      G.txt(c, 'Encyclopedia', 80, 17, '#ffd23a', 15, 'left', true, true);
+      const tabs = [['units', 'Units', L.units.length], ['summons', 'Summons', L.summons.length], ['spells', 'Spells', L.spells.length]];
+      let x = 214; for (const [k, lab, n] of tabs) { const w = k === 'summons' ? 98 : 80; G.button(c, `${lab} ${n}`, x, 6, w, 22, st.tab === k ? '#b08a2a' : '#4a3e58', () => setTab(k), { size: 11 }); x += w + 4; }
+      G.txt(c, 'Tier', 504, 17, st.tab === 'spells' ? '#6a6070' : '#cfc6d8', 10, 'right');
+      for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), 508 + (i - 1) * 42, 6, 38, 22, st.tier === i ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 12, disabled: st.tab === 'spells' });
+    }
+    function drawGrid(c, t) {
+      // species filter chips
+      if (st.tab !== 'spells') {
+        const rs = races(st.tab); c.font = `700 10px ${G.FONT}`;
+        let ws = rs.map((r) => c.measureText(r).width + 12), tot = ws.reduce((a, b) => a + b, 0) + (rs.length - 1) * 4, k = Math.min(1, (G.W - 16) / tot);
+        let x = Math.round((G.W - tot * k) / 2);
+        rs.forEach((r, i) => { const w = ws[i] * k, on = st.race === r, hov = G.over(x, 38, w, 17);
+          c.fillStyle = '#140c10'; c.fillRect(x - 1, 37, w + 2, 19); c.fillStyle = on ? '#b08a2a' : hov ? '#4e4060' : '#2e2438'; c.fillRect(x, 38, w, 17);
+          G.txt(c, r, x + w / 2, 47, on ? '#fff' : '#d8cce0', 10 * Math.max(0.85, k), 'center', true);
+          G.hit(x, 38, w, 17, { click: () => { st.race = r; st.scroll = 0; rebuild(); G.Sfx.play('cardHover'); } }); x += w + 4 * k; });
+      } else G.txt(c, 'Spells are cast once per battle. They have no tiers.', G.W / 2, 47, '#a098b0', 10, 'center');
+      // cards
+      c.save(); c.beginPath(); c.rect(0, TOP - 2, G.W, G.H - TOP + 2); c.clip();
+      const oy = TOP - Math.round(st.scroll);
+      for (const L2 of layout) {
+        const y = oy + L2.y;
+        if (L2.head) { if (y > TOP - 20 && y < G.H) { G.txt(c, `${L2.head}`, GX, y + 8, '#ffd23a', 12, 'left', true, true); c.font = `700 12px ${G.FONT_H}`; const hw = c.measureText(L2.head).width; G.txt(c, `${L2.n}`, GX + hw + 8, y + 8, '#a098b0', 10, 'left'); c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(GX + hw + 24, y + 8, G.W - GX * 2 - hw - 24, 1); } continue; }
+        if (y + CH < TOP - 2 || y > G.H) continue;
+        const it = items[L2.i], cd = card(it), hov = G.over(L2.x, y, CW, CH) && y + CH > TOP && !G.input.drag;
+        G.drawCard(c, cd, L2.x, y - (hov ? 2 : 0), CW, CH, { time: t });
+        if (hov) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(L2.x - 1.5, y - 3.5, CW + 3, CH + 3); }
+      }
+      c.restore();
+      // scroll bar
+      const ms = maxScroll(); if (ms > 0) { const vh = G.H - TOP, bh = Math.max(24, vh * vh / contentH), by = TOP + (vh - bh) * (st.scroll / ms); c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(G.W - 6, TOP, 4, vh); c.fillStyle = '#b08a2a'; c.fillRect(G.W - 6, by, 4, bh); }
+      // drag to scroll, tap to open
+      G.hit(0, TOP, G.W, G.H - TOP, { down: (x0, y0) => { const s0 = st.scroll; let ly = y0, lt = performance.now(); vel = 0;
+        G.input.drag = { move: (mx, my) => { const n = performance.now(); vel = -(my - ly) * 16 / Math.max(8, n - lt); ly = my; lt = n; st.scroll = Math.max(0, Math.min(maxScroll(), s0 - (my - y0))); },
+          drop: (mx, my, moved) => { if (moved) return; vel = 0; const oy2 = TOP - Math.round(st.scroll);
+            for (const L2 of layout) if (!L2.head && mx >= L2.x && mx <= L2.x + CW && my >= oy2 + L2.y && my <= oy2 + L2.y + CH) { st.sel = L2.i; G.Sfx.play('card'); return; } } }; } });
+    }
+    function drawDetail(c, t) {
+      const it = items[st.sel]; if (!it) { st.sel = -1; return; }
+      const cd = card(it), def = it.d;
+      G.panel(c, 10, 40, G.W - 20, G.H - 48, '#211826', '#140c10', G.RAR[def.rarity].color);
+      G.drawCard(c, cd, 24, 52, 132, 184, { time: t });
+      // tier names under the card (units)
+      if (!it.spell) {
+        let y = 250;
+        if (def.rarity === 'mythic') G.txt(c, 'Mythic: one tier only', 90, y, '#ff9af0', 10, 'center');
+        else for (let i = 1; i <= 3; i++) { const on = st.tier === i, nm = G.unitName(def, i), w = 128, x = 26, yy = y + (i - 1) * 20;
+          c.fillStyle = on ? 'rgba(255,210,58,0.18)' : 'rgba(0,0,0,0.25)'; c.fillRect(x, yy - 8, w, 17);
+          G.txt(c, `${'I'.repeat(i)}`, x + 6, yy, on ? '#ffd23a' : '#8a80a0', 10, 'left', true); G.txt(c, nm, x + 26, yy, on ? '#fff' : '#a098b0', 10, 'left', true);
+          G.hit(x, yy - 8, w, 17, { click: () => { st.tier = i; G.Sfx.play('cardSelect'); } }); }
+        if (def.hidden) G.txt(c, 'Summoned or transformed in battle', 90, 318, '#9a90a8', 9, 'center');
+        if (def.enemyOnly) G.txt(c, 'Only fought as an enemy', 90, 318, '#ff9a8a', 9, 'center');
+      }
+      const tx = 172, tw = G.W - tx - 24;
+      G.unitInfo(c, cd, tw, { big: true, evolve: null }).draw(tx, 50);
+      // browse
+      G.button(c, '‹', G.W - 76, G.H - 36, 30, 24, '#4a3e58', () => o.step(-1), { size: 16 });
+      G.txt(c, `${st.sel + 1} / ${items.length}`, G.W - 84, G.H - 24, '#a098b0', 10, 'right');
+      G.button(c, '›', G.W - 40, G.H - 36, 30, 24, '#4a3e58', () => o.step(1), { size: 16 });
+      // swipe left/right on the card to browse
+      G.hit(20, 48, 140, 192, { down: (x0) => { G.input.drag = { move: () => {}, drop: (mx, my, moved) => { if (moved && Math.abs(mx - x0) > 24) o.step(mx < x0 ? 1 : -1); } }; } });
+    }
+    return o;
+  }
+
+  G.Menu = {
+    open() { G.overlay = menuOverlay(); G.Sfx.play('card'); },
+    settings() { G.overlay = settingsOverlay(); G.Sfx.play('card'); },
+    codex(onBack) { G.overlay = codexOverlay(onBack || (() => (G.overlay = null))); G.Sfx.play('card'); },
+    escape() { if (G.overlay) { if (G.overlay.back) G.overlay.back(); else G.overlay = null; } else if (G.popup) G.popup = null; else if (!(G.scene && G.scene.isTitle)) G.Menu.open(); },
+    // small wooden plaque with three bars, top-right corner of every scene except the title
+    button(c) {
+      if (G.overlay || (G.scene && G.scene.isTitle)) return;
+      const x = G.W - 25, y = 3, w = 22, h = 19, hov = G.over(x - 2, y - 2, w + 4, h + 4);
+      c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2);
+      c.fillStyle = hov ? '#8a5a34' : '#6a4426'; c.fillRect(x, y, w, h);
+      c.fillStyle = 'rgba(255,220,160,0.28)'; c.fillRect(x, y, w, 1); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x, y + h - 2, w, 2);
+      c.fillStyle = '#e2b450'; for (const [a, b] of [[x, y], [x + w - 2, y], [x, y + h - 2], [x + w - 2, y + h - 2]]) c.fillRect(a, b, 2, 2);
+      c.fillStyle = hov ? '#fff0a8' : '#f0e4c8'; for (let i = 0; i < 3; i++) c.fillRect(x + 5, y + 4 + i * 4, 12, 2);
+      G.hit(x - 3, y - 3, w + 6, h + 6, { click: () => G.Menu.open() });
+    },
+  };
+
+  // ---------- full-screen margins: a blurred, mirrored, darkened continuation of the scene ----------
+  let AMB = null, AG = null, frameN = 0;
+  G.drawBleed = (c) => {
+    const ox = G.OX || 0, oy = G.OY || 0; if (ox < 1 && oy < 1) return;
+    const cv = G.cv, W = cv.width, H = cv.height, sw = Math.round(G.W * G.S), sh = Math.round(G.H * G.S);
+    if (!AMB) { AMB = document.createElement('canvas'); AMB.width = 96; AMB.height = 54; AG = AMB.getContext('2d'); }
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    if (frameN++ % 2 === 0) { AG.imageSmoothingEnabled = true; AG.imageSmoothingQuality = 'high'; AG.drawImage(cv, ox, oy, sw, sh, 0, 0, 96, 54); }
+    c.beginPath(); c.rect(0, 0, W, H); c.rect(ox, oy, sw, sh); c.clip('evenodd');
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    for (let fy = -1; fy <= 1; fy++) for (let fx = -1; fx <= 1; fx++) {
+      if (!fx && !fy) continue; if (fx && ox < 1) continue; if (fy && oy < 1) continue;
+      c.save(); c.translate(fx === -1 ? ox : fx === 1 ? ox + 2 * sw : ox, fy === -1 ? oy : fy === 1 ? oy + 2 * sh : oy); c.scale(fx ? -1 : 1, fy ? -1 : 1);
+      c.drawImage(AMB, 0, 0, sw, sh); c.restore();
+    }
+    c.fillStyle = 'rgba(10,6,12,0.3)'; c.fillRect(0, 0, W, H);
+    const vg = c.createRadialGradient(W / 2, H / 2, Math.min(sw, sh) * 0.55, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,3,8,0.45)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);
+    c.restore();
+  };
+})();
