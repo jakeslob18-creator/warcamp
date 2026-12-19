@@ -648,10 +648,11 @@ G.Battle = function (cfg) {
     for (let i = 0; i <= n; i++) { r.x[i] = r.px[i] = ax + (i ? Math.cos(ang) * r.seg * 0.5 : 0); r.y[i] = r.py[i] = ay + i * r.seg * 0.85; }
     return r;
   }
-  function simRope(r, ax, ay, ang, ground, dt) {
+  function simRope(r, ax, ay, ang, ground, dt, active) {
     const sp = r.s, n = r.n, seg = r.seg, x = r.x, y = r.y, px = r.px, py = r.py, whip = sp.kind === 'whip';
-    const SUB = whip ? 3 : 2, h = dt / SUB, gr = (sp.g == null ? 520 : sp.g) * h * h, damp = sp.damp || (whip ? 0.986 : sp.kind === 'chain' ? 0.978 : 0.982);
-    const IT = whip ? 6 : 4, stiff = sp.stiff == null ? (whip ? 0.3 : 0) : sp.stiff, hl = sp.handle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
+    // at rest a whip behaves like a heavy rope (slow, well damped, trailing on the ground); only a swing makes it stiff
+    const calm = whip && !active, SUB = whip ? 3 : 2, h = dt / SUB, gr = (sp.g == null ? (whip ? 430 : 520) : sp.g) * h * h, damp = calm ? 0.955 : (sp.damp || (whip ? 0.975 : sp.kind === 'chain' ? 0.972 : 0.976));
+    const IT = whip ? 6 : 4, stiff0 = sp.stiff == null ? (whip ? 0.3 : 0) : sp.stiff, stiff = calm ? stiff0 * 0.12 : stiff0 * 0.75, hl = calm ? 0 : (sp.handle || 0), ca = Math.cos(ang), sa = Math.sin(ang);
     const ox = r.ax, oy = r.ay; r.ax = ax; r.ay = ay;
     const jump = Math.abs(ax - ox) + Math.abs(ay - oy) > 80; // teleports (summons, leaps) re-seat the rope instead of flinging it
     if (jump) for (let i = 0; i <= n; i++) { x[i] += ax - ox; y[i] += ay - oy; px[i] += ax - ox; py[i] += ay - oy; }
@@ -678,7 +679,7 @@ G.Battle = function (cfg) {
   }
   const ropeParts = (r, u, sp, dt, ground) => {
     const n = r.n;
-    if (sp.kind === 'whip' && r.tipV > (sp.crackV || 380) && r.cd <= 0) { // the crack: a flash and sparks at the tip
+    if (sp.kind === 'whip' && r.act && r.tipV > (sp.crackV || 380) && r.cd <= 0) { // the crack: a flash and sparks at the tip
       r.cd = 0.32; r.crack = 0.1; const z = ground - r.y[n];
       for (let i = 0; i < 6; i++) { const a = R() * 6.28, v = 40 + R() * 60; B.parts.length < 1400 && B.parts.push({ k: 'p', x: r.x[n], y: ground, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4, vz: Math.sin(a) * v * 0.6, life: 0.18 + R() * 0.12, c: i % 2 ? '#fff6c0' : (sp.embers ? '#ffb040' : '#ffffff'), s: 1, g: 0, fade: 1 }); }
       S.play('arrowHit', { pitch: 9, vol: 0.35 });
@@ -692,8 +693,11 @@ G.Battle = function (cfg) {
     const X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z + (u.hover ? Math.sin(B.time * 3 + u.anim) * 2 : 0)), ground = u.y + 1;
     for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a) continue;
       const ax = X + u.face * (a.x - f.ax), ay = Y + (a.y - f.ay), ang = u.face > 0 ? a.a : Math.PI - a.a;
-      let r = rs[i]; if (!r || r.s !== a.s) r = rs[i] = newRope(a.s, ax, ay, ang);
-      simRope(r, ax, ay, ang, ground, dt); ropeParts(r, u, a.s, dt, ground);
+      let r = rs[i]; if (!r || r.s !== a.s) { r = rs[i] = newRope(a.s, ax, ay, ang); r.hx = ax; r.hy = ay; r.hc = Math.cos(ang); r.hs = Math.sin(ang); }
+      const act = u.swing > 0 || !!(u.channel && u.channel.t > 0), k = 1 - Math.exp(-dt * (act ? 26 : 12));
+      if (Math.abs(ax - r.hx) + Math.abs(ay - r.hy) > 80) { r.hx = ax; r.hy = ay; }
+      r.hx += (ax - r.hx) * k; r.hy += (ay - r.hy) * k; r.hc += (Math.cos(ang) - r.hc) * k; r.hs += (Math.sin(ang) - r.hs) * k; r.act = act;
+      simRope(r, r.hx, r.hy, Math.atan2(r.hs, r.hc), ground, dt, act); ropeParts(r, u, a.s, dt, ground);
     }
   }
   // free ropes: { s, a(fr) -> [x, y] start pin, b(fr) -> [x, y] end target (or null), pull (0..1, 1 = pinned), life, ang,
@@ -704,7 +708,7 @@ G.Battle = function (cfg) {
       fr.t -= dt; fr.age += dt; const r = fr.r, [ax, ay] = fr.a(fr);
       if (fr.shrink) r.seg = Math.max(0.4, r.seg * (1 - fr.shrink * dt));
       const gnd = typeof fr.ground === 'function' ? fr.ground(fr) : fr.ground == null ? 1e9 : fr.ground;
-      simRope(r, ax, ay, fr.ang == null ? Math.PI / 2 : fr.ang, gnd, dt);
+      simRope(r, ax, ay, fr.ang == null ? Math.PI / 2 : fr.ang, gnd, dt, true);
       const tb = fr.b && fr.b(fr); // end target: pinned (pull 1) or tugged toward it; null = let it fly free
       if (tb) { const n = r.n, k = fr.pull == null ? 1 : fr.pull; r.x[n] += (tb[0] - r.x[n]) * k; r.y[n] += (tb[1] - r.y[n]) * k; }
       if (fr.u) ropeParts(r, fr.u, r.s, dt, gnd < 1e8 ? gnd : r.y[r.n] + 2);

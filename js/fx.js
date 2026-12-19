@@ -262,14 +262,14 @@ G.unitFrame = (u, time) => {
 
 // ---------- ropes, chains and whips: pixel-crisp, drawn 1 px at a time along the simulated points ----------
 G.ROPE_COLS = { whip: { out: '#1e120c', a: '#7a4a2a', b: '#5a3420' }, chain: { out: '#18161c', a: '#c4c8d4', b: '#6a6e78' }, rope: { out: '#2a1e12', a: '#b8986a', b: '#8a6a44' } };
-G.drawRope = (c, r, ox = 0, oy = 0, alpha = 1) => {
+G.drawRope = (c, r, ox = 0, oy = 0, alpha = 1, taper = 0) => { // taper: the offset fades out along the first part of the rope (the hand moves, the rest follows by physics)
   const sp = r.s, n = r.n, X = r.x, Y = r.y, kind = sp.kind || 'rope', col = sp.colors || G.ROPE_COLS[kind] || G.ROPE_COLS.rope, w0 = sp.width || (kind === 'rope' ? 1 : 2);
   if (alpha < 1) c.globalAlpha = alpha;
   for (let pass = sp.glow ? -1 : 0; pass < 2; pass++) {
     let step = 0;
     if (pass === -1) c.globalAlpha = 0.22 * alpha;
     for (let i = 0; i < n; i++) {
-      const x1 = X[i] + ox, y1 = Y[i] + oy, x2 = X[i + 1] + ox, y2 = Y[i + 1] + oy, m = Math.max(1, Math.ceil(Math.abs(x2 - x1) > Math.abs(y2 - y1) ? Math.abs(x2 - x1) : Math.abs(y2 - y1)));
+      const f1 = taper ? Math.max(0, 1 - i / taper) : 1, f2 = taper ? Math.max(0, 1 - (i + 1) / taper) : 1, x1 = X[i] + ox * f1, y1 = Y[i] + oy * f1, x2 = X[i + 1] + ox * f2, y2 = Y[i + 1] + oy * f2, m = Math.max(1, Math.ceil(Math.abs(x2 - x1) > Math.abs(y2 - y1) ? Math.abs(x2 - x1) : Math.abs(y2 - y1)));
       for (let k = 0; k < m; k++, step++) {
         const t = k / m, px = Math.round(x1 + (x2 - x1) * t), py = Math.round(y1 + (y2 - y1) * t), along = (i + t) / n;
         const w = kind === 'whip' ? (along < 0.45 ? w0 : along < 0.8 ? Math.max(1, w0 - 1) : 1) : w0;
@@ -439,7 +439,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || !!a.s.back !== back) continue;
-      G.drawRope(c, r, x + u.face * (a.x - f.ax) - r.x[0], y + (a.y - f.ay) - r.y[0], ra); } };
+      G.drawRope(c, r, x + u.face * (a.x - f.ax) - r.x[0], y + (a.y - f.ay) - r.y[0], ra, Math.max(2, r.n * 0.35)); } };
     if (RL) rope(true);
     if (B.ropes.length) for (const fr of B.ropes) if (fr.u === u && fr.s.back) G.drawRope(c, fr.r, 0, -(fr.z || 0), (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * ra); // ability ropes held in the far hand
     c.save(); c.translate(x, y); if (u.face < 0) c.scale(-1, 1);
