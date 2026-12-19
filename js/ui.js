@@ -30,6 +30,65 @@ G.drawEvolve = (c, owned, x, y, w, t) => {
   return y;
 };
 
+
+// ---------- details on hover (mouse) or press-and-hold (touch) ----------
+// Any hit region can carry `info`: a card, { item }, { trait }, { relic }.
+G.tip = { info: null, t: 0 };
+function updateTip(dt) {
+  const I = G.input; let target = null;
+  if (!G.popup && !G.fade) {
+    if (I.ptype === 'mouse' || !I.ptype) { if (!I.down && !I.drag) { const h = G.findHit(); if (h && h.info) target = h.info; } }
+    else if (I.down && !I.moved && I.pressHit && I.pressHit.info && performance.now() - I.downAt > 380) {
+      target = I.pressHit.info;
+      if (!I.holdShown) { I.holdShown = true; G.Sfx.play('card'); if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } }
+    }
+  }
+  if (target !== G.tip.info) { G.tip.info = target; G.tip.t = 0; } else G.tip.t += dt;
+}
+function tipOps(c, info, w) {
+  const ops = []; let y = 0;
+  const T = (s, col, size, head, dx = 0) => { ops.push([s, dx, y, col, size, head]); y += size * 1.3; };
+  const W = (s, col, size = 10) => { c.font = `700 ${size}px ${G.FONT}`; let line = ''; for (const wd of String(s).split(' ')) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > w && line) { T(line, col, size); line = wd; } else line = t; } if (line) T(line, col, size); };
+  if (info.trait) { const tr = info.trait, D = G.TRAITS && G.TRAITS[tr.id]; T(tr.name, '#ffd23a', 13, true); T(`${tr.kind === 'species' ? 'Species' : 'Class'} trait · fielded ${tr.count}`, '#b8d0ff', 10);
+    (D ? D.thresholds : tr.thresholds).forEach((th, i) => W(`(${th}) ${D && D.levels ? D.levels[i] : tr.desc}`, tr.level === i + 1 ? '#fff' : '#a098b0')); return { ops, h: y }; }
+  if (info.relic) { const r = G.RELICS[info.relic]; T(r.name, '#ffc531', 13, true); W(r.desc, '#e8dcc0', 11); return { ops, h: y }; }
+  if (info.item) { const it = RN.itemInfo(info.item); T(it.name, it.col, 13, true); W(it.desc, '#e8dcc0', 11); return { ops, h: y }; }
+  const card = info, def = G.cardDef(card), rar = G.RAR[def.rarity], spell = card.kind === 'spell';
+  T(def.name, '#fff', 13, true);
+  const cls = def.cls ? (G.CLASS_NAMES && G.CLASS_NAMES[def.cls]) || def.cls : '';
+  T(`${rar.name}${spell ? ' spell' : ` · ${def.race}${cls ? ' · ' + cls : ''}`}${card.tier > 1 ? ' · Tier ' + card.tier : ''}`, rar.color, 10);
+  if (spell) { W(def.desc, '#e8dcc0'); W('Cast once per battle: tap it, then tap the field.', '#9a90a8', 9); return { ops, h: y }; }
+  const st = G.tierStats(def, card.tier || 1);
+  T(`ATK ${Math.round(st.atk)} · ARMOR ${st.armor}% · HP ${st.hp} · ×${st.count}`, '#ffe0b0', 10);
+  T(`Team size ${def.cost} · ${def.ranged ? 'Ranged' : 'Melee'}${def.fly ? ' · Flies' : ''}${def.rogue ? ' · Stealth' : ''}${def.heavy ? ' · Heavy' : ''}`, '#b8d0ff', 9);
+  if (def.ability) { T(def.ability.name + ((card.tier || 1) > 1 ? ' ' + 'I'.repeat(card.tier) : ''), '#9ad0ff', 11); W(def.ability.desc, '#e8dcc0');
+    if (def.ability.up) for (let k = 0; k < (card.tier || 1) - 1; k++) W(def.ability.up[k], '#9ad0ff', 9); }
+  const ev = card.enemy ? null : G.evolveTarget(card);
+  if (ev) {
+    const d2 = G.UNITS[ev.id], t0 = ev.tier || 1, a = G.tierStats(d2, t0), b = G.tierStats(d2, t0 + 1); y += 3;
+    T(`${RN.s.hand.includes(card) ? 'Next copy' : 'Evolves yours'}: Tier ${t0} → ${t0 + 1}`, '#ffd23a', 11, true);
+    T(`ATK ${Math.round(a.atk)}→${Math.round(b.atk)}  ARMOR ${a.armor}→${b.armor}  HP ${a.hp}→${b.hp}  ×${a.count}→${b.count}`, '#7dff8a', 10);
+    const up = d2.ability && d2.ability.up && d2.ability.up[t0 - 1]; if (up) W(up, '#c8f0ff', 9);
+  } else if (def.rarity === 'mythic') T('Mythic: unique, cannot evolve', '#ff7a8a', 9);
+  if (card.enemy) T(card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 10);
+  return { ops, h: y };
+}
+function drawTip(c, t) {
+  const info = G.tip.info; if (!info) return;
+  const touch = G.input.ptype && G.input.ptype !== 'mouse'; if (!touch && G.tip.t < 0.22) return;
+  const isCard = !info.trait && !info.relic && !info.item, cw = isCard ? 78 : info.item ? 64 : 0, chh = isCard ? 109 : info.item ? 88 : 0;
+  const tw = 206, { ops, h } = tipOps(c, info, tw);
+  const W = 16 + (cw ? cw + 10 : 0) + tw, H = Math.max(chh, h) + 16;
+  const I = G.input; let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
+  if (touch) { x = I.x < G.W / 2 ? Math.min(G.W - W - 6, I.x + 30) : Math.max(6, I.x - 30 - W); y = I.y - H - 24; if (y < 6) y = Math.min(G.H - H - 6, I.y + 28); }
+  x = Math.max(4, Math.min(G.W - W - 4, x)); y = Math.max(4, Math.min(G.H - H - 4, y));
+  c.globalAlpha = 0.97; G.panel(c, x, y, W, H, '#1c1422', '#0c080e', isCard ? G.RAR[G.cardDef(info).rarity].color : '#ffd23a'); c.globalAlpha = 1;
+  if (isCard) G.drawCard(c, info, x + 8, y + 8, cw, chh, { time: t });
+  else if (info.item) G.drawItem(c, info.item, x + 8, y + 8, cw, chh, t);
+  const tx = x + 8 + (cw ? cw + 10 : 0), ty = y + 8 + 7;
+  for (const [str, dx, oy, col, size, head] of ops) G.txt(c, str, tx + dx, ty + oy, col, size, 'left', true, head);
+}
+
 // ---------- popups ----------
 G.popup = null;
 G.showCard = (card, actions = [], extra, opts = {}) => { G.popup = { card, actions, extra, opts }; G.Sfx.play('card'); };
@@ -109,10 +168,13 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
     if (i === s.hand.length) x += 8;
     const hov = i === hovI;
     if (!hov) G.drawCard(c, card, x, y, cw, ch, { time: t, dim: opts.dim && opts.dim(card) });
-    G.hit(x, y, i === all.length - 1 ? cw : step, ch, { click: () => (opts.onCard ? opts.onCard(card) : G.showCard(card, [{ label: `Sell $${G.sellPrice(card)}`, col: '#b0402a', fn: () => { RN.sell(card); G.Sfx.play('coin'); RN.save(); } }])) });
+    G.hit(x, y, i === all.length - 1 ? cw : step, ch, { info: card, click: () => { if (opts.onCard) return opts.onCard(card); G.handSel = G.handSel === card ? null : card; G.Sfx.play('card'); } });
     card._hx = x; x += step;
   });
   if (hovI >= 0) { const card = all[hovI]; G.drawCard(c, card, card._hx, y - 8, cw, ch, { time: t, sel: true }); }
+  const sel = G.handSel && all.includes(G.handSel) && !opts.onCard ? G.handSel : null;
+  if (sel) { if (hovI < 0 || all[hovI] !== sel) G.drawCard(c, sel, sel._hx, y - 8, cw, ch, { time: t, sel: true });
+    G.button(c, `Sell $${G.sellPrice(sel)}`, Math.min(G.W - 84, Math.max(4, sel._hx + cw / 2 - 40)), y - 36, 80, 24, '#b0402a', () => { RN.sell(sel); G.handSel = null; G.Sfx.play('coin'); RN.save(); }, { size: 12 }); }
   s.gems.forEach((g, i) => { const gx = 548 - i * 20, gy = y + 4; c.drawImage(G.gemIcon[g], gx, gy, 18, 18); G.hit(gx - 2, gy - 2, 22, 22, { click: () => G.gemPicker(i) }); });
 };
 G.gemPicker = (gi) => {
@@ -134,8 +196,8 @@ G.armyPopup = () => { G.popup = { draw(c, t) {
   G.panel(c, 20, 16, 600, 328, '#211826'); G.hit(20, 16, 600, 328, { click: () => {} });
   G.txt(c, 'Your Warband', 36, 34, '#fff', 15, 'left', true, true);
   G.txt(c, `Team size ${RN.teamMax()} · Units ${RN.s.hand.length}/10 · Spells ${RN.s.spells.length}/${RN.spellMax()}`, 210, 34, '#b8d0ff', 11);
-  [...RN.s.hand, ...RN.s.spells].forEach((cd, i) => { const x = 36 + (i % 9) * 62, y = 52 + ((i / 9) | 0) * 92; G.drawCard(c, cd, x, y, 58, 84, { time: t }); G.hit(x, y, 58, 84, { click: () => G.showCard(cd, []) }); });
-  G.txt(c, 'Relics', 36, 252, '#ffc531', 11); RN.s.relics.forEach((r, i) => { const x = 36 + i * 24; c.drawImage(G.icons[G.RELICS[r].icon], x, 262, 20, 20); G.hit(x, 262, 20, 20, { click: () => G.toast(`${G.RELICS[r].name}: ${G.RELICS[r].desc}`) }); });
+  [...RN.s.hand, ...RN.s.spells].forEach((cd, i) => { const x = 36 + (i % 9) * 62, y = 52 + ((i / 9) | 0) * 92; G.drawCard(c, cd, x, y, 58, 84, { time: t }); G.hit(x, y, 58, 84, { info: cd }); });
+  G.txt(c, 'Relics', 36, 252, '#ffc531', 11); RN.s.relics.forEach((r, i) => { const x = 36 + i * 24; c.drawImage(G.icons[G.RELICS[r].icon], x, 262, 20, 20); G.hit(x, 262, 20, 20, { info: { relic: r } }); });
   G.txt(c, 'Gems', 300, 252, '#cfc6d8', 11); RN.s.gems.forEach((g, i) => { const x = 300 + i * 22; c.drawImage(G.gemIcon[g], x, 262, 18, 18); G.hit(x, 262, 18, 18, { click: () => G.gemPicker(i) }); });
   G.button(c, 'Close', 510, 306, 96, 26, '#5a4a6a', () => (G.popup = null), { size: 11 });
 } }; };
@@ -164,7 +226,7 @@ G.TitleScene = () => {
         G.button(c, 'Fullscreen', G.W / 2 - 125, fy, 120, 24, '#5a4a6a', G.toggleFullscreen, { size: 11 });
         G.button(c, 'Install app', G.W / 2 + 5, fy, 120, 24, '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }, { size: 11 });
       } else if (!G.standalone) G.button(c, G.isFullscreen() ? 'Exit fullscreen' : 'Fullscreen', G.W / 2 - 60, fy, 120, 24, '#5a4a6a', G.toggleFullscreen, { size: 11 });
-      G.txt(c, 'Working title · prototype v0.2', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'Working title · prototype v0.3', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -208,18 +270,17 @@ G.PackScene = (kind, cards, o = {}) => {
         if (front) {
           if (RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + 10, '#ffd23a', 11, 'center', true, true);
           if (G.RAR[G.cardDef(cd).rarity].idx >= 3 && flip >= 1) { c.strokeStyle = G.RAR[G.cardDef(cd).rarity].color; c.globalAlpha = 0.4 + Math.sin(t * 5) * 0.3; c.lineWidth = 2; c.strokeRect(fx - 3, y - 3, cw + 6, ch + 6); c.globalAlpha = 1; }
-          G.hit(fx, y, cw, ch, { click: () => { if (sel === i) G.showCard(cd, [{ label: 'Take', fn: () => take(cd) }]); sel = i; G.Sfx.play('card'); } });
+          G.hit(fx, y, cw, ch, { info: cd, click: () => { sel = i; G.Sfx.play('card'); } });
         }
       });
       if (sel >= 0) {
         const cd = cards[sel], def = G.cardDef(cd), ev = G.evolveTarget(cd);
-        const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. Tap Details for the full preview.` : def.ability ? `${def.ability.name}: ${def.ability.desc}` : def.desc || '';
+        const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. Hover or hold the card to preview it.` : def.ability ? `${def.ability.name}: ${def.ability.desc}` : def.desc || '';
         G.wrap(c, line, G.W / 2, 208, 560, 11, ev ? '#ffd23a' : '#d8ecff', 1.2, 'center');
-        G.button(c, 'Details', G.W / 2 - 165, 236, 100, 28, '#5a4a6a', () => G.showCard(cd, [{ label: 'Take', fn: () => take(cd) }]), { size: 12 });
         G.button(c, 'Take', G.W / 2 - 55, 236, 110, 28, '#3d8b4a', () => take(cd), { size: 13 });
-      } else G.txt(c, 'Tap a card to inspect it', G.W / 2, 220, '#a098b0', 11, 'center');
+      } else G.txt(c, 'Tap a card to choose it · hover or press-and-hold for details', G.W / 2, 220, '#a098b0', 11, 'center');
       if (!o.free) G.button(c, 'Skip', G.W / 2 + 65, 236, 100, 28, '#7a4a3a', finish, { size: 12 });
-      G.drawHandStrip(c, t, 282, { onCard: (cd) => G.showCard(cd, [], null, { noEvolve: false }) });
+      G.drawHandStrip(c, t, 282, { onCard: () => {} });
     },
   };
 };
@@ -265,7 +326,7 @@ G.MapScene = () => {
       }
       G.button(c, 'Warband', 12, 290, 96, 26, '#5a4a6a', G.armyPopup, { size: 12 });
       G.txt(c, `Units ${RN.s.hand.length}/10 · Spells ${RN.s.spells.length}/${RN.spellMax()} · Gems ${RN.s.gems.length}`, 120, 298, '#e0d8ea', 11);
-      RN.s.relics.forEach((r, i) => { const x = 120 + i * 22; c.drawImage(G.icons[G.RELICS[r].icon], x, 312, 18, 18); G.hit(x, 312, 18, 18, { click: () => G.toast(`${G.RELICS[r].name}: ${G.RELICS[r].desc}`) }); });
+      RN.s.relics.forEach((r, i) => { const x = 120 + i * 22; c.drawImage(G.icons[G.RELICS[r].icon], x, 312, 18, 18); G.hit(x, 312, 18, 18, { info: { relic: r } }); });
       G.txt(c, 'Pick a glowing node to march on', G.W / 2 + 120, 324, '#a098b0', 10, 'center');
     },
   };
@@ -274,7 +335,7 @@ G.MapScene = () => {
 // ---------- treasure event ----------
 G.EventScene = () => {
   G.townMusic();
-  const ev = RN.rollEvent(); let open = false, ot = 0;
+  const ev = RN.rollEvent(); let open = false, ot = 0, pick = null;
   const back = () => G.go(G.MapScene());
   return {
     update(dt) { if (open) ot += dt; },
@@ -290,8 +351,9 @@ G.EventScene = () => {
       if (ev.type === 'scroll' || ev.type === 'card') {
         const opts = ev.type === 'scroll' ? ev.options : [ev.card];
         G.txt(c, ev.type === 'scroll' ? 'Ancient scrolls: learn one spell' : 'A lone mercenary offers to join', G.W / 2, 168, '#e0d8ea', 12, 'center');
-        opts.forEach((cd, i) => { const x = G.W / 2 - (opts.length * 80) / 2 + i * 80 + 4, y = 182; G.drawCard(c, cd, x, y, 72, 100, { time: t });
-          G.hit(x, y, 72, 100, { click: () => G.showCard(cd, [{ label: 'Take', fn: () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); } }]) }); });
+        opts.forEach((cd, i) => { const x = G.W / 2 - (opts.length * 80) / 2 + i * 80 + 4, y = 182; G.drawCard(c, cd, x, y - (pick === cd ? 6 : 0), 72, 100, { time: t, sel: pick === cd });
+          G.hit(x, y, 72, 100, { info: cd, click: () => { pick = cd; G.Sfx.play('card'); } }); });
+        if (pick) G.button(c, 'Take', G.W / 2 - 55, 300, 110, 26, '#3d8b4a', () => { const r = RN.addCard(pick); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 13 });
         G.button(c, 'Leave it', G.W - 132, 300, 110, 26, '#7a4a3a', back, { size: 12 });
       }
     },
@@ -357,6 +419,7 @@ G.boot = () => {
     if (G.scene.update) G.scene.update(dt);
     G.scene.draw(c, G.time);
     if (G.popup) drawPopup(c, G.time);
+    updateTip(dt); drawTip(c, G.time);
     G.toasts = (G.toasts || []).filter((o) => (o.t -= dt) > 0);
     G.toasts.forEach((o, i) => { c.globalAlpha = Math.min(1, o.t * 3); G.txt(c, o.s, G.W / 2, 64 + i * 20 - (2 - o.t) * 6, o.col, 14, 'center'); c.globalAlpha = 1; });
     drawToggles(c);

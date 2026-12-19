@@ -1,6 +1,6 @@
 // ===== WARCAMP — card rendering =====
 // Art-forward cards: the art fills the whole card, zoomed in on the creature's face,
-// with stats, tier, cost and name overlaid on translucent plates.
+// with stats, tier, cost and name overlaid on a soft fade (no boxes); all numbers share one size.
 G.uid = () => Math.random().toString(36).slice(2, 9);
 G.cardDef = (card) => (card.kind === 'spell' ? G.SPELLS[card.id] : G.UNITS[card.id]);
 G.cardPrice = (card) => G.RAR[G.cardDef(card).rarity].price;
@@ -12,6 +12,22 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   const fit = (c, s, size, maxW, min = 6) => { // shrink text until it fits
     while (size > min) { c.font = `700 ${size}px ${G.FONT}`; if (c.measureText(s).width <= maxW) break; size -= 0.5; }
     return size;
+  };
+  // The stat font size depends only on the card's width, never on the value, so 7 and 950 look the same size.
+  const sizeCache = {};
+  // ATK and ARMOR never exceed two digits; HP can reach "950" / "1.3k", so it gets a slightly wider slot.
+  G.STAT_SLOTS = (big) => (big ? [0.32, 0.31, 0.37] : [0.29, 0.29, 0.42]);
+  const statSize = (c, w, aw, big) => {
+    const key = w + '|' + G.FONT; if (sizeCache[key]) return sizeCache[key];
+    const fr = G.STAT_SLOTS(big), inner = aw - 2;
+    let size = big ? Math.min(17, w * 0.12) : Math.min(12, Math.max(9, w * 0.22));
+    const fits = () => {
+      c.font = `700 ${size}px ${G.FONT}`;
+      const ic = big ? Math.round(size * 0.85) + 2 : 0, wide = Math.max(c.measureText('888').width, c.measureText('1.3k').width);
+      return c.measureText('88').width + ic <= inner * fr[0] - 1 && wide + ic <= inner * fr[2] - 1;
+    };
+    while (size > 8 && !fits()) size -= 0.5;
+    return (sizeCache[key] = size);
   };
   const plate = (c, x, y, w, h, a = 0.72) => {
     c.fillStyle = `rgba(14,8,14,${a})`; c.fillRect(x + 1, y, w - 2, h); c.fillRect(x, y + 1, w, h - 2);
@@ -79,31 +95,35 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     // ---- overlays ----
     const sh = Math.max(12, Math.round(h * 0.155)), sy = ay + ah - sh - 1;      // stat row
     const nh = Math.max(10, Math.round(h * 0.12)), ny = sy - nh - 1;           // name banner
-    // name banner
-    const ng = c.createLinearGradient(0, ny, 0, ny + nh); ng.addColorStop(0, 'rgba(14,8,14,0.15)'); ng.addColorStop(0.35, 'rgba(14,8,14,0.78)'); ng.addColorStop(1, 'rgba(14,8,14,0.78)');
-    c.fillStyle = ng; c.fillRect(ax, ny - 2, aw, nh + 2);
+    // one soft fade at the bottom of the art (no boxes) keeps the name and stats readable
+    const fg = c.createLinearGradient(0, ny - nh, 0, ay + ah);
+    fg.addColorStop(0, 'rgba(10,6,12,0)'); fg.addColorStop(0.35, 'rgba(10,6,12,0.55)'); fg.addColorStop(1, 'rgba(10,6,12,0.9)');
+    c.fillStyle = fg; c.fillRect(ax, ny - nh, aw, ay + ah - (ny - nh));
+    const NUM = statSize(c, w, aw, big);                                          // ONE size for every number on this card
     let name = def.name, ns = fit(c, name, Math.min(big ? 13 : 9, Math.max(8, w * 0.16)), aw - 4, 7.5);
     c.font = `700 ${ns}px ${G.FONT}`;
     if (c.measureText(name).width > aw - 4) { name = def.name.split(' ').slice(-1)[0]; ns = fit(c, name, Math.min(big ? 13 : 9, Math.max(8, w * 0.16)), aw - 4, 7); }
     G.txt(c, name, w / 2, ny + nh / 2, '#fff', ns, 'center', true);
     if (spell) {
-      plate(c, ax + 2, sy, aw - 4, sh);
       const lbl = def.kind === 'heal' ? `HEAL ${def.power}` : def.kind === 'buff' ? `+${Math.round(def.power * 100)}% ATK` : `DMG ${def.power}`;
       const col = def.kind === 'heal' ? '#8affa0' : def.kind === 'buff' ? '#ffb07a' : '#ffd27a';
-      G.txt(c, lbl, w / 2, sy + sh / 2 + 0.5, col, fit(c, lbl, Math.min(big ? 14 : 10, sh * 0.8), aw - 8, 7), 'center', false);
+      c.font = `700 ${NUM}px ${G.FONT}`;
+      G.txt(c, lbl, w / 2, sy + sh / 2 + 0.5, col, c.measureText(lbl).width <= aw - 6 ? NUM : fit(c, lbl, NUM, aw - 6, 7), 'center', true);
     } else {
       const st = G.tierStats(def, tier);
-      // ATK (left) · ARMOR (middle) · HP (right); HP gets the widest plate
-      const cols = [[G.icons && G.icons.sword, G.fmtNum(st.atk), '#ffb49a', big ? 0.33 : 0.31], [G.icons && G.icons.shield, String(st.armor), '#b4ccff', big ? 0.32 : 0.29], [G.icons && G.icons.heart, G.fmtNum(st.hp), '#ff9aa8', big ? 0.35 : 0.4]];
-      const gap = 2, inner = aw - 4 - gap * 2; let px = ax + 2;
-      for (const [ic, v, col, frac] of cols) {
-        const pw = Math.round(inner * frac); plate(c, px, sy, pw, sh);
-        const fsz = Math.min(big ? 15 : 11, sh * 0.82);
-        if (big && ic) { const is = Math.round(sh * 0.5); c.drawImage(ic, Math.round(px + 3), Math.round(sy + (sh - is) / 2), is, is);
-          G.txt(c, v, px + 4 + is + (pw - is - 5) / 2, sy + sh / 2 + 0.5, col, fit(c, v, fsz, pw - is - 6, 7), 'center', false); }
-        else { c.fillStyle = col; c.fillRect(px + 1, sy + sh - 2, pw - 2, 1); G.txt(c, v, px + pw / 2, sy + sh / 2 - 0.5, '#fff', fit(c, v, fsz, pw - 2, 7), 'center', false); }
-        px += pw + gap;
-      }
+      // ATK (left) · ARMOR (middle) · HP (right): three equal slots, every number the same size, centred in its slot
+      const cols = [[G.icons && G.icons.sword, G.fmtNum(st.atk), '#ffc2a8'], [G.icons && G.icons.shield, String(st.armor), '#c4d8ff'], [G.icons && G.icons.heart, G.fmtNum(st.hp), '#ffb0bc']];
+      const fr = G.STAT_SLOTS(big), inner = aw - 2, cy = sy + sh / 2 + 0.5; let sx0 = ax + 1;
+      cols.forEach(([ic, v, col], i) => {
+        const slot = inner * fr[i];
+        if (big && ic) {
+          const is = Math.round(NUM * 0.85); c.font = `700 ${NUM}px ${G.FONT}`;
+          const tw = Math.max(c.measureText('88').width, c.measureText(v).width), gx = sx0 + (slot - (is + 2 + tw)) / 2;
+          c.drawImage(ic, Math.round(gx), Math.round(cy - is / 2), is, is);
+          G.txt(c, v, gx + is + 2 + tw / 2, cy, col, NUM, 'center', true);
+        } else G.txt(c, v, sx0 + slot / 2, cy, col, NUM, 'center', true);
+        sx0 += slot;
+      });
       // tier pips (gold gems), top-left; mythics never evolve so they show none
       if (def.rarity !== 'mythic') {
         const ps = Math.max(6, Math.round(w * 0.11));
@@ -113,13 +133,13 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
           if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } }
       } else G.txt(c, 'MYTHIC', ax + 3, ay + 6, '#ff9aaa', Math.max(7, w * 0.11), 'left', true);
       // team-size cost, top-right
-      const cr = Math.max(6, Math.round(w * 0.12)), ccx = ax + aw - cr - 1, ccy = ay + cr + 1;
+      const cr = Math.max(6, Math.round(NUM * 0.78)), ccx = ax + aw - cr - 1, ccy = ay + cr + 1;
       c.fillStyle = '#140c10'; c.beginPath(); c.arc(ccx, ccy, cr + 1, 0, 7); c.fill();
       c.fillStyle = '#2f62e0'; c.beginPath(); c.arc(ccx, ccy, cr, 0, 7); c.fill();
       c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc(ccx - cr * 0.25, ccy - cr * 0.3, cr * 0.45, 0, 7); c.fill();
-      G.txt(c, String(def.cost), ccx, ccy + 0.5, '#fff', Math.round(cr * 1.45), 'center', false);
+      G.txt(c, String(def.cost), ccx, ccy + 0.5, '#fff', NUM, 'center', false);
       // swarm count
-      if (st.count > 1) { const cs = Math.max(9, Math.round(w * 0.17)); G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.11)) + 3 + cs / 2 + 1, '#fff', cs, 'left', true); }
+      if (st.count > 1) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.11)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);
     }
     c.restore();
     if (o.sel) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(-2, -2, w + 4, h + 4); }

@@ -133,8 +133,9 @@ G.Run = (() => {
       const st = RN.s.stage, d = st + (col || 0) / 7;
       if (kind === 'tutorial') return [{ card: { id: 'goblin_stabbers', kind: 'unit', tier: 1, n: 2, uid: 'e0' }, x: 430, y: 146 }];
       if (kind === 'tame') { const id = pick(G.TAMEABLE.filter((t) => (st < 1 ? t !== 'cyclops' && t !== 'young_drake' : true))); const tier = st >= 4 ? 3 : st >= 2 ? 2 : 1; return [{ card: { id, kind: 'unit', tier, uid: 'w0' }, x: 470, y: 146, wild: true }]; }
-      const maxRar = Math.min(5, 1 + Math.floor(d * 0.9) + (kind === 'elite' ? 1 : 0));
-      let budget = 1.5 + d * 2.4 + (kind === 'elite' ? 3 : 0);
+      // fortress: only slightly bigger army; its leader is one rarity step higher
+      const maxRar = Math.min(5, 1 + Math.floor(d * 0.9));
+      let budget = 1.5 + d * 2.4 + (kind === 'elite' ? 1 : 0);
       const pool = Object.values(G.UNITS).filter((u) => G.RAR[u.rarity].idx <= Math.min(maxRar, 3) && u.rarity !== 'mythic');
       const races = [pick(['Goblins', 'Orcs', 'Humans', 'Elves', 'Dragonkind']), pick(['Goblins', 'Orcs', 'Beasts', 'Giants'])];
       const army = []; let guard = 0;
@@ -147,11 +148,15 @@ G.Run = (() => {
       // place: melee in front, ranged behind
       const melee = army.filter((a) => !G.UNITS[a.card.id].ranged), ranged = army.filter((a) => G.UNITS[a.card.id].ranged);
       melee.forEach((a, i) => { a.x = 380 + (i % 2) * 24 + rnd() * 10; a.y = 50 + ((i + 0.5) / melee.length) * 190; });
-      ranged.forEach((a, i) => { a.x = 500 + rnd() * 30; a.y = 60 + ((i + 0.5) / ranged.length) * 170; });
+      ranged.forEach((a, i) => { a.x = (kind === 'elite' ? 480 : 500) + rnd() * 30; a.y = 60 + ((i + 0.5) / ranged.length) * 170; });
       // the boss behind the army
       const bossByStage = ['forest_troll', 'cyclops', 'young_drake', 'cyclops', 'elder_dragon', 'elder_dragon', 'elder_dragon', 'ashen_wyrm', 'ashen_wyrm'];
       if (kind === 'boss') army.push({ card: { id: bossByStage[st], kind: 'unit', tier: st >= 6 ? 2 : 1, boss: true, uid: 'boss' }, x: 585, y: 146 });
-      else if (st > 0 || col >= 3 || kind === 'elite') { const bp = pool.filter((u) => G.RAR[u.rarity].idx >= Math.min(2, maxRar - 1) && u.cost >= 2); if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / 2)), boss: true, uid: 'b' }, x: 590, y: 120 + rnd() * 50 }); }
+      else if (st > 0 || col >= 3 || kind === 'elite') {
+        const lr = Math.min(kind === 'elite' ? 4 : 3, maxRar + (kind === 'elite' ? 1 : 0)), lo = Math.min(kind === 'elite' ? 3 : 2, lr - 1);
+        const bp = Object.values(G.UNITS).filter((u) => u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && u.cost >= 2);
+        if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / 2)), boss: true, uid: 'b' }, x: kind === 'elite' ? 548 : 580, y: 120 + rnd() * 50 });
+      }
       return army;
     },
 

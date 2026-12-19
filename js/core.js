@@ -37,7 +37,7 @@ G.input = { x: -99, y: -99, down: false, hits: [], drag: null };
 G.initInput = (cv) => {
   const I = G.input;
   const pos = (e) => { const r = cv.getBoundingClientRect(); I.x = ((e.clientX - r.left) / r.width) * G.W; I.y = ((e.clientY - r.top) / r.height) * G.H; };
-  const find = () => { for (let i = I.hits.length - 1; i >= 0; i--) { const h = I.hits[i]; if (I.x >= h.x && I.x <= h.x + h.w && I.y >= h.y && I.y <= h.y + h.h) return h; } return null; };
+  const find = G.findHit = () => { for (let i = I.hits.length - 1; i >= 0; i--) { const h = I.hits[i]; if (I.x >= h.x && I.x <= h.x + h.w && I.y >= h.y && I.y <= h.y + h.h) return h; } return null; };
   // two-finger pinch: tracked separately; it cancels any press/drag in progress
   const ptrs = new Map(), lp = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * G.W, ((e.clientY - r.top) / r.height) * G.H]; };
   const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; };
@@ -49,10 +49,11 @@ G.initInput = (cv) => {
       if (I.drag && I.drag.cancel) I.drag.cancel(); I.drag = null; I.pressHit = null; I.down = false; I.pinch = pinchState(); return;
     }
     if (ptrs.size > 2) return;
-    pos(e); I.down = true; I.sx = I.x; I.sy = I.y; I.moved = false;
+    pos(e); I.down = true; I.sx = I.x; I.sy = I.y; I.moved = false; I.ptype = e.pointerType || 'mouse'; I.downAt = performance.now(); I.holdShown = false;
     const h = find(); I.pressHit = h; if (h && h.down) h.down(I.x, I.y);
   });
   cv.addEventListener('pointermove', (e) => {
+    if (!I.down && e.pointerType) I.ptype = e.pointerType;
     if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, lp(e));
     if (I.pinch && ptrs.size === 2) { const p = pinchState(); if (G.scene && G.scene.pinch) G.scene.pinch(p.d / I.pinch.d, p.mx, p.my, p.mx - I.pinch.mx, p.my - I.pinch.my); I.pinch = p; return; }
     pos(e); if (I.down && Math.hypot(I.x - I.sx, I.y - I.sy) > 4) I.moved = true; if (I.drag && I.drag.move) I.drag.move(I.x, I.y);
@@ -62,6 +63,7 @@ G.initInput = (cv) => {
     ptrs.delete(e.pointerId);
     if (I.pinch) { if (ptrs.size < 2) I.pinch = null; return; }
     pos(e); if (!I.down) return; I.down = false;
+    if (I.holdShown) { I.holdShown = false; I.pressHit = null; if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } return; } // press-and-hold showed details: no click
     if (I.drag) { const d = I.drag; I.drag = null; if (d.drop) d.drop(I.x, I.y, I.moved); return; }
     // Hit regions are rebuilt every frame, so a tap is "released while still inside what you pressed"
     // (with a little slack for fingers), not "same object as at press time".

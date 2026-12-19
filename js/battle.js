@@ -2,12 +2,12 @@
 // cfg: { biome, seed, allies:[{card,x,y}], enemies:[{card,x,y}], atkMul, tutorial }
 G.Battle = function (cfg) {
   const A = G.Art, R = A.rng(cfg.seed || 1), S = G.Sfx || { play() {} };
-  const T = G.Terrain(cfg.biome || 0, cfg.seed || 1);
+  const T = G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress });
   const B = { T, units: [], proj: [], parts: [], decals: [], items: [], texts: [], bolts: [], rings: [],
     time: 0, over: false, winner: -1, endT: 0, shake: 0, started: false, traits: [[], []] };
   const FX = G.FX(B, R); B.FX = FX;
   T.onSpawn = (k, x, y) => (k === 'smoke' ? FX.smoke(x, y) : FX.splinters(x, y));
-  const X0 = 6, X1 = 634, Y0 = 26, Y1 = 266;
+  const X0 = Math.max(6, (T.campX || 0) + 4), X1 = T.wallX ? T.wallX - 6 : 634, Y0 = 26, Y1 = 266;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const clampU = (u) => { u.x = Math.max(X0, Math.min(X1, u.x)); u.y = Math.max(Y0 + (u.big ? 62 : u.spr.h > 40 ? 30 : 0), Math.min(Y1, u.y)); };
   // foot length (px) + print shape per sprite

@@ -2,7 +2,7 @@
 // Simulation: grid of 4x4 px cells (grass fuel, fire, blood, type).
 // Look: every pixel is composed from baked layers (detailed grass/floor, dirt, water, footprints),
 // so trampling, burning, craters, blood and footprints all repaint per pixel with soft edges.
-G.Terrain = function (biomeIdx, seed) {
+G.Terrain = function (biomeIdx, seed, opts = {}) {
   const B = G.BIOMES[biomeIdx] || G.BIOMES[0], A = G.Art, R = A.rng(seed || 1);
   const W = 640, H = 272, CS = 4, CW = W / CS, CH = H / CS, N = CW * CH, NP = W * H;
   const GRASS = 0, DIRT = 1, BURNT = 2, WATER = 3, CRATER = 4;
@@ -10,6 +10,9 @@ G.Terrain = function (biomeIdx, seed) {
   const [cv, g] = A.canvas(W, H);
   const burning = new Set();
   const T = { W, H, CS, cv, trees: [], decor: [], biome: B, onSpawn: null };
+  const FORT = !!opts.fortress;
+  T.campX = 50;                     // our camp occupies x 0..campX (palisade line)
+  T.wallX = FORT ? 588 : null;      // fortress: front face of the enemy castle wall
   const STYLE = ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'][biomeIdx] || 'lush';
   const SNOWY = STYLE === 'snow' || STYLE === 'ice';
   const hx = A.hex, sh = (c, f) => hx(A.shade(c, f));
@@ -21,6 +24,7 @@ G.Terrain = function (biomeIdx, seed) {
   const BASE = 0, DARK = 1, LIGHT = 2, TUFT_D = 3, TUFT_L = 4, FL_A = 5, FL_B = 6, FL_C = 7, FL_MID = 8, CLOVER = 9, CLOVER_L = 10,
     CRACK = 11, GLOW = 12, HOT = 13, MORTAR = 14, MOSS = 15, SPARK = 16, LEAF = 17;
   const gc = B.grass.map(hx);
+  if (STYLE === 'lush') for (let k = 0; k < 3; k++) gc[k] = [gc[k][0] * 0.86, Math.min(255, gc[k][1] * 1.08), gc[k][2] * 0.66]; // richer, more saturated greens
   const PAL = {
     lush:   { tuftD: '#3e7a26', tuftL: '#8ed05a', fl: ['#f6f2e4', '#f4d23a', '#e0608e'], mid: '#e8a828', clover: '#4a9e36', cloverL: '#7ccc58', crack: '#3a5a24', glow: '#3a5a24', hot: '#3a5a24', mortar: '#3a5a24', moss: '#4a8a30', spark: '#ffffff', leaf: '#9a7a34' },
     snow:   { tuftD: '#7a6a44', tuftL: '#c8b078', fl: ['#f6faff', '#f6faff', '#f6faff'], mid: '#f6faff', clover: '#c8d8e6', cloverL: '#ffffff', crack: '#a8bccf', glow: '#a8bccf', hot: '#ffffff', mortar: '#9ab0c4', moss: '#a8bccf', spark: '#ffffff', leaf: '#8a7a5a' },
@@ -46,7 +50,7 @@ G.Terrain = function (biomeIdx, seed) {
   const shoreCol = WTYPE === 'pond' ? (STYLE === 'lush' ? hx('#4a3a22') : hx('#25272e')) : WTYPE === 'ice' ? hx('#f2f8fc') : hx('#241410');
 
   // ---------- per-pixel baked layers (cached per biome+seed: rebuilding the same field is nearly free) ----------
-  const KEY = biomeIdx + ':' + (seed || 1), CACHE = G._tcache || (G._tcache = new Map()), HIT = CACHE.get(KEY);
+  const KEY = biomeIdx + ':' + (seed || 1) + (FORT ? ':f' : ''), CACHE = G._tcache || (G._tcache = new Map()), HIT = CACHE.get(KEY);
   let wn, gi, gv, di, soil, wm, wi, shore, glowPts, waterPts;
   const pm = new Uint8Array(NP), pd = new Uint8Array(NP); // footprints: flatten amount, heavy imprint (1 inner, 2 rim)
   const clone = (o) => Object.assign({}, o, { img: null });
@@ -80,7 +84,7 @@ G.Terrain = function (biomeIdx, seed) {
   // base texture + low-frequency variation
   for (let p = 0; p < NP; p++) {
     const n = wn[p], l = low[p];
-    gv[p] = Math.round((l - 0.5) * 46 + (n2[p] - 0.5) * 14);
+    gv[p] = Math.round((l - 0.5) * 46 + (n2[p] - 0.5) * 14 + (STYLE === 'lush' || STYLE === 'snow' ? (n1[(p + 40123) % NP] - 0.5) * 50 : (n1[(p + 40123) % NP] - 0.5) * 18)); // sun dapples / shade
     gi[p] = n < 0.09 ? LIGHT : n > 0.86 - (l > 0.6 ? 0.12 : 0) ? DARK : BASE;
     di[p] = n < 0.16 ? 1 : n > 0.985 ? 2 : BASE;
   }
@@ -124,9 +128,14 @@ G.Terrain = function (biomeIdx, seed) {
       for (let b = 0; b < nb; b++) { const bx = x + (R() - 0.5) * 4, h = 2 + ((R() * 2) | 0), lean = R() < 0.5 ? -1 : 1;
         for (let s = 0; s < h; s++) set(bx + (s === h - 1 && R() < 0.5 ? lean : 0), y - s, s === 0 ? TUFT_D : s === h - 1 ? TUFT_L : DARK); }
     }
-    for (let k = 0; k < 45; k++) { const x = R() * W, y = R() * H; for (let j = 0; j < 14; j++) { const a = R() * 6.28, r = R() * 5; set(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7, R() < 0.3 ? CLOVER_L : CLOVER); } }
-    for (let k = 0; k < 85; k++) {
-      const x = R() * W, y = R() * H, col = [FL_A, FL_A, FL_B, FL_C][(R() * 4) | 0], n = 2 + ((R() * 5) | 0);
+    for (let k = 0; k < 260; k++) { // tall grass clumps
+      const x = R() * W, y = R() * H, nb = 3 + ((R() * 4) | 0);
+      for (let b = 0; b < nb; b++) { const bx = x + (R() - 0.5) * 6, h = 4 + ((R() * 3) | 0), lean = (R() - 0.5) * 0.6;
+        for (let s = 0; s < h; s++) set(bx + lean * s, y - s, s === 0 ? TUFT_D : s >= h - 2 ? TUFT_L : s % 2 ? DARK : TUFT_D); }
+    }
+    for (let k = 0; k < 70; k++) { const x = R() * W, y = R() * H; for (let j = 0; j < 14; j++) { const a = R() * 6.28, r = R() * 5; set(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7, R() < 0.3 ? CLOVER_L : CLOVER); } }
+    for (let k = 0; k < 170; k++) {
+      const x = R() * W, y = R() * H, col = [FL_A, FL_A, FL_B, FL_C][(R() * 4) | 0], n = 2 + ((R() * 6) | 0);
       for (let j = 0; j < n; j++) { const fx = x + (R() - 0.5) * 12, fy = y + (R() - 0.5) * 7; set(fx, fy, FL_MID); set(fx - 1, fy, col); set(fx + 1, fy, col); set(fx, fy - 1, col); set(fx, fy + 1, col); }
     }
   } else if (STYLE === 'snow') {
@@ -167,7 +176,11 @@ G.Terrain = function (biomeIdx, seed) {
     }
   };
   const nPatch = STYLE === 'lush' ? 5 : STYLE === 'snow' ? 3 : STYLE === 'ash' ? 3 : 0;
-  for (let k = 0; k < nPatch; k++) patch(20 + R() * 600, 24 + R() * 224, 14 + R() * 26, 8 + R() * 12);
+  for (let k = 0; k < nPatch; k++) patch(90 + R() * (FORT ? 440 : 510), 60 + R() * 150, 14 + R() * 26, 8 + R() * 12);
+  // our camp: trodden ground behind the palisade, and a worn track leading out of its gate
+  for (let y = 0; y < H; y++) for (let x = 0; x < 60; x++) { const p = y * W + x, d = x - 46 + (n2[p] - 0.5) * 12; if (d < 0 || (d < 6 && wn[p] < (6 - d) / 6)) soil[p] = 1; }
+  { let x = 56, y = 148; for (let s = 0; s < 9; s++) { patch(x, y, 5, 3); x += 6; y += (R() - 0.5) * 3; } }
+  if (FORT) for (let y = 0; y < H; y++) for (let x = 560; x < W; x++) { const p = y * W + x, d = 582 - x + (n2[p] - 0.5) * 10; if (d < 0 || (d < 8 && wn[p] < (8 - d) / 8)) soil[p] = 1; }
   if (STYLE === 'lush') for (let k = 0; k < 2; k++) { let x = R() * W, y = 40 + R() * 190, a = (R() - 0.5) * 0.6; for (let s = 0; s < 40; s++) { patch(x, y, 5, 3); x += Math.cos(a) * 6; y += Math.sin(a) * 4; a += (R() - 0.5) * 0.5; } }
 
   // ---------- water bodies: pond / frozen lake / lava pools ----------
@@ -179,7 +192,7 @@ G.Terrain = function (biomeIdx, seed) {
   };
   const pools = STYLE === 'lush' || STYLE === 'snow' ? [[1, 30, 18]] : STYLE === 'cobble' ? [[3, 12, 7]] : STYLE === 'ice' ? [[2, 20, 12]] : STYLE === 'styx' ? [[1, 40, 20]] : [[2, 18, 11]];
   for (const [n, rx, ry] of pools) for (let k = 0; k < n; k++) {
-    const side = R() < 0.5, cx = side ? 30 + R() * 140 : 470 + R() * 140, cy = R() < 0.5 ? 30 + R() * 40 : 200 + R() * 44;
+    const side = R() < 0.5, cx = side ? 100 + R() * 110 : 430 + R() * (FORT ? 90 : 150), cy = R() < 0.5 ? 70 + R() * 30 : 190 + R() * 30;
     pool(cx, cy, rx * (0.8 + R() * 0.4), ry * (0.8 + R() * 0.4));
   }
   // water detail + shoreline
@@ -213,8 +226,11 @@ G.Terrain = function (biomeIdx, seed) {
   }
 
   // ---------- trees, props ----------
-  const place = (x, y) => T.trees.push({ x, y, seed: (R() * 1e6) | 0, hp: 60, burning: 0, burnt: false, fallen: false, img: null });
-  for (let x = -10; x < W + 10; x += 34 + R() * 30) { place(x + R() * 10, 8 + R() * 16); if (R() < 0.85) place(x + R() * 14, H - 2 - R() * 10); }
+  const place = (x, y) => T.trees.push({ x, y, seed: 1 + ((R() * 10) | 0), hp: 60, burning: 0, burnt: false, fallen: false, img: null });
+  // a dense tree line along the top and bottom edges; top trees sit low enough that their crowns are never cropped
+  const TH = { oak: 52, pine: 46, dead: 52, shroom: 40, icicle: 46 }[B.tree] || 50, xMax = FORT ? 566 : W + 8;
+  for (let x = 6; x < xMax; x += 20 + R() * 16) place(x + R() * 6, TH + 2 + R() * 5);
+  for (let x = -4; x < xMax; x += 22 + R() * 18) place(x + R() * 8, H - 1 - R() * 4);
   // leaf litter and shade under the canopy edges (forest)
   if (STYLE === 'lush') for (const t of T.trees) for (let k = 0; k < 40; k++) { const a = R() * 6.28, r = R() * 18, x = (t.x + Math.cos(a) * r) | 0, y = (t.y - 4 + Math.sin(a) * r * 0.6) | 0;
     if (clampP(x, y)) { const p = y * W + x; gv[p] = Math.max(-100, gv[p] - 14); if (R() < 0.25) gi[p] = LEAF; } }
@@ -230,11 +246,16 @@ G.Terrain = function (biomeIdx, seed) {
     throne: [['spikes', 9], ['skull', 6], ['ribs', 4], ['lavarock', 6]],
   }[STYLE];
   const BURNABLE = { bush: 1, fern: 1, log: 1, shrooms: 1, snowshrub: 1 };
+  const UNDER = { lush: ['bush', 'fern', 'bush', 'shrooms'], snow: ['snowshrub', 'snowrock'], ash: ['lavarock', 'stump'], cobble: ['stalagmite', 'crystals', 'rock'], ice: ['icecrystal', 'snowrock'],
+    magma: ['lavarock', 'stalagmite'], hell: ['spikes', 'skull', 'lavarock'], styx: ['spikes', 'skull', 'ribs'], throne: ['spikes', 'skull'] }[STYLE];
+  for (let x = 62; x < (FORT ? 560 : W - 4); x += 14 + R() * 16) for (const y of [TH + 4 + R() * 12, H - 46 - R() * 14]) {
+    if (R() < 0.45 || wm[(y | 0) * W + (x | 0)]) continue; const kind = UNDER[(R() * UNDER.length) | 0];
+    T.decor.push({ x: x + R() * 6, y, kind, seed: 1 + ((R() * 6) | 0), burnable: !!BURNABLE[kind], burnt: false, img: null }); }
   for (const [kind, n] of PROPS) for (let k = 0; k < n; k++) {
     for (let tries = 0; tries < 8; tries++) {
-      const edgeBand = R() < 0.55, x = 8 + R() * (W - 16), y = edgeBand ? (R() < 0.5 ? 30 + R() * 34 : 206 + R() * 46) : 64 + R() * 142;
+      const edgeBand = R() < 0.55, x = 66 + R() * ((FORT ? 562 : W - 8) - 66), y = edgeBand ? (R() < 0.5 ? 60 + R() * 16 : 200 + R() * 18) : 76 + R() * 120;
       if (wm[(y | 0) * W + (x | 0)]) continue;
-      T.decor.push({ x, y, kind, seed: (R() * 1e6) | 0, burnable: !!BURNABLE[kind], burnt: false, img: null }); break;
+      T.decor.push({ x, y, kind, seed: 1 + ((R() * 6) | 0), burnable: !!BURNABLE[kind], burnt: false, img: null }); break;
     }
   }
 
@@ -416,7 +437,187 @@ G.Terrain = function (biomeIdx, seed) {
   const treeImg = (t) => t.img || (t.img = cached(`t${B.tree}:${t.seed}:${t.burnt ? 1 : 0}`, () => A.tree(B.tree, t.seed, t.burnt)));
   const logImg = (t) => t.logImg || (t.logImg = cached(`l${STYLE}:${t.seed}:${t.burnt ? 1 : 0}`, () => prop('log', t.seed, t.burnt)));
   const propImg = (o) => o.img || (o.img = cached(`p${STYLE}:${o.kind}:${o.seed}:${o.burnt ? 1 : 0}`, () => prop(o.kind, o.seed, o.burnt)));
-  // draw ground + animated layers (glowing cracks, water shimmer, flames)
+  // ---------- depth framing: far silhouettes behind the tree line, shading in front of it ----------
+  const FR = { lush: ['#123012', '#1c4418', 'rgba(8,24,8,'], snow: ['#2a3c4e', '#3e5468', 'rgba(16,26,40,'], ash: ['#161010', '#2a1e1a', 'rgba(20,8,4,'],
+    cobble: ['#16181e', '#2c3038', 'rgba(6,6,10,'], ice: ['#2a4258', '#4a6e8c', 'rgba(8,18,30,'], magma: ['#0e0808', '#24181a', 'rgba(14,4,2,'],
+    hell: ['#120404', '#2a0c08', 'rgba(16,2,0,'], styx: ['#0e0812', '#22162a', 'rgba(8,4,12,'], throne: ['#0c0202', '#260806', 'rgba(14,0,0,'] }[STYLE];
+  const CAVE = STYLE === 'cobble' || STYLE === 'ice' || STYLE === 'magma';
+  const RIM = { ash: '#c0461a', magma: '#ff6a1a', hell: '#ff5a1a', throne: '#ff4a10', styx: '#3ac478', ice: '#bfe8ff', cobble: '#4a5060' }[STYLE];
+  const backCv = cached(`fb${STYLE}:${seed}`, () => {
+    const [c, gg] = A.canvas(W, H), Rr = A.rng((seed || 1) + 17), P = A.pen(gg);
+    if (STYLE === 'lush') { for (let x = -10; x < W + 10; x += 9 + Rr() * 8) P.e(x, 6 + Rr() * 14, 13 + Rr() * 9, 10 + Rr() * 6, Rr() < 0.5 ? FR[0] : FR[1]);
+      for (let x = -10; x < W + 10; x += 14) P.e(x + Rr() * 6, 2 + Rr() * 8, 6, 4, '#2a5a20'); }
+    else if (STYLE === 'snow') for (let x = -6; x < W + 6; x += 10 + Rr() * 8) { const h = 26 + Rr() * 16, y0 = 4 + Rr() * 8; for (let k = 0; k < 3; k++) { const w = 4 + k * 3; P.p([[x, y0 + k * 7 - 6], [x + w, y0 + k * 7 + 6], [x - w, y0 + k * 7 + 6]], k % 2 ? FR[0] : FR[1]); P.e(x, y0 + k * 7 - 3, w * 0.5, 1.2, '#cfdde8'); } P.r(x - 1, y0 + 20, 2, h - 20, FR[0]); }
+    else { // jagged rock ridge / cave ceiling with stalactites, and a matching ledge at the bottom
+      const ridge = (top) => { const pts = top ? [[0, 0]] : [[0, H]]; for (let x = 0; x <= W; x += 6 + Rr() * 10) pts.push([x, top ? 8 + Rr() * 18 : H - 4 - Rr() * 9]); pts.push([W, top ? 0 : H]); P.p(pts, FR[0]);
+        if (RIM) { gg.strokeStyle = RIM; gg.globalAlpha = CAVE && STYLE !== 'magma' ? 0.35 : 0.6; gg.lineWidth = 1; gg.beginPath(); pts.slice(1, -1).forEach(([x, y], i) => (i ? gg.lineTo(x, y + (top ? 0.5 : -0.5)) : gg.moveTo(x, y))); gg.stroke(); gg.globalAlpha = 1; } };
+      ridge(true); if (CAVE || STYLE === 'hell' || STYLE === 'throne' || STYLE === 'styx') ridge(false);
+      if (CAVE) for (let x = 4; x < W; x += 12 + Rr() * 16) { const l = 8 + Rr() * 22, y0 = 12 + Rr() * 8; P.p([[x - 3, y0], [x + 3, y0], [x, y0 + l]], FR[1]); P.p([[x - 1, y0], [x + 1, y0], [x, y0 + l * 0.7]], STYLE === 'ice' ? '#a8d8f0' : FR[1]); }
+      else for (let x = 8; x < W; x += 18 + Rr() * 20) { const l = 6 + Rr() * 14; P.p([[x - 4, 18], [x + 4, 18], [x + (Rr() - 0.5) * 4, 18 + l]], FR[1]); }
+    }
+    return c;
+  });
+  const shadeCv = cached(`fs${STYLE}`, () => {
+    const [c, gg] = A.canvas(W, H);
+    let gr = gg.createLinearGradient(0, 0, 0, 62); gr.addColorStop(0, FR[2] + (CAVE ? 0.7 : 0.55) + ')'); gr.addColorStop(1, FR[2] + '0)'); gg.fillStyle = gr; gg.fillRect(0, 0, W, 62);
+    gr = gg.createLinearGradient(0, H - 46, 0, H); gr.addColorStop(0, FR[2] + '0)'); gr.addColorStop(1, FR[2] + (CAVE ? 0.6 : 0.42) + ')'); gg.fillStyle = gr; gg.fillRect(0, H - 46, W, 46);
+    return c;
+  });
+
+  // ---------- our war camp (left edge) ----------
+  const CST = {
+    lush:   { tent: '#d6c090', tentD: '#a48c60', flap: '#3a2a1a', trim: '#8a3a26', stake: '#7a5232', tip: '#dcbc8c', wood: '#8a6238' },
+    snow:   { tent: '#8a6a48', tentD: '#6a4e34', flap: '#2a1e14', trim: '#e8e0d0', stake: '#8a9aac', tip: '#eef8ff', wood: '#6a5444', snow: 1 },
+    ash:    { tent: '#5e4232', tentD: '#3e2a1e', flap: '#1a100a', trim: '#b8462a', stake: '#2e221c', tip: '#ff8a3a', wood: '#3e2e24', char: 1 },
+    cobble: { tent: '#6e5e80', tentD: '#4c405c', flap: '#1a1420', trim: '#d8c070', stake: '#5e626e', tip: '#b8bcc8', wood: '#5a4a3a', torch: 1, lamp: 1 },
+    ice:    { tent: '#7c9cb4', tentD: '#5a7a92', flap: '#1e2a36', trim: '#eaf8ff', stake: '#a8d8f0', tip: '#ffffff', wood: '#5a6a7a', snow: 1, torch: 1 },
+    magma:  { tent: '#4e2c24', tentD: '#321a16', flap: '#140a08', trim: '#ff8a2a', stake: '#1c1620', tip: '#8a7aa8', wood: '#2e2224', torch: 1 },
+    hell:   { tent: '#6e1c16', tentD: '#46100c', flap: '#140404', trim: '#e8dcc0', stake: '#e4d8bc', tip: '#fffaf0', wood: '#3a2a22', bone: 1, skull: 1, torch: 1 },
+    styx:   { tent: '#2e2034', tentD: '#1c1222', flap: '#0a060c', trim: '#6af0a0', stake: '#d8ccb4', tip: '#f4ecdc', wood: '#2e2430', bone: 1, skull: 1, torch: 1 },
+    throne: { tent: '#24141a', tentD: '#140a0e', flap: '#000000', trim: '#ff4a10', stake: '#e4d8bc', tip: '#fffaf0', wood: '#2a1a16', bone: 1, skull: 1, torch: 1 },
+  }[STYLE];
+  const FLAMES = STYLE === 'styx' ? ['#3ac478', '#8affc0', '#e0fff0'] : ['#ff5a14', '#ffb02a', '#fff0a0'];
+  function campSpr(kind, sd) {
+    const S = CST, Rr = A.rng(sd), fin = (c, o) => A.finish(c, Object.assign({ seed: sd, grad: 0.08 }, o));
+    if (kind === 'tent') { const [c, gg] = A.canvas(34, 26), P = A.pen(gg);
+      P.p([[19, 6], [12, 2], [3, 19], [10, 25]], S.tentD);
+      P.p([[19, 6], [10, 25], [30, 25]], S.tent); P.p([[19, 6], [25, 25], [30, 25]], A.shade(S.tent, -0.14));
+      P.p([[19, 12], [15, 25], [23, 25]], S.flap); P.p([[19, 12], [23, 25], [26, 25]], A.shade(S.tent, 0.2));
+      P.r(10, 23, 20, 2, S.trim); P.l(3, 19, 10, 25, 1.2, S.trim);
+      if (S.bone) { P.l(17, 7, 22, 0, 1.4, S.stake); P.l(21, 7, 16, 0, 1.4, S.stake); } else { P.l(19, 6, 19, 1, 1.2, '#5a3a22'); P.l(12, 2, 12, 0, 1, '#5a3a22'); }
+      if (S.snow) { P.l(12, 2, 19, 6, 2.6, '#f4faff'); P.e(16, 5, 3.5, 1.6, '#f4faff'); P.e(7, 13, 2.6, 1.2, '#f4faff'); P.e(24, 16, 2, 1, '#f4faff'); }
+      return fin(c, { noise: 0.09 }); }
+    if (kind === 'stake') { const h = 11 + ((Rr() * 6) | 0), [c, gg] = A.canvas(7, h + 6), P = A.pen(gg);
+      P.r(2, 4, 3, h, S.stake); P.r(2, 4, 1, h, A.shade(S.stake, 0.22)); P.p([[3.5, 0], [1.2, 4.6], [5.8, 4.6]], S.tip);
+      if (S.bone) P.e(3.5, h + 3.5, 2.6, 1.6, S.stake); else P.r(2, 7 + Rr() * 4, 3, 1, S.char ? '#1a100c' : '#a08050');
+      if (S.char) P.px(3.5, 2, '#ff6a1a'); if (S.snow) P.r(2, 4, 3, 1, '#f4faff');
+      return fin(c, { noise: 0.1 }); }
+    if (kind === 'chev') { const [c, gg] = A.canvas(20, 18), P = A.pen(gg);
+      P.l(4, 2, 4, 16, 2.6, S.stake);
+      for (const [y, dy] of [[4, -3], [9, 0], [14, 3]]) { P.l(4, y, 16, y + dy, 1.8, S.stake); P.p([[16, y + dy - 1.3], [19.5, y + dy], [16, y + dy + 1.3]], S.tip); }
+      if (S.snow) P.r(3, 2, 3, 2, '#f4faff');
+      return fin(c, { noise: 0.08 }); }
+    if (kind === 'crates') { const [c, gg] = A.canvas(20, 17), P = A.pen(gg), w = S.wood;
+      for (const [x, y, ww, hh, f] of [[1, 8, 10, 8, 0], [10, 9, 9, 7, -0.1], [4, 1, 10, 8, 0.1]]) { P.r(x, y, ww, hh, A.shade(w, f)); P.r(x, y, ww, 1, A.shade(w, 0.28)); P.l(x, y, x + ww, y + hh, 1, A.shade(w, -0.35)); }
+      if (S.snow) P.r(4, 1, 10, 2, '#f4faff');
+      return fin(c, { noise: 0.1 }); }
+    if (kind === 'barrel') { const [c, gg] = A.canvas(11, 13), P = A.pen(gg), w = S.wood;
+      P.r(1.5, 3, 8, 9, w); P.e(5.5, 3, 4, 1.8, A.shade(w, 0.25)); P.r(1.5, 5, 8, 1, '#3a3a40'); P.r(1.5, 9, 8, 1, '#3a3a40');
+      return fin(c, { noise: 0.08 }); }
+    if (kind === 'rack') { const [c, gg] = A.canvas(18, 20), P = A.pen(gg), w = S.bone ? S.stake : '#6b4a2e';
+      P.l(2, 7, 2, 19, 1.6, w); P.l(15, 7, 15, 19, 1.6, w); P.l(1, 9, 16, 9, 1.4, w);
+      for (let k = 0; k < 3; k++) { const x = 4 + k * 4; P.l(x, 19, x + 2, 3, 1, '#7a5634'); P.p([[x + 1.1, 4], [x + 2, 0], [x + 2.9, 4]], '#d0d4dc'); }
+      P.e(9, 17, 3.2, 2.6, '#3d6bff'); P.e(9, 17, 1.2, 1, '#ffd23a');
+      return fin(c, { noise: 0.06 }); }
+    if (kind === 'firering') { const [c, gg] = A.canvas(22, 12), P = A.pen(gg);
+      P.e(11, 7, 8, 3.8, '#241a14'); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; P.e(11 + Math.cos(a) * 8.5, 7 + Math.sin(a) * 4, 1.9, 1.4, S.bone ? '#e0d4b8' : '#7a7a82'); }
+      P.l(5, 8, 17, 5, 2, '#5a3a22'); P.l(5, 5, 17, 8, 2, '#4a2e1a');
+      return fin(c, { noise: 0.08 }); }
+    if (kind === 'totem') { const [c, gg] = A.canvas(14, 30), P = A.pen(gg);
+      P.r(6, 9, 2, 21, S.wood); P.e(7, 7, 4.2, 3.8, '#e8dcc0'); P.r(5, 9, 4, 2.5, '#e8dcc0'); P.r(5, 6, 1.6, 1.6, '#1a0808'); P.r(8, 6, 1.6, 1.6, '#1a0808');
+      P.l(3, 5, 0, 0, 1.4, '#e8dcc0'); P.l(11, 5, 14, 0, 1.4, '#e8dcc0');
+      return fin(c, { noise: 0.05 }); }
+    if (kind === 'lamp') { const [c, gg] = A.canvas(10, 12), P = A.pen(gg); P.r(4, 5, 2, 7, '#c8c0b0'); P.e(5, 5, 4.5, 3, '#5ab0f0'); P.px(3, 4, '#d8f4ff'); P.px(7, 5, '#d8f4ff'); return fin(c, { noise: 0 }); }
+    return null;
+  }
+  const cimg = (k, sd) => cached(`c${STYLE}:${k}:${sd}`, () => campSpr(k, sd));
+  const camp = [];
+  { const Rc = A.rng((seed || 1) + 5), cx = T.campX;
+    for (let y = 58; y <= 228; y += 5) { if (y > 132 && y < 164) continue; camp.push({ k: 'stake', x: cx - 3 + (Rc() - 0.5) * 2, y, sd: (Rc() * 8) | 0 }); }
+    for (const y of [74, 106, 186, 218]) camp.push({ k: 'chev', x: cx + 4, y, sd: 1 });
+    camp.push({ k: 'tent', x: 20, y: 104, sd: 1 }, { k: 'tent', x: 22, y: 214, sd: 2 }, { k: 'fire', x: 23, y: 158 }, { k: 'crates', x: 38, y: 126, sd: 1 },
+      { k: 'barrel', x: 7, y: 130, sd: 1 }, { k: 'rack', x: 37, y: 192, sd: 1 }, { k: 'banner', x: 43, y: 86 });
+    if (CST.torch) camp.push({ k: 'torch', x: cx - 1, y: 132 }, { k: 'torch', x: cx - 1, y: 166 });
+    if (CST.lamp) camp.push({ k: 'lamp', x: 8, y: 182, sd: 1 }, { k: 'lamp', x: 36, y: 72, sd: 2 });
+    if (CST.skull) camp.push({ k: 'totem', x: 8, y: 184, sd: 1 });
+  }
+  const flame = (ctx, x, y, s, time, ph) => {
+    for (let k = 0; k < 5; k++) { const h = (3 + Math.sin(time * 13 + k * 1.9 + ph) * 1.6 + (k === 2 ? 3 : 0)) * s, fx = x + (k - 2) * 1.6 * s;
+      ctx.fillStyle = FLAMES[0]; ctx.fillRect(fx | 0, (y - h) | 0, Math.ceil(1.6 * s), Math.ceil(h));
+      ctx.fillStyle = FLAMES[1]; ctx.fillRect(fx | 0, (y - h * 0.6) | 0, Math.ceil(1.6 * s), Math.ceil(h * 0.6)); }
+    ctx.fillStyle = FLAMES[2]; ctx.fillRect((x - 1) | 0, (y - 2.5 * s) | 0, 2, Math.ceil(2 * s));
+  };
+  const glow = (ctx, x, y, r, a, col = '255,150,60') => { const gr = ctx.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`);
+    const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.globalCompositeOperation = op; };
+  function drawCamp(ctx, pc, time) {
+    if (pc.k === 'fire') {
+      const im = cimg('firering', 1); ctx.drawImage(im, (pc.x - im.width / 2) | 0, (pc.y - im.height) | 0);
+      glow(ctx, pc.x, pc.y - 6, 34 + Math.sin(time * 9) * 2, 0.32, STYLE === 'styx' ? '80,240,150' : '255,150,60');
+      flame(ctx, pc.x, pc.y - 5, 1.4, time, 0);
+      for (let k = 0; k < 5; k++) { const ph = (time * 0.35 + k / 5) % 1; ctx.globalAlpha = (1 - ph) * 0.35; ctx.fillStyle = '#4a4444';
+        const s = 2 + ph * 5; ctx.fillRect((pc.x + Math.sin(ph * 6 + k) * 3 + ph * 6 - s / 2) | 0, (pc.y - 12 - ph * 40) | 0, s | 0, s | 0); }
+      ctx.globalAlpha = 1; return;
+    }
+    if (pc.k === 'banner') {
+      ctx.fillStyle = '#4a3220'; ctx.fillRect(pc.x, pc.y - 34, 2, 34); ctx.fillStyle = '#ffd23a'; ctx.fillRect(pc.x - 1, pc.y - 36, 4, 2);
+      for (let i = 0; i < 14; i++) { const wv = Math.sin(time * 4 - i * 0.5) * 1.5 * (i / 14), x = pc.x + 2 + i;
+        ctx.fillStyle = i < 2 ? '#2a4ab0' : '#3d6bff'; ctx.fillRect(x, (pc.y - 33 + wv) | 0, 1, 10 - (i > 10 ? (i - 10) * 2 : 0));
+        if (i > 4 && i < 9) { ctx.fillStyle = '#ffd23a'; ctx.fillRect(x, (pc.y - 30 + wv) | 0, 1, 3); } }
+      return;
+    }
+    if (pc.k === 'torch') {
+      ctx.fillStyle = CST.bone ? CST.stake : '#4a3220'; ctx.fillRect(pc.x, pc.y - 14, 2, 14); ctx.fillStyle = '#2a1a10'; ctx.fillRect(pc.x - 1, pc.y - 16, 4, 3);
+      glow(ctx, pc.x + 1, pc.y - 18, 18, 0.28, STYLE === 'styx' ? '80,240,150' : '255,150,60'); flame(ctx, pc.x + 1, pc.y - 15, 0.7, time, pc.y); return;
+    }
+    const im = cimg(pc.k, pc.sd || 1); if (!im) return;
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(pc.x + 2, pc.y - 1, im.width * 0.4, 2.2, 0, 0, 7); ctx.fill();
+    ctx.drawImage(im, (pc.x - im.width / 2) | 0, (pc.y - im.height) | 0);
+    if (pc.k === 'lamp') glow(ctx, pc.x, pc.y - 7, 16, 0.22 + Math.sin(time * 2 + pc.x) * 0.06, '90,170,255');
+  }
+
+  // ---------- enemy castle wall (fortress battles) ----------
+  const CAS = {
+    lush:   { stone: '#8a8a92', dark: '#56565f', light: '#b4b4bc', roof: '#7a2a24', banner: '#b02a2a', gate: '#6a4626', moss: 1 },
+    snow:   { stone: '#9aaab8', dark: '#66788a', light: '#d8e6f0', roof: '#3a4e6a', banner: '#2a4a8a', gate: '#5a4a3a', snow: 1 },
+    ash:    { stone: '#3e3634', dark: '#221c1a', light: '#5e5450', roof: '#2a1a14', banner: '#c04018', gate: '#2a1a10', lava: 1 },
+    cobble: { stone: '#5e626e', dark: '#3a3e48', light: '#8a8e9a', roof: '#3a3446', banner: '#6a4ab0', gate: '#3a2e22', torch: 1, moss: 1 },
+    ice:    { stone: '#8fb8d4', dark: '#5a82a0', light: '#d8f2ff', roof: '#4a7aa4', banner: '#3a6ab0', gate: '#4a6a86', crystal: 1, snow: 1 },
+    magma:  { stone: '#2e262c', dark: '#16121a', light: '#4e4252', roof: '#1a1218', banner: '#ff5a14', gate: '#1a1010', lava: 1 },
+    hell:   { stone: '#6a2418', dark: '#3c120a', light: '#904030', roof: '#2a0a06', banner: '#1a0a0a', gate: '#2a0c06', spikes: 1, skulls: 1, lava: 1 },
+    styx:   { stone: '#3e3046', dark: '#22182a', light: '#5e4a66', roof: '#1a1020', banner: '#2a8a5a', gate: '#1a1018', spikes: 1, skulls: 1 },
+    throne: { stone: '#4e1612', dark: '#2a0806', light: '#742a20', roof: '#140404', banner: '#ff4a10', gate: '#1a0604', spikes: 1, skulls: 1, lava: 1 },
+  }[STYLE];
+  const X0 = 566, TOW = [[44, 17], [228, 17], [112, 11], [162, 11]];
+  const castleImg = FORT ? cached(`k${STYLE}`, () => {
+    const K = CAS, [c, gg] = A.canvas(W - X0, H), P = A.pen(gg), R2 = A.rng(77 + biomeIdx), X = (x) => x - X0;
+    P.r(X(612), 0, 28, H, A.shade(K.dark, -0.4));
+    for (let y = 4; y < H; y += 24 + R2() * 12) { P.r(X(616), y, 22, 13, K.roof); P.r(X(616), y, 22, 3, A.shade(K.roof, 0.25)); P.r(X(620), y + 8, 4, 5, '#120a08'); }
+    P.r(X(588), 0, 10, H, K.stone);
+    for (let y = 0; y < H; y += 4) { P.r(X(588), y, 10, 1, K.dark); P.r(X(588) + ((y / 4) % 2 ? 2 : 6), y, 1, 4, K.dark); }
+    P.r(X(598), 0, 14, H, K.light); for (let y = 0; y < H; y += 6) P.r(X(598), y, 14, 1, A.shade(K.light, -0.18));
+    P.r(X(609), 0, 3, H, K.stone);
+    for (let y = 0; y < H; y += 8) { P.r(X(594), y, 5, 5, K.light); P.r(X(594), y + 5, 5, 3, K.dark); }
+    const tower = (cy, r) => { P.e(X(600) - 4, cy + 4, r, r, K.dark); P.e(X(600), cy, r, r, K.stone);
+      for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; P.r(X(600) + Math.cos(a) * (r - 2) - 1.5, cy + Math.sin(a) * (r - 2) - 1.5, 3, 3, k % 2 ? K.light : K.dark); }
+      P.e(X(600), cy, r - 4, r - 4, K.roof); P.p([[X(600), cy], [X(600) + r - 4, cy], [X(600), cy + r - 4]], A.shade(K.roof, -0.28)); P.p([[X(600), cy], [X(600) - r + 4, cy], [X(600), cy - r + 4]], A.shade(K.roof, 0.18));
+      P.e(X(600), cy, 1.6, 1.6, A.shade(K.roof, 0.5)); if (K.snow) P.e(X(600) - 2, cy - 3, r * 0.5, r * 0.3, '#f4faff'); };
+    for (const [cy, r] of TOW) tower(cy, r);
+    P.r(X(589), 122, 22, 32, K.stone); P.r(X(592), 124, 18, 28, K.roof); P.r(X(592), 124, 18, 3, A.shade(K.roof, 0.25));
+    P.r(X(582), 126, 8, 24, '#0c0806'); P.e(X(586), 126, 4, 4, '#0c0806');
+    for (let x = X(582); x < X(590); x += 2) P.r(x, 128, 1, 22, K.gate);
+    for (let y = 130; y < 150; y += 4) P.r(X(582), y, 8, 1, '#3a3a40');
+    P.r(X(567), 128, 16, 22, '#6a4a2e'); for (let x = X(567); x < X(583); x += 3) P.r(x, 128, 1, 22, '#4a321e');
+    for (const by of [66, 194]) { P.r(X(588), by, 7, 16, K.banner); P.p([[X(588), by + 16], [X(595), by + 16], [X(591.5), by + 21]], K.banner); P.r(X(590), by + 5, 3, 3, K.skulls ? '#e8dcc0' : '#ffd23a'); }
+    if (K.moss) for (let k = 0; k < 70; k++) P.px(X(588) + R2() * 10, R2() * H, R2() < 0.5 ? '#4a8a30' : '#3a6a26');
+    if (K.snow) { for (let y = 0; y < H; y += 8) P.r(X(594), y, 5, 2, '#f4faff'); P.r(X(598), 0, 2, H, '#eef6fc'); }
+    if (K.lava) for (let k = 0; k < 40; k++) P.px(X(588) + R2() * 10, R2() * H, R2() < 0.5 ? '#ff6a1a' : '#ffb040');
+    if (K.crystal) for (const [cy] of TOW) { P.p([[X(600), cy - 15], [X(602.5), cy - 4], [X(597.5), cy - 4]], '#d4f4ff'); P.p([[X(605), cy - 10], [X(606.5), cy - 3], [X(603.5), cy - 3]], '#a8dcf4'); }
+    if (K.spikes) for (let y = 4; y < H; y += 9) { if (y > 118 && y < 158) continue; P.p([[X(588), y], [X(579), y + 2], [X(588), y + 4]], '#1a1416'); }
+    if (K.skulls) for (let y = 12; y < H; y += 32) { P.e(X(596.5), y, 2.2, 2, '#e8dcc0'); P.px(X(596), y, '#1a0808'); }
+    return A.finish(c, { seed: 91, noise: 0.1, grad: 0 });
+  }) : null;
+  function drawCastle(ctx, time) {
+    const gr = ctx.createLinearGradient(552, 0, 588, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.32)'); ctx.fillStyle = gr; ctx.fillRect(552, 0, 36, H);
+    ctx.drawImage(castleImg, X0, 0);
+    for (const [cy, r] of TOW) { // pennants on the tower roofs
+      ctx.fillStyle = '#2a1a10'; ctx.fillRect(599, cy - 12, 1, 12);
+      for (let i = 0; i < 7; i++) { ctx.fillStyle = CAS.banner; ctx.fillRect(600 + i, (cy - 12 + Math.sin(time * 5 - i * 0.7 + cy) * 1.2) | 0, 1, 4 - (i >> 1)); }
+    }
+    if (CAS.torch || CAS.lava) { glow(ctx, 586, 124, 16, 0.3); glow(ctx, 586, 152, 16, 0.3); flame(ctx, 586, 124, 0.6, time, 1); flame(ctx, 586, 152, 0.6, time, 2); }
+    if (CAS.lava) { ctx.globalAlpha = 0.18 + Math.sin(time * 2) * 0.08; ctx.fillStyle = '#ff5a1a'; ctx.fillRect(586, 0, 2, H); ctx.globalAlpha = 1; }
+  }
+
+  // ---------- ground pass ----------
   T.drawGround = (ctx, time) => {
     if (dirty) { g.putImageData(img, 0, 0); dirty = false; }
     ctx.drawImage(cv, 0, 0);
@@ -438,14 +639,23 @@ G.Terrain = function (biomeIdx, seed) {
       }
       ctx.globalAlpha = 1;
     }
-    // soft shadows give props and trees some depth (light from top-left)
-    ctx.fillStyle = 'rgba(0,0,0,0.2)';
-    for (const t of T.trees) if (!t.fallen) { ctx.beginPath(); ctx.ellipse(t.x + 5, t.y - 1, t.burnt ? 7 : 15, t.burnt ? 2.5 : 5, 0, 0, 7); ctx.fill(); }
+    ctx.drawImage(backCv, 0, 0); // far silhouettes behind the tree line
     for (const o of T.decor) {
       propImg(o);
       const w = o.img.width; ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(o.x + 2, o.y - 0.5, w * 0.42, 2, 0, 0, 7); ctx.fill();
       ctx.drawImage(o.img, (o.x - w / 2) | 0, (o.y - o.img.height) | 0);
     }
+    // edge tree lines (drawn under units so nothing gets hidden), with soft drop shadows
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (const t of T.trees) if (!t.fallen) { ctx.beginPath(); ctx.ellipse(t.x + 6, t.y - 1, t.burnt ? 7 : 16, t.burnt ? 2.5 : 5, 0, 0, 7); ctx.fill(); }
+    for (const t of T.trees) {
+      if (t.fallen) { const im = logImg(t); ctx.drawImage(im, (t.x - im.width / 2) | 0, (t.y - im.height + 2) | 0); continue; }
+      const im = treeImg(t); ctx.drawImage(im, (t.x - im.width / 2) | 0, (t.y - im.height) | 0);
+      if (t.burning) for (let k = 0; k < 6; k++) { const fx = t.x - 12 + ((k * 37 + time * 40) % 24), fy = t.y - 20 - ((k * 13 + time * 30) % 26);
+        ctx.fillStyle = k % 2 ? '#ff6a1a' : '#ffc040'; ctx.fillRect(fx | 0, fy | 0, 3, 4); }
+    }
+    ctx.drawImage(shadeCv, 0, 0); // depth: darker toward the top and bottom edges
+    if (FORT) drawCastle(ctx, time);
     for (const i of burning) {
       const x = (i % CW) * CS, y = ((i / CW) | 0) * CS, f = Math.min(1, fire[i]), k = (time * 12 + i * 7.3) % 3 | 0;
       ctx.fillStyle = '#ff5a14'; ctx.fillRect(x, y + 1 - k, CS, 3 + k * f);
@@ -453,14 +663,60 @@ G.Terrain = function (biomeIdx, seed) {
       if ((i + k) % 3 === 0) { ctx.fillStyle = '#fff0a0'; ctx.fillRect(x + 1, y - k, 1, 1); }
     }
   };
-  // trees are y-sorted with units, so return drawables
-  T.drawables = (time) => T.trees.map((t) => ({
-    y: t.y, draw: (ctx) => {
-      if (t.fallen) { const im = logImg(t); ctx.drawImage(im, (t.x - im.width / 2) | 0, (t.y - im.height + 2) | 0); return; }
-      const im = treeImg(t); ctx.drawImage(im, (t.x - im.width / 2) | 0, (t.y - im.height) | 0);
-      if (t.burning) for (let k = 0; k < 6; k++) { const fx = t.x - 12 + ((k * 37 + time * 40) % 24), fy = t.y - 20 - ((k * 13 + time * 30) % 26);
-        ctx.fillStyle = k % 2 ? '#ff6a1a' : '#ffc040'; ctx.fillRect(fx | 0, fy | 0, 3, 4); }
-    },
-  }));
+  // camp pieces are y-sorted together with the units
+  T.drawables = (time) => camp.map((pc) => ({ y: pc.y, draw: (ctx) => drawCamp(ctx, pc, time) }));
+
+  // ---------- ambience over everything: light shafts, mist, particles, foreground, vignette ----------
+  const AR = A.rng((seed || 1) + 99), NPART = 64, px_ = new Float32Array(NPART), py_ = new Float32Array(NPART), ps_ = new Float32Array(NPART);
+  for (let i = 0; i < NPART; i++) { px_[i] = AR(); py_[i] = AR(); ps_[i] = AR(); }
+  const vigCv = cached(`v${STYLE}`, () => { const [c, gg] = A.canvas(W, H), gr = gg.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 380);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${CAVE ? 0.55 : STYLE === 'lush' ? 0.3 : 0.42})`); gg.fillStyle = gr; gg.fillRect(0, 0, W, H); return c; });
+  const fgCv = cached(`g${STYLE}:${seed}`, () => { const [c, gg] = A.canvas(W, 16), P = A.pen(gg), Rr = A.rng((seed || 1) + 3);
+    if (STYLE === 'lush') for (let x = 0; x < W; x += 2) { const h = 3 + Rr() * 10; P.l(x, 16, x + (Rr() - 0.5) * 4, 16 - h, 1.4, Rr() < 0.5 ? '#163e12' : '#1e5018'); if (Rr() < 0.1) P.e(x, 16 - h, 1.2, 1, '#2e6a22'); }
+    else if (SNOWY) { for (let x = -8; x < W + 8; x += 10 + Rr() * 10) P.e(x, 16, 12 + Rr() * 8, 5 + Rr() * 4, '#dfeaf2'); for (let x = 0; x < W; x += 3) if (Rr() < 0.3) P.px(x, 12 + Rr() * 3, '#ffffff'); }
+    else for (let x = -6; x < W + 6; x += 8 + Rr() * 12) P.e(x, 17, 6 + Rr() * 7, 3 + Rr() * 5, FR[0]);
+    return c; });
+  T.drawAmbient = (ctx, time) => {
+    if (STYLE === 'lush') { // god rays through the canopy
+      for (let k = 0; k < 3; k++) { const x0 = 110 + k * 200 + Math.sin(time * 0.15 + k * 2) * 14, w = 22 + k * 6;
+        ctx.globalAlpha = 0.05 + 0.02 * Math.sin(time * 0.6 + k); ctx.fillStyle = '#fff2b0';
+        ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0 + w, 0); ctx.lineTo(x0 + w + 70, H); ctx.lineTo(x0 + 70, H); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+    if (STYLE === 'styx' || STYLE === 'cobble' || SNOWY) { // drifting mist banks
+      ctx.fillStyle = STYLE === 'styx' ? '#9affc8' : '#e8f0f8';
+      for (let k = 0; k < 3; k++) { ctx.globalAlpha = STYLE === 'styx' ? 0.06 : 0.045; const x = ((time * (6 + k * 3) + k * 260) % (W + 300)) - 150;
+        ctx.beginPath(); ctx.ellipse(x, 70 + k * 70, 150, 18, 0, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+    const n = STYLE === 'lush' ? 34 : SNOWY ? 64 : STYLE === 'cobble' ? 26 : 56;
+    for (let i = 0; i < n; i++) {
+      const rx = px_[i], ry = py_[i], rs = ps_[i];
+      if (STYLE === 'lush') {
+        if (i < 16) { // falling leaves
+          const x = ((rx * W + time * 10 * (0.5 + rs) + Math.sin(time * 1.4 + i) * 8) % W + W) % W, y = (ry * H + time * 13 * (0.6 + rs)) % H, flip = Math.sin(time * 3 + i) > 0;
+          ctx.globalAlpha = 0.85; ctx.fillStyle = i % 3 ? '#c8a03a' : '#8ab040'; ctx.fillRect(x | 0, y | 0, flip ? 2 : 1, flip ? 1 : 2);
+        } else { // fireflies
+          const a = Math.max(0, Math.sin(time * 1.8 + i * 5.1)); if (a < 0.05) continue;
+          const x = rx * W + Math.sin(time * 0.6 + i * 3) * 14, y = 50 + ry * (H - 90) + Math.cos(time * 0.8 + i) * 8;
+          ctx.globalAlpha = a * 0.3; ctx.fillStyle = '#eaff8a'; ctx.fillRect((x - 1) | 0, (y - 1) | 0, 3, 3); ctx.globalAlpha = a; ctx.fillRect(x | 0, y | 0, 1, 1);
+        }
+      } else if (SNOWY) {
+        const x = ((rx * W + time * 9 * (0.5 + rs) + Math.sin(time + i) * 6) % W + W) % W, y = (ry * H + time * (16 + rs * 22)) % H;
+        ctx.globalAlpha = 0.85; ctx.fillStyle = '#ffffff'; ctx.fillRect(x | 0, y | 0, rs > 0.75 ? 2 : 1, rs > 0.75 ? 2 : 1);
+      } else if (STYLE === 'cobble') {
+        if (i < 6) { const ph = (time * 0.45 + rs * 3) % 1, x = 80 + rx * 480, y = 24 + ph * ph * 220; ctx.globalAlpha = (1 - ph) * 0.8; ctx.fillStyle = '#9ac8ff'; ctx.fillRect(x | 0, y | 0, 1, 2); }
+        else { const x = rx * W + Math.sin(time * 0.3 + i) * 10, y = ry * H + Math.cos(time * 0.25 + i * 2) * 8; ctx.globalAlpha = 0.25 + 0.2 * Math.sin(time + i); ctx.fillStyle = '#d8d0c0'; ctx.fillRect(x | 0, y | 0, 1, 1); }
+      } else { // embers rise, ash drifts down
+        if (i % 3) { const x = ((rx * W + Math.sin(time * 0.8 + i) * 12) % W + W) % W, y = H - (ry * H + time * (12 + rs * 26)) % H;
+          ctx.globalAlpha = 0.45 + 0.45 * Math.sin(time * 7 + i); ctx.fillStyle = STYLE === 'styx' ? (rs > 0.5 ? '#6af0a0' : '#c0ffd8') : rs > 0.5 ? '#ff8a2a' : '#ffd060'; ctx.fillRect(x | 0, y | 0, 1, 1); }
+        else { const x = ((rx * W + time * 6 + Math.sin(time + i) * 5) % W + W) % W, y = (ry * H + time * (8 + rs * 8)) % H; ctx.globalAlpha = 0.5; ctx.fillStyle = '#8a807a'; ctx.fillRect(x | 0, y | 0, 1, 1); }
+      }
+    }
+    ctx.globalAlpha = 1;
+    if (STYLE === 'hell' || STYLE === 'throne' || STYLE === 'magma' || STYLE === 'ash') { ctx.fillStyle = 'rgba(255,70,20,0.045)'; ctx.fillRect(0, 0, W, H); }
+    ctx.drawImage(fgCv, 0, H - 16);
+    ctx.drawImage(vigCv, 0, 0);
+  };
   return T;
 };
