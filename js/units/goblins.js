@@ -335,7 +335,12 @@
     if (sp.armGear) sp.armGear(Gx, 'back', bsx, shY, bex, bey, bhx, bhy);
     P.e(bhx, bhy, aw * 0.55, aw * 0.55, sk.d);
     const w2 = sp.weapon2 && sp.weapon2(T);
-    if (w2 && !pose.unarmed) WEAP[w2](P, bhx, bhy, bA - 1.25 + (atk ? 0 : -0.2), u, T, {});
+    if (w2 && !pose.unarmed) { // the off-hand weapon keeps clear of the ground too
+      let wd2 = bA - 1.25 + (atk ? 0 : -0.2);
+      const sinks2 = (aa) => { const T2 = surf(W, HC); WEAP[w2](T2.P, bhx, bhy, aa, u, T, {}); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
+      if (Math.sin(wd2) > 0.05) for (let n = 0; n < 14 && sinks2(wd2); n++) wd2 += Math.cos(wd2) >= 0 ? -0.08 : 0.08;
+      WEAP[w2](P, bhx, bhy, wd2, u, T, {});
+    }
     // legs
     const lw = 1.9 * u * b * (sp.legW || 1), lc = (sp.legCol && sp.legCol(T)) || sk.b, boot = sp.boot && sp.boot(T);
     const leg = (off, col, front) => {
@@ -365,7 +370,12 @@
     P.limb(fsx, shY, ex, ey, aw, fc); P.limb(ex, ey, hxf, hyf, aw * 0.9, fc);
     if (sp.armGear) sp.armGear(Gx, 'front', fsx, shY, ex, ey, hxf, hyf);
     const wpn = sp.weapon && sp.weapon(T);
-    if (wpn && !pose.unarmed) WEAP[wpn](P, hxf, hyf, wa, u, T, { swing: atk === 1 });
+    if (wpn && !pose.unarmed) { // a chop or a lowered weapon never sinks into the ground: tilt it up until it clears the foot line
+      let wd = wa;
+      const sinks = (aa) => { const T2 = surf(W, HC); WEAP[wpn](T2.P, hxf, hyf, aa, u, T, { swing: atk === 1 }); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
+      if (Math.sin(wd) > 0.05) for (let n = 0; n < 14 && sinks(wd); n++) wd += Math.cos(wd) >= 0 ? -0.08 : 0.08;
+      WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 });
+    }
     P.e(hxf, hyf, aw * 0.55, aw * 0.55, sk.b);
     if (sp.after) sp.after(Gx);
     const c = finishS(S, (sp.seed || 5) + (pose.walk || 0) * 3 + T * 11 + atk * 17);
@@ -854,7 +864,7 @@
     // --- the staff hand position for this pose ---
     let hand, a, Ld;
     if (atk === 1) { hand = [X(10.6 + lean), UY(30)]; a = -2.3; Ld = 17 * s; }
-    else if (atk === 2) { hand = [X(18.5 + lean), UY(14.5)]; a = 0.55; Ld = 17 * s; }
+    else if (atk === 2) { hand = [X(18.5 + lean), UY(14.5)]; a = 0.3; Ld = 17 * s; } // the slam stops with the skull at the ground, not buried in it
     else { hand = [X(17.6), UY(17.6 - bob * 0.3)]; a = -1.62 + sw * 0.03; Ld = (fy - 0.4 * s - hand[1]) / Math.max(0.3, -Math.sin(a)); }
     // --- front arm: thick, reaching forward to the staff (the fist is drawn over the staff later) ---
     const fsh = [UX(5.2), UY(22.6)], fe = [(fsh[0] + hand[0]) / 2 + 0.4 * s, (fsh[1] + hand[1]) / 2 + 2 * s];
@@ -879,7 +889,7 @@
     P.se(hx, hy, hr * 1.02, hr * 0.94, sk.b);
     for (let k = 0; k < 3; k++) P.l(hx - 2 * s, hy - (3 - k * 0.8) * s, hx + 1.8 * s, hy - (3.2 - k * 0.8) * s, 1, sk.d); // forehead wrinkles
     P.l(hx + 0.6 * s, hy - 1.1 * s, hx + 4.8 * s, hy - 1.4 * s, 1.6 * s, sk.dd); P.l(hx + 0.8 * s, hy - 1.9 * s, hx + 4.4 * s, hy - 2.1 * s, 1, sk.l); // heavy brow
-    for (const ex of [1.7, 4]) eye2(P, hx + ex * s - 2, hy - 0.4 * s, 1, 2); // beady eyes, set back from the face: yellow behind, black pupil in front
+    eye2(P, hx + 1.7 * s - 2, hy - 0.4 * s, 1, 2); // one beady eye, set back from the face: yellow behind, black pupil in front (the second one was dropped: he reads better with just this one)
     P.se(hx + 5.2 * s, hy + 0.9 * s, 1.7 * s, 1.5 * s, sk.b); P.px(hx + 5.8 * s, hy + 1.7 * s, sk.dd); // bulbous nose
     const mouth = [[hx - 0.8 * s, hy + 2.3 * s], [hx + 6 * s, hy + 1.8 * s], [hx + 5.2 * s, hy + 3.4 * s], [hx + 0.6 * s, hy + 3.8 * s]];
     P.p(mouth, MOUTH);
@@ -1087,7 +1097,7 @@
       range: 12, speed: 30, aspd: 1.0, cost: 3, sprite: 'goblin_chief', weapon: 'staff', foot: [2, 'bare'],
       ability: { id: 'gob_rally', mana: 50, name: 'Rally the Horde', desc: 'All goblins +40% attack speed and +25% damage for 5s.',
         up: ['T2: The rally also heals goblins 20%.', 'T3: Two goblin warriors rush in to join the fight.'] } },
-    worg_riders: { name: 'Worg Riders', race: 'Goblins', cls: 'assassin', rarity: 'rare', count: 1, hp: 55, atk: 10, armor: 15,
+    worg_riders: { name: 'Worg Rider', race: 'Goblins', cls: 'assassin', rarity: 'rare', count: 1, hp: 55, atk: 10, armor: 15,
       range: 16, speed: 52, aspd: 1.0, cost: 3, sprite: 'worg_rider', weapon: 'spear', rad: 9, foot: [3, 'paw'],
       ability: { id: 'gob_ridedown', mana: 50, name: 'Ride Down', desc: 'Charges through the enemy line, spearing everyone in the path.',
         up: ['T2: Tramples enemies aside and the worg savages the target.', 'T3: The charge whips the riders into a frenzy (+50% attack speed).'] } },

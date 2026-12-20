@@ -391,7 +391,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'Working title · prototype v0.9.11', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'Working title · prototype v0.9.12', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -460,7 +460,7 @@ G.PackScene = (kind, cards, o = {}) => {
           c.fillStyle = bl; c.fillRect(P.cx - R, P.mouth - R, R * 2, R * 2); }
       }
       G.txt(c, o.title || `${o.jumbo ? 'Jumbo' : 'Standard'} ${kind === 'spell' ? 'Magic' : 'Creature'} Pack`, G.W / 2, 22, o.jumbo ? '#ffc531' : '#fff', 17, 'center', true, true);
-      G.txt(c, 'Choose 1 card', G.W / 2, 42, '#d8cce0', 12, 'center');
+      if (sel < 0) G.txt(c, 'Choose 1 card', G.W / 2, 40, '#d8cce0', 11, 'center'); // (the chosen card lifts into this line)
       const drawMotes = () => { for (const m of motes) { const a = Math.min(1, m.life / 0.4); c.fillStyle = `rgba(255,${kind === 'spell' ? 235 : 225},${kind === 'spell' ? 255 : 160},${a})`; c.fillRect(m.x - m.s / 2, m.y - m.s / 2, m.s, m.s); } };
       if (phase === 'pack') {
         const intro = sm(pt / 0.35), pop = back(pt / 0.45);
@@ -494,7 +494,7 @@ G.PackScene = (kind, cards, o = {}) => {
           c.restore();
         } else G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: 9, halo: front && rar.idx >= 3 ? rar.color : null });
         if (front && settled) {
-          if (!done && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + 10, '#ffd23a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves')
+          if (!done && sel !== i && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + 10, '#ffd23a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
         }
         if (front && !done) G.hit(fx, y, cw, ch, { info: cd, click: () => { sel = i; G.Sfx.play('cardSelect'); } });
       });
@@ -502,20 +502,25 @@ G.PackScene = (kind, cards, o = {}) => {
       if (sel >= 0 && !done) {
         const cd = cards[sel], def = G.cardDef(cd), ev = G.evolveTarget(cd);
         const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. Hover or hold the card to preview it.` : def.ability ? `${def.ability.name}: ${def.ability.desc}` : def.desc || '';
-        G.wrap(c, line, G.W / 2, 208 + BY, Math.min(G.W - 80, 640), 11, ev ? '#ffd23a' : '#d8ecff', 1.2, 'center');
-        G.button(c, 'Take', G.W / 2 - 55, 236 + BY, 110, 28, '#3d8b4a', () => take(cd), { size: 13 });
+        G.wrap(c, line, G.W / 2, 229 + BY, Math.min(G.W - 80, 640), 11, ev ? '#ffd23a' : '#d8ecff', 1.2, 'center');
+        // Take sits right under the chosen card, like Buy in the shop
+        const tcx = x0 + sel * (cw + gap) + cw / 2, tbw = Math.min(cw, 96), tby = 58 - UP + ch + 6;
+        G.button(c, 'Take', Math.round(tcx - tbw / 2), tby, tbw, 24, '#3d8b4a', () => take(cd), { size: 13 });
       } else G.txt(c, 'Tap a card to choose it · hover or press-and-hold for details', G.W / 2, 220 + BY, '#a098b0', 11, 'center');
-      if (!o.free) G.button(c, 'Skip', G.W / 2 + 65, 236 + BY, 100, 28, '#7a4a3a', finish, { size: 12 });
+      if (!o.free) G.button(c, 'Skip', Math.round(G.W / 2 - 50), 248 + BY, 100, 24, '#7a4a3a', finish, { size: 12 }); // centred below everything
       // your hand: tap a card to sell it while deciding (making room for the pick); no gems here
       if (done) G.drawHandStrip(c, t, G.H - 78, { onCard: () => {} });
-      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellAt: () => [16, 236 + BY] }); if (!G.handSel && phase !== 'pack') G.txt(c, 'Tap a card below to sell it', 16, 228 + BY, '#8a8098', 9, 'left'); }
+      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellAt: () => [16, 248 + BY] }); if (!G.handSel && phase !== 'pack') G.txt(c, 'Tap a card below to sell it', 16, 262 + BY, '#8a8098', 9, 'left'); }
     },
   };
 };
 
 // ---------- map: choose your path left → right ----------
-G.MapScene = () => {
-  RN.s.resumeShop = false; RN.save(); G.townMusic();
+// o.peek: a read-only planning view (opened from the shop): same map, nothing can be entered, the run and music are left
+// alone; o.close() is called by its Close button or a tap outside the board
+G.MapScene = (o = {}) => {
+  const peek = !!o.peek;
+  if (!peek) { RN.s.resumeShop = false; RN.save(); G.townMusic(); }
   const B = G.BIOMES[RN.s.stage], nodes = RN.s.map.nodes, next = new Set(RN.nextNodes().map((n) => n.id));
   const skin = !!(G.Skin && G.Skin.mapBackdrop); // scenic camp-at-a-crossroads backdrop with the map on a board
   // the board grows with the screen (66 px of scenery each side, header above, warband row below)
@@ -527,7 +532,7 @@ G.MapScene = () => {
   const dens = new Map(), denCard = (n) => {
     if (n.type !== 'tame' || !n.beast || !G.UNITS[n.beast] || RN.s.visited.includes(n.id)) return null;
     let cd = dens.get(n.id); if (cd && cd.id === n.beast) return cd;
-    const S = G.BEAST_DEN ? G.BEAST_DEN.stages : null, tier = S ? Math.max(1, S[Math.min(S.length - 1, RN.s.stage)][0] - 1) : 1;
+    const S = G.BEAST_DEN ? G.BEAST_DEN.stages : null, tier = S ? Math.max(1, S[Math.min(S.length - 1, RN.s.stage)][0]) : 1; // you tame it at the tier you fight it
     cd = { id: n.beast, kind: 'unit', tier, uid: 'den_' + n.id }; dens.set(n.id, cd); return cd;
   };
   const enter = (n) => {
@@ -543,6 +548,7 @@ G.MapScene = () => {
       lay();
       if (skin) { G.Skin.mapBackdrop(c, RN.s.stage, t); if (G.Skin.mapFrame) G.Skin.mapFrame(c, MX - 8, MY - 8, MW + 16, MH + 16); }
       else { c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }
+      if (peek) { G.hit(0, 0, G.W, G.H, { click: () => o.close && o.close() }); G.hit(MX - 8, MY - 8, MW + 16, MH + 16, { click: () => {} }); } // a tap outside the board closes the peek
       G.drawWorldMap(c, MX, MY, MW, MH, RN.s.stage, t);
       G.txt(c, `Stage ${B.stage} · ${B.name}`, 14, 15, '#fff', 15, 'left', true, true);
       G.drawMoney(c, G.W - 210, 15, 13);
@@ -566,9 +572,9 @@ G.MapScene = () => {
         const s = n.type === 'boss' ? 26 : 18; c.globalAlpha = can || cur ? 1 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2, s, s); c.globalAlpha = 1;
         const den = denCard(n); // a beast den: ring in the beast's rarity colour; hover / hold shows the card you can tame
         if (den) { c.strokeStyle = G.RAR[G.UNITS[den.id].rarity].color; c.lineWidth = 1.5; c.globalAlpha = can || cur ? 1 : 0.7; c.beginPath(); c.arc(x, y, r * pul + 1, 0, 7); c.stroke(); c.globalAlpha = 1; }
-        if (can) { labels.push([n, x, y, r]); G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 22, { click: () => enter(n), info: den || undefined }); }
+        if (can) { labels.push([n, x, y, r]); G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 22, { click: peek ? () => {} : () => enter(n), info: den || undefined }); }
         else if (den) G.hit(x - r, y - r, r * 2, r * 2, { info: den });
-        else if (cur && n.type === 'boss' && !next.size) { // nothing beyond the boss: tapping it fights it (or moves on if it's already beaten)
+        else if (cur && n.type === 'boss' && !next.size && !peek) { // nothing beyond the boss: tapping it fights it (or moves on if it's already beaten)
           c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r * (1 + Math.sin(t * 5) * 0.1) + 4, 0, 7); c.stroke(); labels.push([n, x, y, r]);
           G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 22, { click: () => { if (RN.s.bossCleared) G.go(G.StageClearScene()); else enter(n); } }); }
       }
@@ -581,6 +587,11 @@ G.MapScene = () => {
         c.fillStyle = 'rgba(20,12,16,0.72)'; c.fillRect(x + r + 5, y - 7, w, 14); G.txt(c, lab, x + r + 9, y, lc, 11, 'left');
       }
       const fy = MY + MH + 14;
+      if (peek) { // planning view: just a way back
+        G.button(c, 'Close', 12, fy, 96, 26, '#5a4a6a', () => o.close && o.close(), { size: 12 });
+        G.txt(c, 'Planning view · plot your route from the shop', 120, fy + 13, '#e0d8ea', 11);
+        return;
+      }
       G.button(c, 'Warband', 12, fy, 96, 26, '#5a4a6a', G.armyPopup, { size: 12 });
       G.txt(c, `Units ${RN.s.hand.length}/10 · Spells ${RN.s.spells.length}/${RN.spellMax()} · Gems ${RN.s.gems.length}`, 120, fy + 8, '#e0d8ea', 11);
       RN.s.relics.forEach((r, i) => { const x = 120 + i * 22; c.drawImage(G.icons[G.RELICS[r].icon], x, fy + 22, 18, 18); G.hit(x, fy + 22, 18, 18, { info: { relic: r } }); });
@@ -634,7 +645,9 @@ G.EventScene = () => {
 
 // ---------- stage clear / game over ----------
 G.StageClearScene = () => {
-  const old = RN.teamMax(), last = RN.s.stage >= G.BIOMES.length - 1;
+  // everything shown is fixed when the screen opens: 'March on' moves the run to the next stage at once, and this screen
+  // keeps drawing through the fade-out (it used to flash the stage after next); one tap only
+  const old = RN.teamMax(), st0 = RN.s.stage, last = st0 >= G.BIOMES.length - 1; let marched = false;
   G.setMusic(last ? 'town1' : 'town' + G.world());
   return { draw(c, t) {
     c.fillStyle = '#120a16'; c.fillRect(0, 0, G.W, G.H);
@@ -643,11 +656,11 @@ G.StageClearScene = () => {
   }, body(c, t) {
     if (last) { G.txt(c, 'VICTORY!', G.W / 2, 110, '#ffd23a', 44, 'center', true, true); G.txt(c, 'The Demon Lord falls. The land is yours.', G.W / 2, 154, '#fff', 14, 'center');
       G.button(c, 'New Run', G.W / 2 - 70, 200, 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 }); return; }
-    const nb = G.BIOMES[RN.s.stage + 1];
-    G.txt(c, `Stage ${G.BIOMES[RN.s.stage].stage} conquered!`, G.W / 2, 96, '#ffd23a', 28, 'center', true, true);
-    G.txt(c, `Team size ${old} → ${old + G.teamSizeForStage(RN.s.stage + 1) - G.teamSizeForStage(RN.s.stage)}`, G.W / 2, 140, '#b8d0ff', 15, 'center');
+    const nb = G.BIOMES[st0 + 1];
+    G.txt(c, `Stage ${G.BIOMES[st0].stage} conquered!`, G.W / 2, 96, '#ffd23a', 28, 'center', true, true);
+    G.txt(c, `Team size ${old} → ${old + G.teamSizeForStage(st0 + 1) - G.teamSizeForStage(st0)}`, G.W / 2, 140, '#b8d0ff', 15, 'center');
     G.txt(c, `Next: ${nb.stage} · ${nb.name}`, G.W / 2, 166, '#fff', 14, 'center');
-    G.button(c, 'March on', G.W / 2 - 70, 200, 140, 32, '#3d8b4a', () => { RN.s.stage++; RN.s.bossCleared = false; RN.s.inBattle = null; RN.genMap(); RN.newShop(false); RN.s.afterShop = 'map'; RN.save(); G.go(G.ShopScene()); }, { size: 14 });
+    G.button(c, 'March on', G.W / 2 - 70, 200, 140, 32, '#3d8b4a', () => { if (marched) return; marched = true; RN.s.stage = st0 + 1; RN.s.bossCleared = false; RN.s.inBattle = null; RN.genMap(); RN.newShop(false); RN.s.afterShop = 'map'; RN.save(); G.go(G.ShopScene()); }, { size: 14 });
   } };
 };
 G.GameOverScene = (why) => { G.setMusic('town' + G.world()); return { draw(c, t) {

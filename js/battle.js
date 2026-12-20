@@ -9,6 +9,30 @@ G.Battle = function (cfg) {
   const B = { T, units: [], proj: [], parts: [], decals: [], items: [], texts: [], bolts: [], rings: [],
     beams: [], rises: [], time: 0, over: false, winner: -1, endT: 0, shake: 0, started: false, traits: [[], []], tv: [{}, {}], tlv: [{}, {}] };
   const FX = G.FX(B, R); B.FX = FX;
+  // ---------- battle stats: per card (a squad's bodies add up), both teams ----------
+  // dmg: health actually removed from enemies (after armor and resists, no overkill) · heal: health actually restored (no
+  // overheal) · tank: raw damage taken before armor, resists, damage reduction and shield blocks (a killing blow counts
+  // only the share that landed). Player spells credit a 'Spells' row; summons get rows of their own.
+  // CREDIT: set while a player spell's effects run (incl. its timed ticks and projectiles); ACTOR: the unit whose
+  // ability / passive / channel is resolving, for effects that don't name a source.
+  B.stats = new Map(); let CREDIT = null, ACTOR = null;
+  function statRow(e) {
+    if (!e) return null;
+    if (e === 'spells') { let r = B.stats.get('spells'); if (!r) B.stats.set('spells', (r = { key: 'spells', spell: true, team: 0, dmg: 0, heal: 0, tank: 0 })); return r; }
+    if (!e.card) return null;
+    const team = e.charm ? e.charm.team : e.team, key = team + ':' + (e.card.uid || '?') + (e.summoned ? ':' + e.card.id : '');
+    let r = B.stats.get(key);
+    if (!r) B.stats.set(key, (r = { key, team, id: e.card.id, tier: e.card.tier || 1, card: e.summoned ? null : e.card, summoned: !!e.summoned, dmg: 0, heal: 0, tank: 0 }));
+    return r;
+  }
+  const teamOf = (e) => (e === 'spells' ? 0 : e.charm ? e.charm.team : e.team);
+  function statHit(who, t, dealt, raw) { // who: the credited source (a unit, 'spells' or null)
+    const rt = statRow(t); if (rt) rt.tank += raw;
+    const rs = statRow(who); if (rs && teamOf(who) !== teamOf(t)) rs.dmg += dealt;
+  }
+  function statHeal(who, u, amt) { const r = statRow(who || u); if (r && amt > 0 && teamOf(who || u) === teamOf(u)) r.heal += amt; }
+  B.statRows = () => { for (const u of B.units) if (u.card) statRow(u); return [...B.stats.values()]; }; // every fielded card has a row, even at 0
+  const withCtx = (k, v, f) => { const pc = CREDIT, pa = ACTOR; if (k === 'c') CREDIT = v; else ACTOR = v; try { return f(); } finally { CREDIT = pc; ACTOR = pa; } };
   T.onSpawn = (k, x, y) => (k === 'smoke' ? FX.smoke(x, y) : FX.splinters(x, y));
   const X0 = Math.max(6, (T.campX || 0) + 4), X1 = T.wallX ? T.wallX - 6 : T.W - 6, Y0 = 26, Y1 = T.H - 6;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -35,7 +59,7 @@ G.Battle = function (cfg) {
     if (rad == null) rad = (big ? 26 * (def.sprite === 'wyrm' ? 1.2 : 1) : def.sprite === 'cyclops' ? 13 : def.sprite === 'troll' ? 9 : def.sprite === 'drake' ? 12 : def.sprite === 'wolf' ? 6 : Math.max(3, spr.h / K * 0.28)) * K;
     const tut = cfg.tutorial && team === 1;
     const hover = def.hover != null ? !!def.hover : def.sprite === 'archmage';
-    const hp = tut ? 3 : st.hp * (card.boss ? 1.25 : 1), atk = tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss ? 1.15 : 1);
+    const hp = tut ? 3 : st.hp * (card.boss ? 1.25 : 1) * (card.alphaHp || 1), atk = tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss ? 1.15 : 1) * (card.alphaAtk || 1); // alphaHp/Atk: a beast den's pack leader
     const armorAdd = team === 0 && REL.has('ironskin') ? 6 : 0;
     const fs0 = def.foot || FOOT[def.sprite] || [Math.max(2, Math.min(9, Math.round(rad / 3))), big ? 'claw' : 'boot'];
     // prints grow with the body: the set sizes fit the tier-1 sprite, so scale by how much taller this tier's sprite is
@@ -111,6 +135,8 @@ G.Battle = function (cfg) {
   const enemiesOf = (u) => B.units.filter((v) => v.alive && !v.gone && v.team !== u.team);
   const alliesOf = (u) => B.units.filter((v) => v.alive && !v.gone && v.team === u.team);
   const flying = (u) => u.alt > 6 || u.z > 10;
+  // turn toward x, with a small dead-zone so a target straight above or below doesn't make the unit twitch about
+  const faceTo = (u, x, dz = 3) => { const dx = x - u.x; if (dx > dz) u.face = 1; else if (dx < -dz) u.face = -1; };
   // can this melee unit hit it? Anything on (or swooping down to) the ground, and tall brutes reach a little higher
   const reachUp = (u, t) => !flying(t) || (t.alt + t.z <= Math.max(10, (u.spr.h || 20) * 0.3) && t.z < 10);
   const buff = (u, k) => u.buffs.reduce((m, b) => (b.k === k ? (k === 'armor' ? m + b.v : m * b.v) : m), k === 'armor' ? 0 : 1);
@@ -120,7 +146,7 @@ G.Battle = function (cfg) {
   function runPassive(u, hook, a, b) {
     if (!u || !u.def || !u.def.passive) return;
     const P = G.PASSIVES[u.def.passive]; if (!P || !P[hook]) return;
-    try { return P[hook](B.api, u, a, b); } catch (e) { warnOnce('passive:' + u.def.passive + '.' + hook, e); }
+    try { return withCtx('a', u, () => P[hook](B.api, u, a, b)); } catch (e) { warnOnce('passive:' + u.def.passive + '.' + hook, e); }
   }
 
   // ---------- status effects: burn, poison, frost/freeze, lightning, acid ----------
@@ -140,11 +166,14 @@ G.Battle = function (cfg) {
     const r = resistOf(u, type); if (r >= 1) return;
     dur = (dur || 2) * (1 - r * 0.5); power = (power || 0) * (1 - r);
     const st = u.status;
-    if (type === 'burn') { u.burn = Math.max(u.burn, dur); if (power) u.burnDps = Math.max(u.burnDps || 0, power); }
+    src = src || CREDIT || ACTOR || null;
+    if (type === 'burn') { u.burn = Math.max(u.burn, dur); if (power) u.burnDps = Math.max(u.burnDps || 0, power); if (src) u.burnSrc = src; }
     else if (type === 'poison') { const p = st.poison || (st.poison = { t: 0, dps: 0, n: 0 }); p.t = Math.max(p.t, dur); p.dps = Math.max(p.dps, power || 1); p.n = Math.min(3, p.n + 1); p.src = src || p.src; }
     else if (type === 'frost') {
       const f = st.frost || (st.frost = { t: 0, stacks: [] }); f.t = Math.max(f.t, dur); f.stacks = f.stacks.filter((x) => B.time - x < 3); f.stacks.push(B.time);
-      if (f.stacks.length >= 3 && !(st.frozen > 0)) { f.stacks = []; st.frozen = u.stunImm ? 0.6 : 1.5; u.stun = Math.max(u.stun, st.frozen); FX.text(u.x, u.y - u.spr.h - 12, 'FROZEN', '#9ae4ff', 1.1); S.play('clank'); }
+      if (f.stacks.length >= 3 && !(st.frozen > 0)) { f.stacks = []; st.frozen = u.stunImm ? 0.6 : 1.5; u.stun = Math.max(u.stun, st.frozen); FX.text(u.x, u.y - u.z - u.spr.h - 12, 'FROZEN', '#9ae4ff', 1.1); S.play('clank');
+        // a frozen flyer can't beat its wings: it drops out of the sky and stays down until it thaws (and a moment after)
+        if (u.alt > 2 && !u.swallowed && !u.held) { u.grounded = Math.max(u.grounded || 0, st.frozen + 0.8); u.z = Math.max(u.z, u.alt); u.alt = 0; u.vz = Math.min(u.vz || 0, -30); u.channel = null; } }
     } else if (type === 'lightning') {
       stunU(u, 0.4); st.shock = 0.4;
       if (power > 0) {
@@ -170,7 +199,10 @@ G.Battle = function (cfg) {
   }
 
   // ---------- damage ----------
-  function healQ(u, amt) { if (u.alive && amt > 0) u.hp = Math.min(u.maxhp, u.hp + amt); }
+  // trolls knit back together, but fire and acid sear the wounds: while burning or acid-burnt, all their healing is halved
+  // (the same counter as the hydra's regrowing heads)
+  const seared = (u) => (/troll/.test(u.def.id || '') && (u.burn > 0 || (u.status && u.status.acid)) ? 0.5 : 1);
+  function healQ(u, amt, by) { if (u.alive && amt > 0) { const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt * seared(u)); statHeal(by || CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); } }
   function damage(src, t, amt, o = {}) {
     if (!t || !t.alive || t.gone) return 0;
     if (t.dodge && src && !o.fire && !o.explode && !o.type && R() < t.dodge) { FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
@@ -180,10 +212,13 @@ G.Battle = function (cfg) {
     if (src && src.bloodrage && src.hp < src.maxhp * 0.5) eff *= 1 + src.bloodrage;
     if (src && src.team === 0 && REL.has('warhorn') && B.time < 8) eff *= 1.25;
     if (src && src.vsBurn && t.burn > 0) eff *= 1 + src.vsBurn;
+    if (t.status.frozen > 0) eff *= 1.5; // frozen solid: frail, every blow hits half again as hard
     if (o.crit) eff *= o.crit;
     if (type) eff *= 1 - resistOf(t, type);
     if (t.dmgRed) eff *= 1 - t.dmgRed;
     if (eff <= 0) return 0;
+    { const hp0 = Math.max(0, t.hp), raw = eff / Math.max(0.1, 1 - arm / 100) / ((type ? 1 - resistOf(t, type) : 1) || 1) / ((t.dmgRed ? 1 - t.dmgRed : 1) || 1) / (o.blocked ? 1 - (G.SHIELD_BLOCK || 0.75) : 1);
+      statHit(src || CREDIT || ACTOR, t, Math.min(eff, hp0), eff > hp0 ? raw * hp0 / eff : raw); }
     t.hp -= eff; if (!o.blocked) { t.flash = 0.12; t.flinch = 0.1; } t.flinchDir = src ? (Math.sign(t.x - src.x) || -t.face) : -t.face;
     if (t.manaMax && !t.channel) t.mana = Math.min(t.manaMax, t.mana + (eff / t.maxhp) * 40);
     const z = t.alt + t.z + t.spr.h * 0.5, frac = eff / t.maxhp;
@@ -196,7 +231,7 @@ G.Battle = function (cfg) {
     if (t.hp > 0 && !o.blocked && (frac > 0.22 || (o.crit && o.crit >= 1.5))) t.hitStop = 0.06; // a beat of hit-stop on big blows
     if (o.poise && t.def.poise && t.alt > 6) { t.poiseD += o.poise; if (t.poiseD >= t.def.poise) knockDown(t); }
     if (src && src.alive) {
-      const ls = src.ls + buffSum(src, 'ls'); if (ls) healQ(src, eff * ls);
+      const ls = src.ls + buffSum(src, 'ls'); if (ls) healQ(src, eff * ls, src);
       if (src.burnHit && !o.fire && t.alive) applyStatus(t, 'burn', src.burnHit, 0, src);
       if (src.manaDrain && t.manaMax) t.mana = Math.max(0, t.mana - src.manaDrain);
     }
@@ -247,7 +282,7 @@ G.Battle = function (cfg) {
     else if (mat === 'spirit') FX.mote(x, u.y, z, G.elemColOf(u.def), 0.5);
     else FX.drip(x, u.y, z, mat === 'ice' ? '#d8f0ff' : '#9a9288');
   }
-  function heal(u, amt) { if (!u.alive) return; u.hp = Math.min(u.maxhp, u.hp + amt); if (u.hp > u.maxhp * 0.5) u.wounds.length = Math.min(u.wounds.length, 2); FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 6); }
+  function heal(u, amt) { if (!u.alive) return; amt *= seared(u); const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt); statHeal(CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); if (u.hp > u.maxhp * 0.5) u.wounds.length = Math.min(u.wounds.length, 2); FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 6); }
   function knockDown(t) {
     t.poiseD = 0; t.grounded = 5; t.z = t.alt; t.alt = 0; t.vz = -20; t.channel = null; t.stun = 0.6;
     FX.text(t.x, t.y - t.z - t.spr.h - 6, 'GROUNDED!', '#ffd23a', 1.4); S.play('thud');
@@ -333,7 +368,8 @@ G.Battle = function (cfg) {
     B.proj.push(Object.assign({ x: sx, y: sy, z: sz, sx, sy, sz, tx, ty, tz, t: 0, T: fl, arc: o.arc != null ? o.arc : d * 0.12, src: u, tgt: t, spin: 0 }, o));
     S.play(o.kind === 'arrow' ? 'bow' : ['arcane', 'firebolt', 'fireball', 'bolt', 'frost', 'lightning', 'eye', 'radiant', 'acid', 'poison'].includes(o.kind) ? 'zap' : 'throw');
   }
-  function resolve(p) {
+  function resolve(p) { const pc = CREDIT; if (!p.src) CREDIT = p.credit || pc || 'spells'; try { resolveP(p); } finally { CREDIT = pc; } }
+  function resolveP(p) {
     if (p.aoe) {
       explode(p.tx, p.ty, p.aoe, p.dmg, p.src, p);
       if (p.split) for (const s of [-1, 1]) { const a = Math.atan2(p.ty - p.sy, p.tx - p.sx) + s * 1.3; explode(p.tx + Math.cos(a) * p.aoe * 0.9, p.ty + Math.sin(a) * p.aoe * 0.6, p.aoe * 0.7, p.dmg * 0.6, p.src, p); }
@@ -392,7 +428,8 @@ G.Battle = function (cfg) {
       if (v.alive && v.rad < 14 && !v.stunImm) { const a = Math.atan2(v.y - u.y, v.x - u.x); v.vx = Math.cos(a) * 90 * power; v.vy = Math.sin(a) * 60 * power; v.vz = 150 * power; v.z = 1; stunU(v, 0.8); } } }
   }
   function leap(u, v, mul) { u.vx = (v.x - u.x) * 2.2; u.vy = (v.y - u.y) * 2.2; u.z = 1; u.vz = 120; u.tgt = v; u.leapMul = mul; }
-  function cast(u) {
+  function cast(u) { withCtx('a', u, () => castU(u)); }
+  function castU(u) {
     const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0;
     label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : ''));
     if (G.ABILITIES[ab.id]) { try { G.ABILITIES[ab.id](B.api, u, t, u.tier); } catch (e) { warnOnce('ability:' + ab.id, e); } return; } // abilities registered by unit family files
@@ -433,12 +470,15 @@ G.Battle = function (cfg) {
       case 'stomp': doStomp(u, 1, T2 ? 60 : 46); if (T3) u.after = 0.8; break;
     }
   }
-  function channelTick(u, dt) {
+  function channelTick(u, dt) { withCtx('a', u, () => channelTickU(u, dt)); }
+  function channelTickU(u, dt) {
     const c = u.channel; c.t -= dt; c.tick -= dt;
-    if (c.fn) { c.el = (c.el || 0) + dt; try { c.fn(B.api, u, dt, c.el); } catch (e) { warnOnce('channel', e); u.channel = null; return; } if (c.t <= 0 && u.channel === c) u.channel = null; return; } // custom channel from a registered ability
+    if (c.fn) { c.el = (c.el || 0) + dt; try { withCtx('a', u, () => c.fn(B.api, u, dt, c.el)); } catch (e) { warnOnce('channel', e); u.channel = null; return; } if (c.t <= 0 && u.channel === c) u.channel = null; return; } // custom channel from a registered ability
     const T2 = u.tier >= 2, T3 = u.tier >= 3;
     if (c.id === 'spin') {
-      u.face = Math.sin(B.time * 30) > 0 ? 1 : -1; u.swing = 0.1;
+      // a real spin (js/motion.js + FX spinFx): no flipping the facing back and forth; it keeps facing its target
+      u.swing = 0.1; u.spinFor = 0.12; u.spinRate = 17; u.spinTrail = 1; if (u.tgt && u.tgt.alive) faceTo(u, u.tgt.x);
+      if (R() < dt * 18) FX.dust(u.x + (R() - 0.5) * 22, u.y + (R() - 0.5) * 6, 1);
       if (c.tick <= 0) {
         c.tick = 0.3;
         for (const v of enemiesOf(u)) {
@@ -527,7 +567,7 @@ G.Battle = function (cfg) {
       if ((ax < 0 && u.x - X0 < 10) || (ax > 0 && X1 - u.x < 10)) ax = 0;
       if ((ay < 0 && u.y - yMin < 8) || (ay > 0 && Y1 - u.y < 8)) ay = 0;
       if (Math.hypot(ax, ay) < 0.25 || u._fleeT > 4) { u._corner = 2.5; u._fleeT = 0; u._flee = false; } // cornered, or run long enough: stand and fight
-      else { moveTo(u, u.x + ax * 24, u.y + ay * 24, (u.def.kite ? 0.8 : 0.7) * KITE, dt); u.face = Math.sign(t.x - u.x) || u.face; return; } // backpedal, facing the fight (slowed: shooting while moving)
+      else { moveTo(u, u.x + ax * 24, u.y + ay * 24, (u.def.kite ? 0.8 : 0.7) * KITE, dt); faceTo(u, t.x); return; } // backpedal, facing the fight (slowed: shooting while moving)
     } else { u._flee = false; if (!th || td > danger + 40) u._fleeT = Math.max(0, (u._fleeT || 0) - dt); }
     // hold position near the edge of range: close in when out of reach, stop at ~88%, ease back if something is right on top of us
     if (!u._appr && d > reach * 0.97) u._appr = true;
@@ -535,7 +575,7 @@ G.Battle = function (cfg) {
     if (u._appr) { moveTo(u, t.x, t.y, 1, dt); return; }
     if (!u._back && d < reach * 0.5) u._back = true;
     if (u._back && d >= reach * 0.72) u._back = false;
-    if (u._back) { const a = Math.atan2(u.y - t.y, u.x - t.x); moveTo(u, u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20, 0.5 * KITE, dt); u.face = Math.sign(t.x - u.x) || u.face; }
+    if (u._back) { const a = Math.atan2(u.y - t.y, u.x - t.x); moveTo(u, u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20, 0.5 * KITE, dt); faceTo(u, t.x); }
     else if (flying(u)) strafe(u, t, reach * 0.8, 0.65 * KITE, dt); // flyers weave while they shoot (slowed like any ranged unit on the move)
   }
   // Flyers don't hang in one spot while they fight: they sweep back and forth across an arc on their side of the target
@@ -545,7 +585,7 @@ G.Battle = function (cfg) {
     const b = u._sfb + 0.6 * Math.sin(B.time * 0.8 + u._sfs), r = rr * (0.62 + 0.38 * Math.sin(B.time * 1.25 + u._sfs * 1.3)); // swing in and out (left-right) and around
     const px = t.x + Math.cos(b) * r, py = t.y + Math.sin(b) * r * 0.6;
     if (Math.hypot(px - u.x, py - u.y) > 3) moveTo(u, px, py, mul, dt);
-    u.face = Math.sign(t.x - u.x) || u.face;
+    faceTo(u, t.x);
   }
   // Melee flyers fight from the air: they stay up out of reach of ground melee (and between strikes), dive in to land
   // each strike on a ground target, then climb back out. Returns [altitude, rate] or null to keep the default.
@@ -637,15 +677,15 @@ G.Battle = function (cfg) {
     u.fighting = false; if (u.blockT > 0) u.blockT = Math.max(0, u.blockT - dt); if (u.blockK > 0) u.blockK = Math.max(0, u.blockK - dt / 0.16);
     { const hl = G.hurtLvl(u); if (hl >= 2 && R() < dt * (hl >= 3 ? 3 : 1.3)) hurtFx(u); }
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
-    for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
-    if (u.regen) healQ(u, u.regen * u.maxhp * dt);
+    for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt, b.by || u); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
+    if (u.regen) healQ(u, u.regen * u.maxhp * dt, u);
     if (u.team === 0 && REL.has('fieldmedic') && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * 0.015 * dt);
     if (u.invis > 0) u.invis -= dt;
     if (u.after > 0) { u.after -= dt; if (u.after <= 0 && u.alt < 4) { label(u, 'Aftershock'); doStomp(u, 0.7, 54); } }
     // fire
     if (u.alt < 4 && u.z < 2 && T.fireAt(u.x, u.y)) u.burn = Math.max(u.burn, 2.5);
     if (u.burn > 0) {
-      u.burn -= dt; damageTick(u, (1.2 + u.maxhp * 0.02 + (u.burnDps || 0)) * dt * (1 - resistOf(u, 'fire'))); if (u.burn <= 0) u.burnDps = 0;
+      u.burn -= dt; damageTick(u, (1.2 + u.maxhp * 0.02 + (u.burnDps || 0)) * dt * (1 - resistOf(u, 'fire')), u.burnSrc); if (u.burn <= 0) u.burnDps = 0;
       if (R() < dt * 14) FX.fireBit(u.x + (R() - 0.5) * u.rad * 2, u.y - u.alt - R() * u.spr.h, u.z);
       if (u.alt < 4 && R() < dt * 2) T.ignite(u.x, u.y, 3, 0.5);
       if (!u.alive) return;
@@ -708,9 +748,9 @@ G.Battle = function (cfg) {
     if (!rngd(u) && u.alt < 6 && flying(t) && !reachUp(u, t)) {
       // a flyer swooping at this unit: brace instead of throwing, so the blade is ready when it comes down
       const diving = t.tgt === u && d < reach + 40 && t.def.fly && !rngd(t);
-      if (diving) { u.face = Math.sign(t.x - u.x) || u.face; if (d > reach * 0.8) moveTo(u, t.x, t.y, 0.6, dt); finishStep(u, ox, oy, dt); return; }
+      if (diving) { faceTo(u, t.x); if (d > reach * 0.8) moveTo(u, t.x, t.y, 0.6, dt); finishStep(u, ox, oy, dt); return; }
       if (d < 120 && u.atkT <= 0) {
-        u.atkT = aspd * 1.6; u.swing = 0.3; u.face = Math.sign(t.x - u.x) || u.face;
+        u.atkT = aspd * 1.6; u.swing = 0.3; faceTo(u, t.x, 1);
         if (u.heavy) shoot(u, t, { kind: 'boulder', dmg: u.atk * 0.9, chance: 0.55, poise: u.atk * 1.6, speed: 160, arc: 16 });
         else if (u.def.weapon !== 'bite' && u.def.weapon !== 'fists') { shoot(u, t, { kind: 'weapon', weapon: u.def.weapon, dmg: u.atk * 0.8, chance: 0.4, poise: u.atk * 1.2, speed: 170, arc: 8 }); u.unarmed = true; }
         else shoot(u, t, { kind: 'rock', dmg: u.atk * 0.5, chance: 0.4, poise: u.atk, speed: 170, arc: 10 });
@@ -727,7 +767,7 @@ G.Battle = function (cfg) {
     if (u.lowT > 0) u.lowT -= dt;
     if (d <= reach && u.atkT <= 0 && !(u.def.fly && !rngd(u) && !flying(t) && u.alt > 8) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
       if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
-      u.atkT = aspd; u.swing = 0.25; u.face = Math.sign(t.x - u.x) || u.face; u.blockT = 0; // attacking drops the guard
+      u.atkT = aspd; u.swing = 0.25; faceTo(u, t.x, 1); u.blockT = 0; // attacking drops the guard
       if (u.manaMax) u.mana = Math.min(u.manaMax, u.mana + 10);
       const critRoll = u.critC && R() < u.critC ? 1.8 : null;
       const hy = u.def.hybrid;
@@ -745,7 +785,7 @@ G.Battle = function (cfg) {
     finishStep(u, ox, oy, dt);
   }
   function damageTick(u, amt, src) {
-    if (!u.alive || amt <= 0) return; u.hp -= amt;
+    if (!u.alive || amt <= 0) return; { const d = Math.min(amt, Math.max(0, u.hp)); statHit(src || null, u, d, d); } u.hp -= amt;
     if (u.def.transform && !u.transformed && u.hp > 0) { const tr = u.def.transform; if (u.hp <= u.maxhp * ((tr.at != null ? tr.at : 0.5) + (u.shiftEarly || 0))) { doTransform(u, tr.into, { heal: (tr.heal != null ? tr.heal : 1) + (u.shiftHeal || 0) }); return; } }
     if (u.hp <= 0) kill(u, src && src.alive ? src : null, amt, { fire: true });
   }
@@ -787,9 +827,15 @@ G.Battle = function (cfg) {
 
   // ---------- player spells ----------
   // spells with their own cast (js/spells.js) scale with the card's tier; B.tickers run timed spell effects each step
-  B.castSpell = (id, x, y, tier) => {
+  B.castSpell = (id, x, y, tier) => withCtx('c', 'spells', () => castSpellU(id, x, y, tier));
+  function spellApi() { // the battle api, with every effect credited to the player's spells (timed spells call it later, too)
+    if (B._sapi) return B._sapi; const a = Object.create(B.api);
+    for (const k of ['damage', 'heal', 'explode', 'status', 'shoot', 'buff']) { const f = B.api[k]; if (typeof f === 'function') a[k] = (...g) => withCtx('c', 'spells', () => f(...g)); }
+    return (B._sapi = a);
+  }
+  function castSpellU(id, x, y, tier) {
     const sp = G.SPELLS[id];
-    if (sp && sp.cast) { try { sp.cast(B.api, x, y, Math.max(1, Math.min(3, tier || 1)), sp); } catch (e) { warnOnce('spell:' + id, e); } return; }
+    if (sp && sp.cast) { try { sp.cast(spellApi(), x, y, Math.max(1, Math.min(3, tier || 1)), sp); } catch (e) { warnOnce('spell:' + id, e); } return; }
     if (sp.kind === 'heal') { for (const u of B.units) if (u.alive && u.team === 0 && Math.hypot(u.x - x, u.y - y) < sp.radius) heal(u, sp.power + u.maxhp * 0.2); FX.ring(x, y, sp.radius, '#7dff8a'); S.play('heal'); }
     else if (sp.kind === 'buff') { for (const u of B.units) if (u.alive && u.team === 0) { u.buffs.push({ k: 'atk', v: 1 + sp.power, t: 6 }); FX.sparkle(u.x, u.y - 10, '#ff8a3a', 2); } S.play('roar'); }
     else if (id === 'lightning') { B.bolts.push({ pts: [[x + (R() - 0.5) * 30, -10], [x + (R() - 0.5) * 20, y * 0.4], [x + (R() - 0.5) * 10, y * 0.7], [x, y]], t: 0.35 }); explode(x, y, sp.radius, sp.power, null, { ignite: sp.ignite, knock: 20, type: 'lightning' }); S.play('zap'); }
@@ -858,7 +904,7 @@ G.Battle = function (cfg) {
     const X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z + (u.hover ? Math.sin(B.time * 3 + u.anim) * 2 : 0)), ground = u.y + 1;
     for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a) continue;
       const [lx, ly] = G.Motion ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, B.time, B) : [a.x - f.ax, a.y - f.ay], la = a.a + (G.Motion && u._mo ? G.Motion.pose(u, B.time, B).rot : 0); // hand follows the motion layer
-      const ax = X + u.face * lx, ay = Y + ly, ang = u.face > 0 ? la : Math.PI - la;
+      const vf = G.Motion ? G.Motion.faceOf(u) : u.face, ax = X + vf * lx, ay = Y + ly, ang = vf > 0 ? la : Math.PI - la; // the drawn facing (eases through a turn)
       let r = rs[i]; if (!r || r.s !== a.s) { r = rs[i] = newRope(a.s, ax, ay, ang); r.hx = ax; r.hy = ay; r.hc = Math.cos(ang); r.hs = Math.sin(ang); }
       const act = u.swing > 0 || !!(u.channel && u.channel.t > 0), k = 1 - Math.exp(-dt * (act ? 14 : 8)); // the hand carries the whip's weight: it eases rather than snaps
       if (Math.abs(ax - r.hx) + Math.abs(ay - r.hy) > 80) { r.hx = ax; r.hy = ay; }
@@ -895,7 +941,7 @@ G.Battle = function (cfg) {
       if (!p.aoe && !p.braced && p.tgt && p.tgt.blocker && p.T - p.t < 0.15) { p.braced = true; if (canBlock(p.tgt)) raiseShield(p.tgt, p); } // shield comes up as the shot closes in
       if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1);
       else if (FX.PCOL[p.kind] && R() < 0.5) FX.mote(p.x, p.y, p.z, p.color || FX.PCOL[p.kind], 0.25);
-      if (s >= 1) { p.done = true; p.aoe && !p.src ? explode(p.tx, p.ty, p.aoe, p.dmg, null, p) : resolve(p); } }
+      if (s >= 1) { p.done = true; p.aoe && !p.src ? withCtx('c', p.credit || 'spells', () => explode(p.tx, p.ty, p.aoe, p.dmg, null, p)) : resolve(p); } }
     B.proj = B.proj.filter((p) => !p.done);
     // plague rises
     if (B.rises.length) for (const r of B.rises) { r.t -= dt; if (r.t <= 0 && !r.done) { r.done = true;
@@ -907,7 +953,7 @@ G.Battle = function (cfg) {
     B.auraT = (B.auraT || 0) - dt;
     if (B.auraT <= 0) { B.auraT = 0.5;
       for (const a of B.units) if (a.alive && !a.gone && (a.angelAura || a.supportAura)) for (const v of B.units) if (v.alive && !v.gone && v.team === a.team && dist(a, v) < 70) {
-        if (a.angelAura) { healQ(v, v.maxhp * a.angelAura * 0.5); if (R() < 0.12) FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#ffe9a0', 1); }
+        if (a.angelAura) { healQ(v, v.maxhp * a.angelAura * 0.5, a); if (R() < 0.12) FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#ffe9a0', 1); }
         if (a.supportAura) { v.buffs.push({ k: 'aspd', v: 1 + a.supportAura, t: 0.6 }); if (a.supportArmor) v.buffs.push({ k: 'armor', v: a.supportArmor, t: 0.6 }); }
       } }
     FX.update(dt);
@@ -929,7 +975,7 @@ G.Battle = function (cfg) {
     explode: (x, y, r, dmg, src, o) => explode(x, y, r, dmg, src, o || {}),
     summon, transform: (u, id, o) => doTransform(u, id, o || {}),
     channel: (u, dur, fn) => { u.channel = { id: 'custom', t: dur, tick: 0, fn, el: 0 }; },
-    buff: (u, k, v, t) => u.buffs.push({ k, v, t }),
+    buff: (u, k, v, t) => u.buffs.push(k === 'hot' ? { k, v, t, by: CREDIT || ACTOR || undefined } : { k, v, t }), // heal-over-time remembers its healer (stats)
     charm, swallow, burrow,
     enemies: enemiesOf, allies: alliesOf, dist, flying,
     nearest: (u, list) => (list || []).reduce((b, v) => (!b || dist(u, v) < dist(u, b) ? v : b), null),

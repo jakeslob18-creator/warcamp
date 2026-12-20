@@ -162,7 +162,7 @@
         a: () => [u.x + Math.cos(ang + off) * 3, u.y + Math.sin(ang + off) * 1.6],
         b: () => [u.x + Math.cos(ang + off - 0.35) * R, u.y + Math.sin(ang + off - 0.35) * R * 0.55], pull: 0.55 }); }
     api.channel(u, 1.6, (api, u, dt, el) => {
-      u.swing = 0.12; ang += dt * 14;
+      u.swing = 0.12; ang += dt * 14; u.spinFor = 0.12; u.spinRate = 14; u.spinTrail = 0; // the devil turns with its chains (they are the trail)
       if (api.R() < dt * 20) { const a = ang + (api.R() < 0.5 ? 0 : Math.PI) - 0.45; part(api, { x: u.x + Math.cos(a) * R, y: u.y + Math.sin(a) * R * 0.55, z: 12, life: 0.12, c: '#fff4c0', s: 1, fade: 1 }); } // sparks off the hooks
       tick -= dt; if (tick > 0) return; tick = 0.25;
       api.S.play('swish');

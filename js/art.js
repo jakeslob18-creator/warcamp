@@ -205,7 +205,12 @@ G.Art = (() => {
     if (t2 && giant) P.l(fsx + (handX - fsx) * 0.6, shY + (handY - shY) * 0.6, fsx + (handX - fsx) * 0.8, shY + (handY - shY) * 0.8, 2.3 * u * b, t3 ? GOLD : '#6a6e78');
     if (t2 && !caster && !giant) { P.e(fsx, shY - 0.1 * u, 1.6 * u * b, 1.2 * u, t3 ? GOLD : plate); if (!gob) P.px(fsx, shY - 0.6 * u, shade(t3 ? GOLD : plate, 0.4)); }
     if (s.weapon === 'fists') P.e(handX, handY, 1.7 * u, 1.7 * u, s.skin);
-    if (!pose.unarmed) weapon(P, s.weapon, handX, handY, a, u, { orb: s.orb, g, tier: T, metal: METAL[T - 1] });
+    if (!pose.unarmed) { // a lowered weapon or a chop never sinks into the ground: tilt it up until it clears the foot line
+      let wd = a;
+      const sinks = (aa) => { const [c2, g2] = canvas(W, H); weapon(pen(g2), s.weapon, handX, handY, aa, u, { orb: s.orb, g: g2, tier: T, metal: METAL[T - 1] }); const y0 = Math.max(0, fy - 1), d = g2.getImageData(0, y0, W, H - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
+      if (s.weapon !== 'fists' && s.weapon !== 'bow' && Math.sin(wd) > 0.05) for (let n = 0; n < 14 && sinks(wd); n++) wd += Math.cos(wd) >= 0 ? -0.08 : 0.08;
+      weapon(P, s.weapon, handX, handY, wd, u, { orb: s.orb, g, tier: T, metal: METAL[T - 1] });
+    }
     return { c: finish(c, { seed: h * 13 + (pose.walk || 0) }), ax: cx, ay: fy, h, face: { x: hx + hr * 0.15, y: hy + (s.hat === 'wizard' ? -hr * 0.2 : 0), r: hr } };
   }
 

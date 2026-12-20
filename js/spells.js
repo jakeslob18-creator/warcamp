@@ -116,8 +116,10 @@
     lightning: { kind: 'dmg', bg: '#3a5ad8', icon: 'bolt', txt: (T) => `A bolt from above: ${R0(T.p)} damage in a small area. May set grass alight.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), r = () => (rnd() - 0.5);
         api.B.bolts.push({ pts: [[x + r() * 30, -10], [x + r() * 20, y * 0.4], [x + r() * 10, y * 0.7], [x, y]], t: 0.35 }); api.explode(x, y, T.r, T.p, null, { ignite: sp.ignite, knock: 20, type: 'lightning' }); api.S.play('zap'); } },
-    drums: { kind: 'buff', bg: '#a8402a', icon: 'drum', vals: [0.4, 0.55, 0.7], lbl: (T) => `+${R0(T.v * 100)}% ATK`, txt: (T) => `All allies +${R0(T.v * 100)}% attack for ${(6 * DM[T.t - 1]).toFixed(1).replace('.0', '')}s.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); for (const u of team(api, 0)) { u.buffs.push({ k: 'atk', v: 1 + T.v, t: 6 * DM[T.t - 1] }); api.FX.sparkle(u.x, u.y - 10, '#ff8a3a', 2); } api.S.play('roar'); } },
+    // War Drums: allies within earshot of the drums (the circle) fight harder; the circle grows with tier like other area spells
+    drums: { kind: 'buff', bg: '#a8402a', icon: 'drum', radius: 60, vals: [0.4, 0.55, 0.7], lbl: (T) => `+${R0(T.v * 100)}% ATK`, txt: (T) => `Allies in the circle +${R0(T.v * 100)}% attack for ${(6 * DM[T.t - 1]).toFixed(1).replace('.0', '')}s.`,
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); for (const u of team(api, 0)) if (near(u, x, y, T.r)) { u.buffs.push({ k: 'atk', v: 1 + T.v, t: 6 * DM[T.t - 1] }); api.FX.sparkle(u.x, u.y - 10, '#ff8a3a', 2); }
+        ringFx(api, x, y, T.r, '#ff8a3a'); api.S.play('roar'); } },
     fireball: { kind: 'dmg', bg: '#d0561a', icon: 'flame', txt: (T) => `A big explosion: ${R0(T.p)} damage and everything in it catches fire.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); api.B.proj.push({ kind: 'fireball', x: x - 80, y, z: 260, sx: x - 80, sy: y, sz: 260, tx: x, ty: y, tz: 0, t: 0, T: 0.6, arc: 0, aoe: T.r, dmg: T.p, ignite: sp.ignite, src: null, spin: 0 }); } },
     meteor: { kind: 'dmg', bg: '#8a3a1a', icon: 'meteor', txt: (T) => `A meteor crashes down: ${R0(T.p)} damage, a burning blast and a smoking crater.`,
@@ -159,7 +161,7 @@
         ringFx(api, x, y, T.r, '#b060ff'); api.S.play('zap'); } },
     regrowth: { name: 'Regrowth', rarity: 'uncommon', kind: 'heal', radius: 50, vals: [0.06, 0.09, 0.13], dur: 5, bg: '#3a9a4a', lbl: (T) => `REGEN ${R0(T.v * 100)}%/s`,
       txt: (T) => `Allies in the circle regenerate ${R0(T.v * 100)}% of their health every second for ${(5).toFixed(0)}s.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); for (const u of team(api, 0)) if (near(u, x, y, T.r)) { u.buffs.push({ k: 'hot', v: T.v, t: 5 }); api.FX.sparkle(u.x, u.y - 8, '#7dff8a', 3); }
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); for (const u of team(api, 0)) if (near(u, x, y, T.r)) { u.buffs.push({ k: 'hot', v: T.v, t: 5, by: 'spells' }); api.FX.sparkle(u.x, u.y - 8, '#7dff8a', 3); }
         areaFx(api, x, y, T.r, 1.2, '120,255,140'); api.S.play('heal'); } },
 
     // --- rare ---

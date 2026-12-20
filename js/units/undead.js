@@ -779,7 +779,7 @@
     api.FX.dust(u.x, u.y, 14); if (api.B) api.B.shake = Math.max(api.B.shake || 0, 4); api.S.play('roar');
   };
   AB.u_gravecleave = (api, u, t, tier) => {
-    const r = tier >= 2 ? 30 : 24;
+    const r = tier >= 2 ? 30 : 24; u.spinFor = 0.28; u.spinRate = 22; u.spinTrail = 1; // one whirling turn of the blade
     for (const v of near(api, u, api.enemies(u), r)) {
       if (api.flying(v)) continue;
       dmg(api, u, v, u.atk * (tier >= 2 ? 2 : 1.6) * (u.ap || 1), { knock: 25, type: 'frost' });

@@ -327,7 +327,12 @@
     if (sp.armGear) sp.armGear(Gx, 'back', bsx, shY, bex, bey, bhx, bhy);
     P.e(bhx, bhy, aw * 0.55, aw * 0.55, sk.d);
     const w2 = sp.weapon2 && sp.weapon2(T);
-    if (w2 && !pose.unarmed) WEAP[w2](P, bhx, bhy, bA - 1.25 + (atk ? 0 : -0.2), u, T, {});
+    if (w2 && !pose.unarmed) { // the off-hand weapon keeps clear of the ground too
+      let wd2 = bA - 1.25 + (atk ? 0 : -0.2);
+      const sinks2 = (aa) => { const T2 = surf(W, HC); WEAP[w2](T2.P, bhx, bhy, aa, u, T, {}); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
+      if (Math.sin(wd2) > 0.05) for (let n = 0; n < 14 && sinks2(wd2); n++) wd2 += Math.cos(wd2) >= 0 ? -0.08 : 0.08;
+      WEAP[w2](P, bhx, bhy, wd2, u, T, {});
+    }
     // legs
     const lw = 1.9 * u * b * (sp.legW || 1), lc = (sp.legCol && sp.legCol(T)) || sk.b, boot = sp.boot && sp.boot(T);
     const leg = (off, col, front) => {
@@ -357,7 +362,14 @@
     P.limb(fsx, shY, ex, ey, aw, fc); P.limb(ex, ey, hxf, hyf, aw * 0.9, fc);
     if (sp.armGear) sp.armGear(Gx, 'front', fsx, shY, ex, ey, hxf, hyf);
     const wpn = sp.weapon && sp.weapon(T);
-    if (wpn && !pose.unarmed) WEAP[wpn](P, hxf, hyf, wa, u, T, { swing: atk === 1 });
+    if (wpn && !pose.unarmed) {
+      // a chop or a lowered weapon never sinks into the ground: if any of it would land below the foot line, tilt it up
+      // (toward level, on whichever side it points) a little at a time until it clears
+      let wd = wa;
+      const sinks = (aa) => { const T2 = surf(W, HC); WEAP[wpn](T2.P, hxf, hyf, aa, u, T, { swing: atk === 1 }); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
+      if (Math.sin(wd) > 0.05) for (let n = 0; n < 14 && sinks(wd); n++) wd += Math.cos(wd) >= 0 ? -0.08 : 0.08;
+      WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 });
+    }
     P.e(hxf, hyf, aw * 0.55, aw * 0.55, sk.b);
     if (sp.after) sp.after(Gx);
     const c = finishS(S, (sp.seed || 5) + (pose.walk || 0) * 3 + T * 11 + atk * 17);

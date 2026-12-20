@@ -375,7 +375,7 @@
   };
   // ---- weapons
   const axeW = (P, x, y, u, pose, T, back) => { // minotaur: club → bearded axe → great labrys
-    const a = pose.atk === 1 ? -2.3 : pose.atk === 2 ? 0.4 : -0.9 + (back ? 0.5 : 0), dx = Math.cos(a), dy = Math.sin(a);
+    const a = pose.atk === 1 ? -2.3 : pose.atk === 2 ? (T >= 3 ? 0.12 : 0.25) : -0.9 + (back ? 0.5 : 0), dx = Math.cos(a), dy = Math.sin(a); // the chop ends with the blade at the ground, not in it
     const L = (T >= 3 ? 11 : T >= 2 ? 9.5 : 8) * u;
     P.l(x - dx * 1.5 * u, y - dy * 1.5 * u, x + dx * L, y + dy * L, 1.1 * u, '#5a3a22');
     const tx = x + dx * L * 0.85, ty = y + dy * L * 0.85, nx = -dy, ny = dx;

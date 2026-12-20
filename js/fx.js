@@ -349,6 +349,53 @@ G.drawRope = (c, r, ox = 0, oy = 0, alpha = 1, taper = 0) => { // taper: the off
 };
 
 // ---------- render ----------
+// ---------- overhead status / buff icons: 7×7 pixel glyphs on a 9×9 tile (green rim = buff, red rim = debuff) ----------
+// letters are colours; a stat buff gets a small ▲ in the corner, a debuff a ▼, so "attack up" and "attack down" differ
+const ICON_COL = { w: '#eef2fa', s: '#9aa8c0', S: '#d4def2', g: '#ffc531', b: '#8a5a32', B: '#c89060', y: '#ffe04a', Y: '#fff6b0', o: '#ff7a1a', O: '#ffb040',
+  r: '#e8384a', R: '#ff8a9a', p: '#ff7ad8', c: '#9ae4ff', C: '#e8f8ff', G: '#5adc6a', l: '#b8ff6a', a: '#d8ff3a', k: '#1a1014', v: '#c080ff', t: '#6ad8ff' };
+const ICON_GLYPH = {
+  sword: ['.....ww', '....www', '...www.', '.gww...', '..g....', '.b.g...', 'b......'],
+  shield: ['.sssss.', 'sSSSSSs', 'sSSgSSs', 'sSggqSs', '.sSgSs.', '..sSs..', '...s...'],
+  fast: ['YYYYYYY', '.yyyyy.', '..yyy..', '...y...', '..y.y..', '.yyyyy.', 'YYYYYYY'],
+  boot: ['..BB...', 't.BB...', '..BB...', 'ttBBB..', '..BBBBB', 't.bbbbb', '.......'],
+  regen: ['..GGG..', '..GwG..', 'GGGwGGG', 'GwwwwwG', 'GGGwGGG', '..GwG..', '..GGG..'],
+  fang: ['...r...', '..rrr..', '.rrrrr.', '.rRrrr.', 'rrrrrrr', '.rrrrr.', '..rrr..'],
+  flame: ['...o...', '..oo...', '..ooo.o', '.oOoooo', '.oOYOo.', '.oOYOo.', '..ooo..'],
+  poison: ['...l...', '..lll..', '.lllll.', '.lCGll.', 'lGGGGGl', '.GGGGG.', '..GGG..'],
+  snow: ['...c...', '.c.c.c.', '..ccc..', 'cccCccc', '..ccc..', '.c.c.c.', '...c...'],
+  ice: ['ccccccc', 'cCCcccc', 'cCccctc', 'cccccct', 'ccctcct', 'ctccctt', 'ccccccc'],
+  bolt: ['....y..', '...yy..', '..yy...', '.yyyyy.', '...yy..', '..yy...', '..y....'],
+  acid: ['..a....', '.aaa.a.', '.aaa...', 'aaaaa..', 'aaaaa.a', '.aaa...', '.......'],
+  stun: ['.y...y.', 'yYy.yYy', '.y...y.', '...y...', '..yYy..', '...y...', '.......'],
+  charm: ['.pp.pp.', 'ppRpppp', 'ppppppp', '.ppppp.', '..ppp..', '...p...', '.......'],
+  skull: ['.wwwww.', 'wwwwwww', 'wkwwwkw', 'wwwwwww', '.wwkww.', '.w.w.w.', '.......'],
+};
+ICON_COL.q = '#fff6b0';
+const iconCache = new Map();
+G.statusIcon = (key, pol) => { // pol: 1 buff (green rim, ▲), -1 debuff (red rim, ▼), 0 status (red rim)
+  const ck = key + pol; let cv = iconCache.get(ck); if (cv) return cv;
+  const [c, g] = G.Art.canvas(9, 9), rim = pol > 0 ? '#3ee070' : pol < 0 ? '#ff4a5a' : '#b84ad8'; // buff green · stat debuff red · affliction purple
+  g.fillStyle = '#0a0608'; g.fillRect(0, 0, 9, 9); g.fillStyle = rim; g.fillRect(0, 0, 9, 1); g.fillRect(0, 8, 9, 1); g.fillRect(0, 0, 1, 9); g.fillRect(8, 0, 1, 9);
+  g.fillStyle = '#1c1220'; g.fillRect(1, 1, 7, 7);
+  (ICON_GLYPH[key] || []).forEach((row, y) => { for (let x = 0; x < 7; x++) { const ch = row[x]; if (ch !== '.' && ICON_COL[ch]) { g.fillStyle = ICON_COL[ch]; g.fillRect(1 + x, 1 + y, 1, 1); } } });
+  if (pol && (key === 'sword' || key === 'shield' || key === 'fast' || key === 'boot')) { // ▲ / ▼ in the bottom-right corner
+    g.fillStyle = '#0a0608'; g.fillRect(5, 5, 4, 4); g.fillStyle = pol > 0 ? '#5aff7a' : '#ff5a5a';
+    if (pol > 0) { g.fillRect(7, 6, 1, 1); g.fillRect(6, 7, 3, 1); } else { g.fillRect(6, 6, 3, 1); g.fillRect(7, 7, 1, 1); }
+  }
+  iconCache.set(ck, c); return c;
+};
+// every timed effect on a unit, in a fixed order so the row never shuffles: buffs first, then afflictions
+G.unitIcons = (u) => {
+  const out = [], st = u.status || {}; let atk = 1, arm = 0, aspd = 1, spd = 1, hot = false, ls = false;
+  for (const b of u.buffs || []) { if (b.k === 'atk') atk *= b.v; else if (b.k === 'armor') arm += b.v; else if (b.k === 'aspd') aspd *= b.v; else if (b.k === 'spd') spd *= b.v; else if (b.k === 'hot') hot = true; else if (b.k === 'ls') ls = true; }
+  if (atk > 1.01) out.push(['sword', 1]); if (arm > 0) out.push(['shield', 1]); if (aspd > 1.01) out.push(['fast', 1]); if (spd > 1.01) out.push(['boot', 1]);
+  if (hot) out.push(['regen', 1]); if (ls) out.push(['fang', 1]);
+  if (atk < 0.99) out.push(['sword', -1]); if (arm < 0) out.push(['shield', -1]); if (aspd < 0.99) out.push(['fast', -1]); if (spd < 0.99) out.push(['boot', -1]);
+  if (u.burn > 0) out.push(['flame', 0]); if (st.poison) out.push(['poison', 0]); if (st.frozen > 0) out.push(['ice', 0]); else if (st.frost) out.push(['snow', 0]);
+  if (st.shock > 0) out.push(['bolt', 0]); if (st.acid) out.push(['acid', 0]); if (u.stun > 0 && !(st.frozen > 0) && !(st.shock > 0)) out.push(['stun', 0]);
+  if (u.charm) out.push(['charm', 0]); if (u.zombie) out.push(['skull', 0]);
+  return out;
+};
 G.drawBattle = (ctx, B, time, opts = {}) => {
   const T = B.T;
   ctx.save();
@@ -425,19 +472,28 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, b.w * 0.35); ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.globalAlpha = 1; }
   for (const b of B.bolts) { for (const [w, c] of [[3, b.col || '#6a8aff'], [1, '#fff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); b.pts.forEach(([x, y], i) => { const jx = i && i < b.pts.length - 1 ? (Math.random() - 0.5) * 6 : 0; i ? ctx.lineTo(x + jx, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
   // bars
+  // tall creatures carry their bars lower (into the top of the silhouette) so they never leave the field, and bars,
+  // icons and crowns always stay below the title bar (B.viewTop, set by the battle scene from its camera)
   for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
-    const top = u.y - u.alt - u.z - u.spr.walk[0].ay + (u.big ? 14 : 0) - 3, w = Math.max(10, Math.min(46, u.rad * 2 + 4)), x = (u.x - w / 2) | 0;
-    if (u.hp < u.maxhp || u.card.boss || u.big) {
-      ctx.fillStyle = '#140c10'; ctx.fillRect(x - 1, top - 1, w + 2, 3 + (u.manaMax ? 2 : 0));
-      ctx.fillStyle = u.team ? '#e8384a' : '#3dd46a'; ctx.fillRect(x, top, Math.ceil(w * u.hp / u.maxhp), 1 + (u.big ? 1 : 0));
-      if (u.manaMax) { ctx.fillStyle = '#4a9aff'; ctx.fillRect(x, top + 2, Math.ceil(w * u.mana / u.manaMax), 1); }
+    const fa = u.spr.walk[0].ay - (u.big ? 14 : 0), hb = fa > 40 ? 40 + (fa - 40) * 0.35 : fa;
+    const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = !!u.card.boss;
+    const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = u.big ? 3 : 2, mH = u.manaMax ? (u.big ? 2 : 1) : 0;
+    let top = Math.round(u.y - u.alt - u.z - hb - 4);
+    if (B.viewTop != null) top = Math.max(top, Math.ceil(B.viewTop) + 3 + rows * 10 + (boss ? 11 : 0));
+    if (u.hp < u.maxhp || boss || u.big) {
+      const fw = Math.ceil(w * Math.max(0, u.hp) / u.maxhp);
+      ctx.fillStyle = '#0a0608'; ctx.fillRect(x - 1, top - 1, w + 2, hpH + (mH ? mH + 1 : 0) + 2);
+      ctx.fillStyle = u.team ? '#4a1418' : '#123a1c'; ctx.fillRect(x, top, w, hpH); // the lost part stays visible, dark
+      ctx.fillStyle = u.team ? '#ff3e50' : '#3ee070'; ctx.fillRect(x, top, fw, hpH);
+      ctx.fillStyle = u.team ? '#ff9aa4' : '#a8ffbc'; ctx.fillRect(x, top, fw, 1);
+      if (mH) { const my = top + hpH + 1; ctx.fillStyle = '#16223a'; ctx.fillRect(x, my, w, mH); ctx.fillStyle = '#4aa8ff'; ctx.fillRect(x, my, Math.ceil(w * u.mana / u.manaMax), mH); }
     }
-    if (u.card.boss) { ctx.drawImage(G.icons.crown, (u.x - 5) | 0, top - 11, 10, 10); }
-    // status pips above the bar
-    const st = u.status || {}, pips = [];
-    if (u.burn > 0) pips.push('#ff7a1a'); if (st.poison) pips.push('#6aff4a'); if (st.frost || st.frozen > 0) pips.push('#9ae4ff');
-    if (st.shock > 0) pips.push('#fff4a0'); if (st.acid) pips.push('#d8ff3a'); if (u.charm) pips.push('#ff8aff'); if (u.zombie) pips.push('#7aa04a');
-    pips.forEach((c, i) => { const px = (u.x - pips.length * 2 + i * 4) | 0, py = top - 5; ctx.fillStyle = '#140c10'; ctx.fillRect(px - 1, py - 1, 4, 4); ctx.fillStyle = c; ctx.fillRect(px, py, 2, 2); });
+    // status and buff icons in rows of up to six above the bar, then the boss crown above them
+    for (let r = 0; r < rows; r++) {
+      const row = icons.slice(r * per, r * per + per), sx = Math.round(u.x - (row.length * 10 - 1) / 2), iy = top - 11 - r * 10;
+      row.forEach(([k, pol], i) => ctx.drawImage(G.statusIcon(k, pol), sx + i * 10, iy));
+    }
+    if (boss) ctx.drawImage(G.icons.crown, (u.x - 5) | 0, top - 12 - rows * 10, 10, 10);
   }
   ctx.textAlign = 'center';
   for (const t of B.texts) { ctx.globalAlpha = Math.min(1, t.t * 3); G.txt(ctx, t.s, t.x, t.y, t.c, 7 * t.sz, 'center'); ctx.globalAlpha = 1; }
@@ -475,6 +531,38 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if ((d.age || 0) < 0.08) { c.globalAlpha = 0.8; c.drawImage(G.whiteOf(f.c), -Math.round(f.ax), -Math.round(f.ay)); }
     c.restore();
   }
+  // a spinning attack: the weapon sweeps a full circle round the body (a crisp pixel arc on the ground-plane ellipse,
+  // its near half in front of the body, its far half behind), a dust swirl turns at the feet and wind streaks whip round
+  // where the weapon's tip is in a frame (the farthest-forward solid pixels), cached per frame canvas
+  function tipOf(f) {
+    const tipCache = G._tipCache || (G._tipCache = new WeakMap());
+    let t = tipCache.get(f.c); if (t) return t;
+    const W = f.c.width, H = f.c.height, d = f.c.getContext('2d').getImageData(0, 0, W, H).data; let x1 = -1;
+    for (let x = W - 1; x >= 0 && x1 < 0; x--) for (let y = 0; y < H; y++) if (d[(y * W + x) * 4 + 3] > 60) { x1 = x; break; }
+    let sy = 0, n = 0; for (let x = Math.max(0, x1 - 2); x <= x1; x++) for (let y = 0; y < H; y++) if (d[(y * W + x) * 4 + 3] > 60) { sy += y; n++; }
+    t = { r: Math.max(6, x1 - f.ax), h: Math.max(3, f.ay - (n ? sy / n : f.ay * 0.5)) }; tipCache.set(f.c, t); return t;
+  }
+  function spinFx(c, u, f, x, y, vf, th, time, front) {
+    const tp = tipOf(f), reach = Math.max(8, Math.min(60, tp.r)), hw = Math.min(f.ay * 0.8, Math.max(4, tp.h)), flat = 0.32;
+    const P = (a, r, h) => [x + vf * Math.cos(a) * r, y - h + Math.sin(a) * r * flat];
+    if (u.spinTrail !== 0) { // the blade's trail: the last ~130 degrees of the sweep, brightest at the edge
+      const n = Math.max(10, Math.round(reach * 1.6));
+      for (let i = 0; i <= n; i++) { const q = i / n, a = th - 2.3 * (1 - q); if ((Math.sin(a) > 0) !== front) continue;
+        const [px, py] = P(a, reach, hw), al = 0.15 + q * 0.8; // a solid crescent: bright edge, a softer band inside it
+        c.globalAlpha = al; c.fillStyle = q > 0.9 ? '#ffffff' : '#eef2f8'; c.fillRect(Math.round(px), Math.round(py), 2, q > 0.5 ? 2 : 1);
+        for (const [rk, ak] of [[0.82, 0.5], [0.64, 0.25]]) { const [ix, iy] = P(a, reach * rk, hw); c.globalAlpha = al * ak; c.fillStyle = '#c8d6ea'; c.fillRect(Math.round(ix), Math.round(iy), 1, 1); } }
+    }
+    for (let k = 0; k < 3; k++) { // wind streaks curling round, at a few heights
+      const a0 = th * 1.15 + k * 2.1, h = hw * (0.35 + 0.45 * k), r = reach * (1.05 + 0.08 * k);
+      for (let i = 0; i < 7; i++) { const a = a0 - i * 0.11; if ((Math.sin(a) > 0) !== front) continue; const [px, py] = P(a, r, h);
+        c.globalAlpha = 0.32 * (1 - i / 7); c.fillStyle = '#ffffff'; c.fillRect(Math.round(px), Math.round(py), 1, 1); }
+    }
+    if (!front && u.alt + u.z < 3) { // dust swirl at the feet
+      for (let i = 0; i < 24; i++) { const a = th * 0.8 + i * 0.262; if (i % 4 === 3) continue; const r = Math.max(7, reach * (0.7 + 0.3 * ((i % 4) / 3))), [px, py] = P(a, r, 0);
+        c.globalAlpha = 0.6 - 0.12 * (i % 4); c.fillStyle = i % 2 ? '#e0d0a8' : '#c4ac7c'; c.fillRect(Math.round(px), Math.round(py), 3, 1); }
+    }
+    c.globalAlpha = 1;
+  }
   function drawUnit(c, u, time) {
     const f = G.unitFrame(u, time), lvl = G.hurtLvl(u), mat = G.matOf(u.def);
     const bob = u.hover ? Math.sin(time * 3 + u.anim) * 2 : 0, grounded = u.alt < 4 && u.z < 2;
@@ -485,19 +573,23 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
+    const vf = G.Motion ? G.Motion.faceOf(u) : u.face, spinA = G.Motion ? G.Motion.spinOf(u) : null; // the facing as drawn (eases through turns), spin angle
     const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || !!a.s.back !== back) continue;
       const [hx, hy] = M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
-      G.drawRope(c, r, x + u.face * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35)); } };
+      G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35)); } };
     if (RL) rope(true);
     if (B.ropes.length) for (const fr of B.ropes) if (fr.u === u && fr.s.back) G.drawRope(c, fr.r, 0, -(fr.z || 0), (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * ra); // ability ropes held in the far hand
-    c.save(); c.translate(x, y); if (u.face < 0) c.scale(-1, 1);
+    if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, false); // the far half of the sweep and the swirl, behind the body
+    c.save(); c.translate(x, y); if (vf < 0) c.scale(-1, 1);
     if (M) { if (M.dx || M.dy) c.translate(M.dx, M.dy); if (M.rot) c.rotate(M.rot); if (M.sx !== 1 || M.sy !== 1) c.scale(M.sx, M.sy); }
     if (lvl >= 2 && walkV && grounded && !u.big) c.rotate(lvl >= 3 ? 0.07 : 0.04); // hunched forward when badly hurt
     if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); c.scale(1 - 0.05 * k, 1 + 0.04 * k); }
     if (u.invis > 0) c.globalAlpha = 0.25 + Math.sin(time * 20) * 0.08;
     else if (mat === 'spirit' && lvl >= 2) c.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(time * (lvl >= 3 ? 17 : 9) + u.anim));
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
-    c.drawImage(lvl ? G.woundOf(f.c, mat, lvl, mat === 'flesh' ? G.bloodOf(u.def) : null) : f.c, -Math.round(f.ax), -Math.round(f.ay));
+    const body = lvl ? G.woundOf(f.c, mat, lvl, mat === 'flesh' ? G.bloodOf(u.def) : null) : f.c;
+    c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay));
+    if (M && M.mir > 0.02) { const ga = c.globalAlpha; c.save(); c.scale(-1, 1); c.globalAlpha = ga * M.mir; c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); } // mid-turn: the far side shows too
     const h = f.ay;
     const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; c.drawImage(G.tintOf(f.c, col), -Math.round(f.ax), -Math.round(f.ay)); c.globalAlpha = 1; };
     if (u.zombie) tint('#5a8a2a', 0.45);
@@ -508,6 +600,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.charm) tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1);
     if (u.flash > 0) { c.globalAlpha = Math.min(1, u.flash * 8); c.drawImage(G.whiteOf(f.c), -Math.round(f.ax), -Math.round(f.ay)); }
     c.restore();
+    if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, true); // the near half of the sweep, in front of the body
     if (RL) rope(false);
     if (u.burn > 0) for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#ff6a1a' : '#ffd040'; c.fillRect(x - u.rad + ((k * 7 + time * 50) % (u.rad * 2)), y - h * 0.4 - ((time * 30 + k * 5) % (h * 0.6)), 2, 3); }
     const bf = u.buffs.find((b) => b.k === 'armor'); if (bf) { c.strokeStyle = 'rgba(120,180,255,0.6)'; c.beginPath(); c.ellipse(x, y - h / 2, u.rad + 3, h / 2 + 2, 0, 0, 7); c.stroke(); }

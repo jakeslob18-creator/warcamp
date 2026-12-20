@@ -110,7 +110,11 @@
     } else if (atk === 2) {
       hdN = [shN[0] + reach * 0.8, shN[1] + reach * 0.46];
       hdF = two || fists ? [shN[0] + reach * 0.66, shN[1] + reach * 0.56] : [shF[0] - 8, shF[1] + reach * 0.74];
-    } else { hdN = J(shN[0], shN[1], reach * 0.9, -sw * 0.34 + 0.16); hdF = J(shF[0], shF[1], reach * 0.9, sw * 0.3 - 0.1); }
+    } else { // idle / walk: an armed giant carries its weapon with the elbow bent and the hand out front (so a club or spear
+      // is held up ahead of the face instead of dragging on the ground or standing up through the head); empty hands swing
+      const armed = !!spec.weaponFn && !fists && !pose.unarmed;
+      hdN = armed ? J(shN[0], shN[1], reach * 0.72, 0.8 - sw * 0.1) : J(shN[0], shN[1], reach * 0.9, -sw * 0.34 + 0.16);
+      hdF = J(shF[0], shF[1], reach * 0.9, sw * 0.3 - 0.1); }
     if (atk && pose.atkVar === 'sweep' && !wing) { // a flat sweep: wound back low behind the hip, then swung straight out in front
       if (atk === 1) { hdN = [shN[0] - reach * 0.78, shN[1] + reach * 0.32]; hdF = two ? [shN[0] - reach * 0.6, shN[1] + reach * 0.42] : [shF[0] + 4, shF[1] + reach * 0.78]; }
       else { hdN = [shN[0] + reach * 0.86, shN[1] + reach * 0.34]; hdF = two ? [shN[0] + reach * 0.68, shN[1] + reach * 0.4] : [shF[0] - 6, shF[1] + reach * 0.72]; }
@@ -213,7 +217,7 @@
   const AW = (j, up, down, idle) => j.pose.atk && j.pose.atkVar === 'sweep' ? (j.pose.atk === 1 ? -1.5 : 1.35) : j.pose.atk === 1 ? up : j.pose.atk === 2 ? down : idle;
   const W8 = {
     club(P, j, big, tier = big ? 3 : 1) { // gnarled wood → studded with bone teeth → iron-banded with steel spikes
-      const a = AW(j, -2.6, 1.75, 0.55 + j.sw * 0.1), L = tier >= 3 ? 34 : 30;
+      const a = AW(j, -2.6, 1.75, 2.3 + j.sw * 0.06), L = tier >= 3 ? 34 : 30; // carried angled up and forward
       const [hx, hy] = j.hdN, [tx, ty] = J(hx, hy, L, a), [bx, by] = J(hx, hy, 4, a + PI), wood = tier >= 3 ? '#5a3e26' : '#6b4a2e';
       const d = [(tx - hx) / L, (ty - hy) / L], n = [-d[1], d[0]];
       cap(P, bx, by, tx, ty, 2.6, tier >= 3 ? 7.2 : 6.4, OL(wood)); cap(P, bx, by, tx, ty, 1.9, tier >= 3 ? 6.4 : 5.6, sh(wood, -0.25)); cap(P, bx - 0.6, by - 0.6, tx - 0.8, ty - 0.8, 1.1, tier >= 3 ? 4.6 : 4, wood);
@@ -225,7 +229,7 @@
       if (tier >= 2) band(P, hx, hy, tx, ty, 0.08, 3, '#3a2616'); // leather grip
     },
     trunk(P, j, tier) { // a whole tree trunk; iron-capped at tier 3
-      const a = AW(j, -2.55, 1.7, 2.45 + j.sw * 0.08), L = 46;
+      const a = AW(j, -2.55, 1.7, 2.2 + j.sw * 0.06), L = 46;
       const [hx, hy] = j.hdN, [tx, ty] = J(hx, hy, L, a), [bx, by] = J(hx, hy, 8, a + PI);
       limb(P, bx, by, tx, ty, 9, '#5e4028');
       for (let i = 0; i < 5; i++) { const t = 0.2 + i * 0.17; P.l(hx + (tx - hx) * t - 2, hy + (ty - hy) * t, hx + (tx - hx) * t + 2, hy + (ty - hy) * t + 1, 0.8, '#3e2a18'); }
@@ -234,7 +238,7 @@
       else { ball(P, tx, ty, 8.5, 8.5, '#6a6e76'); band(P, hx, hy, tx, ty, 0.85, 6, '#4a4e56'); for (let i = 0; i < 6; i++) { const aa = i * PI / 3; P.p([[tx + Math.cos(aa) * 7, ty + Math.sin(aa) * 7], [tx + Math.cos(aa) * 13, ty + Math.sin(aa) * 13], [tx + Math.cos(aa + 0.35) * 7, ty + Math.sin(aa + 0.35) * 7]], '#bfc4cc'); } }
     },
     iceaxe(P, j, tier) {
-      const a = AW(j, -2.55, 1.7, 2.55 + j.sw * 0.08), L = tier >= 3 ? 44 : 38;
+      const a = AW(j, -2.55, 1.7, 2.4 + j.sw * 0.06), L = tier >= 3 ? 44 : 38;
       const [hx, hy] = j.hdN, [tx, ty] = J(hx, hy, L, a), [bx, by] = J(hx, hy, 6, a + PI);
       limb(P, bx, by, tx, ty, 3.6, tier >= 2 ? '#4a4e58' : '#6b4a2e');
       const n = Math.atan2(ty - hy, tx - hx) + PI / 2, bw = tier >= 3 ? 15 : 12;
@@ -244,7 +248,7 @@
       for (let i = 0; i < 3; i++) P.p([[tx - 2 + i * 2, ty + 3], [tx - 1 + i * 2, ty + 8 + i], [tx + i * 2, ty + 3]], '#e8f8ff');
     },
     flamesword(P, j, tier) {
-      const a = AW(j, -2.55, 1.7, 2.6 + j.sw * 0.08), L = tier >= 3 ? 50 : 44;
+      const a = AW(j, -2.55, 1.7, 2.45 + j.sw * 0.06), L = tier >= 3 ? 50 : 44;
       const [hx, hy] = j.hdN, [tx, ty] = J(hx, hy, L, a);
       const n = Math.atan2(ty - hy, tx - hx) + PI / 2, w = 4.5;
       P.l(hx - Math.cos(n) * 7, hy - Math.sin(n) * 7, hx + Math.cos(n) * 7, hy + Math.sin(n) * 7, 3, tier >= 3 ? '#e8c040' : '#5a5458');
@@ -256,7 +260,7 @@
       const [px, py] = J(hx, hy, 5, a + PI); ball(P, px, py, 2.6, 2.6, tier >= 3 ? '#e8c040' : '#6a6468');
     },
     trident(P, j, tier) {
-      const a = AW(j, -2.6, 1.6, 2.95 + j.sw * 0.05), L = 58;
+      const a = AW(j, -2.6, 1.6, 2.45 + j.sw * 0.04), L = 58; // carried tilted forward, out in front of the face
       const [hx, hy] = j.hdN, [tx, ty] = J(hx, hy, L * 0.75, a), [bx, by] = J(hx, hy, L * 0.3, a + PI);
       limb(P, bx, by, tx, ty, 3.2, '#b08a3a');
       const d = [(tx - hx) / (L * 0.75), (ty - hy) / (L * 0.75)], n = [-d[1], d[0]];
@@ -315,14 +319,21 @@
       const [x, y] = j.head, r = j.headR, sk = j.skin;
       oball(P, x, y, r * 0.95, r * 0.9, sk);
       oball(P, x + r * 0.35, y + r * 0.6, r * 0.95, r * 0.55, sh(sk, -0.05)); // big underbite jaw
-      P.l(x + r * 0.05, y - r * 0.3, x + r * 0.8, y - r * 0.3, r * 0.26, sh(sk, -0.35));
-      eye(P, x + r * 0.48, y - r * 0.08, r * 0.17, '#3a2a1a'); eye(P, x + r * 0.8, y - r * 0.06, r * 0.15, '#3a2a1a');
+      // a bald, lumpy crown with a few warts (the eyes are crisp 2-pixel eyes added after finishing: GIANTS.ogre.post)
+      const q = j.q, dk = sh(sk, -0.34);
+      P.e(x - r * 0.38, y - r * 0.6, r * 0.3, r * 0.2, sh(sk, 0.1)); P.e(x + r * 0.15, y - r * 0.7, r * 0.26, r * 0.16, sh(sk, 0.12)); // bumps
+      for (const [wx, wy] of [[-0.6, -0.15], [0.02, -0.48], [0.72, 0.28]]) P.e(x + r * wx, y + r * wy, q * 0.6, q * 0.6, sh(sk, -0.24)); // warts
+      P.l(x + r * 0.1, y - r * 0.27, x + r * 0.92, y - r * 0.2, q * 1.15, dk); // heavy brow ridge over the eye
       P.e(x + r * 1.0, y + r * 0.18, r * 0.22, r * 0.18, sh(sk, 0.05));
       P.p([[x + r * 0.45, y + r * 0.45], [x + r * 0.55, y + r * 0.05], [x + r * 0.65, y + r * 0.45]], '#efe6c8');
       P.p([[x + r * 1.05, y + r * 0.45], [x + r * 1.12, y + r * 0.12], [x + r * 1.2, y + r * 0.45]], '#efe6c8');
-      P.e(x - r * 0.1, y - r * 0.95, r * 0.28, r * 0.35, '#3a2a1a'); // topknot
-      if (j.tier >= 2) { ball(P, x - r * 0.05, y - r * 0.62, r * 1.0, r * 0.45, '#7a6a5a'); P.l(x - r * 0.9, y - r * 0.4, x + r * 0.85, y - r * 0.4, 1.2, '#4a3e30'); } // dented pot helm
-      if (j.tier >= 3) { ball(P, x - r * 0.05, y - r * 0.66, r * 1.05, r * 0.5, '#8a8e96'); for (const s of [-1, 1]) P.p([[x + s * r * 0.6, y - r * 0.9], [x + s * r * 1.2, y - r * 1.7], [x + s * r * 0.85, y - r * 0.7]], '#e8dcc0'); rivets(P, [[x - r * 0.5, y - r * 0.55], [x, y - r * 0.6], [x + r * 0.5, y - r * 0.55]], '#8a8e96'); }
+      if (j.tier >= 2) { // a crude iron skullcap, strapped on and riveted (sits above the brow, the eyes stay clear)
+        P.e(x - r * 0.14, y - r * 0.6, r * 0.84, r * 0.42, '#24242a');
+        ball(P, x - r * 0.14, y - r * 0.63, r * 0.78, r * 0.36, j.tier >= 3 ? '#80848c' : '#6c6f76');
+        P.l(x - r * 0.9, y - r * 0.34, x + r * 0.6, y - r * 0.42, q * 1.1, '#4a3424'); // strap rim
+        rivets(P, [[x - r * 0.48, y - r * 0.5], [x + r * 0.12, y - r * 0.55]], j.tier >= 3 ? '#80848c' : '#6c6f76');
+      }
+      if (j.tier >= 3) for (let i = 0; i < 3; i++) spike(P, x - r * 0.62 + i * r * 0.42, y - r * 0.88 - (i === 1 ? r * 0.06 : 0), -0.35 + i * 0.3, r * 0.42, 1.3); // three iron spikes on the cap
     },
     hill(P, j) {
       const [x, y] = j.head, r = j.headR, sk = j.skin, hair = j.tier >= 3 ? '#4a2e1a' : '#5a3a22';
@@ -466,7 +477,10 @@
   };
   const GIANTS = {
     ogre: Object.assign({ h: 34, skin: '#a08e5c', build: 1.25, belly: 1.5, hunch: 0.25, headR: 14, headX: 9, head: 'ogre', seed: 21, wk: 1.35,
-      weaponFn: (P, j) => W8.club(P, j, j.tier >= 3, j.tier) }, tierGear('#7a6a50')),
+      weaponFn: (P, j) => W8.club(P, j, j.tier >= 3, j.tier),
+      // two crisp pixels under the brow, about a third of the way back from the face: pale yellowed white behind, dark pupil in front
+      post: (c, j, ox, oy, S) => { const g = c.getContext('2d'), [x, y] = j.head, r = j.headR, ex = Math.round(ox + (x + r * 0.38) * S), ey = Math.round(oy + (y - r * 0.08) * S);
+        g.fillStyle = '#f0e2a8'; g.fillRect(ex, ey, 1, 1); g.fillStyle = '#140c08'; g.fillRect(ex + 1, ey, 1, 1); } }, tierGear('#7a6a50')),
     troll: Object.assign({ h: 41, skin: '#5f8458', build: 1.1, belly: 0.95, hunch: 1, armL: 1.35, headR: 11.5, headX: 11, head: 'troll', seed: 33, wk: 1.4,
       weaponFn: (P, j) => W8.club(P, j, j.tier >= 2, j.tier) }, tierGear('#6b5a3a', { loin3: '#3a3028' })),
     hill_giant: Object.assign({ h: 55, skin: '#c8966a', build: 1.3, belly: 1.2, hunch: 0.2, headR: 11.5, head: 'hill', seed: 45, twoHand: true, wk: 1.1,
@@ -811,7 +825,7 @@
 
   // Redraws of existing giants, with their identity kept
   if (G.UNITS.forest_troll) Object.assign(G.UNITS.forest_troll, { cls: 'brawler', regen: 0.012, rad: 12, tameable: true, foot: [5, 'bare'],
-    ability: Object.assign(G.UNITS.forest_troll.ability || {}, { desc: 'Knits flesh back together, healing 35%. Trolls also regenerate constantly.' }) });
+    ability: Object.assign(G.UNITS.forest_troll.ability || {}, { desc: 'Knits flesh back together, healing 35%. Trolls also regenerate constantly, but burning or acid halves all their healing.' }) });
   if (G.UNITS.cyclops) Object.assign(G.UNITS.cyclops, { cls: 'brawler', rad: 17, tameable: true, foot: [8, 'bare'], passive: 'gi_cyclops_boulder',
     ability: Object.assign(G.UNITS.cyclops.ability || {}, { desc: 'Cracks the ground, launching nearby units. Between stomps it rips boulders out of the earth and hurls them.' }) });
 

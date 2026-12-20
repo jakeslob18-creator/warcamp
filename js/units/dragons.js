@@ -159,7 +159,7 @@
       const sway = flying ? 4 : sw * 3;
       const pts = av === 'tail' ? (pose.atk === 1 && !flying ? curve([bx - 22, by + 2], [bx - 52, by - 20], [bx - 40, by - 54], 16) // coiled up high behind
         : curve([bx - 22, by + 2], [bx - 34, by - 46], [bx + 22, by - 44], 16)) // lashed over the back, the tip out past the shoulders
-        : curve([bx - 22, by + 2], [bx - 52, by + 14 + sway], [bx - 74, by + 30 - sway * 0.5], 16);
+        : curve([bx - 22, by + 2], [bx - 50, by + 14 + sway + Math.min(0, tilt) * 50], [bx - 66, by + 30 - sway * 0.5 + Math.min(0, tilt) * 90], 16); // rearing up (tilt < 0) lifts the tail so its tip stays off the ground; the tip ends inside the frame (it used to be cut flat at the left edge)
       tube(g, pts, 9 * chub, 1.6, body, 1.1);
       // belly plates on tail underside
       for (let i = 2; i < pts.length - 3; i += 2) { const p = pts[i], r = (9 - 7.4 * i / 16) * chub; P.e(p[0] + 0.5, p[1] + r * 0.6, r * 0.65, r * 0.32, SH(belly, -0.1)); }

@@ -78,7 +78,7 @@
       tk: clamp(h / 22, 0.75, 2.2),        // translation scale by size
       rk: huge ? 0.6 : heavy ? 0.8 : 1,     // big things rotate less
       breath: huge ? 1.6 : 2.3, bAmp: huge ? 0.018 : 0.014,
-      turnT: huge ? 0.16 : heavy ? 0.13 : 0.1,
+      turnT: huge ? 0.19 : heavy ? 0.15 : 0.12, // a turn takes a beat: longer for the heavy and the huge
       ant: heavy || huge ? 0.24 : 0.16,     // anticipation window before a basic attack lands
     };
     P.st = ST[P.style] || ST.slash;
@@ -90,9 +90,9 @@
     if (!m || m.spr !== u.spr) {
       const old = m;
       m = u._mo = { spr: u.spr, P: profile(u), ph: (u.anim || 0) * 1.7 + (u.x * 0.37 + u.y * 0.61) % 6.28,
-        px: u.x, py: u.y, pa: u.alt + u.z, fwd: 0, vz: 0, mv: 0, lean: 0, face: u.face, turn: 0,
+        px: u.x, py: u.y, pa: u.alt + u.z, fwd: 0, vz: 0, mv: 0, lean: 0, face: u.face, turn: 0, since: 9, want: u.face, wantT: 0, spinA: 0, spinOn: false,
         swing: 0, sw0: 0, wAt: 0, ant: 0, land: 0, air: false, imp: 0, lastAnim: u.anim || 0, slammed: false };
-      if (old) { m.face = old.face; m.ph = old.ph; }
+      if (old) { m.face = old.face; m.ph = old.ph; m.since = old.since; }
     }
     return m;
   }
@@ -116,9 +116,26 @@
     const acc = clamp((m.fwd - prevF) / dt, -6, 6);
     m.lean += (P.lean * (m.fwd > 0 ? m.fwd : m.fwd * 0.7) + acc * P.lean * 0.12 - m.lean) * (1 - Math.exp(-dt * 7));
     m.vz += ((jump ? 0 : va) - m.vz) * k;
-    // turning: a quick squash through the middle instead of an instant flip
-    if (u.face !== m.face) { m.face = u.face; m.turn = m.turn > 0 ? P.turnT - m.turn : P.turnT; }
-    else if (m.turn > 0) m.turn = Math.max(0, m.turn - dt);
+    // spinning attacks (whirlwind, chain whirl, grave cleave): u.spinFor keeps the spin going; when it runs out the unit
+    // finishes the turn it is in, so it comes out of the spin facing the way it should
+    const TAU = Math.PI * 2, rate = u.spinRate || 16;
+    if (u.spinFor > 0) { if (!m.spinOn) { m.spinOn = true; m.spinA = 0; m.turn = 0; } u.spinFor -= dt; m.spinA += rate * dt; }
+    else if (m.spinOn) {
+      const goal = u.face === m.face ? Math.ceil(m.spinA / TAU) * TAU : (Math.floor(m.spinA / TAU) + (m.spinA % TAU < Math.PI ? 0.5 : 1.5)) * TAU;
+      if (m.spinA + rate * dt >= goal) { m.spinOn = false; m.spinA = 0; m.face = u.face; m.want = u.face; m.since = 0; } else m.spinA += rate * dt;
+    }
+    // turning: a real turn, not a mirror flip. The body narrows through the middle with ease in / out, crouches a little
+    // and leans into the new way. The DRAWN facing also waits out brief twitches (a target straight above or below):
+    // a new facing must hold for a moment, and turns are spaced out, unless the unit is striking that way right now
+    m.since += dt;
+    if (!m.spinOn && u.face !== m.face) {
+      if (m.want !== u.face) { m.want = u.face; m.wantT = 0; } else m.wantT += dt;
+      const now = u.swing > m.swing + 0.02 || !!u.grab || !!u.channel || u.blockT > 0;
+      if (now || (m.wantT >= 0.06 && m.since >= 0.22)) {
+        m.face = u.face; m.turn = m.turn > 0 ? P.turnT - m.turn : P.turnT; m.since = 0;
+        if ((P.heavy || P.huge) && u.alt + u.z < 2 && B) dust(B, u.x, u.y, P.huge ? 4 : 2); // a heavy pivot scuffs the dirt
+      }
+    } else { m.want = m.face; m.wantT = 0; if (m.turn > 0) m.turn = Math.max(0, m.turn - dt); }
     // attacks: a fresh swing starts when u.swing jumps up
     if (u.swing > m.swing + 0.02) { m.sw0 = u.swing; m.wAt = m.ant; m.slammed = false;
       // big units with alternate attacks: about half their swings use one (bite / claw / tail, smash / sweep...), never the same one three times running
@@ -155,11 +172,11 @@
   }
 
   // ---------- pose: a pure read of the state ----------
-  const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
+  const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mir: 0 }; // mir: how strongly a mirrored twin shows (a body seen front-on mid-turn)
   function pose(u, time, B) {
     const m = u._mo; if (!m || !u.spr || m.spr !== u.spr) return Z;
     const P = m.P, st = u.status || {}, bt = (B && B.time) || time || 0;
-    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1;
+    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mir = 0;
     if (st.frozen > 0) return O; // frozen solid: no motion at all
     const alt = u.alt + u.z, flying = (u.alt > 6 || u.z > 6) && u.spr.fly, a = u.anim || 0;
     const mv = m.mv, idle = 1 - Math.max(mv, u.swing > 0 ? 1 : 0, m.ant);
@@ -212,8 +229,15 @@
     if (u.blockK > 0) { const q = u.blockK * u.blockK; O.dx -= 1.6 * q * tk; O.rot -= 0.07 * q * rk; }
     // landing squash
     if (m.land > 0) { const q = m.land; O.sy *= 1 - 0.12 * q; O.sx *= 1 + 0.08 * q; }
-    // turning through the middle: scale x runs -1 -> 1 over the turn
-    if (m.turn > 0) { let v = 1 - 2 * (m.turn / P.turnT); if (Math.abs(v) < 0.12) v = v < 0 ? -0.12 : 0.12; O.sx *= v; }
+    // spinning: the body turns all the way round, again and again (cos of the spin angle across, never a flat card),
+    // leaning into the spin and bobbing a pixel each half turn
+    // a body is about as wide seen front-on as from the side, so it never thins to a card: it narrows to about half,
+    // and around the front-on moment a faint mirrored twin fills in the other side (a symmetric, facing-you silhouette)
+    const turnW = (v) => { const a = Math.abs(v); O.sx *= (v < 0 ? -1 : 1) * (0.45 + 0.55 * a); O.mir = Math.max(O.mir, clamp(1 - a / 0.45, 0, 1) * 0.55); };
+    if (m.spinOn) { turnW(Math.cos(m.spinA)); O.rot += 0.06 * P.rk; O.dy -= Math.abs(Math.sin(m.spinA)); }
+    // turning: eased through the middle (never narrower than a fifth), a little crouch and a lean into the new way
+    else if (m.turn > 0) { const e = smooth(1 - m.turn / P.turnT), s2 = Math.sin(Math.PI * e);
+      turnW(-Math.cos(Math.PI * e)); O.sy *= 1 - 0.04 * s2; O.dy += 1.2 * s2; O.rot += 0.08 * s2 * P.rk; }
     O.dx = Math.round(O.dx); O.dy = Math.round(O.dy);
     return O;
   }
@@ -228,8 +252,8 @@
   // a world point on the unit's body (e.g. an ability's hand anchor) moved with the pose
   function hand(u, wx, wy) {
     const B = u._mo && u._mo.B, X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z);
-    const [lx, ly] = xf(u, (wx - X) * u.face, wy - Y, B ? B.time : 0, B);
-    return [X + lx * u.face, Y + ly];
+    const vf = faceOf(u), [lx, ly] = xf(u, (wx - X) * vf, wy - Y, B ? B.time : 0, B);
+    return [X + lx * vf, Y + ly];
   }
   function animStep(u, md, dt) {
     if (!(dt > 0) || !(md >= 0)) return 0; // the first frame can carry a negative dt
@@ -237,5 +261,8 @@
     return clamp(fr, dt * 1.5, dt * 14);
   }
 
-  G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, pose, xf, hand, animStep, styleOf: (u) => state(u).P.style };
+  // the facing as DRAWN (it lags the logical facing through a turn and while a twitch settles) and the spin angle (or null)
+  function faceOf(u) { const m = u._mo; return m && m.spr === u.spr && m.face ? m.face : u.face; }
+  const spinOf = (u) => { const m = u._mo; return m && m.spinOn && m.spr === u.spr ? m.spinA : null; };
+  G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, pose, xf, hand, animStep, faceOf, spinOf, styleOf: (u) => state(u).P.style };
 })();

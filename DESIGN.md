@@ -161,6 +161,17 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Rarity odds: 45% common, 25% uncommon, 18.5% rare, 7% epic, 4% legendary, 0.5% mythic (the Four-Leaf Clover shifts them to 30 / 27 / 24 / 11 / 6.5 / 1.5).
 - The Worg's name is singular.
 
+## Spins and turns, battle stats, HUD icons, dens by tier, clipping, shop and pack layout (v0.9.12)
+- Spins and turns: the orc berserker's whirlwind (and the chain devil's chain whirl, the draugr's grave cleave) is a real spin with the weapon sweeping a pixel trail round the body; ordinary turns are a quick eased turn (never a flat card flip), with a facing dead-zone so units don't twitch.
+- Battle HUD: every buff, debuff and status shows as a small icon above the unit's head (sword for attack up, shield for armor up, flame, poison, snowflake, ice, stun...); health and mana bars are thicker and outlined, sit lower on tall creatures and always stay on screen; a bold TEAM n / max counter turns gold when full and flashes red when a unit won't fit. War Drums now only buffs allies inside its circle.
+- Battle stats: an arrow tab on the right of the battlefield slides out a stats panel (Damage / Healing / Tanked, yours or the enemy's, live during the fight and on the results screen). Damage is health actually removed, healing is health actually restored, tanked is raw damage before armor, resists and shield blocks; spells and summons get their own rows.
+- Controls: the Auto button is gone; the speed button cycles ½× / 1× / 2× / 3×, and a Pause button freezes the fight (unit info, the stats panel and the menu still work).
+- Beast dens: the beast is tier 1 at X-1 and tier 2 from X-2 (rare in stage 1, epic in 2, legendary in 3) and the card you tame matches it; dens stay hard through a stronger pack leader and more escorts.
+- Frozen units are frail (they take 1.5× damage) and frozen flyers fall out of the sky until they thaw. Trolls heal half as much while burning or acid-burnt.
+- Clipping pass: giants carry their weapons up and in front (forest troll, ogre, storm giant...), no weapon sinks into the ground on any chop, and a dozen smaller fixes; the Goblin King has one eye; the Ogre Brute has visible eyes and new headgear.
+- Shop and packs: tap a booster pack and a green Buy appears under it, like the cards; a Map button gives a read-only peek at the stage map for planning. In packs, Take sits under the chosen card and Skip is centred below. The starter pack is a normal random pack. Rarity halos follow a hovered card.
+- Cards: the MYTHIC label always fits beside a slightly smaller team-size dot. The stage-clear screen no longer flashes the stage after next. Worg Rider is singular.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

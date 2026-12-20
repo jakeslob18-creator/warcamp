@@ -326,12 +326,16 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
           c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
           c.fillStyle = on ? '#ffd23a' : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(qx + ps / 2, qy + 1); c.lineTo(qx + ps - 1, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps - 1); c.lineTo(qx + 1, qy + ps / 2); c.fill();
           if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } }
-      } else { const ms = Math.max(7, w * 0.09); G.txt(c, 'MYTHIC', ax + b * 0.6 + 2, ay + b * 1.5 + ms * 0.6, '#ff9aaa', ms, 'left', true); }
-      const cr = Math.max(6, Math.round(NUM * 0.72)), ccx = ax + aw - cr - 1, ccy = ay + cr + 1;
+      }
+      // the team-size dot (a touch smaller than before), and the MYTHIC label sized to always fit beside it, like the stats
+      const cr = Math.max(5, Math.round(NUM * 0.64)), ccx = ax + aw - cr - 1, ccy = ay + cr + 1;
+      if (def.rarity === 'mythic') { const mx = ax + b * 0.6 + 2, room = ccx - cr - 3 - mx; let ms = Math.max(7, w * 0.09);
+        c.font = `700 ${ms}px ${G.FONT}`; const w0 = c.measureText('MYTHIC').width; if (w0 + 2 > room) ms = Math.max(4.5, ms * (room - 2) / w0);
+        G.txt(c, 'MYTHIC', mx, ay + b * 1.5 + ms * 0.6, '#ff9aaa', ms, 'left', true); }
       c.fillStyle = '#140c10'; c.beginPath(); c.arc(ccx, ccy, cr + 1, 0, 7); c.fill();
       c.fillStyle = '#2f62e0'; c.beginPath(); c.arc(ccx, ccy, cr, 0, 7); c.fill();
       c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc(ccx - cr * 0.25, ccy - cr * 0.3, cr * 0.45, 0, 7); c.fill();
-      G.txt(c, String(def.cost), ccx, ccy + 0.5, '#fff', NUM, 'center', false);
+      G.txt(c, String(def.cost), ccx, ccy + 0.5, '#fff', Math.min(NUM, cr * 1.55), 'center', false);
       if (st.count > 1) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);
     }
     c.restore();

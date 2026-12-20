@@ -108,7 +108,7 @@ G.TAMEABLE = ['dire_wolves', 'forest_troll', 'young_drake', 'cyclops'];
 G.SPELLS = {
   heal:      { name: 'Healing Light',   rarity: 'common',   radius: 45, power: 25, kind: 'heal', desc: 'Heal allies in an area.' },
   lightning: { name: 'Lightning Strike',rarity: 'uncommon', radius: 24, power: 45, kind: 'dmg', ignite: 0.4, desc: 'A bolt from above. May ignite grass.' },
-  drums:     { name: 'War Drums',       rarity: 'uncommon', radius: 999, power: 0.4, kind: 'buff', desc: 'All allies +40% attack for 6s.' },
+  drums:     { name: 'War Drums',       rarity: 'uncommon', radius: 60, power: 0.4, kind: 'buff', desc: 'Allies in the circle +40% attack for 6s.' },
   fireball:  { name: 'Fireball',        rarity: 'rare',     radius: 34, power: 40, kind: 'dmg', ignite: 1, desc: 'Big explosion. Sets everything on fire.' },
   meteor:    { name: 'Meteor',          rarity: 'epic',     radius: 55, power: 130, kind: 'dmg', ignite: 1, crater: true, desc: 'Leaves a smoking crater.' },
 };

@@ -158,7 +158,11 @@
       castPt = [chx + 1.3 * u, chy - 0.3 * u];
     }
     // --- weapon arm (while casting, the blade is held low and trails out behind) ---
-    const a = cast ? 2.95 : pose.atk === 1 ? -2.45 : pose.atk === 2 ? 0.55 : fly ? -1.15 + (pose.wing === 1 ? -0.12 : 0.1) : -0.95 + sw * 0.2;
+    let a = cast ? 2.95 : pose.atk === 1 ? -2.45 : pose.atk === 2 ? 0.55 : fly ? -1.15 + (pose.wing === 1 ? -0.12 : 0.1) : -0.95 + sw * 0.2;
+    if (pose.atk === 2 && !fly && !cast) { // the downstroke ends with the weapon at the ground, never through it
+      const wl = (s.weapon === 'flamesword' ? 19 : s.weapon === 'greatsword' ? (t3 ? 15.5 : t2 ? 14 : 12.5) + 1.5 : (t3 ? 9 : 8) + 2.5) * u;
+      for (let it = 0; it < 4; it++) { const hy0 = shY + Math.sin(a + 1.25) * 5 * u, room = fy - 1.5 * u - hy0; a = Math.min(a, Math.asin(Math.max(-1, Math.min(1, room / wl)))); }
+    }
     const ad = cast ? 2.0 : a + 1.25, armL = 5 * u, fsx = cx + tW * 0.32, hX = fsx + Math.cos(ad) * armL, hY = shY + Math.sin(ad) * armL;
     limb(P, fsx, shY, hX, hY, 1.9 * u * b, s.skin);
     if (plated) { const bx2 = fsx + (hX - fsx) * 0.6, by2 = shY + (hY - shY) * 0.6; P.e(bx2, by2, 1.15 * u * b, 1.05 * u, full ? GOLD : s.armor); P.px(bx2 - 0.4 * u, by2 - 0.4 * u, '#ffffff'); }
@@ -210,12 +214,12 @@
     const tails = t3 ? 5 : t2 ? 4 : 3, tl = (t3 ? 30 : t2 ? 24 : 16) * k;
     for (let i = 0; i < tails; i++) {
       const a = Math.PI + 0.25 - i * 0.14 + Math.sin(ph * 1.6 + i) * 0.06, len = tl * (1 - i * 0.08);
-      const x1 = cx - 6 * k, y1 = by + 2 * k, x2 = x1 + Math.cos(a) * len, y2 = y1 + Math.sin(a) * len + (fly ? 0 : 6 * k);
+      const x1 = cx - 6 * k, y1 = by + 2 * k, x2 = x1 + Math.cos(a) * len, y2 = fly ? y1 + Math.sin(a) * len : Math.min(y1 + Math.sin(a) * len + 6 * k, fy - 4.5 * k); // perched: the plumes trail low but never into the ground
       P.l(x1, y1, x2, y2, 2.6 * k, i % 2 ? dark : body); P.l(x1, y1, x1 + (x2 - x1) * 0.8, y1 + (y2 - y1) * 0.8, 1.2 * k, core);
       P.e(x2, y2, 2.4 * k, 1.6 * k, flames[i % flames.length]); if (t2) P.e(x2 - 2 * k, y2 + 0.5, 1.5 * k, 1.1 * k, flames[(i + 1) % flames.length]);
     }
     // far wing
-    const span = (t3 ? 30 : t2 ? 25 : 20) * k, wcols = { base: body, shade: dark, line: sh(dark, -0.35), light: core, covert: sh(body, 0.15) };
+    const span = (t3 ? 30 : t2 ? 25 : 20) * k * (fly ? 1 : Math.min(1, 21 / (t3 ? 30 : t2 ? 25 : 20))), wcols = { base: body, shade: dark, line: sh(dark, -0.35), light: core, covert: sh(body, 0.15) };
     wing(P, cx - 1 * k, by - 2 * k, mode, span * 0.85, { base: dark, shade: sh(dark, -0.25), line: sh(dark, -0.5), light: body, covert: sh(dark, 0.1) }, { n: 8, flame: flames });
     // legs (perched) / tucked talons (flight)
     if (!fly) { for (const o of [-1.5, 1.5]) { P.l(cx + o * k, by + 5 * k, cx + o * k + 1, fy - 1, 1.4 * k, '#7a3a14'); P.l(cx + o * k + 1, fy - 1, cx + o * k + 3.5 * k, fy - 0.5, 1, '#5a2a10'); } }
