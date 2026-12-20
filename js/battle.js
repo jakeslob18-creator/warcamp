@@ -246,9 +246,10 @@ G.Battle = function (cfg) {
     return eff;
   }
   function kill(t, src, eff, o) {
-    o = o || {};
+    o = o || {}; let pd = null;
     if (!t.swallowed) {
-      if (runPassive(t, 'onDeath', src)) { if (t.hp <= 0) t.hp = 1; return; }
+      pd = runPassive(t, 'onDeath', src); // true: it cheated death. 'vanish': it dies, but the passive plays its own exit (no corpse)
+      if (pd && pd !== 'vanish') { if (t.hp <= 0) t.hp = 1; return; }
       if (t.revives && t.revives.length) { // Phoenix-style rebirth
         const f = t.revives.shift(); clearStatus(t); t.hp = t.maxhp * f; t.stun = 0;
         FX.explosion(t.x, t.y, 18); FX.ring(t.x, t.y, 32, '#ffb040'); FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'REBORN', '#ffd060', 1.4); T.ignite(t.x, t.y, 12, 0.6); S.play('roar');
@@ -264,7 +265,8 @@ G.Battle = function (cfg) {
     t.alive = false; t.hp = 0;
     if (t.swallowed) { const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
     const infects = !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
-    if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
+    if (pd === 'vanish') { /* e.g. a severed kraken arm slithering back into the sea */ }
+    else if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
     else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
     if (src && src.alive && src.manaMax) src.mana = Math.min(src.manaMax, src.mana + 8);
     for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { v.buffs.push({ k: 'aspd', v: 1.5, t: 3 }); if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }

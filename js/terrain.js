@@ -15,6 +15,12 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const FORT = !!opts.fortress;
   T.campX = 50;                     // our camp occupies x 0..campX (palisade line)
   T.wallX = FORT ? 588 + DX : null;      // fortress: front face of the enemy castle wall
+  // what a falling body can't pass through at depth y (world x range and height): our palisade (open at its gate) and the
+  // castle's curtain wall. Corpses knocked into them slide down their faces; ones landing on top slide off
+  T.solidsAt = (y) => { const out = [];
+    if (T.camp !== false && y >= 54 && y <= 232 + DY && !(y > 131 + DY / 2 && y < 165 + DY / 2)) out.push({ x0: T.campX - 6, x1: T.campX, h: 24, side: 1 }); // a little above the stakes' tips: nothing tumbles in over them
+    if (T.wallX != null) out.push({ x0: T.wallX, x1: T.wallX + 24, h: 400, side: -1 }); // the castle stands to the field's edge: nothing goes over it
+    return out; };
   const STYLE = ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'][biomeIdx] || 'lush';
   const SNOWY = STYLE === 'snow' || STYLE === 'ice';
   const hx = A.hex, sh = (c, f) => hx(A.shade(c, f));
@@ -421,15 +427,25 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       case 'fern': { const [c, gg] = mk(14, 10), P = A.pen(gg), col = burnt ? '#241a14' : '#3f8a30';
         for (let k = 0; k < 5; k++) { const a = -2.6 + k * 0.55; P.l(7, 9, 7 + Math.cos(a) * 6, 9 + Math.sin(a) * 7, 1.2, col); }
         return fin(c, { noise: 0.08 }); }
-      case 'shrooms': { const [c, gg] = mk(20, 12), P = A.pen(gg); // a little cluster of domed toadstools, with room on every side for the outline
-        const sh = []; for (let k = 0; k < 3; k++) { const r = 2.9 - k * 0.35; sh.push({ x: 4 + k * 5.2 + Rr() * 0.8, h: 3 + Rr() * 3.5, r, ry: r * 0.78 }); }
-        sh.sort((p, q) => q.h - p.h); // tallest first, so the shorter ones stand in front
-        for (const m of sh) { const x = m.x, top = 11 - m.h;
-          P.r(x - 0.6, top, 1.7, m.h, burnt ? '#2a2018' : '#efe6d2'); if (!burnt) P.r(x + 0.5, top + 1, 0.6, m.h - 1, '#cfc4ae'); // stem with a shaded side
-          P.e(x, top, m.r, m.ry, burnt ? '#1a1410' : '#d8342a'); // domed cap
-          if (!burnt) { P.r(x - m.r + 0.7, top + m.ry * 0.35, m.r * 2 - 1.4, 0.9, '#9a1e18'); P.e(x - m.r * 0.35, top - m.ry * 0.45, m.r * 0.45, m.ry * 0.4, '#f25a48');
-            P.px(x - 1, top - 1, '#fff'); if (m.r > 2.3) P.px(x + 1, top - 0.3, '#fff'); } }
-        return fin(c, { noise: 0 }); }
+      case 'shrooms': { // a little cluster of toadstools, each one pixel-exact and mirror-symmetric about its stem
+        // (drawn straight into whole pixels and outlined by hand: the shared finish pass lights the top-left edges and
+        // darkens the bottom-right ones, which made every cap lopsided; overlapping caps also melted into one blob)
+        const [c, gg] = mk(22, 13), px = (x, y, w, h, col) => { gg.fillStyle = col; gg.fillRect(x, y, w, h); };
+        const INK = '#140c10', RED = burnt ? '#1e1612' : '#d8342a', LIT = burnt ? '#2a2018' : '#f25a48', UND = burnt ? '#120c0a' : '#9a1e18', SPOT = burnt ? '#2e241c' : '#fff6ea', STEM = burnt ? '#2a2018' : '#efe6d2', STEMD = burnt ? '#1a140f' : '#cfc4ae';
+        const n = 2 + (Rr() < 0.75 ? 1 : 0), slots = n === 3 ? [5, 11, 17] : [7, 14], big = (Rr() * n) | 0, sh = [];
+        for (let k = 0; k < n; k++) sh.push({ cx: slots[k] + (k === 0 ? 0 : k === n - 1 ? 0 : (Rr() < 0.5 ? -1 : 0)), w: k === big ? 6 : Rr() < 0.5 ? 6 : 4, h: k === big ? 5 + ((Rr() * 2) | 0) : 2 + ((Rr() * 3) | 0) });
+        sh.sort((p, q) => q.h - p.h); // tallest first, so the shorter ones stand in front of it
+        for (const m of sh) { const { cx, w, h } = m, hw = w / 2, base = 12, capY = base - h - (w === 6 ? 3 : 2); // cap rows above the stem
+          const rows = w === 6 ? [4, 6, 6] : [2, 4]; // widths, top to bottom (the last row is the darker underside)
+          // its own outline first: the cap and stem grown by a pixel, so an overlapping neighbour stays a separate toadstool
+          rows.forEach((rw, i) => px(cx - rw / 2 - 1, capY + i - (i === 0 ? 1 : 0), rw + 2, i === 0 ? 2 : 1, INK));
+          px(cx - hw - 1, capY + rows.length - 1, w + 2, 2, INK); px(cx - 2, capY + rows.length, 4, h + 1, INK);
+          px(cx - 1, capY + rows.length, 2, h, STEM); px(cx - 1, capY + rows.length, 2, 1, STEMD); // stem, shadowed under the cap
+          rows.forEach((rw, i) => px(cx - rw / 2, capY + i, rw, 1, i === rows.length - 1 ? UND : RED));
+          px(cx - rows[0] / 2, capY, rows[0], 1, LIT); // light along the top of the dome
+          if (w === 6) { px(cx - 2, capY + 1, 1, 1, SPOT); px(cx + 1, capY + 1, 1, 1, SPOT); px(cx - 1, capY, 2, 1, burnt ? LIT : '#ff8a78'); } // a mirrored pair of spots, bright crown
+          else px(cx - 1, capY, 2, 1, burnt ? LIT : '#ff8a78'); }
+        return c; }
       case 'log': { const [c, gg] = mk(26, 10), P = A.pen(gg), bark = burnt ? '#1e1612' : '#5a3a22';
         P.r(2, 2, 20, 6, bark); P.r(2, 2, 20, 1, A.shade(bark, 0.2)); P.e(22, 5, 2.6, 3.4, burnt ? '#2a1e16' : '#c8a070'); P.e(22, 5, 1.2, 1.6, burnt ? '#3a2a1e' : '#8a6238');
         if (!burnt) for (let k = 0; k < 3; k++) P.e(5 + Rr() * 12, 2.5, 2, 1, '#4a8a30');
@@ -541,18 +557,23 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       case 'embertree': bare('#1e1414', '#ff8a2a', '#ff6a1a'); break;
       case 'shroomA': case 'shroomC': {
         const caps = [['#b8302a', '#e04a3a', '#fff4e8'], ['#8a5a34', '#b07a48', '#f4e4c8'], ['#c0601a', '#e8862a', '#fff0d0']], purp = [['#6a3aa8', '#9060d0', '#d8c0ff'], ['#2a7a7a', '#3aa0a0', '#c0fff4']];
-        const one = (x, h, r, col) => { P.r(x - r * 0.22, yb - h, r * 0.44, h, '#e8dcc4'); P.r(x - r * 0.22, yb - h, r * 0.12, h, '#fff8e8'); P.r(x + r * 0.12, yb - h, r * 0.1, h, '#c8b89c');
+        // each mushroom is mirror-symmetric about its stem: centred stem (shaded on both edges, lit down the middle),
+        // centred gills and cap, the highlight across the crown, and its spots placed in mirrored pairs
+        const one = (x, h, r, col) => { P.r(x - r * 0.22, yb - h, r * 0.44, h, '#e8dcc4'); P.r(x - r * 0.06, yb - h, r * 0.12, h, '#fff8e8');
+          P.r(x - r * 0.22, yb - h, r * 0.07, h, '#c8b89c'); P.r(x + r * 0.15, yb - h, r * 0.07, h, '#c8b89c');
           P.e(x, yb - h + 1, r * 0.95, r * 0.28, '#e0c8a0'); for (let i = -3; i <= 3; i++) P.l(x, yb - h + 1, x + i * r * 0.28, yb - h + 2, 0.6, '#b8a070');
-          P.e(x, yb - h - r * 0.2, r, r * 0.55, col[0]); P.e(x - r * 0.25, yb - h - r * 0.36, r * 0.62, r * 0.32, col[1]);
-          for (let i = 0; i < 4 + r * 0.3; i++) { const a = Rr() * 3.14 + 3.14, rr = Rr() * 0.8; P.e(x + Math.cos(a) * r * rr, yb - h - r * 0.2 + Math.sin(a) * r * 0.45 * rr, 1 + Rr(), 0.8 + Rr() * 0.6, col[2]); } };
+          P.e(x, yb - h - r * 0.2, r, r * 0.55, col[0]); P.e(x, yb - h - r * 0.4, r * 0.6, r * 0.28, col[1]);
+          P.e(x, yb - h - r * 0.62, Math.max(1, r * 0.16), Math.max(0.8, r * 0.12), col[2]); // a spot on the crown
+          for (let i = 0; i < 2 + r * 0.15; i++) { const a = 3.14 + 0.25 + Rr() * 1.2, rr = 0.35 + Rr() * 0.45, ox = Math.cos(a) * r * rr, oy = Math.sin(a) * r * 0.45 * rr, sw = 1 + Rr(), shh = 0.8 + Rr() * 0.6;
+            for (const sgn of [1, -1]) P.e(x + sgn * ox, yb - h - r * 0.2 + oy, sw, shh, col[2]); } };
         if (sp === 'shroomA') one(cx, bh * 0.55, bw * 0.45, caps[tint % 3]);
-        else { const pc = purp[tint % 2]; one(cx - 10, bh * 0.5, bw * 0.26, pc); one(cx + 9, bh * 0.66, bw * 0.3, pc); one(cx + 1, bh * 0.3, bw * 0.2, caps[tint % 3]); }
+        else { const pc = purp[tint % 2]; one(cx - 10, bh * 0.5, bw * 0.26, pc); one(cx + 9, bh * 0.66, bw * 0.3, pc); one(cx, bh * 0.3, bw * 0.2, caps[tint % 3]); }
         break; }
       case 'shroomB': {
-        P.l(cx, yb, cx + 1, yb - bh * 0.62, 3, '#c8d8e8'); P.l(cx - 0.6, yb, cx + 0.4, yb - bh * 0.62, 1, '#eef6ff');
+        P.l(cx, yb, cx, yb - bh * 0.62, 3, '#c8d8e8'); P.l(cx, yb, cx, yb - bh * 0.62, 1, '#eef6ff'); // a straight stem under the point, lit down the middle
         const cap = [['#2a4ab0', '#4a7ae0', '#bfe8ff'], ['#1a7a8a', '#2aa8b8', '#c8fff8'], ['#4a2a9a', '#7a50d0', '#e0d0ff']][tint % 3];
-        P.p([[cx - bw * 0.46, yb - bh * 0.6], [cx + bw * 0.46, yb - bh * 0.6], [cx + 2, 3]], cap[0]); P.p([[cx - bw * 0.46, yb - bh * 0.6], [cx - 2, yb - bh * 0.6], [cx + 2, 3]], cap[1]);
-        for (let i = 0; i < 8; i++) P.px(cx - bw * 0.3 + Rr() * bw * 0.55, yb - bh * 0.62 - Rr() * bh * 0.3, cap[2]);
+        P.p([[cx - bw * 0.46, yb - bh * 0.6], [cx + bw * 0.46, yb - bh * 0.6], [cx, 3]], cap[0]); P.p([[cx - bw * 0.2, yb - bh * 0.6], [cx + bw * 0.2, yb - bh * 0.6], [cx, 3]], cap[1]); // the cone, its lit face centred under the tip
+        for (let i = 0; i < 4; i++) { const ox = 1 + Rr() * bw * 0.26, oy = yb - bh * 0.62 - Rr() * bh * 0.3 * (1 - ox / (bw * 0.46)); P.px(cx - ox, oy, cap[2]); P.px(cx + ox, oy, cap[2]); } // glints, mirrored
         P.e(cx, yb - bh * 0.6, bw * 0.46, 1.4, A.shade(cap[0], -0.35));
         break; }
       case 'crystaltree': case 'icespire': case 'obsidian': {
@@ -604,7 +625,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   T.windAt = (t) => WDIR * WBASE * (0.72 + 0.22 * Math.sin(t * 0.31 + WP[0]) + 0.16 * Math.sin(t * 0.83 + WP[1]) + 0.08 * Math.sin(t * 2.1 + WP[2])); // signed: + blows right
   T.windDrift = (t) => WDIR * WBASE * (0.72 * t - 0.22 / 0.31 * Math.cos(t * 0.31 + WP[0]) - 0.16 / 0.83 * Math.cos(t * 0.83 + WP[1]) - 0.08 / 2.1 * Math.cos(t * 2.1 + WP[2])); // how far the wind has carried things by time t
   T.windDir = WDIR; G.wind = T.windAt;
-  const SWAYK = { bush: 0.085, fern: 0.15, shrooms: 0.035, snowshrub: 0.075 }; // how much each plant prop bends in the wind
+  const SWAYK = { bush: 0.085, fern: 0.15, snowshrub: 0.075 }; // (toadstools are stiff: a shear stair-stepped their pixels and broke their symmetry) // how much each plant prop bends in the wind
   const RIM = { ash: '#c0461a', magma: '#ff6a1a', hell: '#ff5a1a', throne: '#ff4a10', styx: '#3ac478', ice: '#bfe8ff', cobble: '#4a5060' }[STYLE];
   const backCv = cached(`fb${STYLE}:${seed}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H), Rr = A.rng((seed || 1) + 17), P = A.pen(gg);
@@ -655,6 +676,28 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       if (S.bone) P.e(3.5, h + 3.5, 2.6, 1.6, S.stake); else P.r(2, 7 + Rr() * 4, 3, 1, S.char ? '#1a100c' : '#a08050');
       if (S.char) P.px(3.5, 2, '#ff6a1a'); if (S.snow) P.r(2, 4, 3, 1, '#f4faff');
       return fin(c, { noise: 0.1 }); }
+    if (kind === 'spike') { // a sharpened stake driven into the ground in front of the fence, slanting up toward the enemy
+      // base at (5, 13), tip up and to the right at about 40-48°; lit along its top edge, shaded underneath, the point
+      // whittled pale, and a little heap of earth (or snow) where it goes into the ground
+      const L = [14, 16, 12, 15][sd % 4], ang = [0.72, 0.8, 0.84, 0.76][sd % 4], bx = 5, by = 13, tx = bx + Math.cos(ang) * L, ty = by - Math.sin(ang) * L;
+      const [c, gg] = A.canvas(Math.ceil(tx) + 4, 16), d = gg.createImageData(c.width, c.height), D = d.data, ux = (tx - bx) / L, uy = (ty - by) / L;
+      const hx = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+      const base = hx(S.stake), lite = hx(A.shade(S.stake, 0.28)), dark = hx(A.shade(S.stake, -0.32)), tip = hx(S.tip), ring = hx(A.shade(S.stake, -0.18));
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+        const px = x + 0.5 - bx, py = y + 0.5 - by, s2 = px * ux + py * uy, n = px * -uy + py * ux; // along the stake / across it (n < 0: the upper side)
+        if (s2 < -1 || s2 > L) continue; const taper = s2 > L - 4.5 ? (L - s2) / 4.5 : 1, half = 1.35 * taper + 0.15; if (Math.abs(n) > half) continue;
+        let col = s2 > L - 4.5 ? tip : n < -half * 0.35 ? lite : n > half * 0.4 ? dark : base;
+        if (s2 > L - 4.5 && n > 0.2) col = hx(A.shade(S.tip, -0.25)); // the whittled point, shaded underneath
+        if (s2 > 3 && s2 < 4.2 && !(s2 > L - 4.5)) col = ring; // a lashing / growth ring
+        const i = (y * c.width + x) * 4; D[i] = col[0]; D[i + 1] = col[1]; D[i + 2] = col[2]; D[i + 3] = 255; }
+      gg.putImageData(d, 0, 0); const P = A.pen(gg);
+      const mound = S.snow ? '#d4e0ea' : S.char ? '#3a2a22' : S.bone ? '#4a3630' : '#6a4a2e', moundL = S.snow ? '#ffffff' : A.shade(mound, 0.22), moundD = S.snow ? '#9aacbe' : A.shade(mound, -0.35);
+      // the earth heaped where it was driven in: a dark lip on the ground, the mound over the stake's foot, a lit crest, clods
+      P.e(bx + 0.8, by + 1.3, 4.4, 1.6, moundD); P.e(bx + 0.5, by + 0.6, 3.9, 1.8, mound); P.e(bx - 0.2, by - 0.2, 2.3, 0.9, moundL);
+      P.px(bx + 4, by + 1, moundD); P.px(bx - 3, by + 1, moundD); P.px(bx + 3, by - 1, mound);
+      if (S.snow) P.l(bx + ux * 5, by + uy * 5 - 0.6, bx + ux * (L - 5), by + uy * (L - 5) - 0.6, 0.9, '#f4faff'); // snow along the top
+      if (S.char) P.px(tx - 1, ty + 1, '#ff6a1a');
+      return fin(c, { noise: 0.06, grad: 0 }); }
     if (kind === 'chev') { const [c, gg] = A.canvas(20, 18), P = A.pen(gg);
       P.l(4, 2, 4, 16, 2.6, S.stake);
       for (const [y, dy] of [[4, -3], [9, 0], [14, 3]]) { P.l(4, y, 16, y + dy, 1.8, S.stake); P.p([[16, y + dy - 1.3], [19.5, y + dy], [16, y + dy + 1.3]], S.tip); }
@@ -687,7 +730,10 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const camp = [];
   { const Rc = A.rng((seed || 1) + 5), cx = T.campX;
     for (let y = 58; y <= 228 + DY; y += 5) { if (y > 132 + DY / 2 && y < 164 + DY / 2) continue; camp.push({ k: 'stake', x: cx - 3 + (Rc() - 0.5) * 2, y, sd: (Rc() * 8) | 0 }); }
-    for (const y of [74, 106, 186 + DY, 218 + DY]) camp.push({ k: 'chev', x: cx + 4, y, sd: 1 });
+    // a row of sharpened stakes planted just outside the fence, slanting up and out toward the enemy (the gate stays open)
+    { let k = 0; for (let y = 62; y <= 226 + DY; y += 8, k++) { if (y > 126 + DY / 2 && y < 170 + DY / 2) continue; const sd = 1 + (k * 3 + ((Rc() * 4) | 0)) % 4; // (1..4: the camp's sprite cache treats 0 as 1)
+      const w = Math.ceil(5 + Math.cos([0.72, 0.8, 0.84, 0.76][sd % 4]) * [14, 16, 12, 15][sd % 4]) + 4; // the sprite's width: its base (x 5) sits right at the fence foot
+      camp.push({ k: 'spike', x: cx + 3 + (k % 2) * 3 + w / 2 - 5, y: y + 2, sd }); } }
     camp.push({ k: 'tent', x: 20, y: 104, sd: 1 }, { k: 'tent', x: 22, y: 214 + DY, sd: 2 }, { k: 'fire', x: 23, y: 158 + DY / 2 }, { k: 'crates', x: 38, y: 126 + DY / 2, sd: 1 },
       { k: 'barrel', x: 7, y: 130 + DY / 2, sd: 1 }, { k: 'rack', x: 37, y: 192 + DY, sd: 1 }, { k: 'banner', x: 43, y: 86 });
     if (CST.torch) camp.push({ k: 'torch', x: cx - 1, y: 132 + DY / 2 }, { k: 'torch', x: cx - 1, y: 166 + DY / 2 });
@@ -725,7 +771,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       glow(ctx, pc.x + 1, pc.y - 18, 18, 0.28, STYLE === 'styx' ? '80,240,150' : '255,150,60'); flame(ctx, pc.x + 1, pc.y - 15, 0.7, time, pc.y); return;
     }
     const im = cimg(pc.k, pc.sd || 1); if (!im) return;
-    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(pc.x + 2, pc.y - 1, im.width * 0.4, 2.2, 0, 0, 7); ctx.fill();
+    if (pc.k === 'spike') { const fx = (pc.x - im.width / 2 + 5) | 0, fy = pc.y - 2; // a stake's shadow runs along the ground from its foot
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.moveTo(fx, fy - 1); ctx.lineTo(fx + im.width * 0.75, fy + 1.5); ctx.lineTo(fx + im.width * 0.7, fy + 3); ctx.lineTo(fx - 1, fy + 2); ctx.closePath(); ctx.fill(); }
+    else { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(pc.x + 2, pc.y - 1, im.width * 0.4, 2.2, 0, 0, 7); ctx.fill(); }
     ctx.drawImage(im, (pc.x - im.width / 2) | 0, (pc.y - im.height) | 0);
     if (pc.k === 'lamp') glow(ctx, pc.x, pc.y - 7, 16, 0.22 + Math.sin(time * 2 + pc.x) * 0.06, '90,170,255');
   }
@@ -1026,7 +1074,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       }
       const t = o;
       if (t.fallen) { const im = logImg(t); ctx.drawImage(im, (t.x - im.width / 2) | 0, (t.y - im.height + 2) | 0); continue; }
-      const im = treeImg(t), kt = bend(t.burnt ? 0.03 : 0.075, t.x * 0.13); // crowns sway, roots stay put
+      const im = treeImg(t), kt = /^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13); // crowns sway, roots stay put (giant mushrooms stand stiff and stay symmetric)
       ctx.save(); ctx.translate(t.x | 0, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(im, -(im.width >> 1), -im.height); ctx.restore();
       if (GLOWSP[t.sp] && !t.burnt) glow(ctx, t.x, t.y - im.height * 0.62, Math.max(10, im.width * 0.5), 0.16 + 0.05 * Math.sin(time * 1.6 + t.x), GLOWSP[t.sp]);
       if (t.burning) for (let k = 0; k < 6; k++) { const fx = t.x - 12 + ((k * 37 + time * 40) % 24), fy = t.y - 20 - ((k * 13 + time * 30) % 26);

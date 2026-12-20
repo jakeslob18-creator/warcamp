@@ -387,7 +387,7 @@
   const dpsOf = (q, def, card, n) => n * q.atk * (card.boss ? 1.15 : 1) * (card.alphaAtk || 1) / Math.max(0.3, def.aspd || 1);
   function power(army) { let e = 0, d = 0; for (const a of army) { const def = G.UNITS[a.card.id]; if (!def) continue; const q = G.tierStats(def, a.card.tier || 1), n = a.card.n || q.count || 1; e += ehpOf(q, a.card, n); d += dpsOf(q, def, a.card, n); } return [e, d]; }
   // [hp, atk, growth per stage] on top of the fortress match (tuned with work/sea/sim.js: later warbands chew through crews faster than through a fortress)
-  const TUNE = { pirates: [1.15, 1.1, 0.1], merfolk: [1.2, 1.15, 0.1], turtle: [2.4, 0.6, 0.08] };
+  const TUNE = { pirates: [1.2, 1.15, 0.1], merfolk: [1.35, 1.3, 0.1], turtle: [2.9, 0.7, 0.1] };
   function reference() { // a fortress assault of this sub-stage, averaged over a few rolls
     let e = 0, d = 0; const n = 6; for (let i = 0; i < n; i++) { const [a, b] = power(RN().enemyArmy('elite', 1)); e += a; d += b; } return [e / n, d / n];
   }
@@ -474,7 +474,7 @@
         u.board = { how, land, src, at: 0.25 + i * 0.32 + (u.card.boss ? 0.6 : 0), t: 0, wait: P.x0 + 30 + ((i * 47) % Math.max(40, T.W - P.x0 - 60)) };
         u.gone = 'lurk'; u.x = -400; u.y = T.L.MID; });
       T.hooksGround = T.hooksGround.filter((f) => !f.crew);
-      const crew = (ctx, time) => { if (B.started && B.time > 3.6) return; // the crew lines their rail, jeering, cutlasses up
+      const crew = (ctx, time) => { // the crew lines their rail, jeering, cutlasses up, until each one's turn to board
         ctx.save(); ctx.beginPath(); ctx.rect(0, -20, T.W, P.rail + 21 + Math.sin(time * 1.1) * 1.2); ctx.clip();
         for (const u of pir) { const b = u.board; if (!b || b.t > 0 || !u.alive) continue; const f = u.spr.walk[(Math.floor(time * 3 + b.wait) % 2) ? 1 : 0], bob = Math.sin(time * 4 + b.wait) * 1.5;
           ctx.save(); ctx.translate(Math.round(b.wait), Math.round(P.rail + f.ay * 0.55 + bob + Math.sin(time * 1.1) * 1.2)); ctx.scale(-1, 1); ctx.drawImage(f.c, -f.ax, -f.ay); ctx.restore(); }
@@ -790,15 +790,15 @@
           if (fishCard && !fishTook) { const x = cx - 36, yy = y + 84; G.drawCardFx(c, fishCard, x, yy, 72, 100, { time: t }); G.hit(x, yy, 72, 100, { info: fishCard });
             G.button(c, 'Take', x + 6, yy + 106, 60, 22, '#3d8b4a', () => { const r = RNr.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 12 }); }
         } else {
-          const bw = 150;
-          G.panel(c, cx - bw - 8, y, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, cx - bw, y + 9, 32, 32); G.txt(c, `+$${L.gold}`, cx - bw + 42, y + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, kind === 'turtle' ? 'wreck-gold' : 'plundered gold', cx - bw + 42, y + 37, '#cfc6d8', 9, 'left');
-          const items = []; if (L.relic) items.push({ relic: L.relic }); if (L.gem) items.push({ gem: L.gem });
-          items.forEach((it, i) => { const x = cx + 8 + i * (bw + 8) - (items.length > 1 ? (bw + 8) / 2 : 0); G.panel(c, x, y, bw, 50, '#1a1220');
+          const bw = 150, items = []; if (L.relic) items.push({ relic: L.relic }); if (L.gem) items.push({ gem: L.gem });
+          const n = items.length + 1, x0 = cx - (n * bw + (n - 1) * 8) / 2; // the gold and every item side by side, centred as one row
+          G.panel(c, x0, y, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, x0 + 8, y + 9, 32, 32); G.txt(c, `+$${L.gold}`, x0 + 50, y + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, kind === 'turtle' ? 'wreck-gold' : 'plundered gold', x0 + 50, y + 37, '#cfc6d8', 9, 'left');
+          items.forEach((it, i) => { const x = x0 + (i + 1) * (bw + 8); G.panel(c, x, y, bw, 50, '#1a1220');
             if (it.relic) { const R = G.RELICS[it.relic]; c.drawImage(G.icons[R.icon], x + 8, y + 9, 32, 32); G.txt(c, R.name, x + 48, y + 19, '#ffc531', 12, 'left', true); G.txt(c, 'Relic', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { relic: it.relic } }); }
             else { c.drawImage(G.gemIcon[it.gem], x + 8, y + 9, 32, 32); G.txt(c, `${G.RAR[it.gem].name} Gem`, x + 48, y + 19, G.RAR[it.gem].color, 12, 'left', true); G.txt(c, 'Evolves a unit', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
-          if ((v.haul || []).length && kind === 'turtle') G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 60, '#cfe4ff', 10, 'center');
-          if (!took) { G.txt(c, kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, 126, '#e0d8ea', 12, 'center');
-            L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = 138; G.drawCardFx(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
+          if ((v.haul || []).length && kind === 'turtle') G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 62, '#cfe4ff', 10, 'center');
+          if (!took) { G.txt(c, kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, 136, '#e0d8ea', 12, 'center');
+            L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = 146; G.drawCardFx(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
               G.hit(x, yy, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
               if (pick === cd) G.button(c, 'Take', x + 6, yy + 106, 60, 22, '#3d8b4a', () => { const r = RNr.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); took = true; L.cards = []; RNr.save(); }, { size: 12 }); }); }
         }

@@ -199,6 +199,232 @@
   }
 
   // =====================================================================
+  //  SOLAR — hand-shaded rework: an auburn-haired angel in a white open-collared tunic and long robe, blue-grey sash,
+  //  gilded pauldron, gold-and-leather bracers and boots, four great feathered wings (two pairs) and a holy-fire longsword.
+  //  Same canvas, anchors and face as the shared angel(), so its footprint in battle is unchanged.
+  //  Each part is drawn as a flat mask on its own layer, then shaded per pixel from a top-left light (a lit rim, light,
+  //  mid tone, shadow and a core shadow, stepped with a dither), with hand-placed detail painted over it at the same depth.
+  //  The silhouette gets a dark selective outline and a front part a crisp line where it crosses a part behind it.
+  // =====================================================================
+  const SOL = {
+    skin: ['#5a2e1c', '#975a38', '#c98a5e', '#e9b083', '#fcd5a8'],
+    hair: ['#2a1008', '#561f0e', '#8a3618', '#b8582a', '#e08a4e'],
+    cloth: ['#5a544c', '#928a7e', '#cfc8ba', '#ebe6da', '#ffffff'],
+    robe: ['#52505a', '#878490', '#c6c0b8', '#e4dfd4', '#faf7ef'],
+    sash: ['#1c2432', '#384a62', '#5a7694', '#829ebc', '#b2c6dc'],
+    gold: ['#3c2206', '#7a4a10', '#bc8424', '#eebc48', '#fff2a6'],
+    leather: ['#1e120a', '#3c2414', '#603e1e', '#875c30', '#b0824e'],
+    steel: ['#20242c', '#454c5a', '#7c8696', '#b6c0ce', '#f4f8ff'],
+  };
+  const solRGB = (hx) => [parseInt(hx.slice(1, 3), 16), parseInt(hx.slice(3, 5), 16), parseInt(hx.slice(5, 7), 16)];
+  // flatten the layers into one hard-pixel sprite (see the note above)
+  function solCompose(c, layers) {
+    const w = c.width, h = c.height, out = new Uint8ClampedArray(w * h * 4), own = new Int16Array(w * h).fill(-1), R = A.rng(911);
+    layers.forEach((Ly, li) => {
+      const d = Ly.g.getImageData(0, 0, w, h).data, M = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) M[i] = d[i * 4 + 3] > 110 ? 1 : 0;
+      const inM = (x, y) => x >= 0 && y >= 0 && x < w && y < h && M[y * w + x] === 1;
+      const ramp = Ly.ramp ? Ly.ramp.map(solRGB) : null; Ly._ramp = ramp;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; if (!M[i]) continue; let col;
+        if (!ramp) col = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]; // explicit colours: wings, flames
+        else { // how far to the edge toward the light (up-left), and away from it: lit rim → light → mid → shadow → core
+          let dl = 1, ds = 1;
+          while (dl < 8 && inM(Math.round(x - dl * 0.55), Math.round(y - dl * 0.85))) dl++;
+          while (ds < 8 && inM(Math.round(x + ds * 0.55), Math.round(y + ds * 0.85))) ds++;
+          let lv = 3.7 - (dl / (dl + ds)) * 3.5 + (Ly.bias || 0);
+          if (dl === 1 && Ly.rim !== false) lv = Math.max(lv, 3.75 + Math.min(0, Ly.bias || 0) * 0.5);
+          if (Ly.noise) lv += (R() - 0.5) * Ly.noise;
+          const f = lv - Math.floor(lv); let k = Math.floor(lv) + (f > 0.66 || (f > 0.36 && ((x + y) & 1)) ? 1 : 0); // dithered step
+          col = ramp[Math.max(0, Math.min(4, k))];
+        }
+        const o = i * 4; out[o] = col[0]; out[o + 1] = col[1]; out[o + 2] = col[2]; out[o + 3] = 255; own[i] = li;
+      }
+      if (Ly.dc) { const dd = Ly.dg.getImageData(0, 0, w, h).data; // hand-placed detail, at this part's depth
+        for (let i = 0; i < w * h; i++) if (dd[i * 4 + 3] > 110) { const o = i * 4; out[o] = dd[o]; out[o + 1] = dd[o + 1]; out[o + 2] = dd[o + 2]; out[o + 3] = 255; own[i] = li; } }
+    });
+    const darkOf = (li) => { const Ly = layers[li]; return Ly._ramp ? Ly._ramp[0] : solRGB(Ly.line || '#2a2420'); };
+    const res = new Uint8ClampedArray(out), N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, o = i * 4, me = own[i];
+      if (me < 0) { // outside: a dark outline tinted by the part it wraps
+        let nb = -1; for (const [ax, ay] of N4) { const xx = x + ax, yy = y + ay; if (xx >= 0 && yy >= 0 && xx < w && yy < h && own[yy * w + xx] >= 0) { nb = own[yy * w + xx]; break; } }
+        if (nb >= 0) { const dk = darkOf(nb); res[o] = dk[0] * 0.45 + 18 * 0.55; res[o + 1] = dk[1] * 0.45 + 10 * 0.55; res[o + 2] = dk[2] * 0.45 + 14 * 0.55; res[o + 3] = 255; }
+        continue;
+      }
+      if (layers[me].edge === false) continue;
+      for (const [ax, ay] of N4) { const xx = x + ax, yy = y + ay; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const nb = own[yy * w + xx];
+        if (nb >= 0 && nb < me && layers[nb].under !== me) { const dk = darkOf(me); res[o] = dk[0]; res[o + 1] = dk[1]; res[o + 2] = dk[2]; break; } } // in front of something: a crisp line
+    }
+    const g = c.getContext('2d'), im = g.createImageData(w, h); im.data.set(res); g.putImageData(im, 0, 0);
+  }
+  // a great feathered wing: primaries fanning from the wrist with darker tips, secondaries along the arm, two scalloped
+  // rows of coverts and a bright leading edge. Geometry from WING (mode 0 half-folded, 1 up-stroke, 2 down-stroke).
+  function solWing(P, sx, sy, mode, size, far, o = {}) {
+    const w = WING[mode] || WING[0], tl = o.tilt || 0, lerp = (a, b, t) => a + (b - a) * t, k = far ? -0.22 : 0, C = (hx) => (k ? sh(hx, k) : hx);
+    const base = C('#e6e0d4'), mid = C('#d4cdc0'), tipC = C('#a59c8e'), line = C('#6e6559'), lite = C('#fffdf7'), cov = C('#f4f0e8'), covD = C('#c2baac');
+    const A1 = w.a + tl, F1 = w.f + tl, E = [sx + Math.cos(A1) * w.al * size, sy + Math.sin(A1) * w.al * size];
+    const Wr = [E[0] + Math.cos(F1) * w.fl * size, E[1] + Math.sin(F1) * w.fl * size];
+    const at = (t) => (t < 0.5 ? [lerp(sx, E[0], t * 2), lerp(sy, E[1], t * 2)] : [lerp(E[0], Wr[0], t * 2 - 1), lerp(E[1], Wr[1], t * 2 - 1)]);
+    const feather = (r, d, L, fw, col, tip) => {
+      const ux = Math.cos(d), uy = Math.sin(d), qx = -uy, qy = ux, pt = (f, s2) => [r[0] + ux * L * f + qx * fw * s2, r[1] + uy * L * f + qy * fw * s2], T = pt(1, 0);
+      P.p([pt(0, 0.5), pt(0.7, 0.52), T, pt(0.85, -0.36), pt(0, -0.5)], col); // the vane
+      P.p([pt(0.6, 0.51), pt(0.7, 0.52), T, pt(0.85, -0.36), pt(0.6, -0.42)], tip); // its darker tip
+      P.l(...pt(0.08, -0.44), ...pt(0.88, -0.32), 0.85, line); // the shadowed trailing edge separates it from the next
+      P.l(...pt(0.06, 0.34), ...pt(0.6, 0.4), 0.8, lite); // the leading edge catches the light
+      return T;
+    };
+    const pl = (t) => { const a = w.pl, x = t * (a.length - 1), i = Math.min(a.length - 2, Math.floor(x)); return lerp(a[i], a[i + 1], x - i); };
+    const np = 7, ns = 8, tips = [];
+    for (let i = np - 1; i >= 0; i--) { const t = i / (np - 1); tips.push(feather(at(0.78 + t * 0.22), lerp(w.p0, w.p1, t) + tl, pl(t) * size * 1.05, size * 0.125, i % 2 ? base : mid, tipC)); }
+    for (let j = ns - 1; j >= 0; j--) { const t = j / (ns - 1); feather(at(0.04 + t * 0.76), lerp(w.s0, w.s1, t) + tl, lerp(w.sl[0], w.sl[1], t) * size, size * 0.135, j % 2 ? base : mid, sh(tipC, 0.1)); }
+    for (const [row, off] of [[0, 0.21], [1, 0.11]]) for (let i = 0; i <= 7; i++) { // coverts, the upper row brighter
+      const t = 0.05 + (i / 7) * 0.8, d = lerp(w.s0, w.s1, Math.min(1, t)) + tl, q = at(t), x = q[0] + Math.cos(d) * size * off, y = q[1] + Math.sin(d) * size * off;
+      P.e(x, y, size * (0.075 - row * 0.012), size * (0.06 - row * 0.01), row ? sh(cov, 0.03) : sh(cov, -0.03)); P.l(x - size * 0.05, y + size * 0.045, x + size * 0.05, y + size * 0.045, 0.8, covD); }
+    P.l(sx, sy, E[0], E[1], size * 0.12, cov); P.l(E[0], E[1], Wr[0], Wr[1], size * 0.1, cov); // the arm of the wing
+    P.l(sx, sy - size * 0.045, E[0], E[1] - size * 0.045, 0.9, lite); P.l(E[0], E[1] - size * 0.04, Wr[0], Wr[1] - size * 0.04, 0.85, lite);
+    P.e(E[0], E[1], size * 0.045, size * 0.045, far ? '#a87c22' : '#e8b440'); // a gilded wrist
+    return tips.slice(0, 4);
+  }
+  function solar(pose) {
+    const s = ANGEL.solar, u = s.h / 16, b = s.build, fly = !!pose.wing, mode = fly ? pose.wing : 0, cast = !!pose.shoot;
+    const [c] = cv(s.w, s.ch), layers = [];
+    const cx = s.w * 0.58, fy = s.ch - 3, ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2);
+    const bob = fly ? (pose.wing === 1 ? -0.8 * u : 0.5 * u) : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.45 * u;
+    const legL = 5.3 * u, hipY = fy - legL - bob + (fly ? 1.0 * u : 0);
+    const tH = 5.4 * u, tW = 4.6 * u * b, tTop = hipY - tH;
+    const hr = 2.45 * u, hx = cx + 0.7 * u, hy = tTop - hr * 0.74, shY = tTop + 1.1 * u;
+    const layer = (ramp, o = {}) => { const [lc, lg, lP] = cv(s.w, s.ch), Ly = Object.assign({ ramp, c: lc, g: lg, P: lP }, o);
+      Ly.D = () => { if (!Ly.dc) { const [dc, dg, dP] = cv(s.w, s.ch); Ly.dc = dc; Ly.dg = dg; Ly.dP = dP; } return Ly.dP; }; layers.push(Ly); return Ly; };
+    const S = SOL, flut = fly ? (mode === 1 ? 1 : -0.6) : sw * 0.4;
+    // ---- four wings, two pairs, all behind the body: the great upper pair and a smaller lower pair beating out of phase ----
+    const size = 15.5 * u, wsx = cx - tW * 0.25, wsy = shY - 0.2 * u, alt = mode === 1 ? 2 : mode === 2 ? 1 : 0, wingTips = [];
+    const WF = layer(null, { line: '#3a342e' }), WN = layer(null, { line: '#3a342e' });
+    // On the ground the upper pair stands raised and spread up behind the shoulders (as in its portrait) and the lower pair
+    // hangs half-folded down its back, so all four read at once; in flight both pairs beat, out of phase, and each far wing
+    // is turned a little off its near twin so its feathers show past it
+    if (!fly) {
+      solWing(WF.P, wsx + 2.6 * u, wsy - 2.0 * u, 1, size * 0.72, true, { tilt: 0.72 }); // upper pair, far: raised over the shoulders, fanning up beyond the head
+      solWing(WF.P, wsx + 1.4 * u, wsy + 2.8 * u, 0, size * 0.64, true, { tilt: 0.62 }); // lower pair, far
+      solWing(WN.P, wsx + 0.2 * u, wsy + 3.0 * u, 0, size * 0.74, false, { tilt: 0.36 }); // lower pair, near: hangs down the back
+      wingTips.push(...solWing(WN.P, wsx - 0.4 * u, wsy - 0.6 * u, 1, size * 0.82, false, { tilt: 0.04 })); // upper pair, near: raised and swept back, so the pair spreads in a V
+    } else {
+      solWing(WF.P, wsx + 1.8 * u, wsy - 1.8 * u, mode, size * 0.88, true, { tilt: mode === 1 ? -0.62 : -0.42 }); // upper pair, far: turned back past the near one
+      solWing(WF.P, wsx + 1.2 * u, wsy + 2.6 * u, alt, size * 0.62, true, { tilt: alt === 1 ? -0.7 : 0.5 }); // lower pair, far
+      solWing(WN.P, wsx + 0.2 * u, wsy + 3.2 * u, alt, size * 0.68, false, { tilt: alt === 1 ? -0.4 : 0.2 }); // lower pair, near
+      wingTips.push(...solWing(WN.P, wsx - 0.6 * u, wsy + 0.4 * u, mode, size, false, { tilt: 0 })); // upper pair, near
+    }
+    // ---- the far arm hangs at the side, fist clenched (thrust forward instead when casting, drawn later) ----
+    if (!cast) {
+      const back = fly ? 0.55 : -sw * 0.55, bsx = cx - tW * 0.38, ex = bsx + Math.sin(back) * 2.6 * u, ey = shY + Math.cos(back) * 2.6 * u, hx2 = bsx + Math.sin(back) * 4.9 * u, hy2 = shY + Math.cos(back) * 4.9 * u;
+      layer(S.cloth, { bias: -0.8 }).P.l(bsx, shY, ex, ey, 2 * u * b, '#fff');
+      const br = layer(S.leather, { bias: -0.5 }); br.P.l(ex, ey, hx2, hy2, 1.75 * u * b, '#fff');
+      br.D().l(ex + (hx2 - ex) * 0.15, ey + (hy2 - ey) * 0.15, ex + (hx2 - ex) * 0.62, ey + (hy2 - ey) * 0.62, 1.05 * u, '#a87420'); // gilded plate on the bracer
+      layer(S.skin, { bias: -0.6 }).P.e(hx2 + 0.1 * u, hy2 + 0.4 * u, 1.1 * u, 1.15 * u, '#fff');
+    }
+    // ---- long auburn hair falling down the back (streaming behind in flight) ----
+    const hb = layer(S.hair, { bias: -0.3, noise: 0.5 }), hs = fly ? 1.4 : 0.6 + sw * 0.2;
+    hb.P.p([[hx + hr * 0.1, hy - hr * 0.95], [hx - hr * 1.0, hy - hr * 0.7], [hx - hr * 1.55 - hs * u, hy + hr * 0.6], [hx - hr * 1.5 - hs * 1.6 * u, hy + hr * 1.9],
+      [hx - hr * 1.0 - hs * 1.2 * u, hy + hr * 2.4], [hx - hr * 0.55, hy + hr * 1.6], [hx - hr * 0.1, hy + hr * 0.5]], '#fff');
+    const hd = hb.D(); for (let k = 0; k < 4; k++) { const t = k / 3; hd.l(hx - hr * (0.5 + t * 0.35), hy - hr * (0.5 - t * 0.2), hx - hr * (1.1 + t * 0.4) - hs * (1 + t * 0.6) * u, hy + hr * (1.4 + t * 0.7), 0.8, k % 2 ? '#3a1408' : '#a84c22'); } // strands
+    // ---- legs: wrapped leather boots below the robe (striding on the ground, trailing together in flight) ----
+    const leg = (ox, lean, near) => {
+      const kx = cx + ox + lean * 0.45, ky = hipY + legL * 0.52, fx2 = cx + ox + lean, fyy = fy - bob * 0.2 - (fly ? 0.8 * u : 0);
+      const L = layer(S.leather, { bias: near ? 0 : -0.7 }); L.P.l(cx + ox, hipY, kx, ky, 1.9 * u * b, '#fff'); L.P.l(kx, ky, fx2, fyy, 1.75 * u * b, '#fff');
+      if (fly) L.P.p([[fx2 - 1 * u, fyy - 1.4 * u], [fx2 + 1.5 * u, fyy + 0.4 * u], [fx2 - 0.8 * u, fyy + 0.6 * u]], '#fff');
+      else L.P.p([[fx2 - 1.1 * u, fy - 1.9 * u], [fx2 + 1.1 * u, fy - 1.9 * u], [fx2 + 2 * u, fy - 0.4 * u], [fx2 + 1.8 * u, fy], [fx2 - 1.1 * u, fy]], '#fff');
+      const D = L.D(), gc = near ? '#d8a43a' : '#8a6420'; // criss-crossed gold straps up the shin
+      for (let k = 0; k < 3; k++) { const t = 0.25 + k * 0.22, x = kx + (fx2 - kx) * t, y = ky + (fyy - ky) * t; D.l(x - 0.8 * u, y - 0.5 * u, x + 0.8 * u, y + 0.4 * u, 0.8, gc); }
+    };
+    if (fly) { leg(-0.7 * u, -1.8 * u, false); leg(0.5 * u, -1.1 * u, true); }
+    else { leg(-sw * 1.5 * u - 0.5 * u, -sw * 1.2 * u, false); leg(sw * 1.5 * u + 0.5 * u, sw * 1.2 * u, true); }
+    // ---- the long white robe: flared to the shins, swept back and rippling in flight ----
+    const rb = layer(S.robe, { noise: 0.35 }), hem = fly ? fy - 3.2 * u : fy - 2.1 * u;
+    const robe = fly
+      ? [[cx - tW * 0.47, hipY - 0.6 * u], [cx + tW * 0.48, hipY - 0.6 * u], [cx + tW * 0.6, hipY + 2.4 * u], [cx + tW * 0.25, hem], [cx - tW * 0.35, hem + 0.6 * u + flut * 0.6 * u], [cx - tW * 1.0, hem - 0.4 * u - flut * 0.5 * u], [cx - tW * 1.3 - flut * 0.6 * u, hem - 1.6 * u], [cx - tW * 0.72, hipY + 1.4 * u]]
+      : [[cx - tW * 0.47, hipY - 0.6 * u], [cx + tW * 0.48, hipY - 0.6 * u], [cx + tW * 0.66, hipY + 2.6 * u], [cx + tW * 0.86 + sw * 0.7 * u, hem], [cx + tW * 0.3, hem + 0.5 * u], [cx - tW * 0.3, hem + 0.3 * u], [cx - tW * 0.9 - sw * 0.6 * u, hem - 0.2 * u], [cx - tW * 0.74, hipY + 2.4 * u]];
+    rb.P.p(robe, '#fff');
+    const rd = rb.D(); // folds hanging from the sash: shadowed creases with a lit ridge beside each
+    for (let k = 0; k < 4; k++) { const t = (k + 0.5) / 4, x0 = cx - tW * 0.45 + t * tW * 0.95, x1 = x0 + (fly ? -tW * 0.3 - k * 0.8 * u : (k - 1.5) * 0.9 * u + sw * 0.4 * u);
+      rd.l(x0, hipY + 0.6 * u, x1, hem - 0.6 * u, 0.85, k % 2 ? '#8e8a92' : '#a29e9e'); rd.l(x0 + 1, hipY + 1.2 * u, x1 + 1, hem - 1.2 * u, 0.8, '#f2eee6'); }
+    rd.l(robe[3][0], robe[3][1] - 0.4, robe[5][0], robe[5][1] - 0.4, 0.9, '#b4aea6'); // the hem's turned edge
+    // ---- torso: the open-collared tunic (chest showing), the wide blue-grey sash with a hanging end ----
+    const to = layer(S.cloth, { noise: 0.3 });
+    to.P.p([[cx - tW * 0.4, tTop], [cx + tW * 0.42, tTop], [cx + tW * 0.66, tTop + 0.9 * u], [cx + tW * 0.64, tTop + tH * 0.42], [cx + tW * 0.46, hipY - 0.4 * u], [cx - tW * 0.42, hipY - 0.4 * u], [cx - tW * 0.56, tTop + tH * 0.45], [cx - tW * 0.62, tTop + 0.9 * u]], '#fff'); // broad shoulders tapering to the waist
+    const td = to.D();
+    td.p([[cx + tW * 0.18, tTop + 0.1 * u], [cx + tW * 0.62, tTop + 0.1 * u], [cx + tW * 0.58, tTop + tH * 0.28], [cx + tW * 0.42, tTop + tH * 0.52]], '#b8743e'); // the open collar: chest
+    td.l(cx + tW * 0.5, tTop + tH * 0.12, cx + tW * 0.56, tTop + tH * 0.3, 0.9, '#e2a06a');
+    td.l(cx + tW * 0.18, tTop + 0.2 * u, cx + tW * 0.42, tTop + tH * 0.52, 0.9, '#8a8276'); // collar edge
+    td.l(cx - tW * 0.05, tTop + 0.4 * u, cx + tW * 0.4, tTop + tH * 0.5, 0.8, '#6a3a1a'); // a cord round the neck…
+    td.r(cx + tW * 0.36, tTop + tH * 0.46, 1, 1.6 * u, '#eebc48'); td.r(cx + tW * 0.3, tTop + tH * 0.52, 2, 0.75, '#eebc48'); // …with a small gold cross
+    for (let k = 0; k < 2; k++) td.l(cx - tW * (0.35 - k * 0.3), tTop + tH * 0.35, cx - tW * (0.25 - k * 0.3), hipY - 1.6 * u, 0.8, '#a89f92'); // tunic creases
+    const sa = layer(S.sash, { noise: 0.25 });
+    sa.P.p([[cx - tW * 0.48, hipY - 2.1 * u], [cx + tW * 0.5, hipY - 2.0 * u], [cx + tW * 0.52, hipY - 0.2 * u], [cx - tW * 0.5, hipY - 0.3 * u]], '#fff'); // round the narrow waist
+    sa.P.p([[cx - tW * 0.5, hipY - 1.0 * u], [cx - tW * 0.3, hipY - 0.6 * u], [cx - tW * 0.55 - flut * 0.8 * u - (fly ? 1.4 * u : 0), hipY + 3.4 * u], [cx - tW * 0.8 - flut * 0.8 * u - (fly ? 1.6 * u : 0), hipY + 3.0 * u]], '#fff'); // the knotted end
+    const sd = sa.D(); for (let k = 0; k < 2; k++) sd.l(cx - tW * 0.5, hipY - (1.55 - k * 0.7) * u, cx + tW * 0.55, hipY - (1.45 - k * 0.7) * u, 0.8, k ? '#3a4c64' : '#a8bed6'); // its folds
+    // ---- neck and head: a strong profile facing right, auburn hair swept back, a heavy brow ----
+    const nk = layer(S.skin, { edge: false }); nk.P.r(hx - hr * 0.7, hy + hr * 0.4, hr * 1.1, tTop - hy - hr * 0.2, '#fff');
+    const he = layer(S.skin, { under: -1, bias: 0.55 }); // the face, lit: it must read at battle size
+    he.P.e(hx, hy, hr * 0.98, hr * 1.04, '#fff');
+    he.P.p([[hx + hr * 0.55, hy - hr * 0.55], [hx + hr * 1.12, hy - hr * 0.1], [hx + hr * 1.05, hy + hr * 0.35], [hx + hr * 0.92, hy + hr * 0.55], [hx + hr * 0.6, hy + hr * 0.95], [hx, hy + hr * 1.08]], '#fff'); // brow, nose, square jaw
+    const fd = he.D();
+    fd.l(hx + hr * 0.25, hy - hr * 0.32, hx + hr * 1.0, hy - hr * 0.3, 0.9, '#5a2c18'); // the heavy brow
+    fd.r(hx + hr * 0.48, hy - hr * 0.18, hr * 0.4, 0.75, '#2a1208'); // the eye, under it
+    fd.l(hx + hr * 0.98, hy - hr * 0.05, hx + hr * 0.84, hy + hr * 0.3, 0.8, '#8a4a28'); // nose shadow
+    fd.l(hx + hr * 0.55, hy + hr * 0.62, hx + hr * 0.88, hy + hr * 0.6, 0.8, '#6a3018'); // mouth
+    fd.l(hx - hr * 0.1, hy + hr * 0.9, hx + hr * 0.5, hy + hr * 0.98, 0.8, '#8a4a28'); // the jaw's shadow
+    const ht = layer(S.hair, { noise: 0.5 }); // the hair over the crown and temple
+    ht.P.p([[hx - hr * 0.95, hy + hr * 0.4], [hx - hr * 1.02, hy - hr * 0.35], [hx - hr * 0.55, hy - hr * 0.95], [hx + hr * 0.25, hy - hr * 1.12], [hx + hr * 0.85, hy - hr * 0.72], [hx + hr * 0.7, hy - hr * 0.45], [hx + hr * 0.15, hy - hr * 0.55], [hx - hr * 0.05, hy - hr * 0.1], [hx - hr * 0.35, hy + hr * 0.6]], '#fff');
+    const hd2 = ht.D(); hd2.l(hx - hr * 0.6, hy - hr * 0.75, hx - hr * 0.85, hy + hr * 0.2, 0.8, '#3a1408'); hd2.l(hx - hr * 0.1, hy - hr * 0.95, hx - hr * 0.45, hy - hr * 0.2, 0.8, '#d27a44'); hd2.l(hx + hr * 0.35, hy - hr * 0.95, hx + hr * 0.05, hy - hr * 0.5, 0.8, '#3a1408');
+    hd2.l(hx + hr * 0.75, hy - hr * 0.65, hx + hr * 0.55, hy - hr * 0.1, 0.8, '#8a3618'); // a loose lock over the temple
+    // ---- the gilded pauldron on the near shoulder ----
+    const pa = layer(S.gold), px0 = cx + tW * 0.22, py0 = shY - 0.2 * u;
+    pa.P.e(px0, py0, 2.1 * u * b * 0.82, 1.55 * u, '#fff'); pa.P.p([[px0 - 1.7 * u, py0 + 0.6 * u], [px0 + 1.8 * u, py0 + 0.5 * u], [px0 + 1.2 * u, py0 + 1.8 * u], [px0 - 1.1 * u, py0 + 1.9 * u]], '#fff');
+    const pd = pa.D(); pd.l(px0 - 1.5 * u, py0 + 0.55 * u, px0 + 1.6 * u, py0 + 0.45 * u, 0.8, '#7a4a10'); pd.l(px0 - 1.2 * u, py0 + 1.25 * u, px0 + 1.3 * u, py0 + 1.15 * u, 0.8, '#7a4a10'); // plate ridges
+    pd.e(px0 - 0.2 * u, py0 - 0.4 * u, 0.55 * u, 0.5 * u, '#fff2a6'); pd.px(px0 - 0.5 * u, py0 - 0.7 * u, '#ffffff'); // engraved boss, catching the light
+    // ---- the casting arm: thrust forward, palm open and blazing with holy light ----
+    let castPt = null;
+    if (cast) {
+      const csx = cx + tW * 0.02, csy = shY + 0.3 * u, chx = cx + tW * 0.62 + 4.4 * u, chy = shY - 0.5 * u, ex = (csx + chx) / 2, ey = (csy + chy) / 2 + 0.7 * u;
+      layer(S.cloth).P.l(csx, csy, ex, ey, 1.95 * u * b, '#fff');
+      const cb = layer(S.leather); cb.P.l(ex, ey, chx - 0.6 * u, chy, 1.7 * u * b, '#fff'); cb.D().l(ex + 0.4 * u, ey - 0.1 * u, chx - 1.4 * u, chy - 0.1 * u, 1.05 * u, '#d8a43a');
+      const ch = layer(S.skin); ch.P.e(chx, chy, 1.05 * u, 1.15 * u, '#fff'); ch.P.r(chx + 0.6 * u, chy - 1.4 * u, 0.7 * u, 1.1 * u, '#fff'); ch.P.r(chx + 0.9 * u, chy - 0.2 * u, 0.9 * u, 0.6 * u, '#fff'); // fingers spread
+      castPt = [chx + 1.3 * u, chy - 0.3 * u];
+    }
+    // ---- the sword arm and the longsword: steel blade wreathed in holy fire, gilded guard, blue pommel stone ----
+    let a = cast ? 2.95 : pose.atk === 1 ? -2.45 : pose.atk === 2 ? 0.55 : fly ? -1.15 + (pose.wing === 1 ? -0.12 : 0.1) : -0.95 + sw * 0.2;
+    if (pose.atk === 2 && !fly && !cast) for (let it = 0; it < 4; it++) { const hy0 = shY + Math.sin(a + 1.25) * 5 * u, room = fy - 1.5 * u - hy0; a = Math.min(a, Math.asin(Math.max(-1, Math.min(1, room / (19 * u))))); } // the downstroke ends at the ground, not through it
+    const ad = cast ? 2.0 : a + 1.25, armL = 5 * u, fsx = cx + tW * 0.32, hX = fsx + Math.cos(ad) * armL, hY = shY + Math.sin(ad) * armL, ex2 = (fsx + hX) / 2, ey2 = (shY + hY) / 2;
+    const dx = Math.cos(a), dy = Math.sin(a), Lb = 16.5, bw = 1.7 * u, at = (l, q = 0) => [hX + dx * l * u - dy * q, hY + dy * l * u + dx * q];
+    const bl = layer(S.steel, { rim: true }); // the blade: a long tapering point
+    bl.P.p([at(1.6, bw * 0.5), at(Lb - 2.4, bw * 0.42), at(Lb), at(Lb - 2.4, -bw * 0.42), at(1.6, -bw * 0.5)], '#fff');
+    const bd = bl.D(); bd.l(...at(2.4), ...at(Lb - 3), 0.85, '#5a6474'); bd.l(...at(2.2, -bw * 0.3), ...at(Lb - 1.2, -bw * 0.08), 0.8, '#ffffff'); // the fuller, a bright edge
+    const gu = layer(S.gold); // the guard, its quillons curling toward the blade, and the grip
+    gu.P.l(...at(1.2, -2.9 * u), ...at(1.2, 2.9 * u), 1.15 * u, '#fff'); gu.P.l(...at(1.2, 2.8 * u), ...at(2.4, 3.3 * u), 0.9 * u, '#fff'); gu.P.l(...at(1.2, -2.8 * u), ...at(2.4, -3.3 * u), 0.9 * u, '#fff');
+    gu.P.e(...at(1.3), 0.95 * u, 0.95 * u, '#fff');
+    const gp = layer(S.leather); gp.P.l(...at(1.0), ...at(-2.6), 1.15 * u, '#fff'); const gpd = gp.D(); for (let k = 0; k < 3; k++) gpd.l(...at(-0.4 - k * 0.8, -0.5 * u), ...at(-0.8 - k * 0.8, 0.5 * u), 0.8, '#b0824e');
+    const pm = layer(S.gold); pm.P.e(...at(-3.1), 0.95 * u, 0.95 * u, '#fff'); const pmd = pm.D(); pmd.e(...at(-3.1), 0.55 * u, 0.55 * u, '#3a78e0'); pmd.px(at(-3.1)[0] - 0.4, at(-3.1)[1] - 0.6, '#cfe6ff'); // the blue pommel stone
+    layer(S.cloth).P.l(fsx, shY, ex2, ey2, 2 * u * b, '#fff'); // the sleeve
+    const fb = layer(S.leather); fb.P.l(ex2, ey2, hX, hY, 1.8 * u * b, '#fff'); fb.D().l(ex2 + (hX - ex2) * 0.12, ey2 + (hY - ey2) * 0.12, ex2 + (hX - ex2) * 0.66, ey2 + (hY - ey2) * 0.66, 1.1 * u, '#d8a43a'); // the bracer's gilded plate
+    layer(S.skin).P.e(hX, hY, 1.05 * u, 1.05 * u, '#fff'); // the fist round the grip
+    // holy fire licking up along the blade (always rising, whatever the blade's angle)
+    const FL = layer(null, { line: '#6a1e06', edge: false }), glowPts = [];
+    for (let k2 = 3; k2 <= Lb - 1; k2 += 2.1) { const [bx, by] = at(k2, 0), hgt = (1.6 + ((k2 * 7 + ph * 3 + (pose.atk || 0)) % 3) * 0.45) * u, sway = Math.sin(k2 * 1.7 + ph * 2) * 0.5 * u;
+      FL.P.p([[bx - 0.9 * u, by + 0.3 * u], [bx + sway, by - hgt], [bx + 0.9 * u, by + 0.3 * u]], k2 % 4.2 < 2.1 ? '#ff8a1e' : '#ffb636');
+      FL.P.p([[bx - 0.45 * u, by + 0.2 * u], [bx + sway * 0.6, by - hgt * 0.6], [bx + 0.45 * u, by + 0.2 * u]], '#fff0a0');
+      glowPts.push([bx, by - hgt * 0.3, 2.4 * u, '#ff9a2a']); }
+    solCompose(c, layers);
+    // ---- light: halo, the eye's glow, the holy fire, radiant primaries, a faint aura and the casting palm ----
+    halo(c, hx - 0.3 * u, hy - hr * 1.5 - 0.8 * u, hr * 1.3, s.haloC, true);
+    px(c, hx + hr * 0.62, hy - hr * 0.16, '#ffffff', 1, 0.7); glow(c, hx + hr * 0.62, hy - hr * 0.12, 1.4, '#fff6d0', 0.35);
+    for (const [x, y, r, col] of glowPts) glow(c, x, y, r, col, 0.3);
+    for (const [x, y] of wingTips) glow(c, x, y, 2.2 * u, '#fff6c0', 0.2);
+    glow(c, cx, tTop + tH * 0.5, 10 * u, s.haloC, 0.08);
+    if (castPt) { glow(c, castPt[0], castPt[1], 6 * u, '#fff2a0', 0.55); glow(c, castPt[0], castPt[1], 2.8 * u, '#ffffff', 0.85); px(c, castPt[0], castPt[1], '#ffffff', 2, 2); }
+    return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.2)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K } };
+  }
+
+  // =====================================================================
   //  PHOENIX — a blazing bird. T1 ember plumage, T2 long flaming tail + crest, T3 white-blue core and streaming plumes.
   // =====================================================================
   function phoenix(pose, tier) {
@@ -403,7 +629,7 @@
 
   A.register('cel_deva', (p, t) => angel('deva', p, t), { fly: true });
   A.register('cel_planetar', (p, t) => angel('planetar', p, t), { fly: true });
-  A.register('cel_solar', (p, t) => angel('solar', p, t), { fly: true, shoot: true });
+  A.register('cel_solar', (p) => solar(p), { fly: true, shoot: true }); // its own hand-shaded art (solar() above)
   A.register('cel_phoenix', phoenix, { fly: true });
   A.register('cel_beholder', beholder);
   A.register('cel_mindflayer', mindflayer);

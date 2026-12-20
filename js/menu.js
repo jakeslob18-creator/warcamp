@@ -149,6 +149,7 @@
     const o = {
       back() { if (prev) prev = null; else if (st.sel >= 0) st.sel = -1; else onBack(); },
       wheel(dy) { if (prev) return; if (st.sel < 0) { st.scroll = Math.max(0, Math.min(maxScroll(), st.scroll + dy * 0.5)); vel = 0; } else if (dy) o.step(dy > 0 ? 1 : -1); },
+      get previewing() { return prev ? { id: prev.it.id, tier: prev.tier } : null; }, // the battlefield preview showing (tests)
       select(id) { for (const tab of ['units', 'summons']) { const i = L[tab].findIndex((u) => u.id === id); if (i >= 0) { st.tab = tab; st.race = 'All'; rebuild(); st.sel = items.findIndex((u) => u.id === id); return true; } } return false; }, // jump to a unit's sheet (tests, links)
       step(d) { if (!items.length) return; prev = null; st.sel = (st.sel + d + items.length) % items.length; G.Sfx.play('cardHover'); },
       draw(c, t) {
@@ -213,12 +214,16 @@
       if (!it || it.spell || !it.d.sprite) return;
       prev = { it, tier: it.d.rarity === 'mythic' ? 1 : st.tier, t0: null }; buildPreview(); G.Sfx.play('card');
     }
-    function buildPreview() {
-      const def = prev.it.d, FW = 320, FH2 = 190, gx = FW / 2, gy = FH2 * 0.66;
+    function buildPreview(grow) {
+      const def = prev.it.d, gw = grow ? grow[0] : 0, gh = grow ? grow[1] : 0, FW = 720 + gw, FH2 = 260 + gh, gx = FW / 2, gy = 160 + gh; // wider and taller than the viewport, so the camps at the edges stay out of the crop and it never shows bare canvas
       const biome = BIOME_IX[(def.biomes || [])[0]] || 0;
       let B = null; try { B = G.Battle({ biome, seed: 7, allies: [{ card: { id: prev.it.id, kind: 'unit', tier: prev.tier, uid: 'cxp_' + prev.it.id }, x: gx, y: gy }], enemies: [], w: FW, h: FH2 }); } catch (e) { console.warn('preview', e); }
       if (!B || !B.units.length) { prev = null; return; }
       B.viewTop = -999; const us = B.units.filter((u) => u.alive), S = us[0].spr, fly = !!(S.fly && def.fly);
+      // stand it on dry ground: slide the group sideways (then up/down) off any pond
+      const T = B.T, wet = (dx, dy) => T && T.isWater && us.some((u) => T.isWater(u.x + dx, u.y + dy) || T.isWater(u.x + dx - 8, u.y + dy) || T.isWater(u.x + dx + 8, u.y + dy));
+      if (!fly) { let best = null; for (const dy of [0, -24, 24, -44]) { for (const dx of [0, 24, -24, 48, -48, 72, -72, 96, -96]) if (!wet(dx, dy)) { best = [dx, dy]; break; } if (best) break; }
+        if (best) us.forEach((u) => { u.x += best[0]; u.y += best[1]; }); }
       us.forEach((u, i) => { u.face = 1; u.anim = i * 1.3; u._wph = i * 0.37; if (fly) u.alt = 22; });
       // the acts it cycles through: walk (or fly), stand, then each kind of attack it has
       const vars = [null].concat(Object.keys((fly ? S.flyAtkV : S.atkV) || {})), acts = [[fly ? 'Flying' : 'Walking', 2.4, 'move'], [fly ? 'Hovering' : 'Standing', 1.0, 'idle']];
@@ -228,6 +233,8 @@
       const frames = [].concat(S.walk || [], S.atk || [], S.shoot ? [S.shoot] : [], S.fly || [], S.flyShoot || [], ...Object.values(S.atkV || {}), ...Object.values(S.flyAtkV || {})).filter((f) => f && f.c);
       for (const u of us) for (const f of frames) { const ax = u.x - f.ax, ay = u.y - (u.alt || 0) - f.ay; x0 = Math.min(x0, ax); x1 = Math.max(x1, ax + f.c.width); y0 = Math.min(y0, ay - 4); y1 = Math.max(y1, ay + f.c.height); }
       y1 = Math.max(y1, Math.max(...us.map((u) => u.y)) + 6);
+      // a big or high-flying unit (an adult dragon) reaches past the little field: rebuild it taller / wider, once
+      if (!grow && (y0 < 12 || x0 < 12 || x1 > FW - 12)) return buildPreview([Math.ceil(Math.max(0, 12 - x0, x1 - FW + 12) * 2), Math.ceil(Math.max(0, 12 - y0))]);
       const pad = 10; x0 = Math.max(0, x0 - pad); x1 = Math.min(FW, x1 + pad); y0 = Math.max(0, y0 - pad); y1 = Math.min(FH2, y1 + pad);
       prev.B = B; prev.us = us; prev.fly = fly; prev.acts = acts; prev.box = [x0, y0, x1 - x0, y1 - y0];
       prev.cv = document.createElement('canvas'); prev.cv.width = FW; prev.cv.height = FH2; prev.t0 = null;
@@ -246,6 +253,7 @@
         if (prev.fly) u.alt = 22 + Math.sin(el * 2 + u.anim) * 1.5;
       }
       // the field, drawn by the battle renderer into its own canvas, then cropped and blown up crisp
+      try { B.update(Math.min(0.05, G.dt || 1 / 60)); } catch (e) {} // never started, so this only ticks the ground, wind and particles (steam, sparks), which would otherwise pile up frozen
       const g = prev.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, prev.cv.width, prev.cv.height);
       try { G.drawBattle(g, B, t); } catch (e) { console.warn('preview draw', e); prev = null; return; }
       const PW = Math.min(G.W - 40, 560), PH = Math.min(G.H - 50, 300), PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2) + 6;
@@ -287,9 +295,10 @@
           c.fillStyle = on ? 'rgba(255,210,58,0.18)' : 'rgba(0,0,0,0.25)'; c.fillRect(x, yy - 8, w, 17);
           G.txt(c, `${'I'.repeat(i)}`, x + 6, yy, on ? '#ffd23a' : '#8a80a0', 10, 'left', true); G.txt(c, nm, x + 26, yy, on ? '#fff' : '#a098b0', 10, 'left', true);
           G.hit(x, yy - 8, w, 17, { click: () => { st.tier = i; G.Sfx.play('cardSelect'); } }); }
-        if (def.sprite) G.txt(c, 'tap the art to see it in battle', 90, 309, '#c9a050', 9, 'center');
-        if (def.hidden && !def.enemyOnly) G.txt(c, 'Summoned or transformed in battle', 90, 322, '#9a90a8', 9, 'center');
-        if (def.enemyOnly) G.txt(c, 'Only fought as an enemy', 90, 322, '#ff9a8a', 9, 'center');
+        if (def.sprite) { const pul = 0.75 + 0.25 * Math.sin(t * 3); c.globalAlpha = pul; // a gentle pulse, so the hint is noticed
+          G.txt(c, '▶ Tap the art to see', 90, 306, '#ffd23a', 10, 'center', true, true); G.txt(c, 'it on the battlefield', 90, 319, '#ffd23a', 10, 'center', true, true); c.globalAlpha = 1; }
+        if (def.hidden && !def.enemyOnly) G.txt(c, 'Summoned or transformed in battle', 90, 334, '#9a90a8', 9, 'center');
+        if (def.enemyOnly) G.txt(c, 'Only fought as an enemy', 90, 334, '#ff9a8a', 9, 'center');
       }
       const tx = 172, tw = G.W - tx - 24;
       G.unitInfo(c, cd, tw, { big: true, evolve: null, chipHits: true }).draw(tx, 50);

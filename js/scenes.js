@@ -53,6 +53,18 @@ G.BattleScene = (kind, col = 0) => {
   build();
   const cost = () => placed.reduce((a, p) => a + G.UNITS[p.card.id].cost, 0);
   const inHand = () => s.hand.filter((c) => !placed.some((p) => p.card === c));
+  // units stand where they stood at the start of the last fight: sold cards are gone from the hand (skipped), new ones wait
+  // in it. Spots are kept as fractions of the deploy zone, so a wider phone, a ship's deck or a fortress field still fits them
+  const zone = () => ({ minX: (B.T.campX || 6) + 8, x1: ZX - 10, y0: B.T.Y0 != null ? B.T.Y0 + 2 : 40, y1: B.T.Y1 != null ? B.T.Y1 : FH - 14 });
+  const remember = () => { const z = zone(); s.lastPlace = {};
+    placed.forEach((p, i) => { s.lastPlace[p.card.uid] = { fx: +((p.x - z.minX) / Math.max(1, z.x1 - z.minX)).toFixed(4), fy: +((p.y - z.y0) / Math.max(1, z.y1 - z.y0)).toFixed(4), i }; });
+    RN.save(); };
+  const restore = () => { const L = s.lastPlace; if (!L || kind === 'tutorial') return; const z = zone(), cl = (v) => Math.max(0, Math.min(1, v || 0));
+    for (const cd of s.hand.filter((c) => c.kind !== 'spell' && L[c.uid] && G.UNITS[c.id]).sort((a, b) => L[a.uid].i - L[b.uid].i)) {
+      if (cost() + G.UNITS[cd.id].cost > RN.teamMax()) continue; // over the team size now: the rest wait in the hand, in the old order
+      const m = L[cd.uid]; placed.push({ card: cd, x: Math.round(z.minX + cl(m.fx) * (z.x1 - z.minX)), y: Math.round(z.y0 + cl(m.fy) * (z.y1 - z.y0)) }); }
+    if (placed.length) build(); };
+  restore();
   const beast = (kind === 'tame' || kind === 'mimic') && enemies[0] ? G.UNITS[enemies[0].card.id] : null, beastCol = beast ? G.RAR[beast.rarity].color : null; // the den's alpha: what you can tame
   const title = kind === 'mimic' && beast ? `${beast.name}!` : beast ? `Tame a ${G.RAR[beast.rarity].name} Beast: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name}` : { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: 'BOSS', tame: 'Wild Beast', ambush: 'Scouts on the Road', mimic: 'Mimic' }[kind] || (SEAK ? G.Sea.kinds[SEAK].title : kind);
 
@@ -157,7 +169,7 @@ G.BattleScene = (kind, col = 0) => {
         if (res.won && res.shown >= res.lines.length && !res.totalPlayed && res.t > res.lines.length * 0.35 + 0.25) { res.totalPlayed = true; G.Sfx.play('cashTotal'); res.coins = Array.from({ length: 26 }, (_, k) => ({ x: G.W / 2 + 120, y: 62 + 52 + res.lines.length * 19, vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 160, r: Math.random() * 6 })); }
         if (res.coins) for (const q of res.coins) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt; q.r += dt * 10; } }
     },
-    dbg: () => ({ placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; B.start(); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
+    dbg: () => ({ placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; remember(); B.start(); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
     wheel(dy, x, y) { if (y < FH && (!res || view)) zoomAt(Math.exp(-dy * 0.0018), x, y); },
     pinch(r, mx, my, dx, dy) { if (res && !view) return; zoomAt(r, mx, Math.min(my, FH)); cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); },
     draw(c, t) {
@@ -233,7 +245,7 @@ G.BattleScene = (kind, col = 0) => {
     G.txt(c, `${cu} / ${tm}`, G.W - 9, FH + 12, tcol, 17, 'right', true, true);
     const pw = Math.min(11, 162 / tm); for (let i = 0; i < tm; i++) { c.fillStyle = '#140c10'; c.fillRect(mx + i * pw, FH + 22, pw - 1, 9); c.fillStyle = i < cu ? (blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff') : '#3a3040'; c.fillRect(mx + i * pw + 1, FH + 23, pw - 3, 7); }
     G.txt(c, `Unused slots pay +$${Math.max(0, tm - cu)}`, mx, FH + 39, '#7dff8a', 10);
-    G.button(c, 'FIGHT!', mx + 14, FH + 44, 140, 26, '#c0402a', () => { phase = 'fight'; B.start(); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
+    G.button(c, 'FIGHT!', mx + 14, FH + 44, 140, 26, '#c0402a', () => { phase = 'fight'; remember(); B.start(); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
     if (kind === 'tutorial' && !placed.length) G.txt(c, 'Drag your card onto the blue zone', 150, FH - 14, '#ffd23a', 13);
     if (cam.z === 1 && kind === 'tutorial') G.txt(c, 'Scroll or pinch to zoom · drag the ground to pan', G.W - 170, FH - 10, '#cfc6d8', 9, 'center');
     if (ghost) {
@@ -333,11 +345,11 @@ G.BattleScene = (kind, col = 0) => {
   }
   function drawResult(c, t) {
     c.fillStyle = 'rgba(8,4,10,0.62)'; c.fillRect(0, 0, G.W, G.H);
-    const w = 360, h = 230, x = Math.round(Math.max(4, Math.min((G.W - w) / 2, G.W - statsPW() * (ST.slide || 0) - 14 - w))), y = Math.round((G.H - h) / 2) - 13;
+    const w = 360, h = 262, x = Math.round(Math.max(4, Math.min((G.W - w) / 2, G.W - statsPW() * (ST.slide || 0) - 14 - w))), y = Math.round(Math.max(4, (G.H - h) / 2 - 13)); // (tall enough for View battlefield to sit above the continue button)
     G.panel(c, x, y, w, h, '#211826', '#140c10', res.won ? '#ffd23a' : '#ff4a4a');
     G.hit(x, y, w, h, { click: () => {} });
     // tuck this box away and look over the field: who's left standing, the fallen, the scorch marks (stats: the top-right button)
-    G.button(c, 'View battlefield', x + 10, y + h - 41, 92, 26, '#4a5a8a', () => { view = true; res.vt = G.time; spellSel = null; G.Sfx.play('cardSelect'); }, { size: 9 });
+    G.button(c, 'View battlefield', (x + w / 2) - 64, y + h - 80, 128, 26, '#4a5a8a', () => { view = true; res.vt = G.time; spellSel = null; G.Sfx.play('cardSelect'); }, { size: 11 });
     if (!res.won) {
       const soft = kind === 'tame' || kind === 'mimic' || kind === 'ambush' || !!SEAK;
       G.txt(c, SEAK ? G.Sea.kinds[SEAK].lost : kind === 'tame' ? 'The beast escaped' : kind === 'mimic' ? 'The mimic scuttled off' : kind === 'ambush' ? 'You broke out and fled' : 'DEFEAT', (x + w / 2), y + 44, '#ff6a5a', 26, 'center', true, true);

@@ -25,7 +25,7 @@ G.FX = function (B, R) {
       if (G.Ragdoll && G.Ragdoll.ok(body) && S && S.walk && mat0 !== 'spirit') {
         const rf = S.walk[0], dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, air = u.alt + u.z > 6;
         rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat0, 3, mat0 === 'flesh' ? G.bloodOf(u.def) : null), body, mat: mat0, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
-          kd: dir * u.face, explode: power, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, big: u.big || u.rad > 17 });
+          kd: dir * u.face, explode: power, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big: u.big || u.rad > 17 });
         if (rag) (B.dying || (B.dying = [])).push({ u, rag, x: u.x, y: u.y, face: u.face, body, mat: mat0, def: u.def, age: 0.1, alt: 0, rad: u.rad });
       }
       const pal = palette(u), n = Math.round((u.big ? 40 : 8 + u.rad * 1.2) * Math.min(2, power) * (rag ? 0.5 : 1)), h = u.spr.h, mat = mat0, meat = mat === 'flesh' ? G.bloodOf(u.def)[0] : null;
@@ -48,7 +48,7 @@ G.FX = function (B, R) {
       if (G.Ragdoll && G.Ragdoll.ok(body)) { // limp physics: the body buckles, topples or is thrown, then settles into a corpse
         const rf = S.walk[0]; // even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
         d.rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat, 3, mat === 'flesh' ? G.bloodOf(u.def) : null), body, mat, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
-          kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, big });
+          kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big });
       }
       (B.dying || (B.dying = [])).push(d);
       const bc = G.bloodOf(u.def), cx = u.x, top = d.alt + d.h * 0.5;
@@ -296,6 +296,15 @@ G.wingPhase = (u, time) => (u._wp != null ? u._wp : time * G.WING_RATE + (u._wph
 // flight follows the wings: a surge on the downstroke, an ease on the upstroke (averages to 1)
 G.flapSurge = (u) => (u._wp == null ? 1 : 1 + 0.32 * Math.cos(Math.PI * (u._wp - 1.3)));
 G.BLOCK_T = 0.42; // a block: ~0.07 s raising, shield up, ~0.1 s lowering
+// where a sprite frame's body really is, relative to its anchor (the feet): the centre of its solid pixels, and a radius
+// that wraps them (a thin weapon barely moves the centre). Measured once per frame and kept on it
+G.massCenter = (f) => f._mc || (f._mc = (() => { const w = f.c.width, hh = f.c.height; let d = null; try { d = f.c.getContext('2d').getImageData(0, 0, w, hh).data; } catch (e) { /* unreadable */ }
+  if (!d) return { cx: 0, cy: -f.ay / 2, r: f.ay / 2 };
+  let sx = 0, sy = 0, n = 0; for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 100) { sx += x; sy += y; n++; }
+  if (!n) return { cx: 0, cy: -f.ay / 2, r: f.ay / 2 };
+  const mx = sx / n, my = sy / n; let r2 = []; for (let y = 0; y < hh; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 100) r2.push(Math.hypot(x - mx, y - my));
+  r2.sort((a, b) => a - b); const r = r2.length ? r2[Math.floor(r2.length * 0.92)] : 8; // wrap ~all of the body; a long spear or wing tip may poke out
+  return { cx: mx - f.ax, cy: my - f.ay, r }; })());
 // a force-field bubble: clear in the middle, a faint blue tint thickening toward the rim (like looking through a soap bubble's
 // edge), a bright rim, a glossy highlight and a slow shimmer band sweeping round it
 G.forceField = (c, cx, cy, r, time, seed) => {
@@ -670,6 +679,6 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, true); // the near half of the sweep, in front of the body
     if (RL) rope(false);
     if (u.burn > 0) for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#ff6a1a' : '#ffd040'; c.fillRect(x - u.rad + ((k * 7 + time * 50) % (u.rad * 2)), y - h * 0.4 - ((time * 30 + k * 5) % (h * 0.6)), 2, 3); }
-    const bf = u.buffs.find((b) => b.k === 'armor'); if (bf) G.forceField(c, x, y - h / 2, Math.max(u.rad + 5, h * 0.54), time, u.id || 0); // shielded: a see-through blue bubble
+    const bf = u.buffs.find((b) => b.k === 'armor'); if (bf) { const mc = G.massCenter(f); G.forceField(c, x + vf * mc.cx, y + mc.cy, Math.max(u.rad + 4, mc.r + 3), time, u.id || 0); } // shielded: a see-through blue bubble, centred on the body itself
   }
 };

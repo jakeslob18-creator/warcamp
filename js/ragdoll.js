@@ -305,7 +305,10 @@ G.Ragdoll = (() => {
       for (let i = 0; i < n; i++) over = Math.max(over, dep[i] + legSup - pts[i].z);
       legSup = Math.max(0, legSup - over);
     }
-    return { P, pts, segs, n, X, Z, PX, PZ, r, legs, face, x0, supT, y: o.y, src: o.src, f: o.f, mat: o.mat, big: !!o.big, m, toneT, age: 0, still: 0, acc: 0, lo, hi, hits: 0, hitCD: new Float64Array(n), legSup };
+    // solid things in this body's plane (a palisade, a castle wall), in local space: { a..b along x, up to height h }
+    // (side: which way, in the world, the field lies; anything landing on top is shed back that way)
+    const walls = (o.walls || []).map((w) => (face > 0 ? { a: w.x0 - x0, b: w.x1 - x0, h: w.h, sd: (w.side || 0) * face } : { a: x0 - w.x1, b: x0 - w.x0, h: w.h, sd: (w.side || 0) * face }));
+    return { walls, P, pts, segs, n, X, Z, PX, PZ, r, legs, face, x0, supT, y: o.y, src: o.src, f: o.f, mat: o.mat, big: !!o.big, m, toneT, age: 0, still: 0, acc: 0, lo, hi, hits: 0, hitCD: new Float64Array(n), legSup };
   }
 
   const segAng = (R, s) => Math.atan2(R.Z[s.b] - R.Z[s.a], R.X[s.b] - R.X[s.a]);
@@ -347,6 +350,14 @@ G.Ragdoll = (() => {
       const last = it === ITER - 1;
       for (let i = 0; i < n; i++) {
         if (X[i] < R.lo) { X[i] = R.lo; if (last) PX[i] = X[i] + (X[i] - PX[i]) * 0.3; } else if (X[i] > R.hi) { X[i] = R.hi; if (last) PX[i] = X[i] + (X[i] - PX[i]) * 0.3; }
+        for (const w of R.walls) { // a palisade or castle wall: pushed out the nearest way. Against a face it slides down; on top it slides off
+          const rr = Math.max(1, r[i] * 0.8); if (X[i] <= w.a - rr || X[i] >= w.b + rr || Z[i] >= w.h + rr) continue;
+          const dl = X[i] - (w.a - rr), dr = w.b + rr - X[i], du = w.h + rr - Z[i], vx0 = X[i] - PX[i];
+          if (du <= dl && du <= dr) { Z[i] = w.h + rr; X[i] += (w.sd || (X[i] < (w.a + w.b) / 2 ? -1 : 1)) * 0.5; if (last) PZ[i] = Math.max(PZ[i], Z[i] - 0.2); } // anything landing on top slides back off, onto the field side
+          else { X[i] = dl < dr ? w.a - rr : w.b + rr;
+            if (last) { const into = dl < dr ? Math.max(0, vx0) : Math.min(0, vx0); PX[i] = X[i] + into * 0.3; PZ[i] = Z[i] - (Z[i] - PZ[i]) * 0.9; // bounce off a little, scrape down the face
+              if (Math.abs(into) / H > 70 && R.hitCD[i] <= 0) { R.hitCD[i] = 0.25; ev.impact(R.x0 + R.face * X[i], Math.abs(into) / H, R); } } }
+        }
         if (Z[i] < r[i]) {
           const vz = (Z[i] - PZ[i]) / H; Z[i] = r[i];
           if (last) {

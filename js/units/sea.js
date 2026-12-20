@@ -428,6 +428,7 @@
   A.register('dragon_turtle', (p, t) => dturtle(p, t));
 
   // ---------- units (enemy-only: never in shops, packs, summons or random armies) ----------
+  if (G.RACES && !G.RACES.Merfolk) G.RACES.Merfolk = '#4ab8b0'; // card frame / race chip colour (no trait: they never join an army)
   const eo = { hidden: true, enemyOnly: true };
   Object.assign(G.UNITS, {
     pirate_deckhand: Object.assign({ name: 'Pirate Deckhand', tierNames: ['Pirate Deckhand', 'Cutthroat', 'Corsair'], race: 'Humans', cls: 'brawler', rarity: 'common', count: 2, hp: 24, atk: 4, armor: 5, range: 10, speed: 34, aspd: 0.9, cost: 1,
@@ -569,7 +570,7 @@
         c.save(); c.translate(Math.round(x + wob), Math.round(y + sink)); if (face < 0) c.scale(-1, 1); c.drawImage(f.c, -f.ax, -f.ay); c.restore();
         if (T.railOver) T.railOver(c, x, far, f.c.width * 0.9); } });
       tick(B, ((n) => (dt) => { n -= dt; if (n > 0) return true; splash(B, x, far ? T.L.RT : T.H - 3, 16, true); return false; })(0.7));
-      return true;
+      return 'vanish'; // it dies (kill credit, stats) but leaves no ragdoll: it sinks back over the rail instead
     },
   };
 })();

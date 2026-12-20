@@ -143,9 +143,10 @@ G.unitInfo = (c, card, w, o = {}) => {
 G.tip = { info: null, t: 0, sticky: null }; // sticky: shown by press-and-hold on touch, stays until the next tap
 function updateTip(dt) {
   const I = G.input; let target = null;
-  if (G.popup || G.fade) G.tip.sticky = null;
+  const popTips = !!(G.popup && G.popup.tips); // a popup can take part in hover / hold details (the Warband's cards and relics)
+  if ((G.popup && !popTips) || G.fade) G.tip.sticky = null;
   if (G.tip.sticky) target = G.tip.sticky;
-  else if (!G.popup && !G.fade) {
+  else if ((!G.popup || popTips) && !G.fade) {
     const mouse = I.ptype === 'mouse' || !I.ptype;
     if (mouse && !I.down && !I.drag) {
       const lh = G.tip.lastHits && G.tip.info ? G.tip.lastHits.slice().reverse().find((r) => I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h) : null;
@@ -248,8 +249,8 @@ G.drawCardFx = (c, card, x, y, w, h, o = {}) => {
   c.save(); c.translate(x + w / 2, y + h / 2 - lift);
   if (st.l > 0.03) { c.fillStyle = `rgba(0,0,0,${0.32 * Math.min(1, st.l)})`; c.fillRect(-w / 2 + 3, -h / 2 + 3 + lift * 0.7, w, h); }
   c.rotate(tilt); c.scale(sc, sc);
+  if (o.halo) { c.globalAlpha = 0.4 + Math.sin(G.time * 5) * 0.3; c.strokeStyle = o.halo; c.lineWidth = 2; c.strokeRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6); c.globalAlpha = 1; } // a rarity halo rides the card's lift, tilt and scale (drawn first: the card's gems sit over it)
   if (o.item) G.drawItem(c, o.item, -w / 2, -h / 2, w, h, G.time); else G.drawCard(c, card, -w / 2, -h / 2, w, h, o);
-  if (o.halo) { c.globalAlpha = 0.4 + Math.sin(G.time * 5) * 0.3; c.strokeStyle = o.halo; c.lineWidth = 2; c.strokeRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6); c.globalAlpha = 1; } // a rarity halo rides the card's lift, tilt and scale
   c.restore();
   return lift;
 };
@@ -389,7 +390,7 @@ G.gemPicker = (gi) => {
     G.button(c, 'Close', 460 + ox, 274 + oy, 96, 24, '#5a4a6a', () => (G.popup = null), { size: 11 });
   } };
 };
-G.armyPopup = () => { G.popup = { draw(c, t) {
+G.armyPopup = () => { G.popup = { tips: true, draw(c, t) {
   const K = G.CARD_K || 1, CWa = Math.round(58 * K), CHa = Math.round(84 * K), SXa = CWa + 4, SYa = CHa + 8;
   const PW = G.W - 40, PH = G.H - 32, cols = Math.max(1, Math.floor((PW - 32 + 4) / SXa)), ry = 16 + PH - 92;
   G.panel(c, 20, 16, PW, PH, '#211826'); G.hit(20, 16, PW, PH, { click: () => {} });
@@ -430,7 +431,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.13', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.14', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -605,7 +606,7 @@ G.MapScene = (o = {}) => {
       { // header: the stage on a plaque right of the menu button (x 0-28 stays free for it); money and team on one at the right
         const title = `Stage ${B.stage} · ${B.name}`; c.font = `700 13px ${G.FONT_H}`; const tw = Math.ceil(c.measureText(title).width);
         plaque(c, 32, 3, tw + 26, 25); G.txt(c, title, 45, 16, '#ffe9b0', 13, 'left', true, true);
-        const m = G.moneyShown == null ? RN.s.money : G.moneyShown, team = `Team ${RN.teamMax()}`;
+        const m = G.moneyShown == null ? RN.s.money : G.moneyShown, team = `Team size ${RN.teamMax()}`;
         c.font = `700 15px ${G.FONT}`; const mw = 17 + Math.ceil(c.measureText('$' + Math.round(m)).width); c.font = `700 13px ${G.FONT}`; const tmw = Math.ceil(c.measureText(team).width);
         const pw = 12 + mw + 19 + tmw + 12, px = Math.round(G.W - 6 - pw); plaque(c, px, 3, pw, 25);
         G.drawMoney(c, px + 12, 16, 13);

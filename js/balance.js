@@ -24,7 +24,6 @@
     hobgoblins: { hp: 19, armor: 20 },
     elf_rangers: { atk: 3.6 },
     goblin_shamans: { hp: 17 },
-    wraith: { hp: 25 },
     dire_wolves: { hp: 22, atk: 6 },
     clay_golem: { hp: 62, atk: 8 },
     intellect_devourer: { hp: 18, atk: 6 },
@@ -53,6 +52,7 @@
     mind_flayer: { hp: 120, atk: 13 },
     archmage: { hp: 85, atk: 13 },
     vampire: { hp: 130 },
+    wraith: { hp: 115, atk: 12 }, // epic since v0.9.13 (was an uncommon): an untouchable feeder, hovering out of most melee reach
     chain_devil: { hp: 200, atk: 17 },
     cyclops: { hp: 300 },
     steel_construct: { hp: 220, armor: 40 },

@@ -207,6 +207,28 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Mystery events, mimics and ambushes (from the events work), the club battle icon, the mythic star, Loaded Dice at $5, drag-to-sort the hand, and a battle speed that sticks between fights.
 - The name is just "Warcamp" now (title, page, manifest).
 
+## v0.9.14
+
+**New**
+- Sea voyages between levels: sail on, fish (treasure, stinky boots, gems, or hook a Dragon Turtle: legendary, tier = the world number), fight a pirate raid on the deck, or hold off a kraken's tentacles until the merfolk surrender. Loot screens; saving mid-voyage resumes it. Kraken tentacles sink away when killed (a `'vanish'` death).
+- Elf sky riders: Hawk Riders (uncommon pair of kiting archers), Eagle Knight (rare diving lancer), and the Roc (epic): Sky Snatch carries a smaller enemy up, helpless, and drops it for fall damage.
+- Units go back to the spots they held when FIGHT! was last pressed (sold cards skipped, evolved cards keep their spot, team-size cap respected; fractions of the deploy zone, so other fields fit).
+- Corpses treat the palisade and the castle wall as solid: they slide down the face and anything landing on top is shed back onto the field.
+
+**Art**
+- The Solar reworked from the reference: auburn hair, white tunic and robe, blue-grey sash, gilded pauldron, four feathered wings (upper pair raised in a V), flaming longsword, holy-blast hand.
+- Wraith and Spectre: no weapons; clawed ghost hands; a soul-sucking lunge that tears pale wisps out of the target into the attacker. The Wraith is now an Epic (115 HP, 12 ATK).
+- Base stakes angle up and out toward the enemy from dirt mounds at the foot of the fence; red mushrooms are symmetric.
+
+**UI**
+- Encyclopedia preview: unit shown on its own biome patch, big units fit, particles move, a gold "Tap the art" hint.
+- Warband: hover (or hold) a card or relic for its details (popups can now carry tooltips).
+- The View battlefield button sits above the continue button.
+- Shield bubbles are centred on the body (the frame's solid-pixel centre), not the frame canvas.
+- Card outlines (selected white border, rarity halo) are drawn beneath the frame's gems and crest.
+- Tier diamonds are a touch smaller, squeezed together and set in from the border.
+- The map's top-right plaque reads "Team size N".
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

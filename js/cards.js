@@ -312,8 +312,8 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       const col = G.spellColor ? G.spellColor(def) : def.kind === 'heal' ? '#8affa0' : def.kind === 'buff' ? '#ffb07a' : '#ffd27a';
       c.font = `700 ${NUM}px ${G.FONT}`;
       G.txt(c, lbl, w / 2, cy, col, c.measureText(lbl).width <= aw - 6 ? NUM : fit(c, lbl, NUM, aw - 6, 7), 'center', true);
-      const ps = Math.max(6, Math.round(w * 0.1));
-      for (let i = 0; i < 3; i++) { const qx = ax + 2 + i * (ps + 1), qy = ay + 2, on = i < tier;
+      const ps = Math.max(6, Math.round(w * 0.09));
+      for (let i = 0; i < 3; i++) { const qx = ax + 3.5 + i * Math.round(ps * 0.82), qy = ay + 3.5, on = i < tier;
         c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
         c.fillStyle = on ? '#ffd23a' : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(qx + ps / 2, qy + 1); c.lineTo(qx + ps - 1, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps - 1); c.lineTo(qx + 1, qy + ps / 2); c.fill();
         if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } }
@@ -321,14 +321,14 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       const st = G.tierStats(def, tier);
       drawStats(c, st, def, w, h, ax, ay, aw, ah, NUM, k, style);
       if (def.rarity !== 'mythic') {
-        const ps = Math.max(6, Math.round(w * 0.1));
-        for (let i = 0; i < 3; i++) { const qx = ax + 2 + i * (ps + 1), qy = ay + 2, on = i < tier;
+        const ps = Math.max(6, Math.round(w * 0.09)); // tier diamonds: squeezed together and set in from the border so none touches it
+        for (let i = 0; i < 3; i++) { const qx = ax + 3.5 + i * Math.round(ps * 0.82), qy = ay + 3.5, on = i < tier;
           c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
           c.fillStyle = on ? '#ffd23a' : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(qx + ps / 2, qy + 1); c.lineTo(qx + ps - 1, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps - 1); c.lineTo(qx + 1, qy + ps / 2); c.fill();
           if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } }
       }
       // a mythic has no tiers: a single red star sits where the tier diamonds go
-      else { const ps = Math.max(6, Math.round(w * 0.1)), R1 = ps * 0.95, R2 = R1 * 0.45, sx0 = ax + 2 + R1, sy0 = ay + 2 + R1 * 0.95;
+      else { const ps = Math.max(6, Math.round(w * 0.1)), R1 = ps * 0.95, R2 = R1 * 0.45, sx0 = ax + 3.5 + R1, sy0 = ay + 3.5 + R1 * 0.95;
         const star = (r1, r2) => { c.beginPath(); for (let k2 = 0; k2 < 10; k2++) { const a2 = -Math.PI / 2 + k2 * Math.PI / 5, rr = k2 % 2 ? r2 : r1; c.lineTo(sx0 + Math.cos(a2) * rr, sy0 + Math.sin(a2) * rr); } c.closePath(); };
         c.fillStyle = '#140c10'; star(R1 + 1.2, R2 + 0.9); c.fill(); c.fillStyle = '#e8243e'; star(R1, R2); c.fill();
         c.fillStyle = '#ff8a9a'; star(R1 * 0.5, R2 * 0.5); c.fill(); c.fillStyle = '#fff0f2'; c.fillRect(Math.round(sx0 - 1), Math.round(sy0 - R1 * 0.45), 1, 1); }
@@ -343,6 +343,8 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       if (st.count > 1) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);
     }
     c.restore();
+    // the selected card's white outline goes down first: the frame's gems and crest sit over it, not under it
+    if (o.sel) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); rrPath(c, -2, -2, w + 4, h + 4, fr.R + 2); c.stroke(); }
     // cached frame on top; the art shows through its window
     c.imageSmoothingEnabled = false;
     c.drawImage(fr.cv, -fr.pad, -fr.pad, w + fr.pad * 2, h + fr.pad * 2);
@@ -353,7 +355,6 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       c.beginPath(); c.moveTo(x, y - L); c.lineTo(x + L * 0.18, y - L * 0.18); c.lineTo(x + L, y); c.lineTo(x + L * 0.18, y + L * 0.18); c.lineTo(x, y + L); c.lineTo(x - L * 0.18, y + L * 0.18); c.lineTo(x - L, y); c.lineTo(x - L * 0.18, y - L * 0.18); c.fill(); });
     if (rar.idx === 4) { const sx = ((t * 28) % (w + h * 2)) - h; c.save(); c.beginPath(); rrPath(c, 0, 0, w, h, fr.R); rrPath(c, b, b, w - b * 2, h - b * 2, fr.ri); c.clip('evenodd'); c.fillStyle = 'rgba(255,250,210,0.35)'; c.beginPath(); c.moveTo(sx, h); c.lineTo(sx + 6, h); c.lineTo(sx + 6 + h, 0); c.lineTo(sx + h, 0); c.fill(); c.restore(); }
     if (rar.idx >= 5) { const sx = ((t * 40) % (w + h)) - h; c.save(); c.beginPath(); rrPath(c, 0, 0, w, h, fr.R); rrPath(c, b, b, w - b * 2, h - b * 2, fr.ri); c.clip('evenodd'); c.fillStyle = 'rgba(210,180,255,0.4)'; c.beginPath(); c.moveTo(sx, h); c.lineTo(sx + 8, h); c.lineTo(sx + 8 + h, 0); c.lineTo(sx + h, 0); c.fill(); c.restore(); }
-    if (o.sel) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); rrPath(c, -2, -2, w + 4, h + 4, fr.R + 2); c.stroke(); }
     if (o.dim) { c.fillStyle = 'rgba(10,6,12,0.58)'; c.beginPath(); rrPath(c, -1, -1, w + 2, h + 2, fr.R + 1); c.fill(); }
     c.restore();
   };

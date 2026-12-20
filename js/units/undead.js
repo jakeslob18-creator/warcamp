@@ -396,8 +396,11 @@
   }
 
   // ---------- wraith & spectre (floating, legless) ----------
-  // wraith:  T1 hooded shroud with claws · T2 wrapped in chains with a dangling lantern · T3 spectral crown and a reaping scythe
-  // spectre: T1 helmless ghost with tattered mail · T2 great helm + spectral blade · T3 crowned, ghostly greatsword, soul-chains
+  // No weapons: both fight with clawed, ghostly hands and feed on souls. The attack draws in (arms up, a breath in),
+  // then lunges with both claws thrust out and the maw gaping while the victim's soul streams into it (the stream
+  // itself is drawn live in battle by PAS.u_ghostly.onHit → soulStream).
+  // wraith:  T1 hooded shroud with claws · T2 wrapped in chains with a soul lantern at its belt · T3 spectral crown, longer glowing talons
+  // spectre: T1 helmless screaming ghost in tattered mail · T2 great helm with a jaw that drops open · T3 crowned, soul-chains, glowing talons
   function ghost(pose, tier, spectre) {
     const t2 = tier >= 2, t3 = tier >= 3;
     const h = Math.round((spectre ? 23 : 19) * K * (t3 ? 1.08 : 1)), u = h / 16;
@@ -405,43 +408,60 @@
     const cx = f.c.width / 2 - u, fy = Math.round(h * 1.9);
     const ph = pose.walk || 0, wave = Math.sin(ph * Math.PI / 2), float = Math.cos(ph * Math.PI / 2) * 0.6 * u;
     const body = spectre ? '#8a82d0' : '#2c3644', bodyL = spectre ? '#c4bcff' : '#46586a', bodyD = shade(body, -0.4);
-    const top = fy - 13 * u - float, hr = 2.3 * u, hx = cx + 1.6 * u, hy = top + hr;
+    const suck = pose.atk === 2, draw = pose.atk === 1, lean = suck ? 1 : draw ? -0.6 : 0; // draw a breath in, then lunge and feed
+    const soulC = spectre ? VIOLET : SOUL, clawC = spectre ? (t2 ? '#f0ecff' : '#dcd6ff') : (t3 ? '#c8fff0' : '#d8e8ec');
+    const top = fy - 13 * u - float + (suck ? 0.6 * u : 0), hr = 2.3 * u, hx = cx + 1.6 * u + lean * 1.4 * u, hy = top + hr + lean * 0.5 * u;
+    // a clawed ghost arm: a ragged sleeve tapering from the shoulder, a bony hand and long splayed claws
+    const arm = (sx, sy, a, len, col, near) => {
+      const ex = sx + Math.cos(a) * len * u, ey = sy + Math.sin(a) * len * u;
+      P.l(sx, sy, ex, ey, (near ? 1.7 : 1.4) * u, col); // sleeve
+      for (let k = 1; k <= 2; k++) { const qx = sx + (ex - sx) * (0.35 + k * 0.25), qy = sy + (ey - sy) * (0.35 + k * 0.25); P.l(qx, qy, qx - Math.sin(a) * 0.4 * u - 0.4 * u, qy + 1.4 * u + k * 0.3 * u + wave * 0.3 * u, Math.max(1, 0.6 * u), shade(col, -0.25)); } // tattered cuff hanging off it
+      const n = near ? 3 : 2, spread = suck ? 0.62 : draw ? 0.5 : 0.42, cl = (t3 ? 3.8 : t2 ? 3.4 : 3) * (near ? 1 : 0.8), cc = near ? clawC : shade(clawC, -0.3);
+      P.e(ex, ey, 0.9 * u, 0.8 * u, shade(col, near ? 0.15 : -0.1)); // a bony palm
+      for (let k = 0; k < n; k++) { const ca = a + (k - (n - 1) / 2) * spread + (suck ? 0 : 0.3), kx = ex + Math.cos(ca) * cl * 0.6 * u, ky = ey + Math.sin(ca) * cl * 0.6 * u,
+          tx = kx + Math.cos(ca + 0.7) * cl * 0.4 * u, ty = ky + Math.sin(ca + 0.7) * cl * 0.4 * u;
+        P.l(ex, ey, kx, ky, 1, cc); P.l(kx, ky, tx, ty, 1, cc); // a long finger, then a talon hooking down
+        if (t3 && near) glows.push([tx, ty, soulC]); }
+      return [ex, ey];
+    };
+    // arm angles: hanging forward while drifting, flung up on the in-breath, both thrust straight at the victim to feed
+    const aFar = suck ? -0.12 : draw ? -1.0 : 0.55 + wave * 0.12, aNear = suck ? 0.08 : draw ? -0.75 : 0.25 + wave * 0.1; // drawing in, the claws rise over the victim
+    const sh = (dx) => [cx + dx * u + lean * 0.8 * u, top + 3.6 * u];
     // wispy tail streaming back/down
-    P.p([[cx - 2.6 * u, top + 4 * u], [cx + 3 * u, top + 4.4 * u], [cx + 2.2 * u, fy - 5 * u], [cx + 0.4 * u + wave * u, fy - 2.4 * u], [cx - 1.8 * u - wave * 1.4 * u, fy - 0.6 * u], [cx - 3.4 * u + wave * u, fy - 3 * u], [cx - 5.4 * u - wave * u, fy - 3.6 * u], [cx - 3.6 * u, fy - 6 * u]], body);
-    for (let k = 0; k < 4; k++) P.l(cx - 3.6 * u + k * 1.4 * u, fy - 6 * u + k * 0.4 * u, cx - 4.8 * u + k * 1.4 * u - wave * u, fy - 2.4 * u + (k % 2) * u, Math.max(1, 0.7 * u), k % 2 ? bodyD : bodyL);
-    // back claw arm
-    P.l(cx - 1.4 * u, top + 5 * u, cx + 3.4 * u, top + 7.6 * u - wave * 0.6 * u, 1.4 * u, bodyD);
-    // torso
-    P.p([[cx - 2.8 * u, top + 2.6 * u], [cx + 2.8 * u, top + 2 * u], [cx + 3.6 * u, top + 8 * u], [cx - 3.6 * u, top + 8.6 * u]], body);
-    if (spectre) { if (t2) { P.e(cx + 0.2 * u, top + 4.6 * u, 2.4 * u, 2.2 * u, '#a49cf0'); P.r(cx - 0.4 * u, top + 3 * u, 1.2 * u, 3.6 * u, '#d8d2ff'); } // ghostly breastplate
+    P.p([[cx - 2.6 * u, top + 4 * u], [cx + 3 * u, top + 4.4 * u], [cx + 2.2 * u, fy - 5 * u], [cx + 0.4 * u + wave * u, fy - 2.4 * u], [cx - 1.8 * u - wave * 1.4 * u, fy - 0.6 * u], [cx - 3.4 * u + wave * u, fy - 3 * u], [cx - 5.4 * u - wave * u - lean * u, fy - 3.6 * u], [cx - 3.6 * u, fy - 6 * u]], body);
+    for (let k = 0; k < 4; k++) P.l(cx - 3.6 * u + k * 1.4 * u, fy - 6 * u + k * 0.4 * u, cx - 4.8 * u + k * 1.4 * u - wave * u - lean * u, fy - 2.4 * u + (k % 2) * u, Math.max(1, 0.7 * u), k % 2 ? bodyD : bodyL);
+    // far arm (behind the body)
+    arm(...sh(-0.4), aFar, suck ? 5.6 : 4.4, bodyD, false);
+    // torso (leans with the lunge)
+    P.p([[cx - 2.8 * u + lean * 0.8 * u, top + 2.6 * u], [cx + 2.8 * u + lean * 1.1 * u, top + 2 * u], [cx + 3.6 * u, top + 8 * u], [cx - 3.6 * u, top + 8.6 * u]], body);
+    if (spectre) { if (t2) { P.e(cx + 0.2 * u + lean * 0.5 * u, top + 4.6 * u, 2.4 * u, 2.2 * u, '#a49cf0'); P.r(cx - 0.4 * u + lean * 0.5 * u, top + 3 * u, 1.2 * u, 3.6 * u, '#d8d2ff'); } // ghostly breastplate
       else for (let k = 0; k < 10; k++) P.px(cx - 2 * u + Rs() * 4.4 * u, top + 2.6 * u + Rs() * 4.4 * u, k % 2 ? '#b8b0f8' : '#6a62b0'); } // tattered ghost-mail
-    else for (let k = 0; k < 3; k++) P.l(cx - 2 * u + k * 1.6 * u, top + 3 * u, cx - 2.6 * u + k * 1.8 * u, top + 8 * u, 1, bodyD);
+    else for (let k = 0; k < 3; k++) P.l(cx - 2 * u + k * 1.6 * u + lean * 0.5 * u, top + 3 * u, cx - 2.6 * u + k * 1.8 * u, top + 8 * u, 1, bodyD);
     if (t2) { const ch = spectre ? '#d8d2ff' : '#9aa2ac'; for (const off of t3 ? [0, 2.2] : [0]) { P.l(cx - 3 * u, top + 4 * u + off * u, cx + 3.2 * u, top + 6.6 * u + off * u, 1, ch); for (let k = 0; k < 5; k++) P.px(cx - 2.6 * u + k * 1.4 * u, top + 4.3 * u + off * u + k * 0.55 * u, shade(ch, 0.3)); }
       } // (the hanging chain and the soul lantern are physics ropes: WRAITH_CHAIN / WRAITH_LANTERN)
-    // hood / helm + face void
+    // hood / helm + face void; feeding, the maw gapes
     if (spectre) {
-      if (t2) { P.e(hx, hy, hr * 1.15, hr * 1.1, '#b8b0f8'); P.r(hx - hr * 0.3, hy - hr * 0.1, hr * 1.4, hr * 0.5, '#2a2050'); }
-      else { P.e(hx, hy, hr, hr * 1.05, '#c8c0ff'); P.e(hx + hr * 0.2, hy + hr * 0.45, hr * 0.5, hr * 0.35, '#2a2050'); } // gaunt screaming face
-      P.p([[hx - hr * 1.1, hy - hr * 0.2], [hx - hr * 2.6 - wave * u, hy + hr * 1.4], [hx - hr * 1.6, hy + hr * 1.8], [hx - hr * 0.8, hy + hr * 0.6]], '#9a92e0');
-    } else { P.e(hx - 0.3 * u, hy, hr * 1.3, hr * 1.35, body); P.p([[hx - hr * 1.1, hy - hr * 0.6], [hx - hr * 0.4, hy - hr * 1.9], [hx + hr * 0.6, hy - hr * 0.9]], body); P.e(hx + hr * 0.25, hy + hr * 0.15, hr * 0.8, hr * 0.85, '#0c0a10'); }
-    if (t3) { const cr = spectre ? '#f0ecff' : '#9af0e0'; P.r(hx - hr * 0.95, hy - hr * 1.05, hr * 1.9, Math.max(1, 0.6 * u), cr); for (let k = 0; k < 4; k++) P.p([[hx - hr * 0.9 + k * hr * 0.55, hy - hr * 1.0], [hx - hr * 0.7 + k * hr * 0.55, hy - hr * (k % 2 ? 1.7 : 2.3)], [hx - hr * 0.45 + k * hr * 0.55, hy - hr * 1.0]], cr); glows.push([hx - hr * 0.15, hy - hr * 1.5, spectre ? VIOLET : SOUL]); } // spectral crown
-    // reaching arm + weapon
-    const a = pose.atk === 1 ? (t3 && !spectre ? -2.2 : -0.8) : pose.atk === 2 ? (t3 && !spectre ? 0.5 : 0.15) : (t3 && !spectre ? -1.3 : -0.25 + wave * 0.1);
-    const sx = cx + 2 * u, sy = top + 3.6 * u, ex = sx + Math.cos(t3 && !spectre ? a + 1.2 : a) * (t3 && !spectre ? 4 : 5) * u, ey = sy + Math.sin(t3 && !spectre ? a + 1.2 : a) * (t3 && !spectre ? 4 : 5) * u;
-    P.l(sx, sy, ex, ey, 1.6 * u, bodyL);
-    if (spectre && t2 && !pose.unarmed) weapon(P, g, 'ghostblade', ex, ey, a - 0.5, u, tier, glows);
-    else if (!spectre && t3 && !pose.unarmed) weapon(P, g, 'scythe', ex, ey, a, u, tier, glows, SOUL);
-    else for (let k = 0; k < 3; k++) P.l(ex, ey, ex + Math.cos(a + (k - 1) * 0.35) * (t2 ? 2.8 : 2.2) * u, ey + Math.sin(a + (k - 1) * 0.35) * (t2 ? 2.8 : 2.2) * u, 1, '#d8e8ec');
-    const lantern = !spectre && t2 && !t3; // soul lantern swinging from the claw
+      if (t2) { P.e(hx, hy, hr * 1.15, hr * 1.1, '#b8b0f8'); P.r(hx - hr * 0.3, hy - hr * 0.1, hr * 1.4, hr * 0.5, '#2a2050'); // great helm + visor
+        if (suck) { P.p([[hx - hr * 0.2, hy + hr * 0.55], [hx + hr * 1.15, hy + hr * 0.45], [hx + hr * 1.0, hy + hr * 1.75], [hx + hr * 0.1, hy + hr * 1.5]], '#b8b0f8'); P.e(hx + hr * 0.55, hy + hr * 0.95, hr * 0.55, hr * 0.55, '#120c26'); } } // its jaw drops open
+      else { P.e(hx, hy, hr, hr * 1.05, '#c8c0ff'); P.e(hx + hr * 0.2, hy + hr * (suck ? 0.6 : 0.45), hr * (suck ? 0.62 : 0.5), hr * (suck ? 0.75 : 0.35), '#2a2050'); } // gaunt screaming face
+      P.p([[hx - hr * 1.1, hy - hr * 0.2], [hx - hr * 2.6 - wave * u - lean * u, hy + hr * 1.4], [hx - hr * 1.6, hy + hr * 1.8], [hx - hr * 0.8, hy + hr * 0.6]], '#9a92e0');
+    } else { P.e(hx - 0.3 * u, hy, hr * 1.3, hr * 1.35, body); P.p([[hx - hr * 1.1, hy - hr * 0.6], [hx - hr * 0.4, hy - hr * 1.9], [hx + hr * 0.6, hy - hr * 0.9]], body);
+      P.e(hx + hr * 0.25, hy + hr * (suck ? 0.3 : 0.15), hr * (suck ? 0.9 : 0.8), hr * (suck ? 1.15 : 0.85), '#0c0a10'); // the void under the hood (stretches open to feed)
+      if (suck) { P.p([[hx - hr * 0.2, hy + hr * 1.1], [hx + hr * 0.9, hy + hr * 0.9], [hx + hr * 0.6, hy + hr * 1.9]], body); P.e(hx + hr * 0.35, hy + hr * 0.95, hr * 0.45, hr * 0.5, '#04040a'); } } // a slack jaw of shroud
+    if (t3) { const cr = spectre ? '#f0ecff' : '#9af0e0'; P.r(hx - hr * 0.95, hy - hr * 1.05, hr * 1.9, Math.max(1, 0.6 * u), cr); for (let k = 0; k < 4; k++) P.p([[hx - hr * 0.9 + k * hr * 0.55, hy - hr * 1.0], [hx - hr * 0.7 + k * hr * 0.55, hy - hr * (k % 2 ? 1.7 : 2.3)], [hx - hr * 0.45 + k * hr * 0.55, hy - hr * 1.0]], cr); glows.push([hx - hr * 0.15, hy - hr * 1.5, soulC]); } // spectral crown
+    // near arm (in front)
+    const [ex, ey] = arm(...sh(0.9), aNear, suck ? 6.2 : 5, bodyL, true);
+    const lantern = !spectre && t2 && !t3; // soul lantern hanging at the belt
     A.finish(f.c, { seed: 71 + tier + (pose.walk || 0), noise: 0.1, outline: spectre ? '#1a1430' : '#0a1014' });
     dither(f.c, spectre ? '#a8a0f0' : '#3a4a58', cx - 6 * u, top, 12 * u, 13 * u, 3);
     if (spectre) { if (t2) { glow(g, hx + hr * 0.15, hy + hr * 0.1, '#e8e0ff', true); glow(g, hx + hr * 0.75, hy + hr * 0.1, '#e8e0ff', false); } else { glow(g, hx - hr * 0.05, hy - hr * 0.1, '#e8e0ff', false); glow(g, hx + hr * 0.55, hy - hr * 0.1, '#e8e0ff', false); } }
-    else { glow(g, hx + hr * 0.05, hy + hr * 0.1, SOUL, true); glow(g, hx + hr * 0.6, hy + hr * 0.1, SOUL, true); }
+    else { glow(g, hx + hr * 0.05, hy + hr * (suck ? -0.15 : 0.1), SOUL, true); glow(g, hx + hr * 0.6, hy + hr * (suck ? -0.15 : 0.1), SOUL, true); }
     for (const [gx, gy, gc, gb] of glows) glow(g, gx, gy, gc, !!gb);
-    motes(g, R, t3 ? 10 : t2 ? 7 : 4, cx - 6 * u, top + 2 * u, 9 * u, 12 * u, spectre ? VIOLET : SOUL);
+    if (suck) { const mx = hx + hr * 0.6, my = hy + hr * (spectre && !t2 ? 0.6 : 0.95); for (let k = 0; k < 3; k++) dot(g, mx + (2.2 + k * 1.8) * u, my - Math.sin(k * 1.6) * 0.8 * u, k === 0 ? shade(soulC, 0.5) : soulC); } // the tail of a soul being drawn in
+    motes(g, R, t3 ? 10 : t2 ? 7 : 4, cx - 6 * u, top + 2 * u, 9 * u, 12 * u, soulC);
     const ropes = !spectre && t2 ? [{ x: cx - 2.4 * u, y: top + 8 * u, a: 1.8, s: WRAITH_CHAIN }] : null;
-    if (lantern) ropes.push({ x: ex, y: ey, a: 1.4, s: WRAITH_LANTERN });
-    return { c: f.c, ax: cx, ay: fy, h, face: { x: hx + hr * 0.35, y: hy + hr * 0.1, r: hr * 1.3 }, ropes };
+    if (lantern) ropes.push({ x: cx + 1.8 * u, y: top + 8.2 * u, a: 1.5, s: WRAITH_LANTERN });
+    return { c: f.c, ax: cx, ay: fy, h, face: { x: hx + hr * 0.35, y: hy + hr * 0.1, r: hr * 1.3 }, ropes, ex, ey };
   }
 
   // ---------- necromancer: T1 tattered hermit with a gnarled staff · T2 skull pauldrons, bone crown, skull staff · T3 lich-lord: black robes, runes, floating grimoire, orbiting skulls ----------
@@ -690,8 +710,8 @@
       resist: { poison: 1 }, passive: 'u_plaguedeath', biomes: ['caves', 'styx', 'throne'],
       ability: { id: 'u_miasma', mana: 55, name: 'Miasma', desc: 'Swings the censer, poisoning every enemy nearby.',
         up: ['T2: Bigger, longer-lasting cloud.', 'T3: The cloud also heals nearby undead allies.'] } },
-    wraith: { name: 'Wraith', race: 'Undead', cls: 'assassin', rarity: 'uncommon', count: 1, hp: 28, atk: 6, armor: 0,
-      range: 11, speed: 38, aspd: 1.0, cost: 2, sprite: 'u_wraith', weapon: 'fists', fly: true, hover: true, poise: 22, lifesteal: 0.3, resist: { poison: 1, frost: 0.5 },
+    wraith: { name: 'Wraith', race: 'Undead', cls: 'assassin', rarity: 'epic', count: 1, hp: 115, atk: 12, armor: 12,
+      range: 11, speed: 42, aspd: 1.0, cost: 4, sprite: 'u_wraith', weapon: 'fists', fly: true, hover: true, poise: 22, lifesteal: 0.3, resist: { poison: 1, frost: 0.5 },
       passive: 'u_ghostly', biomes: ['styx', 'caves', 'grotto'],
       ability: { id: 'u_drain', mana: 50, name: 'Soul Drain', desc: 'Tears at the target\'s soul for 2.5× damage, healing that much.',
         up: ['T2: 3× damage.', 'T3: 3.5× damage, and the victim freezes in terror.'] } },
@@ -705,7 +725,7 @@
       ability: { id: 'u_gravecleave', mana: 55, name: 'Grave Cleave', desc: 'A whirling frost-cleave around itself that chills enemies.',
         up: ['T2: More damage and a wider arc.', 'T3: Dual axes: the cleave freezes enemies solid.'] } },
     spectre: { name: 'Spectre', race: 'Undead', cls: 'mage', rarity: 'rare', count: 1, hp: 55, atk: 9, armor: 0,
-      range: 95, speed: 32, aspd: 1.3, cost: 3, sprite: 'u_spectre', ranged: true, kite: true, proj: 'arcane', projColor: '#c8b8ff', fly: true, hover: true, poise: 30, lifesteal: 0.2,
+      range: 95, speed: 32, aspd: 1.3, cost: 3, sprite: 'u_spectre', ranged: true, kite: true, proj: 'bolt', projColor: '#d4c4ff', fly: true, hover: true, poise: 30, lifesteal: 0.2,
       dmgType: 'frost', resist: { poison: 1, frost: 1 }, passive: 'u_ghostly', biomes: ['styx', 'grotto', 'tundra'],
       ability: { id: 'u_wail', mana: 60, name: 'Banshee Wail', desc: 'A soul-rending wail that damages and chills every enemy close by.',
         up: ['T2: Wider wail, more damage.', 'T3: The wail also stuns.'] } },
@@ -735,6 +755,37 @@
   const parts = (api, n, x, y, col, vx = 0, vy = 0, spread = 20) => { const P = api.B && api.B.parts; if (!P) return; for (let i = 0; i < n; i++) P.push({ k: 'p', x: x + (api.R() - 0.5) * 6, y, z: (api.R() * 6) | 0, vx: vx + (api.R() - 0.5) * spread, vy: vy + (api.R() - 0.5) * spread * 0.5, vz: 10 + api.R() * 20, life: 0.5 + api.R() * 0.5, c: col, s: 1 + (api.R() < 0.3 ? 1 : 0), g: 0, fade: 1 }); };
   const near = (api, u, list, r) => list.filter((v) => api.dist(u, v) < r + (v.rad || 0));
   const stun = (t, s) => { if (t && t.alive && !t.stunImm) t.stun = Math.max(t.stun || 0, s); };
+  // a soul torn out of its victim: pale wisps stream from the victim's chest along a curling path into the feeder's
+  // maw, drawn live over everything (both ends follow the two units); the victim blanches as it goes (fx.js tint)
+  const soulStream = (api, u, t, o = {}) => {
+    const B = api.B; if (!B || !u || !t || !t.spr || !u.spr) return; const L = B.airFx || (B.airFx = []); if (L.length > 80) return;
+    const t0 = B.time, big = !!o.big, n = o.n || (big ? 16 : 9), col = o.col || SOUL, core = o.core || '#eafff8', dur = big ? 1.1 : 0.8, seed = api.R() * 6.28;
+    const mouth = (q) => { const S = q.spr, w0 = S.walk && S.walk[0], fc = S.face, dx = w0 && fc ? fc.x - w0.ax : 2, dy = w0 && fc ? fc.y - w0.ay : -S.h * 0.7; return [q.x + (q.face || 1) * (dx + 2), q.y - (q.alt || 0) - (q.z || 0) + dy + 1.5]; };
+    const chest = (q) => [q.x, q.y - (q.alt || 0) - (q.z || 0) - q.spr.h * 0.5];
+    t.soulT = t0 + (big ? 0.55 : 0.32); t.soulCol = col;
+    let P1 = mouth(u), P0 = chest(t);
+    L.push({ draw(c, bt) {
+      const e = bt - t0; if (e > dur || e < 0) return e < 0 ? true : false;
+      if (u.alive) P1 = mouth(u); if (t.alive) P0 = chest(t);
+      const [x0, y0] = P0, [x1, y1] = P1, dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, tr = Math.min(0.48, Math.max(0.2, d / 210)) * (big ? 1.15 : 1);
+      const at = (q, bend) => { const cx = (x0 + x1) / 2 + nx * bend, cy = (y0 + y1) / 2 + ny * bend - 5, a = 1 - q; return [a * a * x0 + 2 * a * q * cx + q * q * x1, a * a * y0 + 2 * a * q * cy + q * q * y1]; };
+      c.save();
+      // the faint ribbon of the stream
+      const fade = Math.max(0, 1 - e / dur); c.globalAlpha = 0.22 * fade; c.strokeStyle = col; c.lineWidth = big ? 2 : 1; c.beginPath();
+      for (let k = 0; k <= 10; k++) { const [px, py] = at(k / 10, Math.sin(e * 9 + seed) * 4); k ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke();
+      // a pale burst where it is torn out
+      if (e < 0.22) { const r = 2 + e * 22; c.globalAlpha = 0.7 * (1 - e / 0.22); c.fillStyle = core; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + seed; c.fillRect(Math.round(x0 + Math.cos(a) * r), Math.round(y0 + Math.sin(a) * r * 0.7), 1, 1); } }
+      // the wisps: each is pulled out of a different spot on the victim's body, curls along its own bend (wide even at
+      // arm's length, so a melee feed reads) and speeds up into the maw, trailing a fading tail
+      const bw = Math.max(4, (t.rad || 6) * 0.8), bh = t.spr.h * 0.32;
+      for (let i = 0; i < n; i++) { const p = (e - i * (big ? 0.042 : 0.034)) / tr; if (p <= 0 || p >= 1) continue;
+        const ox = Math.sin(i * 2.4 + seed) * bw, oy = Math.cos(i * 1.9 + seed) * bh; // where on the body it tears loose (fades out toward the maw)
+        const bend = (i % 2 ? 1 : -1) * Math.max(12, d * 0.25) * (0.6 + (i % 3) * 0.25) * (1 - p * 0.7), q = Math.pow(p, 1.45), w = Math.sin(q * 10 + i * 1.7 + seed) * 1.6 * (1 - q);
+        const a = Math.min(1, p * 5) * (1 - Math.pow(p, 5));
+        for (let k = 3; k >= 0; k--) { const qq = Math.max(0, q - k * 0.06), [px, py] = at(qq, bend), fo = 1 - qq; c.globalAlpha = a * (k === 0 ? 1 : k === 1 ? 0.6 : k === 2 ? 0.35 : 0.18);
+          c.fillStyle = k === 0 ? core : col; const s = k === 0 ? 2 : 1; c.fillRect(Math.round(px + ox * fo + nx * w - s / 2), Math.round(py + oy * fo + ny * w - s / 2), s, s); } }
+      c.restore(); return true; } });
+  };
 
   AB.u_hunger = (api, u, t, tier) => {
     if (!t || !t.alive) return;
@@ -767,7 +818,7 @@
     const d = dmg(api, u, t, u.atk * (tier >= 3 ? 3.5 : tier >= 2 ? 3 : 2.5) * (u.ap || 1), { pierce: true });
     api.heal(u, d);
     if (tier >= 3 && t.alive && !t.stunImm) { stun(t, 0.9); api.text(t.x, head(t) - 8, 'TERROR', '#5affd8', 0.9); }
-    for (let i = 0; i < 10; i++) parts(api, 1, t.x + (u.x - t.x) * i / 10, t.y + (u.y - t.y) * i / 10, SOUL, (u.x - t.x) * 1.5, 0, 6);
+    soulStream(api, u, t, { big: true }); // the whole soul, torn out in one long pull
     api.S.play('zap');
   };
   AB.u_gore = (api, u, t, tier) => {
@@ -835,7 +886,8 @@
   };
 
   // ---------- passives ----------
-  PAS.u_ghostly = { onStart(api, u) { u.hover = true; u.alt = Math.max(u.alt || 0, 10); u.dodge = Math.max(u.dodge || 0, 0.2); } };
+  PAS.u_ghostly = { onStart(api, u) { u.hover = true; u.alt = Math.max(u.alt || 0, 10); u.dodge = Math.max(u.dodge || 0, 0.2); },
+    onHit(api, u, t) { if (t && t.alive !== undefined) soulStream(api, u, t, u.def.id === 'spectre' ? { col: VIOLET, core: '#f4eeff' } : {}); } }; // every hit feeds: the victim's soul streams into its maw
   PAS.u_necro = { onStart(api, u) { u.mana = Math.max(u.mana || 0, u.manaMax * 0.45); } };
   PAS.u_bonedragon = { onStart(api, u) { u.hover = true; u.alt = Math.max(u.alt || 0, 14); } };
   PAS.u_plaguedeath = { onDeath(api, u) { // bursts into a poison cloud when destroyed
