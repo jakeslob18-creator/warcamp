@@ -52,9 +52,15 @@ G.unitInfo = (c, card, w, o = {}) => {
   const cls = def.cls ? (G.CLASS_NAMES && G.CLASS_NAMES[def.cls]) || def.cls : '';
   const chips = [[rar.name, rar.color, 'rgba(20,12,20,0.85)']];
   if (spell) chips.push(['Spell', '#c8a8ff', 'rgba(40,20,60,0.85)']);
-  else { chips.push([def.race, (G.RACES && G.RACES[def.race]) || '#d8cce0', 'rgba(20,12,20,0.85)']); if (cls) chips.push([cls, '#b8d0ff', 'rgba(14,20,40,0.85)']); chips.push([`Team ${def.cost}`, '#9ac0ff', 'rgba(14,20,40,0.85)']); }
+  else { chips.push([def.race, (G.RACES && G.RACES[def.race]) || '#d8cce0', 'rgba(20,12,20,0.85)']); if (cls) chips.push([cls, '#b8d0ff', 'rgba(14,20,40,0.85)']); chips.push([`Team Size ${def.cost}`, '#9ac0ff', 'rgba(14,20,40,0.85)']); }
   if (card.enemy) chips.push([card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 'rgba(50,10,10,0.85)']);
-  add(S(18), (x, yy) => { let cx = x; for (const [t, col, bg] of chips) { if (cx > x + w - 30) break; cx += chip(c, t, cx, yy + 2, col, bg, S(9)) + 4; } });
+  { // chips flow onto a second row when they don't fit (nothing is dropped)
+    c.font = `700 ${S(9)}px ${G.FONT}`; const rows = [[]]; let rw = 0;
+    const tot = () => chips.reduce((a2, ch) => a2 + Math.ceil(c.measureText(ch[0]).width) + 14, 0), tc = chips.find((ch) => /^Team Size /.test(ch[0]));
+    if (tc && tot() > w) { const full = tc[0]; tc[0] = full.replace('Team Size', 'Team Sz'); if (tot() > w) tc[0] = full; } // the short form only when it keeps everything on one row
+    for (const ch of chips) { const cw2 = Math.ceil(c.measureText(ch[0]).width) + 10 + 4; if (rw + cw2 > w && rows[rows.length - 1].length) { rows.push([]); rw = 0; } rows[rows.length - 1].push(ch); rw += cw2; }
+    for (const row of rows) add(S(18), (x, yy) => { let cx = x; for (const [t, col, bg] of row) cx += chip(c, t, cx, yy + 2, col, bg, S(9)) + 4; });
+  }
   // stat cells
   if (spell) {
     add(S(30), (x, yy) => { inset(c, x, yy + 2, w, S(25), 'rgba(200,170,255,0.35)');
@@ -356,7 +362,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'Working title · prototype v0.9.7', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'Working title · prototype v0.9.8', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

@@ -133,6 +133,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Press-and-hold (or click-and-hold) on any unit on the battlefield shows its details, in deploy and during the fight.
 - A battle in progress is remembered: leaving mid-fight and continuing restarts that fight, and a beaten boss resumes at the stage-clear screen.
 
+## Wind (v0.9.8)
+- Every battle has a wind: a direction, a strength (light in caves) and gusts. Trees, bushes, ferns, snow shrubs and the tall foreground grass sway with it (crowns move, roots stay put); the camp banner and castle pennants stream downwind and flap harder in gusts.
+- Leaves (forest), snow (arctic) and ash flakes (volcanic and hellish lands) drift on the wind; embers still rise. Faint wind streaks blow across open maps, more often in a gust.
+- Unit details show the team cost as "Team Size N" ("Team Sz N" when that keeps the chips on one row).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

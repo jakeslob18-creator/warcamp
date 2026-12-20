@@ -596,6 +596,12 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     cobble: ['#16181e', '#2c3038', 'rgba(6,6,10,'], ice: ['#2a4258', '#4a6e8c', 'rgba(8,18,30,'], magma: ['#0e0808', '#24181a', 'rgba(14,4,2,'],
     hell: ['#120404', '#2a0c08', 'rgba(16,2,0,'], styx: ['#0e0812', '#22162a', 'rgba(8,4,12,'], throne: ['#0c0202', '#260806', 'rgba(14,0,0,'] }[STYLE];
   const CAVE = STYLE === 'cobble' || STYLE === 'ice' || STYLE === 'magma';
+  // ---------- wind: one per battle (a direction and a strength) with gusts. Plants sway, flags stream, leaves/snow/ash drift ----------
+  const WR = A.rng((seed || 1) + 4242), WDIR = WR() < 0.5 ? -1 : 1, WBASE = (0.6 + WR() * 0.6) * (CAVE ? 0.25 : 1), WP = [WR() * 6.28, WR() * 6.28, WR() * 6.28];
+  T.windAt = (t) => WDIR * WBASE * (0.72 + 0.22 * Math.sin(t * 0.31 + WP[0]) + 0.16 * Math.sin(t * 0.83 + WP[1]) + 0.08 * Math.sin(t * 2.1 + WP[2])); // signed: + blows right
+  T.windDrift = (t) => WDIR * WBASE * (0.72 * t - 0.22 / 0.31 * Math.cos(t * 0.31 + WP[0]) - 0.16 / 0.83 * Math.cos(t * 0.83 + WP[1]) - 0.08 / 2.1 * Math.cos(t * 2.1 + WP[2])); // how far the wind has carried things by time t
+  T.windDir = WDIR; G.wind = T.windAt;
+  const SWAYK = { bush: 0.085, fern: 0.15, shrooms: 0.035, snowshrub: 0.075 }; // how much each plant prop bends in the wind
   const RIM = { ash: '#c0461a', magma: '#ff6a1a', hell: '#ff5a1a', throne: '#ff4a10', styx: '#3ac478', ice: '#bfe8ff', cobble: '#4a5060' }[STYLE];
   const backCv = cached(`fb${STYLE}:${seed}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H), Rr = A.rng((seed || 1) + 17), P = A.pen(gg);
@@ -704,7 +710,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
     if (pc.k === 'banner') {
       ctx.fillStyle = '#4a3220'; ctx.fillRect(pc.x, pc.y - 34, 2, 34); ctx.fillStyle = '#ffd23a'; ctx.fillRect(pc.x - 1, pc.y - 36, 4, 2);
-      for (let i = 0; i < 14; i++) { const wv = Math.sin(time * 4 - i * 0.5) * 1.5 * (i / 14), x = pc.x + 2 + i;
+      const wd = T.windAt(time), dd = wd < 0 ? -1 : 1, st = Math.min(1.4, Math.abs(wd)); // streams downwind, flaps harder in gusts
+      for (let i = 0; i < 14; i++) { const wv = Math.sin(time * (2.6 + st * 2.4) - i * 0.5) * (0.7 + st) * (i / 14), x = dd > 0 ? pc.x + 2 + i : pc.x - 1 - i;
         ctx.fillStyle = i < 2 ? '#2a4ab0' : '#3d6bff'; ctx.fillRect(x, (pc.y - 33 + wv) | 0, 1, 10 - (i > 10 ? (i - 10) * 2 : 0));
         if (i > 4 && i < 9) { ctx.fillStyle = '#ffd23a'; ctx.fillRect(x, (pc.y - 30 + wv) | 0, 1, 3); } }
       return;
@@ -884,7 +891,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     if (pc.flag) { // pennant on the roof (or the battlements), waving
       const fx = pc.x, fy = top + (CONE ? 2 : 4);
       ctx.fillStyle = '#2a1a10'; ctx.fillRect(fx, fy - 12, 1, 12);
-      for (let i = 0; i < 8; i++) { ctx.fillStyle = i < 2 ? A.shade(CAS.banner, -0.25) : CAS.banner; ctx.fillRect(fx + 1 + i, (fy - 12 + Math.sin(time * 5 - i * 0.7 + pc.y) * 1.2) | 0, 1, 4 - (i >> 1)); }
+      const wd = T.windAt(time), dd = wd < 0 ? -1 : 1, st = Math.min(1.4, Math.abs(wd));
+      for (let i = 0; i < 8; i++) { ctx.fillStyle = i < 2 ? A.shade(CAS.banner, -0.25) : CAS.banner; ctx.fillRect(dd > 0 ? fx + 1 + i : fx - 1 - i, (fy - 12 + Math.sin(time * (3 + st * 2.5) - i * 0.7 + pc.y) * (0.6 + st * 0.7)) | 0, 1, 4 - (i >> 1)); }
     }
   }
 
@@ -1002,14 +1010,20 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       ctx.fillStyle = '#ffb02a'; ctx.fillRect(x + 1, y + 1 - k, 2, 2 + k);
       if ((i + k) % 3 === 0) { ctx.fillStyle = '#fff0a0'; ctx.fillRect(x + 1, y - k, 1, 1); } };
     const flamesTo = (yLim) => { while (fi < fl.length && ((fl[fi] / CW) | 0) * CS + CS <= yLim) flameCell(fl[fi++]); };
+    const wv = T.windAt(time), aw = Math.abs(wv);
+    const bend = (amp, ph) => (wv * (0.78 + 0.22 * Math.sin(time * 1.7 + ph)) + Math.sin(time * 1.2 + ph) * 0.5 * Math.max(0.55, aw)) * amp; // lean with the wind and keep swaying on top of it
     for (const o of items) {
       flamesTo(o.y);
-      if (!o.sp) { ctx.drawImage(o.img, (o.x - o.img.width / 2) | 0, (o.y - o.img.height) | 0); continue; }
+      if (!o.sp) {
+        const kk = !o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0;
+        if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate(o.x | 0, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(o.img, -(o.img.width >> 1), -o.img.height); ctx.restore(); }
+        else ctx.drawImage(o.img, (o.x - o.img.width / 2) | 0, (o.y - o.img.height) | 0);
+        continue;
+      }
       const t = o;
       if (t.fallen) { const im = logImg(t); ctx.drawImage(im, (t.x - im.width / 2) | 0, (t.y - im.height + 2) | 0); continue; }
-      const im = treeImg(t), y0 = (t.y - im.height) | 0;
-      if (t.flip) { ctx.save(); ctx.translate(t.x | 0, 0); ctx.scale(-1, 1); ctx.drawImage(im, -(im.width >> 1), y0); ctx.restore(); }
-      else ctx.drawImage(im, (t.x - im.width / 2) | 0, y0);
+      const im = treeImg(t), kt = bend(t.burnt ? 0.03 : 0.075, t.x * 0.13); // crowns sway, roots stay put
+      ctx.save(); ctx.translate(t.x | 0, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(im, -(im.width >> 1), -im.height); ctx.restore();
       if (GLOWSP[t.sp] && !t.burnt) glow(ctx, t.x, t.y - im.height * 0.62, Math.max(10, im.width * 0.5), 0.16 + 0.05 * Math.sin(time * 1.6 + t.x), GLOWSP[t.sp]);
       if (t.burning) for (let k = 0; k < 6; k++) { const fx = t.x - 12 + ((k * 37 + time * 40) % 24), fy = t.y - 20 - ((k * 13 + time * 30) % 26);
         ctx.fillStyle = k % 2 ? '#ff6a1a' : '#ffc040'; ctx.fillRect(fx | 0, fy | 0, 3, 4); }
@@ -1044,12 +1058,24 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         ctx.beginPath(); ctx.ellipse(x, 70 + k * 70, 150, 18, 0, 0, 7); ctx.fill(); }
       ctx.globalAlpha = 1;
     }
-    const n = STYLE === 'lush' ? 34 : SNOWY ? 64 : STYLE === 'cobble' ? 26 : 56;
+    const wdx = T.windDrift(time), wnow = T.windAt(time), wrap = (v) => ((v % W) + W) % W;
+    if (!CAVE) { // wind streaks: faint lines blowing across, more of them in a gust, so you can read the wind
+      const sc = STYLE === 'lush' ? '#ffffff' : SNOWY ? '#f4faff' : STYLE === 'ash' || STYLE === 'hell' || STYLE === 'throne' ? '#d8c8b8' : '#e8e0ff';
+      for (let k = 0; k < 7; k++) {
+        const P2 = 2.6 + k * 0.45, q = (time + k * 1.37) / P2, cyc = Math.floor(q), ph = q - cyc; if (ph > 0.55) continue;
+        const h = Math.sin(cyc * 12.9898 + k * 78.233) * 43758.5453, r1 = h - Math.floor(h), r2 = (r1 * 7.31) % 1, life = ph / 0.55;
+        const x0 = r1 * W, y = 30 + r2 * (H - 70), len = 8 + r2 * 18, sp = 70 + 60 * Math.abs(wnow);
+        const x = wrap(x0 + WDIR * life * P2 * 0.55 * sp), a = Math.sin(Math.PI * life) * Math.min(0.22, 0.06 + Math.abs(wnow) * 0.12);
+        ctx.globalAlpha = a; ctx.fillStyle = sc; ctx.fillRect((WDIR > 0 ? x - len : x) | 0, y | 0, len | 0, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+    const n = STYLE === 'lush' ? 40 : SNOWY ? 64 : STYLE === 'cobble' ? 26 : 60;
     for (let i = 0; i < n; i++) {
       const rx = px_[i], ry = py_[i], rs = ps_[i];
       if (STYLE === 'lush') {
-        if (i < 16) { // falling leaves
-          const x = ((rx * W + time * 10 * (0.5 + rs) + Math.sin(time * 1.4 + i) * 8) % W + W) % W, y = (ry * H + time * 13 * (0.6 + rs)) % H, flip = Math.sin(time * 3 + i) > 0;
+        if (i < 24) { // leaves carried on the wind, fluttering as they fall
+          const x = wrap(rx * W + wdx * 34 * (0.55 + rs) + Math.sin(time * 1.4 + i) * 7), y = (ry * H + time * 11 * (0.6 + rs) + Math.sin(time * 2.2 + i * 3) * 3) % H, flip = Math.sin(time * (3 + Math.abs(wnow) * 3) + i) > 0;
           ctx.globalAlpha = 0.85; ctx.fillStyle = i % 3 ? '#c8a03a' : '#8ab040'; ctx.fillRect(x | 0, y | 0, flip ? 2 : 1, flip ? 1 : 2);
         } else { // fireflies
           const a = Math.max(0, Math.sin(time * 1.8 + i * 5.1)); if (a < 0.05) continue;
@@ -1057,20 +1083,22 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
           ctx.globalAlpha = a * 0.3; ctx.fillStyle = '#eaff8a'; ctx.fillRect((x - 1) | 0, (y - 1) | 0, 3, 3); ctx.globalAlpha = a; ctx.fillRect(x | 0, y | 0, 1, 1);
         }
       } else if (SNOWY) {
-        const x = ((rx * W + time * 9 * (0.5 + rs) + Math.sin(time + i) * 6) % W + W) % W, y = (ry * H + time * (16 + rs * 22)) % H;
+        const x = wrap(rx * W + wdx * 30 * (0.5 + rs) + Math.sin(time + i) * 5), y = (ry * H + time * (16 + rs * 22)) % H; // snow slants with the wind
         ctx.globalAlpha = 0.85; ctx.fillStyle = '#ffffff'; ctx.fillRect(x | 0, y | 0, rs > 0.75 ? 2 : 1, rs > 0.75 ? 2 : 1);
       } else if (STYLE === 'cobble') {
         if (i < 6) { const ph = (time * 0.45 + rs * 3) % 1, x = 80 + rx * (W - 160), y = 24 + ph * ph * (H - 52); ctx.globalAlpha = (1 - ph) * 0.8; ctx.fillStyle = '#9ac8ff'; ctx.fillRect(x | 0, y | 0, 1, 2); }
         else { const x = rx * W + Math.sin(time * 0.3 + i) * 10, y = ry * H + Math.cos(time * 0.25 + i * 2) * 8; ctx.globalAlpha = 0.25 + 0.2 * Math.sin(time + i); ctx.fillStyle = '#d8d0c0'; ctx.fillRect(x | 0, y | 0, 1, 1); }
-      } else { // embers rise, ash drifts down
-        if (i % 3) { const x = ((rx * W + Math.sin(time * 0.8 + i) * 12) % W + W) % W, y = H - (ry * H + time * (12 + rs * 26)) % H;
+      } else { // embers rise, ash flakes flow on the wind
+        if (i % 2) { const x = wrap(rx * W + wdx * 8 * (0.5 + rs) + Math.sin(time * 0.8 + i) * 12), y = H - (ry * H + time * (12 + rs * 26)) % H;
           ctx.globalAlpha = 0.45 + 0.45 * Math.sin(time * 7 + i); ctx.fillStyle = STYLE === 'styx' ? (rs > 0.5 ? '#6af0a0' : '#c0ffd8') : rs > 0.5 ? '#ff8a2a' : '#ffd060'; ctx.fillRect(x | 0, y | 0, 1, 1); }
-        else { const x = ((rx * W + time * 6 + Math.sin(time + i) * 5) % W + W) % W, y = (ry * H + time * (8 + rs * 8)) % H; ctx.globalAlpha = 0.5; ctx.fillStyle = '#8a807a'; ctx.fillRect(x | 0, y | 0, 1, 1); }
+        else { const x = wrap(rx * W + wdx * 30 * (0.55 + rs) + Math.sin(time * 1.3 + i) * 5), y = (ry * H + time * (7 + rs * 8) + Math.sin(time * 2 + i) * 2) % H, big = rs > 0.6;
+          ctx.globalAlpha = 0.55; ctx.fillStyle = rs > 0.8 ? '#c8c0b8' : '#8a807a'; ctx.fillRect(x | 0, y | 0, big ? 2 : 1, 1); } // grey ash flakes, some catching the light
       }
     }
     ctx.globalAlpha = 1;
     if (STYLE === 'hell' || STYLE === 'throne' || STYLE === 'magma' || STYLE === 'ash') { ctx.fillStyle = 'rgba(255,70,20,0.045)'; ctx.fillRect(0, 0, W, H); }
-    ctx.drawImage(fgCv, 0, H - 16);
+    if (STYLE === 'lush') { const kg = (wnow * 0.9 + Math.sin(time * 1.3) * 0.15 * Math.abs(wnow)) * 0.12; ctx.save(); ctx.translate(0, H); ctx.transform(1, 0, -kg, 1, 0, 0); ctx.drawImage(fgCv, 0, -16); ctx.restore(); }
+    else ctx.drawImage(fgCv, 0, H - 16);
     ctx.drawImage(vigCv, 0, 0);
   };
   return T;
