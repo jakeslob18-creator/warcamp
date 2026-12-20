@@ -185,11 +185,11 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     let w, hgt, cells = [];
     if (kind === 'sword') { // an upright silver broadsword: wide blade with a fuller (the number sits on it), steel crossguard, leather grip, pommel
       const rows = [
-        '........e........', '.......elm.......', '......elLmd......', '.....elLfmmd.....', '....elLLfmmdd....', '....elLLfmmdd....', '....elLLfmmdd....', '....elLLfmmdd....',
-        '....elLLfmmdd....', '....elLLfmmdd....', '....elLLfmmdd....', '.hhhhhhhhhhhhhhh.', 'gssssssssssssssss', 'g...............g', '.......tTt.......', '.......TtT.......', '......pPPpp......', '.......ppp.......'];
+        '.......e.......', '......elm......', '.....elLmd.....', '....elLfmmd....', '....elLfmmd....', '....elLfmmd....', '....elLfmmd....', '....elLfmmd....',
+        '....elLfmmd....', '....elLfmmd....', '....elLfmmd....', '.hhhhhhhhhhhhh.', 'gssssssssssssss', 'g.............g', '......tTt......', '......TtT......', '.....pPPpp.....', '......ppp......'];
       const SW = { e: '#f4f7fb', l: '#d6dee8', L: '#bcc7d4', f: '#7f8ca0', m: '#a6b2c2', d: '#717e92', h: '#e4eaf2', s: '#7c899c', g: '#56627a',
         t: '#5a3820', T: '#7a5232', p: '#b8c3d0', P: '#eef2f7' };
-      w = 19; hgt = 20; rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') cells.push([x + 1, y + 1, SW[ch]]); }));
+      w = 17; hgt = 20; rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') cells.push([x + 1, y + 1, SW[ch]]); }));
     } else if (kind === 'heart') {
       const rows = ['..lll.....rrr..', '.lhhll...rrrrr.', 'lhhhlll.rrrrrrr', 'lhhllllrrrrrrrr', 'lhlllrrrrrrrrrd', 'llrrrrrrrrrrrrd', '.rrrrrrrrrrrrd.',
         '..rrrrrrrrrrd..', '...rrrrrrrrd...', '....rrrrrrd....', '.....rrrrd.....', '......rrd......', '.......d.......'];
