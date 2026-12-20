@@ -577,7 +577,18 @@ G.ShopArt = (() => {
   // Snik, in 'art pixels' of s logical px around (ox, oy): his middle on the table's back edge, y < 0 above the table.
   // st: { bob, blink, look -1..1, mouth 0/1, mood idle|happy|smug|sour, rub -1..1, ear, ear2 }.
   // part 'body' draws all but his hands (before the table); 'hands' draws his hands and coin purse on the table (after it).
+  // Snik is painted at 1 canvas px per art pixel into a small offscreen canvas, then blown up crisply (nearest neighbour):
+  // painting each art pixel straight onto a fractionally scaled screen left hairline seams between neighbouring rects.
+  const SNIK_W = 64, SNIK_H = 72, SNIK_X = 32, SNIK_Y = 64; let snikCv = null;
   function snik(c, t, ox, oy, s, st, P, elite, part) {
+    if (!snikCv) snikCv = G.Art.canvas(SNIK_W, SNIK_H);
+    const [cv, g] = snikCv; g.clearRect(0, 0, SNIK_W, SNIK_H);
+    snikPaint(g, t, SNIK_X, SNIK_Y, 1, st, P, elite, part);
+    const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
+    c.drawImage(cv, Math.round(ox) - SNIK_X * s, Math.round(oy) - SNIK_Y * s, SNIK_W * s, SNIK_H * s);
+    c.imageSmoothingEnabled = sm;
+  }
+  function snikPaint(c, t, ox, oy, s, st, P, elite, part) {
     const r = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(ox + x * s), Math.round(oy + y * s), w * s, h * s); };
     const el = (cx, cy, rx, ry, col) => { for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.01)))); r(cx - w, cy + y, w * 2 + 1, 1, col); } };
     const pg = (pts, col) => { let y0 = 1e9, y1 = -1e9; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
@@ -609,19 +620,20 @@ G.ShopArt = (() => {
     opg([[14, -10], [10, -11], [2 - h, -6], [3 - h, -4], [8 - h, -4]], P.vestD); r(9, -10, 3, 1, P.vest);
     r(-3, -26 + b, 6, 5, SK.d);
     r(-5, -23 + b, 11, 3, P.scarf); r(-5, -21 + b, 11, 1, P.scarfD); pg([[-2, -21 + b], [3, -21 + b], [1, -16 + b]], P.scarfD);
+    const hb = b + 2; // the head sits down on his collar (no stalk of neck between the chin and the neckerchief)
     // ---- ears (behind the head), the left one with a gold hoop; they twitch now and then ----
     const e1 = st.ear, e2 = st.ear2;
-    pg([[-8, -39 + b], [-25, -46 + b + e1], [-21, -39 + b], [-8, -31 + b]], O); pg([[-8, -38 + b], [-23, -45 + b + e1], [-20, -39 + b], [-9, -32 + b]], SK.s);
-    pg([[-10, -37 + b], [-20, -43 + b + e1], [-12, -35 + b]], '#c87a68'); r(-20, -40 + b, 6, 1, SK.d);
-    pg([[8, -39 + b], [25, -46 + b + e2], [21, -39 + b], [8, -31 + b]], O); pg([[8, -38 + b], [23, -45 + b + e2], [20, -39 + b], [9, -32 + b]], SK.s);
-    pg([[10, -37 + b], [20, -43 + b + e2], [12, -35 + b]], '#c87a68'); r(14, -40 + b, 6, 1, SK.d);
-    r(-13, -34 + b, 1, 3, gold); r(-12, -32 + b, 1, 1, gold); r(-14, -32 + b, 1, 1, '#a88a2a');
+    pg([[-8, -39 + hb], [-25, -46 + hb + e1], [-21, -39 + hb], [-8, -31 + hb]], O); pg([[-8, -38 + hb], [-23, -45 + hb + e1], [-20, -39 + hb], [-9, -32 + hb]], SK.s);
+    pg([[-10, -37 + hb], [-20, -43 + hb + e1], [-12, -35 + hb]], '#c87a68'); r(-20, -40 + hb, 6, 1, SK.d);
+    pg([[8, -39 + hb], [25, -46 + hb + e2], [21, -39 + hb], [8, -31 + hb]], O); pg([[8, -38 + hb], [23, -45 + hb + e2], [20, -39 + hb], [9, -32 + hb]], SK.s);
+    pg([[10, -37 + hb], [20, -43 + hb + e2], [12, -35 + hb]], '#c87a68'); r(14, -40 + hb, 6, 1, SK.d);
+    r(-13, -34 + hb, 1, 3, gold); r(-12, -32 + hb, 1, 1, gold); r(-14, -32 + hb, 1, 1, '#a88a2a');
     // ---- head and jaw ----
-    el(0, -34 + b, 11, 9, O); el(0, -29 + b, 10, 5, O); el(0, -34 + b, 10, 8, SK.s); el(0, -29 + b, 9, 4, SK.s);
-    r(-9, -31 + b, 2, 3, SK.d); r(8, -31 + b, 2, 3, SK.d); r(-5, -42 + b, 6, 1, SK.l); r(-7, -41 + b, 2, 1, SK.l);
-    r(-8, -33 + b, 1, 1, SK.dd); r(7, -34 + b, 1, 1, SK.dd); r(-6, -26 + b, 12, 1, SK.d);
+    el(0, -34 + hb, 11, 9, O); el(0, -29 + hb, 10, 5, O); el(0, -34 + hb, 10, 8, SK.s); el(0, -29 + hb, 9, 4, SK.s);
+    r(-9, -31 + hb, 2, 3, SK.d); r(8, -31 + hb, 2, 3, SK.d); r(-5, -42 + hb, 6, 1, SK.l); r(-7, -41 + hb, 2, 1, SK.l);
+    r(-8, -33 + hb, 1, 1, SK.dd); r(7, -34 + hb, 1, 1, SK.dd); r(-6, -26 + hb, 12, 1, SK.d);
     // ---- brows and eyes (yellow, pupils dart about; squint when pleased, half-lidded when smug) ----
-    const by = -40 + b, ey = -38 + b;
+    const by = -40 + hb, ey = -38 + hb;
     if (md === 'sour') { r(-8, by, 2, 1, O); r(-6, by + 1, 3, 1, O); r(6, by, 2, 1, O); r(3, by + 1, 3, 1, O); }
     else if (md === 'happy') { r(-8, by - 1, 5, 1, O); r(3, by - 1, 5, 1, O); }
     else { r(-8, by, 5, 1, O); r(3, by - 1, 4, 1, O); r(7, by, 1, 1, O); }
@@ -633,15 +645,15 @@ G.ShopArt = (() => {
     }
     if (elite) { r(2, ey - 1, 7, 1, gold); r(2, ey + 4, 7, 1, gold); r(2, ey - 1, 1, 6, gold); r(8, ey - 1, 1, 6, gold); r(7, ey, 1, 1, '#ffffff'); r(9, ey + 5, 1, 2, gold); r(10, ey + 7, 1, 3, gold); }
     // ---- the long nose and the grin (a gold tooth that glints) ----
-    pg([[-1, -37 + b], [2, -37 + b], [5, -31 + b], [3, -30 + b], [-1, -31 + b]], SK.d); r(0, -36 + b, 1, 4, SK.l); r(-1, -31 + b, 2, 1, SK.dd);
-    const my = -28 + b, M = '#3a1410';
+    pg([[-1, -37 + hb], [2, -37 + hb], [5, -31 + hb], [3, -30 + hb], [-1, -31 + hb]], SK.d); r(0, -36 + hb, 1, 4, SK.l); r(-1, -31 + hb, 2, 1, SK.dd);
+    const my = -28 + hb, M = '#3a1410';
     if (md === 'sour') { r(-5, my + 1, 10, 1, M); r(-6, my + 2, 1, 1, M); r(5, my + 2, 1, 1, M); }
     else if (st.mouth) { r(-6, my - 1, 13, 4, M); r(-5, my - 1, 11, 1, '#f0ead8'); r(2, my - 1, 1, 1, gold); r(-2, my + 2, 4, 1, '#c84a4a'); }
     else if (md === 'smug') { r(-3, my, 10, 2, M); r(-2, my, 8, 1, '#f0ead8'); r(2, my, 1, 1, gold); r(7, my - 1, 1, 1, M); }
     else { r(-7, my - 1, 1, 1, M); r(7, my - 1, 1, 1, M); r(-6, my, 13, 2, M); r(-5, my, 11, 1, '#f0ead8'); for (const k of [-3, 0, 4]) r(k, my, 1, 1, '#c8bca0'); r(2, my, 1, 1, gold); }
     if (Math.sin(t * 0.9) > 0.97 && md !== 'sour') { r(3, my - 2, 1, 1, '#ffffff'); r(4, my - 1, 1, 1, '#fff6c0'); }
     // ---- the hat: a floppy brim and a feather (elite: a tall velvet hat with a jewel and a peacock plume) ----
-    const hy = -42 + b, fsw = Math.sin(t * 2.2) * 1.3;
+    const hy = -42 + hb, fsw = Math.sin(t * 2.2) * 1.3;
     for (let k = 0; k < 12; k++) { const u = k / 11, fx = 4 + u * 10 + fsw * u * u, fy = hy - 4 - u * 13 + u * u * 4; r(Math.round(fx), Math.round(fy), 2, 2, k % 3 ? P.feather : P.featherD); if (k > 2 && k < 11) r(Math.round(fx) + 2, Math.round(fy) + 1, 1, 1, P.featherD); if (elite && k === 11) { r(Math.round(fx), Math.round(fy), 2, 2, '#1a4a8a'); r(Math.round(fx), Math.round(fy), 1, 1, gold); } }
     if (elite) { pg([[-8, hy + 1], [-7, hy - 14], [7, hy - 14], [8, hy + 1]], O); pg([[-7, hy], [-6, hy - 13], [6, hy - 13], [7, hy]], P.hat); r(3, hy - 13, 3, 13, P.hatD); r(-7, hy - 4, 14, 2, P.band); r(-1, hy - 5, 2, 3, '#5ad0ff'); r(-1, hy - 5, 1, 1, '#ffffff'); }
     else { pg([[-9, hy + 1], [-7, hy - 10], [-2, hy - 12], [5, hy - 11], [9, hy + 1]], O); pg([[-8, hy], [-6, hy - 9], [-2, hy - 11], [5, hy - 10], [8, hy]], P.hat); pg([[2, hy - 10], [5, hy - 10], [8, hy], [3, hy]], P.hatD); r(-8, hy - 3, 16, 2, P.band); }
@@ -804,7 +816,7 @@ G.ShopScene = (opts = {}) => {
         });
       }
       // ---- Snik's speech bubble over his head ----
-      if (talking) { const dur = talk.text.length / CPS + 2.6; ART.bubble(c, L, talk.text, Math.floor(talk.age * CPS), Math.min(1, (dur - talk.age) / 0.3, talk.age / 0.08), ox - 2 * sc, oy - 57 * sc - 3); }
+      if (talking) { const dur = talk.text.length / CPS + 2.6; ART.bubble(c, L, talk.text, Math.floor(talk.age * CPS), Math.min(1, (dur - talk.age) / 0.3, talk.age / 0.08), ox - 2 * sc, oy - 55 * sc - 3); }
       G.drawHandStrip(c, t, 284 + EY);
     },
   };

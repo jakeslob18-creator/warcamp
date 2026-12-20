@@ -272,6 +272,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Run-end MVP, Hall of Fame and win/loss flavor text; flavor lines on card details; the encyclopedia lists spells and items.
 - Bars sit above heads, footprints under feet, the paused notice moved, live stats on hover, whips crack forward, hydra and Cerberus art fixes.
 
+## v0.9.15.1 (hotfix)
+- Snik the merchant is painted at true pixel size and scaled up crisply, so no hairline seams cut across him at in-between screen scales (tablets, high-DPI phones, 1366-wide laptops).
+- His head now sits down on his collar instead of floating on a stalk of neck above the neckerchief.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
