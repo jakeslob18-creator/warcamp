@@ -99,6 +99,12 @@
 
   // ---------- state: velocity, lean, turn, attack tracking, footfalls (battle clock) ----------
   function step(u, dt, B) {
+    if (u.spr && u.spr.fly && dt > 0) { // organic wingbeat: ~2 flaps/s drifting between ~1.5 and ~2.5, slower when big, labouring while breathing
+      const sd = u._wsd != null ? u._wsd : (u._wsd = Math.random() * 100), tt = (B && B.time) || 0;
+      let rate = 4 * (1 + 0.2 * Math.sin(tt * 0.8 + sd) + 0.1 * Math.sin(tt * 2.3 + sd * 1.7)); rate = Math.max(3, Math.min(5, rate));
+      if (u.big) rate *= 0.88; if (u.channel && u.channel.id === 'breath') rate *= 0.6;
+      u._wp = (u._wp != null ? u._wp : Math.random() * 2) + rate * Math.min(dt, 0.1);
+    }
     if (!(dt > 0) || !u.spr || !u.spr.walk) return;
     const m = state(u), P = m.P;
     const vx = (u.x - m.px) / dt, vy = (u.y - m.py) / dt, alt = u.alt + u.z, va = (alt - m.pa) / dt;

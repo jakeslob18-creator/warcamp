@@ -206,7 +206,7 @@
     }
     // far wing
     const span = (t3 ? 30 : t2 ? 25 : 20) * k, wcols = { base: body, shade: dark, line: sh(dark, -0.35), light: core, covert: sh(body, 0.15) };
-    wing(P, cx - 1 * k, by - 2 * k, mode === 1 ? 2 : mode === 2 ? 1 : 0, span * 0.85, { base: dark, shade: sh(dark, -0.25), line: sh(dark, -0.5), light: body, covert: sh(dark, 0.1) }, { n: 8, flame: flames });
+    wing(P, cx - 1 * k, by - 2 * k, mode, span * 0.85, { base: dark, shade: sh(dark, -0.25), line: sh(dark, -0.5), light: body, covert: sh(dark, 0.1) }, { n: 8, flame: flames });
     // legs (perched) / tucked talons (flight)
     if (!fly) { for (const o of [-1.5, 1.5]) { P.l(cx + o * k, by + 5 * k, cx + o * k + 1, fy - 1, 1.4 * k, '#7a3a14'); P.l(cx + o * k + 1, fy - 1, cx + o * k + 3.5 * k, fy - 0.5, 1, '#5a2a10'); } }
     else P.l(cx - 2 * k, by + 5 * k, cx - 5 * k, by + 8 * k, 1.4 * k, '#7a3a14');

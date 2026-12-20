@@ -116,7 +116,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Ranged units hold near the edge of their range and backpedal from melee while still shooting; cornered (or after a few seconds of running) they stand and fight.
 - Melee flyers cruise high, out of ground melee reach, and dive in only to strike, then climb back out; thrown and ranged attacks still reach them.
 - Big units have alternate attacks: dragons bite, rake with a claw or lash the tail; wyverns sting; giants smash overhead or sweep low; the hydra strikes with all heads or alternating heads; the chimera bites, butts with the goat head or strikes with the serpent tail.
-- Every winged unit beats its wings on the same clock (2.5 flaps a second), whether moving or not.
+- Wings (v0.9.6): every flyer beats about 2 flaps a second, drifting slower and faster on its own (1.5–2.5), slower for big bodies and labouring while breathing; flight speed and climb surge on each downstroke. Strikes and breath keep the wings beating (open-mouth frames with wings up and down). The phoenix's wings beat together.
+- Flyers weave while they fight: back and forth across an arc on their side of the target, mostly left-right, keeping their distance; breathing dragons drift sideways so the flame sweeps.
+- Dragon veins and scars are drawn into the torso (clipped to it), so they ride on the body in every frame.
 - Whips are heavy: the hand eases instead of snapping, the rope has drag and a speed limit.
 - Slow, heavy melee (single bodies flagged heavy or with speed 22 or less, not mythic) start sturdier: +6% attack, +8% health (+12% at speed 20 or less), so they hold up against kiting archers and diving flyers (v0.9.5).
 - Footprints scale with the unit's body (a higher tier's bigger feet leave bigger prints).

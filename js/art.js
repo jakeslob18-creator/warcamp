@@ -352,7 +352,7 @@ G.Art = (() => {
     // extra attack animations (e.g. a dragon's claw swipe and tail lash): opts.atkVars names them, the generator reads pose.atkVar
     if (reg && reg.opts.atkVars) { set.atkV = {}; for (const v of reg.opts.atkVars) set.atkV[v] = [gen({ atk: 1, atkVar: v }), gen({ atk: 2, atkVar: v })]; }
     set.unarmed = [0, 1, 2, 3].map((w) => gen({ walk: w, unarmed: true }));
-    if (reg ? reg.opts.fly : DRAGONS[key]) set.fly = [gen({ wing: 1, walk: 0 }), gen({ wing: 2, walk: 0 }), gen({ wing: 1, atk: 1 })];
+    if (reg ? reg.opts.fly : DRAGONS[key]) set.fly = [gen({ wing: 1, walk: 0 }), gen({ wing: 2, walk: 0 }), gen({ wing: 1, atk: 1 }), gen({ wing: 2, atk: 1 })]; // [3]: striking / breathing with the wings down, so wings keep beating
     if (set.fly && reg && reg.opts.atkVars) { set.flyAtkV = {}; for (const v of reg.opts.atkVars) set.flyAtkV[v] = gen({ wing: 1, atk: 1, atkVar: v }); } // the same variants struck on the wing
     if (reg ? reg.opts.shoot : SPEC[key] && SPEC[key].weapon === 'bow') set.shoot = gen({ shoot: true });
     set.h = set.walk[0].h;

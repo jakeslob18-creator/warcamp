@@ -436,6 +436,7 @@ G.Battle = function (cfg) {
       }
     } else if (c.id === 'breath') {
       const t = u.tgt && u.tgt.alive ? u.tgt : enemiesOf(u)[0]; if (!t) { u.channel = null; return; }
+      if (flying(u)) strafe(u, t, Math.max(40, Math.min(dist(u, t), 110)), 0.3, dt); // a slow sideways drift: the flame sweeps across the line
       u.face = Math.sign(t.x - u.x) || u.face; u.swing = 0.2;
       if (c.t < (T3 ? 3.4 : 2.6)) { // breathing
         const k = u.big ? 1 : 0.55, mx = u.x + u.face * 60 * k, my = u.y - u.alt - 30 * k, half = T3 ? 0.6 : 0.45;
@@ -467,7 +468,7 @@ G.Battle = function (cfg) {
   function moveTo(u, px, py, mul, dt) {
     const dx = px - u.x, dy = py - u.y, d = Math.hypot(dx, dy);
     if (d < 1) return;
-    const s = u.speed * mul * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * dt;
+    const s = u.speed * mul * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * dt; // flyers surge with each downstroke
     u.x += (dx / d) * Math.min(s, d); u.y += (dy / d) * Math.min(s, d); u.moving = true;
     if (Math.abs(dx) > 2) u.face = Math.sign(dx);
   }
@@ -499,6 +500,16 @@ G.Battle = function (cfg) {
     if (!u._back && d < reach * 0.5) u._back = true;
     if (u._back && d >= reach * 0.72) u._back = false;
     if (u._back) { const a = Math.atan2(u.y - t.y, u.x - t.x); moveTo(u, u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20, 0.5, dt); u.face = Math.sign(t.x - u.x) || u.face; }
+    else if (flying(u)) strafe(u, t, reach * 0.8, 0.65, dt); // flyers weave while they shoot
+  }
+  // Flyers don't hang in one spot while they fight: they sweep back and forth across an arc on their side of the target
+  // (mostly sideways), keeping their fighting distance, which makes air combat read as manoeuvring rather than hovering.
+  function strafe(u, t, rr, mul, dt) {
+    if (u._sft !== t) { u._sft = t; u._sfb = Math.atan2(u.y - t.y, u.x - t.x); if (u._sfs == null) u._sfs = R() * 6.28; }
+    const b = u._sfb + 0.6 * Math.sin(B.time * 0.8 + u._sfs), r = rr * (0.62 + 0.38 * Math.sin(B.time * 1.25 + u._sfs * 1.3)); // swing in and out (left-right) and around
+    const px = t.x + Math.cos(b) * r, py = t.y + Math.sin(b) * r * 0.6;
+    if (Math.hypot(px - u.x, py - u.y) > 3) moveTo(u, px, py, mul, dt);
+    u.face = Math.sign(t.x - u.x) || u.face;
   }
   // Melee flyers fight from the air: they stay up out of reach of ground melee (and between strikes), dive in to land
   // each strike on a ground target, then climb back out. Returns [altitude, rate] or null to keep the default.
@@ -573,7 +584,7 @@ G.Battle = function (cfg) {
     if (u.grounded > 0) u.grounded -= dt;
     let want = u.grounded > 0 ? 0 : u.channel && u.channel.id === 'breath' ? (u.big ? 46 : 30) : u.hover ? 24 : 0, arate = 2.5;
     if (u.def.fly && !u.def.ranged && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } }
-    u.alt += (want - u.alt) * Math.min(1, dt * arate);
+    u.alt += (want - u.alt) * Math.min(1, dt * arate * (u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1)); // climbing rides the wingbeats too
     if (u.channel) { channelTick(u, dt); return; }
     // pending melee hit (lands mid-swing)
     if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.tgt.alive && dist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
@@ -612,7 +623,7 @@ G.Battle = function (cfg) {
         const side = u.y < 146 ? -1 : 1, behind = u.team ? -1 : 1;
         moveTo(u, t.x + behind * 14, t.y + side * Math.min(60, d * 0.45), 1.1, dt);
       } else moveTo(u, t.x, t.y, 1, dt);
-    }
+    } else if (u.def.fly && flying(u) && !u.pend && u.atkT > 0.35) strafe(u, t, reach * 0.85, 0.65, dt); // between strikes, weave; hold steady for the dive
     if (d <= reach && u.atkT <= 0 && !(u.def.fly && !u.def.ranged && !flying(t) && u.alt > 8)) {
       u.atkT = aspd; u.swing = 0.25; u.face = Math.sign(t.x - u.x) || u.face;
       if (u.manaMax) u.mana = Math.min(u.manaMax, u.mana + 10);

@@ -276,11 +276,17 @@ G.hurtLvl = (u) => { const f = u.hp / u.maxhp; return f <= 0.2 ? 3 : f <= 0.45 ?
 // ---------- which sprite frame a unit shows right now (shared by the renderer and the rope physics) ----------
 // one wing clock for every winged unit: a fixed beat (2 frames per flap, 2.5 flaps a second) with a per-unit offset so a flock
 // doesn't flap in step. It never depends on distance walked, so a flyer on the move beats its wings at the same calm pace.
-G.WING_RATE = 5;
-G.wingPhase = (u, time) => time * G.WING_RATE + (u._wph != null ? u._wph : (u._wph = Math.random() * 2));
+// Wings beat on a per-unit phase that the motion layer advances every battle update (G.Motion.step): about 2 flaps a second,
+// drifting slower and faster, slower for big bodies and labouring while breathing. Outside a battle it falls back to the clock.
+G.WING_RATE = 4;
+G.wingPhase = (u, time) => (u._wp != null ? u._wp : time * G.WING_RATE + (u._wph != null ? u._wph : (u._wph = Math.random() * 2)));
+// flight follows the wings: a surge on the downstroke, an ease on the upstroke (averages to 1)
+G.flapSurge = (u) => (u._wp == null ? 1 : 1 + 0.32 * Math.cos(Math.PI * (u._wp - 1.3)));
 G.unitFrame = (u, time) => {
   const S = u.spr, fl = u.alt > 6 || u.z > 6, V = u.atkVar;
-  if (S.fly && (fl || u.channel)) return S.fly[2] && u.swing > 0 ? (V && S.flyAtkV && S.flyAtkV[V]) || S.fly[2] : S.fly[(G.wingPhase(u, time) | 0) % 2];
+  if (S.fly && (fl || u.channel)) { const wp = (G.wingPhase(u, time) | 0) % 2;
+    if (S.fly[2] && u.swing > 0) return (V && S.flyAtkV && S.flyAtkV[V]) || (wp && S.fly[3] ? S.fly[3] : S.fly[2]); // strikes and breath keep the wings beating
+    return S.fly[wp]; }
   if (u.swing > 0) return S.shoot && u.def.ranged ? S.shoot : ((V && S.atkV && S.atkV[V]) || S.atk)[u.swing > 0.13 ? 0 : 1]; // alternate attacks (claw, tail, sweep...) picked per swing
   return (u.unarmed ? S.unarmed : S.walk)[u.moving ? (u.anim | 0) % 4 : 0];
 };

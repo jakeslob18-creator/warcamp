@@ -234,6 +234,21 @@
     g.save(); g.beginPath(); bandP(g); g.clip(); g.strokeStyle = SH(belly, -0.38); g.lineWidth = 0.8;
     for (let i = -6; i <= 6; i++) { const x = bx + 3 + i * 4; g.beginPath(); g.moveTo(x - 1, by); g.lineTo(x + 1, by + bodyRY * 1.6); g.stroke(); }
     g.restore(); g.restore();
+    // glowing veins (T2+) and pale battle scars (T3) are part of the torso: drawn in its own space and clipped to it, before the
+    // neck, near legs and near wing go over it, so they ride on the body in every frame instead of floating on whatever passes by
+    if ((o.veins !== false && T >= 2) || (T >= 3 && o.scars !== false)) {
+      const px1 = 1 / k; g.save(); g.beginPath(); torso(g); g.clip();
+      if (o.veins !== false && T >= 2) {
+        const R = RNG(77 + T), core = SH(pal.glow, 0.6);
+        const walk = (x, y, a, len, depth) => { for (let st = 0; st < len; st++) { g.fillStyle = st % 4 === 1 ? core : pal.glow; g.fillRect(x, y, px1, px1); x += Math.cos(a) * px1; y += Math.sin(a) * px1; a += (R() - 0.5) * 0.9; if (depth < 1 && R() < 0.1) walk(x, y, a + (R() < 0.5 ? 1 : -1) * 0.8, len * 0.5, depth + 1); } };
+        for (let i = 0; i < (T === 3 ? 16 : 5); i++) walk(bx - 26 + R() * 52, by - 8 + R() * 22, R() * 6.28, 8 + R() * 10, 0);
+      }
+      if (T >= 3 && o.scars !== false) {
+        const R = RNG(5 + color.length); g.fillStyle = 'rgba(255,235,220,0.85)';
+        for (let i = 0; i < 4; i++) { let x = bx - 16 + R() * 34, y = by - 6 + R() * 14; for (let st = 0; st < 6; st++) { g.fillRect(x, y, px1, px1); x += px1; y += R() < 0.5 ? px1 : 0; } }
+      }
+      g.restore();
+    }
     // neck (S-curve), belly plates underneath
     const nx0 = bx + 20, ny0 = by - 6, hx = bx + 20 + 30 * neckL, hy = by - 6 - 34 * neckL + (open ? 3 : 0) + (flying ? 2 : 0);
     const neck = curve([nx0, ny0], [nx0 + 18 * neckL, ny0 - 4], [hx - 4, hy + 4], 9);
@@ -252,14 +267,7 @@
     g.restore();
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.finish(c, { seed: 31 + T * 7 + (pose.walk || 0), noise: 0.12, grad: 0.14 });
-    // adults: ancient glowing veins and battle scars; youngs get faint veins
-    if (o.veins !== false && T >= 2) glowCracks(c, pal.glow, 77 + T, T === 3 ? 16 : 5, [44 * k, (by - 8 + OY) * k, 52 * k, 22 * k]);
     if (o.postFinish) o.postFinish(c, k, OY);
-    if (T >= 3 && o.scars !== false) {
-      const g2 = c.getContext('2d'), R = RNG(5 + color.length);
-      g2.fillStyle = 'rgba(255,235,220,0.85)';
-      for (let i = 0; i < 4; i++) { let x = (54 + R() * 34) * k, y = (by - 6 + OY + R() * 14) * k; for (let s = 0; s < 6; s++) { g2.fillRect(x | 0, y | 0, 1, 1); x += 1; y += R() < 0.5 ? 1 : 0; } }
-    }
     // face anchor for card close-ups (head centre in canvas px)
     const fxp = (hx + 8 * head) * k, fyp = (hy - 1 + OY) * k;
     return frame(c, bx * k, (gy + OY) * k, (gy - 14) * k, { x: fxp, y: fyp, r: 14 * head * k });
