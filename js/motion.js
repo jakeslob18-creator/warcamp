@@ -1,0 +1,222 @@
+// ===== WARCAMP — motion layer for living units: gait bob, lean, turns, attack wind-ups, flight banking, breathing =====
+// Frames still come from G.unitFrame; this layer adds a small transform on top of them, pivoting at the feet:
+//   G.Motion.step(u, dt, B)       advance per-unit motion state (battle clock; called for every living unit each update)
+//   G.Motion.pose(u, time, B)     -> { dx, dy, rot, sx, sy } (reused object), applied by drawUnit after the facing flip
+//   G.Motion.xf(u, lx, ly, time)  -> [x, y] a frame-local point (relative to the feet, facing right) through that pose
+//   G.Motion.hand(u, wx, wy)      a world point on the body (e.g. an ability's hand anchor) moved the same way
+//   G.Motion.animStep(u, md, dt)  walk-frame advance for md px travelled (legs keep pace with the ground: no skating)
+(() => {
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const ease = (q) => 1 - (1 - q) * (1 - q); // fast out
+  const smooth = (q) => q * q * (3 - 2 * q);
+  const Z = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
+
+  // ---------- attack styles: W = wind-up pose (anticipation), S = strike pose; ps = share of the swing spent snapping W -> S ----------
+  // dx forward px, dy px (negative = up), rot rad (positive = top tips forward), sx / sy scale; all pivot at the feet
+  const ST = {
+    slash:  { W: [-1, 0, -0.11, 1, 1], S: [2.5, 0, 0.13, 1, 1], ps: 0.3 },
+    flurry: { W: [-1, 0, -0.08, 1, 1], S: [2.5, 0, 0.11, 1, 1], ps: 0.22, wob: 1 },
+    stab:   { W: [-1.5, 0, -0.04, 1, 1], S: [3.5, 0, 0.06, 1.03, 0.97], ps: 0.25 },
+    thrust: { W: [-2, 0, -0.04, 1, 1], S: [4.5, 0, 0.03, 1.04, 0.98], ps: 0.25 },
+    smash:  { W: [-1, -2.5, -0.1, 0.96, 1.06], S: [2, 0, 0.1, 1.08, 0.9], ps: 0.36, slam: 1 },
+    punch:  { W: [-1, 0, -0.05, 1, 1], S: [3, 0, 0.05, 1.02, 0.99], ps: 0.25 },
+    bite:   { W: [-2, -1, -0.08, 1, 1.03], S: [4, 0, 0.09, 1.05, 0.96], ps: 0.3 },
+    lunge:  { W: [-3, 0, 0, 0.92, 1.06], S: [6, 0, 0, 1.12, 0.92], ps: 0.3 },
+    gulp:   { W: [0, -1, 0, 0.9, 1.12], S: [3, 0, 0, 1.15, 0.85], ps: 0.3 },
+    shoot:  { W: [0, 0, -0.02, 1, 1], S: [-1.5, 0, -0.05, 1, 1], ps: 0.12 },
+    cannon: { W: [0, 0, 0, 1, 1], S: [-3, 0, -0.05, 1.04, 0.95], ps: 0.1, slam: 1 },
+    throw:  { W: [-1.5, 0, -0.12, 1, 1], S: [2, 0, 0.1, 1, 1], ps: 0.3 },
+    cast:   { W: [0, 0, 0, 1.02, 0.97], S: [0, -2, -0.03, 0.97, 1.05], ps: 0.4 },
+    surge:  { W: [-1, 0, 0, 0.93, 1.07], S: [4, 0, 0, 1.12, 0.9], ps: 0.3 },
+  };
+  const styleOf = (def, body, h, heavy) => {
+    const w = def.weapon, cls = def.cls || '';
+    if (body === 'spirit') return def.ranged ? 'cast' : 'surge';
+    if (def.ranged) {
+      if (def.sprite === 'goblin_cannon') return 'cannon';
+      if (def.proj === 'weapon' || def.proj === 'pot' || w === 'sling' || /sling/.test(def.sprite)) return 'throw';
+      if (w === 'bow' || cls === 'marksman' || cls === 'ranger') return 'shoot';
+      return 'cast';
+    }
+    if (body === 'serpent') return 'lunge';
+    if (body === 'blob') return w === 'bite' ? 'gulp' : 'gulp';
+    if (w === 'bite') return 'bite';
+    if (w === 'spear' || w === 'pitchfork') return 'thrust';
+    if (w === 'twinblades') return 'flurry';
+    if (w === 'shank' || w === 'dagger') return 'stab';
+    if (w === 'greataxe') return 'smash';
+    if (w === 'club') return heavy || h >= 30 ? 'smash' : 'slash';
+    if (w === 'fists') return heavy || h >= 40 ? 'smash' : 'punch';
+    if (w === 'staff') return 'slash';
+    return 'slash';
+  };
+
+  // ---------- per-unit profile (built once per sprite) ----------
+  function profile(u) {
+    const def = u.def, S = u.spr, f = S.walk[0], body = G.bodyOf(def, S), h = S.h || f.ay;
+    const bb = G.bboxOf ? G.bboxOf(f.c) : { x0: 0, x1: f.c.width }, bw = Math.max(4, bb.x1 - bb.x0);
+    const heavy = !!(u.heavy || def.heavy), huge = h >= 55 || u.big, small = !heavy && h < 19;
+    const quad = body === 'quad' || body === 'spider';
+    const P = {
+      body, h, heavy, huge, small, quad, ghost: body === 'spirit',
+      style: styleOf(def, body, h, heavy),
+      // px of ground covered by one 4-frame walk cycle (two steps)
+      cyc: quad ? clamp(bw * 0.55, 12, 48) : body === 'serpent' ? clamp(bw * 0.3, 14, 40) : clamp(h * (small ? 0.75 : 0.8), 10, 40),
+      bob: body === 'blob' ? 3 : body === 'serpent' ? 0 : heavy || huge ? (huge ? 2 : 1.5) : 1,
+      lean: body === 'serpent' || body === 'blob' ? 0 : small ? 0.065 : heavy ? 0.022 : quad ? 0.02 : 0.04,
+      rock: quad ? (huge || heavy ? 0.022 : 0.04) : body === 'bones' ? 0.035 : body === 'construct' ? 0.02 : 0,
+      stomp: (heavy || huge) && body !== 'spirit' && body !== 'serpent' && body !== 'blob',
+      shake: h >= 55 && (heavy || huge) ? (h >= 70 ? 1.6 : 1.1) : 0,
+      tk: clamp(h / 22, 0.75, 2.2),        // translation scale by size
+      rk: huge ? 0.6 : heavy ? 0.8 : 1,     // big things rotate less
+      breath: huge ? 1.6 : 2.3, bAmp: huge ? 0.018 : 0.014,
+      turnT: huge ? 0.16 : heavy ? 0.13 : 0.1,
+      ant: heavy || huge ? 0.24 : 0.16,     // anticipation window before a basic attack lands
+    };
+    P.st = ST[P.style] || ST.slash;
+    return P;
+  }
+
+  function state(u) {
+    let m = u._mo;
+    if (!m || m.spr !== u.spr) {
+      const old = m;
+      m = u._mo = { spr: u.spr, P: profile(u), ph: (u.anim || 0) * 1.7 + (u.x * 0.37 + u.y * 0.61) % 6.28,
+        px: u.x, py: u.y, pa: u.alt + u.z, fwd: 0, vz: 0, mv: 0, lean: 0, face: u.face, turn: 0,
+        swing: 0, sw0: 0, wAt: 0, ant: 0, land: 0, air: false, imp: 0, lastAnim: u.anim || 0, slammed: false };
+      if (old) { m.face = old.face; m.ph = old.ph; }
+    }
+    return m;
+  }
+
+  // ---------- state: velocity, lean, turn, attack tracking, footfalls (battle clock) ----------
+  function step(u, dt, B) {
+    if (!(dt > 0) || !u.spr || !u.spr.walk) return;
+    const m = state(u), P = m.P;
+    const vx = (u.x - m.px) / dt, vy = (u.y - m.py) / dt, alt = u.alt + u.z, va = (alt - m.pa) / dt;
+    m.px = u.x; m.py = u.y; m.pa = alt;
+    const jump = Math.abs(vx) + Math.abs(vy) > 600; // teleports / summons: ignore the spike
+    const spd = Math.max(20, u.speed || 20), k = 1 - Math.exp(-dt * 9);
+    const fwd = jump ? 0 : clamp((vx * u.face) / spd, -1.2, 1.2), moving = u.moving && !jump ? 1 : 0;
+    const prevF = m.fwd; m.fwd += (fwd - m.fwd) * k; m.mv += (moving - m.mv) * (1 - Math.exp(-dt * 10));
+    const acc = clamp((m.fwd - prevF) / dt, -6, 6);
+    m.lean += (P.lean * (m.fwd > 0 ? m.fwd : m.fwd * 0.7) + acc * P.lean * 0.12 - m.lean) * (1 - Math.exp(-dt * 7));
+    m.vz += ((jump ? 0 : va) - m.vz) * k;
+    // turning: a quick squash through the middle instead of an instant flip
+    if (u.face !== m.face) { m.face = u.face; m.turn = m.turn > 0 ? P.turnT - m.turn : P.turnT; }
+    else if (m.turn > 0) m.turn = Math.max(0, m.turn - dt);
+    // attacks: a fresh swing starts when u.swing jumps up
+    if (u.swing > m.swing + 0.02) { m.sw0 = u.swing; m.wAt = m.ant; m.slammed = false; }
+    m.swing = u.swing;
+    // anticipation: lean into the wind-up while the next basic attack is about to land
+    const t = u.tgt; let want = 0;
+    if (t && t.alive && u.swing <= 0 && !u.channel && !(u.stun > 0) && u.atkT > 0 && u.atkT < P.ant) {
+      const d = Math.hypot(t.x - u.x, t.y - u.y), reach = (u.range || 0) + (u.rad || 0) + (t.rad || 0);
+      if (d <= reach * 1.02) want = smooth(1 - u.atkT / P.ant);
+    }
+    m.ant += (want - m.ant) * (1 - Math.exp(-dt * 30));
+    // heavy slam lands: shake + dust for big hitters
+    if (u.swing > 0 && m.sw0 > 0 && !m.slammed && P.st.slam) {
+      const p = 1 - u.swing / m.sw0;
+      if (p >= P.st.ps) { m.slammed = true; if (P.huge || P.heavy) { if (P.shake) B.shake = Math.max(B.shake || 0, P.shake * 1.5); dust(B, u.x + u.face * (u.rad || 6) * 0.8, u.y, P.huge ? 5 : 3); } }
+    }
+    // landing from a knock-up or leap
+    const inAir = u.z > 2 && !(u.alt > 6);
+    if (m.air && !inAir) m.land = 1;
+    m.air = inAir; if (m.land > 0) m.land = Math.max(0, m.land - dt / 0.18);
+    // footfalls: heavy walkers stomp (squash, dust, a tiny shake for the giants)
+    if (m.imp > 0) m.imp = Math.max(0, m.imp - dt / 0.16);
+    const a = u.anim || 0;
+    if (P.stomp && u.moving && alt < 2 && Math.floor((a + 1) / 2) !== Math.floor((m.lastAnim + 1) / 2)) { // crossed an odd frame: a foot lands
+      m.imp = 1; if (P.shake) B.shake = Math.max(B.shake || 0, P.shake); if (P.huge) dust(B, u.x - u.face * 3, u.y, 2);
+    }
+    m.lastAnim = a;
+  }
+  function dust(B, x, y, n) {
+    if (!B || !B.parts) return;
+    for (let i = 0; i < n && B.parts.length < 1400; i++) B.parts.push({ k: 'p', x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 3, z: 1, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 8, vz: 6 + Math.random() * 12, life: 0.45 + Math.random() * 0.35, c: '#b8a080', s: 2, g: 0, fade: 1 });
+  }
+
+  // ---------- pose: a pure read of the state ----------
+  const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
+  function pose(u, time, B) {
+    const m = u._mo; if (!m || !u.spr || m.spr !== u.spr) return Z;
+    const P = m.P, st = u.status || {}, bt = (B && B.time) || time || 0;
+    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1;
+    if (st.frozen > 0) return O; // frozen solid: no motion at all
+    const alt = u.alt + u.z, flying = (u.alt > 6 || u.z > 6) && u.spr.fly, a = u.anim || 0;
+    const mv = m.mv, idle = 1 - Math.max(mv, u.swing > 0 ? 1 : 0, m.ant);
+    if (flying) { // bank with speed, pitch with climb / dive, bob with the wingbeat
+      const big = P.huge;
+      O.rot = clamp(m.fwd, -1, 1) * (big ? 0.05 : 0.08) + clamp(-m.vz / 140, -0.12, 0.12);
+      O.dy = -Math.sin(Math.PI * (time * 6 + a)) * (big ? 2 : 1.5);
+    } else if (u.z > 2 && !(u.alt > 6)) { // knocked up or leaping: tip with the throw
+      O.rot = clamp((u.vx || 0) * u.face * 0.0016, -0.35, 0.35);
+    } else {
+      // gait
+      if (mv > 0.02) {
+        const c = Math.cos(Math.PI * a), s = Math.sin(Math.PI * a);
+        switch (P.body) {
+          case 'blob': { const hop = Math.abs(Math.sin(Math.PI * a / 2)), land = Math.pow(1 - hop, 4); O.dy -= hop * P.bob * mv; O.sy *= 1 - 0.1 * land * mv; O.sx *= 1 + 0.08 * land * mv; break; }
+          case 'serpent': O.sx *= 1 + 0.045 * s * mv; O.sy *= 1 - 0.04 * s * mv; O.dx += s * 1.2 * mv; break;
+          case 'spirit': O.dy -= (0.5 + 0.5 * c) * mv; O.sx *= 1 + 0.03 * mv; break;
+          default: O.dy -= P.bob * (0.5 + 0.5 * c) * mv; // up on the passing frames (0, 2), down on the strides (1, 3)
+        }
+        if (P.rock) O.rot += P.rock * s * mv;
+        if (P.stomp && m.imp > 0) { const q = m.imp * m.imp; O.sy *= 1 - 0.05 * q; O.sx *= 1 + 0.035 * q; }
+      }
+      O.rot += m.lean * P.rk;
+      // breathing / drifting when idle, each unit on its own phase
+      if (idle > 0.01) {
+        if (P.ghost && !u.hover) { O.rot += 0.03 * Math.sin(bt * 1.7 + m.ph) * idle; O.dy -= Math.round((0.5 + 0.5 * Math.sin(bt * 2 + m.ph)) * 1.4) * idle; }
+        const b = Math.sin(bt * P.breath + m.ph) * P.bAmp * idle; O.sy *= 1 + b; O.sx *= 1 - b * 0.5;
+      }
+    }
+    // hover drift for floating casters (the vertical bob already lives in drawUnit)
+    if (u.hover && !flying) O.rot += 0.025 * Math.sin(bt * 1.3 + m.ph);
+    // dazed / channelling
+    if (u.stun > 0 && !(st.frozen > 0)) { O.rot += 0.06 * Math.sin(bt * 9 + m.ph); O.dx += Math.sin(bt * 9 + m.ph) * 0.8; }
+    if (u.channel) O.rot += 0.04 * P.rk + 0.015 * Math.sin(bt * 40);
+    // attack: wind-up while the blow is coming, snap to the strike, ease back
+    const S = P.st, tk = P.tk, rk = P.rk;
+    let w = 0, sk = 0;
+    if (u.swing > 0 && m.sw0 > 0) {
+      const p = clamp(1 - u.swing / m.sw0, 0, 1);
+      if (p < S.ps) { const q = ease(p / S.ps); w = m.wAt * (1 - q); sk = q; }
+      else { sk = 1 - smooth((p - S.ps) / (1 - S.ps)); }
+      if (S.wob && p > S.ps) O.rot += 0.06 * Math.sin((p - S.ps) / (1 - S.ps) * Math.PI * 3) * rk;
+    } else w = m.ant;
+    if (w > 0 || sk > 0) {
+      const W = S.W, X = S.S;
+      O.dx += (W[0] * w + X[0] * sk) * tk; O.dy += (W[1] * w + X[1] * sk) * tk; O.rot += (W[2] * w + X[2] * sk) * rk;
+      O.sx *= 1 + (W[3] - 1) * w + (X[3] - 1) * sk; O.sy *= 1 + (W[4] - 1) * w + (X[4] - 1) * sk;
+    }
+    // landing squash
+    if (m.land > 0) { const q = m.land; O.sy *= 1 - 0.12 * q; O.sx *= 1 + 0.08 * q; }
+    // turning through the middle: scale x runs -1 -> 1 over the turn
+    if (m.turn > 0) { let v = 1 - 2 * (m.turn / P.turnT); if (Math.abs(v) < 0.12) v = v < 0 ? -0.12 : 0.12; O.sx *= v; }
+    O.dx = Math.round(O.dx); O.dy = Math.round(O.dy);
+    return O;
+  }
+
+  // frame-local point (relative to the feet anchor, unit facing right) -> through the pose -> local offset again
+  const XY = [0, 0];
+  function xf(u, lx, ly, time, B) {
+    const p = pose(u, time, B); if (p === Z) { XY[0] = lx; XY[1] = ly; return XY; }
+    const x = lx * p.sx, y = ly * p.sy, c = Math.cos(p.rot), s = Math.sin(p.rot);
+    XY[0] = p.dx + x * c - y * s; XY[1] = p.dy + x * s + y * c; return XY;
+  }
+  // a world point on the unit's body (e.g. an ability's hand anchor) moved with the pose
+  function hand(u, wx, wy) {
+    const B = u._mo && u._mo.B, X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z);
+    const [lx, ly] = xf(u, (wx - X) * u.face, wy - Y, B ? B.time : 0, B);
+    return [X + lx * u.face, Y + ly];
+  }
+  function animStep(u, md, dt) {
+    if (!(dt > 0) || !(md >= 0)) return 0; // the first frame can carry a negative dt
+    const m = state(u), P = m.P, fr = (md * 4) / P.cyc;
+    return clamp(fr, dt * 1.5, dt * 14);
+  }
+
+  G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, pose, xf, hand, animStep, styleOf: (u) => state(u).P.style };
+})();

@@ -9,6 +9,10 @@ G.FX = function (B, R) {
     for (let i = 0; i < 400 && out.length < 14; i++) { const p = ((R() * c.width * c.height) | 0) * 4; if (d[p + 3] && d[p] + d[p + 1] + d[p + 2] > 90) out.push(`rgb(${d[p]},${d[p + 1]},${d[p + 2]})`); }
     if (!out.length) out.push('#888'); palCache.set(key, out); return out;
   }
+  const RAGEV = { impact(x, sp, R) {
+    const big = R.big, first = R.hits === 0; F.dust(x, R.y, Math.max(1, Math.min(big ? 22 : 7, Math.round(sp / (big ? 16 : 45)))));
+    if (first) { if (big) { B.shake = Math.max(B.shake, Math.min(9, 3 + sp / 60)); T.trample(x, R.y, R.P.size * 0.4, 1); if (G.Sfx) G.Sfx.play('thud'); } if (R.mat === 'flesh') T.bleed(x, R.y, big ? 0.5 : 0.3); }
+  } };
   const F = {
     text: (x, y, s, c, sz = 1) => B.texts.push({ x, y, s, c, sz, t: 0.9, vy: -26 }),
     blood(x, y, z, n, dir, u) { // flesh bleeds (in its own colour); stone/metal/ice throw chips; spirits just flicker
@@ -27,13 +31,18 @@ G.FX = function (B, R) {
     corpse(u) { B.decals.push({ k: 'corpse', u, x: u.x, y: u.y, face: u.face }); T.bleed(u.x, u.y, 0.5); T.bleed(u.x + u.face * -3, u.y + 1, 0.3); },
     // animated death: topple (bipeds), buckle and slump (quadrupeds), crash from the sky (flyers), crumble (constructs),
     // dissipate (spirits), collapse into bones (skeletons). Ends in a resting corpse decal (or rubble / nothing).
-    die(u, src) {
-      const S = u.spr, body = G.bodyOf(u.def, S), mat = G.matOf(u.def), air = u.alt + u.z > 6;
+    die(u, src, how) {
+      const S = u.spr, body = G.bodyOf(u.def, S), mat = G.matOf(u.def), air = u.alt + u.z > 6; how = how || {};
       const dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, big = u.big || u.rad > 17, small = !big && (u.rad < 7 || (u.def.count || 1) >= 3);
       const T0 = { biped: 0.62, quad: 0.72, spider: 0.5, blob: 0.6, serpent: 0.95, bones: 0.38, construct: 0.55, spirit: 0.8 }[body] || 0.6;
       const d = { u, spr: S, body, mat, def: u.def, x: u.x, y: u.y, face: u.face, dir, sign: dir === u.face ? 1 : -1, t: 0, T: T0 * (big ? 1.55 : small ? 0.75 : 1),
         f: S.walk[0], ff: air && S.fly ? S.fly[0] : null, alt: air ? u.alt + u.z : 0, vz: 0, spin: 0, big, small, hit: false, rad: u.rad, h: S.h || S.walk[0].ay };
       if (air && body === 'spirit') d.alt = 0;
+      if (G.Ragdoll && G.Ragdoll.ok(body)) { // limp physics: the body buckles, topples or is thrown, then settles into a corpse
+        const rf = S.walk[0]; // even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
+        d.rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat, 3, mat === 'flesh' ? G.bloodOf(u.def) : null), body, mat, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
+          kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, big });
+      }
       (B.dying || (B.dying = [])).push(d);
       const bc = G.bloodOf(u.def), cx = u.x, top = d.alt + d.h * 0.5;
       if (body === 'construct') { // crumble: chunks in the unit's own colours + a dust cloud
@@ -59,6 +68,11 @@ G.FX = function (B, R) {
       const L = B.dying; if (!L || !L.length) return;
       for (let i = L.length - 1; i >= 0; i--) {
         const d = L[i]; d.age = (d.age || 0) + dt;
+        if (d.rag) {
+          const done = G.Ragdoll.step(d.rag, dt, RAGEV); d.alt = d.rag.air;
+          if (done) { L.splice(i, 1); const r = G.Ragdoll.bake(d.rag); if (r) B.decals.push({ k: 'dead', r, x: Math.round(d.rag.x0), y: Math.round(d.y), face: d.face }); }
+          continue;
+        }
         if (d.alt > 0) { // falling out of the sky: gravity and a little spin, then a crash
           d.vz += 420 * dt; d.alt -= d.vz * dt; d.spin = Math.min(0.7, d.spin + dt * (d.big ? 0.8 : 1.6)); d.x += d.dir * 10 * dt;
           if (d.alt <= 0) { d.alt = 0; d.ff = null; d.spin = 0; F.dust(d.x, d.y, d.big ? 30 : 10); B.shake = Math.max(B.shake, d.big ? 9 : 2); if (d.big) { T.trample(d.x, d.y, d.rad * 0.9, 1); T.crater(d.x, d.y, d.rad * 0.4); } d.t = d.T * 0.55; }
@@ -400,6 +414,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   ctx.restore();
 
   function drawDying(c, d) {
+    if (d.rag) { const a = d.age || 0; G.Ragdoll.draw(c, d.rag, { darken: Math.min(0.36, a * 0.45), white: a < 0.08 ? 0.8 : 0 }); return; }
     const p = Math.min(1, d.t / d.T), f = d.ff || d.f, ea = (q) => q * q;
     if (d.alt > 0) { c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(d.x, d.y, d.rad * 0.7, d.rad * 0.3, 0, 0, 7); c.fill(); }
     c.save(); c.translate(Math.round(d.x), Math.round(d.y - d.alt)); if (d.face < 0) c.scale(-1, 1);
@@ -438,11 +453,14 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const y = Math.round(u.y - u.alt - u.z + bob + limp), x = Math.round(u.x) + fl;
     const RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
+    const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
     const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || !!a.s.back !== back) continue;
-      G.drawRope(c, r, x + u.face * (a.x - f.ax) - r.x[0], y + (a.y - f.ay) - r.y[0], ra, Math.max(2, r.n * 0.35)); } };
+      const [hx, hy] = M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
+      G.drawRope(c, r, x + u.face * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35)); } };
     if (RL) rope(true);
     if (B.ropes.length) for (const fr of B.ropes) if (fr.u === u && fr.s.back) G.drawRope(c, fr.r, 0, -(fr.z || 0), (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * ra); // ability ropes held in the far hand
     c.save(); c.translate(x, y); if (u.face < 0) c.scale(-1, 1);
+    if (M) { if (M.dx || M.dy) c.translate(M.dx, M.dy); if (M.rot) c.rotate(M.rot); if (M.sx !== 1 || M.sy !== 1) c.scale(M.sx, M.sy); }
     if (lvl >= 2 && u.moving && grounded && !u.big) c.rotate(lvl >= 3 ? 0.07 : 0.04); // hunched forward when badly hurt
     if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); c.scale(1 - 0.05 * k, 1 + 0.04 * k); }
     if (u.invis > 0) c.globalAlpha = 0.25 + Math.sin(time * 20) * 0.08;

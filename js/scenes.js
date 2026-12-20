@@ -105,6 +105,7 @@ G.BattleScene = (kind, col = 0) => {
   }
   function finish() {
     const won = B.winner === 0;
+    s.inBattle = null; if (won && kind === 'boss') s.bossCleared = true; // saved below: a reload won't restart a finished fight
     res = { won, lines: [], total: 0, shown: 0, t: 0, tame: null };
     s.stats.kills += B.units.filter((u) => u.team === 1 && !u.alive).length;
     if (won) {

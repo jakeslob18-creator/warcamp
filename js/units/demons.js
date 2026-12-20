@@ -177,7 +177,7 @@
         const far = api.enemies(u).filter((v) => !api.flying(v) && api.dist(u, v) < 150).sort((a, b) => api.dist(u, b) - api.dist(u, a))[0];
         if (far) {
           // the hook flies out on its chain (with slack), bites, drags the victim in over a third of a second, then the chain snaps back
-          const hand = () => [u.x + u.face * 6, u.y - u.alt - u.spr.h * 0.62], tgtP = () => [far.x, far.y - far.alt - far.spr.h * 0.5];
+          const hand = () => (G.Motion ? G.Motion.hand(u, u.x + u.face * 6, u.y - u.alt - u.spr.h * 0.62) : [u.x + u.face * 6, u.y - u.alt - u.spr.h * 0.62]), tgtP = () => [far.x, far.y - far.alt - far.spr.h * 0.5];
           const L0 = api.dist(u, far) * 1.12 + 10, stop = [u.x + u.face * 14, u.y];
           api.rope({ s: Object.assign({}, CD_CHAIN[3], { len: L0, segs: 16 }), u, life: 0.72, fade: 0.12, ground: () => far.y + 1, a: hand, shrink: 0,
             b: (fr) => { const t2 = fr.age;
@@ -220,7 +220,7 @@
           tickW = 0.3; api.S.play('whoosh');
           const ang = Math.atan2(tgt.y - u.y, tgt.x - u.x);
           { // the fire whip: drawn back over the shoulder, snapped at the target, then let fly
-            const hand = () => [u.x - u.face * 12, u.y - (u.alt || 0) - u.spr.h * 0.66], tx = tgt.x, ty = tgt.y - 3;
+            const hand = () => (G.Motion ? G.Motion.hand(u, u.x - u.face * 12, u.y - (u.alt || 0) - u.spr.h * 0.66) : [u.x - u.face * 12, u.y - (u.alt || 0) - u.spr.h * 0.66]), tx = tgt.x, ty = tgt.y - 3;
             api.rope({ s: BALOR_LASH, u, life: 0.5, fade: 0.16, ground: () => u.y + 1, a: hand, pull: 0.42,
               b: (fr) => { const [hx2, hy2] = hand(); return fr.age < 0.08 ? [hx2 - u.face * 40, hy2 - 34] : fr.age < 0.22 ? [tx, ty] : null; } });
           }

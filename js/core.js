@@ -27,6 +27,11 @@ G.initScreen = (cv) => {
   G.refit = fit;
   window.addEventListener('resize', () => fit()); window.addEventListener('orientationchange', () => setTimeout(() => fit(true), 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => fit());
+  // phones report the new size late after waking, returning to the app or leaving/entering fullscreen: measure again a few times
+  const settle = () => [60, 300, 900].forEach((ms) => setTimeout(() => fit(true), ms));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) settle(); });
+  window.addEventListener('pageshow', settle); window.addEventListener('focus', settle);
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, settle));
   fit(true);
 };
 
@@ -37,7 +42,8 @@ G.toggleFullscreen = (quiet) => {
   const blocked = () => { if (quiet !== true) G.fsBlocked(); };
   const d = document, el = d.documentElement;
   try {
-    if (G.isFullscreen()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+    if (G.isFullscreen()) { if (quiet !== true) G._fsUserOff = true; (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; } // switched off by hand: don't win it back on the next tap
+    if (quiet !== true) G._fsUserOff = false;
     const req = el.requestFullscreen || el.webkitRequestFullscreen;
     if (!req || d.fullscreenEnabled === false) { blocked(); return; }
     const p = req.call(el, { navigationUI: 'hide' });
@@ -62,7 +68,6 @@ G.initInput = (cv) => {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     ptrs.set(e.pointerId, lp(e));
     G.Sfx.unlock(); if (G.Music) G.Music.unlock();
-    if (!G._fsTried && e.pointerType === 'touch') { G._fsTried = true; if (G.autoFullscreen() && !G.standalone && !G.isFullscreen()) G.toggleFullscreen(true); }
     if (ptrs.size === 2) { // start pinch
       if (I.drag && I.drag.cancel) I.drag.cancel(); I.drag = null; I.pressHit = null; I.down = false; I.pinch = pinchState(); return;
     }
@@ -79,7 +84,16 @@ G.initInput = (cv) => {
     pos(e); if (I.down && Math.hypot(I.x - I.sx, I.y - I.sy) > (I.ptype === 'mouse' ? 4 : 10)) I.moved = true; if (I.drag && I.drag.move) I.drag.move(I.x, I.y);
   });
   cv.addEventListener('wheel', (e) => { e.preventDefault(); pos(e); const o = G.overlay; if (o) { if (o.wheel) o.wheel(e.deltaY, I.x, I.y); return; } if (G.scene && G.scene.wheel) G.scene.wheel(e.deltaY, I.x, I.y); }, { passive: false });
+  // Fullscreen is asked for on a finger lift (that counts as a user gesture on Android). The system drops it now and then
+  // (screen lock, app switch, the notification shade), so it is asked for again on the next tap whenever it was lost.
+  // An installed app is already fullscreen; it only asks when the system bars are covering the top of the screen.
+  const fsWanted = () => {
+    if (!G.autoFullscreen() || G._fsUserOff || G.isFullscreen()) return false;
+    if (!G.standalone) return true;
+    const short = Math.min(screen.width || 0, screen.height || 0); return short > 0 && window.innerHeight < short - 12;
+  };
   const up = (e) => {
+    if (e.type === 'pointerup' && e.pointerType === 'touch' && fsWanted() && performance.now() - (G._fsAt || 0) > 500) { G._fsAt = performance.now(); G.toggleFullscreen(true); }
     ptrs.delete(e.pointerId);
     if (I.pinch) { if (ptrs.size < 2) I.pinch = null; return; }
     pos(e); if (!I.down) return; I.down = false;

@@ -223,7 +223,7 @@ G.Battle = function (cfg) {
     if (t.swallowed) { const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
     const infects = !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
     if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill)); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
-    else { FX.die(t, src); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
+    else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && src.def.ranged) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
     if (src && src.alive && src.manaMax) src.mana = Math.min(src.manaMax, src.mana + 8);
     for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { v.buffs.push({ k: 'aspd', v: 1.5, t: 3 }); if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }
     // plague: victims of infected units rise as weakened zombies on the infector's team
@@ -596,7 +596,7 @@ G.Battle = function (cfg) {
   function finishStep(u, ox, oy, dt) {
     clampU(u);
     u.mvx = (u.x - ox) / dt; u.mvy = (u.y - oy) / dt;
-    if (u.moving) u.anim += dt * Math.max(4, u.speed / 5);
+    if (u.moving) u.anim += G.Motion ? G.Motion.animStep(u, Math.hypot(u.x - ox, u.y - oy), dt) : dt * Math.max(4, u.speed / 5); // legs keep pace with the ground
     // footprints: one print per stride, alternating feet (heavy feet crush grass to dirt)
     if (u.alt < 4 && u.z < 1) {
       const md = Math.hypot(u.x - ox, u.y - oy);
@@ -692,7 +692,8 @@ G.Battle = function (cfg) {
     const rs = u._ropes || (u._ropes = []);
     const X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z + (u.hover ? Math.sin(B.time * 3 + u.anim) * 2 : 0)), ground = u.y + 1;
     for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a) continue;
-      const ax = X + u.face * (a.x - f.ax), ay = Y + (a.y - f.ay), ang = u.face > 0 ? a.a : Math.PI - a.a;
+      const [lx, ly] = G.Motion ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, B.time, B) : [a.x - f.ax, a.y - f.ay], la = a.a + (G.Motion && u._mo ? G.Motion.pose(u, B.time, B).rot : 0); // hand follows the motion layer
+      const ax = X + u.face * lx, ay = Y + ly, ang = u.face > 0 ? la : Math.PI - la;
       let r = rs[i]; if (!r || r.s !== a.s) { r = rs[i] = newRope(a.s, ax, ay, ang); r.hx = ax; r.hy = ay; r.hc = Math.cos(ang); r.hs = Math.sin(ang); }
       const act = u.swing > 0 || !!(u.channel && u.channel.t > 0), k = 1 - Math.exp(-dt * (act ? 26 : 12));
       if (Math.abs(ax - r.hx) + Math.abs(ay - r.hy) > 80) { r.hx = ax; r.hy = ay; }
@@ -715,7 +716,7 @@ G.Battle = function (cfg) {
     }
     for (let i = B.ropes.length - 1; i >= 0; i--) if (B.ropes[i].t <= 0) { const fr = B.ropes[i]; B.ropes.splice(i, 1); if (fr.onEnd) try { fr.onEnd(fr); } catch (e) { warnOnce('rope', e); } }
   }
-  B.stepRopes = (dt) => { for (const u of B.units) if (u.alive && !u.gone) unitRopes(u, dt); if (B.ropes.length) stepFreeRopes(dt); };
+  B.stepRopes = (dt) => { for (const u of B.units) if (u.alive && !u.gone) { if (G.Motion) G.Motion.step(u, dt, B); unitRopes(u, dt); } if (B.ropes.length) stepFreeRopes(dt); };
 
   // ---------- main update ----------
   B.update = (dt) => {

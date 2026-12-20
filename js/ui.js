@@ -355,11 +355,19 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'Working title · prototype v0.8.10', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'Working title · prototype v0.9.0', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
-G.resume = () => { const s = RN.s; if (s.resumeShop && s.shop) G.go(G.ShopScene()); else G.go(G.MapScene()); };
+G.resume = () => {
+  const s = RN.s, n = s.map && s.map.nodes ? s.map.nodes.find((q) => q.id === s.node) : null;
+  if (n && s.inBattle === n.id) { G.go(G.BattleScene(n.type, n.col)); return; } // a battle in progress starts over
+  if (n && n.type === 'boss') { // standing on the boss node: it was either beaten (go on to stage clear) or never finished (fight it)
+    if (s.bossCleared) { G.go(G.StageClearScene()); return; }
+    if (!RN.nextNodes().length) { G.go(G.BattleScene('boss', n.col)); return; }
+  }
+  if (s.resumeShop && s.shop) G.go(G.ShopScene()); else G.go(G.MapScene());
+};
 
 // ---------- booster pack opening ----------
 G.PackScene = (kind, cards, o = {}) => {
@@ -475,7 +483,8 @@ G.MapScene = () => {
   const ICON = { camp: 'tent', battle: 'sword', elite: 'castle', event: 'question', tame: 'paw', shop: 'shop', special: 'shop', boss: 'skull' };
   const NAME = { camp: 'Camp', battle: 'Battle', elite: 'Fortress', event: 'Treasure', tame: 'Wild Beast', shop: 'Merchant', special: 'Merchant', boss: 'BOSS' };
   const enter = (n) => {
-    RN.s.node = n.id; RN.s.visited.push(n.id); RN.save(); G.Sfx.play('place');
+    const fight = n.type === 'battle' || n.type === 'elite' || n.type === 'boss' || n.type === 'tame';
+    RN.s.node = n.id; if (!RN.s.visited.includes(n.id)) RN.s.visited.push(n.id); RN.s.inBattle = fight ? n.id : null; RN.save(); G.Sfx.play('place');
     if (n.type === 'battle' || n.type === 'elite' || n.type === 'boss' || n.type === 'tame') G.go(G.BattleScene(n.type, n.col));
     else if (n.type === 'shop' || n.type === 'special') { RN.newShop(true); RN.s.afterShop = 'map'; G.go(G.ShopScene()); }
     else G.go(G.EventScene());
@@ -508,6 +517,9 @@ G.MapScene = () => {
         if (can) { c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r * pul + 4, 0, 7); c.stroke(); }
         const s = n.type === 'boss' ? 26 : 18; c.globalAlpha = can || cur ? 1 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2, s, s); c.globalAlpha = 1;
         if (can) { labels.push([n, x, y, r]); G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 22, { click: () => enter(n) }); }
+        else if (cur && n.type === 'boss' && !next.size) { // nothing beyond the boss: tapping it fights it (or moves on if it's already beaten)
+          c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r * (1 + Math.sin(t * 5) * 0.1) + 4, 0, 7); c.stroke(); labels.push([n, x, y, r]);
+          G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 22, { click: () => { if (RN.s.bossCleared) G.go(G.StageClearScene()); else enter(n); } }); }
       }
       // labels last, on top; if another node sits right below, the label goes beside the node instead
       for (const [n, x, y, r] of labels) {
@@ -583,7 +595,7 @@ G.StageClearScene = () => {
     G.txt(c, `Stage ${G.BIOMES[RN.s.stage].stage} conquered!`, G.W / 2, 96, '#ffd23a', 28, 'center', true, true);
     G.txt(c, `Team size ${old} → ${old + G.teamSizeForStage(RN.s.stage + 1) - G.teamSizeForStage(RN.s.stage)}`, G.W / 2, 140, '#b8d0ff', 15, 'center');
     G.txt(c, `Next: ${nb.stage} · ${nb.name}`, G.W / 2, 166, '#fff', 14, 'center');
-    G.button(c, 'March on', G.W / 2 - 70, 200, 140, 32, '#3d8b4a', () => { RN.s.stage++; RN.genMap(); RN.newShop(false); RN.s.afterShop = 'map'; RN.save(); G.go(G.ShopScene()); }, { size: 14 });
+    G.button(c, 'March on', G.W / 2 - 70, 200, 140, 32, '#3d8b4a', () => { RN.s.stage++; RN.s.bossCleared = false; RN.s.inBattle = null; RN.genMap(); RN.newShop(false); RN.s.afterShop = 'map'; RN.save(); G.go(G.ShopScene()); }, { size: 14 });
   } };
 };
 G.GameOverScene = (why) => { G.setMusic('town' + G.world()); return { draw(c, t) {

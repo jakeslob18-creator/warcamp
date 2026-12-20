@@ -104,6 +104,12 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Deaths by body type: humanoids fall back from the blow, animals slump onto their side, big units topple with a quake, flyers crash, golems crumble, spirits fade, skeletons collapse into bone piles.
 - Progressive damage: wounds/cracks appear at 70/45/20% HP, badly hurt units limp and drip, hits cause flinches, knockback and hit-stop on heavy blows.
 
+## Motion and ragdoll deaths (v0.9)
+- Living units: a motion layer (js/motion.js) sits on top of the sprite frames: walk frames advance by distance (no foot sliding), strides bob and lean, heavy units stomp, beasts rock, flyers bank and bob with wingbeats, turns squash through instead of flipping, idles breathe. Attacks wind up and strike in 14 styles chosen by weapon and body (slash, flurry, stab, thrust, smash, punch, bite, lunge, gulp, shoot, cannon, throw, cast, surge).
+- Deaths (js/ragdoll.js): the unit's own sprite is cut into bands joined by verlet sticks with joint limits (knees, hips, necks, spines, tails); four-legged bodies get their legs as separate limbs that buckle and splay. Muscle tone fades over a fraction of a second, so bodies buckle, topple, get thrown by heavy blows, tumble out of the sky and bounce before settling into a corpse decal. Upright units fall back, lurch forward or crumple at the knees; big beasts rear and crash; skeletons and constructs come apart at the joints. Big overkill still bursts into gibs; spirits and blobs keep their own deaths.
+- Press-and-hold (or click-and-hold) on any unit on the battlefield shows its details, in deploy and during the fight.
+- A battle in progress is remembered: leaving mid-fight and continuing restarts that fight, and a beaten boss resumes at the stage-clear screen.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
