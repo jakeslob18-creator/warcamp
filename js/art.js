@@ -355,6 +355,7 @@ G.Art = (() => {
     if (reg ? reg.opts.fly : DRAGONS[key]) set.fly = [gen({ wing: 1, walk: 0 }), gen({ wing: 2, walk: 0 }), gen({ wing: 1, atk: 1 }), gen({ wing: 2, atk: 1 })]; // [3]: striking / breathing with the wings down, so wings keep beating
     if (set.fly && reg && reg.opts.atkVars) { set.flyAtkV = {}; for (const v of reg.opts.atkVars) set.flyAtkV[v] = gen({ wing: 1, atk: 1, atkVar: v }); } // the same variants struck on the wing
     if (reg ? reg.opts.shoot : SPEC[key] && SPEC[key].weapon === 'bow') set.shoot = gen({ shoot: true });
+    if (set.shoot && set.fly && reg && reg.opts.shoot) set.flyShoot = [gen({ wing: 1, walk: 0, shoot: true }), gen({ wing: 2, walk: 0, shoot: true })]; // casting while flying (wings keep beating)
     // shield bearers that block: [raising, shield up] × the four walk frames (the legs keep stepping behind the shield)
     if (reg && reg.opts.block && (typeof reg.opts.block !== 'function' || reg.opts.block(tier))) set.block = [1, 2].map((lv) => [0, 1, 2, 3].map((w) => gen({ walk: w, block: lv })));
     set.h = set.walk[0].h;

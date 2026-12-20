@@ -72,7 +72,7 @@
   const ANGEL = {
     deva:     { h: 20, w: 64, ch: 54, skin: '#a9c8de', hair: '#eef0ff', robe: '#f3efe4', trim: '#4d8fd6', armor: '#c2cfdf', wing: '#f7f5ef', haloC: '#ffe680', weapon: 'mace', build: 1 },
     planetar: { h: 27, w: 88, ch: 74, skin: '#3f9a5a', hair: null, robe: '#efe9dc', trim: '#2f7a4a', armor: '#e6dcc2', wing: '#fbf9f2', haloC: '#fff0a0', weapon: 'greatsword', build: 1.22 },
-    solar:    { h: 31, w: 100, ch: 84, skin: '#dca24a', hair: '#fff2c0', robe: '#fff6dc', trim: '#e8a81a', armor: '#ffd978', wing: '#fffdf5', haloC: '#fff6c0', weapon: 'flamesword', build: 1.28, bow: true, wings2: true },
+    solar:    { h: 31, w: 100, ch: 84, skin: '#dca24a', hair: '#fff2c0', robe: '#fff6dc', trim: '#e8a81a', armor: '#ffd978', wing: '#fffdf5', haloC: '#fff6c0', weapon: 'flamesword', build: 1.28, wings2: true },
   };
   function angel(key, pose, tier) {
     const s = ANGEL[key], T = key === 'solar' ? 3 : tier, t2 = T >= 2, t3 = T >= 3;
@@ -97,10 +97,10 @@
     const nw = wing(P, wsx - 0.6 * u, wsy + 0.6 * u, mode, size, featherCols(s.wing, false), { n: 10, trim: t2 ? GOLD : null }); // near wing, still behind the body
     if (t3) wingTips.push(...nw.tips);
     if (s.bow) { g.strokeStyle = '#8a5a1a'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(cx - tW * 0.15, tTop + tH * 0.35, 2.4 * u, 7 * u, 0.55, -1.45, 1.45); g.stroke(); g.strokeStyle = GOLD; g.lineWidth = 0.6; g.stroke(); }
-    // --- back arm ---
-    const back = fly ? 0.55 : -sw * 0.55;
-    limb(P, cx - tW * 0.4, shY, cx - tW * 0.4 + Math.sin(back) * 4.8 * u, shY + Math.cos(back) * 4.8 * u, 1.8 * u * b, skinD);
-    if (plated) P.e(cx - tW * 0.4 + Math.sin(back) * 3.1 * u, shY + Math.cos(back) * 3.1 * u, 1.05 * u * b, 1.1 * u, armorD);
+    // --- back arm (the Solar's casting pose thrusts it forward instead, drawn in front of the chest below) ---
+    const cast = !!pose.shoot && key === 'solar', back = fly ? 0.55 : -sw * 0.55;
+    if (!cast) limb(P, cx - tW * 0.4, shY, cx - tW * 0.4 + Math.sin(back) * 4.8 * u, shY + Math.cos(back) * 4.8 * u, 1.8 * u * b, skinD);
+    if (plated && !cast) P.e(cx - tW * 0.4 + Math.sin(back) * 3.1 * u, shY + Math.cos(back) * 3.1 * u, 1.05 * u * b, 1.1 * u, armorD);
     // --- legs: stride on the ground, trailing together and pointed in flight ---
     const leg = (ox, lean, near) => {
       const col = near ? s.skin : skinD, kx = cx + ox + lean * 0.45, ky = hipY + legL * 0.52, fx2 = cx + ox + lean, fyy = fy - bob * 0.2 - (fly ? 0.8 * u : 0);
@@ -148,9 +148,18 @@
     if (plated) { P.e(cx + tW * 0.28, shY - 0.3 * u, 1.8 * u * b, 1.3 * u, full ? GOLD : s.armor); P.e(cx + tW * 0.2, shY - 0.75 * u, 1 * u, 0.5 * u, full ? '#fff2b0' : armorL); P.l(cx + tW * 0.28 - 1.8 * u * b, shY + 0.4 * u, cx + tW * 0.28 + 1.8 * u * b, shY + 0.4 * u, 0.5, full ? GOLD_D : armorD); }
     if (t3 && key === 'deva') { const kx = cx - tW * 0.05, ky = tTop + tH * 0.62; ball(P, kx, ky, 2.4 * u, 3 * u, '#e6edf8', 0.3); P.l(kx, ky - 2.6 * u, kx, ky + 2.6 * u, 0.7, GOLD); P.l(kx - 2 * u, ky - 0.4 * u, kx + 2 * u, ky - 0.4 * u, 0.7, GOLD); }
     if (t3 && key === 'planetar') P.p([[cx - tW * 0.18, hipY - 0.4 * u], [cx + tW * 0.32, hipY - 0.4 * u], [cx + tW * 0.24, hipY + 3.9 * u], [cx + tW * 0.07, hipY + 4.5 * u], [cx - tW * 0.1, hipY + 3.9 * u]], s.trim);
-    // --- weapon arm ---
-    const a = pose.atk === 1 ? -2.45 : pose.atk === 2 ? 0.55 : fly ? -1.15 + (pose.wing === 1 ? -0.12 : 0.1) : -0.95 + sw * 0.2;
-    const armL = 5 * u, fsx = cx + tW * 0.32, hX = fsx + Math.cos(a + 1.25) * armL, hY = shY + Math.sin(a + 1.25) * armL;
+    // --- casting arm: the open hand thrust out ahead of the chest, palm blazing with holy light ---
+    let castPt = null;
+    if (cast) {
+      const csx = cx + tW * 0.02, csy = shY + 0.3 * u, chx = cx + tW * 0.62 + 4.4 * u, chy = shY - 0.5 * u, ex = (csx + chx) / 2, ey = (csy + chy) / 2 + 0.7 * u;
+      limb(P, csx, csy, ex, ey, 1.85 * u * b, s.skin); limb(P, ex, ey, chx, chy, 1.6 * u * b, s.skin);
+      if (plated) { P.e(ex + 1.3 * u, ey - 0.1 * u, 1.15 * u * b, 1 * u, full ? GOLD : s.armor); P.px(ex + 1 * u, ey - 0.5 * u, '#ffffff'); }
+      ball(P, chx, chy, 1.05 * u, 1.15 * u, s.skin, 0.2); P.r(chx + 0.6 * u, chy - 1.3 * u, 0.7 * u, 1 * u, s.skin); P.r(chx + 0.9 * u, chy - 0.2 * u, 0.8 * u, 0.6 * u, skinD); // fingers spread
+      castPt = [chx + 1.3 * u, chy - 0.3 * u];
+    }
+    // --- weapon arm (while casting, the blade is held low and trails out behind) ---
+    const a = cast ? 2.95 : pose.atk === 1 ? -2.45 : pose.atk === 2 ? 0.55 : fly ? -1.15 + (pose.wing === 1 ? -0.12 : 0.1) : -0.95 + sw * 0.2;
+    const ad = cast ? 2.0 : a + 1.25, armL = 5 * u, fsx = cx + tW * 0.32, hX = fsx + Math.cos(ad) * armL, hY = shY + Math.sin(ad) * armL;
     limb(P, fsx, shY, hX, hY, 1.9 * u * b, s.skin);
     if (plated) { const bx2 = fsx + (hX - fsx) * 0.6, by2 = shY + (hY - shY) * 0.6; P.e(bx2, by2, 1.15 * u * b, 1.05 * u, full ? GOLD : s.armor); P.px(bx2 - 0.4 * u, by2 - 0.4 * u, '#ffffff'); }
     ball(P, hX, hY, 1 * u, 1 * u, s.skin, 0.2);
@@ -181,6 +190,7 @@
     for (const [x, y, r, col] of glowPts) glow(c, x, y, r, col, 0.35);
     for (const [x, y] of wingTips.slice(0, 4)) glow(c, x, y, 2.2 * u, '#fff6c0', 0.28); // radiant primaries
     if (t3 || key === 'solar') glow(c, cx, tTop + tH * 0.5, 10 * u, s.haloC, 0.1);
+    if (castPt) { glow(c, castPt[0], castPt[1], 6 * u, '#fff2a0', 0.55); glow(c, castPt[0], castPt[1], 2.8 * u, '#ffffff', 0.85); px(c, castPt[0], castPt[1], '#ffffff', 2, 2); }
     return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.2)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K } };
   }
 
@@ -389,7 +399,7 @@
 
   A.register('cel_deva', (p, t) => angel('deva', p, t), { fly: true });
   A.register('cel_planetar', (p, t) => angel('planetar', p, t), { fly: true });
-  A.register('cel_solar', (p, t) => angel('solar', p, t), { fly: true });
+  A.register('cel_solar', (p, t) => angel('solar', p, t), { fly: true, shoot: true });
   A.register('cel_phoenix', phoenix, { fly: true });
   A.register('cel_beholder', beholder);
   A.register('cel_mindflayer', mindflayer);
@@ -419,8 +429,10 @@
       range: 18, speed: 28, aspd: 1.3, cost: 6, sprite: 'cel_planetar', weapon: 'sword', fly: true, hover: true, poise: 70, rad: 10, passive: 'angel',
       ability: { id: 'radiant_smite', mana: 60, name: 'Radiant Smite', desc: 'Calls a pillar of holy light onto its target, blasting enemies around it and healing nearby allies.', up: ['T2: The smite also stuns for 1s.', 'T3: Smites three targets at once and heals much more.'] } },
     solar: { name: 'Solar', race: 'Angels', cls: 'marksman', rarity: 'mythic', count: 1, hp: 1150, atk: 80, armor: 45,
-      range: 140, speed: 30, aspd: 1.2, cost: 9, sprite: 'cel_solar', ranged: true, proj: 'arrow', projColor: '#ffe680', fly: true, hover: true, poise: 110, rad: 11, passive: 'angel',
-      ability: { id: 'solar_wrath', mana: 55, name: 'Solar Wrath', desc: 'Up close it cleaves with its flaming greatsword; at range it looses a Slaying Arrow that executes enemies below 30% health.', up: ['Mythic: always fights at full strength.', 'Mythic: cannot evolve.'] } },
+      range: 140, speed: 30, aspd: 1.2, cost: 9, sprite: 'cel_solar', ranged: true, proj: 'radiant', projColor: '#fff2a0', fly: true, hover: true, poise: 110, rad: 11, passive: 'angel',
+      // hybrid: holy blasts from its open hand while enemies are far; once one gets close it draws the flaming greatsword
+      hybrid: { range: 24, on: 34, off: 64, shot: 0.8, melee: 1.25 },
+      ability: { id: 'solar_wrath', mana: 55, name: 'Solar Wrath', desc: 'Hurls holy blasts from its hand at range and cleaves with its flaming greatsword up close. Its wrath: a Sunblade cleave that burns everything around it, or at range a Slaying Ray that executes enemies below 30% health.', up: ['Mythic: always fights at full strength.', 'Mythic: cannot evolve.'] } },
     phoenix: { name: 'Phoenix', race: 'Humans', cls: 'mage', rarity: 'legendary', count: 1, hp: 280, atk: 30, armor: 20,
       range: 95, speed: 36, aspd: 1.2, cost: 6, sprite: 'cel_phoenix', ranged: true, kite: true, proj: 'firebolt', fly: true, hover: true, poise: 60, rad: 12,
       dmgType: 'fire', resist: { fire: 1 }, revive: [0.75, 0.25], passive: 'phoenix',
@@ -566,13 +578,14 @@
   ABI.solar_wrath = (api, u, t, tier) => {
     const near = api.enemies(u).filter((v) => api.dist(u, v) < 46 + v.rad);
     if (near.length) { // flaming greatsword cleave
-      api.FX.ring(u.x, u.y, 50, '#ff9a2a'); for (let i = 0; i < 18; i++) api.FX.fireBit(u.x + (Math.random() - 0.5) * 80, u.y + (Math.random() - 0.5) * 40, 6, 2);
+      u.swingKind = 'melee'; api.FX.ring(u.x, u.y, 50, '#ff9a2a'); for (let i = 0; i < 18; i++) api.FX.fireBit(u.x + (Math.random() - 0.5) * 80, u.y + (Math.random() - 0.5) * 40, 6, 2);
       for (const v of api.enemies(u)) if (api.dist(u, v) < 50 + v.rad) { api.damage(u, v, C.ap(u) * 2.2, { type: 'fire', knock: 40 }); if (v.alive) { v.burn = Math.max(v.burn || 0, 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.15, u); } }
       api.T.ignite(u.x, u.y, 30, 0.6); api.S.play('whoosh'); api.text(u.x, u.y - 34, 'Sunblade', '#ffcf6a', 1);
       return;
     }
-    const v = api.enemies(u).filter((e) => !(e.invis > 0)).sort((a, b) => b.maxhp - a.maxhp)[0]; if (!v) return; // Slaying Arrow at the greatest threat
-    C.beam(api, u.x + u.face * 8, u.y, C.eyeZ(u), v.x, v.y, v.spr.h * 0.5, '#ffe680', 2); api.S.play('bow');
+    const v = api.enemies(u).filter((e) => !(e.invis > 0)).sort((a, b) => b.maxhp - a.maxhp)[0]; if (!v) return; // Slaying Ray from the open hand at the greatest threat
+    u.swingKind = 'shot'; u.swing = Math.max(u.swing || 0, 0.3);
+    C.beam(api, u.x + u.face * 12, u.y, C.eyeZ(u) * 0.8, v.x, v.y, v.spr.h * 0.5, '#fff6c0', 3); api.FX.ring(v.x, v.y, 14, '#fff2a0'); api.S.play('zap');
     api.damage(u, v, C.ap(u) * 3.5, { pierce: true, crit: 1 });
     if (v.alive && v.hp < v.maxhp * 0.3) { api.damage(u, v, v.hp * 20 + 9999, { pierce: true, explode: true }); api.text(v.x, v.y - 22, 'SLAIN', '#ffe680', 1.3); }
   };

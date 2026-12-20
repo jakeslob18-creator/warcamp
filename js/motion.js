@@ -195,7 +195,7 @@
     if (u.stun > 0 && !(st.frozen > 0)) { O.rot += 0.06 * Math.sin(bt * 9 + m.ph); O.dx += Math.sin(bt * 9 + m.ph) * 0.8; }
     if (u.channel) O.rot += 0.04 * P.rk + 0.015 * Math.sin(bt * 40);
     // attack: wind-up while the blow is coming, snap to the strike, ease back
-    const S = (u.atkVar && u.swing > 0 && VST[u.atkVar]) || P.st, tk = P.tk, rk = P.rk;
+    const S = (u.atkVar && u.swing > 0 && VST[u.atkVar]) || (u.def.hybrid && u.swingKind ? ST[u.swingKind === 'shot' ? 'cast' : 'slash'] : P.st), tk = P.tk, rk = P.rk; // a hybrid moves like whichever attack it just made
     let w = 0, sk = 0;
     if (u.swing > 0 && m.sw0 > 0) {
       const p = clamp(1 - u.swing / m.sw0, 0, 1);

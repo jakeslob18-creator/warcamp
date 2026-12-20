@@ -75,7 +75,7 @@ G.unitInfo = (c, card, w, o = {}) => {
         if (ic) { const ih = ic === swd ? S(16) : S(12), iw = ic === swd ? ih * ic.width / ic.height : S(12); c.drawImage(ic, Math.round(cx - S(11) - iw / 2), Math.round(yy + 2 + S(10) - ih / 2), Math.round(iw), Math.round(ih)); }
         G.txt(c, String(v), cx + (ic ? S(3) : 0), yy + 2 + S(10), col, S(13), 'center', true);
         G.txt(c, lab, cx, yy + 2 + S(22), '#8a8098', S(7.5), 'center', false); if (i) { c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(x + cw2 * i, yy + 6, 1, S(19)); } }); });
-    const tags = [def.ranged ? 'Ranged' : 'Melee', def.fly && 'Flies', def.rogue && 'Stealth', def.heavy && 'Heavy', (def.dmgType || def.element) && (def.dmgType || def.element)[0].toUpperCase() + (def.dmgType || def.element).slice(1), def.lifesteal && 'Lifesteal', def.regen && 'Regenerates', def.revive && 'Revives', def.transform && 'Shapeshifts', def.infect && 'Infects', def.druid && 'Druid'].filter(Boolean);
+    const tags = [def.hybrid ? 'Melee + Ranged' : def.ranged ? 'Ranged' : 'Melee', def.fly && 'Flies', def.rogue && 'Stealth', def.heavy && 'Heavy', (def.dmgType || def.element) && (def.dmgType || def.element)[0].toUpperCase() + (def.dmgType || def.element).slice(1), def.lifesteal && 'Lifesteal', def.regen && 'Regenerates', def.revive && 'Revives', def.transform && 'Shapeshifts', def.infect && 'Infects', def.druid && 'Druid'].filter(Boolean);
     add(S(16), (x, yy) => G.txt(c, tags.join('  ·  '), x + 2, yy + S(8), '#a8b8d8', S(9.5), 'left', false));
     if (G.shieldBlocks && G.shieldBlocks(def, tier)) { const sl = wrapLines(c, `Shield: blocks ${Math.round(G.SHIELD_BLOCK * 100)}% of ranged damage while not attacking.`, w - 4, S(9.5));
       add(sl.length * S(12) + S(4), (x, yy) => sl.forEach((l, i) => G.txt(c, l, x + 2, yy + S(7) + i * S(12), '#c8d4ec', S(9.5), 'left', false))); }
@@ -142,7 +142,7 @@ function tipOps(c, info, w) {
   if (spell) { W(def.desc, '#e8dcc0'); W('Cast once per battle: tap it, then tap the field.', '#9a90a8', 9); return { ops, h: y }; }
   const st = G.tierStats(def, card.tier || 1);
   T(`ATK ${Math.round(st.atk)} · ARMOR ${st.armor}% · HP ${st.hp} · ×${st.count}`, '#ffe0b0', 10);
-  T(`Team size ${def.cost} · ${def.ranged ? 'Ranged' : 'Melee'}${def.fly ? ' · Flies' : ''}${def.rogue ? ' · Stealth' : ''}${def.heavy ? ' · Heavy' : ''}`, '#b8d0ff', 9);
+  T(`Team size ${def.cost} · ${def.hybrid ? 'Melee + Ranged' : def.ranged ? 'Ranged' : 'Melee'}${def.fly ? ' · Flies' : ''}${def.rogue ? ' · Stealth' : ''}${def.heavy ? ' · Heavy' : ''}`, '#b8d0ff', 9);
   if (def.ability) { T(def.ability.name + ((card.tier || 1) > 1 ? ' ' + 'I'.repeat(card.tier) : ''), '#9ad0ff', 11); W(def.ability.desc, '#e8dcc0');
     if (def.ability.up) for (let k = 0; k < (card.tier || 1) - 1; k++) W(def.ability.up[k], '#9ad0ff', 9); }
   const ev = card.enemy ? null : G.evolveTarget(card);
@@ -364,7 +364,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'Working title · prototype v0.9.9', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'Working title · prototype v0.9.10', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

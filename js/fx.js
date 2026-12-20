@@ -294,9 +294,10 @@ G.BLOCK_T = 0.42; // a block: ~0.07 s raising, shield up, ~0.1 s lowering
 G.unitFrame = (u, time) => {
   const S = u.spr, fl = u.alt > 6 || u.z > 6, V = u.atkVar;
   if (S.fly && (fl || u.channel)) { const wp = (G.wingPhase(u, time) | 0) % 2;
+    if (u.swing > 0 && S.flyShoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged)) return S.flyShoot[wp]; // casting on the wing
     if (S.fly[2] && u.swing > 0) return (V && S.flyAtkV && S.flyAtkV[V]) || (wp && S.fly[3] ? S.fly[3] : S.fly[2]); // strikes and breath keep the wings beating
     return S.fly[wp]; }
-  if (u.swing > 0) return S.shoot && u.def.ranged ? S.shoot : ((V && S.atkV && S.atkV[V]) || S.atk)[u.swing > 0.13 ? 0 : 1]; // alternate attacks (claw, tail, sweep...) picked per swing
+  if (u.swing > 0) return S.shoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged) ? S.shoot : ((V && S.atkV && S.atkV[V]) || S.atk)[u.swing > 0.13 ? 0 : 1]; // alternate attacks (claw, tail, sweep...) picked per swing
   if (u.blockT > 0 && S.block) { const up = G.BLOCK_T - u.blockT > 0.07 && u.blockT > 0.1; return S.block[up ? 1 : 0][u.moving ? (u.anim | 0) % 4 : 0]; } // shield coming up / up / going down
   return (u.unarmed ? S.unarmed : S.walk)[(u.walkVis != null ? u.walkVis : u.moving) ? (u.anim | 0) % 4 : 0]; // walkVis: brief pauses hold the stride
 };

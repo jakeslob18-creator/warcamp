@@ -146,6 +146,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Melee units chasing a retreating archer no longer stop-start every few frames (range hysteresis while the target retreats, and a brief pause keeps the stride), so they don't jitter.
 - Balance: druid beast forms are a little weaker than the real animal, and turning heals 35% of the form's health (was 50%; the Shapeshifter bonus adds +10% / +20% for druids). Ranged legendaries carry less health than the melee ones: Necromancer 340 → 250, Solar 1150 → 900.
 
+## The Solar fights both ways (v0.9.10)
+- The Solar is a hybrid: while enemies are far it hovers and hurls holy blasts from its open hand (the flaming greatsword trails behind it as it casts); once an enemy gets within reach it draws the greatsword and fights in melee, then goes back to blasting when the fight thins out (with a margin, so it doesn't flicker between the two). Blasts hit for 80% of its attack, sword strikes for 125%.
+- Solar Wrath: up close a burning Sunblade cleave; at range a Slaying Ray from the hand (it no longer carries a bow). Unit details list it as "Melee + Ranged".
+- Battle code: a hybrid's current mode decides every ranged-only rule (kiting, shot frames, blocking, being treated as a ranged threat), and casting has its own frames on the ground and on the wing.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -228,7 +228,7 @@ G.Battle = function (cfg) {
     if (t.swallowed) { const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
     const infects = !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
     if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
-    else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && src.def.ranged) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
+    else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
     if (src && src.alive && src.manaMax) src.mana = Math.min(src.manaMax, src.mana + 8);
     for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { v.buffs.push({ k: 'aspd', v: 1.5, t: 3 }); if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }
     // plague: victims of infected units rise as weakened zombies on the infector's team
@@ -466,13 +466,23 @@ G.Battle = function (cfg) {
   }
 
   // ---------- AI ----------
+  // hybrid fighters (the Solar) shoot while enemies are far and draw the blade once one gets close; rngd() is "fights
+  // from range right now", so every ranged-only rule (kiting, shot frames, no blocking...) follows the current mode
+  const rngd = (u) => !!u.def.ranged && !u.meleeMode;
+  function hybridMode(u) {
+    const h = u.def.hybrid; if (u.rangeR == null) u.rangeR = u.range;
+    let nd = 1e9, nv = null;
+    for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed) { const dd = dist(u, v) - u.rad - v.rad; if (dd < nd) { nd = dd; nv = v; } }
+    if (!u.meleeMode && nv && nd < (h.on || 34)) { u.meleeMode = true; u.range = h.range * G.SCALE; u.tgt = nv; u.retarget = 0.6; u._flee = false; }
+    else if (u.meleeMode && (!nv || nd > (h.off || 64))) { u.meleeMode = false; u.range = u.rangeR; u.retarget = 0; }
+  }
   function pickTarget(u) {
     const es = enemiesOf(u).filter((v) => v.invis <= 0);
     if (!es.length) return null;
     if (u.def.rogue && u.invis > 0) { // assassinate the backline
       return es.sort((a, b) => ((b.def.ranged ? 200 : 0) + (u.team ? -b.x : b.x)) - ((a.def.ranged ? 200 : 0) + (u.team ? -a.x : a.x)))[0];
     }
-    const melee = !u.def.ranged && u.alt < 6;
+    const melee = !rngd(u) && u.alt < 6;
     let best = null, bd = 1e9;
     for (const v of es) { let d = dist(u, v); if (melee && flying(v)) d = d * 1.8 + 60; if (d < bd) { bd = d; best = v; } }
     return best;
@@ -503,7 +513,7 @@ G.Battle = function (cfg) {
     if (u._corner > 0) u._corner -= dt;
     let th = null, td = 1e9;
     if (!flying(u)) for (const v of B.units) {
-      if (!v.alive || v.gone || v.team === u.team || v.def.ranged || v.invis > 0 || flying(v) || v.stun > 0 || v.swallowed) continue;
+      if (!v.alive || v.gone || v.team === u.team || rngd(v) || v.invis > 0 || flying(v) || v.stun > 0 || v.swallowed) continue;
       const dd = dist(u, v); if (dd < td) { td = dd; th = v; }
     }
     const danger = th ? th.range + th.rad + u.rad + 24 : 0;
@@ -540,7 +550,7 @@ G.Battle = function (cfg) {
   function flyWant(u) {
     const t = u.tgt && u.tgt.alive ? u.tgt : null;
     let threat = false;
-    for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !v.def.ranged && v.alt < 6 && v.z < 4 && !(v.stun > 0) && dist(u, v) < v.range + v.rad + u.rad + 22) { threat = true; break; }
+    for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !rngd(v) && v.alt < 6 && v.z < 4 && !(v.stun > 0) && dist(u, v) < v.range + v.rad + u.rad + 22) { threat = true; break; }
     if (t && !flying(t)) {
       const reach = u.range + u.rad + t.rad, d = dist(u, t);
       if (d <= reach + 8 && (u.atkT <= 0.28 || u.pend)) return [1, 8]; // dive for the strike
@@ -553,7 +563,7 @@ G.Battle = function (cfg) {
   // raised high and SPIKED into the dirt, blowing it apart; otherwise it is flung away and lands stunned.
   const GRABBERS = new Set(['ogre', 'hill_giant', 'frost_giant', 'fire_giant', 'storm_giant', 'forest_troll', 'cyclops', 'yeti', 'minotaur', 'skeleton_minotaur', 'balor', 'ent', 'colossus',
     'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king']);
-  const canGrab = (u, v) => !u.def.ranged && !u.grab && !(u.grabCD > 0) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct'))
+  const canGrab = (u, v) => !rngd(u) && !u.grab && !(u.grabCD > 0) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct'))
     && v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss) && v.alt < 8 && v.z < 4
     && G.matOf(v.def) !== 'spirit' && (v.rad <= u.rad * 0.6 || v.spr.h <= u.spr.h * 0.65);
   function grabSpikes(u, v, amt, crit) { // will the slam kill it with a big overkill?
@@ -664,7 +674,7 @@ G.Battle = function (cfg) {
     // altitude
     if (u.grounded > 0) u.grounded -= dt;
     let want = u.grounded > 0 ? 0 : u.channel && u.channel.id === 'breath' ? (u.big ? 46 : 30) : u.hover ? 24 : 0, arate = 2.5;
-    if (u.def.fly && !u.def.ranged && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } }
+    if (u.def.fly && !rngd(u) && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } }
     u.alt += (want - u.alt) * Math.min(1, dt * arate * (u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1)); // climbing rides the wingbeats too
     if (u.channel) { channelTick(u, dt); return; }
     if (u.grab) { grabTick(u, dt); finishStep(u, ox, oy, dt); return; }
@@ -681,18 +691,19 @@ G.Battle = function (cfg) {
       else { moveTo(u, it.x, it.y, 1.15, dt); if (Math.hypot(it.x - u.x, it.y - u.y) < 4) { B.items.splice(B.items.indexOf(it), 1); u.unarmed = false; u.item = null; S.play('pickup'); } finishStep(u, ox, oy, dt); return; }
     }
     u.retarget -= dt;
+    if (u.def.hybrid) hybridMode(u);
     if (!u.tgt || !u.tgt.alive || u.retarget <= 0 || (u.tgt.invis > 0 && u.tgt.team !== u.team)) { u.tgt = pickTarget(u); u.retarget = 0.5; }
     const t = u.tgt;
     if (!t) { finishStep(u, ox, oy, dt); return; }
     if (u.manaMax && u.mana >= u.manaMax && !u.pend) { cast(u); finishStep(u, ox, oy, dt); return; }
     const d = dist(u, t), reach = u.range + u.rad + t.rad;
-    u.fighting = !u.def.ranged && d <= reach * 1.08; // trading blows in melee: the shield arm is busy, no blocking
+    u.fighting = !rngd(u) && d <= reach * 1.08; // trading blows in melee: the shield arm is busy, no blocking
     const aspd = u.aspd / (buff(u, 'aspd') * u.aspdMul * (u.status.frost ? 0.6 : 1));
     // burrowers travel underground to far targets
     if (u.def.burrow && (u.burrowCd -= dt) <= 0 && d > 70 && !flying(t) && !u.pend) { burrow(u, t.x, t.y); finishStep(u, ox, oy, dt); return; }
-    u.atkT -= dt * (u.def.ranged && u._flee ? 0.75 : 1); // shooting while backpedalling is a bit slower too
+    u.atkT -= dt * (rngd(u) && u._flee ? 0.75 : 1); // shooting while backpedalling is a bit slower too
     // melee vs flyer → throw weapon / boulder
-    if (!u.def.ranged && u.alt < 6 && flying(t)) {
+    if (!rngd(u) && u.alt < 6 && flying(t)) {
       if (d < 120 && u.atkT <= 0) {
         u.atkT = aspd * 1.6; u.swing = 0.3; u.face = Math.sign(t.x - u.x) || u.face;
         if (u.heavy) shoot(u, t, { kind: 'boulder', dmg: u.atk * 0.9, chance: 0.55, poise: u.atk * 1.6, speed: 160, arc: 16 });
@@ -701,24 +712,26 @@ G.Battle = function (cfg) {
       } else if (d > 90) moveTo(u, t.x, t.y, 1, dt);
       finishStep(u, ox, oy, dt); return;
     }
-    if (u.def.ranged && !(u.def.rogue && u.invis > 0)) rangedMove(u, t, d, reach, dt);
+    if (rngd(u) && !(u.def.rogue && u.invis > 0)) rangedMove(u, t, d, reach, dt);
     else if (chasing(u, t, d, reach)) {
       if (u.def.rogue && u.invis > 0 && d > 46) { // flank: curve wide around the fight
         const side = u.y < 146 ? -1 : 1, behind = u.team ? -1 : 1;
         moveTo(u, t.x + behind * 14, t.y + side * Math.min(60, d * 0.45), 1.1, dt);
       } else moveTo(u, t.x, t.y, 1, dt);
     } else if (u.def.fly && flying(u) && !u.pend && u.atkT > 0.35) strafe(u, t, reach * 0.85, 0.65, dt); // between strikes, weave; hold steady for the dive
-    if (d <= reach && u.atkT <= 0 && !(u.def.fly && !u.def.ranged && !flying(t) && u.alt > 8)) {
+    if (d <= reach && u.atkT <= 0 && !(u.def.fly && !rngd(u) && !flying(t) && u.alt > 8)) {
       u.atkT = aspd; u.swing = 0.25; u.face = Math.sign(t.x - u.x) || u.face; u.blockT = 0; // attacking drops the guard
       if (u.manaMax) u.mana = Math.min(u.manaMax, u.mana + 10);
       const critRoll = u.critC && R() < u.critC ? 1.8 : null;
-      if (u.def.ranged) {
-        shoot(u, t, { kind: u.def.proj || 'arrow', dmg: u.atk * u.shotMul, speed: u.def.proj === 'rock' ? 170 : 230, crit: critRoll || (u.shotMul > 1 ? 1 : null), type: u.def.dmgType, basic: true, color: u.def.projColor,
+      const hy = u.def.hybrid;
+      if (rngd(u)) {
+        u.swingKind = 'shot';
+        shoot(u, t, { kind: u.def.proj || 'arrow', dmg: u.atk * u.shotMul * (hy ? hy.shot || 1 : 1), speed: u.def.proj === 'rock' ? 170 : 230, crit: critRoll || (u.shotMul > 1 ? 1 : null), type: u.def.dmgType, basic: true, color: u.def.projColor,
           knock: u.shotKnock || (u.shotMul > 1 ? 50 : 0), stun: u.shotStun || 0, pierceLine: !!u.shotPierce });
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {
-        const back = u.def.rogue && u.invis > 0;
-        u.pend = { t: 0.1, tgt: t, dmg: u.atk * u.shotMul, back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0 };
+        const back = u.def.rogue && u.invis > 0; u.swingKind = 'melee';
+        u.pend = { t: 0.1, tgt: t, dmg: u.atk * u.shotMul * (hy ? hy.melee || 1 : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0 };
         if (back) { u.invis = 0; u.backBonus = 0; } u.shotMul = 1; S.play(u.heavy ? 'swish' : 'slash');
       }
     }
