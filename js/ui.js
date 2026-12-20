@@ -108,8 +108,9 @@ function updateTip(dt) {
   if (G.popup || G.fade) G.tip.sticky = null;
   if (G.tip.sticky) target = G.tip.sticky;
   else if (!G.popup && !G.fade) {
-    if (I.ptype === 'mouse' || !I.ptype) { if (!I.down && !I.drag) { const h = G.findHit(); if (h && h.info) target = h.info; } }
-    else if (I.down && !I.moved && I.pressHit && I.pressHit.info && performance.now() - I.downAt > 380) {
+    const mouse = I.ptype === 'mouse' || !I.ptype;
+    if (mouse && !I.down && !I.drag) { const h = G.findHit(); if (h && h.info) target = h.info; }
+    else if (I.down && !I.moved && I.pressHit && I.pressHit.info && performance.now() - I.downAt > 380) { // press-and-hold (finger or mouse) pins the details
       target = I.pressHit.info;
       if (!I.holdShown) { I.holdShown = true; G.tip.sticky = target; G.Sfx.play('cardSelect'); if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } }
     }
@@ -354,7 +355,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'Working title · prototype v0.8.9', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'Working title · prototype v0.8.10', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

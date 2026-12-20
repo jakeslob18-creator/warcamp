@@ -82,6 +82,20 @@ G.BattleScene = (kind, col = 0) => {
     };
     ghost = { card, x: G.input.x, y: G.input.y };
   }
+  // a press that only becomes a drag once the pointer moves; holding still shows details instead
+  function pending(start) { G.input.drag = { move: (x, y) => { if (!G.input.moved) return; start(); const d = G.input.drag; if (d && d.move) d.move(x, y); }, drop: () => {}, cancel: () => {} }; }
+  // every unit on the field gets its own pressable box sized to its sprite (press-and-hold or hover shows its details)
+  function fieldHits() {
+    const z = cam.z, list = B.units.filter((u) => u.alive && u.spr).sort((a, b) => a.y - b.y); // front-most units registered last, so they win
+    for (const u of list) {
+      const own = u.team === 0, p = own ? placed.find((q) => q.card === u.card) : null;
+      let info = u.card; if (!own) { if (!enemyInfo.has(u.card.uid)) enemyInfo.set(u.card.uid, Object.assign({ kind: 'unit', enemy: true }, u.card)); info = enemyInfo.get(u.card.uid); }
+      const hgt = u.spr.h + 6, w = Math.max(16, Math.min(hgt * 0.95, u.rad * 2.4 + 10)), top = u.y - (u.alt || 0) - (u.z || 0) - hgt;
+      const [sx, sy] = toScreen(u.x - w / 2, top), sh = Math.min(FH - sy, (hgt + 6) * z); if (sh <= 0) continue;
+      const down = phase === 'deploy' && p ? () => pending(() => { placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) : startPan;
+      G.hit(sx, sy, w * z, sh, { info, down });
+    }
+  }
   function startPan() {
     let lx = G.input.x, ly = G.input.y;
     G.input.drag = {
@@ -120,12 +134,16 @@ G.BattleScene = (kind, col = 0) => {
         if (res.won && res.shown >= res.lines.length && !res.totalPlayed && res.t > res.lines.length * 0.35 + 0.25) { res.totalPlayed = true; G.Sfx.play('cashTotal'); res.coins = Array.from({ length: 26 }, (_, k) => ({ x: G.W / 2 + 120, y: 62 + 52 + res.lines.length * 19, vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 160, r: Math.random() * 6 })); }
         if (res.coins) for (const q of res.coins) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt; q.r += dt * 10; } }
     },
+    dbg: () => ({ placed, B, phase, cam, toScreen, start: () => { phase = 'fight'; B.start(); } }), // read-only peek for the test scripts
     wheel(dy, x, y) { if (y < FH && !res) zoomAt(Math.exp(-dy * 0.0018), x, y); },
     pinch(r, mx, my, dx, dy) { if (res) return; zoomAt(r, mx, Math.min(my, FH)); cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); },
     draw(c, t) {
       if (G.W > FW && cam.z < G.W / FW) clampCam();
       // pan catcher first, so everything else drawn later sits on top of it
       if (!res) G.hit(0, 20, G.W, FH - 20, { down: startPan });
+      if (!res && phase === 'deploy') for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; // grab area around each placed squad, under the per-unit boxes
+        G.hit(sx - 18 * z, sy - 24 * z, 36 * z, 34 * z, { info: p.card, down: () => pending(() => { placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) }); }
+      if (!res && !spellSel) fieldHits();
       c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
       c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
       G.drawBattle(c, B, t);
@@ -163,19 +181,13 @@ G.BattleScene = (kind, col = 0) => {
   }
   function drawDeploy(c, t) {
     { const [zs] = toScreen(ZX, 0), [es] = toScreen(ZX + 40, 0); if (zs > 70) G.txt(c, 'YOUR SIDE', zs - 50, 30, '#9ac0ff', 10); if (es < G.W - 120) G.txt(c, 'ENEMY', G.W - 90, 30, '#ff9a9a', 10, 'right'); }
-    // tap enemies for info, drag your placed groups to move them (hit areas follow the camera)
-    const seen = new Set();
-    for (const u of B.units) if (u.team === 1 && !seen.has(u.card.uid)) { seen.add(u.card.uid); const [sx, sy] = toScreen(u.x, u.y), h = (u.spr.h + 8) * cam.z;
-      if (!enemyInfo.has(u.card.uid)) enemyInfo.set(u.card.uid, Object.assign({ kind: 'unit', enemy: true }, u.card));
-      G.hit(sx - 12 * cam.z, sy - h, 24 * cam.z, h + 4, { info: enemyInfo.get(u.card.uid) }); }
-    for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z;
-      G.hit(sx - 18 * z, sy - 24 * z, 36 * z, 34 * z, { down: () => { placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); } }); }
+
     bar(c);
     // hand (compresses when full)
     const hand = inHand(), cw = 50, ch = 70, room = G.W - 190, step = Math.min(cw + 3, hand.length > 1 ? (room - cw) / (hand.length - 1) : cw);
     let hov = -1; hand.forEach((cd, i) => { if (G.over(8 + i * step, FH + 8, i === hand.length - 1 ? cw : step, ch)) hov = i; });
     const mouse = G.input.ptype === 'mouse' || !G.input.ptype;
-    hand.forEach((cd, i) => { G.hit(8 + i * step, FH + 6, i === hand.length - 1 ? cw : step, ch + 6, { info: cd, down: () => { G.Sfx.play('cardSelect'); startDrag(cd, null); } }); });
+    hand.forEach((cd, i) => { G.hit(8 + i * step, FH + 6, i === hand.length - 1 ? cw : step, ch + 6, { info: cd, down: () => pending(() => { G.Sfx.play('cardSelect'); startDrag(cd, null); }) }); });
     hand.map((cd, i) => i).sort((a, b) => (a === hov) - (b === hov)).forEach((i) => { const cd = hand[i], afford = cost() + G.UNITS[cd.id].cost <= RN.teamMax();
       G.drawCardFx(c, cd, 8 + i * step, FH + 10, cw, ch, { time: t, dim: !afford, hover: i === hov && mouse && !G.input.drag, liftPx: 9 }); });
     if (!hand.length && !placed.length) G.txt(c, 'No units! Visit a shop.', 12, FH + 40, '#ff9a9a', 12);
@@ -188,7 +200,7 @@ G.BattleScene = (kind, col = 0) => {
     G.txt(c, `Unused slots pay +$${Math.max(0, tm - cu)}`, mx, FH + 36, '#7dff8a', 10);
     G.button(c, 'Auto', mx, FH + 46, 58, 24, '#5a4a6a', autoDeploy, { disabled: !inHand().length, size: 12 });
     G.button(c, 'FIGHT!', mx + 66, FH + 44, 98, 26, '#c0402a', () => { phase = 'fight'; B.start(); }, { disabled: !placed.length, size: 15 });
-    if (kind === 'tutorial' && !placed.length) { const k = (t % 1.6) / 1.6; G.txt(c, 'Drag your card onto the blue zone', 150, FH - 14 - k * 6, '#ffd23a', 13); }
+    if (kind === 'tutorial' && !placed.length) G.txt(c, 'Drag your card onto the blue zone', 150, FH - 14, '#ffd23a', 13);
     if (cam.z === 1 && kind === 'tutorial') G.txt(c, 'Scroll or pinch to zoom · drag the ground to pan', G.W - 170, FH - 10, '#cfc6d8', 9, 'center');
     if (ghost) {
       const [wx] = toWorld(ghost.x, ghost.y), ok = ghost.y < FH && wx < ZX;
