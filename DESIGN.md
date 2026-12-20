@@ -286,6 +286,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.15.4
 - Your cards lie in a collection box: a walnut rim with brass corner caps round a bed of red velvet (soft nap and crushed patches, a shadow under the lip), and each card casts a small shadow into it.
 
+## v0.9.15.5
+- Press-and-hold details come up faster: 230 ms instead of 380 (and a held mouse click no longer waits for the hover delay on top, so it went from about 0.6 s to about 0.25 s). A small gold ring fills round the pointer while the hold charges.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

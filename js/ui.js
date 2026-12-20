@@ -160,6 +160,7 @@ G.unitInfo = (c, card, w, o = {}) => {
 // ---------- details on hover (mouse) or press-and-hold (touch) ----------
 // Any hit region can carry `info`: a card, { item }, { trait }, { relic }.
 G.tip = { info: null, t: 0, sticky: null }; // sticky: shown by press-and-hold on touch, stays until the next tap
+G.HOLD_MS = 230; // press-and-hold time before the details pin (was 380, plus the mouse's hover delay on top)
 function updateTip(dt) {
   const I = G.input; let target = null;
   const popTips = !!(G.popup && G.popup.tips); // a popup can take part in hover / hold details (the Warband's cards and relics)
@@ -171,7 +172,7 @@ function updateTip(dt) {
       const lh = G.tip.lastHits && G.tip.info ? G.tip.lastHits.slice().reverse().find((r) => I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h) : null;
       if (lh) target = lh.info.trait ? lh.info : G.tip.info; // on the tooltip: keep it (a hovered trait chip shows that trait)
       else { const h = G.findHit(); if (h && h.info) target = h.info; } }
-    else if (I.down && !I.moved && I.pressHit && I.pressHit.info && performance.now() - I.downAt > 380) { // press-and-hold (finger or mouse) pins the details
+    else if (I.down && !I.moved && I.pressHit && I.pressHit.info && performance.now() - I.downAt > G.HOLD_MS) { // press-and-hold (finger or mouse) pins the details
       target = I.pressHit.info;
       if (!I.holdShown) { I.holdShown = true; G.tip.sticky = target; G.Sfx.play('cardSelect'); if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } }
     }
@@ -215,8 +216,12 @@ function tipOps(c, info, w) {
   return { ops, h: y };
 }
 function drawTip(c, t) {
+  { const I = G.input; // while a press is held still on something with details, a small ring fills round the pointer
+    if (I.down && !I.moved && !I.holdShown && I.pressHit && I.pressHit.info && !G.tip.sticky) { const k = (performance.now() - I.downAt - 60) / (G.HOLD_MS - 60);
+      if (k > 0 && k < 1) { c.save(); c.lineCap = 'round'; c.strokeStyle = 'rgba(20,12,16,0.7)'; c.lineWidth = 4; c.beginPath(); c.arc(I.x, I.y, 10, 0, 7); c.stroke();
+        c.strokeStyle = '#ffd23a'; c.lineWidth = 2.2; c.beginPath(); c.arc(I.x, I.y, 10, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); c.restore(); } } }
   const info = G.tip.info; if (!info) { G.tip.lastHits = null; G.tip.pos = null; return; }
-  const touch = G.input.ptype && G.input.ptype !== 'mouse'; if (!touch && G.tip.t < 0.22) return;
+  const touch = G.input.ptype && G.input.ptype !== 'mouse'; if (!touch && G.tip.t < 0.22 && !(G.tip.sticky && sameTip(G.tip.sticky, info))) return; // a held press shows at once
   if (!info.trait && !info.relic && !info.item && !info.pack && !info.status) { // unit or spell card: rich layout
     const chipRects = [], cw = 88, ch = 123, tw = 226, L = G.unitInfo(c, info, tw, { chipHits: true, chipRects }), W = 8 + cw + 10 + tw + 8, H = Math.max(ch, L.h) + 16, I = G.input;
     let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
@@ -503,7 +508,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.15.4', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.15.5', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
