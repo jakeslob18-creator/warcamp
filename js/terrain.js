@@ -418,8 +418,14 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       case 'fern': { const [c, gg] = mk(14, 10), P = A.pen(gg), col = burnt ? '#241a14' : '#3f8a30';
         for (let k = 0; k < 5; k++) { const a = -2.6 + k * 0.55; P.l(7, 9, 7 + Math.cos(a) * 6, 9 + Math.sin(a) * 7, 1.2, col); }
         return fin(c, { noise: 0.08 }); }
-      case 'shrooms': { const [c, gg] = mk(14, 10), P = A.pen(gg);
-        for (let k = 0; k < 3; k++) { const x = 3 + k * 4 + Rr() * 2, h = 2 + Rr() * 3; P.r(x - 0.5, 9 - h, 1.5, h, burnt ? '#2a2018' : '#efe6d2'); P.e(x, 9 - h, 2.6 - k * 0.3, 1.8, burnt ? '#1a1410' : '#d8342a'); if (!burnt) P.px(x - 1, 8 - h, '#fff'); }
+      case 'shrooms': { const [c, gg] = mk(20, 12), P = A.pen(gg); // a little cluster of domed toadstools, with room on every side for the outline
+        const sh = []; for (let k = 0; k < 3; k++) { const r = 2.9 - k * 0.35; sh.push({ x: 4 + k * 5.2 + Rr() * 0.8, h: 3 + Rr() * 3.5, r, ry: r * 0.78 }); }
+        sh.sort((p, q) => q.h - p.h); // tallest first, so the shorter ones stand in front
+        for (const m of sh) { const x = m.x, top = 11 - m.h;
+          P.r(x - 0.6, top, 1.7, m.h, burnt ? '#2a2018' : '#efe6d2'); if (!burnt) P.r(x + 0.5, top + 1, 0.6, m.h - 1, '#cfc4ae'); // stem with a shaded side
+          P.e(x, top, m.r, m.ry, burnt ? '#1a1410' : '#d8342a'); // domed cap
+          if (!burnt) { P.r(x - m.r + 0.7, top + m.ry * 0.35, m.r * 2 - 1.4, 0.9, '#9a1e18'); P.e(x - m.r * 0.35, top - m.ry * 0.45, m.r * 0.45, m.ry * 0.4, '#f25a48');
+            P.px(x - 1, top - 1, '#fff'); if (m.r > 2.3) P.px(x + 1, top - 0.3, '#fff'); } }
         return fin(c, { noise: 0 }); }
       case 'log': { const [c, gg] = mk(26, 10), P = A.pen(gg), bark = burnt ? '#1e1612' : '#5a3a22';
         P.r(2, 2, 20, 6, bark); P.r(2, 2, 20, 1, A.shade(bark, 0.2)); P.e(22, 5, 2.6, 3.4, burnt ? '#2a1e16' : '#c8a070'); P.e(22, 5, 1.2, 1.6, burnt ? '#3a2a1e' : '#8a6238');

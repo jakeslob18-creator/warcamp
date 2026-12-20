@@ -20,8 +20,15 @@ G.FX = function (B, R) {
       const bc = u && u.def ? G.bloodOf(u.def) : G.BLOODC.flesh, wet = mat === 'flesh' || mat === 'undead';
       for (let i = 0; i < n; i++) add({ k: 'b', x, y, z, vx: (R() - 0.5) * 50 + dir * R() * 50, vy: (R() - 0.5) * 24, vz: 30 + R() * 70, life: 2, c: R() < 0.5 ? bc[1] : bc[2], s: R() < 0.2 ? 2 : 1, g: 320, dry: !wet || mat === 'undead' });
     },
-    gibs(u, power) { // one-shot: explode into chunks that stay on the ground
-      const pal = palette(u), n = Math.round((u.big ? 40 : 8 + u.rad * 1.2) * Math.min(2, power)), h = u.spr.h, mat = G.matOf(u.def), meat = mat === 'flesh' ? G.bloodOf(u.def)[0] : null;
+    gibs(u, power, src) { // one-shot: the body blows apart at its joints (head, arms, torso, legs fly and land) in a spray of chunks and blood
+      const S = u.spr, body = G.bodyOf(u.def, S), mat0 = G.matOf(u.def); let rag = null;
+      if (G.Ragdoll && G.Ragdoll.ok(body) && S && S.walk && mat0 !== 'spirit') {
+        const rf = S.walk[0], dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, air = u.alt + u.z > 6;
+        rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat0, 3, mat0 === 'flesh' ? G.bloodOf(u.def) : null), body, mat: mat0, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
+          kd: dir * u.face, explode: power, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, big: u.big || u.rad > 17 });
+        if (rag) (B.dying || (B.dying = [])).push({ u, rag, x: u.x, y: u.y, face: u.face, body, mat: mat0, def: u.def, age: 0.1, alt: 0, rad: u.rad });
+      }
+      const pal = palette(u), n = Math.round((u.big ? 40 : 8 + u.rad * 1.2) * Math.min(2, power) * (rag ? 0.5 : 1)), h = u.spr.h, mat = mat0, meat = mat === 'flesh' ? G.bloodOf(u.def)[0] : null;
       for (let i = 0; i < n; i++) add({ k: 'gib', x: u.x + (R() - 0.5) * u.rad, y: u.y + (R() - 0.5) * 4, z: u.alt + u.z + R() * h, vx: (R() - 0.5) * 140 * power, vy: (R() - 0.5) * 70 * power, vz: 60 + R() * 140 * power,
         life: 9, c: meat && R() < 0.35 ? meat : pal[(R() * pal.length) | 0], w: 1 + ((R() * (u.big ? 5 : 3)) | 0), h: 1 + ((R() * (u.big ? 4 : 2)) | 0), g: 360, bounce: 1, dry: !meat });
       F.blood(u.x, u.y, u.alt + h * 0.5, 22 + n, 0, u);
@@ -267,10 +274,14 @@ G.woundOf = (() => { const m = new WeakMap(); return (c, mat, lvl, bloodC) => {
 G.hurtLvl = (u) => { const f = u.hp / u.maxhp; return f <= 0.2 ? 3 : f <= 0.45 ? 2 : f <= 0.7 ? 1 : 0; };
 
 // ---------- which sprite frame a unit shows right now (shared by the renderer and the rope physics) ----------
+// one wing clock for every winged unit: a fixed beat (2 frames per flap, 2.5 flaps a second) with a per-unit offset so a flock
+// doesn't flap in step. It never depends on distance walked, so a flyer on the move beats its wings at the same calm pace.
+G.WING_RATE = 5;
+G.wingPhase = (u, time) => time * G.WING_RATE + (u._wph != null ? u._wph : (u._wph = Math.random() * 2));
 G.unitFrame = (u, time) => {
-  const S = u.spr, fl = u.alt > 6 || u.z > 6;
-  if (S.fly && (fl || u.channel)) return S.fly[2] && u.swing > 0 ? S.fly[2] : S.fly[((time * 6 + u.anim) | 0) % 2];
-  if (u.swing > 0) return S.shoot && u.def.ranged ? S.shoot : S.atk[u.swing > 0.13 ? 0 : 1];
+  const S = u.spr, fl = u.alt > 6 || u.z > 6, V = u.atkVar;
+  if (S.fly && (fl || u.channel)) return S.fly[2] && u.swing > 0 ? (V && S.flyAtkV && S.flyAtkV[V]) || S.fly[2] : S.fly[(G.wingPhase(u, time) | 0) % 2];
+  if (u.swing > 0) return S.shoot && u.def.ranged ? S.shoot : ((V && S.atkV && S.atkV[V]) || S.atk)[u.swing > 0.13 ? 0 : 1]; // alternate attacks (claw, tail, sweep...) picked per swing
   return (u.unarmed ? S.unarmed : S.walk)[u.moving ? (u.anim | 0) % 4 : 0];
 };
 

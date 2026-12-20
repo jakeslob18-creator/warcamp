@@ -490,7 +490,9 @@
     const T = tier, s = 1 + (T - 1) * 0.1, k = K * s;
     const [c, g] = A.canvas(Math.ceil(78 * k), Math.ceil(58 * k)), P = A.pen(g); g.scale(k, k);
     const R = A.rng(261 + T * 11), ph = (pose.walk || 0) * Math.PI / 2, wing = pose.wing || 0;
-    const lunge = pose.atk === 2 ? 3 : pose.atk === 1 ? -1.5 : 0, gy = 55, by = 37 - Math.abs(Math.cos(ph)) * 0.6, ox = lunge;
+    // attack variants: 'goat' = the goat head rears and butts; 'tail' = the dragon-headed tail arches over the back and strikes
+    const av = pose.atk && pose.atkVar ? pose.atkVar : null;
+    const lunge = av ? (pose.atk === 2 ? 1 : -0.5) : pose.atk === 2 ? 3 : pose.atk === 1 ? -1.5 : 0, gy = 55, by = 37 - Math.abs(Math.cos(ph)) * 0.6, ox = lunge;
     const fur = '#b8884a', dk = '#80582a', lt = '#dab27a', mane = T >= 3 ? '#c8401a' : '#8a4a1e', manD = sh(mane, -0.3);
     const scale = '#3a5a3a', scD = '#243a24', mem = '#5a3a3a';
     // wings (far)
@@ -499,12 +501,20 @@
       : [[28 + o2, 28], [20 + o2, 12], [32 + o2, 14], [44 + o2, 10], [44 + o2, 28]];
     P.p(wPts(-3 + ox), sh(mem, -0.35));
     // dragon-headed tail
-    const tw = Math.sin(ph) * 2;
-    for (let i = 0; i < 9; i++) { const t = i / 8; P.e(18 + ox - t * 12, by - 3 - t * 14 + Math.sin(t * 4) * 3 + tw * t, 2.6 - t * 1.1, 2.4 - t * 1, i % 2 ? scale : scD); }
-    const tx = 5 + ox + tw, ty = by - 18;
-    P.e(tx, ty, 3.4, 2.6, scale); P.p([[tx - 1, ty - 1.5], [tx - 7, ty - 0.4], [tx - 6.6, ty + 1.4], [tx - 1, ty + 1.6]], scale);
-    P.p([[tx - 1, ty + 1], [tx - 6, ty + 1.6 + (pose.atk ? 2 : 0)], [tx - 1, ty + 2.6]], scD);
-    P.px(tx - 2, ty - 0.8, '#ffd030'); P.l(tx + 1.5, ty - 2, tx + 3.4, ty - 4.4, 0.9, BONE);
+    const drawTailHead = () => {
+      const tw = Math.sin(ph) * 2;
+      let tx = 5 + ox + tw, ty = by - 18, tf = 1; // tail head; tf = 1: snout points back, -1: turned to strike forward
+      if (av === 'tail') { // the tail rears up in an arch, then its head snaps forward over the back
+        const up = pose.atk === 1; tx = up ? 12 + ox : 40 + ox; ty = up ? by - 31 : by - 21; tf = up ? 1 : -1;
+        const b0 = [18 + ox, by - 3], cp = [up ? 4 + ox : 14 + ox, by - 34];
+        for (let i = 0; i < 9; i++) { const t = i / 8, u = 1 - t; P.e(u * u * b0[0] + 2 * u * t * cp[0] + t * t * tx, u * u * b0[1] + 2 * u * t * cp[1] + t * t * ty, 2.6 - t * 1.1, 2.4 - t * 1, i % 2 ? scale : scD); }
+      } else for (let i = 0; i < 9; i++) { const t = i / 8; P.e(18 + ox - t * 12, by - 3 - t * 14 + Math.sin(t * 4) * 3 + tw * t, 2.6 - t * 1.1, 2.4 - t * 1, i % 2 ? scale : scD); }
+      const TX = (d) => tx + d * tf, tOpen = av === 'tail' ? (pose.atk === 2 ? 3 : 0) : pose.atk ? 2 : 0;
+      P.e(tx, ty, 3.4, 2.6, scale); P.p([[TX(-1), ty - 1.5], [TX(-7), ty - 0.4], [TX(-6.6), ty + 1.4], [TX(-1), ty + 1.6]], scale);
+      P.p([[TX(-1), ty + 1], [TX(-6), ty + 1.6 + tOpen], [TX(-1), ty + 2.6]], scD);
+      P.px(TX(-2), ty - 0.8, '#ffd030'); P.l(TX(1.5), ty - 2, TX(3.4), ty - 4.4, 0.9, BONE);
+    };
+    if (av !== 'tail') drawTailHead(); // a striking tail is drawn over the wings instead (below)
     // legs (far)
     const leg = (x, p, col, front) => { const sw = Math.sin(p); if (front) { P.l(x, by + 3, x + sw * 1.4, by + 10, 3.6, col); P.l(x + sw * 1.4, by + 10, x + sw * 3.2, gy - 1.5, 2.8, col); }
       else { P.e(x, by + 2, 4.4, 5.6, col); P.l(x + 0.6, by + 5, x + 2 - sw * 1.6, by + 11, 3.4, col); P.l(x + 2 - sw * 1.6, by + 11, x - 0.4 + sw * 3, gy - 1.5, 2.6, col); }
@@ -520,15 +530,16 @@
     leg(23 + ox, ph, fur, false); leg(43 + ox, ph + Math.PI, fur, true);
     // near wing
     const wp = wPts(4 + ox); P.p(wp, mem); for (let i = 1; i < wp.length - 1; i++) P.l(wp[0][0], wp[0][1], wp[i][0], wp[i][1], 1.2, '#8a6a4a');
+    if (av === 'tail') drawTailHead();
     // goat head rising from the back
-    const gx = 37 + ox, gyy = by - 16 + (pose.atk === 1 ? 1 : 0);
+    const gx = 37 + ox + (av === 'goat' ? (pose.atk === 1 ? -2.5 : 5) : 0), gyy = by - 16 + (av === 'goat' ? (pose.atk === 1 ? -3 : 3) : pose.atk === 1 ? 1 : 0); // the goat head rears, then butts forward
     P.l(gx - 3, by - 6, gx - 0.5, gyy + 2, 3.4, '#8a8478'); P.l(gx - 3.4, by - 6, gx - 1, gyy + 2, 1, '#6a6458');
     P.e(gx + 1, gyy, 3.2, 2.8, '#a49e90'); P.p([[gx + 2, gyy - 1], [gx + 6.4, gyy + 0.6], [gx + 6, gyy + 2.4], [gx + 2, gyy + 2.2]], '#a49e90');
     const hornL = T >= 2 ? 1.3 : 1;
     P.l(gx, gyy - 2, gx - 4 * hornL, gyy - 4.6 * hornL, 1.6, '#5a4a3a'); P.l(gx - 4 * hornL, gyy - 4.6 * hornL, gx - 5.6 * hornL, gyy - 1.6 * hornL, 1.3, '#5a4a3a');
     P.px(gx + 2.6, gyy - 0.6, T >= 3 ? '#ffb020' : '#1a1410'); P.l(gx + 5, gyy + 2.4, gx + 5.4, gyy + 4.4, 0.9, '#d8d0c0'); // beard
     // lion head with mane
-    const hx = 49 + ox + lunge * 0.3, hy = by - 6 + (pose.atk === 1 ? 1.5 : 0), open = pose.atk === 2 ? 1 : pose.wing && pose.atk ? 1 : 0;
+    const hx = 49 + ox + lunge * 0.3, hy = by - 6 + (pose.atk === 1 && !av ? 1.5 : 0), open = av ? 0 : pose.atk === 2 ? 1 : pose.wing && pose.atk ? 1 : 0;
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; P.e(hx - 1 + Math.cos(a) * 5.4, hy + Math.sin(a) * 5.6, 3, 3, i % 2 ? mane : manD); }
     P.e(hx, hy, 5, 4.6, fur);
     P.p([[hx + 2, hy - 1.4], [hx + 7.6, hy], [hx + 7.4, hy + 2.6], [hx + 2, hy + 3.2]], lt);
@@ -542,7 +553,7 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 261 + T + (pose.walk || 0) + wing * 3), 32 * k, gy * k, (gy - 10) * k, (hx + 3) * k, hy * k, 7 * k);
   }
-  A.register('beast_chimera', (p, t) => chimera(p, t), { fly: true });
+  A.register('beast_chimera', (p, t) => chimera(p, t), { fly: true, atkVars: ['goat', 'tail'] });
 
   // ================================================================ PURPLE WURM (mythic)
   function wurm(pose, tier) {

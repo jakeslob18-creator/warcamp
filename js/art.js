@@ -349,8 +349,11 @@ G.Art = (() => {
     const gen = (pose) => { pose.tier = tier; if (reg) return reg.fn(pose, tier); return key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose); };
     set.walk = [0, 1, 2, 3].map((w) => gen({ walk: w }));
     set.atk = [gen({ atk: 1 }), gen({ atk: 2 })];
+    // extra attack animations (e.g. a dragon's claw swipe and tail lash): opts.atkVars names them, the generator reads pose.atkVar
+    if (reg && reg.opts.atkVars) { set.atkV = {}; for (const v of reg.opts.atkVars) set.atkV[v] = [gen({ atk: 1, atkVar: v }), gen({ atk: 2, atkVar: v })]; }
     set.unarmed = [0, 1, 2, 3].map((w) => gen({ walk: w, unarmed: true }));
     if (reg ? reg.opts.fly : DRAGONS[key]) set.fly = [gen({ wing: 1, walk: 0 }), gen({ wing: 2, walk: 0 }), gen({ wing: 1, atk: 1 })];
+    if (set.fly && reg && reg.opts.atkVars) { set.flyAtkV = {}; for (const v of reg.opts.atkVars) set.flyAtkV[v] = gen({ wing: 1, atk: 1, atkVar: v }); } // the same variants struck on the wing
     if (reg ? reg.opts.shoot : SPEC[key] && SPEC[key].weapon === 'bow') set.shoot = gen({ shoot: true });
     set.h = set.walk[0].h;
     set.face = set.walk[0].face;
@@ -384,7 +387,7 @@ G.Art = (() => {
   }
   function decor(type, seed) {
     const R = rng(seed);
-    if (type === 'mushroom') { const [c, g] = canvas(9, 9), P = pen(g); P.r(3.5, 4, 2, 4, '#efe6d2'); P.e(4.5, 4, 4, 2.6, '#d8342a'); P.px(3, 3, '#fff'); P.px(6, 4, '#fff'); return finish(c, { seed, noise: 0 }); }
+    if (type === 'mushroom') { const [c, g] = canvas(11, 10), P = pen(g); P.r(4.5, 5, 2, 4, '#efe6d2'); P.e(5.5, 5, 4, 2.6, '#d8342a'); P.r(2, 6, 7, 1, '#9a1e18'); P.px(4, 4, '#fff'); P.px(7, 5, '#fff'); return finish(c, { seed, noise: 0 }); }
     if (type === 'crystal' || type === 'icerock') { const [c, g] = canvas(10, 12), P = pen(g); const col = type === 'crystal' ? '#8a6ad8' : '#cfe8f4'; P.p([[5, 0], [8, 11], [2, 11]], col); P.p([[2, 5], [3, 11], [0, 11]], shade(col, -0.2)); return finish(c, { seed }); }
     if (type === 'ember') { const [c, g] = canvas(10, 7), P = pen(g); P.e(5, 4, 4.5, 2.8, '#3a2e28'); P.px(4, 3, '#ff7a2a'); P.px(6, 4, '#ffb040'); return finish(c, { seed }); }
     if (type === 'bones') { const [c, g] = canvas(10, 7), P = pen(g); P.l(1, 5, 9, 2, 1.4, '#e8dcc0'); P.e(3, 3, 2, 1.8, '#e8dcc0'); return finish(c, { seed }); }

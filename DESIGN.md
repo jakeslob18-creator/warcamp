@@ -31,7 +31,7 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 - **Rogues** start invisible, flank wide around the fight, and **backstab** the backline for 3× damage. *Vanish* lets them do it again.
 - **Abilities** charge from attacking and taking damage (TFT-style mana). Examples: Fireball, Fire Breath/Inferno (the dragon climbs, sweeps a cone of fire, then lands), Chain Lightning, Earthshaker Stomp (launches small units), Whirlwind, Pounce, War Cry, Shield Wall, Volley.
 - **Spells** are cast mid-fight, once each per battle: tap the spell, then tap the field.
-- After 60s, **sudden death** kicks in.
+- After 120s (2 minutes), **sudden death** kicks in.
 
 ## Destructible terrain (implemented)
 - Grass is a 4px cell grid with "fuel".
@@ -111,6 +111,15 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Eyes: goblins and orcs have a yellow eye pixel with a black pupil in front of it; humans and elves white with a black pupil; the eye sits about a third of the way back from the face.
 - Balance (v0.9.2): dragon wyrmlings (T1) have 55% of the adult's armor and 10% less health. At common and uncommon, squads (2+ bodies) have 5% less health and attack and single units 5% more.
 - The ATK emblem is an upright silver broadsword with the number on its blade.
+
+## Tactics and attacks (v0.9.4)
+- Ranged units hold near the edge of their range and backpedal from melee while still shooting; cornered (or after a few seconds of running) they stand and fight.
+- Melee flyers cruise high, out of ground melee reach, and dive in only to strike, then climb back out; thrown and ranged attacks still reach them.
+- Big units have alternate attacks: dragons bite, rake with a claw or lash the tail; wyverns sting; giants smash overhead or sweep low; the hydra strikes with all heads or alternating heads; the chimera bites, butts with the goat head or strikes with the serpent tail.
+- Every winged unit beats its wings on the same clock (2.5 flaps a second), whether moving or not.
+- Whips are heavy: the hand eases instead of snapping, the rope has drag and a speed limit.
+- Footprints scale with the unit's body (a higher tier's bigger feet leave bigger prints).
+- Deaths: every pixel of a body belongs to one part, so bodies stay connected (no stray tail tips); legs come only from the middle of the body. A big overkill blows the body apart at its joints: head, arms, torso and legs fly, tumble and land among the blood.
 - Press-and-hold (or click-and-hold) on any unit on the battlefield shows its details, in deploy and during the fight.
 - A battle in progress is remembered: leaving mid-fight and continuing restarts that fight, and a beaten boss resumes at the stage-clear screen.
 

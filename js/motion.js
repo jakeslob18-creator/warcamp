@@ -29,6 +29,14 @@
     cast:   { W: [0, 0, 0, 1.02, 0.97], S: [0, -2, -0.03, 0.97, 1.05], ps: 0.4 },
     surge:  { W: [-1, 0, 0, 0.93, 1.07], S: [4, 0, 0, 1.12, 0.9], ps: 0.3 },
   };
+  // styles for the alternate attack animations (sprite.atkV): the variant chosen at the start of a swing poses it
+  const VST = {
+    claw:  { W: [-1, -2.5, -0.12, 0.98, 1.04], S: [3, 0, 0.1, 1.04, 0.97], ps: 0.3 },   // rear up, rake down
+    tail:  { W: [1, 0, 0.06, 1, 1], S: [-2, 0, -0.08, 1.02, 0.98], ps: 0.32 },          // lean in while the tail whips over
+    sweep: { W: [-2, 0, -0.06, 1.03, 0.98], S: [3, 0, 0.05, 1.04, 0.97], ps: 0.3 },     // wind back, swing through flat
+    goat:  { W: [-2, -1, -0.06, 1, 1.03], S: [3.5, 0, 0.06, 1.04, 0.97], ps: 0.28 },
+    odd:   ST.bite, even: ST.bite,
+  };
   const styleOf = (def, body, h, heavy) => {
     const w = def.weapon, cls = def.cls || '';
     if (body === 'spirit') return def.ranged ? 'cast' : 'surge';
@@ -106,7 +114,10 @@
     if (u.face !== m.face) { m.face = u.face; m.turn = m.turn > 0 ? P.turnT - m.turn : P.turnT; }
     else if (m.turn > 0) m.turn = Math.max(0, m.turn - dt);
     // attacks: a fresh swing starts when u.swing jumps up
-    if (u.swing > m.swing + 0.02) { m.sw0 = u.swing; m.wAt = m.ant; m.slammed = false; }
+    if (u.swing > m.swing + 0.02) { m.sw0 = u.swing; m.wAt = m.ant; m.slammed = false;
+      // big units with alternate attacks: about half their swings use one (bite / claw / tail, smash / sweep...), never the same one three times running
+      const V = u.spr.atkV; if (V) { const ks = Object.keys(V); let v = Math.random() < 0.45 ? null : ks[(Math.random() * ks.length) | 0];
+        if (v === m.v1 && v === m.v2) v = v ? null : ks[(Math.random() * ks.length) | 0]; m.v2 = m.v1; m.v1 = v; u.atkVar = v; } }
     m.swing = u.swing;
     // anticipation: lean into the wind-up while the next basic attack is about to land
     const t = u.tgt; let want = 0;
@@ -116,7 +127,7 @@
     }
     m.ant += (want - m.ant) * (1 - Math.exp(-dt * 30));
     // heavy slam lands: shake + dust for big hitters
-    if (u.swing > 0 && m.sw0 > 0 && !m.slammed && P.st.slam) {
+    if (u.swing > 0 && m.sw0 > 0 && !m.slammed && (u.atkVar ? (VST[u.atkVar] || {}).slam : P.st.slam)) {
       const p = 1 - u.swing / m.sw0;
       if (p >= P.st.ps) { m.slammed = true; if (P.huge || P.heavy) { if (P.shake) B.shake = Math.max(B.shake || 0, P.shake * 1.5); dust(B, u.x + u.face * (u.rad || 6) * 0.8, u.y, P.huge ? 5 : 3); } }
     }
@@ -149,7 +160,7 @@
     if (flying) { // bank with speed, pitch with climb / dive, bob with the wingbeat
       const big = P.huge;
       O.rot = clamp(m.fwd, -1, 1) * (big ? 0.05 : 0.08) + clamp(-m.vz / 140, -0.12, 0.12);
-      O.dy = -Math.sin(Math.PI * (time * 6 + a)) * (big ? 2 : 1.5);
+      O.dy = -Math.sin(Math.PI * (G.wingPhase ? G.wingPhase(u, time) : time * 6)) * (big ? 2 : 1.5); // one bob per wingbeat, on the shared wing clock
     } else if (u.z > 2 && !(u.alt > 6)) { // knocked up or leaping: tip with the throw
       O.rot = clamp((u.vx || 0) * u.face * 0.0016, -0.35, 0.35);
     } else {
@@ -178,7 +189,7 @@
     if (u.stun > 0 && !(st.frozen > 0)) { O.rot += 0.06 * Math.sin(bt * 9 + m.ph); O.dx += Math.sin(bt * 9 + m.ph) * 0.8; }
     if (u.channel) O.rot += 0.04 * P.rk + 0.015 * Math.sin(bt * 40);
     // attack: wind-up while the blow is coming, snap to the strike, ease back
-    const S = P.st, tk = P.tk, rk = P.rk;
+    const S = (u.atkVar && u.swing > 0 && VST[u.atkVar]) || P.st, tk = P.tk, rk = P.rk;
     let w = 0, sk = 0;
     if (u.swing > 0 && m.sw0 > 0) {
       const p = clamp(1 - u.swing / m.sw0, 0, 1);

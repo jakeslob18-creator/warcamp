@@ -225,8 +225,8 @@ G.BattleScene = (kind, col = 0) => {
       G.hit(x, FH + 10, cw, ch + 6, { info: sp, click: () => { if (!u && !B.over) { spellSel = sel ? null : sp; G.Sfx.play('cardSelect'); } } }); x += cw + 4; });
     if (spellSel) G.txt(c, `Tap the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, FH - 12, '#ffd23a', 12, 'center');
     G.button(c, `${speed}× speed`, G.W - 92, FH + 10, 84, 28, '#5a4a6a', () => (speed = speed % 3 + 1), { size: 12 });
-    G.txt(c, `${Math.floor(B.time)}s`, G.W - 50, FH + 54, B.time > 60 ? '#ff6a5a' : '#e0d8ea', 13, 'center');
-    if (B.time > 60) G.txt(c, 'SUDDEN DEATH', G.W / 2, 34, '#ff4a4a', 14, 'center', true, true);
+    G.txt(c, `${Math.floor(B.time)}s`, G.W - 50, FH + 54, B.time > (G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13, 'center');
+    if (B.time > (G.SUDDEN_DEATH || 120)) G.txt(c, 'SUDDEN DEATH', G.W / 2, 34, '#ff4a4a', 14, 'center', true, true);
   }
   function drawResult(c, t) {
     c.fillStyle = 'rgba(8,4,10,0.62)'; c.fillRect(0, 0, G.W, G.H);

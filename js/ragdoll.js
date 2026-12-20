@@ -53,13 +53,13 @@ G.Ragdoll = (() => {
       for (let i = 0; i < zs.length; i++) { const y = rowOf(zs[i]); pts.push({ x: i === 0 ? midOf(Math.min(bb.y1, y)) * 0.5 : i === zs.length - 1 ? midOf(neckY) : midOf(y), z: zs[i] }); }
       const lim = small ? [[-1.5, 0.4], [-1.0, 1.0]] : tall > 45 ? [[-0.1, 1.5], [-1.4, 0.3], [-0.9, 0.9]] : [[-0.15, 2.3], [-1.9, 0.35], [-1.0, 1.0]]; // bulky bodies bend less
       for (let k = 0; k < zs.length - 1; k++) {
-        const yTop = k === zs.length - 2 ? bb.y0 : rowOf(zs[k + 1]) + 1, yBot = k === 0 ? bb.y1 : Math.min(bb.y1, rowOf(zs[k]) + ov); // reach a little down into the band below
+        const yTop = k === zs.length - 2 ? bb.y0 : rowOf(zs[k + 1]) + 1, yBot = k === 0 ? bb.y1 : rowOf(zs[k]); // bands split the rows exactly: every pixel has one owner
         const pa = pts[k], pb = pts[k + 1];
         let sb = 0, sf = 0, n = 0; // how far the band reaches behind / in front of its axis (mean of row extents, so a lone spear tip doesn't count)
         // thickness of the body itself (the solid run through the axis), so a held bow or spear doesn't prop the corpse up
         for (let y = yTop; y <= yBot; y++) { const t = clamp((zOf(y) - pa.z) / Math.max(1, pb.z - pa.z), 0, 1), axl = ax + pa.x + (pb.x - pa.x) * t, rr = runRow(y, axl); if (rr) { sb += Math.max(0, axl - rr[0]); sf += Math.max(0, rr[1] - axl); n++; } }
         const cap = Math.max(1.5, tall * 0.22);
-        segs.push({ a: k, b: k + 1, sx: bb.x0, sy: yTop, sw: bb.w, sh: yBot - yTop + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: Math.min(cap, n ? sb / n : 1), eN: Math.min(cap, n ? sf / n : 1) });
+        segs.push({ a: k, b: k + 1, r0: yTop, r1: yBot, sx: bb.x0, sy: yTop, sw: bb.w, sh: yBot - yTop + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: Math.min(cap, n ? sb / n : 1), eN: Math.min(cap, n ? sf / n : 1) });
         if (k > 0) { joints.push({ p: k, i: k - 1, j: k, lo: lim[k - 1][0], hi: lim[k - 1][1] });
           const y = rowOf(zs[k]), r = runRow(y, ax + pts[k].x); if (r && !broken) { const px = []; for (let x = r[0]; x <= r[1]; x++) px.push([x, y], [x, Math.max(bb.y0, y - 1)]); const col = colorAt(px); if (col) caps.push({ p: k, r: clamp((r[1] - r[0] + 1) * 0.3, 1, Math.max(1.5, big * 0.06)), col }); } }
       }
@@ -87,26 +87,84 @@ G.Ragdoll = (() => {
       for (let i = 0; i < xs.length; i++) pts.push({ x: xs[i] - ax, z: body === 'quad' && i >= xs.length - 2 ? midZ(xs[i] - (i === xs.length - 1 ? 3 : 0)) : zs });
       const yB = Math.min(bb.y1, bot + (hasLegs ? ov : 0));
       for (let k = 0; k < xs.length - 1; k++) {
-        const x0 = k === 0 ? bb.x0 : Math.max(bb.x0, xs[k] - (broken ? 0 : ov)), x1 = k === xs.length - 2 ? bb.x1 : xs[k + 1] - 1; // reach a little back into the band behind
+        const x0 = k === 0 ? bb.x0 : xs[k], x1 = k === xs.length - 2 ? bb.x1 : xs[k + 1] - 1; // bands split the columns exactly
         const pa = pts[k], pb = pts[k + 1];
         let su = 0, sd = 0, n = 0;
         for (let x = x0; x <= x1; x++) { const t = clamp((x - ax - pa.x) / Math.max(1, pb.x - pa.x), 0, 1), axr = ay - (pa.z + (pb.z - pa.z) * t), rc = runCol(x, axr, yB); if (rc) { su += Math.max(0, axr - rc[0]); sd += Math.max(0, rc[1] - axr); n++; } }
-        segs.push({ a: k, b: k + 1, sx: x0, sy: bb.y0, sw: x1 - x0 + 1, sh: yB - bb.y0 + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: n ? su / n : 1, eN: Math.max(1, n ? sd / n : 1) });
+        segs.push({ a: k, b: k + 1, c0: x0, c1: x1, sx: x0, sy: bb.y0, sw: x1 - x0 + 1, sh: bb.y1 - bb.y0 + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: n ? su / n : 1, eN: Math.max(1, n ? sd / n : 1) });
         if (k > 0 && !broken) { const L = lim || QL[Math.min(QL.length - 1, k - 1)]; joints.push({ p: k, i: k - 1, j: k, lo: L[0], hi: L[1] });
           const x = xs[k], r = runCol(x, ay - pts[k].z, bot); if (r) { const px = []; for (let y = r[0]; y <= r[1]; y++) px.push([x, y], [Math.max(bb.x0, x - 1), y]); const col = colorAt(px); if (col) caps.push({ p: k, r: clamp((r[1] - r[0] + 1) * 0.3, 1, Math.max(1.5, big * 0.06)), col }); } }
       }
       if (hasLegs) { // hind and front legs, each a limb hanging from the belly
         const mid = bb.x0 + bb.w / 2, grp = [[1e9, -1], [1e9, -1]];
-        for (let x = bb.x0; x <= bb.x1; x++) { let any = false; for (let y = yb + 1; y <= bb.y1 && !any; y++) any = A(x, y); if (any) { const g = x < mid ? grp[0] : grp[1]; g[0] = Math.min(g[0], x); g[1] = Math.max(g[1], x); } }
+        for (let x = Math.ceil(bb.x0 + bb.w * 0.12); x <= bb.x1 - bb.w * 0.12; x++) { let any = false; for (let y = yb + 1; y <= bb.y1 && !any; y++) any = A(x, y); if (any) { const g = x < mid ? grp[0] : grp[1]; g[0] = Math.min(g[0], x); g[1] = Math.max(g[1], x); } }
         grp.forEach(([ca, cb], gi) => {
           if (cb < 0) return; const pc = (ca + cb) / 2; let k = 0; while (k < segs.length - 1 && xs[k + 1] < pc) k++;
-          const sx = Math.max(bb.x0, ca - ov), sy = Math.max(bb.y0, yb - ov);
-          legs.push({ seg: k, rx: pc - ax, rz: ay - yb, len: Math.max(2, bb.y1 + 1 - yb), sx, sy, sw: Math.min(bb.x1, cb + ov) - sx + 1, sh: bb.y1 - sy + 1, pc, yb, splay: gi ? 1 : -1 });
+          legs.push({ seg: k, rx: pc - ax, rz: ay - yb, len: Math.max(2, bb.y1 + 1 - yb), ca, cb, sx: ca, sy: yb + 1, sw: cb - ca + 1, sh: bb.y1 - yb, pc, yb, splay: gi ? 1 : -1 });
         });
       }
       size = Math.max(zT, bb.w * 0.6);
     }
-    return (e[key] = { pts, segs, joints, legs, caps, broken, horiz, size, ax, ay, bb });
+    // every opaque pixel belongs to exactly one part (a band, or a leg below the belly), so nothing is drawn twice or lost
+    const H2 = f.c.height, own = new Int16Array(W * H2).fill(-1), S = segs.length;
+    for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) {
+      if (!A(x, y)) continue; let id = -1;
+      if (!horiz) { for (let k = 0; k < S; k++) if (y >= segs[k].r0 && y <= segs[k].r1) { id = k; break; } }
+      else { for (let i = 0; i < legs.length; i++) { const l = legs[i]; if (y > l.yb && x >= l.ca && x <= l.cb) { id = S + i; break; } } if (id < 0) for (let k = 0; k < S; k++) if (x >= segs[k].c0 && x <= segs[k].c1) { id = k; break; } }
+      own[y * W + x] = id;
+    }
+    const rects = tightRects(own, W, bb, S + legs.length);
+    segs.forEach((sg, k) => Object.assign(sg, rects[k])); legs.forEach((l, i) => Object.assign(l, rects[S + i]));
+    return (e[key] = { pts, segs, joints, legs, caps, broken, horiz, size, ax, ay, bb, own, rects, W });
+  }
+  function tightRects(own, W, bb, n) {
+    const R = []; for (let i = 0; i < n; i++) R.push({ sx: 1e9, sy: 1e9, ex: -1, ey: -1 });
+    for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) { const id = own[y * W + x]; if (id < 0) continue; const r = R[id]; if (x < r.sx) r.sx = x; if (y < r.sy) r.sy = y; if (x > r.ex) r.ex = x; if (y > r.ey) r.ey = y; }
+    return R.map((r) => (r.ex < 0 ? { sx: 0, sy: 0, sw: 0, sh: 0 } : { sx: r.sx, sy: r.sy, sw: r.ex - r.sx + 1, sh: r.ey - r.sy + 1 }));
+  }
+
+  // ---------- blown apart: the joints let go ----------
+  // For a big overkill the body comes apart at its joints, and each upright band also splits into the solid core of each
+  // row and whatever sticks out behind or in front of it (arms, weapons), so heads, arms, torsos and legs fly separately.
+  function planX(f, body) {
+    let e = plans.get(f.c); if (!e) plans.set(f.c, (e = {}));
+    const key = 'X' + body; if (e[key]) return e[key];
+    const base = plan(f, body, false), bb = base.bb, D = bb.D, W = base.W, ax = f.ax, ay = f.ay, A = (x, y) => D[(y * W + x) * 4 + 3] > 40;
+    const S = base.segs.length, own = new Int16Array(base.own.length).fill(-1), keyOf = new Map(), cnt = [], owner = [];
+    const idFor = (k, part) => { const kk = k * 4 + part; if (!keyOf.has(kk)) { keyOf.set(kk, cnt.length); cnt.push(0); owner.push(k); } return keyOf.get(kk); };
+    const coreRow = (y, cx) => { cx = Math.round(cx); let x = -1; for (let d = 0; d <= 4 && x < 0; d++) { if (A(cx + d, y)) x = cx + d; else if (A(cx - d, y)) x = cx - d; } if (x < 0) return null; let a = x, b = x; while (a > bb.x0 && A(a - 1, y)) a--; while (b < bb.x1 && A(b + 1, y)) b++; return [a, b]; };
+    for (let y = bb.y0; y <= bb.y1; y++) {
+      let core = null;
+      for (let x = bb.x0; x <= bb.x1; x++) {
+        const id0 = base.own[y * W + x]; if (id0 < 0) continue; let part = 0;
+        if (!base.horiz && id0 < S) { if (!core) { const sg = base.segs[id0], pa = base.pts[sg.a], pb = base.pts[sg.b]; core = coreRow(y, ax + (pa.x + pb.x) / 2) || [x, x]; } part = x < core[0] - 1 ? 1 : x > core[1] + 1 ? 2 : 0; }
+        const id = idFor(id0, part); own[y * W + x] = id; cnt[id]++;
+      }
+    }
+    for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) { const id = own[y * W + x]; if (id >= 0 && cnt[id] < 5) own[y * W + x] = idFor(owner[id], 0); } // scraps rejoin their band
+    const rects = tightRects(own, W, bb, cnt.length), pts = [], segs = [];
+    rects.forEach((rc, i) => {
+      if (rc.sw <= 0) { segs.push({ a: 0, b: 0, sx: 0, sy: 0, sw: 0, sh: 0, th0: 0, eP: 0, eN: 0, empty: 1 }); return; }
+      const up = rc.sh >= rc.sw, cxp = rc.sx + rc.sw / 2 - ax, czp = ay - (rc.sy + rc.sh / 2);
+      const pa = up ? { x: cxp, z: ay - (rc.sy + rc.sh - 1) } : { x: rc.sx - ax, z: czp }, pb = up ? { x: cxp, z: Math.max(ay - rc.sy, ay - (rc.sy + rc.sh - 1) + 1.5) } : { x: Math.max(rc.sx + rc.sw - 1, rc.sx + 1.5) - ax, z: czp };
+      pts.push(pa, pb); const half = (up ? rc.sw : rc.sh) / 2;
+      segs.push({ a: pts.length - 2, b: pts.length - 1, sx: rc.sx, sy: rc.sy, sw: rc.sw, sh: rc.sh, th0: up ? Math.PI / 2 : 0, eP: half, eN: half });
+    });
+    if (!pts.length) pts.push({ x: 0, z: 0 }, { x: 0, z: 1 });
+    return (e[key] = { pts, segs, joints: [], legs: [], caps: [], broken: true, split: true, horiz: base.horiz, size: base.size, ax, ay, bb, own, rects, W });
+  }
+  // the pixels a part owns, cut out of whichever picture is being drawn (wounded frame, white flash ...), cached per picture
+  const partCache = new WeakMap();
+  function partsFor(P, img) {
+    let m = partCache.get(img); if (!m) partCache.set(img, (m = new Map()));
+    let arr = m.get(P); if (arr) return arr;
+    const W = img.width, Hh = img.height, ok = W === P.W, sd = img.getContext('2d').getImageData(0, 0, W, Hh).data;
+    arr = P.rects.map((rc, id) => {
+      if (rc.sw <= 0) return null; const [cv, g] = G.Art.canvas(rc.sw, rc.sh), im = g.createImageData(rc.sw, rc.sh), d = im.data;
+      for (let y = 0; y < rc.sh; y++) for (let x = 0; x < rc.sw; x++) { const X0 = rc.sx + x, Y0 = rc.sy + y; if (!ok || P.own[Y0 * W + X0] !== id) continue; const i = (Y0 * W + X0) * 4, j = (y * rc.sw + x) * 4; d[j] = sd[i]; d[j + 1] = sd[i + 1]; d[j + 2] = sd[i + 2]; d[j + 3] = sd[i + 3]; }
+      g.putImageData(im, 0, 0); return cv;
+    });
+    m.set(P, arr); return arr;
   }
 
   // ---------- a body in motion ----------
@@ -114,9 +172,9 @@ G.Ragdoll = (() => {
   //      over (overkill 0..1), heavy (killed by a heavy hitter), ranged, mvx, wl, wr (field edges), big, noLegs }
   function make(o) {
     if (!KIND[o.body] || !o.f || !o.f.c) return null;
-    const P = plan(o.f, o.body, o.noLegs);
+    const P = o.explode ? planX(o.f, o.body) : plan(o.f, o.body, o.noLegs);
     let pts = P.pts, segs = P.segs;
-    if (P.broken) { const np = [], ns = []; segs.forEach((s) => { np.push(pts[s.a], pts[s.b]); ns.push(Object.assign({}, s, { a: np.length - 2, b: np.length - 1 })); }); pts = np; segs = ns; }
+    if (P.broken && !P.split) { const np = [], ns = []; segs.forEach((s) => { np.push(pts[s.a], pts[s.b]); ns.push(Object.assign({}, s, { a: np.length - 2, b: np.length - 1 })); }); pts = np; segs = ns; }
     const n = pts.length, X = new Float64Array(n), Z = new Float64Array(n), PX = new Float64Array(n), PZ = new Float64Array(n), r = new Float64Array(n);
     const m = clamp(P.size / 20, 0.7, 4.5), sq = Math.sqrt(m), air = o.alt > 6, face = o.face || 1;
     let V = (o.heavy ? 95 : 32) * (1 + 1.6 * (o.over || 0)), U = (o.heavy ? 85 : 18) * (1 + 2 * (o.over || 0));
@@ -131,7 +189,18 @@ G.Ragdoll = (() => {
     let kd = o.kd, style = 'back';
     if (!P.horiz && !P.broken && !air && !o.heavy) { const q = Math.random(); if (q < 0.28) { style = 'crumple'; V *= 0.15; U = 0; } else if (q < 0.5) { style = 'fwd'; kd = -kd; V *= 0.75; } }
     const wph = Math.random() * 6.28;
-    for (let i = 0; i < n; i++) {
+    if (o.explode) { // blown apart: every piece flies out from the middle of the body, spinning, then bounces and lands
+      const pw = o.explode; let bx = 0, bz = 0; for (const p of pts) { bx += p.x / n; bz += p.z / n; }
+      for (const sg of segs) {
+        if (sg.empty) continue; const a = sg.a, b = sg.b, mx = (pts[a].x + pts[b].x) / 2, mz = (pts[a].z + pts[b].z) / 2;
+        let dx = mx - bx, dz = mz - bz + 2; const L0 = Math.hypot(dx, dz) || 1; dx /= L0; dz /= L0;
+        const pm = clamp(Math.sqrt(sg.sw * sg.sh) / 8, 0.6, 5), sp = (55 + 45 * pw) * (0.7 + Math.random() * 0.6) / Math.sqrt(pm);
+        const vx = dx * sp + o.kd * 22 * pw + mom, vz = Math.max(0, dz) * sp * 0.5 + (75 + 35 * pw) * (0.6 + Math.random() * 0.6) / Math.sqrt(pm);
+        const ux = pts[b].x - pts[a].x, uz = pts[b].z - pts[a].z, L = Math.hypot(ux, uz) || 1, w = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * (4 + 3 * pw)) / Math.sqrt(pm), t = w * L / 2;
+        const qx = -uz / L * t, qz = ux / L * t; // spin: the two ends move opposite ways across the piece
+        for (const [i, sgn2] of [[a, -1], [b, 1]]) { X[i] = pts[i].x; Z[i] = pts[i].z + (air ? o.alt : 0); PX[i] = X[i] - (vx + sgn2 * qx) * H; PZ[i] = Z[i] - (vz + sgn2 * qz) * H; }
+      }
+    } else for (let i = 0; i < n; i++) {
       const p = pts[i], w = P.horiz ? 1 : Math.pow(clamp(p.z / zTop, 0, 1), 0.9);
       let vx = kd * V * (P.horiz ? 0.8 : w) + mom, vz = U * (P.horiz ? 1 : 0.35 + 0.65 * w);
       if (style === 'crumple') { if (i === 1) vx += 26 * sgn / sq; if (i >= n - 2) vx -= 22 * sgn / sq; } // knees buckle forward, the upper body tips the other way and topples
@@ -143,7 +212,7 @@ G.Ragdoll = (() => {
       if (!P.horiz && i === n - 1) vx += rnd() * 6; // break the symmetry so even an unpushed body folds somewhere
       X[i] = p.x; Z[i] = p.z + (air ? o.alt : 0); PX[i] = X[i] - vx * H; PZ[i] = Z[i] - vz * H;
     }
-    if (P.broken) for (let s = 0; s < segs.length; s++) { // pieces scatter and spin on their own
+    if (P.broken && !P.split) for (let s = 0; s < segs.length; s++) { // pieces scatter and spin on their own
       const sc = o.body === 'construct' ? 0.4 : 1, a = segs[s].a, b = segs[s].b, kx = rnd() * 50 * sc, kz = Math.random() * 35 * sc, tw = rnd() * 40;
       PX[a] -= kx * H; PX[b] -= kx * H; PZ[a] -= (kz + tw) * H; PZ[b] -= (kz - tw) * H;
     }
@@ -230,15 +299,16 @@ G.Ragdoll = (() => {
 
   // ---------- drawing (local space: x forward, canvas y down; the caller translates to the ground point and mirrors for facing) ----------
   function drawParts(c, R, img, bounds) {
-    const { X, Z, segs, pts } = R, ax = R.P.ax, ay = R.P.ay;
-    const put = (px, pz, ang, sx, sy, sw, sh, dx, dy) => {
+    const { X, Z, segs, pts } = R, ax = R.P.ax, ay = R.P.ay, parts = img ? partsFor(R.P, img) : null, nS = R.P.segs.length;
+    const put = (px, pz, ang, part, sw, sh, dx, dy) => {
+      if (!sw || !sh) return;
       if (bounds) { const co = Math.cos(-ang), si = Math.sin(-ang); for (const [qx, qy] of [[dx, dy], [dx + sw, dy], [dx, dy + sh], [dx + sw, dy + sh]]) { const wx = px + qx * co - qy * si, wy = -pz + qx * si + qy * co; if (wx < bounds[0]) bounds[0] = wx; if (wy < bounds[1]) bounds[1] = wy; if (wx > bounds[2]) bounds[2] = wx; if (wy > bounds[3]) bounds[3] = wy; } return; }
-      c.save(); c.translate(px, -pz); if (Math.abs(ang) > 0.002) c.rotate(-ang); c.drawImage(img, sx, sy, sw, sh, dx, dy, sw, sh); c.restore();
+      if (!part) return; c.save(); c.translate(px, -pz); if (Math.abs(ang) > 0.002) c.rotate(-ang); c.drawImage(part, dx, dy); c.restore();
     };
-    for (const L of R.legs) { const l = L.l, ang = Math.atan2(L.tz - L.rz, L.tx - L.rx) + Math.PI / 2; put(L.rx, L.rz, ang, l.sx, l.sy, l.sw, l.sh, l.sx - l.pc, l.sy - l.yb); }
+    R.legs.forEach((L, i) => { const l = L.l, ang = Math.atan2(L.tz - L.rz, L.tx - L.rx) + Math.PI / 2; put(L.rx, L.rz, ang, parts && parts[nS + i], l.sw, l.sh, l.sx - l.pc, l.sy - l.yb); });
     if (!R.P.broken && img !== null && !bounds) for (const cp of R.P.caps) { // the joint caps fill any gap a bend opens (behind the bands)
       c.fillStyle = img === R.src ? cp.col : '#ffffff'; c.beginPath(); c.arc(X[cp.p], -Z[cp.p], cp.r, 0, 7); c.fill(); }
-    for (const s of segs) { const ang = segAng(R, s) - s.th0, pa = pts[s.a]; put(X[s.a], Z[s.a], ang, s.sx, s.sy, s.sw, s.sh, s.sx - ax - pa.x, s.sy - ay + pa.z); }
+    segs.forEach((s, k) => { if (s.empty) return; const ang = segAng(R, s) - s.th0, pa = pts[s.a]; put(X[s.a], Z[s.a], ang, parts && parts[k], s.sw, s.sh, s.sx - ax - pa.x, s.sy - ay + pa.z); });
   }
   function draw(c, R, o) { // o: { darken, white }
     c.save(); c.translate(Math.round(R.x0), Math.round(R.y)); if (R.face < 0) c.scale(-1, 1);

@@ -111,6 +111,10 @@
       hdN = [shN[0] + reach * 0.8, shN[1] + reach * 0.46];
       hdF = two || fists ? [shN[0] + reach * 0.66, shN[1] + reach * 0.56] : [shF[0] - 8, shF[1] + reach * 0.74];
     } else { hdN = J(shN[0], shN[1], reach * 0.9, -sw * 0.34 + 0.16); hdF = J(shF[0], shF[1], reach * 0.9, sw * 0.3 - 0.1); }
+    if (atk && pose.atkVar === 'sweep' && !wing) { // a flat sweep: wound back low behind the hip, then swung straight out in front
+      if (atk === 1) { hdN = [shN[0] - reach * 0.78, shN[1] + reach * 0.32]; hdF = two ? [shN[0] - reach * 0.6, shN[1] + reach * 0.42] : [shF[0] + 4, shF[1] + reach * 0.78]; }
+      else { hdN = [shN[0] + reach * 0.86, shN[1] + reach * 0.34]; hdF = two ? [shN[0] + reach * 0.68, shN[1] + reach * 0.4] : [shF[0] - 6, shF[1] + reach * 0.72]; }
+    }
     const elN = ik(shN, hdN, UL, FL, -1), elF = ik(shF, hdF, UL, FL, -1);
     const jt = { hipN, hipF, kneeN, kneeF, footN, footF, shN, shF, elN, elF, hdN, hdF, head, headR, cx, chestY, b, hipY, sw, pose, tier, q, S, H, skin };
     const crease = (x, y, rx, ry, rot, t0, t1, col, w = q * 0.9) => { // a dark curved line along part of an ellipse
@@ -203,9 +207,11 @@
   }
 
   // ---------- weapons ----------
+  // weapon angle per pose: raised (atk 1) / slammed down (atk 2) / carried; the 'sweep' attack swings it back low, then flat across in front
+  const AW = (j, up, down, idle) => j.pose.atk && j.pose.atkVar === 'sweep' ? (j.pose.atk === 1 ? -1.5 : 1.35) : j.pose.atk === 1 ? up : j.pose.atk === 2 ? down : idle;
   const W8 = {
     club(P, j, big, tier = big ? 3 : 1) { // gnarled wood → studded with bone teeth → iron-banded with steel spikes
-      const a = j.pose.atk === 1 ? -2.6 : j.pose.atk === 2 ? 1.75 : 0.55 + j.sw * 0.1, L = tier >= 3 ? 34 : 30;
+      const a = AW(j, -2.6, 1.75, 0.55 + j.sw * 0.1), L = tier >= 3 ? 34 : 30;
       const [hx, hy] = j.hdN, [tx, ty] = J(hx, hy, L, a), [bx, by] = J(hx, hy, 4, a + PI), wood = tier >= 3 ? '#5a3e26' : '#6b4a2e';
       const d = [(tx - hx) / L, (ty - hy) / L], n = [-d[1], d[0]];
       cap(P, bx, by, tx, ty, 2.6, tier >= 3 ? 7.2 : 6.4, OL(wood)); cap(P, bx, by, tx, ty, 1.9, tier >= 3 ? 6.4 : 5.6, sh(wood, -0.25)); cap(P, bx - 0.6, by - 0.6, tx - 0.8, ty - 0.8, 1.1, tier >= 3 ? 4.6 : 4, wood);
@@ -217,7 +223,7 @@
       if (tier >= 2) band(P, hx, hy, tx, ty, 0.08, 3, '#3a2616'); // leather grip
     },
     trunk(P, j, tier) { // a whole tree trunk; iron-capped at tier 3
-      const a = j.pose.atk === 1 ? -2.55 : j.pose.atk === 2 ? 1.7 : 2.45 + j.sw * 0.08, L = 46;
+      const a = AW(j, -2.55, 1.7, 2.45 + j.sw * 0.08), L = 46;
       const [hx, hy] = j.hdN, [tx, ty] = J(hx, hy, L, a), [bx, by] = J(hx, hy, 8, a + PI);
       limb(P, bx, by, tx, ty, 9, '#5e4028');
       for (let i = 0; i < 5; i++) { const t = 0.2 + i * 0.17; P.l(hx + (tx - hx) * t - 2, hy + (ty - hy) * t, hx + (tx - hx) * t + 2, hy + (ty - hy) * t + 1, 0.8, '#3e2a18'); }
@@ -226,7 +232,7 @@
       else { ball(P, tx, ty, 8.5, 8.5, '#6a6e76'); band(P, hx, hy, tx, ty, 0.85, 6, '#4a4e56'); for (let i = 0; i < 6; i++) { const aa = i * PI / 3; P.p([[tx + Math.cos(aa) * 7, ty + Math.sin(aa) * 7], [tx + Math.cos(aa) * 13, ty + Math.sin(aa) * 13], [tx + Math.cos(aa + 0.35) * 7, ty + Math.sin(aa + 0.35) * 7]], '#bfc4cc'); } }
     },
     iceaxe(P, j, tier) {
-      const a = j.pose.atk === 1 ? -2.55 : j.pose.atk === 2 ? 1.7 : 2.55 + j.sw * 0.08, L = tier >= 3 ? 44 : 38;
+      const a = AW(j, -2.55, 1.7, 2.55 + j.sw * 0.08), L = tier >= 3 ? 44 : 38;
       const [hx, hy] = j.hdN, [tx, ty] = J(hx, hy, L, a), [bx, by] = J(hx, hy, 6, a + PI);
       limb(P, bx, by, tx, ty, 3.6, tier >= 2 ? '#4a4e58' : '#6b4a2e');
       const n = Math.atan2(ty - hy, tx - hx) + PI / 2, bw = tier >= 3 ? 15 : 12;
@@ -236,7 +242,7 @@
       for (let i = 0; i < 3; i++) P.p([[tx - 2 + i * 2, ty + 3], [tx - 1 + i * 2, ty + 8 + i], [tx + i * 2, ty + 3]], '#e8f8ff');
     },
     flamesword(P, j, tier) {
-      const a = j.pose.atk === 1 ? -2.55 : j.pose.atk === 2 ? 1.7 : 2.6 + j.sw * 0.08, L = tier >= 3 ? 50 : 44;
+      const a = AW(j, -2.55, 1.7, 2.6 + j.sw * 0.08), L = tier >= 3 ? 50 : 44;
       const [hx, hy] = j.hdN, [tx, ty] = J(hx, hy, L, a);
       const n = Math.atan2(ty - hy, tx - hx) + PI / 2, w = 4.5;
       P.l(hx - Math.cos(n) * 7, hy - Math.sin(n) * 7, hx + Math.cos(n) * 7, hy + Math.sin(n) * 7, 3, tier >= 3 ? '#e8c040' : '#5a5458');
@@ -248,7 +254,7 @@
       const [px, py] = J(hx, hy, 5, a + PI); ball(P, px, py, 2.6, 2.6, tier >= 3 ? '#e8c040' : '#6a6468');
     },
     trident(P, j, tier) {
-      const a = j.pose.atk === 1 ? -2.6 : j.pose.atk === 2 ? 1.6 : 2.95 + j.sw * 0.05, L = 58;
+      const a = AW(j, -2.6, 1.6, 2.95 + j.sw * 0.05), L = 58;
       const [hx, hy] = j.hdN, [tx, ty] = J(hx, hy, L * 0.75, a), [bx, by] = J(hx, hy, L * 0.3, a + PI);
       limb(P, bx, by, tx, ty, 3.2, '#b08a3a');
       const d = [(tx - hx) / (L * 0.75), (ty - hy) / (L * 0.75)], n = [-d[1], d[0]];
@@ -726,7 +732,7 @@
 
   // ---------- register sprites ----------
   // the cyclops also gets 'fly' frames: the battle shows them while he channels, i.e. while he holds a torn-up boulder overhead
-  for (const k in GIANTS) A.register(k === 'cyclops' ? 'cyclops' : k === 'troll' ? 'troll' : 'gi_' + k, (pose, tier) => biped(GIANTS[k], pose, tier), { fly: !!GIANTS[k].boulder });
+  for (const k in GIANTS) A.register(k === 'cyclops' ? 'cyclops' : k === 'troll' ? 'troll' : 'gi_' + k, (pose, tier) => biped(GIANTS[k], pose, tier), { fly: !!GIANTS[k].boulder, atkVars: ['sweep'] });
   for (const k in GOLEMS) A.register('gi_' + k, (pose, tier) => golem(GOLEMS[k], pose, tier));
   A.register('gi_animated_armor', animatedArmor);
   for (const k in ELEM) A.register('gi_' + k, (pose, tier) => elemental(k, pose, tier));

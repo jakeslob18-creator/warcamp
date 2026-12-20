@@ -555,7 +555,7 @@
       pal: WYV_PAL[T - 1], k: [0.52, 0.58, 0.68][T - 1], wings: true, frontLegs: false, neckL: 0.78, head: 1.08, chub: [0.9, 0.96, 1.0][T - 1],
       wingS: [0.92, 1.05, 1.2][T - 1], spikes: [3, 5, 8][T - 1], stinger: T >= 3 ? '#e8e0b0' : '#cfc390', veins: false, scars: T >= 3 ? undefined : false,
       extra: (g, P, a) => { at = a; M = g.getTransform(); drawSaddle(g, a, T); },
-      postFinish: withRider ? (c) => { info = compositeRider(c, at, M, pose, T); } : null,
+      postFinish: withRider ? (c) => { info = compositeRider(c, at, M, pose.atkVar ? Object.assign({}, pose, { atk: 0 }) : pose, T); } : null, // the rider holds on while the wyvern stings
     });
     if (info) {
       f.h = Math.max(f.h, f.ay - info.top);
@@ -691,8 +691,8 @@
   };
   const humanoidGen2 = (key) => (pose, tier) => { const f = figure(SPECS2[key], Object.assign({}, pose, { tier })); f.face = { x: f.face.x - f.face.r * 0.3, y: f.face.y + f.face.r * 0.9, r: f.face.r * 1.75 }; return f; }; // card close-ups show the gear, not just the face
 
-  A.register('wyvern_rider', (pose, tier) => cached(`wr|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.unarmed ? 1 : 0}`, () => wyvernRiderGen(pose, tier, true)), { fly: true });
-  A.register('wyvern_rider_mount', (pose, tier) => cached(`wm|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}`, () => wyvernRiderGen(pose, tier, false)), { fly: true });
+  A.register('wyvern_rider', (pose, tier) => cached(`wr|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.unarmed ? 1 : 0}|${pose.atkVar || ''}`, () => wyvernRiderGen(pose, tier, true)), { fly: true, atkVars: ['tail'] });
+  A.register('wyvern_rider_mount', (pose, tier) => cached(`wm|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => wyvernRiderGen(pose, tier, false)), { fly: true, atkVars: ['tail'] });
   A.register('wyvern_rider_orc', humanoidGen2('wyvern_rider_orc'), {});
   A.register('black_orc', humanoidGen2('black_orc'), {});
   A.register('boar_rider', boarRiderGen, {});

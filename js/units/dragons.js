@@ -71,14 +71,16 @@
     const OY = 26, W = Math.ceil(170 * k), H = Math.ceil((112 + OY) * k);
     const [c, g] = A.canvas(W, H), P = A.pen(g); g.scale(k, k); g.translate(0, OY);
     const wing = pose.wing || 0, flying = wing > 0, ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), sw2 = Math.cos(ph * Math.PI / 2);
-    const open = pose.atk === 2 || (flying && pose.atk) ? 1 : pose.atk === 1 ? 0.35 : 0;
+    // attack variants (ground): 'claw' = the near foreleg rears up then rakes down; 'tail' = the tail curls up, then lashes over the back
+    const av = pose.atk && pose.atkVar && (!flying || pose.atkVar === 'tail') ? pose.atkVar : null; // in the air only the tail lash works
+    const open = av ? (av === 'tail' && pose.atk === 2 ? 0.35 : 0.12) : pose.atk === 2 || (flying && pose.atk) ? 1 : pose.atk === 1 ? 0.35 : 0;
     // proportions by tier: wyrmlings are chubby with big heads, adults are long, spiky and ancient
     const head = o.head || [1.35, 1.12, 1][T - 1], neckL = o.neckL || [0.62, 0.88, 1][T - 1], wingS = o.wingS || [0.62, 0.86, 1.08][T - 1], chub = o.chub || [1.14, 1.04, 1][T - 1];
     const hasWings = o.wings !== false, frontLegs = o.frontLegs !== false;
     const body = pal.body, bodyT = tones(body), dark = SH(body, -0.42), belly = pal.belly;
     const gy = flying ? 88 : 98; // feet line (design px); flyers tuck legs
     const bx = 70, by = (flying ? 58 : 64) + (flying ? (wing === 1 ? -2 : 2) : Math.abs(sw2) * 0.8);
-    const tilt = flying ? -0.12 : 0;
+    const tilt = flying ? -0.12 : av === 'claw' ? (pose.atk === 1 ? -0.12 : 0.07) : av === 'tail' ? (pose.atk === 1 ? 0.03 : -0.04) : 0;
     const bodyRX = 27, bodyRY = 15.5 * chub;
     // ---- wings: arm bone + 3 finger bones, scalloped membrane with lighter veins ----
     const wingPts = (side) => { // side -1 far, +1 near
@@ -124,16 +126,18 @@
     // ---- tail ----
     function drawTail() {
       const sway = flying ? 4 : sw * 3;
-      const pts = curve([bx - 22, by + 2], [bx - 52, by + 14 + sway], [bx - 74, by + 30 - sway * 0.5], 16);
+      const pts = av === 'tail' ? (pose.atk === 1 && !flying ? curve([bx - 22, by + 2], [bx - 52, by - 20], [bx - 40, by - 54], 16) // coiled up high behind
+        : curve([bx - 22, by + 2], [bx - 34, by - 46], [bx + 22, by - 44], 16)) // lashed over the back, the tip out past the shoulders
+        : curve([bx - 22, by + 2], [bx - 52, by + 14 + sway], [bx - 74, by + 30 - sway * 0.5], 16);
       tube(g, pts, 9 * chub, 1.6, body, 1.1);
       // belly plates on tail underside
       for (let i = 2; i < pts.length - 3; i += 2) { const p = pts[i], r = (9 - 7.4 * i / 16) * chub; P.e(p[0] + 0.5, p[1] + r * 0.6, r * 0.65, r * 0.32, SH(belly, -0.1)); }
       // dorsal tail spikes
       const n = [3, 5, 8][T - 1];
       for (let i = 0; i < n; i++) { const p = pts[Math.round(2 + i * (pts.length - 5) / n)], r = (9 - 7 * i / n) * chub; P.p([[p[0] - 2, p[1] - r * 0.7], [p[0] - 1, p[1] - r * 0.7 - 2.5 - (T - 1)], [p[0] + 1.4, p[1] - r * 0.7]], SH(pal.horn, -0.1)); }
-      const tip = pts[pts.length - 1];
-      if (o.stinger) { vol(g, poly([[tip[0] + 2, tip[1] - 3], [tip[0] - 9, tip[1] - 6], [tip[0] - 4, tip[1] + 1], [tip[0] + 2, tip[1] + 3]]), tones(o.stinger), 0.5); P.e(tip[0] - 8, tip[1] - 4, 1.4, 1.4, pal.glow); }
-      else if (color === 'red' || color === 'black') P.p([[tip[0] + 2, tip[1] - 3], [tip[0] - 7, tip[1] + 1], [tip[0] + 2, tip[1] + 4]], SH(pal.horn, -0.2)); // spade / barb
+      const tip = pts[pts.length - 1], fx = tip[0] > pts[pts.length - 3][0] ? -1 : 1, X = (dx) => tip[0] + dx * fx; // fx: the tail end points back (+1) or, lashed forward, ahead (-1)
+      if (o.stinger) { vol(g, poly([[X(2), tip[1] - 3], [X(-9), tip[1] - 6], [X(-4), tip[1] + 1], [X(2), tip[1] + 3]]), tones(o.stinger), 0.5); P.e(X(-8), tip[1] - 4, 1.4, 1.4, pal.glow); }
+      else if (color === 'red' || color === 'black') P.p([[X(2), tip[1] - 3], [X(-7), tip[1] + 1], [X(2), tip[1] + 4]], SH(pal.horn, -0.2)); // spade / barb
       if (color === 'white') for (let i = 0; i < 3; i++) P.p([[tip[0] + i * 3, tip[1] - 1], [tip[0] + i * 3 - 2, tip[1] - 5 - i], [tip[0] + i * 3 + 2, tip[1] - 1]], '#e8f6ff');
       if (color === 'green') P.p([[tip[0] + 3, tip[1] - 5], [tip[0] - 6, tip[1]], [tip[0] + 3, tip[1] + 5], [tip[0] + 6, tip[1]]], SH(body, 0.15));
       if (color === 'blue') P.p([[tip[0] + 2, tip[1] - 2], [tip[0] - 5, tip[1] - 6], [tip[0] - 2, tip[1]], [tip[0] - 5, tip[1] + 6]], pal.horn);
@@ -145,6 +149,14 @@
       if (flying) { // tucked under the belly, claws dangling
         tube(g, [[x, y], [x + (front ? 5 : -2), y + 9], [x + (front ? 9 : 4), y + 14]], front ? 5.2 : 6.5, 3, col, 0.8);
         for (let i = 0; i < 3; i++) P.l(x + (front ? 9 : 4) + i * 1.6, y + 15, x + (front ? 11 : 6) + i * 1.8, y + 18, 1.1, pal.claw);
+        return;
+      }
+      if (av === 'claw' && front && !far) { // the raking foreleg: raised high with the claws forward, then swept down and out
+        const up = pose.atk === 1, j2 = up ? [[x, y + 2], [x + 8, y - 12], [x + 16, y - 25], [x + 25, y - 28]] : [[x, y + 2], [x + 10, y + 5], [x + 19, y + 14], [x + 27, y + 21]];
+        vol(g, ell(x, y + 3, 7.5, 9.5, 0.2), tones(col), 1.5); tube(g, j2, 5.4, 3.4, col, 0.9);
+        const [px, py] = j2[3], [qx, qy] = j2[2], d = Math.atan2(py - qy, px - qx);
+        for (let i = -1; i <= 1; i++) { const a2 = d + i * 0.35; P.p([[px + Math.cos(a2 - 1.2) * 1.6, py + Math.sin(a2 - 1.2) * 1.6], [px + Math.cos(a2) * 7, py + Math.sin(a2) * 7], [px + Math.cos(a2 + 1.2) * 1.6, py + Math.sin(a2 + 1.2) * 1.6]], pal.claw); }
+        if (!up) for (let i = 0; i < 3; i++) P.l(px + 8 + i * 2, py - 8 + i * 4, px + 14 + i * 2, py - 3 + i * 4, 0.8, 'rgba(255,255,255,0.55)'); // the rake's swish
         return;
       }
       const foot = [x + phase * 8 + (front ? 3 : 2), gy - 2];
@@ -253,7 +265,7 @@
     return frame(c, bx * k, (gy + OY) * k, (gy - 14) * k, { x: fxp, y: fyp, r: 14 * head * k });
   }
   for (const col of Object.keys(DPAL)) {
-    A.register('dragon_' + col, (pose, tier) => cached(`d|${col}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}`, () => drawDragon(col, pose, tier)), { fly: true });
+    A.register('dragon_' + col, (pose, tier) => cached(`d|${col}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawDragon(col, pose, tier)), { fly: true, atkVars: ['claw', 'tail'] });
   }
   // alias: packs, icons and old references keep working (adult red dragon art)
   A.register('dragon', (pose) => cached(`d|red|3|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}`, () => drawDragon('red', pose, 3)), { fly: true });
@@ -268,7 +280,7 @@
       spikes: [3, 6, 9][tier - 1], stinger: tier >= 3 ? '#e8e0b0' : '#cfc390', veins: tier >= 3,
     });
   }
-  A.register('wyvern', (pose, tier) => cached(`w|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}`, () => drawWyvern(pose, tier)), { fly: true });
+  A.register('wyvern', (pose, tier) => cached(`w|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawWyvern(pose, tier)), { fly: true, atkVars: ['tail'] });
 
   // ---------------------------------------------------------------------------------------------
   // DRAKE RIDERS (rare): dragonfolk lancer on a wingless drake; gear and barding grow per tier
@@ -337,15 +349,17 @@
     const heads = [];
     for (let i = 0; i < n; i++) {
       const t = n === 1 ? 0.55 : i / (n - 1), a = -1.95 + t * 1.7, len = 36 + (1 - Math.abs(t - 0.55) * 1.6) * 14 + (i % 2) * 5, bxN = bx + 2 + t * 24, byN = by - 12 + t * 6;
-      const wob = Math.sin(ph * 1.6 + i * 1.7) * 3, lx = Math.cos(a) * (len + lunge * 8) + wob + lunge * 6, ly = Math.sin(a) * (len + lunge * 2);
-      heads.push({ i, far: i % 2 === 1, p0: [bxN, byN], p1: [bxN + lx * 0.15 + 10, byN + ly * 0.6], p2: [bxN + lx, byN + ly], a });
+      // attack variants: 'odd' / 'even' = only every other head strikes while the rest rear back (default: all of them at once)
+      const lg = !pose.atkVar ? lunge : (pose.atkVar === 'odd') === (i % 2 === 1) ? lunge * 1.25 : -lunge * 0.35;
+      const wob = Math.sin(ph * 1.6 + i * 1.7) * 3, lx = Math.cos(a) * (len + lg * 8) + wob + lg * 6, ly = Math.sin(a) * (len + lg * 2);
+      heads.push({ i, far: i % 2 === 1, p0: [bxN, byN], p1: [bxN + lx * 0.15 + 10, byN + ly * 0.6], p2: [bxN + lx, byN + ly], a, strike: !pose.atkVar || lg * lunge > 0 });
     }
     heads.sort((a, b) => (b.far ? 1 : 0) - (a.far ? 1 : 0) || a.p2[1] - b.p2[1]);
     for (const h of heads) {
       const col = h.far ? SH(body, -0.22) : body, pts = curve(h.p0, h.p1, h.p2, 10);
       tube(g, pts, 7.5, 5, col, 1.1);
       for (let j = 1; j < pts.length - 1; j++) P.e(pts[j][0] + 2.6, pts[j][1] + 2, 1.6, 2.2, SH(HPAL.belly, h.far ? -0.35 : -0.1));
-      const [x, y] = h.p2, open = pose.atk === 2 ? 1 : (h.i % 3 === 1 ? 0.35 : 0);
+      const [x, y] = h.p2, open = pose.atk === 2 && h.strike ? 1 : (h.i % 3 === 1 ? 0.35 : 0);
       g.save(); g.translate(x, y); g.rotate(Math.max(-0.5, Math.min(0.3, h.a + 0.9)));
       vol(g, poly([[-3, 2], [13, 3 + open * 5], [12, 5 + open * 6], [-2, 6]]), [SH(col, -0.5), SH(col, -0.3)], 0.5);
       if (open) { P.p([[0, 3], [12, 3.5], [10, 4 + open * 5]], '#6a1420'); for (let q = 0; q < 3; q++) P.r(2 + q * 3.5, 3.4, 0.9, 1.6, HPAL.claw); }
@@ -364,8 +378,8 @@
     return frame(c, bx * k, (gy + OY) * k, (gy - 20) * k, { x: (top.p2[0] + 6) * k, y: (top.p2[1] + OY) * k, r: 16 * k });
   }
   const HYDRA_HEADS = [3, 4, 5];
-  for (let n = 1; n <= 7; n++) A.register('hydra_h' + n, (pose, tier) => cached(`h|${n}|${tier}|${pose.walk || 0}|${pose.atk || 0}`, () => drawHydra(pose, tier, n)));
-  A.register('hydra', (pose, tier) => cached(`h|${HYDRA_HEADS[tier - 1]}|${tier}|${pose.walk || 0}|${pose.atk || 0}`, () => drawHydra(pose, tier, HYDRA_HEADS[tier - 1])));
+  for (let n = 1; n <= 7; n++) A.register('hydra_h' + n, (pose, tier) => cached(`h|${n}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.atkVar || ''}`, () => drawHydra(pose, tier, n)), { atkVars: ['odd', 'even'] });
+  A.register('hydra', (pose, tier) => cached(`h|${HYDRA_HEADS[tier - 1]}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.atkVar || ''}`, () => drawHydra(pose, tier, HYDRA_HEADS[tier - 1])), { atkVars: ['odd', 'even'] });
 
   // ---------------------------------------------------------------------------------------------
   // REPTILIAN BIPEDS: kobolds and dragonfolk (digitigrade legs, tail, snout, gear by tier)
