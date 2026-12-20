@@ -83,4 +83,12 @@
     const d = G.UNITS[id]; if (!d || d.hidden || d.enemyOnly || (d.rarity !== 'common' && d.rarity !== 'uncommon')) continue;
     const f = (d.count || 1) >= 2 ? 0.95 : 1.05; d.hp = Math.max(1, Math.round(d.hp * f)); d.atk = Math.round(d.atk * f * 10) / 10;
   }
+  // v0.9.5: slow, heavy melee (single bodies that are flagged heavy or move at 22 or slower) got out-manoeuvred once archers
+  // learned to kite and flyers to dive, so they start a little sturdier: +6% attack, +8% health (+12% for the slowest, speed 20 or less)
+  G.HEAVY_BUFF = [];
+  for (const id in G.UNITS) {
+    const d = G.UNITS[id]; if (!d || d.hidden || d.enemyOnly || d.ranged || d.rarity === 'mythic' || (d.count || 1) !== 1) continue;
+    if (!d.heavy && !((d.speed || 99) <= 22)) continue;
+    d.hp = Math.round(d.hp * ((d.speed || 99) <= 20 ? 1.12 : 1.08)); d.atk = Math.round(d.atk * 1.06 * 10) / 10; G.HEAVY_BUFF.push(id);
+  }
 })();

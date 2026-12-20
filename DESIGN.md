@@ -118,6 +118,7 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Big units have alternate attacks: dragons bite, rake with a claw or lash the tail; wyverns sting; giants smash overhead or sweep low; the hydra strikes with all heads or alternating heads; the chimera bites, butts with the goat head or strikes with the serpent tail.
 - Every winged unit beats its wings on the same clock (2.5 flaps a second), whether moving or not.
 - Whips are heavy: the hand eases instead of snapping, the rope has drag and a speed limit.
+- Slow, heavy melee (single bodies flagged heavy or with speed 22 or less, not mythic) start sturdier: +6% attack, +8% health (+12% at speed 20 or less), so they hold up against kiting archers and diving flyers (v0.9.5).
 - Footprints scale with the unit's body (a higher tier's bigger feet leave bigger prints).
 - Deaths: every pixel of a body belongs to one part, so bodies stay connected (no stray tail tips); legs come only from the middle of the body. A big overkill blows the body apart at its joints: head, arms, torso and legs fly, tumble and land among the blood.
 - Press-and-hold (or click-and-hold) on any unit on the battlefield shows its details, in deploy and during the fight.
