@@ -333,29 +333,44 @@ G.HAND_W = 50; G.HAND_H = 70; // at card scale 1 (phones); G.CARD_K grows them o
 G.drawHandStrip = (c, t, y, opts = {}) => {
   const s = RN.s, K = G.CARD_K || 1, cw = Math.round(G.HAND_W * K), ch = Math.round(G.HAND_H * K), nAll = s.hand.length + s.spells.length;
   y -= ch - G.HAND_H; // callers give the top of a phone-sized strip; bigger cards grow upward and keep the bottom margin
-  const room = G.W - 80 - 8, step = Math.min(cw + 6, nAll > 1 ? (room - cw) / (nAll - 1) : cw);
-  // one row, always in order: rarity left to right, species side by side within a rarity, spells after the units of their rarity
-  const all = [...s.hand, ...s.spells].sort(G.cardOrder);
+  const room = G.W - 80 - 8 - (s.spells.length ? 8 : 0), step = Math.min(cw + 6, nAll > 1 ? (room - cw) / (nAll - 1) : cw);
+  // units on the left, spells on the right, each in the player's own order. Drag a card along the row to move it:
+  // it shows where it will land (units among units, spells among spells) and stays there
+  const hd = G.handDrag && (s.hand.includes(G.handDrag.card) || s.spells.includes(G.handDrag.card)) && !opts.onCard ? G.handDrag : (G.handDrag = null);
+  let hand = s.hand, spells = s.spells;
+  if (hd) { const sp = hd.card.kind === 'spell', L = sp ? spells : hand, base = sp ? 8 + hand.length * step + 8 : 8;
+    const ti = Math.max(0, Math.min(L.length - 1, Math.round((hd.x - cw / 2 - base) / step))), pv = L.filter((q) => q !== hd.card); pv.splice(ti, 0, hd.card); hd.ti = ti;
+    if (sp) spells = pv; else hand = pv; }
+  const all = [...hand, ...spells];
   c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(0, y - 5, G.W, G.H - y + 5);
   let x = 8, hovI = -1;
-  all.forEach((card, i) => { if (G.over(x, y, step, ch)) hovI = i; x += step; });
+  all.forEach((card, i) => { if (i === hand.length) x += 8; if (!hd && G.over(x, y, step, ch)) hovI = i; x += step; });
   x = 8;
   // gem mode: a gem was tapped - eligible units glow, tapping one previews and applies the evolution
   const gm = G.gemSel && s.gems[G.gemSel.gi] === G.gemSel.rar && !opts.onCard && !opts.noGems ? G.gemSel : (G.gemSel = null);
   const fits = (cd) => gm && cd.kind !== 'spell' && G.UNITS[cd.id] && G.UNITS[cd.id].rarity === gm.rar && (cd.tier || 1) < 3;
   const useOn = (cd) => G.showCard(cd, [{ label: 'Use gem', col: '#3d8b4a', fn: () => { RN.useGem(gm.gi, cd); G.gemSel = null; G.Sfx.play('gem'); G.Sfx.play('tierup'); G.toast(`${G.UNITS[cd.id].name} evolved to Tier ${cd.tier}!`, '#ffd23a'); RN.save(); } }], null, { allowOwned: true });
   all.forEach((card, i) => {
+    if (i === hand.length) x += 8;
     card._hx = x;
     const tap = () => { if (opts.onCard) return opts.onCard(card); if (gm) { if (fits(card)) useOn(card); else { G.Sfx.play('deny'); G.toast(`This gem evolves ${G.RAR[gm.rar].name.toLowerCase()} units`, '#ffb070'); } return; } G.handSel = G.handSel === card ? null : card; G.Sfx.play('cardSelect'); };
-    G.hit(x, y, i === all.length - 1 ? cw : step, ch, { info: card, click: tap }); // (the hand sorts itself: no dragging to reorder)
+    // press: a tap selects as before; pressing and dragging sideways picks the card up to move it
+    const down = () => { if (opts.onCard || gm) return; G.input.drag = {
+      move: (mx, my) => { if (!G.input.moved) return; if (!G.handDrag) { G.handSel = null; G.Sfx.play('cardSelect'); } G.handDrag = { card, x: mx, y: my, ti: G.handDrag && G.handDrag.ti }; },
+      drop: (mx, my, moved) => { const d = G.handDrag; G.handDrag = null; if (!moved || !d) { tap(); return; }
+        const L = card.kind === 'spell' ? s.spells : s.hand, from = L.indexOf(card); if (from >= 0 && d.ti != null && d.ti !== from) { L.splice(from, 1); L.splice(d.ti, 0, card); RN.save(); } G.Sfx.play('cardPlace'); },
+      cancel: () => { G.handDrag = null; } }; };
+    G.hit(x, y, i === all.length - 1 || i === hand.length - 1 ? cw : step, ch, { info: card, down, click: tap });
     card._hx = x; x += step;
   });
   const sel = G.handSel && all.includes(G.handSel) && !opts.onCard ? G.handSel : null;
   const order = all.map((cd, i) => i).sort((a, b) => (a === hovI) - (b === hovI) || (all[a] === sel) - (all[b] === sel));
   for (const i of order) { const cd = all[i], ok = fits(cd);
+    if (hd && cd === hd.card) { c.save(); c.strokeStyle = 'rgba(255,210,58,0.55)'; c.setLineDash([3, 3]); c.strokeRect(cd._hx + 0.5, y + 0.5, cw - 1, ch - 1); c.restore(); continue; } // its landing spot
     G.drawCardFx(c, cd, cd._hx, y, cw, ch, { time: t, hover: i === hovI && (G.input.ptype === 'mouse' || !G.input.ptype), sel: cd === sel || ok || cd === opts.selected, dim: (opts.dim && opts.dim(cd)) || (gm && !ok) });
     if (ok) { const col = G.RAR[gm.rar].color, pu = 0.55 + Math.sin(t * 6) * 0.35; c.save(); c.globalAlpha = pu; c.strokeStyle = col; c.lineWidth = 2; c.strokeRect(cd._hx - 2, y - 2, cw + 4, ch + 4); c.restore();
       c.fillStyle = '#140c10'; c.fillRect(cd._hx + cw / 2 - 20, y - 13, 40, 12); c.fillStyle = col; c.fillRect(cd._hx + cw / 2 - 19, y - 12, 38, 10); G.txt(c, 'EVOLVE', cd._hx + cw / 2, y - 7, '#140c10', 8, 'center', false, true); } }
+  if (hd) G.drawCardFx(c, hd.card, Math.round(Math.max(2, Math.min(G.W - cw - 2, hd.x - cw / 2))), y - 12, cw, ch, { time: t, hover: true }); // the card in hand, lifted
   if (gm) { // banner: what to do, and how to back out
     const col = G.RAR[gm.rar].color, bw = 300, bx = Math.round(G.W / 2 - bw / 2), by = y - 30;
     c.fillStyle = 'rgba(14,8,16,0.9)'; c.fillRect(bx, by, bw, 22); c.fillStyle = col; c.fillRect(bx, by, 3, 22);
@@ -439,7 +454,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.15.2', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.15.3', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

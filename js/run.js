@@ -40,11 +40,12 @@ G.Run = (() => {
       RN.s = { stage: 0, money: 0, hand: [], spells: [], relics: [], gems: [], map: null, node: 'start', visited: ['start'], shop: null, stats: { wins: 0, kills: 0 }, seed: (Math.random() * 1e9) | 0, started: false };
       R = G.Art.rng(RN.s.seed);
     },
-    save() { RN.sortHand(); try { localStorage.setItem(SAVE, JSON.stringify(RN.s)); } catch (e) {} }, // (every change ends in a save: the hand stays in order)
-    // the hand is always in order, left to right: rarity first (common → mythic), then species side by side within a
-    // rarity (spells after the units of their rarity), then by card, higher tier first
+    save() { try { localStorage.setItem(SAVE, JSON.stringify(RN.s)); } catch (e) {} },
+    // the player orders the hand (drag a card along the strip: units among units, spells among spells). A new card
+    // drops in where the sort would put it (rarity, then species) among what's there, without disturbing the rest
     sortHand() { if (!RN.s) return; if (RN.s.hand) RN.s.hand.sort(G.cardOrder); if (RN.s.spells) RN.s.spells.sort(G.cardOrder); },
-    load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.started) { d.hand = (d.hand || []).filter((c) => G.UNITS[c.id]); d.spells = (d.spells || []).filter((c) => G.SPELLS[c.id]); if (d.shop) d.shop.slots = (d.shop.slots || []).filter((o) => o.item || (o.card && (G.UNITS[o.card.id] || G.SPELLS[o.card.id]))); RN.s = d; RN.sortHand(); R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
+    insertCard(L, c) { const i = L.findIndex((o) => G.cardOrder(c, o) < 0); if (i < 0) L.push(c); else L.splice(i, 0, c); },
+    load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.started) { d.hand = (d.hand || []).filter((c) => G.UNITS[c.id]); d.spells = (d.spells || []).filter((c) => G.SPELLS[c.id]); if (d.shop) d.shop.slots = (d.shop.slots || []).filter((o) => o.item || (o.card && (G.UNITS[o.card.id] || G.SPELLS[o.card.id]))); RN.s = d; R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
     hasSave() { try { const d = JSON.parse(localStorage.getItem(SAVE)); return !!(d && d.started); } catch (e) { return false; } },
     clear() { try { localStorage.removeItem(SAVE); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
@@ -64,12 +65,12 @@ G.Run = (() => {
     },
     addCard(card) {
       const r = RN.canAdd(card);
-      if (r === 'merge') { const same = (card.kind === 'spell' ? RN.s.spells : RN.s.hand).find((c) => c.id === card.id && (c.tier || 1) < 3); same.tier = (same.tier || 1) + 1; RN.sortHand(); return { ok: true, merged: same }; }
+      if (r === 'merge') { const same = (card.kind === 'spell' ? RN.s.spells : RN.s.hand).find((c) => c.id === card.id && (c.tier || 1) < 3); same.tier = (same.tier || 1) + 1; return { ok: true, merged: same }; }
       if (r !== 'ok') return { ok: false, msg: r };
       const c = { uid: G.uid(), id: card.id, kind: card.kind, tier: card.tier || 1 };
-      (card.kind === 'spell' ? RN.s.spells : RN.s.hand).push(c); RN.sortHand(); return { ok: true, card: c };
+      RN.insertCard(card.kind === 'spell' ? RN.s.spells : RN.s.hand, c); return { ok: true, card: c };
     },
-    sell(card) { const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); RN.sortHand(); } },
+    sell(card) { const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } },
 
     // ---- random cards with the rarity weights ----
     rollRarity(mode) {
@@ -243,7 +244,7 @@ G.Run = (() => {
       if (x < 0.85) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3), extraGold: extra };
       return { type: 'card', card: RN.randomCard('unit'), extraGold: extra };
     },
-    useGem(gemIdx, card) { const g = RN.s.gems[gemIdx]; if (!g || G.UNITS[card.id].rarity !== g || (card.tier || 1) >= 3 || g === 'mythic') return false; card.tier = (card.tier || 1) + 1; RN.s.gems.splice(gemIdx, 1); RN.sortHand(); return true; },
+    useGem(gemIdx, card) { const g = RN.s.gems[gemIdx]; if (!g || G.UNITS[card.id].rarity !== g || (card.tier || 1) >= 3 || g === 'mythic') return false; card.tier = (card.tier || 1) + 1; RN.s.gems.splice(gemIdx, 1); return true; },
     rnd, pick,
   };
   return RN;

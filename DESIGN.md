@@ -280,6 +280,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Card gems are smaller diamond-cut lozenges in diamond-shaped bezels (claws at the points) instead of big round brilliants; the legendary crown and mythic rays shrink to match.
 - The free starter pack never holds a legendary or a mythic (normal pack odds with those two removed).
 
+## v0.9.15.3
+- The hand is split again: units on the left, spells on the right. Drag a card along the strip to move it (units among units, spells among spells); the order is yours and is saved. A new card drops in where the rarity-then-species sort would put it, without reshuffling the rest.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
