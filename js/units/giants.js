@@ -188,6 +188,8 @@
       P.l(cx - 8 * b, chestY + 21, cx + 13 * b, chestY + 20, 2.4 * q, sh(col, -0.4)); P.l(cx - 8 * b, chestY + 20.3, cx + 13 * b, chestY + 19.3, q, sh(col, 0.35)); // rim
     };
     if (spec.gearTorso) spec.gearTorso(P, jt);
+    if (spec.torsoVeins) veinsIn(g, (gg) => { ellP(gg, cx + 2 * b, chestY - 2, 17 * b, 13.5, 0.12); ellP(gg, cx - 7 * b, chestY + 3, 11 * b, 16, -0.25); ellP(gg, cx + 3 * b, chestY + 14, 10 * b, 10, 0.05); },
+      cx, chestY + 8, 40 * b, 40, spec.torsoVeins, (spec.seed || 9) * 13, 3 + tier * 2, q);
     // near arm, weapon, fist, then the head last so the face always reads
     arm(shN, elN, hdN, skin, true);
     if (!pose.unarmed && spec.weaponFn && !wing) { const k = spec.wk || 1; g.save(); g.translate(hdN[0], hdN[1]); g.scale(k, k); g.translate(-hdN[0], -hdN[1]); spec.weaponFn(P, jt); g.restore(); }
@@ -479,7 +481,7 @@
       tierGear('#7a6a5a', { loin2: '#8a7a6a', loin3: '#5a6270', leather: '#5a4a3e', plate: '#8a96a8', torso(P, j) { furRuff(P, j, j.tier >= 3 ? '#eef4f8' : j.tier >= 2 ? '#b8b0a8' : '#9a8a78'); } })),
     fire_giant: Object.assign({ h: 64, skin: '#5e3e32', build: 1.35, belly: 0.95, muscles: true, headR: 11.5, head: 'fire', seed: 81, twoHand: true, wk: 1.25,
       weaponFn: (P, j) => W8.flamesword(P, j, j.tier),
-      post: (c, j, ox, oy, S) => glow(c, '#ff6a14', 81 + (j.pose.walk || 0), 2 + j.tier * 2, [ox + (j.cx - 20 * j.b) * S, oy + (j.chestY - 12) * S, 40 * j.b * S, 40 * S]) }, // lava cracks in the skin
+      torsoVeins: '#ff6a14' }, // lava cracks in the skin, drawn on the torso itself
       tierGear('#5a2a1a', { loin2: '#3a2a2a', loin3: '#2a2228', leather: '#3a2a24', plate: '#34343c', wrap: false, torso(P, j) { // smiths: a forged breastplate that gets finer per tier
         const { cx, chestY, b, tier, q } = j; if (tier >= 2) { j.sculpt('#34343c'); P.e(cx + 4 * b, chestY + 2, 3.2, 3.2, '#2a1a14'); P.e(cx + 4 * b, chestY + 2, 2.2, 2.2, tier >= 3 ? '#ffd060' : '#ff8a2a'); }
         if (tier >= 3) { P.l(cx - 8 * b, chestY - 12, cx + 15 * b, chestY - 9, q * 1.4, '#e8c040'); P.l(cx - 8 * b, chestY + 20, cx + 13 * b, chestY + 19, q * 1.4, '#e8c040'); } } })),
@@ -516,6 +518,15 @@
     const st = (x1, y1, x2, y2) => { P.l(x1, y1, x2, y2, 2.6 * w, sh(col, -0.6)); P.l(x1, y1, x2, y2, 1.6 * w, col); P.l(x1, y1, x2, y2, 0.6 * w, sh(col, 0.6)); };
     st(x - s, y + s * 0.2, x + s, y - s * 0.2); st(x - s * 0.2, y - s, x + s * 0.3, y + s); st(x + s * 0.3, y + s, x + s, y + s * 0.5); };
   // material chunks: rock (jagged boulder), clay (soft lump), ice (faceted crystal), steel (riveted plate)
+  // Glowing veins (lava, amethyst) painted inside a body part as it is drawn: a fixed pattern per part (its own seed), clipped
+  // to the part's outline, so the veins ride on that part in every frame instead of being sprinkled over the finished sprite.
+  function veinsIn(g, clipPath, x, y, w, h, col, seed, n, q) {
+    const R = A.rng(seed), core = sh(col, 0.55); g.save(); g.beginPath(); clipPath(g); g.clip();
+    for (let k = 0; k < n; k++) { let vx = x - w / 2 + R() * w, vy = y - h / 2 + R() * h; for (let st = 0; st < 14; st++) { g.fillStyle = st % 3 === 0 ? core : col; g.fillRect(vx, vy, q, q); vx += (R() * 2.4 - 1.2) * q; vy += (R() * 2 - 0.7) * q; } }
+    g.restore();
+  }
+  const ellP = (gg, ex, ey, rx, ry, rot) => { gg.moveTo(ex + rx * Math.cos(rot), ey + rx * Math.sin(rot)); gg.ellipse(ex, ey, Math.max(0.5, rx), Math.max(0.5, ry), rot, 0, 7); };
+  let VEIN = null; // { g, col, q, dens } while a chunk-built body with veins is being drawn: every rock chunk carries its own
   function chunk(P, kind, x, y, w, h, col, seed) {
     const R = A.rng(seed), dk = OL(col);
     if (kind === 'clay') { oball(P, x, y, w / 2, h / 2, col, 0.18); P.e(x + w * 0.1, y + h * 0.05, w * 0.08, h * 0.06, sh(col, -0.3)); return; }
@@ -528,6 +539,7 @@
     P.p([pts[n - 1], pts[0], pts[1], [x - w * 0.05, y - h * 0.08]].map(([px, py]) => [px * 0.95 + x * 0.05, py * 0.95 + y * 0.05]), sh(col, kind === 'ice' ? 0.45 : 0.2)); // lit top facet
     if (kind === 'ice') { P.l(x - w * 0.2, y - h * 0.25, x + w * 0.05, y + h * 0.2, 0.8, '#ffffff'); }
     else { P.l(x - w * 0.15, y - h * 0.1, x + w * 0.1, y + h * 0.15, 0.6, sh(col, -0.45)); if (R() < 0.6) P.l(x + w * 0.1, y + h * 0.15, x + w * 0.22, y + h * 0.05, 0.6, sh(col, -0.45)); }
+    if (VEIN) veinsIn(VEIN.g, (gg) => { pts.forEach(([px, py], i) => (i ? gg.lineTo(px, py) : gg.moveTo(px, py))); gg.closePath(); }, x, y, w * 0.9, h * 0.9, VEIN.col, seed * 7 + 13, Math.max(1, Math.round((w * h) / 260 * VEIN.dens)), VEIN.q);
   }
   function golem(spec, pose, tier) {
     const H = Math.round(spec.h * (1 + (tier - 1) * (spec.grow != null ? spec.grow : 0.05))), S = H / 100, q = 1.1 / S;
@@ -547,6 +559,7 @@
     const footN = [9 * b + sw * 9, 0], footF = [-9 * b - sw * 9, 0];
     const kneeN = [7 * b + sw * 5, hipY + 19], kneeF = [-8 * b - sw * 5, hipY + 19];
     const ch = (x, y, w, h, shade, k) => chunk(P, kind, x, y, w, h, sh(col, shade || 0), sd + k);
+    VEIN = spec.lavaVeins ? { g, col: spec.lavaVeins, q, dens: 0.45 + tier * 0.3 } : null; // lava cracks ride on every rock of the body
     const jt = { cx, chestY, hipY, shN, shF, elN, hdN, elF, hdF, kneeN, kneeF, footN, footF, b, tier, pose, sw, q, S };
     // far arm + far leg
     ch((shF[0] + elF[0]) / 2, (shF[1] + elF[1]) / 2, 12 * b, 16, -0.22, 1); ch((elF[0] + hdF[0]) / 2, (elF[1] + hdF[1]) / 2, 11 * b, 14, -0.22, 2); ch(hdF[0], hdF[1] + 2, 15 * b, 14 * b, -0.2, 3);
@@ -574,6 +587,7 @@
     ch(hdN[0], hdN[1] + 1, 17 * b, 16 * b, 0.02, 53);
     if (spec.arm) spec.arm(P, jt);
     g.setTransform(1, 0, 0, 1, 0, 0);
+    VEIN = null;
     A.finish(c, { seed: sd + (pose.walk || 0) * 5 + (pose.atk || 0) * 3, noise: spec.noise || 0.12, grad: 0.12 });
     if (spec.post) spec.post(c, jt, ox, oy, S);
     return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + hx * S), y: Math.round(oy + hy * S), r: Math.round(10 * S) } };
@@ -599,8 +613,7 @@
       torso(P, j) { P.l(j.cx - 10, j.chestY - 10, j.cx + 2, j.chestY + 8, 1, '#ffffff'); for (let i = 0; i < 3 + j.tier; i++) P.p([[j.cx - 14 + i * 6, j.chestY - 14], [j.cx - 12 + i * 6, j.chestY - 22 - (i % 2) * 5], [j.cx - 10 + i * 6, j.chestY - 14]], '#d8f4ff'); },
       arm(P, j) { for (let i = 0; i < 2 + j.tier; i++) P.p([[j.hdN[0] - 4 + i * 3, j.hdN[1] - 6], [j.hdN[0] - 3 + i * 3, j.hdN[1] - 12], [j.hdN[0] - 2 + i * 3, j.hdN[1] - 6]], '#e8faff'); },
       head(P, j, hx, hy) { if (j.tier >= 3) for (let i = 0; i < 4; i++) P.p([[hx - 6 + i * 4, hy - 6], [hx - 5 + i * 4, hy - 12 - (i % 2) * 3], [hx - 4 + i * 4, hy - 6]], '#bfeaff'); } },
-    lava_golem: { h: 50, col: '#3a302c', core: '#ff7a1a', runeCol: '#ffb040', build: 1.2, crack: false, seed: 29, grow: 0.06,
-      post: (c, j, ox, oy, S) => glow(c, '#ff6a14', 29 + (j.pose.walk || 0), 4 + j.tier * 3, [ox - 26 * S, oy - 80 * S, 56 * S, 70 * S]),
+    lava_golem: { h: 50, col: '#3a302c', core: '#ff7a1a', runeCol: '#ffb040', build: 1.2, crack: false, seed: 29, grow: 0.06, lavaVeins: '#ff6a14',
       head(P, j, hx, hy) { if (j.tier >= 2) for (let i = 0; i < 2 + j.tier; i++) flame(P, hx - 5 + i * 3.5, hy - 6, 4 + j.tier, 7 + i + (j.pose.walk || 0)); },
       torso(P, j) { for (let i = 0; i < 3; i++) P.e(j.cx - 10 + i * 9, j.chestY + 14, 1.4, 3, '#ff8a2a'); if (j.tier >= 3) flame(P, j.shN[0] - 2, j.shN[1] - 6, 7, 3 + (j.pose.walk || 0)); } },
     steel_construct: { h: 56, kind: 'steel', col: '#9aa2ac', core: '#ff8a2a', eye: '#ff3a2a', runeCol: '#ffd060', build: 1.2, rivet: true, seed: 37, noise: 0.06,
@@ -661,6 +674,7 @@
     const [c, g] = A.canvas(W, Hc), P = pen2(g), ox = Math.round(W * 0.45), oy = Hc - 3;
     g.translate(ox, oy); g.scale(S, S);
     const f = (pose.walk || 0) + (pose.atk || 0) * 4, R = A.rng(E.seed + f * 17), [c0, c1, c2, c3, c4] = E.cols;
+    VEIN = key === 'earth_elemental' ? { g, col: tier >= 3 ? '#d060ff' : '#9a50d8', q: 1.1 / S, dens: tier * 0.4 } : null; // amethyst veins ride on each rock
     const atk = pose.atk || 0, sway = Math.sin(f * PI / 2) * 3, chestY = -62, cx = atk === 2 ? 4 : atk === 1 ? -3 : 0;
     // body column (the element itself, no legs)
     if (key === 'fire_elemental') { for (let i = 0; i < 7; i++) flame(P, -10 + i * 3.5 + sway * 0.3, 0, 16 + R() * 12, E.seed + i + f * 7); for (let i = 0; i < 5; i++) flame(P, -8 + i * 4, -22, 22 + R() * 10, E.seed + 50 + i + f * 7); }
@@ -725,8 +739,9 @@
     // swirling particles
     for (let i = 0; i < 6 + tier * 3; i++) { const aa = R() * PI * 2, rr = 18 + R() * 16; P.e(cx + Math.cos(aa) * rr, chestY + Math.sin(aa) * rr * 0.8, 1, 1, i % 2 ? c4 : c3); }
     g.setTransform(1, 0, 0, 1, 0, 0);
+    VEIN = null;
     A.finish(c, { seed: E.seed + f, noise: key === 'earth_elemental' ? 0.16 : 0.07, grad: 0.06, outline: key === 'fire_elemental' ? '#3a0804' : key === 'water_elemental' ? '#081a3a' : key === 'air_elemental' ? '#23344a' : undefined });
-    if (key === 'earth_elemental') glow(c, tier >= 3 ? '#d060ff' : '#9a50d8', E.seed + f, tier * 2, [ox - 18 * S, oy - 80 * S, 36 * S, 76 * S]); // amethyst veins
+
     return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + hx * S), y: Math.round(oy + hy * S), r: Math.round(10 * S) } };
   }
 

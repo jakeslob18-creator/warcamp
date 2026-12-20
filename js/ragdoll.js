@@ -194,8 +194,8 @@ G.Ragdoll = (() => {
       for (const sg of segs) {
         if (sg.empty) continue; const a = sg.a, b = sg.b, mx = (pts[a].x + pts[b].x) / 2, mz = (pts[a].z + pts[b].z) / 2;
         let dx = mx - bx, dz = mz - bz + 2; const L0 = Math.hypot(dx, dz) || 1; dx /= L0; dz /= L0;
-        const pm = clamp(Math.sqrt(sg.sw * sg.sh) / 8, 0.6, 5), sp = (55 + 45 * pw) * (0.7 + Math.random() * 0.6) / Math.sqrt(pm);
-        const vx = dx * sp + o.kd * 22 * pw + mom, vz = Math.max(0, dz) * sp * 0.5 + (75 + 35 * pw) * (0.6 + Math.random() * 0.6) / Math.sqrt(pm);
+        const pm = clamp(Math.sqrt(sg.sw * sg.sh) / 8, 0.6, 5), sp = (34 + 26 * pw) * (0.7 + Math.random() * 0.6) / Math.sqrt(pm); // thrown, but not across the map
+        const vx = dx * sp + o.kd * 12 * pw + mom * 0.5, vz = Math.max(0, dz) * sp * 0.5 + (65 + 28 * pw) * (0.6 + Math.random() * 0.6) / Math.sqrt(pm);
         const ux = pts[b].x - pts[a].x, uz = pts[b].z - pts[a].z, L = Math.hypot(ux, uz) || 1, w = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * (4 + 3 * pw)) / Math.sqrt(pm), t = w * L / 2;
         const qx = -uz / L * t, qz = ux / L * t; // spin: the two ends move opposite ways across the piece
         for (const [i, sgn2] of [[a, -1], [b, 1]]) { X[i] = pts[i].x; Z[i] = pts[i].z + (air ? o.alt : 0); PX[i] = X[i] - (vx + sgn2 * qx) * H; PZ[i] = Z[i] - (vz + sgn2 * qz) * H; }
@@ -264,9 +264,9 @@ G.Ragdoll = (() => {
           const vz = (Z[i] - PZ[i]) / H; Z[i] = r[i];
           if (last) {
             if (vz < -70 && R.hitCD[i] <= 0) { R.hitCD[i] = 0.25; ev.impact(R.x0 + R.face * X[i], -vz, R); R.hits++; }
-            PZ[i] = Z[i] + vz * H * 0.25; PX[i] = X[i] - (X[i] - PX[i]) * 0.9; // bounce a little, scrape to a stop
+            PZ[i] = Z[i] + vz * H * 0.25; PX[i] = X[i] - (X[i] - PX[i]) * (P.split ? 0.8 : 0.9); // bounce a little, scrape to a stop
           }
-        }
+        } else if (last && Z[i] < r[i] + 0.6) PX[i] = X[i] - (X[i] - PX[i]) * (P.split ? 0.86 : 0.93); // resting on the ground still grips (no skating)
       }
     }
     // legs: the root rides its body band; the hoof end swings, splays and drags on the ground

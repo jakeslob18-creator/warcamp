@@ -89,7 +89,7 @@
   // draugr:   T1 leathery corpse, leather jerkin, rusty axe, board shield · T2 rusty chain, horned helm, bearded axe · T3 frost-rimed black plate, dual runic axes
   function skeleton(pose, tier, v) {
     const t2 = tier >= 2, t3 = tier >= 3, draugr = v.kind === 'draugr', archer = v.weapon === 'bow';
-    const W = 46, H = 40, f = frame(W, H), P = f.P, g = f.g, R = A.rng(17 + tier * 13 + (pose.walk || 0) + (archer ? 50 : draugr ? 90 : 0)), glows = [];
+    const W = 46, H = 40, f = frame(W, H), P = f.P, g = f.g, R = A.rng(17 + tier * 13 + (pose.walk || 0) + (archer ? 50 : draugr ? 90 : 0)), Rs = A.rng(17 + tier * 13 + (archer ? 50 : draugr ? 90 : 0)), glows = []; // Rs: markings fixed on the body; R: per-frame particles
     const px = (x, y, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
     const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
     const pl = (x0, y0, x1, y1, c, w = 1) => { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
@@ -129,19 +129,19 @@
       for (let y = ribTop; y <= hipY - 1; y++) px(cx - 1, y, y % 2 ? boneS : skin); // spine
       for (let k = 0; k < 3; k++) { const ry = ribTop + 1 + k * 2; rect(cx - 1, ry, 4 - (k === 2 ? 1 : 0), 1, k === 1 ? skin : boneS); px(cx + 3 - (k === 2 ? 1 : 0), ry + 1, boneD); } // ribs curl down at the front
       rect(cx - 3, ribTop, 7, 1, skin); // collarbones
-      if (draugr) { for (let y = ribTop + 1; y < ribTop + 7; y++) for (let x = cx - 2; x <= cx + 2; x++) if (R() < 0.45) px(x, y, (x + y) % 2 ? '#5a4030' : '#4a3424'); rect(cx - 2, ribTop + 6, 5, 1, '#3a2a1e'); } // leather jerkin
+      if (draugr) { for (let y = ribTop + 1; y < ribTop + 7; y++) for (let x = cx - 2; x <= cx + 2; x++) if (Rs() < 0.45) px(x, y, (x + y) % 2 ? '#5a4030' : '#4a3424'); rect(cx - 2, ribTop + 6, 5, 1, '#3a2a1e'); } // leather jerkin
       if (archer) { pl(cx - 3, ribTop, cx + 3, ribTop + 6, t2 ? (t3 ? '#1c1a22' : '#5a3a22') : '#6a5236'); if (t2) { rect(cx - 3, ribTop, 7, 2, t3 ? '#1c1a22' : '#5a3a22'); } }
       // loin-rag
       const rag = archer && t3 ? '#1c1a22' : '#5a4a3a'; rect(cx - 2, hipY, 5, 1, rag); px(cx - 1, hipY + 1, rag); px(cx + 1, hipY + 2, rag); px(cx, hipY + 1, rag);
     } else if (!t3) { // rusty chain shirt + hip skirt
-      rect(cx - 3, ribTop, 7, 8, '#5a3a24'); for (let y = ribTop; y < ribTop + 8; y++) for (let x = cx - 3; x <= cx + 3; x++) px(x, y, (x + y) % 2 ? (R() < 0.3 ? '#a8784a' : RUST) : RUSTD);
+      rect(cx - 3, ribTop, 7, 8, '#5a3a24'); for (let y = ribTop; y < ribTop + 8; y++) for (let x = cx - 3; x <= cx + 3; x++) px(x, y, (x + y) % 2 ? (Rs() < 0.3 ? '#a8784a' : RUST) : RUSTD);
       rect(cx - 3, hipY, 7, 2, RUSTD); for (let x = cx - 3; x <= cx + 3; x += 2) px(x, hipY + 2, RUST);
       rect(cx - 3, hipY - 1, 7, 1, '#3a2618'); px(cx + 1, hipY - 1, '#c8a050'); // belt + buckle
     } else { // black plate cuirass, ridge, tassets, runes
       rect(cx - 3, ribTop, 7, 7, armor); rect(cx - 3, ribTop, 7, 1, armorL); rect(cx, ribTop + 1, 1, 5, armorL); rect(cx - 3, ribTop + 6, 7, 1, armorD);
       for (let k = 0; k < 4; k++) rect(cx - 3 + k * 2, hipY - 1, 1, 3, k % 2 ? armor : armorD); rect(cx - 3, hipY - 1, 7, 1, armorL);
       glows.push([cx - 2, ribTop + 3, rune], [cx + 2, ribTop + 3, rune]);
-      if (draugr) for (let k = 0; k < 6; k++) px(cx - 3 + R() * 7, ribTop + R() * 7, '#d8f4ff');
+      if (draugr) for (let k = 0; k < 6; k++) px(cx - 3 + Rs() * 7, ribTop + Rs() * 7, '#d8f4ff');
     }
     // back pauldron
     if (armoured) { rect(cx - 4, ribTop - 1, 3, 2, armorD); }
@@ -185,7 +185,7 @@
   //            T3 hulking stitched abomination: grafted flesh panels, bone spikes, an extra bone arm, a cleaver stuck in its back, glowing pustules ----------
   function zombie(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3;
-    const W = 46, H = 42, f = frame(W, H), P = f.P, g = f.g, R = A.rng(41 + tier * 9 + (pose.walk || 0)), glows = [];
+    const W = 46, H = 42, f = frame(W, H), P = f.P, g = f.g, R = A.rng(41 + tier * 9 + (pose.walk || 0)), Rs = A.rng(41 + tier * 9), glows = [];
     const px = (x, y, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
     const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
     const pl = (x0, y0, x1, y1, c, w = 1) => { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
@@ -222,7 +222,7 @@
     } else if (!t3) { // bloated: rag strap, side ribs, boils
       pl(cx - 2 + top, shY, cx + 3 + lean(hipY - 2), hipY - 2, shirt);
       for (let k = 0; k < 3; k++) { px(cx - 1 + lean(shY + 2 + k * 2), shY + 2 + k * 2, BONE); px(cx + lean(shY + 2 + k * 2), shY + 2 + k * 2, shade(BONE, -0.25)); px(cx - 1 + lean(shY + 3 + k * 2), shY + 3 + k * 2, goreD); }
-      for (let k = 0; k < 4; k++) px(cx + 1 + R() * 4 + lean(hipY - 3), hipY - 1 - R() * 5, k % 2 ? '#b8c848' : '#d8e060');
+      for (let k = 0; k < 4; k++) px(cx + 1 + Rs() * 4 + lean(hipY - 3), hipY - 1 - Rs() * 5, k % 2 ? '#b8c848' : '#d8e060');
     } else { // abomination: back spikes, staples, cleaver, pustules
       for (let k = 0; k < 3; k++) { const bx = cx - 3 + lean(shY + 1 + k * 2), by = shY + 1 + k * 2; pl(bx, by, bx - 2, by - 2 - (k === 1 ? 1 : 0), BONE); px(bx - 3, by - 3 - (k === 1 ? 1 : 0), '#f8f0dc'); }
       rect(cx - 4 + top, shY - 2, 1, 3, '#4a3020'); rect(cx - 6 + top, shY - 3, 3, 2, '#9aa0a8'); px(cx - 6 + top, shY - 3, '#d8dce2'); // cleaver buried in the shoulder
@@ -266,7 +266,7 @@
   function plague(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3;
     const h = Math.round((t3 ? 21.5 : t2 ? 20 : 19) * K), u = h / 16;
-    const f = frame(h * 2.7, h * 2.15), P = f.P, g = f.g, R = A.rng(77 + tier + (pose.walk || 0)), glows = [];
+    const f = frame(h * 2.7, h * 2.15), P = f.P, g = f.g, R = A.rng(77 + tier + (pose.walk || 0)), Rs = A.rng(77 + tier), glows = [];
     const cx = f.c.width / 2 - 1.5 * u, fy = Math.round(h * 1.92);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
     const robe = t3 ? '#2a2418' : t2 ? '#3a3426' : '#4a4232', robeD = shade(robe, -0.35), flesh = '#8aa064', fleshD = shade(flesh, -0.3);
@@ -286,7 +286,7 @@
     P.p([[cx - 4.2 * u, tTop + 1.2 * u], [cx + 2.8 * u, tTop + 0.4 * u], [cx + 1.6 * u, bellyY - 1.4 * u], [cx - 1.4 * u, hipY + 1.4 * u], [cx - 5 * u, hipY + 0.6 * u]], robe);
     P.p([[cx - 5 * u, hipY + 0.6 * u], [cx - 1.4 * u, hipY + 1.4 * u], [cx - 2.2 * u, fy - 1.2 * u], [cx - 4.4 * u, fy - 1.6 * u]], robeD);
     if (t3) for (let k = 0; k < 3; k++) glows.push([cx - 4 * u + k * 0.9 * u, hipY + 0.2 * u + k * 0.6 * u, NECRO]); // rune-cloth
-    for (let k = 0; k < (t3 ? 11 : 7); k++) P.e(cx + 0.4 * u + (R() - 0.3) * 6 * u, bellyY + (R() - 0.5) * 6 * u, 0.6 * u, 0.6 * u, k % 2 ? '#a8c040' : '#c8d848'); // pustules
+    for (let k = 0; k < (t3 ? 11 : 7); k++) P.e(cx + 0.4 * u + (Rs() - 0.3) * 6 * u, bellyY + (Rs() - 0.5) * 6 * u, 0.6 * u, 0.6 * u, k % 2 ? '#a8c040' : '#c8d848'); // pustules
     P.l(cx - 1.4 * u, bellyY - 2.4 * u, cx + 3 * u, bellyY + 1.4 * u, 1, fleshD); for (let k = 0; k < 4; k++) P.px(cx - 0.6 * u + k * 1.1 * u, bellyY - 1.7 * u + k * 0.9 * u, '#2a2018');
     if (t2) { P.r(cx - 3 * u, hipY - 1.4 * u, 6.4 * u, 0.9 * u, '#3a2a1e'); P.e(cx + 2.4 * u, hipY - 1 * u, 0.7 * u, 0.7 * u, '#8a8a72'); } // belt with a vial
     // hood + head
@@ -316,7 +316,7 @@
   //            T3 black plate pauldrons with bone spikes, gorget, greaves & tassets, iron-capped horns, two runic axes ----------
   function minotaur(pose, tier, minion) {
     const t2 = tier >= 2, t3 = tier >= 3;
-    const W = 72, H = 68, f = frame(W, H), P = f.P, g = f.g, R = A.rng(19 + tier + (pose.walk || 0) + (minion ? 7 : 0)), glows = [];
+    const W = 72, H = 68, f = frame(W, H), P = f.P, g = f.g, R = A.rng(19 + tier + (pose.walk || 0) + (minion ? 7 : 0)), Rs = A.rng(19 + tier + (minion ? 7 : 0)), glows = [];
     const px = (x, y, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
     const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
     const pl = (x0, y0, x1, y1, c, w = 1) => { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
@@ -340,7 +340,7 @@
     // --- pelvis + skirt (T1 loin-rag · T2 rusty mail · T3 black tassets)
     rect(cx - 3, hipY, 8, 2, bone); px(cx, hipY + 1, hollow); px(cx - 3, hipY + 1, boneS);
     if (t3) { for (let k = 0; k < 4; k++) { rect(cx - 4 + k * 2.5, hipY + 1, 2, 4 - (k % 2), k % 2 ? PLATE : shade(PLATE, 0.12)); px(cx - 4 + k * 2.5, hipY + 1, PLATEL); } }
-    else if (t2) { for (let y = hipY + 1; y <= hipY + 4; y++) for (let x = cx - 4; x <= cx + 5; x++) if (y < hipY + 4 || x % 2) px(x, y, (x + y) % 2 ? (R() < 0.3 ? '#a8784a' : RUST) : RUSTD); rect(cx - 4, hipY, 10, 1, '#3a2618'); px(cx + 2, hipY, '#c8a050'); }
+    else if (t2) { for (let y = hipY + 1; y <= hipY + 4; y++) for (let x = cx - 4; x <= cx + 5; x++) if (y < hipY + 4 || x % 2) px(x, y, (x + y) % 2 ? (Rs() < 0.3 ? '#a8784a' : RUST) : RUSTD); rect(cx - 4, hipY, 10, 1, '#3a2618'); px(cx + 2, hipY, '#c8a050'); }
     else { const rag = minion ? '#3a3a2e' : '#4a2a22'; rect(cx - 3, hipY + 1, 8, 2, rag); px(cx - 2, hipY + 3, rag); px(cx, hipY + 4, rag); px(cx + 1, hipY + 3, rag); px(cx + 3, hipY + 3, rag); px(cx + 4, hipY + 4, rag); }
     // --- lumbar spine (narrow skeletal waist)
     for (let y = ribBot + 1; y < hipY; y++) rect(cx - 1, y, 2, 1, y % 2 ? boneD : bone);
@@ -397,7 +397,7 @@
   function ghost(pose, tier, spectre) {
     const t2 = tier >= 2, t3 = tier >= 3;
     const h = Math.round((spectre ? 23 : 19) * K * (t3 ? 1.08 : 1)), u = h / 16;
-    const f = frame(h * 2.9, h * 2.2), P = f.P, g = f.g, R = A.rng((spectre ? 61 : 63) + tier + (pose.walk || 0)), glows = [];
+    const f = frame(h * 2.9, h * 2.2), P = f.P, g = f.g, R = A.rng((spectre ? 61 : 63) + tier + (pose.walk || 0)), Rs = A.rng((spectre ? 61 : 63) + tier), glows = [];
     const cx = f.c.width / 2 - u, fy = Math.round(h * 1.9);
     const ph = pose.walk || 0, wave = Math.sin(ph * Math.PI / 2), float = Math.cos(ph * Math.PI / 2) * 0.6 * u;
     const body = spectre ? '#8a82d0' : '#2c3644', bodyL = spectre ? '#c4bcff' : '#46586a', bodyD = shade(body, -0.4);
@@ -410,7 +410,7 @@
     // torso
     P.p([[cx - 2.8 * u, top + 2.6 * u], [cx + 2.8 * u, top + 2 * u], [cx + 3.6 * u, top + 8 * u], [cx - 3.6 * u, top + 8.6 * u]], body);
     if (spectre) { if (t2) { P.e(cx + 0.2 * u, top + 4.6 * u, 2.4 * u, 2.2 * u, '#a49cf0'); P.r(cx - 0.4 * u, top + 3 * u, 1.2 * u, 3.6 * u, '#d8d2ff'); } // ghostly breastplate
-      else for (let k = 0; k < 10; k++) P.px(cx - 2 * u + R() * 4.4 * u, top + 2.6 * u + R() * 4.4 * u, k % 2 ? '#b8b0f8' : '#6a62b0'); } // tattered ghost-mail
+      else for (let k = 0; k < 10; k++) P.px(cx - 2 * u + Rs() * 4.4 * u, top + 2.6 * u + Rs() * 4.4 * u, k % 2 ? '#b8b0f8' : '#6a62b0'); } // tattered ghost-mail
     else for (let k = 0; k < 3; k++) P.l(cx - 2 * u + k * 1.6 * u, top + 3 * u, cx - 2.6 * u + k * 1.8 * u, top + 8 * u, 1, bodyD);
     if (t2) { const ch = spectre ? '#d8d2ff' : '#9aa2ac'; for (const off of t3 ? [0, 2.2] : [0]) { P.l(cx - 3 * u, top + 4 * u + off * u, cx + 3.2 * u, top + 6.6 * u + off * u, 1, ch); for (let k = 0; k < 5; k++) P.px(cx - 2.6 * u + k * 1.4 * u, top + 4.3 * u + off * u + k * 0.55 * u, shade(ch, 0.3)); }
       } // (the hanging chain and the soul lantern are physics ropes: WRAITH_CHAIN / WRAITH_LANTERN)
@@ -444,7 +444,7 @@
   function necromancer(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3;
     const h = Math.round((t3 ? 24.5 : 23) * K), u = h / 16;
-    const f = frame(h * 2.8, h * 2.3), P = f.P, g = f.g, R = A.rng(101 + tier + (pose.walk || 0)), glows = [];
+    const f = frame(h * 2.8, h * 2.3), P = f.P, g = f.g, R = A.rng(101 + tier + (pose.walk || 0)), Rs = A.rng(101 + tier), glows = [];
     const cx = f.c.width / 2 - u, fy = Math.round(h * 2.0);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
     const robe = t3 ? '#1c1022' : t2 ? '#2e1a3a' : '#3a3434', robeL = shade(robe, 0.22), robeD = shade(robe, -0.45), trim = t3 ? '#6a4a8a' : t2 ? '#8a7a5a' : '#5a5048';
@@ -463,7 +463,7 @@
     for (let k = 0; k < 5; k++) P.r(cx - 3.6 * u + k * 1.7 * u, fy - 1.2 * u, 1, 0.8 * u, '#140a1a');
     if (t2) P.r(cx - 3.8 * u, fy - 2.4 * u, 7.6 * u, Math.max(1, 0.6 * u), trim);
     if (t3) for (let k = 0; k < 5; k++) glows.push([cx - 3 * u + k * 1.5 * u, fy - 3.4 * u, NECRO]); // glowing hem runes
-    if (!t2) for (let k = 0; k < 6; k++) P.px(cx - 3 * u + R() * 6 * u, tTop + 3 * u + R() * 8 * u, '#2a2424'); // patches & grime
+    if (!t2) for (let k = 0; k < 6; k++) P.px(cx - 3 * u + Rs() * 6 * u, tTop + 3 * u + Rs() * 8 * u, '#2a2424'); // patches & grime
     // belt: rope (T1) / skulls (T2+)
     P.r(cx - 2.6 * u, tTop + 4.4 * u, 5.4 * u, 0.9 * u, t2 ? '#3a2a22' : '#7a6a4a');
     if (t2) for (let k = 0; k < 3; k++) { const bx = cx - 1.8 * u + k * 1.8 * u; P.e(bx, tTop + 5.4 * u, 0.75 * u, 0.7 * u, BONE); P.px(bx - 0.2 * u, tTop + 5.3 * u, '#120a0e'); P.px(bx + 0.3 * u, tTop + 5.3 * u, '#120a0e'); }
@@ -509,7 +509,7 @@
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), open = pose.atk ? 1 : 0, wing = pose.wing || 0;
     const bone = t3 ? '#eee8d8' : t2 ? '#ddd3b6' : '#c9ba92', boneS = shade(bone, -0.2), boneD = shade(bone, -0.42), boneF = shade(bone, -0.5);
     const mem = t3 ? '#3e2650' : t2 ? '#4c4250' : '#5c5046', memF = shade(mem, -0.32), hollow = '#1c1220';
-    const R = A.rng(900 + tier * 7 + wing * 3 + ph), glows = [];
+    const R = A.rng(900 + tier * 7 + wing * 3 + ph), Rs = A.rng(900 + tier * 7), glows = [];
     const curve = (x1, y1, cx, cy, x2, y2, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(cx, cy, x2, y2); g.stroke(); };
     const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     const hb = wing === 1 ? -1 : wing === 2 ? 1 : Math.round(sw); // head bob
@@ -533,18 +533,18 @@
       const inner = [root, sh, e, lerp(wr, fs[fs.length - 1], 0.45)];
       MP.p(inner, shade(far ? memF : mem, -0.14)); // membrane nearest the body sits in shadow
       MP.l(e[0], e[1], lerp(fs[fs.length - 1], root, 0.5)[0], lerp(fs[fs.length - 1], root, 0.5)[1], 1, shade(far ? memF : mem, -0.3)); // fold
-      for (let i = 0; i < (t3 ? 1 : t2 ? 4 : 8); i++) { const u1 = R(), u2 = R() * (1 - u1), q = [inner[0][0] * (1 - u1 - u2) + inner[2][0] * u1 + inner[3][0] * u2, inner[0][1] * (1 - u1 - u2) + inner[2][1] * u1 + inner[3][1] * u2];
-        mg.clearRect(q[0], q[1], 1.5 + R() * hsz(), 1.2 + R() * hsz() * 0.7); }
+      for (let i = 0; i < (t3 ? 1 : t2 ? 4 : 8); i++) { const u1 = Rs(), u2 = Rs() * (1 - u1), q = [inner[0][0] * (1 - u1 - u2) + inner[2][0] * u1 + inner[3][0] * u2, inner[0][1] * (1 - u1 - u2) + inner[2][1] * u1 + inner[3][1] * u2];
+        mg.clearRect(q[0], q[1], 1.5 + Rs() * hsz(), 1.2 + Rs() * hsz() * 0.7); }
       for (let i = 0; i < fs.length; i++) MP.l(wr[0], wr[1], (fs[i][0] + (fs[i + 1] || root)[0]) / 2, (fs[i][1] + (fs[i + 1] || root)[1]) / 2, 1, shade(far ? memF : mem, -0.25)); // membrane folds
       const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
       const holes = t3 ? 5 : t2 ? 14 : 30, hs = t3 ? 2.4 : t2 ? 3.6 : 5.4;
-      for (let i = 0; i < holes; i++) { const hx = x0 + R() * bw, hy = y0 + R() * bh; mg.clearRect(hx, hy, 1.4 + R() * hs, 1.2 + R() * hs * 0.6); }
+      for (let i = 0; i < holes; i++) { const hx = x0 + Rs() * bw, hy = y0 + Rs() * bh; mg.clearRect(hx, hy, 1.4 + Rs() * hs, 1.2 + Rs() * hs * 0.6); }
       // ragged trailing edge: bite notches near each scallop
       // ragged trailing edge: rot tears running from each scallop toward the wrist (long strips at T1, nicks at T3)
       mg.globalCompositeOperation = 'destination-out'; mg.lineCap = 'butt';
       fs.forEach((p, i) => { const nx = fs[i + 1] || root, m = lerp(lerp(p, nx, 0.5), wr, 0.28);
         for (let j = 0; j < (t3 ? 1 : t2 ? 2 : 3); j++) { const s = lerp(m, lerp(p, nx, 0.25 + j * 0.25), 0.5), e2 = lerp(s, wr, t3 ? 0.08 : t2 ? 0.22 : 0.42);
-          mg.lineWidth = t3 ? 1.2 : 1.6 + R(); mg.beginPath(); mg.moveTo(s[0], s[1]); mg.lineTo(e2[0], e2[1]); mg.stroke(); } });
+          mg.lineWidth = t3 ? 1.2 : 1.6 + Rs(); mg.beginPath(); mg.moveTo(s[0], s[1]); mg.lineTo(e2[0], e2[1]); mg.stroke(); } });
       mg.globalCompositeOperation = 'source-over';
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(mc, 0, 0); g.restore();
       // bones on top of the membrane

@@ -119,6 +119,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Wings (v0.9.6): every flyer beats about 2 flaps a second, drifting slower and faster on its own (1.5–2.5), slower for big bodies and labouring while breathing; flight speed and climb surge on each downstroke. Strikes and breath keep the wings beating (open-mouth frames with wings up and down). The phoenix's wings beat together.
 - Flyers weave while they fight: back and forth across an arc on their side of the target, mostly left-right, keeping their distance; breathing dragons drift sideways so the flame sweeps.
 - Dragon veins and scars are drawn into the torso (clipped to it), so they ride on the body in every frame.
+
+## Dragons, grabs and kiting (v0.9.7)
+- Chromatic dragons each have their own look: black — curled ram horns and a skeletal head (bone plates, sunken socket, bared teeth); blue — stocky, with a thick jagged rhino horn on the nose; red — royal and sleek, long neck, horns swept back with up-curled tips; green — a webbed fin from behind the head down the back and tail; white — hornless with a slightly hooked, beak-like snout.
+- Dorsal spikes and fins are set on the actual spine (torso top, up the neck) and tail spikes on the tail's own surface, so nothing floats in any pose. Fire giant, lava golem and earth elemental veins ride inside their body parts; undead markings no longer re-randomize every frame.
+- Grab: big melee units (giants, ogre, troll, cyclops, yeti, minotaurs, Balor, ent, colossus, dragons, wyverns, chimera, owlbear, werewolf, black orc, elephant, Goblin King) grab much smaller enemies on ~12% of hits (6–10 s cooldown): lift, shake, then spike them into the ground (big overkill: crater, shake, the body blows apart) or throw them (stunned on landing). Dropped if the grabber is stunned, frozen, charmed, knocked down or killed.
+- Ranged units moving while they fight (backpedalling, stepping back, weaving) go 40% slower, and shoot 25% slower while backpedalling, so they don't run circles around melee 1v1.
+- Overkill pieces fly less far and grip the ground (no sliding).
 - Whips are heavy: the hand eases instead of snapping, the rope has drag and a speed limit.
 - Slow, heavy melee (single bodies flagged heavy or with speed 22 or less, not mythic) start sturdier: +6% attack, +8% health (+12% at speed 20 or less), so they hold up against kiting archers and diving flyers (v0.9.5).
 - Footprints scale with the unit's body (a higher tier's bigger feet leave bigger prints).

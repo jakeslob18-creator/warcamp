@@ -475,6 +475,7 @@ G.Battle = function (cfg) {
 
   // Ranged units hold near the edge of their range and back away from melee that is closing in (still shooting as they go).
   // Hysteresis bands keep it calm; a unit that is cornered or has run for a while stands and fights for a moment.
+  const KITE = 0.6; // ranged units moving while they fight (backpedalling, stepping back, weaving) go 40% slower, so melee can catch them
   function rangedMove(u, t, d, reach, dt) {
     if (u._corner > 0) u._corner -= dt;
     let th = null, td = 1e9;
@@ -491,7 +492,7 @@ G.Battle = function (cfg) {
       if ((ax < 0 && u.x - X0 < 10) || (ax > 0 && X1 - u.x < 10)) ax = 0;
       if ((ay < 0 && u.y - yMin < 8) || (ay > 0 && Y1 - u.y < 8)) ay = 0;
       if (Math.hypot(ax, ay) < 0.25 || u._fleeT > 4) { u._corner = 2.5; u._fleeT = 0; u._flee = false; } // cornered, or run long enough: stand and fight
-      else { moveTo(u, u.x + ax * 24, u.y + ay * 24, u.def.kite ? 0.8 : 0.7, dt); u.face = Math.sign(t.x - u.x) || u.face; return; } // backpedal, facing the fight
+      else { moveTo(u, u.x + ax * 24, u.y + ay * 24, (u.def.kite ? 0.8 : 0.7) * KITE, dt); u.face = Math.sign(t.x - u.x) || u.face; return; } // backpedal, facing the fight (slowed: shooting while moving)
     } else { u._flee = false; if (!th || td > danger + 40) u._fleeT = Math.max(0, (u._fleeT || 0) - dt); }
     // hold position near the edge of range: close in when out of reach, stop at ~88%, ease back if something is right on top of us
     if (!u._appr && d > reach * 0.97) u._appr = true;
@@ -499,8 +500,8 @@ G.Battle = function (cfg) {
     if (u._appr) { moveTo(u, t.x, t.y, 1, dt); return; }
     if (!u._back && d < reach * 0.5) u._back = true;
     if (u._back && d >= reach * 0.72) u._back = false;
-    if (u._back) { const a = Math.atan2(u.y - t.y, u.x - t.x); moveTo(u, u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20, 0.5, dt); u.face = Math.sign(t.x - u.x) || u.face; }
-    else if (flying(u)) strafe(u, t, reach * 0.8, 0.65, dt); // flyers weave while they shoot
+    if (u._back) { const a = Math.atan2(u.y - t.y, u.x - t.x); moveTo(u, u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20, 0.5 * KITE, dt); u.face = Math.sign(t.x - u.x) || u.face; }
+    else if (flying(u)) strafe(u, t, reach * 0.8, 0.65 * KITE, dt); // flyers weave while they shoot (slowed like any ranged unit on the move)
   }
   // Flyers don't hang in one spot while they fight: they sweep back and forth across an arc on their side of the target
   // (mostly sideways), keeping their fighting distance, which makes air combat read as manoeuvring rather than hovering.
@@ -524,8 +525,63 @@ G.Battle = function (cfg) {
     } else if (threat) return [24, 4];
     return null;
   }
+  // ---------- grabs: a big brute (or a dragon's jaws) snatches a small enemy, shakes it, then slams it into the ground ----------
+  // If the slam would kill it outright (the same overkill rule as kill(): a blow of 90% of its max health) the victim is
+  // raised high and SPIKED into the dirt, blowing it apart; otherwise it is flung away and lands stunned.
+  const GRABBERS = new Set(['ogre', 'hill_giant', 'frost_giant', 'fire_giant', 'storm_giant', 'forest_troll', 'cyclops', 'yeti', 'minotaur', 'skeleton_minotaur', 'balor', 'ent', 'colossus',
+    'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king']);
+  const canGrab = (u, v) => !u.def.ranged && !u.grab && !(u.grabCD > 0) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct'))
+    && v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss) && v.alt < 8 && v.z < 4
+    && G.matOf(v.def) !== 'spirit' && (v.rad <= u.rad * 0.6 || v.spr.h <= u.spr.h * 0.65);
+  function grabSpikes(u, v, amt, crit) { // will the slam kill it with a big overkill?
+    const arm = Math.max(0, Math.min(90, v.armor + buff(v, 'armor') - (v.status.acid ? 15 : 0))), type = u.def.dmgType ? normType(u.def.dmgType) : null;
+    const eff = amt * buff(u, 'atk') * (1 - arm / 100) * (crit || 1) * (type ? 1 - resistOf(v, type) : 1) * (1 - (v.dmgRed || 0));
+    return eff >= v.hp && eff / v.maxhp >= 0.9;
+  }
+  function startGrab(u, v, p) {
+    const g = { by: u, v, t: 0, ph: 'lift', face: Math.sign(v.x - u.x) || u.face, dmg: p.dmg, crit: p.crit, z0: v.z, x: 0, z: v.z,
+      jaws: G.bodyOf(u.def, u.spr) === 'quad', hold: 0.5 + R() * 0.25 };
+    g.spike = grabSpikes(u, v, g.dmg, g.crit);
+    u.grab = g; v.held = g; v.pend = null; v.channel = null; v.swing = 0; v.vx = v.vy = v.vz = 0;
+    u.grabCD = G.GRAB_DEBUG ? 1.5 : 6 + R() * 4; u.face = g.face; S.play(g.jaws ? 'roar' : 'hit'); FX.text(v.x, v.y - v.spr.h - 10, g.jaws ? 'SNATCHED!' : 'GRABBED!', '#ffb070', 0.9);
+  }
+  function dropHeld(v) { const g = v.held; if (!g) return; if (g.by && g.by.grab === g) g.by.grab = null; v.held = null; v.z = Math.max(v.z, 1); v.vz = 30; v.vx = 0; v.stun = Math.max(v.stun, 0.4); }
+  function heldTick(v, dt) { // the victim dangles from the grabber's hand (or jaws), kicking; it drops if the grabber is stopped
+    const g = v.held, u = g.by;
+    if (!u || !u.alive || u.grab !== g || u.stun > 0 || u.status.frozen > 0 || u.charm || u.swallowed || u.gone || u.grounded > 0 || u.z > 3) { dropHeld(v); return true; }
+    v.x = u.x + g.x; v.y = u.y + 0.6; v.z = Math.max(0, g.z); v.alt = 0; v.vx = v.vy = v.vz = 0; clampU(v);
+    v.moving = true; v.anim += dt * 9; v.face = -g.face; v.swing = 0; v.pend = null;
+    return false;
+  }
+  function grabTick(u, dt) {
+    const g = u.grab, v = g.v; if (!v.alive || v.held !== g) { u.grab = null; return; }
+    g.t += dt; u.face = g.face; u.atkT = Math.max(u.atkT, 0.35);
+    const H = u.spr.h, bx = g.face * (u.rad * (g.jaws ? 1.05 : 0.85) + (g.jaws ? 5 : 3)), bz = (u.alt || 0) + H * (g.jaws ? 0.78 : 0.68);
+    if (g.ph === 'lift') { const k = Math.min(1, g.t / 0.2); g.x = bx * (0.55 + 0.45 * k); g.z = g.z0 + (bz - g.z0) * k; u.swing = 0.25; if (g.t >= 0.2) { g.ph = 'hold'; g.t = 0; } }
+    else if (g.ph === 'hold') { // shake it like a rag doll; a flyer carries it up as it does
+      g.x = bx + Math.sin(g.t * 38) * 2; g.z = bz + Math.cos(g.t * 31) * 1.5; u.swing = 0.2; if (u.def.fly && u.alt > 3) u.alt += dt * 14;
+      if (R() < dt * 6) FX.blood(v.x, v.y, v.z + v.spr.h * 0.4, 2, g.face, v);
+      if (g.t >= g.hold) { g.ph = g.spike ? 'raise' : 'throw'; g.t = 0; }
+    } else if (g.ph === 'raise') { const k = Math.min(1, g.t / 0.16); g.x = bx * (1 - 0.3 * k); g.z = bz + 12 * k; u.swing = 0.2; if (g.t >= 0.16) { g.ph = 'slam'; g.t = 0; S.play('swish'); } }
+    else if (g.ph === 'slam') { const k = Math.min(1, g.t / 0.09); g.x = bx * (0.7 + 0.55 * k); g.z = (bz + 12) * (1 - k); u.swing = 0.08; if (g.t >= 0.09) grabSlam(u, g); }
+    else if (g.ph === 'throw') grabThrow(u, g);
+  }
+  function grabSlam(u, g) { // SPIKED: driven into the ground in front, blown apart on impact
+    const v = g.v, x = u.x + g.x, y = u.y + 1; u.grab = null; v.held = null; v.x = x; v.y = y; v.z = 0; v.alt = 0; clampU(v);
+    B.shake = Math.max(B.shake, u.big ? 8 : 5); FX.dust(v.x, v.y, 16); B.rings.push({ x: v.x, y: v.y, r: 2, R: 18 + u.rad * 0.4, t: 0.3, c: '#e0cfa8' });
+    T.crater(v.x, v.y, 4 + u.rad * 0.15); T.trample(v.x, v.y, 8, 1); S.play('thud');
+    const eff = damage(u, v, g.dmg, { crit: g.crit, type: u.def.dmgType, explode: true }); onBasicHit(u, v, eff);
+    if (v.alive) { v.z = 1; v.vz = 70; v.vx = g.face * 20; v.stun = Math.max(v.stun, 0.8); }
+    u.swing = 0.12;
+  }
+  function grabThrow(u, g) { // flung away: takes the blow, sails, lands stunned (or dies in the air and falls limp)
+    const v = g.v; u.grab = null; v.held = null; v.x = u.x + g.x; v.z = Math.max(1, g.z); v.vx = g.face * (85 + u.rad * 2); v.vz = 85; v.vy = (R() - 0.5) * 20; clampU(v);
+    v.stun = Math.max(v.stun, 0.55); S.play('swish'); u.swing = 0.12;
+    const eff = damage(u, v, g.dmg, { crit: g.crit, type: u.def.dmgType }); onBasicHit(u, v, eff);
+  }
   function step(u, dt) {
     const ox = u.x, oy = u.y;
+    if (u.grabCD > 0) u.grabCD -= dt;
     if (u.hitStop > 0) { u.hitStop -= dt; u.flash = Math.max(0, u.flash - dt); return; }
     // swallowed: digested inside the swallower, popped out if it dies
     if (u.swallowed) {
@@ -533,6 +589,7 @@ G.Battle = function (cfg) {
       if (!by.alive) { u.gone = null; u.swallowed = null; u.stun = 1; u.z = 1; u.vz = 90; u.vx = (R() - 0.5) * 80; FX.blood(u.x, u.y, 8, 10, 0, u); FX.text(u.x, u.y - 14, 'spat out!', '#ffd0a0', 1); return; }
       u.swallowed.t += dt; damageTick(u, u.maxhp * 0.22 * dt, by); return;
     }
+    if (u.held && !heldTick(u, dt)) return; // dangling from a grabber's hand
     if (u.life != null) { u.life -= dt; if (u.life <= 0) { u.alive = false; FX.dust(u.x, u.y, 10); FX.smoke(u.x, u.y - 6); return; } }
     if (u.charm) { u.charm.t -= dt; if (u.charm.t <= 0) { u.team = u.charm.team; u.charm = null; u.tgt = null; u.retarget = 0; } }
     // burrowing: untargetable underground travel, then erupt
@@ -586,8 +643,10 @@ G.Battle = function (cfg) {
     if (u.def.fly && !u.def.ranged && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } }
     u.alt += (want - u.alt) * Math.min(1, dt * arate * (u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1)); // climbing rides the wingbeats too
     if (u.channel) { channelTick(u, dt); return; }
+    if (u.grab) { grabTick(u, dt); finishStep(u, ox, oy, dt); return; }
     // pending melee hit (lands mid-swing)
     if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.tgt.alive && dist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
+      if (!p.back && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12)) { startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; }
       const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType });
       onBasicHit(u, p.tgt, eff);
       if (p.back) { FX.text(p.tgt.x, p.tgt.y - 26, 'BACKSTAB!', '#ff4a6a', 1.3); S.play('crit'); } else if (p.crit) S.play('crit'); } } }
@@ -606,7 +665,7 @@ G.Battle = function (cfg) {
     const aspd = u.aspd / (buff(u, 'aspd') * u.aspdMul * (u.status.frost ? 0.6 : 1));
     // burrowers travel underground to far targets
     if (u.def.burrow && (u.burrowCd -= dt) <= 0 && d > 70 && !flying(t) && !u.pend) { burrow(u, t.x, t.y); finishStep(u, ox, oy, dt); return; }
-    u.atkT -= dt;
+    u.atkT -= dt * (u.def.ranged && u._flee ? 0.75 : 1); // shooting while backpedalling is a bit slower too
     // melee vs flyer → throw weapon / boulder
     if (!u.def.ranged && u.alt < 6 && flying(t)) {
       if (d < 120 && u.atkT <= 0) {

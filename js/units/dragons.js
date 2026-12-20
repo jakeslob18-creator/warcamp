@@ -31,6 +31,13 @@
     for (let i = 0; i < pts.length; i++) { const t = i / (pts.length - 1), r = Math.max(0.75, w0 * (1 - t * 0.85)); vol(g, ell(pts[i][0], pts[i][1], r, r), tones(col), 0.35); }
     for (let i = 1; i < pts.length - 2; i++) P.px(pts[i][0] - 0.4, pts[i][1] - w0 * (1 - i / pts.length) * 0.6, SH(col, 0.35));
   }
+  // a horn that follows any path (curls, ram spirals), tapering from w0 to a point; ridges = darker growth rings
+  function hornP(g, P, pts, w0, col, ridges) {
+    let L = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
+    const n = Math.max(8, Math.ceil(L / 0.6)), at = (dd) => { for (let i = 0; i < seg.length; i++) { if (dd <= seg[i] || i === seg.length - 1) { const f = seg[i] ? Math.min(1, dd / seg[i]) : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; } dd -= seg[i]; } return pts[pts.length - 1]; };
+    for (let i = 0; i <= n; i++) { const t = i / n, r = Math.max(0.7, w0 * (1 - t * 0.82)), p = at(t * L); vol(g, ell(p[0], p[1], r, r), tones(ridges && i % 5 === 0 && t < 0.85 ? SH(col, -0.28) : col), 0.35); }
+    for (let i = 2; i < n - 3; i += 2) { const t = i / n, p = at(t * L); P.px(p[0] - 0.3, p[1] - w0 * (1 - t * 0.82) * 0.55, SH(col, 0.35)); }
+  }
   // branching glowing cracks (ancient dragons), drawn on opaque pixels after finish()
   function glowCracks(c, color, seed, n, region) {
     const g = c.getContext('2d'), w = c.width, h = c.height, im = g.getImageData(0, 0, w, h), d = im.data, R = RNG(seed);
@@ -75,7 +82,9 @@
     const av = pose.atk && pose.atkVar && (!flying || pose.atkVar === 'tail') ? pose.atkVar : null; // in the air only the tail lash works
     const open = av ? (av === 'tail' && pose.atk === 2 ? 0.35 : 0.12) : pose.atk === 2 || (flying && pose.atk) ? 1 : pose.atk === 1 ? 0.35 : 0;
     // proportions by tier: wyrmlings are chubby with big heads, adults are long, spiky and ancient
-    const head = o.head || [1.35, 1.12, 1][T - 1], neckL = o.neckL || [0.62, 0.88, 1][T - 1], wingS = o.wingS || [0.62, 0.86, 1.08][T - 1], chub = o.chub || [1.14, 1.04, 1][T - 1];
+    // build by colour: the red is royal and sleek (slim body, long neck), the blue stocky (deep body, short thick neck)
+    const BD = { red: { chub: 0.9, neck: 1.1, head: 0.95 }, blue: { chub: 1.13, neck: 0.88, head: 1.05 } }[DPAL[color] ? color : ''] || {};
+    const head = (o.head || [1.35, 1.12, 1][T - 1]) * (BD.head || 1), neckL = (o.neckL || [0.62, 0.88, 1][T - 1]) * (BD.neck || 1), wingS = o.wingS || [0.62, 0.86, 1.08][T - 1], chub = (o.chub || [1.14, 1.04, 1][T - 1]) * (BD.chub || 1);
     const hasWings = o.wings !== false, frontLegs = o.frontLegs !== false;
     const body = pal.body, bodyT = tones(body), dark = SH(body, -0.42), belly = pal.belly;
     const gy = flying ? 88 : 98; // feet line (design px); flyers tuck legs
@@ -123,6 +132,15 @@
       P.p([[wp.w[0], wp.w[1] - 1], [wp.w[0] + 4, wp.w[1] - 4], [wp.w[0] + 1, wp.w[1] + 1]], pal.claw); // wrist claw
       if (T >= 3 && !far) for (const tp of wp.t) P.e(tp[0], tp[1], 1, 1, pal.claw);
     }
+    // a webbed sail of spines along a path (ordered toward the head, so the dorsal side is up), hFn(s) = height at s in 0..1
+    function fin(path, hFn, col) {
+      if (path.length < 3) return; const tips = [];
+      for (let i = 0; i < path.length; i++) { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1, h = hFn(i / (path.length - 1)) * (i % 2 ? 0.62 : 1);
+        tips.push([path[i][0] + (ty / L) * h - (tx / L) * h * 0.25, path[i][1] - (tx / L) * h - (ty / L) * h * 0.25]); }
+      vol(g, poly(path.concat(tips.slice().reverse())), tones(col), 0.6);
+      for (let i = 0; i < path.length; i += 2) P.l(path[i][0], path[i][1], tips[i][0], tips[i][1], 0.75, SH(col, -0.42));
+      for (let i = 0; i < path.length; i += 2) P.px(tips[i][0], tips[i][1], SH(col, 0.35));
+    }
     // ---- tail ----
     function drawTail() {
       const sway = flying ? 4 : sw * 3;
@@ -132,9 +150,13 @@
       tube(g, pts, 9 * chub, 1.6, body, 1.1);
       // belly plates on tail underside
       for (let i = 2; i < pts.length - 3; i += 2) { const p = pts[i], r = (9 - 7.4 * i / 16) * chub; P.e(p[0] + 0.5, p[1] + r * 0.6, r * 0.65, r * 0.32, SH(belly, -0.1)); }
-      // dorsal tail spikes
-      const n = [3, 5, 8][T - 1];
-      for (let i = 0; i < n; i++) { const p = pts[Math.round(2 + i * (pts.length - 5) / n)], r = (9 - 7 * i / n) * chub; P.p([[p[0] - 2, p[1] - r * 0.7], [p[0] - 1, p[1] - r * 0.7 - 2.5 - (T - 1)], [p[0] + 1.4, p[1] - r * 0.7]], SH(pal.horn, -0.1)); }
+      // dorsal tail spikes, set on the tail's own back (its outer side wherever it curls), or the green's fin running down it
+      const back = (i) => { const a = pts[Math.min(pts.length - 1, i + 1)], b = pts[Math.max(0, i - 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1; return [tx / L, ty / L, ty / L, -tx / L]; }; // toward the body, and the dorsal normal
+      if (color === 'green') { const path = []; for (let i = 12; i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / 16) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); }
+        fin(path, (q) => (2 + T * 1.6) * (0.35 + 0.65 * q), SH(pal.memL, 0.32)); }
+      else { const n = [3, 5, 8][T - 1];
+        for (let i = 0; i < n; i++) { const j = Math.round(2 + i * (pts.length - 5) / n), p = pts[j], r = (9 - 7 * j / 16) * chub * 0.7, [tx, ty, nx, ny] = back(j), len = 2.5 + (T - 1), bx2 = p[0] + nx * r, by2 = p[1] + ny * r;
+          P.p([[bx2 - tx * 1.8, by2 - ty * 1.8], [bx2 + nx * len - tx * len * 0.3, by2 + ny * len - ty * len * 0.3], [bx2 + tx * 1.6, by2 + ty * 1.6]], SH(pal.horn, -0.1)); } }
       const tip = pts[pts.length - 1], fx = tip[0] > pts[pts.length - 3][0] ? -1 : 1, X = (dx) => tip[0] + dx * fx; // fx: the tail end points back (+1) or, lashed forward, ahead (-1)
       if (o.stinger) { vol(g, poly([[X(2), tip[1] - 3], [X(-9), tip[1] - 6], [X(-4), tip[1] + 1], [X(2), tip[1] + 3]]), tones(o.stinger), 0.5); P.e(X(-8), tip[1] - 4, 1.4, 1.4, pal.glow); }
       else if (color === 'red' || color === 'black') P.p([[X(2), tip[1] - 3], [X(-7), tip[1] + 1], [X(2), tip[1] + 4]], SH(pal.horn, -0.2)); // spade / barb
@@ -177,15 +199,16 @@
       // horns behind the skull
       const hc = pal.horn, hw = [1.5, 2.2, 2.8][T - 1];
       const horn = (pts) => { vol(g, poly(pts), tones(hc), 0.7); };
-      if (color === 'red') { hornC(g, P, [-4, -6], [-16, -12 - T * 2], [-24 - T * 4, -8 - T], hw, hc); if (T >= 2) hornC(g, P, [-3, -1], [-12, -3], [-18 - T * 2, 3], hw * 0.7, hc); }
-      if (color === 'black') { hornC(g, P, [-4, -6], [-14, -14 - T * 2], [-2 + T, -20 - T * 4], hw, hc); if (T >= 2) hornC(g, P, [3, -6], [2, -14], [10 + T * 2, -17 - T * 2], hw * 0.8, hc); }
-      if (color === 'blue') { hornC(g, P, [-4, -5], [-14, -8], [-22 - T * 2, -9 - T], hw * 0.8, hc); hornC(g, P, [-3, -7], [-10, -14], [-16 - T * 2, -18 - T], hw * 0.8, hc); }
+      if (color === 'red') { // regal horns: swept straight back along the skull, the tips curling up
+        hornP(g, P, [[-4, -6], [-13, -9], [-21 - T * 2, -8 - T], [-26 - T * 3, -12 - T * 2], [-27 - T * 3, -17 - T * 2]], hw, hc);
+        if (T >= 2) hornP(g, P, [[-3, -1], [-11, -2], [-17 - T * 2, -1], [-21 - T * 2, -5]], hw * 0.65, hc); }
+      if (color === 'black') { // ram horns: up and back from the crown, curling down around the ear and forward again, ringed
+        const q = 1 + (T - 1) * 0.14, R2 = (pts) => pts.map(([x, y]) => [-1 + (x + 1) * q, -7 + (y + 7) * q]);
+        hornP(g, P, R2([[-1, -7], [-7, -12.5], [-14, -12], [-18, -6], [-17, 1], [-12, 4.5], [-8, 2.5], [-9, -1]]), hw * 1.3, hc, true); }
+      if (color === 'blue') { hornC(g, P, [-4, -5], [-12, -7], [-18 - T, -8 - T], hw * 0.55, hc); hornC(g, P, [-3, -7], [-9, -12], [-13 - T, -15 - T], hw * 0.55, hc); }
       if (color === 'green') { hornC(g, P, [-4, -6], [-10, -16 - T * 2], [-20 - T * 3, -16 - T * 3], hw, hc); for (let i = 0; i < 2 + T; i++) horn([[-8 + i * 3, -7], [-11 + i * 3, -12 - T], [-5 + i * 3, -7]]); }
       if (!DPAL[color]) { hornC(g, P, [-4, -6], [-12, -9], [-17 - T * 2, -6 - T], hw * 0.8, hc); if (T >= 2) hornC(g, P, [-3, -2], [-9, -2], [-13 - T, 1], hw * 0.6, hc); }
-      if (color === 'white') { // fan frill
-        const n = 3 + T;
-        for (let i = 0; i < n; i++) { const a = -2.2 - i * 0.32; horn([[-4, -3], [-4 + Math.cos(a) * (14 + T * 4), -3 + Math.sin(a) * (14 + T * 4)], [-6 + Math.cos(a - 0.2) * 8, -3 + Math.sin(a - 0.2) * 8]]); }
-      }
+      // the white dragon has no horns: a smooth, sleek skull with a slightly hooked, beak-like snout
       // lower jaw
       vol(g, poly([[-6, 2], [24, 5 + jawDrop * 0.6], [22, 8 + jawDrop], [-4, 8]]), [SH(body, -0.5), SH(body, -0.3), SH(body, -0.15)], 0.8);
       if (open > 0.3) { // mouth interior, tongue, glow of the breath
@@ -196,12 +219,22 @@
       }
       // skull + snout
       vol(g, (gg) => { gg.ellipse(0, -1, 9, 7.5, 0, 0, Math.PI * 2); }, hT, 1);
-      vol(g, poly([[2, -7], [24, -3], [26, 0], [25, 3], [2, 4]]), hT, 0.9);
+      vol(g, poly(color === 'white' ? [[2, -7], [22, -4], [26, -1.5], [27.5, 1.2], [25.5, 4.2], [24, 3], [2, 4]] // the upper jaw hooks down over the lower one, like a beak
+        : color === 'black' ? [[2, -7], [24, -4], [26, -1], [24.5, 2.5], [2, 3.5]] : [[2, -7], [24, -3], [26, 0], [25, 3], [2, 4]]), hT, 0.9);
       // brow ridge + snout ridge highlight
       P.p([[-2, -8], [10, -6], [12, -4], [-1, -5]], SH(body, -0.35));
       P.l(6, -5.5, 22, -2.6, 1, SH(body, 0.3));
-      // upper teeth
-      for (let i = 0; i < 5; i++) P.p([[6 + i * 3.6, 3.6], [7 + i * 3.6, 6], [8 + i * 3.6, 3.6]], pal.claw);
+      // upper teeth (the white's beak shows only a few, set back)
+      for (let i = 0; i < (color === 'white' ? 3 : 5); i++) P.p([[6 + i * 3.6, 3.6], [7 + i * 3.6, 6], [8 + i * 3.6, 3.6]], pal.claw);
+      if (color === 'black') { // a skeletal head: bone plates over the brow and snout, a sunken socket, a cheekbone, bared lower teeth
+        const bone = SH(pal.horn, -0.18), boneD = SH(pal.horn, -0.42);
+        P.p([[-6, -8], [4, -8.5], [12, -6.5], [11, -4.8], [1, -6.2], [-5, -5.6]], bone); P.l(-5, -7.2, 10, -6.4, 0.7, SH(pal.horn, 0.15));
+        P.p([[12, -5.6], [23, -3.4], [24.5, -1.6], [22, -2.2], [12, -4.2]], bone);
+        P.e(7.2, -3.4, 4, 3, SH(body, -0.62));
+        P.p([[-3, 1], [10, 0.8], [16, 2.2], [9, 2.4], [-2, 2.6]], boneD); P.l(-2, 1.4, 14, 1.6, 0.6, bone);
+        P.p([[-5, -2], [-3, -4], [-2, 2], [-4, 4]], boneD);
+        for (let i = 0; i < 4; i++) P.p([[8 + i * 3.6, 7.5 + jawDrop], [9 + i * 3.6, 4.6 + jawDrop * 0.8], [10 + i * 3.6, 7.5 + jawDrop]], pal.claw);
+      }
       // nostril + cheek scales
       P.e(22, -1.6, 1.3, 0.8, SH(body, -0.55));
       scales(g, ell(-1, 0, 8, 6), SH(body, -0.3), -9, -6, 8, 7, 3.2);
@@ -211,7 +244,12 @@
       if (T >= 3) { P.px(ex + 1.6, ey - 1.2, '#ffffff'); }
       // jaw frills / spikes per colour
       if (color === 'green') for (let i = 0; i < 3 + T; i++) P.p([[-4 + i * 3, 7], [-6 + i * 3, 11 + T], [-2 + i * 3, 7]], SH(body, 0.18));
-      if (color === 'blue') { vol(g, poly([[18, -3], [22 + T * 2, -11 - T * 3], [24, -2]]), tones(pal.horn), 0.6); for (let i = 0; i < 3; i++) P.p([[-6, 2 + i * 3], [-11 - T, 3 + i * 3], [-6, 4 + i * 3]], SH(body, 0.15)); }
+      if (color === 'blue') { // a thick, jagged rhino horn on the nose
+        const hh = 8 + T * 3, Y = (f) => -5 - hh * f, hcol = SH(pal.horn, -0.14);
+        vol(g, poly([[13, -4.6], [17.5, Y(0.18)], [16.6, Y(0.27)], [19.6, Y(0.44)], [18.7, Y(0.54)], [21.1, Y(0.7)], [20.2, Y(0.8)], [22.2, Y(1)], // jagged back edge up to the tip
+          [24.2, Y(0.66)], [25, Y(0.32)], [24.2, -3]]), tones(hcol), 0.8); // smooth curved front edge
+        P.l(23.4, Y(0.3), 22.6, Y(0.9), 0.7, SH(hcol, 0.4)); P.l(16, -5, 22, -4, 0.6, SH(hcol, -0.35)); // a highlight up the front, a shadow at the base
+        for (let i = 0; i < 3; i++) P.p([[-6, 2 + i * 3], [-11 - T, 3 + i * 3], [-6, 4 + i * 3]], SH(body, 0.15)); }
       if (color === 'white') for (let i = 0; i < 2 + T; i++) P.p([[-2 + i * 4, 7], [-1 + i * 4, 10 + T * 0.6], [1 + i * 4, 7]], '#eef8ff');
       if (color === 'black') { P.p([[20, 8 + jawDrop], [21, 12 + jawDrop + T], [22, 8 + jawDrop]], pal.glow); } // acid drool
       if (color === 'red' && T >= 2) for (let i = 0; i < 3; i++) P.p([[-7, -2 + i * 3], [-12 - T, -1 + i * 3], [-7, i * 3]], SH(pal.horn, -0.1));
@@ -254,11 +292,19 @@
     const neck = curve([nx0, ny0], [nx0 + 18 * neckL, ny0 - 4], [hx - 4, hy + 4], 9);
     tube(g, neck, 9.5 * chub, 6.2, body, 1.3);
     for (let i = 1; i < neck.length - 1; i++) { const p = neck[i], r = 9.5 - 3.3 * i / 9; P.e(p[0] + r * 0.45, p[1] + r * 0.35, r * 0.42, r * 0.55, SH(belly, -0.05)); }
-    // dorsal spikes along the spine (more and longer with age)
-    const nSp = o.spikes || [4, 7, 10][T - 1];
-    for (let i = 0; i < nSp; i++) {
-      const t = i / nSp, px = bx - 18 + t * 40 + (t > 0.6 ? (t - 0.6) * 12 : 0), py = by - bodyRY + 2 - (t > 0.6 ? (t - 0.6) * 30 : 0), len = (2.5 + T * 1.7) * (1 - Math.abs(t - 0.4) * 0.6);
-      vol(g, poly([[px - 2.2, py + 1], [px - 0.5, py - len], [px + 2.2, py + 1]]), tones(SH(pal.horn, -0.12)), 0.5);
+    // the spine: over the top of the torso, then up the top of the neck to the skull. Dorsal spikes (or the green's webbed
+    // fin) are set on it, so they stay on the body in every pose: walking, flying, rearing, biting
+    const topOf = (x) => { let y = 1e9; for (const [cx, cy, rx, ry] of [[bx + 9, by - 1, bodyRX * 0.72, bodyRY * 1.08], [bx - 8, by + 1, bodyRX * 0.62, bodyRY * 0.9]]) { const q = (x - cx) / rx; if (Math.abs(q) < 1) y = Math.min(y, cy - ry * Math.sqrt(1 - q * q)); } return y; };
+    const spine = []; for (let x = bx - 20; x <= nx0 - 1; x += 2) { const y = topOf(x); if (y < 1e8) spine.push([x, y + 1.4]); }
+    for (let i = 1; i < neck.length - 1; i++) { const p = neck[i], q = neck[i + 1], tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, r = (9.5 - 3.3 * i / 9) * chub * 0.8; spine.push([p[0] + (ty / L) * r, p[1] - (tx / L) * r]); }
+    if (color === 'green') fin(spine, (q) => (3 + T * 2.2) * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, q * 1.15))), SH(pal.memL, 0.32));
+    else {
+      const nSp = o.spikes || [4, 7, 10][T - 1];
+      for (let i = 0; i < nSp; i++) {
+        const t = nSp > 1 ? i / (nSp - 1) : 0.5, j = Math.max(1, Math.min(spine.length - 2, Math.round(t * (spine.length - 1)))), p = spine[j], a = spine[j - 1], b = spine[j + 1];
+        const tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1, ux = tx / L, uy = ty / L, nx = uy, ny = -ux, len = (2.5 + T * 1.7) * (1 - Math.abs(t - 0.4) * 0.6);
+        vol(g, poly([[p[0] - ux * 2.2, p[1] - uy * 2.2], [p[0] + nx * len - ux * len * 0.3, p[1] + ny * len - uy * len * 0.3], [p[0] + ux * 2.2, p[1] + uy * 2.2]]), tones(SH(pal.horn, -0.12)), 0.5);
+      }
     }
     drawHead(hx, hy, head * 1.05);
     drawLeg(bx - 13, by + 8, sw, false, false); if (frontLegs) drawLeg(bx + 18, by + 8, -sw, false, true);
