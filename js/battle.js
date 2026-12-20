@@ -1029,8 +1029,12 @@ G.Battle = function (cfg) {
     const SD = G.SUDDEN_DEATH || 120; // overtime: after this many seconds everyone starts to wither, faster and faster
     if (B.time > SD && !B.over) for (const u of B.units) if (u.alive) damageTick(u, u.maxhp * 0.02 * (B.time - SD) * dt * 0.5); // (not once it's over: survivors stand on the field for the result / view)
     if (!B.over) {
-      const a = B.units.some((u) => u.alive && u.team === 0), e = B.units.some((u) => u.alive && u.team === 1);
-      if (!a || !e) { B.over = true; B.winner = a ? 0 : 1; B.endT = 1.8; S.play(a ? 'win' : 'lose'); }
+      // a side is beaten only when every one of ITS OWN units is down: a charmed unit still belongs to its side (a charmed last
+      // survivor of yours no longer hands the enemy the win). Both sides wiped out together counts as your win.
+      const home = (u) => (u.charm ? u.charm.team : u.team);
+      const a = B.units.some((u) => u.alive && home(u) === 0), e = B.units.some((u) => u.alive && home(u) === 1);
+      if (!a || !e) { B.over = true; B.winner = a || !e ? 0 : 1; B.endT = 1.8; S.play(B.winner === 0 ? 'win' : 'lose');
+        for (const u of B.units) if (u.charm) { u.team = u.charm.team; u.charm = null; u.tgt = null; } } // the spell breaks: survivors stand with their own side
     } else B.endT -= dt;
   };
   B.survivingCards = () => { const set = new Set(); for (const u of B.units) if (u.alive && u.team === 0) set.add(u.card.uid); return set; };

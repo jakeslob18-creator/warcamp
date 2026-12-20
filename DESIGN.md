@@ -229,6 +229,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Tier diamonds are a touch smaller, squeezed together and set in from the border.
 - The map's top-right plaque reads "Team size N".
 
+## v0.9.14.1 (hotfix)
+- A won battle could end the run: if your last unit was charmed when the last enemy fell, it counted for the enemy, and if both armies were wiped out in the same moment the enemy was given the win. A side now loses only when all of its own units are down (a charmed unit still belongs to its side, and the charm breaks when the fight ends), and a mutual wipe-out counts as your win.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
