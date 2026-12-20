@@ -361,6 +361,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     else if (d.k === 'dead') { const r = d.r; ctx.save(); ctx.translate(d.x | 0, d.y | 0); if (d.face < 0) ctx.scale(-1, 1); ctx.drawImage(r.c, r.ox, r.oy); ctx.restore(); }
     else if (d.k === 'corpse') { const c = G.corpseOf(d.u.spr); ctx.save(); ctx.translate(d.x | 0, d.y | 0); if (d.face < 0) ctx.scale(-1, 1); ctx.drawImage(c.c, -c.c.width * 0.6 | 0, -c.c.height + 2); ctx.restore(); }
   }
+  if (B.groundFx && B.groundFx.length) B.groundFx = B.groundFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell circles, clouds: on the ground, under everyone
   for (const it of B.items) { ctx.strokeStyle = '#c8ccd4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(it.x - 3, it.y); ctx.lineTo(it.x + 3, it.y - 1); ctx.stroke(); if ((time * 4 | 0) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(it.x | 0, (it.y - 3) | 0, 1, 1); } }
   // team rings + flyer shadows
   for (const u of B.units) if (u.alive) {
@@ -379,6 +380,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   for (const u of B.units) if (u.alive && !u.gone) list.push({ y: u.y + (u.alt > 6 ? 60 : 0), draw: (c) => drawUnit(c, u, time) });
   if (B.dying) for (const d of B.dying) list.push({ y: d.y - 0.5 + (d.alt > 6 ? 60 : 0), draw: (c) => drawDying(c, d) });
   list.sort((a, b) => a.y - b.y).forEach((o) => o.draw(ctx));
+  if (B.airFx && B.airFx.length) B.airFx = B.airFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell light: pillars, beams, storms over the field
   if (B.ropes) for (const fr of B.ropes) if (!(fr.s.back && fr.u && fr.u.alive && !fr.u.gone)) G.drawRope(ctx, fr.r, 0, -(fr.z || 0), fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1);
   // projectiles
   for (const p of B.proj) {

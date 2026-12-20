@@ -45,7 +45,8 @@ G.BattleScene = (kind, col = 0) => {
   build();
   const cost = () => placed.reduce((a, p) => a + G.UNITS[p.card.id].cost, 0);
   const inHand = () => s.hand.filter((c) => !placed.some((p) => p.card === c));
-  const title = { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: 'BOSS', tame: 'Wild Beast' }[kind];
+  const beast = kind === 'tame' && enemies[0] ? G.UNITS[enemies[0].card.id] : null, beastCol = beast ? G.RAR[beast.rarity].color : null; // the den's alpha: what you can tame
+  const title = beast ? `Tame a ${G.RAR[beast.rarity].name} Beast: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name}` : { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: 'BOSS', tame: 'Wild Beast' }[kind];
 
   // ---- camera: wheel / pinch to zoom, drag empty ground to pan ----
   const cam = { z: 1, x: 0, y: 0 };
@@ -100,7 +101,7 @@ G.BattleScene = (kind, col = 0) => {
     let lx = G.input.x, ly = G.input.y;
     G.input.drag = {
       move: (x, y) => { cam.x -= (x - lx) / cam.z; cam.y -= (y - ly) / cam.z; lx = x; ly = y; clampCam(); },
-      drop: (x, y, moved) => { if (!moved && phase === 'fight' && spellSel) { const [wx, wy] = toWorld(x, y); B.castSpell(spellSel.id, wx, wy); used.add(spellSel.uid); spellSel = null; } },
+      drop: (x, y, moved) => { if (!moved && phase === 'fight' && spellSel) { const [wx, wy] = toWorld(x, y); B.castSpell(spellSel.id, wx, wy, spellSel.tier || 1); used.add(spellSel.uid); spellSel = null; } },
     };
   }
   function finish() {
@@ -112,7 +113,7 @@ G.BattleScene = (kind, col = 0) => {
       res.lines = RN.reward(Math.max(0, RN.teamMax() - cost()), kind);
       res.total = res.lines.reduce((a, l) => a + l[1], 0);
       s.money += res.total; s.stats.wins++;
-      if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: w.tier }, chance: Math.min(0.95, (RN.has('whistle') ? 0.75 : 0.5) + (placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid) ? 0.25 : 0)), rolled: false }; res.tame.ok = RN.rnd() < res.tame.chance; }
+      if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: w.tame || w.tier /* tamed a tier below the alpha you beat */ }, chance: Math.min(0.95, (RN.has('whistle') ? 0.75 : 0.5) + (placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid) ? 0.25 : 0)), rolled: false }; res.tame.ok = RN.rnd() < res.tame.chance; }
     }
     if (kind === 'tutorial') { s.started = true; RN.genMap(); }
     RN.save();
@@ -149,11 +150,11 @@ G.BattleScene = (kind, col = 0) => {
       c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
       G.drawBattle(c, B, t);
       if (phase === 'deploy') worldDeploy(c, t);
-      if (spellSel && G.input.y < FH) { const sp = G.SPELLS[spellSel.id], r = sp.radius > 200 ? 30 : sp.radius, [wx, wy] = toWorld(G.input.x, G.input.y); c.strokeStyle = '#ffd23a'; c.lineWidth = 1.5 / cam.z; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(wx, wy, r, r * 0.55, 0, 0, 7); c.stroke(); c.setLineDash([]); }
+      if (spellSel && G.input.y < FH) { const sp = G.SPELLS[spellSel.id], r0 = G.spellTier ? G.spellTier(sp, spellSel.tier || 1).r : sp.radius, r = r0 > 200 ? 30 : r0, [wx, wy] = toWorld(G.input.x, G.input.y); c.strokeStyle = '#ffd23a'; c.lineWidth = 1.5 / cam.z; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(wx, wy, r, r * 0.55, 0, 0, 7); c.stroke(); c.setLineDash([]); }
       c.restore();
       // header
       { const label = `${G.BIOMES[s.stage].stage} · ${title}`; c.font = `700 12px ${G.FONT_H}`; const lw = c.measureText(label).width + 14;
-        c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - lw / 2, 2, lw, 16); G.txt(c, label, G.W / 2, 10, kind === 'boss' ? '#ff6a5a' : kind === 'elite' ? '#ffc531' : '#fff', 12, 'center', true, true); }
+        c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - lw / 2, 2, lw, 16); G.txt(c, label, G.W / 2, 10, kind === 'boss' ? '#ff6a5a' : kind === 'elite' ? '#ffc531' : beastCol || '#fff', 12, 'center', true, true); }
       if (phase !== 'deploy') { const a = B.units.filter((u) => u.alive && u.team === 0).length, e = B.units.filter((u) => u.alive && u.team === 1).length;
         c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - 30, 20, 60, 15); G.txt(c, `${a}`, G.W / 2 - 8, 27.5, '#6aa8ff', 12, 'right'); G.txt(c, 'vs', G.W / 2, 27.5, '#cfc6d8', 9, 'center'); G.txt(c, `${e}`, G.W / 2 + 8, 27.5, '#ff6a6a', 12); }
       // zoom controls
@@ -185,12 +186,13 @@ G.BattleScene = (kind, col = 0) => {
 
     bar(c);
     // hand (compresses when full)
-    const hand = inHand(), cw = 50, ch = 70, room = G.W - 190, step = Math.min(cw + 3, hand.length > 1 ? (room - cw) / (hand.length - 1) : cw);
-    let hov = -1; hand.forEach((cd, i) => { if (G.over(8 + i * step, FH + 8, i === hand.length - 1 ? cw : step, ch)) hov = i; });
+    // phone-sized cards (50×70) grow a little on big screens (G.CARD_K), upward, so they still sit inside the bottom bar
+    const K = G.CARD_K || 1, hand = inHand(), cw = Math.round(50 * K), ch = Math.round(70 * K), hy = FH + 10 - Math.round((ch - 70) * 0.7), room = G.W - 190, step = Math.min(cw + 3, hand.length > 1 ? (room - cw) / (hand.length - 1) : cw);
+    let hov = -1; hand.forEach((cd, i) => { if (G.over(8 + i * step, hy - 2, i === hand.length - 1 ? cw : step, ch)) hov = i; });
     const mouse = G.input.ptype === 'mouse' || !G.input.ptype;
-    hand.forEach((cd, i) => { G.hit(8 + i * step, FH + 6, i === hand.length - 1 ? cw : step, ch + 6, { info: cd, down: () => pending(() => { G.Sfx.play('cardSelect'); startDrag(cd, null); }) }); });
+    hand.forEach((cd, i) => { G.hit(8 + i * step, hy - 4, i === hand.length - 1 ? cw : step, ch + 6, { info: cd, down: () => pending(() => { G.Sfx.play('cardSelect'); startDrag(cd, null); }) }); });
     hand.map((cd, i) => i).sort((a, b) => (a === hov) - (b === hov)).forEach((i) => { const cd = hand[i], afford = cost() + G.UNITS[cd.id].cost <= RN.teamMax();
-      G.drawCardFx(c, cd, 8 + i * step, FH + 10, cw, ch, { time: t, dim: !afford, hover: i === hov && mouse && !G.input.drag, liftPx: 9 }); });
+      G.drawCardFx(c, cd, 8 + i * step, hy, cw, ch, { time: t, dim: !afford, hover: i === hov && mouse && !G.input.drag, liftPx: 9 }); });
     if (!hand.length && !placed.length) G.txt(c, 'No units! Visit a shop.', 12, FH + 40, '#ff9a9a', 12);
     if (!hand.length && placed.length) G.txt(c, 'All cards deployed', 12, FH + 40, '#a098b0', 11);
     // team size, payout preview, buttons
@@ -206,23 +208,23 @@ G.BattleScene = (kind, col = 0) => {
     if (ghost) {
       const [wx] = toWorld(ghost.x, ghost.y), ok = ghost.y < FH && wx < ZX;
       c.fillStyle = ok ? 'rgba(80,150,255,0.35)' : 'rgba(255,80,80,0.3)'; c.beginPath(); c.ellipse(ghost.x, ghost.y, 20 * cam.z, 9 * cam.z, 0, 0, 7); c.fill();
-      G.drawCard(c, ghost.card, ghost.x - 25, ghost.y - 80, 50, 70, { time: t });
+      { const K = G.CARD_K || 1, gw = Math.round(50 * K), gh = Math.round(70 * K); G.drawCard(c, ghost.card, ghost.x - gw / 2, ghost.y - gh - 10, gw, gh, { time: t }); }
     }
   }
   function drawFight(c, t) {
     bar(c);
     let x = 8;
-    const cw = 46, ch = 64, step = Math.min(cw + 3, placed.length > 1 ? (G.W - 340 - cw) / (placed.length - 1) : cw);
+    const K = G.CARD_K || 1, cw = Math.round(46 * K), ch = Math.round(64 * K), fy = FH + 14 - Math.round((ch - 64) * 0.5), step = Math.min(cw + 3, placed.length > 1 ? (G.W - 340 - cw) / (placed.length - 1) : cw);
     placed.forEach((p) => { const alive = B.units.filter((u) => u.alive && u.team === 0 && u.card === p.card).length;
-      G.drawCard(c, p.card, x, FH + 14, cw, ch, { time: t, dim: !alive }); G.hit(x, FH + 14, step, ch, { info: p.card });
-      if (!alive) c.drawImage(G.icons.skull, x + cw / 2 - 10, FH + 34, 20, 20);
+      G.drawCard(c, p.card, x, fy, cw, ch, { time: t, dim: !alive }); G.hit(x, fy, step, ch, { info: p.card });
+      if (!alive) c.drawImage(G.icons.skull, x + cw / 2 - 10, fy + ch / 2 - 12, 20, 20);
       else { c.fillStyle = '#140c10'; c.fillRect(x + cw / 2 - 9, FH + 3, 18, 12); G.txt(c, `${alive}`, x + cw / 2, FH + 9, '#7dff8a', 11, 'center', false); }
       x += step; });
     x = Math.max(x + cw - step + 12, G.W - 310);
-    if (s.spells.length) G.txt(c, 'SPELLS', x, FH + 9, '#d8c8ff', 10);
+    if (s.spells.length) G.txt(c, 'SPELLS', x, fy - 6, '#d8c8ff', 10);
     s.spells.forEach((sp) => { const u = used.has(sp.uid), sel = spellSel === sp;
-      G.drawCard(c, sp, x, FH + 16 - (sel ? 6 : 0), cw, ch, { time: t, dim: u || B.over, sel });
-      G.hit(x, FH + 10, cw, ch + 6, { info: sp, click: () => { if (!u && !B.over) { spellSel = sel ? null : sp; G.Sfx.play('cardSelect'); } } }); x += cw + 4; });
+      G.drawCard(c, sp, x, fy + 2 - (sel ? 6 : 0), cw, ch, { time: t, dim: u || B.over, sel });
+      G.hit(x, fy - 4, cw, ch + 6, { info: sp, click: () => { if (!u && !B.over) { spellSel = sel ? null : sp; G.Sfx.play('cardSelect'); } } }); x += cw + 4; });
     if (spellSel) G.txt(c, `Tap the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, FH - 12, '#ffd23a', 12, 'center');
     G.button(c, `${speed}× speed`, G.W - 92, FH + 10, 84, 28, '#5a4a6a', () => (speed = speed % 3 + 1), { size: 12 });
     G.txt(c, `${Math.floor(B.time)}s`, G.W - 50, FH + 54, B.time > (G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13, 'center');
@@ -246,7 +248,7 @@ G.BattleScene = (kind, col = 0) => {
       const ty = y + 150, rolled = res.t > res.lines.length * 0.35 + 1.2;
       if (!rolled) G.txt(c, `Attempting to tame (${Math.round(res.tame.chance * 100)}%)` + '.'.repeat(1 + ((t * 4) | 0) % 3), G.W / 2, ty, '#cfe4ff', 13, 'center');
       else { if (!res.tame.rolled) { res.tame.rolled = true; G.Sfx.play(res.tame.ok ? 'tierup' : 'deny'); }
-        G.txt(c, res.tame.ok ? `Tamed! ${G.UNITS[res.tame.card.id].name} joins your army` : `It broke free and fled (${Math.round(res.tame.chance * 100)}% chance)`, G.W / 2, ty, res.tame.ok ? '#7dff8a' : '#ff9a9a', 13, 'center'); }
+        G.txt(c, res.tame.ok ? `Tamed! ${G.unitName ? G.unitName(G.UNITS[res.tame.card.id], res.tame.card.tier || 1) : G.UNITS[res.tame.card.id].name} (${G.RAR[G.UNITS[res.tame.card.id].rarity].name}, Tier ${res.tame.card.tier || 1}) joins your army` : `It broke free and fled (${Math.round(res.tame.chance * 100)}% chance)`, G.W / 2, ty, res.tame.ok ? '#7dff8a' : '#ff9a9a', 13, 'center'); }
       if (!rolled) return;
     }
     if (res.coins) for (const q of res.coins) if (q.y < G.H + 10) { const w = Math.abs(Math.cos(q.r)) * 10 + 1; c.drawImage(G.icons.coin, q.x - w / 2, q.y - 5, w, 10); }
@@ -280,9 +282,11 @@ G.ShopScene = () => {
       else { const gr = c.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, elite ? '#2a1a34' : '#3a2418'); gr.addColorStop(1, elite ? '#140c1c' : '#1e120c'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         c.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 0; y < G.H; y += 14) c.fillRect(0, y, G.W, 1); }
       // layout adapts to the screen: sidebar on the left, the shop counters fill the rest of the width; extra height goes into the counters
-      const RX = 152, RW = G.W - RX - 6, EY = Math.max(0, G.H - 360), RRW = Math.round((RW - 8) * 0.42), PX = RX + RRW + 8, PW2 = RW - RRW - 8, BY = 172 + Math.round(EY * 0.55), BH = 106 + Math.round(EY * 0.45);
+      // DH: how much taller the hand strip's cards are on a big screen (G.CARD_K); the counters above give up that height
+      const DH = Math.round(G.HAND_H * (G.CARD_K || 1)) - G.HAND_H;
+      const RX = 152, RW = G.W - RX - 6, EY = Math.max(0, G.H - 360), RRW = Math.round((RW - 8) * 0.42), PX = RX + RRW + 8, PW2 = RW - RRW - 8, BY = 172 + Math.round(EY * 0.55), BH = 106 + Math.round(EY * 0.45) - DH;
       // sidebar
-      G.panel(c, 6, 6, 140, 272 + EY, '#2a1e30', '#140c10', elite ? '#ffc531' : null);
+      G.panel(c, 6, 6, 140, 272 + EY - DH, '#2a1e30', '#140c10', elite ? '#ffc531' : null);
       G.txt(c, elite ? 'ELITE MERCHANT' : 'WAR CAMP SHOP', 76, 20, elite ? '#ffc531' : '#fff', 11, 'center', true, true);
       G.txt(c, `Stage ${G.BIOMES[s.stage].stage}`, 76, 36, '#cfc6d8', 11, 'center');
       G.panel(c, 14, 46, 124, 36, '#1a1220'); G.drawMoney(c, 24, 64, 16);
@@ -290,11 +294,12 @@ G.ShopScene = () => {
       G.txt(c, `Units ${s.hand.length}/10 · Spells ${s.spells.length}/${RN.spellMax()}`, 16, 112, '#e0d8ea', 10);
       s.relics.forEach((r, i) => { const rx = 16 + (i % 6) * 21, ry = 124 + ((i / 6) | 0) * 21; c.drawImage(G.icons[G.RELICS[r].icon], rx, ry, 18, 18); G.hit(rx, ry, 18, 18, { info: { relic: r } }); });
       if (elite) { G.wrap(c, 'Elite stock: rare and better cards are about 3× as likely. No rerolls, no packs.', 16, 178, 122, 10, '#d8c8a0'); }
-      else { const rc = RN.rerollCost(shop); G.button(c, `Reroll $${rc}`, 16, 192 + EY, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); }
-      G.button(c, elite ? 'Leave' : 'Next Round', 16, 234 + EY, 120, 34, '#c0602a', next, { size: 14 });
+      else { const rc = RN.rerollCost(shop); G.button(c, `Reroll $${rc}`, 16, 192 + EY - DH, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); }
+      G.button(c, elite ? 'Leave' : 'Next Round', 16, 234 + EY - DH, 120, 34, '#c0602a', next, { size: 14 });
       // card / item row
-      G.panel(c, RX, 6, RW, elite ? 272 + EY : 160 + Math.round(EY * 0.55), '#2a1e30', '#140c10');
-      const n = sh().slots.length, KC = 1 + EY / 270, cw = elite ? Math.min(Math.round(86 * KC), Math.floor((RW - 20 - (n - 1) * 10) / n)) : Math.round(76 * KC), ch = elite ? Math.round(cw * 1.39) : Math.round(104 * KC), gap = elite ? Math.min(28, Math.max(10, (RW - 30 - n * cw) / Math.max(1, n - 1))) : Math.min(56, Math.max(30, (RW - 50 - n * cw) / Math.max(1, n - 1))), x0 = RX + (RW - (n * cw + (n - 1) * gap)) / 2, y = (elite ? 28 : 13) + Math.round(EY * 0.06);
+      G.panel(c, RX, 6, RW, elite ? 272 + EY - DH : 160 + Math.round(EY * 0.55), '#2a1e30', '#140c10');
+      // KC: taller screens; G.CARD_K: big screens draw the same-shaped cards a little larger
+      const n = sh().slots.length, KC = (1 + EY / 270) * (G.CARD_K || 1), cw = elite ? Math.min(Math.round(86 * KC), Math.floor((RW - 20 - (n - 1) * 10) / n)) : Math.round(76 * KC), ch = elite ? Math.round(cw * 1.39) : Math.round(104 * KC), gap = elite ? Math.min(28, Math.max(10, (RW - 30 - n * cw) / Math.max(1, n - 1))) : Math.min(56, Math.max(30, (RW - 50 - n * cw) / Math.max(1, n - 1))), x0 = RX + (RW - (n * cw + (n - 1) * gap)) / 2, y = (elite ? 28 : 13) + Math.round(EY * 0.06);
       if (elite) G.txt(c, 'Cards', x0, 18, '#cfc6d8', 10);
       sh().slots.forEach((sl, i) => {
         const x = x0 + i * (cw + gap), k = Math.min(1, Math.max(0, flip * 1.6 - i * 0.15)), sx = Math.abs(Math.cos(k * Math.PI));

@@ -234,6 +234,11 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       return by - 8 * k;
     }
     // A (default): sword / shield / heart evenly along the bottom, numbers on top
+    // the three numbers share one size that always fits a third of the card (outline included): wide fonts, small screens
+    // or three-digit stats shrink the numbers a little instead of running them into each other
+    c.font = `700 ${NUM}px ${G.FONT}`;
+    const slot = aw / 3 - 1, wMax = Math.max(c.measureText(atk).width, c.measureText(arm).width, c.measureText(hp).width);
+    if (wMax + Math.max(2, NUM / 3.5) > slot) { let n2 = NUM; while (n2 > 6 && wMax * n2 / NUM + Math.max(2, n2 / 3.5) > slot) n2 -= 0.25; NUM = n2; }
     const cy = ay + ah - Math.round(8.5 * k) - 1, s1 = ax + aw / 6, s2 = ax + aw / 2, s3 = ax + aw * 5 / 6;
     blit(c, 'sword', s1, cy + 0.5 * k, k); G.txt(c, atk, s1, cy - k, '#ffffff', NUM, 'center', true); // the number sits on the blade, guard and grip below it
     blit(c, 'shield', s2, cy, k); G.txt(c, arm, s2, cy - k * 0.5, '#ffffff', NUM, 'center', true);
@@ -268,7 +273,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   }
 
   function drawSpellArt(c, card, def, ax, ay, aw, ah, t) {
-    const col = SPELL_BG[card.id] || '#5a3a8a';
+    const col = def.bg || SPELL_BG[card.id] || '#5a3a8a';
     const gr = c.createRadialGradient(ax + aw / 2, ay + ah * 0.4, 2, ax + aw / 2, ay + ah * 0.45, aw * 0.9);
     gr.addColorStop(0, sh(col, 0.25)); gr.addColorStop(0.5, sh(col, -0.45)); gr.addColorStop(1, '#120a16');
     c.fillStyle = gr; c.fillRect(ax, ay, aw, ah);
@@ -302,10 +307,16 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     G.txt(c, name, w / 2, ny + nh / 2, '#fff', ns, 'center', true);
     const cy = sy + shh / 2;
     if (spell) {
-      const lbl = def.kind === 'heal' ? `HEAL ${def.power}` : def.kind === 'buff' ? `+${Math.round(def.power * 100)}% ATK` : `DMG ${def.power}`;
-      const col = def.kind === 'heal' ? '#8affa0' : def.kind === 'buff' ? '#ffb07a' : '#ffd27a';
+      // the headline follows the spell's tier (js/spells.js); spells show tier pips like units
+      const lbl = G.spellLabel ? G.spellLabel(def, tier) : def.kind === 'heal' ? `HEAL ${def.power}` : def.kind === 'buff' ? `+${Math.round(def.power * 100)}% ATK` : `DMG ${def.power}`;
+      const col = G.spellColor ? G.spellColor(def) : def.kind === 'heal' ? '#8affa0' : def.kind === 'buff' ? '#ffb07a' : '#ffd27a';
       c.font = `700 ${NUM}px ${G.FONT}`;
       G.txt(c, lbl, w / 2, cy, col, c.measureText(lbl).width <= aw - 6 ? NUM : fit(c, lbl, NUM, aw - 6, 7), 'center', true);
+      const ps = Math.max(6, Math.round(w * 0.1));
+      for (let i = 0; i < 3; i++) { const qx = ax + 2 + i * (ps + 1), qy = ay + 2, on = i < tier;
+        c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
+        c.fillStyle = on ? '#ffd23a' : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(qx + ps / 2, qy + 1); c.lineTo(qx + ps - 1, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps - 1); c.lineTo(qx + 1, qy + ps / 2); c.fill();
+        if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } }
     } else {
       const st = G.tierStats(def, tier);
       drawStats(c, st, def, w, h, ax, ay, aw, ah, NUM, k, style);

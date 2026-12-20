@@ -10,7 +10,16 @@ G.BIOME_RACES = {
   grotto: ['Constructs', 'Giants', 'Beasts', 'Aberrations', 'Undead'], magma: ['Demons', 'Giants', 'Constructs', 'Dragonkind'],
   hell: ['Demons', 'Undead', 'Dragonkind', 'Aberrations'], styx: ['Undead', 'Demons', 'Aberrations', 'Beasts'], throne: ['Demons', 'Undead', 'Dragonkind', 'Angels'],
 };
-G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
+// beast dens offer rares in stage 1, epics in stage 2 and legendaries in the final stage, so the wild monsters of those
+// rarities can be tamed too (beasts and monsters only; mythics never)
+for (const id of ['minotaur', 'wyvern', 'hydra', 'cerberus', 'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'phoenix']) if (G.UNITS[id]) G.UNITS[id].tameable = true;
+G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
+G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by stage (1-x, 2-x, 3-x); any later stage stays legendary
+G.tameRarity = (st) => G.TAME_RARITY[Math.min(G.TAME_RARITY.length - 1, Math.floor((st || 0) / 3))];
+// den fights per stage (1-1 ... 3-3): [the alpha's tier (it also gets the boss bonus), how many lesser beasts (one rarity
+// down) guard it, their tier]. You tame the beast one tier below the alpha you beat. Tuned so a typical warband for the
+// stage wins a bit over half the time (beasts/sim.js)
+G.BEAST_DEN = { stages: [[2, 0, 1], [2, 3, 1], [3, 4, 2], [3, 3, 2], [3, 4, 3], [3, 4, 3], [3, 3, 3], [3, 4, 3], [3, 5, 3]] };
 // ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
 G.Run = (() => {
   const SAVE = 'warcamp_run_v1';
@@ -33,7 +42,9 @@ G.Run = (() => {
 
     // ---- collection: duplicates merge into higher tiers ----
     canAdd(card) {
-      if (card.kind === 'spell') return RN.s.spells.length < RN.spellMax() ? 'ok' : 'Spell slots full';
+      if (card.kind === 'spell') { // spells evolve like units: a copy of one you hold takes it up a tier
+        if (RN.s.spells.some((c) => c.id === card.id && (c.tier || 1) < 3)) return 'merge';
+        return RN.s.spells.length < RN.spellMax() ? 'ok' : 'Spell slots full'; }
       const def = G.UNITS[card.id], same = RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < 3);
       if (def.rarity === 'mythic' && RN.s.hand.some((c) => c.id === card.id)) return 'Mythics are unique';
       if (same && def.rarity !== 'mythic') return 'merge';
@@ -41,7 +52,7 @@ G.Run = (() => {
     },
     addCard(card) {
       const r = RN.canAdd(card);
-      if (r === 'merge') { const same = RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < 3); same.tier = (same.tier || 1) + 1; return { ok: true, merged: same }; }
+      if (r === 'merge') { const same = (card.kind === 'spell' ? RN.s.spells : RN.s.hand).find((c) => c.id === card.id && (c.tier || 1) < 3); same.tier = (same.tier || 1) + 1; return { ok: true, merged: same }; }
       if (r !== 'ok') return { ok: false, msg: r };
       const c = { uid: G.uid(), id: card.id, kind: card.kind, tier: card.tier || 1 };
       (card.kind === 'spell' ? RN.s.spells : RN.s.hand).push(c); return { ok: true, card: c };
@@ -51,7 +62,7 @@ G.Run = (() => {
     // ---- random cards with the rarity weights ----
     rollRarity(mode) {
       // elite path merchants: rare / epic / legendary / mythic odds roughly tripled
-      const w = mode === 'special' ? [0, 10, 43.5, 27, 18, 1.5] : RN.has('clover') ? [30, 27, 19.5, 13, 9, 1.5] : G.RARITIES.map((r) => r.weight); // mythics halved everywhere, the difference goes to rares
+      const w = mode === 'special' ? [0, 10, 43.5, 27, 18, 1.5] : RN.has('clover') ? [30, 27, 24, 11, 6.5, 1.5] : G.RARITIES.map((r) => r.weight); // mythics halved everywhere, the difference goes to rares
       let x = rnd() * w.reduce((a, b) => a + b, 0);
       for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return G.RARITIES[i].id; }
       return 'common';
@@ -131,6 +142,7 @@ G.Run = (() => {
           if (c === 4 && i === 0) type = 'shop';
           if (c === 6 && i === n - 1) type = rnd() < 0.5 ? 'shop' : 'event';
           const nd = { id: `n${c}_${i}`, col: c, y: (i + 0.5) / n + (rnd() - 0.5) * 0.08, type }; nodes.push(nd); col.push(nd);
+          if (type === 'tame') nd.beast = RN.pickBeast(RN.s.stage); // the den's beast is known on the map (hover / hold the node)
         }
         prev.push(col);
       }
@@ -144,11 +156,34 @@ G.Run = (() => {
     },
     nextNodes() { return RN.s.map.edges.filter((e) => e[0] === RN.s.node).map((e) => RN.s.map.nodes.find((n) => n.id === e[1])); },
 
+    // ---- beast dens: the wild beast's rarity is set by the stage (G.tameRarity); you fight it as a pack alpha one tier
+    // above the card you tame (with the boss bonus), and lesser beasts of its pack run ahead of it ----
+    pickBeast(st) {
+      const rar = G.tameRarity(st), bk = G.BIOME_KEYS[st] || 'forest', l = G.tameables().filter((d) => d.rarity === rar);
+      if (!l.length) return pick(G.tameables()).id;
+      const fav = l.filter((d) => d.biomes && d.biomes.includes(bk));
+      return pick(fav.length && rnd() < 0.5 ? fav : l).id;
+    },
+    denBeast() { // the beast waiting at the current (or given) den node
+      const st = RN.s.stage, rar = G.tameRarity(st), node = RN.s.map && RN.s.map.nodes.find((n) => n.id === RN.s.node);
+      return node && node.beast && G.UNITS[node.beast] && G.UNITS[node.beast].rarity === rar ? node.beast : null;
+    },
+    beastDen() {
+      const st = RN.s.stage, rar = G.tameRarity(st), S = G.BEAST_DEN.stages, [tier, n, escT] = S[Math.min(S.length - 1, st)];
+      const id = RN.denBeast() || RN.pickBeast(st), tame = Math.max(1, tier - 1);
+      const army = [{ card: { id, kind: 'unit', tier, boss: true, tame, uid: 'w0' }, x: 490, y: 146, wild: true }];
+      const lo = G.RAR[rar].idx - 1, race = G.UNITS[id].race;
+      const pool = G.tameables().filter((d) => G.RAR[d.rarity].idx === lo && d.id !== id), kin = pool.filter((d) => d.race === race);
+      for (let i = 0; i < n; i++) { const e = pick(kin.length && rnd() < 0.6 ? kin : pool.length ? pool : [G.UNITS.dire_wolves]);
+        army.push({ card: { id: e.id, kind: 'unit', tier: Math.min(3, escT), uid: 'w' + (i + 1) }, x: 420 + rnd() * 16, y: 146 + (i - (n - 1) / 2) * Math.min(62, 200 / Math.max(1, n)) + (rnd() - 0.5) * 10 }); }
+      return army;
+    },
+
     // ---- enemy armies: an army in front, a bigger "boss" creature behind ----
     enemyArmy(kind, col) {
       const st = RN.s.stage, d = st + (col || 0) / 7;
       if (kind === 'tutorial') return [{ card: { id: 'goblin_stabbers', kind: 'unit', tier: 1, n: 2, uid: 'e0' }, x: 430, y: 146 }];
-      if (kind === 'tame') { const tl = G.tameables().filter((d) => G.RAR[d.rarity].idx <= Math.min(4, 2 + st)); const id = pick(tl.length ? tl : G.tameables()).id; const tier = Math.min(3, (st >= 4 ? 3 : st >= 2 ? 2 : 1) + 1); return [{ card: { id, kind: 'unit', tier, uid: 'w0' }, x: 470, y: 146, wild: true }]; }
+      if (kind === 'tame') return RN.beastDen();
       // fortress: only slightly bigger army; its leader is one rarity step higher
       const maxRar = Math.min(5, 1 + Math.floor(d * 0.9));
       let budget = 1.5 + d * 2.4 + (kind === 'elite' ? 1 : 0);

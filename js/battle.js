@@ -111,6 +111,8 @@ G.Battle = function (cfg) {
   const enemiesOf = (u) => B.units.filter((v) => v.alive && !v.gone && v.team !== u.team);
   const alliesOf = (u) => B.units.filter((v) => v.alive && !v.gone && v.team === u.team);
   const flying = (u) => u.alt > 6 || u.z > 10;
+  // can this melee unit hit it? Anything on (or swooping down to) the ground, and tall brutes reach a little higher
+  const reachUp = (u, t) => !flying(t) || (t.alt + t.z <= Math.max(10, (u.spr.h || 20) * 0.3) && t.z < 10);
   const buff = (u, k) => u.buffs.reduce((m, b) => (b.k === k ? (k === 'armor' ? m + b.v : m * b.v) : m), k === 'armor' ? 0 : 1);
   const buffSum = (u, k) => u.buffs.reduce((m, b) => (b.k === k ? m + b.v : m), 0);
   const stunU = (v, s) => { if (!v.stunImm) v.stun = Math.max(v.stun, s); };
@@ -553,7 +555,7 @@ G.Battle = function (cfg) {
     for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !rngd(v) && v.alt < 6 && v.z < 4 && !(v.stun > 0) && dist(u, v) < v.range + v.rad + u.rad + 22) { threat = true; break; }
     if (t && !flying(t)) {
       const reach = u.range + u.rad + t.rad, d = dist(u, t);
-      if (d <= reach + 8 && (u.atkT <= 0.28 || u.pend)) return [1, 8]; // dive for the strike
+      if (d <= reach + 8 && (u.atkT <= 0.28 || u.pend || u.lowT > 0)) return [1, 8]; // dive for the strike, and stay down a moment after it (open to a counter-blow)
       if (threat || u.hover) return [24, 4]; // pull up out of reach
     } else if (threat) return [24, 4];
     return null;
@@ -703,7 +705,10 @@ G.Battle = function (cfg) {
     if (u.def.burrow && (u.burrowCd -= dt) <= 0 && d > 70 && !flying(t) && !u.pend) { burrow(u, t.x, t.y); finishStep(u, ox, oy, dt); return; }
     u.atkT -= dt * (rngd(u) && u._flee ? 0.75 : 1); // shooting while backpedalling is a bit slower too
     // melee vs flyer → throw weapon / boulder
-    if (!rngd(u) && u.alt < 6 && flying(t)) {
+    if (!rngd(u) && u.alt < 6 && flying(t) && !reachUp(u, t)) {
+      // a flyer swooping at this unit: brace instead of throwing, so the blade is ready when it comes down
+      const diving = t.tgt === u && d < reach + 40 && t.def.fly && !rngd(t);
+      if (diving) { u.face = Math.sign(t.x - u.x) || u.face; if (d > reach * 0.8) moveTo(u, t.x, t.y, 0.6, dt); finishStep(u, ox, oy, dt); return; }
       if (d < 120 && u.atkT <= 0) {
         u.atkT = aspd * 1.6; u.swing = 0.3; u.face = Math.sign(t.x - u.x) || u.face;
         if (u.heavy) shoot(u, t, { kind: 'boulder', dmg: u.atk * 0.9, chance: 0.55, poise: u.atk * 1.6, speed: 160, arc: 16 });
@@ -719,7 +724,9 @@ G.Battle = function (cfg) {
         moveTo(u, t.x + behind * 14, t.y + side * Math.min(60, d * 0.45), 1.1, dt);
       } else moveTo(u, t.x, t.y, 1, dt);
     } else if (u.def.fly && flying(u) && !u.pend && u.atkT > 0.35) strafe(u, t, reach * 0.85, 0.65, dt); // between strikes, weave; hold steady for the dive
-    if (d <= reach && u.atkT <= 0 && !(u.def.fly && !rngd(u) && !flying(t) && u.alt > 8)) {
+    if (u.lowT > 0) u.lowT -= dt;
+    if (d <= reach && u.atkT <= 0 && !(u.def.fly && !rngd(u) && !flying(t) && u.alt > 8) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
+      if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
       u.atkT = aspd; u.swing = 0.25; u.face = Math.sign(t.x - u.x) || u.face; u.blockT = 0; // attacking drops the guard
       if (u.manaMax) u.mana = Math.min(u.manaMax, u.mana + 10);
       const critRoll = u.critC && R() < u.critC ? 1.8 : null;
@@ -779,8 +786,10 @@ G.Battle = function (cfg) {
   }
 
   // ---------- player spells ----------
-  B.castSpell = (id, x, y) => {
+  // spells with their own cast (js/spells.js) scale with the card's tier; B.tickers run timed spell effects each step
+  B.castSpell = (id, x, y, tier) => {
     const sp = G.SPELLS[id];
+    if (sp && sp.cast) { try { sp.cast(B.api, x, y, Math.max(1, Math.min(3, tier || 1)), sp); } catch (e) { warnOnce('spell:' + id, e); } return; }
     if (sp.kind === 'heal') { for (const u of B.units) if (u.alive && u.team === 0 && Math.hypot(u.x - x, u.y - y) < sp.radius) heal(u, sp.power + u.maxhp * 0.2); FX.ring(x, y, sp.radius, '#7dff8a'); S.play('heal'); }
     else if (sp.kind === 'buff') { for (const u of B.units) if (u.alive && u.team === 0) { u.buffs.push({ k: 'atk', v: 1 + sp.power, t: 6 }); FX.sparkle(u.x, u.y - 10, '#ff8a3a', 2); } S.play('roar'); }
     else if (id === 'lightning') { B.bolts.push({ pts: [[x + (R() - 0.5) * 30, -10], [x + (R() - 0.5) * 20, y * 0.4], [x + (R() - 0.5) * 10, y * 0.7], [x, y]], t: 0.35 }); explode(x, y, sp.radius, sp.power, null, { ignite: sp.ignite, knock: 20, type: 'lightning' }); S.play('zap'); }
@@ -878,6 +887,7 @@ G.Battle = function (cfg) {
   B.update = (dt) => {
     if (!B.started) { T.update(dt); FX.update(dt); B.stepRopes(dt); return; }
     B.time += dt; T.update(dt);
+    if (B.tickers && B.tickers.length) B.tickers = B.tickers.filter((k) => { try { return k(dt) !== false; } catch (e) { warnOnce('ticker', e); return false; } }); // timed spell effects
     for (const u of B.units) if (u.alive) step(u, dt);
     separate();
     B.stepRopes(dt);

@@ -17,6 +17,8 @@ G.initScreen = (cv) => {
     if (asp >= 16 / 9) { G.W = Math.min(720, Math.round(360 * asp)); G.H = 360; } // up to 2:1; longer phones get slim side margins so the field keeps a comfortable length
     else { G.W = 640; G.H = Math.min(480, Math.round(640 / asp)); }
     G.FIELD_H = G.H - 88;
+    // cards keep the phone's proportions everywhere; on bigger screens (a PC monitor, a tablet) they are drawn a little larger
+    G.CARD_K = Math.min(vw, vh) >= 600 ? 1.1 : 1;
     const S = Math.min(vw / G.W, vh / G.H) * dpr;
     cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
     cv.style.width = vw + 'px'; cv.style.height = vh + 'px';

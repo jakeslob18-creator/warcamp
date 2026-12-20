@@ -130,7 +130,7 @@
     const L = lists(), st = { tab: 'units', tier: opts.tier || 1, race: 'All', scroll: 0, sel: -1 };
     const CW = 58, CH = 80, GAP = 8, TOP = 60;
     let COLS = 9, GX = 0, builtW = 0, items = [], layout = [], contentH = 0, vel = 0; // columns follow the screen width
-    const card = (it) => (it.spell ? { id: it.id, kind: 'spell', uid: 'cx_' + it.id } : { id: it.id, kind: 'unit', tier: st.tier, uid: 'cx_' + it.id });
+    const card = (it) => (it.spell ? { id: it.id, kind: 'spell', tier: st.tier, uid: 'cx_' + it.id } : { id: it.id, kind: 'unit', tier: st.tier, uid: 'cx_' + it.id });
     const rebuild = () => {
       builtW = G.W; COLS = Math.max(6, Math.floor((G.W - 20 + GAP) / (CW + GAP))); GX = Math.round((G.W - (COLS * CW + (COLS - 1) * GAP)) / 2);
       const src = L[st.tab]; items = st.tab === 'spells' || st.race === 'All' ? src : src.filter((u) => u.d.race === st.race);
@@ -169,7 +169,7 @@
       const tx0 = Math.max(214, Math.round(214 + (G.W - 640) * 0.45)); let x = tx0; for (const [k, lab, n] of tabs) { const w = k === 'summons' ? 98 : 80; G.button(c, `${lab} ${n}`, x, 6, w, 22, st.tab === k ? '#b08a2a' : '#4a3e58', () => setTab(k), { size: 11 }); x += w + 4; }
       const tb = G.W - 132;
       G.txt(c, 'Tier', tb - 4, 17, st.tab === 'spells' ? '#6a6070' : '#cfc6d8', 10, 'right');
-      for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), tb + (i - 1) * 42, 6, 38, 22, st.tier === i ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 12, disabled: st.tab === 'spells' });
+      for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), tb + (i - 1) * 42, 6, 38, 22, st.tier === i ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 12 }); // spells have tiers too
     }
     function drawGrid(c, t) {
       // species filter chips
@@ -208,6 +208,10 @@
       G.panel(c, 10, 40, G.W - 20, G.H - 48, '#211826', '#140c10', G.RAR[def.rarity].color);
       G.drawCard(c, cd, 24, 52, 132, 184, { time: t });
       // tier names under the card (units)
+      if (it.spell && G.spellLabel) { for (let i = 1; i <= 3; i++) { const on = st.tier === i, w = 128, x = 26, yy = 250 + (i - 1) * 20; // spell tiers: what each does
+          c.fillStyle = on ? 'rgba(255,210,58,0.18)' : 'rgba(0,0,0,0.25)'; c.fillRect(x, yy - 8, w, 17);
+          G.txt(c, 'I'.repeat(i), x + 6, yy, on ? '#ffd23a' : '#8a80a0', 10, 'left', true); G.txt(c, G.spellLabel(def, i), x + 26, yy, on ? '#fff' : '#a098b0', 10, 'left', true);
+          G.hit(x, yy - 8, w, 17, { click: () => { st.tier = i; G.Sfx.play('cardSelect'); } }); } }
       if (!it.spell) {
         let y = 250;
         if (def.rarity === 'mythic') G.txt(c, 'Mythic: one tier only', 90, y, '#ff9af0', 10, 'center');

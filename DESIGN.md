@@ -151,6 +151,16 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Solar Wrath: up close a burning Sunblade cleave; at range a Slaying Ray from the hand (it no longer carries a bow). Unit details list it as "Melee + Ranged".
 - Battle code: a hybrid's current mode decides every ranged-only rule (kiting, shot frames, blocking, being treated as a ranged threat), and casting has its own frames on the ground and on the wing.
 
+## Relic info, selling in packs, PC card sizes, tiered spells and summons, beast dens, flyers, odds (v0.9.11)
+- Tooltips: relic, pack, gem and trait info now shows on mouse hover too (the hover delay used to restart every frame for anything that isn't a card); pack tooltips no longer crash. Press-and-hold works everywhere as before.
+- Packs: tap a card in your hand row while choosing from a pack to sell it (the Sell button sits left of Take), so a full hand can make room for the pick.
+- Cards keep the phone's proportions on every screen and are about 10% bigger on PC and tablets; the three stat numbers share one size that always fits, so three-digit stats never run into each other. Rarity halos ride a hovered card's lift and tilt.
+- Spells tier up like units (a duplicate evolves it, T1 → T2 → T3: damage and healing ×1 / 1.6 / 2.4, radius and duration grow); cards show tier pips and the tier's headline, and the tip previews the next tier. 20 new spells: Stoneskin, Haste, Ice Shards, Chain Lightning, Poison Cloud, Hex of Weakness, Regrowth, Blizzard, Earthquake, Battle Hymn, Holy Nova, Time Warp, Firestorm, Vortex, Divine Judgment, and a summon at every rarity (Lesser Summoning, Call of the Abyss, Rift Gate, Pact of the Pit, Far Realm Gate): a summoning circle inscribes itself on the ground and a random creature of the spell's rarity (demons and aberrations first) steps out for the battle.
+- Beast dens: the beast is always rare in stage 1, epic in stage 2 and legendary in stage 3; it fights as a pack alpha (boss bonus, a tier above the card you tame) with lesser beasts of its kind. Dens show a rarity-coloured "Rare Beast" label and the card on hover / hold; dragons, wyverns, hydras, cerberus, minotaurs and the phoenix can now be tamed.
+- Flyers: a melee flyer lingers low for a moment after each dive, a unit being dived on braces instead of throwing, and tall brutes reach a little higher, so ground melee can hit back (a Cyclops now takes about three quarters of a Wyvern Rider's health before falling, instead of a third).
+- Rarity odds: 45% common, 25% uncommon, 18.5% rare, 7% epic, 4% legendary, 0.5% mythic (the Four-Leaf Clover shifts them to 30 / 27 / 24 / 11 / 6.5 / 1.5).
+- The Worg's name is singular.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

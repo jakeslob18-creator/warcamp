@@ -1068,7 +1068,7 @@
       range: 12, speed: 24, aspd: 1.1, cost: 2, sprite: 'hobgoblin', weapon: 'sword', shield: true, foot: [2, 'boot'],
       ability: { id: 'gob_phalanx', mana: 55, name: 'Shield Lock', desc: '+40 armor, and nearby goblins +15 armor, for 4s.',
         up: ['T2: Also +30% attack while locked in.', 'T3: The whole formation heals 15%.'] } },
-    worgs: { name: 'Worgs', race: 'Beasts', cls: 'brawler', rarity: 'uncommon', count: 1, hp: 32, atk: 7, armor: 10,
+    worgs: { name: 'Worg', race: 'Beasts', cls: 'brawler', rarity: 'uncommon', count: 1, hp: 32, atk: 7, armor: 10,
       range: 12, speed: 48, aspd: 0.9, cost: 2, sprite: 'worg', weapon: 'bite', tameable: true, biomes: ['forest', 'tundra'], rad: 8, foot: [3, 'paw'],
       ability: { id: 'gob_maul', mana: 45, name: 'Savage Maul', desc: 'Leaps on the nearest enemy, biting for double damage and knocking it down.',
         up: ['T2: Heals 40% of the damage it deals.', 'T3: Howls on landing: nearby beasts and goblins +25% attack.'] } },
