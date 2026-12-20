@@ -289,6 +289,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.15.5
 - Press-and-hold details come up faster: 230 ms instead of 380 (and a held mouse click no longer waits for the hover delay on top, so it went from about 0.6 s to about 0.25 s). A small gold ring fills round the pointer while the hold charges.
 
+## v0.9.15.6
+- Owlbear rebuilt on the brown bear's jointed legs (shoulder, elbow, wrist; haunch, knee, hock), about 11% bigger than the bear, feathered forequarters fading into fur, bone talons, and a closed hooked beak in every frame.
+- Beasts trimmed to 13 for the player: Giant Rats, Wild Boars, Dire Wolves and Worg are enemy-only now (still in enemy armies and den escorts; never in packs, shops, events or summons). Ice Wolves were already enemy-only.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

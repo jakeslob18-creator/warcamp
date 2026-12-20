@@ -227,8 +227,12 @@
       P.l(j[0] + ux * 0.4, j[1] + uy * 0.4, j[0] + ux * len, j[1] + uy * len, 0.8, col); };
     const ik = (a, t, L1, L2, dir) => { const dx = t[0] - a[0], dy = t[1] - a[1], d = Math.max(0.01, Math.min(L1 + L2 - 0.01, Math.hypot(dx, dy)));
       const b = Math.atan2(dy, dx), q = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))); return [a[0] + Math.cos(b - dir * q) * L1, a[1] + Math.sin(b - dir * q) * L1]; };
+    const tl = o.talon || 1; // talon length (the owlbear's are long hooked ones)
     const claws = (x, y, a = 0) => { const c = Math.cos(a), s = Math.sin(a);
-      for (let i = 0; i < 3; i++) { const u = i * 0.75 * z, v = (i - 1) * 0.5 * z; P.l(x + u * c - v * s, y + u * s + v * c, x + (u + 1) * c - (v + 0.9) * s, y + (u + 1) * s + (v + 0.9) * c, 0.6, claw); } };
+      for (let i = 0; i < 3; i++) { const u = i * 0.75 * z, v = (i - 1) * 0.5 * z;
+        if (tl === 1) { P.l(x + u * c - v * s, y + u * s + v * c, x + (u + 1) * c - (v + 0.9) * s, y + (u + 1) * s + (v + 0.9) * c, 0.6, claw); continue; }
+        const m1 = [x + (u + tl * 0.75) * c - (v + 0.35 * tl) * s, y + (u + tl * 0.75) * s + (v + 0.35 * tl) * c], m2 = [x + (u + tl * 1.1) * c - (v + 1.15 * tl) * s, y + (u + tl * 1.1) * s + (v + 1.15 * tl) * c];
+        P.l(x + u * c - v * s, y + u * s + v * c, m1[0], m1[1], 0.85, claw); P.l(m1[0], m1[1], m2[0], m2[1], 0.6, claw); } };
     return {
       fore(x, by, p, col, near, opt = {}) {
         const sw = Math.sin(p), lift = opt.reach ? 0 : Math.max(0, Math.cos(p)) * 1.3, dkc = sh(col, -0.45);
@@ -378,9 +382,14 @@
     P.e(hx + hr * 0.35, hy + hr * 0.05, hr * 0.8, hr * 0.85, disc);
     P.e(hx + hr * 0.35, hy - hr * 0.15, hr * 0.42, hr * 0.42, T >= 3 ? '#ffb020' : '#f0c020'); P.e(hx + hr * 0.42, hy - hr * 0.15, hr * 0.2, hr * 0.24, '#140c08'); P.px(hx + hr * 0.5, hy - hr * 0.32, '#fff');
     if (T >= 3) P.e(hx + hr * 0.35, hy - hr * 0.15, hr * 0.55, hr * 0.55, 'rgba(255,170,40,0.35)');
-    const open = pose.atk === 2 ? 0.6 * u : 0;
-    P.p([[hx + hr * 0.6, hy + hr * 0.15], [hx + hr * 1.5, hy + hr * 0.5], [hx + hr * 0.9, hy + hr * 0.9]], '#e8b030');
-    P.p([[hx + hr * 0.65, hy + hr * 0.75 + open * 0.5], [hx + hr * 1.2, hy + hr * 0.9 + open], [hx + hr * 0.7, hy + hr * 1.05 + open]], '#b07818');
+    // the beak, shut: a short lower mandible tucked under a hooked upper one that curls down to a sharp point
+    const B = (x, y) => [hx + hr * x, hy + hr * y];
+    P.p([B(0.6, 0.62), B(0.98, 0.78), B(0.66, 0.92)], '#8a5a14'); // lower mandible, in shadow
+    P.p([B(0.52, 0.12), B(0.82, 0.08), B(1.12, 0.3), B(1.3, 0.6), B(1.22, 0.98), B(1.08, 0.7), B(0.84, 0.66), B(0.56, 0.74)], '#3a2408'); // outline
+    P.p([B(0.6, 0.18), B(0.82, 0.15), B(1.06, 0.34), B(1.2, 0.6), B(1.16, 0.84), B(1.04, 0.66), B(0.84, 0.6), B(0.62, 0.66)], '#e2a628');
+    P.p([B(0.64, 0.22), B(0.84, 0.2), B(1.02, 0.36), B(0.8, 0.36)], '#ffd870'); // lit ridge along the top
+    P.p([B(1.1, 0.62), B(1.16, 0.82), B(1.04, 0.68)], '#b07818'); // the hook's underside
+    P.l(hx + hr * 0.66, hy + hr * 0.7, hx + hr * 1.0, hy + hr * 0.68, Math.max(0.5, 0.22 * u), '#3a2408'); // the gape line, closed
     P.l(hx - hr * 0.6, hy + hr * 0.6, hx + hr * 0.2, hy + hr * 0.9, Math.max(1, 0.4 * u), fe);
     if (T >= 3) { P.p([[hx - hr * 0.8, hy - hr * 0.7], [hx + hr * 0.6, hy - hr * 0.95], [hx + hr * 0.7, hy - hr * 0.55], [hx - hr * 0.7, hy - hr * 0.3]], STEEL); P.e(hx, hy - hr * 0.7, 0.4 * u, 0.4 * u, GOLD); }
     return { x: hx + hr * 0.4, y: hy, r: hr * 1.1 };
@@ -471,78 +480,73 @@
     if (T >= 2) for (let i = 0; i < 6; i++) P.e(x - shW * 0.55 + i * shW * 0.22, tTop + 1.7 * u, 0.5 * u, 0.65 * u, BONE); // bone necklace
     if (T >= 3) for (let i = 0; i < 4; i++) P.p([[x + shW * 0.3 + i * u, tTop + 0.8 * u], [x + shW * 0.5 + i * u, tTop - 2.4 * u - (i % 2) * u], [x + shW * 0.7 + i * u, tTop + 0.8 * u]], i % 2 ? '#bfeaff' : '#e8f8ff');
   };
-  // ---- owlbear: a bear on all fours with an owl's head and a feathered chest; it rears onto its hind legs to strike.
-  // Base attack: rears up tall with both paws over its head, then slams them down onto the ground in front.
-  // 'claw' variant: half-rears and rakes one paw across. The body is drawn in a frame pitched about the hips.
+  // ---- owlbear: a bear on all fours with an owl's head and feathered forequarters; it rears onto its hind legs to strike.
+  // Built on the brown bear's jointed legs (G.Art.bearLegs: muscle masses over each joint, tapered bones, creases in the
+  // bends) and drawn about 12% bigger than the bear. Base attack: rears up tall with both paws over its head, then slams
+  // them down in front; 'claw' variant: half-rears and rakes one paw across. The body pitches about the hips.
   function owlbear(pose, tier) {
-    const T = tier, s = 0.92 * (1 + (T - 1) * 0.12), k = K * s;
-    const gy = 60, [c, g] = A.canvas(Math.ceil(62 * k), Math.ceil(64 * k)), P = A.pen(g); g.scale(k, k);
-    const R = A.rng(141 + T * 9), ph = (pose.walk || 0) * Math.PI / 2, sw = Math.sin(ph), atk = pose.atk || 0, claw = pose.atkVar === 'claw';
-    const fur = '#7a5a3c', dk = sh(fur, -0.3), dk2 = sh(fur, -0.5), lt = sh(fur, 0.2), chest = '#a88a60', fea = '#c0a274', feaD = sh(fea, -0.25);
-    // body pitch about the hips (rad, + = front up) and the pose of each front limb [upper arm, forearm] in world angles
-    const a = !atk ? 0 : claw ? (atk === 1 ? 0.8 : 0.5) : (atk === 1 ? 1.08 : -0.16);
-    const ox = atk === 2 ? (claw ? 2 : 4) : atk === 1 ? -1 : 0, by = gy - 13 - Math.abs(Math.cos(ph)) * 0.6 * (atk ? 0 : 1);
-    const hx0 = 21 + ox + (atk === 1 && !claw ? 2 : 0), hy0 = by - (a > 0 ? a * 2.4 : a * 3); // the hip pivot (rises as it stands)
+    const T = tier, s = 1.07 * (1 + (T - 1) * 0.12), k = K * s;
+    const gy = 49, [c, g] = A.canvas(Math.ceil(58 * k), Math.ceil(52 * k)), P = A.pen(g); g.scale(k, k);
+    const R = A.rng(141 + T * 9), ph = (pose.walk || 0) * Math.PI / 2, atk = pose.atk || 0, claw = pose.atkVar === 'claw';
+    const fur = '#7a5a3c', dk = sh(fur, -0.28), lt = sh(fur, 0.2), chest = '#ac8c5e', fea = '#d2b484', feaD = sh(fea, -0.32), feaL = sh(fea, 0.2);
+    // body pitch about the hips (rad, + = front up)
+    const a = !atk ? 0 : claw ? (atk === 1 ? 0.8 : 0.42) : (atk === 1 ? 1.08 : -0.12);
+    const ox = atk === 2 ? (claw ? 2 : 4) : atk === 1 ? -1 : 0, by = gy - 13 - (atk ? 0 : Math.abs(Math.cos(ph)) * 0.6);
+    const hx0 = 17 + ox, hy0 = by - (a > 0 ? a * 2.6 : a * 3); // the hip pivot (rises as it stands)
     const ca = Math.cos(-a), sa = Math.sin(-a), W2 = (lx, ly) => [hx0 + lx * ca - ly * sa, hy0 + lx * sa + ly * ca];
-    // ---- limbs
-    const claws = (x, y, ang, col) => { for (let i = 0; i < 3; i++) { const q = ang + (i - 1) * 0.34; P.l(x + Math.cos(q) * 1.4, y + Math.sin(q) * 1.4, x + Math.cos(q) * 3.4, y + Math.sin(q) * 3.4 + 0.3, 0.75, col); } };
-    const hind = (dx, p, col) => { // thigh at the hip, shank down to a flat paw (a crouched stance when reared)
-      const hx = hx0 + dx, hy = hy0 + 1, swg = atk ? 0 : Math.sin(p);
-      const fx = hx + (atk ? -1 + dx * 0.4 : swg * 2.2), fy = gy - 1.4, kx = (hx + fx) / 2 + (atk ? 3.2 : 1.2 - swg * 0.6), ky = (hy + fy) / 2;
-      P.e(hx, hy - 0.5, 4, 5, col); P.l(hx + 0.5, hy + 2.5, kx, ky, 3.7, col); P.l(kx, ky, fx, fy, 3.1, col);
-      P.e(fx + 1.2, gy - 1.1, 2.9, 1.4, sh(col, -0.22)); claws(fx + 2.4, gy - 1.2, 0.25, BONE); };
-    const fore = (sx, sy, a1, a2, L1, L2, col, near) => { // shoulder -> elbow -> paw; returns the paw
-      const ex = sx + Math.cos(a1) * L1, ey = sy + Math.sin(a1) * L1, px = ex + Math.cos(a2) * L2, py = ey + Math.sin(a2) * L2;
-      P.l(sx, sy, ex, ey, 5.4, dk2); P.l(ex, ey, px, py, 4.6, dk2); // a dark rim so the limb reads against the body
-      P.l(sx, sy, ex, ey, 4.4, col); P.l(ex, ey, px, py, 3.6, col);
-      if (near) { P.e((sx + ex) / 2, (sy + ey) / 2, 2.2, 2, fea); for (let i = 0; i < 4; i++) { const tq = 0.2 + i * 0.2, fx2 = sx + (ex - sx) * tq, fy2 = sy + (ey - sy) * tq; P.p([[fx2 - 1, fy2], [fx2 + 1, fy2], [fx2 + Math.cos(a1 + 0.4) * 2, fy2 + Math.sin(a1 + 0.4) * 2]], i % 2 ? fea : feaD); } }
-      P.e(px, py, 2.6, 2.3, sh(col, -0.15)); claws(px, py, a2, BONE); return [px, py]; };
-    const walkFore = (sx, sy, p, col, near) => { const sx2 = sx, fx = sx2 + Math.sin(p) * 2.6 + 0.6, fy = gy - 1.2, mx = (sx2 + fx) / 2 + 0.8 - Math.sin(p) * 0.4, my = (sy + fy) / 2;
-      P.l(sx2, sy, mx, my, 4, col); P.l(mx, my, fx, fy, 3.2, col); if (near) { P.e((sx2 + mx) / 2, (sy + my) / 2, 2, 2.3, fea); P.l(sx2 + 0.4, sy + 1, mx + 0.2, my, 1.1, feaD); }
-      P.e(fx + 1.2, gy - 1.2, 2.8, 1.5, sh(col, -0.2)); claws(fx + 2.3, gy - 1.3, 0.2, BONE); };
-    // where the front limbs attach (local body frame: x forward from the hips, y down)
-    const [sNx, sNy] = atk ? W2(18, 0) : W2(14.5, 2), [sFx, sFy] = atk ? W2(16, -1) : W2(12.5, 1.5);
-    // front-limb poses while striking (world angles: -pi/2 is straight up)
-    const ARM = !atk ? null : claw ? (atk === 1 ? { n: [-2.6, -2.0], f: [0.75, 1.2] } : { n: [-0.05, 0.55], f: [0.95, 1.3] })
-      : (atk === 1 ? { n: [-0.85, -1.4], f: [-1.05, -1.6] } : { n: [0.72, 0.5], f: [0.8, 0.62] });
-    const LA = atk === 1 ? 8.4 : 7.4, LB = atk === 1 ? 7.4 : 6.6;
+    const L = bearLegs(P, g, gy, sh, { size: 1.06, claw: '#efe6d0', talon: 1.6 });
+    // feathers laid along a limb from the shoulder to the elbow (the near one), so the plumage runs down the forelegs
+    const quill = (x, y, ang, len, col) => P.p([[x - Math.sin(ang) * 0.9, y + Math.cos(ang) * 0.9], [x + Math.sin(ang) * 0.9, y - Math.cos(ang) * 0.9], [x + Math.cos(ang) * len, y + Math.sin(ang) * len]], col);
+    const feathers = (r) => { const ang = Math.atan2(r.E[1] - r.S[1], r.E[0] - r.S[0]);
+      for (let i = 0; i < 5; i++) { const t = 0.05 + i * 0.2, x = r.S[0] + (r.E[0] - r.S[0]) * t, y = r.S[1] + (r.E[1] - r.S[1]) * t; quill(x + 0.6, y - 0.4, ang + 0.35, 2.6, i % 2 ? fea : feaD); }
+      quill(r.E[0] + 0.3, r.E[1] - 0.6, ang + 0.5, 2.2, feaL); };
+    // front limbs: walking, or a wrist target while striking (world coords; -y is up)
+    const [sNx, sNy] = W2(14, 0), [sFx, sFy] = W2(12, -0.6);
+    const reach = (x, y, near) => {
+      if (!atk) return null;
+      if (claw) return atk === 1 ? (near ? [x - 2.5, y - 10.5] : [x + 2.5, y - 7]) : (near ? [x + 9.5, y + 5.5] : [x + 7.5, y + 7]);
+      return atk === 1 ? (near ? [x + 2.2, y - 10.8] : [x + 4.2, y - 9.8]) : [x + (near ? 8.6 : 7.2), gy - 2.4];
+    };
+    const fore = (x, y, p, col, near) => { const t = reach(x, y, near); return L.fore(x, y, p, col, near, t ? { reach: t } : {}); };
+    const hind = (lx, p, col, near) => { const [x, y] = W2(lx, 0); return L.hind(x, y, atk ? 0 : p, col, near, { push: atk ? (a > 0.6 ? -1.6 : -0.8) : 0 }); };
     // ---- back layer: tail tuft, far legs
-    { const [tx, ty] = W2(-10, -1.5); P.e(tx, ty, 2.2, 1.6, dk); P.p([[tx - 1, ty - 1], [tx - 3.6, ty - 2.6 + Math.sin(ph) * 0.6], [tx - 2, ty + 0.6]], feaD); }
-    hind(-1.4, ph + Math.PI, dk);
-    if (ARM) fore(sFx, sFy, ARM.f[0], ARM.f[1], LA, LB, dk, false); else walkFore(sFx, sFy, ph, dk, false);
+    { const [tx, ty] = W2(-9.6, -1.5); P.e(tx, ty, 2.2, 1.7, dk); quill(tx - 0.8, ty - 0.6, Math.PI + 0.5 + Math.sin(ph) * 0.15, 3.2, feaD); quill(tx - 0.6, ty + 0.2, Math.PI + 0.15, 2.6, fea); }
+    hind(-4, ph + Math.PI, dk, false);
+    fore(sFx, sFy, ph, dk, false);
     // ---- body (pitched about the hips)
     g.save(); g.translate(hx0, hy0); g.rotate(-a);
-    P.e(0, 0, 9.6, 7.6, fur); P.e(11.5, -1.6, 10, 8.6, fur); P.e(10, -8, 6.6, 3.2, fur); // rump, shoulders, hump
-    P.e(5, 5, 11.5, 2.8, sh(fur, 0.08)); P.e(6.5, -6.9, 10, 2, lt);
-    strokes(P, R, 6, -1, 13, 6.4, dk, 30, 1.9); strokes(P, R, 7, -5.4, 10, 2.4, lt, 12, 1.5);
-    // feathered chest ruff where the fur turns to plumage
-    P.e(18.5, 0.5, 5.4, 7.6, chest);
-    for (let i = 0; i < 14; i++) { const fx = 15 + R() * 8, fy = -6 + R() * 13; P.p([[fx - 1.1, fy], [fx + 1.1, fy], [fx + 0.3, fy + 2]], i % 2 ? fea : feaD); }
-    if (T >= 2) { P.l(2, -4.5, 6, 1.5, 0.9, '#d48c8c'); P.l(4.4, -5, 8.4, 0.6, 0.9, '#d48c8c'); } // scars
+    P.e(0, 0, 9.6, 7.4, fur); P.e(10.4, -1.6, 10, 8.4, fur); P.e(9.4, -7.6, 6.4, 3.2, fur); // rump, shoulders, hump
+    P.e(5, 4.8, 10.6, 2.7, sh(fur, 0.08)); P.e(5, -6.4, 9.4, 2, lt);
+    strokes(P, R, 4, -1, 12, 6, dk, 26, 1.9); strokes(P, R, 5, -5.2, 9, 2.4, lt, 10, 1.6);
+    // the plumage: the shoulders and chest are feathered, shading back into fur along a ragged edge
+    P.e(15.5, -0.5, 5.8, 8, chest);
+    for (let i = 0; i < 22; i++) { const fx = 10.5 + R() * 10, fy = -8 + R() * 15, gx = Math.max(0, 13 - fx) / 3; if (R() < gx) continue; P.p([[fx - 1.1, fy], [fx + 1.1, fy], [fx + 0.4, fy + 2.1]], i % 3 === 0 ? feaL : i % 2 ? fea : feaD); }
+    for (let i = 0; i < 6; i++) { const fx = 11 + i * 1.6, fy = -9.2 + Math.abs(i - 2.5) * 0.5; P.p([[fx - 1.2, fy], [fx + 1.2, fy], [fx + 0.2, fy + 2.4]], i % 2 ? fea : feaD); } // ruff along the hump
+    if (T >= 2) { P.l(0, -4.5, 4, 1.5, 0.9, '#d48c8c'); P.l(2.4, -5, 6.4, 0.6, 0.9, '#d48c8c'); } // scars
     if (T === 2) { // studded leather harness
-      P.l(12, -9.6, 13, 7.6, 2, LEATHER); P.l(-6, -1.5, 15, -2.4, 1.7, LEATHER);
-      for (let i = 0; i < 5; i++) P.px(12.2 + i * 0.2, -7 + i * 3, '#d8dce4'); for (let i = 0; i < 5; i++) P.px(-3 + i * 3.6, -2.4, '#d8dce4');
+      P.l(10, -9.6, 11, 7.6, 2, LEATHER); P.l(-7, -1.5, 13, -2.4, 1.7, LEATHER);
+      for (let i = 0; i < 5; i++) P.px(10.2 + i * 0.2, -7 + i * 3, '#d8dce4'); for (let i = 0; i < 5; i++) P.px(-4 + i * 3.6, -2.4, '#d8dce4');
     }
-    if (T >= 3) { // steel back plate with spikes and a near pauldron
-      P.p([[1, -6.5], [16, -10.5], [19, -4.4], [2, -2.6]], STEEL); P.p([[1, -6.5], [16, -10.5], [16.6, -9.3], [1.4, -5.3]], '#e0e6ee');
-      for (let i = 0; i < 4; i++) spikes(P, [[4.4 + i * 3.4, -7.4 - i * 0.9, -1.75]], '#e8ecf2', 2.6);
-      P.e(8.6, -4.7, 0.7, 0.7, GOLD);
+    if (T >= 3) { // steel back plate with spikes
+      P.p([[-1, -6.5], [14, -10.5], [17, -4.4], [0, -2.6]], STEEL); P.p([[-1, -6.5], [14, -10.5], [14.6, -9.3], [-0.6, -5.3]], '#e0e6ee');
+      for (let i = 0; i < 4; i++) spikes(P, [[2.4 + i * 3.4, -7.4 - i * 0.9, -1.75]], '#e8ecf2', 2.6);
+      P.e(6.6, -4.7, 0.7, 0.7, GOLD);
     }
-    // neck up to the head
-    P.p([[14, -8.6], [22, -11], [24, -1.4], [17, 4]], fur);
-    for (let i = 0; i < 6; i++) { const fx = 18 + i * 0.9, fy = -6 + (i % 3) * 3; P.p([[fx - 1, fy], [fx + 1, fy], [fx + 0.6, fy + 2.2]], i % 2 ? fea : feaD); }
+    // neck up to the head, feathered
+    P.p([[13, -8.6], [20, -10.6], [22, -1.4], [16, 4]], chest);
+    for (let i = 0; i < 7; i++) { const fx = 15.5 + i * 0.9, fy = -6.5 + (i % 3) * 3; P.p([[fx - 1, fy], [fx + 1, fy], [fx + 0.6, fy + 2.2]], i % 2 ? fea : feaD); }
     g.restore();
     // ---- near legs
-    hind(0.8, ph, fur);
-    if (T >= 3) { const [px2, py2] = W2(14.5, -2.2); P.e(px2, py2, 3.6, 2.2, STEEL); spikes(P, [[px2 - 1.2, py2 - 1.2, -1.9], [px2 + 1, py2 - 1.4, -1.3]], '#e8ecf2', 2.4); }
-    // head (the owl head stays upright whatever the body does; the beak opens to screech and bite)
-    // raised paws go behind the head so the face stays clear; striking paws come down in front of it
-    if (ARM && atk === 1) fore(sNx, sNy, ARM.n[0], ARM.n[1], LA, LB, fur, true);
-    const [hhx, hhy] = atk ? W2(21.5, -5.2) : W2(23.5, -6.4), face = owlHead(P, hhx + (atk === 2 && !claw ? 1 : 0), hhy + (atk === 2 && !claw ? 1.5 : 0), 2.5, atk ? { atk: 2 } : pose, T);
-    if (ARM && atk === 2) fore(sNx, sNy, ARM.n[0], ARM.n[1], LA, LB, fur, true); else if (!ARM) walkFore(sNx, sNy, ph + Math.PI, fur, true);
+    hind(-1, ph, fur, true);
+    // the head stays upright whatever the body does; raised paws go behind it, striking paws come down in front
+    const [hhx, hhy] = W2(20.4, -5.4), hX = hhx + (atk === 2 && !claw ? 1 : 0), hY = hhy + (atk === 2 && !claw ? 1.2 : 0);
+    let face;
+    const nearFore = () => { const r = fore(sNx, sNy, ph + Math.PI, fur, true); feathers(r);
+      if (T >= 3) { const px = r.S[0] - 1.2, py = r.S[1] - 6.6; P.e(px, py, 3.8, 2.3, sh(STEEL, -0.3)); P.e(px - 0.2, py - 0.3, 3.4, 1.9, STEEL); P.e(px - 0.7, py - 1, 2.2, 0.7, '#e0e6ee'); spikes(P, [[px - 1.4, py - 1.6, -1.9], [px + 1, py - 1.8, -1.3]], '#e8ecf2', 2.4); } };
+    if (atk === 1) { nearFore(); face = owlHead(P, hX, hY, 2.15, pose, T); }
+    else { face = owlHead(P, hX, hY, 2.15, pose, T); nearFore(); }
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const top = Math.min(hhy - 5.4 * 1.9, ...(ARM ? [sNy - 15] : []));
-    return frame(fin(c, 141 + T * 5 + (pose.walk || 0) + atk * 3 + (claw ? 11 : 0)), 25 * k, gy * k, (gy - (atk ? W2(21.5, -5.2)[1] : hhy) + 9.5) * k, face.x * k, face.y * k, face.r * k);
+    return frame(fin(c, 141 + T * 5 + (pose.walk || 0) + atk * 3 + (claw ? 11 : 0)), 24 * k, gy * k, (gy - W2(20.4, -5.4)[1] + 8.5) * k, face.x * k, face.y * k, face.r * k);
   }
   A.register('beast_owlbear', (p, t) => owlbear(p, t), { atkVars: ['claw'] });
   A.register('beast_minotaur', (p, t) => biped(p, t, { h: 25, fur: '#6a4430', chest: '#86604a', seed: 161, lean: 0.5, digi: true, hoof: true, legL: 7.2, shW: 4.2, waist: 2.2, torso: 6, arm: 3.9, headX: 1.6, headUp: 0.8, head: bullHead, abs: true, gear: studded, pauldron: pauld, loin: '#4a3020', tail: bullTail, weapon: axeW, weapon2: axeW, bracer: true, furN: 8, scars: true }));

@@ -13,6 +13,9 @@ G.BIOME_RACES = {
 // beast dens offer rares in stage 1, epics in stage 2 and legendaries in the final stage, so the wild monsters of those
 // rarities can be tamed too (beasts and monsters only; mythics never)
 for (const id of ['minotaur', 'wyvern', 'hydra', 'cerberus', 'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'phoenix']) if (G.UNITS[id]) G.UNITS[id].tameable = true;
+// beasts trimmed from the player's pool (packs, shops, events, summons) but still met in the wild as enemies and den
+// escorts: the generic vermin and the extra wolf packs (Wolves stay; Ice Wolves were already enemy-only)
+for (const id of ['giant_rats', 'wild_boars', 'dire_wolves', 'worgs']) if (G.UNITS[id]) G.UNITS[id].enemyOnly = true;
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
 G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by stage (1-x, 2-x, 3-x); any later stage stays legendary
 G.tameRarity = (st) => G.TAME_RARITY[Math.min(G.TAME_RARITY.length - 1, Math.floor((st || 0) / 3))];
