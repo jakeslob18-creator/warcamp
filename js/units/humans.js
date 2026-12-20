@@ -177,14 +177,14 @@
   // ---------- humanoid ----------
   // spec: body + layered gear (see SPECS below). Returns the standard frame.
   function humanoid(s, pose) {
-    const T = pose.tier || 1;
+    const T = pose.tier || 1, thr = pose.throw || 0; // thr: a throw, 1 cocked back, 2 let fly (battle.js throwAct)
     const h = Math.round(s.h * K), u = h / 16, b = s.build || 1;
     const Wc = Math.ceil(h * 2.8), Hc = Math.ceil(h * 2.15);
     const [c, g] = A.canvas(Wc, Hc), P = painter(g);
     const cx = Math.round(Wc * 0.44), fy = Hc - 3;
-    const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6 * u;
+    const ph = pose.walk || 0, sw = thr ? (thr === 2 ? 0.95 : 0.7) : Math.sin(ph * Math.PI / 2), bob = thr ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6 * u;
     const shieldLike = s.offhand && /round|kite|heater|leaf/.test(s.offhand.kind), blk = shieldLike ? pose.block || 0 : 0; // blk 1: raising the shield, 2: shield up
-    const lean = blk ? -0.35 * u * blk : pose.atk === 2 ? 0.8 * u : pose.atk === 1 ? -0.3 * u : 0;
+    const lean = blk ? -0.35 * u * blk : thr ? (thr === 1 ? -0.5 * u : 1.1 * u) : pose.atk === 2 ? 0.8 * u : pose.atk === 1 ? -0.3 * u : 0;
     const legL = 5 * u * (s.legs || 1), hipY = fy - legL - bob;
     const tH = 5.4 * u, tW = 5 * u * b, tTop = hipY - tH, shY = tTop + 1.1 * u;
     const hr = 2.35 * u * (s.head || 1), hx = cx + 0.45 * u + lean, hy = tTop - hr * 0.78;
@@ -212,7 +212,7 @@
 
     // --- back arm
     // a shield rides the back hand: carried low at the side and a little behind (barely swinging), raised in front of the body to block
-    const armL = 5 * u * (s.arms || 1), back = shieldLike ? -0.5 - sw * 0.14 + (pose.atk ? -0.22 : 0) : -sw * 0.6 + (pose.atk ? -0.3 : 0);
+    const armL = 5 * u * (s.arms || 1), back = thr && !shieldLike ? (thr === 1 ? 1.95 : -1.0) : shieldLike ? -0.5 - sw * 0.14 + (pose.atk ? -0.22 : 0) + (thr === 1 ? 0.5 : 0) : -sw * 0.6 + (pose.atk ? -0.3 : 0); // (a throw: the free arm points the way, then swings back)
     const sleeve = s.sleeve || (robe ? top : s.armSkin ? skin : top);
     const bax = cx - tW * 0.42;
     let bex = bax + Math.sin(back) * armL, bey = shY + Math.cos(back) * armL;
@@ -298,6 +298,38 @@
       P.px(fx + 1.5 * u * 0.8, fy2 - 0.9 * u, s.familiar === 'raven' ? '#ff4a3a' : '#ffd040'); P.px(fx + 2.3 * u * 0.8, fy2 - 0.6 * u, '#e0a030');
       P.p([[fx - 1.2 * u, fy2 + 0.2 * u], [fx - 2.6 * u, fy2 + 1.2 * u], [fx - 0.6 * u, fy2 + 0.8 * u]], shade(fc, -0.2));
     }
+    // --- front arm + weapon (drawn after the head, or before it while cocked back for a throw: the arm behind the head)
+    let handX = 0, handY = 0;
+    const frontArm = () => {
+    pad(cx + tW * 0.4, true);
+    const Wp = pose.unarmed || thr === 2 ? null : s.weapon; // (let fly: the hand is empty)
+    const kind = Wp ? Wp.kind : '';
+    const ranged = /bow|crossbow|arbalest/.test(kind), caster = kind === 'staff' || kind === 'wand' || kind === 'hand';
+    let a;
+    if (/crossbow|arbalest/.test(kind)) a = pose.atk === 1 ? -0.35 : pose.atk === 2 ? -0.05 : 0.15 + sw * 0.05;
+    else if (/bow/.test(kind)) a = pose.shoot || pose.atk ? -0.02 : -0.5 + sw * 0.15;
+    else if (caster) a = pose.atk === 1 ? -1.9 : pose.atk === 2 ? -0.35 : -1.35 + sw * 0.1;
+    else a = blk ? (blk === 2 ? -2.1 : -1.6) : pose.atk === 1 ? -2.4 : pose.atk === 2 ? 0.5 : -0.9 + sw * 0.25;
+    const fsx = cx + tW * 0.36, armA = thr ? (thr === 1 ? -2.2 : 0.2) : ranged && /bow/.test(kind) && !/crossbow/.test(kind) ? -0.1 : a + 1.2; // (a throw: the hand up behind the head, then whipped through)
+    handX = fsx + Math.cos(armA) * armL * 0.95, handY = shY + Math.sin(armA) * armL * 0.95;
+    if (/crossbow|arbalest/.test(kind)) { handX = fsx + armL * 0.55; handY = shY + 1.3 * u; }
+    if (caster && kind === 'staff' && !thr) { handX = fsx + Math.cos(a + 1.6) * armL * 0.8; handY = shY + Math.sin(a + 1.6) * armL * 0.8; }
+    if (s.offhand && !shieldLike && !/book|flask|symbol/.test(s.offhand.kind)) offhand(P, s.offhand, cx + tW * 0.72, tTop + 3.1 * u, u, T);
+    P.l3(fsx, shY, handX, handY, 1.9 * u * b, sleeve);
+    if (s.bracer) P.l(fsx + (handX - fsx) * 0.62, shY + (handY - shY) * 0.62, fsx + (handX - fsx) * 0.9, shY + (handY - shY) * 0.9, 2 * u * b * 0.85, s.bracer);
+    if (s.glove) P.e(handX, handY, 1 * u, 1 * u, s.glove); else P.e(handX, handY, 0.95 * u, 0.95 * u, skin);
+    if (Wp) {
+      const wa = thr === 1 ? (/spear|lance|pike|pitchfork|trident|javelin|halberd|glaive|harpoon/.test(kind) ? -0.18 : -2.75) : kind === 'staff' ? -1.45 + (pose.atk === 2 ? 0.9 : pose.atk === 1 ? -0.25 : 0) : /crossbow|arbalest/.test(kind) ? a : a;
+      weapon(P, g, Wp, handX, handY, wa, u, T, pose);
+    }
+    if (s.offhand && /book|flask|symbol/.test(s.offhand.kind)) offhand(P, s.offhand, bex + 1.6 * u, bey - 1.5 * u, u, T);
+    if (s.offWeapon && !pose.unarmed) { // dual wield: second blade in the back hand
+      const ow = s.offWeapon, oa = pose.atk === 2 ? -2.2 : pose.atk === 1 ? 0.6 : 1.9 + sw * 0.2;
+      weapon(P, g, ow, bex, bey, oa, u, T, pose);
+    }
+
+    };
+    if (thr === 1) frontArm();
     // --- head
     if (s.hood) P.e3(hx - 0.2 * u, hy + 0.1 * u, hr * 1.28, hr * 1.22, s.hood);
     if (s.hair && s.hairStyle === 'long') P.p3([[hx - hr * 0.9, hy - hr * 0.6], [hx + hr * 0.2, hy - hr * 0.9], [hx - hr * 0.3, hy + hr * 2.1], [hx - hr * 1.2, hy + hr * 1.8]], s.hair);
@@ -366,40 +398,14 @@
 
     if (shieldLike && blk) { offhand(P, s.offhand, bex, bey, u, T); P.e(bex - 1.9 * u, bey + 0.6 * u, 0.8 * u, 0.8 * u, bHand); } // shield up, the back hand's fingers round its rim
     // --- front arm + weapon
-    pad(cx + tW * 0.4, true);
-    const Wp = pose.unarmed ? null : s.weapon;
-    const kind = Wp ? Wp.kind : '';
-    const ranged = /bow|crossbow|arbalest/.test(kind), caster = kind === 'staff' || kind === 'wand' || kind === 'hand';
-    let a;
-    if (/crossbow|arbalest/.test(kind)) a = pose.atk === 1 ? -0.35 : pose.atk === 2 ? -0.05 : 0.15 + sw * 0.05;
-    else if (/bow/.test(kind)) a = pose.shoot || pose.atk ? -0.02 : -0.5 + sw * 0.15;
-    else if (caster) a = pose.atk === 1 ? -1.9 : pose.atk === 2 ? -0.35 : -1.35 + sw * 0.1;
-    else a = blk ? (blk === 2 ? -2.1 : -1.6) : pose.atk === 1 ? -2.4 : pose.atk === 2 ? 0.5 : -0.9 + sw * 0.25;
-    const fsx = cx + tW * 0.36, armA = ranged && /bow/.test(kind) && !/crossbow/.test(kind) ? -0.1 : a + 1.2;
-    let handX = fsx + Math.cos(armA) * armL * 0.95, handY = shY + Math.sin(armA) * armL * 0.95;
-    if (/crossbow|arbalest/.test(kind)) { handX = fsx + armL * 0.55; handY = shY + 1.3 * u; }
-    if (caster && kind === 'staff') { handX = fsx + Math.cos(a + 1.6) * armL * 0.8; handY = shY + Math.sin(a + 1.6) * armL * 0.8; }
-    if (s.offhand && !shieldLike && !/book|flask|symbol/.test(s.offhand.kind)) offhand(P, s.offhand, cx + tW * 0.72, tTop + 3.1 * u, u, T);
-    P.l3(fsx, shY, handX, handY, 1.9 * u * b, sleeve);
-    if (s.bracer) P.l(fsx + (handX - fsx) * 0.62, shY + (handY - shY) * 0.62, fsx + (handX - fsx) * 0.9, shY + (handY - shY) * 0.9, 2 * u * b * 0.85, s.bracer);
-    if (s.glove) P.e(handX, handY, 1 * u, 1 * u, s.glove); else P.e(handX, handY, 0.95 * u, 0.95 * u, skin);
-    if (Wp) {
-      const wa = kind === 'staff' ? -1.45 + (pose.atk === 2 ? 0.9 : pose.atk === 1 ? -0.25 : 0) : /crossbow|arbalest/.test(kind) ? a : a;
-      weapon(P, g, Wp, handX, handY, wa, u, T, pose);
-    }
-    if (s.offhand && /book|flask|symbol/.test(s.offhand.kind)) offhand(P, s.offhand, bex + 1.6 * u, bey - 1.5 * u, u, T);
-    if (s.offWeapon && !pose.unarmed) { // dual wield: second blade in the back hand
-      const ow = s.offWeapon, oa = pose.atk === 2 ? -2.2 : pose.atk === 1 ? 0.6 : 1.9 + sw * 0.2;
-      weapon(P, g, ow, bex, bey, oa, u, T, pose);
-    }
-
+    if (thr !== 1) frontArm();
     finish(c, h, ph, T, s);
     { // the shading pass dims the eye a touch: put back a pure white and black wherever the eye still shows (not where an arm or weapon covers it)
       const g2 = c.getContext('2d');
       for (const [X, Y, k] of eyeAt) { const d = g2.getImageData(X, Y, 2 * k, 1).data, j = 4 * k;
         if (d[3] && d[j + 3] && d[0] > 190 && d[1] > 190 && d[2] > 190 && d[j] + d[j + 1] + d[j + 2] < 70) { g2.fillStyle = '#ffffff'; g2.fillRect(X, Y, k, k); g2.fillStyle = '#140c10'; g2.fillRect(X + k, Y, k, k); } }
     }
-    return { c, ax: cx, ay: fy, h: fy - (hy - hr * 1.1), face: { x: hx + hr * 0.2, y: hy, r: hr * 1.15 } };
+    return { c, ax: cx, ay: fy, h: fy - (hy - hr * 1.1), face: { x: hx + hr * 0.2, y: hy, r: hr * 1.15 }, hand: [handX - cx, handY - fy] };
   }
   function finish(c, h, ph, T, s) { A.finish(c, { seed: h * 13 + ph * 3 + T * 101 + (s.seed || 0), noise: s.noise || 0.06, grad: 0.1 }); }
 
@@ -484,10 +490,10 @@
   };
   G._H.SP = SP;
   const bows = { archer: 1, elf: 1, elf_ranger: 1 };
-  for (const key in SP) G.Art.register(key, (pose, tier) => H.humanoid(SP[key](tier), pose), { shoot: !!bows[key], block: key === 'footman' });
+  for (const key in SP) G.Art.register(key, (pose, tier) => H.humanoid(SP[key](tier), pose), { shoot: !!bows[key], throwPose: !bows[key], block: key === 'footman' });
 })();
 
-// ---------- big custom units: War Elephant, Colossus, Ent, druid beast forms ----------
+// ---------- big custom units: War Elephant, Colossus, Treant (id ent), druid beast forms ----------
 (() => {
   const A = G.Art, K = G.SCALE, shade = A.shade, H = G._H, { GOLD, GOLD_D, STEEL, STEEL_D, STEEL_L, IRON, LEATHER, LEATHER_D, WOOD, WOOD_D } = H;
   const mk = (w, h) => { const [c, g] = A.canvas(Math.ceil(w), Math.ceil(h)); return [c, g, H.painter(g)]; };
@@ -506,6 +512,7 @@
   // T1: red caparison, wicker basket, one archer + mahout · T2: studded leather barding and chanfron, canopied howdah, two archers, iron tusk caps
   // T3: steel lamellar barding, spiked steel chanfron, gold-sheathed tusk blades, shin plates, a battlemented tower with three helmed archers and a banner
   function elephant(pose, T) {
+    const crew = pose.unarmed ? () => {} : rider; // (unarmed: the riderless beast, for its corpse once the crew has jumped clear)
     const k = T === 3 ? 0.74 : 0.77, TOP = 22, W = 118 * k, Hh = (104 + TOP) * k;
     const [c, g, P] = mk(W, Hh); g.scale(k, k); g.translate(0, TOP);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2;
@@ -557,34 +564,34 @@
       P.p3([[32, by - 22], [66, by - 22], [70, by + 4], [28, by + 4]], '#a83030'); P.r(30, by - 1, 40, 2, '#f0c038'); P.e(49, by - 10, 5, 5, '#f0c038'); P.e(49, by - 10, 3, 3, '#a83030');
       for (let x = 30; x < 70; x += 3) P.l(x, by + 4, x + 0.5, by + 7, 1, '#f0c038');
       for (const x of [33, 49, 65]) { P.l(x, by + 4, x, by + 9, 0.6, '#8a7a50'); P.e(x, by + 10, 1.4, 1.6, GOLD); }
-      rider(P, 50, by - 39, 2.3, '#6a5a3a', true);
+      crew(P, 50, by - 39, 2.3, '#6a5a3a', true);
       P.p3([[37, by - 33], [61, by - 33], [63, by - 22], [35, by - 22]], '#b08850');
       for (let x = 38; x < 62; x += 3) P.l(x, by - 32, x, by - 23, 0.7, '#7a5a30'); P.l(36, by - 28, 62, by - 28, 0.7, '#7a5a30'); P.r(36, by - 34, 26, 1.6, '#8a6a3a');
       ear();
-      rider(P, hx - 9, hy - 18, 2.1, '#d8c8a0', 'goad');
+      crew(P, hx - 9, hy - 18, 2.1, '#d8c8a0', 'goad');
     } else if (T === 2) {
       P.p3([[26, by - 24], [72, by - 24], [76, by + 8], [24, by + 8]], '#7a5030'); P.r(24, by + 5, 52, 2.4, '#5a3a20');
       for (let x = 30; x < 74; x += 6) for (let y = by - 18; y < by + 6; y += 8) P.px(x, y, '#e0d0b0');
       P.l(34, by - 38, 34, by - 54, 1.2, WOOD_D); P.l(64, by - 38, 64, by - 54, 1.2, WOOD_D);
-      rider(P, 43, by - 45, 2.3, '#5a4a6a', true, IRON); rider(P, 56, by - 45, 2.3, '#6a5a3a', true, IRON);
+      crew(P, 43, by - 45, 2.3, '#5a4a6a', true, IRON); crew(P, 56, by - 45, 2.3, '#6a5a3a', true, IRON);
       P.p3([[34, by - 38], [64, by - 38], [66, by - 22], [32, by - 22]], '#8a6238');
       for (let x = 35; x < 66; x += 5) P.l(x, by - 37, x, by - 23, 0.7, WOOD_D); P.r(32, by - 39, 34, 1.6, WOOD_D);
       P.e3(40, by - 30, 3.4, 3.4, '#b83a2a'); P.e(40, by - 30, 1.2, 1.2, IRON); P.e3(58, by - 30, 3.4, 3.4, '#3a5aa0'); P.e(58, by - 30, 1.2, 1.2, IRON);
       P.p3([[30, by - 54], [68, by - 54], [63, by - 60], [35, by - 60]], '#b83a2a'); for (let x = 32; x < 68; x += 4) P.p([[x, by - 54], [x + 2, by - 51], [x + 4, by - 54]], '#f0c038');
       ear();
-      rider(P, hx - 9, hy - 19, 2.1, '#7a5030', 'goad', LEATHER);
+      crew(P, hx - 9, hy - 19, 2.1, '#7a5030', 'goad', LEATHER);
     } else {
       P.p3([[24, by - 26], [74, by - 26], [78, by + 10], [22, by + 10]], STEEL);
       for (let x = 24; x < 78; x += 5) for (let y = by - 22; y < by + 8; y += 5) P.l(x + (y % 2), y, x + 3.5 + (y % 2), y, 0.7, STEEL_D); // lamellar rows
       P.r(22, by + 7, 56, 2, GOLD); P.r(24, by - 26, 50, 1.5, GOLD);
       for (let x = 26; x < 76; x += 7) P.p([[x, by + 10], [x + 2.4, by + 16], [x + 4.8, by + 10]], STEEL_L);
       P.l(64, by - 44, 64, by - 74, 1.4, WOOD_D); const fw = sw * 2; P.p3([[64, by - 74], [80 + fw, by - 71], [77 + fw, by - 67], [64, by - 65]], '#2a4ab8'); P.px(70, by - 70, GOLD); P.px(71, by - 69, GOLD);
-      rider(P, 39, by - 52, 2.3, '#3a4a8a', true, STEEL); rider(P, 49, by - 53, 2.3, '#5a4a6a', true, STEEL); rider(P, 59, by - 52, 2.3, '#3a4a8a', true, STEEL);
+      crew(P, 39, by - 52, 2.3, '#3a4a8a', true, STEEL); crew(P, 49, by - 53, 2.3, '#5a4a6a', true, STEEL); crew(P, 59, by - 52, 2.3, '#3a4a8a', true, STEEL);
       P.p3([[32, by - 44], [66, by - 44], [68, by - 24], [30, by - 24]], '#6a5a4a'); for (let y = by - 40; y < by - 25; y += 4) P.l(32, y, 67, y, 0.6, '#4a3e34');
       for (let x = 32; x < 68; x += 7) P.r(x, by - 48, 4.5, 4.5, '#6a5a4a'); P.r(30, by - 26, 38, 1.5, GOLD);
       for (const [x, col] of [[38, '#2a4ab8'], [49, '#c8202a'], [60, '#2a4ab8']]) { P.e3(x, by - 36, 3.6, 3.6, col); P.e(x, by - 36, 1.3, 1.3, GOLD); }
       ear();
-      rider(P, hx - 9, hy - 20, 2.1, '#3a4a8a', 'goad', STEEL);
+      crew(P, hx - 9, hy - 20, 2.1, '#3a4a8a', 'goad', STEEL);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.finish(c, { seed: 71 + ph * 5 + T * 13, noise: 0.08, grad: 0.12 });
@@ -792,7 +799,7 @@
       ability: { id: 'hum_firepot', mana: 50, name: 'Oil Pot', desc: 'Hurls a pot of lamp oil that bursts into flames.', up: ['T2: Bigger splash, harder hit.', 'T3: The pot splits into three fireballs.'] } },
     hedge_witch: { name: 'Hedge Witch', tierNames: ['Hedge Witch', 'Bog Witch', 'Coven Mother'], race: 'Humans', cls: 'mage', rarity: 'uncommon', count: 1, hp: 22, atk: 5, armor: 0,
       range: 100, speed: 26, aspd: 1.3, cost: 2, sprite: 'witch', ranged: true, kite: true, proj: 'poison', projColor: '#9aff6a', foot: [2, 'boot'], biomes: ['forest', 'grotto'],
-      ability: { id: 'hum_hex', mana: 50, name: 'Hex', desc: 'Curses the target: poisoned and its attacks weakened by 35% for 4s.', up: ['T2: The hex leaps to 2 more enemies.', 'T3: Hexes 4 enemies and the curse also chills them.'] } },
+      ability: { id: 'hum_hex', mana: 50, name: 'Hex', desc: 'Curses the target with a withering poison: it takes damage over time and its attacks are 30% weaker for 4s.', up: ['T2: The hex leaps to 2 more enemies.', 'T3: Hexes 4 enemies and the curse also chills them.'] } },
     human_druid: { name: 'Human Druid', tierNames: ['Hedge Druid', 'Circle Druid', 'Archdruid'], race: 'Humans', cls: 'shapeshifter', rarity: 'uncommon', count: 1, hp: 30, atk: 5, armor: 5,
       range: 95, speed: 27, aspd: 1.3, cost: 2, sprite: 'hdruid', ranged: true, kite: true, proj: 'bolt', projColor: '#9adf5a', druid: true, foot: [2, 'bare'], biomes: ['forest'],
       transform: { at: 0.35, into: 'druid_bear', heal: 0.5 },
@@ -808,7 +815,12 @@
       ability: { id: 'hum_souldrain', mana: 60, name: 'Soul Drain', desc: 'Channels a draining beam for 2s, dealing heavy damage and healing for most of it.', up: ['T2: Drains a second enemy at the same time.', 'T3: Victims burst into soulfire, and each soul empowers the warlock (+20% attack).'] } },
     war_elephant: { name: 'War Elephant', tierNames: ['War Elephant', 'Armored War Elephant', 'Siege Elephant'], race: 'Humans', cls: 'tank', rarity: 'epic', count: 1, hp: 250, atk: 18, armor: 30,
       range: 22, speed: 22, aspd: 1.6, cost: 5, sprite: 'war_elephant', weapon: 'fists', big: true, heavy: true, rad: [14, 15, 16], foot: [7, 'bare'], passive: 'hum_howdah',
-      ability: { id: 'hum_trample', mana: 60, name: 'Trample', desc: 'Charges through the enemy line, trampling and stunning everything in its path. Howdah archers shoot from its back.', up: ['T2: Harder trample; the crew looses a volley when it stops.', 'T3: Longer charge, 1s stuns and a bigger volley.'] } },
+      transform: { at: 0, into: 'elephant_crew', heal: 1 },
+      ability: { id: 'hum_trample', mana: 60, name: 'Trample', desc: 'Charges through the enemy line, trampling and stunning everything in its path. Howdah archers shoot from its back, and when the elephant falls they jump clear and fight on with their bows.', up: ['T2: Harder trample; the crew looses a volley when it stops.', 'T3: Longer charge, 1s stuns and a bigger volley.'] } },
+    // the howdah crew on foot (hidden): the elephant's card fights on as its archers, 1 / 2 / 3 of them by tier
+    elephant_crew: { name: 'Howdah Archers', tierNames: ['Howdah Archers', 'Howdah Bowmen', 'Tower Marksmen'], race: 'Humans', cls: 'ranger', rarity: 'epic', hidden: true, count: 1,
+      hp: 26, atk: 5.5, armor: 5, range: 115, speed: 34, aspd: 1.1, cost: 5, sprite: 'archer', ranged: true, kite: true, proj: 'arrow', foot: [2, 'boot'], passive: 'dismounted',
+      fromMount: { sprite: 'war_elephant', unarmed: true, def: 'war_elephant', body: 'quad', rad: 15, off: 4, big: true, crew: [0, 1, 2] } },
     colossus: { name: 'Colossus', tierNames: ['Colossus', 'Bronze-Bound Colossus', 'Gilded Colossus'], race: 'Humans', cls: 'tank', rarity: 'legendary', count: 1, hp: 440, atk: 32, armor: 55,
       range: 22, speed: 16, aspd: 2.0, cost: 6, sprite: 'colossus', weapon: 'fists', big: true, heavy: true, rad: [13, 14, 15], foot: [8, 'bare'], passive: 'hum_colossus',
       resist: { poison: 1, fire: 0.4, lightning: 0.3 },
@@ -830,14 +842,14 @@
     elven_lifebinder: { name: 'Elven Lifebinder', tierNames: ['Elven Lifebinder', 'Grove Lifebinder', 'Bloomwarden'], race: 'Elves', cls: 'support', rarity: 'rare', count: 1, hp: 32, atk: 6, armor: 5,
       range: 105, speed: 30, aspd: 1.3, cost: 3, sprite: 'lifebinder', ranged: true, kite: true, proj: 'bolt', projColor: '#9aff9a', foot: [2, 'boot'], biomes: ['forest'],
       ability: { id: 'elf_lifebloom', mana: 50, name: 'Lifebloom', desc: 'Blooms on the 3 most wounded allies: heals 8% now, then 5% per second for 5s.', up: ['T2: 4 allies, and the blooms grant +15 armor.', 'T3: 6 allies at 6% per second, cleansing burn and poison.'] } },
-    ent: { name: 'Ent', tierNames: ['Young Ent', 'Ent', 'Elder Ent'], race: 'Elves', cls: 'tank', rarity: 'legendary', count: 1, hp: 460, atk: 26, armor: 35,
+    ent: { name: 'Treant', tierNames: ['Young Treant', 'Treant', 'Elder Treant'], race: 'Elves', cls: 'tank', rarity: 'legendary', count: 1, hp: 460, atk: 26, armor: 35,
       range: 24, speed: 15, aspd: 1.8, cost: 6, sprite: 'ent', weapon: 'fists', big: true, heavy: true, rad: [13, 14, 15], foot: [8, 'bare'], regen: 0.008, resist: { poison: 0.5 }, biomes: ['forest'],
       ability: { id: 'elf_roots', mana: 60, name: 'Entangling Roots', desc: 'Roots burst under the 3 nearest enemies, crushing and holding them in place for 1.4s.', up: ['T2: 4 enemies, 1.8s, and the Ent drinks 30% of the damage as health.', 'T3: 6 enemies, 2.2s, thorns poison them and nearby allies heal 8%.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
   // tier names on the original humans & elves (their gear already changes per tier)
-  const TN = { farmhands: ['Pitchfork Farmers', 'Farmer Militia', 'Scythe Reapers'], hobbits: ['Hobbit Scrappers', 'Hobbit Adventurers', 'Mithril Hobbits'],
+  const TN = { farmhands: ['Pitchfork Farmers', 'Farmer Militia', 'Scythe Reapers'], hobbits: ['Halfling Scrappers', 'Halfling Adventurers', 'Mithral Halflings'],
     militia_archers: ['Militia Archers', 'Longbowmen', 'Royal Archers'], footmen: ['Footmen', 'Men-at-Arms', 'Knights'], pyromancer: ['Pyromancer', 'Flamecaller', 'Inferno Magus'],
     archmage: ['Sky Archmage', 'Storm Archmage', 'Tempest Archmage'], elf_scouts: ['Elf Scouts', 'Elf Wardens', 'Elf Lords'], elf_rangers: ['Elf Rangers', 'Elf Pathfinders', 'Elf Hawkmasters'],
     elf_shadowblade: ['Elf Shadowblade', 'Elf Nightblade', 'Elf Voidblade'] };
@@ -856,7 +868,8 @@
     const first = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!first) return;
     const list = [first].concat(byNear(api, first, api.enemies(u).filter((v) => v !== first && api.dist(first, v) < 70)).slice(0, T >= 3 ? 3 : T >= 2 ? 2 : 0));
     list.forEach((v, i) => {
-      api.status(v, 'poison', 4, u.atk * u.ap * 0.5, u); api.buff(v, 'atk', 0.65, 4); if (T >= 3) api.status(v, 'frost', 2, 0, u);
+      for (let k = 0; k < 3; k++) api.status(v, 'poison', 4, u.atk * u.ap * 0.5 / 3, u); // a full dose of the unified POISON: damage over time + its blows 30% weaker (no separate weakness debuff)
+      if (T >= 3) api.status(v, 'frost', 2, 0, u);
       if (i && api.FX.bolt) api.FX.bolt(list[i - 1].x, chest(list[i - 1]), v.x, chest(v), '#9aff6a');
       api.FX.sparkle(v.x, chest(v), '#9aff6a', 6); api.FX.smoke(v.x, v.y - 4); api.text(v.x, chest(v) - 10, 'HEXED', '#9aff6a', 0.8);
     });

@@ -305,6 +305,40 @@ G.massCenter = (f) => f._mc || (f._mc = (() => { const w = f.c.width, hh = f.c.h
   const mx = sx / n, my = sy / n; let r2 = []; for (let y = 0; y < hh; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 100) r2.push(Math.hypot(x - mx, y - my));
   r2.sort((a, b) => a - b); const r = r2.length ? r2[Math.floor(r2.length * 0.92)] : 8; // wrap ~all of the body; a long spear or wing tip may poke out
   return { cx: mx - f.ax, cy: my - f.ay, r }; })());
+// the swarm sweeps (battle.js sweepHit): a wide crescent for a slash, three claw streaks for a swipe, a dust arc for a
+// tail whipping round, radial cracks for a slam. Each lives dur seconds of battle time
+G.drawSweeps = (ctx, B) => {
+  const now = B.time; B.sweepFx = B.sweepFx.filter((e) => now - e.t0 < e.dur);
+  for (const e of B.sweepFx) {
+    const q = Math.max(0, Math.min(1, (now - e.t0) / e.dur)), fade = 1 - q, flat = 0.36;
+    const P = (a, r, h) => [e.x + e.face * Math.cos(a) * r, e.y - h + Math.sin(a) * r * flat];
+    if (e.k === 'slash' || e.k === 'swipe') { // the arc sweeps in from behind the shoulder to the far side, then fades
+      const lines = e.k === 'swipe' ? [[1, 0], [0.86, -3], [0.72, -6]] : [[1, 0], [0.9, 0], [0.8, 0]], span = Math.min(1, q * 3.2);
+      for (const [rk, dh] of lines) { const n = Math.max(12, Math.round(e.r * 1.4));
+        for (let i = 0; i <= n; i++) { const u = i / n; if (u > span) break; const a = -1.75 + 3.5 * u, [px, py] = P(a, e.r * rk, e.h + dh);
+          ctx.globalAlpha = fade * (0.25 + 0.75 * u) * (e.k === 'swipe' ? 0.85 : rk === 1 ? 1 : 0.45);
+          ctx.fillStyle = e.k === 'swipe' ? (u > 0.85 ? '#fff' : '#ffd8d0') : u > 0.88 ? '#ffffff' : '#e4ecf6'; ctx.fillRect(Math.round(px), Math.round(py), e.k === 'swipe' ? 1 : 2, rk === 1 ? 2 : 1); } }
+    } else if (e.k === 'tail' || e.k === 'spin') { // a ring of kicked-up dust (the tail / the spin's sweep along the ground)
+      const n = 40; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + q * 3; if (i % 3 === 2) continue; const r = e.r * (0.75 + 0.25 * ((i * 7) % 5) / 4) * (0.8 + q * 0.35), [px, py] = P(a, r, 0);
+        ctx.globalAlpha = fade * 0.7; ctx.fillStyle = i % 2 ? '#d8c49a' : '#b89e70'; ctx.fillRect(Math.round(px), Math.round(py - q * 3), 3, 1); }
+    } else if (e.k === 'slam') { // cracks racing out from the impact
+      const cx = e.x + e.face * e.r * 0.25; for (let j = 0; j < 9; j++) { const a = j * 0.698 + 0.3, L = e.r * (0.45 + 0.35 * ((j * 5) % 3) / 2) * Math.min(1, q * 4);
+        for (let i = 0; i < L; i += 1.5) { const wob = Math.sin(i * 0.7 + j) * 1.2; ctx.globalAlpha = fade * 0.8; ctx.fillStyle = '#3a2a1a'; ctx.fillRect(Math.round(cx + Math.cos(a) * i - Math.sin(a) * wob), Math.round(e.y + (Math.sin(a) * i + Math.cos(a) * wob) * 0.5), 1, 1); } }
+    }
+  }
+  ctx.globalAlpha = 1;
+};
+// the steady centre of a unit's main body, for things that ride on it (the shield bubble): measured once per sprite set
+// on its standing frame, using the median of its solid pixels (wings, weapons and tails barely move a median), so it
+// doesn't jump about as wings flap or poses change
+G.bodyCenter = (spr, f) => { const f0 = (spr && (spr.walk && spr.walk[0] || spr.idle && spr.idle[0])) || f; if (!f0) return { cx: 0, cy: -10, r: 10 }; if (f0._bc) return f0._bc;
+  const w = f0.c.width, hh = f0.c.height; let d = null; try { d = f0.c.getContext('2d').getImageData(0, 0, w, hh).data; } catch (e) { /* unreadable */ }
+  if (!d) return (f0._bc = { cx: 0, cy: -f0.ay / 2, r: f0.ay / 2 });
+  const xs = [], ys = []; for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 100) { xs.push(x); ys.push(y); }
+  if (!xs.length) return (f0._bc = { cx: 0, cy: -f0.ay / 2, r: f0.ay / 2 });
+  const med = (a) => { const b = a.slice().sort((p, q) => p - q); return b[b.length >> 1]; }, mx = med(xs), my = med(ys);
+  const ds = xs.map((x, i) => Math.hypot(x - mx, ys[i] - my)).sort((p, q) => p - q), r = ds[Math.floor(ds.length * 0.85)] || 8; // the body, not the wingtips
+  return (f0._bc = { cx: mx - f0.ax, cy: my - f0.ay, r }); };
 // a force-field bubble: clear in the middle, a faint blue tint thickening toward the rim (like looking through a soap bubble's
 // edge), a bright rim, a glossy highlight and a slow shimmer band sweeping round it
 G.forceField = (c, cx, cy, r, time, seed) => {
@@ -319,13 +353,90 @@ G.forceField = (c, cx, cy, r, time, seed) => {
   c.strokeStyle = 'rgba(170,225,255,0.45)'; c.lineWidth = 1.2; c.beginPath(); c.arc(cx, cy, R - 1.5, ph, ph + 0.7); c.stroke(); // shimmer sweeping round
   c.restore();
 };
+// ---------- throws (battle.js throwAct): the frame for each moment, the hand it leaves from, the weapon in flight ----------
+// at = 'wind' asks for the windup frame (the release reads its hand); otherwise: windup → release (arm whipped through,
+// hand empty) → back to normal. Rigs that draw pose.throw get set.throw = [windup, release] (js/art.js); the rest use
+// their raised attack frame for the windup and the empty-handed (or follow-through) frame for the release.
+G.hasUnarmed = (S) => { if (S._hu != null) return S._hu; const a = S.walk[0], b = S.unarmed && S.unarmed[0]; let n = 0;
+  if (a && b && a !== b && a.c.width === b.c.width && a.c.height === b.c.height) { const da = a.c.getContext('2d').getImageData(0, 0, a.c.width, a.c.height).data, db = b.c.getContext('2d').getImageData(0, 0, b.c.width, b.c.height).data;
+    for (let i = 3; i < da.length && n < 12; i += 4) if (Math.abs(da[i] - db[i]) > 40) n++; }
+  return (S._hu = n >= 8); };
+G.throwFrame = (u, at) => {
+  const A = u.throwA, S = u.spr; if (!A || !S) return null;
+  if (!at && A.done && (u.swing > 0 || u.moving)) return null; // a new blow or a step cuts the follow-through short
+  const ph = at || (A.t < A.T1 ? 'wind' : A.t < A.T1 + A.T2 * 0.65 ? 'rel' : null); if (!ph) return null;
+  if (A.style === 'arm') {
+    if (S.throw) return S.throw[ph === 'wind' ? 0 : 1];
+    if (ph === 'wind') return S.atk[0];
+    return A.kind === 'weapon' && A.opt.unarm && G.hasUnarmed(S) ? S.unarmed[0] : S.atk[1];
+  }
+  if (A.style === 'scoop') { if (ph === 'wind') return !at && A.t < A.T1 * 0.4 ? S.walk[0] : S.atk[0]; return S.atk[1]; }
+  return ph === 'wind' ? S.walk[0] : S.atk[0]; // 'head': nose down to the rock, then the toss
+};
+// the highest solid pixel of a frame (the front-most one in that row), relative to its feet anchor: a raised hand / weapon
+G.topPoint = (f) => { if (f._tp) return f._tp; const w = f.c.width, h = f.c.height, d = f.c.getContext('2d').getImageData(0, 0, w, h).data; let r = [0, -f.ay * 0.8];
+  out: for (let y = 0; y < h; y++) { let bx = -1; for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 120) bx = x; if (bx >= 0) { r = [bx - f.ax - 1, y - f.ay + 2]; break out; } }
+  return (f._tp = r); };
+// the front-most solid pixel at chest height (a hand reaching forward / a raised fist), relative to the feet anchor
+G.frontPoint = (f) => { if (f._fp) return f._fp; const w = f.c.width, h = f.c.height, d = f.c.getContext('2d').getImageData(0, 0, w, h).data, top = G.topPoint(f)[1] + f.ay;
+  const y0 = Math.max(0, Math.round(top)), y1 = Math.min(h - 1, Math.round(top + (f.ay - top) * 0.55)); let bx = -1, by = y0;
+  for (let y = y0; y <= y1; y++) for (let x = w - 1; x > bx; x--) if (d[(y * w + x) * 4 + 3] > 120) { bx = x; by = y; break; }
+  return (f._fp = bx < 0 ? G.topPoint(f) : [bx - f.ax - 1, by - f.ay - 1]); };
+// where a rock is held up for the throw: over the top if this frame raises the arms above the head, else in the front hand
+G.holdPoint = (u, f, r = 2) => { const S = u.spr, tp = G.topPoint(f), w0 = S && S.walk ? G.topPoint(S.walk[0]) : tp;
+  return tp[1] < w0[1] - 2 ? [tp[0] - 1, tp[1] - r * 0.5] : G.frontPoint(f); };
+// the unit's own weapon as a picture (the pixels its armed frame has and its empty-handed frame lacks: the largest
+// connected piece), centred on itself, with the direction of its tip (for spears flying point-first)
+G.weaponImg = (u) => { const S = u.spr; if (!S || S._wimg !== undefined) return S && S._wimg; S._wimg = null;
+  if (!G.hasUnarmed(S)) return null;
+  const a = S.walk[0], b = S.unarmed[0], w = a.c.width, h = a.c.height, da = a.c.getContext('2d').getImageData(0, 0, w, h).data, db = b.c.getContext('2d').getImageData(0, 0, w, h).data, m = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) { const j = i * 4; if (da[j + 3] > 60 && (Math.abs(da[j + 3] - db[j + 3]) > 40 || Math.abs(da[j] - db[j]) + Math.abs(da[j + 1] - db[j + 1]) + Math.abs(da[j + 2] - db[j + 2]) > 60)) m[i] = 1; }
+  let best = null; const seen = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) if (m[i] && !seen[i]) { const q = [i], px = []; seen[i] = 1; while (q.length) { const k = q.pop(); px.push(k); const x = k % w, y = (k / w) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const n = yy * w + xx; if (m[n] && !seen[n]) { seen[n] = 1; q.push(n); } } }
+    if (!best || px.length > best.length) best = px; }
+  if (!best || best.length < 5) return null;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0, mx = 0, my = 0; for (const k of best) { const x = k % w, y = (k / w) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); mx += x; my += y; }
+  mx /= best.length; my /= best.length; let sxx = 0, syy = 0, sxy = 0; for (const k of best) { const x = k % w - mx, y = ((k / w) | 0) - my; sxx += x * x; syy += y * y; sxy += x * y; }
+  let ax = 0.5 * Math.atan2(2 * sxy, sxx - syy); if (Math.sin(ax) > 0.05 || (Math.abs(Math.sin(ax)) <= 0.05 && Math.cos(ax) < 0)) ax += Math.PI; // the tip: the upper (else front) end
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const g = cv.getContext('2d'), im = g.createImageData(cw, ch);
+  for (const k of best) { const x = k % w, y = (k / w) | 0, o = ((y - y0) * cw + (x - x0)) * 4, j = k * 4; im.data[o] = da[j]; im.data[o + 1] = da[j + 1]; im.data[o + 2] = da[j + 2]; im.data[o + 3] = da[j + 3]; }
+  g.putImageData(im, 0, 0);
+  return (S._wimg = { c: cv, cx: mx - x0, cy: my - y0, axis: ax, len: Math.max(cw, ch) }); };
+G.POLE_RE = /spear|lance|pike|pitchfork|trident|javelin|halberd|glaive|harpoon/;
+// a rock held in the hand / jaws while winding up (drawn in the unit's own transformed space, facing right)
+G.heldRock = (c, u, f) => { const A = u.throwA; if (!A || A.done || A.style === 'arm') return;
+  const r = Math.max(2, Math.min(3.6, (u.rad || 6) * 0.3)); let x, y;
+  if (A.style === 'scoop' && A.t < A.T1 * 0.4) { x = (u.rad || 6) * 0.7; y = -r; if (A.t < A.T1 * 0.15) return; } // on the ground in front, then up it comes
+  else if (f.hand) [x, y] = f.hand; else if (A.style === 'head' && f.face) { x = f.face.x - f.ax + f.face.r * 0.8; y = f.face.y - f.ay + f.face.r * 0.4; } else [x, y] = G.holdPoint(u, f, r);
+  G.drawPebble(c, x, y, r, A.t * 3); };
+G.drawPebble = (c, x, y, r, a) => { c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(a || 0);
+  c.fillStyle = '#2e2a28'; c.beginPath(); for (let i = 0; i < 6; i++) { const t = i / 6 * 6.283, k = r * (0.85 + ((i * 7) % 3) * 0.1) + 0.8; c.lineTo(Math.cos(t) * k, Math.sin(t) * k * 0.85); } c.fill();
+  c.fillStyle = '#7a7470'; c.beginPath(); for (let i = 0; i < 6; i++) { const t = i / 6 * 6.283, k = r * (0.85 + ((i * 7) % 3) * 0.1); c.lineTo(Math.cos(t) * k, Math.sin(t) * k * 0.85); } c.fill();
+  c.fillStyle = '#aaa49c'; c.fillRect(-r * 0.6, -r * 0.6, Math.max(1, r * 0.7), Math.max(1, r * 0.5)); c.fillStyle = '#4e4844'; c.fillRect(r * 0.1, r * 0.15, Math.max(1, r * 0.5), Math.max(1, r * 0.4)); c.restore(); };
+// a thrown weapon in flight: the unit's own weapon art tumbling end over end (spears fly point-first), else a drawn one by kind
+G.drawThrownWeapon = (ctx, p, x, y) => {
+  const s = Math.min(1, p.t / p.T), vx = p.tx - p.sx, vy = (p.ty - p.sy) - ((p.tz - p.sz) + p.arc * 4 * (1 - 2 * s)), dir = p.dir || Math.sign(vx) || 1, pole = G.POLE_RE.test(p.weapon || '');
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (dir < 0) ctx.scale(-1, 1);
+  const va = Math.atan2(vy, vx * dir), im = p.img;
+  if (im) { ctx.rotate(pole ? va - im.axis : p.t * 15 - im.axis); ctx.drawImage(im.c, -Math.round(im.cx), -Math.round(im.cy)); }
+  else { const k = p.weapon || p.wshape || '', L = (p.src && p.src.spr ? Math.max(6, Math.min(16, p.src.spr.h * 0.45)) : 8) * (p.wshape ? 0.6 : 1);
+    ctx.rotate(pole ? va : p.t * 15);
+    if (pole) { ctx.fillStyle = '#8a6a44'; ctx.fillRect(-L, -0.5, L * 1.6, 1.2); ctx.fillStyle = '#d8dce4'; ctx.fillRect(L * 0.6, -1, 3, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(L * 0.6 + 2, -0.5, 1, 1); }
+    else if (/axe|cleaver|hatchet/.test(k)) { ctx.fillStyle = '#6b4a2e'; ctx.fillRect(-L * 0.5, -0.6, L, 1.4); ctx.fillStyle = '#c8ccd4'; ctx.fillRect(L * 0.3, -3, 3, 5); ctx.fillStyle = '#eef0f4'; ctx.fillRect(L * 0.3 + 2, -3, 1, 5); }
+    else if (/club|mallet|hammer|mace|staff|torch/.test(k)) { ctx.fillStyle = '#6b4a2e'; ctx.fillRect(-L * 0.5, -0.8, L, 1.8); ctx.fillStyle = '#4a3220'; ctx.fillRect(L * 0.3, -2, 3, 4); }
+    else { const bl = /shank|dagger|knife/.test(k) ? L * 0.55 : L; ctx.fillStyle = '#c8ccd4'; ctx.fillRect(-bl * 0.2, -0.6, bl * 0.75, 1.5); ctx.fillStyle = '#eef0f4'; ctx.fillRect(-bl * 0.2, -0.6, bl * 0.75, 0.6); ctx.fillStyle = '#a07a30'; ctx.fillRect(-bl * 0.25, -1.6, 1, 3.4); ctx.fillStyle = '#6b4a2e'; ctx.fillRect(-bl * 0.5, -0.6, bl * 0.25, 1.5); } }
+  ctx.restore(); };
 G.unitFrame = (u, time) => {
+  if (u.throwA && !(u.alt > 6)) { const tf = G.throwFrame(u); if (tf) return tf; } // winding up / letting fly (battle.js throwAct)
+  if (u.gulp && G.WurmFx && G.WurmFx.gulpFrame) { const gf = G.WurmFx.gulpFrame(u); if (gf) return gf; } // the wurm swallowing its catch (js/units/beasts.js)
+  if (u.def.holeFight && u.swing > 0 && !(u.alt > 6)) return u.spr.atk[u.swing > 0.17 ? 0 : 1]; // the wurm: jaws flung open, then SNAP shut just as the bite lands
   const S = u.spr, fl = u.alt > 6 || u.z > 6, V = u.atkVar;
   if (S.fly && (fl || u.channel)) { const wp = (G.wingPhase(u, time) | 0) % 2;
     if (u.swing > 0 && S.flyShoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged)) return S.flyShoot[wp]; // casting on the wing
     if (S.fly[2] && u.swing > 0) return (V && S.flyAtkV && S.flyAtkV[V]) || (wp && S.fly[3] ? S.fly[3] : S.fly[2]); // strikes and breath keep the wings beating
     return S.fly[wp]; }
-  if (u.swing > 0) return S.shoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged) ? S.shoot : ((V && S.atkV && S.atkV[V]) || S.atk)[u.swing > 0.13 ? 0 : 1]; // alternate attacks (claw, tail, sweep...) picked per swing
+  if (u.swing > 0) return S.shoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged) ? S.shoot : ((V && S.atkV && S.atkV[V]) || S.atk)[u.swing > (u._lash ? 0.23 : 0.13) ? 0 : 1]; // alternate attacks (claw, tail, sweep...) picked per swing
   if (u.blockT > 0 && S.block) { const up = G.BLOCK_T - u.blockT > 0.07 && u.blockT > 0.1; return S.block[up ? 1 : 0][u.moving ? (u.anim | 0) % 4 : 0]; } // shield coming up / up / going down
   return (u.unarmed ? S.unarmed : S.walk)[(u.walkVis != null ? u.walkVis : u.moving) ? (u.anim | 0) % 4 : 0]; // walkVis: brief pauses hold the stride
 };
@@ -422,10 +533,31 @@ G.unitIcons = (u) => {
   if (hot) out.push(['regen', 1]); if (ls) out.push(['fang', 1]); if (aura) out.push(['aura', 1]);
   if (atk < 0.99) out.push(['sword', -1]); if (arm < 0) out.push(['shield', -1]); if (aspd < 0.99) out.push(['fast', -1]); if (spd < 0.99) out.push(['boot', -1]);
   if (u.burn > 0) out.push(['flame', 0]); if (st.poison) out.push(['poison', 0]); if (st.frozen > 0) out.push(['ice', 0]); else if (st.frost) out.push(['snow', 0]);
-  if (st.shock > 0) out.push(['bolt', 0]); if (st.acid) out.push(['acid', 0]); if (u.stun > 0 && !(st.frozen > 0) && !(st.shock > 0)) out.push(['stun', 0]);
+  if (st.shock > 0) out.push(['bolt', 0]); if (st.acid) out.push(['acid', 0]); if (u.stun > 0 && !(st.frozen > 0) && !(st.jolt > 0)) out.push(['stun', 0]);
   if (u.charm) out.push(['charm', 0]); if (u.zombie) out.push(['skull', 0]);
   if ((u.held || u.fall) && !(u.stun > 0)) out.push(['stun', 0]); // grabbed / carried / dropped: helpless
   return out;
+};
+// how far a frame's head reaches above its feet: the first row (from the top) with at least 3 solid pixels, so a thin
+// spear shaft or antenna doesn't count. Measured once per frame and kept on it
+G.headH = (f) => {
+  if (!f) return 20; if (f._hd != null) return f._hd;
+  let top = 0; const c = f.c;
+  try { const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+    out: for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 60 && ++n >= 3) { top = y; break out; } } } catch (e) { top = 0; }
+  return (f._hd = Math.max(6, (f.ay || c.height) - top));
+};
+// where a frame's feet touch the ground: the solid runs along its bottom few rows, as x offsets from the anchor (facing
+// right). A biped gives two, a beast up to four; a robe or a coiled tail gives one. Measured once per frame
+G.footXs = (f) => {
+  if (!f) return [0]; if (f._ft) return f._ft;
+  const c = f.c, out = [];
+  try { const w = c.width, h = c.height, ay = Math.min(h, Math.round(f.ay || h)), d = c.getContext('2d').getImageData(0, Math.max(0, ay - 4), w, Math.min(4, ay)).data, rows = Math.min(4, ay);
+    const col = new Uint8Array(w); for (let y = 0; y < rows; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 60) col[x] = 1;
+    const runs = []; for (let x = 0; x < w;) { if (!col[x]) { x++; continue; } let e = x; while (e + 1 < w && (col[e + 1] || (e + 2 < w && col[e + 2]))) e++; runs.push([x, e]); x = e + 1; }
+    const feet = runs.filter(([a, b]) => b - a + 1 <= Math.max(9, w * 0.3)); // a dragging tail or a long hem isn't a foot
+    for (const [a, b] of feet.length ? feet : runs) out.push((a + b) / 2 - (f.ax || 0)); } catch (e) { /* no pixels to read */ }
+  return (f._ft = out.length ? out : [0]);
 };
 // what an overhead icon means for this unit right now (hover / hold one to read it)
 G.statusInfo = (u, k, pol) => {
@@ -433,7 +565,7 @@ G.statusInfo = (u, k, pol) => {
   const prod = (key) => bs.filter((b) => b.k === key && !b.aura).reduce((m, b) => m * b.v, 1), prod2 = (key) => bs.filter((b) => b.k === key && b.aura).reduce((m, b) => m * b.v, 1), sum = (key) => bs.filter((b) => b.k === key).reduce((m, b) => m + b.v, 0);
   const secs = (t) => (t > 0 ? ` (${t.toFixed(1)}s left)` : '');
   const left = (key) => { const ts = bs.filter((b) => b.k === key).map((b) => b.t || 0); return ts.length ? secs(Math.max(...ts)) : ''; };
-  const troll = /troll/.test((u.def && u.def.id) || '');
+  const troll = /troll/.test((u.def && u.def.id) || ''), R = G.STATUS_RULES || {}, fireRes = Math.max(0, Math.min(1, (u.resist && u.resist.fire) || u.fireRes || 0));
   const I = {
     'sword1': ['Attack up', `Deals ${pct(prod('atk'))}% more damage${left('atk')}.`],
     'sword-1': ['Attack down', `Deals ${pct(prod('atk'))}% less damage${left('atk')}.`],
@@ -445,12 +577,12 @@ G.statusInfo = (u, k, pol) => {
     'boot-1': ['Hobbled', `Moves ${pct(prod('spd'))}% slower${left('spd')}.`],
     'regen1': ['Regenerating', `Heals a little every moment${left('hot')}.`],
     'fang1': ['Lifesteal', `Heals for part of the damage it deals${left('ls')}.`],
-    'flame0': ['Burning', `On fire: takes fire damage every second${secs(u.burn)}.${troll ? ' A burning troll heals 50% less.' : ''}`],
-    'poison0': ['Poisoned', st.poison ? `Takes ${(st.poison.dps * st.poison.n).toFixed(1)} poison damage a second${st.poison.n > 1 ? ` (${st.poison.n} doses)` : ''}${secs(st.poison.t)}.` : 'Takes poison damage over time.'],
+    'flame0': ['Burning', `On fire: the fiercest damage over time, ${R.burnPct ? ((R.burnFlat + u.maxhp * R.burnPct + (u.burnDps || 0)) * (1 - fireRes)).toFixed(1) : 'a lot of'} damage a second${secs(u.burn)}.${troll ? ' A burning troll heals 50% less.' : ''}`],
+    'poison0': ['Poisoned', st.poison ? `Takes ${(st.poison.dps * st.poison.n).toFixed(1)} poison damage a second and its attacks are ${Math.round((R.poisonWeak ? R.poisonWeak[Math.min(3, st.poison.n || 1)] : 0.2) * 100)}% weaker${st.poison.n > 1 ? ` (${st.poison.n} doses)` : ''}${secs(st.poison.t)}.` : 'Takes poison damage over time and its attacks are weaker.'],
     'snow0': ['Chilled', `Frost slows it: moves and attacks 40% slower${st.frost ? secs(st.frost.t) : ''}.`],
     'ice0': ['Frozen', `Frozen solid: can't move or attack, and takes 50% more damage while frail. Fliers drop to the ground${secs(st.frozen)}.`],
-    'bolt0': ['Shocked', 'Jolted by lightning: stunned for a moment.'],
-    'acid0': ['Acid', `Eaten by acid: loses 15 armor and takes acid damage over time${st.acid ? secs(st.acid.t) : ''}.${troll ? ' An acid-burned troll heals 50% less.' : ''}`],
+    'bolt0': ['Shocked', `Jolted by lightning (a brief stun), then it builds mana at half the usual rate${secs(st.shock)}.`],
+    'acid0': ['Acid', `Eaten by acid: takes ${st.acid ? st.acid.dps.toFixed(1) + ' acid damage a second' : 'acid damage over time'} and moves ${Math.round((1 - (R.acidSlow || 0.7)) * 100)}% slower${st.acid ? secs(st.acid.t) : ''}.${troll ? ' An acid-burned troll heals 50% less.' : ''}`],
     'stun0': (u.held || u.fall) && !(u.stun > 0) ? ['Helpless', 'Grabbed or dropped from the sky: can\'t act until it lands.'] : ['Stunned', `Can't move or attack${secs(u.stun)}.`],
     'charm0': ['Charmed', `Bewitched: fights for the other side${u.charm ? secs(u.charm.t) : ''}.`],
     'aura1': ['Support aura', `A nearby Support ally${u.auraBy && u.auraBy.def ? ' (' + u.auraBy.def.name + ')' : ''} speeds its attacks by ${pct(prod2('aspd'))}%${bs.some((b) => b.aura && b.k === 'armor') ? ' and gives +' + Math.round(bs.filter((b) => b.aura && b.k === 'armor').reduce((m, b) => m + b.v, 0)) + ' armor' : ''}. (The Support class trait: allies take only the strongest aura near them.)`],
@@ -458,6 +590,32 @@ G.statusInfo = (u, k, pol) => {
   }[k + pol] || [k, ''];
   return { name: I[0], desc: I[1], col: pol > 0 ? '#5aff7a' : pol < 0 ? '#ff6a7a' : '#d090ff', k, pol };
 };
+// health-bar frames. Ours are bezelled metal by tier (copper · silver · gold) with little end studs, and a crest on top
+// from silver up; a mythic's is red. Enemies keep a plain dark rim, and a boss's bar has a small skull at its left end
+const BAR_METAL = { 1: ['#f0b47a', '#b87333', '#5a3012'], 2: ['#f8fbff', '#a9b4c4', '#4a5262'], 3: ['#fff3a8', '#dcaa2c', '#6a4a0a'], m: ['#ffb0bc', '#d42a42', '#560818'] };
+const SKULL_PX = ['.wwwww.', 'wwwwwww', 'wkkwkkw', 'wkkwkkw', 'wwwkwww', '.wwwww.', '.w.w.w.'];
+function barFrame(ctx, u, x, y, w, h, boss) {
+  const K = '#0a0608';
+  if (u.team !== 0 || u.summoned) { ctx.fillStyle = K; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); }
+  else {
+    const myth = u.def.rarity === 'mythic', tier = Math.max(1, Math.min(3, u.card.tier || 1)), [lt, md, dk] = BAR_METAL[myth ? 'm' : tier];
+    ctx.fillStyle = K; ctx.fillRect(x - 2, y - 2, w + 4, h + 4); // outline
+    ctx.fillStyle = md; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); // the metal band (the bar fills its middle)
+    ctx.fillStyle = lt; ctx.fillRect(x - 1, y - 1, w + 1, 1); ctx.fillRect(x - 1, y - 1, 1, h + 1); // lit top and left edges
+    ctx.fillStyle = dk; ctx.fillRect(x, y + h, w + 1, 1); ctx.fillRect(x + w, y, 1, h + 1); // shaded bottom and right edges
+    for (const ex of [x - 4, x + w + 2]) { // end studs: small bevelled caps
+      ctx.fillStyle = K; ctx.fillRect(ex - 1, y - 2, 4, h + 4); ctx.fillStyle = md; ctx.fillRect(ex, y - 1, 2, h + 2);
+      ctx.fillStyle = lt; ctx.fillRect(ex, y - 1, 1, 1); ctx.fillStyle = dk; ctx.fillRect(ex + 1, y + h, 1, 1); }
+    if (tier >= 2 || myth) { const cx = Math.round(x + w / 2); // the crest: a little peaked plate on top (a gem in it for gold and mythic)
+      ctx.fillStyle = K; ctx.fillRect(cx - 3, y - 4, 7, 3); ctx.fillRect(cx - 1, y - 5, 3, 1);
+      ctx.fillStyle = md; ctx.fillRect(cx - 2, y - 3, 5, 2); ctx.fillRect(cx - 1, y - 4, 3, 1); ctx.fillStyle = lt; ctx.fillRect(cx - 1, y - 4, 1, 1); ctx.fillRect(cx - 2, y - 3, 1, 1);
+      if (tier >= 3 || myth) { ctx.fillStyle = myth ? '#fff0f2' : '#e8243e'; ctx.fillRect(cx, y - 3, 1, 1); } }
+  }
+  if (boss) { const sx = x - 12, sy = Math.round(y + h / 2) - 4; // the boss's skull at the bar's left end
+    ctx.fillStyle = K; ctx.fillRect(sx - 1, sy - 1, 9, 9);
+    SKULL_PX.forEach((row, ry) => { for (let rx = 0; rx < 7; rx++) { const ch = row[rx]; if (ch === '.') continue; ctx.fillStyle = ch === 'k' ? '#2a0a10' : '#ece4d4'; ctx.fillRect(sx + rx, sy + ry, 1, 1); } });
+    ctx.fillStyle = '#ff3a4a'; ctx.fillRect(sx + 1, sy + 3, 1, 1); ctx.fillRect(sx + 4, sy + 3, 1, 1); } // red-lit eyes
+}
 G.drawBattle = (ctx, B, time, opts = {}) => {
   const T = B.T; B.iconHits = []; // where each overhead icon was drawn this frame (world space), for hover / hold
   ctx.save();
@@ -471,12 +629,17 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     else if (d.k === 'corpse') { const c = G.corpseOf(d.u.spr); ctx.save(); ctx.translate(d.x | 0, d.y | 0); if (d.face < 0) ctx.scale(-1, 1); ctx.drawImage(c.c, -c.c.width * 0.6 | 0, -c.c.height + 2); ctx.restore(); }
   }
   if (B.groundFx && B.groundFx.length) B.groundFx = B.groundFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell circles, clouds: on the ground, under everyone
-  for (const it of B.items) { ctx.strokeStyle = '#c8ccd4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(it.x - 3, it.y); ctx.lineTo(it.x + 3, it.y - 1); ctx.stroke(); if ((time * 4 | 0) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(it.x | 0, (it.y - 3) | 0, 1, 1); } }
+  for (const it of B.items) { // a thrown weapon lying where it fell (the thrower's own, laid flat), fading after a few seconds
+    const age = it.t != null ? B.time - it.t : 0, al = Math.max(0, Math.min(1, 5 - age)), im = it.owner && G.weaponImg ? G.weaponImg(it.owner) : null; if (al <= 0) continue; ctx.globalAlpha = al;
+    if (im) { ctx.save(); ctx.translate(Math.round(it.x), Math.round(it.y - 1)); if ((it.x * 7 | 0) % 2) ctx.scale(-1, 1); ctx.rotate(-im.axis + 0.12); ctx.drawImage(im.c, -Math.round(im.cx), -Math.round(im.cy)); ctx.restore(); }
+    else { ctx.strokeStyle = '#c8ccd4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(it.x - 3, it.y); ctx.lineTo(it.x + 3, it.y - 1); ctx.stroke(); }
+    if (age < 1.2 && (time * 4 | 0) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(it.x | 0, (it.y - 3) | 0, 1, 1); } ctx.globalAlpha = 1; }
   // team rings + flyer shadows
   for (const u of B.units) if (u.alive) {
     if (u.gone === 'burrow') { // moving dirt mound
       if (u.def.holeFight) { // the wurm's bulge: a heaving hump of earth at the head of its tunnel, clods tumbling off it
-        const col = T.dirtCol ? T.dirtCol() : [110, 80, 55], sh = (m) => `rgb(${Math.min(255, col[0] * m) | 0},${Math.min(255, col[1] * m) | 0},${Math.min(255, col[2] * m) | 0})`, hv = 1 + Math.sin(time * 14 + u.anim) * 0.12;
+        if (u.dive) continue; // (still pouring itself into its new hole: drawn as the arch)
+        const col = u._trail && u._trail.colAt ? u._trail.colAt(u.x, u.y + 12) : T.dirtCol ? T.dirtCol() : [110, 80, 55], sh = (m) => `rgb(${Math.min(255, col[0] * m) | 0},${Math.min(255, col[1] * m) | 0},${Math.min(255, col[2] * m) | 0})`, hv = 1 + Math.sin(time * 14 + u.anim) * 0.12;
         const bump = (cx, cy, rx, ry, c2) => { ctx.fillStyle = c2; for (let dy = -Math.ceil(ry); dy <= Math.ceil(ry); dy++) { const q = 1 - (dy / ry) ** 2; if (q <= 0) continue; const w = rx * Math.sqrt(q); ctx.fillRect(Math.round(cx - w), Math.round(cy + dy), Math.max(1, Math.round(w * 2)), 1); } };
         bump(u.x, u.y + 1, 10, 4.2 * hv, sh(0.5)); bump(u.x, u.y - 0.5, 8.5, 3.6 * hv, sh(0.85)); bump(u.x - 1, u.y - 2.5 * hv, 5, 1.6, sh(1.15));
         ctx.fillStyle = sh(0.4); for (let k = 0; k < 4; k++) ctx.fillRect(Math.round(u.x - 6 + k * 4 + Math.sin(time * 9 + k) * 1.5), Math.round(u.y - 1 - (k % 2)), 1, 2); // cracks
@@ -496,6 +659,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   for (const u of B.units) if (u.alive && !u.gone) list.push({ y: u.y + (u.alt > 6 ? 60 : 0), draw: (c) => drawUnit(c, u, time) });
   for (const u of B.units) if (u.alive && !u.gone && u.def.holeFight && G.WurmFx) list.push({ y: u.y + 0.5, draw: (c) => G.WurmFx.hole(c, u.x, u.y, 'front', T.dirtCol ? T.dirtCol() : [110, 80, 55]) }); // the burrow's near lip, over the wurm's base
   if (B.dying) for (const d of B.dying) list.push({ y: d.y - 0.5 + (d.alt > 6 ? 60 : 0), draw: (c) => drawDying(c, d) });
+  if (B.sortFx && B.sortFx.length) { B.sortFx = B.sortFx.filter((o) => !(o.done && o.done(B.time))); for (const o of B.sortFx) list.push({ y: o.y, draw: (c) => o.draw(c, B.time, time) }); } // standing effects sorted into the field (the wurm's dive)
   list.sort((a, b) => a.y - b.y).forEach((o) => o.draw(ctx));
   if (B.airFx && B.airFx.length) B.airFx = B.airFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell light: pillars, beams, storms over the field
   if (B.ropes) for (const fr of B.ropes) if (!(fr.s.back && fr.u && fr.u.alive && !fr.u.gone)) G.drawRope(ctx, fr.r, 0, -(fr.z || 0), fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1);
@@ -504,7 +668,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const x = p.x, y = p.y - p.z;
     switch (p.kind) {
       case 'arrow': { const a = Math.atan2((p.ty - p.tz) - (p.sy - p.sz), p.tx - p.sx); ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(a) * 6, y - Math.sin(a) * 6); ctx.stroke(); break; }
-      case 'weapon': { ctx.save(); ctx.translate(x, y); ctx.rotate(p.spin); ctx.fillStyle = '#c8ccd4'; ctx.fillRect(-4, -0.5, 8, 1.5); ctx.fillStyle = '#6b4a2e'; ctx.fillRect(-4, -0.5, 3, 1.5); ctx.restore(); break; }
+      case 'weapon': G.drawThrownWeapon(ctx, p, x, y); break; // the thrower's own weapon, tumbling (spears point-first)
       case 'boulder': { // scales with the thrower; a jagged, spinning rock with shading and dirt crumbs
         const r = p.size || Math.max(4, Math.min(9, ((p.src && p.src.rad) || 8) * 0.42)), sp = (p.t || 0) * 7;
         ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(sp);
@@ -513,7 +677,9 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
         ctx.fillStyle = '#8a8078'; ctx.fillRect(-r * 0.55, -r * 0.6, r * 0.6, r * 0.45); ctx.fillStyle = '#4e463e'; ctx.fillRect(r * 0.1, r * 0.2, r * 0.5, r * 0.4);
         ctx.fillStyle = '#5a7a3a'; if (r > 5) ctx.fillRect(-r * 0.2, -r * 0.85, r * 0.5, 2); ctx.restore();
         break; }
-      case 'rock': ctx.fillStyle = '#8a8a90'; ctx.fillRect(x - 1, y - 1, p.crit ? 4 : 2, p.crit ? 4 : 2); break;
+      case 'web': if (G.SpiderQueen) G.SpiderQueen.drawWeb(ctx, p, x, y); break; // the Spider Queen's web shot (js/units/spiderqueen.js)
+      case 'prop': if (G.Props) G.Props.drawProj(ctx, p, x, y); break; // a rock / log / trunk hurled by a giant (js/props.js)
+      case 'rock': G.drawPebble(ctx, x, y, p.size || Math.max(2, Math.min(3.6, ((p.src && p.src.rad) || 6) * 0.3)) * (p.crit ? 1.3 : 1), p.t * 12 * (p.dir || 1)); break; // a tumbling stone
       case 'pot': ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#ffb040'; ctx.fillRect(x - 1, y - 3, 1, 1); break;
       case 'arcane': ctx.fillStyle = '#8af0ff'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2); break;
       case 'bolt': case 'poison': case 'frost': case 'acid': case 'eye': case 'radiant': {
@@ -535,6 +701,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     ctx.globalAlpha = 1;
   }
   if (T.drawAmbient) T.drawAmbient(ctx, time);
+  if (B.sweepFx && B.sweepFx.length) G.drawSweeps(ctx, B); // big units' swarm sweeps: slash arcs, claw swipes, tail dust, slam cracks
   for (const r of B.rings) { ctx.globalAlpha = Math.min(1, r.t * 3); if (r.fill) { ctx.fillStyle = r.c; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.55, 0, 0, 7); ctx.fill(); } else { ctx.strokeStyle = r.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.5, 0, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1; }
   if (B.beams) for (const b of B.beams) { const k = Math.max(0, b.t / b.T);
     ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = b.col; ctx.lineWidth = b.w * 2.4; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
@@ -542,17 +709,18 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, b.w * 0.35); ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.globalAlpha = 1; }
   for (const b of B.bolts) { for (const [w, c] of [[3, b.col || '#6a8aff'], [1, '#fff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); b.pts.forEach(([x, y], i) => { const jx = i && i < b.pts.length - 1 ? (Math.random() - 0.5) * 6 : 0; i ? ctx.lineTo(x + jx, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
   // bars
-  // tall creatures carry their bars lower (into the top of the silhouette) so they never leave the field, and bars,
-  // icons and crowns always stay below the title bar (B.viewTop, set by the battle scene from its camera)
+  // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
+  // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
   for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
-    const fa = u.spr.walk[0].ay - (u.big ? 14 : 0), hb = fa > 40 ? 40 + (fa - 40) * 0.35 : fa;
+    const hb = G.headH(u.spr.walk[0]), large = u.big || hb > 34;
     const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = !!u.card.boss;
-    const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = u.big ? 3 : 2, mH = u.manaMax ? (u.big ? 2 : 1) : 0;
-    let top = Math.round(u.y - u.alt - u.z - hb - 4);
+    const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, mH = u.manaMax ? (large ? 2 : 1) : 0;
+    let top = Math.round(u.y - u.alt - u.z - hb - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)
     if (B.viewTop != null) top = Math.max(top, Math.ceil(B.viewTop) + 3 + rows * 10 + (boss ? 11 : 0));
-    if (u.hp < u.maxhp || boss || u.big) {
+    const crest = u.team === 0 && !u.summoned && ((u.card.tier || 1) >= 2 || u.def.rarity === 'mythic') ? 2 : 0; // silver+ bars wear a crest on top
+    if (u.hp < u.maxhp || boss || large) { // (large creatures always show theirs)
       const fw = Math.ceil(w * Math.max(0, u.hp) / u.maxhp);
-      ctx.fillStyle = '#0a0608'; ctx.fillRect(x - 1, top - 1, w + 2, hpH + (mH ? mH + 1 : 0) + 2);
+      barFrame(ctx, u, x, top, w, hpH + (mH ? mH + 1 : 0), boss);
       ctx.fillStyle = u.team ? '#4a1418' : '#123a1c'; ctx.fillRect(x, top, w, hpH); // the lost part stays visible, dark
       ctx.fillStyle = u.team ? '#ff3e50' : '#3ee070'; ctx.fillRect(x, top, fw, hpH);
       ctx.fillStyle = u.team ? '#ff9aa4' : '#a8ffbc'; ctx.fillRect(x, top, fw, 1);
@@ -560,10 +728,10 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     }
     // status and buff icons in rows of up to six above the bar, then the boss crown above them
     for (let r = 0; r < rows; r++) {
-      const row = icons.slice(r * per, r * per + per), sx = Math.round(u.x - (row.length * 10 - 1) / 2), iy = top - 11 - r * 10;
+      const row = icons.slice(r * per, r * per + per), sx = Math.round(u.x - (row.length * 10 - 1) / 2), iy = top - 12 - crest - r * 10;
       row.forEach(([k, pol], i) => { ctx.drawImage(G.statusIcon(k, pol), sx + i * 10, iy); B.iconHits.push({ x: sx + i * 10, y: iy, k, pol, u }); });
     }
-    if (boss) ctx.drawImage(G.icons.crown, (u.x - 5) | 0, top - 12 - rows * 10, 10, 10);
+    if (boss) ctx.drawImage(G.icons.crown, (u.x - 5) | 0, top - 13 - crest - rows * 10, 10, 10);
   }
   ctx.textAlign = 'center';
   for (const t of B.texts) { ctx.globalAlpha = Math.min(1, t.t * 3); G.txt(ctx, t.s, t.x, t.y, t.c, 7 * t.sz, 'center'); ctx.globalAlpha = 1; }
@@ -648,7 +816,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       u._smT = B.time + (u.moving ? 0.12 : 0.2); const sc = Math.max(1, f.c.width / 60);
       for (const [sx, sy] of f.stacks) { const [hx, hy] = M ? G.Motion.xf(u, sx, sy, time, B) : [sx, sy]; if (B.parts.length > 1300) break;
         B.parts.push({ k: 'p', x: x + vf * hx + (Math.random() - 0.5), y: u.y, z: u.y - (y + hy), vx: 0, vy: 0, vz: 11 + Math.random() * 6, life: 1.4 + Math.random() * 0.5, c: Math.random() < 0.5 ? '#9a9aa2' : '#b4b4bc', s: 1.6 * sc, g: 0, fade: 1, grow: 3.2, max: 5.5 * sc, wind: 16 }); } }
-    const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || !!a.s.back !== back) continue;
+    const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || (!!a.s.back && !(r.lash && r.lash.t > 0.09)) !== back) continue; // a lashing whip comes round in front of the body
       const [hx, hy] = M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
       G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35)); } };
     if (RL) rope(true);
@@ -665,7 +833,11 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     else if (mat === 'spirit' && lvl >= 2) c.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(time * (lvl >= 3 ? 17 : 9) + u.anim));
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
     const body = lvl ? G.woundOf(f.c, mat, lvl, mat === 'flesh' ? G.bloodOf(u.def) : null) : f.c;
+    if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'back'); // its catch, in (behind) the jaws
+    if ((u.lift || u.club) && G.Props) G.Props.drawHeld(c, u, f, time, 0); // a torn-up tree held up behind the body (js/props.js)
     c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay));
+    if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
+    if (u.throwA) G.heldRock(c, u, f); // a rock in the fist / jaws while winding up
     if (M && M.mir > 0.02) { const ga = c.globalAlpha; c.save(); c.scale(-1, 1); c.globalAlpha = ga * M.mir; c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); } // mid-turn: the far side shows too
     const h = f.ay;
     const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; c.drawImage(G.tintOf(f.c, col), -Math.round(f.ax), -Math.round(f.ay)); c.globalAlpha = 1; };
@@ -674,14 +846,15 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (st.frozen > 0) tint('#9ae4ff', 0.6); else if (st.frost) tint('#bfefff', 0.25);
     if (st.poison) tint('#6aff4a', 0.2 + 0.05 * st.poison.n);
     if (st.acid) tint('#d8ff3a', 0.25);
-    if (st.shock > 0 && (time * 30 | 0) % 2) tint('#ffffff', 0.5);
+    if (st.jolt > 0 && (time * 30 | 0) % 2) tint('#ffffff', 0.5); // the jolt flickers; the longer SHOCKED shows as its icon
     if (u.charm) tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1);
     if (u.flash > 0) { c.globalAlpha = Math.min(1, u.flash * 8); c.drawImage(G.whiteOf(f.c), -Math.round(f.ax), -Math.round(f.ay)); }
+    if ((u.lift || u.club) && G.Props) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; G.Props.drawHeld(c, u, f, time, 1); } // a rock coming up, a tree club in hand (js/props.js)
     c.restore();
     if (sinkPx) c.restore();
     if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, true); // the near half of the sweep, in front of the body
     if (RL) rope(false);
     if (u.burn > 0) for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#ff6a1a' : '#ffd040'; c.fillRect(x - u.rad + ((k * 7 + time * 50) % (u.rad * 2)), y - h * 0.4 - ((time * 30 + k * 5) % (h * 0.6)), 2, 3); }
-    const bf = u.buffs.find((b) => b.k === 'armor' && !b.aura); if (bf) { const mc = G.massCenter(f); G.forceField(c, x + vf * mc.cx, y + mc.cy, Math.max(u.rad + 4, mc.r + 3), time, u.id || 0); } // shielded: a see-through blue bubble, centred on the body itself
+    const bf = u.buffs.find((b) => b.k === 'armor' && !b.aura); if (bf) { const mc = G.bodyCenter(u.spr, f); G.forceField(c, x + vf * mc.cx, y + mc.cy, Math.max(u.rad + 4, mc.r + 3), time, u.id || 0); } // shielded: a see-through blue bubble, centred on the body itself
   }
 };

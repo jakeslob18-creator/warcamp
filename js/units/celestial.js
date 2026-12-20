@@ -1,5 +1,5 @@
 // ===== WARCAMP — celestial & aberration family: Angels (Deva, Planetar, Solar), the Phoenix,
-// and the Aberrations (Gibbering Mouther, Intellect Devourer, Spectator → Gauth → Beholder, Mind Flayer).
+// and the Aberrations (Gibbering Mouther, Brain Crawler, Watcher → Gazer → Evil Eye, Psionic Horror, Brood Wyrm).
 // Unit data, sprite generators and ability / passive code. See CONTRACT.md.
 (() => {
   const A = G.Art, K = G.SCALE, sh = A.shade;
@@ -262,7 +262,7 @@
   // rows of coverts and a bright leading edge. Geometry from WING (mode 0 half-folded, 1 up-stroke, 2 down-stroke).
   function solWing(P, sx, sy, mode, size, far, o = {}) {
     const w = WING[mode] || WING[0], tl = o.tilt || 0, lerp = (a, b, t) => a + (b - a) * t, k = far ? -0.22 : 0, C = (hx) => (k ? sh(hx, k) : hx);
-    const base = C('#e6e0d4'), mid = C('#d4cdc0'), tipC = C('#a59c8e'), line = C('#6e6559'), lite = C('#fffdf7'), cov = C('#f4f0e8'), covD = C('#c2baac');
+    const base = C(o.base || '#e6e0d4'), mid = C(o.mid || '#d4cdc0'), tipC = C(o.tipC || '#a59c8e'), line = C('#6e6559'), lite = C('#fffdf7'), cov = C('#f4f0e8'), covD = C('#c2baac');
     const A1 = w.a + tl, F1 = w.f + tl, E = [sx + Math.cos(A1) * w.al * size, sy + Math.sin(A1) * w.al * size];
     const Wr = [E[0] + Math.cos(F1) * w.fl * size, E[1] + Math.sin(F1) * w.fl * size];
     const at = (t) => (t < 0.5 ? [lerp(sx, E[0], t * 2), lerp(sy, E[1], t * 2)] : [lerp(E[0], Wr[0], t * 2 - 1), lerp(E[1], Wr[1], t * 2 - 1)]);
@@ -283,7 +283,7 @@
       P.e(x, y, size * (0.075 - row * 0.012), size * (0.06 - row * 0.01), row ? sh(cov, 0.03) : sh(cov, -0.03)); P.l(x - size * 0.05, y + size * 0.045, x + size * 0.05, y + size * 0.045, 0.8, covD); }
     P.l(sx, sy, E[0], E[1], size * 0.12, cov); P.l(E[0], E[1], Wr[0], Wr[1], size * 0.1, cov); // the arm of the wing
     P.l(sx, sy - size * 0.045, E[0], E[1] - size * 0.045, 0.9, lite); P.l(E[0], E[1] - size * 0.04, Wr[0], Wr[1] - size * 0.04, 0.85, lite);
-    P.e(E[0], E[1], size * 0.045, size * 0.045, far ? '#a87c22' : '#e8b440'); // a gilded wrist
+    if (o.wrist !== false) P.e(E[0], E[1], size * 0.045, size * 0.045, far ? '#a87c22' : '#e8b440'); // a gilded wrist
     return tips.slice(0, 4);
   }
   function solar(pose) {
@@ -425,6 +425,156 @@
   }
 
   // =====================================================================
+  //  LIGHTWARDEN — a slender rare angel healer, hand-shaded like the Solar (solCompose): long pale-gold hair, a flowing
+  //  white robe with a stole, ONE pair of feathered wings, a halo, and a lantern staff whose light heals.
+  //  T1 Lightwarden: plain robe, pale blue stole, wooden staff, small brass lantern, a modest halo.
+  //  T2 Dawnwarden: gold-trimmed robe and stole, silver staff, an ornate lantern, a circlet, broader wings, brighter halo.
+  //  T3 Seraph of Mercy: white-and-gold robes with a gilded collar, a gold staff with a star-lantern, great gold-tipped
+  //  wings and a blazing halo. Frames carry .tip (the lantern, canvas px from the anchor) for the healing beam.
+  // =====================================================================
+  const LWR = {
+    skin: ['#5a3428', '#9a6650', '#d6a284', '#f2c8a6', '#ffe4cc'],
+    hair: ['#4a3a1c', '#86703c', '#c8b06a', '#ead89c', '#fff6d6'],
+    robe: ['#5a5868', '#9a98b0', '#d8d6e6', '#f2f0fa', '#ffffff'],
+    stole: { 1: ['#22344c', '#3e6488', '#6a9ac4', '#9cc4e6', '#d4ecfa'], 2: ['#14223e', '#26467a', '#4472b4', '#76a2dc', '#b4d0f4'], 3: ['#2a1a06', '#6a4410', '#b8862a', '#e8bc52', '#fff0a8'] },
+    wood: ['#24160a', '#4a2e16', '#74502a', '#a07a46', '#c8a26a'],
+    brass: ['#2e1e08', '#5e4214', '#97702a', '#c8a048', '#f0d88a'],
+  };
+  function lightwarden(pose, tier) {
+    const T = Math.max(1, Math.min(3, tier || 1)), t2 = T >= 2, t3 = T >= 3, S = SOL;
+    const W0 = 66, CH = 58, u = 18 / 16, b = 0.86;
+    const fly = !!pose.wing, mode = fly ? pose.wing : 0, cast = !!pose.shoot, heal = pose.atkVar === 'heal' ? (pose.atk || 1) : 0, atk = heal || cast ? 0 : pose.atk || 0;
+    const [c] = cv(W0, CH), layers = [];
+    const cx = W0 * 0.56, fy = CH - 3, ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2);
+    const bob = fly ? (mode === 1 ? -0.8 * u : 0.5 * u) : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.4 * u;
+    const legL = 5.4 * u, hipY = fy - legL - bob + (fly ? 1.0 * u : 0);
+    const tH = 5.3 * u, tW = 4.3 * u * b, tTop = hipY - tH;
+    const hr = 2.5 * u, hx = cx + 0.55 * u, hy = tTop - hr * 0.72, shY = tTop + 1.0 * u;
+    const layer = (ramp, o = {}) => { const [lc, lg, lP] = cv(W0, CH), Ly = Object.assign({ ramp, c: lc, g: lg, P: lP }, o);
+      Ly.D = () => { if (!Ly.dc) { const [dc, dg, dP] = cv(W0, CH); Ly.dc = dc; Ly.dg = dg; Ly.dP = dP; } return Ly.dP; }; layers.push(Ly); return Ly; };
+    const flut = fly ? (mode === 1 ? 1 : -0.6) : sw * 0.4, trim = t2 ? '#e8b440' : null;
+    const metal = t3 ? S.gold : t2 ? S.steel : LWR.wood, stole = LWR.stole[T];
+    // ---- one pair of feathered wings behind the body: raised in a V on the ground, beating in flight ----
+    const size = (12 + (t2 ? 1.6 : 0) + (t3 ? 1.6 : 0)) * u, wsx = cx - tW * 0.25, wsy = shY - 0.2 * u, wingTips = [];
+    const wo = { tipC: t3 ? '#d8a43c' : t2 ? '#b8ae9c' : '#a59c8e', wrist: t2 };
+    const WF = layer(null, { line: '#3a342e' }), WN = layer(null, { line: '#3a342e' });
+    if (heal === 2) { // wings flung wide and high as the light pours down
+      solWing(WF.P, wsx + 2.2 * u, wsy - 1.6 * u, 1, size * 0.86, true, Object.assign({ tilt: 0.55 }, wo));
+      wingTips.push(...solWing(WN.P, wsx - 0.4 * u, wsy - 0.4 * u, 1, size, false, Object.assign({ tilt: -0.15 }, wo)));
+    } else if (!fly) { // on the ground the pair stands raised behind the shoulders, spread in a V
+      solWing(WF.P, wsx + 2.4 * u, wsy - 1.8 * u, 1, size * 0.76, true, Object.assign({ tilt: 0.74 }, wo)); // far wing, fanning up beyond the head
+      wingTips.push(...solWing(WN.P, wsx - 0.4 * u, wsy - 0.2 * u, 1, size * 0.86, false, Object.assign({ tilt: heal ? -0.1 : 0.06 + sw * 0.04 }, wo))); // near wing, swept back
+    } else {
+      solWing(WF.P, wsx + 1.8 * u, wsy - 1.6 * u, mode, size * 0.9, true, Object.assign({ tilt: mode === 1 ? -0.6 : -0.4 }, wo));
+      wingTips.push(...solWing(WN.P, wsx - 0.6 * u, wsy + 0.4 * u, mode, size, false, Object.assign({ tilt: 0 }, wo)));
+    }
+    // ---- long pale-gold hair down the back (streaming in flight) ----
+    const hb = layer(LWR.hair, { bias: -0.2, noise: 0.45 }), hs = fly ? 1.5 : 0.7 + sw * 0.2;
+    hb.P.p([[hx + hr * 0.1, hy - hr * 0.95], [hx - hr * 1.0, hy - hr * 0.6], [hx - hr * 1.45 - hs * u, hy + hr * 0.9], [hx - hr * 1.35 - hs * 1.7 * u, hy + hr * 2.4],
+      [hx - hr * 0.8 - hs * 1.3 * u, hy + hr * 2.9], [hx - hr * 0.4, hy + hr * 1.8], [hx - hr * 0.05, hy + hr * 0.5]], '#fff');
+    const hbd = hb.D(); for (let k = 0; k < 4; k++) { const t = k / 3; hbd.l(hx - hr * (0.45 + t * 0.35), hy - hr * (0.45 - t * 0.2), hx - hr * (1.0 + t * 0.35) - hs * (1 + t * 0.7) * u, hy + hr * (1.7 + t * 0.9), 0.75, k % 2 ? '#8a7038' : '#fff2c0'); }
+    // ---- the far arm: hangs at the side; raised forward, palm up, as the light falls; trails back while casting ----
+    { const bsx = cx - tW * 0.36;
+      let ex, ey, hx2, hy2;
+      if (heal) { const k = heal === 2 ? 1 : 0.6; ex = bsx + 2.4 * u * k; ey = shY + 1.2 * u - 1.2 * u * k; hx2 = bsx + 4.6 * u * k + 0.6 * u; hy2 = shY + 0.4 * u - 2.6 * u * k; }
+      else { const back = cast ? 0.9 : fly ? 0.55 : -sw * 0.5; ex = bsx + Math.sin(back) * 2.6 * u; ey = shY + Math.cos(back) * 2.6 * u; hx2 = bsx + Math.sin(back) * 4.8 * u; hy2 = shY + Math.cos(back) * 4.8 * u; }
+      layer(LWR.robe, { bias: -0.9 }).P.l(bsx, shY, ex, ey, 1.75 * u * b, '#fff'); // the wide sleeve
+      const sl = layer(LWR.robe, { bias: -0.7 }); sl.P.l(ex, ey, hx2, hy2, 1.5 * u * b, '#fff'); if (trim) sl.D().l(hx2 - (hx2 - ex) * 0.2, hy2 - (hy2 - ey) * 0.2, hx2 - (hx2 - ex) * 0.05, hy2 - (hy2 - ey) * 0.05, 1.3 * u, '#a87c22');
+      layer(LWR.skin, { bias: -0.5 }).P.e(hx2 + 0.2 * u, hy2 + (heal ? -0.2 : 0.4) * u, 0.95 * u, 1.0 * u, '#fff'); }
+    // ---- feet below the hem: bare, with gold sandal straps (pointed and trailing in flight) ----
+    const foot = (ox, lean, near) => {
+      const fx2 = cx + ox + lean, fyy = fy - bob * 0.2 - (fly ? 0.8 * u : 0), L = layer(LWR.skin, { bias: near ? 0 : -0.7 });
+      L.P.l(cx + ox + lean * 0.5, hipY + legL * 0.55, fx2, fyy - 0.6 * u, 1.3 * u * b, '#fff');
+      if (fly) L.P.p([[fx2 - 0.8 * u, fyy - 1.2 * u], [fx2 + 1.4 * u, fyy + 0.5 * u], [fx2 - 0.6 * u, fyy + 0.4 * u]], '#fff');
+      else L.P.p([[fx2 - 0.9 * u, fy - 1.3 * u], [fx2 + 0.9 * u, fy - 1.4 * u], [fx2 + 1.9 * u, fy - 0.3 * u], [fx2 + 1.7 * u, fy], [fx2 - 0.9 * u, fy]], '#fff');
+      L.D().l(fx2 - 0.6 * u, fyy - 1.1 * u, fx2 + 0.8 * u, fyy - 0.5 * u, 0.7, near ? '#e0b048' : '#8a6420');
+    };
+    if (fly) { foot(-0.6 * u, -1.8 * u, false); foot(0.4 * u, -1.0 * u, true); }
+    else { foot(-sw * 1.3 * u - 0.4 * u, -sw * 1.0 * u, false); foot(sw * 1.3 * u + 0.4 * u, sw * 1.0 * u, true); }
+    // ---- the long robe: to the ankles, swept back and rippling in flight ----
+    const rb = layer(LWR.robe, { noise: 0.3 }), hem = fly ? fy - 2.8 * u : fy - 1.7 * u;
+    const robe = fly
+      ? [[cx - tW * 0.45, hipY - 0.6 * u], [cx + tW * 0.46, hipY - 0.6 * u], [cx + tW * 0.62, hipY + 2.6 * u], [cx + tW * 0.3, hem], [cx - tW * 0.3, hem + 0.6 * u + flut * 0.6 * u], [cx - tW * 1.05, hem - 0.3 * u - flut * 0.5 * u], [cx - tW * 1.4 - flut * 0.6 * u, hem - 1.5 * u], [cx - tW * 0.72, hipY + 1.4 * u]]
+      : [[cx - tW * 0.45, hipY - 0.6 * u], [cx + tW * 0.46, hipY - 0.6 * u], [cx + tW * 0.68, hipY + 2.6 * u], [cx + tW * 0.92 + sw * 0.6 * u, hem], [cx + tW * 0.3, hem + 0.5 * u], [cx - tW * 0.3, hem + 0.3 * u], [cx - tW * 0.95 - sw * 0.6 * u, hem - 0.2 * u], [cx - tW * 0.76, hipY + 2.4 * u]];
+    rb.P.p(robe, '#fff');
+    const rd = rb.D();
+    for (let k = 0; k < 4; k++) { const t = (k + 0.5) / 4, x0 = cx - tW * 0.42 + t * tW * 0.9, x1 = x0 + (fly ? -tW * 0.3 - k * 0.8 * u : (k - 1.5) * 0.9 * u + sw * 0.4 * u);
+      rd.l(x0, hipY + 0.6 * u, x1, hem - 0.6 * u, 0.8, k % 2 ? '#9896aa' : '#aeacbc'); rd.l(x0 + 1, hipY + 1.2 * u, x1 + 1, hem - 1.2 * u, 0.75, '#f6f4fc'); }
+    if (trim) { rd.l(robe[3][0], robe[3][1] - 0.5, robe[4][0], robe[4][1] - 0.5, 1.0 * u, t3 ? '#f0c450' : '#d8a43a'); rd.l(robe[4][0], robe[4][1] - 0.5, robe[5][0], robe[5][1] - 0.5, 1.0 * u, t3 ? '#f0c450' : '#d8a43a'); rd.l(robe[5][0], robe[5][1] - 0.5, robe[6][0], robe[6][1] - 0.5, 1.0 * u, t3 ? '#c89430' : '#a87c22'); }
+    else rd.l(robe[3][0], robe[3][1] - 0.4, robe[5][0], robe[5][1] - 0.4, 0.85, '#b4b2c2');
+    // ---- the bodice: slender, high-collared ----
+    const to = layer(LWR.robe, { noise: 0.25 });
+    to.P.p([[cx - tW * 0.4, tTop], [cx + tW * 0.4, tTop], [cx + tW * 0.6, tTop + 0.9 * u], [cx + tW * 0.56, tTop + tH * 0.45], [cx + tW * 0.42, hipY - 0.4 * u], [cx - tW * 0.4, hipY - 0.4 * u], [cx - tW * 0.5, tTop + tH * 0.45], [cx - tW * 0.56, tTop + 0.9 * u]], '#fff');
+    const tdl = to.D(); tdl.l(cx - tW * 0.1, tTop + tH * 0.3, cx - tW * 0.05, hipY - 1.4 * u, 0.75, '#a6a4b6');
+    // ---- the stole: over the near shoulder and down the front, its end hanging past the belt ----
+    const st = layer(stole, { noise: 0.2 });
+    st.P.p([[cx + tW * 0.05, tTop - 0.2 * u], [cx + tW * 0.55, tTop + 0.4 * u], [cx + tW * 0.5, hipY + 2.6 * u + flut * 0.3 * u], [cx + tW * 0.12, hipY + 2.9 * u + flut * 0.4 * u], [cx + tW * 0.08, tTop + tH * 0.4]], '#fff');
+    const sd = st.D();
+    if (trim) { sd.l(cx + tW * 0.08, tTop + tH * 0.35, cx + tW * 0.12, hipY + 2.7 * u, 0.8, t3 ? '#fff6d0' : '#e8b440'); sd.l(cx + tW * 0.5, tTop + tH * 0.3, cx + tW * 0.48, hipY + 2.4 * u, 0.8, t3 ? '#fff6d0' : '#e8b440'); }
+    sd.l(cx + tW * 0.12, hipY + 2.6 * u, cx + tW * 0.5, hipY + 2.3 * u, 0.9, t3 ? '#7a4a10' : '#1c2a3e'); // its fringed end
+    if (t2) { const my = tTop + tH * 0.55; sd.e(cx + tW * 0.3, my, 0.8 * u, 0.8 * u, t3 ? '#ffffff' : '#e8b440'); sd.px(cx + tW * 0.27, my - 0.4 * u, '#ffffff'); } // a sun badge
+    // ---- the cord belt (rope → gold) ----
+    const bl = layer(t2 ? S.gold : LWR.wood, { bias: t2 ? 0.2 : 0.4 });
+    bl.P.p([[cx - tW * 0.46, hipY - 1.3 * u], [cx + tW * 0.46, hipY - 1.2 * u], [cx + tW * 0.46, hipY - 0.5 * u], [cx - tW * 0.46, hipY - 0.6 * u]], '#fff');
+    bl.P.l(cx - tW * 0.3, hipY - 0.7 * u, cx - tW * 0.5 - flut * 0.5 * u, hipY + 2.2 * u, 0.7 * u, '#fff'); // a tasselled end
+    // ---- T3: a gilded collar over the shoulders ----
+    if (t3) { const gc = layer(S.gold, { bias: 0.3 }); gc.P.p([[cx - tW * 0.42, tTop - 0.3 * u], [cx + tW * 0.5, tTop - 0.3 * u], [cx + tW * 0.58, tTop + 1.1 * u], [cx + tW * 0.1, tTop + 1.9 * u], [cx - tW * 0.5, tTop + 1.1 * u]], '#fff');
+      const gd = gc.D(); gd.e(cx + tW * 0.1, tTop + 1.2 * u, 0.55 * u, 0.55 * u, '#7ad8ff'); gd.px(cx + tW * 0.06, tTop + 0.95 * u, '#ffffff'); }
+    // ---- neck and head: a gentle profile facing right ----
+    const nk = layer(LWR.skin, { edge: false }); nk.P.r(hx - hr * 0.6, hy + hr * 0.4, hr * 0.95, tTop - hy - hr * 0.2, '#fff');
+    const he = layer(LWR.skin, { under: -1, bias: 0.6 });
+    he.P.e(hx, hy, hr * 0.95, hr * 1.02, '#fff');
+    he.P.p([[hx + hr * 0.5, hy - hr * 0.55], [hx + hr * 1.02, hy - hr * 0.1], [hx + hr * 0.96, hy + hr * 0.25], [hx + hr * 0.82, hy + hr * 0.5], [hx + hr * 0.5, hy + hr * 0.88], [hx, hy + hr * 1.0]], '#fff'); // brow, small nose, soft chin
+    const fd = he.D();
+    fd.l(hx + hr * 0.3, hy - hr * 0.32, hx + hr * 0.82, hy - hr * 0.34, 0.75, '#9a6a48'); // a fine brow
+    fd.r(hx + hr * 0.46, hy - hr * 0.16, hr * 0.34, 0.75, heal || cast ? '#fff2b0' : '#3a2418'); // the eye (shining while the light flows)
+    fd.l(hx + hr * 0.92, hy - hr * 0.02, hx + hr * 0.8, hy + hr * 0.24, 0.7, '#b07a5a');
+    fd.l(hx + hr * 0.52, hy + hr * 0.58, hx + hr * 0.78, hy + hr * 0.55, 0.7, '#b0605a'); // mouth
+    const ht = layer(LWR.hair, { noise: 0.45 });
+    ht.P.p([[hx - hr * 0.95, hy + hr * 0.7], [hx - hr * 1.0, hy - hr * 0.35], [hx - hr * 0.5, hy - hr * 0.98], [hx + hr * 0.3, hy - hr * 1.12], [hx + hr * 0.88, hy - hr * 0.7], [hx + hr * 0.72, hy - hr * 0.4], [hx + hr * 0.2, hy - hr * 0.5], [hx + hr * 0.0, hy + hr * 0.1], [hx - hr * 0.3, hy + hr * 0.9]], '#fff');
+    const hd2 = ht.D(); hd2.l(hx - hr * 0.55, hy - hr * 0.7, hx - hr * 0.8, hy + hr * 0.4, 0.75, '#8a7038'); hd2.l(hx - hr * 0.05, hy - hr * 0.95, hx - hr * 0.35, hy - hr * 0.1, 0.75, '#fff6d6'); hd2.l(hx + hr * 0.4, hy - hr * 0.95, hx + hr * 0.12, hy - hr * 0.45, 0.75, '#a88a4a');
+    if (t3) { const dm = layer(S.gold, { bias: 0.4 }); dm.P.p([[hx - hr * 0.55, hy - hr * 0.88], [hx + hr * 0.75, hy - hr * 0.62], [hx + hr * 0.62, hy - hr * 0.4], [hx - hr * 0.6, hy - hr * 0.62]], '#fff'); dm.P.p([[hx + hr * 0.05, hy - hr * 0.8], [hx + hr * 0.25, hy - hr * 1.35], [hx + hr * 0.42, hy - hr * 0.74]], '#fff'); dm.D().px(hx + hr * 0.22, hy - hr * 0.85, '#7ad8ff'); }
+    else if (t2) { const ci = layer(S.steel, { bias: 0.5 }); ci.P.p([[hx - hr * 0.6, hy - hr * 0.82], [hx + hr * 0.72, hy - hr * 0.6], [hx + hr * 0.66, hy - hr * 0.44], [hx - hr * 0.62, hy - hr * 0.64]], '#fff'); ci.D().px(hx + hr * 0.3, hy - hr * 0.72, '#ffe680'); }
+    // ---- the near arm and the lantern staff ----
+    // a = the staff's angle (up the shaft toward the lantern); hand = where the near hand grips it
+    let a, hX, hY;
+    const fsx = cx + tW * 0.3;
+    if (heal) { a = -Math.PI / 2 + (heal === 2 ? 0.32 : 0.42); hX = hx + (heal === 2 ? 3.4 : 3.6) * u; hY = heal === 2 ? hy - 0.2 * u : tTop + 0.9 * u; } // raised high and forward, the lantern held up ahead of the face
+    else if (cast) { a = -0.32; hX = cx + tW * 0.6 + 3.8 * u; hY = shY - 0.2 * u; } // thrust forward, the lantern blazing ahead
+    else if (atk === 1) { a = -2.2; hX = cx + tW * 0.1; hY = shY - 2.2 * u; } // cocked back over the shoulder
+    else if (atk === 2) { a = 0.25; hX = cx + tW * 0.6 + 3.4 * u; hY = shY + 1.6 * u; } // swung down and forward
+    else { a = -Math.PI / 2 + 0.18 + (fly ? 0.12 : sw * 0.05); hX = cx + tW * 0.6 + 1.4 * u; hY = shY + 3.6 * u + (fly ? -0.4 * u : 0); } // carried upright at the side
+    const sl2 = Math.hypot(hX - fsx, hY - shY), ex2 = (fsx + hX) / 2 - (hY - shY) / (sl2 || 1) * 0.8 * u * (heal ? -0.4 : 1), ey2 = (shY + hY) / 2 + (hX - fsx) / (sl2 || 1) * 0.8 * u;
+    const dx = Math.cos(a), dy = Math.sin(a), up = 10.5 * u, down = 4.2 * u, at = (l, q = 0) => [hX + dx * l - dy * q, hY + dy * l + dx * q];
+    const sf = layer(metal, { rim: true, bias: t2 ? 0.2 : 0 });
+    sf.P.l(...at(-down), ...at(up - 1.6 * u), 0.95 * u, '#fff'); // the shaft
+    const sfd = sf.D(); if (t2) for (let k = 0; k < 3; k++) { const q = at(-down + (k + 0.6) * 3.2 * u); sfd.l(q[0] - dy * 0.5 * u, q[1] + dx * 0.5 * u, q[0] + dy * 0.5 * u, q[1] - dx * 0.5 * u, 0.8, t3 ? '#fff2a6' : '#e8b440'); } // bands
+    else sfd.l(...at(-down + 1 * u), ...at(up - 3 * u), 0.6, '#3a2410'); // grain
+    // the lantern: a cap and hook, a cage round a glowing glass, a finial
+    const [lx, ly] = at(up + 0.6 * u), lw = (t3 ? 1.9 : t2 ? 1.7 : 1.5) * u, lh = (t3 ? 2.5 : t2 ? 2.3 : 2.0) * u;
+    const ln = layer(t2 ? metal : LWR.brass, { bias: 0.3 });
+    ln.P.p([[lx - lw, ly - lh * 0.55], [lx + lw, ly - lh * 0.55], [lx + lw * 0.7, ly + lh * 0.6], [lx - lw * 0.7, ly + lh * 0.6]], '#fff'); // the body (the cage, filled; the glass is painted over it)
+    ln.P.p([[lx - lw * 1.15, ly - lh * 0.55], [lx, ly - lh * 1.15], [lx + lw * 1.15, ly - lh * 0.55]], '#fff'); // the cap
+    ln.P.r(lx - lw * 0.8, ly + lh * 0.55, lw * 1.6, 0.6 * u, '#fff'); // the base
+    if (t3) { ln.P.p([[lx - 0.5 * u, ly - lh * 1.1], [lx, ly - lh * 1.1 - 1.6 * u], [lx + 0.5 * u, ly - lh * 1.1]], '#fff'); ln.P.l(lx - 1.1 * u, ly - lh * 1.1 - 0.7 * u, lx + 1.1 * u, ly - lh * 1.1 - 0.7 * u, 0.5 * u, '#fff'); } // a star finial
+    const lnd = ln.D(), lit = heal || cast;
+    lnd.p([[lx - lw * 0.72, ly - lh * 0.4], [lx + lw * 0.72, ly - lh * 0.4], [lx + lw * 0.5, ly + lh * 0.45], [lx - lw * 0.5, ly + lh * 0.45]], lit ? '#fff8d8' : '#ffe28a'); // the glass, alight
+    lnd.p([[lx - lw * 0.32, ly - lh * 0.28], [lx + lw * 0.32, ly - lh * 0.28], [lx + lw * 0.22, ly + lh * 0.3], [lx - lw * 0.22, ly + lh * 0.3]], '#ffffff'); // the flame's heart
+    lnd.l(lx, ly - lh * 0.42, lx, ly + lh * 0.46, 0.6, t3 ? '#a87c22' : t2 ? '#5a6474' : '#5e4214'); // the cage's bars
+    // the sleeve, the forearm and the hand round the staff
+    layer(LWR.robe, { bias: -0.15 }).P.l(fsx, shY, ex2, ey2, 1.8 * u * b, '#fff');
+    const fa = layer(LWR.robe); fa.P.l(ex2, ey2, hX, hY, 1.5 * u * b, '#fff'); if (trim) fa.D().l(hX - (hX - ex2) * 0.28, hY - (hY - ey2) * 0.28, hX - (hX - ex2) * 0.1, hY - (hY - ey2) * 0.1, 1.3 * u, t3 ? '#f0c450' : '#d8a43a');
+    layer(LWR.skin).P.e(hX, hY, 0.95 * u, 0.95 * u, '#fff');
+    solCompose(c, layers);
+    // ---- light: halo, the lantern, radiant primaries ----
+    halo(c, hx - 0.45 * u, hy - hr * 1.95 - (t3 ? 0.3 * u : 0), hr * (t3 ? 1.1 : t2 ? 1.0 : 0.92), t3 ? '#fff6c0' : '#ffe890', t3);
+    glow(c, lx, ly, (lit ? 5 : 2.6) * u * (t3 ? 1.15 : 1), '#fff2a0', lit ? 0.55 : 0.3); if (lit) glow(c, lx, ly, 2.0 * u, '#ffffff', 0.75);
+    if (t3) for (const [x, y] of wingTips) glow(c, x, y, 2 * u, '#ffe8a0', 0.22);
+    if (heal === 2) glow(c, cx, tTop + tH * 0.4, 9 * u, '#fff6c0', 0.12);
+    return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.3)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K }, tip: [(lx - cx) * K, (ly - fy) * K] };
+  }
+
+  // =====================================================================
   //  PHOENIX — a blazing bird. T1 ember plumage, T2 long flaming tail + crest, T3 white-blue core and streaming plumes.
   // =====================================================================
   function phoenix(pose, tier) {
@@ -475,13 +625,13 @@
   // =====================================================================
   //  ABERRATIONS
   // =====================================================================
-  // The beholder line: one card, three creatures
+  // The Evil Eye line: one card, three creatures (Watcher → Gazer → Evil Eye)
   function beholder(pose, tier) {
     const T = tier, ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), atk = pose.atk || 0;
     const R = [7.5, 10, 13.5][T - 1], W = R * 4.6 + 8, H = R * 3.9 + 8, [c, g, P] = cv(W, H);
     const cx = W * 0.5, fy = H - 2, cy = fy - R * 1.12 - 1 - Math.sin(ph * Math.PI / 2) * 1.1; // bobs gently (battle hover lifts it)
     const hide = T === 1 ? '#c8703a' : T === 2 ? '#7a5a8c' : '#8c4a5e', iris = T === 1 ? '#3aa0ff' : T === 2 ? '#ffb43a' : '#ff3a3a';
-    // feeding tentacles (gauth)
+    // feeding tentacles (gazer)
     if (T === 2) for (let i = 0; i < 4; i++) { const x0 = cx - R * 0.5 + i * R * 0.33; for (let s2 = 0; s2 < 6; s2++) P.e(x0 + Math.sin(s2 * 0.8 + ph + i) * 1.2, cy + R * 0.7 + s2 * 1.6, 1.1 - s2 * 0.12, 1.1, sh(hide, -0.15)); }
     // eyestalks behind the body
     const stalks = [4, 6, 10][T - 1];
@@ -585,71 +735,185 @@
     return { c, ax: cx * K, ay: fy * K, h: (fy - hy + 4 * u) * K, face: { x: (hx + 1 * u) * K, y: (hy + 0.4 * u) * K, r: 3 * u * K } };
   }
 
-  // Intellect devourer: a brain scuttling on four clawed legs
+  // Brain Crawler (id intellect_devourer): an actual brain seen from the side (frontal lobe forward, cerebellum
+  // tucked under the back, a short stem), its folds traced as wet gyri, crawling on four little clawed legs
   function devourer(pose, tier) {
-    const T = tier, ph = pose.walk || 0, atk = pose.atk || 0, k = [1, 1.18, 1.35][T - 1];
-    const W = 30 * k, H = 22 * k, [c, g, P] = cv(W, H);
-    const cx = W * 0.5, fy = H - 2, by = fy - 7 * k - (atk === 2 ? 2 : 0);
-    const pink = T === 3 ? '#e07a9a' : '#e89aa4', leg = T >= 2 ? '#6a4a5a' : '#8a6a72';
-    for (let i = 0; i < 4; i++) { // legs with claws
-      const side = i < 2 ? -1 : 1, ox = side * (2 + (i % 2) * 2.5) * k, st = Math.sin(ph * Math.PI / 2 + i * 1.6) * 1.8 * k;
-      const kx = cx + ox + side * 2.5 * k, ky = by - 1.5 * k, fx = cx + ox + side * 3.5 * k + st, fy2 = fy;
-      P.l(cx + ox * 0.5, by + 2 * k, kx, ky, 1.3 * k, leg); P.l(kx, ky, fx, fy2, 1.1 * k, sh(leg, -0.15));
-      P.l(fx, fy2, fx + 1.6 * k, fy2 - 0.4, 0.7, '#e8dcc0'); if (T >= 2) P.l(kx, ky, kx + side * 1.2, ky - 1.5, 0.7, '#e8dcc0'); // spurs
-    }
-    ball(P, cx, by, 6.5 * k, 4.6 * k, pink, 0.3);
-    for (let i = 0; i < 6; i++) { const x = cx - 4.5 * k + i * 1.8 * k; P.l(x, by - 3.5 * k, x + Math.sin(i * 2.1) * 1.4, by + 2.8 * k, 0.6, sh(pink, -0.3)); } // gyri
-    P.l(cx - 1, by - 4.3 * k, cx, by + 3 * k, 0.8, sh(pink, -0.4));
-    if (T >= 2) for (let i = 0; i < 3; i++) P.p([[cx - 3 * k + i * 3 * k, by - 3.8 * k], [cx - 2.2 * k + i * 3 * k, by - 6.2 * k], [cx - 1.4 * k + i * 3 * k, by - 3.8 * k]], '#c85a7a'); // ridge spikes
-    A.finish(c, { seed: 520 + ph + T * 3 + atk, noise: 0.12, outline: '#2a0a14' });
-    if (T === 3) { glow(c, cx, by, 6 * k, '#ff7ad8', 0.22); for (let i = 0; i < 4; i++) px(c, cx - 3 * k + i * 2 * k, by - 1 + (i % 2), '#ffb0f0', 0.6, 0.6); }
-    return { c, ax: cx * K, ay: fy * K, h: (fy - by + 6 * k) * K, face: { x: (cx + 2 * k) * K, y: by * K, r: 4 * k * K } };
+    const T = tier, ph = pose.walk || 0, atk = pose.atk || 0, k = [1, 1.14, 1.28][T - 1];
+    const W = 34 * k, H = 25 * k, [c, g, P] = cv(W, H), R = A.rng(523 + T * 7);
+    const cx = W * 0.45, fy = H - 2, step = ph * Math.PI / 2;
+    const lift = atk === 2 ? 3.4 * k : atk === 1 ? -1.1 * k : Math.abs(Math.sin(step)) * 0.5 * k;
+    const bx = cx + (atk === 2 ? 2.6 * k : atk === 1 ? -0.8 * k : 0), by = fy - 7.4 * k - lift, lean = atk === 2 ? 0.2 : atk === 1 ? -0.1 : Math.sin(step) * 0.03;
+    const pink = T === 3 ? '#e58cab' : '#e9a3ab', pinkD = sh(pink, -0.3), pinkL = sh(pink, 0.24), groove = sh(pink, -0.58), legC = T >= 2 ? '#7a4a5c' : '#9a6672', claw = '#f0e6d0';
+    // legs: [hip x offset, forward?, gait phase]; far ones darker and drawn behind the brain
+    const LEGS = [[-3.4, -1, 0], [2.6, 1, Math.PI], [-2.4, -1, Math.PI], [3.6, 1, 0]];
+    const leg = ([ox, dir, lp], near) => {
+      const col = near ? legC : sh(legC, -0.28), hx = bx + ox * k, hy = by + 2.6 * k;
+      let st = Math.sin(step + lp) * 1.9 * k, up = Math.max(0, Math.cos(step + lp)) * 1.1 * k;
+      if (atk === 2) { st = dir > 0 ? 3.2 * k : -2.2 * k; up = dir > 0 ? 2.6 * k : 0; } else if (atk === 1) { st = dir * 0.6 * k; up = 0; }
+      const fx = hx + dir * 2.4 * k + st, fyy = fy - up, kx = hx + dir * 1.2 * k + st * 0.45, ky = Math.min(hy + 1.6 * k, fyy - 1.4 * k) - (atk === 1 ? 0.6 * k : 0);
+      P.l(hx, hy, kx, ky - 0.6 * k, 1.25 * k, sh(col, -0.15)); P.l(kx, ky - 0.6 * k, fx, fyy, 1.0 * k, col);
+      if (T >= 2) P.l(kx, ky - 0.6 * k, kx - dir * 0.9 * k, ky - 1.8 * k, 0.55, claw); // bony knee spur
+      P.l(fx, fyy, fx + dir * 1.3 * k, fyy + 0.15, 0.6, claw); P.l(fx, fyy, fx + dir * 1.1 * k, fyy - 0.7 * k, 0.6, claw); // two hooked claws
+    };
+    leg(LEGS[2], false); leg(LEGS[3], false);
+    g.save(); g.translate(bx, by); g.rotate(lean);
+    const lobes = [[0, -0.3, 7.3, 4.4], [3.7, -0.2, 3.9, 3.9], [-4.3, 0.1, 3.4, 3.6], [1.2, 2.1, 4.4, 2.0]];
+    P.l(-1.6 * k, 3.0 * k, -2.5 * k, 5.2 * k, 1.5 * k, sh(pink, -0.22)); // the stem
+    for (const [x, y, rx, ry] of lobes) P.e((x + 0.3) * k, (y + 0.7) * k, (rx + 0.3) * k, (ry + 0.3) * k, pinkD); // shadowed underside
+    for (const [x, y, rx, ry] of lobes) P.e(x * k, y * k, rx * k, ry * k, pink);
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (1.02 + i * 0.12), x = Math.cos(a) * 7.4, y = -0.3 + Math.sin(a) * 4.5; P.e((x + (i > 6 ? 0.8 : 0)) * k, y * k, 1.5 * k, 1.1 * k, pink); } // the folds bulge the outline
+    P.e(-3.9 * k, 3.0 * k, 2.6 * k, 1.5 * k, sh(pink, -0.14)); // cerebellum, tucked under the back
+    for (let i = 0; i < 3; i++) P.l(-6.1 * k, (2.4 + i * 0.6) * k, -1.6 * k, (2.5 + i * 0.6) * k, 0.45, groove); // its fine horizontal folds
+    // the folds: clipped to the cerebrum, dark grooves with a lit ridge beside each one
+    g.save(); g.beginPath(); for (const [x, y, rx, ry] of lobes) { g.moveTo(x * k + rx * k, y * k); g.ellipse(x * k, y * k, rx * k, ry * k, 0, 0, Math.PI * 2); } g.clip();
+    P.e(-0.8 * k, -3.2 * k, 5.0 * k, 1.3 * k, pinkL); P.e(3.6 * k, -2.7 * k, 2.2 * k, 1.0 * k, pinkL); // wet sheen along the top
+    const fold = (pts, w) => { for (let i = 0; i + 1 < pts.length; i++) P.l(pts[i][0] * k - 0.35, pts[i][1] * k - 0.45, pts[i + 1][0] * k - 0.35, pts[i + 1][1] * k - 0.45, w * 0.7, pinkL);
+      for (let i = 0; i + 1 < pts.length; i++) P.l(pts[i][0] * k, pts[i][1] * k, pts[i + 1][0] * k, pts[i + 1][1] * k, w, groove); };
+    // gyri: a packed crowd of little rounded folds (dark grooves showing where they don't meet), each lit on top.
+    // Seeded per tier so the pattern holds still between frames
+    const GY = []; for (let row = 0; row < 6; row++) for (let col = 0; col < 9; col++) {
+      const x = -10 + col * 2.5 + (row % 2) * 1.25 + (R() - 0.5) * 0.9, y = -4.6 + row * 1.75 + (R() - 0.5) * 0.6;
+      GY.push([x, y, 1.15 + R() * 0.5, 0.7 + R() * 0.25, (R() - 0.5) * 1.4]); }
+    const ell = (x, y, rx, ry, rot, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x * k, y * k, rx * k, ry * k, rot, 0, Math.PI * 2); g.fill(); };
+    g.fillStyle = groove; g.fillRect(-12 * k, -6 * k, 24 * k, 12 * k); // the grooves between them
+    for (const [x, y, rx, ry, rot] of GY) ell(x, y, rx, ry, rot, y > 1.6 ? sh(pink, -0.1) : pink);
+    for (const [x, y, rx, ry, rot] of GY) ell(x - 0.25, y - ry * 0.35, rx * 0.6, ry * 0.36, rot, y > 1.6 ? pink : pinkL); // each fold's lit crest
+    fold([[0.9, -4.8], [0.4, -2.6], [0.9, -1.0], [0.2, 0.6]], 0.9); // central sulcus
+    fold([[6.2, 1.4], [4.2, 0.6], [2.2, 1.0], [0, 0.8], [-2.4, 1.4]], 1.1); // lateral fissure: the temporal lobe below it
+    if (T >= 2) for (let s2 = 0; s2 < 4; s2++) { let x = -5 + s2 * 3.2, y = -1 + (s2 % 2); const pts = [[x, y]]; for (let j = 0; j < 3; j++) { x += 1.2; y += (R() - 0.5) * 1.6; pts.push([x, y]); }
+      for (let i = 0; i + 1 < pts.length; i++) P.l(pts[i][0] * k, pts[i][1] * k, pts[i + 1][0] * k, pts[i + 1][1] * k, 0.45, T === 3 ? '#b04ad0' : '#8a3a5a'); } // veins
+    g.restore(); g.restore();
+    leg(LEGS[0], true); leg(LEGS[1], true);
+    A.finish(c, { seed: 520 + T * 3, noise: 0.03, outline: '#2a0a16' });
+    if (T === 3) { glow(c, bx, by, 6.5 * k, '#ff7ad8', 0.2); for (let i = 0; i < 5; i++) px(c, bx - 4 * k + i * 2 * k, by - 1.5 * k + (i % 2) * 1.6 * k, '#ffc0f4', 0.6, 0.6); }
+    px(c, bx - 1 * k, by - 3.4 * k, '#fff4f6', 0.8, 0.6); px(c, bx + 3.6 * k, by - 2.8 * k, '#fff4f6', 0.6, 0.6); // wet glints
+    return { c, ax: cx * K, ay: fy * K, h: (fy - by + 5 * k) * K, face: { x: (bx + 4.2 * k) * K, y: by * K, r: 4.8 * k * K } };
   }
 
-  // Gibbering mouther: a heap of flesh studded with mouths and eyes
+  // Gibbering mouther: one heaving blob of flesh that oozes along, studded with toothy mouths that babble open and shut
+  // and a crowd of mismatched eyes rolling every which way
   function mouther(pose, tier) {
-    const T = tier, ph = pose.walk || 0, atk = pose.atk || 0, k = [1, 1.25, 1.5][T - 1];
-    const W = 32 * k, H = 28 * k, [c, g, P] = cv(W, H), R = A.rng(600 + T);
-    const cx = W * 0.5, fy = H - 2, wob = Math.sin(ph * Math.PI / 2) * 0.8;
-    const flesh = T === 3 ? '#a8606a' : '#b8806e';
-    // lumpy body
-    for (let i = 0; i < 6 + T * 2; i++) { const a = (i / (6 + T * 2)) * 6.283, r = (5 + R() * 2) * k; ball(P, cx + Math.cos(a) * 3.2 * k + wob, fy - 6 * k + Math.sin(a) * 2.4 * k - Math.max(0, -Math.sin(a)) * 1.5 * k, r * 0.65, r * 0.55, sh(flesh, (R() - 0.5) * 0.2), 0.25); }
-    ball(P, cx + wob, fy - 7 * k, 7 * k, 5.5 * k, flesh, 0.28);
-    const spots = [[-3.5, -9], [2.5, -10], [5, -6.5], [-5.5, -5], [0, -6], [-1.5, -11.5], [4, -11], [-4, -7.5], [1.5, -3.5]].map(([x, y]) => [cx + x * k + wob, fy + y * k]);
-    const eyeXY = [], mouthN = 1 + T, eyeN = 2 + T * 2;
-    spots.slice(0, mouthN).forEach(([x, y], i) => { const o = atk ? 1.5 : 0.85 + Math.abs(Math.sin(ph + i)) * 0.45;
-      P.e(x, y, 2.3 * k, 1.1 * k * o, '#2a0606'); P.e(x, y + 0.3 * k * o, 1.6 * k, 0.5 * k * o, '#8a2020');
-      for (let t = 0; t < 4; t++) { P.px(x - 1.6 * k + t * 1.05 * k, y - 0.8 * k * o, '#f4ecd8'); P.px(x - 1.1 * k + t * 1.05 * k, y + 0.8 * k * o, '#e8dcc0'); } });
-    spots.slice(mouthN, mouthN + eyeN).forEach(([x, y]) => { P.e(x, y, 1.45 * k, 1.25 * k, '#f4ecd8'); P.e(x + 0.35 * k, y, 0.7 * k, 0.7 * k, ['#5aa0ff', '#ffb43a', '#7ad05a'][(x | 0) % 3]); P.px(x + 0.4 * k, y, '#0a0606'); eyeXY.push([x, y]); });
-    if (T === 3) for (let i = 0; i < 3; i++) { let x = cx + (i - 1) * 6 * k, y = fy - 11 * k, a = -1.6 + (i - 1) * 0.6; for (let s2 = 0; s2 < 4; s2++) { a += Math.sin(ph + i + s2) * 0.3; const nx = x + Math.cos(a) * 1.6 * k, ny = y + Math.sin(a) * 1.6 * k; P.l(x, y, nx, ny, (1.3 - s2 * 0.25) * k, sh(flesh, -0.2)); x = nx; y = ny; } P.e(x, y, 0.9 * k, 0.8 * k, '#f4ecd8'); P.px(x + 0.3, y, '#0a0606'); }
-    A.finish(c, { seed: 640 + ph + T + atk, noise: 0.14, outline: '#2a0a10' });
-    for (const [x, y] of eyeXY) px(c, x - 0.2, y - 0.5, '#ffffff', 0.5, 0.5);
-    return { c, ax: cx * K, ay: fy * K, h: 14 * k * K, face: { x: cx * K, y: (fy - 8 * k) * K, r: 6 * k * K } };
+    const T = tier, ph = pose.walk || 0, atk = pose.atk || 0, k = [1.3, 1.5, 1.72][T - 1];
+    const W = 38 * k, H = 31 * k, [c, g, P] = cv(W, H), R = A.rng(611 + T * 5);
+    const cx = W * 0.5, fy = H - 2.5, step = ph * Math.PI / 2, ooze = Math.sin(step);
+    const lean = atk === 2 ? 2.2 * k : atk === 1 ? -1.2 * k : ooze * 0.6 * k, squash = atk === 2 ? 0.9 : atk === 1 ? 1.06 : 1 + Math.cos(step) * 0.035;
+    const flesh = T === 3 ? '#a85866' : '#b8786a', fleshD = sh(flesh, -0.32), vein = sh(flesh, -0.5);
+    // the puddle it drags along, with pseudopods reaching out
+    P.e(cx + lean * 0.3, fy - 1.1 * k, 14.5 * k, 2.4 * k, fleshD);
+    for (const [ox, s] of [[-13, 1], [12.5, 1.2], [-6, 0.8], [7, 0.9]]) P.e(cx + ox * k + lean * 0.2 + Math.sin(step + ox) * 0.7 * k, fy - 0.8 * k, 2.4 * k * s, 1.2 * k, sh(flesh, -0.18));
+    // the heap: lumps from back to front (y up is negative), each squashed/leaned with the ooze
+    const LUMPS = [[-7.5, -5, 5.2], [7.5, -4.2, 4.8], [-4.5, -11.5, 4.6], [3.5, -12.5, 5.0], [-1, -16.5, 3.8], [0, -6.5, 8.2], [-2, -9.5, 6], [4.5, -8, 5.4]];
+    const pos = LUMPS.map(([x, y, r], i) => [cx + x * k + lean * (-y / 16), fy + y * k * squash + Math.sin(step + i * 1.7) * 0.45 * k, r * k]);
+    pos.forEach(([x, y, r], i) => ball(P, x, y, r, r * 0.86 * squash, sh(flesh, (R() - 0.5) * 0.14), 0.22));
+    g.save(); g.beginPath(); for (const [x, y, r] of pos) { g.moveTo(x + r, y); g.ellipse(x, y, r * 0.95, r * 0.82 * squash, 0, 0, Math.PI * 2); } g.clip(); // veins stay on the flesh
+    for (let i = 0; i < 5; i++) { let x = cx + (-8 + R() * 16) * k, y = fy - (4 + R() * 12) * k, a = R() * 6.28; for (let j = 0; j < 4; j++) { a += (R() - 0.5) * 1.4; const nx = x + Math.cos(a) * 2 * k, ny = y + Math.sin(a) * 1.4 * k; P.l(x, y, nx, ny, 0.5, vein); x = nx; y = ny; } }
+    g.restore();
+    // mouths: a dark maw, red gums, a row of fangs above and below; babbling open and shut, gaping on the attack
+    const MOUTH = [[6.5, -6.2, 1.25], [-4.5, -8.2, 1.0], [2.6, -12.2, 0.9], [-7.6, -3.8, 0.8], [8.2, -10, 0.75]].slice(0, 2 + T);
+    MOUTH.forEach(([mx, my, s], i) => {
+      const x = cx + mx * k + lean * 0.5, y = fy + my * k * squash, w = 2.6 * k * s, o = atk === 2 ? 1.6 : atk === 1 ? 1.1 : 0.45 + Math.abs(Math.sin(step + i * 1.3)) * 0.75, hgt = 1.1 * k * s * o;
+      P.e(x, y, w + 0.6, hgt + 0.7, sh(flesh, -0.38)); P.e(x, y, w, hgt, '#2a0404'); P.e(x, y + hgt * 0.45, w * 0.7, hgt * 0.4, '#8a1c22');
+      const n = Math.max(3, Math.round(w * 1.3)); for (let t = 0; t < n; t++) { const tx = x - w * 0.82 + (t + 0.5) * (w * 1.64 / n);
+        P.p([[tx - 0.55, y - hgt], [tx + 0.55, y - hgt], [tx, y - hgt + Math.min(1.5, hgt * 0.8)]], '#f4ecd8');
+        if (o > 0.5) P.p([[tx - 0.5, y + hgt], [tx + 0.5, y + hgt], [tx + 0.2, y + hgt - Math.min(1.3, hgt * 0.7)]], '#e4d8c0'); }
+    });
+    // eyes: mismatched sizes and colours, each looking its own way; a few half-lidded, some blinking on different frames
+    const EYES = [[1.5, -14.8, 1.4], [-3.4, -13.6, 1.1], [5.6, -14.2, 1.0], [-6.8, -9.6, 1.2], [9.4, -6.6, 0.9], [-1.4, -4.6, 1.3], [3.6, -9.4, 1.6], [-9.2, -5.4, 0.8], [6.6, -2.6, 0.9], [-4.2, -16.8, 0.8], [0.6, -9.8, 0.9]].slice(0, 5 + T * 2);
+    const IRIS = ['#5aa0ff', '#ffb43a', '#7ad05a', '#e05a5a', '#c880ff'], glints = [];
+    EYES.forEach(([ex, ey, s], i) => {
+      const x = cx + ex * k + lean * (-ey / 16), y = fy + ey * k * squash + Math.sin(step + i * 1.7) * 0.4 * k, r = 1.25 * k * s, look = (i * 2.4 + ph * 0.9) % 6.28;
+      const blink = (i + ph) % 5 === 0 && !atk, lid = i % 3 === 0;
+      P.e(x, y, r + 0.5, r * 0.9 + 0.5, sh(flesh, -0.36));
+      if (blink) { P.l(x - r, y, x + r, y, 0.7, sh(flesh, -0.45)); return; }
+      P.e(x, y, r, r * 0.88, '#f4ecdc'); const ix = x + Math.cos(look) * r * 0.32, iy = y + Math.sin(look) * r * 0.22;
+      P.e(ix, iy, r * 0.56, r * 0.56, IRIS[i % IRIS.length]); P.e(ix, iy, r * 0.26, r * 0.26, '#0a0606');
+      if (lid) P.e(x, y - r * 0.62, r * 1.05, r * 0.45, sh(flesh, 0.02)); // heavy lid drooping over it
+      glints.push([ix - r * 0.25, iy - r * 0.3]);
+    });
+    if (T === 3) for (let i = 0; i < 3; i++) { // eye stalks
+      let x = cx + (i - 1) * 6 * k, y = fy - 16 * k * squash, a = -1.6 + (i - 1) * 0.6;
+      for (let s2 = 0; s2 < 4; s2++) { a += Math.sin(step + i + s2) * 0.3; const nx = x + Math.cos(a) * 1.6 * k, ny = y + Math.sin(a) * 1.6 * k; P.l(x, y, nx, ny, 1.2 * k, flesh); x = nx; y = ny; }
+      P.e(x, y, 1.3 * k, 1.3 * k, '#f4ecdc'); P.e(x + 0.3, y, 0.6 * k, 0.6 * k, IRIS[i]); glints.push([x - 0.3, y - 0.5]); }
+    A.finish(c, { seed: 640 + ph + T + atk, noise: 0.12, outline: '#2a0a10' });
+    for (const [x, y] of glints) px(c, x, y, '#ffffff', 0.5, 0.5);
+    return { c, ax: cx * K, ay: fy * K, h: (17.5 * k * squash + 2) * K, face: { x: (cx + 2 * k) * K, y: (fy - 9 * k) * K, r: 8 * k * K } };
+  }
+
+  // Brood Wyrm: a huge pale, eyeless worm. It humps along the ground in slow waves, rears its front up like a cobra, coils
+  // back before a strike and lunges with its lamprey maw ringed by writhing feelers. Acid drips from the maw.
+  function broodwyrm(pose, tier) {
+    const T = tier, ph = pose.walk || 0, atk = pose.atk || 0, k = [1, 1.13, 1.26][T - 1];
+    const W = 78 * k, H = 44 * k, [c, g, P] = cv(W, H), R = A.rng(733 + T);
+    const fy = H - 2, step = ph * Math.PI / 2;
+    const skin = T === 3 ? '#8a7aa0' : T === 2 ? '#9a8aa6' : '#a898ae', dark = sh(skin, -0.34), belly = sh(skin, 0.26), ring = sh(skin, -0.22), pore = '#a6f02a';
+    const rad = (s) => (s < 0.18 ? 1.2 + s / 0.18 * 2.6 : s < 0.7 ? 3.8 + Math.sin((s - 0.18) / 0.52 * Math.PI) * 0.9 : 3.8 - (s - 0.7) / 0.3 * 0.6) * k; // tail → body → neck
+    // the spine: a ground section that humps in travelling waves, then a neck that rears up to the head
+    const coil = atk === 1, strike = atk === 2;
+    const gx0 = (coil ? 14 : 4) * k, gx1 = (coil ? 40 : strike ? 44 : 42) * k, pts = [];
+    for (let i = 0; i <= 34; i++) { const s = i / 34, x = gx0 + (gx1 - gx0) * s, wave = Math.sin(s * (coil ? 15 : 9) - step * 2 - (coil ? 1 : 0)), hump = Math.max(0, wave) * (coil ? 6 : 3.2) * k * Math.sin(s * Math.PI);
+      pts.push([x, fy - rad(s * 0.7) - hump, s * 0.7]); }
+    const nb = pts[pts.length - 1], hd = strike ? [68 * k, fy - 13 * k] : coil ? [50 * k, fy - 30 * k] : [60 * k, fy - 24 * k + Math.sin(step) * 1.2 * k];
+    const c1 = strike ? [nb[0] + 12 * k, nb[1] - 10 * k] : coil ? [nb[0] + 12 * k, nb[1] - 4 * k] : [nb[0] + 10 * k, nb[1] - 2 * k];
+    const c2 = strike ? [hd[0] - 8 * k, hd[1] - 2 * k] : coil ? [nb[0] + 16 * k, hd[1] + 6 * k] : [hd[0] - 4 * k, hd[1] + 9 * k];
+    for (let i = 1; i <= 16; i++) { const t = i / 16, u2 = 1 - t; pts.push([u2 * u2 * u2 * nb[0] + 3 * u2 * u2 * t * c1[0] + 3 * u2 * t * t * c2[0] + t * t * t * hd[0], u2 * u2 * u2 * nb[1] + 3 * u2 * u2 * t * c1[1] + 3 * u2 * t * t * c2[1] + t * t * t * hd[1], 0.7 + t * 0.3]); }
+    // tube: outline pass, flesh, belly band on the underside, a lit stripe along the top, then segment rings
+    for (const [x, y, s] of pts) P.e(x, y, rad(s) + 0.8, rad(s) + 0.8, '#241a2c');
+    for (const [x, y, s] of pts) P.e(x, y, rad(s), rad(s), skin);
+    for (const [x, y, s] of pts) P.e(x + 0.3, y + rad(s) * 0.42, rad(s) * 0.82, rad(s) * 0.5, s < 0.7 ? belly : sh(belly, -0.08));
+    for (const [x, y, s] of pts) P.e(x - 0.3, y - rad(s) * 0.5, rad(s) * 0.62, rad(s) * 0.32, sh(skin, 0.18));
+    for (let i = 3; i < pts.length - 2; i += 3) { const [x, y, s] = pts[i], [x2, y2] = pts[i + 1], a = Math.atan2(y2 - y, x2 - x) + Math.PI / 2, r = rad(s);
+      P.l(x - Math.cos(a) * r * 0.9, y - Math.sin(a) * r * 0.9, x + Math.cos(a) * r * 0.35, y + Math.sin(a) * r * 0.35, 0.5, ring); } // segment creases over the back
+    for (let i = 5; i < pts.length - 6; i += 7) { const [x, y, s] = pts[i]; P.e(x + 1, y - rad(s) * 0.15, rad(s) * 0.45, rad(s) * 0.3, sh(skin, -0.12)); } // mottling
+    if (T >= 2) for (let i = 6; i < pts.length - 6; i += 3) { const [x, y, s] = pts[i]; P.p([[x - 1.2 * k, y - rad(s) + 0.4], [x, y - rad(s) - (T === 3 ? 2.2 : 1.4) * k], [x + 1.2 * k, y - rad(s) + 0.4]], T === 3 ? '#d8c8b0' : '#c8b8a4'); } // bony ridge plates
+    const porePts = []; if (T === 3) for (let i = 4; i < pts.length - 4; i += 4) porePts.push([pts[i][0], pts[i][1] + rad(pts[i][2]) * 0.1]);
+    for (const [x, y] of porePts) P.e(x, y, 0.8 * k, 0.6 * k, '#3a5a10');
+    // the head: a blunt eyeless snout, a round toothed maw at the front ringed by feelers
+    const [hx, hy] = hd, ang = strike ? 0.35 : coil ? -0.25 : 0.1, gape = strike ? 1 : coil ? 0.2 : 0.35 + Math.abs(Math.sin(step)) * 0.15, hr = 5.8 * k;
+    g.save(); g.translate(hx, hy); g.rotate(ang);
+    P.e(0, 0, hr + 0.9, hr * 0.84 + 0.9, '#241a2c'); P.e(0, 0, hr, hr * 0.84, skin); P.e(-0.8 * k, -hr * 0.4, hr * 0.7, hr * 0.32, sh(skin, 0.2)); P.e(0.6 * k, hr * 0.4, hr * 0.7, hr * 0.3, belly);
+    for (let i = 0; i < 3; i++) P.l((-2.6 + i * 1.6) * k, -hr * 0.78, (-2.2 + i * 1.6) * k, -hr * 0.2, 0.55, ring); // crown wrinkles
+    const mx = hr * 0.78, mr = (1.6 + gape * 1.6) * k;
+    P.e(mx, 0.3 * k, mr + 0.7, mr + 0.7, dark); P.e(mx, 0.3 * k, mr, mr, '#2a0610'); P.e(mx + 0.3, 0.3 * k, mr * 0.55, mr * 0.55, '#7a1a2a');
+    for (let t = 0; t < 8; t++) { const a = t / 8 * Math.PI * 2; P.l(mx + Math.cos(a) * mr, 0.3 * k + Math.sin(a) * mr, mx + Math.cos(a) * mr * 0.62, 0.3 * k + Math.sin(a) * mr * 0.62, 0.6, '#f0e8d4'); } // a ring of teeth
+    for (let f = 0; f < 5; f++) { // feelers round the maw
+      const a0 = -1.3 + f * 0.65; let x = mx + Math.cos(a0) * (mr + 0.6), y = 0.3 * k + Math.sin(a0) * (mr + 0.6), a = a0 * 0.6;
+      for (let s2 = 0; s2 < 4; s2++) { a += Math.sin(step * 1.3 + f * 1.7 + s2) * 0.35 + (strike ? -0.05 : 0.12); const nx = x + Math.cos(a) * 1.5 * k, ny = y + Math.sin(a) * 1.5 * k; P.l(x, y, nx, ny, (1.0 - s2 * 0.18) * k, f % 2 ? sh(skin, -0.12) : sh(skin, 0.05)); x = nx; y = ny; } }
+    if (gape > 0.5) { P.l(mx, mr, mx + 0.4, mr + 2.4 * k, 0.8, pore); P.px(mx + 0.4, mr + 3 * k, '#d8ff7a'); } // acid drool
+    g.restore();
+    A.finish(c, { seed: 760 + ph + T * 5 + atk, noise: 0.1, outline: '#1a1020' });
+    if (T === 3) for (const [x, y] of porePts) glow(c, x, y, 1.6 * k, pore, 0.35);
+    if (strike) glow(c, hx + Math.cos(ang) * hr * 0.78, hy + Math.sin(ang) * hr * 0.78, 3 * k, '#c8ff5a', 0.3);
+    return { c, ax: 36 * k * K, ay: fy * K, h: (fy - (hy - hr)) * K, face: { x: hx * K, y: hy * K, r: hr * 1.3 * K } };
   }
 
   A.register('cel_deva', (p, t) => angel('deva', p, t), { fly: true });
   A.register('cel_planetar', (p, t) => angel('planetar', p, t), { fly: true });
   A.register('cel_solar', (p) => solar(p), { fly: true, shoot: true }); // its own hand-shaded art (solar() above)
+  A.register('cel_lightwarden', (p, t) => lightwarden(p, t), { fly: true, shoot: true, atkVars: ['heal'] }); // the rare healer: staff raised (pose.atkVar 'heal'), holy blasts (shoot)
   A.register('cel_phoenix', phoenix, { fly: true });
   A.register('cel_beholder', beholder);
   A.register('cel_mindflayer', mindflayer);
   A.register('cel_devourer', devourer);
   A.register('cel_mouther', mouther);
+  A.register('cel_broodwyrm', broodwyrm);
 
   // =====================================================================
   //  UNIT DATA
   // =====================================================================
   const U = {
-    gibbering_mouther: { name: 'Gibbering Mouther', race: 'Aberrations', cls: 'tank', rarity: 'common', count: 2, hp: 18, atk: 3, armor: 5,
-      range: 10, speed: 18, aspd: 1.2, cost: 1, sprite: 'cel_mouther', weapon: 'bite', biomes: ['caves', 'styx'],
+    gibbering_mouther: { name: 'Gibbering Mouther', race: 'Aberrations', cls: 'tank', rarity: 'uncommon', count: 1, hp: 47, atk: 4.6, armor: 10,
+      range: 12, speed: 18, aspd: 1.2, cost: 2, sprite: 'cel_mouther', weapon: 'bite', tierMul: [1, 1.5, 2.15], rad: [9, 10, 11], poise: 14, biomes: ['caves', 'styx'],
       ability: { id: 'gibber', mana: 50, name: 'Gibbering', desc: 'Babbles madness: nearby enemies are stunned briefly.', up: ['T2: Longer stun and a wider babble.', 'T3: Also spits acid that poisons everyone it babbles at.'] } },
-    intellect_devourer: { name: 'Intellect Devourer', race: 'Aberrations', cls: 'assassin', rarity: 'uncommon', count: 2, hp: 14, atk: 5, armor: 10,
-      range: 10, speed: 46, aspd: 0.8, cost: 2, sprite: 'cel_devourer', weapon: 'bite', biomes: ['caves'],
-      ability: { id: 'devour_mind', mana: 50, name: 'Devour Mind', desc: 'Leaps onto the enemy with the most mana, mauls it and drains all its mana.', up: ['T2: Also stuns the victim for 1s.', 'T3: Heals on the bite; a victim it kills becomes a new devourer.'] } },
-    beholder: { name: 'Beholder', tierNames: ['Spectator', 'Gauth', 'Beholder'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 72, atk: 10, armor: 15,
+    intellect_devourer: { name: 'Brain Crawler', race: 'Aberrations', cls: 'assassin', rarity: 'common', count: 3, hp: 12, atk: 3.2, armor: 10,
+      range: 10, speed: 44, aspd: 0.8, cost: 1, sprite: 'cel_devourer', weapon: 'bite', tierMul: [1, 1.42, 2.0], biomes: ['caves'],
+      ability: { id: 'devour_mind', mana: 50, name: 'Devour Mind', desc: 'Leaps onto the enemy with the most mana, mauls it and drains all its mana.', up: ['T2: Also stuns the victim for 1s.', 'T3: Heals on the bite; a victim it kills becomes a new Brain Crawler.'] } },
+    beholder: { name: 'Evil Eye', tierNames: ['Watcher', 'Gazer', 'Evil Eye'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 72, atk: 10, armor: 15,
       range: 115, speed: 18, aspd: 1.35, cost: 4, sprite: 'cel_beholder', ranged: true, proj: 'arcane', projColor: '#b8ff8a', hover: true, poise: 22, tierMul: [1, 1.75, 3.1], rad: [8, 10, 13], passive: 'beholder', biomes: ['caves', 'grotto'],
-      ability: { id: 'eye_rays', mana: 60, name: 'Eye Rays', desc: 'Fires eye rays at several enemies: disintegrate, frost, sleep or poison. Its central eye drains enemy mana in a cone.', up: ['T2 (Gauth): 3 rays, adds Charm, stronger mana drain.', 'T3 (Beholder): 5 rays, deadlier disintegration, its antimagic cone also slows spellcasting.'] } },
-    mind_flayer: { name: 'Mind Flayer', race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 82, atk: 12, armor: 10,
+      ability: { id: 'eye_rays', mana: 60, name: 'Eye Rays', desc: 'Fires eye rays at several enemies: disintegrate, frost, sleep or poison. Its central eye drains enemy mana in a cone.', up: ['T2 (Gazer): 3 rays, adds Charm, stronger mana drain.', 'T3 (Evil Eye): 5 rays, deadlier disintegration, its antimagic cone also slows spellcasting.'] } },
+    brood_wyrm: { name: 'Brood Wyrm', race: 'Aberrations', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 19, armor: 20,
+      range: 20, speed: 26, aspd: 1.4, cost: 5, sprite: 'cel_broodwyrm', weapon: 'bite', tierMul: [1, 1.4, 1.82], body: 'serpent', rad: [12, 13, 15], poise: 40, resist: { acid: 1 }, passive: 'broodwyrm', biomes: ['caves', 'grotto'],
+      ability: { id: 'wyrm_acid', mana: 55, name: 'Acid Spew', desc: 'Rears back and spews a cone of acid. Everything caught is seared by acid: it burns over time and slows them. It slithers in humps and coils back before every strike.', up: ['T2: A longer, wider spew.', 'T3: The spew leaves pools of acid that keep burning anything standing in them.'] } },
+    mind_flayer: { name: 'Psionic Horror', race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 82, atk: 12, armor: 10,
       range: 95, speed: 26, aspd: 1.4, cost: 4, sprite: 'cel_mindflayer', ranged: true, kite: true, proj: 'arcane', projColor: '#c070ff', passive: 'mindflayer', biomes: ['caves'],
       ability: { id: 'mind_blast', mana: 55, name: 'Mind Blast', desc: 'Psionic cone that damages and stuns. Grapples and extracts the brain of a nearly dead enemy, healing itself.', up: ['T2: Every other cast is Dominate Monster: charms the strongest enemy for 5s.', 'T3: Longer stuns, 8s domination, and brains are extracted below 35% health.'] } },
     deva: { name: 'Deva', race: 'Angels', cls: 'support', rarity: 'epic', count: 1, hp: 130, atk: 13, armor: 25,
@@ -663,6 +927,11 @@
       // hybrid: holy blasts from its open hand while enemies are far; once one gets close it draws the flaming greatsword
       hybrid: { range: 24, on: 34, off: 64, shot: 0.8, melee: 1.25 },
       ability: { id: 'solar_wrath', mana: 55, name: 'Solar Wrath', desc: 'Hurls holy blasts from its hand at range and cleaves with its flaming greatsword up close. Its wrath: a Sunblade cleave that burns everything around it, or at range a Slaying Ray that executes enemies below 30% health.', up: ['Mythic: always fights at full strength.', 'Mythic: cannot evolve.'] } },
+    lightwarden: { name: 'Lightwarden', tierNames: ['Lightwarden', 'Dawnwarden', 'Seraph of Mercy'], race: 'Angels', cls: 'support', rarity: 'rare', count: 1, hp: 40, atk: 7.5, armor: 15,
+      range: 105, speed: 32, aspd: 1.3, cost: 3, sprite: 'cel_lightwarden', ranged: true, proj: 'radiant', projColor: '#fff2a0', fly: true, hover: true, poise: 18, passive: 'lightwarden',
+      tierMul: [1, 1.5, 1.72], // its mending scales with attack and Sanctuary scales by tier on its own (rare round robin: T1 53%, T3 51%)
+      // heals first: its basic action mends the most wounded ally (PAS.lightwarden.onAct); it shoots holy blasts only when no one needs healing
+      ability: { id: 'lw_sanctuary', mana: 75, name: 'Sanctuary', desc: 'Heals before it fights: flies to the most wounded ally and mends it with lantern light, and shoots holy blasts only when no one is hurt. Sanctuary: a pillar of light that heals every nearby ally for 16% of their health.', up: ['T2: Heals 20% in a wider circle and blesses them with +12 armor for 4s.', 'T3: Heals 22%, cleanses burn, poison, frost and acid, and the blessing grows to +20 armor.'] } },
     phoenix: { name: 'Phoenix', race: 'Humans', cls: 'mage', rarity: 'legendary', count: 1, hp: 280, atk: 30, armor: 20,
       range: 95, speed: 36, aspd: 1.2, cost: 6, sprite: 'cel_phoenix', ranged: true, kite: true, proj: 'firebolt', fly: true, hover: true, poise: 60, rad: 12,
       dmgType: 'fire', resist: { fire: 1 }, revive: [0.75, 0.25], passive: 'phoenix',
@@ -697,7 +966,37 @@
     api.FX.ring(u.x, u.y, r, '#d880a0'); api.text(u.x, u.y - 22, '!?#@', '#ff9ad8', 0.9); api.S.play('roar');
     for (const v of api.enemies(u)) if (api.dist(u, v) < r + v.rad && !api.flying(v)) { C.stun(api, v, d); if (tier >= 3) C.status(api, v, 'poison', 4, C.ap(u) * 0.3, u); }
   };
-  // --- Intellect Devourer ---
+  // --- Brood Wyrm: Acid Spew (a cone from the maw), T3 leaves burning pools ---
+  ABI.wyrm_acid = (api, u, t, tier) => {
+    const tg = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tg) return;
+    const len = [95, 120, 145][tier - 1], half = [0.42, 0.5, 0.58][tier - 1], per = [0.2, 0.22, 0.24][tier - 1], dur = 1.5;
+    const hit = new Map(); let tick = 0; api.S.play('roar'); api.text(u.x, u.y - (u.spr.h || 30) - 6, 'Acid Spew', '#c8ff5a', 0.9);
+    api.channel(u, dur, (api, u, dt, el) => {
+      const v0 = tg.alive ? tg : api.nearest(u, api.enemies(u)); if (!v0) return;
+      u.face = Math.sign(v0.x - u.x) || u.face; u.swing = 0.2;
+      const mx = u.x + u.face * u.rad * 1.3, mz = (u.spr.h || 30) * 0.55, dir = Math.atan2(v0.y - u.y, v0.x - mx) + Math.sin(el * 5) * half * 0.35;
+      for (let i = 0; i < 3 && api.B.parts.length < 1400; i++) { const a = dir + (Math.random() - 0.5) * half * 1.8, sp = 120 + Math.random() * 50, life = len / sp;
+        api.B.parts.push({ k: 'p', x: mx, y: u.y, z: mz, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: -mz / life * 0.9, life, c: ['#e8ff6a', '#a6f02a', '#6ab81a'][(Math.random() * 3) | 0], s: 1 + Math.random() * 1.5, g: 0, fade: 1 }); }
+      tick -= dt; if (tick > 0) return; tick = 0.15;
+      for (const v of api.enemies(u)) if (C.inCone({ x: mx, y: u.y, face: u.face }, v, len, half, dir) && !(api.flying(v) && (v.alt || 0) > 30)) {
+        api.damage(u, v, C.ap(u) * per, { type: 'acid', pierce: true });
+        const last = hit.get(v) || -9; if (v.alive && el - last >= 0.45) { hit.set(v, el); C.status(api, v, 'acid', 4, C.ap(u) * 0.06, u); } }
+      if (tier >= 3 && !u._spewPool && el > dur * 0.6) { u._spewPool = true; // pools along the cone
+        for (const s2 of [0.45, 0.75, 1.0]) (u._pools || (u._pools = [])).push({ x: mx + Math.cos(dir) * len * s2 * 0.85, y: u.y + Math.sin(dir) * len * s2 * 0.6, r: 14 + s2 * 6, t: 5, tick: 0 }); }
+    });
+    u._spewPool = false;
+  };
+  PAS.broodwyrm = {
+    onStart(api, u) { u.big = (u.tier || 1) >= 2; u.heavy = true; },
+    onTick(api, u, dt) {
+      const pools = u._pools; if (!pools || !pools.length) return;
+      for (const pl of pools) { pl.t -= dt; pl.tick -= dt;
+        if (api.B.parts.length < 1300 && Math.random() < dt * 14) { const a = Math.random() * 6.283, d = Math.random() * pl.r; api.B.parts.push({ k: 'p', x: pl.x + Math.cos(a) * d, y: pl.y + Math.sin(a) * d * 0.6, z: 0, vx: 0, vy: 0, vz: 8 + Math.random() * 8, life: 0.5, c: Math.random() < 0.5 ? '#a6f02a' : '#d8ff7a', s: 1, g: 0, fade: 1 }); }
+        if (pl.tick <= 0) { pl.tick = 0.5; for (const v of api.enemies(u)) if (!api.flying(v) && Math.hypot(v.x - pl.x, (v.y - pl.y) / 0.6) < pl.r + v.rad) { api.damage(u, v, C.ap(u) * 0.08, { type: 'acid', pierce: true }); C.status(api, v, 'acid', 2, C.ap(u) * 0.04, u); } } }
+      u._pools = pools.filter((pl) => pl.t > 0);
+    },
+  };
+  // --- Brain Crawler (id intellect_devourer) ---
   ABI.devour_mind = (api, u, t, tier) => {
     const es = api.enemies(u).filter((v) => !api.flying(v) && !(v.invis > 0));
     const v = es.filter((e) => api.dist(u, e) < 170).sort((a, b) => (b.manaMax ? b.mana + 20 : 0) - (a.manaMax ? a.mana + 20 : 0))[0] || t; if (!v) return;
@@ -711,7 +1010,7 @@
         api.S.play('splat'); }
     });
   };
-  // --- Beholder line ---
+  // --- Evil Eye line (id beholder): Watcher → Gazer → Evil Eye ---
   const RAYS = { disintegrate: '#7dff5a', frost: '#9ae8ff', sleep: '#c8b0ff', poison: '#a8d040', charm: '#ff7ad8' };
   function fireRay(api, u, v, kind, tier) {
     if (!v || !v.alive) return;
@@ -742,7 +1041,7 @@
     },
     onHit(api, u, t) { if (t && t.alive && Math.random() < 0.25) { const ks = ['frost', 'poison', 'sleep']; const k = ks[(Math.random() * 3) | 0]; if (k === 'sleep') C.stun(api, t, 0.6); else C.status(api, t, k, 2.5, C.ap(u) * 0.2, u); } },
   };
-  // --- Mind Flayer ---
+  // --- Psionic Horror (id mind_flayer) ---
   function extractBrain(api, u, v, tier) {
     let done = false; api.text(u.x, u.y - 26, 'Extract Brain', '#e0b0ff', 1); C.stun(api, v, 1.2);
     api.channel(u, 1.0, (api, u, dt, el) => {
@@ -785,6 +1084,65 @@
   PAS.angel = {
     onStart(api, u) { u.hover = true; if (!u.alt) u.alt = 22; },
     onTick(api, u, dt) { if (u.grounded <= 0 && !u.hover) u.hover = true; radiantTrail(api, u, dt, '#fff2a0'); },
+  };
+  // --- Lightwarden: heals before it fights; Sanctuary ---
+  // LW.heal: each mend = atk × heal (× ability power); LW.hurt: an ally below this share of its health needs mending
+  // (or one missing at least a full mend); LW.near: how far it looks for patients (it flies to them)
+  const LW = G.LIGHTWARDEN = G.LIGHTWARDEN || { heal: 0.9, hurt: 0.9, near: 260, sanct: [0.16, 0.2, 0.22], bless: [0, 12, 20], blessT: [0, 4, 4] };
+  const lwChest = (v) => (v.alt || 0) + (v.z || 0) + v.spr.h * 0.6;
+  const lwTip = (u) => { const f = G.unitFrame ? G.unitFrame(u, u.anim || 0) : null, tp = f && f.tip; // the lantern, in the world
+    return tp ? [u.x + tp[0] * (u.face || 1), u.y, (u.alt || 0) + (u.z || 0) - tp[1]] : [u.x + (u.face || 1) * 6, u.y, (u.alt || 0) + u.spr.h * 0.9]; };
+  function lwPatient(api, u) {
+    const amt = C.ap(u) * LW.heal; let best = null, bk = 1e9;
+    for (const v of api.allies(u)) {
+      if (v === u || v.swallowed || v.held || !(v.maxhp > 0)) continue;
+      const miss = v.maxhp - v.hp; if (miss <= 0.5 || (v.hp > v.maxhp * LW.hurt && miss < amt)) continue;
+      const d = api.dist(u, v); if (d > LW.near) continue;
+      const k = v.hp / v.maxhp + d / 900; if (k < bk) { bk = k; best = v; }
+    }
+    return best;
+  }
+  function lwMend(api, u, v) {
+    const [lx, ly, lz] = lwTip(u), amt = C.ap(u) * LW.heal, h0 = v.hp;
+    C.beam(api, lx, ly, lz, v.x, v.y, lwChest(v), '#fff2a0', 2);
+    api.heal(v, amt);
+    const got = Math.round(v.hp - Math.max(0, h0));
+    if (got > 0) api.text(v.x, v.y - lwChest(v) - 10, '+' + got, '#9aff8a', 0.95);
+    const Pp = api.B.parts; for (let i = 0; i < 7 && Pp.length < 1400; i++) // motes of light drifting down onto it
+      Pp.push({ k: 'p', x: v.x + (Math.random() - 0.5) * v.rad * 2.2, y: v.y, z: lwChest(v) + 10 + Math.random() * 14, vx: 0, vy: 0, vz: -16 - Math.random() * 10, life: 0.6 + Math.random() * 0.3, c: i % 3 ? '#ffe680' : '#ffffff', s: 1 + (i % 2), g: 0, fade: 1 });
+    api.S.play('heal');
+  }
+  PAS.lightwarden = {
+    onStart(api, u) { u.hover = true; if (!u.alt) u.alt = 22; u.atkVar = 'heal'; },
+    onTick(api, u, dt) { if (u.grounded <= 0 && !u.hover) u.hover = true; radiantTrail(api, u, dt, '#fff2a0'); },
+    // the turn: mend the most wounded ally if anyone needs it (true: handled); otherwise fight on as a ranged unit (false)
+    onAct(api, u, dt) {
+      const v = lwPatient(api, u); if (!v) return false;
+      const aspd = u.aspd / (u.buffs.reduce((m, b) => (b.k === 'aspd' ? m * b.v : m), 1) * (u.aspdMul || 1) * (u.status.frost ? 0.6 : 1));
+      u.atkT -= dt;
+      const reach = u.range + v.rad, d = api.dist(u, v), back = u.team ? 1 : -1;
+      if (d > reach * 0.85) api.moveTo(u, v.x + back * 24, v.y + (u.y < v.y ? -6 : 6), 1, dt); // fly in behind the patient
+      else if (d < 20) api.moveTo(u, u.x + back * 20, u.y, 0.5, dt); // not on top of it
+      if (Math.abs(v.x - u.x) > 2) u.face = Math.sign(v.x - u.x);
+      if (d <= reach && u.atkT <= 0) {
+        u.atkT = aspd; u.swing = 0.3; u.swingKind = 'heal'; u.atkVar = 'heal';
+        if (u.manaMax) u.mana = Math.min(u.manaMax, u.mana + 10 * (u.status.shock > 0 ? 0.5 : 1));
+        lwMend(api, u, v);
+      }
+      return true;
+    },
+  };
+  ABI.lw_sanctuary = (api, u, t, tier) => {
+    // centred on the most wounded ally nearby (or on itself): a pillar of light, healing and (T2+) blessing everyone in it
+    const v = lwPatient(api, u), cx = v ? v.x : u.x, cy = v ? v.y : u.y, r = [70, 82, 95][tier - 1], pct = LW.sanct[tier - 1];
+    C.beam(api, cx, cy, 160, cx, cy, 0, '#fff6c0', 5); api.FX.ring(cx, cy, r, '#ffe680'); C.burst(api, cx, cy, 6, '#fff2a0', 18, 70);
+    api.text(cx, cy - 40, 'Sanctuary', '#fff2a0', 1.0); api.S.play('heal');
+    for (const a of api.allies(u)) if (Math.hypot(a.x - cx, a.y - cy) < r + a.rad) {
+      const h0 = a.hp; C.heal(api, a, a.maxhp * pct * (u.ap || 1)); const got = Math.round(a.hp - Math.max(0, h0)); if (got > 0) api.text(a.x, a.y - lwChest(a) - 10, '+' + got, '#9aff8a', 0.95);
+      if (tier >= 2) api.buff(a, 'armor', LW.bless[tier - 1], LW.blessT[tier - 1], 'lw_sanctuary');
+      if (tier >= 3) { a.burn = 0; a.burnDps = 0; const st = a.status; if (st) { st.poison = null; st.acid = null; st.frost = null; if (st.frozen > 0) { st.frozen = 0; a.stun = 0; } } }
+      api.FX.sparkle(a.x, a.y - lwChest(a), '#ffe680', 6);
+    }
   };
   ABI.radiant_mend = (api, u, t, tier) => {
     const al = api.allies(u).filter((a) => a.hp < a.maxhp).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp);

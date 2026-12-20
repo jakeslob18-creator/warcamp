@@ -52,15 +52,15 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 About 107 collectible units across 13 species, each with three tiers that change name, gear and look (e.g. orc T1 bare-chested, T2 studded leather and a better weapon, T3 metal plate and dual weapons).
 - **Goblins:** Stabbers, Slingers, Bombers, Sneaks, Hobgoblin Legion, Goblin Shaman (healer), Chieftain, Worg Riders, Goblin Stomper (steam mech, tank), Cannon Walker (steam mech, ranged), **Goblin King** (legendary; his summoned goblins scale each evolve).
 - **Orcs:** Grunts, Axe-Throwers, War-Drummers, Berserker, Warchief, Orc Shaman (healer).
-- **Humans:** Farmers, Hobbits, Militia Archers, Crossbowmen, Torchbearers, Footmen, Hedge Witch, Human Druid (turns into a bear), Cleric (healer), Pyromancer, Warlock, Sky Archmage, War Elephant (epic), **Colossus** (legendary statue), **Phoenix** (legendary; reborn at 75%, then 25%, then dies).
-- **Elves:** Scouts, Glade Sentinels, Rangers, Shadowblade, Spellweaver, Elf Druid (turns into a stag), Lifebinder (healer), **Ent** (legendary).
+- **Humans:** Farmers, Halflings, Militia Archers, Crossbowmen, Torchbearers, Footmen, Hedge Witch, Human Druid (turns into a bear), Cleric (healer), Pyromancer, Warlock, Sky Archmage, War Elephant (epic), **Colossus** (legendary statue), **Phoenix** (legendary; reborn at 75%, then 25%, then dies).
+- **Elves:** Scouts, Glade Sentinels, Rangers, Shadowblade, Spellweaver, Elf Druid (turns into a stag), Lifebinder (healer), **Treant** (legendary).
 - **Dragonkind:** Kobold Spearmen and Slingers, Dragonfolk, Drake Rider, Wyvern, Hydra (regrows two heads per head lost unless burned/acid), and the five chromatic dragons: **Red** (fire), **White** (frost), **Green** (poison), **Blue** (lightning), **Black** (acid). Each grows Wyrmling (horse-size, about epic strength) → Young (elephant-size) → Adult (huge, a little stronger than a mythic).
 - **Beasts:** Giant Rats, Wolves, Boars, Spiders, Dire Wolves, Worgs, Brown Bear, Owlbear, Minotaur, Werewolf (a battered villager who transforms at half HP and heals fully), Vampire (lifesteal), Yeti, Chimera, **Purple Wurm** (mythic; burrows and swallows small units). Ice Wolves appear as enemies in the cold.
 - **Giants:** Ogre, Forest Troll (regenerates), Hill Giant, Cyclops (rips boulders out of the ground and throws them), Frost, Fire and Storm Giants.
 - **Constructs:** Animated Armor, Clay, Stone, Ice, Steel and Lava Golems, and the four rare Elementals (fire, water, earth, air).
 - **Undead:** Zombies and the Plague Bearer (their kills rise as zombies), Skeleton Warriors and Archers, Wraith, Spectre, Skeleton Minotaur, Draugr, **Necromancer** (raises skeletons at T1, skeleton minotaurs at T2, a skeleton dragon at T3).
 - **Demons:** Imp (poison), Lemures, Quasits, Hellhounds, Hellhound Rider, Chain Devil (chain AOE), Cerberus, **Balor** (mythic; flies, lightning sword and fire whip).
-- **Aberrations:** Gibbering Mouther, Intellect Devourer, Spectator → Gauth → **Beholder** (eye rays and an anti-magic cone), **Mind Flayer** (mind blast, dominate, extract brain).
+- **Aberrations:** Gibbering Mouther, Brain Crawler, Watcher → Gazer → **Evil Eye** (eye rays and an anti-magic cone), **Psionic Horror** (mind blast, dominate, extract brain). **Brood Wyrm** (epic: a huge worm that humps along, coils to strike and spews acid).
 - **Angels:** Deva (healer), Planetar (legendary), **Solar** (mythic).
 - Mythics are unique, about as strong as a T3 legendary, and cost 9 team size.
 
@@ -123,7 +123,7 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## Dragons, grabs and kiting (v0.9.7)
 - Chromatic dragons each have their own look: black — curled ram horns and a skeletal head (bone plates, sunken socket, bared teeth); blue — stocky, with a thick jagged rhino horn on the nose; red — royal and sleek, long neck, horns swept back with up-curled tips; green — a webbed fin from behind the head down the back and tail; white — hornless with a slightly hooked, beak-like snout.
 - Dorsal spikes and fins are set on the actual spine (torso top, up the neck) and tail spikes on the tail's own surface, so nothing floats in any pose. Fire giant, lava golem and earth elemental veins ride inside their body parts; undead markings no longer re-randomize every frame.
-- Grab: big melee units (giants, ogre, troll, cyclops, yeti, minotaurs, Balor, ent, colossus, dragons, wyverns, chimera, owlbear, werewolf, black orc, elephant, Goblin King) grab much smaller enemies on ~12% of hits (6–10 s cooldown): lift, shake, then spike them into the ground (big overkill: crater, shake, the body blows apart) or throw them (stunned on landing). Dropped if the grabber is stunned, frozen, charmed, knocked down or killed.
+- Grab: big melee units (giants, ogre, troll, cyclops, yeti, minotaurs, Balor, treant, colossus, dragons, wyverns, chimera, owlbear, werewolf, black orc, elephant, Goblin King) grab much smaller enemies on ~12% of hits (6–10 s cooldown): lift, shake, then spike them into the ground (big overkill: crater, shake, the body blows apart) or throw them (stunned on landing). Dropped if the grabber is stunned, frozen, charmed, knocked down or killed.
 - Ranged units moving while they fight (backpedalling, stepping back, weaving) go 40% slower, and shoot 25% slower while backpedalling, so they don't run circles around melee 1v1.
 - Overkill pieces fly less far and grip the ground (no sliding).
 - Whips are heavy: the hand eases instead of snapping, the rope has drag and a speed limit.
@@ -155,7 +155,7 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Tooltips: relic, pack, gem and trait info now shows on mouse hover too (the hover delay used to restart every frame for anything that isn't a card); pack tooltips no longer crash. Press-and-hold works everywhere as before.
 - Packs: tap a card in your hand row while choosing from a pack to sell it (the Sell button sits left of Take), so a full hand can make room for the pick.
 - Cards keep the phone's proportions on every screen and are about 10% bigger on PC and tablets; the three stat numbers share one size that always fits, so three-digit stats never run into each other. Rarity halos ride a hovered card's lift and tilt.
-- Spells tier up like units (a duplicate evolves it, T1 → T2 → T3: damage and healing ×1 / 1.6 / 2.4, radius and duration grow); cards show tier pips and the tier's headline, and the tip previews the next tier. 20 new spells: Stoneskin, Haste, Ice Shards, Chain Lightning, Poison Cloud, Hex of Weakness, Regrowth, Blizzard, Earthquake, Battle Hymn, Holy Nova, Time Warp, Firestorm, Vortex, Divine Judgment, and a summon at every rarity (Lesser Summoning, Call of the Abyss, Rift Gate, Pact of the Pit, Far Realm Gate): a summoning circle inscribes itself on the ground and a random creature of the spell's rarity (demons and aberrations first) steps out for the battle.
+- Spells tier up like units (a duplicate evolves it, T1 → T2 → T3: damage and healing ×1 / 1.6 / 2.4, radius and duration grow); cards show tier pips and the tier's headline, and the tip previews the next tier. 20 new spells: Stoneskin, Haste, Ice Shards, Chain Lightning, Poison Cloud, Hex of Weakness, Regrowth, Blizzard, Earthquake, Battle Hymn, Holy Nova, Time Warp, Firestorm, Vortex, Divine Judgment, and a summon at every rarity (Lesser Summoning, Call of the Abyss, Rift Gate, Pact of the Pit, Outer Dark Gate): a summoning circle inscribes itself on the ground and a random creature of the spell's rarity (demons and aberrations first) steps out for the battle.
 - Beast dens: the beast is always rare in stage 1, epic in stage 2 and legendary in stage 3; it fights as a pack alpha (boss bonus, a tier above the card you tame) with lesser beasts of its kind. Dens show a rarity-coloured "Rare Beast" label and the card on hover / hold; dragons, wyverns, hydras, cerberus, minotaurs and the phoenix can now be tamed.
 - Flyers: a melee flyer lingers low for a moment after each dive, a unit being dived on braces instead of throwing, and tall brutes reach a little higher, so ground melee can hit back (a Cyclops now takes about three quarters of a Wyvern Rider's health before falling, instead of a third).
 - Rarity odds: 45% common, 25% uncommon, 18.5% rare, 7% epic, 4% legendary, 0.5% mythic (the Four-Leaf Clover shifts them to 30 / 27 / 24 / 11 / 6.5 / 1.5).
@@ -237,6 +237,40 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
   - The Support class trait's aura was added once per nearby Support unit and re-applied every half second, so it stacked. Now each unit takes only the single strongest Support aura near it. It shows as its own small banner icon (hover it to read it), and it no longer draws the shield force-field bubble.
   - Goblin Frenzy (on a goblin's death) stacked +50% attack speed per death. It now refreshes instead.
   - The same ability cast again, by the same unit or another of its kind, stacked its buff (three tier-3 shieldwalls reached the 90 armor cap). The same ability's buff now refreshes, keeping the stronger value and the longer time; different abilities, spells and auras still add up.
+
+## v0.9.15
+
+**New units**
+- Spider Queen (legendary beast, hybrid): spits webs that slow and drag flyers down, bites with venom up close, keeps laying spiderlings that run for the backline; Brood Burst (T3 adds a web net). Tiers: Spider Queen, Brood Empress, Eternal Weaver.
+- Lightwarden (rare flying angel healer): heals the most wounded ally with lantern light first, fires holy blasts only when no one is hurt; Sanctuary heals everyone nearby (T2 armor blessing, T3 cleanse).
+- Goblin machines: Gyrocopter (epic), War-Blimp (legendary), Siege Mech (mythic hybrid); bombers are now suicide bombers; the Goblin King's summons grow by tier.
+- Demons: Horned Devil (epic), Glabrezu (rare), Pit Fiend (legendary), Dretches (uncommon pairs), Gorehowler (ape demon), Stormhoof (centaur lightning hybrid).
+- Undead: a new uncommon Necromancer (the old one is now King of the Undead), Death Knight (epic hybrid), Lich (mythic); vampires count as Undead.
+- Beasts: Giant Crocodile (rare), Giant Ape (epic), Giant Scorpion (rare).
+- Casters: Tempest Mages (rare, tornados), Arch Mage (legendary); the air elemental can become a cyclone.
+- Aberrations renamed to original names (Watcher, Gazer, Evil Eye, Psionic Horror, Brain Crawler, Gibbering Mouther, Brood Wyrm).
+- Orcus, final boss of 3-3: after the victory screen his hand tears it down and he rises for a last phase; beat him again for a true victory.
+
+**Combat**
+- Riders dismount and fight on foot when their mount dies (worg, boar, drake, hellhound, hawk, eagle riders; the war elephant's crew jump clear).
+- Big units sweep, slam or throw down when swarmed; area abilities hit wider.
+- Big creatures lift rocks, logs, spikes and trees to throw at flyers and archers; fist fighters strip trees into clubs (+50% damage, splinters after 12 hits). Maps get more varied trees, boulders, logs and spikes.
+- Melee throws have a windup and release; the thrown weapon tumbles in flight and the hand stays empty until it lands.
+- Unified statuses (fire, acid, poison, shock); charmed enemies don't count for a win; thrown units hurt their friends where they land; grounded flyers take off again; fear doesn't work on units 2+ rarities above; lightning starts fires.
+- Immunities fade after 25 s so immune armies can't stalemate; full immunity shows a grey IMMUNE instead of a number.
+- The purple wurm bites, dives headfirst, snakes between holes and swallows small prey.
+- Balance pass across rare, epic, legendary and mythic (big units, dragons, Phoenix, wurm and more).
+
+**Sea**
+- The ship has a raised forecastle and pointed bow on the left and a stern on the right; sails hang in front of the masts; the pirate ship has a real deck with its crew on it.
+- Voyages only happen between stages of a world, never between worlds.
+
+**UI and art**
+- Spells can be dragged onto the battlefield to cast; the hand sorts itself by rarity, then species.
+- Carved card frames: wood, stone, copper, silver, gold and platinum by rarity, runes on spells, carved item and relic tiles.
+- Health bars get copper, silver and gold crested frames by tier, red for mythics, and a skull on boss bars; shield bubbles stay centred on the body.
+- Run-end MVP, Hall of Fame and win/loss flavor text; flavor lines on card details; the encyclopedia lists spells and items.
+- Bars sit above heads, footprints under feet, the paused notice moved, live stats on hover, whips crack forward, hydra and Cerberus art fixes.
 
 ## Next up / ideas
 - More spells and relics, and more map events

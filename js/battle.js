@@ -47,7 +47,11 @@ G.Battle = function (cfg) {
     return A.sprite('footman', tier);
   }
   const tierVal = (v, tier) => (Array.isArray(v) ? (v[tier - 1] != null ? v[tier - 1] : v[v.length - 1]) : v);
-  const clampU = (u) => { if (u.pin) { u.x = u.pin[0]; u.y = u.pin[1]; return; } u.x = Math.max(X0, Math.min(X1, u.x)); u.y = Math.max(Math.max(Y0, 26 + (u.big ? 62 : u.spr.h > 40 ? 30 : 0)), Math.min(Y1, u.y)); }; // pin: rooted in place (a kraken's tentacle over the rail)
+  const yTopOf = (u) => Math.max(Y0, 26 + (u.big ? 62 : u.spr.h > 40 ? 30 : 0)); // tall sprites stop short of the top edge (they'd be drawn off the field)
+  const clampU = (u) => { if (u.pin) { u.x = u.pin[0]; u.y = u.pin[1]; return; } u.x = Math.max(X0, Math.min(X1, u.x)); u.y = Math.max(yTopOf(u), Math.min(Y1, u.y)); }; // pin: rooted in place (a kraken's tentacle over the rail)
+  // distance for reaching a target: a big unit held back from the top edge still reaches what stands in the strip above it
+  // (it's tall enough to lean over), or something hugging the top edge could never be hit
+  const reachDist = (u, t) => (u.pin ? dist(u, t) : Math.hypot(t.x - u.x, Math.max(t.y, yTopOf(u)) - u.y));
   // foot length (px) + print shape per sprite
   const FOOT = { goblin: [2, 'bare'], goblin_sling: [2, 'bare'], goblin_sneak: [2, 'bare'], farmer: [2, 'boot'], hobbit: [2, 'bare'], archer: [2, 'boot'],
     orc: [3, 'boot'], kobold: [2, 'claw'], elf: [2, 'boot'], elf_ranger: [2, 'boot'], footman: [2, 'boot'], berserker: [3, 'boot'], pyro: [2, 'boot'],
@@ -143,9 +147,47 @@ G.Battle = function (cfg) {
   const faceTo = (u, x, dz = 3) => { const dx = x - u.x; if (dx > dz) u.face = 1; else if (dx < -dz) u.face = -1; };
   // can this melee unit hit it? Anything on (or swooping down to) the ground, and tall brutes reach a little higher
   const reachUp = (u, t) => !flying(t) || (t.alt + t.z <= Math.max(10, (u.spr.h || 20) * 0.3) && t.z < 10);
+  // ---------- a thrown weapon / rock / axe: wind up, let fly from the hand, follow through ----------
+  // u.throwA drives the throw poses (G.unitFrame → G.throwFrame, js/motion.js) and the release; style: 'arm' (an overhand
+  // throw of what's in the hand), 'scoop' (stoop for a rock, heave it up overhead, hurl it), 'head' (a beast flings it with
+  // a toss of the head). The shot leaves at the windup frame's hand (frame.hand, else its highest point) at the release.
+  G.THROW = G.THROW || { wind: 0.3, follow: 0.26 };
+  function throwStyle(u, kind) { const w = u.def.weapon; if (kind === 'rock' || kind === 'boulder') return w === 'bite' || u.def.body === 'quad' ? 'head' : 'scoop'; return 'arm'; }
+  function throwAct(u, t, o, opt = {}) {
+    if (!t || !u.spr) return false;
+    const k = Math.max(0.85, Math.min(1.3, Math.sqrt((u.spr.h || 20) / 22))), style = opt.style || throwStyle(u, o.kind);
+    u.throwA = { t: 0, T1: (opt.wind || G.THROW.wind) * k * (style === 'scoop' ? 1.35 : 1), T2: (opt.follow || G.THROW.follow) * k, tgt: t, o, opt, style, kind: o.kind, done: false };
+    u.swing = 0; u.pend = null; faceTo(u, t.x, 1); return true;
+  }
+  function throwHand(u) { // where the shot leaves: the hand of the windup frame, moved with the body's pose, in world space (x, ground y, height z)
+    const A = u.throwA, f = G.throwFrame ? G.throwFrame(u, 'wind') : null, fr = f || u.spr.walk[0];
+    let lx, ly; if (fr.hand) [lx, ly] = fr.hand; else if (A.style === 'head' && fr.face) { lx = fr.face.x - fr.ax + fr.face.r * 0.8; ly = fr.face.y - fr.ay + fr.face.r * 0.4; } else { const tp = A.style === 'scoop' ? G.holdPoint(u, fr) : G.topPoint(fr); lx = tp[0]; ly = tp[1]; }
+    const vf = G.Motion ? G.Motion.faceOf(u) : u.face, [hx, hy] = G.Motion ? G.Motion.xf(u, lx, ly, B.time, B) : [lx, ly];
+    return { x: u.x + vf * hx, y: u.y, z: Math.max(2, u.alt + u.z - hy) };
+  }
+  function throwTick(u, dt) {
+    const A = u.throwA; A.t += dt; if (!A.done) { u.vx *= 0.6; u.vy *= 0.6; u.atkT -= dt; } // (the cooldown keeps running: a throw costs no extra time)
+    if (u.held || u.grab || (u.status.frozen > 0)) { u.throwA = null; return; }
+    if (!A.done) {
+      let t = A.tgt;
+      if (!t || !t.alive || t.gone || (t.invis > 0 && t.team !== u.team)) { // its mark is gone: the nearest other one (else lower the arm)
+        t = A.opt.retarget ? A.opt.retarget(u) : enemiesOf(u).filter((v) => !(v.invis > 0) && (A.opt.any || flying(v)) && dist(u, v) < (A.opt.range || 140)).sort((a, b) => dist(u, a) - dist(u, b))[0];
+        if (!t) { u.throwA = null; u.atkT = Math.min(u.atkT, 0.25); return; } A.tgt = t; }
+      faceTo(u, t.x, 1);
+      if (A.t >= A.T1) {
+        A.done = true; const h = throwHand(u), o = Object.assign({}, A.o, { x: h.x, y: h.y, z: h.z, sx: h.x, sy: h.y, sz: h.z, dir: u.face });
+        if (o.kind === 'weapon' && !o.img && G.weaponImg) o.img = G.weaponImg(u);
+        shoot(u, t, o); FX.dust(u.x + u.face * 2, u.y, A.style === 'arm' ? 3 : 5); // (shoot plays the throw)
+        if (A.opt.unarm) { u.unarmed = true; u.item = { flying: true, t0: B.time }; } // empty-handed until it comes down, then off to fetch it
+        if (A.opt.onRelease) { try { A.opt.onRelease(B.api, u, t, h); } catch (e) { warnOnce('throw.onRelease', e); } } // h: the hand it left from
+      }
+    } else if (A.t >= A.T1 + A.T2) u.throwA = null;
+  }
   const buff = (u, k) => u.buffs.reduce((m, b) => (b.k === k ? (k === 'armor' ? m + b.v : m * b.v) : m), k === 'armor' ? 0 : 1);
   const buffSum = (u, k) => u.buffs.reduce((m, b) => (b.k === k ? m + b.v : m), 0);
   const stunU = (v, s) => { if (!v.stunImm) v.stun = Math.max(v.stun, s); };
+  const SHOCK_MANA = 0.5; // shocked: a unit builds mana at half the rate
+  const gainMana = (u, amt) => { if (u.manaMax) u.mana = Math.min(u.manaMax, u.mana + amt * (u.status && u.status.shock > 0 ? SHOCK_MANA : 1)); };
   const label = (u, s) => FX.text(u.x, u.y - u.alt - u.z - u.spr.h - 10, s, '#9ad0ff', 0.9);
   function runPassive(u, hook, a, b) {
     if (!u || !u.def || !u.def.passive) return;
@@ -161,8 +203,14 @@ G.Battle = function (cfg) {
     let r = (u.resist && u.resist[ty]) || 0;
     if (ty === 'fire' && u.fireRes) r = Math.max(r, u.fireRes);
     if (ty === 'poison' && u.poisonImm) r = 1;
-    return Math.max(0, Math.min(1, r));
+    r = Math.max(0, Math.min(1, r));
+    // no stalemates: as a fight drags on, resistances and immunities wear thin (from 25 s on, down to 40% of themselves by
+    // about 80 s), so two armies immune to each other's damage still grind each other down before sudden death
+    if (r > 0 && B.time > G.RESIST_FADE.from) { const k = Math.min(G.RESIST_FADE.max, (B.time - G.RESIST_FADE.from) / G.RESIST_FADE.over); r *= 1 - k;
+      if (!u._fadeShown && k > 0.15 && r < 0.9) { u._fadeShown = true; FX.text(u.x, u.y - (u.z || 0) - u.spr.h - 14, 'RESIST FADING', '#c8b0ff', 0.9); } }
+    return r;
   }
+  G.RESIST_FADE = G.RESIST_FADE || { from: 25, over: 90, max: 0.6 }; // tunable
   function clearStatus(u) { u.status = {}; u.burn = 0; u.burnDps = 0; }
   function applyStatus(u, type, dur, power, src) {
     if (!u || !u.alive || u.gone) return;
@@ -178,8 +226,8 @@ G.Battle = function (cfg) {
       if (f.stacks.length >= 3 && !(st.frozen > 0)) { f.stacks = []; st.frozen = u.stunImm ? 0.6 : 1.5; u.stun = Math.max(u.stun, st.frozen); FX.text(u.x, u.y - u.z - u.spr.h - 12, 'FROZEN', '#9ae4ff', 1.1); S.play('clank');
         // a frozen flyer can't beat its wings: it drops out of the sky and stays down until it thaws (and a moment after)
         if (u.alt > 2 && !u.swallowed && !u.held) { u.grounded = Math.max(u.grounded || 0, st.frozen + 0.8); u.z = Math.max(u.z, u.alt); u.alt = 0; u.vz = Math.min(u.vz || 0, -30); u.channel = null; } }
-    } else if (type === 'lightning') {
-      stunU(u, 0.4); st.shock = 0.4;
+    } else if (type === 'lightning') { // SHOCKED: a jolt (a brief stun), then it builds mana at half rate for a while
+      stunU(u, 0.3); st.shock = Math.max(st.shock || 0, Math.max(dur, 2.5)); st.jolt = 0.35;
       if (power > 0) {
         const nb = B.units.filter((v) => v.alive && !v.gone && v !== u && v.team === u.team && dist(v, u) < 55).sort((a, b) => dist(a, u) - dist(b, u))[0];
         if (nb) { FX.bolt(u.x, u.y - u.alt - u.spr.h * 0.5, nb.x, nb.y - nb.alt - nb.spr.h * 0.5, '#9ad0ff'); damage(src && src.alive ? src : null, nb, power * 0.5, { type: 'lightning', noStatus: true }); stunU(nb, 0.2); }
@@ -187,7 +235,9 @@ G.Battle = function (cfg) {
     } else if (type === 'acid') { const a = st.acid || (st.acid = { t: 0, dps: 0 }); a.t = Math.max(a.t, dur); a.dps = Math.max(a.dps, power || 1); a.src = src || a.src; }
   }
   // default status from a damage type (basic attacks with dmgType, typed projectiles / explosions): [duration, power as fraction of attack]
-  const DEF_ST = { burn: [2, 0.15], poison: [3, 0.25], frost: [2, 0], lightning: [0.4, 0.3], acid: [3, 0.2] };
+  // the elemental statuses, each one effect bundle (see STATUS below / G.statusInfo): burning = the strongest damage over time;
+  // poisoned = damage over time + its blows weakened; acid = damage over time + slowed; shocked = a jolt + slow mana; frost = slowed, freezes at 3 stacks
+  const DEF_ST = { burn: [2, 0.15], poison: [3, 0.25], frost: [2, 0], lightning: [3, 0.3], acid: [3, 0.2] };
   function hitStatus(src, t, type, dmg) { const ty = normType(type), d = DEF_ST[ty]; if (!d || !t || !t.alive) return; applyStatus(t, ty, d[0], (src && src.atk ? src.atk : dmg || 4) * d[1], src); }
   function onBasicHit(u, t, eff) {
     if (!u || !t || !t.alive) return;
@@ -205,26 +255,34 @@ G.Battle = function (cfg) {
   // ---------- damage ----------
   // trolls knit back together, but fire and acid sear the wounds: while burning or acid-burnt, all their healing is halved
   // (the same counter as the hydra's regrowing heads)
+  const STATUS = { burnFlat: 1.5, burnPct: 0.025, poisonWeak: [0, 0.2, 0.25, 0.3], acidSlow: 0.7 }; // (poisonWeak by doses)
+  G.STATUS_RULES = STATUS;
+  const poisonWeak = (u) => (u && u.status && u.status.poison ? STATUS.poisonWeak[Math.min(3, u.status.poison.n || 1)] : 0);
   const seared = (u) => (/troll/.test(u.def.id || '') && (u.burn > 0 || (u.status && u.status.acid)) ? 0.5 : 1);
   function healQ(u, amt, by) { if (u.alive && amt > 0) { const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt * seared(u)); statHeal(by || CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); } }
   function damage(src, t, amt, o = {}) {
     if (!t || !t.alive || t.gone) return 0;
     if (t.dodge && src && !o.fire && !o.explode && !o.type && R() < t.dodge) { FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
     const type = o.type ? normType(o.type) : o.fire ? 'burn' : null;
-    const arm = Math.max(0, Math.min(90, t.armor + buff(t, 'armor') - (t.status.acid ? 15 : 0))) * (o.pierce ? 0.5 : 1);
+    const arm = Math.max(0, Math.min(90, t.armor + buff(t, 'armor'))) * (o.pierce ? 0.5 : 1);
     let eff = amt * (src ? buff(src, 'atk') : 1) * (1 - arm / 100);
+    if (src && src.status && src.status.poison) eff *= 1 - poisonWeak(src); // poisoned: its blows land weaker
     if (src && src.bloodrage && src.hp < src.maxhp * 0.5) eff *= 1 + src.bloodrage;
     if (src && src.team === 0 && REL.has('warhorn') && B.time < 8) eff *= 1.25;
     if (src && src.vsBurn && t.burn > 0) eff *= 1 + src.vsBurn;
     if (t.status.frozen > 0) eff *= 1.5; // frozen solid: frail, every blow hits half again as hard
     if (o.crit) eff *= o.crit;
-    if (type) eff *= 1 - resistOf(t, type);
+    if (type) { const rs = resistOf(t, type); eff *= 1 - rs;
+      if (rs >= 1) { // fully immune to this damage type: a muted IMMUNE instead of a number (at most twice a second per unit)
+        if (!(t._immT > B.time)) { t._immT = B.time + 0.5; B.texts.push({ x: t.x, y: t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.5 - 6, s: 'IMMUNE', c: '#7a7484', sz: 1, t: 0.9, vy: -22 }); }
+        return 0; } }
+    if (type === 'lightning' && t.alt < 4 && t.z < 3 && !o.noFire) T.ignite(t.x, t.y, 4, 0.45); // a lightning strike sets the grass alight
     if (t.dmgRed) eff *= 1 - t.dmgRed;
     if (eff <= 0) return 0;
     { const hp0 = Math.max(0, t.hp), raw = eff / Math.max(0.1, 1 - arm / 100) / ((type ? 1 - resistOf(t, type) : 1) || 1) / ((t.dmgRed ? 1 - t.dmgRed : 1) || 1) / (o.blocked ? 1 - (G.SHIELD_BLOCK || 0.75) : 1);
       statHit(src || CREDIT || ACTOR, t, Math.min(eff, hp0), eff > hp0 ? raw * hp0 / eff : raw); }
     t.hp -= eff; if (!o.blocked) { t.flash = 0.12; t.flinch = 0.1; } t.flinchDir = src ? (Math.sign(t.x - src.x) || -t.face) : -t.face;
-    if (t.manaMax && !t.channel) t.mana = Math.min(t.manaMax, t.mana + (eff / t.maxhp) * 40);
+    if (t.manaMax && !t.channel) gainMana(t, (eff / t.maxhp) * 40);
     const z = t.alt + t.z + t.spr.h * 0.5, frac = eff / t.maxhp;
     const tcol = o.blocked ? '#a8b4c8' : o.crit ? '#ffd23a' : type === 'burn' ? '#ff8a2a' : type === 'poison' ? '#8aff6a' : type === 'frost' ? '#9ae4ff' : type === 'lightning' ? '#cfe4ff' : type === 'acid' ? '#d8ff4a' : '#fff';
     if (eff >= 0.3) FX.text(t.x, t.y - z - 6, Math.max(1, Math.round(eff)).toString(), tcol, o.crit ? 1.6 : 1);
@@ -269,10 +327,10 @@ G.Battle = function (cfg) {
     t.alive = false; t.hp = 0;
     if (t.swallowed) { const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
     const infects = !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
-    if (pd === 'vanish') { /* e.g. a severed kraken arm slithering back into the sea */ }
+    if (pd === 'vanish' || o.vanish) { /* e.g. a severed kraken arm slithering back into the sea; prey swallowed whole by the wurm */ }
     else if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
     else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
-    if (src && src.alive && src.manaMax) src.mana = Math.min(src.manaMax, src.mana + 8);
+    if (src && src.alive && src.manaMax) gainMana(src, 8);
     for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { const fz = v.buffs.find((x) => x.src === 'gobFrenzy'); if (fz) fz.t = 3; else v.buffs.push({ k: 'aspd', v: 1.5, t: 3, src: 'gobFrenzy' }); /* refreshed, never stacked: a swarm losing ten goblins doesn't go 50x faster */ if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }
     // plague: victims of infected units rise as weakened zombies on the infector's team
     if (infects && !gib && !['Constructs', 'Undead', 'Angels'].includes(t.def.race))
@@ -290,7 +348,7 @@ G.Battle = function (cfg) {
   }
   function heal(u, amt) { if (!u.alive) return; amt *= seared(u); const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt); statHeal(CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); if (u.hp > u.maxhp * 0.5) u.wounds.length = Math.min(u.wounds.length, 2); FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 6); }
   function knockDown(t) {
-    t.poiseD = 0; t.grounded = 5; t.z = t.alt; t.alt = 0; t.vz = -20; t.channel = null; t.stun = 0.6;
+    t.poiseD = 0; t.grounded = 2.5; t.z = t.alt; t.alt = 0; t.vz = -20; t.channel = null; t.stun = 0.6; // down for a short while, then it takes off again
     FX.text(t.x, t.y - t.z - t.spr.h - 6, 'GROUNDED!', '#ffd23a', 1.4); S.play('thud');
   }
 
@@ -308,8 +366,9 @@ G.Battle = function (cfg) {
     if (d2.revive) u.revives = d2.revive.slice();
     u.hp = Math.min(u.maxhp, Math.max(0, u.hp) + (o.heal || 0) * u.maxhp); if (u.hp <= 0) u.hp = 1;
     clearStatus(u); u.stun = 0; u.channel = null; u.pend = null; u.wounds.length = 0;
-    FX.smoke(u.x, u.y - 6); FX.smoke(u.x + 4, u.y - 10); FX.dust(u.x, u.y, 14); FX.ring(u.x, u.y, 26, '#ffd060');
-    FX.text(u.x, u.y - u.spr.h - 12, G.unitName(d2, tier).toUpperCase(), '#ffd060', 1.1); S.play('roar');
+    if (d2.fromMount) S.play('thud'); // a rider thrown from its fallen mount: no magic about it (its 'dismounted' passive plays the fall)
+    else { FX.smoke(u.x, u.y - 6); FX.smoke(u.x + 4, u.y - 10); FX.dust(u.x, u.y, 14); FX.ring(u.x, u.y, 26, '#ffd060');
+      FX.text(u.x, u.y - u.spr.h - 12, G.unitName(d2, tier).toUpperCase(), '#ffd060', 1.1); S.play('roar'); }
     runPassive(u, 'onStart');
     return true;
   }
@@ -329,6 +388,14 @@ G.Battle = function (cfg) {
     runPassive(u, 'onStart');
     return u;
   }
+  // FEAR (a quasit's scare, a werewolf's terrifying howl...): a frozen-in-terror stun that fails on anything two or more
+  // rarities above the one causing it. Returns whether it took
+  function fear(src, v, dur) {
+    if (!v || !v.alive || v.gone || v.stunImm) return false;
+    const rs = src && src.def && G.RAR[src.def.rarity] ? G.RAR[src.def.rarity].idx : null, rv = v.def && G.RAR[v.def.rarity] ? G.RAR[v.def.rarity].idx : null;
+    if (rs != null && rv != null && rv - rs >= 2) { FX.text(v.x, v.y - v.alt - v.z - v.spr.h - 6, 'RESISTED', '#e0d8f0', 0.85); return false; }
+    v.stun = Math.max(v.stun || 0, dur); return true;
+  }
   function charm(t, dur, src) {
     if (!t || !t.alive || t.gone || !src || t.team === src.team) return;
     const d = (dur || 4) * (t.big ? 0.5 : 1);
@@ -347,18 +414,19 @@ G.Battle = function (cfg) {
     if (!u || !u.alive || u.gone) return;
     u.gone = 'burrow'; u.burrowTo = { x, y, big: u.big, spr: u.spr }; clampU(u.burrowTo); u.burrowT = 0; u.channel = null; u.pend = null; u.alt = 0; // (clamped like the unit itself, or a big burrower could never reach a spot near the top edge)
     FX.dust(u.x, u.y, 16); T.crater(u.x, u.y, Math.max(6, u.rad * 0.6)); S.play('thud');
-    if (u.def.holeFight && G.WurmFx) { // it pours itself back down its hole, then a ridge of earth follows it underground
-      const col = T.dirtCol ? T.dirtCol() : [110, 80, 55], f = G.unitFrame(u, B.time), x0 = u.x, y0 = u.y, face = u.face, t0 = B.time;
-      (B.groundFx || (B.groundFx = [])).push({ draw(c, bt) { const e = (bt - t0) / 0.32; if (e > 2.2) return false;
-        const a = e <= 1 ? 1 : Math.max(0, 1 - (e - 1) / 1.2); G.WurmFx.hole(c, x0, y0, 'back', col, a);
-        if (e < 1) { const k = e * e; c.save(); c.beginPath(); c.rect(x0 - 200, y0 - 300, 400, 300); c.clip(); c.translate(Math.round(x0), Math.round(y0 + k * f.ay)); if (face < 0) c.scale(-1, 1); c.drawImage(f.c, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); }
-        G.WurmFx.hole(c, x0, y0, 'front', col, a); } });
-      u._trail = G.WurmFx.trail(T.W, T.H, col); u._trail.add(u.x, u.y); B.groundFx.push(u._trail);
+    if (u.def.holeFight && G.WurmFx && G.WurmFx.arch) { // it arcs over and dives HEADFIRST into a new hole a little way toward its prey,
+      // the body pouring over after it (the tail whipping out of the old hole last); a ridge of earth then follows it underground
+      const col = T.dirtCol ? T.dirtCol() : [110, 80, 55], dx = u.burrowTo.x - u.x, dy = u.burrowTo.y - u.y, d = Math.hypot(dx, dy) || 1;
+      const gap = Math.min(d * 0.75, 48 * G.SCALE), p1 = { x: u.x + dx / d * gap, y: u.y + dy / d * gap, big: u.big, spr: u.spr }; clampU(p1);
+      const dv = u.dive = { x0: u.x, y0: u.y, x1: p1.x, y1: p1.y, t0: B.time, dur: 0.8, H: 52 * G.SCALE, Lb: 175 * G.SCALE, col, inNew: false, outOld: false };
+      u.face = Math.sign(dx) || u.face;
+      (B.sortFx || (B.sortFx = [])).push({ y: Math.max(dv.y0, dv.y1) + 0.5, done: (bt) => bt - dv.t0 > dv.dur, draw(c, bt) { G.WurmFx.arch(c, dv, bt); } }); // (drawn in the field's depth order: js/fx.js)
+      if (FX.clods) FX.clods(u.x, u.y, 10, col);
     }
   }
   function erupt(u) {
     u.gone = null; u.burrowCd = u.def.holeFight ? 4 : 7; B.shake = Math.max(B.shake, u.big ? 9 : 4);
-    if (u.def.holeFight) { u.riseT = 0.34; if (u._trail) { u._trail.end(B.time); u._trail = null; } if (FX.clods) FX.clods(u.x, u.y, 26, T.dirtCol ? T.dirtCol() : null); } // it bursts up out of a fresh hole
+    if (u.def.holeFight) { u.riseT = 0.34; u.dive = null; if (u._trail) { u._trail.end(B.time); u._trail = null; } if (FX.clods) FX.clods(u.x, u.y, 26, T.dirtCol ? T.dirtCol() : null); } // it bursts up out of a fresh hole
     T.crater(u.x, u.y, Math.max(8, u.rad * 0.9)); FX.dust(u.x, u.y, 30); FX.ring(u.x, u.y, u.rad + 30, '#b89060'); S.play('boom');
     for (const v of enemiesOf(u)) if (!flying(v) && dist(u, v) < u.rad + 30) {
       damage(u, v, u.atk * u.ap * 1.5, {});
@@ -417,9 +485,11 @@ G.Battle = function (cfg) {
     if (p.weapon) { // thrown weapon falls to the ground; owner must go pick it up
       const gx = hit ? t.x + (R() - 0.5) * 16 : p.tx + (R() - 0.5) * 20, gy = hit ? t.y + (R() - 0.5) * 10 : p.ty + (R() - 0.5) * 10;
       const it = { x: Math.max(X0, Math.min(X1, gx)), y: Math.max(Y0, Math.min(Y1, gy)), owner: p.src, kind: p.weapon };
-      B.items.push(it); p.src.item = it;
+      it.t = B.time; B.items.push(it); B.items = B.items.filter((q) => !(q.t != null && B.time - q.t > 5)); // it lies where it fell for a few seconds, then fades
+      if (p.src.item && p.src.item.flying) { p.src.item = null; p.src.unarmed = false; } // (the thrower has another in hand by now: the throw costs no more time than it used to)
       FX.text(p.tx, p.ty - p.tz - 8, hit ? 'HIT!' : 'miss', hit ? '#fff' : '#9aa', 0.9);
     }
+    if (p.onLand) { try { p.onLand(B.api, p, hit); } catch (e) { warnOnce('proj.onLand', e); } } // hit or miss, it comes down somewhere (thrown props, js/props.js)
   }
   function explode(x, y, r, dmg, src, o = {}) {
     FX.explosion(x, y, r); B.shake = Math.max(B.shake, r / 4); S.play('boom');
@@ -482,7 +552,7 @@ G.Battle = function (cfg) {
         }
         B.bolts.push({ pts, t: 0.3 }); S.play('zap'); break;
       }
-      case 'stomp': doStomp(u, 1, T2 ? 60 : 46); if (T3) u.after = 0.8; break;
+      case 'stomp': doStomp(u, 1, T2 ? 74 : 62); /* (wider than its swarm slam: the stomp is the real quake) */ if (T3) u.after = 0.8; break;
     }
   }
   function channelTick(u, dt) { withCtx('a', u, () => channelTickU(u, dt)); }
@@ -498,7 +568,7 @@ G.Battle = function (cfg) {
         c.tick = 0.3;
         for (const v of enemiesOf(u)) {
           if (flying(v)) continue; const d = dist(u, v);
-          if (d < 24 + v.rad) damage(u, v, u.atk * u.ap * (T2 ? 0.75 : 0.6), { knock: T3 ? 0 : 30 });
+          if (d < (T2 ? 32 : 28) + v.rad) damage(u, v, u.atk * u.ap * (T2 ? 0.75 : 0.6), { knock: T3 ? 0 : 30 });
           else if (T3 && d < 70 && !v.stunImm && v.alive) { const a = Math.atan2(u.y - v.y, u.x - v.x); v.vx += Math.cos(a) * 70; v.vy += Math.sin(a) * 45; }
         }
         S.play('swish'); if (T3) FX.ring(u.x, u.y, 60, '#c0a0ff');
@@ -529,7 +599,7 @@ G.Battle = function (cfg) {
   function hybridMode(u) {
     const h = u.def.hybrid; if (u.rangeR == null) u.rangeR = u.range;
     let nd = 1e9, nv = null;
-    for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed) { const dd = dist(u, v) - u.rad - v.rad; if (dd < nd) { nd = dd; nv = v; } }
+    for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed && !(h.ground && !reachUp(u, v))) { const dd = dist(u, v) - u.rad - v.rad; if (dd < nd) { nd = dd; nv = v; } } // (h.ground: only foes it can bite count: flyers overhead stay targets for its shots)
     if (!u.meleeMode && nv && nd < (h.on || 34)) { u.meleeMode = true; u.range = h.range * G.SCALE; u.tgt = nv; u.retarget = 0.6; u._flee = false; }
     else if (u.meleeMode && (!nv || nd > (h.off || 64))) { u.meleeMode = false; u.range = u.rangeR; u.retarget = 0; }
   }
@@ -558,7 +628,7 @@ G.Battle = function (cfg) {
   function moveTo(u, px, py, mul, dt) {
     const dx = px - u.x, dy = py - u.y, d = Math.hypot(dx, dy);
     if (d < 1) return;
-    const s = u.speed * mul * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * dt; // flyers surge with each downstroke
+    const s = u.speed * mul * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (u.status.acid ? STATUS.acidSlow : 1) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * dt; // flyers surge with each downstroke
     u.x += (dx / d) * Math.min(s, d); u.y += (dy / d) * Math.min(s, d); u.moving = true;
     if (Math.abs(dx) > 2) u.face = Math.sign(dx);
   }
@@ -609,7 +679,7 @@ G.Battle = function (cfg) {
     let threat = false;
     for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !rngd(v) && v.alt < 6 && v.z < 4 && !(v.stun > 0) && dist(u, v) < v.range + v.rad + u.rad + 22) { threat = true; break; }
     if (t && !flying(t)) {
-      const reach = u.range + u.rad + t.rad, d = dist(u, t);
+      const reach = u.range + u.rad + t.rad, d = reachDist(u, t);
       if (d <= reach + 8 && (u.atkT <= 0.28 || u.pend || u.lowT > 0)) return [1, 8]; // dive for the strike, and stay down a moment after it (open to a counter-blow)
       if (threat || u.hover) return [24, 4]; // pull up out of reach
     } else if (threat) return [24, 4];
@@ -624,8 +694,8 @@ G.Battle = function (cfg) {
     && v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss) && v.alt < 8 && v.z < 4
     && G.matOf(v.def) !== 'spirit' && (v.rad <= u.rad * 0.6 || v.spr.h <= u.spr.h * 0.65);
   function grabSpikes(u, v, amt, crit) { // will the slam kill it with a big overkill?
-    const arm = Math.max(0, Math.min(90, v.armor + buff(v, 'armor') - (v.status.acid ? 15 : 0))), type = u.def.dmgType ? normType(u.def.dmgType) : null;
-    const eff = amt * buff(u, 'atk') * (1 - arm / 100) * (crit || 1) * (type ? 1 - resistOf(v, type) : 1) * (1 - (v.dmgRed || 0));
+    const arm = Math.max(0, Math.min(90, v.armor + buff(v, 'armor'))), type = u.def.dmgType ? normType(u.def.dmgType) : null;
+    const eff = amt * buff(u, 'atk') * (1 - poisonWeak(u)) * (1 - arm / 100) * (crit || 1) * (type ? 1 - resistOf(v, type) : 1) * (1 - (v.dmgRed || 0));
     return eff >= v.hp && eff / v.maxhp >= 0.9;
   }
   function startGrab(u, v, p) {
@@ -707,14 +777,92 @@ G.Battle = function (cfg) {
   function fallLand(v) { // hits the ground from the drop: damage grows with the height, friends underneath get crushed (T2+)
     const f = v.fall; v.fall = null; if (!v.alive) return;
     const src = f.by && f.by.def ? f.by : null, base = src ? src.atk : 10, dmg = base * (1 + f.h / 40) * (f.mul || 1);
-    B.shake = Math.max(B.shake, 6); FX.dust(v.x, v.y, 14); B.rings.push({ x: v.x, y: v.y, r: 2, R: 20, t: 0.3, c: '#e0cfa8' }); T.crater(v.x, v.y, 4); S.play('thud');
+    B.shake = Math.max(B.shake, 6); FX.dust(v.x, v.y, 14); if (f.splash) B.rings.push({ x: v.x, y: v.y, r: 2, R: 20, t: 0.3, c: '#e0cfa8' }); T.crater(v.x, v.y, 4); S.play('thud'); // (the shock ring only where it crushes)
     damage(src, v, dmg, { pierce: true, explode: true });
     if (f.splash) for (const w of alliesOf(v)) if (w !== v && w.alive && !flying(w) && dist(v, w) < 16 + w.rad) { damage(src, w, dmg * 0.4, { knock: 40 }); if (w.alive) stunU(w, 0.5); }
   }
+  // a THROWN unit (hurled by a giant, a fling ability, api.toss) crashes into its own side where it lands: everyone near
+  // the impact takes a blow (heavier bodies hit harder) and is shoved and dazed. Only the thrown unit's side: never the thrower's
+  function tossLand(v, by, imp) {
+    const src = by && by.def && by.alive ? by : null, R0 = 12 + v.rad, k = Math.min(1.4, 0.7 + (imp || 0) / 300);
+    const dmg = ((src ? src.atk * 0.45 : 6) + v.maxhp * 0.06) * k;
+    B.rings.push({ x: v.x, y: v.y, r: 2, R: R0 + 6, t: 0.3, c: '#e0cfa8' }); FX.dust(v.x, v.y, 14); B.shake = Math.max(B.shake, 4); S.play('thud');
+    for (const w of B.units) if (w !== v && w.alive && !w.gone && w.team === v.team && !flying(w) && w.z < 6 && dist(v, w) < R0 + w.rad) {
+      damage(src, w, dmg, { knock: 30 }); if (w.alive) stunU(w, 0.35); }
+  }
   function grabThrow(u, g) { // flung away: takes the blow, sails, lands stunned (or dies in the air and falls limp)
-    const v = g.v; u.grab = null; v.held = null; v.x = u.x + g.x; v.z = Math.max(1, g.z); v.vx = g.face * (85 + u.rad * 2); v.vz = 85; v.vy = (R() - 0.5) * 20; clampU(v);
+    const v = g.v; u.grab = null; v.held = null; v.x = u.x + g.x; v.z = Math.max(1, g.z); v.vx = g.face * (85 + u.rad * 2); v.vz = 85; v.vy = (R() - 0.5) * 20; clampU(v); v.tossBy = u;
+    if (g.swarm) { const vz = 60, tf = (vz + Math.sqrt(vz * vz + 640 * v.z)) / 320; v.vz = vz; v.vx = (g.swarm.x - v.x) / tf; v.vy = (g.swarm.y - v.y) / tf; } // a swarm throw: hurled down into the thick of its friends
     v.stun = Math.max(v.stun, 0.55); S.play('swish'); u.swing = 0.12;
     const eff = damage(u, v, g.dmg, { crit: g.crit, type: u.def.dmgType }); onBasicHit(u, v, eff);
+  }
+  // ---------- swarm sweeps: a big melee unit mobbed by several smaller foes trades its single blow for one that hits them all ----------
+  // A modest, situational option (dedicated AoE abilities stay far stronger): each sweep deals G.SWEEP.dmg of a normal
+  // blow to everything it reaches and the next blow comes G.SWEEP.slow times later. What it looks like depends on the weapon:
+  // blades slash a wide arc, polearms spin a full circle, clubs / hammers / heavy fists slam a shockwave into the ground,
+  // claws and jaws backhand-swipe, tailed beasts (dragons, wyverns, crocodiles, hydras) whip the tail round. A grabber may
+  // instead pick one small foe up and hurl it down into the others (it crashes into its friends: tossLand).
+  G.SWEEP = G.SWEEP || { dmg: 0.6, slow: 1.25, min: 3, smaller: 0.8, throwP: 0.3, off: false }; // (tuned: sweep/sim.js in the work folder)
+  const SW_BLADE = /sword|axe|cleaver|scimitar|falchion|blade|scythe|sickle|whip|claymore/, SW_BLUNT = /club|hammer|maul|mace|staff|flail|rock|log|tree|wand|rod/, SW_POLE = /spear|lance|trident|halberd|pike|glaive|pitchfork|fork/;
+  const SW_TAIL = /dragon|wyrm|wyvern|hydra|drake|croc|turtle|chimera|skel_dragon|bonedragon/, SW_ID = { solar: 'slash', stormhoof: 'tail' };
+  function sweepKind(u) {
+    if (u._swD === u.def) return u._swK; u._swD = u.def; const d = u.def, w = String(d.weapon || ''), sp = String(d.sprite || '');
+    let k = null;
+    if (d.noSweep || d.holeFight || d.rogue || d.passive === 'black_orc' || (d.count || 1) > 1 || !(u.big || u.heavy || u.rad >= 8 * G.SCALE)) k = null; // (the black orc already cleaves; swarms and rogues don't)
+    else if (d.sweep || SW_ID[d.id]) k = d.sweep || SW_ID[d.id]; // (a def can name its own: the Solar's greatsword slashes, the storm-centaur whips its tail)
+    else if (SW_TAIL.test(sp)) k = 'tail';
+    else if (SW_POLE.test(w)) k = 'spin';
+    else if (SW_BLADE.test(w)) k = 'slash';
+    else if (SW_BLUNT.test(w)) k = 'slam';
+    else k = u.heavy ? 'slam' : 'swipe'; // fists and jaws: the heavy ones pound the ground, the rest swipe
+    return (u._swK = k);
+  }
+  function sweepReach(u, v, k) { return u.range + u.rad + v.rad + (k === 'slam' ? 8 : k === 'tail' || k === 'spin' ? 5 : 3); }
+  function sweepVictims(u, k) { // everyone the move reaches right now (a slash or swipe only in front; a spin, slam or tail all round)
+    const out = [];
+    for (const v of enemiesOf(u)) { if (!v.alive || v.gone || v.held || v.swallowed || flying(v) || v.alt > 6 || v.z > 8) continue;
+      if (reachDist(u, v) > sweepReach(u, v, k)) continue;
+      if ((k === 'slash' || k === 'swipe') && (v.x - u.x) * u.face < -u.rad * 0.35) continue;
+      out.push(v); }
+    return out;
+  }
+  const swSmall = (u, v) => !v.big && v.rad <= u.rad * G.SWEEP.smaller;
+  // at the moment of a melee swing: mobbed? then sweep (or throw one of them into the rest). Returns true if it took over.
+  function sweepTry(u, t, aspd) {
+    if (G.SWEEP.off || rngd(u) || u.alt >= 6 || u.charm) return false; const k = sweepKind(u); if (!k) return false;
+    const vs = sweepVictims(u, k), small = vs.filter((v) => swSmall(u, v)); if (small.length < G.SWEEP.min) return false;
+    const p = u.pend; if (!p) return false;
+    // worth it? Weigh what the sweep would take off the crowd (slower, so per second) against one full blow on the target.
+    // Spreading damage that kills nothing is worse than felling them one at a time, so kills count extra
+    const arm = (v) => 1 - Math.max(0, Math.min(90, v.armor + buff(v, 'armor'))) / 100;
+    const worth = (v, d) => { const e = d * arm(v); return Math.min(v.hp, e) + (e >= v.hp ? p.dmg * 0.6 : 0); };
+    let sw = 0; for (const v of vs) sw += worth(v, p.dmg * G.SWEEP.dmg);
+    if (sw / G.SWEEP.slow < worth(t, p.dmg) * 1.15) return false;
+    // a grabber can pluck the nearest small one and hurl it into the thickest part of the crowd
+    if (R() < G.SWEEP.throwP) { const v = small.filter((w) => canGrab(u, w)).sort((a, b) => dist(u, a) - dist(u, b))[0];
+      if (v) { let best = null, bn = 1; for (const w of enemiesOf(u)) { if (w === v || !w.alive || flying(w)) continue; const n = enemiesOf(u).filter((q) => q !== v && q.alive && !flying(q) && Math.hypot(q.x - w.x, q.y - w.y) < 22).length; if (n > bn) { bn = n; best = w; } }
+        if (best) { const near = enemiesOf(u).filter((q) => q !== v && q.alive && !flying(q) && Math.hypot(q.x - best.x, q.y - best.y) < 22), cx = near.reduce((a, q) => a + q.x, 0) / near.length, cy = near.reduce((a, q) => a + q.y, 0) / near.length;
+          p.sweep = 'throw'; p.tgt = v; p.at = { x: cx, y: cy }; p.t = 0.08; u.atkT = aspd * G.SWEEP.slow; return true; } } }
+    p.sweep = k; p.knock = k === 'slam' ? 45 : k === 'tail' ? 40 : 28; u.atkT = aspd * G.SWEEP.slow; u.swingKind = 'sweep';
+    if (k === 'spin' || k === 'tail') { p.t = 0.17; u.spinFor = 0.3; u.spinRate = 21; u.spinTrail = k === 'tail' ? 0 : 1; } // a full turn: the polearm or the tail sweeps round
+    else if (k === 'slam') { p.t = 0.2; u.swing = 0.34; } // a heavy wind-up, then down it comes
+    else { p.t = 0.12; u.swing = 0.3; } // a wide slash / swipe
+    return true;
+  }
+  // the sweep lands: everyone it reaches takes a share of the blow (the main target gets the on-hit effects)
+  function sweepHit(u, p) {
+    const k = p.sweep;
+    if (k === 'throw') { const v = p.tgt; if (v.alive && reachDist(u, v) < u.range + u.rad + v.rad + 10 && canGrab(u, v)) { startGrab(u, v, p); if (u.grab) { u.grab.swarm = p.at; u.grab.hold = 0.08; u.grab.spike = false; } return true; } return false; }
+    const vs = sweepVictims(u, k), h = u.spr.h; B.sweeps = (B.sweeps || 0) + 1; B.sweepHits = (B.sweepHits || 0) + vs.length; // (tallies, for tuning)
+    for (const v of vs) { const eff = damage(u, v, p.dmg * G.SWEEP.dmg, { crit: p.crit, knock: swSmall(u, v) ? p.knock : 0, type: u.def.dmgType });
+      if (v === p.tgt) onBasicHit(u, v, eff); // (only the main target gets the on-hit effects and statuses: the sweep is a plain blow)
+      if (k === 'slam' && v.alive && swSmall(u, v)) stunU(v, 0.3); }
+    (B.sweepFx || (B.sweepFx = [])).push({ k, x: u.x, y: u.y, face: u.face, r: u.range + u.rad + 8, h: Math.min(h * 0.45, 26), t0: B.time, dur: k === 'slam' ? 0.5 : 0.32, big: u.big });
+    if (k === 'slam') { B.shake = Math.max(B.shake, u.big ? 7 : 4); const fx = u.x + u.face * u.rad * 0.6; B.rings.push({ x: fx, y: u.y, r: 3, R: u.range + u.rad + 14, t: 0.35, c: '#e8d6a8' }); FX.dust(fx, u.y, 18); T.crater(fx, u.y, 3 + u.rad * 0.12); T.trample(fx, u.y, u.rad, 1); S.play('thud'); }
+    else if (k === 'tail') { FX.dust(u.x - u.face * u.rad, u.y, 12); S.play('swish'); B.shake = Math.max(B.shake, 3); }
+    else S.play(u.heavy ? 'swish' : 'slash');
+    if (p.crit) S.play('crit');
+    return false;
   }
   function step(u, dt) {
     if (u.gone === 'lurk') return; // an ambusher still hiding in the foliage (js/ambush.js springs it)
@@ -731,11 +879,22 @@ G.Battle = function (cfg) {
     if (u.life != null) { u.life -= dt; if (u.life <= 0) { u.alive = false; FX.dust(u.x, u.y, 10); FX.smoke(u.x, u.y - 6); return; } }
     if (u.charm) { u.charm.t -= dt; if (u.charm.t <= 0) { u.team = u.charm.team; u.charm = null; u.tgt = null; u.retarget = 0; } }
     // burrowing: untargetable underground travel, then erupt
+    if (u.gone === 'burrow' && u.dive) { // the wurm's dive: no tunnelling until it has poured itself into the new hole
+      const dv = u.dive, P = G.WurmFx.archPath(dv), h = G.WurmFx.diveHead(dv, B.time), col = dv.col; u.atkT = Math.max(0, u.atkT - dt); // (its next bite readies on the way)
+      if (!dv.inNew && h >= P.S) { dv.inNew = true; T.crater(dv.x1, dv.y1, Math.max(6, u.rad * 0.6)); FX.dust(dv.x1, dv.y1, 14); if (FX.clods) FX.clods(dv.x1, dv.y1, 16, col); S.play('thud'); B.shake = Math.max(B.shake, 4); } // head down the new hole
+      if (!dv.outOld && h - dv.Lb >= 0) { dv.outOld = true; FX.dust(dv.x0, dv.y0, 10); if (FX.clods) FX.clods(dv.x0, dv.y0, 8, col); } // the tail whips out of the old one
+      if (B.time - dv.t0 >= dv.dur) { u.dive = null; u.x = dv.x1; u.y = dv.y1; if (FX.clods) FX.clods(u.x, u.y, 10, col);
+        u._trail = G.WurmFx.trail(T.W, T.H, T.dirtCol ? T.dirtCol() : col, T); u._trail.add(u.x, u.y); (B.groundFx || (B.groundFx = [])).push(u._trail); }
+      finishStep(u, ox, oy, dt); return;
+    }
     if (u.gone === 'burrow') {
-      const bt = u.burrowTo, dx = bt.x - u.x, dy = bt.y - u.y, d = Math.hypot(dx, dy), sp = (u.def.holeFight ? Math.max(u.speed * 1.8, 78) : u.speed * 1.8) * dt;
+      const bt = u.burrowTo, dx = bt.x - u.x, dy = bt.y - u.y, d = Math.hypot(dx, dy), sp = (u.def.holeFight ? Math.max(u.speed * 1.8, 92) : u.speed * 1.8) * dt; // (the wurm's dive already carried it a body-length on its way)
       if (d <= sp + 1 || (u.burrowT += dt) > 9) { u.x = bt.x; u.y = bt.y; if (u._trail) u._trail.add(u.x, u.y); erupt(u); } else { u.x += (dx / d) * sp; u.y += (dy / d) * sp; u.face = Math.sign(dx) || u.face; if (R() < dt * (u.def.holeFight ? 22 : 12)) FX.dust(u.x, u.y, 2); if (R() < dt * 4) T.trample(u.x, u.y, Math.max(3, u.rad * 0.5), 0.5); if (u._trail) u._trail.add(u.x, u.y); }
       finishStep(u, ox, oy, dt); return;
     }
+    if (u.gulp) { const g = u.gulp; g.t += dt; u.swing = 0; // clamped, lifted, swallowed: the gulp plays out before it does anything else
+      if (!g.said && g.t >= G.WurmFx.GULP.swallow) { g.said = true; FX.text(u.x + u.face * 10, u.y - (u.spr.h || 60) - 6, 'GULP!', '#ff8a8a', 1.3); S.play('splat'); }
+      if (g.t >= G.WurmFx.GULP.end) u.gulp = null; }
     u.moving = false; u.flash = Math.max(0, u.flash - dt); u.swing = Math.max(0, u.swing - dt); if (u.flinch > 0) u.flinch -= dt; if (u.riseT > 0) u.riseT -= dt;
     u.fighting = false; if (u.blockT > 0) u.blockT = Math.max(0, u.blockT - dt); if (u.blockK > 0) u.blockK = Math.max(0, u.blockK - dt / 0.16);
     { const hl = G.hurtLvl(u); if (hl >= 2 && R() < dt * (hl >= 3 ? 3 : 1.3)) hurtFx(u); }
@@ -744,11 +903,11 @@ G.Battle = function (cfg) {
     if (u.regen) healQ(u, u.regen * u.maxhp * dt, u);
     if (u.team === 0 && REL.has('fieldmedic') && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * 0.015 * dt);
     if (u.invis > 0) u.invis -= dt;
-    if (u.after > 0) { u.after -= dt; if (u.after <= 0 && u.alt < 4) { label(u, 'Aftershock'); doStomp(u, 0.7, 54); } }
+    if (u.after > 0) { u.after -= dt; if (u.after <= 0 && u.alt < 4) { label(u, 'Aftershock'); doStomp(u, 0.7, 62); } }
     // fire
     if (u.alt < 4 && u.z < 2 && T.fireAt(u.x, u.y)) u.burn = Math.max(u.burn, 2.5);
     if (u.burn > 0) {
-      u.burn -= dt; damageTick(u, (1.2 + u.maxhp * 0.02 + (u.burnDps || 0)) * dt * (1 - resistOf(u, 'fire')), u.burnSrc); if (u.burn <= 0) u.burnDps = 0;
+      u.burn -= dt; damageTick(u, (STATUS.burnFlat + u.maxhp * STATUS.burnPct + (u.burnDps || 0)) * dt * (1 - resistOf(u, 'fire')), u.burnSrc); if (u.burn <= 0) u.burnDps = 0; // burning: the fiercest damage over time
       if (R() < dt * 14) FX.fireBit(u.x + (R() - 0.5) * u.rad * 2, u.y - u.alt - R() * u.spr.h, u.z);
       if (u.alt < 4 && R() < dt * 2) T.ignite(u.x, u.y, 3, 0.5);
       if (!u.alive) return;
@@ -760,12 +919,15 @@ G.Battle = function (cfg) {
     if (st.frost) { st.frost.t -= dt; if (R() < dt * 3) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * R(), '#e8f8ff'); if (st.frost.t <= 0) st.frost = null; }
     if (st.frozen > 0) st.frozen -= dt;
     if (st.shock > 0) st.shock -= dt;
+    if (st.jolt > 0) st.jolt -= dt;
     if (u.def.passive) runPassive(u, 'onTick', dt);
     if (!u.alive) return;
     // physics (launched, knocked down, charging, pouncing)
     if (u.z > 0 || u.vz > 0) {
+      if (u.throwA && !u.throwA.done) u.throwA = null; // knocked off its feet mid-throw
       u.z += u.vz * dt; u.vz -= 320 * dt; u.x += u.vx * dt; u.y += u.vy * dt; clampU(u);
-      if (u.z <= 0) { const hard = u.vz < -140; u.z = 0; u.vz = 0; u.vx *= 0.3; u.vy *= 0.3; FX.dust(u.x, u.y, hard ? 10 : 3);
+      if (u.z <= 0) { const hard = u.vz < -140, imp = -u.vz; u.z = 0; u.vz = 0; u.vx *= 0.3; u.vy *= 0.3; FX.dust(u.x, u.y, hard ? 10 : 3);
+        if (u.tossBy) { const by = u.tossBy; u.tossBy = null; tossLand(u, by, imp); } // thrown: it lands on its friends
         if (hard) { damageTick(u, u.maxhp * 0.12); B.shake = Math.max(B.shake, u.big ? 8 : 2); if (u.heavy) T.crater(u.x, u.y, u.rad * 0.6); }
         if (u.fall) fallLand(u); // dropped from a great height by a Roc
         if (u.leapMul) {
@@ -776,9 +938,9 @@ G.Battle = function (cfg) {
       return;
     }
     if (Math.abs(u.vx) + Math.abs(u.vy) > 1) { u.x += u.vx * dt; u.y += u.vy * dt; u.vx *= 0.85; u.vy *= 0.85; clampU(u); }
-    if (u.stun > 0) { u.stun -= dt; finishStep(u, ox, oy, dt); return; }
+    if (u.stun > 0) { u.stun -= dt; if (u.throwA && !u.throwA.done) u.throwA = null; finishStep(u, ox, oy, dt); return; }
     // altitude
-    if (u.grounded > 0) u.grounded -= dt;
+    if (u.grounded > 0) { u.grounded -= dt; if (u.grounded <= 0 && (u.def.fly || u.hover) && u.alive && !u.held) { FX.dust(u.x, u.y, 10); label(u, 'Takes off!'); } } // airborne again
     let want = u.grounded > 0 ? 0 : u.channel && u.channel.id === 'breath' ? (u.big ? 46 : 30) : u.hover ? 24 : 0, arate = 2.5;
     if (u.def.fly && !rngd(u) && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } }
     u.alt += (want - u.alt) * Math.min(1, dt * arate * (u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1)); // climbing rides the wingbeats too
@@ -788,17 +950,24 @@ G.Battle = function (cfg) {
       const o = u.snatchNext.o; u.snatchNext = null; const v = enemiesOf(u).filter((w) => canSnatch(u, w, o.medium)).sort((a, b) => dist(u, a) - dist(u, b))[0];
       if (v) { u.snatch = { v, o, t: 0 }; label(u, 'Again!'); } }
     if (u.snatch) { snatchTick(u, dt); finishStep(u, ox, oy, dt); return; }
+    if (u.throwA) { throwTick(u, dt); if (u.throwA && !u.throwA.done) { finishStep(u, ox, oy, dt); return; } } // winding up (planted); the follow-through plays while it gets on with things
     // pending melee hit (lands mid-swing)
-    if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.tgt.alive && dist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
-      if (!p.back && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12)) { startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; }
-      const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType });
+    if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.club && G.Props) G.Props.clubHit(B.api, u); if (p.sweep) { if (sweepHit(u, p)) { finishStep(u, ox, oy, dt); return; } } else if (p.tgt.alive && reachDist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
+      if (!p.back && !u.def.holeFight && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12)) { startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; } // (the wurm has its own catch: it swallows)
+      // the wurm catches a small victim it can kill outright and swallows it whole (no corpse); anything else it just bites
+      const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && p.tgt.rad <= Math.max(8, u.rad * 0.55) && !(p.tgt.revives && p.tgt.revives.length);
+      const gpf = gulp ? G.unitFrame(p.tgt, B.time) : null, gtx = p.tgt.x, gty = p.tgt.y, gtf = p.tgt.face;
+      const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType, vanish: gulp });
+      if (gulp && !p.tgt.alive) { u.gulp = { t: 0, pf: gpf, dx: (gtx - u.x) * u.face, dy: gty - u.y, pface: (gtf || 1) * u.face, said: false };
+        u.atkT = Math.max(u.atkT, G.WurmFx.GULP.end + 0.1); u.burrowCd = Math.max(u.burrowCd, G.WurmFx.GULP.end + 0.3); u.swing = 0; S.play('splat'); }
       onBasicHit(u, p.tgt, eff);
       if (p.back) { FX.text(p.tgt.x, p.tgt.y - 26, 'BACKSTAB!', '#ff4a6a', 1.3); S.play('crit'); } else if (p.crit) S.play('crit'); } } }
     // unarmed: go fetch the weapon
     if (u.unarmed) {
       const it = u.item;
-      if (!it || !B.items.includes(it)) { u.unarmed = false; }
-      else { moveTo(u, it.x, it.y, 1.15, dt); if (Math.hypot(it.x - u.x, it.y - u.y) < 4) { B.items.splice(B.items.indexOf(it), 1); u.unarmed = false; u.item = null; S.play('pickup'); } finishStep(u, ox, oy, dt); return; }
+      if (it && it.flying) { if (B.time - it.t0 > 3) { u.unarmed = false; u.item = null; } } // its weapon is in the air: empty-handed until it comes down
+      else if (!it || !B.items.includes(it)) { u.unarmed = false; }
+      else { u.atkT -= dt; moveTo(u, it.x, it.y, 1.15, dt); if (Math.hypot(it.x - u.x, it.y - u.y) < 4) { B.items.splice(B.items.indexOf(it), 1); u.unarmed = false; u.item = null; S.play('pickup'); } finishStep(u, ox, oy, dt); return; }
     }
     u.retarget -= dt;
     if (u.def.hybrid) hybridMode(u);
@@ -806,7 +975,8 @@ G.Battle = function (cfg) {
     const t = u.tgt;
     if (!t) { finishStep(u, ox, oy, dt); return; }
     if (u.manaMax && u.mana >= u.manaMax && !u.pend) { cast(u); finishStep(u, ox, oy, dt); return; }
-    const d = dist(u, t), reach = u.range + u.rad + t.rad;
+    if (u.def.passive && runPassive(u, 'onAct', dt) === true) { finishStep(u, ox, oy, dt); return; } // a passive can take the turn (the Lightwarden mends the wounded before it fights)
+    const d = reachDist(u, t), reach = u.range + u.rad + t.rad;
     u.fighting = !rngd(u) && d <= reach * 1.08; // trading blows in melee: the shield arm is busy, no blocking
     const aspd = u.aspd / (buff(u, 'aspd') * u.aspdMul * (u.status.frost ? 0.6 : 1));
     // burrowers travel underground to far targets
@@ -815,6 +985,7 @@ G.Battle = function (cfg) {
     if (u.def.holeFight) { u.vx = 0; u.vy = 0; }
     if (u.def.burrow && (u.burrowCd -= dt) <= 0 && (u.def.holeFight ? d > reach + 4 && !(u.riseT > 0) : d > 70) && (!flying(t) || (u.def.holeFight && d > 110)) && !u.pend) { burrow(u, t.x, t.y); finishStep(u, ox, oy, dt); return; }
     u.atkT -= dt * (rngd(u) && u._flee ? 0.75 : 1); // shooting while backpedalling is a bit slower too
+    if (G.Props && G.Props.tick(B.api, u, t, d, reach, dt)) { finishStep(u, ox, oy, dt); return; } // big brutes tear up rocks / logs / trees to hurl or club with (js/props.js)
     // melee vs flyer → throw weapon / boulder
     if (!rngd(u) && u.alt < 6 && flying(t) && !reachUp(u, t)) {
       // a flyer swooping at this unit: brace instead of throwing, so the blade is ready when it comes down
@@ -823,8 +994,10 @@ G.Battle = function (cfg) {
       if (d < 120 && u.atkT <= 0) {
         u.atkT = aspd * 1.6; u.swing = 0.3; faceTo(u, t.x, 1);
         if (u.heavy) shoot(u, t, { kind: 'boulder', dmg: u.atk * 0.9, chance: 0.55, poise: u.atk * 1.6, speed: 160, arc: 16 });
-        else if (u.def.weapon !== 'bite' && u.def.weapon !== 'fists') { shoot(u, t, { kind: 'weapon', weapon: u.def.weapon, dmg: u.atk * 0.8, chance: 0.4, poise: u.atk * 1.2, speed: 170, arc: 8 }); u.unarmed = true; }
-        else shoot(u, t, { kind: 'rock', dmg: u.atk * 0.5, chance: 0.4, poise: u.atk, speed: 170, arc: 10 });
+        else if (u.def.weapon !== 'bite' && u.def.weapon !== 'fists') { u.swing = 0;
+          if (!G.hasUnarmed || G.hasUnarmed(u.spr)) throwAct(u, t, { kind: 'weapon', weapon: u.def.weapon, dmg: u.atk * 0.8, chance: 0.4, poise: u.atk * 1.2, speed: 170, arc: 8 }, { unarm: true }); // cocks the weapon back and hurls it
+          else throwAct(u, t, { kind: 'weapon', wshape: /axe|cleaver/.test(u.def.weapon || '') ? 'hatchet' : /club|staff|mace|hammer/.test(u.def.weapon || '') ? 'club' : 'knife', dmg: u.atk * 0.8, chance: 0.4, poise: u.atk * 1.2, speed: 170, arc: 8 }); } // (a body whose art can't let go of its weapon: hurls a sidearm instead, nothing to fetch)
+        else { u.swing = 0; throwAct(u, t, { kind: 'rock', dmg: u.atk * 0.5, chance: 0.4, poise: u.atk, speed: 170, arc: 10 }); } // grabs a rock and lets fly
       } else if (d > 90 && !u.def.holeFight) moveTo(u, t.x, t.y, 1, dt);
       finishStep(u, ox, oy, dt); return;
     }
@@ -839,8 +1012,8 @@ G.Battle = function (cfg) {
     if (u.lowT > 0) u.lowT -= dt;
     if (d <= reach && u.atkT <= 0 && !(u.def.fly && !rngd(u) && !flying(t) && u.alt > 8) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
       if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
-      u.atkT = aspd; u.swing = 0.25; faceTo(u, t.x, 1); u.blockT = 0; // attacking drops the guard
-      if (u.manaMax) u.mana = Math.min(u.manaMax, u.mana + 10);
+      u.atkT = aspd; u.swing = u._lash && !rngd(u) ? 0.34 : 0.25; faceTo(u, t.x, 1); u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
+      if (u.manaMax) gainMana(u, 10);
       const critRoll = u.critC && R() < u.critC ? 1.8 : null;
       const hy = u.def.hybrid;
       if (rngd(u)) {
@@ -850,8 +1023,9 @@ G.Battle = function (cfg) {
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {
         const back = u.def.rogue && u.invis > 0; u.swingKind = 'melee';
-        u.pend = { t: 0.1, tgt: t, dmg: u.atk * u.shotMul * (hy ? hy.melee || 1 : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0 };
-        if (back) { u.invis = 0; u.backBonus = 0; } u.shotMul = 1; S.play(u.heavy ? 'swish' : 'slash');
+        u.pend = { t: u._lash ? 0.2 : 0.1, tgt: t, dmg: u.atk * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club };
+        if (back) { u.invis = 0; u.backBonus = 0; } u.shotMul = 1;
+        if (back || !sweepTry(u, t, aspd)) S.play(u.heavy ? 'swish' : 'slash'); // mobbed by small foes: a big unit sweeps them instead
       }
     }
     finishStep(u, ox, oy, dt);
@@ -879,9 +1053,11 @@ G.Battle = function (cfg) {
         if (u.stride >= f[0] * 1.8 + 1.5) {
           u.stride = 0; u.footSide = -u.footSide;
           const ang = Math.atan2(u.y - oy, u.x - ox), px = -Math.sin(ang), py = Math.cos(ang), off = f[0] * 0.6 + (u.big ? 6 : 0);
-          if (T.footstep) {
-            T.footstep(u.x + px * off * u.footSide, u.y + py * off * u.footSide * 0.5, ang, f[0], f[1]);
-            if (u.big) T.footstep(u.x - Math.cos(ang) * u.rad * 0.9 - px * off * u.footSide, u.y - Math.sin(ang) * u.rad * 0.3 - py * off * u.footSide * 0.5, ang, f[0], f[1]);
+          if (T.footstep) { // each print lands under one of the sprite's own feet (its standing frame's), in turn
+            const fx0 = G.footXs ? G.footXs(u.spr.walk[0]) : [0], vfx = (G.Motion ? G.Motion.faceOf(u) : u.face) < 0 ? -1 : 1;
+            u.footI = ((u.footI || 0) + 1) % fx0.length; const lat = (fx0.length > 1 ? f[0] * 0.45 : off) * u.footSide;
+            T.footstep(u.x + fx0[u.footI] * vfx + px * lat, u.y + py * lat * 0.5, ang, f[0], f[1]);
+            if (u.big && fx0.length > 1) { const k2 = (u.footI + (fx0.length >> 1)) % fx0.length; T.footstep(u.x + fx0[k2] * vfx - px * lat, u.y - py * lat * 0.5, ang, f[0], f[1]); }
           } else if (u.heavy) T.trample(u.x, u.y, u.rad * 0.7, 0.6);
           if (u.heavy) { FX.dust(u.x + px * off * u.footSide, u.y, 2); if (u.big || u.rad >= 12) B.shake = Math.max(B.shake, 1.5); }
         }
@@ -952,6 +1128,7 @@ G.Battle = function (cfg) {
           else { const hx = dx * df * 0.5, hy = dy * df * 0.5; x[i] += hx; y[i] += hy; x[i + 1] -= hx; y[i + 1] -= hy; }
         }
         if (stiff) for (let i = 2; i <= n; i++) { // whips: each segment leans toward the previous one's direction (stiff near the grip)
+          if (calm && (i > 4 || y[i] >= ground - 1.5)) continue; // at rest only the grip end keeps its shape: bending the coil lying on the ground made it jump and twitch
           const ex = x[i - 1] - x[i - 2], ey = y[i - 1] - y[i - 2], el = SQ(ex * ex + ey * ey) || 1, w = stiff * (1 - i / (n + 1));
           x[i] += (x[i - 1] + (ex / el) * seg - x[i]) * w; y[i] += (y[i - 1] + (ey / el) * seg - y[i]) * w;
         }
@@ -961,10 +1138,52 @@ G.Battle = function (cfg) {
     if (r.cd > 0) r.cd -= dt; if (r.crack > 0) r.crack -= dt;
     return (r.tipV = SQ((x[n] - px[n]) ** 2 + (y[n] - py[n]) ** 2) / h);
   }
+  // A melee swing with a lashing whip or chain (spec.lash) drives the rope instead of letting it trail: drawn back behind
+  // the shoulder in the wind-up, then a loop rolls out along it from the hand to the tip so the lash unrolls FORWARD and
+  // its tip arrives at the target as the blow lands (a crack there), then it recoils and the physics lets it fall with
+  // its weight. Desired shapes are blended in (part of each correction becomes velocity, so it keeps moving naturally).
+  const LASH_W = 0.11, LASH_R = 0.1, LASH_E = 0.16;
+  function lashDrive(r, u, dt, ground) {
+    const sw = u.swing || 0;
+    if (sw > (r.lsw || 0) + 0.02 && u.swingKind !== 'shot') { const t = (u.pend && u.pend.tgt) || u.tgt; r.lash = { t: 0, tgt: t && t.alive ? t : null, face: u.face, cracked: false }; }
+    r.lsw = sw;
+    const L = r.lash; if (!L) return; L.t += dt;
+    if (L.t > LASH_W + LASH_R + LASH_E || (u.stun > 0)) { r.lash = null; return; }
+    const n = r.n, s = r.seg, x = r.x, y = r.y, px = r.px, py = r.py, hx = x[0], hy = y[0], len = n * s, flo = ground - 1;
+    const tg = L.tgt && L.tgt.alive ? L.tgt : null;
+    if (tg) { const tf = tg.spr ? G.unitFrame(tg, B.time) : null, th = Math.max(8, Math.min(44, tf && tf.h ? tf.h : (tg.rad || 8) * 2)); L.tx = tg.x; L.ty = Math.min(flo - 3, tg.y - (tg.alt || 0) - (tg.z || 0) - th * 0.55); } // at its chest
+    else if (L.tx == null) { L.tx = hx + L.face * 40; L.ty = flo - 6; }
+    // the path the lash unrolls along: from the hand through the target, then on beyond it (flatter), down onto the ground
+    let ax = L.tx - hx, ay = L.ty - hy; const D = Math.hypot(ax, ay) || 1; ax /= D; ay /= D;
+    const bx0 = Math.abs(ax) < 0.5 ? L.face : ax, by0 = Math.min(ay, 0.18), bl = Math.hypot(bx0, by0) || 1, bx = bx0 / bl, by = by0 / bl; // past the target it carries on, flatter
+    const path = (a) => { // arc length -> [x, y, tangent x, tangent y]
+      if (a <= D) { const X = hx + ax * a, Y = hy + ay * a; return Y < flo ? [X, Y, ax, ay] : [X, flo, Math.sign(ax) || L.face, 0]; }
+      const e = a - D; let X = L.tx + bx * e, Y = L.ty + by * e;
+      if (Y >= flo) { const eg = by > 0.01 ? (flo - L.ty) / by : e; X = L.tx + bx * eg + (Math.sign(bx) || L.face) * (e - eg); Y = flo; return [X, Y, Math.sign(bx) || L.face, 0]; }
+      return [X, Y, bx, by]; };
+    const t = L.t, rho = Math.max(2.5, Math.min(7, len * 0.05));
+    let w0, p = 1, back = false;
+    if (t < LASH_W) { w0 = 0.16 * (t / LASH_W); back = true; } // the wind-up: pulled back and up off the ground behind the shoulder
+    else if (t < LASH_W + LASH_R) { const q = (t - LASH_W) / LASH_R; p = Math.min(1, q * q * (3 - 2 * q) * 1.04); w0 = 0.55; } // the roll-out
+    else { const q = (t - LASH_W - LASH_R) / LASH_E; w0 = 0.5 * (1 - q); p = 1 - 0.12 * Math.sin(q * Math.PI); } // the recoil, then let go
+    if (!back && p >= 0.98 && !L.cracked) { L.cracked = true; r.forceCrack = true; } // the tip arrives: crack
+    const E = p * len;
+    for (let i = 1; i <= n; i++) {
+      const a = i * s; let dx, dy, w = w0;
+      if (back) { const bkx = -L.face * 0.82, bky = -0.57; dx = hx + bkx * a; dy = Math.min(flo, hy + bky * a + (a * a) / (len * 2.2)); }
+      else if (a <= E) [dx, dy] = path(a);
+      else { // the part still to unroll: a loop at the front of the unrolled part, the rest of the strand doubled back under it
+        const [qx, qy, tx, ty] = path(E); let nx = -ty, ny = tx; if (ny < 0) { nx = -nx; ny = -ny; } const ex = a - E, phi = ex / rho;
+        if (phi <= Math.PI) { dx = qx + nx * rho + (-nx * Math.cos(phi) + tx * Math.sin(phi)) * rho; dy = qy + ny * rho + (-ny * Math.cos(phi) + ty * Math.sin(phi)) * rho; }
+        else { const rest = ex - Math.PI * rho; dx = qx + nx * 2 * rho - tx * rest; dy = qy + ny * 2 * rho - ty * rest; }
+        dy = Math.min(flo, dy); w *= 0.65; }
+      const cx = (dx - x[i]) * w, cy = (dy - y[i]) * w; x[i] += cx; y[i] += cy; px[i] += cx * 0.65; py[i] += cy * 0.65;
+    }
+  }
   const ropeParts = (r, u, sp, dt, ground) => {
     const n = r.n;
-    if (sp.kind === 'whip' && r.act && r.tipV > (sp.crackV || 380) && r.cd <= 0) { // the crack: a flash and sparks at the tip
-      r.cd = 0.32; r.crack = 0.1; const z = ground - r.y[n];
+    if (r.forceCrack || (sp.kind === 'whip' && r.act && !r.lash && r.tipV > (sp.crackV || 380) && r.cd <= 0)) { // the crack: a flash and sparks at the tip
+      r.forceCrack = false; r.cd = 0.32; r.crack = 0.1; const z = ground - r.y[n];
       for (let i = 0; i < 6; i++) { const a = R() * 6.28, v = 40 + R() * 60; B.parts.length < 1400 && B.parts.push({ k: 'p', x: r.x[n], y: ground, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4, vz: Math.sin(a) * v * 0.6, life: 0.18 + R() * 0.12, c: i % 2 ? '#fff6c0' : (sp.embers ? '#ffb040' : '#ffffff'), s: 1, g: 0, fade: 1 }); }
       S.play('arrowHit', { pitch: 9, vol: 0.35 });
     }
@@ -982,7 +1201,7 @@ G.Battle = function (cfg) {
       const act = u.swing > 0 || !!(u.channel && u.channel.t > 0), k = 1 - Math.exp(-dt * (act ? 14 : 8)); // the hand carries the whip's weight: it eases rather than snaps
       if (Math.abs(ax - r.hx) + Math.abs(ay - r.hy) > 80) { r.hx = ax; r.hy = ay; }
       r.hx += (ax - r.hx) * k; r.hy += (ay - r.hy) * k; r.hc += (Math.cos(ang) - r.hc) * k; r.hs += (Math.sin(ang) - r.hs) * k; r.act = act;
-      simRope(r, r.hx, r.hy, Math.atan2(r.hs, r.hc), ground, dt, act); ropeParts(r, u, a.s, dt, ground);
+      simRope(r, r.hx, r.hy, Math.atan2(r.hs, r.hc), ground, dt, act); if (a.s.lash) { u._lash = true; lashDrive(r, u, dt, ground); } ropeParts(r, u, a.s, dt, ground);
     }
   }
   // free ropes: { s, a(fr) -> [x, y] start pin, b(fr) -> [x, y] end target (or null), pull (0..1, 1 = pinned), life, ang,
@@ -1033,21 +1252,21 @@ G.Battle = function (cfg) {
       for (const v of B.units) { if (!v.buffs) continue; for (let i = v.buffs.length - 1; i >= 0; i--) if (v.buffs[i].aura) v.buffs.splice(i, 1); v.auraBy = null; } // last tick's aura, replaced (never doubled up)
       for (const [v, o] of best) { v.buffs.push({ k: 'aspd', v: 1 + o.s, t: 0.6, aura: 'support' }); if (o.a) v.buffs.push({ k: 'armor', v: o.a, t: 0.6, aura: 'support' }); v.auraBy = o.by; } }
     FX.update(dt);
-    const SD = G.SUDDEN_DEATH || 120; // overtime: after this many seconds everyone starts to wither, faster and faster
+    const SD = (G.SUDDEN_DEATH || 120) + (B.sdShift || 0); // overtime: after this many seconds everyone starts to wither, faster and faster
     if (B.time > SD && !B.over) for (const u of B.units) if (u.alive) damageTick(u, u.maxhp * 0.02 * (B.time - SD) * dt * 0.5); // (not once it's over: survivors stand on the field for the result / view)
-    if (!B.over) {
-      // a side is beaten only when every one of ITS OWN units is down: a charmed unit still belongs to its side (a charmed last
-      // survivor of yours no longer hands the enemy the win). Both sides wiped out together counts as your win.
+    if (!B.over) { // a side is beaten only when every one of ITS units is dead: a charmed enemy still counts as an enemy (it turns back)
       const home = (u) => (u.charm ? u.charm.team : u.team);
       const a = B.units.some((u) => u.alive && home(u) === 0), e = B.units.some((u) => u.alive && home(u) === 1);
-      if (!a || !e) { B.over = true; B.winner = a || !e ? 0 : 1; B.endT = 1.8; S.play(B.winner === 0 ? 'win' : 'lose');
+      if (!a || !e) { B.over = true; B.winner = a || !e ? 0 : 1; B.endT = 1.8; S.play(B.winner === 0 ? 'win' : 'lose'); // (both sides wiped out together: your win)
         for (const u of B.units) if (u.charm) { u.team = u.charm.team; u.charm = null; u.tgt = null; } } // the spell breaks: survivors stand with their own side
     } else B.endT -= dt;
   };
-  B.survivingCards = () => { const set = new Set(); for (const u of B.units) if (u.alive && u.team === 0) set.add(u.card.uid); return set; };
+  B.survivingCards = () => { const set = new Set(); for (const u of B.units) if (u.alive && (u.charm ? u.charm.team : u.team) === 0) set.add(u.card.uid); return set; };
   // ---------- API for unit family files (abilities / passives) — see CONTRACT.md ----------
   B.api = {
+    throwAct: (u, t, o, opt) => throwAct(u, t, o, opt), // a visible throw: windup → release at the hand (shoot) → follow-through
     B, T, FX, R, S, get units() { return B.units; },
+    sweepKindOf: (u) => sweepKind(u), // (which swarm sweep a unit would use: slash / swipe / slam / tail / spin, or null)
     damage: (src, t, amt, o) => damage(src, t, amt, o || {}),
     heal: (u, amt) => heal(u, amt),
     status: applyStatus,
@@ -1056,13 +1275,15 @@ G.Battle = function (cfg) {
     summon, transform: (u, id, o) => doTransform(u, id, o || {}),
     channel: (u, dur, fn) => { u.channel = { id: 'custom', t: dur, tick: 0, fn, el: 0 }; },
     buff: (u, k, v, t, src) => addBuff(u, k === 'hot' ? { k, v, t, by: CREDIT || ACTOR || undefined } : { k, v, t }, src === undefined ? abilSrc() : src), // heal-over-time remembers its healer (stats); the same ability's buff refreshes rather than stacks
-    charm, swallow, burrow,
+    charm, swallow, burrow, fear,
+    toss: (src, v, vx, vy, vz) => { if (!v || !v.alive) return; v.vx = vx; v.vy = vy; v.vz = vz; v.z = Math.max(v.z, 1); v.tossBy = src || null; }, // hurl a unit: it crashes into its friends where it lands
     enemies: enemiesOf, allies: alliesOf, dist, flying,
     nearest: (u, list) => (list || []).reduce((b, v) => (!b || dist(u, v) < dist(u, b) ? v : b), null),
     text: (x, y, s, c, z) => FX.text(x, y, s, c || '#fff', z || 1),
     label: (u, s) => label(u, s), stun: (u, s) => stunU(u, s), resist: resistOf,
     canSnatch: (u, v, medium) => canSnatch(u, v, medium), snatch: (u, v, o) => { if (!canSnatch(u, v, o && o.medium)) return false; u.snatch = { v, o: o || {}, t: 0 }; return true; }, // the Roc's Sky Snatch
     rope: (o) => freeRope(o), // physics rope driven by an ability (see the rope section above)
+    moveTo: (u, x, y, mul, dt) => moveTo(u, x, y, mul == null ? 1 : mul, dt), faceTo: (u, x) => faceTo(u, x, 1), reachUp: (u, t) => reachUp(u, t), rngd: (u) => rngd(u), // (js/props.js walks a giant to a rock)
   };
   B.start = () => { B.started = true; S.play('horn'); for (const u of B.units.slice()) runPassive(u, 'onStart'); if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)
   return B;

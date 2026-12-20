@@ -42,9 +42,10 @@ G.BattleScene = (kind, col = 0) => {
   const enemies = RN.enemyArmy(kind, col).map((e) => Object.assign({}, e, { x: e.x + EDX, y: Math.round(e.y * EKY) }));
   const AMB = kind === 'ambush' && G.Ambush ? G.Ambush.make({ enemies, FW, FH, ZX }) : null; // ambush: hides the war party, then springs it (js/ambush.js)
   const SEAK = G.Sea && G.Sea.kinds && G.Sea.kinds[kind] ? kind : null; // a fight at sea, on the ship's deck (js/sea.js)
+  const ORC = G.Orcus && G.Orcus.isFinal(kind, s) ? G.Orcus.scene(() => B, s, () => { res = null; phase = 'fight'; view = false; }) : null; // the final boss: Orcus and his false victory (js/units/orcus.js)
   G.setMusic(kind === 'boss' ? (s.stage >= G.BIOMES.length - 1 ? 'final' : 'boss') : 'battle' + G.world());
   let placed = [], B = null, phase = 'deploy', speed = G.battleSpeed(), paused = false, // speed carries over from the last fight (and across sessions)
-       spellSel = null, used = new Set(), res = null, ghost = null,
+       spellSel = null, spellDrag = null, used = new Set(), res = null, ghost = null,
        view = false; // after the fight: the result box tucked away to look over the field (survivors hoverable)
   const build = () => { B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: RN.has('whetstone') ? 1.15 : 1, tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK }); if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); };
   const enemyInfo = new Map(); // stable info objects so hover details don't flicker
@@ -105,6 +106,19 @@ G.BattleScene = (kind, col = 0) => {
     };
     ghost = { card, x: G.input.x, y: G.input.y };
   }
+  // a spell card in the fight: a tap picks it (then tap the field, as before); pressing and dragging carries it out onto
+  // the battlefield and casts it where it's let go. Let go back over the bar (or off the field) and nothing is spent
+  function spellPress(sp) {
+    if (used.has(sp.uid) || B.over) return;
+    G.input.drag = {
+      move: (x, y) => { if (!G.input.moved) return; if (!spellDrag) { spellSel = null; G.Sfx.play('cardSelect'); } spellDrag = { sp, x, y }; },
+      drop: (x, y, moved) => { const d = spellDrag; spellDrag = null;
+        if (!moved || !d) { spellSel = spellSel === sp ? null : sp; G.Sfx.play('cardSelect'); return; } // a tap
+        if (y < FH && !B.over && !used.has(sp.uid)) { const [wx, wy] = toWorld(x, y); B.castSpell(sp.id, wx, wy, sp.tier || 1); used.add(sp.uid); }
+        else G.Sfx.play('card'); }, // dropped back on the bar: cancelled
+      cancel: () => { spellDrag = null; },
+    };
+  }
   // a press that only becomes a drag once the pointer moves; holding still shows details instead
   function pending(start) { G.input.drag = { move: (x, y) => { if (!G.input.moved) return; start(); const d = G.input.drag; if (d && d.move) d.move(x, y); }, drop: () => {}, cancel: () => {} }; }
   // every unit on the field gets its own pressable box sized to its sprite (press-and-hold or hover shows its details)
@@ -113,7 +127,7 @@ G.BattleScene = (kind, col = 0) => {
     for (const u of list) {
       const own = u.team === 0, p = own ? placed.find((q) => q.card === u.card) : null;
       let info = u.card; if (!own) { if (!enemyInfo.has(u.card.uid)) enemyInfo.set(u.card.uid, Object.assign({ kind: 'unit', enemy: true }, u.card)); info = enemyInfo.get(u.card.uid); }
-      if (view && u.card) { if (!liveInfo.has(u)) liveInfo.set(u, Object.assign({ kind: 'unit' }, u.card, own ? {} : { enemy: true }, { live: u })); info = liveInfo.get(u); }
+      if (phase !== 'deploy' && u.card) { if (!liveInfo.has(u)) liveInfo.set(u, Object.assign({ kind: 'unit' }, u.card, own ? {} : { enemy: true }, { live: u, liveB: B })); info = liveInfo.get(u); } // in the fight (and viewing after it): this unit's live stats
       const hgt = u.spr.h + 6, w = Math.max(16, Math.min(hgt * 0.95, u.rad * 2.4 + 10)), top = u.y - (u.alt || 0) - (u.z || 0) - hgt;
       const [sx, sy] = toScreen(u.x - w / 2, top), sh = Math.min(FH - sy, (hgt + 6) * z); if (sh <= 0) continue;
       const down = phase === 'deploy' && p ? () => pending(() => { placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) : startPan;
@@ -135,14 +149,16 @@ G.BattleScene = (kind, col = 0) => {
     };
   }
   function finish() {
-    const won = B.winner === 0;
-    s.inBattle = null; if (won && kind === 'boss') s.bossCleared = true; // saved below: a reload won't restart a finished fight
+    const won = B.winner === 0, fake = !!(ORC && ORC.fake()); // fake: Orcus's false victory (the box shows; nothing is paid or tallied until he falls for good)
+    s.inBattle = null; if (won && kind === 'boss' && !fake) s.bossCleared = true; // saved below: a reload won't restart a finished fight
     res = { won, lines: [], total: 0, shown: 0, t: 0, tame: null };
-    s.stats.kills += B.units.filter((u) => u.team === 1 && !u.alive).length;
+    if (!fake) s.stats.kills += B.units.filter((u) => u.team === 1 && !u.alive).length;
+    if (G.runTally && kind !== 'tutorial' && !fake) G.runTally(B, won); // run-long damage / tanking per card (the MVP), our losses (js/runend.js)
+    if (ORC) ORC.onFinish(won);
     if (won) {
       res.lines = RN.reward(Math.max(0, RN.teamMax() - cost()), kind);
       res.total = res.lines.reduce((a, l) => a + l[1], 0);
-      s.money += res.total; s.stats.wins++;
+      if (!fake) { s.money += res.total; s.stats.wins++; }
       if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: w.tame || w.tier /* tamed a tier below the alpha you beat */ }, chance: Math.min(0.95, (RN.has('whistle') ? 0.75 : 0.5) + (placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid) ? 0.25 : 0)), rolled: false }; res.tame.ok = RN.rnd() < res.tame.chance; }
     }
     if (kind === 'tutorial') { s.started = true; RN.genMap(); }
@@ -165,6 +181,7 @@ G.BattleScene = (kind, col = 0) => {
       if (!paused || res) { if (speed < 1) B.update(Math.min(dt, 1 / 30) * speed); else for (let i = 0; i < speed; i++) B.update(Math.min(dt, 1 / 30)); } // ½× runs one slowed step; paused: nothing moves
       if (AMB && phase === 'fight' && (!paused || res)) AMB.tick(B, Math.min(dt, 1 / 30) * speed);
       if (phase === 'fight' && B.over && B.endT <= 0) { phase = 'result'; finish(); }
+      if (ORC) ORC.update(dt);
       if (res) { res.t += dt; const n = Math.min(res.lines.length, Math.floor(res.t / 0.35)); while (res.shown < n) { res.shown++; G.Sfx.play('cashTick', { i: res.shown }); }
         if (res.won && res.shown >= res.lines.length && !res.totalPlayed && res.t > res.lines.length * 0.35 + 0.25) { res.totalPlayed = true; G.Sfx.play('cashTotal'); res.coins = Array.from({ length: 26 }, (_, k) => ({ x: G.W / 2 + 120, y: 62 + 52 + res.lines.length * 19, vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 160, r: Math.random() * 6 })); }
         if (res.coins) for (const q of res.coins) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt; q.r += dt * 10; } }
@@ -179,14 +196,16 @@ G.BattleScene = (kind, col = 0) => {
       if (live) G.hit(0, 20, G.W, FH - 20, { down: startPan });
       if (!res && phase === 'deploy') for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; // grab area around each placed squad, under the per-unit boxes
         G.hit(sx - 18 * z, sy - 24 * z, 36 * z, 34 * z, { info: p.card, down: () => pending(() => { placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) }); }
-      if (live && !spellSel) fieldHits();
+      if (live && !spellSel && !spellDrag) fieldHits();
       c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
       c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
       B.viewTop = cam.y + (phase === 'deploy' ? 20 : 36) / cam.z; // the world y under the title bar (and the fight's "3 vs 4"): health bars and status icons stay below it
       G.drawBattle(c, B, t);
       if (AMB) AMB.drawWorld(c, t);
+      if (ORC) ORC.drawWorld(c, t);
       if (phase === 'deploy') worldDeploy(c, t);
-      if (spellSel && G.input.y < FH) { const sp = G.SPELLS[spellSel.id], r0 = G.spellTier ? G.spellTier(sp, spellSel.tier || 1).r : sp.radius, r = r0 > 200 ? 30 : r0, [wx, wy] = toWorld(G.input.x, G.input.y); c.strokeStyle = '#ffd23a'; c.lineWidth = 1.5 / cam.z; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(wx, wy, r, r * 0.55, 0, 0, 7); c.stroke(); c.setLineDash([]); }
+      const aimSp = spellDrag ? spellDrag.sp : spellSel; // a spell being dragged, or picked and waiting for a tap: show where it lands
+      if (aimSp && G.input.y < FH) { const sp = G.SPELLS[aimSp.id], r0 = G.spellTier ? G.spellTier(sp, aimSp.tier || 1).r : sp.radius, r = r0 > 200 ? 30 : r0, [wx, wy] = toWorld(G.input.x, G.input.y); c.strokeStyle = '#ffd23a'; c.lineWidth = 1.5 / cam.z; c.setLineDash([3, 2]); c.beginPath(); c.ellipse(wx, wy, r, r * 0.55, 0, 0, 7); c.stroke(); c.setLineDash([]); }
       c.restore();
       if (AMB) AMB.drawHud(c, t);
       // header
@@ -196,13 +215,14 @@ G.BattleScene = (kind, col = 0) => {
         c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - 30, 20, 60, 15); G.txt(c, `${a}`, G.W / 2 - 8, 27.5, '#6aa8ff', 12, 'right'); G.txt(c, 'vs', G.W / 2, 27.5, '#cfc6d8', 9, 'center'); G.txt(c, `${e}`, G.W / 2 + 8, 27.5, '#ff6a6a', 12); }
       // zoom controls
       if (live) {
-        G.button(c, '−', G.W - 80, 24, 22, 20, '#4a3e58', () => zoomAt(1 / 1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z <= Math.max(1, G.W / FW) + 0.01 });
-        G.button(c, '+', G.W - 54, 24, 22, 20, '#4a3e58', () => zoomAt(1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z >= 2.99 });
-        if (cam.z > 1.01) G.button(c, '1×', G.W - 28, 24, 24, 20, '#4a3e58', () => { cam.z = 1; clampCam(); }, { size: 10 });
+        const zy = phase === 'deploy' ? 6 : 28; // (in the fight the Stats button holds the corner above them)
+        G.button(c, '−', G.W - 80, zy, 22, 20, '#4a3e58', () => zoomAt(1 / 1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z <= Math.max(1, G.W / FW) + 0.01 });
+        G.button(c, '+', G.W - 54, zy, 22, 20, '#4a3e58', () => zoomAt(1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z >= 2.99 });
+        if (cam.z > 1.01) G.button(c, '1×', G.W - 28, zy, 24, 20, '#4a3e58', () => { cam.z = 1; clampCam(); }, { size: 10 });
       }
-      if (live) G.drawTraits(c, placed.map((p) => p.card), Math.round(((B.T.campX || 0) - cam.x) * cam.z) + 6 > 4 ? Math.min(150, Math.round(((B.T.campX || 0) - cam.x) * cam.z) + 6) : 4, 26, t, phase !== 'deploy');
+      if (live) G.drawTraits(c, placed.map((p) => p.card), Math.round(((B.T.campX || 0) - cam.x) * cam.z) + 6 > 4 ? Math.min(150, Math.round(((B.T.campX || 0) - cam.x) * cam.z) + 6) : 4, 31, t, phase !== 'deploy');
       if (phase === 'deploy') drawDeploy(c, t); else drawFight(c, t);
-      if (res && !view) { c.save(); c.globalAlpha = Math.min(1, Math.max(0.05, (G.time - (res.back || -9)) / 0.18)); drawResult(c, t); c.restore(); } else if (res) drawView(c, t); // (the box fades back in)
+      if (ORC && ORC.drawScreen(c, t)) { /* the hand tears the box down (js/units/orcus.js) */ } else if (res && !view) { c.save(); c.globalAlpha = Math.min(1, Math.max(0.05, (G.time - (res.back || -9)) / 0.18)); drawResult(c, t); c.restore(); } else if (res) drawView(c, t); // (the box fades back in)
       if (phase !== 'deploy') drawStats(c, t);
     },
   };
@@ -220,7 +240,7 @@ G.BattleScene = (kind, col = 0) => {
     for (const p of placed) { c.strokeStyle = '#ffffff'; c.globalAlpha = 0.35 + Math.sin(t * 4) * 0.15; c.beginPath(); c.ellipse(p.x, p.y + 2, 16, 7, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
   }
   function drawDeploy(c, t) {
-    { const [zs] = toScreen(ZX, 0), [es] = toScreen(ZX + 40, 0); if (zs > 70) G.txt(c, 'YOUR SIDE', zs - 50, 30, '#9ac0ff', 10); if (es < G.W - 120) G.txt(c, 'ENEMY', G.W - 90, 30, '#ff9a9a', 10, 'right'); }
+    { const [zs] = toScreen(ZX, 0), [es] = toScreen(ZX + 40, 0); if (zs > 70) G.txt(c, 'YOUR SIDE', zs - 50, 33, '#9ac0ff', 10); if (es < G.W - 130) G.txt(c, 'ENEMY', G.W - 12, 33, '#ff9a9a', 10, 'right'); }
 
     bar(c);
     // hand (compresses when full)
@@ -242,10 +262,11 @@ G.BattleScene = (kind, col = 0) => {
     c.strokeStyle = blink ? '#ff4a4a' : full ? 'rgba(255,210,58,0.85)' : 'rgba(120,170,255,0.6)'; c.lineWidth = 1; c.strokeRect(mx - 2.5, FH + 3.5, 169, 30);
     if (G.icons.banner) c.drawImage(G.icons.banner, mx, FH + 5, 14, 14);
     G.txt(c, 'TEAM', mx + 17, FH + 12, '#b8d0ff', 12, 'left', true, true);
-    G.txt(c, `${cu} / ${tm}`, G.W - 9, FH + 12, tcol, 17, 'right', true, true);
+    { const tt = `${cu} / ${tm}`; let fs = 17; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; while (fs > 11 && c.measureText(tt).width > 100) { fs--; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; }
+      G.txt(c, tt, G.W - 9, FH + 13, tcol, fs, 'right', true, true); }
     const pw = Math.min(11, 162 / tm); for (let i = 0; i < tm; i++) { c.fillStyle = '#140c10'; c.fillRect(mx + i * pw, FH + 22, pw - 1, 9); c.fillStyle = i < cu ? (blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff') : '#3a3040'; c.fillRect(mx + i * pw + 1, FH + 23, pw - 3, 7); }
-    G.txt(c, `Unused slots pay +$${Math.max(0, tm - cu)}`, mx, FH + 39, '#7dff8a', 10);
-    G.button(c, 'FIGHT!', mx + 14, FH + 44, 140, 26, '#c0402a', () => { phase = 'fight'; remember(); B.start(); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
+    G.txt(c, `Unused slots pay +$${Math.max(0, tm - cu)}`, mx, FH + 41, '#7dff8a', 10);
+    G.button(c, 'FIGHT!', mx + 14, FH + 50, 140, 26, '#c0402a', () => { phase = 'fight'; remember(); B.start(); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
     if (kind === 'tutorial' && !placed.length) G.txt(c, 'Drag your card onto the blue zone', 150, FH - 14, '#ffd23a', 13);
     if (cam.z === 1 && kind === 'tutorial') G.txt(c, 'Scroll or pinch to zoom · drag the ground to pan', G.W - 170, FH - 10, '#cfc6d8', 9, 'center');
     if (ghost) {
@@ -257,24 +278,26 @@ G.BattleScene = (kind, col = 0) => {
   function drawFight(c, t) {
     bar(c);
     let x = 8;
-    const K = G.CARD_K || 1, cw = Math.round(46 * K), ch = Math.round(64 * K), fy = FH + 14 - Math.round((ch - 64) * 0.5), step = Math.min(cw + 3, placed.length > 1 ? (G.W - 340 - cw) / (placed.length - 1) : cw);
+    const K = G.CARD_K || 1, cw = Math.round(46 * K), ch = Math.round(64 * K), fy = Math.min(FH + 19, G.H - ch - 2), step = Math.min(cw + 3, placed.length > 1 ? (G.W - 340 - cw) / (placed.length - 1) : cw);
     placed.forEach((p) => { const alive = B.units.filter((u) => u.alive && u.team === 0 && u.card === p.card).length;
       G.drawCard(c, p.card, x, fy, cw, ch, { time: t, dim: !alive }); G.hit(x, fy, step, ch, { info: p.card });
       if (!alive) c.drawImage(G.icons.skull, x + cw / 2 - 10, fy + ch / 2 - 12, 20, 20);
-      else { c.fillStyle = '#140c10'; c.fillRect(x + cw / 2 - 9, FH + 3, 18, 12); G.txt(c, `${alive}`, x + cw / 2, FH + 9, '#7dff8a', 11, 'center', false); }
+      else { const by = Math.max(FH + 4, fy - 14); c.fillStyle = '#140c10'; c.fillRect(x + cw / 2 - 10, by, 20, 12); c.strokeStyle = 'rgba(125,255,138,0.45)'; c.lineWidth = 1; c.strokeRect(x + cw / 2 - 9.5, by + 0.5, 19, 11); G.txt(c, `×${alive}`, x + cw / 2, by + 6.5, '#7dff8a', 10, 'center', false); }
       x += step; });
     x = Math.max(x + cw - step + 12, G.W - 310);
     if (s.spells.length) G.txt(c, 'SPELLS', x, fy - 6, '#d8c8ff', 10);
     s.spells.forEach((sp) => { const u = used.has(sp.uid), sel = spellSel === sp;
       G.drawCard(c, sp, x, fy + 2 - (sel ? 6 : 0), cw, ch, { time: t, dim: u || B.over, sel });
-      G.hit(x, fy - 4, cw, ch + 6, { info: sp, click: () => { if (!u && !B.over) { spellSel = sel ? null : sp; G.Sfx.play('cardSelect'); } } }); x += cw + 4; });
-    if (spellSel) G.txt(c, `Tap the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, FH - 12, '#ffd23a', 12, 'center');
+      G.hit(x, fy - 4, cw, ch + 6, { info: sp, down: () => spellPress(sp) }); x += cw + 4; });
+    if (spellDrag && spellDrag.x != null) { const gw = cw + 4, gh = ch + 6; G.drawCard(c, spellDrag.sp, Math.round(spellDrag.x - gw / 2), Math.round(spellDrag.y - gh - 8), gw, gh, { time: t, sel: true }); } // the card, carried
+    if (spellDrag && spellDrag.x != null) G.txt(c, spellDrag.y < FH ? `Release to cast ${G.SPELLS[spellDrag.sp.id].name}` : 'Drop it on the battlefield to cast (or back here to cancel)', G.W / 2, FH - 12, spellDrag.y < FH ? '#ffd23a' : '#d8c8ff', 12, 'center');
+    else if (spellSel) G.txt(c, `Tap the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, FH - 12, '#ffd23a', 12, 'center');
     // speed: ½× → 1× → 2× → 3×, and pause / resume underneath (paused: nothing moves, but details, stats and the menu still work)
     G.button(c, `${speed === 0.5 ? '½' : speed}× speed`, G.W - 92, FH + 6, 84, 24, '#5a4a6a', () => { speed = { 0.5: 1, 1: 2, 2: 3, 3: 0.5 }[speed] || 1; G.battleSpeed(speed); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
     G.button(c, paused ? 'Resume' : 'Pause', G.W - 92, FH + 34, 84, 22, paused ? '#3d8b4a' : '#4a3e58', () => { paused = !paused; G.Sfx.play('cardSelect'); }, { size: 11, disabled: !!B.over });
     G.txt(c, `${Math.floor(B.time)}s`, G.W - 50, FH + 68, B.time > (G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13, 'center');
-    if (paused && !B.over) { c.fillStyle = 'rgba(10,6,12,0.5)'; c.fillRect(0, FH / 2 - 17, G.W, 34); G.txt(c, 'PAUSED', G.W / 2, FH / 2, '#ffd23a', 20, 'center', true, true); G.txt(c, 'tap Resume to continue', G.W / 2, FH / 2 + 12, '#cfc6d8', 8, 'center'); }
-    if (B.time > (G.SUDDEN_DEATH || 120)) G.txt(c, 'SUDDEN DEATH', G.W / 2, 34, '#ff4a4a', 14, 'center', true, true);
+    if (paused && !B.over) { const py = FH - 17; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(0, py - 13, G.W, 26); G.txt(c, 'PAUSED', G.W / 2, py - 2, '#ffd23a', 16, 'center', true, true); G.txt(c, 'tap Resume to continue', G.W / 2, py + 9, '#cfc6d8', 8, 'center'); }
+    if (B.time > (G.SUDDEN_DEATH || 120)) G.txt(c, 'SUDDEN DEATH', G.W / 2, 45, '#ff4a4a', 14, 'center', true, true); // (under the "3 vs 4" counter)
   }
   // ---------- battle stats: the Stats button (top-right corner) slides out a panel on the right with each unit's share of
   // damage dealt, healing done and damage tanked (raw, before armor). Live during the fight (refreshed a few times a
@@ -292,7 +315,7 @@ G.BattleScene = (kind, col = 0) => {
   function drawStats(c, t) {
     const fdt = Math.min(0.1, Math.max(0, G.time - (ST.lt == null ? G.time : ST.lt))); ST.lt = G.time;
     ST.slide += ((ST.open ? 1 : 0) - ST.slide) * Math.min(1, fdt * 14);
-    const box = res && !view, PW = statsPW(), y0 = box ? 30 : 48, y1 = box ? G.H - 8 : FH - 6, px = Math.round(G.W - PW * ST.slide); // (y0: below the Stats button, and the zoom controls when they show)
+    const box = res && !view, PW = statsPW(), y0 = box ? 30 : 52, y1 = box ? G.H - 8 : FH - 6, px = Math.round(G.W - PW * ST.slide); // (y0: below the Stats button, and the zoom controls when they show)
     // the Stats button, top-right (the menu plaque is top-left): a little bar chart and the word; it closes the panel too
     { const bw = 58, bh = 19, bx = G.W - bw - 3, by = 3;
       G.button(c, '', bx, by, bw, bh, ST.open ? '#7a6230' : '#4a5a8a', null, { size: 10 }); // (drawn here, pressed via the labelled hit below)
@@ -354,12 +377,14 @@ G.BattleScene = (kind, col = 0) => {
       const soft = kind === 'tame' || kind === 'mimic' || kind === 'ambush' || !!SEAK;
       G.txt(c, SEAK ? G.Sea.kinds[SEAK].lost : kind === 'tame' ? 'The beast escaped' : kind === 'mimic' ? 'The mimic scuttled off' : kind === 'ambush' ? 'You broke out and fled' : 'DEFEAT', (x + w / 2), y + 44, '#ff6a5a', 26, 'center', true, true);
       G.txt(c, SEAK ? G.Sea.kinds[SEAK].lostSub : soft ? 'No reward this time, but your camp stands.' : 'Your camp has fallen. The run is over.', (x + w / 2), y + 90, '#e8d0d0', 12, 'center');
+      if (G.quip) G.flavorText(c, `"${res.quip || (res.quip = G.quip(soft ? 'soft' : 'loss'))}"`, x + w / 2, y + 128, w - 40, { size: 11, col: '#ffcf8a' });
       G.button(c, SEAK ? 'Onward' : soft ? 'Back to map' : 'Continue', (x + w / 2) - 70, y + h - 46, 140, 30, '#7a4a3a', cont, { size: 13 }); return;
     }
     G.txt(c, SEAK ? G.Sea.kinds[SEAK].won + '!' : kind === 'tame' ? 'Beast defeated!' : kind === 'mimic' ? 'Mimic slain!' : kind === 'ambush' ? 'Ambush repelled!' : 'Territory claimed!', (x + w / 2), y + 26, '#ffd23a', 19, 'center', true, true);
     res.lines.slice(0, res.shown).forEach(([l, v], i) => { G.txt(c, l, x + 24, y + 58 + i * 19, '#f0e4c8', 12); G.txt(c, `+$${v}`, x + w - 24, y + 58 + i * 19, '#ffd23a', 13, 'right'); });
     const done = res.shown >= res.lines.length;
     if (done) G.txt(c, `Total  +$${res.total}`, x + w - 24, y + 62 + res.lines.length * 19, '#fff', 15, 'right');
+    if (done && G.quip && !(res.tame && res.t <= res.lines.length * 0.35 + 1.2)) G.flavorText(c, `"${res.quip || (res.quip = G.quip('win'))}"`, x + w / 2, y + (res.tame ? 171 : 168), w - 40, { size: 10.5, col: '#ffcf8a', lines: 1 });
     if (done && res.tame) {
       const ty = y + 150, rolled = res.t > res.lines.length * 0.35 + 1.2;
       if (!rolled) G.txt(c, `Attempting to tame (${Math.round(res.tame.chance * 100)}%)` + '.'.repeat(1 + ((t * 4) | 0) % 3), (x + w / 2), ty, '#cfe4ff', 13, 'center');
@@ -368,7 +393,7 @@ G.BattleScene = (kind, col = 0) => {
       if (!rolled) return;
     }
     if (res.coins) for (const q of res.coins) if (q.y < G.H + 10) { const w = Math.abs(Math.cos(q.r)) * 10 + 1; c.drawImage(G.icons.coin, q.x - w / 2, q.y - 5, w, 10); }
-    if (done) G.button(c, SEAK ? 'Claim the plunder' : kind === 'boss' ? 'Claim the stage' : kind === 'tame' ? 'Back to map' : kind === 'mimic' ? 'Claim the hoard' : 'To the shop', (x + w / 2) - 75, y + h - 42, 150, 30, '#3d8b4a', cont, { size: 13 });
+    if (done) G.button(c, ORC ? ORC.label() : SEAK ? 'Claim the plunder' : kind === 'boss' ? 'Claim the stage' : kind === 'tame' ? 'Back to map' : kind === 'mimic' ? 'Claim the hoard' : 'To the shop', (x + w / 2) - 75, y + h - 42, 150, 30, '#3d8b4a', ORC && ORC.fake() ? () => ORC.tear(x, y, w, h) : cont, { size: 13 });
   }
 };
 
@@ -763,7 +788,7 @@ G.ShopScene = (opts = {}) => {
             shadow(x, y2); if (on) glowSel(x, py);
             G.drawRelic(c, r, x, py, cw, ch, t); G.wrap(c, r.name, x + cw / 2, py + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center');
             G.hit(x, y2, cw, ch, { info: { relic: rid }, click: toggle(on, pk) });
-            plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); s.money -= rp; s.relics.push(rid); sh().relic = null; G.Sfx.play('relic'); RN.save(); say('relic', { jingle: true }); }, pk);
+            plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); s.money -= rp; s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); RN.save(); say('relic', { jingle: true }); }, pk);
           } else sold(x, y2); }
         sh().packs.forEach((p, i) => {
           const pn = (p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (p.jumbo ? 2 : 0), x = Math.round(packX(i));
@@ -786,7 +811,9 @@ G.ShopScene = (opts = {}) => {
   return me;
 };
 G.drawRelic = (c, r, x, y, w, h, t) => {
-  c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = '#c8a040'; c.fillRect(x, y, w, h);
-  const gr = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); gr.addColorStop(0, '#4a3a5a'); gr.addColorStop(1, '#1a1220'); c.fillStyle = gr; c.fillRect(x + 3, y + 3, w - 6, h - 6);
+  const fb = G.drawFrame ? G.frameThick(Math.round(w)) : 3; // a carved gold frame (js/cards.js)
+  if (!G.drawFrame) { c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = '#c8a040'; c.fillRect(x, y, w, h); }
+  const gr = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); gr.addColorStop(0, '#4a3a5a'); gr.addColorStop(1, '#1a1220'); c.fillStyle = gr; c.fillRect(x + fb, y + fb, w - fb * 2, h - fb * 2);
   const s = Math.max(2, Math.floor(w / 22)); c.drawImage(G.icons[r.icon], x + w / 2 - 8 * s, y + h / 2 - 8 * s + Math.sin(t * 2) * 2, 16 * s, 16 * s);
+  if (G.drawFrame) G.drawFrame(c, 'legendary', x, y, w, h, { gem: false, plain: true });
 };

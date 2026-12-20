@@ -225,6 +225,14 @@
       O.dx += (W[0] * w + X[0] * sk) * tk; O.dy += (W[1] * w + X[1] * sk) * tk; O.rot += (W[2] * w + X[2] * sk) * rk;
       O.sx *= 1 + (W[3] - 1) * w + (X[3] - 1) * sk; O.sy *= 1 + (W[4] - 1) * w + (X[4] - 1) * sk;
     }
+    // a throw (battle.js throwAct): lean back into the windup (a stoop for the rock first, or a beast's nose down to it),
+    // snap forward through the release, ease back
+    if (u.throwA && !(u.throwA.done && (u.swing > 0 || u.moving))) { const A = u.throwA, t = A.t, T1 = A.T1;
+      const w = t < T1 ? ease(Math.min(1, t / T1)) : Math.max(0, 1 - (t - T1) / 0.06), r = t < T1 ? 0 : t < T1 + 0.07 ? (t - T1) / 0.07 : Math.max(0, 1 - (t - T1 - 0.07) / Math.max(0.05, A.T2 - 0.07));
+      if (A.style === 'head') { O.rot += (0.16 * w - 0.22 * r) * rk; O.dx += (0.8 * w + 1.6 * r) * tk; O.sy *= 1 - 0.05 * w + 0.04 * r; }
+      else { let st = 0, wb = w; if (A.style === 'scoop' && t < T1) { const k = t / T1; st = k < 0.4 ? Math.sin(Math.PI * 0.5 * k / 0.4) : Math.max(0, 1 - (k - 0.4) / 0.2); wb = k < 0.4 ? 0 : ease((k - 0.4) / 0.6); }
+        const lb = u.spr && u.spr.throw ? 0.07 : 0.13; O.rot += (0.26 * st - lb * wb + 0.16 * r) * rk; O.dy += 1.5 * st; O.dx += (-1.6 * wb + 2.8 * r) * tk; O.sy *= 1 - 0.06 * st + 0.03 * wb - 0.02 * r; O.sx *= 1 + 0.03 * r; }
+    }
     // a shot slams into the raised shield: rock back a pixel or two and lean away from it
     if (u.blockK > 0) { const q = u.blockK * u.blockK; O.dx -= 1.6 * q * tk; O.rot -= 0.07 * q * rk; }
     // landing squash

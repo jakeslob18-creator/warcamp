@@ -27,14 +27,24 @@ G.Run = (() => {
   const SAVE = 'warcamp_run_v1';
   let R = G.Art.rng(Date.now() & 0xffffff);
   const rnd = () => R(), pick = (a) => a[(rnd() * a.length) | 0];
+  // left-to-right order for cards in hand: rarity, then species (spells after units), then card, then tier (high first)
+  G.cardOrder = (a, b) => {
+    const da = (a.kind === 'spell' ? G.SPELLS : G.UNITS)[a.id] || {}, db = (b.kind === 'spell' ? G.SPELLS : G.UNITS)[b.id] || {};
+    const ri = (d) => { const i = G.RARITIES.findIndex((r) => r.id === d.rarity); return i < 0 ? 99 : i; };
+    const sp = (c) => (c.kind === 'spell' ? 1 : 0), race = (c, d) => (c.kind === 'spell' ? '~spell' : d.race || '~');
+    return ri(da) - ri(db) || sp(a) - sp(b) || race(a, da).localeCompare(race(b, db)) || String(a.id).localeCompare(String(b.id)) || (b.tier || 1) - (a.tier || 1);
+  };
   const RN = {
     s: null,
     fresh() {
       RN.s = { stage: 0, money: 0, hand: [], spells: [], relics: [], gems: [], map: null, node: 'start', visited: ['start'], shop: null, stats: { wins: 0, kills: 0 }, seed: (Math.random() * 1e9) | 0, started: false };
       R = G.Art.rng(RN.s.seed);
     },
-    save() { try { localStorage.setItem(SAVE, JSON.stringify(RN.s)); } catch (e) {} },
-    load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.started) { d.hand = (d.hand || []).filter((c) => G.UNITS[c.id]); d.spells = (d.spells || []).filter((c) => G.SPELLS[c.id]); if (d.shop) d.shop.slots = (d.shop.slots || []).filter((o) => o.item || (o.card && (G.UNITS[o.card.id] || G.SPELLS[o.card.id]))); RN.s = d; R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
+    save() { RN.sortHand(); try { localStorage.setItem(SAVE, JSON.stringify(RN.s)); } catch (e) {} }, // (every change ends in a save: the hand stays in order)
+    // the hand is always in order, left to right: rarity first (common → mythic), then species side by side within a
+    // rarity (spells after the units of their rarity), then by card, higher tier first
+    sortHand() { if (!RN.s) return; if (RN.s.hand) RN.s.hand.sort(G.cardOrder); if (RN.s.spells) RN.s.spells.sort(G.cardOrder); },
+    load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.started) { d.hand = (d.hand || []).filter((c) => G.UNITS[c.id]); d.spells = (d.spells || []).filter((c) => G.SPELLS[c.id]); if (d.shop) d.shop.slots = (d.shop.slots || []).filter((o) => o.item || (o.card && (G.UNITS[o.card.id] || G.SPELLS[o.card.id]))); RN.s = d; RN.sortHand(); R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
     hasSave() { try { const d = JSON.parse(localStorage.getItem(SAVE)); return !!(d && d.started); } catch (e) { return false; } },
     clear() { try { localStorage.removeItem(SAVE); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
@@ -54,12 +64,12 @@ G.Run = (() => {
     },
     addCard(card) {
       const r = RN.canAdd(card);
-      if (r === 'merge') { const same = (card.kind === 'spell' ? RN.s.spells : RN.s.hand).find((c) => c.id === card.id && (c.tier || 1) < 3); same.tier = (same.tier || 1) + 1; return { ok: true, merged: same }; }
+      if (r === 'merge') { const same = (card.kind === 'spell' ? RN.s.spells : RN.s.hand).find((c) => c.id === card.id && (c.tier || 1) < 3); same.tier = (same.tier || 1) + 1; RN.sortHand(); return { ok: true, merged: same }; }
       if (r !== 'ok') return { ok: false, msg: r };
       const c = { uid: G.uid(), id: card.id, kind: card.kind, tier: card.tier || 1 };
-      (card.kind === 'spell' ? RN.s.spells : RN.s.hand).push(c); return { ok: true, card: c };
+      (card.kind === 'spell' ? RN.s.spells : RN.s.hand).push(c); RN.sortHand(); return { ok: true, card: c };
     },
-    sell(card) { const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } },
+    sell(card) { const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); RN.sortHand(); } },
 
     // ---- random cards with the rarity weights ----
     rollRarity(mode) {
@@ -86,7 +96,7 @@ G.Run = (() => {
     newShop(special) {
       const mk = (kind) => { const jumbo = rnd() < 0.22; return { kind, jumbo, price: RN.price(jumbo ? 7 : 5) }; };
       const packs = special ? [] : [mk('unit'), mk('spell')]; if (!special && RN.has('wagon')) packs.push(mk(rnd() < 0.6 ? 'unit' : 'spell'));
-      const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs, relic: null, relicPrice: RN.price(20) };
+      const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs, relic: null, relicPrice: RN.price(20), qmApplied: RN.has('quartermaster') };
       RN.fillSlots();
       const left = Object.keys(G.RELICS).filter((r) => !s.relics.includes(r));
       if (left.length && !special) s.shop.relic = pick(left);
@@ -105,7 +115,12 @@ G.Run = (() => {
       }
       for (let i = 0; i < 4; i++) { const c = RN.randomCard(rnd() < 0.75 ? 'unit' : 'spell', null); sh.slots.push({ card: c, price: RN.price(G.cardPrice(c)) }); } },
     price: (p) => (RN.has('quartermaster') ? Math.max(1, Math.round(p * 0.75)) : p),
-    buyItem(it) { const s = RN.s; if (it.type === 'gem') s.gems.push(it.rarity); else if (it.type === 'relic') s.relics.push(it.id); else if (it.type === 'muster') s.bonusTeam = (s.bonusTeam || 0) + 1; },
+    buyItem(it) { const s = RN.s; if (it.type === 'gem') s.gems.push(it.rarity); else if (it.type === 'relic') { s.relics.push(it.id); RN.gotRelic(it.id); } else if (it.type === 'muster') s.bonusTeam = (s.bonusTeam || 0) + 1; },
+    // a relic just bought that changes the shop it was bought in takes effect at once: the Quartermaster's 25% comes off
+    // every price still on the table (cards, packs, the relic slot), not only after the next restock
+    gotRelic(id) { const sh = RN.s && RN.s.shop; if (id !== 'quartermaster' || !sh || sh.qmApplied) return; sh.qmApplied = true;
+      const d = (p) => (p > 0 && isFinite(p) ? Math.max(1, Math.round(p * 0.75)) : p);
+      for (const o of sh.slots || []) if (o && o.price != null) o.price = d(o.price); for (const p of sh.packs || []) if (p && p.price != null) p.price = d(p.price); if (sh.relicPrice) sh.relicPrice = d(sh.relicPrice); },
     itemInfo(it) {
       if (it.type === 'gem') return { name: `${G.RAR[it.rarity].name} Gemstone`, desc: `Evolves any ${G.RAR[it.rarity].name.toLowerCase()} unit one tier, no duplicate needed.`, col: G.RAR[it.rarity].color };
       if (it.type === 'relic') return { name: G.RELICS[it.id].name, desc: G.RELICS[it.id].desc + ' (Relic, lasts the whole run.)', col: '#ffc531' };
@@ -185,6 +200,7 @@ G.Run = (() => {
       if (kind === 'mimic' && G.Mimic) return G.Mimic.army(); // a chest that bit back: a beast den's strength (js/mimic.js)
       if (kind === 'ambush' && G.Ambush) return G.Ambush.army(col); // two scouts + a hidden fortress-sized war party (js/ambush.js)
       if (G.Sea && G.Sea.kinds && G.Sea.kinds[kind]) return G.Sea.army(kind); // pirates, merfolk + kraken, a dragon turtle: fortress strength (js/sea.js)
+      if (kind === 'boss' && RN.s.orcusPhase === 2 && G.Orcus && G.Orcus.isFinal(kind, RN.s)) return G.Orcus.army2(); // reloaded mid-way through Orcus's last stand: his last form (js/units/orcus.js)
       // fortress: only slightly bigger army; its leader is one rarity step higher
       const maxRar = Math.min(5, 1 + Math.floor(d * 0.9));
       let budget = 1.5 + d * 2.4 + (kind === 'elite' ? 1 : 0);
@@ -207,7 +223,7 @@ G.Run = (() => {
       // the boss behind the army
       const bossByStage = [[['forest_troll', 'cyclops'], 1], [['frost_giant', 'yeti', 'cyclops'], 1], [['red_dragon', 'fire_giant', 'cyclops'], 2], [['beholder', 'mind_flayer', 'stone_golem'], 2],
         [['white_dragon', 'frost_giant', 'ice_golem'], 2], [['lava_golem', 'fire_giant', 'red_dragon'], 3], [['cerberus', 'chain_devil', 'black_dragon'], 3], [['necromancer', 'black_dragon'], 3], [['balor', 'black_dragon'], 1]];
-      const bossPick = () => { const [ids, tier] = bossByStage[st] || bossByStage[0]; const id = ids.find((k) => G.UNITS[k]) || 'forest_troll'; return { id, tier: G.UNITS[id] && G.UNITS[id].rarity === 'mythic' ? 1 : tier }; };
+      const bossPick = () => { if (st >= G.BIOMES.length - 1 && G.UNITS.orcus) return { id: 'orcus', tier: 1 }; /* the final boss (js/units/orcus.js) */ const [ids, tier] = bossByStage[st] || bossByStage[0]; const id = ids.find((k) => G.UNITS[k]) || 'forest_troll'; return { id, tier: G.UNITS[id] && G.UNITS[id].rarity === 'mythic' ? 1 : tier }; };
       if (kind === 'boss') { const b = bossPick(); army.push({ card: { id: b.id, kind: 'unit', tier: b.tier, boss: true, uid: 'boss' }, x: 585, y: 146 }); }
       else if (st > 0 || col >= 3 || kind === 'elite') {
         const lr = Math.min(kind === 'elite' ? 4 : 3, maxRar + (kind === 'elite' ? 1 : 0)), lo = Math.min(kind === 'elite' ? 3 : 2, lr - 1);
@@ -226,7 +242,7 @@ G.Run = (() => {
       if (x < 0.85) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3), extraGold: extra };
       return { type: 'card', card: RN.randomCard('unit'), extraGold: extra };
     },
-    useGem(gemIdx, card) { const g = RN.s.gems[gemIdx]; if (!g || G.UNITS[card.id].rarity !== g || (card.tier || 1) >= 3 || g === 'mythic') return false; card.tier = (card.tier || 1) + 1; RN.s.gems.splice(gemIdx, 1); return true; },
+    useGem(gemIdx, card) { const g = RN.s.gems[gemIdx]; if (!g || G.UNITS[card.id].rarity !== g || (card.tier || 1) >= 3 || g === 'mythic') return false; card.tier = (card.tier || 1) + 1; RN.s.gems.splice(gemIdx, 1); RN.sortHand(); return true; },
     rnd, pick,
   };
   return RN;

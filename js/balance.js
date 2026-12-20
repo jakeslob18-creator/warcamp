@@ -26,53 +26,69 @@
     goblin_shamans: { hp: 17 },
     dire_wolves: { hp: 22, atk: 6 },
     clay_golem: { hp: 62, atk: 8 },
-    intellect_devourer: { hp: 18, atk: 6 },
     hedge_witch: { hp: 30, atk: 6 },
     hellhound: { hp: 19 },
     worgs: { hp: 38 },
     orc_berserker: { hp: 52, atk: 11 },
     ogre: { hp: 56 },
     // --- rares ---
-    earth_elemental: { hp: 115, armor: 30 },
-    ice_golem: { hp: 85, armor: 25 },
-    stone_golem: { hp: 100, armor: 35 },
-    goblin_stomper: { hp: 95 },
-    forest_troll: { hp: 110 },
+    earth_elemental: { hp: 115, armor: 30, tierMul: [0.86, 1.6, 2.5] }, // v0.9.15: rare T1 78%, then 68% with rocks to throw
+    ice_golem: { hp: 85, armor: 25, tierMul: [0.87, 1.6, 2.5] }, // v0.9.15: rare T1 77%, then 65%
+    stone_golem: { hp: 100, armor: 35, tierMul: [0.9, 1.6, 2.5] }, // v0.9.15: rare T1 78%
+    goblin_stomper: { hp: 95, tierMul: [0.88, 1.6, 2.5] }, // v0.9.15: rare T1 80% (after its wider Piston Slam)
+    forest_troll: { hp: 110, tierMul: [0.95, 1.6, 2.5] }, // v0.9.15: rare T1 64% once it could lift logs
+    hill_giant: { tierMul: [0.94, 1.6, 2.5] }, // v0.9.15: rare T1 66-69%
     pyromancer: { hp: 40, atk: 8 },
     warlock: { hp: 48, atk: 11 },
     elf_shadowblade: { hp: 45, atk: 13 },
-    elven_lifebinder: { hp: 65, atk: 9 },
-    goblin_chieftain: { hp: 85, atk: 12 },
+    elven_lifebinder: { hp: 65, atk: 9, tierMul: [1.25, 1.75, 2.6] }, // v0.9.15: rare T1 16%
+    goblin_chieftain: { hp: 85, atk: 12, tierMul: [1.22, 1.75, 2.6] }, // v0.9.15: rare T1 17%
     worg_riders: { hp: 70, atk: 12 },
     owlbear: { hp: 125, atk: 14 },
-    drake_rider: { hp: 95 },
+    drake_rider: { hp: 88 }, // (its kobold fights on once the drake falls)
     fire_elemental: { hp: 95 },
     // --- epics ---
-    beholder: { hp: 110, atk: 12 },
-    mind_flayer: { hp: 120, atk: 13 },
-    archmage: { hp: 85, atk: 13 },
-    vampire: { hp: 130 },
+    beholder: { hp: 110, atk: 12, tierMul: [1.2, 1.75, 2.0] }, // v0.9.15: the Evil Eye was weak at T1 (25%) and crushing at T3 (92%)
+    mind_flayer: { hp: 120, atk: 13, tierMul: [1.32, 1.75, 2.45] }, // v0.9.15: T1 10% (T3 56%)
+    archmage: { hp: 115, atk: 17 }, // v0.9.15: 14% / 20% (was 85 hp, 13 atk)
+    vampire: { hp: 150, atk: 16, tierMul: [1, 1.65, 2.7] }, // v0.9.15: 23% / 15% (was 130 hp, 14 atk)
     wraith: { hp: 115, atk: 12 }, // epic since v0.9.13 (was an uncommon): an untouchable feeder, hovering out of most melee reach
-    chain_devil: { hp: 200, atk: 17 },
-    cyclops: { hp: 300 },
-    steel_construct: { hp: 220, armor: 40 },
-    fire_giant: { hp: 215, atk: 20 },
-    war_elephant: { hp: 225 },
-    lava_golem: { hp: 220 },
+    chain_devil: { hp: 200, atk: 17, tierMul: [1.08, 1.75, 3.05] }, // v0.9.15: 27% / 16% after its heavier whip timing
+    cyclops: { hp: 300, tierMul: [0.94, 1.6, 2.8] }, // v0.9.15: T3 30% (T1 65%, then 73%)
+    goblin_cannon: { tierMul: [1.06, 1.6, 2.3] }, // v0.9.15: epic T1 31% / T3 73% (default [1, 1.6, 2.5])
+    giant_ape: { tierMul: [0.94, 1.6, 2.5] }, // v0.9.15: epic T1 72% (T3 50%)
+    steel_construct: { hp: 220, armor: 40, tierMul: [0.82, 1.5, 2.5] }, // v0.9.15: T1 89% (T3 55%)
+    fire_giant: { hp: 215, atk: 20, tierMul: [0.82, 1.5, 2.4] }, // v0.9.15: 86% / 63%
+    war_elephant: { hp: 205, tierMul: [0.88, 1.45, 1.8] }, // v0.9.15: 73% / 79% (was [0.94, 1.55, 2.15]); its crew now dismounts too, so T3 trimmed further // (its howdah crew now jumps clear and fights on when it falls)
+    lava_golem: { hp: 220, tierMul: [0.87, 1.55, 2.5] }, // v0.9.15: T1 74% (T3 54%)
+    cerberus: { hp: 165, atk: 12.5 },
+    frost_giant: { tierMul: [0.92, 1.6, 2.5] }, // v0.9.15: epic T1 71% (T3 50%)
+    orc_shamans: { tierMul: [1.2, 1.75, 2.6] }, // v0.9.15: rare T1 20% // v0.9.15: 86% / 81% (was 200 hp, 15 atk)
+    yeti: { tierMul: [0.9, 1.45, 1.95] }, // v0.9.15: 74% / 84%
+    hydra: { tierMul: [0.95, 1.5, 2.05] }, // v0.9.15: T3 78% (T1 64%)
+    deva: { hp: 170, atk: 16.5, tierMul: [1, 1.65, 2.75] }, // v0.9.15: 10% / 8% (was 130 hp, 13 atk)
+    wyvern: { hp: 145, atk: 13.5 }, // v0.9.15: 26% / 24% (was 130 hp, 12.5 atk)
     // --- legendaries (dragons: weak wyrmlings, huge adults) ---
     // wyrmlings (T1) have thinner scales (55% of the adult's armor) and a little less health
-    red_dragon: { tierMul: [0.55, 1.5, 2.95], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, white_dragon: { tierMul: [0.55, 1.5, 2.95], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, green_dragon: { tierMul: [0.55, 1.5, 2.95], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
-    blue_dragon: { tierMul: [0.55, 1.5, 2.95], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, black_dragon: { tierMul: [0.55, 1.5, 2.95], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
-    phoenix: { hp: 230, atk: 24 },
-    planetar: { atk: 30 },
-    goblin_king: { hp: 380, atk: 28, tierMul: [1, 1.7, 2.9] },
-    storm_giant: { tierMul: [1, 1.7, 2.9] },
-    necromancer: { hp: 250 }, // v0.9.9: ranged legendaries carry less health than the melee ones (was 340)
+    // v0.9.15 round robin (legendary T1 / T3): red 40/90, white 18/88, blue 12/67, green 10/20, black 2/30 (all were [0.55, 1.5, 2.95]).
+    // Wyrmlings stay the weakest legendaries but can now win; the red and white adults no longer flatten everything.
+    // Pass 2: T1 red/white/blue/green/black 33/28/17/15/5 → T1 multipliers raised again; white and blue adults trimmed
+    red_dragon: { tierMul: [0.72, 1.5, 2.4], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, white_dragon: { tierMul: [0.76, 1.5, 2.25], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, green_dragon: { tierMul: [0.9, 1.6, 3.25], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
+    blue_dragon: { tierMul: [0.86, 1.5, 2.65], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, black_dragon: { tierMul: [0.95, 1.65, 3.4], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
+    phoenix: { hp: 195, atk: 20.5, tierMul: [0.55, 1.45, 2.35] }, // v0.9.15: 95% / 80% (was 230 hp, 24 atk, default tierMul); a T1 kiting flier with two rebirths
+    planetar: { atk: 30, tierMul: [0.8, 1.5, 2.4] }, // v0.9.15: T1 80% (T3 58%)
+    colossus: { tierMul: [0.74, 1.6, 3.1] }, // v0.9.15: T1 87% (T3 42%, then 20%)
+    ent: { tierMul: [0.82, 1.65, 3.15] }, // v0.9.15: the Treant was 67% / 20%
+    goblin_king: { hp: 380, atk: 28, tierMul: [1, 1.7, 4.1] }, // v0.9.14: a stronger T3 (it was last among T3 legendaries)
+    storm_giant: { tierMul: [0.7, 1.6, 2.95] }, // v0.9.15: T1 80% (T3 48%; was [1, 1.7, 2.9])
+    necromancer: { hp: 300, tierMul: [1.3, 1.7, 2.75] }, // King of the Undead. v0.9.9: ranged legendaries carry less health than the melee ones (was 340); v0.9.15: 35% / 25%, back up from 250
     // --- mythics (≈ a T3 legendary; adult dragons slightly stronger) ---
-    purple_wurm: { hp: 1550, atk: 105, armor: 50 },
-    solar: { atk: 68, hp: 900 }, // v0.9.9: a ranged mythic stays well under the melee mythics' health (was 1150; Balor 1200)
+    purple_wurm: { hp: 1550, atk: 125, armor: 50, tierMul: [1.04, 1.6, 2.8] }, // v0.9.15: mythic T1 6%→41%, T3 8%→42% (was 105 atk, default tierMul)
+    solar: { atk: 72, hp: 1000 }, // v0.9.15: mythic T1 38%→59% beside the stronger wurm (was 68 atk, 900 hp). v0.9.9: a ranged mythic stays well under the melee mythics' health (was 1150; Balor 1200)
     balor: { hp: 1200 },
-    wyvern_rider: { tierMul: [0.72, 1.5, 2.5] }, // flying makes him hard to answer at T1
+    lich: { tierMul: [0.98, 1.6, 2.6] }, // v0.9.15: mythic T1 69% / T3 34% (default [1, 1.6, 2.5])
+    goblin_mech: { tierMul: [1.04, 1.6, 2.5] }, // v0.9.15: the Siege Mech fell to T1 28% once the wurm and Solar rose
+    wyvern_rider: { tierMul: [0.6, 1.5, 2.5] }, // flying makes him hard to answer at T1 (v0.9.15: 75% at 0.72)
     goblin_minion: { hp: 24, atk: 5, armor: 10 }, // the King's and Chieftain's summons
     // v0.9.9: druids were too strong (top of their rarity in 1v1s). Their beast forms are a little weaker than the real animal
     // (the Brown Bear is 50 hp, 7.4 attack, 15 armor, 1.2s swings after the solo bonus), and turning heals 35% of the form's

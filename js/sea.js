@@ -21,84 +21,151 @@
     turtle: { sea: ['#145068', '#207088', '#8ad0e8'], chop: 0.7, sky: 0 },
     fishing: { sea: ['#165a74', '#227a94', '#9ad8ee'], chop: 0.45, sky: 0 },
   };
+  // The ship sails to the LEFT: a pointed bow under a raised forecastle at the far left, the main deck (the battlefield)
+  // and a rounded stern with its taffrail at the right. E is how far the forecastle stands above the main deck. Its
+  // break, the bulkhead down to the main deck, is seen leaning (as a camera over the middle of the deck sees a wall off
+  // to its left): its top edge at FB, its foot on the main deck at FX. The forecastle is scenery: the fight starts at FX.
   function layout(W, H) {
-    const RT = 48, DK = 66, NR = H - 22, WL = H - 5, QX = 46, BX = W - 46, TIP = W - 4, MID = Math.round((DK + NR) / 2);
-    return { RT, DK, NR, WL, QX, BX, TIP, MID, Y0: DK + 4, Y1: NR - 4 };
+    const RT = 48, DK = 66, NR = H - 22, WL = H - 5, MID = Math.round((DK + NR) / 2);
+    const E = 14, SX = 12, BW = 62, FB = 64, FX = 76, BX = W - 46, TIP = W - 6;
+    return { RT, DK, NR, WL, MID, E, SX, BW, FB, FX, QX: FX, BX, TIP, Y0: DK + 4, Y1: NR - 4 };
   }
-  // the outline at column x (the bow narrows to the stem): far rail top, deck's far edge, near rail top, waterline
+  const SHEER = 6; // the forecastle's rails sweep up toward the bow
+  // the outline at column x: [far rail top, deck's far edge, near rail top, waterline, deck height] (null: open water).
+  // A negative height marks a column of the forecastle's break (its leaning face, -height at that column)
   function cols(L, x) {
-    if (x < L.BX) return [L.RT, L.DK, L.NR, L.WL];
-    const f = clamp((x - L.BX) / (L.TIP - L.BX), 0, 1), e = f * f;
-    return [L.RT + (L.MID - 10 - L.RT) * e, L.DK + (L.MID - 3 - L.DK) * e, L.NR - (L.NR - L.MID - 3) * e, L.WL - (L.WL - L.MID - 12) * e];
+    if (x < L.SX || x > L.TIP) return null;
+    if (x >= L.FX) {
+      if (x < L.BX) return [L.RT, L.DK, L.NR, L.WL, 0];
+      const f = clamp((x - L.BX) / (L.TIP - L.BX), 0, 1), k = 0.42 * (1 - Math.sqrt(Math.max(0, 1 - f * f))); // the stern rounds in to its transom
+      const nr = L.NR - (L.NR - L.MID) * k; return [L.RT + (L.MID - L.RT) * k, L.DK + (L.MID - L.DK) * k, nr, nr + (L.WL - L.NR), 0];
+    }
+    if (x >= L.FB) { const t = (x - L.FB) / (L.FX - L.FB), h = L.E * (1 - t), f0 = cols(L, L.FB - 1);
+      return [mix(f0[0], L.RT, t), L.DK - h, L.NR - h, L.WL, -h]; }
+    const E = L.E, s = SHEER * ((L.FB - x) / L.FB) ** 2, c = L.MID - E;
+    let rt = L.RT - E - 4 - s, dk = L.DK - E, nr = L.NR - E - s * 0.6;
+    if (x < L.BW) { const e = ((L.BW - x) / (L.BW - L.SX)) ** 1.25; // the bow narrows to its stem
+      rt = mix(rt, c - 10 - s, e); dk = mix(dk, c - 3, e); nr = mix(nr, c + 2 - s * 0.6, e); }
+    const hullH = L.WL - L.NR + E; let wl = Math.min(L.WL, nr + hullH + s * 0.6);
+    if (x < L.SX + 10) wl = Math.min(wl, nr + 4 + (x - L.SX) / 10 * (hullH - 4)); // the stem rakes aft to the waterline
+    return [rt, dk, nr, Math.max(nr + 4, wl), E];
   }
 
   // the deck and hull, baked once into a canvas (transparent where the sea shows)
   function bakeShip(W, H, seed) {
-    const key = `ship:${W}x${H}:${seed}`; if (CACHE.has(key)) return CACHE.get(key);
+    const key = `ship2:${W}x${H}:${seed}`; if (CACHE.has(key)) return CACHE.get(key);
     const L = layout(W, H), [c, g] = A.canvas(W, H), im = g.createImageData(W, H), d = im.data;
     const put = (x, y, col, k = 1) => { const i = (y * W + x) * 4; d[i] = clamp(col[0] * k, 0, 255); d[i + 1] = clamp(col[1] * k, 0, 255); d[i + 2] = clamp(col[2] * k, 0, 255); d[i + 3] = 255; };
-    const PLANK = rgb('#9a6a40'), TAR = rgb('#2a1a0e'), NAIL = rgb('#3a2c22'), RAIL = rgb('#b08458'), BULW = rgb('#6e4a2c'), STAN = rgb('#4e3220'), HULL = rgb('#4a2e1a'), WALE = rgb('#c8a050'), SLIME = rgb('#3a5a3a');
-    const PH = 8, PL = 78, s0 = (seed * 131) | 0;
+    const PLANK = rgb('#9a6a40'), TAR = rgb('#2a1a0e'), NAIL = rgb('#3a2c22'), RAIL = rgb('#b08458'), BULW = rgb('#6e4a2c'), STAN = rgb('#4e3220'), HULL = rgb('#4a2e1a'), WALE = rgb('#c8a050'), SLIME = rgb('#3a5a3a'), PORT = rgb('#6a2a1e');
+    const PH = 8, PL = 78, s0 = (seed * 131) | 0, D0 = L.DK - L.E; // D0: the forecastle's planking is laid from its own far edge
+    const plank = (x, y, ry, fc) => { // one deck pixel: planks along the ship, tarred seams, butt joints, nail rows, grain and wear
+      const row = Math.floor(ry / PH) + (fc ? 50 : 0), yy = ((ry % PH) + PH) % PH, ro = Math.floor(hash(s0 + row * 7) * PL);
+      const pxl = (x + ro) % PL, pid = Math.floor((x + ro) / PL) + row * 1000, h1 = hash(s0 + pid * 3), h2 = hash(s0 + pid * 5 + 1);
+      let col = PLANK, k = 0.9 + h1 * 0.16;
+      if (!fc) k *= 1 + 0.07 * Math.exp(-(((y - L.MID) / 46) ** 2)); // a worn, paler walkway down the middle
+      if (Math.sin(x * (0.05 + h2 * 0.04) + yy * 0.8 + h2 * 20) > 0.84) k *= 0.88; // grain
+      if (Math.sin(x * 0.013 + h1 * 9 + yy * 0.3) > 0.97) k *= 0.85;
+      const kx = Math.floor(h2 * (PL - 12)) + 6; if (Math.abs(pxl - kx) < 3 && Math.abs(yy - 4) < 2 && (Math.abs(pxl - kx) === 2 || Math.abs(yy - 4) === 1)) k *= 0.72; // a knot
+      if (yy === 0) { col = TAR; k = 1; } else if (yy === 1) k *= 1.12;
+      if (pxl === 0) { col = TAR; k = 1; } else if (pxl === 1) k *= 1.1;
+      if ((pxl === 3 || pxl === PL - 3) && (yy === 2 || yy === 6)) { col = NAIL; k = 1; }
+      if (x % 36 === 18 && (yy === 2 || yy === 6) && pxl > 4 && pxl < PL - 4) { col = NAIL; k = 1.15; } // nail rows over the deck beams
+      return [col, k]; };
     for (let x = 0; x < W; x++) {
-      const [rt, dk, nr, wl] = cols(L, x), qd = x < L.QX;
+      const o = cols(L, x); if (!o) continue;
+      const [rt, dk, nr, wl, ev] = o, fc = ev > 0, brk = ev < 0, t = brk ? (x - L.FB) / (L.FX - L.FB) : 0;
+      const stern = x > L.TIP - 6; // the taffrail: the stern bulwark's inner face and its cap, seen leaning
       for (let y = Math.max(0, Math.floor(rt)); y < Math.min(H, Math.ceil(wl)); y++) {
+        if (stern && y < nr + 4) { const cx = x - (L.TIP - 6), cap = cx >= 5;
+          if (cap) { put(x, y, RAIL, (x === L.TIP ? 0.75 : 1.2) * (0.95 + hash(s0 + (y >> 4)) * 0.1)); continue; }
+          const sy = (y + 3) % 22 < 2; put(x, y, sy ? STAN : BULW, (0.62 + cx * 0.07) * (sy ? 1 : 0.95 + hash(s0 + cx * 7 + (y >> 3)) * 0.1)); continue; }
         if (y < rt + 4) { // far rail cap: light, lit along its top
-          const k = y < rt + 1 ? 1.22 : y < rt + 3 ? 1 : 0.62; put(x, y, RAIL, k * (0.95 + hash(s0 + (x >> 4)) * 0.1)); continue; }
+          const k = y < rt + 1 ? 1.22 : y < rt + 3 ? 1 : 0.62; put(x, y, RAIL, k * (0.95 + hash(s0 + (x >> 4)) * 0.1) * (fc ? 1.04 : 1)); continue; }
         if (y < dk) { // the bulwark's inner face: strakes, stanchions, a pin rail
           const sx = (x + 7) % 40, st = sx < 3, sy = (y - rt - 4) % 3;
           let k = st ? (sx === 0 ? 1.25 : 0.8) : (sy === 0 ? 0.72 : 1) * (0.92 + hash(s0 + ((y - rt) / 3 | 0) * 17 + (x >> 5)) * 0.12);
           if (Math.abs(y - (rt + 7)) < 1 && !st) k = 0.85 + (x % 9 === 0 ? 0.7 : 0); // the pin rail, with belaying pins
-          k *= 0.82 + (y - rt) / (dk - rt) * 0.2; put(x, y, st ? STAN : BULW, k); continue; }
-        if (y < nr) { // the deck: planks along the ship, tarred seams, butt joints, nail rows, grain and wear
-          const ry = y - dk, row = Math.floor(ry / PH) + (qd ? 50 : 0), yy = ry % PH, ro = Math.floor(hash(s0 + row * 7) * PL);
-          const pxl = (x + ro) % PL, pid = Math.floor((x + ro) / PL) + row * 1000, h1 = hash(s0 + pid * 3), h2 = hash(s0 + pid * 5 + 1);
-          let col = PLANK, k = 0.9 + h1 * 0.16 + (qd ? 0.08 : 0);
-          k *= 1 + 0.07 * Math.exp(-(((y - L.MID) / 46) ** 2)) * (qd ? 0 : 1); // a worn, paler walkway down the middle
-          if (Math.sin(x * (0.05 + h2 * 0.04) + yy * 0.8 + h2 * 20) > 0.84) k *= 0.88; // grain
-          if (Math.sin(x * 0.013 + h1 * 9 + yy * 0.3) > 0.97) k *= 0.85;
-          const kx = Math.floor(h2 * (PL - 12)) + 6; if (Math.abs(pxl - kx) < 3 && Math.abs(yy - 4) < 2 && (Math.abs(pxl - kx) === 2 || Math.abs(yy - 4) === 1)) k *= 0.72; // a knot
-          if (yy === 0) { col = TAR; k = 1; } else if (yy === 1) k *= 1.12;
-          if (pxl === 0) { col = TAR; k = 1; } else if (pxl === 1) k *= 1.1;
-          if ((pxl === 3 || pxl === PL - 3) && (yy === 2 || yy === 6)) { col = NAIL; k = 1; }
-          if (x % 36 === 18 && (yy === 2 || yy === 6) && pxl > 4 && pxl < PL - 4) { col = NAIL; k = 1.15; } // nail rows over the deck beams
+          k *= 0.82 + (y - rt) / Math.max(1, dk - rt) * 0.2; put(x, y, st ? STAN : BULW, k); continue; }
+        if (y < nr) {
+          if (brk) { // the forecastle's break: a planked bulkhead in its own shade, a door to the space under the forecastle
+            const yd = y + L.E * (1 - t), door = yd > L.MID + 20 && yd < L.MID + 34 && t > 0.12 && t < 0.95;
+            let k = 0.4 + (1 - t) * 0.3 + ((x - L.FB) % 2 ? 0 : 0.07); if (x === L.FB) k = 0.95; // lit along its top edge
+            if ((x - L.FB) % 2 === 1 && t < 0.9) k *= 0.82; // the planks' seams (they run athwartships, one above the next)
+            if ((Math.round(yd) - L.DK) % 30 < 2) k *= 0.8; // the frames behind them
+            if (door) { const edge = yd < L.MID + 22 || yd > L.MID + 32; put(x, y, edge ? STAN : rgb('#3a2414'), edge ? 1.1 : 0.85 + (Math.round(yd) % 4 === 0 ? -0.15 : 0)); continue; }
+            put(x, y, BULW, k); continue; }
+          let [col, k] = plank(x, y, fc ? y - D0 : y - L.DK, fc);
+          if (fc) { k *= 1.12; if (x >= L.FB - 2) k *= x === L.FB - 1 ? 1.32 : 1.12; // up in the light; the deck's lit nosing at the break
+            if (x < L.BW && (y < dk + 2 || y >= nr - 2)) { col = y < dk + 2 ? STAN : PLANK; k = y < dk + 2 ? 1.05 : 0.82; } } // the margin planks round the bow
           k *= y < dk + 6 ? 0.68 + (y - dk) * 0.055 : 1; // the bulwark's shadow
-          if (!qd && x < L.QX + 9) k *= 0.7 + (x - L.QX) * 0.033; // the quarterdeck's shadow on the main deck
+          if (!fc && x < L.FX + 18) k *= 0.5 + (x - L.FX) * 0.028; // the forecastle's shadow across the main deck
           put(x, y, col, k); continue; }
-        if (y < nr + 4) { const k = y < nr + 1 ? 1.25 : y < nr + 3 ? 1.02 : 0.6; put(x, y, RAIL, k); continue; } // near rail cap
+        if (y < nr + 4) { const k = y < nr + 1 ? 1.25 : y < nr + 3 ? 1.02 : 0.6; put(x, y, RAIL, k * (fc ? 1.04 : 1)); continue; } // near rail cap
         // the hull's outer face: strakes, an ochre wale, gunport lids, weed at the waterline
         const hy = y - nr - 4, sy = hy % 3; let col = HULL, k = (sy === 0 ? 0.7 : 1) * (0.94 + hash(s0 + (hy / 3 | 0) * 31 + (x >> 5)) * 0.1);
         if (hy >= 2 && hy < 6) { col = WALE; k = hy === 2 ? 1.15 : hy === 5 ? 0.7 : 0.95; }
-        if (x % 64 > 20 && x % 64 < 29 && hy >= 7 && hy < 13 && x < L.BX) { col = rgb('#6a2a1e'); k = (x % 64 === 21 || hy === 7) ? 1.25 : 0.9; }
+        if (fc && hy >= 14 && hy < 17) { col = WALE; k = hy === 14 ? 1.05 : hy === 16 ? 0.62 : 0.85; } // a second wale round the bow
+        if (!fc && !brk && x % 64 > 20 && x % 64 < 29 && hy >= 7 && hy < 13 && x > L.FX + 10 && x < L.BX) { col = PORT; k = (x % 64 === 21 || hy === 7) ? 1.25 : 0.9; }
+        if (x < L.BW) k *= 0.8 + (x - L.SX) / (L.BW - L.SX) * 0.2; // the bow's flank turns from the light
         if (y >= wl - 2) { col = SLIME; k = 0.9; }
         put(x, y, col, k);
       }
     }
     g.putImageData(im, 0, 0);
-    // the quarterdeck: its front edge (a step down to the main deck) and a balustrade
-    const Lq = L.QX; g.fillStyle = '#4a2e18'; g.fillRect(Lq, L.DK, 3, L.NR - L.DK); g.fillStyle = '#c09060'; g.fillRect(Lq - 1, L.DK, 1, L.NR - L.DK);
-    for (let y = L.DK + 4; y < L.NR - 2; y += 6) { if (Math.abs(y - L.MID) < 14) continue; g.fillStyle = '#3a2414'; g.fillRect(Lq - 2, y - 5, 2, 6); g.fillStyle = '#d0a070'; g.fillRect(Lq - 2, y - 5, 1, 5); }
-    g.fillStyle = '#b88a5a'; g.fillRect(Lq - 3, L.DK + 2, 3, L.MID - 14 - L.DK); g.fillRect(Lq - 3, L.MID + 14, 3, L.NR - L.MID - 16);
-    for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#7a5434' : '#8a6040'; g.fillRect(Lq + 3 + k * 0, L.MID - 12 + k * 6, 0, 0); } // (the stair gap)
-    // the cargo hatch: a raised coaming round an iron-bound grating
+    const E = L.E, C = L.MID - E; // C: the forecastle's centre line
+    // the break's balustrade: turned posts along the forecastle's edge, a capping rail, a gap where the stairs come up
+    const SY0 = L.MID - 10, SY1 = L.MID + 10;
+    for (let yd = L.DK + 3; yd < L.NR - 2; yd += 6) { if (yd > SY0 - 3 && yd < SY0 + 9) continue; const y = yd - E;
+      g.fillStyle = '#3a2414'; g.fillRect(L.FB - 3, y - 7, 3, 7); g.fillStyle = '#d0a070'; g.fillRect(L.FB - 3, y - 6, 1, 5); g.fillStyle = '#8a5c34'; g.fillRect(L.FB - 2, y - 4, 1, 2); }
+    for (const [a, b] of [[L.DK + 1, SY0 - 2], [SY0 + 9, L.NR - 3]]) { g.fillStyle = '#4a2e18'; g.fillRect(L.FB - 4, a - E - 9, 4, b - a + 1); g.fillStyle = '#c89a68'; g.fillRect(L.FB - 4, a - E - 9, 1, b - a + 1); g.fillStyle = '#a07448'; g.fillRect(L.FB - 3, a - E - 9, 2, b - a + 1); }
+    // the stairs: a flight against the break, climbing from the main deck toward the far side up to the gap in the
+    // balustrade, each tread's riser facing us; a handrail on posts along its open side
+    { const N = 5, x0 = L.FX - 1, x1 = L.FX + 11, top = SY0 + 2, dep = 6;
+      for (let k = N; k >= 1; k--) { const h = k * E / N, yd = top + (N - k) * dep, ya = Math.round(yd - h), yb = Math.round(yd + dep - h);
+        g.fillStyle = '#2a1a0e'; g.fillRect(x0, ya - 1, x1 - x0 + 1, yb - ya + Math.round(E / N) + 2);
+        g.fillStyle = '#c8986a'; g.fillRect(x0, ya, x1 - x0, yb - ya); g.fillStyle = '#e8bc8c'; g.fillRect(x0, ya, x1 - x0, 1); g.fillStyle = '#a87a4c'; g.fillRect(x0 + 3, ya + 1, 1, yb - ya - 1); // the tread
+        g.fillStyle = '#6a4424'; g.fillRect(x0, yb, x1 - x0, Math.round(E / N)); g.fillStyle = '#4a2e18'; g.fillRect(x0, yb + Math.round(E / N) - 1, x1 - x0, 1); } // its riser, facing us
+      const foot = top + N * dep; g.fillStyle = '#4a2e18'; g.fillRect(x1, Math.round(top - E), 2, foot - Math.round(top - E) + 1); // the open side's stringer
+      for (let k = 0; k <= N; k++) { const yd = top + (N - k) * dep + 2, h = k * E / N; g.fillStyle = '#3a2414'; g.fillRect(x1, Math.round(yd - h - 8), 2, 8); g.fillStyle = '#d0a070'; g.fillRect(x1, Math.round(yd - h - 8), 1, 7); }
+      for (let i = 0; i <= 30; i++) { const u = i / 30, yd = mix(foot + 2, top + 2, u), h = u * E; g.fillStyle = i % 3 ? '#b88a5a' : '#3a2414'; g.fillRect(x1, Math.round(yd - h - 9), 3, 1); }
+      g.fillStyle = 'rgba(20,12,6,0.3)'; g.fillRect(x1 + 2, Math.round(top - E + 4), 4, foot - Math.round(top - E)); } // its shadow on the deck
+    // the cargo hatch: a raised coaming round an iron-bound grating, its near face standing proud of the deck
     const hx = Math.round(W * 0.33), hy = L.MID - 12, hw = 38, hh = 22;
-    g.fillStyle = '#3a2412'; g.fillRect(hx - 1, hy - 1, hw + 2, hh + 3); g.fillStyle = '#8a5c34'; g.fillRect(hx, hy, hw, hh); g.fillStyle = '#b8885a'; g.fillRect(hx, hy, hw, 2);
-    g.fillStyle = '#1a1008'; g.fillRect(hx + 3, hy + 3, hw - 6, hh - 6);
-    for (let x = hx + 3; x < hx + hw - 3; x += 4) { g.fillStyle = '#9a6a40'; g.fillRect(x, hy + 3, 2, hh - 6); }
-    for (let y = hy + 3; y < hy + hh - 3; y += 4) { g.fillStyle = '#8a5e36'; g.fillRect(hx + 3, y, hw - 6, 1); }
-    g.fillStyle = '#5a5a62'; for (const x of [hx, hx + hw - 3]) for (const y of [hy, hy + hh - 2]) g.fillRect(x, y, 3, 2);
+    g.fillStyle = 'rgba(20,12,6,0.28)'; g.fillRect(hx + 3, hy + hh + 3, hw, 3); g.fillRect(hx + hw + 1, hy + 2, 3, hh + 3); // its shadow
+    g.fillStyle = '#3a2412'; g.fillRect(hx - 1, hy - 1, hw + 2, hh + 6); g.fillStyle = '#8a5c34'; g.fillRect(hx, hy, hw, hh); g.fillStyle = '#b8885a'; g.fillRect(hx, hy, hw, 2);
+    g.fillStyle = '#6a4424'; g.fillRect(hx, hy + hh, hw, 4); g.fillStyle = '#7a5030'; g.fillRect(hx, hy + hh, hw, 1); for (let x = hx + 6; x < hx + hw; x += 9) { g.fillStyle = '#4a2e18'; g.fillRect(x, hy + hh + 1, 1, 3); } // near face of the coaming
+    g.fillStyle = '#1a1008'; g.fillRect(hx + 3, hy + 3, hw - 6, hh - 5);
+    for (let x = hx + 3; x < hx + hw - 3; x += 4) { g.fillStyle = '#9a6a40'; g.fillRect(x, hy + 3, 2, hh - 5); }
+    for (let y = hy + 3; y < hy + hh - 2; y += 4) { g.fillStyle = '#8a5e36'; g.fillRect(hx + 3, y, hw - 6, 1); }
+    g.fillStyle = '#5a5a62'; for (const x of [hx, hx + hw - 3]) { g.fillRect(x, hy, 3, 2); g.fillRect(x, hy + hh + 1, 3, 3); }
     // coiled ropes lying on the deck
     const coil = (x, y, r) => { for (let k = r; k > 1; k -= 1.6) { g.strokeStyle = '#3a2a1a'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, k, k * 0.55, 0, 0, 7); g.stroke(); g.strokeStyle = k % 3.2 < 1.6 ? '#c8a878' : '#a8885a'; g.lineWidth = 0.9; g.stroke(); } g.fillStyle = '#c8a878'; g.fillRect(x + r - 1, y, 4, 1); };
-    coil(Math.round(W * 0.47) - 16, L.MID + 16, 6); coil(Math.round(W * 0.74) + 15, L.MID - 18, 5); coil(L.QX + 22, L.DK + 10, 5); coil(Math.round(W * 0.6), L.NR - 9, 5);
+    coil(Math.round(W * 0.47) - 16, L.MID + 16, 6); coil(Math.round(W * 0.74) + 15, L.MID - 18, 5); coil(L.FX + 26, L.DK + 10, 5); coil(Math.round(W * 0.6), L.NR - 9, 5);
+    coil(54, L.DK - E + 12, 5); coil(50, L.NR - E - 12, 4); // and up on the forecastle
     // the fife rails round each mast's foot: posts, a rail and belaying pins
     for (const mx of masts(W)) { const y0 = L.MID - 4; g.fillStyle = '#3a2414'; g.fillRect(mx - 11, y0 - 5, 22, 13); g.fillStyle = '#9a6a40'; g.fillRect(mx - 10, y0 - 4, 20, 11); g.fillStyle = '#6a4424'; g.fillRect(mx - 8, y0 - 2, 16, 7);
       g.fillStyle = '#c8a070'; g.fillRect(mx - 10, y0 - 4, 20, 1); for (let k = -8; k <= 8; k += 4) { g.fillStyle = '#e8d0a0'; g.fillRect(mx + k, y0 - 6, 1, 2); g.fillRect(mx + k, y0 + 6, 1, 2); } }
     // pitch stains and scuffs
     const R = A.rng(seed + 77);
-    for (let i = 0; i < 26; i++) { const x = L.QX + 10 + R() * (L.BX - L.QX - 20), y = L.DK + 8 + R() * (L.NR - L.DK - 14); g.globalAlpha = 0.1 + R() * 0.12; g.fillStyle = R() < 0.6 ? '#2a1a0e' : '#d8c0a0'; g.beginPath(); g.ellipse(x, y, 2 + R() * 7, 1 + R() * 2, 0, 0, 7); g.fill(); }
+    for (let i = 0; i < 26; i++) { const x = L.FX + 16 + R() * (L.BX - L.FX - 26), y = L.DK + 8 + R() * (L.NR - L.DK - 14); g.globalAlpha = 0.1 + R() * 0.12; g.fillStyle = R() < 0.6 ? '#2a1a0e' : '#d8c0a0'; g.beginPath(); g.ellipse(x, y, 2 + R() * 7, 1 + R() * 2, 0, 0, 7); g.fill(); }
     g.globalAlpha = 1;
-    // the bow: the stem post where the rails meet, and the bowsprit's heel
-    g.fillStyle = '#3a2414'; g.fillRect(L.TIP - 6, L.MID - 11, 6, 22); g.fillStyle = '#8a5c34'; g.fillRect(L.TIP - 5, L.MID - 10, 3, 20);
-    g.fillStyle = '#6a4424'; g.fillRect(L.TIP - 26, L.MID - 3, 24, 5); g.fillStyle = '#a07040'; g.fillRect(L.TIP - 26, L.MID - 3, 24, 1);
+    // the forecastle's capstan: a drum with its bars shipped, on a round pawl rim; its cable runs forward to the hawse
+    { const cx = 50, cy = C + 18; g.fillStyle = 'rgba(20,12,6,0.3)'; g.beginPath(); g.ellipse(cx + 4, cy + 4, 9, 4, 0, 0, 7); g.fill();
+      g.fillStyle = '#2a1a0e'; g.beginPath(); g.ellipse(cx, cy + 1, 8, 4, 0, 0, 7); g.fill(); g.fillStyle = '#6a4424'; g.beginPath(); g.ellipse(cx, cy, 7, 3.4, 0, 0, 7); g.fill(); // the rim
+      g.fillStyle = '#2a1a0e'; g.fillRect(cx - 5, cy - 8, 10, 8); g.fillStyle = '#8a5c34'; g.fillRect(cx - 4, cy - 8, 8, 8); for (let k = -3; k <= 3; k += 2) { g.fillStyle = '#6a4424'; g.fillRect(cx + k, cy - 7, 1, 7); } g.fillStyle = '#b8885a'; g.fillRect(cx - 4, cy - 8, 1, 8); // the drum's whelps
+      g.fillStyle = '#2a1a0e'; g.beginPath(); g.ellipse(cx, cy - 8, 6, 3, 0, 0, 7); g.fill(); g.fillStyle = '#b08050'; g.beginPath(); g.ellipse(cx, cy - 8, 5, 2.2, 0, 0, 7); g.fill(); g.fillStyle = '#5a5a62'; g.fillRect(cx - 1, cy - 9, 2, 2);
+      for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.4, ex = cx + Math.cos(a) * 12, ey = cy - 8 + Math.sin(a) * 5; g.strokeStyle = '#2a1a0e'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy - 8); g.lineTo(ex, ey); g.stroke(); g.strokeStyle = '#c09058'; g.lineWidth = 1; g.stroke(); }
+      for (let i = 0; i <= 14; i++) { const u = i / 14, x = mix(cx - 7, L.SX + 9, u), y = mix(cy - 2, C - 2, u) + Math.sin(u * PI) * 2; g.fillStyle = i % 2 ? '#5a5a62' : '#2a2a30'; g.fillRect(Math.round(x), Math.round(y), 2, 1); } }
+    // the bow: the stem post, raked from its head down to the waterline, with a gilded scroll at its head
+    { const hd = cols(L, L.SX), top = Math.round(hd[0]) - 2; for (let y = top; y < L.MID + 16; y++) { const u = (y - top) / (L.MID + 16 - top), x = Math.round(L.SX - 2 + u * 10);
+        g.fillStyle = '#2a1a0e'; g.fillRect(x, y, 4, 1); g.fillStyle = y < top + 6 ? '#a07040' : '#5a3a20'; g.fillRect(x + 1, y, 2, 1); }
+      g.fillStyle = '#e0b040'; g.fillRect(L.SX - 1, top + 1, 2, 1); g.fillRect(L.SX - 2, top + 2, 1, 2); g.fillRect(L.SX - 1, top + 4, 2, 1); g.fillStyle = '#8a6018'; g.fillRect(L.SX, top + 2, 1, 2); }
+    // the cathead and the anchor hanging on the bow's flank, its ring in the hawse
+    { const ax = 34, o = cols(L, ax), ny = Math.round(o[2]); g.fillStyle = '#2a1a0e'; g.fillRect(ax - 3, ny - 1, 7, 4); g.fillStyle = '#9a6a40'; g.fillRect(ax - 2, ny, 5, 2); // the cathead
+      g.fillStyle = '#141418'; g.fillRect(ax - 1, ny + 3, 3, 16); g.fillStyle = '#5a5a66'; g.fillRect(ax, ny + 3, 1, 15); // the shank
+      g.fillStyle = '#141418'; g.fillRect(ax - 6, ny + 6, 13, 3); g.fillStyle = '#7a5030'; g.fillRect(ax - 5, ny + 7, 11, 1); // the stock
+      for (const sd of [-1, 1]) { for (let k = 0; k < 6; k++) { g.fillStyle = '#141418'; g.fillRect(ax + sd * k, ny + 19 - Math.round(k * k * 0.18), 2, 2); } g.fillStyle = '#3a3a44'; g.fillRect(ax + sd * 6 - (sd < 0 ? 1 : 0), ny + 13, 2, 4); } // arms and flukes
+      g.fillStyle = '#5a5a66'; g.fillRect(ax, ny + 1, 1, 2); const hz = Math.round(cols(L, 22)[2]) + 8; g.fillStyle = '#0a0604'; g.fillRect(21, hz, 4, 3); g.fillStyle = '#6a6a78'; g.fillRect(20, hz - 1, 6, 1); } // the hawse hole
     const out = { c, L };
     CACHE.set(key, out); return out;
   }
@@ -153,9 +220,9 @@
   G.ShipTerrain = function (biomeIdx, seed, opts = {}) {
     const W = opts.w || 640, H = opts.h || 272, kind = opts.ship || 'fishing', M = MOOD[kind] || MOOD.fishing, L = layout(W, H);
     const SH = bakeShip(W, H, (seed % 997) + 1), R = A.rng((seed || 1) + 999);
-    const T = { W, H, CS: 4, kind, L, trees: [], decor: [], campX: L.QX + 4, wallX: L.BX + 6, Y0: L.Y0, Y1: L.Y1, fx: [], ship: true };
+    const T = { W, H, CS: 4, kind, L, trees: [], decor: [], campX: L.FX + 2, wallX: L.BX + 6, Y0: L.Y0, Y1: L.Y1, fx: [], ship: true };
     // ---- wind (one per crossing, gusting) ----
-    const WR = A.rng((seed || 1) + 4242), WDIR = WR() < 0.75 ? 1 : -1, WBASE = (kind === 'fishing' ? 0.35 : 0.7) + WR() * 0.4, WP = [WR() * 6.28, WR() * 6.28, WR() * 6.28];
+    const WR = A.rng((seed || 1) + 4242), WDIR = WR() < 0.75 ? -1 : 1, WBASE = (kind === 'fishing' ? 0.35 : 0.7) + WR() * 0.4, WP = [WR() * 6.28, WR() * 6.28, WR() * 6.28];
     T.windAt = (t) => WDIR * WBASE * (0.72 + 0.22 * Math.sin(t * 0.31 + WP[0]) + 0.16 * Math.sin(t * 0.83 + WP[1]) + 0.08 * Math.sin(t * 2.1 + WP[2]));
     T.windDrift = (t) => WDIR * WBASE * (0.72 * t - 0.22 / 0.31 * Math.cos(t * 0.31 + WP[0]) - 0.16 / 0.83 * Math.cos(t * 0.83 + WP[1]) - 0.08 / 2.1 * Math.cos(t * 2.1 + WP[2]));
     T.windDir = WDIR; G.wind = T.windAt;
@@ -163,7 +230,7 @@
     const [dc, dg] = A.canvas(W, H);
     const CB = 4, bw = Math.ceil(W / CB), bh = Math.ceil(H / CB), blood = new Float32Array(bw * bh), fire = new Float32Array(bw * bh), burnt = new Uint8Array(bw * bh);
     const cell = (x, y) => { const i = (x / CB) | 0, j = (y / CB) | 0; return i < 0 || j < 0 || i >= bw || j >= bh ? -1 : j * bw + i; };
-    const onDeck = (x, y) => { const [, dk, nr] = cols(L, x); return x > 2 && x < L.TIP - 4 && y >= dk && y < nr; };
+    const onDeck = (x, y) => { if (x < L.FX || x > L.TIP - 6) return false; const o = cols(L, x); return !!o && y >= o[1] && y < o[2]; }; // the main deck only (the forecastle is scenery)
     const seamY = (y) => L.DK + Math.round((y - L.DK) / 8) * 8;
     T.bleed = (x, y, amt) => { if (!onDeck(x, y)) return; const i = cell(x, y); if (i >= 0) blood[i] = Math.min(1.5, blood[i] + amt);
       const a = clamp(0.25 + amt * 0.5, 0, 0.75); dg.fillStyle = `rgba(${110 + (R() * 30 | 0)},8,10,${a})`; dg.beginPath(); dg.ellipse(x + (R() - 0.5) * 2, y, 1.5 + amt * 5 + R() * 2, 0.8 + amt * 1.6, 0, 0, 7); dg.fill();
@@ -182,6 +249,7 @@
     T.crack = (x, y) => T.crater(x, y, 5);
     T.scorch = (x, y, r) => { if (!onDeck(x, y)) return; dg.fillStyle = 'rgba(16,10,6,0.45)'; dg.beginPath(); dg.ellipse(x, y, r, r * 0.55, 0, 0, 7); dg.fill(); };
     T.trample = () => {}; T.knockTreesNear = () => {}; T.isWater = () => false;
+    T.solidsAt = (y) => (y > L.DK - 6 && y < L.NR + 6 ? [{ x0: 0, x1: L.FX - 2, h: 400, side: 1 }] : []); // the forecastle (as js/terrain.js's castle): bodies thrown against its break slide down onto the main deck
     // ---- fire on the planks: catches slowly (sea-damp wood), burns, spreads a little, leaves scorch ----
     const burning = new Set();
     T.ignite = (x, y, r, chance = 1) => { for (let yy = y - r; yy <= y + r; yy += CB) for (let xx = x - r; xx <= x + r; xx += CB) { if (Math.hypot(xx - x, yy - y) > r || !onDeck(xx, yy)) continue; const i = cell(xx, yy); if (i < 0 || burnt[i] || fire[i] > 0) continue; if (R() < chance * 0.35) { fire[i] = 2 + R() * 2.5; burning.add(i); } } };
@@ -199,7 +267,7 @@
           if (R() < st * 0.25) { const j = i + [1, -1, bw, -bw][(R() * 4) | 0]; if (j >= 0 && j < fire.length && !burnt[j] && !fire[j] && onDeck((j % bw) * CB + 2, ((j / bw) | 0) * CB + 2)) { fire[j] = 1.5 + R() * 2; burning.add(j); } }
           if (fire[i] <= 0) { fire[i] = 0; burning.delete(i); burnt[i] = 1; dg.fillStyle = 'rgba(14,8,4,0.55)'; dg.fillRect(x - 3, y - 2, 6, 4); if (T.onSpawn && R() < 0.3) T.onSpawn('smoke', x, y); } }
         for (const w of wet) w.t -= st; for (let k = wet.length - 1; k >= 0; k--) if (wet[k].t <= 0) wet.splice(k, 1); }
-      if (kind !== 'fishing' && R() < dt * 1.6) spray.push({ x: L.TIP - 2 + R() * 8, y: L.MID + (R() - 0.5) * 30, z: 0, vx: -20 - R() * 30, vy: (R() - 0.5) * 30, vz: 40 + R() * 50, t: 1 });
+      if (kind !== 'fishing' && R() < dt * 1.6) spray.push({ x: L.SX - 4 + R() * 10, y: L.MID - 4 + (R() - 0.5) * 34, z: 0, vx: 20 + R() * 30, vy: (R() - 0.5) * 30, vz: 40 + R() * 50, t: 1 });
       for (const p of spray) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= 160 * dt; }
       for (let k = spray.length - 1; k >= 0; k--) if (spray[k].t <= 0 || spray[k].z < 0) spray.splice(k, 1);
       for (const q of gulls) q.x += q.dir * q.s * dt;
@@ -207,47 +275,98 @@
 
     // ---- the sea: rows of crests flowing past toward the stern, foam along the hull ----
     const [sDeep, sMid, sLite] = M.sea, chop = M.chop;
-    function sea(ctx, time, y0, y1) {
-      if (y1 <= y0) return; const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, sDeep); gr.addColorStop(1, sMid); ctx.fillStyle = gr; ctx.fillRect(0, y0, W, y1 - y0);
+    function sea(ctx, time, y0, y1, xa = 0, xb = W, flat) {
+      if (y1 <= y0 || xb <= xa) return; const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, flat ? sMid : sDeep); gr.addColorStop(1, sMid); ctx.fillStyle = gr; ctx.fillRect(xa, y0, xb - xa, y1 - y0);
+      const clip = xa > 0 || xb < W; if (clip) { ctx.save(); ctx.beginPath(); ctx.rect(xa, y0, xb - xa, y1 - y0); ctx.clip(); }
       for (let r = 0, y = y0 + 2; y < y1 - 1; r++, y += 4) { const sp = 16 + r * 4, n = Math.ceil(W / 22) + 2, off = hash(r * 13 + 5) * 200;
-        for (let i = 0; i < n; i++) { const hi = hash(i * 7 + r * 101), x = ((((i * 22 + off - time * sp * (0.6 + chop * 0.4)) % (n * 22)) + n * 22) % (n * 22)) - 22, len = (3 + hi * 7) * (0.6 + chop * 0.5), dy = Math.sin(time * 1.6 + i + r) * chop;
+        for (let i = 0; i < n; i++) { const hi = hash(i * 7 + r * 101), x = ((((i * 22 + off + time * sp * (0.6 + chop * 0.4)) % (n * 22)) + n * 22) % (n * 22)) - 22, len = (3 + hi * 7) * (0.6 + chop * 0.5), dy = Math.sin(time * 1.6 + i + r) * chop;
+          if (x + len < xa || x > xb) continue;
           ctx.fillStyle = hi < 0.5 ? sLite : sMid; ctx.globalAlpha = 0.35 + hi * 0.4; ctx.fillRect(Math.round(x), Math.round(y + dy), Math.round(len), 1);
           if (hi > 0.8) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.6; ctx.fillRect(Math.round(x + len * 0.4), Math.round(y + dy) - 1, 2, 1); } } }
-      ctx.globalAlpha = 1;
-      for (let i = 0; i < 10; i++) { const k = Math.floor(time * 2 + i * 0.37), h1 = hash(k * 31 + i), x = h1 * W, y = y0 + hash(k * 17 + i) * (y1 - y0); if (((time * 2 + i * 0.37) % 1) < 0.4) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); } } // sun glints
+      ctx.globalAlpha = 1; if (clip) ctx.restore();
+      for (let i = 0; i < 10; i++) { const k = Math.floor(time * 2 + i * 0.37), h1 = hash(k * 31 + i), x = xa + h1 * (xb - xa), y = y0 + hash(k * 17 + i) * (y1 - y0); if (((time * 2 + i * 0.37) % 1) < 0.4) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); } } // sun glints
     }
     function foamLine(ctx, time, ys, dir) { // churning foam where the hull meets the water
-      for (let x = 0; x < W; x += 2) { const [rt, , , wl] = cols(L, x), y = dir < 0 ? rt : wl; if (dir < 0 && x >= L.BX) continue; const n = Math.sin(x * 0.21 + time * 4.2) + Math.sin(x * 0.07 - time * 2.3);
+      for (let x = 0; x < W; x += 2) { const o = cols(L, x); if (!o || (dir < 0 && (x < L.FX || x >= L.BX))) continue; const y = dir < 0 ? o[0] : o[3], n = Math.sin(x * 0.21 + time * 4.2) + Math.sin(x * 0.07 - time * 2.3);
         if (n > -0.6) { ctx.fillStyle = n > 0.7 ? '#ffffff' : '#c8e8f4'; ctx.globalAlpha = 0.55 + n * 0.2; ctx.fillRect(x, Math.round(y + (dir < 0 ? -1 - (n > 0.5 ? 1 : 0) : (n > 0.5 ? 1 : 0))), 2, 1); } }
       ctx.globalAlpha = 1; }
-    function bowWave(ctx, time) { // the bow cuts a white V through the water
-      for (let k = 0; k < 18; k++) { const t = ((time * 0.8 + k / 18) % 1), x = L.TIP - 4 - t * 60, spread = 6 + t * 34, a = (1 - t) * 0.7;
-        ctx.globalAlpha = a; ctx.fillStyle = k % 3 ? '#e8f8ff' : '#ffffff'; ctx.fillRect(Math.round(x), Math.round(L.MID - 12 - spread), 3, 1); ctx.fillRect(Math.round(x), Math.round(L.MID + 12 + spread), 3, 1); }
+    function bowWave(ctx, time) { // the stem cuts a white V through the water, spreading aft along both flanks
+      for (let k = 0; k < 22; k++) { const t = ((time * 0.8 + k / 22) % 1), x = L.SX + 8 + t * 74, spread = 3 + t * 30, a = (1 - t) * 0.75;
+        ctx.globalAlpha = a; ctx.fillStyle = k % 3 ? '#e8f8ff' : '#ffffff'; ctx.fillRect(Math.round(x), Math.round(L.MID - 18 - spread), 3, 1); ctx.fillRect(Math.round(x), Math.round(L.MID + 16 + spread), 3, 1);
+        if (t < 0.35) { ctx.globalAlpha = a * 0.6; ctx.fillRect(Math.round(x - 2), Math.round(L.MID + 17 + spread * 0.5), 2, 1); } }
       ctx.globalAlpha = 1; }
 
     // ---- what lies alongside: the pirate ship, or the kraken ----
     T.kraken = kind === 'merfolk' ? { x: Math.round(W * 0.64), state: 'lurk', t: 0, blink: 2, angry: 0 } : null;
-    T.pirate = kind === 'pirates' ? { x0: Math.round(W * 0.34), rail: 24, planks: [Math.round(W * 0.56), Math.round(W * 0.8)], hooks: [Math.round(W * 0.44), Math.round(W * 0.66), Math.round(W * 0.9)], recoil: 0 } : null;
+    T.pirate = kind === 'pirates' ? { x0: Math.round(W * 0.34), rail: 26, planks: [Math.round(W * 0.56), Math.round(W * 0.8)], hooks: [Math.round(W * 0.44), Math.round(W * 0.66), Math.round(W * 0.9)], masts: [Math.round(W * (0.34 + 0.66 * 0.42)), Math.round(W * (0.34 + 0.66 * 0.84))], recoil: 0 } : null;
     T.gunY = T.pirate ? T.pirate.rail + 8 : null;
     T.gunX = (ax, i) => { const P = T.pirate; if (!P) return ax - 20; const gx = Math.max(P.x0 + 10, Math.min(W - 10, ax + (i % 2 ? 14 : -14))); return Math.round(gx / 26) * 26 + 6; };
+    // the pirate ship lies alongside beyond our far rail, bow to the left like ours. Farther off, it is seen at a lower angle,
+    // so its whole deck is foreshortened into the strip above our rail: its far bulwark at the top edge, its deck with guns,
+    // hatch and crew, masts from the centre line, then its near rail and the black hull side. Baked once; it bobs as one piece
+    let PB = null;
+    function bakePirate() {
+      const P = T.pirate, OY = 4, Hc = L.RT + OY, [c, g] = A.canvas(W, Hc), im = g.createImageData(W, Hc), d = im.data, x0 = P.x0, ry0 = P.rail, wl = L.RT - 3;
+      const FR = 1, FD = 6, YC = Math.round((FD + ry0) / 2); // its far rail's top, its deck's far edge, its centre line
+      const HZ = rgb('#7a98a8'), put = (x, y, col, k = 1, hz = 0) => { const yy = y + OY; if (yy < 0 || yy >= Hc || x < 0 || x >= W) return; const i = (yy * W + x) * 4;
+        for (let j = 0; j < 3; j++) d[i + j] = clamp(mix(col[j] * k, HZ[j], hz), 0, 255); d[i + 3] = 255; };
+      const DECK = rgb('#9a8064'), TARP = rgb('#2a1e14'), RAILP = rgb('#6a4a30'), H1 = rgb('#2a1612'), H2 = rgb('#3a2018'), RED = rgb('#8a1a14'), WEED = rgb('#2a3a2a'), BULP = rgb('#4a3020');
+      const bow = (x) => clamp((x0 + 34 - x) / 52, 0, 1) ** 1.6; // 0 amidships .. 1 at the stem
+      const at = (x) => { const e = bow(x); return [mix(FR, YC - 5, e), mix(FD, YC - 2, e), mix(ry0, YC + 1, e), mix(wl, YC + 12, e)]; };
+      for (let x = Math.max(0, x0 - 24); x < W; x++) { if (x < x0 + 34 && bow(x) >= 0.999) continue; const [fr, fd, ry, wy] = at(x);
+        for (let y = Math.floor(fr); y < Math.min(wl + 1, Math.ceil(wy)); y++) {
+          if (y < fr + 2) { put(x, y, RAILP, y < fr + 1 ? 1.3 : 0.8, 0.22); continue; } // its far rail cap
+          if (y < fd) { const st = (x + 3) % 22 < 2; put(x, y, st ? H1 : BULP, (st ? 1 : 0.9 + (y - fr) * 0.05) * (0.95 + hash(x >> 4) * 0.1), 0.18); continue; } // the far bulwark's inner face
+          if (y < ry) { // the deck: weathered planks (foreshortened: thin rows), hazier toward the far side; its bulwark's shade along the far edge
+            const row = y - Math.floor(fd), ro = Math.floor(hash(row * 13 + 7) * 50), px = (x + ro) % 50, h1 = hash(row * 31 + Math.floor((x + ro) / 50) * 7);
+            let col = DECK, k = 0.84 + h1 * 0.16; if (row % 2 === 0) k *= 0.82; if (px === 0) { col = TARP; k = 1; }
+            if (Math.sin(x * 0.07 + row * 2.3) > 0.92) k *= 0.88; if (y < fd + 2) k *= 0.74;
+            put(x, y, col, k, clamp((ry0 - y) / (ry0 - FD), 0, 1) * 0.22); continue; }
+          if (y < ry + 3) { put(x, y, RAILP, y < ry + 1 ? 1.4 : y < ry + 2 ? 1.05 : 0.62); continue; } // its near rail cap, lit along its top
+          const hy = y - ry - 3; let col = hy % 3 === 0 ? H1 : H2, k = 0.95 + hash(hy * 17 + (x >> 5)) * 0.1; // its hull: black strakes, a red wale, weed at the water
+          if (hy >= 9 && hy < 12) { col = RED; k = hy === 9 ? 1.3 : hy === 11 ? 0.75 : 1; }
+          if (x < x0 + 20) k *= 0.75 + (1 - bow(x)) * 0.25; // the bow's flank turns from the light
+          if (y >= wy - 2) { col = WEED; k = 0.9; }
+          put(x, y, col, k); } }
+      g.putImageData(im, 0, 0); g.translate(0, OY);
+      // its stem: a dark timber raked from the head down to the waterline
+      { const sx = Math.ceil(x0 + 34 - 52 * 0.999 ** (1 / 1.6)); for (let y = YC - 6; y < YC + 13; y++) { const x = sx + Math.round((y - YC + 6) * 0.35); g.fillStyle = '#0e0806'; g.fillRect(x - 1, y, 3, 1); g.fillStyle = '#4a3020'; g.fillRect(x, y, 1, 1); } }
+      // gunports, lids hauled up (the guns are run out each frame)
+      const ports = []; for (let gx = Math.ceil((x0 + 14) / 26) * 26 + 2; gx < W - 6; gx += 26) { ports.push(gx); g.fillStyle = '#060404'; g.fillRect(gx, ry0 + 5, 8, 6); g.fillStyle = '#6a1410'; g.fillRect(gx, ry0 + 3, 8, 2); g.fillStyle = '#a02a1e'; g.fillRect(gx, ry0 + 3, 8, 1); }
+      const avoid = (x, r) => P.planks.some((p) => Math.abs(p - x) < r + 6) || P.hooks.some((h) => Math.abs(h - x) < r + 3) || P.masts.some((m) => Math.abs(m - x) < r + 10);
+      // deck guns on their trucks, run out at both rails; a hatch and a capstan on the centre line; kegs, a crate, coils
+      const gun = (x, y, dn) => { g.fillStyle = 'rgba(10,6,2,0.35)'; g.fillRect(x - 2, y + 2, 7, 2); g.fillStyle = '#1a0e08'; g.fillRect(x - 3, y - 1, 7, 4); g.fillStyle = '#5a3a24'; g.fillRect(x - 2, y, 5, 2);
+        g.fillStyle = '#141418'; g.fillRect(x - 1, dn ? y + 1 : y - 4, 3, 5); g.fillStyle = '#4a4a56'; g.fillRect(x, dn ? y + 1 : y - 4, 1, 4); };
+      for (let x = x0 + 40; x < W - 12; x += 34) { if (!avoid(x, 4)) gun(x, ry0 - 4, true); if (!avoid(x + 17, 4)) gun(x + 17, FD + 2, false); }
+      { const hx = Math.round(x0 + (W - x0) * 0.62), hy = YC - 3; g.fillStyle = 'rgba(10,6,2,0.35)'; g.fillRect(hx + 2, hy + 6, 24, 2); g.fillStyle = '#1a1008'; g.fillRect(hx - 1, hy - 1, 26, 8); g.fillStyle = '#6a5038'; g.fillRect(hx, hy, 24, 6); g.fillStyle = '#9a7a5a'; g.fillRect(hx, hy, 24, 1);
+        g.fillStyle = '#0a0604'; g.fillRect(hx + 2, hy + 1, 20, 3); for (let x = hx + 2; x < hx + 22; x += 3) { g.fillStyle = '#6e5a46'; g.fillRect(x, hy + 1, 1, 3); } g.fillStyle = '#4a3424'; g.fillRect(hx, hy + 5, 24, 1); }
+      { const cx = Math.round(x0 + (W - x0) * 0.18), cy = YC; g.fillStyle = 'rgba(10,6,2,0.35)'; g.fillRect(cx - 2, cy + 2, 9, 2); g.fillStyle = '#1a0e08'; g.fillRect(cx - 4, cy - 4, 8, 7); g.fillStyle = '#6a4a30'; g.fillRect(cx - 3, cy - 4, 6, 6); g.fillStyle = '#a07a56'; g.fillRect(cx - 3, cy - 4, 6, 1); g.fillStyle = '#3a2a1a'; g.fillRect(cx - 7, cy - 3, 14, 1); }
+      const keg = (x, y) => { g.fillStyle = 'rgba(10,6,2,0.35)'; g.fillRect(x - 1, y + 2, 5, 1); g.fillStyle = '#1a0e08'; g.fillRect(x - 2, y - 3, 5, 6); g.fillStyle = '#7a5434'; g.fillRect(x - 1, y - 3, 3, 5); g.fillStyle = '#3a3a44'; g.fillRect(x - 2, y - 1, 5, 1); g.fillStyle = '#a07a56'; g.fillRect(x - 1, y - 3, 3, 1); };
+      for (const [fx, y] of [[0.09, YC + 2], [0.11, YC + 5], [0.46, YC + 4], [0.48, YC + 1], [0.5, YC + 5], [0.96, YC + 3]]) { const x = Math.round(x0 + (W - x0) * fx); if (!avoid(x, 3)) keg(x, y); }
+      for (const fx of [0.3, 0.76]) { const x = Math.round(x0 + (W - x0) * fx), y = YC + 4; g.strokeStyle = '#1a120a'; g.lineWidth = 1.2; for (let r = 4; r > 1; r -= 1.3) { g.beginPath(); g.ellipse(x, y, r, r * 0.4, 0, 0, 7); g.stroke(); } g.strokeStyle = '#a08a68'; g.lineWidth = 0.6; for (let r = 4; r > 1; r -= 1.3) { g.beginPath(); g.ellipse(x, y, r, r * 0.4, 0, 0, 7); g.stroke(); } }
+      // its masts on the centre line: fife rails, iron-hooped posts rising out of view, shrouds fanning down to chainplates at both rails
+      for (const mx of P.masts) {
+        for (const sd of [-1, 1]) for (const [ty, rail] of [[ry0 + 1, true], [FR + 1, false]]) { const bx = mx + sd * (rail ? 20 : 12); for (let k = 0; k < 3; k++) { const ax = mx + sd * (2 + k), bx2 = bx + sd * k * 3, n = Math.ceil((ty + OY) / 1.5); for (let i = 0; i <= n; i++) { const u = i / n; g.fillStyle = i % 2 ? '#3a3026' : '#140e0a'; g.fillRect(Math.round(mix(ax, bx2, u)), Math.round(mix(-OY, ty, u)), 1, 1); } }
+          if (rail) { g.fillStyle = '#141418'; g.fillRect(bx - 1, ry0 + 2, 6, 3); g.fillStyle = '#5a5a66'; g.fillRect(bx, ry0 + 2, 1, 2); } }
+        g.fillStyle = 'rgba(10,6,2,0.35)'; g.fillRect(mx - 6, YC + 3, 16, 2); g.fillStyle = '#1a0e08'; g.fillRect(mx - 8, YC - 3, 16, 7); g.fillStyle = '#5a4030'; g.fillRect(mx - 7, YC - 2, 14, 5); g.fillStyle = '#8a6a4c'; g.fillRect(mx - 7, YC - 2, 14, 1); for (let k = -5; k <= 5; k += 3) { g.fillStyle = '#c8b090'; g.fillRect(mx + k, YC - 4, 1, 2); }
+        g.fillStyle = '#0e0806'; g.fillRect(mx - 3, -OY, 7, YC + OY + 1); g.fillStyle = '#4a3020'; g.fillRect(mx - 2, -OY, 5, YC + OY + 1); g.fillStyle = '#6e4e34'; g.fillRect(mx - 1, -OY, 1, YC + OY + 1);
+        g.fillStyle = '#2a2a30'; g.fillRect(mx - 3, 3, 7, 1); }
+      return { c, OY, ports, YC };
+    }
     function pirateShip(ctx, time) {
-      const P = T.pirate, x0 = P.x0, ry = P.rail, bob = Math.sin(time * 1.1) * 1.2, wl = L.RT - 3;
-      // its flagstaff and the Jolly Roger, streaming in the wind
-      const fx = x0 + 18, wnd = T.windAt(time);
-      ctx.fillStyle = '#1a1008'; ctx.fillRect(fx, -4, 2, ry + 4 + bob);
-      for (let i = 0; i < 22; i++) { const fl = Math.sin(time * 6 - i * 0.5) * (1 + i * 0.08), x = fx + 2 + i * Math.sign(wnd || 1), y0 = 0 + bob + fl, h = 12 - i * 0.12; ctx.fillStyle = '#141014'; ctx.fillRect(Math.round(x), Math.round(y0), 1, Math.round(h)); }
-      const sk = fx + 2 + 9 * Math.sign(wnd || 1), sy = 3 + bob + Math.sin(time * 6 - 4.5); ctx.fillStyle = '#f0ece0'; ctx.fillRect(Math.round(sk) - 2, Math.round(sy), 4, 3); ctx.fillRect(Math.round(sk) - 1, Math.round(sy) + 3, 2, 1);
+      const P = T.pirate, x0 = P.x0, ry = P.rail, bob = Math.round(Math.sin(time * 1.1) * 1.2), wl = L.RT - 3, PS = PB || (PB = bakePirate());
+      ctx.drawImage(PS.c, 0, bob - PS.OY);
+      for (const gx of PS.ports) { const rc = P.recoil > 0 && Math.abs(gx + 4 - (P.lastGun || 0)) < 14 ? 2 : 0; ctx.fillStyle = '#2a2a30'; ctx.fillRect(gx + 2, ry + 6 + bob + rc, 4, 6 - rc); ctx.fillStyle = '#5a5a66'; ctx.fillRect(gx + 2, ry + 11 + bob, 4, 1); }
+      // its jackstaff at the bow, the Jolly Roger streaming in the wind
+      const fx = x0 + 18, wnd = T.windAt(time), sg = Math.sign(wnd || 1), fb = PS.YC + 2 + bob;
+      ctx.fillStyle = '#1a1008'; ctx.fillRect(fx, -4, 2, fb + 4); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(fx - 2, fb - 1, 6, 3);
+      for (let i = 0; i < 22; i++) { const fl = Math.sin(time * 6 - i * 0.5) * (1 + i * 0.08), x = fx + 1 + sg * (1 + i), y0 = bob + fl, h = 12 - i * 0.12; ctx.fillStyle = '#141014'; ctx.fillRect(Math.round(x), Math.round(y0), 1, Math.round(h)); }
+      const sk = fx + 1 + sg * 10, sy = 3 + bob + Math.sin(time * 6 - 4.5); ctx.fillStyle = '#f0ece0'; ctx.fillRect(Math.round(sk) - 2, Math.round(sy), 4, 3); ctx.fillRect(Math.round(sk) - 1, Math.round(sy) + 3, 2, 1);
       ctx.fillStyle = '#141014'; ctx.fillRect(Math.round(sk) - 1, Math.round(sy) + 1, 1, 1); ctx.fillRect(Math.round(sk) + 1, Math.round(sy) + 1, 1, 1);
       ctx.fillStyle = '#f0ece0'; for (let k = -3; k <= 3; k++) { ctx.fillRect(Math.round(sk) + k, Math.round(sy) + 6 + k * 0.5, 1, 1); ctx.fillRect(Math.round(sk) + k, Math.round(sy) + 6 - k * 0.5, 1, 1); }
-      // the hull: black and red, gunports open with muzzles run out
-      ctx.fillStyle = '#100808'; ctx.fillRect(x0 - 2, ry - 2 + bob, W - x0 + 4, wl - ry + 3);
-      ctx.fillStyle = '#5a3a24'; ctx.fillRect(x0, ry + bob, W - x0, 3); ctx.fillStyle = '#8a5c38'; ctx.fillRect(x0, ry + bob, W - x0, 1);
-      for (let y = ry + 3; y < wl; y += 3) { ctx.fillStyle = y < ry + 9 ? '#2a1612' : '#3a2018'; ctx.fillRect(x0, y + bob, W - x0, 2); }
-      ctx.fillStyle = '#8a1a14'; ctx.fillRect(x0, ry + 9 + bob, W - x0, 3); ctx.fillStyle = '#b02a1e'; ctx.fillRect(x0, ry + 9 + bob, W - x0, 1);
-      for (let gx = Math.ceil((x0 + 14) / 26) * 26 + 2; gx < W - 6; gx += 26) { ctx.fillStyle = '#060404'; ctx.fillRect(gx, ry + 5 + bob, 8, 6); const rc = P.recoil > 0 && Math.abs(gx + 4 - (P.lastGun || 0)) < 14 ? 2 : 0; ctx.fillStyle = '#2a2a30'; ctx.fillRect(gx + 2, ry + 6 + bob + rc, 4, 6 - rc); ctx.fillStyle = '#5a5a66'; ctx.fillRect(gx + 2, ry + 11 + bob, 4, 1); }
-      ctx.fillStyle = '#2a1a0e'; ctx.fillRect(x0 - 3, ry - 3 + bob, 3, wl - ry + 4); // its sternpost
+      if (P.crew) P.crew(ctx, time, bob); // its crew, lining the deck behind the rail
       // churning water between the hulls
-      for (let x = x0; x < W; x += 2) { const n = Math.sin(x * 0.3 + time * 5) + Math.sin(x * 0.11 - time * 3); if (n > -0.4) { ctx.fillStyle = n > 0.8 ? '#ffffff' : '#a8d8ec'; ctx.globalAlpha = 0.7; ctx.fillRect(x, wl + (n > 0.6 ? 0 : 1), 2, 1); } }
+      for (let x = Math.max(0, x0 - 16); x < W; x += 2) { const n = Math.sin(x * 0.3 + time * 5) + Math.sin(x * 0.11 - time * 3); if (n > -0.4) { ctx.fillStyle = n > 0.8 ? '#ffffff' : '#a8d8ec'; ctx.globalAlpha = 0.7; ctx.fillRect(x, wl + (n > 0.6 ? 0 : 1), 2, 1); } }
       ctx.globalAlpha = 1;
     }
     function rope(ctx, x1, y1, x2, y2, sag, col = '#b8986a', dark = '#2a1e12') {
@@ -293,44 +412,52 @@
     }
 
     // ---- sails high above (only their feet show, billowing), their shadows on the deck, shrouds to the rail ----
-    const MX = masts(W);
+    const MX = masts(W), BS = [L.SX + 20, L.MID - L.E - 2, L.SX - 30, L.MID - L.E - 34]; // the bowsprit: heel on the forecastle, its end out over the sea
     function rigging(ctx, time) {
-      const w = T.windAt(time);
       for (const mx of MX) { // shrouds from the masthead down to the far rail's chainplates, with ratlines
         for (const s of [-1, 1]) { const bx = mx + s * 26; for (let k = 0; k < 3; k++) rope(ctx, mx + s * 3 + k * s * 2, -30, bx + k * s * 4, L.RT + 1, 0, '#4a3a2a', '#1e140c');
-          for (let y = 2; y < L.RT - 2; y += 5) { const t = (y + 30) / (L.RT + 31); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(Math.round(mix(mx + s * 3, bx, t)), y, Math.round(s * 8 * t) || 1, 1); } }
-        // the course sail's foot and clews, bellied out by the wind, with its sheets made fast at the rails
-        const belly = 3 + Math.abs(w) * 4 + Math.sin(time * 2.2 + mx) * 1.2, x0 = mx - 48, x1 = mx + 48, fy = 16 + Math.sin(time * 1.7 + mx) * 0.8;
-        ctx.fillStyle = '#3a3226'; ctx.beginPath(); ctx.moveTo(x0 - 1, -1); ctx.lineTo(x1 + 1, -1); ctx.lineTo(x1 + w * 3, fy + 1); ctx.quadraticCurveTo(mx + w * 6, fy + belly + 3, x0 + w * 3, fy + 1); ctx.fill();
-        const gr = ctx.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, '#c8bca0'); gr.addColorStop(0.45 + w * 0.15, '#f4ecd8'); gr.addColorStop(1, '#b0a488');
-        ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x0, -1); ctx.lineTo(x1, -1); ctx.lineTo(x1 + w * 3, fy); ctx.quadraticCurveTo(mx + w * 6, fy + belly + 2, x0 + w * 3, fy); ctx.fill();
-        for (let k = -3; k <= 3; k++) { const sx = mx + k * 13; ctx.fillStyle = 'rgba(120,100,70,0.35)'; ctx.fillRect(sx + Math.round(w * 2), 0, 1, Math.round(fy + belly * (1 - Math.abs(k) / 4))); } // seams
-        for (let k = -4; k <= 4; k++) { ctx.fillStyle = '#8a7a5a'; ctx.fillRect(mx + k * 10 + Math.round(w * 2), 6, 1, 2); } // reef points
-        ctx.fillStyle = '#6a5a40'; ctx.fillRect(x0 + Math.round(w * 3), Math.round(fy), 2, 2); ctx.fillRect(x1 + Math.round(w * 3) - 2, Math.round(fy), 2, 2);
-        rope(ctx, x0 + w * 3, fy + 1, mx - 66, L.RT + 1, 2); rope(ctx, x1 + w * 3, fy + 1, mx + 62, L.RT + 1, 2);
-      }
-      // a stay from the foremast down to the bowsprit, and the jib's foot
-      rope(ctx, MX[1] + 4, -10, L.TIP + 30, L.MID - 30, 4, '#4a3a2a', '#1e140c');
+          for (let y = 2; y < L.RT - 2; y += 5) { const t = (y + 30) / (L.RT + 31); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(Math.round(mix(mx + s * 3, bx, t)), y, Math.round(s * 8 * t) || 1, 1); } } }
+      // the forestay from the foremast down to the bowsprit's end
+      rope(ctx, MX[0] - 4, -10, BS[2] + 8, BS[3] + 5, 6, '#4a3a2a', '#1e140c');
+    }
+    function bowsprit(ctx, time) { // a tapering spar over the stem, gammoned to the head with iron bands, its jib furled along it
+      const [hx, hy, ex, ey] = BS, n = Math.ceil(hx - ex);
+      for (let i = 0; i <= n; i++) { const u = i / n, x = Math.round(mix(hx, ex, u)), y = mix(hy, ey, u), th = Math.round(mix(5, 3, u));
+        ctx.fillStyle = '#1e140a'; ctx.fillRect(x, Math.round(y - th / 2) - 1, 1, th + 2); ctx.fillStyle = '#8a5c34'; ctx.fillRect(x, Math.round(y - th / 2), 1, th); ctx.fillStyle = '#c09058'; ctx.fillRect(x, Math.round(y - th / 2), 1, 1); }
+      for (const u of [0.42, 0.5]) { const x = Math.round(mix(hx, ex, u)), y = Math.round(mix(hy, ey, u)); ctx.fillStyle = '#3a3a44'; ctx.fillRect(x - 1, y - 4, 2, 8); ctx.fillStyle = '#8a8a96'; ctx.fillRect(x - 1, y - 4, 1, 2); }
+      for (let i = 0; i < 16; i++) { const u = 0.55 + i / 40, x = Math.round(mix(hx, ex, u)), y = Math.round(mix(hy, ey, u)) - 3 + Math.round(Math.sin(time * 3 + i) * 0.4); ctx.fillStyle = i % 3 ? '#e8dcc0' : '#b8ac90'; ctx.fillRect(x, y, 1, 2); } // the furled jib
+      ctx.fillStyle = '#c8a050'; ctx.fillRect(Math.round(ex) + 1, Math.round(ey) - 2, 2, 3); // its cap
+    }
+    function sailDraw(ctx, mx, time) { // the course sail's foot and clews, bellied out by the wind, with its sheets made fast at the rails
+      const w = T.windAt(time), belly = 3 + Math.abs(w) * 4 + Math.sin(time * 2.2 + mx) * 1.2, x0 = mx - 48, x1 = mx + 48, fy = 12 + Math.sin(time * 1.7 + mx) * 0.8;
+      ctx.fillStyle = '#3a3226'; ctx.beginPath(); ctx.moveTo(x0 - 1, -1); ctx.lineTo(x1 + 1, -1); ctx.lineTo(x1 + w * 3, fy + 1); ctx.quadraticCurveTo(mx + w * 6, fy + belly + 3, x0 + w * 3, fy + 1); ctx.fill();
+      const gr = ctx.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, '#c8bca0'); gr.addColorStop(clamp(0.45 + w * 0.15, 0.05, 0.95), '#f4ecd8'); gr.addColorStop(1, '#b0a488');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x0, -1); ctx.lineTo(x1, -1); ctx.lineTo(x1 + w * 3, fy); ctx.quadraticCurveTo(mx + w * 6, fy + belly + 2, x0 + w * 3, fy); ctx.fill();
+      for (let k = -3; k <= 3; k++) { const sx = mx + k * 13; ctx.fillStyle = 'rgba(120,100,70,0.35)'; ctx.fillRect(sx + Math.round(w * 2), 0, 1, Math.round(fy + belly * (1 - Math.abs(k) / 4))); } // seams
+      for (let k = -4; k <= 4; k++) { ctx.fillStyle = '#8a7a5a'; ctx.fillRect(mx + k * 10 + Math.round(w * 2), 6, 1, 2); } // reef points
+      ctx.fillStyle = 'rgba(60,48,30,0.22)'; ctx.beginPath(); ctx.moveTo(x0 + w * 3, fy - 2); ctx.quadraticCurveTo(mx + w * 6, fy + belly, x1 + w * 3, fy - 2); ctx.lineTo(x1 + w * 3, fy); ctx.quadraticCurveTo(mx + w * 6, fy + belly + 2, x0 + w * 3, fy); ctx.fill(); // the belly's shade along the foot
+      ctx.fillStyle = '#6a5a40'; ctx.fillRect(x0 + Math.round(w * 3), Math.round(fy), 2, 2); ctx.fillRect(x1 + Math.round(w * 3) - 2, Math.round(fy), 2, 2);
+      rope(ctx, x0 + w * 3, fy + 1, mx - 66, L.RT + 1, 2); rope(ctx, x1 + w * 3, fy + 1, mx + 62, L.RT + 1, 2);
     }
     function sailShadows(ctx, time) { const w = T.windAt(time); ctx.fillStyle = 'rgba(10,6,2,0.07)';
       for (const mx of MX) { ctx.beginPath(); ctx.ellipse(mx + 20 + w * 6, L.MID + 18 + Math.sin(time * 0.9 + mx) * 3, 52, 26, 0, 0, 7); ctx.fill(); } }
-    // ---- stern flag ----
-    function flag(ctx, time) { const w = T.windAt(time), fx = 8, fy = L.RT - 30;
-      blit(ctx, prop('flag'), fx, L.DK + 4);
-      for (let i = 0; i < 16; i++) { const fl = Math.sin(time * 7 - i * 0.6) * (0.5 + i * 0.1), x = fx + 2 + i * Math.sign(w || 1) * (0.8 + Math.abs(w) * 0.3), h = 10 - i * 0.1;
-        ctx.fillStyle = i < 5 ? '#c83a2a' : '#e0b040'; ctx.fillRect(Math.round(x), Math.round(fy + 2 + fl), 1, Math.round(h * 0.5)); ctx.fillStyle = i < 5 ? '#e0b040' : '#c83a2a'; ctx.fillRect(Math.round(x), Math.round(fy + 2 + fl + h * 0.5), 1, Math.round(h * 0.5)); } }
-
+    // ---- the ensign, on its staff at the taffrail ----
+    function flag(ctx, time) { const w = T.windAt(time), fx = L.TIP - 4, by = L.MID - 2, fy = by - 58, sg = Math.sign(w || 1);
+      ctx.fillStyle = '#1e140a'; ctx.fillRect(fx - 1, fy - 2, 3, by - fy + 2); ctx.fillStyle = '#a07040'; ctx.fillRect(fx, fy - 2, 1, by - fy + 1); ctx.fillStyle = '#c8a050'; ctx.fillRect(fx - 1, fy - 4, 3, 2); // the staff and its truck
+      ctx.fillStyle = '#3a2414'; ctx.fillRect(fx - 3, by - 3, 7, 4); ctx.fillStyle = '#8a5c34'; ctx.fillRect(fx - 2, by - 3, 5, 2);
+      for (let i = 0; i < 16; i++) { const fl = Math.sin(time * 7 - i * 0.6) * (0.5 + i * 0.1), x = fx + sg * (1 + i * (0.8 + Math.abs(w) * 0.3)), h = 10 - i * 0.1;
+        ctx.fillStyle = i < 5 ? '#c83a2a' : '#e0b040'; ctx.fillRect(Math.round(x), Math.round(fy + fl), 1, Math.round(h * 0.5)); ctx.fillStyle = i < 5 ? '#e0b040' : '#c83a2a'; ctx.fillRect(Math.round(x), Math.round(fy + fl + h * 0.5), 1, Math.round(h * 0.5)); } }
     T.hooksGround = []; // extra ground-level painters (js/sea.js battle logic: the pirates waiting at their rail)
     T.drawGround = (ctx, time) => {
       sea(ctx, time, 0, L.RT + 2); sea(ctx, time + 7, L.WL - 1, H);
-      // the open water round the bow and stern corners
-      ctx.fillStyle = sMid; for (let x = L.BX; x < W; x++) { const [rt, , , wl] = cols(L, x); ctx.fillRect(x, L.RT, 1, Math.max(0, rt - L.RT)); ctx.fillRect(x, wl, 1, H - wl); }
+      // the open water round the bow and the stern, where the hull narrows
+      sea(ctx, time + 3, L.RT + 2, L.WL - 1, 0, L.BW, true); sea(ctx, time + 5, L.RT + 2, L.WL - 1, L.BX, W, true);
       if (kind !== 'fishing') bowWave(ctx, time);
       if (T.pirate) pirateShip(ctx, time);
       if (T.kraken) krakenBody(ctx, time);
       foamLine(ctx, time, 0, -1); foamLine(ctx, time, 0, 1);
       ctx.drawImage(SH.c, 0, 0);
-      ctx.drawImage(dc, 0, 0);
+      ctx.drawImage(dc, 0, 0); bowsprit(ctx, time);
       if (wet.length) for (const w of wet) { ctx.fillStyle = `rgba(20,14,8,${Math.min(0.22, w.t / 7 * 0.22)})`; ctx.beginPath(); ctx.ellipse(w.x, w.y, w.r, w.r * 0.5, 0, 0, 7); ctx.fill(); }
       sailShadows(ctx, time);
       if (T.pirate) boardingGear(ctx, time);
@@ -342,10 +469,11 @@
     const cY = L.DK + 3;
     for (const x of [Math.round(W * 0.2), Math.round(W * 0.42), Math.round(W * 0.64), Math.round(W * 0.86)]) if (!(T.pirate && T.pirate.planks.some((p) => Math.abs(p - x) < 18))) props.push({ x, y: cY, k: 'cannonUp' });
     for (const x of [Math.round(W * 0.31), Math.round(W * 0.58), Math.round(W * 0.82)]) props.push({ x, y: L.NR - 1, k: 'cannonDown' });
-    props.push({ x: L.QX + 12, y: L.NR - 3, k: 'barrel' }, { x: L.QX + 22, y: L.NR - 2, k: 'barrel' }, { x: L.QX + 16, y: L.NR - 9, k: 'barrel' }, { x: L.QX + 30, y: L.NR - 3, k: 'crate' });
+    props.push({ x: L.FX + 12, y: L.NR - 3, k: 'barrel' }, { x: L.FX + 22, y: L.NR - 2, k: 'barrel' }, { x: L.FX + 16, y: L.NR - 9, k: 'barrel' }, { x: L.FX + 30, y: L.NR - 3, k: 'crate' });
     props.push({ x: Math.round(W * 0.52), y: cY + 4, k: 'barrel' }, { x: Math.round(W * 0.53) + 10, y: cY + 5, k: 'crate' }, { x: Math.round(W * 0.37), y: L.NR - 3, k: 'bucket' });
     props.push({ x: Math.round(W * 0.74) - 18, y: L.MID + 14, k: 'crate' }, { x: Math.round(W * 0.74) - 26, y: L.MID + 17, k: 'barrel' });
-    props.push({ x: 24, y: L.MID + 6, k: 'wheel' }, { x: 6, y: L.DK + 6, k: 'lantern' }, { x: 6, y: L.NR - 1, k: 'lantern' });
+    { const st = cols(L, L.TIP - 3); props.push({ x: L.TIP - 26, y: L.MID + 10, k: 'wheel' }, { x: L.TIP - 2, y: Math.round(st[0]) + 6, k: 'lantern' }, { x: L.TIP - 2, y: Math.round(st[2]) + 2, k: 'lantern' }); }
+    props.push({ x: L.FB - 2, y: L.DK - L.E + 3, k: 'lantern' }, { x: L.FB - 2, y: L.NR - L.E - 1, k: 'lantern' }, { x: 56, y: L.NR - L.E - 18, k: 'barrel' }, { x: 62, y: L.NR - L.E - 14, k: 'barrel' });
     for (const p of props) p.spr = prop(p.k);
     function mastDraw(ctx, mx, time) { const by = L.MID - 4, w = T.windAt(time);
       ctx.fillStyle = '#1e140a'; ctx.fillRect(mx - 4, -10, 8, by + 10); ctx.fillStyle = '#7a5030'; ctx.fillRect(mx - 3, -10, 6, by + 10); ctx.fillStyle = '#a87848'; ctx.fillRect(mx - 2, -10, 2, by + 10);
@@ -355,7 +483,7 @@
       void w; }
     T.drawables = (time) => {
       const out = props.map((p) => ({ y: p.y, draw: (c) => blit(c, p.spr, p.x, p.y, p.k === 'wheel' ? false : false) }));
-      for (const mx of MX) out.push({ y: L.MID - 4, draw: (c) => mastDraw(c, mx, time) });
+      for (const mx of MX) out.push({ y: L.MID - 4, draw: (c) => mastDraw(c, mx, time) }, { y: L.MID - 3.99, draw: (c) => sailDraw(c, mx, time) }); // the sail over its mast
       T.fx = T.fx.filter((f) => !f.life || f.life());
       for (const f of T.fx) out.push({ y: typeof f.y === 'function' ? f.y() : f.y, draw: (c) => f.draw(c, time) });
       return out;
@@ -397,7 +525,7 @@
   const worldOf = (st) => Math.floor(st / 3) + 1;
 
   const SEA = G.Sea = Object.assign(G.Sea || {}, {
-    CHANCE: 0.4, TURTLE: 0.1, TUNE,
+    CHANCE: 0.4, TURTLE: 0.1, TUNE, FAR: 0.72, // FAR: how big the pirates look across on their own deck
     EVENTS: [['pirates', 36], ['merfolk', 28], ['fishing', 36]],
     kinds: {
       pirates: { title: 'Pirate Raid!', won: 'Pirates repelled', reward: 15, lost: 'Overrun by pirates', lostSub: 'They plunder your coffers and sail off; the ship is still yours.' },
@@ -474,12 +602,12 @@
         u.board = { how, land, src, at: 0.25 + i * 0.32 + (u.card.boss ? 0.6 : 0), t: 0, wait: P.x0 + 30 + ((i * 47) % Math.max(40, T.W - P.x0 - 60)) };
         u.gone = 'lurk'; u.x = -400; u.y = T.L.MID; });
       T.hooksGround = T.hooksGround.filter((f) => !f.crew);
-      const crew = (ctx, time) => { // the crew lines their rail, jeering, cutlasses up, until each one's turn to board
-        ctx.save(); ctx.beginPath(); ctx.rect(0, -20, T.W, P.rail + 21 + Math.sin(time * 1.1) * 1.2); ctx.clip();
-        for (const u of pir) { const b = u.board; if (!b || b.t > 0 || !u.alive) continue; const f = u.spr.walk[(Math.floor(time * 3 + b.wait) % 2) ? 1 : 0], bob = Math.sin(time * 4 + b.wait) * 1.5;
-          ctx.save(); ctx.translate(Math.round(b.wait), Math.round(P.rail + f.ay * 0.55 + bob + Math.sin(time * 1.1) * 1.2)); ctx.scale(-1, 1); ctx.drawImage(f.c, -f.ax, -f.ay); ctx.restore(); }
-        ctx.restore(); };
-      crew.crew = true; T.hooksGround.push(crew);
+      const deckY = (i) => P.rail - 1 - (i % 3) * 5; // ranks across its (foreshortened) deck
+      const crew = (ctx, time, sbob) => { // the crew lines their deck behind the rail, jeering, cutlasses up, until each one's turn to board
+        const ws = pir.map((u, i) => [u, i]).filter(([u]) => u.board && !(u.board.t > 0) && u.alive).sort((a, b) => deckY(a[1]) - deckY(b[1]));
+        for (const [u, i] of ws) { const b = u.board, f = u.spr.walk[(Math.floor(time * 3 + b.wait) % 2) ? 1 : 0], hop = Math.max(0, Math.sin(time * 4 + b.wait)) * 1.5;
+          ctx.save(); ctx.translate(Math.round(b.wait), Math.round(deckY(i) - hop + sbob)); ctx.scale(-SEA.FAR, SEA.FAR); ctx.drawImage(f.c, -f.ax, -f.ay); ctx.restore(); } };
+      P.crew = crew;
       B.tickers = (B.tickers || []).filter((k) => !k.sea); const tk = (dt) => SEA.boardTick(B, dt, pir); tk.sea = true; B.tickers.push(tk);
     },
     boardTick(B, dt, pir) {
@@ -504,12 +632,14 @@
       else if (b.how === 'plank') { const sx = b.src, sy = P.rail + 2, ey = T.L.DK + 9, k1 = Math.min(1, k / 0.6), k2 = clamp((k - 0.6) / 0.4, 0, 1);
         x = k < 0.6 ? sx : mix(sx, lx, k2); y = k < 0.6 ? mix(sy, ey, k1) : mix(ey, ly, k2) - Math.sin(k2 * PI) * 10; f = u.spr.walk[Math.floor(b.t * 10) % 4]; }
       else { const sx = b.src, k1 = Math.min(1, k / 0.45), k2 = clamp((k - 0.45) / 0.55, 0, 1); x = k < 0.45 ? sx : mix(sx, lx, k2); y = k < 0.45 ? mix(T.L.RT + 10, T.L.RT + 2, k1) : mix(T.L.RT + 2, ly, k2) - Math.sin(k2 * PI) * 16; f = u.spr.walk[k < 0.45 ? 1 : 0]; }
-      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(-1, 1); c.drawImage(f.c, -f.ax, -f.ay); c.restore();
+      const sc = mix(SEA.FAR, 1, Math.min(1, k * 1.6)); // from their deck's distance to ours
+      c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(-sc, sc); c.drawImage(f.c, -f.ax, -f.ay); c.restore();
     },
 
     // ---- the voyage ----
     depart() { // called by 'March on' once the run has moved to the next stage: maybe a crossing by sea
-      const s = RN().s; if (!s || s.stage <= 0 || s.stage >= G.BIOMES.length) return false;
+      // only between the stages of one world (1-1 → 1-2, 1-2 → 1-3), never across worlds (1-3 → 2-1)
+      const s = RN().s; if (!s || s.stage <= 0 || s.stage >= G.BIOMES.length || s.stage % 3 === 0) return false;
       if (!(RN().rnd() < SEA.CHANCE)) return false;
       let x = RN().rnd() * SEA.EVENTS.reduce((a, e) => a + e[1], 0), kind = 'fishing'; for (const [k, w] of SEA.EVENTS) { x -= w; if (x <= 0) { kind = k; break; } }
       if (SEA.forceEvent) kind = SEA.forceEvent; // (test scripts)

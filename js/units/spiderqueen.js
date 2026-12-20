@@ -1,0 +1,313 @@
+// ===== WARCAMP — the Spider Queen (legendary, Beasts): a huge hybrid queen spider and her brood =====
+// From afar she spits webs that slow what they catch; once a foe closes in she rears and drives her venom-wet fangs into
+// it (a poisoning bite). Every few seconds she lays a spiderling (up to a cap), and her Brood Burst splits an egg sac
+// into a swarm of them (T2: venomous; T3: plus a web net that roots everything round her target).
+// Art: side view, facing right. A bulbous crowned abdomen (a crimson hourglass on the flank, chevrons down the back),
+// a crested carapace wearing a chitin crown (gold at T3), a cluster of glowing eyes, heavy chelicerae with hooked fangs,
+// eight jointed legs that arch high above the body in a tetrapod gait.
+(() => {
+  const A = G.Art, K = G.SCALE, sh = A.shade, PI = Math.PI;
+  const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
+  const frame = (c, ax, ay, h, fx, fy, fr) => ({ c, ax, ay, h, face: { x: fx, y: fy, r: fr } });
+  const fin = (c, seed, noise = 0.1, grad = 0.1) => A.finish(c, { seed, noise, grad });
+  const er = (g, x, y, rx, ry, rot, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), rot, 0, 7); g.fill(); };
+  const cap = (P, x1, y1, x2, y2, r1, r2, col) => { const d = Math.hypot(x2 - x1, y2 - y1) || 0.01, nx = -(y2 - y1) / d, ny = (x2 - x1) / d;
+    P.e(x1, y1, r1, r1, col); P.e(x2, y2, r2, r2, col); P.p([[x1 + nx * r1, y1 + ny * r1], [x2 + nx * r2, y2 + ny * r2], [x2 - nx * r2, y2 - ny * r2], [x1 - nx * r1, y1 - ny * r1]], col); };
+  // a shaded limb segment: shadow → base → lit ridge along the top (light from the upper left)
+  const seg = (P, a, b, r1, r2, col, near) => { cap(P, a[0], a[1], b[0], b[1], r1, r2, sh(col, -0.35)); cap(P, a[0] - 0.4, a[1] - 0.35, b[0] - 0.4, b[1] - 0.35, r1 - 0.55, r2 - 0.45, col);
+    if (near && r1 > 1) cap(P, a[0] - r1 * 0.45, a[1] - 0.6, b[0] - r2 * 0.45, b[1] - 0.6, 0.45, 0.35, sh(col, 0.22)); };
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  // per tier: chitin, markings, eyes, crown
+  const PAL = [
+    { body: '#2e2434', mark: '#b81e2a', mark2: '#6e0e16', eye: '#ff3a3a', crown: '#d8ccb0', crownD: '#8a7a62', gem: null, band: null, hair: '#4a3c50', venom: '#9aff6a' },
+    { body: '#251d2e', mark: '#cc1e2e', mark2: '#760e18', eye: '#ff6a2a', crown: '#8a3a4a', crownD: '#2a1018', gem: '#ff2a3a', band: '#a01a26', hair: '#463a54', venom: '#9aff6a', spots: '#e8dcc4' },
+    { body: '#1c1428', mark: '#e4283c', mark2: '#7a0a1a', eye: '#ff7aff', crown: '#f2c44a', crownD: '#9a6a1a', gem: '#ff5ae8', band: '#e8b84a', hair: '#3e3052', venom: '#b8ff7a', spots: '#f0e2c8', edge: '#e8b84a', glow: true },
+  ];
+
+  // ================================================================ THE QUEEN
+  function queen(pose, T) {
+    const s = 1 + (T - 1) * 0.08, k = K * s, CW = 104, CH = 70;
+    const [c, g] = A.canvas(Math.ceil(CW * k), Math.ceil(CH * k)), P = A.pen(g); g.scale(k, k);
+    const R = A.rng(733 + T * 11), pal = PAL[T - 1];
+    const walk = pose.walk || 0, ph = walk * PI / 2, atk = pose.atk || 0, shoot = !!pose.shoot, rear = atk === 1, bite = atk === 2;
+    const gy = 66, bob = walking(pose) ? Math.abs(Math.sin(ph)) * 0.7 : 0;
+    const lx = bite ? 4 : rear ? -1.5 : shoot ? -2 : 0; // lunge / rock back
+    // the pedicel (the waist): everything pivots on it. pitch > 0 raises the front
+    const PX = 50 + lx, PY = 38 - bob - (shoot ? 2 : rear ? 1 : 0) + (bite ? 1.5 : 0), pitch = rear ? 0.24 : shoot ? -0.06 : bite ? -0.14 : 0;
+    const rot = (x, y, a, ox = PX, oy = PY) => { const ca = Math.cos(-a), sa = Math.sin(-a), dx = x - ox, dy = y - oy; return [ox + dx * ca - dy * sa, oy + dx * sa + dy * ca]; };
+    const F = (x, y) => rot(PX + x, PY + y, pitch); // a point on the front half (carapace / head), local to the pedicel
+    // the abdomen: hangs off the pedicel, tilted so its rear rides high; it sags when she rears, tucks under to spin
+    const abA = shoot ? -0.62 : rear ? 0.14 : bite ? -0.08 : 0; // its own pitch (positive swings it down and under)
+    const AB_ = (x, y) => rot(PX + x, PY + y, abA);
+    const [ax, ay] = AB_(-18, -5.5), aRot = 0.2 - abA, arx = 17.5, ary = 13.6;
+    const body = pal.body, dk = sh(body, -0.4), lt = sh(body, 0.3), lt2 = sh(body, 0.5), legN = sh(body, 0.16), legF = sh(body, -0.22);
+
+    // ---- legs: four pairs, hips along the carapace; knees arch high above the body; a tetrapod gait ----
+    const HIP = [[10, 1.5], [7, 2.4], [3, 2.6], [-1, 2.2]], FOOT = [45, 30, -22, -44];
+    const leg = (i, near) => {
+      const p = ph + (i % 2) * PI + (near ? 0 : PI), moving = walking(pose);
+      const stroke = moving ? Math.sin(p) * 4.5 : 0, up = moving ? Math.max(0, Math.cos(p)) * 3.6 : 0;
+      const hip = F(HIP[i][0] + (near ? 0 : 0.8), HIP[i][1] - (near ? 0 : 1.2));
+      let fx = PX + FOOT[i] * (near ? 1 : 0.84) + stroke, fy = gy - (near ? 0.5 : 2.8) - up;
+      if (rear && i === 0) { fx = PX + 40 * (near ? 1 : 0.9); fy = PY - 12 - (near ? 0 : 2); } // the front legs raised high, threatening
+      else if (rear && i === 1) { fx = PX + 33 * (near ? 1 : 0.88); fy = gy - 10 - (near ? 0 : 2); }
+      else if (bite && i === 0) { fx += 3; } else if (bite && i === 1) { fx += 2; }
+      else if (shoot && i === 0) { fx = PX + 42 * (near ? 1 : 0.9); fy = gy - 1.5 - (near ? 0 : 2); }
+            const kx = lerp(hip[0], fx, i < 2 ? 0.36 : 0.38), ky = Math.max(4, hip[1] - 17 - (i === 1 || i === 2 ? 3 : 0) + (near ? 0 : 1.5) - (rear && i < 2 ? 4 : 0) + (moving ? up * 0.5 : 0));
+      const anx = lerp(kx, fx, 0.6) + (i < 2 ? 2.5 : -2.5), any = lerp(ky, fy, 0.48) - 3;
+      const col = near ? legN : legF, w = near ? 1 : 0.85;
+      seg(P, hip, [kx, ky], 2.6 * w, 2.1 * w, col, near); // femur, rising
+      seg(P, [kx, ky], [anx, any], 2.0 * w, 1.5 * w, col, near); // patella + tibia, falling outward
+      seg(P, [anx, any], [fx, fy], 1.35 * w, 0.65 * w, col, near); // metatarsus + tarsus to the claw
+      if (near) {
+        P.e(kx - 0.3, ky - 0.2, 1.5, 1.4, pal.band || lt); P.e(kx - 0.7, ky - 0.8, 0.6, 0.5, sh(pal.band || lt, 0.4)); // the knee
+        P.e(anx, any, 1.1, 1, pal.band || sh(col, 0.2));
+        // bristles along the femur and tibia
+        for (let j = 1; j < 4; j++) { const t = j / 4, x = lerp(hip[0], kx, t), y = lerp(hip[1], ky, t); P.l(x, y, x + (i < 2 ? -1.4 : 1.4), y - 1, 0.5, pal.hair); }
+        for (let j = 1; j < 4; j++) { const t = j / 4, x = lerp(kx, anx, t), y = lerp(ky, any, t); P.l(x, y, x + (i < 2 ? 1.5 : -1.5), y - 0.9, 0.5, pal.hair); }
+        P.l(fx, fy, fx + (i < 2 ? 1 : -1), fy + 0.4, 0.6, dk); // the claw
+      }
+    };
+    for (let i = 3; i >= 0; i--) leg(i, false);
+
+    // ---- abdomen ----
+    er(g, ax, ay, arx + 0.9, ary + 0.9, aRot, sh(body, -0.55));
+    er(g, ax, ay, arx, ary, aRot, body);
+    er(g, ax + 1.5, ay + 4.5, arx * 0.85, ary * 0.55, aRot, dk); // the shadowed belly
+    er(g, ax - 2, ay - 6, arx * 0.72, ary * 0.36, aRot, lt); // the lit back
+    er(g, ax - 4, ay - 8.5, arx * 0.4, ary * 0.14, aRot, lt2);
+    const A2 = (x, y) => { const ca = Math.cos(aRot), sa = Math.sin(aRot); return [ax + x * ca - y * sa, ay + x * sa + y * ca]; }; // abdomen-local
+    // hairs round the rim
+    for (let i = 0; i < 26; i++) { const a = -PI * 0.95 + i * 0.12, [x, y] = A2(Math.cos(a) * arx, Math.sin(a) * ary); P.l(x, y, x - 1 + Math.cos(a) * 1.6, y + Math.sin(a) * 1.6 - 0.4, 0.55, i % 3 ? pal.hair : lt); }
+    // the dorsal chevrons: a row of crimson crowns down the back, shrinking toward the spinnerets
+    for (let i = 0; i < 5; i++) { const u0 = 11 - i * 6.2, w = 3.2 - i * 0.35, yb = -ary * 0.86 + Math.abs(i - 1) * 0.5;
+      const pts = [A2(u0 + w, yb + 0.6), A2(u0, yb + 2.6 - i * 0.15), A2(u0 - w, yb + 0.6), A2(u0 - w * 0.4, yb - 0.4), A2(u0, yb + 0.8), A2(u0 + w * 0.4, yb - 0.4)];
+      P.p(pts, pal.mark2); P.p(pts.map(([x, y]) => [x - 0.3, y - 0.3]), pal.mark);
+      if (pal.edge) { const [x, y] = A2(u0, yb - 0.1); P.px(x, y, pal.edge); } }
+    // the hourglass on the flank
+    { const [hx, hy] = A2(-6.5, 2.6), w = 5, h = 5.2;
+      const hg = [[hx - w, hy - h], [hx + w, hy - h], [hx + 0.9, hy - 0.2], [hx + w * 0.9, hy + h], [hx - w * 0.9, hy + h], [hx - 0.9, hy - 0.2]];
+      if (pal.edge) P.p(hg.map(([x, y]) => [x + (x - hx) * 0.18, y + (y - hy) * 0.16]), pal.edge);
+      P.p(hg, pal.mark2); P.p(hg.map(([x, y]) => [x + (x - hx) * -0.16 - 0.2, y + (y - hy) * -0.14 - 0.3]), pal.mark);
+      P.l(hx - w * 0.7, hy - h + 1, hx - 1.4, hy - 1, 0.6, sh(pal.mark, 0.35)); if (pal.glow) { P.px(hx, hy - 0.4, '#ffd0d8'); P.px(hx - 0.6, hy - 2.4, '#ff8aa0'); P.px(hx + 0.4, hy + 2, '#ff8aa0'); } }
+    if (pal.spots) for (const [u0, v0] of [[13, -4], [6, -8], [-6, -9], [-14, -5], [16, 3], [-17, 2]]) { const [x, y] = A2(u0, v0); P.e(x, y, 0.9, 0.7, pal.spots); }
+    // the spinnerets at the tail end (aimed forward when she tucks under to spin)
+    { const [sx, sy] = A2(-arx + 0.6, 2.4), [sx2, sy2] = A2(-arx - 3.4, 3.8), [sx3, sy3] = A2(-arx - 2.6, 1.2);
+      seg(P, [sx, sy], [sx2, sy2], 1.3, 0.7, sh(body, 0.1), true); seg(P, [sx, sy - 0.6], [sx3, sy3], 1.1, 0.6, body, true);
+      if (shoot) { P.e(sx2 - 0.6, sy2, 1.2, 1.2, '#f4f0e8'); P.px(sx2 - 1, sy2 - 0.6, '#ffffff'); } }
+
+    // ---- carapace (cephalothorax) and head ----
+    const [cx, cy] = F(8, -1.5), cRot = -pitch;
+    er(g, cx, cy, 12.8, 9, cRot, sh(body, -0.55)); er(g, cx, cy - 0.2, 12, 8.3, cRot, body);
+    er(g, cx - 1.5, cy - 3.6, 9, 3.6, cRot, lt); er(g, cx - 2.8, cy - 5.6, 5.2, 1.3, cRot, lt2);
+    er(g, cx + 1, cy + 4.6, 10, 2.8, cRot, dk);
+    { const [fvx, fvy] = F(6.5, -5); for (let i = 0; i < 6; i++) { const a = -PI * 0.15 + i * 0.5; P.l(fvx, fvy, fvx + Math.cos(a) * 6, fvy + Math.sin(a) * 3.4 + 2, 0.5, sh(body, -0.2)); } P.e(fvx, fvy, 1, 0.6, dk); } // radial grooves
+    for (let i = 3; i >= 0; i--) leg(i, true); // the near legs, over the body's flank (the face is drawn over them)
+    const [hx, hy] = F(18.5, -2.4); // the head, a bulge at the front of the carapace
+    er(g, hx, hy, 7.6, 6.6, cRot, sh(body, -0.5)); er(g, hx - 0.2, hy - 0.2, 7, 6, cRot, sh(body, 0.05)); er(g, hx - 1.4, hy - 3, 4.4, 1.8, cRot, lt);
+
+    // ---- the crown: chitin spikes on the brow (bone · dark chitin with a blood gem · gold with glowing gems) ----
+    { const n = T === 1 ? 3 : 5, base = F(13, -9.2), [bx0, by0] = base;
+      if (T >= 3) { const a1 = F(7.5, -8.6), a2 = F(20, -7.6); P.l(a1[0], a1[1], a2[0], a2[1], 2.2, pal.crownD); P.l(a1[0], a1[1] - 0.6, a2[0], a2[1] - 0.6, 1.2, pal.crown); }
+      for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1), [x, y] = F(lerp(7.5, 20, t), -8.8 + Math.abs(t - 0.5) * 1.6), hgt = (T === 1 ? 5.8 : T === 2 ? 6.8 : 7.8) * (1 - Math.abs(t - 0.5) * 0.7), lean = (t - 0.5) * 1.6 - pitch * 6;
+        P.p([[x - 1.5, y + 0.8], [x + lean, y - hgt], [x + 1.4, y + 0.8]], pal.crownD); P.p([[x - 1, y + 0.4], [x + lean - 0.2, y - hgt + 0.9], [x + 0.6, y + 0.4]], pal.crown);
+        if (T >= 2 && (i === 0 || i === n - 1)) P.px(x + lean * 0.9, y - hgt + 0.6, sh(pal.crown, 0.5)); }
+      if (pal.gem) { const [gx, gyy] = F(13.8, -9.6); P.e(gx, gyy, 1.6, 1.4, sh(pal.gem, -0.5)); P.e(gx - 0.2, gyy - 0.2, 1.1, 1, pal.gem); P.px(gx - 0.6, gyy - 0.8, '#ffffff'); }
+      if (T >= 3) for (const t of [0.22, 0.78]) { const [gx, gyy] = F(lerp(7.5, 20, t), -8.6); P.e(gx, gyy, 0.9, 0.8, pal.gem); }
+      void bx0; void by0; }
+
+    // ---- chelicerae (the fangs' heavy bases) and the hooked fangs ----
+    const spread = rear ? 1 : bite ? 0.4 : shoot ? 0.2 : 0, strike = bite ? 1 : 0;
+    const chel = (dx, col, fcol, open) => {
+      const b0 = F(22 + dx, 1.5), b1 = F(24.5 + dx + strike * 1.5, 7 + strike * 1.2);
+      seg(P, b0, b1, 2.8, 2.3, col, true);
+      const fa = 0.95 + open * 0.9 - strike * 0.2 - pitch, fl = 5.2;
+      const t0 = [b1[0] + 0.4, b1[1] + 1.6], t1 = [t0[0] + Math.cos(fa) * fl * 0.55, t0[1] + Math.sin(fa) * fl * 0.55], t2 = [t1[0] - Math.cos(fa + 0.9) * 2.6, t1[1] + Math.sin(fa + 0.6) * 2.4];
+      P.l(t0[0], t0[1], t1[0], t1[1], 1.5, sh(fcol, -0.45)); P.l(t0[0] - 0.2, t0[1] - 0.2, t1[0] - 0.2, t1[1] - 0.2, 1, fcol); P.l(t1[0], t1[1], t2[0], t2[1], 0.9, fcol);
+      P.px(t1[0] - 0.4, t1[1] - 0.6, sh(fcol, 0.5));
+      return t2;
+    };
+    if (bite || rear) { const m = F(26, 6.5 + strike); P.e(m[0], m[1], 2.4, 1.8, '#5a0a18'); P.e(m[0] - 0.4, m[1] - 0.3, 1.4, 0.9, '#9a1a30'); } // the maw between them
+    chel(-2.6, sh(body, -0.18), sh('#e8dcc4', -0.3), -spread * 0.7);
+    // pedipalps: short feelers in front of the fangs
+    { const p0 = F(23, 2.2), p1 = F(30 + strike * 2, 1 - spread * 3), p2 = F(31.5 + strike * 2, 6 - spread * 2); seg(P, p0, p1, 1.3, 1, legF, false); seg(P, p1, p2, 1, 0.8, legF, false); }
+    const tip = chel(0, sh(body, 0.06), T >= 3 ? '#f2ead8' : '#e8dcc4', spread);
+    { const p0 = F(23.5, 3), p1 = F(31 + strike * 2, 2.5 - spread * 3), p2 = F(33 + strike * 2, 7.5 - spread * 2); seg(P, p0, p1, 1.4, 1.1, legN, true); seg(P, p1, p2, 1.1, 0.9, legN, true); P.e(p2[0], p2[1], 1, 0.9, sh(legN, 0.25)); }
+    if (bite) { P.px(tip[0], tip[1] + 1.4, pal.venom); P.px(tip[0], tip[1] + 2.6, pal.venom); P.px(tip[0] - 0.6, tip[1] + 3.6, sh(pal.venom, -0.2)); }
+
+
+    // ---- eyes: two great front eyes, a pair beside them, four small ones in a row on the brow ----
+    const eyes = [];
+    { const big = [[22.6, -3.4, 1.55], [24.3, -1.4, 1.45]], mid = [[20.8, -5, 0.95], [23.8, -4.6, 0.9]], sm = [[17.2, -6.4], [18.6, -6.9], [20.1, -7.1], [21.6, -6.9]];
+      for (const [x, y, r] of big) { const [ex, ey] = F(x, y); P.e(ex, ey, r + 0.6, r + 0.6, '#120810'); P.e(ex, ey, r, r, sh(pal.eye, -0.25)); P.e(ex - 0.2, ey - 0.2, r * 0.6, r * 0.6, pal.eye); P.px(ex - r * 0.5, ey - r * 0.6, '#ffffff'); eyes.push([ex, ey]); }
+      for (const [x, y, r] of mid) { const [ex, ey] = F(x, y); P.e(ex, ey, r + 0.4, r + 0.4, '#120810'); P.e(ex, ey, r, r, pal.eye); eyes.push([ex, ey]); }
+      for (const [x, y] of sm) { const [ex, ey] = F(x, y); P.px(ex, ey, '#120810'); P.px(ex + 0.5, ey - 0.3, pal.eye); eyes.push([ex, ey]); } }
+
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    fin(c, 733 + T * 5 + walk + atk * 7 + (shoot ? 3 : 0), 0.09, 0.1);
+    // crisp glow after the shading pass: the eyes, and at T3 the crown's gems and the hourglass's heart
+    { const g2 = c.getContext('2d'), px = (x, y, col) => { g2.fillStyle = col; g2.fillRect(Math.round(x * k), Math.round(y * k), Math.max(1, Math.round(k * 0.8)), Math.max(1, Math.round(k * 0.8))); };
+      for (let i = 0; i < 2; i++) { const [ex, ey] = eyes[i]; px(ex - 0.3, ey - 0.2, sh(pal.eye, 0.35)); px(ex - 0.9, ey - 0.9, '#ffffff'); }
+      if (pal.glow) { g2.globalAlpha = 0.55; for (let i = 0; i < 2; i++) { const [ex, ey] = eyes[i]; px(ex + 1.4, ey - 1.2, pal.eye); px(ex - 1.6, ey + 0.8, pal.eye); } g2.globalAlpha = 1;
+        const [gx, gyy] = F(13.8, -9.6); px(gx - 0.2, gyy - 0.2, '#ffd8ff'); } }
+    const top = Math.min(F(13, -9.2 - (T === 1 ? 5.8 : T === 2 ? 6.8 : 7.8))[1], ay - ary);
+    const [fx, fy] = F(21, -2);
+    const out = frame(c, (PX - 4) * k, gy * k, (gy - top) * k, fx * k, fy * k, 6.5 * k);
+    out.spin = { x: (A2(-arx - 3.4, 3.8)[0] - (PX - 4)) * k, y: (A2(-arx - 3.4, 3.8)[1] - gy) * k }; // the spinnerets (canvas px from the feet anchor)
+    out.mouth = { x: (tip[0] - (PX - 4)) * k, y: (tip[1] - gy) * k };
+    return out;
+  }
+  const walking = (pose) => pose.walk != null && !pose.atk && !pose.shoot;
+  A.register('beast_spiderqueen', (p, t) => queen(p, t), { shoot: true });
+
+  // ================================================================ SPIDERLINGS
+  // small and quick: a round abdomen with the queen's mark (green-striped and venomous at T2, crimson and gold at T3)
+  function spiderling(pose, T) {
+    const k = K * 0.95, [c, g] = A.canvas(Math.ceil(24 * k), Math.ceil(15 * k)), P = A.pen(g); g.scale(k, k);
+    const ph = (pose.walk || 0) * PI / 2, atk = pose.atk || 0, gy = 13.5, by = 8.6 - (atk === 1 ? 1 : 0) - Math.abs(Math.sin(ph)) * 0.4, lx = atk === 2 ? 1.6 : 0;
+    const body = T === 1 ? '#2a2030' : T === 2 ? '#222a24' : '#22182a', dk = sh(body, -0.4), lt = sh(body, 0.35);
+    const mark = T === 1 ? '#c42430' : T === 2 ? '#8aff4a' : '#e4283c', eye = T === 2 ? '#c8ff6a' : '#ff4a4a';
+    const bx = 12 + lx, FOOT = [9.5, 5, -5, -9.5];
+    const leg = (i, near) => { const p = ph + (i % 2) * PI + (near ? 0 : PI), st = Math.sin(p) * 1.6, up = Math.max(0, Math.cos(p)) * 1.3, raise = atk === 1 && i === 0 ? 3 : 0;
+      const hx = bx + 1 - i * 0.8, hy = by, fx = bx + FOOT[i] * (near ? 1 : 0.82) + st, fy = gy - (near ? 0.3 : 1.2) - up - raise, kx = lerp(hx, fx, 0.42), ky = by - 4.8 - (near ? 0 : 0.6) - raise * 0.6;
+      P.l(hx, hy, kx, ky, near ? 0.9 : 0.75, near ? lt : dk); P.l(kx, ky, fx, fy, near ? 0.75 : 0.65, near ? lt : dk); };
+    for (let i = 0; i < 4; i++) leg(i, false);
+    P.e(bx - 4.2, by - 0.8, 3.7, 3, dk); P.e(bx - 4.4, by - 1, 3.2, 2.5, body); P.e(bx - 5, by - 2.4, 1.8, 0.8, lt); // abdomen
+    if (T === 2) { P.l(bx - 7.4, by - 1.6, bx - 2.6, by - 2.2, 0.8, mark); P.l(bx - 7, by + 0.2, bx - 2.4, by - 0.2, 0.7, mark); }
+    else { P.p([[bx - 5.6, by - 2.2], [bx - 4.4, by - 0.8], [bx - 5.6, by + 0.6], [bx - 6.8, by - 0.8]], mark); if (T === 3) P.px(bx - 5.6, by - 0.8, '#f2c44a'); }
+    P.e(bx + 1, by - 0.4, 2.3, 1.9, dk); P.e(bx + 0.9, by - 0.6, 1.9, 1.5, body); P.e(bx + 0.4, by - 1.7, 1.3, 0.6, lt); // carapace + head
+    const fo = atk === 1 ? 0.8 : 0; P.l(bx + 3, by + 0.6, bx + 3.6 + fo, by + 2.2, 0.8, '#e8dcc4'); // fangs
+    for (let i = 0; i < 4; i++) leg(i, true);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    fin(c, 911 + T + (pose.walk || 0) + atk * 3, 0.08, 0.08);
+    { const g2 = c.getContext('2d'); g2.fillStyle = eye; g2.fillRect(Math.round((bx + 2.6) * k), Math.round((by - 1.6) * k), Math.max(1, Math.round(k * 0.8)), 1); g2.fillRect(Math.round((bx + 1.8) * k), Math.round((by - 2.1) * k), 1, 1); }
+    return frame(c, bx * k - 1, gy * k, (gy - by + 4) * k, (bx + 2) * k, (by - 1) * k, 2.4 * k);
+  }
+  A.register('beast_spiderling', (p, t) => spiderling(p, t));
+
+  // ================================================================ UNIT DATA
+  const U = {
+    spider_queen: { name: 'Spider Queen', tierNames: ['Spider Queen', 'Brood Empress', 'Eternal Weaver'], race: 'Beasts', cls: 'summoner', rarity: 'legendary', count: 1, hp: 340, atk: 24, armor: 25,
+      range: 110, speed: 30, aspd: 1.25, cost: 6, tierMul: [0.68, 1.75, 3.6], sprite: 'beast_spiderqueen', ranged: true, proj: 'web', weapon: 'bite', rad: 17, big: true, poise: 90, body: 'spider', foot: [6, 'claw'],
+      // hybrid: webs from afar, the venomous bite once a foe on the ground gets close (ground: flyers overhead don't make her switch;
+      // her webs drag them down to her instead). v0.9.15 round robin vs every legendary: T1 48% · T3 57% (8 seeds), T2 58% (4 seeds)
+      hybrid: { range: 20, on: 48, off: 80, shot: 0.75, melee: 1.3, ground: true }, passive: 'spider_queen', tameable: true, resist: { poison: 1 }, biomes: ['caves', 'forest', 'styx'],
+      ability: { id: 'brood_burst', mana: 70, name: 'Brood Burst', desc: 'Bursts an egg sac, unleashing 2 spiderlings that skitter for the enemy\'s backline. From afar she spits webs that slow foes and drag flyers out of the sky; up close she bites with venom. She lays a new spiderling every few seconds (up to 2 at once).',
+        up: ['T2: 4 venomous spiderlings, and her brood grows to 4.', 'T3: 5 spiderlings, venom-soaked webs, and a web net that roots the thickest knot of enemies for 2.5s.'] } },
+    spiderling: { name: 'Spiderling', race: 'Beasts', cls: 'assassin', rarity: 'common', hidden: true, count: 1, hp: 16, atk: 3.6, armor: 0, range: 9, speed: 54, aspd: 0.75, cost: 1, tierMul: [1, 1.8, 3.2],
+      sprite: 'beast_spiderling', weapon: 'bite', rad: 4, body: 'spider', foot: [1, 'claw'], passive: 'spiderling', resist: { poison: 1 }, onHit: { status: 'poison', dur: 2, power: 0.6, chance: 0.3 },
+      ability: { id: 'scurry', mana: 45, name: 'Plague Scurry', desc: 'Darts at the most wounded enemy nearby and bites, poisoning it.' } },
+  };
+  for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
+
+  // ================================================================ BEHAVIOUR
+  const SQ = { every: [7, 5.5, 4.8], cap: [2, 4, 5], burst: [2, 4, 5], first: 2.5, webSlow: 0.55, webDur: 2.4, netR: 36, netDur: 2.5, venom: 0.32, webVenom: 0.15, ground: [1.8, 2.2, 2.6] };
+  G.SPIDER_QUEEN = SQ; // (tunable)
+  const AP = (u) => u.atk * (u.ap || 1);
+  const brood = (api, u) => api.units.filter((v) => v.alive && !v.gone && v.owner === u && v.def.id === 'spiderling');
+  const sortList = (api) => (api.B.sortFx = api.B.sortFx || []);
+  const ground = (api) => (api.B.groundFx = api.B.groundFx || []);
+
+  // silk wound round a caught unit (drawn just over it, while the web holds)
+  function webOn(api, v, dur, heavy) {
+    const B = api.B; v._sqWeb = Math.max(v._sqWeb || 0, B.time + dur); if (v._sqWebFx) { v._sqWebFx.heavy = v._sqWebFx.heavy || heavy; return; }
+    const seed = (v.x * 13 + v.y * 7) | 0, fx = { heavy, get y() { return v.y + 0.05; },
+      done: (bt) => !v.alive || v.gone || bt > v._sqWeb,
+      draw: (ctx, bt) => { const left = v._sqWeb - bt, al = Math.max(0, Math.min(1, left / 0.4)) * 0.8, h = v.spr.h * 0.85, w = v.rad * 1.5, x0 = v.x, y0 = v.y - (v.alt || 0) - (v.z || 0);
+        ctx.save(); ctx.globalAlpha = al; ctx.strokeStyle = '#f2eee6'; ctx.lineWidth = 1;
+        const n = fx.heavy ? 9 : 5;
+        if (fx.heavy) { ctx.fillStyle = '#f4f0e8'; ctx.globalAlpha = al * 0.28; ctx.beginPath(); ctx.ellipse(x0, y0 - h * 0.45, w * 0.95, h * 0.5, 0, 0, 7); ctx.fill(); ctx.globalAlpha = al; } // wrapped up: a pale cocoon
+        ctx.fillStyle = '#f4f0e8'; for (let i = 0; i < 3; i++) { const a = ((seed * (i + 5)) % 11) / 11, b = ((seed * (i + 2)) % 9) / 9; ctx.fillRect(Math.round(x0 - w * 0.7 + a * w * 1.4), Math.round(y0 - h * (0.2 + b * 0.6)), 2, 1); } // clots of silk
+        for (let i = 0; i < n; i++) { const a = ((seed * (i + 3)) % 17) / 17, b = ((seed * (i + 7)) % 13) / 13;
+          ctx.beginPath(); ctx.moveTo(Math.round(x0 - w + a * w * 2), Math.round(y0 - h * (0.15 + b * 0.75))); ctx.lineTo(Math.round(x0 + w - b * w * 2), Math.round(y0 - h * (0.1 + a * 0.6))); ctx.stroke(); }
+        ctx.globalAlpha = al * 0.7; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(Math.round(x0 + s * w * 0.6), Math.round(y0 - h * 0.4)); ctx.lineTo(Math.round(x0 + s * (w + 4)), Math.round(y0 + 1)); ctx.stroke(); } // anchor lines to the ground
+        ctx.fillStyle = '#ffffff'; ctx.globalAlpha = al; ctx.fillRect(Math.round(x0 - 1), Math.round(y0 - h * 0.5), 2, 2); ctx.restore();
+        void left; } };
+    v._sqWebFx = fx; sortList(api).push(fx);
+    const clear = () => { if (v._sqWebFx === fx) v._sqWebFx = null; }; fx.done = ((d) => (bt) => { const r = d(bt); if (r) clear(); return r; })(fx.done);
+  }
+  // a web net on the ground (T3 Brood Burst): spokes and rings under everyone, fading
+  function webNet(api, x, y, r, dur) {
+    const B = api.B, t0 = B.time;
+    ground(api).push({ draw: (ctx, bt) => { const age = bt - t0; if (age > dur) return false; const al = Math.min(1, age * 6) * Math.min(1, (dur - age) / 0.5) * 0.6;
+      ctx.save(); ctx.globalAlpha = al; ctx.strokeStyle = '#eeeae2'; ctx.lineWidth = 1;
+      for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; ctx.beginPath(); ctx.moveTo(Math.round(x), Math.round(y)); ctx.lineTo(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.5)); ctx.stroke(); }
+      for (const q of [0.3, 0.55, 0.8, 1]) { ctx.beginPath(); for (let i = 0; i <= 10; i++) { const a = i / 10 * PI * 2, rr = r * q * (0.92 + ((i * 7) % 3) * 0.04); const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.5; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); }
+      ctx.restore(); } });
+  }
+  function hatch(api, u, n, venom) {
+    const out = [], T = u.tier || 1;
+    for (let i = 0; i < n; i++) {
+      const a = PI * (0.55 + 0.9 * (i + 0.5) / Math.max(1, n)) + (api.R() - 0.5) * 0.3, d = u.rad * 0.9 + api.R() * 6;
+      const x = u.x - u.face * (u.rad * 0.7) + Math.cos(a) * d * 0.5 * -u.face, y = u.y + Math.sin(a) * d * 0.55 * (i % 2 ? 1 : -1);
+      const m = api.summon(u, 'spiderling', T, x, y, {}); if (!m) break;
+      m.venom = !!venom; m.face = u.face; m.z = 2; m.vz = 40; m.vx = -u.face * 20 + (api.R() - 0.5) * 30;
+      api.FX.sparkle(x, y - 3, '#f0ead8', 4); out.push(m);
+    }
+    if (out.length) { api.FX.dust(u.x - u.face * u.rad * 0.6, u.y, 6); if (api.S) api.S.play('splat'); }
+    return out;
+  }
+
+  PS.spider_queen = {
+    onStart: (api, u) => { u._broodT = SQ.first; },
+    onTick: (api, u, dt) => {
+      // webs leave from the spinnerets (tucked forward under her) rather than her middle
+      for (const p of api.B.proj) if (p.src === u && p.kind === 'web' && !p._sq) { p._sq = true; const f = u.spr.shoot || u.spr.walk[0], sp = f.spin || { x: 20, y: -18 };
+        p.sx = u.x + u.face * sp.x; p.sz = (u.alt || 0) + (u.z || 0) - sp.y; p.x = p.sx; p.z = p.sz; }
+      if (u.stun > 0 || u.held || u.swallowed || u.gone) return;
+      if ((u._broodT -= dt) > 0) return;
+      const T = Math.min(3, u.tier || 1); u._broodT = SQ.every[T - 1];
+      if (brood(api, u).length >= SQ.cap[T - 1]) return;
+      hatch(api, u, 1, T >= 2);
+    },
+    onHit: (api, u, t) => {
+      if (!t || !t.alive) return;
+      if (u.meleeMode) { api.status(t, 'poison', 4, AP(u) * SQ.venom, u); return; } // the venomous bite
+      api.buff(t, 'spd', SQ.webSlow, SQ.webDur, 'sq_web'); webOn(api, t, SQ.webDur, false); // a web shot: slowed, wrapped in silk
+      const T = Math.min(3, u.tier || 1), B = api.B;
+      if (T >= 3) api.status(t, 'poison', 3, AP(u) * SQ.webVenom, u); // venom-soaked silk
+      if (api.flying(t) && !t.held && !t.swallowed && !(t._sqDownCD > B.time)) { // silk fouls the wings: dragged down out of the sky for a moment
+        const g = SQ.ground[T - 1]; t._sqDownCD = B.time + g + 4; t.grounded = Math.max(t.grounded || 0, g); t.z = Math.max(t.z || 0, t.alt); t.alt = 0; t.vz = Math.min(t.vz || 0, -30); t.channel = null;
+        api.text(t.x, t.y - t.z - t.spr.h - 10, 'WEBBED DOWN', '#f4f0e8', 0.9); webOn(api, t, g, true); }
+    },
+  };
+  // spiderlings skitter past the front line for the archers and casters behind it
+  PS.spiderling = {
+    onHit: (api, u, t) => { if (u.venom && t && t.alive) api.status(t, 'poison', 3, AP(u) * 0.4, u); },
+    onTick: (api, u, dt) => {
+      if ((u._lt = (u._lt || 0) - dt) > 0) return; u._lt = 0.4;
+      if (u.tgt && u.tgt.alive && u.tgt.def.ranged && !api.flying(u.tgt)) { u.retarget = Math.max(u.retarget || 0, 0.5); return; }
+      let best = null, bd = 220;
+      for (const v of api.enemies(u)) if (v.alive && !v.gone && v.def.ranged && !api.flying(v) && !(v.invis > 0)) { const d = api.dist(u, v); if (d < bd) { bd = d; best = v; } }
+      if (best) { u.tgt = best; u.retarget = 0.6; }
+    },
+  };
+
+  AB.brood_burst = (api, u, t, T) => {
+    T = Math.min(3, T || 1); u.swing = 0.5; u.swingKind = 'melee';
+    const room = Math.max(0, SQ.cap[T - 1] + 2 - brood(api, u).length), n = Math.min(SQ.burst[T - 1], room);
+    api.FX.ring(u.x - u.face * u.rad * 0.5, u.y, 22, '#f0ead8'); api.FX.smoke(u.x - u.face * u.rad * 0.6, u.y - 10);
+    for (let i = 0; i < 10; i++) api.FX.sparkle(u.x - u.face * u.rad * 0.6 + (api.R() - 0.5) * 14, u.y - 8 - api.R() * 10, i % 2 ? '#f0ead8' : '#d8ccb0', 2);
+    hatch(api, u, n, T >= 2);
+    if (T >= 3) { // the web net: everything round her target is caught fast
+      const foes = api.enemies(u).filter((v) => v.alive && !v.gone && !api.flying(v));
+      let c = null, cn = 0; for (const v of foes) { let n = 0; for (const w of foes) if (Math.hypot(w.x - v.x, (w.y - v.y) * 1.6) < SQ.netR) n++; if (n > cn || (n === cn && t === v)) { cn = n; c = v; } } // the thickest knot of foes
+      if (!c) return;
+      const x = c.x, y = c.y; webNet(api, x, y, SQ.netR, SQ.netDur); api.text(x, y - 18, 'WEB NET', '#f4f0e8', 1);
+      for (const v of foes) if (Math.hypot(v.x - x, (v.y - y) * 1.6) < SQ.netR + v.rad) { api.buff(v, 'spd', 0.06, SQ.netDur, 'sq_net'); webOn(api, v, SQ.netDur, true); }
+    }
+  };
+
+  // the web shot in flight: a wad of silk trailing a fine strand back toward her
+  G.SpiderQueen = {
+    drawWeb(ctx, p, x, y) {
+      const sx = p.sx, sy = p.sy - p.sz, a = Math.atan2(y - sy, x - sx), tl = Math.min(18, Math.hypot(x - sx, y - sy));
+      ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = '#eeeae2'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(Math.round(x), Math.round(y)); ctx.lineTo(Math.round(x - Math.cos(a) * tl), Math.round(y - Math.sin(a) * tl + 1)); ctx.stroke();
+      ctx.globalAlpha = 1; const r = p.crit ? 3 : 2.4, sp = (p.t || 0) * 9;
+      ctx.fillStyle = '#b8b0a4'; ctx.beginPath(); ctx.arc(x, y, r + 0.6, 0, 7); ctx.fill(); ctx.fillStyle = '#f4f0e8'; ctx.beginPath(); ctx.arc(x - 0.3, y - 0.3, r, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; for (let i = 0; i < 3; i++) { const b = sp + i * 2.1; ctx.beginPath(); ctx.moveTo(Math.round(x), Math.round(y)); ctx.lineTo(Math.round(x + Math.cos(b) * (r + 2.4)), Math.round(y + Math.sin(b) * (r + 2.4))); ctx.stroke(); }
+      ctx.restore();
+    },
+  };
+})();

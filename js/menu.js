@@ -123,21 +123,35 @@
     const sortU = (a, b) => rIdx(a.d.race) - rIdx(b.d.race) || rarIdx(a.d.rarity) - rarIdx(b.d.rarity) || (a.d.cost || 0) - (b.d.cost || 0) || a.d.name.localeCompare(b.d.name);
     const units = U.filter((u) => !u.d.hidden).sort(sortU), summons = U.filter((u) => u.d.hidden).sort(sortU);
     const spells = Object.entries(G.SPELLS).map(([id, d]) => ({ id, d, spell: true })).sort((a, b) => rarIdx(a.d.rarity) - rarIdx(b.d.rarity) || a.d.name.localeCompare(b.d.name));
-    return { units, summons, spells };
+    return { units, summons, spells, items: itemList() };
+  }
+  // everything else a run can hand you: relics, evolve gems, booster packs, the spell scroll, the muster horn
+  // ({ id, kind, grp, d: { name }, item | pack }); ids match the item flavor lines (js/flavor.js G.FLAVOR.i)
+  function itemList() {
+    const out = [];
+    for (const r of Object.values(G.RELICS || {})) out.push({ id: r.id, kind: 'relic', grp: 'Relics', item: { type: 'relic', id: r.id }, d: { name: r.name } });
+    for (const R of G.RARITIES || []) if (R.id !== 'mythic') out.push({ id: 'gem_' + R.id, kind: 'gem', grp: 'Gems', item: { type: 'gem', rarity: R.id }, d: { name: `${R.name} Gemstone`, rarity: R.id } });
+    for (const [kind, jumbo] of [['unit', false], ['unit', true], ['spell', false], ['spell', true]])
+      out.push({ id: `pack_${kind}${jumbo ? '_jumbo' : ''}`, kind: 'pack', grp: 'Packs', pack: { kind, jumbo }, d: { name: `${jumbo ? 'Jumbo ' : ''}${kind === 'spell' ? 'Magic' : 'Creature'} Pack` } });
+    out.push({ id: 'scroll', kind: 'scroll', grp: 'Other', item: { type: 'scroll' }, d: { name: 'Spell Scroll' } });
+    out.push({ id: 'muster', kind: 'muster', grp: 'Other', item: { type: 'muster' }, d: { name: 'Muster Horn' } });
+    return out;
   }
   // opts.pick(item, tier): picker mode (sandbox) - tapping a card chooses it instead of opening its sheet; no spells tab
   function codexOverlay(onBack, opts = {}) {
     const L = lists(), st = { tab: 'units', tier: opts.tier || 1, race: 'All', scroll: 0, sel: -1 };
     const CW = 58, CH = 80, GAP = 8, TOP = 60;
     let COLS = 9, GX = 0, builtW = 0, items = [], layout = [], contentH = 0, vel = 0; // columns follow the screen width
+    const pickInfo = new Map(); // one card object per unit + tier, so its hover details hold still
     const card = (it) => (it.spell ? { id: it.id, kind: 'spell', tier: st.tier, uid: 'cx_' + it.id } : { id: it.id, kind: 'unit', tier: st.tier, uid: 'cx_' + it.id });
+    const groupOf = (it) => (it.kind ? it.grp : it.spell ? G.RAR[it.d.rarity].name : it.d.race); // section heads: race / spell rarity / item kind
     const rebuild = () => {
       builtW = G.W; COLS = Math.max(6, Math.floor((G.W - 20 + GAP) / (CW + GAP))); GX = Math.round((G.W - (COLS * CW + (COLS - 1) * GAP)) / 2);
-      const src = L[st.tab]; items = st.tab === 'spells' || st.race === 'All' ? src : src.filter((u) => u.d.race === st.race);
+      const src = L[st.tab]; items = st.tab === 'spells' || st.race === 'All' ? src : src.filter((u) => groupOf(u) === st.race);
       layout = []; let y = 0, col = 0, lastRace = null;
       items.forEach((it, i) => {
-        const group = st.tab === 'spells' ? G.RAR[it.d.rarity].name : it.d.race;
-        if (group !== lastRace && (st.race === 'All' || st.tab === 'spells')) { if (col) { y += CH + GAP; col = 0; } layout.push({ head: group, y, n: items.filter((u) => (st.tab === 'spells' ? G.RAR[u.d.rarity].name : u.d.race) === group).length }); y += 18; lastRace = group; }
+        const group = groupOf(it);
+        if (group !== lastRace && (st.race === 'All' || st.tab === 'spells')) { if (col) { y += CH + GAP; col = 0; } layout.push({ head: group, y, n: items.filter((u) => groupOf(u) === group).length }); y += 18; lastRace = group; }
         layout.push({ i, x: GX + col * (CW + GAP), y }); col++; if (col >= COLS) { col = 0; y += CH + GAP; }
       });
       contentH = y + (col ? CH + GAP : 0) + 6; st.scroll = Math.max(0, Math.min(st.scroll, contentH - (G.H - TOP)));
@@ -145,12 +159,13 @@
     rebuild();
     const maxScroll = () => Math.max(0, contentH - (G.H - TOP));
     const setTab = (tab) => { st.tab = tab; st.race = 'All'; st.scroll = 0; st.sel = -1; rebuild(); G.Sfx.play('cardHover'); };
-    const races = (tab) => ['All'].concat(RACE_ORDER.filter((r) => L[tab].some((u) => u.d.race === r)));
+    const races = (tab) => (tab === 'items' ? ['All', 'Relics', 'Gems', 'Packs', 'Other'].filter((g) => g === 'All' || L.items.some((u) => u.grp === g)) : ['All'].concat(RACE_ORDER.filter((r) => L[tab].some((u) => u.d.race === r))));
     const o = {
       back() { if (prev) prev = null; else if (st.sel >= 0) st.sel = -1; else onBack(); },
       wheel(dy) { if (prev) return; if (st.sel < 0) { st.scroll = Math.max(0, Math.min(maxScroll(), st.scroll + dy * 0.5)); vel = 0; } else if (dy) o.step(dy > 0 ? 1 : -1); },
+      get tips() { return !!opts.pick || (st.tab === 'items' && st.sel < 0); }, // picking a unit, or browsing items: hover / hold for the full details
       get previewing() { return prev ? { id: prev.it.id, tier: prev.tier } : null; }, // the battlefield preview showing (tests)
-      select(id) { for (const tab of ['units', 'summons']) { const i = L[tab].findIndex((u) => u.id === id); if (i >= 0) { st.tab = tab; st.race = 'All'; rebuild(); st.sel = items.findIndex((u) => u.id === id); return true; } } return false; }, // jump to a unit's sheet (tests, links)
+      select(id) { for (const tab of opts.pick ? ['units', 'summons'] : ['units', 'summons', 'spells', 'items']) { const i = L[tab].findIndex((u) => u.id === id); if (i >= 0) { st.tab = tab; st.race = 'All'; rebuild(); st.sel = items.findIndex((u) => u.id === id); return true; } } return false; }, // jump to a unit's sheet (tests, links)
       step(d) { if (!items.length) return; prev = null; st.sel = (st.sel + d + items.length) % items.length; G.Sfx.play('cardHover'); },
       draw(c, t) {
         // inertia after a flick
@@ -168,15 +183,18 @@
       if (G.Skin && G.Skin.woodBar) G.Skin.woodBar(c, 0, 0, G.W, 34); else { c.fillStyle = '#3a2a22'; c.fillRect(0, 0, G.W, 34); }
       G.button(c, st.sel >= 0 ? '◂ List' : '◂ Back', 6, 6, 64, 22, '#5a4a6a', () => o.back(), { size: 11 });
       G.txt(c, opts.pick ? 'Choose a unit' : 'Encyclopedia', 80, 17, '#ffd23a', 15, 'left', true, true);
-      const tabs = [['units', 'Units', L.units.length], ['summons', 'Summons', L.summons.length]].concat(opts.pick ? [] : [['spells', 'Spells', L.spells.length]]);
-      const tx0 = Math.max(214, Math.round(214 + (G.W - 640) * 0.45)); let x = tx0; for (const [k, lab, n] of tabs) { const w = k === 'summons' ? 98 : 80; G.button(c, `${lab} ${n}`, x, 6, w, 22, st.tab === k ? '#b08a2a' : '#4a3e58', () => setTab(k), { size: 11 }); x += w + 4; }
-      const tb = G.W - 132;
-      G.txt(c, 'Tier', tb - 4, 17, st.tab === 'spells' ? '#6a6070' : '#cfc6d8', 10, 'right');
-      for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), tb + (i - 1) * 42, 6, 38, 22, st.tier === i ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 12 }); // spells have tiers too
+      const tabs = [['units', 'Units', L.units.length], ['summons', 'Summons', L.summons.length]].concat(opts.pick ? [] : [['spells', 'Spells', L.spells.length], ['items', 'Items', L.items.length]]);
+      // the tab row squeezes to fit between the title and the tier buttons on narrow screens
+      const tb = G.W - 132, tx0 = Math.max(206, Math.round(206 + (G.W - 640) * 0.45)), base = tabs.map(([k]) => (k === 'summons' ? 98 : 80)), avail = tb - 34 - tx0 - (tabs.length - 1) * 4;
+      const kw = Math.min(1, avail / base.reduce((a, b) => a + b, 0)); let x = tx0;
+      tabs.forEach(([k, lab, n], i) => { const w = Math.floor(base[i] * kw), sz = kw < 0.86 ? 10 : 11; G.button(c, kw < 0.78 ? lab : `${lab} ${n}`, x, 6, w, 22, st.tab === k ? '#b08a2a' : '#4a3e58', () => setTab(k), { size: sz }); x += w + 4; });
+      const noTier = st.tab === 'items';
+      G.txt(c, 'Tier', tb - 4, 17, noTier ? '#6a6070' : '#cfc6d8', 10, 'right');
+      for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), tb + (i - 1) * 42, 6, 38, 22, st.tier === i && !noTier ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 12, disabled: noTier }); // spells have tiers too; items don't
     }
     function drawGrid(c, t) {
       // species filter chips
-      if (st.tab !== 'spells') {
+      if (st.tab !== 'spells') { // species filters (units), kind filters (items)
         const rs = races(st.tab); c.font = `700 10px ${G.FONT}`;
         let ws = rs.map((r) => c.measureText(r).width + 12), tot = ws.reduce((a, b) => a + b, 0) + (rs.length - 1) * 4, k = Math.min(1, (G.W - 16) / tot);
         let x = Math.round((G.W - tot * k) / 2);
@@ -184,7 +202,7 @@
           c.fillStyle = '#140c10'; c.fillRect(x - 1, 37, w + 2, 19); c.fillStyle = on ? '#b08a2a' : hov ? '#4e4060' : '#2e2438'; c.fillRect(x, 38, w, 17);
           G.txt(c, r, x + w / 2, 47, on ? '#fff' : '#d8cce0', 10 * Math.max(0.85, k), 'center', true);
           G.hit(x, 38, w, 17, { click: () => { st.race = r; st.scroll = 0; rebuild(); G.Sfx.play('cardHover'); } }); x += w + 4 * k; });
-      } else G.txt(c, 'Spells are cast once per battle. They have no tiers.', G.W / 2, 47, '#a098b0', 10, 'center');
+      } else G.txt(c, 'Spells are cast once per battle. Tiers II and III make them stronger: pick a tier above.', G.W / 2, 47, '#a098b0', 10, 'center');
       // cards
       c.save(); c.beginPath(); c.rect(0, TOP - 2, G.W, G.H - TOP + 2); c.clip();
       const oy = TOP - Math.round(st.scroll);
@@ -192,18 +210,26 @@
         const y = oy + L2.y;
         if (L2.head) { if (y > TOP - 20 && y < G.H) { G.txt(c, `${L2.head}`, GX, y + 8, '#ffd23a', 12, 'left', true, true); c.font = `700 12px ${G.FONT_H}`; const hw = c.measureText(L2.head).width; G.txt(c, `${L2.n}`, GX + hw + 8, y + 8, '#a098b0', 10, 'left'); c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(GX + hw + 24, y + 8, G.W - GX * 2 - hw - 24, 1); } continue; }
         if (y + CH < TOP - 2 || y > G.H) continue;
-        const it = items[L2.i], cd = card(it), hov = G.over(L2.x, y, CW, CH) && y + CH > TOP && !G.input.drag;
-        G.drawCard(c, cd, L2.x, y - (hov ? 2 : 0), CW, CH, { time: t });
+        const it = items[L2.i], hov = G.over(L2.x, y, CW, CH) && y + CH > TOP && !G.input.drag;
+        if (it.kind) drawItemTile(c, it, L2.x, y - (hov ? 2 : 0), CW, CH, t); else G.drawCard(c, card(it), L2.x, y - (hov ? 2 : 0), CW, CH, { time: t });
         if (hov) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(L2.x - 1.5, y - 3.5, CW + 3, CH + 3); }
       }
       c.restore();
       // scroll bar
       const ms = maxScroll(); if (ms > 0) { const vh = G.H - TOP, bh = Math.max(24, vh * vh / contentH), by = TOP + (vh - bh) * (st.scroll / ms); c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(G.W - 6, TOP, 4, vh); c.fillStyle = '#b08a2a'; c.fillRect(G.W - 6, by, 4, bh); }
       // drag to scroll, tap to open
-      G.hit(0, TOP, G.W, G.H - TOP, { down: (x0, y0) => { const s0 = st.scroll; let ly = y0, lt = performance.now(); vel = 0;
+      const gridDown = (x0, y0) => { const s0 = st.scroll; let ly = y0, lt = performance.now(); vel = 0;
         G.input.drag = { move: (mx, my) => { const n = performance.now(); vel = -(my - ly) * 16 / Math.max(8, n - lt); ly = my; lt = n; st.scroll = Math.max(0, Math.min(maxScroll(), s0 - (my - y0))); },
           drop: (mx, my, moved) => { if (moved) return; vel = 0; const oy2 = TOP - Math.round(st.scroll);
-            for (const L2 of layout) if (!L2.head && mx >= L2.x && mx <= L2.x + CW && my >= oy2 + L2.y && my <= oy2 + L2.y + CH) { if (opts.pick) { G.Sfx.play('cardSelect'); opts.pick(items[L2.i], st.tier); return; } st.sel = L2.i; G.Sfx.play('card'); return; } } }; } });
+            for (const L2 of layout) if (!L2.head && mx >= L2.x && mx <= L2.x + CW && my >= oy2 + L2.y && my <= oy2 + L2.y + CH) { if (opts.pick) { G.Sfx.play('cardSelect'); opts.pick(items[L2.i], st.tier); return; } st.sel = L2.i; G.Sfx.play('card'); return; } } }; };
+      G.hit(0, TOP, G.W, G.H - TOP, { down: gridDown });
+      // items: hover an item, or press and hold it, for what it does (tap opens its page)
+      if (st.tab === 'items' && !opts.pick) for (const L2 of layout) { if (L2.head) continue; const y = oy + L2.y; if (y + CH < TOP || y > G.H) continue;
+        G.hit(L2.x, Math.max(TOP, y), CW, Math.min(CH, y + CH - TOP), { info: itemInfo(items[L2.i]), down: gridDown }); }
+      // choosing a unit (the sandbox): hover a card, or press and hold it, for its full details and description first
+      if (opts.pick) for (const L2 of layout) { if (L2.head) continue; const y = oy + L2.y; if (y + CH < TOP || y > G.H) continue;
+        const it = items[L2.i], key = it.id + ':' + st.tier; let cd = pickInfo.get(key); if (!cd) pickInfo.set(key, (cd = card(it)));
+        G.hit(L2.x, Math.max(TOP, y), CW, Math.min(CH, y + CH - TOP), { info: cd, down: gridDown }); }
     }
     // ---- tap the card art: the unit as it looks in battle, animated on a patch of its own biome's ground ----
     // A tiny real battle (G.Battle) is built for it but never started: each frame the preview sets the units' gait / swing
@@ -280,25 +306,31 @@
     }
     function drawDetail(c, t) {
       const it = items[st.sel]; if (!it) { st.sel = -1; return; }
+      if (it.kind) return drawItemDetail(c, t, it);
       const cd = card(it), def = it.d;
       G.panel(c, 10, 40, G.W - 20, G.H - 48, '#211826', '#140c10', G.RAR[def.rarity].color);
-      G.drawCard(c, cd, 24, 52, 132, 184, { time: t });
+      // the card, a line of flavor beneath it in italics (js/flavor.js), then the tiers; the card is a little smaller to make room
+      const FL = !!G.flavorOf, ccw = FL ? 116 : 132, cch = FL ? 162 : 184;
+      G.drawCard(c, cd, 90 - ccw / 2, FL ? 50 : 52, ccw, cch, { time: t });
+      if (FL) G.flavorText(c, G.flavorOf(it), 90, 222, 146, { size: 9.5, min: 8, lines: 2, col: '#d8c8a0' });
+      const ty0 = FL ? 254 : 250, trs = FL ? 19 : 20;
       // tier names under the card (units)
-      if (it.spell && G.spellLabel) { for (let i = 1; i <= 3; i++) { const on = st.tier === i, w = 128, x = 26, yy = 250 + (i - 1) * 20; // spell tiers: what each does
+      if (it.spell && G.spellLabel) { for (let i = 1; i <= 3; i++) { const on = st.tier === i, w = 128, x = 26, yy = ty0 + (i - 1) * trs; // spell tiers: what each does
           c.fillStyle = on ? 'rgba(255,210,58,0.18)' : 'rgba(0,0,0,0.25)'; c.fillRect(x, yy - 8, w, 17);
           G.txt(c, 'I'.repeat(i), x + 6, yy, on ? '#ffd23a' : '#8a80a0', 10, 'left', true); G.txt(c, G.spellLabel(def, i), x + 26, yy, on ? '#fff' : '#a098b0', 10, 'left', true);
           G.hit(x, yy - 8, w, 17, { click: () => { st.tier = i; G.Sfx.play('cardSelect'); } }); } }
       if (!it.spell) {
-        let y = 250;
+        let y = ty0;
         if (def.rarity === 'mythic') G.txt(c, 'Mythic: one tier only', 90, y, '#ff9af0', 10, 'center');
-        else for (let i = 1; i <= 3; i++) { const on = st.tier === i, nm = G.unitName(def, i), w = 128, x = 26, yy = y + (i - 1) * 20;
+        else for (let i = 1; i <= 3; i++) { const on = st.tier === i, nm = G.unitName(def, i), w = 128, x = 26, yy = y + (i - 1) * trs;
           c.fillStyle = on ? 'rgba(255,210,58,0.18)' : 'rgba(0,0,0,0.25)'; c.fillRect(x, yy - 8, w, 17);
           G.txt(c, `${'I'.repeat(i)}`, x + 6, yy, on ? '#ffd23a' : '#8a80a0', 10, 'left', true); G.txt(c, nm, x + 26, yy, on ? '#fff' : '#a098b0', 10, 'left', true);
           G.hit(x, yy - 8, w, 17, { click: () => { st.tier = i; G.Sfx.play('cardSelect'); } }); }
         if (def.sprite) { const pul = 0.75 + 0.25 * Math.sin(t * 3); c.globalAlpha = pul; // a gentle pulse, so the hint is noticed
-          G.txt(c, '▶ Tap the art to see', 90, 306, '#ffd23a', 10, 'center', true, true); G.txt(c, 'it on the battlefield', 90, 319, '#ffd23a', 10, 'center', true, true); c.globalAlpha = 1; }
-        if (def.hidden && !def.enemyOnly) G.txt(c, 'Summoned or transformed in battle', 90, 334, '#9a90a8', 9, 'center');
-        if (def.enemyOnly) G.txt(c, 'Only fought as an enemy', 90, 334, '#ff9a8a', 9, 'center');
+          const hy = FL ? 311 : 306; G.txt(c, '▶ Tap the art to see', 90, hy, '#ffd23a', 10, 'center', true, true); G.txt(c, 'it on the battlefield', 90, hy + 12, '#ffd23a', 10, 'center', true, true); c.globalAlpha = 1; }
+        const ny = FL ? 337 : 334;
+        if (def.hidden && !def.enemyOnly) G.txt(c, 'Summoned or transformed in battle', 90, ny, '#9a90a8', 9, 'center');
+        if (def.enemyOnly) G.txt(c, 'Only fought as an enemy', 90, ny, '#ff9a8a', 9, 'center');
       }
       const tx = 172, tw = G.W - tx - 24;
       G.unitInfo(c, cd, tw, { big: true, evolve: null, chipHits: true }).draw(tx, 50);
@@ -309,6 +341,88 @@
       // swipe left/right on the card to browse
       // swipe left/right on the card to browse; tap it (the art) to watch the unit as it looks on the battlefield
       G.hit(20, 48, 140, 192, { down: (x0) => { G.input.drag = { move: () => {}, drop: (mx, my, moved) => { if (moved && Math.abs(mx - x0) > 24) o.step(mx < x0 ? 1 : -1); else if (!moved) openPreview(it); } }; } });
+    }
+    // ---- items ----
+    const packN = (p) => (p.kind === 'spell' ? 3 : 4) + (p.jumbo ? 2 : 0); // choices in a pack (the Overstuffed Packs relic adds one)
+    const itemCol = (it) => (it.kind === 'relic' ? '#ffc531' : it.kind === 'gem' ? G.RAR[it.item.rarity].color : it.kind === 'pack' ? (it.pack.jumbo ? '#ffc531' : it.pack.kind === 'spell' ? '#8ab8ff' : '#ff9a6a') : it.kind === 'scroll' ? '#e8d8a8' : '#6aa8ff');
+    const infoCache = new Map();
+    function itemInfo(it) { // the tooltip info for an item tile (the tooltip already knows relics, gems, packs and the horn)
+      let inf = infoCache.get(it.id); if (inf) return inf;
+      inf = it.kind === 'relic' ? { relic: it.item.id } : it.kind === 'pack' ? { pack: it.pack, n: packN(it.pack) } : { item: it.item };
+      infoCache.set(it.id, inf); return inf;
+    }
+    // a name squeezed into a tile: one line if it fits at 7px or more, else two smaller lines
+    function nameFit(c, s, cx, cy, maxW, col) {
+      for (let size = 9; size >= 7; size -= 0.5) { c.font = `700 ${size}px ${G.FONT}`; if (c.measureText(s).width <= maxW) { G.txt(c, s, cx, cy, col, size, 'center', true); return; } }
+      const words = String(s).split(' '), half = Math.ceil(words.length / 2), a = words.slice(0, half).join(' '), b = words.slice(half).join(' ');
+      let size = 8; c.font = `700 ${size}px ${G.FONT}`; while (size > 6 && Math.max(c.measureText(a).width, c.measureText(b).width) > maxW) { size -= 0.5; c.font = `700 ${size}px ${G.FONT}`; }
+      G.txt(c, a, cx, cy - size * 0.55, col, size, 'center', true); G.txt(c, b, cx, cy + size * 0.55, col, size, 'center', true);
+    }
+    function drawItemTile(c, it, x, y, w, h, t) {
+      if (it.kind === 'pack') { c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x, y, w, h); if (G.drawPack) G.drawPack(c, it.pack.kind, x + 4, y + 3, w - 8, h - 26, t, { jumbo: it.pack.jumbo }); }
+      else if (G.drawItem) G.drawItem(c, it.item, x, y, w, h, t);
+      // the real name along the bottom (over the tile's own short GEM / HORN label)
+      c.fillStyle = '#0e0910'; c.fillRect(x + 2, y + h - 21, w - 4, 19);
+      nameFit(c, it.d.name, x + w / 2, y + h - 11.5, w - 6, itemCol(it));
+    }
+    // where it comes from, what it costs, what it does: one page per item
+    function itemFacts(it) {
+      const f = [];
+      if (it.kind === 'relic') {
+        const r = G.RELICS[it.item.id];
+        f.push(['What it does', r.desc]); f.push(['Lasts', 'The whole run. Relics stack with each other.']);
+        f.push(['Where to find it', 'One relic waits in every shop after a battle ($20). Elite merchants sometimes stock one ($18).']);
+      } else if (it.kind === 'gem') {
+        const nm = G.RAR[it.item.rarity].name, price = { uncommon: 10, rare: 15, epic: 22, legendary: 30 }[it.item.rarity];
+        f.push(['What it does', `Evolves any ${nm.toLowerCase()} unit one tier, no duplicate needed. Tap the gem, then the unit.`]);
+        f.push(['Limits', 'Mythic units never evolve, and a tier III unit is already at its peak.']);
+        f.push(['Where to find it', `Treasure caches, events and loot at sea${price ? `; elite merchants sell them for about $${price}` : ''}.`]);
+      } else if (it.kind === 'pack') {
+        const p = it.pack, n = packN(p);
+        f.push(['What it does', `Open it and choose 1 of ${n} ${p.kind === 'spell' ? 'spells' : 'units'} to keep.${p.jumbo ? ' A jumbo pack holds 2 extra choices.' : ''} The Overstuffed Packs relic shows one more.`]);
+        f.push(['Price', `$${p.jumbo ? 7 : 5} in the shop after each battle.${p.jumbo ? ' Jumbo packs turn up about 1 time in 5.' : ''}`]);
+        f.push(['Odds per card', null]); // drawn as bars
+      } else if (it.kind === 'scroll') {
+        f.push(['What it does', 'Unrolls into a choice of 3 spells: learn one of them (it takes a spell slot).']);
+        f.push(['Where to find it', 'Treasure caches and some events.']);
+      } else {
+        f.push(['What it does', '+1 team size for the rest of the run.']);
+        f.push(['Where to find it', 'Elite merchants sell it for about $15.']);
+      }
+      return f;
+    }
+    function drawItemDetail(c, t, it) {
+      const col = itemCol(it);
+      G.panel(c, 10, 40, G.W - 20, G.H - 48, '#211826', '#140c10', col);
+      // the item, big, with its flavor line beneath
+      const aw = 112, ah = it.kind === 'pack' ? 150 : 112, ax = 90 - aw / 2, ay = 56;
+      if (it.kind === 'pack') { if (G.drawPack) G.drawPack(c, it.pack.kind, ax, ay, aw, ah, t, { jumbo: it.pack.jumbo }); }
+      else if (G.drawItem) G.drawItem(c, it.item, ax, ay, aw, ah, t);
+      if (G.flavorText && G.flavorOf) G.flavorText(c, G.flavorOf(it), 90, ay + ah + 18, 150, { size: 9.5, min: 8, lines: 3, col: '#d8c8a0' });
+      // the facts
+      const tx = 176, tw = G.W - tx - 26; let y = 60;
+      G.txt(c, it.d.name, tx, y, col, 17, 'left', true, true); y += 18;
+      const kindName = { relic: 'Relic', gem: 'Evolve Gem', pack: 'Booster Pack', scroll: 'Scroll', muster: 'Item' }[it.kind];
+      G.txt(c, kindName + (it.kind === 'gem' ? ` · ${G.RAR[it.item.rarity].name}` : ''), tx, y, '#a098b0', 10, 'left'); y += 16;
+      for (const [head, body] of itemFacts(it)) {
+        if (y > G.H - 60) break;
+        G.txt(c, head, tx, y, '#ffd23a', 11, 'left', true); y += 13;
+        if (body) { y = G.wrap(c, body, tx, y, tw, 11, '#e8dcc0', 1.3) + 6; continue; }
+        // pack odds: one bar per rarity that has cards of this kind (a roll with none rerolls, so the rest share it)
+        const pool = it.pack.kind === 'spell' ? Object.values(G.SPELLS) : Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly);
+        const rs = (G.RARITIES || []).filter((r) => pool.some((d) => d.rarity === r.id)), tot = rs.reduce((a, r) => a + r.weight, 0), bw = Math.max(60, Math.min(220, tw - 110));
+        for (const r of rs) { if (y > G.H - 40) break; const pc = (r.weight / tot) * 100;
+          G.txt(c, r.name, tx, y + 4, r.color, 10, 'left', true);
+          c.fillStyle = '#140c10'; c.fillRect(tx + 72, y, bw, 8); c.fillStyle = r.color; c.fillRect(tx + 73, y + 1, Math.max(1, (bw - 2) * pc / 100), 6);
+          G.txt(c, `${pc < 1 ? pc.toFixed(1) : Math.round(pc * 10) / 10}%`, tx + 78 + bw, y + 4, '#cfc6d8', 10, 'left'); y += 13; }
+        if (G.RELICS && G.RELICS.clover && y < G.H - 50) { G.txt(c, 'The Four-Leaf Clover relic tilts these toward rarer cards.', tx, y + 2, '#a098b0', 9, 'left'); y += 12; }
+        y += 6;
+      }
+      // browse
+      G.button(c, '‹', G.W - 76, G.H - 36, 30, 24, '#4a3e58', () => o.step(-1), { size: 16 });
+      G.txt(c, `${st.sel + 1} / ${items.length}`, G.W - 84, G.H - 24, '#a098b0', 10, 'right');
+      G.button(c, '›', G.W - 40, G.H - 36, 30, 24, '#4a3e58', () => o.step(1), { size: 16 });
+      G.hit(20, 48, 140, 192, { down: (x0) => { G.input.drag = { move: () => {}, drop: (mx, my, moved) => { if (moved && Math.abs(mx - x0) > 24) o.step(mx < x0 ? 1 : -1); } }; } });
     }
     return o;
   }

@@ -700,19 +700,28 @@
   // ================================================================ PURPLE WURM (mythic)
   // A long, lean, ringed worm that FIGHTS UPRIGHT out of its burrow, like a snake rising from a jar. Only the part above the
   // ground is drawn (the body is cut flat at the ground line; the burrow's front rim, drawn by the battle in front of it,
-  // hides the cut). Idle: it sways; atk 1: rears back; atk 2: strikes down and forward to bite. Mythic: crystal back plates.
+  // hides the cut). Its mouth is three hinged jaw-petals ringed with teeth: they splay wide to show the throat and snap
+  // shut into a pointed beak. Idle: it sways, jaws working; atk 1: coils back like a cobra, jaws flung open at the prey;
+  // atk 2: lunges forward at the prey's height and SNAPS the jaws shut (a bite, not a slam). gulp 1: head raised with the
+  // jaws clamped on its catch; gulp 2: head thrown back, jaws splayed, swallowing it. Every frame carries .maw (the jaw tip)
+  // and .spine (for the swallow bulge), both relative to the burrow point. Mythic: crystal back plates.
   function wurm(pose, tier) {
-    const k = K * 1.05, Wd = 100, Hd = 104, gy = 98, bx = 34;
+    const k = K * 1.05, Wd = 100, Hd = 108, gy = 102, bx = 34;
     const [c, g] = A.canvas(Math.ceil(Wd * k), Math.ceil(Hd * k)), P = A.pen(g); g.scale(k, k);
-    const ph = (pose.walk || 0) * Math.PI / 2, rear = pose.atk === 1 ? 1 : 0, strike = pose.atk === 2 ? 1 : 0, idle = !rear && !strike;
+    const ph = (pose.walk || 0) * Math.PI / 2, rear = pose.atk === 1 ? 1 : 0, strike = pose.atk === 2 ? 1 : 0, gp = pose.gulp || 0, idle = !rear && !strike && !gp;
     const body = '#6a3a8a', dk = '#3a1e50', lt = '#a070c8', belly = '#c8a0c8', bellyD = '#a67aa8', plate = '#b48ae0', plateL = '#e8d4ff';
-    // the spine: from the hole (s = 0) up to the head, its direction turning from straight up toward the prey
-    const L = idle ? 60 : rear ? 64 : 66, a0 = -Math.PI / 2 + (rear ? -0.38 : strike ? 0.3 : 0.06), bend = rear ? 0.75 : strike ? 2.05 : 1.15;
+    // the spine: from the hole (s = 0) up to the head; its direction turns from the root angle a0 by `bend`, eased by power pw
+    const S0 = gp === 1 ? { L: 70, a0: -1.5, bend: 0.45, pw: 1.8, open: 0.02 } // lifting its catch: tall, head tipped forward, jaws clamped
+      : gp === 2 ? { L: 70, a0: -1.42, bend: -0.22, pw: 2, open: 1 } // swallowing: head thrown back, jaws splayed
+      : rear ? { L: 68, a0: -Math.PI / 2 - 0.4, bend: 2.15, pw: 3.5, open: 1 } // coiled back like a cobra over its hole, mouth flung open at the prey
+      : strike ? { L: 50, a0: -Math.PI / 2 + 0.05, bend: 2.0, pw: 1.5, open: 0 } // lunged forward at the prey's chest, jaws snapped shut
+      : { L: 60, a0: -Math.PI / 2 + 0.06, bend: 1.15, pw: 1.6, open: 0.28 + Math.sin(ph) * 0.14 };
+    const { L, a0, bend, pw } = S0;
     const pts = []; let x = bx, y = gy + 6, a = a0;
     for (let s0 = 0; s0 <= L; s0 += 1.2) {
-      const t = s0 / L; a = a0 + bend * Math.pow(t, rear ? 2.4 : 1.6) + (idle ? Math.sin(ph + t * 2.6) * 0.13 * t : 0);
+      const t = s0 / L; a = a0 + bend * Math.pow(t, pw) + (idle ? Math.sin(ph + t * 2.6) * 0.13 * t : 0);
       x += Math.cos(a) * 1.2; y += Math.sin(a) * 1.2;
-      const r = 5.6 + 0.9 * Math.sin(Math.min(1, t * 1.4) * Math.PI * 0.5) - 0.6 * t + (t > 0.84 ? (t - 0.84) * 28 : 0); // lean column, a bulb of a head
+      const r = 5.6 + 0.9 * Math.sin(Math.min(1, t * 1.4) * Math.PI * 0.5) - 0.6 * t + (t > 0.88 ? (t - 0.88) * 16 : 0); // lean column, a heavier head
       pts.push({ x, y, a, r, t });
     }
     g.save(); g.beginPath(); g.rect(-5, -5, Wd + 10, gy + 5.5); g.clip(); // nothing below the ground line
@@ -720,7 +729,7 @@
     for (const q of pts) P.e(q.x, q.y + 0.6, q.r + 0.9, q.r + 0.9, dk);
     for (const q of pts) { const nx = -Math.sin(q.a), ny = Math.cos(q.a); // +n = the belly side (toward the prey)
       P.e(q.x, q.y, q.r, q.r, body);
-      P.e(q.x + nx * q.r * 0.5, q.y + ny * q.r * 0.5, q.r * 0.5, q.r * 0.5, belly);
+      if (q.t < 0.9) P.e(q.x + nx * q.r * 0.5, q.y + ny * q.r * 0.5, q.r * 0.5, q.r * 0.5, belly); // (the head itself is plated, no belly band)
       P.e(q.x - nx * q.r * 0.42 - 0.4, q.y - ny * q.r * 0.42 - 0.6, q.r * 0.32, q.r * 0.3, lt); }
     // ring segments across the body and belly plates
     for (let i = 3; i < pts.length - 6; i += 4) { const q = pts[i], nx = -Math.sin(q.a), ny = Math.cos(q.a);
@@ -733,23 +742,223 @@
       P.l(bx0 - tx * 0.4, by0 - ty * 0.4, bx0 - nx * (h - 0.8), by0 - ny * (h - 0.8), 0.6, plateL);
       const pi2 = pts[Math.min(pts.length - 1, i + 4)], px2 = pi2.x - (-Math.sin(pi2.a)) * pi2.r * 0.45, py2 = pi2.y - Math.cos(pi2.a) * pi2.r * 0.45; P.e(px2, py2, 0.8, 0.8, '#c8f05a'); } // glowing acid pores
     g.restore();
-    // the head: a round maw facing along the spine, ringed with teeth, wider as it strikes
-    const hd = pts[pts.length - 1], dx = Math.cos(hd.a), dy = Math.sin(hd.a), nx = -dy, ny = dx, hr = hd.r;
-    const mx = hd.x + dx * hr * 0.55, my = hd.y + dy * hr * 0.55, open = 0.55 + strike * 0.35 + rear * 0.2 + (idle ? Math.sin(ph) * 0.05 : 0);
-    const mawPts = (rr, sq) => { const o = []; for (let i = 0; i < 16; i++) { const q = i / 16 * Math.PI * 2, u = Math.cos(q) * rr * sq, v = Math.sin(q) * rr; o.push([mx + dx * u + nx * v, my + dy * u + ny * v]); } return o; };
-    P.p(mawPts(hr * 0.98, 0.55), dk);
-    P.p(mawPts(hr * 0.86 * open + hr * 0.1, 0.42), '#2a0a1a');
-    P.p(mawPts(hr * 0.42 * open, 0.3), '#6a0a2a');
-    for (let i = 0; i < 12; i++) { const q = i / 12 * Math.PI * 2, rr = hr * (0.86 * open + 0.1), u = Math.cos(q) * rr * 0.42, v = Math.sin(q) * rr;
-      const ex = mx + dx * u + nx * v, ey = my + dy * u + ny * v, ix = mx + dx * u * 0.4 + nx * v * 0.55, iy = my + dy * u * 0.4 + ny * v * 0.55;
-      P.p([[ex, ey], [ix, iy], [ex + (ix - ex) * 0.2 + dx * 0.9, ey + (iy - ey) * 0.2 + dy * 0.9]], BONE); }
-    for (let i = 0; i < 3; i++) { const ex = hd.x - dx * hr * 0.15 + nx * hr * (-0.55 + i * 0.36) - ny * 0, ey = hd.y - dy * hr * 0.15 + ny * hr * (-0.55 + i * 0.36); P.e(ex - dx * 1.2, ey - dy * 1.2, 0.9, 0.9, '#d8ff6a'); } // eye spots
-    if (strike || rear) { const sx2 = mx + dx * hr * 0.7, sy2 = my + dy * hr * 0.7; P.e(sx2 + ny * 0.5, sy2 + 1.6, 0.8, 1.4, '#c8e04a'); } // a drip of acid
+    // the head: three hinged jaw-petals round the mouth. open 0 = shut into a beak (teeth interlocked along the seam);
+    // open 1 = splayed wide, the dark throat and its rings of teeth showing between them
+    const hd = pts[pts.length - 1], dx = Math.cos(hd.a), dy = Math.sin(hd.a), nx = -dy, ny = dx, hr = hd.r, open = Math.max(0, Math.min(1, S0.open));
+    const mx = hd.x + dx * hr * 0.6, my = hd.y + dy * hr * 0.6, th = 0.08 + open * 0.8, Lp = hr * (1.75 - open * 0.15);
+    const rot = (ang) => [Math.cos(hd.a + ang), Math.sin(hd.a + ang)];
+    if (open > 0.3) { // the throat between the splayed jaws: a dark pit ringed with hooked teeth, wet pink deep inside
+      const tr = hr * (0.42 + open * 0.3), cx2 = mx + dx * hr * 0.22, cy2 = my + dy * hr * 0.22;
+      P.e(cx2, cy2, tr + 0.8, tr + 0.8, dk); P.e(cx2, cy2, tr, tr, '#2a0a1a'); P.e(cx2 + dx * 0.6, cy2 + dy * 0.6, tr * 0.5, tr * 0.5, '#7a1030'); P.e(cx2 + dx * 0.9, cy2 + dy * 0.9, tr * 0.22, tr * 0.22, '#c04060');
+      for (let i = 0; i < 10; i++) { const q = i / 10 * Math.PI * 2, ex = cx2 + Math.cos(q) * tr * 0.92, ey = cy2 + Math.sin(q) * tr * 0.92, ix = cx2 + Math.cos(q) * tr * 0.5, iy = cy2 + Math.sin(q) * tr * 0.5;
+        P.p([[ex + Math.sin(q) * 0.7, ey - Math.cos(q) * 0.7], [ex - Math.sin(q) * 0.7, ey + Math.cos(q) * 0.7], [ix, iy]], BONE); }
+      // the far (third) jaw, seen past the throat, pointing straight out
+      const [fx2, fy2] = rot(0), ftx = mx + fx2 * Lp * 0.95, fty = my + fy2 * Lp * 0.95;
+      P.p([[mx - nx * hr * 0.3, my - ny * hr * 0.3], [ftx, fty], [mx + nx * hr * 0.3, my + ny * hr * 0.3]], sh(body, -0.35));
+    }
+    for (const sd of [1, -1]) { // the lower (belly-side) jaw first, then the upper one over it
+      const [ax2, ay2] = rot(sd * th), px2 = -ay2 * sd, py2 = ax2 * sd; // the petal's axis, and its outward side
+      const bo = [mx + sd * nx * hr * 0.95, my + sd * ny * hr * 0.95], bi = [mx + sd * nx * hr * 0.06, my + sd * ny * hr * 0.06];
+      const tip = [mx + ax2 * Lp + sd * nx * hr * 0.06, my + ay2 * Lp + sd * ny * hr * 0.06];
+      const bul = [(bo[0] + tip[0]) / 2 + px2 * hr * 0.28, (bo[1] + tip[1]) / 2 + py2 * hr * 0.28]; // the outer edge bulges
+      const poly = [bo, bul, tip, bi], cxp = (bo[0] + bul[0] + tip[0] + bi[0]) / 4, cyp = (bo[1] + bul[1] + tip[1] + bi[1]) / 4;
+      const grow = (q, e) => q.map(([qx, qy]) => { const d = Math.hypot(qx - cxp, qy - cyp) || 1; return [qx + (qx - cxp) / d * e, qy + (qy - cyp) / d * e]; });
+      P.p(grow(poly, 1), dk); P.p(poly, sd > 0 ? sh(body, -0.12) : body); // outline, then the jaw
+      P.l(bo[0] * 0.55 + tip[0] * 0.45 + px2 * hr * 0.12, bo[1] * 0.55 + tip[1] * 0.45 + py2 * hr * 0.12, tip[0] - ax2 * 1.2, tip[1] - ay2 * 1.2, 0.8, sd < 0 ? lt : bellyD); // a ridge down its back
+      P.l((bo[0] + bi[0]) / 2, (bo[1] + bi[1]) / 2, bo[0] * 0.4 + tip[0] * 0.6, bo[1] * 0.4 + tip[1] * 0.6, 0.6, dk); // a hinge crease
+      for (let i = 0; i < 4; i++) { const f = 0.18 + i * 0.22, ex = bi[0] + (tip[0] - bi[0]) * f, ey = bi[1] + (tip[1] - bi[1]) * f, tl = hr * (0.34 - i * 0.05); // hooked teeth on the inner edge, pointing into the bite
+        P.p([[ex - ax2 * 0.9, ey - ay2 * 0.9], [ex + ax2 * 0.9, ey + ay2 * 0.9], [ex - px2 * tl + ax2 * 0.6, ey - py2 * tl + ay2 * 0.6]], BONE); }
+    }
+    if (open < 0.2) { const sx0 = mx + dx * hr * 0.1, sy0 = my + dy * hr * 0.1; // shut: the teeth interlock along the seam
+      for (let i = 0; i < 4; i++) { const f = i / 4, ex = sx0 + dx * Lp * 0.85 * f, ey = sy0 + dy * Lp * 0.85 * f, o2 = i % 2 ? 1 : -1; P.l(ex, ey, ex + dx * Lp * 0.2 + nx * o2 * 0.9, ey + dy * Lp * 0.2 + ny * o2 * 0.9, 0.7, BONE); } }
+    for (let i = 0; i < 3; i++) { const ex = hd.x - dx * hr * 0.35 - nx * hr * (0.25 + i * 0.22), ey = hd.y - dy * hr * 0.35 - ny * hr * (0.25 + i * 0.22); P.e(ex, ey, 1.05, 1.05, '#1a0a22'); P.e(ex, ey, 0.75, 0.75, '#d8ff6a'); } // eye spots up the crown
+    if (rear || gp === 2) { const sx2 = mx + dx * hr * 0.5 + nx * hr * 0.5, sy2 = my + dy * hr * 0.5 + ny * hr * 0.5; P.e(sx2, sy2 + 1.6, 0.8, 1.5, '#c8e04a'); } // a drip of acid from the splayed jaws
     g.setTransform(1, 0, 0, 1, 0, 0);
     const top = Math.min(...pts.map((q) => q.y - q.r));
-    return frame(fin(c, 301 + (pose.walk || 0) + (pose.atk || 0) * 5, 0.1), bx * k, gy * k, (gy - top) * k, hd.x * k, hd.y * k, hr * 1.5 * k);
+    const F = frame(fin(c, 301 + (pose.walk || 0) + (pose.atk || 0) * 5 + gp * 11, 0.1), bx * k, gy * k, (gy - top) * k, hd.x * k, hd.y * k, hr * 1.5 * k);
+    // where the jaws meet (the bite point) and the spine, relative to the burrow point, for the battle's swallow effect
+    F.maw = { x: (mx + dx * Lp * 0.75 - bx) * k, y: (my + dy * Lp * 0.75 - gy) * k, mx: (mx - bx) * k, my: (my - gy) * k, a: hd.a, open };
+    F.spine = pts.filter((q, i) => i % 3 === 0 || i === pts.length - 1).map((q) => [(q.x - bx) * k, (q.y - gy) * k, q.r * k]).filter((q) => q[1] < 4);
+    return F;
   }
   A.register('beast_wurm', (p, t) => wurm(p, t));
+
+  // ================================================================ GIANT CROCODILE / GIANT APE / GIANT SCORPION (beasts2)
+  // shared little helpers: a filled rotated ellipse, a tapered shaded limb (shadow → base → lit ridge, light from the upper left)
+  const erB = (g, x, y, rx, ry, rot, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), rot, 0, 7); g.fill(); };
+  const capB = (P, x1, y1, x2, y2, r1, r2, col) => { const d = Math.hypot(x2 - x1, y2 - y1) || 0.01, nx = -(y2 - y1) / d, ny = (x2 - x1) / d;
+    P.e(x1, y1, r1, r1, col); P.e(x2, y2, r2, r2, col); P.p([[x1 + nx * r1, y1 + ny * r1], [x2 + nx * r2, y2 + ny * r2], [x2 - nx * r2, y2 - ny * r2], [x1 - nx * r1, y1 - ny * r1]], col); };
+  const limbB = (P, a, b, r1, r2, col, near) => { capB(P, a[0], a[1], b[0], b[1], r1, r2, sh(col, -0.3)); capB(P, a[0] - 0.5, a[1] - 0.35, b[0] - 0.5, b[1] - 0.35, r1 - 0.6, r2 - 0.5, col);
+    if (near) capB(P, a[0] - r1 * 0.5, a[1] - 0.5, b[0] - r2 * 0.5, b[1] - 0.5, 0.5, 0.4, sh(col, 0.18)); };
+  const ikB = (a, t, L1, L2, dir) => { const dx = t[0] - a[0], dy = t[1] - a[1], d = Math.max(0.01, Math.min(L1 + L2 - 0.01, Math.hypot(dx, dy)));
+    const b = Math.atan2(dy, dx), q = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))); return [a[0] + Math.cos(b - dir * q) * L1, a[1] + Math.sin(b - dir * q) * L1]; };
+
+  // ---- GIANT CROCODILE (rare): long and low, armoured back of osteoderms, a crested tail, a long toothy snout that gapes wide
+  // T1 river croc · T2 Elder (bone spurs down the back, old scars) · T3 Ancient Ironjaw (iron-capped scutes and an iron jaw ring)
+  function croc(pose, tier) {
+    const T = tier, s = 1 + (T - 1) * 0.1, k = K * s;
+    const [c, g] = A.canvas(Math.ceil(80 * k), Math.ceil(30 * k)), P = A.pen(g); g.scale(k, k);
+    const R = A.rng(301 + T * 7), ph = (pose.walk || 0) * Math.PI / 2, sw = Math.sin(ph), cw = Math.cos(ph);
+    const atk = pose.atk || 0, open = atk === 1 ? 1 : atk === 2 ? 0.3 : 0, lunge = atk === 2 ? 3 : atk === 1 ? -1 : 0, ox = lunge;
+    const gy = 28, by = 19.6 - Math.abs(cw) * 0.3;
+    const hide = T >= 3 ? '#4a5434' : T >= 2 ? '#566a3c' : '#647a40', dk = sh(hide, -0.38), lt = sh(hide, 0.2), belly = '#d6c892', bellyD = sh(belly, -0.28);
+    const scute = T >= 3 ? STEEL_D : T >= 2 ? '#d8ccaa' : sh(hide, -0.22);
+    // tail: a tapering, gently waving tube from the hips back to a fine tip
+    const tp = []; for (let i = 0; i <= 14; i++) { const t = i / 14; tp.push([31 + ox * 0.4 - t * 29, by - 1.2 + t * 4.6 + Math.sin(ph * 1 + t * 3.2) * 1.1 * t, 4.4 * (1 - t) + 0.55]); }
+    for (let i = 0; i < tp.length - 1; i++) { const [x, y, r] = tp[i], [x2, y2, r2] = tp[i + 1]; capB(P, x, y, x2, y2, r, r2, dk); }
+    for (let i = 0; i < tp.length - 1; i++) { const [x, y, r] = tp[i], [x2, y2, r2] = tp[i + 1]; capB(P, x - 0.3, y - 0.3, x2 - 0.3, y2 - 0.3, r * 0.85, r2 * 0.85, hide); }
+    for (let i = 0; i < tp.length - 2; i++) { const [x, y, r] = tp[i], [x2, y2] = tp[i + 1]; P.l(x, y + r * 0.62, x2, y2 + r * 0.62, Math.max(0.6, r * 0.5), bellyD); P.l(x - 0.4, y - r * 0.55, x2 - 0.4, y2 - r * 0.55, 0.6, lt); }
+    for (let i = 1; i < tp.length - 1; i++) { const [x, y, r] = tp[i], hgt = 1.2 + (1 - i / tp.length) * 0.9 + (T >= 2 ? 0.4 : 0); // the double crest of upright scutes
+      P.p([[x - 0.9, y - r + 0.5], [x - 0.1, y - r - hgt], [x + 0.8, y - r + 0.5]], i % 2 ? scute : sh(scute, -0.18)); }
+    for (let i = 2; i < tp.length - 1; i += 2) { const [x, y, r] = tp[i]; P.l(x, y - r + 0.6, x, y + r * 0.5, 0.5, dk); } // rings
+    // legs: short, thick, sprawled out to the side; the far pair first. A croc walks with diagonal pairs.
+    const leg = (x, p, col, near, front) => {
+      const st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.1, top = [x, by + 2.2], el = [x + (front ? 1.6 : -1.4) + st * 1.2, by + 5.2], ft = [x + st * 2.6 + (front ? 1.8 : 0.4), gy - 1.1 - lift];
+      limbB(P, top, el, 3.2, 2.4, col, near); limbB(P, el, ft, 2.2, 1.7, col, near);
+      erB(g, ft[0] + 1, ft[1] + 0.3, 2.6, 1.1, 0, sh(col, -0.12));
+      for (let i = 0; i < 4; i++) P.l(ft[0] + 1.8 + i * 0.5, ft[1] + 0.2 + (i - 1.5) * 0.25, ft[0] + 3.2 + i * 0.55, ft[1] + 0.8 + (i - 1.5) * 0.35, 0.55, '#e8dcc0'); };
+    leg(28 + ox, ph + Math.PI, dk, false, false); leg(47 + ox, ph, dk, false, true);
+    // body: long, flat-sided; pale banded belly underneath; armoured back on top
+    erB(g, 39 + ox, by, 17, 5.8, 0, dk); erB(g, 38.6 + ox, by - 0.4, 16.4, 5.2, 0, hide);
+    erB(g, 39 + ox, by + 3.6, 15.5, 2.3, 0, belly); for (let x = 26; x < 53; x += 2.2) P.l(x + ox, by + 2.2, x + 0.6 + ox, by + 5.6, 0.45, bellyD);
+    P.l(24 + ox, by + 1.6, 54 + ox, by + 1.8, 0.8, dk); // the flank's fold where the armour meets the belly
+    for (let x = 25; x < 53; x += 2.6) { const y = by - 4.8 + Math.abs(x - 39) * 0.03; // osteoderms: two rows of raised square scutes with lit tops
+      for (const [dx, dy] of [[0, 0], [1.3, 1.9]]) { P.r(x + dx + ox, y + dy, 1.9, 1.3, scute); P.r(x + dx + ox, y + dy, 1.9, 0.4, T >= 3 ? STEEL : lt); P.px(x + dx + 1.4 + ox, y + dy + 1, dk); } }
+    if (T >= 2) { for (let x = 27; x < 51; x += 4) P.p([[x - 0.8 + ox, by - 5.2], [x + 0.2 + ox, by - 8 - (T >= 3 ? 0.6 : 0)], [x + 1 + ox, by - 5.2]], T >= 3 ? STEEL : BONE); // spurs down the spine
+      P.l(33 + ox, by - 2, 37 + ox, by + 1, 0.6, '#c08a7a'); P.l(42 + ox, by - 2.4, 45 + ox, by + 0.6, 0.6, '#c08a7a'); }
+    leg(31 + ox, ph, hide, true, false);
+    // neck and head: a flat skull, the eyes raised on top, a long tapering snout with interlocking teeth
+    const hx = 58 + ox + lunge * 0.4, hy = by - 0.6;
+    erB(g, hx - 4, hy + 0.2, 6, 4.4, 0, hide);
+    erB(g, hx, hy - 0.4, 4.6, 3.3, 0, hide);
+    // lower jaw (swings open), mouth inside, then the upper jaw over it
+    const jaw = [[hx - 2, hy + 1.2], [hx + 15, hy + 1.6 + open * 1.4], [hx + 15, hy + 2.8 + open * 5], [hx + 5, hy + 3.4 + open * 2.6], [hx - 2, hy + 3.4]];
+    if (open) P.p([[hx - 1, hy + 1], [hx + 15.5, hy + 0.6], [hx + 14.6, hy + 2 + open * 4.6], [hx, hy + 3]], '#a8484a');
+    if (open) P.p([[hx + 1, hy + 1.6], [hx + 12, hy + 1.4], [hx + 11, hy + 1.8 + open * 3.4]], '#d87878');
+    P.p(jaw, sh(hide, -0.1)); P.l(hx - 1.6, hy + 3.2, hx + 13, hy + 2.8 + open * 4.6, 0.6, bellyD);
+    for (let i = 0; i < 6; i++) P.p([[hx + 2 + i * 2.1, hy + 1.6 + open * (0.4 + i * 0.25)], [hx + 2.6 + i * 2.1, hy + 0.2 + open * (0.4 + i * 0.25)], [hx + 3.2 + i * 2.1, hy + 1.6 + open * (0.4 + i * 0.25)]], '#f2ecd8'); // lower teeth
+    P.p([[hx - 1, hy - 3.2], [hx + 7, hy - 2.6], [hx + 15.6, hy - 1.5], [hx + 16.4, hy + 0.2], [hx + 15, hy + 1.3], [hx - 1, hy + 1.4]], hide); // upper jaw
+    P.l(hx + 1, hy - 2.7, hx + 15.2, hy - 1.4, 0.6, lt); P.e(hx + 15.4, hy - 1.2, 1.3, 1.1, hide); P.px(hx + 15.9, hy - 1.6, '#140c08'); // the snout's lit top, nostril knob
+    for (let i = 0; i < 7; i++) P.p([[hx + 1 + i * 2.1, hy + 0.9], [hx + 1.6 + i * 2.1, hy + 2.6 - (i % 2) * 0.6], [hx + 2.2 + i * 2.1, hy + 0.9]], '#f6f0de'); // upper teeth, hanging over the lip
+    for (let i = 0; i < 4; i++) P.r(hx + 2 + i * 3, hy - 1.6, 1.2, 0.8, dk); // scales along the snout
+    erB(g, hx - 1, hy - 3.2, 1.9, 1.3, 0, hide); erB(g, hx - 0.8, hy - 3.4, 1.1, 0.8, 0, T >= 3 ? '#ffb030' : '#e8c030'); P.r(hx - 0.85, hy - 4.1, 0.45, 1.4, '#140c08'); P.l(hx - 2.6, hy - 4.2, hx + 0.6, hy - 4.4, 0.7, dk); // raised eye with a slit pupil, heavy lid
+    if (T >= 3) { P.r(hx + 10, hy - 2.2, 1.6, 3.8, STEEL); P.r(hx + 10, hy - 2.2, 1.6, 0.6, '#e0e6ee'); P.r(hx - 6, hy - 3, 1.4, 6, STEEL_D); } // iron jaw ring, collar band
+    leg(50 + ox, ph + Math.PI, hide, true, true);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    return frame(fin(c, 301 + T + (pose.walk || 0) + (pose.atk || 0) * 3), 40 * k, gy * k, (gy - by + 9) * k, (hx + 3) * k, hy * k, 6.5 * k);
+  }
+  A.register('beast_croc', (p, t) => croc(p, t));
+
+  // ---- GIANT APE (epic, cyclops-sized): a knuckle-walking brute with a crested skull, huge arms and a leathery chest.
+  // Wind-up: rears up with both fists high; strike: hammers them down in front. T2 Silverback (silver saddle, scars),
+  // T3 Ape King (bone crown, red war paint, iron-banded forearms).
+  function ape(pose, tier) {
+    const T = tier, s = 1 + (T - 1) * 0.1, k = K * s;
+    const [c, g] = A.canvas(Math.ceil(76 * k), Math.ceil(74 * k)), P = A.pen(g); g.scale(k, k); g.translate(0, 10);
+    const R = A.rng(331 + T * 7), ph = (pose.walk || 0) * Math.PI / 2, sw = Math.sin(ph), cw = Math.cos(ph);
+    const atk = pose.atk || 0, up = atk === 1, slam = atk === 2;
+    const gy = 61, bob = Math.abs(cw) * 0.7;
+    const fur = T >= 3 ? '#2a2624' : '#36322e', dk = sh(fur, -0.4), lt = sh(fur, 0.28), skin = '#4e423c', skinD = sh(skin, -0.32), skinL = sh(skin, 0.2), silver = '#8e8e96';
+    const rise = up ? 8 : slam ? -1.5 : 0;
+    const shx = 41 + (slam ? 3 : 0) - (up ? 2 : 0), shy = 30 - bob - rise, hpx = 23, hpy = 41 - bob * 0.5 - rise * 0.35;
+    const legF = (x, p, col, near) => { const st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.4, hp = [x, hpy + 2], ft = [x + 1.5 + st * 3.2, gy - 2 - lift], kn = ikB(hp, ft, 9.5, 9, -1);
+      limbB(P, hp, kn, 5.2, 4, col, near); limbB(P, kn, ft, 3.8, 3, col, near); erB(g, ft[0] + 2.4, ft[1] + 0.6, 4.4, 1.7, 0, skinD); erB(g, ft[0] + 2.6, ft[1] + 0.3, 3.6, 1.1, 0, skin); };
+    const armF = (p, col, near) => { const st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.8, sx = shx + (near ? 1 : -3), sy = shy + 3;
+      const hand = up ? [sx + 3 + (near ? 2 : -1), sy - 21] : slam ? [sx + 14 + (near ? 1 : -2), gy - 3] : [sx + 6 + st * 4.6, gy - 2.6 - lift];
+      const el = ikB([sx, sy], hand, 12.5, 12, up ? -1 : 1);
+      limbB(P, [sx, sy], el, 6.2, 5, col, near); limbB(P, el, hand, 5.4, 4.2, col, near);
+      if (near) { const ux = el[0] - sx, uy = el[1] - sy, L = Math.hypot(ux, uy) || 1, nx = uy / L, ny = -ux / L; // a lit edge along the top of the upper arm, fur strokes on the forearm
+        P.l(sx + ux * 0.15 - nx * 4.2, sy + uy * 0.15 - ny * 4.2, sx + ux * 0.8 - nx * 3.6, sy + uy * 0.8 - ny * 3.6, 0.8, lt); strokes(P, R, (el[0] + hand[0]) / 2, (el[1] + hand[1]) / 2, 2.4, 2.4, dk, 5, 1.6, 0.6); }
+      if (T >= 3) for (const f of [0.74]) { const bx = el[0] + (hand[0] - el[0]) * f, by2 = el[1] + (hand[1] - el[1]) * f, ux = (hand[0] - el[0]) * 0.04, uy = (hand[1] - el[1]) * 0.04; // iron bands round the forearm
+        capB(P, bx - ux, by2 - uy, bx + ux, by2 + uy, 4.7, 4.5, near ? '#5c626c' : '#3e424a'); P.l(bx - ux - 3.6, by2 - uy - 1.4, bx - ux + 1.2, by2 - uy - 3.2, 0.6, near ? STEEL : STEEL_D); }
+      erB(g, hand[0] + 1, hand[1] + 0.5, 4.6, 3.6, 0, near ? skinD : sh(skinD, -0.2)); // a big leathery fist, knuckles down
+      for (let i = 0; i < 3; i++) P.l(hand[0] - 0.6 + i * 1.8, hand[1] + (up ? -2.6 : 2.4), hand[0] + 0.4 + i * 1.8, hand[1] + (up ? -1 : 1), 0.7, near ? skin : skinD);
+      return hand; };
+    legF(hpx - 1, ph + Math.PI, dk, false); armF(ph, dk, false);
+    // body: rump, the great sloping back and the shoulder mass, a dark leathery chest
+    erB(g, hpx + 1, hpy - 2, 9.5, 9.5, 0, fur);
+    erB(g, (shx + hpx) / 2 + 1, (shy + hpy) / 2 - 1, 15.5, 11.5, Math.atan2(shy - hpy, shx - hpx) + 0.05, fur);
+    erB(g, shx - 2, shy + 1.5, 11, 10, -0.3, fur); // the shoulder hump
+    { const a = Math.atan2(shy - hpy, shx - hpx), mx = (shx + hpx) / 2, my = (shy + hpy) / 2; // light along the top of the back; a silverback's grizzled saddle
+      g.save(); g.beginPath(); g.ellipse(mx + 1, my - 1, 15.5, 11.5, a + 0.05, 0, 7); g.ellipse(hpx + 1, hpy - 2, 9.5, 9.5, 0, 0, 7); g.clip();
+      if (T >= 2) { erB(g, mx - 4, my - 7, 10.5, 5.5, a, sh(silver, -0.3)); erB(g, mx - 4.4, my - 7.8, 9.5, 4.2, a, silver); strokes(P, R, mx - 3, my - 6.5, 10, 4, sh(silver, -0.45), 22, 1.6, 0.6); strokes(P, R, mx - 3, my - 7.5, 9, 3, '#d8d8de', 8, 1.2, 0.5); }
+      else for (let i = 0; i < 9; i++) { const t = i / 8, x = hpx - 6 + (shx - hpx + 2) * t, y = hpy - 9.5 + (shy - hpy - 1) * t - Math.sin(t * Math.PI) * 4.5; P.l(x, y, x + 2.4, y - 0.4, 0.7, lt); }
+      g.restore(); }
+    strokes(P, R, (shx + hpx) / 2 + 1, (shy + hpy) / 2 + 1, 13, 8, dk, 34, 2, 0.7);
+    erB(g, shx + 7.4, shy + 9, 4.4, 6.8, 0.2, skinD); erB(g, shx + 7.8, shy + 8.6, 3.6, 6, 0.2, skin); // the leathery chest, under the chin
+    P.l(shx + 5, shy + 6.4, shx + 10, shy + 7.4, 0.7, skinD); P.l(shx + 5.4, shy + 11, shx + 9.6, shy + 11.6, 0.6, skinD); erB(g, shx + 7, shy + 5.4, 2, 1, 0.2, skinL); // pectorals
+    if (T >= 2) { P.l(hpx + 6, hpy - 9, hpx + 10, hpy - 4, 0.7, '#b07070'); P.l(shx - 6, shy + 6, shx - 2, shy + 11, 0.7, '#b07070'); }
+    legF(hpx + 2, ph, fur, true);
+    // head: low and forward between the shoulders, with a crest on top, a heavy brow, small deep-set eyes and a jutting muzzle
+    const hx = shx + 9 + (slam ? 2 : 0), hy = shy - 2 + (slam ? 3 : 0) - (up ? 1 : 0), roar = up || slam;
+    erB(g, hx - 1, hy - 1, 6.5, 6.4, 0, fur);
+    P.p([[hx - 6, hy - 3], [hx - 2.6, hy - 10.6], [hx + 1, hy - 5.6]], fur); P.l(hx - 5.2, hy - 4, hx - 2.4, hy - 9.6, 0.7, lt); // the sagittal crest
+    erB(g, hx + 2.6, hy + 1.2, 5.2, 4.6, 0, skinD); erB(g, hx + 2.8, hy + 0.8, 4.5, 4, 0, skin); // face
+    P.l(hx - 0.6, hy - 2.6, hx + 6.6, hy - 2.2, 1.6, skinD); P.l(hx - 0.2, hy - 3.2, hx + 6, hy - 2.9, 0.6, skinL); // brow ridge
+    P.e(hx + 2.6, hy - 1.1, 0.9, 0.7, '#140c0a'); P.px(hx + 2.8, hy - 1.3, T >= 3 ? '#ff6a2a' : '#d8a040'); // small deep eye
+    erB(g, hx + 6, hy + 2.6, 3.2, 3, 0, skin); P.e(hx + 7.4, hy + 1.6, 0.9, 0.6, '#1a100c'); P.e(hx + 7.2, hy + 1.5, 0.4, 0.3, skinL); // muzzle, nostril
+    if (roar) { P.p([[hx + 3, hy + 3.4], [hx + 9, hy + 3.4], [hx + 8, hy + 7.6], [hx + 3.6, hy + 6.6]], '#5a1414'); P.p([[hx + 3.8, hy + 3.4], [hx + 4.6, hy + 5.8], [hx + 5.2, hy + 3.4]], BONE); P.p([[hx + 7, hy + 3.4], [hx + 7.6, hy + 5.6], [hx + 8.2, hy + 3.4]], BONE); P.p([[hx + 5, hy + 7], [hx + 5.6, hy + 5.4], [hx + 6.2, hy + 7]], BONE); }
+    else P.l(hx + 3.6, hy + 4.4, hx + 8, hy + 4.2, 0.6, '#1a100c');
+    P.e(hx - 3.8, hy + 0.4, 1.3, 1.7, skinD); // ear
+    if (T >= 3) { for (const [x1, y1, x2, y2] of [[hx + 1, hy + 0.4, hx + 4, hy + 1.2], [hx + 1, hy + 2.2, hx + 4.4, hy + 2.8]]) P.l(x1, y1, x2, y2, 0.7, '#c02a2a'); // war paint
+      for (let i = 0; i < 5; i++) P.p([[hx - 4 + i * 1.8, hy - 6.4 + Math.abs(i - 2) * 0.5], [hx - 3.4 + i * 1.8, hy - 9.4 + Math.abs(i - 2) * 0.6], [hx - 2.8 + i * 1.8, hy - 6.4 + Math.abs(i - 2) * 0.5]], BONE); P.l(hx - 4.4, hy - 6, hx + 4.6, hy - 5.6, 1, '#8a6a3a'); } // bone crown
+    const hand = armF(ph + Math.PI, fur, true);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    return frame(fin(c, 331 + T + (pose.walk || 0) + (pose.atk || 0) * 3, 0.14), 32 * k, (gy + 10) * k, (gy - hy + 12) * k, (hx + 3) * k, (hy + 10) * k, 8 * k);
+  }
+  A.register('beast_ape', (p, t) => ape(p, t));
+
+  // ---- GIANT SCORPION (rare): a plated body on eight jointed legs, two big pincers, and a segmented tail arched over the back
+  // ending in a bulb and a hooked sting. Basic attack snaps the pincers; the 'tail' variant drives the sting forward over its
+  // head. T1 desert sand · T2 Deathstalker (black, a blood-red sting) · T3 Emperor (blue-black gloss, gold-edged plates, a
+  // venom-green sting)
+  function scorpion(pose, tier) {
+    const T = tier, s = 1 + (T - 1) * 0.1, k = K * s;
+    const [c, g] = A.canvas(Math.ceil(66 * k), Math.ceil(42 * k)), P = A.pen(g); g.scale(k, k);
+    const R = A.rng(361 + T * 7), ph = (pose.walk || 0) * Math.PI / 2, sw = Math.sin(ph), cw = Math.cos(ph);
+    const atk = pose.atk || 0, sting = pose.atkVar === 'tail' && atk, pinch = atk && !sting;
+    const gy = 39, by = 31 - Math.abs(cw) * 0.3, ox = pinch === true && atk === 2 ? 2 : 0;
+    const PALS = [{ sh: '#b8924c', dk: '#7a5a2a', lt: '#e0c080', st: '#3a2614' }, { sh: '#36302e', dk: '#1e1a1a', lt: '#5e5450', st: '#b0201c' }, { sh: '#262a3e', dk: '#12141e', lt: '#4e587a', st: '#7dff4a' }];
+    const pal = PALS[T - 1], shell = pal.sh, dk = pal.dk, lt = pal.lt, edge = T >= 3 ? '#d8b048' : lt;
+    // legs: four a side, each rising to a knee above the body, then down to a fine foot. Far set darker, drawn first.
+    const legs = (col, near) => { for (let i = 0; i < 4; i++) { const x = 21 + i * 5 + ox, p = ph + i * Math.PI / 2 + (near ? Math.PI : 0), st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.4;
+      const sp = (i - 1.5) * 5.2, ft = [x + sp * 1.15 + st * 1.8, gy - 0.6 - lift], kn = [x + sp * 0.62 + st * 0.8, by - (near ? 1.4 : 3.2)];
+      limbB(P, [x, by + (near ? 2.4 : 0.6)], kn, 1.15, 0.95, col, near); limbB(P, kn, ft, 0.95, 0.5, col, near); P.px(kn[0] - 0.3, kn[1] - 0.9, near ? lt : col); } };
+    // tail: five segments arching up and over, then the bulb and the sting
+    const tl = sting ? (atk === 1 ? [[16, by - 2], [5, by - 14], [9, by - 27], [21, by - 31], [27, by - 29], [31, by - 25]] : [[16, by - 2], [11, by - 16], [20, by - 26], [33, by - 26], [44, by - 21], [53, by - 15]])
+      : [[16, by - 2], [8, by - 12], [11, by - 24], [21, by - 28], [29, by - 25], [32, by - 19]];
+    legs(dk, false);
+    for (let i = 0; i < tl.length - 1; i++) { const [x, y] = tl[i], [x2, y2] = tl[i + 1], r = 3.1 - i * 0.28;
+      limbB(P, [x + ox * 0.5, y], [x2 + ox * 0.5, y2], r, r - 0.25, shell, true); erB(g, x2 + ox * 0.5, y2, r - 0.1, r - 0.1, 0, dk); erB(g, x2 + ox * 0.5 - 0.4, y2 - 0.4, r - 0.8, r - 0.8, 0, shell);
+      P.px(x2 + ox * 0.5 - r * 0.5, y2 - r * 0.6, edge); }
+    { const [bx2, by2] = tl[tl.length - 1], [px2, py2] = tl[tl.length - 2], a = Math.atan2(by2 - py2, bx2 - px2) + 0.5, X = bx2 + ox * 0.5;
+      erB(g, X + Math.cos(a) * 2.6, by2 + Math.sin(a) * 2.6, 3.4, 2.6, a, dk); erB(g, X + Math.cos(a) * 2.4, by2 + Math.sin(a) * 2.4 - 0.4, 2.8, 2, a, shell); // the venom bulb
+      const tx = X + Math.cos(a) * 5.4, ty = by2 + Math.sin(a) * 5.4, a2 = a + 1.1; // the hooked sting
+      P.p([[tx - Math.sin(a) * 1.2, ty + Math.cos(a) * 1.2], [tx + Math.cos(a2) * 4.6, ty + Math.sin(a2) * 4.6], [tx + Math.sin(a) * 1, ty - Math.cos(a) * 1]], pal.st);
+      if (T >= 3) P.px(tx + Math.cos(a2) * 4.6, ty + Math.sin(a2) * 4.6 + 0.8, '#c8ff8a'); }
+    // body: the plated back (seven segments, lit edges) and the head shield in front
+    erB(g, 28 + ox, by - 1, 13.4, 5.8, 0, dk); erB(g, 27.8 + ox, by - 1.5, 12.8, 5.1, 0, shell); erB(g, 27 + ox, by - 4, 10, 1.6, 0, lt); // plated body
+    for (let i = 0; i < 7; i++) { const x = 17.4 + i * 3.2 + ox, top = by - 6 + Math.abs(i - 3) * 0.25; P.l(x, top + 0.3, x + 0.5, by + 3, 0.6, dk); P.l(x + 0.5, top, x + 2.8, top - 0.1, 0.65, edge); }
+    erB(g, 41.6 + ox, by - 1.4, 6.2, 4.6, 0, dk); erB(g, 41.4 + ox, by - 1.9, 5.6, 3.9, 0, shell); P.l(37.4 + ox, by - 5.4, 45.4 + ox, by - 4.4, 0.7, edge); // the head shield
+    for (let i = 0; i < 3; i++) P.px(43.2 + i * 1 + ox, by - 4 + (i % 2) * 0.5, '#0c0808'); // eye beads
+    erB(g, 30 + ox, by + 3.4, 11.4, 1.6, 0, sh(shell, -0.2));
+    // pincers: a jointed arm forward from the head, a big swollen claw, two fingers that gape on the wind-up and snap shut
+    const claw = (dy, col, near) => { const reach = pinch ? (atk === 1 ? -1 : 5) : sw * 0.8, gape = pinch && atk === 1 ? 1 : 0.15;
+      const sh0 = [45 + ox, by - 0.5 + dy], el = [49 + ox + reach * 0.4, by - 6 + dy], wr = [53 + ox + reach, by - 3.4 + dy];
+      limbB(P, sh0, el, 1.8, 1.6, col, near); limbB(P, el, wr, 1.7, 1.9, col, near);
+      erB(g, wr[0] + 3, wr[1], 4.6, 3.2, -0.15, sh(col, -0.3)); erB(g, wr[0] + 2.8, wr[1] - 0.5, 3.9, 2.6, -0.15, col); // the swollen hand of the claw
+      if (near) erB(g, wr[0] + 2.2, wr[1] - 1.6, 2.4, 0.9, -0.15, edge);
+      P.p([[wr[0] + 6, wr[1] - 2.4], [wr[0] + 11.6, wr[1] - 2.2 - gape * 3], [wr[0] + 11.4, wr[1] - 1.2 - gape * 3], [wr[0] + 6.8, wr[1] - 0.6]], col); // fixed finger
+      P.p([[wr[0] + 5.6, wr[1] + 0.8], [wr[0] + 10.8, wr[1] + 1 + gape * 3], [wr[0] + 10.6, wr[1] + 1.9 + gape * 3], [wr[0] + 6, wr[1] + 2.2]], sh(col, -0.22)); // movable finger
+      for (let i = 0; i < 3; i++) P.px(wr[0] + 7.4 + i * 1.3, wr[1] - 0.9 - gape * (0.6 + i * 0.5), near ? '#e8dcc0' : sh('#e8dcc0', -0.3)); }; // serrated inner edge
+    claw(-1.2, dk, false);
+    legs(shell, true);
+    claw(1, shell, true);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    return frame(fin(c, 361 + T + (pose.walk || 0) + (pose.atk || 0) * 3 + (sting ? 7 : 0)), 30 * k, gy * k, (gy - 6) * k, 46 * k, (by - 2) * k, 7 * k);
+  }
+  A.register('beast_scorpion', (p, t) => scorpion(p, t), { atkVars: ['tail'] });
+
 
   // ---- the wurm's burrow and tunnels (drawn by the battle: fx.js) ----
   // hole(ctx, x, y, part, col): the burrow at a ground point. 'back' = the far rim and the dark opening (under the wurm),
@@ -782,15 +991,29 @@
     }
     const get = (part, col) => { const k = part + col.join(','); let h = cache.get(k); if (!h) cache.set(k, (h = build(part, col))); return h; };
     function hole(ctx, x, y, part, col, alpha = 1) { const h = get(part, col); if (alpha < 1) ctx.globalAlpha = alpha; ctx.drawImage(h.cv, Math.round(x) - h.ox, Math.round(y) - h.oy); if (alpha < 1) ctx.globalAlpha = 1; }
-    // the tunnel ridge: painted once into its own layer as the wurm moves, so drawing it each frame is one image
-    function trail(W, H, col) {
-      const P2 = pal(col), [cv, g] = A.canvas(W, H); let last = null, n = 0, endT = null;
+    // the tunnel ridge: painted once into its own layer as the wurm moves, so drawing it each frame is one image. It is a
+    // ridge of the ground the wurm pushes up: coloured from the ground right there (turf on grass, snow on snow, ash on ash),
+    // as wide as the wurm's body, shaded so it stands up from the field
+    const BODY_R = 6.2 * K * 1.05; // the wurm's body radius on the field
+    function trail(W, H, col, T) {
+      const [cv, g] = A.canvas(W, H); let last = null, n = 0, endT = null;
+      const px = T && T.groundRGB ? T.groundRGB : null; // the ground's own pixels (grass, snow, ash, cave floor...)
+      const colAt = (x, y) => { if (!px) return col; let r = 0, gg = 0, b = 0, m = 0; // the ground's tone round (x, y)
+        for (let yy = Math.round(y) - 3; yy <= Math.round(y) + 3; yy += 2) for (let xx = Math.round(x) - 4; xx <= Math.round(x) + 4; xx += 2) { if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const q = px(xx, yy); r += q[0]; gg += q[1]; b += q[2]; m++; }
+        return m ? [r / m, gg / m, b / m] : col; };
+      const tone = (c, f, warm = 0) => `rgb(${Math.max(0, Math.min(255, c[0] * f + warm)) | 0},${Math.max(0, Math.min(255, c[1] * f + warm * 0.6)) | 0},${Math.max(0, Math.min(255, c[2] * f)) | 0})`;
+      const R = BODY_R, RYr = R * 0.46;
       const o = {
+        colAt,
         add(x, y) { if (last && Math.hypot(x - last[0], y - last[1]) < 2.2) return; const steps = last ? Math.max(1, Math.round(Math.hypot(x - last[0], y - last[1]) / 2.2)) : 1;
           for (let s = 1; s <= steps; s++) { const px = last ? last[0] + (x - last[0]) * s / steps : x, py = last ? last[1] + (y - last[1]) * s / steps : y; n++;
-            rows(g, px, py + 1.4, 5.4, 2.6, P2.dark); rows(g, px, py, 4.6, 2.2, P2.mid); rows(g, px, py - 0.9, 2.6, 1, P2.light);
-            if (n % 4 === 0) { g.fillStyle = P2.deep; g.fillRect(Math.round(px) + (n % 8 ? -1 : 1), Math.round(py) - 1, 1, 2); } // cracks along the crest
-            if (n % 3 === 0) { const sd = n % 2 ? 1 : -1; g.fillStyle = n % 5 ? P2.clod : P2.light; g.fillRect(Math.round(px + (n % 7 - 3)), Math.round(py + sd * 3.6), 2, 1); } } // thrown clods
+            const c = colAt(px, py + R * 0.9); // sample just outside the ridge's own footprint
+            rows(g, px, py + 1.6, R + 0.6, RYr + 0.6, tone(c, 0.58)); // its shadowed flanks
+            rows(g, px, py + 0.4, R - 0.4, RYr - 0.2, tone(c, 0.92)); // the ridge
+            rows(g, px, py - 0.8, R * 0.72, RYr * 0.55, tone(c, 1.06, 6));
+            rows(g, px, py - 1.6, R * 0.42, RYr * 0.22, tone(c, 1.22, 12)); // its lit crest
+            if (n % 4 === 0) { g.fillStyle = tone(c, 0.42); g.fillRect(Math.round(px) + (n % 8 ? -2 : 2), Math.round(py) - 1, 1, 2); } // cracks along the crest
+            if (n % 3 === 0) { const sd = n % 2 ? 1 : -1; g.fillStyle = n % 5 ? tone(c, 0.7) : tone(c, 1.15, 8); g.fillRect(Math.round(px + (n % 7 - 3)), Math.round(py + sd * (RYr + 1.8)), 2, 1); } } // turned clods
           last = [x, y]; },
         end(t) { endT = t; },
         draw(ctx, bt) { if (endT != null && bt - endT > 7) return false; const a = endT == null ? 1 : Math.max(0, 1 - Math.max(0, bt - endT - 4) / 3); // stays a while, then settles away
@@ -798,7 +1021,82 @@
       };
       return o;
     }
-    return { hole, trail, RX, RY };
+
+    // ---- the dive: it arcs over and goes down HEADFIRST into a new hole a little way ahead; the body follows the same
+    // arch like a train on a track (a serpent pouring itself across), and last the tail whips out of the old hole and in.
+    // Drawn in the field's own pixels, back to front: both holes' far halves, the arch, then both near lips
+    const PAL = { body: '#6a3a8a', dk: '#3a1e50', lt: '#a070c8', belly: '#c8a0c8', bellyD: '#a67aa8', plate: '#b48ae0', plateL: '#e8d4ff' };
+    const disc = (ctx, x, y, r, fill) => { ctx.fillStyle = fill; const ry = Math.max(0.5, r); for (let dy = -Math.ceil(ry); dy <= Math.ceil(ry); dy++) { const q = 1 - (dy / ry) ** 2; if (q <= 0) continue; const w = r * Math.sqrt(q); ctx.fillRect(Math.round(x - w), Math.round(y + dy), Math.max(1, Math.round(w * 2)), 1); } };
+    function archPath(dv) { // arc-length samples of the arch in (fraction across, height)
+      if (dv._path) return dv._path;
+      const H = dv.H, bez = (t) => { const u = 1 - t, b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t; return [b1 * -0.08 + b2 * 1.08 + b3, (b1 + b2) * 1.3 * H]; };
+      const D = Math.hypot(dv.x1 - dv.x0, dv.y1 - dv.y0) || 1, pts = []; let acc = 0, prev = null;
+      for (let i = 0; i <= 120; i++) { const [f, z] = bez(i / 120), sx = f * D, p = { f, z, s: 0 }; if (prev) acc += Math.hypot(sx - prev.f * D, z - prev.z); p.s = acc; pts.push(p); prev = p; }
+      return (dv._path = { pts, S: acc, D });
+    }
+    function archAt(dv, s) { // the screen point at arc length s along the arch (null when it's underground)
+      const P = archPath(dv); if (s < 0 || s > P.S) return null;
+      let lo = 0, hi = P.pts.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P.pts[m].s < s) lo = m; else hi = m; }
+      const a = P.pts[lo], b = P.pts[hi], k = (s - a.s) / ((b.s - a.s) || 1), f = a.f + (b.f - a.f) * k, z = a.z + (b.z - a.z) * k;
+      return { x: dv.x0 + (dv.x1 - dv.x0) * f, y: dv.y0 + (dv.y1 - dv.y0) * f - z, z };
+    }
+    // where the head is along the arch at battle time bt (it starts upright, already part-way over), and the body's length
+    const diveHead = (dv, bt) => { const P = archPath(dv), e = Math.max(0, Math.min(1, (bt - dv.t0) / dv.dur)), h0 = P.S * 0.5; // (it starts with its head at the top of the arch)
+      return h0 + (P.S + dv.Lb - h0) * Math.pow(e, 1.45); }; // slow as the head arcs over, fastest as the tail whips in
+    function arch(ctx, dv, bt) {
+      const P = archPath(dv), h = diveHead(dv, bt), Lb = dv.Lb, col = dv.col, R = BODY_R, step = 2;
+      hole(ctx, dv.x0, dv.y0, 'back', col); if (h > P.S * 0.55) hole(ctx, dv.x1, dv.y1, 'back', col);
+      const cxm = (dv.x0 + dv.x1) / 2, cym = (dv.y0 + dv.y1) / 2 - dv.H * 0.45, sm = [];
+      for (let b = Math.max(0, Lb - h); b <= Lb; b += step) { // b: along the body from the tail (0) to the head (Lb)
+        const s = h - (Lb - b), q = archAt(dv, s); if (!q) continue;
+        const q2 = archAt(dv, Math.min(P.S, s + 1)) || archAt(dv, s - 1) || q, tx0 = q2.x - q.x, ty0 = q2.y - q.y, tl = Math.hypot(tx0, ty0) || 1, tx = tx0 / tl * (q2 === q ? 1 : 1), ty = ty0 / tl;
+        let nx = -ty, ny = tx; if ((cxm - q.x) * nx + (cym - q.y) * ny < 0) { nx = -nx; ny = -ny; } // +n: the inside of the arch (the belly)
+        const wob = Math.sin(b * 0.085 - bt * 15) * 1.6, fr = b / Lb; // a serpent's ripple travelling down it
+        const r = R * (0.3 + 0.7 * Math.min(1, fr / 0.22)) * (fr > 0.93 ? 1 + (fr - 0.93) * 3.5 : 1);
+        sm.push({ x: q.x + nx * wob, y: q.y + ny * wob, r, nx, ny, tx, ty, fr, b, z: q.z }); }
+      for (const p of sm) disc(ctx, p.x, p.y + 0.8, p.r + 1, PAL.dk);
+      for (const p of sm) { disc(ctx, p.x, p.y, p.r, PAL.body); if (p.fr < 0.92) disc(ctx, p.x + p.nx * p.r * 0.5, p.y + p.ny * p.r * 0.5, p.r * 0.48, PAL.belly); disc(ctx, p.x - p.nx * p.r * 0.42, p.y - p.ny * p.r * 0.42 - 0.5, p.r * 0.3, PAL.lt); }
+      ctx.lineWidth = 1;
+      for (const p of sm) { const i = Math.round(p.b / step); if (p.fr > 0.9 || p.fr < 0.06) continue;
+        if (i % 3 === 0) { ctx.strokeStyle = PAL.dk; ctx.beginPath(); ctx.moveTo(p.x - p.nx * p.r * 0.95, p.y - p.ny * p.r * 0.95); ctx.lineTo(p.x + p.nx * p.r * 0.9, p.y + p.ny * p.r * 0.9); ctx.stroke(); } // rings
+        if (i % 7 === 0) { const bx0 = p.x - p.nx * p.r * 0.85, by0 = p.y - p.ny * p.r * 0.85, hh = 3.6 * K; ctx.fillStyle = PAL.plate; ctx.beginPath(); ctx.moveTo(bx0 - p.tx * 2.4, by0 - p.ty * 2.4); ctx.lineTo(bx0 - p.nx * hh, by0 - p.ny * hh); ctx.lineTo(bx0 + p.tx * 2.4, by0 + p.ty * 2.4); ctx.fill(); // crystal plates on the outside
+          ctx.fillStyle = '#c8f05a'; ctx.fillRect(Math.round(p.x - p.nx * p.r * 0.4), Math.round(p.y - p.ny * p.r * 0.4), 1, 1); } }
+      const hd = sm.length && sm[sm.length - 1].fr > 0.98 && sm[sm.length - 1].z > R * 2.2 ? sm[sm.length - 1] : null; // (going down the hole: the beak is already in the ground)
+      if (hd) { // its head leads the dive, jaws shut into a beak, eyes along the crown
+        const r = hd.r, mx = hd.x + hd.tx * r * 0.6, my = hd.y + hd.ty * r * 0.6, L = r * 1.6;
+        ctx.fillStyle = PAL.dk; ctx.beginPath(); ctx.moveTo(mx + hd.nx * (r + 1), my + hd.ny * (r + 1)); ctx.lineTo(mx + hd.tx * (L + 1.5), my + hd.ty * (L + 1.5)); ctx.lineTo(mx - hd.nx * (r + 1), my - hd.ny * (r + 1)); ctx.fill();
+        ctx.fillStyle = PAL.body; ctx.beginPath(); ctx.moveTo(mx + hd.nx * r, my + hd.ny * r); ctx.lineTo(mx + hd.tx * L, my + hd.ty * L); ctx.lineTo(mx - hd.nx * r, my - hd.ny * r); ctx.fill();
+        ctx.strokeStyle = BONE; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + hd.tx * L * 0.85, my + hd.ty * L * 0.85); ctx.stroke(); // the teeth meeting along the seam
+        for (let i = 0; i < 3; i++) { const ex = hd.x - hd.tx * r * 0.2 - hd.nx * r * (0.3 + i * 0.22), ey = hd.y - hd.ty * r * 0.2 - hd.ny * r * (0.3 + i * 0.22); ctx.fillStyle = '#d8ff6a'; ctx.fillRect(Math.round(ex), Math.round(ey), 1, 1); } }
+      else if (!sm.length || sm[sm.length - 1].fr <= 0.98) { /* the head is already down the new hole */ }
+      hole(ctx, dv.x0, dv.y0, 'front', col); if (h > P.S * 0.55) hole(ctx, dv.x1, dv.y1, 'front', col);
+      return h;
+    }
+
+    // ---- the catch: a small victim it can kill outright is clamped in the jaws, lifted, tipped back into the maw and
+    // swallowed (a bulge travels down the throat). gulp = { t, pf: the victim's frame, dx, dy: where it stood (local), pface }
+    const GULP = { snap: 0.16, lift: 0.62, swallow: 0.86, end: 1.36 }, gcache = {};
+    const gulpFrames = (tier) => gcache[tier] || (gcache[tier] = [wurm({ gulp: 1, walk: 0, tier }, tier), wurm({ gulp: 2, walk: 0, tier }, tier)]);
+    function gulpFrame(u) { const g = u.gulp, S = u.spr; if (!g) return null; const gf = gulpFrames(S.tier || 1);
+      return g.t < GULP.snap ? S.atk[1] : g.t < GULP.lift ? gf[0] : g.t < GULP.swallow ? gf[1] : S.walk[0]; }
+    function drawGulp(c, u, f, part) { // inside the wurm's own transform: x forward from its burrow, y up negative
+      const g = u.gulp; if (!g) return; const t = g.t, pf = g.pf;
+      const preyLayer = t >= GULP.snap && t < GULP.lift ? 'front' : 'back'; // dangling from the jaws it hangs in front of the neck
+      if (part === preyLayer && pf && t < GULP.swallow) { // the victim: bitten where it stood, then hanging from the jaws, then sliding in
+        let x, y, rotA = 0, sc = 1, clip = null; const mw = f.maw || { x: 40, y: -40, mx: 30, my: -40, a: 0 };
+        if (t < GULP.snap) { x = g.dx; y = g.dy; }
+        else if (t < GULP.lift) { const k = Math.min(1, (t - GULP.snap) / 0.14), sw = Math.sin(t * 22) * 0.12; // whipped up off its feet, dangling from the clamped jaws
+          const hx = mw.x, hy = mw.y + pf.ay * 0.92; x = g.dx + (hx - g.dx) * k; y = g.dy + (hy - g.dy) * k; rotA = sw * k; }
+        else { const k = Math.min(1, (t - GULP.lift) / (GULP.swallow - GULP.lift)); // flipped head-down into the open maw, sliding in out of sight
+          x = mw.mx; y = mw.my - pf.ay + pf.ay * 0.95 * k * k; sc = -1; clip = mw.my + 1; }
+        c.save(); if (clip != null) { c.beginPath(); c.rect(-400, -600, 800, 600 + clip); c.clip(); }
+        c.translate(x, y); if (rotA) c.rotate(rotA); c.scale(g.pface < 0 ? -1 : 1, sc); c.drawImage(pf.c, -Math.round(pf.ax), -Math.round(pf.ay)); c.restore(); }
+      if (part === 'front' && t >= GULP.swallow && f.spine && f.spine.length > 2) { // the gulp: a bulge sliding down the throat into the ground
+        const k = Math.min(1, (t - GULP.swallow) / (GULP.end - GULP.swallow)), sp = f.spine, pos = (1 - k) * (sp.length - 1), i = Math.floor(pos), fr = pos - i, a = sp[Math.min(sp.length - 1, i)], b = sp[Math.min(sp.length - 1, i + 1)];
+        const x = a[0] + (b[0] - a[0]) * fr, y = a[1] + (b[1] - a[1]) * fr, r = (a[2] + (b[2] - a[2]) * fr) * 1.3;
+        if (y < -r * 0.3) { disc(c, x, y + 0.6, r + 1, PAL.dk); disc(c, x, y, r, PAL.body); disc(c, x - r * 0.3, y - r * 0.35, r * 0.45, PAL.lt); disc(c, x + r * 0.25, y + r * 0.3, r * 0.3, PAL.belly); } }
+    }
+    return { hole, trail, RX, RY, arch, diveHead, archPath, gulpFrames, gulpFrame, drawGulp, GULP, BODY_R };
   })();
 
   // ================================================================ UNITS
@@ -834,7 +1132,7 @@
     werewolf_beast: { foot: [3, 'claw'], name: 'Werewolf', race: 'Beasts', cls: 'shapeshifter', rarity: 'rare', count: 1, hp: 72, atk: 13, armor: 10, range: 13, speed: 46, aspd: 0.8, cost: 3,
       sprite: 'beast_werewolf_b', weapon: 'fists', rad: 8, hidden: true, lifesteal: 0.1,
       ability: { id: 'feral_rend', mana: 40, name: 'Feral Rend', desc: 'Leaps on its prey and tears it apart.', up: ['T2: 3× damage and the victim bleeds.', 'T3: 3.5× damage, then howls, buffing allies and terrifying enemies.'] } },
-    vampire: { foot: [2, 'boot'], name: 'Vampire', race: 'Beasts', cls: 'assassin', rarity: 'epic', count: 1, hp: 90, atk: 14, armor: 15, range: 12, speed: 40, aspd: 0.9, cost: 4,
+    vampire: { foot: [2, 'boot'], name: 'Vampire', race: 'Undead', cls: 'assassin', rarity: 'epic', count: 1, hp: 90, atk: 14, armor: 15, range: 12, speed: 40, aspd: 0.9, cost: 4,
       sprite: 'beast_vampire', weapon: 'sword', rad: 5, lifesteal: 0.25, tierNames: ['Vampire Noble', 'Vampire Count', 'Vampire Lord'], biomes: ['styx', 'caves'],
       ability: { id: 'mist_bite', mana: 55, name: 'Mist Form', desc: 'Dissolves into mist, reforms behind the weakest enemy and drinks deep (2.5× damage, healed in full).', up: ['T2: A swarm of bats bites the nearest enemies too, feeding the vampire.', 'T3: 3.5× bite; blood magic heals nearby allies for half the damage.'] } },
     yeti: { foot: [7, 'bare'], name: 'Yeti', race: 'Beasts', cls: 'tank', rarity: 'epic', count: 1, hp: 240, atk: 20, armor: 20, range: 18, speed: 22, aspd: 1.5, cost: 5,
@@ -848,6 +1146,16 @@
     purple_wurm: { name: 'Purple Wurm', race: 'Beasts', cls: 'tank', rarity: 'mythic', count: 1, hp: 1250, atk: 75, armor: 45, range: 43, speed: 22, aspd: 1.6, cost: 9,
       sprite: 'beast_wurm', weapon: 'bite', rad: 17, big: true, burrow: true, holeFight: true, body: 'biped', swallow: true, passive: 'wurm_gulp', resist: { poison: 1, acid: 0.5 }, onHit: { status: 'poison', dur: 3, power: 6, chance: 0.35 },
       ability: { id: 'devour', mana: 60, name: 'Devour', desc: 'Fights rising out of its burrow and tunnels underground to its prey (nothing can hit it down there), erupting beneath it and swallowing small units whole.', up: ['T2: —', 'T3: —'] } },
+    // ---- beasts2: crocodile, ape, scorpion ----
+    giant_crocodile: { foot: [4, 'claw'], name: 'Giant Crocodile', tierNames: ['Giant Crocodile', 'Elder Crocodile', 'Ancient Ironjaw'], race: 'Beasts', cls: 'brawler', rarity: 'rare', count: 1, hp: 130, atk: 12, armor: 30, range: 13, speed: 24, aspd: 1.3, cost: 3,
+      sprite: 'beast_croc', weapon: 'bite', rad: 11, body: 'quad', tameable: true, biomes: ['forest', 'grotto', 'styx'],
+      ability: { id: 'death_roll', mana: 55, name: 'Death Roll', desc: 'Lunges at its target, clamps its jaws on it and rolls, wrenching it about helplessly for heavy damage.', up: ['T2: A longer, harder roll that leaves the victim bleeding.', 'T3: The iron jaw crushes the victim\'s armor (−20 for 5s) and the crocodile heals for half the damage.'] } },
+    giant_ape: { foot: [7, 'bare'], name: 'Giant Ape', tierNames: ['Giant Ape', 'Silverback', 'Ape King'], race: 'Beasts', cls: 'brawler', rarity: 'epic', count: 1, hp: 278, atk: 24, armor: 19, range: 20, speed: 30, aspd: 1.5, cost: 5,
+      sprite: 'beast_ape', weapon: 'fists', rad: 15, big: true, heavy: true, body: 'quad', tameable: true, biomes: ['forest', 'caves'],
+      ability: { id: 'ape_pound', mana: 60, name: 'Chest-Beat Pound', desc: 'Beats its chest with a roar (+30% damage for 5s), then leaps onto its target and pounds the ground, battering and flinging everything nearby.', up: ['T2: The roar terrifies nearby enemies (stunned 0.8s).', 'T3: A wider shockwave that throws enemies into the air.'] } },
+    giant_scorpion: { foot: [1, 'claw'], name: 'Giant Scorpion', tierNames: ['Giant Scorpion', 'Deathstalker', 'Emperor Scorpion'], race: 'Beasts', cls: 'assassin', rarity: 'rare', count: 1, hp: 85, atk: 10, armor: 25, range: 14, speed: 32, aspd: 1.15, cost: 3,
+      sprite: 'beast_scorpion', weapon: 'bite', rad: 10, body: 'spider', tameable: true, biomes: ['volcano', 'caves'], onHit: { status: 'poison', dur: 3, power: 1.2, chance: 0.25 },
+      ability: { id: 'venom_sting', mana: 50, name: 'Venom Sting', desc: 'Drives its sting into the target: 2× damage, a heavy dose of poison and a brief stun.', up: ['T2: The venom bursts out, poisoning enemies around the victim.', 'T3: Seizes the victim in its pincers first, then stings it three times.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
   // redrawn dire wolves keep their id; they can be tamed
@@ -886,7 +1194,7 @@
   AB.howl = (api, u, t, tier) => {
     const r = 80 + tier * 10; api.FX.ring(u.x, u.y, r, '#cfc8ff'); api.S.play('roar');
     for (const v of api.allies(u)) if (api.dist(u, v) < r) { api.buff(v, 'aspd', 1.4, 3 + tier); if (tier >= 2) { api.buff(v, 'spd', 1.25, 4); api.buff(v, 'atk', 1.2, 4); } }
-    if (tier >= 3) for (const e of near(api, u, u.x, u.y, 60)) { stun(e, 0.7); api.text(e.x, e.y - e.spr.h - 8, 'feared', '#d8c8ff', 0.8); }
+    if (tier >= 3) for (const e of near(api, u, u.x, u.y, 60)) { if (api.fear ? api.fear(u, e, 0.7) : (stun(e, 0.7), true)) api.text(e.x, e.y - e.spr.h - 8, 'feared', '#d8c8ff', 0.8); } // (a fear: shrugged off by much rarer foes)
   };
   AB.scurry = (api, u, t, tier) => {
     const es = api.enemies(u).filter((e) => !api.flying(e) && api.dist(u, e) < 140).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp);
@@ -1021,5 +1329,85 @@
       uu.x = tx; uu.y = ty; clampXY(uu); uu.invis = 0; uu.swing = 0.5; erupt();
     });
     u._erupted = false;
+  };
+
+  // ---------------- beasts2 abilities ----------------
+  // DEATH ROLL (giant crocodile): lunge to the target if it is a step away, clamp, then roll: both bodies spin, the victim is
+  // dragged into the jaws (unless it is far bigger) and helpless while the jaws wrench at it
+  AB.death_roll = (api, u, t, tier) => {
+    const pick = () => { const es = api.enemies(u).filter((e) => !api.flying(e) && e.alive); const v0 = t && t.alive && !api.flying(t) ? t : null;
+      return v0 && api.dist(u, v0) < 90 ? v0 : es.filter((e) => api.dist(u, e) < 90).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0]; };
+    const v = pick(); if (!v) return;
+    const big = v.rad > u.rad * 1.3, dur = tier >= 2 ? 1.4 : 1.1, ticks = tier >= 2 ? 5 : 4, mul = (tier >= 3 ? 3.4 : tier >= 2 ? 3 : 2.4) / ticks;
+    const roll = (uu) => {
+      api.S.play('roar'); api.text(v.x, v.y - v.spr.h - 8, 'DEATH ROLL', '#e8d8a0', 0.9);
+      stun(v, dur + 0.15); uu.spinFor = dur; uu.spinRate = 19; uu.spinTrail = 0; if (!big) { v.spinFor = dur; v.spinRate = 19; }
+      let n = 0, dealt = 0;
+      api.channel(uu, dur, (a2, c, dt, el) => {
+        if (!v.alive) { if (c.channel) c.channel.t = 0; return; }
+        c.face = Math.sign(v.x - c.x) || c.face;
+        if (!big) { const jx = c.x + c.face * (c.rad + v.rad * 0.5), jy = c.y; v.x += (jx - v.x) * Math.min(1, dt * 10); v.y += (jy - v.y) * Math.min(1, dt * 10); clampXY(v); }
+        if (api.R() < 0.6) api.FX.dust(c.x + c.face * c.rad * 0.6, c.y, 2);
+        if (el >= (n + 0.5) * dur / ticks && n < ticks) { n++; c.swing = 0.14;
+          dealt += api.damage(c, v, c.atk * c.ap * mul, { pierce: tier >= 3 }) || 0;
+          if (n === ticks) { if (tier >= 2 && v.alive) status(api, v, 'poison', 4, c.atk * 0.3, c); // the wounds bleed
+            if (tier >= 3) { if (v.alive) api.buff(v, 'armor', -20, 5); api.heal(c, dealt * 0.5); } } }
+      });
+    };
+    const reach = () => api.dist(u, v) <= u.range + u.rad + v.rad + 4;
+    if (reach()) { roll(u); return; }
+    // a quick lunge across the gap, jaws first
+    u.face = Math.sign(v.x - u.x) || u.face; api.S.play('swish');
+    api.channel(u, 0.45, (a2, c, dt, el) => {
+      if (c._rolled || !v.alive) return;
+      const dx = v.x - c.x, dy = v.y - c.y, d = Math.hypot(dx, dy) || 1, sp = 230 * dt;
+      if (d > c.rad + v.rad + 3) { c.x += dx / d * Math.min(sp, d - c.rad - v.rad); c.y += dy / d * Math.min(sp, d - c.rad - v.rad); clampXY(c); c.moving = true; c.anim += dt * 14; }
+      if (reach() || el > 0.4) { c._rolled = true; if (reach()) roll(c); }
+    });
+    u._rolled = false;
+  };
+  // CHEST-BEAT POUND (giant ape): three chest beats and a roar (+30% damage; T2 terrifies), then a leap onto the target and a
+  // two-fisted pound: a shockwave that batters and shoves everything near (T3: wider, throwing the small ones into the air)
+  AB.ape_pound = (api, u, t, tier) => {
+    api.S.play('roar'); api.buff(u, 'atk', 1.3, 5); api.FX.ring(u.x, u.y, 34, '#d8c8a0');
+    if (tier >= 2) for (const e of near(api, u, u.x, u.y, 60)) { stun(e, 0.8); api.text(e.x, e.y - e.spr.h - 8, 'terrified', '#d8c8ff', 0.8); }
+    const pound = (c) => {
+      const r = tier >= 3 ? 58 : 46, x = c.x + c.face * c.rad * 0.6;
+      api.B.shake = Math.max(api.B.shake, tier >= 3 ? 9 : 7); api.S.play('boom'); c.swing = 0.3;
+      if (api.T.crater) api.T.crater(x, c.y, tier >= 3 ? 14 : 11); api.FX.dust(x, c.y, tier >= 3 ? 30 : 22); api.FX.ring(x, c.y, r, '#d8b070');
+      if (api.T.knockTreesNear) api.T.knockTreesNear(x, c.y, r * 0.8);
+      for (const e of near(api, c, x, c.y, r)) {
+        api.damage(c, e, c.atk * c.ap * (tier >= 3 ? 1.8 : 1.5), { knock: 70 });
+        if (tier >= 3 && e.alive && e.rad < 14 && !e.stunImm) { const a = Math.atan2(e.y - c.y, e.x - x); e.vx = Math.cos(a) * 80; e.vy = Math.sin(a) * 50; e.vz = 140; e.z = 1; stun(e, 1); } }
+    };
+    let beats = 0;
+    api.channel(u, 0.62, (a2, c, dt, el) => {
+      if (el > beats * 0.17 && beats < 3) { beats++; c.swing = 0.12; api.FX.ring(c.x + c.face * 4, c.y - c.spr.h * 0.55, 8 + beats * 3, '#e8dcc0'); }
+      if (el >= 0.56 && !c._apeLeap) { c._apeLeap = true;
+        const v = t && t.alive && !api.flying(t) && api.dist(c, t) < 150 ? t : near(api, c, c.x, c.y, 150).sort((a, b) => api.dist(c, a) - api.dist(c, b))[0];
+        if (v && api.dist(c, v) > c.rad + v.rad + 6) leapTo(api, c, v, () => pound(c), 110); else pound(c); }
+    });
+    u._apeLeap = false;
+  };
+  // VENOM STING (giant scorpion): the tail drives forward over its head. T2: the venom bursts round the victim;
+  // T3: the pincers seize the victim first, then three stings
+  AB.venom_sting = (api, u, t, tier) => {
+    if (!t || !t.alive) return;
+    const v = t;
+    const sting = (c, mul, last) => {
+      c.atkVar = 'tail'; c.swing = 0.26; c.face = Math.sign(v.x - c.x) || c.face; api.S.play('swish');
+      if (!v.alive) return;
+      api.damage(c, v, c.atk * c.ap * mul, { pierce: true });
+      status(api, v, 'poison', 5, c.atk * (tier >= 3 ? 0.4 : 0.32), c); api.FX.sparkle(v.x, v.y - v.spr.h * 0.5, '#9adf40', 6);
+      if (last) { stun(v, tier >= 3 ? 0.4 : 0.7);
+        if (tier >= 2) { api.FX.ring(v.x, v.y, 28, '#8acc40'); for (const e of near(api, c, v.x, v.y, 28)) if (e !== v) status(api, e, 'poison', 4, c.atk * 0.22, c); } }
+    };
+    if (tier < 3) { sting(u, 2, true); return; }
+    stun(v, 1.5); api.text(v.x, v.y - v.spr.h - 8, 'SEIZED', '#e8d8a0', 0.9); u.swing = 0.2; u.atkVar = null;
+    let n = 0;
+    api.channel(u, 1.2, (a2, c, dt, el) => {
+      if (!v.alive) { if (c.channel) c.channel.t = 0; return; }
+      if (el >= 0.3 + n * 0.3 && n < 3) { n++; sting(c, 1.1, n === 3); }
+    });
   };
 })();

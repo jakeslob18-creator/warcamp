@@ -126,13 +126,13 @@
   // o: { r, T, fly, atk, ph, weapon: 'bow' | 'lance', cols }
   function rider(P, X, Y, o) {
     const r = o.r, T = o.T, C = o.cols, atk = o.atk || 0, flut = Math.sin((o.ph || 0) * 1.7) * 0.6 * r + (o.fly ? 0.6 * r : 0);
-    const lean = o.fly ? 0.32 : 0.18, sx = X + 6 * lean * r, sy = Y - 6 * r;
+    const lean = o.foot ? 0.06 : o.fly ? 0.32 : 0.18, sx = X + 6 * lean * r, sy = Y - 6 * r; // (o.foot: standing on the ground, thrown from a fallen mount)
     // cloak streaming back
     P.p([[sx - 0.8 * r, sy + 0.2 * r], [sx - 7 * r, sy + 2 * r + flut], [sx - 6 * r, sy + 4.6 * r + flut * 0.7], [X - 1 * r, Y - 0.6 * r]], C.cloak);
     P.l(sx - 0.8 * r, sy + 0.3 * r, sx - 6.6 * r, sy + 2.2 * r + flut, 0.7, sh(C.cloak, 0.25));
     // near leg: thigh forward along the bird's back, shin down its side, boot in the stirrup
-    limb(P, X, Y, X + 2.4 * r, Y + 0.4 * r, 2 * r, C.pants); limb(P, X + 2.4 * r, Y + 0.4 * r, X + 2 * r, Y + 3.3 * r, 1.6 * r, C.pants);
-    P.r(X + 1.2 * r, Y + 3 * r, 2 * r, 1.1 * r, C.boots); if (T >= 2) P.r(X + 1.7 * r, Y + 1.2 * r, 1.3 * r, 1.3 * r, C.metal); // greave
+    if (!o.foot) { limb(P, X, Y, X + 2.4 * r, Y + 0.4 * r, 2 * r, C.pants); limb(P, X + 2.4 * r, Y + 0.4 * r, X + 2 * r, Y + 3.3 * r, 1.6 * r, C.pants);
+      P.r(X + 1.2 * r, Y + 3 * r, 2 * r, 1.1 * r, C.boots); if (T >= 2) P.r(X + 1.7 * r, Y + 1.2 * r, 1.3 * r, 1.3 * r, C.metal); } // greave
     // torso
     P.p([[X - 1.2 * r, Y + 0.3 * r], [sx - 1.3 * r, sy], [sx + 1.5 * r, sy + 0.2 * r], [X + 1.7 * r, Y + 0.3 * r]], C.cloth);
     P.p([[X - 0.2 * r, Y], [sx + 0.2 * r, sy + 0.4 * r], [sx + 1.4 * r, sy + 0.4 * r], [X + 1.6 * r, Y]], sh(C.cloth, 0.12));
@@ -236,6 +236,23 @@
       return { c, ax: cx * K, ay: fy * K, h: (fy - topY) * K, face: { x: fx * K, y: fyy * K, r: Math.max(5 * s, Math.hypot((rd ? rd.hx : b.hx) - b.hx, (rd ? rd.hy : b.hy) - b.hy) / 2 + 3 * s) * K } };
     };
   }
+  // a rider on foot (hidden units): thrown from a dead hawk / eagle, the same elf, bow or lance, striding on the ground
+  function footGen(kind) {
+    return (pose, T) => {
+      const knight = kind === 'eagle', r = knight ? 1.12 : 1.04, W = 50 * r, H = 44 * r, [c, g, P] = cv(W, H);
+      const atk = pose.atk || 0, ph = pose.walk || 0, st = atk ? (atk === 2 ? 1.2 : -0.4) * r : Math.sin(ph * Math.PI / 2) * 1.7 * r;
+      const cx = W * 0.36, fy = H - 3 * r, X = cx, Y = fy - 8.6 * r + (atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.4 * r);
+      const cols = (knight ? KNIGHT : ELF)[T - 1];
+      limb(P, X - 0.3 * r, Y, X - 0.5 * r - st, fy - 1 * r, 1.7 * r, sh(cols.pants, -0.18)); P.r(X - 1.6 * r - st, fy - 1.2 * r, 2.4 * r, 1.2 * r, sh(cols.boots, -0.15)); // far leg
+      limb(P, X + 0.5 * r, Y, X + 0.7 * r + st, fy - 1 * r, 1.8 * r, cols.pants); P.r(X - 0.2 * r + st, fy - 1.2 * r, 2.6 * r, 1.2 * r, cols.boots); // near leg
+      if (T >= 2) P.r(X + 0.2 * r + st * 0.7, fy - 4.4 * r, 1.3 * r, 1.6 * r, cols.metal); // greave
+      const rd = pose.unarmed ? null : rider(P, X, Y, { r, T, fly: false, foot: true, atk, ph, weapon: knight ? 'lance' : 'bow', cols });
+      A.finish(c, { seed: (knight ? 531 : 431) + T * 7 + ph * 3 + atk * 11, noise: 0.06, outline: '#140c10' });
+      if (rd) eye2(c, rd.eye[0], rd.eye[1]);
+      const topY = rd ? rd.top : Y - 14 * r;
+      return { c, ax: cx * K, ay: fy * K, h: (fy - topY) * K, face: { x: (rd ? rd.hx : X) * K, y: (rd ? rd.hy : Y - 10 * r) * K, r: 4.6 * r * K } };
+    };
+  }
   function rocGen(pose, T) { // a great raptor; ~1.25× the phoenix
     const s = [2.38, 2.67, 3][T - 1], W = 80 * s, H = 70 * s, [c, g, P] = cv(W, H);
     const fly = !!pose.wing, mode = fly ? pose.wing : 0, atk = pose.atk || 0, ph = pose.walk || 0;
@@ -253,16 +270,26 @@
   }
   A.register('elf_hawkrider', rideGen('hawk'), { fly: true });
   A.register('elf_eagleknight', rideGen('eagle'), { fly: true });
+  A.register('elf_hawkrider_foot', footGen('hawk'), {});
+  A.register('elf_eagleknight_foot', footGen('eagle'), {});
   A.register('elf_roc', rocGen, { fly: true });
 
   // ---------- unit data ----------
   const U = {
-    hawk_riders: { name: 'Hawk Riders', tierNames: ['Hawk Riders', 'Skywatch Riders', 'Gyrfalcon Riders'], race: 'Elves', cls: 'ranger', rarity: 'uncommon', count: 2, hp: 18, atk: 4.1, armor: 5,
-      range: 120, speed: 40, aspd: 1.15, cost: 2, sprite: 'elf_hawkrider', ranged: true, kite: true, proj: 'arrow', fly: true, hover: true, poise: 12, body: 'quad', foot: [2, 'claw'], biomes: ['forest', 'tundra'],
-      ability: { id: 'elf_hawkvolley', mana: 50, name: 'Talon Volley', desc: 'Looses 3 arrows at different enemies from the saddle.', up: ['T2: 4 arrows, and the enemies hit are pinned (slowed) for 2s.', 'T3: 5 arrows, and the hawk stoops on the nearest enemy for heavy talon damage.'] } },
-    eagle_knight: { name: 'Eagle Knight', tierNames: ['Eagle Knight', 'Eagle Lord', 'Sky Marshal'], race: 'Elves', cls: 'assassin', rarity: 'rare', count: 1, hp: 72, atk: 10.5, armor: 15,
+    hawk_riders: { name: 'Hawk Riders', tierNames: ['Hawk Riders', 'Skywatch Riders', 'Gyrfalcon Riders'], race: 'Elves', cls: 'ranger', rarity: 'uncommon', count: 2, hp: 15, atk: 4.1, armor: 5,
+      range: 120, speed: 40, aspd: 1.15, cost: 2, tierMul: [0.9, 1.6, 2.6], sprite: 'elf_hawkrider', ranged: true, kite: true, proj: 'arrow', fly: true, hover: true, poise: 12, body: 'quad', foot: [2, 'claw'], biomes: ['forest', 'tundra'],
+      transform: { at: 0, into: 'hawk_rider_foot', heal: 1 },
+      ability: { id: 'elf_hawkvolley', mana: 50, name: 'Talon Volley', desc: 'Looses 3 arrows at different enemies from the saddle. When a hawk falls, its rider drops to the ground and keeps shooting.', up: ['T2: 4 arrows, and the enemies hit are pinned (slowed) for 2s.', 'T3: 5 arrows, and the hawk stoops on the nearest enemy for heavy talon damage.'] } },
+    eagle_knight: { name: 'Eagle Knight', tierNames: ['Eagle Knight', 'Eagle Lord', 'Sky Marshal'], race: 'Elves', cls: 'assassin', rarity: 'rare', count: 1, hp: 66, atk: 10.5, armor: 15,
       range: 18, speed: 46, aspd: 1.2, cost: 3, tierMul: [1, 1.74, 2.92], sprite: 'elf_eagleknight', weapon: 'spear', fly: true, hover: true, poise: 30, rad: 11, body: 'quad', foot: [3, 'claw'], biomes: ['forest', 'tundra'],
-      ability: { id: 'elf_divinglance', mana: 50, name: 'Diving Lance', desc: 'Soars up and plunges onto the farthest enemy, lancing it for 2.4× damage and stunning it.', up: ['T2: The impact also strikes the enemies around it.', 'T3: Climbs again and dives on a second target.'] } },
+      transform: { at: 0, into: 'eagle_knight_foot', heal: 1 },
+      ability: { id: 'elf_divinglance', mana: 50, name: 'Diving Lance', desc: 'Soars up and plunges onto the farthest enemy, lancing it for 2.4× damage and stunning it. When the eagle falls, the knight drops to the ground and fights on with the lance.', up: ['T2: The impact also strikes the enemies around it.', 'T3: Climbs again and dives on a second target.'] } },
+    hawk_rider_foot: { name: 'Grounded Hawk Rider', tierNames: ['Grounded Hawk Rider', 'Grounded Skywatch', 'Grounded Gyrfalcon'], race: 'Elves', cls: 'ranger', rarity: 'uncommon', hidden: true, count: 1, hp: 6, atk: 2.4, armor: 5,
+      range: 110, speed: 34, aspd: 1.15, cost: 2, tierMul: [1, 1.9, 3.4], sprite: 'elf_hawkrider_foot', ranged: true, hover: false, kite: true, proj: 'arrow', foot: [2, 'boot'], passive: 'dismounted',
+      fromMount: { sprite: 'elf_hawkrider', unarmed: true, race: 'Beasts', body: 'quad', rad: 8, off: 3 } },
+    eagle_knight_foot: { name: 'Grounded Eagle Knight', tierNames: ['Grounded Eagle Knight', 'Grounded Eagle Lord', 'Grounded Sky Marshal'], race: 'Elves', cls: 'assassin', rarity: 'rare', hidden: true, count: 1, hp: 15, atk: 5.2, armor: 15,
+      range: 16, speed: 36, aspd: 1.15, cost: 3, tierMul: [1, 1.74, 2.92], sprite: 'elf_eagleknight_foot', weapon: 'spear', hover: false, foot: [2, 'boot'], passive: 'dismounted',
+      fromMount: { sprite: 'elf_eagleknight', unarmed: true, race: 'Beasts', body: 'quad', rad: 11, off: 5 } },
     roc: { name: 'Roc', tierNames: ['Young Roc', 'Roc', 'Storm Roc'], race: 'Elves', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 20, armor: 28,
       range: 20, speed: 40, aspd: 1.25, cost: 5, tierMul: [1, 1.66, 2.85], sprite: 'elf_roc', weapon: 'bite', fly: true, hover: true, poise: 70, rad: [15, 16, 17], body: 'quad', foot: [5, 'claw'], biomes: ['forest', 'tundra'],
       ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Swoops on a smaller enemy, carries it high into the sky — helpless — and drops it for heavy fall damage.', up: ['T2: Climbs higher and drops it onto its friends, crushing them too.', 'T3: Lifts bigger prey, and snatches a second victim straight after.'] } },

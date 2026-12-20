@@ -165,6 +165,22 @@
       }
       P.l(x, y, x + dx * 1.2 * u, y + 2.6 * u, 1.1, C.rope); P.e(x + dx * 1.2 * u, y + 3 * u, 0.9 * u, 0.9 * u, T >= 2 ? C.leather : C.rope);
     },
+    bigbomb(P, x, y, a, u, T, o = {}) { // carried overhead in both hands: a fat iron ball, its fuse already fizzing
+      const r = (T >= 3 ? 3.3 : T >= 2 ? 3 : 2.7) * u, up = Math.sin(a) < -0.8, bx = x + (up ? -0.6 * u : r * 0.55), by = y - r * (up ? 0.75 : 0.35);
+      P.se(bx, by, r, r, '#2c2c36');
+      if (T >= 2) { P.l(bx - r * 0.98, by + r * 0.15, bx + r * 0.98, by + r * 0.15, 1.1, C.iron); for (const f of [-0.5, 0, 0.5]) P.px(bx + r * f, by + r * 0.15, C.stud); }
+      if (T >= 3) { P.px(bx - r * 0.15, by - r * 0.3, C.bone); P.px(bx + r * 0.15, by - r * 0.3, C.bone); P.px(bx, by - r * 0.05, C.bone); } // a chalked skull
+      P.px(bx - r * 0.45, by - r * 0.55, '#8a8aa0'); P.px(bx - r * 0.3, by - r * 0.62, '#b8b8c8');
+      P.r(bx + r * 0.3, by - r * 1.08, r * 0.5, r * 0.3, C.ironD); // the fuse cap
+      const fx = bx + r * 0.95, fy = by - r * 1.75; P.l(bx + r * 0.55, by - r * 1.0, fx, fy, 1.1, C.rope);
+      P.px(fx, fy, C.fireL); P.px(fx + 0.8 * u, fy - 0.6 * u, C.fire); P.px(fx - 0.6 * u, fy - 0.9 * u, '#ff6a2a'); if (!o.swing) P.px(fx + 0.4 * u, fy - 1.5 * u, C.fireL); },
+    bow(P, x, y, a, u, T, o = {}) { // a goblin short bow, held out along the arm; drawn on the wind-up, slack after the shot
+      const [dx, dy] = ang(a), nx = -dy, ny = dx, L = 3.6 * u, col = T >= 3 ? C.leatherD : T >= 2 ? C.woodD : C.wood;
+      const gx = x + dx * 0.5 * u, gy = y + dy * 0.5 * u, t1 = [gx + nx * L - dx * 1.4 * u, gy + ny * L - dy * 1.4 * u], t2 = [gx - nx * L - dx * 1.4 * u, gy - ny * L - dy * 1.4 * u];
+      P.l(gx, gy, ...t1, 1.2, col); P.l(gx, gy, ...t2, 1.2, col); if (T >= 2) { P.px(...t1, C.bone); P.px(...t2, C.bone); }
+      const pull = o.swing ? 2.6 * u : 0, sx = gx - dx * (1.4 * u + pull), sy = gy - dy * (1.4 * u + pull);
+      P.l(...t1, sx, sy, 1, C.white); P.l(...t2, sx, sy, 1, C.white);
+      if (o.swing) { P.l(sx, sy, gx + dx * 2.6 * u, gy + dy * 2.6 * u, 1, C.woodL); P.px(gx + dx * 3 * u, gy + dy * 3 * u, T >= 2 ? C.steel : C.bone); } },
     bomb(P, x, y, a, u, T) {
       const r = (T >= 3 ? 2.2 : T >= 2 ? 1.9 : 1.6) * u, bx = x + 0.4 * u, by = y - r * 0.6;
       P.se(bx, by, r, r, '#30303a');
@@ -298,15 +314,15 @@
     P.r(x - 0.5 * u, y - h * 0.5, u, h * 0.95, T >= 3 ? C.gold : C.iron); P.r(x - w + 1, y - 0.5 * u, w * 2 - 2, u, T >= 3 ? C.gold : C.iron);
     P.e(x, y, 1 * u, 1 * u, T >= 3 ? C.goldL : C.steel); }
   function figure(sp, pose) {
-    const T = pose.tier || 1, atk = pose.atk || 0;
+    const T = pose.tier || 1, atk = pose.atk || 0, thr = pose.throw || 0; // thr: a throw, 1 cocked back, 2 let fly (battle.js throwAct)
     const H = Math.round(sp.H * (1 + (T - 1) * (sp.grow || 0))), u = H / 16, b = (sp.build || 1) * (1 + (T - 1) * (sp.bulk || 0));
     const W = Math.ceil(H * 2.9), HC = Math.ceil(H * 2.15);
     const S = surf(W, HC), P = S.P;
     const cx = Math.round(W * 0.42), fy = Math.round(H * 1.95);
-    const ph = pose.walk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
-    const legL = 5 * u * (sp.legK || 1), hipY = fy - legL - bob + (atk === 2 ? 0.5 * u : 0);
+    const ph = pose.walk || 0, sw = thr ? (thr === 2 ? 0.95 : 0.7) : atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk || thr ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
+    const legL = 5 * u * (sp.legK || 1), hipY = fy - legL - bob + (atk === 2 || thr ? 0.5 * u : 0);
     const tH = 5.4 * u * (sp.torsoK || 1), tW = 5 * u * b;
-    const blk = pose.block || 0, lean = (sp.lean || 0) * u + (blk ? -0.4 * u * blk : atk === 2 ? 0.9 * u : atk === 1 ? -0.5 * u : 0);
+    const blk = pose.block || 0, lean = (sp.lean || 0) * u + (blk ? -0.4 * u * blk : thr ? (thr === 1 ? -0.6 * u : 1.3 * u) : atk === 2 ? 0.9 * u : atk === 1 ? -0.5 * u : 0);
     const tTop = hipY - tH;
     const hr = 2.3 * u * (sp.headK || 1);
     const hx = cx + 0.6 * u + lean * 1.2 + (sp.headDX || 0) * u, hy = tTop - hr * 0.7 + (sp.headDY || 0) * u;
@@ -317,12 +333,15 @@
     let wa = atk === 1 ? -2.35 : atk === 2 ? 0.55 : -0.95 + sw * 0.22;
     if (sp.wa) wa = sp.wa(atk, sw, wa, T);
     if (blk) wa = blk === 2 ? -2.1 : -1.6; // blocking: blade lifted clear, behind the shield
+    const wName = sp.weapon && sp.weapon(T), pole = /spear|lance|pike|pitchfork|trident|javelin|halberd|glaive/.test(wName || '');
+    if (thr === 1) wa = pole ? -0.18 : -2.75; // cocked behind the head: a spear held level over the shoulder, anything else laid back
     const armL = 5.2 * u * (sp.armK || 1), aw = 1.9 * u * b * (sp.armW || 1);
-    const armA = wa + 1.25, eA = armA + 0.4, hA = armA - 0.3;
+    const armA = thr === 2 ? 0.2 : wa + 1.25, eA = thr === 1 ? -2.75 : armA + 0.4, hA = thr === 1 ? -1.75 : armA - 0.3; // (a throw: elbow back at shoulder height, hand up behind the head; then whipped through to the front)
     const ex = fsx + Math.cos(eA) * armL * 0.5, ey = shY + Math.sin(eA) * armL * 0.5;
     const hxf = ex + Math.cos(hA) * armL * 0.52, hyf = ey + Math.sin(hA) * armL * 0.52;
     let bA = atk === 1 ? 0.75 : atk === 2 ? 2.25 : Math.PI / 2 + 0.2 - sw * 0.55;
     if (sp.backArm) bA = sp.backArm(atk, sw, bA, T, pose);
+    if (thr) bA = thr === 1 ? -0.5 : 2.35; // the other arm points the way, then swings back as the body turns through
     const bex = bsx + Math.cos(bA + 0.25) * armL * 0.5, bey = shY + Math.sin(bA + 0.25) * armL * 0.5;
     const bhx = bex + Math.cos(bA - 0.2) * armL * 0.5, bhy = bey + Math.sin(bA - 0.2) * armL * 0.5;
     Object.assign(Gx, { hand: [hxf, hyf], bhand: [bhx, bhy], wa, bA });
@@ -362,24 +381,26 @@
       for (let k = 0; k < 3; k++) P.r(cx - 0.2 * u + lean * 0.3, tTop + (3 + k * 0.9) * u, 1.2 * u, Math.max(1, 0.35 * u), tt.d); }
     if (sp.torso) sp.torso(Gx);
     // head
-    (sp.species === 'orc' ? headOrc : sp.species === 'hob' ? headHob : headGob)(Gx, sp.face ? sp.face(T) : {});
-    if (sp.headGear) { sp.headGear(Gx); if (Gx.eye && !(sp.masked && sp.masked(T))) eye2(P, ...Gx.eye); } // helms and caps: the eye still shows (masks keep their own)
+    const drawHead = () => { (sp.species === 'orc' ? headOrc : sp.species === 'hob' ? headHob : headGob)(Gx, sp.face ? sp.face(T) : {});
+      if (sp.headGear) { sp.headGear(Gx); if (Gx.eye && !(sp.masked && sp.masked(T))) eye2(P, ...Gx.eye); } }; // helms and caps: the eye still shows (masks keep their own)
+    if (thr !== 1) drawHead(); // (cocked for a throw, the arm is behind the head: the head goes on after it)
     if (sp.front) sp.front(Gx);
     // front arm + weapon
     const fc = armCol('front');
     P.limb(fsx, shY, ex, ey, aw, fc); P.limb(ex, ey, hxf, hyf, aw * 0.9, fc);
     if (sp.armGear) sp.armGear(Gx, 'front', fsx, shY, ex, ey, hxf, hyf);
-    const wpn = sp.weapon && sp.weapon(T);
-    if (wpn && !pose.unarmed) { // a chop or a lowered weapon never sinks into the ground: tilt it up until it clears the foot line
+    const wpn = wName;
+    if (wpn && !pose.unarmed && thr !== 2) { // (let fly: the hand is empty) // a chop or a lowered weapon never sinks into the ground: tilt it up until it clears the foot line
       let wd = wa;
       const sinks = (aa) => { const T2 = surf(W, HC); WEAP[wpn](T2.P, hxf, hyf, aa, u, T, { swing: atk === 1 }); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
       if (Math.sin(wd) > 0.05) for (let n = 0; n < 14 && sinks(wd); n++) wd += Math.cos(wd) >= 0 ? -0.08 : 0.08;
       WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 });
     }
     P.e(hxf, hyf, aw * 0.55, aw * 0.55, sk.b);
+    if (thr === 1) drawHead();
     if (sp.after) sp.after(Gx);
     const c = finishS(S, (sp.seed || 5) + (pose.walk || 0) * 3 + T * 11 + atk * 17);
-    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 } };
+    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 }, hand: [hxf - cx, hyf - fy] };
   }
 
   // ---------- head-gear helpers ----------
@@ -552,6 +573,16 @@
       weapon: () => 'scepter' },
 
     // ===== GOBLIN MINION (summoned by the King; tier follows the King): club → spear → helm, sword, royal tabard =====
+    // the worg rider on foot (hidden): thrown when his worg dies. Tunic → leather + cap → steel plate and a horned helm, a long spear
+    gob_worgrider: { H: 18, headK: 1.36, legK: 0.84, build: 0.9, species: 'gob', skin: '#74b23e', lean: 0.4, seed: 143,
+      face: (T) => ({ eye: T >= 3 ? '#ff7a30' : '#ffe24a', scar: T >= 2 }), legCol: (T) => (T >= 2 ? '#4a3a2a' : null), boot: (T) => (T >= 3 ? C.ironD : T >= 2 ? C.leatherD : null),
+      torso(G) { const T = G.T;
+        if (T === 1) { gear.rags(G, '#7a5a34'); gear.belt(G, C.rope); }
+        else if (T === 2) { gear.loin(G, '#6a4a2c'); gear.vest(G, C.leather, true); gear.belt(G, C.leatherD, C.iron); }
+        else { gear.loin(G, '#7a1818'); gear.plate(G, '#a4adb8'); gear.belt(G, C.leatherD, C.gold); } },
+      headGear(G) { if (G.T === 2) helm.cap(G, '#5a4632'); if (G.T >= 3) helm.horned(G); },
+      armGear(G, side, sx, sy, ex, ey, hx, hy) { if (G.T >= 2) gear.bracer(G, ex, ey, hx, hy, C.leatherD, G.T >= 3); if (G.T >= 3 && side === 'front') gear.pauldron(G, sx, sy, C.iron, { spikes: 1, r: 1.3 }); },
+      weapon: () => 'spear' },
     goblin_minion: { H: 17, headK: 1.38, legK: 0.82, build: 0.86, species: 'gob', skin: '#7ab444', lean: 0.5, seed: 141,
       face: (T) => ({ eye: '#ffe24a' }), legCol: (T) => (T >= 2 ? '#5a4632' : null), boot: (T) => (T >= 2 ? C.leatherD : null),
       torso(G) { const T = G.T, { P, cx, tTop, hipY, tW, u, lean } = G;
@@ -561,12 +592,25 @@
         gear.belt(G, C.leatherD); },
       headGear(G) { if (G.T >= 3) helm.pot(G); },
       weapon: (T) => (T >= 3 ? 'sword' : T >= 2 ? 'spear' : 'club') },
+    // the King's royal archers: the Royal Goblin's tabard and kit, with a short bow
+    goblin_archer: { H: 17, headK: 1.38, legK: 0.82, build: 0.84, species: 'gob', skin: '#78b240', lean: 0.2, seed: 147,
+      face: (T) => ({ eye: '#ffe24a' }), legCol: (T) => (T >= 2 ? '#5a4632' : null), boot: (T) => (T >= 2 ? C.leatherD : null),
+      wa: (atk, sw) => (atk === 1 ? -0.35 : atk === 2 ? -0.25 : -0.9 + sw * 0.12),
+      backArm: (atk, sw, d) => (atk ? -0.1 : d),
+      back(G) { const { P, cx, tTop, tW, u, T } = G; P.r(cx - tW * 0.9, tTop - 0.6 * u, 1.8 * u, 4.6 * u, C.leather); for (let k = 0; k < (T >= 2 ? 3 : 2); k++) P.l(cx - tW * 0.75 + k * 0.5 * u, tTop - 0.2 * u, cx - tW * 0.9 + k * 0.5 * u, tTop - 2.2 * u, 1, k ? C.white : '#d83a2a'); }, // quiver
+      torso(G) { const T = G.T, { P, cx, tTop, hipY, tW, u, lean } = G;
+        if (T === 1) gear.rags(G, '#8a6a3c'); else gear.vest(G, C.leather, T >= 3);
+        P.p([[cx - tW * 0.2 + lean * 0.5, tTop + 0.8 * u], [cx + tW * 0.25 + lean * 0.7, tTop + 0.8 * u], [cx + tW * 0.22, hipY + 1.2 * u], [cx - tW * 0.18, hipY + 1.2 * u]], '#e8c030'); // royal tabard
+        P.e(cx + lean * 0.6, tTop + 2.4 * u, 0.7 * u, 0.7 * u, '#9a2a24'); gear.belt(G, C.leatherD); },
+      headGear(G) { if (G.T >= 3) helm.pot(G); else if (G.T >= 2) helm.cap(G, '#2a6a2a'); },
+      weapon: () => 'bow' },
 
     // ===== GOBLIN BOMBERS: rags, goggles up, satchel → leather apron, goggles down, bomb bandolier → iron helm, barrel pack with fuses, big bombs =====
-    goblin_bomber: { H: 18, headK: 1.38, legK: 0.82, build: 0.9, species: 'gob', skin: '#6ca83a', lean: 0.3, seed: 153, throwRelease: true,
+    goblin_bomber: { H: 18, headK: 1.38, legK: 0.82, build: 0.9, species: 'gob', skin: '#6ca83a', lean: 0.7, seed: 153,
       face: (T) => ({ eye: '#ffe24a', scar: T >= 3 }),
       legCol: (T) => (T >= 2 ? '#4a3a2a' : null), boot: (T) => (T >= 2 ? C.leatherD : null),
-      wa: (atk, sw) => (atk === 1 ? -2.6 : atk === 2 ? -0.1 : -1.5 + sw * 0.1),
+      wa: (atk, sw) => (atk === 1 ? -2.5 : atk === 2 ? -0.3 : -0.55 + sw * 0.08), // the bomb hugged out in front as it runs (hoisted overhead to throw itself in)
+      backArm: (atk) => (atk === 1 ? -1.3 : -0.35), // the other hand steadies it
       back(G) { const { P, cx, tTop, tW, u, T } = G;
         if (T >= 3) { P.r(cx - tW * 0.95, tTop + 0.4 * u, 2.6 * u, 4.4 * u, C.wood); P.r(cx - tW * 0.95, tTop + 1.2 * u, 2.6 * u, 0.7 * u, C.ironD); P.r(cx - tW * 0.95, tTop + 3.4 * u, 2.6 * u, 0.7 * u, C.ironD); P.l(cx - tW * 0.7, tTop + 0.4 * u, cx - tW * 0.9, tTop - 1.4 * u, 1.1, C.rope); P.px(cx - tW * 0.9, tTop - 1.6 * u, C.fireL); }
         else P.se(cx - tW * 0.6, tTop + 3.4 * u, 1.8 * u, 1.6 * u, C.leather); },
@@ -579,7 +623,7 @@
         const gy = T >= 2 ? hy - hr * 0.2 : hy - hr * 0.75;
         P.r(hx - hr * 0.9, gy - 0.3 * u, hr * 2.0, Math.max(1, 0.6 * u), C.leatherD);
         P.se(hx + hr * 0.35, gy, Math.max(1.4, hr * 0.38), Math.max(1.4, hr * 0.38), '#8a6a3a'); P.e(hx + hr * 0.35, gy, Math.max(1, hr * 0.24), Math.max(1, hr * 0.24), T >= 2 ? '#8ad0ff' : '#5a8aa8'); },
-      weapon: () => 'bomb' },
+      weapon: () => 'bigbomb' },
 
     // ===== ORC AXE-THROWERS: bare chest + one hatchet → studded harness with three axes → chain mail, iron helm, steel axe bandolier =====
     orc_axe: { H: 23, headK: 1.0, build: 1.15, species: 'orc', skin: '#669a3c', lean: 0.4, seed: 167, muscles: true, throwRelease: true,
@@ -788,6 +832,204 @@
   }
 
 
+  // ---------- GOBLIN GYROCOPTER (epic, ranged flyer): a barrel hull on landing skids, a two-blade rotor, a tail prop and a nose crossbow ----------
+  // T1 scrap planks, a rag fin, a hand-cranked crossbow → T2 iron-banded hull, a bolt-magazine repeater, windscreen + headlamp → T3 brass trim, twin repeaters, skull flag
+  // The rotor is seen edge-on: each blade foreshortens as it turns, so the four walk / two wing frames read as a spin
+  function copterGen(pose, T) { const stk = [];
+    const s = K * (T >= 3 ? 1.08 : T >= 2 ? 1.04 : 1), W = Math.ceil(72 * s), H = Math.ceil(48 * s);
+    const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, wing = pose.wing || 0, shot = !!pose.shoot || atk === 2;
+    const cx = 36 * s, fy = 46 * s, wob = wing === 2 ? 0.5 * s : wing === 1 ? -0.3 * s : 0;
+    const hullY = fy - 13 * s + wob, hW = 12.5 * s, hH = 7 * s;
+    const hullC = T >= 2 ? C.iron : C.wood, trim = T >= 3 ? C.gold : T >= 2 ? C.ironD : C.woodD;
+    const spin = wing ? (wing === 2 ? 1.45 : 0.25) + atk * 0.6 : ph * 0.78 + atk * 0.9 + (pose.shoot ? 1.1 : 0); // rotor angle for this frame
+    // tail boom, fin and tail rotor
+    const tx = cx - 27 * s, ty = hullY - 3.2 * s;
+    P.l(cx - 8 * s, hullY - 1.2 * s, tx + 1.5 * s, ty, 3 * s, T >= 2 ? C.ironD : C.woodD);
+    P.l(cx - 8 * s, hullY - 2.4 * s, tx + 1.5 * s, ty - 1.2 * s, 1, T >= 2 ? C.steel : C.woodL);
+    if (T >= 2) for (let k = 1; k < 4; k++) P.px(cx - 8 * s + (tx - cx + 9.5 * s) * k / 4, hullY - 1.2 * s + (ty - hullY + 1.2 * s) * k / 4, C.stud);
+    P.p([[tx + 1.5 * s, ty - 0.5 * s], [tx - 2.6 * s, ty - 6.5 * s], [tx + 0.4 * s, ty - 6.2 * s], [tx + 4.2 * s, ty - 1 * s]], T >= 3 ? C.redD : T >= 2 ? C.iron : C.cloth);
+    if (T >= 3) { P.px(tx + 0.2 * s, ty - 3.8 * s, C.bone); P.px(tx + 1 * s, ty - 3.8 * s, C.bone); }
+    for (let k = 0; k < 2; k++) { const a = spin * 1.7 + k * Math.PI / 2, ca = Math.cos(a) * 3.6 * s, sa = Math.sin(a) * 3.6 * s; P.l(tx - ca, ty - sa, tx + ca, ty + sa, 1, k ? C.woodD : C.wood); }
+    P.se(tx, ty, 1.1 * s, 1.1 * s, trim);
+    // skids
+    for (const [dx, front] of [[-5.5, false], [4.5, true]]) P.l(cx + dx * s, hullY + hH * 0.55, cx + dx * 1.25 * s, fy - 1.6 * s, 1.2 * s, front ? C.ironD : shade(C.ironD, -0.25));
+    P.l(cx - 11 * s, fy - 1.2 * s, cx + 9.5 * s, fy - 1.2 * s, 1.3 * s, C.ironD); P.l(cx + 9.5 * s, fy - 1.2 * s, cx + 12 * s, fy - 3.2 * s, 1.2 * s, C.ironD);
+    // exhaust stack behind the cockpit (its smoke is live, wind-blown, in battle)
+    { const x = cx - 8.5 * s, top = hullY - hH - 4.5 * s; P.r(x, top, 2 * s, hH + 2 * s, C.ironD); P.r(x - 0.5 * s, top, 3 * s, 1.2 * s, C.iron); smoke(P, x + 1 * s, top - 1.4 * s, s * 0.7, ph + wing, 1); stk.push([x + 1 * s - cx, top - 1.4 * s - fy]); }
+    // the hull: a stout barrel tub
+    P.se(cx, hullY, hW, hH, hullC);
+    P.clipE(cx, hullY, hW, hH, () => {
+      if (T === 1) for (let k = -3; k <= 3; k++) P.r(cx + k * 4 * s, hullY - hH, 1, hH * 2, C.woodD);
+      else { P.e(cx + hW * 0.4, hullY + hH * 0.45, hW * 0.9, hH * 0.6, shade(hullC, -0.22)); P.e(cx - hW * 0.35, hullY - hH * 0.55, hW * 0.6, hH * 0.35, shade(hullC, 0.18)); }
+      P.r(cx - hW, hullY - 1.4 * s, hW * 2, 1.2 * s, trim); P.r(cx - hW, hullY + hH * 0.5, hW * 2, 1.2 * s, trim); });
+    if (T >= 2) rivets(P, cx - hW * 0.8, hullY - 0.8 * s, hW * 1.6, 7, T >= 3 ? C.goldL : C.stud);
+    cog(P, cx - 4.5 * s, hullY + 2.4 * s, 2 * s, T >= 3 ? C.gold : C.iron);
+    if (T === 1) { P.px(cx + 3 * s, hullY + 3 * s, C.cloth); P.r(cx + 2 * s, hullY + 2.4 * s, 3 * s, 2 * s, C.cloth); } // a rag patch over a hole
+    // rotor mast
+    const mx = cx + 0.5 * s, my = hullY - hH - 6.5 * s;
+    P.l(mx, hullY - hH + 1 * s, mx, my, 1.6 * s, C.ironD); P.l(mx - 0.5 * s, hullY - hH + 1 * s, mx - 0.5 * s, my + 1 * s, 1, C.steel);
+    // pilot in the open cockpit, with a windscreen at T2+
+    const pl = pilot(P, cx + 3.5 * s, hullY - hH - 1.4 * s, s, T, atk, 0);
+    if (T >= 2) { P.l(cx + 9 * s, hullY - hH + 0.4 * s, cx + 10.5 * s, hullY - hH - 3.4 * s, 1.2 * s, '#a8d8f0'); P.l(cx + 10.5 * s, hullY - hH - 3.4 * s, cx + 9.4 * s, hullY - hH - 3.6 * s, 1, C.ironD); }
+    // the nose crossbow (twin repeaters at T3)
+    const n = T >= 3 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      const bx = cx + hW - 2 * s + (shot ? -1 * s : 0), by = hullY + (n === 2 ? (k ? 1.8 : -1.4) : 0.2) * s, L = (T >= 2 ? 8.5 : 7) * s;
+      P.l(bx, by, bx + L, by, 1.8 * s, k ? C.woodD : C.wood); P.l(bx, by - 0.6 * s, bx + L, by - 0.6 * s, 1, C.woodL);
+      const fx = bx + L - 1.5 * s, arm = shot ? 2.6 * s : 3.4 * s; // the bow arms flex back as it looses
+      P.l(fx, by, fx - 1.5 * s, by - arm, 1.2 * s, T >= 2 ? C.steelD : C.woodD); P.l(fx, by, fx - 1.5 * s, by + arm, 1.2 * s, T >= 2 ? C.steelD : C.woodD);
+      const sx = shot ? fx - 1.6 * s : bx + 2.5 * s; P.l(fx - 1.5 * s, by - arm, sx, by, 1, C.rope); P.l(fx - 1.5 * s, by + arm, sx, by, 1, C.rope);
+      if (!shot) { P.l(sx, by, fx + 2.6 * s, by, 1, C.woodL); P.px(fx + 2.8 * s, by, T >= 2 ? C.steel : C.bone); } // a bolt on the rail
+      else if (atk === 2 || pose.shoot) { P.px(fx + 3 * s, by, C.fireL); P.px(fx + 4.2 * s, by, '#e8e0c0'); }
+      if (T >= 2) { P.r(bx + 2 * s, by - 3.2 * s, 3 * s, 2.4 * s, C.ironD); P.r(bx + 2.4 * s, by - 2.8 * s, 2.2 * s, 0.6 * s, C.woodL); } // bolt magazine
+    }
+    if (T >= 2) { P.e(cx + hW + 0.4 * s, hullY + 3 * s, 1.3 * s, 1.3 * s, '#fff0a0'); P.px(cx + hW + 1 * s, hullY + 2.6 * s, C.white); } // headlamp
+    // rotor blades, seen edge-on: each foreshortens as it turns; a pale streak where the far blade blurs
+    const L = 27 * s;
+    P.l(mx - L, my - 0.2 * s, mx + L, my - 0.2 * s, 1, '#cfc8b4'); // the spinning disc, edge-on: a pale blur line out to the tips
+    for (let k = 0; k < 2; k++) { const a = spin + k * Math.PI, ex = mx + Math.cos(a) * L, ey = my + Math.sin(a) * 1.2 * s;
+      P.l(mx, my, ex, ey, 1.5 * s, Math.sin(a) > 0 ? C.wood : C.woodD); if (T >= 2) P.px(ex, ey, T >= 3 ? C.gold : C.iron); }
+    P.se(mx, my, 1.8 * s, 1.2 * s, trim);
+    const c = finishS(S, 311 + ph * 3 + T * 7 + atk * 5 + wing * 2, { noise: 0.05 });
+    return { c, ax: cx, ay: fy, h: fy - my + 2 * s, face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.4 * s }, stacks: stk };
+  }
+
+  // ---------- GOBLIN WAR-BLIMP (legendary flyer): a patched gas-bag lashed over a wooden gondola, a stern propeller and a bomb bay ----------
+  // T1 stitched hides and rope, a rowing-boat gondola → T2 striped canvas, iron ribs, a crow's nest → T3 riveted armour panels, gold trim, twin props, war banners
+  function blimpGen(pose, T) { const stk = [];
+    const s = K * (T >= 3 ? 1.06 : T >= 2 ? 1.03 : 1), W = Math.ceil(98 * s), H = Math.ceil(64 * s);
+    const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, wing = pose.wing || 0;
+    const cx = 48 * s, fy = 62 * s, bob = wing === 2 ? 0.7 * s : 0;
+    const bag = T >= 3 ? '#8c6e50' : T >= 2 ? '#cdb48a' : '#a8885e', bagT = tones(bag), fin = T >= 3 ? C.redD : T >= 2 ? '#b0262c' : '#7a5a34';
+    const ex = cx - 3 * s, ey = fy - 42 * s + bob, eW = 37 * s, eH = 13.5 * s;
+    // tail fins (behind the bag)
+    P.p([[ex - eW + 6 * s, ey - 3 * s], [ex - eW - 6 * s, ey - 13 * s], [ex - eW - 7 * s, ey - 11 * s], [ex - eW - 2 * s, ey - 1 * s]], fin);
+    P.p([[ex - eW + 6 * s, ey + 3 * s], [ex - eW - 6 * s, ey + 12 * s], [ex - eW - 7 * s, ey + 10 * s], [ex - eW - 2 * s, ey + 1 * s]], shade(fin, -0.25));
+    // the envelope
+    P.se(ex, ey, eW, eH, bag);
+    // painted bands and patches, drawn twice: lit, then again in shadow inside the belly's shadow, so the shading wraps them
+    const stripeC = T >= 3 ? '#7a1a1e' : '#b0262c', skin = (shadow) => { const d = (c) => (shadow ? shade(c, -0.26) : c);
+      P.e(ex, ey, eW, eH, d(bag));
+      for (let k = -4; k <= 4; k++) { const x = ex + k * 8 * s; P.l(x, ey - eH, x + (k > 0 ? 1 : -1) * Math.abs(k) * 0.6 * s, ey + eH, 1, shade(d(bag), -0.22)); } // gore seams
+      if (T >= 2) for (const k of [-2, 1]) P.r(ex + k * 8 * s + 1 * s, ey - eH, 7 * s, eH * 2, d(stripeC));
+      if (T === 1) { P.r(ex - 14 * s, ey - 6 * s, 7 * s, 5 * s, d('#8a6a44')); P.r(ex + 9 * s, ey + 1 * s, 6 * s, 4 * s, d('#7e5a3a')); for (let k = 0; k < 4; k++) { P.px(ex - 13 * s + k * 1.6 * s, ey - 6.4 * s, C.rope); P.px(ex + 9.6 * s + k * 1.4 * s, ey + 0.6 * s, C.rope); } }
+      if (T >= 3) for (const k of [-3, 0, 3]) { P.r(ex + k * 8 * s - 2.5 * s, ey - 3 * s, 5 * s, 7 * s, d(C.iron)); rivets(P, ex + k * 8 * s - 2.5 * s, ey - 2.2 * s, 5 * s, 3, C.stud); rivets(P, ex + k * 8 * s - 2.5 * s, ey + 3 * s, 5 * s, 3, C.stud); } };
+    P.clipE(ex, ey, eW, eH, () => { skin(false); P.clipE(ex + eW * 0.12, ey + eH * 0.95, eW * 1.1, eH * 0.62, () => skin(true)); P.e(ex - eW * 0.25, ey - eH * 0.72, eW * 0.55, eH * 0.18, bagT.l); });
+    P.se(ex + eW - 2 * s, ey, 3 * s, 4.5 * s, T >= 3 ? C.gold : C.iron); // nose cap
+    for (const f of [-0.55, 0, 0.55]) P.l(ex + eW * f - 3 * s, ey + eH * 0.92 - Math.abs(f) * 3 * s, ex + eW * f + 3 * s, ey + eH * 0.92 - Math.abs(f) * 3 * s, 1.2 * s, C.rope); // the cargo net's lashing
+    // the gondola, hung on ropes
+    const gy = fy - 19 * s + bob, gW = 16 * s, gx = cx + 1 * s;
+    for (const f of [-0.8, -0.3, 0.3, 0.8]) P.l(gx + gW * f, gy - 2 * s, ex + eW * f * 0.7, ey + eH * 0.85, 1, C.rope);
+    // crew: a lookout and the pilot (the face), plus a bombardier at T2+
+    const crew = [pilot(P, gx - 9 * s, gy - 4.6 * s, s * 0.9, T, 0, 0)];
+    if (T >= 2) crew.push(pilot(P, gx - 2 * s, gy - 4.8 * s, s * 0.9, T, atk, 0));
+    const pl = pilot(P, gx + 6.5 * s, gy - 5 * s, s, T, atk, 0);
+    // the hull of the gondola
+    const hull = [[gx - gW, gy - 3 * s], [gx + gW, gy - 3 * s], [gx + gW - 3 * s, gy + 5 * s], [gx - gW + 4 * s, gy + 5 * s]];
+    P.p(hull, C.wood); P.clipP(hull, () => { for (let k = 0; k < 3; k++) P.r(gx - gW, gy - 1 * s + k * 2.4 * s, gW * 2, 1, C.woodD); P.r(gx - gW, gy + 3 * s, gW * 2, 3 * s, C.woodD); });
+    P.r(gx - gW - 0.5 * s, gy - 3.8 * s, gW * 2 + 1 * s, 1.4 * s, T >= 3 ? C.gold : C.woodD);
+    if (T >= 2) rivets(P, gx - gW + 2 * s, gy + 1.6 * s, gW * 2 - 4 * s, 7, C.stud);
+    cog(P, gx - 10 * s, gy + 1.2 * s, 1.8 * s, T >= 3 ? C.gold : C.iron);
+    // sandbags hanging off the rail
+    for (const f of [-0.6, 0.15]) { P.l(gx + gW * f, gy - 3 * s, gx + gW * f, gy + 1 * s, 1, C.rope); P.se(gx + gW * f, gy + 2.2 * s, 1.5 * s, 1.8 * s, '#b09a6a'); }
+    // a chimney (live smoke in battle)
+    { const x = gx - 13.5 * s, top = gy - 11 * s; P.r(x, top, 2 * s, 8 * s, C.ironD); P.r(x - 0.5 * s, top, 3 * s, 1.2 * s, C.iron); smoke(P, x + 1 * s, top - 1.4 * s, s * 0.7, ph + wing, 1); stk.push([x + 1 * s - cx, top - 1.4 * s - fy]); }
+    // the stern propeller(s), blades seen edge-on
+    const spin = wing ? (wing === 2 ? 1.3 : 0.2) : ph * 0.8 + atk * 0.7;
+    for (let q = 0; q < (T >= 3 ? 2 : 1); q++) { const px0 = gx - gW - 3 * s, py0 = gy - 1 * s - q * 5 * s;
+      P.l(gx - gW + 1 * s, py0, px0, py0, 1.4 * s, C.ironD);
+      for (let k = 0; k < 2; k++) { const a = spin + k * Math.PI + q; P.l(px0, py0, px0 + Math.cos(a) * 1.2 * s, py0 + Math.sin(a) * 5.5 * s, 1.6 * s, k ? C.woodD : C.wood); }
+      P.se(px0, py0, 1.2 * s, 1.2 * s, T >= 3 ? C.gold : C.iron); }
+    // the bomb bay: a bomb hanging ready, then dropping clear
+    const bbx = gx + 2 * s, bby = gy + 5 * s;
+    P.r(bbx - 3 * s, bby - 0.8 * s, 6 * s, 1.4 * s, C.ironD);
+    if (atk === 1) { P.l(bbx, bby, bbx, bby + 2.4 * s, 1, C.rope); P.se(bbx, bby + 4.6 * s, 2.6 * s, 2.6 * s, '#30303a'); P.px(bbx + 1.4 * s, bby + 2.4 * s, C.fireL); }
+    else if (atk === 2) { P.se(bbx + 0.6 * s, bby + 7.5 * s, 2.6 * s, 2.6 * s, '#30303a'); P.l(bbx + 1.6 * s, bby + 5.3 * s, bbx + 2.4 * s, bby + 4.2 * s, 1, C.rope); P.px(bbx + 2.6 * s, bby + 3.8 * s, C.fire); P.px(bbx + 3 * s, bby + 3.3 * s, C.fireL); }
+    // T3 war banners streaming from the envelope
+    if (T >= 3) for (const f of [-0.45, 0.35]) { const bx = ex + eW * f, by = ey + eH * 0.9; P.l(bx, by - 1 * s, bx, by + 7 * s, 1, C.ironD); P.p([[bx, by], [bx - 4 * s - (ph % 2) * 0.6 * s, by + 1.4 * s], [bx - 3 * s, by + 3 * s], [bx - 4.4 * s, by + 4.6 * s], [bx, by + 5.6 * s]], '#2a7a2a'); }
+    const c = finishS(S, 337 + ph * 3 + T * 7 + atk * 5 + wing * 2, { noise: 0.05 });
+    return { c, ax: cx, ay: fy, h: fy - (ey - eH), face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.6 * s }, stacks: stk };
+  }
+
+  // ---------- GOBLIN SIEGE MECH (mythic): a riveted iron colossus on piston legs, a cannon on each shoulder, wrecking-claw arms ----------
+  // A goblin war-chief rides in the glass-fronted cab, the furnace glowing in the chest grille and three stacks belching smoke.
+  // Hybrid: it shells the enemy with its shoulder cannons (the shoot frame recoils both barrels) and smashes anything that closes
+  // in with its claws (atk 1 hauls the front arm back and up, atk 2 hammers it down). T2 adds gold bands and spikes, T3 a banner.
+  function mechGen(pose, T) { const stk = [];
+    const s = K * (T >= 3 ? 1.08 : T >= 2 ? 1.04 : 1), W = Math.ceil(118 * s), H = Math.ceil(104 * s);
+    const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, shot = !!pose.shoot, sw = atk || shot ? 0 : Math.sin(ph * Math.PI / 2);
+    const cx = 52 * s, fy = 100 * s, bob = atk || shot ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.6 * s;
+    const iron = C.iron, ironT = tones(iron), plate = T >= 2 ? '#6e737c' : iron, band = T >= 2 ? C.gold : C.ironD;
+    const bodyY = fy - 62 * s - bob, bW = 34 * s, bH = 30 * s, bX = cx - bW / 2 + (atk === 2 ? 2 * s : 0);
+    // legs: hip piston → knee joint → shin piston → splayed iron foot
+    const leg = (off, front) => { const col = front ? iron : shade(iron, -0.28), hx = cx + off * 0.45, hy = bodyY + bH - 3 * s, kx = cx + off + 5 * s, ky = fy - 26 * s, fx = cx + off * 1.25, fyy = fy - 5 * s;
+      P.limb(hx, hy, kx, ky, 10 * s, col); P.l(hx + 2 * s, hy, kx + 2 * s, ky, 2.2 * s, front ? C.steel : C.steelD); // the hydraulic ram
+      P.se(kx, ky, 5.4 * s, 5.4 * s, front ? plate : shade(plate, -0.25)); P.se(kx, ky, 2 * s, 2 * s, band);
+      P.limb(kx, ky, fx, fyy, 9 * s, col); for (let k = 1; k < 3; k++) P.r(kx + (fx - kx) * k / 3 - 4.6 * s, ky + (fyy - ky) * k / 3, 9.2 * s, 1.2 * s, shade(col, -0.35));
+      const ft = [[fx - 10 * s, fy], [fx + 12 * s, fy], [fx + 9 * s, fy - 6 * s], [fx - 7 * s, fy - 6 * s]]; P.p(ft, front ? C.ironD : shade(C.ironD, -0.3));
+      P.r(fx - 9 * s, fy - 6.4 * s, 19 * s, 1.4 * s, front ? C.steelD : shade(C.steelD, -0.3)); for (let k = 0; k < 3; k++) P.p([[fx + 9 * s + k * 0.6 * s, fy - 4.4 * s + k * 1.4 * s], [fx + 13.5 * s, fy - 2.6 * s + k * 1.4 * s], [fx + 9.4 * s, fy - 2 * s + k * 1.4 * s]], C.steel); // toe claws
+      if (front) rivets(P, fx - 6 * s, fy - 3.4 * s, 14 * s, 5, C.stud); };
+    leg(-sw * 7 * s - 6 * s, false);
+    // stacks at the back (live smoke in battle)
+    for (let k = 0; k < 3; k++) { const x = bX - 1 * s + k * 4.4 * s, top = bodyY - (12 + k * 2.5) * s; P.r(x, top, 3.2 * s, bodyY - top + 3 * s, k === 1 ? C.iron : C.ironD); P.r(x - 0.8 * s, top, 4.8 * s, 1.8 * s, k === 1 ? C.ironD : C.iron); if (T >= 2) P.r(x - 0.3 * s, top + 4 * s, 3.8 * s, 1.2 * s, band); smoke(P, x + 1.6 * s, top - 1.8 * s, s, ph + k, 1); stk.push([x + 1.6 * s - cx, top - 1.8 * s - fy]); }
+    // the back arm (behind the body)
+    const arm = (front) => {
+      const shx = front ? bX + bW - 3 * s : bX + 6 * s, shy = bodyY + 7 * s;
+      const a1 = atk === 1 ? (front ? -2.35 : 1.0) : atk === 2 ? (front ? 0.35 : 1.25) : shot ? (front ? 1.15 : 1.35) : (front ? 1.05 : 1.45) + (front ? 1 : -1) * sw * 0.12;
+      const L1 = 17 * s, ex = shx + Math.cos(a1) * L1, ey = shy + Math.sin(a1) * L1;
+      const a2 = atk === 1 ? (front ? -1.4 : 0.6) : atk === 2 ? (front ? 0.95 : 0.9) : (front ? 0.25 : 0.6);
+      const L2 = 16 * s, hx = ex + Math.cos(a2) * L2, hy = ey + Math.sin(a2) * L2, col = front ? iron : shade(iron, -0.3);
+      P.se(shx, shy, 7 * s, 7 * s, front ? plate : shade(plate, -0.28));
+      P.limb(shx, shy, ex, ey, 8 * s, col); P.l(shx, shy - 1.5 * s, ex, ey - 1.5 * s, 1.6 * s, front ? C.steel : C.steelD);
+      P.se(ex, ey, 4.4 * s, 4.4 * s, front ? plate : shade(plate, -0.28)); P.se(ex, ey, 1.6 * s, 1.6 * s, band);
+      P.limb(ex, ey, hx, hy, 9 * s, col); for (const f of [0.35, 0.75]) P.l(ex + (hx - ex) * f - Math.sin(a2) * 4.6 * s, ey + (hy - ey) * f + Math.cos(a2) * 4.6 * s, ex + (hx - ex) * f + Math.sin(a2) * 4.6 * s, ey + (hy - ey) * f - Math.cos(a2) * 4.6 * s, 1.4 * s, band);
+      // the wrecking claw: a heavy fist-block with three hooked talons
+      const [dx, dy] = ang(a2), [nx, ny] = [-dy, dx], fxp = hx + dx * 3 * s, fyp = hy + dy * 3 * s;
+      P.p([[hx - nx * 6 * s, hy - ny * 6 * s], [hx + nx * 6 * s, hy + ny * 6 * s], [fxp + dx * 5 * s + nx * 6.5 * s, fyp + dy * 5 * s + ny * 6.5 * s], [fxp + dx * 5 * s - nx * 6.5 * s, fyp + dy * 5 * s - ny * 6.5 * s]], front ? C.ironD : shade(C.ironD, -0.3));
+      for (const f of [-0.75, 0, 0.75]) { const bx = fxp + dx * 5 * s + nx * f * 6 * s, by = fyp + dy * 5 * s + ny * f * 6 * s; P.p([[bx - nx * 1.6 * s, by - ny * 1.6 * s], [bx + dx * 6 * s + nx * 1.2 * s, by + dy * 6 * s + ny * 1.2 * s], [bx + dx * 3 * s + nx * 2.4 * s, by + dy * 3 * s + ny * 2.4 * s], [bx + nx * 1.6 * s, by + ny * 1.6 * s]], front ? C.steel : C.steelD); }
+      if (front) rivets(P, hx - nx * 4 * s, hy - ny * 4 * s, 1, 1, C.stud);
+      if (front && atk === 2) { P.e(fxp + dx * 12 * s, fyp + dy * 12 * s, 5 * s, 2 * s, '#cdbb98'); } // dust where it lands
+    };
+    arm(false);
+    // the body: a riveted boiler-hull with a glass cab on top and a furnace grille
+    const hull = [[bX, bodyY + 4 * s], [bX + 5 * s, bodyY], [bX + bW - 3 * s, bodyY], [bX + bW + 2 * s, bodyY + 6 * s], [bX + bW, bodyY + bH], [bX + 3 * s, bodyY + bH]];
+    P.p(hull, plate);
+    P.clipP(hull, () => { P.e(bX + bW * 0.8, bodyY + bH * 0.85, bW * 0.6, bH * 0.5, shade(plate, -0.25)); P.e(bX + bW * 0.25, bodyY + bH * 0.2, bW * 0.4, bH * 0.22, shade(plate, 0.18));
+      for (let k = 1; k < 4; k++) P.r(bX, bodyY + (bH * k) / 4, bW + 3 * s, 1, shade(plate, -0.4)); });
+    for (let k = 0; k < 4; k++) rivets(P, bX + 2 * s, bodyY + 2.4 * s + k * bH / 4, bW - 2 * s, 8, T >= 3 ? C.goldL : C.stud);
+    P.r(bX + 1 * s, bodyY + bH * 0.5 - 1 * s, bW, 2 * s, band);
+    // furnace grille
+    const gx0 = bX + bW * 0.45, gy0 = bodyY + bH * 0.58; P.r(gx0, gy0, 11 * s, 7.5 * s, C.ironD); P.r(gx0 + 1.2 * s, gy0 + 1.2 * s, 8.6 * s, 5.1 * s, '#ff8a20'); P.r(gx0 + 2.4 * s, gy0 + 2.6 * s, 6 * s, 2.4 * s, C.fireL);
+    for (let k = 0; k < 4; k++) P.r(gx0 + 1.2 * s + k * 2.4 * s, gy0 + 1.2 * s, 1, 5.1 * s, C.ironD);
+    cog(P, bX + 7 * s, bodyY + bH - 6 * s, 3.8 * s, T >= 2 ? C.gold : C.iron);
+    // the cockpit: a riveted porthole in the upper chest with the goblin war-chief at the levers behind thick glass
+    const cbX = bX + 7 * s, cbY = bodyY + 2.5 * s, cW = 14 * s, cH = 10.5 * s;
+    P.r(cbX - 1.2 * s, cbY - 1.2 * s, cW + 2.4 * s, cH + 2.4 * s, band); P.r(cbX, cbY, cW, cH, '#2a343a');
+    const pl = pilot(P, cbX + 6 * s, cbY + 3.6 * s, s, Math.max(2, T), atk, sw);
+    P.l(cbX + cW * 0.62, cbY + 0.8 * s, cbX + cW * 0.9, cbY + cH * 0.55, 1, '#d8f0ff'); P.l(cbX + cW * 0.78, cbY + 0.8 * s, cbX + cW - 0.6 * s, cbY + 3 * s, 1, '#d8f0ff'); // glass glints
+    rivets(P, cbX - 0.6 * s, cbY - 0.6 * s, cW + 1.2 * s, 6, C.stud); rivets(P, cbX - 0.6 * s, cbY + cH + 0.6 * s, cW + 1.2 * s, 6, C.stud);
+    P.e(bX + bW + 0.6 * s, bodyY + bH * 0.42, 2 * s, 2 * s, '#fff0a0'); P.px(bX + bW + 1 * s, bodyY + bH * 0.38, C.white); // a headlamp on the prow
+    // shoulder cannons: one on each shoulder, aimed forward; the shoot frame kicks them back with a muzzle flash
+    const can = (front) => { const rx = (front ? bX + bW - 9 * s : bX + 4 * s) + (shot ? -2.4 * s : 0), ry = bodyY - (front ? 2.5 : 8.5) * s, L = front ? 20 * s : 17 * s, R = front ? 3.4 * s : 3 * s, ca = shot ? -0.1 : -0.04, [dx, dy] = ang(ca);
+      P.se(rx, ry + 2 * s, 4.6 * s, 3.6 * s, front ? C.ironD : shade(C.ironD, -0.3)); // the mount
+      P.l(rx, ry, rx + dx * L, ry + dy * L, R * 2, front ? iron : shade(iron, -0.3)); P.l(rx, ry - R * 0.5, rx + dx * L, ry + dy * L - R * 0.5, 1.2, front ? C.steel : C.steelD);
+      for (const f of [0.3, 0.97]) P.l(rx + dx * L * f, ry + dy * L * f - R * 1.25, rx + dx * L * f, ry + dy * L * f + R * 1.25, 2 * s, band);
+      if (shot) { const mx = rx + dx * (L + 3 * s), my = ry + dy * (L + 3 * s); P.e(mx + 2.4 * s, my, 4.6 * s, 3.4 * s, '#ff8a20'); P.e(mx + 1.6 * s, my, 2.6 * s, 2 * s, C.fireL); P.e(mx - 2 * s, my - 4 * s, 3 * s, 2.4 * s, '#8a8a8e'); } };
+    can(false);
+    // spikes along the shoulders at T2+
+    if (T >= 2) for (let k = 0; k < 4; k++) P.p([[bX + 4 * s + k * 7 * s, bodyY + 0.4 * s], [bX + 6 * s + k * 7 * s, bodyY - 4 * s], [bX + 8 * s + k * 7 * s, bodyY + 0.4 * s]], C.steel);
+    leg(sw * 7 * s + 6 * s, true);
+    can(true);
+    arm(true);
+    { const px = bX + bW - 3 * s, py = bodyY + 5 * s; P.p([[px - 8 * s, py - 2 * s], [px + 6 * s, py - 3.6 * s], [px + 8.5 * s, py + 3.5 * s], [px - 6 * s, py + 4.5 * s]], plate);
+      P.l(px - 7.5 * s, py - 1.6 * s, px + 6 * s, py - 3 * s, 1.4 * s, shade(plate, 0.22)); P.r(px - 6 * s, py + 2.4 * s, 13 * s, 1.4 * s, band); rivets(P, px - 6 * s, py + 0.6 * s, 12 * s, 4, C.stud);
+      if (T >= 2) P.p([[px - 1 * s, py - 3 * s], [px + 1 * s, py - 8.5 * s], [px + 3 * s, py - 3.4 * s]], C.steel); } // a pauldron over the shoulder joint
+    // T3 war banner on a pole behind the cab
+    if (T >= 3) { const x = bX + 3 * s, top = bodyY - 30 * s; P.l(x, bodyY, x, top, 1.6 * s, C.woodD); P.p([[x, top + 1 * s], [x - 10 * s, top + 3 * s + sw * s], [x - 7 * s, top + 6 * s], [x - 10.5 * s, top + 9 * s + sw * s], [x, top + 10 * s]], '#2a7a2a'); P.px(x - 4 * s, top + 5 * s, C.bone); P.px(x - 5 * s, top + 5 * s, C.bone); }
+    const c = finishS(S, 359 + ph * 3 + T * 7 + atk * 5 + (shot ? 13 : 0), { noise: 0.06 });
+    return { c, ax: cx, ay: fy, h: fy - bodyY + 9 * s, face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 5.2 * s }, stacks: stk };
+  }
+
   // ---------- GOBLIN KING: the Great Goblin — a huge, pale, obese goblin hunched on a ram-skull staff ----------
   // T1 crude bone crown, rag loincloth, plain skull staff → T2 jagged iron crown, fur cape, skull belt, looted chain, bigger skull
   // → T3 heavy gold-and-iron crown with gems, filthy ermine mantle, jewelled rings, and the skull's eyes blaze with green goblin-magic
@@ -952,12 +1194,15 @@
   }
 
   // ---------- register sprites ----------
-  for (const key of Object.keys(SPECS)) A.register(key, humanoidGen(key), { block: key === 'hobgoblin' });
+  for (const key of Object.keys(SPECS)) A.register(key, humanoidGen(key), { block: key === 'hobgoblin', throwPose: !/archer|sling/.test(key) });
   A.register('goblin_king', kingGen, {}); // the Great Goblin has his own rig
   A.register('worg', worgGen, {});
   A.register('worg_rider', riderGen, {});
   A.register('goblin_stomper', stomperGen, {});
   A.register('goblin_cannon', cannonGen, {});
+  A.register('goblin_copter', copterGen, { fly: true, shoot: true });
+  A.register('goblin_blimp', blimpGen, { fly: true });
+  A.register('goblin_mech', mechGen, { shoot: true });
 
   // ---------- one more spec: the GOBLIN SHAMAN (uses the same rig) ----------
   // rag robe + bone mask + skull stick → hooded rune robe, feather totem → dark robe with glowing runes, antler headdress, wisps
@@ -987,6 +1232,7 @@
     after(G) { if (G.T >= 3) { const { P, hand, u, sw } = G; P.e(hand[0] + 2 * u, hand[1] - 11 * u + sw * u, 0.9 * u, 0.9 * u, '#7dff6a'); P.e(hand[0] - 2.4 * u, hand[1] - 8 * u - sw * u, 0.7 * u, 0.7 * u, '#b0ff9a'); } },
     weapon: () => 'totem' };
   A.register('goblin_shaman', humanoidGen('goblin_shaman'), {});
+  A.register('gob_worgrider', humanoidGen('gob_worgrider'), { throwPose: true });
 
   // ===== ORC SHAMAN: bones & feathers, a ram-skull staff → war paint, fur mantle, a carved totem staff → a glowing spirit mask, feathered mantle, spirit wisps =====
   const SPIRIT = '#7af0e0', SPIRIT_L = '#d8fff8';
@@ -1069,10 +1315,11 @@
   // ---------- unit data ----------
   const U = {
     // --- common ---
-    goblin_bombers: { name: 'Goblin Bombers', race: 'Goblins', cls: 'ranger', rarity: 'common', count: 3, hp: 6, atk: 2.5, armor: 0,
-      range: 85, speed: 32, aspd: 1.5, cost: 1, sprite: 'goblin_bomber', ranged: true, kite: true, proj: 'pot', weapon: 'shank', foot: [2, 'boot'],
-      ability: { id: 'gob_bigbomb', mana: 50, name: 'Big Bomb', desc: 'Lobs a bomb that explodes and sets the ground alight.',
-        up: ['T2: Bigger blast that throws enemies off their feet.', 'T3: A cluster bomb that bursts into three explosions.'] } },
+    // v0.9.14: no longer ranged: they sprint in holding a big lit bomb and blow themselves up on contact (or when they're cut down)
+    goblin_bombers: { name: 'Goblin Bombers', race: 'Goblins', cls: 'brawler', rarity: 'common', count: 3, hp: 6, atk: 3, armor: 0,
+      range: 6, speed: 40, aspd: 1.2, cost: 1, sprite: 'goblin_bomber', weapon: 'shank', foot: [2, 'boot'], passive: 'gob_bomber',
+      ability: { id: 'gob_fuse', mana: 30, name: 'Short Fuse', desc: 'Each bomber runs in holding a big lit bomb and blows itself up on reaching an enemy, blasting everything nearby. Cut one down first and its bomb still goes off. Short Fuse: a sprint at +70% speed.',
+        up: ['T2: A bigger blast that throws enemies off their feet.', 'T3: A barrel bomb: a huge blast that sets the ground alight.'] } },
     orc_axethrowers: { name: 'Orc Axe-Throwers', race: 'Orcs', cls: 'marksman', rarity: 'common', count: 2, hp: 16, atk: 3.5, armor: 5,
       range: 85, speed: 28, aspd: 1.3, cost: 1, sprite: 'orc_axe', ranged: true, proj: 'weapon', weapon: 'axe', foot: [3, 'boot'],
       ability: { id: 'orc_axestorm', mana: 50, name: 'Axe Storm', desc: 'Hurls 3 axes at different enemies.',
@@ -1107,8 +1354,12 @@
         up: ['T2: The rally also heals goblins 20%.', 'T3: Two goblin warriors rush in to join the fight.'] } },
     worg_riders: { name: 'Worg Rider', race: 'Goblins', cls: 'assassin', rarity: 'rare', count: 1, hp: 55, atk: 10, armor: 15,
       range: 16, speed: 52, aspd: 1.0, cost: 3, sprite: 'worg_rider', weapon: 'spear', rad: 9, foot: [3, 'paw'],
-      ability: { id: 'gob_ridedown', mana: 50, name: 'Ride Down', desc: 'Charges through the enemy line, spearing everyone in the path.',
+      transform: { at: 0, into: 'worg_rider_foot', heal: 1 },
+      ability: { id: 'gob_ridedown', mana: 50, name: 'Ride Down', desc: 'Charges through the enemy line, spearing everyone in the path. When the worg falls, its goblin leaps down and fights on with his spear.',
         up: ['T2: Tramples enemies aside and the worg savages the target.', 'T3: The charge whips the riders into a frenzy (+50% attack speed).'] } },
+    worg_rider_foot: { name: 'Unhorsed Goblin', tierNames: ['Unhorsed Goblin', 'Unhorsed Raider', 'Unhorsed Warboss'], race: 'Goblins', cls: 'assassin', rarity: 'rare', hidden: true, count: 1,
+      hp: 19, atk: 6.5, armor: 15, range: 14, speed: 36, aspd: 0.95, cost: 3, sprite: 'gob_worgrider', weapon: 'spear', foot: [2, 'boot'], passive: 'dismounted',
+      fromMount: { sprite: 'worg', def: 'worgs', body: 'quad', rad: 9, off: 6, rage: 0.15 } },
     goblin_stomper: { name: 'Goblin Stomper', race: 'Goblins', cls: 'tank', rarity: 'rare', count: 1, hp: 135, atk: 12, armor: 30,
       range: 18, speed: 20, aspd: 1.6, cost: 3, sprite: 'goblin_stomper', weapon: 'fists', heavy: true, rad: 11, foot: [6, 'boot'],
       ability: { id: 'gob_pistonslam', mana: 55, name: 'Piston Slam', desc: 'Smashes the ground, damaging and stunning nearby enemies.',
@@ -1118,12 +1369,29 @@
       range: 150, speed: 18, aspd: 1.9, cost: 4, sprite: 'goblin_cannon', ranged: true, proj: 'boulder', weapon: 'fists', heavy: true, rad: 11, foot: [6, 'boot'],
       ability: { id: 'gob_barrage', mana: 60, name: 'Barrage', desc: 'Fires 3 explosive shells into the enemy ranks.',
         up: ['T2: 5 shells with bigger blasts.', 'T3: Twin cannons: 8 incendiary shells.'] } },
+    goblin_gyrocopter: { name: 'Goblin Gyrocopter', tierNames: ['Goblin Gyrocopter', 'Goblin Whirlybird', 'Goblin Sky-Reaver'], race: 'Goblins', cls: 'marksman', rarity: 'epic', count: 1, hp: 88, atk: 8.4, armor: 15,
+      range: 115, speed: 40, aspd: 0.9, cost: 4, sprite: 'goblin_copter', tierMul: [1, 1.5, 2.25], ranged: true, kite: true, proj: 'arrow', weapon: 'fists', fly: true, hover: true, poise: 40, rad: 11, body: 'construct', material: 'metal',
+      ability: { id: 'gob_strafe', mana: 55, name: 'Strafing Run', desc: 'A goblin flying machine with a nose crossbow. Strafing Run: sweeps the enemy line with a burst of 6 crossbow bolts.',
+        up: ['T2: 8 bolts that set their targets alight.', 'T3: Twin repeaters: 10 bolts, and the rotor wash throws nearby enemies back.'] } },
     // --- legendary ---
+    goblin_blimp: { name: 'Goblin War-Blimp', tierNames: ['Goblin War-Blimp', 'Goblin Sky-Barge', 'Goblin Dread-Zeppelin'], race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 480, atk: 26, armor: 30,
+      range: 34, speed: 16, aspd: 2.1, cost: 6, sprite: 'goblin_blimp', tierMul: [1, 1.75, 2.95], ranged: true, proj: 'pot', weapon: 'fists', fly: true, hover: true, poise: 160, rad: 17, big: true, body: 'construct', material: 'metal', passive: 'gob_blimp',
+      ability: { id: 'gob_paradrop', mana: 60, name: 'Para-Drop', desc: 'A slow, tough airship that drifts over the enemy dropping bombs that burst on everyone below. Para-Drop: tips 2 goblin warriors over the rail onto the enemy line.',
+        up: ['T2: 3 goblins drop, one of them a bomber, and the bombs burst wider.', 'T3: 4 goblins (two bombers) and a cluster of fire bombs.'] } },
     goblin_king: { name: 'Goblin King', race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 330, atk: 24, armor: 25,
       range: 14, speed: 24, aspd: 1.3, cost: 6, sprite: 'goblin_king', weapon: 'staff', passive: 'gob_court', rad: 12, big: true, foot: [5, 'bare'],
       ability: { id: 'gob_royal', mana: 55, name: 'Royal Summons', desc: 'Calls 3 goblin warriors whose gear matches the King\'s tier. Two guards start at his side.',
-        up: ['T2: Calls 4, and the King\'s goblins hit 25% harder.', 'T3: Calls 6, led by a Hobgoblin captain.'] } },
-    // --- hidden summon ---
+        up: ['T2: Calls 4 warriors and a royal archer, and the King\'s goblins hit 25% harder.', 'T3: Musters a battle line: 4 warriors and a Hobgoblin captain in front, 3 royal archers behind.'] } },
+    // --- mythic ---
+    goblin_mech: { name: 'Goblin Siege Mech', tierNames: ['Goblin Siege Mech', 'Goblin War Colossus', 'Goblin Doom-Mech'], race: 'Goblins', cls: 'tank', rarity: 'mythic', count: 1, hp: 1280, atk: 74, armor: 50,
+      range: 150, speed: 20, aspd: 1.5, cost: 9, sprite: 'goblin_mech', ranged: true, proj: 'boulder', weapon: 'fists', heavy: true, big: true, rad: 22, poise: 240, foot: [8, 'boot'], body: 'construct', material: 'metal',
+      hybrid: { range: 26, on: 40, off: 80, shot: 0.8, melee: 1.3 }, // shells from the shoulder cannons at range, the wrecking claws up close
+      ability: { id: 'gob_broadside', mana: 70, name: 'Full Broadside', desc: 'A goblin war-chief\'s iron colossus: it shells foes from its shoulder cannons and smashes anything that gets close with its claws. Full Broadside: 6 explosive shells into the enemy ranks, then a stamp that stuns everything around it.',
+        up: ['T2: 8 incendiary shells.', 'T3: 10 incendiary shells and a wider stamp.'] } },
+    // --- hidden summons ---
+    goblin_archer: { name: 'Royal Archer', race: 'Goblins', cls: 'ranger', rarity: 'common', count: 1, hp: 16, atk: 4.2, armor: 0,
+      range: 105, speed: 32, aspd: 1.2, cost: 1, sprite: 'goblin_archer', ranged: true, kite: true, proj: 'arrow', weapon: 'shank', hidden: true, foot: [2, 'bare'],
+      ability: { id: 'frenzy', mana: 40, name: 'Frenzy', desc: 'Attack twice as fast for 3s.' } },
     goblin_minion: { name: 'Royal Goblin', race: 'Goblins', cls: 'brawler', rarity: 'common', count: 1, hp: 12, atk: 3, armor: 5,
       range: 10, speed: 34, aspd: 0.9, cost: 1, sprite: 'goblin_minion', weapon: 'club', hidden: true, foot: [2, 'bare'],
       ability: { id: 'frenzy', mana: 40, name: 'Frenzy', desc: 'Attack twice as fast for 3s.' } },
@@ -1137,7 +1405,8 @@
   const AP = (u) => u.atk * (u.ap || 1);
   const foes = (api, u) => api.enemies(u).filter((v) => !(v.invis > 0) && !v.gone);
   const segDist = (v, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((v.x - ax) * dx + (v.y - ay) * dy) / L2)); return Math.hypot(v.x - ax - dx * t, v.y - ay - dy * t); };
-  const fling = (api, src, v, power) => { if (!v.alive || v.rad >= 14 || v.stunImm || api.flying(v)) return; const a = Math.atan2(v.y - src.y, v.x - src.x); v.vx = Math.cos(a) * 90 * power; v.vy = Math.sin(a) * 50 * power; v.vz = 130 * power; v.z = Math.max(v.z, 1); };
+  const fling = (api, src, v, power) => { if (!v.alive || v.rad >= 14 || v.stunImm || api.flying(v)) return; const a = Math.atan2(v.y - src.y, v.x - src.x), vx = Math.cos(a) * 90 * power, vy = Math.sin(a) * 50 * power, vz = 130 * power;
+    if (api.toss) api.toss(src, v, vx, vy, vz); else { v.vx = vx; v.vy = vy; v.vz = vz; v.z = Math.max(v.z, 1); } }; // (a thrown unit crashes into its friends where it lands)
   const leapAt = (u, v, mul) => { u.vx = (v.x - u.x) * 2.2; u.vy = (v.y - u.y) * 2.2; u.z = 1; u.vz = 120; u.tgt = v; u.leapMul = mul; };
   const summonAround = (api, u, id, tier, n, o = {}) => { const out = []; if (!api.summon) return out;
     for (let i = 0; i < n; i++) { const a = (i / Math.max(1, n)) * Math.PI * 2 + api.R() * 0.5, d = 14 + api.R() * 10; const m = api.summon(u, id, tier, u.x + Math.cos(a) * d + u.face * 6, u.y + Math.sin(a) * d * 0.7, o); if (m) out.push(m); }
@@ -1145,6 +1414,33 @@
 
   AB.gob_bigbomb = (api, u, t, T) => { if (!t) return;
     api.shoot(u, t, { kind: 'pot', dmg: AP(u) * (T >= 2 ? 3 : 2.2), aoe: T >= 2 ? 26 : 20, ignite: 1, knock: T >= 2 ? 90 : 50, split: T >= 3, arc: 34, speed: 140, aim: { x: t.x, y: t.y } }); };
+  // ---- Goblin Bombers: run in, blow up. The blast goes off on contact, or when the bomber is cut down first ----
+  const BOMB = { mul: [3.5, 3.6, 3.7], r: [21, 24, 27] }; // × attack, blast radius, by tier
+  const bomberBlast = (api, u) => { if (u.boomed) return; u.boomed = true; const T = Math.min(3, u.tier || 1);
+    api.explode(u.x, u.y, BOMB.r[T - 1], AP(u) * BOMB.mul[T - 1], u, { ignite: T >= 3 ? 0.9 : 0, knock: T >= 2 ? 120 : 60, crater: T >= 2 }); };
+  PS.gob_bomber = {
+    onTick(api, u) { if (u.boomed || !u.alive || u.stun > 0) return;
+      for (const v of foes(api, u)) if (!api.flying(v) && api.dist(u, v) <= u.range + u.rad + v.rad + 2) { bomberBlast(api, u); if (u.alive) api.damage(u, u, u.hp + 999, { explode: true }); return; } },
+    onDeath(api, u) { bomberBlast(api, u); } };
+  AB.gob_fuse = (api, u) => { api.buff(u, 'spd', 1.7, 2.2); api.label(u, 'Short fuse!'); };
+  // ---- Goblin Gyrocopter: a burst of crossbow bolts ----
+  AB.gob_strafe = (api, u, t, T) => { const es = foes(api, u); if (!es.length) return; const n = T >= 3 ? 10 : T >= 2 ? 8 : 6;
+    for (let i = 0; i < n; i++) { const v = es[(api.R() * es.length) | 0]; api.shoot(u, v, { kind: 'arrow', dmg: AP(u) * 0.75, speed: 250 + i * 8, type: T >= 2 ? 'fire' : undefined }); }
+    if (T >= 3) for (const v of es) if (api.dist(u, v) < 48 + v.rad && !api.flying(v)) fling(api, u, v, 0.6);
+    api.S.play('bow'); };
+  // ---- Goblin War-Blimp: its bombs burst on whoever is below, and Para-Drop tips goblins over the rail ----
+  PS.gob_blimp = { onHit(api, u, t) { if (!t) return; const T = u.tier || 1; api.explode(t.x, t.y, T >= 2 ? 26 : 20, AP(u) * 0.55, u, { ignite: T >= 3 ? 0.6 : 0, knock: 40 }); } };
+  AB.gob_paradrop = (api, u, t, T) => {
+    const ids = T >= 3 ? ['goblin_minion', 'goblin_bombers', 'goblin_minion', 'goblin_bombers'] : T >= 2 ? ['goblin_minion', 'goblin_bombers', 'goblin_minion'] : ['goblin_minion', 'goblin_minion'];
+    ids.forEach((id, i) => { const m = api.summon(u, id, T, u.x + (i - (ids.length - 1) / 2) * 11 + u.face * 6, u.y + (api.R() - 0.5) * 14); if (m) { m.z = Math.min(26, (u.alt || 20) + 4); m.vz = 8; } });
+    if (T >= 3) { const es = foes(api, u); for (let k = 0; k < 4 && es.length; k++) { const v = es[(api.R() * es.length) | 0]; api.shoot(u, v, { kind: 'pot', dmg: AP(u) * 1.1, aoe: 20, ignite: 0.7, knock: 50, arc: 14, speed: 120 + k * 10, aim: { x: v.x + (api.R() - 0.5) * 14, y: v.y + (api.R() - 0.5) * 10 } }); } }
+    api.FX.text(u.x, u.y - (u.alt || 20) - 30, 'Geronimooo!', '#ffd060', 1); api.S.play('horn'); };
+  // ---- Goblin Siege Mech: Full Broadside, then a stamp ----
+  AB.gob_broadside = (api, u, t, T) => { const es = foes(api, u); const n = T >= 3 ? 10 : T >= 2 ? 8 : 6;
+    for (let i = 0; i < n && es.length; i++) { const v = es[(api.R() * es.length) | 0];
+      api.shoot(u, v, { kind: T >= 2 ? 'fireball' : 'boulder', dmg: AP(u) * 0.8, aoe: 24, ignite: T >= 2 ? 0.7 : 0, knock: 60, arc: 46, speed: 150 + i * 10, aim: { x: v.x + (api.R() - 0.5) * 18, y: v.y + (api.R() - 0.5) * 12 } }); }
+    api.FX.smoke(u.x + u.face * 22, u.y - 70); api.S.play('boom');
+    slam(api, u, T >= 3 ? 72 : 58, 1.1, 1.3); };
 
   AB.orc_axestorm = (api, u, t, T) => {
     const es = foes(api, u).sort((a, b) => api.dist(u, a) - api.dist(u, b)).slice(0, 8), n = T >= 3 ? 7 : T >= 2 ? 5 : 3;
@@ -1223,8 +1519,8 @@
     api.T.crater(u.x + u.face * 10, u.y, 9 * power); api.T.trample(u.x, u.y, r * 0.7, 0.7); api.FX.dust(u.x, u.y, 18 * power); api.FX.ring(u.x, u.y, r, '#d8b070'); api.B.shake = Math.max(api.B.shake, 7 * power); api.S.play('boom');
     for (const v of foes(api, u)) if (!api.flying(v) && api.dist(u, v) < r + v.rad) { api.damage(u, v, AP(u) * mul, {}); if (v.alive) { api.stun && api.stun(v, 0.8); if (power > 1) fling(api, u, v, 0.8); } } };
   AB.gob_pistonslam = (api, u, t, T) => {
-    slam(api, u, T >= 2 ? 52 : 40, 1.4, T >= 2 ? 1.2 : 1);
-    if (T >= 3) { api.T.ignite(u.x, u.y, 26, 0.7); let done = false; api.channel(u, 0.75, (api2, uu, dt, el) => { if (!done && el >= 0.6) { done = true; slam(api2, uu, 56, 1.1, 1.2); } }); } };
+    slam(api, u, T >= 2 ? 58 : 48, 1.4, T >= 2 ? 1.2 : 1);
+    if (T >= 3) { api.T.ignite(u.x, u.y, 26, 0.7); let done = false; api.channel(u, 0.75, (api2, uu, dt, el) => { if (!done && el >= 0.6) { done = true; slam(api2, uu, 62, 1.1, 1.2); } }); } };
 
   AB.gob_barrage = (api, u, t, T) => {
     const es = foes(api, u); if (!es.length) return;
@@ -1235,9 +1531,14 @@
 
   // The Goblin King: two guards at his side from the start, and more on every Royal Summons
   const royal = (api, u, n) => { const T = u.tier || 1, ms = summonAround(api, u, 'goblin_minion', T, n); if (T >= 2) for (const m of ms) api.buff(m, 'atk', 1.25, 999); return ms; };
-  PS.gob_court = { onStart(api, u) { royal(api, u, 2); } };
+  PS.gob_court = { onStart(api, u) { royal(api, u, (u.tier || 1) >= 3 ? 3 : 2); } };
+  const rank = (api, u, id, T, n, dx) => { const out = []; for (let i = 0; i < n; i++) { const m = api.summon(u, id, T, u.x + u.face * dx + (api.R() - 0.5) * 4, u.y + (i - (n - 1) / 2) * 13); if (m) out.push(m); } return out; };
   AB.gob_royal = (api, u, t, T) => {
-    royal(api, u, T >= 3 ? 6 : T >= 2 ? 4 : 3);
-    if (T >= 3 && G.UNITS.hobgoblins) summonAround(api, u, 'hobgoblins', 2, 1);
+    if (T >= 3) { // a battle line: warriors and a Hobgoblin captain in front, royal archers behind
+      const vet = (m) => { api.buff(m, 'atk', 1.6, 999); m.maxhp *= 1.6; m.hp = m.maxhp; }; // the King's own veterans
+      for (const m of rank(api, u, 'goblin_minion', T, 4, 20)) vet(m);
+      if (G.UNITS.hobgoblins) for (const m of rank(api, u, 'hobgoblins', 3, 1, 30)) vet(m);
+      for (const m of rank(api, u, 'goblin_archer', T, 3, -16)) vet(m);
+    } else { royal(api, u, T >= 2 ? 4 : 3); if (T >= 2) for (const m of summonAround(api, u, 'goblin_archer', T, 1)) api.buff(m, 'atk', 1.25, 999); }
     api.FX.ring(u.x, u.y, 40, '#f2c23a'); api.S.play('horn'); };
 })();

@@ -64,7 +64,7 @@ G.SandboxScene = () => {
       c.restore();
       if (st.phase === 'setup') {
         // placed groups: drag to move, tap to remove; hover/hold for details
-        for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; G.hit(sx - 16 * z, sy - 30 * z, 32 * z, 38 * z, { info: p.card, rclick: () => { placed = placed.filter((q) => q !== p); if (G.tip) G.tip.info = null; G.Sfx.play('sell'); build(); }, down: () => { drag = p; G.input.drag = { move: (mx, my) => { const [wx, wy] = toWorld(mx, my), [px, py] = clampPos(wx, wy); p.x = px; p.y = py; p.side = sideOf(px); }, drop: (mx, my, moved) => { drag = null; if (!moved) { placed = placed.filter((q) => q !== p); G.Sfx.play('sell'); } build(); } }; } }); }
+        for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; G.hit(sx - 16 * z, sy - 30 * z, 32 * z, 38 * z, { info: p.card, rclick: () => { placed = placed.filter((q) => q !== p); if (G.tip) G.tip.info = null; G.Sfx.play('sell'); build(); }, down: () => { drag = p; G.input.drag = { move: (mx, my) => { p.rm = my >= FH; const [wx, wy] = toWorld(mx, my), [px, py] = clampPos(wx, wy); p.x = px; p.y = py; p.side = sideOf(px); }, drop: (mx, my, moved) => { drag = null; p.rm = false; if (!moved || my >= FH) { placed = placed.filter((q) => q !== p); if (G.tip) G.tip.info = null; G.Sfx.play('sell'); } build(); } }; } }); } // (tap it, or drag it down off the field onto the cards below, to take it out)
         if (cam.z < 1.05) { G.txt(c, 'YOUR SIDE', 70, 30, '#9ac0ff', 10); G.txt(c, 'ENEMIES', G.W - 96, 30, '#ff9a9a', 10, 'right'); }
       }
       // header
@@ -112,7 +112,7 @@ G.SandboxScene = () => {
       G.drawCard(c, { id, kind: 'unit', tier: st.tier, uid: 'sb_r' + id }, x, y0 + 10, rw, rh, { time: t, sel: on });
       G.hit(x, y0 + 10, rw, rh, { info: { id, kind: 'unit', tier: st.tier, uid: 'sb_r' + id }, click: () => { st.pick = id; G.Sfx.play('cardSelect'); },
         rclick: () => { st.recent = st.recent.filter((q) => q !== id); if (st.pick === id) st.pick = st.recent[0] || null; if (G.tip) { G.tip.info = null; G.tip.sticky = null; } G.Sfx.play('sell'); } }); }); // right click: take it off the list
-    if (!n) G.wrap(c, 'Pick a unit, then tap the left half of the field for your side or the right half for enemies. Tap a unit to remove it, drag to move it. Right-click a card to take it off your list.', rx, y0 + 10, Math.max(120, room), 10, '#cfc6d8', 1.2);
+    if (!n) G.wrap(c, 'Pick a unit, then tap the left half of the field for your side or the right half for enemies. Tap a unit (or drag it down here) to remove it, drag to move it. Right-click a card to take it off your list.', rx, y0 + 10, Math.max(120, room), 10, '#cfc6d8', 1.2);
     // right: battlefield options and fight
     const bx = G.W - 244;
     G.txt(c, G.BIOMES[st.biome].name, bx + 70, y0 + 8, '#f0e4c8', 10, 'center');
@@ -123,5 +123,8 @@ G.SandboxScene = () => {
     G.button(c, 'Clear', bx + 72, y0 + 42, 68, 22, '#7a4a3a', () => { placed = []; build(); }, { size: 11, disabled: !placed.length });
     G.button(c, 'FIGHT!', G.W - 96, y0 + 14, 88, 46, '#c0402a', fight, { size: 15, disabled: !placed.length });
     G.txt(c, `${placed.filter((p) => !p.side).length} vs ${placed.filter((p) => p.side).length}`, G.W - 52, y0 + 6, '#cfc6d8', 9, 'center');
+    if (drag && drag.rm) { // a unit dragged down off the field: let go here to take it out
+      c.fillStyle = 'rgba(120,20,20,0.72)'; c.fillRect(0, FH, G.W, G.H - FH); c.strokeStyle = '#ff6a5a'; c.lineWidth = 2; c.setLineDash([6, 4]); c.strokeRect(4, FH + 4, G.W - 8, G.H - FH - 8); c.setLineDash([]);
+      G.txt(c, 'Release to remove this unit', G.W / 2, FH + (G.H - FH) / 2, '#ffd8d0', 14, 'center', true, true); }
   }
 };

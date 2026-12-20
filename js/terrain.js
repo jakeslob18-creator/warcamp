@@ -252,12 +252,21 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const pickSp = () => { let x = R() * SPECIES.reduce((a, q) => a + q[1], 0); for (const [sp, w] of SPECIES) { x -= w; if (x <= 0) return sp; } return SPECIES[0][0]; };
   const nearWater = (x, y) => { for (let dy = -8; dy <= 2; dy += 2) for (let dx = -10; dx <= 10; dx += 4) { const xx = (x + dx) | 0, yy = (y + dy) | 0; if (clampP(xx, yy) && wm[yy * W + xx]) return true; } return false; };
   let lastSp = '';
-  const place = (x, y, maxH) => { if (nearWater(x, y)) return; let sp = pickSp(); if (sp === lastSp && R() < 0.6) sp = pickSp(); lastSp = sp;
-    T.trees.push({ x, y, sp, maxH, size: 0.84 + R() * 0.3, flip: R() < 0.5, tint: (R() * 3) | 0, seed: 1 + ((R() * 12) | 0), hp: 60, burning: 0, burnt: false, fallen: false, img: null }); };
+  // (sizes vary a lot more now: saplings to old giants. Big units can tear a tree up to fight with or throw (js/props.js),
+  // and how big a tree is decides who can lift it)
+  const place = (x, y, maxH, sz) => { if (nearWater(x, y)) return; let sp = pickSp(); if (sp === lastSp && R() < 0.6) sp = pickSp(); lastSp = sp;
+    const size = sz != null ? sz : R() < 0.22 ? 0.66 + R() * 0.16 : R() < 0.25 ? 1.12 + R() * 0.18 : 0.84 + R() * 0.28;
+    T.trees.push({ x, y, sp, maxH, size, flip: R() < 0.5, tint: (R() * 3) | 0, seed: 1 + ((R() * 12) | 0), hp: 60, burning: 0, burnt: false, fallen: false, img: null }); };
   // a dense tree line along the top and bottom edges; top trees sit low enough that their crowns are never cropped
   const TH = { oak: 52, pine: 46, dead: 52, shroom: 40, icicle: 46 }[B.tree] || 50, xMax = FORT ? 566 + DX : W + 8;
   for (let x = 6; x < xMax; x += 19 + R() * 15) { const y = TH + 2 + R() * 5; place(x + R() * 6, y, y - 1); }
   for (let x = -4; x < xMax; x += 21 + R() * 17) place(x + R() * 8, H - 1 - R() * 4, 96);
+  // a few young trees and saplings standing out in the field, in the quiet bands along the edges (never in the middle lane)
+  { const fx1 = FORT ? 540 + DX : W - 70, nT = 3 + ((R() * 3) | 0);
+    for (let k = 0, tries = 0; k < nT && tries < 30; tries++) {
+      const top = R() < 0.55, x = 96 + R() * (fx1 - 96), y = top ? 66 + R() * 10 : 204 + DY + R() * 12;
+      if (T.trees.some((t) => Math.abs(t.x - x) < 26 && Math.abs(t.y - y) < 14)) continue;
+      const n0 = T.trees.length; place(x, y, top ? y - 22 : 99, R() < 0.6 ? 0.42 + R() * 0.2 : 0.64 + R() * 0.16); if (T.trees.length > n0) k++; } }
   // leaf litter and shade under the canopy edges (forest)
   if (STYLE === 'lush') for (const t of T.trees) for (let k = 0; k < 40; k++) { const a = R() * 6.28, r = R() * 18, x = (t.x + Math.cos(a) * r) | 0, y = (t.y - 4 + Math.sin(a) * r * 0.6) | 0;
     if (clampP(x, y)) { const p = y * W + x; gv[p] = Math.max(-100, gv[p] - 14); if (R() < 0.25) gi[p] = LEAF; } }
@@ -284,6 +293,16 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       if (wm[(y | 0) * W + (x | 0)]) continue;
       T.decor.push({ x, y, kind, seed: 1 + ((R() * 6) | 0), burnable: !!BURNABLE[kind], burnt: false, img: null }); break;
     }
+  }
+  // heavy things a giant can tear up and hurl (js/props.js): boulders, logs and great spires of rock. They keep to the edge
+  // bands (and the odd one out in no man's land), clear of our camp and of each other, so the field still reads at a glance
+  const HEAVY = { lush: [['boulder', 3], ['log', 2]], snow: [['boulder', 3], ['log', 2]], ash: [['boulder', 3], ['log', 2]], cobble: [['boulder', 3], ['spire', 3]],
+    ice: [['boulder', 2], ['spire', 2]], magma: [['boulder', 3], ['spire', 2]], hell: [['boulder', 3], ['spire', 1]], styx: [['boulder', 2], ['log', 1]], throne: [['boulder', 3], ['spire', 1]] }[STYLE] || [];
+  for (const [kind, n] of HEAVY) for (let k = 0; k < n; k++) for (let tries = 0; tries < 12; tries++) {
+    const mid = R() < 0.15, x = mid ? 300 + R() * Math.max(40, (FORT ? 540 + DX : W - 100) - 300) : 90 + R() * ((FORT ? 556 + DX : W - 24) - 90);
+    const y = mid ? 100 + R() * (80 + DY) : R() < 0.5 ? 62 + R() * 14 : 202 + DY + R() * 16;
+    if (wm[(y | 0) * W + (x | 0)] || T.decor.some((o) => (o.kind === 'boulder' || o.kind === 'spire' || o.kind === 'log') && Math.abs(o.x - x) < 30 && Math.abs(o.y - y) < 12)) continue;
+    T.decor.push({ x, y, kind, seed: 1 + ((R() * 6) | 0), burnable: kind === 'log', burnt: false, img: null }); break;
   }
 
   })();
@@ -356,6 +375,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   T.knockTreesNear = (x, y, r) => { for (const t of T.trees) if (!t.fallen && Math.hypot(t.x - x, t.y - y) < r) knockTree(t); };
   T.burningCount = () => burning.size;
   T.dirtCol = () => dcol.slice(0, 3); // the biome's bare-earth colour (burrows, tunnel ridges)
+  T.groundRGB = (x, y) => { const xi = Math.max(0, Math.min(W - 1, Math.round(x))), yi = Math.max(0, Math.min(H - 1, Math.round(y))), i = (yi * W + xi) * 4; return [D[i], D[i + 1], D[i + 2]]; }; // the ground's own colour at a point (the wurm's tunnel ridge)
   T.snowy = SNOWY;
 
   // Footprints. ang = facing (radians), size = foot length px, kind = boot | bare | claw | paw.
@@ -446,10 +466,30 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
           if (w === 6) { px(cx - 2, capY + 1, 1, 1, SPOT); px(cx + 1, capY + 1, 1, 1, SPOT); px(cx - 1, capY, 2, 1, burnt ? LIT : '#ff8a78'); } // a mirrored pair of spots, bright crown
           else px(cx - 1, capY, 2, 1, burnt ? LIT : '#ff8a78'); }
         return c; }
-      case 'log': { const [c, gg] = mk(26, 10), P = A.pen(gg), bark = burnt ? '#1e1612' : '#5a3a22';
-        P.r(2, 2, 20, 6, bark); P.r(2, 2, 20, 1, A.shade(bark, 0.2)); P.e(22, 5, 2.6, 3.4, burnt ? '#2a1e16' : '#c8a070'); P.e(22, 5, 1.2, 1.6, burnt ? '#3a2a1e' : '#8a6238');
-        if (!burnt) for (let k = 0; k < 3; k++) P.e(5 + Rr() * 12, 2.5, 2, 1, '#4a8a30');
+      case 'log': { const [c, gg] = mk(26, 10), P = A.pen(gg), dark = STYLE === 'ash' || STYLE === 'magma' || STYLE === 'hell' || STYLE === 'throne', bark = burnt ? '#1e1612' : dark ? '#33261e' : STYLE === 'styx' ? '#3a3428' : '#5a3a22';
+        P.r(2, 2, 20, 6, bark); P.r(2, 2, 20, 1, A.shade(bark, 0.2)); P.e(22, 5, 2.6, 3.4, burnt ? '#2a1e16' : dark ? '#6a4a34' : '#c8a070'); P.e(22, 5, 1.2, 1.6, burnt ? '#3a2a1e' : dark ? '#3a281c' : '#8a6238');
+        for (let k = 0; k < 2; k++) P.l(5 + k * 8 + Rr() * 3, 4, 9 + k * 8 + Rr() * 3, 4.5, 0.7, A.shade(bark, -0.35)); // bark grain
+        if (!burnt && SNOWY) P.r(3, 1, 18, 1.6, '#eef4f8');
+        else if (!burnt && dark) { P.px(8 + Rr() * 8, 6, '#ff6a1a'); }
+        else if (!burnt) for (let k = 0; k < 3; k++) P.e(5 + Rr() * 12, 2.5, 2, 1, '#4a8a30');
         return fin(c, { noise: 0.1 }); }
+      case 'boulder': { // a great weathered rock, big enough that only a giant could lift it
+        const [c, gg] = mk(26, 19), P = A.pen(gg), dark = STYLE === 'ash' || STYLE === 'magma' || STYLE === 'hell' || STYLE === 'throne';
+        const base = dark ? '#3a302c' : STYLE === 'styx' ? '#3e3c48' : SNOWY ? '#767e8a' : STYLE === 'cobble' ? '#6a6a72' : '#7a7a80', w = 10 + Rr() * 1.5, h = 7 + Rr();
+        P.e(13, 18 - h - 0.5, w, h, base); P.e(20 + Rr() * 2, 15.5, 3.6, 2.6, A.shade(base, -0.08)); // the main mass and a chunk at its foot
+        P.e(10, 18 - h * 1.35, w * 0.55, h * 0.5, A.shade(base, 0.2)); P.e(17, 18 - h * 0.55, w * 0.5, h * 0.38, A.shade(base, -0.2)); // lit crown, shadowed flank
+        P.l(9 + Rr() * 3, 18 - h * 1.2, 12 + Rr() * 3, 18 - h * 0.55, 0.8, A.shade(base, -0.45)); P.l(16, 18 - h * 1.1, 18.5, 18 - h * 0.8, 0.7, A.shade(base, -0.4)); // cracks
+        if (SNOWY) { P.e(12, 18 - h * 1.62, w * 0.66, 2.2, '#f0f6fa'); P.px(19, 18 - h * 1.25, '#ffffff'); }
+        else if (STYLE === 'lush' || STYLE === 'cobble') { P.e(8 + Rr() * 3, 18 - h * 1.55, 3.6, 1.5, '#4a8a30'); P.px(11, 18 - h * 1.7, '#6aaa44'); }
+        else if (STYLE === 'magma' || STYLE === 'hell' || STYLE === 'throne') { P.l(7, 18 - h * 0.9, 11, 18 - h * 0.6, 1, '#ff7a1a'); P.l(11, 18 - h * 0.6, 14, 18 - h * 0.75, 1, '#ffb040'); }
+        return fin(c, { noise: 0.12 }); }
+      case 'spire': { // a great spike of rock (or ice) jutting out of the ground: a cave giant's javelin
+        const [c, gg] = mk(16, 28), P = A.pen(gg), ice = STYLE === 'ice' || STYLE === 'snow', col = ice ? '#a8d4ec' : STYLE === 'magma' || STYLE === 'hell' || STYLE === 'throne' ? '#3a2e2c' : '#5e6270', lean = (Rr() - 0.5) * 2;
+        P.p([[8 + lean, 1], [14, 27], [2, 27]], col); P.p([[8 + lean, 1], [10.5, 27], [8, 27]], A.shade(col, -0.22)); P.p([[8 + lean, 1], [5, 27], [2, 27]], A.shade(col, 0.16));
+        for (let k = 0; k < 4; k++) P.r(4 + k * 0.6, 9 + k * 4.5, 6 - k * 0.4, 1, A.shade(col, ice ? 0.3 : 0.12)); // growth bands
+        P.p([[3, 27], [1, 22], [5, 27]], A.shade(col, -0.1)); P.p([[13, 27], [15, 23], [11, 27]], A.shade(col, -0.15)); // stubby side spikes at its root
+        if (!ice && STYLE !== 'cobble') P.px(8 + lean * 0.7, 4, '#ff7a1a'); else if (ice) P.l(7 + lean * 0.6, 5, 7, 22, 0.7, '#e8faff');
+        return fin(c, { noise: ice ? 0.04 : 0.1 }); }
       case 'mossrock': case 'snowrock': case 'rock': case 'lavarock': { const [c, gg] = mk(16, 11), P = A.pen(gg), base = kind === 'lavarock' ? '#2e2624' : '#7a7a82';
         P.e(8, 6.5, 6.5, 4, base); P.e(6.5, 5, 3.5, 2.2, A.shade(base, 0.18));
         if (kind === 'mossrock') { P.e(6, 3.6, 3.6, 1.6, '#4a8a30'); P.px(9, 3, '#6aaa44'); }
@@ -615,6 +655,34 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     return (t.img = cached(`t${STYLE}:${sp}:${t.seed}:${sz}:${t.tint || 0}:${t.burnt ? 1 : 0}`, () => treeSpr(sp, t.seed, sz, t.tint || 0, t.burnt))); };
   const logImg = (t) => t.logImg || (t.logImg = cached(`l${STYLE}:${t.seed}:${t.burnt ? 1 : 0}`, () => prop('log', t.seed, t.burnt)));
   const propImg = (o) => o.img || (o.img = cached(`p${STYLE}:${o.kind}:${o.seed}:${o.burnt ? 1 : 0}`, () => prop(o.kind, o.seed, o.burnt)));
+  // ---------- pickable props: big units tear up rocks, logs, spires and whole trees to hurl or fight with (js/props.js) ----------
+  // mass is in the same units as a unit's radius: nobody lifts anything bigger than itself
+  const LIFTM = { rock: 6, mossrock: 6, snowrock: 6, lavarock: 6, stalagmite: 7, spikes: 7, log: 9, boulder: 11, spire: 10 };
+  const SPIRESP = { crystaltree: 1, icespire: 1, obsidian: 1 }; // crystal / ice / glass spire trees stay rooted (the field's own spires and stalagmites are thrown)
+  const treeSz = (t) => { const [, bh] = TSZ[t.sp] || [44, 52]; return Math.round(Math.min(t.size || 1, (t.maxH || 99) / (bh + 2)) * 10) / 10; };
+  T.liftOf = (o) => { // → { kind: 'rock' | 'log' | 'spire' | 'tree', mass } or null
+    if (!o || o.taken) return null;
+    if (o.sp) { if (o.fallen) return { kind: 'log', mass: 10 }; if (SPIRESP[o.sp]) return null; return { kind: 'tree', mass: Math.max(5, Math.round(treeSz(o) * 14)) }; }
+    const m = LIFTM[o.kind]; if (!m) return null;
+    return { kind: o.kind === 'log' ? 'log' : o.kind === 'stalagmite' || o.kind === 'spikes' || o.kind === 'spire' ? 'spire' : 'rock', mass: m + (o.kind === 'boulder' ? (o.seed % 3) : 0) };
+  };
+  // everything liftable within r of (x, y) that weighs at most maxMass (burning ones are skipped; o.claim says who is
+  // already on the way to it, and js/props.js decides whether that still holds)
+  T.pickables = (x, y, r, maxMass) => { const out = [];
+    for (const arr of [T.decor, T.trees]) for (const o of arr) { if (o.burning) continue; const dx = o.x - x, dy = o.y - y; if (dx * dx + dy * dy > r * r) continue;
+      const L = T.liftOf(o); if (L && L.mass <= maxMass) out.push({ o, x: o.x, y: o.y, kind: L.kind, mass: L.mass }); }
+    return out; };
+  T.props = () => T.pickables(0, 0, 1e5, 99).map((p) => ({ x: p.x, y: p.y, size: p.mass, kind: p.kind, taken: false }));
+  // lift it out of the field: it stops being drawn there. Returns what the lifter holds (its picture and what it is)
+  T.takeProp = (o) => { const L = T.liftOf(o); if (!L) return null;
+    let i = T.decor.indexOf(o); if (i >= 0) T.decor.splice(i, 1); else { i = T.trees.indexOf(o); if (i < 0) return null; T.trees.splice(i, 1); }
+    o.taken = true; const img = o.sp ? (o.fallen ? logImg(o) : treeImg(o)) : propImg(o);
+    return { kind: L.kind, mass: L.mass, img, sp: o.sp || null, flip: !!o.flip, burnt: !!o.burnt, seed: o.seed || 1, decor: o.sp ? null : o.kind, x: o.x, y: o.y }; };
+  // something set back down in the field (a thrown log, a rock that survived its landing)
+  T.dropProp = (kind, x, y, seed) => { if (x < 2 || y < 2 || x > W - 2 || y > H - 2 || T.isWater(x, y)) return null;
+    const o = { x, y, kind, seed: seed || 1 + ((Math.random() * 6) | 0), burnable: kind === 'log', burnt: false, img: null }; T.decor.push(o); return o; };
+  T.propPic = (kind, seed) => cached(`p${STYLE}:${kind}:${seed}:0`, () => prop(kind, seed, false)); // a prop's picture, without placing one
+  T.style = STYLE;
   // ---------- depth framing: far silhouettes behind the tree line, shading in front of it ----------
   const FR = { lush: ['#123012', '#1c4418', 'rgba(8,24,8,'], snow: ['#2a3c4e', '#3e5468', 'rgba(16,26,40,'], ash: ['#161010', '#2a1e1a', 'rgba(20,8,4,'],
     cobble: ['#16181e', '#2c3038', 'rgba(6,6,10,'], ice: ['#2a4258', '#4a6e8c', 'rgba(8,18,30,'], magma: ['#0e0808', '#24181a', 'rgba(14,4,2,'],

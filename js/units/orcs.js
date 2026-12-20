@@ -291,15 +291,15 @@
   //       legCol(T), boot(T), torso(G), back(G), head(G) , headGear(G), front(G), armGear(G, side, sx,sy,ex,ey,hx,hy),
   //       weapon(T), weapon2(T), face }
   function figure(sp, pose) {
-    const T = pose.tier || 1, atk = pose.atk || 0;
+    const T = pose.tier || 1, atk = pose.atk || 0, thr = pose.throw || 0; // thr: a throw, 1 cocked back, 2 let fly (battle.js throwAct)
     const H = Math.round(sp.H * (1 + (T - 1) * (sp.grow || 0))), u = H / 16, b = (sp.build || 1) * (1 + (T - 1) * (sp.bulk || 0));
     const W = Math.ceil(H * 2.9), HC = Math.ceil(H * 2.15);
     const S = surf(W, HC), P = S.P;
     const cx = Math.round(W * 0.42), fy = Math.round(H * 1.95);
-    const ph = pose.walk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
-    const legL = 5 * u * (sp.legK || 1), hipY = fy - legL - bob + (atk === 2 ? 0.5 * u : 0);
+    const ph = pose.walk || 0, sw = thr ? (thr === 2 ? 0.95 : 0.7) : atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk || thr ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
+    const legL = 5 * u * (sp.legK || 1), hipY = fy - legL - bob + (atk === 2 || thr ? 0.5 * u : 0);
     const tH = 5.4 * u * (sp.torsoK || 1), tW = 5 * u * b;
-    const lean = (sp.lean || 0) * u + (atk === 2 ? 0.9 * u : atk === 1 ? -0.5 * u : 0);
+    const lean = (sp.lean || 0) * u + (thr ? (thr === 1 ? -0.6 * u : 1.3 * u) : atk === 2 ? 0.9 * u : atk === 1 ? -0.5 * u : 0);
     const tTop = hipY - tH;
     const hr = 2.3 * u * (sp.headK || 1);
     const hx = cx + 0.6 * u + lean * 1.2 + (sp.headDX || 0) * u, hy = tTop - hr * 0.7 + (sp.headDY || 0) * u;
@@ -309,12 +309,15 @@
     // weapon + arm angles
     let wa = atk === 1 ? -2.35 : atk === 2 ? 0.55 : -0.95 + sw * 0.22;
     if (sp.wa) wa = sp.wa(atk, sw, wa, T);
+    const wName = sp.weapon && sp.weapon(T), pole = /spear|lance|pike|pitchfork|trident|javelin|halberd|glaive/.test(wName || '');
+    if (thr === 1) wa = pole ? -0.18 : -2.75; // cocked behind the head: a spear held level over the shoulder, anything else laid back
     const armL = 5.2 * u * (sp.armK || 1), aw = 1.9 * u * b * (sp.armW || 1);
-    const armA = wa + 1.25, eA = armA + 0.4, hA = armA - 0.3;
+    const armA = thr === 2 ? 0.2 : wa + 1.25, eA = thr === 1 ? -2.75 : armA + 0.4, hA = thr === 1 ? -1.75 : armA - 0.3; // (a throw: elbow back, hand up behind the head; then whipped through to the front)
     const ex = fsx + Math.cos(eA) * armL * 0.5, ey = shY + Math.sin(eA) * armL * 0.5;
     const hxf = ex + Math.cos(hA) * armL * 0.52, hyf = ey + Math.sin(hA) * armL * 0.52;
     let bA = atk === 1 ? 0.75 : atk === 2 ? 2.25 : Math.PI / 2 + 0.2 - sw * 0.55;
     if (sp.backArm) bA = sp.backArm(atk, sw, bA, T);
+    if (thr) bA = thr === 1 ? -0.5 : 2.35; // the other arm points the way, then swings back
     const bex = bsx + Math.cos(bA + 0.25) * armL * 0.5, bey = shY + Math.sin(bA + 0.25) * armL * 0.5;
     const bhx = bex + Math.cos(bA - 0.2) * armL * 0.5, bhy = bey + Math.sin(bA - 0.2) * armL * 0.5;
     Object.assign(Gx, { hand: [hxf, hyf], bhand: [bhx, bhy], wa, bA });
@@ -354,15 +357,16 @@
       for (let k = 0; k < 3; k++) P.r(cx - 0.2 * u + lean * 0.3, tTop + (3 + k * 0.9) * u, 1.2 * u, Math.max(1, 0.35 * u), tt.d); }
     if (sp.torso) sp.torso(Gx);
     // head
-    (sp.species === 'orc' ? headOrc : sp.species === 'hob' ? headHob : headGob)(Gx, sp.face ? sp.face(T) : {});
-    if (sp.headGear) { sp.headGear(Gx); if (Gx.eye && !(sp.masked && sp.masked(T))) eye2(P, ...Gx.eye); } // helms and caps: the eye still shows (masks keep their own)
+    const drawHead = () => { (sp.species === 'orc' ? headOrc : sp.species === 'hob' ? headHob : headGob)(Gx, sp.face ? sp.face(T) : {});
+      if (sp.headGear) { sp.headGear(Gx); if (Gx.eye && !(sp.masked && sp.masked(T))) eye2(P, ...Gx.eye); } }; // helms and caps: the eye still shows (masks keep their own)
+    if (thr !== 1) drawHead(); // (cocked for a throw, the arm is behind the head: the head goes on after it)
     if (sp.front) sp.front(Gx);
     // front arm + weapon
     const fc = armCol('front');
     P.limb(fsx, shY, ex, ey, aw, fc); P.limb(ex, ey, hxf, hyf, aw * 0.9, fc);
     if (sp.armGear) sp.armGear(Gx, 'front', fsx, shY, ex, ey, hxf, hyf);
-    const wpn = sp.weapon && sp.weapon(T);
-    if (wpn && !pose.unarmed) {
+    const wpn = wName;
+    if (wpn && !pose.unarmed && thr !== 2) { // (let fly: the hand is empty)
       // a chop or a lowered weapon never sinks into the ground: if any of it would land below the foot line, tilt it up
       // (toward level, on whichever side it points) a little at a time until it clears
       let wd = wa;
@@ -371,9 +375,10 @@
       WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 });
     }
     P.e(hxf, hyf, aw * 0.55, aw * 0.55, sk.b);
+    if (thr === 1) drawHead();
     if (sp.after) sp.after(Gx);
     const c = finishS(S, (sp.seed || 5) + (pose.walk || 0) * 3 + T * 11 + atk * 17);
-    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 } };
+    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 }, hand: [hxf - cx, hyf - fy] };
   }
 
   // ---------- head-gear helpers ----------
@@ -655,6 +660,18 @@
     return { c, ax: ox + 15 * s, ay: oy + 22.4 * s, h: oy + 22.4 * s - o.top, face: { x: o.head.x + 0.4 * s, y: o.head.y, r: 4.4 * s } };
   }
 
+  // the boar alone, saddle and all (the mount that crashes down when its rider is thrown)
+  function boarMountGen(pose, T) {
+    const s = K * [1.0, 1.06, 1.12][T - 1], W = Math.ceil(44 * s), H = Math.ceil(46 * s);
+    const S = surf(W, H), P = S.P, ox = 5 * s, oy = 20 * s;
+    const r = drawBoar(P, ox, oy, s, pose, T), bx = r.backX, by = r.backY;
+    if (T === 1) P.p([[bx - 4.6 * s, by + 0.8 * s], [bx + 3.6 * s, by + 0.6 * s], [bx + 3 * s, by + 3.4 * s], [bx - 4 * s, by + 3.6 * s]], C.fur);
+    else { P.p([[bx - 5.4 * s, by + 0.4 * s], [bx + 4.4 * s, by + 0.2 * s], [bx + 4 * s, by + 5.4 * s], [bx - 5 * s, by + 5.6 * s]], T >= 3 ? '#2a282e' : '#8a1a1a');
+      P.r(bx - 5.4 * s, by + 0.2 * s, 9.8 * s, 1.2 * s, T >= 3 ? '#8a1a1a' : C.leatherD); }
+    const c = finishS(S, 379 + (pose.walk || 0) * 3 + T * 7 + (pose.atk || 0) * 5);
+    return { c, ax: ox + 15 * s, ay: oy + 22.4 * s, h: oy + 22.4 * s - (r.hy - 4 * s), face: { x: r.hx, y: r.hy, r: 4.4 * s } };
+  }
+
   // =====================================================================================================
   // humanoid orcs on foot (the shared rig)
   // =====================================================================================================
@@ -685,6 +702,21 @@
         if (T >= 3) { gear.bracer(G, ex, ey, hx, hy, '#2a282e', true); gear.pauldron(G, sx, sy, side === 'front' ? '#3e3c44' : '#2a282e', { r: 2.0, spikes: side === 'front' ? 3 : 0, spikeCol: '#6a6872', trim: '#8a1a1a' }); } },
       weapon: () => 'cleaver', weapon2: (T) => (T >= 3 ? 'cleaver' : null) },
 
+    // THE BOAR RIDER ON FOOT (hidden): thrown from a dead boar; the same gear as in the saddle, a hand axe, the boar's T2 shield on his back
+    boar_rider_orc: { H: 21, headK: 1.02, build: 1.18, species: 'orc', skin: '#5e9038', lean: 0.5, seed: 337, muscles: true, grow: 0.04,
+      face: (T) => ({ scar: T >= 2, bigTusks: T >= 2, eye: T >= 3 ? '#ffb030' : '#ff3a24' }),
+      legCol: (T) => (T >= 3 ? '#2c2a30' : '#4a3424'), boot: (T) => (T >= 3 ? '#2a282e' : C.leatherD),
+      back(G) { boarBack({ P: G.P, s: G.u * 0.9, sx: G.cx, tTop: G.tTop, tW: G.tW, lean: G.lean, T: G.T, ph: G.pose.walk || 0 }); },
+      torso(G) { const T = G.T, { P, cx, tTop, hipY, tW, u, lean } = G;
+        gear.loin(G, T >= 3 ? '#4a1012' : C.fur);
+        if (T === 1) { P.l(cx - tW * 0.45 + lean * 0.4, tTop + 0.8 * u, cx + tW * 0.4 + lean * 0.3, hipY - 0.6 * u, 1.5, C.leatherD); P.l(cx + tW * 0.42 + lean * 0.8, tTop + 0.8 * u, cx - tW * 0.3, hipY - 0.6 * u, 1.3, C.leather); gear.necklace(G, C.bone); gear.belt(G, C.rope); }
+        else if (T === 2) { gear.vest(G, C.leather, true); gear.belt(G, C.leatherD, C.iron); }
+        else { gear.plate(G, '#34323a', '#8a1a1a'); gear.belt(G, '#1a181e', '#8a1a1a'); for (let k = 0; k < 5; k++) P.px(cx - tW * 0.35 + k * tW * 0.18 + lean * 0.6, tTop + 1 * u + k * 1.1 * u, k % 2 ? '#8a8a94' : '#4a4a52'); } },
+      headGear(G) { if (G.T === 1) helm.topknot(G, '#1e1a16'); else if (G.T === 2) helm.goggles(G); else helm.skull(G); },
+      armGear(G, side, sx, sy, ex, ey, hx, hy) {
+        if (G.T === 2) gear.bracer(G, ex, ey, hx, hy, C.leatherD, true);
+        if (G.T >= 3) { gear.bracer(G, ex, ey, hx, hy, '#2a282e'); if (side === 'front') gear.pauldron(G, sx, sy, '#3e3c44', { r: 1.6, spikes: 2, spikeCol: '#6a6872', trim: '#8a1a1a' }); } },
+      weapon: () => 'axe' },
     // THE RIDER ON FOOT (hidden): same gear story as the mounted rider; hand axe, javelins on the back, banner on T2+
     wyvern_rider_orc: { H: 25, headK: 1.0, build: 1.25, species: 'orc', skin: '#567f34', lean: 0.5, seed: 331, muscles: true, grow: 0.04,
       face: (T) => ({ scar: T >= 2, bigTusks: T >= 2, eye: T >= 3 ? '#ffb030' : '#ff3a24' }),
@@ -705,8 +737,10 @@
 
   A.register('wyvern_rider', (pose, tier) => cached(`wr|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.unarmed ? 1 : 0}|${pose.atkVar || ''}`, () => wyvernRiderGen(pose, tier, true)), { fly: true, atkVars: ['tail'] });
   A.register('wyvern_rider_mount', (pose, tier) => cached(`wm|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => wyvernRiderGen(pose, tier, false)), { fly: true, atkVars: ['tail'] });
-  A.register('wyvern_rider_orc', humanoidGen2('wyvern_rider_orc'), {});
-  A.register('black_orc', humanoidGen2('black_orc'), {});
+  A.register('wyvern_rider_orc', humanoidGen2('wyvern_rider_orc'), { throwPose: true });
+  A.register('boar_rider_orc', humanoidGen2('boar_rider_orc'), { throwPose: true });
+  A.register('boar_rider_mount', boarMountGen, {});
+  A.register('black_orc', humanoidGen2('black_orc'), { throwPose: true });
   A.register('boar_rider', boarRiderGen, {});
 
   // =====================================================================================================
@@ -724,8 +758,12 @@
       hybrid: { range: 12, on: 30, off: 60, shot: 0.7, melee: 1.1 },
       ability: { id: 'rider_axes', mana: 50, name: 'Axe Volley', desc: 'Throws hand axes at range and hacks with its axe up close. Its volley hurls throwing axes at the nearest enemies. Fights in a fury for a few seconds after the wyvern falls.', up: ['T2: 3 axes.', 'T3: 4 axes.'] } },
     boar_riders: { name: 'Boar Riders', tierNames: ['Boar Riders', 'Boar Raiders', 'Iron Tusk Riders'], race: 'Orcs', cls: 'brawler', rarity: 'uncommon', count: 2,
-      hp: 27, atk: 5.4, armor: 15, range: 14, speed: 46, aspd: 1.1, cost: 2, sprite: 'boar_rider', weapon: 'spear', rad: [9, 9.5, 10], foot: [3, 'claw'], biomes: ['forest', 'volcano'],
-      ability: { id: 'boar_charge', mana: 55, name: 'Tusk Charge', desc: 'The boar charges its target, goring it and knocking it flying.', up: ['T2: Tramples enemies in the way.', 'T3: The gored target is stunned.'] } },
+      hp: 23, atk: 5.4, armor: 15, range: 14, speed: 46, aspd: 1.1, cost: 2, tierMul: [0.92, 1.7, 2.8], sprite: 'boar_rider', weapon: 'spear', rad: [9, 9.5, 10], foot: [3, 'claw'], biomes: ['forest', 'volcano'],
+      transform: { at: 0, into: 'boar_rider_foot', heal: 1 },
+      ability: { id: 'boar_charge', mana: 55, name: 'Tusk Charge', desc: 'The boar charges its target, goring it and knocking it flying. When a boar falls, its rider jumps down and fights on with an axe.', up: ['T2: Tramples enemies in the way.', 'T3: The gored target is stunned.'] } },
+    boar_rider_foot: { name: 'Unhorsed Orc', tierNames: ['Unhorsed Orc', 'Unhorsed Raider', 'Iron Tusk Footman'], race: 'Orcs', cls: 'brawler', rarity: 'uncommon', hidden: true, count: 1,
+      hp: 7, atk: 3.4, armor: 15, range: 12, speed: 30, aspd: 1.05, cost: 2, tierMul: [1, 1.75, 2.9], sprite: 'boar_rider_orc', weapon: 'axe', foot: [2, 'boot'], passive: 'dismounted',
+      fromMount: { sprite: 'boar_rider_mount', race: 'Beasts', body: 'quad', rad: 9, off: 5 } },
     black_orc: { name: 'Black Orc Ironhide', tierNames: ['Black Orc', 'Black Orc Ironhide', 'Black Orc Warlord'], race: 'Orcs', cls: 'tank', rarity: 'epic', count: 1,
       hp: 255, atk: 18, armor: 40, range: 14, speed: 24, aspd: 1.3, cost: 5, sprite: 'black_orc', weapon: 'greataxe', heavy: true, rad: 9, foot: [4, 'boot'], passive: 'black_orc', biomes: ['volcano', 'magma', 'caves'],
       ability: { id: 'iron_wall', mana: 70, name: 'Iron Wall', desc: 'Its swings cleave nearby enemies. Iron Wall: bellows a challenge that forces nearby enemies to attack it, and hardens its armour.',
@@ -784,6 +822,33 @@
     const [rc, rg] = A.canvas(dh, dw); rg.imageSmoothingEnabled = false; rg.translate(0, dw); rg.rotate(-Math.PI / 2); rg.drawImage(dc, 0, 0);
     return (DEAD[T] = { walk: [{ c: rc }] });
   }
+  // ---------- RIDERS ON FOOT: every rider card. When the mount dies, it crashes down and its rider jumps clear and fights on ----------
+  // The rider def carries transform: { at: 0, into: '<foot id>', heal: 1 } (same unit, so its card, kills and stats carry over);
+  // the hidden foot def carries passive: 'dismounted' and fromMount: { sprite (the riderless mount), unarmed (use the rider sprite's
+  // riderless frames instead), def (a unit id whose body / blood the corpse takes) or race + body, rad, off, big, rage }
+  G.mountFall = (api, u, fm) => {
+    try {
+      const S = G.Art.sprite(fm.sprite, u.tier), spr = fm.unarmed ? Object.assign({}, S, { walk: S.unarmed }) : S;
+      const md = (fm.def && G.UNITS[fm.def]) || { id: fm.sprite, sprite: fm.sprite, race: fm.race || 'Beasts', body: fm.body || 'quad' };
+      if (api.FX.dieAt) api.FX.dieAt({ spr, def: md, x: u.x - u.face * (fm.off || 6), y: u.y + 2, face: u.face, alt: (u.alt || 0) + (u.z || 0), body: fm.body || 'quad', rad: fm.rad || 10, big: !!fm.big, dir: -u.face });
+    } catch (e) { /* the rider still gets down */ }
+    api.FX.dust(u.x, u.y, 12);
+  };
+  PS.dismounted = {
+    onStart(api, u) {
+      if (u._dismounted || !u.transformed) return;
+      u._dismounted = true; const fm = u.def.fromMount || {};
+      G.mountFall(api, u, fm);
+      if ((u.alt || 0) > 2) { u.z = Math.max(u.z || 0, u.alt); u.alt = 0; u.vz = Math.min(u.vz || 0, 0); } // thrown from a falling flyer: drops to the ground
+      else { u.z = Math.max(u.z || 0, 0.5); u.vz = 55; u.vx = u.face * 22; } // a hop down off the saddle, forward and clear of the carcass (which falls behind)
+      u.y += 3; // a step toward the viewer, so the rider stands in front of the fallen mount rather than inside it
+      api.text(u.x, u.y - u.spr.h - 10, 'DISMOUNTED', '#e8d0a0', 0.9);
+      if (fm.rage) api.buff(u, 'atk', 1 + fm.rage, 4); // furious about the mount
+      const extra = fm.crew ? fm.crew[Math.min(2, (u.tier || 1) - 1)] || 0 : 0; // a crewed mount (the war elephant's howdah): the rest of the crew jumps clear too
+      for (let i = 0; i < extra && api.summon; i++) { const s = api.summon(u, u.def.id, u.tier, u.x + u.face * (3 + i * 4), u.y + (i % 2 ? -8 : 8));
+        if (s) { s.z = 1; s.vz = 50; s.vx = u.face * (14 + i * 6); } }
+    },
+  };
   // dismounted: the wyvern crashes down, the rider lands beside it in a fury and keeps throwing axes between swings
   PS.wyv_dismount = {
     onStart(api, u) {
@@ -798,18 +863,22 @@
       if (u.manaMax) u.mana = Math.max(u.mana, u.manaMax * 0.6);
     },
     onTick(api, u, dt) {
-      if (!u.alive || u.channel || u.stun > 0) return;
+      if (!u.alive || u.channel || u.stun > 0 || u.throwA) return;
       if ((u.axeT = (u.axeT || 0) - dt) > 0) return;
       const foes = foesIn(api, u, 120); if (!foes.length) { u.axeT = 0.5; return; }
       const t = api.nearest(u, foes);
       if (api.dist(u, t) < u.rad + t.rad + 12) { u.axeT = 0.6; return; } // in melee: just chop
-      api.shoot(u, t, { kind: 'weapon', dmg: u.atk * u.ap * 0.8, speed: 185, arc: 12 });
-      u.swing = Math.max(u.swing || 0, 0.25); u.axeT = [3.2, 2.8, 2.4][u.tier - 1];
+      const o = { kind: 'weapon', dmg: u.atk * u.ap * 0.8, speed: 185, arc: 12 }; // (a fresh axe off his belt each time: nothing to fetch)
+      if (!(api.throwAct && api.throwAct(u, t, o, { any: true, range: 130, wind: 0.26 }))) { api.shoot(u, t, o); u.swing = Math.max(u.swing || 0, 0.25); }
+      u.axeT = [3.2, 2.8, 2.4][u.tier - 1];
     },
   };
   AB.rider_axes = (api, u, t, tier) => {
     const foes = foesIn(api, u, 170).sort((a, b) => api.dist(u, a) - api.dist(u, b)).slice(0, tier + 1); if (!foes.length) return;
-    foes.forEach((v, i) => api.shoot(u, v, { kind: 'weapon', dmg: u.atk * u.ap * [1.2, 1.35, 1.5][tier - 1], speed: 185 + i * 22, arc: 10 + i * 3 }));
+    const shot = (v, i) => ({ kind: 'weapon', dmg: u.atk * u.ap * [1.2, 1.35, 1.5][tier - 1], speed: 185 + i * 22, arc: 10 + i * 3 });
+    // one big wind-up, then the whole fistful of axes lets fly at once (the first from the hand, the rest fanned out after it)
+    if (api.throwAct && api.throwAct(u, foes[0], shot(foes[0], 0), { any: true, range: 170, wind: 0.3, onRelease: (api2, uu, t0, h) => foes.slice(1).forEach((v, i) => { if (v.alive) api2.shoot(uu, v, Object.assign(shot(v, i + 1), { img: G.weaponImg && G.weaponImg(uu), dir: uu.face }, h ? { x: h.x, y: h.y, z: h.z, sx: h.x, sy: h.y, sz: h.z } : {})); }) })) return;
+    foes.forEach((v, i) => api.shoot(u, v, shot(v, i)));
     u.swing = 0.3;
   };
 

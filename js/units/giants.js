@@ -209,7 +209,8 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.finish(c, { seed: (spec.seed || 9) + (pose.walk || 0) * 3 + atk * 7 + wing * 11, noise: 0.07, grad: 0.12 });
     if (spec.post) spec.post(c, jt, ox, oy, S);
-    return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + (head[0] + headR * 0.3) * S), y: Math.round(oy + head[1] * S), r: Math.round(headR * S * 1.35) } };
+    return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + (head[0] + headR * 0.3) * S), y: Math.round(oy + head[1] * S), r: Math.round(headR * S * 1.35) },
+      hand: [ox + hdN[0] * S, oy + hdN[1] * S], elbow: [ox + elN[0] * S, oy + elN[1] * S], handF: [ox + hdF[0] * S, oy + hdF[1] * S] }; // (hands: where a torn-up rock or tree club is held, js/props.js)
   }
 
   // ---------- weapons ----------
@@ -604,7 +605,8 @@
     VEIN = null;
     A.finish(c, { seed: sd + (pose.walk || 0) * 5 + (pose.atk || 0) * 3, noise: spec.noise || 0.12, grad: 0.12 });
     if (spec.post) spec.post(c, jt, ox, oy, S);
-    return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + hx * S), y: Math.round(oy + hy * S), r: Math.round(10 * S) } };
+    return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + hx * S), y: Math.round(oy + hy * S), r: Math.round(10 * S) },
+      hand: [ox + hdN[0] * S, oy + hdN[1] * S], elbow: [ox + elN[0] * S, oy + elN[1] * S], handF: [ox + hdF[0] * S, oy + hdF[1] * S] };
   }
   const GOLEMS = {
     clay_golem: { h: 30, kind: 'clay', cols: ['#9a6a4a', '#b0603a', '#a8583a'], core: '#ffd23a', runeCol: '#ffe08a', build: 1.05, crack: false, seed: 11, noise: 0.08, // raw clay → kiln-fired, rope-bound → iron-riveted
@@ -803,7 +805,7 @@
       ability: { id: 'gi_tremor', mana: 60, name: 'Tremor', desc: 'Shakes the earth, damaging and stunning enemies around it.', up: up('Wider tremor and a longer stun.', 'The ground splits into a crater; the stun lasts 1.4s.') } },
     air_elemental: { name: 'Air Elemental', race: 'Constructs', cls: 'assassin', rarity: 'rare', passive: 'gi_float', count: 1, hp: 70, atk: 10, armor: 0,
       range: 12, speed: 44, aspd: 0.8, cost: 3, sprite: 'gi_air_elemental', weapon: 'fists', rad: 8, hover: true, resist: { lightning: 0.5, poison: 1 },
-      ability: { id: 'gi_gale', mana: 50, name: 'Cyclone', desc: 'Whips up a cyclone that hurls enemies into the air.', up: up('A wider cyclone.', 'The cyclone strikes twice.') } },
+      ability: { id: 'gi_gale', mana: 50, name: 'Cyclone Form', desc: 'Becomes a roaring tornado for 2.6s and tears through the enemy: everything it passes is battered, and small units are caught up, spun and flung to crash onto their friends.', up: up('Spins for 3.2s.', 'A bigger tornado that hits harder and lifts larger foes.') } },
     // Giants
     ogre: { name: 'Ogre Brute', race: 'Giants', cls: 'brawler', rarity: 'uncommon', foot: [4, 'bare'], count: 1, hp: 48, atk: 8, armor: 5,
       range: 15, speed: 23, aspd: 1.4, cost: 2, sprite: 'gi_ogre', weapon: 'club', heavy: true, rad: 9, tameable: true,
@@ -874,7 +876,7 @@
     });
   };
   AB.gi_eruption = (api, u, t, tier) => {
-    const r = tier >= 3 ? 52 : tier >= 2 ? 42 : 34;
+    const r = tier >= 3 ? 62 : tier >= 2 ? 52 : 44; // (always wider than the golem's plain swarm slam)
     api.explode(u.x, u.y, r, u.atk * u.ap * 1.6, u, { ignite: 1, crater: tier >= 3, type: 'fire' });
     if (tier >= 3) for (let i = 0; i < 5; i++) { const a = i * 1.26; api.T.ignite(u.x + Math.cos(a) * r * 0.8, u.y + Math.sin(a) * r * 0.5, 10, 1); }
   };
@@ -895,19 +897,28 @@
     for (const v of near(api, u, u.x, u.y, r)) { api.damage(u, v, u.atk * u.ap * 1.2, {}); stun(v, sd); }
     if (tier >= 3) api.T.crater(u.x, u.y, 16); api.T.trample(u.x, u.y, r * 0.7, 0.6); boom(api, u.x, u.y, r, '#b89a70'); api.S.play('boom');
   };
+  // Cyclone Form: the elemental itself becomes a big tornado (js/tornado.js) for a few seconds and races into the enemy;
+  // it batters what it passes and flings small units out to land on their friends
   AB.gi_gale = (api, u, t, tier) => {
-    if (!t) return; const r = tier >= 2 ? 34 : 26, x = t.x, y = t.y;
-    const blow = () => { for (const v of near(api, u, x, y, r)) { api.damage(u, v, u.atk * u.ap * (tier >= 3 ? 1.2 : 1), {}); lift(u, v, 1.2); } api.FX.ring(x, y, r, '#dce8f2'); api.FX.dust(x, y, 10); api.S.play('swish'); };
-    blow();
-    if (tier >= 3) api.channel(u, 0.7, (api, u, dt, el) => { if (el + dt >= 0.7) blow(); });
+    const D = tier >= 2 ? 3.2 : 2.6, AP = u.atk * (u.ap || 1), Tr = api.T;
+    const X0 = Math.max(6, (Tr.campX || 0) + 4), X1 = Tr.wallX ? Tr.wallX - 6 : Tr.W - 6, Y0 = Tr.Y0 != null ? Tr.Y0 : 26, Y1 = Tr.Y1 != null ? Tr.Y1 : Tr.H - 6;
+    if (!G.Tornado) { if (t) for (const v of near(api, u, t.x, t.y, 30)) { api.damage(u, v, AP, {}); lift(u, v, 1.2); } return; }
+    G.Tornado.spawn(api, u, u.x, u.y, { follow: u, r: tier >= 3 ? 21 : 17, H: tier >= 3 ? 76 : 64, life: D, dps: AP * (tier >= 3 ? 0.75 : 0.6), liftMax: tier >= 3 ? 11 : 9, big: true });
+    api.channel(u, D, (api, u, dt) => {
+      const foes = api.enemies(u).filter((v) => v.alive && !v.gone && !api.flying(v));
+      const tg = foes.length ? foes.reduce((b, v) => (api.dist(u, v) < api.dist(u, b) ? v : b)) : null;
+      if (tg) { const dx = tg.x - u.x, dy = tg.y - u.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 6);
+        u.x = Math.max(X0, Math.min(X1, u.x + (dx / d) * 85 * dt * k + Math.sin(api.B.time * 5) * 10 * dt)); u.y = Math.max(Y0, Math.min(Y1, u.y + (dy / d) * 68 * dt * k));
+        u.face = Math.sign(dx) || u.face; u.moving = true; }
+    });
   };
   AB.gi_ogre_smash = (api, u, t, tier) => {
-    if (!t) return; const r = tier >= 2 ? 30 : 22, dmg = u.atk * u.ap * (tier >= 2 ? 2 : 1.6);
+    if (!t) return; const r = tier >= 2 ? 34 : 27, dmg = u.atk * u.ap * (tier >= 2 ? 2 : 1.6);
     for (const v of near(api, u, t.x, t.y, r)) { api.damage(u, v, dmg, {}); stun(v, 0.6); if (tier >= 3) lift(t, v, 1); }
     if (tier >= 3) api.T.crater(t.x, t.y, 10); boom(api, t.x, t.y, r, '#c8a070'); api.S.play('thud');
   };
   AB.gi_trunk_sweep = (api, u, t, tier) => {
-    const r = tier >= 2 ? 58 : 46, dmg = u.atk * u.ap * (tier >= 2 ? 1.8 : 1.5), f = u.face || 1;
+    const r = tier >= 2 ? 68 : 56, dmg = u.atk * u.ap * (tier >= 2 ? 1.8 : 1.5), f = u.face || 1;
     for (const v of api.enemies(u)) { if (api.flying(v)) continue; const dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy);
       if (d < r + (v.rad || 4) && dx * f > -8 && Math.abs(dy) < r * 0.8) { api.damage(u, v, dmg, { knock: 90 }); if (v.alive && v.rad < 12) { v.vx = (v.vx || 0) + f * 120; v.vy = (v.vy || 0) + Math.sign(dy) * 30; } if (tier >= 3) stun(v, 0.8); } }
     if (tier >= 3) for (let i = 1; i <= 3; i++) api.T.crater(u.x + f * i * 14, u.y + (i - 2) * 6, 6);
@@ -920,7 +931,7 @@
     if (api.B) api.B.shake = Math.max(api.B.shake || 0, 6); api.S.play('boom');
   };
   AB.gi_magma_slam = (api, u, t, tier) => {
-    if (!t) return; const r = tier >= 2 ? 34 : 26, dmg = u.atk * u.ap * 2;
+    if (!t) return; const r = tier >= 2 ? 38 : 31, dmg = u.atk * u.ap * 2;
     api.explode(t.x, t.y, r, dmg, u, { ignite: 1, type: 'fire' });
     if (tier >= 3) { const n = Math.max(2, Math.floor(api.dist(u, t) / 18)); for (let i = 1; i < n; i++) { const x = u.x + (t.x - u.x) * i / n, y = u.y + (t.y - u.y) * i / n; api.T.ignite(x, y, 8, 1); api.T.scorch(x, y, 6); for (const v of near(api, u, x, y, 10)) { api.damage(u, v, dmg * 0.4, { type: 'fire' }); st(api, v, 'burn', 3, 3, u); } api.FX.fireBit(x, y, 0, 3); } }
   };

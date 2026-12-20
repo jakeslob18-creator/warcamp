@@ -150,7 +150,7 @@
           from = cur; dmg *= 0.85; cur = foes.filter((v) => v.alive && !hit.has(v) && Math.hypot(v.x - from.x, v.y - from.y) < 70).sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]; }
         api.S.play('zap'); } },
     poison_cloud: { name: 'Poison Cloud', rarity: 'uncommon', kind: 'debuff', radius: 34, power: 6, dur: 5, bg: '#4a8a2a', col: '#b8ff8a', lbl: (T) => `POISON ${R0(T.p)}/s`,
-      txt: (T) => `A choking cloud hangs over the spot for ${T.d.toFixed(1).replace('.0', '')}s, poisoning enemies inside (${R0(T.p)} damage per second).`,
+      txt: (T) => `A choking cloud hangs over the spot for ${T.d.toFixed(1).replace('.0', '')}s, poisoning enemies inside (${R0(T.p)} damage per second, and poisoned foes hit up to 30% weaker).`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); let left = T.d, acc = 0;
         areaFx(api, x, y, T.r, T.d, '120,200,60', (ctx, a, k) => { if (rnd() < 0.5) api.FX.mote(x + (rnd() - 0.5) * T.r * 1.8, y + (rnd() - 0.5) * T.r * 0.8, 2, rnd() < 0.5 ? '#9adf5a' : '#5a8a2a', 1); });
         tick(api, (dt) => { left -= dt; acc += dt; if (acc >= 0.5) { acc = 0; for (const v of team(api, 1)) if (near(v, x, y, T.r)) api.status(v, 'poison', 1.2, T.p, null); } return left > 0; });
@@ -178,7 +178,8 @@
         for (const v of team(api, 1)) if (near(v, x, y, T.r) && !api.flying(v)) { api.damage(null, v, T.p, { knock: 25 }); if (v.alive) api.stun(v, T.v); api.FX.dust(v.x, v.y, 6); }
         for (let i = 0; i < 3; i++) ringFx(api, x, y, T.r * (0.45 + i * 0.3), '#c8a070'); for (let i = 0; i < 14; i++) { const a = rnd() * 7, d = rnd() * T.r; api.FX.dust(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.5, 2); }
         if (api.T.crater) api.T.crater(x, y, Math.min(16, T.r * 0.25)); api.S.play('boom'); } },
-    battle_hymn: { name: 'Battle Hymn', rarity: 'rare', kind: 'buff', radius: 999, vals: [0.25, 0.35, 0.45], bg: '#b08a2a', lbl: (T) => `+${R0(T.v * 100)}% ATK`,
+    battle_hymn: { name: 'Battle Hymn', rarity: 'rare', kind: 'buff', radius: 999, vals: [0.25, 0.35, 0.45], bg: '#b08a2a', lbl: (T) => `+${R0(T.v * 100)}% ATK +${R0(T.v * 40)} ARMOR`,
+      cardLbl: (T) => `+${R0(T.v * 100)}% ATK\n+${R0(T.v * 40)} ARMOR\nALL ALLIES 7s`, // the card shows the whole effect, a line each
       txt: (T) => `A rousing hymn: all allies +${R0(T.v * 100)}% attack and +${R0(T.v * 40)} armor for 7s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); for (const u of team(api, 0)) { u.buffs.push({ k: 'atk', v: 1 + T.v, t: 7 }, { k: 'armor', v: R0(T.v * 40), t: 7 }); api.FX.sparkle(u.x, u.y - u.spr.h * 0.7, '#ffd23a', 3); } api.S.play('horn'); } },
     holy_nova: { name: 'Holy Nova', rarity: 'rare', kind: 'heal', radius: 45, power: 30, bg: '#c8a030', col: '#fff0a0', lbl: (T) => `±${R0(T.p)}`,
@@ -214,7 +215,7 @@
         api.S.play('whoosh'); } },
 
     // --- legendary ---
-    far_realm: { name: 'Far Realm Gate', rarity: 'legendary', kind: 'summon', radius: 36, bg: '#2a0a3a', lbl: (T) => `SUMMON T${T.t}`, txt: (T) => `Draws a great summoning circle; a random legendary creature steps out at Tier ${T.t} and fights for you this battle (summons at 80% strength).`, cast: (api, x, y, t, sp) => summonSpell(api, x, y, G.spellTier(sp, t), sp) },
+    far_realm: { name: 'Outer Dark Gate', rarity: 'legendary', kind: 'summon', radius: 36, bg: '#2a0a3a', lbl: (T) => `SUMMON T${T.t}`, txt: (T) => `Draws a great summoning circle; a random legendary creature steps out at Tier ${T.t} and fights for you this battle (summons at 80% strength).`, cast: (api, x, y, t, sp) => summonSpell(api, x, y, G.spellTier(sp, t), sp) },
     judgment: { name: 'Divine Judgment', rarity: 'legendary', kind: 'dmg', radius: 40, power: 160, bg: '#c8a040', col: '#fff6c0', vals: [1.5, 1.75, 2],
       txt: (T) => `A pillar of holy light falls: ${R0(T.p)} radiant damage and a ${T.v}s stun to enemies under it; allies under it heal 25%.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; let hit = false; ringFx(api, x, y, T.r, '#fff6c0');

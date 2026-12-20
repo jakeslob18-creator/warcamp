@@ -80,7 +80,8 @@ G.Ragdoll = (() => {
         let nx = -1, ne = 1e9;
         for (let i = 0; i < es.length; i++) { const [x, e2] = es[i]; if (e2 <= 0 || x > bb.x0 + bb.w * 0.85) continue; let ahead = 0; for (let j = i + 1; j < es.length; j++) ahead = Math.max(ahead, es[j][1]);
           if (ahead >= e2 * 1.15 && ahead >= 3 && e2 < ne) { ne = e2; nx = x; } }
-        if (nx > 0 && ne <= ce * 0.85) { const q = (nx - bb.x0) / (bb.w - 1); if (q > 0.5 && q < 0.86) fr = [0, 0.2, q, 1]; } }
+        if (nx > 0 && ne <= ce * 0.85) { const q = (nx - bb.x0) / (bb.w - 1); if (q > 0.5 && q < 0.86) fr = [0, 0.2, q, 1]; }
+        if (f.ragNeck != null) { const q = (f.ragNeck - bb.x0) / (bb.w - 1); if (q > 0.4 && q < 0.9) fr = [0, 0.2, q, 1]; } } // a sprite can say where its neck is (several heads on one body)
       const QL = [[-1.1, 1.1], [-1.35, 0.6]], lim = body === 'serpent' ? [-0.55, 0.55] : body === 'spider' ? [-0.25, 0.25] : null; // tail joint, neck joint
       const xs = fr.map((q) => Math.round(bb.x0 + q * (bb.w - 1)));
       const midZ = (x) => { const r = runCol(clamp(x, bb.x0, bb.x1), ys, bot); return r ? ay - (r[0] + r[1]) / 2 : zs; };

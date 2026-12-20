@@ -32,7 +32,7 @@ G.UNITS = {
   farmhands: { name: 'Pitchfork Farmers', race: 'Humans', rarity: 'common', count: 3, hp: 10, atk: 2, armor: 0,
     range: 13, speed: 28, aspd: 1.0, cost: 1, sprite: 'farmer', weapon: 'pitchfork',
     ability: { id: 'charge', mana: 40, name: 'Charge', desc: 'Lunge forward and skewer for double damage.' } },
-  hobbits: { name: 'Hobbit Scrappers', race: 'Humans', rarity: 'common', count: 3, hp: 9, atk: 2, armor: 5,
+  hobbits: { name: 'Halfling Scrappers', race: 'Humans', rarity: 'common', count: 3, hp: 9, atk: 2, armor: 5,
     range: 10, speed: 30, aspd: 0.9, cost: 1, sprite: 'hobbit', weapon: 'dagger',
     ability: { id: 'snack', mana: 50, name: 'Second Breakfast', desc: 'Eat a snack and heal 50% HP.' } },
   militia_archers: { name: 'Militia Archers', race: 'Humans', rarity: 'common', count: 3, hp: 8, atk: 3, armor: 0,
@@ -167,7 +167,7 @@ G.tierStats = (def, tier) => {
   };
 };
 
-// Card / tooltip name for a tier (forms that change by tier: wyrmling → young → adult, spectator → gauth → beholder)
+// Card / tooltip name for a tier (forms that change by tier: wyrmling → young → adult, watcher → gazer → evil eye)
 G.unitName = (def, tier) => (def && def.tierNames && def.tierNames[(tier || 1) - 1]) || (def ? def.name : '?');
 
 // ===== CLASSES (sub-category of every unit) =====
@@ -180,7 +180,7 @@ G.CLASS_OF = {
   orc_warchief: 'tank', forest_troll: 'brawler', young_drake: 'brawler', archmage: 'mage', cyclops: 'brawler',
   elder_dragon: 'tank', ashen_wyrm: 'tank',
 };
-for (const k in G.UNITS) G.UNITS[k].cls = G.CLASS_OF[k] || 'brawler';
+for (const k in G.UNITS) if (G.UNITS[k].cls !== null) G.UNITS[k].cls = G.CLASS_OF[k] || 'brawler'; // (cls: null = no class at all)
 
 // ===== ABILITY UPGRADES (what each ability gains at Tier 2 / Tier 3) =====
 G.ABILITY_UP = {
@@ -262,7 +262,7 @@ G.CLASS_NAMES = { tank: 'Tank', brawler: 'Brawler', ranger: 'Ranger', marksman: 
 G.activeTraits = (cards) => {
   const ids = new Set((cards || []).filter((c) => c && G.UNITS[c.id] && c.kind !== 'spell').map((c) => c.id));
   const counts = {};
-  for (const id of ids) { const u = G.UNITS[id]; counts[u.race] = (counts[u.race] || 0) + 1; counts[u.cls] = (counts[u.cls] || 0) + 1; }
+  for (const id of ids) { const u = G.UNITS[id]; counts[u.race] = (counts[u.race] || 0) + 1; if (u.cls) counts[u.cls] = (counts[u.cls] || 0) + 1; } // (some units, like the great dragons, have no class)
   const out = [];
   for (const k in counts) {
     const t = G.TRAITS[k]; if (!t) continue;
