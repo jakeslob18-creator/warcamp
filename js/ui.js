@@ -329,6 +329,54 @@ G.drawItem = (c, it, x, y, w, h, t) => {
 
 // ---------- shared HUD + hand strip ----------
 G.drawMoney = (c, x, y, size = 16) => { const m = G.moneyShown == null ? RN.s.money : G.moneyShown; c.drawImage(G.icons.coin, x, y - size / 2, size, size); G.txt(c, '$' + Math.round(m), x + size + 4, y, '#ffd23a', size + 2); };
+// the collection box the hand lies in: a walnut rim with brass corners round a bed of red velvet. Baked once per size at
+// device resolution (soft nap, not pixel noise) and blitted 1:1 when the canvas transform allows
+const VELVET = { key: '', cv: null, K: 1 };
+G.drawVelvet = (c, x, y, w, h) => {
+  const K = Math.max(1, Math.min(4, Math.round((G.S || 3) * 100) / 100)), key = `${w}x${h}@${K}`;
+  if (VELVET.key !== key) {
+    const W = Math.ceil(w * K), H = Math.ceil(h * K), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+    const RIM = 6;
+    // the velvet: deep crimson, lighter where the nap catches the light across the middle, darker into the corners
+    g.save(); g.scale(K, K);
+    const vg = g.createLinearGradient(0, RIM, 0, h); vg.addColorStop(0, '#4a0911'); vg.addColorStop(0.35, '#7c1422'); vg.addColorStop(0.7, '#6a101c'); vg.addColorStop(1, '#3e070e');
+    g.fillStyle = vg; g.fillRect(0, RIM, w, h - RIM);
+    const sh = g.createRadialGradient(w * 0.42, RIM + (h - RIM) * 0.42, 4, w * 0.42, RIM + (h - RIM) * 0.42, w * 0.55); sh.addColorStop(0, 'rgba(255,110,130,0.13)'); sh.addColorStop(1, 'rgba(255,110,130,0)');
+    g.fillStyle = sh; g.fillRect(0, RIM, w, h - RIM);
+    for (const [x0, d] of [[0, 1], [w, -1]]) { const sg = g.createLinearGradient(x0, 0, x0 + d * 28, 0); sg.addColorStop(0, 'rgba(10,0,2,0.45)'); sg.addColorStop(1, 'rgba(10,0,2,0)'); g.fillStyle = sg; g.fillRect(Math.min(x0, x0 + d * 28), RIM, 28, h - RIM); }
+    g.restore();
+    // the nap: fine grain at device resolution, plus soft crushed patches where the pile lies the other way
+    const im = g.getImageData(0, Math.ceil(RIM * K), W, H - Math.ceil(RIM * K)), dd = im.data, ih = H - Math.ceil(RIM * K);
+    const cw = Math.ceil(W / (14 * K)) + 2, chh = Math.ceil(ih / (10 * K)) + 2, cells = []; let sd = 1234567;
+    const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
+    for (let i = 0; i < cw * chh; i++) cells.push(rnd());
+    const crush = (px, py) => { const fx = px / (14 * K), fy = py / (10 * K), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const v = (a, b2) => cells[Math.min(chh - 1, b2) * cw + Math.min(cw - 1, a)]; return (v(ix, iy) * (1 - sx) + v(ix + 1, iy) * sx) * (1 - sy) + (v(ix, iy + 1) * (1 - sx) + v(ix + 1, iy + 1) * sx) * sy; };
+    for (let py = 0; py < ih; py++) for (let px = 0; px < W; px++) { const i = (py * W + px) * 4, n = 1 + (rnd() - 0.5) * 0.12 + (crush(px, py) - 0.5) * 0.16;
+      dd[i] = Math.min(255, dd[i] * n); dd[i + 1] = Math.min(255, dd[i + 1] * n); dd[i + 2] = Math.min(255, dd[i + 2] * n); }
+    g.putImageData(im, 0, Math.ceil(RIM * K));
+    g.save(); g.scale(K, K);
+    // the box's lip casts a shadow onto the velvet
+    const ish = g.createLinearGradient(0, RIM, 0, RIM + 9); ish.addColorStop(0, 'rgba(12,0,3,0.7)'); ish.addColorStop(1, 'rgba(12,0,3,0)'); g.fillStyle = ish; g.fillRect(0, RIM, w, 9);
+    // walnut rim: grain, a lit top edge, a dark undercut
+    const rg = g.createLinearGradient(0, 0, 0, RIM); rg.addColorStop(0, '#7a4a24'); rg.addColorStop(0.45, '#5a3418'); rg.addColorStop(1, '#2e180a'); g.fillStyle = rg; g.fillRect(0, 0, w, RIM);
+    g.globalAlpha = 0.25; for (let gx = 0; gx < w; gx += 3) { g.fillStyle = (gx * 7919) % 5 < 2 ? '#2a1408' : '#8a5a30'; g.fillRect(gx, 1 + ((gx * 31) % 4), 2 + ((gx * 13) % 9), 0.6); } g.globalAlpha = 1;
+    g.fillStyle = '#c08a50'; g.fillRect(0, 0, w, 0.8); g.fillStyle = '#140804'; g.fillRect(0, RIM - 0.8, w, 0.8);
+    // brass corner caps with a rivet (the right one mirrored)
+    for (const d of [1, -1]) { g.save(); if (d < 0) { g.translate(w, 0); g.scale(-1, 1); }
+      const bg = g.createLinearGradient(0, 0, 10, RIM + 8); bg.addColorStop(0, '#fff0b0'); bg.addColorStop(0.35, '#d8a838'); bg.addColorStop(1, '#7a5418');
+      g.fillStyle = '#1a0e04'; g.beginPath(); g.moveTo(0, 0); g.lineTo(17, 0); g.lineTo(17, RIM + 0.6); g.lineTo(7, RIM + 0.6); g.lineTo(0.6, RIM + 8); g.lineTo(0, RIM + 8); g.closePath(); g.fill();
+      g.fillStyle = bg; g.beginPath(); g.moveTo(0, 0.6); g.lineTo(16.2, 0.6); g.lineTo(16.2, RIM - 0.3); g.lineTo(6.6, RIM - 0.3); g.lineTo(0, RIM + 6.8); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(0.6, 0.9, 15, 0.6);
+      g.fillStyle = '#5a3a10'; g.beginPath(); g.arc(5.5, 3.3, 1.6, 0, 7); g.fill(); g.fillStyle = '#ffe8a0'; g.beginPath(); g.arc(5, 2.8, 0.7, 0, 7); g.fill();
+      g.restore(); }
+    g.restore();
+    VELVET.key = key; VELVET.cv = cv; VELVET.K = K;
+  }
+  const t = c.getTransform ? c.getTransform() : null, cv = VELVET.cv;
+  if (t && Math.abs(t.b) < 1e-4 && Math.abs(t.c) < 1e-4 && Math.abs(t.a - VELVET.K) < 0.01 && Math.abs(t.d - VELVET.K) < 0.01) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cv, Math.round(t.a * x + t.e), Math.round(t.d * y + t.f)); c.restore(); }
+  else { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(cv, x, y, w, h); c.imageSmoothingEnabled = sm; }
+};
 G.HAND_W = 50; G.HAND_H = 70; // at card scale 1 (phones); G.CARD_K grows them on bigger screens
 G.drawHandStrip = (c, t, y, opts = {}) => {
   const s = RN.s, K = G.CARD_K || 1, cw = Math.round(G.HAND_W * K), ch = Math.round(G.HAND_H * K), nAll = s.hand.length + s.spells.length;
@@ -342,7 +390,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
     const ti = Math.max(0, Math.min(L.length - 1, Math.round((hd.x - cw / 2 - base) / step))), pv = L.filter((q) => q !== hd.card); pv.splice(ti, 0, hd.card); hd.ti = ti;
     if (sp) spells = pv; else hand = pv; }
   const all = [...hand, ...spells];
-  c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(0, y - 5, G.W, G.H - y + 5);
+  G.drawVelvet(c, 0, y - 10, G.W, Math.ceil(G.H - y + 10)); // the collection box
   let x = 8, hovI = -1;
   all.forEach((card, i) => { if (i === hand.length) x += 8; if (!hd && G.over(x, y, step, ch)) hovI = i; x += step; });
   x = 8;
@@ -366,6 +414,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
   const sel = G.handSel && all.includes(G.handSel) && !opts.onCard ? G.handSel : null;
   const order = all.map((cd, i) => i).sort((a, b) => (a === hovI) - (b === hovI) || (all[a] === sel) - (all[b] === sel));
   for (const i of order) { const cd = all[i], ok = fits(cd);
+    if (!(hd && cd === hd.card)) { c.fillStyle = 'rgba(18,0,4,0.42)'; c.fillRect(cd._hx + 2, y + 3, cw, ch); } // resting in the velvet
     if (hd && cd === hd.card) { c.save(); c.strokeStyle = 'rgba(255,210,58,0.55)'; c.setLineDash([3, 3]); c.strokeRect(cd._hx + 0.5, y + 0.5, cw - 1, ch - 1); c.restore(); continue; } // its landing spot
     G.drawCardFx(c, cd, cd._hx, y, cw, ch, { time: t, hover: i === hovI && (G.input.ptype === 'mouse' || !G.input.ptype), sel: cd === sel || ok || cd === opts.selected, dim: (opts.dim && opts.dim(cd)) || (gm && !ok) });
     if (ok) { const col = G.RAR[gm.rar].color, pu = 0.55 + Math.sin(t * 6) * 0.35; c.save(); c.globalAlpha = pu; c.strokeStyle = col; c.lineWidth = 2; c.strokeRect(cd._hx - 2, y - 2, cw + 4, ch + 4); c.restore();
@@ -454,7 +503,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.15.3', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.15.4', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

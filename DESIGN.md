@@ -283,6 +283,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.15.3
 - The hand is split again: units on the left, spells on the right. Drag a card along the strip to move it (units among units, spells among spells); the order is yours and is saved. A new card drops in where the rarity-then-species sort would put it, without reshuffling the rest.
 
+## v0.9.15.4
+- Your cards lie in a collection box: a walnut rim with brass corner caps round a bed of red velvet (soft nap and crushed patches, a shadow under the lip), and each card casts a small shadow into it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
