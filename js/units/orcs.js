@@ -564,7 +564,7 @@
   function wyvernRiderGen(pose, T, withRider) {
     const DA = G.DRAGON_ART; let at = null, M = null, info = null;
     const f = DA.drawDragon('wyvern', pose, T, {
-      pal: WYV_PAL[T - 1], k: [0.52, 0.58, 0.68][T - 1], wings: true, frontLegs: false, neckL: 0.78, head: 1.08, chub: [0.9, 0.96, 1.0][T - 1],
+      pal: WYV_PAL[T - 1], k: [0.52, 0.58, 0.68][T - 1], wings: true, frontLegs: false, neckL: 0.78, neckCtl: [9, -28], head: 1.08, chub: [0.9, 0.96, 1.0][T - 1],
       wingS: [0.92, 1.05, 1.2][T - 1], spikes: [3, 5, 8][T - 1], stinger: T >= 3 ? '#e8e0b0' : '#cfc390', veins: false, scars: T >= 3 ? undefined : false,
       extra: (g, P, a) => { at = a; M = g.getTransform(); drawSaddle(g, a, T); },
       postFinish: withRider ? (c) => { info = compositeRider(c, at, M, pose.atkVar ? Object.assign({}, pose, { atk: 0 }) : pose, T); } : null, // the rider holds on while the wyvern stings
@@ -719,8 +719,10 @@
       ability: { id: 'wyvern_raid', mana: 60, name: 'Sky Raid', desc: 'Always airborne: the rider hurls javelins at range while the wyvern bites and stings. Sky Raid: the wyvern dives on its target for heavy damage and venom. When the wyvern falls, the rider jumps down and fights on.',
         up: ['T2: The rider looses javelins at 2 more enemies as it dives.', 'T3: The dive slams the ground, stunning and battering everything nearby.'] } },
     wyvern_rider_orc: { name: 'Dismounted Rider', tierNames: ['Dismounted Rider', 'Dismounted Raider', 'Unhorsed Warlord'], race: 'Orcs', cls: 'brawler', rarity: 'legendary', hidden: true, count: 1,
-      hp: 150, atk: 18, armor: 25, range: 12, speed: 30, aspd: 1.0, cost: 6, sprite: 'wyvern_rider_orc', weapon: 'axe', hover: false, foot: [3, 'boot'], passive: 'wyv_dismount',
-      ability: { id: 'rider_axes', mana: 50, name: 'Axe Volley', desc: 'Hurls throwing axes at the nearest enemies. Fights in a fury for a few seconds after the wyvern falls.', up: ['T2: 3 axes.', 'T3: 4 axes.'] } },
+      hp: 150, atk: 18, armor: 25, range: 105, speed: 30, aspd: 1.0, cost: 6, sprite: 'wyvern_rider_orc', weapon: 'axe', hover: false, foot: [3, 'boot'], passive: 'wyv_dismount',
+      ranged: true, proj: 'weapon', // hybrid, like the Solar: hurls hand axes while foes are far, fights with the axe once one closes in
+      hybrid: { range: 12, on: 30, off: 60, shot: 0.7, melee: 1.1 },
+      ability: { id: 'rider_axes', mana: 50, name: 'Axe Volley', desc: 'Throws hand axes at range and hacks with its axe up close. Its volley hurls throwing axes at the nearest enemies. Fights in a fury for a few seconds after the wyvern falls.', up: ['T2: 3 axes.', 'T3: 4 axes.'] } },
     boar_riders: { name: 'Boar Riders', tierNames: ['Boar Riders', 'Boar Raiders', 'Iron Tusk Riders'], race: 'Orcs', cls: 'brawler', rarity: 'uncommon', count: 2,
       hp: 27, atk: 5.4, armor: 15, range: 14, speed: 46, aspd: 1.1, cost: 2, sprite: 'boar_rider', weapon: 'spear', rad: [9, 9.5, 10], foot: [3, 'claw'], biomes: ['forest', 'volcano'],
       ability: { id: 'boar_charge', mana: 55, name: 'Tusk Charge', desc: 'The boar charges its target, goring it and knocking it flying.', up: ['T2: Tramples enemies in the way.', 'T3: The gored target is stunned.'] } },

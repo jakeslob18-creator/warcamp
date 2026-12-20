@@ -522,7 +522,19 @@
     wrinkles(P, 24, by - 6, 50, 18, skD, 14, 5);
     const hx = 82 + gore * 2, hy = by - 14 - rear * 8 + gore * 6;
     P.e3(hx, hy, 14, 14, skin, 0.14); P.e(hx - 2, hy - 8, 8, 4, skL);
-    P.e3(hx - 9, hy + 2, 10, 13, skD, 0.1); P.e(hx - 9, hy + 3, 6.5, 9, '#b08a90'); P.l(hx - 15, hy - 4, hx - 13, hy + 10, 0.8, shade('#b08a90', -0.25));
+    // the ear, seen from outside: grey back of the ear with its folded top rim and veins (the pink inner face is hidden
+    // against the head). Drawn after the barding so it lies over the cloth, as a real ear flops over a saddle blanket
+    const ear = () => { const ex = hx - 10, ey = hy + 3, pt = (q) => q.map(([x, y]) => [ex + x, ey + y]);
+      // a tall flap hanging from the side of the head: broad at the top, a ragged back edge, tapering to a lobe
+      const flap = pt([[8, -11], [2, -13.5], [-5, -13], [-10, -9], [-11.5, -2], [-10.5, 5], [-7.5, 10.5], [-3, 15], [1, 13.5], [4, 8], [7, 1]]);
+      const path = (q) => { g.beginPath(); g.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) g.lineTo(q[i][0], q[i][1]); g.closePath(); };
+      path(flap); g.fillStyle = shade(skin, -0.05); g.fill(); g.lineJoin = 'round'; g.strokeStyle = '#34323a'; g.lineWidth = 1.4; g.stroke();
+      path(pt([[7, -10.5], [2, -12.5], [-5, -12], [-9.5, -8.5], [-10, -4], [-4, -6], [3, -6.5], [7, -5]])); g.fillStyle = shade(skin, 0.07); g.fill(); // light along the top
+      path(pt([[-10.5, 3], [-7.5, 10], [-3, 14], [0.5, 12.5], [-2, 8], [-6, 4]])); g.fillStyle = shade(skin, -0.22); g.fill(); // shadow in the lower back
+      g.lineCap = 'round'; g.strokeStyle = skL; g.lineWidth = 1.5; g.beginPath(); g.moveTo(ex - 9.5, ey - 8); g.quadraticCurveTo(ex - 4, ey - 13.5, ex + 7, ey - 10.5); g.stroke(); // the top edge folds forward
+      g.strokeStyle = shade(skin, -0.32); g.lineWidth = 0.9; g.beginPath(); g.moveTo(ex - 9, ey - 6.2); g.quadraticCurveTo(ex - 3.5, ey - 11.4, ex + 6.5, ey - 8.6); g.stroke(); // the crease under that fold
+      P.l(ex + 7.6, ey - 9, ex + 6.4, ey + 2, 1.2, skD); // where it hangs from the head
+      for (const [x0, y0, x1, y1] of [[ex + 3, ey - 5, ex - 0.5, ey + 9], [ex - 1.5, ey - 5, ex - 6, ey + 6], [ex - 6, ey - 4, ex - 9.5, ey + 1]]) P.l(x0, y0, x1, y1, 0.55, shade(skin, -0.2)); }; // veins
     const trunk = [], tSw = sw * 2;
     for (let i = 0; i <= 10; i++) { const t = i / 10; trunk.push([hx + 9 + t * 8 + (rear ? t * t * 10 : gore ? t * 12 : tSw * t), hy + 6 + (rear ? -t * 26 + t * t * 6 : t * 28 - (gore ? t * 12 : 0)), 5.2 - t * 3]); }
     trunk.forEach(([x, y, r]) => P.e(x + 0.4, y + 0.4, r, r, skD));
@@ -548,6 +560,7 @@
       rider(P, 50, by - 39, 2.3, '#6a5a3a', true);
       P.p3([[37, by - 33], [61, by - 33], [63, by - 22], [35, by - 22]], '#b08850');
       for (let x = 38; x < 62; x += 3) P.l(x, by - 32, x, by - 23, 0.7, '#7a5a30'); P.l(36, by - 28, 62, by - 28, 0.7, '#7a5a30'); P.r(36, by - 34, 26, 1.6, '#8a6a3a');
+      ear();
       rider(P, hx - 9, hy - 18, 2.1, '#d8c8a0', 'goad');
     } else if (T === 2) {
       P.p3([[26, by - 24], [72, by - 24], [76, by + 8], [24, by + 8]], '#7a5030'); P.r(24, by + 5, 52, 2.4, '#5a3a20');
@@ -558,6 +571,7 @@
       for (let x = 35; x < 66; x += 5) P.l(x, by - 37, x, by - 23, 0.7, WOOD_D); P.r(32, by - 39, 34, 1.6, WOOD_D);
       P.e3(40, by - 30, 3.4, 3.4, '#b83a2a'); P.e(40, by - 30, 1.2, 1.2, IRON); P.e3(58, by - 30, 3.4, 3.4, '#3a5aa0'); P.e(58, by - 30, 1.2, 1.2, IRON);
       P.p3([[30, by - 54], [68, by - 54], [63, by - 60], [35, by - 60]], '#b83a2a'); for (let x = 32; x < 68; x += 4) P.p([[x, by - 54], [x + 2, by - 51], [x + 4, by - 54]], '#f0c038');
+      ear();
       rider(P, hx - 9, hy - 19, 2.1, '#7a5030', 'goad', LEATHER);
     } else {
       P.p3([[24, by - 26], [74, by - 26], [78, by + 10], [22, by + 10]], STEEL);
@@ -569,6 +583,7 @@
       P.p3([[32, by - 44], [66, by - 44], [68, by - 24], [30, by - 24]], '#6a5a4a'); for (let y = by - 40; y < by - 25; y += 4) P.l(32, y, 67, y, 0.6, '#4a3e34');
       for (let x = 32; x < 68; x += 7) P.r(x, by - 48, 4.5, 4.5, '#6a5a4a'); P.r(30, by - 26, 38, 1.5, GOLD);
       for (const [x, col] of [[38, '#2a4ab8'], [49, '#c8202a'], [60, '#2a4ab8']]) { P.e3(x, by - 36, 3.6, 3.6, col); P.e(x, by - 36, 1.3, 1.3, GOLD); }
+      ear();
       rider(P, hx - 9, hy - 20, 2.1, '#3a4a8a', 'goad', STEEL);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -631,22 +646,22 @@
     const bark = T === 1 ? '#7a5a3a' : T === 2 ? '#6a4a30' : '#5a4232', bkD = shade(bark, -0.35), bkL = shade(bark, 0.18);
     const leaf = T === 1 ? ['#5aa83a', '#76c04a', '#3f8a2e'] : T === 2 ? ['#3f8a2e', '#5aa03a', '#2f6a24'] : ['#4a8a34', '#6aaa44', '#2f6a24'];
     const cx = 56, fy = 122, hip = 82 - bob, sh = 46 - bob;
-    const rootLeg = (o, near) => { const col = near ? bark : bkD; P.l3(cx + o, hip, cx + o * 1.2, fy - 6, 11, col);
+    const rootLeg = (o, near) => { const col = near ? bark : bkD; P.l3(cx + o, hip, cx + o * 1.2, fy - 6, 9, col);
       for (let i = -1; i <= 1; i++) P.l(cx + o * 1.2, fy - 6, cx + o * 1.2 + i * 7 + 2, fy, 3, col); P.l(cx + o - 2, hip + 6, cx + o - 1, fy - 12, 0.8, shade(col, -0.35)); };
     const branchArm = (sx, sy, a1, a2, near) => { const col = near ? bark : bkD; const ex = sx + Math.cos(a1) * 20, ey = sy + Math.sin(a1) * 20, fx = ex + Math.cos(a2) * 17, fy2 = ey + Math.sin(a2) * 17;
       P.l3(sx, sy, ex, ey, 8, col); P.l3(ex, ey, fx, fy2, 6, col);
       for (let i = 0; i < 4; i++) { const a = a2 + (i - 1.5) * 0.45; P.l(fx, fy2, fx + Math.cos(a) * 7, fy2 + Math.sin(a) * 7, 1.6, col); }
       if (near) for (let i = 0; i < 3; i++) P.e(ex + (fx - ex) * (0.3 + i * 0.25), ey + (fy2 - ey) * (0.3 + i * 0.25) - 3, 2.4, 1.6, leaf[i % 3]);
       return [fx, fy2]; };
-    rootLeg(-9 - sw * 5, false);
+    rootLeg(-7 - sw * 5, false);
     const [a1, a2] = pose.atk === 1 ? [-2.0, -2.5] : pose.atk === 2 ? [0.4, 1.0] : [1.2 + sw * 0.2, 1.6 + sw * 0.15];
-    branchArm(cx - 14, sh + 8, a1 + 0.3, a2 + 0.3, false);
-    rootLeg(9 + sw * 5, true);
-    P.p3([[cx - 13, sh - 8], [cx - 6, sh - 11], [cx + 6, sh - 11], [cx + 14, sh - 7], [cx + 18, sh + 6], [cx + 16, sh + 22], [cx + 19, hip + 2], [cx + 13, hip + 7], [cx - 13, hip + 7], [cx - 19, hip + 1], [cx - 16, sh + 22], [cx - 18, sh + 6]], bark);
-    for (let i = 0; i < 6; i++) { const x = cx - 13 + i * 5 + R() * 2; P.l(x, sh, x + (R() - 0.5) * 4, hip + 2, 1, bkD); P.l(x + 1.5, sh + 4, x + 1, hip - 4, 0.6, bkL); }
+    branchArm(cx - 11, sh + 8, a1 + 0.3, a2 + 0.3, false);
+    rootLeg(7 + sw * 5, true);
+    P.p3([[cx - 10, sh - 8], [cx - 4, sh - 11], [cx + 6, sh - 11], [cx + 13, sh - 7], [cx + 15, sh + 6], [cx + 12, sh + 22], [cx + 14, hip + 2], [cx + 10, hip + 7], [cx - 10, hip + 7], [cx - 13, hip + 1], [cx - 10, sh + 22], [cx - 12, sh + 6]], bark); // a lean trunk, narrowest at the waist
+    for (let i = 0; i < 6; i++) { const x = cx - 9 + i * 4 + R() * 1.5; P.l(x, sh, x + (R() - 0.5) * 4, hip + 2, 1, bkD); P.l(x + 1.5, sh + 4, x + 1, hip - 4, 0.6, bkL); }
     P.e(cx + 7, sh + 22, 3, 4, bkD); P.e(cx + 7, sh + 22, 1.6, 2.4, '#2a1a10');
-    if (T >= 2) { for (let i = 0; i < 6; i++) P.e(cx - 14 + R() * 26, sh + 6 + R() * 34, 3, 1.6, i % 2 ? '#5a8a3a' : '#4a7a2a'); P.e(cx - 15, hip - 6, 3, 1.4, '#c8b090'); P.r(cx - 15.5, hip - 6, 1, 3, '#e8dcc0'); P.e(cx - 18, hip - 2, 2.2, 1.1, '#d8a060'); }
-    if (T === 3) for (let i = 0; i < 4; i++) { const x = cx - 12 + i * 8; P.l(x, sh - 2, x + 1, sh + 18 + (i % 2) * 8, 0.8, '#3a7a2a'); P.e(x + 1, sh + 18 + (i % 2) * 8, 1.2, 1.2, '#ff9ac8'); }
+    if (T >= 2) { for (let i = 0; i < 6; i++) P.e(cx - 9 + R() * 20, sh + 6 + R() * 34, 3, 1.6, i % 2 ? '#5a8a3a' : '#4a7a2a'); P.e(cx - 11, hip - 6, 3, 1.4, '#c8b090'); P.r(cx - 11.5, hip - 6, 1, 3, '#e8dcc0'); P.e(cx - 13.5, hip - 2, 2.2, 1.1, '#d8a060'); }
+    if (T === 3) for (let i = 0; i < 4; i++) { const x = cx - 9 + i * 6.4; P.l(x, sh - 2, x + 1, sh + 18 + (i % 2) * 8, 0.8, '#3a7a2a'); P.e(x + 1, sh + 18 + (i % 2) * 8, 1.2, 1.2, '#ff9ac8'); }
     const fxc = cx + 6, fyc = sh + 4, eye = T === 3 ? '#ffe070' : T === 2 ? '#c8f070' : '#a8d860';
     P.p3([[fxc - 8, fyc - 4], [fxc + 9, fyc - 5], [fxc + 8, fyc - 1], [fxc - 7, fyc]], bkD); P.l(fxc - 7, fyc - 4.5, fxc + 8, fyc - 5.5, 0.9, bkL); // heavy brow
     P.e(fxc + 1.5, fyc + 3.5, 2.2, 3, bkL); // knotted nose
@@ -655,14 +670,14 @@
     P.p([[fxc - 5, fyc + 10], [fxc + 7, fyc + 10], [fxc + 3, fyc + (T === 3 ? 24 : 18)], [fxc - 2, fyc + (T === 3 ? 22 : 16)]], T === 1 ? '#6a9a3a' : '#4a7a2a');
     if (T >= 2) { P.l3(cx - 10, sh - 8, cx - 26, sh - 24, 3.4, bark); P.l3(cx + 10, sh - 9, cx + 27, sh - 26, 3.4, bark); P.l3(cx, sh - 10, cx + 2, sh - 30, 3, bark); }
     // canopy: one leafy mass, dark underside, lit clumps up-left
-    const crx = 22 + T * 4, cry = 13 + T * 2.5, ccy = sh - 16 - T * 2;
+    const crx = 19 + T * 3.4, cry = 13 + T * 2.5, ccy = sh - 16 - T * 2; // the crown a little narrower, to suit the leaner trunk
     P.e(cx + 1, ccy + 3, crx, cry, shade(leaf[2], -0.2));
     for (let i = 0; i < 16 + T * 6; i++) { const a = R() * 6.283, rr = Math.sqrt(R()); const lx = cx + Math.cos(a) * crx * 0.85 * rr, ly = ccy + Math.sin(a) * cry * 0.8 * rr;
       const lit = (lx - cx) / crx + (ly - ccy) / cry < -0.2; P.e3(lx, ly, 4 + R() * 3, 3 + R() * 2, lit ? leaf[1] : R() < 0.5 ? leaf[0] : leaf[2], 0.22); }
     for (let i = 0; i < 6 + T * 4; i++) P.px(cx - crx * 0.8 + R() * crx * 1.2, ccy - cry * 0.7 + R() * cry, shade(leaf[1], 0.45));
     for (let i = 0; i < 5; i++) { const lx = cx - crx * 0.7 + i * crx * 0.35; P.e(lx, ccy + cry * 0.75 + (i % 2), 2.6, 2, leaf[2]); } // drooping fringe
     if (T === 3) for (let i = 0; i < 12; i++) { const bx = cx - crx * 0.8 + R() * crx * 1.6, byy = ccy - cry * 0.7 + R() * cry * 1.3; P.e(bx, byy, 1.4, 1.2, i % 3 ? '#ff9ac8' : '#ffffff'); P.px(bx, byy, '#fff27a'); }
-    branchArm(cx + 15, sh + 8, a1, a2, true);
+    branchArm(cx + 13, sh + 8, a1, a2, true);
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.finish(c, { seed: 131 + ph * 3 + T * 17, noise: 0.13, grad: 0.1 });
     return { c, ax: cx * k, ay: fy * k, h: (fy - (sh - 16 - T * 2 - 13 - T * 2.5)) * k, face: { x: fxc * k, y: (fyc + 3) * k, r: 10 * k } };
@@ -673,15 +688,16 @@
     const k = K * (T === 3 ? 1.12 : T === 2 ? 1.05 : 1), [c, g, P] = mk(52 * k, 38 * k); g.scale(k, k);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), up = pose.atk === 1 ? 1 : 0, sl = pose.atk === 2 ? 1 : 0;
     const fur = T === 3 ? '#5a3a24' : '#6a4a2e', fD = shade(fur, -0.3), mark = T === 3 ? '#9aff6a' : '#6aa04a';
-    const lg = (x, o, near) => { const col = near ? fur : fD; P.l3(x, 22 - up * 4, x + o * 2.5, 33, 5, col); P.e(x + o * 2.5 + 1, 33.5, 3, 1.6, shade(col, -0.2)); for (let i = 0; i < 3; i++) P.px(x + o * 2.5 + i * 1.3, 34.5, '#e8e0d0'); };
-    lg(12, -sw, false); lg(32 - up * 2, sw, false);
+    // jointed legs shared with the brown bear (beasts.js): shoulder and haunch masses, elbow tucked back, knee forward, hock low
+    const L = G.Art.bearLegs(P, g, 34.8, shade, { size: 1.3, len: 1, claw: '#e8e0d0' }), p0 = ph * Math.PI / 2, byH = 21 - up * 1.5, byF = 21 - up * 5;
+    L.hind(12, byH, p0 + Math.PI, fD, false); L.fore(32 - up * 2, byF, p0, fD, false);
     P.e3(22, 20 - up * 3, 15, 9.5, fur, 0.16); P.e(28, 15 - up * 5, 9, 7, fur);
+    L.hind(16, byH, p0, fur, true); if (!up && !sl) L.fore(36, byF, p0 + Math.PI, fur, true);
     const hx = 38 + sl * 3, hy = 16 - up * 9 + sl * 3;
     P.e3(hx, hy, 6.5, 6, fur); P.e(hx + 5, hy + 1.6, 3.6, 2.6, shade(fur, 0.12)); P.e(hx + 7.5, hy + 1, 1.2, 1, '#1a1010');
     P.e(hx - 3, hy - 5, 2, 2, fur); P.e(hx - 3, hy - 5, 1, 1, fD); P.px(hx + 2.5, hy - 1.2, T === 3 ? '#bfff7a' : '#1a1010');
     if (pose.atk) { P.p([[hx + 3, hy + 3], [hx + 9, hy + 4], [hx + 4, hy + 6]], '#7a1a1a'); P.px(hx + 5, hy + 3.4, '#f0ead0'); }
-    lg(16, sw, true); lg(36 - up * 2 + sl * 3, -sw, true);
-    if (up || sl) { P.l3(36, 18 - up * 5, 44 + sl * 3, 18 - up * 12 + sl * 10, 4, fur); for (let i = 0; i < 3; i++) P.l(44 + sl * 3, 18 - up * 12 + sl * 10, 46 + sl * 3 + i, 16 - up * 12 + sl * 12 + i, 0.8, '#e8e0d0'); }
+    if (up || sl) L.fore(36 - up * 2 + sl * 3, byF - up * 4, 0, fur, true, { reach: [44 + sl * 3, 18 - up * 12 + sl * 10], bare: true }); // the swiping paw, in front of the head
     const ty = -up * 4;
     if (T >= 2) { // Thornhide: bark plates over shoulders and haunch, thorns down the spine
       P.p3([[23, 10 + ty], [33, 8 + ty], [35, 14 + ty], [25, 16 + ty]], '#7a6450'); P.l(24, 13 + ty, 33, 11 + ty, 0.7, '#4a3a2a');

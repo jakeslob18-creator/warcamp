@@ -3,6 +3,7 @@
 // Look: every pixel is composed from baked layers (detailed grass/floor, dirt, water, footprints),
 // so trampling, burning, craters, blood and footprints all repaint per pixel with soft edges.
 G.Terrain = function (biomeIdx, seed, opts = {}) {
+  if (opts.ship && G.ShipTerrain) return G.ShipTerrain(biomeIdx, seed, opts); // a ship's deck at sea (js/sea.js)
   const B = G.BIOMES[biomeIdx] || G.BIOMES[0], A = G.Art, R = A.rng(seed || 1);
   // size adapts to the screen (wider phones get a wider field); everything right of centre is laid out from DX
   const W = Math.max(640, Math.round((opts.w || 640) / 4) * 4), H = Math.max(272, Math.round((opts.h || 272) / 4) * 4), DX = W - 640, DY = H - 272, CS = 4, CW = W / CS, CH = H / CS, N = CW * CH, NP = W * H;
@@ -348,6 +349,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   function knockTree(t) { t.fallen = true; t.burning = 0; if (T.onSpawn) T.onSpawn('splinters', t.x, t.y - 10); }
   T.knockTreesNear = (x, y, r) => { for (const t of T.trees) if (!t.fallen && Math.hypot(t.x - x, t.y - y) < r) knockTree(t); };
   T.burningCount = () => burning.size;
+  T.dirtCol = () => dcol.slice(0, 3); // the biome's bare-earth colour (burrows, tunnel ridges)
+  T.snowy = SNOWY;
 
   // Footprints. ang = facing (radians), size = foot length px, kind = boot | bare | claw | paw.
   // Light feet flatten the grass in the foot's shape; heavy feet (size >= 6) stamp a dirt imprint with a crushed rim.
@@ -711,7 +714,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     if (pc.k === 'banner') {
       ctx.fillStyle = '#4a3220'; ctx.fillRect(pc.x, pc.y - 34, 2, 34); ctx.fillStyle = '#ffd23a'; ctx.fillRect(pc.x - 1, pc.y - 36, 4, 2);
       const wd = T.windAt(time), dd = wd < 0 ? -1 : 1, st = Math.min(1.4, Math.abs(wd)); // streams downwind, flaps harder in gusts
-      for (let i = 0; i < 14; i++) { const wv = Math.sin(time * (2.6 + st * 2.4) - i * 0.5) * (0.7 + st) * (i / 14), x = dd > 0 ? pc.x + 2 + i : pc.x - 1 - i;
+      const fph = time * 2.6 + 2.4 * T.windDir * T.windDrift(time); // flap phase: the integral of the flap rate (time × a rate that changes with time sped up without end in a long session)
+      for (let i = 0; i < 14; i++) { const wv = Math.sin(fph - i * 0.5) * (0.7 + st) * (i / 14), x = dd > 0 ? pc.x + 2 + i : pc.x - 1 - i;
         ctx.fillStyle = i < 2 ? '#2a4ab0' : '#3d6bff'; ctx.fillRect(x, (pc.y - 33 + wv) | 0, 1, 10 - (i > 10 ? (i - 10) * 2 : 0));
         if (i > 4 && i < 9) { ctx.fillStyle = '#ffd23a'; ctx.fillRect(x, (pc.y - 30 + wv) | 0, 1, 3); } }
       return;
@@ -892,7 +896,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       const fx = pc.x, fy = top + (CONE ? 2 : 4);
       ctx.fillStyle = '#2a1a10'; ctx.fillRect(fx, fy - 12, 1, 12);
       const wd = T.windAt(time), dd = wd < 0 ? -1 : 1, st = Math.min(1.4, Math.abs(wd));
-      for (let i = 0; i < 8; i++) { ctx.fillStyle = i < 2 ? A.shade(CAS.banner, -0.25) : CAS.banner; ctx.fillRect(dd > 0 ? fx + 1 + i : fx - 1 - i, (fy - 12 + Math.sin(time * (3 + st * 2.5) - i * 0.7 + pc.y) * (0.6 + st * 0.7)) | 0, 1, 4 - (i >> 1)); }
+      for (let i = 0; i < 8; i++) { ctx.fillStyle = i < 2 ? A.shade(CAS.banner, -0.25) : CAS.banner; ctx.fillRect(dd > 0 ? fx + 1 + i : fx - 1 - i, (fy - 12 + Math.sin(time * 3 + 2.5 * T.windDir * T.windDrift(time) - i * 0.7 + pc.y) * (0.6 + st * 0.7)) | 0, 1, 4 - (i >> 1)); }
     }
   }
 

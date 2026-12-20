@@ -717,14 +717,14 @@
     return G2;
   }
   // GOBLIN STOMPER (brawler): wooden frame + mallet → iron patches, banded hammer, 2 stacks, headlamp → riveted plating, spiked hammer, furnace, 3 stacks, banner
-  function stomperGen(pose, T) {
+  function stomperGen(pose, T) { const stk = []; // smokestack mouths (relative to the feet) for the live steam
     const s = K * (T >= 3 ? 1.12 : T >= 2 ? 1.05 : 1), W = Math.ceil(56 * s), H = Math.ceil(58 * s);
     const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2);
     const cx = 24 * s, fy = 54 * s, bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2 * s;
     const cabY = fy - 30 * s - bob, cabW = 20 * s, cabH = 14 * s, cabX = cx - cabW / 2;
     const wood = C.wood;
     const stacks = T >= 3 ? 3 : T >= 2 ? 2 : 1;
-    for (let k = 0; k < stacks; k++) { const x = cabX + 1.4 * s + k * 3.2 * s, top = cabY - (8 + k * 1.6) * s; P.r(x, top, 2.4 * s, cabY - top + 2 * s, k === 0 ? C.ironD : C.iron); P.r(x - 0.6 * s, top, 3.6 * s, 1.4 * s, C.ironD); smoke(P, x + 1.2 * s, top - 1.8 * s, s, ph + k, 3); }
+    for (let k = 0; k < stacks; k++) { const x = cabX + 1.4 * s + k * 3.2 * s, top = cabY - (8 + k * 1.6) * s; P.r(x, top, 2.4 * s, cabY - top + 2 * s, k === 0 ? C.ironD : C.iron); P.r(x - 0.6 * s, top, 3.6 * s, 1.4 * s, C.ironD); smoke(P, x + 1.2 * s, top - 1.8 * s, s, ph + k, 1); stk.push([x + 1.2 * s - cx, top - 1.8 * s - fy]); } // the plume itself is live smoke in battle, blown by the wind
     const leg = (off, front) => { const hx = cx + off * 0.4, kx = cx + off + 2 * s, ky = fy - 12 * s, fx = cx + off * 1.2, col = front ? wood : shade(wood, -0.25);
       P.limb(hx, cabY + cabH - 2 * s, kx, ky, 4.4 * s, col); P.l(hx, cabY + cabH - 1 * s, kx, ky, 1.6 * s, T >= 2 ? C.steel : C.ironD);
       P.se(kx, ky, 2.4 * s, 2.4 * s, T >= 2 ? C.iron : C.ironD); P.limb(kx, ky, fx, fy - 3 * s, 4 * s, col);
@@ -750,10 +750,10 @@
     if (T >= 2) for (const f of [-0.3, 0.3]) P.l(ex + nx * hl * f - dx * hw * 0.5, ey + ny * hl * f - dy * hw * 0.5, ex + nx * hl * f + dx * hw * 0.5, ey + ny * hl * f + dy * hw * 0.5, 1.3 * s, T >= 3 ? C.steelL : C.iron);
     if (T >= 3) for (const f of [-0.5, 0, 0.5]) { const bx = ex + nx * hl * f + dx * hw * 0.5, by = ey + ny * hl * f + dy * hw * 0.5; P.p([[bx - nx * 0.6 * s, by - ny * 0.6 * s], [bx + dx * 2 * s, by + dy * 2 * s], [bx + nx * 0.6 * s, by + ny * 0.6 * s]], C.steelL); }
     const c = finishS(S, 241 + ph * 3 + T * 7 + atk * 5, { noise: 0.06 });
-    return { c, ax: cx, ay: fy, h: fy - (pl.hy - pl.hr), face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.6 * s } };
+    return { c, ax: cx, ay: fy, h: fy - (pl.hy - pl.hr), face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.6 * s }, stacks: stk };
   }
   // GOBLIN CANNON WALKER (ranged): wooden stilts + one small cannon → iron plate, bigger gun, ammo crate → twin cannons, gold bands, 2 stacks, war flag
-  function cannonGen(pose, T) {
+  function cannonGen(pose, T) { const stk = []; // smokestack mouths (relative to the feet) for the live steam
     const s = K * (T >= 3 ? 1.1 : T >= 2 ? 1.05 : 1), W = Math.ceil(64 * s), H = Math.ceil(64 * s);
     const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2);
     const cx = 26 * s, fy = 60 * s, bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.4 * s;
@@ -764,7 +764,7 @@
       P.l(hx, bodyY + bH, kx, ky, 1.2 * s, C.ironD);
       P.p([[fx - 4 * s, fy], [fx + 5 * s, fy], [fx + 3 * s, fy - 3 * s], [fx - 3 * s, fy - 3 * s]], front ? C.woodD : shade(C.woodD, -0.25)); };
     leg(-sw * 4 * s - 3 * s, false);
-    for (let k = 0; k < (T >= 3 ? 2 : 1); k++) { const x = bX + 1.6 * s + k * 3.4 * s, top = bodyY - (9 + k * 2) * s; P.r(x, top, 2.4 * s, bodyY - top + 1 * s, C.ironD); P.r(x - 0.6 * s, top, 3.6 * s, 1.4 * s, C.iron); smoke(P, x + 1.2 * s, top - 1.6 * s, s, ph + k, 3); }
+    for (let k = 0; k < (T >= 3 ? 2 : 1); k++) { const x = bX + 1.6 * s + k * 3.4 * s, top = bodyY - (9 + k * 2) * s; P.r(x, top, 2.4 * s, bodyY - top + 1 * s, C.ironD); P.r(x - 0.6 * s, top, 3.6 * s, 1.4 * s, C.iron); smoke(P, x + 1.2 * s, top - 1.6 * s, s, ph + k, 1); stk.push([x + 1.2 * s - cx, top - 1.6 * s - fy]); }
     leg(sw * 4 * s + 3 * s, true);
     P.se(cx + recoil, bodyY + bH * 0.5, bW * 0.55, bH * 0.62, C.wood);
     P.clipE(cx + recoil, bodyY + bH * 0.5, bW * 0.55, bH * 0.62, () => { for (let k = 1; k < 5; k++) P.r(bX + (bW * k) / 5, bodyY - 2 * s, 1, bH + 4 * s, C.woodD); });
@@ -784,7 +784,7 @@
     }
     if (T >= 3) { const x = bX + bW - 1 * s, top = bodyY - 14 * s; P.l(x, bodyY, x, top, 1.2, C.woodD); P.p([[x, top + 0.5 * s], [x - 5 * s, top + 1.6 * s + sw * 0.6 * s], [x, top + 3.6 * s]], '#c02a2a'); }
     const c = finishS(S, 263 + ph * 3 + T * 7 + atk * 5, { noise: 0.06 });
-    return { c, ax: cx, ay: fy, h: fy - (pl.hy - pl.hr), face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.6 * s } };
+    return { c, ax: cx, ay: fy, h: fy - (pl.hy - pl.hr), face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.6 * s }, stacks: stk };
   }
 
 
@@ -973,8 +973,16 @@
       gear.belt(G, C.rope); gear.necklace(G, C.bone); },
     headGear(G) { const { P, hx, hy, hr, u, T } = G;
       if (T >= 2) helm.hood(G, T >= 3 ? '#1e1828' : '#3a2e48');
-      P.p([[hx + hr * 0.05, hy - hr * 0.55], [hx + hr * 1.25, hy - hr * 0.25], [hx + hr * 1.1, hy + hr * 0.45], [hx + hr * 0.1, hy + hr * 0.35]], C.bone); // bone mask
-      P.px(hx + hr * 0.55, hy - hr * 0.15, T >= 2 ? '#9dff7a' : C.ink);
+      // a carved bone mask strapped over the face, turned a little toward us so BOTH eye holes show (one hole in a white
+      // plate read as a cyclops eye): two dark sockets, red war-paint under each, a slot of a mouth and a pointed chin
+      const ink = C.ink, eyeC = T >= 2 ? '#9dff7a' : null, paint = T >= 3 ? '#7dff6a' : '#d83a2a';
+      P.l(hx - hr * 0.9, hy - hr * 0.45, hx + hr * 0.2, hy - hr * 0.35, 0.9 * u, '#6a4a2a'); // the strap round the head
+      P.p([[hx + hr * 0.05, hy - hr * 0.95], [hx + hr * 1.3, hy - hr * 0.85], [hx + hr * 1.4, hy + hr * 0.2], [hx + hr * 1.0, hy + hr * 1.05], [hx + hr * 0.75, hy + hr * 1.35], [hx + hr * 0.2, hy + hr * 0.75]], C.boneD); // rim
+      P.p([[hx + hr * 0.2, hy - hr * 0.8], [hx + hr * 1.2, hy - hr * 0.72], [hx + hr * 1.28, hy + hr * 0.2], [hx + hr * 0.95, hy + hr * 0.92], [hx + hr * 0.75, hy + hr * 1.15], [hx + hr * 0.32, hy + hr * 0.65]], C.bone); // face plate
+      const ey = hy - hr * 0.2, e1 = hx + hr * 0.5, e2 = hx + hr * 1.0;
+      for (const ex of [e1, e2]) { P.px(ex, ey, ink); P.px(ex, ey + u, paint); } // sockets, war paint under them
+      if (eyeC) { P.px(e1, ey, eyeC); P.px(e2, ey, eyeC); } // glowing eyes inside (tier 2+)
+      P.l(hx + hr * 0.5, hy + hr * 0.6, hx + hr * 1.0, hy + hr * 0.6, 0.8 * u, ink); // the mouth slot
       if (T >= 3) for (const s of [-1, 1]) { P.l(hx - hr * 0.2, hy - hr * 0.9, hx - hr * 0.2 + s * hr * 1.2, hy - hr * 2.3, 1.2 * u, C.boneD); P.l(hx - hr * 0.2 + s * hr * 0.8, hy - hr * 1.8, hx - hr * 0.2 + s * hr * 1.5, hy - hr * 1.6, 1.1 * u, C.boneD); } },
     after(G) { if (G.T >= 3) { const { P, hand, u, sw } = G; P.e(hand[0] + 2 * u, hand[1] - 11 * u + sw * u, 0.9 * u, 0.9 * u, '#7dff6a'); P.e(hand[0] - 2.4 * u, hand[1] - 8 * u - sw * u, 0.7 * u, 0.7 * u, '#b0ff9a'); } },
     weapon: () => 'totem' };

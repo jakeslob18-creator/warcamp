@@ -64,7 +64,7 @@ G.SandboxScene = () => {
       c.restore();
       if (st.phase === 'setup') {
         // placed groups: drag to move, tap to remove; hover/hold for details
-        for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; G.hit(sx - 16 * z, sy - 30 * z, 32 * z, 38 * z, { info: p.card, down: () => { drag = p; G.input.drag = { move: (mx, my) => { const [wx, wy] = toWorld(mx, my), [px, py] = clampPos(wx, wy); p.x = px; p.y = py; p.side = sideOf(px); }, drop: (mx, my, moved) => { drag = null; if (!moved) { placed = placed.filter((q) => q !== p); G.Sfx.play('sell'); } build(); } }; } }); }
+        for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; G.hit(sx - 16 * z, sy - 30 * z, 32 * z, 38 * z, { info: p.card, rclick: () => { placed = placed.filter((q) => q !== p); if (G.tip) G.tip.info = null; G.Sfx.play('sell'); build(); }, down: () => { drag = p; G.input.drag = { move: (mx, my) => { const [wx, wy] = toWorld(mx, my), [px, py] = clampPos(wx, wy); p.x = px; p.y = py; p.side = sideOf(px); }, drop: (mx, my, moved) => { drag = null; if (!moved) { placed = placed.filter((q) => q !== p); G.Sfx.play('sell'); } build(); } }; } }); }
         if (cam.z < 1.05) { G.txt(c, 'YOUR SIDE', 70, 30, '#9ac0ff', 10); G.txt(c, 'ENEMIES', G.W - 96, 30, '#ff9a9a', 10, 'right'); }
       }
       // header
@@ -95,11 +95,11 @@ G.SandboxScene = () => {
       G.txt(c, B.over ? 'Reset to change the setup and fight again' : 'Battle in progress...', 230, y0 + 25, '#cfc6d8', 11, 'left');
       return;
     }
-    // selected unit (tap to choose another)
+    // the selected unit (shown here; "Choose unit" picks another, right-click clears it)
     const cw = 50, ch = 70;
     if (st.pick) G.drawCard(c, { id: st.pick, kind: 'unit', tier: st.tier, uid: 'sb_pick' }, 8, y0, cw, ch, { time: t, sel: true });
-    else { c.fillStyle = '#140c10'; c.fillRect(7, y0 - 1, cw + 2, ch + 2); c.fillStyle = '#3a2a32'; c.fillRect(8, y0, cw, ch); G.txt(c, '+', 8 + cw / 2, y0 + 28, '#ffd23a', 22, 'center', true, true); G.txt(c, 'Pick', 8 + cw / 2, y0 + 52, '#e8dcc0', 10, 'center'); }
-    G.hit(8, y0, cw, ch, { click: openPicker, info: st.pick ? { id: st.pick, kind: 'unit', tier: st.tier } : null });
+    else { c.fillStyle = '#140c10'; c.fillRect(7, y0 - 1, cw + 2, ch + 2); c.fillStyle = '#231a20'; c.fillRect(8, y0, cw, ch); G.txt(c, 'No unit', 8 + cw / 2, y0 + ch / 2, '#6a5e70', 9, 'center'); } // an empty slot, not a second button: "Choose unit" picks
+    G.hit(8, y0, cw, ch, { info: st.pick ? { id: st.pick, kind: 'unit', tier: st.tier } : null, rclick: () => { if (!st.pick) return; st.recent = st.recent.filter((q) => q !== st.pick); st.pick = null; if (G.tip) G.tip.info = null; G.Sfx.play('sell'); } });
     // tier
     G.txt(c, 'Tier', 66, y0 + 6, '#cfc6d8', 9);
     for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), 64 + (i - 1) * 30, y0 + 14, 27, 20, st.tier === i ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 11 });
@@ -110,8 +110,9 @@ G.SandboxScene = () => {
     if (n) G.txt(c, 'Recent', rx, y0 + 4, '#a098b0', 9);
     st.recent.slice(0, n).forEach((id, i) => { const x = rx + i * (rw + 4), on = id === st.pick;
       G.drawCard(c, { id, kind: 'unit', tier: st.tier, uid: 'sb_r' + id }, x, y0 + 10, rw, rh, { time: t, sel: on });
-      G.hit(x, y0 + 10, rw, rh, { click: () => { st.pick = id; G.Sfx.play('cardSelect'); } }); });
-    if (!n) G.wrap(c, 'Pick a unit, then tap the left half of the field for your side or the right half for enemies. Tap a unit to remove it, drag to move it.', rx, y0 + 10, Math.max(120, room), 10, '#cfc6d8', 1.2);
+      G.hit(x, y0 + 10, rw, rh, { info: { id, kind: 'unit', tier: st.tier, uid: 'sb_r' + id }, click: () => { st.pick = id; G.Sfx.play('cardSelect'); },
+        rclick: () => { st.recent = st.recent.filter((q) => q !== id); if (st.pick === id) st.pick = st.recent[0] || null; if (G.tip) { G.tip.info = null; G.tip.sticky = null; } G.Sfx.play('sell'); } }); }); // right click: take it off the list
+    if (!n) G.wrap(c, 'Pick a unit, then tap the left half of the field for your side or the right half for enemies. Tap a unit to remove it, drag to move it. Right-click a card to take it off your list.', rx, y0 + 10, Math.max(120, room), 10, '#cfc6d8', 1.2);
     // right: battlefield options and fight
     const bx = G.W - 244;
     G.txt(c, G.BIOMES[st.biome].name, bx + 70, y0 + 8, '#f0e4c8', 10, 'center');

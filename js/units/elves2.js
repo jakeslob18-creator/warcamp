@@ -1,0 +1,322 @@
+// ===== WARCAMP — elves of the high eyries: Hawk Riders (uncommon), the Eagle Knight (rare) and the Roc (epic) =====
+// Unit data, sprite generators and abilities. The Roc's Sky Snatch uses the battle's carry grab (js/battle.js: snatch /
+// carryTick / fallLand): it swoops on a small enemy, climbs with it helpless in its talons, then drops it.
+(() => {
+  const A = G.Art, K = G.SCALE, sh = A.shade;
+  const GOLD = '#f2c44a', GOLD_D = '#a87a1c', SILVER = '#d8dee6', SILVER_D = '#8a94a2';
+
+  // ---------- drawing toolkit (base units, scaled by G.SCALE) ----------
+  function cv(w, h) { const [c, g] = A.canvas(Math.ceil(w * K), Math.ceil(h * K)); g.scale(K, K); return [c, g, A.pen(g)]; }
+  function ball(P, x, y, rx, ry, col, hl = 0.3) { P.e(x, y, rx, ry, sh(col, -0.3)); P.e(x - rx * 0.1, y - ry * 0.12, rx * 0.86, ry * 0.84, col); P.e(x - rx * 0.36, y - ry * 0.4, rx * 0.36, ry * 0.3, sh(col, hl)); }
+  function limb(P, x1, y1, x2, y2, w, col) { P.l(x1, y1, x2, y2, w, sh(col, -0.3)); P.l(x1 - w * 0.12, y1 - w * 0.14, x2 - w * 0.12, y2 - w * 0.14, w * 0.62, col); }
+  function glow(c, x, y, r, col, a = 0.5) {
+    const g = c.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.fillStyle = col;
+    for (let i = 3; i >= 1; i--) { g.globalAlpha = a * (0.16 + (3 - i) * 0.17); g.beginPath(); g.arc(Math.round(x * K), Math.round(y * K), Math.max(1, r * K * i / 3), 0, 7); g.fill(); }
+    g.restore();
+  }
+  // the two-pixel eye (elves: white, then the black pupil on the forward side), drawn after the finish so it stays crisp
+  function eye2(c, x, y, white = '#ffffff', pupil = '#140c10') { const g = c.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); const X = Math.round(x * K), Y = Math.round(y * K); g.fillStyle = white; g.fillRect(X, Y, 1, 1); g.fillStyle = pupil; g.fillRect(X + 1, Y, 1, 1); g.restore(); }
+  function dot(c, x, y, col) { const g = c.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = col; g.fillRect(Math.round(x * K), Math.round(y * K), 1, 1); g.restore(); }
+
+  // feathered wing (same build as the celestial wings): mode 0 folded, 1 up-stroke, 2 down-stroke; points back (−x)
+  const WING = [
+    { a: -1.95, al: 0.3, f: -2.7, fl: 0.2, s0: 1.62, s1: 1.88, sl: [0.62, 0.86], p0: 1.95, p1: 2.18, pl: [0.95, 1.02, 0.92] },
+    { a: -2.15, al: 0.42, f: -1.8, fl: 0.38, s0: 2.5, s1: 2.95, sl: [0.4, 0.5], p0: -2.95, p1: -1.88, pl: [0.6, 0.74, 0.84, 0.86, 0.74] },
+    { a: 3.0, al: 0.4, f: 2.55, fl: 0.34, s0: 1.55, s1: 1.95, sl: [0.38, 0.48], p0: 2.0, p1: 2.7, pl: [0.58, 0.7, 0.78, 0.8, 0.7] },
+  ];
+  function wing(P, sx, sy, mode, size, cols, o = {}) {
+    const w = WING[mode] || WING[0], tl = o.tilt || 0, lerp = (a, b, t) => a + (b - a) * t;
+    const A1 = w.a + tl, F1 = w.f + tl, E = [sx + Math.cos(A1) * w.al * size, sy + Math.sin(A1) * w.al * size];
+    const Wr = [E[0] + Math.cos(F1) * w.fl * size, E[1] + Math.sin(F1) * w.fl * size];
+    const at = (t) => (t < 0.5 ? [lerp(sx, E[0], t * 2), lerp(sy, E[1], t * 2)] : [lerp(E[0], Wr[0], t * 2 - 1), lerp(E[1], Wr[1], t * 2 - 1)]);
+    const feather = (r, d, L, fw, col, edge) => {
+      const ux = Math.cos(d), uy = Math.sin(d), qx = -uy, qy = ux, tip = [r[0] + ux * L, r[1] + uy * L];
+      P.p([[r[0] + qx * fw / 2, r[1] + qy * fw / 2], [r[0] + ux * L * 0.7 + qx * fw * 0.5, r[1] + uy * L * 0.7 + qy * fw * 0.5], tip,
+        [r[0] + ux * L * 0.8 - qx * fw * 0.32, r[1] + uy * L * 0.8 - qy * fw * 0.32], [r[0] - qx * fw / 2, r[1] - qy * fw / 2]], col);
+      P.l(r[0] + qx * fw * 0.42, r[1] + qy * fw * 0.42, tip[0] + qx * 0.2, tip[1] + qy * 0.2, 0.75, edge);
+      return tip;
+    };
+    const tips = [], np = w.pl.length, ns = Math.max(4, Math.min(7, Math.round((o.n || 9) * 0.6)));
+    for (let i = np - 1; i >= 0; i--) { const t = np === 1 ? 1 : i / (np - 1);
+      tips.push(feather(at(0.8 + t * 0.2), lerp(w.p0, w.p1, t) + tl, w.pl[i] * size, size * 0.14, i % 2 ? cols.base : sh(cols.base, -0.05), cols.line)); }
+    for (let j = ns - 1; j >= 0; j--) { const t = j / (ns - 1);
+      tips.push(feather(at(0.06 + t * 0.74), lerp(w.s0, w.s1, t) + tl, lerp(w.sl[0], w.sl[1], t) * size, size * 0.15, j % 2 ? cols.base : sh(cols.base, -0.04), cols.shade)); }
+    const band = (k, col) => { const pts = []; for (let i = 0; i <= 6; i++) pts.push(at(i / 6)); for (let i = 6; i >= 0; i--) { const t = i / 6, d = lerp(w.s0, w.s1, Math.min(1, t * 1.1)) + tl, q = at(t); pts.push([q[0] + Math.cos(d) * size * k, q[1] + Math.sin(d) * size * k]); } P.p(pts, col); };
+    band(0.3, cols.shade); band(0.2, cols.covert);
+    if (o.bars) for (let i = 1; i <= 4; i++) { const t = i / 4.6, d = lerp(w.s0, w.s1, t) + tl, q = at(t); P.l(q[0] + Math.cos(d) * size * 0.34, q[1] + Math.sin(d) * size * 0.34, q[0] + Math.cos(d) * size * 0.42, q[1] + Math.sin(d) * size * 0.42, Math.max(0.8, size * 0.05), o.bars); }
+    for (let i = 1; i <= 6; i++) { const t = i / 6.5, d = lerp(w.s0, w.s1, t) + tl, q = at(t), x = q[0] + Math.cos(d) * size * 0.19, y = q[1] + Math.sin(d) * size * 0.19;
+      P.e(x, y, size * 0.065, size * 0.055, cols.covert); P.l(x - size * 0.05, y + size * 0.04, x + size * 0.05, y + size * 0.04, 0.6, o.trim || cols.shade); }
+    P.l(sx, sy, E[0], E[1], size * 0.13, cols.covert); P.l(E[0], E[1], Wr[0], Wr[1], size * 0.11, cols.covert);
+    P.l(sx, sy - 0.3, E[0], E[1] - 0.3, 0.8, cols.light); P.l(E[0], E[1] - 0.3, Wr[0], Wr[1] - 0.3, 0.7, cols.light);
+    if (o.trim) P.e(E[0], E[1], size * 0.06, size * 0.06, o.trim);
+    const tp = tips[np - 1] || Wr; return { tx: tp[0], ty: tp[1], tips: tips.slice(0, np) };
+  }
+  const wingCols = (base, far, light) => { const b = far ? sh(base, -0.24) : base; return { base: b, shade: sh(b, -0.28), line: sh(b, -0.55), light: far ? sh(b, 0.06) : light || sh(base, 0.5), covert: sh(b, far ? 0.02 : 0.1) }; };
+
+  // ---------- a raptor in profile, facing right ----------
+  // o: { s, cx, by (body centre), fy (ground), fly, mode, atk, ph, pal, span, gear, crest, bars }
+  function bird(P, o) {
+    const s = o.s, { cx, by, fy, pal } = o, fly = o.fly, mode = o.mode, atk = o.atk || 0, ph = o.ph || 0, gear = o.gear || 0;
+    const hop = fly ? 0 : Math.abs(Math.sin(ph * Math.PI / 2)) * 0.5 * s;
+    const B = by - hop, perch = !fly && !atk;
+    const hx = cx + (fly ? 8.2 : 7.4) * s + (atk === 1 ? -0.8 * s : atk === 2 ? 0.8 * s : 0), hy = B - (fly ? 2.6 : 4.6) * s, hr = 2.7 * s;
+    // tail fan (barred), streaming behind
+    const tx = cx - 6.4 * s, ty = B + (fly ? 0 : 0.8 * s), fan = 5;
+    for (let i = 0; i < fan; i++) {
+      const a = Math.PI + (fly ? -0.04 : 0.22) + (i - 2) * 0.11 + Math.sin(ph * 1.3 + i) * 0.02, L = (8.2 + (i === 2 ? 0.8 : 0)) * s;
+      const ux = Math.cos(a), uy = Math.sin(a), qx = -uy, qy = ux, w2 = 1.2 * s;
+      P.p([[tx + qx * w2, ty + qy * w2], [tx + ux * L + qx * w2 * 1.1, ty + uy * L + qy * w2 * 1.1], [tx + ux * (L + 1.1 * s), ty + uy * (L + 1.1 * s)], [tx + ux * L - qx * w2 * 1.1, ty + uy * L - qy * w2 * 1.1], [tx - qx * w2, ty - qy * w2]], i % 2 ? sh(pal.tail, -0.12) : pal.tail);
+      for (let b = 0.45; b < 1; b += 0.22) P.l(tx + ux * L * b - qx * w2 * 0.9, ty + uy * L * b - qy * w2 * 0.9, tx + ux * L * b + qx * w2 * 0.9, ty + uy * L * b + qy * w2 * 0.9, 0.7, pal.bar);
+    }
+    // far wing
+    const span = o.span * s;
+    wing(P, cx - 0.4 * s, B - 2.4 * s, mode, span * (mode ? 0.86 : 0.7), wingCols(pal.wing, true), { n: 8, bars: o.bars ? sh(o.bars, -0.2) : null, tilt: mode ? 0 : 0.32 }); // folded wings lie along the back
+    // legs: perched on the ground, tucked back in flight, or thrust forward to strike
+    const leg = (x0, y0, x1, y1, near) => {
+      const tal = near ? pal.talon : sh(pal.talon, -0.25), pants = near ? pal.belly : sh(pal.belly, -0.2);
+      P.l(x0, y0, x0 + (x1 - x0) * 0.35, y0 + (y1 - y0) * 0.35, 2.1 * s, pants); P.l(x0 + (x1 - x0) * 0.3, y0 + (y1 - y0) * 0.3, x1, y1, 1.05 * s, tal);
+      return [x1, y1, tal];
+    };
+    const claws = (x, y, dir, open, tal) => { // three toes forward, one back, black hooked claws
+      const cl = '#1a1416';
+      for (const [dx, dy] of open ? [[2.4, -0.6], [2.6, 0.8], [1.8, 1.8]] : [[2.2, 0.2], [2, 0.9], [1.4, 1.3]]) { const ex = x + dir * dx * s, ey = y + dy * s; P.l(x, y, ex, ey, 0.75 * s, tal); P.l(ex, ey, ex + dir * 0.5 * s, ey + 0.5 * s, 0.6 * s, cl); }
+      P.l(x, y, x - dir * 1.3 * s, y + 0.5 * s, 0.7 * s, tal); P.px(x - dir * 1.6 * s, y + 0.8 * s, cl);
+    };
+    if (atk) { // talons forward (strike) — the near foot reaches furthest
+      const far = leg(cx + 0.5 * s, B + 3 * s, cx + (atk === 2 ? 8 : 5.8) * s, B + (atk === 2 ? 6.2 : 5.2) * s, false); claws(far[0], far[1], 1, atk === 1, far[2]);
+    } else if (fly) { const far = leg(cx - 0.6 * s, B + 3.2 * s, cx - 4.2 * s, B + 5 * s, false); claws(far[0], far[1], 1, false, far[2]); }
+    else { const far = leg(cx + 0.2 * s, B + 3.4 * s, cx + 0.8 * s, fy - 0.6 * s, false); claws(far[0], far[1], 1, false, far[2]); }
+    // body
+    ball(P, cx, B, 7.3 * s, 4.5 * s, pal.body, 0.22);
+    P.e(cx + 1.8 * s, B + 1.6 * s, 5.2 * s, 2.7 * s, pal.belly); // pale breast
+    for (let i = 0; i < 5; i++) P.l(cx + (0.2 + i * 1.3) * s, B + (0.8 + (i % 2) * 0.6) * s, cx + (0.6 + i * 1.3) * s, B + (2 + (i % 2) * 0.6) * s, 0.7, pal.streak); // breast streaks
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) P.e(cx - 4 * s + i * 2.2 * s + r * 1.1 * s, B - 2.6 * s + r * 1.5 * s, 1.2 * s, 0.8 * s, sh(pal.body, 0.1 - r * 0.08)); // back coverts
+    // gear: saddle / barding
+    if (gear >= 1) {
+      P.p([[cx - 3.2 * s, B - 3.6 * s], [cx + 2.6 * s, B - 3.9 * s], [cx + 3 * s, B - 1.8 * s], [cx - 3.4 * s, B - 1.4 * s]], pal.saddle);
+      P.l(cx - 3.2 * s, B - 1.5 * s, cx + 3 * s, B - 1.9 * s, 0.7 * s, gear >= 2 ? GOLD : sh(pal.saddle, 0.25)); // trim
+      P.l(cx + 0.2 * s, B - 1.6 * s, cx + 0.8 * s, B + 3.8 * s, 0.8 * s, sh(pal.saddle, -0.3)); // girth strap
+    }
+    if (gear >= 2) { // chest plate and a chanfron
+      P.p([[cx + 4.4 * s, B - 1.6 * s], [cx + 7 * s, B - 0.6 * s], [cx + 6.6 * s, B + 2.4 * s], [cx + 4 * s, B + 2.6 * s]], pal.metal);
+      P.l(cx + 4.6 * s, B - 1.2 * s, cx + 6.8 * s, B - 0.3 * s, 0.6, '#ffffff');
+    }
+    // perched near leg in front of the body
+    if (!atk && !fly) { const nr = leg(cx + 2 * s, B + 3.6 * s, cx + 2.8 * s, fy - 0.6 * s, true); claws(nr[0], nr[1], 1, false, nr[2]); }
+    else if (fly && !atk) { const nr = leg(cx + 0.6 * s, B + 3.4 * s, cx - 3 * s, B + 5.6 * s, true); claws(nr[0], nr[1], 1, false, nr[2]); }
+    else { const nr = leg(cx + 1.4 * s, B + 3.2 * s, cx + (atk === 2 ? 9 : 7) * s, B + (atk === 2 ? 5.4 : 4.4) * s, true); claws(nr[0], nr[1], 1, atk === 1, nr[2]); }
+    // neck and head: a raptor's flat crown, heavy brow, hooked beak
+    P.l(cx + 4 * s, B - 1.6 * s, hx - 1 * s, hy + 1.2 * s, 4.6 * s, pal.neck);
+    ball(P, hx, hy, hr, hr * 0.92, pal.head, 0.25);
+    if (o.crest) for (let i = 0; i < o.crest; i++) { const a = -2.5 - i * 0.18; P.l(hx - 1.2 * s, hy - 1.4 * s, hx - 1.2 * s + Math.cos(a) * (3.6 + i * 0.6) * s, hy - 1.4 * s + Math.sin(a) * (3.6 + i * 0.6) * s, 1.1 * s, i % 2 ? pal.crest : sh(pal.crest, 0.2)); }
+    P.p([[hx - 1 * s, hy - 1.5 * s], [hx + 2.4 * s, hy - 1.3 * s], [hx + 1.8 * s, hy - 0.6 * s], [hx - 0.6 * s, hy - 0.7 * s]], sh(pal.head, -0.38)); // brow ridge
+    const open = atk === 1 && o.screech;
+    P.e(hx + 2.4 * s, hy - 0.2 * s, 1 * s, 1 * s, pal.cere); // cere
+    P.p([[hx + 2.2 * s, hy - 1.1 * s], [hx + 4.6 * s, hy - 0.9 * s], [hx + 5.8 * s, hy + 0.2 * s], [hx + 5.5 * s, hy + 1.6 * s], [hx + 4.8 * s, hy + 1 * s], [hx + 2.4 * s, hy + (open ? 0.2 : 1) * s]], pal.beak); // upper beak with its hook
+    P.p([[hx + 4.9 * s, hy + 0.4 * s], [hx + 5.8 * s, hy + 0.3 * s], [hx + 5.5 * s, hy + 1.6 * s]], '#3a3434'); // dark tip
+    P.p([[hx + 2.3 * s, hy + (open ? 1.2 : 1) * s], [hx + 4.4 * s, hy + (open ? 2.4 : 1.4) * s], [hx + 2.6 * s, hy + (open ? 2.2 : 1.7) * s]], sh(pal.beak, -0.2)); // lower beak
+    P.l(hx + 2.2 * s, hy + 0.9 * s, hx + 4.6 * s, hy + 1.1 * s, 0.5, sh(pal.beak, -0.5)); // gape
+    if (gear >= 2) { P.p([[hx - 0.6 * s, hy - 1.9 * s], [hx + 2.2 * s, hy - 1.6 * s], [hx + 2.6 * s, hy - 0.4 * s], [hx + 0.2 * s, hy - 0.6 * s]], pal.metal); P.px(hx + 1 * s, hy - 1.4 * s, '#ffffff'); } // chanfron
+    // near wing (drawn last of the bird; a rider sits on top)
+    const nw = wing(P, cx + 0.6 * s, B - 2.7 * s, mode, span * (mode ? 1 : 0.8), wingCols(pal.wing, false, pal.wingLight), { n: 10, trim: gear >= 2 ? GOLD : null, bars: o.bars || null, tilt: mode ? 0 : 0.32 });
+    return { hx, hy, hr, eye: [hx + 0.9 * s, hy - 0.6 * s], seat: [cx - 0.4 * s, B - 3.9 * s], wingTip: [nw.tx, nw.ty], B };
+  }
+
+  // ---------- an elf rider in the saddle (facing right) ----------
+  // o: { r, T, fly, atk, ph, weapon: 'bow' | 'lance', cols }
+  function rider(P, X, Y, o) {
+    const r = o.r, T = o.T, C = o.cols, atk = o.atk || 0, flut = Math.sin((o.ph || 0) * 1.7) * 0.6 * r + (o.fly ? 0.6 * r : 0);
+    const lean = o.fly ? 0.32 : 0.18, sx = X + 6 * lean * r, sy = Y - 6 * r;
+    // cloak streaming back
+    P.p([[sx - 0.8 * r, sy + 0.2 * r], [sx - 7 * r, sy + 2 * r + flut], [sx - 6 * r, sy + 4.6 * r + flut * 0.7], [X - 1 * r, Y - 0.6 * r]], C.cloak);
+    P.l(sx - 0.8 * r, sy + 0.3 * r, sx - 6.6 * r, sy + 2.2 * r + flut, 0.7, sh(C.cloak, 0.25));
+    // near leg: thigh forward along the bird's back, shin down its side, boot in the stirrup
+    limb(P, X, Y, X + 2.4 * r, Y + 0.4 * r, 2 * r, C.pants); limb(P, X + 2.4 * r, Y + 0.4 * r, X + 2 * r, Y + 3.3 * r, 1.6 * r, C.pants);
+    P.r(X + 1.2 * r, Y + 3 * r, 2 * r, 1.1 * r, C.boots); if (T >= 2) P.r(X + 1.7 * r, Y + 1.2 * r, 1.3 * r, 1.3 * r, C.metal); // greave
+    // torso
+    P.p([[X - 1.2 * r, Y + 0.3 * r], [sx - 1.3 * r, sy], [sx + 1.5 * r, sy + 0.2 * r], [X + 1.7 * r, Y + 0.3 * r]], C.cloth);
+    P.p([[X - 0.2 * r, Y], [sx + 0.2 * r, sy + 0.4 * r], [sx + 1.4 * r, sy + 0.4 * r], [X + 1.6 * r, Y]], sh(C.cloth, 0.12));
+    if (T >= 2) { P.p([[X - 0.6 * r, Y - 1.4 * r], [sx - 0.8 * r, sy + 0.6 * r], [sx + 1.3 * r, sy + 0.6 * r], [X + 1.5 * r, Y - 1.4 * r]], C.metal); P.l(sx - 0.3 * r, sy + 1 * r, X + 0.2 * r, Y - 1.6 * r, 0.6, '#ffffff'); }
+    P.r(X - 1.1 * r, Y - 1.3 * r, 2.9 * r, 0.8 * r, C.belt); if (T >= 3) P.px(X + 0.3 * r, Y - 1.1 * r, GOLD);
+    if (T >= 2) { P.e(sx + 0.3 * r, sy + 0.5 * r, 1.4 * r, 0.95 * r, C.metal); P.e(sx + 0, sy + 0.2 * r, 0.6 * r, 0.3 * r, '#ffffff'); } // pauldron
+    // head
+    const hx = sx + 0.9 * r, hy = sy - 2.5 * r, hr = 2.15 * r;
+    P.e(hx - 1 * r, hy + 0.4 * r, 1.7 * r, 2.1 * r, C.hair); // hair at the back
+    P.l(hx - 1.6 * r, hy - 0.2 * r, hx - 4.6 * r, hy + 0.9 * r + flut * 0.5, 1.2 * r, C.hair); // streaming tail of hair
+    ball(P, hx, hy, hr, hr * 1.03, C.skin, 0.22);
+    P.e(hx - 0.4 * r, hy - 1.2 * r, 2 * r, 1.05 * r, C.hair); // hair on top
+    P.p([[hx - 0.4 * r, hy - 0.1 * r], [hx - 3 * r, hy - 2.6 * r], [hx - 0.9 * r, hy + 0.7 * r]], C.skin); // the long elf ear, swept back
+    P.l(hx - 0.7 * r, hy + 0.1 * r, hx - 2.4 * r, hy - 1.9 * r, 0.5, sh(C.skin, -0.25));
+    if (T === 2) { P.r(hx - hr * 0.9, hy - hr * 0.62, hr * 1.9, Math.max(0.8, 0.55 * r), C.metal); P.px(hx + 0.4 * r, hy - hr * 0.62, '#9affc8'); } // circlet with a leaf-green gem
+    if (T >= 3) { // winged elven helm, ear still showing
+      P.p([[hx - hr * 1.05, hy - hr * 0.2], [hx - hr * 0.9, hy - hr * 1.05], [hx + hr * 0.4, hy - hr * 1.2], [hx + hr * 1.05, hy - hr * 0.55], [hx + hr * 0.7, hy - hr * 0.3]], C.metal);
+      P.p([[hx - hr * 0.6, hy - hr * 0.95], [hx - hr * 2.4, hy - hr * 2.4], [hx - hr * 1.4, hy - hr * 0.8]], '#fffaf0'); P.l(hx - hr * 0.6, hy - hr * 0.95, hx - hr * 2.3, hy - hr * 2.3, 0.5, GOLD);
+      P.l(hx - hr * 0.9, hy - hr * 0.35, hx + hr * 0.9, hy - hr * 0.6, 0.6, GOLD);
+    }
+    P.px(hx + hr * 0.98, hy + 0.3 * r, sh(C.skin, -0.32)); // nose
+    // arms and weapon
+    let top = hy - hr * (T >= 3 ? 2.4 : 1.4);
+    const fs = [sx + 1 * r, sy + 0.8 * r];
+    if (o.weapon === 'bow') {
+      const draw = atk === 1, bowX = draw ? sx + 6.2 * r : sx + 4.6 * r, bowY = draw ? sy + 0.2 * r : sy + 2.2 * r, bh = 4.8 * r;
+      limb(P, fs[0], fs[1], bowX, bowY, 1.2 * r, C.cloth); P.e(bowX, bowY, 0.7 * r, 0.7 * r, C.skin);
+      const wood = T >= 3 ? '#f0e0a0' : T >= 2 ? '#c8a060' : '#7a4a24';
+      const ang = draw ? 0 : 0.5; // the bow stands upright when drawn, slants when held
+      for (let i = -6; i < 6; i++) { const a1 = (i / 6) * 1.05, a2 = ((i + 1) / 6) * 1.05;
+        const p1 = [bowX + Math.cos(a1) * 1.6 * r - Math.sin(ang) * Math.sin(a1) * bh, bowY + Math.sin(a1) * bh * Math.cos(ang)], p2 = [bowX + Math.cos(a2) * 1.6 * r - Math.sin(ang) * Math.sin(a2) * bh, bowY + Math.sin(a2) * bh * Math.cos(ang)];
+        P.l(p1[0], p1[1], p2[0], p2[1], 0.9 * r, wood); }
+      const tipU = [bowX + Math.cos(-1.05) * 1.6 * r - Math.sin(ang) * Math.sin(-1.05) * bh, bowY + Math.sin(-1.05) * bh * Math.cos(ang)], tipD = [bowX + Math.cos(1.05) * 1.6 * r - Math.sin(ang) * Math.sin(1.05) * bh, bowY + Math.sin(1.05) * bh * Math.cos(ang)];
+      if (T >= 2) { P.px(tipU[0], tipU[1], SILVER); P.px(tipD[0], tipD[1], SILVER); }
+      const nock = draw ? [sx - 0.6 * r, sy + 0.6 * r] : [bowX - 0.4 * r, bowY];
+      P.l(tipU[0], tipU[1], nock[0], nock[1], 0.4, '#e8e0d0'); P.l(nock[0], nock[1], tipD[0], tipD[1], 0.4, '#e8e0d0');
+      if (draw) { P.l(nock[0], nock[1], bowX + 2.6 * r, bowY, 0.6, '#d8c8a0'); P.px(bowX + 2.8 * r, bowY, SILVER); limb(P, sx - 0.2 * r, sy + 0.8 * r, nock[0], nock[1], 1.1 * r, sh(C.cloth, -0.1)); }
+      else limb(P, sx - 0.3 * r, sy + 0.9 * r, sx + 0.4 * r, sy + 3.4 * r, 1.1 * r, sh(C.cloth, -0.1)); // the drawing hand rests on the reins
+      top = Math.min(top, tipU[1]);
+    } else { // lance with a pennant
+      const ang = atk === 1 ? -0.05 : atk === 2 ? 0.06 : -0.62, reach = atk === 2 ? 2.6 * r : 0, len = (T >= 3 ? 17 : 15) * r;
+      const gx = sx + 1.8 * r + reach, gy = sy + 1.6 * r, ux = Math.cos(ang), uy = Math.sin(ang);
+      const bx = gx - ux * 4 * r, by2 = gy - uy * 4 * r, tx = gx + ux * len, ty = gy + uy * len;
+      limb(P, fs[0], fs[1], gx, gy, 1.25 * r, C.cloth); P.e(gx, gy, 0.75 * r, 0.75 * r, C.skin);
+      P.l(bx, by2, tx, ty, 0.95 * r, T >= 3 ? '#e8d8a8' : '#8a6a40'); P.l(gx - ux * 0.6 * r, gy - uy * 0.6 * r, gx + ux * 1.2 * r, gy + uy * 1.2 * r, 1.6 * r, T >= 2 ? C.metal : '#6a4a28'); // grip guard
+      P.p([[tx, ty], [tx + ux * 3.2 * r, ty + uy * 3.2 * r], [tx - uy * 0.9 * r, ty + ux * 0.9 * r]], SILVER); P.p([[tx, ty], [tx + ux * 3.2 * r, ty + uy * 3.2 * r], [tx + uy * 0.9 * r, ty - ux * 0.9 * r]], SILVER_D); // leaf blade
+      const pk = 0.32, px0 = bx + (tx - bx) * (1 - pk), py0 = by2 + (ty - by2) * (1 - pk), wv = Math.sin((o.ph || 0) * 2) * 0.8 * r;
+      P.p([[px0, py0], [px0 - ux * 3.6 * r + uy * 0.2, py0 - uy * 3.6 * r - 2.6 * r + wv], [px0 - ux * 5.4 * r, py0 - uy * 5.4 * r - 1 * r + wv], [px0 - ux * 0.6 * r, py0 - uy * 0.6 * r + 1.2 * r]], C.pennant); // pennant
+      if (T >= 2) P.l(px0, py0, px0 - ux * 4.4 * r, py0 - uy * 4.4 * r - 1.8 * r + wv, 0.5, GOLD);
+      limb(P, sx - 0.3 * r, sy + 0.9 * r, sx + 0.5 * r, sy + 3.4 * r, 1.1 * r, sh(C.cloth, -0.1)); // reins hand
+      top = Math.min(top, ty - 1 * r, py0 - 3 * r);
+    }
+    return { hx, hy, hr, eye: [hx + hr * 0.12, hy - 0.2 * r], top };
+  }
+
+  // ---------- palettes ----------
+  const HAWK = [
+    { body: '#8a5a32', belly: '#ecdcbc', streak: '#a87a4a', wing: '#7a4e2c', wingLight: '#e8d0a8', neck: '#8e6038', head: '#946640', tail: '#b4582e', bar: '#5a2e18', beak: '#d8c060', cere: '#f0c840', talon: '#e8c040', saddle: '#5a3a22', metal: SILVER, crest: '#6a4428' },
+    { body: '#7e5230', belly: '#ecdcbc', streak: '#a07040', wing: '#70482a', wingLight: '#f0dcb4', neck: '#86583a', head: '#8c6040', tail: '#b85c30', bar: '#4e2814', beak: '#d8c060', cere: '#f0c840', talon: '#e8c040', saddle: '#2f5a3a', metal: SILVER, crest: '#6a4428' },
+    { body: '#c8ccd4', belly: '#f8f8f6', streak: '#8a909c', wing: '#b4bac6', wingLight: '#ffffff', neck: '#d2d6de', head: '#e2e6ec', tail: '#d0d4dc', bar: '#6a7080', beak: '#e8d070', cere: '#f4d860', talon: '#f0d050', saddle: '#2a5a48', metal: '#e8eef6', crest: '#a8b0bc' },
+  ];
+  const EAGLE = [
+    { body: '#5a3a22', belly: '#6c4a2c', streak: '#4a2e18', wing: '#4c321e', wingLight: '#c8a068', neck: '#b88a44', head: '#c89a4a', tail: '#5a4028', bar: '#2e1e10', beak: '#e0c050', cere: '#f0c840', talon: '#e8c040', saddle: '#4a2e1a', metal: SILVER, crest: '#d0a050' },
+    { body: '#52361f', belly: '#664428', streak: '#44291a', wing: '#462e1c', wingLight: '#d8b070', neck: '#c49448', head: '#d4a650', tail: '#56402a', bar: '#2a1a0e', beak: '#e0c050', cere: '#f0c840', talon: '#e8c040', saddle: '#24486a', metal: SILVER, crest: '#e0b860' },
+    { body: '#3e2a1a', belly: '#4e3420', streak: '#2e1e12', wing: '#3a2818', wingLight: '#ffffff', neck: '#f4f2ea', head: '#fbfaf4', tail: '#f2f0e8', bar: '#c8c4b8', beak: '#f0cc40', cere: '#f4d040', talon: '#f0d040', saddle: '#1e3e6a', metal: '#f0e2a8', crest: '#ffffff' },
+  ];
+  const ROC = [
+    { body: '#6a4a2c', belly: '#8a6640', streak: '#4e3420', wing: '#5c3e24', wingLight: '#d8b478', neck: '#b8873e', head: '#c8964a', tail: '#5e4226', bar: '#3a2614', beak: '#d8c06a', cere: '#e8c860', talon: '#d8b040', saddle: '#5a3a22', metal: GOLD, crest: '#c8964a' },
+    { body: '#64462a', belly: '#86623e', streak: '#4a321e', wing: '#563a22', wingLight: '#e8c488', neck: '#cc9a46', head: '#dcaa52', tail: '#5a4026', bar: '#3a2614', beak: '#e0c46a', cere: '#ecc860', talon: '#dcb440', saddle: '#2e5a3a', metal: GOLD, crest: '#f0c050' },
+    { body: '#4a4c5a', belly: '#6a6e80', streak: '#383a46', wing: '#40424e', wingLight: '#f0f6ff', neck: '#dde2ea', head: '#eef1f6', tail: '#3e404c', bar: '#e8eef6', beak: '#f0d070', cere: '#f4d660', talon: '#f0cc40', saddle: '#2a3e6a', metal: GOLD, crest: '#bfe4ff' },
+  ];
+  const ELF = [
+    { skin: '#f0caa0', hair: '#f0e08a', cloth: '#3f8a5a', cloak: '#2f6a46', pants: '#2f5a3a', boots: '#4a3220', belt: '#5a3a20', metal: SILVER, pennant: '#4cc05a' },
+    { skin: '#f0caa0', hair: '#f4e8a0', cloth: '#2f6a4a', cloak: '#245a40', pants: '#24402f', boots: '#3a2818', belt: '#4a3018', metal: SILVER, pennant: '#4cc05a' },
+    { skin: '#f2d0aa', hair: '#f8f0c8', cloth: '#f2efe4', cloak: '#2e8a5e', pants: '#3a6a52', boots: '#3a2a1a', belt: '#a87a1c', metal: '#f0e2a8', pennant: '#ffffff' },
+  ];
+  const KNIGHT = [
+    { skin: '#ecc8a0', hair: '#e8ecf0', cloth: '#2a5a7a', cloak: '#1e4460', pants: '#22405a', boots: '#3a2a1a', belt: '#4a3018', metal: SILVER, pennant: '#4cc05a' },
+    { skin: '#ecc8a0', hair: '#eef2f6', cloth: '#24507a', cloak: '#1a3e62', pants: '#1e3a56', boots: '#2e2216', belt: '#3a2614', metal: '#dfe6ee', pennant: '#3d8bff' },
+    { skin: '#efcfa8', hair: '#ffffff', cloth: '#f4f0e2', cloak: '#1e4a8a', pants: '#2a4a7a', boots: '#2e2216', belt: GOLD_D, metal: '#f2e4aa', pennant: '#ffffff' },
+  ];
+
+  // ---------- generators ----------
+  function rideGen(kind) {
+    return (pose, T) => {
+      const knight = kind === 'eagle', s = knight ? [1.22, 1.3, 1.38][T - 1] : [1.02, 1.08, 1.14][T - 1], r = knight ? 1.12 : 1.04;
+      const W = 76 * s, H = 72 * s, [c, g, P] = cv(W, H);
+      const fly = !!pose.wing, mode = fly ? pose.wing : 0, atk = pose.atk || 0, ph = pose.walk || 0;
+      const cx = W * 0.5, fy = H - 12 * s, by = fly ? fy - 15 * s - (mode === 1 ? 1.2 : -0.8) * s : fy - 9.6 * s;
+      const pal = (knight ? EAGLE : HAWK)[T - 1], cols = (knight ? KNIGHT : ELF)[T - 1];
+      const b = bird(P, { s, cx, by, fy, fly, mode, atk: knight ? atk : 0, ph, pal, span: knight ? [18, 19.5, 21][T - 1] : [16, 17, 18.5][T - 1], gear: Math.min(2, T - 1 + (knight ? 1 : 0)), crest: knight && T >= 2 ? T : 0, bars: knight && T >= 3 ? '#ffffff' : null, screech: !knight });
+      const rd = pose.unarmed ? null : rider(P, b.seat[0], b.seat[1], { r, T, fly, atk: knight ? atk : atk, ph, weapon: knight ? 'lance' : 'bow', cols });
+      // reins from the rider's hand to the beak
+      if (rd) { const hx0 = b.seat[0] + (fly ? 2.4 : 1.6) * r, hy0 = b.seat[1] - 2.6 * r, n = 8; for (let i = 0; i <= n; i++) { const t = i / n, x = hx0 + (b.hx + 2.6 * s - hx0) * t, y = hy0 + (b.hy + 0.6 * s - hy0) * t + Math.sin(t * Math.PI) * 1.2; P.px(x, y, T >= 3 ? GOLD : '#4a2c16'); } }
+      A.finish(c, { seed: (knight ? 501 : 401) + T * 7 + ph * 3 + mode * 5 + atk * 11, noise: 0.06, outline: '#140c10' });
+      eye2(c, b.eye[0], b.eye[1], '#f4d040', '#140c10'); // the bird's fierce yellow eye
+      if (rd) eye2(c, rd.eye[0], rd.eye[1]);
+      if (knight && T >= 3) glow(c, b.hx, b.hy - 1 * s, 3 * s, '#fff6d0', 0.2);
+      const topY = Math.min(rd ? rd.top : b.hy - b.hr, b.hy - b.hr);
+      const fx = rd ? (rd.hx + b.hx) / 2 : b.hx, fyy = rd ? (rd.hy + b.hy) / 2 : b.hy;
+      return { c, ax: cx * K, ay: fy * K, h: (fy - topY) * K, face: { x: fx * K, y: fyy * K, r: Math.max(5 * s, Math.hypot((rd ? rd.hx : b.hx) - b.hx, (rd ? rd.hy : b.hy) - b.hy) / 2 + 3 * s) * K } };
+    };
+  }
+  function rocGen(pose, T) { // a great raptor; ~1.25× the phoenix
+    const s = [2.38, 2.67, 3][T - 1], W = 80 * s, H = 70 * s, [c, g, P] = cv(W, H);
+    const fly = !!pose.wing, mode = fly ? pose.wing : 0, atk = pose.atk || 0, ph = pose.walk || 0;
+    const cx = W * 0.52, fy = H - 12 * s, by = fly ? fy - 14 * s - (mode === 1 ? 1.2 : -0.8) * s : fy - 9.4 * s;
+    const pal = ROC[T - 1];
+    const b = bird(P, { s, cx, by, fy, fly, mode, atk, ph, pal, span: [19, 20.5, 22][T - 1], gear: 0, crest: T >= 2 ? T + 1 : 0, bars: T >= 3 ? pal.bar : null, screech: true });
+    if (T >= 2) { // elven gifts: feather charms braided into the neck ruff, and at T3 a gold war collar
+      for (let i = 0; i < (T >= 3 ? 3 : 2); i++) { const x = b.hx - 2.4 * s + i * 1.2 * s, y = b.hy + 2.6 * s + i * 0.6 * s; P.l(x, y, x - 0.6 * s, y + 2.4 * s, 0.5, '#4a2c16'); P.e(x - 0.6 * s, y + 2.8 * s, 0.6 * s, 0.6 * s, i % 2 ? '#4cc05a' : '#3d8bff'); }
+      if (T >= 3) { P.l(b.hx - 3.6 * s, b.hy + 2 * s, b.hx + 0.4 * s, b.hy + 3.6 * s, 1.1 * s, GOLD); P.l(b.hx - 3.4 * s, b.hy + 1.7 * s, b.hx + 0.2 * s, b.hy + 3.3 * s, 0.4 * s, '#fff6c0'); }
+    }
+    A.finish(c, { seed: 611 + T * 9 + ph * 3 + mode * 5 + atk * 11, noise: 0.07, outline: '#140c10' });
+    eye2(c, b.eye[0], b.eye[1], T >= 3 ? '#bfe4ff' : '#fff2b0', '#140c10');
+    if (T >= 3) glow(c, b.eye[0], b.eye[1], 2.2 * s, '#bfe4ff', 0.35);
+    return { c, ax: cx * K, ay: fy * K, h: (fy - (b.hy - b.hr) + 1.5 * s) * K, face: { x: b.hx * K, y: b.hy * K, r: 4.4 * s * K }, claw: fly ? [-3.4 * s * K, (b.B + 5.8 * s - fy) * K] : null }; // claw: where carried prey hangs (Sky Snatch)
+  }
+  A.register('elf_hawkrider', rideGen('hawk'), { fly: true });
+  A.register('elf_eagleknight', rideGen('eagle'), { fly: true });
+  A.register('elf_roc', rocGen, { fly: true });
+
+  // ---------- unit data ----------
+  const U = {
+    hawk_riders: { name: 'Hawk Riders', tierNames: ['Hawk Riders', 'Skywatch Riders', 'Gyrfalcon Riders'], race: 'Elves', cls: 'ranger', rarity: 'uncommon', count: 2, hp: 18, atk: 4.1, armor: 5,
+      range: 120, speed: 40, aspd: 1.15, cost: 2, sprite: 'elf_hawkrider', ranged: true, kite: true, proj: 'arrow', fly: true, hover: true, poise: 12, body: 'quad', foot: [2, 'claw'], biomes: ['forest', 'tundra'],
+      ability: { id: 'elf_hawkvolley', mana: 50, name: 'Talon Volley', desc: 'Looses 3 arrows at different enemies from the saddle.', up: ['T2: 4 arrows, and the enemies hit are pinned (slowed) for 2s.', 'T3: 5 arrows, and the hawk stoops on the nearest enemy for heavy talon damage.'] } },
+    eagle_knight: { name: 'Eagle Knight', tierNames: ['Eagle Knight', 'Eagle Lord', 'Sky Marshal'], race: 'Elves', cls: 'assassin', rarity: 'rare', count: 1, hp: 72, atk: 10.5, armor: 15,
+      range: 18, speed: 46, aspd: 1.2, cost: 3, sprite: 'elf_eagleknight', weapon: 'spear', fly: true, hover: true, poise: 30, rad: 11, body: 'quad', foot: [3, 'claw'], biomes: ['forest', 'tundra'],
+      ability: { id: 'elf_divinglance', mana: 50, name: 'Diving Lance', desc: 'Soars up and plunges onto the farthest enemy, lancing it for 2.4× damage and stunning it.', up: ['T2: The impact also strikes the enemies around it.', 'T3: Climbs again and dives on a second target.'] } },
+    roc: { name: 'Roc', tierNames: ['Young Roc', 'Roc', 'Storm Roc'], race: 'Elves', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 20, armor: 28,
+      range: 20, speed: 40, aspd: 1.25, cost: 5, tierMul: [1, 1.66, 2.85], sprite: 'elf_roc', weapon: 'bite', fly: true, hover: true, poise: 70, rad: [15, 16, 17], body: 'quad', foot: [5, 'claw'], biomes: ['forest', 'tundra'],
+      ability: { id: 'elf_skysnatch', mana: 60, name: 'Sky Snatch', desc: 'Swoops on a smaller enemy, carries it high into the sky — helpless — and drops it for heavy fall damage.', up: ['T2: Climbs higher and drops it onto its friends, crushing them too.', 'T3: Lifts bigger prey, and snatches a second victim straight after.'] } },
+  };
+  for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
+
+  // ---------- abilities ----------
+  const ABI = G.ABILITIES;
+  const ap = (u) => u.ap || 1;
+  ABI.elf_hawkvolley = (api, u, t, T) => {
+    const foes = api.enemies(u).filter((v) => !(v.invis > 0)).sort((a, b) => api.dist(u, a) - api.dist(u, b)); if (!foes.length) return;
+    const n = T >= 3 ? 5 : T >= 2 ? 4 : 3, list = foes.slice(0, n); if (t && t.alive && !list.includes(t)) list[0] = t;
+    for (let i = 0; i < n; i++) { const v = list[i % list.length]; api.shoot(u, v, { kind: 'arrow', dmg: u.atk * ap(u) * 1.1, speed: 250 + i * 14, arc: 3 + i * 3 });
+      if (T >= 2 && i < list.length && v.alive) v.buffs.push({ k: 'spd', v: 0.6, t: 2 }); }
+    api.S.play('bow'); api.FX.sparkle(u.x, u.y - u.alt - u.spr.h * 0.7, '#e8f0d8', 5);
+    if (T >= 3) { // the hawk stoops on the nearest foe
+      const tg = foes[0], a0 = u.alt; let hit = false;
+      api.channel(u, 0.55, (api, u, dt, el) => {
+        if (!tg.alive && !hit) { u.alt += (24 - u.alt) * Math.min(1, dt * 6); return; }
+        if (el < 0.25) { const k = el / 0.25; u.alt = a0 + (3 - a0) * k; u.x += (tg.x - u.face * (u.rad + tg.rad) - u.x) * Math.min(1, dt * 10); u.y += (tg.y - u.y) * Math.min(1, dt * 10); u.moving = true; u.swing = 0.2; }
+        else { if (!hit) { hit = true; api.damage(u, tg, u.atk * ap(u) * 2.2, { knock: 30 }); api.FX.blood(tg.x, tg.y, 8, 5, u.face, tg); api.S.play('hit'); } u.alt += (24 - u.alt) * Math.min(1, dt * 7); }
+      });
+    }
+  };
+  ABI.elf_divinglance = (api, u, t, T) => {
+    const pick = (not) => api.enemies(u).filter((v) => v !== not && !(v.invis > 0) && api.dist(u, v) < 260).sort((a, b) => api.dist(u, b) - api.dist(u, a))[0];
+    let tg = pick(null); if (!tg) return;
+    const D = 0.78, dives = T >= 3 ? 2 : 1; let n = 0, hit = false, x0 = u.x, y0 = u.y, a0 = u.alt;
+    u.face = Math.sign(tg.x - u.x) || u.face; api.S.play('whoosh'); api.label(u, 'Diving Lance!');
+    api.channel(u, D * dives, (api, u, dt, el) => {
+      const e = el - n * D;
+      if (e >= D && n + 1 < dives) { n++; hit = false; x0 = u.x; y0 = u.y; a0 = u.alt; tg = pick(tg) || tg; u.face = Math.sign(tg.x - u.x) || u.face; api.S.play('whoosh'); return; }
+      if (!tg || !tg.alive) { if (!hit) { const nt = pick(null); if (nt) tg = nt; else return; } }
+      u.moving = true;
+      if (e < 0.3) u.alt = a0 + (54 - a0) * (e / 0.3);
+      else if (e < 0.6) { const k = (e - 0.3) / 0.3, gx = tg.x - u.face * (u.rad + tg.rad - 2), gy = tg.y; u.x = x0 + (gx - x0) * k; u.y = y0 + (gy - y0) * k; u.alt = 54 - 12 * k; u.face = Math.sign(tg.x - x0) || u.face; }
+      else { const k = Math.min(1, (e - 0.6) / 0.12); u.alt = 42 * (1 - k) + 2 * k; u.swing = 0.25; u.atkVar = null;
+        if (!hit && k >= 1) { hit = true;
+          api.damage(u, tg, u.atk * ap(u) * 2.4, { knock: 50, crit: 1 }); if (tg.alive) api.stun(tg, 0.8);
+          api.FX.dust(tg.x, tg.y, 12); api.FX.ring(tg.x, tg.y, 20, '#e8f0ff'); api.S.play('hit'); api.B.shake = Math.max(api.B.shake || 0, 4);
+          if (T >= 2) for (const w of api.enemies(u)) if (w !== tg && w.alive && !api.flying(w) && api.dist(tg, w) < 19 + w.rad) { api.damage(u, w, u.atk * ap(u) * 0.75, { knock: 40 }); }
+        } }
+    });
+  };
+  ABI.elf_skysnatch = (api, u, t, T) => {
+    const medium = T >= 3, mul = T >= 3 ? 1.4 : T >= 2 ? 1.12 : 1, est = u.atk * ap(u) * mul * (1 + (T >= 3 ? 78 : T >= 2 ? 70 : 58) / 40);
+    const prey = api.enemies(u).filter((v) => api.canSnatch(u, v, medium) && api.dist(u, v) < 220);
+    if (!prey.length) { // nothing it can lift: a raking stoop on its target instead
+      const tg = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tg) return;
+      api.damage(u, tg, u.atk * ap(u) * (T >= 3 ? 2.2 : 1.8), { knock: 40 }); api.FX.blood(tg.x, tg.y, 10, 6, u.face, tg); api.S.play('hit'); return;
+    }
+    // prefer prey the fall will kill, then the most dangerous (ranged / casters), then the nearest
+    prey.sort((a, b) => ((b.hp <= est ? 1000 : 0) + (b.def.ranged ? 200 : 0) + b.atk * 4 - api.dist(u, b) * 0.5) - ((a.hp <= est ? 1000 : 0) + (a.def.ranged ? 200 : 0) + a.atk * 4 - api.dist(u, a) * 0.5));
+    const ok = api.snatch(u, prey[0], { h: T >= 3 ? 78 : T >= 2 ? 70 : 58, mul: mul * ap(u), splash: T >= 2, again: T >= 3, medium });
+    if (ok) { api.label(u, 'Sky Snatch!'); api.S.play('roar'); }
+  };
+})();

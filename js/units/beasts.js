@@ -185,43 +185,112 @@
     // cephalothorax + head
     P.e(bx, by - 0.6, 4, 3, body); P.e(bx - 0.4, by - 2.4, 3, 1, lt);
     for (let i = 0; i < 4; i++) leg(i, true);
-    const hx = bx + 3.4, hy = by - 0.8, eyeC = T >= 3 ? '#9aff6a' : '#ff3a3a';
-    P.e(hx, hy, 2.4, 2.1, body);
-    for (const [ex, ey] of [[0.4, -1.2], [1.4, -0.8], [0.1, -0.2], [1.1, 0.2]]) P.px(hx + ex, hy + ey, eyeC);
-    const fo = pose.atk === 2 ? 1.3 : 0;
-    P.l(hx + 1.2, hy + 1.1, hx + 2.4 + fo, hy + 2.8, 1, '#140e14'); P.l(hx + 0.2, hy + 1.3, hx + 1 + fo, hy + 3.1, 1, '#140e14');
-    if (pose.atk === 2) P.px(hx + 2.6 + fo, hy + 3.1, '#9aff6a');
+    // the head pokes out in front of the legs so the face reads: a cluster of glowing eyes on top (two big ones in front),
+    // the pedipalps either side and the fangs (chelicerae) hanging under them, spread wide over an open maw when it bites
+    const hx = bx + 5.6, hy = by - 0.4, eyeC = T >= 3 ? '#9aff6a' : '#ff3a3a', eyeD = '#1a0c12', bite = pose.atk === 2, fo = bite ? 1.4 : rear ? 0.5 : 0;
+    const fang = T >= 3 ? '#d8f0c8' : '#ece2cc', hd = sh(body, -0.12);
+    P.e(hx, hy, 4, 3.3, dk); P.e(hx - 0.2, hy - 0.2, 3.5, 2.9, hd); P.e(hx - 0.8, hy - 1.9, 2.4, 0.9, sh(body, 0.18)); // head capsule, lit on top
+    if (bite) P.e(hx + 2.4, hy + 2.6, 1.8, 1.4, '#6a0e1e'); // the maw between the spread fangs
+    // fangs (chelicerae): two pale hooks hanging under the face, a dark gap between them; they spread to bite
+    const fangAt = (x, y, sp, col) => { P.l(x, y, x + sp, y + 2.4, 1.3, col); P.l(x + sp, y + 2.4, x + sp * 1.5 - 0.6, y + 4, 1, col); };
+    fangAt(hx + 0.6, hy + 2, -fo * 0.7, sh(fang, -0.28)); fangAt(hx + 2.6, hy + 1.8, fo, fang);
+    P.l(hx + 3.4, hy + 0.4, hx + 4.8 + fo, hy + 1.6, 0.9, legN); // a pedipalp feeler in front
+    // eyes: two big front eyes ringed dark with a white glint, a smaller pair behind them
+    for (const [ex, ey] of [[1.2, -1.1], [3, -0.3]]) { P.e(hx + ex, hy + ey, 1.25, 1.25, eyeD); P.e(hx + ex, hy + ey, 0.85, 0.85, eyeC); P.px(hx + ex - 0.5, hy + ey - 0.6, '#ffffff'); }
+    for (const [ex, ey] of [[-0.6, -1.9], [-1.6, -1.1]]) { P.px(hx + ex, hy + ey, eyeD); P.px(hx + ex + 0.4, hy + ey - 0.3, eyeC); }
+    if (bite) P.px(hx + 2.6 + fo * 1.5, hy + 6, '#9aff6a'); // venom drips from the fang
     g.setTransform(1, 0, 0, 1, 0, 0);
-    return frame(fin(c, 91 + T + (pose.walk || 0), 0.1), (bx - 3) * k, gy * k, (gy - by + 9) * k, hx * k, hy * k, 3.6 * k);
+    return frame(fin(c, 91 + T + (pose.walk || 0), 0.1), (bx - 3) * k, gy * k, (gy - by + 9) * k, hx * k, hy * k, 4.6 * k);
   }
   A.register('beast_spider', (p, t) => spider(p, t));
 
   // ================================================================ BROWN BEAR
+  // Jointed bear legs, shared by the brown bear and the druid's bear form (humans.js reaches them as G.Art.bearLegs).
+  // Each limb is built like the giants' arms and legs: a shaded muscle mass over the joint, tapered bones between,
+  // a dark fold inside each bend, a lit ridge down the near side. Light comes from the upper left.
+  // fore(x, by, phase, col, near, { reach: [x, y] wrist target | push: dx }) · hind(x, by, phase, col, near, { push: dx })
+  function bearLegs(P, g, gy, sh, o = {}) {
+    const z = o.size || 1, zl = o.len || z, claw = o.claw || BONE; // z: thickness, zl: bone length
+    const er = (x, y, rx, ry, rot, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), rot, 0, 7); g.fill(); };
+    const cap = (x1, y1, x2, y2, r1, r2, col) => { const d = Math.hypot(x2 - x1, y2 - y1) || 0.01, nx = -(y2 - y1) / d, ny = (x2 - x1) / d;
+      P.e(x1, y1, r1, r1, col); P.e(x2, y2, r2, r2, col); P.p([[x1 + nx * r1, y1 + ny * r1], [x2 + nx * r2, y2 + ny * r2], [x2 - nx * r2, y2 - ny * r2], [x1 - nx * r1, y1 - ny * r1]], col); };
+    const seg = (a, b, r1, r2, col, near) => { // shadowed front and underside → base → lit ridge
+      cap(a[0], a[1], b[0], b[1], r1, r2, sh(col, -0.3));
+      cap(a[0] - 0.55, a[1] - 0.35, b[0] - 0.55, b[1] - 0.35, r1 - 0.65, r2 - 0.55, col);
+      if (near) cap(a[0] - r1 * 0.55, a[1] - 0.5, b[0] - r2 * 0.55, b[1] - 0.5, 0.5, 0.42, sh(col, 0.17)); };
+    const mass = (x, y, rx, ry, rot, col, hi) => { // a fur-covered muscle: flat fill, plus a curved sheen across its top when hi
+      er(x, y, rx, ry, rot, col);
+      if (hi) arc(x + 0.2, y + 0.3, rx - 1.1, ry - 1.2, rot, 3.4, 5.0, sh(col, hi), 1.3); };
+    const arc = (x, y, rx, ry, rot, t0, t1, col, w = 0.75) => { let px = null, py = null; const cr = Math.cos(rot), sr = Math.sin(rot);
+      for (let i = 0; i <= 6; i++) { const t = t0 + (t1 - t0) * i / 6, ex = Math.cos(t) * rx, ey = Math.sin(t) * ry, X = x + ex * cr - ey * sr, Y = y + ex * sr + ey * cr; if (px != null) P.l(px, py, X, Y, w, col); px = X; py = Y; } };
+    const fold = (j, a, b, len, col) => { let ux = a[0] + b[0] - 2 * j[0], uy = a[1] + b[1] - 2 * j[1]; const d = Math.hypot(ux, uy) || 1; ux /= d; uy /= d; // a crease inside the bend
+      P.l(j[0] + ux * 0.4, j[1] + uy * 0.4, j[0] + ux * len, j[1] + uy * len, 0.8, col); };
+    const ik = (a, t, L1, L2, dir) => { const dx = t[0] - a[0], dy = t[1] - a[1], d = Math.max(0.01, Math.min(L1 + L2 - 0.01, Math.hypot(dx, dy)));
+      const b = Math.atan2(dy, dx), q = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))); return [a[0] + Math.cos(b - dir * q) * L1, a[1] + Math.sin(b - dir * q) * L1]; };
+    const claws = (x, y, a = 0) => { const c = Math.cos(a), s = Math.sin(a);
+      for (let i = 0; i < 3; i++) { const u = i * 0.75 * z, v = (i - 1) * 0.5 * z; P.l(x + u * c - v * s, y + u * s + v * c, x + (u + 1) * c - (v + 0.9) * s, y + (u + 1) * s + (v + 0.9) * c, 0.6, claw); } };
+    return {
+      fore(x, by, p, col, near, opt = {}) {
+        const sw = Math.sin(p), lift = opt.reach ? 0 : Math.max(0, Math.cos(p)) * 1.3, dkc = sh(col, -0.45);
+        const S = [x - 0.6 * z, by + 1 * z], Lm = (5.7 + 5.3) * zl * 0.97;
+        let W = opt.reach || [x + 0.9 + sw * 2.2 + (opt.push || 0), gy - 2 * z - lift];
+        if (opt.reach) { const dx = W[0] - S[0], dy = W[1] - S[1], d = Math.hypot(dx, dy); if (d > Lm) W = [S[0] + dx / d * Lm, S[1] + dy / d * Lm]; } // a swipe reaches no further than the arm
+        const E = ik(S, W, 5.7 * zl, 5.3 * zl, -1);
+        if (opt.reach) { const ol = sh(col, -0.55); cap(S[0], S[1], E[0], E[1], 3.1 * z + 0.7, 2.5 * z + 0.7, ol); cap(E[0], E[1], W[0], W[1], 2.1 * z + 0.7, 1.5 * z + 0.7, ol); } // a contour so a raised paw reads against the body
+        seg(S, E, 3.1 * z, 2.5 * z, col, near); // thick upper arm (its top hides under the shoulder)
+        if (!opt.bare) mass(x - 1 * z, by - 2.4 * z, 3.8 * z, 5.4 * z, -0.3, col, near ? 0.2 : 0); // scapula + shoulder
+        mass(E[0] + 0.3, E[1] - 1.5 * z, 2.2 * z, 2.8 * z, -0.25, col, 0); // triceps swelling over the elbow
+        seg(E, W, 2.1 * z, 1.5 * z, col, near); // forearm, narrowing to the wrist
+        const pa = opt.reach ? Math.atan2(W[1] - E[1], W[0] - E[0]) * 0.7 : lift * 0.25;
+        const pc = opt.reach ? [W[0] + Math.cos(pa) * 1.5 * z, W[1] + Math.sin(pa) * 1.5 * z] : [W[0] + Math.cos(pa) * 1.2 * z, W[1] + 0.9 * z + Math.sin(pa) * 1.2 * z];
+        er(pc[0], pc[1], 2.6 * z, 1.35 * z, pa, sh(col, -0.15)); // broad paw
+        claws(pc[0] + Math.cos(pa) * 1.6 * z, pc[1] + Math.sin(pa) * 1.6 * z, pa);
+        if (near) { if (!opt.bare) arc(x - 1 * z, by - 2.4 * z, 3.8 * z, 5.4 * z, -0.3, 0.7, 2.9, dkc); fold(E, S, W, 1.9 * z, dkc); }
+        return { S, E, W };
+      },
+      hind(x, by, p, col, near, opt = {}) {
+        const sw = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.2, dkc = sh(col, -0.45);
+        const Hp = [x + 0.4 * z, by + 0.8 * z], hk = [x - 1.3 * z + sw * 2.2 + (opt.push || 0), gy - 2.5 * z - lift], Kn = ik(Hp, hk, 5.4 * zl, 5.2 * zl, 1);
+        const toe = [hk[0] + 3.9 * z, gy - 1 * z - lift * 0.45];
+        seg(Hp, Kn, 3.4 * z, 2.5 * z, col, near); // thigh, knee forward (its top hides under the haunch)
+        mass(x - 0.8 * z, by - 0.6 * z, 5 * z, 6 * z, 0.3, col, near ? 0.18 : 0); // haunch
+        seg(Kn, hk, 2.3 * z, 1.4 * z, col, near); // shin, back down to the hock
+        seg(hk, toe, 1.35 * z, 1.45 * z, sh(col, -0.1), false); // long flat sole
+        P.e(hk[0] - 0.4 * z, hk[1] + 0.1, 1.2 * z, 1.1 * z, sh(col, -0.08)); // heel
+        claws(toe[0] + 0.5 * z, toe[1] + 0.3, lift * 0.3);
+        if (near) { arc(x - 0.8 * z, by - 0.6 * z, 5 * z, 6 * z, 0.3, 0.3, 1.7, dkc); fold(Kn, Hp, hk, 1.9 * z, dkc); fold(hk, Kn, toe, 1.3 * z, dkc); }
+        return { Hp, Kn, hk, toe };
+      },
+    };
+  }
+  A.bearLegs = bearLegs;
   function bear(pose, tier) {
     const T = tier, s = 1.0 * (1 + (T - 1) * 0.12), k = K * s;
     const [c, g] = A.canvas(Math.ceil(48 * k), Math.ceil(34 * k)), P = A.pen(g); g.scale(k, k);
     const R = A.rng(121 + T * 9), ph = (pose.walk || 0) * Math.PI / 2;
-    const rear = pose.atk === 1 ? 1 : 0, lunge = pose.atk === 2 ? 2.5 : 0, gy = 31, by = 19 - Math.abs(Math.cos(ph)) * 0.6 - rear * 2, ox = lunge;
+    const rear = pose.atk === 1 ? 1 : 0, lunge = pose.atk === 2 ? 2.5 : 0, gy = 31, by = 18 - Math.abs(Math.cos(ph)) * 0.6 - rear * 2, ox = lunge;
     const fur = '#6a4a30', dk = '#45301e', lt = '#8e6a48', muz = '#a07a58';
-    const leg = (x, p, col, front) => { const sw = Math.sin(p) * (rear && front ? 0 : 1), lift = rear && front ? 5 : 0;
-      P.e(x, by + 1.5 - lift * 0.3, 3.6, 5, col); P.l(x, by + 3, x + sw * 1.8 + lift * 0.6, gy - 1.5 - lift, 3.4, col);
-      P.e(x + sw * 1.8 + lift * 0.6 + 0.8, gy - 1.2 - lift, 2.4, 1.3, sh(col, -0.2));
-      for (let i = 0; i < 3; i++) P.px(x + sw * 1.8 + lift * 0.6 + 1.8 + i * 0.7, gy - 1.6 - lift + i * 0.2, BONE); };
+    // jointed legs, built like the giants' limbs: a shaded muscle mass over each joint, tapered bones between, creases where they fold.
+    // front: scapula mass → thick upper arm → elbow (tucked back) → forearm → narrow wrist → broad clawed paw;
+    // hind: haunch → thigh → knee (forward) → shin → hock (back and low: a bear walks on its whole sole) → long flat foot
+    const L = bearLegs(P, g, gy, sh), hx = 37 + ox + lunge * 0.3, hy = by - 5 - rear * 1.5;
+    const fore = (x, p, col, near) => L.fore(x, by, p, col, near, rear ? { reach: [x + 3.6, gy - 6.6] } : { push: lunge * 0.5 });
+    const hind = (x, p, col, near) => L.hind(x, by, p, col, near, { push: -lunge * 0.5 });
     P.e(9 + ox, by - 2, 1.6, 1.4, dk); // stub tail
-    leg(13 + ox, ph + Math.PI, dk, false); leg(29 + ox, ph, dk, true);
+    hind(13 + ox, ph + Math.PI, dk, false); fore(29 + ox, ph, dk, false);
     P.e(17 + ox, by, 9, 7, fur); P.e(27 + ox, by - 1.6, 9.4, 8, fur); // rump + shoulders
     P.e(26 + ox, by - 7.4, 6, 3, fur); // shoulder hump
     P.e(22 + ox, by + 4.6, 10, 2.6, sh(fur, 0.1)); P.e(22 + ox, by - 6.2, 9, 2, lt);
     strokes(P, R, 22 + ox, by - 1, 12, 6, dk, 26, 1.9);
     strokes(P, R, 23 + ox, by - 5, 9, 2.4, lt, 10, 1.6);
+    hind(16 + ox, ph, fur, true);
+    P.p([[30 + ox, by - 8], [hx, hy - 3.6], [hx + 1, hy + 3.6], [31 + ox, by + 2]], fur); // neck (behind the near shoulder)
+    fore(31 + ox, ph + Math.PI, fur, true);
     if (T >= 2) { P.l(19 + ox, by - 4, 23 + ox, by + 1, 0.9, '#c48080'); P.l(21 + ox, by - 4.4, 25 + ox, by + 0.4, 0.9, '#c48080'); }
     if (T === 2) { P.l(26 + ox, by - 9, 26.5 + ox, by + 6, 1.8, LEATHER); P.e(26.3 + ox, by - 2, 1.3, 1.3, '#c8ccd4'); }
     if (T >= 3) { P.p([[19 + ox, by - 6], [32 + ox, by - 10], [35 + ox, by - 4], [20 + ox, by - 2]], STEEL); P.p([[19 + ox, by - 6], [32 + ox, by - 10], [32.6 + ox, by - 8.8], [19.4 + ox, by - 4.8]], '#e0e6ee');
       for (let i = 0; i < 4; i++) spikes(P, [[22 + i * 3 + ox, by - 7 - i * 0.8, -1.9]], '#e8ecf2', 2.4); }
-    leg(16 + ox, ph, fur, false); leg(31 + ox, ph + Math.PI, fur, true);
     // head
-    const hx = 37 + ox + lunge * 0.3, hy = by - 5 - rear * 1.5;
-    P.p([[30 + ox, by - 8], [hx, hy - 3.6], [hx + 1, hy + 3.6], [31 + ox, by + 2]], fur);
     P.e(hx, hy, 5.2, 4.6, fur);
     P.e(hx - 2.4, hy - 4.2, 1.8, 1.7, fur); P.e(hx - 2.3, hy - 4.1, 1, 1, '#2e1e14');
     P.p([[hx + 2, hy - 1.8], [hx + 7.4, hy - 0.4], [hx + 7.4, hy + 2.4], [hx + 2, hy + 3]], muz);
@@ -629,33 +698,108 @@
   A.register('beast_chimera', (p, t) => chimera(p, t), { fly: true, atkVars: ['goat', 'tail'] });
 
   // ================================================================ PURPLE WURM (mythic)
+  // A long, lean, ringed worm that FIGHTS UPRIGHT out of its burrow, like a snake rising from a jar. Only the part above the
+  // ground is drawn (the body is cut flat at the ground line; the burrow's front rim, drawn by the battle in front of it,
+  // hides the cut). Idle: it sways; atk 1: rears back; atk 2: strikes down and forward to bite. Mythic: crystal back plates.
   function wurm(pose, tier) {
-    const k = K * 1.05;
-    const [c, g] = A.canvas(Math.ceil(132 * k), Math.ceil(84 * k)), P = A.pen(g); g.scale(k, k);
-    const R = A.rng(301), ph = (pose.walk || 0) * Math.PI / 2;
-    const rear = pose.atk === 1 ? 1 : 0, strike = pose.atk === 2 ? 1 : 0, gy = 80;
-    const body = '#6a3a8a', dk = '#42225a', lt = '#9a6ac0', plate = '#8a5aa8', belly = '#c8a0c8';
-    // segments from tail (left) to head (right) along an undulating arc rising to the head
-    const N = 15, pts = [];
-    for (let i = 0; i < N; i++) { const t = i / (N - 1); pts.push([10 + t * 92 + strike * t * t * 10, gy - 10 - Math.sin(t * Math.PI * 0.85) * (28 + rear * 18) * t - Math.sin(t * 9 + ph * 2) * 2.5 * (1 - t), 8 + Math.sin(t * Math.PI) * 9 + t * 4]); }
-    // tail stinger
-    const [sx, sy] = pts[0]; P.p([[sx + 3, sy - 5], [sx - 9, sy - 18 - Math.sin(ph) * 2], [sx - 1, sy + 3]], '#3a2246'); P.p([[sx - 7, sy - 15 - Math.sin(ph) * 2], [sx - 12, sy - 24 - Math.sin(ph) * 2], [sx - 4, sy - 16 - Math.sin(ph) * 2]], '#c8e04a');
-    for (let i = 0; i < N; i++) { const [x, y, r] = pts[i]; P.e(x, y + r * 0.3, r, r * 0.95, dk); }
-    for (let i = 0; i < N; i++) { const [x, y, r] = pts[i]; P.e(x, y, r * 0.95, r * 0.9, i % 2 ? body : sh(body, 0.06)); P.e(x, y + r * 0.55, r * 0.75, r * 0.35, belly); P.e(x - r * 0.2, y - r * 0.55, r * 0.6, r * 0.3, lt);
-      if (i > 0 && i < N - 1) { P.p([[x - r * 0.5, y - r * 0.8], [x, y - r * 1.25], [x + r * 0.5, y - r * 0.8]], plate); P.l(x - r * 0.7, y - r * 0.1, x - r * 0.75, y + r * 0.6, 0.9, dk); } }
-    for (let i = 1; i < N - 1; i++) { const [x, y, r] = pts[i]; strokes(P, R, x, y + r * 0.1, r * 0.6, r * 0.45, dk, 3, 1.4); }
-    // maw: huge round mouth ringed with teeth
-    const [hx, hy, hr] = pts[N - 1], mr = hr * 0.85;
-    P.e(hx + hr * 0.4, hy, hr * 0.9, hr * 1.05, body);
-    P.e(hx + hr * 0.75, hy, mr * (0.55 + strike * 0.25 + rear * 0.15), mr, '#2a0a1a');
-    P.e(hx + hr * 0.8, hy, mr * 0.35, mr * 0.65, '#5a0a24');
-    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, tx = hx + hr * 0.75 + Math.cos(a) * mr * (0.52 + strike * 0.22), ty = hy + Math.sin(a) * mr * 0.95;
-      P.p([[tx, ty], [tx - Math.cos(a) * 3, ty - Math.sin(a) * 3.4], [tx + Math.sin(a) * 1.2, ty - Math.cos(a) * 1.2]], BONE); }
-    for (let i = 0; i < 4; i++) P.e(hx - hr * 0.2, hy - hr * 0.5 + i * hr * 0.3, 1.1, 0.8, '#d8ff6a'); // eye spots
+    const k = K * 1.05, Wd = 100, Hd = 104, gy = 98, bx = 34;
+    const [c, g] = A.canvas(Math.ceil(Wd * k), Math.ceil(Hd * k)), P = A.pen(g); g.scale(k, k);
+    const ph = (pose.walk || 0) * Math.PI / 2, rear = pose.atk === 1 ? 1 : 0, strike = pose.atk === 2 ? 1 : 0, idle = !rear && !strike;
+    const body = '#6a3a8a', dk = '#3a1e50', lt = '#a070c8', belly = '#c8a0c8', bellyD = '#a67aa8', plate = '#b48ae0', plateL = '#e8d4ff';
+    // the spine: from the hole (s = 0) up to the head, its direction turning from straight up toward the prey
+    const L = idle ? 60 : rear ? 64 : 66, a0 = -Math.PI / 2 + (rear ? -0.38 : strike ? 0.3 : 0.06), bend = rear ? 0.75 : strike ? 2.05 : 1.15;
+    const pts = []; let x = bx, y = gy + 6, a = a0;
+    for (let s0 = 0; s0 <= L; s0 += 1.2) {
+      const t = s0 / L; a = a0 + bend * Math.pow(t, rear ? 2.4 : 1.6) + (idle ? Math.sin(ph + t * 2.6) * 0.13 * t : 0);
+      x += Math.cos(a) * 1.2; y += Math.sin(a) * 1.2;
+      const r = 5.6 + 0.9 * Math.sin(Math.min(1, t * 1.4) * Math.PI * 0.5) - 0.6 * t + (t > 0.84 ? (t - 0.84) * 28 : 0); // lean column, a bulb of a head
+      pts.push({ x, y, a, r, t });
+    }
+    g.save(); g.beginPath(); g.rect(-5, -5, Wd + 10, gy + 5.5); g.clip(); // nothing below the ground line
+    // dark underside / outline pass, then the body, belly band and highlight
+    for (const q of pts) P.e(q.x, q.y + 0.6, q.r + 0.9, q.r + 0.9, dk);
+    for (const q of pts) { const nx = -Math.sin(q.a), ny = Math.cos(q.a); // +n = the belly side (toward the prey)
+      P.e(q.x, q.y, q.r, q.r, body);
+      P.e(q.x + nx * q.r * 0.5, q.y + ny * q.r * 0.5, q.r * 0.5, q.r * 0.5, belly);
+      P.e(q.x - nx * q.r * 0.42 - 0.4, q.y - ny * q.r * 0.42 - 0.6, q.r * 0.32, q.r * 0.3, lt); }
+    // ring segments across the body and belly plates
+    for (let i = 3; i < pts.length - 6; i += 4) { const q = pts[i], nx = -Math.sin(q.a), ny = Math.cos(q.a);
+      P.l(q.x - nx * q.r * 0.95, q.y - ny * q.r * 0.95, q.x + nx * q.r * 0.95, q.y + ny * q.r * 0.95, 0.8, dk);
+      P.l(q.x + nx * q.r * 0.2, q.y + ny * q.r * 0.2, q.x + nx * q.r * 0.85, q.y + ny * q.r * 0.85, 0.7, bellyD); }
+    // crystal plates down the back (the far side from the prey), every other ring
+    for (let i = 7; i < pts.length - 9; i += 8) { const q = pts[i], nx = -Math.sin(q.a), ny = Math.cos(q.a), bx0 = q.x - nx * q.r * 0.85, by0 = q.y - ny * q.r * 0.85;
+      const tx = Math.cos(q.a), ty = Math.sin(q.a), h = 3.2 + q.t * 1.6;
+      P.p([[bx0 - tx * 1.8, by0 - ty * 1.8], [bx0 - nx * h, by0 - ny * h], [bx0 + tx * 1.8, by0 + ty * 1.8]], plate);
+      P.l(bx0 - tx * 0.4, by0 - ty * 0.4, bx0 - nx * (h - 0.8), by0 - ny * (h - 0.8), 0.6, plateL);
+      const pi2 = pts[Math.min(pts.length - 1, i + 4)], px2 = pi2.x - (-Math.sin(pi2.a)) * pi2.r * 0.45, py2 = pi2.y - Math.cos(pi2.a) * pi2.r * 0.45; P.e(px2, py2, 0.8, 0.8, '#c8f05a'); } // glowing acid pores
+    g.restore();
+    // the head: a round maw facing along the spine, ringed with teeth, wider as it strikes
+    const hd = pts[pts.length - 1], dx = Math.cos(hd.a), dy = Math.sin(hd.a), nx = -dy, ny = dx, hr = hd.r;
+    const mx = hd.x + dx * hr * 0.55, my = hd.y + dy * hr * 0.55, open = 0.55 + strike * 0.35 + rear * 0.2 + (idle ? Math.sin(ph) * 0.05 : 0);
+    const mawPts = (rr, sq) => { const o = []; for (let i = 0; i < 16; i++) { const q = i / 16 * Math.PI * 2, u = Math.cos(q) * rr * sq, v = Math.sin(q) * rr; o.push([mx + dx * u + nx * v, my + dy * u + ny * v]); } return o; };
+    P.p(mawPts(hr * 0.98, 0.55), dk);
+    P.p(mawPts(hr * 0.86 * open + hr * 0.1, 0.42), '#2a0a1a');
+    P.p(mawPts(hr * 0.42 * open, 0.3), '#6a0a2a');
+    for (let i = 0; i < 12; i++) { const q = i / 12 * Math.PI * 2, rr = hr * (0.86 * open + 0.1), u = Math.cos(q) * rr * 0.42, v = Math.sin(q) * rr;
+      const ex = mx + dx * u + nx * v, ey = my + dy * u + ny * v, ix = mx + dx * u * 0.4 + nx * v * 0.55, iy = my + dy * u * 0.4 + ny * v * 0.55;
+      P.p([[ex, ey], [ix, iy], [ex + (ix - ex) * 0.2 + dx * 0.9, ey + (iy - ey) * 0.2 + dy * 0.9]], BONE); }
+    for (let i = 0; i < 3; i++) { const ex = hd.x - dx * hr * 0.15 + nx * hr * (-0.55 + i * 0.36) - ny * 0, ey = hd.y - dy * hr * 0.15 + ny * hr * (-0.55 + i * 0.36); P.e(ex - dx * 1.2, ey - dy * 1.2, 0.9, 0.9, '#d8ff6a'); } // eye spots
+    if (strike || rear) { const sx2 = mx + dx * hr * 0.7, sy2 = my + dy * hr * 0.7; P.e(sx2 + ny * 0.5, sy2 + 1.6, 0.8, 1.4, '#c8e04a'); } // a drip of acid
     g.setTransform(1, 0, 0, 1, 0, 0);
-    return frame(fin(c, 301 + (pose.walk || 0) + (pose.atk || 0) * 5, 0.12), 56 * k, gy * k, (gy - (hy - hr)) * k, (hx + hr * 0.5) * k, hy * k, hr * 1.1 * k);
+    const top = Math.min(...pts.map((q) => q.y - q.r));
+    return frame(fin(c, 301 + (pose.walk || 0) + (pose.atk || 0) * 5, 0.1), bx * k, gy * k, (gy - top) * k, hd.x * k, hd.y * k, hr * 1.5 * k);
   }
   A.register('beast_wurm', (p, t) => wurm(p, t));
+
+  // ---- the wurm's burrow and tunnels (drawn by the battle: fx.js) ----
+  // hole(ctx, x, y, part, col): the burrow at a ground point. 'back' = the far rim and the dark opening (under the wurm),
+  // 'front' = the shadowed near half of the opening and the broken-earth lip (over the wurm's base, hiding the cut).
+  // trail(): a ridge of turned earth that follows the wurm underground (a ground-layer effect that fades once it surfaces).
+  G.WurmFx = (() => {
+    const cache = new Map(), RX = 15, RY = 5.5;
+    const mixc = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t)), css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
+    const pal = (col) => ({ mid: css(mixc(col, [0, 0, 0], 0.12)), dark: css(mixc(col, [0, 0, 0], 0.45)), deep: css(mixc(col, [10, 4, 0], 0.78)), light: css(mixc(col, [255, 245, 225], 0.28)), clod: css(mixc(col, [0, 0, 0], 0.28)) });
+    const rows = (g, cx, cy, rx, ry, fill, y0 = -1e9, y1 = 1e9) => { // a crisp ellipse, row by row, limited to rows y0..y1 (relative)
+      for (let dy = -Math.ceil(ry); dy <= Math.ceil(ry); dy++) { if (dy < y0 || dy > y1) continue; const q = 1 - (dy / ry) ** 2; if (q <= 0) continue; const w = rx * Math.sqrt(q);
+        g.fillStyle = fill; g.fillRect(Math.round(cx - w), Math.round(cy + dy), Math.max(1, Math.round(w * 2)), 1); } };
+    function build(part, col) {
+      const P2 = pal(col), W = RX * 2 + 14, H = RY * 2 + 14, [cv, g] = A.canvas(W, H), cx = W / 2, cy = H / 2, Rr = A.rng(7 + (part === 'front' ? 3 : 0));
+      if (part === 'back') {
+        rows(g, cx, cy - 0.5, RX + 4.5, RY + 3, P2.dark, -99, 0); rows(g, cx, cy - 1, RX + 3.5, RY + 2.2, P2.mid, -99, 0); // the far rim, heaped up
+        rows(g, cx, cy - 2.2, RX + 2, RY + 1.2, P2.light, -99, -RY - 1.6);
+        rows(g, cx, cy, RX, RY, P2.deep); rows(g, cx, cy - 0.6, RX - 1.5, RY - 1.6, '#0c0604', -99, 1); // the opening: the far wall, then the black throat
+        for (let i = 0; i < 9; i++) { const a = Math.PI + (i + 0.5) / 9 * Math.PI, x = cx + Math.cos(a) * (RX + 2.5), y = cy + Math.sin(a) * (RY + 1.6) - 0.5; g.fillStyle = i % 3 ? P2.clod : P2.light; g.fillRect(Math.round(x), Math.round(y), 2, i % 2 ? 1 : 2); }
+      } else {
+        g.globalAlpha = 0.78; rows(g, cx, cy, RX - 0.5, RY - 0.4, '#0c0604', 0, 99); g.globalAlpha = 1; // the base of the body sinks into the dark
+        for (let dy = 0; dy <= RY + 3; dy++) { // the near lip: a band of broken earth round the front of the opening
+          const q1 = 1 - (dy / (RY + 3)) ** 2, q0 = dy < RY ? 1 - (dy / RY) ** 2 : 0; if (q1 <= 0) continue;
+          const wo = (RX + 4) * Math.sqrt(q1), wi = q0 > 0 ? RX * Math.sqrt(q0) : 0;
+          g.fillStyle = dy >= RY + 1.5 ? P2.dark : dy <= RY * 0.55 ? P2.light : P2.mid;
+          g.fillRect(Math.round(cx - wo), cy + dy, Math.round(wo - wi), 1); g.fillRect(Math.round(cx + wi), cy + dy, Math.round(wo - wi), 1); }
+        for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI, x = cx + Math.cos(a) * (RX + 2 + Rr() * 2), y = cy + Math.sin(a) * (RY + 1.2 + Rr()); g.fillStyle = Rr() < 0.25 ? '#8a8a84' : Rr() < 0.5 ? P2.light : P2.clod; g.fillRect(Math.round(x), Math.round(y), Rr() < 0.5 ? 2 : 1, Rr() < 0.4 ? 2 : 1); } // clods and pebbles
+      }
+      return { cv, ox: Math.round(cx), oy: Math.round(cy) };
+    }
+    const get = (part, col) => { const k = part + col.join(','); let h = cache.get(k); if (!h) cache.set(k, (h = build(part, col))); return h; };
+    function hole(ctx, x, y, part, col, alpha = 1) { const h = get(part, col); if (alpha < 1) ctx.globalAlpha = alpha; ctx.drawImage(h.cv, Math.round(x) - h.ox, Math.round(y) - h.oy); if (alpha < 1) ctx.globalAlpha = 1; }
+    // the tunnel ridge: painted once into its own layer as the wurm moves, so drawing it each frame is one image
+    function trail(W, H, col) {
+      const P2 = pal(col), [cv, g] = A.canvas(W, H); let last = null, n = 0, endT = null;
+      const o = {
+        add(x, y) { if (last && Math.hypot(x - last[0], y - last[1]) < 2.2) return; const steps = last ? Math.max(1, Math.round(Math.hypot(x - last[0], y - last[1]) / 2.2)) : 1;
+          for (let s = 1; s <= steps; s++) { const px = last ? last[0] + (x - last[0]) * s / steps : x, py = last ? last[1] + (y - last[1]) * s / steps : y; n++;
+            rows(g, px, py + 1.4, 5.4, 2.6, P2.dark); rows(g, px, py, 4.6, 2.2, P2.mid); rows(g, px, py - 0.9, 2.6, 1, P2.light);
+            if (n % 4 === 0) { g.fillStyle = P2.deep; g.fillRect(Math.round(px) + (n % 8 ? -1 : 1), Math.round(py) - 1, 1, 2); } // cracks along the crest
+            if (n % 3 === 0) { const sd = n % 2 ? 1 : -1; g.fillStyle = n % 5 ? P2.clod : P2.light; g.fillRect(Math.round(px + (n % 7 - 3)), Math.round(py + sd * 3.6), 2, 1); } } // thrown clods
+          last = [x, y]; },
+        end(t) { endT = t; },
+        draw(ctx, bt) { if (endT != null && bt - endT > 7) return false; const a = endT == null ? 1 : Math.max(0, 1 - Math.max(0, bt - endT - 4) / 3); // stays a while, then settles away
+          if (a < 1) ctx.globalAlpha = a; ctx.drawImage(cv, 0, 0); if (a < 1) ctx.globalAlpha = 1; },
+      };
+      return o;
+    }
+    return { hole, trail, RX, RY };
+  })();
 
   // ================================================================ UNITS
   const U = {
@@ -699,9 +843,11 @@
     chimera: { foot: [5, 'paw'], name: 'Chimera', race: 'Beasts', cls: 'brawler', rarity: 'epic', count: 1, hp: 200, atk: 18, armor: 30, range: 18, speed: 32, aspd: 1.2, cost: 5,
       sprite: 'beast_chimera', weapon: 'bite', rad: 15, fly: true, poise: 50, tameable: true, resist: { fire: 0.5 }, biomes: ['volcano', 'magma'],
       ability: { id: 'firebreath', mana: 65, name: 'Triple Maw', desc: 'Takes a short flight and breathes a cone of fire from its lion head.', up: ['T2: Hotter flames, +35% damage.', 'T3: Wider, longer breath that leaves the ground burning.'] } },
-    purple_wurm: { name: 'Purple Wurm', race: 'Beasts', cls: 'tank', rarity: 'mythic', count: 1, hp: 1250, atk: 75, armor: 45, range: 30, speed: 22, aspd: 1.6, cost: 9,
-      sprite: 'beast_wurm', weapon: 'bite', rad: 30, big: true, burrow: true, swallow: true, passive: 'wurm_gulp', resist: { poison: 1, acid: 0.5 }, onHit: { status: 'poison', dur: 3, power: 6, chance: 0.35 },
-      ability: { id: 'devour', mana: 60, name: 'Devour', desc: 'Tunnels under the battlefield and erupts beneath its prey, swallowing small units whole.', up: ['T2: —', 'T3: —'] } },
+    // holeFight: it never crawls on the surface. It fights upright out of its burrow and tunnels (untargetable) to reach prey.
+    // (a slim upright column now: a smaller footprint, and a longer strike so its bite reaches as far as before)
+    purple_wurm: { name: 'Purple Wurm', race: 'Beasts', cls: 'tank', rarity: 'mythic', count: 1, hp: 1250, atk: 75, armor: 45, range: 43, speed: 22, aspd: 1.6, cost: 9,
+      sprite: 'beast_wurm', weapon: 'bite', rad: 17, big: true, burrow: true, holeFight: true, body: 'biped', swallow: true, passive: 'wurm_gulp', resist: { poison: 1, acid: 0.5 }, onHit: { status: 'poison', dur: 3, power: 6, chance: 0.35 },
+      ability: { id: 'devour', mana: 60, name: 'Devour', desc: 'Fights rising out of its burrow and tunnels underground to its prey (nothing can hit it down there), erupting beneath it and swallowing small units whole.', up: ['T2: —', 'T3: —'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
   // redrawn dire wolves keep their id; they can be tamed
@@ -840,7 +986,8 @@
     }
   };
   // after erupting from a tunnel the wurm splashes acid and swallows the biggest small unit next to it
-  G.PASSIVES.wurm_gulp = { onTick(api, u) {
+  G.PASSIVES.wurm_gulp = { onDeath(api, u) { if (api.T.crater) api.T.crater(u.x, u.y, 12); }, // its burrow stays as a pit
+  onTick(api, u) {
     const was = u._wasBurrow; u._wasBurrow = u.gone === 'burrow';
     if (!was || u.gone) return;
     for (const e of near(api, u, u.x, u.y, u.rad + 30)) status(api, e, 'acid', 3, u.atk * 0.08, u);

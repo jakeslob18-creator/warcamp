@@ -111,14 +111,15 @@ G.Run = (() => {
       if (it.type === 'relic') return { name: G.RELICS[it.id].name, desc: G.RELICS[it.id].desc + ' (Relic, lasts the whole run.)', col: '#ffc531' };
       return { name: 'Muster Horn', desc: '+1 team size for the rest of the run.', col: '#6aa8ff' };
     },
-    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 2; if (sh.special) return Infinity; const c = (RN.has('haggler') ? 0 : 2) + sh.rerolls; return RN.has('dice') ? Math.min(3, c) : c; },
+    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 2; if (sh.special) return Infinity; const c = (RN.has('haggler') ? 0 : 2) + sh.rerolls; return RN.has('dice') ? Math.min(5, c) : c; }, // Loaded Dice: never more than $5
 
     // ---- rewards ----
     // Unused team slots pay out: field a leaner army for more gold (high risk, high reward).
     reward(unused, kind) {
       const s = RN.s, lines = [];
       const interest = Math.min(RN.has('warchest') ? 10 : 5, Math.floor(s.money / 10));
-      lines.push(['Territory claimed', kind === 'elite' ? 15 : kind === 'boss' ? 20 : kind === 'tame' ? 6 : 10]);
+      const sea = G.Sea && G.Sea.kinds && G.Sea.kinds[kind]; // a fight at sea (js/sea.js): its own line; the plunder comes after
+      lines.push(sea ? [sea.won, sea.reward] : [kind === 'ambush' ? 'Ambush repelled' : kind === 'mimic' ? 'Mimic slain' : 'Territory claimed', kind === 'elite' || kind === 'ambush' ? 15 : kind === 'boss' ? 20 : kind === 'tame' || kind === 'mimic' ? 6 : 10]);
       if (unused > 0) lines.push([`Unused team slots ×${unused}`, unused]);
       if (interest) lines.push([`Interest ($1 per $10)`, interest]);
       if (RN.has('trophies')) lines.push(['Trophy Rack', 3]);
@@ -181,6 +182,9 @@ G.Run = (() => {
       const st = RN.s.stage, d = st + (col || 0) / 7;
       if (kind === 'tutorial') return [{ card: { id: 'goblin_stabbers', kind: 'unit', tier: 1, n: 2, uid: 'e0' }, x: 430, y: 146 }];
       if (kind === 'tame') return RN.beastDen();
+      if (kind === 'mimic' && G.Mimic) return G.Mimic.army(); // a chest that bit back: a beast den's strength (js/mimic.js)
+      if (kind === 'ambush' && G.Ambush) return G.Ambush.army(col); // two scouts + a hidden fortress-sized war party (js/ambush.js)
+      if (G.Sea && G.Sea.kinds && G.Sea.kinds[kind]) return G.Sea.army(kind); // pirates, merfolk + kraken, a dragon turtle: fortress strength (js/sea.js)
       // fortress: only slightly bigger army; its leader is one rarity step higher
       const maxRar = Math.min(5, 1 + Math.floor(d * 0.9));
       let budget = 1.5 + d * 2.4 + (kind === 'elite' ? 1 : 0);

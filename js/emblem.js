@@ -101,19 +101,45 @@ G.Emblem = (() => {
     const BARK = [hexA('#93613a'), hexA('#6e4526'), hexA('#4c2d17'), hexA('#2f1b0d')], CHAR = hexA('#2a1c16'), WOOD = hexA('#dcae6e'), RING = hexA('#ad7840'), PITH = hexA('#7e5026');
     const FIRE_LIGHT = hexA('#ff9a4a');
     embersLog.length = 0;
-    // ash bed with live coals
-    for (let y = 60; y < 70; y++) for (let x = 22; x < 62; x++) {
-      const e = ((x + 0.5 - CX) / 19) ** 2 + ((y + 0.5 - 64.5) / 4.2) ** 2; if (e > 1) continue;
-      const n = hash(x, y, 5); b.set(x, y, n > 0.94 ? hexA('#ff8a2a') : n > 0.88 ? hexA('#a8341a') : n > 0.5 ? hexA('#3a2620') : hexA('#251814'));
-      if (n > 0.88) embersLog.push([x, y, n]);
+    // the fire bed under the logs: a mound of charcoal chunks split by glowing cracks, live coals toward the flames and
+    // pale grey ash drifting out toward the stones (it shows in the V under the crossed logs and between the stones)
+    const ASH = [hexA('#4e4844'), hexA('#6a645e'), hexA('#8a837b'), hexA('#a59d93')], COAL = [hexA('#1a1210'), hexA('#2a1d18'), hexA('#3e2c24')];
+    for (let y = 58; y < 80; y++) for (let x = 16; x < 69; x++) {
+      const ex = (x + 0.5 - CX) / 24, ey = (y + 0.5 - 70) / 8.6, e = ex * ex + ey * ey + (vnoise(x * 0.5, y * 0.5, 1e9, 61) - 0.5) * 0.22; if (e > 1) continue;
+      const ringTop = 75.5 + 4.3 * Math.max(0, 1 - ((x + 0.5 - 42.5) / 25) ** 2) - 3.4; if (y + 0.5 > ringTop) continue; // the bed stays inside the stone ring, behind the stones' tops
+      const heat = Math.max(0, 1 - Math.hypot(ex * 1.3, (y + 0.5 - 64) / 14)); // hottest under the flames
+      // charcoal chunks: cells of a coarse noise; where two cells meet, a crack
+      const n0 = vnoise(x * 0.27, y * 0.42, 1e9, 62), nU = vnoise(x * 0.27, (y - 1) * 0.42, 1e9, 62), crack = Math.abs(n0 - 0.5) < 0.036;
+      const ashy = (ey > 0.3 || e > 0.62) && vnoise(x * 0.3, y * 0.45, 1e9, 63) > 0.62 - ey * 0.6 - (e - 0.5) * 0.6; // ash drifts toward the front rim
+      let col;
+      if (ashy && heat < 0.55) { const a = vnoise(x * 0.8, y * 0.8, 1e9, 64); col = ASH[a > 0.72 ? 3 : a > 0.45 ? 2 : a > 0.2 ? 1 : 0]; if (hash(x, y, 65) > 0.93) col = ASH[0]; }
+      else if (crack) { col = heat > 0.4 ? hexA('#ff8a2a') : heat > 0.2 ? hexA('#d8561c') : hexA('#7a2412'); if (heat > 0.2) embersLog.push([x, y, hash(x, y, 66), 1]); }
+      else { col = COAL[n0 > 0.62 ? 2 : n0 > 0.36 ? 1 : 0]; if ((n0 - 0.5) * (nU - 0.5) < 0 || hash(x, y, 67) > 0.9) col = lit(col, 0.22); // the lit top edge of a chunk
+        if (heat > 0.5 && hash(x, y, 68) > 0.86) { col = hexA('#ffb040'); embersLog.push([x, y, hash(x, y, 69), 1]); } // live coals glowing through
+        else if (hash(x, y, 70) > 0.985) { col = hexA('#ff6a1a'); embersLog.push([x, y, hash(x, y, 71), 1]); } } // a stray ember
+      b.set(x, y, col);
     }
     // kindling sticks leaning into the fire (charred, glowing edges) — drawn under the logs
     const sticks = [];
     for (const [x0, y0, x1, y1] of sticks) { const f = frameOf(x0, y0, x1, y1);
       for (let y = 40; y < 70; y++) for (let x = 24; x < 62; x++) { const [s, d] = f.at(x, y); if (s < 0 || s > f.L || Math.abs(d) > 1.25) continue;
         const k = s / f.L; b.set(x, y, d < -0.5 && k > 0.35 ? hexA('#d8561c') : lit(CHAR, d < 0 ? 0.12 : -0.12)); } }
+    const cover = new Set(); // pixels the logs and stones paint over the bed
+    // ring of stones in front of the fire bed (only the logs lie over them)
+    // (an arc around the front of the bed; the lowest stone's bottom sits at row 81 so its outline at 82 stays inside
+    // the frame and the ring reads round, not sliced flat)
+    const stones = [[17.5, 75.5, 3.4], [25.5, 78.2, 3.5], [34, 79.4, 3.6], [42.5, 79.8, 3.5], [51, 79.4, 3.6], [59.5, 78.2, 3.5], [67, 75.5, 3.4]];
+    for (const [sx, sy, r] of stones) for (let y = Math.floor(sy - r - 1); y <= Math.ceil(sy + r); y++) for (let x = Math.floor(sx - r * 1.12 - 1); x <= sx + r * 1.12 + 1; x++) {
+      const dx = (x + 0.5 - sx) / (r * 1.12), dy = (y + 0.5 - sy) / r, e = dx * dx + dy * dy + (hash(x, y, 21) - 0.5) * 0.12; if (e > 1) continue;
+      let col = lit(hexA('#6d6a70'), -dy * 0.32 - dx * 0.12 + (hash(x, y, 22) - 0.5) * 0.12);
+      if (dy < -0.45 && dx < 0.3) col = mix(col, hexA('#c08a5a'), 0.22); // firelit top (warm, so it doesn't read as ash)
+      if (e > 0.78 && dy < 0.1) col = hexA('#241a1e'); // a dark rim on the upper edge: each stone stands clear in front of the bed
+      if (dy > 0.55) col = lit(col, -0.18); // shadowed underside
+      if (hash(x, y, 23) > 0.94) col = lit(col, -0.2); // pits in the stone
+      b.set(x, y, col); cover.add(y * N + x);
+    }
     // the two logs: [frontX, frontY, backX, backY, radius, seed]
-    const logs = [[75, 78, 27, 57, 6.6, 2], [9, 78, 57, 57, 6.6, 1]]; // second one is in front
+    const logs = [[76, 68, 27, 52, 5.8, 2], [8, 68, 57, 52, 5.8, 1]]; // second one is in front (front ends kept clear of the bottom edge)
     for (const [x0, y0, x1, y1, R, seed] of logs) {
       const f = frameOf(x0, y0, x1, y1), up = Math.sign(-(y1 - y0)) || 1; // which side of d is "top"
       const knots = [[f.L * (0.26 + 0.04 * seed), -0.15], [f.L * (0.5 - 0.03 * seed), 0.4]];
@@ -130,7 +156,7 @@ G.Emblem = (() => {
             if (rho < 0.13) col = PITH;
             if (Math.abs(Math.atan2(d, s) - 2.2 - seed * 0.3) < 0.07 && rho > 0.2) col = lit(RING, -0.25); // a radial check crack
             col = lit(col, (-d / R) * 0.12 + (s < 0 ? 0.06 : -0.04)); }
-          b.set(x, y, col); continue;
+          b.set(x, y, col); cover.add(y * N + x); continue;
         }
         if (s < 0 || s > f.L || Math.abs(d) > R) continue;
         // bark body: cylinder shading + grain + plates + knots
@@ -151,17 +177,10 @@ G.Emblem = (() => {
           if (ch > 0.55) { col = lit(CHAR, hash(x, y, 4) * 0.12 - 0.04 - (v > 0 ? 0.1 : 0)); if (grain && ch > 0.9 && v < 0.0) { col = hexA('#e8641c'); embersLog.push([x, y, (s * 0.07) % 1]); } } }
         // firelight on the top surfaces
         if (v < 0.2 && toFire < 30) col = mix(col, FIRE_LIGHT, Math.max(0, (1 - toFire / 30)) * 0.32 * (0.2 - v));
-        b.set(x, y, col);
+        b.set(x, y, col); cover.add(y * N + x);
       }
     }
-    // ring of stones in front
-    const stones = [[19, 79, 4.4], [28.5, 81, 4.2], [38, 82, 4.6], [47.5, 82, 4.3], [57, 81, 4.4], [65.5, 79, 4.1]];
-    for (const [sx, sy, r] of stones) for (let y = Math.floor(sy - r); y < N; y++) for (let x = Math.floor(sx - r - 1); x <= sx + r + 1; x++) {
-      const dx = (x + 0.5 - sx) / (r * 1.12), dy = (y + 0.5 - sy) / r, e = dx * dx + dy * dy + (hash(x, y, 21) - 0.5) * 0.12; if (e > 1) continue;
-      let col = lit(hexA('#6d6a70'), -dy * 0.32 - dx * 0.12 + (hash(x, y, 22) - 0.5) * 0.12);
-      if (dy < -0.45 && dx < 0.3) col = mix(col, hexA('#d0a070'), 0.35); // firelit top
-      b.set(x, y, col);
-    }
+    for (let i = embersLog.length - 1; i >= 0; i--) if (embersLog[i][3] && cover.has(embersLog[i][1] * N + embersLog[i][0])) embersLog.splice(i, 1); // a bed ember under a log or stone stays hidden
     outline(b);
     return b.put();
   }

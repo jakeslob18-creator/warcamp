@@ -130,7 +130,7 @@ G.RELICS = {
   whistle:       { name: "Tamer's Whistle", desc: 'Taming chance 75% instead of 50%.', icon: 'whistle' },
   treasuremap:   { name: 'Treasure Map', desc: 'Treasure caches give +$6 gold, and +$4 gold alongside gems, scrolls and recruits.', icon: 'tmap' },
   charter:       { name: 'Guild Charter', desc: 'Elite merchants stock one extra card (6 slots).', icon: 'charter' },
-  dice:          { name: 'Loaded Dice', desc: 'Rerolls never cost more than $3.', icon: 'dice' },
+  dice:          { name: 'Loaded Dice', desc: 'Rerolls never cost more than $5.', icon: 'dice' },
 };
 for (const k in G.RELICS) G.RELICS[k].id = k;
 

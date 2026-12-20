@@ -172,6 +172,41 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Shop and packs: tap a booster pack and a green Buy appears under it, like the cards; a Map button gives a read-only peek at the stage map for planning. In packs, Take sits under the chosen card and Skip is centred below. The starter pack is a normal random pack. Rarity halos follow a hovered card.
 - Cards: the MYTHIC label always fits beside a slightly smaller team-size dot. The stage-clear screen no longer flashes the stage after next. Worg Rider is singular.
 
+## v0.9.13
+
+**Battle**
+- Menu button moved to the top left on every screen. In battle a Stats button sits top right (it reads "Hide" while the panel is open); the pull-out arrow and the result-box Stats button are gone.
+- "View battlefield" on the result screen: the dim fades so you can look over the field; survivors idle in place, and hovering (or holding) one shows its card with live HP. "Back to results" returns. Survivors no longer wither after the fight ends.
+- Hover (or hold) a status or buff icon above a unit to read what it does and how long is left (G.statusInfo, B.iconHits).
+- Shielded units sit in a see-through, slightly blue force-field bubble (G.forceField) instead of the old oval.
+- Steam-walker smokestacks puff live smoke that rises, swells and rolls away with the wind.
+- Flags flap at a steady pace: their phase is the integral of the flap rate (time × a time-varying rate sped up without end in long sessions).
+- Dismounted Wyvern Rider / Unhorsed Warlord is a hybrid like the Solar: thrown hand axes at range, its axe up close.
+
+**Ragdolls**
+- Bipeds fall in three parts (legs | torso | head) with joint limits around their own standing pose. Things carried at the side (an axe head, a banner, a raised hammer, a dangling hand) go with the torso, so a hip or neck bend never slices them.
+- Quadruped legs carry a few hidden rows of belly above the cut, so no seam opens where a leg meets the body. Tailless beasts (bears, boars) keep a stiff rump joint, so the haunches no longer fold up like a tail.
+
+**Map and shop**
+- Travel map: wood plaques for the stage, money and team; a clear "Pick a glowing node" prompt; the Warband button in a footer panel away from the nodes; glowing reachable nodes; labels on wooden tags.
+- The shop is Snik the goblin's travelling stall: a biome backdrop, a swaying striped awning, lanterns, a shelf for cards and a table for the relic and packs, with one uniform card/pack size. Snik reacts to buys, sells, rerolls, empty pockets and full slots with heckling lines (G.onSell hook). The elite stall gets a purple-and-gold look and a monocle.
+- Unit tooltips: hover a species or class chip (or hold the card, then tap the chip on mobile) to see the team bonuses.
+
+**Art**
+- Dragons: a big detail pass (shaded scales, rib creases, banded belly plates, ribbed and torn wings, muscled legs with clawed toes, glowing elemental veins at T2–3, reference palettes, palette-snapped shading).
+- Wyverns and the Wyvern Rider's mount have cobra heads: a ribbed hood that flares on the bite, a sleek snout, slit eyes and fangs; the rear horn is gone.
+- Purple wurm: slim and segmented, it rises from a burrow hole, strikes down to bite, tunnels underground (untargetable) leaving a raised ridge, then bursts up. Burrower stuck-underground fixes.
+- Bears (brown and druid form): jointed legs with shoulder and haunch masses, elbows, knees and hocks.
+- War elephant ears show their grey outer side and lie over the carpet; the spider has a readable face (eyes and fangs); the goblin shaman wears a two-eyed bone mask; kobold spears get a flint head; the ent is leaner.
+- The campfire emblem's stone ring is round again, with ash and glowing coals under the logs and the stones in front of the bed; app icons redrawn.
+- Team-size numbers are centred on the digits' ink in the blue circle.
+
+**Other**
+- Encyclopedia: tap a unit's card art to see it animated on a patch of battlefield, with tier buttons.
+- Sandbox: right-click a card on the recent list (or a placed unit, or the chosen card) to remove it; "Choose unit" is the only pick button.
+- Mystery events, mimics and ambushes (from the events work), the club battle icon, the mythic star, Loaded Dice at $5, drag-to-sort the hand, and a battle speed that sticks between fights.
+- The name is just "Warcamp" now (title, page, manifest).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

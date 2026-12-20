@@ -8,22 +8,84 @@
   // ---------------------------------------------------------------------------------------------
   // Volumetric fill: dark everywhere inside the path, then base and light layers offset toward the
   // top-left light, all clipped to the shape. Gives rounded 3–4 tone pixel shading.
-  function vol(g, path, cols, off = 1.6) {
+  // ol (optional): an outline colour stroked round the shape first (1 canvas px outside it, whatever the transform), so a
+  // part drawn over another keeps a dark contour where they overlap, like a hand-drawn sprite's interior lines
+  function vol(g, path, cols, off = 1.6, ol, noHi) {
+    if (ol) { const m = g.getTransform(), sc = Math.hypot(m.a, m.b) || 1; g.save(); g.beginPath(); path(g); g.lineWidth = 2.2 / sc; g.lineJoin = 'round'; g.strokeStyle = ol; g.stroke(); g.restore(); }
     g.save(); g.beginPath(); path(g); g.clip();
+    if (TONES && cols.length === 4) { // dragons: deep and dark bands under the bottom-right, the base tone over most of the form, and
+      // the light tone only as a rim along the top-left: the part of the shape that leaves it when nudged down-right. (Painted
+      // light first, then everything else clipped to the nudged copy, so overlapping sub-shapes union cleanly)
+      if (!noHi) { g.fillStyle = cols[3]; g.fillRect(-2000, -2000, 4000, 4000); g.save(); g.translate(off * 0.75, off * 0.95); g.beginPath(); path(g); g.restore(); g.clip(); }
+      g.fillStyle = cols[0]; g.fillRect(-2000, -2000, 4000, 4000);
+      for (let i = 1; i < 3; i++) { g.save(); g.translate(-off * i * 0.8, -off * i * 1); g.beginPath(); path(g); g.fillStyle = cols[i]; g.fill(); g.restore(); }
+      g.restore(); return;
+    }
     g.fillStyle = cols[0]; g.fillRect(-2000, -2000, 4000, 4000);
     for (let i = 1; i < cols.length; i++) { g.save(); g.translate(-off * i * 0.9, -off * i * 1.1); g.beginPath(); path(g); g.fillStyle = cols[i]; g.fill(); g.restore(); }
     g.restore();
   }
   const ell = (x, y, rx, ry, rot = 0) => (g) => g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), rot, 0, Math.PI * 2);
   const poly = (pts) => (g) => { pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
-  const tones = (c) => [SH(c, -0.42), SH(c, -0.18), c, SH(c, 0.22)];
+  // ---- the dragons' pixel pipeline (drawDragon only; other Dragonkind art keeps the plain look) ----
+  const MEMO_C = new Map(), memoC = (key, fn) => { let v = MEMO_C.get(key); if (v === undefined) { v = fn(); MEMO_C.set(key, v); } return v; };
+  const mixC = (a, b, t) => memoC(a + b + t, () => mixC0(a, b, t));
+  const mixC0 = (a, b, t) => { const p = A.hex(a), q = A.hex(b); return '#' + p.map((v, i) => Math.max(0, Math.min(255, Math.round(v + (q[i] - v) * t))).toString(16).padStart(2, '0')).join(''); };
+  // hue-shifted ramp: shadows sink toward a cool violet and lights warm toward cream, the way a pixel artist ramps colour
+  const tonesHS = (c) => memoC('T' + c, () => tonesHS0(c));
+  const tonesHS0 = (c) => [mixC(SH(c, -0.5), '#1a0c2c', 0.24), mixC(SH(c, -0.22), '#2a1846', 0.12), c, mixC(SH(c, 0.24), '#fff0c0', 0.14)];
+  const olOf = (c) => memoC('O' + c, () => mixC(SH(c, -0.7), '#10060f', 0.4)); // a part's own contour colour: a very dark shade of it, not black
+  let TONES = null;
+  const tones = (c) => (TONES ? TONES(c) : [SH(c, -0.42), SH(c, -0.18), c, SH(c, 0.22)]);
   // tapered tube along points (neck, tail, limbs): circles with shrinking radius, shaded
-  function tube(g, pts, r0, r1, col, off = 1.2) {
+  function tube(g, pts, r0, r1, col, off = 1.2, ol) {
     // resample the polyline densely so segments never gap, then stamp shaded discs back-to-front
     let L = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
     const step = Math.max(0.6, Math.min(r0, r1) * 0.45), n = Math.max(2, Math.ceil(L / step)), T = tones(col);
     const at = (dist) => { for (let i = 0; i < seg.length; i++) { if (dist <= seg[i] || i === seg.length - 1) { const f = seg[i] ? Math.min(1, dist / seg[i]) : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; } dist -= seg[i]; } return pts[pts.length - 1]; };
-    for (let i = 0; i <= n; i++) { const t = i / n, r = r0 + (r1 - r0) * t, p = at(t * L); vol(g, ell(p[0], p[1], r, r * 0.92), T, off * Math.max(0.35, r / Math.max(r0, r1, 1)) * 0.9); }
+    if (!TONES) { for (let i = 0; i <= n; i++) { const t = i / n, r = r0 + (r1 - r0) * t, p = at(t * L); vol(g, ell(p[0], p[1], r, r * 0.92), T, off * Math.max(0.35, r / Math.max(r0, r1, 1)) * 0.9); } return at; }
+    // dragons: the whole tube is one shape shaded as a cylinder (stamping a shaded disc per step left a ribbed stack of
+    // dark crescents down every neck and leg)
+    const ts = []; for (let d = 0; ; ) { ts.push(Math.min(1, d / (L || 1))); if (d >= L) break; d += Math.max(0.6, (r0 + (r1 - r0) * d / (L || 1)) * 0.42); } // spacing follows the local radius
+    const discs = (gg, grow) => { for (const t of ts) { const r = r0 + (r1 - r0) * t + grow, p = at(t * L); gg.moveTo(p[0] + r, p[1]); gg.ellipse(p[0], p[1], r, r * 0.92, 0, 0, 7); } };
+    if (ol) { const m = g.getTransform(), o1 = 1.1 / (Math.hypot(m.a, m.b) || 1); g.beginPath(); discs(g, o1); g.fillStyle = ol; g.fill(); }
+    const T2 = [T[0], T[1], T[2], mixC(T[2], T[3], 0.7)]; // (a lit rim along the top edge, not a glossy streak)
+    vol(g, (gg) => discs(gg, 0), T2, off * Math.max(0.6, (r0 + r1) / 2 / 4));
+    return { at, L, shape: (gg) => discs(gg, 0), box: (() => { let a = 1e9, b = 1e9, c2 = -1e9, d = -1e9, R = Math.max(r0, r1); for (const [x, y] of pts) { a = Math.min(a, x - R); b = Math.min(b, y - R); c2 = Math.max(c2, x + R); d = Math.max(d, y + R); } return [a, b, c2, d]; })() };
+  }
+  // records every solid colour a sprite is painted with, so the finished pixels can be snapped back onto that palette
+  function trackColours(g, used = new Set()) {
+    const P2 = CanvasRenderingContext2D.prototype;
+    for (const prop of ['fillStyle', 'strokeStyle']) { const d = Object.getOwnPropertyDescriptor(P2, prop);
+      Object.defineProperty(g, prop, { configurable: true, get() { return d.get.call(g); }, set(v) { if (typeof v === 'string') used.add(v); d.set.call(g, v); } }); }
+    return used;
+  }
+  // a solid colour a sprite was painted with (translucent overlays only tint what's under them: they're no palette entry)
+  const parseC = (s) => { if (s[0] === '#') return s.length === 4 ? [1, 2, 3].map((i) => parseInt(s[i] + s[i], 16)) : A.hex(s); const m = s.match(/[\d.]+/g); return m && m.length >= 3 && (m.length < 4 || +m[3] >= 0.99) ? [+m[0], +m[1], +m[2]] : null; };
+  // the dragons' finish: hard alpha, every pixel snapped onto the colours actually used (antialiased blends between two
+  // tones become one tone or the other: clean bands instead of mush), a warm rim light along the top edges, a darker
+  // bottom edge, and a selective outline (each edge pixel takes a very dark shade of the part it borders, not flat black)
+  const SNAP = new Int16Array(32768);
+  function dfinish(c, used, extra) {
+    const g = c.getContext('2d'), w = c.width, h = c.height, im = g.getImageData(0, 0, w, h), d = im.data;
+    const seen = new Set(), pr = [], pg = [], pb = []; const addP = (v) => { if (!v) return; const key = (v[0] << 16) | (v[1] << 8) | v[2]; if (seen.has(key)) return; seen.add(key); pr.push(v[0]); pg.push(v[1]); pb.push(v[2]); };
+    for (const s2 of used) addP(parseC(s2)); for (const s2 of extra || []) addP(A.hex(s2));
+    const np = pr.length; SNAP.fill(-1); const Aa = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) { const j = i * 4; if (d[j + 3] <= 110) { d[j + 3] = 0; continue; } Aa[i] = 1; d[j + 3] = 255; if (!np) continue;
+      const key = ((d[j] >> 3) << 10) | ((d[j + 1] >> 3) << 5) | (d[j + 2] >> 3); let q = SNAP[key];
+      if (q < 0) { let best = 1e9; const r0 = (d[j] & 248) + 4, g0 = (d[j + 1] & 248) + 4, b0 = (d[j + 2] & 248) + 4; for (let k2 = 0; k2 < np; k2++) { const dr = pr[k2] - r0, dg = pg[k2] - g0, db = pb[k2] - b0, e = dr * dr * 2 + dg * dg * 4 + db * db * 3; if (e < best) { best = e; q = k2; } } SNAP[key] = q; }
+      d[j] = pr[q]; d[j + 1] = pg[q]; d[j + 2] = pb[q]; }
+    const out = new Uint8ClampedArray(d);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, j = i * 4;
+      const up = y > 0 && Aa[i - w], dn = y < h - 1 && Aa[i + w], lf = x > 0 && Aa[i - 1], rt = x < w - 1 && Aa[i + 1];
+      if (Aa[i]) { if (!up || (!lf && !(y > 0 && x > 0 && Aa[i - w - 1]))) { out[j] = d[j] + (255 - d[j]) * 0.3; out[j + 1] = d[j + 1] + (240 - d[j + 1]) * 0.3; out[j + 2] = d[j + 2] + (200 - d[j + 2]) * 0.3; }
+        else if (!dn) { out[j] = d[j] * 0.78 + 3.5; out[j + 1] = d[j + 1] * 0.78 + 1.8; out[j + 2] = d[j + 2] * 0.78 + 5; } continue; }
+      let n = 0, r = 0, gg = 0, b = 0;
+      if (rt) { r += d[j + 4]; gg += d[j + 5]; b += d[j + 6]; n++; } if (lf) { r += d[j - 4]; gg += d[j - 3]; b += d[j - 2]; n++; }
+      if (dn) { const q2 = j + w * 4; r += d[q2]; gg += d[q2 + 1]; b += d[q2 + 2]; n++; } if (up) { const q2 = j - w * 4; r += d[q2]; gg += d[q2 + 1]; b += d[q2 + 2]; n++; }
+      if (!n) continue; r /= n; gg /= n; b /= n; // ~80% darker, pulled toward a deep violet
+      out[j] = r * 0.18 + 6.4; out[j + 1] = gg * 0.18 + 3.2; out[j + 2] = b * 0.18 + 8.8; out[j + 3] = 255; }
+    im.data.set(out); g.putImageData(im, 0, 0); return c;
   }
   // tapered curved horn with a highlight ridge
   function hornC(g, P, p0, p1, p2, w0, col) {
@@ -60,24 +122,54 @@
   const memo = new Map();
   const cached = (key, fn) => { if (memo.has(key)) return memo.get(key); const v = fn(); memo.set(key, v); return v; };
 
+  // a tapering mass along a polyline as one path (a thigh flowing into the knee, a shoulder into the elbow)
+  function capsule(pts, r0, r1) {
+    let L = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
+    const n = Math.max(2, Math.ceil(L / Math.max(0.6, Math.min(r0, r1) * 0.4))), at = (dd) => { for (let i = 0; i < seg.length; i++) { if (dd <= seg[i] || i === seg.length - 1) { const f = seg[i] ? Math.min(1, dd / seg[i]) : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; } dd -= seg[i]; } return pts[pts.length - 1]; };
+    return (gg) => { for (let i = 0; i <= n; i++) { const t = i / n, r = r0 + (r1 - r0) * t, p = at(t * L); gg.moveTo(p[0] + r, p[1]); gg.ellipse(p[0], p[1], r, r * 0.95, 0, 0, 7); } };
+  }
+  // reusable layer canvases (making a canvas per wing per frame cost more than drawing the wing)
+  const SCR = {};
+  function scratch(w, h, slot) { let e = SCR[slot]; if (!e || e[0].width < w || e[0].height < h) { e = SCR[slot] = A.canvas(Math.max(w, e ? e[0].width : 0), Math.max(h, e ? e[0].height : 0)); }
+    const [cc, gg] = e; gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'source-over'; gg.clearRect(0, 0, cc.width, cc.height); return e; }
+  // the canvas-pixel box round some design-space points under a transform (plus a margin), clamped to w×h
+  function boxOf(m, pts, pad, w, h) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { const X = m.a * x + m.c * y + m.e, Y = m.b * x + m.d * y + m.f; x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y); }
+    x0 = Math.max(0, Math.floor(x0 - pad)); y0 = Math.max(0, Math.floor(y0 - pad)); return [x0, y0, Math.max(1, Math.min(w, Math.ceil(x1 + pad)) - x0), Math.max(1, Math.min(h, Math.ceil(y1 + pad)) - y0)]; }
+  // texture overlays (dragons): translucent darks and lights laid over the shaded forms. The finish snaps every pixel back
+  // onto the palette, so a dark stroke over a lit area lands on the shadow tone and over a shadow on the deep tone: the
+  // texture follows the lighting by itself
+  const DK_A = (a) => `rgba(20,8,32,${a})`, LT_A = (a) => `rgba(255,242,208,${a})`;
+  // rounded scales: each one a dark arc under it and a lit fleck on its top, in staggered rows (step in design units)
+  function bumps(g, shape, x0, y0, x1, y1, step, px, dk = 0.42, lt = 0.22) { if (px > 2) { dk *= 0.6; lt *= 0.6; }
+    g.save(); g.beginPath(); shape(g); g.clip(); g.lineWidth = px; // (all the arcs in one stroke, all the flecks in one fill)
+    const r = step * 0.5, a0 = 0.12 * Math.PI, a1 = 0.88 * Math.PI; g.beginPath();
+    for (let y = y0, row = 0; y < y1; y += step * 0.7, row++) for (let x = x0 + (row % 2) * step * 0.5; x < x1; x += step) { g.moveTo(x + r * Math.cos(a0), y + r * Math.sin(a0)); g.arc(x, y, r, a0, a1); }
+    g.strokeStyle = DK_A(dk); g.stroke(); g.beginPath();
+    for (let y = y0, row = 0; y < y1; y += step * 0.7, row++) for (let x = x0 + (row % 2) * step * 0.5; x < x1; x += step) g.rect(x - step * 0.22, y - step * 0.2, px, px);
+    g.fillStyle = LT_A(lt); g.fill(); g.restore();
+  }
+
   // ---------------------------------------------------------------------------------------------
   // CHROMATIC DRAGONS
   // ---------------------------------------------------------------------------------------------
   const DPAL = {
-    red:   { body: '#b02a1c', belly: '#e8a85a', mem: '#7c1c16', memL: '#c4442a', horn: '#eadcb8', eye: '#ffd23a', glow: '#ff8a1a', claw: '#f0e6cc', type: 'fire' },
-    white: { body: '#d6e2ee', belly: '#a8c4dc', mem: '#9ab8d2', memL: '#cfe2f2', horn: '#9ec4e2', eye: '#38c8ff', glow: '#9ae8ff', claw: '#e8f4ff', type: 'frost' },
-    green: { body: '#3c8238', belly: '#c6cc6a', mem: '#2e5a26', memL: '#5e8e3a', horn: '#bdb47a', eye: '#ffe23a', glow: '#a6ff3c', claw: '#d8d0a0', type: 'poison' },
-    blue:  { body: '#2c5cb8', belly: '#9cc4ea', mem: '#1e2e6e', memL: '#3a5cb0', horn: '#eceaf2', eye: '#fff06a', glow: '#7ad8ff', claw: '#eceaf2', type: 'lightning' },
-    black: { body: '#2c2a34', belly: '#55505e', mem: '#24202c', memL: '#433c52', horn: '#cfc4a4', eye: '#a6ff3a', glow: '#8cff2a', claw: '#d8cfb0', type: 'acid' },
+    // (after the reference paintings: the red's wings torn at the edges, the blue's ribbed and speckled sand-yellow, the
+    // black's tattered with a yellow belly, the white's pale blue-grey membrane with a few holes)
+    red:   { body: '#b02a1c', belly: '#e8a85a', mem: '#86201a', memL: '#cc4a2c', horn: '#eadcb8', eye: '#ffd23a', glow: '#ff8a1a', claw: '#f0e6cc', type: 'fire', tear: 0.55 },
+    white: { body: '#d8e0e6', belly: '#b4c6d4', mem: '#9fb4c6', memL: '#dbe4e4', horn: '#9ec4e2', eye: '#38c8ff', glow: '#9ae8ff', claw: '#e8f4ff', type: 'frost', bone: '#c6d2da', tear: 0.35 },
+    green: { body: '#3c8238', belly: '#c6cc6a', mem: '#47782a', memL: '#9cbc52', horn: '#bdb47a', eye: '#ffe23a', glow: '#a6ff3c', claw: '#d8d0a0', type: 'poison', bone: '#3a7434' },
+    blue:  { body: '#2c5cb8', belly: '#d6cc8a', mem: '#9a9058', memL: '#d0c688', horn: '#eceaf2', eye: '#fff06a', glow: '#7ad8ff', claw: '#eceaf2', type: 'lightning', bone: '#2e58a8', spots: '#6a5e34', tear: 0.15 },
+    black: { body: '#2c3034', belly: '#bea450', mem: '#34403c', memL: '#5a6c62', horn: '#cfc4a4', eye: '#a6ff3a', glow: '#8cff2a', claw: '#d8cfb0', type: 'acid', bone: '#34383c', tear: 0.9 },
   };
   // design-space scale per tier (wyrmling ≈ horse, young ≈ elephant, adult = old Elder Stormscale size)
   const DK = [0.31, 0.56, 1.0];
 
   // o (optional): { pal, k, wings, frontLegs, neckL, head, chub, wingS, spikes, horns, veins, stinger, extra(g, P, at) }
-  function drawDragon(color, pose, tier, o = {}) {
+  function drawDragon(color, pose, tier, o = {}) { const t0 = TONES; TONES = tonesHS; try { return drawDragon0(color, pose, tier, o); } finally { TONES = t0; } }
+  function drawDragon0(color, pose, tier, o = {}) {
     const pal = o.pal || DPAL[color], T = tier, k = (o.k || DK[T - 1]) * G.SCALE;
     const OY = 26, W = Math.ceil(170 * k), H = Math.ceil((112 + OY) * k);
-    const [c, g] = A.canvas(W, H), P = A.pen(g); g.scale(k, k); g.translate(0, OY);
+    const [c, g] = A.canvas(W, H), used = trackColours(g), P = A.pen(g); g.scale(k, k); g.translate(0, OY);
     const wing = pose.wing || 0, flying = wing > 0, ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), sw2 = Math.cos(ph * Math.PI / 2);
     // attack variants (ground): 'claw' = the near foreleg rears up then rakes down; 'tail' = the tail curls up, then lashes over the back
     const av = pose.atk && pose.atkVar && (!flying || pose.atkVar === 'tail') ? pose.atkVar : null; // in the air only the tail lash works
@@ -86,7 +178,7 @@
     // build by colour: the red is royal and sleek (slim body, long neck), the blue stocky (deep body, short thick neck)
     const BD = { red: { chub: 0.9, neck: 1.1, head: 0.95 }, blue: { chub: 1.13, neck: 0.88, head: 1.05 } }[DPAL[color] ? color : ''] || {};
     const head = (o.head || [1.35, 1.12, 1][T - 1]) * (BD.head || 1), neckL = (o.neckL || [0.62, 0.88, 1][T - 1]) * (BD.neck || 1), wingS = o.wingS || [0.62, 0.86, 1.08][T - 1], chub = (o.chub || [1.14, 1.04, 1][T - 1]) * (BD.chub || 1);
-    const hasWings = o.wings !== false, frontLegs = o.frontLegs !== false;
+    const hasWings = o.wings !== false, frontLegs = o.frontLegs !== false, veinsOn = o.veins !== false && T >= 2;
     const body = pal.body, bodyT = tones(body), dark = SH(body, -0.42), belly = pal.belly;
     const gy = flying ? 88 : 98; // feet line (design px); flyers tuck legs
     const bx = 70, by = (flying ? 58 : 64) + (flying ? (wing === 1 ? -2 : 2) : Math.abs(sw2) * 0.8);
@@ -97,7 +189,7 @@
       const sx = bx + 4 + side * 2, sy = by - 10;
       let elbow, wrist, tips;
       if (!flying) { // folded along the back
-        elbow = [sx - 14, sy - 10]; wrist = [sx - 2, sy - 22]; tips = [[sx - 30, sy - 4], [sx - 22, sy + 2], [sx - 12, sy + 4]];
+        elbow = [sx - 15, sy - 11]; wrist = [sx - 3, sy - 27]; tips = [[sx - 34, sy - 7], [sx - 25, sy + 1], [sx - 13, sy + 4]];
       } else if (wing === 1) { // up stroke: wrist high, four fingers fanning back
         elbow = [sx - 8, sy - 24]; wrist = [sx + 6, sy - 50]; tips = [[sx - 22, sy - 62], [sx - 44, sy - 42], [sx - 42, sy - 16], [sx - 22, sy + 1]];
       } else { // down stroke: wings sweep below the body
@@ -107,39 +199,55 @@
       return { s: [sx, sy], e: sc(elbow), w: sc(wrist), t: tips.map(sc) };
     };
     function drawWing(side) {
-      const wp = wingPts(side), far = side < 0;
-      const mem = far ? SH(pal.mem, -0.3) : pal.mem, memL = far ? SH(pal.memL, -0.3) : pal.memL, bone = far ? SH(pal.bone || body, -0.3) : (pal.bone || SH(body, 0.12));
-      // membrane polygon with scalloped trailing edge
-      const path = (g) => {
-        g.moveTo(wp.s[0], wp.s[1]); g.lineTo(wp.e[0], wp.e[1]); g.lineTo(wp.w[0], wp.w[1]);
-        let prev = wp.w;
-        for (const tp of wp.t) { g.lineTo(tp[0], tp[1]); prev = tp; }
-        // scallops back to the body
-        const pts = [...wp.t, [wp.s[0] - 6, wp.s[1] + 10]];
-        for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; g.quadraticCurveTo(mx + (wp.w[0] - mx) * 0.3, my + (wp.w[1] - my) * 0.3, b[0], b[1]); }
-        g.closePath();
-      };
-      vol(g, path, [SH(mem, -0.25), mem, SH(mem, 0.08)], 2.2);
-      // lighter membrane panels along each finger
-      g.save(); g.beginPath(); path(g); g.clip();
-      for (const tp of wp.t) { g.strokeStyle = memL; g.lineWidth = flying ? 3 : 4; g.beginPath(); g.moveTo(wp.w[0], wp.w[1]); g.lineTo(wp.w[0] + (tp[0] - wp.w[0]) * 0.92, wp.w[1] + (tp[1] - wp.w[1]) * 0.92); g.stroke(); }
-      g.strokeStyle = SH(mem, -0.35); g.lineWidth = 0.8;
-      for (let i = 0; i < 7; i++) { const t = (i + 1) / 8; g.beginPath(); g.moveTo(wp.s[0] + (wp.e[0] - wp.s[0]) * t, wp.s[1] + (wp.e[1] - wp.s[1]) * t); g.lineTo(wp.t[1][0] + (wp.s[0] - wp.t[1][0]) * t * 0.4, wp.t[1][1] + (wp.s[1] - wp.t[1][1]) * t * 0.4); g.stroke(); }
-      g.restore();
-      // bones with joint knuckles
-      P.l(wp.s[0], wp.s[1], wp.e[0], wp.e[1], 3.4, bone); P.l(wp.e[0], wp.e[1], wp.w[0], wp.w[1], 2.8, bone);
-      for (const tp of wp.t) P.l(wp.w[0], wp.w[1], tp[0], tp[1], 1.5, bone);
-      P.e(wp.e[0], wp.e[1], 2.2, 2.2, SH(bone, 0.15)); P.e(wp.w[0], wp.w[1], 2, 2, SH(bone, 0.15));
-      P.p([[wp.w[0], wp.w[1] - 1], [wp.w[0] + 4, wp.w[1] - 4], [wp.w[0] + 1, wp.w[1] + 1]], pal.claw); // wrist claw
-      if (T >= 3 && !far) for (const tp of wp.t) P.e(tp[0], tp[1], 1, 1, pal.claw);
+      const wp = wingPts(side), far = side < 0, dim = (cc) => (far ? mixC(SH(cc, -0.34), '#1a0c2c', 0.16) : cc), px = 1 / k;
+      const mem = dim(pal.mem), memL = dim(pal.memL), memD = mixC(SH(mem, -0.38), '#1a0c2c', 0.22), bone = dim(pal.bone || SH(body, 0.1)), claw = dim(pal.claw);
+      const W0 = wp.w, tips = wp.t, root = [wp.s[0] - 6, wp.s[1] + 10], sag = flying ? 0.34 : 0.2;
+      const sagP = (a, b, f) => { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; return [mx + (W0[0] - mx) * f, my + (W0[1] - my) * f]; };
+      const edge = [...tips, root], qpt = (a, cc, b, t) => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * cc[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * cc[1] + t * t * b[1]];
+      const trail = (gg) => { for (let i = 0; i < edge.length - 1; i++) { const c1 = sagP(edge[i], edge[i + 1], sag); gg.quadraticCurveTo(c1[0], c1[1], edge[i + 1][0], edge[i + 1][1]); } };
+      const path = (gg) => { gg.moveTo(wp.s[0], wp.s[1]); gg.lineTo(wp.e[0], wp.e[1]); gg.lineTo(W0[0], W0[1]); gg.lineTo(tips[0][0], tips[0][1]); trail(gg); gg.closePath(); };
+      // the wing is painted on its own layer, so tears can be punched through the membrane without cutting the body behind it
+      const [lc, lg] = scratch(c.width, c.height, side); trackColours(lg, used); lg.setTransform(g.getTransform()); const LP = A.pen(lg);
+      vol(lg, path, [memD, SH(mem, -0.12), mem], 2.4, olOf(mem));
+      lg.save(); lg.beginPath(); path(lg); lg.clip();
+      // each panel is lit along its leading finger and falls into shadow toward the next one (the membrane sags between bones)
+      for (let i = 0; i < tips.length; i++) { const a = tips[i], b = edge[i + 1], m1 = [a[0] + (b[0] - a[0]) * 0.42, a[1] + (b[1] - a[1]) * 0.42];
+        LP.p([[W0[0], W0[1]], a, m1], memL); LP.p([[W0[0], W0[1]], a, [a[0] + (b[0] - a[0]) * 0.2, a[1] + (b[1] - a[1]) * 0.2]], mixC(memL, '#fff0c0', 0.18)); }
+      // the shadowed trailing edge, and ripples fanning out of the wrist toward each scallop
+      lg.beginPath(); lg.moveTo(tips[0][0], tips[0][1]); trail(lg); lg.lineWidth = 3.2; lg.strokeStyle = memD; lg.stroke();
+      for (let i = 0; i < edge.length - 1; i++) { const sp = qpt(edge[i], sagP(edge[i], edge[i + 1], sag), edge[i + 1], 0.5); LP.l(W0[0] + (sp[0] - W0[0]) * 0.3, W0[1] + (sp[1] - W0[1]) * 0.3, sp[0], sp[1], 0.9 * px, memD);
+        const s2 = qpt(edge[i], sagP(edge[i], edge[i + 1], sag), edge[i + 1], 0.25); LP.l(W0[0] + (s2[0] - W0[0]) * 0.5, W0[1] + (s2[1] - W0[1]) * 0.5, s2[0], s2[1], 0.8 * px, SH(mem, -0.2)); }
+      if (pal.spots) { const R = RNG(311 + side); lg.fillStyle = dim(pal.spots); // the blue's speckled membrane
+        for (let n = 0; n < 34; n++) { const i = (R() * tips.length) | 0, a = tips[i], b = edge[i + 1], u = R(), v = R() * (1 - u), x = W0[0] + (a[0] - W0[0]) * u + (b[0] - W0[0]) * v, y = W0[1] + (a[1] - W0[1]) * u + (b[1] - W0[1]) * v, r = (0.5 + R() * 0.9) * Math.max(1, px * 0.8);
+          lg.beginPath(); lg.ellipse(x, y, r * 1.3, r, 0.5, 0, 7); lg.fill(); } }
+      lg.restore();
+      // bones: the arm, then long thin finger bones with a lit top edge, knuckles and claws
+      const fr0 = Math.max(1.25, 1.1 * px), fr1 = Math.max(0.55, 0.55 * px);
+      tube(lg, [wp.s, [(wp.s[0] + wp.e[0]) / 2, (wp.s[1] + wp.e[1]) / 2 - 0.5], wp.e], 2.6, 2, bone, 0.8, olOf(bone));
+      tube(lg, [wp.e, [(wp.e[0] + W0[0]) / 2 + 0.6, (W0[1] + wp.e[1]) / 2], W0], 2.1, 1.6, bone, 0.7, olOf(bone));
+      for (const tp of tips) { const mid = [W0[0] + (tp[0] - W0[0]) * 0.5 + (tp[1] - W0[1]) * 0.03, W0[1] + (tp[1] - W0[1]) * 0.5 - (tp[0] - W0[0]) * 0.03]; tube(lg, [W0, mid, tp], fr0, fr1, bone, 0.5, olOf(bone));
+        LP.l(W0[0] + (tp[0] - W0[0]) * 0.12, W0[1] + (tp[1] - W0[1]) * 0.12 - fr0 * 0.4, W0[0] + (tp[0] - W0[0]) * 0.8, W0[1] + (tp[1] - W0[1]) * 0.8 - fr1 * 0.4, 0.8 * px, SH(bone, 0.32)); }
+      vol(lg, ell(wp.e[0], wp.e[1], 2.2, 2), tones(bone), 0.6, olOf(bone)); vol(lg, ell(W0[0], W0[1], 1.8, 1.7), tones(bone), 0.5, olOf(bone));
+      { const d = Math.atan2(W0[1] - wp.e[1], W0[0] - wp.e[0]), c1 = Math.cos(d), s1 = Math.sin(d), L1 = 3.4 + T * 0.4; // the wrist's thumb claw, hooked forward
+        vol(lg, poly([[W0[0] - s1 * 1.1, W0[1] + c1 * 1.1], [W0[0] + c1 * L1 - s1 * 0.6, W0[1] + s1 * L1 + c1 * 0.6], [W0[0] + c1 * L1 * 0.8 + s1 * 1.6, W0[1] + s1 * L1 * 0.8 - c1 * 1.6], [W0[0] + s1 * 1, W0[1] - c1 * 1]]), tones(claw), 0.35, olOf(claw)); }
+      if (T >= 2) for (const tp of tips.slice(0, flying ? 3 : 1)) { const d = Math.atan2(tp[1] - W0[1], tp[0] - W0[0]); LP.p([[tp[0], tp[1]], [tp[0] + Math.cos(d + 0.6) * 2.6, tp[1] + Math.sin(d + 0.6) * 2.6], [tp[0] + Math.cos(d) * 1.2, tp[1] + Math.sin(d) * 1.2]], claw); }
+      // tears: notches bitten out of the trailing edge and holes through the membrane, fixed per wing so they don't crawl
+      const tear = pal.tear != null ? pal.tear : 0, nt = Math.round(tear * (T === 3 ? 1 : T === 2 ? 0.6 : 0.25) * 10);
+      if (nt > 0) { const R = RNG(977 + side * 13 + T); lg.globalCompositeOperation = 'destination-out';
+        for (let n = 0; n < nt; n++) { const i = (R() * (edge.length - 1)) | 0, cc = sagP(edge[i], edge[i + 1], sag), t = 0.15 + R() * 0.7, p = qpt(edge[i], cc, edge[i + 1], t), toW = Math.atan2(W0[1] - p[1], W0[0] - p[0]), d = (1.2 + R() * 2.4) * Math.max(1, px * 0.7);
+          if (R() < 0.6) LP.p([[p[0] + Math.cos(toW + 1.4) * d * 0.7, p[1] + Math.sin(toW + 1.4) * d * 0.7], [p[0] + Math.cos(toW) * d * 1.6, p[1] + Math.sin(toW) * d * 1.6], [p[0] + Math.cos(toW - 1.3) * d * 0.7, p[1] + Math.sin(toW - 1.3) * d * 0.7], [p[0] - Math.cos(toW) * 2, p[1] - Math.sin(toW) * 2]], '#000');
+          else { const q = [p[0] + Math.cos(toW) * d * 2.2, p[1] + Math.sin(toW) * d * 2.2]; LP.p([[q[0] - d * 0.6, q[1]], [q[0], q[1] - d * 0.45], [q[0] + d * 0.7, q[1] + d * 0.1], [q[0] - d * 0.1, q[1] + d * 0.5]], '#000'); } }
+        lg.globalCompositeOperation = 'source-over'; }
+      { const bb = boxOf(g.getTransform(), [wp.s, wp.e, W0, ...tips, root], 8 * k + 3, c.width, c.height); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(lc, bb[0], bb[1], bb[2], bb[3], bb[0], bb[1], bb[2], bb[3]); g.restore(); }
     }
     // a webbed sail of spines along a path (ordered toward the head, so the dorsal side is up), hFn(s) = height at s in 0..1
     function fin(path, hFn, col) {
       if (path.length < 3) return; const tips = [];
       for (let i = 0; i < path.length; i++) { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1, h = hFn(i / (path.length - 1)) * (i % 2 ? 0.62 : 1);
         tips.push([path[i][0] + (ty / L) * h - (tx / L) * h * 0.25, path[i][1] - (tx / L) * h - (ty / L) * h * 0.25]); }
-      vol(g, poly(path.concat(tips.slice().reverse())), tones(col), 0.6);
-      for (let i = 0; i < path.length; i += 2) P.l(path[i][0], path[i][1], tips[i][0], tips[i][1], 0.75, SH(col, -0.42));
+      vol(g, poly(path.concat(tips.slice().reverse())), tones(col), 0.6, olOf(col));
+      for (let i = 0; i < path.length; i += 2) P.l(path[i][0], path[i][1], tips[i][0], tips[i][1], Math.max(0.75, 1 / k), SH(col, -0.42));
+      for (let i = 0; i < path.length; i += 2) P.l(path[i][0] - 0.5 / k, path[i][1], (path[i][0] + tips[i][0]) / 2 - 0.5 / k, (path[i][1] + tips[i][1]) / 2, 0.6 / k, SH(col, 0.3));
       for (let i = 0; i < path.length; i += 2) P.px(tips[i][0], tips[i][1], SH(col, 0.35));
     }
     // a ridge of ice shards along a path (the white's answer to the green's fin): a serrated crest rooted along the path,
@@ -148,7 +256,7 @@
       if (path.length < 3) return; const tips = [];
       for (let i = 0; i < path.length; i++) { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1, h = hFn(i / (path.length - 1)) * (i % 2 ? 0.22 : (i % 4 ? 0.72 : 1));
         tips.push([path[i][0] + (ty / L) * h - (tx / L) * h * 0.3, path[i][1] - (tx / L) * h - (ty / L) * h * 0.3]); }
-      vol(g, poly(path.concat(tips.slice().reverse())), ['#4f92cc', '#92cdf2', '#dcf4ff'], 0.6);
+      vol(g, poly(path.concat(tips.slice().reverse())), ['#4f92cc', '#92cdf2', '#dcf4ff'], 0.6, olOf('#4f92cc'));
       for (let i = 0; i < path.length; i += 2) { const a = tips[Math.max(0, i - 1)], t = tips[i], c = tips[Math.min(path.length - 1, i + 1)];
         P.l(path[i][0], path[i][1], t[0], t[1], 0.7, '#5fa6dc'); // the facet line up the shard's middle
         P.l(a[0], a[1], t[0], t[1], 0.6, '#f6fdff'); void c; // a bright leading edge
@@ -160,11 +268,20 @@
       const pts = av === 'tail' ? (pose.atk === 1 && !flying ? curve([bx - 22, by + 2], [bx - 52, by - 20], [bx - 40, by - 54], 16) // coiled up high behind
         : curve([bx - 22, by + 2], [bx - 34, by - 46], [bx + 22, by - 44], 16)) // lashed over the back, the tip out past the shoulders
         : curve([bx - 22, by + 2], [bx - 50, by + 14 + sway + Math.min(0, tilt) * 50], [bx - 66, by + 30 - sway * 0.5 + Math.min(0, tilt) * 90], 16); // rearing up (tilt < 0) lifts the tail so its tip stays off the ground; the tip ends inside the frame (it used to be cut flat at the left edge)
-      tube(g, pts, 9 * chub, 1.6, body, 1.1);
-      // belly plates on tail underside
-      for (let i = 2; i < pts.length - 3; i += 2) { const p = pts[i], r = (9 - 7.4 * i / 16) * chub; P.e(p[0] + 0.5, p[1] + r * 0.6, r * 0.65, r * 0.32, SH(belly, -0.1)); }
+      const tb = tube(g, pts, 9 * chub, 1.6, body, 1.1, olOf(body)), px = 1 / k; bumps(g, tb.shape, ...tb.box, Math.max(3.2, 4.8 * px), px, 0.36); if (veinsOn) glowVeins(tb.shape, [tb.box[0], tb.box[1], (tb.box[0] + tb.box[2]) / 2 + 10, tb.box[3]], 33 + T, T === 3 ? 4 : 2);
       // dorsal tail spikes, set on the tail's own back (its outer side wherever it curls), or the green's fin running down it
       const back = (i) => { const a = pts[Math.min(pts.length - 1, i + 1)], b = pts[Math.max(0, i - 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1; return [tx / L, ty / L, ty / L, -tx / L]; }; // toward the body, and the dorsal normal
+      { // the ringed tail: a scuted belly strip underneath, and the whole tail banded in segments, each with a lit raised edge
+        const rr = (i) => (9 - 7.4 * i / (pts.length - 1)) * chub, bel = [];
+        for (let i = 0; i < pts.length; i++) { const [, , nx, ny] = back(i), r = rr(i); bel.push([pts[i][0] - nx * r * 0.55, pts[i][1] - ny * r * 0.55, r]); }
+        g.save(); g.beginPath(); tb.shape(g); g.clip(); g.lineCap = 'round';
+        for (let i = 0; i < bel.length - 1; i++) { g.strokeStyle = SH(belly, -0.12); g.lineWidth = bel[i][2] * 0.8; g.beginPath(); g.moveTo(bel[i][0], bel[i][1]); g.lineTo(bel[i + 1][0], bel[i + 1][1]); g.stroke(); }
+        const segL = Math.max(3.6, 5.6 * px), nR = Math.floor(tb.L / segL);
+        for (let s2 = 1; s2 < nR; s2++) { const d = s2 * segL, p = tb.at(d), q = tb.at(Math.min(tb.L, d + 0.5)), tx = q[0] - p[0], ty = q[1] - p[1], Lq = Math.hypot(tx, ty) || 1, ux = tx / Lq, uy = ty / Lq, r = 9 * chub + (1.6 - 9 * chub) * d / tb.L;
+          g.lineWidth = px; g.strokeStyle = DK_A(0.5); g.beginPath(); g.moveTo(p[0] + uy * r * 1.1, p[1] - ux * r * 1.1); g.quadraticCurveTo(p[0] + ux * r * 0.35, p[1] + uy * r * 0.35, p[0] - uy * r * 1.1, p[1] + ux * r * 1.1); g.stroke();
+          g.strokeStyle = LT_A(0.28); g.beginPath(); g.moveTo(p[0] + uy * r * 1.1 + ux * px, p[1] - ux * r * 1.1 + uy * px); g.quadraticCurveTo(p[0] + ux * (r * 0.35 + px), p[1] + uy * (r * 0.35 + px), p[0] - uy * r * 0.2 + ux * px, p[1] + ux * r * 0.2 + uy * px); g.stroke(); }
+        g.restore();
+      }
       if (color === 'green') { const path = []; for (let i = 12; i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / 16) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); }
         fin(path, (q) => (2 + T * 1.6) * (0.35 + 0.65 * q), SH(pal.memL, 0.32)); }
       else if (color === 'white') { const path = []; for (let i = 12; i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / 16) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); }
@@ -181,36 +298,56 @@
       return pts;
     }
     // ---- legs ----
+    function drawFoot(fx, col, far, toes = 3) { // a splayed foot: a heel pad, toes with knuckles, hooked claws and a dewclaw behind
+      const cl = far ? SH(pal.claw, -0.3) : pal.claw, oc = olOf(col);
+      vol(g, poly([[fx - 3.5, gy - 4], [fx + 3, gy - 4.4], [fx + 5, gy - 1.2], [fx - 2.5, gy - 0.6]]), tones(col), 0.6, oc);
+      vol(g, poly([[fx - 3, gy - 2.4], [fx - 6.4, gy - 0.2], [fx - 5.4, gy + 0.4], [fx - 2, gy - 0.8]]), tones(cl), 0.3, olOf(cl)); // dewclaw
+      for (let i = toes - 1; i >= 0; i--) { const tx = fx + 3.6 + i * 2.5, ty = gy - 1.1;
+        tube(g, [[fx + 0.5 + i * 0.8, gy - 3], [tx - 1, ty - 1], [tx, ty - 0.4]], 1.85, 1.3, col, 0.4, oc);
+        vol(g, poly([[tx - 0.2, ty - 1.6], [tx + 2, ty - 1.4], [tx + 3.6, ty + 0.6], [tx + 2.6, ty + 1.2], [tx + 0.2, ty + 0.4]]), tones(cl), 0.35, olOf(cl)); }
+    }
     function drawLeg(x, y, phase, far, front) {
-      const col = far ? SH(body, -0.32) : body, len = (front ? 22 : 24) * (T === 1 ? 0.82 : 1);
+      const col = far ? mixC(SH(body, -0.3), '#1a0c2c', 0.12) : body, len = (front ? 22 : 24) * (T === 1 ? 0.82 : 1), oc = olOf(col), px = 1 / k;
+      const crease = (pts, a = 0.5) => { g.save(); g.lineWidth = px; g.lineCap = 'round'; g.strokeStyle = DK_A(a); g.beginPath(); pts.forEach(([xx, yy], i) => (i ? g.lineTo(xx, yy) : g.moveTo(xx, yy))); g.stroke(); g.restore(); };
       if (flying) { // tucked under the belly, claws dangling
-        tube(g, [[x, y], [x + (front ? 5 : -2), y + 9], [x + (front ? 9 : 4), y + 14]], front ? 5.2 : 6.5, 3, col, 0.8);
-        for (let i = 0; i < 3; i++) P.l(x + (front ? 9 : 4) + i * 1.6, y + 15, x + (front ? 11 : 6) + i * 1.8, y + 18, 1.1, pal.claw);
+        const j = front ? [[x, y], [x + 5, y + 9], [x + 9, y + 14]] : [[x, y], [x - 2, y + 9], [x + 4, y + 14]];
+        vol(g, ell(x + (front ? 0 : 1), y + 2, front ? 6.5 : 8.5, front ? 8 : 10, front ? 0.2 : -0.3), tones(col), 1.4, oc);
+        tube(g, j, front ? 4.6 : 5.6, 2.8, col, 0.8, oc);
+        for (let i = 0; i < 3; i++) vol(g, poly([[j[2][0] - 1 + i * 1.7, j[2][1] + 1], [j[2][0] + 1.6 + i * 1.9, j[2][1] + 5.2], [j[2][0] + 0.6 + i * 1.7, j[2][1] + 1.6]]), tones(pal.claw), 0.3, olOf(pal.claw));
         return;
       }
       if (av === 'claw' && front && !far) { // the raking foreleg: raised high with the claws forward, then swept down and out
         const up = pose.atk === 1, j2 = up ? [[x, y + 2], [x + 8, y - 12], [x + 16, y - 25], [x + 25, y - 28]] : [[x, y + 2], [x + 10, y + 5], [x + 19, y + 14], [x + 27, y + 21]];
-        vol(g, ell(x, y + 3, 7.5, 9.5, 0.2), tones(col), 1.5); tube(g, j2, 5.4, 3.4, col, 0.9);
-        const [px, py] = j2[3], [qx, qy] = j2[2], d = Math.atan2(py - qy, px - qx);
-        for (let i = -1; i <= 1; i++) { const a2 = d + i * 0.35; P.p([[px + Math.cos(a2 - 1.2) * 1.6, py + Math.sin(a2 - 1.2) * 1.6], [px + Math.cos(a2) * 7, py + Math.sin(a2) * 7], [px + Math.cos(a2 + 1.2) * 1.6, py + Math.sin(a2 + 1.2) * 1.6]], pal.claw); }
-        if (!up) for (let i = 0; i < 3; i++) P.l(px + 8 + i * 2, py - 8 + i * 4, px + 14 + i * 2, py - 3 + i * 4, 0.8, 'rgba(255,255,255,0.55)'); // the rake's swish
+        vol(g, ell(x, y + 3, 7.5, 9.5, 0.2), tones(col), 1.5, oc); tube(g, j2, 5.4, 3.4, col, 0.9, oc);
+        const [px2, py] = j2[3], [qx, qy] = j2[2], d = Math.atan2(py - qy, px2 - qx);
+        for (let i = -1; i <= 1; i++) { const a2 = d + i * 0.35; vol(g, poly([[px2 + Math.cos(a2 - 1.2) * 1.8, py + Math.sin(a2 - 1.2) * 1.8], [px2 + Math.cos(a2 - 0.25) * 7.5, py + Math.sin(a2 - 0.25) * 7.5], [px2 + Math.cos(a2 + 1.2) * 1.8, py + Math.sin(a2 + 1.2) * 1.8]]), tones(pal.claw), 0.3, olOf(pal.claw)); }
+        if (!up) for (let i = 0; i < 3; i++) P.l(px2 + 8 + i * 2, py - 8 + i * 4, px2 + 14 + i * 2, py - 3 + i * 4, 0.8, 'rgba(255,255,255,0.55)'); // the rake's swish
         return;
       }
       const foot = [x + phase * 8 + (front ? 3 : 2), gy - 2];
-      let joints;
-      if (front) joints = [[x, y + 2], [x - 3 + phase * 3, y + len * 0.5], [foot[0] - 2, gy - 6], foot];          // shoulder, elbow, wrist, foot
-      else joints = [[x, y + 1], [x + 7 + phase * 3, y + len * 0.42], [x - 3 + phase * 5, y + len * 0.8], foot];  // hip, knee, hock, foot
-      // big thigh / shoulder muscle
-      vol(g, ell(x + (front ? 0 : 2), y + 3, front ? 7.5 : 10, front ? 9.5 : 12, front ? 0.2 : -0.3), tones(col), 1.5);
-      tube(g, joints, front ? 5.4 : 6.6, 3.4, col, 0.9);
-      vol(g, ell(foot[0] + 2, gy - 1.5, 6, 2.6), tones(SH(col, -0.05)), 0.6);
-      for (let i = 0; i < 3; i++) P.p([[foot[0] + 3 + i * 2.6, gy - 2], [foot[0] + 6.5 + i * 2.6, gy + 0.4], [foot[0] + 3.4 + i * 2.6, gy + 0.2]], pal.claw);
-      if (!far) P.e(joints[1][0], joints[1][1], 2.2, 1.6, SH(col, 0.25));
+      if (front) { // shoulder mass, upper arm, forearm down to a thick wrist
+        const el = [x - 3 + phase * 3, y + len * 0.5], wr = [foot[0] - 1.5, gy - 6];
+        tube(g, [[x, y + 2], el], 5.6, 4.6, col, 0.9, oc); tube(g, [el, [(el[0] + wr[0]) / 2 + 0.8, (el[1] + wr[1]) / 2], wr], 4.4, 3.3, col, 0.8, oc);
+        const sh = tube(g, [[x + 1, y - 1], [x - 0.5, y + 5], [el[0] + 0.5, el[1] - 2]], 7.6, 4.6, col, 1.3); bumps(g, sh.shape, ...sh.box, Math.max(3.4, 5.2 * px), px, 0.36); // the shoulder's muscle flowing down into the arm
+        crease([[x - 5, y + 7], [x - 1, y + 11], [x + 5, y + 10]], 0.45); crease([[x + 3, y - 4], [x + 6, y + 1]], 0.35);
+        crease([[el[0] + 1.5, el[1] - 2.4], [el[0] + 2.6, el[1] + 0.4], [el[0] + 1, el[1] + 2.8]], 0.42); // the elbow's fold
+        drawFoot(foot[0], col, far);
+      } else { // a big haunch, the shin to a hock that bends back, then the long metatarsal down to the foot
+        const kn = [x + 7 + phase * 3, y + len * 0.42], hk = [x - 3 + phase * 5, y + len * 0.8];
+        tube(g, [kn, [(kn[0] + hk[0]) / 2 + 1, (kn[1] + hk[1]) / 2], hk], 5.2, 3.6, col, 0.8, oc);
+        tube(g, [hk, [(hk[0] + foot[0]) / 2 - 0.5, (hk[1] + foot[1]) / 2], [foot[0] - 1, gy - 3.5]], 3.6, 2.9, col, 0.7, oc);
+        crease([[hk[0] - 2.2, hk[1] - 1.5], [hk[0] - 2.6, hk[1] + 1], [hk[0] - 1, hk[1] + 2.6]], 0.42); // the hock's point
+        const th = tube(g, [[x, y - 1], [x + 2, y + 4], [kn[0] - 1, kn[1] - 1.5]], 10.5, 5, col, 1.4); bumps(g, th.shape, ...th.box, Math.max(3.4, 5.2 * px), px, 0.36); if (veinsOn && !far) glowVeins(th.shape, th.box, 53 + T, T === 3 ? 3 : 1); // the thigh: the biggest muscle on the body, tapering into the knee
+        crease([[x - 6, y + 10], [x - 1, y + 14.5], [x + 6, y + 13.5], [x + 10, y + 8]], 0.5); crease([[x - 4, y - 4], [x + 1, y + 3]], 0.32);
+        crease([[kn[0] - 3, kn[1] + 2.4], [kn[0] + 0.5, kn[1] + 3.6], [kn[0] + 3.4, kn[1] + 1.6]], 0.45); // under the knee
+        drawFoot(foot[0], col, far, 3);
+      }
     }
     // ---- head (facing right) ----
     function drawHead(hx, hy, s) {
       g.save(); g.translate(hx, hy); g.scale(s, s); g.rotate(open ? -0.12 * open : 0);
       const jawDrop = open * 9, hT = tones(body);
+      if (color === 'wyvern') { drawCobraHead(g, P, { pal, T, open, jawDrop, hood: o.hood }); g.restore(); return; } // wyverns: a cobra's head (drawCobraHead)
       // horns behind the skull
       const hc = pal.horn, hw = [1.5, 2.2, 2.8][T - 1];
       const horn = (pts) => { vol(g, poly(pts), tones(hc), 0.7); };
@@ -227,56 +364,70 @@
       if (color === 'white') iceRidge(crest(0.86), (q) => (3 + T * 1.2) * (0.7 + 0.3 * Math.sin(Math.PI * q)));
       if (!DPAL[color]) { hornC(g, P, [-4, -6], [-12, -9], [-17 - T * 2, -6 - T], hw * 0.8, hc); if (T >= 2) hornC(g, P, [-3, -2], [-9, -2], [-13 - T, 1], hw * 0.6, hc); }
       // the white dragon has no horns: a smooth, sleek skull with a slightly hooked, beak-like snout
-      // lower jaw
-      vol(g, poly([[-6, 2], [24, 5 + jawDrop * 0.6], [22, 8 + jawDrop], [-4, 8]]), [SH(body, -0.5), SH(body, -0.3), SH(body, -0.15)], 0.8);
+      const hp = 1 / (k * s), oc = olOf(body), jd = jawDrop, cl = pal.claw;
+      const hdT = [hT[0], hT[1], hT[2], mixC(hT[2], hT[3], 0.6)];
+      // lower jaw: a strong hinge at the back tapering to the chin, lower fangs along its top edge
+      const jaw = poly([[-7, 1], [6, 3.4], [22.5, 4.2 + jd * 0.6], [24.6, 5.4 + jd * 0.75], [22.6, 8.2 + jd * 0.95], [9, 9.2 + jd * 0.55], [-2.5, 9.4], [-6.5, 6.5]]);
+      vol(g, jaw, tones(SH(body, -0.16)), 0.8, oc);
       if (open > 0.3) { // mouth interior, tongue, glow of the breath
-        P.p([[-2, 3], [22, 4], [20, 6 + jawDrop * 0.9], [-2, 7]], '#5a1018');
-        P.p([[2, 5 + jawDrop * 0.4], [16, 5 + jawDrop * 0.6], [12, 7 + jawDrop * 0.7]], '#c8404a');
-        if (open >= 1) P.e(18, 5 + jawDrop * 0.5, 3, 2, pal.glow);
-        for (let i = 0; i < 5; i++) { P.r(2 + i * 4, 6 + jawDrop * (0.2 + i * 0.12), 1, 1.6, pal.claw); }
+        P.p([[-2, 3], [22, 4], [20, 6 + jd * 0.9], [-2, 7]], '#5a1018');
+        P.p([[2, 5 + jd * 0.4], [16, 5 + jd * 0.6], [12, 7 + jd * 0.7]], '#c8404a');
+        if (open >= 1) P.e(18, 5 + jd * 0.5, 3, 2, pal.glow);
       }
-      // skull + snout
-      vol(g, (gg) => { gg.ellipse(0, -1, 9, 7.5, 0, 0, Math.PI * 2); }, hT, 1);
-      vol(g, poly(color === 'white' ? [[2, -7], [22, -4], [26, -1.5], [27.5, 1.2], [25.5, 4.2], [24, 3], [2, 4]] // the upper jaw hooks down over the lower one, like a beak
-        : color === 'black' ? [[2, -7], [24, -4], [26, -1], [24.5, 2.5], [2, 3.5]] : [[2, -7], [24, -3], [26, 0], [25, 3], [2, 4]]), hT, 0.9);
-      // brow ridge + snout ridge highlight
-      P.p([[-2, -8], [10, -6], [12, -4], [-1, -5]], SH(body, -0.35));
-      P.l(6, -5.5, 22, -2.6, 1, SH(body, 0.3));
-      // upper teeth (the white's beak shows only a few, set back)
-      for (let i = 0; i < (color === 'white' ? 3 : 5); i++) P.p([[6 + i * 3.6, 3.6], [7 + i * 3.6, 6], [8 + i * 3.6, 3.6]], pal.claw);
+      for (let i = 0; i < 5; i++) { const x = 7 + i * 3.4, y = 4 + jd * (0.25 + i * 0.075); vol(g, poly([[x - 0.9, y + 0.8], [x + 0.2, y - (i === 4 ? 2.6 : 1.7)], [x + 0.9, y + 0.8]]), tones(cl), 0.3); } // lower teeth
+      // the jaw's underside plates
+      g.save(); g.beginPath(); jaw(g); g.clip(); g.lineWidth = hp; for (let i = 0; i < 6; i++) { const x = -3 + i * 4; g.strokeStyle = DK_A(0.5); g.beginPath(); g.moveTo(x, 7.6 + jd * 0.5); g.lineTo(x + 1.2, 10 + jd * 0.6); g.stroke(); } g.restore();
+      // skull + snout: a domed cranium, a brow over the eye, the snout sloping down to a raised nostril, a scalloped upper lip
+      const snout = poly(color === 'white' ? [[1, -7.4], [12, -6.2], [22, -4.2], [26, -1.8], [27.6, 1.2], [25.6, 4.4], [24, 3], [18, 3.3], [12, 3.7], [6, 3.6], [0, 4.4]] // the upper jaw hooks down over the lower one, like a beak
+        : color === 'black' ? [[1, -7.4], [12, -6.6], [23, -4.4], [26, -1.4], [24.6, 2.6], [18, 3.2], [12, 3.6], [6, 3.5], [0, 4.2]]
+        : [[1, -7.4], [11, -6.6], [15, -5.2], [21, -3.9], [24, -3.7], [26.4, -1.7], [26.8, 0.7], [25.2, 2.7], [19, 3.1], [12, 3.7], [6, 3.4], [0, 4.4]]); // the snout dips past the brow and tapers to a raised nose
+      const skull = (gg) => { gg.ellipse(0, -1, 9.4, 7.6, 0, 0, Math.PI * 2); gg.moveTo(1, -7.4); snout(gg); };
+      vol(g, skull, hdT, 1, oc);
+      bumps(g, skull, -9, -9, 25, 4, Math.max(3, 5 * hp), hp, 0.26, 0.16);
+      g.save(); g.beginPath(); skull(g); g.clip(); g.lineWidth = hp; g.lineCap = 'round';
+      g.strokeStyle = DK_A(0.55); g.beginPath(); g.moveTo(-6.5, 4.6); g.quadraticCurveTo(-2, 6.6, 4.4, 4.2); g.stroke(); // under the cheek
+      g.strokeStyle = DK_A(0.6); g.beginPath(); g.moveTo(3, -0.4); g.quadraticCurveTo(9, -0.6, 14, -2.4); g.stroke(); // the cheekbone's shadow below the eye
+      g.strokeStyle = LT_A(0.35); g.beginPath(); g.moveTo(10, -6.2); g.lineTo(22, -3.9); g.stroke(); // the lit bridge of the snout
+      g.restore();
+      // brow: an overhanging ridge, lit on top, shadowing the eye socket
+      vol(g, poly([[-1.5, -8.2], [6, -8.4], [12.4, -6.6], [11.6, -4.9], [5, -5.6], [-1, -5.4]]), tones(SH(body, 0.06)), 0.5, oc);
+      // upper teeth hanging below the lip, the front fang longest
+      for (let i = 0; i < (color === 'white' ? 3 : 5); i++) { const x = 6.2 + i * 3.5, ln = i === 4 ? 3 : i % 2 ? 1.8 : 2.4; vol(g, poly([[x - 0.9, 3.2], [x + 0.9, 3.2], [x + 0.25, 3.4 + ln]]), tones(cl), 0.3); }
+      if (open <= 0.3) P.l(1, 4.6, 22, 4.4, hp, olOf(body)); // the closed mouth's line
       if (color === 'black') { // a skeletal head in its own dark scales: a jutting brow ridge and snout plate, a deep sunken socket,
         // a sharp cheekbone over a gaunt hollow, a hollow nasal notch, bared lower teeth. The SHAPE of a skull, not the colour of bone
-        const ridge = SH(body, 0.32), ridgeL = SH(body, 0.6), hollow = SH(body, -0.55);
-        P.p([[-6, -8], [4, -8.5], [12, -6.5], [11, -4.8], [1, -6.2], [-5, -5.6]], ridge); P.l(-5, -7.4, 10, -6.6, 0.7, ridgeL);
-        P.p([[12, -5.6], [23, -3.4], [24.5, -1.6], [22, -2.2], [12, -4.2]], ridge); P.l(13, -5.2, 22.5, -3.2, 0.6, ridgeL);
+        const ridge = SH(body, 0.32), hollow = SH(body, -0.55);
+        P.p([[-6, -8], [4, -8.5], [12, -6.5], [11, -4.8], [1, -6.2], [-5, -5.6]], ridge);
+        P.p([[12, -5.6], [23, -3.4], [24.5, -1.6], [22, -2.2], [12, -4.2]], ridge); // (no pale highlight lines across the face)
         P.p([[15.5, -3.6], [19, -2.6], [17, -1.4]], hollow); // the hollow down the snout, like a skull's nasal cavity
         P.e(7.2, -3.4, 4, 3, SH(body, -0.62));
         P.p([[-3, -0.6], [10, -0.8], [16, 0.8], [9, 1.2], [-2, 1.2]], hollow); // the gaunt hollow under the cheekbone
-        P.p([[-3, 1], [10, 0.8], [16, 2.2], [9, 2.4], [-2, 2.6]], SH(body, 0.2)); P.l(-2, 1.4, 14, 1.6, 0.6, ridgeL);
-        for (let i = 0; i < 4; i++) P.p([[8 + i * 3.6, 7.5 + jawDrop], [9 + i * 3.6, 4.6 + jawDrop * 0.8], [10 + i * 3.6, 7.5 + jawDrop]], pal.claw);
+        P.p([[-3, 1], [10, 0.8], [16, 2.2], [9, 2.4], [-2, 2.6]], SH(body, 0.07)); // the cheekbone: shaped, not striped (no pale line across the face)
+        for (let i = 0; i < 4; i++) P.p([[8 + i * 3.6, 7.5 + jd], [9 + i * 3.6, 4.6 + jd * 0.8], [10 + i * 3.6, 7.5 + jd]], cl);
+        for (let i = 0; i < 6; i++) P.px(-4 + i * 3.4, -3 + (i % 2) * 2.6, '#5cff3a'); // green flecks in the scales
         hornP(g, P, ram, hw * 1.3, hc, true, 5, 0.6); // the near side of the ram curl, sweeping forward along the cheek
       }
-      // nostril + cheek scales
-      P.e(22, -1.6, 1.3, 0.8, SH(body, -0.55));
-      scales(g, ell(-1, 0, 8, 6), SH(body, -0.3), -9, -6, 8, 7, 3.2);
+      // nostril: a dark slit under a raised, lit rim
+      P.e(23.2, -1.6, 1.5, 0.8, SH(body, -0.6)); P.l(21.8, -2.8, 24.6, -2.9, hp, mixC(hT[3], '#ffffff', 0.15));
       if (color === 'blue') { // small ear-like fins on the side of the head (where the old rear horns were): a fan of spines webbed in blue
         const e = 0.82 + (T - 1) * 0.08, b0 = [-2, -5], b1 = [-3.8, 0], sp = [[-10 * e, -9.5 * e], [-12 * e, -4.6 * e], [-9 * e, -0.6 * e]].map(([x, y]) => [x - 1.5, y - 0.8]);
         const mid = (a, b, f) => [a[0] + (b[0] - a[0]) * 0.5 + f, a[1] + (b[1] - a[1]) * 0.5 + f * 0.6];
-        vol(g, poly([b0, sp[0], mid(sp[0], sp[1], 1.6), sp[1], mid(sp[1], sp[2], 1.4), sp[2], b1]), [SH(body, -0.2), SH(body, 0.12), SH(body, 0.38)], 0.7);
-        for (const [i, t] of sp.entries()) { const bb = [b0[0] + (b1[0] - b0[0]) * (i / 2), b0[1] + (b1[1] - b0[1]) * (i / 2)]; P.l(bb[0], bb[1], t[0], t[1], 0.8, SH(pal.mem, 0.15)); P.px(t[0], t[1], SH(body, 0.65)); }
+        vol(g, poly([b0, sp[0], mid(sp[0], sp[1], 1.6), sp[1], mid(sp[1], sp[2], 1.4), sp[2], b1]), tones(SH(body, 0.1)), 0.7, oc);
+        for (const [i, t] of sp.entries()) { const bb = [b0[0] + (b1[0] - b0[0]) * (i / 2), b0[1] + (b1[1] - b0[1]) * (i / 2)]; P.l(bb[0], bb[1], t[0], t[1], hp * 1.2, SH(body, -0.35)); P.px(t[0], t[1], SH(body, 0.65)); }
       }
-      // eye: glowing with slit pupil, brow shadow
+      // eye: a sunken socket, a glowing iris with a slit pupil, a hot glint
       const ex = 7, ey = -3.6;
-      P.e(ex, ey, 2.8, 2, SH(pal.eye, -0.4)); P.e(ex + 0.3, ey, 2.2, 1.5, pal.eye); P.r(ex + 0.1, ey - 1.4, 0.8, 2.8, '#140808');
-      if (T >= 3) { P.px(ex + 1.6, ey - 1.2, '#ffffff'); }
+      P.e(ex, ey + 0.2, 3.2, 2.3, mixC(SH(body, -0.62), '#10060f', 0.3)); P.e(ex + 0.3, ey, 2.3, 1.55, SH(pal.eye, -0.25)); P.e(ex + 0.6, ey - 0.3, 1.6, 1.05, pal.eye);
+      P.r(ex + 0.15, ey - 1.4, Math.max(0.8, hp), 2.8, '#140808'); P.px(ex + 1.4, ey - 1.1, '#ffffff');
       // jaw frills / spikes per colour
-      if (color === 'green') for (let i = 0; i < 3 + T; i++) P.p([[-4 + i * 3, 7], [-6 + i * 3, 11 + T], [-2 + i * 3, 7]], SH(body, 0.18));
+      if (color === 'green') for (let i = 3 + T - 1; i >= 0; i--) { const x = -5.5 + i * 3.1, y = 7.8 + jd * (0.3 + i * 0.05), L2 = 4 + T * 0.8 + (i < 2 ? 1 : 0); vol(g, poly([[x - 1.2, y - 0.4], [x - 2.6 - L2 * 0.45, y + L2], [x + 1.1, y + 0.2]]), tones(SH(body, 0.12)), 0.3, oc); } // a frill of spines swept back under the jaw
       if (color === 'blue') { // a thick, jagged rhino horn on the nose
         const hh = 8 + T * 3, Y = (f) => -5 - hh * f, hcol = SH(pal.horn, -0.14);
         vol(g, poly([[13, -4.6], [17.5, Y(0.18)], [16.6, Y(0.27)], [19.6, Y(0.44)], [18.7, Y(0.54)], [21.1, Y(0.7)], [20.2, Y(0.8)], [22.2, Y(1)], // jagged back edge up to the tip
-          [24.2, Y(0.66)], [25, Y(0.32)], [24.2, -3]]), tones(hcol), 0.8); // smooth curved front edge
+          [24.2, Y(0.66)], [25, Y(0.32)], [24.2, -3]]), tones(hcol), 0.8, olOf(hcol)); // smooth curved front edge
         P.l(23.4, Y(0.3), 22.6, Y(0.9), 0.7, SH(hcol, 0.4)); P.l(16, -5, 22, -4, 0.6, SH(hcol, -0.35)); // a highlight up the front, a shadow at the base
-        for (let i = 0; i < 3; i++) P.p([[-6, 2 + i * 3], [-11 - T, 3 + i * 3], [-6, 4 + i * 3]], SH(body, 0.15)); }
+        for (let i = 0; i < 4; i++) P.l(16 + i * 1.6, Y(0.1 + i * 0.2), 19.6 + i * 1.4, Y(0.12 + i * 0.2), hp, SH(hcol, -0.3)); // growth ridges
+        for (let i = 0; i < 3; i++) vol(g, poly([[-6, 2 + i * 3], [-11 - T, 3 + i * 3], [-6, 4 + i * 3]]), tones(SH(body, 0.15)), 0.3, oc); }
       if (color === 'black') { P.p([[20, 8 + jawDrop], [21, 12 + jawDrop + T], [22, 8 + jawDrop]], pal.glow); } // acid drool
       if (color === 'red' && T >= 2) for (let i = 0; i < 3; i++) P.p([[-7, -2 + i * 3], [-12 - T, -1 + i * 3], [-7, i * 3]], SH(pal.horn, -0.1));
       g.restore();
@@ -289,23 +440,40 @@
     drawLeg(bx - 16, by + 6, -sw, true, false); if (frontLegs) drawLeg(bx + 15, by + 6, sw, true, true);
     // torso
     const torso = (gg) => { gg.ellipse(bx + 9, by - 1, bodyRX * 0.72, bodyRY * 1.08, -0.18, 0, Math.PI * 2); gg.moveTo(bx - 8 + bodyRX * 0.62, by + 1); gg.ellipse(bx - 8, by + 1, bodyRX * 0.62, bodyRY * 0.9, 0.08, 0, Math.PI * 2); };
-    vol(g, torso, bodyT, 2.1);
-    scales(g, torso, SH(body, -0.28), bx - bodyRX, by - bodyRY, bx + bodyRX, by + bodyRY * 0.3, [3.5, 3.4, 3.2][T - 1]);
-    // belly plates
+    vol(g, torso, bodyT, 3.2, olOf(body));
+    const px = 1 / k, stp = Math.max(3.4, 5.2 * px), sp = Math.max(3.6, 5.6 * px);
+    // the ribcage under the hide: arcs between the shoulder and the haunch, each a crease with a lit ridge beside it
+    g.save(); g.beginPath(); torso(g); g.clip(); g.lineCap = 'round'; g.lineWidth = px;
+    for (let i = 0; i < 4; i++) { const x = bx - 5 + i * 5.6;
+      g.strokeStyle = DK_A(0.42); g.beginPath(); g.moveTo(x - 2, by - bodyRY * 0.5); g.quadraticCurveTo(x + 2.6, by + 1, x - 1, by + bodyRY * 0.75); g.stroke();
+      g.strokeStyle = LT_A(0.26); g.beginPath(); g.moveTo(x - 2 - px * 1.2, by - bodyRY * 0.45); g.quadraticCurveTo(x + 2.6 - px * 1.2, by + 1, x - 1 - px * 1.2, by + bodyRY * 0.6); g.stroke(); }
+    g.restore();
+    bumps(g, torso, bx - bodyRX - 4, by - bodyRY * 1.15, bx + bodyRX + 4, by + bodyRY * 0.4, stp, px);
+    // belly plates: banded scutes along the underside, each seam a dark line with a lit edge
     g.save(); g.beginPath(); torso(g); g.clip();
     const bandP = ell(bx + 3, by + bodyRY * 1.22, bodyRX * 1.04, bodyRY * 0.62);
-    vol(g, bandP, [SH(belly, -0.35), SH(belly, -0.12), belly], 0.7);
-    g.save(); g.beginPath(); bandP(g); g.clip(); g.strokeStyle = SH(belly, -0.38); g.lineWidth = 0.8;
-    for (let i = -6; i <= 6; i++) { const x = bx + 3 + i * 4; g.beginPath(); g.moveTo(x - 1, by); g.lineTo(x + 1, by + bodyRY * 1.6); g.stroke(); }
+    vol(g, bandP, tones(belly), 0.9, olOf(belly));
+    g.save(); g.beginPath(); bandP(g); g.clip(); g.lineWidth = px;
+    for (let x = bx - bodyRX - 6; x <= bx + bodyRX + 8; x += sp) { g.strokeStyle = DK_A(0.55); g.beginPath(); g.moveTo(x - 1.4, by); g.lineTo(x + 1.4, by + bodyRY * 1.6); g.stroke();
+      g.strokeStyle = LT_A(0.3); g.beginPath(); g.moveTo(x - 1.4 + px, by); g.lineTo(x + 1.4 + px, by + bodyRY * 1.6); g.stroke(); }
     g.restore(); g.restore();
+    // glowing veins (T2+), like the reference's lightning-veined dragon: branching lines of the dragon's element over the hide,
+    // each with a dim halo and a hot core, clipped to the part they're on so they ride with it
+    function glowVeins(shape, box, seed, n) {
+      const R = RNG(seed), px1 = 1 / k, halo = mixC(SH(pal.glow, -0.45), body, 0.35), core = mixC(pal.glow, '#ffffff', 0.55), lines = [];
+      const walk = (x, y, a, len, depth) => { const pl = [[x, y]]; for (let st = 0; st < len; st++) { x += Math.cos(a) * px1 * 1.6; y += Math.sin(a) * px1 * 1.6; a += (R() - 0.5) * 1.1; pl.push([x, y]); if (depth < 1 && R() < 0.14) walk(x, y, a + (R() < 0.5 ? 1 : -1) * 0.9, len * 0.5, depth + 1); } lines.push(pl); };
+      for (let i = 0; i < n; i++) walk(box[0] + R() * (box[2] - box[0]), box[1] + R() * (box[3] - box[1]), R() * 6.28, 6 + R() * 7, 0);
+      g.save(); g.beginPath(); shape(g); g.clip(); g.lineJoin = 'round'; g.lineCap = 'round';
+      for (const [w, col2] of [[px1 * 2.4, halo], [px1 * 1.05, pal.glow]]) { g.lineWidth = w; g.strokeStyle = col2; g.beginPath(); for (const pl of lines) pl.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
+      g.fillStyle = core; for (const pl of lines) for (let i = 2; i < pl.length; i += 4) g.fillRect(pl[i][0] - px1 * 0.5, pl[i][1] - px1 * 0.5, px1, px1);
+      g.restore();
+    }
     // glowing veins (T2+) and pale battle scars (T3) are part of the torso: drawn in its own space and clipped to it, before the
     // neck, near legs and near wing go over it, so they ride on the body in every frame instead of floating on whatever passes by
     if ((o.veins !== false && T >= 2) || (T >= 3 && o.scars !== false)) {
       const px1 = 1 / k; g.save(); g.beginPath(); torso(g); g.clip();
       if (o.veins !== false && T >= 2) {
-        const R = RNG(77 + T), core = SH(pal.glow, 0.6);
-        const walk = (x, y, a, len, depth) => { for (let st = 0; st < len; st++) { g.fillStyle = st % 4 === 1 ? core : pal.glow; g.fillRect(x, y, px1, px1); x += Math.cos(a) * px1; y += Math.sin(a) * px1; a += (R() - 0.5) * 0.9; if (depth < 1 && R() < 0.1) walk(x, y, a + (R() < 0.5 ? 1 : -1) * 0.8, len * 0.5, depth + 1); } };
-        for (let i = 0; i < (T === 3 ? 16 : 5); i++) walk(bx - 26 + R() * 52, by - 8 + R() * 22, R() * 6.28, 8 + R() * 10, 0);
+        glowVeins(torso, [bx - 26, by - 10, bx + 26, by + 12], 77 + T, T === 3 ? 9 : 4);
       }
       if (T >= 3 && o.scars !== false) {
         const R = RNG(5 + color.length); g.fillStyle = 'rgba(255,235,220,0.85)';
@@ -315,9 +483,21 @@
     }
     // neck (S-curve), belly plates underneath
     const nx0 = bx + 20, ny0 = by - 6, hx = bx + 20 + 30 * neckL, hy = by - 6 - 34 * neckL + (open ? 3 : 0) + (flying ? 2 : 0);
-    const neck = curve([nx0, ny0], [nx0 + 18 * neckL, ny0 - 4], [hx - 4, hy + 4], 9);
-    tube(g, neck, 9.5 * chub, 6.2, body, 1.3);
-    for (let i = 1; i < neck.length - 1; i++) { const p = neck[i], r = 9.5 - 3.3 * i / 9; P.e(p[0] + r * 0.45, p[1] + r * 0.35, r * 0.42, r * 0.55, SH(belly, -0.05)); }
+    const neck = curve([nx0, ny0], o.neckCtl ? [nx0 + o.neckCtl[0] * neckL, ny0 + o.neckCtl[1] * neckL] : [nx0 + 18 * neckL, ny0 - 4], [hx - 4, hy + 4], 9); // (o.neckCtl: wyverns arch theirs like a raised cobra)
+    const nk = tube(g, neck, 9.5 * chub, 6.2, body, 1.3, olOf(body));
+    { // the neck's scales, then the throat: a strip of banded plates down its front
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of neck) { x0 = Math.min(x0, x - 10); y0 = Math.min(y0, y - 10); x1 = Math.max(x1, x + 10); y1 = Math.max(y1, y + 10); }
+      bumps(g, nk.shape, x0, y0, x1, y1, stp * 0.9, px); if (veinsOn) glowVeins(nk.shape, [x0 + 4, y0 + 4, x1 - 4, y1 - 4], 91 + T, T === 3 ? 4 : 2);
+      const th = [], nrm = (i) => { const p = neck[Math.max(0, i - 1)], q = neck[Math.min(neck.length - 1, i + 1)], tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1; return [tx / L, ty / L, -ty / L, tx / L]; };
+      for (let i = 0; i < neck.length; i++) { const [, , fx, fy] = nrm(i), r = (9.5 - 3.3 * i / 9) * chub; th.push([neck[i][0] + fx * r * 0.55, neck[i][1] + fy * r * 0.55, r]); }
+      g.save(); g.beginPath(); nk.shape(g); g.clip(); g.lineCap = 'round';
+      for (const [w, col2, dx] of [[0.95, SH(belly, -0.3), 0], [0.62, belly, -0.6]]) for (let i = 0; i < th.length - 1; i++) { g.strokeStyle = col2; g.lineWidth = th[i][2] * w; g.beginPath(); g.moveTo(th[i][0] + dx, th[i][1] + dx); g.lineTo(th[i + 1][0] + dx, th[i + 1][1] + dx); g.stroke(); }
+      g.lineWidth = px; const nL = nk.L, nb = Math.floor(nL / sp);
+      for (let s2 = 1; s2 < nb; s2++) { const d = s2 * sp, p = nk.at(d), q = nk.at(Math.min(nL, d + 0.5)), tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, fx = -ty / L, fy = tx / L, r = (9.5 + (6.2 - 9.5) * d / nL) * chub;
+        g.strokeStyle = DK_A(0.55); g.beginPath(); g.moveTo(p[0] + fx * r * 0.1, p[1] + fy * r * 0.1); g.lineTo(p[0] + fx * r * 1.05, p[1] + fy * r * 1.05); g.stroke();
+        g.strokeStyle = LT_A(0.4); g.beginPath(); g.moveTo(p[0] + fx * r * 0.15 + (tx / L) * px, p[1] + fy * r * 0.15 + (ty / L) * px); g.lineTo(p[0] + fx * r * 0.9 + (tx / L) * px, p[1] + fy * r * 0.9 + (ty / L) * px); g.stroke(); }
+      g.restore();
+    }
     // the spine: over the top of the torso, then up the top of the neck to the skull. Dorsal spikes (or the green's webbed
     // fin) are set on it, so they stay on the body in every pose: walking, flying, rearing, biting
     const topOf = (x) => { let y = 1e9; for (const [cx, cy, rx, ry] of [[bx + 9, by - 1, bodyRX * 0.72, bodyRY * 1.08], [bx - 8, by + 1, bodyRX * 0.62, bodyRY * 0.9]]) { const q = (x - cx) / rx; if (Math.abs(q) < 1) y = Math.min(y, cy - ry * Math.sqrt(1 - q * q)); } return y; };
@@ -325,12 +505,13 @@
     for (let i = 1; i < neck.length - 1; i++) { const p = neck[i], q = neck[i + 1], tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, r = (9.5 - 3.3 * i / 9) * chub * 0.8; spine.push([p[0] + (ty / L) * r, p[1] - (tx / L) * r]); }
     if (color === 'green') fin(spine, (q) => (3 + T * 2.2) * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, q * 1.15))), SH(pal.memL, 0.32));
     else if (color === 'white') iceRidge(spine, (q) => (2.6 + T * 2) * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, q * 1.1))));
+    else if (color === 'black') fin(spine, (q) => (2.6 + T * 2.4) * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, q * 1.1))), pal.memL); // a tattered dorsal sail
     else {
       const nSp = o.spikes || [4, 7, 10][T - 1];
       for (let i = 0; i < nSp; i++) {
         const t = nSp > 1 ? i / (nSp - 1) : 0.5, j = Math.max(1, Math.min(spine.length - 2, Math.round(t * (spine.length - 1)))), p = spine[j], a = spine[j - 1], b = spine[j + 1];
         const tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1, ux = tx / L, uy = ty / L, nx = uy, ny = -ux, len = (2.5 + T * 1.7) * (1 - Math.abs(t - 0.4) * 0.6);
-        vol(g, poly([[p[0] - ux * 2.2, p[1] - uy * 2.2], [p[0] + nx * len - ux * len * 0.3, p[1] + ny * len - uy * len * 0.3], [p[0] + ux * 2.2, p[1] + uy * 2.2]]), tones(SH(pal.horn, -0.12)), 0.5);
+        vol(g, poly([[p[0] - ux * 2.2, p[1] - uy * 2.2], [p[0] + nx * len - ux * len * 0.3, p[1] + ny * len - uy * len * 0.3], [p[0] + ux * 2.2, p[1] + uy * 2.2]]), tones(SH(pal.horn, -0.12)), 0.5, olOf(pal.horn));
       }
     }
     drawHead(hx, hy, head * 1.05);
@@ -339,7 +520,7 @@
     if (hasWings) drawWing(1);
     g.restore();
     g.setTransform(1, 0, 0, 1, 0, 0);
-    A.finish(c, { seed: 31 + T * 7 + (pose.walk || 0), noise: 0.12, grad: 0.14 });
+    dfinish(c, used);
     if (o.postFinish) o.postFinish(c, k, OY);
     // face anchor for card close-ups (head centre in canvas px)
     const fxp = (hx + 8 * head) * k, fyp = (hy - 1 + OY) * k;
@@ -355,9 +536,74 @@
   // WYVERN (epic): two legs, wings for arms, long poison-barbed tail
   // ---------------------------------------------------------------------------------------------
   const WPAL = { body: '#6e6a3a', belly: '#cbbd84', mem: '#4e3e24', memL: '#7a6234', horn: '#d8cca0', eye: '#ffb02a', glow: '#b6ff3a', claw: '#e6dcc0', bone: '#8a7a4a' };
+  // the wyvern's head is a cobra's (drawn in drawHead's space: facing right, origin at the back of the skull). A ribbed hood
+  // flares behind a sleek, flat-topped snake skull; a heavy brow shades a slit eye; long fangs show even with the mouth shut,
+  // and a forked tongue flicks out when it strikes. No horns. The hood spreads wider as it bites.
+  function drawCobraHead(g, P, q) {
+    const { pal, T, open, jawDrop } = q, body = pal.body, belly = pal.belly, hT = tones(body), mem = SH(pal.memL, -0.04);
+    const m0 = g.getTransform(), px = 1 / (Math.hypot(m0.a, m0.b) || 1); // one canvas pixel in head units: nothing thinner (it turns to noise)
+    const olc = (c) => SH(c, -0.7), L = (x1, y1, x2, y2, w, c) => P.l(x1, y1, x2, y2, Math.max(w, px), c);
+    // ---- hood: a cobra's, spread from the neck: widest up behind the crown, narrowing down into the throat. Ribs fan from
+    // low on the neck up and back to a pale, translucent rim; the skin is darkest at the root, in the skull's shadow
+    const F = [0.94, 0.99, 1.05][T - 1] * (1 + 0.26 * open) * (q.hood || 1), H = [-2.5, 5], E = [-8.6, 0.4], B = [-4.2, 10.4];
+    const hp = ([x, y]) => [H[0] + (x - H[0]) * F, H[1] + (y - H[1]) * F];
+    const nR = 4 + T, rx = 9.6, ry = 13.2, tips = [], mids = [], bP = hp(B), cE = hp(E);
+    for (let i = 0; i < nR; i++) { const a = (-66 - 166 * i / (nR - 1)) * Math.PI / 180; tips.push(hp([E[0] + Math.cos(a) * rx, E[1] + Math.sin(a) * ry])); }
+    for (let i = 1; i < nR; i++) { const pv = tips[i - 1], t = tips[i], m = [(pv[0] + t[0]) / 2, (pv[1] + t[1]) / 2]; mids.push([m[0] + (cE[0] - m[0]) * 0.12, m[1] + (cE[1] - m[1]) * 0.12]); }
+    const f0 = hp([1.4, -5.6]), fb = hp([-5.4, 15.2]), fl = hp([-1.8, 12]), fj = hp([0.8, 6.2]);
+    const toward = (p, f) => [bP[0] + (p[0] - bP[0]) * f, bP[1] + (p[1] - bP[1]) * f];
+    const rimPts = [f0, ...tips.flatMap((t, i) => (i ? [mids[i - 1], t] : [t])), fb], hood = poly([...rimPts, fl, fj]);
+    const rim = q.rim || SH(belly, -0.22);
+    vol(g, hood, tones(mem), 1.0, olc(mem));
+    g.save(); g.beginPath(); hood(g); g.clip();
+    P.p([bP, ...rimPts.map((p) => toward(p, 0.55))], SH(mem, -0.4)); // the deep root of the hood
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = rim; g.lineWidth = 2.6 * px; g.beginPath(); rimPts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); // translucent rim
+    g.strokeStyle = SH(mem, -0.25); g.lineWidth = px; g.beginPath(); rimPts.forEach((p, i) => { const [x, y] = toward(p, 0.9); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
+    P.e(1.2, 0.2, 6.8, 7.4, SH(mem, -0.5)); // the skull's shadow on the hood
+    if (T >= 2) { const sx = cE[0] - 1.4 * F, sy = cE[1] - 4.4 * F; P.e(sx, sy, 2.5 * F, 2 * F, rim); P.e(sx + 0.3, sy + 0.2, 1.3 * F, 1.05 * F, SH(pal.mem, -0.5)); } // the spectacle mark
+    g.restore();
+    // ribs: lit on the top of the hood, a shadow line beside each; old wyverns' ribs end in a small bony point
+    tips.forEach((t, i) => {
+      const b = toward(t, 0.3), e = toward(t, 0.93), top = i < nR * 0.55, dx = t[0] - b[0], dy = t[1] - b[1], Ln = Math.hypot(dx, dy) || 1, ux = dx / Ln, uy = dy / Ln;
+      L(b[0] + px * 0.9, b[1] + px * 0.9, e[0] + px * 0.9, e[1] + px * 0.9, px, olc(mem));
+      L(b[0], b[1], e[0], e[1], px * 1.1, SH(body, top ? 0.32 : 0.05));
+      if (T >= 3 && top) P.p([[t[0] - uy * 0.9, t[1] + ux * 0.9], [t[0] + ux * 2, t[1] + uy * 2], [t[0] + uy * 0.9, t[1] - ux * 0.9]], SH(pal.horn, -0.05));
+    });
+    vol(g, poly([bP, fb, fl, fj, hp([-1, 1])]), tones(body), 0.6); // the neck skin the hood grows from
+    // ---- lower jaw (behind the skull), the open mouth, a forked tongue on the strike
+    vol(g, poly([[-3, 2.4], [17.6, 3 + jawDrop * 0.62], [16.4, 5.6 + jawDrop], [4, 6.6 + jawDrop * 0.25], [-2.5, 5.6]]), tones(SH(body, -0.12)), 0.7, olc(body));
+    P.p([[3, 5.2 + jawDrop * 0.2], [16.2, 4.4 + jawDrop * 0.95], [16, 5.6 + jawDrop], [4, 6.6 + jawDrop * 0.25]], SH(belly, -0.12)); // pale chin scales
+    if (open > 0.25) {
+      P.p([[-1, 2.8], [18.4, 2.6], [16.4, 4.4 + jawDrop * 0.9], [0, 5.6]], '#4a0e16');
+      P.p([[1, 3.6], [16, 3.4], [13.5, 4.6 + jawDrop * 0.6], [2, 4.8]], '#7a1a26');
+      for (let i = 0; i < 3; i++) { const y = jawDrop * (0.45 + i * 0.13); P.p([[7 + i * 3, 4.8 + y], [8 + i * 3, 3 + y], [9 + i * 3, 4.8 + y]], pal.claw); }
+      if (open > 0.6) { const ty = 4 + jawDrop * 0.45, tx = 24 + 4 * open; // forked tongue
+        L(5, 4 + jawDrop * 0.4, tx, ty, 1.2, '#c8384e'); L(tx, ty, tx + 3, ty - 2, 0.9, '#c8384e'); L(tx, ty, tx + 3, ty + 1.8, 0.9, '#c8384e'); }
+    }
+    // ---- skull: a rounded back, a sleek tapering snout ending in a rounded nose (a snake's, not a dragon's box)
+    const skull = (gg) => { gg.ellipse(0, -1.2, 7.4, 5.4, 0, 0, Math.PI * 2); poly([[-1, -6.3], [6, -6.9], [12, -6], [16.4, -4.5], [19.5, -2.5], [20.8, -0.3], [20.2, 1.8], [18, 2.9], [10, 3.4], [0, 3.7]])(gg); };
+    vol(g, skull, hT, 0.95, olc(body));
+    vol(g, ell(-0.6, 1.3, 3.6, 2.6), [SH(body, -0.1), body, SH(body, 0.1)], 0.6); // the venom-gland bulge of the cheek
+    // head shields: big plates over the crown split by dark seams; a lit edge along the top of the snout
+    L(-1.2, -6, 17, -4.3, 0.9, SH(body, 0.32));
+    for (const [x0, y0, x1, y1] of [[2.6, -6.6, 3.2, -4.6], [9, -6.5, 9.4, -4.5], [14, -5.3, 14.4, -3.6]]) L(x0, y0, x1, y1, 0.6, olc(body));
+    // lips: a dark mouth line over pale labial scales (with the mouth shut)
+    if (open < 0.3) { L(4.5, 1.9, 18.8, 1.3, 0.75, olc(body)); L(5, 2.9, 18, 2.4, 0.7, SH(belly, -0.05)); }
+    // a heavy, overhanging brow over the eye: menacing
+    vol(g, poly([[1.8, -7.6], [10.6, -7.3], [12.8, -4.7], [10.2, -4], [3, -4.5]]), tones(SH(body, 0.04)), 0.5, olc(body));
+    const ex = 7.8, ey = -2.4; // slit eye, half-lidded under the brow
+    P.e(ex, ey, 2.6, 1.5, '#120708'); P.e(ex + 0.2, ey + 0.15, 2, 1.05, pal.eye); P.p([[ex - 2.2, ey - 1.1], [ex + 2.6, ey - 1.3], [ex + 2.2, ey - 0.3], [ex - 1.8, ey - 0.25]], SH(body, -0.5));
+    P.r(ex, ey - 0.7, Math.max(0.75, px), 1.8, '#120708'); P.px(ex + 1.2, ey - 0.2, SH(pal.eye, 0.55));
+    P.e(19.1, -1.2, Math.max(0.95, px * 0.6), 0.65, olc(body)); // nostril
+    // fangs: the long front pair hang past the lip even when it is shut, and drip venom on the strike
+    const fang = (x, len, col) => { P.p([[x - 1, 2.2], [x + 0.95, 2.1], [x + 0.4, 2.2 + len * 0.7], [x - 0.15, 2.2 + len]], col); };
+    const fln = 3.6 + T * 0.55 + open * 2.4;
+    fang(14.2, fln * 0.6, SH(pal.claw, -0.15)); fang(16.8, fln, pal.claw);
+    if (open >= 0.9) P.e(16.7, 2.8 + fln + 0.8, 0.8, 1.1, pal.glow);
+  }
   function drawWyvern(pose, tier) {
     return drawDragon('wyvern', pose, tier, {
-      pal: WPAL, k: [0.5, 0.56, 0.63][tier - 1], wings: true, frontLegs: false, neckL: 0.78, head: 1.08, chub: 0.95, wingS: [0.95, 1.05, 1.15][tier - 1],
+      pal: WPAL, k: [0.5, 0.56, 0.63][tier - 1], wings: true, frontLegs: false, neckL: 0.78, neckCtl: [9, -28], head: 1.08, chub: 0.95, wingS: [0.95, 1.05, 1.15][tier - 1],
       spikes: [3, 6, 9][tier - 1], stinger: tier >= 3 ? '#e8e0b0' : '#cfc390', veins: tier >= 3,
     });
   }
@@ -519,7 +765,11 @@
     spear: (T, g, P, w) => { const { x, y, a, u } = w, dx = Math.cos(a), dy = Math.sin(a), L = [10, 11, 12][T - 1] * u;
       P.l(x - dx * 3 * u, y - dy * 3 * u, x + dx * L, y + dy * L, Math.max(1, 0.7 * u), T >= 3 ? '#5a4030' : '#8a6238');
       const tx = x + dx * L, ty = y + dy * L;
-      if (T === 1) P.p([[tx - dy * 0.8 * u, ty + dx * 0.8 * u], [tx + dx * 2.4 * u, ty + dy * 2.4 * u], [tx + dy * 0.8 * u, ty - dx * 0.8 * u]], '#3a2a1a');
+      if (T === 1) { // a knapped flint head lashed on with cord: grey stone, a pale chipped edge, a dark facet
+        const at = (f, s) => [tx + dx * f * u - dy * s * u, ty + dy * f * u + dx * s * u];
+        P.p([at(-1.2, -1.1), at(-0.2, -1.3), at(3.2, 0), at(-0.2, 1.3), at(-1.2, 1.1)], '#6e6a72'); // the blade
+        P.p([at(-0.6, -0.9), at(2.6, 0), at(-0.4, -0.1)], '#a8a4ae'); P.l(...at(-0.6, -1.1), ...at(2.9, -0.1), Math.max(0.6, 0.45 * u), '#d4d0d8'); // lit facet + chipped edge
+        P.l(...at(-1.5, -0.9), ...at(-1.5, 0.9), Math.max(1, 0.7 * u), '#c0a066'); } // the binding
       else if (T === 2) { P.p([[tx - dy * u, ty + dx * u], [tx + dx * 3 * u, ty + dy * 3 * u], [tx + dy * u, ty - dx * u]], '#e8dcc0'); P.l(tx - dx * 1.5 * u, ty - dy * 1.5 * u, tx - dx * 1.5 * u + dy * 1.8 * u, ty - dy * 1.5 * u - dx * 1.8 * u, Math.max(1, 0.5 * u), '#c0402a'); }
       else { P.p([[tx - dy * 1.2 * u, ty + dx * 1.2 * u], [tx + dx * 3.6 * u, ty + dy * 3.6 * u], [tx + dy * 1.2 * u, ty - dx * 1.2 * u]], '#e4e8ee'); vol(g, ell(tx - dx * 0.6 * u + dy * 1.6 * u, ty - dy * 0.6 * u - dx * 1.6 * u, 1.4 * u, 1.9 * u, a), tones(STEEL), 0.2 * u); } },
     sling: (T, g, P, w) => { const { x, y, u, pose } = w, sx = x + (pose.atk === 1 ? -2 * u : 2 * u), sy = y + 2.4 * u;

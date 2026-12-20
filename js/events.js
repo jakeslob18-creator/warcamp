@@ -1,0 +1,493 @@
+// ===== WARCAMP — '?' node events (v0.9.13) =====
+// G.EVENTS is the registry of things that can happen at a '?' node: { id, name, weight, kind: 'good'|'bad'|'risky',
+// minStage, ok?() (may it appear now), scene() (returns the scene to G.go to) }. Other files can add to it with
+// G.addEvent(entry) (same id replaces). RN.pickEvent() rolls one (never the same event twice in a row);
+// G.startEvent(id?) picks one (or the named one) and goes to its scene. The original supply cache is the 'cache' event.
+// Events that change the NEXT battle set RN.s.nextBattle = { atkMul, armorAdd, hpFrac, why }: it applies to the first
+// battle fought after it was set (a battle that restarts on resume gets it again) and is dropped after that battle.
+(() => {
+  const RN = G.Run;
+  const rnd = () => Math.random(), pick = (a) => a[(rnd() * a.length) | 0];
+
+  // ---------- registry ----------
+  G.EVENTS = G.EVENTS || [];
+  G.addEvent = (e) => { const i = G.EVENTS.findIndex((q) => q.id === e.id); if (i >= 0) G.EVENTS[i] = e; else G.EVENTS.push(e); };
+  RN.pickEvent = () => {
+    const st = RN.s.stage || 0;
+    let l = G.EVENTS.filter((e) => (e.minStage || 0) <= st && (!e.ok || e.ok()) && e.id !== RN.s.lastEvent);
+    if (!l.length) l = G.EVENTS.filter((e) => !e.ok || e.ok());
+    let x = rnd() * l.reduce((a, e) => a + (e.weight || 1), 0);
+    for (const e of l) { x -= e.weight || 1; if (x <= 0) { RN.s.lastEvent = e.id; return e; } }
+    return l[0];
+  };
+  G.startEvent = (id) => { const e = (id && G.EVENTS.find((q) => q.id === id)) || RN.pickEvent(); RN.s.lastEvent = e.id; RN.save(); G.go(e.scene()); return e; };
+
+  // ---------- next-battle boons and curses (consumed by the first battle fought after they were set) ----------
+  G.onBattleStart = (B) => {
+    const nb = RN.s && RN.s.nextBattle, sc = G.scene; if (!nb || !RN.s.started) return;
+    if (!sc || !sc.dbg || sc.dbg().B !== B) return; // only the run's own battle (not the sandbox or a test field)
+    const here = RN.s.inBattle || RN.s.node;
+    if (nb.node && nb.node !== here) { RN.s.nextBattle = null; RN.save(); return; } // it was used up by an earlier battle
+    nb.node = here; RN.save();
+    for (const u of B.units) if (u.team === 0) {
+      if (nb.atkMul) u.atk *= nb.atkMul;
+      if (nb.armorAdd) u.armor = Math.min(90, u.armor + nb.armorAdd);
+      if (nb.hpFrac) u.hp = Math.max(1, Math.round(u.maxhp * nb.hpFrac));
+    }
+    if (B.FX && nb.why) { const u = B.units.find((q) => q.team === 0); if (u) B.FX.text(u.x, u.y - 30, nb.why, nb.hpFrac ? '#c890ff' : '#9affb0', 1.2); }
+  };
+
+  // ---------- low-res pixel canvases for the illustrations (drawn every frame at native size, scaled up crisply) ----------
+  const lows = new Map();
+  const low = (key, w, h) => { let e = lows.get(key); if (!e) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; e = { cv, g: cv.getContext('2d'), w, h }; lows.set(key, e); } e.g.clearRect(0, 0, w, h); return e; };
+  const blit = (c, e, x, y, s) => { c.save(); c.imageSmoothingEnabled = false; c.drawImage(e.cv, Math.round(x), Math.round(y), e.w * s, e.h * s); c.restore(); };
+  const rect = (g, x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  const px = (g, x, y, col) => rect(g, x, y, 1, 1, col);
+  const ell = (g, cx, cy, rx, ry, col) => { g.fillStyle = col; for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.0001)))); g.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } };
+  const line = (g, x0, y0, x1, y1, col) => { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy; g.fillStyle = col;
+    for (let i = 0; i < 400; i++) { g.fillRect(x0, y0, 1, 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } };
+  const poly = (g, pts, col) => { // scanline fill: crisp, no soft edges
+    let y0 = 1e9, y1 = -1e9; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+    g.fillStyle = col;
+    for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) { const yc = y + 0.5, xs = [];
+      for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= yc && b[1] > yc) || (b[1] <= yc && a[1] > yc)) xs.push(a[0] + ((yc - a[1]) / (b[1] - a[1])) * (b[0] - a[0])); }
+      xs.sort((p, q) => p - q); for (let i = 0; i + 1 < xs.length; i += 2) { const xa = Math.round(xs[i]), xb = Math.round(xs[i + 1]); if (xb > xa) g.fillRect(xa, y, xb - xa, 1); } } };
+  const hash = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+  // shared backdrops (100 x 64 low-res frame)
+  const sky = (g, w, h, cols, hz) => { const n = cols.length; for (let i = 0; i < n; i++) rect(g, 0, Math.floor((hz * i) / n), w, Math.ceil(hz / n) + 1, cols[i]); };
+  const stars = (g, w, hz, t, n = 18) => { for (let i = 0; i < n; i++) { const x = Math.floor(hash(i) * w), y = Math.floor(-16 + hash(i + 50) * (hz * 0.7 + 16)), tw = Math.sin(t * 2 + i * 1.7) > 0.3; if (tw) px(g, x, y, i % 3 ? '#e8e0ff' : '#fff6c0'); } };
+  const pines = (g, w, base, col, seed, n = 9) => { for (let i = 0; i < n; i++) { const x = Math.floor(hash(seed + i) * w), hh = 8 + Math.floor(hash(seed + i + 9) * 10); poly(g, [[x, base - hh], [x + 4, base], [x - 4, base]], col); } rect(g, 0, base, w, 2, col); };
+  const ground = (g, w, h, y, col, col2) => { rect(g, 0, y, w, h - y, col); for (let i = 0; i < 18; i++) { const x = Math.floor(hash(i + 200) * w), yy = y + 2 + Math.floor(hash(i + 300) * (h - y - 3)); px(g, x, yy, col2); px(g, x + 1, yy - 1, col2); } };
+  const fire = (g, cx, by, t, s = 1) => { // campfire: stones, logs, layered flickering flames, rising sparks
+    for (let i = -2; i <= 2; i++) ell(g, cx + i * 3 * s, by + 1, 1.5 * s, 1, i % 2 ? '#6a6670' : '#84808a');
+    line(g, cx - 5 * s, by, cx + 4 * s, by - 2 * s, '#5a3a22'); line(g, cx - 4 * s, by - 2 * s, cx + 5 * s, by, '#6a4428');
+    for (let x = -4 * s; x <= 4 * s; x++) {
+      const k = 1 - Math.abs(x) / (4.5 * s), hh = Math.max(1, (7 * s * k + Math.sin(t * 13 + x * 1.9) * 1.6 + Math.sin(t * 7.3 + x * 0.7) * 1.2) | 0);
+      rect(g, cx + x, by - 1 - hh, 1, hh, '#d8401a'); if (hh > 2) rect(g, cx + x, by - 1 - hh + 2, 1, hh - 2, '#ff8a1a'); if (hh > 4 && Math.abs(x) < 3 * s) rect(g, cx + x, by - 1 - hh + 4, 1, hh - 4, '#ffd84a');
+    }
+    for (let i = 0; i < 6; i++) { const ph = (t * 0.7 + i * 0.173) % 1, x = cx + Math.sin(i * 2.3 + t * 2.1) * 3 * ph * s, y = by - 6 * s - ph * 22; if (ph < 0.85) px(g, x, y, ph < 0.4 ? '#ffd84a' : '#ff8a3a'); }
+  };
+  const glow = (c, x, y, r, col, a) => { const gr = c.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, col.replace('A', a)); gr.addColorStop(1, col.replace('A', 0)); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); };
+
+  // ---------- the shared event layout: title, framed illustration (left), a speech panel and choices (right) ----------
+  const S = 3, AW = 100, AH = 80, OY = AH - 64; // art frame: 100 x 80 low-res pixels shown 3x; scenes are drawn in a 100 x 64 box at its bottom
+  // start an illustration: fill the extra headroom with the sky's top colour, then shift so scenes draw in 100 x 64 coordinates
+  const art = (key, top) => { const e = low(key, AW, AH); e.g.setTransform(1, 0, 0, 1, 0, 0); rect(e.g, 0, 0, AW, AH, top); e.g.setTransform(1, 0, 0, 1, 0, OY); return e; };
+  const clipArt = (c, L, fn) => { c.save(); c.beginPath(); c.rect(L.ax, L.ay, AW * S, L.ah * S); c.clip(); fn(); c.restore(); };
+  // compact: the art shows only its 100 x 64 scene (no sky headroom), leaving room for the hand row at the bottom
+  const frame = (c, title, col, compact) => {
+    G.txt(c, title, G.W / 2, 22, col || '#ffd23a', 18, 'center', true, true);
+    const ah = compact ? 64 : AH, ax = Math.round(G.W / 2 - AW * S - 8), ay = 38;
+    G.panel(c, ax - 5, ay - 5, AW * S + 10, ah * S + 10, '#140c10', '#0a0608', '#5a4a3a');
+    const px0 = Math.round(G.W / 2 + 6), pw = Math.min(310, G.W - px0 - 12);
+    G.panel(c, px0, ay - 5, pw, ah * S + 10, '#241a2c', '#120a16');
+    return { ax, ay, ah, oy: compact ? 0 : OY, px: px0 + 12, pw: pw - 24, py: ay + 12, bx: px0, bw: pw };
+  };
+  const blitArt = (c, e, L) => { c.save(); c.imageSmoothingEnabled = false; c.drawImage(e.cv, 0, AH - L.ah, AW, L.ah, L.ax, L.ay, AW * S, L.ah * S); c.restore(); };
+  const say = (c, L, who, text, col) => { let y = L.py; if (who) { G.txt(c, who, L.px, y, '#ffd23a', 13, 'left', true, true); y += 20; } return G.wrap(c, text, L.px, y, L.pw, 11, col || '#e8dcc0', 1.3); };
+  // up to three choices along the bottom of the speech panel
+  const choices = (c, L, list) => {
+    const n = list.length, gap = 6, bw = Math.floor((L.bw - 24 - gap * (n - 1)) / Math.max(1, n)), y = L.ay + L.ah * S - 34;
+    list.forEach((b, i) => G.button(c, b.label, L.bx + 12 + i * (bw + gap), y, bw, 28, b.col || '#3d8b4a', b.fn, { disabled: b.disabled, size: b.size || (b.label.length > 13 ? 10 : 12) }));
+  };
+  const onward = (c, L, label = 'Onward') => choices(c, L, [{ label, col: '#3d8b4a', fn: () => G.go(G.MapScene()) }]);
+  const bg = (c, top, bot) => { const gr = c.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, top); gr.addColorStop(1, bot); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H); };
+  const relicIcon = (c, id, x, y, s = 24) => { const r = G.RELICS[id]; if (r && G.icons[r.icon]) c.drawImage(G.icons[r.icon], x, y, s, s); };
+  const unowned = () => Object.keys(G.RELICS).filter((k) => !RN.s.relics.includes(k));
+  const mkScene = (o) => Object.assign({ noQuit: false, update(dt) { if (o.tick) o.tick(dt); }, draw(c, t) { bg(c, o.top || '#1a1024', o.bot || '#0a060c'); G.midBlock(c, () => o.body(c, t)); if (o.after) o.after(c, t); } }, o.extra || {});
+
+  // =====================================================================================================================
+  //  OLD GOBLIN'S COIN — a grey-bearded goblin by his campfire flips a coin. Money: win doubles your purse (at most +$50),
+  //  lose and he takes it all. Relics: win a relic from his sack, lose one of yours. Fair 50/50.
+  // =====================================================================================================================
+  const drawGoblinCamp = (g, t, state) => {
+    ell(g, 80, -6, 4, 4, '#efe6c8'); ell(g, 81, -7, 3, 3, '#f8f2dc'); px(g, 79, -5, '#d8ceb0'); // the moon over the camp
+    sky(g, AW, 64, ['#1c1430', '#2a1a3e', '#43244a', '#6a3448', '#9a4a40', '#c46a3a'], 40); stars(g, AW, 40, t);
+    pines(g, AW, 40, '#140e1c', 11, 12); ground(g, AW, 64, 41, '#2a2216', '#3a3020');
+    // the lean-to: a tattered canvas roof on two poles
+    line(g, 6, 54, 16, 22, '#4a3420'); line(g, 30, 54, 16, 22, '#4a3420');
+    poly(g, [[3, 55], [16, 21], [33, 55]], '#7a6a4c'); poly(g, [[16, 21], [33, 55], [24, 55]], '#5e5038');
+    rect(g, 9, 40, 4, 4, '#94805a'); rect(g, 20, 46, 3, 3, '#94805a'); line(g, 12, 33, 14, 36, '#2a2016'); poly(g, [[14, 55], [17, 48], [20, 55]], '#1a140e');
+    // a pot on stones and a log seat
+    ell(g, 28, 55, 3, 2, '#2a2a30'); rect(g, 25, 52, 6, 1, '#3c3c44'); for (let i = 0; i < 3; i++) { const ph = (t * 0.5 + i / 3) % 1; px(g, 27 + Math.sin(t + i * 2) * 1.5, 50 - ph * 8, ph < 0.6 ? '#8a8a96' : '#5a5a66'); }
+    rect(g, 30, 58, 10, 3, '#5a3a22'); rect(g, 30, 58, 10, 1, '#7a5232'); ell(g, 30, 59, 1, 1, '#8a6a42');
+    fire(g, 50, 56, t);
+    // the old goblin on his log, hunched toward the fire
+    rect(g, 60, 55, 24, 4, '#5a3a22'); rect(g, 60, 55, 24, 1, '#7a5232'); ell(g, 84, 57, 1, 2, '#8a6a42');
+    const bob = Math.sin(t * 1.6) > 0.6 ? 1 : 0;
+    poly(g, [[63, 55], [66, 40 + bob], [74, 38 + bob], [81, 44 + bob], [82, 55]], '#4a3a2e'); // cloak
+    poly(g, [[74, 38 + bob], [81, 44 + bob], [82, 55], [77, 55]], '#36281f');
+    rect(g, 64, 53, 7, 2, '#3a2c22'); rect(g, 61, 54, 4, 2, '#2a1e16'); // knees and feet
+    // head under the hood: olive-grey skin, a hooked nose, a droopy ear, one gleaming eye
+    poly(g, [[64, 37 + bob], [67, 31 + bob], [73, 30 + bob], [76, 35 + bob], [74, 40 + bob], [66, 40 + bob]], '#3e3024'); // hood
+    ell(g, 68, 36 + bob, 3, 3, '#7a8a5a'); rect(g, 66, 37 + bob, 4, 1, '#5e6c44');
+    poly(g, [[66, 35 + bob], [62, 37 + bob], [65, 36 + bob]], '#7a8a5a'); px(g, 62, 37 + bob, '#5e6c44'); // nose
+    poly(g, [[71, 35 + bob], [77, 39 + bob], [72, 37 + bob]], '#6a7a4c'); // ear poking from the hood
+    px(g, 67, 35 + bob, '#ffe27a'); px(g, 68, 35 + bob, '#1a1410'); rect(g, 66, 34 + bob, 3, 1, '#4a5634'); // eye under a heavy brow
+    // the long grey beard down to his lap
+    poly(g, [[65, 38 + bob], [71, 38 + bob], [72, 45 + bob], [70, 51], [67, 53], [65, 47 + bob]], '#b8b8b0');
+    line(g, 67, 40 + bob, 67, 50, '#d8d8d0'); line(g, 70, 41 + bob, 69, 49, '#8e8e88'); px(g, 66, 52, '#9a9a94');
+    // pipe and smoke; a hand on the knee holding a coin
+    line(g, 64, 39 + bob, 60, 41 + bob, '#3a2414'); rect(g, 59, 39 + bob, 2, 2, '#4a2e18'); px(g, 59, 39 + bob, Math.sin(t * 3) > 0 ? '#ff8a3a' : '#d8401a');
+    for (let i = 0; i < 4; i++) { const ph = (t * 0.35 + i * 0.25) % 1; const sx = 59 - ph * 9 + Math.sin(t * 1.3 + i) * 2, sy = 38 - ph * 20; if (ph < 0.9) ell(g, sx, sy, ph > 0.5 ? 2 : 1, 1, ph < 0.5 ? '#9a96a4' : '#6e6a7a'); }
+    rect(g, 72, 49, 3, 2, '#7a8a5a'); if (state !== 'flipping') { ell(g, 75, 49, 1, 1, '#ffd23a'); px(g, 75, 48, '#fff6c0'); }
+    // his coins
+    for (let i = 0; i < 6; i++) ell(g, 86 + (i % 3) * 3, 60 - ((i / 3) | 0) * 1, 1, 0, i % 2 ? '#ffd23a' : '#c89a1a');
+  };
+  const coinFace = (c, x, y, r, a, heads) => { // a: spin angle; the coin's face narrows and turns over as it spins
+    const w = Math.max(1, Math.abs(Math.cos(a)) * r), up = Math.cos(a) >= 0 ? heads : !heads;
+    c.fillStyle = '#7a5a10'; c.beginPath(); c.ellipse(x, y, w + 1, r + 1, 0, 0, 7); c.fill();
+    c.fillStyle = '#ffd23a'; c.beginPath(); c.ellipse(x, y, w, r, 0, 0, 7); c.fill();
+    if (w > r * 0.45) { c.fillStyle = '#c89a1a';
+      if (up) { c.beginPath(); c.ellipse(x, y + r * 0.1, w * 0.45, r * 0.45, 0, 0, 7); c.fill(); c.fillRect(x - w * 0.55, y - r * 0.35, w * 0.25, r * 0.3); c.fillRect(x + w * 0.3, y - r * 0.35, w * 0.25, r * 0.3); } // heads: a goblin face with its big ears
+      else { c.fillRect(x - w * 0.55, y - 1, w * 1.1, 2); c.fillRect(x - 1, y - r * 0.55, 2, r * 1.1); } } // tails: crossed blades
+    c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x - w * 0.5, y - r * 0.75, Math.max(1, w * 0.3), 1);
+  };
+  const goblinScene = (force) => {
+    G.townMusic();
+    const variant = force || (RN.s.relics.length && rnd() < 0.5 ? 'relic' : 'money');
+    let phase = 'offer', call = null, side = null, won = false, ft = 0, msg = '', gained = 0, lostRelic = null, wonRelic = null;
+    const flip = (c0) => { if (phase !== 'offer') return; call = c0; side = rnd() < 0.5 ? 'heads' : 'tails'; won = side === call; phase = 'flipping'; ft = 0; G.Sfx.play('coin'); };
+    const settle = () => {
+      phase = 'result';
+      if (variant === 'money') {
+        if (won) { gained = Math.min(RN.s.money, 50); RN.s.money += gained; msg = `It lands ${side}! "Hrmph. A deal's a deal." +$${gained}`; G.Sfx.play('win'); G.Sfx.play('coin'); }
+        else { gained = -RN.s.money; RN.s.money = 0; msg = `It lands ${side}. He cackles and sweeps up every coin you carried (-$${-gained}).`; G.Sfx.play('lose'); }
+      } else {
+        if (won) { const l = unowned(); if (l.length) { wonRelic = pick(l); RN.s.relics.push(wonRelic); msg = `It lands ${side}! He grumbles and hands over the ${G.RELICS[wonRelic].name}.`; G.Sfx.play('relic'); } else { RN.s.money += 30; msg = `It lands ${side}! His sack is empty, so he pays you $30 instead.`; G.Sfx.play('coin'); } }
+        else { lostRelic = pick(RN.s.relics); RN.s.relics.splice(RN.s.relics.indexOf(lostRelic), 1); msg = `It lands ${side}. He pockets your ${G.RELICS[lostRelic].name} with a toothless grin.`; G.Sfx.play('lose'); }
+      }
+      RN.save();
+    };
+    const o = {
+      top: '#160e22', bot: '#08050c',
+      tick(dt) { if (phase === 'flipping') { ft += dt; if (ft > 1.5) settle(); } },
+      body(c, t) {
+        const L = frame(c, "The Old Goblin's Coin", '#ffd23a');
+        const e = art('gob', '#1c1430'); drawGoblinCamp(e.g, t, phase); blit(c, e, L.ax, L.ay, S);
+        const fx = L.ax + 50 * S, fy = L.ay + (50 + OY) * S; clipArt(c, L, () => glow(c, fx, fy, 90 + Math.sin(t * 9) * 6, 'rgba(255,150,60,A)', 0.22)); // firelight
+        if (phase === 'flipping' || phase === 'result') { // the coin: tossed from his hand, spinning high, then landing by the fire
+          const u = Math.min(1, ft / 1.35), x0 = L.ax + 75 * S, y0 = L.ay + (48 + OY) * S, x1 = L.ax + 62 * S, y1 = L.ay + (58 + OY) * S;
+          const x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u - Math.sin(Math.PI * u) * 120, a = phase === 'result' ? 0 : ft * 26 * (1 - u * 0.6);
+          coinFace(c, x, y, 7, phase === 'result' ? 0 : a, side === 'heads');
+          if (phase === 'result') G.txt(c, side === 'heads' ? 'HEADS' : 'TAILS', x, y - 16, '#ffd23a', 11, 'center', true, true);
+        }
+        if (phase === 'offer') {
+          say(c, L, 'Old Grizzlebeard', variant === 'money'
+            ? `"Heh heh... a little wager, warlord? Call the coin. Right, and I double your purse (up to $50 more). Wrong, and every coin you carry is mine." You have $${RN.s.money}.`
+            : '"Coins bore me. Let\'s play for trinkets! Call it right and you get a relic from my sack. Call it wrong and I keep one of yours."');
+          if (variant === 'relic') RN.s.relics.forEach((r, i) => relicIcon(c, r, L.px + i * 22, L.ay + L.ah * S - 62, 18));
+          const can = variant === 'relic' || RN.s.money > 0;
+          choices(c, L, [{ label: 'Heads', fn: () => flip('heads'), disabled: !can }, { label: 'Tails', fn: () => flip('tails'), disabled: !can }, { label: 'Walk away', col: '#7a4a3a', fn: () => G.go(G.MapScene()) }]);
+        } else if (phase === 'flipping') {
+          say(c, L, 'Old Grizzlebeard', `You call ${call}. He flicks the coin high over the fire...`);
+        } else {
+          const y = say(c, L, won ? 'You win!' : 'You lose...', msg, won ? '#9affb0' : '#ff9a8a');
+          if (wonRelic) relicIcon(c, wonRelic, L.px, y + 4, 28); if (lostRelic) relicIcon(c, lostRelic, L.px, y + 4, 28);
+          onward(c, L, 'Leave his camp');
+        }
+      },
+    };
+    const sc = mkScene(o); sc._dbg = () => ({ variant, phase, call, side, won }); sc._flip = flip; return sc;
+  };
+
+  // =====================================================================================================================
+  //  THE TRICKSTER'S CARDS — follow your card through his shuffle. $10 a play. His cards are epic or better (70% epic,
+  //  20% legendary, 10% mythic). Find yours and you keep it... unless he cheats (half the time he swaps it anyway).
+  // =====================================================================================================================
+  const trickRarity = () => { const x = rnd(); return x < 0.7 ? 'epic' : x < 0.9 ? 'legendary' : 'mythic'; };
+  const trickCards = () => {
+    const out = [], used = new Set();
+    for (let g = 0; out.length < 3 && g < 60; g++) {
+      let rar = trickRarity();
+      let l = Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly && !used.has(d.id) && !(rar === 'mythic' && RN.s.hand.some((c) => c.id === d.id)));
+      if (!l.length) { rar = 'legendary'; l = Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly && !used.has(d.id)); }
+      if (!l.length) continue; const d = pick(l); used.add(d.id); out.push({ id: d.id, kind: 'unit', tier: 1, uid: 'tr_' + d.id });
+    }
+    return out;
+  };
+  const drawTrickster = (g, t, mood) => {
+    // inside a carnival wagon: striped curtains, lanterns, a green-felt table
+    for (let x = 0; x < AW; x += 8) { rect(g, x, 0, 4, 64, '#4a1a4a'); rect(g, x + 4, 0, 4, 64, '#2a1030'); }
+    for (let i = 0; i < 3; i++) { const lx = 14 + i * 36, ly = 6 + (i % 2) * 3; line(g, lx, 0, lx, ly, '#8a7a5a'); rect(g, lx - 2, ly, 5, 5, '#ffcc66'); px(g, lx, ly + 2, '#fff6c0'); }
+    const sway = Math.sin(t * 1.7) * 1;
+    // the trickster: tall hat, starry cloak, curled moustache, sly grin, white gloves spread over the table
+    const cx = 50 + sway;
+    poly(g, [[cx - 16, 50], [cx - 9, 24], [cx + 9, 24], [cx + 16, 50]], '#5a2a8a'); poly(g, [[cx + 2, 24], [cx + 9, 24], [cx + 16, 50], [cx + 6, 50]], '#3e1a66');
+    line(g, cx - 9, 24, cx - 16, 50, '#ffd23a'); line(g, cx + 9, 24, cx + 16, 50, '#ffd23a');
+    for (let i = 0; i < 5; i++) { const sx = cx - 10 + hash(i + 40) * 20, sy = 30 + hash(i + 60) * 18; if (Math.sin(t * 3 + i) > -0.3) px(g, sx, sy, '#ffe680'); }
+    // a high gold-trimmed collar, a sly face (raised brows, curled moustache, pointed goatee), a tall hat worn at a tilt
+    poly(g, [[cx - 9, 25], [cx - 5, 31], [cx + 5, 31], [cx + 9, 25], [cx + 6, 33], [cx - 6, 33]], '#3e1a66'); line(g, cx - 9, 25, cx - 5, 31, '#ffd23a'); line(g, cx + 9, 25, cx + 5, 31, '#ffd23a');
+    ell(g, cx, 21, 5, 5, '#f0d8c0'); rect(g, cx + 3, 18, 2, 7, '#dcbca2'); rect(g, cx - 4, 25, 8, 1, '#dcbca2');
+    if (mood === 'wink') rect(g, cx - 3, 20, 2, 1, '#1a1014'); else { px(g, cx - 3, 20, '#ffffff'); px(g, cx - 2, 20, '#1a1014'); }
+    px(g, cx + 2, 20, '#ffffff'); px(g, cx + 3, 20, '#1a1014');
+    line(g, cx - 4, 17, cx - 1, 18, '#2a1a14'); line(g, cx + 1, 18, cx + 4, 17, '#2a1a14'); // sly brows
+    rect(g, cx - 4, 23, 8, 1, '#2a1a14'); px(g, cx - 5, 22, '#2a1a14'); px(g, cx + 4, 22, '#2a1a14'); px(g, cx - 6, 21, '#2a1a14'); px(g, cx + 5, 21, '#2a1a14'); // moustache curls
+    if (mood === 'sad') line(g, cx - 1, 25, cx + 1, 25, '#7a2a2a'); else { line(g, cx - 2, 24, cx + 2, 24, '#7a2a2a'); px(g, cx + 3, 23, '#7a2a2a'); }
+    poly(g, [[cx - 1, 26], [cx + 2, 26], [cx, 30]], '#2a1a14'); // goatee
+    rect(g, cx - 8, 15, 16, 2, '#141018'); poly(g, [[cx - 5, 15], [cx - 4, 3], [cx + 6, 3], [cx + 5, 15]], '#1e1824'); rect(g, cx - 5, 12, 10, 2, '#b02a4a'); px(g, cx + 3, 12, '#ffd23a'); rect(g, cx - 4, 3, 10, 1, '#2e2636');
+    rect(g, 0, 46, AW, 18, '#3a2416'); rect(g, 4, 44, AW - 8, 3, '#1f6a3a'); rect(g, 4, 44, AW - 8, 1, '#2f8a4e'); // table and felt
+    ell(g, cx - 18, 42, 3, 2, '#f4f0f0'); ell(g, cx + 18, 42, 3, 2, '#f4f0f0'); // gloves on the table
+    if (mood === 'wink') { const k = (t * 6) % 1; px(g, cx - 8, 14 - k * 4, '#fff6c0'); px(g, cx - 9, 15 - k * 4, '#fff6c0'); px(g, cx - 7, 15 - k * 4, '#fff6c0'); }
+  };
+  const trickScene = () => {
+    G.townMusic();
+    const cards = trickCards(), slotOf = cards.map((_, i) => i);
+    let phase = 'pick', chosen = null, swaps = [], si = 0, st = 0, guess = null, outcome = null, revealCard = null, mood = 'grin', rt = 0, kept = false, plays = 0, wonCard = null;
+    const CW = 58, CH = 81;
+    const slotX = (k) => G.W / 2 + (k - 1) * 86 - CW / 2, slotY = 150;
+    const play = () => { // pay, flip face down, plan the shuffle
+      if (phase !== 'pick' || !chosen || RN.s.money < 10) return;
+      RN.s.money -= 10; plays++; RN.save(); G.Sfx.play('coin');
+      const n = 10 + ((rnd() * 5) | 0); swaps = []; for (let i = 0; i < n; i++) { let a = (rnd() * 3) | 0, b = (rnd() * 3) | 0; if (a === b) b = (a + 1 + ((rnd() * 2) | 0)) % 3; swaps.push([a, b]); }
+      phase = 'flip'; st = 0; si = 0;
+    };
+    const dur = (i) => 0.28 - (0.1 * i) / Math.max(1, swaps.length - 1); // faster and faster: 0.28s down to 0.18s
+    const choose = (k) => { // tapped a face-down slot
+      if (phase !== 'guess') return; guess = k; const at = cards[slotOf.indexOf(k)];
+      const right = at === chosen, cheat = right && rnd() < 0.5;
+      outcome = right && !cheat ? 'win' : cheat ? 'cheat' : 'lose';
+      revealCard = outcome === 'cheat' ? pick(cards.filter((cd) => cd !== chosen)) : at;
+      mood = outcome === 'win' ? 'sad' : outcome === 'cheat' ? 'wink' : 'grin'; phase = 'reveal'; rt = 0; G.Sfx.play('cardPlace');
+      if (outcome === 'win') { wonCard = chosen; G.Sfx.play('win'); } else G.Sfx.play(outcome === 'cheat' ? 'whoosh' : 'deny');
+    };
+    const takeWin = () => { if (kept || !wonCard) return; const r = RN.addCard(wonCard); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } kept = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); phase = 'done'; };
+    const again = () => { if (RN.s.money < 10) return; for (let i = 0; i < 3; i++) slotOf[i] = i; phase = 'pick'; guess = null; outcome = null; revealCard = null; mood = 'grin'; };
+    const o = {
+      top: '#1e0e26', bot: '#0a060c',
+      tick(dt) {
+        if (phase === 'flip') { st += dt; if (st > 0.45) { phase = 'shuffle'; st = 0; si = 0; } }
+        else if (phase === 'shuffle') { st += dt; if (st >= dur(si)) { const [a, b] = swaps[si]; const ia = slotOf.indexOf(a), ib = slotOf.indexOf(b); slotOf[ia] = b; slotOf[ib] = a; st = 0; si++; G.Sfx.play('cardPlace', { pitch: 4 }); if (si >= swaps.length) phase = 'guess'; } }
+        else if (phase === 'reveal') rt += dt;
+      },
+      body(c, t) {
+        G.txt(c, "The Trickster's Cards", G.W / 2, 22, '#d890ff', 18, 'center', true, true);
+        const ax = Math.round(G.W / 2 - AW * 1.5), ay = 34;
+        G.panel(c, ax - 5, ay - 5, AW * 3 + 10, 64 * 3 + 10, '#140c10', '#0a0608', '#7a3a8a');
+        const e = low('trick', AW, 64); drawTrickster(e.g, t, mood); blit(c, e, ax, ay, 3);
+        glow(c, G.W / 2, ay + 30, 160, 'rgba(255,200,120,A)', 0.12);
+        // the cards on the felt
+        cards.forEach((cd, i) => {
+          let k = slotOf[i], x = slotX(k), y = slotY;
+          if (phase === 'shuffle' && si < swaps.length) { const [a, b] = swaps[si], u = Math.min(1, st / dur(si)), ease = u * u * (3 - 2 * u);
+            if (k === a || k === b) { const to = k === a ? b : a, lift = k === a ? -Math.sin(Math.PI * ease) * 30 : Math.sin(Math.PI * ease) * 6; x = slotX(k) + (slotX(to) - slotX(k)) * ease; y = slotY + lift; } }
+          const faceUp = phase === 'pick' || ((phase === 'reveal' || phase === 'done') && k === guess) || (phase === 'flip' && st < 0.22) || ((phase === 'reveal' || phase === 'done') && rt > 1.1);
+          let flipK = 1; if (phase === 'flip') flipK = Math.abs(Math.cos(Math.min(1, st / 0.45) * Math.PI));
+          // when he cheats, the card you tapped and the one he palmed trade places
+          const showCard = (phase === 'reveal' || phase === 'done') ? (k === guess ? revealCard : outcome === 'cheat' && cd === revealCard ? chosen : cd) : cd;
+          c.save(); c.translate(x + CW / 2, y + CH / 2); c.scale(Math.max(0.05, flipK), 1);
+          if (faceUp) G.drawCard(c, showCard, -CW / 2, -CH / 2, CW, CH, { time: t, sel: phase === 'pick' && chosen === cd }); else G.drawCardBack(c, -CW / 2, -CH / 2, CW, CH, '#7a2a9a', '?');
+          c.restore();
+          if (phase === 'pick') { if (chosen === cd) { c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.strokeRect(x - 3, y - 3, CW + 6, CH + 6); } G.hit(x, y, CW, CH, { info: cd, click: () => { chosen = cd; G.Sfx.play('cardSelect'); } }); }
+          else if (phase === 'guess') G.hit(x, y, CW, CH, { click: () => choose(k) });
+          else if ((phase === 'reveal' || phase === 'done') && faceUp) G.hit(x, y, CW, CH, { info: showCard });
+        });
+        // words and choices
+        const full = outcome === 'win' && !kept && wonCard && !['ok', 'merge'].includes(RN.canAdd(wonCard));
+        const ty = full ? slotY + CH + 8 : slotY + CH + 14, row = full ? slotY + CH + 18 : slotY + CH + 32;
+        const B = (label, x, w, col, fn, dis) => G.button(c, label, Math.round(x), row, w, 26, col, fn, { disabled: dis, size: 12 });
+        if (phase === 'pick') {
+          G.txt(c, chosen ? `Keep your eye on the ${G.cardDef(chosen).name}... $10 a play (you have $${RN.s.money})` : '"Pick a card, any card! Follow it through my shuffle and it\'s yours."', G.W / 2, ty, '#e8dcc0', 11, 'center');
+          B('Play  $10', G.W / 2 - 110, 104, '#3d8b4a', play, !chosen || RN.s.money < 10); B('Leave', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene()));
+        } else if (phase === 'flip' || phase === 'shuffle') G.txt(c, '"Round and round she goes..."', G.W / 2, ty, '#d8c0ff', 12, 'center', true);
+        else if (phase === 'guess') G.txt(c, 'Which one is yours? Tap it.', G.W / 2, ty, '#ffd23a', 13, 'center', true, true);
+        else if (phase === 'reveal' || phase === 'done') {
+          const line0 = outcome === 'win' ? (kept ? `The ${G.cardDef(wonCard).name} joins your army!` : `You found it! The ${G.cardDef(chosen).name} is yours.`)
+            : outcome === 'cheat' ? `"Oh dear, not that one!" ...wasn't it under your finger a moment ago?` : `Wrong card! Your ${G.cardDef(chosen).name} was elsewhere.`;
+          G.txt(c, line0, G.W / 2, ty, outcome === 'win' ? '#9affb0' : outcome === 'cheat' ? '#d890ff' : '#ff9a8a', 12, 'center', true);
+          if (outcome === 'win' && !kept) { B('Take it', G.W / 2 - 110, 104, '#3d8b4a', takeWin); B('Leave it', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene())); }
+          else if (outcome === 'win') B('Onward', G.W / 2 - 52, 104, '#3d8b4a', () => G.go(G.MapScene()));
+          else { B('Again  $10', G.W / 2 - 110, 104, '#3d8b4a', again, RN.s.money < 10); B('Leave', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene())); }
+        }
+        // a full hand can sell a card to make room for the prize
+        if (full) G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellAt: () => [16, row] });
+      },
+    };
+    const sc = mkScene(o);
+    sc._dbg = () => ({ phase, cards: cards.map((c0) => c0.id + ':' + G.UNITS[c0.id].rarity), chosen: chosen && chosen.id, slotOf: slotOf.slice(), outcome, plays, money: RN.s.money, kept, swaps: swaps.length });
+    sc._pick = (i) => { chosen = cards[i]; }; sc._play = play; sc._choose = choose; sc._again = again; sc._take = takeWin; sc._slotOfChosen = () => slotOf[cards.indexOf(chosen)];
+    return sc;
+  };
+  // =====================================================================================================================
+  //  CHOICE EVENTS — an illustration, a few words, two or three choices, an outcome. cfg: { key, title, col, sky, top, bot,
+  //  who, init() → ctx, text(ctx), art(g, t, ctx, res), light(c, L, t), show(c, L, y, t, ctx) (under the words),
+  //  options(ctx) → [{ label, col, disabled, act(ctx) → { head, msg, good|bad, card, relic, gem } }], strip (hand row) }
+  // =====================================================================================================================
+  const choiceEvent = (cfg) => () => {
+    G.townMusic();
+    const ctx = cfg.init ? cfg.init() : {}; let res = null;
+    const sc = mkScene({ top: cfg.top || '#141020', bot: cfg.bot || '#08060a', body(c, t) {
+      const L = frame(c, cfg.title, cfg.col, cfg.compact);
+      const e = art(cfg.key, cfg.sky || '#1c1430'); cfg.art(e.g, t, ctx, res); blitArt(c, e, L);
+      if (cfg.light) clipArt(c, L, () => cfg.light(c, L, t, ctx, res));
+      if (!res) {
+        const y = say(c, L, cfg.who, cfg.text(ctx));
+        if (cfg.show) cfg.show(c, L, y, t, ctx);
+        choices(c, L, cfg.options(ctx).map((o) => ({ label: o.label, col: o.col, disabled: o.disabled, fn: () => { if (res) return; const r = o.act(ctx); if (!r) return; res = r; RN.save(); G.Sfx.play(r.good ? 'win' : r.bad ? 'lose' : 'click'); } })));
+      } else {
+        let y = say(c, L, res.head, res.msg, res.good ? '#9affb0' : res.bad ? '#ff9a8a' : '#e8dcc0') + 4;
+        if (res.card) { G.drawCardFx(c, res.card, L.px, y, 56, 78, { time: t }); G.hit(L.px, y, 56, 78, { info: res.card }); }
+        if (res.relic) relicIcon(c, res.relic, L.px, y, 30);
+        if (res.gem && G.gemIcon[res.gem]) c.drawImage(G.gemIcon[res.gem], L.px + (res.card ? 64 : 0), y, 30, 30);
+        onward(c, L);
+      }
+      if (cfg.strip) cfg.strip(c, t, ctx, res, L);
+    } });
+    sc._dbg = () => ({ ctx: Object.fromEntries(Object.entries(ctx).filter(([k]) => typeof ctx[k] !== 'function').map(([k, v]) => [k, v && v.id ? v.id : v])), res: res && { head: res.head, msg: res.msg } });
+    sc._ctx = ctx;
+    sc._opt = (i) => { const o = cfg.options(ctx)[i]; if (!o || o.disabled || res) return false; const r = o.act(ctx); if (r) { res = r; RN.save(); } return !!r; };
+    return sc;
+  };
+  const units = () => RN.s.hand.filter((cd) => cd.kind !== 'spell');
+  const nameOf = (cd) => (G.unitName ? G.unitName(G.UNITS[cd.id], cd.tier || 1) : G.UNITS[cd.id].name);
+  const many = (cd) => (G.tierStats(G.UNITS[cd.id], cd.tier || 1).count || 1) > 1; // a squad card reads as plural ("your Footmen fall"), a single unit doesn't
+  const vb = (cd, one, more) => (many(cd) ? more : one);
+  const an = (w) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+  const gemUp = (rar) => { const i = Math.min(4, G.RAR[rar].idx + 1); return G.RARITIES[i].id; };
+  const person = (g, x, y, o) => { // a small standing or sitting figure: hood/hat, face, body, arms (o: skin, robe, robeD, hood, beard, sit)
+    const by = o.sit ? y - 4 : y;
+    poly(g, [[x - 5, by], [x - 4, by - 12], [x + 4, by - 12], [x + 5, by]], o.robe); poly(g, [[x + 1, by - 12], [x + 4, by - 12], [x + 5, by], [x + 2, by]], o.robeD);
+    if (o.sit) { rect(g, x - 5, by, 9, 3, o.robeD); rect(g, x - 6, by + 2, 3, 2, '#2a1e16'); }
+    ell(g, x, by - 15, 3, 3, o.skin); px(g, x - 1, by - 15, '#1a1014'); px(g, x + 1, by - 15, '#1a1014');
+    if (o.hood) poly(g, [[x - 4, by - 13], [x - 4, by - 18], [x, by - 20], [x + 4, by - 18], [x + 4, by - 13], [x + 3, by - 17], [x - 3, by - 17]], o.hood);
+    if (o.beard) poly(g, [[x - 3, by - 13], [x + 3, by - 13], [x + 1, by - 7], [x - 1, by - 7]], o.beard);
+  };
+
+  // ---- the wandering healer (good): a blessing for the next battle ----
+  const healer = choiceEvent({ key: 'healer', title: 'The Wandering Healer', col: '#9affb0', sky: '#5a8ac8', top: '#14202a', bot: '#080c10', who: 'Sister Maren',
+    text: () => `"Your soldiers look weary. For a few coins I'll bless them before their next fight." (+15% attack and +10 armor for your next battle) You have $${RN.s.money}.`,
+    art: (g, t) => { sky(g, AW, 64, ['#5a8ac8', '#79a2d6', '#9abde0', '#c0d8e8'], 34); for (let i = 0; i < 4; i++) ell(g, 10 + i * 26, -4 + (i % 2) * 6, 7, 2, '#e8f0f8');
+      pines(g, AW, 36, '#2a5a3a', 31, 12); ground(g, AW, 64, 37, '#4a7a3a', '#5e9048'); poly(g, [[30, 64], [44, 37], [56, 37], [70, 64]], '#9a8462'); poly(g, [[38, 64], [47, 37], [53, 37], [62, 64]], '#ab9470');
+      person(g, 66, 58, { skin: '#f0d0b0', robe: '#e8e4d8', robeD: '#c8c2b0', hood: '#3a7a4a' });
+      line(g, 72, 58, 72, 34, '#6a4a2a'); rect(g, 70, 31, 5, 4, '#ffd86a'); px(g, 72, 32, '#fff6c0'); rect(g, 59, 48, 4, 5, '#7a5a3a'); px(g, 60, 47, '#4a8a3a'); px(g, 62, 47, '#c84a6a');
+      for (let i = 0; i < 5; i++) { const ph = (t * 0.6 + i * 0.2) % 1; px(g, 72 + Math.sin(t * 2 + i * 1.7) * 6 * ph, 30 - ph * 14, ph < 0.5 ? '#fff6c0' : '#b8f0c0'); } },
+    light: (c, L, t) => glow(c, L.ax + 72 * S, L.ay + (33 + L.oy) * S, 60 + Math.sin(t * 4) * 4, 'rgba(255,230,150,A)', 0.25),
+    options: () => [{ label: 'Bless us  $8', disabled: RN.s.money < 8, act: () => { if (RN.s.money < 8) return null; RN.s.money -= 8; RN.s.nextBattle = { atkMul: 1.15, armorAdd: 10, why: 'Blessed! +15% attack, +10 armor' }; G.Sfx.play('heal');
+      return { head: 'Blessed', msg: 'A warm light settles over your army. Your next battle: +15% attack and +10 armor.', good: true }; } },
+      { label: 'No thanks', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: 'She smiles and wishes you luck on the road.' }) }] });
+
+  // ---- the cursed shrine (risky): a relic, but your army starts the next battle hurt ----
+  const shrine = choiceEvent({ key: 'shrine', title: 'The Cursed Shrine', col: '#c890ff', sky: '#0e0a1a', top: '#120a1c', bot: '#06040a',
+    init: () => ({ relic: pick(unowned()) }),
+    text: (x) => `A black altar hums in the ruins. On it rests the ${G.RELICS[x.relic].name}: ${G.RELICS[x.relic].desc} The air tastes of ash... whoever takes it carries a curse into the next battle (your units start it at 80% health).`,
+    show: (c, L, y, t, x) => relicIcon(c, x.relic, L.px, Math.min(y + 4, L.ay + L.ah * S - 74), 30),
+    art: (g, t, x, res) => { sky(g, AW, 64, ['#0e0a1a', '#160f26', '#1e1430', '#281a3a'], 40); stars(g, AW, 40, t, 10); ground(g, AW, 64, 44, '#1e1a22', '#2a2630');
+      for (const [px0, hh] of [[14, 26], [28, 14], [74, 22], [88, 30]]) { rect(g, px0, 44 - hh, 6, hh, '#4a4656'); rect(g, px0, 44 - hh, 2, hh, '#5e5a6c'); rect(g, px0 - 1, 44 - hh, 8, 2, '#5e5a6c'); }
+      poly(g, [[38, 52], [42, 40], [58, 40], [62, 52]], '#2e2a36'); rect(g, 40, 38, 20, 3, '#3e3a48');
+      const pulse = 0.5 + Math.sin(t * 3) * 0.5; rect(g, 47, 44, 6, 1, '#b070ff'); rect(g, 49, 42, 2, 5, '#b070ff'); if (pulse > 0.5) { px(g, 46, 43, '#e0c0ff'); px(g, 53, 45, '#e0c0ff'); }
+      if (!res) { rect(g, 47, 34, 6, 4, '#ffd23a'); px(g, 49, 35, '#fff6c0'); }
+      for (const cx2 of [41, 59]) { rect(g, cx2, 34, 1, 4, '#e8e0d0'); px(g, cx2, 33 - (Math.sin(t * 9 + cx2) > 0 ? 1 : 0), '#ffb040'); }
+      ell(g, 64, 50, 2, 2, '#d8d0c0'); px(g, 63, 50, '#1a1014'); px(g, 65, 50, '#1a1014');
+    },
+    light: (c, L, t) => { glow(c, L.ax + 50 * S, L.ay + (44 + L.oy) * S, 70 + Math.sin(t * 3) * 8, 'rgba(176,112,255,A)', 0.28); const fy = L.ay + (54 + L.oy) * S, gr = c.createLinearGradient(0, fy - 30, 0, fy + 30); gr.addColorStop(0, 'rgba(120,90,170,0)'); gr.addColorStop(0.5, `rgba(120,90,170,${0.18 + Math.sin(t) * 0.05})`); gr.addColorStop(1, 'rgba(120,90,170,0)'); c.fillStyle = gr; c.fillRect(L.ax, fy - 30, AW * S, 60); },
+    options: (x) => [{ label: 'Take the relic', col: '#7a3a9a', act: () => { RN.s.relics.push(x.relic); RN.s.nextBattle = { hpFrac: 0.8, why: 'Cursed: 80% health' }; G.Sfx.play('relic');
+      return { head: 'It is yours...', msg: `You take the ${G.RELICS[x.relic].name}. A chill runs through your army: they start the next battle at 80% health.`, relic: x.relic }; } },
+      { label: 'Leave it', col: '#7a4a3a', act: () => ({ head: 'Wise, perhaps', msg: 'You leave the shrine and its relic to the dark.' }) }] });
+
+  // ---- a deserter (good): a free common or uncommon soldier ----
+  const deserter = choiceEvent({ key: 'deserter', compact: true, title: 'A Deserter on the Road', col: '#e8dcc0', sky: '#d88a5a', top: '#1e1418', bot: '#0a0608', who: 'A ragged soldier',
+    init: () => { const rar = rnd() < 0.4 ? 'uncommon' : 'common', l = Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly); return { card: { id: pick(l).id, kind: 'unit', tier: 1, uid: 'des' } }; },
+    text: (x) => `"Take me in, warlord. I'll fight for you... anywhere's better than where I've been." The ${G.UNITS[x.card.id].name} ${vb(x.card, 'offers', 'offer')} to join you for free.`,
+    show: (c, L, y, t, x) => { const yy = Math.min(y + 2, L.ay + L.ah * S - 122); G.drawCardFx(c, x.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: x.card }); if (RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.txt(c, 'Hand full: tap a card below to sell one', L.px + 64, yy + 40, '#ff9a8a', 10); else if (RN.canAdd(x.card) === 'merge') G.txt(c, 'EVOLVES one of yours!', L.px + 64, yy + 40, '#ffd23a', 11, 'left', true); },
+    art: (g, t) => { sky(g, AW, 64, ['#d88a5a', '#e8a46a', '#f0c088', '#f4d4a0'], 36); ell(g, 74, 30, 7, 7, '#fff0c0'); pines(g, AW, 38, '#5a3a3a', 51, 6); ground(g, AW, 64, 39, '#8a6a42', '#9a7a52');
+      poly(g, [[0, 64], [30, 39], [42, 39], [30, 64]], '#b09060'); rect(g, 70, 40, 2, 14, '#5a3a22'); rect(g, 62, 41, 12, 4, '#7a5232'); px(g, 63, 42, '#3a2414'); rect(g, 66, 47, 9, 3, '#7a5232');
+      ell(g, 50, 58, 6, 3, '#6a6a70'); person(g, 50, 57, { skin: '#d8a880', robe: '#6a6a5a', robeD: '#4a4a40', hood: '#8a8a94', sit: true });
+      line(g, 58, 60, 64, 48, '#6a4a2a'); px(g, 64, 47, '#9a9aa4'); rect(g, 45, 40, 3, 2, '#9a9aa4'); },
+    options: (x) => [{ label: 'Take him in', act: () => { const r = RN.addCard(x.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return null; } G.Sfx.play(r.merged ? 'tierup' : 'buy');
+      return { head: 'A new recruit', msg: r.merged ? `He joins his comrades: your ${G.UNITS[x.card.id].name} evolve to Tier ${r.merged.tier}!` : `The ${G.UNITS[x.card.id].name} falls in with your army.`, good: true, card: r.merged || r.card }; } },
+      { label: 'Send him away', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: 'He shrugs and limps off down the road.' }) }],
+    strip: (c, t, x, res) => { if (!res && RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.drawHandStrip(c, t, G.H - 78, { noGems: true }); } });
+
+  // ---- the rotten bridge (bad): pay the ferryman or lose a soldier ----
+  const bridge = choiceEvent({ key: 'bridge', title: 'The Rotten Bridge', col: '#ff9a8a', sky: '#7a9ab8', top: '#141a22', bot: '#08080c', who: 'The ferryman',
+    init: () => ({ cost: Math.max(6, Math.ceil(RN.s.money / 2)) }),
+    text: (x) => `The only bridge over the gorge is rotting through. "I'll row you across... for $${x.cost}," calls the ferryman below. Or you could risk the bridge. You have $${RN.s.money}.`,
+    art: (g, t, x, res) => { sky(g, AW, 64, ['#7a9ab8', '#90acc4', '#a8c0d0', '#c0d0d8'], 30); pines(g, AW, 26, '#5a7a6a', 61, 10);
+      rect(g, 22, 27, 56, 37, '#3a3028'); for (let y = 30; y < 58; y += 6) rect(g, 22, y, 56, 2, '#2e261f'); rect(g, 22, 27, 56, 3, '#4a3e32'); // the far wall of the gorge
+      rect(g, 26, 56, 48, 8, '#2a5a8a'); for (let i = 0; i < 6; i++) px(g, 28 + ((t * 7 + i * 8) % 44), 58 + (i % 3), '#7ab0d8'); // the river far below
+      poly(g, [[0, 26], [24, 26], [30, 64], [0, 64]], '#6a5844'); poly(g, [[76, 26], [100, 26], [100, 64], [70, 64]], '#6a5844'); rect(g, 0, 26, 24, 2, '#4a7a3a'); rect(g, 76, 26, 24, 2, '#4a7a3a');
+      line(g, 24, 28, 28, 64, '#4e4032'); line(g, 76, 28, 72, 64, '#4e4032');
+      line(g, 24, 23, 50, 30, '#7a5a3a'); line(g, 50, 30, 76, 23, '#7a5a3a'); // hand ropes
+      for (let xx = 25; xx < 75; xx += 4) { const yy = 27 + Math.round(Math.sin(((xx - 24) / 52) * Math.PI) * 4); if (xx < 42 || xx > 58 || (xx === 49 && !res)) rect(g, xx, yy, 3, 1, '#9a7a50'); else if (xx === 45) line(g, xx, yy, xx + 1, yy + 6, '#7a5a3a'); }
+      rect(g, 44, 58, 12, 2, '#7a5a3a'); ell(g, 50, 55, 1, 1, '#c8a080'); rect(g, 49, 56, 2, 2, '#4a5a6a'); line(g, 52, 57, 55, 52, '#8a6a42'); }, // a tiny ferryman on his raft
+    options: (x) => [{ label: `Pay  $${x.cost}`, disabled: RN.s.money < x.cost, act: () => { if (RN.s.money < x.cost) return null; RN.s.money -= x.cost; G.Sfx.play('coin'); return { head: 'Across safely', msg: `The ferryman takes his $${x.cost} and rows your army across, one boatload at a time.`, bad: true }; } },
+      { label: 'Risk the bridge', col: '#9a5a3a', act: () => { const l = units(); if (!l.length || rnd() < 0.25) return { head: 'Made it!', msg: 'The planks groan and crack... but everyone makes it across.', good: true };
+        const v = pick(l); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); G.Sfx.play('thud'); return { head: 'The ropes snap!', msg: `Your ${nameOf(v)} ${vb(v, 'plunges', 'plunge')} into the gorge and ${vb(v, 'is', 'are')} swept away. (The card is lost.)`, bad: true, card: v }; } }] });
+
+  // ---- the blessed fountain (good): a random unit evolves ----
+  const fountain = choiceEvent({ key: 'fountain', title: 'The Blessed Fountain', col: '#9ad8ff', sky: '#8ac0e8', top: '#121c26', bot: '#06080c',
+    text: () => 'Clear water glows in an old stone basin overgrown with ivy. Legends say those who drink from it grow stronger. (One random unit evolves a tier; if none can, the fountain leaves you a gemstone.)',
+    art: (g, t) => { sky(g, AW, 64, ['#8ac0e8', '#a0d0f0', '#b8dcf4', '#d0e8f8'], 30); rect(g, 0, 30, AW, 34, '#8a8478'); for (let y = 32; y < 64; y += 5) for (let xx = (y % 10 ? 0 : 6); xx < AW; xx += 12) rect(g, xx, y, 11, 4, '#9a9488');
+      for (let i = 0; i < 6; i++) { const ix = hash(i + 70) * AW; line(g, ix, 30, ix + 3, 44, '#3a7a3a'); px(g, ix + 1, 34, '#5a9a4a'); }
+      ell(g, 50, 54, 22, 6, '#6a6a72'); ell(g, 50, 52, 19, 4, '#3a8ad0'); ell(g, 50, 51, 15, 2, '#6ab8f0'); rect(g, 47, 36, 6, 16, '#7a7a84'); ell(g, 50, 36, 7, 3, '#8a8a94'); ell(g, 50, 35, 5, 2, '#6ab8f0');
+      for (let i = 0; i < 7; i++) { const ph = (t * 0.9 + i / 7) % 1, a = i * 0.9; px(g, 50 + Math.cos(a) * 6 * ph, 34 - Math.sin(ph * Math.PI) * 8 + ph * 14, '#bfe8ff'); }
+      for (let i = 0; i < 6; i++) if (Math.sin(t * 4 + i * 1.3) > 0.4) px(g, 32 + hash(i + 90) * 36, 44 + hash(i + 95) * 10, '#ffffff'); },
+    light: (c, L, t) => glow(c, L.ax + 50 * S, L.ay + (50 + L.oy) * S, 80, 'rgba(120,200,255,A)', 0.25),
+    options: () => [{ label: 'Drink', act: () => { const l = units().filter((cd) => (cd.tier || 1) < 3 && G.UNITS[cd.id].rarity !== 'mythic');
+      if (!l.length) { const r0 = RN.rollRarity(), gem = r0 === 'mythic' ? 'legendary' : r0; RN.s.gems.push(gem); G.Sfx.play('gem'); return { head: 'A gift', msg: `None of your units can grow stronger, so the water leaves ${an(G.RAR[gem].name)} gemstone in the basin.`, good: true, gem }; }
+      const v = pick(l); v.tier = (v.tier || 1) + 1; G.Sfx.play('tierup'); return { head: 'Strength flows', msg: `Your ${G.UNITS[v.id].name} ${vb(v, 'drinks deep and evolves', 'drink deep and evolve')} to Tier ${v.tier}!`, good: true, card: v }; } },
+      { label: 'Walk on', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: 'You leave the fountain to the birds.' }) }] });
+
+  // ---- the plague village (bad): lose a soldier (for a gem) or lose gold ----
+  const plague = choiceEvent({ key: 'plague', title: 'The Plague Village', col: '#b8e07a', sky: '#5a4a3a', top: '#141810', bot: '#060806',
+    init: () => ({ toll: Math.min(RN.s.money, 12) }),
+    text: (x) => `Coughing and smoke drift from a stricken village. The sick beg for help. Tending them will cost you a soldier to the fever (the villagers give a gemstone in thanks); going around through the marsh costs $${x.toll} in lost supplies.`,
+    art: (g, t) => { sky(g, AW, 64, ['#3a3428', '#4a4232', '#5a5038', '#6a5e40'], 34); ground(g, AW, 64, 40, '#3a3a24', '#4a4a2e');
+      for (const [hx, hw] of [[10, 18], [38, 22], [70, 18]]) { rect(g, hx, 30, hw, 12, '#6a5a44'); poly(g, [[hx - 2, 30], [hx + hw / 2, 20], [hx + hw + 2, 30]], '#5a3a2a'); rect(g, hx + hw / 2 - 2, 35, 4, 7, '#2a1e16'); px(g, hx + 3, 33, '#d8b040'); }
+      for (let i = 0; i < 9; i++) { const ph = (t * 0.25 + i / 9) % 1, fx2 = (hash(i + 5) * AW + t * 3) % AW, fy2 = 38 - ph * 26, r2 = 2 + ph * 3; ell(g, fx2, fy2, r2 + 1, r2, ph < 0.6 ? '#7a9044' : '#5e6c3a'); ell(g, fx2 - 1, fy2 - 1, r2 - 1, r2 - 1, ph < 0.6 ? '#9ab25a' : '#6e7e44'); }
+      for (const [bx2, by2] of [[24, 19], [55, 18], [82, 19]]) { px(g, bx2, by2, '#141014'); px(g, bx2 - 1, by2 - 1 + (Math.sin(t * 3 + bx2) > 0.8 ? 0 : 1), '#141014'); px(g, bx2 + 1, by2 - 1, '#141014'); } },
+    light: (c, L, t) => glow(c, L.ax + 50 * S, L.ay + (34 + L.oy) * S, 110, 'rgba(150,200,80,A)', 0.15),
+    options: (x) => [{ label: 'Tend the sick', disabled: !units().length, act: () => { const l = units(); if (!l.length) return null; const v = pick(l); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); const r0 = G.UNITS[v.id].rarity, gem = r0 === 'mythic' ? 'legendary' : r0; RN.s.gems.push(gem);
+      return { head: 'The fever takes one', msg: `Your ${nameOf(v)} ${vb(v, 'falls sick and stays', 'fall sick and stay')} behind. The grateful villagers press ${an(G.RAR[gem].name)} gemstone into your hand.`, bad: true, card: v, gem }; } },
+      { label: `Go around  -$${x.toll}`, col: '#7a4a3a', act: () => { RN.s.money -= x.toll; return { head: 'Through the marsh', msg: x.toll ? `The detour through the marsh costs you $${x.toll} in spoiled supplies.` : 'You have nothing to lose in the marsh but your boots.', bad: !!x.toll }; } }] });
+
+  // ---- the drunk dwarf (risky): arm-wrestle with your strongest unit, $10 bet ----
+  const dwarf = choiceEvent({ key: 'dwarf', title: 'The Drunk Dwarf', col: '#ffb070', sky: '#2a1a12', top: '#1a100a', bot: '#080404', who: 'Borin Ironbelly',
+    init: () => { const l = units(); let best = null, ba = -1; for (const cd of l) { const a = G.tierStats(G.UNITS[cd.id], cd.tier || 1).atk; if (a > ba) { ba = a; best = cd; } } return { champ: best, chance: Math.max(0.3, Math.min(0.7, 0.3 + (best ? ba : 0) / 150)) }; },
+    text: (x) => `"HAH! Arm-wrestle me, warlord! Put up yer strongest. Ten gold says I win!" ${x.champ ? `Your champion: ${nameOf(x.champ)} (${Math.round(x.chance * 100)}% to win).` : 'You have no champion: you\'ll have to wrestle him yourself (30%).'} Win and he pays $25.`,
+    art: (g, t) => { rect(g, 0, -16, AW, 80, '#3a2416'); for (let xx = 0; xx < AW; xx += 10) rect(g, xx, -16, 1, 80, '#2a1a10'); rect(g, 0, 40, AW, 24, '#4a3020');
+      ell(g, 50, 50, 26, 5, '#6a4428'); rect(g, 30, 50, 40, 12, '#5a3a22'); for (const yy of [52, 58]) rect(g, 30, yy, 40, 1, '#3a2414');
+      person(g, 62, 49, { skin: '#e0a880', robe: '#6a4a8a', robeD: '#4a3466', beard: '#c84a1a' }); rect(g, 58, 31, 8, 2, '#5a5a62'); // helm
+      line(g, 58, 41, 50, 44, '#e0a880'); line(g, 50, 44, 46, 38, '#e0a880'); ell(g, 46, 37, 2, 2, '#e0a880'); // his arm up, ready
+      rect(g, 70, 38, 4, 6, '#c8c0b0'); rect(g, 70, 37, 4, 2, '#ffffff'); px(g, 74, 40, '#c8c0b0'); // tankard and foam
+      rect(g, 20, 40, 2, 6, '#e8e0c8'); px(g, 20, 39 - (Math.sin(t * 8) > 0 ? 1 : 0), '#ffb040'); },
+    light: (c, L, t) => glow(c, L.ax + 21 * S, L.ay + (38 + L.oy) * S, 70 + Math.sin(t * 8) * 5, 'rgba(255,170,80,A)', 0.25),
+    options: (x) => [{ label: 'Wrestle  $10', disabled: RN.s.money < 10, act: () => { if (RN.s.money < 10) return null; RN.s.money -= 10; G.Sfx.play('thud');
+      if (rnd() < x.chance) { RN.s.money += 35; G.Sfx.play('coin'); return { head: 'Victory!', msg: `${x.champ ? `Your ${G.UNITS[x.champ.id].name} ${vb(x.champ, 'slams', 'slam')}` : 'You slam'} his fist to the table! Borin roars with laughter and pays up: +$25.`, good: true }; }
+      return { head: 'Slammed!', msg: 'Borin bends your arm flat and pockets your ten gold. "Again sometime!"', bad: true }; } },
+      { label: 'Decline', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: '"Bah! Cowards, the lot of ye!" he bellows after you.' }) }] });
+
+  // ---- the gem trader (mixed): trade one of your units for a gem one grade finer ----
+  const trader = choiceEvent({ key: 'trader', compact: true, title: 'The Gem Trader', col: '#7ad8ff', sky: '#c89a6a', top: '#1a1410', bot: '#080604', who: 'Mirza the Collector',
+    init: () => ({ sel: null }),
+    text: (x) => `"Fine soldiers! I'll trade you a gemstone one grade finer than any warrior you give me." Tap one of your units below${x.sel ? `: ${nameOf(x.sel)} for ${an(G.RAR[gemUp(G.UNITS[x.sel.id].rarity)].name)} gem` : ''}. (Mythics are not for sale.)`,
+    show: (c, L, y, t, x) => { if (x.sel) { const gem = gemUp(G.UNITS[x.sel.id].rarity); if (G.gemIcon[gem]) c.drawImage(G.gemIcon[gem], L.px, Math.min(y + 2, L.ay + L.ah * S - 74), 28, 28); } },
+    art: (g, t) => { sky(g, AW, 64, ['#c89a6a', '#d8ae7a', '#e8c48e', '#f0d4a0'], 34); ground(g, AW, 64, 40, '#a08050', '#b09060');
+      rect(g, 24, 30, 44, 16, '#7a5232'); for (let i = 0; i < 6; i++) rect(g, 22 + i * 8, 20, 8, 6, i % 2 ? '#c83a3a' : '#e8d8b0'); poly(g, [[20, 26], [70, 26], [66, 30], [24, 30]], '#a0302a');
+      ell(g, 30, 50, 5, 5, '#4a3020'); ell(g, 62, 50, 5, 5, '#4a3020'); px(g, 30, 50, '#8a6a42'); px(g, 62, 50, '#8a6a42');
+      const cols = ['#4cc05a', '#3d8bff', '#b04dff', '#ffc531', '#ff3d5e']; cols.forEach((col, i) => { rect(g, 28 + i * 7, 33, 4, 3, col); if (Math.sin(t * 3 + i) > 0.7) px(g, 29 + i * 7, 33, '#ffffff'); });
+      person(g, 78, 56, { skin: '#c8905a', robe: '#3a5a8a', robeD: '#2a4266', hood: '#e8d8b0', beard: '#2a2018' }); },
+    options: (x) => [{ label: 'Trade', disabled: !x.sel, act: () => { const v = x.sel; if (!v || !RN.s.hand.includes(v)) return null; const gem = gemUp(G.UNITS[v.id].rarity); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); RN.s.gems.push(gem); G.Sfx.play('gem');
+      return { head: 'A fair trade?', msg: `Mirza leads your ${nameOf(v)} away and hands you ${an(G.RAR[gem].name)} gemstone. Tap it in your hand to evolve a unit of that rarity.`, gem }; } },
+      { label: 'No deal', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: '"Another time, perhaps!"' }) }],
+    strip: (c, t, x, res) => { if (res) return; G.drawHandStrip(c, t, G.H - 78, { noGems: true, onCard: (cd) => { if (cd.kind === 'spell' || G.UNITS[cd.id].rarity === 'mythic') { G.Sfx.play('deny'); return; } x.sel = x.sel === cd ? null : cd; G.Sfx.play('cardSelect'); }, dim: (cd) => cd.kind === 'spell' || G.UNITS[cd.id].rarity === 'mythic', selected: x.sel });
+    } });
+
+  G.EventsTest = { trickRarity, trickCards, coin: () => (rnd() < 0.5 ? 'heads' : 'tails') };
+
+  G.GoblinCoinScene = goblinScene; G.TricksterScene = trickScene;
+  G.EV = { low, blit, rect, px, ell, line, poly, hash, sky, stars, pines, ground, fire, glow, frame, say, choices, onward, mkScene, relicIcon, unowned, S, AW, AH };
+
+  G.addEvent({ id: 'cache', name: 'Supply Cache', weight: 26, kind: 'good', scene: () => G.EventScene() });
+  G.addEvent({ id: 'goblin', name: "The Old Goblin's Coin", weight: 10, kind: 'risky', ok: () => RN.s.money > 0 || RN.s.relics.length > 0, scene: goblinScene });
+  G.addEvent({ id: 'trickster', name: "The Trickster's Cards", weight: 7, kind: 'risky', scene: trickScene });
+  G.addEvent({ id: 'healer', name: 'The Wandering Healer', weight: 7, kind: 'good', scene: healer });
+  G.addEvent({ id: 'shrine', name: 'The Cursed Shrine', weight: 5, kind: 'risky', ok: () => unowned().length > 0, scene: shrine });
+  G.addEvent({ id: 'deserter', name: 'A Deserter on the Road', weight: 8, kind: 'good', scene: deserter });
+  G.addEvent({ id: 'bridge', name: 'The Rotten Bridge', weight: 6, kind: 'bad', scene: bridge });
+  G.addEvent({ id: 'fountain', name: 'The Blessed Fountain', weight: 6, kind: 'good', scene: fountain });
+  G.addEvent({ id: 'plague', name: 'The Plague Village', weight: 5, kind: 'bad', minStage: 1, scene: plague });
+  G.addEvent({ id: 'dwarf', name: 'The Drunk Dwarf', weight: 7, kind: 'risky', scene: dwarf });
+  G.addEvent({ id: 'trader', name: 'The Gem Trader', weight: 6, kind: 'risky', ok: () => units().some((cd) => G.UNITS[cd.id].rarity !== 'mythic'), scene: trader });
+})();

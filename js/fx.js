@@ -103,6 +103,10 @@ G.FX = function (B, R) {
     },
     dust(x, y, n) { for (let i = 0; i < n; i++) add({ k: 'p', x: x + (R() - 0.5) * 8, y: y + (R() - 0.5) * 3, z: 1, vx: (R() - 0.5) * 40, vy: (R() - 0.5) * 10, vz: 8 + R() * 18, life: 0.6 + R() * 0.5, c: '#b8a080', s: 2, g: 0, fade: 1 }); },
     smoke(x, y) { add({ k: 'p', x, y, z: 2, vx: (R() - 0.5) * 6, vy: 0, vz: 12 + R() * 10, life: 1.6, c: '#3a3434', s: 3, g: 0, fade: 1, grow: 1 }); },
+    clods(x, y, n, col) { // a burst of earth: clods and pebbles thrown up out of a hole (col: the soil's [r,g,b])
+      const cs = col ? [0.75, 0.55, 1, 1.15].map((m) => `rgb(${Math.min(255, col[0] * m) | 0},${Math.min(255, col[1] * m) | 0},${Math.min(255, col[2] * m) | 0})`) : ['#6a4a30', '#4a3220', '#8a6a48', '#7a7a74'];
+      for (let i = 0; i < n; i++) { const a = R() * 6.283, sp = 30 + R() * 90; add({ k: 'gib', x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 3, z: 4 + R() * 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.45, vz: 70 + R() * 120, life: 2.5 + R() * 2, c: i % 9 === 0 ? '#8a8a84' : cs[i % cs.length], w: 1 + (R() * 2 | 0), h: 1 + (R() * 2 | 0), g: 360, bounce: 1, dry: true }); }
+      F.dust(x, y, 18); },
     splinters(x, y) { for (let i = 0; i < 14; i++) add({ k: 'gib', x, y, z: 10 + R() * 14, vx: (R() - 0.5) * 120, vy: (R() - 0.5) * 50, vz: 40 + R() * 90, life: 6, c: R() < 0.5 ? '#6a4628' : '#3a7d32', w: 2, h: 1, g: 340, bounce: 1 }); },
     fireBit(x, y, z, s = 1) { add({ k: 'p', x: x + (R() - 0.5) * 3, y, z: z || 0, vx: (R() - 0.5) * 10, vy: 0, vz: 14 + R() * 20, life: 0.35 + R() * 0.3, c: R() < 0.5 ? '#ff6a1a' : '#ffc040', s, g: 0, fade: 1 }); },
     flame(x, y, z, ang, len) { const sp = 150 + R() * 60; add({ k: 'p', x, y, z, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp * 0.6, vz: -z / (len / sp), life: len / sp, c: '#ffd060', s: 3, g: 0, flame: 1, grow: 1 }); },
@@ -133,7 +137,8 @@ G.FX = function (B, R) {
       for (const p of P) {
         p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= (p.g || 0) * dt;
         if (p.flame) { p.c = p.life > 0.35 ? '#ffd060' : p.life > 0.2 ? '#ff7a1a' : '#a02a10'; if (p.z < 2 && R() < 0.08) T.ignite(p.x, p.y, 4, 0.7); }
-        if (p.grow) p.s = Math.min(6, p.s + dt * 4);
+        if (p.grow) p.s = Math.min(p.max || 6, p.s + dt * (p.grow > 1 ? p.grow : 4));
+        if (p.wind) { const w = T.windAt ? T.windAt(B.time) * p.wind : 0; p.vx += (w - p.vx) * Math.min(1, dt * 1.6); p.vz *= 1 - Math.min(0.6, dt * 0.5); } // steam and smoke roll away downwind
         if (p.g && p.z <= 0) {
           p.z = 0;
           if (p.k === 'b') { if (!p.dry) T.bleed(p.x, p.y, 0.12); p.life = 0; }
@@ -291,6 +296,20 @@ G.wingPhase = (u, time) => (u._wp != null ? u._wp : time * G.WING_RATE + (u._wph
 // flight follows the wings: a surge on the downstroke, an ease on the upstroke (averages to 1)
 G.flapSurge = (u) => (u._wp == null ? 1 : 1 + 0.32 * Math.cos(Math.PI * (u._wp - 1.3)));
 G.BLOCK_T = 0.42; // a block: ~0.07 s raising, shield up, ~0.1 s lowering
+// a force-field bubble: clear in the middle, a faint blue tint thickening toward the rim (like looking through a soap bubble's
+// edge), a bright rim, a glossy highlight and a slow shimmer band sweeping round it
+G.forceField = (c, cx, cy, r, time, seed) => {
+  const ph = time * 1.6 + (seed % 7), pulse = 1 + Math.sin(time * 3 + seed) * 0.025, R = r * pulse;
+  c.save();
+  const g = c.createRadialGradient(cx, cy, R * 0.35, cx, cy, R);
+  g.addColorStop(0, 'rgba(140,200,255,0.03)'); g.addColorStop(0.72, 'rgba(140,200,255,0.09)'); g.addColorStop(0.93, 'rgba(160,215,255,0.26)'); g.addColorStop(1, 'rgba(190,230,255,0.42)');
+  c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill();
+  c.lineWidth = 1; c.strokeStyle = 'rgba(200,235,255,0.55)'; c.beginPath(); c.arc(cx, cy, R - 0.5, 0, 7); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 1.4; c.beginPath(); c.arc(cx, cy, R * 0.78, Math.PI * 1.08, Math.PI * 1.38); c.stroke(); // glossy highlight, top-left
+  c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(Math.round(cx - R * 0.42), Math.round(cy - R * 0.52), 1, 1);
+  c.strokeStyle = 'rgba(170,225,255,0.45)'; c.lineWidth = 1.2; c.beginPath(); c.arc(cx, cy, R - 1.5, ph, ph + 0.7); c.stroke(); // shimmer sweeping round
+  c.restore();
+};
 G.unitFrame = (u, time) => {
   const S = u.spr, fl = u.alt > 6 || u.z > 6, V = u.atkVar;
   if (S.fly && (fl || u.channel)) { const wp = (G.wingPhase(u, time) | 0) % 2;
@@ -394,10 +413,41 @@ G.unitIcons = (u) => {
   if (u.burn > 0) out.push(['flame', 0]); if (st.poison) out.push(['poison', 0]); if (st.frozen > 0) out.push(['ice', 0]); else if (st.frost) out.push(['snow', 0]);
   if (st.shock > 0) out.push(['bolt', 0]); if (st.acid) out.push(['acid', 0]); if (u.stun > 0 && !(st.frozen > 0) && !(st.shock > 0)) out.push(['stun', 0]);
   if (u.charm) out.push(['charm', 0]); if (u.zombie) out.push(['skull', 0]);
+  if ((u.held || u.fall) && !(u.stun > 0)) out.push(['stun', 0]); // grabbed / carried / dropped: helpless
   return out;
 };
+// what an overhead icon means for this unit right now (hover / hold one to read it)
+G.statusInfo = (u, k, pol) => {
+  const pct = (v) => Math.round(Math.abs(v - 1) * 100), st = u.status || {}, bs = u.buffs || [];
+  const prod = (key) => bs.filter((b) => b.k === key).reduce((m, b) => m * b.v, 1), sum = (key) => bs.filter((b) => b.k === key).reduce((m, b) => m + b.v, 0);
+  const secs = (t) => (t > 0 ? ` (${t.toFixed(1)}s left)` : '');
+  const left = (key) => { const ts = bs.filter((b) => b.k === key).map((b) => b.t || 0); return ts.length ? secs(Math.max(...ts)) : ''; };
+  const troll = /troll/.test((u.def && u.def.id) || '');
+  const I = {
+    'sword1': ['Attack up', `Deals ${pct(prod('atk'))}% more damage${left('atk')}.`],
+    'sword-1': ['Attack down', `Deals ${pct(prod('atk'))}% less damage${left('atk')}.`],
+    'shield1': ['Shielded', `+${Math.round(sum('armor'))} armor: a force field soaks up more of every hit${left('armor')}.`],
+    'shield-1': ['Armor broken', `${Math.round(sum('armor'))} armor: every hit lands harder${left('armor')}.`],
+    'fast1': ['Frenzy', `Attacks ${pct(prod('aspd'))}% faster${left('aspd')}.`],
+    'fast-1': ['Sluggish', `Attacks ${pct(prod('aspd'))}% slower${left('aspd')}.`],
+    'boot1': ['Swift', `Moves ${pct(prod('spd'))}% faster${left('spd')}.`],
+    'boot-1': ['Hobbled', `Moves ${pct(prod('spd'))}% slower${left('spd')}.`],
+    'regen1': ['Regenerating', `Heals a little every moment${left('hot')}.`],
+    'fang1': ['Lifesteal', `Heals for part of the damage it deals${left('ls')}.`],
+    'flame0': ['Burning', `On fire: takes fire damage every second${secs(u.burn)}.${troll ? ' A burning troll heals 50% less.' : ''}`],
+    'poison0': ['Poisoned', st.poison ? `Takes ${(st.poison.dps * st.poison.n).toFixed(1)} poison damage a second${st.poison.n > 1 ? ` (${st.poison.n} doses)` : ''}${secs(st.poison.t)}.` : 'Takes poison damage over time.'],
+    'snow0': ['Chilled', `Frost slows it: moves and attacks 40% slower${st.frost ? secs(st.frost.t) : ''}.`],
+    'ice0': ['Frozen', `Frozen solid: can't move or attack, and takes 50% more damage while frail. Fliers drop to the ground${secs(st.frozen)}.`],
+    'bolt0': ['Shocked', 'Jolted by lightning: stunned for a moment.'],
+    'acid0': ['Acid', `Eaten by acid: loses 15 armor and takes acid damage over time${st.acid ? secs(st.acid.t) : ''}.${troll ? ' An acid-burned troll heals 50% less.' : ''}`],
+    'stun0': (u.held || u.fall) && !(u.stun > 0) ? ['Helpless', 'Grabbed or dropped from the sky: can\'t act until it lands.'] : ['Stunned', `Can't move or attack${secs(u.stun)}.`],
+    'charm0': ['Charmed', `Bewitched: fights for the other side${u.charm ? secs(u.charm.t) : ''}.`],
+    'skull0': ['Undead thrall', 'Raised from the dead to fight on: weaker than it was in life.'],
+  }[k + pol] || [k, ''];
+  return { name: I[0], desc: I[1], col: pol > 0 ? '#5aff7a' : pol < 0 ? '#ff6a7a' : '#d090ff', k, pol };
+};
 G.drawBattle = (ctx, B, time, opts = {}) => {
-  const T = B.T;
+  const T = B.T; B.iconHits = []; // where each overhead icon was drawn this frame (world space), for hover / hold
   ctx.save();
   if (B.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * B.shake), Math.round((Math.random() - 0.5) * B.shake));
   T.drawGround(ctx, time);
@@ -413,18 +463,26 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // team rings + flyer shadows
   for (const u of B.units) if (u.alive) {
     if (u.gone === 'burrow') { // moving dirt mound
+      if (u.def.holeFight) { // the wurm's bulge: a heaving hump of earth at the head of its tunnel, clods tumbling off it
+        const col = T.dirtCol ? T.dirtCol() : [110, 80, 55], sh = (m) => `rgb(${Math.min(255, col[0] * m) | 0},${Math.min(255, col[1] * m) | 0},${Math.min(255, col[2] * m) | 0})`, hv = 1 + Math.sin(time * 14 + u.anim) * 0.12;
+        const bump = (cx, cy, rx, ry, c2) => { ctx.fillStyle = c2; for (let dy = -Math.ceil(ry); dy <= Math.ceil(ry); dy++) { const q = 1 - (dy / ry) ** 2; if (q <= 0) continue; const w = rx * Math.sqrt(q); ctx.fillRect(Math.round(cx - w), Math.round(cy + dy), Math.max(1, Math.round(w * 2)), 1); } };
+        bump(u.x, u.y + 1, 10, 4.2 * hv, sh(0.5)); bump(u.x, u.y - 0.5, 8.5, 3.6 * hv, sh(0.85)); bump(u.x - 1, u.y - 2.5 * hv, 5, 1.6, sh(1.15));
+        ctx.fillStyle = sh(0.4); for (let k = 0; k < 4; k++) ctx.fillRect(Math.round(u.x - 6 + k * 4 + Math.sin(time * 9 + k) * 1.5), Math.round(u.y - 1 - (k % 2)), 1, 2); // cracks
+        continue; }
       const r = Math.max(5, u.rad * 0.8); ctx.fillStyle = '#5a4030'; ctx.beginPath(); ctx.ellipse(u.x, u.y, r, r * 0.45, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#7a5a40'; ctx.beginPath(); ctx.ellipse(u.x - 1, u.y - 2, r * 0.7, r * 0.3, 0, 0, 7); ctx.fill(); continue;
     }
     if (u.gone) continue;
+    if (u.def.holeFight && G.WurmFx) { G.WurmFx.hole(ctx, u.x, u.y, 'back', T.dirtCol ? T.dirtCol() : [110, 80, 55]); } // its burrow (the near lip is drawn over it, below)
     const fly = u.alt + u.z;
-    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(u.x, u.y, u.rad * (fly > 4 ? 0.8 : 1), u.rad * 0.4, 0, 0, 7); ctx.fill();
+    if (!u.def.holeFight) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(u.x, u.y, u.rad * (fly > 4 ? 0.8 : 1), u.rad * 0.4, 0, 0, 7); ctx.fill(); } // (a burrow is its own shadow)
     if (u.invis > 0 && u.team === 1) continue;
     ctx.strokeStyle = u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(u.x, u.y, u.rad + 1.5, u.rad * 0.45 + 1, 0, 0, 7); ctx.stroke();
   }
   // y-sorted world
   const list = T.drawables(time);
   for (const u of B.units) if (u.alive && !u.gone) list.push({ y: u.y + (u.alt > 6 ? 60 : 0), draw: (c) => drawUnit(c, u, time) });
+  for (const u of B.units) if (u.alive && !u.gone && u.def.holeFight && G.WurmFx) list.push({ y: u.y + 0.5, draw: (c) => G.WurmFx.hole(c, u.x, u.y, 'front', T.dirtCol ? T.dirtCol() : [110, 80, 55]) }); // the burrow's near lip, over the wurm's base
   if (B.dying) for (const d of B.dying) list.push({ y: d.y - 0.5 + (d.alt > 6 ? 60 : 0), draw: (c) => drawDying(c, d) });
   list.sort((a, b) => a.y - b.y).forEach((o) => o.draw(ctx));
   if (B.airFx && B.airFx.length) B.airFx = B.airFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell light: pillars, beams, storms over the field
@@ -491,7 +549,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     // status and buff icons in rows of up to six above the bar, then the boss crown above them
     for (let r = 0; r < rows; r++) {
       const row = icons.slice(r * per, r * per + per), sx = Math.round(u.x - (row.length * 10 - 1) / 2), iy = top - 11 - r * 10;
-      row.forEach(([k, pol], i) => ctx.drawImage(G.statusIcon(k, pol), sx + i * 10, iy));
+      row.forEach(([k, pol], i) => { ctx.drawImage(G.statusIcon(k, pol), sx + i * 10, iy); B.iconHits.push({ x: sx + i * 10, y: iy, k, pol, u }); });
     }
     if (boss) ctx.drawImage(G.icons.crown, (u.x - 5) | 0, top - 12 - rows * 10, 10, 10);
   }
@@ -574,13 +632,20 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
     const vf = G.Motion ? G.Motion.faceOf(u) : u.face, spinA = G.Motion ? G.Motion.spinOf(u) : null; // the facing as drawn (eases through turns), spin angle
+    if (f.stacks && u.alive && B.time >= (u._smT || 0)) { // steam-walker smokestacks: puffs that rise, swell and roll with the wind, like the leaves
+      u._smT = B.time + (u.moving ? 0.12 : 0.2); const sc = Math.max(1, f.c.width / 60);
+      for (const [sx, sy] of f.stacks) { const [hx, hy] = M ? G.Motion.xf(u, sx, sy, time, B) : [sx, sy]; if (B.parts.length > 1300) break;
+        B.parts.push({ k: 'p', x: x + vf * hx + (Math.random() - 0.5), y: u.y, z: u.y - (y + hy), vx: 0, vy: 0, vz: 11 + Math.random() * 6, life: 1.4 + Math.random() * 0.5, c: Math.random() < 0.5 ? '#9a9aa2' : '#b4b4bc', s: 1.6 * sc, g: 0, fade: 1, grow: 3.2, max: 5.5 * sc, wind: 16 }); } }
     const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || !!a.s.back !== back) continue;
       const [hx, hy] = M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
       G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35)); } };
     if (RL) rope(true);
     if (B.ropes.length) for (const fr of B.ropes) if (fr.u === u && fr.s.back) G.drawRope(c, fr.r, 0, -(fr.z || 0), (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * ra); // ability ropes held in the far hand
     if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, false); // the far half of the sweep and the swirl, behind the body
-    c.save(); c.translate(x, y); if (vf < 0) c.scale(-1, 1);
+    // a burrower bursting up out of its hole: it rises from below the ground line (clipped there) over the first moments
+    const rise = u.riseT > 0 ? 1 - Math.pow(1 - Math.min(1, 1 - u.riseT / 0.34), 3) : 1, sinkPx = rise < 1 ? Math.round((1 - rise) * f.ay) : 0;
+    if (sinkPx) { c.save(); c.beginPath(); c.rect(x - 400, y - 600, 800, 600); c.clip(); }
+    c.save(); c.translate(x, y + sinkPx); if (vf < 0) c.scale(-1, 1);
     if (M) { if (M.dx || M.dy) c.translate(M.dx, M.dy); if (M.rot) c.rotate(M.rot); if (M.sx !== 1 || M.sy !== 1) c.scale(M.sx, M.sy); }
     if (lvl >= 2 && walkV && grounded && !u.big) c.rotate(lvl >= 3 ? 0.07 : 0.04); // hunched forward when badly hurt
     if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); c.scale(1 - 0.05 * k, 1 + 0.04 * k); }
@@ -593,6 +658,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const h = f.ay;
     const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; c.drawImage(G.tintOf(f.c, col), -Math.round(f.ax), -Math.round(f.ay)); c.globalAlpha = 1; };
     if (u.zombie) tint('#5a8a2a', 0.45);
+    if (u.soulT > B.time) tint('#eef8ff', 0.32 * Math.min(1, (u.soulT - B.time) / 0.18)); // its soul being torn out (wraith / spectre): it blanches
     if (st.frozen > 0) tint('#9ae4ff', 0.6); else if (st.frost) tint('#bfefff', 0.25);
     if (st.poison) tint('#6aff4a', 0.2 + 0.05 * st.poison.n);
     if (st.acid) tint('#d8ff3a', 0.25);
@@ -600,9 +666,10 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.charm) tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1);
     if (u.flash > 0) { c.globalAlpha = Math.min(1, u.flash * 8); c.drawImage(G.whiteOf(f.c), -Math.round(f.ax), -Math.round(f.ay)); }
     c.restore();
+    if (sinkPx) c.restore();
     if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, true); // the near half of the sweep, in front of the body
     if (RL) rope(false);
     if (u.burn > 0) for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#ff6a1a' : '#ffd040'; c.fillRect(x - u.rad + ((k * 7 + time * 50) % (u.rad * 2)), y - h * 0.4 - ((time * 30 + k * 5) % (h * 0.6)), 2, 3); }
-    const bf = u.buffs.find((b) => b.k === 'armor'); if (bf) { c.strokeStyle = 'rgba(120,180,255,0.6)'; c.beginPath(); c.ellipse(x, y - h / 2, u.rad + 3, h / 2 + 2, 0, 0, 7); c.stroke(); }
+    const bf = u.buffs.find((b) => b.k === 'armor'); if (bf) G.forceField(c, x, y - h / 2, Math.max(u.rad + 5, h * 0.54), time, u.id || 0); // shielded: a see-through blue bubble
   }
 };

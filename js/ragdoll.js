@@ -46,9 +46,11 @@ G.Ragdoll = (() => {
           if (above >= w * 1.2 && above >= 3 && w < nw) { nw = w; ny = y; } }
         if (ny > 0 && nw <= sw * 0.85 && zOf(ny) > zOf(hipY) + tall * 0.18 && zTop - zOf(ny) >= Math.max(3, tall * 0.12)) neckY = ny; }
       const midOf = (y) => { const r = runRow(y, ax); return r ? (r[0] + r[1]) / 2 - ax : 0; };
-      const zs = small ? [z0, zOf(hipY), zOf(neckY), zTop] : [z0, (z0 + zOf(hipY)) / 2, zOf(hipY), zOf(neckY), zTop];
+      // three parts: legs | torso | head. (A knee cut sliced every cape, tunic, robe and low-held weapon in two as the
+      // shins folded, so the legs stay one piece; the body folds at the hips and the head lolls.)
+      const zs = [z0, zOf(hipY), zOf(neckY), zTop];
       for (let i = 0; i < zs.length; i++) { const y = rowOf(zs[i]); pts.push({ x: i === 0 ? midOf(Math.min(bb.y1, y)) * 0.5 : i === zs.length - 1 ? midOf(neckY) : midOf(y), z: zs[i] }); }
-      const lim = small ? [[-1.2, 0.35], [-1.0, 1.0]] : tall > 45 ? [[-0.1, 1.4], [-1.2, 0.3], [-0.9, 0.9]] : [[-0.15, 1.9], [-1.5, 0.3], [-1.0, 1.0]]; // bulky bodies bend less
+      const lim = small ? [[-1.1, 0.3], [-0.8, 0.8]] : tall > 45 ? [[-0.8, 0.22], [-0.55, 0.55]] : [[-1.0, 0.28], [-0.7, 0.7]]; // bulky bodies bend less
       for (let k = 0; k < zs.length - 1; k++) {
         const yTop = k === zs.length - 2 ? bb.y0 : rowOf(zs[k + 1]) + 1, yBot = k === 0 ? bb.y1 : rowOf(zs[k]); // bands split the rows exactly: every pixel has one owner
         const pa = pts[k], pb = pts[k + 1];
@@ -57,7 +59,7 @@ G.Ragdoll = (() => {
         for (let y = yTop; y <= yBot; y++) { const t = clamp((zOf(y) - pa.z) / Math.max(1, pb.z - pa.z), 0, 1), axl = ax + pa.x + (pb.x - pa.x) * t, rr = runRow(y, axl); if (rr) { sb += Math.max(0, axl - rr[0]); sf += Math.max(0, rr[1] - axl); n++; } }
         const cap = Math.max(1.5, tall * 0.22);
         segs.push({ a: k, b: k + 1, r0: yTop, r1: yBot, sx: bb.x0, sy: yTop, sw: bb.w, sh: yBot - yTop + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: Math.min(cap, n ? sb / n : 1), eN: Math.min(cap, n ? sf / n : 1) });
-        if (k > 0) joints.push({ p: k, i: k - 1, j: k, lo: lim[k - 1][0], hi: lim[k - 1][1] });
+        if (k > 0) { const rest = segs[k].th0 - segs[k - 1].th0; joints.push({ p: k, i: k - 1, j: k, lo: rest + lim[k - 1][0], hi: rest + lim[k - 1][1] }); } // limits around its own standing pose (a hunched brute's neck already leans)
       }
       size = tall;
     } else {
@@ -89,9 +91,12 @@ G.Ragdoll = (() => {
         const pa = pts[k], pb = pts[k + 1];
         let su = 0, sd = 0, n = 0;
         for (let x = x0; x <= x1; x++) { const t = clamp((x - ax - pa.x) / Math.max(1, pb.x - pa.x), 0, 1), axr = ay - (pa.z + (pb.z - pa.z) * t), rc = runCol(x, axr, yB); if (rc) { su += Math.max(0, axr - rc[0]); sd += Math.max(0, rc[1] - axr); n++; } }
-        segs.push({ a: k, b: k + 1, c0: x0, c1: x1, sx: x0, sy: bb.y0, sw: x1 - x0 + 1, sh: bb.y1 - bb.y0 + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: n ? su / n : 1, eN: Math.max(1, n ? sd / n : 1) });
+        segs.push({ a: k, b: k + 1, c0: x0, c1: x1, sx: x0, sy: bb.y0, sw: x1 - x0 + 1, sh: bb.y1 - bb.y0 + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: n ? su / n : 1, eN: Math.max(1, n ? sd / n : 1), thick: n ? (su + sd) / n : 0 });
         if (k > 0 && !broken) { const L = lim || QL[Math.min(QL.length - 1, k - 1)]; joints.push({ p: k, i: k - 1, j: k, lo: L[0], hi: L[1] }); }
       }
+      // a bear, boar or owlbear has no real tail: its rear section is the rump, as deep as the trunk. Bent like a tail it
+      // would fold the haunches up over the back, so that joint stays almost stiff
+      if (body === 'quad' && !broken && joints[0] && segs[1] && segs[0].thick >= segs[1].thick * 0.55) { const j0 = joints[0], rest = segs[1].th0 - segs[0].th0; j0.lo = rest - 0.12; j0.hi = rest + 0.12; }
       if (hasLegs) { // hind and front legs, each a limb hanging from the belly
         const mid = bb.x0 + bb.w / 2, grp = [[1e9, -1], [1e9, -1]];
         for (let x = Math.ceil(bb.x0 + bb.w * 0.12); x <= bb.x1 - bb.w * 0.12; x++) { let any = false; for (let y = yb + 1; y <= bb.y1 && !any; y++) any = A(x, y); if (any) { const g = x < mid ? grp[0] : grp[1]; g[0] = Math.min(g[0], x); g[1] = Math.max(g[1], x); } }
@@ -109,6 +114,25 @@ G.Ragdoll = (() => {
       if (!horiz) { for (let k = 0; k < S; k++) if (y >= segs[k].r0 && y <= segs[k].r1) { id = k; break; } }
       else { for (let i = 0; i < legs.length; i++) { const l = legs[i]; if (y > l.yb && x >= l.ca && x <= l.cb) { id = S + i; break; } } if (id < 0) for (let k = 0; k < S; k++) if (x >= segs[k].c0 && x <= segs[k].c1) { id = k; break; } }
       own[y * W + x] = id;
+    }
+    // things carried at the side cross the cut lines: an axe head or a hand hanging past the hips, a banner or a raised
+    // hammer above the shoulders. Off to the side of the legs (outside the span of the feet) or of the head (outside
+    // its own solid run), anything that reaches the torso's rows without passing through the legs or head goes with
+    // the torso, so a bend at the hip or neck never slices it
+    if (!horiz && !broken && S === 3) {
+      const out = new Uint8Array(W * H2), lg = segs[0], hd = segs[2];
+      let wx0 = 1e9, wx1 = -1; const fr = lg.r1 - Math.max(1, Math.round((lg.r1 - lg.r0 + 1) * 0.3));
+      for (let y = fr; y <= lg.r1; y++) for (let x = bb.x0; x <= bb.x1; x++) if (own[y * W + x] === 0) { if (x < wx0) wx0 = x; if (x > wx1) wx1 = x; }
+      for (let y = lg.r0; y <= lg.r1; y++) for (let x = bb.x0; x <= bb.x1; x++) if (own[y * W + x] === 0 && (x < wx0 - 1 || x > wx1 + 1)) out[y * W + x] = 1;
+      const pa = pts[hd.a], pb = pts[hd.b];
+      for (let y = hd.r0; y <= hd.r1; y++) { const t = clamp((ay - y - pa.z) / ((pb.z - pa.z) || 1), 0, 1), rr = runRow(y, ax + pa.x + (pb.x - pa.x) * t);
+        for (let x = bb.x0; x <= bb.x1; x++) if (own[y * W + x] === 2 && !(rr && x >= rr[0] && x <= rr[1])) out[y * W + x] = 1; }
+      const seen = new Uint8Array(W * H2);
+      for (let i0 = 0; i0 < out.length; i0++) { if (!out[i0] || seen[i0]) continue; const px = [i0]; seen[i0] = 1; let toT = false;
+        for (let q = 0; q < px.length; q++) { const qi = px[q], qx = qi % W, qy = (qi / W) | 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = qx + dx, yy = qy + dy; if (xx < bb.x0 || xx > bb.x1 || yy < bb.y0 || yy > bb.y1) continue; const k = yy * W + xx;
+            if (own[k] === 1) toT = true; else if (out[k] && !seen[k] && own[k] === own[i0]) { seen[k] = 1; px.push(k); } } }
+        if (toT) for (const qi of px) own[qi] = 1; }
     }
     // a piece that only touches its own part through a NEIGHBOUR's pixels (a wing tip, a hand, a banner or a shield that
     // hangs down past the hip line) belongs with that neighbour: otherwise it would stay with its rows and come away
@@ -162,6 +186,9 @@ G.Ragdoll = (() => {
       if (any) caps.push({ p: jn.p, j: ji, eP: eP + 0.5, eN: eN + 0.5 });
     });
     const rects = tightRects(own, W, bb, S + legs.length);
+    // each leg also carries a few rows of the belly above its cut, drawn behind the body: when the leg swings, that overlap
+    // turns inside the body instead of a seam opening where the leg meets the belly
+    legs.forEach((l, i) => { const r = rects[S + i]; if (!r || r.sw <= 0 || broken) return; const e = Math.max(0, Math.min(6, Math.round((r.sw + 2) / 2), r.sy - bb.y0)); r.ext = e; r.sy -= e; r.sh += e; });
     segs.forEach((sg, k) => Object.assign(sg, rects[k])); legs.forEach((l, i) => Object.assign(l, rects[S + i]));
     return (e[key] = { pts, segs, joints, legs, caps, broken, horiz, size, ax, ay, bb, own, rects, W });
   }
@@ -209,7 +236,8 @@ G.Ragdoll = (() => {
     const W = img.width, Hh = img.height, ok = W === P.W, sd = img.getContext('2d').getImageData(0, 0, W, Hh).data;
     arr = P.rects.map((rc, id) => {
       if (rc.sw <= 0) return null; const [cv, g] = G.Art.canvas(rc.sw, rc.sh), im = g.createImageData(rc.sw, rc.sh), d = im.data;
-      for (let y = 0; y < rc.sh; y++) for (let x = 0; x < rc.sw; x++) { const X0 = rc.sx + x, Y0 = rc.sy + y; if (!ok || P.own[Y0 * W + X0] !== id) continue; const i = (Y0 * W + X0) * 4, j = (y * rc.sw + x) * 4; d[j] = sd[i]; d[j + 1] = sd[i + 1]; d[j + 2] = sd[i + 2]; d[j + 3] = sd[i + 3]; }
+      for (let y = 0; y < rc.sh; y++) for (let x = 0; x < rc.sw; x++) { const X0 = rc.sx + x, Y0 = rc.sy + y; if (!ok) continue; const o = P.own[Y0 * W + X0];
+        if (o !== id && !(rc.ext && y < rc.ext && o >= 0 && o < P.segs.length)) continue; /* a leg's overlap rows come from the body above it */ const i = (Y0 * W + X0) * 4, j = (y * rc.sw + x) * 4; d[j] = sd[i]; d[j + 1] = sd[i + 1]; d[j + 2] = sd[i + 2]; d[j + 3] = sd[i + 3]; }
       g.putImageData(im, 0, 0); return cv;
     });
     m.set(P, arr); return arr;

@@ -74,8 +74,11 @@ G.initInput = (cv) => {
       if (I.drag && I.drag.cancel) I.drag.cancel(); I.drag = null; I.pressHit = null; I.down = false; I.pinch = pinchState(); return;
     }
     if (ptrs.size > 2) return;
+    // a right click on something that offers one (e.g. removing a sandbox unit): that alone, no press, drag or tap
+    if (e.button === 2 && (e.pointerType || 'mouse') === 'mouse' && !G.overlay) { pos(e); const h = find(); if (h && h.rclick) { I.down = true; I.consumed = true; I.pressHit = null; h.rclick(I.x, I.y); return; } }
     // a pinned (press-and-hold) detail card closes on the next tap, and that tap does nothing else
-    if (G.tip && G.tip.sticky) { G.tip.sticky = null; G.tip.info = null; pos(e); I.down = true; I.consumed = true; I.pressHit = null; return; }
+    if (G.tip && G.tip.sticky) { pos(e); const chipHit = (G.tip.lastHits || []).find((r) => r.info && r.info.trait && I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h);
+      G.tip.sticky = null; G.tip.info = null; I.down = true; I.consumed = true; I.pressHit = null; if (chipHit && G.traitPopup) G.traitPopup(chipHit.info.trait); return; } // a pinned tip closes on a tap, unless the tap is on a trait chip: that opens the trait's bonuses
     pos(e); I.down = true; I.sx = I.x; I.sy = I.y; I.moved = false; I.ptype = e.pointerType || 'mouse'; I.downAt = performance.now(); I.holdShown = false;
     const h = find(); I.pressHit = h; if (h && h.down) h.down(I.x, I.y);
   });
@@ -154,7 +157,7 @@ G.ease = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 // ---------- icons ----------
 G.makeIcons = () => {
   G.icons = {};
-  for (const k of ['coin', 'scroll', 'chest', 'clover', 'banner', 'stone', 'belt', 'skull', 'pack', 'sword', 'shield', 'heart', 'flame', 'bolt', 'drum', 'meteor', 'map', 'tent', 'castle', 'paw', 'question', 'crown', 'shop']) G.icons[k] = G.Art.icon(k);
+  for (const k of ['coin', 'scroll', 'chest', 'clover', 'banner', 'stone', 'belt', 'skull', 'pack', 'sword', 'shield', 'heart', 'flame', 'bolt', 'drum', 'meteor', 'map', 'tent', 'castle', 'paw', 'question', 'crown', 'shop', 'club']) G.icons[k] = G.Art.icon(k);
   for (const r of Object.values(G.RELICS)) if (!G.icons[r.icon]) G.icons[r.icon] = G.Art.icon(r.icon); // relic icons, incl. new ones
   G.gemIcon = {}; for (const r of G.RARITIES) G.gemIcon[r.id] = G.Art.icon('gem', r.color);
 };

@@ -1,7 +1,7 @@
 {
   "name": "Warcamp",
   "short_name": "Warcamp",
-  "description": "Pixel-art roguelike card auto-battler prototype.",
+  "description": "Pixel-art roguelike card auto-battler.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
