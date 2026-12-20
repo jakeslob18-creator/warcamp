@@ -414,7 +414,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   ctx.restore();
 
   function drawDying(c, d) {
-    if (d.rag) { const a = d.age || 0; G.Ragdoll.draw(c, d.rag, { darken: Math.min(0.36, a * 0.45), white: a < 0.08 ? 0.8 : 0 }); return; }
+    if (d.rag) { const a = d.age || 0; G.Ragdoll.draw(c, d.rag, { white: a < 0.08 ? 0.8 : 0 }); return; }
     const p = Math.min(1, d.t / d.T), f = d.ff || d.f, ea = (q) => q * q;
     if (d.alt > 0) { c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(d.x, d.y, d.rad * 0.7, d.rad * 0.3, 0, 0, 7); c.fill(); }
     c.save(); c.translate(Math.round(d.x), Math.round(d.y - d.alt)); if (d.face < 0) c.scale(-1, 1);

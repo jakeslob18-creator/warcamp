@@ -13,6 +13,9 @@
     ink: '#140c10', white: '#fffaf0', fire: '#ffb040', fireL: '#fff2a0', smoke: '#8a8a8e',
   };
   const tones = (c) => ({ dd: shade(c, -0.52), d: shade(c, -0.28), b: c, l: shade(c, 0.2), h: shade(c, 0.42) });
+  // goblin-kin and orc eyes: a pixel pair facing forward — the yellow "white" behind, the black pupil in front
+  const EYE_Y = '#ffe24a';
+  const eye2 = (P, x, y, k = 1, kh = k) => { const X = Math.round(x), Y = Math.round(y); P.r(X, Y, k, kh, EYE_Y); P.r(X + k, Y, k, kh, C.ink); };
 
   // Snap every opaque pixel to the nearest colour actually drawn: crisp pixel-art edges, no blurry blends.
   function crisp(c, used) {
@@ -190,12 +193,11 @@
     P.p([[hx + hr * 0.5, hy - hr * 0.28], [hx + hr * 1.6, hy + hr * 0.32], [hx + hr * 1.0, hy + hr * 0.52], [hx + hr * 0.6, hy + hr * 0.25]], sk.l);
     P.px(hx + hr * 1.15, hy + hr * 0.4, sk.d);
     const ex = hx + hr * 0.3, ey = hy - hr * 0.2;
-    P.r(ex - 0.5, ey - 0.6, Math.max(2, hr * 0.55), Math.max(2, hr * 0.42), o.eye || '#ffe24a');
-    P.px(ex + Math.max(1, hr * 0.32), ey, C.ink);
-    P.l(ex - hr * 0.4, ey - hr * 0.5, ex + hr * 0.55, ey - hr * 0.22, 1.1, sk.dd);
+    P.l(ex - hr * 0.4, ey - hr * 0.5 - 0.6, ex + hr * 0.55, ey - hr * 0.22 - 0.6, 1.1, sk.dd);
     if (atk) { P.p([[hx + hr * 0.05, hy + hr * 0.48], [hx + hr * 1.05, hy + hr * 0.42], [hx + hr * 0.75, hy + hr * 1.0], [hx + hr * 0.15, hy + hr * 0.9]], '#5a1018'); P.px(hx + hr * 0.3, hy + hr * 0.52, C.white); P.px(hx + hr * 0.8, hy + hr * 0.48, C.white); }
     else { P.l(hx + hr * 0.02, hy + hr * 0.62, hx + hr * 0.98, hy + hr * 0.55, 1.1, sk.dd); P.px(hx + hr * 0.55, hy + hr * 0.7, C.white); }
     if (o.scar) P.l(hx + hr * 0.1, hy - hr * 0.6, hx + hr * 0.5, hy + hr * 0.1, 1.1, sk.dd);
+    G.eye = [ex, ey - 0.3, hr >= 6 ? 2 : 1]; eye2(P, ...G.eye);
   }
   function headOrc(G, o = {}) {
     const { P, hx, hy, hr, atk, sk } = G;
@@ -203,7 +205,6 @@
     P.se(hx, hy - hr * 0.1, hr, hr * 0.92, sk.b);
     P.se(hx + hr * 0.3, hy + hr * 0.52, hr * 0.98, hr * 0.62, sk.b, 0.8);
     P.r(hx - hr * 0.15, hy - hr * 0.5, hr * 1.25, Math.max(1.5, hr * 0.34), sk.d); // brow ridge
-    P.r(hx + hr * 0.4, hy - hr * 0.16, Math.max(2, hr * 0.42), Math.max(1, hr * 0.26), o.eye || '#ff3a24');
     P.e(hx + hr * 1.02, hy + hr * 0.06, hr * 0.3, hr * 0.3, sk.l);
     if (atk) P.p([[hx + hr * 0.1, hy + hr * 0.55], [hx + hr * 1.22, hy + hr * 0.5], [hx + hr * 1.0, hy + hr * 1.05], [hx + hr * 0.2, hy + hr * 0.98]], '#4a0e14');
     else P.l(hx + hr * 0.1, hy + hr * 0.6, hx + hr * 1.18, hy + hr * 0.58, 1.1, sk.dd);
@@ -211,6 +212,7 @@
     for (const tx of [hx + hr * 0.5, hx + hr * 1.05]) P.p([[tx - hr * 0.14, hy + hr * 0.7], [tx + hr * 0.02, hy + hr * (0.7 - tl)], [tx + hr * 0.16, hy + hr * 0.7]], C.bone);
     if (o.scar) { P.l(hx + hr * 0.6, hy - hr * 0.8, hx + hr * 0.75, hy + hr * 0.2, 1.1, shade(sk.b, 0.25)); }
     if (o.paint) { P.r(hx + hr * 0.25, hy - hr * 0.05, hr * 0.9, Math.max(1, hr * 0.22), o.paint); }
+    G.eye = [hx + hr * 0.4, hy - hr * 0.16, hr >= 6 ? 2 : 1]; eye2(P, ...G.eye);
   }
   function headHob(G, o = {}) {
     const { P, hx, hy, hr, atk, sk } = G;
@@ -219,9 +221,8 @@
     P.se(hx, hy, hr, hr * 0.95, sk.b);
     P.se(hx + hr * 0.35, hy + hr * 0.45, hr * 0.85, hr * 0.52, sk.b, 0.8);
     P.e(hx + hr * 1.0, hy + hr * 0.1, hr * 0.36, hr * 0.34, '#6a7aa8'); // blue-tinged hobgoblin nose
-    P.r(hx + hr * 0.3, hy - hr * 0.2, Math.max(2, hr * 0.45), Math.max(1, hr * 0.3), '#ffd84a');
-    P.px(hx + hr * 0.62, hy - hr * 0.12, C.ink);
     P.l(hx + hr * 0.05, hy - hr * 0.5, hx + hr * 0.8, hy - hr * 0.32, 1.1, sk.dd);
+    G.eye = [hx + hr * 0.3, hy - hr * 0.2, hr >= 6 ? 2 : 1]; eye2(P, ...G.eye);
     if (atk) { P.p([[hx + hr * 0.15, hy + hr * 0.55], [hx + hr * 1.1, hy + hr * 0.5], [hx + hr * 0.9, hy + hr * 0.95]], '#4a0e14'); P.px(hx + hr * 0.4, hy + hr * 0.58, C.white); P.px(hx + hr * 0.8, hy + hr * 0.55, C.white); }
     else { P.l(hx + hr * 0.15, hy + hr * 0.62, hx + hr * 1.05, hy + hr * 0.6, 1.1, sk.dd); P.px(hx + hr * 0.5, hy + hr * 0.68, C.white); P.px(hx + hr * 0.85, hy + hr * 0.66, C.white); }
   }
@@ -349,7 +350,7 @@
     if (sp.torso) sp.torso(Gx);
     // head
     (sp.species === 'orc' ? headOrc : sp.species === 'hob' ? headHob : headGob)(Gx, sp.face ? sp.face(T) : {});
-    if (sp.headGear) sp.headGear(Gx);
+    if (sp.headGear) { sp.headGear(Gx); if (Gx.eye && !(sp.masked && sp.masked(T))) eye2(P, ...Gx.eye); } // helms and caps: the eye still shows (masks keep their own)
     if (sp.front) sp.front(Gx);
     // front arm + weapon
     const fc = armCol('front');
@@ -670,6 +671,7 @@
     headGob(G2, { eye: '#ffe24a', droop: 0.35 });
     if (T === 2) helm.pot(G2);
     if (T >= 3) helm.horned(G2);
+    if (T >= 2 && G2.eye) eye2(P, ...G2.eye); // the eye shows under the helm
     const wa = atk === 1 ? -0.9 : atk === 2 ? -0.05 : -0.35;
     const shx = sx + 1.6 * s + lean * 0.8, shy = torsoTop + 1.4 * s, hx = shx + Math.cos(wa + 1.0) * 4.2 * s, hy = shy + Math.sin(wa + 1.0) * 4.2 * s;
     P.limb(shx, shy, hx, hy, 1.8 * s, T >= 3 ? C.steelD : sk.b);
@@ -691,6 +693,7 @@
     const G2 = { P, hx: x + 0.8 * s, hy: y - 1.8 * s, hr: 3 * s, atk, sk, u: s };
     headGob(G2, { eye: '#ffe24a' });
     if (T >= 3) helm.pot(G2);
+    if (T >= 3 && G2.eye) eye2(P, ...G2.eye); // the eye shows under the helm
     P.r(G2.hx - G2.hr * 0.9, G2.hy - G2.hr * 0.2 - 0.3 * s, G2.hr * 2, Math.max(1, 0.6 * s), C.leatherD);
     P.se(G2.hx + G2.hr * 0.35, G2.hy - G2.hr * 0.2, 1.4 * s, 1.4 * s, '#8a6a3a'); P.e(G2.hx + G2.hr * 0.35, G2.hy - G2.hr * 0.2, 0.9 * s, 0.9 * s, '#8ad0ff');
     P.l(x + 2 * s, y + 2 * s, x + 4.4 * s, y + 3.4 * s + sw * 0.6 * s, 1.4 * s, sk.b);
@@ -870,7 +873,7 @@
     P.se(hx, hy, hr * 1.02, hr * 0.94, sk.b);
     for (let k = 0; k < 3; k++) P.l(hx - 2 * s, hy - (3 - k * 0.8) * s, hx + 1.8 * s, hy - (3.2 - k * 0.8) * s, 1, sk.d); // forehead wrinkles
     P.l(hx + 0.6 * s, hy - 1.1 * s, hx + 4.8 * s, hy - 1.4 * s, 1.6 * s, sk.dd); P.l(hx + 0.8 * s, hy - 1.9 * s, hx + 4.4 * s, hy - 2.1 * s, 1, sk.l); // heavy brow
-    for (const ex of [1.7, 4]) { P.r(hx + ex * s - 1, hy - 0.4 * s, 2, 2, C.ink); P.px(hx + ex * s, hy - 0.4 * s, T >= 3 ? '#ffd040' : '#ffe9a0'); } // beady eyes
+    for (const ex of [1.7, 4]) eye2(P, hx + ex * s - 1, hy - 0.4 * s, 1, 2); // beady eyes: yellow behind, black pupil in front
     P.se(hx + 5.2 * s, hy + 0.9 * s, 1.7 * s, 1.5 * s, sk.b); P.px(hx + 5.8 * s, hy + 1.7 * s, sk.dd); // bulbous nose
     const mouth = [[hx - 0.8 * s, hy + 2.3 * s], [hx + 6 * s, hy + 1.8 * s], [hx + 5.2 * s, hy + 3.4 * s], [hx + 0.6 * s, hy + 3.8 * s]];
     P.p(mouth, MOUTH);
@@ -942,7 +945,7 @@
 
   // ---------- one more spec: the GOBLIN SHAMAN (uses the same rig) ----------
   // rag robe + bone mask + skull stick → hooded rune robe, feather totem → dark robe with glowing runes, antler headdress, wisps
-  SPECS.goblin_shaman = { H: 18, headK: 1.36, legK: 0.8, build: 0.86, species: 'gob', skin: '#66a03a', lean: 0.4, seed: 191,
+  SPECS.goblin_shaman = { masked: () => true, H: 18, headK: 1.36, legK: 0.8, build: 0.86, species: 'gob', skin: '#66a03a', lean: 0.4, seed: 191,
     face: (T) => ({ eye: T >= 2 ? '#9dff7a' : '#ffe24a', droop: 0.4 }),
     torsoCol: (T) => (T >= 3 ? '#2a2236' : T >= 2 ? '#4a3a5a' : '#6a5a3a'), sleeve: (T, side) => (T >= 3 ? '#221c2c' : T >= 2 ? (side === 'back' ? '#3a2e48' : '#4a3a5a') : null),
     legCol: (T) => (T >= 2 ? '#2a2232' : null),
@@ -996,7 +999,7 @@
       P.r(f1x - 1.7 * u, f1y + 1.6 * u, 3.4 * u, 0.8 * u, C.gold); P.px(f1x - 1.2 * u, f1y + 1.7 * u, C.goldL); }
     else { const [cx2, cy2] = at(3.5); P.l(cx2, cy2, cx2 - 1.4 * u, cy2 + 3 * u, 1.1, C.rope); P.e(cx2 - 1.4 * u, cy2 + 3.4 * u, 0.8 * u, 0.7 * u, C.bone); }
   };
-  SPECS.orc_shaman = { H: 23, headK: 1.02, build: 1.1, species: 'orc', skin: '#5a8a3a', lean: 0.15, seed: 211, grow: 0.03,
+  SPECS.orc_shaman = { masked: (T) => T >= 3, H: 23, headK: 1.02, build: 1.1, species: 'orc', skin: '#5a8a3a', lean: 0.15, seed: 211, grow: 0.03,
     face: (T) => ({ eye: T >= 2 ? '#ffb030' : '#ff4a2a', paint: T >= 2 ? '#ece6d8' : null, scar: T >= 2 }),
     legCol: (T) => (T >= 3 ? '#2e3a3c' : T >= 2 ? '#4a3424' : null), boot: (T) => (T >= 2 ? C.furD : null),
     sleeve: (T, side) => (T >= 3 ? (side === 'back' ? '#24303a' : '#2e3e48') : null),

@@ -535,7 +535,8 @@
     const chestY = -62 + bob, cx = lean;
     const shN = [cx + 15 * b, chestY - 9], shF = [cx - 19 * b, chestY - 8];
     let uaN, faN, uaF;
-    if (pose.atk === 1) { uaN = -1.45; faN = -2.35; uaF = 0.6; } else if (pose.atk === 2) { uaN = 1.35; faN = 1.55; uaF = -0.5; } // haymaker: pull the fist back, then swing it through else { uaN = -sw * 0.28 + 0.15; faN = uaN + 0.15; uaF = sw * 0.28 - 0.1; }
+    // haymaker: pull the fist back, then swing it through; walking, the arms hang and swing against the legs
+    if (pose.atk === 1) { uaN = -1.45; faN = -2.35; uaF = 0.6; } else if (pose.atk === 2) { uaN = 1.35; faN = 1.55; uaF = -0.5; } else { uaN = 0.24 - sw * 0.2; faN = uaN + 0.12; uaF = -0.2 + sw * 0.16; } // swing against the legs, but never so far that an arm vanishes into the torso
     const elN = J(shN[0], shN[1], 19, uaN), hdN = J(elN[0], elN[1], 17, faN), elF = J(shF[0], shF[1], 19, uaF), hdF = J(elF[0], elF[1], 17, uaF + 0.12);
     const footN = [9 * b + sw * 9, 0], footF = [-9 * b - sw * 9, 0];
     const kneeN = [7 * b + sw * 5, hipY + 19], kneeF = [-8 * b - sw * 5, hipY + 19];

@@ -302,16 +302,13 @@
       if (s.hairStyle === 'bun') P.e(hx - hr * 0.7, hy - hr * 0.85, hr * 0.45, hr * 0.45, s.hair);
     }
     if (s.beard) { P.p([[hx - hr * 0.35, hy + hr * 0.15], [hx + hr * 1.05, hy + hr * 0.15], [hx + hr * 0.5, hy + hr * (s.beardLen || 1.6)], [hx - hr * 0.1, hy + hr * (s.beardLen || 1.6) * 0.8]], s.beard); P.px(hx + hr * 0.3, hy + hr * 0.6, shade(s.beard, 0.3)); }
-    // face: eye with white, brow, mouth
-    const ex = hx + hr * 0.45, ey = hy + hr * 0.08;
+    // face: the eye is a pixel pair facing forward — the white behind, the black pupil in front — under a brow
+    // (casters whose eyes used to glow keep the glow on the brow instead)
+    const ex = hx + hr * 0.45 - 0.5, ey = hy + hr * 0.08;
+    const eyeAt = [], eye2 = (y = ey) => { const X = Math.round(ex), Y = Math.round(y), k = hr >= 6 ? 2 : 1; P.r(X, Y, k, k, '#ffffff'); P.r(X + k, Y, k, k, '#140c10'); eyeAt.push([X, Y, k]); };
     if (s.mask) P.r(hx - hr * 0.1, hy + hr * 0.18, hr * 1.25, hr * 0.55, s.mask);
-    if (s.glowEyes) { P.r(ex - 0.5, ey - 0.2, 2, 1, s.glowEyes); P.px(ex - 2.2, ey, shade(s.glowEyes, -0.2)); }
-    else {
-      if (hr >= 3) P.px(ex + 0.7, ey, '#f4f0e8');
-      P.px(ex, ey, s.eye || '#1a1418');
-      if (hr >= 3) P.px(ex - 2, ey, s.eye || '#1a1418');
-      P.r(ex - 1.8, ey - 1.2, 3, 1, shade(s.hair || skin, -0.35)); // brow
-    }
+    P.r(ex - 1.3, ey - 1.2, 3, 1, s.glowEyes || shade(s.hair || skin, -0.35)); // brow
+    eye2();
     if (!s.mask && !s.beard) P.px(hx + hr * 0.55, hy + hr * 0.55, shade(skin, -0.45));
     if (s.scar) P.l(hx + hr * 0.1, hy - hr * 0.5, hx + hr * 0.6, hy + hr * 0.3, 0.6, '#a04a4a');
     if (s.warpaint) { P.r(hx + hr * 0.1, hy + hr * 0.05, hr * 0.8, 1, s.warpaint); }
@@ -323,7 +320,7 @@
     if (HG === 'kettle') { P.e3(hx, hy - hr * 0.55, hr * 1.1, hr * 0.7, s.helmCol || IRON); P.e(hx, hy - hr * 0.32, hr * 1.7, hr * 0.32, shade(s.helmCol || IRON, -0.15)); P.px(hx - hr * 0.4, hy - hr * 0.95, STEEL_L); crestY = hy - hr * 1.2; }
     if (HG === 'nasal') { P.e3(hx, hy - hr * 0.5, hr * 1.08, hr * 0.78, s.helmCol || STEEL); P.r(hx + hr * 0.55, hy - hr * 0.4, 1, hr * 0.8, STEEL_D); P.px(hx - hr * 0.3, hy - hr * 1.0, STEEL_L); crestY = hy - hr * 1.25; }
     if (HG === 'great') { P.e3(hx, hy - hr * 0.1, hr * 1.18, hr * 1.12, s.helmCol || STEEL); P.r(hx + hr * 0.1, hy - hr * 0.12, hr * 1.1, 1, '#1a1418'); P.r(hx + hr * 0.55, hy + hr * 0.2, 1, hr * 0.5, STEEL_D); if (s.helmTrim) P.r(hx - hr * 1.1, hy - hr * 0.55, hr * 2.2, 1, s.helmTrim); crestY = hy - hr * 1.2; }
-    if (HG === 'coif') { P.e3(hx - hr * 0.1, hy - hr * 0.15, hr * 1.15, hr * 1.12, '#9aa2ac'); P.e(hx + 0.2 * u, hy + 0.05 * u, hr * 0.72, hr * 0.62, skin); dots(P, hx - hr, hy - hr, hr * 0.8, hr * 1.4, '#6a727c', 2, 3); P.px(ex, ey, '#1a1418'); crestY = hy - hr * 1.2; }
+    if (HG === 'coif') { P.e3(hx - hr * 0.1, hy - hr * 0.15, hr * 1.15, hr * 1.12, '#9aa2ac'); P.e(hx + 0.2 * u, hy + 0.05 * u, hr * 0.72, hr * 0.62, skin); dots(P, hx - hr, hy - hr, hr * 0.8, hr * 1.4, '#6a727c', 2, 3); eye2(); crestY = hy - hr * 1.2; }
     if (HG === 'wizard' || HG === 'witch') {
       const hc = s.hatCol || top, br = HG === 'witch' ? 2.0 : 1.75;
       P.e3(hx, hy - hr * 0.62, hr * br, hr * 0.38, hc);
@@ -344,9 +341,8 @@
     if (s.circlet) { P.r(hx - hr * 0.95, hy - hr * 0.55, hr * 1.9, 1, s.circlet); if (s.circletGem) P.px(hx + hr * 0.15, hy - hr * 0.55, s.circletGem); }
     if (s.crown) { P.r(hx - hr * 0.9, hy - hr * 1.0, hr * 1.8, 1, s.crown); for (let k = 0; k < 4; k++) P.px(hx - hr * 0.8 + k * hr * 0.55, hy - hr * 1.2 - (k % 2), s.crownGem && k === 1 ? s.crownGem : s.crown); }
     if (s.plume) { P.p([[hx - hr * 0.1, crestY + 0.5], [hx - hr * 1.7, crestY - hr * 0.6], [hx - hr * 1.2, crestY - hr * 0.1], [hx - hr * 0.3, crestY + hr * 0.1]], s.plume); P.px(hx - hr * 1.3, crestY - hr * 0.4, shade(s.plume, 0.35)); }
-    if (HG && HG !== 'great' && !s.mask) { // eyes always readable under brims and helms
-      if (s.glowEyes) P.r(ex - 0.5, ey - 0.2, 2, 1, s.glowEyes);
-      else { if (hr >= 3) P.px(ex + 0.7, ey, '#f4f0e8'); P.px(ex, ey, s.eye || '#1a1418'); if (hr >= 3) P.px(ex - 2, ey, s.eye || '#1a1418'); } }
+    if (HG && HG !== 'great' && !s.mask) eye2(); // eyes always readable under brims and helms
+    if (HG === 'great') eye2(hy - hr * 0.12); // a great helm shows the eye through its visor slit
     if (s.halo) { const hy2 = Math.min(crestY, hy - hr) - hr * 1.0, hc = s.halo; // floating ring with a clear gap above the head
       g.save(); g.strokeStyle = hc; g.lineWidth = 1.1; g.beginPath(); g.ellipse(hx - hr * 0.1, hy2, hr * 1.25, hr * 0.55, -0.1, 0, Math.PI * 2); g.stroke(); g.restore();
       P.px(hx - hr * 0.9, hy2 - hr * 0.3, '#ffffff'); P.px(hx + hr * 0.8, hy2 + hr * 0.3, shade(hc, -0.25)); }
@@ -392,6 +388,11 @@
     }
 
     finish(c, h, ph, T, s);
+    { // the shading pass dims the eye a touch: put back a pure white and black wherever the eye still shows (not where an arm or weapon covers it)
+      const g2 = c.getContext('2d');
+      for (const [X, Y, k] of eyeAt) { const d = g2.getImageData(X, Y, 2 * k, 1).data, j = 4 * k;
+        if (d[3] && d[j + 3] && d[0] > 190 && d[1] > 190 && d[2] > 190 && d[j] + d[j + 1] + d[j + 2] < 70) { g2.fillStyle = '#ffffff'; g2.fillRect(X, Y, k, k); g2.fillStyle = '#140c10'; g2.fillRect(X + k, Y, k, k); } }
+    }
     return { c, ax: cx, ay: fy, h: fy - (hy - hr * 1.1), face: { x: hx + hr * 0.2, y: hy, r: hr * 1.15 } };
   }
   function finish(c, h, ph, T, s) { A.finish(c, { seed: h * 13 + ph * 3 + T * 101 + (s.seed || 0), noise: s.noise || 0.06, grad: 0.1 }); }

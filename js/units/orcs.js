@@ -13,6 +13,9 @@
     ink: '#140c10', white: '#fffaf0', fire: '#ffb040', fireL: '#fff2a0', smoke: '#8a8a8e',
   };
   const tones = (c) => ({ dd: shade(c, -0.52), d: shade(c, -0.28), b: c, l: shade(c, 0.2), h: shade(c, 0.42) });
+  // goblin-kin and orc eyes: a pixel pair facing forward — the yellow "white" behind, the black pupil in front
+  const EYE_Y = '#ffe24a';
+  const eye2 = (P, x, y, k = 1, kh = k) => { const X = Math.round(x), Y = Math.round(y); P.r(X, Y, k, kh, EYE_Y); P.r(X + k, Y, k, kh, C.ink); };
 
   // Snap every opaque pixel to the nearest colour actually drawn: crisp pixel-art edges, no blurry blends.
   function crisp(c, used) {
@@ -190,12 +193,11 @@
     P.p([[hx + hr * 0.5, hy - hr * 0.28], [hx + hr * 1.6, hy + hr * 0.32], [hx + hr * 1.0, hy + hr * 0.52], [hx + hr * 0.6, hy + hr * 0.25]], sk.l);
     P.px(hx + hr * 1.15, hy + hr * 0.4, sk.d);
     const ex = hx + hr * 0.3, ey = hy - hr * 0.2;
-    P.r(ex - 0.5, ey - 0.6, Math.max(2, hr * 0.55), Math.max(2, hr * 0.42), o.eye || '#ffe24a');
-    P.px(ex + Math.max(1, hr * 0.32), ey, C.ink);
-    P.l(ex - hr * 0.4, ey - hr * 0.5, ex + hr * 0.55, ey - hr * 0.22, 1.1, sk.dd);
+    P.l(ex - hr * 0.4, ey - hr * 0.5 - 0.6, ex + hr * 0.55, ey - hr * 0.22 - 0.6, 1.1, sk.dd);
     if (atk) { P.p([[hx + hr * 0.05, hy + hr * 0.48], [hx + hr * 1.05, hy + hr * 0.42], [hx + hr * 0.75, hy + hr * 1.0], [hx + hr * 0.15, hy + hr * 0.9]], '#5a1018'); P.px(hx + hr * 0.3, hy + hr * 0.52, C.white); P.px(hx + hr * 0.8, hy + hr * 0.48, C.white); }
     else { P.l(hx + hr * 0.02, hy + hr * 0.62, hx + hr * 0.98, hy + hr * 0.55, 1.1, sk.dd); P.px(hx + hr * 0.55, hy + hr * 0.7, C.white); }
     if (o.scar) P.l(hx + hr * 0.1, hy - hr * 0.6, hx + hr * 0.5, hy + hr * 0.1, 1.1, sk.dd);
+    G.eye = [ex, ey - 0.3, hr >= 6 ? 2 : 1]; eye2(P, ...G.eye);
   }
   function headOrc(G, o = {}) {
     const { P, hx, hy, hr, atk, sk } = G;
@@ -203,7 +205,6 @@
     P.se(hx, hy - hr * 0.1, hr, hr * 0.92, sk.b);
     P.se(hx + hr * 0.3, hy + hr * 0.52, hr * 0.98, hr * 0.62, sk.b, 0.8);
     P.r(hx - hr * 0.15, hy - hr * 0.5, hr * 1.25, Math.max(1.5, hr * 0.34), sk.d); // brow ridge
-    P.r(hx + hr * 0.4, hy - hr * 0.16, Math.max(2, hr * 0.42), Math.max(1, hr * 0.26), o.eye || '#ff3a24');
     P.e(hx + hr * 1.02, hy + hr * 0.06, hr * 0.3, hr * 0.3, sk.l);
     if (atk) P.p([[hx + hr * 0.1, hy + hr * 0.55], [hx + hr * 1.22, hy + hr * 0.5], [hx + hr * 1.0, hy + hr * 1.05], [hx + hr * 0.2, hy + hr * 0.98]], '#4a0e14');
     else P.l(hx + hr * 0.1, hy + hr * 0.6, hx + hr * 1.18, hy + hr * 0.58, 1.1, sk.dd);
@@ -211,6 +212,7 @@
     for (const tx of [hx + hr * 0.5, hx + hr * 1.05]) P.p([[tx - hr * 0.14, hy + hr * 0.7], [tx + hr * 0.02, hy + hr * (0.7 - tl)], [tx + hr * 0.16, hy + hr * 0.7]], C.bone);
     if (o.scar) { P.l(hx + hr * 0.6, hy - hr * 0.8, hx + hr * 0.75, hy + hr * 0.2, 1.1, shade(sk.b, 0.25)); }
     if (o.paint) { P.r(hx + hr * 0.25, hy - hr * 0.05, hr * 0.9, Math.max(1, hr * 0.22), o.paint); }
+    G.eye = [hx + hr * 0.4, hy - hr * 0.16, hr >= 6 ? 2 : 1]; eye2(P, ...G.eye);
   }
   function headHob(G, o = {}) {
     const { P, hx, hy, hr, atk, sk } = G;
@@ -219,9 +221,8 @@
     P.se(hx, hy, hr, hr * 0.95, sk.b);
     P.se(hx + hr * 0.35, hy + hr * 0.45, hr * 0.85, hr * 0.52, sk.b, 0.8);
     P.e(hx + hr * 1.0, hy + hr * 0.1, hr * 0.36, hr * 0.34, '#6a7aa8'); // blue-tinged hobgoblin nose
-    P.r(hx + hr * 0.3, hy - hr * 0.2, Math.max(2, hr * 0.45), Math.max(1, hr * 0.3), '#ffd84a');
-    P.px(hx + hr * 0.62, hy - hr * 0.12, C.ink);
     P.l(hx + hr * 0.05, hy - hr * 0.5, hx + hr * 0.8, hy - hr * 0.32, 1.1, sk.dd);
+    G.eye = [hx + hr * 0.3, hy - hr * 0.2, hr >= 6 ? 2 : 1]; eye2(P, ...G.eye);
     if (atk) { P.p([[hx + hr * 0.15, hy + hr * 0.55], [hx + hr * 1.1, hy + hr * 0.5], [hx + hr * 0.9, hy + hr * 0.95]], '#4a0e14'); P.px(hx + hr * 0.4, hy + hr * 0.58, C.white); P.px(hx + hr * 0.8, hy + hr * 0.55, C.white); }
     else { P.l(hx + hr * 0.15, hy + hr * 0.62, hx + hr * 1.05, hy + hr * 0.6, 1.1, sk.dd); P.px(hx + hr * 0.5, hy + hr * 0.68, C.white); P.px(hx + hr * 0.85, hy + hr * 0.66, C.white); }
   }
@@ -349,7 +350,7 @@
     if (sp.torso) sp.torso(Gx);
     // head
     (sp.species === 'orc' ? headOrc : sp.species === 'hob' ? headHob : headGob)(Gx, sp.face ? sp.face(T) : {});
-    if (sp.headGear) sp.headGear(Gx);
+    if (sp.headGear) { sp.headGear(Gx); if (Gx.eye && !(sp.masked && sp.masked(T))) eye2(P, ...Gx.eye); } // helms and caps: the eye still shows (masks keep their own)
     if (sp.front) sp.front(Gx);
     // front arm + weapon
     const fc = armCol('front');

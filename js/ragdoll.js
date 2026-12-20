@@ -12,28 +12,56 @@ G.Ragdoll = (() => {
   const KIND = { biped: 1, quad: 1, spider: 1, serpent: 1, bones: 1, construct: 1 };
 
   // ---------- the cut: computed once per frame canvas and body type ----------
+  // Joints sit where the body really bends: the neck is the narrowest row between shoulders and head (or the thinnest
+  // column between chest and head for long bodies), the hips are where the two legs join the torso. Each band reaches a
+  // pixel or two back into the band before it (never forward), and a cap of the body's own colour sits behind every joint,
+  // so a bent neck pivots cleanly instead of showing a gap or a doubled head.
   function plan(f, body, noLegs) {
     let e = plans.get(f.c); if (!e) plans.set(f.c, (e = {}));
     const key = body + (noLegs ? 0 : 1); if (e[key]) return e[key];
     const bb = G.bboxOf(f.c), D = bb.D, W = f.c.width, ax = f.ax, ay = f.ay, A = (x, y) => D[(y * W + x) * 4 + 3] > 40;
     const broken = body === 'bones' || body === 'construct';
     const horiz = body === 'quad' || body === 'spider' || body === 'serpent' || (broken && bb.w > bb.h * 1.3);
-    const ov = Math.max(bb.w, bb.h) > 60 ? 3 : Math.max(bb.w, bb.h) > 30 ? 2 : 1, pts = [], segs = [], joints = [], legs = [];
+    const big = Math.max(bb.w, bb.h), ov = big > 60 ? 3 : big > 30 ? 2 : 1, pts = [], segs = [], joints = [], legs = [], caps = [];
+    // the solid run of body at a row (or column) through/near a given position: [from, to] or null
+    const runRow = (y, cx) => { cx = Math.round(cx); let x = -1; for (let d = 0; d <= 6 && x < 0; d++) { if (cx + d <= bb.x1 && A(cx + d, y)) x = cx + d; else if (cx - d >= bb.x0 && A(cx - d, y)) x = cx - d; } if (x < 0) return null; let a = x, b = x; while (a > bb.x0 && A(a - 1, y)) a--; while (b < bb.x1 && A(b + 1, y)) b++; return [a, b]; };
+    const runCol = (x, cy, y1 = bb.y1) => { cy = Math.round(cy); let y = -1; for (let d = 0; d <= 6 && y < 0; d++) { if (cy + d <= y1 && A(x, cy + d)) y = cy + d; else if (cy - d >= bb.y0 && A(x, cy - d)) y = cy - d; } if (y < 0) return null; let a = y, b = y; while (a > bb.y0 && A(x, a - 1)) a--; while (b < y1 && A(x, b + 1)) b++; return [a, b]; };
+    const colorAt = (pxs) => { // the middle-brightness colour of a set of pixels: the body's own tone, not its outline or highlight
+      const cs = []; for (const [x, y] of pxs) { const i = (y * W + x) * 4; if (D[i + 3] > 40) cs.push([D[i] + D[i + 1] + D[i + 2], D[i], D[i + 1], D[i + 2]]); }
+      if (!cs.length) return null; cs.sort((p, q) => p[0] - q[0]); const m = cs[(cs.length * 0.55) | 0]; return `rgb(${m[1]},${m[2]},${m[3]})`; };
     let size;
     if (!horiz) {
-      const zTop = Math.max(3, ay - bb.y0), z0 = Math.max(0, ay - 1 - bb.y1), tall = zTop - z0;
-      const small = tall < 15, fr = small ? [0, 0.45, 0.8, 1] : [0, 0.24, 0.47, 0.78, 1];
-      const lim = small ? [[-1.5, 0.4], [-0.8, 0.8]] : tall > 45 ? [[-0.1, 1.5], [-1.4, 0.3], [-0.7, 0.7]] : [[-0.15, 2.3], [-1.9, 0.35], [-0.8, 0.8]]; // bulky bodies bend less (and hide their joints better)
-      for (const q of fr) pts.push({ x: 0, z: z0 + tall * q });
-      for (let k = 0; k < fr.length - 1; k++) {
-        const ok = Math.max(ov, Math.round((pts[k + 1].z - pts[k].z) * 0.3));
-        const yTop = k === fr.length - 2 ? bb.y0 : Math.max(bb.y0, Math.round(ay - pts[k + 1].z) - ok);
-        const yBot = k === 0 ? bb.y1 : Math.min(bb.y1, Math.round(ay - pts[k].z) + ok);
-        let sb = 0, sf = 0, n = 0; // how far the band reaches behind / in front of the spine (mean of row extents, so a lone spear tip doesn't count)
-        for (let y = yTop; y <= yBot; y++) { let mn = -1, mx = -1; for (let x = bb.x0; x <= bb.x1; x++) if (A(x, y)) { if (mn < 0) mn = x; mx = x; } if (mn >= 0) { sb += Math.max(0, ax - mn); sf += Math.max(0, mx - ax); n++; } }
-        const cap = Math.max(1.5, tall * 0.3);
-        segs.push({ a: k, b: k + 1, sx: bb.x0, sy: yTop, sw: bb.w, sh: yBot - yTop + 1, th0: Math.PI / 2, eP: Math.min(cap, n ? sb / n : 1), eN: Math.min(cap, n ? sf / n : 1) });
-        if (k > 0) joints.push({ p: k, i: k - 1, j: k, lo: lim[k - 1][0], hi: lim[k - 1][1] });
+      const zTop = Math.max(3, ay - bb.y0), z0 = Math.max(0, ay - 1 - bb.y1), tall = zTop - z0, small = tall < 15;
+      const rowOf = (z) => clamp(Math.round(ay - z), bb.y0, bb.y1), zOf = (y) => ay - y;
+      // hips: scanning up from the feet, the first row where one solid run spans the body (the legs have joined)
+      let hipY = rowOf(z0 + tall * 0.47);
+      { const lo = rowOf(z0 + tall * 0.18), hi = rowOf(z0 + tall * 0.62), wide = []; let mx = 0;
+        for (let y = lo; y >= hi; y--) { const r = runRow(y, ax); const w = r ? r[1] - r[0] + 1 : 0; wide.push([y, w]); if (w > mx) mx = w; }
+        const hit = wide.find(([, w], i) => i > 1 && w >= mx * 0.7 && wide[i - 1][1] < w * 0.75); if (hit) hipY = hit[0]; }
+      // neck: the narrowest solid row between the shoulders (widest row of the upper body) and the top of the head
+      let neckY = rowOf(z0 + tall * 0.78);
+      { const lo = rowOf(z0 + tall * 0.5), hi = rowOf(z0 + tall * 0.93); let sy = lo, sw = 0;
+        for (let y = lo; y >= hi; y--) { const r = runRow(y, ax); const w = r ? r[1] - r[0] + 1 : 0; if (w > sw) { sw = w; sy = y; } }
+        // a neck has a wider head above it (the top of a round skull is narrow too, but nothing wider sits above that)
+        const ws = []; for (let y = sy - 1; y >= bb.y0; y--) { const r = runRow(y, ax); ws.push([y, r ? r[1] - r[0] + 1 : 0]); }
+        let ny = -1, nw = 1e9;
+        for (let i = 0; i < ws.length; i++) { const [y, w] = ws[i]; if (w <= 0 || y < hi) continue; let above = 0; for (let j = i + 1; j < ws.length; j++) above = Math.max(above, ws[j][1]);
+          if (above >= w * 1.2 && above >= 3 && w < nw) { nw = w; ny = y; } }
+        if (ny > 0 && nw <= sw * 0.85 && zOf(ny) > zOf(hipY) + tall * 0.18 && zTop - zOf(ny) >= Math.max(3, tall * 0.12)) neckY = ny; }
+      const midOf = (y) => { const r = runRow(y, ax); return r ? (r[0] + r[1]) / 2 - ax : 0; };
+      const zs = small ? [z0, zOf(hipY), zOf(neckY), zTop] : [z0, (z0 + zOf(hipY)) / 2, zOf(hipY), zOf(neckY), zTop];
+      for (let i = 0; i < zs.length; i++) { const y = rowOf(zs[i]); pts.push({ x: i === 0 ? midOf(Math.min(bb.y1, y)) * 0.5 : i === zs.length - 1 ? midOf(neckY) : midOf(y), z: zs[i] }); }
+      const lim = small ? [[-1.5, 0.4], [-1.0, 1.0]] : tall > 45 ? [[-0.1, 1.5], [-1.4, 0.3], [-0.9, 0.9]] : [[-0.15, 2.3], [-1.9, 0.35], [-1.0, 1.0]]; // bulky bodies bend less
+      for (let k = 0; k < zs.length - 1; k++) {
+        const yTop = k === zs.length - 2 ? bb.y0 : rowOf(zs[k + 1]) + 1, yBot = k === 0 ? bb.y1 : Math.min(bb.y1, rowOf(zs[k]) + ov); // reach a little down into the band below
+        const pa = pts[k], pb = pts[k + 1];
+        let sb = 0, sf = 0, n = 0; // how far the band reaches behind / in front of its axis (mean of row extents, so a lone spear tip doesn't count)
+        // thickness of the body itself (the solid run through the axis), so a held bow or spear doesn't prop the corpse up
+        for (let y = yTop; y <= yBot; y++) { const t = clamp((zOf(y) - pa.z) / Math.max(1, pb.z - pa.z), 0, 1), axl = ax + pa.x + (pb.x - pa.x) * t, rr = runRow(y, axl); if (rr) { sb += Math.max(0, axl - rr[0]); sf += Math.max(0, rr[1] - axl); n++; } }
+        const cap = Math.max(1.5, tall * 0.22);
+        segs.push({ a: k, b: k + 1, sx: bb.x0, sy: yTop, sw: bb.w, sh: yBot - yTop + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: Math.min(cap, n ? sb / n : 1), eN: Math.min(cap, n ? sf / n : 1) });
+        if (k > 0) { joints.push({ p: k, i: k - 1, j: k, lo: lim[k - 1][0], hi: lim[k - 1][1] });
+          const y = rowOf(zs[k]), r = runRow(y, ax + pts[k].x); if (r && !broken) { const px = []; for (let x = r[0]; x <= r[1]; x++) px.push([x, y], [x, Math.max(bb.y0, y - 1)]); const col = colorAt(px); if (col) caps.push({ p: k, r: clamp((r[1] - r[0] + 1) * 0.3, 1, Math.max(1.5, big * 0.06)), col }); } }
       }
       size = tall;
     } else {
@@ -43,18 +71,29 @@ G.Ragdoll = (() => {
       let yb = bb.y1; for (let y = bb.y1; y >= bb.y0; y--) if (cov[y] >= mc * 0.5) { yb = y; break; }
       const hasLegs = !noLegs && !broken && body !== 'serpent' && bb.y1 - yb >= 3;
       const bot = hasLegs ? yb : bb.y1, zb = ay - bot, zT = ay - bb.y0, zs = zb + (zT - zb) * 0.38, ys = ay - zs;
-      const fr = body === 'serpent' ? [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1] : body === 'spider' ? [0, 0.42, 0.72, 1] : broken ? [0, 0.34, 0.67, 1] : [0, 0.2, 0.46, 0.7, 1];
+      const colExt = (x) => { const r = runCol(x, ys, bot); return r ? r[1] - r[0] + 1 : 0; };
+      let fr = body === 'serpent' ? [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1] : body === 'spider' ? [0, 0.42, 0.72, 1] : broken ? [0, 0.34, 0.67, 1] : [0, 0.2, 0.46, 0.7, 1];
+      if (body === 'quad') { // the neck: the thinnest column between the chest and the head
+        let cx = Math.round(bb.x0 + bb.w * 0.5), ce = 0; for (let x = Math.round(bb.x0 + bb.w * 0.4); x <= bb.x0 + bb.w * 0.8; x++) { const e2 = colExt(x); if (e2 > ce) { ce = e2; cx = x; } }
+        // a neck has a taller head in front of it (a tapering snout is thin too, but nothing taller sits beyond its tip)
+        const es = []; for (let x = cx + 1; x <= bb.x1; x++) es.push([x, colExt(x)]);
+        let nx = -1, ne = 1e9;
+        for (let i = 0; i < es.length; i++) { const [x, e2] = es[i]; if (e2 <= 0 || x > bb.x0 + bb.w * 0.85) continue; let ahead = 0; for (let j = i + 1; j < es.length; j++) ahead = Math.max(ahead, es[j][1]);
+          if (ahead >= e2 * 1.15 && ahead >= 3 && e2 < ne) { ne = e2; nx = x; } }
+        if (nx > 0 && ne <= ce * 0.85) { const q = (nx - bb.x0) / (bb.w - 1); if (q > 0.5 && q < 0.86) fr = [0, 0.2, Math.min(0.46, q - 0.18), q, 1]; } }
       const QL = [[-1.1, 1.1], [-0.45, 0.45], [-1.35, 0.6]], lim = body === 'serpent' ? [-0.55, 0.55] : body === 'spider' ? [-0.25, 0.25] : null;
       const xs = fr.map((q) => Math.round(bb.x0 + q * (bb.w - 1)));
-      for (const x of xs) pts.push({ x: x - ax, z: zs });
+      const midZ = (x) => { const r = runCol(clamp(x, bb.x0, bb.x1), ys, bot); return r ? ay - (r[0] + r[1]) / 2 : zs; };
+      for (let i = 0; i < xs.length; i++) pts.push({ x: xs[i] - ax, z: body === 'quad' && i >= xs.length - 2 ? midZ(xs[i] - (i === xs.length - 1 ? 3 : 0)) : zs });
       const yB = Math.min(bb.y1, bot + (hasLegs ? ov : 0));
       for (let k = 0; k < xs.length - 1; k++) {
-        const ok = broken ? ov : Math.max(ov, Math.round((xs[k + 1] - xs[k]) * 0.25));
-        const x0 = k === 0 ? bb.x0 : Math.max(bb.x0, xs[k] - ok), x1 = k === xs.length - 2 ? bb.x1 : Math.min(bb.x1, xs[k + 1] + ok);
+        const x0 = k === 0 ? bb.x0 : Math.max(bb.x0, xs[k] - (broken ? 0 : ov)), x1 = k === xs.length - 2 ? bb.x1 : xs[k + 1] - 1; // reach a little back into the band behind
+        const pa = pts[k], pb = pts[k + 1];
         let su = 0, sd = 0, n = 0;
-        for (let x = x0; x <= x1; x++) { let mn = -1, mx = -1; for (let y = bb.y0; y <= yB; y++) if (A(x, y)) { if (mn < 0) mn = y; mx = y; } if (mn >= 0) { su += Math.max(0, ys - mn); sd += Math.max(0, mx - ys); n++; } }
-        segs.push({ a: k, b: k + 1, sx: x0, sy: bb.y0, sw: x1 - x0 + 1, sh: yB - bb.y0 + 1, th0: 0, eP: n ? su / n : 1, eN: Math.max(1, n ? sd / n : 1) });
-        if (k > 0 && !broken) { const L = lim || QL[Math.min(QL.length - 1, k - 1)]; joints.push({ p: k, i: k - 1, j: k, lo: L[0], hi: L[1] }); }
+        for (let x = x0; x <= x1; x++) { const t = clamp((x - ax - pa.x) / Math.max(1, pb.x - pa.x), 0, 1), axr = ay - (pa.z + (pb.z - pa.z) * t), rc = runCol(x, axr, yB); if (rc) { su += Math.max(0, axr - rc[0]); sd += Math.max(0, rc[1] - axr); n++; } }
+        segs.push({ a: k, b: k + 1, sx: x0, sy: bb.y0, sw: x1 - x0 + 1, sh: yB - bb.y0 + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: n ? su / n : 1, eN: Math.max(1, n ? sd / n : 1) });
+        if (k > 0 && !broken) { const L = lim || QL[Math.min(QL.length - 1, k - 1)]; joints.push({ p: k, i: k - 1, j: k, lo: L[0], hi: L[1] });
+          const x = xs[k], r = runCol(x, ay - pts[k].z, bot); if (r) { const px = []; for (let y = r[0]; y <= r[1]; y++) px.push([x, y], [Math.max(bb.x0, x - 1), y]); const col = colorAt(px); if (col) caps.push({ p: k, r: clamp((r[1] - r[0] + 1) * 0.3, 1, Math.max(1.5, big * 0.06)), col }); } }
       }
       if (hasLegs) { // hind and front legs, each a limb hanging from the belly
         const mid = bb.x0 + bb.w / 2, grp = [[1e9, -1], [1e9, -1]];
@@ -67,7 +106,7 @@ G.Ragdoll = (() => {
       }
       size = Math.max(zT, bb.w * 0.6);
     }
-    return (e[key] = { pts, segs, joints, legs, broken, horiz, size, ax, ay, bb });
+    return (e[key] = { pts, segs, joints, legs, caps, broken, horiz, size, ax, ay, bb });
   }
 
   // ---------- a body in motion ----------
@@ -95,7 +134,7 @@ G.Ragdoll = (() => {
     for (let i = 0; i < n; i++) {
       const p = pts[i], w = P.horiz ? 1 : Math.pow(clamp(p.z / zTop, 0, 1), 0.9);
       let vx = kd * V * (P.horiz ? 0.8 : w) + mom, vz = U * (P.horiz ? 1 : 0.35 + 0.65 * w);
-      if (style === 'crumple' && i === 1) vx += 26 * sgn / sq; // knees buckle and the body folds down onto itself
+      if (style === 'crumple') { if (i === 1) vx += 26 * sgn / sq; if (i >= n - 2) vx -= 22 * sgn / sq; } // knees buckle forward, the upper body tips the other way and topples
       if (style === 'fwd' && i === 1) vx += kd * 14 / sq;
       if (o.body === 'spider') vz += 70;
       if (o.body === 'quad' && !air && xMax > cx) { const fq = clamp((p.x - cx) / (xMax - cx), 0, 1); vz += fq * (o.big ? 58 : 26) / Math.sqrt(sq); } // a last rear-up of the head and shoulders before the crash
@@ -197,6 +236,8 @@ G.Ragdoll = (() => {
       c.save(); c.translate(px, -pz); if (Math.abs(ang) > 0.002) c.rotate(-ang); c.drawImage(img, sx, sy, sw, sh, dx, dy, sw, sh); c.restore();
     };
     for (const L of R.legs) { const l = L.l, ang = Math.atan2(L.tz - L.rz, L.tx - L.rx) + Math.PI / 2; put(L.rx, L.rz, ang, l.sx, l.sy, l.sw, l.sh, l.sx - l.pc, l.sy - l.yb); }
+    if (!R.P.broken && img !== null && !bounds) for (const cp of R.P.caps) { // the joint caps fill any gap a bend opens (behind the bands)
+      c.fillStyle = img === R.src ? cp.col : '#ffffff'; c.beginPath(); c.arc(X[cp.p], -Z[cp.p], cp.r, 0, 7); c.fill(); }
     for (const s of segs) { const ang = segAng(R, s) - s.th0, pa = pts[s.a]; put(X[s.a], Z[s.a], ang, s.sx, s.sy, s.sw, s.sh, s.sx - ax - pa.x, s.sy - ay + pa.z); }
   }
   function draw(c, R, o) { // o: { darken, white }
@@ -213,7 +254,6 @@ G.Ragdoll = (() => {
     const x0 = Math.floor(b[0]) - 2, y0 = Math.floor(b[1]) - 2, w = Math.ceil(b[2]) - x0 + 3, h = Math.ceil(b[3]) - y0 + 3;
     if (!(w > 0 && h > 0) || w > 2000 || h > 2000) return null;
     const [cv, g] = G.Art.canvas(w, h); g.imageSmoothingEnabled = false; g.translate(-x0, -y0); drawParts(g, R, R.src); g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = 'source-atop'; g.fillStyle = R.mat === 'flesh' ? 'rgba(40,6,6,0.36)' : 'rgba(10,8,12,0.38)'; g.fillRect(0, 0, w, h);
     return { c: cv, ox: x0, oy: y0 };
   }
   return { ok: (body) => !!KIND[body], plan, make, step, draw, bake };

@@ -92,9 +92,9 @@
     dire: { fur: '#5a524c', dk: '#38322e', lt: '#7e756c', belly: '#8a827a', eye: '#ffcc33', ruff: '#4a4440' },
     ice: { fur: '#dfe8f0', dk: '#9fb2c4', lt: '#ffffff', belly: '#f4f8fc', eye: '#7fdcff', ruff: '#eef4f8', inner: '#8aa0b8' },
   };
-  A.register('beast_wolf', (pose, t) => canine(pose, t, { size: 0.86, pal: PAL.wolf, seed: 11 }));
-  A.register('wolf', (pose, t) => canine(pose, t, { size: 1.08, pal: PAL.dire, seed: 23 }));
-  A.register('beast_icewolf', (pose, t) => canine(pose, t, { size: 1.04, pal: PAL.ice, seed: 37, frost: true }));
+  A.register('beast_wolf', (pose, t) => canine(pose, t, { size: 0.74, pal: PAL.wolf, seed: 11 }));
+  A.register('wolf', (pose, t) => canine(pose, t, { size: 0.86, pal: PAL.dire, seed: 23 }));
+  A.register('beast_icewolf', (pose, t) => canine(pose, t, { size: 0.9, pal: PAL.ice, seed: 37, frost: true }));
 
   // ================================================================ BOAR
   function boar(pose, tier) {
@@ -621,7 +621,7 @@
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
   // redrawn dire wolves keep their id; they can be tamed
-  if (G.UNITS.dire_wolves) Object.assign(G.UNITS.dire_wolves, { tameable: true, rad: 7, foot: [2, 'paw'], biomes: ['forest', 'tundra'] });
+  if (G.UNITS.dire_wolves) Object.assign(G.UNITS.dire_wolves, { tameable: true, rad: 6, foot: [2, 'paw'], biomes: ['forest', 'tundra'] });
 
   // ================================================================ ABILITIES
   const AB = G.ABILITIES;
