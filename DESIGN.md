@@ -276,6 +276,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Snik the merchant is painted at true pixel size and scaled up crisply, so no hairline seams cut across him at in-between screen scales (tablets, high-DPI phones, 1366-wide laptops).
 - His head now sits down on his collar instead of floating on a stalk of neck above the neckerchief.
 
+## v0.9.15.2
+- Card gems are smaller diamond-cut lozenges in diamond-shaped bezels (claws at the points) instead of big round brilliants; the legendary crown and mythic rays shrink to match.
+- The free starter pack never holds a legendary or a mythic (normal pack odds with those two removed).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

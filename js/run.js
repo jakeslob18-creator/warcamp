@@ -74,7 +74,8 @@ G.Run = (() => {
     // ---- random cards with the rarity weights ----
     rollRarity(mode) {
       // elite path merchants: rare / epic / legendary / mythic odds roughly tripled
-      const w = mode === 'special' ? [0, 10, 43.5, 27, 18, 1.5] : RN.has('clover') ? [30, 27, 24, 11, 6.5, 1.5] : G.RARITIES.map((r) => r.weight); // mythics halved everywhere, the difference goes to rares
+      const w = mode === 'special' ? [0, 10, 43.5, 27, 18, 1.5] : mode === 'starter' ? G.RARITIES.map((r) => (r.id === 'legendary' || r.id === 'mythic' ? 0 : r.weight)) : // the free starter pack: nothing above epic
+         RN.has('clover') ? [30, 27, 24, 11, 6.5, 1.5] : G.RARITIES.map((r) => r.weight); // mythics halved everywhere, the difference goes to rares
       let x = rnd() * w.reduce((a, b) => a + b, 0);
       for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return G.RARITIES[i].id; }
       return 'common';
@@ -87,9 +88,9 @@ G.Run = (() => {
       }
       return { id: kind === 'spell' ? 'heal' : 'goblin_stabbers', kind, tier: 1 };
     },
-    packCards(kind, jumbo) { const n = (kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (jumbo ? 2 : 0), out = []; let g = 0;
-      while (out.length < n && g++ < 200) { const c = RN.randomCard(kind); if (!out.some((o) => o.id === c.id) || g > 120) out.push(c); } return out; },
-    starterPack() { return RN.packCards('unit'); }, // v0.9.12: a normal creature pack, random rarities like every other pack
+    packCards(kind, jumbo, mode) { const n = (kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (jumbo ? 2 : 0), out = []; let g = 0;
+      while (out.length < n && g++ < 200) { const c = RN.randomCard(kind, mode); if (!out.some((o) => o.id === c.id) || g > 120) out.push(c); } return out; },
+    starterPack() { return RN.packCards('unit', false, 'starter'); }, // a normal creature pack's odds, minus legendaries and mythics
 
     // ---- shop ----
     // After-battle shop: rerollable cards + relic + packs. Path merchant (special): 5 elite slots (cards and items), no rerolls, no packs.

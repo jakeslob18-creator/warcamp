@@ -41,25 +41,29 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   const rrPath = (c, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
   const hexA = (hx, a) => { const n = parseInt(hx.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`; };
 
-  function gem(c, cx, cy, r, col, set) { // brilliant-cut gem in a metal setting
+  function gem(c, cx, cy, r, col, set) { // a diamond-cut gem (a lozenge, taller than wide) in a diamond-shaped bezel; r = half its height
+    const rw = r * 0.78, D = (k, kw = k) => [[cx, cy - r * k], [cx + rw * kw, cy], [cx, cy + r * k], [cx - rw * kw, cy]];
+    const poly = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
     if (set) {
-      c.fillStyle = '#0c0709'; c.beginPath(); c.arc(cx, cy, r * 1.42 + 0.6, 0, 7); c.fill();
-      const sg = c.createLinearGradient(cx - r, cy - r, cx + r, cy + r); sg.addColorStop(0, set.lite); sg.addColorStop(0.5, set.mid || set.lite); sg.addColorStop(1, set.dark);
-      c.fillStyle = sg; c.beginPath(); c.arc(cx, cy, r * 1.42, 0, 7); c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = Math.max(0.3, r * 0.1); c.beginPath(); c.arc(cx, cy, r * 1.3, Math.PI * 1.05, Math.PI * 1.75); c.stroke(); // the setting's lit rim
-      c.fillStyle = set.dark; for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; c.beginPath(); c.arc(cx + Math.cos(a) * r * 1.08, cy + Math.sin(a) * r * 1.08, Math.max(0.35, r * 0.2), 0, 7); c.fill(); }
+      const sk = 1.34, sw = 1.5, o = 0.6;
+      c.fillStyle = '#0c0709'; poly([[cx, cy - r * sk - o], [cx + rw * sw + o, cy], [cx, cy + r * sk + o], [cx - rw * sw - o, cy]]); c.fill();
+      const sg = c.createLinearGradient(cx - rw * sw, cy - r * sk, cx + rw * sw, cy + r * sk); sg.addColorStop(0, set.lite); sg.addColorStop(0.5, set.mid || set.lite); sg.addColorStop(1, set.dark);
+      c.fillStyle = sg; poly(D(sk, sw)); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = Math.max(0.3, r * 0.09); c.beginPath(); c.moveTo(cx - rw * sw * 0.92, cy); c.lineTo(cx, cy - r * sk * 0.92); c.stroke(); // the bezel's lit edge
+      c.fillStyle = set.dark; for (const [x, y] of D(1.08)) { c.beginPath(); c.arc(x, y, Math.max(0.3, r * 0.13), 0, 7); c.fill(); } // claws at the four points
     }
-    const P = (rad, i) => { const a = -Math.PI / 2 + Math.PI / 8 + i * Math.PI / 4; return [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]; };
-    c.fillStyle = '#0c0709'; c.beginPath(); for (let i = 0; i < 8; i++) { const [x, y] = P(r + 0.6, i); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.fill();
-    for (let i = 0; i < 8; i++) { // facets lit from the top-left
-      const [x1, y1] = P(r, i), [x2, y2] = P(r, i + 1), am = -Math.PI / 2 + Math.PI / 8 + (i + 0.5) * Math.PI / 4;
-      const f = Math.cos(am + Math.PI * 0.75); c.fillStyle = sh(col, f * 0.5 - 0.12);
-      c.beginPath(); c.moveTo(cx, cy); c.lineTo(x1, y1); c.lineTo(x2, y2); c.fill();
-    }
-    c.fillStyle = sh(col, 0.28); c.beginPath(); for (let i = 0; i < 8; i++) { const [x, y] = P(r * 0.52, i); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.fill();
-    c.fillStyle = sh(col, 0.6); c.beginPath(); for (let i = 5; i < 8; i++) { const [x, y] = P(r * 0.52, i); c.lineTo(x, y); } c.lineTo(cx, cy); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.95)'; c.beginPath(); c.ellipse(cx - r * 0.38, cy - r * 0.42, Math.max(0.45, r * 0.22), Math.max(0.3, r * 0.13), -0.7, 0, 7); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(cx + r * 0.25, cy + r * 0.2, Math.max(0.35, r * 0.12), Math.max(0.35, r * 0.12));
+    c.fillStyle = '#0c0709'; poly(D(1 + 0.6 / r)); c.fill();
+    const O = D(1), I = D(0.42);
+    // four crown facets between the girdle and the table, lit from the top-left
+    const lit = [0.42, -0.05, -0.38, 0.1]; // top-right, bottom-right, bottom-left, top-left edges
+    for (let k = 0; k < 4; k++) { const a = O[k], b2 = O[(k + 1) % 4], ia = I[k], ib = I[(k + 1) % 4];
+      c.fillStyle = sh(col, lit[k] - 0.1); poly([a, b2, ib, ia]); c.fill(); }
+    // facet ridges from the table's corners out to the points
+    c.strokeStyle = sh(col, -0.45); c.lineWidth = Math.max(0.25, r * 0.06); for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(I[k][0], I[k][1]); c.lineTo(O[k][0], O[k][1]); c.stroke(); }
+    c.fillStyle = sh(col, 0.3); poly(I); c.fill(); // the table
+    c.fillStyle = sh(col, 0.62); poly([I[3], I[0], [cx, cy]]); c.fill(); // light caught on its upper-left half
+    c.fillStyle = 'rgba(255,255,255,0.95)'; c.beginPath(); c.ellipse(cx - rw * 0.34, cy - r * 0.36, Math.max(0.4, rw * 0.2), Math.max(0.28, r * 0.09), -0.95, 0, 7); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(cx + rw * 0.22, cy + r * 0.24, Math.max(0.3, r * 0.1), Math.max(0.3, r * 0.1));
   }
   function rivet(c, x, y, r, m) { c.fillStyle = '#0c0709'; c.beginPath(); c.arc(x, y, r + 0.45, 0, 7); c.fill(); const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, 0.1, x, y, r); g.addColorStop(0, m.lite); g.addColorStop(1, m.dark); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
   // run fn once per corner with the context mirrored, so corner ornaments are exactly symmetric
@@ -94,15 +98,15 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const at = (d) => R - (d / b) * (R - ri); // the corner radius at inset d
     const ring = (d0, d1) => { c.beginPath(); rrPath(c, d0, d0, w - d0 * 2, h - d0 * 2, at(d0)); rrPath(c, d1, d1, w - d1 * 2, h - d1 * 2, at(d1)); };
     const gems = [], set = { lite: m.lite, mid: m.stops[1], dark: m.dark }, gemsOn = opt.gem !== false;
-    const gemR = b * [0.95, 1.1, 1.3, 1.4, 1.55, 1.75][idx], gemB = b * [0, 0, 0.75, 0.8, 0.9, 1.0][idx], gemS = b * [0, 0, 0, 0.8, 0.85, 0.95][idx];
+    const gemR = Math.max(2.6, b * [0.82, 0.92, 1.02, 1.08, 1.18, 1.3][idx]), gemB = b * [0, 0, 0.64, 0.68, 0.75, 0.82][idx], gemS = b * [0, 0, 0, 0.68, 0.72, 0.8][idx]; // half-heights of diamond gems
     const cs = b * 1.35; // the corner pieces cover this much of each end
     // the four sides, each run as two mirrored halves from its centre (so every ornament is symmetric): a local frame
     // with x along the side from the centre (0 .. L, past the gap g left for a gem) and y across it, inward, 0 on the field
     const SIDES = [
-      { cx: w / 2, cy: fm, ax: 1, ay: 0, nx: 0, ny: 1, L: w / 2 - cs, g: gemsOn ? gemR * 1.5 : 0, k: 'top' },
-      { cx: w / 2, cy: h - fm, ax: 1, ay: 0, nx: 0, ny: -1, L: w / 2 - cs, g: gemsOn && idx >= 2 ? gemB * 1.55 : 0, k: 'bottom' },
-      { cx: fm, cy: h / 2, ax: 0, ay: 1, nx: 1, ny: 0, L: h / 2 - cs, g: gemsOn && idx >= 3 ? gemS * 1.55 : 0, k: 'left' },
-      { cx: w - fm, cy: h / 2, ax: 0, ay: 1, nx: -1, ny: 0, L: h / 2 - cs, g: gemsOn && idx >= 3 ? gemS * 1.55 : 0, k: 'right' },
+      { cx: w / 2, cy: fm, ax: 1, ay: 0, nx: 0, ny: 1, L: w / 2 - cs, g: gemsOn ? gemR * 1.2 : 0, k: 'top' },
+      { cx: w / 2, cy: h - fm, ax: 1, ay: 0, nx: 0, ny: -1, L: w / 2 - cs, g: gemsOn && idx >= 2 ? gemB * 1.2 : 0, k: 'bottom' },
+      { cx: fm, cy: h / 2, ax: 0, ay: 1, nx: 1, ny: 0, L: h / 2 - cs, g: gemsOn && idx >= 3 ? gemS * 1.5 : 0, k: 'left' },
+      { cx: w - fm, cy: h / 2, ax: 0, ay: 1, nx: -1, ny: 0, L: h / 2 - cs, g: gemsOn && idx >= 3 ? gemS * 1.5 : 0, k: 'right' },
     ];
     // the local frame's rotation / mirroring and offset, kept here so the shading needn't ask the canvas, and so faceted
     // shapes can be batched: they are collected in frame coordinates per fill colour and filled in one go per pass
@@ -309,7 +313,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     c.restore();
     // ---- crest (gold: crown, platinum: winged crown) and rays ----
     if (idx >= 4 && !opt.plain) {
-      const cx = w / 2, cy = b * 0.45 - b * 0.5, cr = b * (idx >= 5 ? 2.9 : 2.55);
+      const cx = w / 2, cy = b * 0.45 - b * 0.5, cr = b * (idx >= 5 ? 2.45 : 2.15);
       if (idx >= 5) { c.fillStyle = '#0c0709'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(cx + s * cr * 0.6, cy); c.quadraticCurveTo(cx + s * cr * 1.35, cy - cr * 0.8, cx + s * cr * 1.75, cy + cr * 0.1); c.quadraticCurveTo(cx + s * cr * 1.15, cy + cr * 0.05, cx + s * cr * 0.6, cy + cr * 0.45); c.fill(); }
         for (const s of [-1, 1]) { const wg = c.createLinearGradient(cx, cy - cr, cx + s * cr * 1.6, cy); wg.addColorStop(0, m.lite); wg.addColorStop(1, m.stops[2]); c.fillStyle = wg; c.beginPath(); c.moveTo(cx + s * cr * 0.6, cy + 0.3); c.quadraticCurveTo(cx + s * cr * 1.28, cy - cr * 0.65, cx + s * cr * 1.6, cy + cr * 0.06); c.quadraticCurveTo(cx + s * cr * 1.1, cy + cr * 0.02, cx + s * cr * 0.6, cy + cr * 0.32); c.fill();
           c.strokeStyle = hexA(m.dark, 0.55); c.lineWidth = Math.max(u, b * 0.05); for (let f = 0; f < 3; f++) { const k2 = 0.75 + f * 0.28; c.beginPath(); c.moveTo(cx + s * cr * (0.62 + f * 0.05), cy + cr * 0.2); c.quadraticCurveTo(cx + s * cr * k2, cy - cr * 0.25, cx + s * cr * (k2 + 0.3), cy + cr * 0.02); c.stroke(); } } } // feathers
@@ -322,7 +326,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     }
     if (idx >= 5 && !opt.plain) {
       c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.35;
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.beginPath(); c.moveTo(w / 2 + Math.cos(a) * b * 1.9, b * 0.45 + Math.sin(a) * b * 1.9); c.lineTo(w / 2 + Math.cos(a) * b * 3.1, b * 0.45 + Math.sin(a) * b * 3.1); c.stroke(); }
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.beginPath(); c.moveTo(w / 2 + Math.cos(a) * b * 1.6, b * 0.45 + Math.sin(a) * b * 1.6); c.lineTo(w / 2 + Math.cos(a) * b * 2.6, b * 0.45 + Math.sin(a) * b * 2.6); c.stroke(); }
     }
     // ---- gems: bigger and more numerous with rarity ----
     if (gemsOn) {
@@ -330,7 +334,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       add(w / 2, b * 0.45, gemR);
       if (idx >= 2) add(w / 2, h - b * 0.5, gemB);
       if (idx >= 3) { add(b * 0.5, h / 2, gemS); add(w - b * 0.5, h / 2, gemS); }
-      if (idx >= 5) [[b * 0.62, b * 0.62], [w - b * 0.62, b * 0.62], [b * 0.62, h - b * 0.62], [w - b * 0.62, h - b * 0.62]].forEach(([x, y]) => add(x, y, b * 0.85));
+      if (idx >= 5) [[b * 0.62, b * 0.62], [w - b * 0.62, b * 0.62], [b * 0.62, h - b * 0.62], [w - b * 0.62, h - b * 0.62]].forEach(([x, y]) => add(x, y, b * 0.62));
     }
     const out = { cv, b, R, ri, gems, pad, K }; frameCache.set(key, out); return out;
   }
