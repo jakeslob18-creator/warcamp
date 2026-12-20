@@ -232,6 +232,12 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.14.1 (hotfix)
 - A won battle could end the run: if your last unit was charmed when the last enemy fell, it counted for the enemy, and if both armies were wiped out in the same moment the enemy was given the win. A side now loses only when all of its own units are down (a charmed unit still belongs to its side, and the charm breaks when the fight ends), and a mutual wipe-out counts as your win.
 
+## v0.9.14.2 (hotfix)
+- Enemy armies could pile up huge buffs out of nowhere. Three causes, all fixed:
+  - The Support class trait's aura was added once per nearby Support unit and re-applied every half second, so it stacked. Now each unit takes only the single strongest Support aura near it. It shows as its own small banner icon (hover it to read it), and it no longer draws the shield force-field bubble.
+  - Goblin Frenzy (on a goblin's death) stacked +50% attack speed per death. It now refreshes instead.
+  - The same ability cast again, by the same unit or another of its kind, stacked its buff (three tier-3 shieldwalls reached the 90 armor cap). The same ability's buff now refreshes, keeping the stronger value and the longer time; different abilities, spells and auras still add up.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

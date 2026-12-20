@@ -397,6 +397,7 @@ const ICON_GLYPH = {
   stun: ['.y...y.', 'yYy.yYy', '.y...y.', '...y...', '..yYy..', '...y...', '.......'],
   charm: ['.pp.pp.', 'ppRpppp', 'ppppppp', '.ppppp.', '..ppp..', '...p...', '.......'],
   skull: ['.wwwww.', 'wwwwwww', 'wkwwwkw', 'wwwwwww', '.wwkww.', '.w.w.w.', '.......'],
+  aura: ['B......', 'BGGGGG.', 'BGlllG.', 'BGGGGG.', 'BGGG...', 'B......', 'B......'], // a little banner: a Support ally's aura
 };
 ICON_COL.q = '#fff6b0';
 const iconCache = new Map();
@@ -415,9 +416,10 @@ G.statusIcon = (key, pol) => { // pol: 1 buff (green rim, ▲), -1 debuff (red r
 // every timed effect on a unit, in a fixed order so the row never shuffles: buffs first, then afflictions
 G.unitIcons = (u) => {
   const out = [], st = u.status || {}; let atk = 1, arm = 0, aspd = 1, spd = 1, hot = false, ls = false;
-  for (const b of u.buffs || []) { if (b.k === 'atk') atk *= b.v; else if (b.k === 'armor') arm += b.v; else if (b.k === 'aspd') aspd *= b.v; else if (b.k === 'spd') spd *= b.v; else if (b.k === 'hot') hot = true; else if (b.k === 'ls') ls = true; }
+  let aura = false;
+  for (const b of u.buffs || []) { if (b.aura) { aura = true; continue; } /* trait auras get their own banner icon */ if (b.k === 'atk') atk *= b.v; else if (b.k === 'armor') arm += b.v; else if (b.k === 'aspd') aspd *= b.v; else if (b.k === 'spd') spd *= b.v; else if (b.k === 'hot') hot = true; else if (b.k === 'ls') ls = true; }
   if (atk > 1.01) out.push(['sword', 1]); if (arm > 0) out.push(['shield', 1]); if (aspd > 1.01) out.push(['fast', 1]); if (spd > 1.01) out.push(['boot', 1]);
-  if (hot) out.push(['regen', 1]); if (ls) out.push(['fang', 1]);
+  if (hot) out.push(['regen', 1]); if (ls) out.push(['fang', 1]); if (aura) out.push(['aura', 1]);
   if (atk < 0.99) out.push(['sword', -1]); if (arm < 0) out.push(['shield', -1]); if (aspd < 0.99) out.push(['fast', -1]); if (spd < 0.99) out.push(['boot', -1]);
   if (u.burn > 0) out.push(['flame', 0]); if (st.poison) out.push(['poison', 0]); if (st.frozen > 0) out.push(['ice', 0]); else if (st.frost) out.push(['snow', 0]);
   if (st.shock > 0) out.push(['bolt', 0]); if (st.acid) out.push(['acid', 0]); if (u.stun > 0 && !(st.frozen > 0) && !(st.shock > 0)) out.push(['stun', 0]);
@@ -428,7 +430,7 @@ G.unitIcons = (u) => {
 // what an overhead icon means for this unit right now (hover / hold one to read it)
 G.statusInfo = (u, k, pol) => {
   const pct = (v) => Math.round(Math.abs(v - 1) * 100), st = u.status || {}, bs = u.buffs || [];
-  const prod = (key) => bs.filter((b) => b.k === key).reduce((m, b) => m * b.v, 1), sum = (key) => bs.filter((b) => b.k === key).reduce((m, b) => m + b.v, 0);
+  const prod = (key) => bs.filter((b) => b.k === key && !b.aura).reduce((m, b) => m * b.v, 1), prod2 = (key) => bs.filter((b) => b.k === key && b.aura).reduce((m, b) => m * b.v, 1), sum = (key) => bs.filter((b) => b.k === key).reduce((m, b) => m + b.v, 0);
   const secs = (t) => (t > 0 ? ` (${t.toFixed(1)}s left)` : '');
   const left = (key) => { const ts = bs.filter((b) => b.k === key).map((b) => b.t || 0); return ts.length ? secs(Math.max(...ts)) : ''; };
   const troll = /troll/.test((u.def && u.def.id) || '');
@@ -451,6 +453,7 @@ G.statusInfo = (u, k, pol) => {
     'acid0': ['Acid', `Eaten by acid: loses 15 armor and takes acid damage over time${st.acid ? secs(st.acid.t) : ''}.${troll ? ' An acid-burned troll heals 50% less.' : ''}`],
     'stun0': (u.held || u.fall) && !(u.stun > 0) ? ['Helpless', 'Grabbed or dropped from the sky: can\'t act until it lands.'] : ['Stunned', `Can't move or attack${secs(u.stun)}.`],
     'charm0': ['Charmed', `Bewitched: fights for the other side${u.charm ? secs(u.charm.t) : ''}.`],
+    'aura1': ['Support aura', `A nearby Support ally${u.auraBy && u.auraBy.def ? ' (' + u.auraBy.def.name + ')' : ''} speeds its attacks by ${pct(prod2('aspd'))}%${bs.some((b) => b.aura && b.k === 'armor') ? ' and gives +' + Math.round(bs.filter((b) => b.aura && b.k === 'armor').reduce((m, b) => m + b.v, 0)) + ' armor' : ''}. (The Support class trait: allies take only the strongest aura near them.)`],
     'skull0': ['Undead thrall', 'Raised from the dead to fight on: weaker than it was in life.'],
   }[k + pol] || [k, ''];
   return { name: I[0], desc: I[1], col: pol > 0 ? '#5aff7a' : pol < 0 ? '#ff6a7a' : '#d090ff', k, pol };
@@ -679,6 +682,6 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, true); // the near half of the sweep, in front of the body
     if (RL) rope(false);
     if (u.burn > 0) for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#ff6a1a' : '#ffd040'; c.fillRect(x - u.rad + ((k * 7 + time * 50) % (u.rad * 2)), y - h * 0.4 - ((time * 30 + k * 5) % (h * 0.6)), 2, 3); }
-    const bf = u.buffs.find((b) => b.k === 'armor'); if (bf) { const mc = G.massCenter(f); G.forceField(c, x + vf * mc.cx, y + mc.cy, Math.max(u.rad + 4, mc.r + 3), time, u.id || 0); } // shielded: a see-through blue bubble, centred on the body itself
+    const bf = u.buffs.find((b) => b.k === 'armor' && !b.aura); if (bf) { const mc = G.massCenter(f); G.forceField(c, x + vf * mc.cx, y + mc.cy, Math.max(u.rad + 4, mc.r + 3), time, u.id || 0); } // shielded: a see-through blue bubble, centred on the body itself
   }
 };

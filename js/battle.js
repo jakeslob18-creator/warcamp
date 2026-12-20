@@ -32,6 +32,10 @@ G.Battle = function (cfg) {
   }
   function statHeal(who, u, amt) { const r = statRow(who || u); if (r && amt > 0 && teamOf(who || u) === teamOf(u)) r.heal += amt; }
   B.statRows = () => { for (const u of B.units) if (u.card) statRow(u); return [...B.stats.values()]; }; // every fielded card has a row, even at 0
+  // the same ability doesn't stack on one unit: a second cast (by the same unit or another of its kind) refreshes the
+  // buff, keeping the stronger value and the longer time. Different abilities, spells and auras still add up
+  const abilSrc = () => { const a = ACTOR; return a && a.def && a.def.ability ? 'ab:' + a.def.ability.id : null; };
+  function addBuff(u, b, src) { if (src) { b.src = src; const o = u.buffs.find((x) => x.src === src && x.k === b.k); if (o) { const stronger = b.k === 'armor' || b.k === 'hot' || b.k === 'ls' ? b.v > o.v : Math.abs(b.v - 1) > Math.abs(o.v - 1); if (stronger) o.v = b.v; o.t = Math.max(o.t, b.t); return; } } u.buffs.push(b); }
   const withCtx = (k, v, f) => { const pc = CREDIT, pa = ACTOR; if (k === 'c') CREDIT = v; else ACTOR = v; try { return f(); } finally { CREDIT = pc; ACTOR = pa; } };
   T.onSpawn = (k, x, y) => (k === 'smoke' ? FX.smoke(x, y) : FX.splinters(x, y));
   const X0 = Math.max(6, (T.campX || 0) + 4), X1 = T.wallX ? T.wallX - 6 : T.W - 6, Y0 = T.Y0 != null ? T.Y0 : 26, Y1 = T.Y1 != null ? T.Y1 : T.H - 6; // (a ship keeps everyone between its rails)
@@ -269,7 +273,7 @@ G.Battle = function (cfg) {
     else if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
     else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
     if (src && src.alive && src.manaMax) src.mana = Math.min(src.manaMax, src.mana + 8);
-    for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { v.buffs.push({ k: 'aspd', v: 1.5, t: 3 }); if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }
+    for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { const fz = v.buffs.find((x) => x.src === 'gobFrenzy'); if (fz) fz.t = 3; else v.buffs.push({ k: 'aspd', v: 1.5, t: 3, src: 'gobFrenzy' }); /* refreshed, never stacked: a swarm losing ten goblins doesn't go 50x faster */ if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }
     // plague: victims of infected units rise as weakened zombies on the infector's team
     if (infects && !gib && !['Constructs', 'Undead', 'Angels'].includes(t.def.race))
       B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: src.team, uid: (src.card && src.card.uid) || 'z' });
@@ -455,10 +459,10 @@ G.Battle = function (cfg) {
       }
       case 'snack': heal(u, u.maxhp * (T2 ? 0.6 : 0.5)); if (T2) u.burn = 0; FX.text(u.x, u.y - 22, 'nom', '#e8c860', 0.8);
         if (T3) for (const v of alliesOf(u)) if (v !== u && dist(u, v) < 45) heal(v, v.maxhp * 0.3); break;
-      case 'warcry': for (const v of alliesOf(u)) if (dist(u, v) < 70) { v.buffs.push({ k: 'atk', v: 1.5, t: 4 }); if (T2) v.buffs.push({ k: 'armor', v: 15, t: 4 }); if (T3) heal(v, v.maxhp * 0.15); }
+      case 'warcry': for (const v of alliesOf(u)) if (dist(u, v) < 70) { addBuff(v, { k: 'atk', v: 1.5, t: 4 }, 'warcry'); if (T2) addBuff(v, { k: 'armor', v: 15, t: 4 }, 'warcry'); if (T3) heal(v, v.maxhp * 0.15); }
         FX.ring(u.x, u.y, 70, '#ff6a3a'); S.play('roar'); break;
-      case 'shieldwall': u.buffs.push({ k: 'armor', v: T2 ? 45 : 35, t: T2 ? 5 : 4 }); FX.ring(u.x, u.y, 10, '#6ab0ff'); S.play('clank');
-        if (T3) { for (const v of alliesOf(u)) if (v !== u && dist(u, v) < 45) v.buffs.push({ k: 'armor', v: 25, t: 4 }); FX.ring(u.x, u.y, 45, '#6ab0ff'); } break;
+      case 'shieldwall': addBuff(u, { k: 'armor', v: T2 ? 45 : 35, t: T2 ? 5 : 4 }, 'shieldwall'); FX.ring(u.x, u.y, 10, '#6ab0ff'); S.play('clank');
+        if (T3) { for (const v of alliesOf(u)) if (v !== u && dist(u, v) < 45) addBuff(v, { k: 'armor', v: 25, t: 4 }, 'shieldwall'); FX.ring(u.x, u.y, 45, '#6ab0ff'); } break;
       case 'firepot': shoot(u, t, { kind: 'pot', dmg: AP * (T2 ? 3 : 1.5), aoe: T3 ? 30 : T2 ? 20 : 16, ignite: 1, arc: 30, speed: 140, aim: { x: t.x, y: t.y } }); break;
       case 'volley': { const es = enemiesOf(u).filter((v) => dist(v, t) < 70 && !(v.invis > 0)), n = T3 ? 9 : T2 ? 6 : 4;
         for (let i = 0; i < n; i++) { const v = es[(R() * es.length) | 0] || t; shoot(u, v, { kind: 'arrow', dmg: AP, speed: 240 + (i % 4) * 20 }); } break; }
@@ -1021,10 +1025,13 @@ G.Battle = function (cfg) {
     // auras (Angels heal, Support haste)
     B.auraT = (B.auraT || 0) - dt;
     if (B.auraT <= 0) { B.auraT = 0.5;
+      const best = new Map(); // the Support trait: each ally takes the single strongest aura near it (several supports don't stack)
       for (const a of B.units) if (a.alive && !a.gone && (a.angelAura || a.supportAura)) for (const v of B.units) if (v.alive && !v.gone && v.team === a.team && dist(a, v) < 70) {
         if (a.angelAura) { healQ(v, v.maxhp * a.angelAura * 0.5, a); if (R() < 0.12) FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#ffe9a0', 1); }
-        if (a.supportAura) { v.buffs.push({ k: 'aspd', v: 1 + a.supportAura, t: 0.6 }); if (a.supportArmor) v.buffs.push({ k: 'armor', v: a.supportArmor, t: 0.6 }); }
-      } }
+        if (a.supportAura) { const o = best.get(v); if (!o || a.supportAura > o.s || (a.supportAura === o.s && (a.supportArmor || 0) > o.a)) best.set(v, { s: a.supportAura, a: a.supportArmor || 0, by: a }); }
+      }
+      for (const v of B.units) { if (!v.buffs) continue; for (let i = v.buffs.length - 1; i >= 0; i--) if (v.buffs[i].aura) v.buffs.splice(i, 1); v.auraBy = null; } // last tick's aura, replaced (never doubled up)
+      for (const [v, o] of best) { v.buffs.push({ k: 'aspd', v: 1 + o.s, t: 0.6, aura: 'support' }); if (o.a) v.buffs.push({ k: 'armor', v: o.a, t: 0.6, aura: 'support' }); v.auraBy = o.by; } }
     FX.update(dt);
     const SD = G.SUDDEN_DEATH || 120; // overtime: after this many seconds everyone starts to wither, faster and faster
     if (B.time > SD && !B.over) for (const u of B.units) if (u.alive) damageTick(u, u.maxhp * 0.02 * (B.time - SD) * dt * 0.5); // (not once it's over: survivors stand on the field for the result / view)
@@ -1048,7 +1055,7 @@ G.Battle = function (cfg) {
     explode: (x, y, r, dmg, src, o) => explode(x, y, r, dmg, src, o || {}),
     summon, transform: (u, id, o) => doTransform(u, id, o || {}),
     channel: (u, dur, fn) => { u.channel = { id: 'custom', t: dur, tick: 0, fn, el: 0 }; },
-    buff: (u, k, v, t) => u.buffs.push(k === 'hot' ? { k, v, t, by: CREDIT || ACTOR || undefined } : { k, v, t }), // heal-over-time remembers its healer (stats)
+    buff: (u, k, v, t, src) => addBuff(u, k === 'hot' ? { k, v, t, by: CREDIT || ACTOR || undefined } : { k, v, t }, src === undefined ? abilSrc() : src), // heal-over-time remembers its healer (stats); the same ability's buff refreshes rather than stacks
     charm, swallow, burrow,
     enemies: enemiesOf, allies: alliesOf, dist, flying,
     nearest: (u, list) => (list || []).reduce((b, v) => (!b || dist(u, v) < dist(u, b) ? v : b), null),
