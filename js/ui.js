@@ -62,10 +62,11 @@ G.unitInfo = (c, card, w, o = {}) => {
       G.txt(c, v, x + 10, yy + 2 + S(12.5), '#ffe0b0', S(13), 'left', true); if (def.radius && def.radius < 200) G.txt(c, `radius ${def.radius}`, x + w - 10, yy + 2 + S(12.5), '#b8b0c8', S(10), 'right'); });
   } else {
     const st = G.tierStats(def, tier);
-    const cells = [[G.icons.sword, Math.round(st.atk), 'ATK', '#ffb0a0'], [G.icons.shield, st.armor + '%', 'ARMOR', '#b8d0ff'], [G.icons.heart, G.fmtNum ? G.fmtNum(st.hp) : st.hp, 'HP', '#ff8a9a'], [null, '×' + st.count, 'UNITS', '#e8dcc0']];
+    const swd = G.statSprite ? G.statSprite('sword') : G.icons.sword;
+    const cells = [[swd, Math.round(st.atk), 'ATK', '#ffb0a0'], [G.icons.shield, st.armor + '%', 'ARMOR', '#b8d0ff'], [G.icons.heart, G.fmtNum ? G.fmtNum(st.hp) : st.hp, 'HP', '#ff8a9a'], [null, '×' + st.count, 'UNITS', '#e8dcc0']];
     add(S(32), (x, yy) => { inset(c, x, yy + 2, w, S(27), 'rgba(255,255,255,0.12)'); const cw2 = w / 4;
       cells.forEach(([ic, v, lab, col], i) => { const cx = x + cw2 * i + cw2 / 2;
-        if (ic) c.drawImage(ic, Math.round(cx - S(17)), Math.round(yy + 2 + S(4)), S(12), S(12));
+        if (ic) { const ih = ic === swd ? S(16) : S(12), iw = ic === swd ? ih * ic.width / ic.height : S(12); c.drawImage(ic, Math.round(cx - S(11) - iw / 2), Math.round(yy + 2 + S(10) - ih / 2), Math.round(iw), Math.round(ih)); }
         G.txt(c, String(v), cx + (ic ? S(3) : 0), yy + 2 + S(10), col, S(13), 'center', true);
         G.txt(c, lab, cx, yy + 2 + S(22), '#8a8098', S(7.5), 'center', false); if (i) { c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(x + cw2 * i, yy + 6, 1, S(19)); } }); });
     const tags = [def.ranged ? 'Ranged' : 'Melee', def.fly && 'Flies', def.rogue && 'Stealth', def.heavy && 'Heavy', (def.dmgType || def.element) && (def.dmgType || def.element)[0].toUpperCase() + (def.dmgType || def.element).slice(1), def.lifesteal && 'Lifesteal', def.regen && 'Regenerates', def.revive && 'Revives', def.transform && 'Shapeshifts', def.infect && 'Infects', def.druid && 'Druid'].filter(Boolean);
@@ -355,7 +356,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'Working title · prototype v0.9.1', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'Working title · prototype v0.9.2', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

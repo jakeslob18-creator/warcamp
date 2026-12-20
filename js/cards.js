@@ -183,13 +183,13 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const pal = { L: '#f2f6fa', S: '#9aa8ba', Y: '#ffe27a', G: '#e0a428', O: '#a0661a', B: '#7a4422', b: '#4a2814',
       r: '#d42a44', l: '#ff6e80', h: '#ffd2da', d: '#8a1022' };
     let w, hgt, cells = [];
-    if (kind === 'sword') { // blade up-right, crossguard, grip, pommel (one notch bigger than before)
-      w = 18; hgt = 18;
-      cells.push([15, 0, 'L']);
-      for (let i = 0; i <= 8; i++) { cells.push([14 - i, 1 + i, 'L'], [15 - i, 1 + i, 'S']); }
-      [[3, 8, 'O'], [4, 9, 'G'], [5, 10, 'Y'], [6, 11, 'G'], [7, 12, 'O']].forEach((q) => cells.push(q));
-      cells.push([4, 11, 'B'], [3, 12, 'b'], [2, 13, 'B'], [1, 14, 'Y'], [0, 15, 'G']);
-      cells = cells.map(([x, y, k]) => [x + 1, y + 1, k]);
+    if (kind === 'sword') { // an upright silver broadsword: wide blade with a fuller (the number sits on it), steel crossguard, leather grip, pommel
+      const rows = [
+        '........e........', '.......elm.......', '......elLmd......', '.....elLfmmd.....', '....elLLfmmdd....', '....elLLfmmdd....', '....elLLfmmdd....', '....elLLfmmdd....',
+        '....elLLfmmdd....', '....elLLfmmdd....', '....elLLfmmdd....', '.hhhhhhhhhhhhhhh.', 'gssssssssssssssss', 'g...............g', '.......tTt.......', '.......TtT.......', '......pPPpp......', '.......ppp.......'];
+      const SW = { e: '#f4f7fb', l: '#d6dee8', L: '#bcc7d4', f: '#7f8ca0', m: '#a6b2c2', d: '#717e92', h: '#e4eaf2', s: '#7c899c', g: '#56627a',
+        t: '#5a3820', T: '#7a5232', p: '#b8c3d0', P: '#eef2f7' };
+      w = 19; hgt = 20; rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') cells.push([x + 1, y + 1, SW[ch]]); }));
     } else if (kind === 'heart') {
       const rows = ['..lll.....rrr..', '.lhhll...rrrrr.', 'lhhhlll.rrrrrrr', 'lhhllllrrrrrrrr', 'lhlllrrrrrrrrrd', 'llrrrrrrrrrrrrd', '.rrrrrrrrrrrrd.',
         '..rrrrrrrrrrd..', '...rrrrrrrrd...', '....rrrrrrd....', '.....rrrrd.....', '......rrd......', '.......d.......'];
@@ -209,6 +209,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     G.Art.finish(cv, { seed: 7, noise: 0, grad: 0.06, outline: '#140c10' });
     return (PIX[kind] = cv);
   }
+  G.statSprite = pixSprite; // the card stat emblems (sword / shield / heart), also used by the details panel
   const blit = (c, kind, cx, cy, k) => { const cv = pixSprite(kind); c.imageSmoothingEnabled = false; c.drawImage(cv, Math.round(cx - (cv.width * k) / 2), Math.round(cy - (cv.height * k) / 2), cv.width * k, cv.height * k); return cv; };
   // one number size per card width (smaller than before); every number on a card uses it
   const statLayout = (c, w) => ({ NUM: Math.max(9, Math.min(12.5, Math.round(w * 0.25) / 2)), k: w >= 104 ? 2 : 1 });
@@ -226,7 +227,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     }
     if (style === 'C') { // corners
       const by = ay + ah - (8 * k) - 1;
-      blit(c, 'sword', ax + 8 * k, by, k); G.txt(c, atk, ax + 8 * k + 0.5, by, '#fff3d6', NUM, 'center', true);
+      blit(c, 'sword', ax + 8 * k, by + 0.5 * k, k); G.txt(c, atk, ax + 8 * k + 0.5, by - 1 * k, '#ffffff', NUM, 'center', true);
       blit(c, 'heart', ax + aw - 7 * k, by, k); G.txt(c, hp, ax + aw - 7 * k, by - k * 0.5, '#ffffff', NUM, 'center', true);
       const cr = Math.max(6, Math.round(NUM * 0.72)), sy2 = ay + cr * 2 + 4 + 7 * k;
       blit(c, 'shield', ax + aw - cr - 1, sy2, k); G.txt(c, arm, ax + aw - cr - 1, sy2 - k * 0.5, '#ffffff', NUM, 'center', true);
@@ -234,7 +235,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     }
     // A (default): sword / shield / heart evenly along the bottom, numbers on top
     const cy = ay + ah - Math.round(8.5 * k) - 1, s1 = ax + aw / 6, s2 = ax + aw / 2, s3 = ax + aw * 5 / 6;
-    blit(c, 'sword', s1 - k * 2, cy, k); G.txt(c, atk, s1 + k * 1.5, cy, '#fff3d6', NUM, 'center', true); // keep the hilt and tip peeking out
+    blit(c, 'sword', s1, cy + 0.5 * k, k); G.txt(c, atk, s1, cy - k, '#ffffff', NUM, 'center', true); // the number sits on the blade, guard and grip below it
     blit(c, 'shield', s2, cy, k); G.txt(c, arm, s2, cy - k * 0.5, '#ffffff', NUM, 'center', true);
     blit(c, 'heart', s3, cy - k * 0.5, k); G.txt(c, hp, s3, cy - k, '#ffffff', NUM, 'center', true);
     return cy - 8 * k;

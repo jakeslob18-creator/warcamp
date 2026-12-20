@@ -157,9 +157,9 @@ G.tierStats = (def, tier) => {
   const swarm = def.count >= 3;
   return {
     count: def.count + (swarm ? (tier - 1) * 2 : 0),
-    hp: Math.round(def.hp * m),
+    hp: Math.round(def.hp * m * (def.tierHp ? def.tierHp[tier - 1] : 1)), // tierHp: per-tier health-only multiplier
     atk: Math.round(def.atk * m * 10) / 10,
-    armor: Math.min(90, def.armor + (tier - 1) * 5),
+    armor: Math.min(90, Math.round(def.armor * (def.tierArmor ? def.tierArmor[tier - 1] : 1)) + (tier - 1) * 5), // tierArmor: per-tier multiplier on base armor (e.g. thin-scaled wyrmlings)
   };
 };
 

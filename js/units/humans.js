@@ -285,6 +285,12 @@
     const pad = (x, front) => { if (!s.pauldron) return; const pc = front ? s.pauldron : shade(s.pauldron, -0.25); P.e3(x, shY - 0.2 * u, 1.7 * u * b, 1.25 * u, pc); if (s.pauldronSpike && front) P.p([[x - 0.6 * u, shY - 1.2 * u], [x - 0.2 * u, shY - 2.8 * u], [x + 0.5 * u, shY - 1.1 * u]], STEEL_L); if (s.pauldronTrim && front) P.r(x - 1.5 * u, shY + 0.6 * u, 3 * u, 1, s.pauldronTrim); };
     pad(cx - tW * 0.4, false);
 
+    if (s.familiar) { // a bird perched on the back shoulder (drawn before the head: it sits behind it)
+      const fx = cx - tW * 0.42, fy2 = shY - 1.8 * u, fc = s.familiar === 'raven' ? '#2a2630' : '#8a6a4a';
+      P.e3(fx, fy2, 1.5 * u * 0.8 + 0.6, 1.1 * u, fc); P.e(fx + 1.2 * u * 0.8, fy2 - 0.8 * u, 0.9 * u * 0.8 + 0.4, 0.8 * u, fc);
+      P.px(fx + 1.5 * u * 0.8, fy2 - 0.9 * u, s.familiar === 'raven' ? '#ff4a3a' : '#ffd040'); P.px(fx + 2.3 * u * 0.8, fy2 - 0.6 * u, '#e0a030');
+      P.p([[fx - 1.2 * u, fy2 + 0.2 * u], [fx - 2.6 * u, fy2 + 1.2 * u], [fx - 0.6 * u, fy2 + 0.8 * u]], shade(fc, -0.2));
+    }
     // --- head
     if (s.hood) P.e3(hx - 0.2 * u, hy + 0.1 * u, hr * 1.28, hr * 1.22, s.hood);
     if (s.hair && s.hairStyle === 'long') P.p3([[hx - hr * 0.9, hy - hr * 0.6], [hx + hr * 0.2, hy - hr * 0.9], [hx - hr * 0.3, hy + hr * 2.1], [hx - hr * 1.2, hy + hr * 1.8]], s.hair);
@@ -304,14 +310,14 @@
     if (s.beard) { P.p([[hx - hr * 0.35, hy + hr * 0.15], [hx + hr * 1.05, hy + hr * 0.15], [hx + hr * 0.5, hy + hr * (s.beardLen || 1.6)], [hx - hr * 0.1, hy + hr * (s.beardLen || 1.6) * 0.8]], s.beard); P.px(hx + hr * 0.3, hy + hr * 0.6, shade(s.beard, 0.3)); }
     // face: the eye is a pixel pair facing forward — the white behind, the black pupil in front — under a brow
     // (casters whose eyes used to glow keep the glow on the brow instead)
-    const ex = hx + hr * 0.45 - 0.5, ey = hy + hr * 0.08;
-    const eyeAt = [], eye2 = (y = ey) => { const X = Math.round(ex), Y = Math.round(y), k = hr >= 6 ? 2 : 1; P.r(X, Y, k, k, '#ffffff'); P.r(X + k, Y, k, k, '#140c10'); eyeAt.push([X, Y, k]); };
+    const ex = hx + hr * 0.33 - (hr >= 6 ? 2 : 1) - 0.6, ey = hy + hr * 0.08; // pupil a third of the way back from the face, the white just behind it
+    const eyeAt = [], eye2 = (y = ey, x = ex) => { const X = Math.round(x), Y = Math.round(y), k = hr >= 6 ? 2 : 1; P.r(X, Y, k, k, '#ffffff'); P.r(X + k, Y, k, k, '#140c10'); eyeAt.push([X, Y, k]); };
     if (s.mask) P.r(hx - hr * 0.1, hy + hr * 0.18, hr * 1.25, hr * 0.55, s.mask);
     P.r(ex - 1.3, ey - 1.2, 3, 1, s.glowEyes || shade(s.hair || skin, -0.35)); // brow
-    eye2();
     if (!s.mask && !s.beard) P.px(hx + hr * 0.55, hy + hr * 0.55, shade(skin, -0.45));
     if (s.scar) P.l(hx + hr * 0.1, hy - hr * 0.5, hx + hr * 0.6, hy + hr * 0.3, 0.6, '#a04a4a');
     if (s.warpaint) { P.r(hx + hr * 0.1, hy + hr * 0.05, hr * 0.8, 1, s.warpaint); }
+    eye2(); // after scars and paint, so face markings sit under the eye
     // headgear
     let crestY = hy - hr;
     const HG = s.headgear;
@@ -341,18 +347,12 @@
     if (s.circlet) { P.r(hx - hr * 0.95, hy - hr * 0.55, hr * 1.9, 1, s.circlet); if (s.circletGem) P.px(hx + hr * 0.15, hy - hr * 0.55, s.circletGem); }
     if (s.crown) { P.r(hx - hr * 0.9, hy - hr * 1.0, hr * 1.8, 1, s.crown); for (let k = 0; k < 4; k++) P.px(hx - hr * 0.8 + k * hr * 0.55, hy - hr * 1.2 - (k % 2), s.crownGem && k === 1 ? s.crownGem : s.crown); }
     if (s.plume) { P.p([[hx - hr * 0.1, crestY + 0.5], [hx - hr * 1.7, crestY - hr * 0.6], [hx - hr * 1.2, crestY - hr * 0.1], [hx - hr * 0.3, crestY + hr * 0.1]], s.plume); P.px(hx - hr * 1.3, crestY - hr * 0.4, shade(s.plume, 0.35)); }
-    if (HG && HG !== 'great' && !s.mask) eye2(); // eyes always readable under brims and helms
-    if (HG === 'great') eye2(hy - hr * 0.12); // a great helm shows the eye through its visor slit
+    if (HG && HG !== 'great') eye2(); // eyes always readable under brims and helms (masks only cover the lower face)
+    if (HG === 'great') eye2(hy - hr * 0.12, Math.max(ex, hx + hr * 0.1 + 0.5)); // a great helm shows the eye through its visor slit (kept inside the slit)
     if (s.halo) { const hy2 = Math.min(crestY, hy - hr) - hr * 1.0, hc = s.halo; // floating ring with a clear gap above the head
       g.save(); g.strokeStyle = hc; g.lineWidth = 1.1; g.beginPath(); g.ellipse(hx - hr * 0.1, hy2, hr * 1.25, hr * 0.55, -0.1, 0, Math.PI * 2); g.stroke(); g.restore();
       P.px(hx - hr * 0.9, hy2 - hr * 0.3, '#ffffff'); P.px(hx + hr * 0.8, hy2 + hr * 0.3, shade(hc, -0.25)); }
     if (s.feather) P.l(hx - hr * 0.6, hy - hr * 0.8, hx - hr * 1.6, hy - hr * 1.9, 1, s.feather);
-    if (s.familiar) { // a bird perched on the back shoulder
-      const fx = cx - tW * 0.42, fy2 = shY - 1.8 * u, fc = s.familiar === 'raven' ? '#2a2630' : '#8a6a4a';
-      P.e3(fx, fy2, 1.5 * u * 0.8 + 0.6, 1.1 * u, fc); P.e(fx + 1.2 * u * 0.8, fy2 - 0.8 * u, 0.9 * u * 0.8 + 0.4, 0.8 * u, fc);
-      P.px(fx + 1.5 * u * 0.8, fy2 - 0.9 * u, s.familiar === 'raven' ? '#ff4a3a' : '#ffd040'); P.px(fx + 2.3 * u * 0.8, fy2 - 0.6 * u, '#e0a030');
-      P.p([[fx - 1.2 * u, fy2 + 0.2 * u], [fx - 2.6 * u, fy2 + 1.2 * u], [fx - 0.6 * u, fy2 + 0.8 * u]], shade(fc, -0.2));
-    }
     // floating orbs / embers around the caster
     if (s.orbs) { const f = ph * 1.57; for (let k = 0; k < s.orbs; k++) { const a = f + k * (6.283 / s.orbs); P.e(cx + Math.cos(a) * tW * 1.1, tTop - 0.5 * u + Math.sin(a) * 1.4 * u, 0.9, 0.9, s.orbCol || '#8af0ff'); P.px(cx + Math.cos(a) * tW * 1.1 - 0.3, tTop - 0.8 * u + Math.sin(a) * 1.4 * u, '#ffffff'); } }
     if (s.embers) { const R = rng(ph * 11 + 3); for (let k = 0; k < s.embers; k++) P.px(cx - tW + R() * tW * 2.2, tTop - 2 * u + R() * (fy - tTop), R() < 0.5 ? '#ff8a2a' : '#ffd040'); }

@@ -60,8 +60,9 @@
     war_elephant: { hp: 225 },
     lava_golem: { hp: 220 },
     // --- legendaries (dragons: weak wyrmlings, huge adults) ---
-    red_dragon: { tierMul: [0.55, 1.5, 2.95] }, white_dragon: { tierMul: [0.55, 1.5, 2.95] }, green_dragon: { tierMul: [0.55, 1.5, 2.95] },
-    blue_dragon: { tierMul: [0.55, 1.5, 2.95] }, black_dragon: { tierMul: [0.55, 1.5, 2.95] },
+    // wyrmlings (T1) have thinner scales (55% of the adult's armor) and a little less health
+    red_dragon: { tierMul: [0.55, 1.5, 2.95], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, white_dragon: { tierMul: [0.55, 1.5, 2.95], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, green_dragon: { tierMul: [0.55, 1.5, 2.95], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
+    blue_dragon: { tierMul: [0.55, 1.5, 2.95], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, black_dragon: { tierMul: [0.55, 1.5, 2.95], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
     phoenix: { hp: 230, atk: 24 },
     planetar: { atk: 30 },
     goblin_king: { hp: 380, atk: 28, tierMul: [1, 1.7, 2.9] },
@@ -76,4 +77,10 @@
   };
   G.BALANCE = B;
   for (const id in B) { const d = G.UNITS[id]; if (d) Object.assign(d, B[id]); }
+  // v0.9.1: at common and uncommon, squads (2+ bodies) outclassed single units of the same rarity (dire wolves shredding the
+  // bear), so squads lose 5% health and attack and single units gain 5% (health to the nearest whole point, attack to 0.1)
+  for (const id in G.UNITS) {
+    const d = G.UNITS[id]; if (!d || d.hidden || d.enemyOnly || (d.rarity !== 'common' && d.rarity !== 'uncommon')) continue;
+    const f = (d.count || 1) >= 2 ? 0.95 : 1.05; d.hp = Math.max(1, Math.round(d.hp * f)); d.atk = Math.round(d.atk * f * 10) / 10;
+  }
 })();

@@ -197,7 +197,7 @@
     if (atk) { P.p([[hx + hr * 0.05, hy + hr * 0.48], [hx + hr * 1.05, hy + hr * 0.42], [hx + hr * 0.75, hy + hr * 1.0], [hx + hr * 0.15, hy + hr * 0.9]], '#5a1018'); P.px(hx + hr * 0.3, hy + hr * 0.52, C.white); P.px(hx + hr * 0.8, hy + hr * 0.48, C.white); }
     else { P.l(hx + hr * 0.02, hy + hr * 0.62, hx + hr * 0.98, hy + hr * 0.55, 1.1, sk.dd); P.px(hx + hr * 0.55, hy + hr * 0.7, C.white); }
     if (o.scar) P.l(hx + hr * 0.1, hy - hr * 0.6, hx + hr * 0.5, hy + hr * 0.1, 1.1, sk.dd);
-    G.eye = [ex, ey - 0.3, hr >= 6 ? 2 : 1]; eye2(P, ...G.eye);
+    { const k = hr >= 6 ? 2 : 1; G.eye = [hx + hr * 0.33 - k - 0.6, ey - 0.3, k]; } eye2(P, ...G.eye); // pupil a third of the way back from the face
   }
   function headOrc(G, o = {}) {
     const { P, hx, hy, hr, atk, sk } = G;
@@ -212,7 +212,7 @@
     for (const tx of [hx + hr * 0.5, hx + hr * 1.05]) P.p([[tx - hr * 0.14, hy + hr * 0.7], [tx + hr * 0.02, hy + hr * (0.7 - tl)], [tx + hr * 0.16, hy + hr * 0.7]], C.bone);
     if (o.scar) { P.l(hx + hr * 0.6, hy - hr * 0.8, hx + hr * 0.75, hy + hr * 0.2, 1.1, shade(sk.b, 0.25)); }
     if (o.paint) { P.r(hx + hr * 0.25, hy - hr * 0.05, hr * 0.9, Math.max(1, hr * 0.22), o.paint); }
-    G.eye = [hx + hr * 0.4, hy - hr * 0.16, hr >= 6 ? 2 : 1]; eye2(P, ...G.eye);
+    { const k = hr >= 6 ? 2 : 1; G.eye = [hx + hr * 0.33 - k - 0.6, hy - hr * 0.16, k]; } eye2(P, ...G.eye); // pupil a third of the way back from the face
   }
   function headHob(G, o = {}) {
     const { P, hx, hy, hr, atk, sk } = G;
@@ -222,7 +222,7 @@
     P.se(hx + hr * 0.35, hy + hr * 0.45, hr * 0.85, hr * 0.52, sk.b, 0.8);
     P.e(hx + hr * 1.0, hy + hr * 0.1, hr * 0.36, hr * 0.34, '#6a7aa8'); // blue-tinged hobgoblin nose
     P.l(hx + hr * 0.05, hy - hr * 0.5, hx + hr * 0.8, hy - hr * 0.32, 1.1, sk.dd);
-    G.eye = [hx + hr * 0.3, hy - hr * 0.2, hr >= 6 ? 2 : 1]; eye2(P, ...G.eye);
+    { const k = hr >= 6 ? 2 : 1; G.eye = [hx + hr * 0.33 - k - 0.6, hy - hr * 0.2, k]; } eye2(P, ...G.eye); // pupil a third of the way back from the face
     if (atk) { P.p([[hx + hr * 0.15, hy + hr * 0.55], [hx + hr * 1.1, hy + hr * 0.5], [hx + hr * 0.9, hy + hr * 0.95]], '#4a0e14'); P.px(hx + hr * 0.4, hy + hr * 0.58, C.white); P.px(hx + hr * 0.8, hy + hr * 0.55, C.white); }
     else { P.l(hx + hr * 0.15, hy + hr * 0.62, hx + hr * 1.05, hy + hr * 0.6, 1.1, sk.dd); P.px(hx + hr * 0.5, hy + hr * 0.68, C.white); P.px(hx + hr * 0.85, hy + hr * 0.66, C.white); }
   }
@@ -431,7 +431,7 @@
       headGear(G) { const { P, hx, hy, hr, u } = G;
         if (G.T === 1) P.r(hx + hr * 0.05, hy + hr * 0.3, hr * 1.2, hr * 0.5, '#3a3444');
         else helm.hood(G, G.T >= 3 ? '#16121c' : '#26222e', G.T >= 3 ? null : '#3a3444');
-        if (G.T >= 3) { P.r(hx + hr * 0.1, hy + hr * 0.15, hr * 1.1, hr * 0.7, C.bone); P.px(hx + hr * 0.4, hy + hr * 0.35, C.ink); P.px(hx + hr * 0.8, hy + hr * 0.35, C.ink); P.r(hx + hr * 0.3, hy - hr * 0.2, 2, 1, '#e0a0ff'); } },
+        if (G.T >= 3) { P.r(hx + hr * 0.1, hy + hr * 0.15, hr * 1.1, hr * 0.7, C.bone); P.px(hx + hr * 0.4, hy + hr * 0.35, C.ink); P.px(hx + hr * 0.8, hy + hr * 0.35, C.ink); } }, // (the eye itself is repainted over the hood after this)
       after(G) { if (G.T >= 3 && !G.pose.unarmed) { const { P, hand, bhand, u } = G; P.px(hand[0] + 2 * u, hand[1] + 1.6 * u, '#7dff6a'); P.px(bhand[0] + 1.5 * u, bhand[1] + 1.8 * u, '#7dff6a'); } },
       weapon: () => 'shank', weapon2: (T) => (T >= 2 ? 'shank' : null) },
 
@@ -873,7 +873,7 @@
     P.se(hx, hy, hr * 1.02, hr * 0.94, sk.b);
     for (let k = 0; k < 3; k++) P.l(hx - 2 * s, hy - (3 - k * 0.8) * s, hx + 1.8 * s, hy - (3.2 - k * 0.8) * s, 1, sk.d); // forehead wrinkles
     P.l(hx + 0.6 * s, hy - 1.1 * s, hx + 4.8 * s, hy - 1.4 * s, 1.6 * s, sk.dd); P.l(hx + 0.8 * s, hy - 1.9 * s, hx + 4.4 * s, hy - 2.1 * s, 1, sk.l); // heavy brow
-    for (const ex of [1.7, 4]) eye2(P, hx + ex * s - 1, hy - 0.4 * s, 1, 2); // beady eyes: yellow behind, black pupil in front
+    for (const ex of [1.7, 4]) eye2(P, hx + ex * s - 2, hy - 0.4 * s, 1, 2); // beady eyes, set back from the face: yellow behind, black pupil in front
     P.se(hx + 5.2 * s, hy + 0.9 * s, 1.7 * s, 1.5 * s, sk.b); P.px(hx + 5.8 * s, hy + 1.7 * s, sk.dd); // bulbous nose
     const mouth = [[hx - 0.8 * s, hy + 2.3 * s], [hx + 6 * s, hy + 1.8 * s], [hx + 5.2 * s, hy + 3.4 * s], [hx + 0.6 * s, hy + 3.8 * s]];
     P.p(mouth, MOUTH);
