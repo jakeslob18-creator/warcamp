@@ -67,15 +67,21 @@
     planetar: { atk: 30 },
     goblin_king: { hp: 380, atk: 28, tierMul: [1, 1.7, 2.9] },
     storm_giant: { tierMul: [1, 1.7, 2.9] },
-    necromancer: { hp: 340 },
+    necromancer: { hp: 250 }, // v0.9.9: ranged legendaries carry less health than the melee ones (was 340)
     // --- mythics (≈ a T3 legendary; adult dragons slightly stronger) ---
     purple_wurm: { hp: 1550, atk: 105, armor: 50 },
-    solar: { atk: 68 },
+    solar: { atk: 68, hp: 900 }, // v0.9.9: a ranged mythic stays well under the melee mythics' health (was 1150; Balor 1200)
     balor: { hp: 1200 },
     wyvern_rider: { tierMul: [0.72, 1.5, 2.5] }, // flying makes him hard to answer at T1
     goblin_minion: { hp: 24, atk: 5, armor: 10 }, // the King's and Chieftain's summons
+    // v0.9.9: druids were too strong (top of their rarity in 1v1s). Their beast forms are a little weaker than the real animal
+    // (the Brown Bear is 50 hp, 7.4 attack, 15 armor, 1.2s swings after the solo bonus), and turning heals 35% of the form's
+    // health instead of 50% (the Shapeshifter bonus adds only +10% / +20% for druids)
+    druid_bear: { hp: 48, atk: 7, armor: 14, aspd: 1.25 },
+    druid_stag: { hp: 76, atk: 10.5, armor: 14 }, // no plain stag unit: about 5% off its old numbers
   };
   G.BALANCE = B;
+  for (const id of ['human_druid', 'elf_druid']) { const d = G.UNITS[id]; if (d && d.transform) d.transform = Object.assign({}, d.transform, { heal: 0.35 }); } // was 50%
   for (const id in B) { const d = G.UNITS[id]; if (d) Object.assign(d, B[id]); }
   // v0.9.1: at common and uncommon, squads (2+ bodies) outclassed single units of the same rarity (dire wolves shredding the
   // bear), so squads lose 5% health and attack and single units gain 5% (health to the nearest whole point, attack to 0.1)

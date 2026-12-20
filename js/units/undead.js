@@ -102,17 +102,20 @@
     const hipY = B - 8, ribTop = B - 17 - big, skY = B - 24 - big; // skull top row
     // --- T3 cape / mantle behind
     if (t3) { const cc = draugr ? '#24323e' : archer ? '#1c1a22' : '#4a1018'; P.p([[cx - 2, ribTop], [cx + 1, ribTop], [cx - 2, fy - 1], [cx - 4 + sw, fy], [cx - 7 + sw, fy - 2], [cx - 5, ribTop + 5]], cc); for (let k = 0; k < 3; k++) px(cx - 6 + k * 2 + sw, fy - 1, shade(cc, -0.4)); }
-    // --- back shield (held on the far arm, so the ribcage stays visible)
-    if (v.shield && !(draugr && t3)) {
-      const sx = cx - 5, sy = ribTop + 1;
+    // --- shield: gripped in the back hand (carried at the side, a little behind, so the ribcage stays visible); raised in front of the body to block
+    const hasShield = v.shield && !(draugr && t3), blk = hasShield ? pose.block || 0 : 0;
+    const shieldAt = (sx, sy) => { // a dark rim first, so the shield reads against the body when it's raised in front
+      if (t3) rect(sx - 3, sy - 2, 7, 11, '#100a0e'); else if (t2) P.e(sx + 0.5, sy + 3.5, 4.2, 5.2, '#100a0e'); else rect(sx - 3, sy - 1, 7, 9, '#100a0e');
       if (t3) { rect(sx - 2, sy - 1, 5, 9, PLATE); rect(sx - 1, sy, 3, 7, '#3a4050'); rect(sx - 2, sy - 1, 5, 1, PLATEL); px(sx, sy + 2, BONE); px(sx - 1, sy + 2, BONE); px(sx + 1, sy + 2, BONE); px(sx, sy + 3, '#120a0e'); glows.push([sx, sy + 5, rune]); }
       else if (t2) { const sc = draugr ? '#6a3a24' : '#5a4632'; P.e(sx + 0.5, sy + 3.5, 3.2, 4.2, sc); P.e(sx + 0.5, sy + 3.5, 2.2, 3.2, shade(sc, 0.12)); px(sx, sy + 3, IRON); px(sx + 1, sy + 3, IRON); for (let k = 0; k < 6; k++) { const a = k * 1.05; px(sx + 0.5 + Math.cos(a) * 2.6, sy + 3.5 + Math.sin(a) * 3.4, '#a8acb4'); } }
       else { const sc = draugr ? '#6a4a30' : '#7a5a3a'; rect(sx - 2, sy, 5, 7, sc); pl(sx - 1, sy + 1, sx + 1, sy + 6, shade(sc, -0.45)); rect(sx - 2, sy + 3, 5, 1, shade(sc, -0.3)); px(sx + 1, sy + 1, '#140c10'); }
-    }
+    };
+    const bS = [cx - 2, ribTop + 1], bE = blk ? [cx - 1, ribTop + 5] : [cx - 3 - sw, ribTop + 4];
+    const bH = blk === 2 ? [cx + 4, ribTop + 3] : blk === 1 ? [cx + 2, ribTop + 6] : draugr && t3 ? [cx - 6, ribTop + 2] : hasShield ? [cx - 4 - sw, ribTop + 7] : [cx - 3 - sw, ribTop + 7];
+    if (hasShield && !blk) shieldAt(bH[0] - 1, bH[1] - 5); // the hand bone (drawn next) grips it
     // --- archer quiver(s)
     if (archer && t2) { rect(cx - 4, ribTop - 1, 2, 7, t3 ? '#2a2228' : '#5a3a22'); for (let k = 0; k < 3; k++) px(cx - 4 + (k % 2), ribTop - 2 - (k % 2), t3 ? BONE : '#d8ccb0'); if (t3) { rect(cx - 6, ribTop, 2, 6, '#2a2228'); glows.push([cx - 5, ribTop - 1, SOUL]); } }
     // --- back arm
-    const bS = [cx - 2, ribTop + 1], bE = [cx - 3 - sw, ribTop + 4], bH = draugr && t3 ? [cx - 6, ribTop + 2] : [cx - 3 - sw, ribTop + 7];
     pl(bS[0], bS[1], bE[0], bE[1], draugr ? skinS : boneS); pl(bE[0], bE[1], bH[0], bH[1], draugr ? skinS : boneS); px(bE[0], bE[1], boneD);
     if (draugr && t3 && !pose.unarmed) weapon(P, g, 'axe', bH[0], bH[1], -2.3 - sw * 0.2, 1.2, tier, glows, rune);
     // --- legs: hip → knee → foot (1px bones, knobbed joints)
@@ -163,8 +166,9 @@
     else if (t3) { rect(sx0 - 1, sy0 - 1, 7, 6, PLATE); rect(sx0, sy0 - 2, 5, 1, PLATE); rect(sx0, sy0 - 1, 5, 1, PLATEL); rect(sx0 + 2, sy0 + 2, 4, 1, '#060406'); rect(sx0 + 3, sy0 + 3, 1, 2, '#060406'); // helm + T-visor
       pl(sx0 - 1, sy0, sx0 - 3, sy0 - 3, '#22242c'); px(sx0 - 3, sy0 - 4, BONE); px(sx0 - 3, sy0 - 5, BONE); pl(sx0 + 5, sy0 - 1, sx0 + 6, sy0 - 3, '#22242c'); px(sx0 + 6, sy0 - 4, BONE); px(sx0 + 6, sy0 - 5, BONE); }
     else if (t2) { rect(sx0, sy0 - 1, 6, 2, RUST); rect(sx0 + 1, sy0 - 2, 4, 1, RUST); px(sx0 + 2, sy0 - 1, shade(RUST, 0.35)); rect(sx0 + 4, sy0 + 1, 1, 2, RUSTD); }
+    if (blk) { shieldAt(bH[0] + 1, bH[1] - 4); px(bH[0] - 1, bH[1] + 2, draugr ? skinS : boneS); } // shield up in front, the back hand's fingers round its rim
     // --- front arm + weapon
-    const a = pose.atk === 1 ? -2.3 : pose.atk === 2 ? 0.45 : (archer && pose.shoot ? -0.05 : -0.85 + sw * 0.25);
+    const a = blk ? (blk === 2 ? -2.0 : -1.5) : pose.atk === 1 ? -2.3 : pose.atk === 2 ? 0.45 : (archer && pose.shoot ? -0.05 : -0.85 + sw * 0.25);
     const fS = [cx + 2, ribTop + 1];
     const fE = archer ? [cx + 5, ribTop + 2] : [fS[0] + Math.cos(a + 1.35) * 3.4, fS[1] + Math.sin(a + 1.35) * 3.4];
     const fH = archer ? [cx + 8, ribTop + 2] : [fE[0] + Math.cos(a + 1.0) * 3.2, fE[1] + Math.sin(a + 1.0) * 3.2];
@@ -657,7 +661,7 @@
   A.register('u_skeleton', (p, t) => skeleton(p, t, { h: 16, weapon: 'sword', shield: true }));
   A.register('u_skel_archer', (p, t) => skeleton(p, t, { h: 16, weapon: 'bow', bone: '#dcd0b4' }), { shoot: true });
   A.register('u_skel_minion', (p, t) => skeleton(p, t, { h: 15, weapon: 'sword', bone: '#d0c4a6' }));
-  A.register('u_draugr', (p, t) => skeleton(p, t, { h: 17.5, weapon: 'axe', shield: true, kind: 'draugr', eye: FROST, build: 1.15 }));
+  A.register('u_draugr', (p, t) => skeleton(p, t, { h: 17.5, weapon: 'axe', shield: true, kind: 'draugr', eye: FROST, build: 1.15 }), { block: (t) => t < 3 }); // T3 trades the shield for a second axe
   A.register('u_zombie', (p, t) => zombie(p, t));
   A.register('u_plague', (p, t) => plague(p, t));
   A.register('u_skel_minotaur', (p, t) => minotaur(p, t, false));
@@ -674,7 +678,7 @@
       ability: { id: 'u_hunger', mana: 50, name: 'Grave Hunger', desc: 'Bite the target for double damage, healing for most of it.',
         up: ['T2: Bite also poisons for 3s.', 'T3: Triple damage, and the bite heals fully.'] } },
     skeletons: { name: 'Skeleton Warriors', race: 'Undead', cls: 'tank', rarity: 'common', count: 3, hp: 10, atk: 3, armor: 15,
-      range: 11, speed: 27, aspd: 1.05, cost: 1, sprite: 'u_skeleton', weapon: 'sword', foot: [2, 'bare'], resist: { poison: 1 }, biomes: ['caves', 'styx', 'throne'],
+      range: 11, speed: 27, aspd: 1.05, cost: 1, sprite: 'u_skeleton', weapon: 'sword', shield: true, foot: [2, 'bare'], resist: { poison: 1 }, biomes: ['caves', 'styx', 'throne'],
       ability: { id: 'u_reassemble', mana: 50, name: 'Reassemble', desc: 'Snap scattered bones back together, healing 35% HP.',
         up: ['T2: Heals 45% and gains +20 armor for 4s.', 'T3: Heals 60%, +20 armor and +30% damage for 4s.'] } },
     skeleton_archers: { name: 'Skeleton Archers', race: 'Undead', cls: 'marksman', rarity: 'common', count: 3, hp: 7, atk: 3, armor: 8,
@@ -696,7 +700,7 @@
       ability: { id: 'u_gore', mana: 55, name: 'Bone Charge', desc: 'Charges the target, goring it for 2× damage and scattering foes.',
         up: ['T2: 2.5× damage.', 'T3: 3× damage, and the target is stunned.'] } },
     draugr: { name: 'Draugr', race: 'Undead', cls: 'brawler', rarity: 'rare', count: 1, hp: 72, atk: 11, armor: 30,
-      range: 13, speed: 28, aspd: 1.0, cost: 3, sprite: 'u_draugr', weapon: 'axe', foot: [2, 'boot'], dmgType: 'frost', onHit: { status: 'frost', dur: 2, power: 1, chance: 0.35 },
+      range: 13, speed: 28, aspd: 1.0, cost: 3, sprite: 'u_draugr', weapon: 'axe', shield: [1, 2], foot: [2, 'boot'], dmgType: 'frost', onHit: { status: 'frost', dur: 2, power: 1, chance: 0.35 },
       resist: { poison: 1, frost: 1 }, biomes: ['tundra', 'grotto'],
       ability: { id: 'u_gravecleave', mana: 55, name: 'Grave Cleave', desc: 'A whirling frost-cleave around itself that chills enemies.',
         up: ['T2: More damage and a wider arc.', 'T3: Dual axes: the cleave freezes enemies solid.'] } },

@@ -119,6 +119,14 @@ G.FX = function (B, R) {
     mote(x, y, z, c, life = 0.6) { add({ k: 'p', x, y, z: z || 0, vx: (R() - 0.5) * 8, vy: 0, vz: 8 + R() * 10, life, c, s: 1, g: 0, fade: 1 }); },
     drip(x, y, z, c) { add({ k: 'p', x, y, z: z || 0, vx: 0, vy: 0, vz: 0, life: 1, c, s: 1, g: 200, fade: 1 }); },
     PCOL: { bolt: '#c070ff', poison: '#7aff5a', frost: '#9ae4ff', acid: '#c8ff3a', lightning: '#9ad0ff', eye: '#ff5aff', chain: '#b0b0b8', radiant: '#fff0a0' },
+    clang(x, y, z, dir, kind, col) { // a shot glancing off a shield: sparks fly back toward the shooter, the shot breaks or fizzles
+      for (let i = 0; i < 9; i++) add({ k: 'p', x, y: y + (R() - 0.5) * 2, z: z + (R() - 0.5) * 4, vx: dir * (30 + R() * 70) + (R() - 0.5) * 30, vy: (R() - 0.5) * 20, vz: 10 + R() * 70, life: 0.18 + R() * 0.2, c: R() < 0.45 ? '#ffffff' : R() < 0.5 ? '#ffe680' : '#ffc040', s: 1, g: 260, fade: 1 });
+      if (kind === 'arrow' || kind === 'rock') { // the shaft snaps (the stone bounces) and tumbles away
+        const shaft = kind === 'rock' ? '#8a8078' : '#c8a878';
+        add({ k: 'gib', x, y, z, vx: dir * (25 + R() * 35), vy: (R() - 0.5) * 16, vz: 70 + R() * 50, life: 3, c: shaft, w: kind === 'rock' ? 2 : 3, h: kind === 'rock' ? 2 : 1, g: 360, bounce: 1, dry: true });
+        if (kind === 'arrow') add({ k: 'gib', x, y, z, vx: dir * (10 + R() * 25), vy: (R() - 0.5) * 16, vz: 40 + R() * 40, life: 3, c: '#9aa0a8', w: 1, h: 1, g: 360, bounce: 1, dry: true });
+      } else if (col) for (let i = 0; i < 8; i++) add({ k: 'p', x, y, z: z + (R() - 0.5) * 4, vx: dir * R() * 40 + (R() - 0.5) * 40, vy: (R() - 0.5) * 16, vz: (R() - 0.3) * 50, life: 0.3 + R() * 0.25, c: col, s: 1, g: 0, fade: 1 }); // magic splashes off
+    },
     sparkle(x, y, c, n) { for (let i = 0; i < n; i++) add({ k: 'p', x: x + (R() - 0.5) * 12, y, z: R() * 6, vx: 0, vy: 0, vz: 16 + R() * 16, life: 0.8, c, s: 1, g: 0, fade: 1 }); },
     update(dt) {
       F.dyingUpdate(dt);
@@ -282,13 +290,15 @@ G.WING_RATE = 4;
 G.wingPhase = (u, time) => (u._wp != null ? u._wp : time * G.WING_RATE + (u._wph != null ? u._wph : (u._wph = Math.random() * 2)));
 // flight follows the wings: a surge on the downstroke, an ease on the upstroke (averages to 1)
 G.flapSurge = (u) => (u._wp == null ? 1 : 1 + 0.32 * Math.cos(Math.PI * (u._wp - 1.3)));
+G.BLOCK_T = 0.42; // a block: ~0.07 s raising, shield up, ~0.1 s lowering
 G.unitFrame = (u, time) => {
   const S = u.spr, fl = u.alt > 6 || u.z > 6, V = u.atkVar;
   if (S.fly && (fl || u.channel)) { const wp = (G.wingPhase(u, time) | 0) % 2;
     if (S.fly[2] && u.swing > 0) return (V && S.flyAtkV && S.flyAtkV[V]) || (wp && S.fly[3] ? S.fly[3] : S.fly[2]); // strikes and breath keep the wings beating
     return S.fly[wp]; }
   if (u.swing > 0) return S.shoot && u.def.ranged ? S.shoot : ((V && S.atkV && S.atkV[V]) || S.atk)[u.swing > 0.13 ? 0 : 1]; // alternate attacks (claw, tail, sweep...) picked per swing
-  return (u.unarmed ? S.unarmed : S.walk)[u.moving ? (u.anim | 0) % 4 : 0];
+  if (u.blockT > 0 && S.block) { const up = G.BLOCK_T - u.blockT > 0.07 && u.blockT > 0.1; return S.block[up ? 1 : 0][u.moving ? (u.anim | 0) % 4 : 0]; } // shield coming up / up / going down
+  return (u.unarmed ? S.unarmed : S.walk)[(u.walkVis != null ? u.walkVis : u.moving) ? (u.anim | 0) % 4 : 0]; // walkVis: brief pauses hold the stride
 };
 
 // ---------- ropes, chains and whips: pixel-crisp, drawn 1 px at a time along the simulated points ----------
@@ -465,7 +475,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   function drawUnit(c, u, time) {
     const f = G.unitFrame(u, time), lvl = G.hurtLvl(u), mat = G.matOf(u.def);
     const bob = u.hover ? Math.sin(time * 3 + u.anim) * 2 : 0, grounded = u.alt < 4 && u.z < 2;
-    const limp = lvl >= 2 && u.moving && grounded && mat !== 'spirit' ? ((u.anim | 0) % 2 ? 1 : 0) : 0;
+    const walkV = u.walkVis != null ? u.walkVis : u.moving; // brief pauses hold the stride (no stand/walk flicker)
+    const limp = lvl >= 2 && walkV && grounded && mat !== 'spirit' ? ((u.anim | 0) % 2 ? 1 : 0) : 0;
     const fl = u.flinch > 0 ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
     const y = Math.round(u.y - u.alt - u.z + bob + limp), x = Math.round(u.x) + fl;
     const RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
@@ -478,7 +489,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (B.ropes.length) for (const fr of B.ropes) if (fr.u === u && fr.s.back) G.drawRope(c, fr.r, 0, -(fr.z || 0), (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * ra); // ability ropes held in the far hand
     c.save(); c.translate(x, y); if (u.face < 0) c.scale(-1, 1);
     if (M) { if (M.dx || M.dy) c.translate(M.dx, M.dy); if (M.rot) c.rotate(M.rot); if (M.sx !== 1 || M.sy !== 1) c.scale(M.sx, M.sy); }
-    if (lvl >= 2 && u.moving && grounded && !u.big) c.rotate(lvl >= 3 ? 0.07 : 0.04); // hunched forward when badly hurt
+    if (lvl >= 2 && walkV && grounded && !u.big) c.rotate(lvl >= 3 ? 0.07 : 0.04); // hunched forward when badly hurt
     if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); c.scale(1 - 0.05 * k, 1 + 0.04 * k); }
     if (u.invis > 0) c.globalAlpha = 0.25 + Math.sin(time * 20) * 0.08;
     else if (mat === 'spirit' && lvl >= 2) c.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(time * (lvl >= 3 ? 17 : 9) + u.anim));

@@ -111,7 +111,7 @@
     m.px = u.x; m.py = u.y; m.pa = alt;
     const jump = Math.abs(vx) + Math.abs(vy) > 600; // teleports / summons: ignore the spike
     const spd = Math.max(20, u.speed || 20), k = 1 - Math.exp(-dt * 9);
-    const fwd = jump ? 0 : clamp((vx * u.face) / spd, -1.2, 1.2), moving = u.moving && !jump ? 1 : 0;
+    const fwd = jump ? 0 : clamp((vx * u.face) / spd, -1.2, 1.2), moving = (u.walkVis != null ? u.walkVis : u.moving) && !jump ? 1 : 0; // brief pauses keep the gait going
     const prevF = m.fwd; m.fwd += (fwd - m.fwd) * k; m.mv += (moving - m.mv) * (1 - Math.exp(-dt * 10));
     const acc = clamp((m.fwd - prevF) / dt, -6, 6);
     m.lean += (P.lean * (m.fwd > 0 ? m.fwd : m.fwd * 0.7) + acc * P.lean * 0.12 - m.lean) * (1 - Math.exp(-dt * 7));
@@ -208,6 +208,8 @@
       O.dx += (W[0] * w + X[0] * sk) * tk; O.dy += (W[1] * w + X[1] * sk) * tk; O.rot += (W[2] * w + X[2] * sk) * rk;
       O.sx *= 1 + (W[3] - 1) * w + (X[3] - 1) * sk; O.sy *= 1 + (W[4] - 1) * w + (X[4] - 1) * sk;
     }
+    // a shot slams into the raised shield: rock back a pixel or two and lean away from it
+    if (u.blockK > 0) { const q = u.blockK * u.blockK; O.dx -= 1.6 * q * tk; O.rot -= 0.07 * q * rk; }
     // landing squash
     if (m.land > 0) { const q = m.land; O.sy *= 1 - 0.12 * q; O.sx *= 1 + 0.08 * q; }
     // turning through the middle: scale x runs -1 -> 1 over the turn

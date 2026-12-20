@@ -50,7 +50,7 @@ G.UNITS = {
 
   // ---------- UNCOMMON ----------
   footmen: { name: 'Footmen', race: 'Humans', rarity: 'uncommon', count: 2, hp: 24, atk: 4, armor: 30,
-    range: 12, speed: 24, aspd: 1.1, cost: 2, sprite: 'footman', weapon: 'sword',
+    range: 12, speed: 24, aspd: 1.1, cost: 2, sprite: 'footman', weapon: 'sword', shield: true,
     ability: { id: 'shieldwall', mana: 50, name: 'Shield Wall', desc: '+35 armor for 4s.' } },
   goblin_sneaks: { name: 'Goblin Sneaks', race: 'Goblins', rarity: 'uncommon', count: 2, hp: 10, atk: 4, armor: 0,
     range: 10, speed: 44, aspd: 0.8, cost: 2, sprite: 'goblin_sneak', weapon: 'shank', rogue: true,
@@ -151,6 +151,10 @@ G.BIOMES = [
 G.teamSizeForStage = (i) => 6 + i * 3; // starts at 6, +3 per stage
 
 // Tier scaling. Swarms (count >= 3) gain bodies; everyone gains stats.
+// shields: def.shield = true (every tier) or [tiers]. Uncommon and rarer shield bearers block ranged shots (75% less damage) while not fighting.
+G.SHIELD_BLOCK = 0.75;
+G.hasShield = (def, tier) => !!def && (def.shield === true || (Array.isArray(def.shield) && def.shield.includes(tier || 1)));
+G.shieldBlocks = (def, tier) => G.hasShield(def, tier) && def.rarity !== 'common';
 G.tierStats = (def, tier) => {
   tier = Math.max(1, Math.min(3, tier || 1));
   const m = (def.tierMul && def.tierMul[tier - 1]) || [1, 1.6, 2.5][tier - 1];
@@ -246,7 +250,7 @@ G.TRAITS = {
   summoner: { name: 'Summoner', kind: 'class', thresholds: [1, 2], vals: [0.3, 0.6], icon: 'scroll', color: '#8a6ad8',
     levels: ['Summons +30% HP and damage.', 'Summons +60% HP and damage; summoners start with 30% mana.'] },
   shapeshifter: { name: 'Shapeshifter', kind: 'class', thresholds: [1, 2], vals: [0.15, 0.3], icon: 'paw', color: '#c09060',
-    levels: ['Shapeshifters transform 15% earlier and heal 25% more when they do.', 'Shapeshifters transform 30% earlier and heal 50% more.'] },
+    levels: ['Shapeshifters transform 15% earlier and heal 25% more when they do (druids 10%).', 'Shapeshifters transform 30% earlier and heal 50% more (druids 20%).'] },
   support:  { name: 'Support', kind: 'class', thresholds: [1, 2], vals: [0.08, 0.15], icon: 'banner', color: '#7dff8a',
     levels: ['Allies near a Support +8% attack speed.', 'Allies near a Support +15% attack speed and +5 armor.'] },
 };

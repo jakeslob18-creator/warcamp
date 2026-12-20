@@ -155,14 +155,15 @@
     if (!O) return;
     if (O.kind === 'round') { const r = 2.3 * u; P.e(x, y, r + 0.8, r + 1, '#3a3a40'); P.e3(x, y, r, r + 0.2, O.col || WOOD); for (let k = -1; k <= 1; k++) P.l(x + k * r * 0.5, y - r * 0.8, x + k * r * 0.5, y + r * 0.8, 0.6, shade(O.col || WOOD, -0.3)); P.e(x, y, r * 0.32 + 0.4, r * 0.32 + 0.4, IRON); P.px(x - 0.4, y - 0.5, STEEL_L); }
     if (O.kind === 'kite' || O.kind === 'heater') {
-      const w = 2.1 * u, h = (O.kind === 'kite' ? 4.4 : 3.6) * u;
+      const w = 2.1 * u, h = (O.kind === 'kite' ? 4.4 : 3.6) * u, kq = O.kind === 'kite' ? 0.6 : 0.9;
+      P.p([[x - w - 1, y - h * 0.5 - 1], [x + w + 1, y - h * 0.5 - 1], [x + w * kq + 1, y + h * 0.2 + 0.5], [x, y + h * 0.65 + 1.2], [x - w * kq - 1, y + h * 0.2 + 0.5]], '#1c1820'); // dark rim
       P.p3([[x - w, y - h * 0.5], [x + w, y - h * 0.5], [x + w * (O.kind === 'kite' ? 0.6 : 0.9), y + h * 0.2], [x, y + h * 0.65], [x - w * (O.kind === 'kite' ? 0.6 : 0.9), y + h * 0.2]], O.col);
       if (O.rim) { P.l(x - w + 0.5, y - h * 0.5 + 0.5, x + w - 0.5, y - h * 0.5 + 0.5, 1, O.rim); }
       if (O.emblem === 'cross') { P.r(x - 0.5, y - h * 0.35, 1, h * 0.75, O.ec); P.r(x - w * 0.6, y - h * 0.1, w * 1.2, 1, O.ec); }
       if (O.emblem === 'lion') { P.e(x, y - h * 0.05, w * 0.45, h * 0.22, O.ec); P.px(x + w * 0.2, y - h * 0.12, '#140c10'); P.p([[x - w * 0.5, y + h * 0.1], [x - w * 0.1, y + h * 0.05], [x - w * 0.4, y + h * 0.35]], O.ec); }
       if (O.emblem === 'band') P.r(x - w + 1, y - 0.5, w * 2 - 2, 1, O.ec);
     }
-    if (O.kind === 'leaf') { P.p3([[x, y - 3.4 * u * 0.7], [x + 1.6 * u * 0.7 + 1, y], [x, y + 3.4 * u * 0.7], [x - 1.6 * u * 0.7 - 1, y]], O.col || '#4a8a3a'); P.l(x, y - 2.2 * u * 0.7, x, y + 2.2 * u * 0.7, 0.6, shade(O.col || '#4a8a3a', -0.4)); }
+    if (O.kind === 'leaf') { P.p([[x, y - 3.4 * u * 0.7 - 1], [x + 1.6 * u * 0.7 + 2, y], [x, y + 3.4 * u * 0.7 + 1], [x - 1.6 * u * 0.7 - 2, y]], '#14200e'); P.p3([[x, y - 3.4 * u * 0.7], [x + 1.6 * u * 0.7 + 1, y], [x, y + 3.4 * u * 0.7], [x - 1.6 * u * 0.7 - 1, y]], O.col || '#4a8a3a'); P.l(x, y - 2.2 * u * 0.7, x, y + 2.2 * u * 0.7, 0.6, shade(O.col || '#4a8a3a', -0.4)); }
     if (O.kind === 'book') { P.r(x - 1.4, y - 1, 2.8, 2.2, O.col || '#5a1a2a'); P.r(x - 1.4, y - 1, 2.8, 0.6, '#e8dcc0'); if (O.glyph) P.px(x, y + 0.4, O.glyph); }
     if (O.kind === 'lantern') { P.l(x, y - 2, x, y - 0.6, 0.6, IRON); P.r(x - 1, y - 0.6, 2, 2.2, '#ffd860'); P.r(x - 1, y - 0.6, 2, 0.5, IRON); }
     if (O.kind === 'symbol') { // holy symbol on a short chain: wooden disc → silver sun → radiant gold sun
@@ -182,7 +183,8 @@
     const [c, g] = A.canvas(Wc, Hc), P = painter(g);
     const cx = Math.round(Wc * 0.44), fy = Hc - 3;
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6 * u;
-    const lean = pose.atk === 2 ? 0.8 * u : pose.atk === 1 ? -0.3 * u : 0;
+    const shieldLike = s.offhand && /round|kite|heater|leaf/.test(s.offhand.kind), blk = shieldLike ? pose.block || 0 : 0; // blk 1: raising the shield, 2: shield up
+    const lean = blk ? -0.35 * u * blk : pose.atk === 2 ? 0.8 * u : pose.atk === 1 ? -0.3 * u : 0;
     const legL = 5 * u * (s.legs || 1), hipY = fy - legL - bob;
     const tH = 5.4 * u, tW = 5 * u * b, tTop = hipY - tH, shY = tTop + 1.1 * u;
     const hr = 2.35 * u * (s.head || 1), hx = cx + 0.45 * u + lean, hy = tTop - hr * 0.78;
@@ -209,12 +211,17 @@
     if (s.tail) P.l3(cx - 2 * u, hipY, cx - 6 * u, fy - u, 2 * u, skinD);
 
     // --- back arm
-    const armL = 5 * u * (s.arms || 1), back = -sw * 0.6 + (pose.atk ? -0.3 : 0);
+    // a shield rides the back hand: carried low at the side and a little behind (barely swinging), raised in front of the body to block
+    const armL = 5 * u * (s.arms || 1), back = shieldLike ? -0.5 - sw * 0.14 + (pose.atk ? -0.22 : 0) : -sw * 0.6 + (pose.atk ? -0.3 : 0);
     const sleeve = s.sleeve || (robe ? top : s.armSkin ? skin : top);
-    const bax = cx - tW * 0.42, bex = bax + Math.sin(back) * armL, bey = shY + Math.cos(back) * armL;
+    const bax = cx - tW * 0.42;
+    let bex = bax + Math.sin(back) * armL, bey = shY + Math.cos(back) * armL;
+    if (blk === 1) { bex = cx + tW * 0.5; bey = shY + 2.7 * u; } else if (blk === 2) { bex = cx + tW * 0.9; bey = shY + 1.0 * u; }
+    const bHand = s.glove ? shade(s.glove, -0.2) : skinD;
     P.l3(bax, shY, bex, bey, 1.9 * u * b, shade(sleeve, -0.22));
     if (s.bracer) P.l(bax + (bex - bax) * 0.65, shY + (bey - shY) * 0.65, bax + (bex - bax) * 0.9, shY + (bey - shY) * 0.9, 2 * u * b * 0.8, shade(s.bracer, -0.2));
-    P.e(bex, bey, 0.95 * u, 0.95 * u, s.glove ? shade(s.glove, -0.2) : skinD);
+    P.e(bex, bey, 0.95 * u, 0.95 * u, bHand);
+    if (shieldLike && !blk) { offhand(P, s.offhand, bex - 0.9 * u, bey - 1.1 * u, u, T); P.e(bex + 0.2 * u, bey - 0.2 * u, 0.85 * u, 0.85 * u, bHand); } // gripped: the fist shows over the shield's edge
     if (s.backItem) offhand(P, s.backItem, bex - 0.5 * u, bey, u, T);
 
     // --- legs
@@ -357,6 +364,7 @@
     if (s.orbs) { const f = ph * 1.57; for (let k = 0; k < s.orbs; k++) { const a = f + k * (6.283 / s.orbs); P.e(cx + Math.cos(a) * tW * 1.1, tTop - 0.5 * u + Math.sin(a) * 1.4 * u, 0.9, 0.9, s.orbCol || '#8af0ff'); P.px(cx + Math.cos(a) * tW * 1.1 - 0.3, tTop - 0.8 * u + Math.sin(a) * 1.4 * u, '#ffffff'); } }
     if (s.embers) { const R = rng(ph * 11 + 3); for (let k = 0; k < s.embers; k++) P.px(cx - tW + R() * tW * 2.2, tTop - 2 * u + R() * (fy - tTop), R() < 0.5 ? '#ff8a2a' : '#ffd040'); }
 
+    if (shieldLike && blk) { offhand(P, s.offhand, bex, bey, u, T); P.e(bex - 1.9 * u, bey + 0.6 * u, 0.8 * u, 0.8 * u, bHand); } // shield up, the back hand's fingers round its rim
     // --- front arm + weapon
     pad(cx + tW * 0.4, true);
     const Wp = pose.unarmed ? null : s.weapon;
@@ -366,12 +374,11 @@
     if (/crossbow|arbalest/.test(kind)) a = pose.atk === 1 ? -0.35 : pose.atk === 2 ? -0.05 : 0.15 + sw * 0.05;
     else if (/bow/.test(kind)) a = pose.shoot || pose.atk ? -0.02 : -0.5 + sw * 0.15;
     else if (caster) a = pose.atk === 1 ? -1.9 : pose.atk === 2 ? -0.35 : -1.35 + sw * 0.1;
-    else a = pose.atk === 1 ? -2.4 : pose.atk === 2 ? 0.5 : -0.9 + sw * 0.25;
+    else a = blk ? (blk === 2 ? -2.1 : -1.6) : pose.atk === 1 ? -2.4 : pose.atk === 2 ? 0.5 : -0.9 + sw * 0.25;
     const fsx = cx + tW * 0.36, armA = ranged && /bow/.test(kind) && !/crossbow/.test(kind) ? -0.1 : a + 1.2;
     let handX = fsx + Math.cos(armA) * armL * 0.95, handY = shY + Math.sin(armA) * armL * 0.95;
     if (/crossbow|arbalest/.test(kind)) { handX = fsx + armL * 0.55; handY = shY + 1.3 * u; }
     if (caster && kind === 'staff') { handX = fsx + Math.cos(a + 1.6) * armL * 0.8; handY = shY + Math.sin(a + 1.6) * armL * 0.8; }
-    const shieldLike = s.offhand && /round|kite|heater|leaf/.test(s.offhand.kind);
     if (s.offhand && !shieldLike && !/book|flask|symbol/.test(s.offhand.kind)) offhand(P, s.offhand, cx + tW * 0.72, tTop + 3.1 * u, u, T);
     P.l3(fsx, shY, handX, handY, 1.9 * u * b, sleeve);
     if (s.bracer) P.l(fsx + (handX - fsx) * 0.62, shY + (handY - shY) * 0.62, fsx + (handX - fsx) * 0.9, shY + (handY - shY) * 0.9, 2 * u * b * 0.85, s.bracer);
@@ -381,7 +388,6 @@
       weapon(P, g, Wp, handX, handY, wa, u, T, pose);
     }
     if (s.offhand && /book|flask|symbol/.test(s.offhand.kind)) offhand(P, s.offhand, bex + 1.6 * u, bey - 1.5 * u, u, T);
-    if (shieldLike) offhand(P, s.offhand, cx + tW * 0.62 + (pose.atk === 2 ? 0.8 * u : pose.atk === 1 ? -0.4 * u : 0), shY + 2.4 * u, u, T); // shield in front of the body
     if (s.offWeapon && !pose.unarmed) { // dual wield: second blade in the back hand
       const ow = s.offWeapon, oa = pose.atk === 2 ? -2.2 : pose.atk === 1 ? 0.6 : 1.9 + sw * 0.2;
       weapon(P, g, ow, bex, bey, oa, u, T, pose);
@@ -478,7 +484,7 @@
   };
   G._H.SP = SP;
   const bows = { archer: 1, elf: 1, elf_ranger: 1 };
-  for (const key in SP) G.Art.register(key, (pose, tier) => H.humanoid(SP[key](tier), pose), { shoot: !!bows[key] });
+  for (const key in SP) G.Art.register(key, (pose, tier) => H.humanoid(SP[key](tier), pose), { shoot: !!bows[key], block: key === 'footman' });
 })();
 
 // ---------- big custom units: War Elephant, Colossus, Ent, druid beast forms ----------
@@ -793,7 +799,7 @@
       ability: { id: 'hum_titanslam', mana: 65, name: 'Titan Slam', desc: 'Smashes the ground, cratering it and stunning everyone nearby. A living statue: it cannot be stunned and shrugs off poison.', up: ['T2: Wider slam and longer stuns.', 'T3: A second shockwave follows, and the statue hardens (+25 armor, 5s).'] } },
     // ===== ELVES =====
     glade_sentinels: { name: 'Glade Sentinels', tierNames: ['Glade Sentinels', 'Barkguard Sentinels', 'Heartwood Wardens'], race: 'Elves', cls: 'tank', rarity: 'common', count: 2, hp: 16, atk: 3, armor: 15,
-      range: 16, speed: 30, aspd: 1.1, cost: 1, sprite: 'sentinel', weapon: 'spear', foot: [2, 'boot'], biomes: ['forest'],
+      range: 16, speed: 30, aspd: 1.1, cost: 1, sprite: 'sentinel', weapon: 'spear', shield: true, foot: [2, 'boot'], biomes: ['forest'],
       ability: { id: 'elf_verdantguard', mana: 50, name: 'Verdant Guard', desc: 'Raises the leaf shield: +25 armor and slow healing for 4s.', up: ['T2: +35 armor.', 'T3: +40 armor, and roots enemies in reach for 1s.'] } },
     elven_spellweaver: { name: 'Elven Spellweaver', tierNames: ['Elven Spellweaver', 'Elven Starweaver', 'Elven Archweaver'], race: 'Elves', cls: 'mage', rarity: 'rare', count: 1, hp: 30, atk: 9, armor: 0,
       range: 125, speed: 30, aspd: 1.2, cost: 3, sprite: 'weaver', ranged: true, kite: true, proj: 'arcane', projColor: '#9affff', foot: [2, 'boot'],

@@ -32,11 +32,12 @@
     for (let i = 1; i < pts.length - 2; i++) P.px(pts[i][0] - 0.4, pts[i][1] - w0 * (1 - i / pts.length) * 0.6, SH(col, 0.35));
   }
   // a horn that follows any path (curls, ram spirals), tapering from w0 to a point; ridges = darker growth rings
-  function hornP(g, P, pts, w0, col, ridges) {
+  function hornP(g, P, pts, w0, col, ridges, fromIdx, taper = 0.82) { // taper < 0.82 keeps it thick longer, still coming to a point // fromIdx: draw only from that vertex on (same taper), e.g. the part of a curl in front of the skull
     let L = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
+    let d0 = 0; if (fromIdx) for (let i = 0; i < fromIdx; i++) d0 += seg[i];
     const n = Math.max(8, Math.ceil(L / 0.6)), at = (dd) => { for (let i = 0; i < seg.length; i++) { if (dd <= seg[i] || i === seg.length - 1) { const f = seg[i] ? Math.min(1, dd / seg[i]) : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; } dd -= seg[i]; } return pts[pts.length - 1]; };
-    for (let i = 0; i <= n; i++) { const t = i / n, r = Math.max(0.7, w0 * (1 - t * 0.82)), p = at(t * L); vol(g, ell(p[0], p[1], r, r), tones(ridges && i % 5 === 0 && t < 0.85 ? SH(col, -0.28) : col), 0.35); }
-    for (let i = 2; i < n - 3; i += 2) { const t = i / n, p = at(t * L); P.px(p[0] - 0.3, p[1] - w0 * (1 - t * 0.82) * 0.55, SH(col, 0.35)); }
+    for (let i = 0; i <= n; i++) { const t = i / n; if (t * L < d0 - 0.01) continue; const r = Math.max(0.7, w0 * (1 - t * taper) * Math.min(1, 0.2 + (1 - t) / 0.16)), p = at(t * L); vol(g, ell(p[0], p[1], r, r), tones(ridges && i % 5 === 0 && t < 0.85 ? SH(col, -0.28) : col), 0.35); }
+    for (let i = 2; i < n - 3; i += 2) { const t = i / n; if (t * L < d0) continue; const p = at(t * L); P.px(p[0] - 0.3, p[1] - w0 * (1 - t * taper) * 0.55, SH(col, 0.35)); }
   }
   // branching glowing cracks (ancient dragons), drawn on opaque pixels after finish()
   function glowCracks(c, color, seed, n, region) {
@@ -141,6 +142,18 @@
       for (let i = 0; i < path.length; i += 2) P.l(path[i][0], path[i][1], tips[i][0], tips[i][1], 0.75, SH(col, -0.42));
       for (let i = 0; i < path.length; i += 2) P.px(tips[i][0], tips[i][1], SH(col, 0.35));
     }
+    // a ridge of ice shards along a path (the white's answer to the green's fin): a serrated crest rooted along the path,
+    // each shard faceted pale and ice-blue with a bright leading edge
+    function iceRidge(path, hFn) {
+      if (path.length < 3) return; const tips = [];
+      for (let i = 0; i < path.length; i++) { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1, h = hFn(i / (path.length - 1)) * (i % 2 ? 0.22 : (i % 4 ? 0.72 : 1));
+        tips.push([path[i][0] + (ty / L) * h - (tx / L) * h * 0.3, path[i][1] - (tx / L) * h - (ty / L) * h * 0.3]); }
+      vol(g, poly(path.concat(tips.slice().reverse())), ['#4f92cc', '#92cdf2', '#dcf4ff'], 0.6);
+      for (let i = 0; i < path.length; i += 2) { const a = tips[Math.max(0, i - 1)], t = tips[i], c = tips[Math.min(path.length - 1, i + 1)];
+        P.l(path[i][0], path[i][1], t[0], t[1], 0.7, '#5fa6dc'); // the facet line up the shard's middle
+        P.l(a[0], a[1], t[0], t[1], 0.6, '#f6fdff'); void c; // a bright leading edge
+        P.px(t[0], t[1], '#ffffff'); }
+    }
     // ---- tail ----
     function drawTail() {
       const sway = flying ? 4 : sw * 3;
@@ -154,6 +167,8 @@
       const back = (i) => { const a = pts[Math.min(pts.length - 1, i + 1)], b = pts[Math.max(0, i - 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1; return [tx / L, ty / L, ty / L, -tx / L]; }; // toward the body, and the dorsal normal
       if (color === 'green') { const path = []; for (let i = 12; i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / 16) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); }
         fin(path, (q) => (2 + T * 1.6) * (0.35 + 0.65 * q), SH(pal.memL, 0.32)); }
+      else if (color === 'white') { const path = []; for (let i = 12; i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / 16) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); }
+        iceRidge(path, (q) => (1.8 + T * 1.3) * (0.4 + 0.6 * q)); }
       else { const n = [3, 5, 8][T - 1];
         for (let i = 0; i < n; i++) { const j = Math.round(2 + i * (pts.length - 5) / n), p = pts[j], r = (9 - 7 * j / 16) * chub * 0.7, [tx, ty, nx, ny] = back(j), len = 2.5 + (T - 1), bx2 = p[0] + nx * r, by2 = p[1] + ny * r;
           P.p([[bx2 - tx * 1.8, by2 - ty * 1.8], [bx2 + nx * len - tx * len * 0.3, by2 + ny * len - ty * len * 0.3], [bx2 + tx * 1.6, by2 + ty * 1.6]], SH(pal.horn, -0.1)); } }
@@ -202,11 +217,14 @@
       if (color === 'red') { // regal horns: swept straight back along the skull, the tips curling up
         hornP(g, P, [[-4, -6], [-13, -9], [-21 - T * 2, -8 - T], [-26 - T * 3, -12 - T * 2], [-27 - T * 3, -17 - T * 2]], hw, hc);
         if (T >= 2) hornP(g, P, [[-3, -1], [-11, -2], [-17 - T * 2, -1], [-21 - T * 2, -5]], hw * 0.65, hc); }
-      if (color === 'black') { // ram horns: up and back from the crown, curling down around the ear and forward again, ringed
-        const q = 1 + (T - 1) * 0.14, R2 = (pts) => pts.map(([x, y]) => [-1 + (x + 1) * q, -7 + (y + 7) * q]);
-        hornP(g, P, R2([[-1, -7], [-7, -12.5], [-14, -12], [-18, -6], [-17, 1], [-12, 4.5], [-8, 2.5], [-9, -1]]), hw * 1.3, hc, true); }
-      if (color === 'blue') { hornC(g, P, [-4, -5], [-12, -7], [-18 - T, -8 - T], hw * 0.55, hc); hornC(g, P, [-3, -7], [-9, -12], [-13 - T, -15 - T], hw * 0.55, hc); }
-      if (color === 'green') { hornC(g, P, [-4, -6], [-10, -16 - T * 2], [-20 - T * 3, -16 - T * 3], hw, hc); for (let i = 0; i < 2 + T; i++) horn([[-8 + i * 3, -7], [-11 + i * 3, -12 - T], [-5 + i * 3, -7]]); }
+      // ram horns (black): up and back from the crown, curling down behind the jaw and then FORWARD along the cheek, tip showing.
+      // The curl sits on the side of the head, so its lower, forward-reaching part is drawn again over the skull below
+      const ramQ = 1 + (T - 1) * 0.14, ram = [[-1, -7], [-7, -12.5], [-14, -12], [-17.5, -6], [-16, 0], [-11.5, 3.2], [-6, 3.6], [-2, 2], [0.8, -0.6]].map(([x, y]) => [-1 + (x + 1) * ramQ, -7 + (y + 7) * ramQ]);
+      if (color === 'black') hornP(g, P, ram, hw * 1.3, hc, true, 0, 0.6);
+      // the green's horns are gone: its spinal fin carries on up over the back of the skull (behind it, so it grows out of the head)
+      const crest = (f) => { const out = []; for (let i = 0; i <= 6; i++) { const a = Math.PI * (0.98 + 0.44 * i / 6); out.push([9 * f * Math.cos(a), -1 + 7.5 * f * Math.sin(a)]); } return out; };
+      if (color === 'green') fin(crest(0.86), (q) => (2.4 + T * 1.5) * (0.75 + 0.25 * Math.sin(Math.PI * q)), SH(pal.memL, 0.32));
+      if (color === 'white') iceRidge(crest(0.86), (q) => (3 + T * 1.2) * (0.7 + 0.3 * Math.sin(Math.PI * q)));
       if (!DPAL[color]) { hornC(g, P, [-4, -6], [-12, -9], [-17 - T * 2, -6 - T], hw * 0.8, hc); if (T >= 2) hornC(g, P, [-3, -2], [-9, -2], [-13 - T, 1], hw * 0.6, hc); }
       // the white dragon has no horns: a smooth, sleek skull with a slightly hooked, beak-like snout
       // lower jaw
@@ -226,18 +244,27 @@
       P.l(6, -5.5, 22, -2.6, 1, SH(body, 0.3));
       // upper teeth (the white's beak shows only a few, set back)
       for (let i = 0; i < (color === 'white' ? 3 : 5); i++) P.p([[6 + i * 3.6, 3.6], [7 + i * 3.6, 6], [8 + i * 3.6, 3.6]], pal.claw);
-      if (color === 'black') { // a skeletal head: bone plates over the brow and snout, a sunken socket, a cheekbone, bared lower teeth
-        const bone = SH(pal.horn, -0.18), boneD = SH(pal.horn, -0.42);
-        P.p([[-6, -8], [4, -8.5], [12, -6.5], [11, -4.8], [1, -6.2], [-5, -5.6]], bone); P.l(-5, -7.2, 10, -6.4, 0.7, SH(pal.horn, 0.15));
-        P.p([[12, -5.6], [23, -3.4], [24.5, -1.6], [22, -2.2], [12, -4.2]], bone);
+      if (color === 'black') { // a skeletal head in its own dark scales: a jutting brow ridge and snout plate, a deep sunken socket,
+        // a sharp cheekbone over a gaunt hollow, a hollow nasal notch, bared lower teeth. The SHAPE of a skull, not the colour of bone
+        const ridge = SH(body, 0.32), ridgeL = SH(body, 0.6), hollow = SH(body, -0.55);
+        P.p([[-6, -8], [4, -8.5], [12, -6.5], [11, -4.8], [1, -6.2], [-5, -5.6]], ridge); P.l(-5, -7.4, 10, -6.6, 0.7, ridgeL);
+        P.p([[12, -5.6], [23, -3.4], [24.5, -1.6], [22, -2.2], [12, -4.2]], ridge); P.l(13, -5.2, 22.5, -3.2, 0.6, ridgeL);
+        P.p([[15.5, -3.6], [19, -2.6], [17, -1.4]], hollow); // the hollow down the snout, like a skull's nasal cavity
         P.e(7.2, -3.4, 4, 3, SH(body, -0.62));
-        P.p([[-3, 1], [10, 0.8], [16, 2.2], [9, 2.4], [-2, 2.6]], boneD); P.l(-2, 1.4, 14, 1.6, 0.6, bone);
-        P.p([[-5, -2], [-3, -4], [-2, 2], [-4, 4]], boneD);
+        P.p([[-3, -0.6], [10, -0.8], [16, 0.8], [9, 1.2], [-2, 1.2]], hollow); // the gaunt hollow under the cheekbone
+        P.p([[-3, 1], [10, 0.8], [16, 2.2], [9, 2.4], [-2, 2.6]], SH(body, 0.2)); P.l(-2, 1.4, 14, 1.6, 0.6, ridgeL);
         for (let i = 0; i < 4; i++) P.p([[8 + i * 3.6, 7.5 + jawDrop], [9 + i * 3.6, 4.6 + jawDrop * 0.8], [10 + i * 3.6, 7.5 + jawDrop]], pal.claw);
+        hornP(g, P, ram, hw * 1.3, hc, true, 5, 0.6); // the near side of the ram curl, sweeping forward along the cheek
       }
       // nostril + cheek scales
       P.e(22, -1.6, 1.3, 0.8, SH(body, -0.55));
       scales(g, ell(-1, 0, 8, 6), SH(body, -0.3), -9, -6, 8, 7, 3.2);
+      if (color === 'blue') { // small ear-like fins on the side of the head (where the old rear horns were): a fan of spines webbed in blue
+        const e = 0.82 + (T - 1) * 0.08, b0 = [-2, -5], b1 = [-3.8, 0], sp = [[-10 * e, -9.5 * e], [-12 * e, -4.6 * e], [-9 * e, -0.6 * e]].map(([x, y]) => [x - 1.5, y - 0.8]);
+        const mid = (a, b, f) => [a[0] + (b[0] - a[0]) * 0.5 + f, a[1] + (b[1] - a[1]) * 0.5 + f * 0.6];
+        vol(g, poly([b0, sp[0], mid(sp[0], sp[1], 1.6), sp[1], mid(sp[1], sp[2], 1.4), sp[2], b1]), [SH(body, -0.2), SH(body, 0.12), SH(body, 0.38)], 0.7);
+        for (const [i, t] of sp.entries()) { const bb = [b0[0] + (b1[0] - b0[0]) * (i / 2), b0[1] + (b1[1] - b0[1]) * (i / 2)]; P.l(bb[0], bb[1], t[0], t[1], 0.8, SH(pal.mem, 0.15)); P.px(t[0], t[1], SH(body, 0.65)); }
+      }
       // eye: glowing with slit pupil, brow shadow
       const ex = 7, ey = -3.6;
       P.e(ex, ey, 2.8, 2, SH(pal.eye, -0.4)); P.e(ex + 0.3, ey, 2.2, 1.5, pal.eye); P.r(ex + 0.1, ey - 1.4, 0.8, 2.8, '#140808');
@@ -250,7 +277,6 @@
           [24.2, Y(0.66)], [25, Y(0.32)], [24.2, -3]]), tones(hcol), 0.8); // smooth curved front edge
         P.l(23.4, Y(0.3), 22.6, Y(0.9), 0.7, SH(hcol, 0.4)); P.l(16, -5, 22, -4, 0.6, SH(hcol, -0.35)); // a highlight up the front, a shadow at the base
         for (let i = 0; i < 3; i++) P.p([[-6, 2 + i * 3], [-11 - T, 3 + i * 3], [-6, 4 + i * 3]], SH(body, 0.15)); }
-      if (color === 'white') for (let i = 0; i < 2 + T; i++) P.p([[-2 + i * 4, 7], [-1 + i * 4, 10 + T * 0.6], [1 + i * 4, 7]], '#eef8ff');
       if (color === 'black') { P.p([[20, 8 + jawDrop], [21, 12 + jawDrop + T], [22, 8 + jawDrop]], pal.glow); } // acid drool
       if (color === 'red' && T >= 2) for (let i = 0; i < 3; i++) P.p([[-7, -2 + i * 3], [-12 - T, -1 + i * 3], [-7, i * 3]], SH(pal.horn, -0.1));
       g.restore();
@@ -298,6 +324,7 @@
     const spine = []; for (let x = bx - 20; x <= nx0 - 1; x += 2) { const y = topOf(x); if (y < 1e8) spine.push([x, y + 1.4]); }
     for (let i = 1; i < neck.length - 1; i++) { const p = neck[i], q = neck[i + 1], tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, r = (9.5 - 3.3 * i / 9) * chub * 0.8; spine.push([p[0] + (ty / L) * r, p[1] - (tx / L) * r]); }
     if (color === 'green') fin(spine, (q) => (3 + T * 2.2) * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, q * 1.15))), SH(pal.memL, 0.32));
+    else if (color === 'white') iceRidge(spine, (q) => (2.6 + T * 2) * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, q * 1.1))));
     else {
       const nSp = o.spikes || [4, 7, 10][T - 1];
       for (let i = 0; i < nSp; i++) {

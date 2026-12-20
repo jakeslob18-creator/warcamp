@@ -26,9 +26,6 @@ G.Ragdoll = (() => {
     // the solid run of body at a row (or column) through/near a given position: [from, to] or null
     const runRow = (y, cx) => { cx = Math.round(cx); let x = -1; for (let d = 0; d <= 6 && x < 0; d++) { if (cx + d <= bb.x1 && A(cx + d, y)) x = cx + d; else if (cx - d >= bb.x0 && A(cx - d, y)) x = cx - d; } if (x < 0) return null; let a = x, b = x; while (a > bb.x0 && A(a - 1, y)) a--; while (b < bb.x1 && A(b + 1, y)) b++; return [a, b]; };
     const runCol = (x, cy, y1 = bb.y1) => { cy = Math.round(cy); let y = -1; for (let d = 0; d <= 6 && y < 0; d++) { if (cy + d <= y1 && A(x, cy + d)) y = cy + d; else if (cy - d >= bb.y0 && A(x, cy - d)) y = cy - d; } if (y < 0) return null; let a = y, b = y; while (a > bb.y0 && A(x, a - 1)) a--; while (b < y1 && A(x, b + 1)) b++; return [a, b]; };
-    const colorAt = (pxs) => { // the middle-brightness colour of a set of pixels: the body's own tone, not its outline or highlight
-      const cs = []; for (const [x, y] of pxs) { const i = (y * W + x) * 4; if (D[i + 3] > 40) cs.push([D[i] + D[i + 1] + D[i + 2], D[i], D[i + 1], D[i + 2]]); }
-      if (!cs.length) return null; cs.sort((p, q) => p[0] - q[0]); const m = cs[(cs.length * 0.55) | 0]; return `rgb(${m[1]},${m[2]},${m[3]})`; };
     let size;
     if (!horiz) {
       const zTop = Math.max(3, ay - bb.y0), z0 = Math.max(0, ay - 1 - bb.y1), tall = zTop - z0, small = tall < 15;
@@ -51,7 +48,7 @@ G.Ragdoll = (() => {
       const midOf = (y) => { const r = runRow(y, ax); return r ? (r[0] + r[1]) / 2 - ax : 0; };
       const zs = small ? [z0, zOf(hipY), zOf(neckY), zTop] : [z0, (z0 + zOf(hipY)) / 2, zOf(hipY), zOf(neckY), zTop];
       for (let i = 0; i < zs.length; i++) { const y = rowOf(zs[i]); pts.push({ x: i === 0 ? midOf(Math.min(bb.y1, y)) * 0.5 : i === zs.length - 1 ? midOf(neckY) : midOf(y), z: zs[i] }); }
-      const lim = small ? [[-1.5, 0.4], [-1.0, 1.0]] : tall > 45 ? [[-0.1, 1.5], [-1.4, 0.3], [-0.9, 0.9]] : [[-0.15, 2.3], [-1.9, 0.35], [-1.0, 1.0]]; // bulky bodies bend less
+      const lim = small ? [[-1.2, 0.35], [-1.0, 1.0]] : tall > 45 ? [[-0.1, 1.4], [-1.2, 0.3], [-0.9, 0.9]] : [[-0.15, 1.9], [-1.5, 0.3], [-1.0, 1.0]]; // bulky bodies bend less
       for (let k = 0; k < zs.length - 1; k++) {
         const yTop = k === zs.length - 2 ? bb.y0 : rowOf(zs[k + 1]) + 1, yBot = k === 0 ? bb.y1 : rowOf(zs[k]); // bands split the rows exactly: every pixel has one owner
         const pa = pts[k], pb = pts[k + 1];
@@ -60,8 +57,7 @@ G.Ragdoll = (() => {
         for (let y = yTop; y <= yBot; y++) { const t = clamp((zOf(y) - pa.z) / Math.max(1, pb.z - pa.z), 0, 1), axl = ax + pa.x + (pb.x - pa.x) * t, rr = runRow(y, axl); if (rr) { sb += Math.max(0, axl - rr[0]); sf += Math.max(0, rr[1] - axl); n++; } }
         const cap = Math.max(1.5, tall * 0.22);
         segs.push({ a: k, b: k + 1, r0: yTop, r1: yBot, sx: bb.x0, sy: yTop, sw: bb.w, sh: yBot - yTop + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: Math.min(cap, n ? sb / n : 1), eN: Math.min(cap, n ? sf / n : 1) });
-        if (k > 0) { joints.push({ p: k, i: k - 1, j: k, lo: lim[k - 1][0], hi: lim[k - 1][1] });
-          const y = rowOf(zs[k]), r = runRow(y, ax + pts[k].x); if (r && !broken) { const px = []; for (let x = r[0]; x <= r[1]; x++) px.push([x, y], [x, Math.max(bb.y0, y - 1)]); const col = colorAt(px); if (col) caps.push({ p: k, r: clamp((r[1] - r[0] + 1) * 0.3, 1, Math.max(1.5, big * 0.06)), col }); } }
+        if (k > 0) joints.push({ p: k, i: k - 1, j: k, lo: lim[k - 1][0], hi: lim[k - 1][1] });
       }
       size = tall;
     } else {
@@ -69,10 +65,12 @@ G.Ragdoll = (() => {
       const cov = []; let mc = 0;
       for (let y = bb.y0; y <= bb.y1; y++) { let n = 0; for (let x = bb.x0; x <= bb.x1; x++) if (A(x, y)) n++; cov[y] = n; if (n > mc) mc = n; }
       let yb = bb.y1; for (let y = bb.y1; y >= bb.y0; y--) if (cov[y] >= mc * 0.5) { yb = y; break; }
+      if (body === 'quad' && !noLegs && bb.y1 - yb < 3) yb = bb.y1 - Math.max(3, Math.round((bb.y1 - bb.y0) * 0.28)); // thick-legged beasts (bears): the lowest part is still legs
       const hasLegs = !noLegs && !broken && body !== 'serpent' && bb.y1 - yb >= 3;
       const bot = hasLegs ? yb : bb.y1, zb = ay - bot, zT = ay - bb.y0, zs = zb + (zT - zb) * 0.38, ys = ay - zs;
       const colExt = (x) => { const r = runCol(x, ys, bot); return r ? r[1] - r[0] + 1 : 0; };
-      let fr = body === 'serpent' ? [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1] : body === 'spider' ? [0, 0.42, 0.72, 1] : broken ? [0, 0.34, 0.67, 1] : [0, 0.2, 0.46, 0.7, 1];
+      // four-legged bodies: the tail, ONE rigid torso (never split across the back) and the head; serpents bend all along
+      let fr = body === 'serpent' ? [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1] : body === 'spider' ? [0, 0.42, 0.72, 1] : broken ? [0, 0.34, 0.67, 1] : [0, 0.2, 0.72, 1];
       if (body === 'quad') { // the neck: the thinnest column between the chest and the head
         let cx = Math.round(bb.x0 + bb.w * 0.5), ce = 0; for (let x = Math.round(bb.x0 + bb.w * 0.4); x <= bb.x0 + bb.w * 0.8; x++) { const e2 = colExt(x); if (e2 > ce) { ce = e2; cx = x; } }
         // a neck has a taller head in front of it (a tapering snout is thin too, but nothing taller sits beyond its tip)
@@ -80,8 +78,8 @@ G.Ragdoll = (() => {
         let nx = -1, ne = 1e9;
         for (let i = 0; i < es.length; i++) { const [x, e2] = es[i]; if (e2 <= 0 || x > bb.x0 + bb.w * 0.85) continue; let ahead = 0; for (let j = i + 1; j < es.length; j++) ahead = Math.max(ahead, es[j][1]);
           if (ahead >= e2 * 1.15 && ahead >= 3 && e2 < ne) { ne = e2; nx = x; } }
-        if (nx > 0 && ne <= ce * 0.85) { const q = (nx - bb.x0) / (bb.w - 1); if (q > 0.5 && q < 0.86) fr = [0, 0.2, Math.min(0.46, q - 0.18), q, 1]; } }
-      const QL = [[-1.1, 1.1], [-0.45, 0.45], [-1.35, 0.6]], lim = body === 'serpent' ? [-0.55, 0.55] : body === 'spider' ? [-0.25, 0.25] : null;
+        if (nx > 0 && ne <= ce * 0.85) { const q = (nx - bb.x0) / (bb.w - 1); if (q > 0.5 && q < 0.86) fr = [0, 0.2, q, 1]; } }
+      const QL = [[-1.1, 1.1], [-1.35, 0.6]], lim = body === 'serpent' ? [-0.55, 0.55] : body === 'spider' ? [-0.25, 0.25] : null; // tail joint, neck joint
       const xs = fr.map((q) => Math.round(bb.x0 + q * (bb.w - 1)));
       const midZ = (x) => { const r = runCol(clamp(x, bb.x0, bb.x1), ys, bot); return r ? ay - (r[0] + r[1]) / 2 : zs; };
       for (let i = 0; i < xs.length; i++) pts.push({ x: xs[i] - ax, z: body === 'quad' && i >= xs.length - 2 ? midZ(xs[i] - (i === xs.length - 1 ? 3 : 0)) : zs });
@@ -92,8 +90,7 @@ G.Ragdoll = (() => {
         let su = 0, sd = 0, n = 0;
         for (let x = x0; x <= x1; x++) { const t = clamp((x - ax - pa.x) / Math.max(1, pb.x - pa.x), 0, 1), axr = ay - (pa.z + (pb.z - pa.z) * t), rc = runCol(x, axr, yB); if (rc) { su += Math.max(0, axr - rc[0]); sd += Math.max(0, rc[1] - axr); n++; } }
         segs.push({ a: k, b: k + 1, c0: x0, c1: x1, sx: x0, sy: bb.y0, sw: x1 - x0 + 1, sh: bb.y1 - bb.y0 + 1, th0: Math.atan2(pb.z - pa.z, pb.x - pa.x), eP: n ? su / n : 1, eN: Math.max(1, n ? sd / n : 1) });
-        if (k > 0 && !broken) { const L = lim || QL[Math.min(QL.length - 1, k - 1)]; joints.push({ p: k, i: k - 1, j: k, lo: L[0], hi: L[1] });
-          const x = xs[k], r = runCol(x, ay - pts[k].z, bot); if (r) { const px = []; for (let y = r[0]; y <= r[1]; y++) px.push([x, y], [Math.max(bb.x0, x - 1), y]); const col = colorAt(px); if (col) caps.push({ p: k, r: clamp((r[1] - r[0] + 1) * 0.3, 1, Math.max(1.5, big * 0.06)), col }); } }
+        if (k > 0 && !broken) { const L = lim || QL[Math.min(QL.length - 1, k - 1)]; joints.push({ p: k, i: k - 1, j: k, lo: L[0], hi: L[1] }); }
       }
       if (hasLegs) { // hind and front legs, each a limb hanging from the belly
         const mid = bb.x0 + bb.w / 2, grp = [[1e9, -1], [1e9, -1]];
@@ -113,6 +110,57 @@ G.Ragdoll = (() => {
       else { for (let i = 0; i < legs.length; i++) { const l = legs[i]; if (y > l.yb && x >= l.ca && x <= l.cb) { id = S + i; break; } } if (id < 0) for (let k = 0; k < S; k++) if (x >= segs[k].c0 && x <= segs[k].c1) { id = k; break; } }
       own[y * W + x] = id;
     }
+    // a piece that only touches its own part through a NEIGHBOUR's pixels (a wing tip, a hand, a banner or a shield that
+    // hangs down past the hip line) belongs with that neighbour: otherwise it would stay with its rows and come away
+    // from the rest of itself when the body bends there. Each part keeps its biggest connected piece; every other
+    // piece joins the part it touches most.
+    let k0 = 0; { let bv = -1; segs.forEach((sg, k) => { let v = 0; for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) if (own[y * W + x] === k) v++; if (v > bv) { bv = v; k0 = k; } }); } // the trunk
+    if (!broken) for (let pass = 0; pass < 5; pass++) {
+      const lab = new Int32Array(W * H2).fill(-1), comps = []; let moved = false;
+      for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) {
+        const i0 = y * W + x, id = own[i0]; if (id < 0 || lab[i0] >= 0) continue;
+        const L = comps.length, px = [i0], cm = { id, px, touch: new Map() }; comps.push(cm); lab[i0] = L;
+        for (let q = 0; q < px.length; q++) { const qi = px[q], qx = qi % W, qy = (qi / W) | 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = qx + dx, yy = qy + dy; if (xx < bb.x0 || xx > bb.x1 || yy < bb.y0 || yy > bb.y1) continue;
+            const k = yy * W + xx, o2 = own[k]; if (o2 < 0) continue; if (o2 === id) { if (lab[k] < 0) { lab[k] = L; px.push(k); } } else cm.touch.set(o2, (cm.touch.get(o2) || 0) + 1); } } }
+      // the part's own piece is the one its spine runs through (a big shield or wing in the same rows is not the body)
+      const onAxis = (qi, id) => { if (id >= S) return false; const sg = segs[id], pa = pts[sg.a], pb = pts[sg.b], qx = qi % W, qy = (qi / W) | 0;
+        if (!horiz) { const t = clamp((ay - qy - pa.z) / ((pb.z - pa.z) || 1), 0, 1); return Math.abs(qx - (ax + pa.x + (pb.x - pa.x) * t)) <= 1.5; }
+        const t = clamp((qx - ax - pa.x) / ((pb.x - pa.x) || 1), 0, 1); return Math.abs(qy - (ay - (pa.z + (pb.z - pa.z) * t))) <= 1.5; };
+      const axD = (qi, id) => { if (id >= S) return 0; const sg = segs[id], pa = pts[sg.a], pb = pts[sg.b], qx = qi % W - ax, qz = ay - ((qi / W) | 0), vx = pb.x - pa.x, vz = pb.z - pa.z, l2 = vx * vx + vz * vz || 1, t = clamp(((qx - pa.x) * vx + (qz - pa.z) * vz) / l2, 0, 1); return Math.hypot(qx - pa.x - vx * t, qz - pa.z - vz * t); };
+      comps.forEach((cm) => { cm.ax = 0; cm.d = 1e9; for (const qi of cm.px) { if (onAxis(qi, cm.id)) cm.ax++; const dd = axD(qi, cm.id); if (dd < cm.d) cm.d = dd; } });
+      const better = (q, m) => q.ax !== m.ax ? q.ax > m.ax : Math.abs(q.d - m.d) > 1 ? q.d < m.d : q.px.length > m.px.length; // on the spine, else nearest it, else biggest
+      const main = new Map(); comps.forEach((cm, L) => { const m = main.get(cm.id); if (m === undefined || better(cm, comps[m])) main.set(cm.id, L); });
+      // a stray piece joins the neighbour nearest the trunk (arms and weapons stay with the torso), then the one it touches most
+      const rank = (id) => (id < S ? Math.abs(id - k0) : Math.abs(legs[id - S].seg - k0) + 1);
+      comps.forEach((cm, L) => { if (main.get(cm.id) === L || !cm.touch.size) return;
+        let to = -1, tn = 0; for (const [o2, c2] of cm.touch) if (to < 0 || rank(o2) < rank(to) || (rank(o2) === rank(to) && c2 > tn)) { tn = c2; to = o2; }
+        if (to >= 0) { for (const qi of cm.px) own[qi] = to; moved = true; } });
+      if (!moved) break;
+    }
+    // a section with no body on its spine (only a staff tip or the top of a raised weapon above a mis-measured neck)
+    // isn't a body part: its pixels join the neighbour toward the trunk and that joint stays rigid
+    if (!broken) for (let k = 0; k < S; k++) {
+      if (k === k0) continue; const sg = segs[k], pa = pts[sg.a], pb = pts[sg.b]; let hit = 0, tot = 0;
+      for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) { if (own[y * W + x] !== k) continue; tot++;
+        if (!horiz) { const t = clamp((ay - y - pa.z) / ((pb.z - pa.z) || 1), 0, 1); if (Math.abs(x - (ax + pa.x + (pb.x - pa.x) * t)) <= 1.5) hit++; }
+        else { const t = clamp((x - ax - pa.x) / ((pb.x - pa.x) || 1), 0, 1); if (Math.abs(y - (ay - (pa.z + (pb.z - pa.z) * t))) <= 1.5) hit++; } }
+      if (!tot || hit >= 2) continue;
+      const to = k < k0 ? k + 1 : k - 1; for (let i = 0; i < own.length; i++) if (own[i] === k) own[i] = to;
+      for (const jn of joints) if ((jn.i === k && jn.j === to) || (jn.j === k && jn.i === to)) { const rest = segs[jn.j].th0 - segs[jn.i].th0; jn.lo = jn.hi = rest; jn.rigid = true; }
+    }
+    // each joint's seam: everywhere the two parts touch near the joint, measured across the body from the pivot. A bend
+    // opens a wedge along the whole seam (an arm or a staff that crosses the joint far from the spine included), and
+    // the drawing fills that wedge with the parts' own pixels out to here
+    if (!broken) joints.forEach((jn, ji) => {
+      const pv = pts[jn.p]; let eP = 0, eN = 0, any = false;
+      for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) {
+        if (own[y * W + x] !== jn.i) continue;
+        if (!horiz ? Math.abs((ay - y) - pv.z) > 3 : Math.abs((x - ax) - pv.x) > 3) continue;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < bb.x0 || xx > bb.x1 || yy < bb.y0 || yy > bb.y1 || own[yy * W + xx] !== jn.j) continue;
+          const o = !horiz ? (ax + pv.x) - (x + dx * 0.5 + 0.5) : (ay - pv.z) - (y + dy * 0.5 + 0.5); any = true; if (o > eP) eP = o; if (-o > eN) eN = -o; } }
+      if (any) caps.push({ p: jn.p, j: ji, eP: eP + 0.5, eN: eN + 0.5 });
+    });
     const rects = tightRects(own, W, bb, S + legs.length);
     segs.forEach((sg, k) => Object.assign(sg, rects[k])); legs.forEach((l, i) => Object.assign(l, rects[S + i]));
     return (e[key] = { pts, segs, joints, legs, caps, broken, horiz, size, ax, ay, bb, own, rects, W });
@@ -222,7 +270,14 @@ G.Ragdoll = (() => {
     let xMin = 1e9; for (const p of pts) xMin = Math.min(xMin, p.x);
     const supT = new Float64Array(n); for (let i = 0; i < n; i++) { const fq = xMax > xMin ? (pts[i].x - xMin) / (xMax - xMin) : 0.5; supT[i] = toneT * (1.3 - 0.75 * fq); }
     const lo = face > 0 ? o.wl - x0 : x0 - o.wr, hi = face > 0 ? o.wr - x0 : x0 - o.wl;
-    return { P, pts, segs, n, X, Z, PX, PZ, r, legs, face, x0, supT, y: o.y, src: o.src, f: o.f, mat: o.mat, big: !!o.big, m, toneT, age: 0, still: 0, acc: 0, lo, hi, hits: 0, hitCD: new Float64Array(n), legSup: P.legs.length ? P.legs.reduce((a, l) => Math.max(a, l.len), 0) : 0 };
+    let legSup = P.legs.length ? P.legs.reduce((a, l) => Math.max(a, l.len), 0) : 0;
+    if (legSup && !air) { // the body's depth already reaches a little way down the legs: never start below the ground (it would pop up)
+      let over = 0; const dep = new Float64Array(n);
+      for (const s of segs) { const nz = Math.cos(s.th0), d = nz > 0 ? s.eN * nz : s.eP * -nz; dep[s.a] = Math.max(dep[s.a], d); dep[s.b] = Math.max(dep[s.b], d); }
+      for (let i = 0; i < n; i++) over = Math.max(over, dep[i] + legSup - pts[i].z);
+      legSup = Math.max(0, legSup - over);
+    }
+    return { P, pts, segs, n, X, Z, PX, PZ, r, legs, face, x0, supT, y: o.y, src: o.src, f: o.f, mat: o.mat, big: !!o.big, m, toneT, age: 0, still: 0, acc: 0, lo, hi, hits: 0, hitCD: new Float64Array(n), legSup };
   }
 
   const segAng = (R, s) => Math.atan2(R.Z[s.b] - R.Z[s.a], R.X[s.b] - R.X[s.a]);
@@ -252,8 +307,12 @@ G.Ragdoll = (() => {
         const corr = wrap(tgt - rel); if (Math.abs(corr) < 1e-4) continue;
         // rotate the two outer points about the joint, then shift all three back so their centre doesn't move:
         // corrections must never push the body anywhere, or the ground and the joints feed energy into each other
+        // shared by size: a long heavy part (a beast's whole torso) barely turns, the small one (its head) does the moving;
+        // swinging a long lever about a joint every step would pump energy into the body and fling it
         const p = j.p, A = si.a, Bq = sj.b, ax0 = X[A], az0 = Z[A], bx0 = X[Bq], bz0 = Z[Bq];
-        rotPt(R, Bq, X[p], Z[p], corr * 0.5); rotPt(R, A, X[p], Z[p], -corr * 0.5);
+        const li = j.li || (j.li = Math.hypot(R.pts[si.b].x - R.pts[si.a].x, R.pts[si.b].z - R.pts[si.a].z) || 1), lj = j.lj || (j.lj = Math.hypot(R.pts[sj.b].x - R.pts[sj.a].x, R.pts[sj.b].z - R.pts[sj.a].z) || 1);
+        const wj = li * li * li / (li * li * li + lj * lj * lj);
+        rotPt(R, Bq, X[p], Z[p], corr * wj); rotPt(R, A, X[p], Z[p], -corr * (1 - wj));
         const sx = (X[A] - ax0 + X[Bq] - bx0) / 3, sz = (Z[A] - az0 + Z[Bq] - bz0) / 3;
         X[A] -= sx; Z[A] -= sz; X[Bq] -= sx; Z[Bq] -= sz; X[p] -= sx; Z[p] -= sz;
       }
@@ -298,33 +357,79 @@ G.Ragdoll = (() => {
   }
 
   // ---------- drawing (local space: x forward, canvas y down; the caller translates to the ground point and mirrors for facing) ----------
+  // where the joints are DRAWN: the physics may stretch a stick for a moment (a hard landing pushes points off the ground
+  // after the sticks are solved), so the drawing rebuilds the chain from the body's biggest part outward at the exact
+  // rest lengths, along the simulated angles: parts always meet at their joints, nothing opens up across the body
+  function drawPts(R) {
+    const { X, Z, segs, pts, n } = R;
+    if (R.P.broken || segs.length < 2) return [X, Z];
+    const DX = R._dx || (R._dx = new Float64Array(n)), DZ = R._dz || (R._dz = new Float64Array(n));
+    let k0 = 0, best = -1; segs.forEach((s, k) => { const v = s.sw * s.sh; if (v > best) { best = v; k0 = k; } });
+    const L0 = (s) => Math.hypot(pts[s.b].x - pts[s.a].x, pts[s.b].z - pts[s.a].z), dir = (s) => { const a = Math.atan2(Z[s.b] - Z[s.a], X[s.b] - X[s.a]); return [Math.cos(a), Math.sin(a)]; };
+    { const s = segs[k0], [ux, uz] = dir(s), l = L0(s), mx = (X[s.a] + X[s.b]) / 2, mz = (Z[s.a] + Z[s.b]) / 2;
+      DX[s.a] = mx - ux * l / 2; DZ[s.a] = mz - uz * l / 2; DX[s.b] = mx + ux * l / 2; DZ[s.b] = mz + uz * l / 2; }
+    for (let k = k0 + 1; k < segs.length; k++) { const s = segs[k], [ux, uz] = dir(s), l = L0(s); DX[s.b] = DX[s.a] + ux * l; DZ[s.b] = DZ[s.a] + uz * l; }
+    for (let k = k0 - 1; k >= 0; k--) { const s = segs[k], [ux, uz] = dir(s), l = L0(s); DX[s.a] = DX[s.b] - ux * l; DZ[s.a] = DZ[s.b] - uz * l; }
+    return [DX, DZ];
+  }
   function drawParts(c, R, img, bounds) {
-    const { X, Z, segs, pts } = R, ax = R.P.ax, ay = R.P.ay, parts = img ? partsFor(R.P, img) : null, nS = R.P.segs.length;
+    const { segs, pts } = R, [X, Z] = drawPts(R), ax = R.P.ax, ay = R.P.ay, parts = img ? partsFor(R.P, img) : null, nS = R.P.segs.length;
     const put = (px, pz, ang, part, sw, sh, dx, dy) => {
       if (!sw || !sh) return;
       if (bounds) { const co = Math.cos(-ang), si = Math.sin(-ang); for (const [qx, qy] of [[dx, dy], [dx + sw, dy], [dx, dy + sh], [dx + sw, dy + sh]]) { const wx = px + qx * co - qy * si, wy = -pz + qx * si + qy * co; if (wx < bounds[0]) bounds[0] = wx; if (wy < bounds[1]) bounds[1] = wy; if (wx > bounds[2]) bounds[2] = wx; if (wy > bounds[3]) bounds[3] = wy; } return; }
       if (!part) return; c.save(); c.translate(px, -pz); if (Math.abs(ang) > 0.002) c.rotate(-ang); c.drawImage(part, dx, dy); c.restore();
     };
-    R.legs.forEach((L, i) => { const l = L.l, ang = Math.atan2(L.tz - L.rz, L.tx - L.rx) + Math.PI / 2; put(L.rx, L.rz, ang, parts && parts[nS + i], l.sw, l.sh, l.sx - l.pc, l.sy - l.yb); });
-    if (!R.P.broken && img !== null && !bounds) for (const cp of R.P.caps) { // the joint caps fill any gap a bend opens (behind the bands)
-      c.fillStyle = img === R.src ? cp.col : '#ffffff'; c.beginPath(); c.arc(X[cp.p], -Z[cp.p], cp.r, 0, 7); c.fill(); }
+    R.legs.forEach((L, i) => { const l = L.l, ang = Math.atan2(L.tz - L.rz, L.tx - L.rx) + Math.PI / 2, sa = segs[l.seg].a, ox = X[sa] - R.X[sa], oz = Z[sa] - R.Z[sa]; put(L.rx + ox, L.rz + oz, ang, parts && parts[nS + i], l.sw, l.sh, l.sx - l.pc, l.sy - l.yb); });
+    if (!R.P.broken && img !== null && !bounds && parts) for (const cp of R.P.caps) { // the wedge a bend opens is filled with the body's own pixels (behind the bands)
+      // on the open side of a bend there is a wedge between the end of one part and the start of the next. Half of it, next
+      // to the first part, is filled by the next part drawn as if the joint were straight (its first rows carry on
+      // seamlessly from the first part); the other half by the first part drawn bent along with the next one.
+      const jn = R.P.joints[cp.j]; if (!jn) continue; const si = segs[jn.i], sj = segs[jn.j], ai = segAng(R, si), aj = segAng(R, sj);
+      const di = ai - si.th0, dj = aj - sj.th0, bend = wrap(dj - di); if (Math.abs(bend) < 0.03) continue;
+      const px0 = X[cp.p], pz0 = Z[cp.p], ni = [-Math.sin(ai), Math.cos(ai)], nj = [-Math.sin(aj), Math.cos(aj)], ex = 1 / Math.cos(Math.min(1.2, Math.abs(bend) / 2));
+      const pai = pts[si.a], paj = pts[sj.a], Li = Math.hypot(pts[si.b].x - pai.x, pts[si.b].z - pai.z), ua = si.th0 + dj;
+      { const sg = bend > 0 ? -1 : 1, e = ((sg > 0 ? cp.eP : cp.eN) + 1) * ex; if (e < 1.5) continue; // the side that opens (the other side folds into itself)
+        // each half is a sector that overlaps the other half and reaches well past its own cut line: the part drawn
+        // there has no pixels beyond that line anyway, so the clip's soft edge never lands on anything that shows
+        const aA = Math.atan2(sg * ni[1], sg * ni[0]), aB = Math.atan2(sg * nj[1], sg * nj[0]), d = wrap(aA - aB), sd = Math.sign(d) || 1, aM = aB + d / 2;
+        const sector = (from, to) => { c.beginPath(); c.moveTo(px0, -pz0); const n = Math.max(2, Math.ceil(Math.abs(to - from) / 0.25)), rr = e * 1.08;
+          for (let q = 0; q <= n; q++) { const t = from + (to - from) * q / n; c.lineTo(px0 + Math.cos(t) * rr, -(pz0 + Math.sin(t) * rr)); } c.closePath(); c.clip(); };
+        c.save(); sector(aM - 0.12 * sd, aA + 0.45 * sd); put(px0, pz0, di, parts[jn.j], sj.sw, sj.sh, sj.sx - ax - paj.x, sj.sy - ay + paj.z); c.restore();
+        c.save(); sector(aB - 0.45 * sd, aM + 0.12 * sd); put(px0 - Li * Math.cos(ua), pz0 - Li * Math.sin(ua), dj, parts[jn.i], si.sw, si.sh, si.sx - ax - pai.x, si.sy - ay + pai.z); c.restore();
+      } }
     segs.forEach((s, k) => { if (s.empty) return; const ang = segAng(R, s) - s.th0, pa = pts[s.a]; put(X[s.a], Z[s.a], ang, parts && parts[k], s.sw, s.sh, s.sx - ax - pa.x, s.sy - ay + pa.z); });
+  }
+  // the body is composed in its own pixel buffer, then every soft edge is snapped to solid or clear: the rotated parts
+  // and the joint fills meet without a hairline of ground showing through, and the outline stays crisp pixel art
+  function compose(R, o, keep) {
+    const b = [1e9, 1e9, -1e9, -1e9]; drawParts(null, R, null, b);
+    const x0 = Math.floor(b[0]) - 4, y0 = Math.floor(b[1]) - 4, w = Math.ceil(b[2]) - x0 + 5, h = Math.ceil(b[3]) - y0 + 5;
+    if (!(w > 0 && h > 0) || w > 2000 || h > 2000 || (!keep && w * h > 160000)) return null; // pieces flung far apart: drawn directly
+    let cv = keep ? null : R._oc, g;
+    if (!cv || cv.width < w || cv.height < h) { cv = document.createElement('canvas'); cv.width = keep ? w : Math.max(w, R._oc ? R._oc.width : 0); cv.height = keep ? h : Math.max(h, R._oc ? R._oc.height : 0); if (!keep) R._oc = cv; }
+    g = cv.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.imageSmoothingEnabled = false; g.translate(-x0, -y0);
+    drawParts(g, R, R.src);
+    if (o && o.darken > 0) { const tc = R.mat === 'flesh' ? '#280606' : '#0a080c'; g.globalAlpha = o.darken; drawParts(g, R, G.tintOf(R.src, tc)); g.globalAlpha = 1; }
+    if (o && o.white > 0) { g.globalAlpha = o.white; drawParts(g, R, G.whiteOf(R.f.c)); g.globalAlpha = 1; }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const im = g.getImageData(0, 0, w, h), d = im.data; let soft = false;
+    for (let i = 3; i < d.length; i += 4) { const a = d[i]; if (a > 0 && a < 255) { d[i] = a >= 96 ? 255 : 0; soft = true; } }
+    if (soft) g.putImageData(im, 0, 0);
+    return { c: cv, ox: x0, oy: y0, w, h };
   }
   function draw(c, R, o) { // o: { darken, white }
     c.save(); c.translate(Math.round(R.x0), Math.round(R.y)); if (R.face < 0) c.scale(-1, 1);
     if (R.air > 2) { c.fillStyle = 'rgba(0,0,0,0.2)'; c.beginPath(); c.ellipse(0, 0, Math.max(4, R.P.size * 0.35), Math.max(2, R.P.size * 0.12), 0, 0, 7); c.fill(); }
-    drawParts(c, R, R.src);
-    if (o && o.darken > 0) { c.globalAlpha = o.darken; drawParts(c, R, G.tintOf(R.src, R.mat === 'flesh' ? '#280606' : '#0a080c')); c.globalAlpha = 1; }
-    if (o && o.white > 0) { c.globalAlpha = o.white; drawParts(c, R, G.whiteOf(R.f.c)); c.globalAlpha = 1; }
+    let key = (o && o.darken || 0) * 7 + (o && o.white || 0) * 13; for (let i = 0; i < R.n; i++) key += Math.round(R.X[i] * 4) * (i + 1) + Math.round(R.Z[i] * 4) * (i + 31);
+    for (const L of R.legs) key += Math.round(L.tx * 4) * 3 + Math.round(L.tz * 4) * 5;
+    const k = R._ok && R._okey === key ? R._ok : (R._ok = compose(R, o)); R._okey = key; // a body that hasn't moved keeps last frame's picture
+    if (k) c.drawImage(k.c, 0, 0, k.w, k.h, k.ox, k.oy, k.w, k.h);
+    else { drawParts(c, R, R.src);
+      if (o && o.darken > 0) { c.globalAlpha = o.darken; drawParts(c, R, G.tintOf(R.src, R.mat === 'flesh' ? '#280606' : '#0a080c')); c.globalAlpha = 1; }
+      if (o && o.white > 0) { c.globalAlpha = o.white; drawParts(c, R, G.whiteOf(R.f.c)); c.globalAlpha = 1; } }
     c.restore();
   }
   // the final pose, baked into a ground decal { c, ox, oy } (local space, facing right; the decal layer mirrors it)
-  function bake(R) {
-    const b = [1e9, 1e9, -1e9, -1e9]; drawParts(null, R, null, b);
-    const x0 = Math.floor(b[0]) - 2, y0 = Math.floor(b[1]) - 2, w = Math.ceil(b[2]) - x0 + 3, h = Math.ceil(b[3]) - y0 + 3;
-    if (!(w > 0 && h > 0) || w > 2000 || h > 2000) return null;
-    const [cv, g] = G.Art.canvas(w, h); g.imageSmoothingEnabled = false; g.translate(-x0, -y0); drawParts(g, R, R.src); g.setTransform(1, 0, 0, 1, 0, 0);
-    return { c: cv, ox: x0, oy: y0 };
-  }
+  function bake(R) { const k = compose(R, null, true); R._oc = R._ok = null; return k ? { c: k.c, ox: k.ox, oy: k.oy } : null; }
   return { ok: (body) => !!KIND[body], plan, make, step, draw, bake };
 })();

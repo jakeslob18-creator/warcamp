@@ -138,6 +138,14 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Leaves (forest), snow (arctic) and ash flakes (volcanic and hellish lands) drift on the wind; embers still rise. Faint wind streaks blow across open maps, more often in a gust.
 - Unit details show the team cost as "Team Size N" ("Team Sz N" when that keeps the chips on one row).
 
+## One-piece bodies, dragon heads, shields, owlbear, chase and balance (v0.9.9)
+- Deaths keep each body whole. Four-legged beasts have one rigid torso (only the head and tail flop), so a bear no longer opens up in a V. Pieces that only touch their section through a neighbour (wing tips, hands, banners, raised weapons) move with the part they belong to, and a section with no body in it is merged into the trunk. The drawing rebuilds each body at exact rest lengths, fills the wedge a bend opens with the body's own pixels, and snaps soft edges so no seam of ground shows through. Joint corrections are shared by size, so a long torso is never swung about a light head (which flung corpses into the air).
+- Dragon heads: green loses its horns (its fin now runs over the skull); black's ram horns curl forward so the tips show, and its skull keeps the skeletal shape in its own scale colours; blue's rear horns become small ear-like fins; white has no horns and an ice-spike crest along the spine; red is unchanged.
+- Shields are gripped in the rear hand. Uncommon-and-up shield units (footmen, hobgoblins, draugr T1–T2) raise the shield toward ranged shots and take 75% less from them while not attacking (not in melee reach, mid-swing, casting, stunned or airborne), with sparks, a clank and snapped arrows.
+- The owlbear walks on all fours and rears up to attack: an overhead two-paw smash and a raking claw swipe. It dies as a four-legged beast.
+- Melee units chasing a retreating archer no longer stop-start every few frames (range hysteresis while the target retreats, and a brief pause keeps the stride), so they don't jitter.
+- Balance: druid beast forms are a little weaker than the real animal, and turning heals 35% of the form's health (was 50%; the Shapeshifter bonus adds +10% / +20% for druids). Ranged legendaries carry less health than the melee ones: Necromancer 340 → 250, Solar 1150 → 900.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

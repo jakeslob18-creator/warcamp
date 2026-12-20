@@ -51,6 +51,7 @@ G.Battle = function (cfg) {
       unarmed: false, invis: def.rogue ? 7 : 0, wounds: [], burn: 0, burnDps: 0, buffs: [], anim: R() * 4, swing: 0, flash: 0,
       alive: true, tgt: null, retarget: 0, shotMul: 1, leapMul: 0, channel: null, pend: null, moving: false, heavy: !!def.heavy || big,
       stride: R() * 4, footSide: 1, after: 0, pounceChain: 0,
+      blocker: G.shieldBlocks(def, tier), blockT: 0, blockK: 0, blockDir: 1, blocks: 0, fighting: false, // shield block: raise time left, impact recoil, side the shot came from
       status: {}, resist: def.resist || {}, revives: def.revive ? def.revive.slice() : null, gone: null, burrowCd: 2 + R() * 2,
       // trait-driven stats (filled by applyTraits)
       aspdMul: 1, ap: 1, critC: 0, backMul: 3, backBonus: 0, dodge: 0, fireRes: 0, burnHit: 0, ls: def.lifesteal || 0, bloodrage: 0, regen: def.regen || 0, stunImm: false, rangerK: 0, gobFrenzy: false,
@@ -91,7 +92,7 @@ G.Battle = function (cfg) {
     if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul = 4; }
     if (c === 'mage' && v.mage) { u.ap = 1 + v.mage; u.mana = u.manaMax * (lv.mage >= 2 ? 0.5 : 0.3); }
     if (c === 'summoner' && lv.summoner >= 2) u.mana = Math.max(u.mana, u.manaMax * 0.3);
-    if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; u.shiftHeal = lv.shapeshifter >= 2 ? 0.5 : 0.25; }
+    if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; u.shiftHeal = (lv.shapeshifter >= 2 ? 0.5 : 0.25) * (u.def.druid ? 0.4 : 1); } // druids: +10% / +20%
     if (c === 'support' && v.support) { u.supportAura = v.support; u.supportArmor = lv.support >= 2 ? 5 : 0; }
     if (u.apMul2) u.ap *= u.apMul2;
     u.hpMul = u.maxhp / Math.max(1, G.tierStats(u.def, u.card.tier || 1).hp);
@@ -181,16 +182,16 @@ G.Battle = function (cfg) {
     if (type) eff *= 1 - resistOf(t, type);
     if (t.dmgRed) eff *= 1 - t.dmgRed;
     if (eff <= 0) return 0;
-    t.hp -= eff; t.flash = 0.12; t.flinch = 0.1; t.flinchDir = src ? (Math.sign(t.x - src.x) || -t.face) : -t.face;
+    t.hp -= eff; if (!o.blocked) { t.flash = 0.12; t.flinch = 0.1; } t.flinchDir = src ? (Math.sign(t.x - src.x) || -t.face) : -t.face;
     if (t.manaMax && !t.channel) t.mana = Math.min(t.manaMax, t.mana + (eff / t.maxhp) * 40);
     const z = t.alt + t.z + t.spr.h * 0.5, frac = eff / t.maxhp;
-    const tcol = o.crit ? '#ffd23a' : type === 'burn' ? '#ff8a2a' : type === 'poison' ? '#8aff6a' : type === 'frost' ? '#9ae4ff' : type === 'lightning' ? '#cfe4ff' : type === 'acid' ? '#d8ff4a' : '#fff';
+    const tcol = o.blocked ? '#a8b4c8' : o.crit ? '#ffd23a' : type === 'burn' ? '#ff8a2a' : type === 'poison' ? '#8aff6a' : type === 'frost' ? '#9ae4ff' : type === 'lightning' ? '#cfe4ff' : type === 'acid' ? '#d8ff4a' : '#fff';
     if (eff >= 0.3) FX.text(t.x, t.y - z - 6, Math.max(1, Math.round(eff)).toString(), tcol, o.crit ? 1.6 : 1);
-    if (!o.fire || R() < 0.2) FX.blood(t.x, t.y, z, Math.min(14, 2 + frac * 30), src ? Math.sign(t.x - src.x) || 1 : 0, t);
-    if (frac > 0.07 && t.wounds.length < 7) t.wounds.push({ fx: 0.25 + R() * 0.5, fy: 0.2 + R() * 0.6, big: frac > 0.25 });
+    if (!o.blocked && (!o.fire || R() < 0.2)) FX.blood(t.x, t.y, z, Math.min(14, 2 + frac * 30), src ? Math.sign(t.x - src.x) || 1 : 0, t); // a shield block draws sparks, not blood
+    if (!o.blocked && frac > 0.07 && t.wounds.length < 7) t.wounds.push({ fx: 0.25 + R() * 0.5, fy: 0.2 + R() * 0.6, big: frac > 0.25 });
     if (o.knock && t.rad < 10 && !flying(t) && !t.stunImm) { const dx = Math.sign(t.x - (src ? src.x : t.x - 1)) || 1; t.vx += dx * o.knock; t.vz = Math.max(t.vz, o.knock * 0.8); t.z = Math.max(t.z, 0.5); }
-    if (!o.knock && frac > 0.15 && t.hp > 0 && t.rad < 10 && !t.big && !flying(t) && !t.stunImm) t.vx += t.flinchDir * Math.min(45, frac * 140); // heavy hits shove you back
-    if (t.hp > 0 && (frac > 0.22 || (o.crit && o.crit >= 1.5))) t.hitStop = 0.06; // a beat of hit-stop on big blows
+    if (!o.knock && !o.blocked && frac > 0.15 && t.hp > 0 && t.rad < 10 && !t.big && !flying(t) && !t.stunImm) t.vx += t.flinchDir * Math.min(45, frac * 140); // heavy hits shove you back
+    if (t.hp > 0 && !o.blocked && (frac > 0.22 || (o.crit && o.crit >= 1.5))) t.hitStop = 0.06; // a beat of hit-stop on big blows
     if (o.poise && t.def.poise && t.alt > 6) { t.poiseD += o.poise; if (t.poiseD >= t.def.poise) knockDown(t); }
     if (src && src.alive) {
       const ls = src.ls + buffSum(src, 'ls'); if (ls) healQ(src, eff * ls);
@@ -204,7 +205,7 @@ G.Battle = function (cfg) {
       if (t.hp <= t.maxhp * at) { doTransform(t, tr.into, { heal: (tr.heal != null ? tr.heal : 1) + (t.shiftHeal || 0) }); return eff; }
     }
     if (t.hp <= 0) kill(t, src, eff, o);
-    else S.play(type === 'burn' ? 'sizzle' : t.armor > 30 ? 'clank' : 'hit');
+    else if (!o.blocked) S.play(type === 'burn' ? 'sizzle' : t.armor > 30 ? 'clank' : 'hit');
     return eff;
   }
   function kill(t, src, eff, o) {
@@ -313,6 +314,11 @@ G.Battle = function (cfg) {
     }
   }
 
+  // ---------- shield block: uncommon+ shield bearers take 75% less from a ranged shot while they aren't attacking ----------
+  // (not mid-swing or casting, not trading blows in melee, not stunned, held, frozen or airborne)
+  function canBlock(u) { return !!(u && u.blocker && u.alive && !u.gone && !(u.swing > 0) && !u.pend && !u.channel && !u.grab && !u.held && !(u.stun > 0) && !(u.status.frozen > 0) && u.alt < 6 && u.z < 2 && !u.fighting && !u.unarmed); }
+  function raiseShield(u, p) { u.blockDir = Math.sign(p.sx - u.x) || u.face; if (u.blockT < G.BLOCK_T - 0.12) u.blockT = G.BLOCK_T; }
+  B.canBlock = canBlock;
   // ---------- projectiles ----------
   function shoot(u, t, o) {
     o = o || {};
@@ -333,12 +339,18 @@ G.Battle = function (cfg) {
     }
     const t = p.tgt, hitPos = t && t.alive && Math.hypot(t.x - p.tx, t.y - p.ty) < t.rad + 7;
     const hit = hitPos && (p.chance == null || R() < p.chance);
-    if (hit && p.kind === 'arrow') S.play('arrowHit');
+    const blocked = hit && canBlock(t), keep = blocked ? 1 - G.SHIELD_BLOCK : 1;
+    if (hit && p.kind === 'arrow' && !blocked) S.play('arrowHit');
+    if (blocked) { // the shield takes it: clang, sparks, the shot glances off; the bearer rocks back behind it
+      raiseShield(t, p); if (t.blockT < 0.3) t.blockT = 0.3; t.blockK = 1; t.blocks = (t.blocks || 0) + 1;
+      const fz = t.alt + t.z + t.spr.h * 0.55; FX.clang(t.x + t.blockDir * (t.rad * 0.7 + 2), t.y, fz, t.blockDir, p.kind, p.color || (FX.PCOL && FX.PCOL[p.kind]));
+      if (!(B.time < (t.blockTxt || 0))) { t.blockTxt = B.time + 0.6; FX.text(t.x, t.y - fz - 14, 'block', '#c8d4ec', 0.85); } S.play('clank'); // one label per volley
+    }
     if (hit) {
-      const eff = damage(p.src, t, p.dmg, { poise: p.poise, knock: p.knock, crit: p.crit, type: p.type });
-      if (p.kind === 'firebolt') applyStatus(t, 'burn', 1.5, 0, p.src);
-      if (p.type && !p.basic && p.status !== false) hitStatus(p.src, t, p.type, p.dmg);
-      if (p.stun && t.alive) { stunU(t, p.stun); FX.text(t.x, t.y - t.spr.h - 14, 'STUNNED', '#ffd23a', 0.9); }
+      const eff = damage(p.src, t, p.dmg * keep, { poise: p.poise && p.poise * keep, knock: blocked ? 0 : p.knock, crit: p.crit, type: p.type, blocked });
+      if (p.kind === 'firebolt' && !blocked) applyStatus(t, 'burn', 1.5, 0, p.src);
+      if (p.type && !p.basic && p.status !== false) hitStatus(p.src, t, p.type, p.dmg * keep);
+      if (p.stun && t.alive && !blocked) { stunU(t, p.stun); FX.text(t.x, t.y - t.spr.h - 14, 'STUNNED', '#ffd23a', 0.9); }
       if (p.basic) onBasicHit(p.src, t, eff);
       if (p.onHit) { try { p.onHit(B.api, t); } catch (e) { warnOnce('proj.onHit', e); } }
     }
@@ -464,6 +476,17 @@ G.Battle = function (cfg) {
     let best = null, bd = 1e9;
     for (const v of es) { let d = dist(u, v); if (melee && flying(v)) d = d * 1.8 + 60; if (d < bd) { bd = d; best = v; } }
     return best;
+  }
+  // melee closing in, with hysteresis: a target that keeps backing off (a kiting archer) would otherwise make the chaser
+  // stop the moment it reaches the edge of its reach and set off again a frame later, every frame, its legs flickering
+  // between a stride and the standing pose. Once it sets off it keeps walking until it is well inside reach while the
+  // target retreats (just to the edge when it doesn't), and it only sets off again once the gap has really opened.
+  function chasing(u, t, d, reach) {
+    if (u._chT !== t) { u._chT = t; u._chase = d > reach * 0.95; }
+    const away = ((t.mvx || 0) * (t.x - u.x) + (t.mvy || 0) * (t.y - u.y)) / (d || 1); // how fast the target is pulling away
+    if (u._chase) { const stop = away > 3 ? Math.max(reach * 0.78, (u.rad + t.rad) * 0.85 + 2) : reach * 0.95; if (d <= Math.min(stop, reach * 0.95)) u._chase = false; }
+    else if (d > reach * (away > 3 ? 1 : 0.95)) u._chase = true;
+    return u._chase;
   }
   function moveTo(u, px, py, mul, dt) {
     const dx = px - u.x, dy = py - u.y, d = Math.hypot(dx, dy);
@@ -599,6 +622,7 @@ G.Battle = function (cfg) {
       finishStep(u, ox, oy, dt); return;
     }
     u.moving = false; u.flash = Math.max(0, u.flash - dt); u.swing = Math.max(0, u.swing - dt); if (u.flinch > 0) u.flinch -= dt;
+    u.fighting = false; if (u.blockT > 0) u.blockT = Math.max(0, u.blockT - dt); if (u.blockK > 0) u.blockK = Math.max(0, u.blockK - dt / 0.16);
     { const hl = G.hurtLvl(u); if (hl >= 2 && R() < dt * (hl >= 3 ? 3 : 1.3)) hurtFx(u); }
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
     for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
@@ -662,6 +686,7 @@ G.Battle = function (cfg) {
     if (!t) { finishStep(u, ox, oy, dt); return; }
     if (u.manaMax && u.mana >= u.manaMax && !u.pend) { cast(u); finishStep(u, ox, oy, dt); return; }
     const d = dist(u, t), reach = u.range + u.rad + t.rad;
+    u.fighting = !u.def.ranged && d <= reach * 1.08; // trading blows in melee: the shield arm is busy, no blocking
     const aspd = u.aspd / (buff(u, 'aspd') * u.aspdMul * (u.status.frost ? 0.6 : 1));
     // burrowers travel underground to far targets
     if (u.def.burrow && (u.burrowCd -= dt) <= 0 && d > 70 && !flying(t) && !u.pend) { burrow(u, t.x, t.y); finishStep(u, ox, oy, dt); return; }
@@ -677,14 +702,14 @@ G.Battle = function (cfg) {
       finishStep(u, ox, oy, dt); return;
     }
     if (u.def.ranged && !(u.def.rogue && u.invis > 0)) rangedMove(u, t, d, reach, dt);
-    else if (d > reach * 0.95) {
+    else if (chasing(u, t, d, reach)) {
       if (u.def.rogue && u.invis > 0 && d > 46) { // flank: curve wide around the fight
         const side = u.y < 146 ? -1 : 1, behind = u.team ? -1 : 1;
         moveTo(u, t.x + behind * 14, t.y + side * Math.min(60, d * 0.45), 1.1, dt);
       } else moveTo(u, t.x, t.y, 1, dt);
     } else if (u.def.fly && flying(u) && !u.pend && u.atkT > 0.35) strafe(u, t, reach * 0.85, 0.65, dt); // between strikes, weave; hold steady for the dive
     if (d <= reach && u.atkT <= 0 && !(u.def.fly && !u.def.ranged && !flying(t) && u.alt > 8)) {
-      u.atkT = aspd; u.swing = 0.25; u.face = Math.sign(t.x - u.x) || u.face;
+      u.atkT = aspd; u.swing = 0.25; u.face = Math.sign(t.x - u.x) || u.face; u.blockT = 0; // attacking drops the guard
       if (u.manaMax) u.mana = Math.min(u.manaMax, u.mana + 10);
       const critRoll = u.critC && R() < u.critC ? 1.8 : null;
       if (u.def.ranged) {
@@ -706,7 +731,12 @@ G.Battle = function (cfg) {
   }
   function finishStep(u, ox, oy, dt) {
     clampU(u);
+    if (u.blockT > 0 && !(u.swing > 0)) u.face = u.blockDir; // the shield turns toward the shot
     u.mvx = (u.x - ox) / dt; u.mvy = (u.y - oy) / dt;
+    // what the legs show: a pause of a few frames (a shove, a step blocked by a neighbour) holds the stride instead of
+    // snapping to the standing pose and back
+    if (u.moving) u._mvHold = 0.16; else if (u._mvHold > 0) u._mvHold -= dt;
+    u.walkVis = u.moving || u._mvHold > 0;
     if (u.moving) u.anim += G.Motion ? G.Motion.animStep(u, Math.hypot(u.x - ox, u.y - oy), dt) : dt * Math.max(4, u.speed / 5); // legs keep pace with the ground
     // footprints: one print per stride, alternating feet (heavy feet crush grass to dirt)
     if (u.alt < 4 && u.z < 1) {
@@ -839,6 +869,7 @@ G.Battle = function (cfg) {
     separate();
     B.stepRopes(dt);
     for (const p of B.proj) { p.t += dt; const s = Math.min(1, p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
+      if (!p.aoe && !p.braced && p.tgt && p.tgt.blocker && p.T - p.t < 0.15) { p.braced = true; if (canBlock(p.tgt)) raiseShield(p.tgt, p); } // shield comes up as the shot closes in
       if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1);
       else if (FX.PCOL[p.kind] && R() < 0.5) FX.mote(p.x, p.y, p.z, p.color || FX.PCOL[p.kind], 0.25);
       if (s >= 1) { p.done = true; p.aoe && !p.src ? explode(p.tx, p.ty, p.aoe, p.dmg, null, p) : resolve(p); } }

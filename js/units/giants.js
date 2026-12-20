@@ -636,11 +636,14 @@
     for (const [x, s] of [[-6 - sw * 7, -0.2], [6 + sw * 7, 0]]) { block(P, x, hipY + 20, 11, 22, sh(steel, s)); block(P, x + 2, -4, 15, 8, sh(steel, s - 0.05)); }
     P.e(0, hipY - 6, 10, 4, dark); P.e(1, hipY - 6, 6, 2.2, tier >= 3 ? '#4ad8ff' : '#2a7ab8'); // gap where a body should be: only a haunting glow inside
     block(P, 0, hipY, 24, 10, sh(steel, -0.1));
-    // shield (far arm)
-    const shCol = tier >= 3 ? '#2a3a8a' : tier >= 2 ? '#6a2a2a' : '#6b4a2e';
-    P.p([[-26, chestY - 10], [-6, chestY - 10], [-6, chestY + 14], [-16, chestY + 24], [-26, chestY + 14]], shCol);
-    P.p([[-24, chestY - 8], [-8, chestY - 8], [-8, chestY + 13], [-16, chestY + 21], [-24, chestY + 13]], sh(shCol, 0.15));
-    if (tier >= 2) { P.l(-16, chestY - 6, -16, chestY + 19, 2, '#e8c040'); P.l(-23, chestY + 2, -9, chestY + 2, 2, '#e8c040'); }
+    // shield, gripped by the far gauntlet: carried at the side and a little behind, swaying with the stride
+    const shCol = tier >= 3 ? '#2a3a8a' : tier >= 2 ? '#6a2a2a' : '#6b4a2e', qx = -sw * 2.5 - (pose.atk ? 3 : 0);
+    limb(P, -8, chestY - 6, -17 + qx, chestY + 4, 7, sh(steel, -0.3)); // the far arm
+    P.p([[-27 + qx, chestY - 11], [-5 + qx, chestY - 11], [-5 + qx, chestY + 15], [-16 + qx, chestY + 25], [-27 + qx, chestY + 15]], '#16121a');
+    P.p([[-26 + qx, chestY - 10], [-6 + qx, chestY - 10], [-6 + qx, chestY + 14], [-16 + qx, chestY + 24], [-26 + qx, chestY + 14]], shCol);
+    P.p([[-24 + qx, chestY - 8], [-8 + qx, chestY - 8], [-8 + qx, chestY + 13], [-16 + qx, chestY + 21], [-24 + qx, chestY + 13]], sh(shCol, 0.15));
+    if (tier >= 2) { P.l(-16 + qx, chestY - 6, -16 + qx, chestY + 19, 2, '#e8c040'); P.l(-23 + qx, chestY + 2, -9 + qx, chestY + 2, 2, '#e8c040'); }
+    block(P, -19 + qx, chestY + 4, 8, 7, sh(steel, -0.15)); // the gauntlet's fist on the grip
     block(P, 2, chestY, 30, 26, steel, { rivet: tier >= 2 });
     P.l(-8, chestY - 4, 12, chestY - 4, 1, sh(steel, 0.4));
     if (tier >= 3) { P.p([[-12, chestY - 14], [14, chestY - 14], [10, chestY + 30], [-16, chestY + 34]], '#8a1a1a'); block(P, 2, chestY, 30, 26, steel, { rivet: true }); } // tabard under, armour on top
@@ -757,7 +760,7 @@
   const U = {
     // Constructs: common → epic
     animated_armor: { name: 'Animated Armor', race: 'Constructs', cls: 'tank', rarity: 'common', foot: [2, 'boot'], count: 2, hp: 14, atk: 3, armor: 35,
-      range: 12, speed: 24, aspd: 1.2, cost: 1, sprite: 'gi_animated_armor', weapon: 'sword', rad: 6, resist: { poison: 1 },
+      range: 12, speed: 24, aspd: 1.2, cost: 1, sprite: 'gi_animated_armor', weapon: 'sword', shield: true, rad: 6, resist: { poison: 1 },
       ability: { id: 'gi_shield_bash', mana: 50, name: 'Shield Bash', desc: 'Slams its shield into the target, stunning it for 1s.', up: up('+40% damage and +15 armor for 4s.', 'Stuns for 1.6s and bashes everyone in front of it.') } },
     clay_golem: { name: 'Clay Golem', race: 'Constructs', cls: 'brawler', rarity: 'uncommon', foot: [4, 'bare'], count: 1, hp: 50, atk: 7, armor: 15,
       range: 14, speed: 20, aspd: 1.3, cost: 2, sprite: 'gi_clay_golem', weapon: 'fists', rad: 9, resist: { poison: 1 },

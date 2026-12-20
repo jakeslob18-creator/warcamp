@@ -290,6 +290,13 @@
   // sp: { H, build, headK, legK, armK, lean, species, skin, eye, grow, wa(atk,sw,def), backArm(atk,sw,def),
   //       legCol(T), boot(T), torso(G), back(G), head(G) , headGear(G), front(G), armGear(G, side, sx,sy,ex,ey,hx,hy),
   //       weapon(T), weapon2(T), face }
+  function hobShield(G, x, y) { const { P, u, T } = G;
+    if (T === 1) { P.e(x, y, 2.6 * u + 1, 2.8 * u + 1, '#1c1418'); P.se(x, y, 2.6 * u, 2.8 * u, C.wood); P.e(x, y, 2.6 * u, 2.8 * u, C.wood); P.clipE(x, y, 2.6 * u, 2.8 * u, () => { P.l(x - 3 * u, y - u, x + 3 * u, y - u, 1.1, C.woodD); P.l(x - 3 * u, y + u, x + 3 * u, y + u, 1.1, C.woodD); }); P.e(x, y, 0.9 * u, 0.9 * u, C.iron); return; }
+    const w = (T >= 3 ? 3.2 : 2.8) * u, h = (T >= 3 ? 5.4 : 4.4) * u, col = T >= 3 ? '#a82a24' : '#8a2a24';
+    P.r(x - w - 1, y - h * 0.55 - 1, w * 2 + 2, h + 2, '#1c1418');
+    P.r(x - w, y - h * 0.55, w * 2, h, T >= 3 ? C.gold : C.ironD); P.r(x - w + 1, y - h * 0.55 + 1, w * 2 - 2, h - 2, col);
+    P.r(x - 0.5 * u, y - h * 0.5, u, h * 0.95, T >= 3 ? C.gold : C.iron); P.r(x - w + 1, y - 0.5 * u, w * 2 - 2, u, T >= 3 ? C.gold : C.iron);
+    P.e(x, y, 1 * u, 1 * u, T >= 3 ? C.goldL : C.steel); }
   function figure(sp, pose) {
     const T = pose.tier || 1, atk = pose.atk || 0;
     const H = Math.round(sp.H * (1 + (T - 1) * (sp.grow || 0))), u = H / 16, b = (sp.build || 1) * (1 + (T - 1) * (sp.bulk || 0));
@@ -299,7 +306,7 @@
     const ph = pose.walk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
     const legL = 5 * u * (sp.legK || 1), hipY = fy - legL - bob + (atk === 2 ? 0.5 * u : 0);
     const tH = 5.4 * u * (sp.torsoK || 1), tW = 5 * u * b;
-    const lean = (sp.lean || 0) * u + (atk === 2 ? 0.9 * u : atk === 1 ? -0.5 * u : 0);
+    const blk = pose.block || 0, lean = (sp.lean || 0) * u + (blk ? -0.4 * u * blk : atk === 2 ? 0.9 * u : atk === 1 ? -0.5 * u : 0);
     const tTop = hipY - tH;
     const hr = 2.3 * u * (sp.headK || 1);
     const hx = cx + 0.6 * u + lean * 1.2 + (sp.headDX || 0) * u, hy = tTop - hr * 0.7 + (sp.headDY || 0) * u;
@@ -309,12 +316,13 @@
     // weapon + arm angles
     let wa = atk === 1 ? -2.35 : atk === 2 ? 0.55 : -0.95 + sw * 0.22;
     if (sp.wa) wa = sp.wa(atk, sw, wa, T);
+    if (blk) wa = blk === 2 ? -2.1 : -1.6; // blocking: blade lifted clear, behind the shield
     const armL = 5.2 * u * (sp.armK || 1), aw = 1.9 * u * b * (sp.armW || 1);
     const armA = wa + 1.25, eA = armA + 0.4, hA = armA - 0.3;
     const ex = fsx + Math.cos(eA) * armL * 0.5, ey = shY + Math.sin(eA) * armL * 0.5;
     const hxf = ex + Math.cos(hA) * armL * 0.52, hyf = ey + Math.sin(hA) * armL * 0.52;
     let bA = atk === 1 ? 0.75 : atk === 2 ? 2.25 : Math.PI / 2 + 0.2 - sw * 0.55;
-    if (sp.backArm) bA = sp.backArm(atk, sw, bA, T);
+    if (sp.backArm) bA = sp.backArm(atk, sw, bA, T, pose);
     const bex = bsx + Math.cos(bA + 0.25) * armL * 0.5, bey = shY + Math.sin(bA + 0.25) * armL * 0.5;
     const bhx = bex + Math.cos(bA - 0.2) * armL * 0.5, bhy = bey + Math.sin(bA - 0.2) * armL * 0.5;
     Object.assign(Gx, { hand: [hxf, hyf], bhand: [bhx, bhy], wa, bA });
@@ -492,13 +500,11 @@
         else { P.se(hx - hr * 0.05, hy - hr * 0.5, hr * 1.1, hr * 0.68, G.T >= 3 ? '#a82a24' : C.iron); P.r(hx - hr * 1.1, hy - hr * 0.3, hr * 2.2, Math.max(1, u * 0.6), G.T >= 3 ? C.gold : C.ironD);
           P.r(hx - hr * 0.9, hy - hr * 0.3, Math.max(1, u * 0.7), hr * 0.9, G.T >= 3 ? '#7a1a16' : C.ironD); // cheek guard
           if (G.T >= 3) P.p([[hx - hr * 0.9, hy - hr * 0.95], [hx - hr * 0.2, hy - hr * 1.9], [hx + hr * 0.5, hy - hr * 1.0]], '#e8d040'); } }, // crest
-      front(G) { const { P, cx, tTop, tH, tW, u, T, lean } = G, x = cx + tW * 0.5 + lean * 0.8, y = tTop + tH * 0.55;
-        if (T === 1) { P.se(x, y, 2.6 * u, 2.8 * u, C.wood); P.e(x, y, 2.6 * u, 2.8 * u, C.wood); P.clipE(x, y, 2.6 * u, 2.8 * u, () => { P.l(x - 3 * u, y - u, x + 3 * u, y - u, 1.1, C.woodD); P.l(x - 3 * u, y + u, x + 3 * u, y + u, 1.1, C.woodD); }); P.e(x, y, 0.9 * u, 0.9 * u, C.iron); }
-        else { const w = (T >= 3 ? 3.2 : 2.8) * u, h = (T >= 3 ? 5.4 : 4.4) * u, col = T >= 3 ? '#a82a24' : '#8a2a24';
-          P.r(x - w, y - h * 0.55, w * 2, h, T >= 3 ? C.gold : C.ironD); P.r(x - w + 1, y - h * 0.55 + 1, w * 2 - 2, h - 2, col);
-          P.r(x - 0.5 * u, y - h * 0.5, u, h * 0.95, T >= 3 ? C.gold : C.iron); P.r(x - w + 1, y - 0.5 * u, w * 2 - 2, u, T >= 3 ? C.gold : C.iron);
-          P.e(x, y, 1 * u, 1 * u, T >= 3 ? C.goldL : C.steel); } },
-      armGear(G, side, sx, sy, ex, ey, hx, hy) { if (G.T >= 2 && side === 'front') gear.pauldron(G, sx, sy, G.T >= 3 ? '#a82a24' : C.iron, { r: 1.6, trim: G.T >= 3 ? C.gold : null }); },
+      // the shield rides the back hand: carried at the side and a little behind, raised in front of the body to block
+      backArm: (atk, sw, bA, T, pose) => (pose.block === 2 ? 0.3 : pose.block === 1 ? 0.95 : 2.05 - sw * 0.14 + (atk ? 0.2 : 0)),
+      front(G) { if (!G.pose.block) return; const { P, u, sk } = G, [hx, hy] = G.bhand; hobShield(G, hx + 0.3 * u, hy - 0.2 * u); P.e(hx - 1.7 * u, hy + 0.8 * u, 0.8 * u, 0.8 * u, sk.d); }, // fingers round the rim
+      armGear(G, side, sx, sy, ex, ey, hx, hy) { if (G.T >= 2 && side === 'front') gear.pauldron(G, sx, sy, G.T >= 3 ? '#a82a24' : C.iron, { r: 1.6, trim: G.T >= 3 ? C.gold : null });
+        if (side === 'back' && !G.pose.block) hobShield(G, hx - 1.0 * G.u, hy - 1.0 * G.u); }, // the fist (drawn next) grips its edge
       weapon: () => 'sword' },
 
     // ===== GOBLIN CHIEFTAIN: skull headdress + fur + skull totem → feather headdress, bone armour, war paint → grand feather crown, gold, glowing totem, banner =====
@@ -936,7 +942,7 @@
   }
 
   // ---------- register sprites ----------
-  for (const key of Object.keys(SPECS)) A.register(key, humanoidGen(key), {});
+  for (const key of Object.keys(SPECS)) A.register(key, humanoidGen(key), { block: key === 'hobgoblin' });
   A.register('goblin_king', kingGen, {}); // the Great Goblin has his own rig
   A.register('worg', worgGen, {});
   A.register('worg_rider', riderGen, {});
@@ -1059,7 +1065,7 @@
         up: ['T2: The beat also grants +20% damage.', 'T3: The drums carry further and heal allies 10%.'] } },
     // --- uncommon ---
     hobgoblins: { name: 'Hobgoblin Legion', race: 'Goblins', cls: 'tank', rarity: 'uncommon', count: 2, hp: 26, atk: 5, armor: 30,
-      range: 12, speed: 24, aspd: 1.1, cost: 2, sprite: 'hobgoblin', weapon: 'sword', foot: [2, 'boot'],
+      range: 12, speed: 24, aspd: 1.1, cost: 2, sprite: 'hobgoblin', weapon: 'sword', shield: true, foot: [2, 'boot'],
       ability: { id: 'gob_phalanx', mana: 55, name: 'Shield Lock', desc: '+40 armor, and nearby goblins +15 armor, for 4s.',
         up: ['T2: Also +30% attack while locked in.', 'T3: The whole formation heals 15%.'] } },
     worgs: { name: 'Worgs', race: 'Beasts', cls: 'brawler', rarity: 'uncommon', count: 1, hp: 32, atk: 7, armor: 10,
