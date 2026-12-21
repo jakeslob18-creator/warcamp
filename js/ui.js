@@ -434,7 +434,7 @@ G.drawGem = (c, g, x, y, s, t) => {
   } else { const Oo = [[16, 4], [26, 16], [16, 28], [6, 16]]; outline(Oo); fillP(Oo, col); }
   c.restore();
 };
-G.buildGemIcons = () => { G.gemIcon = G.gemIcon || {}; for (const r of [...G.RARITIES.map((q) => q.id), 'prismatic']) { const cv = document.createElement('canvas'); cv.width = cv.height = 32; G.drawGem(cv.getContext('2d'), r, 0, 0, 32, 0); G.gemIcon[r] = cv; } };
+G.buildGemIcons = () => { G.gemIcon = G.gemIcon || {}; for (const r of [...G.RARITIES.map((q) => q.id), 'prismatic']) G.lazy(G.gemIcon, r, () => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; G.drawGem(cv.getContext('2d'), r, 0, 0, 32, 0); return cv; }); }; // (each made on first use: G.lazy)
 { const mk = G.makeIcons; G.makeIcons = () => { mk(); G.buildGemIcons(); }; } // still images for anything that blits G.gemIcon[...] (32 px, 1:1)
 G.drawItem = (c, it, x, y, w, h, t) => {
   if (it.type === 'relic') return G.drawRelic(c, G.RELICS[it.id], x, y, w, h, t);
@@ -684,7 +684,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.18.10', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.18.11', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -694,7 +694,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.18.10', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.18.11', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

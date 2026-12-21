@@ -98,13 +98,13 @@
       const ico = (fn, seed) => { const [c, g] = A.canvas(16, 16), P = A.pen(g); fn(P); return A.finish(c, { seed, noise: 0.05 }); };
       const box = (P, x, y, w, h, wood, band, lock) => { P.r(x, y + 2, w, h - 2, wood); P.r(x, y, w, 2.4, A.shade(wood, 0.18)); P.r(x, y + 2.4, w, 0.8, A.shade(wood, -0.35));
         P.r(x + 1, y, 1, h, band); P.r(x + w - 2, y, 1, h, band); P.r(x + w / 2 - 1, y + 2, 2, 2, lock); };
-      G.icons.lonechest = ico((P) => { P.e(8, 14.2, 6.5, 1.4, '#2a1a10'); box(P, 2, 5, 12, 9, '#8a5a2a', '#6a6e78', '#e0b040'); P.r(4, 10, 8, 0.8, '#5e3a18'); }, 41);
+      G.lazy(G.icons, 'lonechest', () => ico((P) => { P.e(8, 14.2, 6.5, 1.4, '#2a1a10'); box(P, 2, 5, 12, 9, '#8a5a2a', '#6a6e78', '#e0b040'); P.r(4, 10, 8, 0.8, '#5e3a18'); }, 41)); // (each made on first use: G.lazy)
       // the trove's three chests on the treasure screen: plain wood, iron-bound, and a red-and-gold one with gems
-      G.icons.tchest = [['#8a5a2a', '#6a6e78', '#e0b040'], ['#4c4856', '#b0b4be', '#c8ccd6'], ['#7a3226', '#e0b040', '#ffd23a']].map(([w, b2, l], i) => ico((P) => { box(P, 2, 5, 12, 9, w, b2, l); P.r(4, 10, 8, 0.8, A.shade(w, -0.3)); if (i === 2) { P.px(5, 11, '#ff3d5e'); P.px(8, 11, '#3d8bff'); P.px(11, 11, '#4cc05a'); } }, 44 + i));
-      G.icons.trove = ico((P) => { P.e(8, 14.4, 7.5, 1.4, '#2a1a10');
+      G.lazy(G.icons, 'tchest', () => [['#8a5a2a', '#6a6e78', '#e0b040'], ['#4c4856', '#b0b4be', '#c8ccd6'], ['#7a3226', '#e0b040', '#ffd23a']].map(([w, b2, l], i) => ico((P) => { box(P, 2, 5, 12, 9, w, b2, l); P.r(4, 10, 8, 0.8, A.shade(w, -0.3)); if (i === 2) { P.px(5, 11, '#ff3d5e'); P.px(8, 11, '#3d8bff'); P.px(11, 11, '#4cc05a'); } }, 44 + i)));
+      G.lazy(G.icons, 'trove', () => ico((P) => { P.e(8, 14.4, 7.5, 1.4, '#2a1a10');
         for (const [x, y] of [[2, 12], [5, 11.5], [9, 12.2], [12, 11.8], [7, 12.6]]) { P.e(x, y + 1, 1.8, 1.2, '#d89a18'); P.px(x - 0.5, y + 0.4, '#fff0a0'); } // a spill of coins
         box(P, 0.5, 8, 7, 6, '#7a4a22', '#6a6e78', '#e0b040'); box(P, 8.5, 8.5, 7, 5.5, '#4c4856', '#b0b4be', '#c8ccd6'); box(P, 4, 2.5, 8, 6.5, '#7a3226', '#e0b040', '#ffd23a');
-        P.px(6, 6, '#ff3d5e'); P.px(10, 6, '#3d8bff'); }, 43);
+        P.px(6, 6, '#ff3d5e'); P.px(10, 6, '#3d8bff'); }, 43));
     }; }
   // the chests on the treasure screen: 24 x 18 art pixels (a body and a lid), drawn at a whole-number scale
   const GR = [ // plain wood · iron-bound · red-and-gold with gems

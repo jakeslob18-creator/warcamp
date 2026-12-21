@@ -99,23 +99,29 @@ G.Art = (() => {
     // a padded sprite shades exactly as it did on its old canvas: the gradient runs over the old height, and the old area
     // keeps its own noise sequence (the pixels that used to be cut off draw from a second one)
     const pd = c._pad, L0 = pd ? pd[0] : 0, T0 = pd ? pd[1] : 0, W0 = pd ? pd[2] : w, H0 = pd ? pd[3] : h, R1 = pd ? rng((opts.seed || 7) + 101) : R0;
-    let px0 = 0, py0 = 0; const R = () => (px0 >= L0 && px0 < L0 + W0 && py0 >= T0 && py0 < T0 + H0 ? R0() : R1());
-    const A = new Uint8Array(w * h);
-    for (let i = 0; i < w * h; i++) { A[i] = d[i * 4 + 3] > 110 ? 1 : 0; d[i * 4 + 3] = A[i] ? 255 : 0; }
-    const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : A[y * w + x]);
+    // (every sprite, icon and layer passes through here, much of it at launch, while the code is still cold: so the
+    // neighbour tests are written out on the mask instead of going through a helper; the result is the same to the bit)
+    const n = w * h, A = new Uint8Array(n);
+    for (let p = 0, j = 3; p < n; p++, j += 4) { const a = d[j] > 110 ? 1 : 0; A[p] = a; d[j] = a ? 255 : 0; }
     const out = new Uint8ClampedArray(d);
-    const ol = hex(opts.outline || '#140c10');
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      if (A[y * w + x]) {
-        let f = 0;
-        if (!at(x - 1, y - 1) || !at(x, y - 1)) f += 0.22;
-        if (!at(x + 1, y + 1) || !at(x, y + 1)) f -= 0.25;
-        if (opts.noise !== 0) { px0 = x; py0 = y; f += (R() - 0.5) * (opts.noise || 0.1); }
-        f -= ((y - T0) / H0) * (opts.grad || 0.12);
-        for (let k = 0; k < 3; k++) { const v = d[i + k]; out[i + k] = f > 0 ? v + (255 - v) * f : v * (1 + f); }
-      } else if (opts.outline !== false && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) {
-        out[i] = ol[0]; out[i + 1] = ol[1]; out[i + 2] = ol[2]; out[i + 3] = 255;
+    const ol = hex(opts.outline || '#140c10'), olOn = opts.outline !== false, nz = opts.noise !== 0, amp = opts.noise || 0.1, grad = opts.grad || 0.12;
+    const X1 = L0 + W0, Y1 = T0 + H0, xe = w - 1, ye = h - 1;
+    for (let y = 0; y < h; y++) {
+      const row = y * w, up = row - w, dn = row + w, gy = ((y - T0) / H0) * grad, yIn = y >= T0 && y < Y1;
+      for (let x = 0; x < w; x++) {
+        const p = row + x;
+        if (A[p]) {
+          let f = 0;
+          if (y === 0 || x === 0 || !A[up + x - 1] || !A[up + x]) f += 0.22;
+          if (y === ye || x === xe || !A[dn + x + 1] || !A[dn + x]) f -= 0.25;
+          if (nz) f += ((pd ? (yIn && x >= L0 && x < X1 ? R0() : R1()) : R0()) - 0.5) * amp;
+          f -= gy;
+          const i = p * 4; let v;
+          if (f > 0) { v = d[i]; out[i] = v + (255 - v) * f; v = d[i + 1]; out[i + 1] = v + (255 - v) * f; v = d[i + 2]; out[i + 2] = v + (255 - v) * f; }
+          else { const k = 1 + f; out[i] = d[i] * k; out[i + 1] = d[i + 1] * k; out[i + 2] = d[i + 2] * k; }
+        } else if (olOn && ((x > 0 && A[p - 1]) || (x < xe && A[p + 1]) || (y > 0 && A[p - w]) || (y < ye && A[p + w]))) {
+          const i = p * 4; out[i] = ol[0]; out[i + 1] = ol[1]; out[i + 2] = ol[2]; out[i + 3] = 255;
+        }
       }
     }
     im.data.set(out); g.putImageData(im, 0, 0);

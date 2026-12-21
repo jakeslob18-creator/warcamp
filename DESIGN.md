@@ -505,6 +505,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Goblin Gyrocopter: about 76% of its old size (`G.ART_SHRINK.goblin_copter`, so its hitbox and footprint shrink with it; flying height and every stat unchanged) and visibly hobbled together: a barrel hull with a new board, a nailed tin patch and a stuffed rag, a roped-on fuel keg, a bent two-piece tail roped at the joint (rag fin / tin sheet / skull flag by tier), a one-bladed tail prop with a snapped stub and a swinging bucket, bent stick-and-strut skids, an open engine with a kinked exhaust, a splinted mast and mismatched sagging rotor blades on a rope-bound hub. It shudders a pixel and its rotor turns in uneven jerks; now and then the engine coughs a fat black puff (`f.sputter` frames, fx.js smokestack).
 
+## v0.9.18.11
+
+- Launch is smoother: the title battle was being rebuilt 6 times in the first second (pageshow and focus each re-measure the screen 3 times); a re-measure that finds the very same screen now changes nothing (core.js `resize`; real resizes, rotations, browser bars, fullscreen and DPR changes still refit once). Icons are made on first use (`G.lazy`) and the rest are pre-warmed a few at a time in idle moments from 2.5 s after boot (`G.prewarmIcons`); the title logo's rope/iron bands only touch their own box; `Art.finish` runs leaner (bit-identical output). Pixels unchanged everywhere.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

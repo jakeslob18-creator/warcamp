@@ -257,5 +257,5 @@
   G.SPELL_ICON = G.SPELL_ICON || {};
   for (const id in ICONS) G.SPELL_ICON[id] = 'sp_' + id;
   const mk = G.makeIcons;
-  G.makeIcons = () => { mk(); for (const id in ICONS) { const [c, g] = G.Art.canvas(16, 16), P = G.Art.pen(g); ICONS[id](P); G.icons['sp_' + id] = G.Art.finish(c, { seed: 11, noise: 0.04 }); } };
+  G.makeIcons = () => { mk(); for (const id in ICONS) G.lazy(G.icons, 'sp_' + id, () => { const [c, g] = G.Art.canvas(16, 16), P = G.Art.pen(g); ICONS[id](P); return G.Art.finish(c, { seed: 11, noise: 0.04 }); }); }; // (made on first use: G.lazy)
 })();

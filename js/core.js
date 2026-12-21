@@ -6,7 +6,7 @@ G.FONT_H = '"Cinzel", Georgia, serif';                       // headings: fantas
 // ---------- canvas + crisp scaling (integer device-pixel scale, pixel art stays sharp, text stays crisp) ----------
 G.initScreen = (cv) => {
   G.cv = cv; G.ctx = cv.getContext('2d');
-  let last = '';
+  let last = '', applied = null;
   const fit = (force) => {
     const dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight, key = vw + 'x' + vh + '@' + dpr;
     if (!force && key === last) return; last = key;
@@ -19,8 +19,13 @@ G.initScreen = (cv) => {
     G.FIELD_H = G.H - 88;
     // cards keep the phone's proportions everywhere; on bigger screens (a PC monitor, a tablet) they are drawn a little larger
     G.CARD_K = Math.min(vw, vh) >= 600 ? 1.1 : 1;
-    const S = Math.min(vw / G.W, vh / G.H) * dpr;
-    cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+    const S = Math.min(vw / G.W, vh / G.H) * dpr, cw = Math.round(vw * dpr), ch = Math.round(vh * dpr);
+    // a re-measure that finds the very same screen changes nothing: the scene isn't rebuilt (the title skirmish would be
+    // generated afresh, a big hitch) and the canvas isn't reallocated. (pageshow / focus re-measure 3 times each at launch)
+    const same = applied && applied.W === G.W && applied.H === G.H && applied.S === S && cv.width === cw && cv.height === ch && applied.vw === vw && applied.vh === vh;
+    if (same) return;
+    applied = { W: G.W, H: G.H, S, vw, vh };
+    cv.width = cw; cv.height = ch;
     cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
     G.S = S; G.dpr = dpr; G.OX = Math.max(0, Math.round((cv.width - G.W * S) / 2)); G.OY = Math.max(0, Math.round((cv.height - G.H * S) / 2));
     G.portrait = vh > vw * 1.05;
@@ -163,11 +168,27 @@ G.button = (c, label, x, y, w, h, col, onClick, o = {}) => {
 G.ease = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 
 // ---------- icons ----------
+// G.lazy(obj, key, make): obj[key] is made the first time anything reads it, and is a plain value from then on (or as soon
+// as something sets it). Icons are made this way, so launching only pays for the few the title screen shows. Every icon
+// is drawn from its own fixed seed, so when it's made doesn't change a pixel of it.
+G.lazy = (obj, key, make) => {
+  const fix = (v) => { Object.defineProperty(obj, key, { value: v, writable: true, configurable: true, enumerable: true }); return v; };
+  Object.defineProperty(obj, key, { configurable: true, enumerable: true, get: () => fix(make()), set: fix });
+};
 G.makeIcons = () => {
   G.icons = {};
-  for (const k of ['coin', 'scroll', 'chest', 'clover', 'banner', 'stone', 'belt', 'skull', 'pack', 'sword', 'shield', 'heart', 'flame', 'bolt', 'drum', 'meteor', 'map', 'tent', 'castle', 'paw', 'question', 'crown', 'shop', 'club']) G.icons[k] = G.Art.icon(k);
-  for (const r of Object.values(G.RELICS)) if (!G.icons[r.icon]) G.icons[r.icon] = G.Art.icon(r.icon); // relic icons, incl. new ones
-  G.gemIcon = {}; for (const r of G.RARITIES) G.gemIcon[r.id] = G.Art.icon('gem', r.color);
+  for (const k of ['coin', 'scroll', 'chest', 'clover', 'banner', 'stone', 'belt', 'skull', 'pack', 'sword', 'shield', 'heart', 'flame', 'bolt', 'drum', 'meteor', 'map', 'tent', 'castle', 'paw', 'question', 'crown', 'shop', 'club']) G.lazy(G.icons, k, () => G.Art.icon(k));
+  for (const r of Object.values(G.RELICS)) if (!(r.icon in G.icons)) G.lazy(G.icons, r.icon, () => G.Art.icon(r.icon)); // relic icons, incl. new ones
+  G.gemIcon = {}; for (const r of G.RARITIES) G.lazy(G.gemIcon, r.id, () => G.Art.icon('gem', r.color));
+  setTimeout(() => G.prewarmIcons(), 2500); // (by then the title is up and every wrapper above has added its own)
+};
+// after launch, the icons nothing has asked for yet are made a few at a time in idle moments, so the first map or shop
+// doesn't stop to make them
+G.prewarmIcons = () => {
+  const todo = []; for (const o of [G.icons, G.gemIcon]) for (const k of Object.keys(o || {})) { const d = Object.getOwnPropertyDescriptor(o, k); if (d && d.get) todo.push([o, k]); }
+  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(() => fn({ timeRemaining: () => 8 }), 80));
+  const step = (dl) => { const t0 = performance.now(); while (todo.length && (dl.timeRemaining() > 3 || (dl.didTimeout && performance.now() - t0 < 4))) { const [o, k] = todo.shift(), d = Object.getOwnPropertyDescriptor(o, k); if (d && d.get) void o[k]; } if (todo.length) idle(step); }; // (a busy screen that never idles still gets 4 ms per wait)
+  if (todo.length) idle(step);
 };
 G.SPELL_ICON = { heal: 'heart', lightning: 'bolt', drums: 'drum', fireball: 'flame', meteor: 'meteor' };
 

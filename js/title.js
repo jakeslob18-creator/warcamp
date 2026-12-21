@@ -105,7 +105,10 @@
   // a band wrapped round a beam: rope lashing or an iron strap with rivets
   function band(bm, u0, kind, wid) {
     const n = kind === 'rope' ? 6 : 4, hw = bm.w / 2 + 1, half = (wid || n) / 2;
-    for (let py = 0; py < CH; py++) for (let px = 0; px < CW; px++) {
+    // only the pixels the band can cover: a box round its centre on the beam (it used to sweep the whole cache per band)
+    const bx = bm.x1 + bm.ux * u0, by = bm.y1 + bm.uy * u0, br = Math.hypot(half, hw) + 2;
+    const y0 = Math.max(0, Math.floor(by - br)), y1 = Math.min(CH - 1, Math.ceil(by + br)), x0 = Math.max(0, Math.floor(bx - br)), x1 = Math.min(CW - 1, Math.ceil(bx + br));
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
       const rx = px + 0.5 - bm.x1, ry = py + 0.5 - bm.y1, u = rx * bm.ux + ry * bm.uy, v = rx * bm.nx + ry * bm.ny;
       if (Math.abs(u - u0) > half || Math.abs(v) > hw) continue;
       const t = v / hw, side = t * (bm.nx * L[0] + bm.ny * L[1]);
@@ -234,9 +237,9 @@
     }
     // outline: 1 px dark border around every letter pixel
     const out = new Uint8ClampedArray(buf), M = new Uint8Array(A);
+    const at = (a, b) => a >= 0 && b >= 0 && a < CW && b < CH && A[b * CW + a];
     for (let y = 0; y < CH; y++) for (let x2 = 0; x2 < CW; x2++) {
       if (A[y * CW + x2]) continue;
-      const at = (a, b) => a >= 0 && b >= 0 && a < CW && b < CH && A[b * CW + a];
       if (at(x2 - 1, y) || at(x2 + 1, y) || at(x2, y - 1) || at(x2, y + 1)) { const i = (y * CW + x2) * 4; out[i] = OUT[0]; out[i + 1] = OUT[1]; out[i + 2] = OUT[2]; out[i + 3] = 255; M[y * CW + x2] = 2; }
     }
     // drop shadow: the silhouette pushed down-right, under everything
