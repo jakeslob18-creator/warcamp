@@ -263,6 +263,7 @@ G.Sfx = (() => {
     cardSelect: (V) => { tone(V, 'square', 1900, 1500, 0.008, 0.09, 0, { lp: 6000 }); noise(V, 0.04, 0.7, 3300, 1.6, 0.002, 'bandpass'); tone(V, 'triangle', 540, 300, 0.05, 0.24, 0.003); noise(V, 0.05, 0.2, 900, 1, 0.01); },
     cardPlace: (V) => { noise(V, 0.06, 0.45, 950); tone(V, 'sine', 190, 85, 0.07, 0.24); noise(V, 0.015, 0.12, 3500, 1, 0, 'highpass'); },
     pack: (V) => { SND.packTear(V); [784, 1047, 1319, 1568].forEach((f, k) => bell(V, f, 0.3, 0.06, 0.25 + k * 0.05)); },
+    packPop: (V) => { tone(V, 'sine', 260, 980, 0.07, 0.16, 0); noise(V, 0.035, 0.12, 2600, 1.4, 0, 'bandpass'); bell(V, 1568, 0.12, 0.05, 0.06); }, // the cut strip popping off the pack, like a cork
     packSlice: (V) => { noise(V, 0.13, 0.22, 2400, 0.7, 0, 'bandpass'); noise(V, 0.1, 0.16, 6200, 0.9, 0.025, 'highpass'); bell(V, 2637, 0.32, 0.03, 0.04); bell(V, 3951, 0.22, 0.018, 0.05); }, // a blade whoosh and a bright 'shing'
     packTear: (V) => { for (let k = 0; k < 9; k++) noise(V, 0.028, 0.32, 1800 + k * 380, 1.2, k * 0.026, 'bandpass'); noise(V, 0.3, 0.12, 5000, 0.8, 0.02, 'highpass'); },
     pickup: (V) => { tone(V, 'square', 700, 1100, 0.06, 0.07, 0, { lp: 4000 }); bell(V, 1500, 0.08, 0.06, 0.03); },
@@ -271,7 +272,7 @@ G.Sfx = (() => {
     place: (V) => { tone(V, 'sine', 210, 85, 0.11, 0.32); noise(V, 0.07, 0.3, 650); noise(V, 0.015, 0.1, 3000, 1, 0, 'highpass'); },
   };
   // UI sounds vary only a little; combat sounds vary more so repeats don't sound robotic
-  const UI = new Set(['coin', 'cashTick', 'cashTotal', 'buy', 'sell', 'relic', 'gem', 'tierup', 'card', 'cardHover', 'cardSelect', 'cardPlace', 'pack', 'packTear', 'packSlice', 'pickup', 'click', 'deny', 'win', 'lose', 'heal', 'horn']);
+  const UI = new Set(['coin', 'cashTick', 'cashTotal', 'buy', 'sell', 'relic', 'gem', 'tierup', 'card', 'cardHover', 'cardSelect', 'cardPlace', 'pack', 'packTear', 'packSlice', 'packPop', 'pickup', 'click', 'deny', 'win', 'lose', 'heal', 'horn']);
   const FAST = { cashTick: 15, cardHover: 25, coin: 20, hit: 30 };
   const voice = (ctx, out, n, o) => ({ ctx, out, t: ctx.currentTime + 0.004, i: o.i || 0, v: o.vol == null ? 1 : Math.max(0, Math.min(1, o.vol)),
     p: st(o.pitch || 0) * (1 + (Math.random() - 0.5) * (UI.has(n) ? 0.015 : 0.09)) });

@@ -875,13 +875,17 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     };
     seal(by1, false);
     // Opening is a SLICE: a blade streaks across just under the top crimp (o.slash 0..1), leaving a clean, slightly
-    // rising cut; then (o.tear 0..1) the cut-off strip slides away along the cut, tips and drops, fading.
+    // rising cut; then the cut-off strip POPS off the top (o.pop 0..1, linear time; o.tear when not given): it kicks up
+    // off the cut like a bottle cap, spinning, and sails up and away to the right (never back over the pack), fading.
     const slash = Math.max(0, Math.min(1, o.slash == null ? (tear > 0 ? 1 : 0) : o.slash)), lc = el ? '235,200,255' : spell ? '190,230,255' : '255,236,180';
     const cutAt = (xx) => by0 + 1.8 - 1.6 * (xx / w); // the cut line, rising a touch to the right (the blade's path)
-    if (tear < 1) {
-      const e = tear * tear * (3 - 2 * tear), a0 = c.globalAlpha;
-      c.save(); c.globalAlpha = a0 * (1 - tear * tear);
-      c.translate(w * 0.5 + e * w * 0.85, by0 - e * h * 0.07 + e * e * h * 0.3); c.rotate(-0.03 * Math.min(1, e * 6) + e * e * 0.45); c.translate(-w * 0.5, -by0); // slides off along the cut, then tips and falls
+    const pp = Math.max(0, Math.min(1, o.pop == null ? tear : o.pop));
+    if (pp < 1 && (tear < 1 || o.pop != null)) {
+      const a0 = c.globalAlpha, fo = Math.max(0, Math.min(1, (pp - 0.62) / 0.38));
+      const up = h * (1.55 * pp - 0.75 * pp * pp), dx = w * 1.15 * pp, spin = 5.4 * (1 - (1 - pp) * (1 - pp)), kick = pp < 0.1 ? Math.sin(pp / 0.1 * Math.PI) : 0;
+      const sc = 1 + 0.22 * Math.sin(Math.PI * Math.min(1, pp * 1.4)); // (it swells a touch as it flies at you, then shrinks away)
+      c.save(); c.globalAlpha = a0 * (1 - fo * fo);
+      c.translate(w * 0.5 + dx, hs * 0.5 - up); c.rotate(spin + kick * -0.12); c.scale(sc * (1 + kick * 0.08), sc * (1 - kick * 0.18)); c.translate(-w * 0.5, -hs * 0.5); // pops up off the cut, spinning, and tumbles away
       seal(0, true);
       if (slash >= 1) { c.fillStyle = sh(trim, -0.5); c.beginPath(); c.moveTo(0, by0 - 0.4); c.lineTo(w, by0 - 0.4); c.lineTo(w, cutAt(w) + 0.6); c.lineTo(0, cutAt(0) + 0.6); c.fill(); } // its clean cut edge
       c.restore(); }

@@ -479,6 +479,12 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Ambushes come out of the land itself: each hidden ambusher picks a real tree, bush, rock or spire near where it would have sprung (top / bottom treelines ahead of your line, or the far side; big trees hide up to 3, small cover 1-2). The real sprite shakes until its last ambusher is out (trees and plants thrash, stiff things jolt), sheds bits in its own sampled colours (`T.fleckColors`, `FX.fleck`), and each unit starts just behind it and leaps out. No fake bushes are drawn. With no cover nearby they charge in from past the field edge. `T.cover()` in terrain.js lists the cover.
 
+## v0.9.18.5
+
+- Booster packs: after the slice, the cut strip pops off the top like a bottle cap (a little kick, a spin, a swell), sailing up and away to the right and fading, never back over the pack (`o.pop`, linear time, in `G.drawPack`), with a cork-pop sound (`packPop`).
+- 'Choose 1 card' and the pack title sit clear of the cards' highest reach (resting top, bob, hover lift and swell, the frame's crest); a card rises 5 px under the mouse here (was 9).
+- Map icons: the beast-den paw is redrawn pixel by pixel with every toe its own bean (they no longer run together), and the battle club loses the nail at its top right; its head swells round toward the end with a knot on one side.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
