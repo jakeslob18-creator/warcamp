@@ -378,38 +378,68 @@
   // ======================================================================================
   // LEMURE: T1 molten blob · T2 iron shackles and dragging chain · T3 fused bone armor, spiked collar, visible molten core
   // ======================================================================================
+  // LEMURE: a lesser devil melting into its own puddle: a sagging, rolled torso, a slack dull-eyed face with stubby horns,
+  // a drooping clawed arm, ooze dripping everywhere. T1 bare · T2 iron shackles and a dragged chain · T3 fused bone plates,
+  // a spiked collar and a molten core glowing through the cracks
   function lemure(pose, tier) {
-    const [c, g, P] = mk(30, 26, 0.72);
+    const [c, g, P] = mk(32, 29, 0.8);
     const ph = pose.walk || 0, wob = Math.sin(ph * Math.PI / 2), atk = pose.atk || 0;
-    const F = ['#6e1e34', '#a83a50', '#e07a84'];
-    const cx = 14, by = 22, sq = 1 + wob * 0.06;
-    P.e(cx, by, 10, 2.6, F[0]); P.e(cx - 2, by - 0.6, 6, 1.4, '#8a2a40'); // puddle
-    for (const [x, w] of [[cx - 8, 1.2], [cx + 7, 1.4], [cx - 4, 1]]) P.e(x, by - 0.5, w * 1.6, w, F[1]);
-    blob(P, cx, by - 7 * sq, 7.4 / sq, 7.2 * sq, F); // mound
-    P.e(cx - 3, by - 12 * sq, 3, 2.4, F[1]); P.e(cx + 2, by - 4, 4, 2.6, '#8a2a44');
-    for (const [x, y, l] of [[cx - 6, by - 6, 3], [cx + 6, by - 8, 4], [cx - 2, by - 2, 2]]) { P.l(x, y, x + 0.3, y + l, 1.2, F[1]); P.e(x + 0.3, y + l, 0.9, 1.1, F[1]); } // drips
-    // malformed arm reaching forward
-    const ar = atk === 1 ? [cx + 6, by - 15] : atk === 2 ? [cx + 13, by - 8] : [cx + 9 + wob, by - 6];
-    P.l(cx + 4, by - 9, ar[0], ar[1], 2.6, F[1]); P.e(ar[0], ar[1], 1.9, 1.7, F[1]);
-    for (let i = 0; i < 3; i++) P.l(ar[0], ar[1], ar[0] + 2, ar[1] - 1 + i, 0.6, '#f0d8c0');
-    // face: hollow eyes, gaping mouth
-    const hx = cx + 2, hy = by - 10 * sq;
-    P.e(hx - 1.8, hy - 1, 1.3, 1.5, '#2a0810'); P.e(hx + 1.8, hy - 1.2, 1.2, 1.4, '#2a0810');
-    P.e(hx, hy + 3, 2.2, 1.8 + (atk ? 0.6 : 0), '#2a0810'); P.px(hx - 1, hy + 2, '#f0e0c8'); P.px(hx + 1, hy + 2.2, '#f0e0c8');
-    if (tier === 2) { // shackles + chain dragging behind
-      for (const y of [by - 5, by - 11]) { P.e(cx, y, 7.6 - (y === by - 11 ? 1.4 : 0), 1.3, '#4a4a54'); P.e(cx - 1, y - 0.4, 6, 0.6, '#8a8a96'); }
-      chain(P, [[cx - 7, by - 5], [cx - 11, by - 2], [cx - 14, by - 1]], '#8a8a96', '#4a4a54');
-      P.r(ar[0] - 1.6, ar[1] - 0.6, 3, 1.4, '#5a5a66');
+    const F = ['#3e0c1e', '#6a1c32', '#9a3650', '#c85c74', '#f0909a'], OOZ = ['#7a2236', '#b4485c', '#f0a8b0'], BONE = ['#a89878', '#e8dcc0'];
+    const cx = 14, by = 25, lean = atk === 2 ? 1.8 : atk === 1 ? -0.8 : wob * 0.8, top = by - 15 + Math.abs(wob) * 0.4; // top: the shoulder line (it shambles, swaying)
+    // the puddle it drags along: a dark rim, a glossy pool, loose blobs sliding ahead and behind with the shamble
+    P.e(cx + 0.5, by, 12.5, 2.7, F[0]); P.e(cx, by - 0.4, 11, 1.9, OOZ[0]); P.e(cx - 4, by - 0.8, 3.4, 0.55, OOZ[1]); P.px(cx - 5.6, by - 1.1, OOZ[2]);
+    for (const [x, w, sl] of [[cx + 11, 1.8, 1], [cx - 11.4, 1.5, -1], [cx + 7.4, 1.1, 0.5]]) P.e(x + sl * wob * 0.8, by - 0.2, w * 1.5, w * 0.65, OOZ[0]);
+    // far arm: hanging limp at its back, melting into the slump
+    P.l(cx - 3.6 + lean, top + 2, cx - 7.4 + lean * 0.6, top + 6, 2.6, F[0]); P.l(cx - 7.4 + lean * 0.6, top + 6, cx - 8.6, top + 10 - wob * 0.5, 2.2, F[0]);
+    P.e(cx - 8.8, top + 10.6, 1.4, 1.1, F[1]); P.l(cx - 8.8, top + 11.4, cx - 9, by - 1.4, 0.8, OOZ[0]);
+    if (tier >= 2) chain(P, [[cx - 6, by - 6], [cx - 10, by - 3], [cx - 13, by - 1.6], [cx - 15, by - 1]], '#8a8a96', '#3a3a44');
+    // the lower body: no legs, a skirt of flesh melting out into the puddle, its hem running in scallops
+    P.p([[cx - 10, by - 0.4], [cx - 8.6, by - 3.2], [cx - 6, by - 6.8], [cx + 5.6, by - 6.8], [cx + 8.6, by - 3.2], [cx + 10, by - 0.4]], F[0]);
+    P.p([[cx - 8.8, by - 0.9], [cx - 7.6, by - 3.4], [cx - 5.2, by - 6.4], [cx + 4.8, by - 6.4], [cx + 7.6, by - 3.4], [cx + 8.6, by - 0.9]], F[1]);
+    P.e(cx - 3, by - 3.6, 3.2, 1.4, F[2]); for (let q = 0; q < 6; q++) P.e(cx - 7.5 + q * 3, by - 0.6 + (q % 2) * 0.3, 1.5, 0.9, q % 2 ? F[1] : F[0]); // the scalloped hem
+    // the torso: a sagging, pot-bellied lump with a hunch of shoulders
+    const tx = cx + lean * 0.6;
+    P.e(tx + 0.4, by - 9.6, 6.4, 5.2, F[0]); P.e(tx, by - 10, 5.6, 4.6, F[1]); P.e(tx - 1.2, by - 11, 3.8, 3, F[2]); P.e(tx - 2.2, by - 12.2, 1.8, 1.2, F[3]);
+    P.e(tx + 3.4, by - 8.6, 3, 2.6, F[1]); P.e(tx + 3, by - 9.2, 1.6, 1.2, F[2]); // the belly sags forward
+    P.e(tx + lean * 0.4, top + 1, 5.4, 2.4, F[1]); P.e(tx - 1.2 + lean * 0.4, top + 0.4, 3, 1.2, F[3]); // shoulders
+    // flesh rolls: the belly overhanging the skirt, a sag of chest, each a dark crease with a lit ridge above
+    for (const [y, w, ox] of [[by - 6.4, 6.6, 0.6], [by - 10.2, 4.4, 1.6]]) {
+      const pts = curve(tx - w + ox, y - 0.6, tx + ox + 0.6, y + 1.4, tx + w + ox, y - 0.4, 6);
+      for (let q = 0; q < pts.length - 1; q++) { P.l(pts[q][0], pts[q][1] + 0.6, pts[q + 1][0], pts[q + 1][1] + 0.6, 0.8, F[0]); P.l(pts[q][0], pts[q][1] - 0.3, pts[q + 1][0], pts[q + 1][1] - 0.3, 0.6, q > 1 && q < 5 ? F[3] : F[2]); } }
+    if (tier >= 3) { // fused bone plates along the back, the core glowing through cracks in the belly
+      for (const [x, y, L] of [[tx - 6.4, top + 4, 3.6], [tx - 5, top + 1, 4.4], [tx - 2.6, top - 0.6, 3.8]]) { P.p([[x - 1.4, y + 1], [x - 1.6, y - L], [x + 1.4, y + 1]], BONE[0]); P.p([[x - 0.6, y + 0.6], [x - 1, y - L + 1.2], [x + 0.6, y + 0.6]], BONE[1]); }
+      P.l(tx + 0.4, by - 11, tx + 2.6, by - 8.8, 1, '#2a0408'); P.l(tx + 2.6, by - 8.8, tx + 1.6, by - 7, 0.9, '#2a0408'); P.l(tx - 1.6, by - 9.4, tx - 0.6, by - 7.6, 0.8, '#2a0408');
     }
-    if (tier >= 3) { // fused bone plates + spiked iron collar
-      for (const [x, y, a] of [[cx - 5, by - 13, -0.9], [cx - 1, by - 15, -0.3], [cx + 4, by - 14, 0.4]]) P.p([[x - 1.5, y + 1], [x + Math.sin(a) * 5, y - 5], [x + 1.5, y + 1]], '#e8dcc0');
-      P.e(cx - 4, by - 7, 2.6, 3, '#d8ccb0'); P.e(cx - 4.4, by - 7.6, 1.6, 1.8, '#f0e8d0');
-      P.e(cx + 1, by - 13.4, 5, 1.6, '#3a343c'); for (let i = 0; i < 4; i++) P.p([[cx - 3 + i * 2.4, by - 14], [cx - 2.4 + i * 2.4, by - 17], [cx - 1.6 + i * 2.4, by - 14]], '#6a6470');
-    }
-    fin(c, g, 53 + ph + tier * 5);
+    // the head: a lumpy knob slumped forward on no neck to speak of, jowls hanging past the chin
+    const hx = tx + 3 + lean * 0.6, hy = top - 2.4 + (atk === 2 ? 1 : 0);
+    P.e(hx - 0.6, hy + 2.4, 4.2, 1.4, F[0]); // the crease where head sinks into shoulders
+    P.e(hx, hy, 4.3, 3.8, F[0]); P.e(hx - 0.3, hy - 0.4, 3.7, 3.2, F[2]); P.e(hx - 0.9, hy - 1.2, 2.8, 2, F[3]); P.e(hx - 1.6, hy - 2, 1.3, 0.8, F[4]);
+    P.e(hx + 2.2, hy + 2.4, 2.2, 1.7, F[1]); P.e(hx - 1.4, hy + 2.5, 1.9, 1.4, F[1]); P.e(hx + 2.4, hy + 3.2, 1.6, 0.8, F[0]); // jowls
+    const hl = tier >= 3 ? 1.35 : tier >= 2 ? 1.15 : 1;
+    for (const [x, d] of [[hx - 2.2, -0.45], [hx + 1, 0.3]]) { P.p([[x - 1, hy - 2.6], [x + d * 2, hy - 2.6 - 2.2 * hl], [x + 1, hy - 2.6]], BONE[0]); P.px(x + d * 1.4, hy - 3.6 - hl, BONE[1]); } // stubby horns
+    // the slack face: heavy drooping lids over dull eyes, a sagging open mouth trailing drool
+    for (const ex of [hx - 0.4, hx + 2.4]) { P.e(ex, hy - 0.1, 1.05, 0.8, '#2a0810'); P.l(ex - 1.1, hy - 0.8, ex + 1, hy - 0.5, 0.65, F[1]); }
+    const mo = atk === 1 ? 1.3 : atk === 2 ? 1.6 : 1;
+    P.e(hx + 1.6, hy + 2, 1.4, mo, '#2a0810'); P.px(hx + 1, hy + 1.4, '#e8d8c0'); P.px(hx + 2.4, hy + 1.4, '#e8d8c0');
+    const dr = (ph % 2) * 0.9; P.l(hx + 1.8, hy + 2 + mo, hx + 2, hy + 4 + mo + dr, 0.6, OOZ[1]); P.e(hx + 2, hy + 4.3 + mo + dr, 0.5, 0.6, OOZ[2]); // a string of drool
+    if (tier >= 2) { P.e(hx - 0.8, hy + 3.8, 4, 1, '#3a3a44'); P.e(hx - 1, hy + 3.5, 3.2, 0.45, '#8a8a96'); } // shackle collar
+    if (tier >= 3) for (let q = 0; q < 4; q++) P.p([[hx - 3.8 + q * 2, hy + 3.4], [hx - 3.2 + q * 2, hy + 1.4], [hx - 2.6 + q * 2, hy + 3.4]], '#6a6470'); // its spikes
+    // near arm: a drooping, half-melted limb with three hooked claws; raised up to wind up, slapped down to strike
+    const sh0 = [tx + 4.4, top + 2.2], el = atk === 1 ? [tx + 6.6, top - 2.2] : atk === 2 ? [tx + 9.4, top + 3] : [tx + 7.6 + wob * 0.8, top + 6.4],
+      hd = atk === 1 ? [tx + 9, top - 5.4] : atk === 2 ? [tx + 13.6, top + 8.4] : [tx + 10.4 + wob * 1.2, top + 10];
+    P.l(sh0[0], sh0[1], el[0], el[1], 3.8, F[0]); P.l(el[0], el[1], hd[0], hd[1], 3.2, F[0]); P.l(sh0[0], sh0[1] - 0.3, el[0], el[1] - 0.4, 2.8, F[2]); P.l(el[0], el[1] - 0.3, hd[0], hd[1] - 0.3, 2.2, F[2]); P.l(sh0[0], sh0[1] - 0.9, el[0], el[1] - 1, 0.9, F[3]);
+    P.e(el[0], el[1] + 0.5, 1.5, 1.1, F[0]); P.e(el[0], el[1], 1.2, 0.9, F[1]); P.e(hd[0], hd[1], 1.9, 1.6, F[1]); P.e(hd[0] - 0.4, hd[1] - 0.5, 1, 0.7, F[3]);
+    const fa = atk === 1 ? -1.3 : atk === 2 ? 0.7 : 1.0; // the claws hang the way the hand points
+    for (let q = -1; q <= 1; q++) { const a = fa + q * 0.5, x2 = hd[0] + Math.cos(a) * 2.8, y2 = hd[1] + Math.sin(a) * 2.8; P.l(hd[0] + Math.cos(a) * 1.2, hd[1] + Math.sin(a) * 1.2, x2, y2, 0.7, BONE[1]); }
+    if (tier >= 2) { const mx = el[0] + (hd[0] - el[0]) * 0.55, my = el[1] + (hd[1] - el[1]) * 0.55; P.e(mx, my, 1.7, 1.2, '#3a3a44'); P.px(mx - 0.4, my - 0.5, '#8a8a96'); } // manacle
+    if (atk === 2) for (const [x, y] of [[hd[0] + 3, hd[1] - 1.5], [hd[0] + 3.4, hd[1] + 1.4], [hd[0] + 1.4, hd[1] + 3]]) P.e(x, y, 0.7, 0.6, OOZ[1]); // the slap splatters
+    // ooze drips sliding off it, a beat apart
+    for (const [x, y0, L, k] of [[tx - 5.6, by - 9, 3.6, 0], [tx + 6, by - 8.4, 3, 0.33], [hd[0] - 0.2, hd[1] + 1.2, 2.4, 0.66]]) {
+      const d = ((ph / 4 + k) % 1) * L; P.l(x, y0, x + 0.2, y0 + d, 0.8, OOZ[0]); P.e(x + 0.2, y0 + d + 0.4, 0.6, 0.8, OOZ[1]); }
+    fin(c, g, 53 + ph + (atk || 0) * 7 + tier * 5);
     glow(c, (Q) => {
-      Q.px(hx - 1.6, hy - 1, '#ff9a2a'); Q.px(hx + 1.8, hy - 1.2, '#ff9a2a');
-      if (tier >= 3) { Q.e(cx - 0.6, by - 6, 2.2, 2, '#ff6a1a'); Q.e(cx - 0.8, by - 6.4, 1.2, 1, '#ffd860'); }
+      const ec = tier >= 3 ? '#ff8a2a' : '#b86a3a'; Q.px(hx - 0.4, hy + 0.2, ec); Q.px(hx + 2.4, hy + 0.2, ec); // dull embers low in the eyes
+      if (tier >= 3) { Q.l(tx + 0.4, by - 11, tx + 2.6, by - 8.8, 0.5, '#ff6a1a'); Q.l(tx + 2.6, by - 8.8, tx + 1.6, by - 7, 0.5, '#ffb040'); Q.px(tx - 1.2, by - 8.4, '#ff6a1a'); }
     });
     return frame(c, cx, by + 1, 21, hx, hy, 5);
   }
@@ -1259,8 +1289,11 @@
     };
     // far pincer (behind the body)
     const fOpen = atk === 1 ? 1 : atk === 2 ? 0.6 : 0.8 + sw * 0.1; // claws held open (they read as claws)
+    // a bent arm, not a post: the upper arm swings back from the shoulder, the elbow kinks, and the forearm angles forward and up so
+    // the pincer cocks over the shoulders toward the enemy; it rocks with the stride, rears further back to wind up, and snaps forward
     const FS = [tx - 4, shY + 3];
-    const [FE, FW, Fa] = atk === 1 ? [[tx - 8, shY - 8], [tx - 2, shY - 17], -1.3] : atk === 2 ? [[tx + 3, shY - 3], [tx + 12, shY - 8], -0.45] : [[tx - 8, shY - 3 - sw * 0.6], [tx - 11, shY - 11 - sw * 0.6], -2.0];
+    const [FE, FW, Fa] = atk === 1 ? [[tx - 14, shY + 2], [tx - 18, shY - 7], -2.35] : atk === 2 ? [[tx + 2, shY - 4], [tx + 12, shY - 8], -0.4]
+      : [[tx - 12 - sw * 1.2, shY + 1 + sw * 0.8], [tx - 5 - sw * 1.6, shY - 13 + sw * 0.6], -0.72 - sw * 0.1];
     pincer(FS[0], FS[1], FE[0], FE[1], FW[0], FW[1], Fa, fOpen, 0.9, true);
     // far leg
     const leg = (x, s, col, dk) => { const kx = x + 2 + s * 4, ky = hipY + 8, fx = x + s * 6, fy = by - 1;

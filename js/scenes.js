@@ -268,8 +268,8 @@ G.BattleScene = (kind, col = 0) => {
     c.strokeStyle = blink ? '#ff4a4a' : full ? 'rgba(255,210,58,0.85)' : 'rgba(120,170,255,0.6)'; c.lineWidth = 1; c.strokeRect(mx - 2.5, FH + 3.5, 169, 30);
     if (G.icons.banner) c.drawImage(G.icons.banner, mx, FH + 5, 14, 14);
     G.txt(c, 'TEAM', mx + 17, FH + 12, '#b8d0ff', 12, 'left', true, true);
-    { const tt = `${cu} / ${tm}`; let fs = 17; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; while (fs > 11 && c.measureText(tt).width > 100) { fs--; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; }
-      G.txt(c, tt, G.W - 9, FH + 13, tcol, fs, 'right', true, true); }
+    { const tt = `${cu} / ${tm}`; let fs = 14; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; while (fs > 10 && c.measureText(tt).width > 96) { fs--; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; }
+      G.txt(c, tt, G.W - 10, FH + 12, tcol, fs, 'right', true, true); } // (sized to sit inside the box, above the pips)
     const pw = Math.min(11, 162 / tm); for (let i = 0; i < tm; i++) { c.fillStyle = '#140c10'; c.fillRect(mx + i * pw, FH + 22, pw - 1, 9); c.fillStyle = i < cu ? (blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff') : '#3a3040'; c.fillRect(mx + i * pw + 1, FH + 23, pw - 3, 7); }
     G.txt(c, `Unused slots pay +$${Math.max(0, tm - cu)}`, mx, FH + 41, '#7dff8a', 10);
     // battle speed, picked before the fight (it sticks for later fights, and the in-fight button starts from it)
@@ -612,8 +612,16 @@ G.ShopArt = (() => {
       // the coin purse beside him, a few coins spilled
       r(11, -4, 7, 5, O); r(12, -3, 5, 4, '#8a5a2a'); r(12, -3, 5, 1, '#a8743a'); r(13, -5, 3, 2, O); r(13, -6, 3, 1, '#c89a3a'); r(14, -2, 1, 1, gold); r(16, -1, 1, 1, gold);
       r(19, 0, 2, 1, gold); r(20, -1, 2, 1, '#c89a1a'); r(9, 1, 2, 1, gold);
-      const hand = (cx, ring) => { r(cx - 2, -6, 5, 2, O); r(cx - 1, -5, 3, 1, P.cuff); el(cx, -2, 3, 2, O); el(cx, -2, 2, 1, SK.s); r(cx - 2, -3, 4, 1, SK.l); r(cx - 1, -1, 1, 1, SK.d); r(cx + 1, -1, 1, 1, SK.d); r(cx + (cx < 0 ? -2 : 2), -2, 1, 1, ring); };
-      hand(-3 + h, gold); hand(3 - h, elite ? '#5ad0ff' : '#e83a5a');
+      // a goblin hand resting on the counter: cuff, the back of the hand with its knuckles, three long bony fingers
+      // with pale claw-nails hanging over the edge, and a thumb turned in toward the other hand (d: which way is in)
+      const NAIL = '#e8dcc0', hand = (cx, ring, d) => {
+        r(cx - 3, -7, 7, 2, O); r(cx - 2, -6, 5, 1, P.cuff); // the cuff
+        r(cx - 3, -5, 7, 4, O); r(cx - 2, -4, 5, 2, SK.s); r(cx - 2, -4, 5, 1, SK.l); // the back of the hand
+        for (const k of [-2, 0, 2]) r(cx + k, -3, 1, 1, SK.l); // knuckles
+        r(cx - 3, -2, 7, 3, O); for (const k of [-2, 0, 2]) { r(cx + k, -2, 1, 2, SK.s); r(cx + k, 0, 1, 1, NAIL); } // fingers and claw tips
+        const tx = d > 0 ? cx + 4 : cx - 5; r(tx, -5, 2, 4, O); r(tx + (d > 0 ? 0 : 1), -4, 1, 2, SK.s); r(tx + (d > 0 ? 0 : 1), -2, 1, 1, NAIL); // the thumb
+        r(cx + (d > 0 ? -2 : 2), -2, 1, 1, ring); }; // (a ring on the outer finger)
+      hand(-4 + h, gold, 1); hand(4 - h, elite ? '#5ad0ff' : '#e83a5a', -1);
       return;
     }
     // ---- torso: a coat over a shirt and neckerchief; outlined coat sleeves bend in toward his hands on the table ----

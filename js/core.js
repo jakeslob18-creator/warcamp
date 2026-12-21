@@ -78,7 +78,10 @@ G.initInput = (cv) => {
     if (e.button === 2 && (e.pointerType || 'mouse') === 'mouse' && !G.overlay) { pos(e); const h = find(); if (h && h.rclick) { I.down = true; I.consumed = true; I.pressHit = null; h.rclick(I.x, I.y); return; } }
     // a pinned (press-and-hold) detail card closes on the next tap, and that tap does nothing else
     if (G.tip && G.tip.sticky) { pos(e); const chipHit = (G.tip.lastHits || []).find((r) => r.info && r.info.trait && I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h);
-      G.tip.sticky = null; G.tip.info = null; I.down = true; I.consumed = true; I.pressHit = null; if (chipHit && G.traitPopup) G.traitPopup(chipHit.info.trait); return; } // a pinned tip closes on a tap, unless the tap is on a trait chip: that opens the trait's bonuses
+      I.down = true; I.consumed = true; I.pressHit = null;
+      // a tap on one of its trait chips shows (or hides) that trait's bonuses beside it and keeps the card's details up
+      if (chipHit) { G.tip.sub = G.tip.sub && G.tip.sub.trait && (G.tip.sub.trait.id || G.tip.sub.trait.name) === (chipHit.info.trait.id || chipHit.info.trait.name) ? null : chipHit.info; G.Sfx && G.Sfx.play('cardSelect'); return; }
+      G.tip.sticky = null; G.tip.info = null; G.tip.sub = null; return; } // any other tap closes the pinned tip, and does nothing else
     pos(e); I.down = true; I.sx = I.x; I.sy = I.y; I.moved = false; I.ptype = e.pointerType || 'mouse'; I.downAt = performance.now(); I.holdShown = false;
     const h = find(); I.pressHit = h; if (h && h.down) h.down(I.x, I.y);
   });

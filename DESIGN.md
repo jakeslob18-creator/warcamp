@@ -323,6 +323,16 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - NPC voices (synthesized babble per character); Snik smokes a pipe; Orcus's hand matches his skin.
 - UI overlap fixes: Sell and Skip on the pack screen, toasts on a dark pill, the fallen-unit skull on the battle bar.
 
+## v0.9.16.1 — patch
+
+- **MVPs per world:** a winning run's Hall of Fame names one MVP for each world. Early favourites still get their moment after the late-game carries take over the stat board. The same unit can win more than once.
+- **Trait sub-tips fixed:** hovering a team trait from a unit tooltip keeps the tooltip and opens the trait beside it. On mobile, tapping a chip toggles it.
+- **Snik's hands** now have knuckles, fingers with nails, a thumb and a ring.
+- **Velvet box:** walnut boards now run down the sides and along the bottom, under the brass corners.
+- **Pack screen:** Skip is no longer cut off by the velvet rim.
+- **Battle:** the team-size count now fits inside the TEAM box.
+- **Demons:** Glabrezu's rear arm is bent and swings with the walk; the Lemure has been redrawn.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

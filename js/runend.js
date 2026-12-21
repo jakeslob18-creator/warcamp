@@ -79,15 +79,19 @@
       const m = s.mvp[uid] || (s.mvp[uid] = { id, tier, dmg: 0, tank: 0, heal: 0, n: 0 });
       if (!r.summoned) { m.id = id; m.tier = Math.max(m.tier || 1, tier); m.n++; }
       m.dmg += r.dmg || 0; m.tank += r.tank || 0; m.heal += r.heal || 0;
+      // and per world, so the early favourite still gets its due once the late carries take over the board
+      const wi = Math.max(0, Math.min(2, Math.floor((s.stage || 0) / 3))); s.mvpW = s.mvpW || [{}, {}, {}];
+      const mw = s.mvpW[wi][uid] || (s.mvpW[wi][uid] = { id, tier, dmg: 0, tank: 0, heal: 0, n: 0 });
+      if (!r.summoned) { mw.id = id; mw.tier = Math.max(mw.tier || 1, tier); mw.n++; }
+      mw.dmg += r.dmg || 0; mw.tank += r.tank || 0; mw.heal += r.heal || 0;
     }
     st.lost += B.units.filter((u) => u.team === 0 && !u.summoned && !u.alive).length;
   };
   // the run's most valuable card: damage dealt + damage tanked (healing breaks ties)
-  G.runMVP = () => {
-    const s = RN.s; if (!s || !s.mvp) return null; let best = null;
-    for (const [uid, m] of Object.entries(s.mvp)) { if (!G.UNITS[m.id]) continue; const sc = (m.dmg || 0) + (m.tank || 0) + (m.heal || 0) * 0.01; if (!best || sc > best.score) best = { uid, ...m, score: sc }; }
-    return best;
-  };
+  const bestOf = (tab) => { let best = null; for (const [uid, m] of Object.entries(tab || {})) { if (!G.UNITS[m.id]) continue; const sc = (m.dmg || 0) + (m.tank || 0) + (m.heal || 0) * 0.01; if (!best || sc > best.score) best = { uid, ...m, score: sc }; } return best; };
+  G.runMVP = () => { const s = RN.s; return s && s.mvp ? bestOf(s.mvp) : null; };
+  // one MVP per world (they can be three different cards, or the same one three times); null for a world with no tally
+  G.runMVPs = () => { const s = RN.s; return [0, 1, 2].map((w) => (s && s.mvpW && s.mvpW[w] ? bestOf(s.mvpW[w]) : null)); };
   const fmtN = (v) => Math.round(v).toLocaleString('en-US');
   const fmtT = (sec) => { sec = Math.round(sec || 0); const h = (sec / 3600) | 0, m = ((sec % 3600) / 60) | 0, s2 = sec % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s2).padStart(2, '0')}s`; };
   G.fmtRunTime = fmtT;
@@ -159,16 +163,17 @@
       ['Units lost', st.lost || 0, fmtN],
       ['Damage dealt', st.dmg || 0, fmtN],
     ];
-    const mvp = G.runMVP(), quip = G.quip('runWin');
+    const mvps = G.runMVPs(), quip = G.quip('runWin');
+    const fmtK = (v) => { v = Math.round(v || 0); return v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 1000 ? (v / 1000).toFixed(1) + 'k' : String(v); };
     const pool = Object.values(s.mvp || {}).filter((m) => G.UNITS[m.id]).sort((a, b) => b.dmg + b.tank - a.dmg - a.tank).slice(0, 8);
     const ROW = 0.7, T_ROWS = 1.2, T_DRUM = T_ROWS + rows.length * ROW + 0.5, DRUM = 2.0, T_REVEAL = T_DRUM + DRUM;
-    let t0 = null, skip = 0, lastTick = -1, nextDrum = 0, revealed = false;
+    let t0 = null, skip = 0, lastTick = -1, nextDrum = 0, revealed = 0;
     return {
       draw(c, tNow) {
         if (t0 == null) { t0 = tNow; G.Sfx.play('win'); }
         const t = tNow - t0 + skip, W = G.W, cx = W / 2;
         // tap anywhere to hurry it along (to the next beat; once revealed the button works as usual)
-        if (t < T_REVEAL) G.hit(0, 0, W, G.H, { click: () => { const beats = [T_ROWS, ...rows.map((_, i) => T_ROWS + (i + 1) * ROW), T_DRUM, T_REVEAL]; const nx = beats.find((b) => b > t + 0.01); if (nx != null) skip += nx - t; } });
+        if (t < T_REVEAL + 0.9) G.hit(0, 0, W, G.H, { click: () => { const beats = [T_ROWS, ...rows.map((_, i) => T_ROWS + (i + 1) * ROW), T_DRUM, T_REVEAL, T_REVEAL + 0.45, T_REVEAL + 0.9]; const nx = beats.find((b) => b > t + 0.01); if (nx != null) skip += nx - t; } });
         // title
         const drop = Math.min(1, t / 0.6), ty = 40 - (1 - drop) * 30;
         c.globalAlpha = drop; G.txt(c, 'HALL OF FAME', cx, ty, '#ffd23a', 34, 'center', true, true); c.globalAlpha = 1;
@@ -185,36 +190,38 @@
           G.txt(c, label, lx, y, '#e8dcc0', 13, 'left');
           G.txt(c, fmt(shown), lx + lw, y, k >= 1 ? '#ffd23a' : '#fff', 14, 'right', true);
         });
-        // the MVP
-        const mx = cx + 60, mw = 104, mh = 145, my = 112;
+        // the MVPs: one for each world, revealed left to right after a drumroll
+        const ax0 = cx + 18, aw = W - 10 - ax0, gap = 12, mw = Math.min(80, Math.floor((aw - gap * 2) / 3)), mh = Math.round(mw * 1.39), my = 130;
+        const slotX = (i) => Math.round(ax0 + (aw - (mw * 3 + gap * 2)) / 2 + i * (mw + gap));
         if (t >= T_DRUM) {
-          G.txt(c, 'And the MVP of the run is...', mx + mw / 2 + 40, 96, '#ffd23a', 13, 'center', true, true);
-          if (t < T_REVEAL) { // drumroll: the army's cards flick past, slowing down
-            if (t >= nextDrum) { nextDrum = t + 0.05 + 0.05 * ((t - T_DRUM) / DRUM); G.Sfx.play('thud', { vol: 0.35, pitch: 6 + Math.random() * 3 }); }
-            const list = pool.length ? pool : (mvp ? [mvp] : []);
-            if (list.length) { const sp = 14 - 10 * ((t - T_DRUM) / DRUM), i = ((t - T_DRUM) * sp) | 0, m = list[i % list.length];
-              c.globalAlpha = 0.85; G.drawCard(c, mvpCard(m), mx, my, mw, mh, { time: tNow }); c.globalAlpha = 1; }
-            const k = (t - T_DRUM) / DRUM; c.fillStyle = `rgba(20,12,16,${0.45 + 0.2 * Math.sin(t * 30)})`; c.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
-            G.txt(c, '?', mx + mw / 2, my + mh / 2, '#ffd23a', 40 + 8 * k, 'center', true, true);
-          } else if (mvp) {
-            if (!revealed) { revealed = true; G.Sfx.play('tierup'); G.Sfx.play('horn'); }
-            const age = t - T_REVEAL, pop = Math.min(1, age / 0.35), sc = 0.8 + 0.2 * pop + (pop < 1 ? Math.sin(pop * Math.PI) * 0.12 : 0);
-            rays(c, mx + mw / 2, my + mh / 2, 120, tNow);
-            const w2 = mw * sc, h2 = mh * sc, x2 = mx + (mw - w2) / 2, y2 = my + (mh - h2) / 2;
-            G.drawCard(c, mvpCard(mvp), x2, y2, w2, h2, { time: tNow });
-            G.hit(x2, y2, w2, h2, { info: mvpCard(mvp) });
-            const tx = mx + mw + 14;
-            fitTxt(c, mvpName(mvp), tx, my + 14, '#fff', 15, W - tx - 8);
-            G.txt(c, `Damage dealt  ${fmtN(mvp.dmg)}`, tx, my + 40, '#ffb0a0', 12, 'left');
-            G.txt(c, `Damage tanked  ${fmtN(mvp.tank)}`, tx, my + 58, '#a8c8ff', 12, 'left');
-            if (mvp.heal > 0) G.txt(c, `Healing  ${fmtN(mvp.heal)}`, tx, my + 76, '#9aff9a', 12, 'left');
-            G.txt(c, `${mvp.n || 0} battle${mvp.n === 1 ? '' : 's'}`, tx, my + (mvp.heal > 0 ? 94 : 76), '#c8c0d0', 11, 'left');
-          } else G.txt(c, 'Nobody. It was a team effort.', mx + mw / 2 + 40, my + mh / 2, '#c8c0d0', 13, 'center');
+          G.txt(c, 'And the MVPs of each world are...', ax0 + aw / 2, 94, '#ffd23a', 13, 'center', true, true);
+          for (let i = 0; i < 3; i++) {
+            const x = slotX(i), m = mvps[i], tr = T_REVEAL + i * 0.45;
+            G.txt(c, `WORLD ${i + 1}`, x + mw / 2, my - 15, '#c8a860', 10, 'center', true); // (clear of a legendary card's crown)
+            if (t < tr) { // drumroll: the army's cards flick past, slowing down
+              if (i === 0 && t < T_REVEAL && t >= nextDrum) { nextDrum = t + 0.05 + 0.05 * ((t - T_DRUM) / DRUM); G.Sfx.play('thud', { vol: 0.35, pitch: 6 + Math.random() * 3 }); }
+              const list = pool.length ? pool : mvps.filter(Boolean);
+              if (list.length) { const sp = 14 - 10 * Math.min(1, (t - T_DRUM) / DRUM), k2 = (((t - T_DRUM) * sp) | 0) + i * 3, mm = list[k2 % list.length];
+                c.globalAlpha = 0.85; G.drawCard(c, mvpCard(mm), x, my, mw, mh, { time: tNow }); c.globalAlpha = 1; }
+              c.fillStyle = `rgba(20,12,16,${0.45 + 0.2 * Math.sin(t * 30 + i)})`; c.fillRect(x - 2, my - 2, mw + 4, mh + 4);
+              G.txt(c, '?', x + mw / 2, my + mh / 2, '#ffd23a', 30, 'center', true, true);
+            } else if (m) {
+              if (!(revealed & (1 << i))) { revealed |= 1 << i; G.Sfx.play('tierup'); if (i === 2) G.Sfx.play('horn'); }
+              const age = t - tr, pop = Math.min(1, age / 0.35), sc = 0.8 + 0.2 * pop + (pop < 1 ? Math.sin(pop * Math.PI) * 0.12 : 0);
+              rays(c, x + mw / 2, my + mh / 2, 62, tNow + i);
+              const w2 = mw * sc, h2 = mh * sc, x2 = x + (mw - w2) / 2, y2 = my + (mh - h2) / 2;
+              G.drawCard(c, mvpCard(m), x2, y2, w2, h2, { time: tNow });
+              G.hit(x2, y2, w2, h2, { info: mvpCard(m) });
+              fitTxt(c, mvpName(m), x + mw / 2, my + mh + 11, '#fff', 12, mw + gap - 2, 'center');
+              G.txt(c, `${fmtK(m.dmg)} dmg · ${fmtK(m.tank)} tank`, x + mw / 2, my + mh + 25, '#c8c0d0', 9, 'center');
+              if (m.heal > 0) G.txt(c, `${fmtK(m.heal)} healed`, x + mw / 2, my + mh + 36, '#9aff9a', 9, 'center');
+            } else G.txt(c, 'Nobody stood out', x + mw / 2, my + mh / 2, '#c8c0d0', 9, 'center');
+          }
         }
         if (t >= T_REVEAL) {
           confetti(c, tNow, t0 + T_REVEAL - skip);
           G.flavorText(c, `"${quip}"`, cx, 284, Math.min(560, W - 40), { size: 11, col: '#ffcf8a', lines: 1 });
-          if (t > T_REVEAL + 0.6) G.button(c, 'New Run', cx - 70, 304, 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
+          if (t > T_REVEAL + 1.4) G.button(c, 'New Run', cx - 70, 304, 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
         }
       },
       get phase() { const t = (G.time - (t0 || G.time)) + skip; return t < T_DRUM ? 'review' : t < T_REVEAL ? 'drumroll' : 'mvp'; },
