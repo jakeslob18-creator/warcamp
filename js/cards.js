@@ -679,8 +679,9 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   function layoutOf(card, def, w, h, tier) {
     const spell = card.kind === 'spell', b = frameThick(w), ax = b, ay = b, aw = w - b * 2, ah = h - b * 2, { NUM, k } = statLayout(null, w);
     let style = G.CARD_STAT_STYLE || 'A'; if (style === 'B' && w < 96) style = 'A'; // B needs room for icon + number side by side
-    // a spell's headline: one line, or a few (def.cardLbl) when the whole effect needs them; the strip grows to hold them
-    const spLines = spell ? String(def.cardLbl && G.spellTier ? def.cardLbl(G.spellTier(def, tier)) : G.spellLabel ? G.spellLabel(def, tier) : def.kind === 'heal' ? `HEAL ${def.power}` : def.kind === 'buff' ? `+${Math.round(def.power * 100)}% ATK` : `DMG ${def.power}`).split('\n') : null;
+    // a spell's headline: one short line (def.card when the full stat line, def.lbl, would crowd the card: the description
+    // and tooltips spell out the whole effect); def.cardLbl still allows a few lines; the strip grows to hold them
+    const spLines = spell ? String(def.cardLbl && G.spellTier ? def.cardLbl(G.spellTier(def, tier)) : def.card && G.spellTier ? def.card(G.spellTier(def, tier)) : G.spellLabel ? G.spellLabel(def, tier) : def.kind === 'heal' ? `HEAL ${def.power}` : def.kind === 'buff' ? `+${Math.round(def.power * 100)}% ATK` : `DMG ${def.power}`).split('\n') : null;
     const lnH = spLines && spLines.length > 1 ? Math.max(7, Math.round(NUM * 0.95)) : 0;
     const shh = spell ? Math.max(14, Math.round(NUM * 1.75)) + lnH * (spLines.length - 1) : style === 'B' ? Math.round(NUM * 1.6) : 17 * k + 2, sy = ay + ah - shh;
     const nh = Math.max(10, Math.round(h * 0.115)), ny = sy - nh, py0 = ny - clampN(Math.round(b * 0.3), 1, 3);

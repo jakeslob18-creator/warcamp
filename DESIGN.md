@@ -489,6 +489,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Lava pools are one even molten colour inside their crust rim: no dark crust islands, deep patches or bright streaks baked into them (the bubbles, sparks and shimmer still move over the surface).
 
+## v0.9.18.7
+
+- Spell cards keep one short headline (`def.card` in spells.js when the full stat line would crowd the card): Battle Hymn shows +25% ATK (was three lines), Chain Lightning and Firestorm show their per-hit damage, Holy Nova shows NOVA 30, summons just SUMMON. The tooltip / description still gives the full stat line (`lbl`) and the whole effect (`txt`).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
