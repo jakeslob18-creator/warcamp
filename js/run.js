@@ -40,6 +40,12 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
 // ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
 G.Run = (() => {
   const SAVE = 'warcamp_run_v1';
+  let MEM = null, warned = false;
+  const readSave = () => { let raw = null; try { raw = localStorage.getItem(SAVE); } catch (e) {} if (raw == null) raw = MEM; if (!raw) return null; try { return JSON.parse(raw); } catch (e) { return MEM && MEM !== raw ? JSON.parse(MEM) : null; } };
+  const saveFail = (e) => { console.error('Warcamp: could not write the save', e); if (warned) return; warned = true;
+    if (G.toast) G.toast("This browser isn't letting Warcamp save, so this run only lasts until the page closes", '#ffb070'); };
+  // JSON without reference loops (a loop would make every save fail); shared references are kept
+  const safeJSON = (o) => { const stack = []; return JSON.stringify(o, function (k, v) { if (v && typeof v === 'object') { while (stack.length && stack[stack.length - 1] !== this) stack.pop(); if (stack.includes(v)) return undefined; stack.push(v); } return v; }); };
   let R = G.Art.rng(Date.now() & 0xffffff);
   const rnd = () => R(), pick = (a) => a[(rnd() * a.length) | 0];
   // left-to-right order for cards in hand: rarity, then species (spells after units), then card, then tier (high first)
@@ -55,16 +61,19 @@ G.Run = (() => {
       RN.s = { stage: 0, money: 0, hand: [], spells: [], relics: [], gems: [], map: null, node: 'start', visited: ['start'], shop: null, stats: { wins: 0, kills: 0 }, seed: (Math.random() * 1e9) | 0, started: false };
       R = G.Art.rng(RN.s.seed);
     },
-    save() { try { localStorage.setItem(SAVE, JSON.stringify(RN.s)); } catch (e) {} },
+    // the run is written to localStorage after every step. The last good save is also kept in memory, so if the
+    // browser blocks or loses storage, Main Menu -> Continue still works for this visit; the player is told once.
+    save() { if (!RN.s) return; let raw; try { raw = JSON.stringify(RN.s); } catch (e) { raw = safeJSON(RN.s); console.error('Warcamp: the run had a loop in it; saved without it', e); }
+      MEM = raw; try { localStorage.setItem(SAVE, raw); } catch (e) { saveFail(e); } },
     // the player orders the hand (drag a card along the strip: units among units, spells among spells). A new card
     // drops in where the sort would put it (rarity, then species) among what's there, without disturbing the rest
     sortHand() { if (!RN.s) return; if (RN.s.hand) RN.s.hand.sort(G.cardOrder); if (RN.s.spells) RN.s.spells.sort(G.cardOrder); },
     insertCard(L, c) { const i = L.findIndex((o) => G.cardOrder(c, o) < 0); if (i < 0) L.push(c); else L.splice(i, 0, c); },
-    load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.started) { d.hand = (d.hand || []).filter((c) => G.UNITS[c.id]); d.spells = (d.spells || []).filter((c) => G.SPELLS[c.id]); if (d.shop) d.shop.slots = (d.shop.slots || []).filter((o) => o.item || (o.card && (G.UNITS[o.card.id] || G.SPELLS[o.card.id]))); RN.s = d; R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
-    hasSave() { try { const d = JSON.parse(localStorage.getItem(SAVE)); return !!(d && d.started); } catch (e) { return false; } },
-    saveInfo() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (!d || !d.started) return null; const st = d.stage || 0;
+    load() { try { const d = readSave(); if (d && d.started) { d.hand = (d.hand || []).filter((c) => G.UNITS[c.id]); d.spells = (d.spells || []).filter((c) => G.SPELLS[c.id]); if (d.shop) d.shop.slots = (d.shop.slots || []).filter((o) => o.item || (o.card && (G.UNITS[o.card.id] || G.SPELLS[o.card.id]))); RN.s = d; R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
+    hasSave() { try { const d = readSave(); return !!(d && d.started); } catch (e) { return false; } },
+    saveInfo() { try { const d = readSave(); if (!d || !d.started) return null; const st = d.stage || 0;
       return { where: `${Math.floor(st / 3) + 1}-${(st % 3) + 1}`, units: (d.hand || []).filter((c) => c.kind !== 'spell').length, money: d.money || 0 }; } catch (e) { return null; } },
-    clear() { try { localStorage.removeItem(SAVE); } catch (e) {} },
+    clear() { MEM = null; try { localStorage.removeItem(SAVE); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
     teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 2 : 0) + (RN.s.bonusTeam || 0),
     spellMax: () => 3 + (RN.has('bandolier') ? 1 : 0),

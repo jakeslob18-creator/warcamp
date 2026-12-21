@@ -167,7 +167,7 @@ G.BattleScene = (kind, col = 0) => {
       if (!fake) { s.money += res.total; s.stats.wins++; }
       if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: w.tame || w.tier /* tamed a tier below the alpha you beat */ }, chance: Math.min(0.95, (RN.has('whistle') ? 0.75 : 0.5) + (placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid) ? 0.25 : 0)), rolled: false }; res.tame.ok = RN.rnd() < res.tame.chance; }
     }
-    if (kind === 'tutorial') { s.started = true; RN.genMap(); }
+    if (kind === 'tutorial') { s.started = true; delete s.opening; RN.genMap(); }
     RN.save();
   }
   function cont() {
@@ -474,9 +474,28 @@ G.ShopArt = (() => {
         R(c, bx, sy - bh, 5, bh, '#140c10'); R(c, bx + 1, sy - bh + 1, 3, bh - 1, col); R(c, bx + 1, sy - bh + 1, 1, bh - 2, 'rgba(255,255,255,0.4)'); R(c, bx + 1, sy - bh - 2, 3, 2, '#140c10'); R(c, bx + 2, sy - bh - 3, 1, 2, '#c8a070'); }); }
     if (sw >= 14) { const px = x0 + 11, py = sy - 30; R(c, px, py - 8, 1, 4, '#2a2a30'); c.fillStyle = '#16161c'; c.beginPath(); c.arc(px + 0.5, py + 2, 6, 0, 7); c.fill(); c.fillStyle = '#4a4a56'; c.beginPath(); c.arc(px + 0.5, py + 2, 5, 0, 7); c.fill(); R(c, px - 2, py - 1, 2, 2, '#7a7a88'); R(c, px - 1, py - 5, 3, 2, '#3a2414'); }
     const wr = 15, wx = G.W - wr - 9, wy = y1 - wr - 1; // the spare wheel
-    if (wx - wr > cx + 26) { c.save(); c.lineWidth = 4; c.strokeStyle = '#1a0e08'; c.beginPath(); c.arc(wx, wy, wr, 0, 7); c.stroke(); c.lineWidth = 2; c.strokeStyle = '#8a5a30'; c.beginPath(); c.arc(wx, wy, wr, 0, 7); c.stroke();
-      c.lineWidth = 2; c.strokeStyle = '#6a4428'; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + 0.3; c.beginPath(); c.moveTo(wx, wy); c.lineTo(wx + Math.cos(a) * (wr - 2), wy + Math.sin(a) * (wr - 2)); c.stroke(); }
-      c.restore(); R(c, wx - 3, wy - 3, 6, 6, '#1a0e08'); R(c, wx - 2, wy - 2, 4, 4, '#8a6a42'); }
+    if (wx - wr > cx + 26) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(wheelArt(), Math.round(wx) - 17, Math.round(wy) - 17); c.imageSmoothingEnabled = sm; }
+  }
+  // the spare wheel as pixel art (one pixel per game pixel, lit from the top left), made once
+  let wheelCv = null;
+  function wheelArt() {
+    if (wheelCv) return wheelCv;
+    const N = 35, C = 17, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    const lit = (x, y) => (-(x - C) - (y - C)) / Math.max(1, Math.hypot(x - C, y - C)); // +1 toward the light, -1 away
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const d = Math.hypot(x - C, y - C), L = lit(x, y);
+      if (d > 16.5) continue;
+      if (d > 15.4) { px(x, y, '#1a0e08'); continue; } // outline
+      if (d > 14.2) { px(x, y, L > 0.45 ? '#6e7078' : L < -0.45 ? '#2a2a30' : '#4a4c54'); continue; } // iron tyre
+      if (d > 11.6) { px(x, y, L > 0.5 ? '#b07c48' : L < -0.4 ? '#5e3c20' : '#8a5a30'); continue; } // the felloe (wooden rim)
+      if (d > 10.6) { px(x, y, '#2a1a10'); continue; } // its inner edge
+      if (d <= 3.6) { px(x, y, d > 2.6 ? '#1a0e08' : L > 0.3 ? '#b8946a' : '#8a6a42'); continue; } // hub
+      // eight spokes, two pixels wide, each with a lit edge and a shadow edge
+      for (let k = 0; k < 8; k++) { const sa = k * Math.PI / 4 + 0.3, perp = (x - C) * Math.sin(sa) - (y - C) * Math.cos(sa), along = (x - C) * Math.cos(sa) + (y - C) * Math.sin(sa);
+        if (along > 0 && Math.abs(perp) < 1.25) { px(x, y, perp < -0.25 ? '#8a5a30' : perp > 0.6 ? '#3e2614' : '#6a4428'); break; } }
+    }
+    px(C - 1, C - 1, '#e0c090'); // a glint on the hub
+    wheelCv = cv; return cv;
   }
   // the shelf the cards stand on, the posts, and the table (cloth runner under the stock, a fringe over its edge)
   function shelfAndTable(c, t, L, P) {

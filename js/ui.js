@@ -610,7 +610,7 @@ G.TitleScene = () => {
       if (G.TitleLogo) G.TitleLogo.draw(c, G.W / 2, y - 6, t);
       else { G.txt(c, 'WARCAMP', G.W / 2 + 3, y + 4, '#140c10', 62, 'center', false, true); G.txt(c, 'WARCAMP', G.W / 2, y, '#ffd23a', 62, 'center', true, true); }
       G.txt(c, 'Claim the land, card by card', G.W / 2, y + (G.TitleLogo ? 50 : 44), '#f0e4c8', 14, 'center');
-      const has = RN.hasSave(), startNew = () => { confirmNew = false; RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => G.go(G.BattleScene('tutorial')) })); };
+      const has = RN.hasSave(), startNew = () => { confirmNew = false; RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.BattleScene('tutorial')); } })); }; // saved from the starter pack on: quitting in the opening battle keeps the run
       if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice
         const info = RN.saveInfo(), PW = 300, PH = 128, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2);
         c.fillStyle = 'rgba(6,3,8,0.72)'; c.fillRect(0, 0, G.W, G.H); G.hit(0, 0, G.W, G.H, { click: () => {} }); // (eats clicks behind the panel)
@@ -619,7 +619,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.16.1', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.16.2', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -629,13 +629,14 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.16.1', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.16.2', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
 G.resume = () => {
   if (RN.s.voyage && G.Sea && G.Sea.resume) { G.Sea.resume(); return; } // mid-crossing between levels (js/sea.js)
   const s = RN.s, n = s.map && s.map.nodes ? s.map.nodes.find((q) => q.id === s.node) : null;
+  if (s.opening || !s.map) { G.go(G.BattleScene('tutorial')); return; } // quit during the opening battle: fight it again
   if (n && s.inBattle === n.id) { G.go(G.BattleScene(n.type, n.col)); return; } // a battle in progress starts over
   if (n && n.type === 'boss') { // standing on the boss node: it was either beaten (go on to stage clear) or never finished (fight it)
     if (s.bossCleared) { G.go(G.StageClearScene()); return; }
@@ -689,7 +690,7 @@ G.PackScene = (kind, cards, o = {}) => {
     },
     draw(c, t) {
       lay();
-      G.hit(0, 0, G.W, G.H, { click: () => { if (G.handSel) G.handSel = null; } }); // tapping nothing puts the picked hand card down
+      G.hit(0, 0, G.W, G.H, { click: () => { if (G.handSel) G.handSel = null; if (sel >= 0 && !done) { sel = -1; G.Sfx.play('cardSelect'); } } }); // tapping nothing puts the picked card (pack or hand) down
       const gr = c.createRadialGradient(G.W / 2, 150, 10, G.W / 2, 150, 380 * Math.max(1, G.W / 640)); gr.addColorStop(0, '#3a2a4a'); gr.addColorStop(1, '#120a16'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
       for (let i = 0; i < 30; i++) { c.fillStyle = 'rgba(255,220,150,0.25)'; const yy = (i * 53 - t * 14 * (1 + i % 3)) % G.H; c.fillRect((i * 97 + t * 10) % G.W, yy < 0 ? yy + G.H : yy, 1, 1); }
       const P = pack();
@@ -736,7 +737,7 @@ G.PackScene = (kind, cards, o = {}) => {
         if (front && settled) {
           if (!done && sel !== i && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + 10, '#ffd23a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
         }
-        if (front && !done) G.hit(fx, y, cw, ch, { info: cd, click: () => { sel = i; G.handSel = null; G.Sfx.play('cardSelect'); } }); // (one choice up at a time: the pick or a hand card to sell)
+        if (front && !done) G.hit(fx, y, cw, ch, { info: cd, click: () => { sel = sel === i ? -1 : i; G.handSel = null; G.Sfx.play('cardSelect'); } }); // (tap the chosen card again to put it down; one choice up at a time: the pick or a hand card to sell)
       });
       drawMotes();
       if (G.handSel && G.handSel !== lastHS) sel = -1; lastHS = G.handSel; // picking a hand card to sell puts the pack's pick down

@@ -333,6 +333,12 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **Battle:** the team-size count now fits inside the TEAM box.
 - **Demons:** Glabrezu's rear arm is bent and swings with the walk; the Lemure has been redrawn.
 
+## v0.9.16.2 — patch
+
+- **Saves:** a run is now saved from the moment the starter card is taken. Quitting to the menu during the opening battle keeps the run, and Continue replays that battle. The last good save is also kept in memory: if the browser blocks or loses storage, Main Menu → Continue still works for the visit, and the player is told once that the run won't survive closing the page. A reference loop in the run state can no longer make every save fail without a word.
+- **Booster packs:** tapping the chosen card again, or tapping empty space, puts it back down.
+- **Snik's wagon:** the spare wheel is now pixel art.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
