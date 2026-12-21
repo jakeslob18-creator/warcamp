@@ -267,9 +267,9 @@
     const cell = (x, y) => { const i = (x / CB) | 0, j = (y / CB) | 0; return i < 0 || j < 0 || i >= bw || j >= bh ? -1 : j * bw + i; };
     const onDeck = (x, y) => { if (x < L.FX || x > L.TIP - 6) return false; const o = cols(L, x); return !!o && y >= o[1] && y < o[2]; }; // the main deck only (the forecastle is scenery)
     const seamY = (y) => L.DK + Math.round((y - L.DK) / 8) * 8;
-    T.bleed = (x, y, amt) => { if (!onDeck(x, y)) return; const i = cell(x, y); if (i >= 0) blood[i] = Math.min(1.5, blood[i] + amt);
-      const a = clamp(0.25 + amt * 0.5, 0, 0.75); dg.fillStyle = `rgba(${110 + (R() * 30 | 0)},8,10,${a})`; dg.beginPath(); dg.ellipse(x + (R() - 0.5) * 2, y, 1.5 + amt * 5 + R() * 2, 0.8 + amt * 1.6, 0, 0, 7); dg.fill();
-      const sy = seamY(y); if (Math.abs(sy - y) < 4 && amt > 0.2) { dg.fillStyle = `rgba(90,4,6,${a * 0.8})`; dg.fillRect(Math.round(x - amt * 9), sy, Math.round(amt * 18) + 1, 1); } }; // blood runs along the seam
+    T.bleed = (x, y, amt, col) => { if (!onDeck(x, y)) return; const red = !col || col === 'red'; const i = cell(x, y); if (i >= 0 && red) blood[i] = Math.min(1.5, blood[i] + amt); // (only real blood is tracked about by feet)
+      const a = clamp(0.25 + amt * 0.5, 0, 0.75) * (red ? 1 : col[3]); dg.fillStyle = red ? `rgba(${110 + (R() * 30 | 0)},8,10,${a})` : `rgba(${col[0]},${col[1]},${col[2]},${a})`; dg.beginPath(); dg.ellipse(x + (R() - 0.5) * 2, y, 1.5 + amt * 5 + R() * 2, 0.8 + amt * 1.6, 0, 0, 7); dg.fill();
+      const sy = seamY(y); if (Math.abs(sy - y) < 4 && amt > 0.2 && (red || col[3] >= 0.8)) { dg.fillStyle = red ? `rgba(90,4,6,${a * 0.8})` : `rgba(${col[0] * 0.8 | 0},${col[1] * 0.8 | 0},${col[2] * 0.8 | 0},${a * 0.8})`; dg.fillRect(Math.round(x - amt * 9), sy, Math.round(amt * 18) + 1, 1); } }; // a spill runs along the seam
     T.footstep = (x, y, ang, size, kind2 = 'boot') => {
       if (!onDeck(x, y)) return; const i = cell(x, y), bl = i >= 0 ? blood[i] : 0;
       const s = Math.max(1.6, size), ca = Math.cos(ang), sa = Math.sin(ang), rr = Math.ceil(s * 0.7) + 2;

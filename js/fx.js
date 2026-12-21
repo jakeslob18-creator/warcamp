@@ -11,31 +11,72 @@ G.FX = function (B, R) {
   }
   const RAGEV = { impact(x, sp, R) {
     const big = R.big, first = R.hits === 0; F.dust(x, R.y, Math.max(1, Math.min(big ? 22 : 7, Math.round(sp / (big ? 16 : 45)))));
-    if (first) { if (big) { B.shake = Math.max(B.shake, Math.min(9, 3 + sp / 60)); T.trample(x, R.y, R.P.size * 0.4, 1); if (G.Sfx) G.Sfx.play('thud'); } if (R.mat === 'flesh') T.bleed(x, R.y, big ? 0.5 : 0.3); }
+    if (first) { if (big) { B.shake = Math.max(B.shake, Math.min(9, 3 + sp / 60)); T.trample(x, R.y, R.P.size * 0.4, 1); if (G.Sfx) G.Sfx.play('thud'); } if (R.stain) T.bleed(x, R.y, big ? 0.5 : 0.3, R.stain); }
   } };
+  G.RAG_CAP = G.RAG_CAP || 24; const ragRoom = () => { let n = 0; for (const d of B.dying || []) if (d.rag && ++n >= G.RAG_CAP) return false; return true; }; // how many bodies are being simulated at once
   const F = {
     text: (x, y, s, c, sz = 1) => B.texts.push({ x, y, s, c, sz, t: 0.9, vy: -26 }),
-    blood(x, y, z, n, dir, u) { // flesh bleeds (in its own colour); stone/metal/ice throw chips; spirits just flicker
-      const mat = u && u.def ? G.matOf(u.def) : 'flesh'; if (mat === 'spirit') return;
-      const bc = u && u.def ? G.bloodOf(u.def) : G.BLOODC.flesh, wet = mat === 'flesh' || mat === 'undead';
-      for (let i = 0; i < n; i++) add({ k: 'b', x, y, z, vx: (R() - 0.5) * 50 + dir * R() * 50, vy: (R() - 0.5) * 24, vz: 30 + R() * 70, life: 2, c: R() < 0.5 ? bc[1] : bc[2], s: R() < 0.2 ? 2 : 1, g: 320, dry: !wet || mat === 'undead' });
+    // what a hit knocks out of a body, by its material (G.matOf): flesh bleeds in its own colour; undead ooze dark ichor;
+    // demons spill dark ichor and embers; insects green ichor; a treant sheds bark chips, sap and leaves; machines throw
+    // sparks and shards and leak oil; stone and bone chip; ice shatters and drips; magma spits embers; a mimic splinters and
+    // spills coins; spirits only shed motes. Wet drops stain the ground in their own colour where they land
+    blood(x, y, z, n, dir, u) {
+      const def = u && u.def, mat = def ? G.matOf(def) : 'flesh', bc = def ? G.bloodOf(def) : G.BLOODC.flesh, st = def ? G.stainOf(def) : 'red';
+      const pal = u && u.spr && u.def && u.def.sprite ? palette(u) : null, own = () => (pal && R() < 0.55 ? pal[(R() * pal.length) | 0] : bc[(R() * 3) | 0]);
+      const drop = (c, sz, stain) => add({ k: 'b', x, y, z, vx: (R() - 0.5) * 50 + dir * R() * 50, vy: (R() - 0.5) * 24, vz: 30 + R() * 70, life: 2, c, s: sz || (R() < 0.2 ? 2 : 1), g: 320, dry: !stain, st: stain });
+      const chip = (c, w, h, sp) => add({ k: 'gib', x, y, z, vx: ((R() - 0.5) * 60 + dir * R() * 55) * (sp || 1), vy: (R() - 0.5) * 26, vz: (40 + R() * 70) * (sp || 1), life: 2.5, c, w: w || 1, h: h || 1, g: 360, bounce: 1, dry: true, small: 1 });
+      const spark = (c, k) => add({ k: 'p', x, y, z, vx: ((R() - 0.5) * 120 + dir * R() * 70) * (k || 1), vy: (R() - 0.5) * 40, vz: (20 + R() * 90) * (k || 1), life: 0.12 + R() * 0.22, c, s: 1, g: 300, fade: 1 });
+      const dust = (c, m) => { for (let i = 0; i < m; i++) add({ k: 'p', x: x + (R() - 0.5) * 5, y, z: z + (R() - 0.5) * 4, vx: (R() - 0.5) * 24 + dir * 10, vy: (R() - 0.5) * 8, vz: 4 + R() * 14, life: 0.35 + R() * 0.35, c, s: 2, g: 0, fade: 1 }); };
+      if (mat === 'spirit') { for (let i = 0; i < Math.ceil(n / 3); i++) F.mote(x + (R() - 0.5) * 6, y, z + (R() - 0.5) * 6, R() < 0.3 ? '#ffffff' : G.elemColOf(def || {}), 0.4); return; }
+      for (let i = 0; i < n; i++) {
+        const q = R();
+        switch (mat) {
+          case 'wood': if (q < 0.45) chip(R() < 0.7 ? ['#3a2414', '#5a3a20', '#7a5432'][(R() * 3) | 0] : '#d8b878', R() < 0.4 ? 2 : 1, 1); // bark chips, pale heartwood
+            else if (q < 0.75) drop(R() < 0.5 ? bc[1] : bc[2], 1, st); // sap
+            else add({ k: 'p', x: x + (R() - 0.5) * 6, y, z: z + R() * 6, vx: (R() - 0.5) * 30 + dir * 12, vy: (R() - 0.5) * 10, vz: 10 + R() * 30, life: 1.2 + R() * 0.8, c: ['#2e6a26', '#4a9a34', '#7ac048'][(R() * 3) | 0], s: R() < 0.3 ? 2 : 1, g: 40, sway: 14, ph: R() * 6, fade: 1 }); // a leaf, drifting down
+            break;
+          case 'metal': if (q < 0.5) spark(R() < 0.35 ? '#ffffff' : R() < 0.6 ? '#ffe680' : '#ffb040');
+            else if (q < 0.8) chip(own(), R() < 0.3 ? 2 : 1, 1); // shards and bolts
+            else drop(R() < 0.5 ? '#141218' : '#2a2830', 1, st); // oil
+            break;
+          case 'stone': if (q < 0.7) chip(own(), R() < 0.4 ? 2 : 1, R() < 0.3 ? 2 : 1); else dust(R() < 0.5 ? '#a89e90' : '#8a8276', 1); break; // chips and grit
+          case 'bone': if (q < 0.6) chip(R() < 0.7 ? bc[1] : bc[2], R() < 0.35 ? 2 : 1, 1); else dust(R() < 0.5 ? '#d8d0bc' : '#a8a090', 1); break; // bone chips and dust
+          case 'ice': if (q < 0.6) chip(R() < 0.5 ? '#e8f8ff' : R() < 0.5 ? '#a8d8f0' : '#6aa8d8', R() < 0.3 ? 2 : 1, 1); else drop(R() < 0.5 ? '#9ad0f0' : '#d8f0ff', 1, st); break; // shards, meltwater
+          case 'magma': if (q < 0.55) spark(R() < 0.5 ? '#ff6a14' : '#ffd060', 0.7); else chip(R() < 0.6 ? '#2a1a14' : '#ff7a2a', 1, 1); break; // embers, cooled crust
+          case 'chest': if (q < 0.7) chip(own(), R() < 0.45 ? 2 : 1, 1); else chip(R() < 0.5 ? '#ffd23a' : '#e0a020', R() < 0.3 ? 2 : 1, 1, 1.1); break; // splinters, coins
+          case 'infernal': if (q < 0.28) spark(R() < 0.5 ? '#ff7a2a' : '#ffc040', 0.6); else drop(R() < 0.5 ? bc[1] : bc[2], 0, st); break; // dark ichor, embers
+          default: drop(R() < 0.5 ? bc[1] : bc[2], 0, G.WET.has(mat) ? st : null); // flesh, undead, insect ichor: drops
+        }
+      }
+      if (def && G.COINY.has(def.id) && mat !== 'chest' && R() < 0.5) chip(R() < 0.5 ? '#ffd23a' : '#e0a020', 1, 1, 1.1); // (the coin golem sheds a coin now and then)
+      if (mat === 'metal' && n >= 6 && R() < 0.5) add({ k: 'p', x, y, z: z + 3, vx: (R() - 0.5) * 8 + dir * 6, vy: 0, vz: 10 + R() * 8, life: 0.9, c: '#d8dce0', s: 2, g: 0, fade: 1, grow: 1, max: 5 }); // a hiss of steam
     },
+    // (at most G.RAG_CAP bodies are simulated at once: a mass death past that, all in the same moment, falls the old animated
+    // way, or is just the spray of chunks when blown apart, so a huge blast never stalls the battle)
     gibs(u, power, src) { // one-shot: the body blows apart at its joints (head, arms, torso, legs fly and land) in a spray of chunks and blood
       const S = u.spr, body = G.bodyOf(u.def, S), mat0 = G.matOf(u.def); let rag = null;
-      if (G.Ragdoll && G.Ragdoll.ok(body) && S && S.walk && mat0 !== 'spirit') {
-        const rf = S.walk[0], dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, air = u.alt + u.z > 6;
-        rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat0, 3, mat0 === 'flesh' ? G.bloodOf(u.def) : null), body, mat: mat0, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
+      const rb = (u.def.holeFight || u.def.passive === 'tentacle') && G.Ragdoll && G.Ragdoll.ok('wurm') ? 'wurm' : body; // (blown apart, a wurm's root stays in its hole)
+      if (G.Ragdoll && G.Ragdoll.ok(rb) && S && S.walk && mat0 !== 'spirit' && ragRoom()) { // the body comes apart at its joints (js/ragdoll.js)
+        const rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(S, body)) || S.walk[0], dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, air = u.alt + u.z > 6;
+        rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat0, 3, G.bloodOf(u.def)), body: rb, mat: mat0, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
           kd: dir * u.face, explode: power, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big: u.big || u.rad > 17 });
+        if (rag) rag.stain = G.stainOf(u.def);
         if (rag) (B.dying || (B.dying = [])).push({ u, rag, x: u.x, y: u.y, face: u.face, body, mat: mat0, def: u.def, age: 0.1, alt: 0, rad: u.rad });
       }
-      const pal = palette(u), n = Math.round((u.big ? 40 : 8 + u.rad * 1.2) * Math.min(2, power) * (rag ? 0.5 : 1)), h = u.spr.h, mat = mat0, meat = mat === 'flesh' ? G.bloodOf(u.def)[0] : null;
-      for (let i = 0; i < n; i++) add({ k: 'gib', x: u.x + (R() - 0.5) * u.rad, y: u.y + (R() - 0.5) * 4, z: u.alt + u.z + R() * h, vx: (R() - 0.5) * 140 * power, vy: (R() - 0.5) * 70 * power, vz: 60 + R() * 140 * power,
-        life: 9, c: meat && R() < 0.35 ? meat : pal[(R() * pal.length) | 0], w: 1 + ((R() * (u.big ? 5 : 3)) | 0), h: 1 + ((R() * (u.big ? 4 : 2)) | 0), g: 360, bounce: 1, dry: !meat });
+      if (u.def.holeFight && G.WurmFx) { const hc = T.dirtCol ? T.dirtCol() : [110, 80, 55]; B.decals.push({ k: 'hole', part: 'back', x: u.x, y: u.y, col: hc }, { k: 'hole', part: 'front', x: u.x, y: u.y, col: hc }); } // its burrow stays
+      // the spray of chunks: in the body's own colours, plus what it's made of (wet gore only for things that bleed;
+      // a machine's bolts and plates, a treant's bark and leaves, a mimic's splinters and coins), then the stain it leaves
+      const pal = palette(u), n = Math.round((u.big ? 40 : 8 + u.rad * 1.2) * Math.min(2, power) * (rag ? 0.5 : 1)), h = u.spr.h, mat = mat0, bc = G.bloodOf(u.def), st = G.stainOf(u.def);
+      const meat = G.WET.has(mat) ? bc[0] : null, extra = mat === 'wood' ? ['#3a2414', '#5a3a20', '#4a9a34'] : mat === 'metal' ? ['#2a2c32', '#c8ccd6', '#141218'] : mat === 'chest' ? ['#ffd23a', '#e0a020'] : mat === 'bone' ? [bc[1], bc[2]] : null;
+      for (let i = 0; i < n; i++) { const q = R(), c = meat && q < 0.35 ? meat : extra && q < 0.3 ? extra[(R() * extra.length) | 0] : pal[(R() * pal.length) | 0];
+        add({ k: 'gib', x: u.x + (R() - 0.5) * u.rad, y: u.y + (R() - 0.5) * 4, z: u.alt + u.z + R() * h, vx: (R() - 0.5) * 140 * power, vy: (R() - 0.5) * 70 * power, vz: 60 + R() * 140 * power,
+          life: 9, c, w: 1 + ((R() * (u.big ? 5 : 3)) | 0), h: 1 + ((R() * (u.big ? 4 : 2)) | 0), g: 360, bounce: 1, dry: !(meat && c === meat), st }); }
       F.blood(u.x, u.y, u.alt + h * 0.5, 22 + n, 0, u);
-      if (meat) for (let i = 0; i < 10; i++) T.bleed(u.x + (R() - 0.5) * u.rad * 3, u.y + (R() - 0.5) * u.rad * 1.6, 0.35);
-      else F.dust(u.x, u.y, u.big ? 24 : 10);
+      if (st) for (let i = 0; i < (meat || mat === 'metal' || mat === 'wood' ? 10 : 6); i++) T.bleed(u.x + (R() - 0.5) * u.rad * 3, u.y + (R() - 0.5) * u.rad * 1.6, 0.35, st); // a pool: blood, ichor, sap, an oil slick, grit, bone dust
+      if (!meat) F.dust(u.x, u.y, u.big ? 24 : 10);
+      if (mat === 'metal') { for (let i = 0; i < (u.big ? 5 : 2); i++) F.smoke(u.x + (R() - 0.5) * u.rad, u.y); for (let i = 0; i < 14; i++) F.blood(u.x, u.y, u.alt + h * 0.4, 1, 0, u); }
     },
-    corpse(u) { B.decals.push({ k: 'corpse', u, x: u.x, y: u.y, face: u.face }); T.bleed(u.x, u.y, 0.5); T.bleed(u.x + u.face * -3, u.y + 1, 0.3); },
+    corpse(u) { B.decals.push({ k: 'corpse', u, x: u.x, y: u.y, face: u.face }); const st = u.def ? G.stainOf(u.def) : 'red'; if (st) { T.bleed(u.x, u.y, 0.5, st); T.bleed(u.x + u.face * -3, u.y + 1, 0.3, st); } },
     // animated death: topple (bipeds), buckle and slump (quadrupeds), crash from the sky (flyers), crumble (constructs),
     // dissipate (spirits), collapse into bones (skeletons). Ends in a resting corpse decal (or rubble / nothing).
     die(u, src, how) {
@@ -45,11 +86,15 @@ G.FX = function (B, R) {
       const d = { u, spr: S, body, mat, def: u.def, x: u.x, y: u.y, face: u.face, dir, sign: dir === u.face ? 1 : -1, t: 0, T: T0 * (big ? 1.55 : small ? 0.75 : 1),
         f: S.walk[0], ff: air && S.fly ? S.fly[0] : null, alt: air ? u.alt + u.z : 0, vz: 0, spin: 0, big, small, hit: false, rad: u.rad, h: S.h || S.walk[0].ay };
       if (air && body === 'spirit') d.alt = 0;
-      if (G.Ragdoll && G.Ragdoll.ok(body)) { // limp physics: the body buckles, topples or is thrown, then settles into a corpse
-        const rf = S.walk[0]; // even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
-        d.rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat, 3, mat === 'flesh' ? G.bloodOf(u.def) : null), body, mat, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
+      if (u.def.holeFight && G.WurmFx) d.hole = T.dirtCol ? T.dirtCol() : [110, 80, 55]; // a burrower dies in its burrow: the hole stays (js/units/beasts.js G.WurmFx)
+      const rb = (u.def.holeFight || u.def.passive === 'tentacle') && G.Ragdoll && G.Ragdoll.ok('wurm') ? 'wurm' : body; // (rooted in the hole, it slumps over the rim)
+      if (G.Ragdoll && G.Ragdoll.ok(rb) && ragRoom()) { // limp physics: the body buckles, topples or is thrown, then settles into a corpse
+        const rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(S, body)) || S.walk[0]; // (upright bodies die from the stride frame: each leg shows whole) even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
+        d.rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat, 3, G.bloodOf(u.def)), body: rb, mat, x: u.x, y: u.y, face: u.face, alt: air && rb !== 'wurm' ? u.alt + u.z : 0,
           kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big });
       }
+      if (d.rag) d.rag.stain = G.stainOf(u.def);
+      d.stain = G.stainOf(u.def);
       (B.dying || (B.dying = [])).push(d);
       const bc = G.bloodOf(u.def), cx = u.x, top = d.alt + d.h * 0.5;
       if (body === 'construct') { // crumble: chunks in the unit's own colours + a dust cloud
@@ -57,6 +102,8 @@ G.FX = function (B, R) {
         for (let i = 0; i < n; i++) add({ k: 'gib', x: cx + (R() - 0.5) * u.rad * 1.4, y: u.y + (R() - 0.5) * 4, z: d.alt + R() * d.h, vx: (R() - 0.5) * 90 + dir * 25, vy: (R() - 0.5) * 40, vz: 20 + R() * 90,
           life: 9, c: pal[(R() * pal.length) | 0], w: 1 + ((R() * (big ? 4 : 3)) | 0), h: 1 + ((R() * (big ? 3 : 2)) | 0), g: 380, bounce: 1, dry: true });
         F.dust(cx, u.y, big ? 26 : 10); if (mat === 'magma') for (let i = 0; i < 6; i++) F.smoke(cx + (R() - 0.5) * u.rad, u.y); if (big) B.shake = Math.max(B.shake, 6);
+        if (mat === 'metal') { F.blood(cx, u.y, top, big ? 16 : 8, dir, u); for (let i = 0; i < (big ? 5 : 2); i++) F.smoke(cx + (R() - 0.5) * u.rad, u.y); } // sparks, a last hiss of steam
+        if (mat !== 'spirit' && d.stain) for (let i = 0; i < (big ? 6 : 3); i++) T.bleed(cx + (R() - 0.5) * u.rad * 2, u.y + (R() - 0.5) * u.rad, 0.3, d.stain); // its oil, grit or meltwater where it fell
       } else if (body === 'spirit') {
         const ec = G.elemColOf(u.def); for (let i = 0; i < (big ? 30 : 14); i++) add({ k: 'p', x: cx + (R() - 0.5) * u.rad * 1.6, y: u.y, z: R() * d.h, vx: (R() - 0.5) * 30, vy: (R() - 0.5) * 8, vz: 10 + R() * 30, life: 0.6 + R() * 0.6, c: R() < 0.3 ? '#ffffff' : ec, s: R() < 0.3 ? 2 : 1, g: 0, fade: 1 });
       } else if (mat !== 'spirit') {
@@ -77,7 +124,9 @@ G.FX = function (B, R) {
         const d = L[i]; d.age = (d.age || 0) + dt;
         if (d.rag) {
           const done = G.Ragdoll.step(d.rag, dt, RAGEV); d.alt = d.rag.air;
-          if (done) { L.splice(i, 1); const r = G.Ragdoll.bake(d.rag); if (r) B.decals.push({ k: 'dead', r, x: Math.round(d.rag.x0), y: Math.round(d.y), face: d.face }); }
+          if (done) { L.splice(i, 1); const r = G.Ragdoll.bake(d.rag); if (d.hole) B.decals.push({ k: 'hole', part: 'back', x: d.x, y: d.y, col: d.hole });
+            if (r) B.decals.push({ k: 'dead', r, x: Math.round(d.rag.x0), y: Math.round(d.y), face: d.face });
+            if (d.hole) B.decals.push({ k: 'hole', part: 'front', x: d.x, y: d.y, col: d.hole }); } // (the burrow's near lip over the corpse's root)
           continue;
         }
         if (d.alt > 0) { // falling out of the sky: gravity and a little spin, then a crash
@@ -93,7 +142,7 @@ G.FX = function (B, R) {
           F.dust(hx, d.y, d.big ? 28 : d.small ? 3 : 8); if (d.body === 'biped') F.dust(d.x, d.y, d.small ? 1 : 3);
           if (d.big) { B.shake = Math.max(B.shake, 8); T.trample(d.x, d.y, d.rad * 0.9, 1); const pal = d.u && d.u.spr ? palette(d.u) : ['#6a5a4a'];
             for (let k = 0; k < 14; k++) add({ k: 'gib', x: hx + (R() - 0.5) * d.rad, y: d.y + (R() - 0.5) * 4, z: 2, vx: (R() - 0.5) * 90, vy: (R() - 0.5) * 30, vz: 30 + R() * 60, life: 6, c: R() < 0.5 ? '#6a5a44' : pal[(R() * pal.length) | 0], w: 2, h: 1, g: 360, bounce: 1, dry: true }); }
-          if (d.mat === 'flesh') { T.bleed(d.x, d.y, d.small ? 0.25 : 0.55); T.bleed(hx, d.y + 1, d.small ? 0.15 : 0.35); }
+          if (d.stain) { T.bleed(d.x, d.y, d.small ? 0.25 : 0.55, d.stain); T.bleed(hx, d.y + 1, d.small ? 0.15 : 0.35, d.stain); }
         }
         if (p >= 1) { L.splice(i, 1);
           if (d.body === 'bones') B.decals.push({ k: 'dead', r: G.bonesOf(d.f, d.big), x: d.x, y: d.y, face: d.face });
@@ -102,7 +151,10 @@ G.FX = function (B, R) {
       }
     },
     dust(x, y, n) { for (let i = 0; i < n; i++) add({ k: 'p', x: x + (R() - 0.5) * 8, y: y + (R() - 0.5) * 3, z: 1, vx: (R() - 0.5) * 40, vy: (R() - 0.5) * 10, vz: 8 + R() * 18, life: 0.6 + R() * 0.5, c: '#b8a080', s: 2, g: 0, fade: 1 }); },
-    smoke(x, y) { add({ k: 'p', x, y, z: 2, vx: (R() - 0.5) * 6, vy: 0, vz: 12 + R() * 10, life: 1.6, c: '#3a3434', s: 3, g: 0, fade: 1, grow: 1 }); },
+    smoke(x, y, z) { add({ k: 'p', x, y, z: z || 2, vx: (R() - 0.5) * 6, vy: 0, vz: 12 + R() * 10, life: 1.6, c: '#3a3434', s: 3, g: 0, fade: 1, grow: 1 }); },
+    sparks(x, y, z, n) { for (let i = 0; i < n; i++) add({ k: 'p', x, y, z, vx: (R() - 0.5) * 70, vy: (R() - 0.5) * 20, vz: 20 + R() * 60, life: 0.12 + R() * 0.2, c: R() < 0.35 ? '#ffffff' : R() < 0.6 ? '#ffe680' : '#ffb040', s: 1, g: 300, fade: 1 }); },
+    leaf(x, y, z) { add({ k: 'p', x, y, z, vx: (R() - 0.5) * 10, vy: (R() - 0.5) * 4, vz: 2 + R() * 6, life: 1.6 + R(), c: ['#2e6a26', '#4a9a34', '#7ac048', '#a8a030'][(R() * 4) | 0], s: 1, g: 30, sway: 12, ph: R() * 6, fade: 1 }); },
+    coin(x, y, z) { add({ k: 'gib', x, y, z, vx: (R() - 0.5) * 30, vy: (R() - 0.5) * 10, vz: 30 + R() * 30, life: 3, c: R() < 0.5 ? '#ffd23a' : '#e0a020', w: 1, h: 1, g: 360, bounce: 1, dry: true }); },
     clods(x, y, n, col) { // a burst of earth: clods and pebbles thrown up out of a hole (col: the soil's [r,g,b])
       const cs = col ? [0.75, 0.55, 1, 1.15].map((m) => `rgb(${Math.min(255, col[0] * m) | 0},${Math.min(255, col[1] * m) | 0},${Math.min(255, col[2] * m) | 0})`) : ['#6a4a30', '#4a3220', '#8a6a48', '#7a7a74'];
       for (let i = 0; i < n; i++) { const a = R() * 6.283, sp = 30 + R() * 90; add({ k: 'gib', x: x + Math.cos(a) * 6, y: y + Math.sin(a) * 3, z: 4 + R() * 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.45, vz: 70 + R() * 120, life: 2.5 + R() * 2, c: i % 9 === 0 ? '#8a8a84' : cs[i % cs.length], w: 1 + (R() * 2 | 0), h: 1 + (R() * 2 | 0), g: 360, bounce: 1, dry: true }); }
@@ -138,13 +190,14 @@ G.FX = function (B, R) {
         p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= (p.g || 0) * dt;
         if (p.flame) { p.c = p.life > 0.35 ? '#ffd060' : p.life > 0.2 ? '#ff7a1a' : '#a02a10'; if (p.z < 2 && R() < 0.08) T.ignite(p.x, p.y, 4, 0.7); }
         if (p.grow) p.s = Math.min(p.max || 6, p.s + dt * (p.grow > 1 ? p.grow : 4));
+        if (p.sway && p.z > 0) p.vx = Math.sin((p.life + p.ph) * 5) * p.sway; // a leaf seesaws down
         if (p.wind) { const w = T.windAt ? T.windAt(B.time) * p.wind : 0; p.vx += (w - p.vx) * Math.min(1, dt * 1.6); p.vz *= 1 - Math.min(0.6, dt * 0.5); } // steam and smoke roll away downwind
         if (p.g && p.z <= 0) {
           p.z = 0;
-          if (p.k === 'b') { if (!p.dry) T.bleed(p.x, p.y, 0.12); p.life = 0; }
+          if (p.k === 'b') { if (!p.dry) T.bleed(p.x, p.y, 0.12, p.st); p.life = 0; }
           else if (p.k === 'gib') {
-            if (p.bounce && p.vz < -40) { p.vz = -p.vz * 0.3; p.vx *= 0.5; p.vy *= 0.5; p.bounce = 0; if (!p.dry) T.bleed(p.x, p.y, 0.2); }
-            else { p.life = 0; B.decals.push({ k: 'chunk', x: p.x, y: p.y, c: p.c, w: p.w, h: p.h }); if (!p.dry && (p.c === '#8a0c0c' || R() < 0.5)) T.bleed(p.x, p.y, 0.25); }
+            if (p.bounce && p.vz < -40) { p.vz = -p.vz * 0.3; p.vx *= 0.5; p.vy *= 0.5; p.bounce = 0; if (!p.dry) T.bleed(p.x, p.y, 0.2, p.st); }
+            else { p.life = 0; if (!p.small || R() < 0.35) B.decals.push({ k: 'chunk', x: p.x, y: p.y, c: p.c, w: p.w, h: p.h }); if (!p.dry && R() < 0.6) T.bleed(p.x, p.y, 0.25, p.st); }
           } else { p.vz = 0; p.vx *= 0.8; p.vy *= 0.8; }
         }
       }
@@ -167,11 +220,13 @@ G.tintOf = (() => { const m = new Map(); return (c, col) => { let w = m.get(col)
 G.whiteOf = (() => { const m = new WeakMap(); return (c) => { if (m.has(c)) return m.get(c); const [w, g] = G.Art.canvas(c.width, c.height); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); m.set(c, w); return w; }; })();
 G.corpseOf = (() => { const m = new Map(); return (spr) => { if (m.has(spr)) return m.get(spr); const f = spr.walk[0], c = f.c; const [w, g] = G.Art.canvas(c.height, c.width);
   g.translate(c.height, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(60,0,0,0.38)'; g.fillRect(0, 0, w.width, w.height);
-  const o = { c: w, ax: c.height - f.ay, ay: f.ax }; m.set(spr, o); return o; }; })();
+  const o = { c: w, ax: c.height - f.ay, ay: f.ax }; m.set(spr, o);
+  const p = c._pad; if (p) { o.dx = 0.6 * p[1] - 0.4 * (c.height - p[1] - p[3]); o.dy = c.width - p[0] - p[2]; } // a padded sprite (art.js SPRITE_PAD) lies where its unpadded self would
+  return o; }; })();
 
 // ---------- bodies & materials: how a unit dies and how its wounds look ----------
 // body: biped | quad | spider | blob | serpent | bones | construct | spirit   (def.body overrides the guess)
-// mat:  flesh | stone | metal | ice | magma | undead | spirit                 (def.material overrides the guess)
+// mat:  flesh | undead | bone | infernal | ichor | wood | metal | stone | ice | magma | chest | spirit   (def.material / G.MAT_IDS override the guess)
 G.bboxOf = (() => { const m = new WeakMap(); return (c) => { let b = m.get(c); if (b) return b;
   const D = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (D[(y * c.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -201,18 +256,47 @@ G.bodyOf = (() => {
     m.set(k, b); return b;
   };
 })();
+// what a body is made of decides what a hit knocks out of it, the stain it leaves on the ground, how its wounds look
+// as it weakens, and what's left when it dies: flesh (red, or its race's own blood), undead (dark rotten ichor), bone,
+// infernal (demons: dark ichor and embers), ichor (insects / spiders: green), wood (treants: bark, sap, leaves),
+// metal (machines: sparks, shards, oil, steam), stone (grit and chips), ice, magma, chest (mimics: splinters and coins), spirit
+G.MAT_IDS = {
+  ent: 'wood',
+  giant_spiders: 'ichor', spiderling: 'ichor', spider_queen: 'ichor', giant_scorpion: 'ichor',
+  mimic_r: 'chest', mimic_e: 'chest', mimic_l: 'chest', mimicling: 'chest',
+  animated_armor: 'metal', steel_construct: 'metal', goblin_stomper: 'metal', goblin_cannon: 'metal', goblin_gyrocopter: 'metal', goblin_mech: 'metal', goblin_blimp: 'metal', coinheart_golem: 'metal',
+  colossus: 'stone', clay_golem: 'stone', stone_golem: 'stone', earth_elemental: 'stone',
+  lich: 'bone', ice_golem: 'ice',
+  balor: 'magma', lava_golem: 'magma', hellhound: 'magma', cerberus: 'magma', hound_rider: 'magma', phoenix: 'magma',
+};
+// per-unit colours for chips / shards / splinters (else the material's own, mixed with the unit's sprite colours)
+G.MATC = {
+  mimic_r: ['#4a2e16', '#8a5a2a', '#b07a3a'], mimicling: ['#4a2e16', '#8a5a2a', '#b07a3a'], mimic_e: ['#2e3038', '#6a6e78', '#a8acb6'], mimic_l: ['#7a5410', '#d8a020', '#ffe070'],
+  coinheart_golem: ['#6a4a10', '#c89a30', '#ffe070'], clay_golem: ['#4a2a18', '#8a5a3a', '#b07a52'],
+};
+G.COINY = new Set(['mimic_r', 'mimic_e', 'mimic_l', 'mimicling', 'coinheart_golem']); // a hit shakes coins loose
 G.matOf = (() => {
-  const m = new Map(), MAGMA = new Set(['balor', 'lava_golem', 'hellhound', 'cerberus', 'hound_rider', 'fire_elemental', 'phoenix']), METAL = new Set(['animated_armor', 'steel_construct', 'goblin_stomper', 'goblin_cannon']);
+  const m = new Map();
   return (def) => {
     const k = def.id || def.sprite; if (m.has(k)) return m.get(k);
-    let r = def.material;
+    let r = def.material || G.MAT_IDS[def.id];
     if (!r) { const id = def.id || '', b = G.bodyOf(def, null);
-      r = b === 'spirit' ? 'spirit' : MAGMA.has(id) ? 'magma' : METAL.has(id) ? 'metal' : id === 'ice_golem' ? 'ice' : def.race === 'Constructs' ? 'stone' : def.race === 'Undead' ? 'undead' : 'flesh'; }
+      r = b === 'spirit' ? 'spirit' : b === 'bones' ? 'bone' : def.race === 'Constructs' ? 'stone' : def.race === 'Undead' ? 'undead' : def.race === 'Demons' ? 'infernal' : 'flesh'; }
     m.set(k, r); return r;
   };
 })();
-G.BLOODC = { flesh: ['#5a0606', '#a81414', '#d42020'], magma: ['#7a1a04', '#ff6a14', '#ffd060'], undead: ['#1e1a14', '#4a4636', '#6a6a52'], stone: ['#1a1612', '#4a443c', '#9a9288'], metal: ['#18161c', '#4a4c56', '#e8ecf4'], ice: ['#2a4a66', '#6aa8d8', '#e8f8ff'], spirit: ['#000', '#000', '#000'] };
-G.bloodOf = (def) => { const mat = G.matOf(def); if (mat !== 'flesh') return G.BLOODC[mat]; return def.race === 'Aberrations' ? ['#2a0a3a', '#7a2aa8', '#b060e0'] : def.race === 'Angels' ? ['#8a6a20', '#e8c050', '#fff0a0'] : def.race === 'Demons' ? ['#3a0404', '#8a0c0c', '#c01818'] : G.BLOODC.flesh; };
+G.BLOODC = { flesh: ['#5a0606', '#a81414', '#d42020'], magma: ['#7a1a04', '#ff6a14', '#ffd060'], undead: ['#1e1a14', '#4a4636', '#6a6a52'], stone: ['#1a1612', '#4a443c', '#9a9288'], metal: ['#18161c', '#4a4c56', '#e8ecf4'], ice: ['#2a4a66', '#6aa8d8', '#e8f8ff'], spirit: ['#000', '#000', '#000'],
+  infernal: ['#14060a', '#4a0c16', '#7a1420'], ichor: ['#14300a', '#4a9a22', '#9ae050'], wood: ['#8a5a0e', '#d0901a', '#f0c050'], bone: ['#6a6050', '#c8bca0', '#efe6d0'], chest: ['#4a2e16', '#8a5a2a', '#b07a3a'] };
+G.bloodOf = (def) => { const mat = G.matOf(def); if (mat !== 'flesh') return G.MATC[def.id] || G.BLOODC[mat]; return def.race === 'Aberrations' ? ['#2a0a3a', '#7a2aa8', '#b060e0'] : def.race === 'Angels' ? ['#8a6a20', '#e8c050', '#fff0a0'] : G.BLOODC.flesh; };
+// materials that bleed something wet (drops fly, land and stain); the rest chip, spark or shed motes
+G.WET = new Set(['flesh', 'undead', 'infernal', 'ichor']);
+// the ground stain a body leaves (T.bleed colour): 'red' = ordinary blood; [r,g,b,mix] = its own (mix < 1: a dusting
+// over the ground rather than a pool); undefined = none
+G.stainOf = (() => { const m = new Map(), S = { undead: [52, 46, 30, 0.85], infernal: [72, 10, 24, 0.9], ichor: [52, 112, 24, 1], wood: [214, 148, 24, 0.7], metal: [16, 14, 20, 1], ice: [44, 78, 110, 0.5], magma: [30, 24, 22, 0.75], stone: [112, 106, 96, 0.45], bone: [196, 186, 164, 0.45], chest: undefined, spirit: undefined };
+  return (def) => { const k = def.id || def.sprite; if (m.has(k)) return m.get(k); const mat = G.matOf(def);
+    let r = mat === 'flesh' ? (def.race === 'Aberrations' ? [70, 16, 92, 1] : def.race === 'Angels' ? [168, 128, 34, 0.9] : 'red') : S[mat];
+    if (def.id === 'clay_golem') r = [120, 76, 46, 0.5]; else if (def.id === 'coinheart_golem') r = undefined;
+    m.set(k, r); return r; }; })();
 G.elemColOf = (def) => ({ fire_elemental: '#ff8a2a', water_elemental: '#5ab0ff', air_elemental: '#e8f4ff', wraith: '#8affd0', spectre: '#b8c0ff', phoenix: '#ffb040' })[def.id] || (def.element === 'fire' ? '#ff8a2a' : '#c8d0e0');
 
 // resting pose for a dead body, baked once per frame canvas: { c, ox, oy } relative to the ground point, unit facing right.
@@ -266,21 +350,45 @@ G.woundOf = (() => { const m = new WeakMap(); return (c, mat, lvl, bloodC) => {
   const pick = () => { for (let k = 0; k < 30; k++) { const x = bb.x0 + 1 + ((R() * (bb.w - 2)) | 0), y = bb.y0 + 2 + ((R() * (bb.h - 3)) | 0); if (op(x, y)) return [x, y]; } return null; };
   const dot = (x, y, cc) => { if (op(x, y)) { g.fillStyle = cc; g.fillRect(x, y, 1, 1); } };
   const n = [0, 3, 6, 10][lvl] + Math.round(bb.w * bb.h / 900) * lvl;
-  if (mat === 'flesh' || mat === 'undead') {
+  if (mat === 'flesh' || mat === 'undead' || mat === 'infernal' || mat === 'ichor') { // cuts that bleed in the body's own colour
     for (let i = 0; i < n; i++) { const p = pick(); if (!p) continue; const [x, y] = p;
       dot(x, y, col[0]); dot(x + 1, y, col[0]); if (R() < 0.6) dot(x, y - 1, col[0]); dot(x, y + 1, col[1]); if (R() < 0.5) dot(x + 1, y + 1, col[2]); if (R() < 0.4) dot(x, y + 2, col[1]); }
     if (lvl >= 2) for (let i = 0; i < lvl; i++) { const p = pick(); if (!p) continue; let [x, y] = p; const dx = R() < 0.5 ? 1 : -1; // a slash
       for (let k = 0; k < 4 + lvl; k++) { dot(x, y, col[0]); dot(x, y + 1, col[2]); x += dx; y += R() < 0.6 ? 1 : 0; } }
     if (mat === 'undead') { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < n / 2; i++) { const p = pick(); if (p) g.fillRect(p[0], p[1], R() < 0.5 ? 2 : 1, 1); } g.globalCompositeOperation = 'source-over'; }
-    if (lvl >= 3) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = mat === 'undead' ? 'rgba(0,0,0,0.16)' : 'rgba(60,0,0,0.14)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
+    if (mat === 'infernal' && lvl >= 2) for (let i = 0; i < lvl * 2; i++) { const p = pick(); if (p) { dot(p[0], p[1], '#ff7a2a'); if (R() < 0.5) dot(p[0], p[1] - 1, '#ffd060'); } } // embers glowing in the wounds
+    if (lvl >= 3) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = mat === 'flesh' ? 'rgba(60,0,0,0.14)' : mat === 'ichor' ? 'rgba(10,30,0,0.14)' : 'rgba(0,0,0,0.16)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
+  } else if (mat === 'wood' || mat === 'chest') { // the bark (or the chest's boards) split along the grain: a dark rift with pale heartwood beside it
+    const tough = mat === 'chest';
+    for (let i = 0; i < Math.ceil(n * 0.55); i++) { const p = pick(); if (!p) continue; let [x, y] = p; const L = 3 + lvl * 2 + ((R() * 3) | 0);
+      for (let k = 0; k < L; k++) { dot(x, y, '#1a1008'); if (R() < 0.6) dot(x + 1, y, tough ? '#c89a5a' : '#d8b878'); x += R() < 0.22 ? (R() < 0.5 ? 1 : -1) : 0; y += tough && R() < 0.5 ? 0 : 1; if (tough) x += R() < 0.5 ? 1 : 0; } }
+    if (!tough) { // sap weeping from the splits, and the leaves thinning out as it weakens
+      const fr = [0, 0.14, 0.32, 0.52][lvl], leafy = (x, y) => { const i = (y * W + x) * 4; return D[i + 3] > 120 && D[i + 1] > D[i] + 14 && D[i + 1] > D[i + 2] + 6; };
+      for (let i = 0; i < lvl * 2 + 1; i++) { let p = null; for (let k = 0; k < 6 && (!p || leafy(p[0], p[1])); k++) p = pick(); if (!p || leafy(p[0], p[1])) continue; dot(p[0], p[1], col[2]); dot(p[0], p[1] + 1, col[1]); if (lvl >= 2) dot(p[0], p[1] + 2, col[0]); } // sap weeps from the bark, not the leaves
+      g.globalCompositeOperation = 'destination-out';
+      for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) if (leafy(x, y) && ((x * 7 + y * 13) % 5 === 0 ? R() < fr * 1.6 : R() < fr * 0.35)) g.fillRect(x, y, R() < fr ? 2 : 1, 1); // whole tufts and single leaves gone
+      g.globalCompositeOperation = 'source-over';
+    } else { // a mimic: dents knocked out of its edges, and a glint of the coins inside showing through the cracks
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < n; i++) for (let k = 0; k < 25; k++) { const x = bb.x0 + ((R() * bb.w) | 0), y = bb.y0 + ((R() * bb.h) | 0); if (op(x, y) && (!op(x - 1, y) || !op(x + 1, y) || !op(x, y - 1))) { g.fillRect(x, y, lvl > 1 ? 2 : 1, 1); break; } }
+      g.globalCompositeOperation = 'source-over';
+      if (lvl >= 2) for (let i = 0; i < lvl; i++) { const p = pick(); if (p) { dot(p[0], p[1], '#ffd23a'); dot(p[0] + 1, p[1], '#a87010'); } }
+    }
   } else { // stone / metal / ice / magma: cracks (glowing for magma), chipped edges
-    const crackC = mat === 'magma' ? ['#ff6a14', '#ffd060'] : mat === 'metal' ? ['#1a1820', '#e8ecf4'] : mat === 'ice' ? ['#2a5a80', '#ffffff'] : ['#16120e', '#8a8278'];
+    const crackC = mat === 'magma' ? ['#ff6a14', '#ffd060'] : mat === 'metal' ? ['#1a1820', '#e8ecf4'] : mat === 'ice' ? ['#2a5a80', '#ffffff'] : mat === 'bone' ? ['#2a241c', '#efe6d0'] : ['#16120e', '#8a8278'];
     for (let i = 0; i < Math.ceil(n * 0.6); i++) { const p = pick(); if (!p) continue; let [x, y] = p; const L = 4 + ((R() * (3 + lvl * 2)) | 0);
       for (let k = 0; k < L; k++) { dot(x, y, crackC[0]); if (mat !== 'stone' && R() < 0.45) dot(x + 1, y, crackC[1]); x += R() < 0.5 ? 1 : -1; y += R() < 0.7 ? 1 : 0; } }
     if (mat !== 'magma') { g.globalCompositeOperation = 'destination-out';
       for (let i = 0; i < n; i++) { for (let k = 0; k < 25; k++) { const x = bb.x0 + ((R() * bb.w) | 0), y = bb.y0 + ((R() * bb.h) | 0); if (op(x, y) && (!op(x - 1, y) || !op(x + 1, y) || !op(x, y - 1))) { g.fillRect(x, y, lvl > 1 ? 2 : 1, lvl > 2 ? 2 : 1); break; } } }
       g.globalCompositeOperation = 'source-over'; }
     else if (lvl >= 3) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,110,30,0.12)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
+    if (mat === 'metal' && lvl >= 2) { // a machine: scorched soot smudges, and a plate or two knocked loose (sagging a pixel, a dark gap above it)
+      g.globalCompositeOperation = 'source-atop';
+      for (let i = 0; i < lvl * 2; i++) { const p = pick(); if (p) { g.fillStyle = 'rgba(16,12,10,0.38)'; g.fillRect(p[0] - 1, p[1], 3 + ((R() * 2) | 0), 2); } }
+      for (let i = 0; i < lvl - 1 + Math.round(bb.w / 40); i++) { const p = pick(); if (!p) continue; const w = 3 + ((R() * 3) | 0), h = 2 + ((R() * 2) | 0), x = p[0] - 1, y = p[1];
+        g.drawImage(c, x, y, w, h, x + (R() < 0.5 ? 1 : 0), y + 1, w, h); g.fillStyle = '#0c0a0e'; g.fillRect(x, y, w, 1); }
+      g.globalCompositeOperation = 'source-over';
+    }
   }
   e[key] = o; return o;
 }; })();
@@ -318,7 +426,15 @@ G.drawSweeps = (ctx, B) => {
         for (let i = 0; i <= n; i++) { const u = i / n; if (u > span) break; const a = -1.75 + 3.5 * u, [px, py] = P(a, e.r * rk, e.h + dh);
           ctx.globalAlpha = fade * (0.25 + 0.75 * u) * (e.k === 'swipe' ? 0.85 : rk === 1 ? 1 : 0.45);
           ctx.fillStyle = e.k === 'swipe' ? (u > 0.85 ? '#fff' : '#ffd8d0') : u > 0.88 ? '#ffffff' : '#e4ecf6'; ctx.fillRect(Math.round(px), Math.round(py), e.k === 'swipe' ? 1 : 2, rk === 1 ? 2 : 1); } }
-    } else if (e.k === 'tail' || e.k === 'spin') { // a ring of kicked-up dust (the tail / the spin's sweep along the ground)
+    } else if (e.k === 'tail') { // the tail's sweep along the ground: a curved swoosh racing round the near side, dust kicked out behind it
+      const lead = Math.PI * (0.7 - 0.85 * Math.min(1, q * 1.7));
+      for (const [rk, al, col, w] of [[1, 0.85, '#f2ead6', 2], [0.88, 0.5, '#d8c49a', 1], [0.76, 0.3, '#b89e70', 1]]) {
+        const n = Math.max(16, Math.round(e.r * 1.3));
+        for (let i = 0; i <= n; i++) { const qq = i / n, a = lead + 1.7 * qq; if (a > Math.PI) break; const [px, py] = P(a, e.r * rk * (0.9 + q * 0.2), 0);
+          ctx.globalAlpha = fade * al * (1 - qq); ctx.fillStyle = col; ctx.fillRect(Math.round(px), Math.round(py - q * 2), w + (qq < 0.12 ? 1 : 0), 1); } }
+      const n = 24; for (let i = 0; i < n; i++) { const a = Math.PI * (i / n) + q * 1.5; if (i % 3 === 2) continue; const r = e.r * (0.8 + 0.2 * ((i * 7) % 5) / 4) * (0.85 + q * 0.4), [px, py] = P(a, r, 0);
+        ctx.globalAlpha = fade * 0.4; ctx.fillStyle = i % 2 ? '#d8c49a' : '#b89e70'; ctx.fillRect(Math.round(px), Math.round(py - q * 3), 2, 1); }
+    } else if (e.k === 'spin') { // a ring of kicked-up dust (the spin's sweep along the ground)
       const n = 40; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + q * 3; if (i % 3 === 2) continue; const r = e.r * (0.75 + 0.25 * ((i * 7) % 5) / 4) * (0.8 + q * 0.35), [px, py] = P(a, r, 0);
         ctx.globalAlpha = fade * 0.7; ctx.fillStyle = i % 2 ? '#d8c49a' : '#b89e70'; ctx.fillRect(Math.round(px), Math.round(py - q * 3), 3, 1); }
     } else if (e.k === 'slam') { // cracks racing out from the impact
@@ -419,14 +535,34 @@ G.drawThrownWeapon = (ctx, p, x, y) => {
   const s = Math.min(1, p.t / p.T), vx = p.tx - p.sx, vy = (p.ty - p.sy) - ((p.tz - p.sz) + p.arc * 4 * (1 - 2 * s)), dir = p.dir || Math.sign(vx) || 1, pole = G.POLE_RE.test(p.weapon || '');
   ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (dir < 0) ctx.scale(-1, 1);
   const va = Math.atan2(vy, vx * dir), im = p.img;
-  if (im) { ctx.rotate(pole ? va - im.axis : p.t * 15 - im.axis); ctx.drawImage(im.c, -Math.round(im.cx), -Math.round(im.cy)); }
+  const tt = (p.t || 0) + (p.tOff || 0); // (a miss flying on keeps tumbling where it left off)
+  if (im) { ctx.rotate(pole ? va - im.axis : tt * 15 - im.axis); ctx.drawImage(im.c, -Math.round(im.cx), -Math.round(im.cy)); }
   else { const k = p.weapon || p.wshape || '', L = (p.src && p.src.spr ? Math.max(6, Math.min(16, p.src.spr.h * 0.45)) : 8) * (p.wshape ? 0.6 : 1);
-    ctx.rotate(pole ? va : p.t * 15);
+    ctx.rotate(pole ? va : tt * 15);
     if (pole) { ctx.fillStyle = '#8a6a44'; ctx.fillRect(-L, -0.5, L * 1.6, 1.2); ctx.fillStyle = '#d8dce4'; ctx.fillRect(L * 0.6, -1, 3, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(L * 0.6 + 2, -0.5, 1, 1); }
     else if (/axe|cleaver|hatchet/.test(k)) { ctx.fillStyle = '#6b4a2e'; ctx.fillRect(-L * 0.5, -0.6, L, 1.4); ctx.fillStyle = '#c8ccd4'; ctx.fillRect(L * 0.3, -3, 3, 5); ctx.fillStyle = '#eef0f4'; ctx.fillRect(L * 0.3 + 2, -3, 1, 5); }
     else if (/club|mallet|hammer|mace|staff|torch/.test(k)) { ctx.fillStyle = '#6b4a2e'; ctx.fillRect(-L * 0.5, -0.8, L, 1.8); ctx.fillStyle = '#4a3220'; ctx.fillRect(L * 0.3, -2, 3, 4); }
     else { const bl = /shank|dagger|knife/.test(k) ? L * 0.55 : L; ctx.fillStyle = '#c8ccd4'; ctx.fillRect(-bl * 0.2, -0.6, bl * 0.75, 1.5); ctx.fillStyle = '#eef0f4'; ctx.fillRect(-bl * 0.2, -0.6, bl * 0.75, 0.6); ctx.fillStyle = '#a07a30'; ctx.fillRect(-bl * 0.25, -1.6, 1, 3.4); ctx.fillStyle = '#6b4a2e'; ctx.fillRect(-bl * 0.5, -0.6, bl * 0.25, 1.5); } }
   ctx.restore(); };
+// a thrown blade / spear / axe sunk into a body, drawn in the body's own (facing-right) space: tip buried at the wound,
+// the rest sticking out back along the line it flew in on (battle.js stickWeapon keeps x, y, the flight angle a, and rel:
+// which side of the body it came from)
+G.drawStuck = (c, u) => {
+  const mat = G.matOf ? G.matOf(u.def) : 'flesh', blood = G.WET && (G.WET.has(mat) || mat === 'wood') ? G.bloodOf(u.def)[1] : null; // (blood, ichor, sap round the wound; none for stone, metal or bone)
+  for (const w of u.stuckW) {
+    const th = Math.atan2(Math.sin(w.a), -w.rel * Math.cos(w.a)), k = w.weapon || w.wshape || '', L = Math.max(11, Math.min(20, w.img && w.img.len ? w.img.len * 1.05 : (u.spr ? u.spr.h : 20) * 0.45));
+    c.save(); c.translate(Math.round(w.x), Math.round(w.y)); c.rotate(th);
+    c.beginPath(); c.rect(-200, -200, 200.5, 400); c.clip(); // the point is in it: only what sticks out shows
+    // parts as [x0, x1, half-width, colour] along the line it flew in on (x < 0: sticking out, toward where it came from)
+    const parts = G.POLE_RE.test(k) ? [[-L * 1.35, 0.5, 0.7, '#8a6a44'], [-L * 1.35, -L * 1.25, 0.9, '#5a4028']] // a long shaft, the head buried
+      : /axe|cleaver|hatchet/.test(k) ? [[-L * 0.95, 0.5, 0.75, '#6b4a2e'], [-1.5, 1.5, 2.6, '#c8ccd4'], [-1.5, -0.5, 2.6, '#eef0f4']] // the haft, and the edge of the head bitten in
+      : [[-L * 0.42, 0.5, 0.8, '#c8ccd4'], [-L * 0.45, -L * 0.4, 2.3, '#c8a040'], [-L * 0.72, -L * 0.45, 0.85, '#6b4a2e'], [-L * 0.78, -L * 0.7, 1.15, '#c8a040']]; // blade, guard, grip, pommel
+    c.fillStyle = '#1a1410'; for (const [a0, a1, hw] of parts) c.fillRect(a0 - 0.7, -hw - 0.7, a1 - a0 + 1.4, hw * 2 + 1.4); // a dark outline so it reads against any body
+    for (const [a0, a1, hw, col] of parts) { c.fillStyle = col; c.fillRect(a0, -hw, a1 - a0, hw * 2); }
+    c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(parts[0][0] + 1, -parts[0][2], Math.max(1, (parts[0][1] - parts[0][0]) * 0.5), 0.6); // a glint along the top
+    if (blood) { c.fillStyle = blood; c.fillRect(-1.5, -1.5, 3, 3); c.fillRect(-3, 0.5, 1.5, 2.5); } // the wound
+    c.restore(); }
+};
 G.unitFrame = (u, time) => {
   if (u.throwA && !(u.alt > 6)) { const tf = G.throwFrame(u); if (tf) return tf; } // winding up / letting fly (battle.js throwAct)
   if (u.gulp && G.WurmFx && G.WurmFx.gulpFrame) { const gf = G.WurmFx.gulpFrame(u); if (gf) return gf; } // the wurm swallowing its catch (js/units/beasts.js)
@@ -436,9 +572,11 @@ G.unitFrame = (u, time) => {
     if (u.swing > 0 && S.flyShoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged)) return S.flyShoot[wp]; // casting on the wing
     if (S.fly[2] && u.swing > 0) return (V && S.flyAtkV && S.flyAtkV[V]) || (wp && S.fly[3] ? S.fly[3] : S.fly[2]); // strikes and breath keep the wings beating
     return S.fly[wp]; }
+  const bare = u.unarmed || ((u.club || (u.lift && u.lift.held && !u.lift.released)) && u.def.weapon && u.def.weapon !== 'fists'); // its weapon is gone (thrown), or laid by while it lifts a rock / tree or swings a trunk
+  if (u.swing > 0 && bare && G.Art.unarmedAtk && !(u.swingKind === 'shot')) { const ua = G.Art.unarmedAtk(S); if (ua) return ua[u.swing > 0.13 ? 0 : 1]; }
   if (u.swing > 0) return S.shoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged) ? S.shoot : ((V && S.atkV && S.atkV[V]) || S.atk)[u.swing > (u._lash ? 0.23 : 0.13) ? 0 : 1]; // alternate attacks (claw, tail, sweep...) picked per swing
   if (u.blockT > 0 && S.block) { const up = G.BLOCK_T - u.blockT > 0.07 && u.blockT > 0.1; return S.block[up ? 1 : 0][u.moving ? (u.anim | 0) % 4 : 0]; } // shield coming up / up / going down
-  return (u.unarmed ? S.unarmed : S.walk)[(u.walkVis != null ? u.walkVis : u.moving) ? (u.anim | 0) % 4 : 0]; // walkVis: brief pauses hold the stride
+  return (bare && S.unarmed ? S.unarmed : S.walk)[(u.walkVis != null ? u.walkVis : u.moving) ? (u.anim | 0) % 4 : 0]; // walkVis: brief pauses hold the stride
 };
 
 // ---------- ropes, chains and whips: pixel-crisp, drawn 1 px at a time along the simulated points ----------
@@ -591,9 +729,10 @@ G.statusInfo = (u, k, pol) => {
   return { name: I[0], desc: I[1], col: pol > 0 ? '#5aff7a' : pol < 0 ? '#ff6a7a' : '#d090ff', k, pol };
 };
 // health-bar frames. Ours are bezelled metal by tier (copper · silver · gold) with little end studs, and a crest on top
-// from silver up; a mythic's is red. Enemies keep a plain dark rim, and a boss's bar has a small skull at its left end
+// from silver up; a mythic's is red. Enemies keep a plain dark rim; a world boss's bar has a skull at its left end, a miniboss's a smaller one
 const BAR_METAL = { 1: ['#f0b47a', '#b87333', '#5a3012'], 2: ['#f8fbff', '#a9b4c4', '#4a5262'], 3: ['#fff3a8', '#dcaa2c', '#6a4a0a'], m: ['#ffb0bc', '#d42a42', '#560818'] };
 const SKULL_PX = ['.wwwww.', 'wwwwwww', 'wkkwkkw', 'wkkwkkw', 'wwwkwww', '.wwwww.', '.w.w.w.'];
+const MINI_PX = ['.www.', 'wkwkw', 'wwwww', '.wkw.', '.w.w.'];
 function barFrame(ctx, u, x, y, w, h, boss) { // a one-pixel band round the bar (it used to be two: outline plus metal)
   const K = '#0a0608';
   if (u.team !== 0 || u.summoned) { ctx.fillStyle = K; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); }
@@ -608,11 +747,18 @@ function barFrame(ctx, u, x, y, w, h, boss) { // a one-pixel band round the bar 
       ctx.fillStyle = md; ctx.fillRect(cx - 1, y - 2, 3, 1); ctx.fillRect(cx, y - 3, 1, 1); ctx.fillStyle = lt; ctx.fillRect(cx - 1, y - 2, 1, 1);
       if (tier >= 3 || myth) { ctx.fillStyle = myth ? '#fff0f2' : '#e8243e'; ctx.fillRect(cx, y - 2, 1, 1); } }
   }
-  if (boss) { const sx = x - 12, sy = Math.round(y + h / 2) - 4; // the boss's skull at the bar's left end
+  if (boss === 'boss') { const sx = x - 12, sy = Math.round(y + h / 2) - 4; // the boss's skull at the bar's left end
     ctx.fillStyle = K; ctx.fillRect(sx - 1, sy - 1, 9, 9);
     SKULL_PX.forEach((row, ry) => { for (let rx = 0; rx < 7; rx++) { const ch = row[rx]; if (ch === '.') continue; ctx.fillStyle = ch === 'k' ? '#2a0a10' : '#ece4d4'; ctx.fillRect(sx + rx, sy + ry, 1, 1); } });
     ctx.fillStyle = '#ff3a4a'; ctx.fillRect(sx + 1, sy + 3, 1, 1); ctx.fillRect(sx + 4, sy + 3, 1, 1); } // red-lit eyes
+  else if (boss === 'mini') { const sx = x - 8, sy = Math.round(y + h / 2) - 2; // a miniboss (fortress commander, den alpha): a smaller, plainer skull
+    ctx.fillStyle = K; ctx.fillRect(sx - 1, sy - 1, 7, 7);
+    MINI_PX.forEach((row, ry) => { for (let rx = 0; rx < 5; rx++) { const ch = row[rx]; if (ch === '.') continue; ctx.fillStyle = ch === 'k' ? '#2a0a10' : '#d4cab6'; ctx.fillRect(sx + rx, sy + ry, 1, 1); } }); }
 }
+// which skull a boss-flagged enemy wears, by the battle it is in: the full skull only on a world's boss level (and the final
+// boss); a smaller miniboss skull for a fortress's commander and a beast den's alpha; none for any other leader
+G.skullFor = (kind) => kind === 'boss' ? 'boss' : kind === 'elite' || kind === 'tame' ? 'mini' : 'none';
+const skullOf = (u) => !u.card.boss || u.team === 0 ? null : u.card.skull ? (u.card.skull === 'none' ? null : u.card.skull) : 'boss'; // (unmarked: a final boss's second form, the sandbox)
 G.drawBattle = (ctx, B, time, opts = {}) => {
   const T = B.T; B.iconHits = []; // where each overhead icon was drawn this frame (world space), for hover / hold
   ctx.save();
@@ -622,12 +768,13 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   for (const d of B.decals) {
     if (d.k === 'chunk') { ctx.fillStyle = d.c; ctx.fillRect(d.x | 0, d.y | 0, d.w, d.h); }
     else if (d.k === 'arrow') { ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - Math.cos(d.a) * 4, d.y - 3); ctx.stroke(); }
+    else if (d.k === 'hole') { if (G.WurmFx) G.WurmFx.hole(ctx, d.x, d.y, d.part, d.col); }
     else if (d.k === 'dead') { const r = d.r; ctx.save(); ctx.translate(d.x | 0, d.y | 0); if (d.face < 0) ctx.scale(-1, 1); ctx.drawImage(r.c, r.ox, r.oy); ctx.restore(); }
-    else if (d.k === 'corpse') { const c = G.corpseOf(d.u.spr); ctx.save(); ctx.translate(d.x | 0, d.y | 0); if (d.face < 0) ctx.scale(-1, 1); ctx.drawImage(c.c, -c.c.width * 0.6 | 0, -c.c.height + 2); ctx.restore(); }
+    else if (d.k === 'corpse') { const c = G.corpseOf(d.u.spr); ctx.save(); ctx.translate(d.x | 0, d.y | 0); if (d.face < 0) ctx.scale(-1, 1); ctx.drawImage(c.c, (-c.c.width * 0.6 + (c.dx || 0)) | 0, -c.c.height + 2 + (c.dy || 0)); ctx.restore(); }
   }
   if (B.groundFx && B.groundFx.length) B.groundFx = B.groundFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell circles, clouds: on the ground, under everyone
   for (const it of B.items) { // a thrown weapon lying where it fell (the thrower's own, laid flat), fading after a few seconds
-    const age = it.t != null ? B.time - it.t : 0, al = Math.max(0, Math.min(1, 5 - age)), im = it.owner && G.weaponImg ? G.weaponImg(it.owner) : null; if (al <= 0) continue; ctx.globalAlpha = al;
+    const age = it.t != null ? B.time - it.t : 0, al = it.keepFor && it.keepFor.alive ? 1 : Math.max(0, Math.min(1, 6 - age)), im = it.img || (it.owner && G.weaponImg ? G.weaponImg(it.owner) : null); if (al <= 0) continue; ctx.globalAlpha = al;
     if (im) { ctx.save(); ctx.translate(Math.round(it.x), Math.round(it.y - 1)); if ((it.x * 7 | 0) % 2) ctx.scale(-1, 1); ctx.rotate(-im.axis + 0.12); ctx.drawImage(im.c, -Math.round(im.cx), -Math.round(im.cy)); ctx.restore(); }
     else { ctx.strokeStyle = '#c8ccd4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(it.x - 3, it.y); ctx.lineTo(it.x + 3, it.y - 1); ctx.stroke(); }
     if (age < 1.2 && (time * 4 | 0) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(it.x | 0, (it.y - 3) | 0, 1, 1); } ctx.globalAlpha = 1; }
@@ -647,14 +794,16 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.gone) continue;
     if (u.def.holeFight && G.WurmFx) { G.WurmFx.hole(ctx, u.x, u.y, 'back', T.dirtCol ? T.dirtCol() : [110, 80, 55]); } // its burrow (the near lip is drawn over it, below)
     const fly = u.alt + u.z;
-    if (!u.def.holeFight) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(u.x, u.y, u.rad * (fly > 4 ? 0.8 : 1), u.rad * 0.4, 0, 0, 7); ctx.fill(); } // (a burrow is its own shadow)
+    let hx = 0, hk = 1; if (u.def.hop && G.Motion) { const M = G.Motion.pose(u, time, B); hx = M.dx * G.Motion.faceOf(u); hk = 1 - Math.min(0.4, Math.max(0, -M.dy) / 28); } // a hopper: under the box as drawn, smaller while it's up
+    if (!u.def.holeFight) { ctx.fillStyle = `rgba(0,0,0,${0.28 * (0.5 + 0.5 * hk)})`; ctx.beginPath(); ctx.ellipse(u.x + hx, u.y, u.rad * (fly > 4 ? 0.8 : 1) * hk, u.rad * 0.4 * hk, 0, 0, 7); ctx.fill(); } // (a burrow is its own shadow)
     if (u.invis > 0 && u.team === 1) continue;
-    ctx.strokeStyle = u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(u.x, u.y, u.rad + 1.5, u.rad * 0.45 + 1, 0, 0, 7); ctx.stroke();
+    ctx.strokeStyle = u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(u.x + hx, u.y, u.rad + 1.5, u.rad * 0.45 + 1, 0, 0, 7); ctx.stroke();
   }
   // y-sorted world
   const list = T.drawables(time);
   for (const u of B.units) if (u.alive && !u.gone) list.push({ y: u.y + (u.alt > 6 ? 60 : 0), draw: (c) => drawUnit(c, u, time) });
   for (const u of B.units) if (u.alive && !u.gone && u.def.holeFight && G.WurmFx) list.push({ y: u.y + 0.5, draw: (c) => G.WurmFx.hole(c, u.x, u.y, 'front', T.dirtCol ? T.dirtCol() : [110, 80, 55]) }); // the burrow's near lip, over the wurm's base
+  if (B.dying && G.WurmFx) for (const d of B.dying) if (d.hole) { G.WurmFx.hole(ctx, d.x, d.y, 'back', d.hole); list.push({ y: d.y + 0.5, draw: (c) => G.WurmFx.hole(c, d.x, d.y, 'front', d.hole) }); } // a dying wurm keeps its burrow
   if (B.dying) for (const d of B.dying) list.push({ y: d.y - 0.5 + (d.alt > 6 ? 60 : 0), draw: (c) => drawDying(c, d) });
   if (B.sortFx && B.sortFx.length) { B.sortFx = B.sortFx.filter((o) => !(o.done && o.done(B.time))); for (const o of B.sortFx) list.push({ y: o.y, draw: (c) => o.draw(c, B.time, time) }); } // standing effects sorted into the field (the wurm's dive)
   list.sort((a, b) => a.y - b.y).forEach((o) => o.draw(ctx));
@@ -710,10 +859,10 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
   for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
     const hb = G.headH(u.spr.walk[0]), large = u.big || hb > 34;
-    const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = !!u.card.boss;
+    const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = skullOf(u);
     const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, mH = u.manaMax ? (large ? 2 : 1) : 0;
     let top = Math.round(u.y - u.alt - u.z - hb - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)
-    if (B.viewTop != null) top = Math.max(top, Math.ceil(B.viewTop) + 3 + rows * 10 + (boss ? 11 : 0));
+    if (B.viewTop != null) top = Math.max(top, Math.ceil(B.viewTop) + 3 + rows * 10 + (boss === 'boss' ? 11 : boss ? 7 : 0));
     const crest = u.team === 0 && !u.summoned && ((u.card.tier || 1) >= 2 || u.def.rarity === 'mythic') ? 2 : 0; // silver+ bars wear a crest on top
     if (u.hp < u.maxhp || boss || large) { // (large creatures always show theirs)
       const fw = Math.ceil(w * Math.max(0, u.hp) / u.maxhp);
@@ -776,6 +925,32 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     let sy = 0, n = 0; for (let x = Math.max(0, x1 - 2); x <= x1; x++) for (let y = 0; y < H; y++) if (d[(y * W + x) * 4 + 3] > 60) { sy += y; n++; }
     t = { r: Math.max(6, x1 - f.ax), h: Math.max(3, f.ay - (n ? sy / n : f.ay * 0.5)) }; tipCache.set(f.c, t); return t;
   }
+  // where the tail's tip is in a frame (the farthest-back solid pixels), cached per frame canvas
+  function tailOf(f) {
+    const cache = G._tailCache || (G._tailCache = new WeakMap());
+    let t = cache.get(f.c); if (t) return t;
+    const W = f.c.width, H = f.c.height, d = f.c.getContext('2d').getImageData(0, 0, W, H).data; let x0 = -1;
+    for (let x = 0; x < W && x0 < 0; x++) for (let y = 0; y < H; y++) if (d[(y * W + x) * 4 + 3] > 60) { x0 = x; break; }
+    let sy = 0, n = 0; for (let x = x0; x <= Math.min(W - 1, x0 + 2); x++) for (let y = 0; y < H; y++) if (d[(y * W + x) * 4 + 3] > 60) { sy += y; n++; }
+    t = { r: Math.max(8, f.ax - x0), h: Math.max(2, f.ay - (n ? sy / n : f.ay * 0.5)) }; cache.set(f.c, t); return t;
+  }
+  // a tail whip (js/motion.js): the tail lashes from behind round the near side to the front. Its path is a crescent on
+  // the ground-plane ellipse at the tail's height: a hard bright leading edge, motion-blur bands trailing behind it, and
+  // dust kicked up underneath where it skims the ground. The far part draws behind the body, the near part in front
+  function whipFx(c, u, f, x, y, vf, p, front) {
+    const TW = G.Motion.TW, e0 = (p - TW[0] + 0.04) / (TW[1] - TW[0] + 0.04); if (e0 <= 0 || p > TW[1] + 0.2) return;
+    const fade = p > TW[1] ? 1 - (p - TW[1]) / 0.2 : 1, e = Math.min(1, e0), lead = Math.PI * (1 - e * e * (3 - 2 * e)); // the tip's angle: PI = behind, 0 = in front
+    const tp = tailOf(f), r = Math.max(10, Math.min(95, tp.r * 1.05)), h = Math.max(2, Math.min(f.ay * 0.6, tp.h * 0.8)), flat = 0.34;
+    const P = (a, rr, hh) => [x + vf * Math.cos(a) * rr, y - hh + Math.sin(a) * rr * flat];
+    const span = 1.9 * Math.min(1, e0 * 1.6), n = Math.max(14, Math.round(r * 1.1));
+    for (let i = 0; i <= n; i++) { const q = i / n, a = lead + span * q; if (a > Math.PI + 0.35) break; if ((Math.sin(a) > 0) !== front) continue;
+      const al = fade * Math.pow(1 - q, 1.4);
+      for (const [rk, dh, ak, col, w] of [[1, 0, 1, q < 0.08 ? '#ffffff' : '#f4eee2', 2], [0.93, -1, 0.7, '#e2dacb', 2], [0.84, -2, 0.45, '#cfc6b4', 1], [0.74, -3, 0.25, '#bdb3a0', 1]]) {
+        const [px, py] = P(a, r * rk, h + dh); c.globalAlpha = al * ak; c.fillStyle = col; c.fillRect(Math.round(px), Math.round(py), w, rk === 1 && q < 0.35 ? 2 : 1); }
+      if (u.alt + u.z < 3 && i % 3 === 0 && q < 0.5) { const [gx, gy] = P(a, r * 0.95, 0); c.globalAlpha = al * 0.5; c.fillStyle = i % 2 ? '#d8c49a' : '#b89e70'; c.fillRect(Math.round(gx), Math.round(gy), 2, 1); }
+    }
+    c.globalAlpha = 1;
+  }
   function spinFx(c, u, f, x, y, vf, th, time, front) {
     const tp = tipOf(f), reach = Math.max(8, Math.min(60, tp.r)), hw = Math.min(f.ay * 0.8, Math.max(4, tp.h)), flat = 0.32;
     const P = (a, r, h) => [x + vf * Math.cos(a) * r, y - h + Math.sin(a) * r * flat];
@@ -808,6 +983,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
     const vf = G.Motion ? G.Motion.faceOf(u) : u.face, spinA = G.Motion ? G.Motion.spinOf(u) : null; // the facing as drawn (eases through turns), spin angle
+    const whipP = G.Motion && G.Motion.whipOf ? G.Motion.whipOf(u) : null; // a tail whip in progress (0..1)
+    if (u.drawHook && u.drawHook(c, u, f, x, y, vf, time) === true) return; // a unit drawing itself for a moment (the phoenix as ash: units/celestial.js)
     if (f.stacks && u.alive && B.time >= (u._smT || 0)) { // steam-walker smokestacks: puffs that rise, swell and roll with the wind, like the leaves
       u._smT = B.time + (u.moving ? 0.12 : 0.2); const sc = Math.max(1, f.c.width / 60);
       for (const [sx, sy] of f.stacks) { const [hx, hy] = M ? G.Motion.xf(u, sx, sy, time, B) : [sx, sy]; if (B.parts.length > 1300) break;
@@ -818,6 +995,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (RL) rope(true);
     if (B.ropes.length) for (const fr of B.ropes) if (fr.u === u && fr.s.back) G.drawRope(c, fr.r, 0, -(fr.z || 0), (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * ra); // ability ropes held in the far hand
     if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, false); // the far half of the sweep and the swirl, behind the body
+    if (whipP != null) whipFx(c, u, f, x, y, vf, whipP, false); // the tail's lash: the far part, behind the body
     // a burrower bursting up out of its hole: it rises from below the ground line (clipped there) over the first moments
     const rise = u.riseT > 0 ? 1 - Math.pow(1 - Math.min(1, 1 - u.riseT / 0.34), 3) : 1, sinkPx = rise < 1 ? Math.round((1 - rise) * f.ay) : 0;
     if (sinkPx) { c.save(); c.beginPath(); c.rect(x - 400, y - 600, 800, 600); c.clip(); }
@@ -826,15 +1004,20 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (lvl >= 2 && walkV && grounded && !u.big) c.rotate(lvl >= 3 ? 0.07 : 0.04); // hunched forward when badly hurt
     if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); c.scale(1 - 0.05 * k, 1 + 0.04 * k); }
     if (u.invis > 0) c.globalAlpha = 0.25 + Math.sin(time * 20) * 0.08;
-    else if (mat === 'spirit' && lvl >= 2) c.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(time * (lvl >= 3 ? 17 : 9) + u.anim));
+    else if (mat === 'spirit' && lvl >= 1) c.globalAlpha = lvl === 1 ? 0.86 : lvl === 2 ? 0.5 + 0.42 * Math.abs(Math.sin(time * 9 + u.anim)) : (0.28 + 0.55 * Math.abs(Math.sin(time * 17 + u.anim))) * (((time * 5 + u.anim) % 1) < 0.1 ? 0.35 : 1); // a spirit thins and flickers as it weakens
+    if (mat === 'metal' && lvl >= 3 && ((time * 4 + u.anim) % 1) < 0.08) c.translate(((time * 50) | 0) % 2 ? 1 : -1, 0); // a failing machine judders
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
-    const body = lvl ? G.woundOf(f.c, mat, lvl, mat === 'flesh' ? G.bloodOf(u.def) : null) : f.c;
+    const body = lvl ? G.woundOf(f.c, mat, lvl, G.bloodOf(u.def)) : f.c;
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'back'); // its catch, in (behind) the jaws
     if ((u.lift || u.club) && G.Props) G.Props.drawHeld(c, u, f, time, 0); // a torn-up tree held up behind the body (js/props.js)
     c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay));
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
     if (u.throwA) G.heldRock(c, u, f); // a rock in the fist / jaws while winding up
-    if (M && M.mir > 0.02) { const ga = c.globalAlpha; c.save(); c.scale(-1, 1); c.globalAlpha = ga * M.mir; c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); } // mid-turn: the far side shows too
+    if (M && M.mir > 0.02) { const ga = c.globalAlpha; c.save(); c.scale(-1, 1); c.globalAlpha = ga * M.mir; c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); }
+    if (M && M.rollS != null) { const ga = c.globalAlpha; // a death roll (js/motion.js): a faint flipped twin fills the squashed body; the pale belly / dark back show at the quarter turns
+      if (M.mirY > 0.02) { c.save(); c.translate(0, -M.hc); c.scale(1, -1); c.translate(0, M.hc); c.globalAlpha = ga * M.mirY; c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); }
+      const k = Math.abs(M.rollS); if (k > 0.05) { c.globalAlpha = ga * k * 0.42; c.drawImage(G.tintOf(f.c, M.rollS > 0 ? '#e6dcb0' : '#26301e'), -Math.round(f.ax), -Math.round(f.ay)); }
+      c.globalAlpha = ga; } // mid-turn: the far side shows too
     const h = f.ay;
     const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; c.drawImage(G.tintOf(f.c, col), -Math.round(f.ax), -Math.round(f.ay)); c.globalAlpha = 1; };
     if (u.zombie) tint('#5a8a2a', 0.45);
@@ -846,9 +1029,11 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.charm) tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1);
     if (u.flash > 0) { c.globalAlpha = Math.min(1, u.flash * 8); c.drawImage(G.whiteOf(f.c), -Math.round(f.ax), -Math.round(f.ay)); }
     if ((u.lift || u.club) && G.Props) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; G.Props.drawHeld(c, u, f, time, 1); } // a rock coming up, a tree club in hand (js/props.js)
+    if (u.stuckW) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; G.drawStuck(c, u); } // thrown weapons sunk into it (battle.js stickWeapon)
     c.restore();
     if (sinkPx) c.restore();
     if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, true); // the near half of the sweep, in front of the body
+    if (whipP != null) whipFx(c, u, f, x, y, vf, whipP, true); // the tail's lash: the near part, in front of the body
     if (RL) rope(false);
     if (u.burn > 0) for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#ff6a1a' : '#ffd040'; c.fillRect(x - u.rad + ((k * 7 + time * 50) % (u.rad * 2)), y - h * 0.4 - ((time * 30 + k * 5) % (h * 0.6)), 2, 3); }
     const bf = u.buffs.find((b) => b.k === 'armor' && !b.aura); if (bf) { const mc = G.bodyCenter(u.spr, f); G.forceField(c, x + vf * mc.cx, y + mc.cy, Math.max(u.rad + 4, mc.r + 3), time, u.id || 0); } // shielded: a see-through blue bubble, centred on the body itself

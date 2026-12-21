@@ -14,20 +14,27 @@
     CLUB_MUL: 1.5,      // tree-club melee damage multiplier
     CLUB_HITS: 12,      // blows before a club splinters (bigger trunks last a little longer)
     SEEK_R: 110,        // how far a giant walks for something to throw
+    SEEK_FLY: 150,      // ... when it's a flyer it can't otherwise touch (worth a longer walk)
+    FAR: true,          // also when the enemy is still a way off: it softens them up on the way in (THROW-AI)
+    FAR_GAP: 70,        // 'a way off': this much beyond its reach
+    FAR_DETOUR: 45,     // ... and only for something more or less on the way (extra walking, px)
     CLUB_R: 60,         // ... or for a tree to make a club of (only one close by: a long detour costs more than the club gives)
     THROW_MAX: 250,     // farthest throw
     RANGED: true,       // also at a shooter it has been chasing a while (only with something to hand on the way)
     off: false,
-    stats: { picks: 0, throws: 0, hits: 0, clubs: 0, clubHits: 0, breaks: 0 },
+    stats: { picks: 0, throws: 0, hits: 0, clubs: 0, clubHits: 0, breaks: 0, runs: { fly: 0, shooter: 0, far: 0 } },
   };
   // who lifts: big brutes with hands (a unit file can opt in with liftProps: true, and clubs: true for the tree club)
   const LIFT = { hill_giant: 1, forest_troll: 1, cyclops: 1, frost_giant: 1, fire_giant: 1, storm_giant: 1, stone_golem: 1, ice_golem: 1, lava_golem: 1,
-    steel_construct: 1, earth_elemental: 1, colossus: 1, giant_ape: 1, yeti: 1, goblin_mech: 1, goblin_stomper: 1 };
+    steel_construct: 1, earth_elemental: 1, colossus: 1, giant_ape: 1, yeti: 1, goblin_mech: 1, goblin_stomper: 1,
+    ogre: 1, black_orc: 1, minotaur: 1, skeleton_minotaur: 1, ent: 1 }; // (big bodies with hands; the heavy ones only manage rocks)
   // who fights with a tree: the bare-fisted ones (a lava golem would only set it alight; machines keep their own fists)
   const CLUB = { cyclops: 1, giant_ape: 1, yeti: 1, colossus: 1, stone_golem: 1, ice_golem: 1, steel_construct: 1, earth_elemental: 1 };
   const NOTREE = { goblin_mech: 1, goblin_stomper: 1 }; // machines grab rocks and logs, they don't strip trees
   P.canLift = (u) => !P.off && !!(LIFT[u.def.id] || u.def.liftProps) && !u.def.fly && !u.def.holeFight;
-  P.canClub = (u) => P.canLift(u) && !!(CLUB[u.def.id] || u.def.clubs) && (u.def.weapon === 'fists' || !!u.def.clubs);
+  // (and big weapon-wielders too: the user asked for it. They lay their own weapon by while they swing the trunk; js/fx.js
+  // draws them empty-handed under it, and when it snaps they have their own again)
+  P.canClub = (u) => P.canLift(u) && !NOTREE[u.def.id] && (!!(CLUB[u.def.id] || u.def.clubs) || u.def.weapon === 'fists' || !!(G.weaponClass && G.weaponClass(u.def.weapon)));
   P.dmgMul = (u) => (u.club ? P.CLUB_MUL : 1);
 
   const LIFT_T = { rock: 0.42, log: 0.5, spire: 0.45, tree: 0.62 }, SWIPE = 0.36, STRIPS = 3, AIM_T = 0.32, THROW_T = 0.26;
@@ -94,29 +101,40 @@
   const engaged = (api, u) => api.enemies(u).some((v) => !api.flying(v) && !(v.def.ranged && !v.meleeMode) && api.dist(u, v) < u.rad + v.rad + Math.max(v.range || 0, 14) + 6);
   const bounds = (T) => ({ x0: (T.campX || 0) + 10, x1: T.wallX ? T.wallX - 8 : T.W - 8, y0: T.Y0 != null ? T.Y0 + 2 : 28, y1: T.Y1 != null ? T.Y1 - 2 : T.H - 8 });
   // something it can't otherwise reach: a flyer out of reach, or a shooter it has chased for a while without closing in
-  const wantsThrow = (api, u, v) => alive(v) && api.dist(u, v) < P.THROW_MAX && ((api.flying(v) && !api.reachUp(u, v)) || (!api.flying(v) && v.def.ranged && !v.meleeMode));
+  const wantsThrow = (api, u, v, far) => alive(v) && api.dist(u, v) < P.THROW_MAX && ((api.flying(v) && !api.reachUp(u, v)) || (!api.flying(v) && v.def.ranged && !v.meleeMode)
+    || (far && !api.flying(v) && api.dist(u, v) > u.range + u.rad + v.rad + 24 && !engaged(api, u))); // (far: still out of reach, and nobody on top of it)
   const throwTarget = (api, u, t, d, reach) => {
     if (!alive(t) || d > P.THROW_MAX) return null;
     if (api.flying(t) && !api.reachUp(u, t)) return t;
     if (P.RANGED && !api.flying(t) && t.def.ranged && !t.meleeMode && d > reach + 36 && (u._chS || 0) > 3.5) return t; // a shooter it just can't catch
+    if (P.FAR && !api.flying(t) && d > reach + P.FAR_GAP && !engaged(api, u)) { // the enemy is still a way off: worth a boulder into them on the way in if they're bunched up
+      let n = 0; for (const v of api.B.units) if (alive(v) && v.team === t.team && !api.flying(v) && api.dist(v, t) < 44) n++;
+      if (n >= 2 || t.def.ranged) { u._farT = true; return t; } }
     return null;
   };
-  const choose = (api, u, tgt, goal) => {
-    const T = api.T, Bd = bounds(T); let best = null, bs = -1e9;
-    for (const c of T.pickables(u.x, u.y, goal === 'club' ? P.CLUB_R : P.SEEK_R, u.rad)) {
+  const choose = (api, u, tgt, goal, far) => {
+    const T = api.T, Bd = bounds(T); let best = null, bs = -1e9, D = tgt ? api.dist(u, tgt) : 0;
+    for (const c of T.pickables(u.x, u.y, goal === 'club' ? P.CLUB_R : tgt && api.flying(tgt) ? P.SEEK_FLY : P.SEEK_R, u.rad)) {
       if (claimed(c.o, u) || (goal === 'club' && (c.kind !== 'tree' || c.mass < 6)) || (c.kind === 'tree' && NOTREE[u.def.id])) continue;
       const off = u.rad * 0.55 + 3; if (c.x - off < Bd.x0 && c.x + off > Bd.x1) continue;
       const dd = Math.hypot(c.x - u.x, c.y - u.y); let s = -dd;
       if (goal === 'throw') { const dv = Math.hypot(c.x - tgt.x, c.y - tgt.y); if (dv > P.THROW_MAX - 20) continue;
-        if (!api.flying(tgt) && (dd > 40 || dv > api.dist(u, tgt) - 10)) continue; // chasing a shooter: only something right there, on the way
+        if (!api.flying(tgt) && (far ? dd > 90 || dd + dv - D > P.FAR_DETOUR || dv < 30 : dd > 40 || dv > D - 10)) continue; // chasing a shooter: only something right there, on the way (far: roughly on the way in, and not so close to them it's a melee anyway)
         s += c.mass * 4 - (c.kind === 'tree' ? 26 : 0) - Math.max(0, dv - api.dist(u, tgt)) * 0.6; } // heavier hits harder; a tree wants stripping first; don't wander off from the target
       else s += c.mass * 2;
       if (s > bs) { bs = s; best = c; } }
     return best;
   };
-  const begin = (api, u, c, goal, tgt) => { c.o.claim = u; u.lift = { o: c.o, kind: c.kind, mass: c.mass, goal, tgt, phase: 'go', t: 0, last: api.B.time, side: Math.sign(c.x - u.x) || u.face || 1, held: null }; };
+  const begin = (api, u, c, goal, tgt, far) => { c.o.claim = u; u.lift = { o: c.o, kind: c.kind, mass: c.mass, goal, tgt, far: !!far, phase: 'go', t: 0, last: api.B.time, side: Math.sign(c.x - u.x) || u.face || 1, held: null };
+    if (goal === 'throw') P.stats.runs[far ? 'far' : api.flying(tgt) ? 'fly' : 'shooter']++; };
   const done = (api, u, cd) => { const L = u.lift; if (L && L.o && L.o.claim === u) L.o.claim = null; u.lift = null; u.propCd = cd; };
 
+  // a big brute that could lift something near enough to throw at t: it waits for that (it hits harder than its own weapon)
+  P.prefer = (api, u, t) => {
+    if (P.off || !api.T || !api.T.pickables || !P.canLift(u) || u.club || u.alt >= 6 || u.z > 1 || u.held || (u._propT && api.B.time - u._propT < 6)) return false; // (just thrown one: its own weapon meanwhile)
+    if (u._prefT > api.B.time) return u._prefV; u._prefT = api.B.time + 0.5;
+    return (u._prefV = !!choose(api, u, t, 'throw', false));
+  };
   // ---------- the step ----------
   P.tick = (api, u, t, d, reach, dt) => {
     if (P.off || !api.T || !api.T.pickables) return false;
@@ -129,10 +147,10 @@
     if (u._chT !== t) { u._chT = t; u._chS = 0; } if (d > reach + 8) u._chS = (u._chS || 0) + dt; else u._chS = 0; // how long it has been chasing this target
     if (u.propCd > 0 || (u._pScan = (u._pScan || 0) - dt) > 0) return false;
     u._pScan = 0.35;
-    const want = throwTarget(api, u, t, d, reach);
+    u._farT = false; const want = throwTarget(api, u, t, d, reach), far = u._farT;
     if (want) {
-      if (u.club) { flingClub(api, u, want); return true; } // the club itself goes
-      const c = choose(api, u, want, 'throw'); if (c) { begin(api, u, c, 'throw', want); return true; }
+      if (u.club && !far) { flingClub(api, u, want); return true; } // the club itself goes (but not just to open a fight it's walking into anyway)
+      const c = choose(api, u, want, 'throw', far); if (c) { begin(api, u, c, 'throw', want, far); return true; }
     } else if (!u.club && P.canClub(u) && !(u.clubCd > B.time) && d > reach + 14 && api.R() < 0.45 && !engaged(api, u)) {
       const c = choose(api, u, null, 'club'); if (c) { begin(api, u, c, 'club', null); return true; }
     }
@@ -146,7 +164,7 @@
       if (!info || info.mass > u.rad || (L.goal === 'club' && info.kind !== 'tree')) { done(api, u, 1); return false; } // smashed, burnt or felled meanwhile
       L.kind = info.kind; L.mass = info.mass;
       // (a flyer dipping in for a strike doesn't call it off at once: it'll be back up in a moment)
-      if (L.goal === 'throw' ? !wantsThrow(api, u, L.tgt) : engaged(api, u)) { if ((L.bad = (L.bad || 0) + dt) > (L.goal === 'throw' && alive(L.tgt) ? 0.7 : 0.1)) { done(api, u, 1.2); return false; } } else L.bad = 0;
+      if (L.goal === 'throw' ? !wantsThrow(api, u, L.tgt, L.far) : engaged(api, u)) { if ((L.bad = (L.bad || 0) + dt) > (L.goal === 'throw' && alive(L.tgt) ? 0.7 : 0.1)) { done(api, u, 1.2); return false; } } else L.bad = 0;
       if (L.t > 4) { done(api, u, 2.5); return false; }
       const Bd = bounds(T), off = u.rad * 0.55 + 3; let s = L.side, sx = o.x - s * off; if (sx < Bd.x0 || sx > Bd.x1) { s = -s; sx = o.x - s * off; L.side = s; }
       const sy = clamp(o.y + 0.5, Bd.y0, Bd.y1);
@@ -225,7 +243,7 @@
     api.shoot(u, v, { kind: 'prop', dmg, chance: 0.75, poise: dmg * 1.5, knock: 30 + m * 3, speed: 175 - m * 3.5, arc: 12 + m * 1.3,
       img, mass: m, pkind: L.kind, held: H, dir: u.face, spinR: (L.kind === 'rock' ? 9 : 6.5) - m * 0.2, rot0: H.trunk || L.kind === 'log' ? -0.12 : L.kind === 'spire' ? Math.PI / 2 : 0, onLand: P.onLand });
     const pr = api.B.proj[api.B.proj.length - 1]; if (pr && pr.src === u && pr.kind === 'prop') { pr.z = pr.sz = u.alt + u.z - oh[1]; pr.x = pr.sx = u.x + u.face * oh[0]; }
-    L.released = true; P.stats.throws++; u.swing = 0.12;
+    L.released = true; P.stats.throws++; u.swing = 0.12; u._propT = api.B.time;
   }
   // a held prop let go of (its holder stunned, grabbed or killed): it falls where it is
   function drop(api, u) {

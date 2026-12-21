@@ -23,6 +23,7 @@
     bite:   { W: [-2, -1, -0.08, 1, 1.03], S: [4, 0, 0.09, 1.05, 0.96], ps: 0.3 },
     lunge:  { W: [-3, 0, 0, 0.92, 1.06], S: [6, 0, 0, 1.12, 0.92], ps: 0.3 },
     gulp:   { W: [0, -1, 0, 0.9, 1.12], S: [3, 0, 0, 1.15, 0.85], ps: 0.3 },
+    chomp:  { W: [-2.5, 0, -0.12, 1.1, 0.86], S: [5, -2.5, 0.1, 1.06, 0.95], ps: 0.3 }, // a hopper's lunge-bite: squat back nose-up, then spring jaws-first
     shoot:  { W: [0, 0, -0.02, 1, 1], S: [-1.5, 0, -0.05, 1, 1], ps: 0.12 },
     cannon: { W: [0, 0, 0, 1, 1], S: [-3, 0, -0.05, 1.04, 0.95], ps: 0.1, slam: 1 },
     throw:  { W: [-1.5, 0, -0.12, 1, 1], S: [2, 0, 0.1, 1, 1], ps: 0.3 },
@@ -81,6 +82,9 @@
       turnT: huge ? 0.19 : heavy ? 0.15 : 0.12, // a turn takes a beat: longer for the heavy and the huge
       ant: heavy || huge ? 0.24 : 0.16,     // anticipation window before a basic attack lands
     };
+    if (def.hop) { // a hopper (the legless mimics): one hop per walk cycle, so cyc is the hop's length and the frames follow the hop
+      P.hop = { L: clamp(bw * 0.55, 9, 22), H: clamp(h * 0.3, 4, 12) }; P.cyc = P.hop.L; P.bob = 0; P.style = 'chomp';
+    }
     P.st = ST[P.style] || ST.slash;
     return P;
   }
@@ -119,6 +123,13 @@
     // spinning attacks (whirlwind, chain whirl, grave cleave): u.spinFor keeps the spin going; when it runs out the unit
     // finishes the turn it is in, so it comes out of the spin facing the way it should
     const TAU = Math.PI * 2, rate = u.spinRate || 16;
+    // a tail whip (the tail sweep of dragons and other long-tailed beasts, battle.js sweepTry): coil, a half turn away so the
+    // tail lashes round in front, and back again. u.tailWhip counts down; m.tw0 is its full length
+    if (u.tailWhip > 0) { if (!m.twOn) { m.twOn = true; m.tw0 = u.tailWhip; m.turn = 0; } u.tailWhip -= dt; } else if (m.twOn) { m.twOn = false; m.face = u.face; m.want = u.face; m.since = 0; }
+    // a death roll (the crocodile, and the victim in its jaws): the body turns over and over about its own long axis, like a
+    // sausage on a roller; when it runs out it finishes the turn it is in, right way up
+    { const rr = u.rollRate || 11; if (u.rollFor > 0) { if (!m.rollOn) { m.rollOn = true; m.rollA = 0; } u.rollFor -= dt; m.rollA += rr * dt; }
+      else if (m.rollOn) { const goal = Math.ceil(m.rollA / TAU - 1e-6) * TAU; if (m.rollA + rr * dt >= goal) { m.rollOn = false; m.rollA = 0; } else m.rollA += rr * dt; } }
     if (u.spinFor > 0) { if (!m.spinOn) { m.spinOn = true; m.spinA = 0; m.turn = 0; } u.spinFor -= dt; m.spinA += rate * dt; }
     else if (m.spinOn) {
       const goal = u.face === m.face ? Math.ceil(m.spinA / TAU) * TAU : (Math.floor(m.spinA / TAU) + (m.spinA % TAU < Math.PI ? 0.5 : 1.5)) * TAU;
@@ -128,7 +139,7 @@
     // and leans into the new way. The DRAWN facing also waits out brief twitches (a target straight above or below):
     // a new facing must hold for a moment, and turns are spaced out, unless the unit is striking that way right now
     m.since += dt;
-    if (!m.spinOn && u.face !== m.face) {
+    if (!m.spinOn && !m.twOn && u.face !== m.face) {
       if (m.want !== u.face) { m.want = u.face; m.wantT = 0; } else m.wantT += dt;
       const now = u.swing > m.swing + 0.02 || !!u.grab || !!u.channel || u.blockT > 0;
       if (now || (m.wantT >= 0.06 && m.since >= 0.22)) {
@@ -164,6 +175,11 @@
     if (P.stomp && u.moving && alt < 2 && Math.floor((a + 1) / 2) !== Math.floor((m.lastAnim + 1) / 2)) { // crossed an odd frame: a foot lands
       m.imp = 1; if (P.shake) B.shake = Math.max(B.shake || 0, P.shake); if (P.huge) dust(B, u.x - u.face * 3, u.y, 2);
     }
+    if (P.hop) { // a hop lands as the cycle wraps: a puff of dust and the base board's print
+      const q = (((a % 4) + 4) % 4) / 4, pq = m.hq == null ? q : m.hq; m.hq = q;
+      if (u.moving && alt < 2 && pq > 0.7 && q < 0.3) { dust(B, u.x, u.y, P.small ? 2 : 3);
+        const f = u.foot || [4, 'box']; if (B && B.T && B.T.footstep) B.T.footstep(u.x, u.y, Math.atan2(u.mvy || 0, u.mvx || u.face), f[0], f[1]); }
+    }
     m.lastAnim = a;
   }
   function dust(B, x, y, n) {
@@ -172,11 +188,11 @@
   }
 
   // ---------- pose: a pure read of the state ----------
-  const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mir: 0 }; // mir: how strongly a mirrored twin shows (a body seen front-on mid-turn)
+  const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mir: 0, mirY: 0, rollS: null, hc: 0 }; // mir: how strongly a mirrored twin shows (a body seen front-on mid-turn); mirY/rollS/hc: a death roll
   function pose(u, time, B) {
     const m = u._mo; if (!m || !u.spr || m.spr !== u.spr) return Z;
     const P = m.P, st = u.status || {}, bt = (B && B.time) || time || 0;
-    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mir = 0;
+    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mir = 0; O.mirY = 0; O.rollS = null;
     if (st.frozen > 0) return O; // frozen solid: no motion at all
     const alt = u.alt + u.z, flying = (u.alt > 6 || u.z > 6) && u.spr.fly, a = u.anim || 0;
     const mv = m.mv, idle = 1 - Math.max(mv, u.swing > 0 ? 1 : 0, m.ant);
@@ -191,7 +207,16 @@
       if (mv > 0.02) {
         const c = Math.cos(Math.PI * a), s = Math.sin(Math.PI * a);
         switch (P.body) {
-          case 'blob': { const hop = Math.abs(Math.sin(Math.PI * a / 2)), land = Math.pow(1 - hop, 4); O.dy -= hop * P.bob * mv; O.sy *= 1 - 0.1 * land * mv; O.sx *= 1 + 0.08 * land * mv; break; }
+          case 'blob': {
+            if (P.hop) { // one hop per cycle: land and squash (q 0), rest, crouch, spring at q 0.4, fly a low arc, land again at q 1.
+              // The box really covers the ground only while it's in the air: drawn, it lags the unit's true (steady) position
+              // on the ground and catches up in flight (dx = L * (flown - q)), so the hops don't skate
+              const H = P.hop, q = (((a % 4) + 4) % 4) / 4, TO = 0.4; let fl = 0, dy = 0, sx = 1, sy = 1, rot = 0;
+              if (q < TO) { if (q < 0.12) { const k = 1 - q / 0.12; sy -= 0.17 * k; sx += 0.13 * k; } else if (q > 0.22) { const k = smooth((q - 0.22) / (TO - 0.22)); sy -= 0.15 * k; sx += 0.11 * k; } }
+              else { const s2 = (q - TO) / (1 - TO); fl = s2; dy = -H.H * 4 * s2 * (1 - s2); const st2 = s2 < 0.5 ? 1 - s2 * 2 : (s2 - 0.5); sy += 0.1 * st2; sx -= 0.07 * st2; rot = -0.1 * Math.sin(2 * Math.PI * s2); }
+              O.dx += H.L * (fl - q) * mv; O.dy += dy * mv; O.sx *= 1 + (sx - 1) * mv; O.sy *= 1 + (sy - 1) * mv; O.rot += rot * mv; break;
+            }
+            const hop = Math.abs(Math.sin(Math.PI * a / 2)), land = Math.pow(1 - hop, 4); O.dy -= hop * P.bob * mv; O.sy *= 1 - 0.1 * land * mv; O.sx *= 1 + 0.08 * land * mv; break; }
           case 'serpent': O.sx *= 1 + 0.045 * s * mv; O.sy *= 1 - 0.04 * s * mv; O.dx += s * 1.2 * mv; break;
           case 'spirit': O.dy -= (0.5 + 0.5 * c) * mv; O.sx *= 1 + 0.03 * mv; break;
           default: O.dy -= P.bob * (0.5 + 0.5 * c) * mv; // up on the passing frames (0, 2), down on the strides (1, 3)
@@ -243,9 +268,22 @@
     // and around the front-on moment a faint mirrored twin fills in the other side (a symmetric, facing-you silhouette)
     const turnW = (v) => { const a = Math.abs(v); O.sx *= (v < 0 ? -1 : 1) * (0.45 + 0.55 * a); O.mir = Math.max(O.mir, clamp(1 - a / 0.45, 0, 1) * 0.55); };
     if (m.spinOn) { turnW(Math.cos(m.spinA)); O.rot += 0.06 * P.rk; O.dy -= Math.abs(Math.sin(m.spinA)); }
+    // tail whip: coil down and back (squash), whip round half a turn so the tail lashes past in front (stretch, lean into
+    // it), then come back round to face the foe. Never a full flat spin
+    else if (m.twOn && m.tw0 > 0) { const p = clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1);
+      if (p < TW[0]) { const e = smooth(p / TW[0]); O.sy *= 1 - 0.09 * e; O.sx *= 1 + 0.07 * e; O.dy += 1.6 * e; O.rot -= 0.08 * e * P.rk; O.dx -= 1.6 * e * P.tk; }
+      else if (p < TW[1]) { const e = smooth((p - TW[0]) / (TW[1] - TW[0])), s2 = Math.sin(Math.PI * e); turnW(Math.cos(Math.PI * e));
+        O.sx *= 1 + 0.08 * s2; O.sy *= 1 - 0.05 * s2; O.rot += 0.12 * s2 * P.rk; O.dy += 1.2 * (1 - e); }
+      else { const e = smooth((p - TW[1]) / (1 - TW[1])), s2 = Math.sin(Math.PI * e); turnW(-Math.cos(Math.PI * e)); O.sy *= 1 + 0.04 * s2; O.dy -= 1.2 * s2; O.rot -= 0.05 * s2 * P.rk; }
+    }
     // turning: eased through the middle (never narrower than a fifth), a little crouch and a lean into the new way
     else if (m.turn > 0) { const e = smooth(1 - m.turn / P.turnT), s2 = Math.sin(Math.PI * e);
       turnW(-Math.cos(Math.PI * e)); O.sy *= 1 - 0.04 * s2; O.dy += 1.2 * s2; O.rot += 0.08 * s2 * P.rk; }
+    // death roll: turned about the long (head-to-tail) axis. Right way up -> the belly faces you (squashed, pale) -> upside
+    // down (legs on top) -> the back faces you (squashed, dark) -> right way up. It turns about the middle of the body
+    // and never thins to a card: a faint flipped twin fills it in at the quarter turns
+    if (m.rollOn) { const ca = Math.cos(m.rollA), s = (ca < 0 ? -1 : 1) * (0.62 + 0.38 * Math.abs(ca)), hc = (u.spr.h || 20) * 0.42; // (seen from below or above a body is about as deep as it is tall)
+      O.sy *= s; O.dy -= hc * (1 - s); O.mirY = clamp(1 - Math.abs(ca) / 0.5, 0, 1) * 0.45; O.rollS = Math.sin(m.rollA); O.hc = hc; O.dy -= 0.6 * Math.abs(Math.sin(m.rollA * 2)); }
     O.dx = Math.round(O.dx); O.dy = Math.round(O.dy);
     return O;
   }
@@ -272,5 +310,7 @@
   // the facing as DRAWN (it lags the logical facing through a turn and while a twitch settles) and the spin angle (or null)
   function faceOf(u) { const m = u._mo; return m && m.spr === u.spr && m.face ? m.face : u.face; }
   const spinOf = (u) => { const m = u._mo; return m && m.spinOn && m.spr === u.spr ? m.spinA : null; };
-  G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, pose, xf, hand, animStep, faceOf, spinOf, styleOf: (u) => state(u).P.style };
+  const TW = [0.26, 0.62]; // tail whip phases: coil until 26%, the lash until 62%, then the turn back
+  const whipOf = (u) => { const m = u._mo; return m && m.twOn && m.tw0 > 0 && m.spr === u.spr ? clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1) : null; };
+  G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, pose, xf, hand, animStep, faceOf, spinOf, whipOf, TW, styleOf: (u) => state(u).P.style };
 })();

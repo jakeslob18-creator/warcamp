@@ -120,7 +120,7 @@
     api.channel(u, o.dur, (api, u, dt) => {
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u)); if (!tgt) return;
       u.face = Math.sign(tgt.x - u.x) || u.face; u.swing = 0.2;
-      const base = Math.atan2(tgt.y - u.y, tgt.x - u.x);
+      const base = api.fwdAng ? api.fwdAng(u, u.x, u.y, tgt.x, tgt.y, 1.1) : Math.atan2(tgt.y - u.y, tgt.x - u.x); // (forward of the way it faces)
       const mx0 = u.x + u.face * o.mouth, my0 = u.y, mz0 = (u.alt || 0) + o.mz;
       o.heads.forEach((h, hi) => {
         const ang = base + h.off + Math.sin(api.B.time * 4 + h.off * 3) * 0.12, [mx, my, mz] = o.perHead ? mouthAt(api, u, hi, [mx0, my0, mz0]) : [mx0, my0, mz0];
@@ -282,6 +282,11 @@
     g.putImageData(im, 0, 0); c.getContext('2d').drawImage(o, 0, 0);
   }
   const frame = (c, ax, ay, h, fx, fy, fr) => { const k = c._k || K; return { c, ax: ax * k, ay: ay * k, h: h * k, face: { x: fx * k, y: fy * k, r: fr * k } }; };
+  // where the body bends, for the ragdoll (js/ragdoll.js): drawing units → canvas pixels relative to the feet anchor
+  const withJ = (fr, c, ax, ay, J) => { const k = c._k || K, o = {}; for (const key in J) { const v = J[key];
+    const seg = (q) => [(q[0] - ax) * k, (q[1] - ay) * k, (q[2] - ax) * k, (q[3] - ay) * k, (q[4] || 1) * k]; // ([x0, y0, x1, y1, w]: a held thing end to end; a list of them: extra bones, headX / bodyX)
+    o[key] = Array.isArray(v) ? (v[0] && v[0].segs ? v.map((w) => ({ at: [(w.at[0] - ax) * k, (w.at[1] - ay) * k], near: w.near, segs: w.segs.map(seg) })) : Array.isArray(v[0]) ? v.map(seg) : v.length >= 4 ? seg(v) : [(v[0] - ax) * k, (v[1] - ay) * k]) : typeof v === 'number' ? v * k : v && v.at ? { at: [(v.at[0] - ax) * k, (v.at[1] - ay) * k], dir: v.dir, w: v.w * k } : v; }
+    fr.joints = o; return fr; };
   // three-tone blob: shadow body, mid tone up-left, highlight
   function blob(P, x, y, rx, ry, cols) {
     P.e(x, y, rx, ry, cols[0]);
@@ -919,7 +924,7 @@
       for (let i = 0; i <= n; i++) { const t = i / n, th = -1.25 - t * 5.3, r = r0 * (1 - t * 0.58); pts.push([ccx + Math.cos(th) * r, ccy + Math.sin(th) * r]); }
       for (let i = 0; i < n; i++) { const t = i / n, w = 4.8 - t * 3.1; cap(pts[i], pts[i + 1], w, 4.8 - (i + 1) / n * 3.1, z + (dark ? 0 : t * 4), 2, dark); }
       return pts; };
-    horn(-4, -2, -2, 0.42, 11);                                                              // far horn, mostly hidden
+    const hornFar = horn(-4, -2, -2, 0.42, 11);                                              // far horn, mostly hidden
     const hornPts = horn(-6, -1, 10, 0, 12.5);                                               // near horn
     // near arm in front: deltoid boulder, bicep, huge forearm, fist
     cap(NS, NE, 7.4, 6.4, 24, 1); ell(lerp2(NS, NE, 0.45), 7.2, 6, Math.atan2(NE[1] - NS[1], NE[0] - NS[0]), 26, 1, 0, 6);
@@ -1023,7 +1028,13 @@
     for (let i = 4; i < hornPts.length - 4; i += 7) dot([hornPts[i][0], hornPts[i][1] - 1.6], '#b83a14');
 
     cv._k = k;
-    const fr = frame(cv, cx, by, 112, HD[0] + 6, HD[1] - 4, 26);
+    // the ragdoll's skeleton: neck, hips, both arms (the whip is a rope), the digitigrade legs folding at the knee (the hoof
+    // goes with the shin), the lightning sword in the near fist, and the ram horns with the head
+    const hSeg = (H) => [0, 6, 12, 18].map((i) => [H[i][0], H[i][1], H[i + 6][0], H[i + 6][1], Math.max(1.6, 4.8 - (i / 26) * 3.1)]);
+    const fr = withJ(frame(cv, cx, by, 112, HD[0] + 6, HD[1] - 4, 26), cv, cx, by, { neck: lerp2(T0(10, -112), HD, 0.25), pelvis: T0(0, -56), head: HD, hr: 10, tw: 17, aw: 6.6, lw: 8,
+      shF: NS, elF: NE, haF: NH, shB: FS, elB: FE, haB: FH, hipF: LG.near[0], knF: LG.near[1], ftF: LG.near[2], hipB: LG.far[0], knB: LG.far[1], ftB: LG.far[2],
+      wpn: [hx - dx * 7, hy - dy * 7, hx + dx * (6 + BL), hy + dy * (6 + BL), 3], headX: hSeg(hornFar).concat(hSeg(hornPts)),
+      wings: [[farW, false], [nearW, true]].map(([w, near]) => ({ at: w.J, near, segs: [[w.J[0], w.J[1], w.Wr[0], w.Wr[1], 5]].concat(w.F.concat([w.E]).map((t) => [w.Wr[0], w.Wr[1], t[0], t[1], 6])) })) });
     fr.ropes = [{ x: FH[0] * k, y: FH[1] * k, a: Math.atan2(FH[1] - FE[1], FH[0] - FE[0]), s: BALOR_WHIP }];
     return fr;
   }
@@ -1251,7 +1262,11 @@
     if (shoot) glows.push((Q) => { Q.e(NH[0] + 3, NH[1] - 1, 3, 3, '#ff6a1a'); Q.e(NH[0] + 3, NH[1] - 1.4, 2, 2, '#ffb030'); Q.e(NH[0] + 3.4, NH[1] - 1.6, 1, 1, '#fff2b0'); });
     fin(c, g, 431 + ph * 7 + (atk || 0) * 3 + tier * 17 + (shoot ? 5 : 0));
     if (glows.length) glow(c, (Q) => glows.forEach((f) => f(Q)));
-    return frame(c, cx, by, 34, hx + 1, hy, 5.4);
+    const dL = (hx0, hy0, s0, sz) => [[hx0, hy0], [hx0 + (3 + s0 * 4) * sz, hy0 + (by - hy0) * 0.38], [hx0 + (1.5 + s0 * 6.5) * sz, by - 1.2]];
+    const [fhB, fkB, ffB] = dL(cx - 2 + lean * 0.3, hipY, -sw * 0.9, 1), [fhF, fkF, ffF] = dL(cx + 2 + lean * 0.3, hipY + 0.6, sw * 0.9, 1.05);
+    return withJ(frame(c, cx, by, 34, hx + 1, hy, 5.4), c, cx, by, { neck: [torsoX + 2.4, shY - 0.6], pelvis: [torsoX, hipY], head: [hx + 0.6, hy + 0.6], hr: 5, tw: 5.6, aw: 1.5, lw: 2,
+      shF: NS, elF: NE, haF: NH, shB: FS, elB: [(FS[0] + FH[0]) / 2 - 1, (FS[1] + FH[1]) / 2], haB: FH, hipF: fhF, knF: fkF, ftF: ffF, hipB: fhB, knB: fkB, ftB: ffB,
+      wpn: !shoot && !pose.unarmed ? { at: NH, dir: [Math.cos(fa), Math.sin(fa)], w: 1 } : undefined });
   }
 
   // GLABREZU: a hulking dog-headed demon with two huge pincer arms and two small clawed hands at its chest.
@@ -1338,7 +1353,11 @@
     P.l(tx + 2, shY + 14, sb[0], sb[1], 2.1, SH(S[0], -0.08)); P.l(sb[0], sb[1], sh2[0], sh2[1], 1.8, S[0]); P.e(sh2[0], sh2[1], 1.3, 1.2, S[0]); for (let i = 0; i < 3; i++) P.px(sh2[0] + 1 + i * 0.5, sh2[1] + 0.6 - i * 0.8, BN);
     fin(c, g, 777 + ph * 5 + (atk || 0) * 3 + tier * 19);
     if (glows.length) glow(c, (Q) => glows.forEach((f) => f(Q)));
-    return frame(c, cx, by, 42, hx + 3, hy, 6.4);
+    // the ragdoll's skeleton: the head low on the hunch, both great arms with their pincers held (wrist to claw tips), both legs
+    const claw = (W, a, L, w) => [W[0], W[1], W[0] + Math.cos(a) * L, W[1] + Math.sin(a) * L, w];
+    return withJ(frame(c, cx, by, 42, hx + 3, hy, 6.4), c, cx, by, { neck: [tx + 5, shY - 1], pelvis: [tx, hipY], head: [hx + 2, hy + 1], hr: 4.6, tw: 9, aw: 2.5, lw: 3,
+      shF: NS, elF: NE, haF: NW, shB: FS, elB: FE, haB: FW, hipF: [cx + 4, hipY], knF: [cx + 6 + sw * 4, hipY + 8], ftF: [cx + 4 + sw * 6, by - 2], hipB: [cx - 4, hipY], knB: [cx - 2 - sw * 4, hipY + 8], ftB: [cx - 4 - sw * 6, by - 2],
+      wpn: claw(NW, Na, 15, 5), wpnB: claw(FW, Fa, 13, 4.4) });
   }
 
   // PIT FIEND: a towering winged fiend with a scaled hide, curled horns, a barbed tail and a flaming mace.
@@ -1364,9 +1383,10 @@
     // tail: thick and barbed, swinging behind
     const tip = devilTail(P, tx - 6, hipY + 3, sw + (air ? 1 : 0), S[0], tier >= 3 ? IR[1] : S[0], 1.7);
     // far leg
+    const LJ = []; // (each leg's hip, knee and ankle, far leg first, for the ragdoll)
     const leg = (x, s, col, dk) => { const sz = 1.7;
-      if (air) { const kx = x + 6, ky = hipY + 12, fx = x + 1, fy = hipY + 24; P.l(x, hipY, kx, ky, 7.4, col); P.e(x, hipY + 3, 5, 6, col); P.l(kx, ky, fx, fy, 5, col); P.l(fx, fy, fx + 5, fy + 3, 3.4, col); for (let i = 0; i < 3; i++) P.px(fx + 5 + i * 1.4, fy + 4, HN[2]); return; }
-      const r = devilLeg(P, x, hipY, by, s, sz * 1.12, col, dk, HN[2]);
+      if (air) { const kx = x + 6, ky = hipY + 12, fx = x + 1, fy = hipY + 24; LJ.push([[x, hipY + 1], [kx, ky], [fx, fy]]); P.l(x, hipY, kx, ky, 7.4, col); P.e(x, hipY + 3, 5, 6, col); P.l(kx, ky, fx, fy, 5, col); P.l(fx, fy, fx + 5, fy + 3, 3.4, col); for (let i = 0; i < 3; i++) P.px(fx + 5 + i * 1.4, fy + 4, HN[2]); return; }
+      const r = devilLeg(P, x, hipY, by, s, sz * 1.12, col, dk, HN[2]); LJ.push([[x, hipY + 1], [r.kx, r.ky], [r.ax, r.ay]]);
       if (tier >= 2) { P.l(r.kx - 2, r.ky - 1, r.kx + 2, r.ky + 2, 3.4, IR[1]); P.px(r.kx, r.ky - 2.4, GOLD[1]); } }; // knee guard
     leg(tx - 3, -sw * 0.8, SH(S[0], -0.05), '#20060a');
     // far arm: the casting hand (fireball) when shooting; otherwise a clawed fist at its side
@@ -1439,7 +1459,10 @@
     if (shoot) glows.push((Q) => { const ox = FH[0] + 5, oy = FH[1] - 3; Q.e(ox, oy, 5, 5, MOLT[0]); Q.e(ox, oy - 0.6, 3.4, 3.4, MOLT[1]); Q.e(ox + 0.6, oy - 1, 1.6, 1.6, MOLT[2]); });
     fin(c, g, 913 + ph * 7 + (atk || 0) * 3 + (wing || 0) * 11 + tier * 23 + (shoot ? 5 : 0));
     if (glows.length) glow(c, (Q) => glows.forEach((f) => f(Q)));
-    return frame(c, cx, by, 68, hx + 3, hy, 9);
+    const [lB, lF] = LJ; // where the body bends (its wings, tail and mace go whole with the parts they grow from or are held by)
+    return withJ(frame(c, cx, by, 68, hx + 3, hy, 9), c, cx, by, { neck: [tx + 3, shY - 4], pelvis: [tx, hipY], head: [hx, hy], hr: 6, tw: 10, aw: 3.6, lw: 3.6,
+      shF: NS, elF: NE, haF: NH, shB: FS, elB: FE, haB: FH, hipF: lF ? lF[0] : null, knF: lF ? lF[1] : null, ftF: lF ? lF[2] : null, hipB: lB ? lB[0] : null, knB: lB ? lB[1] : null, ftB: lB ? lB[2] : null,
+      wpn: !shoot && !pose.unarmed ? { at: NH, dir: [Math.cos(ma), Math.sin(ma)], w: 2 } : undefined });
   }
   A.register('dm_horned', hornedDevil, { shoot: true });
   A.register('dm_glabrezu', glabrezu);
@@ -1579,6 +1602,11 @@
     g.putImageData(im, 0, 0); c.getContext('2d').drawImage(o, 0, 0);
   }
   const frame = (c, ax, ay, h, fx, fy, fr) => { const k = c._k || K; return { c, ax: ax * k, ay: ay * k, h: h * k, face: { x: fx * k, y: fy * k, r: fr * k } }; };
+  // where the body bends, for the ragdoll (js/ragdoll.js): drawing units → canvas pixels relative to the feet anchor
+  const withJ = (fr, c, ax, ay, J) => { const k = c._k || K, o = {}; for (const key in J) { const v = J[key];
+    const seg = (q) => [(q[0] - ax) * k, (q[1] - ay) * k, (q[2] - ax) * k, (q[3] - ay) * k, (q[4] || 1) * k]; // ([x0, y0, x1, y1, w]: a held thing end to end; a list of them: extra bones, headX / bodyX)
+    o[key] = Array.isArray(v) ? (v[0] && v[0].segs ? v.map((w) => ({ at: [(w.at[0] - ax) * k, (w.at[1] - ay) * k], near: w.near, segs: w.segs.map(seg) })) : Array.isArray(v[0]) ? v.map(seg) : v.length >= 4 ? seg(v) : [(v[0] - ax) * k, (v[1] - ay) * k]) : typeof v === 'number' ? v * k : v && v.at ? { at: [(v.at[0] - ax) * k, (v.at[1] - ay) * k], dir: v.dir, w: v.w * k } : v; }
+    fr.joints = o; return fr; };
   function blob(P, x, y, rx, ry, cols) {
     P.e(x, y, rx, ry, cols[0]);
     P.e(x - rx * 0.16, y - ry * 0.16, rx * 0.84, ry * 0.84, cols[1]);

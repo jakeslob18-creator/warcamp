@@ -805,7 +805,16 @@
     if (thr !== 1) drawFront();
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.finish(c, { seed: h * 13 + T * 5 + (pose.walk || 0), noise: 0.1 });
-    const fr = frame(c, cx, fy, h, { x: hx + hr * 0.8, y: hy, r: hr * 1.9 }); fr.hand = [handX - cx, handY - fy]; return fr;
+    const fr = frame(c, cx, fy, h, { x: hx + hr * 0.8, y: hy, r: hr * 1.9 }); fr.hand = [handX - cx, handY - fy];
+    { // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor (digitigrade: the hock rides with the shin)
+      const rl = (x, y) => [x - cx, y - fy], legJ = (o) => { const hx0 = cx + o * 0.4; return [rl(hx0, hipY), rl(hx0 + 1.4 * u + o * 0.5, hipY + 2.6 * u), rl(hx0 + 1.2 * u + o, fy - 0.6 * u)]; };
+      const [jhB, jkB, jfB] = legJ(-sw * 1.8 * u), [jhF, jkF, jfF] = legJ(sw * 1.8 * u), bx = cx - tW * 0.35 + lean;
+      fr.joints = { neck: rl(cx + lean * 0.6 + 0.6 * u, tTop + 0.4 * u), pelvis: rl(cx + lean * 0.3, hipY), head: rl(hx + hr * 0.3, hy), hr: hr * 1.15, tw: tW * 0.6, aw: 0.7 * u * b, lw: 0.85 * u * b,
+        shF: rl(fsx, shY), elF: rl((fsx + handX) / 2 + 0.4 * u, (shY + handY) / 2 + 0.6 * u), haF: rl(handX, handY),
+        shB: rl(bx, shY), elB: rl(bx - sw * 1.2 * u, shY + armL * 0.55), haB: rl(cx - tW * 0.3 + lean - sw * 2 * u, shY + armL),
+        hipF: jhF, knF: jkF, ftF: jfF, hipB: jhB, knB: jkB, ftB: jfB };
+      if (!pose.unarmed && thr !== 2 && sp.weapon && sp.weapon !== W8.sling) { const wa = thr === 1 ? (sp.weapon === W8.spear ? -0.18 : -2.75) : a; fr.joints.wpn = { at: rl(handX, handY), dir: [Math.cos(wa), Math.sin(wa)], w: 0.6 * u }; } }
+    return fr;
   }
   const W8 = {
     spear: (T, g, P, w) => { const { x, y, a, u } = w, dx = Math.cos(a), dy = Math.sin(a), L = [10, 11, 12][T - 1] * u;
@@ -1000,29 +1009,38 @@
       fx(api, u, m, ang, len, half, T) { for (let i = 0; i < 2 + T; i++) { const a = ang + (api.R() - 0.5) * half * 1.8, sp = 130 + api.R() * 50, life = len / sp; part(api, { x: m.x, y: u.y, z: m.z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: 40 - m.z / life, g: 80 / life, life, c: pick(api, this.col), s: 2 }); } },
       hit(api, u, v, T, ms, now) { if (throttle(ms, v, now, 0.3)) stat(api, v, 'acid', 4, u.atk * u.ap * [0.05, 0.06, 0.07][T - 1], u); } },
   };
+  // per-tier damage factor for the strafing breath (DRAGON-FLIGHT, provisional: keeps damage per breath about where it was
+  // against a crowd now that the cone really sweeps through it; BALANCE-LEAD owns the final numbers, see BALANCE_NOTES.md)
+  const PASS_K = [1, 0.52, 1];
   function breath(api, u, tier, el) {
     const T = Math.max(1, Math.min(3, tier || 1)), E = ELEM[el];
-    const rise = 0.55, blow = [1.8, 2.3, 2.9][T - 1], land = 0.45, len = [85, 130, 180][T - 1], half = [0.36, 0.46, 0.58][T - 1], per = [0.2, 0.23, 0.26][T - 1];
+    const rise = 0.55, blow = [1.8, 2.3, 2.9][T - 1], land = 0.45, len = [85, 130, 180][T - 1], half = [0.36, 0.46, 0.58][T - 1], per = [0.2, 0.23, 0.26][T - 1] * PASS_K[T - 1];
     const seen = new Map(), sway = api.R() * 6; let tick = 0, lastAng = 0, m0 = null, dropped = false;
     api.S.play('roar'); api.S.play('whoosh');
-    api.channel(u, rise + blow + land, (api, u, dt, t) => {
-      const c = u.channel;
+    let lost = 0; // time spent banking round (no flame): the breath runs that much longer, so a turn costs no fire
+    api.channel(u, rise + blow + land, (api, u, dt, t0) => {
+      const c = u.channel, t = t0 - lost;
       u.alt = Math.min(u.alt || 0, [30, 30, 22][T - 1]); // adults are huge: hover low enough to stay on screen
-      if (t >= rise + blow) { // glide back down
+      if (t >= rise + blow) { // glide back down, still flying the run
         if (c) c.id = 'custom';
+        { const tg = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u)); if (tg && api.breathPass && u._bp && u._bp.c === c) api.breathPass(u, tg, dt * 0.6, { len, mouth: Math.abs(mouth(u).x - u.x), spd: 1.7, turn: 0.55 }); }
         if (!dropped) { dropped = true;
           if (T >= 3 && el !== 'fire' && m0) for (let i = 0; i < 3; i++) { const s = 0.45 + i * 0.25; addZone(api, { el, team: u.team, src: u, pw: u.atk * u.ap * 0.2, r: 16 + i * 4, x: m0.x + Math.cos(lastAng) * len * s, y: u.y + Math.sin(lastAng) * len * s }); }
         }
         return;
       }
-      if (t < rise) { if (api.R() < 0.4) api.FX.dust(u.x, u.y, 2); return; } // climbing, wings beating
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u)); if (!tgt) return;
-      u.face = Math.sign(tgt.x - u.x) || u.face; u.swing = 0.2;
+      // a strafing run (battle.js breathPass): it flies across the enemy line facing the way it flies and breathes ahead
+      // and down, banking round for another pass once the foes are behind its jaws. It flies the run from take-off.
+      const mo = Math.abs(mouth(u).x - u.x), P = api.breathPass ? api.breathPass(u, tgt, dt, { len, mouth: mo, spd: 1.7, turn: 0.55 }) : null;
+      if (t < rise) { if (api.R() < 0.4) api.FX.dust(u.x, u.y, 2); return; } // climbing, wings beating
+      u.swing = 0.2; if (!P) u.face = Math.sign(tgt.x - u.x) || u.face;
+      if (P && !P.on) { if (t >= rise && lost < (api.BP_WAIT || 2.2)) lost += dt; return; } // banking round, closing in or flying clear: no flame, and the breath waits
       const m = mouth(u); m0 = m;
-      const ang = Math.atan2(tgt.y - u.y, tgt.x - m.x) + Math.sin(api.B.time * 2.6 + sway) * half * 0.45; lastAng = ang;
+      const ang = (P ? P.ang : Math.atan2(tgt.y - u.y, tgt.x - m.x)) + Math.sin(api.B.time * 2.6 + sway) * half * 0.3; lastAng = ang;
       E.fx(api, u, m, ang, len, half, T);
       tick -= dt; if (tick > 0) return; tick = 0.15;
-      for (const v of inCone(api, u, m.x, u.y, ang, len, half)) {
+      for (const v of inCone(api, u, P ? P.ox : m.x, P ? P.oy : u.y, ang, len + (P ? P.back : 0), half)) {
         api.damage(u, v, u.atk * u.ap * per, { type: el, fire: el === 'fire', pierce: true });
         if (v.alive) E.hit(api, u, v, T, seen, t, m);
       }
@@ -1159,10 +1177,10 @@
     api.channel(u, 1.2, (api, u, dt, el) => {
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u)); if (!tgt) return;
       u.face = Math.sign(tgt.x - u.x) || u.face; u.swing = 0.2;
-      const m = mouth(u, u.spr.atk[1]), a = Math.atan2(tgt.y - u.y, tgt.x - m.x);
+      const m = mouth(u, u.spr.atk[1]), a = api.fwdAng ? api.fwdAng(u, m.x, u.y, tgt.x, tgt.y, 1.0) : Math.atan2(tgt.y - u.y, tgt.x - m.x); // (never back over its shoulder at a foe pressed against it)
       for (let i = 0; i < 2; i++) api.FX.flame(m.x, u.y, m.z, a + (api.R() - 0.5) * 0.7, len);
       if ((tk -= dt) > 0) return; tk = 0.15;
-      for (const v of inCone(api, u, m.x, u.y, a, len, 0.42)) { api.damage(u, v, u.atk * u.ap * 0.35, { fire: true, type: 'fire' }); if (v.alive) stat(api, v, 'burn', 2.5, u.atk * 0.1, u); }
+      for (const v of inCone(api, u, m.x - Math.cos(a) * 10, u.y - Math.sin(a) * 10, a, len + 10, 0.42)) { api.damage(u, v, u.atk * u.ap * 0.35, { fire: true, type: 'fire' }); if (v.alive) stat(api, v, 'burn', 2.5, u.atk * 0.1, u); }
       if (tier >= 3) api.T.ignite(m.x + Math.cos(a) * len * 0.7, u.y + Math.sin(a) * len * 0.7, 6, 0.8);
       if (tier >= 3 && el > 1.05 && !u._fury) { u._fury = 1; api.buff(u, 'aspd', 1.4, 4); api.label(u, 'Fury'); }
     });

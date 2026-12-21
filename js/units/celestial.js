@@ -196,7 +196,14 @@
     for (const [x, y] of wingTips.slice(0, 4)) glow(c, x, y, 2.2 * u, '#fff6c0', 0.28); // radiant primaries
     if (t3 || key === 'solar') glow(c, cx, tTop + tH * 0.5, 10 * u, s.haloC, 0.1);
     if (castPt) { glow(c, castPt[0], castPt[1], 6 * u, '#fff2a0', 0.55); glow(c, castPt[0], castPt[1], 2.8 * u, '#ffffff', 0.85); px(c, castPt[0], castPt[1], '#ffffff', 2, 2); }
-    return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.2)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K } };
+    // where the body bends, for the ragdoll (js/ragdoll.js): canvas pixels relative to the feet anchor (the wings ride the torso)
+    const rl = (x, y) => [(x - cx) * K, (y - fy) * K], lgJ = (ox, ln) => { const kx = cx + ox + ln * 0.45, ky = hipY + legL * 0.52; return [rl(cx + ox, hipY), rl(kx, ky), rl(cx + ox + ln, fy - bob * 0.2 - (fly ? 0.8 * u : 0) - 0.6 * u)]; };
+    const [jhB, jkB, jfB] = fly ? lgJ(-0.7 * u, -1.8 * u) : lgJ(-sw * 1.5 * u - 0.5 * u, -sw * 1.2 * u), [jhF, jkF, jfF] = fly ? lgJ(0.5 * u, -1.1 * u) : lgJ(sw * 1.5 * u + 0.5 * u, sw * 1.2 * u);
+    const bsx = cx - tW * 0.4, bhx = bsx + Math.sin(back) * 4.8 * u, bhy = shY + Math.cos(back) * 4.8 * u;
+    const joints = { neck: rl(hx - 0.2 * u, tTop + 0.2 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr: hr * 1.15 * K, tw: tW * 0.55 * K, aw: 0.95 * u * b * K, lw: 0.95 * u * b * K,
+      shF: rl(fsx, shY), elF: rl((fsx + hX) / 2, (shY + hY) / 2), haF: rl(hX, hY), shB: cast ? null : rl(bsx, shY), elB: cast ? null : rl((bsx + bhx) / 2, (shY + bhy) / 2), haB: cast ? null : rl(bhx, bhy),
+      hipF: jhF, knF: jkF, ftF: jfF, hipB: jhB, knB: jkB, ftB: jfB, wpn: cast ? undefined : { at: rl(hX, hY), dir: [Math.cos(a), Math.sin(a)], w: 0.9 * u * K } };
+    return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.2)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K }, joints };
   }
 
   // =====================================================================
@@ -285,7 +292,12 @@
     P.l(sx, sy, E[0], E[1], size * 0.12, cov); P.l(E[0], E[1], Wr[0], Wr[1], size * 0.1, cov); // the arm of the wing
     P.l(sx, sy - size * 0.045, E[0], E[1] - size * 0.045, 0.9, lite); P.l(E[0], E[1] - size * 0.04, Wr[0], Wr[1] - size * 0.04, 0.85, lite);
     if (o.wrist !== false) P.e(E[0], E[1], size * 0.045, size * 0.045, far ? '#a87c22' : '#e8b440'); // a gilded wrist
-    return tips.slice(0, 4);
+    // (its bones, for the ragdoll: the arm of the wing, the primaries fanning from the hand, three strokes across the secondaries)
+    const out = tips.slice(0, 4), segs = [[sx, sy, E[0], E[1], size * 0.1], [E[0], E[1], Wr[0], Wr[1], size * 0.09]];
+    for (const T of tips) { const r = at(0.9); segs.push([r[0], r[1], T[0], T[1], size * 0.08]); }
+    for (const t of [0.2, 0.45, 0.7]) { const r = at(t), d = lerp(w.s0, w.s1, t) + tl, L = lerp(w.sl[0], w.sl[1], t) * size * 0.85; segs.push([r[0], r[1], r[0] + Math.cos(d) * L, r[1] + Math.sin(d) * L, size * 0.09]); }
+    out.segs = segs; out.root = [sx, sy];
+    return out;
   }
   function solar(pose) {
     const s = ANGEL.solar, u = s.h / 16, b = s.build, fly = !!pose.wing, mode = fly ? pose.wing : 0, cast = !!pose.shoot;
@@ -299,21 +311,21 @@
       Ly.D = () => { if (!Ly.dc) { const [dc, dg, dP] = cv(s.w, s.ch); Ly.dc = dc; Ly.dg = dg; Ly.dP = dP; } return Ly.dP; }; layers.push(Ly); return Ly; };
     const S = SOL, flut = fly ? (mode === 1 ? 1 : -0.6) : sw * 0.4;
     // ---- four wings, two pairs, all behind the body: the great upper pair and a smaller lower pair beating out of phase ----
-    const size = 15.5 * u, wsx = cx - tW * 0.25, wsy = shY - 0.2 * u, alt = mode === 1 ? 2 : mode === 2 ? 1 : 0, wingTips = [];
+    const size = 15.5 * u, wsx = cx - tW * 0.25, wsy = shY - 0.2 * u, alt = mode === 1 ? 2 : mode === 2 ? 1 : 0, wingTips = [], wingsR = [];
     const WF = layer(null, { line: '#3a342e' }), WN = layer(null, { line: '#3a342e' });
     // On the ground the upper pair stands raised and spread up behind the shoulders (as in its portrait) and the lower pair
     // hangs half-folded down its back, so all four read at once; in flight both pairs beat, out of phase, and each far wing
     // is turned a little off its near twin so its feathers show past it
     if (!fly) {
-      solWing(WF.P, wsx + 2.6 * u, wsy - 2.0 * u, 1, size * 0.72, true, { tilt: 0.72 }); // upper pair, far: raised over the shoulders, fanning up beyond the head
-      solWing(WF.P, wsx + 1.4 * u, wsy + 2.8 * u, 0, size * 0.64, true, { tilt: 0.62 }); // lower pair, far
-      solWing(WN.P, wsx + 0.2 * u, wsy + 3.0 * u, 0, size * 0.74, false, { tilt: 0.36 }); // lower pair, near: hangs down the back
-      wingTips.push(...solWing(WN.P, wsx - 0.4 * u, wsy - 0.6 * u, 1, size * 0.82, false, { tilt: 0.04 })); // upper pair, near: raised and swept back, so the pair spreads in a V
+      wingsR.push(solWing(WF.P, wsx + 2.6 * u, wsy - 2.0 * u, 1, size * 0.72, true, { tilt: 0.72 })); // upper pair, far: raised over the shoulders, fanning up beyond the head
+      wingsR.push(solWing(WF.P, wsx + 1.4 * u, wsy + 2.8 * u, 0, size * 0.64, true, { tilt: 0.62 })); // lower pair, far
+      wingsR.push(solWing(WN.P, wsx + 0.2 * u, wsy + 3.0 * u, 0, size * 0.74, false, { tilt: 0.36 })); // lower pair, near: hangs down the back
+      wingsR.push(solWing(WN.P, wsx - 0.4 * u, wsy - 0.6 * u, 1, size * 0.82, false, { tilt: 0.04 })); wingTips.push(...wingsR[3]); // upper pair, near: raised and swept back, so the pair spreads in a V
     } else {
-      solWing(WF.P, wsx + 1.8 * u, wsy - 1.8 * u, mode, size * 0.88, true, { tilt: mode === 1 ? -0.62 : -0.42 }); // upper pair, far: turned back past the near one
-      solWing(WF.P, wsx + 1.2 * u, wsy + 2.6 * u, alt, size * 0.62, true, { tilt: alt === 1 ? -0.7 : 0.5 }); // lower pair, far
-      solWing(WN.P, wsx + 0.2 * u, wsy + 3.2 * u, alt, size * 0.68, false, { tilt: alt === 1 ? -0.4 : 0.2 }); // lower pair, near
-      wingTips.push(...solWing(WN.P, wsx - 0.6 * u, wsy + 0.4 * u, mode, size, false, { tilt: 0 })); // upper pair, near
+      wingsR.push(solWing(WF.P, wsx + 1.8 * u, wsy - 1.8 * u, mode, size * 0.88, true, { tilt: mode === 1 ? -0.62 : -0.42 })); // upper pair, far: turned back past the near one
+      wingsR.push(solWing(WF.P, wsx + 1.2 * u, wsy + 2.6 * u, alt, size * 0.62, true, { tilt: alt === 1 ? -0.7 : 0.5 })); // lower pair, far
+      wingsR.push(solWing(WN.P, wsx + 0.2 * u, wsy + 3.2 * u, alt, size * 0.68, false, { tilt: alt === 1 ? -0.4 : 0.2 })); // lower pair, near
+      wingsR.push(solWing(WN.P, wsx - 0.6 * u, wsy + 0.4 * u, mode, size, false, { tilt: 0 })); wingTips.push(...wingsR[3]); // upper pair, near
     }
     // ---- the far arm hangs at the side, fist clenched (thrust forward instead when casting, drawn later) ----
     if (!cast) {
@@ -422,7 +434,18 @@
     for (const [x, y] of wingTips) glow(c, x, y, 2.2 * u, '#fff6c0', 0.2);
     glow(c, cx, tTop + tH * 0.5, 10 * u, s.haloC, 0.08);
     if (castPt) { glow(c, castPt[0], castPt[1], 6 * u, '#fff2a0', 0.55); glow(c, castPt[0], castPt[1], 2.8 * u, '#ffffff', 0.85); px(c, castPt[0], castPt[1], '#ffffff', 2, 2); }
-    return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.2)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K } };
+    // where the body bends, for the ragdoll (js/ragdoll.js): canvas pixels from the feet anchor. The long robe folds as a robe does
+    // (at the hip and the knee, legs and all); both arms bend at the elbow (the far one is the casting arm when it casts); the
+    // longsword goes with the sword hand, pommel to point; the wings ride the body
+    const rl = (x, y) => [(x - cx) * K, (y - fy) * K];
+    const back = fly ? 0.55 : -sw * 0.55, bsx = cx - tW * 0.38, bex = bsx + Math.sin(back) * 2.6 * u, bey = shY + Math.cos(back) * 2.6 * u, bhx = bsx + Math.sin(back) * 4.9 * u, bhy = shY + Math.cos(back) * 4.9 * u;
+    const csx = cx + tW * 0.02, csy = shY + 0.3 * u, chx = cx + tW * 0.62 + 4.4 * u, chy = shY - 0.5 * u;
+    const wp0 = rl(...at(-3.1)), wp1 = rl(...at(Lb));
+    const joints = { neck: rl(hx - 0.2 * u, tTop + 0.2 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr: hr * 1.15 * K, tw: tW * 0.55 * K, aw: 0.95 * u * b * K, lw: 0.95 * u * b * K, robe: true,
+      shF: rl(fsx, shY), elF: rl(ex2, ey2), haF: rl(hX, hY), shB: cast ? rl(csx, csy) : rl(bsx, shY), elB: cast ? rl((csx + chx) / 2, (csy + chy) / 2 + 0.7 * u) : rl(bex, bey), haB: cast ? rl(chx, chy) : rl(bhx, bhy),
+      wpn: [wp0[0], wp0[1], wp1[0], wp1[1], bw * 0.6 * K],
+      wings: wingsR.map((r) => ({ at: rl(...r.root), near: false, segs: r.segs.map(([x0, y0, x1, y1, w]) => [...rl(x0, y0), ...rl(x1, y1), w * K]) })) }; // (all four wings sit behind the body, each hinged at its root)
+    return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.2)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K }, joints };
   }
 
   // =====================================================================
@@ -1193,49 +1216,100 @@
         for (const v of api.enemies(u)) if (!hit.has(v) && api.dist(u, v) < r + v.rad) { hit.add(v); api.damage(u, v, C.ap(u) * (tier >= 2 ? 1.8 : 1.4), { type: 'fire' }); if (v.alive) { v.burn = Math.max(v.burn || 0, tier >= 3 ? 4 : 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.2, u); } } }
     });
   };
+  // Rises from its ashes (75%, then 25%). The revive itself is unchanged (same lives, same instant revive, targetable,
+  // 90% damage reduction for 1.4s, the same rebirth shockwave); what you SEE is a sequence over those 1.4s (ASH):
+  //   burst: it flashes white-hot and bursts into embers where it flies
+  //   pile:  a small glowing heap of ash on the ground under it, embers flickering in it
+  //   rise:  the ash swirls up into a silhouette of flame that climbs back to the air
+  //   flare: a white flash, rings of fire, the shockwave, and the bird is back
+  // While it is ash it holds still (no moving, shooting or casting); its full flare waits for the flare.
+  const ASH = { burst: 0.18, pile: 0.8, rise: 1.22, end: 1.4 };
+  function phxDraw(c, u, f, x, y, vf, time) { // drawUnit hook (fx.js): true = it drew the unit itself
+    const A = u._ash; if (!A) return false; const k = A.t, X = Math.round(u.x), Y = Math.round(u.y);
+    if (k < ASH.burst) { // white-hot, swelling and coming apart where it flew
+      const q = k / ASH.burst, yy = Math.round(u.y - A.z0); c.save(); c.translate(X, yy); if (vf < 0) c.scale(-1, 1); const sc = 1 + q * 0.35; c.scale(sc, sc);
+      c.globalAlpha = 1 - q; c.drawImage(G.whiteOf(f.c), -Math.round(f.ax), -Math.round(f.ay)); c.restore(); c.globalAlpha = 1;
+    }
+    // the heap of ash: forms during the burst, sits through the pile, drains away as it rises. Pale grey ash over a dark
+    // base, embers glowing and winking in it, a warm glow underneath
+    const grow = Math.min(1, k / ASH.burst), drain = k < ASH.pile ? 0 : Math.min(1, (k - ASH.pile) / (ASH.rise - ASH.pile)), amt = grow * (1 - drain);
+    if (amt > 0.02) {
+      const rows = [[28, '#2e2826'], [26, '#3e3834'], [24, '#5a524c'], [22, '#6e665e'], [19, '#857c74'], [16, '#9c948a'], [12, '#b2aa9e'], [8, '#c4bcb0'], [4, '#d6cec2']], H = Math.max(1, Math.round(rows.length * amt));
+      c.globalAlpha = 0.35 * amt; c.fillStyle = '#ff7a2a'; c.fillRect(X - 16, Y - 1, 32, 2); c.globalAlpha = 1; // the glow on the ground round it
+      for (let r = 0; r < H; r++) { const w = Math.max(1, Math.round(rows[r][0] * (0.55 + 0.45 * amt))); c.fillStyle = rows[r][1]; c.fillRect(X - (w >> 1), Y - r, w, 1); }
+      const seed = Math.floor(time * 12); // embers in it: lit pixels that wink and move about
+      for (let i = 0; i < 12; i++) { const h1 = Math.abs((Math.sin((seed + i * 13.7) * 12.9898) * 43758.5453) % 1), h2 = Math.abs((Math.sin((seed * 3 + i * 7.1) * 78.233) * 12543.17) % 1);
+        const r = Math.floor(h1 * H * 0.85), w = Math.max(1, Math.round(rows[Math.min(r, rows.length - 1)][0] * (0.55 + 0.45 * amt)));
+        c.globalAlpha = 0.7 + 0.3 * Math.abs(Math.sin(time * 9 + i)); c.fillStyle = i % 3 === 0 ? '#ffe680' : i % 3 === 1 ? '#ffb040' : '#ff6a1a'; c.fillRect(X - (w >> 1) + Math.floor(h2 * w), Y - r, 1, 1); }
+      c.globalAlpha = 0.55 + 0.35 * Math.sin(time * 6); c.fillStyle = '#ff8a2a'; c.fillRect(X - 3, Y - 2, 6, 2); c.fillStyle = '#ffd860'; c.fillRect(X - 1, Y - 2, 2, 1); c.globalAlpha = 1; // the heart of it, still burning
+    }
+    if (k >= ASH.pile && k < ASH.end) { // a bird of flame climbing out of the ash: a fiery silhouette that fills in as the bird itself
+      const e = Math.min(1, (k - ASH.pile) / (ASH.rise - ASH.pile)), sy = 0.35 + 0.65 * e, fl = 0.85 + 0.15 * Math.sin(time * 40);
+      c.save(); c.translate(x, y); if (vf < 0) c.scale(-1, 1); c.scale(1, sy);
+      const dx = -Math.round(f.ax), dy = -Math.round(f.ay);
+      c.globalAlpha = (0.35 + 0.65 * e) * fl; c.drawImage(G.tintOf(f.c, '#ff5a14'), dx, dy); // the flame body
+      c.globalAlpha = e * e * 0.9; c.drawImage(f.c, dx, dy); // the bird itself coming through
+      c.globalAlpha = 0.45 * e * fl; c.drawImage(G.tintOf(f.c, '#ffd23a'), dx, dy - 1); // a hotter top edge
+      if (k >= ASH.rise) { c.globalAlpha = 0.8 * (1 - (k - ASH.rise) / (ASH.end - ASH.rise)); c.drawImage(G.whiteOf(f.c), dx, dy); }
+      c.restore(); c.globalAlpha = 1;
+      return k < ASH.rise; // from the flare on the bird itself draws again (under the fading white)
+    }
+    return true;
+  }
   PAS.phoenix = {
     onStart(api, u) { u.hover = true; if (!u.alt) u.alt = 24; },
     onTick(api, u, dt) {
-      if (u.grounded <= 0 && !u.hover) u.hover = true;
-      u._em = (u._em || 0) - dt; if (u._em <= 0) { u._em = 0.07; api.FX.fireBit(u.x - u.face * 6 + (Math.random() - 0.5) * 8, u.y, (u.alt || 0) + u.spr.h * (0.2 + Math.random() * 0.5), 1); }
-      if (u._reborn > 0) { // rising from the ashes: spiralling embers, staged fire rings, near-invulnerable while it rises
-        const was = u._reborn; u._reborn -= dt; const k = 1 - u._reborn / 1.4, Pp = api.B.parts, z0 = (u.alt || 0);
-        for (let i = 0; i < 4 && Pp.length < 1400; i++) { const a = api.B.time * 9 + i * 1.57, r = 26 * (1 - k) + 6;
-          Pp.push({ k: 'p', x: u.x + Math.cos(a) * r, y: u.y + Math.sin(a) * r * 0.45, z: z0 * k + Math.random() * 10, vx: -Math.sin(a) * 20, vy: 0, vz: 30 + Math.random() * 40, life: 0.45, c: PHX[(i + (api.B.time * 20 | 0)) % PHX.length], s: 2, g: 0, fade: 1, flame: i % 2 }); }
-        for (const at of [1.05, 0.7, 0.35]) if (was > at && u._reborn <= at) { api.FX.ring(u.x, u.y, 40 + (1.4 - at) * 60, at === 0.35 ? '#ffffff' : '#ffb040'); C.burst(api, u.x, u.y, z0 + 10, '#ffd23a', 10, 70); }
-        if (u._reborn <= 0) { u.dmgRed = u._dr0 || 0; u._dr0 = null; }
+      if (u.grounded <= 0 && !u.hover && !u._ash) u.hover = true;
+      const A = u._ash, Pp = api.B.parts;
+      if (A) { const was = A.t; A.t += dt; const k = A.t; if (k < ASH.rise) { u.mana = 0; u.swing = 0; u.channel = null; } // (its flare comes back with the flare)
+        if (k < ASH.pile) { u.hover = false; u.alt = Math.max(0, (u.alt || 0) - dt * 260); } // (it is the heap on the ground now)
+        if (k < ASH.burst) { // embers and ash raining down from where it burst
+          for (let i = 0; i < 5 && Pp.length < 1400; i++) Pp.push({ k: 'p', x: u.x + (Math.random() - 0.5) * 22, y: u.y + (Math.random() - 0.5) * 4, z: A.z0 + 4 + Math.random() * 14, vx: (Math.random() - 0.5) * 50, vy: 0, vz: -20 - Math.random() * 50, life: 0.5 + Math.random() * 0.3, c: i % 2 ? '#5a5250' : PHX[2 + (i % 3)], s: 2, g: 120, fade: 1, flame: i % 2 ? 0 : 1 });
+        } else if (k < ASH.pile) { // the heap smoulders: a lazy ember now and then
+          if (Math.random() < dt * 10 && Pp.length < 1400) Pp.push({ k: 'p', x: u.x + (Math.random() - 0.5) * 10, y: u.y, z: 2, vx: (Math.random() - 0.5) * 6, vy: 0, vz: 14 + Math.random() * 16, life: 0.6 + Math.random() * 0.4, c: PHX[2 + ((Math.random() * 3) | 0)], s: 1, g: 0, fade: 1, flame: 1 });
+        } else if (k < ASH.rise) { u.hover = true; // the ash swirls up in a spiral, climbing with the silhouette
+          const e = (k - ASH.pile) / (ASH.rise - ASH.pile);
+          for (let i = 0; i < 4 && Pp.length < 1400; i++) { const a = api.B.time * 10 + i * 1.57, r = 18 * (1 - e) + 4; Pp.push({ k: 'p', x: u.x + Math.cos(a) * r, y: u.y + Math.sin(a) * r * 0.45, z: 2 + (u.alt || 0) * Math.random(), vx: -Math.sin(a) * 26, vy: 0, vz: 40 + Math.random() * 40, life: 0.4, c: i % 2 ? '#6a625a' : PHX[(i + (api.B.time * 20 | 0)) % PHX.length], s: 2, g: 0, fade: 1, flame: i % 2 ? 0 : 1 }); }
+        }
+        if (was < ASH.rise && k >= ASH.rise) phxFlare(api, u, A); // the flare: back in a blaze
+        if (k >= ASH.end) { u._ash = null; u.drawHook = null; u.hover = true; }
       }
+      u._em = (u._em || 0) - dt; if (!A && u._em <= 0) { u._em = 0.07; api.FX.fireBit(u.x - u.face * 6 + (Math.random() - 0.5) * 8, u.y, (u.alt || 0) + u.spr.h * (0.2 + Math.random() * 0.5), 1); }
+      if (u._reborn > 0) { u._reborn -= dt; if (u._reborn <= 0) { u.dmgRed = u._dr0 || 0; u._dr0 = null; } } // the near-invulnerable 1.4s of the rebirth
     },
-    // Rises from its ashes (75%, then 25%). The passive runs before battle.js's own revive, sharing u.revives, so it never double-triggers.
+    onAct(api, u) { if (u._ash) return true; }, // ash doesn't fly or fight
     onDeath(api, u) {
       const lives = u.revives || (u._lives = u._lives || (u.def.revive || []).slice());
       const B = api.B, Pp = B.parts, z0 = u.alt || 0;
-      if (!lives.length) { // final death: the flame gutters into a cloud of ash
-        api.FX.explosion(u.x, u.y, 26); for (let i = 0; i < 10; i++) api.FX.smoke(u.x + (Math.random() - 0.5) * 24, u.y);
-        for (let i = 0; i < 30 && Pp.length < 1400; i++) Pp.push({ k: 'p', x: u.x + (Math.random() - 0.5) * 24, y: u.y + (Math.random() - 0.5) * 8, z: z0 + Math.random() * 20, vx: (Math.random() - 0.5) * 30, vy: 0, vz: -10 - Math.random() * 20, life: 0.9 + Math.random() * 0.6, c: Math.random() < 0.6 ? '#4a4040' : '#a09890', s: 1 + (Math.random() * 2 | 0), g: 0, fade: 1 });
+      if (!lives.length) { // final death: the flame gutters into a cloud of ash and a heap that stays (no body)
+        api.FX.explosion(u.x, u.y - z0 * 0.3, 26); for (let i = 0; i < 10; i++) api.FX.smoke(u.x + (Math.random() - 0.5) * 24, u.y);
+        for (let i = 0; i < 30 && Pp.length < 1400; i++) Pp.push({ k: 'p', x: u.x + (Math.random() - 0.5) * 24, y: u.y + (Math.random() - 0.5) * 8, z: z0 + Math.random() * 20, vx: (Math.random() - 0.5) * 30, vy: 0, vz: -10 - Math.random() * 20, life: 0.9 + Math.random() * 0.6, c: Math.random() < 0.5 ? '#6a625a' : '#3e3834', s: 2, g: 60, fade: 1 });
         api.T.scorch(u.x, u.y, 18); api.text(u.x, u.y - 30, 'Ashes...', '#b0a8a0', 1.1);
-        return false;
+        return 'vanish';
       }
       const share = lives.shift(), n = (u.def.revive || [0, 0]).length - lives.length;
-      u.status = {}; u.burn = 0; u.burnDps = 0; u.stun = 0; u.channel = null;
-      u.hp = Math.max(1, u.maxhp * share); u._reborn = 1.4; u.grounded = 0; u.hover = true; u.mana = u.manaMax; // reborn with a full flare
-      if (u._dr0 == null) u._dr0 = u.dmgRed || 0; u.dmgRed = 0.9; u.flash = 0.6; B.shake = Math.max(B.shake || 0, 8);
-      // 1) a white-hot flash and ash bursting out of the dying bird
-      api.FX.explosion(u.x, u.y, 48); api.FX.ring(u.x, u.y, 70, '#ffd23a'); api.FX.ring(u.x, u.y, 40, '#ffffff');
-      for (let i = 0; i < 18 && Pp.length < 1400; i++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 50; Pp.push({ k: 'p', x: u.x, y: u.y, z: z0 + 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5, vz: -5 + Math.random() * 20, life: 0.8, c: i % 2 ? '#4a4040' : '#8a8080', s: 2, g: 0, fade: 1 }); }
-      // 2) a column of fire roaring up from the ground
-      for (let i = 0; i < 46 && Pp.length < 1400; i++) Pp.push({ k: 'p', x: u.x + (Math.random() - 0.5) * 14, y: u.y + (Math.random() - 0.5) * 5, z: Math.random() * 6, vx: (Math.random() - 0.5) * 8, vy: 0, vz: 70 + Math.random() * 110, life: 0.5 + Math.random() * 0.5, c: PHX[i % PHX.length], s: 2 + (i % 3 === 0 ? 1 : 0), g: 0, fade: 1, flame: 1 });
-      // 3) two great wings of flame unfurling
-      for (const side of [-1, 1]) for (let i = 0; i < 16 && Pp.length < 1400; i++) { const a = -0.2 + i * 0.09, v = 60 + i * 5;
-        Pp.push({ k: 'p', x: u.x, y: u.y, z: z0 + 10, vx: side * Math.cos(a) * v, vy: 0, vz: Math.sin(a) * v + 20, life: 0.55 + i * 0.02, c: PHX[(i + 1) % PHX.length], s: 2, g: 0, fade: 1, flame: 1 }); }
-      for (let i = 0; i < 6; i++) api.FX.smoke(u.x + (Math.random() - 0.5) * 20, u.y);
-      api.T.scorch(u.x, u.y, 24); api.T.ignite(u.x, u.y, 30, 0.9);
-      // 4) the shockwave of rebirth burns and hurls back nearby foes
-      for (const v of api.enemies(u)) if (api.dist(u, v) < 52 + v.rad) { api.damage(u, v, C.ap(u) * 1.5, { type: 'fire', knock: 60 }); if (v.alive) { v.burn = Math.max(v.burn || 0, 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.2, u); } }
-      api.text(u.x, u.y - 38, 'REBIRTH!', '#ffe680', 1.7); api.text(u.x, u.y - 26, (n === 1 ? 'I' : 'II') + ' · ' + Math.round(share * 100) + '%', '#ffb04a', 1);
-      api.S.play('boom'); api.S.play('roar');
+      u.status = {}; u.burn = 0; u.burnDps = 0; u.stun = 0; u.channel = null; u.pend = null;
+      u.hp = Math.max(1, u.maxhp * share); u._reborn = ASH.end; u.grounded = 0; u.mana = 0; // (its full flare comes with the flare)
+      if (u._dr0 == null) u._dr0 = u.dmgRed || 0; u.dmgRed = 0.9;
+      u._ash = { t: 0, z0, n, share }; u.drawHook = phxDraw;
+      // it bursts: a white-hot pop and a spray of embers and ash where it flew
+      api.FX.ring(u.x, u.y, 34, '#ffd23a'); B.shake = Math.max(B.shake || 0, 4);
+      for (let i = 0; i < 22 && Pp.length < 1400; i++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 60; Pp.push({ k: 'p', x: u.x, y: u.y, z: z0 + 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5, vz: -5 + Math.random() * 30, life: 0.7, c: i % 3 ? PHX[i % PHX.length] : '#5a5250', s: 2, g: 90, fade: 1, flame: i % 3 ? 1 : 0 }); }
+      api.S.play('whoosh');
       return true;
     },
   };
+  function phxFlare(api, u, A) { // the rebirth proper: a column of fire, wings of flame, the shockwave
+    const B = api.B, Pp = B.parts, z0 = u.alt || 0; u.flash = 0.25; u.mana = u.manaMax; B.shake = Math.max(B.shake || 0, 8);
+    api.FX.explosion(u.x, u.y, 40); api.FX.ring(u.x, u.y, 70, '#ffd23a'); api.FX.ring(u.x, u.y, 40, '#ffffff');
+    for (let i = 0; i < 40 && Pp.length < 1400; i++) Pp.push({ k: 'p', x: u.x + (Math.random() - 0.5) * 14, y: u.y + (Math.random() - 0.5) * 5, z: Math.random() * 6, vx: (Math.random() - 0.5) * 8, vy: 0, vz: 70 + Math.random() * 110, life: 0.5 + Math.random() * 0.5, c: PHX[i % PHX.length], s: 2, g: 0, fade: 1, flame: 1 });
+    for (const side of [-1, 1]) for (let i = 0; i < 14 && Pp.length < 1400; i++) { const a = -0.2 + i * 0.09, v = 60 + i * 5;
+      Pp.push({ k: 'p', x: u.x, y: u.y, z: z0 + 10, vx: side * Math.cos(a) * v, vy: 0, vz: Math.sin(a) * v + 20, life: 0.55 + i * 0.02, c: PHX[(i + 1) % PHX.length], s: 2, g: 0, fade: 1, flame: 1 }); }
+    api.T.scorch(u.x, u.y, 24); api.T.ignite(u.x, u.y, 30, 0.9);
+    // the shockwave of rebirth burns and hurls back nearby foes
+    for (const v of api.enemies(u)) if (api.dist(u, v) < 52 + v.rad) { api.damage(u, v, C.ap(u) * 1.5, { type: 'fire', knock: 60 }); if (v.alive) { v.burn = Math.max(v.burn || 0, 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.2, u); } }
+    api.text(u.x, u.y - 38, 'REBIRTH!', '#ffe680', 1.7); api.text(u.x, u.y - 26, (A.n === 1 ? 'I' : 'II') + ' · ' + Math.round(A.share * 100) + '%', '#ffb04a', 1);
+    api.S.play('boom'); api.S.play('roar');
+  }
   const PHX = ['#ffffff', '#fff2a0', '#ffd23a', '#ff9a2a', '#ff5a1a'];
 })();

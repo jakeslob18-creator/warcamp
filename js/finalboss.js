@@ -1,0 +1,293 @@
+// ===== WARCAMP — the final boss registry (stage 3-3) =====
+// Every run ends against one of three demon lords, drawn once per run from the run's seed and kept in the save
+// (RN.s.finalBoss = the entry's id: js/bosswaves.js RN.finalBoss() picks it, so a reload never changes it). Each one has
+// two forms: beating the first shows the usual victory box, and its "Continue to accolades" button is a trap: the boss's
+// own hand comes for the box in its own way (Orcus: from below, grabs and tears it; the others: see their files) and he
+// rises again where he fell. Beating the second form is the true victory (the Hall of Fame, js/runend.js).
+//
+// ---------------------------------------------------------------------------------------------------------------------
+// THE INTERFACE: one entry per boss in G.FINAL_BOSSES (G.FinalBoss.register(entry), or push it yourself)
+// ---------------------------------------------------------------------------------------------------------------------
+//   id         'orcus'                 saved in RN.s.finalBoss
+//   name       'Orcus'                 shown in the Hall of Fame line and the tests
+//   unit       'orcus'                 G.UNITS id of the first form (race 'Demons', hidden, enemyOnly)
+//   unit2      'orcus_ascended'        G.UNITS id of the second form
+//   phaseKey   'orcusPhase'            the run-save field that is 2 while the second form is being fought (1 or 0 otherwise)
+//   p1Key      'orcusP1'               the run-save field that keeps phase 1's tallies when the game is reloaded mid-phase-2
+//   fallLine   'Orcus falls. ...'      (optional) the Hall of Fame's first line
+//   intro      'FINAL BOSS · Orcus'    (optional) the battle header's title (default: 'FINAL BOSS · ' + the name up to a comma)
+//   army(stage)  -> the whole enemy army for the 3-3 boss node, boss card included, DEMONS ONLY, in RN.enemyArmy's format:
+//                   [{ card: { id, kind: 'unit', tier, boss?, uid }, x?, y? }] (the boss: boss: true, uid: 'boss', x 585, y 146)
+//   army2()      -> the army when the game is reloaded mid-phase-2 (just the second form and a small escort, demons only)
+//   scene(getB, s, restart) -> the BattleScene controller (js/scenes.js). G.FinalBoss.controller(getB, s, restart, spec)
+//                   builds one; or write your own with the same methods:
+//                     fake()         true while the box on screen is the false victory (phase 1 won)
+//                     onFinish(won)  the battle's result is in (phase 1 win: keep the fight going in the save)
+//                     tear(x,y,w,h)  "Continue to accolades" was pressed on the false victory: start the hand
+//                     update(dt)     drawWorld(c, t) (inside the camera)   drawScreen(c, t) -> true while it draws
+//                     label()        the button's text            active()  the cinematic is running
+//   revive(B, o) -> spawn the second form where the first fell and resume the battle (B.over = false...); o.quiet: no music
+//   handSprite(closed) (optional) the hand's art, for the frame sheets
+//   api        (optional) an object holding any of the functions above (entries may keep them there instead)
+//
+// The battle side: the first form's passive onDeath sets B.finalFall = { x, y, face, t: 0, spr } and returns 'vanish'
+// (the husk stays on the field, drawn by the controller); revive() sets B.finalFall = null and B.finalPhase = 2.
+//
+// Hooks (used by js/scenes.js, js/run.js, js/runend.js and the tests):
+//   G.FinalBoss.current(s)                  the run's entry (RN.finalBoss(), else the same seeded pick)
+//   G.FinalBoss.isFinal(kind, s)            is this the final boss fight?
+//   G.FinalBoss.reloadArmy(kind, s)         the entry's army2() when the save is mid-phase-2, else null
+//   G.FinalBoss.scene(kind, s, getB, restart) the entry's controller for the final fight, else null
+//   G.FinalBoss.revive(B, o)                the entry's revive (tests)
+//   G.FinalBoss.fallLine(s)                 the Hall of Fame's first line
+//   G.FinalBoss.intro(s)                    the battle header's title
+// Helpers for the bosses: controller(getB, s, restart, spec), demonArmy(stage, opts), vol(PW, PH, k) (the volume renderer)
+(() => {
+  const L = (G.FINAL_BOSSES = G.FINAL_BOSSES || []);
+  const get = (fb, k) => (fb ? (fb[k] !== undefined ? fb[k] : fb.api ? fb.api[k] : undefined) : undefined);
+  const ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
+  const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
+  const rgb = (c) => { const n = parseInt(String(c).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const rgba = (c, a) => { const [r, g, b] = rgb(c); return `rgba(${r},${g},${b},${a})`; };
+
+  const FB = {
+    list: L, get,
+    register(e) { const i = L.findIndex((x) => x.id === e.id); if (i >= 0) L[i] = e; else L.push(e); return e; },
+    byId(id) { return L.find((x) => x.id === id) || null; },
+    // the run's final boss: js/bosswaves.js (RN.finalBoss) picks and saves it; the same pick here if that isn't loaded
+    current(s) {
+      const RN = G.Run; s = s || (RN && RN.s);
+      if (RN && RN.finalBoss && (!s || s === RN.s)) return RN.finalBoss();
+      const A = L.filter((f) => G.UNITS[f.unit || f.id]); if (!A.length) return null;
+      let f = s && s.finalBoss && A.find((x) => x.id === s.finalBoss);
+      if (!f) { const s0 = ((s && s.seed) | 0) >>> 0; f = A[((s0 * 2654435761) >>> 0) % A.length]; if (s) s.finalBoss = f.id; }
+      return f;
+    },
+    isFinal(kind, s) { return kind === 'boss' && !!s && s.stage >= G.BIOMES.length - 1 && !!FB.current(s); },
+    is(id, kind, s) { if (!FB.isFinal(kind, s)) return false; const f = FB.current(s); return !!f && f.id === id; },
+    phase(s) { const f = FB.current(s); return f && s && s[f.phaseKey || 'finalPhase'] === 2 ? 2 : 1; },
+    reloadArmy(kind, s) {
+      if (!FB.isFinal(kind, s) || FB.phase(s) !== 2) return null;
+      const f = get(FB.current(s), 'army2'); return f ? f() : null;
+    },
+    scene(kind, s, getB, restart) {
+      if (!FB.isFinal(kind, s)) return null;
+      const f = get(FB.current(s), 'scene'); return f ? f(getB, s, restart) : null;
+    },
+    revive(B, o) { const f = get(FB.current(), 'revive'); return f ? f(B, o || {}) : null; },
+    fallLine(s) { const f = FB.current(s); return (f && f.fallLine) || 'The Demon Lord falls. The land is yours.'; },
+    intro(s) { const f = FB.current(s); return f ? f.intro || 'FINAL BOSS · ' + String(f.name || f.id).split(',')[0] : null; }, // the battle header
+  };
+
+  // ===================================================================================================================
+  // THE CONTROLLER: the false victory, the hand, and the rising. The bookkeeping is shared; the hand is the boss's own.
+  // spec = {
+  //   phaseKey, p1Key            (as in the entry)
+  //   revive(B)                  spawn the second form (called 'spawnAt' seconds into the rising)
+  //   sprite2                    the second form's sprite key (it climbs out of the ground)
+  //   riseAt (2.6)               seconds into the hand's cinematic when the rising starts
+  //   spawnAt (2.2)              seconds into the rising when the second form is spawned and the battle restarts
+  //   col: { husk, a, b, core, ring, tint }   the husk's tint and the rising column's colours (hex strings)
+  //   riseFx(api, f, dt)         (optional) particles while he rises
+  //   cine: { start(cin, ctl, B), update(cin, dt, ctl, B), draw(c, cin, ctl, B, t) }
+  //     cin = { t, x, y, w, h, snap } (snap: the box as it was on screen, a canvas, or null); draw paints the whole screen
+  //     layer over the battle (the box is no longer drawn by the scene while the cinematic runs)
+  //   drawWorld(c, t, ctl, B)    (optional) extra world drawing; return true to replace the husk and column entirely
+  //   label                      ('Continue to accolades')
+  // }
+  // ===================================================================================================================
+  FB.controller = (getB, s, restart, spec) => {
+    const PK = spec.phaseKey || 'finalPhase', P1K = spec.p1Key || 'finalP1', col = Object.assign({ husk: '#2a2a2a', a: '#ff8a2a', b: '#ff3a1a', core: '#fff4e0', ring: '#ffb04a' }, spec.col || {});
+    const RISE_AT = spec.riseAt || 2.6, SPAWN_AT = spec.spawnAt || 2.2;
+    const ctl = { stage: s[PK] === 2 ? 2 : 1, cin: null, rise: null, spec };
+    ctl.fake = () => { const B = getB(); return ctl.stage === 1 && !!B && B.over && B.winner === 0; };
+    ctl.label = () => spec.label || 'Continue to accolades';
+    ctl.active = () => !!(ctl.cin || ctl.rise);
+    // the battle's result is in (from finish()): a false victory keeps the fight going in the save; the true one closes it
+    // (the false victory pays and tallies nothing: the true end tallies the whole battle, both phases, from the same field.
+    // If the game is reloaded mid-phase-2 the fight restarts in his last form, so phase 1's share is kept in the save.)
+    ctl.reloaded = ctl.stage === 2;
+    ctl.onFinish = (won) => {
+      const B = getB();
+      if (won && ctl.stage === 1 && B) {
+        s[PK] = 2; s.inBattle = s.node;
+        let rows = []; try { rows = B.statRows ? B.statRows() : []; } catch (e) { rows = []; }
+        s[P1K] = { kills: B.units.filter((u) => u.team === 1 && !u.alive).length, lost: B.units.filter((u) => u.team === 0 && !u.summoned && !u.alive).length,
+          rows: rows.filter((r) => r.team === 0).map((r) => ({ team: 0, spell: r.spell, dmg: r.dmg || 0, tank: r.tank || 0, heal: r.heal || 0, card: r.card ? { uid: r.card.uid } : null, id: r.id, tier: r.tier, summoned: r.summoned, key: r.key })) };
+        return;
+      }
+      // the end of his last stand (won or lost): add phase 1's share if this field only held phase 2
+      const P1 = s[P1K];
+      if (P1 && ctl.reloaded && s.stats) {
+        s.stats.kills = (s.stats.kills || 0) + (P1.kills || 0);
+        if (G.runTally) { G.runTally({ statRows: () => P1.rows, units: [] }, won); s.stats.battles = Math.max(0, (s.stats.battles || 0) - 1); }
+        s.stats.lost = (s.stats.lost || 0) + (P1.lost || 0);
+      }
+      if (ctl.stage === 2) s[P1K] = null;
+      if (won) s[PK] = 0; // (a loss keeps it: the run ends on Continue, and a retry could only ever be his last form)
+    };
+    // the trap is sprung: grab what's on screen of the box, and the hand comes for it
+    ctl.tear = (x, y, w, h) => {
+      if (ctl.cin) return;
+      let snap = null;
+      try { const cvs = G.ctx.canvas, S2 = G.S, sx = Math.round(x * S2 + (G.OX || 0)), sy = Math.round(y * S2 + (G.OY || 0)), sw = Math.round(w * S2), shh = Math.round(h * S2);
+        const [sc, sg] = G.Art.canvas(sw, shh); sg.drawImage(cvs, sx, sy, sw, shh, 0, 0, sw, shh); snap = sc; } catch (e) { snap = null; }
+      ctl.cin = { t: 0, x, y, w, h, snap };
+      const B = getB();
+      if (spec.cine && spec.cine.start) spec.cine.start(ctl.cin, ctl, B); else { G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 4); }
+    };
+    ctl.update = (dt) => {
+      const B = getB();
+      if (B && B.finalFall) B.finalFall.t += dt;
+      const c2 = ctl.cin;
+      if (c2) {
+        c2.t += dt;
+        if (spec.cine && spec.cine.update) spec.cine.update(c2, dt, ctl, B);
+        if (c2.t > RISE_AT && !ctl.rise) { ctl.rise = { t: 0, spawned: false }; G.Sfx.play('roar'); }
+      }
+      const r = ctl.rise;
+      if (r) {
+        r.t += dt;
+        const f = B && B.finalFall;
+        if (B && r.t > 0.2 && !r.cr) { r.cr = true; if (B.T && B.T.crater && f) B.T.crater(f.x, f.y, 14); B.shake = Math.max(B.shake || 0, 8); G.Sfx.play('boom'); }
+        if (f && r.t < SPAWN_AT && B.api && spec.riseFx) spec.riseFx(B.api, f, dt);
+        if (!r.spawned && r.t > SPAWN_AT) { r.spawned = true; if (B) spec.revive(B); ctl.stage = 2; s[PK] = 2; s.inBattle = s.node; G.Run.save(); restart(); }
+        if (r.t > 3) { ctl.rise = null; ctl.cin = null; }
+      }
+      return false;
+    };
+    // in the world (inside the camera): his fallen husk, then the rising
+    ctl.drawWorld = (c, t) => {
+      const B = getB(); if (!B) return;
+      if (spec.drawWorld && spec.drawWorld(c, t, ctl, B) === true) return;
+      const f = B.finalFall, r = ctl.rise;
+      if (f && f.spr && (!r || r.t < 1.2)) { // the husk: on his knees, slumped, dark and smoking
+        const fr = f.spr.walk[0], cl = Math.min(1, f.t / 0.8), sink = ease(f.t / 1.1), fade = r ? 1 - clamp01((r.t - 0.4) / 0.8) : 1;
+        c.save(); c.translate(Math.round(f.x), Math.round(f.y)); if ((f.face || -1) < 0) c.scale(-1, 1);
+        c.globalAlpha = fade; c.scale(1, 1 - 0.32 * sink); c.rotate(0.12 * sink);
+        c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
+        c.globalAlpha = fade * (0.35 + 0.35 * cl); c.drawImage(G.tintOf ? G.tintOf(fr.c, col.husk) : fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
+        if (r) { c.globalAlpha = fade * clamp01(r.t / 0.5) * 0.8; c.drawImage(G.tintOf ? G.tintOf(fr.c, col.tint || col.ring) : fr.c, -Math.round(fr.ax), -Math.round(fr.ay)); }
+        c.restore();
+        if (!r && Math.random() < 0.35) { c.fillStyle = rgba(col.husk, 0.5); const sx = f.x + (Math.random() - 0.5) * 40, sy = f.y - Math.random() * 70; c.fillRect(sx | 0, sy | 0, 2, 2); }
+      }
+      if (r && f) { // a column of fire, and his last form climbing out of the earth
+        const a = clamp01(r.t / 0.4) * (1 - clamp01((r.t - 2.6) / 0.4));
+        const colH = 40 + 160 * ease(r.t / 1.2), w0 = 30 + 20 * Math.sin(t * 7);
+        const gr = c.createLinearGradient(0, f.y - colH, 0, f.y);
+        gr.addColorStop(0, rgba(col.a, 0)); gr.addColorStop(0.5, rgba(col.a, 0.35 * a)); gr.addColorStop(1, rgba(col.b, 0.5 * a));
+        c.fillStyle = gr; c.fillRect(f.x - w0 / 2, f.y - colH, w0, colH);
+        c.fillStyle = rgba(col.core, 0.55 * a); c.fillRect(f.x - 3, f.y - colH * 0.9, 6, colH * 0.9);
+        c.strokeStyle = rgba(col.ring, 0.8 * a); c.lineWidth = 2; c.beginPath(); c.ellipse(f.x, f.y, 30 + 40 * ease(r.t / 1.4), 10 + 14 * ease(r.t / 1.4), 0, 0, 7); c.stroke();
+        if (r.t > 0.7 && !r.spawned && spec.sprite2) { // rising: clipped at the ground line, so he climbs up out of it
+          let S2 = null; try { S2 = G.Art.sprite(spec.sprite2, 1); } catch (e) { S2 = null; }
+          if (S2) { const fr = S2.atk[0], up = ease((r.t - 0.7) / 1.4), sc = 0.82 + 0.18 * up;
+            c.save(); c.beginPath(); c.rect(f.x - 200, f.y - 400, 400, 400 + 2); c.clip();
+            c.translate(Math.round(f.x), Math.round(f.y + (1 - up) * fr.ay * 0.95)); if ((f.face || -1) < 0) c.scale(-1, 1); c.scale(sc, sc);
+            c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
+            c.globalAlpha = 0.5 * (1 - up); c.drawImage(G.tintOf ? G.tintOf(fr.c, col.tint || col.ring) : fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
+            c.restore(); }
+        }
+      }
+    };
+    // on screen: the hand's own cinematic (the box is drawn by it, as it was when the button was pressed)
+    ctl.drawScreen = (c, t) => {
+      const c2 = ctl.cin; if (!c2) return false;
+      if (spec.cine && spec.cine.draw) spec.cine.draw(c, c2, ctl, getB(), t);
+      return true;
+    };
+    return ctl;
+  };
+
+  // ===================================================================================================================
+  // A DEMON COURT for the boss node: the stage's budget (the same curve as any battle) spent on the boss's own demons
+  // opts = { pool: [ids, repeat an id to weight it], core: [[id, tier], ...] (always in), budget: 1 (multiplier),
+  //          boss: unit id, bossTier: 1, maxCost: 9 }
+  // ===================================================================================================================
+  FB.demonArmy = (st, o = {}) => {
+    const RN = G.Run, EC = G.ENEMY_CURVE || { base: 1.5, per: 2.1, t2: 0.35, t3: 0.15, t3from: 3 }, d = st + 1;
+    const R = (RN && RN.rnd) || Math.random, pick = (a) => a[Math.floor(R() * a.length)];
+    const isDemon = (id) => G.UNITS[id] && G.UNITS[id].race === 'Demons';
+    const tierAt = () => Math.min(3, 1 + (R() < d * EC.t2 ? 1 : 0) + (R() < (d - EC.t3from) * EC.t3 ? 1 : 0));
+    let budget = (EC.base + d * EC.per) * (o.budget || 1);
+    const army = [];
+    for (const [id, tier] of o.core || []) if (isDemon(id)) { army.push({ card: { id, kind: 'unit', tier: tier || tierAt(), uid: 'e' + army.length } }); budget -= G.UNITS[id].cost || 1; }
+    const pool = (o.pool || ['imp', 'lemure', 'quasit', 'dretch', 'hellhound', 'gorehowler', 'glabrezu', 'hound_rider', 'stormhoof', 'chain_devil', 'horned_devil', 'cerberus']).filter(isDemon);
+    let guard = 0;
+    while (budget > 0.5 && guard++ < 60) {
+      const opts = pool.filter((id) => (G.UNITS[id].cost || 1) <= Math.min(o.maxCost || 9, budget + 0.5)); if (!opts.length) break;
+      const id = pick(opts); budget -= G.UNITS[id].cost || 1;
+      army.push({ card: { id, kind: 'unit', tier: tierAt(), uid: 'e' + army.length } });
+    }
+    // place: melee in front, ranged behind (as the ordinary armies)
+    const melee = army.filter((a) => !G.UNITS[a.card.id].ranged), ranged = army.filter((a) => G.UNITS[a.card.id].ranged);
+    melee.forEach((a, i) => { a.x = 380 + (i % 2) * 24 + R() * 10; a.y = 50 + ((i + 0.5) / melee.length) * 190; });
+    ranged.forEach((a, i) => { a.x = 500 + R() * 30; a.y = 60 + ((i + 0.5) / ranged.length) * 170; });
+    if (o.boss && G.UNITS[o.boss]) army.push({ card: { id: o.boss, kind: 'unit', tier: o.bossTier || 1, boss: true, uid: 'boss' }, x: 585, y: 146 });
+    return army;
+  };
+
+  // ===================================================================================================================
+  // THE VOLUME RENDERER (as Orcus's): capsules and ellipsoids with a depth and a normal; shade() lights each pixel through
+  // the boss's own material callback, then outlines where one volume passes in front of another.
+  //   const V = G.FinalBoss.vol(PW, PH, k);  V.cap(A, B, ra, rb, z0, mat, dark) / V.ell(C, rx, ry, rot, z0, mat, dark, rz)
+  //   V.shade(imageData, (i, x, y, b, m) => [r, g, b] | null, { lx, ly, lz, outline: [6, 8, 6], depth: 5 })
+  //   (coordinates are in the sprite's design units; k is the pixel scale. b: light 0..1 before texture; Uc/Vc: the part's
+  //   own coordinates, PART: the part id, DARK: the darkening it was drawn with)
+  // ===================================================================================================================
+  FB.vol = (PW, PH, k) => {
+    const N = PW * PH, V = { PW, PH, k, N, n: 0 };
+    const DEP = (V.DEP = new Float32Array(N).fill(-1e9)), NX = (V.NX = new Float32Array(N)), NY = (V.NY = new Float32Array(N)), NZ = (V.NZ = new Float32Array(N));
+    const Uc = (V.Uc = new Float32Array(N)), Vc = (V.Vc = new Float32Array(N)), MAT = (V.MAT = new Uint8Array(N)), PART = (V.PART = new Uint16Array(N)), DARK = (V.DARK = new Float32Array(N));
+    const put = (V.put = (i, d, nx, ny, nz, u, v, mat, part, dark) => { if (d <= DEP[i]) return; DEP[i] = d; NX[i] = nx; NY[i] = ny; NZ[i] = nz; Uc[i] = u; Vc[i] = v; MAT[i] = mat; PART[i] = part; DARK[i] = dark; });
+    V.cap = (A2, B2, ra, rb, z0, mat = 1, dark = 0) => {
+      const part = ++V.n, ax = A2[0] * k, ay = A2[1] * k, bx = B2[0] * k, by2 = B2[1] * k, Ra = ra * k, Rb = rb * k;
+      const dx = bx - ax, dy = by2 - ay, L2 = dx * dx + dy * dy || 1e-6, Ln = Math.sqrt(L2), R = Math.max(Ra, Rb);
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - R)), x1 = Math.min(PW - 1, Math.ceil(Math.max(ax, bx) + R));
+      const y0 = Math.max(0, Math.floor(Math.min(ay, by2) - R)), y1 = Math.min(PH - 1, Math.ceil(Math.max(ay, by2) + R));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const px = x + 0.5, py = y + 0.5, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
+        const qx = ax + dx * t, qy = ay + dy * t, r = Ra + (Rb - Ra) * t, ex = px - qx, ey = py - qy, d2 = ex * ex + ey * ey;
+        if (d2 >= r * r) continue;
+        const h = Math.sqrt(r * r - d2);
+        put(y * PW + x, z0 * k + h, ex / r, ey / r, h / r, t * Ln, (ex * -dy + ey * dx) / Ln, mat, part, dark);
+      }
+      return part;
+    };
+    V.ell = (C, rx, ry, rot, z0, mat = 1, dark = 0, rz) => {
+      const part = ++V.n, cxp = C[0] * k, cyp = C[1] * k, RX = rx * k, RY = ry * k, RZ = (rz || Math.min(rx, ry)) * k, cs = Math.cos(rot), sn = Math.sin(rot), R = Math.max(RX, RY);
+      const x0 = Math.max(0, Math.floor(cxp - R)), x1 = Math.min(PW - 1, Math.ceil(cxp + R)), y0 = Math.max(0, Math.floor(cyp - R)), y1 = Math.min(PH - 1, Math.ceil(cyp + R));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const ox = x + 0.5 - cxp, oy = y + 0.5 - cyp, lx = ox * cs + oy * sn, ly = -ox * sn + oy * cs, q = (lx * lx) / (RX * RX) + (ly * ly) / (RY * RY);
+        if (q >= 1) continue;
+        const h = Math.sqrt(1 - q); let gx = lx / (RX * RX), gy = ly / (RY * RY), gz = h / RZ; const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
+        put(y * PW + x, z0 * k + h * RZ, gx * cs - gy * sn, gx * sn + gy * cs, gz, lx, ly, mat, part, dark);
+      }
+      return part;
+    };
+    const BAY = [0, 0.5, 0.75, 0.25];
+    V.shade = (img, fn, o = {}) => {
+      const D = img.data, LX = o.lx != null ? o.lx : -0.48, LY = o.ly != null ? o.ly : -0.72, LZ = o.lz != null ? o.lz : 0.5, LL = Math.hypot(LX, LY, LZ), lx = LX / LL, ly = LY / LL, lz = LZ / LL;
+      for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+        const i = y * PW + x, m = MAT[i]; if (!m) continue;
+        let b = 0.06 + 0.98 * Math.max(0, NX[i] * lx + NY[i] * ly + NZ[i] * lz);
+        b -= DARK[i]; b += (BAY[(x & 1) + ((y & 1) << 1)] - 0.375) * 0.09;
+        const col = fn(i, x, y, b, m); if (!col) continue;
+        const q = i * 4; D[q] = col[0]; D[q + 1] = col[1]; D[q + 2] = col[2]; D[q + 3] = 255;
+      }
+      const OL = o.outline || [6, 6, 6], dz = (o.depth || 5) * k;
+      for (let y = 1; y < PH - 1; y++) for (let x = 1; x < PW - 1; x++) {
+        const i = y * PW + x; if (!MAT[i] || (o.noOutline && o.noOutline(i))) continue;
+        for (const j of [i - 1, i + 1, i - PW, i + PW]) if (MAT[j] && PART[j] !== PART[i] && DEP[j] - DEP[i] > dz) { const q = i * 4; D[q] = OL[0]; D[q + 1] = OL[1]; D[q + 2] = OL[2]; break; }
+      }
+      return img;
+    };
+    return V;
+  };
+  FB.hashN = (a, b, c) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  FB.vnoise = (x, y, s) => { const H = FB.hashN, xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = H(xi, yi, s), b = H(xi + 1, yi, s), c = H(xi, yi + 1, s), d = H(xi + 1, yi + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  FB.ease = ease; FB.clamp01 = clamp01; FB.rgba = rgba; FB.rgb = rgb;
+
+  G.FinalBoss = FB;
+})();

@@ -394,13 +394,20 @@
       let wd = wa;
       const sinks = (aa) => { const T2 = surf(W, HC); WEAP[wpn](T2.P, hxf, hyf, aa, u, T, { swing: atk === 1 }); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
       if (Math.sin(wd) > 0.05) for (let n = 0; n < 14 && sinks(wd); n++) wd += Math.cos(wd) >= 0 ? -0.08 : 0.08;
-      WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 });
+      WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 }); Gx.wd = wd;
     }
     P.e(hxf, hyf, aw * 0.55, aw * 0.55, sk.b);
     if (thr === 1) drawHead();
     if (sp.after) sp.after(Gx);
     const c = finishS(S, (sp.seed || 5) + (pose.walk || 0) * 3 + T * 11 + atk * 17);
-    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 }, hand: [hxf - cx, hyf - fy] };
+    // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor
+    const rl = (x, y) => [x - cx, y - fy], legJ = (off) => [rl(cx + off * 0.3, hipY), rl(cx + off * 0.8 + 0.5 * u, hipY + legL * 0.5), rl(cx + off * 1.15, fy - 0.5 * u)];
+    const [jhB, jkB, jfB] = legJ(-sw * 1.7 * u - 0.6 * u), [jhF, jkF, jfF] = legJ(sw * 1.7 * u + 0.6 * u);
+    const joints = { neck: rl((cx + hx) / 2, tTop + 0.3 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr, tw: tW * 0.48, aw: aw * 0.48, lw: lw * 0.48,
+      shF: rl(fsx, shY), elF: rl(ex, ey), haF: rl(hxf, hyf), shB: rl(bsx, shY), elB: rl(bex, bey), haB: rl(bhx, bhy),
+      hipF: jhF, knF: jkF, ftF: jfF, hipB: jhB, knB: jkB, ftB: jfB };
+    if (Gx.wd != null) joints.wpn = { at: rl(hxf, hyf), dir: [Math.cos(Gx.wd), Math.sin(Gx.wd)], w: 0.7 * u };
+    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 }, hand: [hxf - cx, hyf - fy], joints };
   }
 
   // ---------- head-gear helpers ----------
@@ -1190,7 +1197,15 @@
     if (T >= 3) { P.px(hand[0] + 0.8 * s, hand[1] - 0.2 * s, C.gold); P.px(hand[0] + 0.8 * s, hand[1] - 0.2 * s - 1, '#40c060'); P.px(hand[0] - 0.6 * s, hand[1] + 0.7 * s, C.gold); }
     if (atk === 2) for (let k = 0; k < 6; k++) { const an = Math.PI + k * 0.45, r = (3 + k % 2) * s; P.px(tp[0] + Math.cos(an) * r + 2 * s, Math.min(fy - 1, tp[1] + 2.5 * s + Math.sin(an) * r * 0.4), k % 2 ? '#c8b896' : '#8e8068'); } // impact dust
     const c = finishS(S, 131 + ph * 3 + T * 11 + atk * 17, { noise: 0.03, grad: 0.05 });
-    return { c, ax: cx0, ay: fy, h: fy - crownTop, face: { x: hx + 1.4 * s, y: hy + 0.6 * s, r: hr * 1.45 }, ropes: [{ x: charmAt[0], y: charmAt[1], a: Math.PI / 2, s: KING_CHARM[T] || KING_CHARM[1] }] };
+    // where the body bends, for the ragdoll (js/ragdoll.js): canvas px from the feet; the planted staff hangs loose in the fist
+    const rl = (x, y) => [x - cx0, y - fy], lgJ = (off, front) => { const step = (front ? 1 : -1) * sw * 2.2, lift = atk ? 0 : Math.max(0, (front ? 1 : -1) * sw) * 1.1;
+      return [rl(HX(off * 0.55), Y(9.5 - bob - dip * 0.5)), rl(X(off * 1.3 + step * 0.5 + (off > 0 ? 1.3 : -1.5)), Y(5 - bob * 0.4)), rl(X(off + step), Y(1.5 + lift))]; };
+    const [hipB, knB, ftB] = lgJ(-3.6, false), [hipF, knF, ftF] = lgJ(3.4, true), sk3 = [tp[0] + dx * 3 * s, tp[1] + dy * 3 * s];
+    const joints = { neck: rl(UX(5.6), UY(25.4)), pelvis: rl(HX(0.5), Y(10 - bob - dip * 0.5)), head: rl(hx + 0.6 * s, hy), hr: hr * 1.2, tw: 8.4 * s, aw: 2.5 * s, lw: 2.6 * s,
+      shF: rl(...fsh), elF: rl(...fe), haF: rl(...hand), shB: rl(...bsh), elB: rl(...be), haB: rl(...bh), hipF, knF, ftF, hipB, knB, ftB,
+      headX: [[...rl(hx - 3 * s, hy + 0.6 * s), ...rl(hx - 11.4 * s, hy + 2.6 * s), 1.7 * s], [...rl(hx - cw, cy0 - 1.8 * s), ...rl(hx + cw, cy0 - 1.8 * s), 2.4 * s]],
+      wpn: [...rl(...bt), ...rl(...sk3), 1.1 * s], loose: true };
+    return { c, ax: cx0, ay: fy, h: fy - crownTop, face: { x: hx + 1.4 * s, y: hy + 0.6 * s, r: hr * 1.45 }, ropes: [{ x: charmAt[0], y: charmAt[1], a: Math.PI / 2, s: KING_CHARM[T] || KING_CHARM[1] }], joints };
   }
 
   // ---------- register sprites ----------
@@ -1203,6 +1218,7 @@
   A.register('goblin_copter', copterGen, { fly: true, shoot: true });
   A.register('goblin_blimp', blimpGen, { fly: true });
   A.register('goblin_mech', mechGen, { shoot: true });
+  G._GOB = { SPECS, humanoidGen, gear, helm, WEAP, C, tones }; // the shared goblin/orc rig, for units defined in other files (js/units/econ.js)
 
   // ---------- one more spec: the GOBLIN SHAMAN (uses the same rig) ----------
   // rag robe + bone mask + skull stick → hooded rune robe, feather totem → dark robe with glowing runes, antler headdress, wisps

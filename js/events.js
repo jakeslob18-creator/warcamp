@@ -281,9 +281,9 @@
           // when he cheats, the card you tapped and the one he palmed trade places
           const showCard = (phase === 'reveal' || phase === 'done') ? (k === guess ? revealCard : outcome === 'cheat' && cd === revealCard ? chosen : cd) : cd;
           c.save(); c.translate(x + CW / 2, y + CH / 2); c.scale(Math.max(0.05, flipK), 1);
-          if (faceUp) G.drawCard(c, showCard, -CW / 2, -CH / 2, CW, CH, { time: t, sel: phase === 'pick' && chosen === cd }); else G.drawCardBack(c, -CW / 2, -CH / 2, CW, CH, '#7a2a9a', '?');
+          if (faceUp) G.drawCard(c, showCard, -CW / 2, -CH / 2, CW, CH, { time: t, sel: phase === 'pick' && chosen === cd, ring: phase === 'pick' && chosen === cd ? '#ffd23a' : null }); else G.drawCardBack(c, -CW / 2, -CH / 2, CW, CH, '#7a2a9a', '?');
           c.restore();
-          if (phase === 'pick') { if (chosen === cd) { c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.strokeRect(x - 3, y - 3, CW + 6, CH + 6); } G.hit(x, y, CW, CH, { info: cd, click: () => { chosen = cd; G.Sfx.play('cardSelect'); } }); }
+          if (phase === 'pick') { G.hit(x, y, CW, CH, { info: cd, click: () => { chosen = cd; G.Sfx.play('cardSelect'); } }); }
           else if (phase === 'guess') G.hit(x, y, CW, CH, { click: () => choose(k) });
           else if ((phase === 'reveal' || phase === 'done') && faceUp) G.hit(x, y, CW, CH, { info: showCard });
         });

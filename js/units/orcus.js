@@ -1,21 +1,26 @@
 // ===== WARCAMP — Orcus, Demon Lord of Undeath: the final boss of stage 3-3 =====
-// The boss behind the last army. Bloated, ram-horned, goat-legged and bat-winged, he carries the Wand of Orcus (a long bone
-// rod crowned with a skull). He smashes with the wand, blasts necrotic bolts from it, raises the fallen as his own and calls
-// up a bone dragon. When his army falls the usual victory box appears; its "Continue to accolades" button is a trap: his
+// One of the three final bosses (js/finalboss.js draws one per run). Bloated, ram-horned and bat-winged, he walks on heavy,
+// clawed demon legs under a ragged wrap of black fur, and carries the Staff of Orcus (a tall haft of fused bone, shod in
+// iron and crowned with a skull), planted beside him at rest and swung two-handed... well, one-handed, he is very large.
+// He smashes with the staff, blasts necrotic bolts from it, melts the fallen of both armies into Lemures (the damned
+// souls of the Abyss) and calls up a Pit Fiend. His army is demons only. When it falls the usual victory box appears; its
+// "Continue to accolades" button is a trap: his
 // hand bursts up from below, grabs the box, tears it apart and drags it down, and he rises again where he fell as Orcus
 // Ascended (bigger, cracked and burning with grave-fire, a crown of horns, new powers). The battle carries on from where it
 // stood. Beating him a second time is the true victory (the Hall of Fame, js/runend.js).
 //
-// Hooks used by js/scenes.js (BattleScene) and js/run.js:
-//   G.Orcus.isFinal(kind, s)        the final boss fight?
-//   G.Orcus.army2()                  phase 2 army after a reload mid-phase-2 (s.orcusPhase === 2): just Orcus Ascended
-//   G.Orcus.scene(getB, s, restart)  controller: fake(), onFinish(won), tear(x, y, w, h), update(dt), drawWorld(c, t),
-//                                    drawScreen(c, t), label(), active()
-//   G.Orcus.revive(B, o)             spawn Orcus Ascended where he fell and resume the battle (also used by the tests)
+// His entry in G.FINAL_BOSSES (the interface: js/finalboss.js), also kept as G.Orcus for old tests:
+//   isFinal(kind, s)        the final boss fight, and this run drew Orcus?
+//   army(stage)             his court for the 3-3 boss node (demons only), Orcus at the back
+//   army2()                 phase 2 army after a reload mid-phase-2 (s.orcusPhase === 2): Orcus Ascended and a demon escort
+//   scene(getB, s, restart) the controller (G.FinalBoss.controller with his hand: from below, grabs, tears, drags down)
+//   revive(B, o)            spawn Orcus Ascended where he fell and resume the battle (also used by the tests)
 (() => {
   const A = G.Art, K = G.SCALE, SH = A.shade;
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const NECRO = '#6aff8a', NECRO_D = '#1a8a4a', VIOLET = '#b06aff';
+  // balance (js/finalboss.js tests: about 83% of strong late armies beat phase 1, and 50% of them beat him for good)
+  const TUNE = { budget: 0.47, hp2: 0.72, atk2: 0.75 }; // v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts left late armies weaker going in; // N=40 late armies: 82.5% beat phase 1, 52.5% beat him for good (finalboss/bal4_orcus.txt)
 
   // ======================================================================================
   // UNIT DATA (hidden from shops and packs: only ever fought as the final boss)
@@ -24,15 +29,15 @@
     orcus: { name: 'Orcus', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1500, atk: 58, armor: 40,
       range: 30, speed: 22, aspd: 1.55, cost: 10, sprite: 'orcus', weapon: 'club', big: true, rad: 25, poise: 400, foot: [8, 'paw'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'poison', resist: { poison: 1, fire: 0.5, frost: 0.5 }, passive: 'orcus', biomes: ['throne'],
-      ability: { id: 'orcus_will', mana: 60, name: 'Wand of Orcus', desc: 'Demon Lord of Undeath. Smashes with the Wand of Orcus and, in turn: blasts a necrotic bolt that rots everything near its target (and feeds him), raises the fallen of both armies as his own, and calls up a Bone Dragon. A stench of the grave poisons whoever stands beside him.' } },
+      ability: { id: 'orcus_will', mana: 60, name: 'Staff of Orcus', desc: 'Demon Lord of Undeath. Smashes with the Staff of Orcus and, in turn: blasts a necrotic bolt that rots everything near its target (and feeds him), melts the fallen of both armies into Lemures that fight for him, and calls up a Pit Fiend. A stench of the grave poisons whoever stands beside him.' } },
     orcus_ascended: { name: 'Orcus Ascended', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1350, atk: 70, armor: 45,
       range: 32, speed: 24, aspd: 1.3, cost: 10, sprite: 'orcus2', weapon: 'club', big: true, rad: 28, poise: 600, foot: [9, 'paw'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'poison', resist: { poison: 1, fire: 0.75, frost: 0.75 }, passive: 'orcus2', biomes: ['throne'],
-      ability: { id: 'orcus_doom', mana: 48, name: "Death's Dominion", desc: 'His last form, burning with grave-fire. In turn: Death\'s Toll (a pulse of rot around him that terrifies the weak), a fan of three necrotic bolts, Raise the Fallen (more of them, stronger), and a greater Bone Dragon. His smashes splash wider, and grave-fire scorches everyone close to him.' } },
+      ability: { id: 'orcus_doom', mana: 48, name: "Death's Dominion", desc: 'His last form, burning with grave-fire. In turn: Death\'s Toll (a pulse of rot around him that terrifies the weak), a fan of three necrotic bolts, the Damned (more of the fallen melted into Lemures, and Dretches at his side), and a greater Pit Fiend. His smashes splash wider, and grave-fire scorches everyone close to him.' } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
   const addFlavor = () => { const F = G.FLAVOR && G.FLAVOR.u; if (!F) return;
-    if (!F.orcus) F.orcus = 'He has a wand with a skull on it. That should tell you everything about his sense of humour.';
+    if (!F.orcus) F.orcus = 'He has a staff with a skull on it. That should tell you everything about his sense of humour.';
     if (!F.orcus_ascended) F.orcus_ascended = 'You did not win. You only made him angry.'; };
   if (typeof window !== 'undefined') window.addEventListener('load', addFlavor);
 
@@ -44,8 +49,8 @@
   const motes = (api, x, y, z, n, col, sp = 30) => { const Pp = api.B && api.B.parts; if (!Pp) return;
     for (let i = 0; i < n; i++) { const a = api.R() * 6.283; Pp.push({ k: 'p', x: x + Math.cos(a) * 4, y: y + Math.sin(a) * 2, z: z + api.R() * 6, vx: Math.cos(a) * sp * api.R(), vy: Math.sin(a) * sp * 0.4 * api.R(), vz: 10 + api.R() * 30, life: 0.6 + api.R() * 0.6, c: api.R() < 0.3 ? '#e0ffe8' : col, s: 2, g: 0, fade: 1 }); } };
 
-  // the necrotic bolt from the wand: rots everything near where it lands and feeds him a little
-  function wandBolt(api, u, t, mul, spread) {
+  // the necrotic bolt from the staff: rots everything near where it lands and feeds him a little
+  function staffBolt(api, u, t, mul, spread) {
     if (!t) return;
     const n = spread ? 3 : 1;
     for (let i = 0; i < n; i++) {
@@ -54,34 +59,36 @@
         speed: 200, arc: 10, type: 'poison', aim: { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d * 0.6 },
         onHit: (a2, v) => { stat(a2, v, 'poison', 4, u.atk * 0.12, u); if (u.alive) a2.heal(u, u.maxhp * 0.012); } });
     }
-    api.text(u.x, headY(u) - 18, spread ? 'WAND OF DEATH ×3' : 'WAND OF DEATH', NECRO, 1.1);
+    api.text(u.x, headY(u) - 18, spread ? 'STAFF OF DEATH ×3' : 'STAFF OF DEATH', NECRO, 1.1);
     motes(api, u.x + u.face * 30, u.y, u.spr.h * 0.7, 10, NECRO, 40);
   }
-  // raise the fallen: dead units of either side near him get up again on his side (weaker, grey-green); skeletons too
-  function raiseFallen(api, u, max, skel, skelTier) {
+  // the damned: dead units of either side near him melt into Lemures on his side (a lump of damned flesh as strong as the
+  // soul it was, near enough: 45% of its health, 55% of its bite), and Dretches crawl up out of the ground beside him
+  function raiseFallen(api, u, max, imps, impTier) {
     const dead = api.B.units.filter((v) => !v.alive && !v._orcRaised && !v.summoned && !v.zombie && !v.gone && v.def && !v.def.hidden && !v.big && !v.heavy && (v.def.cost || 1) <= 4 && Math.hypot(v.x - u.x, v.y - u.y) < 190)
       .sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, max);
     let made = 0;
     for (const v of dead) {
       v._orcRaised = true;
-      const z = api.summon(u, v.def.id, v.tier || 1, v.x, v.y, {}); if (!z) continue;
-      z.maxhp *= 0.45; z.hp = z.maxhp; z.atk *= 0.55; z.speed *= 0.85; z.zombie = true; z.revives = null; made++;
-      api.FX.ring(v.x, v.y, 14, NECRO); api.FX.dust(v.x, v.y, 6); motes(api, v.x, v.y, 2, 6, NECRO, 20); api.text(v.x, v.y - z.spr.h - 6, 'RISEN', NECRO, 0.9);
+      const z = api.summon(u, 'lemure', Math.max(1, Math.min(3, v.tier || 1)), v.x, v.y, {}); if (!z) continue;
+      z.maxhp = Math.max(z.maxhp, (v.maxhp || 0) * 0.45); z.hp = z.maxhp; z.atk = Math.max(z.atk, (v.atk || 0) * 0.55); z.zombie = true; z.revives = null; made++;
+      api.FX.ring(v.x, v.y, 14, NECRO); api.FX.dust(v.x, v.y, 6); motes(api, v.x, v.y, 2, 6, NECRO, 20); api.text(v.x, v.y - z.spr.h - 6, 'DAMNED', NECRO, 0.9);
     }
-    const sk = G.UNITS.skeleton_minion ? skel + (made ? 0 : 2) : 0;
+    const sk = G.UNITS.dretch ? imps + (made ? 0 : 2) : 0;
     for (let i = 0; i < sk; i++) { const a = (i / Math.max(1, sk)) * 6.283 + api.R(), x = u.x + Math.cos(a) * (u.rad + 18), y = u.y + Math.sin(a) * 18;
-      const m = api.summon(u, 'skeleton_minion', skelTier, x, y, {}); if (m) { api.FX.ring(x, y, 12, NECRO); api.FX.dust(x, y, 5); if (api.T && api.T.crater) api.T.crater(x, y, 4); } }
-    api.text(u.x, headY(u) - 20, 'RISE, MY SERVANTS!', NECRO, 1.25); api.S.play('roar');
+      const m = api.summon(u, 'dretch', impTier, x, y, {}); if (m) { api.FX.ring(x, y, 12, NECRO); api.FX.dust(x, y, 5); if (api.T && api.T.crater) api.T.crater(x, y, 4); } }
+    api.text(u.x, headY(u) - 20, 'RISE, MY DAMNED!', NECRO, 1.25); api.S.play('roar');
     api.FX.ring(u.x, u.y, 80, NECRO);
   }
-  // the bone dragon: once per form, while none of his is still standing
-  function boneDragon(api, u, tier) {
-    if (!G.UNITS.skeleton_dragon || (u._dragon && u._dragon.alive) || u._dragonUsed) return false;
+  // the pit fiend: once per form, while none of his is still standing (it climbs out of a burning pit beside him)
+  function pitFiend(api, u, tier) {
+    if (!G.UNITS.pit_fiend || (u._dragon && u._dragon.alive) || u._dragonUsed) return false;
     const x = u.x + u.face * (u.rad + 36), y = u.y + (u.y < (api.T && api.T.H ? api.T.H / 2 : 140) ? 18 : -18);
-    const d = api.summon(u, 'skeleton_dragon', tier, x, y, {}); if (!d) return false;
+    const d = api.summon(u, 'pit_fiend', tier, x, y, {}); if (!d) return false;
+    d.maxhp *= 1.2; d.hp = d.maxhp; // (as tough as the bone dragon he used to call)
     u._dragon = d; u._dragonUsed = true;
     api.FX.ring(x, y, 46, NECRO); api.FX.ring(x, y, 30, VIOLET); api.FX.dust(x, y, 30); if (api.T && api.T.crater) api.T.crater(x, y, 14);
-    motes(api, x, y, 4, 30, NECRO, 60); api.text(x, y - 70, 'RISE, BONE DRAGON!', NECRO, 1.5); api.S.play('roar'); api.B.shake = Math.max(api.B.shake || 0, 9);
+    motes(api, x, y, 4, 30, NECRO, 60); api.text(x, y - 70, 'COME FORTH, PIT FIEND!', NECRO, 1.5); api.S.play('roar'); api.B.shake = Math.max(api.B.shake || 0, 9);
     return true;
   }
   // Death's Toll (Ascended): a ring of rot bursts out of him; the weak freeze in terror (fear: resisted by the rare and up)
@@ -94,25 +101,25 @@
       if (v.alive && api.fear && rv <= 2) api.fear(u, v, 1.2); } // the weak (rare and below) freeze in terror
     api.text(u.x, headY(u) - 22, "DEATH'S TOLL", NECRO, 1.3); api.S.play('boom'); api.B.shake = Math.max(api.B.shake || 0, 7);
   }
-  // Orcus: bolt → raise → bone dragon (a bolt instead once the dragon has been called)
+  // Orcus: bolt → the damned → pit fiend (a bolt instead once the fiend has been called)
   AB.orcus_will = (api, u, t, tier) => {
     const step = (u._wc = ((u._wc || 0) + 1) % 3);
     u.swing = 0.6;
-    if (step === 1) wandBolt(api, u, t || api.nearest(u, api.enemies(u)), 2.2, false);
+    if (step === 1) staffBolt(api, u, t || api.nearest(u, api.enemies(u)), 2.2, false);
     else if (step === 2) raiseFallen(api, u, 4, 2, 2);
-    else if (!boneDragon(api, u, 2)) wandBolt(api, u, t || api.nearest(u, api.enemies(u)), 2.2, false);
+    else if (!pitFiend(api, u, 2)) staffBolt(api, u, t || api.nearest(u, api.enemies(u)), 2.2, false);
   };
-  // Ascended: toll → three bolts → raise (more) → a greater bone dragon (a toll instead once called)
+  // Ascended: toll → three bolts → the damned (more) → a greater pit fiend (a toll instead once called)
   AB.orcus_doom = (api, u, t, tier) => {
     const step = (u._wc = ((u._wc || 0) + 1) % 4);
     u.swing = 0.6;
     if (step === 1) deathToll(api, u, tier);
-    else if (step === 2) wandBolt(api, u, t || api.nearest(u, api.enemies(u)), 2.4, true);
+    else if (step === 2) staffBolt(api, u, t || api.nearest(u, api.enemies(u)), 2.4, true);
     else if (step === 3) raiseFallen(api, u, 6, 3, 3);
-    else if (!boneDragon(api, u, 3)) deathToll(api, u, tier);
+    else if (!pitFiend(api, u, 3)) deathToll(api, u, tier);
   };
 
-  // the smash: the wand lands in a small burst that knocks and rots whoever stands next to the target
+  // the smash: the staff lands in a small burst that knocks and rots whoever stands next to the target
   const smash = (api, u, t, r, mul) => { if (!t) return; const x = t.x, y = t.y;
     for (const v of api.enemies(u)) if (v !== t && v.alive && !api.flying(v) && Math.hypot(v.x - x, v.y - y) < r + v.rad) { api.damage(u, v, u.atk * u.ap * mul, { type: 'poison', knock: 34 }); stat(api, v, 'poison', 2.5, u.atk * 0.06, u); }
     api.FX.dust(x, y, 8); if (api.R() < 0.5) api.FX.ring(x, y, r, NECRO_D); };
@@ -127,7 +134,7 @@
     onTick(api, u, dt) { aura(api, u, dt, 40, 0.08, false); },
     onHit(api, u, t) { smash(api, u, t, 20, 0.4); },
     onDeath(api, u) { // he doesn't die: he falls to his knees, a husk of grey flesh smoking grave-fire, until...
-      const B = api.B; B.orcusFall = { x: u.x, y: u.y, face: u.face, t: 0, spr: u.spr, tick: 0 };
+      const B = api.B; B.finalFall = { x: u.x, y: u.y, face: u.face, t: 0, spr: u.spr, tick: 0 }; // (the husk: js/finalboss.js)
       api.FX.ring(u.x, u.y, 60, NECRO); motes(api, u.x, u.y, u.spr.h * 0.5, 30, NECRO, 70); api.FX.dust(u.x, u.y, 30);
       api.text(u.x, headY(u) - 24, 'ORCUS FALLS...', '#c8ffd8', 1.4); api.S.play('roar'); B.shake = Math.max(B.shake || 0, 10);
       return 'vanish';
@@ -154,6 +161,13 @@
   const vnoise = (x, y, s) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
     const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
   const frame = (c, k, ax, ay, h, fx, fy, fr) => ({ c, ax: ax * k, ay: ay * k, h: h * k, face: { x: fx * k, y: fy * k, r: fr * k } });
+  // where the body bends, for the ragdoll (js/ragdoll.js): drawing units -> canvas pixels relative to the feet anchor.
+  // [x, y] a point; [x0, y0, x1, y1, w] what a hand holds, end to end; numbers are lengths; { at, dir, w } a held thing traced from the hand
+  const withJ = (fr, k, ax, ay, J) => { const o = {}; for (const key in J) { const v = J[key];
+    const seg = (q) => [(q[0] - ax) * k, (q[1] - ay) * k, (q[2] - ax) * k, (q[3] - ay) * k, (q[4] || 1) * k]; // ([[x0, y0, x1, y1, w], ...]: extra bones, headX / bodyX)
+    o[key] = Array.isArray(v) ? (v[0] && v[0].segs ? v.map((w) => ({ at: [(w.at[0] - ax) * k, (w.at[1] - ay) * k], near: w.near, segs: w.segs.map(seg) })) : Array.isArray(v[0]) ? v.map(seg) : v.length >= 4 ? seg(v) : [(v[0] - ax) * k, (v[1] - ay) * k])
+      : typeof v === 'number' ? v * k : v && v.at ? { at: [(v.at[0] - ax) * k, (v.at[1] - ay) * k], dir: v.dir, w: v.w * k } : v; }
+    fr.joints = o; return fr; };
 
   function orcusArt(pose, tier, P2) {
     const SZ = (P2 ? 0.7 : 0.62) * G.artScale(P2 ? 'orcus2' : 'orcus', tier), k = K * SZ, W = 300, H = 258, PW = Math.ceil(W * k), PH = Math.ceil(H * k), N = PW * PH;
@@ -195,11 +209,12 @@
     const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
     // ---------------- skeleton ----------------
-    const legPose = (s) => { const fx = 4 + s * 20; return [[s * 4, -66], [12 + s * 12, -42], [fx - 10, -17], [fx, 0]]; }; // hip, knee, hock, hoof (a goat's leg)
+    // hip, knee, ankle, toes: a demon's heavy, man-shaped leg (the knee forward, flat on a broad clawed foot)
+    const legPose = (s) => { const fx = 5 + s * 19, lift = s < -0.35 ? (-s - 0.35) * 4 : 0; return [[s * 3, -64], [12 + s * 11, -35], [fx - 2, -8 - lift], [fx + 11, -2 - lift * 0.4]]; };
     const sn0 = Math.max(-1, Math.min(1, 0.4 + sw * 0.6)), sf0 = Math.max(-1, Math.min(1, -0.4 - sw * 0.6));
     const LG = { near: legPose(atk ? 0.5 : sn0).map(([x, y]) => T0(x, y)), far: legPose(atk ? -0.5 : sf0).map(([x, y], i) => { const p = T0(x, y); p[0] -= [6, 5, 4, 4][i]; return p; }) };
     const NS = T0(12, -120), FS = T0(-6, -121);
-    const [NE, NH] = atk === 1 ? [T0(6, -146), T0(-6, -164)] : atk === 2 ? [T0(36, -110), T0(58, -96)] : [T0(24 + sw * 1.5, -96), T0(38 + sw * 2, -84)];
+    const [NE, NH] = atk === 1 ? [T0(6, -146), T0(-6, -164)] : atk === 2 ? [T0(36, -110), T0(58, -96)] : [T0(30 + sw * 1.5, -101), T0(55 + sw * 2, -91)]; // (idle: the arm out, the hand on the planted staff)
     const [FE, FH] = atk === 1 ? [T0(-26, -134), T0(-38, -150)] : atk === 2 ? [T0(-8, -98), T0(8, -84)] : [T0(-24 - sw * 2, -98), T0(-22 - sw * 3, -78)];
     const HD = [cx + 28 + lean * 1.3, by - 140 - bob], Hp = (x, y) => [HD[0] + x, HD[1] + y];
 
@@ -245,9 +260,18 @@
     // far arm (behind the body)
     cap(FS, FE, 7, 6, -20, 1, 0.38); cap(FE, FH, 6.6, 5.2, -19, 1, 0.38); ell(FH, 5.6, 5.2, 0, -17, 1, 0.4);
     for (let i = 0; i < 3; i++) cap([FH[0] - 3 + i * 3, FH[1] + 3], [FH[0] - 2 + i * 3, FH[1] + 9], 1.3, 0.3, -16, 3, 0.3);
-    // far leg (set back, darker): furred thigh, shin, the hock, a cloven hoof
-    { const [h0, k0, hk, hf] = LG.far; cap(h0, k0, 13, 9, -12, 6, 0.32); cap(k0, hk, 7.6, 5, -11, 6, 0.32); cap(hk, hf, 4.6, 3.6, -10, 1, 0.32);
-      ell([hf[0] + 1.5, hf[1] - 1.5], 6.6, 3.8, 0, -9, 3, 0.3); }
+    // far leg (set back, darker): a thick thigh, a heavy calf, the ankle and a broad three-clawed foot
+    const leg = (P, z, dk, near) => { const [h0, k0, an, to] = P, ta = Math.atan2(k0[1] - h0[1], k0[0] - h0[0]), sa = Math.atan2(an[1] - k0[1], an[0] - k0[0]);
+      cap(h0, k0, 13.6, 9.6, z, 1, dk); ell(lerp2(h0, k0, 0.42), 12.4, 9.4, ta, z + 2, 1, dk, 9);                     // thigh, its great muscle
+      ell(k0, 7.6, 6.8, 0, z + 2.5, 1, dk);                                                                          // knee
+      cap(k0, an, 8.4, 5.4, z + 1, 1, dk); ell([lerp2(k0, an, 0.34)[0] - 3.4, lerp2(k0, an, 0.34)[1]], 6.2, 9.6, sa - 1.57, z, 1, dk + 0.04, 6); // shin, the calf behind
+      ell(an, 5.6, 4.8, 0, z + 1.5, 1, dk);                                                                          // ankle
+      ell(lerp2(an, to, 0.5), 9.2, 3.9, Math.atan2(to[1] - an[1], to[0] - an[0]), z + 2, 1, dk + 0.02, 4);           // the foot, flat and broad
+      for (let i = 0; i < 3; i++) cap([to[0] - 1, to[1] - 2.6 + i * 1.5], [to[0] + 6 - i * 0.6, to[1] + 0.6 + i * 0.5], 1.9, 0.35, z + 3 + i, 3, dk); // claws
+      cap([an[0] - 3, an[1] - 1], [an[0] - 10, an[1] + 1.5], 2.4, 0.4, z - 1, 2, dk);                                 // a horn spur off the heel
+      cap([k0[0] + 2, k0[1] - 3], [k0[0] + 8, k0[1] - 8.5], 2.3, 0.4, z + 4, 2, dk);                                 // and one jutting from the knee
+    };
+    leg(LG.far, -12, 0.32, false);
     // tail: a lash from the rump down to a tuft on the ground
     { const tw = Math.sin(ph * 1.57) * 3, pts = [T0(-18, -64), T0(-34, -54 + tw), T0(-46, -36), T0(-46 + tw, -16), T0(-38, -6)];
       for (let i = 0; i < pts.length - 1; i++) cap(pts[i], pts[i + 1], 3.4 - i * 0.6, 3 - i * 0.6, -14, 1, 0.22);
@@ -261,9 +285,10 @@
     ell(T0(-2, -127), 17, 9, -0.2, 3, 1);
     ell(T0(19, -112), 11, 9, -0.4, 8, 1, 0, 8);                                               // near pec
     // near leg (forward)
-    { const [h0, k0, hk, hf] = LG.near; cap(h0, k0, 14, 9, 10, 6); ell(lerp2(h0, k0, 0.4), 12, 8.6, Math.atan2(k0[1] - h0[1], k0[0] - h0[0]), 12, 6, 0, 9);
-      cap(k0, hk, 8, 5.4, 11, 6); ell(k0, 6.4, 5.8, 0, 13, 6); cap(hk, hf, 4.8, 3.8, 11, 1);
-      ell([hf[0] + 1.5, hf[1] - 1.5], 7.2, 4, 0, 12, 3); }
+    leg(LG.near, 10, 0, true);
+    // a ragged wrap of black fur slung round his hips, hanging in strips over the thighs
+    for (const [x0, y0, x1, y1, r, z] of [[-10, -70, -12, -50, 7, -6], [-2, -71, -3, -47, 7, 18], [7, -72, 9, -44, 7.4, 22], [15, -72, 18, -51, 6.6, 23], [22, -74, 26, -57, 5.6, 22]])
+      cap(T0(x0, y0), T0(x1, y1), r, r * 0.62, z, 6, z < 0 ? 0.22 : 0.04);
     // neck and head: a thick neck, a broad goat skull, a heavy brow, a long muzzle, slack jaw and a goat's beard
     cap(T0(8, -126), HD, 10.5, 8, 2, 1);
     ell(HD, 12.5, 11.5, 0, 4, 1);
@@ -279,15 +304,16 @@
       for (let i = 0; i <= n; i++) { const t = i / n, th = -1.3 - t * turns, r = r0 * (1 - t * 0.6); pts.push([ccx + Math.cos(th) * r, ccy + Math.sin(th) * r]); }
       for (let i = 0; i < n; i++) { const t = i / n, w = 5.4 - t * 3.6; cap(pts[i], pts[i + 1], w, 5.4 - (i + 1) / n * 3.6, z + (dark ? 0 : t * 4), 2, dark); }
       return pts; };
-    horn(-4, -3, -2, 0.42, 13, 5.4);
+    const hornFarPts = horn(-4, -3, -2, 0.42, 13, 5.4);
     const hornPts = horn(-7, -2, 10, 0, 15, 5.6);
+    const crownSegs = [];
     if (P2) { // the crown of his last form: a ring of black horns rising from the brow and skull, and two brow spikes
-      for (const [ox, oy, a, L, z] of [[-6, -10, -1.9, 15, 2], [-1, -12, -1.65, 18, 5], [4, -11, -1.4, 14, 7], [9, -8, -1.1, 10, 9]])
-        cap(Hp(ox, oy), Hp(ox + Math.cos(a) * L, oy + Math.sin(a) * L), 2.6, 0.5, z, 2, 0);
+      for (const [ox, oy, a, L, z] of [[-6, -10, -1.9, 15, 2], [-1, -12, -1.65, 18, 5], [4, -11, -1.4, 14, 7], [9, -8, -1.1, 10, 9]]) {
+        const p0 = Hp(ox, oy), p1 = Hp(ox + Math.cos(a) * L, oy + Math.sin(a) * L); cap(p0, p1, 2.6, 0.5, z, 2, 0); crownSegs.push([p0[0], p0[1], p1[0], p1[1], 2]); }
       cap(Hp(10, -7), Hp(17, -15), 2, 0.4, 10, 2, 0);
       for (let i = 0; i < 4; i++) cap(T0(-6 - i * 7, -124 + i * 2), T0(-12 - i * 7, -138 + i * 2), 2.2, 0.4, 4, 2, 0.1); // spines along the back
     }
-    // near arm in front: shoulder, bicep, forearm, the clawed hand on the wand
+    // near arm in front: shoulder, bicep, forearm, the clawed hand on the staff
     cap(NS, NE, 7.8, 6.6, 24, 1); ell(lerp2(NS, NE, 0.45), 7.4, 6.2, Math.atan2(NE[1] - NS[1], NE[0] - NS[0]), 26, 1, 0, 6);
     cap(NE, NH, 7.6, 5.6, 25, 1); ell(lerp2(NE, NH, 0.35), 7.4, 6.2, Math.atan2(NH[1] - NE[1], NH[0] - NE[0]), 27, 1, 0, 6);
     ell(NS, 13, 11.5, -0.3, 28, 1, 0, 10);
@@ -355,27 +381,39 @@
     const line = (x1, y1, x2, y2, w, c2) => { g.strokeStyle = c2; g.lineWidth = Math.max(1, w * k); g.lineCap = 'round'; g.beginPath(); g.moveTo(x1 * k, y1 * k); g.lineTo(x2 * k, y2 * k); g.stroke(); };
     const disc = (x, y, r, c2) => { g.fillStyle = c2; g.beginPath(); g.ellipse(x * k, y * k, Math.max(0.6, r * k), Math.max(0.6, r * k), 0, 0, 7); g.fill(); };
 
-    // ---------------- the Wand of Orcus: a long rod of bone crowned with a skull ----------------
-    const aa = atk === 1 ? -2.35 : atk === 2 ? 0.55 : -1.05 + sw * 0.04, wdx = Math.cos(aa), wdy = Math.sin(aa), wnx = -wdy, wny = wdx, WL = 62;
+    // ---------------- the Staff of Orcus: a tall haft of fused bone, iron-shod, crowned with a skull ----------------
+    // idle and walking it stands planted on the ground beside him, gripped mid-haft; the windup lifts it back over his
+    // head and the strike brings the skull down in front of him
     const hx = NH[0], hy = NH[1];
-    let skull = null;
+    let skull = null, b0, b1;
+    if (atk === 1) { const a = -2.4, dx = Math.cos(a), dy = Math.sin(a); b1 = [hx + dx * 96, hy + dy * 96]; b0 = [hx - dx * 72, hy - dy * 72]; }
+    else if (atk === 2) { const a = 0.72, dx = Math.cos(a), dy = Math.sin(a); b1 = [hx + dx * 74, hy + dy * 74]; b0 = [hx - dx * 92, hy - dy * 92]; }
+    else { b0 = T0(46 + sw * 3, 0); const dx = hx - b0[0], dy = hy - b0[1], dl = Math.hypot(dx, dy) || 1; b1 = [b0[0] + (dx / dl) * 196, b0[1] + (dy / dl) * 196]; }
     if (!noWand) {
-      const b0 = [hx - wdx * 14, hy - wdy * 14], b1 = [hx + wdx * WL, hy + wdy * WL];
-      line(b0[0], b0[1], b1[0], b1[1], 3.4, '#2a241c');                                        // the rod's dark edge
-      line(b0[0] + wnx * 0.4, b0[1] + wny * 0.4, b1[0] + wnx * 0.4, b1[1] + wny * 0.4, 2.4, '#b8ac8c'); // bone
-      line(b0[0] - wnx * 0.7, b0[1] - wny * 0.7, b1[0] - wnx * 0.7, b1[1] - wny * 0.7, 0.9, '#e8e0c8');  // its lit edge
-      for (let s = 0.05; s < 1; s += 0.17) { const p = lerp2(b0, b1, s); line(p[0] - wnx * 1.8, p[1] - wny * 1.8, p[0] + wnx * 1.8, p[1] + wny * 1.8, 1.1, '#3a3026'); } // joints of fused bone
-      line(b1[0] - wdx * 4 - wnx * 3.4, b1[1] - wdy * 4 - wny * 3.4, b1[0] - wdx * 4 + wnx * 3.4, b1[1] - wdy * 4 + wny * 3.4, 2.4, P2 ? '#1a1416' : '#2c2a30'); // iron collar
-      for (const s of [-1, 0, 1]) line(b1[0] - wdx * 3 + wnx * s * 3, b1[1] - wdy * 3 + wny * s * 3, b1[0] - wdx * 8 + wnx * s * 6.5, b1[1] - wdy * 8 + wny * s * 6.5, 1.1, '#1a181c'); // its prongs
-      // the skull, facing forward along the rod's tip
-      const sc = [b1[0] + wdx * 4.2, b1[1] + wdy * 4.2];
-      disc(sc[0], sc[1], 6.4, '#2a241c'); disc(sc[0] - 0.4, sc[1] - 0.6, 5.6, '#cfc4a2'); disc(sc[0] - 1.6, sc[1] - 2, 3, '#ece4cc'); // cranium, lit top-left
-      line(sc[0] + 1, sc[1] + 4.6, sc[0] + 5, sc[1] + 4.2, 2.4, '#b2a684');                                                        // jaw
-      for (let i = 0; i < 4; i++) line(sc[0] + 0.8 + i * 1.3, sc[1] + 3.6, sc[0] + 0.8 + i * 1.3, sc[1] + 5.2, 0.5, '#2a241c');     // teeth
-      disc(sc[0] + 1.8, sc[1] - 0.2, 1.6, '#0c0a08'); disc(sc[0] + 4.6, sc[1] + 0.2, 1.2, '#0c0a08');                              // sockets
-      line(sc[0] + 3.4, sc[1] + 1.8, sc[0] + 3.8, sc[1] + 2.8, 0.8, '#0c0a08');                                                    // nose
+      const L0 = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) || 1, wdx = (b1[0] - b0[0]) / L0, wdy = (b1[1] - b0[1]) / L0, wnx = -wdy, wny = wdx;
+      const at = (s2, o = 0) => [b0[0] + wdx * L0 * s2 + wnx * o, b0[1] + wdy * L0 * s2 + wny * o];
+      line(b0[0], b0[1], b1[0], b1[1], 4.6, '#241e17');                                                      // the haft's dark edge
+      line(b0[0] + wnx * 0.5, b0[1] + wny * 0.5, b1[0] + wnx * 0.5, b1[1] + wny * 0.5, 3.2, P2 ? '#8e8468' : '#a89c7c'); // bone
+      line(b0[0] - wnx * 0.9, b0[1] - wny * 0.9, b1[0] - wnx * 0.9, b1[1] - wny * 0.9, 1.1, P2 ? '#c8c0a4' : '#e2d8bc'); // its lit edge
+      for (let s2 = 0.1; s2 < 0.86; s2 += 0.075) { const p = at(s2); line(p[0] - wnx * 2.3, p[1] - wny * 2.3, p[0] + wnx * 2.3, p[1] + wny * 2.3, 1.2, '#3a3026'); } // joints of fused vertebrae
+      for (const s2 of [0.3, 0.62]) { const p = at(s2), q = at(s2 + 0.025); line(p[0] - wnx * 3, p[1] - wny * 3, p[0] + wnx * 3, p[1] + wny * 3, 2.2, '#24222a'); line(q[0] - wnx * 2.8, q[1] - wny * 2.8, q[0] + wnx * 2.8, q[1] + wny * 2.8, 1.4, '#3c3a44'); } // iron bands
+      line(b0[0], b0[1], at(0.06)[0], at(0.06)[1], 4.4, '#1e1c22');                                          // the iron shoe
+      line(b0[0] - wdx * 3.2, b0[1] - wdy * 3.2, b0[0], b0[1], 2, '#2e2c34');                               // its spike
+      // the head: an iron collar and four hooked prongs cradling the skull
+      const cP = at(0.94);
+      line(cP[0] - wnx * 4.4, cP[1] - wny * 4.4, cP[0] + wnx * 4.4, cP[1] + wny * 4.4, 3, P2 ? '#1a1416' : '#2c2a30');
+      for (const sd of [-1, -0.4, 0.4, 1]) { const q0 = [cP[0] + wnx * sd * 3.6, cP[1] + wny * sd * 3.6], q1 = [b1[0] + wnx * sd * 7.2 + wdx * 4, b1[1] + wny * sd * 7.2 + wdy * 4], q2 = [q1[0] - wnx * sd * 2 + wdx * 3.4, q1[1] - wny * sd * 2 + wdy * 3.4];
+        line(q0[0], q0[1], q1[0], q1[1], 1.5, '#16141a'); line(q1[0], q1[1], q2[0], q2[1], 1.1, '#16141a'); }
+      // the skull, upright and facing forward, set on the haft's top
+      const sc = [b1[0] + wdx * 6.5, b1[1] + wdy * 6.5];
+      disc(sc[0], sc[1], 8.4, '#241e17'); disc(sc[0] - 0.5, sc[1] - 0.8, 7.5, P2 ? '#b8ae8e' : '#cfc4a2'); disc(sc[0] - 2.2, sc[1] - 2.8, 4, P2 ? '#d8d0b6' : '#ece4cc'); // cranium, lit top-left
+      line(sc[0] + 1.2, sc[1] + 6.2, sc[0] + 6.8, sc[1] + 5.6, 3.2, '#b2a684');                                                     // jaw
+      for (let i = 0; i < 5; i++) line(sc[0] + 0.8 + i * 1.4, sc[1] + 4.8, sc[0] + 0.8 + i * 1.4, sc[1] + 6.8, 0.6, '#2a241c');      // teeth
+      disc(sc[0] + 2.2, sc[1] - 0.2, 2.1, '#0c0a08'); disc(sc[0] + 6, sc[1] + 0.3, 1.5, '#0c0a08');                                 // sockets
+      line(sc[0] + 4.4, sc[1] + 2.4, sc[0] + 4.9, sc[1] + 3.7, 1, '#0c0a08');                                                       // nose
+      line(sc[0] - 4, sc[1] - 3, sc[0] - 1, sc[1] - 0.5, 0.7, '#5a4e3a');                                                           // a crack across the brow
       skull = sc;
-      for (let i = 0; i < 3; i++) line(hx - 3 + i * 2.7, hy - 2.5, hx - 2 + i * 2.7, hy + 2.8, 1.6, '#141814');                     // claws over the grip
+      for (let i = 0; i < 3; i++) line(hx - 3.4 + i * 3, hy - 3, hx - 2.2 + i * 3, hy + 3.2, 1.8, '#141814');                       // claws over the grip
     }
 
     // ---------------- finish, then the glow that sits on top ----------------
@@ -388,10 +426,10 @@
     { const [mx0, my0] = P2px(Hp(6, 8)), [mx1, my1] = P2px(Hp(18, 11)), n = Math.max(3, mx1 - mx0); // the mouth: a seam of grave-light between his jaws
       for (let i = 0; i <= n; i++) { const t = i / n, x = Math.round(mx0 + (mx1 - mx0) * t), y = Math.round(my0 + (my1 - my0) * t) + (i % 3 === 1 ? -1 : 0);
         g.fillStyle = P2 ? (i % 3 === 1 ? '#eafff0' : '#24c866') : (i % 3 === 1 ? '#8affb4' : '#1a6a34'); g.fillRect(x, y, 1, 1); } }
-    if (skull) { const [sx, sy] = P2px(skull), [s2x, s2y] = P2px([skull[0] + 2.8, skull[1] + 0.2]);
-      g.fillStyle = NECRO; g.fillRect(sx + Math.round(1.8 * k) - 1, sy - 1, 2, 2); g.fillRect(s2x + 1, s2y - 1, 2, 2);
-      g.fillStyle = '#ffffff'; g.fillRect(sx + Math.round(1.8 * k) - 1, sy - 1, 1, 1);
-      for (let i = 0; i < (P2 ? 7 : 4); i++) { const a = -1.57 + (i - 3) * 0.45 + Math.sin(ph + i) * 0.15, r = 6 + ((i * 7 + ph * 3) % 5); dot([skull[0] + Math.cos(a) * r, skull[1] + Math.sin(a) * r], i % 2 ? '#8affb4' : '#24c866'); } }
+    if (skull) { const [sx, sy] = P2px([skull[0] + 2.2, skull[1] - 0.2]), [s2x, s2y] = P2px([skull[0] + 6, skull[1] + 0.3]);
+      g.fillStyle = NECRO; g.fillRect(sx - 1, sy - 1, 2, 2); g.fillRect(s2x - 1, s2y - 1, 2, 2);
+      g.fillStyle = '#ffffff'; g.fillRect(sx - 1, sy - 1, 1, 1);
+      for (let i = 0; i < (P2 ? 7 : 4); i++) { const a = -1.57 + (i - 3) * 0.45 + Math.sin(ph + i) * 0.15, r = 10 + ((i * 7 + ph * 3) % 5); dot([skull[0] + Math.cos(a) * r, skull[1] + Math.sin(a) * r], i % 2 ? '#8affb4' : '#24c866'); } }
     if (P2) { // grave-fire licking up off his shoulders, horns and back
       const flame = (bx, byy, h, s) => { for (let i = 0; i < h; i++) { const t = i / h, w = Math.max(1, Math.round((1 - t) * s)); const [x, y] = P2px([bx + Math.sin(ph * 1.6 + i * 0.9) * 1.6 * t, byy - i]);
         g.fillStyle = t < 0.3 ? '#eafff0' : t < 0.65 ? '#8affb4' : '#24c866'; g.fillRect(x - (w >> 1), y, w, 1); } };
@@ -401,7 +439,15 @@
     } else for (let i = 0; i < 3; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; dot([cx - 18 + i * 16, by - 30 - r2 * 20], '#3a6a3a'); } // rot rising off him
 
     cv._k = k;
-    return frame(cv, k, cx, by, P2 ? 168 : 154, HD[0] + 8, HD[1] - 2, 26);
+    // the ragdoll's skeleton: neck under the skull, hips at the haunches, both arms, both legs (to mid-foot), and the staff
+    // end to end (from the iron shoe to the skull) in the near hand
+    const ft = (L) => lerp2(L[2], L[3], 0.4);
+    return withJ(frame(cv, k, cx, by, P2 ? 168 : 154, HD[0] + 8, HD[1] - 2, 26), k, cx, by, { neck: lerp2(T0(8, -126), HD, 0.25), pelvis: T0(0, -66), head: HD, hr: 12, tw: 19, aw: 6.4, lw: 8,
+      shF: NS, elF: NE, haF: NH, shB: FS, elB: FE, haB: FH, hipF: LG.near[0], knF: LG.near[1], ftF: ft(LG.near), hipB: LG.far[0], knB: LG.far[1], ftB: ft(LG.far),
+      wpn: !noWand ? [b0[0], b0[1], skull ? skull[0] : b1[0], skull ? skull[1] : b1[1], 2.8] : undefined, loose: true,
+      wings: [[farW, false], [nearW, true]].map(([w, near]) => ({ at: w.J, near, segs: [[w.J[0], w.J[1], w.Wr[0], w.Wr[1], 5]].concat(w.F.concat([w.E]).map((t) => [w.Wr[0], w.Wr[1], t[0], t[1], 6])) })), // (his wings hinge at his back)
+      bodyX: ((tw) => { const P = [T0(-18, -64), T0(-34, -54 + tw), T0(-46, -36), T0(-46 + tw, -16), T0(-38, -6)]; return P.slice(1).map((q, i) => [P[i][0], P[i][1], q[0], q[1], 3.4 - i * 0.6]); })(Math.sin(ph * 1.57) * 3), // (his tail, with his body)
+      headX: [hornFarPts, hornPts].flatMap((H) => [0, 6, 12, 18, 24].map((i) => [H[i][0], H[i][1], H[i + 6][0], H[i + 6][1], Math.max(1.6, 5.4 - (i / 30) * 3.6)])).concat(crownSegs) }); // (the ram horns and his crown go with his head) // (planted on the ground: a loose grip, so the corpse can't stand on it)
   }
   A.register('orcus', (pose, tier) => orcusArt(pose, tier, false));
   A.register('orcus2', (pose, tier) => orcusArt(pose, tier, true));
@@ -463,12 +509,12 @@
   // ======================================================================================
   function revive(B, o = {}) {
     if (!B || !B.api) return null;
-    const f = B.orcusFall || (() => { const d = B.units.find((u) => u.def && u.def.id === 'orcus'); return d ? { x: d.x, y: d.y, face: d.face } : { x: (B.T && B.T.W ? B.T.W : 640) - 90, y: (B.T && B.T.H ? B.T.H : 272) / 2, face: -1 }; })();
+    const f = B.finalFall || (() => { const d = B.units.find((u) => u.def && u.def.id === 'orcus'); return d ? { x: d.x, y: d.y, face: d.face } : { x: (B.T && B.T.W ? B.T.W : 640) - 90, y: (B.T && B.T.H ? B.T.H : 272) / 2, face: -1 }; })();
     const u = B.api.summon(null, 'orcus_ascended', 1, f.x, f.y, { team: 1 });
     if (!u) return null;
     u.summoned = false; u.card.boss = true; u.card.uid = 'boss2';
-    u.maxhp *= 1.25; u.hp = u.maxhp; u.atk *= 1.15; u.face = f.face || -1; u.mana = u.manaMax * 0.5;
-    B.orcusFall = null; B.orcusPhase = 2;
+    u.maxhp *= TUNE.hp2; u.hp = u.maxhp; u.atk *= TUNE.atk2; u.face = f.face || -1; u.mana = u.manaMax * 0.5;
+    B.finalFall = null; B.finalPhase = 2; B.orcusPhase = 2;
     B.over = false; B.winner = -1; B.endT = 0;
     B.sdShift = B.time; // the overtime clock starts over for his last stand
     const api = B.api; api.FX.ring(u.x, u.y, 96, NECRO); api.FX.ring(u.x, u.y, 64, VIOLET); motes(api, u.x, u.y, 4, 60, NECRO, 120);
@@ -480,113 +526,27 @@
   }
 
   // ======================================================================================
-  // SCENE CONTROLLER: the false victory, the hand that tears it down, and the rising
+  // SCENE CONTROLLER (js/finalboss.js) with his hand: it bursts up from below, grabs the box, tears it in two and drags it
+  // down into the grave-light; then he rises where he fell
   // ======================================================================================
   const ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
   const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
-  function scene(getB, s, restart) {
-    addFlavor();
-    const ctl = { stage: s.orcusPhase === 2 ? 2 : 1, cin: null, rise: null, flames: [], scraps: [] };
-    ctl.fake = () => { const B = getB(); return ctl.stage === 1 && !!B && B.over && B.winner === 0; };
-    ctl.label = () => 'Continue to accolades';
-    ctl.active = () => !!(ctl.cin || ctl.rise);
-    // the battle's result is in (from finish()): a false victory keeps the fight going in the save; the true one closes it
-    // (the false victory pays and tallies nothing: the true end tallies the whole battle, both phases, from the same field.
-    // If the game is reloaded mid-phase-2 the fight restarts in his last form, so phase 1's share is kept in the save.)
-    ctl.reloaded = ctl.stage === 2;
-    ctl.onFinish = (won) => {
-      const B = getB();
-      if (won && ctl.stage === 1 && B) {
-        s.orcusPhase = 2; s.inBattle = s.node;
-        let rows = []; try { rows = B.statRows ? B.statRows() : []; } catch (e) { rows = []; }
-        s.orcusP1 = { kills: B.units.filter((u) => u.team === 1 && !u.alive).length, lost: B.units.filter((u) => u.team === 0 && !u.summoned && !u.alive).length,
-          rows: rows.filter((r) => r.team === 0).map((r) => ({ team: 0, spell: r.spell, dmg: r.dmg || 0, tank: r.tank || 0, heal: r.heal || 0, card: r.card ? { uid: r.card.uid } : null, id: r.id, tier: r.tier, summoned: r.summoned, key: r.key })) };
-        return;
-      }
-      // the end of his last stand (won or lost): add phase 1's share if this field only held phase 2
-      const P1 = s.orcusP1;
-      if (P1 && ctl.reloaded && s.stats) {
-        s.stats.kills = (s.stats.kills || 0) + (P1.kills || 0);
-        if (G.runTally) { G.runTally({ statRows: () => P1.rows, units: [] }, won); s.stats.battles = Math.max(0, (s.stats.battles || 0) - 1); }
-        s.stats.lost = (s.stats.lost || 0) + (P1.lost || 0);
-      }
-      if (ctl.stage === 2) s.orcusP1 = null;
-      if (won) s.orcusPhase = 0; // (a loss keeps it: the run ends on Continue, and a retry could only ever be his last form)
-    };
-    // the trap is sprung: grab what's on screen of the box, and the hand comes for it
-    ctl.tear = (x, y, w, h) => {
-      if (ctl.cin) return;
-      let snap = null;
-      try { const cvs = G.ctx.canvas, S2 = G.S, sx = Math.round(x * S2 + (G.OX || 0)), sy = Math.round(y * S2 + (G.OY || 0)), sw = Math.round(w * S2), shh = Math.round(h * S2);
-        const [sc, sg] = A.canvas(sw, shh); sg.drawImage(cvs, sx, sy, sw, shh, 0, 0, sw, shh); snap = sc; } catch (e) { snap = null; }
-      ctl.cin = { t: 0, x, y, w, h, snap, roared: false, grab: false, ripped: false };
-      G.Sfx.play('thud'); const B = getB(); if (B) B.shake = Math.max(B.shake || 0, 4);
-    };
-    ctl.update = (dt) => {
-      const B = getB();
-      if (B && B.orcusFall) B.orcusFall.t += dt;
-      const c2 = ctl.cin;
-      if (c2) {
-        c2.t += dt;
-        if (!c2.roared && c2.t > 0.92) { c2.roared = true; G.Sfx.play('roar'); if (B) B.shake = Math.max(B.shake || 0, 10); }
-        if (!c2.spoke && c2.t > 1.0) { c2.spoke = true; if (G.Voice) G.Voice.say('orcus', 'NOT YET.'); } // the words come with the hand
-        if (!c2.ripped && c2.t > 1.2) { c2.ripped = true; G.Sfx.play('packTear'); G.Sfx.play('boom'); if (B) B.shake = Math.max(B.shake || 0, 16);
-          for (let i = 0; i < 26; i++) ctl.scraps.push({ x: c2.x + c2.w / 2 + (Math.random() - 0.5) * 30, y: c2.y + c2.h * 0.45 + (Math.random() - 0.5) * c2.h * 0.6, vx: (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 180, r: Math.random() * 6, vr: (Math.random() - 0.5) * 12, s: 3 + Math.random() * 5, life: 1.6 }); }
-        if (c2.t > 0.3 && c2.t < 3.2) for (let i = 0; i < (c2.t > 1.1 ? 5 : 2); i++) ctl.flames.push({ x: Math.random() * G.W, y: G.H + 4, vx: (Math.random() - 0.5) * 20, vy: -(60 + Math.random() * 160) * (c2.t > 1.1 ? 1.4 : 0.7), life: 0.7 + Math.random() * 0.9, s: 3 + Math.random() * 5 });
-        if (c2.t > 2.6 && !ctl.rise) { ctl.rise = { t: 0, spawned: false }; G.Sfx.play('roar'); }
-      }
-      for (const p of ctl.flames) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
-      ctl.flames = ctl.flames.filter((p) => p.life > 0);
-      for (const p of ctl.scraps) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.r += p.vr * dt; p.life -= dt; }
-      ctl.scraps = ctl.scraps.filter((p) => p.life > 0 && p.y < G.H + 20);
-      const r = ctl.rise;
-      if (r) {
-        r.t += dt;
-        if (B && r.t > 0.2 && !r.cr) { r.cr = true; if (B.T && B.T.crater && B.orcusFall) B.T.crater(B.orcusFall.x, B.orcusFall.y, 14); B.shake = Math.max(B.shake || 0, 8); G.Sfx.play('boom'); }
-        if (B && B.orcusFall && r.t < 2.2 && B.api) { const f = B.orcusFall; if (Math.random() < dt * 40) motes(B.api, f.x + (Math.random() - 0.5) * 50, f.y + (Math.random() - 0.5) * 10, 2, 1, Math.random() < 0.3 ? VIOLET : NECRO, 30); }
-        if (!r.spawned && r.t > 2.2) { r.spawned = true; if (B) revive(B); ctl.stage = 2; s.orcusPhase = 2; s.inBattle = s.node; G.Run.save(); restart(); }
-        if (r.t > 3) { ctl.rise = null; ctl.cin = null; }
-      }
-      return false;
-    };
-    // in the world (inside the camera): his fallen husk, then the rising
-    ctl.drawWorld = (c, t) => {
-      const B = getB(); if (!B) return;
-      const f = B.orcusFall, r = ctl.rise;
-      if (f && f.spr && (!r || r.t < 1.2)) { // the husk: on his knees, slumped, grey and smoking
-        const fr = f.spr.walk[0], col = Math.min(1, f.t / 0.8), sink = ease(f.t / 1.1), fade = r ? 1 - clamp01((r.t - 0.4) / 0.8) : 1;
-        c.save(); c.translate(Math.round(f.x), Math.round(f.y)); if ((f.face || -1) < 0) c.scale(-1, 1);
-        c.globalAlpha = fade; c.scale(1, 1 - 0.32 * sink); c.rotate(0.12 * sink);
-        c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
-        c.globalAlpha = fade * (0.35 + 0.35 * col); c.drawImage(G.tintOf ? G.tintOf(fr.c, '#2a322a') : fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
-        if (r) { c.globalAlpha = fade * clamp01(r.t / 0.5) * 0.8; c.drawImage(G.tintOf ? G.tintOf(fr.c, NECRO) : fr.c, -Math.round(fr.ax), -Math.round(fr.ay)); }
-        c.restore();
-        if (!r && Math.random() < 0.35) { c.fillStyle = 'rgba(70,90,70,0.5)'; const sx = f.x + (Math.random() - 0.5) * 40, sy = f.y - Math.random() * 70; c.fillRect(sx | 0, sy | 0, 2, 2); }
-      }
-      if (r && f) { // a column of grave-fire, and his last form climbing out of the earth
-        const a = clamp01(r.t / 0.4) * (1 - clamp01((r.t - 2.6) / 0.4));
-        const colH = 40 + 160 * ease(r.t / 1.2), w0 = 30 + 20 * Math.sin(t * 7);
-        const gr = c.createLinearGradient(0, f.y - colH, 0, f.y);
-        gr.addColorStop(0, 'rgba(36,200,102,0)'); gr.addColorStop(0.5, `rgba(36,200,102,${0.35 * a})`); gr.addColorStop(1, `rgba(176,106,255,${0.5 * a})`);
-        c.fillStyle = gr; c.fillRect(f.x - w0 / 2, f.y - colH, w0, colH);
-        c.fillStyle = `rgba(234,255,240,${0.55 * a})`; c.fillRect(f.x - 3, f.y - colH * 0.9, 6, colH * 0.9);
-        c.strokeStyle = `rgba(106,255,138,${0.8 * a})`; c.lineWidth = 2; c.beginPath(); c.ellipse(f.x, f.y, 30 + 40 * ease(r.t / 1.4), 10 + 14 * ease(r.t / 1.4), 0, 0, 7); c.stroke();
-        if (r.t > 0.7 && !r.spawned) { // rising: clipped at the ground line, so he climbs up out of it
-          let S2 = null; try { S2 = G.Art.sprite('orcus2', 1); } catch (e) { S2 = null; }
-          if (S2) { const fr = S2.atk[0], up = ease((r.t - 0.7) / 1.4), sc = 0.82 + 0.18 * up;
-            c.save(); c.beginPath(); c.rect(f.x - 200, f.y - 400, 400, 400 + 2); c.clip();
-            c.translate(Math.round(f.x), Math.round(f.y + (1 - up) * fr.ay * 0.95)); if ((f.face || -1) < 0) c.scale(-1, 1); c.scale(sc, sc);
-            c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
-            c.globalAlpha = 0.5 * (1 - up); c.drawImage(G.tintOf ? G.tintOf(fr.c, NECRO) : fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
-            c.restore(); }
-        }
-      }
-    };
+  const cine = {
+    start(c2, ctl, B) { Object.assign(c2, { roared: false, ripped: false, flames: [], scraps: [] }); G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 4); },
+    update(c2, dt, ctl, B) {
+      if (!c2.roared && c2.t > 0.92) { c2.roared = true; G.Sfx.play('roar'); if (B) B.shake = Math.max(B.shake || 0, 10); }
+      if (!c2.spoke && c2.t > 1.0) { c2.spoke = true; if (G.Voice) G.Voice.say('orcus', 'NOT YET.'); } // the words come with the hand
+      if (!c2.ripped && c2.t > 1.2) { c2.ripped = true; G.Sfx.play('packTear'); G.Sfx.play('boom'); if (B) B.shake = Math.max(B.shake || 0, 16);
+        for (let i = 0; i < 26; i++) c2.scraps.push({ x: c2.x + c2.w / 2 + (Math.random() - 0.5) * 30, y: c2.y + c2.h * 0.45 + (Math.random() - 0.5) * c2.h * 0.6, vx: (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 180, r: Math.random() * 6, vr: (Math.random() - 0.5) * 12, s: 3 + Math.random() * 5, life: 1.6 }); }
+      if (c2.t > 0.3 && c2.t < 3.2) for (let i = 0; i < (c2.t > 1.1 ? 5 : 2); i++) c2.flames.push({ x: Math.random() * G.W, y: G.H + 4, vx: (Math.random() - 0.5) * 20, vy: -(60 + Math.random() * 160) * (c2.t > 1.1 ? 1.4 : 0.7), life: 0.7 + Math.random() * 0.9, s: 3 + Math.random() * 5 });
+      for (const p of c2.flames) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+      c2.flames = c2.flames.filter((p) => p.life > 0);
+      for (const p of c2.scraps) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.r += p.vr * dt; p.life -= dt; }
+      c2.scraps = c2.scraps.filter((p) => p.life > 0 && p.y < G.H + 20);
+    },
     // on screen: the box (as it was) grabbed by the hand, torn in two and dragged down; flames rising from below
-    ctl.drawScreen = (c, t) => {
-      const c2 = ctl.cin;
-      if (!c2) return false;
-      const T = c2.t, B = getB();
+    draw(c, c2, ctl, B, t) {
+      const T = c2.t;
       // the dark: everything dims, and a crack of grave-light opens along the bottom of the screen
       const dim = 0.62 * (1 - 0.35 * clamp01(T / 1.2)) * (1 - clamp01((T - 1.8) / 1.2)); // (the box's own dimming, then the field shows through for the rising)
       if (dim > 0) { c.fillStyle = `rgba(4,8,6,${dim})`; c.fillRect(0, 0, G.W, G.H); }
@@ -617,35 +577,48 @@
           if (T > 0.95) { c.fillStyle = `rgba(10,20,12,${0.35 * clamp01((T - 0.95) / 0.4)})`; c.fillRect(bx, byy, bw, bh); } // the hand's shadow / grave-rot spreading over it
           c.restore();
         };
-        if (T < 1.2) drawHalf(-1), drawHalf(1); else { drawHalf(-1); drawHalf(1); }
+        drawHalf(-1); drawHalf(1);
         // the rip: a burning seam along the tear
         if (T > 1.2 && T < 2.2) { c.strokeStyle = `rgba(138,255,180,${0.9 * (1 - drag)})`; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 12; i++) { const x = ccx + ((i % 2) * 2 - 1) * 5, y = byy + (bh * i) / 12 + down; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
       }
       // the hand, drawn in chunky pixels over the box
       if (T > 0.3 && handTop < G.H + 10) { const im = handSprite(closed); c.imageSmoothingEnabled = false; c.drawImage(im, Math.round(ccx - hw / 2), Math.round(handTop), Math.round(hw), Math.round(hh)); }
       // scraps of the box and paper flying
-      for (const p of ctl.scraps) { c.save(); c.translate(p.x, p.y + down * 0.3); c.rotate(p.r); c.globalAlpha = Math.min(1, p.life); c.fillStyle = (p.s | 0) % 2 ? '#3a2a34' : '#d8b060'; c.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); c.restore(); }
+      for (const p of c2.scraps) { c.save(); c.translate(p.x, p.y + down * 0.3); c.rotate(p.r); c.globalAlpha = Math.min(1, p.life); c.fillStyle = (p.s | 0) % 2 ? '#3a2a34' : '#d8b060'; c.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); c.restore(); }
       // dark flames boiling up from below
-      for (const p of ctl.flames) { const a = clamp01(p.life * 1.4); c.globalAlpha = a; c.fillStyle = p.life > 0.6 ? '#0a1a10' : p.life > 0.35 ? '#1a8a4a' : '#6aff8a'; c.fillRect(p.x | 0, p.y | 0, p.s, p.s * 1.6); }
+      for (const p of c2.flames) { const a = clamp01(p.life * 1.4); c.globalAlpha = a; c.fillStyle = p.life > 0.6 ? '#0a1a10' : p.life > 0.35 ? '#1a8a4a' : '#6aff8a'; c.fillRect(p.x | 0, p.y | 0, p.s, p.s * 1.6); }
       c.globalAlpha = 1;
       // the words that come with the hand
       if (T > 1.0 && T < 2.9) { const a = clamp01((T - 1.0) / 0.3) * (1 - clamp01((T - 2.5) / 0.4)); c.globalAlpha = a;
         G.txt(c, '"NOT YET."', G.W / 2, Math.max(40, byy - 18), '#8affb4', 26, 'center', true, true); c.globalAlpha = 1; }
       c.restore();
-      return true;
-    };
-    return ctl;
+    },
+  };
+  function scene(getB, s, restart) {
+    addFlavor();
+    return G.FinalBoss.controller(getB, s, restart, {
+      phaseKey: 'orcusPhase', p1Key: 'orcusP1', revive: (B) => revive(B), sprite2: 'orcus2', riseAt: 2.6, spawnAt: 2.2, cine,
+      col: { husk: '#2a322a', a: '#24c866', b: '#b06aff', core: '#eafff0', ring: '#6aff8a', tint: NECRO },
+      riseFx: (api, f, dt) => { if (Math.random() < dt * 40) motes(api, f.x + (Math.random() - 0.5) * 50, f.y + (Math.random() - 0.5) * 10, 2, 1, Math.random() < 0.3 ? VIOLET : NECRO, 30); },
+    });
   }
 
-  // phase 2 after a reload: the fight restarts in his last form. There are no fallen on a fresh field for him to raise, so a
-  // small escort of the dead stands with him instead
+  // phase 2 after a reload: the fight restarts in his last form. There are no fallen on a fresh field for him to melt down, so a
+  // small escort of the damned stands with him instead (as strong as the old one: two Glabrezu for the two risen minotaurs,
+  // a horde of Lemures for the zombies)
   function army2() {
     const a = [{ card: { id: 'orcus_ascended', kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: 560, y: 146 }];
-    if (G.UNITS.skeleton_minotaur_minion) a.push({ card: { id: 'skeleton_minotaur_minion', kind: 'unit', tier: 2, uid: 'e0' }, x: 470, y: 96 }, { card: { id: 'skeleton_minotaur_minion', kind: 'unit', tier: 2, uid: 'e1' }, x: 470, y: 196 });
-    if (G.UNITS.zombies) a.push({ card: { id: 'zombies', kind: 'unit', tier: 3, uid: 'e2' }, x: 430, y: 146 });
+    if (G.UNITS.glabrezu) a.push({ card: { id: 'glabrezu', kind: 'unit', tier: 1, uid: 'e0' }, x: 470, y: 96 }, { card: { id: 'glabrezu', kind: 'unit', tier: 1, uid: 'e1' }, x: 470, y: 196 });
+    if (G.UNITS.lemure) a.push({ card: { id: 'lemure', kind: 'unit', tier: 3, uid: 'e2' }, x: 430, y: 146 });
     return a;
   }
-  function isFinal(kind, s) { return kind === 'boss' && !!s && s.stage >= G.BIOMES.length - 1 && !!G.UNITS.orcus; }
+  // his court at 3-3: the damned and the devils who drive them (no undead, no dragons: demons only), Orcus at the back
+  const COURT = ['lemure', 'lemure', 'dretch', 'dretch', 'quasit', 'imp', 'glabrezu', 'glabrezu', 'chain_devil', 'chain_devil', 'horned_devil', 'gorehowler', 'cerberus'];
+  function army(stage) { return G.FinalBoss.demonArmy(stage, { pool: COURT, budget: TUNE.budget, boss: 'orcus' }); }
+  function isFinal(kind, s) { return G.FinalBoss.is('orcus', kind, s); }
 
-  G.Orcus = { isFinal, army2, scene, revive, handSprite };
+  G.Orcus = { isFinal, army, army2, scene, revive, handSprite };
+  G.FinalBoss.register({ id: 'orcus', name: 'Orcus', unit: 'orcus', unit2: 'orcus_ascended', phaseKey: 'orcusPhase', p1Key: 'orcusP1',
+    fallLine: 'Orcus falls. The land is yours.', voice: 'orcus', isFinal, army, army2, scene, revive, handSprite,
+    tune: TUNE, setBudget: (b) => { TUNE.budget = b; } });
 })();

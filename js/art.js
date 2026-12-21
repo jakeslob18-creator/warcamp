@@ -39,10 +39,18 @@ G.ART_SHRINK = {
   beast_ape: [0.98, 0.95, 0.92],
   colossus: [0.96, 0.94, 0.93],
   ent: [0.98, 0.95, 0.93],
-  beast_yeti: [1, 0.99, 0.94]
+  beast_yeti: [1, 0.99, 0.94],
+  u_lich: [0.9, 0.9, 0.9] // v0.9.17: the Lich a little smaller
   // (drake_rider left at full size: 3–6% bought nothing, and at 0.94 its ragdoll split at the neck)
 };
 G.artScale = (key, tier) => { const f = G.ART_SHRINK[key]; return f ? f[Math.max(1, Math.min(3, tier | 0 || 1)) - 1] : 1; };
+// Room around a sprite, in canvas pixels [left, top, right, bottom], so no pose runs off its frame (a wing on the
+// downstroke, a tail tip, a lunging snout, an axe at the top of its swing). One pad per key (or one per tier), the same
+// for every frame of a set. The generator is untouched: G.Art.sprite() hands it a bigger canvas already shifted by the
+// pad (its transforms, setTransform(1,0,0,1,0,0) included, still mean the old canvas), then moves the frame's anchor,
+// face, neck cut, rope points and giant hand points by the same amount, so the unit stands exactly where it did.
+// Measured by /home/claude/work/spritebounds/check.js; filled in below the G.Art block.
+G.SPRITE_PAD = {};
 G.Art = (() => {
   const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -50,7 +58,28 @@ G.Art = (() => {
   const shade = (c, f) => { const [r, g, b] = hex(c); const k = (v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))));
     return '#' + [k(r), k(g), k(b)].map((v) => v.toString(16).padStart(2, '0')).join(''); };
 
-  function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; return [c, g]; }
+  // PADNOW: the pad of the generator now running (sprite() sets it). The first canvas it asks for, and every later one of
+  // the same size (its layers), comes back bigger; c._pad = [left, top, w, h] (h, w: the size asked for).
+  let PADNOW = null;
+  const CP = typeof CanvasRenderingContext2D !== 'undefined' ? CanvasRenderingContext2D.prototype : null;
+  function padCtx(g, l, t) {
+    g.translate(l, t);
+    g.setTransform = function (a, b, c, d, e, f) { if (a && typeof a === 'object') return CP.setTransform.call(this, a.a, a.b, a.c, a.d, a.e + l, a.f + t); return CP.setTransform.call(this, a, b, c, d, e + l, f + t); };
+    g.resetTransform = function () { return CP.setTransform.call(this, 1, 0, 0, 1, l, t); };
+    g.getTransform = function () { const m = CP.getTransform.call(this); m.e -= l; m.f -= t; return m; };
+    g.drawImage = function (img, ...a) { // a padded layer lands where its unpadded self would have, padding and all
+      const p = img && img._pad; if (!p) return CP.drawImage.call(this, img, ...a);
+      if (a.length === 2) return CP.drawImage.call(this, img, a[0] - p[0], a[1] - p[1]);
+      if (a.length === 4) { const sx = a[2] / p[2], sy = a[3] / p[3]; return CP.drawImage.call(this, img, a[0] - p[0] * sx, a[1] - p[1] * sy, img.width * sx, img.height * sy); }
+      return CP.drawImage.call(this, img, a[0] + p[0], a[1] + p[1], a[2], a[3], a[4], a[5], a[6], a[7]); };
+  }
+  function canvas(w, h) {
+    const P0 = PADNOW, pad = P0 && CP && (P0.w < 0 || (P0.w === w && P0.h === h)) ? P0.p : null;
+    if (pad && P0.w < 0) { P0.w = w; P0.h = h; }
+    const c = document.createElement('canvas'); c.width = w + (pad ? pad[0] + pad[2] : 0); c.height = h + (pad ? pad[1] + pad[3] : 0);
+    const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false;
+    if (pad) { padCtx(g, pad[0], pad[1]); c._pad = [pad[0], pad[1], w, h]; }
+    return [c, g]; }
 
   // drawing helpers bound to a context
   function pen(g) {
@@ -66,7 +95,11 @@ G.Art = (() => {
   // Post-process: hard alpha + rim light + shade + noise + outline
   function finish(c, opts = {}) {
     const g = c.getContext('2d'), w = c.width, h = c.height;
-    const im = g.getImageData(0, 0, w, h), d = im.data, R = rng(opts.seed || 7);
+    const im = g.getImageData(0, 0, w, h), d = im.data, R0 = rng(opts.seed || 7);
+    // a padded sprite shades exactly as it did on its old canvas: the gradient runs over the old height, and the old area
+    // keeps its own noise sequence (the pixels that used to be cut off draw from a second one)
+    const pd = c._pad, L0 = pd ? pd[0] : 0, T0 = pd ? pd[1] : 0, W0 = pd ? pd[2] : w, H0 = pd ? pd[3] : h, R1 = pd ? rng((opts.seed || 7) + 101) : R0;
+    let px0 = 0, py0 = 0; const R = () => (px0 >= L0 && px0 < L0 + W0 && py0 >= T0 && py0 < T0 + H0 ? R0() : R1());
     const A = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) { A[i] = d[i * 4 + 3] > 110 ? 1 : 0; d[i * 4 + 3] = A[i] ? 255 : 0; }
     const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : A[y * w + x]);
@@ -78,8 +111,8 @@ G.Art = (() => {
         let f = 0;
         if (!at(x - 1, y - 1) || !at(x, y - 1)) f += 0.22;
         if (!at(x + 1, y + 1) || !at(x, y + 1)) f -= 0.25;
-        if (opts.noise !== 0) f += (R() - 0.5) * (opts.noise || 0.1);
-        f -= (y / h) * (opts.grad || 0.12);
+        if (opts.noise !== 0) { px0 = x; py0 = y; f += (R() - 0.5) * (opts.noise || 0.1); }
+        f -= ((y - T0) / H0) * (opts.grad || 0.12);
         for (let k = 0; k < 3; k++) { const v = d[i + k]; out[i + k] = f > 0 ? v + (255 - v) * f : v * (1 + f); }
       } else if (opts.outline !== false && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) {
         out[i] = ol[0]; out[i + 1] = ol[1]; out[i + 2] = ol[2]; out[i + 3] = 255;
@@ -92,9 +125,9 @@ G.Art = (() => {
   // Glowing veins (dragon reference) over existing opaque pixels
   function veins(c, color, seed, n, region) {
     const g = c.getContext('2d'), w = c.width, h = c.height, im = g.getImageData(0, 0, w, h), d = im.data, R = rng(seed);
-    const [r1, g1, b1] = hex(color), [r2, g2, b2] = hex(shade(color, 0.55));
+    const [r1, g1, b1] = hex(color), [r2, g2, b2] = hex(shade(color, 0.55)), pd = c._pad || [0, 0];
     for (let k = 0; k < n; k++) {
-      let x = region[0] + R() * region[2], y = region[1] + R() * region[3];
+      let x = pd[0] + region[0] + R() * region[2], y = pd[1] + region[1] + R() * region[3];
       for (let s = 0; s < 14; s++) {
         const i = ((y | 0) * w + (x | 0)) * 4;
         if (d[i + 3] && d[i] + d[i + 1] + d[i + 2] < 400) { const core = s % 3 === 0; d[i] = core ? r2 : r1; d[i + 1] = core ? g2 : g1; d[i + 2] = core ? b2 : b1; }
@@ -386,18 +419,34 @@ G.Art = (() => {
   const cache = {}, REG = {};
   // Unit family files register their own generators: G.Art.register(key, (pose, tier) => frame, { fly, shoot })
   function register(key, fn, opts = {}) { REG[key] = { fn, opts }; for (const k in cache) if (k.startsWith(key + '|')) delete cache[k]; }
+  // G.SPRITE_PAD[key]: [l, t, r, b] or one per tier [[...], [...], [...]] (null / 0 for none)
+  function padOf(key, tier) { const e = G.SPRITE_PAD[key]; if (!e) return null; const p = Array.isArray(e[0]) || e[0] == null ? e[tier - 1] : e;
+    return p && (p[0] | p[1] | p[2] | p[3]) ? p.map((v) => Math.max(0, Math.round(v))) : null; }
+  // a frame drawn on a padded canvas: its canvas-space points move with the drawing (points relative to the anchor —
+  // hand, tip, claw, mouth, stacks, joints — need nothing). Shifted once even if a generator hands back a cached frame.
+  function padShift(f) {
+    const p = f && f.c && f.c._pad; if (!p || f._padded) return f; const [l, t] = p, mv = (q) => (q ? [q[0] + l, q[1] + t] : q);
+    f._padded = true; f.ax += l; f.ay += t;
+    if (f.face) f.face = Object.assign({}, f.face, { x: f.face.x + l, y: f.face.y + t });
+    if (f.ragNeck != null) f.ragNeck += l;
+    if (f.ropes) f.ropes = f.ropes.map((r) => (r ? Object.assign({}, r, { x: r.x + l, y: r.y + t }) : r));
+    if (f.handF) { f.hand = mv(f.hand); f.elbow = mv(f.elbow); f.handF = mv(f.handF); } // the giants' hand points are canvas space (js/props.js)
+    return f;
+  }
   function sprite(key, tier = 1) {
     tier = Math.max(1, Math.min(3, tier | 0 || 1));
     const ck = key + '|' + tier;
     if (cache[ck]) return cache[ck];
     const set = { tier };
     const reg = REG[key];
-    const gen = (pose) => { pose.tier = tier; if (reg) return reg.fn(pose, tier); return key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose); };
+    const gen0 = (pose) => { pose.tier = tier; if (reg) return reg.fn(pose, tier); return key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose); };
+    const pad = padOf(key, tier), gen = !pad ? gen0 : (pose) => { const prev = PADNOW; PADNOW = { p: pad, w: -1, h: -1 }; let f; try { f = gen0(pose); } finally { PADNOW = prev; } return padShift(f); };
     set.walk = [0, 1, 2, 3].map((w) => gen({ walk: w }));
     set.atk = [gen({ atk: 1 }), gen({ atk: 2 })];
     // extra attack animations (e.g. a dragon's claw swipe and tail lash): opts.atkVars names them, the generator reads pose.atkVar
     if (reg && reg.opts.atkVars) { set.atkV = {}; for (const v of reg.opts.atkVars) set.atkV[v] = [gen({ atk: 1, atkVar: v }), gen({ atk: 2, atkVar: v })]; }
     set.unarmed = [0, 1, 2, 3].map((w) => gen({ walk: w, unarmed: true }));
+    Object.defineProperty(set, '_gen', { value: gen, enumerable: false }); // (kept for frames made on demand: unarmedAtk)
     if (reg ? reg.opts.throwPose : SPEC[key] && SPEC[key].weapon !== 'bow') set.throw = [gen({ throw: 1 }), gen({ throw: 2 })]; // a throw: [cocked back, let fly] (rigs that draw pose.throw; battle.js throwAct)
     if (reg ? reg.opts.fly : DRAGONS[key]) set.fly = [gen({ wing: 1, walk: 0 }), gen({ wing: 2, walk: 0 }), gen({ wing: 1, atk: 1 }), gen({ wing: 2, atk: 1 })]; // [3]: striking / breathing with the wings down, so wings keep beating
     if (set.fly && reg && reg.opts.atkVars) { set.flyAtkV = {}; for (const v of reg.opts.atkVars) set.flyAtkV[v] = gen({ wing: 1, atk: 1, atkVar: v }); } // the same variants struck on the wing
@@ -499,5 +548,83 @@ G.Art = (() => {
     return finish(c, { seed: 5, noise: 0.05 });
   }
 
-  return { sprite, register, REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC };
+  const flush = () => { for (const k in cache) delete cache[k]; }; // drop every built set (tests: after changing G.SPRITE_PAD)
+  // the empty-handed swing (a unit whose thrown weapon is stuck in someone fights on with its fists), made the first time
+  // it's needed; null if this rig draws its weapon whatever the pose says (then its armed swing is used)
+  function unarmedAtk(set) {
+    if (!set || set._ua !== undefined) return set && set._ua;
+    let r = null; try { if (set._gen) { const a = [set._gen({ atk: 1, unarmed: true }), set._gen({ atk: 2, unarmed: true })]; if (a[0] && a[1] && a[0] !== set.atk[0]) r = a; } } catch (e) { r = null; }
+    Object.defineProperty(set, '_ua', { value: r, writable: true, enumerable: false }); return r;
+  }
+  return { sprite, register, REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC, flush, unarmedAtk };
 })();
+// canvas padding per sprite key, [left, top, right, bottom] in sprite pixels, or one entry per tier (null: none). Each is the
+// most any frame of that set (walk, attack, throw, fly, every variant) reaches past its old canvas, plus a pixel for the
+// outline; e.g. the Solar's wings on the downstroke. Measured and checked frame by frame (anchors, faces, hands and every
+// pixel land where they did) by /home/claude/work/spritebounds; a few get a little extra so their card art keeps its framing.
+Object.assign(G.SPRITE_PAD, {
+  beast_bear: [0, 0, 3, 0],
+  beast_boar: [[0, 0, 4, 0], [0, 0, 5, 0], [0, 0, 5, 0]],
+  beast_chimera: [[7, 3, 0, 0], [7, 3, 0, 0], [8, 3, 0, 0]],
+  beast_icewolf: [[2, 0, 2, 0], [3, 0, 0, 0], [3, 0, 0, 0]],
+  beast_minotaur: [null, [0, 4, 1, 0], [0, 6, 6, 0]],
+  beast_rat: [[2, 0, 2, 0], [3, 0, 2, 0], [3, 0, 3, 0]],
+  beast_scorpion: [0, 6, 9, 0],
+  beast_spider: [0, 3, 0, 0],
+  beast_spiderling: [0, 2, 0, 0],
+  beast_spiderqueen: [2, 0, 0, 0],
+  beast_wolf: [[2, 0, 2, 0], [2, 0, 2, 0], [3, 0, 2, 0]],
+  beast_yeti: [null, [0, 0, 7, 0], [0, 3, 13, 0]],
+  berserker: [[0, 0, 0, 3], [0, 0, 1, 5], [0, 0, 5, 8]],
+  black_orc: [null, null, [0, 0, 0, 4]],
+  cel_beholder: [null, [0, 0, 0, 5], null],
+  cel_broodwyrm: [[0, 0, 6, 0], [0, 0, 7, 0], [0, 0, 7, 0]],
+  cel_deva: [null, null, [0, 0, 0, 4]],
+  cel_lightwarden: [null, [0, 0, 0, 2], [0, 0, 0, 5]],
+  cel_mouther: [null, null, [0, 0, 0, 2]],
+  cel_phoenix: [null, [0, 3, 0, 0], [0, 17, 0, 0]],
+  cel_planetar: [null, [0, 0, 0, 2], [0, 0, 0, 6]],
+  cel_solar: [0, 0, 0, 10],
+  colossus: [null, null, [0, 5, 0, 0]],
+  cyclops: [null, [0, 0, 0, 2], [0, 0, 0, 2]],
+  dm_horned: [0, 1, 8, 0],
+  dm_imp: [[2, 2, 0, 0], [2, 2, 3, 0], [3, 5, 5, 0]],
+  dm_lemure: [2, 0, 2, 0],
+  dm_rider: [[2, 0, 0, 0], [2, 7, 5, 0], [2, 9, 13, 0]],
+  dm_rider_foot: [[0, 0, 7, 0], [6, 3, 16, 0], [9, 8, 24, 0]],
+  dm_rider_mount: [2, 0, 0, 0],
+  dm_stormhoof: [[0, 2, 0, 0], [0, 2, 0, 0], [0, 3, 0, 0]],
+  dragon: [5, 2, 0, 0],
+  dragon_black: [[3, 2, 0, 0], [5, 4, 0, 0], [7, 4, 0, 0]],
+  dragon_blue: [[3, 2, 0, 0], [3, 2, 0, 0], [4, 1, 0, 0]],
+  dragon_green: [[3, 2, 0, 0], [4, 3, 0, 0], [6, 3, 0, 0]],
+  dragon_red: [[3, 2, 0, 0], [5, 3, 0, 0], [7, 4, 0, 0]],
+  dragon_turtle: [[0, 0, 0, 11], [0, 0, 0, 12], [0, 0, 0, 13]],
+  dragon_white: [[3, 2, 0, 0], [3, 2, 0, 0], [3, 1, 0, 0]],
+  drake_mount: [[2, 1, 0, 0], [2, 1, 0, 0], [2, 0, 0, 0]],
+  drake_rider: [[2, 1, 0, 0], [2, 1, 0, 0], [2, 0, 0, 0]],
+  druid_bear: [[0, 2, 4, 0], [0, 2, 4, 0], [0, 10, 7, 0]],
+  druid_stag: [[0, 8, 0, 0], [0, 8, 0, 0], [0, 9, 0, 0]],
+  elf_archmage: [0, 0, 1, 2],
+  farmer: [[0, 0, 1, 2], [0, 0, 1, 2], null],
+  gi_fire_giant: [null, [0, 0, 0, 2], [5, 0, 0, 2]],
+  gi_frost_giant: [null, null, [5, 0, 0, 2]],
+  gi_hill_giant: [null, null, [2, 0, 0, 2]],
+  gi_storm_giant: [[6, 0, 0, 0], [6, 0, 0, 0], [7, 0, 0, 0]],
+  gob_worgrider: [[0, 0, 0, 2], [0, 0, 0, 3], [0, 0, 1, 4]],
+  goblin_minion: [null, [0, 0, 0, 2], null],
+  mimic_gold: [[0, 5, 3, 2], [0, 5, 3, 2], [2, 5, 3, 2]],
+  mimic_iron: [[0, 5, 3, 2], [0, 5, 3, 2], [2, 5, 3, 2]],
+  mimic_wood: [[0, 5, 3, 0], [0, 5, 3, 0], [2, 5, 3, 0]],
+  mimicling: [0, 5, 3, 0],
+  orc: [null, null, [0, 0, 0, 2]],
+  sentinel: [null, [0, 0, 1, 2], [0, 0, 1, 2]],
+  troll: [null, null, [4, 0, 0, 0]],
+  u_skel_dragon: [null, [4, 0, 0, 0], [6, 0, 0, 0]],
+  war_elephant: [null, null, [0, 2, 0, 0]],
+  warchief: [[0, 0, 0, 3], [0, 0, 1, 5], [0, 0, 4, 8]],
+  wolf: [[2, 0, 0, 0], [3, 0, 0, 0], [3, 0, 2, 0]],
+  wyvern: [[5, 3, 0, 0], [6, 4, 0, 0], [6, 3, 0, 0]],
+  wyvern_rider: [[5, 2, 0, 0], [6, 4, 0, 0], [6, 2, 0, 4]],
+  wyvern_rider_mount: [[5, 2, 0, 0], [6, 4, 0, 0], [6, 2, 0, 4]],
+});

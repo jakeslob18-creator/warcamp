@@ -274,7 +274,14 @@
     if (wk === 'musket' && shoot && !un) glowPx(c, handX + wdx * 9.2 * u, handY + wdy * 9.2 * u, 2.4 * u, '#ffb040', 0.6);
     if (s.tail && s.tail.glow) glowPx(c, cx - 2.4 * u, fy - 1.2 * u, 3 * u, s.tail.glow, 0.25);
     const topY = s.headgear === 'tricorn' ? hy - hr * 1.6 : hy - hr * 1.1;
-    return { c, ax: cx, ay: fy, h: fy - topY, face: { x: hx + hr * 0.2, y: hy, r: hr * 1.15 } };
+    // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor (a fish tail folds like a robe)
+    const rl = (x, y) => [x - cx, y - fy], lgJ = (o) => { const lx = cx + o, ex2 = lx + o * 0.15; return [rl(lx, hipY + 0.3 * u), rl((lx + ex2) / 2, hipY + legL * 0.55), rl(ex2, fy - 1.3 * u)]; };
+    const [jhB, jkB, jfB] = lgJ(-sw * 1.6 * u - 0.6 * u), [jhF, jkF, jfF] = lgJ(sw * 1.6 * u + 0.6 * u);
+    const joints = { neck: rl((cx + hx) / 2, tTop + 0.2 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr, tw: tW * 0.52, aw: 0.95 * u * b, lw: 0.95 * u * b, robe: tail ? true : undefined,
+      shF: rl(fsx, shY), elF: rl((fsx + handX) / 2, (shY + handY) / 2), haF: rl(handX, handY), shB: rl(bax, shY), elB: rl((bax + bex) / 2, (shY + bey) / 2), haB: rl(bex, bey),
+      hipF: tail ? null : jhF, knF: tail ? null : jkF, ftF: tail ? null : jfF, hipB: tail ? null : jhB, knB: tail ? null : jkB, ftB: tail ? null : jfB,
+      wpn: wk && !un && !two ? { at: rl(handX, handY), dir: [wdx, wdy], w: 0.7 * u } : undefined };
+    return { c, ax: cx, ay: fy, h: fy - topY, face: { x: hx + hr * 0.2, y: hy, r: hr * 1.15 }, joints };
   }
 
   // ---------- specs per tier ----------
@@ -370,7 +377,10 @@
     A.finish(c, { seed: 300 + T * 17 + ph * 5 + atk * 11 + (low ? 3 : 0), noise: 0.07, outline: '#1a0814' });
     if (C.lum) for (let i = 4; i < N; i += 4) { const [nx, ny] = F.nrm(i), r = wf(i / N) / 2, [px, py] = F.Q[i]; glow(c, px - nx * r * 0.3, py - ny * r * 0.3, 1.8, C.lum, 0.55); }
     const top = Math.min(...free.map((p, i) => p[1] - wf(i / N) / 2)), tip = free[N];
-    return { c, ax: ox * K, ay: oy * K, h: -top * K, face: { x: (tip[0] + ox) * K, y: (tip[1] + oy) * K, r: 4 * K } };
+    // the arm's spine from where it comes out of the water (or over the rail) to the tip, relative to the anchor: the
+    // ragdoll keeps the root where it is and lets the rest flop down (js/ragdoll.js)
+    const spine = Q.map((q, i) => [(q[0] - ox) * K, (q[1] - oy) * K, wd(Math.min(i, Q.length - 1)) / 2 * K]);
+    return { c, ax: ox * K, ay: oy * K, h: -top * K, face: { x: (tip[0] + ox) * K, y: (tip[1] + oy) * K, r: 4 * K }, spine };
   }
   function glow(c, x, y, r, col, a) { glowPx(c, x * K, y * K, r * K, col, a); }
   A.register('kraken_tentacle', (p, t) => tentacle(p, t));

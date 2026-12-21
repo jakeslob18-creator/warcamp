@@ -261,7 +261,11 @@
     if (t3) glow(g, hx0 + 2, hy0 + 2, eye, false); else { px(hx0 + 2, hy0 + 2, eye); px(hx0 + 4, hy0 + 2, shade(eye, -0.4)); }
     for (const [gx, gy, gc] of glows) glow(g, gx, gy, gc, false);
     if (t2) for (let k = 0; k < (t3 ? 4 : 3); k++) dot(g, hx0 - 3 + R() * 10, hy0 - 2 - R() * 4, '#1a1a14'); // flies
-    return { c: f.c, ax: cx, ay: fy, h: fy - hy0 + 3, face: { x: hx0 + 2.5, y: hy0 + 2.5, r: 4.5 } };
+    const rl = (x, y) => [x - cx, y - fy], yF = shY + 2 + reachY + sw, yB = shY + 1 + reachY + swayB, x1F = sxR + 8 + (atk === 2 ? 2 : 0), x1B = sxR + 7 + (atk === 2 ? 2 : 0);
+    const joints = { neck: rl(hx0 - 0.5, shY), pelvis: rl(cx + 0.5, hipY + 0.5), head: rl(hx0 + 2.5, hy0 + 2.5), hr: 3, tw: 3 + big * 0.5, aw: t3 ? 1.1 : 0.8, lw: 1.1, // where the body bends, for the ragdoll (js/ragdoll.js)
+      shF: rl(sxR + 0.5, shY + 2.5), elF: rl((sxR + x1F) / 2 + 0.5, (shY + 2 + yF) / 2 + 0.5), haF: rl(x1F + 0.5, yF + 0.5), shB: rl(sxR - 0.5, shY + 1.5), elB: rl((sxR - 1 + x1B) / 2 + 0.5, (shY + 1 + yB) / 2 + 0.5), haB: rl(x1B + 0.5, yB + 0.5),
+      hipB: rl(cx, hipY + 1.5), knB: rl(cx - sw, hipY + 4.5), ftB: rl(cx - 1 - sw, fy - 1.5), hipF: rl(cx + 2, hipY + 1.5), knF: rl(cx + 3 + sw, hipY + 4.5), ftF: rl(cx + 2 + sw + (sw > 0 ? 1 : 0), fy - 1) };
+    return { c: f.c, ax: cx, ay: fy, h: fy - hy0 + 3, face: { x: hx0 + 2.5, y: hy0 + 2.5, r: 4.5 }, joints };
   }
 
   // swung censers and the wraith's soul lantern are physics ropes (battle.js rope section)
@@ -318,7 +322,11 @@
     const eye = t2 ? '#7aff5a' : '#e0f0a0'; glow(g, hx + hr * 0.3, hy - hr * 0.1, eye, false); if (!t2) glow(g, hx + hr * 0.75, hy - hr * 0.1, eye, false);
     const ropes = [{ x: hx2, y: hy2, a: a + 0.6, s: PLAGUE_CENSER[tier] || PLAGUE_CENSER[1] }];
     if (belt) ropes.push({ x: belt[0], y: belt[1], a: 1.6, s: PLAGUE_BELT });
-    return { c: f.c, ax: cx, ay: fy, h, face: { x: hx + hr * 0.4, y: hy, r: hr * 1.35 }, ropes };
+    const rl = (x, y) => [x - cx, y - fy], lg = (o, k) => [rl(cx + o * 1.4 * u + o * sw * u * k, hipY), rl(cx + o * 1.5 * u + o * sw * 1.2 * u * k, (hipY + fy) / 2), rl(cx + o * 1.6 * u + o * sw * 1.4 * u * k, fy - 0.8 * u)];
+    const [hB, kB, fB] = lg(-1, 1), [hF, kF, fF] = lg(1, 1);
+    const joints = { neck: rl(hx - 0.6 * u, tTop + 0.8 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr: hr * 1.3, tw: 4.4 * u, aw: u, lw: 1.1 * u, // where the body bends, for the ragdoll (js/ragdoll.js)
+      shF: rl(sx, sy), elF: rl((sx + hx2) / 2, (sy + hy2) / 2), haF: rl(hx2, hy2), hipF: hF, knF: kF, ftF: fF, hipB: hB, knB: kB, ftB: fB };
+    return { c: f.c, ax: cx, ay: fy, h, face: { x: hx + hr * 0.4, y: hy, r: hr * 1.35 }, ropes, joints };
   }
 
   // ---------- skeleton minotaur (pixel-precise): T1 bare bones, loin-rag, crude stone axe, chipped horn
@@ -716,7 +724,18 @@
     for (const [mx, my] of motesAt) dot(g, mx, my, R() < 0.5 ? '#e8faff' : RUNE);
     if (t3) motes(g, R, 6, hx - 3 * u, hy - 2 * u, 7 * u, 4 * u, '#d8f6ff'); // cold breath curling from the helm
     if (cleave) for (let k = 0; k < 5; k++) { const aa = -0.9 + k * 0.32; dot(g, grip[0] + Math.cos(aa) * L * 0.9, grip[1] + Math.sin(aa) * L * 0.9, k % 2 ? RUNE : '#ffffff'); } // the arc it cut
-    return { c: f.c, ax: cx, ay: fy, h, face: { x: hx + hr * 0.6, y: hy, r: hr * 1.7 } };
+    // where the body bends, for the ragdoll (js/ragdoll.js): canvas px from the feet
+    const rl = (x, y) => [x - cx, y - fy], sdx = Math.cos(sa), sdy = Math.sin(sa), oL = (1.6 * sw + 0.6) * u;
+    const lgJ = (o, back) => [rl(cx + (back ? -0.6 : 0.6) * u, hip + 0.4 * u), rl(cx + o, hip + 3.6 * u), rl(cx + o * 1.25 - (back ? 0.4 * u : 0), fy - 1.2 * u)];
+    const [hipB, knB, ftB] = lgJ(-oL, true), [hipF, knF, ftF] = lgJ(oL, false);
+    const g2 = [grip[0] - sdx * 1.5 * u, grip[1] - sdy * 1.5 * u], fs = [tx0 - 0.8 * u, shY + 0.9 * u], fe = [(fs[0] + g2[0]) / 2 + 0.2 * u, (fs[1] + g2[1]) / 2 + 1 * u];
+    const far = cast ? [[tx0 - 1.2 * u, shY + 0.7 * u], [tx0 + 2.4 * u, shY + 1.6 * u], [tx0 + 6 * u, shY + 1.2 * u]] : [fs, fe, g2];
+    const hornX = t2 ? [[...rl(hx - hr * 0.7, hy - hr * 1.0), ...rl(hx - hr * 2.5, hy - hr * (t3 ? 3.5 : 2.7)), hr * 0.45], [...rl(hx + hr * 0.6, hy - hr * 1.1), ...rl(hx - hr * 0.1, hy - hr * (t3 ? 3.3 : 2.6)), hr * 0.45]]
+      : [[...rl(hx - hr * 1.5, hy - hr * 0.2), ...rl(hx + hr * 1.5, hy - hr * 0.2), hr * 0.3]];
+    const joints = { neck: rl(tx0 + 0.4 * u, shY), pelvis: rl(tx0, hip), head: rl(hx + 0.2 * u, hy), hr: hr * 1.2, tw: 2.8 * u, aw: 0.85 * u, lw: 1.1 * u,
+      shF: rl(...nsh), elF: rl(...el), haF: rl(...grip), ...(cast ? { shB: rl(...far[0]), elB: rl(...far[1]), haB: rl(...far[2]) } : {}), hipF, knF, ftF, hipB, knB, ftB, headX: hornX,
+      wpn: pose.unarmed ? undefined : [...rl(grip[0] + sdx * 0.6 * u, grip[1] + sdy * 0.6 * u), ...rl(grip[0] + sdx * L, grip[1] + sdy * L), 0.8 * u], loose: true };
+    return { c: f.c, ax: cx, ay: fy, h, face: { x: hx + hr * 0.6, y: hy, r: hr * 1.7 }, joints };
   }
 
   // ---------- lich (mythic): a crowned skeletal archmage floating in grave-robes, its phylactery blazing on its chest
@@ -726,7 +745,7 @@
   //      a blazing phylactery, a floating grimoire and runes circling it ----------
   function lich(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3;
-    const h = Math.round((t3 ? 34 : t2 ? 33 : 32) * K), u = h / 16;
+    const h = Math.round((t3 ? 34 : t2 ? 33 : 32) * K * G.artScale('u_lich', tier)), u = h / 16;
     const f = frame(h * 2.7, h * 2.25), P = f.P, g = f.g, R = A.rng(171 + tier * 7 + (pose.walk || 0) + (pose.atk || 0) * 5 + (pose.shoot ? 3 : 0)), glows = [];
     const cx = Math.round(f.c.width * 0.47), fy = Math.round(h * 2.05);
     const ph = pose.walk || 0, wave = Math.sin(ph * Math.PI / 2), float = Math.cos(ph * Math.PI / 2) * 0.45 * u;
@@ -818,7 +837,12 @@
     if (cast || raise || sweep) { const c0 = [hd[0] + Math.cos(da) * 2.4 * u, hd[1] + Math.sin(da) * 2.4 * u], col = raise ? PHY : ICE; glow(g, c0[0], c0[1], col, true);
       for (let k = 0; k < (cast ? 14 : 10); k++) { const aa = R() * 6.283, rr = (1 + R() * 3.4) * u; dot(g, c0[0] + Math.cos(aa) * rr, c0[1] + Math.sin(aa) * rr, k % 3 ? col : '#ffffff'); } }
     motes(g, R, t3 ? 12 : t2 ? 7 : 4, cx - 6 * u, shY - 3 * u, 12 * u, 15 * u, ICE);
-    return { c: f.c, ax: cx, ay: fy, h: Math.round(fy - (cY - hr * 0.6)), face: { x: hx + hr * 0.5, y: hy + hr * 0.3, r: hr * 1.6 } };
+    // where the body bends, for the ragdoll (js/ragdoll.js): canvas px from the feet; the robe folds for the legs, the staff hangs loose in the far hand
+    const rl = (x, y) => [x - cx, y - fy], fhd = [sx + 0.45 * u, shY + 5 * u - lift], stTop = crys[1] - 1.2 * u;
+    const joints = { neck: rl(cx + 0.6 * u, shY), pelvis: rl(cx, shY + 6.4 * u), head: rl(hx, hy - hr * 0.1), hr: hr * 1.15, tw: 2.1 * u, aw: 1.2 * u, robe: true,
+      shF: rl(...sh0), elF: rl(...el), haF: rl(...hd), shB: rl(cx - 1.2 * u, shY + 0.8 * u), elB: rl(cx - 2.6 * u, shY + 3.4 * u - lift * 0.5), haB: rl(...fhd),
+      wpnB: [...rl(sx, sBot), ...rl(sx + 0.7 * u, stTop), 0.7 * u], looseB: true, bodyX: [[...rl(cx - 2 * u, shY + 1 * u), ...rl(cx - 4.4 * u, shY + 6 * u), 1.8 * u], [...rl(cx - 4.4 * u, shY + 6 * u), ...rl(cx - 4.6 * u, bot - 1 * u), 1.4 * u]], headX: [[...rl(hx - hr * 0.9, cY - hr * 0.2), ...rl(hx + hr * 0.9, cY - hr * 0.2), hr * (t3 ? 0.9 : t2 ? 0.6 : 0.35)]] };
+    return { c: f.c, ax: cx, ay: fy, h: Math.round(fy - (cY - hr * 0.6)), face: { x: hx + hr * 0.5, y: hy + hr * 0.3, r: hr * 1.6 }, joints };
   }
 
   // ---------- skeleton dragon (summon) ----------
@@ -1049,8 +1073,8 @@
     lich: { name: 'Lich', race: 'Undead', cls: 'mage', rarity: 'mythic', count: 1, hp: 930, atk: 66, armor: 30,
       range: 150, speed: 28, aspd: 1.3, cost: 9, sprite: 'u_lich', ranged: true, kite: true, proj: 'frost', projColor: '#8ae8ff', fly: true, hover: true, poise: 90, rad: 10, onHit: { status: 'frost', dur: 2, power: 1, chance: 0.5 }, // (frost on every bolt froze everything solid)
       passive: 'u_lich', resist: { poison: 1, frost: 1 }, biomes: ['styx', 'throne', 'tundra'],
-      ability: { id: 'u_lich_spell', mana: 50, name: 'Grave Sorcery', desc: 'Casts its great spells in turn: a Death Ray that pierces a whole line of enemies, a Blizzard over the thickest crowd, then Raise Dead (skeletons and a minotaur). Phylactery: the first time it falls, it reforms at 35% health.',
-        up: ['T2: Stronger spells.', 'T3: The death ray splits in two.'] } },
+      ability: { id: 'u_lich_spell', mana: 50, name: 'Grave Sorcery', desc: 'Casts its great spells in turn: a Death Ray that blasts a single enemy for heavy damage, a Blizzard over the thickest crowd, then Raise Dead (skeletons and a minotaur). Phylactery: the first time it falls, it reforms at 35% health.',
+        up: ['T2: Stronger spells.', 'T3: The Death Ray hits harder and freezes its victim longer.'] } },
     // ----- hidden summons -----
     skeleton_minion: { name: 'Risen Skeleton', race: 'Undead', cls: 'brawler', rarity: 'common', count: 1, hp: 14, atk: 3.5, armor: 10,
       range: 11, speed: 30, aspd: 1.0, cost: 0, sprite: 'u_skel_minion', weapon: 'sword', foot: [2, 'bare'], hidden: true, resist: { poison: 1 } },
@@ -1192,14 +1216,18 @@
     api.S.play('roar'); api.S.play('whoosh');
     api.channel(u, dur, (a2, me, dt, el) => {
       const tg = me.tgt && me.tgt.alive ? me.tgt : a2.nearest(me, a2.enemies(me)); if (!tg) return;
-      me.face = Math.sign(tg.x - me.x) || me.face; me.swing = 0.2;
-      const k = (0.62 + 0.06 * (me.tier || 3)) * K, mx = me.x + me.face * 72 * k, len = 130;
-      const ang = Math.atan2(tg.y - me.y, tg.x - mx) + Math.sin(el * 3) * 0.3;
+      me.swing = 0.2;
+      // a strafing run (battle.js breathPass): flies across the line facing its way and breathes ahead, banking round
+      const k = (0.62 + 0.06 * (me.tier || 3)) * K, len = 130, P = a2.breathPass ? a2.breathPass(me, tg, dt, { len, mouth: 72 * k, spd: 1.7, turn: 0.55 }) : null;
+      if (!P) me.face = Math.sign(tg.x - me.x) || me.face;
+      if (P && !P.on) return; // banking round: no flame through the turn
+      const mx = me.x + me.face * 72 * k, ox = P ? P.ox : mx, oy = P ? P.oy : me.y, bk = P ? P.back : 0;
+      const ang = (P ? P.ang : Math.atan2(tg.y - me.y, tg.x - mx)) + Math.sin(el * 3) * 0.2;
       const Pp = a2.B && a2.B.parts, z0 = (me.alt || 0) + 63 * k;
       if (Pp) for (let i = 0; i < 3; i++) { const sp = 130 + a2.R() * 60, aa = ang + (a2.R() - 0.5) * wide; Pp.push({ k: 'p', x: mx, y: me.y, z: z0, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp * 0.6, vz: -z0 / (len / sp), life: len / sp, c: a2.R() < 0.5 ? '#8aff6a' : '#3ab82a', s: 3, g: 0, fade: 1, grow: 1 }); }
       tick -= dt; if (tick > 0) return; tick = 0.15;
-      for (const v of a2.enemies(me)) { const a = Math.atan2(v.y - me.y, v.x - mx), d = Math.hypot(v.x - mx, v.y - me.y);
-        if (d < len && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < wide) { dmg(a2, me, v, me.atk * 0.22 * (me.ap || 1), { type: 'poison', pierce: true }); st(a2, v, 'poison', 3, me.atk * 0.15, me); } }
+      for (const v of a2.enemies(me)) { const a = Math.atan2(v.y - oy, v.x - ox), d = Math.hypot(v.x - ox, v.y - oy);
+        if (d < len + bk + v.rad && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < wide + Math.atan2(v.rad, Math.max(4, d))) { const nk = [0.64, 1, 1.5][Math.min(3, Math.max(1, me.tier || 1)) - 1]; dmg(a2, me, v, me.atk * 0.22 * (me.ap || 1) * nk, { type: 'poison', pierce: true }); st(a2, v, 'poison', 3, me.atk * 0.15 * nk, me); } } // (nk: provisional per-tier factor for the strafing breath, DRAGON-FLIGHT; see BALANCE_NOTES.md)
     });
   };
 
@@ -1236,19 +1264,22 @@
   const ICEC = '#8ae8ff';
   const lichRay = (api, u, tg, tier) => {
     const B = api.B; if (!tg || !B) return;
-    const x0 = u.x + u.face * 8, y0 = u.y, z0 = (u.alt || 0) + (u.z || 0) + u.spr.h * 0.62, len = 230, w = 8 + tier * 2;
-    const a0 = Math.atan2(tg.y - y0, tg.x - x0), rays = tier >= 3 ? [a0, a0 + (api.R() < 0.5 ? -0.42 : 0.42)] : [a0];
-    const hit = new Set();
-    for (const a of rays) for (const v of api.enemies(u)) {
-      if (hit.has(v)) continue; const dx = v.x - x0, dy = v.y - y0, along = dx * Math.cos(a) + dy * Math.sin(a), off = Math.abs(-dx * Math.sin(a) + dy * Math.cos(a));
-      if (along > 0 && along < len && off < w + (v.rad || 0)) { hit.add(v); dmg(api, u, v, u.atk * (tier >= 2 ? 3.2 : 2.6) * (u.ap || 1), { pierce: true, type: 'frost', knock: 30 }); st(api, v, 'frost', 2, 1, u); }
-    }
+    // one focused beam at one enemy: heavy damage, no splash (the Blizzard is the Lich's area spell). It strikes the
+    // first enemy standing in the line to its target (a body in the way takes it instead), and stops there.
+    const x0 = u.x + u.face * 8, y0 = u.y, z0 = (u.alt || 0) + (u.z || 0) + u.spr.h * 0.62, len = 260, w = 6 + tier;
+    const a0 = Math.atan2(tg.y - y0, tg.x - x0); let vic = null, best = 1e9;
+    for (const v of api.enemies(u)) { const dx = v.x - x0, dy = v.y - y0, along = dx * Math.cos(a0) + dy * Math.sin(a0), off = Math.abs(-dx * Math.sin(a0) + dy * Math.cos(a0));
+      if (along > 0 && along < len && off < w * 0.5 + (v.rad || 0) && along < best) { best = along; vic = v; } }
+    if (!vic) vic = tg;
+    dmg(api, u, vic, u.atk * (tier >= 3 ? 3.8 : tier >= 2 ? 3.2 : 2.6) * (u.ap || 1), { pierce: true, type: 'frost', knock: 30 }); st(api, vic, 'frost', tier >= 3 ? 3.5 : 2, 1, u);
+    const ex = vic.x, ey = vic.y - (vic.alt || 0) - (vic.z || 0) - (vic.spr ? vic.spr.h * 0.45 : 8);
     const t0 = B.time; (B.airFx || (B.airFx = [])).push({ draw(c, bt) { const e = bt - t0; if (e < 0) return true; if (e > 0.55) return false; const a = 1 - e / 0.55; c.save();
-      for (const ra of rays) { const x1 = x0 + Math.cos(ra) * len, y1 = y0 + Math.sin(ra) * len - 6;
+      { const x1 = ex, y1 = ey; // from the Lich's hands to the victim's chest
         c.globalAlpha = a * 0.3; c.strokeStyle = ICEC; c.lineWidth = w * 1.4; c.beginPath(); c.moveTo(x0, y0 - z0); c.lineTo(x1, y1); c.stroke();
         c.globalAlpha = a * 0.75; c.lineWidth = Math.max(2, w * 0.45); c.beginPath(); c.moveTo(x0, y0 - z0); c.lineTo(x1, y1); c.stroke();
         c.globalAlpha = a; c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0, y0 - z0); c.lineTo(x1, y1); c.stroke();
-        for (let k = 0; k < 10; k++) { const q = ((k * 0.137 + e * 2.2) % 1), px = x0 + (x1 - x0) * q, py = y0 - z0 + (y1 - y0 + z0) * q; c.fillStyle = k % 2 ? '#ffffff' : ICEC; c.fillRect(Math.round(px + Math.sin(k * 3 + bt * 20) * 3), Math.round(py + Math.cos(k * 2 + bt * 18) * 3), 1, 1); } }
+        for (let k = 0; k < 10; k++) { const q = ((k * 0.137 + e * 2.2) % 1), px = x0 + (x1 - x0) * q, py = y0 - z0 + (y1 - y0 + z0) * q; c.fillStyle = k % 2 ? '#ffffff' : ICEC; c.fillRect(Math.round(px + Math.sin(k * 3 + bt * 20) * 3), Math.round(py + Math.cos(k * 2 + bt * 18) * 3), 1, 1); }
+        c.globalAlpha = a; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(ex, ey, 3 + (1 - a) * 5, 0, 7); c.fill(); } // the burst where it lands
       c.restore(); return true; } });
     api.text(u.x, head(u) - 12, 'DEATH RAY', ICEC, 1.1); api.S.play('zap'); B.shake = Math.max(B.shake || 0, 3);
   };

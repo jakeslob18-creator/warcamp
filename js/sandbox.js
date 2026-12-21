@@ -3,7 +3,7 @@
 // drag it to move it. Pick units from the encyclopedia; the tier buttons change the tier of the next summon.
 G.SandboxScene = () => {
   G.setMusic('battle1');
-  const st = { pick: null, tier: 1, biome: 0, fort: false, speed: 1, phase: 'setup', seed: 1234, recent: [] };
+  const st = { pick: null, tier: 1, biome: 0, fort: false, speed: 1, paused: false, phase: 'setup', seed: 1234, recent: [] };
   let FW = Math.max(640, Math.ceil(G.W)), FH = Math.max(272, G.FIELD_H), placed = [], B = null, uid = 0, drag = null, endT = 0;
   const MAX = 40;
   // camera: wheel / pinch / +- buttons to zoom, drag the ground to pan (same feel as real battles)
@@ -31,23 +31,26 @@ G.SandboxScene = () => {
     G.overlay = null; st.pick = it.id; st.tier = tier;
     st.recent = [it.id].concat(st.recent.filter((r) => r !== it.id)).slice(0, 8);
   } });
-  const reset = () => { st.phase = 'setup'; endT = 0; build(); };
+  const reset = () => { st.phase = 'setup'; st.paused = false; endT = 0; build(); };
+  const liveInfo = new Map(), statusInfo = new Map(); let sidN = 0; // the details of each fighting unit / status icon (live stats, like a real battle)
   const fight = () => { if (!placed.some((p) => p.side === 0) || !placed.some((p) => p.side === 1)) { G.toast('Put units on both sides first', '#ffb070'); G.Sfx.play('deny'); return; } st.phase = 'fight'; build(); B.start(); G.Sfx.play('whoosh'); };
 
   return {
     sandbox: true,
+    dbg: () => ({ st, B, placed, cam, FH, place: (id, x, y, tier = 1) => { st.pick = id; st.tier = tier; place(x, y); }, fight }), // (tests)
     wheel(dy, x, y) { if (y < FH) zoomAt(Math.exp(-dy * 0.0018), x, y); },
     pinch(r, mx, my, dx, dy) { zoomAt(r, mx, Math.min(my, FH)); cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); },
     resize() { if (st.phase === 'setup') { const k = (Math.max(640, Math.ceil(G.W))) / FW; FW = Math.max(640, Math.ceil(G.W)); FH = Math.max(272, G.FIELD_H); placed.forEach((p) => { p.x *= k; }); build(); } },
     update(dt) {
       if (st.phase !== 'fight') return;
-      for (let i = 0; i < st.speed; i++) B.update(dt);
+      if (!st.paused || B.over) { if (st.speed < 1) B.update(Math.min(dt, 1 / 30) * st.speed); else for (let i = 0; i < st.speed; i++) B.update(Math.min(dt, 1 / 30)); } // ½× runs one slowed step; paused: nothing moves
       if (B.over) endT += dt;
     },
     draw(c, t) {
       // field
       // ground: tap to place (setup), drag to pan
-      G.hit(0, 20, G.W, FH - 20, { down: (x0, y0) => { let lx = x0, ly = y0; G.input.drag = { move: (mx, my) => { cam.x -= (mx - lx) / cam.z; cam.y -= (my - ly) / cam.z; lx = mx; ly = my; clampCam(); }, drop: (mx, my, moved) => { if (!moved && my < FH && st.phase === 'setup') { const [wx, wy] = toWorld(mx, my); place(wx, wy); } } }; } });
+      const groundDown = (x0, y0) => { let lx = x0, ly = y0; G.input.drag = { move: (mx, my) => { cam.x -= (mx - lx) / cam.z; cam.y -= (my - ly) / cam.z; lx = mx; ly = my; clampCam(); }, drop: (mx, my, moved) => { if (!moved && my < FH && st.phase === 'setup') { const [wx, wy] = toWorld(mx, my); place(wx, wy); } } }; };
+      G.hit(0, 20, G.W, FH - 20, { down: groundDown });
       c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
       c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
       G.drawBattle(c, B, t);
@@ -70,7 +73,17 @@ G.SandboxScene = () => {
       // header
       { const label = 'Sandbox' + (st.phase === 'fight' ? ` · ${Math.floor(B.time)}s` : ''); c.font = `700 12px ${G.FONT_H}`; const lw = c.measureText(label).width + 14;
         c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - lw / 2, 2, lw, 16); G.txt(c, label, G.W / 2, 10, '#ffd23a', 12, 'center', true, true); }
-      if (st.phase === 'fight') {
+      if (st.phase === 'fight') { // every fighting unit (and its status icons) shows its live details on hover / hold, as in a real battle
+        const z = cam.z;
+        for (const u of B.units.filter((q) => q.alive && q.spr && q.gone !== 'lurk').sort((a, b) => a.y - b.y)) {
+          if (!u.card) continue; let info = liveInfo.get(u); if (!info) liveInfo.set(u, (info = Object.assign({ kind: 'unit' }, u.card, u.team ? { enemy: true } : {}, { live: u, liveB: B })));
+          const hgt = u.spr.h + 6, w = Math.max(16, Math.min(hgt * 0.95, u.rad * 2.4 + 10)), top = u.y - (u.alt || 0) - (u.z || 0) - hgt;
+          const [sx, sy] = toScreen(u.x - w / 2, top), sh = Math.min(FH - sy, (hgt + 6) * z); if (sh > 0) G.hit(sx, sy, w * z, sh, { info, down: groundDown });
+        }
+        for (const h of B.iconHits || []) { if (!h.u.alive || !G.statusInfo) continue; const [ix, iy] = toScreen(h.x - 0.5, h.y - 0.5); if (iy < 0 || iy > FH) continue;
+          const sid = h.u._sid || (h.u._sid = ++sidN), key = h.k + h.pol + ':' + sid; let inf = statusInfo.get(key); if (!inf) statusInfo.set(key, (inf = { status: null }));
+          inf.status = Object.assign(G.statusInfo(h.u, h.k, h.pol), { uid: sid }); G.hit(ix, iy, 10 * z, 10 * z, { info: inf, down: groundDown }); }
+        if (st.paused && !B.over) { const py = FH - 17; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(0, py - 13, G.W, 26); G.txt(c, 'PAUSED', G.W / 2, py - 2, '#ffd23a', 16, 'center', true, true); G.txt(c, 'tap Resume to continue', G.W / 2, py + 9, '#cfc6d8', 8, 'center'); }
         const a = B.units.filter((u) => u.alive && u.team === 0).length, e = B.units.filter((u) => u.alive && u.team === 1).length;
         c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - 30, 20, 60, 15); G.txt(c, `${a}`, G.W / 2 - 8, 27.5, '#6aa8ff', 12, 'right'); G.txt(c, 'vs', G.W / 2, 27.5, '#cfc6d8', 9, 'center'); G.txt(c, `${e}`, G.W / 2 + 8, 27.5, '#ff6a6a', 12);
         if (B.over && endT > 0.6) {
@@ -90,9 +103,11 @@ G.SandboxScene = () => {
     if (G.Skin && G.Skin.woodBar) G.Skin.woodBar(c, 0, FH, G.W, G.H - FH); else { c.fillStyle = '#2a1e18'; c.fillRect(0, FH, G.W, G.H - FH); }
     const y0 = FH + 8;
     if (st.phase === 'fight') {
-      G.button(c, `${st.speed}× speed`, 12, y0 + 10, 96, 30, '#5a4a6a', () => (st.speed = st.speed % 3 + 1), { size: 12 });
-      G.button(c, 'Reset', 118, y0 + 10, 96, 30, '#c0602a', reset, { size: 13 });
-      G.txt(c, B.over ? 'Reset to change the setup and fight again' : 'Battle in progress...', 230, y0 + 25, '#cfc6d8', 11, 'left');
+      // speed ½× → 1× → 2× → 3× and pause / resume, as in real battles (paused: nothing moves, but details still work)
+      G.button(c, `${st.speed === 0.5 ? '½' : st.speed}× speed`, 12, y0 + 10, 96, 30, '#5a4a6a', () => { st.speed = { 0.5: 1, 1: 2, 2: 3, 3: 0.5 }[st.speed] || 1; G.Sfx.play('cardSelect'); }, { size: 12 });
+      G.button(c, st.paused ? 'Resume' : 'Pause', 116, y0 + 10, 80, 30, st.paused ? '#3d8b4a' : '#4a3e58', () => { st.paused = !st.paused; G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
+      G.button(c, 'Reset', 204, y0 + 10, 88, 30, '#c0602a', reset, { size: 13 });
+      G.txt(c, B.over ? 'Reset to change the setup and fight again' : st.paused ? 'Paused: hover or hold a unit for its details' : 'Battle in progress...', 302, y0 + 25, '#cfc6d8', 11, 'left');
       return;
     }
     // the selected unit (shown here; "Choose unit" picks another, right-click clears it)

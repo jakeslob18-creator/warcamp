@@ -213,8 +213,8 @@
         if (L2.head) { if (y > TOP - 20 && y < G.H) { G.txt(c, `${L2.head}`, GX, y + 8, '#ffd23a', 12, 'left', true, true); c.font = `700 12px ${G.FONT_H}`; const hw = c.measureText(L2.head).width; G.txt(c, `${L2.n}`, GX + hw + 8, y + 8, '#a098b0', 10, 'left'); c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(GX + hw + 24, y + 8, G.W - GX * 2 - hw - 24, 1); } continue; }
         if (y + CH < TOP - 2 || y > G.H) continue;
         const it = items[L2.i], hov = G.over(L2.x, y, CW, CH) && y + CH > TOP && !G.input.drag;
-        if (it.kind) drawItemTile(c, it, L2.x, y - (hov ? 2 : 0), CW, CH, t); else G.drawCard(c, card(it), L2.x, y - (hov ? 2 : 0), CW, CH, { time: t });
-        if (hov) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(L2.x - 1.5, y - 3.5, CW + 3, CH + 3); }
+        if (hov && it.kind) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(L2.x - 3.5, y - 5.5, CW + 7, CH + 7); } // the hover outline goes down first: a tile's frame sits over it, never under it
+        if (it.kind) drawItemTile(c, it, L2.x, y - (hov ? 2 : 0), CW, CH, t); else G.drawCard(c, card(it), L2.x, y - (hov ? 2 : 0), CW, CH, { time: t, ring: hov ? '#ffd23a' : null }); // (a card's ring follows its frame, under it)
       }
       c.restore();
       // scroll bar
@@ -269,19 +269,19 @@
     }
     function drawPreview(c, t) {
       if (!prev || !prev.B) return;
-      const B = prev.B, def = prev.it.d; if (prev.t0 == null) prev.t0 = t; const el = t - prev.t0;
+      const B = prev.B, def = prev.it.d; if (prev.t0 == null) prev.t0 = prev.lt = t; const el = t - prev.t0, dt = Math.max(0, Math.min(0.05, t - prev.lt)); prev.lt = t; // (real time between frames: the gait must not depend on the frame rate)
       // where in the cycle we are
       const total = prev.acts.reduce((s, a) => s + a[1], 0); let k = el % total, act = prev.acts[0];
       for (const a of prev.acts) { if (k < a[1]) { act = a; break; } k -= a[1]; }
       B.time = el;
       for (const u of prev.us) {
-        u.moving = act[2] === 'move' && !prev.fly; u.walkVis = null; if (u.moving) u.anim += 1 / 60 * Math.max(4, u.speed / 5);
+        u.moving = act[2] === 'move' && !prev.fly; u.walkVis = null; if (u.moving) u.anim += G.Motion ? G.Motion.animStep(u, u.speed * dt, dt) : dt * Math.max(4, u.speed / 5); // walking on the spot at its battle pace (legs as if covering ground at its speed), whatever the frame rate
         u.atkVar = act[3] || null; u.swingKind = null;
         if (act[2] === 'atk') { const per = 0.55, ph = k % per; u.swing = ph < 0.3 ? 0.3 - ph : 0; } else u.swing = 0;
         if (prev.fly) u.alt = 22 + Math.sin(el * 2 + u.anim) * 1.5;
       }
       // the field, drawn by the battle renderer into its own canvas, then cropped and blown up crisp
-      try { B.update(Math.min(0.05, G.dt || 1 / 60)); } catch (e) {} // never started, so this only ticks the ground, wind and particles (steam, sparks), which would otherwise pile up frozen
+      try { B.update(dt); } catch (e) {} // never started, so this only ticks the ground, wind and particles (steam, sparks), which would otherwise pile up frozen
       const g = prev.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, prev.cv.width, prev.cv.height);
       try { G.drawBattle(g, B, t); } catch (e) { console.warn('preview draw', e); prev = null; return; }
       const PW = Math.min(G.W - 40, 560), PH = Math.min(G.H - 50, 300), PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2) + 6;
@@ -363,9 +363,10 @@
     function drawItemTile(c, it, x, y, w, h, t) {
       if (it.kind === 'pack') { c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x, y, w, h); if (G.drawPack) G.drawPack(c, it.pack.kind, x + 4, y + 3, w - 8, h - 26, t, { jumbo: it.pack.jumbo, elite: it.pack.elite }); }
       else if (G.drawItem) G.drawItem(c, it.item, x, y, w, h, t);
-      // the real name along the bottom (over the tile's own short GEM / HORN label)
-      c.fillStyle = '#0e0910'; c.fillRect(x + 2, y + h - 21, w - 4, 19);
-      nameFit(c, it.d.name, x + w / 2, y + h - 11.5, w - 6, itemCol(it));
+      // the real name along the bottom (over the tile's own short GEM / HORN label), inside the frame's opening, clear of its border
+      const fb = it.kind === 'pack' || !G.frameThick ? 2 : G.frameThick(Math.round(w)) + 1;
+      c.fillStyle = '#0e0910'; c.fillRect(x + fb, y + h - fb - 18, w - fb * 2, 17);
+      nameFit(c, it.d.name, x + w / 2, y + h - fb - 9.5, w - fb * 2 - 3, itemCol(it));
     }
     // where it comes from, what it costs, what it does: one page per item
     function itemFacts(it) {
@@ -373,12 +374,12 @@
       if (it.kind === 'relic') {
         const r = G.RELICS[it.item.id];
         f.push(['What it does', r.desc]); f.push(['Lasts', 'The whole run. Relics stack with each other.']);
-        f.push(['Where to find it', 'One relic waits in every shop after a battle ($20, half price in 1-1). Elite merchants sometimes stock one ($18).']);
+        f.push(['Where to find it', 'One relic waits in every shop after a battle ($20, half price in 1-1). Elite merchants sometimes stock one ($18). Every mimic\'s hoard holds one: beat the mimic in a Lone Chest or the swarm in a Treasure Trove.']);
       } else if (it.kind === 'gem') {
         const pz = it.item.rarity === 'prismatic', nm = G.gemInfo(it.item.rarity).name, price = { uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }[it.item.rarity];
         f.push(['What it does', pz ? 'Evolves any unit one tier, whatever its rarity, no duplicate needed. Tap the gem, then the unit.' : `Evolves any ${nm.toLowerCase()} unit one tier, no duplicate needed. Tap the gem, then the unit.`]);
         f.push(['Limits', 'Mythic units never evolve, and a tier III unit is already at its peak.']);
-        f.push(['Where to find it', pz ? `Rare: about 3 stage bosses in 10 leave one in their hoard, now and then a treasure cache holds one, and elite merchants sometimes sell one for about $${price}.` : `Treasure caches, events and loot at sea${price ? `; elite merchants sell them for about $${price}` : ''}.`]);
+        f.push(['Where to find it', pz ? `Rare: about 3 stage bosses in 10 leave one in their hoard, now and then a treasure cache, Treasure Trove or Lone Chest holds one, and elite merchants sometimes sell one for about $${price}.` : `Treasure caches, Treasure Troves and Lone Chests on the map, mimic hoards, fortress strongboxes, events and loot at sea${price ? `; elite merchants sell them for about $${price}` : ''}.`]);
       } else if (it.kind === 'pack') {
         const p = it.pack, n = packN(p);
         if (p.elite) {

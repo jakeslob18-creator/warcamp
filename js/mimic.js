@@ -15,20 +15,20 @@
     iron: { wood: '#4c4856', woodD: '#2e2a36', band: '#8e929c', bandL: '#d0d4de', lock: '#c8ccd6', k: 1.12 },
     gold: { wood: '#7a3226', woodD: '#4a1a12', band: '#e0b040', bandL: '#fff0a0', lock: '#ffd23a', k: 1.24, gems: true },
   };
-  // pose: walk 0-3 (a shuffling, chomping waddle), atk 1 (lid thrown wide, tongue lashing out), atk 2 (snapped shut, lunging)
+  // pose: no legs: it HOPS (the motion layer in js/motion.js throws the whole box along an arc; def.hop). The walk frames
+  // follow one hop: 0 landed / resting (lid ajar, tongue lolling), 1 crouched to spring (lid clamped shut), 2 rising
+  // (the lid flaps open, the tongue trails), 3 falling (lid half open, tongue flung up). atk 1: lid thrown wide, tongue
+  // lashing out; atk 2: snapped shut, lunging
   function mimic(gk, pose, tier, small) {
-    const G0 = GRADE[gk], T = tier, k = G0.k * (small ? 0.62 : 1), ph = pose.walk || 0, atk = pose.atk || 0, sw = Math.sin(ph * Math.PI / 2);
+    const G0 = GRADE[gk], T = tier, k = G0.k * (small ? 0.62 : 1), ph = (pose.walk || 0) | 0, atk = pose.atk || 0;
     const W = 38 * k, H = 34 * k, [c, g, P] = cv(W, H);
-    const cx = W * 0.44, fy = H - 2, bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.7 * k, lean = atk === 2 ? 1.6 * k : 0;
-    const bx0 = cx - 11 * k + lean, bx1 = cx + 11 * k + lean, rimY = fy - 13 * k - bob, botY = fy - 3.2 * k - bob, bh = botY - rimY;
-    const ang = atk === 1 ? 0.98 : atk === 2 ? 0.05 : 0.3 + 0.12 * Math.abs(sw); // the lid's opening angle
+    const cx = W * 0.44, fy = H - 2, lean = atk === 2 ? 1.6 * k : 0;
+    const bx0 = cx - 11 * k + lean, bx1 = cx + 11 * k + lean, botY = fy - 0.4 * k, rimY = botY - 10.6 * k, bh = botY - rimY;
+    const ang = atk === 1 ? 0.98 : atk === 2 ? 0.05 : [0.3, 0.07, 0.78, 0.5][ph]; // the lid's opening angle
     const L = bx1 - bx0, lidH = 5.2 * k, tooth = (2.1 + 0.35 * T) * k;
     const flesh = '#b0506a', fleshD = '#6a2238';
-    // stubby clawed legs: back leg first (in shadow), the near leg after the box
-    const leg = (x, step, col) => { P.l(x, botY - 0.5 * k, x + step, fy, 2.4 * k, sh(col, -0.25)); P.l(x - 0.3 * k, botY - 0.6 * k, x + step - 0.3 * k, fy - 0.4 * k, 1.5 * k, col);
-      for (let i = -1; i <= 1; i++) P.px(x + step + i * 0.9 * k + 0.6 * k, fy + 0.4 * k, '#efe2c8'); };
-    leg(bx0 + 5 * k, -sw * 1.8 * k, fleshD);
-    leg(bx1 - 6 * k, -sw * 1.8 * k + (atk === 2 ? 1.5 * k : 0), fleshD);
+    // the underside: a dark, worn base board it lands on (no legs any more)
+    P.r(bx0 + 0.5 * k, botY - 0.2 * k, L - 1 * k, 1.1 * k, sh(G0.woodD, -0.35));
     // the maw: a dark wedge between the rim and the opened lid
     const lx = bx0 + Math.cos(ang) * L, ly = rimY - Math.sin(ang) * L;
     P.p([[bx0, rimY], [bx1 + 0.5 * k, rimY], [lx, ly]], '#200810'); P.p([[bx0, rimY], [bx0 + L * 0.55, rimY], [bx0 + Math.cos(ang) * L * 0.5, rimY - Math.sin(ang) * L * 0.5]], '#0e0306');
@@ -47,7 +47,6 @@
     if (G0.gems) for (const [x, col] of [[bx0 + L * 0.5, '#ff3d5e'], [bx0 + L * 0.28, '#3d8bff'], [bx0 + L * 0.72, '#4cc05a']]) { P.e(x, rimY + bh * 0.52, 1.2 * k, 1.2 * k, col); P.px(x - 0.4 * k, rimY + bh * 0.45, '#ffffff'); }
     // lower teeth along the rim
     for (let x = bx0 + 2.2 * k; x < bx1 - 1.2 * k; x += 2.5 * k) P.p([[x - 1 * k, rimY + 0.2], [x + 1 * k, rimY + 0.2], [x, rimY - tooth * 0.8]], '#f4ecd8');
-    leg(bx1 - 9 * k, sw * 1.8 * k, flesh);
     // the lid, hinged at the back: planks and bands, a lock plate on its front lip, a row of fangs under it
     g.save(); g.translate(bx0, rimY); g.rotate(-ang);
     for (let x = 1.8 * k; x < L - 1 * k; x += 2.5 * k) P.p([[x - 1.05 * k, 0], [x + 1.05 * k, 0], [x, tooth]], '#f4ecd8'); // fangs (hang into the mouth)
@@ -60,12 +59,15 @@
     g.restore();
     // the tongue: out over the front rim, drooping (or lashing straight out while it attacks)
     const tw = 2.6 * k, tx0 = bx0 + L * 0.45, tA = atk === 1 ? [[tx0, rimY - 1 * k], [bx1 + 2 * k, rimY - 3 * k], [bx1 + 7 * k, rimY - 3.5 * k], [bx1 + 10 * k, rimY - 1.5 * k]]
-      : atk === 2 ? null : [[tx0, rimY - 0.8 * k], [bx1 - 1 * k, rimY - 0.8 * k], [bx1 + 2.5 * k, rimY + 1.5 * k], [bx1 + 3.2 * k, rimY + 5 * k + Math.sin(ph * 1.7) * 0.8 * k]];
+      : atk === 2 || ph === 1 ? null // clamped shut to spring: tongue in
+      : ph === 2 ? [[tx0, rimY - 1.2 * k], [bx1 - 0.5 * k, rimY - 1.6 * k], [bx1 + 2.6 * k, rimY + 0.4 * k], [bx1 + 3.4 * k, rimY + 3.6 * k]] // rising: it trails down and back
+      : ph === 3 ? [[tx0, rimY - 1 * k], [bx1 - 0.5 * k, rimY - 2.2 * k], [bx1 + 3 * k, rimY - 4 * k], [bx1 + 5.4 * k, rimY - 3.2 * k]] // falling: flung up and out
+      : [[tx0, rimY - 0.8 * k], [bx1 - 1 * k, rimY - 0.8 * k], [bx1 + 2.5 * k, rimY + 1.5 * k], [bx1 + 3.2 * k, rimY + 5 * k]]; // resting: lolling over the rim
     if (tA && ang > 0.15) {
       for (let i = 0; i < tA.length - 1; i++) { const [a1, b1] = tA[i], [a2, b2] = tA[i + 1]; P.l(a1, b1, a2, b2, tw * (1 - i * 0.12), fleshD); P.l(a1, b1 - 0.4 * k, a2, b2 - 0.4 * k, tw * (0.62 - i * 0.08), '#e0607e'); }
       const [ex, ey] = tA[tA.length - 1]; P.e(ex, ey, 1.4 * k, 1.1 * k, '#e0607e'); P.px(ex - 0.4 * k, ey - 0.5 * k, '#ff9ab0');
     }
-    A.finish(c, { seed: 880 + ph * 3 + T * 7 + atk * 11 + (small ? 50 : 0), noise: 0.08, outline: '#1a0c08' });
+    A.finish(c, { seed: 880 + T * 7 + atk * 11 + (small ? 50 : 0), noise: 0.08, outline: '#1a0c08' }); // (one grain for every hop frame: the planks don't shimmer as it bounds)
     for (const [x, y] of eyes) glow(c, x, y, 2.6 * k, '#ffd23a', 0.5);
     if (G0.gems) glow(c, bx0 + L * 0.5, rimY + bh * 0.52, 2.2 * k, '#ff6a80', 0.25);
     const top = Math.min(rimY - lidH - 1.5 * k, ly - 2 * k);
@@ -77,13 +79,13 @@
   A.register('mimicling', (p, t) => mimic('wood', p, t, true));
 
   // ---------- units (enemy-only: never in shops, packs, summons or random armies) ----------
-  const base = { race: 'Aberrations', cls: 'brawler', count: 1, range: 14, speed: 26, aspd: 1.25, cost: 3, weapon: 'bite', body: 'blob', hidden: true, enemyOnly: true, foot: [3, 'claw'],
+  const base = { race: 'Aberrations', cls: 'brawler', count: 1, range: 14, speed: 26, aspd: 1.25, cost: 3, weapon: 'bite', body: 'blob', hop: true, hidden: true, enemyOnly: true, foot: [7, 'box'], // hop: no legs, it bounds along (js/motion.js); box: the base board's print where it lands
     ability: { id: 'mimic_gulp', mana: 60, name: 'Gulp', desc: 'Snaps its lid shut on a small enemy and swallows it whole (spat out if the mimic dies); bigger foes get a crushing bite, and anything out of reach gets the tongue.', up: ['T2: Harder bite.', 'T3: The tongue drags its prey in.'] } };
   Object.assign(G.UNITS, {
     mimic_r: Object.assign({}, base, { name: 'Mimic', rarity: 'rare', hp: 120, atk: 13, armor: 15, rad: 10, sprite: 'mimic_wood' }),
     mimic_e: Object.assign({}, base, { name: 'Iron Mimic', rarity: 'epic', hp: 200, atk: 19, armor: 25, rad: 11, sprite: 'mimic_iron' }),
     mimic_l: Object.assign({}, base, { name: 'Hoard Mimic', rarity: 'legendary', hp: 240, atk: 18, armor: 28, rad: 12, sprite: 'mimic_gold' }),
-    mimicling: Object.assign({}, base, { name: 'Mimicling', rarity: 'uncommon', hp: 34, atk: 6, armor: 10, rad: 6, cost: 1, speed: 30, aspd: 1.1, range: 10, sprite: 'mimicling', foot: [2, 'claw'], ability: null }),
+    mimicling: Object.assign({}, base, { name: 'Mimicling', rarity: 'uncommon', hp: 34, atk: 6, armor: 10, rad: 6, cost: 1, speed: 30, aspd: 1.1, range: 10, sprite: 'mimicling', foot: [4, 'box'], ability: null }),
   });
   for (const id of ['mimic_r', 'mimic_e', 'mimic_l', 'mimicling']) { G.UNITS[id].id = id; if (!G.UNITS[id].ability) delete G.UNITS[id].ability; }
 
@@ -100,12 +102,41 @@
   const ALPHA = { rare: 'mimic_r', epic: 'mimic_e', legendary: 'mimic_l' };
   // extra tuning on top of the beast match: later dens hold dragons, hydras and wyverns whose breath, heads and wings are worth
   // more than their raw stats, so later mimics get extra (per sub-stage 1-1 … 3-3; tuned with work/events_a/sim.js against the dens)
+  // an army's strength, Lanchester style: the square of the summed sqrt(effective health x damage per second) of every body
+  const power = (army) => { let sum = 0;
+    for (const e of army) { const c = e.card, d = G.UNITS[c.id], st = G.tierStats(d, c.tier || 1), n = c.n || st.count || 1;
+      const hp = st.hp * (c.boss ? 1.25 : 1) * (c.alphaHp || 1), dps = st.atk * (c.boss ? 1.15 : 1) * (c.alphaAtk || 1) / Math.max(0.3, d.aspd || 1), ehp = hp / Math.max(0.1, 1 - G.armorPct(st.armor) / 100);
+      sum += n * Math.sqrt(ehp * dps); }
+    return sum * sum; };
+  const totals = (army) => { let ehp = 0, dps = 0; // summed effective health and damage per second of every body
+    for (const e of army) { const c = e.card, d = G.UNITS[c.id], st = G.tierStats(d, c.tier || 1), n = c.n || st.count || 1;
+      ehp += n * st.hp * (c.boss ? 1.25 : 1) * (c.alphaHp || 1) / Math.max(0.1, 1 - G.armorPct(st.armor) / 100); dps += n * st.atk * (c.boss ? 1.15 : 1) * (c.alphaAtk || 1) / Math.max(0.3, d.aspd || 1); }
+    return { ehp, dps }; };
   const K_ST = [1, 1.06, 1, 1.06, 1.12, 1.2, 1.45, 1.5, 1.55], MIMIC_K = () => K_ST[Math.min(K_ST.length - 1, G.Run.s.stage)], MIMIC_HP = 1, MIMIC_ATK = 1;
   G.Mimic = {
     alphaId: (st) => ALPHA[G.tameRarity ? G.tameRarity(st) : 'rare'] || 'mimic_r',
     tier: (st) => { const S = G.BEAST_DEN && G.BEAST_DEN.stages; return S ? S[Math.min(S.length - 1, st)][0] : 1; },
-    // the den's strength, with mimics in place of beasts: each card is scaled to a beast the den could have rolled
+    // a Lone Chest's mimic: one rarity up from the den's (the Iron or the Hoard Mimic), alone
+    loneId: (st) => { const r = G.tameRarity ? G.tameRarity(st) : 'rare', up = G.RARITIES[Math.min(G.RAR.legendary.idx, G.RAR[r].idx + 1)].id; return ALPHA[up] || 'mimic_e'; },
+    // the fight: a '?' chest's mimic (a beast den's strength), or a treasure node's (js/treasure.js): a Lone Chest's single
+    // big mimic, as strong as the den; a Treasure Trove's swarm (two mimics and a crowd of mimiclings), about a third stronger
     army() {
+      const mode = G.Treasure && G.Treasure.fightMode ? G.Treasure.fightMode() : null, base = G.Mimic.denArmy();
+      if (!mode) return base;
+      const st = G.Run.s.stage, tier = G.Mimic.tier(st), P0 = power(base), RN = G.Run;
+      let army;
+      if (mode === 'lone') army = [{ card: { id: G.Mimic.loneId(st), kind: 'unit', tier, boss: true, uid: 'm0' }, x: 470, y: 146 }];
+      else { const escT = Math.min(3, (G.BEAST_DEN.stages[Math.min(G.BEAST_DEN.stages.length - 1, st)] || [])[2] || tier), m = Math.max(3, Math.min(6, (base.length - 1) * 2));
+        army = [{ card: { id: G.Mimic.alphaId(st), kind: 'unit', tier, boss: true, uid: 'm0' }, x: 492, y: 118 }, { card: { id: G.Mimic.alphaId(st), kind: 'unit', tier, uid: 'm1' }, x: 492, y: 176 }];
+        for (let i = 0; i < m; i++) army.push({ card: { id: 'mimicling', kind: 'unit', tier: escT, uid: 'm' + (i + 2), n: 4 }, x: 410 + (i % 2) * 26 + RN.rnd() * 10, y: 146 + (i - (m - 1) / 2) * Math.min(40, 210 / m) + (RN.rnd() - 0.5) * 8 }); }
+      if (mode === 'lone') { // one body carries the den's whole health; its bite grows only with the root of the den's damage (one huge bite a second would just overkill)
+        const D = totals(base), L = totals(army), c = army[0].card; c.alphaHp = G.Mimic.LONE_H[Math.min(2, Math.floor(st / 3))] * D.ehp / Math.max(1, L.ehp); c.alphaAtk = G.Mimic.LONE_A * Math.sqrt(D.dps / Math.max(0.1, L.dps)); }
+      else { const f = Math.sqrt(G.Mimic.SWARM_K * P0 / Math.max(1, power(army))); for (const e of army) { e.card.alphaHp = f; e.card.alphaAtk = f; } }
+      return army;
+    },
+    LONE_H: [0.85, 1, 1.1], LONE_A: 1, SWARM_K: 1.5, // LONE_H per world: early teams can't burn down one huge body yet // vs the den-matched '?' mimic (tuned with work/mimictrove/sim.js)
+    // the den's strength, with mimics in place of beasts: each card is scaled to a beast the den could have rolled
+    denArmy() {
       const RN = G.Run, st = RN.s.stage, rar = G.tameRarity(st), S = G.BEAST_DEN.stages, [tier, n, escT, aHp, aAtk] = S[Math.min(S.length - 1, st)];
       const tl = G.tameables(), ref = (r) => { const l = tl.filter((d) => d.rarity === r); return l.length ? RN.pick(l) : null; };
       // match a beast's toughness through armor too (effective health = hp / (1 - armor)), and its pack size (n: mimiclings per escort)
@@ -151,6 +182,7 @@
 
   // ---------- the hoard: twice a chest's gold, a relic (or a gem if you own them all) and a pick of three fine cards ----------
   G.MimicLootScene = () => {
+    if (G.Treasure && G.Treasure.hoardWaiting && G.Treasure.hoardWaiting()) return G.Treasure.hoardScene(); // a Treasure Trove's or Lone Chest's mimic (js/treasure.js)
     const RN = G.Run, s = RN.s, st = s.stage;
     G.townMusic();
     const gold = 2 * (8 + ((RN.rnd() * 10) | 0)) + st * 3 + (RN.has('treasuremap') ? 8 : 0);

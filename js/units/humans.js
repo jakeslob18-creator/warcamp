@@ -299,7 +299,7 @@
       P.p([[fx - 1.2 * u, fy2 + 0.2 * u], [fx - 2.6 * u, fy2 + 1.2 * u], [fx - 0.6 * u, fy2 + 0.8 * u]], shade(fc, -0.2));
     }
     // --- front arm + weapon (drawn after the head, or before it while cocked back for a throw: the arm behind the head)
-    let handX = 0, handY = 0;
+    let handX = 0, handY = 0, wAng = null;
     const frontArm = () => {
     pad(cx + tW * 0.4, true);
     const Wp = pose.unarmed || thr === 2 ? null : s.weapon; // (let fly: the hand is empty)
@@ -320,7 +320,7 @@
     if (s.glove) P.e(handX, handY, 1 * u, 1 * u, s.glove); else P.e(handX, handY, 0.95 * u, 0.95 * u, skin);
     if (Wp) {
       const wa = thr === 1 ? (/spear|lance|pike|pitchfork|trident|javelin|halberd|glaive|harpoon/.test(kind) ? -0.18 : -2.75) : kind === 'staff' ? -1.45 + (pose.atk === 2 ? 0.9 : pose.atk === 1 ? -0.25 : 0) : /crossbow|arbalest/.test(kind) ? a : a;
-      weapon(P, g, Wp, handX, handY, wa, u, T, pose);
+      weapon(P, g, Wp, handX, handY, wa, u, T, pose); wAng = wa;
     }
     if (s.offhand && /book|flask|symbol/.test(s.offhand.kind)) offhand(P, s.offhand, bex + 1.6 * u, bey - 1.5 * u, u, T);
     if (s.offWeapon && !pose.unarmed) { // dual wield: second blade in the back hand
@@ -405,7 +405,15 @@
       for (const [X, Y, k] of eyeAt) { const d = g2.getImageData(X, Y, 2 * k, 1).data, j = 4 * k;
         if (d[3] && d[j + 3] && d[0] > 190 && d[1] > 190 && d[2] > 190 && d[j] + d[j + 1] + d[j + 2] < 70) { g2.fillStyle = '#ffffff'; g2.fillRect(X, Y, k, k); g2.fillStyle = '#140c10'; g2.fillRect(X + k, Y, k, k); } }
     }
-    return { c, ax: cx, ay: fy, h: fy - (hy - hr * 1.1), face: { x: hx + hr * 0.2, y: hy, r: hr * 1.15 }, hand: [handX - cx, handY - fy] };
+    // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor
+    const rl = (x, y) => [x - cx, y - fy], legAt = (o) => { const lx = cx + o, ex2 = lx + o * 0.15; return [rl(lx, hipY + 0.3 * u), rl((lx + ex2) / 2, (hipY + fy - 1.3 * u) / 2 + 0.2 * u), rl(ex2, fy - 1.3 * u)]; };
+    const [hB2, kB2, fB2] = legAt(-sw * 1.6 * u - 0.6 * u), [hF2, kF2, fF2] = legAt(sw * 1.6 * u + 0.6 * u), fArm = handX || handY;
+    const joints = { neck: rl((cx + hx) / 2, tTop + 0.2 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr, tw: tW * 0.52, aw: 0.95 * u * b, lw: 0.95 * u * b, robe: robe || undefined,
+      shB: rl(bax, shY), elB: rl((bax + bex) / 2, (shY + bey) / 2), haB: rl(bex, bey),
+      shF: fArm ? rl(cx + tW * 0.36, shY) : null, elF: fArm ? rl((cx + tW * 0.36 + handX) / 2, (shY + handY) / 2) : null, haF: fArm ? rl(handX, handY) : null,
+      hipF: hF2, knF: kF2, ftF: fF2, hipB: hB2, knB: kB2, ftB: fB2 };
+    if (wAng != null && !/bow|hand/.test(s.weapon.kind)) joints.wpn = { at: rl(handX, handY), dir: [Math.cos(wAng), Math.sin(wAng)], w: 0.75 * u }; // what the hand holds, pointing that way
+    return { c, ax: cx, ay: fy, h: fy - (hy - hr * 1.1), face: { x: hx + hr * 0.2, y: hy, r: hr * 1.15 }, hand: [handX - cx, handY - fy], joints };
   }
   function finish(c, h, ph, T, s) { A.finish(c, { seed: h * 13 + ph * 3 + T * 101 + (s.seed || 0), noise: s.noise || 0.06, grad: 0.1 }); }
 
@@ -641,7 +649,13 @@
     if (band) P.l(cx + 10, sh + 5, cx + 26, sh + 5, 1.6, band);
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.finish(c, { seed: 91 + ph * 7 + T * 3, noise: 0.14, grad: 0.1 });
-    return { c, ax: cx * k, ay: fy * k, h: (fy - (hy - 14)) * k, face: { x: (hx + 3) * k, y: hy * k, r: 9 * k } };
+    // where the body bends, for the ragdoll (js/ragdoll.js): canvas px from the feet
+    const rj = (x, y) => [(x - cx) * k, (y - fy) * k], armJ = (sx, sy, b1, b2) => { const ex = sx + Math.cos(b1) * 18, ey = sy + Math.sin(b1) * 18; return [rj(sx, sy), rj(ex, ey), rj(ex + Math.cos(b2) * 16, ey + Math.sin(b2) * 16)]; };
+    const lgJ = (o) => [rj(cx + o, hip), rj(cx + o * 1.05, (hip + fy - 6) / 2), rj(cx + o * 1.1, fy - 4)];
+    const [shF, elF, haF] = armJ(cx + 17, sh + 6, a1, a2), [shB, elB, haB] = armJ(cx - 16, sh + 6, a1 + 0.2, a2 + 0.2), [hipF, knF, ftF] = lgJ(8 + sw * 5), [hipB, knB, ftB] = lgJ(-8 - sw * 5);
+    const joints = { neck: rj(cx + 2, sh - 1), pelvis: rj(cx, hip), head: rj(hx, hy - 1), hr: 11 * k, tw: 16 * k, aw: 5 * k, lw: 6 * k, shF, elF, haF, shB, elB, haB, hipF, knF, ftF, hipB, knB, ftB };
+    if (T === 3) { const hdx = Math.cos(a2), hdy = Math.sin(a2), L = pose.atk ? 22 : 13; joints.wpn = [...rj(fx + hdx * 3, fy2 + hdy * 3), ...rj(fx + hdx * (L + 4), fy2 + hdy * (L + 4)), 3 * k]; }
+    return { c, ax: cx * k, ay: fy * k, h: (fy - (hy - 14)) * k, face: { x: (hx + 3) * k, y: hy * k, r: 9 * k }, joints };
   }
 
   // ===== ENT =====
@@ -687,7 +701,14 @@
     branchArm(cx + 13, sh + 8, a1, a2, true);
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.finish(c, { seed: 131 + ph * 3 + T * 17, noise: 0.13, grad: 0.1 });
-    return { c, ax: cx * k, ay: fy * k, h: (fy - (sh - 16 - T * 2 - 13 - T * 2.5)) * k, face: { x: fxc * k, y: (fyc + 3) * k, r: 10 * k } };
+    // where the body bends, for the ragdoll (js/ragdoll.js): canvas px from the feet. The canopy is its head, the face stays on the trunk
+    const rj = (x, y) => [(x - cx) * k, (y - fy) * k], armJ = (sx, sy, b1, b2) => { const ex = sx + Math.cos(b1) * 20, ey = sy + Math.sin(b1) * 20; return [rj(sx, sy), rj(ex, ey), rj(ex + Math.cos(b2) * 17, ey + Math.sin(b2) * 17)]; };
+    const lgJ = (o) => [rj(cx + o, hip), rj(cx + o * 1.1, (hip + fy - 6) / 2), rj(cx + o * 1.2, fy - 3)];
+    const [shF, elF, haF] = armJ(cx + 13, sh + 8, a1, a2), [shB, elB, haB] = armJ(cx - 11, sh + 8, a1 + 0.3, a2 + 0.3), [hipF, knF, ftF] = lgJ(7 + sw * 5), [hipB, knB, ftB] = lgJ(-7 - sw * 5);
+    const headX = [[...rj(cx + 1 - crx * 0.55, ccy + 2), ...rj(cx + 1 + crx * 0.55, ccy + 2), cry * 0.85 * k]];
+    if (T >= 2) headX.push([...rj(cx - 12, sh - 10), ...rj(cx - 26, sh - 24), 2 * k], [...rj(cx + 12, sh - 11), ...rj(cx + 27, sh - 26), 2 * k], [...rj(cx + 0.5, sh - 14), ...rj(cx + 2, sh - 30), 2 * k]);
+    const joints = { neck: rj(cx + 1, sh - 9), pelvis: rj(cx, hip), head: rj(cx + 1, ccy + 2), hr: cry * 0.9 * k, tw: 12 * k, aw: 3.6 * k, lw: 4.4 * k, shF, elF, haF, shB, elB, haB, hipF, knF, ftF, hipB, knB, ftB, headX };
+    return { c, ax: cx * k, ay: fy * k, h: (fy - (sh - 16 - T * 2 - 13 - T * 2.5)) * k, face: { x: fxc * k, y: (fyc + 3) * k, r: 10 * k }, joints };
   }
 
   // ===== druid beast forms =====

@@ -11,20 +11,43 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
 (() => {
   const SPELL_BG = { heal: '#2f8a4a', lightning: '#3a5ad8', drums: '#a8402a', fireball: '#d0561a', meteor: '#8a3a1a' };
   const sh = (c, f) => G.Art.shade(c, f);
+  // a line of card text kept inside its box (maxW × maxH): the outline counts, the largest size that fits (down to min) is
+  // used, the ink (not the em box) is centred on cy, and a line still too wide at min is squeezed sideways rather than
+  // allowed over the frame. Returns false when even that would need a squeeze past 70% (the caller may shorten it).
+  const fitLine = (c, s, cx, cy, maxW, maxH, size, min, col, head = false, test = false) => {
+    let fs = size, m, ow, wd, ih; c.textBaseline = 'middle';
+    for (;;) { c.font = `700 ${fs}px ${head ? G.FONT_H : G.FONT}`; m = c.measureText(s); ow = Math.max(2, fs / 3.5); wd = m.width + ow;
+      ih = (m.actualBoundingBoxAscent != null ? m.actualBoundingBoxAscent + m.actualBoundingBoxDescent : fs * 0.9) + ow;
+      if ((wd <= maxW && ih <= maxH) || fs <= min) break; fs = Math.max(min, fs - 0.5); }
+    const sx = wd > maxW ? maxW / wd : 1; if (test) return sx >= 0.7;
+    const dy = m.actualBoundingBoxAscent != null ? (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2 : 0;
+    if (sx < 1) { c.save(); c.translate(cx, cy + dy); c.scale(sx, 1); G.txt(c, s, 0, 0, col, fs, 'center', true, head); c.restore(); }
+    else G.txt(c, s, cx, cy + dy, col, fs, 'center', true, head);
+    return true;
+  };
   const fit = (c, s, size, maxW, min = 6, head = false) => { // shrink text until it fits (names / labels only)
     while (size > min) { c.font = `700 ${size}px ${head ? G.FONT_H : G.FONT}`; if (c.measureText(s).width <= maxW) break; size -= 0.5; }
     return size;
   };
 
-  // ---------- carved frames, increasingly lavish by rarity ----------
-  // Every frame has a real profile, lit from the top-left: a half-round bead on the outside, a small cove, a flat field
-  // that carries the carving, a raised fillet, then a chamfer stepping down into the recessed art window (which takes
-  // the frame's cast shadow). Each rarity keeps its material:
-  // wood, chip-carved (common) → stone blocks with moss in the joints (uncommon) → hammered copper, rope twist and
-  // verdigris (rare) → silver with engraved scrollwork (epic) → gold with a relief laurel and a crown (legendary)
-  // → platinum with a ruby inlay, filigree and jewels (mythic). Spells carry engraved runes along the top and bottom.
-  // How much carving a frame gets follows the device pixels its field has (LV 0 / 1 / 2), so small cards stay clean.
-  // Frames are cached per (rarity, kind, size, screen scale) at the screen's own resolution and blitted 1:1.
+  // ---------- carved frames, shaped and increasingly lavish by rarity ----------
+  // Every frame has its own silhouette rather than a box: the four corners swell into round lobes a little past the
+  // card's box, each edge swoops gently inward between them, a cartouche rises under the top gem and a tab hangs below
+  // the bottom centre (it carries the bottom gem from rare up). The art window has small inward notches at its top
+  // corners and a keystone under the top gem. On cards, the name and stats sit in their own recessed panel inside a raised
+  // plate that is set into the frame (its pointed ends run into the side bands) and the window's lower corners swoop
+  // down onto it.
+  // The frame is shaded from a height field at the screen's resolution: a half-round bead on the outside, a cove, a flat
+  // field carrying the carving, a fillet and a chamfer down into each opening, the plate standing proud of the band, and
+  // the carving itself as raised (relief) or cut (incised) masks. The normals of that field, lit from the top-left, give
+  // every bevel, cut and relief its light and shade, whatever the shape. Each rarity keeps its material and carries one
+  // long, continuous motif along each side (mirrored from the side's centre, curling into the corners):
+  // wood with an incised vine (common) → stone with a long carved channel ending in volutes, moss in it (uncommon) →
+  // copper with a raised tendril vine and verdigris (rare) → silver with an engraved interlace (epic) → gold with a relief
+  // acanthus scroll and a crown (legendary) → platinum with filigree double scrolls set with rubies (mythic). Spells carry
+  // an engraved inscription of runes along the top. Small frames keep the silhouette and shading but carve less
+  // (LV 0 / 1 / 2 by the device pixels the field has). Frames are cached per (rarity, kind, size, plate, screen scale) at
+  // the screen's own resolution and blitted 1:1.
   const MAT = {
     common:    { name: 'wood',     stops: ['#c08a52', '#8a5a30', '#6a4220', '#3a2210'], lite: '#f0c08a', dark: '#2a1408', face: '#9a6638', shine: 0.6 },
     uncommon:  { name: 'stone',    stops: ['#c6cad2', '#9a9ea8', '#7c8088', '#4a4c54'], lite: '#f2f4f8', dark: '#2a2c32', face: '#a8acb4', acc: '#4e7e30', acc2: '#8cc050', shine: 0.7 },
@@ -33,13 +56,190 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     legendary: { name: 'gold',     stops: ['#fff6b8', '#f2c444', '#c08a14', '#6a4404'], lite: '#fffbe6', dark: '#3e2402', face: '#f6cc4c', shine: 1 },
     mythic:    { name: 'platinum', stops: ['#ffffff', '#e6ecfa', '#b8c2d8', '#7a86a2'], lite: '#ffffff', dark: '#323c56', face: '#e4eaf6', acc: '#d81c3a', acc2: '#ff9aac', shine: 1 },
   };
+  // how each material takes the light: ambient, diffuse, specular strength, shininess, the tint of its highlights,
+  // how dark its cuts are (grime / niello) and how strongly hollows darken, and how far the sunk ground behind relief work darkens
+  const LIT = {
+    wood:     { amb: 0.5, dif: 0.66, ks: 0.1, sh: 6, spc: [255, 226, 180], cut: 0.6, ao: 0.45, gd: 0 },
+    stone:    { amb: 0.5, dif: 0.66, ks: 0.05, sh: 5, spc: [255, 255, 255], cut: 0.5, ao: 0.45, gd: 0 },
+    copper:   { amb: 0.32, dif: 0.86, ks: 0.42, sh: 14, spc: [255, 230, 200], cut: 0.4, ao: 0.5, gd: 0.5 },
+    silver:   { amb: 0.3, dif: 0.86, ks: 0.6, sh: 20, spc: [255, 255, 255], cut: 0.86, ao: 0.45, gd: 0 },
+    gold:     { amb: 0.32, dif: 0.84, ks: 0.55, sh: 16, spc: [255, 250, 220], cut: 0.45, ao: 0.5, gd: 0.5 },
+    platinum: { amb: 0.32, dif: 0.84, ks: 0.62, sh: 22, spc: [255, 255, 255], cut: 0.5, ao: 0.45, gd: 0.55 },
+  };
   const frameThick = (w) => (w < 54 ? 3 : w < 70 ? 4 : Math.round(w * 0.08)); // small cards keep their room for the stats
   G.frameThick = frameThick;
   const PAD = 6; // room round the frame so crests, gems and glows can overhang the edge
   const frameK = () => Math.max(1, Math.min(8, Math.round((G.S || 3) * 100) / 100)); // device pixels per logical pixel
-  const frameCache = new Map(); let cacheK = 0;
+  const frameCache = new Map(), pathCache = new Map(); let cacheK = 0;
   const rrPath = (c, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
   const hexA = (hx, a) => { const n = parseInt(hx.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`; };
+  const rgbOf = (hx) => { const n = parseInt(hx.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const clampN = (v, a, z) => Math.max(a, Math.min(z, v));
+  // 1 within `flat` of the centre, easing to 0 at hw (a plateau bump)
+  const pl8 = (d, hw, flat) => { const p = Math.abs(d) / hw; return p <= flat ? 1 : p >= 1 ? 0 : (1 + Math.cos((Math.PI * (p - flat)) / (1 - flat))) / 2; };
+
+  // ---- the shape: everything in logical px, the card's box being 0..w × 0..h ----
+  // plates (cards only): { y0: top of the plate (the window's bottom), y1: top of the name panel }
+  function shapeOf(idx, w, h, kind, gemsOn, plates) {
+    const b = frameThick(w), card = kind === 'unit' || kind === 'spell';
+    const S = { b, w, h, idx, kind, gemsOn, plates };
+    S.gemR = Math.max(2.6, b * [0.82, 0.92, 1.02, 1.08, 1.18, 1.3][idx]); S.gemS = b * [0, 0, 0, 0.68, 0.72, 0.8][idx];
+    S.ec = clampN(b * 0.32, 1, 3); S.rL = Math.max(S.ec + 1.2, b * 0.92); S.q = S.rL - S.ec; // corner lobes: reach past the box, radius, centre inset
+    S.sag = Math.min(1.7, b * 0.17); // …less where each edge swoops inward between its lobes and its centre
+    S.et = clampN(b * 0.3, 0.9, 2.6); S.cw = gemsOn ? S.gemR * 1.05 + b * 0.35 : b * 1.1; // the top cartouche
+    S.e0 = clampN(b * 0.18, 0.6, 2); // the whole frame stands this far proud of the card's box…
+    S.tabG = gemsOn && idx >= 2; S.eb = clampN(b * 0.36, 1, 2.8); // the bottom tab
+    const half = (b + S.eb + S.e0) / 2 - 0.35; S.gemB = S.tabG ? Math.max(b * 0.4, Math.min(b * [0, 0, 0.64, 0.68, 0.75, 0.82][idx], (half - 0.6) / 1.34)) : 0;
+    S.tw = S.tabG ? S.gemB * 1.15 + b * 0.35 : b * 0.8;
+    S.sideG = gemsOn && idx >= 3; S.es = S.sideG ? clampN(b * 0.24, 0.8, 2.2) : 0; S.sw = S.sideG ? S.gemS * 1.2 + b * 0.25 : 0;
+    S.sideY = card ? Math.round(h * 0.38) : h / 2; // side gems ride above the plate on cards
+    S.rn = clampN(b * 0.42, 1.1, 4); S.kd = gemsOn ? clampN(b * 0.26, 0.7, 2.6) : 0; S.kw = S.gemR * 1.05 + 0.5; // window notches, keystone
+    if (plates) { S.pe = clampN(b * 0.5, 1, 5); S.pb = clampN(b * 0.3, 0.8, 3.2); S.rf = Math.min(clampN(b * 0.9, 2, 9), (plates.y0 - b) * 0.3, (w - 2 * b) * 0.3); }
+    S.ext = Math.ceil(Math.max(S.ec, S.et + S.e0, S.eb + S.e0, S.es + S.e0) + 2); // how far the processed box reaches past the card's box
+    S.gemY = (b + S.kd * 0.6 - S.et - S.e0) / 2; S.gemBY = h + (S.eb + S.e0 - b) / 2;
+    // the band's profile across its width (fractions of b): bead, cove, field, fillet and chamfer
+    S.bw = 0.2 * b; S.iw = 0.14 * b; S.fh0 = (b - S.bw - S.iw) / 2;
+    return S;
+  }
+  // outward offset of an edge of length len at t (from its start corner): the corner lobes' shoulders, the inward
+  // swoop, and a bump of height eh and half-width hw centred at tc (cartouche / tab / side mount)
+  function offAt(S, t, len, tc, hw, eh, flat) {
+    const { ec, q, rL, sag } = S, lf = (x) => { const f = (x - q) / (rL * 1.5); return f <= 0 ? 1 : f >= 1 ? 0 : (1 + Math.cos(Math.PI * f)) / 2; };
+    let o = S.e0 + (ec - S.e0) * (lf(t) + lf(len - t));
+    if (hw > 0) { const z0 = tc - hw, z1 = tc + hw;
+      if (t < z0 && z0 > q) { const u = (t - q) / (z0 - q); if (u > 0) o -= sag * Math.sin(Math.PI * Math.pow(u, 0.8)); }
+      else if (t > z1 && len - q > z1) { const u = (len - q - t) / (len - q - z1); if (u > 0) o -= sag * Math.sin(Math.PI * Math.pow(u, 0.8)); }
+      o += eh * pl8(t - tc, hw, flat);
+    } else { const u = (t - q) / (len - 2 * q); if (u > 0 && u < 1) o -= sag * Math.sin(Math.PI * u); }
+    return o;
+  }
+  const offTop = (S, t) => offAt(S, t, S.w, S.w / 2, S.cw, S.et, 0.42);
+  const offBot = (S, t) => { let o = offAt(S, t, S.w, S.w / 2, S.tw, S.eb, 0.6); if (!S.tabG && S.b >= 5) o -= S.eb * 0.38 * pl8(t - S.w / 2, S.tw * 0.24, 0); return o; };
+  const offSide = (S, t) => offAt(S, t, S.h, S.sideY, S.sw, S.es, 0.35);
+  const ST = 0.6, SA = 0.35; // sampling steps along outlines: edges and arcs (logical px)
+  function silPts(S) {
+    const { w, h, q, rL, b } = S, P = [];
+    const lobe = (cx, cy, a0) => { const n = Math.max(10, Math.ceil((rL * Math.PI) / 2 / SA)); for (let i = 0; i <= n; i++) { const a = a0 + ((i / n) * Math.PI) / 2, r = rL * (1 - (b >= 5 ? 0.13 * pl8(i / n - 0.5, 0.2, 0) : 0)); P.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };
+    const run = (len, f) => { const n = Math.max(2, Math.ceil((len - 2 * q) / ST)), out = []; for (let i = 1; i < n; i++) { const t = q + ((len - 2 * q) * i) / n; out.push([t, f(t)]); } return out; };
+    lobe(q, q, Math.PI);
+    for (const [t, o] of run(w, (t) => offTop(S, t))) P.push([t, -o]);
+    lobe(w - q, q, -Math.PI / 2);
+    for (const [t, o] of run(h, (t) => offSide(S, t))) P.push([w + o, t]);
+    lobe(w - q, h - q, 0);
+    for (const [t, o] of run(w, (t) => offBot(S, w - t))) P.push([w - t, h + o]);
+    lobe(q, h - q, Math.PI / 2);
+    for (const [t, o] of run(h, (t) => offSide(S, h - t))) P.push([-o, h - t]);
+    return P;
+  }
+  function winPts(S) {
+    const { b, w, h, rn, kd, kw, plates } = S, x0 = b, x1 = w - b, y0 = b, y1 = plates ? plates.y0 : h - b, P = [];
+    const arc = (cx, cy, r, a0, a1) => { const n = Math.max(6, Math.ceil((Math.abs(a1 - a0) * r) / SA)); for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; P.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };
+    arc(x0, y0, rn, Math.PI / 2, 0);
+    for (let x = x0 + rn + ST; x < x1 - rn; x += ST) P.push([x, y0 + kd * pl8(x - w / 2, kw, 0.25)]);
+    arc(x1, y0, rn, Math.PI, Math.PI / 2);
+    if (plates) { const rf = S.rf; arc(x1 - rf, y1 - rf, rf, 0, Math.PI / 2); arc(x0 + rf, y1 - rf, rf, Math.PI / 2, Math.PI); }
+    else { arc(x1, y1, rn, -Math.PI / 2, -Math.PI); const kb = S.tabG ? clampN(b * 0.2, 0.5, 2) : 0;
+      for (let x = x1 - rn - ST; x > x0 + rn; x -= ST) P.push([x, y1 - kb * pl8(x - w / 2, S.tw * 0.9, 0.25)]);
+      arc(x0, y1, rn, 0, -Math.PI / 2); }
+    return P;
+  }
+  const pathFrom = (P) => { const p = new Path2D(); P.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))); p.closePath(); return p; };
+  function platePath(S) { // the raised plate: pointed ends running into the side bands
+    const { b, w, h, pe, pb, plates } = S, y0 = plates.y0, y1 = h - b + pb, ym = (y0 + y1) / 2, xl = b - pe, xr = w - b + pe, p = new Path2D();
+    p.moveTo(xl + pe * 0.45, y0); p.lineTo(xr - pe * 0.45, y0); p.quadraticCurveTo(xr, y0 + (ym - y0) * 0.15, xr, ym); p.quadraticCurveTo(xr, y1 - (y1 - ym) * 0.15, xr - pe * 0.45, y1);
+    p.lineTo(xl + pe * 0.45, y1); p.quadraticCurveTo(xl, y1 - (y1 - ym) * 0.15, xl, ym); p.quadraticCurveTo(xl, y0 + (ym - y0) * 0.15, xl + pe * 0.45, y0); p.closePath(); return p;
+  }
+  function insetPath(S) { const { b, w, h, plates } = S, p = new Path2D(); rrPath(p, b, plates.y1, w - 2 * b, h - b - plates.y1, Math.min(1.6, b * 0.25)); return p; }
+  // the silhouette of a card (for highlights that follow it: selection, halos, hover shadows)
+  G.cardPath = (rarity, w, h, kind = 'unit') => {
+    w = Math.round(w); h = Math.round(h); const key = rarity + '|' + kind + '|' + w + '|' + h; let p = pathCache.get(key);
+    if (!p) { if (pathCache.size > 400) pathCache.clear(); p = pathFrom(silPts(shapeOf((G.RAR[rarity] || G.RAR.common).idx, w, h, kind, true, null))); pathCache.set(key, p); }
+    return p;
+  };
+
+  // ---- the shading pass's pixel work: small standalone loops (so the engine optimises them), row-major throughout ----
+  // chamfer distance (device px between pixel centres) to the nearest feature pixel: two raster passes with a 5×5 mask
+  // (steps 1, √2, √5), within a couple of percent of the true distance
+  const C1 = 1, C2 = Math.SQRT2, C3 = Math.sqrt(5);
+  function cdt(feat, W, H, Lb, D) { // Lb (optional): each pixel takes the label of its nearest feature pixel (feat holds the labels); D: the output
+    D = D || new Float32Array(W * H); const BIG = 1e6;
+    for (let i = 0; i < W * H; i++) D[i] = feat[i] ? 0 : BIG;
+    if (Lb) return cdtL(D, feat, W, H, Lb);
+    for (let y = 0; y < H; y++) { const o = y * W; for (let x = 0; x < W; x++) { const i = o + x; let d = D[i]; if (d === 0) continue; let v;
+      if (x > 0 && (v = D[i - 1] + C1) < d) d = v;
+      if (y > 0) { const u = i - W; if ((v = D[u] + C1) < d) d = v; if (x > 0 && (v = D[u - 1] + C2) < d) d = v; if (x < W - 1 && (v = D[u + 1] + C2) < d) d = v;
+        if (x > 1 && (v = D[u - 2] + C3) < d) d = v; if (x < W - 2 && (v = D[u + 2] + C3) < d) d = v;
+        if (y > 1) { const u2 = u - W; if (x > 0 && (v = D[u2 - 1] + C3) < d) d = v; if (x < W - 1 && (v = D[u2 + 1] + C3) < d) d = v; } }
+      D[i] = d; } }
+    for (let y = H - 1; y >= 0; y--) { const o = y * W; for (let x = W - 1; x >= 0; x--) { const i = o + x; let d = D[i]; if (d === 0) continue; let v;
+      if (x < W - 1 && (v = D[i + 1] + C1) < d) d = v;
+      if (y < H - 1) { const u = i + W; if ((v = D[u] + C1) < d) d = v; if (x < W - 1 && (v = D[u + 1] + C2) < d) d = v; if (x > 0 && (v = D[u - 1] + C2) < d) d = v;
+        if (x < W - 2 && (v = D[u + 2] + C3) < d) d = v; if (x > 1 && (v = D[u - 2] + C3) < d) d = v;
+        if (y < H - 2) { const u2 = u + W; if (x < W - 1 && (v = D[u2 + 1] + C3) < d) d = v; if (x > 0 && (v = D[u2 - 1] + C3) < d) d = v; } }
+      D[i] = d; } }
+    return D;
+  }
+  function cdtL(D, Lb0, W, H, Lb) { // the chamfer passes again, carrying the nearest feature's label along with its distance
+    Lb.set(Lb0);
+    const st = (i, j, c) => { const v = D[j] + c; if (v < D[i]) { D[i] = v; Lb[i] = Lb[j]; } };
+    for (let y = 0; y < H; y++) { const o = y * W; for (let x = 0; x < W; x++) { const i = o + x; if (D[i] === 0) continue;
+      if (x > 0) st(i, i - 1, C1);
+      if (y > 0) { const u = i - W; st(i, u, C1); if (x > 0) st(i, u - 1, C2); if (x < W - 1) st(i, u + 1, C2); if (x > 1) st(i, u - 2, C3); if (x < W - 2) st(i, u + 2, C3);
+        if (y > 1) { if (x > 0) st(i, u - W - 1, C3); if (x < W - 1) st(i, u - W + 1, C3); } } } }
+    for (let y = H - 1; y >= 0; y--) { const o = y * W; for (let x = W - 1; x >= 0; x--) { const i = o + x; if (D[i] === 0) continue;
+      if (x < W - 1) st(i, i + 1, C1);
+      if (y < H - 1) { const u = i + W; st(i, u, C1); if (x < W - 1) st(i, u + 1, C2); if (x > 0) st(i, u - 1, C2); if (x < W - 2) st(i, u + 2, C3); if (x > 1) st(i, u - 2, C3);
+        if (y < H - 2) { if (x < W - 1) st(i, u + W + 1, C3); if (x > 0) st(i, u + W - 1, C3); } } } }
+    return D;
+  }
+  function boxBlur(a, W, H, r, tmp) { // separable box blur in place; the vertical pass keeps a running sum per column, row by row
+    if (r < 1) return a; const iw = 1 / (2 * r + 1);
+    for (let y = 0; y < H; y++) { const o = y * W; let acc = a[o] * (r + 1); for (let x = 1; x <= r; x++) acc += a[o + Math.min(W - 1, x)];
+      for (let x = 0; x < W; x++) { tmp[o + x] = acc * iw; acc += a[o + Math.min(W - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
+    const acc = new Float32Array(W); for (let x = 0; x < W; x++) acc[x] = tmp[x] * (r + 1); for (let y = 1; y <= r; y++) { const o = Math.min(H - 1, y) * W; for (let x = 0; x < W; x++) acc[x] += tmp[o + x]; }
+    for (let y = 0; y < H; y++) { const o = y * W, oa = Math.min(H - 1, y + r + 1) * W, os = Math.max(0, y - r) * W; for (let x = 0; x < W; x++) { a[o + x] = acc[x] * iw; acc[x] += tmp[oa + x] - tmp[os + x]; } }
+    return a;
+  }
+  // masks → coverage, feature maps and the carving channels (kept off the openings and the plate)
+  function unpack(md, kd, N, pl, B) {
+    const { cov, lab, npl, RV, IV, AV } = B;
+    for (let i = 0, j = 0; i < N; i++, j += 4) {
+      const r = md[j] * (1 / 255), g = md[j + 1] * (1 / 255), c0 = r * (1 - g); cov[i] = c0; lab[i] = r < 0.5 ? 1 : g >= 0.5 ? 2 : 0;
+      let keep = c0; if (pl) { const pv = md[j + 2] * (1 / 255); npl[i] = pv < 0.5 ? 1 : 0; keep *= 1 - pv; }
+      if (keep > 0) { const k = keep * (1 / 255); RV[i] = kd[j] * k; IV[i] = kd[j + 1] * k; AV[i] = kd[j + 2] * k; }
+    }
+  }
+  // heights: the band's profile from two look-up tables (by quarter device pixel of distance), the plate, the carving
+  function heights(N, B, foL, fiL, hf, P) {
+    const { cov, dd, nl, dp, npl, RV, IV, AV, Hh, FD } = B, nfo = foL.length - 1, nfi = fiL.length - 1, { hpl, pK, hr, hi, ha } = P;
+    for (let i = 0; i < N; i++) { if (cov[i] <= 0.001) continue; // (only the nearest edge shapes the profile: the band is always wider than bead + chamfer)
+      const q = (dd[i] * 4) | 0, near = nl[i]; let ia = near === 1 ? q : nfo, ie = near === 2 ? q : nfi; if (ia > nfo) ia = nfo; if (ie > nfi) ie = nfi;
+      const fe = fiL[ie]; let z = foL[ia] + fe - hf; if (z < 0) z = 0; FD[i] = ia === nfo && ie === nfi ? 1 : 0;
+      if (dp && npl[i] === 0) { FD[i] = 0; let t = (dp[i] - 0.5) * pK; if (t > 1) t = 1; else if (t < 0) t = 0; let pz = hf + hpl * t; if (pz > fe + hpl) pz = fe + hpl; if (pz > z) z = pz; }
+      Hh[i] = z + hr * RV[i] - hi * IV[i] + ha * AV[i]; }
+  }
+  // light: normals of the height field, a light from the top-left, a highlight, hollows darkened, cuts filled with grime
+  const NOISE = (() => { const a = new Float32Array(4096); let s = 12345; for (let i = 0; i < 4096; i++) { s = (s * 16807) % 2147483647; a[i] = s / 2147483647; } return a; })();
+  function lightUp(BW, BH, K, B, ad, od, L) {
+    const { cov, Hh, Hs, IV, AV, RV, FD } = B, { amb, dif, flat, lx, ly, lz, hx, hy, hz, specL, spc, cut, ao, cavK, A1, A2, verd, gd } = L, sN = specL.length - 1, iflat = 1 / flat;
+    for (let y = 0; y < BH; y++) { const yu = y > 0 ? -BW : 0, yd = y < BH - 1 ? BW : 0, ny0 = (y & 63) << 6;
+      for (let x = 0; x < BW; x++) { const i = y * BW + x, c0 = cov[i]; if (c0 <= 0.002) continue;
+        const gx = (Hh[x < BW - 1 ? i + 1 : i] - Hh[x > 0 ? i - 1 : i]) * K * 0.5, gy = (Hh[i + yd] - Hh[i + yu]) * K * 0.5;
+        const nl = 1 / Math.sqrt(gx * gx + gy * gy + 1), nx = -gx * nl, ny = -gy * nl;
+        const ndl = nx * lx + ny * ly + nl * lz, df = (amb + dif * (ndl > 0 ? ndl : 0)) * iflat, ndh = nx * hx + ny * hy + nl * hz, sp = ndh > 0 ? specL[(ndh * sN) | 0] : 0;
+        let cv = (Hs[i] - Hh[i]) * cavK; if (cv < 0) cv = 0; else if (cv > 1) cv = 1;
+        let k2 = df * (1 - ao * cv) * (1 - cut * IV[i]), sp2 = sp; if (gd && FD[i]) { const g0 = gd * (1 - RV[i]); k2 *= 1 - g0 * (0.85 + 0.3 * NOISE[ny0 | (x & 63)]); sp2 = sp * (1 - g0 * 1.6 > 0 ? 1 - g0 * 1.6 : 0); } const j = i * 4; let r = ad[j], g = ad[j + 1], bl = ad[j + 2];
+        if (A1) { const nz = NOISE[ny0 | (x & 63)]; let a = AV[i]; if (verd) { const v = cv * 1.5 - 0.3; if (v > 0) a += v * (0.35 + 0.65 * nz); }
+          if (a > 0.01) { if (a > 0.85) a = 0.85; r += (A1[0] + (A2[0] - A1[0]) * nz - r) * a; g += (A1[1] + (A2[1] - A1[1]) * nz - g) * a; bl += (A1[2] + (A2[2] - A1[2]) * nz - bl) * a; } }
+        od[j] = r * k2 + sp2 * spc[0]; od[j + 1] = g * k2 + sp2 * spc[1]; od[j + 2] = bl * k2 + sp2 * spc[2]; od[j + 3] = c0 * 255; } }
+  }
+  function remap(a, lo, hi) { const k = 1 / (hi - lo); for (let i = 0; i < a.length; i++) { const v = a[i]; if (v <= lo) a[i] = 0; else if (v >= hi) a[i] = 1; else { const t = (v - lo) * k; a[i] = t * t * (3 - 2 * t); } } }
+  const POOL = {}; const pooled = (name, Ctor, N) => { let a = POOL[name]; if (!a || a.length < N) a = POOL[name] = new Ctor(Math.ceil(N * 1.25)); const v = a.subarray(0, N); v.fill(0); return v; };
+  let OUTD = null; const outData = (W, H) => { if (!OUTD || OUTD.width !== W || OUTD.height !== H) OUTD = new ImageData(W, H); else OUTD.data.fill(0); return OUTD; };
+  // scratch canvases, reused from one build to the next
+  const SCR = []; const scratch = (i, W, H) => { let s = SCR[i]; if (!s) { const cv = document.createElement('canvas'); s = SCR[i] = { cv, x: cv.getContext('2d', { willReadFrequently: true }) }; }
+    if (s.cv.width !== W || s.cv.height !== H) { s.cv.width = W; s.cv.height = H; } else { s.x.setTransform(1, 0, 0, 1, 0, 0); s.x.globalCompositeOperation = 'source-over'; s.x.clearRect(0, 0, W, H); }
+    s.x.setTransform(1, 0, 0, 1, 0, 0); s.x.globalCompositeOperation = 'source-over'; s.x.globalAlpha = 1; return s.x; };
 
   function gem(c, cx, cy, r, col, set) { // a diamond-cut gem (a lozenge, taller than wide) in a diamond-shaped bezel; r = half its height
     const rw = r * 0.78, D = (k, kw = k) => [[cx, cy - r * k], [cx + rw * kw, cy], [cx, cy + r * k], [cx - rw * kw, cy]];
@@ -77,243 +277,248 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     [[0.3, -1, 0.6, -0.2], [0.6, -0.2, 0.3, 0.6], [0.3, 0.6, 0, -0.2], [0, -0.2, 0.3, -1], [0.3, 0.6, 0, 1], [0.3, 0.6, 0.6, 1]],
   ];
 
-  function buildFrame(rarity, w, h, kind = 'unit', opt = {}) {
-    const K = frameK(); if (K !== cacheK) { frameCache.clear(); cacheK = K; }
-    const key = rarity + '|' + kind + '|' + w + '|' + h + '|' + (opt.gem === undefined ? '' : opt.gem) + (opt.plain ? 'p' : '');
-    if (frameCache.has(key)) return frameCache.get(key);
-    const m = MAT[rarity] || MAT.common, RR = G.RAR[rarity] || G.RAR.common, idx = RR.idx, col = opt.gem || RR.color, b = frameThick(w), u = 1 / K;
-    const R = Math.max(2.5, Math.min(w, h) * 0.07), ri = Math.max(1.2, R - b * 0.6);
-    const pad = Math.max(PAD, Math.ceil(b * 2.6));
-    const cv = document.createElement('canvas'); cv.width = Math.ceil((w + pad * 2) * K); cv.height = Math.ceil((h + pad * 2) * K);
-    const c = cv.getContext('2d'); c.scale(K, K); c.translate(pad, pad); c.lineJoin = 'round'; c.lineCap = 'round';
-    const Rn = G.Art.rng(idx * 97 + w * 13 + h + (kind === 'spell' ? 7 : kind === 'item' ? 3 : 0));
-    const stone = m.name === 'stone', metal = idx >= 2;
-    // the profile across the band, as fractions of its width: where the carving field sits, and each part's slope
-    const Z = stone ? { f0: 0.15, f1: 0.8 } : { f0: 0.25, f1: 0.8 };
-    const slope = stone
-      ? (x) => (x < 0.15 ? 0.8 : x < 0.8 ? 0 : -0.8)
-      : (x) => (x < 0.2 ? Math.cos((Math.PI * x) / 0.2) : x < 0.25 ? -0.55 + (1.1 * (x - 0.2)) / 0.05 : x < 0.8 ? 0 : x < 0.88 ? 0.75 * Math.cos((Math.PI * (x - 0.8)) / 0.08) : -0.85);
-    const fm = b * (Z.f0 + Z.f1) / 2, fh = b * (Z.f1 - Z.f0) / 2, fieldPx = fh * 2 * K;
-    const LV = fieldPx < 4 ? 0 : fieldPx < 6 ? 1 : 2; // how much carving the field can hold
-    const at = (d) => R - (d / b) * (R - ri); // the corner radius at inset d
-    const ring = (d0, d1) => { c.beginPath(); rrPath(c, d0, d0, w - d0 * 2, h - d0 * 2, at(d0)); rrPath(c, d1, d1, w - d1 * 2, h - d1 * 2, at(d1)); };
-    const gems = [], set = { lite: m.lite, mid: m.stops[1], dark: m.dark }, gemsOn = opt.gem !== false;
-    const gemR = Math.max(2.6, b * [0.82, 0.92, 1.02, 1.08, 1.18, 1.3][idx]), gemB = b * [0, 0, 0.64, 0.68, 0.75, 0.82][idx], gemS = b * [0, 0, 0, 0.68, 0.72, 0.8][idx]; // half-heights of diamond gems
-    const cs = b * 1.35; // the corner pieces cover this much of each end
-    // the four sides, each run as two mirrored halves from its centre (so every ornament is symmetric): a local frame
-    // with x along the side from the centre (0 .. L, past the gap g left for a gem) and y across it, inward, 0 on the field
-    const SIDES = [
-      { cx: w / 2, cy: fm, ax: 1, ay: 0, nx: 0, ny: 1, L: w / 2 - cs, g: gemsOn ? gemR * 1.2 : 0, k: 'top' },
-      { cx: w / 2, cy: h - fm, ax: 1, ay: 0, nx: 0, ny: -1, L: w / 2 - cs, g: gemsOn && idx >= 2 ? gemB * 1.2 : 0, k: 'bottom' },
-      { cx: fm, cy: h / 2, ax: 0, ay: 1, nx: 1, ny: 0, L: h / 2 - cs, g: gemsOn && idx >= 3 ? gemS * 1.5 : 0, k: 'left' },
-      { cx: w - fm, cy: h / 2, ax: 0, ay: 1, nx: -1, ny: 0, L: h / 2 - cs, g: gemsOn && idx >= 3 ? gemS * 1.5 : 0, k: 'right' },
-    ];
-    // the local frame's rotation / mirroring and offset, kept here so the shading needn't ask the canvas, and so faceted
-    // shapes can be batched: they are collected in frame coordinates per fill colour and filled in one go per pass
-    let M = [1, 0, 0, 1], TX = 0, TY = 0; const FB = new Map(), SB = new Map();
-    const P = (x, y) => [M[0] * x + M[2] * y + TX, M[1] * x + M[3] * y + TY];
-    const bat = (map, key) => { let a = map.get(key); if (!a) map.set(key, (a = [])); return a; };
-    const flush = () => {
-      for (const [st, a] of FB) { c.fillStyle = st; c.beginPath(); for (const cmd of a) { if (cmd[0] === 0) c.moveTo(cmd[1], cmd[2]); else if (cmd[0] === 1) c.lineTo(cmd[1], cmd[2]); else if (cmd[0] === 2) c.quadraticCurveTo(cmd[1], cmd[2], cmd[3], cmd[4]); else c.closePath(); } c.fill(); }
-      for (const [key, a] of SB) { const [st, lw] = key.split('@'); c.strokeStyle = st; c.lineWidth = +lw; c.beginPath(); for (const cmd of a) { if (cmd[0] === 0) c.moveTo(cmd[1], cmd[2]); else if (cmd[0] === 1) c.lineTo(cmd[1], cmd[2]); else if (cmd[0] === 2) c.quadraticCurveTo(cmd[1], cmd[2], cmd[3], cmd[4]); else c.closePath(); } c.stroke(); }
-      FB.clear(); SB.clear(); };
-    const onHalves = (ox, oy, draw, only) => { for (const s of SIDES) { if (only && !only(s)) continue; for (const sg of [1, -1]) { c.save(); c.translate(s.cx + ox, s.cy + oy); c.transform(s.ax * sg, s.ay * sg, s.nx, s.ny, 0, 0); M = [s.ax * sg, s.ay * sg, s.nx, s.ny]; TX = s.cx + ox; TY = s.cy + oy; draw(s, sg); c.restore(); } } M = [1, 0, 0, 1]; TX = TY = 0; flush(); };
-    const onCorners = (ox, oy, draw) => { for (const [x, y, sx, sy] of [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]]) { c.save(); c.translate(x + ox, y + oy); c.scale(sx, sy); M = [sx, 0, 0, sy]; TX = x + ox; TY = y + oy; draw(sx, sy); c.restore(); } M = [1, 0, 0, 1]; TX = TY = 0; flush(); };
-    // carving: an incised cut is a dark groove with a lit lower-right lip; a relief is a raised face with a lit
-    // upper-left edge and a shadow to the lower-right. Light always comes from the top-left, whatever the mirroring.
-    const passes = (o) => (o.raise
-      ? [[u * 1.1, u * 1.1, o.shadow || hexA(m.dark, 0.8)], [-u * 0.9, -u * 0.9, hexA(m.lite, 0.55 + 0.4 * m.shine)], [0, 0, o.face || m.face]]
-      : [[u * 0.9, u * 0.9, hexA(m.lite, 0.25 + 0.4 * m.shine)], [0, 0, o.deep || hexA(m.dark, 0.82)]]);
-    const paint = (st, o) => { if (o.lw) { c.lineWidth = o.lw; c.strokeStyle = st; c.stroke(); } else { c.fillStyle = st; c.fill(); } };
-    const carve = (path, o = {}) => { for (const [ox, oy, st] of passes(o)) onHalves(ox, oy, (s, sg) => { c.beginPath(); if (path(s, sg) !== false) paint(st, o); }, o.only); };
-    const carveCorners = (path, o = {}) => { for (const [ox, oy, st] of passes(o)) onCorners(ox, oy, () => { c.beginPath(); if (path() !== false) paint(st, o); }); };
-    const runeSides = kind === 'spell' && LV >= 1 ? (s) => s.k === 'top' || s.k === 'bottom' : null; // spells: runes along the top and bottom
-    const ornSides = runeSides ? (s) => !runeSides(s) : null;
-    // faceted carving: every facet takes its tone from the way it faces the light (in screen space, whatever the
-    // mirroring), which is what makes chip-carving, studs and leaves read as cut / raised even a few pixels across
-    const LX = Math.cos(-2.1), LY = Math.sin(-2.1);
-    const dirG = (dx, dy) => { const gx = M[0] * dx + M[2] * dy, gy = M[1] * dx + M[3] * dy, L = Math.hypot(gx, gy) || 1; return (gx * LX + gy * LY) / L; };
-    const loc = (ox, oy) => { const [a, b2, c2, d] = M, det = a * d - b2 * c2 || 1; return [(d * ox - c2 * oy) / det, (-b2 * ox + a * oy) / det]; }; // a screen offset in local terms
-    const TC = new Map(), tone = (base, k) => { const q = Math.round(k * 40), key = base + q; let v = TC.get(key); if (!v) { k = q / 40; v = sh(base, k > 0 ? k * 0.62 * (0.6 + 0.4 * m.shine) : k * 0.6); TC.set(key, v); } return v; };
-    const tri = (x1, y1, x2, y2, x3, y3, st) => { // batched, nudged out a hair so neighbouring facets leave no seam
-      const cx = (x1 + x2 + x3) / 3, cy = (y1 + y2 + y3) / 3, a = bat(FB, st), e = u * 0.4;
-      [[x1, y1], [x2, y2], [x3, y3]].forEach(([x, y], i) => { const dx = x - cx, dy = y - cy, L = Math.hypot(dx, dy) || 1; a.push([i ? 1 : 0, ...P(x + (dx / L) * e, y + (dy / L) * e)]); }); a.push([3]); };
-    const facets = (pts, cut, base = m.face) => { // a pocket cut into the surface, or a pyramid standing out of it
-      let ax = 0, ay = 0; for (const [x, y] of pts) { ax += x / pts.length; ay += y / pts.length; }
-      for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length], mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-        tri(x1, y1, x2, y2, ax, ay, tone(base, dirG(cut ? ax - mx : mx - ax, cut ? ay - my : my - ay) * (cut ? 0.9 : 1))); }
-      if (cut) { const a = bat(SB, hexA(m.dark, 0.35) + '@' + u * 0.8); pts.forEach(([x, y], i) => a.push([i ? 1 : 0, ...P(x, y)])); a.push([3]); }
+  // ---- the long motifs ----
+  // Drawn into the carving masks (R relief / G incised / B accent) with a pen working in a run's local frame: s runs
+  // along the side from the run's centre (one call per mirrored half), y across the field (logical px, + toward the
+  // opening, ±fh at the field's edges). The pen maps through the side's own swoop, so a motif follows the frame's curves.
+  const CH = { R: '#ff0000', I: '#00ff00', A: '#0000ff' };
+  function makePen(x, map) {
+    const mp = (pts) => pts.map(([s, y]) => map(s, y));
+    return {
+      line(pts, w0, w1, ch) { const P = mp(pts), n = P.length; if (n < 2) return; x.strokeStyle = CH[ch]; x.lineCap = 'round'; x.lineJoin = 'round';
+        if (Math.abs(w1 - w0) < 0.03) { x.lineWidth = w0; x.beginPath(); P.forEach(([a, b2], i) => (i ? x.lineTo(a, b2) : x.moveTo(a, b2))); x.stroke(); return; }
+        const segs = Math.min(4, n - 1), per = (n - 1) / segs; // a tapering line: short runs, each a little thinner
+        for (let k = 0; k < segs; k++) { const a = Math.floor(k * per), z = Math.min(n - 1, Math.ceil((k + 1) * per)); x.lineWidth = w0 + (w1 - w0) * ((k + 0.5) / segs);
+          x.beginPath(); for (let i = a; i <= z; i++) (i === a ? x.moveTo(P[i][0], P[i][1]) : x.lineTo(P[i][0], P[i][1])); x.stroke(); } },
+      poly(pts, ch) { const P = mp(pts); x.fillStyle = CH[ch]; x.beginPath(); P.forEach(([a, b2], i) => (i ? x.lineTo(a, b2) : x.moveTo(a, b2))); x.closePath(); x.fill(); },
+      dot(s, y, r, ch) { const [a, b2] = map(s, y); x.fillStyle = CH[ch]; x.beginPath(); x.arc(a, b2, r, 0, 7); x.fill(); },
+      ring(s, y, r, lw, ch) { const [a, b2] = map(s, y); x.strokeStyle = CH[ch]; x.lineWidth = lw; x.beginPath(); x.arc(a, b2, r, 0, 7); x.stroke(); },
+      leaf(s, y, ang, L, wd, ch) { // an almond leaf from (s, y) along ang
+        const ca = Math.cos(ang), sa = Math.sin(ang), A = [], B = [];
+        for (let i = 0; i <= 10; i++) { const t = i / 10, ww = wd * Math.pow(Math.sin(Math.PI * t), 0.85) * (1 - 0.25 * t), px = s + ca * L * t, py = y + sa * L * t; A.push([px - sa * ww, py + ca * ww]); B.push([px + sa * ww, py - ca * ww]); }
+        this.poly(A.concat(B.reverse()), ch); },
+      at: map,
     };
-    const leaf = (x, y, a, L, wd, cut, base = m.face) => { // a two-faceted leaf from (x, y) along angle a, split by its midrib (batched)
-      const tx = x + Math.cos(a) * L, ty = y + Math.sin(a) * L, mx = (x + tx) / 2, my = (y + ty) / 2, px = -Math.sin(a) * wd, py = Math.cos(a) * wd;
-      if (!cut) { const [ox, oy] = loc(u, u), sh2 = bat(FB, hexA(m.dark, 0.7)); sh2.push([0, ...P(x + ox, y + oy)], [2, ...P(mx + px * 2 + ox, my + py * 2 + oy), ...P(tx + ox, ty + oy)], [2, ...P(mx - px * 2 + ox, my - py * 2 + oy), ...P(x + ox, y + oy)], [3]); }
-      for (const sd of [1, -1]) { const k = dirG(cut ? -px * sd : px * sd, cut ? -py * sd : py * sd); bat(FB, tone(base, k)).push([0, ...P(x, y)], [2, ...P(mx + px * 2 * sd, my + py * 2 * sd), ...P(tx, ty)], [3]); }
-      bat(SB, hexA(m.dark, cut ? 0.4 : 0.55) + '@' + u * 0.7).push([0, ...P(x, y)], [2, ...P(mx + px * 2, my + py * 2), ...P(tx, ty)], [2, ...P(mx - px * 2, my - py * 2), ...P(x, y)]);
-    };
-    const dome = (x, y, r, base = m.face, rim = true) => { // a domed boss / pearl / rivet head
-      if (rim) { const [ox, oy] = loc(u * 0.8, u * 0.8); c.fillStyle = hexA(m.dark, 0.75); c.beginPath(); c.arc(x + ox, y + oy, r + u * 0.6, 0, 7); c.fill(); }
-      const [hx, hy] = loc(LX * r * 0.45, LY * r * 0.45); // keep the highlight toward the light on screen
-      const g = c.createRadialGradient(x + hx, y + hy, r * 0.05, x, y, r); g.addColorStop(0, sh(base, 0.6)); g.addColorStop(0.55, base); g.addColorStop(1, sh(base, -0.45));
-      c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-    };
+  }
+  const wave = (s0, s1, A, nw, st = 0.3) => { const P = [], lam = (s1 - s0) / nw; for (let s = s0; s < s1; s += st) P.push([s, A * Math.sin((Math.PI * (s - s0)) / lam)]); P.push([s1, A * Math.sin(Math.PI * nw)]); return P; };
+  const spiral = (cx, cy, r0, r1, a0, turns, dir) => { const P = [], n = Math.max(12, Math.ceil(turns * 28)); for (let i = 0; i <= n; i++) { const t = i / n, a = a0 + dir * t * turns * Math.PI * 2, r = r0 + (r1 - r0) * t; P.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return P; };
+  // a curl continuing a line that ends at (ex, ey) heading along (tx, ty): it bends to one side (+1 / -1) and winds in
+  const curl = (ex, ey, tx, ty, r, turns, side) => { const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l; const nx = -ty * side, ny = tx * side, cx = ex + nx * r, cy = ey + ny * r, a0 = Math.atan2(ey - cy, ex - cx);
+    const dir = -Math.sin(a0) * tx + Math.cos(a0) * ty > 0 ? 1 : -1; return spiral(cx, cy, r, r * 0.2, a0, turns, dir); };
+  // a spiral sitting in the hollow beyond a wave's crest, fed by a short stalk from the crest
+  const tendril = (sc, sgn, A, lam, fh, r) => { const C = [sc + lam * 0.05, -sgn * fh * 0.36]; return [[sc - lam * 0.07, sgn * A * 0.96]].concat(spiral(C[0], C[1], r, r * 0.18, sgn > 0 ? Math.PI / 2 : -Math.PI / 2, 1.15, -sgn)); };
+  const endSlope = (A, lam, nw) => ((A * Math.PI) / lam) * Math.cos(Math.PI * nw);
 
-    // ---- glow (gold / platinum) ----
-    if (idx >= 4 && !opt.plain) { c.save(); c.shadowColor = idx >= 5 ? 'rgba(200,190,255,0.95)' : 'rgba(255,205,80,0.9)'; c.shadowBlur = (idx >= 5 ? 5 : 4) * K; c.strokeStyle = idx >= 5 ? 'rgba(230,225,255,0.9)' : 'rgba(255,220,120,0.9)'; c.lineWidth = 1; c.beginPath(); rrPath(c, -0.5, -0.5, w + 1, h + 1, R + 0.5); c.stroke(); c.restore(); }
-    // ---- drop shadow and outline ----
-    c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); rrPath(c, -1, 0, w + 2, h + 1.8, R + 1); rrPath(c, b, b, w - b * 2, h - b * 2, ri); c.fill('evenodd');
-    c.fillStyle = '#0c0709'; c.beginPath(); rrPath(c, -1, -1, w + 2, h + 2, R + 1); rrPath(c, b, b, w - b * 2, h - b * 2, ri); c.fill('evenodd');
+  // one half of a side's run: from the gap g (left for a gem or mount) out to L (the corner)
+  const MOTIF = {
+    wood(p, L, g, fh, LV) { // a long sinuous vine, incised, with a long leaf cut from each crest and a curl into the corner
+      const s0 = g + fh * 0.4, se = L - fh * 1.15, cw = LV >= 2 ? fh * 0.44 : fh * 0.62;
+      if (se - s0 < fh * 2) { p.line([[s0, 0], [L - fh * 0.3, 0]], cw, cw * 0.7, 'I'); return; }
+      const nw = Math.max(1, Math.round((se - s0) / (fh * 6))), A = fh * 0.5, lam = (se - s0) / nw, sl = endSlope(A, lam, nw);
+      p.line(wave(s0, se, A, nw).concat(curl(se, 0, 1, sl, fh * 0.52, 1.15, sl > 0 ? -1 : 1).slice(1)), cw, cw * 0.62, 'I');
+      if (LV >= 2) for (let i = 0; i < nw; i++) { const sc = s0 + lam * (i + 0.5), up = i % 2 === 0; p.leaf(sc - lam * 0.06, (up ? A : -A) * 0.92, up ? -0.62 : 0.62, fh * 1.75, fh * 0.34, 'I'); p.leaf(sc - lam * 0.2, (up ? A : -A) * 0.8, up ? 2.5 : -2.5, fh * 0.9, fh * 0.22, 'I'); }
+      if (g < fh * 0.5) p.dot(0, 0, cw * 0.75, 'I'); // where the two halves meet
+    },
+    stone(p, L, g, fh, LV, Rn) { // one long channel cut along the stone, ending in volutes; moss has settled in it
+      const s0 = g + fh * 0.45, se = L - fh * 1.25, cw = LV >= 2 ? fh * 0.64 : fh * 0.82;
+      if (se - s0 < fh) { p.line([[s0, 0], [L - fh * 0.4, 0]], cw, cw, 'I'); return; }
+      const A = fh * 0.2, sl = endSlope(A, se - s0, 1);
+      p.line(wave(s0, se, A, 1).concat(curl(se, 0, 1, sl, fh * 0.78, 0.92, sl > 0 ? -1 : 1).slice(1)), cw, cw * 0.55, 'I');
+      if (g > fh * 0.6 && LV >= 2) p.line([[s0 + fh * 0.4, 0]].concat(curl(s0, 0, -1, 0, fh * 0.62, 0.85, -1)), cw * 0.8, cw * 0.5, 'I'); // a smaller volute beside the gem
+      if (LV >= 1) for (let s = s0; s < se; s += fh * 0.55) if (Rn() < 0.4) for (let j = 0; j < 3; j++) p.dot(s + (Rn() - 0.5) * fh * 0.9, (Rn() - 0.5) * cw * 0.6, fh * (0.13 + Rn() * 0.13), 'A');
+    },
+    copper(p, L, g, fh, LV, Rn) { // a raised vine winding the length of the side, tendrils curling into its hollows
+      const s0 = g + fh * 0.4, se = L - fh * 1.2;
+      if (se - s0 < fh * 2) { p.line([[s0, 0], [L - fh * 0.4, 0]], fh * 0.56, fh * 0.4, 'R'); return; }
+      const nw = Math.max(1, Math.round((se - s0) / (fh * 6))), A = fh * 0.42, lam = (se - s0) / nw, sl = endSlope(A, lam, nw);
+      p.line(wave(s0, se, A, nw).concat(curl(se, 0, 1, sl, fh * 0.54, 1.2, sl > 0 ? -1 : 1).slice(1)), fh * 0.52, fh * 0.32, 'R');
+      if (LV >= 2) for (let i = 0; i < nw; i++) { const sgn = i % 2 === 0 ? 1 : -1, sc = s0 + lam * (i + 0.5); p.line(tendril(sc, sgn, A, lam, fh, fh * 0.4), fh * 0.28, fh * 0.16, 'R'); }
+      // verdigris gathering in the cove along the outside, heavier toward the corners
+      if (LV >= 1) for (let s = g; s < L; s += fh * 0.3) { const k = Math.max(0, (s - L * 0.4) / (L * 0.6)); if (Rn() > 0.2 + k * 0.6) continue; p.dot(s, -fh * (1.05 + Rn() * 0.2), fh * (0.1 + Rn() * 0.14), 'A'); }
+    },
+    silver(p, L, g, fh, LV) { // an engraved interlace: two lines crossing and recrossing, a punched dot in each loop, a pair of volutes at the end
+      const s0 = g + fh * 0.3, se = L - fh * 0.95, lw = LV >= 2 ? fh * 0.22 : fh * 0.32;
+      if (se - s0 < fh * 2) { p.line([[s0, 0], [L - fh * 0.3, 0]], lw * 1.4, lw * 1.4, 'I'); return; }
+      const nw = Math.max(1, Math.round((se - s0) / (fh * 4.6))), A = fh * 0.56, lam = (se - s0) / nw;
+      for (const sg of [1, -1]) { const sl = endSlope(A * sg, lam, nw); p.line(wave(s0, se, A * sg, nw).concat(curl(se, 0, 1, sl, fh * 0.42, 1.05, sl > 0 ? -1 : 1).slice(1)), lw, lw * 0.75, 'I'); }
+      if (LV >= 2) { for (let i = 0; i < nw; i++) p.dot(s0 + lam * (i + 0.5), 0, fh * 0.2, 'I');
+        for (const y of [-0.93, 0.93]) p.line([[g + fh * 0.1, fh * y], [L - fh * 0.15, fh * y]], fh * 0.1, fh * 0.1, 'I'); } // a fine engraved border either side
+    },
+    gold(p, L, g, fh, LV) { // a relief acanthus scroll: a winding stem, a spiral branch into each hollow ending in a leaf, a big curl into the corner
+      const s0 = g + fh * 0.35, se = L - fh * 1.3;
+      if (se - s0 < fh * 2) { p.line([[s0, 0], [L - fh * 0.4, 0]], fh * 0.54, fh * 0.38, 'R'); return; }
+      const nw = Math.max(1, Math.round((se - s0) / (fh * 5.5))), A = fh * 0.4, lam = (se - s0) / nw, sl = endSlope(A, lam, nw);
+      p.line(wave(s0, se, A, nw).concat(curl(se, 0, 1, sl, fh * 0.56, 1.25, sl > 0 ? -1 : 1).slice(1)), fh * 0.5, fh * 0.28, 'R');
+      for (let i = 0; i < nw; i++) { const sgn = i % 2 === 0 ? 1 : -1, sc = s0 + lam * (i + 0.5);
+        if (i % 2 === 0 || LV < 2) p.line(tendril(sc, sgn, A, lam, fh, fh * 0.48), fh * 0.34, fh * 0.18, 'R'); // a spiral branch curling into the hollow
+        else { const a = sgn > 0 ? -0.62 : 0.62, x0 = sc - lam * 0.08, y0 = sgn * A * 0.92; p.leaf(x0, y0, a, fh * 1.7, fh * 0.42, 'R'); // a long acanthus leaf sweeping across, its midrib cut
+          p.line([[x0, y0], [x0 + Math.cos(a) * fh * 1.35, y0 + Math.sin(a) * fh * 1.35]], fh * 0.09, fh * 0.05, 'I'); } }
+      if (LV >= 2) p.leaf(se - fh * 0.2, 0, 0, fh * 1.0, fh * 0.26, 'R'); // a leaf unfurling out of the corner curl
+    },
+    platinum(p, L, g, fh, LV, Rn, rubies) { // filigree: two fine raised wires in a double scroll, rubies set in its loops and at its end
+      const s0 = g + fh * 0.3, se = L - fh * 1.05, lw = LV >= 2 ? fh * 0.28 : fh * 0.38;
+      if (se - s0 < fh * 2) { p.line([[s0, 0], [L - fh * 0.3, 0]], lw * 1.3, lw, 'R'); return; }
+      const nw = Math.max(1, Math.round((se - s0) / (fh * 5))), A = fh * 0.58, lam = (se - s0) / nw;
+      for (const sg of [1, -1]) { const sl = endSlope(A * sg, lam, nw); p.line(wave(s0, se, A * sg, nw).concat(curl(se, 0, 1, sl, fh * 0.44, 1.2, sl > 0 ? -1 : 1).slice(1)), lw, lw * 0.8, 'R'); }
+      if (LV >= 2) for (const y of [-0.92, 0.92]) p.line([[g + fh * 0.1, fh * y], [L - fh * 0.15, fh * y]], fh * 0.12, fh * 0.12, 'R');
+      if (LV >= 1) { const i = Math.floor(nw / 2), [x, y] = p.at(s0 + lam * (i + 0.5), 0); rubies.push([x, y, Math.min(fh * 0.5, lam * 0.2)]); }
+    },
+  };
+  function runes(p, L, g, fh, LV, k) { // an inscription of engraved runes between two engraved rules
+    const gw = fh * 0.95, step = fh * 1.3, gh = fh * 0.72; let i = k;
+    for (let s = g + fh * 0.4; s + gw * 0.6 < L - fh * 0.3; s += step, i++) for (const [x1, y1, x2, y2] of RUNES[(i * 7 + 3) % RUNES.length]) p.line([[s + x1 * gw, y1 * gh], [s + x2 * gw, y2 * gh]], fh * 0.17, fh * 0.17, 'I');
+    if (LV >= 2) for (const y of [-0.95, 0.95]) p.line([[g + fh * 0.1, fh * y], [L - fh * 0.15, fh * y]], fh * 0.1, fh * 0.1, 'I');
+  }
+  // the runs along the sides: corner o, along A, inward N, the side's offset function, extent t0..t1, centre tc, gap g
+  function runsOf(S, kind) {
+    const { w, h, q, rL, b, plates } = S, e = q + rL * 0.5, R = [];
+    R.push({ k: 'top', o: [0, 0], A: [1, 0], N: [0, 1], off: (t) => offTop(S, t), t0: e, t1: w - e, tc: w / 2, g: S.cw * 0.92 });
+    if (!plates) R.push({ k: 'bottom', o: [0, h], A: [1, 0], N: [0, -1], off: (t) => offBot(S, t), t0: e, t1: w - e, tc: w / 2, g: S.tabG ? S.tw * 0.92 : b >= 5 ? S.tw * 0.5 : 0 });
+    const s1 = plates ? plates.y0 - b * 0.1 : h - e, sc = Math.max(e + 1, Math.min(s1 - 1, S.sideY)), sg = S.sideG ? S.sw * 0.92 : 0;
+    R.push({ k: 'left', o: [0, 0], A: [0, 1], N: [1, 0], off: (t) => offSide(S, t), t0: e, t1: s1, tc: sc, g: sg });
+    R.push({ k: 'right', o: [w, 0], A: [0, 1], N: [-1, 0], off: (t) => offSide(S, t), t0: e, t1: s1, tc: sc, g: sg });
+    return R;
+  }
+  function carveAll(x, S, m, kind, LV, Rn, rubies) {
+    const { b, fh0, bw, iw } = S;
+    if (LV >= 1) for (const r of runsOf(S, kind)) for (const sg of [-1, 1]) {
+      const L = sg > 0 ? r.t1 - r.tc : r.tc - r.t0; if (L < r.g + fh0 * 1.5) continue;
+      const map = (s, y) => { const t = r.tc + sg * s, o = r.off(t), dc = (-o + bw + b - iw) / 2, fh = (b - iw + o - bw) / 2, d = dc + (y * fh) / fh0; return [r.o[0] + r.A[0] * t + r.N[0] * d, r.o[1] + r.A[1] * t + r.N[1] * d]; };
+      const p = makePen(x, map);
+      if (kind === 'spell' && r.k === 'top') runes(p, L, r.g, fh0, LV, sg > 0 ? 0 : 5);
+      else MOTIF[m.name](p, L, r.g, fh0, LV, Rn, rubies);
+    }
+    // the corner lobes: each carries an ornament where the runs curl in
+    const { q, w, h, rL } = S, ro = rL * 0.62;
+    for (const [cx, cy, sx, sy] of [[q, q, 1, 1], [w - q, q, -1, 1], [q, h - q, 1, -1], [w - q, h - q, -1, -1]]) {
+      const p = makePen(x, (u, v) => [cx + sx * u, cy + sy * v]);
+      if (m.name === 'wood') { if (LV >= 1) p.ring(0, 0, ro * 0.7, ro * 0.24, 'I'); p.dot(0, 0, ro * 0.24, 'I'); }
+      else if (m.name === 'stone') { p.dot(0, 0, ro * 0.62, 'R'); if (LV >= 1 && Rn() < 0.6) for (let j = 0; j < 4; j++) p.dot((Rn() - 0.2) * ro, (Rn() - 0.9) * ro * 0.5, ro * (0.1 + Rn() * 0.1), 'A'); }
+      else if (m.name === 'copper') { p.dot(0, 0, ro * 0.4, 'R'); if (LV >= 1) p.ring(0, 0, ro * 0.84, ro * 0.18, 'R'); }
+      else if (m.name === 'silver') { if (LV >= 1) p.line(spiral(0, 0, ro * 0.86, ro * 0.12, -Math.PI * 0.75, 1.5, 1), ro * 0.17, ro * 0.13, 'I'); else p.dot(0, 0, ro * 0.3, 'I'); }
+      else if (m.name === 'gold') { p.dot(0, 0, ro * 0.42, 'R'); if (LV >= 2) for (const a of [-0.6, 0, 0.6]) p.leaf(0, 0, -Math.PI * 0.75 + a, ro * 1.1, ro * 0.26, 'R'); }
+      else if (LV >= 1) p.ring(0, 0, ro * 0.98, ro * 0.16, 'R'); // platinum: a raised bezel round the corner jewel
+    }
+    // the plate's ends carry a rivet; a mount with no gem carries a boss
+    const P0 = makePen(x, (s, y) => [s, y]);
+    if (S.plates && b >= 5) { const ym = (S.plates.y0 + S.h - b + S.pb) / 2, r = Math.min(S.pe * 0.3, b * 0.16); for (const xx of [b - S.pe * 0.52, S.w - b + S.pe * 0.52]) P0.dot(xx, ym, r, 'R'); }
+    if (!S.gemsOn) P0.dot(S.w / 2, S.gemY + 0.3, Math.max(0.6, b * 0.26), 'R');
+    if (!S.tabG) P0.dot(S.w / 2, S.h - (b - S.eb) / 2 - (S.plates ? 0 : b * 0.12), Math.max(0.5, Math.min(b * 0.22, S.tw * 0.3)), 'R');
+  }
 
-    // ---- the material ----
-    c.save(); ring(0, b); c.clip('evenodd');
-    if (m.name === 'wood') { // four boards mitred at the corners, the grain running along each, each a slightly different tone
-      const boards = [[[0, 0], [w, 0], [w - b, b], [b, b]], [[0, h], [w, h], [w - b, h - b], [b, h - b]], [[0, 0], [b, b], [b, h - b], [0, h]], [[w, 0], [w - b, b], [w - b, h - b], [w, h]]];
-      boards.forEach((pts, i) => {
-        c.save(); c.beginPath(); const mx = (pts[0][0] + pts[2][0]) / 2, my = (pts[0][1] + pts[2][1]) / 2;
-        pts.forEach(([x, y], j) => { const ex = x + Math.sign(x - mx) * 0.4, ey = y + Math.sign(y - my) * 0.4; j ? c.lineTo(ex, ey) : c.moveTo(ex, ey); }); c.clip();
-        c.fillStyle = sh(m.stops[1], (Rn() - 0.5) * 0.14 + (i === 0 ? 0.05 : i === 1 ? -0.05 : 0)); c.fillRect(-1, -1, w + 2, h + 2);
-        const hz = i < 2, len = hz ? w : h, n = Math.max(5, Math.round(b * K * 0.9));
-        for (let k = 0; k < n; k++) { const o = (b * (k + Rn() * 0.8)) / n, ph = Rn() * 9, fq = 0.05 + Rn() * 0.12, amp = 0.1 + Rn() * 0.3 * Math.min(1, b / 6);
-          c.strokeStyle = Rn() < 0.72 ? hexA(m.dark, 0.16 + Rn() * 0.24) : hexA(m.lite, 0.1 + Rn() * 0.12); c.lineWidth = u * (0.7 + Rn() * 0.7);
-          c.beginPath(); for (let p = -1; p <= len + 3; p += 3) { const q = (i === 1 ? h - o : i === 3 ? w - o : o) + Math.sin(p * fq + ph) * amp; hz ? c.lineTo(p, q) : c.lineTo(q, p); } c.stroke(); }
-        if (LV >= 1 && Rn() < 0.6) { const p = len * (0.25 + Rn() * 0.5), q = b * (0.35 + Rn() * 0.3), kx = hz ? p : i === 3 ? w - q : q, ky = hz ? (i === 1 ? h - q : q) : p; // a knot
-          for (let r = 3; r >= 1; r--) { c.strokeStyle = hexA(m.dark, 0.18 + (3 - r) * 0.12); c.lineWidth = u; c.beginPath(); c.ellipse(kx, ky, (hz ? 1.6 : 0.7) * r * b * 0.09, (hz ? 0.7 : 1.6) * r * b * 0.09, 0, 0, 7); c.stroke(); } }
+  // ---- the material's own colour and grain, painted over the whole box (the masks cut it to shape) ----
+  function paintAlbedo(c, S, m, Rn, u, LV) {
+    const { w, h, b, ext, plates } = S, X0 = -ext - 1, Y0 = -ext - 1, X1 = w + ext + 1, Y1 = h + ext + 1;
+    const clipPoly = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.clip(); };
+    const ic = b + Math.max(S.rn * 2, S.rf || 0) + 1, boards = [[[X0, Y0], [X1, Y0], [w - ic, ic], [ic, ic]], [[X0, Y1], [X1, Y1], [w - ic, h - ic], [ic, h - ic]], [[X0, Y0], [ic, ic], [ic, h - ic], [X0, Y1]], [[X1, Y0], [w - ic, ic], [w - ic, h - ic], [X1, Y1]]]; // mitred boards, reaching in past the window's notches
+    if (m.name === 'wood') { // four boards mitred at the corners, grain running along each; the plate a board of its own
+      const grain = (hz, a0, a1, len0, len1, tone) => { c.fillStyle = tone; c.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+        const n = Math.max(6, Math.round((a1 - a0) / u / 1.6));
+        for (let k = 0; k < n; k++) { const o = a0 + ((a1 - a0) * (k + Rn() * 0.8)) / n, ph = Rn() * 9, fq = 0.04 + Rn() * 0.1, amp = 0.1 + Rn() * 0.3 * Math.min(1, b / 6);
+          c.strokeStyle = Rn() < 0.72 ? hexA(m.dark, 0.14 + Rn() * 0.22) : hexA(m.lite, 0.1 + Rn() * 0.12); c.lineWidth = u * (0.7 + Rn() * 0.7);
+          c.beginPath(); for (let p2 = len0; p2 <= len1 + 3; p2 += 3) { const qq = o + Math.sin(p2 * fq + ph) * amp; hz ? c.lineTo(p2, qq) : c.lineTo(qq, p2); } c.stroke(); } };
+      boards.forEach((pts, i) => { c.save(); clipPoly(pts); const hz = i < 2;
+        grain(hz, hz ? (i === 0 ? Y0 : h - ic) : i === 2 ? X0 : w - ic, hz ? (i === 0 ? ic : Y1) : i === 2 ? ic : X1, hz ? X0 : Y0, hz ? X1 : Y1, sh(m.stops[1], (Rn() - 0.5) * 0.14 + (i === 0 ? 0.05 : i === 1 ? -0.05 : 0)));
+        if (LV >= 1 && Rn() < 0.55) { const len = hz ? w : h, pp = len * (0.22 + Rn() * 0.56), qd = b * (0.3 + Rn() * 0.3), kx = hz ? pp : i === 3 ? w - qd : qd, ky = hz ? (i === 1 ? h - qd : qd) : pp; // a knot
+          for (let r = 3; r >= 1; r--) { c.strokeStyle = hexA(m.dark, 0.16 + (3 - r) * 0.1); c.lineWidth = u; c.beginPath(); c.ellipse(kx, ky, (hz ? 1.6 : 0.7) * r * b * 0.09, (hz ? 0.7 : 1.6) * r * b * 0.09, 0, 0, 7); c.stroke(); } }
         c.restore(); });
-    } else if (stone) { // dressed stone blocks: each its own tone, bevelled joints, chisel speckle, moss in a few joints
-      c.fillStyle = m.stops[1]; c.fillRect(-1, -1, w + 2, h + 2);
-      onHalves(0, 0, (s) => { const n = Math.max(1, Math.round(s.L / (b * 2.2))), bl = s.L / n;
-        for (let k = 0; k < n; k++) { const t = (Rn() - 0.5) * 0.22; c.fillStyle = t > 0 ? `rgba(255,255,255,${t})` : `rgba(0,0,0,${-t})`; c.fillRect(k * bl, -fm - 1, bl, b + 2); } });
-      for (const st of ['rgba(0,0,0,0.16)', 'rgba(255,255,255,0.18)']) { c.fillStyle = st; c.beginPath(); for (let i = 0; i < (w + h) * b * 0.3; i++) { const r = u * (0.6 + Rn() * 0.9), x = Rn() * w, y = Rn() * h; if (x > b * 1.2 && x < w - b * 1.2 && y > b * 1.2 && y < h - b * 1.2) continue; c.rect(x, y, r, r); } c.fill(); }
-    } else { // metals: a polished diagonal sweep of light
+      if (plates) { c.save(); c.clip(platePath(S)); grain(true, plates.y0, h, X0, X1, sh(m.stops[1], 0.1)); c.restore(); }
+    } else if (m.name === 'stone') { // long dressed stones, one to each half side, a lintel for the plate; chisel speckle
+      c.fillStyle = m.stops[1]; c.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+      boards.forEach((pts, i) => { for (const half of [0, 1]) { c.save(); clipPoly(pts); const t = (Rn() - 0.5) * 0.2; c.fillStyle = t > 0 ? `rgba(255,255,255,${t})` : `rgba(0,0,0,${-t})`;
+        if (i < 2) c.fillRect(half ? w / 2 : X0, Y0, half ? X1 - w / 2 : w / 2 - X0, Y1 - Y0); else c.fillRect(X0, half ? h / 2 : Y0, X1 - X0, half ? Y1 - h / 2 : h / 2 - Y0); c.restore(); } });
+      if (plates) { c.save(); c.clip(platePath(S)); c.fillStyle = 'rgba(255,255,255,0.1)'; c.fillRect(X0, Y0, X1 - X0, Y1 - Y0); c.restore(); }
+      for (const st of ['rgba(0,0,0,0.16)', 'rgba(255,255,255,0.2)']) { c.fillStyle = st; c.beginPath(); for (let i = 0; i < (w + h) * b * 0.35; i++) { const r = u * (0.6 + Rn() * 0.9), x = X0 + Rn() * (X1 - X0), y = Y0 + Rn() * (Y1 - Y0); if (x > b * 1.3 && x < w - b * 1.3 && y > b * 1.3 && y < (plates ? plates.y0 : h - b * 1.3)) continue; c.rect(x, y, r, r); } c.fill(); }
+    } else { // metals: a soft diagonal sweep of light (the shading does the rest)
       const gr = c.createLinearGradient(0, 0, w * 0.6, h);
-      gr.addColorStop(0, m.stops[0]); gr.addColorStop(0.32, m.stops[1]); gr.addColorStop(0.72, m.stops[2]); gr.addColorStop(1, m.stops[3]);
-      c.fillStyle = gr; c.fillRect(-1, -1, w + 2, h + 2);
+      gr.addColorStop(0, m.stops[0]); gr.addColorStop(0.3, m.stops[1]); gr.addColorStop(0.75, sh(m.stops[1], -0.1)); gr.addColorStop(1, m.stops[2]);
+      c.fillStyle = gr; c.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
       if (m.name === 'copper') { // hammered: little dents, each lit on its lower-right inside
-        const rr0 = b * 0.12; if (rr0 * K >= 0.9) for (let i = 0; i < (w + h) * 2 * b / (rr0 * rr0 * 30); i++) {
-          const x = Rn() * w, y = Rn() * h, r = rr0 * (0.7 + Rn() * 0.7);
-          c.fillStyle = 'rgba(70,20,0,0.32)'; c.beginPath(); c.arc(x - r * 0.25, y - r * 0.25, r, 0, 7); c.fill();
-          c.fillStyle = 'rgba(255,225,190,0.4)'; c.beginPath(); c.arc(x + r * 0.3, y + r * 0.3, r * 0.65, 0, 7); c.fill(); } }
-      else { // silver / gold / platinum: brushed grain along each side, polish streaks
-        c.lineWidth = u * 0.8; for (let i = 0; i < b * K * 0.7; i++) { const o = Rn() * b; c.strokeStyle = Rn() < 0.5 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
-          c.beginPath(); c.moveTo(0, o); c.lineTo(w, o); c.moveTo(0, h - o); c.lineTo(w, h - o); c.moveTo(o, 0); c.lineTo(o, h); c.moveTo(w - o, 0); c.lineTo(w - o, h); c.stroke(); }
-        c.fillStyle = 'rgba(255,255,255,0.28)'; for (let i = 0; i < 3; i++) { const x = w * (0.18 + i * 0.32); c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 2.2, 0); c.lineTo(x - 2.2, h); c.lineTo(x - 4.4, h); c.fill(); }
-        if (idx >= 5) for (let i = 0; i < 5; i++) { c.fillStyle = ['rgba(255,170,220,0.12)', 'rgba(170,220,255,0.14)', 'rgba(200,255,220,0.1)'][i % 3]; c.fillRect(0, (h / 5) * i, w, h / 10); }
+        const rr0 = b * 0.12; if (rr0 / u >= 0.9) for (let i = 0; i < ((w + h) * 2 * b) / (rr0 * rr0 * 30); i++) { const x = X0 + Rn() * (X1 - X0), y = Y0 + Rn() * (Y1 - Y0), r = rr0 * (0.7 + Rn() * 0.7);
+          c.fillStyle = 'rgba(70,20,0,0.26)'; c.beginPath(); c.arc(x - r * 0.25, y - r * 0.25, r, 0, 7); c.fill(); c.fillStyle = 'rgba(255,225,190,0.32)'; c.beginPath(); c.arc(x + r * 0.3, y + r * 0.3, r * 0.65, 0, 7); c.fill(); } }
+      else { // brushed grain along each side
+        c.lineWidth = u * 0.8; for (let i = 0; i < (b + ext) / u * 0.7; i++) { const o = -ext + Rn() * (b + ext); c.strokeStyle = Rn() < 0.5 ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.07)';
+          c.beginPath(); c.moveTo(X0, o); c.lineTo(X1, o); c.moveTo(X0, h - o); c.lineTo(X1, h - o); c.moveTo(o, Y0); c.lineTo(o, Y1); c.moveTo(w - o, Y0); c.lineTo(w - o, Y1); c.stroke(); }
+        if (m.name === 'platinum') for (let i = 0; i < 5; i++) { c.fillStyle = ['rgba(255,170,220,0.12)', 'rgba(170,220,255,0.14)', 'rgba(200,255,220,0.1)'][i % 3]; c.fillRect(X0, (h / 5) * i, X1 - X0, h / 10); }
       }
     }
-    // ---- the profile: each sliver of the band shaded by its slope and which way its side faces the light ----
-    {
-      const LA = -2.1, Lx = Math.cos(LA), Ly = Math.sin(LA), hw = w / 2, hh = h / 2, rc = Math.max(R, b);
-      const light = (phi) => { const cx = Math.cos(phi), cy = Math.sin(phi), t = Math.min(hw / Math.max(1e-6, Math.abs(cx)), hh / Math.max(1e-6, Math.abs(cy)));
-        const px = cx * t, py = cy * t, qx = Math.max(-(hw - rc), Math.min(hw - rc, px)), qy = Math.max(-(hh - rc), Math.min(hh - rc, py));
-        let nx = px - qx, ny = py - qy; const L = Math.hypot(nx, ny) || 1; nx /= L; ny /= L; return nx * Lx + ny * Ly; };
-      const N = 72, LT = []; for (let i = 0; i <= N; i++) LT.push(light((i / N) * Math.PI * 2));
-      const conic = !!c.createConicGradient, n = Math.max(4, Math.ceil(b * K));
-      const kW = 0.62 * m.shine + 0.12, kB = 0.62;
-      for (let i = 0; i < n; i++) {
-        const d0 = (i * b) / n, d1 = ((i + 1) * b) / n, sl = slope((i + 0.5) / n); if (Math.abs(sl) < 0.02) continue;
-        for (const white of [true, false]) {
-          let g; if (conic) { g = c.createConicGradient(0, hw, hh); for (let j = 0; j <= N; j++) { const I = sl * LT[j], a = white ? Math.max(0, I) * kW : Math.max(0, -I) * kB; g.addColorStop(j / N, white ? `rgba(255,255,255,${a.toFixed(3)})` : `rgba(0,0,0,${a.toFixed(3)})`); } }
-          else { g = c.createLinearGradient(0, 0, w, h); const a0 = white ? Math.max(0, sl) * kW : Math.max(0, -sl) * kB, a1 = white ? Math.max(0, -sl) * kW : Math.max(0, sl) * kB; g.addColorStop(0, white ? `rgba(255,255,255,${a0})` : `rgba(0,0,0,${a0})`); g.addColorStop(0.5, 'rgba(128,128,128,0)'); g.addColorStop(1, white ? `rgba(255,255,255,${a1})` : `rgba(0,0,0,${a1})`); }
-          c.fillStyle = g; ring(d0, d1); c.fill('evenodd');
-        }
-      }
-    }
-    // ---- stone: the joints, cut through the blocks, and moss growing in some of them ----
-    if (stone) {
-      const seams = (s) => { const n = Math.max(1, Math.round(s.L / (b * 2.2))), bl = s.L / n; for (let k = 0; k < n; k++) { c.moveTo(k * bl, -fm - 1); c.lineTo(k * bl, b - fm + 1); } c.moveTo(s.L, -fm - 1); c.lineTo(s.L, b - fm + 1); };
-      carve(seams, { lw: Math.max(u * 1.1, b * 0.07) });
-      onHalves(0, 0, (s) => { const n = Math.max(1, Math.round(s.L / (b * 2.2))), bl = s.L / n;
-        for (let k = 1; k <= n; k++) { if (Rn() > 0.32) continue; const x = k * bl, y0 = -fm + b * (0.05 + Rn() * 0.2);
-          for (let j = 0; j < 4 + Rn() * 5; j++) { const r = Math.max(u, b * (0.05 + Rn() * 0.06)); c.fillStyle = Rn() < 0.6 ? m.acc : m.acc2; c.beginPath(); c.arc(x + (Rn() - 0.5) * b * 0.45, y0 + Rn() * b * 0.35, r, 0, 7); c.fill(); } } });
-    }
-    c.restore();
+  }
 
-    // ---- the carving on the field ----
-    c.save(); ring(b * Z.f0, b * Z.f1); c.clip('evenodd');
-    if (LV >= 1) {
-      const lw = Math.max(u * 1.2, fh * 0.22), full = LV >= 2;
-      if (m.name === 'wood') {
-        if (full) { const p = fh * 1.9, e = fh * 0.88, r0 = u * 0.6; // chip-carving: a row of triangular pockets, alternately up and down, three facets each
-          onHalves(0, 0, (s) => { for (let x = s.g + p * 0.1, i = 0; x + p / 2 <= s.L; x += p / 2, i++) { const dn = i % 2 === 0;
-            facets(dn ? [[x + r0, -e], [x + p - r0, -e], [x + p / 2, e - r0]] : [[x + r0, e], [x + p - r0, e], [x + p / 2, -e + r0]], true, sh(m.stops[1], 0.06)); } }, ornSides); }
-        else { carve((s) => { c.moveTo(s.g, 0); c.lineTo(s.L, 0); }, { lw, only: ornSides }); // a groove with notches cut across it
-          onHalves(0, 0, (s) => { for (let x = s.g + fh * 1.2; x < s.L - fh * 0.5; x += fh * 2.4) facets([[x - fh * 0.5, 0], [x, -fh * 0.75], [x + fh * 0.5, 0], [x, fh * 0.75]], true, sh(m.stops[1], 0.06)); }, ornSides); }
-      } else if (stone) { // a stud in the middle of each block, cut as a four-sided pyramid; ringed by a groove at full size
-        onHalves(0, 0, (s) => { const n = Math.max(1, Math.round(s.L / (b * 2.2))), bl = s.L / n, r = fh * (full ? 0.62 : 0.5);
-          for (let k = 0; k < n; k++) { const x = (k + 0.5) * bl; if (x < s.g + r * 0.5) continue; facets([[x, -r], [x + r, 0], [x, r], [x - r, 0]], false, sh(m.face, 0.04)); } }, ornSides);
-        if (full) carve((s) => { const n = Math.max(1, Math.round(s.L / (b * 2.2))), bl = s.L / n, r = fh * 0.9; for (let k = 0; k < n; k++) { const x = (k + 0.5) * bl; if (x < s.g + r * 0.4) continue; c.moveTo(x, -r); c.lineTo(x + r, 0); c.lineTo(x, r); c.lineTo(x - r, 0); c.closePath(); } }, { lw: Math.max(u, fh * 0.1), only: ornSides });
-      } else if (m.name === 'copper') {
-        if (full) { const st = fh * 0.78; // a twisted rope in relief: slanted strands, each lit on one flank
-          onHalves(0, 0, (s) => { for (let x = s.g + st * 0.4; x < s.L - st * 0.2; x += st) leaf(x - fh * 0.55, fh * 0.62, -0.9, fh * 1.6, fh * 0.2, false, sh(m.face, 0.02)); }, ornSides); }
-        else onHalves(0, 0, (s) => { for (let x = s.g + fh * 1.1; x < s.L - fh * 0.4; x += fh * 2.2) dome(x, 0, fh * 0.5); }, ornSides); // domed rivets
-      } else if (m.name === 'silver') {
-        if (full) { const st = fh * 2.2; // bright-cut engraving: faceted lozenges and punched dots between two engraved lines
-          carve((s) => { c.moveTo(s.g, -fh * 0.8); c.lineTo(s.L, -fh * 0.8); c.moveTo(s.g, fh * 0.8); c.lineTo(s.L, fh * 0.8); }, { lw: Math.max(u, fh * 0.1), only: ornSides });
-          onHalves(0, 0, (s) => { for (let x = s.g + st * 0.5; x < s.L - fh * 0.6; x += st) { facets([[x - fh * 0.82, 0], [x, -fh * 0.52], [x + fh * 0.82, 0], [x, fh * 0.52]], true);
-            if (x + st * 0.5 < s.L - fh * 0.3) { c.fillStyle = hexA(m.dark, 0.8); c.beginPath(); c.arc(x + st * 0.5, 0, fh * 0.15, 0, 7); c.fill(); } } }, ornSides); }
-        else { carve((s) => { c.moveTo(s.g, -fh * 0.55); c.lineTo(s.L, -fh * 0.55); c.moveTo(s.g, fh * 0.55); c.lineTo(s.L, fh * 0.55); }, { lw: Math.max(u, fh * 0.14), only: ornSides });
-          onHalves(0, 0, (s) => { for (let x = s.g + fh; x < s.L - fh * 0.3; x += fh * 2) facets([[x - fh * 0.32, 0], [x, -fh * 0.32], [x + fh * 0.32, 0], [x, fh * 0.32]], true); }, ornSides); }
-      } else if (m.name === 'gold') {
-        if (full) { const st = fh * 1.3; // a relief laurel: a stem with leaves in pairs, pointing out toward the corners
-          carve((s) => { c.moveTo(s.g, 0); c.lineTo(s.L, 0); }, { raise: true, lw: Math.max(u, fh * 0.14), only: ornSides });
-          onHalves(0, 0, (s) => { for (let x = s.g + st * 0.2; x < s.L - st * 0.75; x += st) { leaf(x, 0, -0.55, fh * 1.4, fh * 0.4, false); leaf(x, 0, 0.55, fh * 1.4, fh * 0.4, false); } }, ornSides); }
-        else onHalves(0, 0, (s) => { for (let x = s.g + fh * 0.9; x < s.L - fh * 0.3; x += fh * 1.8) dome(x, 0, fh * 0.45); }, ornSides); // a string of pearls
-      } else { // platinum: ruby cabochons set along the field, with raised filigree scrolls between them at full size
-        const ruby = (x, r) => { c.fillStyle = '#0c0709'; c.beginPath(); c.arc(x, 0, r + u * 0.8, 0, 7); c.fill(); dome(x, 0, r, m.acc, false); };
-        if (full) { const st = fh * 3.0;
-          onHalves(0, 0, (s) => { for (let x = s.g + st * 0.5; x < s.L - fh * 0.6; x += st) { for (const d of [-1, 1]) { const cx = x + d * st * 0.25;
-              c.lineWidth = Math.max(u * 1.2, fh * 0.2); for (const [ox, oy, st2] of [[...loc(u, u), hexA(m.dark, 0.8)], [...loc(-u * 0.8, -u * 0.8), m.lite], [0, 0, m.face]]) { c.strokeStyle = st2; c.beginPath(); c.arc(cx + ox, -fh * 0.3 * d + oy, fh * 0.48, d > 0 ? Math.PI * 0.1 : Math.PI * 1.1, d > 0 ? Math.PI * 1.25 : Math.PI * 2.25); c.stroke(); } }
-            ruby(x, fh * 0.42); } }, ornSides); }
-        else onHalves(0, 0, (s) => { for (let x = s.g + fh * 1.1; x < s.L - fh * 0.4; x += fh * 2.2) ruby(x, fh * 0.42); }, ornSides);
-      }
-      if (runeSides) { // engraved runes for spells
-        carve((s) => { const gw = fh * 0.95, step = fh * 1.3, gh = fh * 0.78; let i = s.k === 'top' ? 0 : 5;
-          for (let x = s.g + fh * 0.4; x + gw * 0.6 < s.L; x += step, i++) for (const [x1, y1, x2, y2] of RUNES[(i * 7 + (s.k === 'top' ? 3 : 1)) % RUNES.length]) { c.moveTo(x + x1 * gw, y1 * gh); c.lineTo(x + x2 * gw, y2 * gh); } }, { lw: Math.max(u * 1.05, fh * 0.15), only: runeSides });
-      }
-    }
-    c.restore();
-    if (m.name === 'copper' && LV >= 1) { // verdigris gathered in the cove between the bead and the field, thickest toward the corners
-      c.save(); ring(b * 0.16, b * 0.3); c.clip('evenodd');
-      onHalves(0, 0, (s) => { for (let x = s.g; x < s.L + cs; x += Math.max(u, fh * 0.3)) { const k = Math.max(0, (x - s.L * 0.45) / (s.L * 0.55 + cs)); if (Rn() > 0.25 + k * 0.6) continue;
-        c.fillStyle = hexA(Rn() < 0.6 ? m.acc : m.acc2, 0.45 + Rn() * 0.35); c.beginPath(); c.arc(x, -fh - b * (0.01 + Rn() * 0.06), Math.max(u * 0.8, b * (0.025 + Rn() * 0.04)), 0, 7); c.fill(); } });
-      c.restore(); }
+  let buildMs = 0, builds = 0; // (for perf checks: G.frameStats())
+  // ---- a warm cache: the frames this device built are remembered, and rebuilt in idle moments on the next visit (or after
+  // the screen's scale changes), so a shop or the codex doesn't wait on its first frames ----
+  const WARM = 'warcamp_frames', warmList = new Map(); let warming = false, warmQ = null, warmSave = 0;
+  try { for (const a of JSON.parse(localStorage.getItem(WARM) || '[]')) if (Array.isArray(a) && a.length === 7) warmList.set(a.join('|'), a); } catch (e) { /* none yet */ }
+  const noteBuilt = (key, a) => { warmList.delete(key); warmList.set(key, a); if (warmList.size > 60) warmList.delete(warmList.keys().next().value);
+    if (!warmSave) warmSave = setTimeout(() => { warmSave = 0; try { localStorage.setItem(WARM, JSON.stringify([...warmList.values()])); } catch (e) { /* storage full or off */ } }, 4000); };
+  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(() => fn({ timeRemaining: () => 12 }), 60));
+  G.prewarmFrames = () => { const first = !warmQ; warmQ = [...warmList.values()].reverse(); if (!first) return; const step = (dl) => {
+      if (!warmQ || !warmQ.length) { warmQ = null; return; }
+      if (dl.timeRemaining() > 5 && G.S) { const [r, w, h, kind, gem, plain, pl] = warmQ.shift(); warming = true; try { buildFrame(r, w, h, kind, Object.assign(gem === null ? {} : { gem }, plain ? { plain } : {}, pl ? { plates: pl } : {})); } catch (e) { warmQ = null; } warming = false; }
+      idle(step); };
+    idle(step); };
+  setTimeout(() => G.prewarmFrames(), 1500);
+  G.frameStats = () => ({ builds, ms: Math.round(buildMs), cached: frameCache.size });
+  function buildFrame(rarity, w, h, kind = 'unit', opt = {}) {
+    const K = frameK(); if (K !== cacheK) { const had = cacheK; frameCache.clear(); cacheK = K; if (had) G.prewarmFrames(); }
+    const pl = opt.plates || null;
+    const key = rarity + '|' + kind + '|' + w + '|' + h + '|' + (opt.gem === undefined ? '' : opt.gem) + (opt.plain ? 'p' : '') + (pl ? '|' + pl.y0 + ',' + pl.y1 : '');
+    const hit = frameCache.get(key); if (hit) return hit;
+    if (frameCache.size > 200) frameCache.clear();
+    const T0 = performance.now();
+    const m = MAT[rarity] || MAT.common, lit = LIT[m.name], RR = G.RAR[rarity] || G.RAR.common, idx = RR.idx, col = opt.gem || RR.color, gemsOn = opt.gem !== false;
+    const S = shapeOf(idx, w, h, kind, gemsOn, pl), b = S.b, u = 1 / K;
+    const pad = Math.max(PAD, Math.ceil(b * 2.6), S.ext + 2);
+    const cv = document.createElement('canvas'); cv.width = Math.ceil((w + pad * 2) * K); cv.height = Math.ceil((h + pad * 2) * K);
+    const c = cv.getContext('2d'); c.setTransform(K, 0, 0, K, pad * K, pad * K); c.lineJoin = 'round'; c.lineCap = 'round';
+    const Rn = G.Art.rng(idx * 97 + w * 13 + h + (kind === 'spell' ? 7 : kind === 'item' ? 3 : kind === 'back' ? 5 : 0));
+    const sil = pathFrom(silPts(S)), holes = [pathFrom(winPts(S))]; if (pl) holes.push(insetPath(S));
+    const mat = new Path2D(); mat.addPath(sil); holes.forEach((hp) => mat.addPath(hp));
+    const plate = pl ? platePath(S) : null;
+    const LV = S.fh0 * 2 * K < 3.2 ? 0 : S.fh0 * 2 * K < 6.5 ? 1 : 2; // how much carving the field can hold
 
-    // ---- the inner lip and the cast shadow onto the art ----
-    c.fillStyle = '#0c0709'; c.beginPath(); rrPath(c, b - u * 0.6, b - u * 0.6, w - b * 2 + u * 1.2, h - b * 2 + u * 1.2, ri + u * 0.6); rrPath(c, b + u, b + u, w - b * 2 - u * 2, h - b * 2 - u * 2, Math.max(0, ri - u)); c.fill('evenodd');
-    c.save(); c.beginPath(); rrPath(c, b, b, w - b * 2, h - b * 2, ri); c.clip();
-    const sd = Math.max(2, b * 1.15);
-    let g2 = c.createLinearGradient(0, b, 0, b + sd); g2.addColorStop(0, 'rgba(0,0,0,0.55)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.fillRect(b, b, w - b * 2, sd);
-    g2 = c.createLinearGradient(b, 0, b + sd, 0); g2.addColorStop(0, 'rgba(0,0,0,0.42)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.fillRect(b, b, sd, h - b * 2);
-    g2 = c.createLinearGradient(w - b, 0, w - b - sd * 0.7, 0); g2.addColorStop(0, 'rgba(0,0,0,0.22)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.fillRect(w - b - sd, b, sd, h - b * 2);
-    c.restore();
+    // ---- the box the shading works in: on the output's own device pixels (or, past 3× screens, at 3× and scaled up) ----
+    const KP = Math.min(K, 3), same = KP === K;
+    const bx = same ? Math.floor((pad - S.ext) * K) : 0, by = bx, BW = Math.ceil((w + S.ext * 2) * KP) + 2, BH = Math.ceil((h + S.ext * 2) * KP) + 2, ox = same ? pad * K - bx : S.ext * KP, oy = ox;
+    const mk = (i, fill) => { const x = scratch(i, BW, BH); if (fill) { x.fillStyle = '#000'; x.fillRect(0, 0, BW, BH); x.globalCompositeOperation = 'lighter'; } x.setTransform(KP, 0, 0, KP, ox, oy); x.lineJoin = 'round'; x.lineCap = 'round'; return x; };
+    const mx = mk(0, true); mx.fillStyle = '#ff0000'; mx.fill(sil); mx.fillStyle = '#00ff00'; holes.forEach((hp) => mx.fill(hp)); if (plate) { mx.fillStyle = '#0000ff'; mx.fill(plate); }
+    const rubies = [], kx = mk(1, true); carveAll(kx, S, m, kind, LV, Rn, rubies);
+    const ax = mk(2, false); paintAlbedo(ax, S, m, Rn, 1 / KP, LV);
+    const md = mx.getImageData(0, 0, BW, BH).data, kd = kx.getImageData(0, 0, BW, BH).data, ad = ax.getImageData(0, 0, BW, BH).data;
+    const N = BW * BH, F = (k) => pooled(k, Float32Array, N), U = (k) => pooled(k, Uint8Array, N), tmp = F('tmp');
+    const B = { cov: F('cov'), lab: U('lab'), nl: U('nl'), npl: pl ? U('npl') : null, RV: F('RV'), IV: F('IV'), AV: F('AV'), Hh: F('Hh'), FD: U('FD') };
+    unpack(md, kd, N, pl, B);
+    B.dd = cdt(B.lab, BW, BH, B.nl, F('dd')); B.dp = pl ? cdt(B.npl, BW, BH, null, F('dp')) : null;
+    const rb = clampN(Math.round(KP * S.fh0 * 0.16), 1, 3); boxBlur(B.RV, BW, BH, rb, tmp); remap(B.RV, 0.18, 0.72); boxBlur(B.IV, BW, BH, rb, tmp); remap(B.IV, 0.15, 0.7); if (m.acc) boxBlur(B.AV, BW, BH, 1, tmp);
+    // ---- the height field: the band's profile, the plate standing proud, the carving raised or cut into the field ----
+    const hf = 0.17 * b, hw = 0.07 * b, hbt = 0.28 * b, wb = 0.16 * b, wc = S.bw - wb, wch = 0.1 * b, wfl = S.iw - wch, fl = 0.05 * b, h0 = 0.03 * b;
+    const fo = (d) => (d <= 0 ? hw : d < wb ? hw + (hbt - hw) * Math.sqrt(Math.max(0, 1 - (2 * d / wb - 1) ** 2)) : d < S.bw ? hw + ((hf - hw) * (1 - Math.cos((Math.PI * (d - wb)) / wc))) / 2 : hf);
+    const fi = (d) => (d <= 0 ? h0 : d < wch ? h0 + (hf + fl - h0) * Math.pow(d / wch, 0.85) : d < S.iw ? hf + (fl * (1 + Math.cos((Math.PI * (d - wch)) / wfl))) / 2 : hf);
+    const lut = (f, span) => { const n = Math.ceil((span * KP + 2) * 4) + 1, a = new Float32Array(n); for (let k = 0; k < n; k++) a[k] = f((k / 4 - 0.5) / KP); return a; }; // by quarter device pixel
+    heights(N, B, lut(fo, S.bw), lut(fi, S.iw), hf, { hpl: 0.1 * b, pK: 1 / (0.1 * b * KP), hr: 0.2 * b, hi: 0.16 * b, ha: m.name === 'stone' ? 0.06 * b : 0 });
+    if (KP >= 1.6) boxBlur(B.Hh, BW, BH, 1, tmp);
+    B.Hs = F('Hs'); B.Hs.set(B.Hh); boxBlur(B.Hs, BW, BH, clampN(Math.round(KP * b * 0.2), 1, 8), tmp);
+    // ---- light it ----
+    const ln = Math.hypot(-0.5, -0.62, 0.6), lx = -0.5 / ln, ly = -0.62 / ln, lz = 0.6 / ln, hn = Math.hypot(lx, ly, lz + 1), specL = new Float32Array(513);
+    for (let k = 0; k <= 512; k++) specL[k] = lit.ks * Math.pow(k / 512, lit.sh);
+    const out = outData(BW, BH);
+    lightUp(BW, BH, KP, B, ad, out.data, { amb: lit.amb, dif: lit.dif, flat: lit.amb + lit.dif * lz, lx, ly, lz, hx: lx / hn, hy: ly / hn, hz: (lz + 1) / hn, specL, spc: lit.spc, cut: lit.cut, ao: lit.ao, gd: lit.gd, cavK: 1 / (0.1 * b), A1: m.acc ? rgbOf(m.acc) : null, A2: m.acc2 ? rgbOf(m.acc2) : null, verd: m.name === 'copper' });
+    const lx3 = scratch(3, BW, BH); lx3.putImageData(out, 0, 0); const lay = SCR[3].cv;
 
-    // ---- corner pieces (kept on the band, never over the art) ----
-    c.save(); ring(-1, b); c.clip('evenodd');
-    if (m.name === 'wood') {
-      carveCorners(() => { c.moveTo(R * 0.3, R * 0.3); c.lineTo(b, b); }, { lw: Math.max(u, b * 0.06) }); // the mitre joint
-      if (b >= 4) { const p = b * 0.5, r = Math.max(u * 1.3, b * 0.15); // a square peg pinning it
-        onCorners(0, 0, () => facets([[p - r, p - r], [p + r, p - r], [p + r, p + r], [p - r, p + r]], false, sh(m.stops[1], -0.1))); }
-    } else if (stone) { // corner caps: a raised block with a stud cut as a pyramid
-      const q = cs * 0.92;
-      carveCorners(() => { c.rect(0, 0, q, q); }, { raise: true, face: sh(m.face, 0.06) });
-      onCorners(0, 0, () => { const g = c.createLinearGradient(0, 0, q, q); g.addColorStop(0, 'rgba(255,255,255,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0.12)'); c.fillStyle = g; c.fillRect(0, 0, q, q);
-        const r = q * 0.3; facets([[q / 2, q / 2 - r], [q / 2 + r, q / 2], [q / 2, q / 2 + r], [q / 2 - r, q / 2]], false, sh(m.face, 0.1)); });
-      if (LV >= 1) onCorners(0, 0, () => { if (Rn() < 0.5) for (let j = 0; j < 5; j++) { c.fillStyle = Rn() < 0.6 ? m.acc : m.acc2; c.beginPath(); c.arc(q * (0.75 + Rn() * 0.3), q * (0.02 + Rn() * 0.15), Math.max(u, b * 0.07), 0, 7); c.fill(); } });
-    } else {
-      const s2 = b * (1.45 + (idx - 2) * 0.15);
-      const plate = () => { c.moveTo(0, 0); c.lineTo(s2 * 1.45, 0); c.quadraticCurveTo(s2 * 1.2, s2 * 0.35, s2 * 0.95, s2 * 0.42); c.quadraticCurveTo(s2 * 0.55, s2 * 0.55, s2 * 0.42, s2 * 0.95); c.quadraticCurveTo(s2 * 0.35, s2 * 1.2, 0, s2 * 1.45); c.closePath(); };
-      carveCorners(plate, { raise: true, face: m.face }); // a cast corner bracket with a scalloped edge
-      onCorners(0, 0, () => { const g = c.createLinearGradient(0, 0, s2, s2); g.addColorStop(0, hexA(m.lite, 0.45)); g.addColorStop(1, 'rgba(0,0,0,0.25)'); c.fillStyle = g; c.beginPath(); plate(); c.fill(); });
-      if (LV >= 1) {
-        if (m.name === 'gold') onCorners(0, 0, () => { leaf(s2 * 0.3, s2 * 0.3, 0.12, s2 * 1.0, s2 * 0.1, false); leaf(s2 * 0.3, s2 * 0.3, Math.PI / 2 - 0.12, s2 * 1.0, s2 * 0.1, false); }); // acanthus along both arms
-        else if (m.name === 'silver') onCorners(0, 0, () => { leaf(s2 * 0.32, s2 * 0.32, 0.1, s2 * 0.95, s2 * 0.09, true); leaf(s2 * 0.32, s2 * 0.32, Math.PI / 2 - 0.1, s2 * 0.95, s2 * 0.09, true); });
-        else carveCorners(() => { c.moveTo(s2 * 0.86, s2 * 0.3); c.arc(s2 * 0.64, s2 * 0.3, s2 * 0.22, 0, Math.PI * 1.5, true); c.moveTo(s2 * 0.3, s2 * 0.86); c.arc(s2 * 0.3, s2 * 0.64, s2 * 0.22, Math.PI / 2, Math.PI * 2, false); }, { lw: Math.max(u, b * 0.08) }); // engraved curls
-      }
-      if (idx < 5) onCorners(0, 0, () => dome(s2 * 0.32, s2 * 0.32, Math.max(0.55, b * 0.17)));
-    }
-    c.restore();
+    // ---- under the material: glow (gold / platinum), drop shadow, dark outline, the frame's shadow cast into each opening ----
+    if (idx >= 4 && !opt.plain) { c.save(); c.shadowColor = idx >= 5 ? 'rgba(200,190,255,0.95)' : 'rgba(255,205,80,0.9)'; c.shadowBlur = (idx >= 5 ? 5 : 4) * K; c.strokeStyle = idx >= 5 ? 'rgba(230,225,255,0.9)' : 'rgba(255,220,120,0.9)'; c.lineWidth = 1.2; c.stroke(sil); c.restore(); }
+    c.save(); c.translate(0.35, 1); c.fillStyle = 'rgba(0,0,0,0.34)'; c.fill(mat, 'evenodd'); c.restore();
+    c.strokeStyle = '#0c0709'; c.lineWidth = 1.5; c.stroke(sil); c.fillStyle = '#0c0709'; c.fill(mat, 'evenodd');
+    for (const hp of holes) { c.save(); c.clip(hp); const big = new Path2D(); big.rect(-pad, -pad, w + pad * 2, h + pad * 2); big.addPath(hp);
+      c.shadowColor = 'rgba(0,0,0,0.62)'; c.shadowBlur = Math.max(1.2, b * 0.4) * K; c.shadowOffsetX = 0.5 * K; c.shadowOffsetY = 0.9 * K; c.fillStyle = '#000'; c.fill(big, 'evenodd'); c.restore();
+      c.strokeStyle = 'rgba(12,7,9,0.9)'; c.lineWidth = 1.1; c.stroke(hp); }
+    if (same) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lay, bx, by); c.restore(); }
+    else { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(lay, -S.ext, -S.ext, BW / KP, BH / KP); c.imageSmoothingEnabled = sm; }
+
     // ---- crest (gold: crown, platinum: winged crown) and rays ----
+    const gems = [], set = { lite: m.lite, mid: m.stops[1], dark: m.dark }, gx0 = w / 2, gy0 = S.gemY;
     if (idx >= 4 && !opt.plain) {
-      const cx = w / 2, cy = b * 0.45 - b * 0.5, cr = b * (idx >= 5 ? 2.45 : 2.15);
+      const cx = gx0, cy = gy0 - b * 0.5, cr = b * (idx >= 5 ? 2.45 : 2.15);
       if (idx >= 5) { c.fillStyle = '#0c0709'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(cx + s * cr * 0.6, cy); c.quadraticCurveTo(cx + s * cr * 1.35, cy - cr * 0.8, cx + s * cr * 1.75, cy + cr * 0.1); c.quadraticCurveTo(cx + s * cr * 1.15, cy + cr * 0.05, cx + s * cr * 0.6, cy + cr * 0.45); c.fill(); }
         for (const s of [-1, 1]) { const wg = c.createLinearGradient(cx, cy - cr, cx + s * cr * 1.6, cy); wg.addColorStop(0, m.lite); wg.addColorStop(1, m.stops[2]); c.fillStyle = wg; c.beginPath(); c.moveTo(cx + s * cr * 0.6, cy + 0.3); c.quadraticCurveTo(cx + s * cr * 1.28, cy - cr * 0.65, cx + s * cr * 1.6, cy + cr * 0.06); c.quadraticCurveTo(cx + s * cr * 1.1, cy + cr * 0.02, cx + s * cr * 0.6, cy + cr * 0.32); c.fill();
           c.strokeStyle = hexA(m.dark, 0.55); c.lineWidth = Math.max(u, b * 0.05); for (let f = 0; f < 3; f++) { const k2 = 0.75 + f * 0.28; c.beginPath(); c.moveTo(cx + s * cr * (0.62 + f * 0.05), cy + cr * 0.2); c.quadraticCurveTo(cx + s * cr * k2, cy - cr * 0.25, cx + s * cr * (k2 + 0.3), cy + cr * 0.02); c.stroke(); } } } // feathers
@@ -324,20 +529,24 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       c.fillStyle = hexA(m.dark, 0.5); c.fillRect(cx - cr, cy + cr * 0.18, cr * 2, Math.max(u, cr * 0.1)); // the band of the crown
       for (const s of [-1, 0, 1]) { c.fillStyle = s ? col : '#fff'; c.beginPath(); c.arc(cx + s * cr, cy - cr * (s ? 0.42 : 0.92), Math.max(0.45, b * 0.18), 0, 7); c.fill(); }
     }
-    if (idx >= 5 && !opt.plain) {
-      c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.35;
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.beginPath(); c.moveTo(w / 2 + Math.cos(a) * b * 1.6, b * 0.45 + Math.sin(a) * b * 1.6); c.lineTo(w / 2 + Math.cos(a) * b * 2.6, b * 0.45 + Math.sin(a) * b * 2.6); c.stroke(); }
-    }
-    // ---- gems: bigger and more numerous with rarity ----
+    if (idx >= 5 && !opt.plain) { c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.35; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.beginPath(); c.moveTo(gx0 + Math.cos(a) * b * 1.6, gy0 + Math.sin(a) * b * 1.6); c.lineTo(gx0 + Math.cos(a) * b * 2.6, gy0 + Math.sin(a) * b * 2.6); c.stroke(); } }
+    // rubies set in the platinum filigree: cabochons in dark settings
+    for (const [x, y, r] of rubies) { const rr = Math.max(0.6, r); c.fillStyle = '#0c0709'; c.beginPath(); c.arc(x, y, rr + Math.max(u, 0.45), 0, 7); c.fill();
+      const g2 = c.createRadialGradient(x - rr * 0.35, y - rr * 0.4, rr * 0.05, x, y, rr); g2.addColorStop(0, m.acc2); g2.addColorStop(0.45, m.acc); g2.addColorStop(1, sh(m.acc, -0.55)); c.fillStyle = g2; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.arc(x - rr * 0.35, y - rr * 0.38, Math.max(u * 0.6, rr * 0.2), 0, 7); c.fill(); }
+    // ---- gems: bigger and more numerous with rarity, on the cartouche, the tab, the side mounts, the corner lobes ----
     if (gemsOn) {
       const add = (x, y, r) => { gem(c, x, y, r, col, set); gems.push({ x, y, r }); };
-      add(w / 2, b * 0.45, gemR);
-      if (idx >= 2) add(w / 2, h - b * 0.5, gemB);
-      if (idx >= 3) { add(b * 0.5, h / 2, gemS); add(w - b * 0.5, h / 2, gemS); }
-      if (idx >= 5) [[b * 0.62, b * 0.62], [w - b * 0.62, b * 0.62], [b * 0.62, h - b * 0.62], [w - b * 0.62, h - b * 0.62]].forEach(([x, y]) => add(x, y, b * 0.62));
+      add(gx0, gy0, S.gemR);
+      if (S.tabG) add(w / 2, S.gemBY, S.gemB);
+      if (S.sideG) { const sy = Math.max(S.q + S.rL, Math.min(pl ? pl.y0 - S.gemS * 1.4 : h, S.sideY)); add((b - S.es) / 2, sy, S.gemS); add(w - (b - S.es) / 2, sy, S.gemS); }
+      if (idx >= 5) { const r = Math.min(b * 0.62, S.rL * 0.62); [[S.q, S.q], [w - S.q, S.q], [S.q, h - S.q], [w - S.q, h - S.q]].forEach(([x, y]) => add(x, y, r)); }
     }
-    const out = { cv, b, R, ri, gems, pad, K }; frameCache.set(key, out); return out;
+    const fr = { cv, b, R: S.rL, gems, pad, K, sil, mat, holes, S, dim: null };
+    if (G.FRAME_DEBUG) { const cp = (cv0) => { const d = document.createElement('canvas'); d.width = cv0.width; d.height = cv0.height; d.getContext('2d').drawImage(cv0, 0, 0); return d; }; fr.dbg = { mask: cp(mx.canvas), carve: cp(kx.canvas), alb: cp(ax.canvas), lay: cp(lay), LV }; }
+    frameCache.set(key, fr); buildMs += performance.now() - T0; builds++; if (!warming) noteBuilt(key, [rarity, w, h, kind, opt.gem === undefined ? null : opt.gem, !!opt.plain, pl]); return fr;
   }
+  const dimOf = (fr) => { if (!fr.dim) { const d = document.createElement('canvas'); d.width = fr.cv.width; d.height = fr.cv.height; const x = d.getContext('2d'); x.drawImage(fr.cv, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(10,6,12,0.58)'; x.fillRect(0, 0, d.width, d.height); fr.dim = { cv: d, pad: fr.pad, K: fr.K }; } return fr.dim; };
   // draw a cached frame with its top-left at (x, y): copied 1:1 onto whole device pixels when the context isn't tilted or
   // scaled (crisp), otherwise resampled smoothly (a lifted, tilting card)
   function blitFrame(c, fr, x, y) {
@@ -348,6 +557,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     } else { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(fr.cv, x - fr.pad, y - fr.pad, fr.cv.width / fr.K, fr.cv.height / fr.K); c.imageSmoothingEnabled = sm; }
   }
   // a frame round any box (item tiles, relics): rarity material, optional gem colour (false: none), plain: no crest or glow
+  G._buildFrame = buildFrame; G._clearFrames = () => frameCache.clear(); // (for the frame checks in the test sheets)
   G.drawFrame = (c, rarity, x, y, w, h, o = {}) => { w = Math.round(w); h = Math.round(h); const fr = buildFrame(rarity, w, h, 'item', o); blitFrame(c, fr, Math.round(x), Math.round(y)); return fr; };
 
   // ---------- stat emblems: hand-made pixel art (native res, scaled by whole numbers) ----------
@@ -444,7 +654,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     z = z >= 1 ? Math.max(1, Math.round(z + (beast ? 0.4 : 0))) : 1;
     const sx = Math.round(fx - face.x * z), sy = Math.round(fy - face.y * z);
     c.imageSmoothingEnabled = false;
-    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(fx, sy + f.ay * z, f.c.width * z * 0.25, 3 * z, 0, 0, 7); c.fill();
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(fx, sy + f.ay * z, (f.c._pad ? f.c._pad[2] : f.c.width) * z * 0.25, 3 * z, 0, 0, 7); c.fill(); // (sized by the art's own width, not its clip padding)
     c.drawImage(f.c, sx, sy, f.c.width * z, f.c.height * z);
     const vg = c.createRadialGradient(ax + aw / 2, ay + ah * 0.45, aw * 0.35, ax + aw / 2, ay + ah * 0.5, aw * 0.95);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)'); c.fillStyle = vg; c.fillRect(ax, ay, aw, ah);
@@ -462,61 +672,72 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       c.drawImage(ic, Math.round(ax + aw / 2 - 8 * s), Math.round(ay + ah * 0.4 - 8 * s + Math.sin(t * 2) * Math.max(1, s * 0.4)), 16 * s, 16 * s); }
   }
 
-  G.drawCard = (c, card, x, y, w, h, o = {}) => {
-    const def = G.cardDef(card), rar = G.RAR[def.rarity], spell = card.kind === 'spell', t = o.time || 0, tier = card.tier || 1;
-    w = Math.round(w); h = Math.round(h);
-    const big = w >= 90, fr = buildFrame(def.rarity, w, h, spell ? 'spell' : 'unit'), b = fr.b;
-    c.save(); c.translate(Math.round(x), Math.round(y));
-    const ax = b, ay = b, aw = w - b * 2, ah = h - b * 2;
-    c.save(); c.beginPath(); c.rect(ax, ay, aw, ah); c.clip();
-    const aw0 = w - Math.max(3, Math.round(w * 0.06)) * 2; // the art keeps the size it had before the frames grew thicker
-    if (spell) drawSpellArt(c, card, def, ax, ay, aw, ah, t, aw0); else drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0);
-    if (rar.idx >= 4) { const gx = ax - aw + ((t * 0.6) % 2) * aw * 1.6; c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(gx, ay + ah); c.lineTo(gx + aw * 0.25, ay + ah); c.lineTo(gx + aw * 0.75, ay); c.lineTo(gx + aw * 0.5, ay); c.fill(); }
-    const { NUM, k } = statLayout(c, w);
+  // a card's layout: the frame's band, the art window, the name and stats panel (which decides where the plate sits)
+  function layoutOf(card, def, w, h, tier) {
+    const spell = card.kind === 'spell', b = frameThick(w), ax = b, ay = b, aw = w - b * 2, ah = h - b * 2, { NUM, k } = statLayout(null, w);
     let style = G.CARD_STAT_STYLE || 'A'; if (style === 'B' && w < 96) style = 'A'; // B needs room for icon + number side by side
     // a spell's headline: one line, or a few (def.cardLbl) when the whole effect needs them; the strip grows to hold them
     const spLines = spell ? String(def.cardLbl && G.spellTier ? def.cardLbl(G.spellTier(def, tier)) : G.spellLabel ? G.spellLabel(def, tier) : def.kind === 'heal' ? `HEAL ${def.power}` : def.kind === 'buff' ? `+${Math.round(def.power * 100)}% ATK` : `DMG ${def.power}`).split('\n') : null;
     const lnH = spLines && spLines.length > 1 ? Math.max(7, Math.round(NUM * 0.95)) : 0;
     const shh = spell ? Math.max(14, Math.round(NUM * 1.75)) + lnH * (spLines.length - 1) : style === 'B' ? Math.round(NUM * 1.6) : 17 * k + 2, sy = ay + ah - shh;
-    const nh = Math.max(10, Math.round(h * 0.115)), ny = sy - nh;
-    const fg = c.createLinearGradient(0, ny - nh, 0, ay + ah);
-    fg.addColorStop(0, 'rgba(10,6,12,0)'); fg.addColorStop(0.4, 'rgba(10,6,12,0.5)'); fg.addColorStop(1, 'rgba(10,6,12,0.85)');
-    c.fillStyle = fg; c.fillRect(ax, ny - nh, aw, ay + ah - (ny - nh));
+    const nh = Math.max(10, Math.round(h * 0.115)), ny = sy - nh, py0 = ny - clampN(Math.round(b * 0.3), 1, 3);
+    const plates = w >= 40 && py0 - ay >= ah * 0.38 ? { y0: py0, y1: ny } : null; // too small a card keeps one window
+    return { b, ax, ay, aw, ah, NUM, k, style, spLines, lnH, shh, sy, nh, ny, py0, plates };
+  }
+  // where a card's art window ends (the plate's top): labels laid over a card (EVOLVES, a shop note) sit just above it,
+  // inside the card, clear of the border
+  G.cardArtBottom = (card, w, h) => { w = Math.round(w); h = Math.round(h); const L = layoutOf(card, G.cardDef(card), w, h, card.tier || 1); return L.plates ? L.py0 : L.ny; };
+  G.drawCard = (c, card, x, y, w, h, o = {}) => {
+    const def = G.cardDef(card), rar = G.RAR[def.rarity], spell = card.kind === 'spell', t = o.time || 0, tier = card.tier || 1;
+    w = Math.round(w); h = Math.round(h);
+    const big = w >= 90, { b, ax, ay, aw, ah, NUM, k, style, spLines, lnH, shh, sy, nh, ny, py0, plates } = layoutOf(card, def, w, h, tier);
+    const mini = w < 34; // a thumbnail (sea loot, crew rows): just the art and the cost; a held tip shows the rest, so no text piles up
+    const fr = buildFrame(def.rarity, w, h, spell ? 'spell' : 'unit', plates ? { plates } : {}), S = fr.S;
+    c.save(); c.translate(Math.round(x), Math.round(y));
+    c.save(); c.beginPath(); c.rect(ax, ay, aw, ah); c.clip();
+    const aw0 = w - Math.max(3, Math.round(w * 0.06)) * 2; // the art keeps the size it had before the frames grew thicker
+    if (spell) drawSpellArt(c, card, def, ax, ay, aw, ah, t, aw0); else drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0);
+    if (rar.idx >= 4) { const gx = ax - aw + ((t * 0.6) % 2) * aw * 1.6, yb = plates ? py0 : ay + ah; c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(gx, yb); c.lineTo(gx + aw * 0.25, yb); c.lineTo(gx + aw * 0.75, ay); c.lineTo(gx + aw * 0.5, ay); c.fill(); }
+    if (plates) { // the recessed panel under the plate: dark, the art only a shadow behind it
+      const pg = c.createLinearGradient(0, ny, 0, ay + ah); pg.addColorStop(0, 'rgba(16,9,18,0.74)'); pg.addColorStop(1, 'rgba(10,6,12,0.9)');
+      c.fillStyle = pg; c.fillRect(ax, ny, aw, ay + ah - ny);
+      c.fillStyle = 'rgba(255,236,200,0.1)'; c.fillRect(ax + 3, sy - 0.5, aw - 6, 0.6); // a faint rule between the name and the stats
+    } else if (!mini) { const fg = c.createLinearGradient(0, ny - nh, 0, ay + ah);
+      fg.addColorStop(0, 'rgba(10,6,12,0)'); fg.addColorStop(0.4, 'rgba(10,6,12,0.5)'); fg.addColorStop(1, 'rgba(10,6,12,0.85)');
+      c.fillStyle = fg; c.fillRect(ax, ny - nh, aw, ay + ah - (ny - nh)); }
     const fullName = !spell && G.unitName ? G.unitName(def, tier) : def.name;
-    let name = fullName, ns = fit(c, name, Math.min(big ? 13 : 9, Math.max(8, w * 0.16)), aw - 4, 7.5);
-    c.font = `700 ${ns}px ${G.FONT}`;
-    if (c.measureText(name).width > aw - 4) { name = fullName.split(' ').slice(-1)[0]; ns = fit(c, name, Math.min(big ? 13 : 9, Math.max(8, w * 0.16)), aw - 4, 7); }
-    G.txt(c, name, w / 2, ny + nh / 2, '#fff', ns, 'center', true);
+    if (!mini) { const n0 = Math.min(big ? 13 : 9, Math.max(8, w * 0.16)), nW = aw - 3, nH = nh - 1; // the name, inside its panel
+      let name = fullName; if (!fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6.5, '#fff', false, true)) name = fullName.split(' ').slice(-1)[0];
+      fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6, '#fff'); }
     const cy = sy + shh / 2;
-    if (spell) {
+    const pips = (ps) => { for (let i = 0; i < 3; i++) { const qx = ax + 3.5 + i * Math.round(ps * 0.82), qy = ay + 3.5, on = i < tier; // tier diamonds: squeezed together, clear of the window's corner
+      c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
+      c.fillStyle = on ? '#ffd23a' : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(qx + ps / 2, qy + 1); c.lineTo(qx + ps - 1, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps - 1); c.lineTo(qx + 1, qy + ps / 2); c.fill();
+      if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } } };
+    if (mini) {
+      if (!spell) { const cr = Math.max(4, Math.round(w * 0.17)), ccx = ax + aw - cr, ccy = ay + cr; // the cost alone, tucked in the corner
+        c.fillStyle = '#140c10'; c.beginPath(); c.arc(ccx, ccy, cr + 1, 0, 7); c.fill(); c.fillStyle = '#2f62e0'; c.beginPath(); c.arc(ccx, ccy, cr, 0, 7); c.fill();
+        G.txt(c, String(def.cost), ccx, ccy + 0.5, '#fff', Math.max(5, cr * 1.5), 'center', false); }
+    } else if (spell) {
       // the headline follows the spell's tier (js/spells.js); spells show tier pips like units
       const col = G.spellColor ? G.spellColor(def) : def.kind === 'heal' ? '#8affa0' : def.kind === 'buff' ? '#ffb07a' : '#ffd27a';
-      if (spLines.length === 1) { const lbl = spLines[0]; c.font = `700 ${NUM}px ${G.FONT}`; G.txt(c, lbl, w / 2, cy, col, c.measureText(lbl).width <= aw - 6 ? NUM : fit(c, lbl, NUM, aw - 6, 7), 'center', true); }
+      if (spLines.length === 1) fitLine(c, spLines[0], w / 2, cy, aw - 5, shh - 2, NUM, 5.5, col);
       else { // every line at one shared size: the largest that fits the widest
-        let fs = Math.min(NUM, lnH + 1); for (const ln of spLines) { c.font = `700 ${fs}px ${G.FONT}`; if (c.measureText(ln).width > aw - 6) fs = fit(c, ln, fs, aw - 6, 6); }
-        spLines.forEach((ln, i) => G.txt(c, ln, w / 2, cy + (i - (spLines.length - 1) / 2) * lnH, i === spLines.length - 1 ? '#e8dcc0' : col, i === spLines.length - 1 ? Math.max(6, fs - 1) : fs, 'center', true)); }
-      const ps = Math.max(6, Math.round(w * 0.09));
-      for (let i = 0; i < 3; i++) { const qx = ax + 3.5 + i * Math.round(ps * 0.82), qy = ay + 3.5, on = i < tier;
-        c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
-        c.fillStyle = on ? '#ffd23a' : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(qx + ps / 2, qy + 1); c.lineTo(qx + ps - 1, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps - 1); c.lineTo(qx + 1, qy + ps / 2); c.fill();
-        if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } }
+        let fs = Math.min(NUM, lnH + 1); const wide = (f) => spLines.some((ln) => { c.font = `700 ${f}px ${G.FONT}`; return c.measureText(ln).width + Math.max(2, f / 3.5) > aw - 5; });
+        while (fs > 5.5 && wide(fs)) fs -= 0.5;
+        spLines.forEach((ln, i) => { const last = i === spLines.length - 1, f = last ? Math.max(5.5, fs - 1) : fs; fitLine(c, ln, w / 2, cy + (i - (spLines.length - 1) / 2) * lnH, aw - 5, lnH + 3, f, f, last ? '#e8dcc0' : col); }); }
+      pips(Math.max(6, Math.round(w * 0.09)));
     } else {
       const st = G.tierStats(def, tier);
       drawStats(c, st, def, w, h, ax, ay, aw, ah, NUM, k, style);
-      if (def.rarity !== 'mythic') {
-        const ps = Math.max(6, Math.round(w * 0.09)); // tier diamonds: squeezed together and set in from the border so none touches it
-        for (let i = 0; i < 3; i++) { const qx = ax + 3.5 + i * Math.round(ps * 0.82), qy = ay + 3.5, on = i < tier;
-          c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
-          c.fillStyle = on ? '#ffd23a' : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(qx + ps / 2, qy + 1); c.lineTo(qx + ps - 1, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps - 1); c.lineTo(qx + 1, qy + ps / 2); c.fill();
-          if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } }
-      }
+      if (def.rarity !== 'mythic') pips(Math.max(6, Math.round(w * 0.09)));
       // a mythic has no tiers: a single red star sits where the tier diamonds go
       else { const ps = Math.max(6, Math.round(w * 0.1)), R1 = ps * 0.95, R2 = R1 * 0.45, sx0 = ax + 3.5 + R1, sy0 = ay + 3.5 + R1 * 0.95;
         const star = (r1, r2) => { c.beginPath(); for (let k2 = 0; k2 < 10; k2++) { const a2 = -Math.PI / 2 + k2 * Math.PI / 5, rr = k2 % 2 ? r2 : r1; c.lineTo(sx0 + Math.cos(a2) * rr, sy0 + Math.sin(a2) * rr); } c.closePath(); };
         c.fillStyle = '#140c10'; star(R1 + 1.2, R2 + 0.9); c.fill(); c.fillStyle = '#e8243e'; star(R1, R2); c.fill();
         c.fillStyle = '#ff8a9a'; star(R1 * 0.5, R2 * 0.5); c.fill(); c.fillStyle = '#fff0f2'; c.fillRect(Math.round(sx0 - 1), Math.round(sy0 - R1 * 0.45), 1, 1); }
-      // the team-size dot (a touch smaller than before)
-      const cr = Math.max(5, Math.round(NUM * 0.64)), ccx = ax + aw - cr - 1, ccy = ay + cr + 1;
+      // the team-size dot, nudged off the window's corner notch when it would touch it
+      const cr = Math.max(5, Math.round(NUM * 0.64)), dd = Math.max(0, (S.rn + 0.8 + cr + 1) / Math.SQRT2 - (cr + 1)), ccx = ax + aw - cr - 1 - dd, ccy = ay + cr + 1 + dd;
       c.fillStyle = '#140c10'; c.beginPath(); c.arc(ccx, ccy, cr + 1, 0, 7); c.fill();
       c.fillStyle = '#2f62e0'; c.beginPath(); c.arc(ccx, ccy, cr, 0, 7); c.fill();
       c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc(ccx - cr * 0.25, ccy - cr * 0.3, cr * 0.45, 0, 7); c.fill();
@@ -525,19 +746,29 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
         G.txt(c, str, ccx, ccy - dy, '#fff', fs, 'center', false); }
       if (st.count > 1) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);
     }
+    if (o.label) { // a note laid on the card (EVOLVES, why it can't be taken): a dark tab at the foot of the art, fitted inside the opening
+      const ls = String(o.label).toUpperCase(), fs = fit(c, ls, 8, aw - 8, 5, true); c.font = `700 ${fs}px ${G.FONT_H}`;
+      const tw = Math.min(aw - 2, Math.ceil(c.measureText(ls).width) + 6), th = Math.max(8, Math.round(fs + 3)), ty = (plates ? py0 : ny) - th - 1;
+      if (o.labelBg) { c.fillStyle = '#140c10'; c.fillRect(Math.round(w / 2 - tw / 2) - 1, ty - 1, tw + 2, th + 2); } c.fillStyle = o.labelBg || 'rgba(14,8,16,0.92)'; c.fillRect(Math.round(w / 2 - tw / 2), ty, tw, th);
+      const sx = Math.min(1, (tw - 2) / Math.max(1, c.measureText(ls).width)), my = ty + th / 2; c.save(); c.translate(w / 2, my); c.scale(sx, 1); G.txt(c, ls, 0, 0, o.labelCol || '#7dff8a', fs, 'center', false, true); c.restore(); }
+    if (o.dim) { c.fillStyle = 'rgba(10,6,12,0.58)'; c.fillRect(ax, ay, aw, ah); } // dimmed: the art and its panel darken; the frame has its own darker copy
     c.restore();
-    // the selected card's white outline goes down first: the frame's gems and crest sit over it, not under it
-    if (o.sel) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); rrPath(c, -2, -2, w + 4, h + 4, fr.R + 2); c.stroke(); }
-    // cached frame on top; the art shows through its window
-    blitFrame(c, fr, 0, 0);
-    fr.gems.forEach((g, i) => { // twinkle on the gems
-      const ph = (t * 0.85 + i * 0.41 + rar.idx * 0.13) % 1.8; if (ph > 0.45) return;
-      const a = Math.sin((ph / 0.45) * Math.PI), L = g.r * (1.3 + rar.idx * 0.12) * a;
-      c.fillStyle = `rgba(255,255,255,${0.9 * a})`; const x = g.x - g.r * 0.35, y = g.y - g.r * 0.4;
-      c.beginPath(); c.moveTo(x, y - L); c.lineTo(x + L * 0.18, y - L * 0.18); c.lineTo(x + L, y); c.lineTo(x + L * 0.18, y + L * 0.18); c.lineTo(x, y + L); c.lineTo(x - L * 0.18, y + L * 0.18); c.lineTo(x - L, y); c.lineTo(x - L * 0.18, y - L * 0.18); c.fill(); });
-    if (rar.idx === 4) { const sx = ((t * 28) % (w + h * 2)) - h; c.save(); c.beginPath(); rrPath(c, 0, 0, w, h, fr.R); rrPath(c, b, b, w - b * 2, h - b * 2, fr.ri); c.clip('evenodd'); c.fillStyle = 'rgba(255,250,210,0.35)'; c.beginPath(); c.moveTo(sx, h); c.lineTo(sx + 6, h); c.lineTo(sx + 6 + h, 0); c.lineTo(sx + h, 0); c.fill(); c.restore(); }
-    if (rar.idx >= 5) { const sx = ((t * 40) % (w + h)) - h; c.save(); c.beginPath(); rrPath(c, 0, 0, w, h, fr.R); rrPath(c, b, b, w - b * 2, h - b * 2, fr.ri); c.clip('evenodd'); c.fillStyle = 'rgba(210,180,255,0.4)'; c.beginPath(); c.moveTo(sx, h); c.lineTo(sx + 8, h); c.lineTo(sx + 8 + h, 0); c.lineTo(sx + h, 0); c.fill(); c.restore(); }
-    if (o.dim) { c.fillStyle = 'rgba(10,6,12,0.58)'; c.beginPath(); rrPath(c, -1, -1, w + 2, h + 2, fr.R + 1); c.fill(); }
+    // highlights go down before the frame and follow its silhouette: the frame covers their inner half, so none ever
+    // crosses the border (a pulsing rarity halo, a coloured ring, the selected card's white outline)
+    if (o.halo) { c.save(); c.globalAlpha *= Math.max(0, 0.45 + Math.sin(G.time * 5) * 0.3); c.shadowColor = o.halo; c.shadowBlur = 6 * (G.S || 2); c.strokeStyle = o.halo; c.lineWidth = 5; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
+    if (o.ring) { c.save(); c.globalAlpha *= o.ringA == null ? 1 : Math.max(0, Math.min(1, o.ringA)); c.strokeStyle = o.ring; c.lineWidth = o.sel ? 10 : 6.5; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
+    if (o.sel) { c.save(); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
+    // the cached frame on top; the art shows through its openings
+    blitFrame(c, o.dim ? dimOf(fr) : fr, 0, 0);
+    if (!o.dim) {
+      fr.gems.forEach((g, i) => { // twinkle on the gems
+        const ph = (t * 0.85 + i * 0.41 + rar.idx * 0.13) % 1.8; if (ph > 0.45) return;
+        const a = Math.sin((ph / 0.45) * Math.PI), L = g.r * (1.3 + rar.idx * 0.12) * a;
+        c.fillStyle = `rgba(255,255,255,${0.9 * a})`; const x2 = g.x - g.r * 0.35, y2 = g.y - g.r * 0.4;
+        c.beginPath(); c.moveTo(x2, y2 - L); c.lineTo(x2 + L * 0.18, y2 - L * 0.18); c.lineTo(x2 + L, y2); c.lineTo(x2 + L * 0.18, y2 + L * 0.18); c.lineTo(x2, y2 + L); c.lineTo(x2 - L * 0.18, y2 + L * 0.18); c.lineTo(x2 - L, y2); c.lineTo(x2 - L * 0.18, y2 - L * 0.18); c.fill(); });
+      // a sheen of light sweeping along the gold / platinum, kept to the metal
+      if (rar.idx >= 4) { const sp2 = rar.idx >= 5, sx = ((t * (sp2 ? 40 : 28)) % (w + h * (sp2 ? 1 : 2))) - h, bw2 = sp2 ? 8 : 6; c.save(); c.clip(fr.mat, 'evenodd'); c.fillStyle = sp2 ? 'rgba(210,180,255,0.4)' : 'rgba(255,250,210,0.35)'; c.beginPath(); c.moveTo(sx, h + 4); c.lineTo(sx + bw2, h + 4); c.lineTo(sx + bw2 + h + 8, -4); c.lineTo(sx + h + 8, -4); c.fill(); c.restore(); }
+    }
     c.restore();
   };
 
@@ -562,7 +793,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const gold = '#e2b450', b = frameThick(w), fr = buildFrame('legendary', w, h, 'back', { gem: false, plain: true });
     const bg = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, Math.max(w, h) * 0.7);
     bg.addColorStop(0, sh(col, -0.1)); bg.addColorStop(0.6, sh(col, -0.55)); bg.addColorStop(1, sh(col, -0.82));
-    c.fillStyle = bg; c.beginPath(); rrPath(c, 0, 0, w, h, fr.R); c.fill();
+    c.fillStyle = bg; c.fillRect(b - 1, b - 1, w - b * 2 + 2, h - b * 2 + 2); // (only behind the window: the frame's swooping edge stays clean)
     c.save(); c.beginPath(); c.rect(b, b, w - b * 2, h - b * 2); c.clip();
     c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 0.6;
     for (let i = -h; i < w + h; i += 6) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); }
@@ -570,15 +801,16 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; c.beginPath(); c.moveTo(w / 2, h * 0.4); c.lineTo(w / 2 + Math.cos(a) * w, h * 0.4 + Math.sin(a) * w); c.lineTo(w / 2 + Math.cos(a + 0.12) * w, h * 0.4 + Math.sin(a + 0.12) * w); c.fill(); }
     c.restore();
     blitFrame(c, fr, 0, 0); // the carved gold frame (the same work as a legendary card's, without its gems and crown)
-    c.strokeStyle = gold; c.lineWidth = Math.max(0.5, b * 0.14); c.strokeRect(b * 1.25, b * 1.25, w - b * 2.5, h - b * 2.5);
-    for (const [cx, cy] of [[b * 1.25, b * 1.25], [w - b * 1.25, b * 1.25], [b * 1.25, h - b * 1.25], [w - b * 1.25, h - b * 1.25]]) {
-      const r = Math.max(2, b * 0.9); c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(cx, cy - r - 1); c.lineTo(cx + r + 1, cy); c.lineTo(cx, cy + r + 1); c.lineTo(cx - r - 1, cy); c.fill();
-      c.fillStyle = gold; c.beginPath(); c.moveTo(cx, cy - r); c.lineTo(cx + r, cy); c.lineTo(cx, cy + r); c.lineTo(cx - r, cy); c.fill();
-      c.fillStyle = sh(col, 0.2); c.beginPath(); c.moveTo(cx, cy - r * 0.45); c.lineTo(cx + r * 0.45, cy); c.lineTo(cx, cy + r * 0.45); c.lineTo(cx - r * 0.45, cy); c.fill();
+    const dr = Math.max(1.4, b * 0.45), ins = b + fr.S.rn * 0.8 + dr + 0.4; // an inner gold rule with a diamond at each corner, clear of the frame's notches
+    c.strokeStyle = gold; c.lineWidth = Math.max(0.5, b * 0.14); c.strokeRect(ins, ins, w - ins * 2, h - ins * 2);
+    for (const [cx, cy] of [[ins, ins], [w - ins, ins], [ins, h - ins], [w - ins, h - ins]]) {
+      c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(cx, cy - dr - 1); c.lineTo(cx + dr + 1, cy); c.lineTo(cx, cy + dr + 1); c.lineTo(cx - dr - 1, cy); c.fill();
+      c.fillStyle = gold; c.beginPath(); c.moveTo(cx, cy - dr); c.lineTo(cx + dr, cy); c.lineTo(cx, cy + dr); c.lineTo(cx - dr, cy); c.fill();
+      c.fillStyle = sh(col, 0.2); c.beginPath(); c.moveTo(cx, cy - dr * 0.45); c.lineTo(cx + dr * 0.45, cy); c.lineTo(cx, cy + dr * 0.45); c.lineTo(cx - dr * 0.45, cy); c.fill();
     }
     const r = Math.min(w * 0.3, h * 0.2);
     crest(c, w / 2, h * 0.4, r, gold);
-    const ry = h * 0.4 + r + Math.max(5, h * 0.08), rh = Math.max(8, h * 0.11), rw = w * 0.86;
+    const ry = h * 0.4 + r + Math.max(5, h * 0.08), rh = Math.max(8, h * 0.11), rw = Math.min(w * 0.86, w - b * 2 - 6); // the ribbon stays inside the frame's opening (its dark edge included)
     c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(w / 2 - rw / 2 - 2, ry - rh / 2 - 1); c.lineTo(w / 2 + rw / 2 + 2, ry - rh / 2 - 1); c.lineTo(w / 2 + rw / 2 - 2, ry); c.lineTo(w / 2 + rw / 2 + 2, ry + rh / 2 + 1); c.lineTo(w / 2 - rw / 2 - 2, ry + rh / 2 + 1); c.lineTo(w / 2 - rw / 2 + 2, ry); c.fill();
     c.fillStyle = '#8a1c1c'; c.beginPath(); c.moveTo(w / 2 - rw / 2, ry - rh / 2); c.lineTo(w / 2 + rw / 2, ry - rh / 2); c.lineTo(w / 2 + rw / 2 - 3, ry); c.lineTo(w / 2 + rw / 2, ry + rh / 2); c.lineTo(w / 2 - rw / 2, ry + rh / 2); c.lineTo(w / 2 - rw / 2 + 3, ry); c.fill();
     c.fillStyle = 'rgba(255,255,255,0.15)'; c.fillRect(w / 2 - rw / 2 + 3, ry - rh / 2, rw - 6, Math.max(1, rh * 0.18));
@@ -639,16 +871,35 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, top ? y0 + hs - 1 : y0, w, 0.7);
     };
     seal(by1, false);
-    if (tear < 1) { // the torn strip peels off to the right along a smooth arc, fading as it goes
+    // Opening is a SLICE: a blade streaks across just under the top crimp (o.slash 0..1), leaving a clean, slightly
+    // rising cut; then (o.tear 0..1) the cut-off strip slides away along the cut, tips and drops, fading.
+    const slash = Math.max(0, Math.min(1, o.slash == null ? (tear > 0 ? 1 : 0) : o.slash)), lc = el ? '235,200,255' : spell ? '190,230,255' : '255,236,180';
+    const cutAt = (xx) => by0 + 1.8 - 1.6 * (xx / w); // the cut line, rising a touch to the right (the blade's path)
+    if (tear < 1) {
       const e = tear * tear * (3 - 2 * tear), a0 = c.globalAlpha;
       c.save(); c.globalAlpha = a0 * (1 - tear * tear);
-      c.translate(w * 0.5 + e * w * 0.6, by0 - e * h * 0.3 + e * e * h * 0.12); c.rotate(-e * 0.55); c.translate(-w * 0.5, -by0);
-      seal(0, true); c.restore(); }
-    if (tear > 0) { // ragged opening with a soft glow welling up from inside
-      c.fillStyle = '#100a0e'; c.beginPath(); c.moveTo(1, by0); for (let i = 0; i <= 12; i++) c.lineTo(1 + (i / 12) * (w - 2), by0 + (i % 2 ? 2 : 0)); c.lineTo(w - 1, by0 + 3); c.lineTo(1, by0 + 3); c.fill();
-      const lc = spell ? '190,230,255' : '255,236,180', gr = c.createRadialGradient(w / 2, by0, 1, w / 2, by0, w * 0.7);
+      c.translate(w * 0.5 + e * w * 0.85, by0 - e * h * 0.07 + e * e * h * 0.3); c.rotate(-0.03 * Math.min(1, e * 6) + e * e * 0.45); c.translate(-w * 0.5, -by0); // slides off along the cut, then tips and falls
+      seal(0, true);
+      if (slash >= 1) { c.fillStyle = sh(trim, -0.5); c.beginPath(); c.moveTo(0, by0 - 0.4); c.lineTo(w, by0 - 0.4); c.lineTo(w, cutAt(w) + 0.6); c.lineTo(0, cutAt(0) + 0.6); c.fill(); } // its clean cut edge
+      c.restore(); }
+    if (tear > 0) { // a clean cut opening (no ragged rip) with a soft glow welling up from inside
+      c.fillStyle = '#100a0e'; c.beginPath(); c.moveTo(1, cutAt(1)); c.lineTo(w - 1, cutAt(w - 1)); c.lineTo(w - 1, cutAt(w - 1) + 2.4); c.lineTo(1, cutAt(1) + 2.4); c.fill();
+      const gr = c.createRadialGradient(w / 2, by0, 1, w / 2, by0, w * 0.7);
       gr.addColorStop(0, `rgba(${lc},${0.75 * tear})`); gr.addColorStop(0.35, `rgba(${lc},${0.3 * tear})`); gr.addColorStop(1, `rgba(${lc},0)`);
       c.save(); c.translate(w / 2, by0); c.scale(1, 0.55); c.translate(-w / 2, -by0); c.fillStyle = gr; c.beginPath(); c.arc(w / 2, by0, w * 0.7, 0, 7); c.fill(); c.restore();
+    }
+    if (slash > 0 && tear < 0.7) { // the blade: a white-hot streak racing across, a swoosh trailing it, a glint at its tip
+      const fade = 1 - Math.min(1, tear / 0.7), L = slash * (w + 14) - 7, x0 = -7;
+      c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+      c.strokeStyle = `rgba(${lc},${0.5 * fade})`; c.lineWidth = 3.2; c.beginPath(); c.moveTo(x0, cutAt(x0)); c.lineTo(L, cutAt(L)); c.stroke();
+      c.strokeStyle = `rgba(255,255,255,${fade})`; c.lineWidth = 1.1; c.beginPath(); c.moveTo(x0, cutAt(x0)); c.lineTo(L, cutAt(L)); c.stroke();
+      if (slash < 1) {
+        const tl = Math.min(w * 0.7, L - x0), ty = cutAt(L); // the swoosh: a thin crescent arcing over the cut, widest at the blade
+        c.fillStyle = `rgba(255,255,255,0.7)`; c.beginPath(); c.moveTo(L - tl, cutAt(L - tl)); c.quadraticCurveTo(L - tl * 0.45, ty - 10, L + 1, ty - 1.2); c.quadraticCurveTo(L - tl * 0.45, ty - 4.5, L - tl, cutAt(L - tl)); c.fill();
+        c.fillStyle = '#ffffff'; c.fillRect(L - 4, ty - 0.6, 8, 1.2); c.fillRect(L - 0.6, ty - 4, 1.2, 8); // the glint
+        c.fillStyle = `rgba(${lc},0.8)`; c.beginPath(); c.arc(L, ty, 2.2, 0, 7); c.fill();
+      }
+      c.restore();
     }
     c.restore();
   };

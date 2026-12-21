@@ -4,11 +4,11 @@ if (G.RELICS.quartermaster) Object.assign(G.RELICS.quartermaster, { desc: '25% d
 G.RELICS.wagon = { id: 'wagon', name: "Merchant's Wagon", desc: 'Every shop stocks a third booster pack.', icon: 'wagon' };
 G.BIOME_KEYS = ['forest', 'tundra', 'volcano', 'caves', 'grotto', 'magma', 'hell', 'styx', 'throne'];
 // species that feel at home in each biome (enemy armies lean on these)
-G.BIOME_RACES = {
-  forest: ['Goblins', 'Orcs', 'Elves', 'Beasts', 'Humans'], tundra: ['Giants', 'Beasts', 'Constructs', 'Dragonkind', 'Humans'],
-  volcano: ['Demons', 'Giants', 'Dragonkind', 'Constructs', 'Orcs'], caves: ['Goblins', 'Aberrations', 'Undead', 'Constructs', 'Dragonkind'],
+G.BIOME_RACES = { // (ambush scouts; kept inside each biome's hard rules in js/bosswaves.js: no demons in world 1, no angels in world 3)
+  forest: ['Goblins', 'Orcs', 'Elves', 'Beasts', 'Humans'], tundra: ['Giants', 'Beasts', 'Constructs', 'Humans'],
+  volcano: ['Giants', 'Dragonkind', 'Constructs', 'Orcs'], caves: ['Goblins', 'Aberrations', 'Undead', 'Constructs', 'Dragonkind', 'Beasts'],
   grotto: ['Constructs', 'Giants', 'Beasts', 'Aberrations', 'Undead'], magma: ['Demons', 'Giants', 'Constructs', 'Dragonkind'],
-  hell: ['Demons', 'Undead', 'Dragonkind', 'Aberrations'], styx: ['Undead', 'Demons', 'Aberrations', 'Beasts'], throne: ['Demons', 'Undead', 'Dragonkind', 'Angels'],
+  hell: ['Demons', 'Undead', 'Dragonkind', 'Aberrations'], styx: ['Undead', 'Demons', 'Aberrations', 'Beasts'], throne: ['Demons', 'Undead', 'Dragonkind'],
 };
 // beast dens offer rares in stage 1, epics in stage 2 and legendaries in the final stage, so the wild monsters of those
 // rarities can be tamed too (beasts and monsters only; mythics never)
@@ -23,7 +23,7 @@ G.ELITE_PACK_PRICE = { unit: 18, spell: 15 }; // (a plain jumbo is $7; an epic c
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
 // the enemy curve by difficulty d (stage + column / 7): army budget = base + per·d (+1 at a fortress); each enemy is tier 2
 // with chance t2·d and tier 3 with chance t3·(d − t3from); the army's leader is tier 1 + floor(d / leaderStep)
-G.ENEMY_CURVE = { base: 1.5, per: 2.1, t2: 0.35, t3: 0.15, t3from: 3, leaderStep: 3 }; // v0.9.16 (rarer epics and up for the player): was per 2.4, t3 0.3, leaderStep 2
+G.ENEMY_CURVE = { base: 1.5, per: 2.1, t2: 0.35, t3: 0.13, t3from: 3, leaderStep: 3 }; // v0.9.16 (rarer epics and up for the player): was per 2.4, t3 0.3, leaderStep 2. v0.9.17: t3 0.15 -> 0.13 (legendaries and mythics carry less health now, so late teams are a little lighter)
 // gold for a win, by kind of fight
 G.WIN_GOLD = { battle: 10, elite: 15, ambush: 15, boss: 20, tame: 6, mimic: 6 };
 G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by stage (1-x, 2-x, 3-x); any later stage stays legendary
@@ -76,6 +76,7 @@ G.Run = (() => {
     clear() { MEM = null; try { localStorage.removeItem(SAVE); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
     teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 2 : 0) + (RN.s.bonusTeam || 0),
+    unitMax: () => 10, // the unit hand's slots (the count plate over the hand shows them)
     spellMax: () => 3 + (RN.has('bandolier') ? 1 : 0),
     biome: () => RN.s.stage,
 
@@ -87,7 +88,7 @@ G.Run = (() => {
       const def = G.UNITS[card.id], same = RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < 3);
       if (def.rarity === 'mythic' && RN.s.hand.some((c) => c.id === card.id)) return 'Mythics are unique';
       if (same && def.rarity !== 'mythic') return 'merge';
-      return RN.s.hand.length < 10 ? 'ok' : 'Unit hand full (10)';
+      return RN.s.hand.length < RN.unitMax() ? 'ok' : `Unit hand full (${RN.unitMax()})`;
     },
     addCard(card) {
       const r = RN.canAdd(card);
@@ -214,6 +215,7 @@ G.Run = (() => {
       // earlier one) becomes a battle, an event or an elite fight instead
       const byId = Object.fromEntries(nodes.map((nd) => [nd.id, nd])), notShop = () => { let x = rnd() * 71; for (const [t, w] of [['battle', 42], ['event', 18], ['elite', 11]]) { x -= w; if (x <= 0) return t; } return 'battle'; };
       for (let pass = 0; pass < 3; pass++) for (const [a, b2] of edges) { const A = byId[a], Bn = byId[b2]; if (A.type === 'shop' && Bn.type === 'shop') { if (!Bn.fixed) Bn.type = notShop(); else if (!A.fixed) A.type = notShop(); else Bn.type = 'event'; } }
+      if (G.placeTreasure) G.placeTreasure(nodes, edges); // Treasure Troves and Lone Chests (js/treasure.js): never on a fixed stop, never two in a row
       for (const nd of nodes) delete nd.fixed;
       RN.s.map = { nodes, edges }; RN.s.node = 'start'; RN.s.visited = ['start'];
     },
@@ -251,18 +253,24 @@ G.Run = (() => {
       if (kind === 'mimic' && G.Mimic) return G.Mimic.army(); // a chest that bit back: a beast den's strength (js/mimic.js)
       if (kind === 'ambush' && G.Ambush) return G.Ambush.army(col); // two scouts + a hidden fortress-sized war party (js/ambush.js)
       if (G.Sea && G.Sea.kinds && G.Sea.kinds[kind]) return G.Sea.army(kind); // pirates, merfolk + kraken, a dragon turtle: fortress strength (js/sea.js)
-      if (kind === 'boss' && RN.s.orcusPhase === 2 && G.Orcus && G.Orcus.isFinal(kind, RN.s)) return G.Orcus.army2(); // reloaded mid-way through Orcus's last stand: his last form (js/units/orcus.js)
+      { const a2 = G.FinalBoss && G.FinalBoss.reloadArmy(kind, RN.s); if (a2) return a2; } // reloaded mid-way through the final boss's last stand: his last form (js/finalboss.js)
+      if (!G.FinalBoss && kind === 'boss' && RN.s.orcusPhase === 2 && G.Orcus && G.Orcus.isFinal(kind, RN.s)) return G.Orcus.army2(); // (until js/finalboss.js is loaded: Orcus only)
+      // bosses: 3-3 is the run's final boss (demons only); every other stage meets one of its three hand-made waves (js/bosswaves.js)
+      if (kind === 'boss' && st >= G.BIOMES.length - 1 && G.finalBossArmy && RN.finalBoss) return G.finalBossArmy(RN.finalBoss(), st);
+      if (kind === 'boss' && G.BOSS_WAVES && G.BOSS_WAVES[st] && RN.bossWave) return G.bossWaveArmy(RN.bossWave(st));
       // fortress: only slightly bigger army; its leader is one rarity step higher
       const maxRar = Math.min(5, 1 + Math.floor(d * 0.9));
       const EC = G.ENEMY_CURVE; let budget = EC.base + d * EC.per + (kind === 'elite' ? 1 : 0);
-      const bk = G.BIOME_KEYS[st] || 'forest', home = G.BIOME_RACES[bk] || ['Goblins', 'Orcs'];
-      const pool = Object.values(G.UNITS).filter((u) => !u.hidden && G.RAR[u.rarity].idx <= Math.min(maxRar, 3) && u.rarity !== 'mythic');
-      const races = [pick(home), pick(home)];
-      const biomeFav = pool.filter((u) => u.biomes && u.biomes.includes(bk));
+      // themed to the land (js/bosswaves.js): most picks from the biome's own creatures, a few strays from elsewhere, and
+      // never one the land forbids (no angels in hell, no demons in the first world...)
+      const bk = G.BIOME_KEYS[st] || 'forest', themed = !!(G.BIOME_THEME && G.BIOME_THEME[bk]);
+      if (themed && G.THEME_BUDGET && G.THEME_BUDGET[bk]) budget *= G.THEME_BUDGET[bk]; // where the land's own creatures fight below their price, a few more of them (so the theme doesn't move the difficulty)
+      const pool = Object.values(G.UNITS).filter((u) => !u.hidden && G.RAR[u.rarity].idx <= Math.min(maxRar, 3) && u.rarity !== 'mythic' && !(themed && G.themeDenied(bk, u)));
+      const homePool = themed ? pool.filter((u) => G.themeHome(bk, u)) : pool, strays = themed ? pool.filter((u) => !G.themeHome(bk, u)) : [];
       const army = []; let guard = 0;
       while (budget > 0.5 && guard++ < 40) {
-        const fav = biomeFav.filter((u) => u.cost <= budget + 0.5);
-        const opts = fav.length && rnd() < 0.45 ? fav : pool.filter((u) => u.cost <= budget + 0.5 && (races.includes(u.race) || rnd() < 0.2));
+        const hf = homePool.filter((u) => u.cost <= budget + 0.5), sf = strays.filter((u) => u.cost <= budget + 0.5);
+        const opts = hf.length && (!sf.length || rnd() >= G.THEME_OFF) ? hf : sf.length ? sf : hf;
         if (!opts.length) break; const u = pick(opts); budget -= u.cost;
         const tier = Math.min(3, 1 + (rnd() < d * EC.t2 ? 1 : 0) + (rnd() < (d - EC.t3from) * EC.t3 ? 1 : 0));
         army.push({ card: { id: u.id, kind: 'unit', tier, uid: 'e' + army.length } });
@@ -278,7 +286,8 @@ G.Run = (() => {
       if (kind === 'boss') { const b = bossPick(); army.push({ card: { id: b.id, kind: 'unit', tier: b.tier, boss: true, uid: 'boss' }, x: 585, y: 146 }); }
       else if (st > 0 || col >= 3 || kind === 'elite') {
         const lr = Math.min(kind === 'elite' ? 4 : 3, maxRar + (kind === 'elite' ? 1 : 0)), lo = Math.min(kind === 'elite' ? 3 : 2, lr - 1);
-        const bp = Object.values(G.UNITS).filter((u) => !u.hidden && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && u.cost >= 2);
+        const bp0 = Object.values(G.UNITS).filter((u) => !u.hidden && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && u.cost >= 2 && !(themed && G.themeDenied(bk, u)));
+        const bh = themed ? bp0.filter((u) => G.themeHome(bk, u)) : [], bp = bh.length && rnd() >= G.THEME_OFF / 2 ? bh : bp0; // the leader: one of the land's own, nearly always
         if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / EC.leaderStep)), boss: true, uid: 'b' }, x: kind === 'elite' ? 548 : 580, y: 120 + rnd() * 50 });
       }
       return army;

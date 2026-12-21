@@ -79,9 +79,9 @@
   };
 
   // ---------- the '?' node: ambushes and mimic chests join the event registry (js/events.js: G.addEvent / RN.pickEvent) ----------
-  // A mimic looks exactly like the supply cache ('cache', weight 26): at weight 9 about a quarter of the chests you open bite.
+  // A mimic looks exactly like the supply cache ('cache', weight 26): at weight 4.5 about 1 in 7 of the chests you open bite (halved 2026-12-21).
   const col = () => { const n = RN.s.map && RN.s.map.nodes.find((q) => q.id === RN.s.node); return n ? n.col : 3; };
   const add = G.addEvent || ((e) => { (G.EVENTS = G.EVENTS || []).push(e); });
   add({ id: 'ambush', name: 'Ambush', weight: 15, kind: 'bad', scene: () => G.BattleScene('ambush', col()) });
-  add({ id: 'mimic', name: 'Supply Cache', weight: 9, kind: 'bad', scene: () => G.EventScene({ mimic: true }) });
+  add({ id: 'mimic', name: 'Supply Cache', weight: 4.5, kind: 'bad', scene: () => G.EventScene({ mimic: true }) });
 })();

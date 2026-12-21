@@ -3,7 +3,8 @@
 // it (a poisoning bite). Every few seconds she lays a spiderling (up to a cap), and her Brood Burst splits an egg sac
 // into a swarm of them (T2: venomous; T3: plus a web net that roots everything round her target).
 // Art: side view, facing right. A bulbous crowned abdomen (a crimson hourglass on the flank, chevrons down the back),
-// a crested carapace wearing a chitin crown (gold at T3), a cluster of glowing eyes, heavy chelicerae with hooked fangs,
+// a crested carapace with chitin brow spikes (T1–T2; at T3 she drops them for gold-traced grooves, long pale leg spines and
+// a blaze of glowing eyes), a cluster of glowing eyes, heavy chelicerae with hooked fangs,
 // eight jointed legs that arch high above the body in a tetrapod gait.
 (() => {
   const A = G.Art, K = G.SCALE, sh = A.shade, PI = Math.PI;
@@ -22,19 +23,19 @@
   const PAL = [
     { body: '#2e2434', mark: '#b81e2a', mark2: '#6e0e16', eye: '#ff3a3a', crown: '#d8ccb0', crownD: '#8a7a62', gem: null, band: null, hair: '#4a3c50', venom: '#9aff6a' },
     { body: '#251d2e', mark: '#cc1e2e', mark2: '#760e18', eye: '#ff6a2a', crown: '#8a3a4a', crownD: '#2a1018', gem: '#ff2a3a', band: '#a01a26', hair: '#463a54', venom: '#9aff6a', spots: '#e8dcc4' },
-    { body: '#1c1428', mark: '#e4283c', mark2: '#7a0a1a', eye: '#ff7aff', crown: '#f2c44a', crownD: '#9a6a1a', gem: '#ff5ae8', band: '#e8b84a', hair: '#3e3052', venom: '#b8ff7a', spots: '#f0e2c8', edge: '#e8b84a', glow: true },
+    { body: '#1c1428', mark: '#e4283c', mark2: '#7a0a1a', eye: '#ff7aff', crown: '#f2c44a', crownD: '#9a6a1a', gem: '#ff5ae8', band: '#e8b84a', hair: '#3e3052', venom: '#b8ff7a', spots: '#f0e2c8', edge: '#e8b84a', glow: true, spine: '#e8d8b8' },
   ];
 
   // ================================================================ THE QUEEN
   function queen(pose, T) {
-    const s = 1 + (T - 1) * 0.08, k = K * s * G.artScale('beast_spiderqueen', T), CW = 104, CH = 70;
+    const s = 1 + (T - 1) * 0.08, k = K * s * G.artScale('beast_spiderqueen', T), CW = 116, CH = 70;
     const [c, g] = A.canvas(Math.ceil(CW * k), Math.ceil(CH * k)), P = A.pen(g); g.scale(k, k);
     const R = A.rng(733 + T * 11), pal = PAL[T - 1];
     const walk = pose.walk || 0, ph = walk * PI / 2, atk = pose.atk || 0, shoot = !!pose.shoot, rear = atk === 1, bite = atk === 2;
     const gy = 66, bob = walking(pose) ? Math.abs(Math.sin(ph)) * 0.7 : 0;
     const lx = bite ? 4 : rear ? -1.5 : shoot ? -2 : 0; // lunge / rock back
     // the pedicel (the waist): everything pivots on it. pitch > 0 raises the front
-    const PX = 50 + lx, PY = 38 - bob - (shoot ? 2 : rear ? 1 : 0) + (bite ? 1.5 : 0), pitch = rear ? 0.24 : shoot ? -0.06 : bite ? -0.14 : 0;
+    const PX = 56 + lx, PY = 38 - bob - (shoot ? 2 : rear ? 1 : 0) + (bite ? 1.5 : 0), pitch = rear ? 0.24 : shoot ? -0.06 : bite ? -0.14 : 0;
     const rot = (x, y, a, ox = PX, oy = PY) => { const ca = Math.cos(-a), sa = Math.sin(-a), dx = x - ox, dy = y - oy; return [ox + dx * ca - dy * sa, oy + dx * sa + dy * ca]; };
     const F = (x, y) => rot(PX + x, PY + y, pitch); // a point on the front half (carapace / head), local to the pedicel
     // the abdomen: hangs off the pedicel, tilted so its rear rides high; it sags when she rears, tucks under to spin
@@ -43,33 +44,78 @@
     const [ax, ay] = AB_(-18, -5.5), aRot = 0.2 - abA, arx = 17.5, ary = 13.6;
     const body = pal.body, dk = sh(body, -0.4), lt = sh(body, 0.3), lt2 = sh(body, 0.5), legN = sh(body, 0.16), legF = sh(body, -0.22);
 
-    // ---- legs: four pairs, hips along the carapace; knees arch high above the body; a tetrapod gait ----
-    const HIP = [[10, 1.5], [7, 2.4], [3, 2.6], [-1, 2.2]], FOOT = [45, 30, -22, -44];
-    const leg = (i, near) => {
-      const p = ph + (i % 2) * PI + (near ? 0 : PI), moving = walking(pose);
+    // ---- legs: four pairs, sockets along the carapace's lower flank. Like the regular spider's, every knee arches high above
+    // the body; the front pairs come down in front of the face, the back pairs pass over the abdomen and down behind it.
+    // No joint or segment cuts through the body: only a femur's root lies on the carapace (its socket); the near legs are
+    // drawn in front of the body (after the fangs), the far legs behind it. A tetrapod gait.
+    const [cx, cy] = F(8, -1.5), cRot = -pitch, [hx, hy] = F(18.5, -2.4); // the carapace and the head bulge
+    const spread = rear ? 1 : bite ? 0.4 : shoot ? 0.2 : 0, strike = bite ? 1 : 0;
+    const crownH = T === 1 ? 5.8 : T === 2 ? 6.8 : 7.8;
+    const ABD = [ax, ay, arx + 0.9, ary + 0.9, aRot], CAR = [cx, cy, 12.8, 9, cRot], HEAD = [hx, hy, 7.6, 6.6, cRot];
+    const CROWN = [...F(13.75, -8.8 - crownH * 0.42), 8.4, crownH * 0.55 + 1.2, cRot], JAW = [...F(24.8 + strike * 1.5, 7.8 + strike), 5.6, 7.4, cRot], EYES = [...F(21, -4.6), 5.4, 3.8, cRot];
+    const ALL = [ABD, CAR, HEAD, CROWN, JAW];
+    // how deep a point of radius r sits inside an ellipse [x, y, rx, ry, rot] (0 when clear)
+    const sink = (e, x, y, r) => { const ca = Math.cos(-e[4]), sa = Math.sin(-e[4]), dx = x - e[0], dy = y - e[1], u = dx * ca - dy * sa, v = dx * sa + dy * ca, rx = e[2] + r, ry = e[3] + r, q = (u * u) / (rx * rx) + (v * v) / (ry * ry);
+      return q < 1 ? (1 - Math.sqrt(q)) * Math.min(rx, ry) : 0; };
+    const depth = (list, a, b, r1, r2, from = 0) => { let d = 0; for (let j = 0; j <= 12; j++) { const t = from + (1 - from) * j / 12, x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), r = lerp(r1, r2, t) + 0.7; for (const e of list) d = Math.max(d, sink(e, x, y, r)); } return d; };
+    // joint targets, local to the pedicel (they turn with the carapace): the femurs fan out like the regular spider's (the
+    // front pair leaning forward over the brow, the back pair leaning back over the abdomen's shoulder), the knees arch a
+    // little above the body, then the front legs come down in front of the face and the back legs over the abdomen and
+    // down behind it. The solver below only nudges them where a pose would put a joint or segment into the body.
+    // (the feet stand out at the front and back, clear of the middle columns that a corpse folds as hanging legs, js/ragdoll.js)
+    const HIP = [[11, 5.2], [8.6, 6.2], [6.1, 6.4], [3.6, 5.9]], FOOT = [45, 36.5, -38.5, -46];
+    const KNEE = [[19, -21], [11.5, -26], [-2.5, -25], [-10, -26.5]], AXO = [8, -1.5, -1.5, 2], AYO = [0.26, 0.4, 0.22, 0.3];
+    // spinning (the abdomen tipped up over her back), the back pair crouch under it instead, feet drawn in beneath
+    const KNEE_SH = [[-7, 4], [-14, 4.5]], FOOT_SH = [-24, -34];
+    const LEGS = []; // the legs' joints (art units), kept on the frame for the overlap check
+    const plan = (i, near) => {
+      const p = ph + (i % 2) * PI + (near ? 0 : PI), moving = walking(pose), front = i < 2, dir = front ? 1 : -1;
       const stroke = moving ? Math.sin(p) * 4.5 : 0, up = moving ? Math.max(0, Math.cos(p)) * 3.6 : 0;
-      const hip = F(HIP[i][0] + (near ? 0 : 0.8), HIP[i][1] - (near ? 0 : 1.2));
-      let fx = PX + FOOT[i] * (near ? 1 : 0.84) + stroke, fy = gy - (near ? 0.5 : 2.8) - up;
-      if (rear && i === 0) { fx = PX + 40 * (near ? 1 : 0.9); fy = PY - 12 - (near ? 0 : 2); } // the front legs raised high, threatening
-      else if (rear && i === 1) { fx = PX + 33 * (near ? 1 : 0.88); fy = gy - 10 - (near ? 0 : 2); }
+      const hip = F(HIP[i][0] + (near ? 0 : 0.6), HIP[i][1] - (near ? 0 : 2.4));
+      const tuck = shoot && !front; // (the back legs under the raised abdomen)
+      let fx = PX + (tuck ? FOOT_SH[i - 2] : FOOT[i]) + stroke, fy = gy - (near ? 0.5 : 2.8) - up; // (the far feet stand behind the near ones; the gait parts them)
+      if (rear && i === 0) { fx = PX + 41 * (near ? 1 : 0.93); fy = PY - 12 - (near ? 0 : 2); } // the front legs raised high, threatening
+      else if (rear && i === 1) { fx = PX + 37 * (near ? 1 : 0.93); fy = gy - 10 - (near ? 0 : 2); }
       else if (bite && i === 0) { fx += 3; } else if (bite && i === 1) { fx += 2; }
-      else if (shoot && i === 0) { fx = PX + 42 * (near ? 1 : 0.9); fy = gy - 1.5 - (near ? 0 : 2); }
-            const kx = lerp(hip[0], fx, i < 2 ? 0.36 : 0.38), ky = Math.max(4, hip[1] - 17 - (i === 1 || i === 2 ? 3 : 0) + (near ? 0 : 1.5) - (rear && i < 2 ? 4 : 0) + (moving ? up * 0.5 : 0));
-      const anx = lerp(kx, fx, 0.6) + (i < 2 ? 2.5 : -2.5), any = lerp(ky, fy, 0.48) - 3;
-      const col = near ? legN : legF, w = near ? 1 : 0.85;
-      seg(P, hip, [kx, ky], 2.6 * w, 2.1 * w, col, near); // femur, rising
-      seg(P, [kx, ky], [anx, any], 2.0 * w, 1.5 * w, col, near); // patella + tibia, falling outward
-      seg(P, [anx, any], [fx, fy], 1.35 * w, 0.65 * w, col, near); // metatarsus + tarsus to the claw
+      else if (shoot && i === 0) { fx = PX + 43 * (near ? 1 : 0.93); fy = gy - 1.5 - (near ? 0 : 2); }
+      const w = near ? 1 : 0.85, R = [2.25 * w, 1.85 * w, 1.75 * w, 1.3 * w, 1.2 * w, 0.6 * w];
+      // the far legs' knees sit a touch higher and further out, so they peek past the near ones
+      const KN = tuck ? KNEE_SH[i - 2] : KNEE[i];
+      let [kx, ky] = F(KN[0] + (near ? 0 : dir * 2.2) + stroke * 0.25, KN[1] - (near ? 0 : 1.6) - (rear && front ? 4 : 0) + (moving ? up * 0.4 : 0));
+      let anx = fx - dir * AXO[i], any = lerp(ky, fy, AYO[i]);
+      const FEM = near ? [JAW, EYES] : [JAW];
+      for (let it = 0; it < 14; it++) {
+        // knee: clear of everything; femur: clear of the jaws (and the eyes, in front), and of the abdomen past its root
+        const dk = depth(ALL, [kx, ky], [kx, ky], R[1], R[1]), df = Math.max(depth(FEM, hip, [kx, ky], R[0], R[1], 0.12), depth([ABD], hip, [kx, ky], R[0], R[1], 0.45));
+        if (tuck) ky += dk * 0.8 + df * 0.5; // (under the abdomen: ease down, not up)
+        else { ky -= dk * 0.8 + df * 0.3; kx += df * 0.6 * (front ? -1 : 1); }
+        // tibia and metatarsus: clear of the whole body; the ankle eases outward and up
+        const da = depth(ALL, [anx, any], [anx, any], R[3], R[3]), dt = depth(ALL, [kx, ky], [anx, any], R[2], R[3]), dm = depth(ALL, [anx, any], [fx, fy], R[4], R[5]);
+        if (!tuck) ky -= dt * 0.4; any -= dt * 0.35 + da * 0.4; anx += dir * (dt * 0.25 + dm * 0.8 + da * 0.6);
+        ky = Math.max(R[1] + 2, ky); anx = Math.max(2, Math.min(CW - 2, anx)); any = Math.min(any, fy - 6);
+        if (front) anx = Math.max(anx, kx + 4); else anx = Math.min(anx, kx - 4);
+      }
+      LEGS.push({ i, near, pts: [hip, [kx, ky], [anx, any], [fx, fy]], r: R });
+    };
+    const drawLeg = (L) => {
+      const { i, near, pts: [hip, [kx, ky], [anx, any], [fx, fy]], r: R } = L, col = near ? legN : legF;
+      seg(P, hip, [kx, ky], R[0], R[1], col, near); // femur, rising from its socket
+      seg(P, [kx, ky], [anx, any], R[2], R[3], col, near); // patella + tibia, reaching out over the body
+      seg(P, [anx, any], [fx, fy], R[4], R[5], col, near); // metatarsus + tarsus down to the claw
       if (near) {
         P.e(kx - 0.3, ky - 0.2, 1.5, 1.4, pal.band || lt); P.e(kx - 0.7, ky - 0.8, 0.6, 0.5, sh(pal.band || lt, 0.4)); // the knee
         P.e(anx, any, 1.1, 1, pal.band || sh(col, 0.2));
         // bristles along the femur and tibia
-        for (let j = 1; j < 4; j++) { const t = j / 4, x = lerp(hip[0], kx, t), y = lerp(hip[1], ky, t); P.l(x, y, x + (i < 2 ? -1.4 : 1.4), y - 1, 0.5, pal.hair); }
-        for (let j = 1; j < 4; j++) { const t = j / 4, x = lerp(kx, anx, t), y = lerp(ky, any, t); P.l(x, y, x + (i < 2 ? 1.5 : -1.5), y - 0.9, 0.5, pal.hair); }
+        const sm = pal.spine ? 1.5 : 1, sw = pal.spine ? 0.6 : 0.5, sc = pal.spine || pal.hair; // (T3: long pale spines)
+        for (let j = 1; j < 4; j++) { const t = j / 4, x = lerp(hip[0], kx, t), y = lerp(hip[1], ky, t); P.l(x, y, x + (i < 2 ? -1.4 : 1.4) * sm, y - 1 * sm, sw, sc); }
+        for (let j = 1; j < 4; j++) { const t = j / 4, x = lerp(kx, anx, t), y = lerp(ky, any, t); P.l(x, y, x + (i < 2 ? 1.5 : -1.5) * sm, y - 0.9 * sm, sw, sc); }
+        if (pal.spine) for (let j = 1; j < 3; j++) { const t = j / 3, x = lerp(anx, fx, t), y = lerp(any, fy, t); P.l(x, y, x + (i < 2 ? 1.3 : -1.3), y - 0.5, 0.5, sc); } // and down the metatarsus
         P.l(fx, fy, fx + (i < 2 ? 1 : -1), fy + 0.4, 0.6, dk); // the claw
       }
     };
-    for (let i = 3; i >= 0; i--) leg(i, false);
+    for (let i = 3; i >= 0; i--) plan(i, false);
+    for (let i = 3; i >= 0; i--) plan(i, true);
+    for (const L of LEGS) if (!L.near) drawLeg(L);
 
     // ---- abdomen ----
     er(g, ax, ay, arx + 0.9, ary + 0.9, aRot, sh(body, -0.55));
@@ -98,17 +144,16 @@
       if (shoot) { P.e(sx2 - 0.6, sy2, 1.2, 1.2, '#f4f0e8'); P.px(sx2 - 1, sy2 - 0.6, '#ffffff'); } }
 
     // ---- carapace (cephalothorax) and head ----
-    const [cx, cy] = F(8, -1.5), cRot = -pitch;
     er(g, cx, cy, 12.8, 9, cRot, sh(body, -0.55)); er(g, cx, cy - 0.2, 12, 8.3, cRot, body);
     er(g, cx - 1.5, cy - 3.6, 9, 3.6, cRot, lt); er(g, cx - 2.8, cy - 5.6, 5.2, 1.3, cRot, lt2);
     er(g, cx + 1, cy + 4.6, 10, 2.8, cRot, dk);
-    { const [fvx, fvy] = F(6.5, -5); for (let i = 0; i < 6; i++) { const a = -PI * 0.15 + i * 0.5; P.l(fvx, fvy, fvx + Math.cos(a) * 6, fvy + Math.sin(a) * 3.4 + 2, 0.5, sh(body, -0.2)); } P.e(fvx, fvy, 1, 0.6, dk); } // radial grooves
-    for (let i = 3; i >= 0; i--) leg(i, true); // the near legs, over the body's flank (the face is drawn over them)
-    const [hx, hy] = F(18.5, -2.4); // the head, a bulge at the front of the carapace
+    { const [fvx, fvy] = F(6.5, -5); for (let i = 0; i < 6; i++) { const a = -PI * 0.15 + i * 0.5; P.l(fvx, fvy, fvx + Math.cos(a) * 6, fvy + Math.sin(a) * 3.4 + 2, 0.5, sh(body, -0.2)); } P.e(fvx, fvy, 1, 0.6, dk);
+      if (T >= 3) { for (let i = 0; i < 6; i++) { const a = -PI * 0.15 + i * 0.5, ex = Math.cos(a) * 6, ey = Math.sin(a) * 3.4 + 2; P.l(fvx + ex * 0.35, fvy + ey * 0.35, fvx + ex * 0.92, fvy + ey * 0.92, 0.35, pal.edge); } P.e(fvx, fvy, 0.9, 0.55, pal.mark); P.px(fvx - 0.3, fvy - 0.3, '#ffb0c0'); } } // radial grooves (gold-traced at T3)
+    // the head, a bulge at the front of the carapace
     er(g, hx, hy, 7.6, 6.6, cRot, sh(body, -0.5)); er(g, hx - 0.2, hy - 0.2, 7, 6, cRot, sh(body, 0.05)); er(g, hx - 1.4, hy - 3, 4.4, 1.8, cRot, lt);
 
     // ---- the crown: chitin spikes on the brow (bone · dark chitin with a blood gem · gold with glowing gems) ----
-    { const n = T === 1 ? 3 : 5, base = F(13, -9.2), [bx0, by0] = base;
+    if (T < 3) { const n = T === 1 ? 3 : 5, base = F(13, -9.2), [bx0, by0] = base; // (no crown at T3)
       if (T >= 3) { const a1 = F(7.5, -8.6), a2 = F(20, -7.6); P.l(a1[0], a1[1], a2[0], a2[1], 2.2, pal.crownD); P.l(a1[0], a1[1] - 0.6, a2[0], a2[1] - 0.6, 1.2, pal.crown); }
       for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1), [x, y] = F(lerp(7.5, 20, t), -8.8 + Math.abs(t - 0.5) * 1.6), hgt = (T === 1 ? 5.8 : T === 2 ? 6.8 : 7.8) * (1 - Math.abs(t - 0.5) * 0.7), lean = (t - 0.5) * 1.6 - pitch * 6;
         P.p([[x - 1.5, y + 0.8], [x + lean, y - hgt], [x + 1.4, y + 0.8]], pal.crownD); P.p([[x - 1, y + 0.4], [x + lean - 0.2, y - hgt + 0.9], [x + 0.6, y + 0.4]], pal.crown);
@@ -118,7 +163,6 @@
       void bx0; void by0; }
 
     // ---- chelicerae (the fangs' heavy bases) and the hooked fangs ----
-    const spread = rear ? 1 : bite ? 0.4 : shoot ? 0.2 : 0, strike = bite ? 1 : 0;
     const chel = (dx, col, fcol, open) => {
       const b0 = F(22 + dx, 1.5), b1 = F(24.5 + dx + strike * 1.5, 7 + strike * 1.2);
       seg(P, b0, b1, 2.8, 2.3, col, true);
@@ -137,6 +181,8 @@
     if (bite) { P.px(tip[0], tip[1] + 1.4, pal.venom); P.px(tip[0], tip[1] + 2.6, pal.venom); P.px(tip[0] - 0.6, tip[1] + 3.6, sh(pal.venom, -0.2)); }
 
 
+    for (const L of LEGS) if (L.near) drawLeg(L); // the near legs, in front of the body
+
     // ---- eyes: two great front eyes, a pair beside them, four small ones in a row on the brow ----
     const eyes = [];
     { const big = [[22.6, -3.4, 1.55], [24.3, -1.4, 1.45]], mid = [[20.8, -5, 0.95], [23.8, -4.6, 0.9]], sm = [[17.2, -6.4], [18.6, -6.9], [20.1, -7.1], [21.6, -6.9]];
@@ -146,16 +192,17 @@
 
     g.setTransform(1, 0, 0, 1, 0, 0);
     fin(c, 733 + T * 5 + walk + atk * 7 + (shoot ? 3 : 0), 0.09, 0.1);
-    // crisp glow after the shading pass: the eyes, and at T3 the crown's gems and the hourglass's heart
+    // crisp glow after the shading pass: the eyes (at T3 all eight burn)
     { const g2 = c.getContext('2d'), px = (x, y, col) => { g2.fillStyle = col; g2.fillRect(Math.round(x * k), Math.round(y * k), Math.max(1, Math.round(k * 0.8)), Math.max(1, Math.round(k * 0.8))); };
       for (let i = 0; i < 2; i++) { const [ex, ey] = eyes[i]; px(ex - 0.3, ey - 0.2, sh(pal.eye, 0.35)); px(ex - 0.9, ey - 0.9, '#ffffff'); }
       if (pal.glow) { g2.globalAlpha = 0.55; for (let i = 0; i < 2; i++) { const [ex, ey] = eyes[i]; px(ex + 1.4, ey - 1.2, pal.eye); px(ex - 1.6, ey + 0.8, pal.eye); } g2.globalAlpha = 1;
-        const [gx, gyy] = F(13.8, -9.6); px(gx - 0.2, gyy - 0.2, '#ffd8ff'); } }
-    const top = Math.min(F(13, -9.2 - (T === 1 ? 5.8 : T === 2 ? 6.8 : 7.8))[1], ay - ary);
+        for (let i = 2; i < eyes.length; i++) { const [ex, ey] = eyes[i]; px(ex - 0.1, ey - 0.2, sh(pal.eye, 0.45)); } } }
+    const top = Math.min(F(13, -9.2 - (T < 3 ? crownH : 0))[1], ay - ary, ...LEGS.map((L) => L.pts[1][1] - L.r[1]));
     const [fx, fy] = F(21, -2);
     const out = frame(c, (PX - 4) * k, gy * k, (gy - top) * k, fx * k, fy * k, 6.5 * k);
     out.spin = { x: (A2(-arx - 3.4, 3.8)[0] - (PX - 4)) * k, y: (A2(-arx - 3.4, 3.8)[1] - gy) * k }; // the spinnerets (canvas px from the feet anchor)
     out.mouth = { x: (tip[0] - (PX - 4)) * k, y: (tip[1] - gy) * k };
+    out.sqGeo = { k, legs: LEGS, abd: ABD, car: CAR, head: HEAD, crown: CROWN, jaw: JAW, eyes: EYES }; // (art units: the leg/body overlap check, work/spiderqueen2)
     return out;
   }
   const walking = (pose) => pose.walk != null && !pose.atk && !pose.shoot;

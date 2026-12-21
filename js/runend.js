@@ -177,7 +177,7 @@
         // title
         const drop = Math.min(1, t / 0.6), ty = 40 - (1 - drop) * 30;
         c.globalAlpha = drop; G.txt(c, 'HALL OF FAME', cx, ty, '#ffd23a', 34, 'center', true, true); c.globalAlpha = 1;
-        if (t > 0.5) G.txt(c, 'The Demon Lord falls. The land is yours.', cx, 70, '#fff', 13, 'center');
+        if (t > 0.5) G.txt(c, G.FinalBoss ? G.FinalBoss.fallLine(s) : 'The Demon Lord falls. The land is yours.', cx, 70, '#fff', 13, 'center'); // (the final boss the run drew: js/finalboss.js)
         // the review, line by line, numbers ticking up
         const lx = cx - 290, lw = 250;
         G.panel(c, lx - 10, 88, lw + 20, 30 + rows.length * 24, '#1c1424', '#0c070e', '#6a5a2a');

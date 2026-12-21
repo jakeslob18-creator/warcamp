@@ -332,13 +332,14 @@
         for (let i = 0; i < 3; i++) P.px(cx + off + (2 + i * 0.6) * u, fy - 0.6 * u, BONE);
       }
     };
+    const AJ = {};
     const arm = (sx, sy, a1, a2, col, front) => {
       const L1 = (o.arm || 3.4) * u, L2 = (o.arm || 3.4) * 0.95 * u;
       const ex = sx + Math.cos(a1) * L1, ey = sy + Math.sin(a1) * L1, hx2 = ex + Math.cos(a2) * L2, hy2 = ey + Math.sin(a2) * L2;
       P.l(sx, sy, ex, ey, 2.8 * u, col); P.l(ex, ey, hx2, hy2, 2.4 * u, col);
       if (front) { P.e(sx + (ex - sx) * 0.5, sy + (ey - sy) * 0.5 - 0.4 * u, 1 * u, 0.7 * u, sk3); strokes(P, R, (sx + ex) / 2, (sy + ey) / 2, 1.2 * u, 1.2 * u, sk2, 3, 0.9 * u, Math.max(1, 0.4 * u)); }
       if (o.bracer && t2) P.l(ex + (hx2 - ex) * 0.5, ey + (hy2 - ey) * 0.5, ex + (hx2 - ex) * 0.85, ey + (hy2 - ey) * 0.85, 2.7 * u, t3 ? STEEL : LEATHER);
-      P.e(hx2, hy2, 1.7 * u, 1.6 * u, col);
+      P.e(hx2, hy2, 1.7 * u, 1.6 * u, col); AJ[front ? 'F' : 'B'] = [sx, sy, ex, ey, hx2, hy2]; // (for the ragdoll's joints)
       if (o.claws) for (let i = 0; i < 3; i++) P.l(hx2 + 0.6 * u, hy2 + (i - 1) * 0.6 * u, hx2 + 1.9 * u, hy2 + (i - 1) * 0.7 * u + 0.6 * u, Math.max(1, 0.4 * u), BONE);
       return [hx2, hy2];
     };
@@ -372,7 +373,15 @@
     const [a1, a2] = pose.atk === 1 ? (o.windup || [-2.2, -2.8]) : pose.atk === 2 ? (o.strike || [0.55, 0.85]) : [1.25 + sw * 0.2, 1.1 + sw * 0.25];
     const [hx2, hy2] = arm(cx + lean + shW * 0.9, tTop + 1.7 * u, a1, a2, skin, true);
     if (o.weapon) o.weapon(P, hx2, hy2, u, pose, T, false);
-    return frame(fin(c, o.seed + T * 5 + (pose.walk || 0) + (pose.atk || 0) * 3, o.noise || 0.13), cx, fy, h, face.x, face.y, face.r);
+    const F = frame(fin(c, o.seed + T * 5 + (pose.walk || 0) + (pose.atk || 0) * 3, o.noise || 0.13), cx, fy, h, face.x, face.y, face.r);
+    // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor
+    const rl = (x, y) => [x - cx, y - fy], legJ = (off) => o.digi ? [rl(cx + off, hipY + 0.9 * u), rl(cx + off + 1.3 * u, hipY + legL * 0.45), rl(cx + off - 0.6 * u, fy - 1.6 * u)]
+      : [rl(cx + off, hipY + 0.9 * u), rl(cx + off, hipY + legL * 0.52), rl(cx + off + 0.5 * u, fy - 0.8 * u)];
+    const [hB, kB, fB] = legJ(-1.8 * u - sw * 1.3 * u), [hF, kF, fF] = legJ(1.8 * u + sw * 1.3 * u), aF = AJ.F, aB = AJ.B;
+    F.joints = { neck: rl(cx + lean + 0.55 * (o.headX || 1.2) * u, tTop + 0.7 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr: 2.5 * u, tw: (shW + waist) * 0.5, aw: 1.3 * u, lw: (o.digi ? 1.3 : 1.6) * u,
+      shF: aF ? rl(aF[0], aF[1]) : null, elF: aF ? rl(aF[2], aF[3]) : null, haF: aF ? rl(aF[4], aF[5]) : null, shB: aB ? rl(aB[0], aB[1]) : null, elB: aB ? rl(aB[2], aB[3]) : null, haB: aB ? rl(aB[4], aB[5]) : null,
+      hipF: hF, knF: kF, ftF: fF, hipB: hB, knB: kB, ftB: fB };
+    return F;
   }
   // ---- owlbear head: feathered disc, big round eye, hooked beak
   const owlHead = (P, hx, hy, u, pose, T) => {
@@ -580,7 +589,16 @@
     const fsx = cx + tW * 0.35, ex = fsx + Math.cos(a + 1.2) * armL * 0.95, ey = shY + Math.sin(a + 1.2) * armL * 0.95;
     P.l(fsx, shY, ex, ey, 1.9 * u, o.sleeve); P.e(ex, ey, 0.9 * u, 0.9 * u, o.skin);
     if (o.weapon) o.weapon(P, ex, ey, a, u, T, pose);
-    return frame(fin(c, o.seed + T * 3 + (pose.walk || 0) + (pose.atk || 0) * 2, 0.11), cx, fy, h, hx + hr * 0.3, hy, hr * 1.2);
+    const F = frame(fin(c, o.seed + T * 3 + (pose.walk || 0) + (pose.atk || 0) * 2, 0.11), cx, fy, h, hx + hr * 0.3, hy, hr * 1.2);
+    // the ragdoll's skeleton (canvas px from the feet anchor): neck, hips, both arms bending at their middles, both legs (straight,
+    // the knee half way down), and the weapon traced out from the front hand
+    const rl = (x, y) => [x - cx, y - fy], bsx = cx - tW * 0.45, bhx = bsx + Math.sin(-sw * 0.6) * armL, bhy = shY + Math.cos(-sw * 0.6) * armL;
+    const legJ = (off) => [rl(cx + off, hipY + 0.4 * u), rl(cx + off, hipY + legL * 0.5), rl(cx + off + 0.3 * u, fy - 0.7 * u)];
+    const [hB, kB, fB] = legJ(-sw * 1.6 * u - 0.6 * u), [hF, kF, fF] = legJ(sw * 1.6 * u + 0.6 * u);
+    F.joints = { neck: rl(cx + 0.4 * u, tTop + 0.4 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr, tw: tW * 0.6, aw: 0.95 * u, lw: 0.95 * u,
+      shF: rl(fsx, shY), elF: rl((fsx + ex) / 2, (shY + ey) / 2 + 0.3 * u), haF: rl(ex, ey), shB: rl(bsx, shY), elB: rl((bsx + bhx) / 2, (shY + bhy) / 2 + 0.3 * u), haB: rl(bhx, bhy),
+      hipF: hF, knF: kF, ftF: fF, hipB: hB, knB: kB, ftB: fB, wpn: o.weapon ? { at: rl(ex, ey), dir: [Math.cos(a), Math.sin(a)], w: 0.8 * u } : undefined };
+    return F;
   }
   // werewolf (human form): T1 battered villager → T2 wild, torn → T3 half-turned (fur, claws, yellow eyes)
   const wereHuman = (pose, T) => figure(pose, T, {
@@ -1345,13 +1363,18 @@
     const big = v.rad > u.rad * 1.3, dur = tier >= 2 ? 1.4 : 1.1, ticks = tier >= 2 ? 5 : 4, mul = (tier >= 3 ? 3.4 : tier >= 2 ? 3 : 2.4) / ticks;
     const roll = (uu) => {
       api.S.play('roar'); api.text(v.x, v.y - v.spr.h - 8, 'DEATH ROLL', '#e8d8a0', 0.9);
-      stun(v, dur + 0.15); uu.spinFor = dur; uu.spinRate = 19; uu.spinTrail = 0; if (!big) { v.spinFor = dur; v.spinRate = 19; }
-      let n = 0, dealt = 0;
+      // they roll about their long axis together (js/motion.js rollFor), not a fan-spin of the picture
+      stun(v, dur + 0.15); uu.rollFor = dur; uu.rollRate = 11; if (!big) { v.rollFor = dur; v.rollRate = 11; }
+      let n = 0, dealt = 0, half = 0;
       api.channel(uu, dur, (a2, c, dt, el) => {
         if (!v.alive) { if (c.channel) c.channel.t = 0; return; }
         c.face = Math.sign(v.x - c.x) || c.face;
         if (!big) { const jx = c.x + c.face * (c.rad + v.rad * 0.5), jy = c.y; v.x += (jx - v.x) * Math.min(1, dt * 10); v.y += (jy - v.y) * Math.min(1, dt * 10); clampXY(v); }
         if (api.R() < 0.6) api.FX.dust(c.x + c.face * c.rad * 0.6, c.y, 2);
+        if (Math.floor(el * 11 / Math.PI) > half) { half = Math.floor(el * 11 / Math.PI); // each half turn slaps the ground: a splash in water, a burst of dust on land
+          const Pp = a2.B && a2.B.parts, wet = a2.T && a2.T.isWater && a2.T.isWater(c.x, c.y);
+          if (Pp) for (let i = 0; i < 10 && Pp.length < 1400; i++) { const ang = a2.R() * 6.283, sp = 20 + a2.R() * 40; Pp.push({ k: 'p', x: c.x + (a2.R() - 0.5) * c.rad * 1.6, y: c.y + (a2.R() - 0.5) * 3, z: 1, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp * 0.3, vz: 30 + a2.R() * 50, life: 0.45 + a2.R() * 0.2, c: wet ? (i % 2 ? '#d8f0ff' : '#8ac8f0') : (i % 2 ? '#d8c49a' : '#b89e70'), s: 2, g: 200, fade: 1 }); }
+          if (!wet) api.FX.dust(c.x, c.y, 5); a2.S && a2.S.play && a2.S.play('thud'); }
         if (el >= (n + 0.5) * dur / ticks && n < ticks) { n++; c.swing = 0.14;
           dealt += api.damage(c, v, c.atk * c.ap * mul, { pierce: tier >= 3 }) || 0;
           if (n === ticks) { if (tier >= 2 && v.alive) status(api, v, 'poison', 4, c.atk * 0.3, c); // the wounds bleed

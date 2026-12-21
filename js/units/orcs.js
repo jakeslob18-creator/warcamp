@@ -372,13 +372,20 @@
       let wd = wa;
       const sinks = (aa) => { const T2 = surf(W, HC); WEAP[wpn](T2.P, hxf, hyf, aa, u, T, { swing: atk === 1 }); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
       if (Math.sin(wd) > 0.05) for (let n = 0; n < 14 && sinks(wd); n++) wd += Math.cos(wd) >= 0 ? -0.08 : 0.08;
-      WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 });
+      WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 }); Gx.wd = wd;
     }
     P.e(hxf, hyf, aw * 0.55, aw * 0.55, sk.b);
     if (thr === 1) drawHead();
     if (sp.after) sp.after(Gx);
     const c = finishS(S, (sp.seed || 5) + (pose.walk || 0) * 3 + T * 11 + atk * 17);
-    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 }, hand: [hxf - cx, hyf - fy] };
+    // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor
+    const rl = (x, y) => [x - cx, y - fy], legJ = (off) => [rl(cx + off * 0.3, hipY), rl(cx + off * 0.8 + 0.5 * u, hipY + legL * 0.5), rl(cx + off * 1.15, fy - 0.5 * u)];
+    const [jhB, jkB, jfB] = legJ(-sw * 1.7 * u - 0.6 * u), [jhF, jkF, jfF] = legJ(sw * 1.7 * u + 0.6 * u);
+    const joints = { neck: rl((cx + hx) / 2, tTop + 0.3 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr, tw: tW * 0.48, aw: aw * 0.48, lw: lw * 0.48,
+      shF: rl(fsx, shY), elF: rl(ex, ey), haF: rl(hxf, hyf), shB: rl(bsx, shY), elB: rl(bex, bey), haB: rl(bhx, bhy),
+      hipF: jhF, knF: jkF, ftF: jfF, hipB: jhB, knB: jkB, ftB: jfB };
+    if (Gx.wd != null) joints.wpn = { at: rl(hxf, hyf), dir: [Math.cos(Gx.wd), Math.sin(Gx.wd)], w: 0.7 * u };
+    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 }, hand: [hxf - cx, hyf - fy], joints };
   }
 
   // ---------- head-gear helpers ----------

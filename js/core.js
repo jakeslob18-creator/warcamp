@@ -76,12 +76,17 @@ G.initInput = (cv) => {
     if (ptrs.size > 2) return;
     // a right click on something that offers one (e.g. removing a sandbox unit): that alone, no press, drag or tap
     if (e.button === 2 && (e.pointerType || 'mouse') === 'mouse' && !G.overlay) { pos(e); const h = find(); if (h && h.rclick) { I.down = true; I.consumed = true; I.pressHit = null; h.rclick(I.x, I.y); return; } }
+    // otherwise a right-click pins (or closes) the details of what's under the pointer, and does nothing else (ui.js G.rightTip)
+    if (e.button === 2 && (e.pointerType || 'mouse') === 'mouse') { pos(e); I.ptype = 'mouse'; I.down = true; I.consumed = true; I.pressHit = null; if (G.rightTip) G.rightTip(); return; }
     // a pinned (press-and-hold) detail card closes on the next tap, and that tap does nothing else
     if (G.tip && G.tip.sticky) { pos(e); const chipHit = (G.tip.lastHits || []).find((r) => r.info && r.info.trait && I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h);
       I.down = true; I.consumed = true; I.pressHit = null;
       // a tap on one of its trait chips shows (or hides) that trait's bonuses beside it and keeps the card's details up
-      if (chipHit) { G.tip.sub = G.tip.sub && G.tip.sub.trait && (G.tip.sub.trait.id || G.tip.sub.trait.name) === (chipHit.info.trait.id || chipHit.info.trait.name) ? null : chipHit.info; G.Sfx && G.Sfx.play('cardSelect'); return; }
-      G.tip.sticky = null; G.tip.info = null; G.tip.sub = null; return; } // any other tap closes the pinned tip, and does nothing else
+      if (chipHit) { const same = G.tip.sub && G.tip.sub.trait && (G.tip.sub.trait.id || G.tip.sub.trait.name) === (chipHit.info.trait.id || chipHit.info.trait.name);
+        if ((e.pointerType || 'mouse') === 'mouse') { if (same && G.tip.subPin) G.tip.subPin = false; else { G.tip.sub = chipHit.info; G.tip.subPin = true; } } // (mouse: hovering shows it; a click keeps it up)
+        else G.tip.sub = same ? null : chipHit.info;
+        G.Sfx && G.Sfx.play('cardSelect'); return; }
+      G.tip.sticky = null; G.tip.info = null; G.tip.sub = null; G.tip.subPin = false; return; } // any other tap closes the pinned tip, and does nothing else
     pos(e); I.down = true; I.sx = I.x; I.sy = I.y; I.moved = false; I.ptype = e.pointerType || 'mouse'; I.downAt = performance.now(); I.holdShown = false;
     const h = find(); I.pressHit = h; if (h && h.down) h.down(I.x, I.y);
   });
@@ -257,6 +262,7 @@ G.Sfx = (() => {
     cardSelect: (V) => { tone(V, 'square', 1900, 1500, 0.008, 0.09, 0, { lp: 6000 }); noise(V, 0.04, 0.7, 3300, 1.6, 0.002, 'bandpass'); tone(V, 'triangle', 540, 300, 0.05, 0.24, 0.003); noise(V, 0.05, 0.2, 900, 1, 0.01); },
     cardPlace: (V) => { noise(V, 0.06, 0.45, 950); tone(V, 'sine', 190, 85, 0.07, 0.24); noise(V, 0.015, 0.12, 3500, 1, 0, 'highpass'); },
     pack: (V) => { SND.packTear(V); [784, 1047, 1319, 1568].forEach((f, k) => bell(V, f, 0.3, 0.06, 0.25 + k * 0.05)); },
+    packSlice: (V) => { noise(V, 0.13, 0.22, 2400, 0.7, 0, 'bandpass'); noise(V, 0.1, 0.16, 6200, 0.9, 0.025, 'highpass'); bell(V, 2637, 0.32, 0.03, 0.04); bell(V, 3951, 0.22, 0.018, 0.05); }, // a blade whoosh and a bright 'shing'
     packTear: (V) => { for (let k = 0; k < 9; k++) noise(V, 0.028, 0.32, 1800 + k * 380, 1.2, k * 0.026, 'bandpass'); noise(V, 0.3, 0.12, 5000, 0.8, 0.02, 'highpass'); },
     pickup: (V) => { tone(V, 'square', 700, 1100, 0.06, 0.07, 0, { lp: 4000 }); bell(V, 1500, 0.08, 0.06, 0.03); },
     click: (V) => { tone(V, 'square', 620, 420, 0.025, 0.1, 0, { lp: 3500 }); noise(V, 0.012, 0.22, 4000, 1, 0, 'highpass'); },
@@ -264,7 +270,7 @@ G.Sfx = (() => {
     place: (V) => { tone(V, 'sine', 210, 85, 0.11, 0.32); noise(V, 0.07, 0.3, 650); noise(V, 0.015, 0.1, 3000, 1, 0, 'highpass'); },
   };
   // UI sounds vary only a little; combat sounds vary more so repeats don't sound robotic
-  const UI = new Set(['coin', 'cashTick', 'cashTotal', 'buy', 'sell', 'relic', 'gem', 'tierup', 'card', 'cardHover', 'cardSelect', 'cardPlace', 'pack', 'packTear', 'pickup', 'click', 'deny', 'win', 'lose', 'heal', 'horn']);
+  const UI = new Set(['coin', 'cashTick', 'cashTotal', 'buy', 'sell', 'relic', 'gem', 'tierup', 'card', 'cardHover', 'cardSelect', 'cardPlace', 'pack', 'packTear', 'packSlice', 'pickup', 'click', 'deny', 'win', 'lose', 'heal', 'horn']);
   const FAST = { cashTick: 15, cardHover: 25, coin: 20, hit: 30 };
   const voice = (ctx, out, n, o) => ({ ctx, out, t: ctx.currentTime + 0.004, i: o.i || 0, v: o.vol == null ? 1 : Math.max(0, Math.min(1, o.vol)),
     p: st(o.pitch || 0) * (1 + (Math.random() - 0.5) * (UI.has(n) ? 0.015 : 0.09)) });

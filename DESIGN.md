@@ -339,6 +339,83 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **Booster packs:** tapping the chosen card again, or tapping empty space, puts it back down.
 - **Snik's wagon:** the spare wheel is now pixel art.
 
+## v0.9.17 — the big one
+
+**Battles and the world**
+- **Themed armies:** each of the 9 lands has a home roster, and about 85–90% of the enemies you meet come from it. Hard rules apply: no angels in hell, the Styx or the throne room, and no demons before the magma lands.
+- **Boss waves:** every stage from 1-1 to 3-2 has 3 fixed, named, themed boss waves (e.g. "The Night Court"). The run's seed picks one, so a reload never rerolls it, and each wave is benched to sit evenly within its stage.
+- **Three final bosses:**
+  - Orcus, now with a skull-topped staff and booted legs instead of goat legs.
+  - Vharzul the Cinder Tyrant: an obsidian claw punches through the win screen.
+  - Vexhara the Chain Queen: a chained claw drags the win screen into a fire pit, "KNEEL."
+  - Each has its own second form, and the final fight is all demons.
+- **Enemy scenery:**
+  - Normal battles get a mirrored enemy camp, dressed for the enemy race.
+  - Tame battles get a cliff-face den dressed for the biome.
+  - Boss battles get an ominous castle unique to each boss wave and final boss.
+- **Treasure on the road:**
+  - A single "Treasure" node on the map. About 1 in 5 turns out to be a full trove when you get there.
+  - Mystery "?" stops can also turn out to be treasure.
+  - Mimic trap rates were halved: troves 1 in 5, lone chests 3 in 20, and the fake supply cache event weight 9 → 4.5.
+- **Mimics** have no legs and hop: crouch, leap with the lid flapping, then a dusty landing.
+- **Fortress strongbox:** a small chest after every fortress win, holding gold, a gem or a recruit.
+
+**Combat**
+- **Dragons** fly strafing passes, always facing their direction of travel, and breathe a cone of fire ahead and down. The breath never fires backwards.
+- **Tail sweeps** are a coil-and-whip instead of a flat spin. The crocodile's death roll rolls along its long axis.
+- **The phoenix** bursts into embers, sinks into an ash heap and reforms as a flame bird.
+- **Throwing:**
+  - Sharp weapons stick in the target for 1.5× damage and are lost.
+  - Blunt weapons bounce off and can be picked up again.
+  - Misses fly on past the target, and the thrower fetches them.
+  - Big units go for map boulders first, take short detours to them, and can uproot a tree, strip it and swing or throw it.
+- **Hybrids** close to melee when it pays.
+- **The Lich's Death Ray** hits a single enemy. Blizzard is its area spell.
+- **Materials:** every unit has a body material, which sets its hits, ground stains, overkill pieces and progressive wear at 70/45/20% HP:
+  - wood sap and leaves;
+  - metal sparks and oil, with a juddering sprite near death;
+  - stone grit;
+  - bone dust;
+  - spirit fade;
+  - infernal ichor and embers;
+  - green ichor;
+  - mimic splinters and coins;
+  - ice meltwater.
+- **Death physics:** a new anatomical ragdoll with 10 jointed parts (neck, shoulder, elbow, hip, knee) and joint limits.
+  - Quadrupeds and dragons get neck bands and two-part legs.
+  - The purple wurm stays rooted in its hole and goes limp.
+  - Overkill splits bodies at the joints.
+  - The bosses and big units have exact joints.
+  - At most 24 bodies are simulated at once.
+- **Sprites:** wings and long poses are no longer clipped at the sprite edge.
+- **Craters and burrows** are round pits on the ground plane, not 4px blocks.
+- **Enemies stay put during deploy:** each squad now spawns from its own random stream.
+- **Skulls:** only the stage boss has the full skull. Fortress commanders and den alphas get a small miniboss skull.
+
+**Economy units** (they fight weaker, but pay). Payouts only count if the unit survives, and each fight's total is capped by world.
+- Goblin Pickpockets
+- Camp Paymaster
+- Orc Bounty Taker
+- Goblin Moneylender
+- Coin Baron
+- Coinheart Golem
+
+**Balance** (one owner, every rule in one notes file)
+- **Legendaries:** the Goblin King (380) is the standard and tanky ones sit around 400. HP goes ranged < hybrid < melee. Tier-ups are now about ×1.5–1.8 and ×2.1–2.85; the old ×4–5 jumps are gone.
+- **Dragons:** equal across colours, with HP back-loaded by tier. Wyrmlings are the weakest T1 legendaries; T3 adults are the strongest, but only modestly.
+- **Mythics** sit at about T3 legendary level. The Lich is smaller, and the Blimp's armor is halved.
+- **Cross-rarity:** a T3 of one rarity beats a T1 of the next 89–98% of the time.
+- **Run bands** hold at 82 / 75 / 66, and the final bosses are back on target.
+
+**Interface**
+- **Card frames:** carved, shaped frames with long sweeping motifs. Highlights now sit behind the border, and no text crosses a frame.
+- **Booster packs:** they now open with a blade slice. Cards in the pack can be deselected.
+- **PC card details:** a right-click opens a card's details. Small icons still show quick hover hints, and a one-time hint explains the right-click.
+- **Map labels** never cover another node.
+- **Inventory:** UNITS n/10 and SPELLS n/max plates, and cards fan out and overlap instead of shrinking.
+- **Sandbox:** live unit details during the fight, ½× speed, and Pause.
+- **Encyclopedia previews:** the walk now matches the battle gait.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -69,27 +69,34 @@
     hydra: { tierMul: [0.95, 1.5, 2.05] }, // v0.9.15: T3 78% (T1 64%)
     deva: { hp: 170, atk: 16.5, tierMul: [1, 1.65, 2.75] }, // v0.9.15: 10% / 8% (was 130 hp, 13 atk)
     wyvern: { hp: 145, atk: 13.5 }, // v0.9.15: 26% / 24% (was 130 hp, 12.5 atk)
-    // --- legendaries (dragons: weak wyrmlings, huge adults) ---
-    // wyrmlings (T1) have thinner scales (55% of the adult's armor) and a little less health
-    // v0.9.15 round robin (legendary T1 / T3): red 40/90, white 18/88, blue 12/67, green 10/20, black 2/30 (all were [0.55, 1.5, 2.95]).
-    // Wyrmlings stay the weakest legendaries but can now win; the red and white adults no longer flatten everything.
-    // Pass 2: T1 red/white/blue/green/black 33/28/17/15/5 → T1 multipliers raised again; white and blue adults trimmed
-    red_dragon: { tierMul: [0.72, 1.5, 2.4], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, white_dragon: { tierMul: [0.76, 1.5, 2.38], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, /* T3 2.25 → 2.38 (v0.9.16 size pass: the smaller adult's shorter frost cone cost it ~7 points) */ green_dragon: { tierMul: [0.9, 1.6, 3.25], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
-    blue_dragon: { tierMul: [0.86, 1.5, 2.65], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, black_dragon: { tierMul: [0.95, 1.65, 3.4], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
-    phoenix: { hp: 195, atk: 20.5, tierMul: [0.55, 1.45, 2.35] }, // v0.9.15: 95% / 80% (was 230 hp, 24 atk, default tierMul); a T1 kiting flier with two rebirths
-    planetar: { atk: 30, tierMul: [0.8, 1.5, 2.4] }, // v0.9.15: T1 80% (T3 58%)
-    colossus: { hp: 536, tierMul: [0.74, 1.6, 3.1] }, // armor curve (v0.9.16): 440 hp (493 after the heavy buff below) fell to T1 20% / T3 23% once shieldwall stacking stopped reaching 90%; 536 (600 after the buff) → 50% / 41%.
-    ent: { tierMul: [0.82, 1.65, 3.15] }, // v0.9.15: the Treant was 67% / 20%
-    goblin_king: { hp: 380, atk: 28, tierMul: [1, 1.7, 4.1] }, // v0.9.14: a stronger T3 (it was last among T3 legendaries)
-    storm_giant: { tierMul: [0.7, 1.6, 2.95] }, // v0.9.15: T1 80% (T3 48%; was [1, 1.7, 2.9])
-    necromancer: { hp: 300, tierMul: [1.3, 1.7, 2.75] }, // King of the Undead. v0.9.9: ranged legendaries carry less health than the melee ones (was 340); v0.9.15: 35% / 25%, back up from 250
-    // --- mythics (≈ a T3 legendary; adult dragons slightly stronger) ---
-    purple_wurm: { hp: 1550, atk: 125, armor: 50, tierMul: [1.04, 1.6, 2.8] }, // v0.9.15: mythic T1 6%→41%, T3 8%→42% (was 105 atk, default tierMul)
-    solar: { atk: 72, hp: 1000 }, // v0.9.15: mythic T1 38%→59% beside the stronger wurm (was 68 atk, 900 hp). v0.9.9: a ranged mythic stays well under the melee mythics' health (was 1150; Balor 1200)
-    balor: { hp: 1200 },
-    lich: { tierMul: [0.98, 1.6, 2.6] }, // v0.9.15: mythic T1 69% / T3 34% (default [1, 1.6, 2.5])
-    goblin_mech: { hp: 1500, tierMul: [1.04, 1.6, 2.5] }, // armor curve (v0.9.16): T3 38% → 25% at 1280 hp; 1500 hp → T1 54% / T3 50%.
-    wyvern_rider: { tierMul: [0.6, 1.5, 2.5] }, // flying makes him hard to answer at T1 (v0.9.15: 75% at 0.72)
+    // --- legendaries & mythics: v0.9.17 reset (BALANCE-LEAD; rules and sims in DESIGN.md) ---
+    // The Goblin King's health is the standard (380) and tanky legendaries sit near 400; ranged < hybrid < melee in health.
+    // Tier-ups add ~55% health and damage (x1.55 / x2.4); armor gains +5 a tier, more only where it makes sense (dragon scales,
+    // the Colossus's plating). Wyrmlings are the weakest T1 legendaries and grow into strong adults (x1.6 a tier, thickening scales).
+    // Mythics sit well above a legendary, no longer a T3 legendary at T1.
+    red_dragon: { hp: 255, atk: 23, armor: 50, tierMul: [1, 1.5, 2.464], tierArmor: [0.52, 0.8, 1], tierHp: [1, 0.95, 1.477] },
+    white_dragon: { hp: 255, atk: 33, armor: 50, tierMul: [1, 1.5, 2.8], tierArmor: [0.52, 0.8, 1], tierHp: [1, 0.95, 1.3] },
+    green_dragon: { hp: 255, atk: 31, armor: 50, tierMul: [1, 1.5, 3.08], tierArmor: [0.52, 0.8, 1], tierHp: [1, 0.95, 1.182] },
+    blue_dragon: { hp: 255, atk: 44, armor: 50, tierMul: [1, 1.5, 2.66], tierArmor: [0.52, 0.8, 1], tierHp: [1, 0.95, 1.368] },
+    black_dragon: { hp: 255, atk: 47, armor: 50, tierMul: [1, 1.5, 2.884], tierArmor: [0.52, 0.8, 1], tierHp: [1, 0.95, 1.262] },
+    goblin_king: { hp: 380, atk: 26.5, armor: 25, tierMul: [1, 1.48, 2.2], tierHp: undefined },
+    colossus: { hp: 424, atk: 30, armor: 55, tierMul: [1, 1.714, 2.7], tierArmor: [1, 1.05, 1.1], tierHp: undefined },
+    ent: { hp: 420, atk: 32, armor: 35, tierMul: [1, 1.7, 2.75], tierHp: undefined },
+    storm_giant: { hp: 413, atk: 27.4, armor: 25, tierMul: [1, 1.777, 2.85], tierHp: undefined },
+    planetar: { hp: 369, atk: 12.8, armor: 35, tierMul: [1, 1.588, 2.4], tierHp: undefined },
+    spider_queen: { hp: 281, atk: 14, tierMul: [1, 1.567, 2.35], tierHp: undefined },
+    pit_fiend: { hp: 320, atk: 8.8, tierMul: [1, 1.777, 2.85], tierHp: undefined },
+    wyvern_rider: { hp: 230, atk: 9.9, tierMul: [1, 1.777, 2.85], tierHp: undefined },
+    necromancer: { hp: 256, atk: 36, tierMul: [1, 1.48, 2.2], tierHp: undefined },
+    elf_archmage: { hp: 230, atk: 18, tierMul: [1, 1.45, 2.1], tierHp: undefined },
+    goblin_blimp: { hp: 280, atk: 39, armor: 15, tierMul: [1, 1.575, 2.437], tierHp: undefined },
+    phoenix: { hp: 102, atk: 10.0, tierMul: [1, 1.72, 2.8], tierHp: undefined },
+    purple_wurm: { hp: 1120, atk: 108, armor: 45, tierMul: [1, 1.55, 2.4], tierHp: undefined },
+    goblin_mech: { hp: 950, atk: 58, armor: 45, tierMul: [1, 1.55, 2.4], tierHp: undefined },
+    balor: { hp: 840, atk: 39.5, armor: 40, tierMul: [1, 1.5, 2.2], tierHp: undefined },
+    solar: { hp: 790, atk: 68, armor: 40, tierMul: [1, 1.55, 2.4], tierHp: undefined },
+    lich: { hp: 540, atk: 35, armor: 25, tierMul: [1, 1.7, 2.75], tierHp: undefined },
+    // ===== /BALANCE-LEAD =====
     goblin_minion: { hp: 24, atk: 5, armor: 10 }, // the King's and Chieftain's summons
     // v0.9.9: druids were too strong (top of their rarity in 1v1s). Their beast forms are a little weaker than the real animal
     // (the Brown Bear is 50 hp, 7.4 attack, 15 armor, 1.2s swings after the solo bonus), and turning heals 35% of the form's
@@ -100,6 +107,44 @@
   G.BALANCE = B;
   for (const id of ['human_druid', 'elf_druid']) { const d = G.UNITS[id]; if (d && d.transform) d.transform = Object.assign({}, d.transform, { heal: 0.35 }); } // was 50%
   for (const id in B) { const d = G.UNITS[id]; if (d) Object.assign(d, B[id]); }
+  // ===== BALANCE-LEAD cross-tier pass =====
+  // v0.9.17: a T3 card should almost always beat a T1 card of the next rarity up. These tier curves trim the T1s that
+  // punched above it and lift the T3s that fell short (round-robin and cross-rarity sims in DESIGN.md).
+  const XT = {
+    gibbering_mouther: { tierMul: [1, 1.6, 2.5] },
+    goblin_sneaks: { tierMul: [1, 1.6, 2.7] },
+    hedge_witch: { tierMul: [1, 1.6, 2.7] },
+    human_cleric: { tierMul: [1, 1.6, 2.7] },
+    dretch: { tierMul: [1, 1.7, 3.0] },
+    plague_bearer: { tierMul: [1, 1.7, 3.1] },
+    air_elemental: { tierMul: [0.72, 1.5, 2.5] },
+    spectre: { tierMul: [0.65, 1.5, 2.5] },
+    draugr: { tierMul: [0.8, 1.55, 2.5] },
+    fire_elemental: { tierMul: [0.9, 1.6, 2.5] },
+    tempest_mage: { tierMul: [0.9, 1.65, 2.95] },
+    lightwarden: { tierMul: [1, 1.6, 3.2] },
+    warlock: { tierMul: [1, 1.65, 2.9] },
+    pyromancer: { tierMul: [1, 1.65, 2.9] },
+    stormhoof: { tierMul: [1, 1.65, 2.9] },
+    orc_warchief: { tierMul: [1, 1.65, 2.85] },
+    beholder: { tierMul: [0.95, 1.65, 2.0] },
+    cyclops: { tierMul: [0.8, 1.55, 2.8] },
+    brood_wyrm: { tierMul: [0.82, 1.55, 2.7] },
+    mind_flayer: { tierMul: [1.25, 1.8, 3.0] },
+    goblin_gyrocopter: { tierMul: [1, 1.6, 2.75] },
+    skeleton_dragon: { hp: 140, atk: 9 },
+    hound_rider: { tierMul: [1, 1.6, 2.7] },
+    roc: { tierMul: [0.9, 1.6, 2.5] },
+    goblin_pickpockets: { hp: 12, atk: 2.8, tierMul: [1, 1.6, 2.7] },
+    camp_paymaster: { hp: 40, atk: 8, tierMul: [1, 1.65, 2.9] },
+    orc_bounty_taker: { hp: 130, atk: 13 },
+    goblin_moneylender: { hp: 72, atk: 11.5, tierMul: [1, 1.6, 2.7] },
+    coin_baron: { hp: 240, atk: 20, tierMul: [1, 1.6, 2.7] },
+    coinheart_golem: { hp: 450, atk: 31, armor: 35, tierMul: [1, 1.6, 2.7] },
+    chain_queen2: { hp: 1230, atk: 60 },
+  };
+  for (const id in XT) { const d = G.UNITS[id]; if (d) Object.assign(d, XT[id]); }
+  // ===== /cross-tier =====
   // v0.9.1: at common and uncommon, squads (2+ bodies) outclassed single units of the same rarity (dire wolves shredding the
   // bear), so squads lose 5% health and attack and single units gain 5% (health to the nearest whole point, attack to 0.1)
   for (const id in G.UNITS) {
@@ -110,7 +155,7 @@
   // learned to kite and flyers to dive, so they start a little sturdier: +6% attack, +8% health (+12% for the slowest, speed 20 or less)
   G.HEAVY_BUFF = [];
   for (const id in G.UNITS) {
-    const d = G.UNITS[id]; if (!d || d.hidden || d.enemyOnly || d.ranged || d.rarity === 'mythic' || (d.count || 1) !== 1) continue;
+    const d = G.UNITS[id]; if (!d || d.hidden || d.enemyOnly || d.ranged || d.rarity === 'mythic' || d.rarity === 'legendary' || (d.count || 1) !== 1) continue; // (legendaries: v0.9.17 numbers are final)
     if (!d.heavy && !((d.speed || 99) <= 22)) continue;
     d.hp = Math.round(d.hp * ((d.speed || 99) <= 20 ? 1.12 : 1.08)); d.atk = Math.round(d.atk * 1.06 * 10) / 10; G.HEAVY_BUFF.push(id);
   }

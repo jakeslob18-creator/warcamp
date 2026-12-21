@@ -1,9 +1,13 @@
 // ===== WARCAMP — combat simulation =====
 // cfg: { biome, seed, allies:[{card,x,y}], enemies:[{card,x,y}], atkMul, tutorial }
 G.Battle = function (cfg) {
-  const A = G.Art, R = A.rng(cfg.seed || 1), S = G.Sfx || { play() {} };
+  const A = G.Art, R0 = A.rng(cfg.seed || 1), S = G.Sfx || { play() {} };
+  // R: the battle's seeded random stream. While a squad spawns, R draws from that squad's own stream (seeded by the battle
+  // and the squad): placing, moving or picking up units at deploy then never moves anyone else (the enemy army stays put)
+  let RS = R0; const R = () => RS();
+  const squadRng = (team, key) => { let h = (cfg.seed || 1) ^ (team ? 0x3c6ef372 : 0x1b873593); for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193); return A.rng(h); };
   G.SUDDEN_DEATH = G.SUDDEN_DEATH || 120;
-  const T = G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress, w: cfg.w, h: cfg.h, ship: cfg.ship });
+  const T = G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress, w: cfg.w, h: cfg.h, ship: cfg.ship, scene: cfg.scene });
   // player relics that act in combat (team 0 only)
   const REL = new Set(cfg.relics || (G.Run && G.Run.s && G.Run.s.relics) || []);
   const B = { T, units: [], proj: [], parts: [], decals: [], items: [], texts: [], bolts: [], rings: [],
@@ -90,7 +94,11 @@ G.Battle = function (cfg) {
       aspdMul: 1, ap: 1, critC: 0, backMul: 3, backBonus: 0, dodge: 0, fireRes: 0, burnHit: 0, ls: def.lifesteal || 0, bloodrage: 0, regen: def.regen || 0, stunImm: false, rangerK: 0, gobFrenzy: false,
     };
   }
-  function spawnCard(c, team) {
+  function spawnCard(c, team, idx) {
+    RS = squadRng(team, (team || c.card.uid == null ? '#' + idx : String(c.card.uid)) + ':' + c.card.id); // (enemies by their place in the army list, yours by card)
+    try { spawnSquad(c, team); } finally { RS = R0; }
+  }
+  function spawnSquad(c, team) {
     const def = G.UNITS[c.card.id], n = c.card.n || G.tierStats(def, c.card.tier || 1).count;
     const cols = Math.ceil(Math.sqrt(n)), sp = (def.count >= 3 ? 9 : 13) * G.SCALE;
     for (let i = 0; i < n; i++) {
@@ -99,8 +107,8 @@ G.Battle = function (cfg) {
       clampU(u); B.units.push(u);
     }
   }
-  cfg.allies.forEach((c) => spawnCard(c, 0));
-  cfg.enemies.forEach((c) => spawnCard(c, 1));
+  cfg.allies.forEach((c, i) => spawnCard(c, 0, i));
+  cfg.enemies.forEach((c, i) => spawnCard(c, 1, i));
 
   // ---------- traits (both teams) ----------
   function traitUnit(u) {
@@ -153,6 +161,22 @@ G.Battle = function (cfg) {
   // throw of what's in the hand), 'scoop' (stoop for a rock, heave it up overhead, hurl it), 'head' (a beast flings it with
   // a toss of the head). The shot leaves at the windup frame's hand (frame.hand, else its highest point) at the release.
   G.THROW = G.THROW || { wind: 0.3, follow: 0.26 };
+  // thrown weapons (THROW-AI). Sharp ones (blades, axes, spears) that hit sink in and stick (×sharp damage, more than a
+  // normal blow), and the thrower has lost it for this battle: it fights on with its fists (×fist melee damage). Blunt ones
+  // (clubs, maces, staves) bounce off (×blunt: a normal blow) and come down nearby, to be fetched and thrown again. A miss
+  // of either kind flies on past the target along its arc and comes down further on; the thrower walks over and picks it up.
+  // Big brutes would rather heave a boulder off the field (js/props.js: it hits harder) than throw their own weapon.
+  for (const [k, v] of Object.entries({ fist: 0.6, sharp: 1.5, blunt: 1.0, wChance: 0.4, grav: 300, keep: 4, fetchFight: 10, stats: { throws: 0, hits: 0, misses: 0, stuck: 0, bounced: 0, fetched: 0, deflected: 0, boulders: 0, rocks: 0, waitedForProp: 0 } })) if (G.THROW[k] == null) G.THROW[k] = v; // (defaults: tunable from outside)
+  G.SHARP_RE = /sword|axe|spear|lance|pike|pitchfork|trident|javelin|halberd|glaive|harpoon|shank|dagger|knife|blade|cleaver|sickle|scythe|scimitar|sabre|saber|rapier|katana|hatchet/;
+  G.BLUNT_RE = /club|mace|hammer|mallet|staff|torch|maul|flail|cudgel|rod|scepter|sceptre|anchor|oar|pick/;
+  G.weaponClass = (w) => (!w ? null : G.SHARP_RE.test(w) ? 'sharp' : G.BLUNT_RE.test(w) ? 'blunt' : null); // (bite, fists, claws, whips, chains, bows, wands: nothing to throw)
+  // what a melee unit throws at a flyer it can't reach: its own weapon (more damage than a rock) if it has one to throw and
+  // still holds it; big brutes heave a boulder instead; whips and bosses' weapons stay in hand
+  function throwKind(u) {
+    const w = u.def.weapon || '', cls = G.weaponClass(w);
+    if (!cls || u.unarmed || u.disarmed || u.club || (u.card && u.card.boss) || u.def.noThrow || /whip|chain|claw|bow|wand|twinblades/.test(w)) return null;
+    return { how: !G.hasUnarmed || G.hasUnarmed(u.spr) ? 'own' : 'side', cls };
+  }
   function throwStyle(u, kind) { const w = u.def.weapon; if (kind === 'rock' || kind === 'boulder') return w === 'bite' || u.def.body === 'quad' ? 'head' : 'scoop'; return 'arm'; }
   function throwAct(u, t, o, opt = {}) {
     if (!t || !u.spr) return false;
@@ -179,7 +203,8 @@ G.Battle = function (cfg) {
         A.done = true; const h = throwHand(u), o = Object.assign({}, A.o, { x: h.x, y: h.y, z: h.z, sx: h.x, sy: h.y, sz: h.z, dir: u.face });
         if (o.kind === 'weapon' && !o.img && G.weaponImg) o.img = G.weaponImg(u);
         shoot(u, t, o); FX.dust(u.x + u.face * 2, u.y, A.style === 'arm' ? 3 : 5); // (shoot plays the throw)
-        if (A.opt.unarm) { u.unarmed = true; u.item = { flying: true, t0: B.time }; } // empty-handed until it comes down, then off to fetch it
+        if (A.opt.unarm) { u.unarmed = true; u.item = { flying: true, t0: B.time }; } // empty-handed until it comes down (a miss: off to fetch it; a hit: it's gone)
+        if (o.kind === 'weapon') G.THROW.stats.throws++; else if (o.kind === 'boulder') G.THROW.stats.boulders++; else if (o.kind === 'rock') G.THROW.stats.rocks++;
         if (A.opt.onRelease) { try { A.opt.onRelease(B.api, u, t, h); } catch (e) { warnOnce('throw.onRelease', e); } } // h: the hand it left from
       }
     } else if (A.t >= A.T1 + A.T2) u.throwA = null;
@@ -328,6 +353,7 @@ G.Battle = function (cfg) {
       }
     }
     t.alive = false; t.hp = 0;
+    if (t.stuckW) dropStuck(t); // the weapons stuck in it fall off with the body
     if (t.swallowed) { const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
     const infects = !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
     if (pd === 'vanish' || o.vanish) { /* e.g. a severed kraken arm slithering back into the sea; prey swallowed whole by the wurm */ }
@@ -340,14 +366,19 @@ G.Battle = function (cfg) {
       B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: src.team, uid: (src.card && src.card.uid) || 'z' });
     runPassive(src, 'onKill', t);
   }
-  // badly hurt: blood drips, stone dust, sparks, embers or flickering wisps, by material
+  // badly hurt, by material: blood / ichor drips, a treant's falling leaves and weeping sap, a machine's sparking joints
+  // and a smoking vent, stone grit and flakes, bone dust, meltwater, embers, a mimic's dropped coin, a spirit's wisps
   function hurtFx(u) {
-    const mat = G.matOf(u.def), x = u.x + (R() - 0.5) * u.rad * 1.2, z = u.alt + u.z + u.spr.h * (0.25 + R() * 0.5);
-    if (mat === 'flesh' || mat === 'undead') FX.drip(x, u.y, z, G.bloodOf(u.def)[1]);
+    const mat = G.matOf(u.def), x = u.x + (R() - 0.5) * u.rad * 1.2, z = u.alt + u.z + u.spr.h * (0.25 + R() * 0.5), hl = G.hurtLvl(u), top = u.alt + u.z + u.spr.h * 0.85;
+    if (mat === 'flesh' || mat === 'undead' || mat === 'ichor') FX.drip(x, u.y, z, G.bloodOf(u.def)[1]);
+    else if (mat === 'infernal') { if (R() < 0.5) FX.drip(x, u.y, z, G.bloodOf(u.def)[1]); else FX.fireBit(x, u.y, z); }
     else if (mat === 'magma') FX.fireBit(x, u.y, z);
-    else if (mat === 'metal') FX.mote(x, u.y, z, R() < 0.5 ? '#ffd080' : '#ffffff', 0.3);
+    else if (mat === 'wood') { if (R() < 0.6) FX.leaf(x, u.y, u.alt + u.z + u.spr.h * (0.55 + R() * 0.4)); else FX.drip(x, u.y, z, G.bloodOf(u.def)[1]); }
+    else if (mat === 'metal') { FX.sparks(x, u.y, z, hl >= 3 ? 4 : 2); if (hl >= 3 && R() < 0.45) FX.smoke(u.x + (R() - 0.5) * u.rad * 0.6, u.y, top); else if (R() < 0.2) FX.drip(x, u.y, z, '#141218'); }
     else if (mat === 'spirit') FX.mote(x, u.y, z, G.elemColOf(u.def), 0.5);
-    else FX.drip(x, u.y, z, mat === 'ice' ? '#d8f0ff' : '#9a9288');
+    else if (mat === 'chest') { if (R() < 0.35) FX.coin(x, u.y, z); else FX.drip(x, u.y, z, '#6a4a2a'); }
+    else if (mat === 'bone') FX.mote(x, u.y, z, R() < 0.5 ? '#d8d0bc' : '#a8a090', 0.5);
+    else FX.drip(x, u.y, z, mat === 'ice' ? '#d8f0ff' : '#9a9288'); // meltwater, grit
   }
   function heal(u, amt) { if (!u.alive) return; amt *= seared(u); const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt); statHeal(CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); if (u.hp > u.maxhp * 0.5) u.wounds.length = Math.min(u.wounds.length, 2); FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 6); }
   function knockDown(t) {
@@ -423,7 +454,7 @@ G.Battle = function (cfg) {
       const gap = Math.min(d * 0.75, 48 * G.SCALE), p1 = { x: u.x + dx / d * gap, y: u.y + dy / d * gap, big: u.big, spr: u.spr }; clampU(p1);
       const dv = u.dive = { x0: u.x, y0: u.y, x1: p1.x, y1: p1.y, t0: B.time, dur: 0.8, H: 52 * G.SCALE, Lb: 175 * G.SCALE, col, inNew: false, outOld: false };
       u.face = Math.sign(dx) || u.face;
-      (B.sortFx || (B.sortFx = [])).push({ y: Math.max(dv.y0, dv.y1) + 0.5, done: (bt) => bt - dv.t0 > dv.dur, draw(c, bt) { G.WurmFx.arch(c, dv, bt); } }); // (drawn in the field's depth order: js/fx.js)
+      (B.sortFx || (B.sortFx = [])).push({ y: Math.max(dv.y0, dv.y1) + 0.5, done: (bt) => bt - dv.t0 > dv.dur || !u.alive, draw(c, bt) { G.WurmFx.arch(c, dv, bt); } }); // (killed mid-dive: its corpse takes over) // (drawn in the field's depth order: js/fx.js)
       if (FX.clods) FX.clods(u.x, u.y, 10, col);
     }
   }
@@ -454,6 +485,65 @@ G.Battle = function (cfg) {
     B.proj.push(Object.assign({ x: sx, y: sy, z: sz, sx, sy, sz, tx, ty, tz, t: 0, T: fl, arc: o.arc != null ? o.arc : d * 0.12, src: u, tgt: t, spin: 0 }, o));
     S.play(o.kind === 'arrow' ? 'bow' : ['arcane', 'firebolt', 'fireball', 'bolt', 'frost', 'lightning', 'eye', 'radiant', 'acid', 'poison'].includes(o.kind) ? 'zap' : 'throw');
   }
+  // ---------- thrown weapons: where they end up ----------
+  function weaponLands(p, t, hit, blocked) {
+    const W = G.THROW, src = p.src, own = !!(p.own && src);
+    if (p.drop || p.cont) { // falling off a body, or the end of a miss's flight: it lies where it comes down
+      const it = layItem(p.tx, p.ty, p, own && !p.drop ? src : null);
+      if (own && !p.drop && src.alive && src.item && src.item.flying) { src.item = it; it.keepFor = src; } // the thrower goes to fetch it
+      return; }
+    if (hit && !blocked && (p.wcls || G.weaponClass(p.weapon || p.wshape)) === 'blunt') { // a club / mace / staff: it bounces off and comes down nearby, to be fetched and thrown again
+      W.stats.hits++; W.stats.bounced++; FX.text(p.tx, p.ty - p.tz - 8, 'BONK!', '#fff', 0.9); S.play('thud');
+      ricochet(p, t, own); return; }
+    if (hit && !blocked) { // a blade / axe / spear sinks in: the thrower won't see it again this fight
+      W.stats.hits++; stickWeapon(t, p); FX.text(p.tx, p.ty - p.tz - 8, 'HIT!', '#fff', 0.9);
+      if (own) disarm(src);
+      return; }
+    if (blocked) { W.stats.deflected++; // glanced off the shield: it clatters down at the bearer's feet (the thrower may still go for it)
+      const it = layItem(t.x + (t.blockDir || 1) * (t.rad + 4) + (R() - 0.5) * 6, t.y + (R() - 0.5) * 6, p, own ? src : null);
+      if (own && src.alive && src.item && src.item.flying) { src.item = it; it.keepFor = src; }
+      return; }
+    // a miss: it doesn't drop dead out of the air, it keeps going along its arc and comes down further on
+    W.stats.misses++; FX.text(p.tx, p.ty - p.tz - 8, 'miss', '#9aa', 0.9);
+    const T0 = Math.max(0.05, p.T), vx = (p.tx - p.sx) / T0, vy = (p.ty - p.sy) / T0, vz = ((p.tz - p.sz) - 4 * p.arc) / T0, z0 = Math.max(0, p.tz);
+    const g = W.grav; let t2 = Math.max(0.12, (vz + Math.sqrt(vz * vz + 2 * g * z0)) / g);
+    let lx = p.tx + vx * t2, ly = p.ty + vy * t2;
+    const k = Math.min(1, ...[[lx, X0, X1, p.tx], [ly, Y0, Y1, p.ty]].map(([v, lo, hi, v0]) => (v < lo ? (v0 - lo) / Math.max(1e-3, v0 - v) : v > hi ? (hi - v0) / Math.max(1e-3, v - v0) : 1)).map((q) => Math.max(0.15, q)));
+    if (k < 1) { t2 *= k; lx = p.tx + vx * t2; ly = p.ty + vy * t2; } // (it hits the edge of the field sooner)
+    const zEnd = Math.max(0, z0 + vz * t2 - g * t2 * t2 / 2); // (cut short by the field's edge it may still be up a little: it drops from there as it lands)
+    B.proj.push(Object.assign({}, p, { x: p.tx, y: p.ty, z: z0, sx: p.tx, sy: p.ty, sz: z0, tx: lx, ty: ly, tz: zEnd, t: 0, T: t2, arc: (g * t2 * t2) / 8, tgt: null, cont: true, chance: 0, done: false, braced: true, tOff: (p.tOff || 0) + p.t }));
+  }
+  // a blunt weapon glancing off: it springs back up and away (back toward the side it came from), tumbling, and lands nearby
+  function ricochet(p, t, own) {
+    const dir = Math.sign(p.tx - p.sx) || 1, z0 = Math.max(0, p.tz), up = 46 + R() * 30, g = G.THROW.grav, back = 18 + R() * 22;
+    const T2 = (up + Math.sqrt(up * up + 2 * g * z0)) / g, lx = Math.max(X0, Math.min(X1, p.tx - dir * back)), ly = Math.max(Y0, Math.min(Y1, p.ty + (R() - 0.5) * 16));
+    for (let i = 0; i < 4; i++) FX.mote(p.tx, p.ty, z0, '#fff2c0', 0.18); // a little burst where it struck
+    B.proj.push(Object.assign({}, p, { x: p.tx, y: p.ty, z: z0, sx: p.tx, sy: p.ty, sz: z0, tx: lx, ty: ly, tz: 0, t: 0, T: T2, arc: Math.max(4, (up * T2 + z0) / 4), dir: -dir, tgt: null, cont: true, chance: 0, done: false, braced: true, tOff: (p.tOff || 0) + p.t, bounce: true, own }));
+  }
+  function layItem(x, y, p, owner) {
+    const it = { x: Math.max(X0, Math.min(X1, x)), y: Math.max(Y0, Math.min(Y1, y)), owner, kind: p.weapon || p.wshape, img: p.img || null, wshape: p.wshape || null, t: B.time };
+    B.items.push(it); B.items = B.items.filter((q) => q.keepFor ? q.keepFor.alive && q.keepFor.item === q : B.time - q.t < 6); // the owner's own (it is coming for it) stays; the rest fade
+    if (p.cont || p.drop) { FX.dust(it.x, it.y, 3); S.play('clank'); }
+    return it;
+  }
+  // a blade / spear / axe sunk into a body: drawn on it (js/fx.js G.drawStuck) until it dies, then it falls off
+  function stickWeapon(t, p) {
+    if (!t || !t.alive) { layItem(p.tx, p.ty, Object.assign({}, p), null); return; } // (it killed it: it lies by the body)
+    const W = G.THROW; W.stats.stuck++;
+    const side = Math.sign(p.sx - t.x) || -(t.face || 1), rel = side * (t.face || 1); // +1: it came at its front
+    const T0 = Math.max(0.05, p.T), vx = (p.tx - p.sx) / T0, vz = ((p.tz - p.sz) - 4 * p.arc) / T0;
+    const a = Math.atan2(-vz, Math.abs(vx) || 1); // the angle it was travelling at (down is +)
+    const h = (t.spr && t.spr.h) || 20, hz = Math.max(4, Math.min(h * 0.85, p.tz - (t.alt || 0) - (t.z || 0)));
+    const w = { img: p.img || null, weapon: p.weapon || null, wshape: p.wshape || null, x: rel * (t.rad || 6) * (0.2 + R() * 0.35), y: -(hz * (0.85 + R() * 0.25)), a, rel, t: B.time };
+    (t.stuckW || (t.stuckW = [])).push(w); if (t.stuckW.length > W.keep) t.stuckW.shift();
+    t.flinch = Math.max(t.flinch || 0, 0.12);
+  }
+  function dropStuck(u) { // it's down: what was stuck in it falls to the ground beside it
+    for (const w of u.stuckW || []) { const x = u.x + w.x * (u.face || 1), z = (u.alt || 0) + (u.z || 0) - w.y;
+      B.proj.push({ kind: 'weapon', img: w.img, weapon: w.weapon, wshape: w.wshape, x, y: u.y, z, sx: x, sy: u.y, sz: z, tx: x + (R() - 0.5) * 12 + w.rel * -(u.face || 1) * 4, ty: u.y + (R() - 0.5) * 6, tz: 0, t: 0, T: 0.22 + Math.sqrt(Math.max(1, z)) * 0.05, arc: 3, src: null, tgt: null, drop: true, spin: 0, dir: R() < 0.5 ? -1 : 1 }); }
+    u.stuckW = null;
+  }
+  function disarm(u) { if (!u) return; u.disarmed = true; u.unarmed = true; u.item = null; } // its weapon is in someone: fists from here on
   function resolve(p) { const pc = CREDIT; if (!p.src) CREDIT = p.credit || pc || 'spells'; try { resolveP(p); } finally { CREDIT = pc; } }
   function resolveP(p) {
     if (p.aoe) {
@@ -485,13 +575,7 @@ G.Battle = function (cfg) {
       const a = Math.atan2(p.ty - p.sy, p.tx - p.sx); B.decals.push({ k: 'arrow', x: p.tx + Math.cos(a) * 90, y: p.ty + Math.sin(a) * 90, a });
     }
     if (hit && p.kind === 'boulder') FX.dust(p.tx, p.ty, 6);
-    if (p.weapon) { // thrown weapon falls to the ground; owner must go pick it up
-      const gx = hit ? t.x + (R() - 0.5) * 16 : p.tx + (R() - 0.5) * 20, gy = hit ? t.y + (R() - 0.5) * 10 : p.ty + (R() - 0.5) * 10;
-      const it = { x: Math.max(X0, Math.min(X1, gx)), y: Math.max(Y0, Math.min(Y1, gy)), owner: p.src, kind: p.weapon };
-      it.t = B.time; B.items.push(it); B.items = B.items.filter((q) => !(q.t != null && B.time - q.t > 5)); // it lies where it fell for a few seconds, then fades
-      if (p.src.item && p.src.item.flying) { p.src.item = null; p.src.unarmed = false; } // (the thrower has another in hand by now: the throw costs no more time than it used to)
-      FX.text(p.tx, p.ty - p.tz - 8, hit ? 'HIT!' : 'miss', hit ? '#fff' : '#9aa', 0.9);
-    }
+    if (p.kind === 'weapon') weaponLands(p, t, hit, blocked); // stuck in it, splintered, glanced off a shield, or flying on past
     if (p.onLand) { try { p.onLand(B.api, p, hit); } catch (e) { warnOnce('proj.onLand', e); } } // hit or miss, it comes down somewhere (thrown props, js/props.js)
   }
   function explode(x, y, r, dmg, src, o = {}) {
@@ -578,17 +662,19 @@ G.Battle = function (cfg) {
       }
     } else if (c.id === 'breath') {
       const t = u.tgt && u.tgt.alive ? u.tgt : enemiesOf(u)[0]; if (!t) { u.channel = null; return; }
-      if (flying(u)) strafe(u, t, Math.max(40, Math.min(dist(u, t), 110)), 0.3, dt); // a slow sideways drift: the flame sweeps across the line
-      u.face = Math.sign(t.x - u.x) || u.face; u.swing = 0.2;
-      if (c.t < (T3 ? 3.4 : 2.6)) { // breathing
-        const k = u.big ? 1 : 0.55, mx = u.x + u.face * 60 * k, my = u.y - u.alt - 30 * k, half = T3 ? 0.6 : 0.45;
-        const ang = Math.atan2(t.y - u.y, t.x - mx) + Math.sin(B.time * 3) * 0.35, len = (T3 ? 175 : 150) * k;
+      const k = u.big ? 1 : 0.55, half = T3 ? 0.6 : 0.45, len = (T3 ? 175 : 150) * k; u.swing = 0.2;
+      // on the wing it flies strafing runs and breathes ahead (breathPass); on the ground it breathes forward at its target
+      const P = u.grounded > 0 ? null : breathPass(u, t, dt, { len, mouth: 60 * k });
+      if (!P) u.face = Math.sign(t.x - u.x) || u.face;
+      if (c.t < (T3 ? 3.4 : 2.6) && (!P || P.on)) { // breathing
+        const mx = u.x + u.face * 60 * k, my = u.y - u.alt - 30 * k, back = P ? P.back : 0;
+        const ang = (P ? P.ang : fwdAng(u, mx, u.y, t.x, t.y, 0.9)) + Math.sin(B.time * 3) * 0.18, ox = mx - Math.cos(ang) * back, oy = u.y - Math.sin(ang) * back;
         for (let i = 0; i < (T3 ? 4 : 3); i++) FX.flame(mx, my + u.alt, u.alt + 30 * k, ang + (R() - 0.5) * half * 0.9, len);
         if (c.tick <= 0) {
           c.tick = 0.15;
           for (let s = 0.3; s <= 1; s += 0.23) { const fx = mx + Math.cos(ang) * len * s, fy = u.y + Math.sin(ang) * len * s; T.ignite(fx, fy, (10 * k + s * 8) * (T3 ? 1.3 : 1), T3 ? 1 : 0.8); if (T3 && R() < 0.3) T.scorch(fx, fy, 6); }
-          for (const v of enemiesOf(u)) { const a = Math.atan2(v.y - u.y, v.x - mx), d = Math.hypot(v.x - mx, v.y - u.y);
-            if (d < len && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < half) { damage(u, v, u.atk * u.ap * 0.22 * (T2 ? 1.35 : 1), { fire: true, pierce: true }); if (v.alive) applyStatus(v, 'burn', 3.5, 0, u); } }
+          for (const v of enemiesOf(u)) { const a = Math.atan2(v.y - oy, v.x - ox), d = Math.hypot(v.x - ox, v.y - oy);
+            if (d < len + back + v.rad && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < half + Math.atan2(v.rad, Math.max(4, d))) { damage(u, v, u.atk * u.ap * 0.22 * (T2 ? 1.35 : 1) * (T3 ? 0.55 : T2 ? 0.25 : 0.12), { fire: true, pierce: true }); if (v.alive) applyStatus(v, 'burn', T3 ? 2.6 : T2 ? 1.2 : 0.55, 0, u); } } // (strafing breath factors: DRAGON-FLIGHT, then BALANCE-LEAD v0.9.17 trimmed T1/T2 back to their old damage per breath)
         }
       }
     }
@@ -603,8 +689,35 @@ G.Battle = function (cfg) {
     const h = u.def.hybrid; if (u.rangeR == null) u.rangeR = u.range;
     let nd = 1e9, nv = null;
     for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed && !(h.ground && !reachUp(u, v))) { const dd = dist(u, v) - u.rad - v.rad; if (dd < nd) { nd = dd; nv = v; } } // (h.ground: only foes it can bite count: flyers overhead stay targets for its shots)
-    if (!u.meleeMode && nv && nd < (h.on || 34)) { u.meleeMode = true; u.range = h.range * G.SCALE; u.tgt = nv; u.retarget = 0.6; u._flee = false; }
-    else if (u.meleeMode && (!nv || nd > (h.off || 64))) { u.meleeMode = false; u.range = u.rangeR; u.retarget = 0; }
+    const enter = (v, why) => { u.meleeMode = true; u._hyWhy = why; u.range = h.range * G.SCALE; u.tgt = v; u.retarget = why === 'near' ? 0.6 : 0.9; u._flee = false; HY.enter[why]++; };
+    const leave = () => { u.meleeMode = false; u._hyWhy = null; u.range = u.rangeR; u.retarget = 0; };
+    if (B.time >= (u._hyNext || 0)) { u._hyNext = B.time + 0.4; u._hyPick = hyChoice(u, h); } // (re-weighed a couple of times a second)
+    const pick = u._hyPick;
+    if (!u.meleeMode && nv && nd < (h.on || 34)) enter(nv, 'near'); // one is right on top of it: blade out
+    else if (!u.meleeMode && pick && pick.melee) enter(pick.t, 'choice'); // worth walking in for: its blade hits far harder than its shots
+    else if (u.meleeMode && u._hyWhy === 'near' && (!nv || nd > (h.off || 64))) { if (pick && pick.melee) u._hyWhy = 'choice'; else leave(); }
+    else if (u.meleeMode && u._hyWhy === 'choice' && !(pick && pick.melee) && !(nv && nd < (h.on || 34))) leave();
+    if (u.meleeMode) HY.tMelee += 1; else HY.tRanged += 1;
+  }
+  // a hybrid weighs its two ways of fighting the foe it's after: the damage its shots would do from here over the rest of
+  // that duel, against its (much harder) melee blows once it has walked in. Walking in costs time (more against a shooter
+  // that backs away), a shield soaks shots but not a blade, and a melee brute that outclasses it up close isn't worth
+  // closing with. Hysteresis (enter at +12%, leave below -10%) keeps it from dithering.
+  const HY = G.HYBRID_AI = G.HYBRID_AI || { on: true, enterK: 1.12, stayK: 0.9, horizon: [2.5, 8], enter: { near: 0, choice: 0 }, tMelee: 0, tRanged: 0 };
+  function hyChoice(u, h) {
+    if (!HY.on) return null;
+    const t = u.tgt && u.tgt.alive && !u.tgt.gone ? u.tgt : null; if (!t || t.team === u.team) return null;
+    if (flying(t) && !flying(u) && (h.ground || !reachUp(u, t))) return { t, melee: false }; // can't get a blade on it
+    const spd = Math.max(1, u.speed * buff(u, 'spd')), reachM = h.range * G.SCALE + u.rad + t.rad, d = dist(u, t);
+    let walkT = Math.max(0, d - reachM) / spd; if (rngd(t) && !t.def.hybrid) walkT *= 1.4; // a shooter backs away as it comes
+    const shotHit = 0.9 * (t.blocker && !t.fighting ? 1 - (G.SHIELD_BLOCK || 0.75) * 0.7 : 1), aspd = Math.max(0.2, u.aspd);
+    const dpsR = (u.atk * (h.shot || 1) * shotHit) / aspd, dpsM = (u.atk * (h.melee || 1)) / aspd;
+    const H = Math.max(HY.horizon[0], Math.min(HY.horizon[1], t.hp / Math.max(1, dpsR)));
+    let mS = dpsM * Math.max(0, H - walkT); const rS = dpsR * H;
+    if (!rngd(t)) { const theirs = (t.atk * (t.def.hybrid ? t.def.hybrid.melee || 1 : 1)) / Math.max(0.2, t.aspd); if (t.hp * theirs > 1.6 * u.hp * dpsM) mS *= 0.7; } // a brute that would win the slugging match: keep shooting (and back away)
+    let crowd = 0; for (const v of B.units) if (v !== t && v.alive && !v.gone && v.team === t.team && !rngd(v) && !flying(v) && dist(v, t) < 40) crowd++; mS *= Math.pow(0.85, Math.min(4, crowd)); // walking into a pack
+    const k = u.meleeMode && u._hyWhy === 'choice' ? HY.stayK : HY.enterK;
+    return { t, melee: mS > rS * k, mS, rS };
   }
   function pickTarget(u) {
     const es = enemiesOf(u).filter((v) => v.invis <= 0);
@@ -674,6 +787,64 @@ G.Battle = function (cfg) {
     const px = t.x + Math.cos(b) * r, py = t.y + Math.sin(b) * r * 0.6;
     if (Math.hypot(px - u.x, py - u.y) > 3) moveTo(u, px, py, mul, dt);
     faceTo(u, t.x);
+  }
+  // ---------- breath passes ----------
+  // A flying breather doesn't hang over a foe breathing backwards: it flies strafing runs across the enemy line, always
+  // facing the way it flies, and breathes ahead and down. When the foes have all fallen behind its jaws (or it nears
+  // the edge of the field) it banks round, flame off for the turn, and comes back for another run.
+  // o: { len: cone length, mouth: how far ahead of the body the jaws are (ground px), spd: speed multiple, lane: hold the
+  // target's row, turn: bank time }. Returns { on, ang, dir, ox, oy }: on = the flame is lit this frame; ang = the cone's
+  // axis on the ground plane, always within ~40 degrees of the way it faces; (ox, oy) = the cone's origin, a little behind
+  // the jaws so a foe right under them still burns.
+  const BP_TILT = 0.7, BP_WAIT = 2.2; // the cone's most tilt off the way it faces; the most a breath waits (turning, closing in, flying clear) before it simply runs out
+  function aheadOf(u, dir, mx, len) { // foes ahead of the jaws, nearest first
+    const out = []; for (const v of enemiesOf(u)) { if (v.invis > 0 || v.gone || v.swallowed) continue; const ax = (v.x - mx) * dir; if (ax > -v.rad && ax < len + v.rad) out.push(v); }
+    return out.sort((a, b) => Math.abs(a.x - mx) - Math.abs(b.x - mx));
+  }
+  function breathPass(u, t, dt, o) {
+    const len = o.len || 100, mo = o.mouth || 0, turnT = o.turn || 0.5;
+    let P = u._bp;
+    if (!P || P.c !== u.channel) { // a new breath: run the way that has the most foes ahead of the jaws
+      const score = (dir) => { let s = 0; for (const v of aheadOf(u, dir, u.x + dir * mo, len + 70)) s += v === t ? 1.5 : 1; return s; };
+      const r = score(1), l = score(-1); let dir = r > l ? 1 : l > r ? -1 : 0;
+      if (!dir) { let cx = 0, n = 0; for (const v of enemiesOf(u)) if (!(v.invis > 0)) { cx += v.x; n++; } cx = n ? cx / n : t.x; // nothing ahead either way (it's over them): fly out of the crowd for a run-up
+        dir = r > 0 ? (Math.sign(t.x - u.x) || u.face) : (Math.sign(u.x - cx) || -u.face); if ((dir > 0 ? X1 - u.x : u.x - X0) < len * 0.6) dir = -dir; }
+      P = u._bp = { c: u.channel, dir, bank: 0, flip: false, lane: t.y, runs: 0 };
+      if (dir !== u.face) { P.bank = turnT * 0.6; P.flip = true; } // already facing the wrong way: a quick turn first
+    }
+    const sp = Math.max(36, u.speed * (o.spd || 1.6)) * buff(u, 'spd') * (u.status.frost ? 0.6 : 1);
+    const ahead0 = aheadOf(u, P.dir, u.x + P.dir * mo, len + 20), lead = ahead0.find((v) => v === t) || ahead0[0];
+    if (lead) P.lane += (lead.y - P.lane) * Math.min(1, dt * 1.5);
+    if (P.bank > 0) { // banking round: slow, the facing comes round half way through
+      P.bank -= dt; const k = Math.max(0, P.bank) / turnT;
+      if (P.flip && k < 0.5) { P.flip = false; P.dir = -P.dir; u.face = P.dir; }
+      const v = sp * (0.25 + Math.abs(k - 0.5)); // slowing into the turn, picking up out of it
+      u.x += P.dir * v * dt; u.y += Math.sign(P.lane - u.y) * Math.min(Math.abs(P.lane - u.y), sp * 0.5 * dt);
+      u.moving = true; clampU(u); if (u.channel && u.channel.t != null && (P.ext = (P.ext || 0) + dt) < BP_WAIT) u.channel.t += dt; // (the turn doesn't eat into the breath; capped)
+      return { on: false, ang: P.dir > 0 ? 0 : Math.PI, dir: P.dir, ox: u.x + P.dir * mo, oy: u.y };
+    }
+    u.face = P.dir;
+    const edge = P.dir > 0 ? X1 - u.x : u.x - X0;
+    // once nothing is left ahead of the jaws it flies on (faster) until it is clear of them all by a jaw's length, so
+    // that when it comes round they are all in front of it again; then it banks. The field's edge turns it too
+    let behind = false, clear = true;
+    if (!ahead0.length) for (const v of enemiesOf(u)) { if (v.invis > 0 || v.gone || v.swallowed) continue; const bx = (u.x - v.x) * P.dir; if (bx > -v.rad) { behind = true; if (bx < mo + 12 + v.rad) clear = false; } }
+    if ((!ahead0.length && behind && clear) || edge < 14 + u.rad) { P.bank = turnT; P.flip = true; P.runs++; }
+    u.x += P.dir * sp * (ahead0.length ? 1 : 2) * dt; // (flying clear of them, or closing in, it picks up speed) u.y += Math.sign(P.lane - u.y) * Math.min(Math.abs(P.lane - u.y), sp * 0.45 * dt); u.moving = true; clampU(u);
+    if (!ahead0.length) { // nothing in reach ahead (closing in, or flying clear): the flame waits, and the breath waits with it
+      if (u.channel && u.channel.t != null && (P.ext = (P.ext || 0) + dt) < BP_WAIT) u.channel.t += dt;
+      return { on: false, ang: P.dir > 0 ? 0 : Math.PI, dir: P.dir, ox: u.x + P.dir * mo, oy: u.y, back: 0 };
+    }
+    const mx = u.x + P.dir * mo, aim = lead || null;
+    let ang = P.dir > 0 ? 0 : Math.PI;
+    if (aim) { const dx = Math.max(24, Math.abs(aim.x - mx)), dy = aim.y - u.y; const tilt = Math.max(-BP_TILT, Math.min(BP_TILT, Math.atan2(dy, dx))); ang = P.dir > 0 ? tilt : Math.PI - tilt; }
+    const back = Math.min(26, mo * 0.5);
+    return { on: true, ang, dir: P.dir, ox: mx - Math.cos(ang) * back, oy: u.y - Math.sin(ang) * back, back };
+  }
+  // the axis of a cone breathed by a unit on the ground: toward its target, but never behind the way it faces
+  function fwdAng(u, mx, my, tx, ty, maxTilt) {
+    const m = maxTilt == null ? 1.0 : maxTilt, dx = Math.max(12, (tx - mx) * u.face), tilt = Math.max(-m, Math.min(m, Math.atan2(ty - my, dx)));
+    return u.face > 0 ? tilt : Math.PI - tilt;
   }
   // Melee flyers fight from the air: they stay up out of reach of ground melee (and between strikes), dive in to land
   // each strike on a ground target, then climb back out. Returns [altitude, rate] or null to keep the default.
@@ -847,7 +1018,8 @@ G.Battle = function (cfg) {
         if (best) { const near = enemiesOf(u).filter((q) => q !== v && q.alive && !flying(q) && Math.hypot(q.x - best.x, q.y - best.y) < 22), cx = near.reduce((a, q) => a + q.x, 0) / near.length, cy = near.reduce((a, q) => a + q.y, 0) / near.length;
           p.sweep = 'throw'; p.tgt = v; p.at = { x: cx, y: cy }; p.t = 0.08; u.atkT = aspd * G.SWEEP.slow; return true; } } }
     p.sweep = k; p.knock = k === 'slam' ? 45 : k === 'tail' ? 40 : 28; u.atkT = aspd * G.SWEEP.slow; u.swingKind = 'sweep';
-    if (k === 'spin' || k === 'tail') { p.t = 0.17; u.spinFor = 0.3; u.spinRate = 21; u.spinTrail = k === 'tail' ? 0 : 1; } // a full turn: the polearm or the tail sweeps round
+    if (k === 'spin') { p.t = 0.17; u.spinFor = 0.3; u.spinRate = 21; u.spinTrail = 1; } // a full turn: the polearm sweeps round
+    else if (k === 'tail') { p.t = 0.2; u.tailWhip = 0.52; u.swing = 0; } // coil, then a half turn away so the tail lashes round in front, and back (js/motion.js)
     else if (k === 'slam') { p.t = 0.2; u.swing = 0.34; } // a heavy wind-up, then down it comes
     else { p.t = 0.12; u.swing = 0.3; } // a wide slash / swipe
     return true;
@@ -900,7 +1072,7 @@ G.Battle = function (cfg) {
       if (g.t >= G.WurmFx.GULP.end) u.gulp = null; }
     u.moving = false; u.flash = Math.max(0, u.flash - dt); u.swing = Math.max(0, u.swing - dt); if (u.flinch > 0) u.flinch -= dt; if (u.riseT > 0) u.riseT -= dt;
     u.fighting = false; if (u.blockT > 0) u.blockT = Math.max(0, u.blockT - dt); if (u.blockK > 0) u.blockK = Math.max(0, u.blockK - dt / 0.16);
-    { const hl = G.hurtLvl(u); if (hl >= 2 && R() < dt * (hl >= 3 ? 3 : 1.3)) hurtFx(u); }
+    { const hl = G.hurtLvl(u); if (hl >= 2 ? R() < dt * (hl >= 3 ? 3 : 1.3) : hl === 1 && G.matOf(u.def) !== 'flesh' && R() < dt * 0.45) hurtFx(u); } // (a first leaf, spark or flake already at light damage; flesh stays clean till badly hurt)
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
     for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt, b.by || u); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
     if (u.regen) healQ(u, u.regen * u.maxhp * dt, u);
@@ -947,7 +1119,7 @@ G.Battle = function (cfg) {
     let want = u.grounded > 0 ? 0 : u.channel && u.channel.id === 'breath' ? (u.big ? 46 : 30) : u.hover ? 24 : 0, arate = 2.5;
     if (u.def.fly && !rngd(u) && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } }
     u.alt += (want - u.alt) * Math.min(1, dt * arate * (u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1)); // climbing rides the wingbeats too
-    if (u.channel) { channelTick(u, dt); return; }
+    if (u.channel) { channelTick(u, dt); if (u.moving) finishStep(u, ox, oy, dt); return; } // (a breath pass flies while it channels)
     if (u.grab) { grabTick(u, dt); finishStep(u, ox, oy, dt); return; }
     if (u.snatchNext && (u.snatchNext.t -= dt) <= 0) { // the second snatch (Roc T3): the nearest prey it can still lift
       const o = u.snatchNext.o; u.snatchNext = null; const v = enemiesOf(u).filter((w) => canSnatch(u, w, o.medium)).sort((a, b) => dist(u, a) - dist(u, b))[0];
@@ -966,11 +1138,15 @@ G.Battle = function (cfg) {
       onBasicHit(u, p.tgt, eff);
       if (p.back) { FX.text(p.tgt.x, p.tgt.y - 26, 'BACKSTAB!', '#ff4a6a', 1.3); S.play('crit'); } else if (p.crit) S.play('crit'); } } }
     // unarmed: go fetch the weapon
-    if (u.unarmed) {
+    if (u.unarmed && !u.disarmed) { // (disarmed: its weapon is stuck in someone, it fights on with its fists)
       const it = u.item;
-      if (it && it.flying) { if (B.time - it.t0 > 3) { u.unarmed = false; u.item = null; } } // its weapon is in the air: empty-handed until it comes down
-      else if (!it || !B.items.includes(it)) { u.unarmed = false; }
-      else { u.atkT -= dt; moveTo(u, it.x, it.y, 1.15, dt); if (Math.hypot(it.x - u.x, it.y - u.y) < 4) { B.items.splice(B.items.indexOf(it), 1); u.unarmed = false; u.item = null; S.play('pickup'); } finishStep(u, ox, oy, dt); return; }
+      if (it && it.flying) { if (B.time - it.t0 > 6) { u.unarmed = false; u.item = null; } } // its weapon is in the air: empty-handed until it comes down
+      else if (!it || !B.items.includes(it)) { u.unarmed = false; u.item = null; }
+      else { // walk over and pick it up (unless something is right on top of it: then it fights with its fists for now)
+        const near = u.tgt && u.tgt.alive && !flying(u.tgt) && !rngd(u.tgt) && reachDist(u, u.tgt) < u.range + u.rad + u.tgt.rad + G.THROW.fetchFight;
+        if (u.stoopT > 0) { u.stoopT -= dt; u.vx *= 0.5; u.vy *= 0.5; if (u.stoopT <= 0) { const k = B.items.indexOf(it); if (k >= 0) B.items.splice(k, 1); u.unarmed = false; u.item = null; S.play('pickup'); G.THROW.stats.fetched++; } finishStep(u, ox, oy, dt); return; }
+        if (!near) { u.atkT -= dt; moveTo(u, it.x, it.y, 1.15, dt); if (Math.hypot(it.x - u.x, it.y - u.y) < 4) { u.stoopT = 0.2; u.swing = 0; FX.dust(it.x, it.y, 2); } finishStep(u, ox, oy, dt); return; }
+      }
     }
     u.retarget -= dt;
     if (u.def.hybrid) hybridMode(u);
@@ -994,13 +1170,16 @@ G.Battle = function (cfg) {
       // a flyer swooping at this unit: brace instead of throwing, so the blade is ready when it comes down
       const diving = t.tgt === u && d < reach + 40 && t.def.fly && !rngd(t);
       if (diving) { faceTo(u, t.x); if (d > reach * 0.8) moveTo(u, t.x, t.y, 0.6, dt); finishStep(u, ox, oy, dt); return; }
-      if (d < 120 && u.atkT <= 0) {
-        u.atkT = aspd * 1.6; u.swing = 0.3; faceTo(u, t.x, 1);
-        if (u.heavy) shoot(u, t, { kind: 'boulder', dmg: u.atk * 0.9, chance: 0.55, poise: u.atk * 1.6, speed: 160, arc: 16 });
-        else if (u.def.weapon !== 'bite' && u.def.weapon !== 'fists') { u.swing = 0;
-          if (!G.hasUnarmed || G.hasUnarmed(u.spr)) throwAct(u, t, { kind: 'weapon', weapon: u.def.weapon, dmg: u.atk * 0.8, chance: 0.4, poise: u.atk * 1.2, speed: 170, arc: 8 }, { unarm: true }); // cocks the weapon back and hurls it
-          else throwAct(u, t, { kind: 'weapon', wshape: /axe|cleaver/.test(u.def.weapon || '') ? 'hatchet' : /club|staff|mace|hammer/.test(u.def.weapon || '') ? 'club' : 'knife', dmg: u.atk * 0.8, chance: 0.4, poise: u.atk * 1.2, speed: 170, arc: 8 }); } // (a body whose art can't let go of its weapon: hurls a sidearm instead, nothing to fetch)
-        else { u.swing = 0; throwAct(u, t, { kind: 'rock', dmg: u.atk * 0.5, chance: 0.4, poise: u.atk, speed: 170, arc: 10 }); } // grabs a rock and lets fly
+      const waitProp = G.Props && G.Props.prefer && u.atkT <= 0 && d < 120 && G.Props.prefer(B.api, u, t); // a boulder lies within reach: that hits harder than its own weapon
+      if (waitProp) G.THROW.stats.waitedForProp++;
+      const waitOwn = u.unarmed && !u.disarmed && !!u.item; // its own weapon is still coming down / lying there to fetch: no rock meanwhile
+      if (d < 120 && u.atkT <= 0 && !waitProp && !waitOwn) {
+        u.atkT = aspd * 1.6; u.swing = 0; faceTo(u, t.x, 1);
+        const W = G.THROW, wk = throwKind(u), wo = wk && { kind: 'weapon', wcls: wk.cls, dmg: u.atk * W[wk.cls], chance: W.wChance, poise: u.atk * (wk.cls === 'blunt' ? 1.4 : 1.2), speed: 170, arc: 8, knock: wk.cls === 'blunt' ? 30 : 0 };
+        if (wk && wk.how === 'own') throwAct(u, t, Object.assign(wo, { weapon: u.def.weapon, own: true }), { unarm: true }); // cocks its own weapon back and hurls it (sharp + hit: gone; blunt, or a miss: it fetches it)
+        else if (wk) throwAct(u, t, Object.assign(wo, { wshape: /axe|cleaver/.test(u.def.weapon || '') ? 'hatchet' : wk.cls === 'blunt' ? 'club' : 'knife' })); // (a body whose art can't let go of its weapon: hurls a sidearm instead, nothing to fetch)
+        else if (u.heavy) throwAct(u, t, { kind: 'boulder', dmg: u.atk * 0.9, chance: 0.55, poise: u.atk * 1.6, speed: 160, arc: 16 }); // a big body with nothing to throw stoops, tears a lump off the ground and heaves it
+        else throwAct(u, t, { kind: 'rock', dmg: u.atk * 0.5, chance: 0.4, poise: u.atk, speed: 170, arc: 10 }); // fists / jaws / its weapon already gone: grabs a rock
       } else if (d > 90 && !u.def.holeFight) moveTo(u, t.x, t.y, 1, dt);
       finishStep(u, ox, oy, dt); return;
     }
@@ -1026,7 +1205,7 @@ G.Battle = function (cfg) {
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {
         const back = u.def.rogue && u.invis > 0; u.swingKind = 'melee';
-        u.pend = { t: u._lash ? 0.2 : 0.1, tgt: t, dmg: u.atk * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club };
+        u.pend = { t: u._lash ? 0.2 : 0.1, tgt: t, dmg: u.atk * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club };
         if (back) { u.invis = 0; u.backBonus = 0; } u.shotMul = 1;
         if (back || !sweepTry(u, t, aspd)) S.play(u.heavy ? 'swish' : 'slash'); // mobbed by small foes: a big unit sweeps them instead
       }
@@ -1048,7 +1227,7 @@ G.Battle = function (cfg) {
     u.walkVis = u.moving || u._mvHold > 0;
     if (u.moving) u.anim += G.Motion ? G.Motion.animStep(u, Math.hypot(u.x - ox, u.y - oy), dt) : dt * Math.max(4, u.speed / 5); // legs keep pace with the ground
     // footprints: one print per stride, alternating feet (heavy feet crush grass to dirt)
-    if (u.alt < 4 && u.z < 1) {
+    if (u.alt < 4 && u.z < 1 && !u.def.hop) { // (a hopper leaves its print where it lands: js/motion.js)
       const md = Math.hypot(u.x - ox, u.y - oy);
       if (md > 0.01 && md < 20) {
         u.stride += md;
@@ -1286,6 +1465,7 @@ G.Battle = function (cfg) {
     label: (u, s) => label(u, s), stun: (u, s) => stunU(u, s), resist: resistOf,
     canSnatch: (u, v, medium) => canSnatch(u, v, medium), snatch: (u, v, o) => { if (!canSnatch(u, v, o && o.medium)) return false; u.snatch = { v, o: o || {}, t: 0 }; return true; }, // the Roc's Sky Snatch
     rope: (o) => freeRope(o), // physics rope driven by an ability (see the rope section above)
+    breathPass: (u, t, dt, o) => breathPass(u, t, dt, o || {}), BP_WAIT, fwdAng: (u, mx, my, tx, ty, m) => fwdAng(u, mx, my, tx, ty, m), // strafing breath runs / a ground breather's forward cone
     moveTo: (u, x, y, mul, dt) => moveTo(u, x, y, mul == null ? 1 : mul, dt), faceTo: (u, x) => faceTo(u, x, 1), reachUp: (u, t) => reachUp(u, t), rngd: (u) => rngd(u), // (js/props.js walks a giant to a rock)
   };
   B.start = () => { B.started = true; S.play('horn'); for (const u of B.units.slice()) runPassive(u, 'onStart'); if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)

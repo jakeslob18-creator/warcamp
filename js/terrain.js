@@ -9,6 +9,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const W = Math.max(640, Math.round((opts.w || 640) / 4) * 4), H = Math.max(272, Math.round((opts.h || 272) / 4) * 4), DX = W - 640, DY = H - 272, CS = 4, CW = W / CS, CH = H / CS, N = CW * CH, NP = W * H;
   const GRASS = 0, DIRT = 1, BURNT = 2, WATER = 3, CRATER = 4;
   const type = new Uint8Array(N), fuel = new Float32Array(N), fire = new Float32Array(N), blood = new Float32Array(N), natural = new Uint8Array(N);
+  const bk = new Uint8Array(N), SPAL = [null], SKEY = new Map(); // each cell's stain colour (0 = ordinary red blood; else SPAL[k] = [r,g,b,mix]: ichor, sap, oil, grit, bone dust...)
   const [cv, g] = A.canvas(W, H);
   const burning = new Set();
   const T = { W, H, CS, cv, trees: [], decor: [], biome: B, onSpawn: null };
@@ -20,6 +21,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   T.solidsAt = (y) => { const out = [];
     if (T.camp !== false && y >= 54 && y <= 232 + DY && !(y > 131 + DY / 2 && y < 165 + DY / 2)) out.push({ x0: T.campX - 6, x1: T.campX, h: 24, side: 1 }); // a little above the stakes' tips: nothing tumbles in over them
     if (T.wallX != null) out.push({ x0: T.wallX, x1: T.wallX + 24, h: 400, side: -1 }); // the castle stands to the field's edge: nothing goes over it
+    if (T.sceneSolids) for (const q of T.sceneSolids) if (y >= q.y0 && y <= q.y1 && !(q.gap && y > q.gap[0] && y < q.gap[1])) out.push(q); // the enemy's palisade / den rock / boss castle (js/scenery.js)
     return out; };
   const STYLE = ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'][biomeIdx] || 'lush';
   const SNOWY = STYLE === 'snow' || STYLE === 'ice';
@@ -65,6 +67,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const KEY = biomeIdx + ':' + (seed || 1) + (FORT ? ':f' : '') + ':' + W + 'x' + H, CACHE = G._tcache || (G._tcache = new Map()), HIT = CACHE.get(KEY);
   let wn, gi, gv, di, soil, wm, wi, shore, glowPts, waterPts, wf;
   const pm = new Uint8Array(NP), pd = new Uint8Array(NP); // footprints: flatten amount, heavy imprint (1 inner, 2 rim)
+  const pc = new Uint8Array(NP); // craters, per pixel so they stay round: 1 scorched ring, 2 bowl, 3 thrown-up lip
   const clone = (o) => Object.assign({}, o, { img: null });
   if (HIT) {
     ({ wn, gi, gv, di, soil, wm, wi, shore, glowPts, waterPts, wf } = HIT);
@@ -349,7 +352,13 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         }
         if (shore[p]) { const q = shore[p] === 2 ? 0.62 : 0.3; r += (SHR - r) * q; gg += (SHG - gg) * q; b += (SHB - b) * q; }
       }
-      if (bl > 0 && n < bl) { const dk = SNOWY ? 1.15 : 1; r = (110 + n * 50) * dk; gg = 10; b = 14; }
+      const q = pc[p]; if (q && !(t === WATER && wm[p])) { // a crater mark painted over whatever the cell is
+        if (q === 2) { const m = n < 0.5 ? 0.5 : 0.66; r = dcol[0] * m; gg = dcol[1] * (m - 0.04); b = dcol[2] * (m - 0.06); if (n > 0.96) { r = bcol[0] * 0.8; gg = bcol[1] * 0.8; b = bcol[2] * 0.8; } }
+        else if (q === 3) { r = dcol[0] * 0.84; gg = dcol[1] * 0.8; b = dcol[2] * 0.76; }
+        else { const m = n < 0.3 ? 0.7 : 1; r = bcol[0] * m; gg = bcol[1] * m; b = bcol[2] * m; } }
+      if (bl > 0 && n < bl) { const k = bk[i];
+        if (!k) { const dk = SNOWY ? 1.15 : 1; r = (110 + n * 50) * dk; gg = 10; b = 14; }
+        else { const sc = SPAL[k], mx = sc[3], v = 0.8 + n * 0.45; r = r * (1 - mx) + sc[0] * v * mx; gg = gg * (1 - mx) + sc[1] * v * mx; b = b * (1 - mx) + sc[2] * v * mx; } } // a pool of its own colour, or a dusting (mix < 1)
       const o = p * 4; D[o] = r; D[o + 1] = gg; D[o + 2] = b; D[o + 3] = 255;
     }
   }
@@ -365,10 +374,29 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
 
   // ---------- interactions ----------
   T.trample = (x, y, r, amt) => each(x, y, r, (i) => { if (type[i] === GRASS) { fuel[i] -= amt; if (fuel[i] <= 0.05) { type[i] = DIRT; fuel[i] = 0; } paintCell(i); } });
-  T.bleed = (x, y, amt) => { const i = idx(x, y); if (i < 0) return; blood[i] = Math.min(0.9, blood[i] + amt); paintCell(i); };
+  // a stain: col undefined / 'red' = blood; [r,g,b,mix] = a body's own (ichor, sap, oil, meltwater, grit, bone dust, ash)
+  T.bleed = (x, y, amt, col) => { const i = idx(x, y); if (i < 0) return; let k = 0;
+    if (col && col !== 'red') { const key = col.join(','); k = SKEY.get(key); if (k == null) { k = SPAL.length < 250 ? SPAL.length : 1; if (k === SPAL.length) { SPAL.push(col); SKEY.set(key, k); } } }
+    bk[i] = k; blood[i] = Math.min(0.9, blood[i] + amt); paintCell(i); };
   T.ignite = (x, y, r, chance = 1) => each(x, y, r, (i) => { if (type[i] === GRASS && fuel[i] > 0.1 && R() < chance * Math.max(0.15, B.flam)) { if (!fire[i]) burning.add(i); fire[i] = 2.5 + R() * 2.5; } });
+  // Craters (blasts, boulders, slams, a wurm's burrow and the hole it leaves) are stamped per pixel as a round pit on
+  // the ground plane (the same squash as the blast rings), so they read as circles, not 4px blocks. A ring of scorch
+  // and a lip of thrown-up soil surround the bowl. Cells are only retyped where the mark covers them completely.
+  const CRATER_Y = 0.6, RANK = [0, 1, 3, 2];
   T.crater = (x, y, r) => {
-    each(x, y, r, (i, d) => { if (type[i] === WATER) return; type[i] = d < 0.75 ? CRATER : BURNT; fuel[i] = 0; if (fire[i]) { fire[i] = 0; burning.delete(i); } paintCell(i); });
+    const ry = r * CRATER_Y, x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(W - 1, Math.ceil(x + r)), y0 = Math.max(0, Math.floor(y - ry)), y1 = Math.min(H - 1, Math.ceil(y + ry)), hit = new Set();
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+      const dx = (px + 0.5 - x) / r, dy = (py + 0.5 - y) / ry, d = Math.sqrt(dx * dx + dy * dy); if (d > 1) continue;
+      const i = idx(px, py); if (i < 0 || type[i] === WATER) continue;
+      const p = py * W + px, v = d < 0.7 ? 2 : d < 0.82 ? 3 : 1; if (RANK[v] > RANK[pc[p]]) pc[p] = v; hit.add(i);
+    }
+    for (const i of hit) {
+      if (fire[i]) { fire[i] = 0; burning.delete(i); }
+      const cx = (i % CW) * CS, cy = ((i / CW) | 0) * CS; let all = true, bowl = true;
+      for (let k = 0; k < 16 && all; k++) { const q = pc[(cy + (k >> 2)) * W + cx + (k & 3)]; if (!q) all = false; else if (q !== 2) bowl = false; }
+      if (all) { type[i] = bowl ? CRATER : BURNT; fuel[i] = 0; } // fully inside: the cell itself is spent ground
+      paintCell(i);
+    }
     T.decor = T.decor.filter((o) => Math.hypot(o.x - x, o.y - y) > r);
     for (const t of T.trees) if (!t.fallen && Math.hypot(t.x - x, t.y - y) < r + 6) knockTree(t);
   };
@@ -396,6 +424,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         return seg(u, v, -0.3, 0, -0.5, 0) <= tr * 0.7;
       case 'paw': if (ell(u, v, -0.06, 0, 0.2, 0.22)) return true;
         for (const [tu, tv] of [[0.3, -0.09], [0.3, 0.09], [0.22, -0.24], [0.22, 0.24]]) if (Math.hypot(u - tu, v - tv) <= Math.max(0.09, tr)) return true; return false;
+      case 'box': return Math.abs(u) <= 0.5 && Math.abs(v) <= 0.22 && !(Math.abs(u) > 0.42 && Math.abs(v) > 0.15); // a chest's base board (a hopping mimic), corners worn round
       default: return ell(u, v, 0.12, 0, 0.36, 0.2) || ell(u, v, -0.36, 0, 0.14, 0.17); // boot: sole + heel
     }
   }
@@ -1166,10 +1195,18 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
     ctx.drawImage(shadeCv, 0, 0); // depth: darker toward the top and bottom edges
     if (FORT) drawCastle(ctx, time);
+    if (SCN && SCN.back) SCN.back(ctx, time); // the enemy's side: trodden ground, a castle's yard (js/scenery.js)
     while (fi < fl.length) flameCell(fl[fi++]); // flames in front of every tree
   };
   // camp pieces are y-sorted together with the units
-  T.drawables = (time) => camp.map((pc) => ({ y: pc.y, draw: (ctx) => drawCamp(ctx, pc, time) })).concat(castle.map((pc) => ({ y: pc.y, draw: (ctx) => drawCastlePiece(ctx, pc, time) })));
+  // the enemy's side of the field (their camp, a beast den, the boss's castle: js/scenery.js), y-sorted with the units like ours
+  const SCN = !FORT && opts.scene && G.EnemyScenery ? G.EnemyScenery(T, { A, STYLE, SNOWY, W, H, DX, DY, seed, biomeIdx, glow, flame, dirt: B.dirt || '#6a4a2e', scene: opts.scene }) : null;
+  if (SCN) {
+    T.sceneSolids = SCN.solids || null; const cl = SCN.clear;
+    if (cl) { const inC = (o) => o.x > cl.x0 && o.y > cl.y0 && o.y < cl.y1; T.decor = T.decor.filter((o) => !inC(o)); T.trees = T.trees.filter((t) => !(cl.trees != null ? t.x > cl.trees : inC(t))); }
+  }
+  const scnPieces = SCN && SCN.pieces ? SCN.pieces : [];
+  T.drawables = (time) => scnPieces.map((pc) => ({ y: pc.y, draw: (ctx) => pc.draw(ctx, time) })).concat(camp.map((pc) => ({ y: pc.y, draw: (ctx) => drawCamp(ctx, pc, time) }))).concat(castle.map((pc) => ({ y: pc.y, draw: (ctx) => drawCastlePiece(ctx, pc, time) })));
 
   // ---------- ambience over everything: light shafts, mist, particles, foreground, vignette ----------
   const AR = A.rng((seed || 1) + 99), NPART = 64, px_ = new Float32Array(NPART), py_ = new Float32Array(NPART), ps_ = new Float32Array(NPART);

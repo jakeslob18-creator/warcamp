@@ -210,7 +210,10 @@
     A.finish(c, { seed: (spec.seed || 9) + (pose.walk || 0) * 3 + atk * 7 + wing * 11, noise: 0.07, grad: 0.12 });
     if (spec.post) spec.post(c, jt, ox, oy, S);
     return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + (head[0] + headR * 0.3) * S), y: Math.round(oy + head[1] * S), r: Math.round(headR * S * 1.35) },
-      hand: [ox + hdN[0] * S, oy + hdN[1] * S], elbow: [ox + elN[0] * S, oy + elN[1] * S], handF: [ox + hdF[0] * S, oy + hdF[1] * S] }; // (hands: where a torn-up rock or tree club is held, js/props.js)
+      hand: [ox + hdN[0] * S, oy + hdN[1] * S], elbow: [ox + elN[0] * S, oy + elN[1] * S], handF: [ox + hdF[0] * S, oy + hdF[1] * S], // (hands: where a torn-up rock or tree club is held, js/props.js)
+      joints: { neck: rl(lerp(head, [cx + 2 * b, chestY - 12], 0.6)), pelvis: rl([(hipN[0] + hipF[0]) / 2, hipY]), head: rl(head), hr: headR * S * 1.1, tw: 15 * b * S, aw: 3.3 * b * S, lw: 5.5 * b * S, // where the body bends, for the ragdoll (js/ragdoll.js)
+        shF: rl(shN), elF: rl(elN), haF: rl(hdN), shB: rl(shF), elB: rl(elF), haB: rl(hdF), hipF: rl(hipN), knF: rl(kneeN), ftF: rl([footN[0], footN[1] - 3]), hipB: rl(hipF), knB: rl(kneeF), ftB: rl([footF[0], footF[1] - 3]) } };
+    function rl(v) { return [v[0] * S, v[1] * S]; }
   }
 
   // ---------- weapons ----------
@@ -770,6 +773,7 @@
   for (const k in GIANTS) A.register(GIANTS[k]._art, (pose, tier) => biped(GIANTS[k], pose, tier), { fly: !!GIANTS[k].boulder, atkVars: ['sweep'] });
   for (const k in GOLEMS) A.register('gi_' + k, (pose, tier) => golem(GOLEMS[k], pose, tier));
   A.register('gi_animated_armor', animatedArmor);
+  G._GIANTS = { golem, chunk, block, band, ironPlate, R4, pen2 }; // the golem rig, for golems defined in other files (js/units/econ.js)
   for (const k in ELEM) A.register('gi_' + k, (pose, tier) => elemental(k, pose, tier));
 
   // ---------- unit data ----------
