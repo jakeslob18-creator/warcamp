@@ -1,8 +1,8 @@
 // ===== WARCAMP — the enemy's side of the field (right edge), in the same side-on / three-quarter view as our camp =====
 // normal battles: the enemy's war camp, dressed for whoever holds it (raider canvas, orc hides, goblin junk huts, elven
 //   pavilions, the dead's rag tents, a demon war-camp, kobold hide yurts; wild beasts have no camp, just their lair litter)
-// tame (beast den): a rock outcrop with a cave mouth the beasts came out of, dressed for the land (vines, icicles,
-//   crystals, lava seams, reeds...), bones and claw marks at the entrance
+// tame (beast den): the field's right edge is a cliff wall, and the beasts came out of a natural cave hole in its face,
+//   dressed for the land (moss and vines, snow and icicles, crystals, lava seams, slime...), bones and claw marks at the mouth
 // boss: a castle unique to the boss wave (and to each final boss), more ominous than a fortress: glowing windows,
 //   smoke, braziers, banners
 // Every piece is a cached sprite y-sorted with the units (T.drawables), plus one ground layer drawn under everyone; all of
@@ -247,98 +247,176 @@
     ctx.fillStyle = pal[2]; ctx.fillRect((x - 1) | 0, (y - 2.5 * s) | 0, 2, Math.ceil(2 * s));
   }
 
-  // ================================================================= the beast den: a rock outcrop with a cave mouth
-  // a craggy rock mass filling the polygon pts: faceted planes lit from the top-left, ledges, fissures, grit
-  function rockMass(P, g, Rr, pts, R0, w, h) {
-    P.p(pts, R0.rock);
-    g.save(); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.clip();
-    for (let k = 0; k < 26; k++) { // facets: lit planes face up-left, shaded ones down-right
-      const x = Rr() * w, y = Rr() * h, s = 8 + Rr() * 18, lit = Rr() < 0.5;
-      P.p([[x, y], [x + s * (0.6 + Rr() * 0.5), y - s * (0.2 + Rr() * 0.3)], [x + s * (0.9 + Rr() * 0.4), y + s * (0.3 + Rr() * 0.4)], [x + s * 0.2, y + s * (0.5 + Rr() * 0.3)]],
-        lit ? sh(R0.rock, 0.1 + Rr() * 0.12 - (x / w) * 0.12) : sh(R0.rock, -0.1 - Rr() * 0.12 - (y / h) * 0.08)); }
-    for (let y = 0; y < h; y += 2) { const t = y / h; if (t > 0.55) { g.globalAlpha = (t - 0.55) * 0.9; P.r(0, y, w, 2, R0.dark); } } g.globalAlpha = 1; // darker low down
-    for (let k = 0; k < 14; k++) { const y = 14 + Rr() * (h - 20), x = Rr() * w * 0.8, l = 10 + Rr() * 26; P.l(x, y, x + l, y - l * 0.18, 1, sh(R0.light, -0.08)); P.l(x, y + 1, x + l, y + 1 - l * 0.18, 1, sh(R0.dark, 0.05)); } // ledges: a lit lip over a shadow
-    for (let k = 0; k < 7; k++) { let x = 10 + Rr() * (w - 20), y = 16 + Rr() * 30; for (let s = 0; s < 14; s++) { P.px(x, y, R0.dark); if (Rr() < 0.4) P.px(x + 1, y, sh(R0.dark, 0.15)); x += (Rr() - 0.5) * 2.2; y += 1.3; } } // fissures
-    for (let k = 0; k < w * h / 60; k++) P.px(Rr() * w, Rr() * h, Rr() < 0.5 ? sh(R0.rock, -0.22) : sh(R0.light, -0.05)); // grit
-    g.restore();
+  // ================================================================= the beast den: a cave hole in a cliff wall
+  // The field's right edge is one continuous cliff wall, drawn the way the fortress's curtain wall is: its face toward the
+  // field seen square on, running the whole height of the field, with rock beds and ledges, cracks, a lit jagged rim and
+  // fallen scree at its foot. Half-way down, a buttress of the cliff swells out toward the field, and at its foot opens
+  // the cave the beasts came out of: a natural, irregular hole falling away into the dark, a few points of rock hanging
+  // from its brow, bones and claw marks round it. One cached sprite per land and field size, dressed for the land (moss
+  // and vines, snow and icicles, ash, crystals, lava seams, slime, embers).
+  const DEN_CW = 100, DEN_E = 48, DEN_B = 27, DEN_MW = 15, DEN_MH = 36; // sprite width (from the field's right edge); the
+  // cliff's usual edge (sprite x; on the field W - 52, the fortress wall's line); how far the buttress stands out; the cave's half-width, height
+  function denLayout(H, by) {
+    const Rr = G.Art.rng(4517 + H), ph1 = Rr() * 6, ph2 = Rr() * 6, e = new Float32Array(H + 1);
+    const bot = by + 3, top = bot - DEN_MH - 13; // the buttress: from above the cave's brow down to its foot on the ground (bot: the cave's floor)
+    const lobes = []; for (let y = -20 + Rr() * 20; y < H + 40; y += 26 + Rr() * 34) lobes.push([y, 5 + Rr() * 14, 2 + Rr() * 8]);
+    let blk = 0, run = 0;
+    for (let y = 0; y <= H; y++) {
+      if (run-- <= 0) { run = 1 + ((Rr() * 7) | 0); blk = Math.max(-3, Math.min(3, blk + ((Rr() * 5) | 0) - 2)); if (Rr() < 0.12) blk += 3 + ((Rr() * 3) | 0); } // a rocky, stepped edge: blocks of a few rows, now and then a notch bitten out
+      let o = DEN_E + Math.sin(y * 0.083 + ph1) * 2.4 + Math.sin(y * 0.21 + ph2) * 1.2 + blk;
+      for (const [ly, lh, la] of lobes) { const t = (y - ly) / lh; if (t > -1 && t < 1) o -= la * (1 + Math.cos(t * Math.PI)) / 2; } // outcrops bulging out here and there
+      if (y >= top - 16 && y <= bot) { const s = y < top ? (1 - Math.cos(((y - (top - 16)) / 16) * Math.PI)) / 2 : 1; o = Math.min(o, DEN_E - DEN_B * s + blk * 0.5); } // the buttress: a rounded shoulder, then square to its foot
+      e[y] = Math.round(o);
+    }
+    const cx = DEN_E - DEN_B + DEN_MW + 6; // the cave's centre column
+    return { e, top, bot, cx, ph1, ph2 };
   }
-  function denSpr(STYLE) {
-    const R0 = ROCK[STYLE] || ROCK.lush, w = 112, h = 98, Rr = G.Art.rng(91), snow = STYLE === 'snow' || STYLE === 'ice';
-    return mk(w, h, (P, g) => {
-      // the rock mass: a craggy hump, stepping up in ledges toward the field's edge
-      const top = [[2, 97], [0, 86], [4, 74], [2, 67], [8, 58], [14, 55], [15, 47], [23, 42], [27, 34], [37, 31], [41, 24], [51, 22], [55, 16], [64, 14], [70, 8], [80, 10], [86, 5], [96, 8], [102, 6], [108, 11], [112, 10], [112, 97]];
-      rockMass(P, g, Rr, top, R0, w, h);
-      // its crest: the land's own top (moss and grass, snow, ash...) in tufts along the skyline
-      for (let i = 1; i < top.length - 2; i++) { const [x1, y1] = top[i], [x2, y2] = top[i + 1]; if (y2 > y1 + 6 && x2 <= x1) continue; P.l(x1, y1 + 1, x2, y2 + 1, 2.2, R0.top); for (let t = 0; t < 1; t += 0.25) P.px(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t - 1, R0.topL); }
-      // the cave mouth: a dark arch, deepening toward the back, stalactite teeth along its brow, a rim of lighter stone
-      const cx = 46, by = 97, mw = 21, mt = 60;
-      for (let k = 0; k <= 12; k++) { const a = Math.PI + (k / 12) * Math.PI, rx = (mw + 3) * Math.cos(a), ry = 15 * Math.sin(a), sz = 3 + Rr() * 2.2; // rim stones round the arch, a keystone at the top
-        P.e(cx + rx, mt + 6 + ry, sz + (k === 6 ? 1.5 : 0), sz * 0.8, sh(R0.light, -0.02 - Rr() * 0.12)); P.e(cx + rx - 0.6, mt + 5.4 + ry, sz * 0.5, sz * 0.32, sh(R0.light, 0.12)); }
-      for (const sx of [-1, 1]) for (let y = mt + 8; y < by - 2; y += 5) { const sz = 2.8 + Rr() * 1.6; P.e(cx + sx * (mw + 2.5), y, sz, 2.6, sh(R0.light, -0.06 - Rr() * 0.12)); P.e(cx + sx * (mw + 2.5) - 0.6, y - 0.8, sz * 0.5, 1, sh(R0.light, 0.1)); }
-      P.e(cx, mt + 6, mw, 13, '#1a120e'); P.r(cx - mw, mt + 6, mw * 2, by - mt - 6, '#1a120e');
-      P.e(cx + 1, mt + 10, mw - 5, 10, '#0a0605'); P.r(cx - mw + 6, mt + 10, (mw - 5) * 2, by - mt - 10, '#0a0605');
-      P.e(cx + 2, mt + 16, mw - 11, 8, '#030202'); P.r(cx - mw + 13, mt + 16, (mw - 11) * 2, by - mt - 16, '#030202');
-      for (let k = 0; k < 7; k++) { const x = cx - mw + 4 + k * 6 + Rr() * 2, l = 3 + Rr() * 5; P.p([[x - 1.6, mt - 5 + Math.abs(k - 3) * 1.6], [x + 1.6, mt - 5 + Math.abs(k - 3) * 1.6], [x, mt - 5 + Math.abs(k - 3) * 1.6 + l]], sh(R0.light, -0.15)); }
-      P.e(cx, by - 1, mw + 2, 2.4, sh(R0.dark, -0.3)); // worn floor at the lip
-      // claw marks raked into the stone beside the mouth
-      for (let s = 0; s < 2; s++) for (let k = 0; k < 3; k++) { const x0 = 80 + s * 16 + k * 3, y0 = 52 + s * 12; P.l(x0, y0, x0 + 5, y0 + 10, 0.9, sh(R0.light, 0.18)); P.l(x0 + 1, y0 + 1, x0 + 6, y0 + 11, 0.7, R0.dark); }
-      // dressing for the land
-      if (STYLE === 'lush') { // moss, vines hanging over the brow, ferns at its feet
-        for (let k = 0; k < 60; k++) { const x = Rr() * w, y = 14 + Rr() * 70; if (y > x * -0.55 + 50 + Rr() * 30) continue; P.px(x, y, Rr() < 0.5 ? '#4a8a30' : '#3a6a26'); }
-        for (let k = 0; k < 9; k++) { const x = 10 + k * 12 + Rr() * 6, y0 = 40 - k * 2.5, l = 14 + Rr() * 22; P.l(x, y0, x + (Rr() - 0.5) * 3, y0 + l, 1, '#2e5a1e'); for (let y = y0 + 3; y < y0 + l; y += 4) P.px(x + (y % 8 < 4 ? -1 : 1), y, '#5aa03a'); }
-        for (const fx of [16, 74, 92]) for (let k = 0; k < 5; k++) P.l(fx, 97, fx - 6 + k * 3, 88 + Math.abs(k - 2), 1, k % 2 ? '#3a7a28' : '#4e9a34');
-      }
-      if (snow) { // a cap of snow, icicles along the brow and the overhangs
-        for (let i = 0; i < top.length - 2; i++) { const [x1, y1] = top[i], [x2, y2] = top[i + 1]; P.l(x1, y1 + 2.5, x2, y2 + 2.5, 5, '#eef6fc'); }
-        for (let k = 0; k < 10; k++) { const x = cx - mw + 2 + k * 4.2, l = 3 + Rr() * 7; P.p([[x - 1.2, mt - 6 + Math.abs(k - 4.5)], [x + 1.2, mt - 6 + Math.abs(k - 4.5)], [x, mt - 6 + Math.abs(k - 4.5) + l]], '#d8f2ff'); }
-        for (let k = 0; k < 30; k++) P.px(Rr() * w, 20 + Rr() * 70, '#e8f4fa');
-      }
-      if (STYLE === 'cobble') { // glowing crystal clusters and hanging roots
-        for (const [x, y, c] of [[12, 94, '#7ad8ff'], [82, 96, '#c07aff'], [104, 40, '#7ad8ff'], [30, 40, '#c07aff']]) for (let k = 0; k < 3; k++) P.p([[x + k * 3 - 2, y], [x + k * 3, y - 6 - k * 2], [x + k * 3 + 2, y]], k % 2 ? c : sh(c, -0.25));
-        for (let k = 0; k < 6; k++) { const x = cx - mw + 4 + k * 7; P.l(x, mt - 4, x + (Rr() - 0.5) * 4, mt + 4 + Rr() * 8, 0.8, '#5a4a3a'); }
-      }
-      if (STYLE === 'ash' || STYLE === 'magma' || STYLE === 'throne') { // seams of lava in the rock
-        for (let k = 0; k < 5; k++) { let x = 10 + Rr() * 100, y = 30 + Rr() * 40; for (let s = 0; s < 10; s++) { P.px(x, y, Rr() < 0.35 ? '#ffb040' : '#ff5a14'); x += (Rr() - 0.5) * 3; y += 1.2; } }
-      }
-      if (STYLE === 'hell' || STYLE === 'throne' || STYLE === 'styx') { skull(P, cx - mw - 6, 92, 1.2); skull(P, cx + mw + 8, 93, 1); bone(P, 70, 95, 80, 92); }
-      if (STYLE === 'styx') { for (const fx of [10, 72, 88, 112]) for (let k = 0; k < 4; k++) P.l(fx + k * 2, 97, fx + k * 2 + (Rr() - 0.5) * 3, 84 + Rr() * 4, 0.8, k % 2 ? '#3e5a32' : '#2e4626'); // reeds
-        for (let k = 0; k < 8; k++) P.l(20 + k * 12, 40 + Rr() * 20, 20 + k * 12, 60 + Rr() * 20, 0.8, '#3e5a3a'); } // slime streaks
-    }, { seed: 31, noise: 0.07, grad: 0.1 });
+  function denCliffSpr(STYLE, H, by) {
+    const A = G.Art, R0 = ROCK[STYLE] || ROCK.lush, L = denLayout(H, by), CW = DEN_CW, Rr = A.rng(77 + H), { e, top, bot, cx } = L, MW = DEN_MW, MH = DEN_MH;
+    const snow = STYLE === 'snow' || STYLE === 'ice', hot = STYLE === 'ash' || STYLE === 'magma' || STYLE === 'throne', dead = STYLE === 'hell' || STYLE === 'throne' || STYLE === 'styx';
+    const [c, g] = A.canvas(CW, H), im = g.createImageData(CW, H), d = im.data, N = CW * H;
+    const kd = new Uint8Array(N); // 0 open ground, 2 cliff face, 3 the cave
+    const RGB = (h) => A.hex(h), tone = (rgb, f) => rgb.map((v) => (f > 0 ? v + (255 - v) * f : v * (1 + f)));
+    const put = (i, rgb) => { d[i * 4] = rgb[0]; d[i * 4 + 1] = rgb[1]; d[i * 4 + 2] = rgb[2]; d[i * 4 + 3] = 255; };
+    const get = (i) => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]];
+    const rock = RGB(R0.rock), dark = RGB(R0.dark);
+    const E = (y) => e[Math.max(0, Math.min(H, y | 0))], isFace = (x, y) => x >= 0 && x < CW && y >= 0 && y < H && kd[y * CW + x] === 2;
+    // ---- the face: natural rock, not courses. Big angular slabs (a stretched Voronoi of the face), each a tilted plane
+    // turned toward or away from the light (top-left) with a shadowed edge where it drops behind its neighbour; over them,
+    // wavy bedding planes of every thickness that tilt and pinch out, short ledges with a shadow under their lip, a few deep
+    // fissures, rain streaks down from the ledges and grit. mk marks what the dressing hangs on: 1 seam, 2 a bed's lit lip, 3 fissure, 4 a ledge's top
+    const mk = new Uint8Array(N), tilt = 0.05 + Rr() * 0.06;
+    const SX = 25, SY = 15, sw = Math.ceil(CW / SX) + 3, shh = Math.ceil(H / SY) + 3, sp = [];
+    for (let j = 0; j < shh; j++) for (let k = 0; k < sw; k++) { const lit = Rr(); sp.push({ x: (k - 1 + 0.15 + Rr() * 0.7) * SX, y: (j - 1 + 0.15 + Rr() * 0.7) * SY + (k - 1) * SX * tilt,
+      f: lit < 0.18 ? 0.13 : lit < 0.5 ? 0.04 : lit < 0.82 ? -0.05 : -0.14, gx: (Rr() - 0.5) * 0.012, gy: (Rr() - 0.4) * 0.016 }); }
+    const slab = (x, y) => { let b1 = null, b2 = null, d1 = 1e9, d2 = 1e9; const k0 = Math.floor(x / SX) + 1, j0 = Math.floor((y - (k0 - 1) * SX * tilt) / SY) + 1;
+      for (let j = j0 - 2; j <= j0 + 2; j++) for (let k = k0 - 2; k <= k0 + 2; k++) { if (j < 0 || k < 0 || j >= shh || k >= sw) continue; const q = sp[j * sw + k], dx = (x - q.x) * 0.62, dy = y - q.y, dq = dx * dx + dy * dy;
+        if (dq < d1) { d2 = d1; b2 = b1; d1 = dq; b1 = q; } else if (dq < d2) { d2 = dq; b2 = q; } }
+      return [b1, b2, Math.sqrt(d2) - Math.sqrt(d1)]; };
+    const GN = 9, gw = Math.ceil(CW / GN) + 2, gh = Math.ceil(H / GN) + 2, grid = new Float32Array(gw * gh); for (let k = 0; k < grid.length; k++) grid[k] = Rr();
+    const vn = (x, y) => { const gx = x / GN, gy = y / GN, ix = gx | 0, iy = gy | 0, fx = gx - ix, fy = gy - iy, a = grid[iy * gw + ix], b = grid[iy * gw + ix + 1], c2 = grid[(iy + 1) * gw + ix], d2 = grid[(iy + 1) * gw + ix + 1];
+      return (a * (1 - fx) + b * fx) * (1 - fy) + (c2 * (1 - fx) + d2 * fx) * fy; };
+    for (let y = 0; y < H; y++) { const ex = E(y), sl = E(y) - E(y - 3); for (let x = Math.max(0, ex); x < CW; x++) {
+      const i = y * CW + x, dd = x - ex, [q, q2, gap] = slab(x, y);
+      let f = q.f + (x - q.x) * q.gx + (y - q.y) * q.gy + Math.round((vn(x, y) - 0.5) * 3) * 0.04 + 0.08 * Math.max(0, 1 - dd / 22) - 0.12 * Math.min(1, Math.max(0, x - DEN_E) / (CW - DEN_E)); // (darker into the rock: measured from the cliff's line, not the buttress, so no step across the face)
+      if (gap < 1.1 && q2 && q.f < q2.f) f -= 0.13; else if (gap < 1.1 && q2 && q.f > q2.f + 0.1) f += 0.05; // where a slab drops behind its neighbour: a shadowed edge; the higher one's lit lip
+      if (sl > 0 && dd < 7) f -= 0.17 * (1 - dd / 7); else if (sl < 0 && dd < 4) f += 0.08; // under an overhang / on a face turned up to the light
+      else if (dd < 2) f += 0.12; // the lit rim
+      if (y > bot - 7 && y <= bot && x < DEN_E) f -= 0.18 * (1 - (bot - y) / 7); // the buttress's foot, in its own shadow
+      put(i, tone(rock, f)); kd[i] = 2; } }
+    const shadeAt = (x, y, df, m) => { x = Math.round(x); y = Math.round(y); if (!isFace(x, y)) return false; const i = y * CW + x; put(i, tone(get(i), df)); if (m && (!mk[i] || m === 3)) mk[i] = m; return true; };
+    // bedding planes: wavy, tilted, of every length; dark seam with the lower bed's lit lip under it, thinning out at both ends
+    for (let k = 0; k < H / 7; k++) {
+      const y0 = Rr() * (H + 20) - 10, x0 = DEN_E - DEN_B + Rr() * (CW - DEN_E + DEN_B - 10), len = 10 + Rr() * 46, t2 = tilt + (Rr() - 0.5) * 0.08, A1 = 0.4 + Rr() * 1.8, fr = 0.06 + Rr() * 0.12, ph = Rr() * 6, thick = Rr() < 0.25 ? 2 : 1;
+      for (let s = 0; s <= len; s++) { const x = x0 + s, u = s / len, pinch = Math.sin(u * Math.PI); if (Rr() > 0.25 + pinch * 1.2) continue;
+        const y = y0 + (x - x0) * t2 + Math.sin(x * fr + ph) * A1;
+        for (let t = 0; t < (pinch > 0.5 ? thick : 1); t++) shadeAt(x, y + t, -0.24 * (0.5 + pinch * 0.5), 1);
+        if (pinch > 0.3) shadeAt(x, y + (pinch > 0.5 ? thick : 1), 0.12, 2); }
+    }
+    // short ledges: a lit top, a shadow under the lip, and rain streaks running down from them
+    for (let k = 0; k < H / 16; k++) {
+      const y0 = 4 + Rr() * (H - 8), x0 = Math.max(E(y0 | 0) + 1, DEN_E - DEN_B + Rr() * (CW - DEN_E + DEN_B - 14)), len = 5 + Rr() * 13, t2 = tilt + (Rr() - 0.5) * 0.1;
+      for (let s = 0; s <= len; s++) { const x = x0 + s, y = y0 + s * t2; shadeAt(x, y, 0.2, 4); shadeAt(x, y + 1, -0.26, 1); shadeAt(x, y + 2, -0.14); if (s % 3 === 0) shadeAt(x, y + 3, -0.06); }
+      for (let n = 0; n < 1 + Rr() * 3; n++) { const x = Math.round(x0 + Rr() * len), y = y0 + (x - x0) * t2 + 3, l = 6 + Rr() * 18; for (let u = 0; u < l; u++) if (u % 2 === 0 || Rr() < 0.5) shadeAt(x, y + u, -0.06 * (1 - u / l)); }
+    }
+    // deep fissures: long, crooked, mostly downward, a dark cut with a lit edge on its right
+    for (let k = 0; k < 2 + H / 90; k++) {
+      let x = DEN_E - 6 + Rr() * (CW - DEN_E), y = Rr() * H * 0.8; const l = 18 + Rr() * 42;
+      for (let s = 0; s < l; s++) { shadeAt(x, y, -0.32, 3); if (s > 2 && s < l - 3) shadeAt(x - 1, y, -0.16, 3); shadeAt(x + 1, y, 0.1); y += 1; if (Rr() < 0.35) x += Rr() < 0.55 ? -1 : 1; if (Rr() < 0.08) { let bx = x, by2 = y; for (let b = 0; b < 4 + Rr() * 6; b++) { bx += Rr() < 0.5 ? -1 : 1; by2 += 0.6; shadeAt(bx, by2, -0.22, 3); } } }
+    }
+    for (let k = 0; k < N / 26; k++) { const i = (Rr() * N) | 0; if (kd[i] === 2) put(i, tone(get(i), Rr() < 0.5 ? -0.11 : 0.06)); } // grit
+    // ---- the cave: a natural hole at the buttress's foot, opening onto the ground
+    const jit = new Float32Array(MH + 2); { let v = 0; for (let z = 0; z <= MH + 1; z++) { v += (Rr() - 0.5) * 1.1; v *= 0.78; jit[z] = v; } }
+    const cxAt = (z) => cx + Math.sin(z * 0.17 + 1.3) * 1.5, hwAt = (z) => Math.max(0, MW * Math.pow(Math.max(0, 1 - Math.pow(z / MH, 2.3)), 0.55) + jit[z] * 2);
+    const inCave = (x, y) => { const z = bot - y; if (z < 0 || z > MH || x < 0 || x >= CW || kd[y * CW + x] === 0) return false; return Math.abs(x + 0.5 - cxAt(z)) < hwAt(z); };
+    const deep = STYLE === 'magma' || STYLE === 'hell' || STYLE === 'throne' ? [46, 12, 6] : STYLE === 'styx' ? [8, 22, 14] : [7, 5, 6], rimIn = tone(dark, -0.5), floor = tone(dark, -0.3);
+    for (let y = bot - MH; y <= bot; y++) for (let x = 0; x < CW; x++) {
+      if (y < 0 || !inCave(x, y)) continue; const i = y * CW + x, z = bot - y, hw = hwAt(z) || 1;
+      const en = Math.min(1, (hw - Math.abs(x + 0.5 - cxAt(z))) / Math.max(3, hw * 0.7)), tz = z / MH; // en: 0 at the rim, 1 well inside
+      let t = Math.min(1, en * 1.2 + tz * 0.4);
+      let col = [rimIn[0] + (deep[0] - rimIn[0]) * t, rimIn[1] + (deep[1] - rimIn[1]) * t, rimIn[2] + (deep[2] - rimIn[2]) * t];
+      if (z < 5) { const k = (5 - z) / 5 * (1 - en * 0.6); col = col.map((v, j) => v + (floor[j] - v) * k * 0.7); } // the trodden floor runs back into the dark
+      put(i, col); kd[i] = 3; }
+    for (let y = bot - MH - 2; y <= bot; y++) for (let x = 1; x < CW - 1; x++) { // its rim: the brow and the far (right) wall catch the light, the near (left) wall is in shadow
+      if (y < 1) continue; const i = y * CW + x; if (kd[i] !== 2) continue;
+      if (kd[i + CW] === 3) put(i, tone(get(i), 0.18)); else if (kd[i - 1] === 3) put(i, tone(get(i), 0.16)); else if (kd[i + 1] === 3) put(i, tone(get(i), -0.3)); }
+    for (const [ox, l] of [[-8, 3], [-3, 5], [2, 2], [6, 4], [9, 2]]) { const sx = Math.round(cx + ox); // points of rock hanging from the brow
+      let y = bot - MH; while (y < bot && !inCave(sx, y)) y++; for (let k = 0; k < l && inCave(sx, y + k); k++) { put((y + k) * CW + sx, tone(rock, -0.22 - k * 0.07)); if (k < l - 2 && inCave(sx + 1, y + k)) put((y + k) * CW + sx + 1, tone(rock, -0.42)); } }
+    // claw marks raked into the rock beside the mouth
+    for (const [ox, oy] of [[cx + MW + 7, bot - 22], [cx + MW + 12, bot - 9], [cx - 3, bot - MH - 9]]) for (let k = 0; k < 3; k++) for (let s = 0; s < 7; s++) {
+      const x = Math.round(ox + k * 2.5 + s * 0.5), y = Math.round(oy + s); if (!isFace(x, y)) continue; put(y * CW + x, tone(get(y * CW + x), 0.24)); if (isFace(x + 1, y)) put(y * CW + x + 1, tone(dark, -0.25)); }
+    // ---- the land's dressing
+    const onLedge = (x, y) => isFace(x, y) && (mk[y * CW + x] === 4 || (mk[y * CW + x] === 2 && Rr() < 0.18)), rimPts = []; for (let y = 0; y < H; y++) rimPts.push([E(y), y]);
+    const tops = []; for (let y = 1; y < H; y++) for (let x = Math.max(0, E(y)); x < Math.min(CW, E(y - 1)); x++) if (isFace(x, y)) tops.push([x, y]); // where the edge steps out: the upper side of an outcrop
+    const drip = (x, y, n, col, colB) => { for (let s = 0; s < n; s++) { if (!isFace(x, y + s) && !(kd[(y + s) * CW + x] === 3)) break; put((y + s) * CW + x, RGB(colB && s % 3 === 2 ? colB : col)); } };
+    const facePts = (n, f) => { for (let k = 0; k < n; k++) { const x = (Rr() * CW) | 0, y = (Rr() * H) | 0; if (isFace(x, y)) f(x, y); } };
+    const caveBrow = []; for (let x = cx - MW - 2; x <= cx + MW + 2; x++) { let y = bot - MH - 1; while (y < bot && !inCave(x, y)) y++; if (y < bot) caveBrow.push([x, y]); }
+    for (const [x, y] of tops) { put(y * CW + x, tone(get(y * CW + x), 0.2)); if (isFace(x, y + 1)) put((y + 1) * CW + x, tone(get((y + 1) * CW + x), 0.1)); } // the outcrops' and the buttress's upper sides catch the light
+    if (STYLE === 'lush') {
+      facePts(N * 0.03, (x, y) => { const dd = x - E(y); if (Rr() < 0.35 + 0.4 * Math.max(0, 1 - dd / 30)) { put(y * CW + x, RGB(Rr() < 0.5 ? '#4a8a30' : '#3a6a26')); if (isFace(x, y - 1) && Rr() < 0.5) put((y - 1) * CW + x, RGB('#5aa03a')); } }); // moss, thickest by the rim
+      for (const [x, y] of tops) { put(y * CW + x, RGB(Rr() < 0.5 ? '#5aa03a' : '#76a84a')); if (isFace(x, y + 1) && Rr() < 0.6) put((y + 1) * CW + x, RGB('#3d7a2e')); } // grass on the outcrops' tops
+      for (let k = 0; k < H / 6; k++) { const [x0, y0] = rimPts[(Rr() * H) | 0], x = x0 + 1 + ((Rr() * 8) | 0); drip(x, y0, 6 + Rr() * 18, '#2e5a1e', '#5aa03a'); if (Rr() < 0.5) drip(x + 1, y0 + 2, 3 + Rr() * 8, '#3d7a2e'); } // vines hanging down the face
+      for (const [x, y] of caveBrow) if (Rr() < 0.35) drip(x, y, 2 + Rr() * 7, '#2e5a1e', '#5aa03a'); // roots trailing over the mouth
+    }
+    if (snow) {
+      for (let y = 0; y < H; y++) for (let x = 0; x < CW; x++) if (onLedge(x, y) && Rr() < 0.6) put(y * CW + x, RGB(Rr() < 0.7 ? '#eef6fc' : '#cfe0ec')); // snow lying on the ledges
+      for (const [x, y] of tops) { put(y * CW + x, RGB('#f4faff')); if (isFace(x, y + 1)) put((y + 1) * CW + x, RGB('#e4f0f8')); } // capping the outcrops
+      for (const [x, y] of rimPts) if (isFace(x, y) && Rr() < 0.5) put(y * CW + x, RGB('#e8f2fa')); // rime along the rim
+      for (let k = 0; k < H / 6; k++) { const x = (Rr() * CW) | 0, y = (Rr() * H) | 0; if (!onLedge(x, y)) continue; const l = 2 + Rr() * 5; for (let s = 1; s < l; s++) if (isFace(x, y + s)) put((y + s) * CW + x, tone(RGB('#d8f2ff'), -s * 0.04)); } // icicles under the ledges
+      for (const [x, y] of caveBrow) if (Rr() < 0.45) { const l = 2 + Rr() * 5; for (let s = 0; s < l; s++) if (kd[(y + s) * CW + x] === 3) put((y + s) * CW + x, tone(RGB('#c8ecff'), -s * 0.06)); }
+      if (STYLE === 'ice') facePts(N * 0.006, (x, y) => { for (let s = 0; s < 3; s++) if (isFace(x + s, y - s)) put((y - s) * CW + x + s, RGB(s ? '#e8f8ff' : '#a8d8f0')); }); // frost glints
+    }
+    if (hot) {
+      const lava = STYLE === 'ash' ? ['#a8401a', '#e07a2a'] : ['#ff5a14', '#ffb040'];
+      for (let y = 0; y < H; y++) for (let x = 0; x < CW; x++) { const i = y * CW + x; if (kd[i] === 2 && (mk[i] === 1 || mk[i] === 3) && Rr() < (STYLE === 'ash' ? 0.05 : 0.15)) put(i, RGB(Rr() < 0.6 ? lava[0] : lava[1])); } // glowing seams
+      for (let k = 0; k < (STYLE === 'ash' ? 5 : 11); k++) { let x = (DEN_E + Rr() * (CW - DEN_E)) | 0, y = (Rr() * H) | 0; for (let s = 0; s < 8 + Rr() * 14; s++) { if (!isFace(x, y)) break; put(y * CW + x, RGB(Rr() < 0.3 ? lava[1] : lava[0])); if (Rr() < 0.4) x += Rr() < 0.5 ? -1 : 1; y++; } } // veins running down
+      if (STYLE === 'ash') for (const [x, y] of tops) put(y * CW + x, RGB('#8a8078')); // ash settled on the outcrops
+    }
+    if (STYLE === 'cobble') {
+      facePts(N * 0.014, (x, y) => { if (Rr() < 0.6) put(y * CW + x, RGB(Rr() < 0.5 ? '#3a5a4a' : '#2e4a3e')); }); // damp moss
+      for (let k = 0; k < H / 10; k++) { const x = (Rr() * CW) | 0, y = (Rr() * H) | 0; if (onLedge(x, y)) drip(x, y + 1, 2 + Rr() * 5, '#8a86a0'); } // drips
+    }
+    if (STYLE === 'styx') {
+      for (let k = 0; k < H / 7; k++) { const x = (Rr() * CW) | 0, y = (Rr() * H) | 0; if (isFace(x, y)) drip(x, y, 5 + Rr() * 14, '#3e5a3a', '#5a8a4a'); } // slime running down
+      for (let k = 0; k < H / 12; k++) { const [x0, y0] = rimPts[(Rr() * H) | 0]; drip(x0 + 1 + ((Rr() * 4) | 0), y0, 4 + Rr() * 10, '#2e3a2e', '#3e4e3a'); } // dead moss hanging off the rim
+    }
+    if (STYLE === 'hell') { for (let k = 0; k < 7; k++) { let x = (DEN_E + Rr() * (CW - DEN_E)) | 0, y = (Rr() * H) | 0; for (let s = 0; s < 10 + Rr() * 10; s++) { if (!isFace(x, y)) break; put(y * CW + x, RGB(Rr() < 0.3 ? '#ff6a2a' : '#a8301a')); if (Rr() < 0.4) x += Rr() < 0.5 ? -1 : 1; y++; } } }
+    if (dead) facePts(H / 14, (x, y) => { if (x - E(y) > 6) { put(y * CW + x, RGB(BONE)); if (isFace(x + 1, y)) put(y * CW + x + 1, RGB(BONED)); } }); // old bones bedded in the rock
+    g.putImageData(im, 0, 0);
+    // ---- in front of the foot, on the ground: fallen scree, and the land's plants or crystals (kept clear of the cave's mouth)
+    const P = A.pen(g), clearOf = (x, y) => !(y > top - 6 && y < bot + 12 && x > cx - MW - 20);
+    for (let y = 6; y < H - 2; y++) { if (Rr() > 0.3) continue; const x = E(y) - 1 - Rr() * 5; if (!clearOf(x, y)) continue; const r = 1.2 + Rr() * 1.9, b = tone(rock, (Rr() - 0.5) * 0.16);
+      P.e(x, y, r, r * 0.75, `rgb(${b.map((v) => v | 0).join(',')})`); P.px(x - r * 0.4, y - r * 0.5, `rgb(${tone(b, 0.2).map((v) => v | 0).join(',')})`); }
+    if (STYLE === 'cobble' || STYLE === 'ice') for (let k = 0; k < H / 22; k++) { const y = (12 + Rr() * (H - 20)) | 0, x = E(y) - 3 - Rr() * 5; if (!clearOf(x, y)) continue;
+      const cA = STYLE === 'ice' ? '#d8f2ff' : Rr() < 0.5 ? '#7ad8ff' : '#c07aff'; for (let j = 0; j < 3; j++) P.p([[x + j * 2.6 - 2.5, y], [x + j * 2.6 - 1.2, y - 4 - j * 1.5 - Rr() * 3], [x + j * 2.6, y]], j % 2 ? cA : A.shade(cA, -0.28)); }
+    if (STYLE === 'lush') for (let k = 0; k < H / 20; k++) { const y = (12 + Rr() * (H - 20)) | 0, x = E(y) - 2 - Rr() * 4; if (!clearOf(x, y)) continue; for (let j = 0; j < 5; j++) P.l(x, y, x - 4 + j * 2, y - 5 - (2 - Math.abs(j - 2)) * 1.5, 0.8, j % 2 ? '#4e9a34' : '#2e6a22'); } // ferns
+    if (STYLE === 'styx') for (let k = 0; k < H / 22; k++) { const y = (12 + Rr() * (H - 20)) | 0, x = E(y) - 2 - Rr() * 6; if (!clearOf(x, y)) continue; for (let j = 0; j < 4; j++) P.l(x + j * 2, y, x + j * 2 + (Rr() - 0.5) * 3, y - 7 - Rr() * 5, 0.8, j % 2 ? '#3e5a32' : '#2e4626'); } // reeds
+    // round the mouth: bones, a skull, the litter of whatever lives in there
+    bone(P, cx - MW - 10, bot + 1, cx - MW - 2, bot - 1); bone(P, cx + MW - 3, bot + 2, cx + MW + 6, bot, 1.2); skull(P, cx - MW - 4, bot - 2, 1);
+    if (dead) { skull(P, cx + MW + 8, bot + 1, 1.2); bone(P, cx - 6, bot + 3, cx + 2, bot + 2); }
+    return A.finish(c, { seed: 41, noise: 0.05, grad: 0 });
   }
   function buildDen(T, E) {
-    const { W, H, DY, STYLE } = E, mid = Math.round(146 * H / 272), ox = W - 52, by = mid + 30; // the outcrop's centre x and ground line (the mouth opens just behind the alpha)
-    const den = memo(`den:${STYLE}`, () => denSpr(STYLE)), rock = (sd) => memo(`ec:wild:${STYLE}:rocks:${sd}`, () => campSpr('wild', 'rocks', sd, STYLE));
-    const bonesIm = memo(`ec:wild:${STYLE}:bonepile:1`, () => campSpr('wild', 'bonepile', 1, STYLE)), crag = (sd) => memo(`dcrag:${STYLE}:${sd}`, () => cragSpr(STYLE, sd));
-    const ridge = []; { const Rg = G.Art.rng(57 + DY); let k = 0; // the cliff: lumps of the same rock along the field's edge, the outcrop standing out of it at the middle
-      for (let y = 58; y < H + 24; y += 16 + Rg() * 6, k++) { if (y > mid - 70 && y < by + 38) continue; const sd = 1 + (k % 6); ridge.push({ y, draw: (ctx) => { const im = crag(sd); ctx.drawImage(im, (W - 20 - im.width / 2 + ((k * 7) % 9)) | 0, (y - im.height) | 0); } }); } }
-    const P = [...ridge,
-      { y: mid - 26, draw: (ctx, time) => { ctx.drawImage(den, (ox - den.width / 2 + 4) | 0, (by - den.height) | 0);
-        // something in the dark: two eyes that blink now and then
-        const ph = (time * 0.37) % 1; if (ph < 0.82 && !(ph > 0.4 && ph < 0.43)) { ctx.fillStyle = STYLE === 'cobble' || STYLE === 'styx' ? '#8affc0' : '#ffb040'; const ex = (ox - den.width / 2 + 4 + 46) | 0, ey = (by - 13) | 0; ctx.globalAlpha = 0.7; ctx.fillRect(ex - 3, ey, 2, 1); ctx.fillRect(ex + 3, ey, 2, 1); ctx.globalAlpha = 1; } } },
-
-      { y: 70, draw: (ctx) => { const im = rock(1); ctx.drawImage(im, (W - 58) | 0, (70 - im.height) | 0); } },
-      { y: 226 + DY, draw: (ctx) => { const im = rock(2); ctx.drawImage(im, (W - 74) | 0, (226 + DY - im.height) | 0); } },
-      { y: by + 6, draw: (ctx) => ctx.drawImage(bonesIm, (ox - 40) | 0, (by + 6 - bonesIm.height) | 0) },
+    const { W, H, STYLE } = E, mid = Math.round(146 * H / 272), by = mid + 30, X0 = W - DEN_CW; // by: the cave's sill (the mouth opens behind the alpha)
+    const L = memo(`denL:${H}:${by}`, () => denLayout(H, by)), cliff = memo(`denC:${STYLE}:${H}:${by}`, () => denCliffSpr(STYLE, H, by)), MX = X0 + L.cx, bot = L.bot;
+    const edgeX = (y) => X0 + L.e[Math.max(0, Math.min(H, Math.round(y)))];
+    // nothing grows inside the rock, and nothing stands in the cave's mouth or right on its doorstep
+    const inRock = (o, pad) => o.x + pad >= edgeX(o.y) || o.x + pad >= edgeX(o.y - 6), atMouth = (o, r) => Math.abs(o.x - MX) < r && o.y > bot - 48 && o.y < bot + 30;
+    T.decor = T.decor.filter((o) => !inRock(o, 4) && !atMouth(o, 34)); T.trees = T.trees.filter((t) => !inRock(t, 10) && !atMouth(t, 58));
+    const eyeCol = STYLE === 'cobble' || STYLE === 'styx' ? '#8affc0' : '#ffb040';
+    const P = [
+      { y: 0, draw: (ctx) => ctx.drawImage(cliff, X0, 0) },
+      { y: 1, draw: (ctx, time) => { // something in the dark: two eyes that blink now and then
+        const ph = (time * 0.37) % 1; if (ph < 0.82 && !(ph > 0.4 && ph < 0.43)) { ctx.fillStyle = eyeCol; ctx.globalAlpha = 0.75; const ex = MX | 0, ey = (bot - 14) | 0; ctx.fillRect(ex - 3, ey, 2, 1); ctx.fillRect(ex + 2, ey, 2, 1); ctx.globalAlpha = 1; } } },
     ];
-    const backCv = memo(`denb:${STYLE}:${W}x${H}`, () => { const [c, g] = G.Art.canvas(190, H), Pn = G.Art.pen(g), Rb = G.Art.rng(17), dirt = E.dirt, x0 = W - 190;
-      g.globalAlpha = 0.35; for (let s = 0; s < 26; s++) { const t = s / 25, x = (ox - 20 - t * 120) - x0, y = by - 4 + Math.sin(t * 4) * 6; Pn.e(x, y, 7 - t * 3, 3, dirt); } // the beasts' trodden path out of the mouth
-      g.globalAlpha = 0.5; for (let k = 0; k < 18; k++) Pn.px(ox - 80 - x0 + Rb() * 70, by - 10 + Rb() * 14, BONED); // gnawed scraps
+    const BW = 240, backCv = memo(`denb:${STYLE}:${W}x${H}:${by}`, () => { const [c, g] = G.Art.canvas(BW, H), Pn = G.Art.pen(g), Rb = G.Art.rng(17), dirt = E.dirt, x0 = W - BW;
+      g.globalAlpha = 0.28; for (let y = 2; y < H; y++) { const ex = edgeX(y) - x0; Pn.r(ex - 3, y, 3, 1, '#000000'); Pn.r(ex - 6, y, 3, 1, 'rgba(0,0,0,0.5)'); } // the cliff's foot sits in its own shadow
+      for (let s = 0; s < 18; s++) { const t = s / 17, x = (MX - 4 - t * 62) - x0, y = bot + Math.sin(t * 4) * 3 + t * 4 + (Rb() - 0.5) * 2; g.globalAlpha = 0.32 * (1 - t * 0.9); Pn.e(x, y, 11 - t * 6, 4 - t * 1.5, dirt); } // the beasts' trodden path out of the mouth, fading into the field
+      g.globalAlpha = 0.5; for (let k = 0; k < 18; k++) Pn.px(MX - 74 - x0 + Rb() * 64, bot - 8 + Rb() * 14, BONED); // gnawed scraps
       g.globalAlpha = 1; return c; });
-    return { pieces: P.map((p) => ({ y: p.y, draw: (ctx, time) => p.draw(ctx, time) })), back: (ctx) => ctx.drawImage(backCv, W - 190, 0),
-      solids: [{ x0: ox - 46, x1: W + 40, h: 90, side: -1, y0: by - 40, y1: by }], clear: { x0: ox - 62, y0: 54, y1: H - 20, trees: W - 46 } };
-  }
-  function cragSpr(STYLE, sd) { // a lump of the cliff: same rock as the den, a jagged top, the land's dressing
-    const R0 = ROCK[STYLE] || ROCK.lush, Rr = G.Art.rng(sd * 7 + 3), snow = STYLE === 'snow' || STYLE === 'ice', w = 50 + (sd % 3) * 4, h = 46 + ((sd * 5) % 14);
-    return mk(w, h, (P, g) => {
-      const pts = [[0, h], [2, h - 10]]; for (let x = 4; x < w; x += 5 + Rr() * 4) pts.push([x, h - 26 - Rr() * 8 - Math.sin(x / w * 3.1) * (h - 36)]); pts.push([w, h - 30], [w, h]);
-      rockMass(P, g, Rr, pts, R0, w, h);
-      for (let i = 1; i < pts.length - 2; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[i + 1]; P.l(x1, y1 + 1, x2, y2 + 1, snow ? 3.4 : 2, snow ? '#eef6fc' : R0.top); if (!snow) P.px(x1, y1, R0.topL); }
-      if (STYLE === 'lush') for (let k = 0; k < 5; k++) { const x = 6 + k * 9 + Rr() * 4, y0 = h - 30 + Rr() * 8; P.l(x, y0, x + (Rr() - 0.5) * 2, y0 + 10 + Rr() * 12, 1, '#2e5a1e'); for (let y = y0 + 2; y < y0 + 18; y += 4) P.px(x + 1, y, '#5aa03a'); }
-      if (snow) for (let k = 0; k < 5; k++) { const x = 5 + k * 9 + Rr() * 4, y0 = h - 24 + Rr() * 6; P.p([[x - 1.2, y0], [x + 1.2, y0], [x, y0 + 3 + Rr() * 5]], '#d8f2ff'); }
-      if (STYLE === 'cobble' && sd % 2) for (let k = 0; k < 3; k++) P.p([[8 + k * 3, h - 2], [10 + k * 3, h - 9 - k * 2], [12 + k * 3, h - 2]], k % 2 ? '#7ad8ff' : '#c07aff');
-      if (STYLE === 'ash' || STYLE === 'magma' || STYLE === 'throne') { let x = 10 + Rr() * 30, y = h - 30; for (let s2 = 0; s2 < 9; s2++) { P.px(x, y, Rr() < 0.35 ? '#ffb040' : '#ff5a14'); x += (Rr() - 0.5) * 3; y += 1.6; } }
-      if (STYLE === 'styx') for (let k = 0; k < 4; k++) P.l(6 + k * 3, h, 6 + k * 3 + (Rr() - 0.5) * 3, h - 10 - Rr() * 4, 0.8, '#3e5a32');
-    }, { seed: sd + 50, noise: 0.07, grad: 0.08 });
+    const solids = []; for (let y = 0; y < H; y += 8) { let x0 = W; for (let yy = y; yy < y + 8; yy += 2) x0 = Math.min(x0, edgeX(yy)); solids.push({ x0, x1: W + 40, h: 400, side: -1, y0: y, y1: y + 8 }); }
+    return { pieces: P.map((p) => ({ y: p.y, draw: (ctx, time) => p.draw(ctx, time) })), back: (ctx) => ctx.drawImage(backCv, W - BW, 0), solids, clear: null,
+      wallX: X0 + DEN_E }; // (units keep to the field, like the fortress wall: none walks up onto the rock)
   }
 
   // ================================================================= boss castles (see CASTLE_LOOKS below)

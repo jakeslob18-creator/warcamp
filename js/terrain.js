@@ -1256,7 +1256,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // the enemy's side of the field (their camp, a beast den, the boss's castle: js/scenery.js), y-sorted with the units like ours
   const SCN = !FORT && opts.scene && G.EnemyScenery ? G.EnemyScenery(T, { A, STYLE, SNOWY, W, H, DX, DY, seed, biomeIdx, glow, flame, dirt: B.dirt || '#6a4a2e', scene: opts.scene }) : null;
   if (SCN) {
-    T.sceneSolids = SCN.solids || null; const cl = SCN.clear;
+    T.sceneSolids = SCN.solids || null; const cl = SCN.clear; if (SCN.wallX != null) T.wallX = SCN.wallX; // (a den's cliff bounds the field like the fortress wall)
     if (cl) { const inC = (o) => o.x > cl.x0 && o.y > cl.y0 && o.y < cl.y1; T.decor = T.decor.filter((o) => !inC(o)); T.trees = T.trees.filter((t) => !(cl.trees != null ? t.x > cl.trees : inC(t))); }
   }
   const scnPieces = SCN && SCN.pieces ? SCN.pieces : [];

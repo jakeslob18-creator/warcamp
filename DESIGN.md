@@ -493,6 +493,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Spell cards keep one short headline (`def.card` in spells.js when the full stat line would crowd the card): Battle Hymn shows +25% ATK (was three lines), Chain Lightning and Firestorm show their per-hit damage, Holy Nova shows NOVA 30, summons just SUMMON. The tooltip / description still gives the full stat line (`lbl`) and the whole effect (`txt`).
 
+## v0.9.18.8
+
+- Beast dens (tame battles): the field's right edge is one continuous natural cliff (square-on like the fortress wall, its edge near W-52, `T.wallX` from the scenery so units stay left of it), its face broken into lit and shaded angular slabs, wavy pinching bedding, ledges with rain streaks, deep crooked fissures and a rough rim. A buttress swells out at its foot with an irregular cave hole falling away into black (eyes blink inside, claw marks, bones, a trodden path out). Dressed per land: moss and vines, snow and icicles, frost crystals, ash, damp moss and crystals, glowing lava seams, bones, slime and reeds. No masonry arch.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
