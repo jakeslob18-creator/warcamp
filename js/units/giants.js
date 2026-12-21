@@ -809,7 +809,7 @@
     earth_elemental: { name: 'Earth Elemental', race: 'Constructs', cls: 'tank', rarity: 'rare', foot: [6, 'bare'], count: 1, hp: 150, atk: 11, armor: 40,
       range: 15, speed: 18, aspd: 1.6, cost: 3, sprite: 'gi_earth_elemental', weapon: 'fists', heavy: true, rad: 11, resist: { lightning: 1, poison: 1 },
       ability: { id: 'gi_tremor', mana: 60, name: 'Tremor', desc: 'Shakes the earth, damaging and stunning enemies around it.', up: up('Wider tremor and a longer stun.', 'The ground splits into a crater; the stun lasts 1.4s.') } },
-    air_elemental: { name: 'Air Elemental', race: 'Constructs', cls: 'assassin', rarity: 'rare', passive: 'gi_float', count: 1, hp: 70, atk: 10, armor: 0,
+    air_elemental: { name: 'Air Elemental', race: 'Constructs', cls: 'brawler', rarity: 'rare', passive: 'gi_float', count: 1, hp: 70, atk: 10, armor: 0,
       range: 12, speed: 44, aspd: 0.8, cost: 3, sprite: 'gi_air_elemental', weapon: 'fists', rad: 8, hover: true, resist: { lightning: 0.5, poison: 1 },
       ability: { id: 'gi_gale', mana: 50, name: 'Cyclone Form', desc: 'Becomes a roaring tornado for 2.6s and tears through the enemy: everything it passes is battered, and small units are caught up, spun and flung to crash onto their friends.', up: up('Spins for 3.2s.', 'A bigger tornado that hits harder and lifts larger foes.') } },
     // Giants

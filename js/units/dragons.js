@@ -919,7 +919,7 @@
     drake_rider_foot: { name: 'Unhorsed Kobold', tierNames: ['Unhorsed Kobold', 'Unhorsed Lancer', 'Drakeless Knight'], race: 'Dragonkind', cls: 'brawler', rarity: 'rare', hidden: true, count: 1,
       hp: 22, atk: 6.2, armor: 25, range: 16, speed: 32, aspd: 1.05, cost: 3, sprite: 'kobold_lancer', weapon: 'spear', foot: [2, 'claw'], resist: { fire: 0.5 }, passive: 'dismounted',
       fromMount: { sprite: 'drake_mount', race: 'Dragonkind', body: 'quad', rad: 12, off: 8 } },
-    wyvern: { name: 'Wyvern', race: 'Dragonkind', cls: 'assassin', rarity: 'epic', count: 1, hp: 130, atk: 12.5, armor: 18,
+    wyvern: { name: 'Wyvern', race: 'Dragonkind', cls: 'brawler', rarity: 'epic', count: 1, hp: 130, atk: 12.5, armor: 18,
       range: 20, speed: 42, aspd: 1.1, cost: 4, sprite: 'wyvern', weapon: 'bite', fly: true, hover: true, poise: 60, rad: [14, 15, 16], foot: [5, 'claw'],
       onHit: { status: 'poison', dur: 3, chance: 0.6 }, resist: { poison: 1 }, biomes: ['forest', 'tundra', 'caves'],
       ability: { id: 'wyvern_sting', mana: 55, name: 'Tail Sting', desc: 'Always airborne. Drives its stinger into its target for heavy damage and a deadly dose of venom.',

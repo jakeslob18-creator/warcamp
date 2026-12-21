@@ -227,7 +227,7 @@ function tipOps(c, info, w) {
   const ops = []; let y = 0;
   const T = (s, col, size, head, dx = 0) => { ops.push([s, dx, y, col, size, head]); y += size * 1.3; };
   const W = (s, col, size = 10) => { c.font = `700 ${size}px ${G.FONT}`; let line = ''; for (const wd of String(s).split(' ')) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > w && line) { T(line, col, size); line = wd; } else line = t; } if (line) T(line, col, size); };
-  if (info.trait) { const tr = info.trait, D = G.TRAITS && G.TRAITS[tr.id]; T(tr.name, '#ffd23a', 13, true); T(`${tr.kind === 'species' ? 'Species' : 'Class'} trait · fielded ${tr.count}`, '#b8d0ff', 10);
+  if (info.trait) { const tr = info.trait, D = G.TRAITS && G.TRAITS[tr.id]; T(tr.name, '#ffd23a', 13, true); T(`${tr.kind === 'species' ? 'Species' : 'Class'} trait · fielded ${tr.count}`, '#b8d0ff', 10); if (D && D.about) W(D.about, '#d8cce0');
     (D ? D.thresholds : tr.thresholds).forEach((th, i) => W(`(${th}) ${D && D.levels ? D.levels[i] : tr.desc}`, tr.level === i + 1 ? '#fff' : '#a098b0')); return { ops, h: y }; }
   if (info.pack) { const p = info.pack; if (p.elite) { T(`Elite ${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, '#d890ff', 13, true); W(`A jumbo pack: choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}, every one rare or better, with epic and up at the merchant's tripled odds.`, '#e8dcc0', 11); return { ops, h: y }; }
     T(`${p.jumbo ? 'Jumbo ' : ''}${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, p.jumbo ? '#ffc531' : '#fff', 13, true); W(`Open it and choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}.${p.jumbo ? ' Jumbo packs hold 2 extra choices and turn up less often.' : ''}`, '#e8dcc0', 11); return { ops, h: y }; }
@@ -243,7 +243,7 @@ function tipOps(c, info, w) {
     return { ops, h: y }; }
   const st = G.tierStats(def, card.tier || 1);
   T(`ATK ${Math.round(st.atk)} · ARMOR ${G.armorLabel(st.armor)} · HP ${st.hp} · ×${st.count}`, '#ffe0b0', 10);
-  T(`Team size ${def.cost} · ${def.hybrid ? 'Melee + Ranged' : def.ranged ? 'Ranged' : 'Melee'}${def.fly ? ' · Flies' : ''}${def.rogue ? ' · Stealth' : ''}${def.heavy ? ' · Heavy' : ''}`, '#b8d0ff', 9);
+  T(`Team size ${def.cost} · ${def.hybrid ? 'Melee + Ranged' : def.ranged ? 'Ranged' : 'Melee'}${def.fly ? ' · Flies' : ''}${def.rogue ? ' · Stealth' : def.cls === 'assassin' ? ' · Backstab' : ''}${def.heavy ? ' · Heavy' : ''}`, '#b8d0ff', 9);
   if (def.ability) { T(def.ability.name + ((card.tier || 1) > 1 ? ' ' + 'I'.repeat(card.tier) : ''), '#9ad0ff', 11); W(def.ability.desc, '#e8dcc0');
     if (def.ability.up) for (let k = 0; k < (card.tier || 1) - 1; k++) W(def.ability.up[k], '#9ad0ff', 9); }
   const ev = card.enemy ? null : G.evolveTarget(card);
@@ -697,7 +697,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.18.14', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.19', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -707,7 +707,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.18.14', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.19', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

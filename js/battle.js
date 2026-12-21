@@ -85,7 +85,7 @@ G.Battle = function (cfg) {
       range: def.range * K, speed: def.speed * K * (0.9 + R() * 0.2), aspd: def.aspd, atkT: 0.3 + R() * def.aspd,
       mana: 0, manaMax: def.ability ? def.ability.mana : 0, face: team ? -1 : 1, spr, rad, wrad: rad / shrink, big, foot: fs, // wrad: its weight class (the radius before the big-unit shrink) for knockback, stun and sweep rules
       hover, alt: hover ? 24 : 0, poiseD: 0, grounded: 0, stun: 0,
-      unarmed: false, invis: def.rogue ? 7 : 0, wounds: [], burn: 0, burnDps: 0, buffs: [], anim: R() * 4, swing: 0, flash: 0,
+      unarmed: false, invis: def.rogue ? 7 : 0, stalk: def.cls === 'assassin' && !def.rogue ? 8 : 0, wounds: [], burn: 0, burnDps: 0, buffs: [], anim: R() * 4, swing: 0, flash: 0,
       alive: true, tgt: null, retarget: 0, shotMul: 1, leapMul: 0, channel: null, pend: null, moving: false, heavy: !!def.heavy || big,
       stride: R() * 4, footSide: 1, after: 0, pounceChain: 0,
       blocker: G.shieldBlocks(def, tier), blockT: 0, blockK: 0, blockDir: 1, blocks: 0, fighting: false, // shield block: raise time left, impact recoil, side the shot came from
@@ -722,10 +722,20 @@ G.Battle = function (cfg) {
     const k = u.meleeMode && u._hyWhy === 'choice' ? HY.stayK : HY.enterK;
     return { t, melee: mS > rS * k, mS, rS };
   }
+  // Assassins (class 'assassin', js/data.js) open every fight the same way: they slip round the enemy line to its back
+  // rank and their first blow from behind is a BACKSTAB (×3, ×4 with 3 assassins). A rogue does it unseen (invis); any
+  // other assassin stalks in the open for up to 8s (u.stalk). Either way it circles round to its mark's back before it
+  // strikes (sneaking), unless the mark stands with its back to the field's edge.
+  function stalking(u) { return u.def.rogue ? u.invis > 0 : u.stalk > 0; }
+  function behindOf(u, t) { return t.team ? u.x >= t.x - 2 : u.x <= t.x + 2; } // on the far side of the mark from its own lines
+  // room to get round behind the mark (not when it stands with its back to the field's edge: then a blow from the side counts)
+  function sneakRoom(u, t) { const bx = t.x + (u.team ? -1 : 1) * (t.rad + u.rad + 6); return bx > X0 + 2 && bx < X1 - 2; }
+  // a stalking assassin that hasn't got round its mark yet: it circles to the mark's back before it strikes
+  function sneaking(u, t) { return stalking(u) && !rngd(u) && !behindOf(u, t) && sneakRoom(u, t); }
   function pickTarget(u) {
     const es = enemiesOf(u).filter((v) => v.invis <= 0);
     if (!es.length) return null;
-    if (u.def.rogue && u.invis > 0) { // assassinate the backline
+    if (stalking(u)) { // assassinate the backline
       return es.sort((a, b) => ((b.def.ranged ? 200 : 0) + (u.team ? -b.x : b.x)) - ((a.def.ranged ? 200 : 0) + (u.team ? -a.x : a.x)))[0];
     }
     const melee = !rngd(u) && u.alt < 6;
@@ -1093,6 +1103,7 @@ G.Battle = function (cfg) {
     if (u.regen) healQ(u, u.regen * u.maxhp * dt, u);
     if (u.team === 0 && REL.has('fieldmedic') && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * 0.015 * dt);
     if (u.invis > 0) u.invis -= dt;
+    if (u.stalk > 0) u.stalk -= dt;
     if (u.after > 0) { u.after -= dt; if (u.after <= 0 && u.alt < 4) { label(u, 'Aftershock'); doStomp(u, 0.7, 62); } }
     // fire
     if (u.alt < 4 && u.z < 2 && T.fireAt(u.x, u.y)) u.burn = Math.max(u.burn, 2.5);
@@ -1148,7 +1159,7 @@ G.Battle = function (cfg) {
       // the wurm catches a small victim it can kill outright and swallows it whole (no corpse); anything else it just bites
       const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && (p.tgt.wrad || p.tgt.rad) <= Math.max(8, (u.wrad || u.rad) * 0.55) && !(p.tgt.revives && p.tgt.revives.length);
       const gpf = gulp ? G.unitFrame(p.tgt, B.time) : null, gtx = p.tgt.x, gty = p.tgt.y, gtf = p.tgt.face;
-      const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType, vanish: gulp });
+      const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType, vanish: gulp, back: p.back });
       if (gulp && !p.tgt.alive) { u.gulp = { t: 0, pf: gpf, dx: (gtx - u.x) * u.face, dy: gty - u.y, pface: (gtf || 1) * u.face, said: false };
         u.atkT = Math.max(u.atkT, G.WurmFx.GULP.end + 0.1); u.burrowCd = Math.max(u.burrowCd, G.WurmFx.GULP.end + 0.3); u.swing = 0; S.play('splat'); }
       onBasicHit(u, p.tgt, eff);
@@ -1200,16 +1211,21 @@ G.Battle = function (cfg) {
       } else if (d > 90 && !u.def.holeFight) moveTo(u, t.x, t.y, 1, dt);
       finishStep(u, ox, oy, dt); return;
     }
-    if (rngd(u) && !(u.def.rogue && u.invis > 0)) rangedMove(u, t, d, reach, dt);
+    if (rngd(u) && !stalking(u)) rangedMove(u, t, d, reach, dt);
     else if (u.def.holeFight) { if (d > reach) faceTo(u, t.x); } // rooted in its burrow: it waits for the tunnel to be ready
+    else if (sneaking(u, t)) { // round to its back: a wide arc past its side while far, then in tight past its shoulder
+      if (u._fsT !== t) { u._fsT = t; u._fs = u.y < t.y ? -1 : 1; }
+      const rr = t.rad + u.rad, bdir = u.team ? -1 : 1, near = Math.abs(u.x - t.x) < rr + 10;
+      moveTo(u, t.x + bdir * (rr + 8), t.y + u._fs * (near ? rr + 5 : Math.max(rr + 12, Math.min(60, d * 0.45))), 1.2, dt);
+    }
     else if (chasing(u, t, d, reach)) {
-      if (u.def.rogue && u.invis > 0 && d > 46) { // flank: curve wide around the fight
+      if (stalking(u) && d > 46) { // flank: curve wide around the fight
         const side = u.y < 146 ? -1 : 1, behind = u.team ? -1 : 1;
         moveTo(u, t.x + behind * 14, t.y + side * Math.min(60, d * 0.45), 1.1, dt);
       } else moveTo(u, t.x, t.y, 1, dt);
     } else if (u.def.fly && flying(u) && !u.pend && u.atkT > 0.35) strafe(u, t, reach * 0.85, 0.65, dt); // between strikes, weave; hold steady for the dive
     if (u.lowT > 0) u.lowT -= dt;
-    if (d <= reach && u.atkT <= 0 && !(u.def.fly && !rngd(u) && !flying(t) && u.alt > 8) && !(u.drainDip && u.alt > G.DRAIN_DIP.fireAlt) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
+    if (d <= reach && u.atkT <= 0 && !sneaking(u, t) && !(u.def.fly && !rngd(u) && !flying(t) && u.alt > 8) && !(u.drainDip && u.alt > G.DRAIN_DIP.fireAlt) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
       if (u.drainDip) u._dipT = G.DRAIN_DIP.linger; // (it lingers low while the drain lands)
       if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
       u.atkT = aspd; u.swing = u._lash && !rngd(u) ? 0.34 : 0.25; faceTo(u, t.x, 1); u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
@@ -1222,9 +1238,9 @@ G.Battle = function (cfg) {
           knock: u.shotKnock || (u.shotMul > 1 ? 50 : 0), stun: u.shotStun || 0, pierceLine: !!u.shotPierce });
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {
-        const back = u.def.rogue && u.invis > 0; u.swingKind = 'melee';
+        const back = stalking(u) && (behindOf(u, t) || !sneakRoom(u, t)); u.swingKind = 'melee';
         u.pend = { t: u._lash ? 0.2 : 0.1, tgt: t, dmg: u.atk * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club };
-        if (back) { u.invis = 0; u.backBonus = 0; } u.shotMul = 1;
+        if (back) { u.invis = 0; u.backBonus = 0; } u.stalk = 0; u.shotMul = 1; // (its first swing ends a stalk, from behind or not)
         if (back || !sweepTry(u, t, aspd)) S.play(u.heavy ? 'swish' : 'slash'); // mobbed by small foes: a big unit sweeps them instead
       }
     }

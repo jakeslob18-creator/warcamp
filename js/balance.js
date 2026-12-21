@@ -238,6 +238,20 @@
   };
   for (const id in B2X) { const d = G.UNITS[id]; if (!d) continue; for (const k in B2X[id]) { if (B2X[id][k] === null) delete d[k]; else d[k] = B2X[id][k]; } }
   // ===== /BALANCE-2 =====
+  // ===== BALANCE-3 =====
+  // v0.9.18 assassin rework (ASSASSIN-AUDIT): every Assassin-class unit now circles behind its mark and opens with a x3
+  // backstab, so the two stalkers that gained most were trimmed back into their rarity's band (round robins in
+  // BALANCE_NOTES.md, BALANCE-3): Brain Crawler 92/90/70% -> about 63/62/62% (T1/T2/T3), Dire Wolves 97/96/90% -> about
+  // 60/65/65% (they were already 88% before the rework), and the Imp eased from 69-72% to about 69/64/53%. Giant Rats
+  // (re-classed to Brawler) were trimmed from 83/79% to about 66/65% at T1/T2.
+  const B3X = {
+    intellect_devourer: { tierMul: [0.74, 1.13, 1.82] }, // was [0.902, 1.357, 2]
+    dire_wolves: { tierMul: [0.685, 1.15, 2.06] }, // was the default [1, 1.6, 2.5]
+    imp: { tierMul: [0.96, 1.12, 1.75] }, // was [1, 1.336, 2.088]; enemy imp swarms (7 bodies at T3) stalking the backline cost ~13 points in hell (stage 6) battles
+    giant_rats: { tierMul: [0.83, 1.45, 2.5] }, // re-classed Assassin -> Brawler; it sat at 83/79% of the commons at T1/T2 (already so before the rework): about 66/65% now
+  };
+  for (const id in B3X) { const d = G.UNITS[id]; if (!d) continue; for (const k in B3X[id]) { if (B3X[id][k] === null) delete d[k]; else d[k] = B3X[id][k]; } }
+  // ===== /BALANCE-3 =====
   // v0.9.1: at common and uncommon, squads (2+ bodies) outclassed single units of the same rarity (dire wolves shredding the
   // bear), so squads lose 5% health and attack and single units gain 5% (health to the nearest whole point, attack to 0.1)
   for (const id in G.UNITS) {

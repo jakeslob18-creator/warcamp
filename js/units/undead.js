@@ -1036,7 +1036,7 @@
       resist: { poison: 1 }, passive: 'u_plaguedeath', passiveDesc: 'Plague burst: when it dies it bursts into a poison cloud, poisoning every enemy close by.', biomes: ['caves', 'styx', 'throne'],
       ability: { id: 'u_miasma', mana: 55, name: 'Miasma', desc: 'Swings the censer, poisoning every enemy nearby.',
         up: ['T2: Bigger, longer-lasting cloud.', 'T3: The cloud also heals nearby undead allies.'] } },
-    wraith: { name: 'Wraith', race: 'Undead', cls: 'assassin', rarity: 'epic', count: 1, hp: 115, atk: 12, armor: 12,
+    wraith: { name: 'Wraith', race: 'Undead', cls: 'brawler', rarity: 'epic', count: 1, hp: 115, atk: 12, armor: 12,
       range: 11, speed: 42, aspd: 1.0, cost: 4, sprite: 'u_wraith', weapon: 'fists', fly: true, hover: true, poise: 22, lifesteal: 0.3, resist: { poison: 1, frost: 0.5 },
       passive: 'u_ghostly', biomes: ['styx', 'caves', 'grotto'],
       ability: { id: 'u_drain', mana: 50, name: 'Soul Drain', desc: 'Tears at the target\'s soul for 2.5× damage, healing that much.',

@@ -524,6 +524,12 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Ragdoll heads come off clean: four-legged bodies are cut into rump / torso / head column bands, and the head band used to take every column in front of the neck cut, so wherever the chest runs straight down under the head the head piece carried it (a big chunk under the skull, flying off with the head when blown apart; worst on the owlbear). Now (ragdoll.js `plan()`) any part of the head band below the chin that joins the torso and doesn't reach forward past the face goes to the torso (trunks, extra heads, tusks and jaws stay), a big piece above the crown that joins the body behind the face goes to the torso (a chimera's wing edge; horns, ears and manes stay), and the neck pivot sits mid-seam. Riders record the mount's own head (`f.mount`: worg, boar and hound riders; the hound rider also gets a neck cut behind the hound's head). 26 quadrupeds cleaned up (bears, dragons, wolves and hounds, owlbear, chimera, stormhoof, stags, rocs, riders...); no head piece got bigger.
 
+## v0.9.19
+
+- Assassins are real assassins. Every Assassin-class unit goes for the enemy back rank first (ranged, farthest back), swings wide round the fight and circles in past its target's shoulder; it won't swing until it is behind the target (or the target has its back to the field edge), and that first hit is a BACKSTAB, ×3 (×4 with 3 assassins). Rogues (Goblin Sneaks, Elf Shadowblade, Quasits, Goblin Pickpockets) do it from stealth; stalkers (Dire Wolves, Vampire, Imp, Brain Crawler) in the open within 8s (battle.js `stalk`, `stalking`, `behindOf`, `sneaking`). Units that never backstabbed changed class: Giant Scorpion → Tank; Worg Rider, Unhorsed Goblin, Wyvern, Air Elemental, Wraith, Eagle Knight, Grounded Eagle Knight, Giant Rats, Spiderling → Brawler. The Assassin trait's popup and card tips explain it (`about`, "· Backstab").
+- BALANCE-3: Brain Crawler, Dire Wolves, Imp and Giant Rats trimmed back into their rarity bands after the rework (tier multipliers only; BALANCE_NOTES.md). Assassin-stacked teams stay fragile (no frontline); run bands within noise.
+- Service worker: game scripts are cached under the exact `?v=` URLs index.html asks for and served cache-first (a versioned URL never changes), so launches after the first make no network round trip for scripts; index.html is still revalidated, so updates arrive as before.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

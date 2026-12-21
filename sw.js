@@ -1,9 +1,12 @@
 // Offline support for the installed app. Bump VERSION whenever game files change.
-const VERSION = 'warcamp-v0.9.18.14';
+const VERSION = 'warcamp-v0.9.19';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/data.js', 'js/art.js', 'js/terrain.js', 'js/scenery.js', 'js/scenery_castle.js', 'js/fx.js', 'js/ragdoll.js', 'js/motion.js', 'js/battle.js', 'js/props.js', 'js/tornado.js', 'js/core.js', 'js/cards.js', 'js/emblem.js', 'js/skin.js', 'js/title.js', 'js/music.js', 'js/mapart.js', 'js/units/goblins.js', 'js/units/humans.js', 'js/units/dragons.js', 'js/units/beasts.js', 'js/units/giants.js', 'js/units/undead.js', 'js/units/demons.js', 'js/units/celestial.js', 'js/units/orcs.js', 'js/units/elves2.js', 'js/units/casters.js', 'js/units/sea.js', 'js/finalboss.js', 'js/units/orcus.js', 'js/units/finalboss2.js', 'js/units/finalboss3.js', 'js/units/spiderqueen.js', 'js/units/econ.js', 'js/balance.js', 'js/spells.js', 'js/run.js', 'js/bosswaves.js', 'js/ui.js', 'js/voice.js', 'js/flavor.js', 'js/runend.js', 'js/menu.js', 'js/sandbox.js', 'js/scenes.js', 'js/eventart.js', 'js/events.js', 'js/bush.js', 'js/mimic.js', 'js/treasure.js', 'js/critters.js', 'js/ambush.js', 'js/sea.js', 'js/fortchest.js'];
 
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
+// (scripts are cached under the exact ?v= URLs index.html asks for, so even the first launch after an update is served
+// from the cache; the offline fallback below matches them without the query too)
+const V = VERSION.replace('warcamp-v', '');
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => (/^js\//.test(f) ? f + '?v=' + V : f)))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
@@ -17,6 +20,13 @@ self.addEventListener('fetch', (e) => {
   }
   if (url.origin !== location.origin) return;
   if (url.pathname.endsWith('/version.txt')) return; // always straight from the network
+  // Versioned game files (js/...?v=0.9.x): a given ?v= URL never changes, so once fetched it is served straight from the
+  // cache, with no network round trip at launch (index.html, which names the versions, is still revalidated below)
+  if (url.searchParams.has('v')) {
+    e.respondWith(caches.open(VERSION).then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; })))
+      .catch(() => caches.match(e.request, { ignoreSearch: true })));
+    return;
+  }
   // revalidate with the server every time (GitHub Pages lets browsers cache files for 10 minutes otherwise)
   const fresh = new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' });
   e.respondWith(fetch(fresh).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)); } return r; })

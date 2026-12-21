@@ -178,7 +178,8 @@ G.unitName = (def, tier) => (def && def.tierNames && def.tierNames[(tier || 1) -
 
 // ===== CLASSES (sub-category of every unit) =====
 // tank = armor · brawler = extra health · ranger = damage grows with distance · marksman = attack speed
-// assassin = crits + stronger stealth opener · mage = ability power + starting mana
+// assassin = every one slips round to the enemy's back rank and opens with a backstab; the trait adds crits and a stronger
+//   backstab · mage = ability power + starting mana
 G.CLASS_OF = {
   goblin_stabbers: 'brawler', goblin_slingers: 'ranger', farmhands: 'brawler', hobbits: 'brawler', militia_archers: 'marksman',
   orc_grunts: 'brawler', kobolds: 'tank', elf_scouts: 'marksman', footmen: 'tank', goblin_sneaks: 'assassin',
@@ -250,6 +251,7 @@ G.TRAITS = {
   marksman: { name: 'Marksman', kind: 'class', thresholds: [2], vals: [0.4], icon: 'belt', color: '#e8c860',
     levels: ['Marksmen +40% attack speed.'] },
   assassin: { name: 'Assassin', kind: 'class', thresholds: [2, 3], vals: [0.2, 0.35], icon: 'skull', color: '#b04dff',
+    about: 'Every assassin slips round the enemy line to its back rank, and its first blow from behind is a backstab (×3).',
     levels: ['Assassins 20% crit chance (×1.8).', 'Assassins 35% crit chance and backstabs hit ×4.'] },
   mage:     { name: 'Mage', kind: 'class', thresholds: [1, 2], vals: [0.25, 0.5], icon: 'scroll', color: '#3d8bff',
     levels: ['Mages: abilities +25% power, start with 30% mana.', 'Mages: abilities +50% power, start with 50% mana.'] },

@@ -1125,7 +1125,7 @@
 
   // ================================================================ UNITS
   const U = {
-    giant_rats: { foot: [1, 'paw'], name: 'Giant Rats', race: 'Beasts', cls: 'assassin', rarity: 'common', count: 3, hp: 6, atk: 2, armor: 0, range: 8, speed: 48, aspd: 0.7, cost: 1,
+    giant_rats: { foot: [1, 'paw'], name: 'Giant Rats', race: 'Beasts', cls: 'brawler', rarity: 'common', count: 3, hp: 6, atk: 2, armor: 0, range: 8, speed: 48, aspd: 0.7, cost: 1,
       sprite: 'beast_rat', weapon: 'bite', rad: 4, tameable: true, onHit: { status: 'poison', dur: 2, power: 0.6, chance: 0.3 }, biomes: ['caves', 'styx'],
       ability: { id: 'scurry', mana: 45, name: 'Plague Scurry', desc: 'Darts at the most wounded enemy nearby and bites, poisoning it.', up: ['T2: Stronger, longer poison.', 'T3: The plague spreads to 2 more nearby enemies.'] } },
     wolves: { foot: [2, 'paw'], name: 'Wolves', race: 'Beasts', cls: 'brawler', rarity: 'common', count: 3, hp: 9, atk: 3, armor: 0, range: 10, speed: 46, aspd: 0.85, cost: 1,
@@ -1177,7 +1177,7 @@
     giant_ape: { foot: [7, 'bare'], name: 'Giant Ape', tierNames: ['Giant Ape', 'Silverback', 'Ape King'], race: 'Beasts', cls: 'brawler', rarity: 'epic', count: 1, hp: 278, atk: 24, armor: 19, range: 20, speed: 30, aspd: 1.5, cost: 5,
       sprite: 'beast_ape', weapon: 'fists', rad: 15, big: true, heavy: true, body: 'quad', tameable: true, biomes: ['forest', 'caves'],
       ability: { id: 'ape_pound', mana: 60, name: 'Chest-Beat Pound', desc: 'Beats its chest with a roar (+30% damage for 5s), then leaps onto its target and pounds the ground, battering and flinging everything nearby.', up: ['T2: The roar terrifies nearby enemies (stunned 0.8s).', 'T3: A wider shockwave that throws enemies into the air.'] } },
-    giant_scorpion: { foot: [1, 'claw'], name: 'Giant Scorpion', tierNames: ['Giant Scorpion', 'Deathstalker', 'Emperor Scorpion'], race: 'Beasts', cls: 'assassin', rarity: 'rare', count: 1, hp: 85, atk: 10, armor: 25, range: 14, speed: 32, aspd: 1.15, cost: 3,
+    giant_scorpion: { foot: [1, 'claw'], name: 'Giant Scorpion', tierNames: ['Giant Scorpion', 'Deathstalker', 'Emperor Scorpion'], race: 'Beasts', cls: 'tank', rarity: 'rare', count: 1, hp: 85, atk: 10, armor: 25, range: 14, speed: 32, aspd: 1.15, cost: 3,
       sprite: 'beast_scorpion', weapon: 'bite', rad: 10, body: 'spider', tameable: true, biomes: ['volcano', 'caves'], onHit: { status: 'poison', dur: 3, power: 1.2, chance: 0.25 },
       ability: { id: 'venom_sting', mana: 50, name: 'Venom Sting', desc: 'Drives its sting into the target: 2× damage, a heavy dose of poison and a brief stun.', up: ['T2: The venom bursts out, poisoning enemies around the victim.', 'T3: Seizes the victim in its pincers first, then stings it three times.'] } },
   };

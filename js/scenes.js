@@ -31,6 +31,7 @@ G.traitPopup = (tr) => {
     G.txt(c, tr.kind === 'species' ? 'Species trait' : 'Class trait', X + 18, Y + 38, '#b8d0ff', 11);
     G.txt(c, `Fielded: ${tr.count}`, X + 342, Y + 20, '#fff', 11, 'right');
     let y = Y + 58;
+    if (T && T.about) y = G.wrap(c, T.about, X + 18, y, 324, 11, '#d8cce0') + 6; // (what every unit of the class does, synergy or not)
     (T ? T.thresholds : tr.thresholds).forEach((th, i) => {
       const on = tr.level === i + 1, desc = T && T.levels ? T.levels[i] : tr.desc;
       G.txt(c, `(${th})`, X + 18, y, on ? '#ffd23a' : '#8a8098', 11);

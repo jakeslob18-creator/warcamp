@@ -242,7 +242,7 @@
       hybrid: { range: 20, on: 48, off: 80, shot: 0.75, melee: 1.3, ground: true }, passive: 'spider_queen', tameable: true, resist: { poison: 1 }, biomes: ['caves', 'forest', 'styx'],
       ability: { id: 'brood_burst', mana: 70, name: 'Brood Burst', desc: 'Bursts an egg sac, unleashing 2 spiderlings that skitter for the enemy\'s backline. From afar she spits webs that slow foes and drag flyers out of the sky; up close she bites with venom. She lays a new spiderling every few seconds (up to 2 at once).',
         up: ['T2: 4 venomous spiderlings, and her brood grows to 4.', 'T3: 5 spiderlings, venom-soaked webs, and a web net that roots the thickest knot of enemies for 2.5s.'] } },
-    spiderling: { name: 'Spiderling', race: 'Beasts', cls: 'assassin', rarity: 'common', hidden: true, count: 1, hp: 16, atk: 3.6, armor: 0, range: 9, speed: 54, aspd: 0.75, cost: 1, tierMul: [1, 1.8, 3.2],
+    spiderling: { name: 'Spiderling', race: 'Beasts', cls: 'brawler', rarity: 'common', hidden: true, count: 1, hp: 16, atk: 3.6, armor: 0, range: 9, speed: 54, aspd: 0.75, cost: 1, tierMul: [1, 1.8, 3.2],
       sprite: 'beast_spiderling', weapon: 'bite', rad: 4, body: 'spider', foot: [1, 'claw'], passive: 'spiderling', resist: { poison: 1 }, onHit: { status: 'poison', dur: 2, power: 0.6, chance: 0.3 },
       ability: { id: 'scurry', mana: 45, name: 'Plague Scurry', desc: 'Darts at the most wounded enemy nearby and bites, poisoning it.' } },
   };
