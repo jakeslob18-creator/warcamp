@@ -439,14 +439,20 @@ G.Art = (() => {
     if (f.handF) { f.hand = mv(f.hand); f.elbow = mv(f.elbow); f.handF = mv(f.handF); } // the giants' hand points are canvas space (js/props.js)
     return f;
   }
+  // one frame of a unit's rig in a pose (padded like the rest of its set)
+  function makeGen(key, tier) {
+    const reg = REG[key];
+    const gen0 = (pose) => { pose.tier = tier; if (reg) return reg.fn(pose, tier); return key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose); };
+    const pad = padOf(key, tier);
+    return !pad ? gen0 : (pose) => { const prev = PADNOW; PADNOW = { p: pad, w: -1, h: -1 }; let f; try { f = gen0(pose); } finally { PADNOW = prev; } return padShift(f); };
+  }
   function sprite(key, tier = 1) {
     tier = Math.max(1, Math.min(3, tier | 0 || 1));
     const ck = key + '|' + tier;
     if (cache[ck]) return cache[ck];
     const set = { tier };
     const reg = REG[key];
-    const gen0 = (pose) => { pose.tier = tier; if (reg) return reg.fn(pose, tier); return key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose); };
-    const pad = padOf(key, tier), gen = !pad ? gen0 : (pose) => { const prev = PADNOW; PADNOW = { p: pad, w: -1, h: -1 }; let f; try { f = gen0(pose); } finally { PADNOW = prev; } return padShift(f); };
+    const gen = makeGen(key, tier);
     set.walk = [0, 1, 2, 3].map((w) => gen({ walk: w }));
     set.atk = [gen({ atk: 1 }), gen({ atk: 2 })];
     // extra attack animations (e.g. a dragon's claw swipe and tail lash): opts.atkVars names them, the generator reads pose.atkVar
@@ -563,7 +569,17 @@ G.Art = (() => {
     return finish(c, { seed: 5, noise: 0.05 });
   }
 
-  const flush = () => { for (const k in cache) delete cache[k]; }; // drop every built set (tests: after changing G.SPRITE_PAD)
+  // a card's portrait: its set's first walking frame (cards.js drawArt). That is the very frame sprite() makes first, so
+  // while the set isn't built it is made alone: a page of cards (the encyclopedia, a shop, a pack) no longer builds every
+  // walk, attack, flight and throw frame of every unit on it just to show one picture each
+  const pcache = {};
+  function portrait(key, tier = 1) {
+    tier = Math.max(1, Math.min(3, tier | 0 || 1));
+    const ck = key + '|' + tier;
+    if (cache[ck]) return cache[ck].walk[0];
+    return pcache[ck] || (pcache[ck] = makeGen(key, tier)({ walk: 0 }));
+  }
+  const flush = () => { for (const k in cache) delete cache[k]; for (const k in pcache) delete pcache[k]; }; // drop every built set (tests: after changing G.SPRITE_PAD)
   // the empty-handed swing (a unit whose thrown weapon is stuck in someone fights on with its fists), made the first time
   // it's needed; null if this rig draws its weapon whatever the pose says (then its armed swing is used)
   function unarmedAtk(set) {
@@ -571,7 +587,7 @@ G.Art = (() => {
     let r = null; try { if (set._gen) { const a = [set._gen({ atk: 1, unarmed: true }), set._gen({ atk: 2, unarmed: true })]; if (a[0] && a[1] && a[0] !== set.atk[0]) r = a; } } catch (e) { r = null; }
     Object.defineProperty(set, '_ua', { value: r, writable: true, enumerable: false }); return r;
   }
-  return { sprite, register, REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC, flush, unarmedAtk };
+  return { sprite, portrait, register, REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC, flush, unarmedAtk };
 })();
 // canvas padding per sprite key, [left, top, right, bottom] in sprite pixels, or one entry per tier (null: none). Each is the
 // most any frame of that set (walk, attack, throw, fly, every variant) reaches past its old canvas, plus a pixel for the

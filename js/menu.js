@@ -139,11 +139,18 @@
     out.push({ id: 'muster', kind: 'muster', grp: 'Other', item: { type: 'muster' }, d: { name: 'Muster Horn' } });
     return out;
   }
+  // Opening the encyclopedia used to freeze for a moment: every card on its first page built its frame and its art
+  // before anything showed. Now a card that hasn't been drawn here before is drawn only while the frame's small time
+  // budget lasts (the first one always is); the rest wait a frame or two as a faint slot, so the page shows at once and
+  // fills in, in reading order. (codexSeen: cards drawn here this visit, which are cheap from then on. bdWarm: the dim
+  // backdrop's texture is built, which on the first opening waits for the second frame and fades in.)
+  const codexSeen = new Set(); let bdWarm = false;
   // opts.pick(item, tier): picker mode (sandbox) - tapping a card chooses it instead of opening its sheet; no spells tab
   function codexOverlay(onBack, opts = {}) {
     const L = lists(), st = { tab: 'units', tier: opts.tier || 1, race: 'All', scroll: 0, sel: -1 };
     const CW = 58, CH = 80, GAP = 8, TOP = 60;
     let COLS = 9, GX = 0, builtW = 0, items = [], layout = [], contentH = 0, vel = 0; // columns follow the screen width
+    let nFrame = 0, bdT = null; // (frames drawn; when the backdrop first showed, for its fade-in)
     const pickInfo = new Map(); // one card object per unit + tier, so its hover details hold still
     const card = (it) => (it.spell ? { id: it.id, kind: 'spell', tier: st.tier, uid: 'cx_' + it.id } : { id: it.id, kind: 'unit', tier: st.tier, uid: 'cx_' + it.id });
     const groupOf = (it) => (it.kind ? it.grp : it.spell ? G.RAR[it.d.rarity].name : it.d.race); // section heads: race / spell rarity / item kind
@@ -174,7 +181,9 @@
         if (builtW !== G.W) rebuild(); else st.scroll = Math.max(0, Math.min(maxScroll(), st.scroll));
         if (!G.input.drag && Math.abs(vel) > 0.1) { st.scroll = Math.max(0, Math.min(maxScroll(), st.scroll + vel)); vel *= 0.9; }
         c.fillStyle = '#18111c'; c.fillRect(-400, -400, G.W + 800, G.H + 800);
-        if (G.Skin && G.Skin.shopBackdrop) { c.save(); c.globalAlpha = 0.18; G.Skin.shopBackdrop(c, t, true); c.restore(); }
+        if (G.Skin && G.Skin.shopBackdrop && (bdWarm || nFrame > 0)) { if (!bdWarm) { bdWarm = true; bdT = t; }
+          c.save(); c.globalAlpha = 0.18 * (bdT == null ? 1 : Math.max(0, Math.min(1, (t - bdT) / 0.25))); G.Skin.shopBackdrop(c, t, true); c.restore(); }
+        nFrame++;
         block();
         if (st.sel >= 0) drawDetail(c, t); else drawGrid(c, t);
         drawHeader(c, t);
@@ -207,12 +216,16 @@
       } else G.txt(c, 'Spells are cast once per battle. Tiers II and III make them stronger: pick a tier above.', G.W / 2, 47, '#a098b0', 10, 'center');
       // cards
       c.save(); c.beginPath(); c.rect(0, TOP - 2, G.W, G.H - TOP + 2); c.clip();
-      const oy = TOP - Math.round(st.scroll);
+      const oy = TOP - Math.round(st.scroll), t0 = performance.now(); let fresh = false;
       for (const L2 of layout) {
         const y = oy + L2.y;
         if (L2.head) { if (y > TOP - 20 && y < G.H) { G.txt(c, `${L2.head}`, GX, y + 8, '#ffd23a', 12, 'left', true, true); c.font = `700 12px ${G.FONT_H}`; const hw = c.measureText(L2.head).width; G.txt(c, `${L2.n}`, GX + hw + 8, y + 8, '#a098b0', 10, 'left'); c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(GX + hw + 24, y + 8, G.W - GX * 2 - hw - 24, 1); } continue; }
         if (y + CH < TOP - 2 || y > G.H) continue;
-        const it = items[L2.i], hov = G.over(L2.x, y, CW, CH) && y + CH > TOP && !G.input.drag;
+        const it = items[L2.i], sk = it.kind ? 'i:' + it.id : it.id + '|' + st.tier;
+        if (!codexSeen.has(sk)) { // (its frame and art may still have to be built: see codexSeen)
+          if (fresh && performance.now() - t0 > 10) { c.fillStyle = 'rgba(40,28,48,0.55)'; c.fillRect(L2.x + 2, y + 2, CW - 4, CH - 4); continue; }
+          codexSeen.add(sk); fresh = true; }
+        const hov = G.over(L2.x, y, CW, CH) && y + CH > TOP && !G.input.drag;
         if (hov && it.kind) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(L2.x - 3.5, y - 5.5, CW + 7, CH + 7); } // the hover outline goes down first: a tile's frame sits over it, never under it
         if (it.kind) drawItemTile(c, it, L2.x, y - (hov ? 2 : 0), CW, CH, t); else G.drawCard(c, card(it), L2.x, y - (hov ? 2 : 0), CW, CH, { time: t, ring: hov ? '#ffd23a' : null }); // (a card's ring follows its frame, under it)
       }
@@ -240,7 +253,7 @@
     let prev = null;
     function openPreview(it) {
       if (!it || it.spell || !it.d.sprite) return;
-      prev = { it, tier: it.d.rarity === 'mythic' ? 1 : st.tier, t0: null }; buildPreview(); G.Sfx.play('card');
+      prev = { it, tier: it.d.rarity === 'mythic' ? 1 : st.tier, t0: null, wait: true }; G.Sfx.play('card'); // (built on the frame after the tap: drawPreview)
     }
     function buildPreview(grow) {
       const def = prev.it.d, gw = grow ? grow[0] : 0, gh = grow ? grow[1] : 0, FW = 720 + gw, FH2 = 260 + gh, gx = FW / 2, gy = 160 + gh; // wider and taller than the viewport, so the camps at the edges stay out of the crop and it never shows bare canvas
@@ -268,7 +281,11 @@
       prev.cv = document.createElement('canvas'); prev.cv.width = FW; prev.cv.height = FH2; prev.t0 = null;
     }
     function drawPreview(c, t) {
-      if (!prev || !prev.B) return;
+      if (!prev) return;
+      if (!prev.B) { // its little battle (ground, trees, the unit's every frame) can take a moment to build the first time: the
+        // panel shows first, on the frame after the tap, and the field is built on the next one, instead of the tap freezing the screen
+        if (prev.wait) { prev.wait = false; previewShell(c); return; }
+        buildPreview(); if (!prev || !prev.B) return; }
       const B = prev.B, def = prev.it.d; if (prev.t0 == null) prev.t0 = prev.lt = t; const el = t - prev.t0, dt = Math.max(0, Math.min(0.05, t - prev.lt)); prev.lt = t; // (real time between frames: the gait must not depend on the frame rate)
       // where in the cycle we are
       const total = prev.acts.reduce((s, a) => s + a[1], 0); let k = el % total, act = prev.acts[0];
@@ -305,6 +322,15 @@
       G.txt(c, 'Tier', VX + 2, ty + 11, '#cfc6d8', 10, 'left');
       for (let i = 1; i <= 3; i++) { const dis = mythic && i > 1; G.button(c, 'I'.repeat(i), VX + 30 + (i - 1) * 42, ty, 38, 22, prev.tier === i ? '#c0402a' : '#4a3e58', () => { if (dis || prev.tier === i) return; prev.tier = i; buildPreview(); G.Sfx.play('cardSelect'); }, { size: 12, disabled: dis }); }
       if (prev) G.button(c, 'Close', PX + PW - 92, ty, 82, 22, '#5a4a6a', () => { prev = null; G.Sfx.play('cardHover'); }, { size: 11 });
+    }
+    function previewShell(c) { // the preview's panel with its window still empty (one frame, while the field is built)
+      const def = prev.it.d, PW = Math.min(G.W - 40, 560), PH = Math.min(G.H - 50, 300), PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2) + 6;
+      c.fillStyle = 'rgba(8,4,10,0.72)'; c.fillRect(-400, -400, G.W + 800, G.H + 800);
+      G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => {} });
+      G.panel(c, PX, PY, PW, PH, '#211826', '#140c10', G.RAR[def.rarity].color);
+      G.txt(c, `${G.unitName(def, prev.tier)}`, PX + 12, PY + 15, G.RAR[def.rarity].color, 14, 'left', true, true);
+      const VX = PX + 10, VY = PY + 28, VW = PW - 20, VH = PH - 66;
+      c.fillStyle = '#0c080e'; c.fillRect(VX - 2, VY - 2, VW + 4, VH + 4); c.strokeStyle = '#5a4a3a'; c.lineWidth = 1; c.strokeRect(VX - 1.5, VY - 1.5, VW + 3, VH + 3);
     }
     function drawDetail(c, t) {
       const it = items[st.sel]; if (!it) { st.sel = -1; return; }

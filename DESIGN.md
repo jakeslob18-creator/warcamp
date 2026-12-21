@@ -509,6 +509,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Launch is smoother: the title battle was being rebuilt 6 times in the first second (pageshow and focus each re-measure the screen 3 times); a re-measure that finds the very same screen now changes nothing (core.js `resize`; real resizes, rotations, browser bars, fullscreen and DPR changes still refit once). Icons are made on first use (`G.lazy`) and the rest are pre-warmed a few at a time in idle moments from 2.5 s after boot (`G.prewarmIcons`); the title logo's rope/iron bands only touch their own box; `Art.finish` runs leaner (bit-identical output). Pixels unchanged everywhere.
 
+## v0.9.18.12
+
+- Encyclopedia opens without freezing (about 50-300 ms to its first frame, was 0.7-1.3 s; 0.4-0.8 s at a 4x phone throttle, was 3.4-8 s): a card shows one picture, so it now builds only that frame (`G.Art.portrait(key, tier)`: the set's walk[0] if built, else just that one frame, cached; `makeGen` pulled out of `sprite()`), which also speeds up the first shop, pack and hand. In the codex, never-drawn cards get a 10 ms budget per frame and fill in in reading order; the backdrop texture fades in on the second frame of the first visit; tapping a unit shows its preview panel at once and builds the little battle the frame after. Pixels unchanged (all 528 sprite sets checked frame by frame).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

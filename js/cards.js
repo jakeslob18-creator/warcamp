@@ -643,8 +643,8 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const gr = c.createLinearGradient(0, ay, 0, ay + ah);
     gr.addColorStop(0, sh(base, -0.05)); gr.addColorStop(0.55, sh(base, -0.5)); gr.addColorStop(1, sh(base, -0.78));
     c.fillStyle = gr; c.fillRect(ax, ay, aw, ah);
-    let set = null; try { set = G.Art.sprite(def.sprite, tier); } catch (e) { set = null; }
-    const f = set && set.walk && set.walk[0]; if (!f || !f.c) return;
+    let f = null; try { f = G.Art.portrait ? G.Art.portrait(def.sprite, tier) : G.Art.sprite(def.sprite, tier).walk[0]; } catch (e) { f = null; } // (just the one frame it shows)
+    if (!f || !f.c) return;
     const face = f.face && f.face.r ? f.face : { x: f.ax, y: f.ay * 0.3, r: Math.max(3, (f.h || f.c.height) * 0.15) };
     const beast = f.c.width > f.c.height * 1.25; // wide creatures (dragons, wolves, wurms): face sits off-centre
     const fx = ax + aw * (beast ? 0.42 : 0.5), fy = ay + ah * (beast ? 0.36 : 0.32);
