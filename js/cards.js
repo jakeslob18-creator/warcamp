@@ -558,6 +558,9 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   }
   // a frame round any box (item tiles, relics): rarity material, optional gem colour (false: none), plain: no crest or glow
   G._buildFrame = buildFrame; G._clearFrames = () => frameCache.clear(); // (for the frame checks in the test sheets)
+  // how far the lowest frame (mythic: its bottom tab and gem) hangs below a w-wide card's box at the bottom centre, in
+  // logical px, outline included (the shop's price-tag pins hang just under it)
+  G.frameBelow = (w) => { const S = shapeOf(5, Math.round(w), 100, 'unit', true, null); return Math.max(S.eb + S.e0, S.tabG ? (S.eb + S.e0 - S.b) / 2 + S.gemB : 0) + 0.75; };
   G.drawFrame = (c, rarity, x, y, w, h, o = {}) => { w = Math.round(w); h = Math.round(h); const fr = buildFrame(rarity, w, h, 'item', o); blitFrame(c, fr, Math.round(x), Math.round(y)); return fr; };
 
   // ---------- stat emblems: hand-made pixel art (native res, scaled by whole numbers) ----------

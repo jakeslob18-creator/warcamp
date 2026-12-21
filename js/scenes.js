@@ -586,9 +586,11 @@ G.ShopArt = (() => {
       R(c, wx - 4, yy + 4, 1, 4, '#e0a070'); R(c, wx - 4, yy + 6, 9, 1, '#7a3a20'); R(c, wx - 3, yy + 9, 7, 1, '#7a3a20'); }
   }
   // a paper price tag on a string, hung in a slot's plate box (x, y, w x 24)
-  function priceTag(c, x, y, w, price, ok) {
+  // cardB: the bottom of the card above it; the pin hangs just under that card's frame (its tab and bottom gem), never on it
+  function priceTag(c, x, y, w, price, ok, cardB) {
     const cx = Math.round(x + w / 2), tw = Math.max(30, Math.min(44, w - 18)), tx = cx - Math.floor(tw / 2), ty = y + 5, th = 18;
-    R(c, cx - 1, y - 3, 3, 2, '#7a7a86'); R(c, cx, y - 1, 1, 8, '#d8c8a0');
+    const pinY = cardB == null || !G.frameBelow ? y - 3 : Math.min(y + 1, Math.max(y - 3, Math.ceil(cardB + G.frameBelow(w) + 1)));
+    R(c, cx - 1, pinY, 3, 2, '#7a7a86'); R(c, cx, pinY + 2, 1, y + 5 - pinY, '#d8c8a0');
     R(c, tx + 2, ty - 1, tw - 4, th + 2, '#3a2414'); R(c, tx - 1, ty + 2, tw + 2, th - 3, '#3a2414'); R(c, tx, ty + 1, tw, th, '#3a2414');
     R(c, tx + 2, ty, tw - 4, th, '#ecdcae'); R(c, tx, ty + 2, tw, th - 2, '#ecdcae'); R(c, tx + 1, ty + 1, tw - 2, 1, '#ecdcae'); R(c, tx, ty + th - 2, tw, 2, '#cdb47e');
     R(c, cx - 1, ty + 2, 2, 2, '#3a2414');
@@ -826,7 +828,7 @@ G.ShopScene = (opts = {}) => {
       const small = cw < 74, plateY = (yy) => yy + ch + 4;
       const plate = (x, yy, price, on, buyFn, pickFn) => {
         if (on) { G.button(c, `Buy $${price}`, x + 4, plateY(yy), cw - 8, 24, '#3d8b4a', buyFn, { disabled: s.money < price, size: small ? 12 : 13 }); if (s.money < price) G.hit(x + 4, plateY(yy), cw - 8, 24, { click: () => deny('Not enough gold', 'broke') }); }
-        else { ART.priceTag(c, x, plateY(yy), cw, price, s.money >= price); G.hit(x, plateY(yy), cw, 24, { click: pickFn }); }
+        else { ART.priceTag(c, x, plateY(yy), cw, price, s.money >= price, yy + ch); G.hit(x, plateY(yy), cw, 24, { click: pickFn }); }
       };
       // a label laid over an item tile's top: inside its frame's opening, narrowed (and its type shrunk) to fit, never over the border
       const tag = (x, yy, txt, col) => { const fb = G.frameThick ? G.frameThick(Math.round(cw)) : 3, room = cw - fb * 2 - 4; let fs = 8; c.font = `700 ${fs}px ${G.FONT_H}`;

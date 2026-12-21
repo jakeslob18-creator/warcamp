@@ -471,6 +471,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
   - **Rock throws:** a club stays slung on the back while its holder throws a rock.
 - **Minotaur:** after throwing its axe, it now fights empty-handed, as the throw rules intend.
 
+## v0.9.18.3
+
+- Shop price tags: the pin hangs just under the card's frame (its bottom tab and gem), with a pixel of air, never on the frame. `G.frameBelow(w)` in cards.js gives how far the lowest frame hangs below a card of that width.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
