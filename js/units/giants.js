@@ -908,7 +908,7 @@
     const D = tier >= 2 ? 3.2 : 2.6, AP = u.atk * (u.ap || 1), Tr = api.T;
     const X0 = Math.max(6, (Tr.campX || 0) + 4), X1 = Tr.wallX ? Tr.wallX - 6 : Tr.W - 6, Y0 = Tr.Y0 != null ? Tr.Y0 : 26, Y1 = Tr.Y1 != null ? Tr.Y1 : Tr.H - 6;
     if (!G.Tornado) { if (t) for (const v of near(api, u, t.x, t.y, 30)) { api.damage(u, v, AP, {}); lift(u, v, 1.2); } return; }
-    G.Tornado.spawn(api, u, u.x, u.y, { follow: u, r: tier >= 3 ? 21 : 17, H: tier >= 3 ? 76 : 64, life: D, dps: AP * (tier >= 3 ? 0.75 : 0.6), liftMax: tier >= 3 ? 11 : 9, big: true });
+    G.Tornado.spawn(api, u, u.x, u.y, { follow: u, r: tier >= 3 ? 21 : 17, H: tier >= 3 ? 76 : 64, life: D, dps: AP * (tier >= 3 ? 0.75 : 0.6), liftMax: tier >= 3 ? 13 : tier >= 2 ? 9 : 6.5, big: true }); // (BALANCE-2: a T1 cyclone lifts only small foes; the T3 one lifts larger ones)
     api.channel(u, D, (api, u, dt) => {
       const foes = api.enemies(u).filter((v) => v.alive && !v.gone && !api.flying(v));
       const tg = foes.length ? foes.reduce((b, v) => (api.dist(u, v) < api.dist(u, b) ? v : b)) : null;

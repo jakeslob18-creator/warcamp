@@ -145,6 +145,99 @@
   };
   for (const id in XT) { const d = G.UNITS[id]; if (d) Object.assign(d, XT[id]); }
   // ===== /cross-tier =====
+  // ===== BALANCE-2 =====
+  // v0.9.17 follow-up (BALANCE-2): within-rarity round robins at T1/T2/T3 for every rarity, the cross-rarity rule (a T3 beats a
+  // T1 of the next rarity up), and the leftovers (Purple Wurm, Plague Bearer, Stormhoof, Spectre...). Sims in BALANCE_NOTES.md.
+  // null deletes a property.
+  const B2X = {
+    plague_bearer: { dmgType: null, tierMul: [1, 1.737, 2.958] }, // its club blows were poison-typed, so poison-immune foes (undead, elementals, golems) took nothing: physical blows now, poison from its 50% onHit and Miasma
+    purple_wurm: { onHit: { status: 'acid', dur: 3, power: 10, chance: 1 } }, // acid bites (armor-ignoring DoT + slow) instead of 35% poison: it lost to armored T3 legendaries (36%), now ~53%
+    owlbear: { tierMul: [0.835, 1.392, 2.276] },
+    hill_giant: { tierMul: [0.815, 1.442, 2.5] },
+    giant_crocodile: { tierMul: [0.835, 1.334, 2.088] },
+    giant_scorpion: { tierMul: [0.835, 1.459, 2.5] },
+    forest_troll: { tierMul: [0.749, 1.154, 1.744] },
+    skeleton_minotaur: { tierMul: [0.894, 1.51, 2.5] },
+    glabrezu: { tierMul: [0.835, 1.394, 2.506] },
+    orc_warchief: { tierMul: [1.109, 1.796, 2.85] },
+    minotaur: { tierMul: [0.926, 1.537, 2.5] },
+    worg_riders: { tierMul: [1, 1.678, 2.76] },
+    goblin_stomper: { tierMul: [0.88, 1.553, 2.687] },
+    elven_spellweaver: { tierMul: [1, 1.596, 2.498] },
+    lava_golem: { tierMul: [0.727, 1.167, 1.887] },
+    hydra: { tierMul: [0.794, 1.178, 1.712] },
+    goblin_cannon: { tierMul: [1.269, 1.812, 2.3] },
+    fire_giant: { tierMul: [0.721, 1.214, 2.005] },
+    war_elephant: { tierMul: [0.961, 1.415, 2.041] },
+    deva: { tierMul: [0.898, 1.494, 2.75] },
+    mind_flayer: { tierMul: [1.25, 2.279, 3.341] },
+    brood_wyrm: { tierMul: [0.82, 1.414, 2.391] },
+    steel_construct: { tierMul: [0.82, 1.357, 2.203] },
+    cyclops: { tierMul: [0.8, 1.382, 2.339] },
+    yeti: { tierMul: [0.9, 1.338, 1.95] },
+    orc_drummers: { tierMul: [1.124, 2.483, 4.491] },
+    glade_sentinels: { tierMul: [1.197, 2.804, 5.378] },
+    intellect_devourer: { tierMul: [0.902, 1.357, 2] },
+    lemure: { tierMul: [1.197, 2.005, 3.292] },
+    militia_archers: { tierMul: [0.835, 1.265, 1.88] },
+    goblin_stabbers: { tierMul: [0.913, 1.408, 2.5] },
+    orc_grunts: { tierMul: [0.869, 1.695, 3.242] },
+    quasit: { tierMul: [0.835, 1.597, 2.993] },
+    goblin_bombers: { tierMul: [1, 1.225, 1.472] },
+    wolves: { tierMul: [1, 1.37, 1.841] },
+    crossbowmen: { tierMul: [1, 2.081, 4.247] },
+    elf_scouts: { tierMul: [1, 1.987, 3.87] },
+    skeleton_archers: { tierMul: [1, 1.459, 2.088] },
+    orc_axethrowers: { tierMul: [1, 1.459, 2.088] },
+    animated_armor: { tierMul: [1, 2.092, 2.993] },
+    kobold_slingers: { tierMul: [1, 1.446, 2.34] },
+    human_cleric: { tierMul: [1.315, 1.975, 2.908] },
+    hawk_riders: { tierMul: [0.599, 0.973, 1.548] },
+    ogre: { tierMul: [0.769, 1.28, 2.088] },
+    clay_golem: { tierMul: [0.835, 1.334, 2.088] },
+    gibbering_mouther: { tierMul: [1.197, 1.862, 2.5] },
+    hobgoblins: { tierMul: [1.075, 1.76, 2.824] },
+    orc_berserker: { tierMul: [0.809, 1.365, 2.5] },
+    boar_riders: { tierMul: [0.768, 1.354, 2.339] },
+    human_druid: { tierMul: [0.733, 1.25, 2.088] },
+    footmen: { tierMul: [1, 1.815, 3.23] },
+    goblin_shamans: { tierMul: [1, 1.536, 2.312] },
+    necromancer_adept: { tierMul: [0.916, 1.218, 1.588] },
+    dragonfolk: { tierMul: [1, 1.657, 2.691] },
+    tempest_mage: { tierMul: [0.9, 1.646, 2.95] }, // T1 sits between its rarity (~21%) and the cross rule (T3 uncommons win ~82%)
+    pyromancer: { tierMul: [1, 1.778, 3.1] },
+    stormhoof: { hp: 85, atk: 10.2, tierMul: [1, 1.68, 2.86] }, // a rare with uncommon stats (62 hp / 7.4 atk): T1 9% and T3 1% of its rarity
+    werewolf_beast: { tierMul: [0.835, 1.334, 2.088] }, // the werewolf is tuned through its beast form (the villager turns at half health with full health)
+    spectre: { tierMul: [0.743, 1.258, 2.088] }, // SPECTRE-AA drain-dip (it swoops to 7px to feed, so melee can hit it): the 0.65 T1 cut that compensated for untouchability is undone
+    draugr: { tierMul: [0.736, 1.373, 2.51] }, // FROST_THAW left it 66%/71% of its rarity
+    drake_rider: { tierMul: [0.929, 1.336, 2.5] },
+    goblin_chieftain: { tierMul: [1.097, 1.706, 2.6] },
+    lightwarden: { tierMul: [1, 1.798, 3.2] },
+    stone_golem: { tierMul: [0.9, 1.451, 2.5] },
+    ice_golem: { tierMul: [0.87, 1.545, 2.5] },
+    water_elemental: { tierMul: [1, 1.646, 2.655] },
+    giant_ape: { tierMul: [0.879, 1.433, 2.5] },
+    frost_giant: { tierMul: [0.859, 1.48, 2.5] },
+    horned_devil: { tierMul: [1, 1.832, 2.95] },
+    cerberus: { tierMul: [1, 1.597, 2.5] },
+    chimera: { tierMul: [1, 1.66, 2.7] },
+    hobbits: { tierMul: [0.964, 1.442, 2.5] },
+    giant_spiders: { tierMul: [1, 1.916, 3.883] },
+    imp: { tierMul: [1, 1.336, 2.088] },
+    goblin_slingers: { tierMul: [1, 1.597, 2.5] },
+    elf_rangers: { tierMul: [0.872, 1.491, 2.5] },
+    coin_baron: { tierMul: [1, 1.821, 3.25] }, // econ: weaker by design, T3 lifted toward the cross rule
+    hound_rider: { tierMul: [1, 1.685, 3.25] },
+    air_elemental: { tierMul: [0.95, 1.62, 2.95] }, // it hovered out of melee reach and never came down to strike (now it dives like any melee flyer), and its T1 Cyclone flung whole T3 uncommon squads
+    wyvern_rider: { tierMul: [1, 1.778, 3.1] },
+    coinheart_golem: { tierMul: [1, 1.816, 3.232] },
+    phoenix: { tierMul: [0.92, 1.621, 2.8] },
+    planetar: { tierMul: [0.951, 1.588, 2.4] }, // T1 72% of its rarity
+    spider_queen: { tierMul: [0.892, 1.567, 2.35] }, // T1 72-74% of its rarity
+    blue_dragon: { atk: 39, tierMul: [1, 1.692, 3.001], tierHp: [1, 0.842, 1.2128] }, // blue wyrmling 57% (wyrmlings stay the weakest T1 legendaries): T1 attack 44 → 39, T2/T3 attack and health unchanged
+  };
+  for (const id in B2X) { const d = G.UNITS[id]; if (!d) continue; for (const k in B2X[id]) { if (B2X[id][k] === null) delete d[k]; else d[k] = B2X[id][k]; } }
+  // ===== /BALANCE-2 =====
   // v0.9.1: at common and uncommon, squads (2+ bodies) outclassed single units of the same rarity (dire wolves shredding the
   // bear), so squads lose 5% health and attack and single units gain 5% (health to the nearest whole point, attack to 0.1)
   for (const id in G.UNITS) {

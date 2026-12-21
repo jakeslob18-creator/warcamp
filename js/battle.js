@@ -222,6 +222,7 @@ G.Battle = function (cfg) {
   }
 
   // ---------- status effects: burn, poison, frost/freeze, lightning, acid ----------
+  G.FROST_THAW = G.FROST_THAW != null ? G.FROST_THAW : 2; // seconds after a freeze wears off before frost can freeze that unit again
   const normType = (t) => (t === 'fire' ? 'burn' : t === 'shock' ? 'lightning' : t === 'ice' || t === 'freeze' || t === 'cold' ? 'frost' : t);
   function resistOf(u, type) {
     if (!type || !u) return 0;
@@ -248,8 +249,9 @@ G.Battle = function (cfg) {
     if (type === 'burn') { u.burn = Math.max(u.burn, dur); if (power) u.burnDps = Math.max(u.burnDps || 0, power); if (src) u.burnSrc = src; }
     else if (type === 'poison') { const p = st.poison || (st.poison = { t: 0, dps: 0, n: 0 }); p.t = Math.max(p.t, dur); p.dps = Math.max(p.dps, power || 1); p.n = Math.min(3, p.n + 1); p.src = src || p.src; }
     else if (type === 'frost') {
-      const f = st.frost || (st.frost = { t: 0, stacks: [] }); f.t = Math.max(f.t, dur); f.stacks = f.stacks.filter((x) => B.time - x < 3); f.stacks.push(B.time);
-      if (f.stacks.length >= 3 && !(st.frozen > 0)) { f.stacks = []; st.frozen = u.stunImm ? 0.6 : 1.5; u.stun = Math.max(u.stun, st.frozen); FX.text(u.x, u.y - u.z - u.spr.h - 12, 'FROZEN', '#9ae4ff', 1.1); S.play('clank');
+      // (just thawed: frost still slows, but can't build back up to a freeze for G.FROST_THAW s, so one frost attacker can't keep a lone target frozen in a loop)
+      const f = st.frost || (st.frost = { t: 0, stacks: [] }); f.t = Math.max(f.t, dur); f.stacks = f.stacks.filter((x) => B.time - x < 3); if (!(st.thawT > B.time)) f.stacks.push(B.time);
+      if (f.stacks.length >= 3 && !(st.frozen > 0)) { f.stacks = []; st.frozen = u.stunImm ? 0.6 : 1.5; u.stun = Math.max(u.stun, st.frozen); st.thawT = B.time + st.frozen + G.FROST_THAW; FX.text(u.x, u.y - u.z - u.spr.h - 12, 'FROZEN', '#9ae4ff', 1.1); S.play('clank');
         // a frozen flyer can't beat its wings: it drops out of the sky and stays down until it thaws (and a moment after)
         if (u.alt > 2 && !u.swallowed && !u.held) { u.grounded = Math.max(u.grounded || 0, st.frozen + 0.8); u.z = Math.max(u.z, u.alt); u.alt = 0; u.vz = Math.min(u.vz || 0, -30); u.channel = null; } }
     } else if (type === 'lightning') { // SHOCKED: a jolt (a brief stun), then it builds mana at half rate for a while
@@ -291,6 +293,7 @@ G.Battle = function (cfg) {
   function damage(src, t, amt, o = {}) {
     if (!t || !t.alive || t.gone) return 0;
     if (t.dodge && src && !o.fire && !o.explode && !o.type && R() < t.dodge) { FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
+    if (B.onHit) B.onHit(t, src, o); // (js/critters.js: anything small caught in the blow; reads only)
     const type = o.type ? normType(o.type) : o.fire ? 'burn' : null;
     const arm = G.armorPct(t.armor + buff(t, 'armor')) * (o.pierce ? 0.5 : 1); // pierce halves what the armor blocks
     let eff = amt * (src ? buff(src, 'atk') : 1) * (1 - arm / 100);
@@ -755,7 +758,7 @@ G.Battle = function (cfg) {
   function rangedMove(u, t, d, reach, dt) {
     if (u._corner > 0) u._corner -= dt;
     let th = null, td = 1e9;
-    if (!flying(u)) for (const v of B.units) {
+    if (!flying(u)) for (const v of B.units) { // (a draining spirit doesn't backpedal: it commits to each swoop, and rising between them is its only escape)
       if (!v.alive || v.gone || v.team === u.team || rngd(v) || v.invis > 0 || flying(v) || v.stun > 0 || v.swallowed) continue;
       const dd = dist(u, v); if (dd < td) { td = dd; th = v; }
     }
@@ -774,10 +777,11 @@ G.Battle = function (cfg) {
     if (!u._appr && d > reach * 0.97) u._appr = true;
     if (u._appr && d <= reach * 0.88) u._appr = false;
     if (u._appr) { moveTo(u, t.x, t.y, 1, dt); return; }
-    if (!u._back && d < reach * 0.5) u._back = true;
+    if (!u._back && d < reach * 0.5 && !u.drainDip) u._back = true; // (a draining spirit doesn't give ground: it rises out of reach between swoops instead)
     if (u._back && d >= reach * 0.72) u._back = false;
     if (u._back) { const a = Math.atan2(u.y - t.y, u.x - t.x); moveTo(u, u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20, 0.5 * KITE, dt); faceTo(u, t.x); }
-    else if (flying(u)) strafe(u, t, reach * 0.8, 0.65 * KITE, dt); // flyers weave while they shoot (slowed like any ranged unit on the move)
+    else if (flying(u) && !u.drainDip) strafe(u, t, reach * 0.8, 0.65 * KITE, dt); // flyers weave while they shoot (slowed like any ranged unit on the move)
+    // (a draining spirit doesn't weave off to the edge of its range between shots: it holds over its prey and rises out of reach instead)
   }
   // Flyers don't hang in one spot while they fight: they sweep back and forth across an arc on their side of the target
   // (mostly sideways), keeping their fighting distance, which makes air combat read as manoeuvring rather than hovering.
@@ -858,6 +862,17 @@ G.Battle = function (cfg) {
       if (threat || u.hover) return [24, 4]; // pull up out of reach
     } else if (threat) return [24, 4];
     return null;
+  }
+  // A ranged spirit that drains life (the Spectre: G.DRAIN_DIP) can't feed from on high: it swoops down into blade reach for
+  // each shot (it only fires once it is low, G.DRAIN_DIP.fireAlt), lingers a moment while the soul streams in, then drifts
+  // back up out of reach between shots. Archers and throws hit it as normal; any melee standing by gets its swing in.
+  G.DRAIN_DIP = G.DRAIN_DIP || { lowAlt: 7, fireAlt: 10, highAlt: 22, lead: 0.35, linger: 0.45, down: 11, up: 5 };
+  function dipWant(u, dt) {
+    const D = G.DRAIN_DIP, t = u.tgt && u.tgt.alive ? u.tgt : null; if (u._dipT > 0) u._dipT -= dt;
+    if (!t) return [D.highAlt, D.up];
+    const reach = u.range + u.rad + t.rad, d = reachDist(u, t);
+    if ((d <= reach + 10 && u.atkT <= D.lead) || u._dipT > 0) return [D.lowAlt, D.down]; // swoop in for the drain, and hang there while it feeds
+    return [D.highAlt, D.up]; // drift back up out of reach
   }
   // ---------- grabs: a big brute (or a dragon's jaws) snatches a small enemy, shakes it, then slams it into the ground ----------
   // If the slam would kill it outright (the same overkill rule as kill(): a blow of 90% of its max health) the victim is
@@ -1117,7 +1132,8 @@ G.Battle = function (cfg) {
     // altitude
     if (u.grounded > 0) { u.grounded -= dt; if (u.grounded <= 0 && (u.def.fly || u.hover) && u.alive && !u.held) { FX.dust(u.x, u.y, 10); label(u, 'Takes off!'); } } // airborne again
     let want = u.grounded > 0 ? 0 : u.channel && u.channel.id === 'breath' ? (u.big ? 46 : 30) : u.hover ? 24 : 0, arate = 2.5;
-    if (u.def.fly && !rngd(u) && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } }
+    if ((u.def.fly || u.hover) && !rngd(u) && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } } // (hovering melee too: the Air Elemental dives to strike like any melee flyer, BALANCE-2)
+    else if (u.drainDip && u.grounded <= 0 && !u.channel) { const dw = dipWant(u, dt); if (dw) { want = dw[0]; arate = dw[1]; } }
     u.alt += (want - u.alt) * Math.min(1, dt * arate * (u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1)); // climbing rides the wingbeats too
     if (u.channel) { channelTick(u, dt); if (u.moving) finishStep(u, ox, oy, dt); return; } // (a breath pass flies while it channels)
     if (u.grab) { grabTick(u, dt); finishStep(u, ox, oy, dt); return; }
@@ -1170,6 +1186,7 @@ G.Battle = function (cfg) {
       // a flyer swooping at this unit: brace instead of throwing, so the blade is ready when it comes down
       const diving = t.tgt === u && d < reach + 40 && t.def.fly && !rngd(t);
       if (diving) { faceTo(u, t.x); if (d > reach * 0.8) moveTo(u, t.x, t.y, 0.6, dt); finishStep(u, ox, oy, dt); return; }
+      if (t.drainDip && d < 140) { faceTo(u, t.x); if (d > reach * 0.7) moveTo(u, t.x, t.y, 1, dt); finishStep(u, ox, oy, dt); return; } // a draining spirit has to come down to feed: stay right under it, blade up, for the swoop
       const waitProp = G.Props && G.Props.prefer && u.atkT <= 0 && d < 120 && G.Props.prefer(B.api, u, t); // a boulder lies within reach: that hits harder than its own weapon
       if (waitProp) G.THROW.stats.waitedForProp++;
       const waitOwn = u.unarmed && !u.disarmed && !!u.item; // its own weapon is still coming down / lying there to fetch: no rock meanwhile
@@ -1192,7 +1209,8 @@ G.Battle = function (cfg) {
       } else moveTo(u, t.x, t.y, 1, dt);
     } else if (u.def.fly && flying(u) && !u.pend && u.atkT > 0.35) strafe(u, t, reach * 0.85, 0.65, dt); // between strikes, weave; hold steady for the dive
     if (u.lowT > 0) u.lowT -= dt;
-    if (d <= reach && u.atkT <= 0 && !(u.def.fly && !rngd(u) && !flying(t) && u.alt > 8) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
+    if (d <= reach && u.atkT <= 0 && !(u.def.fly && !rngd(u) && !flying(t) && u.alt > 8) && !(u.drainDip && u.alt > G.DRAIN_DIP.fireAlt) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
+      if (u.drainDip) u._dipT = G.DRAIN_DIP.linger; // (it lingers low while the drain lands)
       if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
       u.atkT = aspd; u.swing = u._lash && !rngd(u) ? 0.34 : 0.25; faceTo(u, t.x, 1); u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
       if (u.manaMax) gainMana(u, 10);

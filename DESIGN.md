@@ -421,6 +421,36 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **Chest screens:** the treasure chest, treasure trove, mimic hoard, supply cache and fortress strongbox screens now stand in the land you're travelling through. That biome's open country is drawn behind them and dimmed. Their buttons are spaced well apart: Take sits clearly under the chosen card, Leave/Onward lower down, or in the top corner when the hand strip is up.
 - **Naming:** "Lone Chest" is now "Treasure Chest". The trove stays "Treasure Trove".
 
+## v0.9.18
+
+**Combat and balance**
+- **Spectre:** it now swoops into blade reach to drain, then drifts back up, so melee can punish it; ground melee waits underneath. Its old 0.65 T1 stat cut is gone, since the swoop does that job.
+- **Frost:** a unit that has just thawed can't be re-frozen for 2s, which ends perma-freeze chains (the Draugr was a hidden outlier).
+- **Big lifters** no longer stand idle after an aborted rock run.
+- **Balance pass 2:** 85 units retuned from within-rarity round robins.
+  - Spread now stays inside roughly 25–75% at every rarity and tier. Before it ran from 1–94%.
+  - A T3 beats the next rarity's T1 95–99% of the time. Mythic T1 vs legendary T3 is 51%.
+- **Plague Bearer:** its club hits are now physical, so it no longer whiffs on poison-immune foes.
+- **Purple Wurm:** its bite applies acid. It is now about 53% vs T3 legendaries.
+- **Air Elemental:** it dives to strike like other melee flyers, and its Cyclone lift was retuned.
+- **Stormhoof:** raised to rare stats.
+- **Lightwarden and Warchief T3:** fixed.
+- **World 2:** regular armies are about 8% smaller, and the stage-5 boss waves were evened out.
+- **Run bands:** 83 / 73 / 68.
+
+**World**
+- **Critters:** each land has its own small animals (bunnies, ducks, bats, owls, fire beetles, wisps and more). They wander and fly across and flee from fights. Any stray hit kills one, with a little puff and a squeak. They have no effect on battle outcomes.
+- **Final-boss hands:** each one has a full arm running off the screen edge: Orcus's veined green arm, Vharzul's obsidian forge-plated arm, Vexhara's chained arm. Vharzul now roars "INTO THE FORGE."
+- **Event art:** eight random events were redrawn:
+  - a muscular arm-wrestling dwarf, with strain, win and lose poses;
+  - the healer;
+  - the deserter;
+  - the gem trader;
+  - the bridge ferryman;
+  - the plague village with its plague doctor;
+  - the weeping shrine statue;
+  - the fountain maiden.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -60,7 +60,7 @@
   // hard rule for a unit in a biome (an 'allow' list re-admits a few of a denied race, e.g. the infernal warlock)
   G.themeDenied = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.deny(u) && !(T.allow && T.allow.has(u.id)); };
   G.themeHome = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.home.has(u.id) && !G.themeDenied(bk, u); };
-  G.THEME_BUDGET = { forest: 1.12, tundra: 1.06, volcano: 1.06, caves: 0.86, grotto: 0.94, magma: 0.86, hell: 0.95, styx: 0.95 }; // per-land budget factor for regular armies, calibrated in real battles (runbal bot). v0.9.17 (BALANCE-LEAD): world 1 a little tougher (its strongest T1 rares and epics were trimmed), worlds 2 and 3 a little easier (young dragons and mythics are weaker now)
+  G.THEME_BUDGET = { forest: 1.12, tundra: 1.06, volcano: 1.06, caves: 0.79, grotto: 0.86, magma: 0.79, hell: 0.95, styx: 0.95 }; // (BALANCE-2: world 2 eased ~8%: trimming the stat outliers the bot drafted cost its armies about 5 points of world-2 wins) // per-land budget factor for regular armies, calibrated in real battles (runbal bot). v0.9.17 (BALANCE-LEAD): world 1 a little tougher (its strongest T1 rares and epics were trimmed), worlds 2 and 3 a little easier (young dragons and mythics are weaker now)
   G.THEME_OFF = 0.15; // the share of picks that may wander in from elsewhere (never a denied one)
 
   // ---- boss waves: [boss, tier] and the army, each [unit, tier] ----
@@ -92,9 +92,9 @@
       W('The Frozen Crown', ['death_knight', 3], [['draugr', 2], ['skeletons', 2], ['draugr', 2], ['wraith', 1], ['skeleton_archers', 2], ['spectre', 1]]),
     ],
     [ // 2-3 Magma Veins
-      W('The Molten Heart', ['lava_golem', 3], [['lava_golem', 2], ['fire_elemental', 2], ['kobolds', 2], ['chimera', 1], ['fire_elemental', 2], ['kobold_slingers', 2]]),
-      W('The Foundry Giants', ['fire_giant', 3], [['fire_giant', 2], ['lava_golem', 1], ['ogre', 2], ['drake_rider', 1], ['ogre', 2], ['kobold_slingers', 2]]),
-      W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 3], ['hellhound', 3], ['hound_rider', 3], ['hellhound', 3], ['hound_rider', 3], ['imp', 3], ['imp', 3]]),
+      W('The Molten Heart', ['lava_golem', 3], [['lava_golem', 3], ['fire_elemental', 2], ['kobolds', 2], ['chimera', 1], ['fire_elemental', 2], ['kobold_slingers', 2]]),
+      W('The Foundry Giants', ['fire_giant', 3], [['fire_giant', 2], ['lava_golem', 2], ['ogre', 2], ['drake_rider', 2], ['ogre', 2], ['kobold_slingers', 2]]),
+      W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 3], ['hellhound', 3], ['hound_rider', 3], ['hellhound', 3], ['hound_rider', 2], ['imp', 3], ['imp', 3]]), // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
     ],
     [ // 3-1 Avernus Wastes
       W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 3], ['lemure', 3], ['glabrezu', 3], ['gorehowler', 3], ['lemure', 3], ['dretch', 3], ['imp', 3], ['imp', 3], ['horned_devil', 2]]),

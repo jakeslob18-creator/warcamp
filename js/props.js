@@ -132,6 +132,7 @@
   // a big brute that could lift something near enough to throw at t: it waits for that (it hits harder than its own weapon)
   P.prefer = (api, u, t) => {
     if (P.off || !api.T || !api.T.pickables || !P.canLift(u) || u.club || u.alt >= 6 || u.z > 1 || u.held || (u._propT && api.B.time - u._propT < 6)) return false; // (just thrown one: its own weapon meanwhile)
+    if (!u.lift && u.propCd > 0.3) return false; // a run for a rock was just called off (stunned, slowed, lost the line): don't stand idle through the cooldown, throw what it has
     if (u._prefT > api.B.time) return u._prefV; u._prefT = api.B.time + 0.5;
     return (u._prefV = !!choose(api, u, t, 'throw', false));
   };

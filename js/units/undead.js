@@ -1333,7 +1333,7 @@
       api.FX.ring(u.x, u.y, 34, '#c47aff'); api.FX.ring(u.x, u.y, 20, '#ffffff'); parts(api, 22, u.x, u.y - 10, '#e0a8ff', 0, 0, 40);
       api.text(u.x, head(u) - 14, 'PHYLACTERY', '#e0a8ff', 1.3); api.S.play('roar'); return true;
     } };
-  PAS.u_ghostly = { onStart(api, u) { u.hover = true; u.alt = Math.max(u.alt || 0, 10); u.dodge = Math.max(u.dodge || 0, 0.2); },
+  PAS.u_ghostly = { onStart(api, u) { u.hover = true; u.alt = Math.max(u.alt || 0, 10); u.dodge = Math.max(u.dodge || 0, 0.2); if (u.def.ranged) u.drainDip = true; }, // (a ranged ghost must swoop into reach to feed: battle.js dipWant)
     onHit(api, u, t) { if (t && t.alive !== undefined) soulStream(api, u, t, u.def.id === 'spectre' ? { col: VIOLET, core: '#f4eeff' } : {}); } }; // every hit feeds: the victim's soul streams into its maw
   PAS.u_necro = { onStart(api, u) { u.mana = Math.max(u.mana || 0, u.manaMax * 0.45); } };
   PAS.u_bonedragon = { onStart(api, u) { u.hover = true; u.alt = Math.max(u.alt || 0, 14); } };

@@ -218,6 +218,7 @@ G.Sfx = (() => {
     clank: (V) => { noise(V, 0.02, 0.4, 5000, 1.5, 0, 'bandpass'); [1120, 1650, 2470].forEach((f, k) => tone(V, 'square', f, f * 0.99, 0.16 - k * 0.03, 0.07, 0, { lp: 5000 })); tone(V, 'sine', 260, 180, 0.06, 0.25); },
     slash: (V) => { noise(V, 0.11, 0.45, 1800, 1.2, 0, 'bandpass', 6500); noise(V, 0.03, 0.25, 4500, 1, 0.06, 'highpass'); },
     swish: (V) => noise(V, 0.2, 0.7, 500, 2.2, 0, 'bandpass', 2400, 0.03),
+    squeak: (V) => { tone(V, 'square', 1700, 2500, 0.05, 0.035, 0, { lp: 5000 }); tone(V, 'sine', 2600, 1500, 0.07, 0.03, 0.04); }, // a critter's last word
     whoosh: (V) => { noise(V, 0.5, 0.6, 280, 1.6, 0, 'bandpass', 1500, 0.08); noise(V, 0.4, 0.25, 900, 0.8, 0.1, 'lowpass', 300); tone(V, 'sine', 90, 60, 0.4, 0.2, 0, { a: 0.06 }); },
     bow: (V) => { noise(V, 0.018, 0.3, 4500, 1, 0, 'highpass'); tone(V, 'triangle', 330, 165, 0.16, 0.28, 0, { glide: 0.05 }); tone(V, 'sine', 660, 330, 0.08, 0.08); },
     arrowHit: (V) => { noise(V, 0.04, 0.45, 1300); tone(V, 'sine', 250, 110, 0.07, 0.4); tone(V, 'triangle', 620, 420, 0.03, 0.14); },

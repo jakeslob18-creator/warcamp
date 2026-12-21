@@ -20,7 +20,7 @@
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const NECRO = '#6aff8a', NECRO_D = '#1a8a4a', VIOLET = '#b06aff';
   // balance (js/finalboss.js tests: about 83% of strong late armies beat phase 1, and 50% of them beat him for good)
-  const TUNE = { budget: 0.47, hp2: 0.72, atk2: 0.75 }; // v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts left late armies weaker going in; // N=40 late armies: 82.5% beat phase 1, 52.5% beat him for good (finalboss/bal4_orcus.txt)
+  const TUNE = { budget: 0.47, hp2: 0.76, atk2: 0.79 }; // (BALANCE-2: was 0.72 / 0.75; after the stat pass 24 late armies beat him for good 63% of the time, 58% with this) // v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts left late armies weaker going in; // N=40 late armies: 82.5% beat phase 1, 52.5% beat him for good (finalboss/bal4_orcus.txt)
 
   // ======================================================================================
   // UNIT DATA (hidden from shops and packs: only ever fought as the final boss)
@@ -504,6 +504,47 @@
     return (handCache[closed] = c);
   }
 
+  // HIS ARM: the forearm runs on from the hand's wrist, over a knobbed, spurred elbow and into the thick upper arm, then
+  // the upper arm (armTile) repeats down off the bottom of the screen. Same skin ramp, mottle and grave-green veins as the
+  // hand; the tile and the piece above it are drawn on the same 40px rhythm, so they join without a seam.
+  function armSprites() {
+    if (handCache.arm) return handCache.arm;
+    const FB = G.FinalBoss, W = 104, H = 160, TH = 40, SKN = ['#0e130f', '#172019', '#202c21', '#2c3a2b', '#3c4b38', '#536148'];
+    const prof = (y) => { // the arm's left and right edges at row y (0 = the wrist)
+      if (y <= 52) { const q = Math.max(0, y) / 52; return [30 - 4 * q, 76 + 5 * q]; }
+      if (y <= 98) { const q = (y - 52) / 46, b = Math.sin(Math.PI * q); return [26 - 5 * b, 81 + 3 * b + 7 * q * q]; }
+      return [26, 88]; };
+    const mottle = (c, g, w, h) => { // soft rotting blotches, periodic every 40 rows (so the tile repeats cleanly)
+      const im = g.getImageData(0, 0, w, h), d = im.data, hsh = (x, y) => { const v = Math.sin(x * 127.1 + (((y % 5) + 5) % 5) * 311.7 + 9) * 43758.5453; return v - Math.floor(v); };
+      const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, a = hsh(ix, iy), b2 = hsh(ix + 1, iy), c2 = hsh(ix, iy + 1), e = hsh(ix + 1, iy + 1), sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return (a * (1 - sx) + b2 * sx) * (1 - sy) + (c2 * (1 - sx) + e * sx) * sy; };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] < 10 || d[i + 1] > 150) continue;
+        const m = 1 + (vn(x / 6.25, (y - 8) / 8) - 0.5) * 0.4; d[i] = Math.min(255, d[i] * m); d[i + 1] = Math.min(255, d[i + 1] * m); d[i + 2] = Math.min(255, d[i + 2] * m); }
+      g.putImageData(im, 0, 0); };
+    const limb = (P, y0, y1, off = 0) => { // the arm's flesh between rows y0 and y1, by its profile (at row y + off), with its light and shadow bands
+      const L = [], R = []; for (let y = y0; y <= y1; y += 2) { const [l, r] = prof(y + off); L.push([l, y]); R.push([r, y]); }
+      P.p(L.concat(R.reverse()), SKN[2]);
+      const band = (a0, a1, col) => { const pts = []; for (let y = y0; y <= y1; y += 2) { const [l] = prof(y + off); pts.push([l + a0, y]); } for (let y = y1; y >= y0; y -= 2) { const [l] = prof(y + off); pts.push([l + a1, y]); } P.p(pts, col); };
+      const bandR = (a0, a1, col) => { const pts = []; for (let y = y0; y <= y1; y += 2) { const [, r] = prof(y + off); pts.push([r - a0, y]); } for (let y = y1; y >= y0; y -= 2) { const [, r] = prof(y + off); pts.push([r - a1, y]); } P.p(pts, col); };
+      band(6, 20, SKN[3]); bandR(2, 14, SKN[1]); };
+    const vein = (g, pts) => { g.strokeStyle = '#2fbf62'; g.lineWidth = 1; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+    const glow = (g, pts) => { g.fillStyle = 'rgba(138,255,180,0.85)'; for (let k = 0; k + 1 < pts.length; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 9)); for (let j = 0; j < n; j++) { const q = j / n; g.fillRect(Math.round(x0 + (x1 - x0) * q), Math.round(y0 + (y1 - y0) * q), 1, 2); } } };
+    const V1 = [[44, -8], [44, 0], [47, 16], [46, 32], [42, 50], [39, 66], [40, 84], [44, 104], [46, 124], [45, 144], [45, 168]];
+    const V2 = [[64, -8], [64, 0], [61, 18], [63, 36], [67, 52], [70, 72], [71, 96], [73, 120], [72, 144], [72, 168]];
+    const start = FB.armCanvas(W, H, (P, g, PAD) => {
+      limb(P, -PAD, H + PAD);
+      // tendons down the forearm, the elbow's knob and crease, the bicep's swell
+      P.l(40, 4, 37, 48, 1.4, SKN[1]); P.l(56, 2, 58, 46, 1.4, SKN[1]); P.l(41, 4, 38, 46, 0.7, SKN[4]);
+      P.e(27, 74, 8, 12, SKN[3]); P.e(25, 70, 4, 6, SKN[4]); P.l(30, 60, 44, 88, 1.2, SKN[1]);
+      for (const [yy, len] of [[64, 13], [80, 10]]) P.p([[23, yy - 3], [23 - len, yy + len * 0.7], [26, yy + 4]], '#0a0a0c'); // bone spurs out of the elbow
+      P.e(46, 126, 13, 22, SKN[3]); P.e(42, 122, 6, 12, SKN[4]); P.l(60, 108, 61, 152, 1.2, SKN[1]); P.l(61, 152, 61, H + PAD, 1.2, SKN[1]);
+      vein(g, V1); vein(g, V2);
+    }, { seed: 41, noise: 0.06, dark: (y) => 0.87 - 0.07 * Math.max(0, Math.min(1, y / H)), mottle, after: (g) => { glow(g, V1.slice(1)); glow(g, V2.slice(1)); } });
+    const T1 = [[45, -8], [44, 10], [46, 28], [45, 48]], T2 = [[72, -8], [73, 12], [71, 30], [72, 48]];
+    const tile = FB.armCanvas(W, TH, (P, g, PAD) => { limb(P, -PAD, TH + PAD, 1000); /* (the upper arm's profile) */ P.l(61, -8, 61, 48, 1.2, SKN[1]); vein(g, T1); vein(g, T2); },
+      { seed: 43, noise: 0.06, dark: () => 0.8, mottle, after: (g) => { glow(g, T1); glow(g, T2); } });
+    return (handCache.arm = { start, tile });
+  }
+
   // ======================================================================================
   // THE SECOND PHASE: revive where he fell
   // ======================================================================================
@@ -582,7 +623,9 @@
         if (T > 1.2 && T < 2.2) { c.strokeStyle = `rgba(138,255,180,${0.9 * (1 - drag)})`; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= 12; i++) { const x = ccx + ((i % 2) * 2 - 1) * 5, y = byy + (bh * i) / 12 + down; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
       }
       // the hand, drawn in chunky pixels over the box
-      if (T > 0.3 && handTop < G.H + 10) { const im = handSprite(closed); c.imageSmoothingEnabled = false; c.drawImage(im, Math.round(ccx - hw / 2), Math.round(handTop), Math.round(hw), Math.round(hh)); }
+      if (T > 0.3 && handTop < G.H + 10) { const im = handSprite(closed), AR = armSprites(), X = Math.round(ccx - hw / 2), Y = Math.round(handTop), H2 = Math.round(hh);
+        c.imageSmoothingEnabled = false; c.drawImage(im, X, Y, Math.round(hw), H2);
+        G.FinalBoss.armRun(c, AR.start, AR.tile, X, Y + H2 - Math.max(1, Math.round(H2 / 150)), Math.round(hw), H2 / 150, 1); } // his arm, from the wrist (over the hand's shaded last row) down off the bottom of the screen
       // scraps of the box and paper flying
       for (const p of c2.scraps) { c.save(); c.translate(p.x, p.y + down * 0.3); c.rotate(p.r); c.globalAlpha = Math.min(1, p.life); c.fillStyle = (p.s | 0) % 2 ? '#3a2a34' : '#d8b060'; c.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); c.restore(); }
       // dark flames boiling up from below
@@ -617,7 +660,7 @@
   function army(stage) { return G.FinalBoss.demonArmy(stage, { pool: COURT, budget: TUNE.budget, boss: 'orcus' }); }
   function isFinal(kind, s) { return G.FinalBoss.is('orcus', kind, s); }
 
-  G.Orcus = { isFinal, army, army2, scene, revive, handSprite };
+  G.Orcus = { isFinal, army, army2, scene, revive, handSprite, armSprites };
   G.FinalBoss.register({ id: 'orcus', name: 'Orcus', unit: 'orcus', unit2: 'orcus_ascended', phaseKey: 'orcusPhase', p1Key: 'orcusP1',
     fallLine: 'Orcus falls. The land is yours.', voice: 'orcus', isFinal, army, army2, scene, revive, handSprite,
     tune: TUNE, setBudget: (b) => { TUNE.budget = b; } });

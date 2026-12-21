@@ -500,6 +500,40 @@
     const [c, g] = A.canvas(W, H); g.drawImage(c0, 0, PADY, W, H, 0, 0, W, H); // the middle rows: no outline across the top and bottom
     return (handCache.tile = c);
   }
+  // HER ARM above the hand: a length of chained forearm, the elbow in a spiked iron cuff with a shackle hanging from it,
+  // then the thicker upper arm (its own tile, a chain wound round it) repeating up into the rift. Bottom edge = the wrist.
+  function armSprites() {
+    if (handCache.arm) return handCache.arm;
+    const FB = G.FinalBoss, W = 112, H = 120, TH = 40;
+    const prof = (d) => { if (d <= 44) return [34, 78]; if (d <= 84) { const q = (d - 44) / 40, b = Math.sin(Math.PI * q); return [34 - 5 * b - 4 * q, 78 + 4 * b + 6 * q]; } return [30, 84]; };
+    const limb = (P, y0, y1, dOf) => { const L = [], R = []; for (let y = y0; y <= y1; y += 2) { const [l, r] = prof(dOf(y)); L.push([l, y]); R.push([r, y]); } P.p(L.concat(R.slice().reverse()), HSK[2]);
+      const band = (f, a0, a1, col) => { const pts = []; for (let y = y0; y <= y1; y += 2) pts.push([f(prof(dOf(y)), a0), y]); for (let y = y1; y >= y0; y -= 2) pts.push([f(prof(dOf(y)), a1), y]); P.p(pts, col); };
+      band(([l], a) => l + a, 6, 18, HSK[3]); band(([l], a) => l + a, 9, 13, HSK[4]); band(([, r], a) => r - a, 0, 8, HSK[1]); };
+    const wrapW = (P, g, y, tilt, x0, x1) => { // one turn of burning chain round the wider upper arm
+      const w = x1 - x0; for (let x = x0, i = 0; x < x1; x += 4.4, i++) { const yy = y + ((x - x0) / w) * tilt;
+        P.l(x, yy, x + 4.6, yy + tilt / 10, 4.2, '#0e0608');
+        if (i % 2) { P.e(x + 2.2, yy + 0.2, 2.2, 1.6, '#6a6470'); P.e(x + 2.2, yy + 0.2, 1, 0.6, '#1a1014'); } else P.l(x + 0.4, yy, x + 4, yy + tilt / 12, 1.6, '#c4c8d4'); }
+      g.strokeStyle = 'rgba(255,122,26,0.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, y + 2.8); g.lineTo(x1, y + 2.8 + tilt); g.stroke(); };
+    const embers = (g, y, tilt, x0, x1) => { g.fillStyle = 'rgba(255,170,60,0.9)'; for (let x = x0 + 2; x < x1; x += 7) g.fillRect(x, y + 3 + Math.round(((x - x0) / (x1 - x0)) * tilt), 2, 1); };
+    const start = FB.armCanvas(W, H, (P, g, PAD) => {
+      limb(P, -PAD, H + PAD, (y) => H - y);
+      wrapBand(P, g, H - 26, 6);                                                     // a last turn of chain on the forearm
+      g.strokeStyle = '#ff6a1a'; g.lineWidth = 1; g.beginPath(); g.moveTo(46, H + PAD); g.quadraticCurveTo(44, H - 14, 47, H - 40); g.stroke(); // molten veins running on up from the hand
+      g.beginPath(); g.moveTo(64, H + PAD); g.quadraticCurveTo(66, H - 12, 62, H - 40); g.stroke();
+      // the elbow's iron cuff: a dark band of plate round the joint, riveted, a spike jutting out, a shackle hanging
+      const cy = H - 64; P.p([[26, cy - 9], [92, cy - 6], [93, cy + 9], [25, cy + 7]], '#2a2630'); P.p([[27, cy - 7], [90, cy - 4], [90, cy - 1], [27, cy - 3]], '#4a4650');
+      for (let x = 31; x < 90; x += 9) { P.e(x, cy + 2 + (x - 26) * 0.03, 1.2, 1.2, '#8a8690'); }
+      P.p([[26, cy - 6], [4, cy - 16], [26, cy + 4]], '#121016'); P.l(25, cy - 4, 7, cy - 14, 0.8, '#6a6470');   // the spike
+      P.e(92, cy + 12, 4, 4, '#0e0608'); P.e(92, cy + 12, 2.6, 2.6, '#6a6470'); P.e(92, cy + 12, 1.2, 1.2, '#0e0608'); // the shackle ring...
+      for (let i = 0; i < 3; i++) P.e(92 + (i % 2) * 0.6, cy + 18 + i * 4.4, i % 2 ? 1.1 : 2, i % 2 ? 2 : 1.4, i % 2 ? '#c4c8d4' : '#6a6470'); // ...and a broken length hanging off it
+      wrapW(P, g, 12, 7, 30, 84);                                                    // a chain wound round the upper arm
+    }, { seed: 71, noise: 0.06, after: (g) => { embers(g, H - 26, 6, 34, 78); embers(g, 12, 7, 30, 84);
+      g.fillStyle = 'rgba(255,220,140,0.85)'; for (let y = H - 38; y < H; y += 6) { g.fillRect(46 + Math.round(Math.sin(y * 0.3)), y, 1, 2); g.fillRect(63 + Math.round(Math.cos(y * 0.3)), y + 3, 1, 2); }
+      const cy = H - 64, eg = g.createLinearGradient(0, cy + 6, 0, cy + 12); eg.addColorStop(0, 'rgba(255,122,26,0.7)'); eg.addColorStop(1, 'rgba(255,122,26,0)'); g.fillStyle = eg; g.fillRect(26, cy + 6, 66, 6); } }); // the cuff's lower edge glowing from the heat
+    const tile = FB.armCanvas(W, TH, (P, g, PAD) => { limb(P, -PAD, TH + PAD, () => 1000); wrapW(P, g, 16, 7, 30, 84); },
+      { seed: 73, noise: 0.06, after: (g) => embers(g, 16, 7, 30, 84) });
+    return (handCache.arm = { start, tile });
+  }
   function handSprite(closed) {
     const key = closed ? 'c' : 'o'; if (handCache[key]) return handCache[key];
     const W = 112, H = 160, PADY = 10, [c0, g] = A.canvas(W, H + PADY), P = A.pen(g);
@@ -726,10 +760,9 @@
       chainTo(A1, 0.32, 0, false); chainTo(A2, 0.44, MX - 1, true);
       // ---- the hand, and her arm tiled up to the rift ----
       if (T > 0.78 && T < 2.85 && handTop < G.H + 10) {
-        const hx = Math.round(ccx - hw / 2), top = Math.round(handTop), tile = armTile(), th = Math.max(1, Math.round(40 * HS));
-        c.imageSmoothingEnabled = false;
-        for (let y = top - th; y > -th; y -= th) c.drawImage(tile, hx, y, Math.round(hw), th + 1);
-        c.drawImage(handSprite(closed), hx, top, Math.round(hw), Math.round(hh));
+        const hx = Math.round(ccx - hw / 2), top = Math.round(handTop), AR = armSprites(), H2 = Math.round(hh);
+        G.FinalBoss.armRun(c, AR.start, AR.tile, hx, top + 1, Math.round(hw), H2 / 160, -1); // her arm, from the wrist up into the rift (forearm, cuffed elbow, upper arm)
+        c.imageSmoothingEnabled = false; c.drawImage(handSprite(closed), hx, top, Math.round(hw), H2);
         gash(c, -10, G.W + 10, riftH, true, 1.3, t); // the rift's lip over the arm, so it reaches out of it
       }
       // ---- the chasm along the bottom, the fire out of it, sparks and burning scraps ----
@@ -829,7 +862,7 @@
     API._ctl = ctl; // (a peek for the test scripts: the cinematic's clock)
     return ctl;
   }
-  const API = { id: ID, isFinal, army, army2, scene, revive, handSprite, armTile, _ctl: null };
+  const API = { id: ID, isFinal, army, army2, scene, revive, handSprite, armTile, armSprites, _ctl: null };
   const entry = { id: ID, name: 'Vexhara, the Chain Queen', unit: ID, unit2: ID2, phaseKey: PK, p1Key: P1K, fallLine: 'Vexhara falls, and her chains go slack. The land is yours.', army, army2, scene, revive, handSprite, isFinal, api: API };
   if (G.FinalBoss && G.FinalBoss.register) G.FinalBoss.register(entry); else { const L = (G.FINAL_BOSSES = G.FINAL_BOSSES || []); const i = L.findIndex((x) => x.id === ID); if (i >= 0) L[i] = entry; else L.push(entry); }
   G.FinalBoss3 = API;

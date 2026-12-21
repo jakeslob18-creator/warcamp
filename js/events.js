@@ -370,10 +370,9 @@
     text: () => `"Your soldiers look weary. For a few coins I'll bless them before their next fight." (+15% attack and +10 armor for your next battle) You have $${RN.s.money}.`,
     art: (g, t) => { sky(g, AW, 64, ['#5a8ac8', '#79a2d6', '#9abde0', '#c0d8e8'], 34); for (let i = 0; i < 4; i++) ell(g, 10 + i * 26, -4 + (i % 2) * 6, 7, 2, '#e8f0f8');
       pines(g, AW, 36, '#2a5a3a', 31, 12); ground(g, AW, 64, 37, '#4a7a3a', '#5e9048'); poly(g, [[30, 64], [44, 37], [56, 37], [70, 64]], '#9a8462'); poly(g, [[38, 64], [47, 37], [53, 37], [62, 64]], '#ab9470');
-      person(g, 66, 58, { skin: '#f0d0b0', robe: '#e8e4d8', robeD: '#c8c2b0', hood: '#3a7a4a' });
-      line(g, 72, 58, 72, 34, '#6a4a2a'); rect(g, 70, 31, 5, 4, '#ffd86a'); px(g, 72, 32, '#fff6c0'); rect(g, 59, 48, 4, 5, '#7a5a3a'); px(g, 60, 47, '#4a8a3a'); px(g, 62, 47, '#c84a6a');
-      for (let i = 0; i < 5; i++) { const ph = (t * 0.6 + i * 0.2) % 1; px(g, 72 + Math.sin(t * 2 + i * 1.7) * 6 * ph, 30 - ph * 14, ph < 0.5 ? '#fff6c0' : '#b8f0c0'); } },
-    light: (c, L, t) => glow(c, L.ax + 72 * S, L.ay + (33 + L.oy) * S, 60 + Math.sin(t * 4) * 4, 'rgba(255,230,150,A)', 0.25),
+      if (G.EventArt) G.EventArt.healer(g, t); else person(g, 66, 58, { skin: '#f0d0b0', robe: '#e8e4d8', robeD: '#c8c2b0', hood: '#3a7a4a' });
+      for (let i = 0; i < 5; i++) { const ph = (t * 0.6 + i * 0.2) % 1; px(g, 75 + Math.sin(t * 2 + i * 1.7) * 6 * ph, 15 - ph * 14, ph < 0.5 ? '#fff6c0' : '#b8f0c0'); } }, // motes rising from her lantern
+    light: (c, L, t) => glow(c, L.ax + 75 * S, L.ay + (16 + L.oy) * S, 60 + Math.sin(t * 4) * 4, 'rgba(255,230,150,A)', 0.25),
     options: () => [{ label: 'Bless us  $8', disabled: RN.s.money < 8, act: () => { if (RN.s.money < 8) return null; RN.s.money -= 8; RN.s.nextBattle = { atkMul: 1.15, armorAdd: 10, why: 'Blessed! +15% attack, +10 armor' }; G.Sfx.play('heal');
       return { head: 'Blessed', msg: 'A warm light settles over your army. Your next battle: +15% attack and +10 armor.', good: true }; } },
       { label: 'No thanks', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: 'She smiles and wishes you luck on the road.' }) }] });
@@ -385,7 +384,8 @@
     show: (c, L, y, t, x) => relicIcon(c, x.relic, L.px, Math.min(y + 4, L.ay + L.ah * S - 74), 30),
     art: (g, t, x, res) => { sky(g, AW, 64, ['#0e0a1a', '#160f26', '#1e1430', '#281a3a'], 40); stars(g, AW, 40, t, 10); ground(g, AW, 64, 44, '#1e1a22', '#2a2630');
       for (const [px0, hh] of [[14, 26], [28, 14], [74, 22], [88, 30]]) { rect(g, px0, 44 - hh, 6, hh, '#4a4656'); rect(g, px0, 44 - hh, 2, hh, '#5e5a6c'); rect(g, px0 - 1, 44 - hh, 8, 2, '#5e5a6c'); }
-      poly(g, [[38, 52], [42, 40], [58, 40], [62, 52]], '#2e2a36'); rect(g, 40, 38, 20, 3, '#3e3a48');
+      if (G.EventArt) G.EventArt.statue(g, t); // a hooded stone mourner looms over the altar
+      poly(g, [[38, 52], [42, 40], [58, 40], [62, 52]], '#2e2a36'); rect(g, 40, 38, 20, 3, '#3e3a48'); rect(g, 40, 38, 20, 1, '#524c60'); for (const [bx2, by2] of [[39, 52], [60, 51], [36, 53]]) { ell(g, bx2, by2, 1.5, 1.2, '#cfc6b4'); px(g, bx2 - 1, by2, '#1a1014'); } // skulls at its foot
       const pulse = 0.5 + Math.sin(t * 3) * 0.5; rect(g, 47, 44, 6, 1, '#b070ff'); rect(g, 49, 42, 2, 5, '#b070ff'); if (pulse > 0.5) { px(g, 46, 43, '#e0c0ff'); px(g, 53, 45, '#e0c0ff'); }
       if (!res) { rect(g, 47, 34, 6, 4, '#ffd23a'); px(g, 49, 35, '#fff6c0'); }
       for (const cx2 of [41, 59]) { rect(g, cx2, 34, 1, 4, '#e8e0d0'); px(g, cx2, 33 - (Math.sin(t * 9 + cx2) > 0 ? 1 : 0), '#ffb040'); }
@@ -403,8 +403,7 @@
     show: (c, L, y, t, x) => { const yy = Math.min(y + 2, L.ay + L.ah * S - 122); G.drawCardFx(c, x.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: x.card }); if (RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.txt(c, 'Hand full: tap a card below to sell one', L.px + 64, yy + 40, '#ff9a8a', 10); else if (RN.canAdd(x.card) === 'merge') G.txt(c, 'EVOLVES one of yours!', L.px + 64, yy + 40, '#ffd23a', 11, 'left', true); },
     art: (g, t) => { sky(g, AW, 64, ['#d88a5a', '#e8a46a', '#f0c088', '#f4d4a0'], 36); ell(g, 74, 30, 7, 7, '#fff0c0'); pines(g, AW, 38, '#5a3a3a', 51, 6); ground(g, AW, 64, 39, '#8a6a42', '#9a7a52');
       poly(g, [[0, 64], [30, 39], [42, 39], [30, 64]], '#b09060'); rect(g, 70, 40, 2, 14, '#5a3a22'); rect(g, 62, 41, 12, 4, '#7a5232'); px(g, 63, 42, '#3a2414'); rect(g, 66, 47, 9, 3, '#7a5232');
-      ell(g, 50, 58, 6, 3, '#6a6a70'); person(g, 50, 57, { skin: '#d8a880', robe: '#6a6a5a', robeD: '#4a4a40', hood: '#8a8a94', sit: true });
-      line(g, 58, 60, 64, 48, '#6a4a2a'); px(g, 64, 47, '#9a9aa4'); rect(g, 45, 40, 3, 2, '#9a9aa4'); },
+      if (G.EventArt) G.EventArt.deserter(g, t); else { ell(g, 50, 58, 6, 3, '#6a6a70'); person(g, 50, 57, { skin: '#d8a880', robe: '#6a6a5a', robeD: '#4a4a40', hood: '#8a8a94', sit: true }); } },
     options: (x) => [{ label: 'Take him in', act: () => { const r = RN.addCard(x.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return null; } G.Sfx.play(r.merged ? 'tierup' : 'buy');
       return { head: 'A new recruit', msg: r.merged ? `He joins his comrades: your ${G.UNITS[x.card.id].name} evolve to Tier ${r.merged.tier}!` : `The ${G.UNITS[x.card.id].name} falls in with your army.`, good: true, card: r.merged || r.card }; } },
       { label: 'Send him away', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: 'He shrugs and limps off down the road.' }) }],
@@ -421,7 +420,7 @@
       line(g, 24, 28, 28, 64, '#4e4032'); line(g, 76, 28, 72, 64, '#4e4032');
       line(g, 24, 23, 50, 30, '#7a5a3a'); line(g, 50, 30, 76, 23, '#7a5a3a'); // hand ropes
       for (let xx = 25; xx < 75; xx += 4) { const yy = 27 + Math.round(Math.sin(((xx - 24) / 52) * Math.PI) * 4); if (xx < 42 || xx > 58 || (xx === 49 && !res)) rect(g, xx, yy, 3, 1, '#9a7a50'); else if (xx === 45) line(g, xx, yy, xx + 1, yy + 6, '#7a5a3a'); }
-      rect(g, 44, 58, 12, 2, '#7a5a3a'); ell(g, 50, 55, 1, 1, '#c8a080'); rect(g, 49, 56, 2, 2, '#4a5a6a'); line(g, 52, 57, 55, 52, '#8a6a42'); }, // a tiny ferryman on his raft
+      if (G.EventArt) G.EventArt.ferry(g, t); else { rect(g, 44, 58, 12, 2, '#7a5a3a'); ell(g, 50, 55, 1, 1, '#c8a080'); rect(g, 49, 56, 2, 2, '#4a5a6a'); line(g, 52, 57, 55, 52, '#8a6a42'); } }, // the ferryman on his raft, far below
     options: (x) => [{ label: `Pay  $${x.cost}`, disabled: RN.s.money < x.cost, act: () => { if (RN.s.money < x.cost) return null; RN.s.money -= x.cost; G.Sfx.play('coin'); return { head: 'Across safely', msg: `The ferryman takes his $${x.cost} and rows your army across, one boatload at a time.`, bad: true }; } },
       { label: 'Risk the bridge', col: '#9a5a3a', act: () => { const l = units(), v = weakest(l); if (!v || rnd() < 0.6) return { head: 'Made it!', msg: 'The planks groan and crack... but everyone makes it across.', good: true }; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); G.Sfx.play('thud'); return { head: 'The ropes snap!', msg: `Your ${nameOf(v)} ${vb(v, 'plunges', 'plunge')} into the gorge and ${vb(v, 'is', 'are')} swept away. (The card is lost.)`, bad: true, card: v }; } }] });
 
@@ -430,8 +429,8 @@
     text: () => 'Clear water glows in an old stone basin overgrown with ivy. Legends say those who drink from it grow stronger. (One random unit evolves a tier; if none can, the fountain leaves you a gemstone.)',
     art: (g, t) => { sky(g, AW, 64, ['#8ac0e8', '#a0d0f0', '#b8dcf4', '#d0e8f8'], 30); rect(g, 0, 30, AW, 34, '#8a8478'); for (let y = 32; y < 64; y += 5) for (let xx = (y % 10 ? 0 : 6); xx < AW; xx += 12) rect(g, xx, y, 11, 4, '#9a9488');
       for (let i = 0; i < 6; i++) { const ix = hash(i + 70) * AW; line(g, ix, 30, ix + 3, 44, '#3a7a3a'); px(g, ix + 1, 34, '#5a9a4a'); }
-      ell(g, 50, 54, 22, 6, '#6a6a72'); ell(g, 50, 52, 19, 4, '#3a8ad0'); ell(g, 50, 51, 15, 2, '#6ab8f0'); rect(g, 47, 36, 6, 16, '#7a7a84'); ell(g, 50, 36, 7, 3, '#8a8a94'); ell(g, 50, 35, 5, 2, '#6ab8f0');
-      for (let i = 0; i < 7; i++) { const ph = (t * 0.9 + i / 7) % 1, a = i * 0.9; px(g, 50 + Math.cos(a) * 6 * ph, 34 - Math.sin(ph * Math.PI) * 8 + ph * 14, '#bfe8ff'); }
+      ell(g, 50, 54, 22, 6, '#6a6a72'); ell(g, 50, 52, 19, 4, '#3a8ad0'); ell(g, 50, 51, 15, 2, '#6ab8f0'); rect(g, 47, 36, 6, 16, '#7a7a84'); rect(g, 47, 36, 2, 16, '#9a9aa4'); ell(g, 50, 36, 7, 3, '#8a8a94'); ell(g, 49, 35, 5, 1.5, '#a4a4ae');
+      if (G.EventArt) G.EventArt.maiden(g, t); else for (let i = 0; i < 7; i++) { const ph = (t * 0.9 + i / 7) % 1, a = i * 0.9; px(g, 50 + Math.cos(a) * 6 * ph, 34 - Math.sin(ph * Math.PI) * 8 + ph * 14, '#bfe8ff'); }
       for (let i = 0; i < 6; i++) if (Math.sin(t * 4 + i * 1.3) > 0.4) px(g, 32 + hash(i + 90) * 36, 44 + hash(i + 95) * 10, '#ffffff'); },
     light: (c, L, t) => glow(c, L.ax + 50 * S, L.ay + (50 + L.oy) * S, 80, 'rgba(120,200,255,A)', 0.25),
     options: () => [{ label: 'Drink', act: () => { const l = units().filter((cd) => (cd.tier || 1) < 3 && G.UNITS[cd.id].rarity !== 'mythic');
@@ -444,10 +443,18 @@
     init: () => ({ toll: Math.min(RN.s.money, 12) }),
     text: (x) => `Coughing and smoke drift from a stricken village. The sick beg for help. Tending them will cost you your weakest soldier to the fever (the grateful villagers give a gemstone one rarity higher); going around through the marsh costs $${x.toll} in lost supplies.`,
     art: (g, t) => { sky(g, AW, 64, ['#3a3428', '#4a4232', '#5a5038', '#6a5e40'], 34); ground(g, AW, 64, 40, '#3a3a24', '#4a4a2e');
-      for (const [hx, hw] of [[10, 18], [38, 22], [70, 18]]) { rect(g, hx, 30, hw, 12, '#6a5a44'); poly(g, [[hx - 2, 30], [hx + hw / 2, 20], [hx + hw + 2, 30]], '#5a3a2a'); rect(g, hx + hw / 2 - 2, 35, 4, 7, '#2a1e16'); px(g, hx + 3, 33, '#d8b040'); }
+      for (const [hx, hw, k] of [[6, 20, 0], [36, 24, 1], [68, 18, 2]]) { // timber-framed cottages under sagging thatch, doors daubed with the red cross of the sick
+        rect(g, hx, 30, hw, 12, '#8a7a5e'); rect(g, hx, 30, 2, 12, '#9e8e70'); rect(g, hx + hw - 2, 30, 2, 12, '#6a5c44');
+        for (const bx2 of [hx, hx + hw - 1, hx + (hw >> 1)]) rect(g, bx2, 30, 1, 12, '#3a2a1c'); rect(g, hx, 30, hw, 1, '#3a2a1c'); line(g, hx + 1, 31, hx + (hw >> 1) - 1, 40, '#4a3424'); // beams
+        poly(g, [[hx - 3, 31], [hx + hw / 2, 19 + (k % 2)], [hx + hw + 3, 31]], '#6a5230'); poly(g, [[hx - 3, 31], [hx + hw / 2, 19 + (k % 2)], [hx + hw / 2 - 2, 31]], '#86683c'); // thatch, lit side
+        for (let i = 0; i < 6; i++) line(g, hx + 1 + i * (hw / 6), 30, hx + hw / 2 + (i - 3) * 0.6, 22 + (k % 2), '#5a4426'); rect(g, hx - 3, 30, hw + 6, 1, '#4a3820'); // straw strokes, the eaves
+        const dx2 = hx + (hw >> 1) - 2; rect(g, dx2, 35, 4, 7, '#2a1e16'); line(g, dx2, 35, dx2 + 3, 41, '#b0302a'); line(g, dx2 + 3, 35, dx2, 41, '#b0302a'); // a door marked with a cross
+        rect(g, hx + 3, 33, 3, 3, '#1a140e'); line(g, hx + 2, 34, hx + 6, 33, '#7a5a3a'); px(g, hx + 4, 34, '#d8b040'); // a boarded window, a candle behind it
+        rect(g, hx + hw - 5, 21 + (k % 2), 3, 5, '#5a4a40'); }
       for (let i = 0; i < 9; i++) { const ph = (t * 0.25 + i / 9) % 1, fx2 = (hash(i + 5) * AW + t * 3) % AW, fy2 = 38 - ph * 26, r2 = 2 + ph * 3; ell(g, fx2, fy2, r2 + 1, r2, ph < 0.6 ? '#7a9044' : '#5e6c3a'); ell(g, fx2 - 1, fy2 - 1, r2 - 1, r2 - 1, ph < 0.6 ? '#9ab25a' : '#6e7e44'); }
-      for (const [bx2, by2] of [[24, 19], [55, 18], [82, 19]]) { px(g, bx2, by2, '#141014'); px(g, bx2 - 1, by2 - 1 + (Math.sin(t * 3 + bx2) > 0.8 ? 0 : 1), '#141014'); px(g, bx2 + 1, by2 - 1, '#141014'); } },
-    light: (c, L, t) => glow(c, L.ax + 50 * S, L.ay + (34 + L.oy) * S, 110, 'rgba(150,200,80,A)', 0.15),
+      for (const [bx2, by2] of [[24, 19], [55, 18], [82, 19]]) { px(g, bx2, by2, '#141014'); px(g, bx2 - 1, by2 - 1 + (Math.sin(t * 3 + bx2) > 0.8 ? 0 : 1), '#141014'); px(g, bx2 + 1, by2 - 1, '#141014'); }
+      if (G.EventArt) G.EventArt.doctor(g, t); }, // a beaked plague doctor keeps watch at the edge of the village
+    light: (c, L, t) => { glow(c, L.ax + 50 * S, L.ay + (34 + L.oy) * S, 110, 'rgba(150,200,80,A)', 0.15); glow(c, L.ax + 95 * S, L.ay + (48 + L.oy) * S, 34 + Math.sin(t * 6) * 3, 'rgba(140,255,110,A)', 0.3); },
     options: (x) => [{ label: 'Tend the sick', disabled: (() => { const l = units(); if (!l.length) return true; const rk = (cd) => G.RAR[G.UNITS[cd.id].rarity].idx * 3 + (cd.tier || 1), lo = Math.min(...l.map(rk)); return !l.some((cd) => rk(cd) === lo && RN.canLose(cd)); })(), act: () => { const l = units(); const v = weakest(l); if (!v) return null; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); const i0 = G.RAR[G.UNITS[v.id].rarity].idx, gem = G.RARITIES[Math.min(i0 + 1, G.RAR.legendary.idx)].id; RN.s.gems.push(gem); // a gem one rarity up
       return { head: 'The fever takes one', msg: `Your ${nameOf(v)} ${vb(v, 'falls sick and stays', 'fall sick and stay')} behind. The grateful villagers press ${an(G.RAR[gem].name)} gemstone into your hand.`, bad: true, card: v, gem }; } },
       { label: `Go around  -$${x.toll}`, col: '#7a4a3a', act: () => { RN.s.money -= x.toll; return { head: 'Through the marsh', msg: x.toll ? `The detour through the marsh costs you $${x.toll} in spoiled supplies.` : 'You have nothing to lose in the marsh but your boots.', bad: !!x.toll }; } }] });
@@ -456,13 +463,13 @@
   const dwarf = choiceEvent({ key: 'dwarf', title: 'The Drunk Dwarf', col: '#ffb070', sky: '#2a1a12', top: '#1a100a', bot: '#080404', who: 'Borin Ironbelly',
     init: () => { const l = units(); let best = null, ba = -1; for (const cd of l) { const a = G.tierStats(G.UNITS[cd.id], cd.tier || 1).atk; if (a > ba) { ba = a; best = cd; } } return { champ: best, chance: Math.max(0.3, Math.min(0.7, 0.3 + (best ? ba : 0) / 150)) }; },
     text: (x) => `"HAH! Arm-wrestle me, warlord! Put up yer strongest. Ten gold says I win!" ${x.champ ? `Your champion: ${nameOf(x.champ)} (${Math.round(x.chance * 100)}% to win).` : 'You have no champion: you\'ll have to wrestle him yourself (30%).'} Win and he pays $25.`,
-    art: (g, t) => { rect(g, 0, -16, AW, 80, '#3a2416'); for (let xx = 0; xx < AW; xx += 10) rect(g, xx, -16, 1, 80, '#2a1a10'); rect(g, 0, 40, AW, 24, '#4a3020');
-      ell(g, 50, 50, 26, 5, '#6a4428'); rect(g, 30, 50, 40, 12, '#5a3a22'); for (const yy of [52, 58]) rect(g, 30, yy, 40, 1, '#3a2414');
-      person(g, 62, 49, { skin: '#e0a880', robe: '#6a4a8a', robeD: '#4a3466', beard: '#c84a1a' }); rect(g, 58, 31, 8, 2, '#5a5a62'); // helm
-      line(g, 58, 41, 50, 44, '#e0a880'); line(g, 50, 44, 46, 38, '#e0a880'); ell(g, 46, 37, 2, 2, '#e0a880'); // his arm up, ready
-      rect(g, 70, 38, 4, 6, '#c8c0b0'); rect(g, 70, 37, 4, 2, '#ffffff'); px(g, 74, 40, '#c8c0b0'); // tankard and foam
-      rect(g, 20, 40, 2, 6, '#e8e0c8'); px(g, 20, 39 - (Math.sin(t * 8) > 0 ? 1 : 0), '#ffb040'); },
-    light: (c, L, t) => glow(c, L.ax + 21 * S, L.ay + (38 + L.oy) * S, 70 + Math.sin(t * 8) * 5, 'rgba(255,170,80,A)', 0.25),
+    art: (g, t, x, res) => { rect(g, 0, -16, AW, 80, '#3a2416'); for (let xx = 0; xx < AW; xx += 10) { rect(g, xx, -16, 1, 80, '#2a1a10'); rect(g, xx + 1, -16, 1, 80, '#46301e'); } rect(g, 0, 40, AW, 24, '#4a3020');
+      // the tavern wall: a shelf of bottles, a battered round shield, a hanging lantern
+      rect(g, 74, 4, 24, 2, '#5a3a22'); rect(g, 74, 6, 24, 1, '#2a1a10'); for (let i = 0; i < 5; i++) { const bx2 = 76 + i * 4, bh = 4 + (i % 3); rect(g, bx2, 4 - bh, 3, bh, ['#3a6a3a', '#7a3a2a', '#3a4a7a', '#8a6a2a', '#5a3a6a'][i]); px(g, bx2, 4 - bh, '#d8e8d0'); rect(g, bx2 + 1, 2 - bh, 1, 2, '#6a4a2a'); }
+      ell(g, 12, 10, 8, 8, '#2a1a10'); ell(g, 12, 10, 7, 7, '#6a6a74'); ell(g, 12, 10, 6, 6, '#8a5a32'); for (const xx of [8, 11, 14]) rect(g, xx, 4, 1, 12, '#6a4222'); ell(g, 11, 8, 3, 2, '#a06e40'); ell(g, 12, 10, 2, 2, '#9a9aa4'); px(g, 11, 9, '#e0e0ea'); line(g, 7, 13, 10, 15, '#2a1a10'); // a battered round shield: iron rim, oak planks, a boss
+      rect(g, 26, 21, 5, 1, '#3a3a42'); rect(g, 28, 18, 1, 3, '#3a3a42'); rect(g, 27, 14, 2, 5, '#e8e0c8'); px(g, 27, 13 - (Math.sin(t * 8) > 0 ? 1 : 0), '#ffb040'); px(g, 28, 12, Math.sin(t * 11) > 0 ? '#ffd84a' : '#ff8a1a'); // a candle in an iron sconce
+      if (G.EventArt) G.EventArt.dwarf(g, t, x, res); },
+    light: (c, L, t) => glow(c, L.ax + 28 * S, L.ay + (13 + L.oy) * S, 80 + Math.sin(t * 8) * 5, 'rgba(255,170,80,A)', 0.25),
     options: (x) => [{ label: 'Wrestle  $10', disabled: RN.s.money < 10, act: () => { if (RN.s.money < 10) return null; RN.s.money -= 10; G.Sfx.play('thud');
       if (rnd() < x.chance) { RN.s.money += 35; G.Sfx.play('coin'); return { head: 'Victory!', msg: `${x.champ ? `Your ${G.UNITS[x.champ.id].name} ${vb(x.champ, 'slams', 'slam')}` : 'You slam'} his fist to the table! Borin roars with laughter and pays up: +$25.`, good: true }; }
       return { head: 'Slammed!', msg: 'Borin bends your arm flat and pockets your ten gold. "Again sometime!"', bad: true }; } },
@@ -477,7 +484,7 @@
       rect(g, 24, 30, 44, 16, '#7a5232'); for (let i = 0; i < 6; i++) rect(g, 22 + i * 8, 20, 8, 6, i % 2 ? '#c83a3a' : '#e8d8b0'); poly(g, [[20, 26], [70, 26], [66, 30], [24, 30]], '#a0302a');
       ell(g, 30, 50, 5, 5, '#4a3020'); ell(g, 62, 50, 5, 5, '#4a3020'); px(g, 30, 50, '#8a6a42'); px(g, 62, 50, '#8a6a42');
       const cols = ['#4cc05a', '#3d8bff', '#b04dff', '#ffc531', '#ff3d5e']; cols.forEach((col, i) => { rect(g, 28 + i * 7, 33, 4, 3, col); if (Math.sin(t * 3 + i) > 0.7) px(g, 29 + i * 7, 33, '#ffffff'); });
-      person(g, 78, 56, { skin: '#c8905a', robe: '#3a5a8a', robeD: '#2a4266', hood: '#e8d8b0', beard: '#2a2018' }); },
+      if (G.EventArt) G.EventArt.trader(g, t); else person(g, 78, 56, { skin: '#c8905a', robe: '#3a5a8a', robeD: '#2a4266', hood: '#e8d8b0', beard: '#2a2018' }); },
     options: (x) => [{ label: 'Trade', disabled: !x.sel || !RN.canLose(x.sel), act: () => { const v = x.sel; if (!v || !RN.s.hand.includes(v) || !RN.canLose(v)) return null; const gem = gemUp(G.UNITS[v.id].rarity); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); RN.s.gems.push(gem); G.Sfx.play('gem');
       return { head: 'A fair trade?', msg: `Mirza leads your ${nameOf(v)} away and hands you ${an(G.RAR[gem].name)} gemstone. Tap it in your hand to evolve a unit of that rarity.`, gem }; } },
       { label: 'No deal', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: '"Another time, perhaps!"' }) }],

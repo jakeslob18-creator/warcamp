@@ -52,6 +52,31 @@
 
   const FB = {
     list: L, get,
+    // ---- a hand's ARM, so a hand never ends in a cut-off wrist ----
+    // armCanvas(W, H, draw, fin): an arm piece W x H in a hand sprite's own pixels. draw(P, g, PAD) paints it, overrunning
+    // the top and bottom by PAD (so the outline only runs down its sides: the piece joins the hand above / below and its
+    // own tile seamlessly); fin = A.finish options, plus dark(y) -> a brightness factor per row (to match the hand's
+    // shading where they meet) and after(g, PAD) for glows painted over the finish.
+    armCanvas(W, H, draw, fin = {}) {
+      const A = G.Art, PAD = 8, [c0, g0] = A.canvas(W, H + PAD * 2), P = A.pen(g0);
+      g0.save(); g0.translate(0, PAD); draw(P, g0, PAD); g0.restore();
+      A.finish(c0, Object.assign({}, fin, { grad: 0 }));
+      if (fin.dark) { const im = g0.getImageData(0, 0, W, H + PAD * 2), d = im.data; for (let y = 0; y < H + PAD * 2; y++) { const f = fin.dark(y - PAD); for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (!d[i + 3]) continue; d[i] *= f; d[i + 1] *= f; d[i + 2] *= f; } } g0.putImageData(im, 0, 0); }
+      if (fin.mottle) fin.mottle(c0, g0, W, H + PAD * 2);
+      if (fin.after) { g0.save(); g0.translate(0, PAD); fin.after(g0, PAD); g0.restore(); }
+      const [c, g] = A.canvas(W, H); g.drawImage(c0, 0, PAD, W, H, 0, 0, W, H); return c;
+    },
+    // armRun: the arm from a hand's wrist edge (y) to past the edge of the screen it comes from. start: the piece next to
+    // the wrist (forearm, elbow, upper arm), then tile repeated. dir +1: downward (a hand from below: start's top meets the
+    // wrist); -1: upward (a hand from above: start's bottom meets the wrist). k: the hand's scale (its drawn height / its
+    // sprite height), x/w: where the hand is drawn. Drawn in chunky pixels; each piece overlaps the next by a pixel.
+    armRun(c, start, tile, x, y, w, k, dir) {
+      const W = Math.round(w), X = Math.round(x), sh = Math.max(1, Math.round(start.height * k)), th = Math.max(1, Math.round(tile.height * k)), sm = c.imageSmoothingEnabled;
+      c.imageSmoothingEnabled = false; y = Math.round(y);
+      if (dir > 0) { c.drawImage(start, X, y - 1, W, sh + 1); for (let yy = y + sh - 1, n = 0; yy < G.H + 4 && n < 60; yy += th, n++) c.drawImage(tile, X, yy - 1, W, th + 1); }
+      else { c.drawImage(start, X, y - sh, W, sh + 1); for (let yy = y - sh - th, n = 0; yy > -th - 4 && n < 60; yy -= th, n++) c.drawImage(tile, X, yy, W, th + 1); }
+      c.imageSmoothingEnabled = sm;
+    },
     register(e) { const i = L.findIndex((x) => x.id === e.id); if (i >= 0) L[i] = e; else L.push(e); return e; },
     byId(id) { return L.find((x) => x.id === id) || null; },
     // the run's final boss: js/bosswaves.js (RN.finalBoss) picks and saves it; the same pick here if that isn't loaded

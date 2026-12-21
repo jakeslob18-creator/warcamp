@@ -7,7 +7,7 @@
 // their riders, gorehowlers, horned devils and imps.
 // When his army falls the usual victory box appears; "Continue to accolades" is a trap: the box glows from behind, cracks,
 // and his molten claw PUNCHES THROUGH it, then rakes down, splitting it into burning strips that fall away into the lava
-// rising from below ("KNEEL."). He climbs back out of the ground as Vharzul Reforged: the glass shell shattered, the
+// rising from below ("INTO THE FORGE."). He climbs back out of the ground as Vharzul Reforged: the glass shell shattered, the
 // magma underneath laid bare and roaring, the hammer white-hot. Beating him again is the true victory.
 // His entry in G.FINAL_BOSSES: id 'vharzul', units vharzul / vharzul_reforged, save keys vzPhase / vzP1 (js/finalboss.js).
 (() => {
@@ -405,6 +405,43 @@
     return (handCache[key] = c);
   }
 
+  // HIS ARM: from the claw's wrist down off the bottom of the screen. An obsidian forearm in fitted plates with magma
+  // burning in the seams, a spiked elbow, then the upper arm (armTile) repeating, cracked through with fire. The tile and
+  // the piece above it share a 40px rhythm, so they join without a seam.
+  function armSprites() {
+    if (handCache.arm) return handCache.arm;
+    const W = 124, H = 160, TH = 40, OBS = ['#0a0606', '#140c0a', '#1e1410', '#2a1c16', '#3a2820', '#4c362a', '#62463a'], MG = ['#5a1404', '#a8300a', '#e8641a', '#ffa83a', '#ffe08a', '#fff8e0'];
+    const prof = (y) => { if (y <= 56) { const q = Math.max(0, y) / 56; return [42 - 6 * q, 86 + 6 * q]; }
+      if (y <= 100) { const q = (y - 56) / 44, b = Math.sin(Math.PI * q); return [36 - 4 * b + 2 * q * q, 92 + 6 * b + 6 * q * q]; } return [38, 98]; };
+    const limb = (P, y0, y1, off = 0) => {
+      const L = [], R = []; for (let y = y0; y <= y1; y += 2) { const [l, r] = prof(y + off); L.push([l, y]); R.push([r, y]); } P.p(L.concat(R.slice().reverse()), OBS[2]);
+      const band = (f, a0, a1, col) => { const pts = []; for (let y = y0; y <= y1; y += 2) pts.push([f(prof(y + off), a0), y]); for (let y = y1; y >= y0; y -= 2) pts.push([f(prof(y + off), a1), y]); P.p(pts, col); };
+      const Lf = ([l], a) => l + a, Rf = ([, r], a) => r - a;
+      band(Lf, 6, 18, OBS[3]); band(Lf, 8, 11, OBS[4]); band(Rf, 2, 14, OBS[1]); };
+    const seam = (g, y, l, r, bow) => { // a plate's lower edge: dark lip, then fire in the gap below it
+      g.lineCap = 'round'; for (const [w2, col, dy] of [[3, OBS[0], -1.5], [2.2, MG[1], 0.6], [1, MG[3], 0.6]]) { g.strokeStyle = col; g.lineWidth = w2; g.beginPath(); g.moveTo(l + 2, y + dy); g.quadraticCurveTo((l + r) / 2, y + dy + bow, r - 2, y + dy); g.stroke(); } };
+    const crack = (g, pts) => { for (const [w2, col] of [[2.4, MG[0]], [1.2, MG[2]], [0.5, MG[4]]]) { g.strokeStyle = col; g.lineWidth = w2; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); } };
+    const C1 = [[70, -8], [70, 4], [74, 14], [71, 26], [76, 38]], C2 = [[56, 118], [53, 132], [57, 146], [54, 160], [54, 168]], C3 = [[86, 110], [88, 128], [85, 144], [88, 160], [88, 168]];
+    const start = G.FinalBoss.armCanvas(W, H, (P, g, PAD) => {
+      limb(P, -PAD, H + PAD);
+      // the elbow: a spiked obsidian couter, red-hot along its edge
+      P.e(38, 78, 10, 14, OBS[3]); P.e(36, 74, 5, 7, OBS[5]);
+      P.p([[33, 66], [10, 86], [34, 84]], '#050203'); P.p([[34, 84], [18, 100], [37, 95]], '#050203');
+      P.e(98, 80, 6, 10, OBS[1]);
+    }, { seed: 29, noise: 0.05, dark: (y) => 0.9 - 0.08 * Math.max(0, Math.min(1, y / H)),
+      after: (g) => {
+        for (const y of [16, 34, 52]) { const [l, r] = prof(y); seam(g, y, l, r, 3); } // forearm plates
+        { const [l, r] = prof(104); seam(g, 104, l, r, 2); } { const [l, r] = prof(140); seam(g, 140, l, r, 2); }
+        crack(g, C1); crack(g, C2); crack(g, C3);
+        g.strokeStyle = MG[2]; g.lineWidth = 1; g.beginPath(); g.moveTo(33, 66); g.lineTo(10, 86); g.stroke(); g.beginPath(); g.moveTo(34, 84); g.lineTo(18, 100); g.stroke(); // the spikes' hot edges
+        const eg = g.createRadialGradient(40, 80, 1, 40, 80, 14); eg.addColorStop(0, 'rgba(255,168,58,0.55)'); eg.addColorStop(1, 'rgba(232,100,26,0)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = eg; g.fillRect(24, 64, 32, 32); g.globalCompositeOperation = 'source-over'; } });
+    const TT = 80, T1 = [[54, -8], [54, 0], [60, 14], [51, 30], [57, 46], [50, 62], [54, 80], [54, 88]], T2 = [[88, -8], [88, 0], [83, 16], [90, 34], [85, 52], [91, 68], [88, 80], [88, 88]];
+    const tile = G.FinalBoss.armCanvas(W, TT, (P, g, PAD) => { limb(P, -PAD, TT + PAD, 1000); P.e(70, 42, 9, 14, OBS[3]); }, // (an 80px tile: plates and cracks that don't line up into a ladder)
+      { seed: 31, noise: 0.05, dark: () => 0.82, after: (g) => { const [l, r] = prof(1000); seam(g, 30, l, r, 3);
+        crack(g, T1); crack(g, T2); crack(g, [[57, 46], [66, 54], [70, 66]]); crack(g, [[85, 52], [76, 60]]); crack(g, [[51, 30], [44, 38]]); } });
+    return (handCache.arm = { start, tile });
+  }
+
   // ======================================================================================
   // THE SECOND PHASE: he climbs back out of the ground where he fell, reforged
   // ======================================================================================
@@ -452,7 +489,7 @@
       if (!c2.punched && T > PUNCH) { c2.punched = true; G.Sfx.play('boom'); G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 16);
         for (let i = 0; i < 30; i++) { const a = R() * 6.283, v = 120 + R() * 280; c2.shards.push({ x: c2.ccx + Math.cos(a) * c2.hr * 0.5, y: c2.ccy + Math.sin(a) * c2.hr * 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, r: R() * 6, vr: (R() - 0.5) * 14, s: 3 + R() * 6, life: 1.2 + R() * 0.5, hot: R() < 0.45 }); } }
       if (!c2.roared && T > 0.72) { c2.roared = true; G.Sfx.play('roar'); }
-      if (!c2.spoke && T > 0.82) { c2.spoke = true; if (G.Voice) G.Voice.say('vharzul', 'KNEEL.'); }
+      if (!c2.spoke && T > 0.82) { c2.spoke = true; if (G.Voice) G.Voice.say('vharzul', 'INTO THE FORGE.'); }
       if (!c2.raked && T > RAKE0 + 0.05) { c2.raked = true; G.Sfx.play('packTear'); if (B) B.shake = Math.max(B.shake || 0, 10); }
       if (!c2.split && T > SPLIT) { c2.split = true; G.Sfx.play('boom'); if (B) B.shake = Math.max(B.shake || 0, 12); }
       // fire and embers: a lava glow rising up the screen, sparks streaming up off the burning strips
@@ -540,7 +577,9 @@
         // its heat: a halo round the claw
         const hg = c.createRadialGradient(hx, hy + h2 * 0.1, 4, hx, hy + h2 * 0.1, w2 * 0.7); hg.addColorStop(0, 'rgba(255,150,50,0.35)'); hg.addColorStop(1, 'rgba(255,100,20,0)');
         c.fillStyle = hg; c.fillRect(hx - w2, hy - h2, w2 * 2, h2 * 2);
-        c.drawImage(im, Math.round(hx - w2 / 2), Math.round(hy - h2 * 0.5), Math.round(w2), Math.round(h2));
+        const X = Math.round(hx - w2 / 2), Y = Math.round(hy - h2 * 0.5), H2 = Math.round(h2), AR = armSprites();
+        c.drawImage(im, X, Y, Math.round(w2), H2);
+        FB.armRun(c, AR.start, AR.tile, X, Y + H2 - Math.max(1, Math.round(H2 / 136)), Math.round(w2), H2 / 136, 1); // his arm, from the wrist down off the bottom of the screen
       }
       // shards of the box blown out by the punch
       for (const p of c2.shards) { c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.globalAlpha = Math.min(1, p.life); c.fillStyle = p.hot ? '#f0701a' : (p.s | 0) % 2 ? '#3a2a34' : '#d8b060';
@@ -551,7 +590,7 @@
       c.globalAlpha = 1;
       // the word that comes with the claw
       if (T > 0.82 && T < 2.9) { const a = clamp01((T - 0.82) / 0.25) * (1 - clamp01((T - 2.5) / 0.4)); c.globalAlpha = a;
-        G.txt(c, '"KNEEL."', G.W / 2, Math.max(40, byy - 18), '#ffb040', 28, 'center', true, true); c.globalAlpha = 1; }
+        G.txt(c, '"INTO THE FORGE."', G.W / 2, Math.max(40, byy - 18), '#ffb040', 26, 'center', true, true); c.globalAlpha = 1; }
       c.restore();
     },
   };
@@ -577,7 +616,7 @@
   }
   function isFinal(kind, s) { return FB.is('vharzul', kind, s); }
 
-  G.Vharzul = { isFinal, army, army2, scene, revive, handSprite };
+  G.Vharzul = { isFinal, army, army2, scene, revive, handSprite, armSprites };
   FB.register({ id: 'vharzul', name: 'Vharzul, the Cinder Tyrant', unit: 'vharzul', unit2: 'vharzul_reforged', phaseKey: 'vzPhase', p1Key: 'vzP1',
     fallLine: 'Vharzul falls. The forge goes cold. The land is yours.', voice: 'vharzul', isFinal, army, army2, scene, revive, handSprite,
     tune: TUNE, setBudget: (b) => { TUNE.budget = b; } });
