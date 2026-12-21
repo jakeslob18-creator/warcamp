@@ -727,6 +727,36 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   T.windDrift = (t) => WDIR * WBASE * (0.72 * t - 0.22 / 0.31 * Math.cos(t * 0.31 + WP[0]) - 0.16 / 0.83 * Math.cos(t * 0.83 + WP[1]) - 0.08 / 2.1 * Math.cos(t * 2.1 + WP[2])); // how far the wind has carried things by time t
   T.windDir = WDIR; G.wind = T.windAt;
   const SWAYK = { bush: 0.085, fern: 0.15, snowshrub: 0.075 }; // (toadstools are stiff: a shear stair-stepped their pixels and broke their symmetry) // how much each plant prop bends in the wind
+  // ---------- ambush cover (js/ambush.js): the trees and standing props something can hide behind, and how they rustle ----------
+  // o.rus (0..1, set by the ambush while something pushes through) shakes the real sprite in place: a plant or a tree's
+  // crown thrashes about its roots (a shear, like the wind's), stiff things (giant mushrooms, spires, rocks) jolt a pixel
+  // side to side. Used by the ground pass and the occluders alike, so both copies of a sprite always match.
+  const STIFF = /^shroom|crystaltree|icespire|obsidian/;
+  const rusK = (o, time) => { const r = o.rus; if (!r) return 0; if (o.sp ? STIFF.test(o.sp) : !SWAYK[o.kind]) return 0; return r * (o.sp ? 0.1 : 0.2) * Math.sin(time * 31 + o.x * 1.7); };
+  const rusX = (o, time) => { const r = o.rus; if (!r) return 0; return Math.round(Math.sin(time * 43 + o.x * 2.3) * r * (o.sp && !STIFF.test(o.sp) ? 0.8 : 1.3)); };
+  const NOCOVER = { ember: 1, shrooms: 1 }; // (an ember pile or a ring of toadstools hides nobody)
+  T.cover = () => { const out = [];
+    for (const t of T.trees) { if (t.fallen || t.taken) continue; const im = treeImg(t); if (!im || !im.width) continue;
+      out.push({ o: t, x: t.x, y: t.y, w: t.burnt ? 8 : im.width * 0.62, h: t.burnt ? im.height * 0.7 : im.height, tree: true, soft: !STIFF.test(t.sp) && t.sp !== 'bonetree' }); }
+    for (const o of T.decor) { if (o.taken || NOCOVER[o.kind]) continue; const im = propImg(o); // (big enough to crouch behind: a bush, a rock, a spire, a fallen log; not a skull or a fern)
+      if (!im || im.width < 9 || (im.height < 11 && !(im.height >= 10 && im.width >= 18))) continue;
+      out.push({ o, x: o.x, y: o.y, w: im.width * 0.8, h: im.height, tree: false, soft: !!SWAYK[o.kind] }); }
+    return out; };
+  // what falls off a piece of cover when something pushes through it: its own commonest colours (leaves, needles, snow,
+  // ash, crystal chips, rock grit), sampled once per sprite from the part that would shed (a tree's crown, a prop's top)
+  const FLECKS = new WeakMap(), FLECK0 = { lush: ['#3d7a2e', '#5aa83a', '#86c64a'], snow: ['#e8f4ff', '#2e5a4a', '#cfe2ee'], ash: ['#4a4040', '#8a8078', '#ff8a2a'],
+    cobble: ['#6a6070', '#8a7aa8', '#5a8aa0'], ice: ['#cfeaff', '#9cc8e2', '#ffffff'], magma: ['#2a2020', '#4a3a34', '#ff6a1a'], hell: ['#5a2a20', '#8a3a28', '#c0402a'],
+    styx: ['#2a4a3a', '#4aa070', '#6a7a70'], throne: ['#4a2420', '#7a3a2a', '#d04a2a'] }[STYLE] || ['#5a5a50', '#7a7a6a'];
+  T.fleckColors = (o) => { const im = o.sp ? treeImg(o) : propImg(o); if (!im || !im.width) return FLECK0; let e = FLECKS.get(im); if (e) return e;
+    try { const g = im.getContext('2d'), hh = Math.max(1, Math.ceil(im.height * (o.sp ? 0.62 : 0.8))), d = g.getImageData(0, 0, im.width, hh).data, cnt = new Map();
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const r = d[i], gg = d[i + 1], b = d[i + 2]; if (r * 0.3 + gg * 0.59 + b * 0.11 < 30) continue; // (not the dark outline)
+        const k = ((r >> 4) << 8) | ((gg >> 4) << 4) | (b >> 4); cnt.set(k, (cnt.get(k) || 0) + 1); }
+      const hx = (v) => (v * 16 + 8).toString(16).padStart(2, '0');
+      const top = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k]) => k), lum = (k) => (k >> 8) * 0.3 + ((k >> 4) & 15) * 0.59 + (k & 15) * 0.11;
+      const pick = top.slice(0, 3), lit = top.reduce((a, k) => (a == null || lum(k) > lum(a) ? k : a), null); if (lit != null && !pick.includes(lit)) pick[2] = lit; // (its commonest colours and its brightest: the snow on a fir, a leaf's lit side)
+      e = pick.map((k) => '#' + hx(k >> 8) + hx((k >> 4) & 15) + hx(k & 15));
+    } catch (err) { e = null; }
+    if (!e || !e.length) e = FLECK0; FLECKS.set(im, e); return e; };
   const RIM = { ash: '#c0461a', magma: '#ff6a1a', hell: '#ff5a1a', throne: '#ff4a10', styx: '#3ac478', ice: '#bfe8ff', cobble: '#4a5060' }[STYLE];
   const backCv = cached(`fb${STYLE}:${seed}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H), Rr = A.rng((seed || 1) + 17), P = A.pen(gg);
@@ -1181,15 +1211,15 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     for (const o of items) {
       flamesTo(o.y);
       if (!o.sp) {
-        const kk = !o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0;
-        if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate(o.x | 0, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(o.img, -(o.img.width >> 1), -o.img.height); ctx.restore(); }
-        else ctx.drawImage(o.img, (o.x - o.img.width / 2) | 0, (o.y - o.img.height) | 0);
+        const kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time); // (rus: an ambusher pushing through it)
+        if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(o.img, -(o.img.width >> 1), -o.img.height); ctx.restore(); }
+        else ctx.drawImage(o.img, ((o.x - o.img.width / 2) | 0) + jx, (o.y - o.img.height) | 0);
         continue;
       }
       const t = o;
       if (t.fallen) { const im = logImg(t); ctx.drawImage(im, (t.x - im.width / 2) | 0, (t.y - im.height + 2) | 0); continue; }
-      const im = treeImg(t), kt = /^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13); // crowns sway, roots stay put (giant mushrooms stand stiff and stay symmetric)
-      ctx.save(); ctx.translate(t.x | 0, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(im, -(im.width >> 1), -im.height); ctx.restore();
+      const im = treeImg(t), kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time); // crowns sway, roots stay put (giant mushrooms stand stiff and stay symmetric)
+      ctx.save(); ctx.translate((t.x | 0) + rusX(t, time), t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(im, -(im.width >> 1), -im.height); ctx.restore();
       if (GLOWSP[t.sp] && !t.burnt) glow(ctx, t.x, t.y - im.height * 0.62, Math.max(10, im.width * 0.5), 0.16 + 0.05 * Math.sin(time * 1.6 + t.x), GLOWSP[t.sp]);
       if (t.burning) for (let k = 0; k < 6; k++) { const fx = t.x - 12 + ((k * 37 + time * 40) % 24), fy = t.y - 20 - ((k * 13 + time * 30) % 26);
         ctx.fillStyle = k % 2 ? '#ff6a1a' : '#ffc040'; ctx.fillRect(fx | 0, fy | 0, 3, 4); }
@@ -1213,13 +1243,13 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     const behind = (x0, x1, y0, y1, by) => actors.some((a) => a.y < by && a.x1 > x0 && a.x0 < x1 && a.y1 > y0 && a.y0 < y1);
     for (const t of T.trees) { if (t.fallen) continue; const im = treeImg(t); if (!im || !im.width) continue;
       const x0 = t.x - im.width / 2 - 4, y0 = t.y - im.height; if (!behind(x0, x0 + im.width + 8, y0, t.y, t.y)) continue;
-      const kt = /^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13), sc = shaded(t, im, t.x - (im.width >> 1), y0);
-      out.push({ y: t.y, draw: (ctx) => { ctx.save(); ctx.translate(t.x | 0, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(sc, -(im.width >> 1), -im.height); ctx.restore(); } }); }
+      const kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time), jx = rusX(t, time), sc = shaded(t, im, t.x - (im.width >> 1), y0);
+      out.push({ y: t.y, draw: (ctx) => { ctx.save(); ctx.translate((t.x | 0) + jx, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(sc, -(im.width >> 1), -im.height); ctx.restore(); } }); }
     for (const o of T.decor) { if (!o.img) propImg(o); const im = o.img; if (!im || im.height < 5) continue; // (flat bits on the ground never hide anyone)
       const x0 = o.x - im.width / 2, y0 = o.y - im.height; if (!behind(x0, x0 + im.width, y0, o.y, o.y)) continue;
-      const kk = !o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0, sc = shaded(o, im, x0, y0);
-      out.push({ y: o.y, draw: (ctx) => { if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate(o.x | 0, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(sc, -(im.width >> 1), -im.height); ctx.restore(); }
-        else ctx.drawImage(sc, (o.x - im.width / 2) | 0, (o.y - im.height) | 0); } }); }
+      const kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time), sc = shaded(o, im, x0, y0);
+      out.push({ y: o.y, draw: (ctx) => { if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(sc, -(im.width >> 1), -im.height); ctx.restore(); }
+        else ctx.drawImage(sc, ((o.x - im.width / 2) | 0) + jx, (o.y - im.height) | 0); } }); }
     return out;
   };
   // camp pieces are y-sorted together with the units

@@ -475,6 +475,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Shop price tags: the pin hangs just under the card's frame (its bottom tab and gem), with a pixel of air, never on the frame. `G.frameBelow(w)` in cards.js gives how far the lowest frame hangs below a card of that width.
 
+## v0.9.18.4
+
+- Ambushes come out of the land itself: each hidden ambusher picks a real tree, bush, rock or spire near where it would have sprung (top / bottom treelines ahead of your line, or the far side; big trees hide up to 3, small cover 1-2). The real sprite shakes until its last ambusher is out (trees and plants thrash, stiff things jolt), sheds bits in its own sampled colours (`T.fleckColors`, `FX.fleck`), and each unit starts just behind it and leaps out. No fake bushes are drawn. With no cover nearby they charge in from past the field edge. `T.cover()` in terrain.js lists the cover.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

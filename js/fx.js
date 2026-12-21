@@ -154,6 +154,10 @@ G.FX = function (B, R) {
     smoke(x, y, z) { add({ k: 'p', x, y, z: z || 2, vx: (R() - 0.5) * 6, vy: 0, vz: 12 + R() * 10, life: 1.6, c: '#3a3434', s: 3, g: 0, fade: 1, grow: 1 }); },
     sparks(x, y, z, n) { for (let i = 0; i < n; i++) add({ k: 'p', x, y, z, vx: (R() - 0.5) * 70, vy: (R() - 0.5) * 20, vz: 20 + R() * 60, life: 0.12 + R() * 0.2, c: R() < 0.35 ? '#ffffff' : R() < 0.6 ? '#ffe680' : '#ffb040', s: 1, g: 300, fade: 1 }); },
     leaf(x, y, z) { add({ k: 'p', x, y, z, vx: (R() - 0.5) * 10, vy: (R() - 0.5) * 4, vz: 2 + R() * 6, life: 1.6 + R(), c: ['#2e6a26', '#4a9a34', '#7ac048', '#a8a030'][(R() * 4) | 0], s: 1, g: 30, sway: 12, ph: R() * 6, fade: 1 }); },
+    // a leaf, needle, snow clump, ash flake (soft: it flutters down) or a chip of rock / crystal (it drops and bounces)
+    // knocked off a piece of cover as an ambusher pushes through it (js/ambush.js)
+    fleck(x, y, z, c, soft) { if (soft) add({ k: 'p', x, y, z, vx: (R() - 0.5) * 26, vy: (R() - 0.5) * 6, vz: 6 + R() * 12, life: 1.1 + R() * 0.8, c, s: 1, g: 34, sway: 12, ph: R() * 6, fade: 1 });
+      else add({ k: 'gib', x, y, z, vx: (R() - 0.5) * 44, vy: (R() - 0.5) * 12, vz: 30 + R() * 40, life: 1 + R() * 0.8, c, w: 1, h: 1, g: 320, bounce: 1, dry: true }); },
     coin(x, y, z) { add({ k: 'gib', x, y, z, vx: (R() - 0.5) * 30, vy: (R() - 0.5) * 10, vz: 30 + R() * 30, life: 3, c: R() < 0.5 ? '#ffd23a' : '#e0a020', w: 1, h: 1, g: 360, bounce: 1, dry: true }); },
     clods(x, y, n, col) { // a burst of earth: clods and pebbles thrown up out of a hole (col: the soil's [r,g,b])
       const cs = col ? [0.75, 0.55, 1, 1.15].map((m) => `rgb(${Math.min(255, col[0] * m) | 0},${Math.min(255, col[1] * m) | 0},${Math.min(255, col[2] * m) | 0})`) : ['#6a4a30', '#4a3220', '#8a6a48', '#7a7a74'];
