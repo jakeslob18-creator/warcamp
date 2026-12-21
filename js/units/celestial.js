@@ -2,7 +2,8 @@
 // and the Aberrations (Gibbering Mouther, Brain Crawler, Watcher → Gazer → Evil Eye, Psionic Horror, Brood Wyrm).
 // Unit data, sprite generators and ability / passive code. See CONTRACT.md.
 (() => {
-  const A = G.Art, K = G.SCALE, sh = A.shade;
+  const A = G.Art, sh = A.shade; let K = G.SCALE; // (let: shrunk() draws a big one at a smaller scale)
+  const shrunk = (key, tier, fn) => { const k0 = K; K = k0 * G.artScale(key, tier); try { return fn(); } finally { K = k0; } };
   const GOLD = '#f2c44a', GOLD_D = '#a87a1c', WHITE = '#fffaf0', RADIANT = '#fff2a8';
 
   // ---------- drawing toolkit (base units, scaled by G.SCALE) ----------
@@ -888,14 +889,14 @@
 
   A.register('cel_deva', (p, t) => angel('deva', p, t), { fly: true });
   A.register('cel_planetar', (p, t) => angel('planetar', p, t), { fly: true });
-  A.register('cel_solar', (p) => solar(p), { fly: true, shoot: true }); // its own hand-shaded art (solar() above)
+  A.register('cel_solar', (p) => shrunk('cel_solar', 3, () => solar(p)), { fly: true, shoot: true }); // its own hand-shaded art (solar() above)
   A.register('cel_lightwarden', (p, t) => lightwarden(p, t), { fly: true, shoot: true, atkVars: ['heal'] }); // the rare healer: staff raised (pose.atkVar 'heal'), holy blasts (shoot)
-  A.register('cel_phoenix', phoenix, { fly: true });
+  A.register('cel_phoenix', (p, t) => shrunk('cel_phoenix', t, () => phoenix(p, t)), { fly: true });
   A.register('cel_beholder', beholder);
   A.register('cel_mindflayer', mindflayer);
   A.register('cel_devourer', devourer);
   A.register('cel_mouther', mouther);
-  A.register('cel_broodwyrm', broodwyrm);
+  A.register('cel_broodwyrm', (p, t) => shrunk('cel_broodwyrm', t, () => broodwyrm(p, t)));
 
   // =====================================================================
   //  UNIT DATA

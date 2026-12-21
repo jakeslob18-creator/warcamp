@@ -131,8 +131,10 @@
     const out = [];
     for (const r of Object.values(G.RELICS || {})) out.push({ id: r.id, kind: 'relic', grp: 'Relics', item: { type: 'relic', id: r.id }, d: { name: r.name } });
     for (const R of G.RARITIES || []) if (R.id !== 'mythic') out.push({ id: 'gem_' + R.id, kind: 'gem', grp: 'Gems', item: { type: 'gem', rarity: R.id }, d: { name: `${R.name} Gemstone`, rarity: R.id } });
+    out.push({ id: 'gem_prismatic', kind: 'gem', grp: 'Gems', item: { type: 'gem', rarity: 'prismatic' }, d: { name: 'Prismatic Gemstone', rarity: 'mythic' } }); // fits any rarity
     for (const [kind, jumbo] of [['unit', false], ['unit', true], ['spell', false], ['spell', true]])
       out.push({ id: `pack_${kind}${jumbo ? '_jumbo' : ''}`, kind: 'pack', grp: 'Packs', pack: { kind, jumbo }, d: { name: `${jumbo ? 'Jumbo ' : ''}${kind === 'spell' ? 'Magic' : 'Creature'} Pack` } });
+    for (const kind of ['unit', 'spell']) out.push({ id: `pack_${kind}_elite`, kind: 'pack', grp: 'Packs', pack: { kind, jumbo: true, elite: true }, d: { name: `Elite ${kind === 'spell' ? 'Magic' : 'Creature'} Pack` } });
     out.push({ id: 'scroll', kind: 'scroll', grp: 'Other', item: { type: 'scroll' }, d: { name: 'Spell Scroll' } });
     out.push({ id: 'muster', kind: 'muster', grp: 'Other', item: { type: 'muster' }, d: { name: 'Muster Horn' } });
     return out;
@@ -344,7 +346,7 @@
     }
     // ---- items ----
     const packN = (p) => (p.kind === 'spell' ? 3 : 4) + (p.jumbo ? 2 : 0); // choices in a pack (the Overstuffed Packs relic adds one)
-    const itemCol = (it) => (it.kind === 'relic' ? '#ffc531' : it.kind === 'gem' ? G.RAR[it.item.rarity].color : it.kind === 'pack' ? (it.pack.jumbo ? '#ffc531' : it.pack.kind === 'spell' ? '#8ab8ff' : '#ff9a6a') : it.kind === 'scroll' ? '#e8d8a8' : '#6aa8ff');
+    const itemCol = (it) => (it.kind === 'relic' ? '#ffc531' : it.kind === 'gem' ? G.gemInfo(it.item.rarity).color : it.kind === 'pack' ? (it.pack.jumbo ? '#ffc531' : it.pack.kind === 'spell' ? '#8ab8ff' : '#ff9a6a') : it.kind === 'scroll' ? '#e8d8a8' : '#6aa8ff');
     const infoCache = new Map();
     function itemInfo(it) { // the tooltip info for an item tile (the tooltip already knows relics, gems, packs and the horn)
       let inf = infoCache.get(it.id); if (inf) return inf;
@@ -359,7 +361,7 @@
       G.txt(c, a, cx, cy - size * 0.55, col, size, 'center', true); G.txt(c, b, cx, cy + size * 0.55, col, size, 'center', true);
     }
     function drawItemTile(c, it, x, y, w, h, t) {
-      if (it.kind === 'pack') { c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x, y, w, h); if (G.drawPack) G.drawPack(c, it.pack.kind, x + 4, y + 3, w - 8, h - 26, t, { jumbo: it.pack.jumbo }); }
+      if (it.kind === 'pack') { c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x, y, w, h); if (G.drawPack) G.drawPack(c, it.pack.kind, x + 4, y + 3, w - 8, h - 26, t, { jumbo: it.pack.jumbo, elite: it.pack.elite }); }
       else if (G.drawItem) G.drawItem(c, it.item, x, y, w, h, t);
       // the real name along the bottom (over the tile's own short GEM / HORN label)
       c.fillStyle = '#0e0910'; c.fillRect(x + 2, y + h - 21, w - 4, 19);
@@ -371,16 +373,20 @@
       if (it.kind === 'relic') {
         const r = G.RELICS[it.item.id];
         f.push(['What it does', r.desc]); f.push(['Lasts', 'The whole run. Relics stack with each other.']);
-        f.push(['Where to find it', 'One relic waits in every shop after a battle ($20). Elite merchants sometimes stock one ($18).']);
+        f.push(['Where to find it', 'One relic waits in every shop after a battle ($20, half price in 1-1). Elite merchants sometimes stock one ($18).']);
       } else if (it.kind === 'gem') {
-        const nm = G.RAR[it.item.rarity].name, price = { uncommon: 10, rare: 15, epic: 22, legendary: 30 }[it.item.rarity];
-        f.push(['What it does', `Evolves any ${nm.toLowerCase()} unit one tier, no duplicate needed. Tap the gem, then the unit.`]);
+        const pz = it.item.rarity === 'prismatic', nm = G.gemInfo(it.item.rarity).name, price = { uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }[it.item.rarity];
+        f.push(['What it does', pz ? 'Evolves any unit one tier, whatever its rarity, no duplicate needed. Tap the gem, then the unit.' : `Evolves any ${nm.toLowerCase()} unit one tier, no duplicate needed. Tap the gem, then the unit.`]);
         f.push(['Limits', 'Mythic units never evolve, and a tier III unit is already at its peak.']);
-        f.push(['Where to find it', `Treasure caches, events and loot at sea${price ? `; elite merchants sell them for about $${price}` : ''}.`]);
+        f.push(['Where to find it', pz ? `Rare: about 3 stage bosses in 10 leave one in their hoard, now and then a treasure cache holds one, and elite merchants sometimes sell one for about $${price}.` : `Treasure caches, events and loot at sea${price ? `; elite merchants sell them for about $${price}` : ''}.`]);
       } else if (it.kind === 'pack') {
         const p = it.pack, n = packN(p);
+        if (p.elite) {
+          f.push(['What it does', `Open it and choose 1 of ${n} ${p.kind === 'spell' ? 'spells' : 'units'} to keep, every one rare or better. Always jumbo. The Overstuffed Packs relic shows one more.`]);
+          f.push(['Price', `$${G.ELITE_PACK_PRICE[p.kind]} at elite merchants from world 2 on (one Creature and one Magic pack each visit). Epic and up come at the merchant's tripled odds, 6x with the Four-Leaf Clover.`]);
+        } else {
         f.push(['What it does', `Open it and choose 1 of ${n} ${p.kind === 'spell' ? 'spells' : 'units'} to keep.${p.jumbo ? ' A jumbo pack holds 2 extra choices.' : ''} The Overstuffed Packs relic shows one more.`]);
-        f.push(['Price', `$${p.jumbo ? 7 : 5} in the shop after each battle.${p.jumbo ? ' Jumbo packs turn up about 1 time in 5.' : ''}`]);
+        f.push(['Price', `$${p.jumbo ? 7 : 5} in the shop after each battle.${p.jumbo ? ' Jumbo packs turn up about 1 time in 5.' : ''}`]); }
         f.push(['Odds per card', null]); // drawn as bars
       } else if (it.kind === 'scroll') {
         f.push(['What it does', 'Unrolls into a choice of 3 spells: learn one of them (it takes a spell slot).']);
@@ -396,25 +402,26 @@
       G.panel(c, 10, 40, G.W - 20, G.H - 48, '#211826', '#140c10', col);
       // the item, big, with its flavor line beneath
       const aw = 112, ah = it.kind === 'pack' ? 150 : 112, ax = 90 - aw / 2, ay = 56;
-      if (it.kind === 'pack') { if (G.drawPack) G.drawPack(c, it.pack.kind, ax, ay, aw, ah, t, { jumbo: it.pack.jumbo }); }
+      if (it.kind === 'pack') { if (G.drawPack) G.drawPack(c, it.pack.kind, ax, ay, aw, ah, t, { jumbo: it.pack.jumbo, elite: it.pack.elite }); }
       else if (G.drawItem) G.drawItem(c, it.item, ax, ay, aw, ah, t);
       if (G.flavorText && G.flavorOf) G.flavorText(c, G.flavorOf(it), 90, ay + ah + 18, 150, { size: 9.5, min: 8, lines: 3, col: '#d8c8a0' });
       // the facts
       const tx = 176, tw = G.W - tx - 26; let y = 60;
       G.txt(c, it.d.name, tx, y, col, 17, 'left', true, true); y += 18;
       const kindName = { relic: 'Relic', gem: 'Evolve Gem', pack: 'Booster Pack', scroll: 'Scroll', muster: 'Item' }[it.kind];
-      G.txt(c, kindName + (it.kind === 'gem' ? ` · ${G.RAR[it.item.rarity].name}` : ''), tx, y, '#a098b0', 10, 'left'); y += 16;
+      G.txt(c, kindName + (it.kind === 'gem' ? ` · ${it.item.rarity === 'prismatic' ? 'Any rarity' : G.RAR[it.item.rarity].name}` : ''), tx, y, '#a098b0', 10, 'left'); y += 16;
       for (const [head, body] of itemFacts(it)) {
         if (y > G.H - 60) break;
         G.txt(c, head, tx, y, '#ffd23a', 11, 'left', true); y += 13;
         if (body) { y = G.wrap(c, body, tx, y, tw, 11, '#e8dcc0', 1.3) + 6; continue; }
         // pack odds: one bar per rarity that has cards of this kind (a roll with none rerolls, so the rest share it)
         const pool = it.pack.kind === 'spell' ? Object.values(G.SPELLS) : Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly);
-        const rs = (G.RARITIES || []).filter((r) => pool.some((d) => d.rarity === r.id)), tot = rs.reduce((a, r) => a + r.weight, 0), bw = Math.max(60, Math.min(220, tw - 110));
-        for (const r of rs) { if (y > G.H - 40) break; const pc = (r.weight / tot) * 100;
+        const od = G.Run.rarityOdds(it.pack.elite ? 'elite' : null), wOf = (r) => od[r.idx]; // (the Clover is not counted here)
+        const rs = (G.RARITIES || []).filter((r) => wOf(r) > 0 && pool.some((d) => d.rarity === r.id)), tot = rs.reduce((a, r) => a + wOf(r), 0), bw = Math.max(60, Math.min(220, tw - 110));
+        for (const r of rs) { if (y > G.H - 40) break; const pc = (wOf(r) / tot) * 100;
           G.txt(c, r.name, tx, y + 4, r.color, 10, 'left', true);
           c.fillStyle = '#140c10'; c.fillRect(tx + 72, y, bw, 8); c.fillStyle = r.color; c.fillRect(tx + 73, y + 1, Math.max(1, (bw - 2) * pc / 100), 6);
-          G.txt(c, `${pc < 1 ? pc.toFixed(1) : Math.round(pc * 10) / 10}%`, tx + 78 + bw, y + 4, '#cfc6d8', 10, 'left'); y += 13; }
+          G.txt(c, `${pc < 1 ? +pc.toFixed(2) : Math.round(pc * 100) / 100}%`, tx + 78 + bw, y + 4, '#cfc6d8', 10, 'left'); y += 13; }
         if (G.RELICS && G.RELICS.clover && y < G.H - 50) { G.txt(c, 'The Four-Leaf Clover relic tilts these toward rarer cards.', tx, y + 2, '#a098b0', 9, 'left'); y += 12; }
         y += 6;
       }

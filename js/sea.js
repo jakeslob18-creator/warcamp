@@ -20,7 +20,41 @@
     merfolk: { sea: ['#0c2a3e', '#164660', '#5a98b8'], chop: 1.3, sky: 0.3 },
     turtle: { sea: ['#145068', '#207088', '#8ad0e8'], chop: 0.7, sky: 0 },
     fishing: { sea: ['#165a74', '#227a94', '#9ad8ee'], chop: 0.45, sky: 0 },
+    soul: { sea: ['#0a3a30', '#1c7a62', '#8affd0'], chop: 0.5, sky: 0.3 }, // the crossing into the last world: a sea of soul ectoplasm
   };
+  const SOUL_FOAM = ['#e4fff2', '#8af0c4', '#c4ffe2']; // pale ectoplasmic froth (in place of white foam)
+  // is this crossing the one into the last world? (its seas, wakes and spray are soul ectoplasm)
+  const soulCrossing = () => { const s = G.Run && G.Run.s, v = s && s.voyage; return !!(v && G.BIOMES && v.to >= G.BIOMES.length - 3); };
+  G.Sea = Object.assign(G.Sea || {}, { soulSea: (...a) => soulSea(...a), soulCrossing: () => soulCrossing() }); // (js/terrain.js: the last world's ectoplasm ponds)
+  // the ectoplasm's life over a stretch of its surface (k: pixel scale): slow, thick swells of paler slime, a glow welling
+  // up from below, motes of light, and now and then a face rising out of it, mouth agape, that thins away into a wisp
+  function soulSea(ctx, time, x0, y0, x1, y1, seed, k = 1) {
+    if (x1 - x0 < 2 || y1 - y0 < 2) return; const w = x1 - x0, h = y1 - y0, area = w * h / (k * k);
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
+    const nS = Math.max(2, Math.round(area / 1800)); // swells: long, slow, translucent humps rolling across
+    for (let i = 0; i < nS; i++) { const hy = hash(seed + i * 17), sp = (3 + hash(seed + i * 5) * 4) * k, len = (40 + hash(seed + i * 3) * 70) * k, y = y0 + hy * h, x = x0 + (((hash(seed + i * 11) * (w + len) + time * sp) % (w + len)) + w + len) % (w + len) - len;
+      const th = (1.5 + hash(seed + i * 7) * 2.5) * k, a = 0.11 + 0.06 * Math.sin(time * 0.6 + i);
+      ctx.fillStyle = `rgba(120,255,200,${a})`; ctx.beginPath(); ctx.ellipse(x + len / 2, y, len / 2, th, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(220,255,240,${a * 1.2})`; ctx.fillRect(Math.round(x + len * 0.3), Math.round(y - th * 0.6), Math.round(len * 0.35), Math.max(1, Math.round(k))); }
+    const nG = Math.max(2, Math.round(area / 3000)); // a glow welling up from below, pulsing
+    for (let i = 0; i < nG; i++) { const gx = x0 + hash(seed + i * 23 + 1) * w, gy = y0 + hash(seed + i * 29 + 2) * h, r = (16 + hash(seed + i * 31) * 24) * k, a = 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(time * 0.8 + i * 2.1));
+      const gr = ctx.createRadialGradient(gx, gy, 0, gx, gy, r); gr.addColorStop(0, `rgba(110,255,190,${a})`); gr.addColorStop(1, 'rgba(110,255,190,0)'); ctx.fillStyle = gr; ctx.fillRect(gx - r, gy - r, r * 2, r * 2); }
+    const nM = Math.max(3, Math.round(area / 700)); // motes of light drifting up off the surface
+    for (let i = 0; i < nM; i++) { const P = 2.5 + hash(seed + i * 41) * 3, ph = (time / P + hash(seed + i * 43)) % 1, cyc = Math.floor(time / P + hash(seed + i * 43));
+      const mx = x0 + hash(cyc * 13 + i * 7 + seed) * w + Math.sin(time * 1.3 + i) * 2 * k, my = y0 + hash(cyc * 19 + i * 3 + seed) * h - ph * 10 * k;
+      ctx.globalAlpha = Math.sin(ph * PI) * 0.85; ctx.fillStyle = i % 3 ? '#9affd0' : '#e8fff4'; ctx.fillRect(Math.round(mx), Math.round(my), Math.max(1, Math.round(k)), Math.max(1, Math.round(k))); }
+    ctx.globalAlpha = 1;
+    const nF = Math.max(1, Math.round(area / 9000)); // faces rising out of it
+    for (let i = 0; i < nF; i++) { const P = 4.5 + hash(seed + i * 53) * 3.5, t = time / P + hash(seed + i * 59), ph = t % 1, cyc = Math.floor(t);
+      const fx = x0 + (0.08 + hash(cyc * 37 + i * 11 + seed) * 0.84) * w, fy = y0 + (0.15 + hash(cyc * 41 + i * 13 + seed) * 0.8) * h, rise = ph * 12 * k, a = Math.sin(Math.min(1, ph * 1.4) * PI) * 0.55;
+      if (a <= 0.02) continue; const fw = 3.2 * k, fh = 4.2 * k, y = fy - rise, sw = Math.sin(time * 2 + i) * k * (0.5 + ph);
+      ctx.fillStyle = `rgba(170,255,215,${a * 0.35})`; ctx.beginPath(); ctx.ellipse(fx + sw * 0.5, y + fh * 1.3, fw * 0.7, fh * 1.1, 0, 0, 7); ctx.fill(); // the wisp trailing below it
+      ctx.fillStyle = `rgba(200,255,228,${a})`; ctx.beginPath(); ctx.ellipse(fx + sw, y, fw, fh, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(10,40,30,${a * 1.2})`; ctx.fillRect(Math.round(fx + sw - fw * 0.55), Math.round(y - fh * 0.35), Math.max(1, Math.round(k)), Math.max(1, Math.round(1.6 * k))); ctx.fillRect(Math.round(fx + sw + fw * 0.25), Math.round(y - fh * 0.35), Math.max(1, Math.round(k)), Math.max(1, Math.round(1.6 * k)));
+      ctx.fillRect(Math.round(fx + sw - k * 0.6), Math.round(y + fh * 0.25), Math.max(1, Math.round(1.4 * k)), Math.max(1, Math.round((1.4 + Math.sin(time * 3 + i) * 0.6) * k))); // eyes and an agape mouth
+      ctx.fillStyle = `rgba(160,255,210,${a * 0.6})`; ctx.fillRect(Math.round(fx - fw * 1.4), Math.round(fy + 1), Math.round(fw * 2.8), Math.max(1, Math.round(k))); } // a ring where it broke the surface
+    ctx.restore();
+  }
   // The ship sails to the LEFT: a pointed bow under a raised forecastle at the far left, the main deck (the battlefield)
   // and a rounded stern with its taffrail at the right. E is how far the forecastle stands above the main deck. Its
   // break, the bulkhead down to the main deck, is seen leaning (as a camera over the middle of the deck sees a wall off
@@ -218,9 +252,10 @@
   }
 
   G.ShipTerrain = function (biomeIdx, seed, opts = {}) {
-    const W = opts.w || 640, H = opts.h || 272, kind = opts.ship || 'fishing', M = MOOD[kind] || MOOD.fishing, L = layout(W, H);
+    const W = opts.w || 640, H = opts.h || 272, kind = opts.ship || 'fishing', SOUL = opts.soul != null ? !!opts.soul : soulCrossing(), M = SOUL ? MOOD.soul : MOOD[kind] || MOOD.fishing, L = layout(W, H);
+    const FOAM = SOUL ? SOUL_FOAM : ['#ffffff', '#c8e8f4', '#e8f8ff'];
     const SH = bakeShip(W, H, (seed % 997) + 1), R = A.rng((seed || 1) + 999);
-    const T = { W, H, CS: 4, kind, L, trees: [], decor: [], campX: L.FX + 2, wallX: L.BX + 6, Y0: L.Y0, Y1: L.Y1, fx: [], ship: true };
+    const T = { W, H, CS: 4, kind, L, trees: [], decor: [], campX: L.FX + 2, wallX: L.BX + 6, Y0: L.Y0, Y1: L.Y1, fx: [], ship: true, soul: SOUL, foam: FOAM };
     // ---- wind (one per crossing, gusting) ----
     const WR = A.rng((seed || 1) + 4242), WDIR = WR() < 0.75 ? -1 : 1, WBASE = (kind === 'fishing' ? 0.35 : 0.7) + WR() * 0.4, WP = [WR() * 6.28, WR() * 6.28, WR() * 6.28];
     T.windAt = (t) => WDIR * WBASE * (0.72 + 0.22 * Math.sin(t * 0.31 + WP[0]) + 0.16 * Math.sin(t * 0.83 + WP[1]) + 0.08 * Math.sin(t * 2.1 + WP[2]));
@@ -278,21 +313,22 @@
     function sea(ctx, time, y0, y1, xa = 0, xb = W, flat) {
       if (y1 <= y0 || xb <= xa) return; const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, flat ? sMid : sDeep); gr.addColorStop(1, sMid); ctx.fillStyle = gr; ctx.fillRect(xa, y0, xb - xa, y1 - y0);
       const clip = xa > 0 || xb < W; if (clip) { ctx.save(); ctx.beginPath(); ctx.rect(xa, y0, xb - xa, y1 - y0); ctx.clip(); }
-      for (let r = 0, y = y0 + 2; y < y1 - 1; r++, y += 4) { const sp = 16 + r * 4, n = Math.ceil(W / 22) + 2, off = hash(r * 13 + 5) * 200;
+      for (let r = 0, y = y0 + 2; y < y1 - 1; r++, y += 4) { const sp = (16 + r * 4) * (SOUL ? 0.4 : 1), n = Math.ceil(W / 22) + 2, off = hash(r * 13 + 5) * 200; // (ectoplasm crawls)
         for (let i = 0; i < n; i++) { const hi = hash(i * 7 + r * 101), x = ((((i * 22 + off + time * sp * (0.6 + chop * 0.4)) % (n * 22)) + n * 22) % (n * 22)) - 22, len = (3 + hi * 7) * (0.6 + chop * 0.5), dy = Math.sin(time * 1.6 + i + r) * chop;
           if (x + len < xa || x > xb) continue;
           ctx.fillStyle = hi < 0.5 ? sLite : sMid; ctx.globalAlpha = 0.35 + hi * 0.4; ctx.fillRect(Math.round(x), Math.round(y + dy), Math.round(len), 1);
-          if (hi > 0.8) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.6; ctx.fillRect(Math.round(x + len * 0.4), Math.round(y + dy) - 1, 2, 1); } } }
+          if (hi > 0.8) { ctx.fillStyle = FOAM[0]; ctx.globalAlpha = 0.6; ctx.fillRect(Math.round(x + len * 0.4), Math.round(y + dy) - 1, 2, 1); } } }
       ctx.globalAlpha = 1; if (clip) ctx.restore();
-      for (let i = 0; i < 10; i++) { const k = Math.floor(time * 2 + i * 0.37), h1 = hash(k * 31 + i), x = xa + h1 * (xb - xa), y = y0 + hash(k * 17 + i) * (y1 - y0); if (((time * 2 + i * 0.37) % 1) < 0.4) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); } } // sun glints
+      if (SOUL) soulSea(ctx, time, xa, y0, xb, y1, ((y0 * 31 + xa * 7) | 0) + 11);
+      for (let i = 0; i < 10; i++) { const k = Math.floor(time * 2 + i * 0.37), h1 = hash(k * 31 + i), x = xa + h1 * (xb - xa), y = y0 + hash(k * 17 + i) * (y1 - y0); if (((time * 2 + i * 0.37) % 1) < 0.4) { ctx.fillStyle = SOUL ? FOAM[2] : '#ffffff'; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); } } // sun glints
     }
     function foamLine(ctx, time, ys, dir) { // churning foam where the hull meets the water
       for (let x = 0; x < W; x += 2) { const o = cols(L, x); if (!o || (dir < 0 && (x < L.FX || x >= L.BX))) continue; const y = dir < 0 ? o[0] : o[3], n = Math.sin(x * 0.21 + time * 4.2) + Math.sin(x * 0.07 - time * 2.3);
-        if (n > -0.6) { ctx.fillStyle = n > 0.7 ? '#ffffff' : '#c8e8f4'; ctx.globalAlpha = 0.55 + n * 0.2; ctx.fillRect(x, Math.round(y + (dir < 0 ? -1 - (n > 0.5 ? 1 : 0) : (n > 0.5 ? 1 : 0))), 2, 1); } }
+        if (n > -0.6) { ctx.fillStyle = n > 0.7 ? FOAM[0] : FOAM[1]; ctx.globalAlpha = 0.55 + n * 0.2; ctx.fillRect(x, Math.round(y + (dir < 0 ? -1 - (n > 0.5 ? 1 : 0) : (n > 0.5 ? 1 : 0))), 2, 1); } }
       ctx.globalAlpha = 1; }
     function bowWave(ctx, time) { // the stem cuts a white V through the water, spreading aft along both flanks
       for (let k = 0; k < 22; k++) { const t = ((time * 0.8 + k / 22) % 1), x = L.SX + 8 + t * 74, spread = 3 + t * 30, a = (1 - t) * 0.75;
-        ctx.globalAlpha = a; ctx.fillStyle = k % 3 ? '#e8f8ff' : '#ffffff'; ctx.fillRect(Math.round(x), Math.round(L.MID - 18 - spread), 3, 1); ctx.fillRect(Math.round(x), Math.round(L.MID + 16 + spread), 3, 1);
+        ctx.globalAlpha = a; ctx.fillStyle = k % 3 ? FOAM[2] : FOAM[0]; ctx.fillRect(Math.round(x), Math.round(L.MID - 18 - spread), 3, 1); ctx.fillRect(Math.round(x), Math.round(L.MID + 16 + spread), 3, 1);
         if (t < 0.35) { ctx.globalAlpha = a * 0.6; ctx.fillRect(Math.round(x - 2), Math.round(L.MID + 17 + spread * 0.5), 2, 1); } }
       ctx.globalAlpha = 1; }
 
@@ -366,7 +402,7 @@
       ctx.fillStyle = '#f0ece0'; for (let k = -3; k <= 3; k++) { ctx.fillRect(Math.round(sk) + k, Math.round(sy) + 6 + k * 0.5, 1, 1); ctx.fillRect(Math.round(sk) + k, Math.round(sy) + 6 - k * 0.5, 1, 1); }
       if (P.crew) P.crew(ctx, time, bob); // its crew, lining the deck behind the rail
       // churning water between the hulls
-      for (let x = Math.max(0, x0 - 16); x < W; x += 2) { const n = Math.sin(x * 0.3 + time * 5) + Math.sin(x * 0.11 - time * 3); if (n > -0.4) { ctx.fillStyle = n > 0.8 ? '#ffffff' : '#a8d8ec'; ctx.globalAlpha = 0.7; ctx.fillRect(x, wl + (n > 0.6 ? 0 : 1), 2, 1); } }
+      for (let x = Math.max(0, x0 - 16); x < W; x += 2) { const n = Math.sin(x * 0.3 + time * 5) + Math.sin(x * 0.11 - time * 3); if (n > -0.4) { ctx.fillStyle = n > 0.8 ? FOAM[0] : FOAM[1]; ctx.globalAlpha = 0.7; ctx.fillRect(x, wl + (n > 0.6 ? 0 : 1), 2, 1); } }
       ctx.globalAlpha = 1;
     }
     function rope(ctx, x1, y1, x2, y2, sag, col = '#b8986a', dark = '#2a1e12') {
@@ -385,9 +421,20 @@
     function krakenBody(ctx, time) {
       const K = T.kraken; if (K.state === 'gone') return; const sink = K.state === 'retreat' ? Math.min(1, K.t / 1.6) : 0;
       const x = K.x, wl = L.RT + 2, rise = (1 - sink) * (1 + Math.sin(time * 0.9) * 0.08), top = wl - 46 * rise, rx = 60;
-      // its arms trail through the water toward the tentacles over the rail
-      for (const tx of K.arms || []) { const ax = tx.x, n = 14; for (let i = 0; i <= n; i++) { const t = i / n, px = mix(x + Math.sign(ax - x) * 20, ax, t), py = wl - 4 + Math.sin(t * PI) * -3 + Math.sin(time * 3 + i) * 1.2, r = mix(7, 4, t) * (1 - sink);
-        if (r <= 0.5) continue; ctx.fillStyle = '#1a0814'; ctx.fillRect(Math.round(px - r), Math.round(py - r * 0.6), Math.round(r * 2), Math.round(r * 1.2) + 1); ctx.fillStyle = '#6a2244'; ctx.fillRect(Math.round(px - r + 1), Math.round(py - r * 0.6 + 1), Math.round(r * 2 - 2), Math.round(r * 0.6)); } }
+      // its arms trail through the water from its body to each arm over the far rail, joining it where it lies on the cap
+      // (as thick as the arm itself there; the bulwark hides their lower half)
+      const ARM = G.Sea.ARM, TC = [['#8a3050', '#e8a0b0', '#5a1a34'], ['#7a1e3a', '#e090a0', '#4a0e22'], ['#4a1e5a', '#c890d8', '#2a0e3a']];
+      for (const tx of K.arms || []) { const u = tx.u, tr = clamp((u && u.card && u.card.tier) || 1, 1, 3), [cc, cu, cs] = TC[tr - 1], fc = (u && u.face) || -1;
+        const w0 = ARM ? ARM.width(tr) : 12, ex = u ? u.x + fc * (ARM ? ARM.backX(tr) : -20) : tx.x, ey = u ? u.y + (ARM ? ARM.capY(tr) : -24) : wl - 4;
+        const sx = x + Math.sign(ex - x) * 26, sy = L.RT + w0 * 0.3, n = Math.max(8, Math.ceil(Math.abs(ex - sx) / 2)), pts = []; // low in the water (mostly behind the bulwark) until it rises to the rail
+        for (let i = 0; i <= n; i++) { const t = i / n, q = Math.max(0, (t - 0.7) / 0.3), px = mix(sx, ex, t), py = mix(sy, ey, q * q * (3 - 2 * q)) + Math.sin(time * 2.6 + i * 0.5) * (1 - q) * 1.4 - Math.sin(t * PI * 3 + time) * (1 - q) * 1.2, r = mix(w0 * 0.62 + 1.5, w0 * 0.5, t) * (1 - sink);
+          if (r > 0.5) pts.push([px, py, r]); }
+        for (const [px, py, r] of pts) { ctx.fillStyle = '#1a0814'; ctx.beginPath(); ctx.arc(px, py, r + 1, 0, 7); ctx.fill(); }
+        for (const [px, py, r] of pts) { ctx.fillStyle = cs; ctx.beginPath(); ctx.arc(px + 0.4, py + 0.5, r, 0, 7); ctx.fill(); }
+        for (const [px, py, r] of pts) { ctx.fillStyle = cc; ctx.beginPath(); ctx.arc(px - 0.2, py - 0.3, r * 0.88, 0, 7); ctx.fill(); }
+        for (const [px, py, r] of pts) { ctx.fillStyle = A.shade(cc, 0.22); ctx.fillRect(Math.round(px), Math.round(py - r * 0.62), 1, Math.max(1, Math.round(r * 0.28))); }
+        pts.forEach(([px, py, r], i) => { if (i % 5 === 2) { ctx.fillStyle = A.shade(cc, -0.3); ctx.fillRect(Math.round(px), Math.round(py - r * 0.8), 1, Math.round(r * 1.1)); } }); // segment rings
+        for (let i = 0; i < pts.length; i += 3) { const [px, py, r] = pts[i]; ctx.fillStyle = SOUL ? 'rgba(150,255,205,0.5)' : 'rgba(200,232,248,0.55)'; ctx.fillRect(Math.round(px - r), Math.round(py + r * 0.15 + Math.sin(time * 3 + i) * 0.6), Math.round(r * 2), 1); } } // the waterline across it
       if (rise <= 0.02) return;
       ctx.save(); ctx.beginPath(); ctx.rect(0, -10, W, wl + 10); ctx.clip();
       ctx.fillStyle = '#14060e'; ctx.beginPath(); ctx.ellipse(x, wl, rx + 2, wl - top + 2, 0, PI, 0); ctx.fill();
@@ -407,7 +454,7 @@
       for (let k = -4; k <= 4; k++) { const tx = mx + k * 3; ctx.fillStyle = '#f0e8d8'; ctx.fillRect(tx, Math.round(my - 4 - mo * 3 + Math.abs(k) * 0.5), 1, 3); ctx.fillRect(tx, Math.round(my + 3 + mo * 2.5 - Math.abs(k) * 0.4), 1, 2); }
       ctx.restore();
       // a swell of water round its body
-      for (let i = -rx; i <= rx; i += 2) { const n = Math.sin(i * 0.3 + time * 3); ctx.fillStyle = n > 0.3 ? '#ffffff' : '#a8d8ec'; ctx.globalAlpha = 0.6 * (1 - sink * 0.5); ctx.fillRect(x + i, wl - 1 + (n > 0 ? 0 : 1), 2, 1); }
+      for (let i = -rx; i <= rx; i += 2) { const n = Math.sin(i * 0.3 + time * 3); ctx.fillStyle = n > 0.3 ? FOAM[0] : FOAM[1]; ctx.globalAlpha = 0.6 * (1 - sink * 0.5); ctx.fillRect(x + i, wl - 1 + (n > 0 ? 0 : 1), 2, 1); }
       ctx.globalAlpha = 1;
     }
 
@@ -493,7 +540,7 @@
       for (const i of burning) { const x = (i % bw) * CB + 2, y = ((i / bw) | 0) * CB + 2, f = Math.sin(time * 17 + i) * 1.5;
         ctx.fillStyle = '#ff6a1a'; ctx.fillRect(x - 2, Math.round(y - 4 + f), 4, 4); ctx.fillStyle = '#ffd060'; ctx.fillRect(x - 1, Math.round(y - 6 + f), 2, 3); }
       // spray off the bow
-      for (const p of spray) { ctx.fillStyle = p.t > 0.5 ? '#ffffff' : '#c8e8f8'; ctx.globalAlpha = Math.min(1, p.t * 2); ctx.fillRect(Math.round(p.x), Math.round(p.y - p.z), 1, 1); }
+      for (const p of spray) { ctx.fillStyle = p.t > 0.5 ? FOAM[0] : FOAM[1]; ctx.globalAlpha = Math.min(1, p.t * 2); ctx.fillRect(Math.round(p.x), Math.round(p.y - p.z), 1, 1); }
       ctx.globalAlpha = 1;
       // gulls wheeling over the water (a few perch on the yards' feet)
       for (const q of gulls) { const x = ((q.x % (W + 60)) + W + 60) % (W + 60) - 30, y = q.y + Math.sin(time * 0.8 + q.ph) * 4, f = Math.sin(time * 9 + q.ph) > 0 ? 1 : 0;
@@ -511,7 +558,7 @@
   // the fights: armies scaled to a fortress assault of the destination sub-stage, and their battle logic
   // ---------------------------------------------------------------------------------------------------------
   const RN = () => G.Run;
-  const ehpOf = (q, card, n) => n * q.hp * (card.boss ? 1.25 : 1) * (card.alphaHp || 1) / Math.max(0.1, 1 - Math.min(90, q.armor) / 100);
+  const ehpOf = (q, card, n) => n * q.hp * (card.boss ? 1.25 : 1) * (card.alphaHp || 1) / Math.max(0.1, 1 - (G.armorPct ? G.armorPct(q.armor) : Math.min(90, q.armor)) / 100); // the shared armor curve
   const dpsOf = (q, def, card, n) => n * q.atk * (card.boss ? 1.15 : 1) * (card.alphaAtk || 1) / Math.max(0.3, def.aspd || 1);
   function power(army) { let e = 0, d = 0; for (const a of army) { const def = G.UNITS[a.card.id]; if (!def) continue; const q = G.tierStats(def, a.card.tier || 1), n = a.card.n || q.count || 1; e += ehpOf(q, a.card, n); d += dpsOf(q, def, a.card, n); } return [e, d]; }
   // [hp, atk, growth per stage] on top of the fortress match (tuned with work/sea/sim.js: later warbands chew through crews faster than through a fortress)
@@ -525,7 +572,7 @@
   const worldOf = (st) => Math.floor(st / 3) + 1;
 
   const SEA = G.Sea = Object.assign(G.Sea || {}, {
-    CHANCE: 0.4, TURTLE: 0.1, TUNE, FAR: 0.72, // FAR: how big the pirates look across on their own deck
+    CHANCE: 0.4, WORLD_CHANCE: 1, TURTLE: 0.1, TUNE, FAR: 0.72, // FAR: how big the pirates look across on their own deck
     EVENTS: [['pirates', 36], ['merfolk', 28], ['fishing', 36]],
     kinds: {
       pirates: { title: 'Pirate Raid!', won: 'Pirates repelled', reward: 15, lost: 'Overrun by pirates', lostSub: 'They plunder your coffers and sail off; the ship is still yours.' },
@@ -560,7 +607,12 @@
           if (far) { try { u.spr = G.Art.sprite('kraken_tentacle_low', u.card.tier || 1); } catch (e) {} } } // over the far rail it arches forward (it would rear off the top of the screen)
         T.kraken.arms = tent.filter((u) => u.rail === 'far').map((u) => ({ x: u.x, u }));
         T.fx = T.fx.filter((f) => !f.rail);
-        for (const u of tent) T.fx.push({ rail: true, y: () => u.y + 0.2, life: () => true, draw: (c) => { if (u.alive) T.railOver(c, u.x, u.rail === 'far', u.rad * 2.6 + 6); } });
+        // a near arm climbs the outside of the hull and over the rail cap (drawn in front of both); froth where it leaves the sea.
+        // A far arm lies over the far rail's cap and hangs down its inner face (its root, out in the water, is in the kraken's layer)
+        for (const u of tent) if (u.rail === 'near') T.fx.push({ rail: true, y: () => u.y + 0.2, life: () => true, draw: (c, time) => { if (!u.alive) return;
+          const w = (G.Sea.ARM ? G.Sea.ARM.width(u.card.tier) : 12) * 0.5 + 3, wy = T.L.WL + 1;
+          for (let i = -w; i <= w; i += 1) { const n = Math.sin(i * 0.9 + time * 7), yy = wy - 1 + (n > 0 ? 0 : 1) - (Math.abs(i) < w - 2 ? 1 : 0); c.fillStyle = n > 0.2 ? T.foam[0] : T.foam[1]; c.fillRect(Math.round(u.x + i), yy, 1, 1); }
+          for (let k = 0; k < 3; k++) { const a = time * 3 + k * 2.1, r = w + 1 + (k % 2); c.fillStyle = T.soul ? 'rgba(190,255,225,0.75)' : 'rgba(230,246,255,0.75)'; c.fillRect(Math.round(u.x + Math.cos(a) * r), Math.round(wy - 1 + Math.sin(a) * 0.8), 1, 1); } } });
         B.tickers = (B.tickers || []).filter((k) => !k.sea); const tk = (dt) => SEA.krakenTick(B, dt); tk.sea = true; B.tickers.push(tk);
       }
       if (kind === 'pirates') SEA.boardSetup(B);
@@ -619,7 +671,8 @@
           else T.fx.push({ y: () => b.land[1], life: () => !b.done, draw: (c) => SEA.drawBoarder(c, T, st, false) }); }
         b.t += dt;
         if (b.t >= b.T) { b.done = true; u.gone = null; u.x = b.land[0]; u.y = b.land[1]; u.z = 3; u.vz = 40; u.vx = -20; u.vy = 0; u.face = -1; u.stun = 0.12; u.retarget = 0;
-          B.api.FX.dust(u.x, u.y, 8); B.shake = Math.max(B.shake || 0, 1.5); if (Math.random() < 0.45 || u.card.boss) B.api.text(u.x, u.y - u.spr.h - 8, u.card.boss ? 'AVAST!' : ['Arr!', 'Yarr!', 'Board!', 'Har har!'][(Math.random() * 4) | 0], u.card.boss ? '#ff6a4a' : '#ffe0a0', u.card.boss ? 1.4 : 0.9);
+          B.api.FX.dust(u.x, u.y, 8); B.shake = Math.max(B.shake || 0, 1.5); if (Math.random() < 0.45 || u.card.boss) { const w = u.card.boss ? 'AVAST!' : ['Arr!', 'Yarr!', 'Board!', 'Har har!'][(Math.random() * 4) | 0]; B.api.text(u.x, u.y - u.spr.h - 8, w, u.card.boss ? '#ff6a4a' : '#ffe0a0', u.card.boss ? 1.4 : 0.9);
+            if (G.Voice) G.Voice.bark(/^merfolk/.test(u.def.id) ? 'merfolk' : u.card.boss ? 'pirateCaptain' : 'pirate', w); } // a shout as they land
           if (u.card.boss) G.Sfx.play('roar'); else G.Sfx.play('thud'); }
       }
       return busy;
@@ -638,9 +691,10 @@
 
     // ---- the voyage ----
     depart() { // called by 'March on' once the run has moved to the next stage: maybe a crossing by sea
-      // only between the stages of one world (1-1 → 1-2, 1-2 → 1-3), never across worlds (1-3 → 2-1)
-      const s = RN().s; if (!s || s.stage <= 0 || s.stage >= G.BIOMES.length || s.stage % 3 === 0) return false;
-      if (!(RN().rnd() < SEA.CHANCE)) return false;
+      // only when the army crosses into a new world (1-3 → 2-1, 2-3 → 3-1), and then always: two crossings a run, about as
+      // many voyages as the old 38% chance at every in-world step gave
+      const s = RN().s; if (!s || s.stage <= 0 || s.stage >= G.BIOMES.length || s.stage % 3 !== 0) return false;
+      if (!(RN().rnd() < SEA.WORLD_CHANCE)) return false;
       let x = RN().rnd() * SEA.EVENTS.reduce((a, e) => a + e[1], 0), kind = 'fishing'; for (const [k, w] of SEA.EVENTS) { x -= w; if (x <= 0) { kind = k; break; } }
       if (SEA.forceEvent) kind = SEA.forceEvent; // (test scripts)
       s.voyage = { kind, step: 'sail', seed: (RN().rnd() * 1e9) | 0, to: s.stage }; RN().save(); G.go(G.VoyageScene()); return true;
@@ -710,28 +764,33 @@
     for (let i = 0; i < 14; i++) { g.fillStyle = o.black ? '#141014' : (i < 7 ? '#c83a2a' : '#e0b040'); g.fillRect(18 - i, -76 + Math.sin(t * 6 - i * 0.6) * (0.5 + i * 0.12), 1, o.black ? 6 : 2); }
     g.restore();
   }
-  function seaBands(g, w, h, horizon, t, mood) {
+  function seaBands(g, w, h, horizon, t, mood) { const fo = mood.foam || ['#ffffff'], spk = mood.soul ? 0.4 : 1;
     const sk = g.createLinearGradient(0, 0, 0, horizon); sk.addColorStop(0, mood.sky[0]); sk.addColorStop(1, mood.sky[1]); g.fillStyle = sk; g.fillRect(0, 0, w, horizon);
     for (let i = 0; i < 5; i++) { const cx = ((i * 97 - t * (4 + i)) % (w + 80) + w + 80) % (w + 80) - 40, cy = 14 + i * 9; g.fillStyle = mood.cloud; g.globalAlpha = 0.7; g.fillRect(Math.round(cx), cy, 34, 4); g.fillRect(Math.round(cx) + 6, cy - 3, 20, 3); g.globalAlpha = 1; }
     if (mood.sun) { g.fillStyle = '#fff4c0'; g.beginPath(); g.arc(w * 0.78, horizon * 0.35, 10, 0, 7); g.fill(); g.fillStyle = 'rgba(255,240,180,0.25)'; g.beginPath(); g.arc(w * 0.78, horizon * 0.35, 18, 0, 7); g.fill(); }
     const se = g.createLinearGradient(0, horizon, 0, h); se.addColorStop(0, mood.sea[0]); se.addColorStop(1, mood.sea[1]); g.fillStyle = se; g.fillRect(0, horizon, w, h - horizon);
-    for (let r = 0; r < 14; r++) { const y = horizon + 2 + r * r * 0.6 + r * 2, sp = 6 + r * 3, n = 14; if (y > h) break;
+    for (let r = 0; r < 14; r++) { const y = horizon + 2 + r * r * 0.6 + r * 2, sp = (6 + r * 3) * spk, n = 14; if (y > h) break;
       for (let i = 0; i < n; i++) { const x = ((i * (w / n) * 1.3 + hash(r * 9 + i) * 60 - t * sp) % (w + 40) + w + 40) % (w + 40) - 20, len = 4 + r * 1.2;
-        g.fillStyle = hash(i + r * 31) < 0.5 ? mood.sea[2] : '#ffffff'; g.globalAlpha = 0.3 + r * 0.03; g.fillRect(Math.round(x), Math.round(y + Math.sin(t * 2 + i) * mood.chop), Math.round(len), 1); } }
+        g.fillStyle = hash(i + r * 31) < 0.5 ? mood.sea[2] : fo[0]; g.globalAlpha = 0.3 + r * 0.03; g.fillRect(Math.round(x), Math.round(y + Math.sin(t * 2 + i) * mood.chop), Math.round(len), 1); } }
     g.globalAlpha = 1;
+    if (mood.soul) { soulSea(g, t, 0, horizon + 1, w, h, 91, 0.7); // and a pale-green haze where the slime meets the sky
+      const hz = g.createLinearGradient(0, horizon - 10, 0, horizon + 4); hz.addColorStop(0, 'rgba(90,255,180,0)'); hz.addColorStop(1, 'rgba(90,255,180,0.22)'); g.fillStyle = hz; g.fillRect(0, horizon - 10, w, 14); }
   }
   const VOY_MOOD = {
     pirates: { sky: ['#5a6a7a', '#a8b0a8'], cloud: '#d8dcd8', sea: ['#2a5a78', '#143850', '#7ab0c8'], chop: 1.2, sun: false },
     merfolk: { sky: ['#2a2a40', '#5a5a70'], cloud: '#4a4a5a', sea: ['#1a3a50', '#0a1a28', '#4a7a98'], chop: 1.8, sun: false },
     fishing: { sky: ['#5aa0e0', '#bce0f4'], cloud: '#ffffff', sea: ['#2a7aa8', '#185878', '#a8e0f8'], chop: 0.6, sun: true },
   };
+  // the crossing into the last world: an ember-dark sky over a sea of glowing soul ectoplasm
+  const VOY_SOUL = { sky: ['#12060e', '#40182a'], cloud: '#36182a', sea: ['#2a9a7a', '#0c3a30', '#9affd8'], sun: false, soul: true, foam: SOUL_FOAM };
   const EVTXT = {
     pirates: ['A black sail on the horizon!', 'Pirates are coming alongside: prepare to repel boarders.', 'To arms!'],
     merfolk: ['The sea boils around the hull...', 'Merfolk climb the sides, and something vast stirs below them.', 'Defend the ship!'],
     fishing: ['Calm waters', 'Not a breath of trouble. The crew breaks out the fishing rods.', 'Cast lines'],
   };
   G.VoyageScene = () => {
-    const s = G.Run.s, v = s.voyage || { kind: 'fishing' }, kind = v.kind, mood = VOY_MOOD[kind] || VOY_MOOD.fishing, nb = G.BIOMES[s.stage] || G.BIOMES[0];
+    const s = G.Run.s, v = s.voyage || { kind: 'fishing' }, kind = v.kind, base = VOY_MOOD[kind] || VOY_MOOD.fishing, nb = G.BIOMES[s.stage] || G.BIOMES[0];
+    const mood = soulCrossing() ? Object.assign({}, base, VOY_SOUL, { chop: base.chop * 0.5 }) : base, fo = mood.foam || ['#ffffff', '#c8e8f4'];
     let t0 = 0, revealed = false; const [lc, lg] = A.canvas(360, 240);
     G.setMusic('town' + G.world());
     const go = () => { if (kind === 'fishing') { v.step = 'fish'; G.Run.save(); G.go(G.FishingScene()); } else { v.step = 'fight'; G.Run.save(); G.go(G.BattleScene(kind)); } };
@@ -746,11 +805,12 @@
         const rk = clamp((t0 - 2.2) / 2.5, 0, 1);
         if (kind === 'pirates') { const px = mix(w + 70, sx + 120, rk), py = mix(horizon + 8, sy - 8, rk), sc = mix(0.35, 0.8, rk); g.save(); g.translate(px, py); g.scale(sc, sc); sideShip(g, 0, 0, t0 + 1.7, { black: true }); g.restore(); }
         // wake and the ship
-        for (let i = 0; i < 16; i++) { const k = ((t0 * 0.9 + i / 16) % 1), x = sx - 60 - k * 90, y = sy + 6 + k * 4; g.fillStyle = '#ffffff'; g.globalAlpha = (1 - k) * 0.6; g.fillRect(Math.round(x), Math.round(y), 6, 1); }
+        for (let i = 0; i < 16; i++) { const k = ((t0 * 0.9 + i / 16) % 1), x = sx - 60 - k * 90, y = sy + 6 + k * 4; g.fillStyle = fo[0]; g.globalAlpha = (1 - k) * 0.6; g.fillRect(Math.round(x), Math.round(y), 6, 1); }
         g.globalAlpha = 1;
         sideShip(g, sx, sy, t0, {});
-        g.fillStyle = mood.sea[1]; g.globalAlpha = 0.75; for (let x = 0; x < w; x += 3) g.fillRect(x, Math.round(sy + 4 + Math.sin(x * 0.12 + t0 * 3) * 1.5), 3, h); g.globalAlpha = 1; // water over the hull's lower part
-        for (let x = sx - 60; x < sx + 62; x += 2) { const n = Math.sin(x * 0.4 + t0 * 4); if (n > 0) { g.fillStyle = '#ffffff'; g.fillRect(Math.round(x), Math.round(sy + 3 + n), 2, 1); } }
+        g.fillStyle = mood.sea[1]; g.globalAlpha = mood.soul ? 0.62 : 0.75; for (let x = 0; x < w; x += 3) g.fillRect(x, Math.round(sy + 4 + Math.sin(x * 0.12 + t0 * (mood.soul ? 1.2 : 3)) * 1.5), 3, h); g.globalAlpha = 1;
+        if (mood.soul) soulSea(g, t0 + 3, 0, Math.round(sy + 6), w, h, 57, 0.7); // water over the hull's lower part
+        for (let x = sx - 60; x < sx + 62; x += 2) { const n = Math.sin(x * 0.4 + t0 * 4); if (n > 0) { g.fillStyle = n > 0.6 ? fo[0] : fo[1] || fo[0]; g.fillRect(Math.round(x), Math.round(sy + 3 + n), 2, 1); } }
         if (kind === 'merfolk' && rk > 0) { for (let i = 0; i < 5; i++) { const tx = sx - 70 + i * 36 + Math.sin(i * 3) * 8, rise = clamp(rk * 1.4 - i * 0.12, 0, 1) * (14 + (i % 2) * 8), bw2 = 3;
             for (let j = 0; j < rise; j++) { const k = j / 18, xx = tx + Math.sin(t0 * 2 + i + k * 3) * k * 6; g.fillStyle = '#1a0814'; g.fillRect(Math.round(xx - bw2), Math.round(sy + 8 - j), bw2 * 2 + 1, 1); g.fillStyle = j % 3 ? '#7a2a4a' : '#e8a0b0'; g.fillRect(Math.round(xx - bw2 + 1), Math.round(sy + 8 - j), bw2 * 2 - 1, 1); } }
           for (let i = 0; i < 4; i++) { const hx = sx + 70 + i * 18, hy = sy + 10 + Math.sin(t0 * 2 + i) * 2; g.fillStyle = '#2a5a4a'; g.fillRect(hx, hy - 3, 4, 4); g.fillStyle = '#6aa8a0'; g.fillRect(hx + 1, hy - 2, 3, 2); g.fillStyle = '#ffffff'; g.fillRect(hx + 3, hy - 2, 1, 1); } }
@@ -835,9 +895,9 @@
       update(dt) { st0 += dt; T.update(dt); if (last) last.t += dt;
         for (const p of parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; } for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1);
         if (!cast) return; const C = cast; C.t += dt;
-        if (C.phase === 'cast' && C.t > 0.6) { C.phase = 'wait'; C.t = 0; for (let i = 0; i < 6; i++) parts.push({ x: C.bx, y: C.by, vx: (R() - 0.5) * 30, vy: -30 - R() * 30, t: 0.5, c: '#ffffff' }); }
+        if (C.phase === 'cast' && C.t > 0.6) { C.phase = 'wait'; C.t = 0; for (let i = 0; i < 6; i++) parts.push({ x: C.bx, y: C.by, vx: (R() - 0.5) * 30, vy: -30 - R() * 30, t: 0.5, c: T.foam[i % 2] }); }
         else if (C.phase === 'wait' && C.t > C.wait) { C.phase = 'bite'; C.t = 0; G.Sfx.play('click'); }
-        else if (C.phase === 'bite' && C.t > (C.res.id === 'turtle' ? 1.6 : 0.7)) { C.phase = 'reel'; C.t = 0; G.Sfx.play('whoosh'); if (C.res.id === 'turtle') { G.Sfx.play('roar'); for (let i = 0; i < 40; i++) parts.push({ x: C.bx + (R() - 0.5) * 30, y: C.by, vx: (R() - 0.5) * 120, vy: -60 - R() * 120, t: 1.2, c: R() < 0.5 ? '#ffffff' : '#9ad8f0' }); } }
+        else if (C.phase === 'bite' && C.t > (C.res.id === 'turtle' ? 1.6 : 0.7)) { C.phase = 'reel'; C.t = 0; G.Sfx.play('whoosh'); if (C.res.id === 'turtle') { G.Sfx.play('roar'); for (let i = 0; i < 40; i++) parts.push({ x: C.bx + (R() - 0.5) * 30, y: C.by, vx: (R() - 0.5) * 120, vy: -60 - R() * 120, t: 1.2, c: R() < 0.5 ? T.foam[0] : T.soul ? '#5ae8a8' : '#9ad8f0' }); } }
         else if (C.phase === 'reel' && C.t > (C.res.id === 'turtle' ? 1.3 : 0.9)) { const turtle = C.res.id === 'turtle'; land(); if (turtle) { C.phase = 'turtle'; C.t = 0; G.Sfx.play('boom'); } else cast = null; }
       },
       draw(c, time) {
@@ -852,7 +912,7 @@
           cc.strokeStyle = '#4a2e18'; cc.lineWidth = 1.6; cc.beginPath(); cc.moveTo(hx, hy); cc.lineTo(tx, ty); cc.stroke(); cc.strokeStyle = '#a87848'; cc.lineWidth = 0.8; cc.stroke();
           if (!C || C.phase !== 'turtle') { cc.strokeStyle = 'rgba(240,240,240,0.7)'; cc.lineWidth = 0.6; cc.beginPath(); cc.moveTo(tx, ty); cc.quadraticCurveTo((tx + bx) / 2, Math.max(ty, by) + (C && C.phase === 'bite' ? 0 : 6), bx, by); cc.stroke();
             if (!C || C.phase !== 'reel') { cc.fillStyle = '#e83a2a'; cc.fillRect(Math.round(bx) - 1, Math.round(by) - 2, 3, 2); cc.fillStyle = '#ffffff'; cc.fillRect(Math.round(bx) - 1, Math.round(by), 3, 1); } }
-          if (C && C.phase === 'bite') { G.txt(cc, '!', C.bx, C.by - 10 - Math.abs(Math.sin(C.t * 10)) * 3, '#ffd23a', 12, 'center', true, true); for (let k = 0; k < 2; k++) { const rr = ((C.t * 1.5 + k * 0.5) % 1) * 9; cc.strokeStyle = `rgba(255,255,255,${1 - rr / 9})`; cc.lineWidth = 1; cc.beginPath(); cc.ellipse(C.bx, C.by + 2, rr, rr * 0.4, 0, 0, 7); cc.stroke(); } }
+          if (C && C.phase === 'bite') { G.txt(cc, '!', C.bx, C.by - 10 - Math.abs(Math.sin(C.t * 10)) * 3, '#ffd23a', 12, 'center', true, true); for (let k = 0; k < 2; k++) { const rr = ((C.t * 1.5 + k * 0.5) % 1) * 9; cc.strokeStyle = T.soul ? `rgba(170,255,215,${1 - rr / 9})` : `rgba(255,255,255,${1 - rr / 9})`; cc.lineWidth = 1; cc.beginPath(); cc.ellipse(C.bx, C.by + 2, rr, rr * 0.4, 0, 0, 7); cc.stroke(); } }
         } });
         list.sort((a, b) => a.y - b.y).forEach((o) => o.draw(c));
         // the catch flying aboard on the line

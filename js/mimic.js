@@ -109,7 +109,7 @@
       const RN = G.Run, st = RN.s.stage, rar = G.tameRarity(st), S = G.BEAST_DEN.stages, [tier, n, escT, aHp, aAtk] = S[Math.min(S.length - 1, st)];
       const tl = G.tameables(), ref = (r) => { const l = tl.filter((d) => d.rarity === r); return l.length ? RN.pick(l) : null; };
       // match a beast's toughness through armor too (effective health = hp / (1 - armor)), and its pack size (n: mimiclings per escort)
-      const ehp = (q) => q.hp / Math.max(0.1, 1 - Math.min(90, q.armor) / 100);
+      const ehp = (q) => q.hp / Math.max(0.1, 1 - G.armorPct(q.armor) / 100);
       const match = (id, t, refDef) => { const m = G.tierStats(G.UNITS[id], t), r = refDef ? G.tierStats(refDef, t) : m; return [ehp(r) / Math.max(1, ehp(m)) * MIMIC_HP * MIMIC_K(), r.atk / Math.max(0.1, m.atk) * MIMIC_ATK * MIMIC_K(), r.count || 1]; };
       const aid = ALPHA[rar] || 'mimic_r', [mh, ma] = match(aid, tier, ref(rar));
       const army = [{ card: { id: aid, kind: 'unit', tier, boss: true, uid: 'm0', alphaHp: (aHp || 1) * mh, alphaAtk: (aAtk || 1) * ma }, x: 490, y: 146 }];

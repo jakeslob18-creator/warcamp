@@ -156,7 +156,7 @@
   const frame = (c, k, ax, ay, h, fx, fy, fr) => ({ c, ax: ax * k, ay: ay * k, h: h * k, face: { x: fx * k, y: fy * k, r: fr * k } });
 
   function orcusArt(pose, tier, P2) {
-    const SZ = P2 ? 0.7 : 0.62, k = K * SZ, W = 300, H = 258, PW = Math.ceil(W * k), PH = Math.ceil(H * k), N = PW * PH;
+    const SZ = (P2 ? 0.7 : 0.62) * G.artScale(P2 ? 'orcus2' : 'orcus', tier), k = K * SZ, W = 300, H = 258, PW = Math.ceil(W * k), PH = Math.ceil(H * k), N = PW * PH;
     const ph = pose.walk || 0, atk = pose.atk || 0, sw = Math.sin(ph * Math.PI / 2), cwk = Math.cos(ph * Math.PI / 2), noWand = !!pose.unarmed;
     const cx = 152, by = 252, bob = Math.abs(cwk) * 1.8;
     const lean = atk === 1 ? -6 : atk === 2 ? 9 : 2;
@@ -413,7 +413,7 @@
   function handSprite(closed) {
     if (handCache[closed]) return handCache[closed];
     const W = 104, H = 150, [c, g] = A.canvas(W, H), P = A.pen(g);
-    const SKN = ['#141a15', '#1f2a20', '#2c3a2b', '#3c4b38', '#536148', '#6d7a59'];
+    const SKN = ['#0e130f', '#172019', '#202c21', '#2c3a2b', '#3c4b38', '#536148']; // his own skin ramp, from its dark end, so the hand reads as his
     // forearm rising from below, a bony wrist
     P.p([[30, H], [36, 96], [68, 96], [76, H]], SKN[2]); P.p([[36, H], [40, 98], [52, 98], [50, H]], SKN[3]); P.p([[62, H], [66, 100], [72, 100], [74, H]], SKN[1]);
     P.e(52, 96, 21, 9, SKN[2]);
@@ -447,6 +447,12 @@
     g.strokeStyle = '#2fbf62'; g.lineWidth = 1; g.beginPath(); g.moveTo(44, H); g.quadraticCurveTo(48, 118, 45, 92); g.quadraticCurveTo(43, 80, 50, 66); g.stroke();
     g.beginPath(); g.moveTo(64, H); g.quadraticCurveTo(60, 112, 62, 94); g.quadraticCurveTo(64, 82, 60, 70); g.stroke();
     A.finish(c, { seed: closed ? 91 : 37, noise: 0.06, grad: 0.1 });
+    { // the mottled, rotting look of his flesh: soft blotches lighter and darker, as on his body
+      const im = g.getImageData(0, 0, W, H), d = im.data, hsh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7 + (closed ? 5 : 1)) * 43758.5453; return v - Math.floor(v); };
+      const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, a = hsh(ix, iy), b2 = hsh(ix + 1, iy), c2 = hsh(ix, iy + 1), e = hsh(ix + 1, iy + 1), sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return (a * (1 - sx) + b2 * sx) * (1 - sy) + (c2 * (1 - sx) + e * sx) * sy; };
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3] < 10 || d[i + 1] > 150) continue; // (not the glowing veins)
+        const m = 1 + (vn(x * 0.16, y * 0.16) - 0.5) * 0.42; d[i] = Math.min(255, d[i] * m); d[i + 1] = Math.min(255, d[i + 1] * m); d[i + 2] = Math.min(255, d[i + 2] * m); }
+      g.putImageData(im, 0, 0); }
     // glow over the veins (after the finish so it stays bright)
     g.fillStyle = 'rgba(138,255,180,0.85)'; for (let y = 70; y < H; y += 9) { g.fillRect(45 + Math.round(Math.sin(y * 0.2) * 2), y, 1, 2); g.fillRect(61 + Math.round(Math.cos(y * 0.2) * 2), y + 4, 1, 2); }
     return (handCache[closed] = c);
@@ -523,6 +529,7 @@
       if (c2) {
         c2.t += dt;
         if (!c2.roared && c2.t > 0.92) { c2.roared = true; G.Sfx.play('roar'); if (B) B.shake = Math.max(B.shake || 0, 10); }
+        if (!c2.spoke && c2.t > 1.0) { c2.spoke = true; if (G.Voice) G.Voice.say('orcus', 'NOT YET.'); } // the words come with the hand
         if (!c2.ripped && c2.t > 1.2) { c2.ripped = true; G.Sfx.play('packTear'); G.Sfx.play('boom'); if (B) B.shake = Math.max(B.shake || 0, 16);
           for (let i = 0; i < 26; i++) ctl.scraps.push({ x: c2.x + c2.w / 2 + (Math.random() - 0.5) * 30, y: c2.y + c2.h * 0.45 + (Math.random() - 0.5) * c2.h * 0.6, vx: (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 180, r: Math.random() * 6, vr: (Math.random() - 0.5) * 12, s: 3 + Math.random() * 5, life: 1.6 }); }
         if (c2.t > 0.3 && c2.t < 3.2) for (let i = 0; i < (c2.t > 1.1 ? 5 : 2); i++) ctl.flames.push({ x: Math.random() * G.W, y: G.H + 4, vx: (Math.random() - 0.5) * 20, vy: -(60 + Math.random() * 160) * (c2.t > 1.1 ? 1.4 : 0.7), life: 0.7 + Math.random() * 0.9, s: 3 + Math.random() * 5 });

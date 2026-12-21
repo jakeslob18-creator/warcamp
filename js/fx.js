@@ -594,22 +594,19 @@ G.statusInfo = (u, k, pol) => {
 // from silver up; a mythic's is red. Enemies keep a plain dark rim, and a boss's bar has a small skull at its left end
 const BAR_METAL = { 1: ['#f0b47a', '#b87333', '#5a3012'], 2: ['#f8fbff', '#a9b4c4', '#4a5262'], 3: ['#fff3a8', '#dcaa2c', '#6a4a0a'], m: ['#ffb0bc', '#d42a42', '#560818'] };
 const SKULL_PX = ['.wwwww.', 'wwwwwww', 'wkkwkkw', 'wkkwkkw', 'wwwkwww', '.wwwww.', '.w.w.w.'];
-function barFrame(ctx, u, x, y, w, h, boss) {
+function barFrame(ctx, u, x, y, w, h, boss) { // a one-pixel band round the bar (it used to be two: outline plus metal)
   const K = '#0a0608';
   if (u.team !== 0 || u.summoned) { ctx.fillStyle = K; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); }
   else {
     const myth = u.def.rarity === 'mythic', tier = Math.max(1, Math.min(3, u.card.tier || 1)), [lt, md, dk] = BAR_METAL[myth ? 'm' : tier];
-    ctx.fillStyle = K; ctx.fillRect(x - 2, y - 2, w + 4, h + 4); // outline
     ctx.fillStyle = md; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); // the metal band (the bar fills its middle)
-    ctx.fillStyle = lt; ctx.fillRect(x - 1, y - 1, w + 1, 1); ctx.fillRect(x - 1, y - 1, 1, h + 1); // lit top and left edges
-    ctx.fillStyle = dk; ctx.fillRect(x, y + h, w + 1, 1); ctx.fillRect(x + w, y, 1, h + 1); // shaded bottom and right edges
-    for (const ex of [x - 4, x + w + 2]) { // end studs: small bevelled caps
-      ctx.fillStyle = K; ctx.fillRect(ex - 1, y - 2, 4, h + 4); ctx.fillStyle = md; ctx.fillRect(ex, y - 1, 2, h + 2);
-      ctx.fillStyle = lt; ctx.fillRect(ex, y - 1, 1, 1); ctx.fillStyle = dk; ctx.fillRect(ex + 1, y + h, 1, 1); }
-    if (tier >= 2 || myth) { const cx = Math.round(x + w / 2); // the crest: a little peaked plate on top (a gem in it for gold and mythic)
-      ctx.fillStyle = K; ctx.fillRect(cx - 3, y - 4, 7, 3); ctx.fillRect(cx - 1, y - 5, 3, 1);
-      ctx.fillStyle = md; ctx.fillRect(cx - 2, y - 3, 5, 2); ctx.fillRect(cx - 1, y - 4, 3, 1); ctx.fillStyle = lt; ctx.fillRect(cx - 1, y - 4, 1, 1); ctx.fillRect(cx - 2, y - 3, 1, 1);
-      if (tier >= 3 || myth) { ctx.fillStyle = myth ? '#fff0f2' : '#e8243e'; ctx.fillRect(cx, y - 3, 1, 1); } }
+    ctx.fillStyle = lt; ctx.fillRect(x - 1, y - 1, w + 1, 1); // lit top edge
+    ctx.fillStyle = dk; ctx.fillRect(x - 1, y + h, w + 2, 1); ctx.fillRect(x + w, y - 1, 1, h + 2); // shaded bottom and right edges
+    for (const ex of [x - 2, x + w + 1]) { ctx.fillStyle = md; ctx.fillRect(ex, y, 1, h); ctx.fillStyle = lt; ctx.fillRect(ex, y, 1, 1); } // tiny end caps
+    if (tier >= 2 || myth) { const cx = Math.round(x + w / 2); // the crest: a small peak on the top edge (a gem in it for gold and mythic)
+      ctx.fillStyle = K; ctx.fillRect(cx - 2, y - 3, 5, 2); ctx.fillRect(cx - 1, y - 4, 3, 1);
+      ctx.fillStyle = md; ctx.fillRect(cx - 1, y - 2, 3, 1); ctx.fillRect(cx, y - 3, 1, 1); ctx.fillStyle = lt; ctx.fillRect(cx - 1, y - 2, 1, 1);
+      if (tier >= 3 || myth) { ctx.fillStyle = myth ? '#fff0f2' : '#e8243e'; ctx.fillRect(cx, y - 2, 1, 1); } }
   }
   if (boss) { const sx = x - 12, sy = Math.round(y + h / 2) - 4; // the boss's skull at the bar's left end
     ctx.fillStyle = K; ctx.fillRect(sx - 1, sy - 1, 9, 9);
@@ -726,12 +723,11 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       ctx.fillStyle = u.team ? '#ff9aa4' : '#a8ffbc'; ctx.fillRect(x, top, fw, 1);
       if (mH) { const my = top + hpH + 1; ctx.fillStyle = '#16223a'; ctx.fillRect(x, my, w, mH); ctx.fillStyle = '#4aa8ff'; ctx.fillRect(x, my, Math.ceil(w * u.mana / u.manaMax), mH); }
     }
-    // status and buff icons in rows of up to six above the bar, then the boss crown above them
+    // status and buff icons in rows of up to six above the bar (a boss is marked by the skull on its bar, no crown)
     for (let r = 0; r < rows; r++) {
       const row = icons.slice(r * per, r * per + per), sx = Math.round(u.x - (row.length * 10 - 1) / 2), iy = top - 12 - crest - r * 10;
       row.forEach(([k, pol], i) => { ctx.drawImage(G.statusIcon(k, pol), sx + i * 10, iy); B.iconHits.push({ x: sx + i * 10, y: iy, k, pol, u }); });
     }
-    if (boss) ctx.drawImage(G.icons.crown, (u.x - 5) | 0, top - 13 - crest - rows * 10, 10, 10);
   }
   ctx.textAlign = 'center';
   for (const t of B.texts) { ctx.globalAlpha = Math.min(1, t.t * 3); G.txt(ctx, t.s, t.x, t.y, t.c, 7 * t.sz, 'center'); ctx.globalAlpha = 1; }

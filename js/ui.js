@@ -58,7 +58,7 @@ G.liveStats = (u, B) => {
   const SP = G.STATUS_RULES || G.STATUS || { poisonWeak: [0, 0.2, 0.25, 0.3], acidSlow: 0.7 }; // battle.js shares its own numbers as G.STATUS_RULES
   const frost = st.frost ? 0.6 : 1, weak = st.poison && SP.poisonWeak ? SP.poisonWeak[Math.min(3, st.poison.n || 1)] || 0 : 0;
   const alive = B && B.units ? B.units.filter((q) => q.alive && q.card === u.card).length : 1;
-  return { atk: u.atk * prod('atk') * (1 - weak), armor: Math.max(0, Math.min(90, u.armor + sum('armor'))), maxhp: u.maxhp, aspd: prod('aspd') * (u.aspdMul || 1) * frost, spd: prod('spd') * frost * (st.acid && SP.acidSlow ? SP.acidSlow : 1), alive };
+  return { atk: u.atk * prod('atk') * (1 - weak), armor: Math.max(0, u.armor + sum('armor')), maxhp: u.maxhp, aspd: prod('aspd') * (u.aspdMul || 1) * frost, spd: prod('spd') * frost * (st.acid && SP.acidSlow ? SP.acidSlow : 1), alive };
 };
 G.unitInfo = (c, card, w, o = {}) => {
   const cmds = []; let y = 0; const add = (h, fn) => { const yy = y; cmds.push((x0, y0) => fn(x0, y0 + yy)); y += h; };
@@ -102,12 +102,12 @@ G.unitInfo = (c, card, w, o = {}) => {
     const swd = G.statSprite ? G.statSprite('sword') : G.icons.sword;
     // live: what this unit has right now (traits, relics, buffs and auras, afflictions), next to the card's own number
     const lvc = (base, now, sfx = '') => { const b0 = Math.round(base), n0 = Math.round(now); return n0 === b0 ? [b0 + sfx, null] : [`${b0}→${n0}${sfx}`, n0 > b0 ? '#7dff8a' : '#ff7a6a']; };
-    const ca = lv ? lvc(st.atk, lv.atk) : [Math.round(st.atk), null], cr = lv ? lvc(st.armor, lv.armor, '%') : [st.armor + '%', null], chp = lv ? lvc(st.hp, lv.maxhp) : [G.fmtNum ? G.fmtNum(st.hp) : st.hp, null];
+    const ca = lv ? lvc(st.atk, lv.atk) : [Math.round(st.atk), null], cr = lv ? (Math.round(lv.armor) === Math.round(st.armor) ? [G.armorLabel(st.armor), null] : [`${Math.round(st.armor)}→${G.armorLabel(lv.armor)}`, lv.armor > st.armor ? '#7dff8a' : '#ff7a6a']) : [G.armorLabel(st.armor), null], chp = lv ? lvc(st.hp, lv.maxhp) : [G.fmtNum ? G.fmtNum(st.hp) : st.hp, null];
     const cells = [[swd, ca[0], 'ATK', ca[1] || '#ffb0a0'], [G.icons.shield, cr[0], 'ARMOR', cr[1] || '#b8d0ff'], [G.icons.heart, chp[0], lv ? 'MAX HP' : 'HP', chp[1] || '#ff8a9a'], [null, lv ? `${lv.alive}/${st.count}` : '×' + st.count, lv ? 'ALIVE' : 'UNITS', '#e8dcc0']];
     add(S(32), (x, yy) => { inset(c, x, yy + 2, w, S(27), 'rgba(255,255,255,0.12)'); const cw2 = w / 4;
       cells.forEach(([ic, v, lab, col], i) => { const cx = x + cw2 * i + cw2 / 2;
         let fs = S(13); c.font = `700 ${fs}px ${G.FONT}`; while (fs > S(8) && c.measureText(String(v)).width > cw2 - (ic ? S(18) : 4)) { fs -= 1; c.font = `700 ${fs}px ${G.FONT}`; } // "14→25" shrinks to fit its cell
-        const arrow = String(v).includes('→'), tx = cx + (ic ? (arrow ? S(5) : S(3)) : 0);
+        const arrow = /→| \(/.test(String(v)), tx = cx + (ic ? (arrow ? S(5) : S(3)) : 0); // long values ("14→25", "60 (56%)") push the icon out to their left
         if (ic) { const ih = ic === swd ? S(16) : S(12), iw = ic === swd ? ih * ic.width / ic.height : S(12), tw2 = c.measureText(String(v)).width;
           const ix = arrow ? tx - tw2 / 2 - iw - 1 : cx - S(11) - iw / 2; c.drawImage(ic, Math.round(ix), Math.round(yy + 2 + S(10) - ih / 2), Math.round(iw), Math.round(ih)); } // (a "14→25" pushes its icon out to its left)
         G.txt(c, String(v), tx, yy + 2 + S(10), col, fs, 'center', true);
@@ -189,7 +189,8 @@ function tipOps(c, info, w) {
   const W = (s, col, size = 10) => { c.font = `700 ${size}px ${G.FONT}`; let line = ''; for (const wd of String(s).split(' ')) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > w && line) { T(line, col, size); line = wd; } else line = t; } if (line) T(line, col, size); };
   if (info.trait) { const tr = info.trait, D = G.TRAITS && G.TRAITS[tr.id]; T(tr.name, '#ffd23a', 13, true); T(`${tr.kind === 'species' ? 'Species' : 'Class'} trait · fielded ${tr.count}`, '#b8d0ff', 10);
     (D ? D.thresholds : tr.thresholds).forEach((th, i) => W(`(${th}) ${D && D.levels ? D.levels[i] : tr.desc}`, tr.level === i + 1 ? '#fff' : '#a098b0')); return { ops, h: y }; }
-  if (info.pack) { const p = info.pack; T(`${p.jumbo ? 'Jumbo ' : ''}${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, p.jumbo ? '#ffc531' : '#fff', 13, true); W(`Open it and choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}.${p.jumbo ? ' Jumbo packs hold 2 extra choices and turn up less often.' : ''}`, '#e8dcc0', 11); return { ops, h: y }; }
+  if (info.pack) { const p = info.pack; if (p.elite) { T(`Elite ${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, '#d890ff', 13, true); W(`A jumbo pack: choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}, every one rare or better, with epic and up at the merchant's tripled odds.`, '#e8dcc0', 11); return { ops, h: y }; }
+    T(`${p.jumbo ? 'Jumbo ' : ''}${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, p.jumbo ? '#ffc531' : '#fff', 13, true); W(`Open it and choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}.${p.jumbo ? ' Jumbo packs hold 2 extra choices and turn up less often.' : ''}`, '#e8dcc0', 11); return { ops, h: y }; }
   if (info.status) { const s = info.status; T(s.name, s.col, 13, true); W(s.desc, '#e8dcc0', 11); return { ops, h: y }; }
   if (info.relic) { const r = G.RELICS[info.relic]; T(r.name, '#ffc531', 13, true); W(r.desc, '#e8dcc0', 11); return { ops, h: y }; }
   if (info.item) { const it = info.item.type === 'scroll' ? { name: 'Spell Scroll', desc: 'Unrolls into a choice of 3 spells: learn one of them.', col: '#e8d8a8' } : RN.itemInfo(info.item); T(it.name, it.col, 13, true); W(it.desc, '#e8dcc0', 11); return { ops, h: y }; }
@@ -201,7 +202,7 @@ function tipOps(c, info, w) {
     const sev = card.enemy ? null : G.evolveTarget(card); if (sev && G.spellLabel) { const t0 = sev.tier || 1; y += 3; T(`Evolves yours: Tier ${t0} → ${t0 + 1}`, '#ffd23a', 11, true); T(`${G.spellLabel(def, t0)} → ${G.spellLabel(def, t0 + 1)}`, '#7dff8a', 10); }
     return { ops, h: y }; }
   const st = G.tierStats(def, card.tier || 1);
-  T(`ATK ${Math.round(st.atk)} · ARMOR ${st.armor}% · HP ${st.hp} · ×${st.count}`, '#ffe0b0', 10);
+  T(`ATK ${Math.round(st.atk)} · ARMOR ${G.armorLabel(st.armor)} · HP ${st.hp} · ×${st.count}`, '#ffe0b0', 10);
   T(`Team size ${def.cost} · ${def.hybrid ? 'Melee + Ranged' : def.ranged ? 'Ranged' : 'Melee'}${def.fly ? ' · Flies' : ''}${def.rogue ? ' · Stealth' : ''}${def.heavy ? ' · Heavy' : ''}`, '#b8d0ff', 9);
   if (def.ability) { T(def.ability.name + ((card.tier || 1) > 1 ? ' ' + 'I'.repeat(card.tier) : ''), '#9ad0ff', 11); W(def.ability.desc, '#e8dcc0');
     if (def.ability.up) for (let k = 0; k < (card.tier || 1) - 1; k++) W(def.ability.up[k], '#9ad0ff', 9); }
@@ -243,7 +244,7 @@ function drawTip(c, t) {
   }
   const isCard = !info.trait && !info.relic && !info.item && !info.pack && !info.status, cw = isCard ? 78 : info.item ? 64 : info.status ? 27 : 0, chh = isCard ? 109 : info.item ? 88 : info.status ? 27 : 0;
   const tw = info.status ? 170 : 206, { ops, h } = tipOps(c, info, tw);
-  const W = 16 + (cw ? cw + 10 : 0) + tw, H = Math.max(chh, h) + 16;
+  const W = 16 + (cw ? cw + 10 : 0) + tw, H = Math.max(chh, h + (G.tip.sticky ? 9 : 0)) + 16; // (a pinned tip keeps a row of its own for 'tap anywhere to close')
   const I = G.input; let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
   if (touch) { x = I.x < G.W / 2 ? Math.min(G.W - W - 6, I.x + 30) : Math.max(6, I.x - 30 - W); y = I.y - H - 24; if (y < 6) y = Math.min(G.H - H - 6, I.y + 28); }
   x = Math.max(4, Math.min(G.W - W - 4, x)); y = Math.max(4, Math.min(G.H - H - 4, y));
@@ -319,17 +320,94 @@ G.showItem = (slot, onBuy) => {
     G.button(c, 'Close', 140 + ox, 240 + oy, 80, 26, '#5a4a6a', () => (G.popup = null), { size: 11 });
   } };
 };
+// ---- upgrade gems: a cut of its own per rarity, each a little grander than the last, plus the Prismatic gem that evolves
+// a unit of any rarity. Vector shapes on a 32-unit grid drawn at whatever size is asked, so they stay crisp at every
+// scale (no stray pixel stem under the point); lit from the top-left. The twinkle, inner glow, aura, star and rainbow move.
+G.gemInfo = (g) => (g === 'prismatic' ? { id: 'prismatic', name: 'Prismatic', color: '#e6d6ff' } : G.RAR[g] || G.RAR.common);
+G.drawGem = (c, g, x, y, s, t) => {
+  if (t == null) t = G.time || 0;
+  const sh = G.Art.shade, col = G.gemInfo(g).color, O = '#0c0709', TAU = Math.PI * 2;
+  c.save(); c.translate(x, y); c.scale(s / 32, s / 32); c.lineJoin = 'round'; c.lineCap = 'round';
+  const P = (pts) => { c.beginPath(); pts.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b))); c.closePath(); };
+  const fillP = (pts, f) => { P(pts); c.fillStyle = f; c.fill(); };
+  const outline = (pts, w) => { P(pts); c.strokeStyle = O; c.lineWidth = w || 2.4; c.stroke(); };
+  const ring = (n, r, rot) => Array.from({ length: n }, (_, k) => { const a = (rot || 0) + (k / n) * TAU; return [16 + Math.cos(a) * r, 16 + Math.sin(a) * r]; });
+  const litOf = (pts) => { let mx = 0, my = 0; for (const [a, b] of pts) { mx += a; my += b; } mx = mx / pts.length - 16; my = my / pts.length - 16; const L = Math.hypot(mx, my) || 1; return (-mx - my) / (L * 1.4142); }; // +1 faces the light (top-left)
+  const facet = (pts, base, amt, bias) => fillP(pts, sh(base, litOf(pts) * amt + (bias || 0)));
+  const sparkle = (sx, sy, r, a) => { if (a <= 0.02 || r <= 0.2) return; c.save(); c.globalAlpha = Math.min(1, a); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(sx, sy - r);
+    c.quadraticCurveTo(sx, sy, sx + r, sy); c.quadraticCurveTo(sx, sy, sx, sy + r); c.quadraticCurveTo(sx, sy, sx - r, sy); c.quadraticCurveTo(sx, sy, sx, sy - r); c.fill(); c.restore(); };
+  const glint = (gx, gy, rx, ry, a) => { c.fillStyle = `rgba(255,255,255,${a == null ? 0.9 : a})`; c.beginPath(); c.ellipse(gx, gy, rx, ry, -0.75, 0, TAU); c.fill(); };
+  const glow = (r, rgb, a) => { const gr = c.createRadialGradient(16, 16, 1, 16, 16, r); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = gr; c.fillRect(16 - r, 16 - r, r * 2, r * 2); };
+  if (g === 'common') { // a plain step-cut stone (emerald cut): flat table and stepped bevels
+    const Oo = [[11, 6], [21, 6], [26, 11], [26, 21], [21, 26], [11, 26], [6, 21], [6, 11]], Ii = [[13.6, 10.2], [18.4, 10.2], [21.8, 13.6], [21.8, 18.4], [18.4, 21.8], [13.6, 21.8], [10.2, 18.4], [10.2, 13.6]];
+    outline(Oo); for (let k = 0; k < 8; k++) facet([Oo[k], Oo[(k + 1) % 8], Ii[(k + 1) % 8], Ii[k]], col, 0.42);
+    fillP(Ii, sh(col, 0.1)); fillP([Ii[6], Ii[7], Ii[0], Ii[1], [16, 16]], sh(col, 0.26)); glint(13.8, 12.8, 2.1, 0.9, 0.8);
+  } else if (g === 'uncommon') { // a faceted lozenge that twinkles now and then
+    const Oo = [[16, 3.5], [26.5, 16], [16, 28.5], [5.5, 16]], Ii = [[16, 10], [21.2, 16], [16, 22], [10.8, 16]];
+    outline(Oo); for (let k = 0; k < 4; k++) facet([Oo[k], Oo[(k + 1) % 4], Ii[(k + 1) % 4], Ii[k]], col, 0.5);
+    c.strokeStyle = sh(col, -0.45); c.lineWidth = 0.7; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(Ii[k][0], Ii[k][1]); c.lineTo(Oo[k][0], Oo[k][1]); c.stroke(); }
+    fillP(Ii, sh(col, 0.24)); fillP([Ii[3], Ii[0], [16, 16]], sh(col, 0.55)); glint(14, 12.6, 2, 0.95);
+    const tw = Math.max(0, Math.sin(t * 2.1 + 0.6)); sparkle(10.2, 8.6, 4.6 * tw, tw);
+  } else if (g === 'rare') { // a cushion brilliant held in a silver collet by four claws
+    const Ring = ring(8, 13, Math.PI / 8), Rin = ring(8, 11.8, Math.PI / 8), So = ring(8, 9.8, Math.PI / 8), Si = ring(8, 4.8, Math.PI / 8);
+    outline(Ring); fillP(Ring, '#4e586a'); const mg = c.createLinearGradient(5, 5, 27, 27); mg.addColorStop(0, '#f6faff'); mg.addColorStop(0.5, '#a8b2c4'); mg.addColorStop(1, '#4a5466'); fillP(Rin, mg);
+    outline(So, 1.3); for (let k = 0; k < 8; k++) facet([So[k], So[(k + 1) % 8], Si[(k + 1) % 8], Si[k]], col, 0.55, (k % 2) * 0.06);
+    fillP(Si, sh(col, 0.26)); fillP([Si[4], Si[5], Si[6], [16, 16]], sh(col, 0.52)); glint(13.4, 12.4, 2.2, 1);
+    for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, px = 16 + Math.cos(a) * 9.6, py = 16 + Math.sin(a) * 9.6; // the claws
+      c.fillStyle = O; c.beginPath(); c.arc(px, py, 2.6, 0, TAU); c.fill(); c.fillStyle = k === 2 ? '#ffffff' : '#c8d0dc'; c.beginPath(); c.arc(px, py, 1.7, 0, TAU); c.fill(); c.fillStyle = '#6a7486'; c.beginPath(); c.arc(px + 0.6, py + 0.6, 0.8, 0, TAU); c.fill(); }
+  } else if (g === 'epic') { // a round brilliant: kite and star facets round an octagonal table, with a light breathing inside it
+    const G16 = ring(16, 13), M8 = ring(8, 8.6), T8 = ring(8, 5.2, Math.PI / 8);
+    P(G16); c.strokeStyle = O; c.lineWidth = 2.4; c.stroke();
+    for (let j = 0; j < 8; j++) { facet([G16[(2 * j + 15) % 16], G16[2 * j], G16[2 * j + 1], M8[j]], col, 0.5, 0.04); facet([M8[j], G16[2 * j + 1], M8[(j + 1) % 8]], col, 0.5, -0.12);
+      facet([M8[j], T8[j], M8[(j + 1) % 8]], col, 0.45, -0.04); facet([T8[(j + 7) % 8], M8[j], T8[j]], col, 0.45, 0.1); }
+    fillP(T8, sh(col, 0.28)); c.save(); P(G16); c.clip(); glow(10, '255,215,255', 0.32 + Math.sin(t * 2.6) * 0.16); c.restore();
+    fillP([T8[4], T8[5], T8[6], [16, 16]], sh(col, 0.55)); glint(13, 12, 2.3, 1);
+  } else if (g === 'legendary') { // a large ornate cut in gold filigree, with a warm aura round it
+    glow(17, '255,206,90', 0.3 + Math.sin(t * 2) * 0.1);
+    const Oo = [[16, 4.5], [23.5, 9.5], [23.5, 22.5], [16, 27.5], [8.5, 22.5], [8.5, 9.5]], Ii = Oo.map(([a, b]) => [16 + (a - 16) * 0.46, 16 + (b - 16) * 0.46]);
+    const curl = (d) => { c.beginPath(); c.moveTo(16 + d * 7.6, 9.2); c.bezierCurveTo(16 + d * 14.5, 8.5, 16 + d * 15.5, 15.5, 16 + d * 12, 16.2); c.bezierCurveTo(16 + d * 9.8, 16.6, 16 + d * 10.2, 13.6, 16 + d * 12.2, 14); // the side scrolls
+      c.moveTo(16 + d * 7.6, 22.8); c.bezierCurveTo(16 + d * 14.5, 23.5, 16 + d * 15.5, 16.5, 16 + d * 12, 15.8); };
+    for (const [w, st] of [[3.6, O], [2, '#d8a030'], [0.8, '#fff2a8']]) { c.strokeStyle = st; c.lineWidth = w; curl(1); c.stroke(); curl(-1); c.stroke(); }
+    outline(Oo); for (let k = 0; k < 6; k++) facet([Oo[k], Oo[(k + 1) % 6], Ii[(k + 1) % 6], Ii[k]], col, 0.5);
+    fillP(Ii, sh(col, 0.22)); fillP([Ii[4], Ii[5], Ii[0], [16, 16]], sh(col, 0.5)); glint(13.6, 11.8, 2.2, 1);
+    for (const [px, py] of [[16, 3.6], [16, 28.4]]) { c.fillStyle = O; c.beginPath(); c.arc(px, py, 2.4, 0, TAU); c.fill(); c.fillStyle = '#e8b840'; c.beginPath(); c.arc(px, py, 1.5, 0, TAU); c.fill(); c.fillStyle = '#fff4c0'; c.beginPath(); c.arc(px - 0.5, py - 0.5, 0.6, 0, TAU); c.fill(); }
+  } else if (g === 'mythic') { // a star ruby: a domed cabochon in a black-gold bezel whose six-rayed star breathes and drifts
+    glow(17, '255,60,90', 0.22 + Math.sin(t * 2.4) * 0.1);
+    const B = ring(12, 13.2, Math.PI / 12); outline(B); const bg = c.createLinearGradient(4, 4, 28, 28); bg.addColorStop(0, '#f0c860'); bg.addColorStop(0.55, '#8a5a1a'); bg.addColorStop(1, '#3a2208'); fillP(B, bg);
+    for (let k = 0; k < 12; k++) { const a = Math.PI / 12 + k * TAU / 12; c.fillStyle = k % 2 ? '#2a1606' : '#ffe08a'; c.beginPath(); c.arc(16 + Math.cos(a) * 12, 16 + Math.sin(a) * 12, 0.9, 0, TAU); c.fill(); } // beads round the bezel
+    c.fillStyle = O; c.beginPath(); c.arc(16, 16, 10.6, 0, TAU); c.fill();
+    const rg = c.createRadialGradient(13.2, 12.6, 1, 16, 16, 10); rg.addColorStop(0, sh(col, 0.45)); rg.addColorStop(0.45, col); rg.addColorStop(1, sh(col, -0.6)); c.fillStyle = rg; c.beginPath(); c.arc(16, 16, 9.8, 0, TAU); c.fill();
+    const sa = 0.62 + Math.sin(t * 2.4) * 0.26, scx = 15.2 + Math.sin(t * 0.9) * 0.9, scy = 15 + Math.cos(t * 0.7) * 0.6; c.save(); c.beginPath(); c.arc(16, 16, 9.8, 0, TAU); c.clip();
+    for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3 + 0.2, dx = Math.cos(a), dy = Math.sin(a), L = 10; c.fillStyle = `rgba(255,236,240,${sa})`; c.beginPath(); c.moveTo(scx - dx * L, scy - dy * L); c.lineTo(scx - dy * 1.15, scy + dx * 1.15); c.lineTo(scx + dx * L, scy + dy * L); c.lineTo(scx + dy * 1.15, scy - dx * 1.15); c.closePath(); c.fill(); }
+    c.restore(); glint(12.6, 11.4, 2.6, 1.3, 0.75); sparkle(scx, scy, 2.4 + sa * 1.6, 0.6 + sa * 0.5);
+  } else if (g === 'prismatic') { // the Prismatic gem: a hexagonal brilliant whose facets run through the whole rainbow, ringed by a rainbow halo
+    const hue = (t * 70) % 360, hsl = (h, l) => `hsl(${((h % 360) + 360) % 360},90%,${l}%)`;
+    let halo = null; if (c.createConicGradient) { halo = c.createConicGradient(t * 1.2, 16, 16); for (let k = 0; k <= 6; k++) halo.addColorStop(k / 6, hsl(hue + k * 60, 62)); }
+    c.save(); c.globalAlpha = 0.55 + Math.sin(t * 3) * 0.15; c.strokeStyle = halo || hsl(hue, 65); c.lineWidth = 1.6; c.beginPath(); c.arc(16, 16, 14.6, 0, TAU); c.stroke(); c.restore();
+    glow(16, '230,214,255', 0.25);
+    const Oo = ring(6, 13, -Math.PI / 2), Mm = ring(6, 8.2, -Math.PI / 2 + Math.PI / 6), Ti = ring(6, 4.8, -Math.PI / 2);
+    outline(Oo);
+    for (let k = 0; k < 6; k++) { const a = Oo[k], b = Oo[(k + 1) % 6], m = Mm[k], ta = Ti[k], tb = Ti[(k + 1) % 6], h0 = hue + k * 60;
+      for (const [pts, l, dh] of [[[a, b, m], 56, 0], [[a, m, ta], 66, 20], [[b, tb, m], 50, -20], [[ta, m, tb], 72, 10]]) fillP(pts, hsl(h0 + dh, l + litOf(pts) * 12)); }
+    const tg = c.createLinearGradient(12, 12, 20, 20); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, hsl(hue + 180, 82)); fillP(Ti, tg);
+    glint(13.4, 12.2, 2.2, 1); const s1 = Math.max(0, Math.sin(t * 3.1)), s2 = Math.max(0, Math.sin(t * 2.3 + 2)); sparkle(9, 9.5, 4.2 * s1, s1); sparkle(23, 21, 3.4 * s2, s2);
+  } else { const Oo = [[16, 4], [26, 16], [16, 28], [6, 16]]; outline(Oo); fillP(Oo, col); }
+  c.restore();
+};
+G.buildGemIcons = () => { G.gemIcon = G.gemIcon || {}; for (const r of [...G.RARITIES.map((q) => q.id), 'prismatic']) { const cv = document.createElement('canvas'); cv.width = cv.height = 32; G.drawGem(cv.getContext('2d'), r, 0, 0, 32, 0); G.gemIcon[r] = cv; } };
+{ const mk = G.makeIcons; G.makeIcons = () => { mk(); G.buildGemIcons(); }; } // still images for anything that blits G.gemIcon[...] (32 px, 1:1)
 G.drawItem = (c, it, x, y, w, h, t) => {
   if (it.type === 'relic') return G.drawRelic(c, G.RELICS[it.id], x, y, w, h, t);
-  const col = it.type === 'gem' ? G.RAR[it.rarity].color : it.type === 'scroll' ? '#c8b080' : '#6aa8ff';
+  const col = it.type === 'gem' ? G.gemInfo(it.rarity).color : it.type === 'scroll' ? '#c8b080' : '#6aa8ff';
   // a carved frame (js/cards.js G.drawFrame): a gem's own rarity, wood for a scroll, bronze for the horn
   const fb = G.drawFrame ? G.frameThick(Math.round(w)) : 3;
   if (!G.drawFrame) { c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = col; c.fillRect(x, y, w, h); }
   const gr = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); gr.addColorStop(0, '#3a2c4a'); gr.addColorStop(1, '#140e1a'); c.fillStyle = gr; c.fillRect(x + fb, y + fb, w - fb * 2, h - fb * 2);
-  const s = Math.max(2, Math.floor(w / 24)), ic = it.type === 'gem' ? G.gemIcon[it.rarity] : it.type === 'scroll' ? G.icons.scroll : G.icons.banner;
-  c.drawImage(ic, x + w / 2 - 8 * s, y + h / 2 - 8 * s - 6 + Math.sin(t * 2.5) * 2, 16 * s, 16 * s);
+  const s = Math.max(2, Math.floor(w / 24)), bob = Math.sin(t * 2.5) * 2;
+  if (it.type === 'gem') { const gs = Math.round(Math.min(w * 0.64, h * 0.5)); G.drawGem(c, it.rarity, x + w / 2 - gs / 2, y + h / 2 - gs / 2 - 6 + bob, gs, t); } // vector cut, crisp at any size
+  else c.drawImage(it.type === 'scroll' ? G.icons.scroll : G.icons.banner, x + w / 2 - 8 * s, y + h / 2 - 8 * s - 6 + bob, 16 * s, 16 * s);
   G.txt(c, it.type === 'gem' ? 'GEM' : it.type === 'scroll' ? 'SCROLL' : 'HORN', x + w / 2, y + h - 12 - Math.max(0, fb - 3), '#fff', Math.max(9, w / 7), 'center', true, true);
-  if (G.drawFrame) G.drawFrame(c, it.type === 'gem' ? it.rarity : it.type === 'scroll' ? 'common' : 'rare', x, y, w, h, { gem: false, plain: true });
+  if (G.drawFrame) G.drawFrame(c, it.type === 'gem' ? (it.rarity === 'prismatic' ? 'mythic' : it.rarity) : it.type === 'scroll' ? 'common' : 'rare', x, y, w, h, { gem: false, plain: true }); // the prismatic gem sits in platinum
 };
 
 // ---------- shared HUD + hand strip ----------
@@ -367,8 +445,8 @@ G.drawVelvet = (c, x, y, w, h) => {
     const rg = g.createLinearGradient(0, 0, 0, RIM); rg.addColorStop(0, '#7a4a24'); rg.addColorStop(0.45, '#5a3418'); rg.addColorStop(1, '#2e180a'); g.fillStyle = rg; g.fillRect(0, 0, w, RIM);
     g.globalAlpha = 0.25; for (let gx = 0; gx < w; gx += 3) { g.fillStyle = (gx * 7919) % 5 < 2 ? '#2a1408' : '#8a5a30'; g.fillRect(gx, 1 + ((gx * 31) % 4), 2 + ((gx * 13) % 9), 0.6); } g.globalAlpha = 1;
     g.fillStyle = '#c08a50'; g.fillRect(0, 0, w, 0.8); g.fillStyle = '#140804'; g.fillRect(0, RIM - 0.8, w, 0.8);
-    // brass corner caps with a rivet (the right one mirrored)
-    for (const d of [1, -1]) { g.save(); if (d < 0) { g.translate(w, 0); g.scale(-1, 1); }
+    // brass corner caps with a rivet, on all four corners (mirrored left/right and top/bottom)
+    for (const [d, v] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { g.save(); if (d < 0) { g.translate(w, 0); g.scale(-1, 1); } if (v < 0) { g.translate(0, h); g.scale(1, -1); }
       const bg = g.createLinearGradient(0, 0, 10, RIM + 8); bg.addColorStop(0, '#fff0b0'); bg.addColorStop(0.35, '#d8a838'); bg.addColorStop(1, '#7a5418');
       g.fillStyle = '#1a0e04'; g.beginPath(); g.moveTo(0, 0); g.lineTo(17, 0); g.lineTo(17, RIM + 0.6); g.lineTo(7, RIM + 0.6); g.lineTo(0.6, RIM + 8); g.lineTo(0, RIM + 8); g.closePath(); g.fill();
       g.fillStyle = bg; g.beginPath(); g.moveTo(0, 0.6); g.lineTo(16.2, 0.6); g.lineTo(16.2, RIM - 0.3); g.lineTo(6.6, RIM - 0.3); g.lineTo(0, RIM + 6.8); g.closePath(); g.fill();
@@ -401,12 +479,12 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
   x = 8;
   // gem mode: a gem was tapped - eligible units glow, tapping one previews and applies the evolution
   const gm = G.gemSel && s.gems[G.gemSel.gi] === G.gemSel.rar && !opts.onCard && !opts.noGems ? G.gemSel : (G.gemSel = null);
-  const fits = (cd) => gm && cd.kind !== 'spell' && G.UNITS[cd.id] && G.UNITS[cd.id].rarity === gm.rar && (cd.tier || 1) < 3;
+  const fits = (cd) => gm && G.gemFits(gm.rar, cd); // a rarity's gem fits that rarity; the prismatic gem fits any unit that can still evolve
   const useOn = (cd) => G.showCard(cd, [{ label: 'Use gem', col: '#3d8b4a', fn: () => { RN.useGem(gm.gi, cd); G.gemSel = null; G.Sfx.play('gem'); G.Sfx.play('tierup'); G.toast(`${G.UNITS[cd.id].name} evolved to Tier ${cd.tier}!`, '#ffd23a'); RN.save(); } }], null, { allowOwned: true });
   all.forEach((card, i) => {
     if (i === hand.length) x += 8;
     card._hx = x;
-    const tap = () => { if (opts.onCard) return opts.onCard(card); if (gm) { if (fits(card)) useOn(card); else { G.Sfx.play('deny'); G.toast(`This gem evolves ${G.RAR[gm.rar].name.toLowerCase()} units`, '#ffb070'); } return; } G.handSel = G.handSel === card ? null : card; G.Sfx.play('cardSelect'); };
+    const tap = () => { if (opts.onCard) return opts.onCard(card); if (gm) { if (fits(card)) useOn(card); else { G.Sfx.play('deny'); G.toast(gm.rar === 'prismatic' ? 'That card can\'t evolve any further' : `This gem evolves ${G.RAR[gm.rar].name.toLowerCase()} units`, '#ffb070'); } return; } G.handSel = G.handSel === card ? null : card; G.Sfx.play('cardSelect'); };
     // press: a tap selects as before; pressing and dragging sideways picks the card up to move it
     const down = () => { if (opts.onCard || gm) return; G.input.drag = {
       move: (mx, my) => { if (!G.input.moved) return; if (!G.handDrag) { G.handSel = null; G.Sfx.play('cardSelect'); } G.handDrag = { card, x: mx, y: my, ti: G.handDrag && G.handDrag.ti }; },
@@ -421,46 +499,52 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
   for (const i of order) { const cd = all[i], ok = fits(cd);
     if (!(hd && cd === hd.card)) { c.fillStyle = 'rgba(18,0,4,0.42)'; c.fillRect(cd._hx + 2, y + 3, cw, ch); } // resting in the velvet
     if (hd && cd === hd.card) { c.save(); c.strokeStyle = 'rgba(255,210,58,0.55)'; c.setLineDash([3, 3]); c.strokeRect(cd._hx + 0.5, y + 0.5, cw - 1, ch - 1); c.restore(); continue; } // its landing spot
-    G.drawCardFx(c, cd, cd._hx, y, cw, ch, { time: t, hover: i === hovI && (G.input.ptype === 'mouse' || !G.input.ptype), sel: cd === sel || ok || cd === opts.selected, dim: (opts.dim && opts.dim(cd)) || (gm && !ok) });
-    if (ok) { const col = G.RAR[gm.rar].color, pu = 0.55 + Math.sin(t * 6) * 0.35; c.save(); c.globalAlpha = pu; c.strokeStyle = col; c.lineWidth = 2; c.strokeRect(cd._hx - 2, y - 2, cw + 4, ch + 4); c.restore();
+    G.drawCardFx(c, cd, cd._hx, y, cw, ch, { time: t, hover: i === hovI && (G.input.ptype === 'mouse' || !G.input.ptype), sel: cd === sel || ok || cd === opts.selected, dim: (opts.dim && opts.dim(cd)) || (gm && !ok), liftPx: 4 }); // (a smaller lift than elsewhere: the Sell button sits right above)
+    if (ok) { const col = gm.rar === 'prismatic' ? `hsl(${(t * 70 + i * 40) % 360},90%,66%)` : G.RAR[gm.rar].color, pu = 0.55 + Math.sin(t * 6) * 0.35; c.save(); c.globalAlpha = pu; c.strokeStyle = col; c.lineWidth = 2; c.strokeRect(cd._hx - 2, y - 2, cw + 4, ch + 4); c.restore();
       c.fillStyle = '#140c10'; c.fillRect(cd._hx + cw / 2 - 20, y - 13, 40, 12); c.fillStyle = col; c.fillRect(cd._hx + cw / 2 - 19, y - 12, 38, 10); G.txt(c, 'EVOLVE', cd._hx + cw / 2, y - 7, '#140c10', 8, 'center', false, true); } }
   if (hd) G.drawCardFx(c, hd.card, Math.round(Math.max(2, Math.min(G.W - cw - 2, hd.x - cw / 2))), y - 12, cw, ch, { time: t, hover: true }); // the card in hand, lifted
   if (gm) { // banner: what to do, and how to back out
-    const col = G.RAR[gm.rar].color, bw = 300, bx = Math.round(G.W / 2 - bw / 2), by = y - 30;
+    const pz = gm.rar === 'prismatic', col = pz ? `hsl(${(t * 70) % 360},90%,66%)` : G.RAR[gm.rar].color, bw = 300, bx = Math.round(G.W / 2 - bw / 2), by = y - 30;
     c.fillStyle = 'rgba(14,8,16,0.9)'; c.fillRect(bx, by, bw, 22); c.fillStyle = col; c.fillRect(bx, by, 3, 22);
-    c.drawImage(G.gemIcon[gm.rar], bx + 8, by + 2, 18, 18);
+    G.drawGem(c, gm.rar, bx + 8, by + 2, 18, t);
     const n = all.filter(fits).length;
-    const rn = G.RAR[gm.rar].name.toLowerCase(), an = /^[aeiou]/.test(rn) ? 'an' : 'a';
-    G.txt(c, n ? `Tap ${an} ${rn} unit to evolve it` : `No ${G.RAR[gm.rar].name.toLowerCase()} units to evolve yet`, bx + 32, by + 11, n ? '#fff' : '#ff9a8a', 11, 'left', true);
+    const rn = pz ? '' : G.RAR[gm.rar].name.toLowerCase(), an = /^[aeiou]/.test(rn) ? 'an' : 'a';
+    G.txt(c, pz ? (n ? 'Tap any glowing unit to evolve it' : 'No units can evolve right now') : n ? `Tap ${an} ${rn} unit to evolve it` : `No ${rn} units to evolve yet`, bx + 32, by + 11, n ? '#fff' : '#ff9a8a', 11, 'left', true);
     G.button(c, 'Cancel', bx + bw - 62, by + 2, 58, 18, '#5a4a6a', () => (G.gemSel = null), { size: 10 });
   }
-  if (sel) { // opts.sellAt: where the Sell button goes when the space above the card is taken (the pack screen's Take / Skip row)
-    const [sbx, sby] = opts.sellAt ? opts.sellAt(sel) : [Math.min(G.W - 84, Math.max(4, sel._hx + cw / 2 - 40)), y - 36];
-    G.button(c, `Sell $${G.sellPrice(sel)}`, sbx, sby, 80, 24, '#b0402a', () => { const pr = G.sellPrice(sel); RN.sell(sel); G.handSel = null; G.Sfx.play('sell'); RN.save(); if (G.onSell) G.onSell(sel, pr); }, { size: 12 }); } // G.onSell: set by the shop while it is on screen (the merchant's quip)
+  G._handCW = cw;
+  if (sel) { // the Sell button sits right above the selected card (opts.sellY: the row to use, e.g. the pack screen's Skip row)
+    // (its bottom clears the selected card's top even when it is lifted under the pointer, gem and all: lift 4 x 1.9, grow 6%, gem 3)
+    const [sbx, sby] = opts.sellAt ? opts.sellAt(sel) : [Math.min(G.W - 84, Math.max(4, sel._hx + cw / 2 - 40)), Math.min(opts.sellY != null ? opts.sellY : y, y - 38)];
+    if (!RN.canLose(sel)) { // your last unit that fits the team: keep it (selling it would leave nothing to field)
+      G.button(c, 'Can\'t sell', sbx, sby, 80, 22, '#5a4a52', () => { G.Sfx.play('deny'); G.toast(`Keep at least one unit that fits your team size (${RN.teamMax()})`, '#ffb070'); }, { size: 11 });
+      G.txt(c, 'Your only unit that fits the team', Math.min(G.W - 90, Math.max(90, sbx + 40)), sby - 7, '#ffb070', 9, 'center', true);
+    } else
+    G.button(c, `Sell $${G.sellPrice(sel)}`, sbx, sby, 80, 22, '#b0402a', () => { const pr = G.sellPrice(sel); if (!RN.sell(sel)) return; G.handSel = null; G.Sfx.play('sell'); RN.save(); if (G.onSell) G.onSell(sel, pr); }, { size: 12 }); } // G.onSell: set by the shop while it is on screen (the merchant's quip)
   // gem pouch (right end of the strip): bigger gems, a glow when one can be used now, tap to start evolving
   if (s.gems.length && !opts.onCard && !opts.noGems) {
-    const gw = 76, gx0 = G.W - gw - 4, gy0 = y - 2, per = Math.min(26, (gw - 8) / Math.max(1, s.gems.length));
+    const gw = 76, gx0 = G.W - gw - 4, gy0 = y - 2, per = Math.min(26, (gw - 8 - 24) / Math.max(1, s.gems.length - 1)); // the last gem ends inside the pouch
     c.fillStyle = 'rgba(20,12,24,0.85)'; c.fillRect(gx0, gy0, gw, ch + 4); c.strokeStyle = 'rgba(201,160,80,0.55)'; c.strokeRect(gx0 + 0.5, gy0 + 0.5, gw - 1, ch + 3);
     G.txt(c, 'GEMS', gx0 + gw / 2, gy0 + 8, '#ffc531', 9, 'center', true, true);
     s.gems.forEach((g, i) => {
-      const gx = gx0 + 4 + i * per, gy = gy0 + 18 + (i % 2) * 6, usable = s.hand.some((cd) => G.UNITS[cd.id] && G.UNITS[cd.id].rarity === g && (cd.tier || 1) < 3), on = gm && gm.gi === i;
+      const gx = gx0 + 4 + i * per, gy = gy0 + 18 + (i % 2) * 6, usable = s.hand.some((cd) => G.gemFits(g, cd)), on = gm && gm.gi === i;
       if (usable || on) { const gl = c.createRadialGradient(gx + 12, gy + 12, 2, gx + 12, gy + 12, 16); gl.addColorStop(0, on ? 'rgba(255,255,255,0.7)' : `rgba(255,230,140,${0.3 + Math.sin(t * 4 + i) * 0.15})`); gl.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gl; c.fillRect(gx - 6, gy - 6, 36, 36); }
-      c.drawImage(G.gemIcon[g], gx, gy + (on ? -2 : 0), 24, 24);
+      G.drawGem(c, g, gx, gy + (on ? -2 : 0), 24, t + i * 0.7);
       G.hit(gx - 2, gy - 2, 28, 28, { info: { item: { type: 'gem', rarity: g } }, click: () => { G.gemSel = on ? null : { gi: i, rar: g }; G.handSel = null; G.Sfx.play('cardSelect'); } });
     });
     G.txt(c, gm ? 'Pick a unit' : 'Tap a gem', gx0 + gw / 2, gy0 + ch - 2, '#a098b0', 8, 'center');
   }
 };
 G.gemPicker = (gi) => {
-  const rar = RN.s.gems[gi];
+  const rar = RN.s.gems[gi], GI = G.gemInfo(rar), info = RN.itemInfo({ type: 'gem', rarity: rar });
   G.popup = { draw(c, t) {
     const ox = Math.round((G.W - 640) / 2), oy = Math.round((G.H - 360) / 2);
-    G.panel(c, 70 + ox, 40 + oy, 500, 270, '#211826', '#140c10', G.RAR[rar].color);
+    G.panel(c, 70 + ox, 40 + oy, 500, 270, '#211826', '#140c10', GI.color);
     G.hit(70 + ox, 40 + oy, 500, 270, { click: () => {} });
-    c.drawImage(G.gemIcon[rar], 88 + ox, 54 + oy, 28, 28);
-    G.txt(c, `${G.RAR[rar].name} Gemstone`, 124 + ox, 68 + oy, G.RAR[rar].color, 15, 'left', true, true);
-    G.wrap(c, `Evolves any ${G.RAR[rar].name.toLowerCase()} unit one tier, no duplicate needed. Tap a unit to preview the upgrade.`, 88 + ox, 96 + oy, 464, 11);
-    const ok = RN.s.hand.filter((cd) => G.UNITS[cd.id].rarity === rar && (cd.tier || 1) < 3);
+    G.drawGem(c, rar, 88 + ox, 54 + oy, 28, t);
+    G.txt(c, info.name, 124 + ox, 68 + oy, GI.color, 15, 'left', true, true);
+    G.wrap(c, `${info.desc} Tap a unit to preview the upgrade.`, 88 + ox, 96 + oy, 464, 11);
+    const ok = RN.s.hand.filter((cd) => G.gemFits(rar, cd));
     if (!ok.length) G.txt(c, 'No eligible units yet. Keep it for later.', 88 + ox, 150 + oy, '#9a90a8', 11);
     ok.forEach((cd, i) => { const x = 88 + ox + i * 66, y = 130 + oy; G.drawCard(c, cd, x, y, 58, 82, { time: t });
       G.hit(x, y, 58, 82, { click: () => G.showCard(cd, [{ label: 'Use gem', fn: () => { RN.useGem(gi, cd); G.Sfx.play('gem'); G.Sfx.play('tierup'); G.toast(`${G.UNITS[cd.id].name} evolved to Tier ${cd.tier}!`, '#ffd23a'); RN.save(); } }], null, { allowOwned: true }) }); });
@@ -475,7 +559,7 @@ G.armyPopup = () => { G.popup = { tips: true, draw(c, t) {
   G.txt(c, `Team size ${RN.teamMax()} · Units ${RN.s.hand.length}/10 · Spells ${RN.s.spells.length}/${RN.spellMax()}`, 210, 34, '#b8d0ff', 11);
   [...RN.s.hand, ...RN.s.spells].forEach((cd, i) => { const x = 36 + (i % cols) * SXa, y = 52 + ((i / cols) | 0) * SYa; G.drawCard(c, cd, x, y, CWa, CHa, { time: t }); G.hit(x, y, CWa, CHa, { info: cd }); });
   G.txt(c, 'Relics', 36, ry, '#ffc531', 11); RN.s.relics.forEach((r, i) => { const x = 36 + i * 24; c.drawImage(G.icons[G.RELICS[r].icon], x, ry + 10, 20, 20); G.hit(x, ry + 10, 20, 20, { info: { relic: r } }); });
-  G.txt(c, 'Gems', 300, ry, '#cfc6d8', 11); RN.s.gems.forEach((g, i) => { const x = 300 + i * 22; c.drawImage(G.gemIcon[g], x, ry + 10, 18, 18); G.hit(x, ry + 10, 18, 18, { click: () => G.gemPicker(i) }); });
+  G.txt(c, 'Gems', 300, ry, '#cfc6d8', 11); RN.s.gems.forEach((g, i) => { const x = 300 + i * 22; G.drawGem(c, g, x, ry + 10, 18, t + i * 0.7); G.hit(x, ry + 10, 18, 18, { info: { item: { type: 'gem', rarity: g } }, click: () => G.gemPicker(i) }); });
   G.button(c, 'Close', 20 + PW - 110, 16 + PH - 38, 96, 26, '#5a4a6a', () => (G.popup = null), { size: 11 });
 } }; };
 
@@ -487,7 +571,7 @@ G.TitleScene = () => {
     return G.Battle({ biome: 0, seed: (Math.random() * 1e6) | 0, w: W, h: H,
       allies: [{ card: { id: 'farmhands', tier: 2, uid: 'a' }, x: 200, y: 120 * ky }, { card: { id: 'militia_archers', tier: 1, uid: 'b' }, x: 140, y: 180 * ky }, { card: { id: 'pyromancer', tier: 1, uid: 'c' }, x: 120, y: 110 * ky }],
       enemies: [{ card: { id: 'goblin_stabbers', tier: 2, uid: 'd' }, x: 440 + ex, y: 130 * ky }, { card: { id: 'orc_grunts', tier: 1, uid: 'e' }, x: 460 + ex, y: 200 * ky }, { card: { id: 'goblin_sneaks', tier: 1, uid: 'f' }, x: 500 + ex, y: 90 * ky }] }); };
-  let B = mk(); B.start();
+  let B = mk(); B.start(), confirmNew = false;
   return {
     isTitle: true,
     resize() { B = mk(); B.start(); },
@@ -501,14 +585,26 @@ G.TitleScene = () => {
       if (G.TitleLogo) G.TitleLogo.draw(c, G.W / 2, y - 6, t);
       else { G.txt(c, 'WARCAMP', G.W / 2 + 3, y + 4, '#140c10', 62, 'center', false, true); G.txt(c, 'WARCAMP', G.W / 2, y, '#ffd23a', 62, 'center', true, true); }
       G.txt(c, 'Claim the land, card by card', G.W / 2, y + (G.TitleLogo ? 50 : 44), '#f0e4c8', 14, 'center');
-      const has = RN.hasSave();
-      G.button(c, 'New Run', G.W / 2 - 80, 186 + oy, 160, 34, '#c0402a', () => { RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => G.go(G.BattleScene('tutorial')) })); }, { size: 15 });
-      if (has) G.button(c, 'Continue', G.W / 2 - 80, 230 + oy, 160, 30, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 13 });
-      const fy = (has ? 272 : 232) + oy, row = [['Encyclopedia', '#3d6bff', () => G.Menu.codex()], ['Sandbox', '#8a5a2a', () => G.go(G.SandboxScene())], ['Settings', '#5a4a6a', () => G.Menu.settings()]];
+      const has = RN.hasSave(), startNew = () => { confirmNew = false; RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => G.go(G.BattleScene('tutorial')) })); };
+      if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice
+        const info = RN.saveInfo(), PW = 300, PH = 128, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2);
+        c.fillStyle = 'rgba(6,3,8,0.72)'; c.fillRect(0, 0, G.W, G.H); G.hit(0, 0, G.W, G.H, { click: () => {} }); // (eats clicks behind the panel)
+        G.panel(c, PX, PY, PW, PH); c.fillStyle = '#c0402a'; c.fillRect(PX + 4, PY + 4, PW - 8, 2);
+        G.txt(c, 'Start a new run?', G.W / 2, PY + 22, '#ffd23a', 15, 'center', true, true);
+        G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
+        G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
+        G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
+        G.txt(c, 'v0.9.16', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+      }
+      if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
+        G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
+        G.button(c, 'New Run', G.W / 2 - 60, 240 + oy, 120, 24, '#8a3a2a', () => { confirmNew = true; G.Sfx.play('cardSelect'); }, { size: 11 });
+      } else G.button(c, 'New Run', G.W / 2 - 80, 186 + oy, 160, 34, '#c0402a', startNew, { size: 15 });
+      const fy = (has ? 280 : 232) + oy, row = [['Encyclopedia', '#3d6bff', () => G.Menu.codex()], ['Sandbox', '#8a5a2a', () => G.go(G.SandboxScene())], ['Settings', '#5a4a6a', () => G.Menu.settings()]];
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.15.6', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.16', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -526,7 +622,7 @@ G.resume = () => {
 // ---------- booster pack opening ----------
 G.PackScene = (kind, cards, o = {}) => {
   G.townMusic();
-  let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false, burst = false;
+  let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false, burst = false, lastHS = null;
   const n = cards.length; let gap, cw, ch, x0, BY, UP = 0; // layout follows the screen size (BY = space added below the cards on tall screens)
   // big screens (G.CARD_K) draw the cards a little larger, same shape; the growth goes up into the gap under the title
   // first (UP), the rest pushes the text and buttons down, so nothing below moves into the cards
@@ -551,7 +647,7 @@ G.PackScene = (kind, cards, o = {}) => {
   const drawPackAt = (c, t, tear, a, dx, dy, rot, sc, sy) => {
     const P = pack(); if (a <= 0.01) return;
     c.save(); c.globalAlpha = a; c.translate(P.cx + dx, P.cy + dy); c.rotate(rot); c.scale(sc, sc * sy);
-    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, hover: true, jumbo: o.jumbo });
+    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, hover: true, jumbo: o.jumbo, elite: o.elite });
     else G.drawCardBack(c, -P.pw / 2, -P.ph / 2, P.pw, P.ph, col, kind === 'spell' ? 'MAGIC' : 'CREATURE');
     c.restore();
   };
@@ -568,6 +664,7 @@ G.PackScene = (kind, cards, o = {}) => {
     },
     draw(c, t) {
       lay();
+      G.hit(0, 0, G.W, G.H, { click: () => { if (G.handSel) G.handSel = null; } }); // tapping nothing puts the picked hand card down
       const gr = c.createRadialGradient(G.W / 2, 150, 10, G.W / 2, 150, 380 * Math.max(1, G.W / 640)); gr.addColorStop(0, '#3a2a4a'); gr.addColorStop(1, '#120a16'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
       for (let i = 0; i < 30; i++) { c.fillStyle = 'rgba(255,220,150,0.25)'; const yy = (i * 53 - t * 14 * (1 + i % 3)) % G.H; c.fillRect((i * 97 + t * 10) % G.W, yy < 0 ? yy + G.H : yy, 1, 1); }
       const P = pack();
@@ -577,7 +674,7 @@ G.PackScene = (kind, cards, o = {}) => {
           bl.addColorStop(0, `rgba(${warm},${0.32 * b})`); bl.addColorStop(0.45, `rgba(${warm},${0.1 * b})`); bl.addColorStop(1, `rgba(${warm},0)`);
           c.fillStyle = bl; c.fillRect(P.cx - R, P.mouth - R, R * 2, R * 2); }
       }
-      G.txt(c, o.title || `${o.jumbo ? 'Jumbo' : 'Standard'} ${kind === 'spell' ? 'Magic' : 'Creature'} Pack`, G.W / 2, 22, o.jumbo ? '#ffc531' : '#fff', 17, 'center', true, true);
+      G.txt(c, o.title || `${o.elite ? 'Elite' : o.jumbo ? 'Jumbo' : 'Standard'} ${kind === 'spell' ? 'Magic' : 'Creature'} Pack`, G.W / 2, 22, o.elite ? '#d890ff' : o.jumbo ? '#ffc531' : '#fff', 17, 'center', true, true);
       if (sel < 0) G.txt(c, 'Choose 1 card', G.W / 2, 40, '#d8cce0', 11, 'center'); // (the chosen card lifts into this line)
       const drawMotes = () => { for (const m of motes) { const a = Math.min(1, m.life / 0.4); c.fillStyle = `rgba(255,${kind === 'spell' ? 235 : 225},${kind === 'spell' ? 255 : 160},${a})`; c.fillRect(m.x - m.s / 2, m.y - m.s / 2, m.s, m.s); } };
       if (phase === 'pack') {
@@ -614,9 +711,10 @@ G.PackScene = (kind, cards, o = {}) => {
         if (front && settled) {
           if (!done && sel !== i && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + 10, '#ffd23a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
         }
-        if (front && !done) G.hit(fx, y, cw, ch, { info: cd, click: () => { sel = i; G.Sfx.play('cardSelect'); } });
+        if (front && !done) G.hit(fx, y, cw, ch, { info: cd, click: () => { sel = i; G.handSel = null; G.Sfx.play('cardSelect'); } }); // (one choice up at a time: the pick or a hand card to sell)
       });
       drawMotes();
+      if (G.handSel && G.handSel !== lastHS) sel = -1; lastHS = G.handSel; // picking a hand card to sell puts the pack's pick down
       if (sel >= 0 && !done) {
         const cd = cards[sel], def = G.cardDef(cd), ev = G.evolveTarget(cd);
         const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. Hover or hold the card to preview it.` : def.ability ? `${def.ability.name}: ${def.ability.desc}` : def.desc || '';
@@ -625,10 +723,15 @@ G.PackScene = (kind, cards, o = {}) => {
         const tcx = x0 + sel * (cw + gap) + cw / 2, tbw = Math.min(cw, 96), tby = 58 - UP + ch + 6;
         G.button(c, 'Take', Math.round(tcx - tbw / 2), tby, tbw, 24, '#3d8b4a', () => take(cd), { size: 13 });
       } else G.txt(c, 'Tap a card to choose it · hover or press-and-hold for details', G.W / 2, 220 + BY, '#a098b0', 11, 'center');
-      if (!o.free) G.button(c, 'Skip', Math.round(G.W / 2 - 50), 248 + BY, 100, 24, '#7a4a3a', finish, { size: 12 }); // centred below everything
+      const stripY = G.H - 78 - (Math.round(G.HAND_H * (G.CARD_K || 1)) - G.HAND_H), hsOn = !done && G.handSel && G.handSel._hx != null && RN.s.hand.concat(RN.s.spells).includes(G.handSel) ? G.handSel : null;
+      const rowY = hsOn ? Math.min(248 + BY, stripY - 38) : 248 + BY; // with a hand card up for sale, Skip and Sell share a row that clears it
+      if (!o.free) { // centred below everything; when a hand card is picked to sell, its Sell button takes the spot above that card and Skip steps aside
+        let kx = Math.round(G.W / 2 - 50); const hs = hsOn;
+        if (hs) { const sx = Math.min(G.W - 84, Math.max(4, hs._hx + (G._handCW || G.HAND_W) / 2 - 40)); if (sx < kx + 100 + 6 && sx + 80 > kx - 6) kx = sx + 40 < G.W / 2 ? sx + 80 + 10 : sx - 10 - 100; }
+        G.button(c, 'Skip', kx, rowY, 100, hsOn ? 22 : 24, '#7a4a3a', finish, { size: 12 }); }
       // your hand: tap a card to sell it while deciding (making room for the pick); no gems here
       if (done) G.drawHandStrip(c, t, G.H - 78, { onCard: () => {} });
-      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellAt: () => [16, 248 + BY] }); if (!G.handSel && phase !== 'pack') G.txt(c, 'Tap a card below to sell it', 16, 262 + BY, '#8a8098', 9, 'left'); }
+      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellY: rowY }); if (!G.handSel && phase !== 'pack') G.txt(c, 'Tap a card below to sell it', 16, 262 + BY, '#8a8098', 9, 'left'); }
     },
   };
 };
@@ -785,7 +888,7 @@ G.EventScene = (o = {}) => {
       if (!open) { G.txt(c, 'Tap to open', G.W / 2, 172, '#ffd23a', 14, 'center'); G.hit(G.W / 2 - 60, 50, 120, 120, { click: () => { open = true; G.Sfx.play('pack'); if (ev.type === 'gold') { RN.s.money += ev.amount; G.Sfx.play('coin'); } if (ev.type === 'gem') { RN.s.gems.push(ev.rarity); G.Sfx.play('gem'); } if (ev.extraGold) { RN.s.money += ev.extraGold; G.Sfx.play('cashTotal'); } RN.save(); } }); return; }
       if (ev.extraGold && ev.type !== 'gold') G.txt(c, `Treasure Map: +$${ev.extraGold}`, G.W / 2, 146, '#ffd23a', 12, 'center');
       if (ev.type === 'gold') { G.txt(c, `+$${ev.amount} gold`, G.W / 2, 180, '#ffd23a', 20, 'center', true, true); G.button(c, 'Onward', G.W / 2 - 60, 216, 120, 28, '#3d8b4a', back, { size: 13 }); }
-      if (ev.type === 'gem') { c.drawImage(G.gemIcon[ev.rarity], G.W / 2 - 18, 158, 36, 36); G.txt(c, `${G.RAR[ev.rarity].name} Gemstone`, G.W / 2, 208, G.RAR[ev.rarity].color, 15, 'center', true, true); G.txt(c, 'Evolves one unit of that rarity a tier. Tap it in your hand to use.', G.W / 2, 228, '#e0d8ea', 11, 'center'); G.button(c, 'Onward', G.W / 2 - 60, 246, 120, 28, '#3d8b4a', back, { size: 13 }); }
+      if (ev.type === 'gem') { const pz = ev.rarity === 'prismatic'; G.drawGem(c, ev.rarity, G.W / 2 - 18, 158, 36, t); G.txt(c, `${G.gemInfo(ev.rarity).name} Gemstone`, G.W / 2, 208, G.gemInfo(ev.rarity).color, 15, 'center', true, true); G.txt(c, pz ? 'A rare find: evolves one unit of any rarity a tier. Tap it in your hand to use.' : 'Evolves one unit of that rarity a tier. Tap it in your hand to use.', G.W / 2, 228, '#e0d8ea', 11, 'center'); G.button(c, 'Onward', G.W / 2 - 60, 246, 120, 28, '#3d8b4a', back, { size: 13 }); }
       if (ev.type === 'scroll' || ev.type === 'card') {
         const opts = ev.type === 'scroll' ? ev.options : [ev.card];
         G.txt(c, ev.type === 'scroll' ? 'Ancient scrolls: learn one spell' : 'A lone mercenary offers to join', G.W / 2, 168, '#e0d8ea', 12, 'center');
@@ -803,6 +906,9 @@ G.StageClearScene = () => {
   // everything shown is fixed when the screen opens: 'March on' moves the run to the next stage at once, and this screen
   // keeps drawing through the fade-out (it used to flash the stage after next); one tap only
   const old = RN.teamMax(), st0 = RN.s.stage, last = st0 >= G.BIOMES.length - 1; let marched = false, hof = null; // hof: the Hall of Fame (js/runend.js)
+  // the stage boss's hoard holds a Prismatic gem about 3 times in 10 (fixed per run and stage, so a reload can't reroll it; given once)
+  const prism = !last && ((((RN.s.seed | 0) >>> 0) + st0 * 7919) % 100) < 30;
+  if (prism && RN.s.stageGem !== st0) { RN.s.stageGem = st0; RN.s.gems.push('prismatic'); RN.save(); setTimeout(() => G.Sfx.play('gem'), 450); }
   G.setMusic(last ? 'town1' : 'town' + G.world());
   return { draw(c, t) {
     c.fillStyle = '#120a16'; c.fillRect(0, 0, G.W, G.H);
@@ -816,6 +922,8 @@ G.StageClearScene = () => {
     G.txt(c, `Stage ${G.BIOMES[st0].stage} conquered!`, G.W / 2, 96, '#ffd23a', 28, 'center', true, true);
     G.txt(c, `Team size ${old} → ${old + G.teamSizeForStage(st0 + 1) - G.teamSizeForStage(st0)}`, G.W / 2, 140, '#b8d0ff', 15, 'center');
     G.txt(c, `Next: ${nb.stage} · ${nb.name}`, G.W / 2, 166, '#fff', 14, 'center');
+    if (prism) { const gy = 244 + Math.sin(t * 2.4) * 1.5; G.drawGem(c, 'prismatic', G.W / 2 - 112, gy - 2, 24, t); G.txt(c, "In the boss's hoard: a Prismatic Gem!", G.W / 2 + 14, 252, '#e6d6ff', 12, 'center', true, true);
+      G.txt(c, 'It evolves a unit of any rarity.', G.W / 2 + 14, 266, '#a098b0', 10, 'center'); G.hit(G.W / 2 - 116, gy - 6, 32, 32, { info: { item: { type: 'gem', rarity: 'prismatic' } } }); }
     G.button(c, 'March on', G.W / 2 - 70, 200, 140, 32, '#3d8b4a', () => { if (marched) return; marched = true; RN.s.stage = st0 + 1; RN.s.bossCleared = false; RN.s.inBattle = null; RN.genMap(); RN.newShop(false); RN.s.afterShop = 'map'; RN.save(); if (G.Sea && G.Sea.depart && G.Sea.depart()) return; /* sometimes the way on is by sea (js/sea.js) */ G.go(G.ShopScene()); }, { size: 14 });
   } };
 };
@@ -852,7 +960,9 @@ G.boot = () => {
     if (G.overlay) { G.overlay.draw(c, G.time); if (G.overlay && G.overlay.tips) { updateTip(dt); drawTip(c, G.time); } else { G.tip.info = null; G.tip.sticky = null; } } // (an overlay can take part in hover / hold details: the sandbox's unit picker)
     else { updateTip(dt); drawTip(c, G.time); }
     G.toasts = (G.toasts || []).filter((o) => (o.t -= dt) > 0);
-    G.toasts.forEach((o, i) => { c.globalAlpha = Math.min(1, o.t * 3); G.txt(c, o.s, G.W / 2, 64 + i * 20 - (2 - o.t) * 6, o.col, 14, 'center'); c.globalAlpha = 1; });
+    G.toasts.forEach((o, i) => { c.globalAlpha = Math.min(1, o.t * 3); const ty = 64 + i * 20 - (2 - o.t) * 6; // on a dark pill, so a toast never reads as text piled on the screen under it
+      c.font = `700 14px ${G.FONT}`; const tw = c.measureText(o.s).width + 20; c.fillStyle = 'rgba(14,8,16,0.88)'; c.beginPath(); c.roundRect ? c.roundRect(G.W / 2 - tw / 2, ty - 10, tw, 20, 6) : c.rect(G.W / 2 - tw / 2, ty - 10, tw, 20); c.fill();
+      G.txt(c, o.s, G.W / 2, ty, o.col, 14, 'center'); c.globalAlpha = 1; });
     G.Menu.button(c);
     if (G.fade) { G.fade.t -= dt; const a = G.fade.t > 0 ? 1 - G.fade.t / 0.25 : 0; if (G.fade.t <= 0 && G.fade.next) { G.scene = G.fade.next; G.popup = null; G.fade = { t: -0.0001, out: 0.25 }; }
       if (G.fade.out != null) { G.fade.out -= dt; c.fillStyle = `rgba(8,4,10,${Math.max(0, G.fade.out / 0.25)})`; c.fillRect(0, 0, G.W, G.H); if (G.fade.out <= 0) G.fade = null; }

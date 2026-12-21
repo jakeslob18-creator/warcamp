@@ -687,7 +687,7 @@
   // CERBERUS: T1 one head aflame · T2 two heads aflame, spiked collars · T3 all three aflame, horns, broken chains, white-hot veins
   // ======================================================================================
   function cerberus(pose, tier) {
-    const [c, g, P] = mk(96, 70, 0.9), glows = [];
+    const [c, g, P] = mk(96, 70, 0.9 * G.artScale('dm_cerberus', tier)), glows = [];
     const ph = pose.walk || 0, open = pose.atk ? 1 : 0, sw = Math.sin(ph * Math.PI / 2);
     const F = ['#140e0c', '#2c221e', '#4c3c34'], hot = tier >= 3, OUT = '#060404';
     const ox = 38, oy = 66;
@@ -755,9 +755,9 @@
   // Lightning sword in the near hand, the FIRE WHIP in the far hand (far arm behind the torso). The whip itself is a
   // physics rope (battle.js rope section) anchored to the far fist through frame.ropes.
   // ======================================================================================
-  const BALOR_WHIP = { kind: 'whip', len: 124, segs: 20, back: true, width: 3, handle: 1, stiff: 0.34, crackV: 340, embers: 5, lash: true,
+  const BALOR_WHIP = { kind: 'whip', len: Math.round(124 * G.artScale('dm_balor', 1)), segs: 20, back: true, width: 3, handle: 1, stiff: 0.34, crackV: 340, embers: 5, lash: true,
     colors: { out: '#3a0a04', a: '#ffe070', b: '#ff8a20' }, glow: '#ff5a10' };
-  const BALOR_LASH = Object.assign({}, BALOR_WHIP, { len: 136, segs: 20, back: true, handle: 0, crackV: 300, lash: false });
+  const BALOR_LASH = Object.assign({}, BALOR_WHIP, { len: Math.round(136 * G.artScale('dm_balor', 1)), segs: 20, back: true, handle: 0, crackV: 300, lash: false });
   // ---------------------------------------------------------------------------------------------------------------
   // BALOR (v5, built from scratch): a sculpted magma demon lord. Instead of flat shapes, the body is modelled as lit
   // 3D volumes (capsules and ellipsoids written into a depth / normal buffer), shaded with a top-left key light and a
@@ -768,7 +768,7 @@
   // holds the lightning sword in front. Wings are leathery membranes on real bone struts, behind everything.
   // ---------------------------------------------------------------------------------------------------------------
   function balor(pose, tier) {
-    const SZ = 0.58, k = K * SZ, W = 256, H = 204, PW = Math.ceil(W * k), PH = Math.ceil(H * k), N = PW * PH;
+    const SZ = 0.58 * G.artScale('dm_balor', tier), k = K * SZ, W = 256, H = 204, PW = Math.ceil(W * k), PH = Math.ceil(H * k), N = PW * PH;
     const ph = pose.walk || 0, atk = pose.atk || 0, wing = pose.wing || 0, sw = Math.sin(ph * Math.PI / 2), cwk = Math.cos(ph * Math.PI / 2);
     const cx = 128, by = 198, bob = wing ? 0 : Math.abs(cwk) * 1.6;
     const lean = atk === 1 ? -4 : atk === 2 ? 6 : 1.5;
@@ -1312,7 +1312,7 @@
   // T1 crimson hide, a crude iron mace · T2 black iron armour with gold trim, a spiked mace, larger horns ·
   // T3 hellforged plate with molten runes, a crown of fire, a mace head ablaze, wings edged in embers
   function pitFiend(pose, tier) {
-    const [c, g, P] = mk(150, 134, PX1);
+    const [c, g, P] = mk(150, 134, PX1 * G.artScale('dm_pitfiend', tier));
     const ph = pose.walk || 0, atk = pose.atk || 0, wing = pose.wing || 0, shoot = !!pose.shoot, sw = wing ? 0 : Math.sin(ph * Math.PI / 2);
     const bob = wing ? (wing === 1 ? -1 : 1) : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2;
     const S = ['#3e0a0e', '#7a1a18', '#b83a2a', '#e0683e'], IR = ['#16121a', '#34303c', '#5c5868'], GOLD = ['#8a5a14', '#e0b040'], MOLT = ['#ff5a14', '#ffc040', '#fff0b0'];

@@ -49,13 +49,17 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const dcol = hx(B.dirt), bcol = hx(B.burnt), wcol = hx(B.water);
   const dp = [dcol, mix(dcol, [0, 0, 0], 0.22), mix(dcol, [255, 240, 210], 0.28), mix(dcol, [0, 0, 0], 0.42), mix(dcol, [20, 10, 0], 0.33)];
   const WTYPE = { lush: 'pond', snow: 'ice', ash: 'lava', cobble: 'pond', ice: 'ice', magma: 'lava', hell: 'lava', styx: 'pond', throne: 'lava' }[STYLE];
-  const wp = WTYPE === 'pond'
+  // in the River Styx about half the maps' ponds are soul ectoplasm (chosen by seed): pale glowing slime with a froth rim,
+  // bone reeds, floating candles and faces rising out of it (it slows and blocks exactly like water: only the look changes)
+  const ECTO = STYLE === 'styx' && A.rng((seed || 1) + 6161)() < 0.5;
+  const wp = ECTO ? [hx('#26a07c'), hx('#146a52'), hx('#a8ffdc'), hx('#b4f4d4'), hx('#3a8a3a'), hx('#62b04c'), hx('#f0a8c8'), hx('#1c8a6a'), hx('#3ac496'), hx('#e8fff4'), hx('#0e4a3a')]
+    : WTYPE === 'pond'
     ? [wcol, sh(B.water, -0.3), sh(B.water, 0.4), sh(B.water, -0.5), hx('#3a8a3a'), hx('#62b04c'), hx('#f0a8c8'), sh(B.water, -0.15), sh(B.water, 0.2), hx('#e8fff8'), sh(B.water, -0.4)]
     : WTYPE === 'ice'
       ? [hx('#a8d4ea'), hx('#8cc0dc'), hx('#e4f6ff'), hx('#6a9ab8'), hx('#c8e8f8'), hx('#ffffff'), hx('#ffffff'), hx('#9cc8e0'), hx('#bfe4f6'), hx('#ffffff'), hx('#5a88a8')]
       : [wcol, sh(B.water, -0.25), sh(B.water, 0.45), hx('#3a1408'), hx('#2a140c'), hx('#5a2410'), hx('#ffe070'), hx('#2e1610'), hx('#8a2a10'), hx('#fff0a0'), hx('#1a0a06')];
   const W_BASE = 0, W_DEEP = 1, W_LIGHT = 2, W_EDGE = 3, W_LILY = 4, W_LILYL = 5, W_FLOWER = 6, W_CRUST = 7, W_CRUSTE = 8, W_HOT = 9, W_CRACK = 10;
-  const shoreCol = WTYPE === 'pond' ? (STYLE === 'lush' ? hx('#4a3a22') : hx('#25272e')) : WTYPE === 'ice' ? hx('#f2f8fc') : hx('#241410');
+  const shoreCol = ECTO ? hx('#1a2e28') : WTYPE === 'pond' ? (STYLE === 'lush' ? hx('#4a3a22') : hx('#25272e')) : WTYPE === 'ice' ? hx('#f2f8fc') : hx('#241410');
 
   // ---------- per-pixel baked layers (cached per biome+seed: rebuilding the same field is nearly free) ----------
   const KEY = biomeIdx + ':' + (seed || 1) + (FORT ? ':f' : '') + ':' + W + 'x' + H, CACHE = G._tcache || (G._tcache = new Map()), HIT = CACHE.get(KEY);
@@ -1033,7 +1037,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         if (best < 0) break; route.push(best); }
       frogs.push({ route, period: 3.5 + FR2() * 3.5, off: FR2() * 10, croak: FR2() * 3 }); }
   }
-  const reedCol = STYLE === 'styx' ? ['#26302a', '#34443a', '#4a5e50'] : STYLE === 'cobble' ? ['#4a5650', '#5e6c64', '#7a8a80'] : ['#2a541c', '#3a7226', '#4e8e32'];
+  const reedCol = ECTO ? ['#a89e82', '#cfc6aa', '#ece4cc'] : STYLE === 'styx' ? ['#26302a', '#34443a', '#4a5e50'] : STYLE === 'cobble' ? ['#4a5650', '#5e6c64', '#7a8a80'] : ['#2a541c', '#3a7226', '#4e8e32'];
   function drawFrog(ctx, x, y, f, hop, croak) {
     const lift = hop >= 0 ? Math.sin(hop * Math.PI) * 8 : 0, fx = Math.round(x), fy = Math.round(y - lift);
     if (hop >= 0) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(fx - 2, Math.round(y), 5, 1); }
@@ -1049,8 +1053,13 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   function drawWater(ctx, time) {
     if (wdecoCv) ctx.drawImage(wdecoCv, 0, 0);
     for (const [x, y, h, cat, ph] of wf.reeds) { // swaying reeds / cattails
+      if (ECTO && ph > 3.1) continue;
       const sw = Math.sin(time * 1.4 + ph) * 1.3; ctx.lineWidth = 1;
       for (let k = 0; k < 3; k++) { ctx.strokeStyle = reedCol[k]; ctx.beginPath(); ctx.moveTo(x + k - 1, y); ctx.lineTo(x + (k - 1) * 1.6 + sw * (0.6 + k * 0.2), y - h * (0.62 + k * 0.17)); ctx.stroke(); }
+      if (ECTO) { // bone reeds (half as many as rushes): knuckled stalks topped with a knob of bone
+        for (let j = 3; j < h * 0.8; j += 3) { ctx.fillStyle = '#8a8068'; ctx.fillRect(Math.round(x - 1 + sw * j / h), Math.round(y - j), 3, 1); }
+        if (cat) { ctx.fillStyle = '#efe8d4'; ctx.fillRect(Math.round(x + sw - 1), Math.round(y - h - 2), 3, 3); ctx.fillStyle = '#6a6250'; ctx.fillRect(Math.round(x + sw), Math.round(y - h - 1), 1, 1); }
+        continue; }
       if (cat && STYLE !== 'cobble') { ctx.fillStyle = STYLE === 'styx' ? '#3a2e3e' : '#5a3a1e'; ctx.fillRect(Math.round(x + sw), Math.round(y - h - 3), 2, 4); ctx.fillStyle = STYLE === 'styx' ? '#6a5a70' : '#8a6038'; ctx.fillRect(Math.round(x + sw), Math.round(y - h - 3), 1, 1); }
     }
     if (STYLE === 'lush') {
@@ -1086,6 +1095,13 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       wf.reeds.forEach(([x, y], k) => { if (k % 2) return; const a = 0.5 + 0.5 * Math.sin(time * 2 + k * 1.7); ctx.globalAlpha = a * 0.35; ctx.fillStyle = '#8af0ff'; ctx.fillRect(x - 1, y - 3, 3, 3); ctx.globalAlpha = a; ctx.fillRect(x, y - 2, 1, 1); });
       ctx.globalAlpha = 1;
     }
+    if (ECTO && G.Sea && G.Sea.soulSea) wf.pools.forEach((pl, i) => { const [cx, cy, rx, ry] = pl;
+      ctx.save(); ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.8, ry * 0.74, 0, 0, 7); ctx.clip(); G.Sea.soulSea(ctx, time, cx - rx, cy - ry, cx + rx, cy + ry, 31 + i * 7, 1); ctx.restore();
+      for (let k = 0; k < 5; k++) { // candles adrift on the slime, their flames guttering
+        const a = k * 1.26 + i + time * 0.03, x = cx + Math.cos(a) * rx * (0.35 + 0.3 * ((k * 37) % 5) / 5), y = cy + Math.sin(a) * ry * (0.3 + 0.25 * ((k * 53) % 5) / 5) + Math.sin(time * 1.1 + k) * 0.6, X = Math.round(x), Y = Math.round(y);
+        glow(ctx, X + 0.5, Y - 5, 7, 0.22 + 0.08 * Math.sin(time * 9 + k * 3), '255,220,140');
+        ctx.fillStyle = 'rgba(10,40,30,0.5)'; ctx.fillRect(X - 2, Y + 1, 5, 1); ctx.fillStyle = '#d8d0b8'; ctx.fillRect(X - 1, Y - 3, 3, 4); ctx.fillStyle = '#f4eedc'; ctx.fillRect(X - 1, Y - 3, 1, 3);
+        const fl = Math.sin(time * 11 + k * 2) > 0 ? 1 : 0; ctx.fillStyle = '#ffb83a'; ctx.fillRect(X, Y - 5 - fl, 1, 2); ctx.fillStyle = '#fff4b0'; ctx.fillRect(X, Y - 4, 1, 1); } });
     if (STYLE === 'styx') wf.pools.forEach((pl) => { for (let k = 0; k < 4; k++) { // drifting soul wisps
       const x = pl[0] + Math.sin(time * 0.3 + k * 1.7) * pl[2] * 0.7, y = pl[1] + Math.cos(time * 0.4 + k * 2.3) * pl[3] * 0.5 - 4;
       glow(ctx, x, y, 9, 0.18 + 0.08 * Math.sin(time * 2 + k), '110,255,170'); ctx.fillStyle = '#c8ffe0'; ctx.fillRect(x | 0, y | 0, 1, 2); } });
@@ -1107,7 +1123,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
     // water shimmer / lava bubbles / ice glints
     if (waterPts.length) {
-      ctx.fillStyle = WTYPE === 'lava' ? '#ffe080' : '#ffffff';
+      ctx.fillStyle = WTYPE === 'lava' ? '#ffe080' : ECTO ? '#c8ffe4' : '#ffffff';
       for (let k = 0; k < waterPts.length; k += 2) {
         const ph = (time * (WTYPE === 'lava' ? 0.5 : 0.35) + k * 0.6180339) % 1;
         if (ph < 0.1) { ctx.globalAlpha = 1 - ph * 10; ctx.fillRect(waterPts[k], waterPts[k + 1], WTYPE === 'ice' ? 1 : 2, 1); }

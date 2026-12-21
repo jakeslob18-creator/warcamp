@@ -65,6 +65,7 @@ G.Battle = function (cfg) {
     const K = G.SCALE;
     let rad = def.rad != null ? tierVal(def.rad, tier) : null;
     if (rad == null) rad = (big ? 26 * (def.sprite === 'wyrm' ? 1.2 : 1) : def.sprite === 'cyclops' ? 13 : def.sprite === 'troll' ? 9 : def.sprite === 'drake' ? 12 : def.sprite === 'wolf' ? 6 : Math.max(3, spr.h / K * 0.28)) * K;
+    const shrink = G.artScale ? G.artScale(def.sprite, tier) : 1; rad *= shrink; // the biggest are drawn a notch smaller (G.ART_SHRINK): so is their footprint
     const tut = cfg.tutorial && team === 1;
     const hover = def.hover != null ? !!def.hover : def.sprite === 'archmage';
     const hp = tut ? 3 : st.hp * (card.boss ? 1.25 : 1) * (card.alphaHp || 1), atk = tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss ? 1.15 : 1) * (card.alphaAtk || 1); // alphaHp/Atk: a beast den's pack leader
@@ -72,13 +73,13 @@ G.Battle = function (cfg) {
     const fs0 = def.foot || FOOT[def.sprite] || [Math.max(2, Math.min(9, Math.round(rad / 3))), big ? 'claw' : 'boot'];
     // prints grow with the body: the set sizes fit the tier-1 sprite, so scale by how much taller this tier's sprite is
     let fk = 1; try { const t1 = (card.tier || 1) > 1 && spr.walk ? A.sprite(def.sprite, 1) : null; if (t1 && t1.walk) fk = G.bboxOf(spr.walk[0].c).h / Math.max(1, G.bboxOf(t1.walk[0].c).h); } catch (e) { fk = 1; }
-    const fs = [Math.max(1.6, Math.min(20, fs0[0] * Math.max(1, fk))), fs0[1]];
+    const fs = [Math.max(1.6, Math.min(20, fs0[0] * Math.max(1, fk) * (G.artScale ? G.artScale(def.sprite, 1) : 1))), fs0[1]]; // (fk is measured on the shrunk sprites; the set size fits the old tier-1 art)
     return {
       def, card, team, x, y, z: 0, vx: 0, vy: 0, vz: 0, mvx: 0, mvy: 0,
       tier: def.rarity === 'mythic' ? 3 : tier, // mythics fight with their strongest ability
-      hp, maxhp: hp, atk, armor: Math.min(90, st.armor + armorAdd), armorAdd, hpMul: st.hp ? hp / st.hp : 1, atkMul0: st.atk ? atk / st.atk : 1,
+      hp, maxhp: hp, atk, armor: st.armor + armorAdd, armorAdd, hpMul: st.hp ? hp / st.hp : 1, atkMul0: st.atk ? atk / st.atk : 1,
       range: def.range * K, speed: def.speed * K * (0.9 + R() * 0.2), aspd: def.aspd, atkT: 0.3 + R() * def.aspd,
-      mana: 0, manaMax: def.ability ? def.ability.mana : 0, face: team ? -1 : 1, spr, rad, big, foot: fs,
+      mana: 0, manaMax: def.ability ? def.ability.mana : 0, face: team ? -1 : 1, spr, rad, wrad: rad / shrink, big, foot: fs, // wrad: its weight class (the radius before the big-unit shrink) for knockback, stun and sweep rules
       hover, alt: hover ? 24 : 0, poiseD: 0, grounded: 0, stun: 0,
       unarmed: false, invis: def.rogue ? 7 : 0, wounds: [], burn: 0, burnDps: 0, buffs: [], anim: R() * 4, swing: 0, flash: 0,
       alive: true, tgt: null, retarget: 0, shotMul: 1, leapMul: 0, channel: null, pend: null, moving: false, heavy: !!def.heavy || big,
@@ -106,7 +107,7 @@ G.Battle = function (cfg) {
     const v = B.tv[u.team] || {}, lv = B.tlv[u.team] || {}, r = u.def.race, c = u.def.cls;
     if (r === 'Goblins' && v.Goblins) { u.aspdMul *= 1 + v.Goblins; u.gobFrenzy = lv.Goblins >= 2; }
     if (r === 'Orcs' && v.Orcs) u.bloodrage = v.Orcs;
-    if (r === 'Humans' && v.Humans) { u.armor = Math.min(90, u.armor + v.Humans); if (lv.Humans >= 3) u.regen = Math.max(u.regen, 0.01); }
+    if (r === 'Humans' && v.Humans) { u.armor += v.Humans; if (lv.Humans >= 3) u.regen = Math.max(u.regen, 0.01); }
     if (r === 'Elves' && v.Elves) u.dodge = v.Elves;
     if (r === 'Dragonkind' && v.Dragonkind) { u.fireRes = v.Dragonkind; u.burnHit = lv.Dragonkind >= 2 ? 3 : 1.5; }
     if (r === 'Giants' && v.Giants) { u.maxhp *= 1 + v.Giants; u.hp = u.maxhp; u.stunImm = lv.Giants >= 2; }
@@ -117,7 +118,7 @@ G.Battle = function (cfg) {
     if (r === 'Aberrations' && v.Aberrations) { u.manaDrain = v.Aberrations; if (lv.Aberrations >= 2) u.apMul2 = 1.2; }
     if (r === 'Constructs' && v.Constructs) { u.dmgRed = v.Constructs; if (lv.Constructs >= 2) u.poisonImm = true; }
     if (r === 'Mythic' && v.Mythic) { u.maxhp *= 1 + v.Mythic; u.hp = u.maxhp; u.atk *= 1 + v.Mythic; }
-    if (c === 'tank' && v.tank) u.armor = Math.min(90, u.armor + v.tank);
+    if (c === 'tank' && v.tank) u.armor += v.tank;
     if (c === 'brawler' && v.brawler) { u.maxhp *= 1 + v.brawler; u.hp = u.maxhp; }
     if (c === 'ranger' && v.ranger) u.rangerK = v.ranger;
     if (c === 'marksman' && v.marksman) u.aspdMul *= 1 + v.marksman;
@@ -258,13 +259,15 @@ G.Battle = function (cfg) {
   const STATUS = { burnFlat: 1.5, burnPct: 0.025, poisonWeak: [0, 0.2, 0.25, 0.3], acidSlow: 0.7 }; // (poisonWeak by doses)
   G.STATUS_RULES = STATUS;
   const poisonWeak = (u) => (u && u.status && u.status.poison ? STATUS.poisonWeak[Math.min(3, u.status.poison.n || 1)] : 0);
-  const seared = (u) => (/troll/.test(u.def.id || '') && (u.burn > 0 || (u.status && u.status.acid)) ? 0.5 : 1);
+  // healing taken: trolls heal half while burning or melting in acid; a beast den's pack alpha heals at G.BEAST_DEN.alphaHeal
+  // (its HP is already multiplied up, and %-of-max regen on top of that made a T2 troll at 1-2 all but unkillable)
+  const seared = (u) => (/troll/.test(u.def.id || '') && (u.burn > 0 || (u.status && u.status.acid)) ? 0.5 : 1) * (u.card && u.card.alphaHp > 1 ? (G.BEAST_DEN && G.BEAST_DEN.alphaHeal != null ? G.BEAST_DEN.alphaHeal : 1) : 1);
   function healQ(u, amt, by) { if (u.alive && amt > 0) { const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt * seared(u)); statHeal(by || CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); } }
   function damage(src, t, amt, o = {}) {
     if (!t || !t.alive || t.gone) return 0;
     if (t.dodge && src && !o.fire && !o.explode && !o.type && R() < t.dodge) { FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
     const type = o.type ? normType(o.type) : o.fire ? 'burn' : null;
-    const arm = Math.max(0, Math.min(90, t.armor + buff(t, 'armor'))) * (o.pierce ? 0.5 : 1);
+    const arm = G.armorPct(t.armor + buff(t, 'armor')) * (o.pierce ? 0.5 : 1); // pierce halves what the armor blocks
     let eff = amt * (src ? buff(src, 'atk') : 1) * (1 - arm / 100);
     if (src && src.status && src.status.poison) eff *= 1 - poisonWeak(src); // poisoned: its blows land weaker
     if (src && src.bloodrage && src.hp < src.maxhp * 0.5) eff *= 1 + src.bloodrage;
@@ -288,8 +291,8 @@ G.Battle = function (cfg) {
     if (eff >= 0.3) FX.text(t.x, t.y - z - 6, Math.max(1, Math.round(eff)).toString(), tcol, o.crit ? 1.6 : 1);
     if (!o.blocked && (!o.fire || R() < 0.2)) FX.blood(t.x, t.y, z, Math.min(14, 2 + frac * 30), src ? Math.sign(t.x - src.x) || 1 : 0, t); // a shield block draws sparks, not blood
     if (!o.blocked && frac > 0.07 && t.wounds.length < 7) t.wounds.push({ fx: 0.25 + R() * 0.5, fy: 0.2 + R() * 0.6, big: frac > 0.25 });
-    if (o.knock && t.rad < 10 && !flying(t) && !t.stunImm) { const dx = Math.sign(t.x - (src ? src.x : t.x - 1)) || 1; t.vx += dx * o.knock; t.vz = Math.max(t.vz, o.knock * 0.8); t.z = Math.max(t.z, 0.5); }
-    if (!o.knock && !o.blocked && frac > 0.15 && t.hp > 0 && t.rad < 10 && !t.big && !flying(t) && !t.stunImm) t.vx += t.flinchDir * Math.min(45, frac * 140); // heavy hits shove you back
+    if (o.knock && (t.wrad || t.rad) < 10 && !flying(t) && !t.stunImm) { const dx = Math.sign(t.x - (src ? src.x : t.x - 1)) || 1; t.vx += dx * o.knock; t.vz = Math.max(t.vz, o.knock * 0.8); t.z = Math.max(t.z, 0.5); }
+    if (!o.knock && !o.blocked && frac > 0.15 && t.hp > 0 && (t.wrad || t.rad) < 10 && !t.big && !flying(t) && !t.stunImm) t.vx += t.flinchDir * Math.min(45, frac * 140); // heavy hits shove you back
     if (t.hp > 0 && !o.blocked && (frac > 0.22 || (o.crit && o.crit >= 1.5))) t.hitStop = 0.06; // a beat of hit-stop on big blows
     if (o.poise && t.def.poise && t.alt > 6) { t.poiseD += o.poise; if (t.poiseD >= t.def.poise) knockDown(t); }
     if (src && src.alive) {
@@ -356,10 +359,10 @@ G.Battle = function (cfg) {
     const d2 = G.UNITS[id]; if (!d2 || !u.alive) { if (!d2) warnOnce('transform:' + id); return false; }
     const tier = u.card.tier || 1, st = G.tierStats(d2, tier);
     u.transformed = true; u.def = d2; u.spr = safeSprite(d2.sprite, tier);
-    u.maxhp = st.hp * (u.hpMul || 1); u.atk = st.atk * (u.atkMul0 || 1); u.armor = Math.min(90, st.armor + (u.armorAdd || 0));
+    u.maxhp = st.hp * (u.hpMul || 1); u.atk = st.atk * (u.atkMul0 || 1); u.armor = st.armor + (u.armorAdd || 0);
     u.range = d2.range * G.SCALE; u.speed = d2.speed * G.SCALE; u.aspd = d2.aspd;
     u.manaMax = d2.ability ? d2.ability.mana : 0; u.mana = Math.min(u.mana, u.manaMax);
-    u.rad = d2.rad != null ? tierVal(d2.rad, tier) : Math.max(u.rad, Math.max(3, u.spr.h * 0.28));
+    { const sk = d2.rad != null && G.artScale ? G.artScale(d2.sprite, tier) : 1; u.rad = (d2.rad != null ? tierVal(d2.rad, tier) : Math.max(u.rad, Math.max(3, u.spr.h * 0.28))) * sk; u.wrad = u.rad / sk; }
     u.big = !!d2.big || u.big; u.heavy = !!d2.heavy || u.big; u.resist = d2.resist || u.resist;
     u.ls = Math.max(u.ls, d2.lifesteal || 0); u.regen = Math.max(u.regen, d2.regen || 0);
     if (d2.foot) u.foot = d2.foot; if (d2.hover != null) { u.hover = !!d2.hover; }
@@ -404,7 +407,7 @@ G.Battle = function (cfg) {
   }
   function swallow(u, t) {
     if (!t || !t.alive || t.gone || !u || !u.alive) return false;
-    if (t.big || t.rad > 7.5) { damage(u, t, u.atk * u.ap * 2.5, { knock: 40 }); return false; }
+    if (t.big || (t.wrad || t.rad) > 7.5) { damage(u, t, u.atk * u.ap * 2.5, { knock: 40 }); return false; }
     t.gone = 'swallowed'; t.swallowed = { by: u, t: 0 }; t.tgt = null; t.channel = null; t.pend = null; t.charm = null;
     u.belly = (u.belly || 0) + 1;
     FX.blood(t.x, t.y, 6, 12, 0, t); FX.text(t.x, t.y - 14, 'GULP!', '#ff8a8a', 1.3); S.play('splat');
@@ -510,7 +513,7 @@ G.Battle = function (cfg) {
     FX.dust(u.x, u.y, 26 * power); FX.ring(u.x, u.y, radius, '#d8b070'); S.play('boom');
     for (const v of enemiesOf(u)) { const d = dist(u, v); if (d < radius && !flying(v)) {
       damage(u, v, u.atk * u.ap * (u.tier >= 2 ? 1.6 : 1.3) * power, { knock: 0 });
-      if (v.alive && v.rad < 14 && !v.stunImm) { const a = Math.atan2(v.y - u.y, v.x - u.x); v.vx = Math.cos(a) * 90 * power; v.vy = Math.sin(a) * 60 * power; v.vz = 150 * power; v.z = 1; stunU(v, 0.8); } } }
+      if (v.alive && (v.wrad || v.rad) < 14 && !v.stunImm) { const a = Math.atan2(v.y - u.y, v.x - u.x); v.vx = Math.cos(a) * 90 * power; v.vy = Math.sin(a) * 60 * power; v.vz = 150 * power; v.z = 1; stunU(v, 0.8); } } }
   }
   function leap(u, v, mul) { u.vx = (v.x - u.x) * 2.2; u.vy = (v.y - u.y) * 2.2; u.z = 1; u.vz = 120; u.tgt = v; u.leapMul = mul; }
   function cast(u) { withCtx('a', u, () => castU(u)); }
@@ -692,9 +695,9 @@ G.Battle = function (cfg) {
     'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king']);
   const canGrab = (u, v) => !rngd(u) && !u.grab && !(u.grabCD > 0) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct'))
     && v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss) && v.alt < 8 && v.z < 4
-    && G.matOf(v.def) !== 'spirit' && (v.rad <= u.rad * 0.6 || v.spr.h <= u.spr.h * 0.65);
+    && G.matOf(v.def) !== 'spirit' && ((v.wrad || v.rad) <= (u.wrad || u.rad) * 0.6 || v.spr.h * (v.wrad || v.rad) / v.rad <= u.spr.h * (u.wrad || u.rad) / u.rad * 0.65); // (by weight class: a shrunk giant still grabs what it used to)
   function grabSpikes(u, v, amt, crit) { // will the slam kill it with a big overkill?
-    const arm = Math.max(0, Math.min(90, v.armor + buff(v, 'armor'))), type = u.def.dmgType ? normType(u.def.dmgType) : null;
+    const arm = G.armorPct(v.armor + buff(v, 'armor')), type = u.def.dmgType ? normType(u.def.dmgType) : null;
     const eff = amt * buff(u, 'atk') * (1 - poisonWeak(u)) * (1 - arm / 100) * (crit || 1) * (type ? 1 - resistOf(v, type) : 1) * (1 - (v.dmgRed || 0));
     return eff >= v.hp && eff / v.maxhp >= 0.9;
   }
@@ -808,7 +811,7 @@ G.Battle = function (cfg) {
   function sweepKind(u) {
     if (u._swD === u.def) return u._swK; u._swD = u.def; const d = u.def, w = String(d.weapon || ''), sp = String(d.sprite || '');
     let k = null;
-    if (d.noSweep || d.holeFight || d.rogue || d.passive === 'black_orc' || (d.count || 1) > 1 || !(u.big || u.heavy || u.rad >= 8 * G.SCALE)) k = null; // (the black orc already cleaves; swarms and rogues don't)
+    if (d.noSweep || d.holeFight || d.rogue || d.passive === 'black_orc' || (d.count || 1) > 1 || !(u.big || u.heavy || (u.wrad || u.rad) >= 8 * G.SCALE)) k = null; // (the black orc already cleaves; swarms and rogues don't)
     else if (d.sweep || SW_ID[d.id]) k = d.sweep || SW_ID[d.id]; // (a def can name its own: the Solar's greatsword slashes, the storm-centaur whips its tail)
     else if (SW_TAIL.test(sp)) k = 'tail';
     else if (SW_POLE.test(w)) k = 'spin';
@@ -826,7 +829,7 @@ G.Battle = function (cfg) {
       out.push(v); }
     return out;
   }
-  const swSmall = (u, v) => !v.big && v.rad <= u.rad * G.SWEEP.smaller;
+  const swSmall = (u, v) => !v.big && (v.wrad || v.rad) <= (u.wrad || u.rad) * G.SWEEP.smaller;
   // at the moment of a melee swing: mobbed? then sweep (or throw one of them into the rest). Returns true if it took over.
   function sweepTry(u, t, aspd) {
     if (G.SWEEP.off || rngd(u) || u.alt >= 6 || u.charm) return false; const k = sweepKind(u); if (!k) return false;
@@ -834,7 +837,7 @@ G.Battle = function (cfg) {
     const p = u.pend; if (!p) return false;
     // worth it? Weigh what the sweep would take off the crowd (slower, so per second) against one full blow on the target.
     // Spreading damage that kills nothing is worse than felling them one at a time, so kills count extra
-    const arm = (v) => 1 - Math.max(0, Math.min(90, v.armor + buff(v, 'armor'))) / 100;
+    const arm = (v) => 1 - G.armorPct(v.armor + buff(v, 'armor')) / 100;
     const worth = (v, d) => { const e = d * arm(v); return Math.min(v.hp, e) + (e >= v.hp ? p.dmg * 0.6 : 0); };
     let sw = 0; for (const v of vs) sw += worth(v, p.dmg * G.SWEEP.dmg);
     if (sw / G.SWEEP.slow < worth(t, p.dmg) * 1.15) return false;
@@ -955,7 +958,7 @@ G.Battle = function (cfg) {
     if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.club && G.Props) G.Props.clubHit(B.api, u); if (p.sweep) { if (sweepHit(u, p)) { finishStep(u, ox, oy, dt); return; } } else if (p.tgt.alive && reachDist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
       if (!p.back && !u.def.holeFight && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12)) { startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; } // (the wurm has its own catch: it swallows)
       // the wurm catches a small victim it can kill outright and swallows it whole (no corpse); anything else it just bites
-      const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && p.tgt.rad <= Math.max(8, u.rad * 0.55) && !(p.tgt.revives && p.tgt.revives.length);
+      const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && (p.tgt.wrad || p.tgt.rad) <= Math.max(8, (u.wrad || u.rad) * 0.55) && !(p.tgt.revives && p.tgt.revives.length);
       const gpf = gulp ? G.unitFrame(p.tgt, B.time) : null, gtx = p.tgt.x, gty = p.tgt.y, gtf = p.tgt.face;
       const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType, vanish: gulp });
       if (gulp && !p.tgt.alive) { u.gulp = { t: 0, pf: gpf, dx: (gtx - u.x) * u.face, dy: gty - u.y, pface: (gtf || 1) * u.face, said: false };
@@ -1257,7 +1260,7 @@ G.Battle = function (cfg) {
     if (!B.over) { // a side is beaten only when every one of ITS units is dead: a charmed enemy still counts as an enemy (it turns back)
       const home = (u) => (u.charm ? u.charm.team : u.team);
       const a = B.units.some((u) => u.alive && home(u) === 0), e = B.units.some((u) => u.alive && home(u) === 1);
-      if (!a || !e) { B.over = true; B.winner = a || !e ? 0 : 1; B.endT = 1.8; S.play(B.winner === 0 ? 'win' : 'lose'); // (both sides wiped out together: your win)
+      if (!a || !e) { B.over = true; B.draw = !a && !e; B.winner = a ? 0 : 1; B.endT = 1.8; S.play(B.winner === 0 ? 'win' : 'lose'); // (both sides wiped out together: a draw, which is still your loss)
         for (const u of B.units) if (u.charm) { u.team = u.charm.team; u.charm = null; u.tgt = null; } } // the spell breaks: survivors stand with their own side
     } else B.endT -= dt;
   };

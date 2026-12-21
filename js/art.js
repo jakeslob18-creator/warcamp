@@ -2,6 +2,47 @@
 // Every sprite is drawn with simple shapes at native pixel size, then post-processed:
 // hard alpha, top-left rim light, bottom-right shade, texture noise and a dark outline.
 G.SCALE = 1.35;
+// v0.9.16: the biggest creatures are drawn a notch smaller so a field of them isn't a wall of sprites. Each family's
+// generator multiplies its own drawing scale by this (art re-rendered at the new size, not shrunk bitmaps), and a unit's
+// footprint (rad, footprints) follows the same factor. Graduated by how big the tier was: ~10% for a hill-giant-plus
+// sized body up to ~23% for an adult dragon, Balor or Orcus; units below about a hill giant are untouched.
+G.ART_SHRINK = {
+  orcus2: [0.77, 0.77, 0.77],
+  orcus: [0.77, 0.77, 0.77],
+  dragon_red: [1, 0.87, 0.77],
+  dragon_blue: [1, 0.88, 0.77],
+  dragon_black: [1, 0.88, 0.78],
+  dm_balor: [0.78, 0.78, 0.78],
+  dragon_green: [1, 0.89, 0.78],
+  dragon_white: [1, 0.89, 0.78],
+  u_skel_dragon: [0.84, 0.82, 0.81],
+  goblin_mech: [0.85, 0.84, 0.82],
+  dragon_turtle: [0.88, 0.85, 0.82],
+  beast_spiderqueen: [0.88, 0.86, 0.84],
+  elf_roc: [0.9, 0.87, 0.85],
+  wyvern_rider: [0.92, 0.88, 0.85],
+  hydra: [0.92, 0.89, 0.87],
+  wyvern: [0.93, 0.89, 0.87],
+  gi_storm_giant: [0.9, 0.89, 0.88],
+  cel_solar: [0.89, 0.89, 0.89],
+  goblin_blimp: [0.9, 0.89, 0.89],
+  beast_chimera: [0.94, 0.91, 0.89],
+  dm_cerberus: [0.89, 0.89, 0.89],
+  dm_pitfiend: [0.89, 0.89, 0.89],
+  cel_phoenix: [1, 0.95, 0.9],
+  gi_frost_giant: [0.97, 0.93, 0.9],
+  war_elephant: [0.94, 0.91, 0.9],
+  cel_broodwyrm: [0.97, 0.93, 0.9],
+  beast_scorpion: [0.96, 0.93, 0.9],
+  beast_wurm: [0.91, 0.91, 0.91],
+  gi_fire_giant: [0.96, 0.94, 0.91],
+  beast_ape: [0.98, 0.95, 0.92],
+  colossus: [0.96, 0.94, 0.93],
+  ent: [0.98, 0.95, 0.93],
+  beast_yeti: [1, 0.99, 0.94]
+  // (drake_rider left at full size: 3–6% bought nothing, and at 0.94 its ragdoll split at the neck)
+};
+G.artScale = (key, tier) => { const f = G.ART_SHRINK[key]; return f ? f[Math.max(1, Math.min(3, tier | 0 || 1)) - 1] : 1; };
 G.Art = (() => {
   const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

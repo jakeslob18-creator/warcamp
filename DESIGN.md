@@ -293,6 +293,36 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Owlbear rebuilt on the brown bear's jointed legs (shoulder, elbow, wrist; haunch, knee, hock), about 11% bigger than the bear, feathered forequarters fading into fur, bone talons, and a closed hooked beak in every frame.
 - Beasts trimmed to 13 for the player: Giant Rats, Wild Boars, Dire Wolves and Worg are enemy-only now (still in enemy armies and den escorts; never in packs, shops, events or summons). Ice Wolves were already enemy-only.
 
+## v0.9.16
+
+**Odds and economy**
+- Rarity odds 50 / 28 / 15 / 5 / 1.75 / 0.25 for every pack and shop. Elite merchants triple the chance of epic, legendary and mythic, the Four-Leaf Clover doubles it, and they stack (6x). Elite merchants sell no commons.
+- Elite merchants from world 2 on stock an Elite Creature pack ($18) and an Elite Magic pack ($15): purple, always jumbo, rare or better only, epic and up at the tripled odds.
+- Prismatic gem: evolves a unit of any rarity (elite merchants $38, treasure caches, stage bosses).
+- Run rebalanced for the new odds: slower enemy army growth, rarer tier 3 enemies, later-tiering leaders, beast dens retuned stage by stage, per-beast den factors, den alphas take 40% healing.
+- Relics half price in 1-1. Merchants are never back-to-back on the map. The starter pack has no legendary or mythic.
+
+**Combat**
+- Armor has diminishing returns above 50 (one curve, never reaching 90%); unit details show the real block percentage.
+- The largest units are drawn 10-23% smaller (re-rendered, not scaled), with footprints to match; their weight for knockback, grabs and sweeps is unchanged.
+- Choose the battle speed before the fight; trait chips in fights are compact.
+- A mutual wipe is a loss, with its own line ("you can't really take territory without any troops").
+- Health bar frames are one pixel; no crown over bosses (the skull on the bar marks them).
+- Grey IMMUNE text when a hit is fully resisted.
+
+**World**
+- Ship voyages happen at every world crossing and nowhere else; the crossing into the final world sails on soul ectoplasm, and some Styx ponds are ectoplasm too.
+- Kraken arms in proportion to the kraken, tapering, climbing over the rails instead of through them.
+- Gentler unit-taking events (the bridge holds 60%; both events take only your weakest unit). The trickster plays one game per visit.
+- You can never sell or lose your last unit that fits your team size (no softlock with an early mythic).
+
+**UI and art**
+- Gem art per rarity, with no stem; a carved collection box with brass corners on all four sides.
+- Continue and New Run are separate, and New Run asks before deleting a run in progress.
+- Tapping empty space in a shop puts the selection down; on the pack screen Sell sits above the selected card.
+- NPC voices (synthesized babble per character); Snik smokes a pipe; Orcus's hand matches his skin.
+- UI overlap fixes: Sell and Skip on the pack screen, toasts on a dark pill, the fallen-unit skull on the battle bar.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

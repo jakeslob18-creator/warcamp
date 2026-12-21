@@ -897,7 +897,7 @@
   // ---------- GOBLIN WAR-BLIMP (legendary flyer): a patched gas-bag lashed over a wooden gondola, a stern propeller and a bomb bay ----------
   // T1 stitched hides and rope, a rowing-boat gondola → T2 striped canvas, iron ribs, a crow's nest → T3 riveted armour panels, gold trim, twin props, war banners
   function blimpGen(pose, T) { const stk = [];
-    const s = K * (T >= 3 ? 1.06 : T >= 2 ? 1.03 : 1), W = Math.ceil(98 * s), H = Math.ceil(64 * s);
+    const s = K * (T >= 3 ? 1.06 : T >= 2 ? 1.03 : 1) * G.artScale('goblin_blimp', T), W = Math.ceil(98 * s), H = Math.ceil(64 * s);
     const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, wing = pose.wing || 0;
     const cx = 48 * s, fy = 62 * s, bob = wing === 2 ? 0.7 * s : 0;
     const bag = T >= 3 ? '#8c6e50' : T >= 2 ? '#cdb48a' : '#a8885e', bagT = tones(bag), fin = T >= 3 ? C.redD : T >= 2 ? '#b0262c' : '#7a5a34';
@@ -956,7 +956,7 @@
   // Hybrid: it shells the enemy with its shoulder cannons (the shoot frame recoils both barrels) and smashes anything that closes
   // in with its claws (atk 1 hauls the front arm back and up, atk 2 hammers it down). T2 adds gold bands and spikes, T3 a banner.
   function mechGen(pose, T) { const stk = [];
-    const s = K * (T >= 3 ? 1.08 : T >= 2 ? 1.04 : 1), W = Math.ceil(118 * s), H = Math.ceil(104 * s);
+    const s = K * (T >= 3 ? 1.08 : T >= 2 ? 1.04 : 1) * G.artScale('goblin_mech', T), W = Math.ceil(118 * s), H = Math.ceil(104 * s);
     const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, shot = !!pose.shoot, sw = atk || shot ? 0 : Math.sin(ph * Math.PI / 2);
     const cx = 52 * s, fy = 100 * s, bob = atk || shot ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.6 * s;
     const iron = C.iron, ironT = tones(iron), plate = T >= 2 ? '#6e737c' : iron, band = T >= 2 ? C.gold : C.ironD;

@@ -569,7 +569,7 @@
   function wyvernRiderGen(pose, T, withRider) {
     const DA = G.DRAGON_ART; let at = null, M = null, info = null;
     const f = DA.drawDragon('wyvern', pose, T, {
-      pal: WYV_PAL[T - 1], k: [0.52, 0.58, 0.68][T - 1], wings: true, frontLegs: false, neckL: 0.78, neckCtl: [9, -28], head: 1.08, chub: [0.9, 0.96, 1.0][T - 1],
+      pal: WYV_PAL[T - 1], k: [0.52, 0.58, 0.68][T - 1], shrink: G.artScale('wyvern_rider', T), wings: true, frontLegs: false, neckL: 0.78, neckCtl: [9, -28], head: 1.08, chub: [0.9, 0.96, 1.0][T - 1],
       wingS: [0.92, 1.05, 1.2][T - 1], spikes: [3, 5, 8][T - 1], stinger: T >= 3 ? '#e8e0b0' : '#cfc390', veins: false, scars: T >= 3 ? undefined : false,
       extra: (g, P, a) => { at = a; M = g.getTransform(); drawSaddle(g, a, T); },
       postFinish: withRider ? (c) => { info = compositeRider(c, at, M, pose.atkVar ? Object.assign({}, pose, { atk: 0 }) : pose, T); } : null, // the rider holds on while the wyvern stings
@@ -583,7 +583,7 @@
   }
   function compositeRider(c, at, M, pose, T) {
     if (!at || !M) return null;
-    const s = K * [1.14, 1.2, 1.26][T - 1], RW = Math.ceil(40 * s), RH = Math.ceil(52 * s), ox = Math.round(16 * s), oy = Math.round(38 * s);
+    const s = K * [1.14, 1.2, 1.26][T - 1] * G.artScale('wyvern_rider', T), RW = Math.ceil(40 * s), /* the rider shrinks with his wyvern */ RH = Math.ceil(52 * s), ox = Math.round(16 * s), oy = Math.round(38 * s);
     const S = surf(RW, RH);
     const r = seatedOrc(S.P, ox, oy, s, T, pose, { thrower: true, weapon: 'javelin', skin: '#567f34', back: riderBack });
     finishS(S, 351 + T * 7 + (pose.walk || 0) * 3 + (pose.atk || 0) * 5 + (pose.wing || 0) * 11);
@@ -830,7 +830,7 @@
     try {
       const S = G.Art.sprite(fm.sprite, u.tier), spr = fm.unarmed ? Object.assign({}, S, { walk: S.unarmed }) : S;
       const md = (fm.def && G.UNITS[fm.def]) || { id: fm.sprite, sprite: fm.sprite, race: fm.race || 'Beasts', body: fm.body || 'quad' };
-      if (api.FX.dieAt) api.FX.dieAt({ spr, def: md, x: u.x - u.face * (fm.off || 6), y: u.y + 2, face: u.face, alt: (u.alt || 0) + (u.z || 0), body: fm.body || 'quad', rad: fm.rad || 10, big: !!fm.big, dir: -u.face });
+      if (api.FX.dieAt) api.FX.dieAt({ spr, def: md, x: u.x - u.face * (fm.off || 6), y: u.y + 2, face: u.face, alt: (u.alt || 0) + (u.z || 0), body: fm.body || 'quad', rad: (fm.rad || 10) * G.artScale(fm.sprite === 'drake_mount' ? 'drake_rider' : fm.sprite === 'wyvern_rider_mount' ? 'wyvern_rider' : fm.sprite, u.tier), big: !!fm.big, dir: -u.face }); // (a shrunk mount's corpse is shrunk too)
     } catch (e) { /* the rider still gets down */ }
     api.FX.dust(u.x, u.y, 12);
   };

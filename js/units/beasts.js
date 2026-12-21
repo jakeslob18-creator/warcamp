@@ -313,7 +313,7 @@
   // drawn in canvas pixels (like art.js brute), unit u = h/16
   function biped(pose, tier, o) {
     const T = tier, t2 = T >= 2, t3 = T >= 3;
-    const h = Math.round(o.h * K * (1 + (T - 1) * (o.grow || 0.1))), u = h / 16;
+    const h = Math.round(o.h * K * (1 + (T - 1) * (o.grow || 0.1)) * (o.art ? G.artScale(o.art, T) : 1)), u = h / 16;
     const W = Math.ceil(h * 2.3), H = Math.ceil(h * 1.75);
     const [c, g] = A.canvas(W, H), P = A.pen(g), R = A.rng(o.seed + T * 19);
     const cx = Math.round(W * 0.42), fy = Math.round(h * 1.6);
@@ -551,7 +551,7 @@
   A.register('beast_owlbear', (p, t) => owlbear(p, t), { atkVars: ['claw'] });
   A.register('beast_minotaur', (p, t) => biped(p, t, { h: 25, fur: '#6a4430', chest: '#86604a', seed: 161, lean: 0.5, digi: true, hoof: true, legL: 7.2, shW: 4.2, waist: 2.2, torso: 6, arm: 3.9, headX: 1.6, headUp: 0.8, head: bullHead, abs: true, gear: studded, pauldron: pauld, loin: '#4a3020', tail: bullTail, weapon: axeW, weapon2: axeW, bracer: true, furN: 8, scars: true }));
   A.register('beast_werewolf_b', (p, t) => biped(p, t, { h: 24, grow: 0.14, fur: t >= 3 ? '#5a524c' : '#706860', chest: '#a89e92', seed: 181, lean: 1.8, digi: true, head: wolfHead, claws: true, abs: true, tail: wolfTail, loin: t >= 2 ? '#3a3a5a' : null, scars: true, bracer: true, legL: 7.4, shW: 4, waist: 2, torso: 6, arm: 4.3, headX: 2, headUp: 0.6, furN: 22, strike: [0.45, 0.8] }));
-  A.register('beast_yeti', (p, t) => biped(p, t, { h: 32, fur: '#dde6ee', chest: '#f4f8fc', seed: 201, lean: 0.8, head: yetiHead, claws: true, gear: icyShoulders, weapon: iceClub, arm: 4.4, shW: 5.2, waist: 3.2, legL: 6, torso: 6.4, furN: 22, noise: 0.1 }));
+  A.register('beast_yeti', (p, t) => biped(p, t, { art: 'beast_yeti', h: 32, fur: '#dde6ee', chest: '#f4f8fc', seed: 201, lean: 0.8, head: yetiHead, claws: true, gear: icyShoulders, weapon: iceClub, arm: 4.4, shW: 5.2, waist: 3.2, legL: 6, torso: 6.4, furN: 22, noise: 0.1 }));
 
   // ================================================================ HUMANOIDS (werewolf human form, vampire)
   function figure(pose, tier, o) {
@@ -633,7 +633,7 @@
 
   // ================================================================ CHIMERA (lion body, goat head, dragon-headed tail, wings)
   function chimera(pose, tier) {
-    const T = tier, s = 1 + (T - 1) * 0.1, k = K * s;
+    const T = tier, s = 1 + (T - 1) * 0.1, k = K * s * G.artScale('beast_chimera', T);
     const [c, g] = A.canvas(Math.ceil(78 * k), Math.ceil(58 * k)), P = A.pen(g); g.scale(k, k);
     const R = A.rng(261 + T * 11), ph = (pose.walk || 0) * Math.PI / 2, wing = pose.wing || 0;
     // attack variants: 'goat' = the goat head rears and butts; 'tail' = the dragon-headed tail arches over the back and strikes
@@ -710,7 +710,7 @@
   // jaws clamped on its catch; gulp 2: head thrown back, jaws splayed, swallowing it. Every frame carries .maw (the jaw tip)
   // and .spine (for the swallow bulge), both relative to the burrow point. Mythic: crystal back plates.
   function wurm(pose, tier) {
-    const k = K * 1.05, Wd = 100, Hd = 108, gy = 102, bx = 34;
+    const k = K * 1.05 * G.artScale('beast_wurm', tier), Wd = 100, Hd = 108, gy = 102, bx = 34;
     const [c, g] = A.canvas(Math.ceil(Wd * k), Math.ceil(Hd * k)), P = A.pen(g); g.scale(k, k);
     const ph = (pose.walk || 0) * Math.PI / 2, rear = pose.atk === 1 ? 1 : 0, strike = pose.atk === 2 ? 1 : 0, gp = pose.gulp || 0, idle = !rear && !strike && !gp;
     const body = '#6a3a8a', dk = '#3a1e50', lt = '#a070c8', belly = '#c8a0c8', bellyD = '#a67aa8', plate = '#b48ae0', plateL = '#e8d4ff';
@@ -857,7 +857,7 @@
   // Wind-up: rears up with both fists high; strike: hammers them down in front. T2 Silverback (silver saddle, scars),
   // T3 Ape King (bone crown, red war paint, iron-banded forearms).
   function ape(pose, tier) {
-    const T = tier, s = 1 + (T - 1) * 0.1, k = K * s;
+    const T = tier, s = 1 + (T - 1) * 0.1, k = K * s * G.artScale('beast_ape', T);
     const [c, g] = A.canvas(Math.ceil(76 * k), Math.ceil(74 * k)), P = A.pen(g); g.scale(k, k); g.translate(0, 10);
     const R = A.rng(331 + T * 7), ph = (pose.walk || 0) * Math.PI / 2, sw = Math.sin(ph), cw = Math.cos(ph);
     const atk = pose.atk || 0, up = atk === 1, slam = atk === 2;
@@ -917,7 +917,7 @@
   // head. T1 desert sand · T2 Deathstalker (black, a blood-red sting) · T3 Emperor (blue-black gloss, gold-edged plates, a
   // venom-green sting)
   function scorpion(pose, tier) {
-    const T = tier, s = 1 + (T - 1) * 0.1, k = K * s;
+    const T = tier, s = 1 + (T - 1) * 0.1, k = K * s * G.artScale('beast_scorpion', T);
     const [c, g] = A.canvas(Math.ceil(66 * k), Math.ceil(42 * k)), P = A.pen(g); g.scale(k, k);
     const R = A.rng(361 + T * 7), ph = (pose.walk || 0) * Math.PI / 2, sw = Math.sin(ph), cw = Math.cos(ph);
     const atk = pose.atk || 0, sting = pose.atkVar === 'tail' && atk, pinch = atk && !sting;
@@ -1303,12 +1303,12 @@
     const was = u._wasBurrow; u._wasBurrow = u.gone === 'burrow';
     if (!was || u.gone) return;
     for (const e of near(api, u, u.x, u.y, u.rad + 30)) status(api, e, 'acid', 3, u.atk * 0.08, u);
-    const v = api.enemies(u).filter((e) => !api.flying(e) && !e.gone && e.rad <= 7.5 && api.dist(u, e) < u.rad + 26).sort((a, b) => b.maxhp - a.maxhp)[0];
+    const v = api.enemies(u).filter((e) => !api.flying(e) && !e.gone && (e.wrad || e.rad) <= 7.5 && api.dist(u, e) < u.rad + 26).sort((a, b) => b.maxhp - a.maxhp)[0];
     if (v && api.swallow) api.swallow(u, v);
   } };
   AB.devour = (api, u, t, tier) => {
     if (!t) return;
-    const smallNear = (x, y) => api.enemies(u).filter((e) => !api.flying(e) && e.rad <= 7.5 && Math.hypot(e.x - x, e.y - y) < u.rad + 30).sort((a, b) => b.maxhp - a.maxhp)[0];
+    const smallNear = (x, y) => api.enemies(u).filter((e) => !api.flying(e) && (e.wrad || e.rad) <= 7.5 && Math.hypot(e.x - x, e.y - y) < u.rad + 30).sort((a, b) => b.maxhp - a.maxhp)[0];
     const gulp = (v) => {
       if (!v || !v.alive) return;
       if (api.swallow) { api.swallow(u, v); return; }
@@ -1382,7 +1382,7 @@
       if (api.T.knockTreesNear) api.T.knockTreesNear(x, c.y, r * 0.8);
       for (const e of near(api, c, x, c.y, r)) {
         api.damage(c, e, c.atk * c.ap * (tier >= 3 ? 1.8 : 1.5), { knock: 70 });
-        if (tier >= 3 && e.alive && e.rad < 14 && !e.stunImm) { const a = Math.atan2(e.y - c.y, e.x - x); e.vx = Math.cos(a) * 80; e.vy = Math.sin(a) * 50; e.vz = 140; e.z = 1; stun(e, 1); } }
+        if (tier >= 3 && e.alive && (e.wrad || e.rad) < 14 && !e.stunImm) { const a = Math.atan2(e.y - c.y, e.x - x); e.vx = Math.cos(a) * 80; e.vy = Math.sin(a) * 50; e.vz = 140; e.z = 1; stun(e, 1); } }
     };
     let beats = 0;
     api.channel(u, 0.62, (a2, c, dt, el) => {

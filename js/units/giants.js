@@ -79,7 +79,7 @@
   // Built like a sculpture: tapered limbs with bicep, forearm, quad and calf masses; V-tapered torso with traps, lats,
   // pecs and abs (or a gut); every mass gets a contour, shadow, base and highlight, lit from the top-left.
   function biped(spec, pose, tier) {
-    const H = Math.round(spec.h * (1 + (tier - 1) * (spec.grow != null ? spec.grow : 0.05))), S = H / 100, q = 1.1 / S; // q ≈ one screen pixel
+    const H = Math.round(spec.h * (1 + (tier - 1) * (spec.grow != null ? spec.grow : 0.05)) * G.artScale(spec._art, tier)), S = H / 100, q = 1.1 / S; // q ≈ one screen pixel
     const W = Math.ceil(H * (spec.wide || 2.0)) + 14, Hc = Math.ceil(H * 1.85) + 8;
     const [c, g] = A.canvas(W, Hc), P = pen2(g);
     const ox = Math.round(W * 0.42), oy = Hc - 3;
@@ -766,7 +766,8 @@
 
   // ---------- register sprites ----------
   // the cyclops also gets 'fly' frames: the battle shows them while he channels, i.e. while he holds a torn-up boulder overhead
-  for (const k in GIANTS) A.register(k === 'cyclops' ? 'cyclops' : k === 'troll' ? 'troll' : 'gi_' + k, (pose, tier) => biped(GIANTS[k], pose, tier), { fly: !!GIANTS[k].boulder, atkVars: ['sweep'] });
+  for (const k in GIANTS) GIANTS[k]._art = k === 'cyclops' ? 'cyclops' : k === 'troll' ? 'troll' : 'gi_' + k; // its key in G.ART_SHRINK
+  for (const k in GIANTS) A.register(GIANTS[k]._art, (pose, tier) => biped(GIANTS[k], pose, tier), { fly: !!GIANTS[k].boulder, atkVars: ['sweep'] });
   for (const k in GOLEMS) A.register('gi_' + k, (pose, tier) => golem(GOLEMS[k], pose, tier));
   A.register('gi_animated_armor', animatedArmor);
   for (const k in ELEM) A.register('gi_' + k, (pose, tier) => elemental(k, pose, tier));

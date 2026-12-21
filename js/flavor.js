@@ -229,6 +229,7 @@ G.FLAVOR.i = {
   gem_rare: 'Cut by a dwarf, polished by greed.',
   gem_epic: 'Hums at night. Nobody asks what it\'s humming.',
   gem_legendary: 'Worth a kingdom. Spend it on a cyclops.',
+  gem_prismatic: 'Every colour at once. The merchant swears it was like that when he found it.',
   pack_unit: 'Smells like wet dog and opportunity.',
   pack_unit_jumbo: 'Two more recruits who didn\'t read the fine print.',
   pack_spell: 'Do not open near an open flame. Or do.',

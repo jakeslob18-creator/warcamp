@@ -827,7 +827,7 @@
   // T3 black-plate barding (skull helm, spined back plates, wing pauldrons, bladed tail), full rune-lit wings, necrotic flame eyes
   function boneDragon(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3;
-    const k = (0.62 + tier * 0.06) * K, DW = 158, DH = 116, W = Math.ceil(DW * k), H = Math.ceil(DH * k);
+    const k = (0.62 + tier * 0.06) * K * G.artScale('u_skel_dragon', tier), DW = 158, DH = 116, W = Math.ceil(DW * k), H = Math.ceil(DH * k);
     const f = frame(W, H), P = f.P, g = f.g;
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), open = pose.atk ? 1 : 0, wing = pose.wing || 0;
     const bone = t3 ? '#eee8d8' : t2 ? '#ddd3b6' : '#c9ba92', boneS = shade(bone, -0.2), boneD = shade(bone, -0.42), boneF = shade(bone, -0.5);
@@ -1068,7 +1068,7 @@
   const AB = G.ABILITIES, PAS = G.PASSIVES;
   const fn = (api, k) => api && typeof api[k] === 'function';
   const st = (api, t, type, dur, pow, src) => { if (fn(api, 'status')) api.status(t, type, dur, pow, src); };
-  const dmg = (api, src, t, amt, o) => { const r = api.damage(src, t, amt, o || {}); return typeof r === 'number' ? r : amt * (1 - Math.min(90, t.armor || 0) / 100); };
+  const dmg = (api, src, t, amt, o) => { const r = api.damage(src, t, amt, o || {}); return typeof r === 'number' ? r : amt * (1 - G.armorPct(t.armor || 0) / 100); };
   const head = (u) => u.y - (u.alt || 0) - (u.z || 0) - u.spr.h * 0.6;
   const parts = (api, n, x, y, col, vx = 0, vy = 0, spread = 20) => { const P = api.B && api.B.parts; if (!P) return; for (let i = 0; i < n; i++) P.push({ k: 'p', x: x + (api.R() - 0.5) * 6, y, z: (api.R() * 6) | 0, vx: vx + (api.R() - 0.5) * spread, vy: vy + (api.R() - 0.5) * spread * 0.5, vz: 10 + api.R() * 20, life: 0.5 + api.R() * 0.5, c: col, s: 1 + (api.R() < 0.3 ? 1 : 0), g: 0, fade: 1 }); };
   const near = (api, u, list, r) => list.filter((v) => api.dist(u, v) < r + (v.rad || 0));

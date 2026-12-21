@@ -266,7 +266,7 @@ G.Sfx = (() => {
   const voice = (ctx, out, n, o) => ({ ctx, out, t: ctx.currentTime + 0.004, i: o.i || 0, v: o.vol == null ? 1 : Math.max(0, Math.min(1, o.vol)),
     p: st(o.pitch || 0) * (1 + (Math.random() - 0.5) * (UI.has(n) ? 0.015 : 0.09)) });
   return {
-    unlock, get muted() { return muted; },
+    unlock, get muted() { return muted; }, get ctx() { return ac; }, get out() { return master; }, // (ctx / out: the bus js/voice.js speaks into)
     toggle() { muted = !muted; try { localStorage.setItem('warcamp_mute', muted ? '1' : '0'); } catch (e) {} },
     get volume() { return vol; },
     set volume(v) { vol = Math.max(0, Math.min(1, v)); if (master) master.gain.value = 0.9 * vol; try { localStorage.setItem('warcamp_sfx_vol', String(vol)); } catch (e) {} },

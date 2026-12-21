@@ -167,7 +167,7 @@
   // o (optional): { pal, k, wings, frontLegs, neckL, head, chub, wingS, spikes, horns, veins, stinger, extra(g, P, at) }
   function drawDragon(color, pose, tier, o = {}) { const t0 = TONES; TONES = tonesHS; try { return drawDragon0(color, pose, tier, o); } finally { TONES = t0; } }
   function drawDragon0(color, pose, tier, o = {}) {
-    const pal = o.pal || DPAL[color], T = tier, k = (o.k || DK[T - 1]) * G.SCALE;
+    const pal = o.pal || DPAL[color], T = tier, k = (o.k || DK[T - 1]) * G.SCALE * (o.shrink || 1); // shrink: G.artScale (the biggest are drawn a notch smaller)
     const OY = 26, W = Math.ceil(170 * k), H = Math.ceil((112 + OY) * k);
     const [c, g] = A.canvas(W, H), used = trackColours(g), P = A.pen(g); g.scale(k, k); g.translate(0, OY);
     const wing = pose.wing || 0, flying = wing > 0, ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), sw2 = Math.cos(ph * Math.PI / 2);
@@ -527,10 +527,10 @@
     return frame(c, bx * k, (gy + OY) * k, (gy - 14) * k, { x: fxp, y: fyp, r: 14 * head * k });
   }
   for (const col of Object.keys(DPAL)) {
-    A.register('dragon_' + col, (pose, tier) => cached(`d|${col}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawDragon(col, pose, tier)), { fly: true, atkVars: ['claw', 'tail'] });
+    A.register('dragon_' + col, (pose, tier) => cached(`d|${col}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawDragon(col, pose, tier, { shrink: G.artScale('dragon_' + col, tier) })), { fly: true, atkVars: ['claw', 'tail'] });
   }
   // alias: packs, icons and old references keep working (adult red dragon art)
-  A.register('dragon', (pose) => cached(`d|red|3|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}`, () => drawDragon('red', pose, 3)), { fly: true });
+  A.register('dragon', (pose) => cached(`d|red|3|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}`, () => drawDragon('red', pose, 3, { shrink: G.artScale('dragon_red', 3) })), { fly: true });
 
   // ---------------------------------------------------------------------------------------------
   // WYVERN (epic): two legs, wings for arms, long poison-barbed tail
@@ -603,7 +603,7 @@
   }
   function drawWyvern(pose, tier) {
     return drawDragon('wyvern', pose, tier, {
-      pal: WPAL, k: [0.5, 0.56, 0.63][tier - 1], wings: true, frontLegs: false, neckL: 0.78, neckCtl: [9, -28], head: 1.08, chub: 0.95, wingS: [0.95, 1.05, 1.15][tier - 1],
+      pal: WPAL, k: [0.5, 0.56, 0.63][tier - 1], shrink: G.artScale('wyvern', tier), wings: true, frontLegs: false, neckL: 0.78, neckCtl: [9, -28], head: 1.08, chub: 0.95, wingS: [0.95, 1.05, 1.15][tier - 1],
       spikes: [3, 6, 9][tier - 1], stinger: tier >= 3 ? '#e8e0b0' : '#cfc390', veins: tier >= 3,
     });
   }
@@ -649,15 +649,15 @@
     g.restore();
   }
   function drawDrakeRider(pose, tier) {
-    const f = drawDragon('drake', pose, tier, { pal: KPAL, k: [0.37, 0.4, 0.43][tier - 1], wings: false, neckL: 0.52, head: 1.25, chub: 1.02, spikes: [3, 4, 6][tier - 1], veins: false, scars: false,
+    const f = drawDragon('drake', pose, tier, { pal: KPAL, k: [0.37, 0.4, 0.43][tier - 1], shrink: G.artScale('drake_rider', tier), wings: false, neckL: 0.52, head: 1.25, chub: 1.02, spikes: [3, 4, 6][tier - 1], veins: false, scars: false,
       extra: (g, P, at) => drawRiderOn(g, P, at, tier, pose) });
-    const kk = [0.37, 0.4, 0.43][tier - 1] * G.SCALE;
+    const kk = [0.37, 0.4, 0.43][tier - 1] * G.SCALE * G.artScale('drake_rider', tier);
     f.face = { x: f.face.x - 14 * kk, y: f.face.y - 8 * kk, r: f.face.r * 1.5 };
     return f;
   }
   A.register('drake_rider', (pose, tier) => cached(`r|${tier}|${pose.walk || 0}|${pose.atk || 0}`, () => drawDrakeRider(pose, tier)));
   // the drake with its empty saddle: the mount that crashes down when its kobold is thrown
-  A.register('drake_mount', (pose, tier) => cached(`rm|${tier}|${pose.walk || 0}|${pose.atk || 0}`, () => drawDragon('drake', pose, tier, { pal: KPAL, k: [0.37, 0.4, 0.43][tier - 1], wings: false, neckL: 0.52, head: 1.25, chub: 1.02, spikes: [3, 4, 6][tier - 1], veins: false, scars: false,
+  A.register('drake_mount', (pose, tier) => cached(`rm|${tier}|${pose.walk || 0}|${pose.atk || 0}`, () => drawDragon('drake', pose, tier, { pal: KPAL, k: [0.37, 0.4, 0.43][tier - 1], shrink: G.artScale('drake_rider', tier), wings: false, neckL: 0.52, head: 1.25, chub: 1.02, spikes: [3, 4, 6][tier - 1], veins: false, scars: false,
     extra: (g, P, at) => drawRiderOn(g, P, at, tier, Object.assign({}, pose, { noRider: true })) })));
 
   // ---------------------------------------------------------------------------------------------
@@ -668,7 +668,7 @@
   // and throat plates, a ringed tail, then the palette-snapping finish. OX: room on the left so the tail tip isn't cut off)
   function drawHydra(pose, tier, n) { const t0 = TONES; TONES = tonesHS; try { return drawHydra0(pose, tier, n); } finally { TONES = t0; } }
   function drawHydra0(pose, tier, n) {
-    const T = tier, k = [0.44, 0.49, 0.54][T - 1] * G.SCALE, OY = 30, OX = 20;
+    const T = tier, k = [0.44, 0.49, 0.54][T - 1] * G.SCALE * G.artScale('hydra', T), OY = 30, OX = 20;
     const W = Math.ceil((170 + OX) * k), H = Math.ceil((112 + OY) * k), [c, g] = A.canvas(W, H), used = trackColours(g), P = A.pen(g);
     g.scale(k, k); g.translate(OX, OY);
     const px = 1 / k, stp = Math.max(3.2, 4.4 * px), sp = Math.max(2.8, 4 * px);

@@ -254,7 +254,7 @@
     };
   }
   function rocGen(pose, T) { // a great raptor; ~1.25× the phoenix
-    const s = [2.38, 2.67, 3][T - 1], W = 80 * s, H = 70 * s, [c, g, P] = cv(W, H);
+    const s = [2.38, 2.67, 3][T - 1] * G.artScale('elf_roc', T), W = 80 * s, H = 70 * s, [c, g, P] = cv(W, H);
     const fly = !!pose.wing, mode = fly ? pose.wing : 0, atk = pose.atk || 0, ph = pose.walk || 0;
     const cx = W * 0.52, fy = H - 12 * s, by = fly ? fy - 14 * s - (mode === 1 ? 1.2 : -0.8) * s : fy - 9.4 * s;
     const pal = ROC[T - 1];

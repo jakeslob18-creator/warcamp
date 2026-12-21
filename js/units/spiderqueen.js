@@ -27,7 +27,7 @@
 
   // ================================================================ THE QUEEN
   function queen(pose, T) {
-    const s = 1 + (T - 1) * 0.08, k = K * s, CW = 104, CH = 70;
+    const s = 1 + (T - 1) * 0.08, k = K * s * G.artScale('beast_spiderqueen', T), CW = 104, CH = 70;
     const [c, g] = A.canvas(Math.ceil(CW * k), Math.ceil(CH * k)), P = A.pen(g); g.scale(k, k);
     const R = A.rng(733 + T * 11), pal = PAL[T - 1];
     const walk = pose.walk || 0, ph = walk * PI / 2, atk = pose.atk || 0, shoot = !!pose.shoot, rear = atk === 1, bite = atk === 2;

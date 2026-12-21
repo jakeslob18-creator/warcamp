@@ -16,7 +16,16 @@ for (const id of ['minotaur', 'wyvern', 'hydra', 'cerberus', 'red_dragon', 'whit
 // beasts trimmed from the player's pool (packs, shops, events, summons) but still met in the wild as enemies and den
 // escorts: the generic vermin and the extra wolf packs (Wolves stay; Ice Wolves were already enemy-only)
 for (const id of ['giant_rats', 'wild_boars', 'dire_wolves', 'worgs']) if (G.UNITS[id]) G.UNITS[id].enemyOnly = true;
+// does gem g evolve this card? A rarity's gem fits units of that rarity; the Prismatic gem fits any unit. Never a spell,
+// a unit already at tier 3, or a mythic (mythics don't evolve)
+G.gemFits = (g, cd) => { const d = cd && cd.kind !== 'spell' && G.UNITS[cd.id]; return !!d && (cd.tier || 1) < 3 && d.rarity !== 'mythic' && g !== 'mythic' && (g === 'prismatic' || d.rarity === g); };
+G.ELITE_PACK_PRICE = { unit: 18, spell: 15 }; // (a plain jumbo is $7; an epic card $12, a legendary $18)
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
+// the enemy curve by difficulty d (stage + column / 7): army budget = base + per·d (+1 at a fortress); each enemy is tier 2
+// with chance t2·d and tier 3 with chance t3·(d − t3from); the army's leader is tier 1 + floor(d / leaderStep)
+G.ENEMY_CURVE = { base: 1.5, per: 2.1, t2: 0.35, t3: 0.15, t3from: 3, leaderStep: 3 }; // v0.9.16 (rarer epics and up for the player): was per 2.4, t3 0.3, leaderStep 2
+// gold for a win, by kind of fight
+G.WIN_GOLD = { battle: 10, elite: 15, ambush: 15, boss: 20, tame: 6, mimic: 6 };
 G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by stage (1-x, 2-x, 3-x); any later stage stays legendary
 G.tameRarity = (st) => G.TAME_RARITY[Math.min(G.TAME_RARITY.length - 1, Math.floor((st || 0) / 3))];
 // den fights per stage (1-1 ... 3-3): [the alpha's tier (it also gets the boss bonus), how many lesser beasts (one rarity
@@ -24,7 +33,10 @@ G.tameRarity = (st) => G.TAME_RARITY[Math.min(G.TAME_RARITY.length - 1, Math.flo
 // stage wins a bit over half the time (beasts/sim.js)
 // v0.9.12: [beast tier, escorts, escort tier, pack leader health ×, attack ×]. The rare / epic / legendary beast is tier 1 at
 // X-1 and tier 2 from X-2 (the card you tame matches it); dens stay hard through a tougher pack leader and more escorts
-G.BEAST_DEN = { stages: [[1, 1, 1, 1.3, 1.1], [2, 2, 1, 1.6, 1.25], [2, 4, 2, 2.0, 1.35], [1, 4, 2, 2.2, 1.4], [2, 6, 2, 2.8, 1.6], [2, 6, 2, 3.8, 1.8], [1, 6, 2, 4.2, 1.9], [2, 6, 2, 3.8, 1.9], [2, 7, 2, 3.8, 1.9]] };
+G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (each alpha ~55-70% for the stage's typical warband)
+  stages: [[1, 1, 1, 1.2, 1.1], [2, 2, 1, 1.6, 1.25], [2, 5, 2, 2.4, 1.4], [1, 4, 2, 2.2, 1.4], [2, 5, 2, 1.7, 1.45], [2, 6, 2, 3.2, 1.75], [1, 5, 2, 2.0, 1.55], [2, 4, 2, 1.8, 1.5], [2, 4, 2, 2.05, 1.55]],
+  // was [[1,1,1,1.3,1.1],[2,2,1,1.6,1.25],[2,4,2,2.0,1.35],[1,4,2,2.2,1.4],[2,6,2,2.8,1.6],[2,6,2,3.8,1.8],[1,6,2,4.2,1.9],[2,6,2,3.8,1.9],[2,7,2,3.8,1.9]]
+  alpha: { hill_giant: 0.7, forest_troll: 0.8, cyclops: 0.95, giant_ape: 0.95, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.3, spider_queen: 1.15 } };
 // ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
 G.Run = (() => {
   const SAVE = 'warcamp_run_v1';
@@ -50,6 +62,8 @@ G.Run = (() => {
     insertCard(L, c) { const i = L.findIndex((o) => G.cardOrder(c, o) < 0); if (i < 0) L.push(c); else L.splice(i, 0, c); },
     load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.started) { d.hand = (d.hand || []).filter((c) => G.UNITS[c.id]); d.spells = (d.spells || []).filter((c) => G.SPELLS[c.id]); if (d.shop) d.shop.slots = (d.shop.slots || []).filter((o) => o.item || (o.card && (G.UNITS[o.card.id] || G.SPELLS[o.card.id]))); RN.s = d; R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
     hasSave() { try { const d = JSON.parse(localStorage.getItem(SAVE)); return !!(d && d.started); } catch (e) { return false; } },
+    saveInfo() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (!d || !d.started) return null; const st = d.stage || 0;
+      return { where: `${Math.floor(st / 3) + 1}-${(st % 3) + 1}`, units: (d.hand || []).filter((c) => c.kind !== 'spell').length, money: d.money || 0 }; } catch (e) { return null; } },
     clear() { try { localStorage.removeItem(SAVE); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
     teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 2 : 0) + (RN.s.bonusTeam || 0),
@@ -73,13 +87,26 @@ G.Run = (() => {
       const c = { uid: G.uid(), id: card.id, kind: card.kind, tier: card.tier || 1 };
       RN.insertCard(card.kind === 'spell' ? RN.s.spells : RN.s.hand, c); return { ok: true, card: c };
     },
-    sell(card) { const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } },
+    // softlock guard: you always keep at least one unit that fits your team size (a mythic found early can't be fielded yet,
+    // so selling everything else would leave you with nothing to put on the field)
+    fieldable(card) { const d = card && card.kind !== 'spell' && G.UNITS[card.id]; return !!d && d.cost <= RN.teamMax(); },
+    canLose(card) { if (!card || card.kind === 'spell' || !RN.fieldable(card)) return true; return RN.s.hand.some((o) => o !== card && RN.fieldable(o)); },
+    sell(card) { if (!RN.canLose(card)) return false; const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } return true; },
 
     // ---- random cards with the rarity weights ----
+    // the odds of each rarity, in percent. Base 50 / 28 / 15 / 5 / 1.75 / 0.25 for every pack and shop. The special
+    // (elite path) merchants triple the chance of epic, legendary and mythic, the Four-Leaf Clover doubles it, and the
+    // two stack (6x). The extra comes out of the lower rarities in proportion; special merchants still sell no commons.
+    rarityOdds(mode) {
+      const base = G.RARITIES.map((r) => r.weight), tot = base.reduce((a, b) => a + b, 0), p = base.map((v) => (v / tot) * 100);
+      if (mode === 'starter') return p.map((v, i) => (G.RARITIES[i].id === 'legendary' || G.RARITIES[i].id === 'mythic' ? 0 : v)); // the free starter pack: nothing above epic
+      const k = (mode === 'special' || mode === 'elite' ? 3 : 1) * (RN.s && RN.has('clover') ? 2 : 1), hi = (i) => i >= G.RAR.epic.idx; // 'elite': the elite merchants' booster packs
+      const high = p.map((v, i) => (hi(i) ? v * k : 0)), lowOK = p.map((v, i) => (!hi(i) && !(mode === 'special' && i === G.RAR.common.idx) && !(mode === 'elite' && i !== G.RAR.rare.idx) ? v : 0)); // elite packs: rare or better only
+      const left = 100 - high.reduce((a, b) => a + b, 0), lowTot = lowOK.reduce((a, b) => a + b, 0);
+      return p.map((v, i) => (hi(i) ? high[i] : lowTot > 0 ? (lowOK[i] / lowTot) * left : 0));
+    },
     rollRarity(mode) {
-      // elite path merchants: rare / epic / legendary / mythic odds roughly tripled
-      const w = mode === 'special' ? [0, 10, 43.5, 27, 18, 1.5] : mode === 'starter' ? G.RARITIES.map((r) => (r.id === 'legendary' || r.id === 'mythic' ? 0 : r.weight)) : // the free starter pack: nothing above epic
-         RN.has('clover') ? [30, 27, 24, 11, 6.5, 1.5] : G.RARITIES.map((r) => r.weight); // mythics halved everywhere, the difference goes to rares
+      const w = RN.rarityOdds(mode);
       let x = rnd() * w.reduce((a, b) => a + b, 0);
       for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return G.RARITIES[i].id; }
       return 'common';
@@ -97,19 +124,22 @@ G.Run = (() => {
     starterPack() { return RN.packCards('unit', false, 'starter'); }, // a normal creature pack's odds, minus legendaries and mythics
 
     // ---- shop ----
-    // After-battle shop: rerollable cards + relic + packs. Path merchant (special): 5 elite slots (cards and items), no rerolls, no packs.
+    // After-battle shop: rerollable cards + relic + packs. Path merchant (special): 5 elite slots (cards and items), no rerolls; elite packs from world 2.
     newShop(special) {
       const mk = (kind) => { const jumbo = rnd() < 0.22; return { kind, jumbo, price: RN.price(jumbo ? 7 : 5) }; };
-      const packs = special ? [] : [mk('unit'), mk('spell')]; if (!special && RN.has('wagon')) packs.push(mk(rnd() < 0.6 ? 'unit' : 'spell'));
-      const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs, relic: null, relicPrice: RN.price(20), qmApplied: RN.has('quartermaster') };
+      // elite merchants from world 2 on (2-1 … 3-3) also stock one elite Creature and one elite Magic pack: always jumbo, rare or
+      // better only, epic and up at the merchant's tripled odds, and dear
+      const packs = special ? (RN.s.stage >= 3 ? [{ kind: 'unit', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.unit) }, { kind: 'spell', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.spell) }] : [])
+        : [mk('unit'), mk('spell')]; if (!special && RN.has('wagon')) packs.push(mk(rnd() < 0.6 ? 'unit' : 'spell'));
+      const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs, relic: null, relicPrice: RN.price(RN.s.stage === 0 ? 10 : 20), qmApplied: RN.has('quartermaster') };
       RN.fillSlots();
       const left = Object.keys(G.RELICS).filter((r) => !s.relics.includes(r));
       if (left.length && !special) s.shop.relic = pick(left);
     },
     randomItem() {
       const left = Object.keys(G.RELICS).filter((r) => !RN.s.relics.includes(r)), x = rnd();
-      if (x < 0.55) { const rar = pick(['uncommon', 'rare', 'rare', 'epic', 'epic', 'legendary']); return { item: { type: 'gem', rarity: rar }, price: RN.price({ uncommon: 10, rare: 15, epic: 22, legendary: 30 }[rar]) }; }
-      if (x < 0.8 && left.length) return { item: { type: 'relic', id: pick(left) }, price: RN.price(18) };
+      if (x < 0.55) { const rar = rnd() < 0.12 ? 'prismatic' : pick(['uncommon', 'rare', 'rare', 'epic', 'epic', 'legendary']); return { item: { type: 'gem', rarity: rar }, price: RN.price({ uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }[rar]) }; } // 1 gem in 8 is Prismatic (any rarity): dearer than a Legendary one
+      if (x < 0.8 && left.length) return { item: { type: 'relic', id: pick(left) }, price: RN.price(RN.s.stage === 0 ? 9 : 18) }; // (half price in 1-1)
       return { item: { type: 'muster' }, price: RN.price(15) };
     },
     fillSlots() { const sh = RN.s.shop; sh.slots = [];
@@ -127,6 +157,7 @@ G.Run = (() => {
       const d = (p) => (p > 0 && isFinite(p) ? Math.max(1, Math.round(p * 0.75)) : p);
       for (const o of sh.slots || []) if (o && o.price != null) o.price = d(o.price); for (const p of sh.packs || []) if (p && p.price != null) p.price = d(p.price); if (sh.relicPrice) sh.relicPrice = d(sh.relicPrice); },
     itemInfo(it) {
+      if (it.type === 'gem' && it.rarity === 'prismatic') return { name: 'Prismatic Gemstone', desc: 'Evolves any unit one tier, whatever its rarity, no duplicate needed. (Mythics never evolve.)', col: '#e6d6ff' };
       if (it.type === 'gem') return { name: `${G.RAR[it.rarity].name} Gemstone`, desc: `Evolves any ${G.RAR[it.rarity].name.toLowerCase()} unit one tier, no duplicate needed.`, col: G.RAR[it.rarity].color };
       if (it.type === 'relic') return { name: G.RELICS[it.id].name, desc: G.RELICS[it.id].desc + ' (Relic, lasts the whole run.)', col: '#ffc531' };
       return { name: 'Muster Horn', desc: '+1 team size for the rest of the run.', col: '#6aa8ff' };
@@ -139,7 +170,7 @@ G.Run = (() => {
       const s = RN.s, lines = [];
       const interest = Math.min(RN.has('warchest') ? 10 : 5, Math.floor(s.money / 10));
       const sea = G.Sea && G.Sea.kinds && G.Sea.kinds[kind]; // a fight at sea (js/sea.js): its own line; the plunder comes after
-      lines.push(sea ? [sea.won, sea.reward] : [kind === 'ambush' ? 'Ambush repelled' : kind === 'mimic' ? 'Mimic slain' : 'Territory claimed', kind === 'elite' || kind === 'ambush' ? 15 : kind === 'boss' ? 20 : kind === 'tame' || kind === 'mimic' ? 6 : 10]);
+      lines.push(sea ? [sea.won, sea.reward] : [kind === 'ambush' ? 'Ambush repelled' : kind === 'mimic' ? 'Mimic slain' : 'Territory claimed', G.WIN_GOLD[kind] != null ? G.WIN_GOLD[kind] : G.WIN_GOLD.battle]);
       if (unused > 0) lines.push([`Unused team slots ×${unused}`, unused]);
       if (interest) lines.push([`Interest ($1 per $10)`, interest]);
       if (RN.has('trophies')) lines.push(['Trophy Rack', 3]);
@@ -157,9 +188,9 @@ G.Run = (() => {
         const n = 2 + ((rnd() * 3) | 0), col = [];
         for (let i = 0; i < n; i++) {
           let type = c === 1 ? 'battle' : rollType();
-          if (c === 4 && i === 0) type = 'shop';
-          if (c === 6 && i === n - 1) type = rnd() < 0.5 ? 'shop' : 'event';
-          const nd = { id: `n${c}_${i}`, col: c, y: (i + 0.5) / n + (rnd() - 0.5) * 0.08, type }; nodes.push(nd); col.push(nd);
+          let fixed = false; if (c === 4 && i === 0) { type = 'shop'; fixed = true; }
+          if (c === 6 && i === n - 1) { type = rnd() < 0.5 ? 'shop' : 'event'; fixed = true; }
+          const nd = { id: `n${c}_${i}`, col: c, y: (i + 0.5) / n + (rnd() - 0.5) * 0.08, type, fixed }; nodes.push(nd); col.push(nd);
           if (type === 'tame') nd.beast = RN.pickBeast(RN.s.stage); // the den's beast is known on the map (hover / hold the node)
         }
         prev.push(col);
@@ -170,6 +201,11 @@ G.Run = (() => {
         A.forEach((a, i) => { const j = Math.round((i / Math.max(1, A.length - 1)) * (Bc.length - 1)); edges.push([a.id, Bc[j].id]); if (rnd() < 0.45 && Bc[j + 1]) edges.push([a.id, Bc[j + 1].id]); });
         Bc.forEach((b) => { if (!edges.some((e) => e[1] === b.id)) { const a = A[Math.min(A.length - 1, Math.round((Bc.indexOf(b) / Math.max(1, Bc.length - 1)) * (A.length - 1)))]; edges.push([a.id, b.id]); } });
       }
+      // no merchant straight after another merchant on any path: the later one (or, if that one is a fixed stop, the
+      // earlier one) becomes a battle, an event or an elite fight instead
+      const byId = Object.fromEntries(nodes.map((nd) => [nd.id, nd])), notShop = () => { let x = rnd() * 71; for (const [t, w] of [['battle', 42], ['event', 18], ['elite', 11]]) { x -= w; if (x <= 0) return t; } return 'battle'; };
+      for (let pass = 0; pass < 3; pass++) for (const [a, b2] of edges) { const A = byId[a], Bn = byId[b2]; if (A.type === 'shop' && Bn.type === 'shop') { if (!Bn.fixed) Bn.type = notShop(); else if (!A.fixed) A.type = notShop(); else Bn.type = 'event'; } }
+      for (const nd of nodes) delete nd.fixed;
       RN.s.map = { nodes, edges }; RN.s.node = 'start'; RN.s.visited = ['start'];
     },
     nextNodes() { return RN.s.map.edges.filter((e) => e[0] === RN.s.node).map((e) => RN.s.map.nodes.find((n) => n.id === e[1])); },
@@ -189,7 +225,8 @@ G.Run = (() => {
     beastDen() {
       const st = RN.s.stage, rar = G.tameRarity(st), S = G.BEAST_DEN.stages, [tier, n, escT, aHp, aAtk] = S[Math.min(S.length - 1, st)];
       const id = RN.denBeast() || RN.pickBeast(st), tame = tier;
-      const army = [{ card: { id, kind: 'unit', tier, boss: true, tame, uid: 'w0', alphaHp: aHp || 1, alphaAtk: aAtk || 1 }, x: 490, y: 146, wild: true }];
+      const af = (G.BEAST_DEN.alpha && G.BEAST_DEN.alpha[id]) || 1; // per-beast evener: health × af, attack × √af (the hill giant hits far harder than its stats say; the yeti far softer)
+      const army = [{ card: { id, kind: 'unit', tier, boss: true, tame, uid: 'w0', alphaHp: (aHp || 1) * af, alphaAtk: (aAtk || 1) * Math.sqrt(af) }, x: 490, y: 146, wild: true }];
       const lo = G.RAR[rar].idx - 1, race = G.UNITS[id].race;
       const pool = G.tameables().filter((d) => G.RAR[d.rarity].idx === lo && d.id !== id), kin = pool.filter((d) => d.race === race);
       for (let i = 0; i < n; i++) { const e = pick(kin.length && rnd() < 0.6 ? kin : pool.length ? pool : [G.UNITS.dire_wolves]);
@@ -208,7 +245,7 @@ G.Run = (() => {
       if (kind === 'boss' && RN.s.orcusPhase === 2 && G.Orcus && G.Orcus.isFinal(kind, RN.s)) return G.Orcus.army2(); // reloaded mid-way through Orcus's last stand: his last form (js/units/orcus.js)
       // fortress: only slightly bigger army; its leader is one rarity step higher
       const maxRar = Math.min(5, 1 + Math.floor(d * 0.9));
-      let budget = 1.5 + d * 2.4 + (kind === 'elite' ? 1 : 0);
+      const EC = G.ENEMY_CURVE; let budget = EC.base + d * EC.per + (kind === 'elite' ? 1 : 0);
       const bk = G.BIOME_KEYS[st] || 'forest', home = G.BIOME_RACES[bk] || ['Goblins', 'Orcs'];
       const pool = Object.values(G.UNITS).filter((u) => !u.hidden && G.RAR[u.rarity].idx <= Math.min(maxRar, 3) && u.rarity !== 'mythic');
       const races = [pick(home), pick(home)];
@@ -218,7 +255,7 @@ G.Run = (() => {
         const fav = biomeFav.filter((u) => u.cost <= budget + 0.5);
         const opts = fav.length && rnd() < 0.45 ? fav : pool.filter((u) => u.cost <= budget + 0.5 && (races.includes(u.race) || rnd() < 0.2));
         if (!opts.length) break; const u = pick(opts); budget -= u.cost;
-        const tier = Math.min(3, 1 + (rnd() < d * 0.35 ? 1 : 0) + (rnd() < (d - 3) * 0.3 ? 1 : 0));
+        const tier = Math.min(3, 1 + (rnd() < d * EC.t2 ? 1 : 0) + (rnd() < (d - EC.t3from) * EC.t3 ? 1 : 0));
         army.push({ card: { id: u.id, kind: 'unit', tier, uid: 'e' + army.length } });
       }
       // place: melee in front, ranged behind
@@ -233,7 +270,7 @@ G.Run = (() => {
       else if (st > 0 || col >= 3 || kind === 'elite') {
         const lr = Math.min(kind === 'elite' ? 4 : 3, maxRar + (kind === 'elite' ? 1 : 0)), lo = Math.min(kind === 'elite' ? 3 : 2, lr - 1);
         const bp = Object.values(G.UNITS).filter((u) => !u.hidden && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && u.cost >= 2);
-        if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / 2)), boss: true, uid: 'b' }, x: kind === 'elite' ? 548 : 580, y: 120 + rnd() * 50 });
+        if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / EC.leaderStep)), boss: true, uid: 'b' }, x: kind === 'elite' ? 548 : 580, y: 120 + rnd() * 50 });
       }
       return army;
     },
@@ -243,11 +280,11 @@ G.Run = (() => {
     rollEvent() {
       const x = rnd(), map = RN.has('treasuremap'), extra = map ? 4 : 0;
       if (x < 0.35) return { type: 'gold', amount: 6 + ((rnd() * 10) | 0) + (map ? 6 : 0), extraGold: 0 };
-      if (x < 0.6) { const r = RN.rollRarity(); return { type: 'gem', rarity: r === 'mythic' ? 'legendary' : r, extraGold: extra }; }
+      if (x < 0.6) { const r = RN.rollRarity(); return { type: 'gem', rarity: rnd() < 0.08 ? 'prismatic' : r === 'mythic' ? 'legendary' : r, extraGold: extra }; } // now and then the cache holds a Prismatic gem
       if (x < 0.85) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3), extraGold: extra };
       return { type: 'card', card: RN.randomCard('unit'), extraGold: extra };
     },
-    useGem(gemIdx, card) { const g = RN.s.gems[gemIdx]; if (!g || G.UNITS[card.id].rarity !== g || (card.tier || 1) >= 3 || g === 'mythic') return false; card.tier = (card.tier || 1) + 1; RN.s.gems.splice(gemIdx, 1); return true; },
+    useGem(gemIdx, card) { const g = RN.s.gems[gemIdx]; if (!g || !G.gemFits(g, card)) return false; card.tier = (card.tier || 1) + 1; RN.s.gems.splice(gemIdx, 1); return true; },
     rnd, pick,
   };
   return RN;

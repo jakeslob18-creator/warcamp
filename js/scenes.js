@@ -3,18 +3,23 @@ G.battleSpeed = (v) => { if (v != null) { G._bspd = v; try { localStorage.setIte
   if (G._bspd == null) { let k = 1; try { k = parseFloat(localStorage.getItem('warcamp.speed')) || 1; } catch (e) {} G._bspd = [0.5, 1, 2, 3].includes(k) ? k : 1; } return G._bspd; }; // the battle speed you last picked
 G.FIELD_H = G.FIELD_H || 272; G.ZONE_X = 300; // ZONE_X is for a 640-wide field; battles scale it to their width
 
-// trait list (left side of the battlefield); tap a row for details
+// trait chips (left side of the battlefield): a small tile per trait with its icon, the count fielded and a pip per
+// threshold (filled when reached), two to a row. Name and bonuses show on hover / press-and-hold; a tap opens the full card
 G.drawTraits = (c, cards, x, y, t, activeOnly) => {
   if (!G.activeTraits || !cards.length) return;
-  const list = G.activeTraits(cards).filter((tr) => tr.count > 0 && (!activeOnly || tr.level > 0)).slice(0, 9);
+  const list = G.activeTraits(cards).filter((tr) => tr.count > 0 && (!activeOnly || tr.level > 0)).slice(0, 12);
+  const W = 38, H = 14, GX = 2, GY = 2, COLS = 2;
   list.forEach((tr, i) => {
-    const yy = y + i * 17, on = tr.level > 0, w = 112;
-    c.fillStyle = on ? 'rgba(60,40,10,0.82)' : 'rgba(14,10,18,0.7)'; c.fillRect(x, yy, w, 15);
-    c.fillStyle = on ? '#ffd23a' : '#5a5068'; c.fillRect(x, yy, 3, 15);
-    G.txt(c, tr.name, x + 7, yy + 8, on ? '#ffe9a0' : '#cfc6d8', 10);
-    const th = tr.thresholds, nxt = tr.next || th[th.length - 1];
-    G.txt(c, `${tr.count}/${nxt}`, x + w - 4, yy + 8, on ? '#fff' : '#a098b0', 10, 'right');
-    G.hit(x, yy, w, 15, { info: { trait: tr }, click: () => G.traitPopup(tr) });
+    const xx = x + (i % COLS) * (W + GX), yy = y + Math.floor(i / COLS) * (H + GY), on = tr.level > 0, col = tr.color || (G.TRAITS[tr.id] || {}).color || '#ffd23a';
+    c.fillStyle = 'rgba(12,8,14,0.78)'; c.fillRect(xx, yy, W, H);
+    if (on) { c.globalAlpha = 0.28; c.fillStyle = col; c.fillRect(xx, yy, W, H); c.globalAlpha = 1; }
+    c.strokeStyle = on ? col : 'rgba(120,110,135,0.55)'; c.lineWidth = 1; c.strokeRect(xx + 0.5, yy + 0.5, W - 1, H - 1);
+    const ic = G.icons[tr.icon || (G.TRAITS[tr.id] || {}).icon];
+    if (ic) { c.globalAlpha = on ? 1 : 0.5; c.drawImage(ic, xx + 2, yy + 2, 10, 10); c.globalAlpha = 1; }
+    const th = tr.thresholds || [], px = xx + W - 3 - th.length * 4;
+    th.forEach((_, k) => { const reached = tr.level > k; c.fillStyle = '#140c10'; c.fillRect(px + k * 4, yy + 4, 3, 6); c.fillStyle = reached ? '#ffd23a' : 'rgba(150,140,165,0.45)'; c.fillRect(px + k * 4 + (reached ? 0 : 1), yy + (reached ? 4 : 5), reached ? 3 : 1, reached ? 6 : 4); });
+    G.txt(c, `${tr.count}`, px - 2, yy + 7.5, on ? '#fff' : '#a098b0', 10, 'right');
+    G.hit(xx, yy, W, H, { info: { trait: tr }, click: () => G.traitPopup(tr) });
   });
 };
 G.traitPopup = (tr) => {
@@ -149,9 +154,10 @@ G.BattleScene = (kind, col = 0) => {
     };
   }
   function finish() {
+    G.DRAW_LINE = G.DRAW_LINE || "Well, all the enemies are dead, but you can't really take territory without any troops. Your camp collapses.";
     const won = B.winner === 0, fake = !!(ORC && ORC.fake()); // fake: Orcus's false victory (the box shows; nothing is paid or tallied until he falls for good)
     s.inBattle = null; if (won && kind === 'boss' && !fake) s.bossCleared = true; // saved below: a reload won't restart a finished fight
-    res = { won, lines: [], total: 0, shown: 0, t: 0, tame: null };
+    res = { won, lines: [], total: 0, shown: 0, t: 0, tame: null, draw: !won && !!B.draw }; // draw: both armies fell together
     if (!fake) s.stats.kills += B.units.filter((u) => u.team === 1 && !u.alive).length;
     if (G.runTally && kind !== 'tutorial' && !fake) G.runTally(B, won); // run-long damage / tanking per card (the MVP), our losses (js/runend.js)
     if (ORC) ORC.onFinish(won);
@@ -166,7 +172,7 @@ G.BattleScene = (kind, col = 0) => {
   }
   function cont() {
     if (SEAK) { RN.save(); G.Sea.after(SEAK, res.won); return; } // at sea: plunder (or losses), then landfall at the next level
-    if (!res.won) { if (kind === 'tame' || kind === 'mimic' || kind === 'ambush') { G.go(G.MapScene()); return; } /* optional / surprise fights: a loss sends you back to the map */ RN.clear(); G.go(G.GameOverScene('Your army was routed.')); return; }
+    if (!res.won) { if (kind === 'tame' || kind === 'mimic' || kind === 'ambush') { G.go(G.MapScene()); return; } /* optional / surprise fights: a loss sends you back to the map */ RN.clear(); G.go(G.GameOverScene(res.draw ? 'Every enemy fell, and so did every last one of yours.' : 'Your army was routed.')); return; }
     if (res.tame && res.tame.ok) { const r = RN.addCard(res.tame.card); if (!r.ok) G.toast(r.msg + ' — the beast wanders off', '#ff7a7a'); }
     RN.save();
     if (kind === 'boss') { G.go(G.StageClearScene()); return; }
@@ -266,7 +272,11 @@ G.BattleScene = (kind, col = 0) => {
       G.txt(c, tt, G.W - 9, FH + 13, tcol, fs, 'right', true, true); }
     const pw = Math.min(11, 162 / tm); for (let i = 0; i < tm; i++) { c.fillStyle = '#140c10'; c.fillRect(mx + i * pw, FH + 22, pw - 1, 9); c.fillStyle = i < cu ? (blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff') : '#3a3040'; c.fillRect(mx + i * pw + 1, FH + 23, pw - 3, 7); }
     G.txt(c, `Unused slots pay +$${Math.max(0, tm - cu)}`, mx, FH + 41, '#7dff8a', 10);
-    G.button(c, 'FIGHT!', mx + 14, FH + 50, 140, 26, '#c0402a', () => { phase = 'fight'; remember(); B.start(); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
+    // battle speed, picked before the fight (it sticks for later fights, and the in-fight button starts from it)
+    [0.5, 1, 2, 3].forEach((v, k) => { const on = speed === v, bx = mx - 3 + k * 22;
+      G.button(c, `${v === 0.5 ? '½' : v}×`, bx, FH + 50, 21, 26, on ? '#b07a1e' : '#4a3e58', () => { speed = v; G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: on ? 12 : 11 });
+      if (on) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(bx - 0.5, FH + 49.5, 22, 28); } });
+    G.button(c, 'FIGHT!', mx + 88, FH + 50, 79, 26, '#c0402a', () => { phase = 'fight'; remember(); B.start(); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
     if (kind === 'tutorial' && !placed.length) G.txt(c, 'Drag your card onto the blue zone', 150, FH - 14, '#ffd23a', 13);
     if (cam.z === 1 && kind === 'tutorial') G.txt(c, 'Scroll or pinch to zoom · drag the ground to pan', G.W - 170, FH - 10, '#cfc6d8', 9, 'center');
     if (ghost) {
@@ -281,7 +291,7 @@ G.BattleScene = (kind, col = 0) => {
     const K = G.CARD_K || 1, cw = Math.round(46 * K), ch = Math.round(64 * K), fy = Math.min(FH + 19, G.H - ch - 2), step = Math.min(cw + 3, placed.length > 1 ? (G.W - 340 - cw) / (placed.length - 1) : cw);
     placed.forEach((p) => { const alive = B.units.filter((u) => u.alive && u.team === 0 && u.card === p.card).length;
       G.drawCard(c, p.card, x, fy, cw, ch, { time: t, dim: !alive }); G.hit(x, fy, step, ch, { info: p.card });
-      if (!alive) c.drawImage(G.icons.skull, x + cw / 2 - 10, fy + ch / 2 - 12, 20, 20);
+      if (!alive) { const ks = Math.min(20, Math.round(ch * 0.26)); c.drawImage(G.icons.skull, Math.round(x + cw / 2 - ks / 2), Math.round(fy + ch * 0.36 - ks / 2), ks, ks); } // sized to the card, on the art between the top badges and the name plate
       else { const by = Math.max(FH + 4, fy - 14); c.fillStyle = '#140c10'; c.fillRect(x + cw / 2 - 10, by, 20, 12); c.strokeStyle = 'rgba(125,255,138,0.45)'; c.lineWidth = 1; c.strokeRect(x + cw / 2 - 9.5, by + 0.5, 19, 11); G.txt(c, `×${alive}`, x + cw / 2, by + 6.5, '#7dff8a', 10, 'center', false); }
       x += step; });
     x = Math.max(x + cw - step + 12, G.W - 310);
@@ -376,8 +386,9 @@ G.BattleScene = (kind, col = 0) => {
     if (!res.won) {
       const soft = kind === 'tame' || kind === 'mimic' || kind === 'ambush' || !!SEAK;
       G.txt(c, SEAK ? G.Sea.kinds[SEAK].lost : kind === 'tame' ? 'The beast escaped' : kind === 'mimic' ? 'The mimic scuttled off' : kind === 'ambush' ? 'You broke out and fled' : 'DEFEAT', (x + w / 2), y + 44, '#ff6a5a', 26, 'center', true, true);
-      G.txt(c, SEAK ? G.Sea.kinds[SEAK].lostSub : soft ? 'No reward this time, but your camp stands.' : 'Your camp has fallen. The run is over.', (x + w / 2), y + 90, '#e8d0d0', 12, 'center');
-      if (G.quip) G.flavorText(c, `"${res.quip || (res.quip = G.quip(soft ? 'soft' : 'loss'))}"`, x + w / 2, y + 128, w - 40, { size: 11, col: '#ffcf8a' });
+      G.txt(c, res.draw ? (soft ? 'Both sides fell together. No reward, but your camp stands.' : 'Both armies fell together. The run is over.') : SEAK ? G.Sea.kinds[SEAK].lostSub : soft ? 'No reward this time, but your camp stands.' : 'Your camp has fallen. The run is over.', (x + w / 2), y + 90, '#e8d0d0', 12, 'center');
+      // a draw has its own line: you won the fight and lost the war
+      if (G.quip) G.flavorText(c, `"${res.quip || (res.quip = res.draw && !soft ? G.DRAW_LINE : G.quip(soft ? 'soft' : 'loss'))}"`, x + w / 2, y + 128, w - 40, { size: 11, col: '#ffcf8a' });
       G.button(c, SEAK ? 'Onward' : soft ? 'Back to map' : 'Continue', (x + w / 2) - 70, y + h - 46, 140, 30, '#7a4a3a', cont, { size: 13 }); return;
     }
     G.txt(c, SEAK ? G.Sea.kinds[SEAK].won + '!' : kind === 'tame' ? 'Beast defeated!' : kind === 'mimic' ? 'Mimic slain!' : kind === 'ambush' ? 'Ambush repelled!' : 'Territory claimed!', (x + w / 2), y + 26, '#ffd23a', 19, 'center', true, true);
@@ -652,6 +663,16 @@ G.ShopArt = (() => {
     else if (md === 'smug') { r(-3, my, 10, 2, M); r(-2, my, 8, 1, '#f0ead8'); r(2, my, 1, 1, gold); r(7, my - 1, 1, 1, M); }
     else { r(-7, my - 1, 1, 1, M); r(7, my - 1, 1, 1, M); r(-6, my, 13, 2, M); r(-5, my, 11, 1, '#f0ead8'); for (const k of [-3, 0, 4]) r(k, my, 1, 1, '#c8bca0'); r(2, my, 1, 1, gold); }
     if (Math.sin(t * 0.9) > 0.97 && md !== 'sour') { r(3, my - 2, 1, 1, '#ffffff'); r(4, my - 1, 1, 1, '#fff6c0'); }
+    // ---- his pipe: clamped in the corner of his mouth, the bowl glowing, small smoke clouds puffing up from it ----
+    { const py = my + (st.mouth ? 1 : 0), bx = -18, by = py - 1, WOOD = elite ? '#3a1a10' : '#5a3418', WL = elite ? '#6a3a22' : '#8a5a2e', ST = '#2a1a12';
+      for (const [sx2, sy2] of [[-8, 1], [-10, 1], [-12, 2], [-14, 2]]) { r(sx2, py + sy2 + 1, 2, 1, O); r(sx2, py + sy2, 2, 1, ST); } // the stem, sloping down out of the corner of his mouth
+      r(bx - 1, by - 1, 6, 7, O); r(bx, by, 4, 5, WOOD); r(bx, by, 1, 5, WL); r(bx + 3, by + 1, 1, 4, '#2a140a'); r(bx + 4, py + 2, 1, 2, ST); // the bowl, standing up at the end of it
+      if (elite) r(bx, by + 2, 4, 1, gold); // (a gold band on the posh one)
+      const puff = (t * 0.45) % 1, glow = puff < 0.12 ? '#ffd23a' : '#d0582a'; r(bx, by - 1, 4, 1, '#2a140a'); r(bx + 1, by - 1, 2, 1, glow); // the ember
+      // the clouds: a puff every couple of seconds, each a small round cloud that swells, drifts up and off with the breeze, and fades
+      for (let i = 0; i < 4; i++) { const ph = (t * 0.45 + i * 0.25) % 1, k = (t * 0.45 + i * 0.25 - ph) | 0, sway = Math.sin(t * 1.3 + i * 2.1) * 1.5 * ph;
+        const cx = Math.round(bx + 2 - ph * 6 + sway + ((k * 7 + i * 3) % 3) - 1), cy = Math.round(by - 3 - ph * 20), rr = 1 + Math.round(ph * 2.6), al = ph < 0.15 ? ph / 0.15 : 1 - (ph - 0.15) / 0.85;
+        if (al <= 0.04) continue; c.globalAlpha = al * 0.85; el(cx, cy, rr + 1, rr, '#c8c0c8'); el(cx - 1, cy - 1, rr, Math.max(1, rr - 1), '#f0ecf0'); c.globalAlpha = 1; } }
     // ---- the hat: a floppy brim and a feather (elite: a tall velvet hat with a jewel and a peacock plume) ----
     const hy = -42 + hb, fsw = Math.sin(t * 2.2) * 1.3;
     for (let k = 0; k < 12; k++) { const u = k / 11, fx = 4 + u * 10 + fsw * u * u, fy = hy - 4 - u * 13 + u * u * 4; r(Math.round(fx), Math.round(fy), 2, 2, k % 3 ? P.feather : P.featherD); if (k > 2 && k < 11) r(Math.round(fx) + 2, Math.round(fy) + 1, 1, 1, P.featherD); if (elite && k === 11) { r(Math.round(fx), Math.round(fy), 2, 2, '#1a4a8a'); r(Math.round(fx), Math.round(fy), 1, 1, gold); } }
@@ -666,7 +687,7 @@ G.ShopArt = (() => {
 // The shop is Snik's travelling stall (G.ShopArt above): the cards stand on a shelf under his awning, the relic and the
 // booster packs on his table, all at one card size with a paper price tag (a green Buy once picked). Snik comments on
 // what you do: buying, selling (G.onSell, from the hand strip's Sell), rerolling, coming up short, leaving.
-// Path merchant (special): the same stall dressed up: elite cards on the shelf, two items on the table, no rerolls, no packs.
+// Path merchant (special): the same stall dressed up: elite cards on the shelf, two items on the table, no rerolls; from world 2, two elite packs.
 G.ShopScene = (opts = {}) => {
   const RN = G.Run, s = RN.s; if (!s.shop) RN.newShop(false);
   s.resumeShop = true; RN.save(); G.townMusic();
@@ -694,10 +715,10 @@ G.ShopScene = (opts = {}) => {
   };
   const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold', 'broke'); s.money -= slot.price; slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save();
     say(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'horn', { jingle: true });
-    if (slot.item.type === 'gem') { const g = slot.item.rarity; G.gemSel = { gi: s.gems.length - 1, rar: g }; G.toast(s.hand.some((cd) => G.UNITS[cd.id].rarity === g && (cd.tier || 1) < 3) ? 'Tap a glowing unit below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
+    if (slot.item.type === 'gem') { const g = slot.item.rarity; G.gemSel = { gi: s.gems.length - 1, rar: g }; G.toast(s.hand.some((cd) => G.gemFits(g, cd)) ? 'Tap a glowing unit below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
   const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); s.money -= cst; sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll'); RN.save(); say('reroll'); };
   const next = () => { G.onSell = null; const bye = line('leave').text; if (bye) G.toast(`Snik: "${bye}"`, '#c8f0a0');
-    s.shop = null; s.resumeShop = false; if (!s.map) RN.genMap(); RN.save(); G.go(G.MapScene()); };
+    s.shop = null; s.resumeShop = false; if (!s.map) RN.genMap(); RN.save(); G.go(G.MapScene()); if (bye && G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', bye); };
   // the stall's layout: sidebar (left), the stock area, Snik's end (MW wide, right). Two rows of one card size: cards on the
   // shelf (y1), relic / packs / items on the table (y2, standing on its top at TS); each slot has a 24px tag / Buy box below
   const layout = () => {
@@ -713,10 +734,13 @@ G.ShopScene = (opts = {}) => {
   G.onSell = onSell; say(opts.back === 'pack' ? 'packBack' : 'greet', { delay: 0.5 });
   const me = {
     update(dt) { flip = Math.min(1, flip + dt * 3);
-      if (talk) { talk.age += dt; if (talk.jingle && talk.age >= 0.25) { talk.jingle = false; G.Sfx.play('coin'); } if (talk.age > talk.text.length / CPS + 2.6) talk = null; }
+      if (talk) { talk.age += dt; if (!talk.voiced && talk.age >= 0) { talk.voiced = true; if (G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', talk.text, { cps: CPS }); } // babbles in step with the typing
+        if (talk.jingle && talk.age >= 0.25) { talk.jingle = false; G.Sfx.play('coin'); } if (talk.age > talk.text.length / CPS + 2.6) talk = null; }
       else if (!peek && (idleT -= dt) <= 0) say('idle'); },
     draw(c, t) {
       if (peek) { peek.draw(c, t); return; }
+      // a tap or click on nothing in particular puts down whatever is picked up (a shop card, a hand card, a gem)
+      G.hit(0, 0, G.W, G.H, { click: () => { if (pick || G.handSel || G.gemSel) { pick = null; G.handSel = null; G.gemSel = null; } } });
       if (G.onSell !== onSell && G.scene === me) G.onSell = onSell;
       const L = layout(), { EY, DH, cw, ch } = L;
       // ---- the stall: the road behind, his wagon, Snik behind the table, the shelf, the awning, his sign, lanterns ----
@@ -746,7 +770,7 @@ G.ShopScene = (opts = {}) => {
       G.txt(c, `Team size ${RN.teamMax()}`, 16, 96, '#b8d0ff', 11);
       G.txt(c, `Units ${s.hand.length}/10 · Spells ${s.spells.length}/${RN.spellMax()}`, 16, 112, '#e0d8ea', 10);
       s.relics.forEach((r, i) => { const rx = 16 + (i % 6) * 21, ry = 124 + ((i / 6) | 0) * 21; c.drawImage(G.icons[G.RELICS[r].icon], rx, ry, 18, 18); G.hit(rx, ry, 18, 18, { info: { relic: r } }); });
-      if (elite) { G.wrap(c, 'Elite stock: rare and better cards are about 3× as likely. No rerolls, no packs.', 16, 178, 122, 10, '#d8c8a0'); }
+      if (elite) { G.wrap(c, RN.s.stage >= 3 ? 'Elite stock: epic and better cards are 3× as likely. Elite packs hold rares and up. No rerolls.' : 'Elite stock: epic and better cards are 3× as likely. No rerolls.', 16, 178, 122, 10, '#d8c8a0'); }
       else { const rc = RN.rerollCost(shop), ry = 192 + EY - DH; G.button(c, `Reroll $${rc}`, 16, ry, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); if (s.money < rc) G.hit(16, ry, 120, 32, { click: () => deny('Not enough gold', 'broke') }); }
       G.button(c, elite ? 'Leave' : 'Next Round', 16, 234 + EY - DH, 120, 34, '#c0602a', next, { size: 14 });
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----
@@ -786,11 +810,25 @@ G.ShopScene = (opts = {}) => {
           shadow(x, y2); if (on) glowSel(x, py);
           G.drawItem(c, it, x, py, cw, ch, t);
           if (it.type === 'relic') G.wrap(c, G.RELICS[it.id].name, x + cw / 2, py + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center');
-          else tag(x, py, it.type === 'gem' ? G.RAR[it.rarity].name.toUpperCase() : 'MUSTER', it.type === 'gem' ? G.RAR[it.rarity].color : '#9ac8ff', true);
+          else tag(x, py, it.type === 'gem' ? G.gemInfo(it.rarity).name.toUpperCase() : 'MUSTER', it.type === 'gem' ? G.gemInfo(it.rarity).color : '#9ac8ff', true);
           G.hit(x, y2, cw, ch, { info: { item: it }, click: toggle(on, pk) });
           plate(x, y2, sl.price, on, () => { pick = null; buyItem(sl); }, pk);
         });
-        const nx = col(Math.min(L.n - 1, Math.max(2, items.length))); if (nx + 40 < col(L.n - 1) + cw) ART.note(c, nx + 3, y2 + 8, col(L.n - 1) + cw - nx - 6, ch - 12, 'Gemstones evolve a unit without a duplicate. Relics last the whole run. The Muster Horn adds +1 team size.');
+        // world 2 on: the elite booster packs (purple, jumbo, rare or better) at the right end of the table; the note fills any gap
+        const eps = sh().packs || [], np = eps.length, pcol = (i) => col(L.n - np + i);
+        if (np && plq) ART.plaque(c, (pcol(0) + pcol(np - 1) + cw) / 2, y2 - 13, 'ELITE PACKS');
+        eps.forEach((p, i) => {
+          const pn = (p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + 2, x = Math.round(pcol(i));
+          if (p.sold) { sold(x, y2); return; }
+          const on = pick === p, hov = G.over(x, y2, cw, ch), py = y2 - (hov || on ? 5 : 0), pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
+          shadow(x, y2); if (on) glowSel(x, py);
+          G.drawPack(c, p.kind, x, py, cw, ch, t, { hover: hov || on, jumbo: true, elite: true });
+          c.save(); c.translate(x + cw / 2, py + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = '#c070ff'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, '#2a0a3a', 8, 'center', false, true); c.restore();
+          const buy = () => { if (s.money < p.price) return deny('Not enough gold', 'broke'); s.money -= p.price; p.sold = true; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, true, 'elite'), { jumbo: true, elite: true, after: () => G.go(G.ShopScene({ special: true, back: 'pack' })) })); };
+          G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
+          plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
+        });
+        const nx = col(Math.min(L.n - 1, Math.max(2, items.length))), nend = np ? pcol(0) - 6 : col(L.n - 1) + cw; if (nx + 40 < nend) ART.note(c, nx + 3, y2 + 8, nend - nx - 6, ch - 12, 'Gemstones evolve a unit without a duplicate. Relics last the whole run. The Muster Horn adds +1 team size.');
       } else {
         const n = L.n, np = sh().packs.length, packX = (i) => (np <= n - 1 ? col(n - np + i) : col(1) + i * ((col(n - 1) - col(1)) / Math.max(1, np - 1)));
         if (plq) { ART.plaque(c, col(0) + cw / 2, y2 - 13, 'RELIC'); if (np) ART.plaque(c, (packX(0) + packX(np - 1) + cw) / 2, y2 - 13, 'BOOSTER PACKS'); }
@@ -809,7 +847,7 @@ G.ShopScene = (opts = {}) => {
           shadow(x, y2); if (on) glowSel(x, py);
           if (G.drawPack) G.drawPack(c, p.kind, x, py, cw, ch, t, { hover: hov || on, jumbo: p.jumbo });
           else G.drawCardBack(c, x, py, cw, ch, p.kind === 'spell' ? '#3d6bff' : '#c0402a', '');
-          if (p.jumbo) { c.save(); c.translate(x + cw / 2, py + 10); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = '#ffc531'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, '#3a1a00', 8, 'center', false, true); c.restore(); }
+          if (p.jumbo) { c.save(); c.translate(x + cw / 2, py + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = '#ffc531'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, '#3a1a00', 8, 'center', false, true); c.restore(); }
           const buy = () => { if (s.money < p.price) return; s.money -= p.price; p.sold = true; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, p.jumbo), { jumbo: p.jumbo, after: () => G.go(G.ShopScene({ back: 'pack' })) })); };
           G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);

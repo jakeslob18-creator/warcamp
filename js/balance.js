@@ -41,7 +41,8 @@
     pyromancer: { hp: 40, atk: 8 },
     warlock: { hp: 48, atk: 11 },
     elf_shadowblade: { hp: 45, atk: 13 },
-    elven_lifebinder: { hp: 65, atk: 9, tierMul: [1.25, 1.75, 2.6] }, // v0.9.15: rare T1 16%
+    elven_lifebinder: { hp: 65, atk: 9, tierMul: [1.25, 1.75, 3.3] }, // armor curve (v0.9.16): its T2+ armor blooms no longer stack allies to 90%; T3 45% → 23%, so stronger heals at T3 → 48%
+    lightwarden: { tierMul: [1, 1.5, 2.8] }, // armor curve (v0.9.16): same story for its Sanctuary blessing; T3 49% → 13% at 1.72, 47% at 2.8
     goblin_chieftain: { hp: 85, atk: 12, tierMul: [1.22, 1.75, 2.6] }, // v0.9.15: rare T1 17%
     worg_riders: { hp: 70, atk: 12 },
     owlbear: { hp: 125, atk: 14 },
@@ -73,11 +74,11 @@
     // v0.9.15 round robin (legendary T1 / T3): red 40/90, white 18/88, blue 12/67, green 10/20, black 2/30 (all were [0.55, 1.5, 2.95]).
     // Wyrmlings stay the weakest legendaries but can now win; the red and white adults no longer flatten everything.
     // Pass 2: T1 red/white/blue/green/black 33/28/17/15/5 → T1 multipliers raised again; white and blue adults trimmed
-    red_dragon: { tierMul: [0.72, 1.5, 2.4], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, white_dragon: { tierMul: [0.76, 1.5, 2.25], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, green_dragon: { tierMul: [0.9, 1.6, 3.25], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
+    red_dragon: { tierMul: [0.72, 1.5, 2.4], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, white_dragon: { tierMul: [0.76, 1.5, 2.38], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, /* T3 2.25 → 2.38 (v0.9.16 size pass: the smaller adult's shorter frost cone cost it ~7 points) */ green_dragon: { tierMul: [0.9, 1.6, 3.25], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
     blue_dragon: { tierMul: [0.86, 1.5, 2.65], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] }, black_dragon: { tierMul: [0.95, 1.65, 3.4], tierHp: [0.9, 1, 1], tierArmor: [0.55, 1, 1] },
     phoenix: { hp: 195, atk: 20.5, tierMul: [0.55, 1.45, 2.35] }, // v0.9.15: 95% / 80% (was 230 hp, 24 atk, default tierMul); a T1 kiting flier with two rebirths
     planetar: { atk: 30, tierMul: [0.8, 1.5, 2.4] }, // v0.9.15: T1 80% (T3 58%)
-    colossus: { tierMul: [0.74, 1.6, 3.1] }, // v0.9.15: T1 87% (T3 42%, then 20%)
+    colossus: { hp: 536, tierMul: [0.74, 1.6, 3.1] }, // armor curve (v0.9.16): 440 hp (493 after the heavy buff below) fell to T1 20% / T3 23% once shieldwall stacking stopped reaching 90%; 536 (600 after the buff) → 50% / 41%.
     ent: { tierMul: [0.82, 1.65, 3.15] }, // v0.9.15: the Treant was 67% / 20%
     goblin_king: { hp: 380, atk: 28, tierMul: [1, 1.7, 4.1] }, // v0.9.14: a stronger T3 (it was last among T3 legendaries)
     storm_giant: { tierMul: [0.7, 1.6, 2.95] }, // v0.9.15: T1 80% (T3 48%; was [1, 1.7, 2.9])
@@ -87,7 +88,7 @@
     solar: { atk: 72, hp: 1000 }, // v0.9.15: mythic T1 38%→59% beside the stronger wurm (was 68 atk, 900 hp). v0.9.9: a ranged mythic stays well under the melee mythics' health (was 1150; Balor 1200)
     balor: { hp: 1200 },
     lich: { tierMul: [0.98, 1.6, 2.6] }, // v0.9.15: mythic T1 69% / T3 34% (default [1, 1.6, 2.5])
-    goblin_mech: { tierMul: [1.04, 1.6, 2.5] }, // v0.9.15: the Siege Mech fell to T1 28% once the wurm and Solar rose
+    goblin_mech: { hp: 1500, tierMul: [1.04, 1.6, 2.5] }, // armor curve (v0.9.16): T3 38% → 25% at 1280 hp; 1500 hp → T1 54% / T3 50%.
     wyvern_rider: { tierMul: [0.6, 1.5, 2.5] }, // flying makes him hard to answer at T1 (v0.9.15: 75% at 0.72)
     goblin_minion: { hp: 24, atk: 5, armor: 10 }, // the King's and Chieftain's summons
     // v0.9.9: druids were too strong (top of their rarity in 1v1s). Their beast forms are a little weaker than the real animal

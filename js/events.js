@@ -173,7 +173,7 @@
           coinFace(c, x, y, 7, phase === 'result' ? 0 : a, side === 'heads');
           if (phase === 'result') G.txt(c, side === 'heads' ? 'HEADS' : 'TAILS', x, y - 16, '#ffd23a', 11, 'center', true, true);
         }
-        if (phase === 'offer') {
+        if (phase === 'offer') { if (G.Voice) G.Voice.line('oldGoblin', variant === 'money' ? '"Heh heh... a little wager, warlord? Call the coin."' : '"Coins bore me. Let\'s play for trinkets!"');
           say(c, L, 'Old Grizzlebeard', variant === 'money'
             ? `"Heh heh... a little wager, warlord? Call the coin. Right, and I double your purse (up to $50 more). Wrong, and every coin you carry is mine." You have $${RN.s.money}.`
             : '"Coins bore me. Let\'s play for trinkets! Call it right and you get a relic from my sack. Call it wrong and I keep one of yours."');
@@ -183,6 +183,7 @@
         } else if (phase === 'flipping') {
           say(c, L, 'Old Grizzlebeard', `You call ${call}. He flicks the coin high over the fire...`);
         } else {
+          if (G.Voice) G.Voice.line('oldGoblin', msg);
           const y = say(c, L, won ? 'You win!' : 'You lose...', msg, won ? '#9affb0' : '#ff9a8a');
           if (wonRelic) relicIcon(c, wonRelic, L.px, y + 4, 28); if (lostRelic) relicIcon(c, lostRelic, L.px, y + 4, 28);
           onward(c, L, 'Leave his camp');
@@ -251,6 +252,9 @@
       revealCard = outcome === 'cheat' ? pick(cards.filter((cd) => cd !== chosen)) : at;
       mood = outcome === 'win' ? 'sad' : outcome === 'cheat' ? 'wink' : 'grin'; phase = 'reveal'; rt = 0; G.Sfx.play('cardPlace');
       if (outcome === 'win') { wonCard = chosen; G.Sfx.play('win'); } else G.Sfx.play(outcome === 'cheat' ? 'whoosh' : 'deny');
+      if (G.Voice) { if (outcome === 'win') G.Voice.say('trickster', 'Hmph... hmm. Well played.'); // a sore loser's grumble
+        else if (outcome === 'cheat') { G.Voice.line('trickster', '"Oh dear, not that one!"'); G.Voice.laugh('trickster', 'cackle', true); } // "wrong"... with a cackle
+        else G.Voice.laugh('trickster', 'giggle'); } // you really were wrong: a titter
     };
     const takeWin = () => { if (kept || !wonCard) return; const r = RN.addCard(wonCard); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } kept = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); phase = 'done'; };
     const again = () => { if (RN.s.money < 10) return; for (let i = 0; i < 3; i++) slotOf[i] = i; phase = 'pick'; guess = null; outcome = null; revealCard = null; mood = 'grin'; };
@@ -287,8 +291,9 @@
         const full = outcome === 'win' && !kept && wonCard && !['ok', 'merge'].includes(RN.canAdd(wonCard));
         const ty = full ? slotY + CH + 8 : slotY + CH + 14, row = full ? slotY + CH + 18 : slotY + CH + 32;
         const B = (label, x, w, col, fn, dis) => G.button(c, label, Math.round(x), row, w, 26, col, fn, { disabled: dis, size: 12 });
+        if (G.Voice) { if (phase === 'pick' && !chosen) G.Voice.line('trickster', '"Pick a card, any card! Follow it through my shuffle and it\'s yours."'); else if (phase === 'flip' || phase === 'shuffle') G.Voice.line('trickster', '"Round and round she goes..."'); }
         if (phase === 'pick') {
-          G.txt(c, chosen ? `Keep your eye on the ${G.cardDef(chosen).name}... $10 a play (you have $${RN.s.money})` : '"Pick a card, any card! Follow it through my shuffle and it\'s yours."', G.W / 2, ty, '#e8dcc0', 11, 'center');
+          G.txt(c, chosen ? `Keep your eye on the ${G.cardDef(chosen).name}... one game, $10 (you have $${RN.s.money})` : '"Pick a card, any card! Follow it through my shuffle and it\'s yours."', G.W / 2, ty, '#e8dcc0', 11, 'center');
           B('Play  $10', G.W / 2 - 110, 104, '#3d8b4a', play, !chosen || RN.s.money < 10); B('Leave', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene()));
         } else if (phase === 'flip' || phase === 'shuffle') G.txt(c, '"Round and round she goes..."', G.W / 2, ty, '#d8c0ff', 12, 'center', true);
         else if (phase === 'guess') G.txt(c, 'Which one is yours? Tap it.', G.W / 2, ty, '#ffd23a', 13, 'center', true, true);
@@ -298,7 +303,7 @@
           G.txt(c, line0, G.W / 2, ty, outcome === 'win' ? '#9affb0' : outcome === 'cheat' ? '#d890ff' : '#ff9a8a', 12, 'center', true);
           if (outcome === 'win' && !kept) { B('Take it', G.W / 2 - 110, 104, '#3d8b4a', takeWin); B('Leave it', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene())); }
           else if (outcome === 'win') B('Onward', G.W / 2 - 52, 104, '#3d8b4a', () => G.go(G.MapScene()));
-          else { B('Again  $10', G.W / 2 - 110, 104, '#3d8b4a', again, RN.s.money < 10); B('Leave', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene())); }
+          else B('Leave', G.W / 2 - 52, 104, '#7a4a3a', () => G.go(G.MapScene())); // one game a visit: win or lose, you move on
         }
         // a full hand can sell a card to make room for the prize
         if (full) G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellAt: () => [16, row] });
@@ -314,18 +319,21 @@
   //  who, init() → ctx, text(ctx), art(g, t, ctx, res), light(c, L, t), show(c, L, y, t, ctx) (under the words),
   //  options(ctx) → [{ label, col, disabled, act(ctx) → { head, msg, good|bad, card, relic, gem } }], strip (hand row) }
   // =====================================================================================================================
+  const VOICE_OF = { healer: 'healer', deserter: 'soldier', bridge: 'ferryman', dwarf: 'dwarf', trader: 'trader' }; // who speaks the quoted words (js/voice.js)
   const choiceEvent = (cfg) => () => {
-    G.townMusic();
+    G.townMusic(); if (G.Voice) G.Voice.reset();
     const ctx = cfg.init ? cfg.init() : {}; let res = null;
     const sc = mkScene({ top: cfg.top || '#141020', bot: cfg.bot || '#08060a', body(c, t) {
       const L = frame(c, cfg.title, cfg.col, cfg.compact);
       const e = art(cfg.key, cfg.sky || '#1c1430'); cfg.art(e.g, t, ctx, res); blitArt(c, e, L);
       if (cfg.light) clipArt(c, L, () => cfg.light(c, L, t, ctx, res));
       if (!res) {
-        const y = say(c, L, cfg.who, cfg.text(ctx));
+        const txt = cfg.text(ctx); if (G.Voice) G.Voice.line(VOICE_OF[cfg.key], txt);
+        const y = say(c, L, cfg.who, txt);
         if (cfg.show) cfg.show(c, L, y, t, ctx);
         choices(c, L, cfg.options(ctx).map((o) => ({ label: o.label, col: o.col, disabled: o.disabled, fn: () => { if (res) return; const r = o.act(ctx); if (!r) return; res = r; RN.save(); G.Sfx.play(r.good ? 'win' : r.bad ? 'lose' : 'click'); } })));
       } else {
+        if (G.Voice) G.Voice.line(VOICE_OF[cfg.key], res.msg);
         let y = say(c, L, res.head, res.msg, res.good ? '#9affb0' : res.bad ? '#ff9a8a' : '#e8dcc0') + 4;
         if (res.card) { G.drawCardFx(c, res.card, L.px, y, 56, 78, { time: t }); G.hit(L.px, y, 56, 78, { info: res.card }); }
         if (res.relic) relicIcon(c, res.relic, L.px, y, 30);
@@ -340,6 +348,9 @@
     return sc;
   };
   const units = () => RN.s.hand.filter((cd) => cd.kind !== 'spell');
+  // when an event costs you a unit it's one of your least valuable: the lowest rarity you own, then the lowest tier
+  // (never the last unit that fits your team size: RN.canLose; null when there's nothing it may take)
+  const weakest = (l) => { if (!l.length) return null; const rk = (cd) => G.RAR[G.UNITS[cd.id].rarity].idx * 3 + (cd.tier || 1), lo = Math.min(...l.map(rk)), w = l.filter((cd) => rk(cd) === lo && RN.canLose(cd)); return w.length ? pick(w) : null; }; // (if your weakest is protected, nothing is taken)
   const nameOf = (cd) => (G.unitName ? G.unitName(G.UNITS[cd.id], cd.tier || 1) : G.UNITS[cd.id].name);
   const many = (cd) => (G.tierStats(G.UNITS[cd.id], cd.tier || 1).count || 1) > 1; // a squad card reads as plural ("your Footmen fall"), a single unit doesn't
   const vb = (cd, one, more) => (many(cd) ? more : one);
@@ -402,7 +413,7 @@
   // ---- the rotten bridge (bad): pay the ferryman or lose a soldier ----
   const bridge = choiceEvent({ key: 'bridge', title: 'The Rotten Bridge', col: '#ff9a8a', sky: '#7a9ab8', top: '#141a22', bot: '#08080c', who: 'The ferryman',
     init: () => ({ cost: Math.max(6, Math.ceil(RN.s.money / 2)) }),
-    text: (x) => `The only bridge over the gorge is rotting through. "I'll row you across... for $${x.cost}," calls the ferryman below. Or you could risk the bridge. You have $${RN.s.money}.`,
+    text: (x) => `The only bridge over the gorge is rotting through. "I'll row you across... for $${x.cost}," calls the ferryman below. Or you could risk the bridge (it holds more often than not; if it gives, your weakest unit falls). You have $${RN.s.money}.`,
     art: (g, t, x, res) => { sky(g, AW, 64, ['#7a9ab8', '#90acc4', '#a8c0d0', '#c0d0d8'], 30); pines(g, AW, 26, '#5a7a6a', 61, 10);
       rect(g, 22, 27, 56, 37, '#3a3028'); for (let y = 30; y < 58; y += 6) rect(g, 22, y, 56, 2, '#2e261f'); rect(g, 22, 27, 56, 3, '#4a3e32'); // the far wall of the gorge
       rect(g, 26, 56, 48, 8, '#2a5a8a'); for (let i = 0; i < 6; i++) px(g, 28 + ((t * 7 + i * 8) % 44), 58 + (i % 3), '#7ab0d8'); // the river far below
@@ -412,8 +423,7 @@
       for (let xx = 25; xx < 75; xx += 4) { const yy = 27 + Math.round(Math.sin(((xx - 24) / 52) * Math.PI) * 4); if (xx < 42 || xx > 58 || (xx === 49 && !res)) rect(g, xx, yy, 3, 1, '#9a7a50'); else if (xx === 45) line(g, xx, yy, xx + 1, yy + 6, '#7a5a3a'); }
       rect(g, 44, 58, 12, 2, '#7a5a3a'); ell(g, 50, 55, 1, 1, '#c8a080'); rect(g, 49, 56, 2, 2, '#4a5a6a'); line(g, 52, 57, 55, 52, '#8a6a42'); }, // a tiny ferryman on his raft
     options: (x) => [{ label: `Pay  $${x.cost}`, disabled: RN.s.money < x.cost, act: () => { if (RN.s.money < x.cost) return null; RN.s.money -= x.cost; G.Sfx.play('coin'); return { head: 'Across safely', msg: `The ferryman takes his $${x.cost} and rows your army across, one boatload at a time.`, bad: true }; } },
-      { label: 'Risk the bridge', col: '#9a5a3a', act: () => { const l = units(); if (!l.length || rnd() < 0.25) return { head: 'Made it!', msg: 'The planks groan and crack... but everyone makes it across.', good: true };
-        const v = pick(l); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); G.Sfx.play('thud'); return { head: 'The ropes snap!', msg: `Your ${nameOf(v)} ${vb(v, 'plunges', 'plunge')} into the gorge and ${vb(v, 'is', 'are')} swept away. (The card is lost.)`, bad: true, card: v }; } }] });
+      { label: 'Risk the bridge', col: '#9a5a3a', act: () => { const l = units(), v = weakest(l); if (!v || rnd() < 0.6) return { head: 'Made it!', msg: 'The planks groan and crack... but everyone makes it across.', good: true }; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); G.Sfx.play('thud'); return { head: 'The ropes snap!', msg: `Your ${nameOf(v)} ${vb(v, 'plunges', 'plunge')} into the gorge and ${vb(v, 'is', 'are')} swept away. (The card is lost.)`, bad: true, card: v }; } }] });
 
   // ---- the blessed fountain (good): a random unit evolves ----
   const fountain = choiceEvent({ key: 'fountain', title: 'The Blessed Fountain', col: '#9ad8ff', sky: '#8ac0e8', top: '#121c26', bot: '#06080c',
@@ -432,13 +442,13 @@
   // ---- the plague village (bad): lose a soldier (for a gem) or lose gold ----
   const plague = choiceEvent({ key: 'plague', title: 'The Plague Village', col: '#b8e07a', sky: '#5a4a3a', top: '#141810', bot: '#060806',
     init: () => ({ toll: Math.min(RN.s.money, 12) }),
-    text: (x) => `Coughing and smoke drift from a stricken village. The sick beg for help. Tending them will cost you a soldier to the fever (the villagers give a gemstone in thanks); going around through the marsh costs $${x.toll} in lost supplies.`,
+    text: (x) => `Coughing and smoke drift from a stricken village. The sick beg for help. Tending them will cost you your weakest soldier to the fever (the grateful villagers give a gemstone one rarity higher); going around through the marsh costs $${x.toll} in lost supplies.`,
     art: (g, t) => { sky(g, AW, 64, ['#3a3428', '#4a4232', '#5a5038', '#6a5e40'], 34); ground(g, AW, 64, 40, '#3a3a24', '#4a4a2e');
       for (const [hx, hw] of [[10, 18], [38, 22], [70, 18]]) { rect(g, hx, 30, hw, 12, '#6a5a44'); poly(g, [[hx - 2, 30], [hx + hw / 2, 20], [hx + hw + 2, 30]], '#5a3a2a'); rect(g, hx + hw / 2 - 2, 35, 4, 7, '#2a1e16'); px(g, hx + 3, 33, '#d8b040'); }
       for (let i = 0; i < 9; i++) { const ph = (t * 0.25 + i / 9) % 1, fx2 = (hash(i + 5) * AW + t * 3) % AW, fy2 = 38 - ph * 26, r2 = 2 + ph * 3; ell(g, fx2, fy2, r2 + 1, r2, ph < 0.6 ? '#7a9044' : '#5e6c3a'); ell(g, fx2 - 1, fy2 - 1, r2 - 1, r2 - 1, ph < 0.6 ? '#9ab25a' : '#6e7e44'); }
       for (const [bx2, by2] of [[24, 19], [55, 18], [82, 19]]) { px(g, bx2, by2, '#141014'); px(g, bx2 - 1, by2 - 1 + (Math.sin(t * 3 + bx2) > 0.8 ? 0 : 1), '#141014'); px(g, bx2 + 1, by2 - 1, '#141014'); } },
     light: (c, L, t) => glow(c, L.ax + 50 * S, L.ay + (34 + L.oy) * S, 110, 'rgba(150,200,80,A)', 0.15),
-    options: (x) => [{ label: 'Tend the sick', disabled: !units().length, act: () => { const l = units(); if (!l.length) return null; const v = pick(l); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); const r0 = G.UNITS[v.id].rarity, gem = r0 === 'mythic' ? 'legendary' : r0; RN.s.gems.push(gem);
+    options: (x) => [{ label: 'Tend the sick', disabled: (() => { const l = units(); if (!l.length) return true; const rk = (cd) => G.RAR[G.UNITS[cd.id].rarity].idx * 3 + (cd.tier || 1), lo = Math.min(...l.map(rk)); return !l.some((cd) => rk(cd) === lo && RN.canLose(cd)); })(), act: () => { const l = units(); const v = weakest(l); if (!v) return null; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); const i0 = G.RAR[G.UNITS[v.id].rarity].idx, gem = G.RARITIES[Math.min(i0 + 1, G.RAR.legendary.idx)].id; RN.s.gems.push(gem); // a gem one rarity up
       return { head: 'The fever takes one', msg: `Your ${nameOf(v)} ${vb(v, 'falls sick and stays', 'fall sick and stay')} behind. The grateful villagers press ${an(G.RAR[gem].name)} gemstone into your hand.`, bad: true, card: v, gem }; } },
       { label: `Go around  -$${x.toll}`, col: '#7a4a3a', act: () => { RN.s.money -= x.toll; return { head: 'Through the marsh', msg: x.toll ? `The detour through the marsh costs you $${x.toll} in spoiled supplies.` : 'You have nothing to lose in the marsh but your boots.', bad: !!x.toll }; } }] });
 
@@ -468,7 +478,7 @@
       ell(g, 30, 50, 5, 5, '#4a3020'); ell(g, 62, 50, 5, 5, '#4a3020'); px(g, 30, 50, '#8a6a42'); px(g, 62, 50, '#8a6a42');
       const cols = ['#4cc05a', '#3d8bff', '#b04dff', '#ffc531', '#ff3d5e']; cols.forEach((col, i) => { rect(g, 28 + i * 7, 33, 4, 3, col); if (Math.sin(t * 3 + i) > 0.7) px(g, 29 + i * 7, 33, '#ffffff'); });
       person(g, 78, 56, { skin: '#c8905a', robe: '#3a5a8a', robeD: '#2a4266', hood: '#e8d8b0', beard: '#2a2018' }); },
-    options: (x) => [{ label: 'Trade', disabled: !x.sel, act: () => { const v = x.sel; if (!v || !RN.s.hand.includes(v)) return null; const gem = gemUp(G.UNITS[v.id].rarity); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); RN.s.gems.push(gem); G.Sfx.play('gem');
+    options: (x) => [{ label: 'Trade', disabled: !x.sel || !RN.canLose(x.sel), act: () => { const v = x.sel; if (!v || !RN.s.hand.includes(v) || !RN.canLose(v)) return null; const gem = gemUp(G.UNITS[v.id].rarity); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); RN.s.gems.push(gem); G.Sfx.play('gem');
       return { head: 'A fair trade?', msg: `Mirza leads your ${nameOf(v)} away and hands you ${an(G.RAR[gem].name)} gemstone. Tap it in your hand to evolve a unit of that rarity.`, gem }; } },
       { label: 'No deal', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: '"Another time, perhaps!"' }) }],
     strip: (c, t, x, res) => { if (res) return; G.drawHandStrip(c, t, G.H - 78, { noGems: true, onCard: (cd) => { if (cd.kind === 'spell' || G.UNITS[cd.id].rarity === 'mythic') { G.Sfx.play('deny'); return; } x.sel = x.sel === cd ? null : cd; G.Sfx.play('cardSelect'); }, dim: (cd) => cd.kind === 'spell' || G.UNITS[cd.id].rarity === 'mythic', selected: x.sel });

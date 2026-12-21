@@ -513,7 +513,7 @@
   // T3: steel lamellar barding, spiked steel chanfron, gold-sheathed tusk blades, shin plates, a battlemented tower with three helmed archers and a banner
   function elephant(pose, T) {
     const crew = pose.unarmed ? () => {} : rider; // (unarmed: the riderless beast, for its corpse once the crew has jumped clear)
-    const k = T === 3 ? 0.74 : 0.77, TOP = 22, W = 118 * k, Hh = (104 + TOP) * k;
+    const k = (T === 3 ? 0.74 : 0.77) * G.artScale('war_elephant', T), TOP = 22, W = 118 * k, Hh = (104 + TOP) * k;
     const [c, g, P] = mk(W, Hh); g.scale(k, k); g.translate(0, TOP);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2;
     const rear = pose.atk === 1 ? 1 : 0, gore = pose.atk === 2 ? 1 : 0;
@@ -600,7 +600,7 @@
 
   // ===== COLOSSUS (moving statue) =====
   function colossus(pose, T) {
-    const k = T === 3 ? 0.87 : T === 2 ? 0.83 : 0.79, W = 110 * k, Hh = 118 * k;
+    const k = (T === 3 ? 0.87 : T === 2 ? 0.83 : 0.79) * G.artScale('colossus', T), W = 110 * k, Hh = 118 * k;
     const [c, g, P] = mk(W, Hh); g.scale(k, k);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 1.4;
     const st = T === 3 ? '#b8b0a2' : '#9c968c', stD = shade(st, -0.3), stL = shade(st, 0.18), band = T >= 2 ? (T === 3 ? GOLD : '#b8783a') : null;
@@ -646,7 +646,7 @@
 
   // ===== ENT =====
   function ent(pose, T) {
-    const k = T === 3 ? 0.76 : T === 2 ? 0.72 : 0.67, W = 120 * k, Hh = 128 * k;
+    const k = (T === 3 ? 0.76 : T === 2 ? 0.72 : 0.67) * G.artScale('ent', T), W = 120 * k, Hh = 128 * k;
     const [c, g, P] = mk(W, Hh); g.scale(k, k);
     const R = A.rng(400 + T);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2;

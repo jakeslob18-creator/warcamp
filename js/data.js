@@ -5,12 +5,12 @@ G.ABILITIES = G.ABILITIES || {}; // id -> (api, unit, target, tier) => {}  (see 
 G.PASSIVES = G.PASSIVES || {};   // id -> { onStart, onTick, onHit, onKill, onDeath }
 
 G.RARITIES = [
-  { id: 'common',    name: 'Common',    color: '#9aa0a6', weight: 45, price: 3 },
-  { id: 'uncommon',  name: 'Uncommon',  color: '#4cc05a', weight: 25, price: 5 },
-  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 18.5, price: 8 },
-  { id: 'epic',      name: 'Epic',      color: '#b04dff', weight: 7,  price: 12 },
-  { id: 'legendary', name: 'Legendary', color: '#ffc531', weight: 4,  price: 18 },
-  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 0.5, price: 30 }, // v0.9.11 odds: 45 / 25 / 18.5 / 7 / 4 / 0.5
+  { id: 'common',    name: 'Common',    color: '#9aa0a6', weight: 50, price: 3 },
+  { id: 'uncommon',  name: 'Uncommon',  color: '#4cc05a', weight: 28, price: 5 },
+  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 15, price: 8 },
+  { id: 'epic',      name: 'Epic',      color: '#b04dff', weight: 5,  price: 12 },
+  { id: 'legendary', name: 'Legendary', color: '#ffc531', weight: 1.75, price: 18 },
+  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 0.25, price: 30 }, // v0.9.16 odds: 50 / 28 / 15 / 5 / 1.75 / 0.25
 ];
 G.RAR = Object.fromEntries(G.RARITIES.map((r, i) => [r.id, Object.assign(r, { idx: i })]));
 
@@ -116,7 +116,7 @@ for (const k in G.SPELLS) G.SPELLS[k].id = k;
 
 G.RELICS = {
   haggler:   { name: 'Haggler\'s Coin', desc: 'First reroll in every shop is free.', icon: 'coin' },
-  clover:    { name: 'Four-Leaf Clover', desc: 'Rarer cards show up more often.', icon: 'clover' },
+  clover:    { name: 'Four-Leaf Clover', desc: 'Doubles the chance of Epic, Legendary and Mythic cards (6x at elite merchants).', icon: 'clover' },
   warchest:  { name: 'War Chest', desc: 'Interest cap raised from $5 to $10.', icon: 'chest' },
   banner:    { name: 'War Banner', desc: '+2 team size.', icon: 'banner' },
   whetstone: { name: 'Whetstone', desc: 'All your units deal +15% damage.', icon: 'stone' },
@@ -155,6 +155,12 @@ G.teamSizeForStage = (i) => 6 + i * 3; // starts at 6, +3 per stage
 G.SHIELD_BLOCK = 0.75;
 G.hasShield = (def, tier) => !!def && (def.shield === true || (Array.isArray(def.shield) && def.shield.includes(tier || 1)));
 G.shieldBlocks = (def, tier) => G.hasShield(def, tier) && def.rarity !== 'common';
+// Armor is a rating, not a straight percentage. Up to the knee each point blocks 1% of a hit; past it every extra point
+// counts for less and less, so the block creeps toward the cap without ever reaching it (stacking a 40-armor spell on a
+// 60-armor dragon gives 73%, not immunity). One curve for every hit, preview and stat readout
+G.ARMOR = { knee: 50, cap: 90, soft: 60 }; // soft: how slowly the curve bends toward the cap past the knee
+G.armorPct = (a) => { const A = G.ARMOR; a = Math.max(0, a || 0); return a <= A.knee ? a : A.knee + (A.cap - A.knee) * (1 - Math.exp(-(a - A.knee) / A.soft)); };
+G.armorLabel = (a) => { a = Math.round(a); return a <= G.ARMOR.knee ? a + '%' : `${a} (${Math.round(G.armorPct(a))}%)`; }; // "35%", or "100 (73%)" past the knee
 G.tierStats = (def, tier) => {
   tier = Math.max(1, Math.min(3, tier || 1));
   const m = (def.tierMul && def.tierMul[tier - 1]) || [1, 1.6, 2.5][tier - 1];
