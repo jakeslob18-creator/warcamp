@@ -757,18 +757,22 @@ G.ShopScene = (opts = {}) => {
   const nameOf = (card) => { const d = card && G.cardDef(card); return d ? d.name : ''; };
   const picked = (price, name) => { if (s.money < price) { if (!talk || talk.cat !== 'broke') say('broke'); } else if (!talk && Math.random() < 0.3) say('pick', { name }); };
   const deny = (m, cat) => { G.toast(m, '#ff7a7a'); G.Sfx.play('deny'); if (cat) say(cat); };
+  // you sold your last unit that fits the team (allowed only while a fitting unit here is affordable: RN.canLose): until you
+  // buy one, everything else waits (leaving, rerolling, other wares), so you never walk out with nobody to field
+  const keepOne = () => { if (s.hand.some((cd) => RN.fieldable(cd))) return false; deny(`Buy a unit that fits your team (${RN.teamMax()}) first`); return true; };
   const buyCard = (slot) => {
     if (s.money < slot.price) return deny('Not enough gold', 'broke');
+    if (!(slot.card && slot.card.kind !== 'spell' && RN.fieldable(slot.card)) && keepOne()) return;
     const r = RN.addCard(slot.card); if (!r.ok) return deny(r.msg, 'full');
     s.money -= slot.price; slot.sold = true; G.Sfx.play(r.merged ? 'tierup' : 'buy');
     if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save();
     say(r.merged ? 'merge' : 'buy', { name: nameOf(slot.card), jingle: true });
   };
-  const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold', 'broke'); s.money -= slot.price; slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save();
+  const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= slot.price; slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save();
     say(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'horn', { jingle: true });
     if (slot.item.type === 'gem') { const g = slot.item.rarity; G.gemSel = { gi: s.gems.length - 1, rar: g }; G.toast(s.hand.some((cd) => G.gemFits(g, cd)) ? 'Tap a glowing unit below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
-  const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); s.money -= cst; sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll'); RN.save(); say('reroll'); };
-  const next = () => { G.onSell = null; const bye = line('leave').text; if (bye) G.toast(`Snik: "${bye}"`, '#c8f0a0');
+  const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= cst; sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll'); RN.save(); say('reroll'); };
+  const next = () => { if (keepOne()) return; G.onSell = null; const bye = line('leave').text; if (bye) G.toast(`Snik: "${bye}"`, '#c8f0a0');
     s.shop = null; s.resumeShop = false; if (!s.map) RN.genMap(); RN.save(); G.go(G.MapScene()); if (bye && G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', bye); };
   // the stall's layout: sidebar (left), the stock area, Snik's end (MW wide, right). Two rows of one card size: cards on the
   // shelf (y1), relic / packs / items on the table (y2, standing on its top at TS); each slot has a 24px tag / Buy box below
@@ -882,7 +886,7 @@ G.ShopScene = (opts = {}) => {
           shadow(x, y2); if (on) glowSel(x, py);
           G.drawPack(c, p.kind, x, py, cw, ch, t, { hover: hov || on, jumbo: true, elite: true });
           c.save(); c.translate(x + cw / 2, py + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = '#c070ff'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, '#2a0a3a', 8, 'center', false, true); c.restore();
-          const buy = () => { if (s.money < p.price) return deny('Not enough gold', 'broke'); s.money -= p.price; p.sold = true; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, true, 'elite'), { jumbo: true, elite: true, after: () => G.go(G.ShopScene({ special: true, back: 'pack' })) })); };
+          const buy = () => { if (s.money < p.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= p.price; p.sold = true; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, true, 'elite'), { jumbo: true, elite: true, after: () => G.go(G.ShopScene({ special: true, back: 'pack' })) })); };
           G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         });
@@ -896,7 +900,7 @@ G.ShopScene = (opts = {}) => {
             shadow(x, y2); if (on) glowSel(x, py);
             G.drawRelic(c, r, x, py, cw, ch, t); G.wrap(c, r.name, x + cw / 2, py + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center');
             G.hit(x, y2, cw, ch, { info: { relic: rid }, click: toggle(on, pk) });
-            plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); s.money -= rp; s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); RN.save(); say('relic', { jingle: true }); }, pk);
+            plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= rp; s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); RN.save(); say('relic', { jingle: true }); }, pk);
           } else sold(x, y2); }
         sh().packs.forEach((p, i) => {
           const pn = (p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (p.jumbo ? 2 : 0), x = Math.round(packX(i));
@@ -906,7 +910,7 @@ G.ShopScene = (opts = {}) => {
           if (G.drawPack) G.drawPack(c, p.kind, x, py, cw, ch, t, { hover: hov || on, jumbo: p.jumbo });
           else G.drawCardBack(c, x, py, cw, ch, p.kind === 'spell' ? '#3d6bff' : '#c0402a', '');
           if (p.jumbo) { c.save(); c.translate(x + cw / 2, py + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = '#ffc531'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, '#3a1a00', 8, 'center', false, true); c.restore(); }
-          const buy = () => { if (s.money < p.price) return; s.money -= p.price; p.sold = true; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, p.jumbo), { jumbo: p.jumbo, after: () => G.go(G.ShopScene({ back: 'pack' })) })); };
+          const buy = () => { if (s.money < p.price) return; if (keepOne()) return; s.money -= p.price; p.sold = true; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, p.jumbo), { jumbo: p.jumbo, after: () => G.go(G.ShopScene({ back: 'pack' })) })); };
           G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         });

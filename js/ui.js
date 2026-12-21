@@ -60,6 +60,16 @@ G.liveStats = (u, B) => {
   const alive = B && B.units ? B.units.filter((q) => q.alive && q.card === u.card).length : 1;
   return { atk: u.atk * prod('atk') * (1 - weak), armor: Math.max(0, u.armor + sum('armor')), maxhp: u.maxhp, aspd: prod('aspd') * (u.aspdMul || 1) * frost, spd: prod('spd') * frost * (st.acid && SP.acidSlow ? SP.acidSlow : 1), alive };
 };
+// a unit's special rules, one sentence each (G.unitInfo lists them under its tags)
+const ST_NAME = { poison: 'poison', burn: 'burn', frost: 'chill', bleed: 'bleed', stun: 'stun', acid: 'corrode', slow: 'slow' };
+G.unitRules = (def) => {
+  const out = [];
+  if (def.infect) out.push('Infection: enemies it kills rise as zombies on your side (40% health, half attack) and infect in turn. Undead, constructs and angels can\'t be raised.');
+  if (def.onHit && def.onHit.status && ST_NAME[def.onHit.status]) { const h = def.onHit, ch = h.chance == null ? 1 : h.chance;
+    out.push(`${ch >= 1 ? 'Every' : Math.round(ch * 100) + '% of its'} hit${ch >= 1 ? '' : 's'} ${ST_NAME[h.status] === 'stun' ? 'stun' : ST_NAME[h.status]}${ch >= 1 ? 's' : ''} the target${h.dur ? ' for ' + h.dur + 's' : ''}.`); }
+  if (def.passiveDesc) out.push(def.passiveDesc);
+  return out;
+};
 G.unitInfo = (c, card, w, o = {}) => {
   const cmds = []; let y = 0; const add = (h, fn) => { const yy = y; cmds.push((x0, y0) => fn(x0, y0 + yy)); y += h; };
   const def = G.cardDef(card), spell = card.kind === 'spell', rar = G.RAR[def.rarity], tier = card.tier || 1, big = !!o.big;
@@ -118,6 +128,9 @@ G.unitInfo = (c, card, w, o = {}) => {
       let cx = x + 2; for (const [t2, col2] of parts) { G.txt(c, t2, cx, yy + S(7), col2, S(9), 'left', true); c.font = `700 ${S(9)}px ${G.FONT}`; cx += c.measureText(t2).width + S(10); } });
     const tags = [def.hybrid ? 'Melee + Ranged' : def.ranged ? 'Ranged' : 'Melee', def.fly && 'Flies', def.rogue && 'Stealth', def.heavy && 'Heavy', (def.dmgType || def.element) && (def.dmgType || def.element)[0].toUpperCase() + (def.dmgType || def.element).slice(1), def.lifesteal && 'Lifesteal', def.regen && 'Regenerates', def.revive && 'Revives', def.transform && 'Shapeshifts', def.infect && 'Infects', def.druid && 'Druid'].filter(Boolean);
     add(S(16), (x, yy) => G.txt(c, tags.join('  ·  '), x + 2, yy + S(8), '#a8b8d8', S(9.5), 'left', false));
+    // special rules a card has beyond its ability (infection, on-hit effects, death bursts): spelled out so the card says it all
+    for (const rl of G.unitRules ? G.unitRules(def, tier) : []) { const rL = wrapLines(c, rl, w - 4, S(9.5));
+      add(rL.length * S(12) + S(4), (x, yy) => rL.forEach((l, i) => G.txt(c, l, x + 2, yy + S(7) + i * S(12), '#b8e0a0', S(9.5), 'left', false))); }
     if (G.shieldBlocks && G.shieldBlocks(def, tier)) { const sl = wrapLines(c, `Shield: blocks ${Math.round(G.SHIELD_BLOCK * 100)}% of ranged damage while not attacking.`, w - 4, S(9.5));
       add(sl.length * S(12) + S(4), (x, yy) => sl.forEach((l, i) => G.txt(c, l, x + 2, yy + S(7) + i * S(12), '#c8d4ec', S(9.5), 'left', false))); }
   }
@@ -607,7 +620,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
     // (its bottom clears the selected card's top even when it is lifted under the pointer, gem and all: lift 4 x 1.9, grow 6%, gem 3)
     const [sbx, sby] = opts.sellAt ? opts.sellAt(sel) : [Math.min(G.W - 84, Math.max(4, sel._hx + cw / 2 - 40)), Math.min(opts.sellY != null ? opts.sellY : y, y - 39)];
     if (!RN.canLose(sel)) { // your last unit that fits the team: keep it (selling it would leave nothing to field)
-      G.button(c, 'Can\'t sell', sbx, sby, 80, 22, '#5a4a52', () => { G.Sfx.play('deny'); G.toast(`Keep at least one unit that fits your team size (${RN.teamMax()})`, '#ffb070'); }, { size: 11 });
+      G.button(c, 'Can\'t sell', sbx, sby, 80, 22, '#5a4a52', () => { G.Sfx.play('deny'); G.toast(RN.s.shop && RN.s.resumeShop ? `Keep one unit that fits your team (${RN.teamMax()}): nothing here that fits is within your gold` : `Keep at least one unit that fits your team size (${RN.teamMax()})`, '#ffb070'); }, { size: 11 });
       G.txt(c, 'Your only unit that fits the team', Math.min(G.W - 90, Math.max(90, sbx + 40)), sby - 7, '#ffb070', 9, 'center', true);
     } else
     G.button(c, `Sell $${G.sellPrice(sel)}`, sbx, sby, 80, 22, '#b0402a', () => { const pr = G.sellPrice(sel); if (!RN.sell(sel)) return; G.handSel = null; G.Sfx.play('sell'); RN.save(); if (G.onSell) G.onSell(sel, pr); }, { size: 12 }); } // G.onSell: set by the shop while it is on screen (the merchant's quip)
@@ -684,7 +697,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.18.12', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.18.13', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -694,7 +707,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.18.12', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.18.13', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -713,7 +726,7 @@ G.resume = () => {
 // ---------- booster pack opening ----------
 G.PackScene = (kind, cards, o = {}) => {
   G.townMusic();
-  let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false, packPopped = false, burst = false, lastHS = null;
+  let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false, packPopped = false, popS = -1, burst = false, lastHS = null; // (popS: seconds the cut strip has been flying)
   const n = cards.length; let gap, cw, ch, x0, BY, UP = 0; // layout follows the screen size (BY = space added below the cards on tall screens)
   // big screens (G.CARD_K) draw the cards a little larger, same shape; the growth goes up into the gap under the title
   // first (UP), the rest pushes the text and buttons down, so nothing below moves into the cards
@@ -747,7 +760,7 @@ G.PackScene = (kind, cards, o = {}) => {
     noQuit: true,
     resize: lay,
     update(dt) {
-      pt += dt;
+      pt += dt; if (popS >= 0) popS += dt;
       if (phase === 'pack' && pt > 0.95 && !burst) { burst = true; spawnMotes(); }
       if (phase === 'pack' && pt > OPEN) { phase = 'reveal'; pt = 0; G.Sfx.play('pack'); }
       for (const m of motes) { m.x += m.vx * dt; m.y += m.vy * dt; m.vx *= 1 - dt * 1.5; m.vy = m.vy * (1 - dt * 1.2) + 10 * dt; m.life -= dt; }
@@ -777,8 +790,8 @@ G.PackScene = (kind, cards, o = {}) => {
         const sway = Math.sin(Math.max(0, pt - 0.25) * 17) * 0.055 * sm((pt - 0.25) / 0.25) * (1 - sm((pt - 0.6) / 0.3)); // a gentle rocking that builds, then settles as it tears
         const sl = (pt - 0.5) / 0.13, slash = Math.max(0, Math.min(1, sl)), tr = (pt - 0.66) / 0.42, tear = sm(tr); // a quick slice across the top, then the strip slides off
         if (sl > 0 && !packTorn) { packTorn = true; G.Sfx.play('packSlice'); }
-        const pop = tr > 0 ? Math.min(1, tr / 1.25) : null; // the cut strip pops off the top and tumbles away (to the end of the pack phase)
-        if (tr > 0 && !packPopped) { packPopped = true; G.Sfx.play('packPop'); }
+        if (tr > 0 && !packPopped) { packPopped = true; popS = 0; G.Sfx.play('packPop'); }
+        const pop = popS >= 0 ? Math.min(1, popS / (G.PACK_POP_T || 1)) : null; // the cut strip pops off and flies (on into the reveal: below)
         const squash = 1 - 0.045 * Math.sin(Math.PI * Math.max(0, Math.min(1, tr))), jolt = sl > 0 && sl < 1.6 ? Math.sin(Math.min(1.6, sl) / 1.6 * Math.PI) * 2 : 0; // the pack jolts with the cut
         drawPackAt(c, t, tear, intro, jolt, (1 - intro) * 36 - 6 * sm((pt - 0.6) / 0.6), sway, 0.86 + 0.14 * grow, squash, slash, pop);
         drawMotes();
@@ -786,6 +799,9 @@ G.PackScene = (kind, cards, o = {}) => {
         return;
       }
       { const e = sm(pt / 0.5); drawPackAt(c, t, 1, 1 - e, 0, -6 + e * P.ph * 0.55, 0, 1 - 0.12 * e, 1); } // the empty pack sinks away beneath the cards
+      if (popS >= 0 && popS < (G.PACK_POP_T || 1) && G.drawPack) { // the cut strip finishes its flight where the pack stood (it falls on its own, not with the pack)
+        const P2 = pack(); c.save(); c.translate(P2.cx, P2.cy - 6);
+        G.drawPack(c, kind, -P2.pw / 2, -P2.ph / 2, P2.pw, P2.ph, t, { tear: 1, slash: 1, pop: popS / G.PACK_POP_T, stripOnly: true, jumbo: o.jumbo, elite: o.elite }); c.restore(); }
       cards.forEach((cd, i) => {
         const t0 = 0.04 + i * STAG, u = (pt - t0) / FLY; if (u <= 0) return;
         const e = G.ease(u), tx = x0 + i * (cw + gap) + cw / 2, settle = sm(u);

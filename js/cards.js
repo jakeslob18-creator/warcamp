@@ -826,11 +826,13 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
 
   // ---------- booster pack: foil pouch with crimped seals ----------
   // G.drawPack(c, kind 'unit'|'spell', x, y, w, h, t, { tear: 0..1, hover })
+  const POP_T = 1.05; G.PACK_POP_T = POP_T; // how long the cut strip flies (s): the pack scene runs o.pop over it
   G.drawPack = (c, kind, x, y, w, h, t = 0, o = {}) => {
     const spell = kind === 'spell', el = !!o.elite, base = el ? (spell ? '#5a2aa8' : '#7a2290') : spell ? '#2c47b4' : '#b02c26', trim = el ? (spell ? '#e8d0ff' : '#ffd86a') : spell ? '#bfe4ff' : '#f2c450', deep = sh(base, -0.6); // elite: royal purple
     const tear = Math.max(0, Math.min(1, o.tear || 0));
     c.save(); c.translate(Math.round(x), Math.round(y));
     const hs = Math.max(5, Math.round(h * 0.09)), by0 = hs, by1 = h - hs, bow = Math.max(1, w * 0.035);
+    if (!o.stripOnly) { // (stripOnly: just the flying cut strip, for the pack scene once the pack itself has gone)
     if (o.hover) { c.fillStyle = el ? 'rgba(200,120,255,0.3)' : spell ? 'rgba(120,180,255,0.25)' : 'rgba(255,190,90,0.25)'; c.beginPath(); c.ellipse(w / 2, h / 2, w * 0.7, h * 0.62, 0, 0, 7); c.fill(); }
     c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(w / 2 + 2, h + 2, w * 0.45, Math.max(2, h * 0.03), 0, 0, 7); c.fill();
     const body = () => { c.beginPath(); c.moveTo(1, by0); c.lineTo(w - 1, by0); c.quadraticCurveTo(w + bow, h / 2, w - 1, by1); c.lineTo(1, by1); c.quadraticCurveTo(-bow, h / 2, 1, by0); c.closePath(); };
@@ -866,6 +868,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     c.fillStyle = trim; c.fillRect(3, ey - eh / 2, w - 6, 0.8); c.fillRect(3, ey + eh / 2 - 0.8, w - 6, 0.8);
     const ed = el ? (spell ? 'ELITE MAGIC' : 'ELITE CREATURE') : spell ? 'MAGIC EDITION' : 'CREATURE EDITION';
     G.txt(c, ed, w / 2, ey + 0.5, '#fff', fit(c, ed, Math.min(11, eh * 0.8), w - 12, 4.5), 'center', true);
+    }
     const seal = (y0, top) => { // crimped strip with a serrated outer edge
       const sg = c.createLinearGradient(0, y0, 0, y0 + hs); sg.addColorStop(0, sh(trim, top ? 0.2 : -0.25)); sg.addColorStop(1, sh(trim, top ? -0.3 : 0.15));
       const teeth = Math.max(6, Math.round(w / 5)), edge = top ? y0 : y0 + hs, inner = top ? y0 + hs : y0, d = top ? 1.6 : -1.6;
@@ -874,29 +877,32 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       c.fillStyle = 'rgba(0,0,0,0.28)'; for (let xx = 2; xx < w - 1; xx += 2.5) c.fillRect(xx, y0 + 1.5, 0.6, hs - 3);
       c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, top ? y0 + hs - 1 : y0, w, 0.7);
     };
-    seal(by1, false);
+    if (!o.stripOnly) seal(by1, false);
     // Opening is a SLICE: a blade streaks across just under the top crimp (o.slash 0..1), leaving a clean, slightly
-    // rising cut; then the cut-off strip POPS off the top (o.pop 0..1, linear time; o.tear when not given): it kicks up
-    // off the cut like a bottle cap, spinning, and sails up and away to the right (never back over the pack), fading.
+    // rising cut; then the cut-off strip pops off (o.pop 0..1, linear time; o.tear when not given) and flies as a real body:
+    // a light upward kick and a push to the right from the blade, gravity, air drag and a tumble that slows, so it arcs up a
+    // little, turns over and drops away past the pack's right side, fading as it falls.
     const slash = Math.max(0, Math.min(1, o.slash == null ? (tear > 0 ? 1 : 0) : o.slash)), lc = el ? '235,200,255' : spell ? '190,230,255' : '255,236,180';
     const cutAt = (xx) => by0 + 1.8 - 1.6 * (xx / w); // the cut line, rising a touch to the right (the blade's path)
     const pp = Math.max(0, Math.min(1, o.pop == null ? tear : o.pop));
     if (pp < 1 && (tear < 1 || o.pop != null)) {
-      const a0 = c.globalAlpha, fo = Math.max(0, Math.min(1, (pp - 0.62) / 0.38));
-      const up = h * (1.55 * pp - 0.75 * pp * pp), dx = w * 1.15 * pp, spin = 5.4 * (1 - (1 - pp) * (1 - pp)), kick = pp < 0.1 ? Math.sin(pp / 0.1 * Math.PI) : 0;
-      const sc = 1 + 0.22 * Math.sin(Math.PI * Math.min(1, pp * 1.4)); // (it swells a touch as it flies at you, then shrinks away)
+      const a0 = c.globalAlpha, fo = Math.max(0, Math.min(1, (pp - 0.72) / 0.28));
+      // its flight, in seconds since the pop (o.pop runs over POP_T s): x with drag, y ballistic, spin decaying
+      const ts = pp * POP_T, VX = 0.95 * w, KX = 0.8, VY = 1.05 * h, GR = 3.3 * h, W0 = 2.6, KW = 0.9;
+      const dx = (VX / KX) * (1 - Math.exp(-KX * ts)), up = VY * ts - 0.5 * GR * ts * ts, spin = (W0 / KW) * (1 - Math.exp(-KW * ts));
+      const kick = ts < 0.06 ? Math.sin((ts / 0.06) * Math.PI) : 0; // (the snap of the pop: a quick squash as it leaves the cut)
       c.save(); c.globalAlpha = a0 * (1 - fo * fo);
-      c.translate(w * 0.5 + dx, hs * 0.5 - up); c.rotate(spin + kick * -0.12); c.scale(sc * (1 + kick * 0.08), sc * (1 - kick * 0.18)); c.translate(-w * 0.5, -hs * 0.5); // pops up off the cut, spinning, and tumbles away
+      c.translate(w * 0.5 + dx, hs * 0.5 - up); c.rotate(spin); c.scale(1 + kick * 0.05, 1 - kick * 0.12); c.translate(-w * 0.5, -hs * 0.5);
       seal(0, true);
       if (slash >= 1) { c.fillStyle = sh(trim, -0.5); c.beginPath(); c.moveTo(0, by0 - 0.4); c.lineTo(w, by0 - 0.4); c.lineTo(w, cutAt(w) + 0.6); c.lineTo(0, cutAt(0) + 0.6); c.fill(); } // its clean cut edge
       c.restore(); }
-    if (tear > 0) { // a clean cut opening (no ragged rip) with a soft glow welling up from inside
+    if (tear > 0 && !o.stripOnly) { // a clean cut opening (no ragged rip) with a soft glow welling up from inside
       c.fillStyle = '#100a0e'; c.beginPath(); c.moveTo(1, cutAt(1)); c.lineTo(w - 1, cutAt(w - 1)); c.lineTo(w - 1, cutAt(w - 1) + 2.4); c.lineTo(1, cutAt(1) + 2.4); c.fill();
       const gr = c.createRadialGradient(w / 2, by0, 1, w / 2, by0, w * 0.7);
       gr.addColorStop(0, `rgba(${lc},${0.75 * tear})`); gr.addColorStop(0.35, `rgba(${lc},${0.3 * tear})`); gr.addColorStop(1, `rgba(${lc},0)`);
       c.save(); c.translate(w / 2, by0); c.scale(1, 0.55); c.translate(-w / 2, -by0); c.fillStyle = gr; c.beginPath(); c.arc(w / 2, by0, w * 0.7, 0, 7); c.fill(); c.restore();
     }
-    if (slash > 0 && tear < 0.7) { // the blade: a white-hot streak racing across, a swoosh trailing it, a glint at its tip
+    if (slash > 0 && tear < 0.7 && !o.stripOnly) { // the blade: a white-hot streak racing across, a swoosh trailing it, a glint at its tip
       const fade = 1 - Math.min(1, tear / 0.7), L = slash * (w + 14) - 7, x0 = -7;
       c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
       c.strokeStyle = `rgba(${lc},${0.5 * fade})`; c.lineWidth = 3.2; c.beginPath(); c.moveTo(x0, cutAt(x0)); c.lineTo(L, cutAt(L)); c.stroke();

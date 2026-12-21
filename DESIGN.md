@@ -513,6 +513,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Encyclopedia opens without freezing (about 50-300 ms to its first frame, was 0.7-1.3 s; 0.4-0.8 s at a 4x phone throttle, was 3.4-8 s): a card shows one picture, so it now builds only that frame (`G.Art.portrait(key, tier)`: the set's walk[0] if built, else just that one frame, cached; `makeGen` pulled out of `sprite()`), which also speeds up the first shop, pack and hand. In the codex, never-drawn cards get a 10 ms budget per frame and fill in in reading order; the backdrop texture fades in on the second frame of the first visit; tapping a unit shows its preview panel at once and builds the little battle the frame after. Pixels unchanged (all 528 sprite sets checked frame by frame).
 
+## v0.9.18.13
+
+- Pack opening: the cut strip now flies as a real body, gently: a light upward kick and a push to the right, gravity, air drag and a tumble that slows, so it arcs up a little, turns over and drops away past the pack's right side over about a second, fading as it falls. Its flight carries on into the card reveal, drawn where the pack stood (`G.drawPack` `stripOnly`, `G.PACK_POP_T`), so it no longer vanishes mid-air when the pack sinks.
+- Unit info lists special rules under the tags (`G.unitRules`): infection (enemies it kills rise as zombies on your side, 40% health and half attack, and infect in turn; undead, constructs and angels can't be raised: Plague Bearer, Shambling Zombies), on-hit effects (e.g. 50% of its hits poison for 3s), and `passiveDesc` (Plague Bearer's death burst). Shows in tooltips, the shop detail and the encyclopedia.
+- Selling your last unit that fits the team is allowed at a merchant who stocks a fitting unit you could buy (now, or with the sale's money: `RN.shopRescue`); the shop then holds you (no leaving, rerolling, packs, relics or other wares: ShopScene `keepOne`) until you buy one. Elsewhere the old guard stands.
+- Map / relic icons: the battle club gets a third iron stud on its upper-left; the Tamer's Whistle's cord hangs from the round end instead of the mouthpiece.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

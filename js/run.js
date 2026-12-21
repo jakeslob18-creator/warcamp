@@ -100,7 +100,12 @@ G.Run = (() => {
     // softlock guard: you always keep at least one unit that fits your team size (a mythic found early can't be fielded yet,
     // so selling everything else would leave you with nothing to put on the field)
     fieldable(card) { const d = card && card.kind !== 'spell' && G.UNITS[card.id]; return !!d && d.cost <= RN.teamMax(); },
-    canLose(card) { if (!card || card.kind === 'spell' || !RN.fieldable(card)) return true; return RN.s.hand.some((o) => o !== card && RN.fieldable(o)); },
+    // …unless you are at a merchant who stocks a unit that fits your team that you could buy now, or with the money the sale
+    // brings (extra): then your last one may go (the shop then holds you until you've bought one: ShopScene keepOne)
+    shopRescue(extra = 0) { const sh = RN.s.shop; if (!sh || !RN.s.resumeShop) return null; let best = null;
+      for (const sl of sh.slots || []) if (sl.card && !sl.sold && sl.card.kind !== 'spell' && RN.fieldable(sl.card) && sl.price <= RN.s.money + extra && (!best || sl.price < best.price)) best = sl;
+      return best; },
+    canLose(card) { if (!card || card.kind === 'spell' || !RN.fieldable(card)) return true; if (RN.s.hand.some((o) => o !== card && RN.fieldable(o))) return true; return !!RN.shopRescue(G.sellPrice(card)); },
     sell(card) { if (!RN.canLose(card)) return false; const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } return true; },
 
     // ---- random cards with the rarity weights ----

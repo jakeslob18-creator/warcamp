@@ -1033,7 +1033,7 @@
         up: ['T2: 3× damage and a longer poison.', 'T3: Looses three cursed arrows at different enemies.'] } },
     plague_bearer: { name: 'Plague Bearer', race: 'Undead', cls: 'support', rarity: 'uncommon', count: 1, hp: 42, atk: 4, armor: 5,
       range: 13, speed: 19, aspd: 1.3, cost: 2, sprite: 'u_plague', weapon: 'club', infect: true, foot: [3, 'bare'], dmgType: 'poison', onHit: { status: 'poison', dur: 3, power: 1.5, chance: 0.5 },
-      resist: { poison: 1 }, passive: 'u_plaguedeath', biomes: ['caves', 'styx', 'throne'],
+      resist: { poison: 1 }, passive: 'u_plaguedeath', passiveDesc: 'Plague burst: when it dies it bursts into a poison cloud, poisoning every enemy close by.', biomes: ['caves', 'styx', 'throne'],
       ability: { id: 'u_miasma', mana: 55, name: 'Miasma', desc: 'Swings the censer, poisoning every enemy nearby.',
         up: ['T2: Bigger, longer-lasting cloud.', 'T3: The cloud also heals nearby undead allies.'] } },
     wraith: { name: 'Wraith', race: 'Undead', cls: 'assassin', rarity: 'epic', count: 1, hp: 115, atk: 12, armor: 12,
