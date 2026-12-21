@@ -497,6 +497,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Beast dens (tame battles): the field's right edge is one continuous natural cliff (square-on like the fortress wall, its edge near W-52, `T.wallX` from the scenery so units stay left of it), its face broken into lit and shaded angular slabs, wavy pinching bedding, ledges with rain streaks, deep crooked fissures and a rough rim. A buttress swells out at its foot with an irregular cave hole falling away into black (eyes blink inside, claw marks, bones, a trodden path out). Dressed per land: moss and vines, snow and icicles, frost crystals, ash, damp moss and crystals, glowing lava seams, bones, slime and reeds. No masonry arch.
 
+## v0.9.18.9
+
+- Boss castles (all 22 looks) rebuilt as one coherent structure in the fortress layout: the front wall 52 px in from the right edge with a yard behind it (paving / rock / earth in the look's colours, snow or lava where it fits), a unique keep rising behind the gatehouse, small buildings peeking over the wall (houses, huts, orc tents, tombs, spikes, spires), a worn path out of the gate, towers and gate grounded with shadows and rubble. Each wall run between towers is one continuous piece with one outline (no more ladder of slices). New gates: Troll Bridge (a mossy stone arch over black water, eyes in the dark) and Sunken (a drowned temple arch over a black pool). The stone is cached per look and screen size; only lights, flags, smoke, wisps and braziers draw per frame (0.07-0.33 ms, was 0.5-1.2). The castle bounds the field like the fortress wall (`wallX`).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

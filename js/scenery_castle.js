@@ -1,7 +1,9 @@
 // ===== WARCAMP — boss castles: one for every boss wave, and one for each final boss (js/scenery.js calls G.SceneryCastle) =====
-// Built like the fortress: a column of upright wall slices receding up the field's right edge, a tower at each end and a
-// gatehouse / keep at the middle, standing BEHIND the boss (the boss waits at its gate). Each look picks its wall, towers,
-// gate, palette and lights: glowing windows, smoke, braziers, banners, ghost lights, lava, bats.
+// Laid out like the fortress: the curtain wall's front face at W - 52, a column of upright wall slices receding up the
+// field's right edge, a tower at its end(s), the gatehouse at the middle (the boss waits at its gate) with the keep rising
+// right behind it, and small buildings of the ward peeking over the wall. Each look picks its wall, towers, gate, keep,
+// ward, palette and lights: glowing windows, smoke, braziers, banners, ghost lights, lava, bats. The stone is baked once
+// into one image per look and field size; only the lights move.
 (() => {
   const SA = () => G.SceneryArt;
   const sh = (c, f) => G.Art.shade(c, f);
@@ -28,30 +30,32 @@
   };
   const BAN = { red: ['#a01010', '#5a0606', '#1a0a0a'], gob: ['#a8281e', '#6a140e', '#d8d040'], frost: ['#3a5a9a', '#24386a', '#e8e8f0'], forge: ['#3a3434', '#1a1818', '#ff8a2a'],
     orc: ['#9a1a12', '#5a0c08', '#1a1210'], death: ['#1e3a3a', '#0e2020', '#8affd0'], night: ['#7a0a14', '#40050a', '#e8d0a0'], bone: ['#2a3a1e', '#141e0e', '#8aff8a'], chain: ['#5a0a06', '#2a0402', '#ff4a10'] };
+  // keep: the great centrepiece rising behind the gate (a tower type, drawn larger); ward: what peeks over the wall behind it
   const LOOKS = {
-    goblinfort: { pal: 'wood', wall: 'log', tw: ['junk', 'log'], gate: 'loggate', ban: 'gob', smoke: 1 },
-    trollbridge: { pal: 'moss', wall: 'stone', tw: ['ruin', 'ruin'], gate: 'cave', bones: 1, moss: 1 },
-    grove: { pal: 'grove', wall: 'thorn', tw: ['tree', 'tree'], gate: 'tree', wisp: '200,255,150' },
-    icecrag: { pal: 'frost', wall: 'rock', tw: ['crag', 'icespike'], gate: 'cave', snow: 1, bones: 1 },
-    frosthall: { pal: 'frost', wall: 'mega', tw: ['mega', 'square'], gate: 'hall', snow: 1, ban: 'frost', smoke: 1 },
-    barrow: { pal: 'barrow', wall: 'mega', tw: ['mega', 'mega'], gate: 'barrow', wisp: '120,255,170', snow: 1 },
-    roost: { pal: 'volc', wall: 'rock', tw: ['crag', 'crag'], gate: 'cave', nest: 1, smoke: 1, bones: 1, hoard: 1 },
-    forge: { pal: 'forge', wall: 'stone', tw: ['chimney', 'square'], gate: 'furnace', lava: 1, smoke: 2, ban: 'forge' },
-    orcfort: { pal: 'orc', wall: 'log', tw: ['log', 'bone'], gate: 'loggate', ban: 'orc', smoke: 1, skulls: 1, braz: 1 },
-    eyetower: { pal: 'eye', wall: 'rock', tw: ['eye', 'crag'], gate: 'eye', wisp: '220,120,255' },
-    goblinhall: { pal: 'cave', wall: 'rock', tw: ['junk', 'junk'], gate: 'loggate', ban: 'gob', smoke: 1 },
-    webcrag: { pal: 'web', wall: 'rock', tw: ['crag', 'crag'], gate: 'web', webs: 1, bones: 1 },
-    icespire: { pal: 'ice', wall: 'ice', tw: ['icespike', 'icespike'], gate: 'port', wisp: '160,240,255', snow: 1 },
-    deathkeep: { pal: 'death', wall: 'stone', tw: ['spire', 'round'], gate: 'gothic', wisp: '120,255,210', snow: 1, ban: 'death' },
-    kennel: { pal: 'hell', wall: 'stone', tw: ['square', 'bone'], gate: 'port', ban: 'red', spikes: 1, braz: 1, chains: 1 },
-    hellgate: { pal: 'hell', wall: 'stone', tw: ['spire', 'square'], gate: 'port', ban: 'red', spikes: 1, braz: 1, lava: 1, horns: 1 },
-    necropolis: { pal: 'bone', wall: 'bone', tw: ['bone', 'spire'], gate: 'skull', wisp: '120,255,140', ban: 'bone' },
-    gothic: { pal: 'gothic', wall: 'stone', tw: ['spire', 'spire'], gate: 'gothic', bats: 1, ban: 'night' },
-    sunken: { pal: 'sunken', wall: 'rock', tw: ['ruin', 'crag'], gate: 'cave', wisp: '120,255,170', reeds: 1 },
-    bonekeep: { pal: 'bone', wall: 'bone', tw: ['bone', 'bone'], gate: 'skull', wisp: '120,255,140', braz: 'g', ban: 'bone', big: 1 },
-    obsidian: { pal: 'obsid', wall: 'obsidian', tw: ['obsidian', 'chimney'], gate: 'furnace', lava: 1, smoke: 2, big: 1 },
-    chainpit: { pal: 'chain', wall: 'stone', tw: ['chain', 'chain'], gate: 'pit', pit: 1, braz: 1, spikes: 1, big: 1, ban: 'chain' },
+    goblinfort: { pal: 'wood', wall: 'log', tw: ['junk', 'log'], gate: 'loggate', ban: 'gob', smoke: 1, keep: 'junk', ward: ['hut', 'hut'], yard: 'earth' },
+    trollbridge: { pal: 'moss', wall: 'stone', tw: ['ruin', 'ruin'], gate: 'bridge', bones: 1, moss: 1, keep: 'ruin', ward: ['rock'], yard: 'rock' },
+    grove: { pal: 'grove', wall: 'thorn', tw: ['tree', 'tree'], gate: 'tree', wisp: '200,255,150', keep: 'tree', ward: ['tree'], yard: 'earth' },
+    icecrag: { pal: 'frost', wall: 'rock', tw: ['crag', 'icespike'], gate: 'cave', snow: 1, bones: 1, keep: 'crag', ward: ['icespike', 'rock'], yard: 'rock' },
+    frosthall: { pal: 'frost', wall: 'mega', tw: ['mega', 'square'], gate: 'hall', snow: 1, ban: 'frost', smoke: 1, keep: 'square', ward: ['house'], yard: 'flag' },
+    barrow: { pal: 'barrow', wall: 'mega', tw: ['mega', 'mega'], gate: 'barrow', wisp: '120,255,170', snow: 1, keep: 'mega', ward: ['tomb'], yard: 'earth' },
+    roost: { pal: 'volc', wall: 'rock', tw: ['crag', 'crag'], gate: 'cave', nest: 1, smoke: 1, bones: 1, hoard: 1, keep: 'crag', ward: ['rock'], yard: 'rock' },
+    forge: { pal: 'forge', wall: 'stone', tw: ['chimney', 'square'], gate: 'furnace', lava: 1, smoke: 2, ban: 'forge', keep: 'chimney', ward: ['house', 'chimney'], yard: 'flag' },
+    orcfort: { pal: 'orc', wall: 'log', tw: ['log', 'bone'], gate: 'loggate', ban: 'orc', smoke: 1, skulls: 1, braz: 1, keep: 'log', ward: ['tent'], yard: 'earth' },
+    eyetower: { pal: 'eye', wall: 'rock', tw: ['crag', 'crag'], gate: 'eye', wisp: '220,120,255', keep: 'eye', ward: ['rock'], yard: 'rock' },
+    goblinhall: { pal: 'cave', wall: 'rock', tw: ['junk', 'junk'], gate: 'loggate', ban: 'gob', smoke: 1, keep: 'junk', ward: ['hut'], yard: 'rock' },
+    webcrag: { pal: 'web', wall: 'rock', tw: ['crag', 'crag'], gate: 'web', webs: 1, bones: 1, keep: 'crag', ward: ['rock'], yard: 'rock' },
+    icespire: { pal: 'ice', wall: 'ice', tw: ['icespike', 'icespike'], gate: 'port', wisp: '160,240,255', snow: 1, keep: 'icespike', ward: ['icespike'], yard: 'flag' },
+    deathkeep: { pal: 'death', wall: 'stone', tw: ['round', 'round'], gate: 'gothic', wisp: '120,255,210', snow: 1, ban: 'death', keep: 'spire', ward: ['tomb'], yard: 'flag' },
+    kennel: { pal: 'hell', wall: 'stone', tw: ['square', 'square'], gate: 'port', ban: 'red', spikes: 1, braz: 1, chains: 1, keep: 'bone', ward: ['house'], yard: 'flag' },
+    hellgate: { pal: 'hell', wall: 'stone', tw: ['square', 'square'], gate: 'port', ban: 'red', spikes: 1, braz: 1, lava: 1, horns: 1, keep: 'spire', ward: ['house'], yard: 'flag' },
+    necropolis: { pal: 'bone', wall: 'bone', tw: ['bone', 'bone'], gate: 'skull', wisp: '120,255,140', ban: 'bone', keep: 'spire', ward: ['tomb'], yard: 'earth' },
+    gothic: { pal: 'gothic', wall: 'stone', tw: ['spire', 'spire'], gate: 'gothic', bats: 1, ban: 'night', keep: 'spire', ward: ['house'], yard: 'flag' },
+    sunken: { pal: 'sunken', wall: 'rock', tw: ['ruin', 'crag'], gate: 'drowned', wisp: '120,255,170', reeds: 1, keep: 'ruin', ward: ['rock'], yard: 'rock' },
+    bonekeep: { pal: 'bone', wall: 'bone', tw: ['bone', 'bone'], gate: 'skull', wisp: '120,255,140', braz: 'g', ban: 'bone', big: 1, keep: 'spire', ward: ['tomb'], yard: 'earth' },
+    obsidian: { pal: 'obsid', wall: 'obsidian', tw: ['obsidian', 'obsidian'], gate: 'furnace', lava: 1, smoke: 2, big: 1, keep: 'chimney', ward: ['obsidian'], yard: 'rock' },
+    chainpit: { pal: 'chain', wall: 'stone', tw: ['chain', 'chain'], gate: 'pit', pit: 1, braz: 1, spikes: 1, big: 1, ban: 'chain', keep: 'square', ward: ['chain'], yard: 'flag' },
   };
+
 
   // --------------------------------------------------------------- sprites (each returns { c, fx: [[kind, x, y, ...]] })
   function bricks(P, Rr, x, y, w, h, base) {
@@ -61,7 +65,7 @@
       P.r(x, yy + 3, w, 1, sh(base, -0.32)); }
   }
   const win = (P, x, y, w = 3, h = 5, pointed = true) => { P.r(x, y + (pointed ? 1 : 0), w, h - (pointed ? 1 : 0), '#140a08'); if (pointed) P.px(x + (w - 1) / 2, y, '#140a08'); };
-  function wallSpr(L, K, sd, snow) {
+  function wallSpr(L, K, sd, snow, raw) {
     const { mk, skull, bone, ROCK } = SA(), Rr = G.Art.rng(sd * 31 + 7), w = 24, h = 40, t = L.wall;
     return mk(w, h, (P, g) => {
       if (t === 'stone') { bricks(P, Rr, 0, 12, w, h - 12, sh(K.stone, -0.04)); P.r(5, 6, 14, 6, sh(K.stone, 0.08)); P.r(5, 6, 1, 6, K.dark); // walkway behind the merlon
@@ -84,7 +88,7 @@
         for (let k = 0; k < 6; k++) P.l(Rr() * w, 18 + Rr() * 18, Rr() * w, 18 + Rr() * 20, 0.6, sh(K.light, 0.1)); }
       else if (t === 'rock') { const R0 = { rock: K.stone, dark: K.dark, light: K.light }, pts = [[0, h], [0, 12]]; for (let x = 3; x < w; x += 4) pts.push([x, 4 + Rr() * 9]); pts.push([w, 10], [w, h]);
         P.p(pts, K.stone); for (let k = 0; k < 6; k++) { const x = Rr() * w, y = 12 + Rr() * 24; P.p([[x, y], [x + 6, y - 2], [x + 8, y + 4], [x + 2, y + 6]], Rr() < 0.5 ? sh(K.stone, 0.12) : sh(K.stone, -0.14)); }
-        if (snow) for (let i = 2; i < pts.length - 2; i++) P.l(pts[i][0], pts[i][1] + 1, pts[i + 1][0], pts[i + 1][1] + 1, 2.6, '#eef6fc');
+        if (snow && sd % 3 === 0) for (let i = 2; i < pts.length - 2; i++) P.l(pts[i][0], pts[i][1] + 1, pts[i + 1][0], pts[i + 1][1] + 1, 1.6, '#eef6fc');
         if (L.webs && sd % 2) { for (let k = 0; k < 5; k++) P.l(2 + k * 5, 10, 12, 26, 0.6, 'rgba(230,230,240,0.85)'); P.l(4, 16, 20, 18, 0.6, 'rgba(230,230,240,0.85)'); }
         if (L.reeds) for (let k = 0; k < 4; k++) P.l(3 + k * 5, h, 3 + k * 5 + (Rr() - 0.5) * 3, h - 9 - Rr() * 4, 0.8, '#3e5a32'); void R0; }
       else if (t === 'thorn') { P.r(0, 14, w, h - 14, sh(K.dark, -0.2)); // a wall of twisted roots and thorns
@@ -94,17 +98,19 @@
         for (let k = 0; k < 3; k++) P.px(Rr() * w, 16 + Rr() * 20, '#c8ff8a'); }
       else if (t === 'ice') { for (let k = 0; k < 3; k++) { const y = 10 + k * 10; P.r(0, y, w, 10, sh(K.stone, (k % 2) * 0.06)); P.r(0, y, w, 1, K.light); P.r(0, y + 9, w, 1, K.dark); P.r(8 + (k % 2) * 6, y, 1, 10, K.dark); }
         for (let x = 0; x < w; x += 6) P.p([[x, 10], [x + 3, 2 + ((x + sd) % 4)], [x + 6, 10]], sh(K.light, -0.1)); for (let k = 0; k < 8; k++) P.px(Rr() * w, 12 + Rr() * 26, '#ffffff'); }
-      else if (t === 'mega') { const R0 = ROCK.snow; P.r(0, 10, w, h - 10, K.stone); // great rough blocks, two to a slice
-        P.r(0, 10, w, 14, sh(K.stone, 0.06)); P.r(0, 24, w, 1, K.dark); P.r(11 + (sd % 3) * 2, 10, 1, 14, K.dark); P.r(5 + (sd % 2) * 9, 25, 1, h - 25, K.dark);
-        P.r(0, 10, w, 1, K.light); for (let k = 0; k < 10; k++) P.px(Rr() * w, 12 + Rr() * 26, sh(K.stone, -0.25));
-        if (snow) { P.r(0, 8, w, 3, '#eef6fc'); P.px(Rr() * w, 11, '#eef6fc'); } void R0; }
-    }, { seed: sd + 3, noise: 0.06, grad: 0.08 });
+      else if (t === 'mega') { // great rough blocks: a flat wall-walk, a huge block merlon on the field side, a rough face below
+        P.r(0, 10, w, h - 10, K.stone); P.r(0, 10, w, 14, sh(K.stone, 0.04)); P.r(0, 24, w, 1, K.dark); P.r(11 + (sd % 3) * 2, 12, 1, 12, K.dark); P.r(5 + (sd % 2) * 9, 25, 1, h - 25, K.dark);
+        P.r(5, 5, 19, 6, sh(K.stone, 0.12)); P.r(5, 5, 1, 6, sh(K.dark, -0.1)); // the walk
+        const mt = sd % 2 ? 0 : 4; P.r(0, mt, 6, 11 - mt, sh(K.stone, 0.06)); P.r(5, mt + 1, 1, 10 - mt, sh(K.stone, -0.25)); // the block merlon
+        for (let k = 0; k < 10; k++) P.px(Rr() * w, 12 + Rr() * 26, sh(K.stone, -0.25));
+        if (snow) { P.r(0, mt, 6, 2, '#eef6fc'); for (let k = 0; k < 4; k++) P.px(6 + Rr() * 17, 5 + Rr() * 2, '#eef6fc'); } }
+    }, raw ? null : { seed: sd + 3, noise: 0.06, grad: 0.08 });
   }
 
   // towers: big at the ends of the wall, small flanking the gate. Origin: bottom-centre. fx in sprite coords.
-  function towerSpr(type, L, K, big, sd, snow) {
+  function towerSpr(type, L, K, big, sd, snow, smokeOK) {
     const { mk, skull, bone } = SA(), Rr = G.Art.rng(sd * 17 + (big ? 3 : 9)), fx = [];
-    const S = big ? 1 : 0.68, bw = Math.round(30 * S), x0 = 8, W0 = bw + 16;
+    const S = typeof big === 'number' ? big : big ? 1 : 0.68, bw = Math.round(30 * S), x0 = 8, W0 = bw + 16;
     let c;
     if (type === 'round' || type === 'ruin') { const bh = Math.round(58 * S), w = W0, h = bh + 22; c = mk(w, h, (P, g) => {
         const y0 = h - bh; for (let x = 0; x < bw; x++) { const t = x / (bw - 1); P.r(x0 + x, y0, 1, bh, sh(K.stone, 0.24 - t * 0.6)); }
@@ -221,8 +227,9 @@
         for (const yy of [y0 + 18, y0 + 40, y0 + 62]) { P.r(cx - sw / 2 - 1, yy, sw + 2, 2, '#2a2628'); P.r(cx - sw / 2 - 1, yy, sw + 2, 1, '#5a5458'); }
         P.r(cx - 3, y0 + 26, 6, 6, '#1a0806'); P.r(cx - 2, y0 + 27, 4, 4, '#ff8a2a'); P.px(cx - 1, y0 + 28, '#ffe080'); fx.push(['glow', cx, y0 + 29, 12, '255,140,40'], ['smoke', cx, y0 - 1, 2]);
       }, { seed: sd, noise: 0.05, grad: 0.08 }); }
-    if (!c) return towerSpr('round', L, K, big, sd, snow);
-    if (L.smoke && type !== 'chimney' && type !== 'eye' && type !== 'icespike') fx.push(['smoke', c.width / 2, 6, L.smoke]);
+    if (!c) return towerSpr('round', L, K, big, sd, snow, smokeOK);
+    if (smokeOK && L.smoke && type !== 'chimney' && type !== 'eye' && type !== 'icespike') fx.push(['smoke', c.width / 2, 6, L.smoke]);
+    if (!smokeOK) for (let i = fx.length - 1; i >= 0; i--) if (fx[i][0] === 'smoke' && type !== 'chimney') fx.splice(i, 1);
     return { c, fx };
   }
 
@@ -308,24 +315,116 @@
         P.r(cx - 8, h - 29, 16, 29, '#060a08'); fx.push(['glow', cx, h - 10, 18, '120,255,170']);
         for (const sx of [-24, 24]) { P.p([[cx + sx - 3, h], [cx + sx - 2, h - 18], [cx + sx + 2, h - 20], [cx + sx + 3, h]], K.stone); fx.push(['rune', cx + sx, h - 10]); }
       }
+      else if (t === 'bridge') { // the troll's bridge: a mossy stone arch, its deck and parapet on top, black water under it
+        const dy = 14, ay = 26; // deck top, arch spring
+        P.r(0, dy, w, h - dy, K.stone); bricks(P, Rr, 0, dy + 6, w, h - dy - 6, sh(K.stone, -0.02)); P.r(0, dy, w, 6, sh(K.stone, 0.1)); P.r(0, dy, w, 1, K.light); // deck edge
+        for (let x = 1; x < w - 2; x += 6) { P.r(x, dy - 5, 4, 5, sh(K.stone, 0.06)); P.r(x, dy - 5, 4, 1, K.light); } // parapet stones
+        P.e(cx, ay + 10, 22, 16, K.light); P.r(cx - 22, ay + 10, 44, h - ay - 10, K.light); // voussoirs
+        for (let k = 0; k < 11; k++) { const a = Math.PI + k / 10 * Math.PI; P.px(cx + Math.cos(a) * 21.5, ay + 10 + Math.sin(a) * 15.5, sh(K.stone, -0.35)); }
+        P.e(cx, ay + 10, 20, 14, '#0a0c0a'); P.r(cx - 20, ay + 10, 40, h - ay - 10, '#0a0c0a');
+        P.r(cx - 20, h - 7, 40, 7, '#14262a'); for (let k = 0; k < 6; k++) P.r(cx - 16 + k * 6 + (k % 2) * 2, h - 5 + (k % 2), 4, 1, '#2e5a5e'); // dark water
+        for (let k = 0; k < 26; k++) P.px(Rr() * w, dy + Rr() * (h - dy), Rr() < 0.5 ? '#4a8a30' : '#3a6a26');
+        for (let k = 0; k < 6; k++) { const x = 4 + k * 10 + Rr() * 4; P.l(x, dy + 2, x + (Rr() - 0.5) * 2, dy + 10 + Rr() * 12, 1, '#3a6a26'); } // trailing ivy
+        skull(P, cx - 26, h - 3, 1.1); bone(P, cx + 22, h - 2, cx + 29, h - 4);
+        fx.push(['eyes', cx - 4, h - 16, cx + 3, h - 16, 1]);
+      }
+      else if (t === 'drowned') { // a drowned temple arch: two broken columns, a cracked lintel, a black pool at its foot
+        const ab = h - 6; P.e(cx, h - 3, w / 2, 6, '#0e1a16'); P.e(cx, h - 3, w / 2 - 4, 4, '#16302a'); for (let k = 0; k < 5; k++) P.r(cx - 18 + k * 8, h - 4 + (k % 2), 4, 1, '#3a6a5a');
+        for (const [x, top, f] of [[cx - 22, 16, 0.08], [cx + 13, 26, -0.12]]) { P.r(x, top, 9, ab - top, sh(K.stone, f)); P.r(x, top, 9, 1, K.light); for (let y = top + 6; y < ab; y += 7) P.r(x, y, 9, 1, sh(K.stone, -0.3)); P.r(x + 1, top, 1, ab - top, sh(K.light, f)); }
+        P.p([[cx - 25, 16], [cx + 8, 10], [cx + 9, 16], [cx - 24, 21]], sh(K.stone, 0.04)); P.l(cx - 24, 16, cx + 8, 10, 1, K.light); // the lintel, tipped and broken off
+        P.p([[cx + 14, 26], [cx + 18, 20], [cx + 22, 26]], sh(K.stone, -0.1)); P.r(cx - 13, 22, 26, ab - 22, '#081410'); P.e(cx, 22, 13, 8, '#081410');
+        for (let k = 0; k < 22; k++) P.px(cx - 24 + Rr() * 48, 14 + Rr() * 40, Rr() < 0.5 ? '#2e5a3a' : '#4a7a4a');
+        for (let k = 0; k < 7; k++) P.l(cx - 26 + k * 3 + (k > 3 ? 32 : 0), h, cx - 26 + k * 3 + (k > 3 ? 32 : 0) + (Rr() - 0.5) * 3, h - 10 - Rr() * 7, 0.8, '#3e5a32');
+        fx.push(['glow', cx, ab - 10, 18, '120,255,170'], ['eyes', cx - 3, ab - 16, cx + 4, ab - 16, 1]);
+      }
     }, { seed: 61, noise: 0.05, grad: 0.08 });
     return { c, fx };
   }
 
+  // small buildings in the ward behind the wall, peeking over it. Origin: bottom-centre.
+  function wardSpr(kind, L, K, sd, snow) {
+    const { mk, skull } = SA(), Rr = G.Art.rng(sd * 13 + 5), fx = [];
+    let c = null;
+    if (kind === 'house') c = mk(26, 28, (P) => { // stone walls, a steep roof, a lit window
+      const wl = sh(K.stone, 0.12); P.r(3, 13, 20, 15, wl); P.r(3, 13, 20, 1, sh(wl, 0.2)); P.r(16, 13, 7, 15, sh(wl, -0.2));
+      P.r(7, 17, 3, 4, '#140c10'); fx.push(['glow', 8.5, 19, 8]); P.r(13, 20, 4, 8, sh(K.trim, 0.1));
+      P.p([[0, 14], [13, 1], [26, 14]], K.roof); P.p([[13, 1], [26, 14], [14, 14]], sh(K.roof, -0.3)); for (let y = 5; y < 14; y += 3) P.r(13 - (y - 1), y, (y - 1) * 2, 1, sh(K.roof, -0.38));
+      P.r(17, 2, 3, 7, sh(K.stone, -0.1)); if (L.smoke) fx.push(['smoke', 18.5, 2, 1]);
+      if (snow) P.p([[2, 13], [13, 2], [24, 13], [13, 5]], '#f4faff');
+    }, { seed: sd, noise: 0.06 });
+    else if (kind === 'hut') c = mk(24, 24, (P) => { // a goblin hut: crooked planks, a patched cone of thatch
+      const cols = ['#7a5634', '#6a4a2c', '#8a6238']; for (let x = 3; x < 21; x += 3) P.r(x, 12 + ((x * 7) % 3), 3, 12 - ((x * 7) % 3), cols[(x / 3) % 3 | 0]);
+      P.r(10, 16, 4, 8, '#1a100a'); fx.push(['glow', 12, 19, 7]);
+      P.p([[0, 14], [12, 1], [24, 14]], '#8a6a34'); P.p([[12, 1], [24, 14], [13, 14]], '#6a4e26'); P.r(5, 8, 5, 3, '#5a6a3a'); P.l(12, 1, 15, -2, 1, '#3a2a1a');
+    }, { seed: sd, noise: 0.07 });
+    else if (kind === 'tent') c = mk(26, 22, (P) => { // an orc hide tent: poles crossing at the top, stitched hides, a skull
+      P.p([[1, 22], [13, 3], [25, 22]], '#6a4a2e'); P.p([[13, 3], [25, 22], [14, 22]], '#4e3420'); P.p([[10, 22], [13, 12], [16, 22]], '#1a100a');
+      P.l(13, 3, 10, -1, 1, '#3a2a1a'); P.l(13, 3, 16, -1, 1, '#3a2a1a'); for (let k = 0; k < 4; k++) P.l(5 + k * 2, 18 - k * 4, 8 + k * 2, 18 - k * 4, 0.6, '#2a1a10');
+      skull(P, 13, 8, 0.8);
+    }, { seed: sd, noise: 0.07 });
+    else if (kind === 'tomb') c = mk(24, 24, (P) => { // a mausoleum: a squat block, a pediment, a dark doorway with a ghost-light in it
+      P.r(3, 9, 18, 15, K.stone); P.r(3, 9, 18, 1, K.light); P.r(15, 9, 6, 15, sh(K.stone, -0.2)); P.p([[1, 10], [12, 2], [23, 10]], sh(K.stone, 0.08)); P.r(1, 9, 22, 2, sh(K.stone, -0.1));
+      P.r(9, 14, 6, 10, '#0a0c0a'); P.e(12, 14, 3, 2, '#0a0c0a'); fx.push(['glow', 12, 19, 9, L.wisp || K.win]);
+      if (snow) P.p([[2, 9], [12, 2], [22, 9], [12, 4]], '#eef6fc');
+    }, { seed: sd, noise: 0.05 });
+    if (c) return { c, fx };
+    return towerSpr(kind === 'rock' ? 'crag' : kind, L, K, 0.5, 20 + sd, snow, kind === 'chimney');
+  }
+  // a few loose stones / logs / bones at the foot of a tower or the gate: it stands ON the ground
+  function rubbleSpr(L, K, sd) {
+    const { mk, bone } = SA(), Rr = G.Art.rng(sd * 7 + 3);
+    return mk(30, 8, (P) => {
+      for (let k = 0; k < 5; k++) { const x = 3 + Rr() * 24, y = 5 + Rr() * 2, r = 1.2 + Rr() * 1.6;
+        if (L.wall === 'log' && k % 2) P.l(x - 3, y, x + 2, y - 1, 1.6, sh(K.stone, -0.1)); else if (L.wall === 'bone' && k % 2) bone(P, x - 3, y, x + 2, y - 1, 1);
+        else P.e(x, y, r * 1.3, r, sh(K.stone, (Rr() - 0.5) * 0.3)); }
+      if (L.snow) for (let k = 0; k < 4; k++) P.px(3 + Rr() * 24, 4 + Rr() * 2, '#eef6fc');
+      if (L.moss || L.pal === 'grove') for (let k = 0; k < 5; k++) P.px(3 + Rr() * 24, 3 + Rr() * 4, '#3a6a26');
+    }, { seed: sd, noise: 0.06, grad: 0 });
+  }
+
   // --------------------------------------------------------------- assembling a castle
+  // Laid out like the fortress: the curtain wall's front face at WX (= the field's far edge for units), a run of upright
+  // slices receding up the field; a tower at each end, the gatehouse at the middle (the boss waits at its gate), the keep
+  // rising behind it and small buildings peeking over the wall. Every slice between two towers is composed into ONE run
+  // and finished once (one clean outline, no ladder of slice edges); towers, gate and runs are y-sorted among themselves.
+  // All the stone is baked into one cached image; only the lights, flags, smoke and wisps are drawn each frame.
+  const HT = { round: 80, ruin: 80, square: 78, spire: 102, bone: 84, obsidian: 82, chain: 86, log: 72, junk: 72, tree: 78, mega: 74, crag: 76, eye: 78, icespike: 78, chimney: 80 };
   G.SceneryCastle = (T, E, lookName) => {
     const L = LOOKS[lookName] || LOOKS.hellgate, K = PAL[L.pal] || PAL.hell, { W, H, DY, STYLE } = E, snow = !!L.snow;
-    const { memo, bannerCloth, smoke, flameC, BONE } = SA();
-    const BX = W - 42, gy = Math.round(146 * H / 272), gap0 = gy - 10, gap1 = gy + 48, TB = [86, H - 18].concat(H >= 330 ? [Math.round(gy - 70 - DY * 0.2), Math.round(gy + 96 + DY * 0.2)] : []);
-    const key = `cs:${lookName}:${STYLE}:`, wallIm = (sd) => memo(key + 'w' + sd, () => wallSpr(L, K, sd, snow && L.snow));
-    const towerIm = (type, big, sd) => memo(key + 't' + type + (big ? 'B' : 's') + sd, () => towerSpr(type, L, K, big, sd, snow && L.snow));
-    const gateIm = memo(key + 'g', () => gateSpr(L, K, snow && L.snow));
-    const P = [];
-    for (let y = -2, k = 0; y < H + 34; y += 6, k++) { if ((y > gap0 && y < gap1) || TB.some((b) => y > b - 16 && y < b + 2)) continue; P.push({ y, k: 'wall', sd: k % 6 }); }
-    TB.forEach((b, i) => P.push({ y: b, k: 'tower', type: L.tw[i % 2 === 0 ? 0 : 1] || L.tw[0], big: true, x: BX + 16, sd: 1 + i }));
-    P.push({ y: gy - 30, k: 'tower', type: L.tw[1] || L.tw[0], big: false, x: BX + 30, sd: 7 }); // a turret behind the gate's left shoulder
-    P.push({ y: gy - 8, k: 'gate', x: BX + (L.big ? 18 : 16) });
-    if (L.braz) P.push({ y: gy - 12, k: 'braz', x: BX - 2 }, { y: gy + 50, k: 'braz', x: BX + 4 });
+    const { memo, bannerCloth, smoke, flameC } = SA();
+    const WX = W - 52, WC = WX + 12, gy = Math.round(146 * H / 272), GB = gy - 4, KB = GB - 24;
+    const TB = [Math.round(GB + 94 + DY * 0.25)]; // an end tower below the gate; above it the keep (and, on a tall field, one more tower beyond)
+    if (!L.keep) TB.unshift(Math.round(GB - 70 - DY * 0.25));
+    const KH = L.keep ? Math.round(Math.min(1.35, Math.max(1, (KB + 2) / (HT[L.keep] || 80))) * (HT[L.keep] || 80)) : 0;
+    if (L.keep && KB - KH - 4 >= 30) TB.unshift(Math.max(30, Math.round(KB - KH + 8)));
+    const gap0 = GB - 12, gap1 = GB + 36; // (the run below the gate starts right at its foot: no notch of bare ground beside it)
+    const X0 = WX - 44, Y0 = -70, CWd = W + 6 - X0, CHt = H + 8 - Y0;
+    const built = memo(`csc2:${lookName}:${STYLE}:${W}x${H}`, () => {
+      const [cv, g] = G.Art.canvas(CWd, CHt), fx = [], at = (x, y) => [x - X0, y - Y0];
+      const shadow = (x, y, rw, rh = 3.2, a = 0.28) => { g.fillStyle = `rgba(0,0,0,${a})`; g.beginPath(); g.ellipse(x - X0 - 2, y - Y0 - 1, rw, rh, 0, 0, 7); g.fill(); };
+      const put = (sp, x, y, ph) => { const im = sp.c, ox = Math.round(x - im.width / 2), oy = Math.round(y - im.height); g.drawImage(im, ox - X0, oy - Y0); for (const f of sp.fx) fx.push({ f, ox, oy, ph: ph != null ? ph : y * 0.37 }); };
+      // the ward: small buildings behind the wall (back to front), then the keep behind the gate
+      const wardT = L.ward || [], kx = WC + 10;
+      if (wardT.length) for (let y = 18, k = 0; y < H + 10; y += 52 + ((k * 17) % 14), k++) {
+        if (y > KB - 70 && y < KB + 34) continue;
+        const sp = wardSpr(wardT[k % wardT.length], L, K, k % 3, snow); put(sp, WX + 38 + (k % 2) * 8 + Math.min(E.DX || 0, 40) * ((k % 3) / 3) * 0.3, y);
+      }
+      // wall runs, the towers, the keep and the gate, back to front
+      const items = [], slices = [], slc = [];
+      if (L.keep) items.push({ y: KB, draw: () => { const ks = Math.min(1.35, Math.max(1, (KB + 2) / (HT[L.keep] || 80))), sp = towerSpr(L.keep, L, K, ks, 11, snow, true); shadow(kx, KB, sp.c.width * 0.42); put(sp, kx, KB); } });
+      for (let y = -6; y < H + 34; y += 6) if (!(y > gap0 && y < gap1) && !TB.some((b) => y > b - 16 && y < b + 2)) slices.push(y);
+      let run = []; const flush = () => { if (!run.length) return; const r = run; run = []; items.push({ y: r[0], draw: () => {
+        const top = r[0] - 41, [rc, rg] = G.Art.canvas(26, r[r.length - 1] - top + 1);
+        r.forEach((y) => { const sd = (Math.round((y + 600) / 6)) % 6; rg.drawImage(slc[sd] || (slc[sd] = wallSpr(L, K, sd, snow, true)), 1, y - 40 - top); });
+        G.Art.finish(rc, { seed: r[0] + 9, noise: 0.06, grad: 0.03 }); g.drawImage(rc, WX - 1 - X0, top - Y0); } }); };
+      let prev = null; for (const y of slices) { if (prev != null && y - prev > 6) flush(); run.push(y); prev = y; } flush();
+      TB.forEach((b, i) => items.push({ y: b, draw: () => { const sp = towerSpr(L.tw[i % 2] || L.tw[0], L, K, true, 1 + i, snow, false); shadow(WC, b, sp.c.width * 0.46); put(sp, WC, b);
+        g.drawImage(rubbleSpr(L, K, i + 2), WC - 30 - X0, b - 6 - Y0); } }));
+      items.push({ y: GB, draw: () => { const sp = gateSpr(L, K, snow); shadow(WC + 8, GB + 5, sp.c.width * 0.56, 8, 0.34); shadow(WC + 4, GB, sp.c.width * 0.5); put(sp, WC + 4, GB); g.drawImage(rubbleSpr(L, K, 9), WC - 40 - X0, GB - 5 - Y0); } });
+      items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
+      return { c: cv, fx };
+    });
+    const brz = L.braz ? [[WX - 22, GB - 14], [WX - 22, GB + 16]] : [];
     const fxDraw = (ctx, f, ox, oy, time, ph) => {
       const kind = f[0];
       if (kind === 'glow') { const a = 0.26 + Math.sin(time * 3 + ph + f[1]) * 0.06 + (Math.sin(time * 17 + ph) > 0.92 ? -0.08 : 0); E.glow(ctx, ox + f[1], oy + f[2], f[3], a, f[4] || K.win);
@@ -343,28 +442,39 @@
       if (kind === 'bats') { for (let k = 0; k < 4; k++) { const a = time * (0.9 + k * 0.17) + k * 1.7, x = ox + f[1] + Math.cos(a) * (10 + k * 3), y = oy + f[2] + Math.sin(a * 1.3) * 5 - k * 2, fl = Math.sin(time * 18 + k) > 0;
           ctx.fillStyle = '#0e0a10'; ctx.fillRect((x - 1) | 0, y | 0, 3, 1); ctx.fillRect((x - (fl ? 2 : 1)) | 0, (y - (fl ? 1 : -1)) | 0, 1, 1); ctx.fillRect((x + (fl ? 2 : 1)) | 0, (y - (fl ? 1 : -1)) | 0, 1, 1); } }
     };
-    const draw = (ctx, pc, time) => {
-      if (pc.k === 'wall') { const im = wallIm(pc.sd); ctx.drawImage(im, BX, (pc.y - im.height) | 0); return; }
-      if (pc.k === 'braz') { ctx.fillStyle = '#2a2228'; ctx.fillRect(pc.x - 4, pc.y - 10, 8, 3); ctx.fillRect(pc.x - 1, pc.y - 7, 2, 7); ctx.fillRect(pc.x - 3, pc.y - 1, 6, 1);
-        const green = L.braz === 'g'; E.glow(ctx, pc.x, pc.y - 12, 22, 0.32, green ? '80,240,150' : '255,150,60'); flameC(ctx, E, pc.x, pc.y - 10, 0.85, time, pc.y, green ? ['#3ac478', '#8affc0', '#e0fff0'] : null); return; }
-      const sp = pc.k === 'gate' ? gateIm : towerIm(pc.type, pc.big, pc.sd), im = sp.c, ox = (pc.x - im.width / 2) | 0, oy = (pc.y - im.height) | 0;
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(pc.x - 3, pc.y - 1, im.width * 0.48, 3, 0, 0, 7); ctx.fill();
-      ctx.drawImage(im, ox, oy);
-      for (const f of sp.fx) fxDraw(ctx, f, ox, oy, time, pc.y * 0.37);
+    const draw = (ctx, time) => {
+      ctx.drawImage(built.c, X0, Y0);
+      for (const q of built.fx) fxDraw(ctx, q.f, q.ox, q.oy, time, q.ph);
+      for (const [bx, by] of brz) { ctx.fillStyle = '#2a2228'; ctx.fillRect(bx - 4, by - 10, 8, 3); ctx.fillRect(bx - 1, by - 7, 2, 7); ctx.fillRect(bx - 3, by - 1, 6, 1);
+        const green = L.braz === 'g'; E.glow(ctx, bx, by - 12, 22, 0.32, green ? '80,240,150' : '255,150,60'); flameC(ctx, E, bx, by - 10, 0.85, time, by, green ? ['#3ac478', '#8affc0', '#e0fff0'] : null); }
     };
-    // the ground beyond the wall and in front of it: the castle's shadow, its yard, and per look: lava, a fire pit, ghost-mist
+    // the yard behind the wall (paving, rough rock or trodden earth, in the castle's colours), the wall's shadow on the field,
+    // the worn path out of the gate, and per look: lava, the Chain Queen's fire pit, ghost-lights drifting about
+    const yard = memo(`csy:${lookName}:${STYLE}:${W}x${H}`, () => { const x0 = WX + 18, [c, g2] = G.Art.canvas(Math.max(8, W - x0), H), P = G.Art.pen(g2), w = c.width, R2 = G.Art.rng(41), base = sh(K.dark, -0.12);
+      P.r(0, 0, w, H, base);
+      if (L.yard === 'flag') for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? -4 : 0; x < w; x += 9) P.r(x + 1, y + 1, 7, 4, sh(base, (R2() - 0.5) * 0.16 + 0.08));
+      else if (L.yard === 'rock') for (let k = 0; k < w * H / 40; k++) { const x = R2() * w, y = R2() * H; P.e(x, y, 2 + R2() * 3, 1 + R2() * 2, sh(base, (R2() - 0.4) * 0.3)); }
+      else for (let k = 0; k < w * H / 14; k++) P.px(R2() * w, R2() * H, sh(base, (R2() - 0.5) * 0.3));
+      if (snow) for (let k = 0; k < w * H / 26; k++) P.px(R2() * w, R2() * H, '#e8f2fa');
+      if (L.lava) for (let k = 0; k < 6; k++) { let px = 6 + R2() * (w - 8), py = R2() * H; for (let s2 = 0; s2 < 10; s2++) { P.px(px, py, '#c8401a'); px += (R2() - 0.5) * 3; py += 1.5; } }
+      const gr = g2.createLinearGradient(0, 0, Math.min(w, 26), 0); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, w, H);
+      return c; });
+    const path = memo(`csp:${lookName}:${STYLE}:${W}x${H}`, () => { const BW = 110, [c, g2] = G.Art.canvas(BW, 30), P = G.Art.pen(g2), dirt = E.dirt || '#6a4a2e';
+      g2.globalAlpha = 0.34; for (let s2 = 0; s2 < 26; s2++) { const t = s2 / 25, x = BW - 6 - t * (BW - 14), y = 15 + Math.sin(t * 3.4) * 3 + t * 2; P.e(x, y, 8 - t * 4, 3.2 - t * 1.2, dirt); }
+      g2.globalAlpha = 1; return c; });
     const back = (ctx, time) => {
-      const gr = ctx.createLinearGradient(BX - 22, 0, BX + 2, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.32)'); ctx.fillStyle = gr; ctx.fillRect(BX - 22, 0, 24, H);
-      ctx.fillStyle = K.dark; ctx.fillRect(BX + 20, 0, W - BX - 20, H);
-      if (L.lava) { ctx.globalAlpha = 0.16 + Math.sin(time * 2) * 0.06; ctx.fillStyle = '#ff5a1a'; ctx.fillRect(BX - 4, 0, 2, H); ctx.globalAlpha = 1; }
-      if (L.pit) { const px = BX - 10, py = gy + 30, a = 0.5 + Math.sin(time * 5) * 0.1; // the fire pit at the Chain Queen's gate
+      ctx.drawImage(yard, WX + 18, 0);
+      const gr = ctx.createLinearGradient(WX - 18, 0, WX + 2, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.3)'); ctx.fillStyle = gr; ctx.fillRect(WX - 18, 0, 20, H);
+      ctx.drawImage(path, WX - 104, GB - 15);
+      if (L.lava) { ctx.globalAlpha = 0.16 + Math.sin(time * 2) * 0.06; ctx.fillStyle = '#ff5a1a'; ctx.fillRect(WX - 4, 0, 2, H); ctx.globalAlpha = 1; }
+      if (L.pit) { const px = WX - 12, py = GB + 34, a = 0.5 + Math.sin(time * 5) * 0.1; // the fire pit at the Chain Queen's gate
         ctx.fillStyle = '#120404'; ctx.beginPath(); ctx.ellipse(px, py, 20, 7, 0, 0, 7); ctx.fill(); ctx.fillStyle = `rgba(255,${(90 + Math.sin(time * 9) * 30) | 0},20,${a})`; ctx.beginPath(); ctx.ellipse(px, py, 16, 5, 0, 0, 7); ctx.fill();
         E.glow(ctx, px, py - 4, 40, 0.3, '255,80,20'); for (let k = 0; k < 7; k++) { const q = (time * 0.8 + k / 7) % 1; ctx.fillStyle = q < 0.4 ? '#ffe080' : '#ff6a14'; ctx.globalAlpha = 1 - q; ctx.fillRect((px - 12 + k * 4 + Math.sin(time * 3 + k) * 2) | 0, (py - 2 - q * 26) | 0, 1, 2); } ctx.globalAlpha = 1; }
-      if (L.wisp) for (let k = 0; k < 5; k++) { const ph = time * 0.4 + k * 1.3, x = BX - 30 + Math.sin(ph * 0.7 + k) * 14, y = 60 + ((k * 53 + time * 6) % (H - 100)); ctx.globalAlpha = 0.25 + Math.sin(ph * 3) * 0.15; ctx.fillStyle = `rgb(${L.wisp})`; ctx.fillRect(x | 0, y | 0, 2, 2); ctx.globalAlpha = 0.12; ctx.fillRect((x - 1) | 0, (y - 1) | 0, 4, 4); }
+      if (L.wisp) for (let k = 0; k < 5; k++) { const ph = time * 0.4 + k * 1.3, x = WX - 30 + Math.sin(ph * 0.7 + k) * 14, y = 60 + ((k * 53 + time * 6) % (H - 100)); ctx.globalAlpha = 0.25 + Math.sin(ph * 3) * 0.15; ctx.fillStyle = `rgb(${L.wisp})`; ctx.fillRect(x | 0, y | 0, 2, 2); ctx.globalAlpha = 0.12; ctx.fillRect((x - 1) | 0, (y - 1) | 0, 4, 4); }
       ctx.globalAlpha = 1;
     };
-    return { pieces: P.map((pc) => ({ y: pc.y, draw: (ctx, time) => draw(ctx, Object.assign(pc, pc.x == null ? { x: BX } : {}), time) })), back,
-      solids: [{ x0: BX, x1: BX + 24, h: 400, side: -1, y0: -99, y1: H + 99, gap: [gap0, gap1] }], clear: { x0: BX - 30, y0: 54, y1: H - 20, trees: BX - 22 } };
+    return { pieces: [{ y: GB, draw }], back, wallX: WX,
+      solids: [{ x0: WX, x1: WX + 24, h: 400, side: -1, y0: -99, y1: H + 99, gap: [gap0, gap1] }], clear: { x0: WX - 40, y0: 0, y1: H, trees: WX - 30 } };
   };
   G.CASTLE_LOOKS = Object.keys(LOOKS); // (tests)
 })();
