@@ -119,7 +119,7 @@
   const rIdx = (r) => { const i = RACE_ORDER.indexOf(r); return i < 0 ? 99 : i; };
   const rarIdx = (r) => (G.RAR[r] ? G.RAR[r].idx : 0);
   function lists() {
-    const U = Object.entries(G.UNITS).map(([id, d]) => ({ id, d }));
+    const U = Object.entries(G.UNITS).filter(([, d]) => !d.noCodex).map(([id, d]) => ({ id, d })); // (noCodex: e.g. the bush's goblins, js/bush.js)
     const sortU = (a, b) => rIdx(a.d.race) - rIdx(b.d.race) || rarIdx(a.d.rarity) - rarIdx(b.d.rarity) || (a.d.cost || 0) - (b.d.cost || 0) || a.d.name.localeCompare(b.d.name);
     const units = U.filter((u) => !u.d.hidden).sort(sortU), summons = U.filter((u) => u.d.hidden).sort(sortU);
     const spells = Object.entries(G.SPELLS).map(([id, d]) => ({ id, d, spell: true })).sort((a, b) => rarIdx(a.d.rarity) - rarIdx(b.d.rarity) || a.d.name.localeCompare(b.d.name));

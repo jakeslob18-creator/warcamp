@@ -507,4 +507,6 @@
   G.addEvent({ id: 'plague', name: 'The Plague Village', weight: 5, kind: 'bad', minStage: 1, scene: plague });
   G.addEvent({ id: 'dwarf', name: 'The Drunk Dwarf', weight: 7, kind: 'risky', scene: dwarf });
   G.addEvent({ id: 'trader', name: 'The Gem Trader', weight: 6, kind: 'risky', ok: () => units().some((cd) => G.UNITS[cd.id].rarity !== 'mythic'), scene: trader });
+  // the shared event layout and pixel helpers, for events that live in their own files (js/bush.js)
+  G._EV = { S, AW, AH, art, frame, blitArt, clipArt, say, choices, onward, mkScene, relicIcon, unowned, sky, pines, ground, hash, rect, px, ell, line, poly };
 })();

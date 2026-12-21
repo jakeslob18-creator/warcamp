@@ -806,6 +806,12 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   if (B.dying && G.WurmFx) for (const d of B.dying) if (d.hole) { G.WurmFx.hole(ctx, d.x, d.y, 'back', d.hole); list.push({ y: d.y + 0.5, draw: (c) => G.WurmFx.hole(c, d.x, d.y, 'front', d.hole) }); } // a dying wurm keeps its burrow
   if (B.dying) for (const d of B.dying) list.push({ y: d.y - 0.5 + (d.alt > 6 ? 60 : 0), draw: (c) => drawDying(c, d) });
   if (B.sortFx && B.sortFx.length) { B.sortFx = B.sortFx.filter((o) => !(o.done && o.done(B.time))); for (const o of B.sortFx) list.push({ y: o.y, draw: (c) => o.draw(c, B.time, time) }); } // standing effects sorted into the field (the wurm's dive)
+  if (T.occluders) { // trees / props with something standing behind them are drawn again in depth order (see T.occluders)
+    const act = [];
+    for (const u of B.units) if (u.alive && !u.gone && u.spr) { const h = u.spr.h || 30, w = Math.max(8, u.rad * 1.3), up = (u.alt || 0) + (u.z || 0); act.push({ x0: u.x - w, x1: u.x + w, y0: u.y - up - h, y1: u.y - up + 2, y: u.y + (u.alt > 6 ? 60 : 0) }); }
+    if (B.dying) for (const d of B.dying) act.push({ x0: d.x - 16, x1: d.x + 16, y0: d.y - 30, y1: d.y + 2, y: d.y - 0.5 + (d.alt > 6 ? 60 : 0) });
+    if (B.critters && B.critters.list) for (const c of B.critters.list) if (!c.dead && !c.gone) { const up = c.alt || 0; act.push({ x0: c.x - 6, x1: c.x + 6, y0: c.y - up - 10, y1: c.y - up + 1, y: c.y + (up > 6 ? 60 : 0) - 0.3 }); }
+    for (const o of T.occluders(time, act)) list.push(o); }
   list.sort((a, b) => a.y - b.y).forEach((o) => o.draw(ctx));
   if (B.airFx && B.airFx.length) B.airFx = B.airFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell light: pillars, beams, storms over the field
   if (B.ropes) for (const fr of B.ropes) if (!(fr.s.back && fr.u && fr.u.alive && !fr.u.gone)) G.drawRope(ctx, fr.r, 0, -(fr.z || 0), fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1);

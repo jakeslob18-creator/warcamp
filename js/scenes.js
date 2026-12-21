@@ -78,7 +78,7 @@ G.BattleScene = (kind, col = 0) => {
     if (placed.length) build(); };
   restore();
   const beast = (kind === 'tame' || kind === 'mimic') && enemies[0] ? G.UNITS[enemies[0].card.id] : null, beastCol = beast ? G.RAR[beast.rarity].color : null; // the den's alpha: what you can tame
-  const title = kind === 'mimic' && beast ? (G.Treasure && G.Treasure.fightTitle && G.Treasure.fightTitle()) || `${beast.name}!` : beast ? `Tame a ${G.RAR[beast.rarity].name} Beast: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name}` : { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: (G.FinalBoss && G.FinalBoss.isFinal(kind, s) && G.FinalBoss.intro(s)) || (G.bossTitle && G.bossTitle(s.stage)) || 'BOSS', tame: 'Wild Beast', ambush: 'Scouts on the Road', mimic: 'Mimic' }[kind] || (SEAK ? G.Sea.kinds[SEAK].title : kind);
+  const title = kind === 'mimic' && beast ? (G.Treasure && G.Treasure.fightTitle && G.Treasure.fightTitle()) || `${beast.name}!` : beast ? `Tame a ${G.RAR[beast.rarity].name} Beast: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name}` : { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: (G.FinalBoss && G.FinalBoss.isFinal(kind, s) && G.FinalBoss.intro(s)) || (G.bossTitle && G.bossTitle(s.stage)) || 'BOSS', tame: 'Wild Beast', ambush: 'Scouts on the Road', mimic: 'Mimic', bush: 'Caught in the Bushes!' }[kind] || (SEAK ? G.Sea.kinds[SEAK].title : kind);
 
   // ---- camera: wheel / pinch to zoom, drag empty ground to pan ----
   const cam = { z: 1, x: 0, y: 0 };
@@ -181,7 +181,7 @@ G.BattleScene = (kind, col = 0) => {
   }
   function cont() {
     if (SEAK) { RN.save(); G.Sea.after(SEAK, res.won); return; } // at sea: plunder (or losses), then landfall at the next level
-    if (!res.won) { if (kind === 'tame' || kind === 'mimic' || kind === 'ambush') { G.go(G.MapScene()); return; } /* optional / surprise fights: a loss sends you back to the map */ RN.clear(); G.go(G.GameOverScene(res.draw ? 'Every enemy fell, and so did every last one of yours.' : 'Your army was routed.')); return; }
+    if (!res.won) { if (kind === 'tame' || kind === 'mimic' || kind === 'ambush') { G.go(G.MapScene()); return; } /* optional / surprise fights: a loss sends you back to the map */ RN.clear(); G.go(G.GameOverScene(res.draw ? 'Every enemy fell, and so did every last one of yours.' : kind === 'bush' && G.BUSH_LOSS ? G.BUSH_LOSS : 'Your army was routed.')); return; }
     if (res.tame && res.tame.ok) { const r = RN.addCard(res.tame.card); if (!r.ok) G.toast(r.msg + ' — the beast wanders off', '#ff7a7a'); }
     RN.save();
     if (kind === 'boss') { G.go(G.StageClearScene()); return; }
@@ -275,14 +275,24 @@ G.BattleScene = (kind, col = 0) => {
     // flashes red when a unit doesn't fit
     const mx = G.W - 172, tm = RN.teamMax(), cu = cost(), full = cu >= tm, fa = G.time - teamFlash, blink = fa < 0.8 && (fa < 0.3 || ((fa * 6) | 0) % 2 === 0);
     const tcol = blink || cu > tm ? '#ff5a4a' : full ? '#ffd23a' : '#ffffff';
-    c.fillStyle = blink ? 'rgba(90,14,14,0.85)' : 'rgba(14,8,16,0.78)'; c.fillRect(mx - 3, FH + 3, 170, 31);
-    c.strokeStyle = blink ? '#ff4a4a' : full ? 'rgba(255,210,58,0.85)' : 'rgba(120,170,255,0.6)'; c.lineWidth = 1; c.strokeRect(mx - 2.5, FH + 3.5, 169, 30);
-    if (G.icons.banner) c.drawImage(G.icons.banner, mx, FH + 5, 14, 14);
-    G.txt(c, 'TEAM', mx + 17, FH + 12, '#b8d0ff', 12, 'left', true, true);
-    { const tt = `${cu} / ${tm}`; let fs = 14; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; while (fs > 10 && c.measureText(tt).width > 96) { fs--; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; }
-      G.txt(c, tt, G.W - 10, FH + 12, tcol, fs, 'right', true, true); } // (sized to sit inside the box, above the pips)
-    const pw = Math.min(11, 162 / tm); for (let i = 0; i < tm; i++) { c.fillStyle = '#140c10'; c.fillRect(mx + i * pw, FH + 22, pw - 1, 9); c.fillStyle = i < cu ? (blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff') : '#3a3040'; c.fillRect(mx + i * pw + 1, FH + 23, pw - 3, 7); }
-    G.txt(c, `Unused slots pay +$${Math.max(0, tm - cu)}`, mx, FH + 41, '#7dff8a', 10);
+    // one brass-rimmed panel holds everything: TEAM and the used / max count, the slot pips, and what unused slots pay
+    { const px = mx - 3, py = FH + 2, pw0 = 170, ph = 45, inX = px + 6, inW = pw0 - 12;
+      G.panel(c, px, py, pw0, ph, blink ? '#4a1418' : full ? '#2e2612' : '#1a1426');
+      if (blink || full) { c.strokeStyle = blink ? 'rgba(255,90,74,0.9)' : 'rgba(255,210,58,0.7)'; c.lineWidth = 1; c.strokeRect(px + 2.5, py + 2.5, pw0 - 5, ph - 5); }
+      if (G.icons.banner) c.drawImage(G.icons.banner, inX, py + 4, 13, 13);
+      G.txt(c, 'TEAM', inX + 16, py + 11, '#b8d0ff', 11, 'left', true, true);
+      const tt = `${cu} / ${tm}`; let fs = 15; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; while (fs > 10 && c.measureText(tt).width > inW - 58) { fs--; c.font = `700 ${fs}px ${G.FONT_H || G.FONT}`; }
+      G.txt(c, tt, inX + inW, py + 11, tcol, fs, 'right', true, true);
+      // the pips: one per team slot, a bevelled bar that fills blue (gold when full, red when over)
+      const pw = Math.min(10, inW / tm), bw = pw * tm, bx0 = inX + Math.round((inW - bw) / 2), by0 = py + 19;
+      c.fillStyle = '#0c0810'; c.fillRect(bx0 - 1, by0 - 1, Math.ceil(bw) + 1, 10);
+      for (let i = 0; i < tm; i++) { const x0 = Math.round(bx0 + i * pw), x1 = Math.round(bx0 + (i + 1) * pw) - 1, on = i < cu, col = on ? (blink ? '#ff5a4a' : full ? '#ffc531' : '#3d8bff') : '#352b3e';
+        c.fillStyle = col; c.fillRect(x0, by0, Math.max(1, x1 - x0), 8);
+        if (x1 - x0 >= 2) { c.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.08)'; c.fillRect(x0, by0, x1 - x0, 1); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x0, by0 + 7, x1 - x0, 1); } }
+      // what the unused slots will pay, on the panel's bottom row
+      const pay = Math.max(0, tm - cu);
+      if (G.icons.coin) c.drawImage(G.icons.coin, inX, py + 31, 9, 9);
+      G.txt(c, pay > 0 ? `Unused slots pay +$${pay}` : 'Every slot filled', inX + 12, py + 36, pay > 0 ? '#7dff8a' : '#ffd23a', 9, 'left', true); }
     // battle speed, picked before the fight (it sticks for later fights, and the in-fight button starts from it)
     [0.5, 1, 2, 3].forEach((v, k) => { const on = speed === v, bx = mx - 3 + k * 22;
       G.button(c, `${v === 0.5 ? '½' : v}×`, bx, FH + 50, 21, 26, on ? '#b07a1e' : '#4a3e58', () => { speed = v; G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: on ? 12 : 11 });
@@ -730,7 +740,7 @@ G.ShopArt = (() => {
 G.ShopScene = (opts = {}) => {
   const RN = G.Run, s = RN.s; if (!s.shop) RN.newShop(false);
   s.resumeShop = true; RN.save(); G.townMusic();
-  let flip = 1, pick = null; // tap a slot to select it (Buy appears), hover / hold for details
+  let flip = 1, pick = null, calm = null; // tap a slot to select it (Buy appears), hover / hold for details; calm: the one just put down
   const relicPick = { relic: true }; // pick === relicPick: the shop's relic is selected
   let peek = null; // the Map button opens a read-only look at this stage's node map, to plan the route
   const shop = s.shop, sh = () => shop, elite = shop.special, ART = G.ShopArt, P = ART.PAL[elite ? 'e' : 'n'];
@@ -825,7 +835,10 @@ G.ShopScene = (opts = {}) => {
       const sold = (x, y) => { c.fillStyle = 'rgba(10,6,8,0.35)'; c.fillRect(x, y, cw, ch); c.strokeStyle = 'rgba(255,240,200,0.3)'; c.setLineDash([3, 3]); c.strokeRect(x + 0.5, y + 0.5, cw, ch); c.setLineDash([]); G.txt(c, 'SOLD', x + cw / 2, y + ch / 2, '#d8c8b0', 12, 'center', true, true); };
       const shadow = (x, y) => { c.fillStyle = 'rgba(0,0,0,0.32)'; c.fillRect(x + 3, y + ch - 1, cw - 6, 3); };
       const glowSel = (x, y) => { c.save(); c.shadowColor = '#fff6c0'; c.shadowBlur = 12; c.fillStyle = 'rgba(255,246,192,0.32)'; c.fillRect(x + 2, y + 2, cw - 4, ch - 4); c.restore(); };
-      const toggle = (on, pk) => () => { if (on) { pick = null; G.Sfx.play('cardSelect'); } else pk(); };
+      const toggle = (on, pk) => () => { if (on) { calm = pick; pick = null; G.Sfx.play('cardSelect'); } else pk(); }; // (put down: it settles back to its resting spot)
+      // hover lifts a shelf item a little (mouse only: touch has no hover); the chosen one sits higher. One just put down stays
+      // at rest until the pointer leaves it, so unselecting visibly sets it back down
+      const lift = (it, x, on) => { const ov = G.over(x, y2, cw, ch); if (calm === it && !ov) calm = null; const hov = ov && calm !== it && G.input.ptype !== 'touch'; return { hov, py: y2 - (on ? 6 : hov ? 2 : 0) }; };
       // the shelf: the cards (elite: its 3-4 elite cards, centred)
       const cards = sh().slots.filter((o) => o.card), items = sh().slots.filter((o) => o.item);
       cards.forEach((sl, i) => {
@@ -849,7 +862,7 @@ G.ShopScene = (opts = {}) => {
         items.forEach((sl, i) => {
           const x = col(i), it = sl.item;
           if (sl.sold) { sold(x, y2); return; }
-          const on = pick === sl, hov = G.over(x, y2, cw, ch), py = y2 - (hov || on ? 5 : 0), pk = () => { pick = sl; G.Sfx.play('cardSelect'); picked(sl.price, RN.itemInfo(it).name); };
+          const on = pick === sl, { hov, py } = lift(sl, x, on), pk = () => { pick = sl; G.Sfx.play('cardSelect'); picked(sl.price, RN.itemInfo(it).name); };
           shadow(x, y2); if (on) glowSel(x, py);
           G.drawItem(c, it, x, py, cw, ch, t);
           if (it.type === 'relic') G.wrap(c, G.RELICS[it.id].name, x + cw / 2, py + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center');
@@ -863,7 +876,7 @@ G.ShopScene = (opts = {}) => {
         eps.forEach((p, i) => {
           const pn = (p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + 2, x = Math.round(pcol(i));
           if (p.sold) { sold(x, y2); return; }
-          const on = pick === p, hov = G.over(x, y2, cw, ch), py = y2 - (hov || on ? 5 : 0), pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
+          const on = pick === p, { hov, py } = lift(p, x, on), pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
           shadow(x, y2); if (on) glowSel(x, py);
           G.drawPack(c, p.kind, x, py, cw, ch, t, { hover: hov || on, jumbo: true, elite: true });
           c.save(); c.translate(x + cw / 2, py + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = '#c070ff'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, '#2a0a3a', 8, 'center', false, true); c.restore();
@@ -877,7 +890,7 @@ G.ShopScene = (opts = {}) => {
         if (plq) { ART.plaque(c, col(0) + cw / 2, y2 - 13, 'RELIC'); if (np) ART.plaque(c, (packX(0) + packX(np - 1) + cw) / 2, y2 - 13, 'BOOSTER PACKS'); }
         { const x = col(0), rid = sh().relic, rp = sh().relicPrice || 20;
           if (rid) {
-            const r = G.RELICS[rid], on = pick === relicPick, hov = G.over(x, y2, cw, ch), py = y2 - (hov || on ? 5 : 0), pk = () => { pick = relicPick; G.Sfx.play('cardSelect'); picked(rp, r.name); };
+            const r = G.RELICS[rid], on = pick === relicPick, { hov, py } = lift(relicPick, x, on), pk = () => { pick = relicPick; G.Sfx.play('cardSelect'); picked(rp, r.name); };
             shadow(x, y2); if (on) glowSel(x, py);
             G.drawRelic(c, r, x, py, cw, ch, t); G.wrap(c, r.name, x + cw / 2, py + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center');
             G.hit(x, y2, cw, ch, { info: { relic: rid }, click: toggle(on, pk) });
@@ -886,7 +899,7 @@ G.ShopScene = (opts = {}) => {
         sh().packs.forEach((p, i) => {
           const pn = (p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (p.jumbo ? 2 : 0), x = Math.round(packX(i));
           if (p.sold) { sold(x, y2); return; }
-          const on = pick === p, hov = G.over(x, y2, cw, ch), py = y2 - (hov || on ? 5 : 0), pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
+          const on = pick === p, { hov, py } = lift(p, x, on), pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
           shadow(x, y2); if (on) glowSel(x, py);
           if (G.drawPack) G.drawPack(c, p.kind, x, py, cw, ch, t, { hover: hov || on, jumbo: p.jumbo });
           else G.drawCardBack(c, x, py, cw, ch, p.kind === 'spell' ? '#3d6bff' : '#c0402a', '');

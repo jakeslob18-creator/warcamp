@@ -451,6 +451,15 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
   - the weeping shrine statue;
   - the fountain maiden.
 
+## v0.9.18.1 — patch
+
+- **The Rustling Bush** (a '?' event, 1-1 only, at most once per run): tap the bush to part the leaves.
+  - Usually there's something tangled in it: gold, a gem, sometimes a relic, or a sleeping recruit.
+  - Rarely (12%) it's two goblins "having fun" behind a chunky mosaic censor. They spot you ("!!") and you fight the opening battle's two goblins, minus their clothes, with mosaic censors painted into every frame.
+- **Team size panel:** one brass-rimmed panel holds TEAM, the used / max count, bevelled slot pips, and the unused-slot payout, which used to hang outside the box.
+- **Shop shelf:** a pack, relic or item you unselect now settles straight back to its resting spot. A chosen one sits higher than a hovered one, and phones no longer leave a stuck hover lift.
+- **Depth:** trees, bushes and rocks now hide what stands behind them. Bunnies at the bottom edge and units no longer draw over the bottom tree line. Flyers still pass over the treetops.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
