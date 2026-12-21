@@ -406,7 +406,7 @@
     glow(g, hx0 + 3, hy0 + 2, eye, true);
     for (const [gx, gy, gc] of glows) glow(g, gx, gy, gc, false);
     if (t3 || minion) motes(g, R, t3 ? 6 : 3, cx - 8, ribTop - 6, 18, 14, eye);
-    return { c: f.c, ax: cx, ay: fy, h: fy - hy0 + 4, face: { x: hx0 + 5, y: hy0 + 3, r: 7 } };
+    return { c: f.c, ax: cx, ay: fy, h: fy - hy0 + 4, face: { x: hx0 + 5, y: hy0 + 3, r: 7 }, grip: [h[0] + 1 - cx, h[1] + 1 - fy] }; // (grip: the front fist, relative to the anchor; js/props.js)
   }
 
   // ---------- wraith & spectre (floating, legless) ----------

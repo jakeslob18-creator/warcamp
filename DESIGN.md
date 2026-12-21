@@ -460,6 +460,17 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **Shop shelf:** a pack, relic or item you unselect now settles straight back to its resting spot. A chosen one sits higher than a hovered one, and phones no longer leave a stuck hover lift.
 - **Depth:** trees, bushes and rocks now hide what stands behind them. Bunnies at the bottom edge and units no longer draw over the bottom tree line. Flyers still pass over the treetops.
 
+## v0.9.18.2 — patch
+
+- **Tree clubs held like clubs:**
+  - **Grip:** the near fist closes over the trunk's thin end. The biggest giants add their far hand during the swing.
+  - **Carry:** shouldered and bobbing on the walk; the giant ape drags it behind it.
+  - **Swing:** it winds up overhead and arcs down in front, landing on the target exactly when the hit does, then recovers to the shoulder. The sweep is flat at the waist.
+  - **Throws** use the same grip.
+  - **Hands:** the elementals, the giant ape and the skeleton minotaur got hand points. The black orc's grip was about 50px off and is fixed.
+  - **Rock throws:** a club stays slung on the back while its holder throws a rock.
+- **Minotaur:** after throwing its axe, it now fights empty-handed, as the throw rules intend.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

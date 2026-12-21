@@ -572,9 +572,9 @@ G.unitFrame = (u, time) => {
     if (u.swing > 0 && S.flyShoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged)) return S.flyShoot[wp]; // casting on the wing
     if (S.fly[2] && u.swing > 0) return (V && S.flyAtkV && S.flyAtkV[V]) || (wp && S.fly[3] ? S.fly[3] : S.fly[2]); // strikes and breath keep the wings beating
     return S.fly[wp]; }
-  const bare = u.unarmed || ((u.club || (u.lift && u.lift.held && !u.lift.released)) && u.def.weapon && u.def.weapon !== 'fists'); // its weapon is gone (thrown), or laid by while it lifts a rock / tree or swings a trunk
-  if (u.swing > 0 && bare && G.Art.unarmedAtk && !(u.swingKind === 'shot')) { const ua = G.Art.unarmedAtk(S); if (ua) return ua[u.swing > 0.13 ? 0 : 1]; }
-  if (u.swing > 0) return S.shoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged) ? S.shoot : ((V && S.atkV && S.atkV[V]) || S.atk)[u.swing > (u._lash ? 0.23 : 0.13) ? 0 : 1]; // alternate attacks (claw, tail, sweep...) picked per swing
+  const bare = u.unarmed || !!u.club || (u.lift && u.lift.held && !u.lift.released && u.def.weapon && u.def.weapon !== 'fists'); // (a trunk-swinger's own weapon, even a fist-fighter's ornamental one, is put by) // its weapon is gone (thrown), or laid by while it lifts a rock / tree or swings a trunk
+  if (u.swing > 0 && bare && G.Art.unarmedAtk && !(u.swingKind === 'shot')) { const ua = G.Art.unarmedAtk(S); if (ua) return ua[u.swing > (u.club && G.Props ? G.Props.upT(u) : 0.13) ? 0 : 1]; }
+  if (u.swing > 0) return S.shoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged) ? S.shoot : ((V && S.atkV && S.atkV[V]) || S.atk)[u.swing > (u.club && G.Props ? G.Props.upT(u) : u._lash ? 0.23 : 0.13) ? 0 : 1]; // alternate attacks (claw, tail, sweep...) picked per swing
   if (u.blockT > 0 && S.block) { const up = G.BLOCK_T - u.blockT > 0.07 && u.blockT > 0.1; return S.block[up ? 1 : 0][u.moving ? (u.anim | 0) % 4 : 0]; } // shield coming up / up / going down
   return (bare && S.unarmed ? S.unarmed : S.walk)[(u.walkVis != null ? u.walkVis : u.moving) ? (u.anim | 0) % 4 : 0]; // walkVis: brief pauses hold the stride
 };

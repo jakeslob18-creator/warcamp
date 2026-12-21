@@ -348,7 +348,7 @@
     leg(-1.8 * u - sw * 1.3 * u, sk2);
     P.e(cx + lean - shW * 0.88, tTop + 1.6 * u, 1.8 * u, 1.7 * u, sk2); // far shoulder, behind the chest
     const backArm = arm(cx + lean - shW * 0.8, tTop + 1.6 * u, 1.7 - sw * 0.25, 1.55 - sw * 0.2, sk2, false);
-    if (o.weapon2 && t3) o.weapon2(P, backArm[0], backArm[1], u, pose, T, true);
+    if (o.weapon2 && t3 && !pose.unarmed) o.weapon2(P, backArm[0], backArm[1], u, pose, T, true); // (put by: thrown away, or a tree club in hand)
     leg(1.8 * u + sw * 1.3 * u, skin);
     // torso: V shape with chest / belly shading and fur
     P.p([[cx + lean - shW, tTop + 1.2 * u], [cx + lean + shW, tTop + 1.2 * u], [cx + waist, hipY], [cx - waist, hipY]], skin);
@@ -372,7 +372,7 @@
     if (o.pauldron) o.pauldron(P, cx + lean + shW * 0.9, tTop + 1.2 * u, u, T);
     const [a1, a2] = pose.atk === 1 ? (o.windup || [-2.2, -2.8]) : pose.atk === 2 ? (o.strike || [0.55, 0.85]) : [1.25 + sw * 0.2, 1.1 + sw * 0.25];
     const [hx2, hy2] = arm(cx + lean + shW * 0.9, tTop + 1.7 * u, a1, a2, skin, true);
-    if (o.weapon) o.weapon(P, hx2, hy2, u, pose, T, false);
+    if (o.weapon && !pose.unarmed) o.weapon(P, hx2, hy2, u, pose, T, false);
     const F = frame(fin(c, o.seed + T * 5 + (pose.walk || 0) + (pose.atk || 0) * 3, o.noise || 0.13), cx, fy, h, face.x, face.y, face.r);
     // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor
     const rl = (x, y) => [x - cx, y - fy], legJ = (off) => o.digi ? [rl(cx + off, hipY + 0.9 * u), rl(cx + off + 1.3 * u, hipY + legL * 0.45), rl(cx + off - 0.6 * u, fy - 1.6 * u)]
@@ -896,7 +896,7 @@
       erB(g, hand[0] + 1, hand[1] + 0.5, 4.6, 3.6, 0, near ? skinD : sh(skinD, -0.2)); // a big leathery fist, knuckles down
       for (let i = 0; i < 3; i++) P.l(hand[0] - 0.6 + i * 1.8, hand[1] + (up ? -2.6 : 2.4), hand[0] + 0.4 + i * 1.8, hand[1] + (up ? -1 : 1), 0.7, near ? skin : skinD);
       return hand; };
-    legF(hpx - 1, ph + Math.PI, dk, false); armF(ph, dk, false);
+    legF(hpx - 1, ph + Math.PI, dk, false); const handFar = armF(ph, dk, false);
     // body: rump, the great sloping back and the shoulder mass, a dark leathery chest
     erB(g, hpx + 1, hpy - 2, 9.5, 9.5, 0, fur);
     erB(g, (shx + hpx) / 2 + 1, (shy + hpy) / 2 - 1, 15.5, 11.5, Math.atan2(shy - hpy, shx - hpx) + 0.05, fur);
@@ -926,7 +926,9 @@
       for (let i = 0; i < 5; i++) P.p([[hx - 4 + i * 1.8, hy - 6.4 + Math.abs(i - 2) * 0.5], [hx - 3.4 + i * 1.8, hy - 9.4 + Math.abs(i - 2) * 0.6], [hx - 2.8 + i * 1.8, hy - 6.4 + Math.abs(i - 2) * 0.5]], BONE); P.l(hx - 4.4, hy - 6, hx + 4.6, hy - 5.6, 1, '#8a6a3a'); } // bone crown
     const hand = armF(ph + Math.PI, fur, true);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    return frame(fin(c, 331 + T + (pose.walk || 0) + (pose.atk || 0) * 3, 0.14), 32 * k, (gy + 10) * k, (gy - hy + 12) * k, (hx + 3) * k, (hy + 10) * k, 8 * k);
+    const F = frame(fin(c, 331 + T + (pose.walk || 0) + (pose.atk || 0) * 3, 0.14), 32 * k, (gy + 10) * k, (gy - hy + 12) * k, (hx + 3) * k, (hy + 10) * k, 8 * k);
+    F.grip = [(hand[0] + 1 - 32) * k, (hand[1] + 0.5 - gy) * k]; F.gripF = [(handFar[0] + 1 - 32) * k, (handFar[1] + 0.5 - gy) * k]; // (the fists, relative to the anchor: a tree club's grip, js/props.js)
+    return F;
   }
   A.register('beast_ape', (p, t) => ape(p, t));
 

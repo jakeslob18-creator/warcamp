@@ -764,7 +764,8 @@
     VEIN = null;
     A.finish(c, { seed: E.seed + f, noise: key === 'earth_elemental' ? 0.16 : 0.07, grad: 0.06, outline: key === 'fire_elemental' ? '#3a0804' : key === 'water_elemental' ? '#081a3a' : key === 'air_elemental' ? '#23344a' : undefined });
 
-    return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + hx * S), y: Math.round(oy + hy * S), r: Math.round(10 * S) } };
+    return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + hx * S), y: Math.round(oy + hy * S), r: Math.round(10 * S) },
+      grip: [hd[0] * S, hd[1] * S], gripF: [hdF[0] * S, hdF[1] * S] }; // (the fists, relative to the anchor: where a tree club is held, js/props.js)
   }
 
   // ---------- register sprites ----------
