@@ -684,7 +684,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.17', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.17.1', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -694,7 +694,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.17', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.17.1', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -851,7 +851,7 @@ G.MapScene = (o = {}) => {
   // where each node's name tag goes: the first spot (below, above, beside, a little off to one side, a step further out)
   // that covers no node and no other tag and stays on screen, clear of the header plaques and the footer; failing that a
   // smaller tag, then a shorter name ('Beast', 'Shop', 'Fort'...), and only as a last resort the least-bad spot
-  const SHORT = { 'Wild Beast': 'Beast', Merchant: 'Shop', Fortress: 'Fort', Mystery: '?', 'Treasure Trove': 'Trove', 'Lone Chest': 'Chest' };
+  const SHORT = { 'Wild Beast': 'Beast', Merchant: 'Shop', Fortress: 'Fort', Mystery: '?', 'Treasure Trove': 'Trove', 'Treasure Chest': 'Chest' };
   const placeTags = (c, list) => {
     const discs = nodes.map((m) => { const [mx, my] = pos(m), r = m.type === 'boss' ? 19 : 14; return { x: mx, y: my, r: next.has(m.id) || m.id === RN.s.node ? r * 1.1 + 7 : r + 4, icon: (m.type === 'boss' ? 26 : 18) / 2 + 1 }; });
     const top = 31, bot = G.H - FOOT - 2, placed = [], out = [];
@@ -1010,7 +1010,7 @@ G.EventScene = (o = {}) => {
   return {
     update(dt) { if (open) ot += dt; if (mst && mst.open) mst.ot += dt; },
     draw(c, t) {
-      const B = G.BIOMES[RN.s.stage]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H);
+      if (G.envBackdrop) G.envBackdrop(c, t, 'cache:' + RN.s.node); else { const B = G.BIOMES[RN.s.stage]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); } // (the land you're in, dimmed)
       const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 30, 5, G.W / 2, G.H / 2 - 30, 260); gr.addColorStop(0, 'rgba(255,210,120,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
       G.midBlock(c, () => this.body(c, t));
     },

@@ -840,6 +840,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     if (CST.torch) camp.push({ k: 'torch', x: cx - 1, y: 132 + DY / 2 }, { k: 'torch', x: cx - 1, y: 166 + DY / 2 });
     if (CST.lamp) camp.push({ k: 'lamp', x: 8, y: 182 + DY, sd: 1 }, { k: 'lamp', x: 36, y: 72, sd: 2 });
     if (CST.skull) camp.push({ k: 'totem', x: 8, y: 184 + DY, sd: 1 });
+    if (opts.noCamp) camp.length = 0; // (a backdrop of open country, e.g. behind the treasure screens)
   }
   const flame = (ctx, x, y, s, time, ph) => {
     for (let k = 0; k < 5; k++) { const h = (3 + Math.sin(time * 13 + k * 1.9 + ph) * 1.6 + (k === 2 ? 3 : 0)) * s, fx = x + (k - 2) * 1.6 * s;

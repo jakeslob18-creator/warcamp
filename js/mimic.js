@@ -116,9 +116,9 @@
   G.Mimic = {
     alphaId: (st) => ALPHA[G.tameRarity ? G.tameRarity(st) : 'rare'] || 'mimic_r',
     tier: (st) => { const S = G.BEAST_DEN && G.BEAST_DEN.stages; return S ? S[Math.min(S.length - 1, st)][0] : 1; },
-    // a Lone Chest's mimic: one rarity up from the den's (the Iron or the Hoard Mimic), alone
+    // a Treasure Chest's mimic: one rarity up from the den's (the Iron or the Hoard Mimic), alone
     loneId: (st) => { const r = G.tameRarity ? G.tameRarity(st) : 'rare', up = G.RARITIES[Math.min(G.RAR.legendary.idx, G.RAR[r].idx + 1)].id; return ALPHA[up] || 'mimic_e'; },
-    // the fight: a '?' chest's mimic (a beast den's strength), or a treasure node's (js/treasure.js): a Lone Chest's single
+    // the fight: a '?' chest's mimic (a beast den's strength), or a treasure node's (js/treasure.js): a Treasure Chest's single
     // big mimic, as strong as the den; a Treasure Trove's swarm (two mimics and a crowd of mimiclings), about a third stronger
     army() {
       const mode = G.Treasure && G.Treasure.fightMode ? G.Treasure.fightMode() : null, base = G.Mimic.denArmy();
@@ -182,7 +182,7 @@
 
   // ---------- the hoard: twice a chest's gold, a relic (or a gem if you own them all) and a pick of three fine cards ----------
   G.MimicLootScene = () => {
-    if (G.Treasure && G.Treasure.hoardWaiting && G.Treasure.hoardWaiting()) return G.Treasure.hoardScene(); // a Treasure Trove's or Lone Chest's mimic (js/treasure.js)
+    if (G.Treasure && G.Treasure.hoardWaiting && G.Treasure.hoardWaiting()) return G.Treasure.hoardScene(); // a Treasure Trove's or Treasure Chest's mimic (js/treasure.js)
     const RN = G.Run, s = RN.s, st = s.stage;
     G.townMusic();
     const gold = 2 * (8 + ((RN.rnd() * 10) | 0)) + st * 3 + (RN.has('treasuremap') ? 8 : 0);
@@ -195,7 +195,7 @@
     return {
       update(dt) { t0 += dt; },
       draw(c, t) {
-        const B = G.BIOMES[st]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H);
+        if (G.envBackdrop) G.envBackdrop(c, t, 'mimic:' + RN.s.node); else { const B = G.BIOMES[st]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }
         const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 40, 5, G.W / 2, G.H / 2 - 40, 300); gr.addColorStop(0, 'rgba(255,200,90,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, t));
       },

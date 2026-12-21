@@ -1,5 +1,5 @@
-// ===== WARCAMP — treasure on the road: Treasure Troves and Lone Chests (map nodes) =====
-// A Lone Chest is one chest: usually a modest prize, but about 3 in 20 are a single, stronger mimic. A Treasure Trove is
+// ===== WARCAMP — treasure on the road: Treasure Troves and Treasure Chests (map nodes) =====
+// A Treasure Chest is one chest: usually a modest prize, but about 3 in 20 are a single, stronger mimic. A Treasure Trove is
 // a heap of chests: usually three prizes, but about 1 in 5 is a nest, and a whole mimic SWARM bursts out of it.
 // Troves always pay more than lone chests, and a beaten swarm's hoard more than a lone mimic's.
 // Everything a node holds (trap or not, every prize, the hoard) is rolled once, from a seed fixed by the run, the stage
@@ -23,7 +23,18 @@
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   const rngFor = (tag) => { const s = RN.s, R = G.Art.rng((((s.seed | 0) >>> 0) ^ Math.imul((s.stage | 0) + 1, 7919) ^ hash(tag)) | 0); R(); R(); return R; };
   const world = () => Math.max(0, Math.min(2, Math.floor((RN.s.stage | 0) / 3)));
-  const NAME = { trove: 'Treasure Trove', chest: 'Lone Chest' };
+  const NAME = { trove: 'Treasure Trove', chest: 'Treasure Chest' };
+  // The chest screens stand in the land you are travelling through: that biome's open country (no camp), drawn once and
+  // dimmed so the chests and their prizes read on top. Shared by the treasure, hoard, supply-cache and mimic screens.
+  let ENV = null;
+  G.envBackdrop = (c, tm, key) => {
+    const st = Math.min(G.BIOMES.length - 1, (RN.s && RN.s.stage) | 0), k = `${st}:${G.W}x${G.H}:${key || ''}`;
+    if (!ENV || ENV.k !== k) { let T = null; try { T = G.Terrain(st, 7919 + ((RN.s && RN.s.seed) | 0) * 13 + String(key || '').length * 101 + st * 17, { w: G.W, h: G.H, noCamp: true }); } catch (e) { T = null; } ENV = { k, T }; }
+    const B = G.BIOMES[st]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H);
+    if (ENV.T) { try { ENV.T.drawGround(c, tm); for (const d of ENV.T.drawables(tm).sort((a, b) => a.y - b.y)) d.draw(c); } catch (e) {} }
+    c.fillStyle = 'rgba(12,9,16,0.58)'; c.fillRect(0, 0, G.W, G.H); // dimmed: the scenery sits back, the treasure is the subject
+    const vg = c.createRadialGradient(G.W / 2, G.H / 2, Math.min(G.W, G.H) * 0.35, G.W / 2, G.H / 2, Math.max(G.W, G.H) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)'); c.fillStyle = vg; c.fillRect(0, 0, G.W, G.H);
+  };
 
   // ---------- the map: swap a battle or mystery node for treasure (never a fixed stop, never two treasures in a row) ----------
   G.placeTreasure = (nodes, edges) => {
@@ -178,7 +189,7 @@
     return {
       update(dt) { for (let i = 0; i < n; i++) ot[i] += dt; if (spring) spring.t += dt; },
       draw(c, tm) {
-        const B = G.BIOMES[Math.min(G.BIOMES.length - 1, s.stage)]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H);
+        G.envBackdrop(c, tm, 'treasure:' + node.id);
         const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 20, 5, G.W / 2, G.H / 2 - 20, 300); gr.addColorStop(0, `rgba(255,205,110,${trove ? 0.42 : 0.3})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, tm));
         const picking = t.prizes.find((P, i) => t.open[i] && full(P)); if (picking && !spring) G.drawHandStrip(c, tm, G.H - 78, { noGems: true }); // a full hand can sell a card to make room
@@ -187,7 +198,7 @@
         const cx = G.W / 2;
         if (spring) return springBody(c, tm, cx);
         G.txt(c, NAME[t.kind], cx, 24, '#ffd23a', 20, 'center', true, true);
-        G.txt(c, trove ? 'A heap of chests, half-buried in coin. Open them one by one.' : 'A lone chest by the roadside.', cx, 44, '#e8d8b8', 11, 'center');
+        G.txt(c, trove ? 'A heap of chests, half-buried in coin. Open them one by one.' : 'A chest by the roadside.', cx, 44, '#e8d8b8', 11, 'center');
         if (trove) drawHoard(c, cx, 152, tm); // the trove's heap of coin
         for (let i = 0; i < n; i++) {
           const [dx, by] = spots[i], x = cx + dx, S = trove ? 3 : 4, im = trove ? i : 0;
@@ -198,7 +209,9 @@
           prizeBody(c, tm, i, x, by + 16);
         }
         if (!t.open.some(Boolean)) G.txt(c, trove ? 'Tap a chest to open it' : 'Tap to open', cx, 172, '#ffd23a', 13, 'center');
-        G.button(c, allDone() ? 'Onward' : 'Leave', cx - 55, 250, 110, 26, allDone() ? '#3d8b4a' : '#7a4a3a', leave, { size: 13 }); // (clear of the hand strip below)
+        const picking = t.prizes.some((P, i) => t.open[i] && full(P)); // (the hand strip is up: Leave moves to the top corner, out of everyone's way)
+        if (picking) G.button(c, allDone() ? 'Onward' : 'Leave', G.W - 118, 8, 106, 26, allDone() ? '#3d8b4a' : '#7a4a3a', leave, { size: 13 });
+        else G.button(c, allDone() ? 'Onward' : 'Leave', cx - 55, 292, 110, 26, allDone() ? '#3d8b4a' : '#7a4a3a', leave, { size: 13 }); // (well clear of a prize's Take button)
       },
     };
     function prizeBody(c, tm, i, x, y) {
@@ -212,7 +225,7 @@
       const cw = 58, chh = 80, gap = 6, x0 = x - (P.cards.length * (cw + gap) - gap) / 2;
       P.cards.forEach((cd, k) => { const cx = x0 + k * (cw + gap), cy = y - 6; G.drawCardFx(c, cd, cx, cy, cw, chh, { time: tm, sel: sel[i] === k });
         G.hit(cx, cy, cw, chh, { info: cd, click: () => { sel[i] = sel[i] === k ? null : k; G.Sfx.play('cardSelect'); } }); });
-      if (sel[i] != null) G.button(c, 'Take', x - 34, y + chh - 2, 68, 22, '#3d8b4a', () => { const cd = P.cards[sel[i]], r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
+      if (sel[i] != null) G.button(c, 'Take', x - 34, y + chh + 5, 68, 22, '#3d8b4a', () => { const cd = P.cards[sel[i]], r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
         P.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save(); }, { size: 11 });
       else if (P.extra) G.txt(c, `+$${P.extra}`, x, y + chh + 8, '#ffd23a', 10, 'center');
     }
@@ -253,7 +266,7 @@
     const back = () => { if (left) return; left = true; delete s.treasure; RN.save(); G.go(G.MapScene()); };
     return {
       draw(c, tm) {
-        const B = G.BIOMES[Math.min(G.BIOMES.length - 1, s.stage)]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H);
+        G.envBackdrop(c, tm, 'hoard:' + s.node);
         const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 40, 5, G.W / 2, G.H / 2 - 40, 300); gr.addColorStop(0, 'rgba(255,200,90,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, tm));
         if (!t.taken && H.cards.every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd)))) G.drawHandStrip(c, tm, G.H - 78, { noGems: true });
@@ -276,7 +289,7 @@
               t.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 12 }); });
         }
         const strip = !t.taken && H.cards.every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd))); // (the hand strip is up: Onward goes beside the cards)
-        if (strip) G.button(c, 'Onward', cx + (H.cards.length * 84) / 2 + 12, 176, 92, 24, '#7a4a3a', back, { size: 12 }); else G.button(c, 'Onward', cx - 50, 276, 100, 24, '#7a4a3a', back, { size: 12 });
+        if (strip) G.button(c, 'Onward', cx + (H.cards.length * 84) / 2 + 12, 176, 92, 24, '#7a4a3a', back, { size: 12 }); else G.button(c, 'Onward', cx - 50, 294, 100, 26, '#7a4a3a', back, { size: 12 }); // (well below the Take button)
       },
     };
   }

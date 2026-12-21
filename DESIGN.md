@@ -416,6 +416,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **Sandbox:** live unit details during the fight, ½× speed, and Pause.
 - **Encyclopedia previews:** the walk now matches the battle gait.
 
+## v0.9.17.1 — patch
+
+- **Chest screens:** the treasure chest, treasure trove, mimic hoard, supply cache and fortress strongbox screens now stand in the land you're travelling through. That biome's open country is drawn behind them and dimmed. Their buttons are spaced well apart: Take sits clearly under the chosen card, Leave/Onward lower down, or in the top corner when the hand strip is up.
+- **Naming:** "Lone Chest" is now "Treasure Chest". The trove stays "Treasure Trove".
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

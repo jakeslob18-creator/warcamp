@@ -374,12 +374,12 @@
       if (it.kind === 'relic') {
         const r = G.RELICS[it.item.id];
         f.push(['What it does', r.desc]); f.push(['Lasts', 'The whole run. Relics stack with each other.']);
-        f.push(['Where to find it', 'One relic waits in every shop after a battle ($20, half price in 1-1). Elite merchants sometimes stock one ($18). Every mimic\'s hoard holds one: beat the mimic in a Lone Chest or the swarm in a Treasure Trove.']);
+        f.push(['Where to find it', 'One relic waits in every shop after a battle ($20, half price in 1-1). Elite merchants sometimes stock one ($18). Every mimic\'s hoard holds one: beat the mimic in a Treasure Chest or the swarm in a Treasure Trove.']);
       } else if (it.kind === 'gem') {
         const pz = it.item.rarity === 'prismatic', nm = G.gemInfo(it.item.rarity).name, price = { uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }[it.item.rarity];
         f.push(['What it does', pz ? 'Evolves any unit one tier, whatever its rarity, no duplicate needed. Tap the gem, then the unit.' : `Evolves any ${nm.toLowerCase()} unit one tier, no duplicate needed. Tap the gem, then the unit.`]);
         f.push(['Limits', 'Mythic units never evolve, and a tier III unit is already at its peak.']);
-        f.push(['Where to find it', pz ? `Rare: about 3 stage bosses in 10 leave one in their hoard, now and then a treasure cache, Treasure Trove or Lone Chest holds one, and elite merchants sometimes sell one for about $${price}.` : `Treasure caches, Treasure Troves and Lone Chests on the map, mimic hoards, fortress strongboxes, events and loot at sea${price ? `; elite merchants sell them for about $${price}` : ''}.`]);
+        f.push(['Where to find it', pz ? `Rare: about 3 stage bosses in 10 leave one in their hoard, now and then a treasure cache, Treasure Trove or Treasure Chest holds one, and elite merchants sometimes sell one for about $${price}.` : `Treasure caches, Treasure Troves and Treasure Chests on the map, mimic hoards, fortress strongboxes, events and loot at sea${price ? `; elite merchants sell them for about $${price}` : ''}.`]);
       } else if (it.kind === 'pack') {
         const p = it.pack, n = packN(p);
         if (p.elite) {

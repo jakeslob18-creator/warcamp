@@ -215,7 +215,7 @@ G.Run = (() => {
       // earlier one) becomes a battle, an event or an elite fight instead
       const byId = Object.fromEntries(nodes.map((nd) => [nd.id, nd])), notShop = () => { let x = rnd() * 71; for (const [t, w] of [['battle', 42], ['event', 18], ['elite', 11]]) { x -= w; if (x <= 0) return t; } return 'battle'; };
       for (let pass = 0; pass < 3; pass++) for (const [a, b2] of edges) { const A = byId[a], Bn = byId[b2]; if (A.type === 'shop' && Bn.type === 'shop') { if (!Bn.fixed) Bn.type = notShop(); else if (!A.fixed) A.type = notShop(); else Bn.type = 'event'; } }
-      if (G.placeTreasure) G.placeTreasure(nodes, edges); // Treasure Troves and Lone Chests (js/treasure.js): never on a fixed stop, never two in a row
+      if (G.placeTreasure) G.placeTreasure(nodes, edges); // Treasure Troves and Treasure Chests (js/treasure.js): never on a fixed stop, never two in a row
       for (const nd of nodes) delete nd.fixed;
       RN.s.map = { nodes, edges }; RN.s.node = 'start'; RN.s.visited = ['start'];
     },

@@ -95,8 +95,8 @@
     return {
       update(dt) { ot += dt; },
       draw(c, t) {
-        const B = G.BIOMES[Math.min(G.BIOMES.length - 1, s.stage)]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H);
-        c.fillStyle = 'rgba(14,8,12,0.55)'; c.fillRect(0, 0, G.W, G.H); // dusk in the taken fort
+        if (G.envBackdrop) G.envBackdrop(c, t, 'fort:' + s.node); else { const B = G.BIOMES[Math.min(G.BIOMES.length - 1, s.stage)]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }
+        c.fillStyle = 'rgba(14,8,12,0.25)'; c.fillRect(0, 0, G.W, G.H); // dusk in the taken fort's yard
         const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 60, 4, G.W / 2, G.H / 2 - 60, 200); gr.addColorStop(0, `rgba(255,200,110,${ch.opened ? 0.34 : 0.2})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, t));
         if (ch.opened && full()) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); // a full hand can sell a card to make room for the recruit
@@ -132,7 +132,7 @@
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = !pick; G.Sfx.play('cardSelect'); } });
           const take = () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); leave(); };
           G.button(c, 'Take', cx + 46, y + 22, 84, 26, '#3d8b4a', take, { size: 13 });
-          G.button(c, 'Leave it', cx + 46, y + 56, 84, 24, '#7a4a3a', leave, { size: 12 });
+          G.button(c, 'Leave it', cx + 46, y + 68, 84, 24, '#7a4a3a', leave, { size: 12 }); // (a clear gap under Take)
         }
       },
     };
