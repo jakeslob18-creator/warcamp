@@ -118,6 +118,53 @@ G.Ragdoll = (() => {
       else { for (let i = 0; i < legs.length; i++) { const l = legs[i]; if (y > l.yb && x >= l.ca && x <= l.cb) { id = S + i; break; } } if (id < 0) for (let k = 0; k < S; k++) if (x >= segs[k].c0 && x <= segs[k].c1) { id = k; break; } }
       own[y * W + x] = id;
     }
+    // a four-legged body's head band is every column in front of the neck, so where the chest runs on down under the head
+    // (a bear, an owlbear, a boar: no gap between jaw and chest) the head would carry that chest off with it, a big
+    // chunk hanging under the skull. Below the chin, whatever in the head band joins the band behind (the body) and doesn't
+    // reach out past the face is the body's; what hangs from the head alone (a jaw, tusks, a beard, a trunk)
+    // stays with the head. The neck then pivots at the middle of the seam that is left.
+    if (horiz && !broken && body === 'quad' && (f.mount || f.face) && S >= 2 && (f.ragNeck == null || f.mount)) {
+      const fc = f.mount || f.face, hk = S - 1, tk = hk - 1; // (f.mount: a rider's beast's own head)
+      // the chin: under the face circle when that is this beast's own head (in the front band, by the snout). A rider's
+      // face sits up over the beast, so then it's read off the head band's front profile instead: below the snout the
+      // profile falls back to the throat, then comes forward again at the chest; the chin is the deepest point between
+      let chin = -1, fwdMax = -1;
+      if (tk >= 0) {
+        const lastY = legs.length ? Math.min(...legs.map((l) => l.yb)) : bb.y1, F = new Int32Array(H2).fill(-1); let sy = -1, sx = -1;
+        for (let y = bb.y0; y <= lastY; y++) for (let x = bb.x1; x >= bb.x0; x--) if (own[y * W + x] === hk) { F[y] = x; if (x > sx) { sx = x; sy = y; } break; }
+        if (sy >= 0 && fc.x >= segs[hk].c0 - fc.r * 0.5 && (f.mount || (Math.abs(fc.y - sy) <= fc.r * 2 && sx - fc.x <= fc.r * 3.2))) { chin = fc.y + fc.r * 1.15; fwdMax = fc.x + fc.r * 0.9; }
+        else if (sy >= 0) { let best = -1, bv = 1e9;
+          for (let y = sy + 1; y <= lastY; y++) { if (F[y] < 0) break; if (F[y] < bv) { let back = false; for (let y2 = y + 1; y2 <= lastY && F[y2] >= 0; y2++) if (F[y2] >= F[y] + 2) { back = true; break; } if (back) { bv = F[y]; best = y; } } }
+          if (best >= 0 && best - sy >= 2) { chin = best + 0.5; fwdMax = sx - 2; } }
+      }
+      if (chin >= 0) {
+        const seen = new Uint8Array(W * H2); let moved = 0;
+        for (let y0 = Math.ceil(chin); y0 <= bb.y1; y0++) for (let x0 = bb.x0; x0 <= bb.x1; x0++) {
+          const i0 = y0 * W + x0; if (own[i0] !== hk || seen[i0]) continue;
+          const px = [i0]; seen[i0] = 1; let body2 = false, fwd = -1e9;
+          for (let q = 0; q < px.length; q++) { const qi = px[q], qx = qi % W, qy = (qi / W) | 0; if (qx > fwd) fwd = qx;
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = qx + dx, yy = qy + dy; if (xx < bb.x0 || xx > bb.x1 || yy < bb.y0 || yy > bb.y1) continue; const k = yy * W + xx, o2 = own[k];
+              if (o2 === tk) body2 = true; else if (o2 === hk && yy > chin && !seen[k]) { seen[k] = 1; px.push(k); } } }
+          // (a chest sits back under the head; anything reaching out past the face (a trunk, more necks and heads, the
+          // beast's own head under a rider's face) is the head's, and stays)
+          if (body2 && fwd <= fwdMax) { for (const qi of px) own[qi] = tk; moved += px.length; } }
+        // the same over the head: a big piece above the crown that belongs to the body (the leading edge of a wing raised
+        // over the neck) and lies wholly behind the face goes with the body; horns, ears, crests and manes are the head's
+        { const crown = fc.y - fc.r * 1.35, seen2 = new Uint8Array(W * H2); let hn = 0; for (let i = 0; i < own.length; i++) if (own[i] === hk) hn++;
+          for (let y0 = bb.y0; y0 < crown; y0++) for (let x0 = bb.x0; x0 <= bb.x1; x0++) {
+            const i0 = y0 * W + x0; if (own[i0] !== hk || seen2[i0]) continue;
+            const px = [i0]; seen2[i0] = 1; let body2 = false, fwd = -1e9;
+            for (let q = 0; q < px.length; q++) { const qi = px[q], qx = qi % W, qy = (qi / W) | 0; if (qx > fwd) fwd = qx;
+              for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = qx + dx, yy = qy + dy; if (xx < bb.x0 || xx > bb.x1 || yy < bb.y0 || yy > bb.y1) continue; const k = yy * W + xx, o2 = own[k];
+                if (o2 === tk) body2 = true; else if (o2 === hk && yy < crown && !seen2[k]) { seen2[k] = 1; px.push(k); } } }
+            if (body2 && fwd < fc.x && px.length >= Math.max(24, hn * 0.25)) { for (const qi of px) own[qi] = tk; moved += px.length; } } }
+        if (moved) { // the neck pivot: halfway down the seam where the head band still meets the body
+          let y0 = 1e9, y1 = -1; for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) { if (own[y * W + x] !== hk) continue;
+            if ((x > bb.x0 && own[y * W + x - 1] === tk) || (y < bb.y1 && own[(y + 1) * W + x] === tk) || (y > bb.y0 && own[(y - 1) * W + x] === tk)) { if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+          if (y1 >= 0) { pts[hk].z = ay - (y0 + y1) / 2;
+            for (const k of [tk, hk]) { const sg = segs[k], pa = pts[sg.a], pb = pts[sg.b]; sg.th0 = Math.atan2(pb.z - pa.z, pb.x - pa.x); } } }
+      }
+    }
     // things carried at the side cross the cut lines: an axe head or a hand hanging past the hips, a banner or a raised
     // hammer above the shoulders. Off to the side of the legs (outside the span of the feet) or of the head (outside
     // its own solid run), anything that reaches the torso's rows without passing through the legs or head goes with

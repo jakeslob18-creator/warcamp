@@ -664,7 +664,7 @@
     const rc = T >= 3 ? '#8a8a94' : T >= 2 ? C.leatherD : C.rope; // reins to the snout
     P.l(o.rein[0], o.rein[1], r.hx + 0.6 * s, r.hy + 1.2 * s, 1.1, rc);
     const c = finishS(S, 371 + (pose.walk || 0) * 3 + T * 7 + (pose.atk || 0) * 5);
-    return { c, ax: ox + 15 * s, ay: oy + 22.4 * s, h: oy + 22.4 * s - o.top, face: { x: o.head.x + 0.4 * s, y: o.head.y, r: 4.4 * s } };
+    return { c, ax: ox + 15 * s, ay: oy + 22.4 * s, h: oy + 22.4 * s - o.top, face: { x: o.head.x + 0.4 * s, y: o.head.y, r: 4.4 * s }, mount: { x: r.hx, y: r.hy, r: 4.4 * s } }; // (mount: the boar's own head, for the ragdoll's neck)
   }
 
   // the boar alone, saddle and all (the mount that crashes down when its rider is thrown)

@@ -434,6 +434,7 @@ G.Art = (() => {
     const p = f && f.c && f.c._pad; if (!p || f._padded) return f; const [l, t] = p, mv = (q) => (q ? [q[0] + l, q[1] + t] : q);
     f._padded = true; f.ax += l; f.ay += t;
     if (f.face) f.face = Object.assign({}, f.face, { x: f.face.x + l, y: f.face.y + t });
+    if (f.mount) f.mount = Object.assign({}, f.mount, { x: f.mount.x + l, y: f.mount.y + t }); // (a rider's mount's head)
     if (f.ragNeck != null) f.ragNeck += l;
     if (f.ropes) f.ropes = f.ropes.map((r) => (r ? Object.assign({}, r, { x: r.x + l, y: r.y + t }) : r));
     if (f.handF) { f.hand = mv(f.hand); f.elbow = mv(f.elbow); f.handF = mv(f.handF); } // the giants' hand points are canvas space (js/props.js)

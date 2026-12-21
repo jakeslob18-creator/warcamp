@@ -745,7 +745,7 @@
     if (!pose.unarmed) WEAP.spear(P, hx, hy, wa, s * 1.05, T);
     P.e(hx, hy, 1 * s, 1 * s, sk.b);
     const c = finishS(S, 223 + (pose.walk || 0) * 3 + T * 7 + atk * 5);
-    return { c, ax: ox + 15 * s, ay: oy + 24 * s, h: oy + 24 * s - (G2.hy - G2.hr), face: { x: G2.hx + 0.6 * s, y: G2.hy, r: 4 * s } };
+    return { c, ax: ox + 15 * s, ay: oy + 24 * s, h: oy + 24 * s - (G2.hy - G2.hr), face: { x: G2.hx + 0.6 * s, y: G2.hy, r: 4 * s }, mount: { x: r.hx + 1.5 * s, y: r.hy, r: 4.5 * s } }; // (mount: the worg's own head, for the ragdoll's neck)
   }
 
   // ---------- GOBLIN STEAM-WALKERS ----------

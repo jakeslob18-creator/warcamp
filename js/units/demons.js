@@ -556,7 +556,7 @@
     const [c, g, P] = mk(60, 56, 0.8), glows = [];
     const ph = pose.walk || 0, atk = pose.atk || 0, open = atk ? 1 : 0, sw = Math.sin(ph * Math.PI / 2);
     const ox = 26, oy = 52;
-    drawHound(P, glows, ox, oy, 1.32, ph, open, tier, tier >= 3, { mane: 2, saddle: true });
+    const HH = drawHound(P, glows, ox, oy, 1.32, ph, open, tier, tier >= 3, { mane: 2, saddle: true }); // (HH: the hound's head, for the ragdoll: frame.mount)
     // rider, drawn in its own local space (seat = 0,0) and scaled up so it reads on the mount
     const RS = 1.45, rx = ox - 1, ry = oy - 21 - Math.abs(sw) * 0.6;
     const armor = tier >= 3 ? ['#1a1620', '#3a3440', '#6e6878'] : tier >= 2 ? ['#34343e', '#666672', '#a8a8b6'] : ['#3a2418', '#6a4a2e', '#9a7448'];
@@ -594,7 +594,8 @@
       Q.px(fhx + 1.6, fhy - 0.4, tier >= 2 ? '#ff4a1a' : '#ffe040'); Q.px(fhx + 3, fhy - 0.4, tier >= 2 ? '#ff4a1a' : '#ffe040');
       if (tier >= 3) { for (const [x, y] of [[-1, -5], [1, -3], [-1.6, -2]]) { const [wx, wy] = toW([x, y]); Q.px(wx, wy, '#ff7a1a'); } for (let i = 0; i < 4; i++) flame(Q, ftx + dx * (2 + i * 2.6) * RS, fty + dy * (2 + i * 2.6) * RS, 1.7, ph * 2 + i, true); }
     });
-    return frame(c, ox, oy, 44, fhx, fhy, 5.5);
+    const fr0 = frame(c, ox, oy, 44, fhx, fhy, 5.5), km = c._k || K; fr0.mount = { x: HH.hx * km, y: HH.hy * km, r: 5 * 1.32 * km }; fr0.ragNeck = (HH.hx - 6.4) * km; // (the mount's own head, and the neck cut just behind it: the rider's long polearm would otherwise pass for the neck)
+    return fr0;
   }
   // the hellhound alone, saddled (it crashes down when its rider is thrown)
   function riderMount(pose, tier) {

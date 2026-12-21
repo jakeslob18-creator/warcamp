@@ -520,6 +520,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Selling your last unit that fits the team is allowed at a merchant who stocks a fitting unit you could buy (now, or with the sale's money: `RN.shopRescue`); the shop then holds you (no leaving, rerolling, packs, relics or other wares: ShopScene `keepOne`) until you buy one. Elsewhere the old guard stands.
 - Map / relic icons: the battle club gets a third iron stud on its upper-left; the Tamer's Whistle's cord hangs from the round end instead of the mouthpiece.
 
+## v0.9.18.14
+
+- Ragdoll heads come off clean: four-legged bodies are cut into rump / torso / head column bands, and the head band used to take every column in front of the neck cut, so wherever the chest runs straight down under the head the head piece carried it (a big chunk under the skull, flying off with the head when blown apart; worst on the owlbear). Now (ragdoll.js `plan()`) any part of the head band below the chin that joins the torso and doesn't reach forward past the face goes to the torso (trunks, extra heads, tusks and jaws stay), a big piece above the crown that joins the body behind the face goes to the torso (a chimera's wing edge; horns, ears and manes stay), and the neck pivot sits mid-seam. Riders record the mount's own head (`f.mount`: worg, boar and hound riders; the hound rider also gets a neck cut behind the hound's head). 26 quadrupeds cleaned up (bears, dragons, wolves and hounds, owlbear, chimera, stormhoof, stags, rocs, riders...); no head piece got bigger.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
