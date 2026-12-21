@@ -998,7 +998,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (f.stacks && u.alive && B.time >= (u._smT || 0)) { // steam-walker smokestacks: puffs that rise, swell and roll with the wind, like the leaves
       u._smT = B.time + (u.moving ? 0.12 : 0.2); const sc = Math.max(1, f.c.width / 60);
       for (const [sx, sy] of f.stacks) { const [hx, hy] = M ? G.Motion.xf(u, sx, sy, time, B) : [sx, sy]; if (B.parts.length > 1300) break;
-        B.parts.push({ k: 'p', x: x + vf * hx + (Math.random() - 0.5), y: u.y, z: u.y - (y + hy), vx: 0, vy: 0, vz: 11 + Math.random() * 6, life: 1.4 + Math.random() * 0.5, c: Math.random() < 0.5 ? '#9a9aa2' : '#b4b4bc', s: 1.6 * sc, g: 0, fade: 1, grow: 3.2, max: 5.5 * sc, wind: 16 }); } }
+        const blk = f.sputter && Math.random() < 0.09; // a rickety engine (the goblin gyrocopter) now and then coughs a fat black puff
+        B.parts.push({ k: 'p', x: x + vf * hx + (Math.random() - 0.5), y: u.y, z: u.y - (y + hy), vx: 0, vy: 0, vz: (blk ? 7 : 11) + Math.random() * 6, life: 1.4 + Math.random() * 0.5, c: blk ? (Math.random() < 0.5 ? '#2a2a30' : '#3c3c44') : Math.random() < 0.5 ? '#9a9aa2' : '#b4b4bc', s: (blk ? 2.4 : 1.6) * sc, g: 0, fade: 1, grow: 3.2, max: (blk ? 7 : 5.5) * sc, wind: 16 }); } }
     const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || (!!a.s.back && !(r.lash && r.lash.t > 0.09)) !== back) continue; // a lashing whip comes round in front of the body
       const [hx, hy] = M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
       G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35)); } };

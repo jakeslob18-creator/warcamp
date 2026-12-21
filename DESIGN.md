@@ -501,6 +501,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Boss castles (all 22 looks) rebuilt as one coherent structure in the fortress layout: the front wall 52 px in from the right edge with a yard behind it (paving / rock / earth in the look's colours, snow or lava where it fits), a unique keep rising behind the gatehouse, small buildings peeking over the wall (houses, huts, orc tents, tombs, spikes, spires), a worn path out of the gate, towers and gate grounded with shadows and rubble. Each wall run between towers is one continuous piece with one outline (no more ladder of slices). New gates: Troll Bridge (a mossy stone arch over black water, eyes in the dark) and Sunken (a drowned temple arch over a black pool). The stone is cached per look and screen size; only lights, flags, smoke, wisps and braziers draw per frame (0.07-0.33 ms, was 0.5-1.2). The castle bounds the field like the fortress wall (`wallX`).
 
+## v0.9.18.10
+
+- Goblin Gyrocopter: about 76% of its old size (`G.ART_SHRINK.goblin_copter`, so its hitbox and footprint shrink with it; flying height and every stat unchanged) and visibly hobbled together: a barrel hull with a new board, a nailed tin patch and a stuffed rag, a roped-on fuel keg, a bent two-piece tail roped at the joint (rag fin / tin sheet / skull flag by tier), a one-bladed tail prop with a snapped stub and a swinging bucket, bent stick-and-strut skids, an open engine with a kinked exhaust, a splinted mast and mismatched sagging rotor blades on a rope-bound hub. It shudders a pixel and its rotor turns in uneven jerks; now and then the engine coughs a fat black puff (`f.sputter` frames, fx.js smokestack).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

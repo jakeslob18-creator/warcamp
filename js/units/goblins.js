@@ -839,66 +839,107 @@
   }
 
 
-  // ---------- GOBLIN GYROCOPTER (epic, ranged flyer): a barrel hull on landing skids, a two-blade rotor, a tail prop and a nose crossbow ----------
-  // T1 scrap planks, a rag fin, a hand-cranked crossbow → T2 iron-banded hull, a bolt-magazine repeater, windscreen + headlamp → T3 brass trim, twin repeaters, skull flag
-  // The rotor is seen edge-on: each blade foreshortens as it turns, so the four walk / two wing frames read as a spin
+  // ---------- GOBLIN GYROCOPTER (epic, ranged flyer): a small, hobbled-together whirlybird ----------
+  // A patched barrel tub on crooked skids, held up by two mismatched rotor blades taped to a lashed-on mast: a kinked
+  // two-piece tail boom tied together with rope, a rag (tin, flag) fin and a lopsided tail prop, a keg of fuel strapped to
+  // its flank, an open engine coughing through a bent pipe, and a bucket swinging off the boom.
+  // T1 scrap planks, a rag fin, a hand-cranked crossbow → T2 iron-banded but patched with odd plates, a bolt-magazine
+  // repeater, a cracked windscreen + headlamp → T3 brass trim, twin repeaters, skull flag
+  // It never quite holds still: every frame sits a pixel off and the rotor turns in uneven jerks (the frames cycle fast,
+  // so it shudders); a sputter frame coughs black smoke (and f.sputter makes some live puffs black, js/fx.js).
+  // Drawn smaller than the old gyrocopter (G.ART_SHRINK, which shrinks its footprint in battle too).
+  G.ART_SHRINK = G.ART_SHRINK || {};
+  G.ART_SHRINK.goblin_copter = G.ART_SHRINK.goblin_copter || [0.76, 0.76, 0.76];
   function copterGen(pose, T) { const stk = [];
-    const s = K * (T >= 3 ? 1.08 : T >= 2 ? 1.04 : 1), W = Math.ceil(72 * s), H = Math.ceil(48 * s);
+    const s = K * (T >= 3 ? 1.08 : T >= 2 ? 1.04 : 1) * G.artScale('goblin_copter', T), W = Math.ceil(72 * s), H = Math.ceil(48 * s);
     const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, wing = pose.wing || 0, shot = !!pose.shoot || atk === 2;
-    const cx = 36 * s, fy = 46 * s, wob = wing === 2 ? 0.5 * s : wing === 1 ? -0.3 * s : 0;
-    const hullY = fy - 13 * s + wob, hW = 12.5 * s, hH = 7 * s;
+    const fi = wing ? 3 + wing : ph, JX = [0, 0.7, -0.5, 0.35, -0.4, 0.55][fi] * s, JY = [0, -0.6, 0.45, -0.25, 0.55, -0.45][fi] * s; // the shudder
+    const sputter = fi === 2 || fi === 5;
+    const cx = 36 * s + JX, fy = 46 * s, hullY = fy - 13 * s + JY, hW = 11.5 * s, hH = 6.6 * s;
     const hullC = T >= 2 ? C.iron : C.wood, trim = T >= 3 ? C.gold : T >= 2 ? C.ironD : C.woodD;
-    const spin = wing ? (wing === 2 ? 1.45 : 0.25) + atk * 0.6 : ph * 0.78 + atk * 0.9 + (pose.shoot ? 1.1 : 0); // rotor angle for this frame
-    // tail boom, fin and tail rotor
-    const tx = cx - 27 * s, ty = hullY - 3.2 * s;
-    P.l(cx - 8 * s, hullY - 1.2 * s, tx + 1.5 * s, ty, 3 * s, T >= 2 ? C.ironD : C.woodD);
-    P.l(cx - 8 * s, hullY - 2.4 * s, tx + 1.5 * s, ty - 1.2 * s, 1, T >= 2 ? C.steel : C.woodL);
-    if (T >= 2) for (let k = 1; k < 4; k++) P.px(cx - 8 * s + (tx - cx + 9.5 * s) * k / 4, hullY - 1.2 * s + (ty - hullY + 1.2 * s) * k / 4, C.stud);
-    P.p([[tx + 1.5 * s, ty - 0.5 * s], [tx - 2.6 * s, ty - 6.5 * s], [tx + 0.4 * s, ty - 6.2 * s], [tx + 4.2 * s, ty - 1 * s]], T >= 3 ? C.redD : T >= 2 ? C.iron : C.cloth);
-    if (T >= 3) { P.px(tx + 0.2 * s, ty - 3.8 * s, C.bone); P.px(tx + 1 * s, ty - 3.8 * s, C.bone); }
-    for (let k = 0; k < 2; k++) { const a = spin * 1.7 + k * Math.PI / 2, ca = Math.cos(a) * 3.6 * s, sa = Math.sin(a) * 3.6 * s; P.l(tx - ca, ty - sa, tx + ca, ty + sa, 1, k ? C.woodD : C.wood); }
-    P.se(tx, ty, 1.1 * s, 1.1 * s, trim);
-    // skids
-    for (const [dx, front] of [[-5.5, false], [4.5, true]]) P.l(cx + dx * s, hullY + hH * 0.55, cx + dx * 1.25 * s, fy - 1.6 * s, 1.2 * s, front ? C.ironD : shade(C.ironD, -0.25));
-    P.l(cx - 11 * s, fy - 1.2 * s, cx + 9.5 * s, fy - 1.2 * s, 1.3 * s, C.ironD); P.l(cx + 9.5 * s, fy - 1.2 * s, cx + 12 * s, fy - 3.2 * s, 1.2 * s, C.ironD);
-    // exhaust stack behind the cockpit (its smoke is live, wind-blown, in battle)
-    { const x = cx - 8.5 * s, top = hullY - hH - 4.5 * s; P.r(x, top, 2 * s, hH + 2 * s, C.ironD); P.r(x - 0.5 * s, top, 3 * s, 1.2 * s, C.iron); smoke(P, x + 1 * s, top - 1.4 * s, s * 0.7, ph + wing, 1); stk.push([x + 1 * s - cx, top - 1.4 * s - fy]); }
-    // the hull: a stout barrel tub
+    const spin = wing ? (wing === 2 ? 1.5 : 0.2) + atk * 0.7 : [0, 0.45, 1.75, 2.25][ph] + atk * 0.9 + (pose.shoot ? 1.1 : 0); // rotor angle: uneven jerks
+    const lash = (x, y, n = 2, vert = false) => { for (let k = 0; k < n; k++) vert ? P.r(x - 1 * s + k * 0.9 * s, y - 1.2 * s, Math.max(1, 0.6 * s), 2.4 * s, C.rope) : P.r(x - 1.2 * s, y - 1 * s + k * 0.9 * s, 2.4 * s, Math.max(1, 0.6 * s), C.rope); };
+    // ---- the tail: a kinked boom in two odd pieces, roped at the joint
+    const b0x = cx - 7.5 * s, b0y = hullY - 1.4 * s, kx = cx - 16 * s, ky = hullY - 2.2 * s, tx = cx - 24 * s, ty = hullY - 5 * s;
+    P.l(b0x, b0y, kx, ky, 2.8 * s, T >= 2 ? C.ironD : C.woodD); P.l(b0x, b0y - 1 * s, kx, ky - 1 * s, 1, T >= 2 ? C.steelD : C.woodL);
+    P.l(kx + 0.5 * s, ky, tx, ty, 2 * s, T >= 2 ? C.rust : C.leather); P.l(kx, ky - 0.8 * s, tx, ty - 0.8 * s, 1, T >= 2 ? C.rustD : C.leatherL);
+    lash(kx, ky - 0.2 * s, 3, true);
+    // a bucket swinging off the boom on a rope (it sways with the shudder)
+    { const hx = cx - 12.5 * s, hy = hullY - 1.8 * s, bx = hx - JX * 1.6 - 0.6 * s, by = hy + 6.5 * s;
+      P.l(hx, hy, bx, by - 1.6 * s, 1, C.rope);
+      P.p([[bx - 1.7 * s, by - 1.6 * s], [bx + 1.7 * s, by - 1.6 * s], [bx + 1.2 * s, by + 1.2 * s], [bx - 1.2 * s, by + 1.2 * s]], T >= 2 ? C.iron : C.woodD);
+      P.r(bx - 1.7 * s, by - 1.6 * s, 3.4 * s, Math.max(1, 0.6 * s), T >= 2 ? C.steel : C.woodL); P.r(bx - 1.2 * s, by + 0.4 * s, 2.4 * s, Math.max(1, 0.5 * s), T >= 2 ? C.ironD : C.ironD); }
+    // the fin: a torn rag (T1), a tin sheet riveted on (T2), a red skull flag (T3)
+    if (T >= 3) { P.p([[tx + 1 * s, ty], [tx - 1.6 * s, ty - 6.2 * s], [tx + 3.2 * s, ty - 5.2 * s], [tx + 3.6 * s, ty - 1 * s]], C.redD); P.px(tx + 1 * s, ty - 3.6 * s, C.bone); P.px(tx + 1.8 * s, ty - 3.6 * s, C.bone); P.px(tx + 1.4 * s, ty - 2.8 * s, C.bone); }
+    else if (T >= 2) { P.p([[tx + 1 * s, ty], [tx - 2 * s, ty - 5.4 * s], [tx + 1.2 * s, ty - 5.8 * s], [tx + 3.4 * s, ty - 0.8 * s]], C.steelD); P.px(tx + 0.2 * s, ty - 3.4 * s, C.stud); P.px(tx + 1.6 * s, ty - 1.8 * s, C.stud); P.px(tx - 0.6 * s, ty - 4.6 * s, C.rust); }
+    else { P.p([[tx + 1 * s, ty], [tx - 2.4 * s, ty - 5.6 * s], [tx - 0.4 * s, ty - 4.4 * s], [tx + 0.6 * s, ty - 6 * s], [tx + 3.2 * s, ty - 1 * s]], C.cloth); P.l(tx - 1.4 * s, ty - 4.6 * s, tx + 0.8 * s, ty - 0.6 * s, 1, shade(C.cloth, -0.3)); }
+    // a lopsided tail prop: three blades, none the same length (one snapped short)
+    { const a = spin * 1.9; P.l(tx, ty, tx + Math.cos(a) * 3 * s, ty + Math.sin(a) * 3 * s, 1, C.wood); P.l(tx, ty, tx - Math.cos(a + 0.35) * 1.8 * s, ty - Math.sin(a + 0.35) * 1.8 * s, 1, C.iron); // one blade, and a stub of tin where the other snapped
+      P.se(tx, ty, 0.9 * s, 0.9 * s, trim); }
+    // ---- skids: a bent stick behind, an iron strut in front, a rail patched from a plank, lashed where they meet
+    P.l(cx - 5 * s, hullY + hH * 0.55, cx - 6.6 * s, fy - 1.4 * s, 1.1 * s, shade(C.woodD, -0.2));
+    P.l(cx + 4.5 * s, hullY + hH * 0.55, cx + 5.4 * s, fy - 1.8 * s, 1.2 * s, C.ironD);
+    P.l(cx - 10.5 * s, fy - 0.9 * s, cx - 1 * s, fy - 1.3 * s, 1.3 * s, C.woodD); P.l(cx - 1.5 * s, fy - 1.3 * s, cx + 8.5 * s, fy - 1.6 * s, 1.2 * s, C.ironD);
+    P.l(cx + 8.5 * s, fy - 1.6 * s, cx + 10.4 * s, fy - 3.6 * s, 1.1 * s, C.ironD); lash(cx - 1.2 * s, fy - 1.3 * s, 2, true); lash(cx - 6.4 * s, fy - 1.4 * s, 1, true);
+    // ---- the open engine on the hull's back, coughing through a bent pipe
+    { const ex = cx - 8 * s, ey = hullY - hH + 0.6 * s;
+      P.r(ex - 1.8 * s, ey - 3 * s, 4.4 * s, 3.4 * s, C.ironD); P.r(ex - 1.4 * s, ey - 2.6 * s, 3.6 * s, Math.max(1, 0.8 * s), C.iron); P.px(ex + 1.6 * s, ey - 1 * s, C.fire); P.px(ex - 0.6 * s, ey - 1 * s, T >= 3 ? C.gold : C.steel);
+      const p1x = ex + 0.4 * s, p1y = ey - 3.2 * s, p2x = ex - 0.6 * s, p2y = ey - 7 * s, p3x = ex - 2.6 * s, p3y = ey - 8.2 * s; // the pipe: up, kinked, then crooked back
+      P.l(p1x, p1y, p2x, p2y, 1.6 * s, C.ironD); P.l(p2x, p2y, p3x, p3y, 1.5 * s, C.rustD); P.px(p2x, p2y, C.rust);
+      if (sputter) { for (const [dx, dy, r, col] of [[-1.2, -0.6, 1.5, '#2a2a30'], [-2.6, -2, 1.9, '#3a3a42'], [-1.4, -3.4, 1.3, '#2a2a30']]) P.e(p3x + dx * s, p3y + dy * s, r * s, r * 0.85 * s, col); }
+      else smoke(P, p3x - 0.6 * s, p3y - 1 * s, s * 0.6, ph + wing, 1);
+      stk.push([p3x - 0.8 * s - 36 * s, p3y - 1 * s - fy]); }
+    // ---- the hull: a stout barrel tub, patched with whatever was lying about
     P.se(cx, hullY, hW, hH, hullC);
     P.clipE(cx, hullY, hW, hH, () => {
-      if (T === 1) for (let k = -3; k <= 3; k++) P.r(cx + k * 4 * s, hullY - hH, 1, hH * 2, C.woodD);
+      if (T === 1) { for (let k = -3; k <= 3; k++) P.r(cx + (k * 3.7 + (k === 1 ? 0.6 : 0)) * s, hullY - hH, 1, hH * 2, C.woodD); P.r(cx + 4.3 * s, hullY - hH, 3 * s, hH * 2, shade(C.wood, 0.12)); P.r(cx + 4.3 * s, hullY - hH, 1, hH * 2, C.woodD); } // (one board newer than the rest)
       else { P.e(cx + hW * 0.4, hullY + hH * 0.45, hW * 0.9, hH * 0.6, shade(hullC, -0.22)); P.e(cx - hW * 0.35, hullY - hH * 0.55, hW * 0.6, hH * 0.35, shade(hullC, 0.18)); }
-      P.r(cx - hW, hullY - 1.4 * s, hW * 2, 1.2 * s, trim); P.r(cx - hW, hullY + hH * 0.5, hW * 2, 1.2 * s, trim); });
-    if (T >= 2) rivets(P, cx - hW * 0.8, hullY - 0.8 * s, hW * 1.6, 7, T >= 3 ? C.goldL : C.stud);
-    cog(P, cx - 4.5 * s, hullY + 2.4 * s, 2 * s, T >= 3 ? C.gold : C.iron);
-    if (T === 1) { P.px(cx + 3 * s, hullY + 3 * s, C.cloth); P.r(cx + 2 * s, hullY + 2.4 * s, 3 * s, 2 * s, C.cloth); } // a rag patch over a hole
-    // rotor mast
-    const mx = cx + 0.5 * s, my = hullY - hH - 6.5 * s;
-    P.l(mx, hullY - hH + 1 * s, mx, my, 1.6 * s, C.ironD); P.l(mx - 0.5 * s, hullY - hH + 1 * s, mx - 0.5 * s, my + 1 * s, 1, C.steel);
-    // pilot in the open cockpit, with a windscreen at T2+
-    const pl = pilot(P, cx + 3.5 * s, hullY - hH - 1.4 * s, s, T, atk, 0);
-    if (T >= 2) { P.l(cx + 9 * s, hullY - hH + 0.4 * s, cx + 10.5 * s, hullY - hH - 3.4 * s, 1.2 * s, '#a8d8f0'); P.l(cx + 10.5 * s, hullY - hH - 3.4 * s, cx + 9.4 * s, hullY - hH - 3.6 * s, 1, C.ironD); }
-    // the nose crossbow (twin repeaters at T3)
+      // odd plates nailed over the holes: a tin square (T1), mismatched panels (T2+)
+      if (T === 1) { P.r(cx - 5.6 * s, hullY - 4.2 * s, 4.2 * s, 3.4 * s, C.iron); P.r(cx - 5.6 * s, hullY - 4.2 * s, 4.2 * s, Math.max(1, 0.6 * s), C.steel); for (const [dx, dy] of [[-5.1, -3.5], [-2, -3.5], [-5.1, -1.4], [-2, -1.4]]) P.px(cx + dx * s, hullY + dy * s, C.stud); }
+      else { P.r(cx - 7 * s, hullY - 4.4 * s, 5 * s, 4 * s, C.rust); P.r(cx + 2.6 * s, hullY + 1.2 * s, 5.6 * s, 3.6 * s, T >= 3 ? shade(C.iron, 0.16) : C.steelD);
+        for (const [dx, dy] of [[-6.4, -3.8], [-2.6, -3.8], [-6.4, -1], [3.2, 1.8], [7.4, 1.8], [3.2, 4.2]]) P.px(cx + dx * s, hullY + dy * s, C.stud); }
+      // the bands, one of them knocked crooked
+      P.l(cx - hW, hullY - 1.8 * s, cx + hW, hullY - 0.9 * s, 1.1 * s, trim); P.r(cx - hW, hullY + hH * 0.5, hW * 2, 1.1 * s, trim); });
+    if (T === 1) { P.r(cx + 1.4 * s, hullY + 2.2 * s, 3.2 * s, 2.2 * s, C.cloth); P.px(cx + 2 * s, hullY + 2.8 * s, shade(C.cloth, -0.3)); P.px(cx + 3.8 * s, hullY + 3.6 * s, shade(C.cloth, -0.3)); } // a rag stuffed in a hole
+    if (T >= 2) rivets(P, cx - hW * 0.7, hullY - 0.4 * s, hW * 1.2, 5, T >= 3 ? C.goldL : C.stud);
+    // a keg of fuel slung under the belly on rope, its bung corked
+    { const kx2 = cx - 1.5 * s, ky2 = fy - 4.4 * s, kw = 7.4 * s, kh = 3 * s;
+      P.l(kx2 - 2.4 * s, hullY + hH - 0.8 * s, kx2 - 2.6 * s, ky2 - kh / 2, 1, C.rope); P.l(kx2 + 2.4 * s, hullY + hH - 0.8 * s, kx2 + 2.2 * s, ky2 - kh / 2, 1, C.rope);
+      P.se(kx2, ky2, kw / 2, kh / 2, T >= 3 ? C.leather : C.woodL); P.r(kx2 - 2.1 * s, ky2 - kh / 2, Math.max(1, 0.7 * s), kh, C.ironD); P.r(kx2 + 1.5 * s, ky2 - kh / 2, Math.max(1, 0.7 * s), kh, C.ironD);
+      P.px(kx2 - 0.2 * s, ky2 - kh / 2, C.woodD); }
+    // ---- the mast: a crooked post, splinted and roped together
+    const mx = cx + 0.6 * s, my = hullY - hH - 5.6 * s, mb = hullY - hH + 1 * s, mtx = mx + 0.9 * s;
+    P.l(mx, mb, mtx, my, 1.6 * s, C.ironD); P.l(mx - 0.6 * s, mb, mtx - 0.6 * s, my + 1 * s, 1, C.steel);
+    P.l(mx + 1.3 * s, mb - 0.4 * s, mx + 1.4 * s, mb - 3.8 * s, 1, C.woodL); lash(mx + 0.6 * s, mb - 1 * s, 2); lash(mx + 0.8 * s, mb - 3.2 * s, 1);
+    // ---- the pilot in the open cockpit (goggles on), a cracked windscreen at T2+
+    const pl = pilot(P, cx + 3.5 * s, hullY - hH - 1.2 * s, s, T, atk, 0);
+    if (T >= 2) { P.l(cx + 8.6 * s, hullY - hH + 0.6 * s, cx + 10 * s, hullY - hH - 3 * s, 1.2 * s, '#a8d8f0'); P.l(cx + 10 * s, hullY - hH - 3 * s, cx + 9 * s, hullY - hH - 3.3 * s, 1, C.ironD); P.px(cx + 9.4 * s, hullY - hH - 1.4 * s, C.white); P.px(cx + 9 * s, hullY - hH - 0.8 * s, C.ironD); }
+    // ---- the nose crossbow (twin repeaters at T3), lashed on
     const n = T >= 3 ? 2 : 1;
     for (let k = 0; k < n; k++) {
-      const bx = cx + hW - 2 * s + (shot ? -1 * s : 0), by = hullY + (n === 2 ? (k ? 1.8 : -1.4) : 0.2) * s, L = (T >= 2 ? 8.5 : 7) * s;
-      P.l(bx, by, bx + L, by, 1.8 * s, k ? C.woodD : C.wood); P.l(bx, by - 0.6 * s, bx + L, by - 0.6 * s, 1, C.woodL);
-      const fx = bx + L - 1.5 * s, arm = shot ? 2.6 * s : 3.4 * s; // the bow arms flex back as it looses
-      P.l(fx, by, fx - 1.5 * s, by - arm, 1.2 * s, T >= 2 ? C.steelD : C.woodD); P.l(fx, by, fx - 1.5 * s, by + arm, 1.2 * s, T >= 2 ? C.steelD : C.woodD);
-      const sx = shot ? fx - 1.6 * s : bx + 2.5 * s; P.l(fx - 1.5 * s, by - arm, sx, by, 1, C.rope); P.l(fx - 1.5 * s, by + arm, sx, by, 1, C.rope);
-      if (!shot) { P.l(sx, by, fx + 2.6 * s, by, 1, C.woodL); P.px(fx + 2.8 * s, by, T >= 2 ? C.steel : C.bone); } // a bolt on the rail
-      else if (atk === 2 || pose.shoot) { P.px(fx + 3 * s, by, C.fireL); P.px(fx + 4.2 * s, by, '#e8e0c0'); }
-      if (T >= 2) { P.r(bx + 2 * s, by - 3.2 * s, 3 * s, 2.4 * s, C.ironD); P.r(bx + 2.4 * s, by - 2.8 * s, 2.2 * s, 0.6 * s, C.woodL); } // bolt magazine
+      const bx = cx + hW - 2.4 * s + (shot ? -1 * s : 0), by = hullY + (n === 2 ? (k ? 1.8 : -1.4) : 0.4) * s, L = (T >= 2 ? 7.5 : 6.5) * s;
+      P.l(bx, by, bx + L, by + 0.3 * s, 1.8 * s, k ? C.woodD : C.wood); P.l(bx, by - 0.6 * s, bx + L, by - 0.3 * s, 1, C.woodL);
+      const fx = bx + L - 1.5 * s, arm = shot ? 2.4 * s : 3 * s; // the bow arms flex back as it looses
+      P.l(fx, by, fx - 1.4 * s, by - arm, 1.2 * s, T >= 2 ? C.steelD : C.woodD); P.l(fx, by, fx - 1.4 * s, by + arm, 1.2 * s, T >= 2 ? C.steelD : C.woodD);
+      const sx = shot ? fx - 1.5 * s : bx + 2.4 * s; P.l(fx - 1.4 * s, by - arm, sx, by, 1, C.rope); P.l(fx - 1.4 * s, by + arm, sx, by, 1, C.rope);
+      if (!shot) { P.l(sx, by, fx + 2.4 * s, by, 1, C.woodL); P.px(fx + 2.6 * s, by, T >= 2 ? C.steel : C.bone); }
+      else if (atk === 2 || pose.shoot) { P.px(fx + 2.8 * s, by, C.fireL); P.px(fx + 4 * s, by, '#e8e0c0'); }
+      if (T >= 2) { P.r(bx + 1.8 * s, by - 3 * s, 2.8 * s, 2.2 * s, C.ironD); P.r(bx + 2.2 * s, by - 2.6 * s, 2 * s, 0.6 * s, C.woodL); }
+      if (k === 0) lash(bx + 1 * s, by, 2, true);
     }
-    if (T >= 2) { P.e(cx + hW + 0.4 * s, hullY + 3 * s, 1.3 * s, 1.3 * s, '#fff0a0'); P.px(cx + hW + 1 * s, hullY + 2.6 * s, C.white); } // headlamp
-    // rotor blades, seen edge-on: each foreshortens as it turns; a pale streak where the far blade blurs
-    const L = 27 * s;
-    P.l(mx - L, my - 0.2 * s, mx + L, my - 0.2 * s, 1, '#cfc8b4'); // the spinning disc, edge-on: a pale blur line out to the tips
-    for (let k = 0; k < 2; k++) { const a = spin + k * Math.PI, ex = mx + Math.cos(a) * L, ey = my + Math.sin(a) * 1.2 * s;
-      P.l(mx, my, ex, ey, 1.5 * s, Math.sin(a) > 0 ? C.wood : C.woodD); if (T >= 2) P.px(ex, ey, T >= 3 ? C.gold : C.iron); }
-    P.se(mx, my, 1.8 * s, 1.2 * s, trim);
+    if (T >= 2) { P.e(cx + hW + 0.2 * s, hullY + 3 * s, 1.2 * s, 1.2 * s, '#fff0a0'); P.px(cx + hW + 0.8 * s, hullY + 2.6 * s, C.white); P.l(cx + hW - 1.2 * s, hullY + 3.2 * s, cx + hW + 1.4 * s, hullY + 3.2 * s, 1, C.rope); } // headlamp, tied on
+    // ---- the rotor: two blades that don't match (one longer, one a different board), tips sagging, the hub bound with rope
+    const L1 = 20 * s, L2 = 16.5 * s;
+    P.l(mtx - L2 * 0.92, my + 0.5 * s, mtx - 1.6 * s, my - 0.2 * s, 1, '#cfc8b4'); P.l(mtx + 1.6 * s, my - 0.4 * s, mtx + L1 * 0.94, my - 0.9 * s, 1, '#cfc8b4'); // the blur: a lopsided disc, one side dipping
+    for (let k = 0; k < 2; k++) { const a = spin + k * Math.PI + (k ? 0.18 : 0), L = k ? L2 : L1, ex = mtx + Math.cos(a) * L, ey = my + Math.sin(a) * 1.2 * s + Math.abs(Math.cos(a)) * (k ? 1.3 : 0.7) * s;
+      const mxp = mtx + Math.cos(a) * L * 0.55, myp = my + Math.sin(a) * 0.7 * s; // each blade bends down at its middle
+      const col = k ? (T >= 2 ? C.steel : C.leatherL) : (Math.sin(a) > 0 ? C.wood : C.woodD);
+      P.l(mtx, my, mxp, myp, 1.5 * s, col); P.l(mxp, myp, ex, ey, 1.3 * s, col);
+      if (k) P.px(mtx + Math.cos(a) * L * 0.3, my + Math.sin(a) * 0.4 * s, C.rope); // a strip of rope tape round the patched blade
+      if (T >= 2 && !k) P.px(ex, ey, T >= 3 ? C.gold : C.iron); }
+    P.se(mtx, my, 1.7 * s, 1.1 * s, trim); P.r(mtx - 1.2 * s, my - 0.3 * s, 2.4 * s, Math.max(1, 0.6 * s), C.rope);
     const c = finishS(S, 311 + ph * 3 + T * 7 + atk * 5 + wing * 2, { noise: 0.05 });
-    return { c, ax: cx, ay: fy, h: fy - my + 2 * s, face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.4 * s }, stacks: stk };
+    return { c, ax: 36 * s, ay: fy, h: fy - my + 2 * s, face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 4.4 * s / G.artScale('goblin_copter', T) }, stacks: stk, sputter: 1 }; // (face r at the old size: card portraits keep their zoom and show more of the machine)
   }
 
   // ---------- GOBLIN WAR-BLIMP (legendary flyer): a patched gas-bag lashed over a wooden gondola, a stern propeller and a bomb bay ----------
