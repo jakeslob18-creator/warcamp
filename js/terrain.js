@@ -216,7 +216,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     const p = y * W + x; if (!wm[p]) continue;
     let edge = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (clampP(xx, yy) && !wm[yy * W + xx]) edge = true; }
     let v = edge ? W_EDGE : n2[p] < 0.38 ? W_DEEP : W_BASE;
-    if (WTYPE === 'lava') { if (low[p] > 0.6 && !edge) v = n2[p] > 0.55 ? W_CRUST : W_CRUSTE; else if (wn[p] < 0.05) v = W_HOT; if (edge) v = W_CRUSTE; }
+    if (WTYPE === 'lava') v = edge ? W_CRUSTE : W_BASE; // one even molten colour inside its crust rim (no dark crust islands, deep patches or streaks; the bubbles and shimmer still move on it)
     if (WTYPE === 'pond' && !edge && wn[p] < 0.025) v = W_LIGHT;
     wi[p] = v;
     if (R() < 0.05 && waterPts.length < 500) waterPts.push(x, y);

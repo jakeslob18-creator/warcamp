@@ -485,6 +485,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - 'Choose 1 card' and the pack title sit clear of the cards' highest reach (resting top, bob, hover lift and swell, the frame's crest); a card rises 5 px under the mouse here (was 9).
 - Map icons: the beast-den paw is redrawn pixel by pixel with every toe its own bean (they no longer run together), and the battle club loses the nail at its top right; its head swells round toward the end with a knot on one side.
 
+## v0.9.18.6
+
+- Lava pools are one even molten colour inside their crust rim: no dark crust islands, deep patches or bright streaks baked into them (the bubbles, sparks and shimmer still move over the surface).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
