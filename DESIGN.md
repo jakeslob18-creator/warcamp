@@ -534,6 +534,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Abandoned Supply Cache: opens the same pixel chest as the treasure screens (`G.drawTreasureChest`, lid swinging back) instead of the old map icon. When nothing on offer fits (spell slots full, or the hand full for the mercenary), the hand strip comes up so you can sell a card right there (it was a dead end: Take only said "Spell slots full"); the chest, cards and Take move up above it, the line reads "Spell slots full: sell a spell below, then learn one", and Leave it goes to the top corner. The offer line now sits clear of a picked card's lift.
 
+## v0.9.19.2
+
+- Treasure screens have their own scene instead of the dimmed battlefield (painted once per land and screen size; only torches, dust and sparks move): a single chest sits in a hidden nook under a rock arch with a shaft of light (roots in the forest: a hollow under a tree), a trove in a hoard chamber with a vaulted recess, pillars and flickering torches, cobwebs, an old sword and shield. Dressed per land (dressed stone or rough rock, roots and moss, icicles and drifts, ash and embers, crystals, lava seams, chains, slime pools, bones), kept to the edges so the middle stays calm. It stays through a mimic springing and the hoard after the fight. (Supply cache and strongbox keep the land backdrop.)
+- The trove's coin heap sits naturally: a lumpy top with coins on edge, a rounded uneven foot, darker toward the ground, a soft shadow, loose coins and small stacks scattered past the edge, a goblet, a crown and gems poking out. Cached; only glints animate.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

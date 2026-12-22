@@ -36,6 +36,168 @@
     const vg = c.createRadialGradient(G.W / 2, G.H / 2, Math.min(G.W, G.H) * 0.35, G.W / 2, G.H / 2, Math.max(G.W, G.H) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)'); c.fillStyle = vg; c.fillRect(0, 0, G.W, G.H);
   };
 
+  // ---------- the treasure screens' own backdrop ----------
+  // A lone chest sits in a hidden nook (a hollow framed by rough rock, a shaft of light falling on it); a trove lies in a
+  // forgotten hoard chamber (a vaulted recess between two pillars, torches, the gold's own glow). Each land dresses it in its
+  // own stone, light and clutter. Painted once per (kind, land, screen size) at a 2-px grain into one canvas: per frame only
+  // the torch flames, dust in the light and rising sparks are drawn live. (The supply cache, the strongbox and the mimic cache
+  // keep G.envBackdrop.)
+  const hexRGB = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  //        rock: dark / mid / light      floor: dark / mid / light       light (rgb)     trim: moss, snow, ash, glow...   dressing
+  const LOOKS = [
+    { r: ['#211a12', '#4a3a28', '#76603f'], f: ['#241b10', '#4a3a24', '#6e5836'], L: [255, 226, 150], trim: '#5a8a30', mason: 1, dress: ['roots', 'moss', 'ferns', 'shrooms', 'bones', 'weapons'] },
+    { r: ['#262f3c', '#4e5e72', '#8294aa'], f: ['#344050', '#64768a', '#b8c8d6'], L: [205, 228, 255], trim: '#eef6fc', mason: 1, dress: ['icicles', 'snow', 'bones', 'weapons'] },
+    { r: ['#1a1512', '#3e3228', '#62503e'], f: ['#1e1712', '#3a2e24', '#584838'], L: [255, 170, 90], trim: '#8a8078', mason: 1, dress: ['deadroots', 'ash', 'embers', 'bones', 'weapons'] },
+    { r: ['#14161c', '#30343e', '#545a6a'], f: ['#17191f', '#2e323a', '#4a4e58'], L: [205, 185, 255], trim: '#9a6aff', mason: 0, dress: ['stalactites', 'crystals', 'shrooms', 'bones'] },
+    { r: ['#1a2838', '#3a5a76', '#76a2c2'], f: ['#20324a', '#46688a', '#8ab8d8'], L: [175, 232, 255], trim: '#c8f4ff', mason: 0, dress: ['icicles', 'crystals', 'snow'] },
+    { r: ['#160c0a', '#34201a', '#5a3a2a'], f: ['#180e0b', '#301e16', '#4a3022'], L: [255, 135, 55], trim: '#ff7a1a', mason: 0, dress: ['stalactites', 'lava', 'embers', 'bones'] },
+    { r: ['#280c06', '#5a2216', '#86422a'], f: ['#28100a', '#4c2214', '#6e3622'], L: [255, 125, 75], trim: '#c2281c', mason: 1, dress: ['chains', 'bones', 'embers', 'weapons'] },
+    { r: ['#120a16', '#2e2036', '#4e3a5a'], f: ['#140c18', '#2a1e30', '#44344c'], L: [150, 255, 180], trim: '#4ccf7a', mason: 0, dress: ['slime', 'stalactites', 'bones'] },
+    { r: ['#180705', '#3a1410', '#5e261e'], f: ['#1a0907', '#34140e', '#502219'], L: [255, 115, 45], trim: '#ff4a10', mason: 1, dress: ['chains', 'lava', 'bones', 'embers', 'weapons'] },
+  ];
+  const hsh = (x, y, s) => { let n = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1013904223)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  const vnz = (x, y, s) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hsh(xi, yi, s), b = hsh(xi + 1, yi, s), c = hsh(xi, yi + 1, s), d = hsh(xi + 1, yi + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  const vor = (x, y, cs, s) => { const gx = Math.floor(x / cs), gy = Math.floor(y / cs); let d1 = 1e9, d2 = 1e9, id = 0, px = 0, py = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = gx + i, Y = gy + j, qx = (X + 0.15 + hsh(X, Y, s) * 0.7) * cs, qy = (Y + 0.15 + hsh(X, Y, s + 1) * 0.7) * cs, d = (qx - x) * (qx - x) + (qy - y) * (qy - y);
+      if (d < d1) { d2 = d1; d1 = d; id = hsh(X, Y, s + 2); px = qx; py = qy; } else if (d < d2) d2 = d; }
+    return { e: Math.sqrt(d2) - Math.sqrt(d1), id, dx: x - px, dy: y - py }; };
+  const ramp = (P, v) => { v = Math.max(0, Math.min(1, v)); const a = v < 0.5 ? P[0] : P[1], b = v < 0.5 ? P[1] : P[2], k = v < 0.5 ? v * 2 : v * 2 - 1; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
+  const BGC = {};
+  const buildBG = (kind, st) => {
+    const W = G.W, H = G.H, w = Math.ceil(W / 2) + 1, h = Math.ceil(H / 2) + 1, oy = Math.max(0, Math.round((H - 360) / 2)) / 2; // (half-res; oy: the 360-tall layout's top)
+    const Lk = LOOKS[st] || LOOKS[0], trove = kind === 'trove', mason = trove && Lk.mason, has = (d) => Lk.dress.includes(d), S0 = 911 + st * 131 + (trove ? 7 : 0);
+    const R = G.Art.rng(S0 + w * 3 + h * 7), rr = (a, b) => a + R() * (b - a);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), img = g.createImageData(w, h), D = img.data;
+    const cx = w / 2, hz = oy + (trove ? 52 : 49), RK = Lk.r.map(hexRGB), FL = Lk.f.map(hexRGB), LC = Lk.L;
+    const pil = Math.min(w / 2 - 20, 128), pw = 9; // the trove's pillars: half-way out to the sides, clear of the chests
+    // the lights: [x, y, radius, strength] (the gold's or the shaft's pool on the floor, the torches)
+    const lights = trove ? [[cx, oy + 66, 120, 1.05], [cx - pil, oy + 32, 62, 0.6], [cx + pil, oy + 32, 62, 0.6]] : [[cx, oy + 74, 84, 1.25], [cx + 8, oy + 26, 52, 0.4]];
+    // the nook's rocky frame (> 0, in px): an arch overhead, its sides coming down as rock walls that open toward you
+    const AX = Math.min(w * 0.4, 150), AYC = oy + 66, ARY = 84;
+    const nook = (x, y) => { const dx = Math.abs(x - cx), n = (vnz(x / 9, y / 9, S0 + 5) - 0.5) * 12;
+      if (y < AYC) { const ex = dx / AX, ey = (y - AYC) / ARY; return (Math.sqrt(ex * ex + ey * ey) - 1) * AX + n; }
+      return dx - (AX + (y - AYC) * 0.3) + n; };
+    const hzAt = (x) => hz + Math.round((vnz(x / 14, 3, S0 + 9) - 0.5) * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const hzx = hzAt(x), wall = y < hzx; let v, col, P;
+      if (wall) {
+        if (mason) { // dressed stone blocks, staggered, a few missing or cracked
+          const rowH = 8, row = Math.floor(y / rowH), off = Math.floor(hsh(row, 0, S0) * 20), bw = 13 + Math.floor(hsh(row, 1, S0) * 7), X = x + off, bx = Math.floor(X / bw), lx = X - bx * bw, ly = y - row * rowH, id = hsh(bx, row, S0 + 3);
+          v = 0.5 + (id - 0.5) * 0.34 + (ly === 1 ? 0.16 : 0) + (ly === rowH - 1 ? -0.14 : 0) + (lx === 1 ? 0.06 : 0) + (lx === bw - 1 ? -0.08 : 0);
+          if (lx === 0 || ly === 0) v = 0.12; if (id > 0.94) v *= 0.45; // (mortar; a block fallen out)
+        } else { // rough rock: broken faces lit from the upper left, cracked between them
+          const q = vor(x, y * 1.2, 11, S0 + 11); v = 0.46 + (q.id - 0.5) * 0.3 + (-q.dx * 0.5 - q.dy * 0.8) / 11 * 0.22; if (q.e < 1.05) v = 0.1;
+        }
+        v += (vnz(x / 3, y / 3, S0 + 1) - 0.5) * 0.12 + (hsh(x, y, S0 + 2) - 0.5) * 0.05; P = RK;
+      } else { // the floor: flagstones in a trove of dressed stone, else packed earth / rock with pebbles; calm where the prizes lie
+        const t = (y - hzx) / Math.max(1, h - hzx), calm = Math.max(0, 1 - Math.pow((x - cx) / 150, 2) - Math.pow((y - (oy + 105)) / 55, 2));
+        if (mason) { const k = Math.sqrt(Math.max(0, y - hzx) / 4), row = Math.floor(k), fx = (x - cx) / (0.45 + t * 1.2) + hsh(row, 7, S0) * 20, col2 = Math.floor(fx / 14), lx = fx - col2 * 14, id = hsh(col2, row, S0 + 4);
+          v = 0.48 + (id - 0.5) * 0.24 * (1 - calm * 0.6); if ((k - row < 0.12 || lx < 0.9) && t > 0.02) v -= 0.22 * (1 - calm * 0.7); }
+        else { v = 0.46 + (vnz(x / 7, y / 4, S0 + 6) - 0.5) * 0.3 * (1 - calm * 0.5); if (hsh(x, y, S0 + 8) > 0.985 - calm * 0.01) v += 0.22; }
+        v += (hsh(x, y, S0 + 2) - 0.5) * 0.05 - (y - hzx < 2 ? 0.18 : 0); P = FL;
+      }
+      const nk = trove ? -1 : nook(x, y);
+      if (nk > 0) { // the nook's frame: nearer rock, in shadow, its inner edge catching the light
+        const q = vor(x, y, 16, S0 + 21); v = 0.3 + (q.id - 0.5) * 0.2 + (nk < 2.5 ? 0.32 : nk < 5 ? 0.12 : 0) + (-q.dx * 0.5 - q.dy * 0.8) / 16 * 0.22; if (q.e < 1.2 && nk > 3) v = 0.06; P = RK; }
+      col = ramp(P, v);
+      let L = 0.24; for (const [lx, ly, lr, ls] of lights) { const dx = x - lx, dy = (y - ly) * (y > hz ? 1.7 : 1), d = Math.sqrt(dx * dx + dy * dy) / lr; if (d < 1) L += ls * (1 - d) * (1 - d); }
+      if (wall) L *= 0.55 + 0.45 * Math.min(1, y / hz); // the ceiling falls away into shadow
+      const vx = (x - cx) / (w / 2); L *= 1 - 0.42 * vx * vx; if (nk > 2.5) L *= 0.5; if (y > h * 0.8) L *= 1 - (y - h * 0.8) / (h * 0.2) * 0.35; // (the frame, and the foreground, in shadow)
+      const m = 0.3 + 0.95 * L, i4 = (y * w + x) * 4;
+      D[i4] = Math.min(255, col[0] * m + LC[0] * 0.09 * L); D[i4 + 1] = Math.min(255, col[1] * m + LC[1] * 0.09 * L); D[i4 + 2] = Math.min(255, col[2] * m + LC[2] * 0.09 * L); D[i4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const px = (x, y, ww, hh, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), ww, hh); };
+    const shd = (c, f) => G.Art.shade(c, f), [rD, rM, rL] = Lk.r, side = () => (R() < 0.5 ? -1 : 1);
+    const edgeX = (min) => cx + side() * rr(min, w / 2 - 4); // somewhere out toward a side, clear of the middle
+    // the seam where wall meets floor: a band of shade, rubble at the sides
+    for (let x = 0; x < w; x++) { const y = hzAt(x); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x, y - 1, 1, 3); }
+    for (let i = 0; i < 14; i++) { const x = edgeX(trove ? 96 : 80), y = hzAt(x) + rr(-1, 3), s = Math.round(rr(2, 5)); px(x, y - s, s + 2, s, shd(rM, -0.2)); px(x, y - s, s + 1, 1, rL); px(x + s, y - s + 1, 2, s - 1, rD); }
+    if (trove) {
+      // the vault: a darker recess behind the hoard, ringed by wedge stones
+      const ax = 92, ay = 40, base = hz;
+      for (let y = Math.max(0, base - 14 - ay); y < base; y++) for (let x = Math.floor(cx - ax); x <= cx + ax; x++) { const dx = (x - cx) / ax, top = base - 14 - ay * Math.sqrt(Math.max(0, 1 - dx * dx)); if (y >= top) { g.fillStyle = `rgba(0,0,0,${0.32 + 0.18 * (1 - (y - top) / (base - top + 1))})`; g.fillRect(x, y, 1, 1); } }
+      for (let a = 0; a <= 18; a++) { const th = Math.PI * (a / 18), x = cx - Math.cos(th) * (ax + 3), y = base - 14 - Math.sin(th) * (ay + 3); if (y < -4) continue; px(x - 3, y - 2, 6, 5, a % 2 ? rM : shd(rM, 0.08)); px(x - 3, y - 2, 6, 1, rL); px(x - 3, y + 2, 6, 1, rD); }
+      for (const sx of [-1, 1]) { const x = cx + sx * (ax + 3); for (let y = base - 14; y < base; y += 5) { px(x - 3, y, 6, 4, rM); px(x - 3, y, 6, 1, rL); } }
+      // two pillars (dressed stone, or natural columns in the caves), a torch on each
+      for (const sx of [-1, 1]) { const x0 = cx + sx * pil - pw / 2, bot = hz + 6;
+        if (mason) { for (let y = 0; y < bot; y += 9) { px(x0, y, pw, 9, y % 18 ? rM : shd(rM, 0.06)); px(x0, y, pw, 1, rL); px(x0, y + 8, pw, 1, rD); }
+          px(x0, 0, 2, bot, rL); px(x0 + pw - 2, 0, 2, bot, rD); px(x0 - 3, bot - 5, pw + 6, 5, rM); px(x0 - 3, bot - 5, pw + 6, 1, rL); px(x0 - 3, bot - 1, pw + 6, 1, rD);
+          if (sx > 0) for (let k = 0; k < 6; k++) px(x0 + 3 + (k % 2), 20 + k * 4, 1, 4, rD); } // (one of them cracked)
+        else { for (let y = 0; y < bot; y++) { const ww = pw + Math.round(Math.sin(y * 0.21 + sx) * 1.5 + (y > bot - 10 ? (y - bot + 10) * 0.6 : 0) + (y < 10 ? (10 - y) * 0.5 : 0)); px(cx + sx * pil - ww / 2, y, ww, 1, ramp(RK, 0.42 + Math.sin(y * 0.4) * 0.05).map(Math.round).reduce((s, v) => s + v.toString(16).padStart(2, '0'), '#'));
+          px(cx + sx * pil - ww / 2, y, 1, 1, rL); px(cx + sx * pil + ww / 2 - 1, y, 1, 1, rD); } }
+        const tx = cx + sx * pil, ty = oy + 34; px(tx - 4, ty + 5, 8, 2, '#2a2622'); px(tx - 4, ty + 3, 1, 3, '#2a2622'); px(tx + 3, ty + 3, 1, 3, '#2a2622'); px(tx - 1, ty - 1, 3, 9, '#5a3a20'); px(tx - 1, ty - 1, 1, 9, '#7a5430'); px(tx - 2, ty - 3, 5, 3, '#3a3632'); }
+      // cobwebs in the top corners
+      for (const sx of [-1, 1]) { const ox = sx < 0 ? 0 : w - 1; g.strokeStyle = 'rgba(220,220,230,0.32)'; g.lineWidth = 0.6; g.beginPath();
+        for (let k = 0; k <= 4; k++) { const a = (k / 4) * Math.PI / 2; g.moveTo(ox, 0); g.lineTo(ox - sx * Math.cos(a) * 34, Math.sin(a) * 30); }
+        for (const r of [10, 18, 26]) { g.moveTo(ox - sx * r, 0); for (let k = 1; k <= 4; k++) { const a = (k / 4) * Math.PI / 2; g.lineTo(ox - sx * Math.cos(a) * r * 1.05, Math.sin(a) * r * 0.9 + 1); } } g.stroke(); }
+    } else { // the nook: a shaft of light from a gap overhead onto the chest
+      g.save(); g.globalCompositeOperation = 'lighter'; const sg = g.createLinearGradient(0, 0, 0, oy + 80); sg.addColorStop(0, `rgba(${LC[0]},${LC[1]},${LC[2]},0.26)`); sg.addColorStop(1, `rgba(${LC[0]},${LC[1]},${LC[2]},0.05)`);
+      g.fillStyle = sg; g.beginPath(); g.moveTo(cx + 2, 0); g.lineTo(cx + 26, 0); g.lineTo(cx + 34, oy + 78); g.lineTo(cx - 34, oy + 78); g.closePath(); g.fill(); g.restore(); }
+    // hanging things along the top (shorter over the title)
+    const topY = (x) => (trove ? 0 : Math.abs(x - cx) >= AX ? -99 : Math.max(0, AYC - ARY * Math.sqrt(Math.max(0, 1 - Math.pow((x - cx) / AX, 2))) - 2)); // (the nook's hangings drop from its arch)
+    const hangN = Math.round(w / 9);
+    for (let i = 0; i < hangN; i++) { const x = Math.round(rr(2, w - 2)), near = Math.abs(x - cx) < 70, y0 = topY(x), L = Math.round(rr(4, near ? 10 : 24)); if (y0 < -50) continue;
+      if (has('roots') || has('deadroots')) { if (R() < 0.6) { const c1 = has('roots') ? '#3a2614' : '#1e1a18', c2 = has('roots') ? '#5e4228' : '#3a3430'; let xx = x; for (let y = 0; y < L + 6; y++) { xx += Math.round(Math.sin((y + i) * 0.7) * 0.6); px(xx, y0 + y, 2, 1, c1); px(xx, y0 + y, 1, 1, c2); if (y % 7 === 5) px(xx + (y % 2 ? 2 : -2), y0 + y, 2, 1, c1); } } }
+      if (has('icicles') && R() < 0.7) { const ww = R() < 0.3 ? 3 : 2; for (let y = 0; y < L * 0.7; y++) { const k = Math.max(1, Math.round(ww * (1 - y / (L * 0.7)))); px(x, y0 + y, k, 1, '#bfe2f4'); px(x, y0 + y, 1, 1, '#ffffff'); } }
+      if (has('stalactites') && R() < 0.5) { const ww = Math.round(rr(3, 7)); for (let y = 0; y < L; y++) { const k = Math.max(1, Math.round(ww * (1 - y / L))); px(x - k / 2, y0 + y, k, 1, rM); px(x - k / 2, y0 + y, 1, 1, rL); px(x + k / 2 - 1, y0 + y, 1, 1, rD); } }
+      if (has('chains') && R() < 0.28 && !near) { const LL = L + 10; for (let y = 0; y < LL; y += 3) { if ((y / 3) % 2) px(x, y0 + y, 1, 3, '#4a4652'); else { px(x - 1, y0 + y, 3, 3, '#3a3640'); px(x, y0 + y + 1, 1, 1, '#140c10'); px(x - 1, y0 + y, 1, 1, '#7a7686'); } } if (R() < 0.5) { px(x - 2, y0 + LL, 5, 2, '#3a3640'); px(x - 2, y0 + LL + 2, 1, 2, '#3a3640'); px(x + 2, y0 + LL + 2, 1, 2, '#3a3640'); } }
+      if (has('slime') && R() < 0.35) { for (let y = 0; y < L * 0.8; y++) px(x, y0 + y, 1, 1, '#3b8f5a'); px(x - 1, y0 + L * 0.8, 3, 2, '#5ccf8a'); px(x, y0 + L * 0.8, 1, 1, '#c8ffd8'); }
+    }
+    // the floor's edges: moss, ferns, mushrooms, crystals, snow and ash drifts, bones, old weapons, lava seams
+    const floorAt = (min) => { if (R() < 0.62) { const x = edgeX(min), y = hzAt(x) + rr(2, 14); return [x, y]; } // along the foot of the wall...
+      const sx = R() < 0.5 ? -1 : 1, x = cx + sx * rr(w / 2 - 54, w / 2 - 4), y = rr(Math.max(hz + 20, h - 44), h - 4); return [x, y]; }; // ...or in a near corner
+    if (has('roots') && !trove) for (let i = 0; i < 7; i++) { const x0 = cx + (R() < 0.5 ? -1 : 1) * rr(40, AX - 6); let x = x0; for (let y = 0; y < hz; y++) { x += Math.round(Math.sin(y * 0.23 + i) * 0.55); if (y < topY(x0)) continue; px(x, y, 2, 1, '#2e1e10'); px(x, y, 1, 1, '#4e3620'); } } // (roots down the back wall: the hollow is under a tree)
+    if (has('moss')) for (let i = 0; i < 46; i++) { const x = rr(0, w), y = R() < 0.5 ? hzAt(x) - rr(0, 4) : rr(0, hz); if (Math.abs(x - cx) < 60 && y > hz - 40) continue; const s = Math.round(rr(2, 6)); px(x, y, s, 1, Lk.trim); px(x + 1, y - 1, Math.max(1, s - 2), 1, shd(Lk.trim, 0.25)); }
+    // snow drifted in along the foot of the wall and banked in the near corners: soft mounds, lit on top, shaded below
+    const drift = (x0, y0, rx, ry, C = ['#b8c8d6', '#e4eef6', '#ffffff']) => { for (let y = -ry; y <= 0; y++) { const k = Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry))), ww = Math.round(rx * k + (vnz((x0 + y) / 4, y0, S0) - 0.5) * 3); if (ww < 1) continue;
+      px(x0 - ww, y0 + y, ww * 2, 1, y > -2 ? C[0] : y < -ry + 2 ? C[2] : C[1]); } px(x0 - rx, y0 + 1, rx * 2, 1, 'rgba(10,8,8,0.35)'); };
+    if (has('snow')) { for (let i = 0; i < 9; i++) { const x = edgeX(70); drift(x, hzAt(x) + 2, Math.round(rr(6, 16)), Math.round(rr(2, 4))); }
+      for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) drift(cx + sx * (w / 2 - rr(4, 34)), h - rr(2, 30), Math.round(rr(10, 22)), Math.round(rr(3, 6))); }
+    if (has('ash')) { const AC = ['#3a3532', '#55504a', '#6e6862']; for (let i = 0; i < 8; i++) { const x = edgeX(70); drift(x, hzAt(x) + 2, Math.round(rr(5, 14)), Math.round(rr(2, 3)), AC); }
+      for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) drift(cx + sx * (w / 2 - rr(4, 34)), h - rr(2, 30), Math.round(rr(9, 20)), Math.round(rr(2, 5)), AC); }
+    if (has('ferns')) for (let i = 0; i < 6; i++) { const [x, y] = floorAt(100); for (let k = -2; k <= 2; k++) { const L = 6 - Math.abs(k); for (let j = 0; j < L; j++) px(x + k * (j * 0.5) , y - j, 1, 1, j % 2 ? '#4c7a2c' : '#6a9a3a'); } }
+    if (has('shrooms')) for (let i = 0; i < 4; i++) { const [x, y] = floorAt(96), cap = st === 3 ? '#7a5ad0' : '#b03a2a'; for (let k = 0; k < 3; k++) { const xx = x + k * 4 - 4, hh = 2 + ((k + i) % 3); px(xx, y - hh, 1, hh, '#d8cdb8'); px(xx - 1, y - hh - 2, 3, 2, cap); px(xx - 1, y - hh - 2, 1, 1, '#ffffff'); } }
+    if (has('crystals')) for (let i = 0; i < 6; i++) { const [x, y] = floorAt(92); for (let k = 0; k < 3; k++) { const hh = Math.round(rr(4, 11)), xx = x + k * 3 - 3; for (let j = 0; j < hh; j++) { const ww = j > hh - 3 ? 1 : 2; px(xx, y - j, ww, 1, j % 3 ? Lk.trim : shd(Lk.trim, 0.4)); } px(xx, y - hh, 1, 1, '#ffffff'); }
+      g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(x, y - 5, 1, x, y - 5, 14); gr.addColorStop(0, 'rgba(' + hexRGB(Lk.trim).join(',') + ',0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 14, y - 19, 28, 28); g.restore(); }
+    if (has('lava')) { // glowing seams: down the wall at the sides, and cracks across the floor toward the corners
+      const seam = (x0, y0, n, dx0, dy0) => { let x = x0, y = y0; const pts = []; for (let k = 0; k < n; k++) { pts.push([x, y]); x += dx0 + Math.round(rr(-1, 1)); y += dy0 + Math.round(rr(-0.6, 0.6)); }
+        g.save(); g.globalCompositeOperation = 'lighter'; for (const [qx, qy] of pts.filter((_, k) => k % 4 === 0)) { const gr = g.createRadialGradient(qx, qy, 1, qx, qy, 12); gr.addColorStop(0, 'rgba(255,100,20,0.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(qx - 12, qy - 12, 24, 24); } g.restore();
+        for (const [qx, qy] of pts) { px(qx - 1, qy, 3, 1, '#a02a0a'); px(qx, qy, 1, 1, '#ffb040'); } for (const [qx, qy] of pts.filter((_, k) => k % 3 === 1)) px(qx, qy, 1, 1, '#fff0a0'); };
+      for (const sx of [-1, 1]) for (let k = 0; k < 2; k++) { const x0 = cx + sx * rr(trove ? 100 : 80, w / 2 - 10); seam(x0, rr(4, hz - 30), Math.round(rr(14, 26)), 0, 1); }
+      for (let i = 0; i < 4; i++) { const sx = i % 2 ? 1 : -1, x0 = cx + sx * rr(90, w / 2 - 20), y0 = rr(hz + 10, h - 10); seam(x0, y0, Math.round(rr(16, 30)), sx, 0.4); } }
+    if (has('embers')) for (let i = 0; i < 18; i++) { const [x, y] = floorAt(80); px(x, y, 1, 1, R() < 0.5 ? '#ff7a1a' : '#ffb040'); }
+    if (has('slime')) for (let i = 0; i < 5; i++) { const [x, y] = floorAt(100), rx = Math.round(rr(5, 11)), ry = Math.max(2, Math.round(rx / 3)); // glowing pools of it
+      g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(x, y, 1, x, y, rx * 2.2); gr.addColorStop(0, 'rgba(90,220,130,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rx * 2.2, y - rx * 2.2, rx * 4.4, rx * 4.4); g.restore();
+      g.fillStyle = '#1e5a34'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); g.fillStyle = '#3b8f5a'; g.beginPath(); g.ellipse(x, y - 0.5, rx - 1.5, ry - 1, 0, 0, 7); g.fill(); px(x - rx + 3, y - ry + 1, Math.max(1, rx - 2), 1, '#8affb0'); }
+    if (has('bones')) for (let i = 0; i < (trove ? 5 : 3); i++) { const [x, y] = floorAt(96), bone = '#d8d0bc', bd = '#8a8270';
+      if (R() < 0.45) { px(x, y, 4, 3, bone); px(x, y + 3, 3, 1, bd); px(x + 1, y + 1, 1, 1, '#1a1210'); px(x + 3, y + 1, 1, 1, '#1a1210'); } // a skull
+      else { const L = Math.round(rr(5, 9)); px(x, y, L, 1, bone); px(x - 1, y - 1, 2, 1, bone); px(x - 1, y + 1, 2, 1, bone); px(x + L - 1, y - 1, 2, 1, bone); px(x + L - 1, y + 1, 2, 1, bone); px(x, y + 1, L, 1, bd); } }
+    if (trove && has('weapons')) { // an old sword stood in the floor, a round shield leant against the wall
+      const sx = cx - Math.min(w / 2 - 14, 112) + 4, sy = Math.min(h - 8, oy + 96); px(sx, sy - 12, 1, 12, '#c8ccd4'); px(sx + 1, sy - 12, 1, 12, '#7a7e88'); px(sx - 2, sy - 13, 6, 1, '#8a6a3a'); px(sx, sy - 16, 2, 3, '#5a3a20'); px(sx, sy - 17, 2, 1, '#c8a040'); px(sx - 1, sy, 4, 1, 'rgba(0,0,0,0.4)');
+      const hx = cx + Math.min(w / 2 - 14, 112) - 4, hy = hzAt(hx) + 4; g.fillStyle = '#5a3a20'; g.beginPath(); g.arc(hx, hy, 6, 0, 7); g.fill(); g.strokeStyle = '#8a8e98'; g.lineWidth = 1; g.stroke(); px(hx - 1, hy - 1, 2, 2, '#c8ccd4'); px(hx - 6, hy - 1, 12, 1, '#3a2614'); }
+    return { cv, oy: oy * 2, torches: trove ? [[cx - pil, oy + 30], [cx + pil, oy + 30]].map(([x, y]) => [x * 2, y * 2]) : [], shaft: trove ? null : [cx * 2, (oy + 78) * 2],
+      sparks: has('embers') || has('lava'), light: LC };
+  };
+  G.treasureBackdrop = (c, tm, kind) => {
+    const st = Math.min(G.BIOMES.length - 1, (RN.s && RN.s.stage) | 0), k = `${kind}:${st}:${G.W}x${G.H}`;
+    let B = BGC[k]; if (!B) { for (const kk in BGC) delete BGC[kk]; try { B = BGC[k] = buildBG(kind, st); } catch (e) { B = null; } }
+    if (!B) { G.envBackdrop(c, tm, 'treasure'); return; }
+    c.save(); c.imageSmoothingEnabled = false; c.drawImage(B.cv, 0, 0, B.cv.width * 2, B.cv.height * 2);
+    const [lr, lg, lb] = B.light;
+    for (const [x, y] of B.torches) { const f = 0.85 + Math.sin(tm * 11 + x) * 0.08 + Math.sin(tm * 17.3 + y) * 0.06; // the torch flames, live
+      c.globalCompositeOperation = 'lighter'; const gr = c.createRadialGradient(x, y, 2, x, y, 70 * f); gr.addColorStop(0, `rgba(${lr},${lg},${lb},${0.34 * f})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x - 72, y - 72, 144, 144);
+      c.globalCompositeOperation = 'source-over'; const j = Math.round(Math.sin(tm * 13 + x) * 1.2) * 2, hh = Math.round(16 * f / 2) * 2; // (flames on the same 2-px grain)
+      for (let r = 0; r < hh; r += 2) { const k = r / hh, ww = Math.max(2, Math.round((1 - k * k) * 6 + (r < 4 ? -1 : 0)) * 2), xo = Math.round(j * k / 2) * 2; // a teardrop, leaning as it flickers
+        c.fillStyle = k > 0.75 ? '#e0401a' : k > 0.45 ? '#ff7a1a' : '#ffb030'; c.fillRect(x - ww / 2 + xo, y - r - 2, ww, 2);
+        if (k < 0.55 && ww > 4) { c.fillStyle = k < 0.25 ? '#fff4c0' : '#ffd060'; c.fillRect(x - ww / 2 + 2 + xo, y - r - 2, ww - 4, 2); } } }
+    if (B.shaft) for (let i = 0; i < 14; i++) { const [sx, sy] = B.shaft, k = ((tm * (0.05 + (i % 4) * 0.02) + i * 0.137) % 1), x = sx - 50 + ((i * 41) % 100) + Math.sin(tm * 0.7 + i) * 6 + (k - 0.5) * 20, y = 10 + k * (sy - 10);
+      c.globalAlpha = 0.5 * Math.sin(k * Math.PI); c.fillStyle = '#fff6d0'; c.fillRect(Math.round(x), Math.round(y), 2, 2); }
+    if (B.sparks) for (let i = 0; i < 12; i++) { const k = (tm * (0.08 + (i % 3) * 0.03) + i * 0.23) % 1, x = ((i * 157) % G.W) + Math.sin(tm * 1.3 + i) * 8, y = G.H - k * G.H * 0.8;
+      c.globalAlpha = (1 - k) * 0.8; c.fillStyle = i % 2 ? '#ffb040' : '#ff7a1a'; c.fillRect(Math.round(x), Math.round(y), 2, 2); }
+    c.restore();
+  };
   // ---------- the map: swap a battle or mystery node for treasure (never a fixed stop, never two treasures in a row) ----------
   G.placeTreasure = (nodes, edges) => {
     const R = rngFor('treasure-map'), x = R(); let n = 0; { let a = 0; for (const [k, p] of T.perMap) { a += p; if (x < a) { n = k; break; } } }
@@ -148,17 +310,48 @@
     else { c.drawImage(A.body, x, y, 24 * S, 12 * S); c.drawImage(A.lid, x, y - 7 * S, 24 * S, 8 * S); }
     c.restore(); };
   G.drawTreasureChest = drawChest; // (the supply cache in ui.js opens the same chest)
-  // the trove's heap of coins: a mound (behind the chests) and a spill of loose coins over their feet (front)
+  // the trove's heap of coins: a mound (behind the chests) and the front of its foot with the loose coins before it (front),
+  // both painted once into canvases (a lumpy outline all round, a rounded foot spreading into scattered coins and little
+  // stacks, a soft contact shadow, darker toward the ground; a goblet, a crown and a few gems poking out); only the glints
+  // are live. Local frame: the heap's centre at (260, 70), its base line (where the side chests stand) at y 70.
+  const COIN = ['#3e2604', '#5a3a08', '#7a4e0e', '#9a6414', '#b8801a', '#d49c22', '#ecb82c', '#ffd23a', '#ffe680', '#fff6c8'];
+  let HOARD = null;
+  const hoardArt = () => {
+    if (HOARD) return HOARD;
+    const mk = () => { const cv = document.createElement('canvas'); cv.width = 520; cv.height = 112; return cv; }, back = mk(), front = mk(), gb = back.getContext('2d'), gf = front.getContext('2d');
+    const OX = 260, BY = 70, RX = 198, H0 = 42, R = G.Art.rng(4242), rr = (a, b) => a + R() * (b - a), glints = [];
+    const lumps = [[-128, 24, 6], [-70, 18, -3], [-24, 28, 7], [36, 20, 5], [92, 26, -3], [140, 18, 5]];
+    const topAt = (x) => { const u = Math.max(0, 1 - (x / RX) * (x / RX)); let hh = H0 * Math.pow(u, 0.85); for (const [m, wd, a] of lumps) hh += a * Math.exp(-((x - m) / wd) * ((x - m) / wd)) * u; return BY - hh; };
+    const footAt = (x) => { const u = Math.max(0, 1 - (x / RX) * (x / RX)); return BY + 3 + 9 * Math.sqrt(u) + Math.sin(x * 0.071) * 2 + Math.sin(x * 0.19 + 1.3) * 1.4 + Math.sin(x * 0.43) * 0.8; }; // (a rounded, scalloped foot)
+    const coin = (g, x, y, lv) => { lv = Math.max(0, Math.min(9, Math.round(lv))); x = Math.round(x); y = Math.round(y);
+      g.fillStyle = COIN[Math.max(0, lv - 3)]; g.fillRect(x + 1, y + 1, 3, 1); g.fillStyle = COIN[lv]; g.fillRect(x, y, 5, 1); g.fillStyle = COIN[Math.min(9, lv + 1)]; g.fillRect(x + 1, y - 1, 3, 1); };
+    const edgeCoin = (g, x, y, lv) => { x = Math.round(x); y = Math.round(y); g.fillStyle = COIN[Math.max(0, lv - 3)]; g.fillRect(x + 1, y - 3, 1, 4); g.fillStyle = COIN[lv]; g.fillRect(x, y - 3, 1, 4); g.fillStyle = COIN[Math.min(9, lv + 2)]; g.fillRect(x, y - 3, 1, 1); };
+    // the contact shadow, soft, spreading past the foot
+    for (const [rx, ry, a] of [[RX + 34, 17, 0.14], [RX + 18, 14, 0.16], [RX, 11, 0.18]]) { gb.fillStyle = `rgba(10,4,0,${a})`; gb.beginPath(); gb.ellipse(OX, BY + 8, rx, ry, 0, 0, 7); gb.fill(); }
+    // the pile: staggered rows of coins, lighter up top and toward the light (upper left), darker down at the ground and out at the edges
+    for (let y = Math.floor(BY - H0 - 10); y < BY + 16; y += 2) for (let x = -RX; x <= RX; x += 4) {
+      const xx = x + ((y >> 1) % 2 ? 2 : 0) + (R() - 0.5) * 1.6, t = topAt(xx), f = footAt(xx) + (R() - 0.6) * 3; if (y < t + (R() < 0.5 ? 0 : 1) || y > f) continue;
+      const hgt = (f - y) / Math.max(1, f - t), lv = 3.6 + hgt * 3.6 + (xx < 0 ? 0.6 : -0.2) * (1 - Math.abs(xx) / RX) - Math.pow(Math.abs(xx) / RX, 2) * 1.8 - (y > BY + 2 ? 1.2 : 0) - (y > f - 3 ? 1.3 : 0) + (R() - 0.5) * 1.6; // (and the very foot of it, in the heap's own shadow)
+      coin(y > BY - 6 ? gf : gb, OX + xx - 2, y, lv); if (y > BY - 6 && y < BY - 3) coin(gb, OX + xx - 2, y, lv); // (the foot goes in front, over the chests' feet)
+      if (y < t + 4 && R() < 0.08 && Math.abs(xx) < RX - 20 && !(Math.abs(Math.abs(xx) - 150) < 40) && !(Math.abs(xx) < 40)) glints.push([OX + xx, y]);
+    }
+    // the ragged skyline: coins standing on edge and tilted along the top
+    for (let x = -RX + 10; x < RX - 10; x += rr(3, 7)) { const t = topAt(x); if (R() < 0.45) edgeCoin(gb, OX + x, t + 1, 6 + R() * 3); else coin(gb, OX + x - 2, t - 0.5, 7 + R() * 2); }
+    // loose coins and little stacks spilt beyond the foot (behind or in front of the base line)
+    for (let i = 0; i < 70; i++) { const sx = R() < 0.5 ? -1 : 1, x = sx * rr(RX * 0.35, RX + 36), y = Math.max(footAt(x) + rr(1, 9), BY - 2 + rr(0, 4)) + (Math.abs(x) > RX ? rr(-6, 6) : 0), g = y > BY - 4 ? gf : gb, r = R();
+      if (r < 0.62) coin(g, OX + x, y, 4 + R() * 3); else if (r < 0.82) edgeCoin(g, OX + x, y, 5 + R() * 3); else { const n = 2 + ((R() * 3) | 0); for (let k = 0; k < n; k++) coin(g, OX + x, y - k * 2, 4 + k + R()); } }
+    // things poking out of it: gems, a goblet, a crown
+    const gem = (x, y, c) => { gb.fillStyle = '#1a0c08'; gb.fillRect(x - 1, y - 1, 5, 5); gb.fillStyle = c; gb.fillRect(x, y, 3, 3); gb.fillStyle = G.Art.shade(c, -0.35); gb.fillRect(x + 1, y + 2, 2, 1); gb.fillStyle = '#ffffff'; gb.fillRect(x, y, 1, 1); };
+    for (const [x, c] of [[-150, '#ff3d5e'], [-46, '#3d8bff'], [18, '#4cc05a'], [118, '#c05aff'], [-102, '#3dd8e8']]) { const y = Math.round(topAt(x) + rr(4, 9)); gem(OX + x, y, c); }
+    { const x = OX - 96, y = Math.round(topAt(-94)) - 7; gb.fillStyle = '#5a3a08'; gb.fillRect(x - 1, y - 1, 9, 2); gb.fillStyle = '#e0a826'; gb.fillRect(x, y, 7, 4); gb.fillStyle = '#ffe27a'; gb.fillRect(x + 1, y, 2, 3); gb.fillStyle = '#b8801a'; gb.fillRect(x + 2, y + 4, 3, 3); gb.fillRect(x + 1, y + 7, 5, 1); gb.fillStyle = '#ff3d5e'; gb.fillRect(x + 3, y + 1, 1, 1); } // a goblet, tipped in
+    { const x = OX + 64, y = Math.round(topAt(68)) - 4; gb.fillStyle = '#7a4e0e'; gb.fillRect(x - 1, y - 1, 13, 7); gb.fillStyle = '#ecb82c'; gb.fillRect(x, y + 1, 11, 4); for (let k = 0; k < 4; k++) { gb.fillStyle = '#ffd23a'; gb.fillRect(x + k * 3, y - 2, 2, 3); } gb.fillStyle = '#fff6c8'; gb.fillRect(x + 1, y + 1, 9, 1); gb.fillStyle = '#ff3d5e'; gb.fillRect(x + 5, y + 2, 2, 2); } // a crown, askew
+    return (HOARD = { back, front, glints });
+  };
   const drawHoard = (c, cx, y, t, front) => {
-    if (!front) {
-      for (const [rx, ry, col] of [[196, 40, '#7a4e0e'], [186, 35, '#a8741a'], [170, 30, '#c88e1c'], [146, 25, '#e0a826'], [104, 18, '#f4c63a'], [52, 9, '#ffe27a']]) { c.fillStyle = col; c.beginPath(); c.ellipse(cx, y, rx, ry, 0, Math.PI, 0); c.fill(); }
-      for (let i = 0; i < 90; i++) { const a = i * 2.39996, r = ((i * 37) % 100) / 100, x = cx + Math.cos(a) * r * 180, yy = y - Math.sqrt(Math.max(0, 1 - (r * r))) * 34 * Math.abs(Math.sin(a * 1.7)) - 2;
-        c.fillStyle = i % 4 ? '#ffd23a' : '#fff0a0'; c.fillRect(Math.round(x), Math.round(yy), 4, 2); c.fillStyle = '#9a6a12'; c.fillRect(Math.round(x), Math.round(yy) + 2, 4, 1); }
-      return; }
-    for (let i = 0; i < 46; i++) { const a = (i / 46) * Math.PI, x = cx - Math.cos(a) * (196 + ((i * 13) % 9)), yy = y - 2 - Math.sin(a) * ((i * 7) % 5) + ((i * 5) % 3); // the front edge of the heap
-      c.fillStyle = i % 3 ? '#f0c030' : '#ffe27a'; c.fillRect(Math.round(x), Math.round(yy), 5, 3); c.fillStyle = '#9a6a12'; c.fillRect(Math.round(x), Math.round(yy) + 3, 5, 1); }
-    for (const [dx, dy] of [[-150, -2], [-128, 0], [-168, 1], [150, -2], [128, 0], [168, 1], [-14, -36], [12, -35]]) { c.fillStyle = '#f0c030'; c.fillRect(cx + dx, y + dy - 4, 6, 3); c.fillStyle = '#fff0a0'; c.fillRect(cx + dx + 1, y + dy - 4, 2, 1); c.fillStyle = '#9a6a12'; c.fillRect(cx + dx, y + dy - 1, 6, 1); } // coins over the chests' feet
-    if (Math.sin(t * 3) > 0.6) { const k = (t * 0.7) % 1, x = cx - 100 + k * 200; c.fillStyle = '#ffffff'; c.fillRect(Math.round(x), Math.round(y - 26), 1, 3); c.fillRect(Math.round(x) - 1, Math.round(y - 25), 3, 1); } // a glint
+    const A = hoardArt(); c.save(); c.imageSmoothingEnabled = false; c.drawImage(front ? A.front : A.back, Math.round(cx) - 260, Math.round(y) - 70);
+    if (!front) for (let i = 0; i < A.glints.length; i++) { const p = Math.sin(t * 2.1 + i * 2.39); if (p < 0.94) continue; const [gx, gy] = A.glints[i], x = Math.round(cx) - 260 + gx, yy = Math.round(y) - 70 + gy, a = (p - 0.94) / 0.06;
+      c.globalAlpha = a; c.fillStyle = '#ffffff'; c.fillRect(x, yy - 2, 1, 5); c.fillRect(x - 2, yy, 5, 1); }
+    c.restore();
   };
 
   // ---------- the treasure screen ----------
@@ -190,8 +383,8 @@
     return {
       update(dt) { for (let i = 0; i < n; i++) ot[i] += dt; if (spring) spring.t += dt; },
       draw(c, tm) {
-        G.envBackdrop(c, tm, 'treasure:' + node.id);
-        const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 20, 5, G.W / 2, G.H / 2 - 20, 300); gr.addColorStop(0, `rgba(255,205,110,${trove ? 0.42 : 0.3})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
+        G.treasureBackdrop(c, tm, t.kind); // (its own nook / hoard chamber, dressed for the land)
+        const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 20, 5, G.W / 2, G.H / 2 - 20, 300); gr.addColorStop(0, `rgba(255,205,110,${trove ? 0.16 : 0.1})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, tm));
         const picking = t.prizes.find((P, i) => t.open[i] && full(P)); if (picking && !spring) G.drawHandStrip(c, tm, G.H - 78, { noGems: true }); // a full hand can sell a card to make room
       },
@@ -199,7 +392,7 @@
         const cx = G.W / 2;
         if (spring) return springBody(c, tm, cx);
         G.txt(c, NAME[t.kind], cx, 24, '#ffd23a', 20, 'center', true, true);
-        G.txt(c, trove ? 'A heap of chests, half-buried in coin. Open them one by one.' : 'A chest by the roadside.', cx, 44, '#e8d8b8', 11, 'center');
+        G.txt(c, trove ? 'A heap of chests, half-buried in coin. Open them one by one.' : 'A chest, tucked away in a hidden hollow.', cx, 44, '#e8d8b8', 11, 'center');
         if (trove) drawHoard(c, cx, 152, tm); // the trove's heap of coin
         for (let i = 0; i < n; i++) {
           const [dx, by] = spots[i], x = cx + dx, S = trove ? 3 : 4, im = trove ? i : 0;
@@ -267,8 +460,8 @@
     const back = () => { if (left) return; left = true; delete s.treasure; RN.save(); G.go(G.MapScene()); };
     return {
       draw(c, tm) {
-        G.envBackdrop(c, tm, 'hoard:' + s.node);
-        const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 40, 5, G.W / 2, G.H / 2 - 40, 300); gr.addColorStop(0, 'rgba(255,200,90,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
+        G.treasureBackdrop(c, tm, t.kind); // (the same place the chests stood in)
+        const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 40, 5, G.W / 2, G.H / 2 - 40, 300); gr.addColorStop(0, 'rgba(255,200,90,0.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, tm));
         if (!t.taken && H.cards.every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd)))) G.drawHandStrip(c, tm, G.H - 78, { noGems: true });
       },
