@@ -351,7 +351,7 @@
     const n = S.fly[0].c.width, dw = n > 120 ? 2 / 11 : n > 70 ? 2 / 9 : n > 40 ? 2 / 7 : 0.33, k = Math.max(0, Math.min(29, Math.floor((W + 1.4) / dw))), w = (k + 0.5) * dw - 1.4, l = !L || Math.abs(L) < 0.12 || Math.abs(w) > 1.2 ? 0 : L > 0 ? 1 : -1;
     m = m | 0; wingO.fl = 1 + k * LAGS + l + 1 + m * LEGN; wingO.fold = w + 8 * l + 64 * m; return wingO; }
   // how far a flyer reaches, wings and all, at the top, middle and bottom of a beat (pictures with their anchors: the codex frames it by them)
-  const reach = (S) => (!S.fly ? [] : !flapOf(S.fly[0]) ? S.fly : [1.2, 0, -1.2].map((W) => render(S.fly[0], 0, null, W)));
+  const reach = (S) => (!S.fly ? [] : !flapOf(S.fly[0]) ? S.fly : owned(S) ? [1, 0, -1].map((W) => G.Eight.frame(S.fly[0]._src.key, S.fly[0]._src.tier, 'e', { fly: 1, W, D: 0, L: 0, unarmed: false })).filter(Boolean) : [1.2, 0, -1.2].map((W) => render(S.fly[0], 0, null, W)));
   const LEAN = { lean: true };
   let nmade = 0;
   function keep(k, v) { nmade++; views.set(k, v); area += v.px; for (const [ok, ov] of views) { if (area < AREA) break; views.delete(ok); area -= ov.px; } return v; }
@@ -360,6 +360,7 @@
   let jobs = [], seen = new Set(), run = 0;
   const QS = [2, -2, 4, -4, 1, -1, 3, -3, 5, -5, 6, -6, 7, -7, 8, -8];
   function prewarm(sprs) {
+    sprs = sprs.filter(([S]) => { const q = S && S.walk && S.walk[0] && S.walk[0]._src; return !(q && G.Art.owns && G.Art.owns(q.key)); }); // (those js/eight.js paints from the side too are never turned here)
     for (const [S, key] of sprs) { if (!S || seen.has(S)) continue; seen.add(S); const fr = [...(S.walk || []), ...(S.fly ? S.fly.slice(0, 2) : []), ...(S.atk || []), ...(S.shoot ? [S.shoot] : []), ...(S.fly ? S.fly.slice(2) : []), ...(S.flyShoot || []), ...(S.throw || []), ...Object.values(S.atkV || {}).flat(), ...Object.values(S.flyAtkV || {}), ...(S.block ? S.block.flat() : [])];
       const lim = G.turnMode && G.turnMode() !== 'solid' ? 0 : Math.round(maxOf(key) / STEP); for (const f of fr) jobs.push([f, 0]); jobs.push(G.Gait ? { 2: 0.4, gt: S, lim } : { 2: 1.5, tw: S, lim }); for (const q of QS) if (Math.abs(q) <= lim) for (const f of (S.fly && !flapOf(S.fly[0]) ? S.fly.slice(0, 2) : []).concat(G.Gait ? [S.walk[0]] : S.walk)) jobs.push([f, q, S.fly ? 1.3 : 1]); }
     for (const [S, key] of sprs) if (S && S.fly && !S._flapQ && flapOf(S.fly[0])) { Object.defineProperty(S, '_flapQ', { value: 1 }); const lim = G.turnMode && G.turnMode() !== 'solid' ? 0 : Math.round(maxOf(key) / STEP); for (const q of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) if (Math.abs(q) <= lim) for (let a = 0; a < 1; a += 1 / 40) jobs.push([S.fly[0], q, Math.abs(q) < 3 ? 1.1 : 2, a, S]); } // the wingbeat, step by step
@@ -385,7 +386,9 @@
   const set = (keys, o) => { for (const k of [].concat(keys)) TUNE[k] = Object.assign(TUNE[k] || {}, o); };
   const maxOf = (key) => ((TUNE[key] && TUNE[key].max) || 52) * Math.PI / 180;
   // how much higher the trunk is drawn in the flying frames than in the standing one (px): taking off and flying low, that much is taken off again
-  function liftOf(S) { if (S._lift != null) return S._lift; let v = 0; try { const y = (f) => { const c = f._src, L = G.Art.record ? G.Art.record(f) : null, w = f.c.width; let a = 1e9, b = -1e9; for (const l of L || []) if (/^(body|torso|robe)$/.test(l.name)) for (let i = 0; i < l.px.length; i++) if ((l.px[i] >>> 24) > 110) { const q = ((i / w) | 0) - f.ay; if (q < a) a = q; if (q > b) b = q; } return b < a ? null : [a, b, c && c.key]; }, p = y(S.walk[0]), q = y(S.fly[0]); if (p && q) v = Math.max(0, Math.round((p[0] + p[1] - q[0] - q[1]) / 2)); } catch (e) { v = 0; } Object.defineProperty(S, '_lift', { value: v, configurable: true }); return v; }
-  const legOf = (S) => { const b = S.fly && flapOf(S.fly[0]) && solid(S.fly[0]).LB; return b ? b.leg : 0; }; // how long the legs of a flying frame are drawn (px)
+  // (a unit js/eight.js paints from the side too marks no layers: its frames say it themselves: tr: [top, foot] of its trunk, px from the feet; legL: how long its legs hang)
+  const owned = (S) => { const f = S.fly && S.fly[0], q = f && f._src; return !!(q && G.Art.owns && G.Art.owns(q.key)); };
+  function liftOf(S) { if (S._lift != null) return S._lift; let v = 0; if (owned(S)) { const p = S.walk[0].tr, q = S.fly[0].tr; if (p && q) v = Math.max(0, Math.round((p[0] + p[1] - q[0] - q[1]) / 2)); } else try { const y = (f) => { const c = f._src, L = G.Art.record ? G.Art.record(f) : null, w = f.c.width; let a = 1e9, b = -1e9; for (const l of L || []) if (/^(body|torso|robe)$/.test(l.name)) for (let i = 0; i < l.px.length; i++) if ((l.px[i] >>> 24) > 110) { const q = ((i / w) | 0) - f.ay; if (q < a) a = q; if (q > b) b = q; } return b < a ? null : [a, b, c && c.key]; }, p = y(S.walk[0]), q = y(S.fly[0]); if (p && q) v = Math.max(0, Math.round((p[0] + p[1] - q[0] - q[1]) / 2)); } catch (e) { v = 0; } Object.defineProperty(S, '_lift', { value: v, configurable: true }); return v; }
+  const legOf = (S) => { if (owned(S)) return S.fly[0].legL || 0; const b = S.fly && flapOf(S.fly[0]) && solid(S.fly[0]).LB; return b ? b.leg : 0; }; // how long the legs of a flying frame are drawn (px)
   G.Turn = { set, liftOf, legOf, carriesUp: (S) => !!(S.fly && (flapOf(S.fly[0]) || {}).up), foldOf: (S) => (S.fly && flapOf(S.fly[0]) ? 1 : 0), reach, wing, view, render, solid, maxOf, prewarm, K, STEP, SPEC, flush: () => { views.clear(); area = 0; bodies.clear(); barea = 0; SHEETS.clear(); solids = new WeakMap(); seen = new Set(); jobs = []; }, stats: () => ({ made: nmade, views: views.size, area, jobs: jobs.length }) };
 })();

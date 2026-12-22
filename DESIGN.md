@@ -771,6 +771,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - the star of tier 3 on every card, in the colour of its rarity gemstone, a little smaller
 - shops: no wagon behind the special stall's donkey; the donkey grazes on the meadow, is uneasy in world 2 and frightened in world 3
 
+## v0.9.33
+- the hydra is the model: nearly every unit painted anew in its manner (js/hyart.js G.Hy) with a standing loop of its own, 13-step blows, one painter for all views (cards, side, 8 ways). New painters: js/eight/folk2.js, folk3.js, beasts.js, brutes.js, constructs.js, graves.js, demons.js, drakes.js, plumage8.js, bosses.js, oddities.js, js/units/plants*.js
+- guide for painters: see the headers of js/hyart.js and js/eight.js (reg with { live })
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

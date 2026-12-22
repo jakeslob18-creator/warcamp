@@ -1214,6 +1214,8 @@
         const wob = Math.sin(b * 0.085 - bt * 15) * 1.6, fr = b / Lb; // a serpent's ripple travelling down it
         const r = R * (0.3 + 0.7 * Math.min(1, fr / 0.22)) * (fr > 0.93 ? 1 + (fr - 0.93) * 3.5 : 1);
         sm.push({ x: q.x + nx * wob, y: q.y + ny * wob, r, nx, ny, tx, ty, fr, b, z: q.z }); }
+      const hd = sm.length && sm[sm.length - 1].fr > 0.98 && sm[sm.length - 1].z > R * 2.2 ? sm[sm.length - 1] : null; // (going down the hole: the beak is already in the ground)
+      if (G.Eight && G.Eight.wurmDive) G.Eight.wurmDive(ctx, sm, hd); else { // (js/eight/beasts.js paints it with the hand that paints the wurm; below: the plain way)
       for (const p of sm) disc(ctx, p.x, p.y + 0.8, p.r + 1, PAL.dk);
       for (const p of sm) { disc(ctx, p.x, p.y, p.r, PAL.body); if (p.fr < 0.92) disc(ctx, p.x + p.nx * p.r * 0.5, p.y + p.ny * p.r * 0.5, p.r * 0.48, PAL.belly); disc(ctx, p.x - p.nx * p.r * 0.42, p.y - p.ny * p.r * 0.42 - 0.5, p.r * 0.3, PAL.lt); }
       ctx.lineWidth = 1;
@@ -1221,14 +1223,13 @@
         if (i % 3 === 0) { ctx.strokeStyle = PAL.dk; ctx.beginPath(); ctx.moveTo(p.x - p.nx * p.r * 0.95, p.y - p.ny * p.r * 0.95); ctx.lineTo(p.x + p.nx * p.r * 0.9, p.y + p.ny * p.r * 0.9); ctx.stroke(); } // rings
         if (i % 7 === 0) { const bx0 = p.x - p.nx * p.r * 0.85, by0 = p.y - p.ny * p.r * 0.85, hh = 3.6 * K; ctx.fillStyle = PAL.plate; ctx.beginPath(); ctx.moveTo(bx0 - p.tx * 2.4, by0 - p.ty * 2.4); ctx.lineTo(bx0 - p.nx * hh, by0 - p.ny * hh); ctx.lineTo(bx0 + p.tx * 2.4, by0 + p.ty * 2.4); ctx.fill(); // crystal plates on the outside
           ctx.fillStyle = '#c8f05a'; ctx.fillRect(Math.round(p.x - p.nx * p.r * 0.4), Math.round(p.y - p.ny * p.r * 0.4), 1, 1); } }
-      const hd = sm.length && sm[sm.length - 1].fr > 0.98 && sm[sm.length - 1].z > R * 2.2 ? sm[sm.length - 1] : null; // (going down the hole: the beak is already in the ground)
       if (hd) { // its head leads the dive, jaws shut into a beak, eyes along the crown
         const r = hd.r, mx = hd.x + hd.tx * r * 0.6, my = hd.y + hd.ty * r * 0.6, L = r * 1.6;
         ctx.fillStyle = PAL.dk; ctx.beginPath(); ctx.moveTo(mx + hd.nx * (r + 1), my + hd.ny * (r + 1)); ctx.lineTo(mx + hd.tx * (L + 1.5), my + hd.ty * (L + 1.5)); ctx.lineTo(mx - hd.nx * (r + 1), my - hd.ny * (r + 1)); ctx.fill();
         ctx.fillStyle = PAL.body; ctx.beginPath(); ctx.moveTo(mx + hd.nx * r, my + hd.ny * r); ctx.lineTo(mx + hd.tx * L, my + hd.ty * L); ctx.lineTo(mx - hd.nx * r, my - hd.ny * r); ctx.fill();
         ctx.strokeStyle = BONE; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + hd.tx * L * 0.85, my + hd.ty * L * 0.85); ctx.stroke(); // the teeth meeting along the seam
         for (let i = 0; i < 3; i++) { const ex = hd.x - hd.tx * r * 0.2 - hd.nx * r * (0.3 + i * 0.22), ey = hd.y - hd.ty * r * 0.2 - hd.ny * r * (0.3 + i * 0.22); ctx.fillStyle = '#d8ff6a'; ctx.fillRect(Math.round(ex), Math.round(ey), 1, 1); } }
-      else if (!sm.length || sm[sm.length - 1].fr <= 0.98) { /* the head is already down the new hole */ }
+      }
       hole(ctx, dv.x0, dv.y0, 'front', col); if (h > P.S * 0.55) hole(ctx, dv.x1, dv.y1, 'front', col);
       return h;
     }
@@ -1236,7 +1237,7 @@
     // ---- the catch: a small victim it can kill outright is clamped in the jaws, lifted, tipped back into the maw and
     // swallowed (a bulge travels down the throat). gulp = { t, pf: the victim's frame, dx, dy: where it stood (local), pface }
     const GULP = { snap: 0.16, lift: 0.62, swallow: 0.86, end: 1.36 }, gcache = {};
-    const gulpFrames = (tier) => gcache[tier] || (gcache[tier] = [wurm({ gulp: 1, walk: 0, tier }, tier), wurm({ gulp: 2, walk: 0, tier }, tier)]);
+    const gulpFrames = (tier) => gcache[tier] || (gcache[tier] = G.Eight && G.Eight.wurmGulp ? [G.Eight.wurmGulp(1, tier), G.Eight.wurmGulp(2, tier)] : [wurm({ gulp: 1, walk: 0, tier }, tier), wurm({ gulp: 2, walk: 0, tier }, tier)]);
     function gulpFrame(u) { const g = u.gulp, S = u.spr; if (!g) return null; const gf = gulpFrames(S.tier || 1);
       return g.t < GULP.snap ? S.atk[1] : g.t < GULP.lift ? gf[0] : g.t < GULP.swallow ? gf[1] : S.walk[0]; }
     function drawGulp(c, u, f, part) { // inside the wurm's own transform: x forward from its burrow, y up negative

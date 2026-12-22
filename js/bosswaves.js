@@ -65,54 +65,54 @@
   // hard rule for a unit in a biome (an 'allow' list re-admits a few of a denied race, e.g. the infernal warlock)
   G.themeDenied = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.deny(u) && !(T.allow && T.allow.has(u.id)); };
   G.themeHome = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.home.has(u.id) && !G.themeDenied(bk, u); };
-  G.THEME_BUDGET = { forest: 1.12, tundra: 1.06, volcano: 1.06, caves: 0.79, grotto: 0.86, magma: 0.79, hell: 0.95, styx: 0.95 }; // (BALANCE-2: world 2 eased ~8%: trimming the stat outliers the bot drafted cost its armies about 5 points of world-2 wins) // per-land budget factor for regular armies, calibrated in real battles (runbal bot). v0.9.17 (BALANCE-LEAD): world 1 a little tougher (its strongest T1 rares and epics were trimmed), worlds 2 and 3 a little easier (young dragons and mythics are weaker now)
+  G.THEME_BUDGET = { forest: 0.95, tundra: 0.8, volcano: 0.84, caves: 0.68, grotto: 0.73, magma: 0.74, hell: 0.88, styx: 0.88, throne: 0.92 }; // (BALANCE-2: world 2 eased ~8%: trimming the stat outliers the bot drafted cost its armies about 5 points of world-2 wins) // per-land budget factor for regular armies, calibrated in real battles (runbal bot). v0.9.17 (BALANCE-LEAD): world 1 a little tougher (its strongest T1 rares and epics were trimmed), worlds 2 and 3 a little easier (young dragons and mythics are weaker now)
   G.THEME_OFF = 0.15; // the share of picks that may wander in from elsewhere (never a denied one)
 
   // ---- boss waves: [boss, tier] and the army, each [unit, tier] ----
   const W = (name, boss, army) => ({ name, boss, army });
   G.BOSS_WAVES = [
     [ // 1-1 Whisperwood
-      W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['wolves', 1], ['goblin_bombers', 1], ['goblin_slingers', 1]]),
-      W('Under the Troll Bridge', ['forest_troll', 1], [['wolves', 1], ['wild_boars', 1], ['wolves', 1], ['giant_spiders', 1]]),
-      W('The Glade Wardens', ['elf_druid', 1], [['brown_bear', 1], ['glade_sentinels', 1], ['glade_sentinels', 1], ['elf_scouts', 1], ['elf_scouts', 1]]),
+      W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['wolves', 1], ['goblin_slingers', 1]]),
+      W('Under the Troll Bridge', ['forest_troll', 1], [['wolves', 1], ['wild_boars', 1], ['wolves', 1]]),
+      W('The Glade Wardens', ['elf_druid', 1], [['glade_sentinels', 1], ['brown_bear', 1]]),
       W('The Overgrown Garden', ['flytrap', 1], [['sproutlings', 1], ['gourd_guards', 1], ['sproutlings', 1], ['thistle_darts', 1]]),
     ],
     [ // 1-2 Frostfang Tundra
-      W('The Long Winter Pack', ['yeti', 1], [['ice_wolves', 1], ['dire_wolves', 1], ['ice_wolves', 1], ['wolves', 1], ['wolves', 1]]),
-      W('Frost Raiders', ['frost_giant', 1], [['hill_giant', 1], ['ogre', 2], ['ogre', 1], ['ice_wolves', 1], ['wolves', 1]]),
-      W('The Howling Barrow', ['draugr', 2], [['draugr', 1], ['skeletons', 1], ['ice_wolves', 1], ['skeletons', 1], ['spectre', 1]]),
+      W('The Long Winter Pack', ['yeti', 1], [['ice_wolves', 1], ['wolves', 1], ['wolves', 1]]),
+      W('Frost Raiders', ['frost_giant', 1], [['ogre', 1], ['ogre', 1], ['ice_wolves', 1]]),
+      W('The Howling Barrow', ['draugr', 2], [['skeletons', 1], ['ice_wolves', 1], ['skeletons', 1]]),
     ],
     [ // 1-3 Cinderpeak
-      W('Wings of Cinder', ['red_dragon', 2], [['kobolds', 2], ['dragonfolk', 2], ['kobold_slingers', 1], ['dragonfolk', 1]]),
-      W("The Forge-Lord's March", ['fire_giant', 2], [['lava_golem', 1], ['ogre', 1], ['kobolds', 2], ['fire_elemental', 2], ['kobold_slingers', 2]]),
-      W('The Ashen Clans', ['black_orc', 2], [['orc_warchief', 2], ['orc_berserker', 2], ['boar_riders', 2], ['orc_berserker', 2], ['orc_drummers', 2], ['orc_axethrowers', 2], ['orc_shamans', 2]]),
+      W('Wings of Cinder', ['red_dragon', 1], [['kobolds', 2], ['dragonfolk', 1], ['kobold_slingers', 1]]),
+      W("The Forge-Lord's March", ['fire_giant', 2], [['ogre', 1], ['kobolds', 2], ['fire_elemental', 1], ['kobold_slingers', 1]]),
+      W('The Ashen Clans', ['black_orc', 1], [['orc_warchief', 1], ['orc_berserker', 2], ['boar_riders', 1], ['orc_drummers', 1], ['orc_axethrowers', 2]]),
     ],
     [ // 2-1 Hollow Caves
-      W('The Many-Eyed Court', ['beholder', 3], [['brood_wyrm', 2], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['mind_flayer', 2]]),
-      W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stomper', 1], ['goblin_stabbers', 2], ['hobgoblins', 2], ['goblin_stabbers', 2], ['goblin_slingers', 2], ['goblin_shamans', 2], ['goblin_cannon', 1]]),
-      W('Brood of the Deep', ['spider_queen', 3], [['giant_scorpion', 2], ['giant_spiders', 2], ['giant_spiders', 2], ['giant_scorpion', 1], ['giant_spiders', 2]]),
-      W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['mandrake', 1], ['gourd_guards', 2], ['sporecaps', 2]]),
+      W('The Many-Eyed Court', ['beholder', 2], [['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]]),
+      W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]]),
+      W('Brood of the Deep', ['spider_queen', 2], [['giant_scorpion', 1], ['giant_spiders', 2], ['giant_spiders', 2]]),
+      W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 1]]),
     ],
     [ // 2-2 Rimeglass Grotto
-      W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_golem', 2], ['ice_wolves', 2], ['ice_wolves', 2], ['water_elemental', 2]]),
-      W('Court of the Frost Jarl', ['frost_giant', 3], [['yeti', 2], ['frost_giant', 1], ['ice_golem', 2], ['ogre', 2], ['ogre', 2], ['ice_wolves', 3], ['ice_wolves', 3]]),
-      W('The Frozen Crown', ['death_knight', 3], [['draugr', 2], ['skeletons', 2], ['draugr', 2], ['wraith', 1], ['skeleton_archers', 2], ['spectre', 1]]),
+      W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['ice_wolves', 2]]),
+      W('Court of the Frost Jarl', ['frost_giant', 2], [['yeti', 1], ['frost_giant', 1], ['ice_golem', 2], ['ogre', 2], ['ice_wolves', 2], ['ice_wolves', 2]]),
+      W('The Frozen Crown', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 2], ['spectre', 1]]),
     ],
     [ // 2-3 Magma Veins
-      W('The Molten Heart', ['lava_golem', 3], [['lava_golem', 3], ['fire_elemental', 2], ['kobolds', 2], ['chimera', 1], ['fire_elemental', 2], ['kobold_slingers', 2]]),
-      W('The Foundry Giants', ['fire_giant', 3], [['fire_giant', 2], ['lava_golem', 2], ['ogre', 2], ['drake_rider', 2], ['ogre', 2], ['kobold_slingers', 2]]),
-      W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 3], ['hellhound', 3], ['hound_rider', 3], ['hellhound', 3], ['hound_rider', 2], ['imp', 3], ['imp', 3]]), // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
+      W('The Molten Heart', ['lava_golem', 3], [['lava_golem', 2], ['fire_elemental', 2], ['kobolds', 2], ['fire_elemental', 2]]),
+      W('The Foundry Giants', ['fire_giant', 3], [['lava_golem', 2], ['ogre', 2], ['drake_rider', 2], ['kobold_slingers', 2]]),
+      W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 3], ['hellhound', 3], ['hound_rider', 2], ['imp', 3]]), // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
     ],
     [ // 3-1 Avernus Wastes
-      W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 3], ['lemure', 3], ['glabrezu', 3], ['gorehowler', 3], ['lemure', 3], ['dretch', 3], ['imp', 3], ['imp', 3], ['horned_devil', 2]]),
-      W('The Chained Host', ['chain_devil', 3], [['glabrezu', 3], ['lemure', 3], ['chain_devil', 3], ['glabrezu', 3], ['lemure', 3], ['dretch', 3], ['hellhound', 3], ['imp', 3], ['stormhoof', 3]]),
-      W('Black Wings Over Avernus', ['black_dragon', 3], [['dragonfolk', 3], ['hellhound', 3], ['imp', 3], ['imp', 3], ['fire_elemental', 2]]),
+      W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 2], ['lemure', 3], ['glabrezu', 3], ['horned_devil', 2], ['dretch', 3], ['imp', 3]]),
+      W('The Chained Host', ['chain_devil', 3], [['glabrezu', 3], ['lemure', 3], ['chain_devil', 2], ['stormhoof', 3], ['hellhound', 3], ['imp', 3]]),
+      W('Black Wings Over Avernus', ['black_dragon', 2], [['dragonfolk', 3], ['hellhound', 3], ['dragonfolk', 3], ['imp', 3], ['imp', 3], ['fire_elemental', 2]]),
     ],
     [ // 3-2 River Styx
-      W('The Bone Tide', ['necromancer', 3], [['death_knight', 3], ['skeletons', 3], ['skeleton_minotaur', 2], ['skeletons', 3], ['zombies', 3], ['zombies', 3], ['plague_bearer', 3], ['skeleton_archers', 3], ['skeleton_archers', 3]]),
-      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['vampire', 2], ['wraith', 3], ['wraith', 2], ['spectre', 3], ['spectre', 3]]),
-      W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 3], ['giant_crocodile', 3], ['giant_crocodile', 3], ['zombies', 3], ['gibbering_mouther', 3], ['hydra', 2], ['draugr', 2], ['wraith', 3]]),
-      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 3], ['bramble_lashers', 3], ['shambling_mound', 2], ['strangler_vine', 3], ['mandrake', 3], ['bramble_lashers', 3], ['sporecaps', 3], ['sporecaps', 3], ['gourd_guards', 3]]),
+      W('The Bone Tide', ['necromancer', 3], [['death_knight', 2], ['skeletons', 3], ['zombies', 3], ['plague_bearer', 2], ['skeleton_archers', 2]]),
+      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 3], ['wraith', 2], ['spectre', 3]]),
+      W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 2], ['giant_crocodile', 3], ['zombies', 3], ['gibbering_mouther', 3], ['draugr', 2]]),
+      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 2], ['sporecaps', 3], ['gourd_guards', 3]]),
     ],
   ];
   // which of the three waves this run meets at a stage: fixed by the run's seed (a reload never rerolls it)

@@ -14,7 +14,7 @@
   // shut, a mimic IS the chest's picture, pixel for pixel; open, the lid is its upper jaw.
   //   paint(o)  o: { gi (0 wood | 1 iron | 2 red-gold), g (grain: 1 as on the treasure screen; 1.5, 2 finer, for the field), T (tier),
   //               lo, hi (how far the lid is up at its left and its right end, in the chest's own pixels), tg (the tongue: [[x, y], ...]
-  //               from the middle of the rim, or null), snap (jaws clenched: fangs over the seam), look (-1..1), dx, drool }
+  //               from the middle of the rim, or null), snap (jaws clenched: fangs over the seam), look (-1..1), bl (a blink), dx, drool }
   //             -> { c, ax, ay (the middle of its foot), top, face }; lo = hi = 0 and no snap: the chest, nothing else
   const FL = { gum: '#8e3a52', gumL: '#b45a74', flesh: '#d65a78', fleshD: '#8a2c48', fleshL: '#ff9ab0', deep: '#0e0306', dark: '#200810', wall: '#3a0e1c', rib: '#5a1a2c', bone: '#f4ecd8', boneD: '#b8a47c', ink: '#1a0c08' };
   function paint(o) {
@@ -34,6 +34,7 @@
       const L = T >= 3 ? [[0.3, 1, 0.1], [0.52, 1.2, -0.05], [0.72, 1, 0.12]] : [[0.36, 1, 0], [0.62, 1.1, 0]], tilt = Math.min(1, Math.abs(hi - lo) / u(8)), sh2 = tilt * 0.1 * Math.sign(hi - lo);
       for (const [fx, sz, fy] of L) { const cx = X0 + Math.round(BW * (fx + sh2)), gp = gapAt(cx - X0), ew = Math.round((g0 < 1.3 ? 3 : g0 < 1.8 ? 5 : 6) * (sz > 1.15 ? 1.2 : 1)), eh = Math.min(ew, Math.max(1, Math.round(gp * 0.4)) + (gp > u(6) ? 1 : 0)); if (gp < 3) continue;
         const ey = Y0 - Math.round(gp * (0.56 + fy)) - (eh >> 1), ex = cx - (ew >> 1), lk = Math.round((o.look || 0) * (ew > 4 ? 1.4 : 1)), s = fx < 0.5 ? 1 : -1;
+        if (o.bl) { px(ex - 1, ey, ew + 2, eh, '#5a1a2c'); px(ex, ey + (eh >> 1), ew, 1, '#1a0606'); continue; } // (a blink)
         if (gp > 4) { px(ex - 1, ey, ew + 2, eh, '#4a1424'); px(ex, ey - 1, ew, eh + 2, '#4a1424'); }
         px(ex, ey, ew, eh, '#ffb020'); px(ex, ey, ew, Math.max(1, eh - 1), '#ffd23a'); if (eh > 2) for (let i = 0; i < ew; i++) if ((s > 0 ? ew - 1 - i : i) < (ew >> 1)) px(ex + i, ey, 1, 1, '#4a1424'); px(ex + (s > 0 ? 0 : ew - 1), ey, 1, 1, '#fff4b0'); if (ew > 2) px(ex + (ew >> 1) + (ew > 4 ? lk : 0), ey, 1, eh, '#1a0606'); } // (the brow comes down toward the middle: it glowers)
     }
