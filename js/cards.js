@@ -660,6 +660,20 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     return cy - 8 * k;
   }
 
+  // art the close-up rule doesn't suit (z: zoom on an 84-wide card; x, y: sprite px the focus moves off the face)
+  const CARD_ZOOM = {
+    drake_rider: { z: 1.5, x: -7, y: -3 },
+    wyvern_rider: { z: 1.5, x: -9 },
+    beast_wurm: { z: 1.5, x: 7 },
+    mimic_wood: { z: 1.5 },
+    mimic_iron: { z: 1.5 },
+    mimic_gold: { z: 1.5 },
+    cel_mouther: { z: 1.5 },
+    elf_hawkrider_foot: { z: 3 },
+    elf_eagleknight_foot: { z: 3 },
+    wyvern_rider_orc: { z: 2.5 },
+    kraken_tentacle: { x: -6, y: -8 },
+  };
   function drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0 = aw) { // aw0: the window the art is sized for (a thicker frame doesn't shrink it)
     const tier = card.tier || 1;
     const base = G.RACES[def.race] || '#555';
@@ -676,9 +690,12 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     c.fillStyle = glow; c.fillRect(ax, ay, aw, ah);
     c.fillStyle = 'rgba(255,255,255,0.05)';
     for (let i = 0; i < 3; i++) { const rx = ax + aw * (0.15 + i * 0.32); c.beginPath(); c.moveTo(rx, ay); c.lineTo(rx + aw * 0.12, ay); c.lineTo(rx - aw * 0.1, ay + ah); c.lineTo(rx - aw * 0.22, ay + ah); c.fill(); }
-    let z = (aw0 * (big ? 0.3 : 0.34)) / (2 * face.r);
-    z = z >= 1 ? Math.max(1, Math.round(z + (beast ? 0.4 : 0))) : 1;
-    const sx = Math.round(fx - face.x * z), sy = Math.round(fy - face.y * z);
+    // one close-up for every card, whatever the unit's size: head and shoulders, 2 to 3 card px per sprite px on an 84-wide
+    // card and the same share of the window on every other size (so a giant isn't a small figure next to a big-headed imp)
+    const q = aw0 / 74, ov = CARD_ZOOM[def.sprite], S0 = Math.max(1, G.S || 2);
+    let z = ov && ov.z ? ov.z : Math.max(2, Math.min(3, 12.6 / face.r + (beast ? 0.4 : 0)));
+    z = Math.max(1, Math.round(z * q * S0)) / S0; // (a whole number of screen pixels per sprite pixel: every pixel the same size)
+    const sx = Math.round(fx - (face.x + (ov && ov.x || 0)) * z), sy = Math.round(fy - (face.y + (ov && ov.y || 0)) * z);
     c.imageSmoothingEnabled = false;
     c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(fx, sy + f.ay * z, (f.c._pad ? f.c._pad[2] : f.c.width) * z * 0.25, 3 * z, 0, 0, 7); c.fill(); // (sized by the art's own width, not its clip padding)
     c.drawImage(f.c, sx, sy, f.c.width * z, f.c.height * z);
@@ -725,12 +742,12 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const aw0 = w - Math.max(3, Math.round(w * 0.06)) * 2; // the art keeps the size it had before the frames grew thicker
     if (spell) drawSpellArt(c, card, def, ax, ay, aw, ah, t, aw0); else drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0);
     if (rar.idx >= 4) { const gx = ax - aw + ((t * 0.6) % 2) * aw * 1.6, yb = plates ? py0 : ay + ah; c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(gx, yb); c.lineTo(gx + aw * 0.25, yb); c.lineTo(gx + aw * 0.75, ay); c.lineTo(gx + aw * 0.5, ay); c.fill(); }
-    if (plates) { // the recessed panel under the plate: dark, the art only a shadow behind it
-      const pg = c.createLinearGradient(0, ny, 0, ay + ah); pg.addColorStop(0, 'rgba(16,9,18,0.74)'); pg.addColorStop(1, 'rgba(10,6,12,0.9)');
+    if (plates) { // the recessed panel under the plate: dark, with the art showing dimly through it
+      const pg = c.createLinearGradient(0, ny, 0, ay + ah); pg.addColorStop(0, 'rgba(16,9,18,0.62)'); pg.addColorStop(1, 'rgba(10,6,12,0.76)');
       c.fillStyle = pg; c.fillRect(ax, ny, aw, ay + ah - ny);
       c.fillStyle = 'rgba(255,236,200,0.1)'; c.fillRect(ax + 3, sy - 0.5, aw - 6, 0.6); // a faint rule between the name and the stats
     } else if (!mini) { const fg = c.createLinearGradient(0, ny - nh, 0, ay + ah);
-      fg.addColorStop(0, 'rgba(10,6,12,0)'); fg.addColorStop(0.4, 'rgba(10,6,12,0.5)'); fg.addColorStop(1, 'rgba(10,6,12,0.85)');
+      fg.addColorStop(0, 'rgba(10,6,12,0)'); fg.addColorStop(0.4, 'rgba(10,6,12,0.42)'); fg.addColorStop(1, 'rgba(10,6,12,0.73)');
       c.fillStyle = fg; c.fillRect(ax, ny - nh, aw, ay + ah - (ny - nh)); }
     const fullName = !spell && G.unitName ? G.unitName(def, tier) : def.name;
     if (!mini) { const n0 = Math.min(big ? 13 : 9, Math.max(8, w * 0.16)), nW = aw - 3, nH = nh - 1; // the name, inside its panel

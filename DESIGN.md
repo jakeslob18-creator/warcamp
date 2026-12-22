@@ -614,6 +614,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Dragon tails are about 25-30% longer, each with its own end: red a barbed spade, white ice shards, green a leaf fin, blue a lightning fork, black a spiked mace, the drake paired bone spikes, the skeleton dragon a bone spur, arrowhead, then sickle by tier. The wyvern (and Wyvern Rider) has a curled scorpion stinger (dragons.js tailEnd, undead.js, art.js SPRITE_PAD).
 - Breathing dragons keep their jaws shut through the whole ability and open them only while the breath is pouring out.
 
+## v0.9.19.19
+
+- Card art: every unit is framed as the same head-and-shoulders close-up (2 to 3 card px per sprite px on an 84-wide card, whole screen pixels), so large units are no longer zoomed out. Eleven sprites that need more room are in CARD_ZOOM (cards.js).
+- The dark name and stat panels let a little more of the art through (alpha 0.74-0.90 down to 0.62-0.76).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
