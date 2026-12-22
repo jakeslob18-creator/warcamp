@@ -75,6 +75,9 @@ G.Run = (() => {
       return { where: `${Math.floor(st / 3) + 1}-${(st % 3) + 1}`, units: (d.hand || []).filter((c) => c.kind !== 'spell').length, money: d.money || 0 }; } catch (e) { return null; } },
     clear() { MEM = null; try { localStorage.removeItem(SAVE); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
+    // Loaded Dice: a chance-based event leans 25% your way. good: the chance of the outcome you want (x1.25, capped at 95%,
+    // never lowered); bad: the chance of the one you don't (x0.75). Contests of skill (the arm wrestle) don't use this.
+    luck: (p, good = true) => !RN.s || !RN.s.relics.includes('dice') ? p : good ? Math.max(p, Math.min(0.95, p * 1.25)) : p * 0.75,
     teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 2 : 0) + (RN.s.bonusTeam || 0),
     unitMax: () => 10, // the unit hand's slots (the count plate over the hand shows them)
     spellMax: () => 3 + (RN.has('bandolier') ? 1 : 0),
@@ -177,7 +180,7 @@ G.Run = (() => {
       if (it.type === 'relic') return { name: G.RELICS[it.id].name, desc: G.RELICS[it.id].desc + ' (Relic, lasts the whole run.)', col: '#ffc531' };
       return { name: 'Muster Horn', desc: '+1 team size for the rest of the run.', col: '#6aa8ff' };
     },
-    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 2; if (sh.special) return Infinity; const c = (RN.has('haggler') ? 0 : 2) + sh.rerolls; return RN.has('dice') ? Math.min(5, c) : c; }, // Loaded Dice: never more than $5
+    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 2; if (sh.special) return Infinity; const c = (RN.has('haggler') ? 0 : 2) + sh.rerolls; return RN.has('iou') ? Math.min(5, c) : c; }, // Snik's IOU: never more than $5
 
     // ---- rewards ----
     // Unused team slots pay out: field a leaner army for more gold (high risk, high reward).

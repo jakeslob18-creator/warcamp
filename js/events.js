@@ -148,7 +148,7 @@
     G.townMusic();
     const variant = force || (RN.s.relics.length && rnd() < 0.5 ? 'relic' : 'money');
     let phase = 'offer', call = null, side = null, won = false, ft = 0, msg = '', gained = 0, lostRelic = null, wonRelic = null;
-    const flip = (c0) => { if (phase !== 'offer') return; call = c0; side = rnd() < 0.5 ? 'heads' : 'tails'; won = side === call; phase = 'flipping'; ft = 0; G.Sfx.play('coin'); };
+    const flip = (c0) => { if (phase !== 'offer') return; call = c0; won = rnd() < RN.luck(0.5); side = won ? call : call === 'heads' ? 'tails' : 'heads'; /* (Loaded Dice: the coin favours you) */ phase = 'flipping'; ft = 0; G.Sfx.play('coin'); };
     const settle = () => {
       phase = 'result';
       if (variant === 'money') {
@@ -174,9 +174,9 @@
           if (phase === 'result') G.txt(c, side === 'heads' ? 'HEADS' : 'TAILS', x, y - 16, '#ffd23a', 11, 'center', true, true);
         }
         if (phase === 'offer') { if (G.Voice) G.Voice.line('oldGoblin', variant === 'money' ? '"Heh heh... a little wager, warlord? Call the coin."' : '"Coins bore me. Let\'s play for trinkets!"');
-          say(c, L, 'Old Grizzlebeard', variant === 'money'
+          say(c, L, 'Old Grizzlebeard', (variant === 'money'
             ? `"Heh heh... a little wager, warlord? Call the coin. Right, and I double your purse (up to $50 more). Wrong, and every coin you carry is mine." You have $${RN.s.money}.`
-            : '"Coins bore me. Let\'s play for trinkets! Call it right and you get a relic from my sack. Call it wrong and I keep one of yours."');
+            : '"Coins bore me. Let\'s play for trinkets! Call it right and you get a relic from my sack. Call it wrong and I keep one of yours."') + (RN.has('dice') ? ' (Your Loaded Dice tip the coin your way.)' : ''));
           if (variant === 'relic') RN.s.relics.forEach((r, i) => relicIcon(c, r, L.px + i * 22, L.ay + L.ah * S - 62, 18));
           const can = variant === 'relic' || RN.s.money > 0;
           choices(c, L, [{ label: 'Heads', fn: () => flip('heads'), disabled: !can }, { label: 'Tails', fn: () => flip('tails'), disabled: !can }, { label: 'Walk away', col: '#7a4a3a', fn: () => G.go(G.MapScene()) }]);
@@ -247,7 +247,7 @@
     const dur = (i) => 0.28 - (0.1 * i) / Math.max(1, swaps.length - 1); // faster and faster: 0.28s down to 0.18s
     const choose = (k) => { // tapped a face-down slot
       if (phase !== 'guess') return; guess = k; const at = cards[slotOf.indexOf(k)];
-      const right = at === chosen, cheat = right && rnd() < 0.5;
+      const right = at === chosen, cheat = right && rnd() < RN.luck(0.5, false); // (Loaded Dice: his sleight of hand slips more often)
       outcome = right && !cheat ? 'win' : cheat ? 'cheat' : 'lose';
       revealCard = outcome === 'cheat' ? pick(cards.filter((cd) => cd !== chosen)) : at;
       mood = outcome === 'win' ? 'sad' : outcome === 'cheat' ? 'wink' : 'grin'; phase = 'reveal'; rt = 0; G.Sfx.play('cardPlace');
@@ -297,6 +297,7 @@
           B('Play  $10', G.W / 2 - 110, 104, '#3d8b4a', play, !chosen || RN.s.money < 10); B('Leave', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene()));
         } else if (phase === 'flip' || phase === 'shuffle') G.txt(c, '"Round and round she goes..."', G.W / 2, ty, '#d8c0ff', 12, 'center', true);
         else if (phase === 'guess') G.txt(c, 'Which one is yours? Tap it.', G.W / 2, ty, '#ffd23a', 13, 'center', true, true);
+        if (RN.has('dice') && (phase === 'pick' || phase === 'guess')) G.txt(c, 'Loaded Dice: his sleight of hand slips more often', G.W / 2, ty + (phase === 'pick' ? 52 : 18), '#c8b0ff', 9, 'center');
         else if (phase === 'reveal' || phase === 'done') {
           const line0 = outcome === 'win' ? (kept ? `The ${G.cardDef(wonCard).name} joins your army!` : `You found it! The ${G.cardDef(chosen).name} is yours.`)
             : outcome === 'cheat' ? `"Oh dear, not that one!" ...wasn't it under your finger a moment ago?` : `Wrong card! Your ${G.cardDef(chosen).name} was elsewhere.`;
@@ -412,7 +413,7 @@
   // ---- the rotten bridge (bad): pay the ferryman or lose a soldier ----
   const bridge = choiceEvent({ key: 'bridge', title: 'The Rotten Bridge', col: '#ff9a8a', sky: '#7a9ab8', top: '#141a22', bot: '#08080c', who: 'The ferryman',
     init: () => ({ cost: Math.max(6, Math.ceil(RN.s.money / 2)) }),
-    text: (x) => `The only bridge over the gorge is rotting through. "I'll row you across... for $${x.cost}," calls the ferryman below. Or you could risk the bridge (it holds more often than not; if it gives, your weakest unit falls). You have $${RN.s.money}.`,
+    text: (x) => `The only bridge over the gorge is rotting through. "I'll row you across... for $${x.cost}," calls the ferryman below. Or you could risk the bridge (it holds more often than not; if it gives, your weakest unit falls).${RN.has('dice') ? ' Your Loaded Dice tip the odds your way.' : ''} You have $${RN.s.money}.`,
     art: (g, t, x, res) => { sky(g, AW, 64, ['#7a9ab8', '#90acc4', '#a8c0d0', '#c0d0d8'], 30); pines(g, AW, 26, '#5a7a6a', 61, 10);
       rect(g, 22, 27, 56, 37, '#3a3028'); for (let y = 30; y < 58; y += 6) rect(g, 22, y, 56, 2, '#2e261f'); rect(g, 22, 27, 56, 3, '#4a3e32'); // the far wall of the gorge
       rect(g, 26, 56, 48, 8, '#2a5a8a'); for (let i = 0; i < 6; i++) px(g, 28 + ((t * 7 + i * 8) % 44), 58 + (i % 3), '#7ab0d8'); // the river far below
@@ -422,7 +423,7 @@
       for (let xx = 25; xx < 75; xx += 4) { const yy = 27 + Math.round(Math.sin(((xx - 24) / 52) * Math.PI) * 4); if (xx < 42 || xx > 58 || (xx === 49 && !res)) rect(g, xx, yy, 3, 1, '#9a7a50'); else if (xx === 45) line(g, xx, yy, xx + 1, yy + 6, '#7a5a3a'); }
       if (G.EventArt) G.EventArt.ferry(g, t); else { rect(g, 44, 58, 12, 2, '#7a5a3a'); ell(g, 50, 55, 1, 1, '#c8a080'); rect(g, 49, 56, 2, 2, '#4a5a6a'); line(g, 52, 57, 55, 52, '#8a6a42'); } }, // the ferryman on his raft, far below
     options: (x) => [{ label: `Pay  $${x.cost}`, disabled: RN.s.money < x.cost, act: () => { if (RN.s.money < x.cost) return null; RN.s.money -= x.cost; G.Sfx.play('coin'); return { head: 'Across safely', msg: `The ferryman takes his $${x.cost} and rows your army across, one boatload at a time.`, bad: true }; } },
-      { label: 'Risk the bridge', col: '#9a5a3a', act: () => { const l = units(), v = weakest(l); if (!v || rnd() < 0.6) return { head: 'Made it!', msg: 'The planks groan and crack... but everyone makes it across.', good: true }; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); G.Sfx.play('thud'); return { head: 'The ropes snap!', msg: `Your ${nameOf(v)} ${vb(v, 'plunges', 'plunge')} into the gorge and ${vb(v, 'is', 'are')} swept away. (The card is lost.)`, bad: true, card: v }; } }] });
+      { label: 'Risk the bridge', col: '#9a5a3a', act: () => { const l = units(), v = weakest(l); if (!v || rnd() < RN.luck(0.6)) return { head: 'Made it!', msg: 'The planks groan and crack... but everyone makes it across.', good: true }; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); G.Sfx.play('thud'); return { head: 'The ropes snap!', msg: `Your ${nameOf(v)} ${vb(v, 'plunges', 'plunge')} into the gorge and ${vb(v, 'is', 'are')} swept away. (The card is lost.)`, bad: true, card: v }; } }] });
 
   // ---- the blessed fountain (good): a random unit evolves ----
   const fountain = choiceEvent({ key: 'fountain', title: 'The Blessed Fountain', col: '#9ad8ff', sky: '#8ac0e8', top: '#121c26', bot: '#06080c',

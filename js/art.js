@@ -506,11 +506,238 @@ G.Art = (() => {
     const [c, g] = canvas(12, 8), P = pen(g); P.e(6, 5, 5.5, 3, '#7a7a80'); P.e(5, 4, 3, 1.5, '#9a9aa0'); return finish(c, { seed });
   }
 
+  // ---------- relic icons ----------
+  // each relic's own 16x16 pixel art, lit from the top-left (finish() adds the outline). A relic whose old icon is shared
+  // with a trait, the map or the money counter (coin, clover, chest, banner, stone, belt, skull) draws under its own r_
+  // key, so those stay exactly as they are.
+  const RF = { seed: 5, noise: 0.03, grad: 0.05 };
+  const rBall = (P, cx, cy, rx, ry, ramp, skip) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d = dx * dx + dy * dy; if (d > 1 || (skip && skip(x, y))) continue;
+      const nz = Math.sqrt(1 - d), lum = -0.5 * dx - 0.55 * dy + 0.66 * nz;
+      P.px(x, y, lum > 0.86 ? ramp[3] : lum > 0.55 ? ramp[2] : lum > 0.18 ? ramp[1] : ramp[0]);
+    }
+  };
+  // a tube along a quadratic curve, radius r0..r1, shaded across its width (lit side toward the top-left)
+  const rTube = (P, x0, y0, cx, cy, x1, y1, r0, r1, ramp, band) => {
+    const S = []; for (let i = 0; i <= 80; i++) { const t = i / 80, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
+      const x = a * x0 + b * cx + c * x1, y = a * y0 + b * cy + c * y1, tx = 2 * (1 - t) * (cx - x0) + 2 * t * (x1 - cx), ty = 2 * (1 - t) * (cy - y0) + 2 * t * (y1 - cy), L = Math.hypot(tx, ty) || 1;
+      S.push([x, y, -ty / L, tx / L, t]); }
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let best = null, bd = 1e9; for (const s of S) { const d = (x + 0.5 - s[0]) ** 2 + (y + 0.5 - s[1]) ** 2; if (d < bd) { bd = d; best = s; } }
+      const r = r0 + (r1 - r0) * best[4]; if (Math.sqrt(bd) > r) continue;
+      let nx = best[2], ny = best[3]; if (nx + ny > 0) { nx = -nx; ny = -ny; } // the normal that faces up-left
+      const off = ((x + 0.5 - best[0]) * nx + (y + 0.5 - best[1]) * ny) / r; // +1 lit edge .. -1 shadow edge
+      const R = band && band(best[4]) || ramp;
+      P.px(x, y, off > 0.45 ? R[3] : off > 0.0 ? R[2] : off > -0.5 ? R[1] : R[0]);
+    }
+  };
+
+  const RELIC_ART = {
+    // Haggler's Coin: a thick gold coin, stamped with a crown, with a bite taken out of its edge (tested, of course)
+    r_coin: (P) => {
+      const C = ['#7a4808', '#b07814', '#e0a820', '#f8d048', '#fff6c0'];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const dx = x + 0.5 - 7.5, dy = y + 0.5 - 8.5, d = Math.hypot(dx, dy); if (d > 6.5) continue;
+        if (Math.hypot(x + 0.5 - 13.4, y + 0.5 - 3.6) < 2.5) continue; // the bite
+        const l = (-dx - dy) / (d || 1);
+        let col; if (d > 5.2) col = l > 0.5 ? C[3] : l > -0.35 ? C[2] : C[1]; else if (d > 4.2) col = l > 0.35 ? C[1] : l < -0.4 ? C[3] : C[2]; else col = dx + dy < -2.5 ? C[3] : C[2];
+        P.px(x, y, col);
+      }
+      for (const [x, y] of [[5, 6], [7, 6], [9, 6], [5, 7], [6, 7], [7, 7], [8, 7], [9, 7], [5, 8], [6, 8], [7, 8], [8, 8], [9, 8]]) P.px(x, y, C[1]); // the stamped crown
+      for (let x = 5; x <= 9; x++) P.px(x, 9, C[3]); P.px(6, 8, C[0]); P.px(8, 8, C[0]); // its raised lip; jewels
+      for (const [x, y] of [[11, 5], [12, 6], [10, 4]]) P.px(x, y, C[1]); // tooth marks round the bite
+      P.px(3, 5, C[4]); P.px(4, 4, C[4]); P.px(3, 4, '#ffffff'); // glint
+    },
+    // Four-Leaf Clover: four heart-shaped leaves with pale veins, a curled stem, a bead of dew
+    r_clover: (P) => {
+      const G = ['#1a6026', '#2e9640', '#4ec05a', '#9ae894'], cx = 8, cy = 6.9;
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const px = x + 0.5, py = y + 0.5, sx = px < cx ? -1 : 1, sy = py < cy ? -1 : 1, ux = (px - cx) * sx, uy = (py - cy) * sy;
+        const hub = Math.hypot(px - cx, py - cy) < 1.3; if (!hub && (ux < 0.7 || uy < 0.7)) continue; // the leaves part along the axes
+        const a = 4.2, b = 2.4, r = 2.05, lob = Math.hypot(ux - a, uy - b) <= r || Math.hypot(ux - b, uy - a) <= r;
+        const wedge = ux + uy <= a + b && Math.abs(ux - uy) <= (ux + uy) * 0.62;
+        if (!hub && !lob && !wedge) continue;
+        const lx = px - (cx + sx * 3.3), ly = py - (cy + sy * 3.3), lum = -(lx + ly); // lit toward each leaf's top-left
+        let col = lum > 1.8 ? G[3] : lum > 0.2 ? G[2] : lum > -1.6 ? G[1] : G[0];
+        if (Math.abs(ux - uy) < 0.6 && ux + uy > 1.5 && ux + uy < 6.1) col = G[0]; // the vein down each leaf's middle
+        P.px(x, y, col);
+      }
+      P.px(7, 6, '#123f1a'); P.px(8, 6, '#174f20');
+      P.l(8.6, 9.6, 10.4, 14.4, 1, '#2a7a34'); P.px(11, 14, '#1d6a2a'); P.px(9, 11, '#46a650'); // the stem, curling away
+      P.px(3, 3, '#f0fff4'); // a bead of dew
+    },
+    // War Chest: banded oak, a brass lock, gold glinting at the seam of the lid
+    r_chest: (P) => {
+      const W = ['#4a2a12', '#7a4824', '#a86c38', '#d0965a'], I = ['#2e2e38', '#6a6c7a', '#b8bcc8'], Gd = ['#b07a14', '#f0c030', '#fff2a8'];
+      P.r(4, 3, 8, 1, W[2]); P.r(3, 4, 10, 1, W[2]); P.r(2, 5, 12, 1, W[1]); P.r(5, 3, 5, 1, W[3]); P.r(4, 4, 3, 1, W[3]); // domed lid
+      P.r(2, 6, 12, 1, W[0]); P.r(5, 6, 2, 1, Gd[1]); P.r(9, 6, 2, 1, Gd[1]); P.px(6, 6, Gd[2]); P.px(10, 6, Gd[2]); P.px(8, 6, Gd[0]); // gold at the seam
+      P.r(2, 7, 12, 7, W[2]); P.r(2, 7, 12, 1, W[3]); P.r(2, 9, 12, 1, W[1]); P.r(2, 12, 12, 1, W[1]); P.r(2, 13, 12, 1, W[0]); // planks
+      P.px(3, 8, W[3]); P.px(9, 10, W[3]); P.px(6, 11, W[1]); P.px(12, 8, W[1]); // grain
+      for (const x of [4, 11]) { P.r(x, 3, 1, 11, I[1]); P.px(x, 4, I[2]); P.px(x, 7, I[2]); P.px(x, 10, I[2]); P.px(x, 13, I[0]); } // iron bands, rivets
+      P.r(7, 7, 2, 3, Gd[0]); P.px(7, 7, Gd[1]); P.px(8, 7, Gd[1]); P.px(7, 8, '#2a1606'); P.px(7, 9, '#2a1606'); // brass lock, keyhole
+      P.px(13, 13, Gd[1]); P.px(14, 13, Gd[0]); P.px(13, 12, Gd[2]); // a coin dropped beside it
+    },
+    // War Banner: a blue swallowtail on a pole with a gilt spearhead, folds in the cloth, a golden sun
+    r_banner: (P) => {
+      const B = ['#1a3290', '#2a52cc', '#4a7cff', '#8ab2ff'], Gd = ['#a87010', '#f0c030', '#fff0a0'];
+      P.r(3, 3, 1, 12, '#5a3a1e'); P.px(3, 4, '#8a6238'); P.px(3, 7, '#8a6238'); P.px(3, 14, '#3a2412'); // pole
+      P.px(3, 1, Gd[2]); P.px(3, 2, Gd[1]); P.px(2, 2, Gd[0]); P.px(4, 2, Gd[0]); // spearhead
+      P.p([[4, 3], [14, 3], [12, 7], [14, 11], [4, 11]], B[1]); // cloth
+      P.r(4, 3, 10, 1, Gd[1]); P.px(5, 3, Gd[2]); P.px(13, 3, Gd[0]); // gilt top edge
+      for (let y = 4; y < 11; y++) { P.px(6, y, B[2]); P.px(7, y, B[3]); P.px(9, y, B[0]); P.px(10, y, B[1]); P.px(12, y, B[0]); } // folds
+      P.r(4, 4, 1, 7, B[0]);
+      for (const [x, y, c] of [[8, 6, Gd[1]], [9, 6, Gd[1]], [8, 7, Gd[1]], [9, 7, Gd[0]], [8, 5, Gd[2]], [10, 7, Gd[0]], [7, 7, Gd[1]], [9, 8, Gd[0]], [8, 8, Gd[1]]]) P.px(x, y, c); // the sun
+      P.px(5, 12, Gd[1]); P.px(5, 13, Gd[0]); // a tassel
+    },
+    // Whetstone: a grey bar of stone in perspective, gritty, a bright streak where the blade ran, sparks
+    r_stone: (P) => {
+      const S = ['#44444e', '#686874', '#9494a0', '#c4c8d2', '#eef0f6'], W = ['#4a2a12', '#7a4824', '#a86c38'];
+      P.r(1, 11, 14, 3, W[1]); P.r(1, 11, 14, 1, W[2]); P.r(1, 13, 14, 1, W[0]); P.px(2, 12, W[2]); P.px(12, 12, W[0]); // a wooden holder
+      P.r(4, 6, 10, 1, S[3]); P.r(3, 7, 10, 1, S[3]); P.px(3, 7, S[2]); // top face
+      P.r(2, 8, 11, 3, S[2]); P.r(2, 10, 11, 1, S[1]); // front face
+      P.r(13, 7, 1, 4, S[1]); P.px(13, 7, S[2]); P.px(14, 6, S[2]); P.r(14, 7, 1, 3, S[0]); // the end
+      P.r(6, 6, 4, 1, S[4]); P.r(5, 7, 3, 1, S[4]); // the honed streak
+      for (const [x, y] of [[4, 9], [7, 9], [10, 8], [11, 10], [5, 10], [9, 10]]) P.px(x, y, S[1]); for (const [x, y] of [[3, 8], [8, 8], [12, 9]]) P.px(x, y, S[3]); // grit
+      P.px(8, 4, '#fff4c0'); P.px(9, 3, '#ffd060'); P.px(10, 4, '#ffe890'); P.px(7, 3, '#ffb030'); P.px(11, 2, '#ffd060'); // sparks
+    },
+    // Bandolier: a stitched leather strap with an iron buckle and three potion vials in its loops
+    r_belt: (P) => {
+      const L = ['#3a2210', '#6a4222', '#8e5c30', '#b47c46'];
+      const V = [['#7a1414', '#d83a3a', '#ff8a7a'], ['#183a8a', '#3a6ad8', '#8ab4ff'], ['#16602a', '#36a848', '#86e88a']];
+      V.forEach((v, i) => { const x = 4 + i * 3.5 | 0; P.px(x + 1, 2, '#c89a5a'); P.px(x + 1, 3, '#e8e0d0'); // cork, glass neck
+        P.r(x, 4, 3, 5, v[1]); P.r(x + 2, 4, 1, 5, v[0]); P.px(x, 5, v[2]); P.px(x, 6, v[2]); P.r(x, 4, 3, 1, '#e8f0f8'); P.px(x + 1, 7, v[2]); });
+      P.r(1, 9, 14, 3, L[2]); P.r(1, 9, 14, 1, L[3]); P.r(1, 11, 14, 1, L[1]); P.r(1, 12, 14, 1, L[0]); // strap
+      for (let x = 4; x < 15; x += 2) P.px(x, 10, L[1]); // stitches
+      V.forEach((v, i) => { const x = 4 + i * 3.5 | 0; P.r(x - 1, 9, 5, 3, L[1]); P.r(x - 1, 9, 5, 1, L[2]); }); // the loops over each vial
+      P.r(1, 8, 3, 5, '#6a6c78'); P.r(2, 9, 1, 3, L[0]); P.px(1, 8, '#b8bcc8'); P.px(3, 12, '#3a3a44'); // buckle
+    },
+    // Trophy Rack: a horned skull mounted on a wooden plank
+    r_skull: (P) => {
+      const B = ['#7a7062', '#b0a690', '#dcd2b8', '#faf4e0'], W = ['#4a2a12', '#7a4824', '#a86c38'];
+      P.r(1, 12, 14, 2, W[1]); P.r(1, 12, 14, 1, W[2]); P.r(1, 14, 14, 1, W[0]); P.px(2, 13, '#b8bcc8'); P.px(13, 13, '#b8bcc8'); // the plank, nails
+      P.l(3.5, 6, 1.5, 2.5, 1.2, '#cdbf98'); P.l(12.5, 6, 14.5, 2.5, 1.2, '#cdbf98'); P.px(1, 2, '#efe6cc'); P.px(14, 2, '#efe6cc'); // horns
+      rBall(P, 8, 6.6, 4.6, 4.2, B); // the cranium
+      P.r(5, 9, 6, 3, B[1]); P.r(5, 9, 6, 1, B[2]); P.r(10, 9, 1, 3, B[0]); // jaw
+      for (const x of [5, 7, 9]) P.px(x, 11, '#3a3028'); // gaps between the teeth
+      P.r(5, 6, 2, 2, '#1a1414'); P.r(9, 6, 2, 2, '#1a1414'); P.px(5, 6, '#3a2c2c'); P.px(9, 6, '#3a2c2c'); // sockets
+      P.px(7, 8, '#2a2020'); P.px(8, 8, '#2a2020'); // nose
+      P.px(10, 3, B[0]); P.px(11, 4, B[0]); P.px(11, 5, B[0]); // a crack
+    },
+    // Overstuffed Packs: a bulging purple booster with crimped ends, a gold star, a card poking out of the top
+    pack: (P) => {
+      const V = ['#3e1468', '#6a24a8', '#9a44f0', '#c88cff', '#f0e0ff'];
+      P.r(6, 0, 4, 3, '#f4ecd8'); P.px(6, 0, '#fffaf0'); P.r(9, 1, 1, 2, '#c8bca0'); P.px(7, 1, '#d84a4a'); // a card poking out
+      P.r(3, 2, 10, 13, V[2]); P.r(2, 5, 12, 7, V[2]); // the bulging body
+      P.r(3, 3, 2, 11, V[3]); P.r(2, 5, 1, 7, V[3]); P.r(11, 3, 2, 11, V[1]); P.r(13, 5, 1, 7, V[1]); P.px(4, 4, V[4]); // its roundness
+      for (let x = 3; x < 13; x++) { P.px(x, 2, x % 2 ? V[3] : V[1]); P.px(x, 14, x % 2 ? V[1] : V[0]); } // crimped ends
+      for (const [x, y, c] of [[8, 5, '#fff0a0'], [7, 6, '#f0c030'], [8, 6, '#f0c030'], [9, 6, '#f0c030'], [6, 7, '#f0c030'], [7, 7, '#f0c030'], [8, 7, '#f0c030'], [9, 7, '#f0c030'], [10, 7, '#f0c030'], [7, 8, '#c8901a'], [9, 8, '#c8901a'], [8, 8, '#f0c030']]) P.px(x, y, c); // the star
+      P.r(5, 11, 6, 1, V[1]); P.r(6, 12, 4, 1, V[1]); // a seam bulging
+    },
+    // War Horn: a curved ivory horn with bronze bands, a dark mouth, a gilt mouthpiece and a leather strap
+    horn: (P) => {
+      const I = ['#8a6a3a', '#c4a464', '#e8d098', '#fff4cc'], Z = ['#6a3e10', '#a86a1e', '#d8963a', '#ffd07a'];
+      P.l(5, 10, 11, 9, 1, '#6a4222'); P.l(7, 11, 10, 10.5, 1, '#5a3418'); // the strap, slung under it
+      rTube(P, 3, 13.2, 3.4, 5.8, 12.6, 4.4, 0.8, 2.9, I, (t) => (t > 0.38 && t < 0.47) || (t > 0.72 && t < 0.8) ? Z : t < 0.09 ? Z : null);
+      P.e(13, 4.4, 1.6, 2.4, '#3a2412'); P.px(13, 3, '#5a3a1e'); // the mouth
+    },
+    // Ironbark Salve: a clay jar, its wooden lid set aside on top, green salve brimming and dripping, a leaf label
+    salve: (P) => {
+      const C = ['#4a2e1a', '#7a5434', '#a47a4a', '#c89a64'], S = ['#2e6a1e', '#5aaa3a', '#9ade6a', '#d0f8a0'];
+      rBall(P, 8, 10.4, 5.6, 4.4, C); // the jar
+      P.r(5, 5, 6, 2, C[2]); P.r(5, 5, 6, 1, C[3]); P.r(10, 5, 1, 2, C[1]); // neck
+      P.r(4, 4, 8, 1, S[1]); P.r(5, 3, 6, 1, S[2]); P.px(6, 3, S[3]); P.px(9, 4, S[0]); // salve heaped over the rim
+      P.px(4, 5, S[1]); P.px(4, 6, S[1]); P.px(4, 7, S[0]); // a drip
+      P.r(6, 9, 5, 3, '#e8d8a8'); P.r(6, 11, 5, 1, '#c8b080'); P.px(8, 10, S[0]); P.px(7, 10, S[1]); P.px(9, 9, S[1]); // label with a leaf
+      P.r(12, 4, 2, 5, '#5a3a22'); P.r(12, 4, 1, 5, '#8a6238'); P.px(13, 8, '#3a2414'); // the lid, set aside, leaning on the jar
+    },
+    // Field Medic: a canvas satchel with a red cross, a grey handle, a strap and buckle, a bandage roll peeking out
+    medkit: (P) => {
+      const C = ['#8e8878', '#c4bca8', '#e6e0d0', '#faf6ec'], R = ['#8a1a24', '#d8384a', '#ff7080'];
+      P.r(5, 2, 6, 1, '#6a6c7a'); P.r(4, 3, 1, 2, '#6a6c7a'); P.r(11, 3, 1, 2, '#6a6c7a'); P.px(5, 2, '#a8acb8'); // handle
+      P.r(2, 5, 12, 8, C[2]); P.r(3, 13, 10, 1, C[1]); P.r(2, 5, 12, 1, C[3]); P.r(2, 5, 1, 8, C[3]); P.r(13, 6, 1, 7, C[1]); P.r(3, 12, 10, 1, C[1]); // the bag
+      P.r(2, 7, 12, 1, C[1]); // the flap's edge
+      P.r(7, 8, 2, 5, R[1]); P.r(5, 9, 6, 2, R[1]); P.px(7, 8, R[2]); P.px(5, 9, R[2]); P.px(6, 9, R[2]); P.px(8, 12, R[0]); P.px(10, 10, R[0]); P.px(9, 10, R[0]); // the cross
+      P.r(12, 3, 2, 3, '#f4efe2'); P.px(13, 4, '#c8c0b0'); P.px(12, 3, '#ffffff'); // bandage roll
+      P.r(3, 6, 1, 2, '#7a5a3a'); P.px(3, 7, '#b8bcc8'); // strap buckle
+    },
+    // Quartermaster: a burlap coin sack tied with rope, a coin stitched on, coins spilling at its foot
+    sack: (P) => {
+      const B = ['#4e3418', '#7e5a32', '#a47c4a', '#c8a066'], Gd = ['#b07a14', '#f0c030', '#fff2a8'];
+      rBall(P, 8, 10.6, 5.6, 4.2, B); // the sack
+      P.p([[5, 7], [11, 7], [12, 3], [10, 4], [8, 2.6], [6, 4], [4, 3]], B[2]); P.px(5, 4, B[3]); P.px(8, 3, B[3]); P.px(11, 4, B[1]); // the gathered neck
+      P.r(5, 6, 7, 1, '#d8c08a'); P.px(5, 6, '#f0dcaa'); P.px(11, 6, '#8a7040'); P.px(4, 7, '#d8c08a'); // rope
+      for (const [x, y] of [[4, 10], [6, 12], [10, 9], [11, 12], [7, 9]]) P.px(x, y, B[1]); // weave
+      rBall(P, 8, 10.4, 2, 2, [Gd[0], Gd[1], Gd[1], Gd[2]]); P.px(8, 10, Gd[0]); // stitched coin
+      P.px(13, 14, Gd[1]); P.px(14, 14, Gd[0]); P.px(13, 13, Gd[2]); P.px(2, 14, Gd[1]); // spilled coins
+    },
+    // Tamer's Whistle: a silver whistle (window on top, round chamber), its cord hanging from the round end
+    whistle: (P) => {
+      const S = ['#4e525e', '#868c9a', '#c0c6d2', '#f0f4fa'];
+      P.l(13.4, 11.6, 14.6, 14.6, 1, '#a07a4a'); P.px(14, 15, '#7a5a34'); // cord
+      P.r(1, 6, 9, 4, S[2]); P.r(1, 6, 9, 1, S[3]); P.r(1, 9, 9, 1, S[1]); P.r(1, 6, 1, 4, S[1]); // the tube, mouthpiece end
+      rBall(P, 11, 8.6, 3.4, 3.4, S); // the round chamber
+      P.e(11, 8.6, 1.4, 1.4, S[0]); // its hole
+      P.r(4, 6, 3, 1, '#2a2a34'); P.px(7, 6, S[0]); // the window
+      P.px(12, 5, '#ffffff'); P.px(3, 7, '#ffffff'); // glints
+      P.px(13, 11, '#d8d0c0'); // the ring the cord ties to
+    },
+    // Treasure Map: a parchment rolled at one end, a dotted trail over hills to a red X, a torn corner
+    tmap: (P) => {
+      const M = ['#9a7a48', '#c8a870', '#e2ca92', '#f6e6b8'];
+      P.r(3, 3, 11, 10, M[2]); P.r(4, 3, 10, 1, M[3]); P.r(13, 4, 1, 8, M[1]); P.r(3, 12, 10, 1, M[1]); P.px(13, 3, M[1]); // the sheet, its corner torn away
+      P.r(1, 2, 2, 12, M[1]); P.r(1, 2, 1, 12, M[3]); P.px(2, 2, M[0]); P.px(2, 13, M[0]); P.px(1, 13, M[0]); // the roll
+      P.px(5, 5, '#8a7a5a'); P.px(4, 6, '#8a7a5a'); P.px(6, 6, '#8a7a5a'); P.px(4, 7, '#a89a78'); // a hill
+      for (const [x, y] of [[4, 11], [6, 10], [7, 9], [8, 8]]) P.px(x, y, '#6a4a2a'); // the dashed trail
+      for (const [x, y, c] of [[9, 5, '#e0402a'], [12, 5, '#e0402a'], [10, 6, '#e0402a'], [11, 6, '#c0301a'], [10, 7, '#c0301a'], [11, 7, '#e0402a'], [9, 8, '#c0301a'], [12, 8, '#a02014']]) P.px(x, y, c); // a bold red X
+    },
+    // Guild Charter: a parchment with rolled ends, ruled lines, a red wax seal with ribbon tails
+    charter: (P) => {
+      const M = ['#a88a58', '#d0b884', '#ece0c0', '#fff6e0'];
+      P.r(3, 3, 10, 10, M[2]); P.r(3, 3, 10, 1, M[3]); P.r(12, 3, 1, 10, M[1]); // sheet
+      P.r(2, 2, 12, 1, M[1]); P.r(2, 1, 12, 1, M[3]); P.px(2, 2, M[0]); P.px(13, 2, M[0]); // top roll
+      P.r(2, 13, 12, 1, M[1]); P.r(2, 14, 12, 1, M[0]); P.px(2, 13, M[3]); // bottom roll
+      P.r(5, 5, 6, 1, '#7a5a34'); P.r(5, 7, 5, 1, '#8a6a44'); P.r(5, 9, 3, 1, '#8a6a44'); P.px(6, 4, '#c8901a'); P.px(9, 4, '#c8901a'); // writing, gilt capital
+      P.l(9.5, 12, 8.5, 14.5, 1, '#c03020'); P.l(10.5, 12, 11.5, 14.5, 1, '#9a2018'); // ribbon tails
+      rBall(P, 10.2, 10.6, 2.4, 2.4, ['#7a1410', '#c0301a', '#e85a3a', '#ff9a7a']); P.px(10, 10, '#8a1a14'); // wax seal
+    },
+    // Loaded Dice: a white die with black pips in front, an ivory one with red pips behind, both in three-quarter view
+    dice: (P) => {
+      const W = ['#9a968c', '#d4d0c4', '#f4f0e6', '#ffffff'], V = ['#8a7e64', '#c4b896', '#e4d8b8'];
+      // the back die
+      P.r(8, 2, 6, 2, V[2]); P.r(8, 4, 6, 4, V[1]); P.r(13, 3, 1, 5, V[0]); P.px(8, 2, '#f4ecd0');
+      for (const [x, y] of [[9, 5], [11, 5], [9, 7], [11, 7]]) P.px(x, y, '#c0301a'); P.px(10, 2, '#c0301a'); P.px(12, 3, '#c0301a');
+      // the front die
+      P.r(3, 6, 7, 2, W[3]); P.r(2, 8, 7, 6, W[2]); P.r(9, 7, 1, 6, W[0]); P.r(2, 13, 7, 1, W[1]); P.r(2, 8, 7, 1, W[1]);
+      for (const [x, y] of [[3, 9], [5, 10], [7, 12], [3, 12], [7, 9]]) P.px(x, y, '#1a1414'); P.px(6, 6, '#1a1414'); // five on the face, one on top
+      P.px(3, 6, '#ffffff');
+    },
+    // Merchant's Wagon: an arched canvas cover on ribs, a plank body with a red stripe, spoked wheels, a lantern
+    wagon: (P) => {
+      const C = ['#a89878', '#d4c4a0', '#ece0c0', '#fff8e4'], W = ['#4a2a12', '#7a4824', '#a86c38'];
+      P.p([[3, 7], [3.5, 3.5], [6, 1.8], [10, 1.8], [12.5, 3.5], [13, 7]], C[2]); P.r(4, 2, 2, 5, C[3]); P.r(11, 3, 2, 4, C[1]); // canvas
+      for (const x of [6, 9]) P.r(x, 2, 1, 5, C[0]); // ribs
+      P.r(2, 7, 12, 4, W[2]); P.r(2, 7, 12, 1, W[1]); P.r(2, 10, 12, 1, W[0]); P.r(2, 8, 12, 1, '#c0402a'); P.px(3, 8, '#e86a4a'); // body
+      P.px(14, 6, '#ffd060'); P.px(14, 7, '#c8901a'); P.px(14, 5, '#5a5a66'); // lantern
+      for (const cx of [4.5, 11.5]) { const x0 = Math.floor(cx) - 2; // a wheel: an iron-shod rim, four spokes, a hub
+        P.r(x0 + 1, 10, 3, 1, '#8a6238'); P.r(x0, 11, 1, 3, '#6a4828'); P.r(x0 + 4, 11, 1, 3, '#3a2412'); P.r(x0 + 1, 14, 3, 1, '#3a2412');
+        P.px(x0 + 2, 11, '#a87a48'); P.px(x0 + 1, 12, '#a87a48'); P.px(x0 + 3, 12, '#6a4828'); P.px(x0 + 2, 13, '#6a4828'); P.px(x0 + 2, 12, '#d8b060'); }
+    },
+  };
+
   // ---------- ICONS ----------
   function icon(kind, col) {
     const [c, g] = canvas(16, 16), P = pen(g);
     switch (kind) {
-      case 'wagon': P.r(2, 6, 12, 6, '#8a5a2a'); P.p([[2, 6], [8, 1], [14, 6]], '#d8c8a0'); P.e(4.5, 13, 2, 2, '#3a2a1a'); P.e(11.5, 13, 2, 2, '#3a2a1a'); P.r(6, 8, 4, 3, '#c0402a'); break;
+      // relics drawn under their own keys (their old icons are shared with traits, the map and the money counter)
+      case 'r_coin': RELIC_ART.r_coin(P); return finish(c, RF);
+      case 'r_clover': RELIC_ART.r_clover(P); return finish(c, RF);
+      case 'r_chest': RELIC_ART.r_chest(P); return finish(c, RF);
+      case 'r_banner': RELIC_ART.r_banner(P); return finish(c, RF);
+      case 'r_stone': RELIC_ART.r_stone(P); return finish(c, RF);
+      case 'r_belt': RELIC_ART.r_belt(P); return finish(c, RF);
+      case 'r_skull': RELIC_ART.r_skull(P); return finish(c, RF);
+      case 'wagon': RELIC_ART.wagon(P); return finish(c, RF);
       case 'coin': P.e(8, 8, 6, 6, '#f0c030'); P.e(8, 8, 3.5, 3.5, '#d89a18'); P.r(7, 5, 2, 6, '#fff0a0'); break;
       case 'gem': P.p([[8, 2], [14, 7], [8, 14], [2, 7]], col); P.p([[8, 2], [11, 7], [8, 9], [5, 7]], shade(col, 0.4)); break;
       case 'scroll': P.r(3, 4, 10, 8, '#e8d8a8'); P.e(3, 8, 1.6, 4.2, '#c8b080'); P.e(13, 8, 1.6, 4.2, '#c8b080'); P.r(5, 6, 6, 1, '#7a5a34'); P.r(5, 9, 5, 1, '#7a5a34'); break;
@@ -520,7 +747,7 @@ G.Art = (() => {
       case 'stone': P.e(8, 9, 6, 3.4, '#8a8a92'); P.l(3, 6, 13, 6, 1, '#cfd4dc'); break;
       case 'belt': P.r(1, 7, 14, 3, '#6b4a2e'); for (const x of [3, 7, 11]) P.r(x, 4, 2, 4, ['#ff4a4a', '#4a8aff', '#4cc05a'][x % 3]); break;
       case 'skull': P.e(8, 7, 5, 4.6, '#e8e0cc'); P.r(5, 10, 6, 3, '#e8e0cc'); P.r(5, 6, 2, 2, '#1a1414'); P.r(9, 6, 2, 2, '#1a1414'); break;
-      case 'pack': P.r(3, 2, 10, 12, '#b04dff'); P.r(4, 3, 8, 3, '#e8d0ff'); break;
+      case 'pack': RELIC_ART.pack(P); return finish(c, RF);
       case 'sword': P.l(3, 13, 12, 3, 2, '#dfe4ea'); P.l(4, 9, 7, 12, 1.4, '#a07a30'); break;
       case 'shield': P.p([[3, 3], [13, 3], [13, 8], [8, 14], [3, 8]], '#5a7ab0'); P.r(7, 4, 2, 8, '#c8d0dc'); break;
       case 'heart': P.e(5.5, 6, 3, 3, '#e8384a'); P.e(10.5, 6, 3, 3, '#e8384a'); P.p([[2.6, 7], [13.4, 7], [8, 14]], '#e8384a'); break;
@@ -558,14 +785,21 @@ G.Art = (() => {
         for (const [x, y] of [[13, 4], [9, 5], [9, 7]]) { P.px(x, y, '#eef0f4'); P.px(x + 1, y + 1, '#4e4e58'); }
         break; }
       case 'shop': P.r(2, 7, 12, 8, '#a06a3a'); P.p([[1, 7], [15, 7], [13, 3], [3, 3]], '#e8384a'); P.r(6, 10, 4, 5, '#2a1a14'); break;
-      case 'horn': P.p([[3, 14], [2, 10], [4, 7], [8, 4], [13, 2], [15, 6], [10, 7], [6, 9], [5, 13]], '#e8d098'); P.e(14, 4, 1.8, 2.6, '#6b4a2e'); P.l(4, 8, 6, 10, 1.2, '#8a6238'); P.l(8, 5, 9, 8, 1.2, '#8a6238'); P.l(3, 13, 5, 13, 1.4, '#c8a040'); break;
-      case 'salve': P.e(8, 10, 5.5, 4.5, '#7a5a3a'); P.r(5, 3, 6, 4, '#a07a4a'); P.r(4, 2, 8, 2, '#5a3a22'); P.e(8, 10, 3, 2.2, '#9adf7a'); P.r(6, 8, 1, 4, '#5a3a22'); P.r(10, 9, 1, 3, '#5a3a22'); break;
-      case 'medkit': P.r(2, 4, 12, 10, '#e8e0d0'); P.r(6, 2, 4, 3, '#8a8090'); P.r(7, 6, 2, 6, '#e8384a'); P.r(5, 8, 6, 2, '#e8384a'); break;
-      case 'sack': P.e(8, 10, 6, 5, '#a07a4a'); P.p([[5, 6], [11, 6], [10, 3], [6, 3]], '#8a6238'); P.r(5, 5, 6, 1, '#5a3a22'); P.e(8, 11, 2.4, 2.4, '#f0c030'); P.r(7, 10, 1, 2, '#fff0a0'); break;
-      case 'whistle': P.l(13.6, 11.6, 15, 15, 1, '#a07a4a'); P.r(2, 6, 9, 5, '#c8ccd4'); P.e(11, 9, 3.5, 3.5, '#c8ccd4'); P.e(11, 9, 1.6, 1.6, '#3a3440'); P.r(4, 6, 3, 2, '#3a3440'); break; // (its cord hangs from the round end, away from the mouthpiece)
-      case 'tmap': P.r(2, 3, 12, 10, '#e0c890'); P.r(2, 3, 2, 10, '#c8a870'); P.l(5, 11, 8, 8, 1, '#7a5a34'); P.l(8, 8, 9, 6, 1, '#7a5a34'); P.l(9, 4, 13, 8, 1.4, '#c0301a'); P.l(13, 4, 9, 8, 1.4, '#c0301a'); break;
-      case 'charter': P.r(3, 2, 10, 12, '#ece0c0'); P.e(3, 2, 1.6, 1.6, '#c8b080'); P.e(13, 14, 1.6, 1.6, '#c8b080'); P.r(5, 4, 6, 1, '#7a5a34'); P.r(5, 6, 5, 1, '#7a5a34'); P.e(10, 11, 2.6, 2.6, '#c0301a'); P.px(10, 11, '#ff8a6a'); break;
-      case 'dice': P.r(2, 5, 8, 8, '#f0ece0'); P.r(7, 2, 7, 7, '#e0dcd0'); for (const [x, y] of [[4, 7], [7, 10], [5.5, 8.5]]) P.r(x, y, 1, 1, '#1a1414'); for (const [x, y] of [[9, 4], [12, 4], [9, 7], [12, 7]]) P.r(x, y, 1, 1, '#c0301a'); break;
+      case 'horn': RELIC_ART.horn(P); return finish(c, RF);
+      case 'salve': RELIC_ART.salve(P); return finish(c, RF);
+      case 'medkit': RELIC_ART.medkit(P); return finish(c, RF);
+      case 'sack': RELIC_ART.sack(P); return finish(c, RF);
+      case 'whistle': RELIC_ART.whistle(P); return finish(c, RF);
+      case 'tmap': RELIC_ART.tmap(P); return finish(c, RF);
+      case 'charter': RELIC_ART.charter(P); return finish(c, RF);
+      case 'dice': RELIC_ART.dice(P); return finish(c, RF);
+      case 'iou': { // Snik's IOU: a curled scrap of parchment, scrawled lines, a green goblin thumbprint and a coin pinned to it
+        P.r(3, 2, 10, 12, '#3a2a1a'); P.r(4, 3, 8, 10, '#e8d8b0'); P.r(4, 3, 8, 1, '#f6ecd0'); P.r(11, 3, 1, 10, '#c8b488'); P.r(4, 12, 8, 1, '#c8b488'); // the note, lit top edge, shaded side and foot
+        P.r(12, 2, 2, 2, '#3a2a1a'); P.r(12, 3, 1, 1, '#d8c498'); P.r(2, 12, 2, 2, '#3a2a1a'); P.r(3, 12, 1, 1, '#d8c498'); // curled corners
+        for (const [y, w] of [[5, 6], [7, 5], [9, 4]]) P.r(5, y, w, 1, '#6a5a44'); // the scrawl
+        P.e(9.5, 10.5, 1.6, 1.4, '#5a8a3a'); P.px(9, 10, '#7ab04e'); // a goblin thumbprint for a signature
+        P.e(12.5, 12.5, 2.6, 2.6, '#7a5a10'); P.e(12.5, 12.5, 2, 2, '#ffd23a'); P.px(12, 11, '#fff0a0'); P.px(13, 13, '#c8941a'); // the coin pinned on
+        break; }
     }
     return finish(c, { seed: 5, noise: 0.05 });
   }

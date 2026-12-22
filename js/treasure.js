@@ -220,7 +220,7 @@
   const rollGem = (R, best, prism) => { if (R() < prism) return 'prismatic'; let r = rollRar(R); if (best) { const r2 = rollRar(R); if (G.RAR[r2].idx > G.RAR[r].idx) r = r2; } return r === 'mythic' ? 'legendary' : r; };
   function roll(node) {
     const s = RN.s, R = rngFor('treasure:' + node.id), kind = node.type === 'trove' ? 'trove' : R() < T.trove ? 'trove' : 'chest', w = world(), st = s.stage | 0, map = RN.has('treasuremap'); // (older saves may hold a 'trove' node)
-    const t = { node: node.id, stage: st, kind, trap: R() < T.trap[kind], phase: 'closed', open: [], prizes: [], taken: false, paid: false };
+    const t = { node: node.id, stage: st, kind, trap: R() < (RN.luck ? RN.luck(T.trap[kind], false) : T.trap[kind]), phase: 'closed', open: [], prizes: [], taken: false, paid: false };
     if (kind === 'chest') { // one modest prize
       const x = R();
       if (x < 0.4) t.prizes.push({ type: 'gold', amount: 8 + Math.floor(R() * 6) + 2 * w + (map ? 6 : 0) });

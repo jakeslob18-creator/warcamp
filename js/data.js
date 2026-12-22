@@ -115,13 +115,13 @@ G.SPELLS = {
 for (const k in G.SPELLS) G.SPELLS[k].id = k;
 
 G.RELICS = {
-  haggler:   { name: 'Haggler\'s Coin', desc: 'First reroll in every shop is free.', icon: 'coin' },
-  clover:    { name: 'Four-Leaf Clover', desc: 'Doubles the chance of Epic, Legendary and Mythic cards (6x at elite merchants).', icon: 'clover' },
-  warchest:  { name: 'War Chest', desc: 'Interest cap raised from $5 to $10.', icon: 'chest' },
-  banner:    { name: 'War Banner', desc: '+2 team size.', icon: 'banner' },
-  whetstone: { name: 'Whetstone', desc: 'All your units deal +15% damage.', icon: 'stone' },
-  bandolier: { name: 'Bandolier', desc: '+1 spell slot.', icon: 'belt' },
-  trophies:  { name: 'Trophy Rack', desc: '+$3 after every won battle.', icon: 'skull' },
+  haggler:   { name: 'Haggler\'s Coin', desc: 'First reroll in every shop is free.', icon: 'r_coin' },
+  clover:    { name: 'Four-Leaf Clover', desc: 'Doubles the chance of Epic, Legendary and Mythic cards (6x at elite merchants).', icon: 'r_clover' },
+  warchest:  { name: 'War Chest', desc: 'Interest cap raised from $5 to $10.', icon: 'r_chest' },
+  banner:    { name: 'War Banner', desc: '+2 team size.', icon: 'r_banner' },
+  whetstone: { name: 'Whetstone', desc: 'All your units deal +15% damage.', icon: 'r_stone' },
+  bandolier: { name: 'Bandolier', desc: '+1 spell slot.', icon: 'r_belt' },
+  trophies:  { name: 'Trophy Rack', desc: '+$3 after every won battle.', icon: 'r_skull' },
   bigpacks:  { name: 'Overstuffed Packs', desc: 'Packs show one extra card.', icon: 'pack' },
   warhorn:       { name: 'War Horn', desc: 'Your units deal +25% damage for the first 8s of each battle.', icon: 'horn' },
   ironskin:      { name: 'Ironbark Salve', desc: 'All your units +6 armor.', icon: 'salve' },
@@ -130,7 +130,8 @@ G.RELICS = {
   whistle:       { name: "Tamer's Whistle", desc: 'Taming chance 75% instead of 50%.', icon: 'whistle' },
   treasuremap:   { name: 'Treasure Map', desc: 'Treasure caches give +$6 gold, and +$4 gold alongside gems, scrolls and recruits.', icon: 'tmap' },
   charter:       { name: 'Guild Charter', desc: 'Elite merchants stock one extra card (6 slots).', icon: 'charter' },
-  dice:          { name: 'Loaded Dice', desc: 'Rerolls never cost more than $5.', icon: 'dice' },
+  dice:          { name: 'Loaded Dice', desc: 'Luck is on your side: chance-based events lean 25% your way (coin flips, card tricks, rickety bridges, taming, chests, catches). Not contests of skill.', icon: 'dice' },
+  iou:           { name: "Snik's IOU", desc: 'Rerolls never cost more than $5.', icon: 'iou' },
 };
 for (const k in G.RELICS) G.RELICS[k].id = k;
 

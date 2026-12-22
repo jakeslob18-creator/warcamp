@@ -596,6 +596,12 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Dragons turning between breath passes do a stall turn instead of a flat mirror flip: the nose pitches up into a short climb (height scaled to the dragon) until it points straight up, it turns about its upright body (the body narrows to 0.8 at most; the far side grows out from behind as a solid, slightly darker mirror and folds away), then pitches back down to level facing the other way. Speed drops to zero at the top, the facing switches at the midpoint, the flame is off and the jaws shut for the whole turn, and breath resumes from the side the head faces (battle.js turn timer, motion.js pose, fx.js draw). Every flying dragon, tier and direction, and the skeleton dragon and chimera, which share the pass.
 
+## v0.9.19.16
+
+- Loaded Dice is now a luck relic: chance-based events lean 25% your way (RN.luck(p, good) in run.js; a good chance x1.25, at most 95%, a bad one x0.75). Covers the Old Goblin's coin flips (money and relic; the result is decided first and the coin lands to match), the Trickster's cheat roll, the Rotten Bridge, taming after a beast den, chest and trove mimics, goblins in the Rustling Bush and junk catches while fishing. The arm wrestle is skill and is left alone, as are background rolls (which event or shop stock comes up) and loot quality. The coin, bridge, Trickster and taming texts mention the Dice.
+- New relic, Snik's IOU (iou): rerolls never cost more than $5 (the cap the Dice used to give). Parchment scrap with a goblin thumbprint and a pinned coin.
+- Every relic icon redrawn with more detail and hand shading (art.js relic section). Seven relics that shared an icon with trait badges, the money counter, the boss node or cache chests now use relic-only icons (r_coin, r_clover, r_chest, r_banner, r_stone, r_belt, r_skull), so those other icons are unchanged.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

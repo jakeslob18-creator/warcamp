@@ -845,7 +845,9 @@
   function rollCatch(rnd, st, allowTurtle) {
     const forced = SEA.forceCatch && SEA.forceCatch.length ? SEA.forceCatch.shift() : null; // (test scripts: queue up what bites next)
     if (forced === 'turtle' || (!forced && allowTurtle && rnd() < SEA.TURTLE)) return { id: 'turtle', name: 'DRAGON TURTLE!' };
-    let x = rnd() * CATCH.reduce((a, e) => a + e[2], 0), c = CATCH[0]; for (const e of CATCH) { x -= e[2]; if (x <= 0) { c = e; break; } }
+    // Loaded Dice: junk (boots, kelp) bites 25% less often
+    const dice = RN().s && RN().s.relics.includes('dice'), wt = (e) => (dice && (e[0] === 'boots' || e[0] === 'kelp') ? e[2] * 0.75 : e[2]);
+    let x = rnd() * CATCH.reduce((a, e) => a + wt(e), 0), c = CATCH[0]; for (const e of CATCH) { x -= wt(e); if (x <= 0) { c = e; break; } }
     if (forced) c = CATCH.find((e) => e[0] === forced) || c;
     const w = worldOf(st), o = { id: c[0], name: c[1], desc: c[3], gold: 0 };
     if (c[0] === 'fish') o.gold = 2 + ((rnd() * 3) | 0) + w;
@@ -855,6 +857,7 @@
     if (c[0] === 'card') o.card = RN().randomCard('unit');
     return o;
   }
+  SEA._rollCatch = rollCatch; // (test scripts: the catch odds)
   // tiny catch icons (16x16)
   function catchIcon(id) {
     const key = 'ci:' + id; if (CACHE.has(key)) return CACHE.get(key); const [c, g] = A.canvas(16, 16), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };

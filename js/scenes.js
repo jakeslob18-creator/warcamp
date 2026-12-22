@@ -178,7 +178,7 @@ G.BattleScene = (kind, col = 0) => {
       if (G.Econ && !fake) res.lines.push(...G.Econ.lines(B)); // economy units: wages, steals, bounties, interest (js/units/econ.js)
       res.total = res.lines.reduce((a, l) => a + l[1], 0);
       if (!fake) { s.money += res.total; s.stats.wins++; }
-      if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: w.tame || w.tier /* tamed a tier below the alpha you beat */ }, chance: Math.min(0.95, (RN.has('whistle') ? 0.75 : 0.5) + (placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid) ? 0.25 : 0)), rolled: false }; res.tame.ok = RN.rnd() < res.tame.chance; }
+      if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: w.tame || w.tier /* tamed a tier below the alpha you beat */ }, chance: Math.min(0.95, (RN.has('whistle') ? 0.75 : 0.5) + (placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid) ? 0.25 : 0)), rolled: false }; if (RN.luck) res.tame.chance = RN.luck(res.tame.chance); res.tame.ok = RN.rnd() < res.tame.chance; } // (Loaded Dice: x1.25, at most 95%)
     }
     if (kind === 'tutorial') { s.started = true; delete s.opening; RN.genMap(); }
     if (kind === 'mimic' && !SEAK && G.Treasure) G.Treasure.onFight(won); // a treasure node's mimics (js/treasure.js): won -> its hoard waits; lost -> gone
@@ -426,7 +426,7 @@ G.BattleScene = (kind, col = 0) => {
     if (done && G.quip && y + 62 + res.lines.length * LS < y + 156 && !(res.tame && res.t <= res.lines.length * 0.35 + 1.2)) G.flavorText(c, `"${res.quip || (res.quip = G.quip('win'))}"`, x + w / 2, y + (res.tame ? 171 : 168), w - 40, { size: 10.5, col: '#ffcf8a', lines: 1 });
     if (done && res.tame) {
       const ty = y + 150, rolled = res.t > res.lines.length * 0.35 + 1.2;
-      if (!rolled) G.txt(c, `Attempting to tame (${Math.round(res.tame.chance * 100)}%)` + '.'.repeat(1 + ((t * 4) | 0) % 3), (x + w / 2), ty, '#cfe4ff', 13, 'center');
+      if (!rolled) G.txt(c, `Attempting to tame (${Math.round(res.tame.chance * 100)}%${RN.has('dice') ? ', Loaded Dice' : ''})` + '.'.repeat(1 + ((t * 4) | 0) % 3), (x + w / 2), ty, '#cfe4ff', 13, 'center');
       else { if (!res.tame.rolled) { res.tame.rolled = true; G.Sfx.play(res.tame.ok ? 'tierup' : 'deny'); }
         G.txt(c, res.tame.ok ? `Tamed! ${G.unitName ? G.unitName(G.UNITS[res.tame.card.id], res.tame.card.tier || 1) : G.UNITS[res.tame.card.id].name} (${G.RAR[G.UNITS[res.tame.card.id].rarity].name}, Tier ${res.tame.card.tier || 1}) joins your army` : `It broke free and fled (${Math.round(res.tame.chance * 100)}% chance)`, (x + w / 2), ty, res.tame.ok ? '#7dff8a' : '#ff9a9a', 13, 'center'); }
       if (!rolled) return;

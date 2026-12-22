@@ -40,7 +40,7 @@
     const s = RN.s, R = G.Art.rng((((s.seed | 0) >>> 0) ^ Math.imul((s.node | 0) + 11, 40503) ^ 0x5bd1e995) | 0); R(); R();
     const rr = () => { const w = RN.rarityOdds(); let x = R() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return G.RARITIES[i].id; } return 'common'; };
     const b = { node: s.node, phase: 'closed' };
-    if (R() < BUSH.gob) { b.out = 'gobs'; return b; }
+    if (R() < (RN.luck ? RN.luck(BUSH.gob, false) : BUSH.gob)) { b.out = 'gobs'; return b; } // (Loaded Dice: fewer startled goblins)
     const y = R();
     if (y < 0.45) { b.out = 'gold'; b.amount = 6 + Math.floor(R() * 7); }
     else if (y < 0.72) { const r = rr(); b.out = 'gem'; b.gem = r === 'mythic' ? 'legendary' : r; }
