@@ -1,13 +1,13 @@
 // js/pixframe.js : card borders drawn in true pixels (one cell = a whole number of screen pixels), each rarity its own stuff:
 // lashed sticks, mossy stone, riveted copper, silver grown over with crystals, gold held by claws, platinum with horns and
 // rubies; red gold for the greater relics.
-//   G.CARD_FRAME: 'pixel' (these, the default) or 'smooth' (the shaded, carved frames of js/cards.js); G.setCardFrame(id) changes and remembers it
+//   G.CARD_FRAME: 'smooth' (the shaded, carved frames of js/cards.js, the default) or 'pixel' (these); G.setCardFrame(id) changes and remembers it
 // G.pixFrame(rarity, rar, w, h, kind, opt, K, b) -> the same record buildFrame gives: { cv, b, R, gems, pad, K, sil, mat, holes, S, dim }, and above, below: how far it reaches past the card's box (logical px)
 (() => {
   const G = window.G;
-  G.CARD_FRAMES = [['pixel', 'Pixel'], ['smooth', 'Smooth']]; const KEY = 'warcamp_card_border';
-  G.CARD_FRAME = 'pixel'; try { if (localStorage.getItem(KEY) === 'smooth') G.CARD_FRAME = 'smooth'; } catch (e) { /* no storage */ }
-  G.setCardFrame = (id) => { G.CARD_FRAME = id === 'smooth' ? 'smooth' : 'pixel'; try { localStorage.setItem(KEY, G.CARD_FRAME); } catch (e) { /* no storage */ } if (G._clearFrames) G._clearFrames(); };
+  G.CARD_FRAMES = [['smooth', 'Smooth'], ['pixel', 'Pixel']]; const KEY = 'warcamp_card_border';
+  G.CARD_FRAME = 'smooth'; try { if (localStorage.getItem(KEY) === 'pixel') G.CARD_FRAME = 'pixel'; } catch (e) { /* no storage */ }
+  G.setCardFrame = (id) => { G.CARD_FRAME = id === 'pixel' ? 'pixel' : 'smooth'; try { localStorage.setItem(KEY, G.CARD_FRAME); } catch (e) { /* no storage */ } if (G._clearFrames) G._clearFrames(); };
 
   const HX = new Map(), rgb = (h) => { let v = HX.get(h); if (!v) { v = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), h.length > 7 ? parseInt(h.slice(7, 9), 16) : 255]; HX.set(h, v); } return v; };
   const hex = (r, g, b) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');

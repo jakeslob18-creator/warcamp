@@ -495,7 +495,7 @@ const GOLD_TIP = { k: 'gold', pol: 0, name: 'Your gold', col: '#ffd23a', desc: '
 
 // ---------- SHOP ART: Snik's travelling stall ----------
 // The shop is Snik the goblin trader's roadside stall: the land of the stage behind (js/backs.js),
-// a striped awning that sways in the wind, lanterns and hanging wares, a shelf for the cards, a cloth-covered table for
+// a striped awning that sways in the wind, lanterns, a shelf for the cards, a cloth-covered table for
 // the relic and packs, his wagon, and Snik himself in 2x pixels (rubs his hands, darts his eyes, blinks, twitches an ear,
 // talks in a typed-out speech bubble). The elite stall is the same cart dressed up: purple and gold, finer hat, monocle.
 // Everything takes the shop layout L (see layout() in G.ShopScene) and draws at logical resolution.
@@ -587,9 +587,9 @@ G.ShopArt = (() => {
   // ---- the bookcase behind Snik: a tall case of shelves (books, a leaning one, stacks, and trinkets: potions, a skull, a
   // candle, a scroll, a little chest, a jar of eyeballs, coins, a crystal ball), pixel art at 1 px per game px, made once per
   // stall size. One spot on a low shelf at its left (where he can't hide it) is kept for his golden trinket (toySpot). ----
-  const CASE_RH = 30, caseCv = {};
+  const CASE_RH = 30, caseCv = {}; // (the books' measure; a tall case has more air above them)
   const caseGeom = (L) => { const x0 = L.MX - 3, top = L.AWB + 20, y1 = L.TS - 5, w = Math.max(0, G.W - 7 - x0), h = Math.max(0, y1 - top);
-    const boards = []; for (let b = h - 4; b - CASE_RH >= 6; b -= CASE_RH) boards.push(b); return { x0, top, w, h, boards }; };
+    const boards = [], rh = h > 4 * CASE_RH + 10 ? 40 : CASE_RH; for (let b = h - 4; b - rh >= 6; b -= rh) boards.push(b); return { x0, top, w, h, boards }; };
   // where the trinket lies (game px, its left end and the shelf top it rests on), or null if the case is too small
   function toySpot(L) { const G0 = caseGeom(L); if (G0.boards.length < 2 || G0.w < 40) return null; return { x: G0.x0 + 4, y: G0.top + G0.boards[1], w: 18 }; }
   function bookcase(c, t, L, P) {
@@ -604,14 +604,14 @@ G.ShopArt = (() => {
       const WD = el ? ['#3a2246', '#2a1636', '#4e2e5e', '#1c0e26'] : ['#5a3a22', '#462c18', '#76502e', '#2e1c10']; // case wood: body, back, lit edge, dark
       // the case: back boards, side posts, a cornice
       px(0, 0, W, H, O); px(2, 3, W - 4, H - 3, WD[1]);
-      for (let x = 2; x < W - 2; x += 9) px(x, 3, 1, H - 3, shade(WD[1], -0.25));
+      for (let x = 2; x < W - 2; x += 18) px(x, 3, 1, H - 3, shade(WD[1], -0.14));
       px(0, 0, 3, H, WD[0]); px(0, 0, 1, H, WD[2]); px(W - 3, 0, 3, H, WD[0]); px(W - 1, 0, 1, H, WD[3]);
       px(0, 0, W, 3, WD[0]); px(0, 0, W, 1, WD[2]); px(0, 3, W, 1, O);
-      const BOOK = el ? ['#5a2a7a', '#2a3a7a', '#7a2a4a', '#2a6a6a', '#8a6a2a', '#3a1a4a', '#6a4aa0'] : ['#7a2a2a', '#2a4a7a', '#3a6a3a', '#8a5a22', '#4a2a5a', '#2a5a5a', '#6a3a22', '#9a8a5a'];
-      const GOLD = el ? '#ffd86a' : '#d8a838';
+      const BOOK = el ? ['#472a62', '#33305e', '#57284e', '#3c2350'] : ['#5e2c26', '#33404c', '#3e4a30', '#6b4624']; // (a few quiet leathers)
+      const GOLD = el ? '#ffd86a' : '#d8a838', BAND = el ? '#8a6a5a' : '#8a6430';
       const book = (x, by, bw, bh, col) => { px(x, by - bh, bw, bh, O); px(x + 1, by - bh + 1, bw - 1, bh - 1, col); px(x + 1, by - bh + 1, 1, bh - 1, shade(col, 0.18)); px(x + 1, by - bh + 1, bw - 1, 1, shade(col, 0.28));
-        if (bw >= 3 && rnd() < 0.7) { const gy = by - bh + 3 + ((rnd() * 2) | 0); px(x + 1, gy, bw - 1, 1, GOLD); if (bh > 11) px(x + 1, by - 4, bw - 1, 1, GOLD); } };
-      const lean = (x, by, bh, col) => { for (let k = 0; k < bh; k++) { const sx = x + Math.floor(k / 3); px(sx, by - 1 - k, 4, 1, O); if (k > 0 && k < bh - 1) px(sx + 1, by - 1 - k, 2, 1, k % 5 === 3 ? GOLD : col); } return Math.floor(bh / 3) + 4; };
+        if (bw >= 3 && rnd() < 0.5) px(x + 1, by - bh + 4, bw - 1, 1, BAND); };
+      const lean = (x, by, bh, col) => { for (let k = 0; k < bh; k++) { const sx = x + Math.floor(k / 3); px(sx, by - 1 - k, 4, 1, O); if (k > 0 && k < bh - 1) px(sx + 1, by - 1 - k, 2, 1, k === 3 ? BAND : col); } return Math.floor(bh / 3) + 4; };
       const stack = (x, by) => { const n = 2 + ((rnd() * 3) | 0); let y = by, mw = 0; for (let k = 0; k < n; k++) { const bw = 9 + ((rnd() * 4) | 0), bh = 2 + ((rnd() * 2) | 0), ox = (rnd() * 2) | 0, col = pick(BOOK);
         px(x + ox, y - bh - 1, bw, bh + 1, O); px(x + ox + 1, y - bh, bw - 2, bh, col); px(x + ox + 1, y - bh, bw - 2, 1, shade(col, 0.25)); px(x + ox + 2, y - bh + (bh > 2 ? 1 : 0), 1, 1, '#e8dcc0'); y -= bh + 1; mw = Math.max(mw, bw + ox); } return mw + 1; };
       const TR = {
@@ -637,21 +637,17 @@ G.ShopArt = (() => {
       g0.boards.forEach((b, r) => {
         // the board: a lit top edge, its front, a shadow under it on the back panel
         px(2, b, W - 4, 1, WD[2]); px(2, b + 1, W - 4, 2, WD[0]); px(2, b + 3, W - 4, 1, O); px(2, b + 4, W - 4, 2, 'rgba(0,0,0,0.35)');
-        const res = r === 1 ? 24 : 3; // (row 1 keeps its left end clear for the golden trinket)
-        let x = res;
-        while (x < W - 6) {
-          const room = W - 4 - x, q = rnd();
-          if (q < 0.5) { const n = 2 + ((rnd() * 5) | 0); for (let k = 0; k < n && x < W - 7; k++) { const bw = 2 + ((rnd() * 3) | 0), bh = Math.round(CASE_RH * (0.42 + rnd() * 0.4)); if (bw + 1 > W - 4 - x) break; book(x, b, bw + 1, bh, pick(BOOK)); x += bw + 1; }
-            if (rnd() < 0.25 && W - 4 - x > 10) x += lean(x, b, Math.round(CASE_RH * 0.62), pick(BOOK)) + 1; }
-          else if (q < 0.62 && room > 14) x += stack(x, b);
-          else { if (used.size >= KINDS.length) used.clear(); let k = pick(KINDS), tries = 0; while (used.has(k) && tries++ < 12) k = pick(KINDS); used.add(k); if (room < 12) { x += 2; continue; } x += TR[k](x, b) + 1; }
-          x += (rnd() * 3) | 0;
-        }
+        // each shelf holds two things, one on either side of him: a short row of books, and across from it a trinket or a small stack.
+        // The boards behind him stay bare, and so does the corner behind the spare wheel, so he stands out
+        const mid = W / 2 + 3, wide = Math.max(0, W / 2 - 34), res = r === 1 ? 26 : 6, books = (r + (G.Run.s.stage | 0)) % 2; // (row 1 keeps its left end clear for the golden trinket)
+        const row = (x, x1) => { const n = 3 + ((rnd() * 3) | 0); for (let k = 0; k < n; k++) { const bw = 4 + ((rnd() * 2) | 0); if (x + bw > x1) return; book(x, b, bw, Math.round(CASE_RH * (0.46 + rnd() * 0.2)), pick(BOOK)); x += bw; } if (rnd() < 0.5 && x + 11 < x1) lean(x, b, Math.round(CASE_RH * 0.5), pick(BOOK)); };
+        const thing = (x) => { if (rnd() < 0.25) { stack(x, b); return; } let k = pick(KINDS), tries = 0; while (used.has(k) && tries++ < 20) k = pick(KINDS); used.add(k); TR[k](x, b); };
+        if (res + 14 < wide) { if (books === 0 && r !== 1) row(res, wide); else if (r !== 1) thing(res + ((rnd() * Math.max(1, wide - res - 14)) | 0)); }
+        if (b < H - 44 || W < 110) { const x0 = Math.round(mid + 31); if (x0 + 14 < W - 6) { if (books === 1 || r === 1) row(Math.max(x0, W - 27), W - 4); else thing(Math.max(x0, W - 18)); } }
       });
-      for (const b of g0.boards) for (let x = 3; x < W - 3; x++) { const k = (x - 3) % 6; px(x, b + 3, 1, k === 0 ? 1 : k === 1 || k === 5 ? 2 : 3, k === 0 ? P.trim : P.cloth); if (k === 3) px(x, b + 6, 1, 1, P.trim); } // a scalloped cloth edging on every shelf
       { const up = g0.boards.length ? g0.boards[g0.boards.length - 1] - 26 : 0; if (up > 22 && G.ShopBack) { px(3, 4, W - 6, 1, WD[3]); g.drawImage(G.ShopBack.hang(W - 8, Math.min(30, up), el, G.Run.s.stage | 0), 4, 5); } } // wares hung in its open top
       // a little shading: darker toward the bottom and the sides, so the case sits back behind him
-      const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, 'rgba(0,0,0,0.05)'); sg.addColorStop(1, 'rgba(0,0,0,0.22)'); g.fillStyle = sg; g.fillRect(2, 3, W - 4, H - 3);
+      const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, 'rgba(0,0,0,0.12)'); sg.addColorStop(1, 'rgba(0,0,0,0.34)'); g.fillStyle = sg; g.fillRect(2, 3, W - 4, H - 3);
       caseCv[key] = A;
     }
     const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(A.cv, g0.x0, g0.top); c.imageSmoothingEnabled = sm;
@@ -729,17 +725,6 @@ G.ShopArt = (() => {
     c.save(); c.globalCompositeOperation = 'lighter';
     pts.forEach(([x, y], i) => { const f = 0.22 + Math.sin(t * 7 + i * 2.1) * 0.035 + Math.sin(t * 13.3 + i) * 0.025, gr = c.createRadialGradient(x, y, 1, x, y, 54); gr.addColorStop(0, `rgba(${P.glow},${f})`); gr.addColorStop(0.35, `rgba(${P.glow},${f * 0.4})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x - 54, y - 54, 108, 108); });
     c.restore();
-  }
-  // wares on strings from the awning: 1 clay pot, 2 fang charm on a gold ring, 3 coin pouch
-  function ware(c, t, x, y, kind, i) {
-    const len = 8 + (i % 2) * 3, wx = x + Math.round(Math.sin(t * 1.4 + i * 2.1) * 1.1), yy = y + len, O = '#140c10';
-    R(c, x, y, 1, len - 2, '#c8b890'); R(c, wx, y + len - 3, 1, 3, '#c8b890');
-    if (kind === 2) { R(c, wx - 3, yy, 7, 7, O); R(c, wx - 2, yy + 1, 5, 5, '#ffd23a'); R(c, wx - 1, yy + 2, 3, 3, O); R(c, wx - 2, yy + 1, 2, 1, '#fff2a0');
-      R(c, wx - 2, yy + 7, 5, 6, O); R(c, wx - 1, yy + 7, 3, 4, '#f4ecd8'); R(c, wx, yy + 11, 1, 1, '#f4ecd8'); R(c, wx - 1, yy + 8, 1, 2, '#ffffff'); }
-    else if (kind === 3) { R(c, wx - 4, yy + 2, 9, 9, O); R(c, wx - 3, yy + 3, 7, 7, '#8a5a2a'); R(c, wx - 3, yy + 3, 7, 1, '#a8743a'); R(c, wx - 2, yy, 5, 3, O); R(c, wx - 1, yy + 1, 3, 1, '#c89a3a'); R(c, wx - 3, yy + 2, 7, 1, '#d8a838');
-      R(c, wx - 1, yy + 5, 2, 2, '#ffd23a'); R(c, wx + 1, yy + 7, 1, 1, '#ffd23a'); R(c, wx - 3, yy + 9, 7, 1, '#5a3a1a'); }
-    else { R(c, wx - 3, yy, 7, 2, O); R(c, wx - 5, yy + 2, 11, 9, O); R(c, wx - 4, yy + 3, 9, 7, '#b8643a'); R(c, wx - 2, yy + 1, 5, 1, '#d8844a'); R(c, wx - 4, yy + 3, 9, 1, '#d8844a');
-      R(c, wx - 4, yy + 4, 1, 4, '#e0a070'); R(c, wx - 4, yy + 6, 9, 1, '#7a3a20'); R(c, wx - 3, yy + 9, 7, 1, '#7a3a20'); }
   }
   // a paper price tag on a string, hung in a slot's plate box (x, y, w x 24)
   // cardB: the bottom of the card above it; the pin hangs just under that card's frame (its tab and bottom gem), never on it
@@ -901,7 +886,7 @@ G.ShopArt = (() => {
     else { pg([[-9, hy + 1], [-7, hy - 10], [-2, hy - 12], [5, hy - 11], [9, hy + 1]], O); pg([[-8, hy], [-6, hy - 9], [-2, hy - 11], [5, hy - 10], [8, hy]], P.hat); pg([[2, hy - 10], [5, hy - 10], [8, hy], [3, hy]], P.hatD); r(-8, hy - 3, 16, 2, P.band); }
     el(0, hy, 15, 2, O); el(0, hy, 14, 1, P.hatD); r(-13, hy - 1, 26, 1, P.hat); r(-16, hy + 1, 3, 1, P.hatD); r(14, hy + 1, 3, 1, P.hatD); r(-16, hy + 2, 2, 1, O); r(15, hy + 2, 2, 1, O);
   }
-  return { PAL, LINES, LINES_E, MOOD, backdrop, wagon, shelfAndTable, awning, sign, lantern, glows, ware, priceTag, plaque, note, bubble, snik, toySpot, toy };
+  return { PAL, LINES, LINES_E, MOOD, backdrop, wagon, shelfAndTable, awning, sign, lantern, glows, priceTag, plaque, note, bubble, snik, toySpot, toy };
 })();
 
 // ---------- SHOPS ----------
@@ -998,11 +983,10 @@ G.ShopScene = (opts = {}) => {
       ART.shelfAndTable(c, t, L, P);
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'hands');
       G.hit(ox - 12 * sc, oy - 46 * sc, 24 * sc, 44 * sc, { click: () => { if (!talk || talk.cat !== 'poke') say('poke'); } });
-      // shelf card x (elite's 3 cards sit centred); lanterns hang in the gaps between them, a ware in the middle gap or the left margin
+      // shelf card x (elite's 3 cards sit centred); lanterns hang in the gaps between them
       const nC = sh().slots.filter((o) => o.card).length, rx1 = (i) => Math.round(L.x0 + ((L.n - nC) * (cw + L.gap)) / 2 + i * (cw + L.gap));
-      const lights = [], gx = (i) => Math.round(rx1(i) + cw + L.gap / 2), wk = elite ? 2 : s.stage % 2 ? 3 : 1, lm = rx1(0) - (L.RX + 5);
-      if (L.gap >= 12 && nC >= 2) { lights.push(ART.lantern(c, t, gx(0), L.AWB - 3, 0, P)); if (nC >= 3) lights.push(ART.lantern(c, t, gx(nC - 2), L.AWB - 3, 1, P));
-        if (nC >= 4) ART.ware(c, t, gx(1), L.AWB - 1, wk, 3); else if (lm >= 16) ART.ware(c, t, Math.round(L.RX + 5 + lm / 2), L.AWB - 1, wk, 3); }
+      const lights = [], gx = (i) => Math.round(rx1(i) + cw + L.gap / 2);
+      if (L.gap >= 12 && nC >= 2) { lights.push(ART.lantern(c, t, gx(0), L.AWB - 3, 0, P)); if (nC >= 3) lights.push(ART.lantern(c, t, gx(nC - 2), L.AWB - 3, 1, P)); }
       lights.push(ART.lantern(c, t, G.W - 16, L.AWB - 3, 2, P));
       ART.awning(c, t, L, P); ART.sign(c, t, L, P); ART.glows(c, t, lights, P);
       // ---- sidebar ----

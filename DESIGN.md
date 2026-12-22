@@ -801,6 +801,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.39
 - weapons stuck in a body stay in the very spot they hit, on that side of it: each picture keeps the forms it is made of (G.Hy.geo), a weapon is fixed to one of them (limb, mass or wing skin) and found again in every view and pose, each of its pixels hidden by what is nearer to you (js/wounds.js; tests work/stick)
 
+## v0.9.40
+- the shop's background is quieter: the land behind the stall loses strength with distance (js/backs.js veil), one crate and a sack instead of goods in every gap, fewer trees, houses, tufts, teeth of rock and drifting specks; the bookcase holds two things a shelf, one on either side of Snik, in a few quiet leathers, with four or five wares on its rail (js/scenes.js)
+- smooth card borders are the default, pixel ones a choice in the settings (js/pixframe.js)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
