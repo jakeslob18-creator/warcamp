@@ -91,7 +91,7 @@ G.Battle = function (cfg) {
       hp, maxhp: hp, atk, armor: st.armor + armorAdd, armorAdd, hpMul: st.hp ? hp / st.hp : 1, atkMul0: st.atk ? atk / st.atk : 1,
       range: def.range * K, speed: def.speed * K * (0.9 + R() * 0.2), aspd: def.aspd, atkT: 0.3 + R() * def.aspd,
       mana: 0, manaMax: def.ability ? def.ability.mana : 0, face: team ? -1 : 1, spr, rad, wrad: rad / shrink, big, foot: fs, // wrad: its weight class (the radius before the big-unit shrink) for knockback, stun and sweep rules
-      hover, alt: hover && !(spr.fly && G.Turn && G.Turn.foldOf(spr)) ? 24 : 0, aloft: false, tk: null, sw: null, fm: null, /* (wings of flesh and feather start on the ground and jump up: 'on the wing', below) */ poiseD: 0, grounded: 0, stun: 0,
+      hover, alt: hover && !G.Wings.has(spr) ? 24 : 0, aloft: false, tk: null, sw: null, fm: null, /* (wings of flesh and feather start on the ground and jump up: 'on the wing', below) */ poiseD: 0, grounded: 0, stun: 0,
       unarmed: false, invis: def.rogue ? 7 : 0, stalk: def.cls === 'assassin' && !def.rogue ? 8 : 0, wounds: [], burn: 0, burnDps: 0, buffs: [], anim: R() * 4, swing: 0, flash: 0,
       alive: true, tgt: null, retarget: 0, shotMul: 1, leapMul: 0, channel: null, pend: null, moving: false, heavy: !!def.heavy || big,
       stride: R() * 4, footSide: 1, after: 0, pounceChain: 0,
@@ -197,6 +197,7 @@ G.Battle = function (cfg) {
   function throwHand(u) { // where the shot leaves: the hand of the windup frame, moved with the body's pose, in world space (x, ground y, height z)
     const A = u.throwA, f = G.throwFrame ? G.throwFrame(u, 'wind') : null, fr = f || u.spr.walk[0];
     let lx, ly; if (fr.hand) [lx, ly] = G.handPt(fr); else if (A.style === 'head' && fr.face) { lx = fr.face.x - fr.ax + fr.face.r * 0.8; ly = fr.face.y - fr.ay + fr.face.r * 0.4; } else { const tp = A.style === 'scoop' ? G.holdPoint(u, fr) : G.topPoint(fr); lx = tp[0]; ly = tp[1]; }
+    if (u._hC && B.time - u._hAt < 0.1 && A.style !== 'arm') return { x: u.x + u._hC[0], y: u.y, z: Math.max(2, -u._hC[1]) }; // (it was drawn there just now: js/props.js)
     const vf = G.Motion ? G.Motion.faceOf(u) : u.face, [hx, hy] = G.Motion ? G.Motion.xf(u, lx, ly, B.time, B) : [lx, ly];
     return { x: u.x + vf * hx, y: u.y, z: Math.max(2, u.alt + u.z - hy) };
   }
@@ -211,7 +212,7 @@ G.Battle = function (cfg) {
       faceTo(u, t.x, 1);
       if (A.t >= A.T1) {
         A.done = true; const h = throwHand(u), o = Object.assign({}, A.o, { x: h.x, y: h.y, z: h.z, sx: h.x, sy: h.y, sz: h.z, dir: u.face });
-        if (o.kind === 'weapon' && !o.img && G.weaponImg) o.img = G.weaponImg(u);
+        if (o.kind === 'weapon' && !o.img && G.weaponImg) o.img = G.weaponImg(u); if (o.kind === 'boulder' && !o.img && A.img) o.img = A.img; // (the very lump it tore up)
         shoot(u, t, o); FX.dust(u.x + u.face * 2, u.y, A.style === 'arm' ? 3 : 5); // (shoot plays the throw)
         if (A.opt.unarm) { u.unarmed = true; u.item = { flying: true, t0: B.time }; } // empty-handed until it comes down (a miss: off to fetch it; a hit: it's gone)
         if (o.kind === 'weapon') G.THROW.stats.throws++; else if (o.kind === 'boulder') G.THROW.stats.boulders++; else if (o.kind === 'rock') G.THROW.stats.rocks++;
@@ -969,7 +970,7 @@ G.Battle = function (cfg) {
       angel: { mix: [0.5, 0.5, 0], blow: 1, meet: 1.05 }, planetar: { mix: [0.52, 0.48, 0], blow: 0.88, meet: 1.2 }, imp: { mix: [0.55, 0.45, 0], blow: 0.95, meet: 1.45 }, fiend: { mix: [0.36, 0.3, 0.34], blow: 1, meet: 1.25 }, beast: { mix: [0.32, 0.36, 0.32], blow: 1.08, meet: 1.12 } },
     dash: 2.15, dashMin: 84, low: [4.4, 8], linger: 0.24, after: 0.7, brace: 0.45, stay: 3, stand: [2.8, 5.2], catchUp: 2, turn: [7, 2.4], crouch: [0.1, 0.15], leap: [0.2, 0.2] }, G.FLIGHT || {});
   const FLT = G.FLIGHT, clamp1 = (v, a, b) => (v < a ? a : v > b ? b : v), ease2 = (q) => q * q * (3 - 2 * q);
-  function winged(u) { return !!(u.spr && u.spr.fly && G.Turn && G.Turn.foldOf && G.Turn.foldOf(u.spr)); }
+  function winged(u) { return !!(u.spr && G.Wings.has(u.spr)); }
   const bulkOf = (u) => clamp1(((u.spr.h || 30) - 20) / 70, 0, 1), fightAlt = (u) => 24 + 5 * bulkOf(u); // bulk: 0 an imp .. 1 a grown dragon
   const doing = (u, k, p) => { const f = u.fm || (u.fm = { k: '', p: 0, at: 0 }); f.k = k; f.p = p; f.at = B.time; };
   const diveKind = (u) => { const s = u.def.sprite || ''; return s === 'elf_eagleknight' ? 'lancer' : /^(elf_|cel_phoenix)/.test(s) ? 'bird' : /^wyvern/.test(s) ? 'wyvern' : /dragon/.test(s) ? 'dragon' : s === 'cel_planetar' ? 'planetar' : /^cel_/.test(s) ? 'angel' : s === 'dm_imp' ? 'imp' : /^dm_/.test(s) ? 'fiend' : 'beast'; };
@@ -1111,7 +1112,7 @@ G.Battle = function (cfg) {
   // o: { h: drop height, mul: fall-damage multiplier, splash: the faller crashes into its friends, again: snatch a second one, medium: bigger prey }
   const canSnatch = (u, v, medium) => !!(u && v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.big && !v.heavy && !(v.card && v.card.boss)
     && !flying(v) && v.z < 4 && !(v.invis > 0) && G.matOf(v.def) !== 'spirit' && (v.rad <= u.rad * (medium ? 0.8 : 0.6) || v.spr.h <= u.spr.h * (medium ? 0.85 : 0.65)));
-  const clawOf = (u) => { let c = (u.spr.fly && u.spr.fly[0] && u.spr.fly[0].claw) || [u.rad * 0.12, -3]; if (u.aloft && u.grab && winged(u) && G.Motion) { const L = G.Turn.legOf ? G.Turn.legOf(u.spr) : 0; c = G.Motion.xf(u, c[0] - L * 0.2, c[1] + L * 0.2, B.time, B).slice(); } return c; }; // where the prey hangs, from the sprite's talons (let down to hold it, and tipped with the body)
+  const clawOf = (u) => { let c = (u.spr.fly && u.spr.fly[0] && u.spr.fly[0].claw) || [u.rad * 0.12, -3]; if (u.aloft && u.grab && winged(u) && G.Motion) { const L = G.Wings.leg(u.spr); c = G.Motion.xf(u, c[0] - L * 0.2, c[1] + L * 0.2, B.time, B).slice(); } return c; }; // where the prey hangs, from the sprite's talons (let down to hold it, and tipped with the body)
   function snatchTick(u, dt) { // the dive: fast and low at the prey, talons first
     const s = u.snatch, v = s.v; s.t += dt; const aim = Math.max(2, v.spr.h * 0.82 + clawOf(u)[1]);
     if (s.t > 1.6 || u.stun > 0 || u.grounded > 0 || !canSnatch(u, v, s.o.medium)) { u.snatch = null; return; }

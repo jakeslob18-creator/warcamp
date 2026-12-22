@@ -19,7 +19,7 @@
     g.globalAlpha = 1; g.fillStyle = col; g.fillRect(x, y, big ? 2 : 1, 1); g.fillStyle = '#ffffff'; g.fillRect(x, y, 1, 1);
   };
   const dot = (g, x, y, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
-  // the two eyes as layers of their own for a turned view (js/turn.js): the near one on the cheek, the far one across the nose; eyeM: the one eye of a profile, standing for both; loose: sparks that float round it
+  // the two eyes as layers of their own for a turned view: the near one on the cheek, the far one across the nose; eyeM: the one eye of a profile, standing for both; loose: sparks that float round it
   const eyeN = (g, r, s = 0.8) => A.part(g, 'eyeN', { z: 0, zp: r * s, t: 0.15, r }), eyeF = (g, r) => A.part(g, 'eyeF', { z: -0.001, zp: r * 0.72, t: 0.15, r }), eyeM = (g, r) => A.part(g, 'eyeN', { z: 0, zp: r * 0.8, t: 0.15, r, mirror: true }), loose = (g) => A.part(g, 'glow', { t: 0.5 });
   const motes = (g, R, n, x, y, w, h, col) => { for (let i = 0; i < n; i++) dot(g, x + R() * w, y + R() * h, i % 3 ? col : shade(col, 0.5)); };
   // dither the opaque pixels of a region with a second colour (ghostly translucency feel)
@@ -916,8 +916,6 @@
   A.register('beast_vampire', (p, t) => vampire(p, t)); // (its unit data lives with the beasts)
   A.register('u_lich', (p, t) => lich(p, t), { shoot: true });
   A.register('u_skel_dragon', (p, t) => boneDragon(p, t), { fly: true });
-  G.Turn.set(['u_skeleton', 'u_skel_archer', 'u_skel_minion', 'u_draugr', 'u_zombie', 'u_plague', 'u_skel_minotaur', 'u_skel_minotaur_m', 'u_wraith', 'u_spectre', 'u_necro', 'u_necro_adept', 'u_deathknight', 'beast_vampire', 'u_lich', 'u_skel_dragon'], { max: 80 }); // (every layer marked: js/turn.js)
-  G.Turn.set(['u_skeleton', 'u_skel_archer', 'u_skel_minion', 'u_draugr'], { w: 1.2, torso: { zs: 1.4 }, shieldF: { z: -1.45, t: 1.8 } }); // (thin of chest: the shoulders and the shield stand out further)
 
   // ---------- unit data ----------
   const U = {

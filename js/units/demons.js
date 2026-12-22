@@ -1044,7 +1044,7 @@
     for (let i = 0; i < 3; i++) line(hx - 3 + i * 2.6, hy - 2, hx - 2 + i * 2.6, hy + 2.6, 1.6, '#1c1416');
 
     // ---------------- finish: hard alpha, outline, then the glow passes that sit on top ----------------
-    // what the turning system needs to know (js/turn.js): the same volumes again, layer by layer, never seen in the side view
+    // what the turning system needs to know: the same volumes again, layer by layer, never seen in the side view
     A.ghost(g, () => { const q = (n) => n * k, dot2 = (C2, rx, ry, rot = 0) => { g.beginPath(); g.ellipse(q(C2[0]), q(C2[1]), q(rx) + 0.7, q(ry) + 0.7, rot, 0, 7); g.fill(); };
       const bone = (A2, B2, ra, rb) => { const n = Math.max(2, Math.ceil(Math.hypot(B2[0] - A2[0], B2[1] - A2[1]) * k / 1.2)); for (let i = 0; i <= n; i++) { const t = i / n, r = ra + (rb - ra) * t; dot2(lerp2(A2, B2, t), r, r); } };
       const lay = (name, z, col, o) => { A.part(g, name, Object.assign({ z: z < 0 ? -1e-4 : 1e-4, zp: q(Math.abs(z)) }, o)); g.fillStyle = col; };
@@ -1525,9 +1525,7 @@
       shF: NS, elF: NE, haF: NH, shB: FS, elB: FE, haB: FH, hipF: lF ? lF[0] : null, knF: lF ? lF[1] : null, ftF: lF ? lF[2] : null, hipB: lB ? lB[0] : null, knB: lB ? lB[1] : null, ftB: lB ? lB[2] : null,
       wpn: !shoot && !pose.unarmed ? { at: NH, dir: [Math.cos(ma), Math.sin(ma)], w: 2 } : undefined });
   }
-  G.Turn.set(['dm_horned', 'dm_glabrezu', 'dm_pitfiend', 'dm_imp', 'dm_lemure', 'dm_quasit', 'dm_hound', 'dm_rider', 'dm_rider_mount', 'dm_rider_foot', 'dm_chain', 'dm_cerberus', 'dm_balor'], { max: 80 }); // (every layer marked: seen well from all round)
-  const NOHIDE = { armF: { under: 2 }, weaponF: { under: 1 } }; // (from no heading does the far arm or shoulder lie over the head or the chest: js/turn.js)
-  G.Turn.set(['dm_horned', 'dm_glabrezu', 'dm_pitfiend', 'dm_imp', 'dm_lemure', 'dm_quasit', 'dm_rider_foot', 'dm_chain', 'dm_balor'], NOHIDE);
+  const NOHIDE = { armF: { under: 2 }, weaponF: { under: 1 } }; // (from no heading does the far arm or shoulder lie over the head or the chest)
   A.register('dm_horned', hornedDevil, { shoot: true });
   A.register('dm_glabrezu', glabrezu);
   A.register('dm_pitfiend', pitFiend, { fly: true, shoot: true });
@@ -1934,9 +1932,6 @@
     return frame(c, cx, by + 0.6, 42, hx + 1, hy, 4.6);
   }
 
-  G.Turn.set(['dm_dretch', 'dm_gorehowler', 'dm_stormhoof'], { max: 80, armF: { under: 2 } }); // (under: the far arm never lies over head or chest)
-  G.Turn.set(['dm_quasit', 'dm_stormhoof'], { wingN: { top: true }, wingF: { top: true } }); // (their ears and horns: part of the head)
-  { const ahead = { lead: 5, top: true }; G.Turn.set('dm_gorehowler', { head: ahead, eyeN: ahead, eyeF: ahead, wingN: ahead, wingF: ahead }); } // (its head, eyes and horns come out from under the hump as it turns)
   A.register('dm_dretch', dretch);
   A.register('dm_gorehowler', gorehowler);
   A.register('dm_stormhoof', stormhoof, { shoot: true });

@@ -20,7 +20,7 @@
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const NECRO = '#6aff8a', NECRO_D = '#1a8a4a', VIOLET = '#b06aff';
   // balance (js/finalboss.js tests: about 83% of strong late armies beat phase 1, and 50% of them beat him for good)
-  const TUNE = { budget: 0.47, hp2: 0.76, atk2: 0.79 }; // (BALANCE-2: was 0.72 / 0.75; after the stat pass 24 late armies beat him for good 63% of the time, 58% with this) // v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts left late armies weaker going in; // N=40 late armies: 82.5% beat phase 1, 52.5% beat him for good (finalboss/bal4_orcus.txt)
+  const TUNE = { budget: 0.47, hp2: 0.55, atk2: 0.61 }; // (v0.9.33, teams of 22 instead of 30: was 0.76 / 0.79) (BALANCE-2: was 0.72 / 0.75; after the stat pass 24 late armies beat him for good 63% of the time, 58% with this) // v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts left late armies weaker going in; // N=40 late armies: 82.5% beat phase 1, 52.5% beat him for good (finalboss/bal4_orcus.txt)
 
   // ======================================================================================
   // UNIT DATA (hidden from shops and packs: only ever fought as the final boss)
@@ -169,7 +169,7 @@
       : typeof v === 'number' ? v * k : v && v.at ? { at: [(v.at[0] - ax) * k, (v.at[1] - ay) * k], dir: v.dir, w: v.w * k } : v; }
     fr.joints = o; return fr; };
 
-  // ---------- the volume bosses' layers for the turning views (js/turn.js) ----------
+  // ---------- the volume bosses' layers for the turning views ----------
   // Their bodies are lit pixel by pixel in one go, so what a part hides is never painted. This keeps every volume under its
   // part's name (at) and, only while a frame's layers are being noted, paints the parts one by one: what shows takes the
   // finished pixel, what is hidden its plain ramp. Drawing the frame itself is untouched. (Orcus, Vharzul, the Chain Queen)
@@ -466,7 +466,6 @@
   }
   A.register('orcus', (pose, tier) => orcusArt(pose, tier, false));
   A.register('orcus2', (pose, tier) => orcusArt(pose, tier, true));
-  G.Turn.set(['orcus', 'orcus2'], { max: 80, armF: { under: 2 }, weaponF: { under: 1 } }); // (every part noted: js/turn.js; under: the far arm never lies over head or chest)
 
   // ======================================================================================
   // THE HAND (for the false-victory cinematic): a huge grey clawed hand, open to reach, closed to grab

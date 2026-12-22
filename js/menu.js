@@ -280,7 +280,7 @@
       else vars.forEach((v) => acts.push([v ? `${v[0].toUpperCase()}${v.slice(1)} attack` : def.ranged ? 'Attacking (ranged)' : 'Attacking', 1.3, 'atk', v]));
       // the crop: every frame it can show, at its place on the field (plus altitude), with some ground around it
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      const frames = [].concat(S.walk || [], S.atk || [], S.shoot ? [S.shoot] : [], S.fly || [], S.flyShoot || [], ...Object.values(S.atkV || {}), ...Object.values(S.flyAtkV || {}), S.fly && G.Turn && G.Turn.reach ? G.Turn.reach(S) : []).filter((f) => f && f.c);
+      const frames = [].concat(S.walk || [], S.atk || [], S.shoot ? [S.shoot] : [], S.fly || [], S.flyShoot || [], ...Object.values(S.atkV || {}), ...Object.values(S.flyAtkV || {}), G.Wings.reach(S)).filter((f) => f && f.c);
       for (const u of us) for (const f of frames) { const ax = u.x - f.ax, ay = u.y - (u.alt || 0) - f.ay; x0 = Math.min(x0, ax); x1 = Math.max(x1, ax + f.c.width); y0 = Math.min(y0, ay - 4); y1 = Math.max(y1, ay + f.c.height); }
       y1 = Math.max(y1, Math.max(...us.map((u) => u.y)) + 6);
       // a big or high-flying unit (an adult dragon) reaches past the little field: rebuild it taller / wider, once

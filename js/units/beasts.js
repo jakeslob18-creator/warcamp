@@ -63,7 +63,7 @@
   A.topGlass = (P, at, rx, ry, o) => { const UPV = 0.35, half = (t) => o.w0 + Math.abs(t) * (o.w1 - o.w0), y = (x, f) => -ry * Math.sqrt(Math.max(0, 1 - (x / rx) * (x / rx))) * Math.cos(f + UPV);
     const shape = (g, L) => { const a = [], b = []; for (let i = 0; i <= 16; i++) { const t = i / 8 - 1, x = o.x0 + t * L, w = Math.max(0.03, half(t) + g); a.push(at(x, y(x, w))); b.unshift(at(x, y(x, -Math.min(w, UPV)))); } return a.concat(b); };
     if (o.edge) P.p(shape(0.14, o.L + 0.9), o.edge); P.p(shape(0, o.L), o.dark); P.p(shape(-0.13, o.L - 0.55 * ry / 6), o.col); };
-  // Extra layers for the turning system (js/turn.js) that never show in the side view: painted only while a frame's layers
+  // Extra layers for the turning system that never show in the side view: painted only while a frame's layers
   // are being noted (A.part), then taken off again to the pixel. fn paints them, calling A.part before each.
   const layering = () => A.recording() || A.record({ _lay: [] }) === null;
   const C2 = CanvasRenderingContext2D.prototype;
@@ -174,7 +174,6 @@
   };
   A.register('beast_wolf', (pose, t) => canine(pose, t, { size: 0.74, pal: PAL.wolf, seed: 11 }));
   A.register('wolf', (pose, t) => canine(pose, t, { size: 0.86, pal: PAL.dire, seed: 23 }));
-  G.Turn.set(['beast_wolf', 'wolf', 'beast_icewolf'], { max: 80 });
   A.register('beast_icewolf', (pose, t) => canine(pose, t, { size: 0.9, pal: PAL.ice, seed: 37, frost: true }));
 
   // ================================================================ BOAR
@@ -220,7 +219,6 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 51 + T + (pose.walk || 0), 0.11), 19 * k, 24 * k, (24 - hy + 8) * k, (hx + 3) * k, hy * k, 5 * k);
   }
-  G.Turn.set('beast_boar', { max: 80 });
   A.register('beast_boar', (p, t) => boar(p, t));
 
   // ================================================================ GIANT RAT
@@ -258,7 +256,6 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 71 + T + (pose.walk || 0), 0.1), 14 * k, 16 * k, (16 - hy + 5) * k, (hx + 1.5) * k, hy * k, 3.2 * k);
   }
-  G.Turn.set('beast_rat', { max: 80 });
   A.register('beast_rat', (p, t) => rat(p, t));
 
   // ================================================================ GIANT SPIDER
@@ -305,7 +302,6 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 91 + T + (pose.walk || 0), 0.1), (bx - 4) * k, gy * k, (gy - by + 9) * k, hx * k, hy * k, 4.6 * k);
   }
-  G.Turn.set('beast_spider', { max: 80 });
   A.register('beast_spider', (p, t) => spider(p, t));
 
   // ================================================================ BROWN BEAR
@@ -415,7 +411,6 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 121 + T + (pose.walk || 0)), 23 * k, gy * k, (gy - hy + 8) * k, (hx + 3) * k, hy * k, 6 * k);
   }
-  G.Turn.set('beast_bear', { max: 80 });
   A.register('beast_bear', (p, t) => bear(p, t));
 
   // ================================================================ BIPED BEASTS (owlbear, minotaur, werewolf beast, yeti)
@@ -697,7 +692,6 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 141 + T * 5 + (pose.walk || 0) + atk * 3 + (claw ? 11 : 0)), 24 * k, gy * k, (gy - W2(20.4, -5.4)[1] + 8.5) * k, face.x * k, face.y * k, face.r * k);
   }
-  G.Turn.set('beast_owlbear', { max: 80 });
   A.register('beast_owlbear', (p, t) => owlbear(p, t), { atkVars: ['claw'] });
   A.register('beast_minotaur', (p, t) => biped(p, t, { h: 25, fur: '#6a4430', chest: '#86604a', seed: 161, lean: 0.5, digi: true, hoof: true, legL: 7.2, shW: 4.2, waist: 2.2, torso: 6, arm: 3.9, headX: 1.6, headUp: 0.8, idle: [1.2, 0.35], head: bullHead, abs: true, gear: studded, pauldron: pauld, loin: t >= 3 ? '#7a2c20' : '#a5743e', leather: TAN, tail: bullTail, weapon: axeW, weapon2: axeW, bracer: true, furN: 8, scars: true }));
   A.register('beast_werewolf_b', (p, t) => biped(p, t, { h: 24, grow: 0.14, fur: t >= 3 ? '#5a524c' : '#706860', chest: '#a89e92', seed: 181, lean: 1.8, digi: true, head: wolfHead, claws: true, abs: true, tail: wolfTail, loin: t >= 2 ? '#3a3a5a' : null, scars: true, bracer: true, legL: 7.4, shW: 4, waist: 2, torso: 6, arm: 4.3, headX: 2, headUp: 0.6, furN: 22, strike: [0.45, 0.8] }));
@@ -746,7 +740,6 @@
     g.fillStyle = t3 ? '#ffd030' : '#1a1210'; g.fillRect(Math.round((x + hr * 0.62) * z) + (t3 ? 0 : 1), Math.round((y + hr * 0.26) * z), 1, 1);
     const F = frame(c, cx, fy, h * z, cx + (x + hr * 0.4) * z, fy + y * z, hr * 1.3 * z); F.joints = {}; for (const k in m.joints) { const v = m.joints[k]; F.joints[k] = Array.isArray(v) ? v.map((q) => q * z) : v * z; } return F;
   };
-  G.Turn.set(['beast_minotaur', 'beast_werewolf_b', 'beast_yeti', 'beast_werewolf_h'], { max: 80 });
   A.register('beast_werewolf_h', (p, t) => wereHuman(p, t));
   // (the vampire is drawn with the other undead, js/units/undead.js)
 
@@ -808,7 +801,7 @@
     // near legs
     A.part(g, 'legN'); for (const j of JN) paw(j, fur); LG.forEach((l) => FB.stamp((i) => FB.inside(l, i) && (l.S[FB.idx(l, i)] > 6 || !T3plate), 3)); strokes(P, R, 21.4 + ox, by, 4, 5, dk, 8, 1.7); strokes(P, R, 20.4 + ox, by - 3, 3, 2, lt, 4, 1.4);
     // near wing
-    if (wing) { A.part(g, 'wingN', { root: wPts(4 + ox)[0], out: 0.95 }); drawWing(wPts(4 + ox), false, wing === 2); if (wing === 1) G.DRAGON_ART.note(g, (g2, P2) => { A.part(g2, 'wingTop', { root: wPts(4 + ox)[0], out: 0.95 }); drawWing(wPts(4 + ox), false, true, P2, beastKit(P2, g2)); }); } // (its other face, for js/turn.js)
+    if (wing) { A.part(g, 'wingN', { root: wPts(4 + ox)[0], out: 0.95 }); drawWing(wPts(4 + ox), false, wing === 2); if (wing === 1) G.DRAGON_ART.note(g, (g2, P2) => { A.part(g2, 'wingTop', { root: wPts(4 + ox)[0], out: 0.95 }); drawWing(wPts(4 + ox), false, true, P2, beastKit(P2, g2)); }); } // (its other face)
     else { A.part(g, 'wingN', { root: [32 + ox, by - 5], out: 0.14, z: 0.7, t: 1.6 * k }); shutWing(0, 0, false); }
     A.part(g, 'tail'); if (av === 'tail') drawTailHead(true);
     // goat head rising from the back
@@ -842,7 +835,6 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 261 + T + (pose.walk || 0) + wing * 3), 32 * k, gy * k, (gy - 10) * k, (hx + 3) * k, hy * k, 7 * k);
   }
-  G.Turn.set('beast_chimera', { max: 80 });
   A.register('beast_chimera', (p, t) => chimera(p, t), { fly: true, atkVars: ['goat', 'tail'] });
 
   // ================================================================ PURPLE WURM (mythic)
@@ -996,7 +988,6 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 301 + T + (pose.walk || 0) + (pose.atk || 0) * 3), 40 * k, gy * k, (gy - by + 9) * k, (hx + 3) * k, hy * k, 6.5 * k);
   }
-  G.Turn.set('beast_croc', { max: 80 });
   A.register('beast_croc', (p, t) => croc(p, t));
 
   // ---- GIANT APE (epic, cyclops-sized): a knuckle-walking brute with a crested skull, huge arms and a leathery chest.
@@ -1061,7 +1052,6 @@
     F.grip = [(hand[0] + 1 - 32) * k, (hand[1] + 0.5 - gy) * k]; F.gripF = [(handFar[0] + 1 - 32) * k, (handFar[1] + 0.5 - gy) * k]; // (the fists, relative to the anchor: a tree club's grip, js/props.js)
     return F;
   }
-  G.Turn.set('beast_ape', { max: 80 });
   A.register('beast_ape', (p, t) => ape(p, t));
 
   // ---- GIANT SCORPION (rare): a plated body on eight jointed legs, two big pincers, and a segmented tail arched over the back
@@ -1116,7 +1106,6 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 361 + T + (pose.walk || 0) + (pose.atk || 0) * 3 + (sting ? 7 : 0)), 30 * k, gy * k, (gy - 6) * k, (49.6 + ox) * k, (by - 2.6) * k, 6 * k);
   }
-  G.Turn.set('beast_scorpion', { max: 80 });
   A.register('beast_scorpion', (p, t) => scorpion(p, t), { atkVars: ['tail'] });
 
 

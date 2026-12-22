@@ -6,7 +6,7 @@
   const GOLD = '#f2c44a', GOLD_D = '#a87a1c', SILVER = '#d8dee6', SILVER_D = '#8a94a2';
 
   // ---------- drawing toolkit (base units, scaled by G.SCALE) ----------
-  function cv(w, h) { const [c, g] = A.canvas(Math.ceil(w * K), Math.ceil(h * K)); g.scale(K, K); const P = A.pen(g); P.B = A.beastKit(P, g); P.g = g; P.m = (name, o) => A.part(g, name, o); return [c, g, P]; } // (P.B: the shared anatomy kit of beasts.js; P.m: names the layer drawn next, for the turned views of js/turn.js)
+  function cv(w, h) { const [c, g] = A.canvas(Math.ceil(w * K), Math.ceil(h * K)); g.scale(K, K); const P = A.pen(g); P.B = A.beastKit(P, g); P.g = g; P.m = (name, o) => A.part(g, name, o); return [c, g, P]; } // (P.B: the shared anatomy kit of beasts.js; P.m: names the layer drawn next)
   function ball(P, x, y, rx, ry, col, hl = 0.3) { P.e(x, y, rx, ry, sh(col, -0.3)); P.e(x - rx * 0.1, y - ry * 0.12, rx * 0.86, ry * 0.84, col); P.e(x - rx * 0.36, y - ry * 0.4, rx * 0.36, ry * 0.3, sh(col, hl)); }
   function limb(P, x1, y1, x2, y2, w, col) { P.l(x1, y1, x2, y2, w, sh(col, -0.3)); P.l(x1 - w * 0.12, y1 - w * 0.14, x2 - w * 0.12, y2 - w * 0.14, w * 0.62, col); }
   function glow(c, x, y, r, col, a = 0.5) {
@@ -309,7 +309,6 @@
     if (T >= 3) glow(c, b.eye[0], b.eye[1], 2.2 * s, '#bfe4ff', 0.35);
     return { c, ax: cx * K, ay: fy * K, h: (fy - (b.hy - b.hr) + 1.5 * s) * K, face: { x: b.hx * K, y: b.hy * K, r: 4.4 * s * K }, claw: fly ? [-3.4 * s * K, (b.B + 5.8 * s - fy) * K] : null }; // claw: where carried prey hangs (Sky Snatch)
   }
-  G.Turn.set(['elf_hawkrider', 'elf_eagleknight', 'elf_hawkrider_foot', 'elf_eagleknight_foot', 'elf_roc'], { max: 80 });
   A.register('elf_hawkrider', rideGen('hawk'), { fly: true });
   A.register('elf_eagleknight', rideGen('eagle'), { fly: true });
   A.register('elf_hawkrider_foot', footGen('hawk'), {});

@@ -412,7 +412,6 @@
   }
   A.register('chainqueen', (pose, tier) => queenArt(pose, tier, false));
   A.register('chainqueen2', (pose, tier) => queenArt(pose, tier, true));
-  G.Turn.set(['chainqueen', 'chainqueen2'], { max: 80, armF: { under: 2 }, weaponF: { under: 1 } }); // (every part noted: js/turn.js; under: the far arm never lies over head or chest)
 
   // ======================================================================================
   // THE HAND (for the false-victory cinematic): her crimson clawed hand coming down from above on a chained arm,
@@ -728,9 +727,9 @@
     const f = B.finalFall, r = ctl.rise; if (!f) return true;
     const fh = f.spr ? f.spr.walk[0].h : 100;
     if (f.spr && (!r || r.t < 1.3)) { // the husk: on her knees, slumped, the fire in her gone dark
-      const fr = f.spr.walk[0], cl = Math.min(1, f.t / 0.8), sink = ease(f.t / 1.1), fade = r ? 1 - clamp01((r.t - 0.5) / 0.8) : 1;
+      const src = f.spr.walk[0]._src, sink = ease(f.t / 1.1), fr = (src && G.Eight && G.Eight.lives(src.key) && G.Eight.frame(src.key, src.tier, 'e', { limp: 1, s: Math.round(sink * 12) / 12 })) || f.spr.walk[0], cl = Math.min(1, f.t / 0.8), fade = r ? 1 - clamp01((r.t - 0.5) / 0.8) : 1;
       c.save(); c.translate(Math.round(f.x), Math.round(f.y)); if ((f.face || -1) < 0) c.scale(-1, 1);
-      c.globalAlpha = fade; c.scale(1, 1 - 0.3 * sink); c.rotate(0.1 * sink);
+      c.globalAlpha = fade; if (fr === f.spr.walk[0]) { c.scale(1, 1 - 0.3 * sink); c.rotate(0.1 * sink); } // (painted sinking to her knees, js/eight/bosses.js)
       c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
       c.globalAlpha = fade * (0.35 + 0.35 * cl); c.drawImage(G.tintOf ? G.tintOf(fr.c, '#1a0808') : fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
       if (r) { c.globalAlpha = fade * clamp01(r.t / 0.5) * 0.8; c.drawImage(G.tintOf ? G.tintOf(fr.c, '#ff7a1a') : fr.c, -Math.round(fr.ax), -Math.round(fr.ay)); }
@@ -758,7 +757,7 @@
       c.strokeStyle = `rgba(255,160,48,${0.8 * a})`; c.lineWidth = 2; c.beginPath(); c.ellipse(f.x, f.y, 30 + 42 * ease(r.t / 1.4), 10 + 14 * ease(r.t / 1.4), 0, 0, 7); c.stroke();
       if (r.t > 0.7 && !r.spawned) {
         let S2 = null; try { S2 = G.Art.sprite('chainqueen2', 1); } catch (e) { S2 = null; }
-        if (S2) { const fr = S2.atk[0], up = ease((r.t - 0.7) / 1.4), sc = 0.82 + 0.18 * up;
+        if (S2) { const up = ease((r.t - 0.7) / 1.4), L2 = G.Eight && G.Eight.lives('chainqueen2'), at = up < 0.6 ? 4.5 : Math.max(0.5, 4.5 - Math.floor((up - 0.6) / 0.1)), fr = (L2 && G.Eight.frame('chainqueen2', 1, 'e', { k: Math.floor(at / L2.atk * 9), s: at / L2.atk })) || S2.atk[0], sc = L2 ? 1 : 0.82 + 0.18 * up;
           c.save(); c.beginPath(); c.rect(f.x - 220, f.y - 420, 440, 420 + 2); c.clip();
           c.translate(Math.round(f.x), Math.round(f.y + (1 - up) * fr.ay * 0.95)); if ((f.face || -1) < 0) c.scale(-1, 1); c.scale(sc, sc);
           c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));

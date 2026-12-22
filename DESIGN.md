@@ -775,6 +775,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - the hydra is the model: nearly every unit painted anew in its manner (js/hyart.js G.Hy) with a standing loop of its own, 13-step blows, one painter for all views (cards, side, 8 ways). New painters: js/eight/folk2.js, folk3.js, beasts.js, brutes.js, constructs.js, graves.js, demons.js, drakes.js, plumage8.js, bosses.js, oddities.js, js/units/plants*.js
 - guide for painters: see the headers of js/hyart.js and js/eight.js (reg with { live })
 
+## v0.9.34
+- the last units after the hydra: the ent, the mound, the Gorgebloom, the great birds, demons' final pass; what is picked up is held in the hands (js/props.js G.Hold)
+- the old turning code is gone (js/turn.js, js/eight/giants.js): js/wings.js only answers who flies on wings
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

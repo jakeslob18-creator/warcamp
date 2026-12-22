@@ -302,7 +302,6 @@
       : { scaleArmor: '#3c3c92', scaleTrim: '#a0f0ff', kelp: '#1e4a4a', headgear: 'shellcrown', hatCol: '#e8e0ff', shell: '#d8c8f8', tail: { col: '#403a92', belly: '#9a90d8', fin: '#a0e8ff', edge: '#a0f0ff', glow: '#5ac8ff' } }),
   };
   for (const id of Object.keys(PIRATE)) A.register(id, (p, t) => sailor(PIRATE[id](t), p), { shoot: id === 'pirate_musketeer' || id === 'merfolk_tidecaller' });
-  G.Turn.set(Object.keys(PIRATE), { max: 80 }); // (every layer marked: js/turn.js)
 
   // ---------- the kraken's tentacle: a segmented, sucker-lined limb rising over the rail ----------
   // pose: walk 0-3 (swaying, coiling), atk 1 (reared up high), atk 2 (slammed down ahead). The base is the ground point.
@@ -488,7 +487,6 @@
     return { c, ax: cx * K, ay: fy * K, h: (fy - top) * K, face: { x: hx * K, y: hy * K, r: 8 * k * K } };
   }
   A.register('dragon_turtle', (p, t) => dturtle(p, t));
-  G.Turn.set('dragon_turtle', { max: 80 }); // (every layer marked: js/turn.js)
 
   // ---------- units (enemy-only: never in shops, packs, summons or random armies) ----------
   if (G.RACES && !G.RACES.Merfolk) G.RACES.Merfolk = '#4ab8b0'; // card frame / race chip colour (no trait: they never join an army)

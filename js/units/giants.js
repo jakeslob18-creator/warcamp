@@ -750,7 +750,6 @@
   A.register('gi_animated_armor', animatedArmor);
   G._GIANTS = { golem, chunk, block, band, ironPlate, R4, pen2 }; // the golem rig, for golems defined in other files (js/units/econ.js)
   for (const k in ELEM) A.register('gi_' + k, (pose, tier) => elemental(k, pose, tier));
-  G.Turn.set([...Object.keys(GIANTS).map((k) => GIANTS[k]._art), ...Object.keys(GOLEMS).map((k) => 'gi_' + k), 'gi_animated_armor', ...Object.keys(ELEM).map((k) => 'gi_' + k)], { max: 80 }); // (every layer marked: js/turn.js)
 
   // ---------- unit data ----------
   const up = (t2, t3) => ['T2: ' + t2, 'T3: ' + t3];
@@ -962,7 +961,7 @@
 })();
 // >>> the four great giants
 // ===== The great ones: Cyclops, Frost Giant, Fire Giant (epic), Storm Giant and the Colossus (legendary), in every view =====
-// One painter for the side view (A.register, below) and the four others (js/eight/giants.js hands them over), so a giant has the same
+// One painter for the side view (A.register, below) and the four others , so a giant has the same
 // body and the same gear whichever way he turns. Everything is laid out in rig units: a body 100 tall, a point is [f ahead, z to his
 // right, y up], feet at 0. A part is modelled as a height field: ellipsoids and tapered limbs melted into one another (R.on .. R.off),
 // lit from the top left, painted in the seven tones of its material, with a dark line wherever one part stands in front of another
@@ -1111,7 +1110,7 @@
     let q = Object.assign({ hR: [0.14 - sw * 0.4, 0.28, -0.9], hL: [0.14 + sw * 0.4, -0.28, -0.9], lean: mv ? 1.5 : 0, cr: 0, tw: sw * 0.16, side: 0, fR: side ? -2 : 5, fL: side ? 4 : -6, open: 0, nod: 0 }, s.rest); // (from the side the near foot stands back and the far one ahead, so both show)
     if (armed && s.carry) { const c = s.carry[n]; q.hR = c.hR.slice(); q.wd = c.wd.slice(); q.hR[0] -= sw * 0.05; if (c.hL && s.two == null) q.hL = c.hL; q.ax = c.ax || 1; }
     const kind = p.fly ? null : p.throw ? 'hurl' : p.unarmed && s.bare ? s.bare : (p.var && s.vars && s.vars[p.var]) || ofT(s.blow, armed ? T : 0); const sN = p.k == null ? null : p.s != null ? p.s : K9[p.k]; if (I) { // standing: breath, his weight going from foot to foot, his arms and what he holds a little late
-      q.lean += I.br * 0.7; q.side += I.sw * 1.9; q.cr += 0.5 - I.br * 0.5; q.tw += I.late(0.1) * 0.05; q.hR = plus(q.hR, [0.02 * I.late(0.12), 0.02 * I.sw, 0.016 * I.br]); q.hL = plus(q.hL, [0.035 * I.late(0.2), 0.015 * I.sw, 0.016 * I.br]); if (q.wd) q.wd = plus(q.wd, [0.05 * I.late(0.16), 0.03 * I.sw, 0.03 * I.br]); q.look = (q.look || 0) + I.look * (s.look == null ? 0.34 : s.look); q.nod = (q.nod || 0) + 0.035 * I.late(0.06); if (I.bl) q.shut = 1; }
+      const am = clamp(0.62 / S, 1, 1.6); /* (a small body moves as many pixels as it can) */ q.lean += I.br * 0.8 * am; q.side += I.sw * 1.9 * am; q.cr += (0.5 - I.br * 0.5) * am; q.tw += I.late(0.1) * 0.05 * am; q.hR = plus(q.hR, [0.024 * am * I.late(0.12), 0.02 * am * I.sw, 0.022 * am * I.br]); q.hL = plus(q.hL, [0.04 * am * I.late(0.2), 0.015 * am * I.sw, 0.022 * am * I.br]); if (q.wd) q.wd = plus(q.wd, [0.05 * I.late(0.16), 0.03 * I.sw, 0.03 * I.br]); q.look = (q.look || 0) + I.look * (s.look == null ? 0.34 : s.look); q.nod = (q.nod || 0) + 0.035 * I.late(0.06); if (I.bl) q.shut = 1; }
     if (mv) { q.nod = (q.nod || 0) + Math.cos(ph * 2 + 0.6) * 0.045; q.lean += Math.cos(ph * 2) * 0.8; if (q.wd) q.wd = plus(q.wd, [0.05 * Math.cos(ph * 2 - 0.8), 0, 0.04 * Math.sin(ph * 2)]); }
     if (s.live && p.k == null && !p.fly) s.live(q, { I, p, T, n, sw, ph, armed, mv, R }); // (what is his own way)
     if (sN != null && kind) q = strikeAt(q, blowOf(kind, n), sN);
@@ -1130,7 +1129,7 @@
     J.fR = foot(J.ftR, tl[0]); J.fL = foot(J.ftL, tl[1]); J.anR = J.fR(-1, 0, 7.5); J.anL = J.fL(-1, 0, 7.5);
     J.knR = ik3(J.hpR, J.anR, TL, SL, [1, 0.3, 0.1])[0]; J.knL = ik3(J.hpL, J.anL, TL, SL, [1, -0.3, 0.1])[0];
     const sz = (s.shZ || 19) * b, sy = s.shY || 9; J.shR = C.at(-1, sz, sy + br * 0.8); J.shL = C.at(-1, -sz, sy + br * 0.8);
-    const aL = (s.armL || 1) * (q.ax || 1), UL = 20.5 * aL, FL = 20 * aL, RE = UL + FL, pole = (v, d) => (v[2] > 0.4 ? [-0.2, d, -0.2] : [-0.8, d * 0.6, -0.4]); const HH = HB ? G.Hold.hands(p, { R: J.shR, L: J.shL, arm: RE, H: 100, S, V: Object.assign({}, R.V0 || R.V, { c: R.V.c, s: R.V.s }), head: C.at(s.head.f * b, 0, s.head.y), hr: s.head.r }) : null; J.hold = HH; [J.elR, J.hdR] = HH && HH.R ? ik3(J.shR, HH.R, UL, FL, HH.pR || [-0.6, 1, -0.4]) : ik3(J.shR, plus(J.shR, q.hR, RE), UL, FL, q.pR || pole(q.hR, 1)); J.wd = q.wd ? unit(q.wd) : null; J.UL = UL; J.FL = FL;
+    const aL = (s.armL || 1) * (q.ax || 1), UL = 20.5 * aL, FL = 20 * aL, RE = UL + FL, pole = (v, d) => (v[2] > 0.4 ? [-0.2, d, -0.2] : [-0.8, d * 0.6, -0.4]); const HH = HB ? G.Hold.hands(p, { R: J.shR, L: J.shL, arm: RE, H: 100, S, V: Object.assign({}, R.V0 || R.V, { c: R.V.c, s: R.V.s }), head: C.at(s.head.f * b, 0, s.head.y), hr: s.head.r, tilt: side ? 0.18 : 0.34 }) : null; J.hold = HH; [J.elR, J.hdR] = HH && HH.R ? ik3(J.shR, HH.R, UL, FL, HH.pR || [-0.6, 1, -0.4]) : ik3(J.shR, plus(J.shR, q.hR, RE), UL, FL, q.pR || pole(q.hR, 1)); J.wd = q.wd ? unit(q.wd) : null; J.UL = UL; J.FL = FL;
     if (armed && s.two && J.wd) { const g = plus(J.hdR, J.wd, s.two * (q.gap || 1)); [J.elL, J.hdL] = ik3(J.shL, g, UL, FL, pole([0, 0, (g[2] - J.shL[2]) / RE], -1)); J.two = len(plus(J.hdL, g, -1)) < 3; } else [J.elL, J.hdL] = HH && HH.L ? ik3(J.shL, HH.L, UL, FL, HH.pL || [-0.6, -1, -0.4]) : ik3(J.shL, plus(J.shL, q.hL, RE), UL, FL, q.pL || pole(q.hL, -1));
     const hd = s.head, hp = pit * 0.35 + (q.nod || 0) + (hd.pitch || 0); J.H = frame(C.at(hd.f * b, 0, hd.y), clamp(tw * 0.35, -0.3, 0.3) + (q.look || 0) + (side ? hd.turn || 0 : 0), hp); J.hr = hd.r; J.beat = I ? I.t * 4 : mv ? (p.walk || 0) : sN != null ? sN * 4 : 0; J.step = 0; J.F = (f, z, y) => J.H.at(f * hd.r, z * hd.r, y * hd.r); // (F: a point on the head in its radii)
     return J; }
@@ -1450,6 +1449,5 @@
   // (the cyclops also gets 'fly' frames: the battle shows them while he channels, i.e. while he holds a torn-up boulder overhead)
   // (for his card each sits turned most of the way toward you)
   const SIT = { n: 's', c: 0.42, s: 0.907 }; for (const k in GREAT) A.register(k, (pose, tier) => sideFrame(k, pose, tier), Object.assign(GREAT[k].vars ? { fly: k === 'cyclops', atkVars: ['sweep'] } : {}, { portrait: (tier) => paint(k, SIT, { idle: 1 }, tier) }));
-  if (G.Turn && G.Turn.set) G.Turn.set(Object.keys(GREAT).filter((k) => k !== 'colossus'), { max: 80 }); // (every part is a layer: js/turn.js)
 })();
 // <<< the four great giants

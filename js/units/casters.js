@@ -29,7 +29,7 @@
 
   // drawn straight onto the finished frame (crisp pixels): K-scaled points relative to the feet anchor
   function px(g, x, y, col) { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
-  const side = (g) => { let was = null; return (z) => { const q = Math.round(z / 1.7) * 1.7; if (q !== was) { was = q; A.part(g, 'glow', { zp: q, t: 0.4 }); } }; }; // for the turned views (js/turn.js): how near you the next sparks float
+  const side = (g) => { let was = null; return (z) => { const q = Math.round(z / 1.7) * 1.7; if (q !== was) { was = q; A.part(g, 'glow', { zp: q, t: 0.4 }); } }; }; // for the turned views: how near you the next sparks float
   function windy(f, T, pose) { // wind curling round the hem and up the staff side: pale streaks that shift each frame
     const g = f.c.getContext('2d'), ax = f.ax, ay = f.ay, s = K, ph = ((pose.walk || 0) + (pose.atk || 0) * 2) * 0.8, at = side(g);
     g.save(); g.globalAlpha = 0.85;
@@ -52,7 +52,6 @@
     for (let i = 0; i < 2 + T; i++) { at(Math.sin(ph + i * 2.1) * (7 + i) * s * 0.7); const a = ph + i * 2.1, x = ax + Math.cos(a) * (7 + i) * s * 0.9, y = ay - (8 + (i % 3) * 3.5 + Math.sin(a) * 1.5) * s; g.globalAlpha = 0.95; px(g, x, y, EL[i % 4]); g.globalAlpha = 0.5; px(g, x + 1, y, EL[i % 4]); }
     g.restore(); return f;
   }
-  G.Turn.set(['tempest_mage', 'elf_archmage'], { max: 80 });
   A.register('tempest_mage', (pose, T) => windy(H.humanoid(H.look('tempest_mage', T, SPEC.tempest_mage(T)), pose), T, pose));
   A.register('elf_archmage', (pose, T) => arcane(H.humanoid(H.look('elf_archmage', T, SPEC.elf_archmage(T)), pose), T, pose));
 

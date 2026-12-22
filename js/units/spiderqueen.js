@@ -188,7 +188,6 @@
     return out;
   }
   const walking = (pose) => pose.walk != null && !pose.atk && !pose.shoot;
-  G.Turn.set(['beast_spiderqueen', 'beast_spiderling'], { max: 80 });
   A.register('beast_spiderqueen', (p, t) => queen(p, t), { shoot: true });
 
   // ================================================================ SPIDERLINGS

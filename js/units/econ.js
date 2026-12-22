@@ -230,7 +230,6 @@
       P.px(px + 0.4 * u, py - 2.4 * u, GOLD_L); P.px(px - 0.5 * u, py - 2.3 * u, GOLD); // coins peeking out
       if (T >= 3) { P.px(px + 0.8 * u, py + 0.2 * u, GOLD); P.px(px - 0.9 * u, py + 0.6 * u, GOLD); }
     };
-    if (G.Turn) G.Turn.set(['goblin_cutpurse', 'goblin_lender', 'orc_bounty'], { max: 80 }); // (the shared rig marks their layers)
     const pouch = (G, col, coins) => { const { P, cx, hipY, tW, u } = G; P.e(cx + tW * 0.36, hipY + 0.2 * u, 1.3 * u + 0.6, 1.4 * u + 0.6, '#1c1418'); P.e(cx + tW * 0.36, hipY + 0.2 * u, 1.3 * u, 1.4 * u, col); P.px(cx + tW * 0.3, hipY - 0.2 * u, shade(col, 0.3)); if (coins) P.px(cx + tW * 0.4, hipY - 1.1 * u, GOLD); };
     const sack = (G, col, big, coins) => { const { P, cx, tTop, tW, u } = G, x = cx - tW * 0.75, y = tTop + 2.4 * u, rx = (big ? 2.8 : 2.2) * u, ry = (big ? 3.2 : 2.5) * u;
       P.e(x, y, rx + 1, ry + 1, '#1c1418'); P.e(x, y, rx, ry, col); P.e(x - rx * 0.35, y - ry * 0.35, rx * 0.4, ry * 0.3, shade(col, 0.25)); P.e(x + rx * 0.3, y + ry * 0.4, rx * 0.45, ry * 0.3, shade(col, -0.25));
@@ -322,7 +321,6 @@
         : T === 2 ? { top: '#5a5a60', armor: 'chain', tabard: '#a8382a', headgear: 'nasal', offhand: { kind: 'round', col: '#c8a040', rim: STEEL }, weapon: { kind: 'longsword' }, glove: '#5a4030' }
         : { top: '#4a4048', armor: 'brigandine', armorCol: '#8a2a22', headgear: 'kettle', helmCol: STEEL, plume: '#e8c040', weapon: { kind: 'bastard' }, greaves: IRON, glove: STEEL, cape: '#6a2a1a' }),
     };
-    G.Turn.set(Object.keys(SPH), { max: 80 });
     for (const k in SPH) A.register(k, (pose, tier) => H.humanoid(H.look(k, tier, SPH[k](tier)), pose), { throwPose: true });
   }
 
@@ -354,6 +352,5 @@
         if (T >= 2) GI.band(P, j.elN[0], j.elN[1], j.hdN[0], j.hdN[1], 0.72, 6.2, '#4a4e56'), GI.band(P, j.elN[0], j.elN[1], j.hdN[0], j.hdN[1], 0.7, 5.6, '#a0a6b0'); },
       head(P, j, hx, hy) { const T = j.tier; coin(P, hx + 1, hy - 8, 6, T, 1); if (T >= 3) { P.e(hx + 1, hy - 8, 2.4, 1.6, '#1c1418'); P.e(hx + 1, hy - 8, 1.7, 1.1, '#ff2a4a'); } } }; // a coin set in the brow (a ruby in it at T3)
     A.register('econ_golem', (pose, tier) => GI.golem(GSPEC, pose, tier));
-    if (G.Turn) G.Turn.set('econ_golem', { max: 80 }); // (the golem rig marks its layers)
   }
 })();

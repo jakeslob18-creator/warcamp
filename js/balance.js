@@ -141,7 +141,7 @@
     goblin_moneylender: { hp: 72, atk: 11.5, tierMul: [1, 1.6, 2.7] },
     coin_baron: { hp: 240, atk: 20, tierMul: [1, 1.6, 2.7] },
     coinheart_golem: { hp: 450, atk: 31, armor: 35, tierMul: [1, 1.6, 2.7] },
-    chain_queen2: { hp: 1230, atk: 60 },
+    chain_queen2: { hp: 900, atk: 47 }, // (v0.9.33, teams of 22 instead of 30: was 1230 / 60)
   };
   for (const id in XT) { const d = G.UNITS[id]; if (d) Object.assign(d, XT[id]); }
   // ===== /cross-tier =====

@@ -34,7 +34,7 @@
   function surf(w, h) {
     const [c, g] = A.canvas(w, h), P0 = A.pen(g), used = new Set();
     const P = {
-      g, w, h, part: (n, o) => A.part(g, n, o), // (js/turn.js)
+      g, w, h, part: (n, o) => A.part(g, n, o), //
       e: (x, y, rx, ry, col) => { used.add(col); P0.e(x, y, rx, ry, col); },
       r: (x, y, w2, h2, col) => { used.add(col); P0.r(x, y, w2, h2, col); },
       p: (pts, col) => { used.add(col); P0.p(pts, col); },
@@ -63,7 +63,7 @@
     return { c, g, P, used };
   }
   const finishS = (S, seed, o = {}) => { A.part(S.g, null); crisp(S.c, S.used); return A.finish(S.c, Object.assign({ seed, noise: 0.05, grad: 0.08 }, o)); };
-  // layers for the turning system (js/turn.js): mk(P, 'armN', { … }) names what is drawn from here on (free in normal play)
+  // layers for the turning system: mk(P, 'armN', { … }) names what is drawn from here on (free in normal play)
   const mk = (P, n, o) => { if (P.part) P.part(n, o); };
   const WP = { bigbomb: { z: 0.1, t: 9, zs: 1 }, bomb: { t: 9, zs: 1 }, purse: { t: 9, zs: 1 }, bow: { z: 0.4 }, totem: { t: 1.6 }, spiritstaff: { t: 1.6 } }; // round things, and what both hands hold
   const w2h = /bigbomb|bow|purse2/; // held in both hands: the arms come together
@@ -861,8 +861,6 @@
 
   A.register('wyvern_rider', (pose, tier) => cached(`wr|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.unarmed ? 1 : 0}|${pose.atkVar || ''}`, () => wyvernRiderGen(pose, tier, true)), { fly: true });
   A.register('wyvern_rider_mount', (pose, tier) => cached(`wm|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => wyvernRiderGen(pose, tier, false)), { fly: true });
-  if (G.Turn) G.Turn.set(['wyvern_rider', 'wyvern_rider_mount', 'boar_rider', 'boar_rider_mount'], { max: 80 });
-  if (G.Turn) G.Turn.set(['wyvern_rider_orc', 'boar_rider_orc', 'black_orc'], { max: 80, legN: { z: 0.85 }, legF: { z: -0.85 } });
   A.register('wyvern_rider_orc', humanoidGen2('wyvern_rider_orc'), { throwPose: true });
   A.register('boar_rider_orc', humanoidGen2('boar_rider_orc'), { throwPose: true });
   A.register('boar_rider_mount', boarMountGen, {});

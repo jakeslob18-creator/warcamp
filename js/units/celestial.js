@@ -284,7 +284,7 @@
   // flatten the layers into one hard-pixel sprite (see the note above)
   function solCompose(c, layers) {
     const w = c.width, h = c.height, out = new Uint8ClampedArray(w * h * 4), own = new Int16Array(w * h).fill(-1), R = A.rng(911);
-    const cg = c.getContext('2d'); let was = null; // (each layer goes down on the canvas as it is made, and is noted there for the turning views: js/turn.js)
+    const cg = c.getContext('2d'); let was = null; // (each layer goes down on the canvas as it is made, and is noted there for the turning views)
     layers.forEach((Ly, li) => {
       if (Ly.pt !== was) { was = Ly.pt; A.part(cg, ...(Ly.pt || ['body'])); }
       const d = Ly.g.getImageData(0, 0, w, h).data, M = new Uint8Array(w * h);
@@ -345,7 +345,7 @@
     // Standing, the great pair is folded over the lesser one in a deep bundle down its back, and half raised when it strikes or casts
     const wroot = [-tW * 0.3 * K, (fy - shY + 0.3 * u) * K], W4 = pose.bare ? { far: [], near: [] } : Plumage.pairs({ f: wroot[0], y: wroot[1], h: s.h * K, len: 46 * K / G.SCALE, C: Plumage.angel(1, true), pairs: 2, beat: fly ? (mode === 1 ? [0.85, 0] : [-0.25, 1]) : null, open: !fly && (cast || pose.atk) ? (cast ? [0.75, 0.3] : pose.atk === 1 ? [0.7, 0.5] : [0.25, 0.4]) : null, lift: sw * 0.012 });
     const wingTips = W4.near.length ? W4.near[1].tips.map(([x, y]) => [cx + x / K, fy + y / K]) : [], wl = [], lay = (w, name, o) => { wl.push(layers.length); Plumage.stamp(layer(null, { line: '#3a342e', pt: [name, Object.assign({ root: [cx + wroot[0] / K, fy - wroot[1] / K], out: fly ? 0.95 : 0.5 }, o)] }).g, w, cx * K, fy * K); };
-    for (const w of W4.far) lay(w, 'wingF'); W4.near.forEach((w, i) => lay(w, 'wingN', i || !fly ? null : { pair: 'low' })); // (in flight the near lower wing is a sheet of its own, js/turn.js)
+    for (const w of W4.far) lay(w, 'wingF'); W4.near.forEach((w, i) => lay(w, 'wingN', i || !fly ? null : { pair: 'low' })); // (in flight the near lower wing is a sheet of its own)
     // ---- the far arm hangs at the front edge of the chest, fist clenched (thrust forward instead when casting) ----
     pt = ['armF']; if (!cast) {
       const back = fly ? 0.6 : 0.4 + sw * 0.4, bsx = cx + tW * 0.36, ex = bsx + Math.sin(back) * 2.6 * u, ey = shY + Math.cos(back) * 2.6 * u, hx2 = bsx + Math.sin(back) * 4.9 * u, hy2 = shY + Math.cos(back) * 4.9 * u;
@@ -932,7 +932,6 @@
   A.register('cel_devourer', devourer);
   A.register('cel_mouther', mouther);
   A.register('cel_broodwyrm', (p, t) => shrunk('cel_broodwyrm', t, () => broodwyrm(p, t)));
-  G.Turn.set(['cel_deva', 'cel_planetar', 'cel_solar', 'cel_lightwarden', 'cel_phoenix', 'cel_beholder', 'cel_mindflayer', 'cel_devourer', 'cel_mouther', 'cel_broodwyrm'], { max: 80 }); // (every layer marked: js/turn.js)
 
   // =====================================================================
   //  UNIT DATA

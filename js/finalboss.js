@@ -187,9 +187,9 @@
       if (spec.drawWorld && spec.drawWorld(c, t, ctl, B) === true) return;
       const f = B.finalFall, r = ctl.rise;
       if (f && f.spr && (!r || r.t < 1.2)) { // the husk: on his knees, slumped, dark and smoking
-        const fr = f.spr.walk[0], cl = Math.min(1, f.t / 0.8), sink = ease(f.t / 1.1), fade = r ? 1 - clamp01((r.t - 0.4) / 0.8) : 1;
+        const src = f.spr.walk[0]._src, sink = ease(f.t / 1.1), fr = (src && G.Eight && G.Eight.lives(src.key) && G.Eight.frame(src.key, src.tier, 'e', { limp: 1, s: Math.round(sink * 12) / 12 })) || f.spr.walk[0], cl = Math.min(1, f.t / 0.8), fade = r ? 1 - clamp01((r.t - 0.4) / 0.8) : 1;
         c.save(); c.translate(Math.round(f.x), Math.round(f.y)); if ((f.face || -1) < 0) c.scale(-1, 1);
-        c.globalAlpha = fade; c.scale(1, 1 - 0.32 * sink); c.rotate(0.12 * sink);
+        c.globalAlpha = fade; if (fr === f.spr.walk[0]) { c.scale(1, 1 - 0.32 * sink); c.rotate(0.12 * sink); } // (painted sinking to his knees, js/eight/bosses.js: never a squashed picture)
         c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
         c.globalAlpha = fade * (0.35 + 0.35 * cl); c.drawImage(G.tintOf ? G.tintOf(fr.c, col.husk) : fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
         if (r) { c.globalAlpha = fade * clamp01(r.t / 0.5) * 0.8; c.drawImage(G.tintOf ? G.tintOf(fr.c, col.tint || col.ring) : fr.c, -Math.round(fr.ax), -Math.round(fr.ay)); }
@@ -206,7 +206,7 @@
         c.strokeStyle = rgba(col.ring, 0.8 * a); c.lineWidth = 2; c.beginPath(); c.ellipse(f.x, f.y, 30 + 40 * ease(r.t / 1.4), 10 + 14 * ease(r.t / 1.4), 0, 0, 7); c.stroke();
         if (r.t > 0.7 && !r.spawned && spec.sprite2) { // rising: clipped at the ground line, so he climbs up out of it
           let S2 = null; try { S2 = G.Art.sprite(spec.sprite2, 1); } catch (e) { S2 = null; }
-          if (S2) { const fr = S2.atk[0], up = ease((r.t - 0.7) / 1.4), sc = 0.82 + 0.18 * up;
+          if (S2) { const up = ease((r.t - 0.7) / 1.4), L2 = G.Eight && G.Eight.lives(spec.sprite2), at = up < 0.6 ? 4.5 : Math.max(0.5, 4.5 - Math.floor((up - 0.6) / 0.1)), fr = (L2 && G.Eight.frame(spec.sprite2, 1, 'e', { k: Math.floor(at / L2.atk * 9), s: at / L2.atk })) || S2.atk[0], sc = L2 ? 1 : 0.82 + 0.18 * up; // (arms flung up as he climbs, coming down as he stands)
             c.save(); c.beginPath(); c.rect(f.x - 200, f.y - 400, 400, 400 + 2); c.clip();
             c.translate(Math.round(f.x), Math.round(f.y + (1 - up) * fr.ay * 0.95)); if ((f.face || -1) < 0) c.scale(-1, 1); c.scale(sc, sc);
             c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));

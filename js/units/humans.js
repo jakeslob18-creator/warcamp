@@ -180,7 +180,7 @@
   // a base and a lit edge (light from the top left), limbs bent at real elbows and knees, and cloth that hangs in folds.
   // Extra spec fields for a unit's own silhouette: hunch (0..1, bent forward), crouch (u), belly (0..1), rolled (bare forearms),
   // wide (bell sleeves), mantle (a fur or cloth yoke), bib (overalls), vest, scarf (trailing), wind (robe and cape blown back), grip2 (both hands on the haft)
-  // ----- for the turned views (js/turn.js): what the side view never shows -----
+  // ----- for the turned views: what the side view never shows -----
   // unseen(g, draw): draw(Q) puts down pixels that only a turned view uses. They join the frame's layers, never its picture, and
   // nothing at all happens when no layers are being noted. Call it before the things that should lie over them, and mark the
   // next layer with A.part(g, …) after it.
@@ -190,7 +190,7 @@
   const matrix = (g) => CanvasRenderingContext2D.prototype.getTransform.call(g);
   const noting = () => { let on = false; A.partsFrom({ get canvas() { on = true; return { width: 1, height: 1 }; } }, null); return on; };
   const sheet = (g, layers) => { if (!layers.length) return; const c = document.createElement('canvas'); c.width = g.canvas.width; c.height = g.canvas.height; const q = c.getContext('2d', { willReadFrequently: true });
-    let n = g.canvas._un || 0; for (const b of layers) { A.part(q, b.name || 'unseen' + ++n, b.o); for (const [x, y, col] of b.px) { q.fillStyle = col; q.fillRect(x, y, 1, 1); } } g.canvas._un = n; A.partsFrom(g, c); }; // (a name each: js/turn.js takes parts of one name for one mass)
+    let n = g.canvas._un || 0; for (const b of layers) { A.part(q, b.name || 'unseen' + ++n, b.o); for (const [x, y, col] of b.px) { q.fillStyle = col; q.fillRect(x, y, 1, 1); } } g.canvas._un = n; A.partsFrom(g, c); }; // (a name each takes parts of one name for one mass)
   const unseen = (g, draw) => { if (!noting()) return; const m = matrix(g), B = new Map(), { width: w, height: h } = g.canvas;
     const put = (o, x, y, col) => { const zp = Math.round((o.zp || 0) * 5) / 5, t = Math.max(0.3, Math.round((o.t || 0.3) * 5) / 5), k = zp + '|' + t + '|' + !!o.mirror + (o.name || ''); let b = B.get(k); if (!b) B.set(k, (b = { name: o.name, o: { zs: 30, zp, t, mirror: !!o.mirror }, px: [] })); b.px.push([x, y, col]); };
     draw({ dot: (o, x, y, w2, h2, col) => { const X = Math.floor(m.a * x + m.e), Y = Math.round(m.d * y + m.f); for (let j = 0; j < h2; j++) for (let i = 0; i < w2; i++) put(o, X + i, Y + j, col); },
@@ -285,7 +285,7 @@
       const pts = [[chx - tW * 0.1, tTop - 0.3 * u], [chx - tW * 0.62, tTop + 0.5 * u], [mx(0.6) - tW * 0.95 - wd * 0.35, kk(0.7)], [tx - 0.5 * u, hem - 1.4 * u], [tx, hem]];
       if (s.capeTatter) pts.push([tx + 0.9 * u, hem - 1.5 * u], [tx + 1.7 * u, hem + 0.6 * u], [tx + 2.6 * u, hem - 1.2 * u], [tx + 3.5 * u, hem + 0.7 * u]); else pts.push([tx + 1.8 * u, hem + 0.6 * u], [cx - 0.6 * u, hem + 0.3 * u]);
       pts.push([cx + 0.2 * u, hipY], [chx + tW * 0.3, tTop + 0.5 * u]); CB = { pts, tx, hem }; }
-    // --- what the side view never shows: a clean chest, back and face, and a pair of eyes, for the turned views (js/turn.js)
+    // --- what the side view never shows: a clean chest, back and face, and a pair of eyes, for the turned views
     unseen(g, (Q) => {
       const bc = s.belt === false ? null : s.belt || LEATHER_D, b0 = hipY - 1.2 * u, b1 = hipY + 0.05 * u, furry = AR === 'chain' || AR === 'mithril' ? 2 : /bark|leaf|living/.test(AR || '') ? 3 : 0;
       const row = (c0, y, lit) => (bc && y >= b0 && y <= b1 ? bc : s.mantle && y < shY + 0.7 * u ? shade(s.mantle, y % 2 ? -0.12 : 0.05) : s.collar && y < tTop + 0.9 * u ? s.collar : furry ? shade(c0, lit + (y % furry ? 0 : -0.18)) : shade(c0, lit));
@@ -635,7 +635,6 @@
   };
   G._H.SP = SP;
   const bows = { archer: 1, elf: 1, elf_ranger: 1 };
-  G.Turn.set(Object.keys(SP), { max: 80 });
   for (const key in SP) G.Art.register(key, (pose, tier) => H.humanoid(H.look(key, tier, SP[key](tier)), pose), { shoot: !!bows[key], throwPose: !bows[key], block: key === 'footman' });
 })();
 
@@ -683,7 +682,7 @@
     const trunk = [], tSw = sw * 2;
     for (let i = 0; i <= 10; i++) { const t = i / 10; trunk.push([hx + 9 + t * 8 + (rear ? t * t * 10 : gore ? t * 12 : tSw * t), hy + 6 + (rear ? -t * 26 + t * t * 6 : t * 28 - (gore ? t * 12 : 0)), 5.2 - t * 3]); }
     const skull = [[hx - 13, hy - 4], [hx - 8, hy - 14], [hx + 1, hy - 16], [hx + 9, hy - 12], [hx + 13, hy - 2], [hx + 13, hy + 10], [hx + 4, hy + 13], [hx - 8, hy + 11]];
-    H.unseen(g, (Q) => { // the brow, the ringed trunk and the rump, seen from in front or behind (js/turn.js)
+    H.unseen(g, (Q) => { // the brow, the ringed trunk and the rump, seen from in front or behind
       bpath(g, skull); Q.strip(1, { t: 6.5 * k }, (y) => (y > hy + 6 ? null : shade(T === 3 && y < hy + 2 ? STEEL : T === 2 && y < hy ? '#7a5030' : skin, 0.06)));
       for (let i = 0; i < 60; i++) { const n = i / 60 * 9.99, a = trunk[n | 0], b = trunk[(n | 0) + 1], f = n % 1, x = a[0] + (b[0] - a[0]) * f, yy = a[1] + (b[1] - a[1]) * f, r = a[2] + (b[2] - a[2]) * f; if (!rear) Q.dot({ t: r * 0.75 * k }, x + r + 2.6, yy, 1, 1, shade(skin, i % 6 < 1 ? -0.3 : 0.04)); }
       bpath(g, [[20, by - 8], [24, by - 20], [38, by - 27], [56, by - 24], [72, by - 26], [84, by - 16], [84, by + 2], [74, by + 12], [54, by + 18], [32, by + 14], [19, by + 4]]); Q.strip(0, { t: 9 * k }, (y) => shade(skin, y > by + 4 ? -0.26 : y > by - 12 ? -0.12 : -0.02)); });
@@ -835,7 +834,6 @@
     return { c, ax: 24 * k, ay: 43 * k, h: 40 * k, face: { x: (hx + 1) * k, y: hy * k, r: 5 * k } };
   }
 
-  G.Turn.set(['war_elephant', 'druid_bear', 'druid_stag'], { max: 80 });
   G.Art.register('war_elephant', (pose, t) => elephant(pose, t));
   G.Art.register('druid_bear', (pose, t) => bear(pose, t));
   G.Art.register('druid_stag', (pose, t) => stag(pose, t));
@@ -862,7 +860,6 @@
         orbs: 4, orbCol: '#c8ffa8', weapon: { kind: 'staff', head: 'sapling', shaft: '#8a6a3a' } }),
   };
   Object.assign(H.SP, SP2);
-  G.Turn.set(Object.keys(SP2), { max: 80 });
   for (const key in SP2) G.Art.register(key, (pose, tier) => H.humanoid(H.look(key, tier, SP2[key](tier)), pose));
 })();
 

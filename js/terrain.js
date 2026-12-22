@@ -437,7 +437,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       case 'bone': for (const tv of [-0.14, 0, 0.14]) if (seg(u, v, -0.05, tv * 0.4, 0.48, tv * 1.3) <= tr * 0.55) return true; return ell(u, v, -0.36, 0, 0.13, 0.13);
       case 'pad': if (ell(u, v, -0.04, 0, 0.45, 0.44)) return true; for (const tv of [-0.26, 0, 0.26]) if (Math.hypot(u - 0.46 + Math.abs(tv) * 0.4, v - tv) <= 0.1) return true; return false;
       case 'fist': if (ell(u, v, -0.1, 0, 0.3, 0.34)) return true; for (const tv of [-0.27, -0.09, 0.09, 0.27]) if (Math.hypot(u - 0.3, v - tv) <= Math.max(0.1, tr * 0.8)) return true; return false;
-      // mech: the goblins' walking machine, the very outline of its foot (js/eight/giants.js: a plate 19 long and 14 wide, three claws standing 4.6 out of its front)
+      // mech: the goblins' walking machine, the very outline of its foot (js/eight/constructs.js: a plate 19 long and 14 wide, three claws standing 4.6 out of its front)
       case 'mech': { const a = Math.abs(v); if (u >= -0.5 && u <= 0.305 && a <= 0.297) return true; const w = Math.min(a, Math.abs(a - 0.186)); return u > 0.3 && u <= 0.5 && w <= Math.max(0.045, 0.08 * (1 - (u - 0.3) / 0.24)); }
       case 'slab': return Math.abs(u) <= 0.5 && Math.abs(v) <= 0.27 && !(Math.abs(u) > 0.42 && Math.abs(v) > 0.2);
       case 'web': return u > -0.4 && u < 0.5 - Math.abs(v) * 0.5 && Math.abs(v) <= 0.1 + (u + 0.4) * 0.36;

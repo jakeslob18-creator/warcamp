@@ -37,7 +37,8 @@ G.ELITE_PACK_PRICE = { unit: 18, spell: 15 }; // (a plain jumbo is $7; an epic c
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
 // the enemy curve by difficulty d (stage + column / 7): army budget = base + per·d (+1 at a fortress); each enemy is tier 2
 // with chance t2·d and tier 3 with chance t3·(d − t3from); the army's leader is tier 1 + floor(d / leaderStep)
-G.ENEMY_CURVE = { base: 1.8, per: 1.46, t2: 0.35, t3: 0.13, t3from: 3, leaderStep: 3 }; // v0.9.26: was base 1.5, per 2.1; your team grows by 2 a stage instead of 3, and the enemy's budget keeps the same share of it. v0.9.16 (rarer epics and up for the player): was per 2.4, t3 0.3, leaderStep 2. v0.9.17: t3 0.15 -> 0.13 (legendaries and mythics carry less health now, so late teams are a little lighter)
+G.ENEMY_CURVE = { base: 1.8, per: 1.46, t2: 0.22, t3: 0.13, t3from: 3, leaderStep: 3.6, rar: 0.6 }; // rar: how fast rarer enemies come in (1 + floor(rar x d): rares from the middle of 1-2, epics from 2-1). v0.9.33: rar 0.9 -> 0.6, t2 0.35 -> 0.22, leaderStep 3 -> 3.6: a tier-2 epic in a regular 1-3 fight was what broke armies of tiered-up commons
+// // v0.9.26: was base 1.5, per 2.1; your team grows by 2 a stage instead of 3, and the enemy's budget keeps the same share of it. v0.9.16 (rarer epics and up for the player): was per 2.4, t3 0.3, leaderStep 2. v0.9.17: t3 0.15 -> 0.13 (legendaries and mythics carry less health now, so late teams are a little lighter)
 // what a unit counts for in an enemy army's budget: its cost, or its armyCost (money units take little of YOUR team, but fight like units of their old cost)
 G.armyCost = (u) => u.armyCost || u.cost;
 // gold for a win, by kind of fight
@@ -50,7 +51,8 @@ G.tameRarity = (st) => G.TAME_RARITY[Math.min(G.TAME_RARITY.length - 1, Math.flo
 // v0.9.12: [beast tier, escorts, escort tier, pack leader health ×, attack ×]. The rare / epic / legendary beast is tier 1 at
 // X-1 and tier 2 from X-2 (the card you tame matches it); dens stay hard through a tougher pack leader and more escorts
 G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (each alpha ~55-70% for the stage's typical warband)
-  stages: [[1, 1, 1, 1.2, 1.1], [2, 2, 1, 1.6, 1.25], [2, 5, 2, 2.4, 1.4], [1, 4, 2, 2.2, 1.4], [2, 5, 2, 1.7, 1.45], [2, 6, 2, 3.2, 1.75], [1, 5, 2, 2.0, 1.55], [2, 4, 2, 1.8, 1.5], [2, 4, 2, 2.05, 1.55]],
+  stages: [[1, 1, 1, 1.2, 1.1], [2, 2, 1, 1.6, 1.25], [2, 5, 2, 2.2, 1.35], [1, 4, 2, 2.0, 1.35], [2, 5, 2, 1.5, 1.35], [2, 5, 2, 2.8, 1.6], [1, 4, 2, 1.8, 1.45], [2, 4, 2, 1.5, 1.4], [2, 4, 2, 1.8, 1.45]], // v0.9.33: lighter leaders, and an escort less at some, from 1-3 on, for teams that grow by 2 a stage
+  // was [[1,1,1,1.2,1.1],[2,2,1,1.6,1.25],[2,5,2,2.4,1.4],[1,4,2,2.2,1.4],[2,5,2,1.7,1.45],[2,6,2,3.2,1.75],[1,5,2,2.0,1.55],[2,4,2,1.8,1.5],[2,4,2,2.05,1.55]]
   // was [[1,1,1,1.3,1.1],[2,2,1,1.6,1.25],[2,4,2,2.0,1.35],[1,4,2,2.2,1.4],[2,6,2,2.8,1.6],[2,6,2,3.8,1.8],[1,6,2,4.2,1.9],[2,6,2,3.8,1.9],[2,7,2,3.8,1.9]]
   alpha: { hill_giant: 0.7, forest_troll: 0.8, cyclops: 0.95, giant_ape: 0.95, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.3, spider_queen: 1.15 } };
 // ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
@@ -302,7 +304,7 @@ G.Run = (() => {
       if (kind === 'boss' && st >= G.BIOMES.length - 1 && G.finalBossArmy && RN.finalBoss) return G.finalBossArmy(RN.finalBoss(), st);
       if (kind === 'boss' && G.BOSS_WAVES && G.BOSS_WAVES[st] && RN.bossWave) return G.bossWaveArmy(RN.bossWave(st));
       // fortress: only slightly bigger army; its leader is one rarity step higher
-      const maxRar = Math.min(5, 1 + Math.floor(d * 0.9));
+      const maxRar = Math.min(5, 1 + Math.floor(d * (G.ENEMY_CURVE.rar || 0.9)));
       const EC = G.ENEMY_CURVE; let budget = EC.base + d * EC.per + (kind === 'elite' ? 1 : 0);
       // themed to the land (js/bosswaves.js): most picks from the biome's own creatures, a few strays from elsewhere, and
       // never one the land forbids (no angels in hell, no demons in the first world...)

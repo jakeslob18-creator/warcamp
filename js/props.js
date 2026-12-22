@@ -7,8 +7,112 @@
 // The field side lives in terrain.js (T.pickables / T.takeProp / T.dropProp / T.liftOf). Hooks elsewhere, all one-liners:
 //   battle.js  G.Props.tick(api, u, t, d, reach, dt) each step before the melee-vs-flyer branch (true = it drove the unit),
 //              melee damage × G.Props.dmgMul(u), G.Props.clubHit(api, u) when a club blow comes down
-//   fx.js      G.Props.drawHeld(c, u, f, time, front) inside the unit's own transform (behind and in front of the body),
+//   fx.js      G.Props.held(u, frame, o) -> draw(c, front, v): what is in its hands, drawn from where the painted frame says they are
 //              G.Props.drawProj(ctx, p, x, y) for projectiles of kind 'prop'
+// ---------------------------------------------------------------- G.Hold: how a thing is held ----------------------------------------------------------------
+// One place says how a body takes hold of a rock, a log, a stone spike or a tree, lifts it, carries it, swings it and lets it fly; every painter
+// follows it (in full: work/holds/CONTRACT.md), and what is held is drawn from where the painter then says the hands are.
+//   p.hold                   (js/eight.js poseOf) the moment: { n: 'reach' stooping for it | 'up' from the ground to over the head | 'over' | 'hurl' | 'pull' a tree out of
+//                            the ground | 'strip' | 'carry' a trunk on the shoulder | 'swing' | 'sweep', q: 0..1 through it, k: what, x, w, h, len: how far off and how big, px }.
+//                            With it p.unarmed is set and p.k is not; p.idle or p.walk move the legs as always
+//   G.Hold.body(p)           what the trunk of the body does: { lean (rad, tipped ahead from the hips), cr (sinks, x body height), tw (rad, + the right shoulder back), nod, fR, fL
+//                            (feet ahead, x height), open (mouth), rear: 1 (stand upright) }
+//   G.Hold.hands(p, B)       where the hands go: { R, L: [f ahead, z to its right, y up] or null (that hand is free), pR, pL: the elbows' poles, gR, gL: the way the shaft runs through
+//                            the fist, null: an open palm }.  B: { R, L: the shoulders, arm: its length, H: body height, S: px per unit, V: the view, head: [f, z, y], hr }
+//   frame.grip               out of every frame: { R: [x, y, d], L, eR, eL (elbows), r (half a fist), w (half a forearm) }, px from the feet, d: nearness to you
+(() => {
+  const PI = Math.PI, TILT = 0.34, H = G.Hold = {};
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => (typeof a === 'number' ? a + (b - a) * t : a.map((v, i) => v + (b[i] - v) * t)), ease = (t) => t * t * (3 - 2 * t);
+  const len = (v) => Math.hypot(v[0], v[1], v[2]), unit = (v) => { const l = len(v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const slerp = (a, b, t) => { const la = len(a), lb = len(b), u = unit(a), v = unit(b), d = clamp(u[0] * v[0] + u[1] * v[1] + u[2] * v[2], -0.98, 1), l = la + (lb - la) * t; if (d > 0.995) return mix(a, b, t); const w = Math.acos(d), s = Math.sin(w), p = Math.sin((1 - t) * w) / s, q = Math.sin(t * w) / s; return unit([u[0] * p + v[0] * q, u[1] * p + v[1] * q, u[2] * p + v[2] * q]).map((x) => x * l); };
+  // through key values [[q, v], ...], easing from one to the next
+  const K = (q, keys, f = mix) => { if (q <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (q <= keys[i][0]) { const a = keys[i - 1], b = keys[i]; return f(a[1], b[1], ease((q - a[0]) / (b[0] - a[0]))); } return keys[keys.length - 1][1]; };
+
+  // ---------- the body ----------
+  const N0 = { lean: 0, cr: 0, tw: 0, nod: 0, fR: 0.03, fL: -0.04, open: 0 }, POSE = { // [q, { ... }] (what a key leaves out is as in N0)
+    reach: [[0, {}], [1, { lean: 0.95, cr: 0.15, nod: 0.15, fR: 0.05, fL: -0.05, open: 0.2 }]], reachT: [[0, {}], [1, { lean: 0.5, cr: 0.12, fR: 0.05, fL: -0.06, open: 0.3 }]],
+    up: [[0, { lean: 0.95, cr: 0.15, nod: 0.15, fR: 0.05, fL: -0.05, open: 0.4 }], [0.35, { lean: 0.5, cr: 0.11, fR: 0.05, fL: -0.05, open: 0.8 }], [0.65, { lean: 0.05, cr: 0.07, nod: -0.1, fR: 0.04, fL: -0.05, open: 0.8 }], [1, { lean: -0.08, nod: -0.05, fR: 0.04, fL: -0.05, open: 0.5 }]],
+    over: [[0, { lean: -0.08, nod: -0.05, fR: 0.04, fL: -0.05, open: 0.5 }], [1, { lean: -0.24, cr: 0.03, fR: -0.05, fL: 0.08, nod: 0.05, open: 0.6 }]],
+    hurl: [[0, { lean: -0.24, cr: 0.03, fR: -0.05, fL: 0.08, nod: 0.05, open: 0.6 }], [0.3, { lean: 0.14, cr: 0.02, fR: 0.06, fL: -0.02, open: 1 }], [0.6, { lean: 0.42, cr: 0.07, fR: 0.12, fL: -0.08, open: 1 }], [1, { lean: 0.28, cr: 0.05, fR: 0.12, fL: -0.08, open: 0.4 }]],
+    pull: [[0, { lean: 0.5, cr: 0.12, fR: 0.05, fL: -0.06, open: 0.4 }], [0.35, { lean: 0.3, cr: 0.13, fR: 0.06, fL: -0.07, open: 1 }], [0.7, { lean: -0.16, cr: 0.05, fR: 0.06, fL: -0.07, nod: -0.1, open: 0.9 }], [1, { lean: -0.05, cr: 0.01, open: 0.4 }]],
+    strip: [[0, { lean: 0, tw: 0.12, open: 0.3 }], [1, { lean: 0.08, tw: -0.22, open: 0.6 }]], carry: [[0, { lean: 0.03, tw: 0.1 }], [1, { lean: -0.12, tw: 0.32, cr: 0.01, fR: -0.04, fL: 0.07, open: 0.5 }]],
+    swing: [[0, { lean: 0.03, tw: 0.1 }], [0.24, { lean: -0.14, tw: 0.25, fR: -0.05, fL: 0.08, open: 0.8 }], [0.41, { lean: 0.1, cr: 0.02, tw: 0, fR: 0.07, fL: -0.05, open: 1 }], [0.5, { lean: 0.27, cr: 0.07, tw: -0.14, fR: 0.12, fL: -0.1, open: 1 }], [0.7, { lean: 0.27, cr: 0.08, tw: -0.16, fR: 0.12, fL: -0.1, open: 0.5 }], [1, { lean: 0.03, tw: 0.1 }]],
+    sweep: [[0, { lean: 0.03, tw: 0.1 }], [0.24, { lean: 0, tw: 0.75, cr: 0.02, fR: -0.06, fL: 0.07, open: 0.5 }], [0.41, { lean: 0.1, tw: 0.05, cr: 0.03, fR: 0.04, fL: -0.04, open: 1 }], [0.52, { lean: 0.19, tw: -0.45, cr: 0.04, fR: 0.1, fL: -0.09, open: 1 }], [0.72, { lean: 0.15, tw: -0.75, cr: 0.04, fR: 0.1, fL: -0.09, open: 0.5 }], [1, { lean: 0.03, tw: 0.1 }]] };
+  for (const k in POSE) POSE[k] = POSE[k].map(([q, o]) => [q, Object.assign({}, N0, o)]);
+  const mixO = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; return o; };
+  const tall = (h) => h.k === 'tree' || h.k === 'trunk';
+  H.body = (p) => { const h = p.hold; let P = POSE[h.n === 'reach' && tall(h) ? 'reachT' : h.n] || POSE.carry; const o = K(h.q, P, mixO); o.rear = 1;
+    if (h.n === 'strip') { const e = h.a == null ? 1 : h.a; if (e < 1) return Object.assign(mixO(POSE.pull[3][1], o, e), { rear: 1 }); }
+    if ((h.n === 'swing' || h.n === 'sweep') && h.a > 0 && h.q < 0.24) return Object.assign(mixO(o, P[1][1], h.a), { rear: 1 }); return o; };
+
+  // ---------- the hands ----------
+  // a two-handed blow with a trunk, and the flat sweep, as [hand from its shoulder in arm's lengths, the way the trunk points], per view where the plain one would hide behind the body
+  const CARRY0 = { R: [0.44, 0, -0.46], D: [-0.5, 0.16, 0.74] }, CARRY1 = { R: [0.52, 0.2, -0.55], D: [0.38, 0.16, 0.9] }; // (over the shoulder; or, a short one in a long arm, upright in front)
+  const BLOW = {
+    swing: { W: { R: [-0.2, -0.32, 0.82], D: [-0.66, 0.1, 0.72] }, M: { R: [0.7, -0.36, 0.34], D: [0.6, 0.05, 0.76] }, B: { R: [0.62, -0.3, -0.56], D: [0.97, 0, -0.2] }, F: { R: [0.5, -0.32, -0.7], D: [0.9, -0.06, -0.42] },
+      e: { W: { R: [-0.3, -0.24, 0.8], D: [-0.8, 0.05, 0.6] }, B: { R: [0.64, 0.1, -0.56], D: [0.98, 0.04, -0.14] } }, s: { W: { R: [-0.1, -0.3, 0.86], D: [-0.3, 0.74, 0.6] }, M: { R: [0.66, -0.1, 0.02], D: [0.4, 0.72, 0.56] }, B: { R: [0.66, -0.3, -0.4], D: [0.6, 0.34, -0.72] }, F: { R: [0.55, -0.36, -0.56], D: [0.56, 0.2, -0.8] } },
+      se: { W: { D: [-0.7, 0.34, 0.62] }, B: { R: [0.6, -0.26, -0.58], D: [0.9, -0.42, -0.06] }, F: { R: [0.5, -0.3, -0.7], D: [0.86, -0.42, -0.3] } }, ne: { W: { R: [-0.2, -0.1, 0.86], D: [-0.05, 0.62, 0.78] }, M: { R: [0.6, 0.3, 0.45], D: [0.6, 0.36, 0.72] }, B: { R: [0.52, 0.44, -0.6], D: [0.86, 0.5, -0.02] }, F: { R: [0.42, 0.4, -0.72], D: [0.84, 0.5, -0.18] } },
+      n: { W: { R: [-0.1, 0, 0.9], D: [-0.2, 0.68, 0.7] }, M: { R: [0.35, 0.6, 0.6], D: [0.4, 0.45, 0.8] }, B: { R: [0.34, 0.6, -0.5], D: [0.6, 0.78, 0.06] }, F: { R: [0.28, 0.54, -0.64], D: [0.6, 0.78, -0.1] } } },
+    sweep: { W: { R: [-0.62, 0.6, -0.2], D: [-0.85, 0.5, 0.12] }, M: { R: [0.55, 0.75, -0.15], D: [0.62, 0.78, 0.02] }, B: { R: [0.88, -0.05, -0.28], D: [0.95, -0.22, -0.05] }, F: { R: [0.45, -0.68, -0.3], D: [0.15, -0.98, 0.05] },
+      e: { W: { R: [-0.66, 0.42, -0.2], D: [-0.95, 0.3, 0.1] }, B: { R: [0.92, 0, -0.3], D: [0.98, -0.1, -0.12] } }, s: { W: { R: [-0.2, 0.92, -0.12], D: [-0.2, 0.95, 0.2] }, M: { R: [0.6, 0.6, -0.35], D: [0.7, 0.7, -0.15] }, B: { R: [0.7, -0.2, -0.45], D: [0.65, -0.72, -0.22] }, F: { R: [0.35, -0.75, -0.25], D: [0, -0.98, 0.2] } },
+      n: { W: { R: [-0.35, 0.85, -0.15], D: [-0.3, 0.92, 0.1] }, M: { R: [0.35, 0.9, 0], D: [0.45, 0.88, 0.15] }, B: { R: [0.6, 0.62, 0.05], D: [0.95, 0.2, 0.3] }, F: { R: [0.45, -0.6, -0.1], D: [0.1, -0.98, 0.12] } }, ne: { B: { R: [0.85, 0.2, -0.18], D: [0.98, -0.1, 0] }, F: { R: [0.6, -0.55, -0.1], D: [0.35, -0.92, 0.15] } } } };
+  const blowKeys = (n, v, CARRY) => { const b = BLOW[n], w = b[v] || {}, g = (k) => Object.assign({}, b[k], w[k]), M = n === 'swing' ? 0.5 : 0.52; return [[0, CARRY], [0.24, g('W')], [0.41, g('M')], [M, g('B')], [0.72, g('F')], [1, CARRY]]; };
+  const mixB = (a, b, t) => ({ R: slerp(a.R, b.R, t), D: slerp(a.D, b.D, t) });
+  const LEANT = { e: [0.64, 0.2, 0.74], se: [0.78, -0.08, 0.62], s: [0.3, 0.76, 0.58], ne: [0.46, 0.56, 0.69], n: [0.2, 0.8, 0.57] }; // (which way a tree is held out while it is stripped: always clear of the face, never end on)
+  const HIGH = [-0.2, 1, -0.25], LOW = [-0.55, 0.75, 0.1], FREE = [-0.8, 0.6, -0.4], flip = (v) => [v[0], -v[1], v[2]], poleOf = (g, s, A, sd) => { const up = (g[2] - s[2]) / A, v = up > 0.4 ? HIGH : up < -0.55 ? LOW : FREE; return sd > 0 ? v : flip(v); };
+  // B: { R, L: shoulders, arm, H, S, V, head, hr } in the painter's own units
+  H.hands = (p, B) => {
+    const h = p.hold, A = Math.min(B.arm, 0.72 * (B.H || 1e9)), S = B.S || 1, V = B.V || p.V || { n: 'e', c: 1, s: 0 }, vn = V.n || 'e', sR = B.R, sL = B.L, M = mix(sR, sL, 0.5), sw = Math.abs(sR[1] - sL[1]) / 2, T = B.H || M[2] * 1.3, w = h.w / S, hh = h.h / S, ln = h.len / S, hr = B.hr || 0.3 * A, hd = B.head || [M[0] + 0.2 * A, 0, M[2] + 0.5 * A], top = hd[2] + hr, q = h.q, x0 = Math.max(h.x / S, M[0] * 0.3 + w * 0.6);
+    let c, D = null, R, L = null, gR = null, gL = null, tR = 0, two = false, any = false; // (c: the middle of a rock or log, or the grip of a tree or trunk, tR along it from its butt; any: held between open palms)
+    if (h.n === 'carry' || h.n === 'swing' || h.n === 'sweep') { // ---- a trunk as a club, gripped at its lower third
+      const CARRY = ln < 1.05 * A ? CARRY1 : CARRY0; let P; if (h.n === 'carry') { const W = blowKeys('swing', vn, CARRY)[1][1]; P = q > 0 ? mixB(CARRY, W, ease(q)) : CARRY; if (p.in && !q) { const a = Math.sin((p.ii || 0) / p.in * 2 * PI) * 0.025; P = { R: [P.R[0], P.R[1], P.R[2] + a], D: [P.D[0] - a, P.D[1], P.D[2]] }; } } else { const ks = blowKeys(h.n, vn, CARRY); P = K(q, ks, mixB); if (h.a > 0 && q < 0.24) P = mixB(P, ks[1][1], h.a); }
+      R = plus(sR, P.R, A); D = unit(P.D); tR = ln * 0.3; gR = D; const near = h.n === 'swing' ? 1 : h.n === 'carry' ? 0 : 0; if (near && !(q > 0.86)) { const g = Math.min(ln * 0.21, A * 0.32); L = plus(R, D, -g); gL = D; two = true; if (q < 0.14 && !h.a) { L = null; gL = null; two = false; } }
+      if (h.n === 'sweep') { const s = K(q, [[0, [0.1, -0.2, -0.9]], [0.24, [0.5, -0.3, -0.5]], [0.41, [0.1, -0.6, -0.5]], [0.52, [-0.35, -0.55, -0.6]], [0.72, [-0.45, -0.5, -0.65]], [1, [0.1, -0.2, -0.9]]], slerp); L = plus(sL, s, A); }
+      c = R;
+    } else if (h.k === 'tree') { // ---- a whole tree: both hands on its trunk, torn up; then held out by the far hand while the near one strips it
+      const f0 = Math.min(x0, M[0] + 0.85 * A), hR = Math.min(0.3 * ln, 0.4 * T), hL = hR * 0.55, b0 = [M[0] + 0.62 * A, 0, Math.max(0.12 * T, M[2] - 0.62 * A - hR)], D0 = [0.1, 0, 1]; let b;
+      if (h.n === 'reach') { b = [f0, 0, 0]; D = [0, 0, 1]; const t = q; tR = hR; R = mix(plus(sR, [0.2, 0.15, -0.9], A), [f0, 0.03 * A, hR], ease(t)); L = mix(plus(sL, [0.2, -0.15, -0.9], A), [f0, -0.03 * A, hL], ease(t)); }
+      else if (h.n === 'pull') { const y = K(q, [[0, 0], [0.32, 0.015 * T], [0.6, b0[2] * 0.85], [1, b0[2]]]), f = K(q, [[0, f0], [0.32, f0], [1, b0[0]]]), a = K(q, [[0, 0], [0.32, -0.1], [0.65, -0.06], [1, 0.1]]); D = unit([a, 0, 1]); b = [f, 0, y]; R = plus(b, D, hR); L = plus(b, D, hL); }
+      else { const e = h.a == null ? 1 : h.a, D1 = unit(LEANT[vn] || LEANT.e), Lh = [M[0] + 0.56 * A, sL[1] * 0.4, M[2] - 0.4 * A], b1 = plus(Lh, D1, -hL), t = hL + 0.14 * A + (Math.min(0.72 * ln, hL + 0.98 * A) - hL - 0.14 * A) * q; D = e < 1 ? unit(slerp(unit(D0), D1, ease(e))) : D1; const Lb = e < 1 ? mix(plus(b0, unit(D0), hL), Lh, ease(e)) : Lh; b = plus(Lb, D, -hL); L = Lb; R = plus(b, D, mix(hR, t, ease(e))); if (h.up) R = plus(R, [0.05, 0.1, 0.12], A); }
+      gR = gL = D; tR = hR; c = b;
+    } else { // ---- a rock or a spike between the palms, a log across them: from the ground to over the head, and away
+      const log = h.k === 'log', dv = [V.c + 0.001, -V.s - 0.35 * Math.abs(V.c), 0]; if (log) D = unit(dv); const over = h.n === 'over' ? 1 : h.n === 'up' ? clamp((q - 0.5) / 0.4, 0, 1) : h.n === 'hurl' ? clamp(1 - (q - 0.15) / 0.3, 0, 1) : 0; // (held between the palms; up there, on them)
+      const g = Math.min(ln * mix(0.27, 0.42, over), 0.48 * A), pz = log ? Math.abs(D[1] * g) : Math.max(w * mix(0.86, 0.96, over), 0.26 * sw), fr = Math.min(0.13 * A, 0.06 * T) * over, py = log ? -hh * mix(0.4, 0.9, over) - 1.3 * fr : h.k === 'spire' ? -hh * mix(0.4, 0.95, over) - 0.4 * fr : -hh * mix(0.3, 0.74, over) - fr; // (fr: about half a fist)
+      const rise = Math.sqrt(Math.max(0.1 * A * A, 0.94 * B.arm * B.arm - (pz - sw) ** 2)), oy = Math.min(Math.max(top + hh * 0.8, M[2] + 0.77 * B.arm - py), M[2] + rise - py), clear = oy - hh * 0.7 < top ? Math.min(0.3 * A, top - oy + hh * 0.7) : 0, ov = [M[0] + 0.02 * A - clear, 0, oy], wind = plus(ov, [-0.26, 0, -0.03], A), gd = [x0, 0, hh * 0.9];
+      if (h.n === 'reach') { c = gd; } else if (h.n === 'up') { const kn = [M[0] + 0.3 * A + w * 0.6, 0, gd[2] + (M[2] - gd[2]) * 0.42], ch = [M[0] + 0.4 * A + w * 0.5, 0, M[2] + 0.02 * A]; c = K(q, [[0, gd], [0.33, kn], [0.63, ch], [1, ov]]); if (q > 0.63) c[0] += Math.sin(PI * (q - 0.63) / 0.37) * (0.12 * A + w * 0.2); }
+      else if (h.n === 'over') c = mix(ov, wind, ease(q)); else c = K(q, [[0, wind], [0.3, [M[0] + 0.62 * A, 0, M[2] + 0.66 * A]], [0.6, [M[0] + 0.88 * A, 0, M[2] - 0.08 * A]], [1, [M[0] + 0.58 * A, 0, M[2] - 0.6 * A]]]);
+      const sd = log && D[1] > 0 ? 1 : -1; if (log) { R = plus(plus(c, D, g * sd), [0, 0, py]); L = plus(plus(c, D, -g * sd), [0, 0, py]); gR = gL = D; } else { R = plus(c, [0, pz, py]); L = plus(c, [0, -pz, py]); any = true; }
+      if (h.n === 'reach' && q < 1) { const e = ease(q); R = mix(plus(sR, [0.2, 0.15, -0.9], A), R, e); L = mix(plus(sL, [0.2, -0.15, -0.9], A), L, e); }
+    }
+    const elb = (s, g, pl) => (g ? plus(mix(s, g, 0.5), unit(pl), 0.28 * A) : null); // (about where the elbows are, to tell what passes in front of what)
+    H.asked = { eR: elb(sR, R, poleOf(R || sR, sR, A, 1)), eL: elb(sL, L, poleOf(L || sL, sL, A, -1)), h, S, V: { c: V.c, s: V.s, n: vn }, tilt: B.tilt == null ? TILT : B.tilt, c, D, R, L, tR, two, any, M, ln, w, hh };
+    return { R, L, pR: R && poleOf(R, sR, A, 1), pL: L && poleOf(L, sL, A, -1), gR, gL };
+  };
+  // a direction (or an offset) of the body in the picture: [x, y, nearness], px
+  H.see = (a, v) => { const S = a.S, V = a.V, d = v[0] * V.s + v[1] * V.c; return [(v[0] * V.c - v[1] * V.s) * S, (-v[2] + d * a.tilt) * S, d * S]; };
+
+  // ---------- the moment a unit is in: what p.hold is made from ----------
+  const step = (q, n) => Math.round(clamp(q, 0, 1) * n) / n, spec = (n, q, o, k, x, more) => { const h = Object.assign({ n, q, k, x: Math.round(x / 3) * 3, w: o.w, h: o.h, len: o.len }, more); h.id = n + Math.round(q * 100) + k + h.x + '.' + h.w + '.' + h.h + '.' + h.len + '.' + Math.round((h.a == null ? 1 : h.a) * 10) + (h.up ? 'u' : ''); return h; };
+  // how big it is: half width, half height, length (px), in steps, so that a rock like the last one finds its pictures ready
+  const sizeOf = (kind, im, trunk) => { const e = (v, n) => Math.max(n, Math.round(v / n) * n); return trunk ? { w: 3, h: 3, len: e(trunk.len || trunk.width, 4) } : kind === 'tree' ? { w: 3, h: 3, len: e(im.height, 6) } : kind === 'log' ? { w: 12, h: 4, len: e(im.width, 6) } : { w: e(im.width / 2 - 1, 2), h: e(im.height / 2 - 1, 2), len: 0 }; };
+  H.blowAt = (u) => { const s0 = u._lash ? 0.34 : 0.25, hit = u._lash ? 0.2 : 0.1, e = Math.max(0, s0 - u.swing); return e < hit ? 0.5 * e / hit : 0.5 + 0.5 * (e - hit) / (s0 - hit); }; // (the damage lands half way)
+  H.AIM = 0.32; H.THROW = 0.26; H.SWIPE = 0.36;
+  H.spec = (u) => {
+    const L = u.lift;
+    if (L && L.held && L.phase !== 'go') { const O = L.held, k = L.kind, tr = k === 'tree', im = O.img, x = L.dx0 || 8;
+      if (L.phase === 'lift') { const t = clamp(L.t / (L.dur || 0.45), 0, 1), o = sizeOf(k, im); return t < 0.3 ? spec('reach', step(t / 0.28, 4), o, k, x) : spec(tr ? 'pull' : 'up', step((t - 0.3) / 0.7, 9), o, k, x); }
+      if (L.phase === 'strip') { const s = L.t / H.SWIPE, r = s % 1, up = r < 0.38; return spec('strip', step(up ? 1 - ease(r / 0.38) : (r - 0.38) / 0.62, 6), sizeOf(k, im), k, 0, { a: step(L.t / 0.24, 4), up: up && s > 0.38 ? 1 : 0 }); }
+      const bat = tr && O.trunk && O.stripped;
+      if (L.phase === 'aim') { const t = L.t / H.AIM; return bat ? spec('swing', 0.02 + step(t, 6) * 0.3, sizeOf(k, im, O.trunk), 'trunk', 0) : t < 0.62 ? spec('over', step(t / 0.6, 4), sizeOf(k, im), k, 0) : spec('hurl', step((t - 0.62) / 0.38, 3) * 0.3, sizeOf(k, im), k, 0); }
+      if (L.phase === 'throw') { const t = L.t / H.THROW; return bat ? spec('swing', 0.42 + step(t, 6) * 0.36, sizeOf(k, im, O.trunk), 'trunk', 0) : spec('hurl', 0.3 + step(t, 6) * 0.7, sizeOf(k, im), k, 0); } }
+    if (u.club && u.grab) return null; // (it has someone in its hands)
+    if (u.club) { const o = sizeOf('tree', u.club.img, u.club.img), m = u._mo; if (u.swing > 0) return spec(u.atkVar === 'sweep' ? 'sweep' : 'swing', (Math.min(12, Math.floor(H.blowAt(u) * 13)) + 0.5) / 13, o, 'trunk', 0, { a: u._hw > 0.5 ? 1 : 0 }); u._hw = m ? m.ant || 0 : 0; return spec('carry', step(u._hw, 4), o, 'trunk', 0); }
+    const A = u.throwA; if (A && A.style === 'scoop' && (u.heavy || u.big) && !(A.done && (u.swing > 0 || u.moving))) { const im = H.lump(u), o = sizeOf('rock', im), x = (u.rad || 8) * 0.55 + 5; // (a big body with nothing at hand tears a lump out of the ground)
+      if (A.t < A.T1) { const t = A.t / A.T1; return t < 0.28 ? spec('reach', step(t / 0.26, 4), o, 'rock', x) : t < 0.72 ? spec('up', step((t - 0.28) / 0.44, 9), o, 'rock', x) : t < 0.86 ? spec('over', step((t - 0.72) / 0.14, 3), o, 'rock', 0) : spec('hurl', step((t - 0.86) / 0.14, 3) * 0.3, o, 'rock', 0); }
+      const t = (A.t - A.T1) / Math.max(0.05, A.T2); return t < 1 ? spec('hurl', 0.3 + step(t, 6) * 0.7, o, 'rock', 0) : null; }
+    return null;
+  };
+})();
 (() => {
   const P = G.Props = {
     CLUB_MUL: 1.5,      // tree-club melee damage multiplier
@@ -37,8 +141,8 @@
   P.canClub = (u) => P.canLift(u) && !NOTREE[u.def.id] && (!!(CLUB[u.def.id] || u.def.clubs) || u.def.weapon === 'fists' || !!(G.weaponClass && G.weaponClass(u.def.weapon)));
   P.dmgMul = (u) => (u.club ? P.CLUB_MUL : 1);
 
-  const LIFT_T = { rock: 0.42, log: 0.5, spire: 0.45, tree: 0.62 }, SWIPE = 0.36, STRIPS = 3, AIM_T = 0.32, THROW_T = 0.26;
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = (k) => k * k * (3 - 2 * k);
+  const LIFT_T = { rock: 0.42, log: 0.5, spire: 0.45, tree: 0.62 }, SWIPE = G.Hold.SWIPE, STRIPS = 3, AIM_T = G.Hold.AIM, THROW_T = G.Hold.THROW;
+  const PI2 = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
 
   // ---------- what a tree is made of ----------
   const BARK = { oak: '#6a4628', maple: '#6a4628', frozentree: '#5a6a78', birch: '#e8e4d8', frostbirch: '#e4e6e8', fir: '#4e3220', snowfir: '#4a3424', willow: '#5a4028',
@@ -48,57 +152,8 @@
     charred: ['#3a2a22', '#5a4a42', '#c0461a'], embertree: ['#ff8a2a', '#ff6a1a', '#3a2a22'], shroomA: ['#b8302a', '#e04a3a', '#fff4e8'], shroomC: ['#6a3aa8', '#9060d0', '#d8c0ff'],
     shroomB: ['#2a4ab0', '#4a7ae0', '#bfe8ff'], thorn: ['#6a2418', '#4a1612', '#2a0e0a'], weeper: ['#4a3e52', '#3a2e42', '#7affb0'], bonetree: ['#e8dcc0', '#c8b898', '#9a8a6c'] };
   const IMG = new Map();
-  // the stripped trunk: drawn lying along +x, the thin top of the tree (the grip) at x≈1, its snapped root end (the head) at x≈len
-  P.trunkImg = (sp, mass, burnt) => {
-    const key = `${sp}:${mass}:${burnt ? 1 : 0}`; let c = IMG.get(key); if (c) return c;
-    const A = G.Art, L = Math.round(12 + mass * 1.7), th = Math.round(3.2 + mass * 0.26), W = L + 5, H = th + 9, cy = H / 2, Rr = A.rng(mass * 31 + (sp || 'x').length * 7);
-    const [cv, g] = A.canvas(W, H), Pn = A.pen(g), shroom = /^shroom/.test(sp || '');
-    const bark = burnt ? '#241a14' : BARK[sp] || '#6a4628', dk = A.shade(bark, -0.32), lt = A.shade(bark, 0.22), r0 = th * 0.3, r1 = th * 0.52;
-    Pn.p([[1, cy - r0], [L - 2, cy - r1], [L - 2, cy + r1], [1, cy + r0]], bark); // the shaft, tapering to the grip
-    Pn.p([[1, cy - r0], [L - 2, cy - r1], [L - 2, cy - r1 + 1.3], [1, cy - r0 + 0.9]], lt); // lit along the top
-    Pn.p([[1, cy + r0 - 0.9], [L - 2, cy + r1 - 1.4], [L - 2, cy + r1], [1, cy + r0]], dk); // shadowed beneath
-    Pn.e(L - 1.6, cy, 2, r1 + 0.8, A.shade(bark, -0.08)); // the root flare: the business end
-    if (shroom) { Pn.e(L - 1.2, cy, 2.6, r1 + 1.6, A.shade(bark, -0.12)); Pn.e(4, cy, 1.4, r0 + 1.4, A.shade(bark, -0.18)); } // a mushroom stalk: bulbous foot, the torn ring under its cap
-    else for (let k = -1; k <= 1; k++) Pn.l(L - 2, cy + k * r1 * 0.7, L + 2, cy + k * (r1 + 2.2) + (Rr() - 0.5), 1.1, dk); // snapped roots
-    const n = shroom ? 0 : 2 + (mass > 11 ? 1 : 0);
-    for (let i = 0; i < n; i++) { const x = 6 + (i + 0.5) * (L - 13) / n, s = i % 2 ? 1 : -1, rr = lerp(r0, r1, x / L); // branch stubs, swept back toward the grip
-      Pn.l(x, cy + s * rr * 0.7, x - 2.6, cy + s * (rr + 2.4), 1.1, bark); Pn.px(x - 2.6, cy + s * (rr + 2.4), lt); }
-    for (let i = 0; i < 3; i++) { const x = 4 + Rr() * (L - 9); Pn.l(x, cy - 0.4, x + 3 + Rr() * 3, cy + 0.4, 0.6, dk); } // grain
-    if (!shroom) { Pn.e(L * 0.55, cy - 0.3, 1.2, 1, dk); Pn.px(L * 0.55, cy - 0.3, '#140c08'); } // a knot
-    if (sp === 'birch' || sp === 'frostbirch') for (let i = 0; i < 4; i++) Pn.r(3 + i * (L - 8) / 4 + Rr() * 2, cy - r0 * 0.6, 1.5, 1, '#2a2a2a');
-    if (sp === 'embertree' && !burnt) { Pn.l(L * 0.3, cy, L * 0.5, cy + 0.6, 0.8, '#ff6a1a'); Pn.px(L * 0.7, cy - 0.5, '#ffb040'); }
-    if (sp === 'frozentree' || sp === 'snowfir' || sp === 'frostbirch') Pn.l(3, cy - r0 + 0.3, L - 4, cy - r1 + 0.4, 0.8, '#eef6fa');
-    c = A.finish(cv, { seed: mass * 7 + 3, noise: 0.08 }) || cv; c.len = L; IMG.set(key, c); return c;
-  };
-
-  // ---------- where a unit's hands are (frames from js/units/giants.js carry them; the rest are estimated) ----------
-  const kindOf = (u) => (u.swing > 0 ? (u.swing > P.upT(u) ? 'up' : 'down') : 'walk');
-  // the attack frame shows the raised arm until this much of the swing is left: a club holder brings the blow down a
-  // touch earlier, so the trunk lands as the hit does (fx.js asks; the hit lands 0.1s into a 0.25s swing)
-  P.upT = (u) => (u.club && u.atkVar === 'sweep' ? 9 : u.club && !u._lash ? 0.16 : u._lash ? 0.23 : 0.13); // (a club swept flat round is held low throughout)
-  const handOf = (u, f, kind) => {
-    if (f && f.hand) return f.hand[1] > 0 ? [f.hand[0] - f.ax, f.hand[1] - f.ay] : f.hand.slice(); // (the giants record it on the canvas, the orcs from the anchor: a point on the canvas is never above its top edge)
-    if (f && f.grip) return f.grip.slice(); // (anchor space: rigs that record their fist for the club)
-    if (f && f.joints && f.joints.haF) return f.joints.haF.slice(); // (the ragdoll rig's near hand, anchor space)
-    const h = (f && f.h) || u.spr.h || 40, fc = f && f.face;
-    if (kind === 'up') return fc ? [fc.x - f.ax - 2, fc.y - f.ay - fc.r - 5] : [u.rad * 0.2, -h * 1.05];
-    if (kind === 'down') return [Math.max(u.rad * 1.3, fc ? fc.x - f.ax + 4 : 0), -h * 0.45];
-    return [u.rad * 0.8, -h * 0.38];
-  };
-  const upHand = (u) => handOf(u, u.spr.atk && u.spr.atk[0], 'up'), downHand = (u) => handOf(u, u.spr.atk && u.spr.atk[1], 'down');
-  // the near hand drawn back / swept out front at the same height (a giant's flat sweep frames, a golem's haymaker)
-  const sweepHands = (u) => { const S = u.spr, sv = S.atkV && S.atkV.sweep, f0 = S.atk && S.atk[0], f1 = S.atk && S.atk[1];
-    if (sv && sv[0].hand && sv[1].hand) return { back: handOf(u, sv[0]), front: handOf(u, sv[1]), v: 'sweep' };
-    if (f0 && f0.hand && f1 && f1.hand) return { back: handOf(u, f0), front: handOf(u, f1), v: 0 };
-    const dn = handOf(u, f1, 'down'); return { back: [-u.rad * 0.5, dn[1]], front: dn, v: 0 }; };
-  // the tree tipped over and tucked under the far arm, its crown out in front: the near hand swipes along it, root to tip
-  const stripAxis = (u) => { const { back, front } = sweepHands(u), y = (back[1] + front[1]) / 2 + 3;
-    return { root: [u.rad * 0.05, y + 2], ang: -0.3, back, front }; };
-  const hasHands = (u) => !!(u.spr.atk && u.spr.atk[0] && u.spr.atk[0].hand);
-  const overhead = (u, H) => { const long = !!H.trunk || H.kind === 'log', im = H.trunk || H.img, ph = long ? Math.min(im.height, 12) : im.height;
-    if (!hasHands(u)) { const f = u.spr.atk && u.spr.atk[0], top = G.headH && f ? G.headH(f) : u.spr.h; // no hand data: borne on top of the head
-      return [f && f.face ? f.face.x - f.ax : u.rad * 0.3, -top - ph * (long ? 0.35 : 0.3)]; }
-    const up = upHand(u); return [up[0] + (long ? 3 : -1), up[1] - ph * (long ? 0.5 : 0.42)]; };
+  // when the raised arm gives way to the blow, for a body that has only its old attack frames to swing a trunk with (js/fx.js unitFrame)
+  P.upT = (u) => (u.club && u.atkVar === 'sweep' ? 9 : u.club && !u._lash ? 0.16 : u._lash ? 0.23 : 0.13);
 
   // ---------- choosing ----------
   const alive = (v) => v && v.alive && !v.gone && !(v.invis > 0);
@@ -132,7 +187,8 @@
   };
   const begin = (api, u, c, goal, tgt, far) => { c.o.claim = u; u.lift = { o: c.o, kind: c.kind, mass: c.mass, goal, tgt, far: !!far, phase: 'go', t: 0, last: api.B.time, side: Math.sign(c.x - u.x) || u.face || 1, held: null };
     if (goal === 'throw') P.stats.runs[far ? 'far' : api.flying(tgt) ? 'fly' : 'shooter']++; };
-  const done = (api, u, cd) => { const L = u.lift; if (L && L.o && L.o.claim === u) L.o.claim = null; u.lift = null; u.propCd = cd; };
+  const noLook = (u, L) => { if (L && L.look && u._look === L.look) u._look = null; };
+  const done = (api, u, cd) => { const L = u.lift; noLook(u, L); if (L && L.o && L.o.claim === u) L.o.claim = null; u.lift = null; u.propCd = cd; };
 
   // a big brute that could lift something near enough to throw at t: it waits for that (it hits harder than its own weapon)
   P.prefer = (api, u, t) => {
@@ -177,7 +233,7 @@
       if (Math.hypot(sx - u.x, sy - u.y) > 4.5) { api.moveTo(u, sx, sy, 1.1, dt); return true; }
       // there: tear it up
       api.faceTo(u, o.x); const H = T.takeProp(o); if (!H) { done(api, u, 1); return false; }
-      L.held = H; L.kind = H.kind; L.mass = H.mass; L.phase = 'lift'; L.t = 0; L.dur = LIFT_T[H.kind] || 0.45; L.dx0 = Math.max(4, Math.abs(o.x - u.x)); P.stats.picks++;
+      L.held = H; L.kind = H.kind; L.mass = H.mass; L.phase = 'lift'; L.t = 0; L.dur = LIFT_T[H.kind] || 0.45; L.dx0 = Math.max(4, Math.abs(o.x - u.x)); L.gx = o.x; L.gy = o.y; L.look = u._look = { x: o.x, y: u.y, alive: true }; P.stats.picks++; // (it keeps its face to it)
       api.FX.dust(o.x, o.y, 5 + (H.mass * 0.6 | 0));
       if (H.kind === 'tree' && api.FX.clods) api.FX.clods(o.x, o.y, 8 + (H.mass * 0.5 | 0), T.dirtCol ? T.dirtCol() : null);
       api.S.play(H.mass >= 10 ? 'thud' : 'pickup');
@@ -192,18 +248,18 @@
       return true;
     }
     if (L.phase === 'strip') {
-      const k = L.t % SWIPE, down = k >= SWIPE * 0.38; hold(u, down ? 0.1 : 0.3, sweepHands(u).v); // hand drawn back, then swept out along the trunk
+      const k = L.t % SWIPE, down = k >= SWIPE * 0.38; hold(u, down ? 0.1 : 0.3); // hand drawn back, then swept out along the trunk
       if (down && !L.held.burnt) leaves(api, u, L, (k - SWIPE * 0.38) / (SWIPE * 0.62), dt);
       if (down && !L._sw) { L._sw = 1; api.S.play('swish'); } else if (!down) L._sw = 0;
       if (L.t >= SWIPE * STRIPS) {
-        L.held.trunk = P.trunkImg(L.held.sp, L.mass, L.held.burnt); L.held.stripped = true; L.t = 0;
+        L.held.trunk = P.trunkImg(L.held.sp, L.mass, L.held.burnt, L.held.img); L.held.stripped = true; L.t = 0;
         const v = L.goal === 'throw' && wantsThrow(api, u, L.tgt) ? L.tgt : null;
         if (!v && P.canClub(u) && !u.club) { makeClub(api, u, L); return true; }
         L.phase = 'aim'; }
       return true;
     }
     if (L.phase === 'aim') {
-      hold(u, 0.3);
+      hold(u, 0.3); noLook(u, L);
       let v = alive(L.tgt) && api.dist(u, L.tgt) < P.THROW_MAX ? L.tgt : null; // (one that swoops in close gets it point-blank)
       if (!v) { let bd = 1e9; for (const w of api.enemies(u)) if (wantsThrow(api, u, w)) { const dd = api.dist(u, w); if (dd < bd) { bd = dd; v = w; } } }
       if (!v && alive(t) && api.dist(u, t) < P.THROW_MAX) v = t; // nothing it can't reach: it goes at whoever it was after
@@ -218,25 +274,27 @@
   // a few swipes of the hand: leaves, twigs (or cap and crystal bits) burst off where the hand passes down the trunk
   function leaves(api, u, L, q, dt) {
     const B = api.B; if (!B.parts || B.parts.length > 1200) return;
-    const ax = stripAxis(u), len = Math.max(20, (L.held.img.height || 40) * 0.95), qq = clamp(q, 0, 1);
-    const lx = Math.min(ax.root[0] + len, lerp(ax.back[0], ax.front[0] + 10, qq)), ly = ax.root[1] + (lx - ax.root[0]) * Math.tan(ax.ang) - 3; // where the hand is along it
-    const cols = LEAF[L.held.sp] || LEAF.oak, R = api.R, n = Math.min(4, Math.round(dt * 70 + R())), twigC = BARK[L.held.sp] ? G.Art.shade(BARK[L.held.sp], -0.15) : '#5a3a22';
+    const now = B.time - (u._hAt || -9) < 0.1 && u._hHand, lx = now ? now[0] : u.face * u.rad * (0.5 + clamp(q, 0, 1)), ly = now ? now[1] : -u.spr.h * 0.6; // where the hand is along it
+    const look = lookOf(L.held.img, L.held.sp, L.held.burnt), cols = look.leaf, R = api.R, n = Math.min(4, Math.round(dt * 70 + R())), twigC = look.bark;
     for (let i = 0; i < n; i++) {
-      const twig = R() < 0.22, wx = u.x + u.face * (lx + (R() - 0.5) * 8), z = -ly + u.alt + u.z + (R() - 0.5) * 6;
+      const twig = R() < 0.22, wx = u.x + lx + (R() - 0.5) * 8, z = -ly + (R() - 0.5) * 6;
       B.parts.push(twig ? { k: 'gib', x: wx, y: u.y + (R() - 0.5) * 4, z, vx: u.face * (20 + R() * 60), vy: (R() - 0.5) * 24, vz: 20 + R() * 50, life: 3, c: twigC, w: 2, h: 1, g: 300, bounce: 1, dry: true }
         : { k: 'p', x: wx, y: u.y + (R() - 0.5) * 4, z, vx: u.face * (15 + R() * 55) * (R() < 0.8 ? 1 : -1), vy: (R() - 0.5) * 22, vz: 10 + R() * 40, life: 1.1 + R() * 0.9, c: cols[(R() * cols.length) | 0], s: R() < 0.3 ? 2 : 1, g: 45, fade: 1, wind: 12 });
     }
   }
   function makeClub(api, u, L) {
-    const m = L.mass; u.club = { mass: m, sp: L.held.sp, burnt: L.held.burnt, img: L.held.trunk || P.trunkImg(L.held.sp, m, L.held.burnt), hits: P.CLUB_HITS + Math.max(0, ((m - 8) * 0.4) | 0) };
+    noLook(u, L); u._hw = 0;
+    const m = L.mass; u.club = { mass: m, sp: L.held.sp, burnt: L.held.burnt, img: L.held.trunk || P.trunkImg(L.held.sp, m, L.held.burnt, L.held.img), hits: P.CLUB_HITS + Math.max(0, ((m - 8) * 0.4) | 0) };
     u.club.max = u.club.hits; u.lift = null; u.propCd = 1.5; P.stats.clubs++;
     api.text(u.x, u.y - u.alt - u.z - u.spr.h - 8, 'Tree club!', '#e8d0a0', 0.9);
   }
+  const B0 = (api, u) => api.B.time - (u._hAt == null ? -9 : u._hAt) < 0.15; // (drawn just now, so what it holds is known to be there)
+  const at0 = (api, u, H) => (B0(api, u) && u._hC ? { x: u.x + u._hC[0], z: Math.max(3, -u._hC[1]), a: u._hAng || 0 } : { x: u.x + u.face * u.rad * 0.3, z: u.alt + u.z + u.spr.h * 1.05, a: 0 }); // where it is: out of its hands it starts from there
   P.clubHit = (api, u) => {
     const c = u.club; if (!c) return; P.stats.clubHits++;
     if (--c.hits > 0) return;
     u.club = null; u.clubCd = api.B.time + 5 + api.R() * 4; P.stats.breaks++;
-    const hd = handOf(u, u.spr.atk && u.spr.atk[1], 'down'), wx = u.x + u.face * hd[0];
+    const wx = u.x + (B0(api, u) && u._hTip ? clamp(u._hTip[0], -u.rad * 3, u.rad * 3) : u.face * u.rad * 1.3);
     if (api.FX.splinters) api.FX.splinters(wx, u.y); api.text(u.x, u.y - u.alt - u.z - u.spr.h - 8, 'Snap!', '#e8d0a0', 0.8); api.S.play('thud');
   };
   // hurling a club it already holds (at a flyer that won't come down to be hit)
@@ -245,28 +303,34 @@
     u.lift = { phase: 'aim', t: 0, last: api.B.time, kind: 'tree', mass: c.mass, goal: 'throw', tgt: v, held: { kind: 'tree', mass: c.mass, sp: c.sp, burnt: c.burnt, img: c.img, trunk: c.img, stripped: true, seed: 1, club: true } };
   }
   function release(api, u, L, v) {
-    const H = L.held, m = L.mass, dmg = u.atk * (0.8 + m * 0.09), img = H.trunk || H.img, grip = gripped(L), oh = grip ? clubThrowCentre(u, H) : overhead(u, H);
+    const H = L.held, m = L.mass, dmg = u.atk * (0.8 + m * 0.09), img = H.trunk || H.img, at = at0(api, u, H);
     api.shoot(u, v, { kind: 'prop', dmg, chance: 0.75, poise: dmg * 1.5, knock: 30 + m * 3, speed: 175 - m * 3.5, arc: 12 + m * 1.3,
-      img, mass: m, pkind: L.kind, held: H, dir: u.face, spinR: (L.kind === 'rock' ? 9 : 6.5) - m * 0.2, rot0: grip ? (u.face < 0 ? Math.PI - WINDUP : WINDUP) : H.trunk || L.kind === 'log' ? -0.12 : L.kind === 'spire' ? Math.PI / 2 : 0, onLand: P.onLand });
-    const pr = api.B.proj[api.B.proj.length - 1]; if (pr && pr.src === u && pr.kind === 'prop') { pr.z = pr.sz = u.alt + u.z - oh[1]; pr.x = pr.sx = u.x + u.face * oh[0]; }
+      img, mass: m, pkind: L.kind, held: H, dir: u.face, spinR: (L.kind === 'rock' ? 9 : 6.5) - m * 0.2, rot0: at.a, onLand: P.onLand });
+    const pr = api.B.proj[api.B.proj.length - 1]; if (pr && pr.src === u && pr.kind === 'prop') { pr.z = pr.sz = at.z; pr.x = pr.sx = at.x; }
     L.released = true; P.stats.throws++; u.swing = 0.12; u._propT = api.B.time;
   }
   // a held prop let go of (its holder stunned, grabbed or killed): it falls where it is
   function drop(api, u) {
-    const L = u.lift; u.lift = null; u.propCd = 2;
+    const L = u.lift; noLook(u, L); u.lift = null; u.propCd = 2;
     if (L && L.o && L.o.claim === u) L.o.claim = null;
     if (!L || !L.held || L.released) return;
-    const H = L.held, x = u.x + u.face * Math.max(6, u.rad * 0.7), y = u.y + 1;
-    if (H.kind === 'rock' || H.kind === 'spire') api.T.dropProp(H.decor || 'rock', x, y, H.seed); else api.T.dropProp('log', x, y, H.seed);
-    api.FX.dust(x, y, 6); api.S.play('thud');
+    const H = L.held, k = H.trunk && H.stripped ? 'log' : H.kind;
+    if (L.phase === 'lift' && L.t < (L.dur || 0.45) * 0.45) { const x = L.gx != null ? L.gx : u.x + u.face * Math.max(6, u.rad * 0.7), y = L.gy != null ? L.gy : u.y + 1; // hardly off the ground yet
+      if (H.kind === 'rock' || H.kind === 'spire') api.T.dropProp(H.decor || 'rock', x, y, H.seed); else api.T.dropProp('log', x, y, H.seed); api.FX.dust(x, y, 6); api.S.play('thud'); return; }
+    fall(api, u, H.trunk && H.stripped ? H.trunk : H.img, H, k, L.mass);
   }
+  function fall(api, u, img, H, k, m) { const B = api.B, Bd = bounds(api.T), at = at0(api, u, H), long = k === 'log' || k === 'tree', x1 = clamp(at.x + u.face * 5, Bd.x0, Bd.x1), T = clamp(Math.sqrt(at.z) * 0.08, 0.14, 0.7);
+    const a0 = at.a, flat = Math.round((a0 + (k === 'tree' && !(H.trunk && H.stripped) ? Math.PI / 2 * u.face : 0)) / Math.PI) * Math.PI - (k === 'tree' && !(H.trunk && H.stripped) ? Math.PI / 2 * u.face : 0); // (a long thing comes down lying flat)
+    B.proj.push({ kind: 'prop', x: at.x, y: u.y + 1, z: at.z, sx: at.x, sy: u.y + 1, sz: at.z, tx: x1, ty: clamp(u.y + 1, Bd.y0, Bd.y1), tz: 0, t: 0, T, arc: 2, src: u, tgt: null, spin: 0, img, mass: m, pkind: k === 'tree' ? 'log' : k, held: H,
+      dir: 1, spinR: long && !(k === 'tree' && !(H.trunk && H.stripped)) ? (flat - a0) / T : k === 'tree' ? (Math.PI / 2 * u.face) / T : u.face * 1.5, rot0: k === 'tree' && !(H.trunk && H.stripped) ? 0 : a0, falling: true, set: true, onLand: P.onLand }); }
   // the battle's own ticker: a holder that dies lets go of what it held
   function hook(api) {
     const B = api.B; if (B._propsHook) return; B._propsHook = true;
     (B.tickers || (B.tickers = [])).push(() => {
-      for (const u of B.units) if (!u.alive && (u.lift || u.club)) {
+      for (const u of B.units) if (u.alive ? u.lift && u.lift.held && (u.stun > 0 || u.held || (u.status && u.status.frozen > 0)) : u.lift || u.club) { // (dead, stunned, frozen, seized: what it was lifting comes down; a club stays in the fist while it lives)
+        if (u.alive) { drop(api, u); continue; }
         if (u.lift) drop(api, u);
-        if (u.club) { api.T.dropProp('log', u.x + u.face * u.rad, u.y + 1, 1); u.club = null; } }
+        if (u.club) { const cl = u.club; u.club = null; fall(api, u, cl.img, { kind: 'log', mass: cl.mass, seed: 1 }, 'log', cl.mass); } }
       return true; });
   }
 
@@ -292,6 +356,7 @@
     if (T.isWater && T.isWater(x, y)) { B.rings.push({ x, y, r: 2, R: 6 + m, t: 0.4, c: '#cfe8f4' }); FX.dust(x, y, 3); api.S.play('thud'); return; } // a splash: gone
     FX.dust(x, y, 6 + (m | 0)); api.S.play('thud');
     if (m >= 9) { if (FX.clods) FX.clods(x, y, 4 + (m * 0.6 | 0), T.dirtCol ? T.dirtCol() : null); B.shake = Math.max(B.shake || 0, m >= 12 ? 4 : 2); }
+    if (p.set && T.dropProp) { T.dropProp(p.pkind === 'log' ? 'log' : H.decor || 'rock', x, y, H.seed || 1); return; } // (let go of, not thrown: it lies there whole)
     if (p.pkind === 'rock') {
       if (m >= 10) { if (T.crater) T.crater(x, y, 4); if (T.dropProp) T.dropProp(H.decor && H.decor !== 'boulder' ? H.decor : rubble(T), x, y + 1, H.seed); } // a boulder leaves a rock behind
       else shards(api, x, y, m, '#8a8a90');
@@ -302,134 +367,96 @@
   function shards(api, x, y, m, col) { const B = api.B, R = api.R; if (!B.parts) return;
     for (let i = 0; i < 6 + m; i++) B.parts.push({ k: 'gib', x: x + (R() - 0.5) * 6, y: y + (R() - 0.5) * 3, z: 2 + R() * 4, vx: (R() - 0.5) * 90, vy: (R() - 0.5) * 30, vz: 40 + R() * 70, life: 3, c: i % 3 ? col : '#4a4a50', w: 1 + (R() < 0.4 ? 1 : 0), h: 1 + (R() < 0.3 ? 1 : 0), g: 340, bounce: 1, dry: true }); }
 
-  // ---------- drawing ----------
-  // inside the unit's transform (origin at its feet, facing +x). front: 0 behind the body, 1 in front of it
-  // a rock or log held overhead pushes the health bar up above it (fx.js asks)
-  P.barLift = (u) => { const L = u.lift; if (!L || !L.held || L.released || !(L.phase === 'aim' || (L.phase === 'lift' && L.kind !== 'tree' && L.t > (L.dur || 0.45) * 0.5))) return 0;
-    const H = L.held, im = H.trunk || H.img, oh = overhead(u, H), half = H.trunk || L.kind === 'log' ? 7 : im.height / 2;
-    return Math.max(0, Math.round(half - oh[1] - (G.headH ? G.headH(u.spr.walk[0]) : u.spr.h) + 1)); };
-  P.drawHeld = (c, u, f, time, front) => {
-    const L = u.lift, busy = !!(L && L.held && !L.released);
-    if (busy) drawLift(c, u, f, L, front);
-    if (u.club) { if (busy) { if (!front) slung(c, u, f); } else drawClub(c, u, f, front); } // (its hands busy with a rock: the club is slung across its back meanwhile)
+  // ---------- pictures of what is held, in whole pixels at any angle ----------
+  // the bark and the leaves of a tree as they are painted: read off its own picture
+  const LOOK = new WeakMap();
+  const lookOf = (im, sp, burnt) => { let o = LOOK.get(im); if (o) return o; o = { bark: burnt ? '#2e211a' : BARK[sp] || '#6a4628', leaf: LEAF[sp] || LEAF.oak };
+    try { const w = im.width, h = im.height, d = im.getContext('2d').getImageData(0, 0, w, h).data, get = (x0, x1, y0, y1) => { const q = []; for (let y = y0 | 0; y < y1; y++) for (let x = x0 | 0; x < x1; x++) { const i = (y * w + x) * 4, l = d[i] + d[i + 1] + d[i + 2]; if (d[i + 3] > 200 && l > 90) q.push([l, d[i], d[i + 1], d[i + 2]]); } return q.sort((a, b) => a[0] - b[0]); }, hx = (c) => '#' + c.slice(1).map((v) => v.toString(16).padStart(2, '0')).join(''), at = (q, k) => hx(q[Math.min(q.length - 1, (q.length * k) | 0)]);
+      const b = get(w / 2 - 3, w / 2 + 3, h * 0.78, h * 0.94), l = get(0, w, 0, h * 0.55); if (b.length > 8) o.bark = at(b, 0.6); if (l.length > 20) o.leaf = [at(l, 0.2), at(l, 0.55), at(l, 0.93)]; } catch (e) { /* unreadable: the usual colours */ }
+    LOOK.set(im, o); return o; };
+  const cachePic = (key, make) => { let c = IMG.get(key); if (c === undefined) { if (IMG.size > 900) IMG.clear(); c = make(); IMG.set(key, c); } return c; };
+  // the stripped trunk from its butt (0, 0; torn roots) to its broken top, seen at angle a (72 steps round), shortened to fs of its length; tow > 0: its top points at you, < 0: its butt
+  const trunkLen = (mass) => Math.round(13 + mass * 1.75), trunkR = (mass) => 1.7 + mass * 0.135;
+  const trunkPic = (lk, a, fs = 1, tow = 0) => { const n = ((Math.round(a / PI2 * 72) % 72) + 72) % 72, f = clamp(Math.round(fs * 10) / 10, 0.2, 1), t3 = f > 0.88 ? 0 : tow > 0 ? 1 : -1;
+    return cachePic(`T${lk.sp}:${lk.mass}:${lk.bark}:${n}:${f}:${t3}`, () => { const an = n / 72 * PI2, ux = Math.cos(an), uy = Math.sin(an), L = trunkLen(lk.mass), r = trunkR(lk.mass), M = L * f, m = Math.ceil(L * f + r * 2 + 9), Hy = G.Hy, shroom = /^shroom/.test(lk.sp || ''), sq = Math.sqrt(1 - f * f);
+      const S = Hy.sheet({ w: m * 2, h: m * 2, x: m, y: m, small: true }), at = (t, q = 0) => [t * f * ux - q * uy, t * f * uy + q * ux], bark = S.mat(lk.bark, { tex: 'wood' }), dark = Hy.mix(lk.bark, '#1c100c', 0.42), pale = shroom ? Hy.mix(lk.bark, '#fff8e8', 0.4) : Hy.mix(lk.bark, '#f0cf98', 0.62);
+      S.part('t'); const p0 = at(0), p1 = at(L * 0.5), p2 = at(L - 1.5), butt = () => { if (shroom) { S.ball(...at(1.2), r + 1.4, r + 1, 0, lk.bark); return; } for (const k of [-1, -0.35, 0.4, 1]) { const u = at(2, k * r * 0.6), v = at(-2.6 - (Math.abs(k) < 0.5 ? 1.4 : 0), k * (r + 2.2)), w = [v[0], v[1] + sq * (k + 0.4) * 1.6]; S.tube([[u[0], u[1], r * 0.44], [w[0], w[1], 0.8]], dark, { raw: 1 }); } S.ball(...at(0.6), r + 0.7, r + 0.7, 0, lk.bark); if (t3 < 0) { S.ball(...at(-0.8), r * 0.8, r * 0.8, 0, dark, { on: 1, ink: 1 }); } };
+      const top = () => { if (t3 > 0) { const e = at(L); S.ball(e[0], e[1], r * (0.35 + 0.65 * sq), r, an, pale, { on: 1, ink: 1 }); S.dot(e[0], e[1], Hy.mix(pale, lk.bark, 0.6)); } else if (!shroom) for (const [q, l] of [[-0.55, 2.6], [0.05, 4.2], [0.6, 1.8]]) { const u = at(L - 2, q * r), v = at(L - 1.5 + l, q * r * 0.9); S.tube([[u[0], u[1], r * 0.42], [v[0], v[1], 0.55]], pale, { raw: 1 }); } else S.ball(...at(L - 1), r + 1.2, r + 0.4, an + PI2 / 4, Hy.mix(lk.bark, '#6a4a3a', 0.25)); };
+      if (t3 > 0) butt(); else top(); S.tube([[p0[0], p0[1], r], [p1[0], p1[1], r * 0.94], [p2[0], p2[1], r * 1.04]], bark, { raw: 1 });
+      if (!shroom) for (const [t, s, l] of [[0.52, 1, 3.4], [0.68, -1, 4], [0.86, 1, 3]]) { const u = at(L * t, s * r * 0.5), v = at(L * t + 1.8, s * (r + l * (0.5 + 0.5 * f))); S.tube([[u[0], u[1], r * 0.42], [v[0], v[1], 0.9]], bark, { raw: 1 }); S.dot(v[0], v[1], pale); } // what its hand left of the branches
+      if (/birch/.test(lk.sp || '')) for (let i = 0; i < 5; i++) { const u = at(L * (0.16 + i * 0.17), (i % 2 ? 0.35 : -0.3) * r); S.dot(u[0], u[1], '#2e2a2c'); S.dot(u[0] + (Math.abs(uy) > 0.7 ? 1 : 0), u[1] + (Math.abs(uy) > 0.7 ? 0 : 1), '#2e2a2c'); }
+      if (t3 > 0) top(); else butt(); const o = S.done({}); o.cx = L * 0.5 * f * ux; o.cy = L * 0.5 * f * uy; return o; }); };
+  P.trunkImg = (sp, mass, burnt, src) => { const o = src ? lookOf(src, sp, burnt) : null, lk = { sp: sp || 'oak', mass, bark: o ? o.bark : burnt ? '#2e211a' : BARK[sp] || '#6a4628' }, c = trunkPic(lk, 0).c; if (c.len == null) { c.len = trunkLen(mass); c.look = lk; } return c; };
+  // a picture turned about a point of it, pixel for pixel: quarter turns are exact, the rest is sheared row by row (G.pixPose)
+  const QT = new WeakMap(), quarter = (im, k) => { if (!k) return im; let m = QT.get(im); if (!m) QT.set(im, m = []); if (m[k]) return m[k]; const w = im.width, h = im.height, [c, g] = G.Art.canvas(k === 2 ? w : h, k === 2 ? h : w); g.imageSmoothingEnabled = false; if (k === 1) g.setTransform(0, 1, -1, 0, h, 0); else if (k === 2) g.setTransform(-1, 0, 0, -1, w, h); else g.setTransform(0, -1, 1, 0, 0, w); g.drawImage(im, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); return (m[k] = c); };
+  const turned = (im, ax, ay, a) => { a = Math.round(a / PI2 * 48) / 48 * PI2; const k0 = Math.round(a / (PI2 / 4)), k = ((k0 % 4) + 4) % 4, r = a - k0 * PI2 / 4, q = quarter(im, k), w = im.width, h = im.height, [x, y] = k === 0 ? [ax, ay] : k === 1 ? [h - ay, ax] : k === 2 ? [w - ax, h - ay] : [ay, w - ax]; return Math.abs(r) < 0.02 ? { c: q, ax: x, ay: y } : G.pixPose(q, Math.round(x), Math.round(y), r, 1, 1, 0); };
+  // the crown going, bunch by bunch, as the hand strips it (n of 6 left)
+  const thin = (im, n) => (n >= 6 ? im : cachePicW(im, 'c' + n, () => { const w = im.width, h = im.height, [c, g] = G.Art.canvas(w, h); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, w, h), D = d.data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = (x + ((y >> 2) & 1) * 2) >> 2, v = (((Math.imul(X + 7, 374761393) ^ Math.imul((y >> 2) + 3, 668265263)) >>> 7) & 255) / 256; if (v * 0.75 + (1 - y / h) * 0.25 < 1 - n / 6 + 0.001) D[(y * w + x) * 4 + 3] = 0; } g.putImageData(d, 0, 0); return c; }));
+  const WK = new WeakMap(), cachePicW = (im, key, make) => { let m = WK.get(im); if (!m) WK.set(im, m = new Map()); let v = m.get(key); if (!v) { if (m.size > 60) m.clear(); m.set(key, (v = make())); } return v; };
+  const mirrored = (im) => cachePicW(im, 'm', () => { const [c, g] = G.Art.canvas(im.width, im.height); g.translate(im.width, 0); g.scale(-1, 1); g.drawImage(im, 0, 0); return c; });
+  // one side of a line across a picture (where a shouldered trunk goes from in front of the body to behind it): what lies past n of (x, y) from its anchor
+  const half = (o, ux, uy, t, side) => { const T = Math.round(t); return cachePicW(o.c, `h${Math.round(ux * 36)},${Math.round(uy * 36)},${T},${side}`, () => { const w = o.c.width, h = o.c.height, [c, g] = G.Art.canvas(w, h); g.drawImage(o.c, 0, 0); const d = g.getImageData(0, 0, w, h), D = d.data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (((x + 0.5 - o.ax) * ux + (y + 0.5 - o.ay) * uy >= T) !== (side > 0)) D[(y * w + x) * 4 + 3] = 0; g.putImageData(d, 0, 0); return { c, ax: o.ax, ay: o.ay }; }); };
+  // the hands and forearms of the picture just drawn, laid over what they hold: caps [x0, y0, x1, y1, r] px from the picture's anchor
+  const armsOf = (v, caps) => cachePicW(v.c, 'a' + caps.map((q) => q.map(Math.round).join()).join('|'), () => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [a, b, c, d, r] of caps) { x0 = Math.min(x0, a - r, c - r); y0 = Math.min(y0, b - r, d - r); x1 = Math.max(x1, a + r, c + r); y1 = Math.max(y1, b + r, d + r); }
+    x0 = Math.max(0, Math.floor(x0 + v.ax)); y0 = Math.max(0, Math.floor(y0 + v.ay)); x1 = Math.min(v.c.width, Math.ceil(x1 + v.ax) + 1); y1 = Math.min(v.c.height, Math.ceil(y1 + v.ay) + 1); const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), [c, g] = G.Art.canvas(w, h); if (x1 <= x0 || y1 <= y0) return { c, ax: 0, ay: 0 }; g.drawImage(v.c, -x0, -y0);
+    const d = g.getImageData(0, 0, w, h), D = d.data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x + x0 + 0.5 - v.ax, Y = y + y0 + 0.5 - v.ay; let on = false; for (const [a, b, c2, d2, r] of caps) { const dx = c2 - a, dy = d2 - b, l = dx * dx + dy * dy, t = l ? clamp(((X - a) * dx + (Y - b) * dy) / l, 0, 1) : 0, ex = X - a - dx * t, ey = Y - b - dy * t; if (ex * ex + ey * ey <= r * r) { on = true; break; } } if (!on) D[(y * w + x) * 4 + 3] = 0; }
+    g.putImageData(d, 0, 0); return { c, ax: v.ax - x0, ay: v.ay - y0 }; });
+
+  // ---------- where a frame's hands are ----------
+  // its own grip (work/holds/CONTRACT.md), else what its hand / handF / elbow / joints say, else a fair guess
+  const gripOf = (u, f) => { if (f._grp) return f._grp; const g = f.grip, r0 = clamp(Math.round((u.rad || 8) * 0.24), 2, 5), J = f.joints, cv = (p) => (p ? [p[0] - f.ax, p[1] - f.ay, 0] : null), J3 = (p) => (p ? [p[0], p[1], 0] : null); let o;
+    if (g && g.R) o = Object.assign({ r: r0, w: r0 * 0.9 }, g); else if (f.handF) o = { R: cv(f.hand), L: cv(f.handF), eR: cv(f.elbow), r: r0, w: r0 * 0.9 }; else if (J && J.haF) o = { R: J3(J.haF), L: J3(J.haB), eR: J3(J.elF), eL: J3(J.elB), r: r0, w: r0 * 0.9 };
+    else if (Array.isArray(g)) o = { R: J3(g), L: f.gripF ? J3(f.gripF) : null, r: r0, w: r0 }; else if (f.hand) o = { R: f.hand[1] > 0 ? cv(f.hand) : J3(f.hand), r: r0, w: r0 }; else { const q = G.holdPoint ? G.holdPoint(u, f) : [u.rad * 0.7, -(f.h || 40) * 0.6]; o = { R: [q[0], q[1], 0], r: r0, w: r0 }; }
+    return (f._grp = o); };
+
+  // ---------- drawing it ----------
+  // fr: the frame drawn (its .hold: G.Hold's plan for that very picture); o: { V, sg: -1 mirrored, T0: the canvas at its feet, unposed, pt(x, y): a point of the frame posed, rot, ox, oy: where T0 stands from (u.x, u.y) }
+  // -> { draw(front, v) } (v: the posed picture of the body) or null when there is nothing in its hands
+  const plan0 = (u, f, V, h) => { const H = f.h || u.spr.h || 40, sh = 0.17 * H; G.Hold.hands({ hold: h }, { R: [0, sh, 0.76 * H], L: [0, -sh, 0.76 * H], arm: 0.42 * H, H, S: 1, V, head: [0.08 * H, 0, 0.88 * H], hr: 0.1 * H }); const a = G.Hold.asked; a.old = true; return a; };
+  P.held = (u, fr, o) => {
+    const L = u.lift, Hd = L && L.held && !L.released && L.phase !== 'go' ? L.held : null, cl = !Hd && u.club ? u.club : null, th = !Hd && !cl && u.throwA && !u.throwA.done && u.throwA.style === 'scoop' && (u.heavy || u.big) ? G.Hold.lump(u) : null; if (!Hd && !cl && !th) { if (!u.club || !L) return null; }
+    if (cl && u.grab) return (c, front) => { if (front) return; const t = c.getTransform(); c.setTransform(o.T0); if (o.sg < 0) c.scale(-1, 1); slung(c, u, fr, o); c.setTransform(t); }; // (it has someone in its hands: the trunk is on its back meanwhile)
+    const live = G.Hold.spec(u); if (!live) return null; let a = fr.hold; const kd = (k) => (k === 'trunk' || k === 'tree' ? 1 : 2); if (!a || kd(a.h.k) !== kd(live.k) || (a.h.n === 'carry') !== (live.n === 'carry') && (live.n === 'reach' || a.h.n === 'reach')) a = plan0(u, fr, o.V, live);
+    const h = a.h, S = G.Hold.see, g = gripOf(u, fr), sg = o.sg, see = (v) => S(a, v), sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]], dm = a.old ? 0 : see(a.M)[2];
+    const im = Hd ? Hd.img : cl ? null : th, trunk = Hd ? Hd.trunk && Hd.stripped && h.k !== 'tree' && Hd.trunk : cl && cl.img, now = o.time;
+    // the ground it is taken from, seen from the feet of the picture
+    const gx = L && L.gx != null ? (L.gx - u.x) * sg - o.ox : (u.rad || 8) * 0.55 + 5 - o.ox, gy = (L && L.gy != null ? L.gy - u.y : 0) - o.oy;
+    const mid = g.L && a.L ? [(g.R[0] + g.L[0]) / 2, (g.R[1] + g.L[1]) / 2] : g.R, midG = g.L && a.L ? a.R.map((v, i) => (v + a.L[i]) / 2) : a.R;
+    const caps = [], arm = (X, over, fore) => { const p = g[X], e = g['e' + X]; if (!p || (g.one && X === 'R')) return; const q = o.pt(p[0], p[1]); caps.push([q[0], q[1], q[0], q[1], g.r + 1]); if (fore && e) { const w = o.pt(e[0], e[1]); caps.push([w[0], w[1], q[0], q[1], g.w + 1]); } };
+    const parts = []; let C, top; // [front, picture { c, ax, ay }, x, y] in the field's own left and right (not mirrored)
+    const put = (front, pic, p) => { parts.push([front, pic, Math.round(sg * p[0]), Math.round(p[1])]); };
+    const turnA = (ang) => (sg < 0 ? Math.PI - ang : ang);
+    if (trunk || (h.k === 'tree' && im)) { // ---- a tree or a trunk: a line from its butt
+      const D = a.D, e = see(D), l = Math.hypot(e[0], e[1]) || 1e-6, S1 = a.S; let ang = Math.atan2(e[1], e[0]), fs = clamp(l / S1, 0.2, 1), dd = e[2] / S1; const lk = trunk ? trunk.look || { sp: 'oak', mass: 10, bark: '#6a4628' } : null;
+      if (a.two && !a.old && g.L) { const dx = g.R[0] - g.L[0], dy = g.R[1] - g.L[1]; if (Math.hypot(dx, dy) > 5) { let q = Math.atan2(dy, dx) - ang; while (q > Math.PI) q -= PI2; while (q < -Math.PI) q += PI2; if (Math.abs(q) < 0.6) ang += q; } } // (through both fists)
+      const R0 = o.pt(g.R[0], g.R[1]), len = trunk ? trunk.len : im.height, tr = trunk ? len * 0.3 : a.tR * a.S;
+      if (trunk) { const A2 = ang + o.rot, pic = trunkPic(lk, turnA(A2), fs, dd), n = Math.round(turnA(A2) / PI2 * 72) / 72 * PI2, ux = Math.cos(n), uy = Math.sin(n), f = clamp(Math.round(fs * 10) / 10, 0.2, 1), B = [R0[0] - sg * ux * tr * f, R0[1] - uy * tr * f];
+        // in front of the body or behind it, or the one part and the other: by how near each length of it is
+        const dR = a.old ? 0.1 : see(a.R)[2] - dm, dB = dR - tr * dd, dT = dR + (len - tr) * dd, eps = -1; if (dB >= eps && dT >= eps) put(1, pic, B); else if (dB < eps && dT < eps) put(0, pic, B); else { const t0 = (eps - dB) / (dT - dB) * len * f; put(0, half(pic, ux, uy, t0, dT < dB ? 1 : -1), B); put(1, half(pic, ux, uy, t0, dT < dB ? -1 : 1), B); }
+        C = [B[0] + sg * ux * len * f / 2, B[1] + uy * len * f / 2]; u._hAng = n; top = Math.min(B[1], B[1] + uy * len * f) - 3; if (parts.some((q) => q[0])) { arm('R', 1, !a.old && see(a.eR)[2] > see(a.R)[2]); if (a.two) arm('L', 1, 0); }
+        if (h.n === 'swing' || h.n === 'sweep') { u._hTip = [sg * (R0[0] + sg * ux * (len - tr) * f), R0[1] + uy * (len - tr) * f]; } }
+      else { const gd = [gx, gy], hb = h.n === 'strip' ? (g.L ? see(sub(a.c, a.L)) : see(sub(a.c, a.R))) : see(sub(a.c, midG)), hp = h.n === 'strip' && g.L ? g.L : mid; let b = o.pt(hp[0] + hb[0], hp[1] + hb[1]); if (a.old) b = o.pt(g.R[0] - Math.cos(ang) * tr, g.R[1] - Math.sin(ang) * tr); const e1 = h.n === 'reach' ? 0 : h.n === 'pull' ? clamp((h.q - 0.2) / 0.45, 0, 1) : 1, sh = h.n === 'pull' && h.q < 0.45 && h.q > 0 ? Math.round(Math.sin(now * 60)) : 0; b = [gd[0] + (b[0] - gd[0]) * e1 + sh, gd[1] + (b[1] - gd[1]) * e1]; if (e1 < 1) ang = -Math.PI / 2 + (ang + Math.PI / 2) * e1;
+        const A2 = ang + o.rot * e1, W = turnA(A2) + Math.PI / 2, bare = P.trunkImg(Hd.sp, L.mass, Hd.burnt, im).look; let k = 6; if (L.phase === 'strip') { const s = L.t / SWIPE, n0 = Math.floor(s), q = clamp((s - n0 - 0.38) / 0.62, 0, 1); k = Math.round(clamp(1 - (n0 + q) / STRIPS, 0, 1) * 6); }
+        const d = a.old || see(a.c)[2] + (im.height * 0.4) * dd - dm >= -2 ? 1 : 0; if (e1 > 0) put(d, trunkPic(bare, turnA(A2), 1, 0), b); if (k > 0) { const m = Hd.flip ? mirrored(im) : im; put(d, turned(thin(m, k), m.width >> 1, m.height - (e1 > 0 ? 1 : 0), W), b); }
+        const ux = Math.cos(A2), uy = Math.sin(A2); C = [b[0] + ux * im.height * 0.5, b[1] + uy * im.height * 0.5]; u._hAng = turnA(A2); top = b[1] + uy * im.height; if (d && h.n !== 'reach') { arm('R', 1, 1); arm('L', 1, 0); } else if (d && h.q >= 1) { arm('R', 1, 1); arm('L', 1, 0); }
+        u._hHand = [sg * R0[0] + o.wx, R0[1] + o.oy]; } }
+    else { // ---- a rock, a spike, a log between its hands
+      const log = h.k === 'log', gd = [gx, gy], cg = [gd[0], gd[1] - im.height / 2], off = see(sub(a.c, midG)); let c0 = a.old ? o.pt(g.R[0] + im.width * 0.12, g.R[1] - im.height * 0.42) : o.pt(mid[0] + off[0], mid[1] + off[1]); const e1 = h.n === 'reach' ? 0 : h.n === 'up' ? clamp(h.q / 0.3, 0, 1) : 1; c0 = [cg[0] + (c0[0] - cg[0]) * e1, cg[1] + (c0[1] - cg[1]) * e1];
+      let W = o.rot * e1; if (log && !a.old && e1 > 0) { const e = see(a.D); let q = Math.atan2(e[1], e[0]); if (g.L) { const s = a.D[0] * (a.R[0] - a.L[0]) + a.D[1] * (a.R[1] - a.L[1]) >= 0 ? 1 : -1, dx = (g.R[0] - g.L[0]) * s, dy = (g.R[1] - g.L[1]) * s; if (Math.hypot(dx, dy) > 6) q = Math.atan2(dy, dx); } if (Math.abs(q) > Math.PI / 2) q -= Math.PI * Math.sign(q); W = (W + q) * e1; } if (sg < 0) W = -W;
+      const hi = (h.n === 'up' && h.q > 0.72) || h.n === 'over' || (h.n === 'hurl' && h.q < 0.2), flat = Math.abs(o.V.c) < 0.2, d = a.old ? 1 : hi && flat ? 0 : see(a.c)[2] - dm >= -1.5 ? 1 : 0; put(d, turned(im, im.width >> 1, im.height >> 1, Math.abs(W) < 0.06 ? 0 : W), c0); C = c0; u._hAng = W; top = c0[1] - im.height / 2;
+      if (d && !a.old) { const dc = see(a.c)[2]; if (h.n !== 'reach' || h.q >= 1) { if (a.R && (log || see(a.R)[2] >= dc - 1)) arm('R', 1, see(a.eR)[2] >= dc); if (a.L && g.L && (log ? see(a.L)[2] >= dc - 3 : see(a.L)[2] >= dc - 1)) arm('L', 1, see(a.eL)[2] >= dc); } } else if (d) arm('R', 1, 0); }
+    u._hC = [sg * C[0] + o.wx, C[1] + o.oy]; u._hAt = u._mo && u._mo.B ? u._mo.B.time : 0; u._hTop = top + o.oy;
+    if (cl && u.lift && u.lift.held && !u.lift.released) parts.length = 0;
+    return (c, front, v) => { const t = c.getTransform(); c.setTransform(o.T0); if (sg < 0) c.scale(-1, 1); if (front === 0 && Hd && u.club) slung(c, u, fr, o); for (const [fr2, pic, x, y] of parts) if (fr2 === front) c.drawImage(pic.c, x - pic.ax, y - pic.ay); if (front && v && v.length && caps.length && parts.some((q) => q[0])) { if (sg < 0) c.scale(-1, 1); const ga = c.globalAlpha; for (const w of v) { const q = armsOf(w, caps); c.globalAlpha = w.a; c.drawImage(q.c, (w.jx || 0) - q.ax, -q.ay); } c.globalAlpha = ga; } /* (the body as it was drawn, wounds, tints, flash and all) */ c.setTransform(t); };
   };
-  const blit = (c, im, x, y, rot, ox, oy) => { c.save(); c.translate(Math.round(x), Math.round(y)); if (rot) c.rotate(rot); c.drawImage(im, ox, oy); c.restore(); };
-  function drawLift(c, u, f, L, front) {
-    const H = L.held, k = clamp(L.t / (L.dur || 0.45), 0, 1);
-    if (L.kind === 'tree' && !H.stripped && (L.phase === 'lift' || L.phase === 'strip')) { // the tree, held up behind the body while the near hand strips it
-      if (front) return;
-      const ax = stripAxis(u), im = H.img, sw = L.phase === 'lift' ? ease(k) : 1; // lifting: torn up, then tipped over into the arms
-      const bx = lerp(L.dx0 || 8, ax.root[0], sw), by = lerp(0, ax.root[1], sw) + (L.phase === 'lift' && k < 0.3 ? Math.sin(L.t * 70) * 0.8 : 0), rot = lerp(0, ax.ang + Math.PI / 2, sw);
-      let crown = 1;
-      if (L.phase === 'strip') { const s = Math.floor(L.t / SWIPE), q = clamp(((L.t % SWIPE) - SWIPE * 0.38) / (SWIPE * 0.62), 0, 1); crown = clamp(1 - (s + q) / STRIPS, 0, 1);
-        const tk = P.trunkImg(H.sp, L.mass, H.burnt); blit(c, tk, bx, by, rot + Math.PI / 2, -tk.len - 1, -(tk.height >> 1)); } // the bare trunk shows through as the crown goes
-      if (crown > 0.02) { c.save(); c.translate(Math.round(bx), Math.round(by)); c.rotate(rot); if (H.flip) c.scale(-1, 1); c.globalAlpha *= crown; c.drawImage(im, -(im.width >> 1), -im.height); c.restore(); }
-      return;
-    }
-    if (gripped(L) && L.phase === 'aim') { // a stripped trunk (or the club it was swinging) wound back for the throw: gripped by its thin end in the near fist, like the club
-      const hd = handOf(u, f, 'up'), a = WINDUP + Math.sin(L.t * 9) * 0.05, im = H.trunk, r = clamp(Math.round(u.rad * 0.2), 2, 4), back = r + 3;
-      if (!front) trunkAt(c, im, hd[0], hd[1], a, 1, 0, back); else { trunkAt(c, im, hd[0], hd[1], a, 1, Math.round(clamp((im.len || im.width) * 0.42, 10, 16)), back); fistAt(c, hd[0], hd[1], r, skinOf(f, hd)); }
-      return; }
-    const im = H.trunk || H.img, long = !!H.trunk || L.kind === 'log', spire = L.kind === 'spire' && !H.trunk, oh = overhead(u, H);
-    let x, y, rot = long ? -0.12 : spire ? Math.PI / 2 - 0.25 : 0, fr = false;
-    if (L.phase === 'lift') { const dn = downHand(u), p0 = [L.dx0, -im.height * 0.5], p1 = [dn[0] + 1, dn[1] + im.height * (long ? 0.1 : 0.25)];
-      if (k < 0.5) { const q = ease(k * 2); x = lerp(p0[0], p1[0], q); y = lerp(p0[1], p1[1], q); fr = true; rot = spire ? lerp(0, rot, q * 0.5) : long ? lerp(0, rot, q) : 0; if (k < 0.18) x += Math.sin(L.t * 80) * 0.7; }
-      else { const q = ease((k - 0.5) * 2); x = lerp(p1[0], oh[0], q); y = lerp(p1[1], oh[1], q); rot = spire ? lerp(rot * 0.5, rot, q) : rot; } }
-    else { x = oh[0]; y = oh[1] + (L.phase === 'aim' ? Math.sin(L.t * 9) * 0.6 : 0); }
-    if (!hasHands(u)) fr = true; // (a rig without hand points: it sits on top, in front)
-    if (!!front !== fr) return;
-    blit(c, im, x, y, rot, -(im.width >> 1), -(im.height >> 1));
-  }
-  // ---------- the tree club ----------
-  // Held like a club: its thin end closed in the near fist (the fist drawn over the grip, in the unit's own skin), shouldered
-  // up and back on the march with the root end behind the head, hoisted further back overhead on the wind-up, brought down
-  // in an arc in front so the root head lands as the hit does, then swung back up onto the shoulder. A side sweep swings
-  // it flat round at the waist. The biggest brutes close their far fist round it too when that hand is near the shaft.
-  const CARRY = -2.12, WINDUP = -2.78, STRIKE = 0.52;
-  const farHandOf = (f) => f ? (f.handF ? (f.handF[1] > 0 ? [f.handF[0] - f.ax, f.handF[1] - f.ay] : f.handF.slice()) : f.gripF ? f.gripF.slice() : f.joints && f.joints.haB ? f.joints.haB.slice() : null) : null;
-  const SKIN = new WeakMap();
-  const skinOf = (f, hp) => { // the fist's colour, picked off the frame where its hand is drawn (cached per frame)
-    if (!f || !f.c) return ['#a07850', '#6a4a30', '#c8a070', '#3c2818']; const got = SKIN.get(f.c); if (got) return got;
-    const px = [];
-    try { const x0 = Math.max(0, Math.round(f.ax + hp[0]) - 3), y0 = Math.max(0, Math.round(f.ay + hp[1]) - 3), d = f.c.getContext('2d').getImageData(x0, y0, 7, 7).data;
-      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] > 120) px.push([d[i], d[i + 1], d[i + 2]]); } catch (e) {}
-    px.sort((p, q) => p[0] + p[1] + p[2] - q[0] - q[1] - q[2]); // the lit side of the knuckles, not the outline or the shadow under them
-    const base = px.length ? px[Math.min(px.length - 1, (px.length * 0.7) | 0)] : [160, 120, 80], m = (k) => `rgb(${Math.min(255, base[0] * k) | 0},${Math.min(255, base[1] * k) | 0},${Math.min(255, base[2] * k) | 0})`;
-    const out = [m(1), m(0.66), m(1.22), m(0.38)]; SKIN.set(f.c, out); return out; };
-  // where the club is in the swing: { a: angle (0 = straight out in front, -π/2 = upright), sx: its length along x (the
-  // flat sweep foreshortens it), front: drawn before (false) or after (true) the body, blur: [angle back, alpha] ghosts }
-  // The blow is aimed through the body of what it is hitting (when there is one in reach), and never into the ground.
-  const clubPose = (u, hd, L) => {
-    const T0 = u._lash ? 0.34 : 0.25, sw = u.swing || 0, bob = u.moving ? Math.sin((u.anim || 0) * Math.PI / 2) * 0.07 : 0;
-    // carried up and back over the shoulder; a knuckle-walker, its fist down at the ground, drags it behind it instead
-    const carry = hd[1] > -((u.spr && u.spr.h) || 40) * 0.2 ? -Math.PI - Math.asin(clamp((-1 - hd[1]) / L, 0, 0.5)) + bob * 0.5 : CARRY + bob;
-    if (sw <= 0 || sw > T0 + 1e-3) return { a: carry, sx: 1, front: false };
-    const p = clamp(1 - sw / T0, 0, 1), floor = Math.asin(clamp((-1 - hd[1]) / L, -1, 1)); // (the steepest it can point down without going into the ground)
-    let strike = STRIKE; const v = u.tgt;
-    if (v && v.alive && v.spr) { const vf = u.face || 1, tx = (v.x - u.x) * vf, ty = (v.y - (v.alt || 0) - (v.z || 0)) - (u.y - (u.alt || 0) - (u.z || 0)) - (v.spr.h || 20) * 0.45;
-      if (tx > hd[0] - 6 && tx - hd[0] < L * 1.6) strike = clamp(Math.asin(clamp((ty - hd[1]) / L, -1, 1)), 0.2, 1.0); } // (the root head brought down to the height of its body)
-    strike = Math.min(strike, floor); const follow = Math.min(strike + 0.3, Math.max(floor, strike));
-    if (u.atkVar === 'sweep') { // flat round at the waist: from out behind, past the front of the body, out in front, and back up
-      const tilt = Math.min(0.1, floor);
-      if (p < 0.28) { const q = ease(p / 0.28); return q < 0.5 ? { a: lerp(carry, -Math.PI + 0.15, q * 2), sx: 1, front: false } : { a: tilt, sx: lerp(-0.25, -1, (q - 0.5) * 2), front: false }; }
-      if (p < 0.42) { const q = (p - 0.28) / 0.14, d = lerp(-1, 1, q * q * (1.6 - 0.6 * q)); return { a: tilt, sx: Math.abs(d) < 0.22 ? (d < 0 ? -0.22 : 0.22) : d, front: d > 0, sweep: true, blur: d > -0.4 ? [[0.45, 0.3], [0.9, 0.14]] : null }; }
-      if (p < 0.62) return { a: tilt, sx: 1, front: true };
-      const q = ease((p - 0.62) / 0.38), a = lerp(tilt, carry, q); return { a, sx: 1, front: a > -1.15 };
-    }
-    if (p < 0.28) return { a: lerp(carry, WINDUP, ease(p / 0.28)), sx: 1, front: false }; // the wind-up: hoisted back overhead
-    if (p < 0.4) { const q = (p - 0.28) / 0.12, a = lerp(WINDUP, strike, q * q * (1.6 - 0.6 * q)); // the blow: over the top and down, faster as it comes
-      return { a, sx: 1, front: a > -1.15, blur: q > 0.15 ? [[-0.4, 0.32], [-0.85, 0.15]] : null, arc: q }; }
-    if (p < 0.6) return { a: lerp(strike, follow, ease((p - 0.4) / 0.2)), sx: 1, front: true, blur: p < 0.46 ? [[-0.35, 0.22]] : null }; // the follow-through
-    const a = lerp(follow, carry, ease((p - 0.6) / 0.4)); return { a, sx: 1, front: a > -1.15 }; // and back onto the shoulder
-  };
-  const trunkAt = (c, im, x, y, a, sx, cut, back) => { c.save(); c.translate(Math.round(x), Math.round(y)); if (a) c.rotate(a); if (sx !== 1) c.scale(sx, 1);
-    if (cut) { c.beginPath(); c.rect(-back - 1, -im.height, cut + back + 1, im.height * 2); c.clip(); } // (just the handle: where it leaves the fist, over the body)
-    c.drawImage(im, -(back || 2), -(im.height >> 1)); c.restore(); };
-  // a fist closed round the grip: a round knot of knuckles with the shaft through it, lit from above, the finger creases
-  // across the front. Pixel-square (not turned with the shaft), so it stays crisp.
-  const FIST = {};
-  const fistImg = (r, sk, far) => { const key = r + sk[0] + (far ? 'f' : ''); let cv = FIST[key]; if (cv) return cv;
-    const n = r * 2 + 3; cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d'), [base, dk, lt, ol] = sk, R = r + 0.6, m = n / 2;
-    const inside = (x, y, rr) => (x + 0.5 - m) ** 2 + (y + 0.5 - m) ** 2 <= rr * rr;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (!inside(x, y, R + 1)) continue;
-      if (!inside(x, y, R)) { g.fillStyle = far ? ol : '#140c0a'; g.fillRect(x, y, 1, 1); continue; }
-      const dx = x + 0.5 - m, dy = y + 0.5 - m; g.fillStyle = far ? dk : dx + dy < -r * 0.9 ? lt : dx + dy > r * 0.8 ? dk : base; g.fillRect(x, y, 1, 1); }
-    if (!far && r >= 2) { g.fillStyle = dk; for (let k = -1; k <= 1; k += 2) g.fillRect(Math.round(m + k * (r > 2 ? 1 : 0.5) + (k > 0 ? 0 : -1)), Math.round(m), 1, Math.max(1, r - 1)); // the finger creases
-      g.fillStyle = lt; g.fillRect(Math.round(m + r - 1), Math.round(m - r + 1), 1, 1); } // the knuckle's glint
-    FIST[key] = cv; return cv; };
-  const fistAt = (c, x, y, r, sk, far) => { const im = fistImg(r, sk, far); c.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height / 2)); };
-  function drawClub(c, u, f, front) {
-    const cl = u.club, im = cl.img, L = im.len || im.width, hd = handOf(u, f, kindOf(u)), ps = clubPose(u, hd, L), ga = c.globalAlpha, sk = skinOf(f, hd);
-    const r = clamp(Math.round(u.rad * 0.2), 2, 4), back = r + 3, dir = ps.sx < 0 ? Math.PI + ps.a : ps.a, ux = Math.cos(dir), uy = Math.sin(dir);
-    // a two-handed grip for the big ones, when the frame's far fist is near the shaft: closed round it a little further up
-    let fh = null; const fr = (u.rad >= 13 || u.big) && !ps.sweep && u.swing > 0 ? farHandOf(f) : null; // (shouldered, it rests in the one hand)
-    if (fr) { const dx = fr[0] - hd[0], dy = fr[1] - hd[1], along = dx * ux + dy * uy, off = Math.abs(dx * uy - dy * ux);
-      if (off < 9 && along > -4 && along < 16) { const t = clamp(along, r * 2 + 1, r * 2 + 5); fh = [hd[0] + ux * t, hd[1] + uy * t]; } }
-    if (!!front === ps.front) {
-      if (fh) fistAt(c, fh[0], fh[1], r, sk, true); // (the far fist, on the far side of the shaft)
-      if (ps.blur) for (const [da, al] of ps.blur) { c.globalAlpha = ga * al; trunkAt(c, im, hd[0], hd[1], ps.sweep ? ps.a : ps.a + da, ps.sweep ? clamp(ps.sx - da, -1, 1) || 0.2 : ps.sx, 0, back); }
-      c.globalAlpha = ga;
-      if (ps.arc != null && ps.arc > 0.2) { // the root head's path through the air
-        c.strokeStyle = `rgba(255,248,230,${(0.32 * ga).toFixed(3)})`; c.lineWidth = 2; c.beginPath(); c.arc(Math.round(hd[0]), Math.round(hd[1]), L - back - 1, Math.max(WINDUP + 0.6, ps.a - 1.3), ps.a); c.stroke(); }
-      trunkAt(c, im, hd[0], hd[1], ps.a, ps.sx, 0, back);
-    } else if (front) { // shouldered behind the body: the handle shows in front, from the fist up to where it rests on the shoulder
-      const up = -Math.sin(ps.a), H = (f && f.h) || u.spr.h || 40, fc = f && f.face;
-      let cut = ps.sx > 0 && up > 0.35 ? clamp((hd[1] + H * 0.72) / up, 10, L - back - 6) : 10;
-      if (fc) { const ox = fc.x - f.ax - hd[0], oy = fc.y - f.ay - hd[1], t = ox * ux + oy * uy, d2 = ox * ox + oy * oy - t * t, rr = fc.r * 0.95; // (and it passes behind the face, not over it)
-        if (t > 0 && d2 < rr * rr) cut = Math.min(cut, Math.max(6, t - Math.sqrt(rr * rr - d2))); }
-      trunkAt(c, im, hd[0], hd[1], ps.a, ps.sx, Math.round(cut), back); }
-    if (front) fistAt(c, hd[0], hd[1], r, sk); // the near fist, always over the grip
-  }
-  const gripped = (L) => !!(L && L.kind === 'tree' && L.held && L.held.trunk && L.held.stripped);
-  // a club kept while both hands heave up a rock: slung across the back, root end up behind the shoulder
-  const slung = (c, u, f) => { const im = u.club.img, H = (f && f.h) || u.spr.h || 40; trunkAt(c, im, Math.round(u.rad * 0.35), Math.round(-H * 0.3), -2.3, 1, 0, 2); };
-  // a stripped trunk wound back for a throw: the same grip, hoisted back overhead (the throw comes from where its middle is)
-  const clubThrowCentre = (u, H) => { const im = H.trunk, hd = handOf(u, G.unitFrame ? G.unitFrame(u, 0) : u.spr.atk && u.spr.atk[0], 'up');
-    const k = im.width / 2 - clamp(Math.round(u.rad * 0.2), 2, 4) - 3; return [hd[0] + Math.cos(WINDUP) * k, hd[1] + Math.sin(WINDUP) * k]; };
+  // a club kept while both hands heave up a rock: slung across the back, its top up behind the shoulder
+  const slung = (c, u, f, o) => { const im = u.club.img, lk = im.look; if (!lk) return; const H = f.h || u.spr.h || 40, a = o.V.c < 0.2 && o.V.s > 0 ? -2.0 : -2.2, w = o.sg < 0 ? Math.PI - a : a, pic = trunkPic(lk, w, 1, 0), p = o.pt(H * 0.16, -H * 0.36); c.drawImage(pic.c, Math.round(o.sg * p[0]) - pic.ax, Math.round(p[1]) - pic.ay); };
+  G.Hold.lump = (u) => { const T = u._mo && u._mo.B && u._mo.B.T, A = u.throwA; if (!T || !T.propPic) return null; return A.img || (A.img = T.propPic((u.rad || 8) >= 11 ? 'boulder' : { lush: 'mossrock', snow: 'snowrock', ice: 'snowrock', ash: 'lavarock', magma: 'lavarock', hell: 'lavarock', throne: 'lavarock' }[T.style] || 'rock', 1 + ((u.id || 0) % 3))); };
+  P.barLift = (u) => { const B = u._mo && u._mo.B; if (u._hTop == null || !B || B.time - u._hAt > 0.05 || !(u.lift && u.lift.held && !u.lift.released)) return 0; return Math.max(0, Math.round(-u._hTop - (G.headH ? G.headH(u.spr.walk[0]) : u.spr.h) + 2)); }; // (what it holds over its head pushes the health bar up)
   // a thrown prop: tumbling end over end, its shadow on the ground
   P.drawProj = (ctx, p, x, y) => {
-    const im = p.img; if (!im) return; const h = Math.max(0, p.z), sh = Math.max(0.3, 1 - h / 120);
+    const im = p.img; if (!im) return; const h = Math.max(0, p.z), sh = Math.max(0.3, 1 - h / 120), a = (p.rot0 || 0) + p.t * (p.spinR || 6) * (p.dir || 1);
     ctx.fillStyle = `rgba(0,0,0,${(0.24 * sh).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(Math.round(p.x), Math.round(p.y), Math.max(2, im.width * 0.32 * sh), Math.max(1, 2 * sh), 0, 0, 7); ctx.fill();
-    ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate((p.rot0 || 0) + p.t * (p.spinR || 6) * (p.dir || 1)); ctx.drawImage(im, -(im.width >> 1), -(im.height >> 1)); ctx.restore();
+    if (im.look) { const n = trunkPic(im.look, Math.round(a / PI2 * 24) / 24 * PI2, 1, 0); ctx.drawImage(n.c, Math.round(x - n.cx) - n.ax, Math.round(y - n.cy) - n.ay); } else { const n = turned(im, im.width >> 1, im.height >> 1, Math.round(a / PI2 * 24) / 24 * PI2); ctx.drawImage(n.c, Math.round(x) - n.ax, Math.round(y) - n.ay); }
   };
 })();

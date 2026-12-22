@@ -122,7 +122,7 @@
     g.restore();
   }
   function frame(c, ax, ay, h, face) { return { c, ax, ay, h, face }; }
-  // for the turned views only (js/turn.js): fn(g2, P2) paints marks on a canvas of its own, the same size and under the same
+  // for the turned views only: fn(g2, P2) paints marks on a canvas of its own, the same size and under the same
   // transform as g's, and only its layers are handed over: the sprite itself never changes
   const noting = () => { let on = false; A.partsFrom({ get canvas() { on = true; return { width: 1, height: 1 }; } }, null); return on; };
   const note = (g, fn) => { if (!noting()) return; const c = g.canvas, p = c._pad, [c2, g2] = A.canvas(p ? p[2] : c.width, p ? p[3] : c.height); g2.setTransform(g.getTransform()); fn(g2, A.pen(g2)); A.partsFrom(g, c2); };
@@ -179,7 +179,7 @@
   // FLESH: a whole animal painted as ONE body (dragons, drakes, wyverns). Tail, trunk and neck are one tube with a changing
   // radius; haunches, shoulders and the back of the skull are tubes melted into it (a smooth union, so the outline fillets where
   // they meet). One height field over all of it is lit once, one scale pattern runs across it, and no contour is drawn between
-  // the masses. The painter then stamps it part by part (js/turn.js layers), every part taking its pixels from the same picture.
+  // the masses. The painter then stamps it part by part layers, every part taking its pixels from the same picture.
   //   const F = flesh(g, used, k); F.tube('body', [[x, y, r], ...]); F.limb('legN', [[x, y, r], ...], { z, melt: [s0, s1], k })
   //   F.shade({ col, belly, vb(s) }); F.stamp((i) => bool, layerBits) ...
   // ---------------------------------------------------------------------------------------------
@@ -237,7 +237,7 @@
       // glowing veins and scars: lines over the hide (never the plates), the same picture under every part
       line(pts, colr, wide) { used.add(colr); const p = A.hex(colr), v = (0xff000000 | (p[2] << 16) | (p[1] << 8) | p[0]) >>> 0, put = (x, y) => { x = Math.floor(x) - X0; y = Math.floor(y) - Y0; if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; if (D[i] < -0.6 && !base[i]) col[i] = v; };
         for (let i = 0; i < pts.length - 1; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], ax = m.a * x1 + m.c * y1 + m.e, ay = m.b * x1 + m.d * y1 + m.f, bx = m.a * x2 + m.c * y2 + m.e, by = m.b * x2 + m.d * y2 + m.f, n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay))); for (let j = 0; j < n; j++) { const x = ax + (bx - ax) * j / n, y = ay + (by - ay) * j / n; put(x, y); if (wide) { put(x + 1, y); put(x, y + 1); put(x - 1, y); put(x, y - 1); } } } },
-      // put the pixels fn picks on the canvas (bits: the layer's own hair's breadth of blue, so js/turn.js can tell one layer's hide from the next; the finish snaps it off)
+      // put the pixels fn picks on the canvas (bits: the layer's own hair's breadth of blue, so one layer's hide can be told from the next; the finish snaps it off)
       stamp(fn, bits = 0, over) { if (!FSC || FSC[0].width < w || FSC[0].height < h) { const cv = document.createElement('canvas'); cv.width = Math.max(w, FSC ? FSC[0].width : 0); cv.height = Math.max(h, FSC ? FSC[0].height : 0); FSC = [cv, cv.getContext('2d', { willReadFrequently: true })]; }
         const im = new ImageData(w, h), d = new Uint32Array(im.data.buffer), n = w * h; let any = 0; for (let i = 0; i < n; i++) { const v = fn(i); if (v) { d[i] = ((v === true ? col[i] : v) ^ (bits << 16)) >>> 0; any = 1; } } if (!any) return;
         FSC[1].putImageData(im, 0, 0); g.save(); CPR.setTransform.call(g, 1, 0, 0, 1, 0, 0); if (over) g.globalCompositeOperation = over; CPR.drawImage.call(g, FSC[0], 0, 0, w, h, X0, Y0, w, h); g.restore(); } };
@@ -338,7 +338,7 @@
       if (!flying) { A.part(g, far ? 'wingF' : 'wingN', { root: wp.s, out: 0.14, z: far ? -0.62 : 0.8, t: 1.6 * k }); foldWing(g, used, wp, wingSkin(true, far), { m: wingS, T, k, slot: side }); return; }
       A.part(g, far ? 'wingF' : 'wingN', { root: wp.s, out: 0.95, z: far ? -0.55 : 0.55 });
       spreadWing(g, wp, side, far === (wing === 1)); // raised, the near wing shows its inside and the far one its back; swept down, the other way round
-      if (!far && wing === 1) note(g, (g2) => { A.part(g2, 'wingTop', { root: wp.s, out: 0.95, z: 0.55 }); spreadWing(g2, wp, side, true); }); // (in flight js/turn.js spreads the near wing out to both sides: this is its other face)
+      if (!far && wing === 1) note(g, (g2) => { A.part(g2, 'wingTop', { root: wp.s, out: 0.95, z: 0.55 }); spreadWing(g2, wp, side, true); }); // (its other face)
     }
     // spread for the beat. outer: which face of it we see
     function spreadWing(gg, wp, side, outer) { const far = side < 0, px = 1 / k, C = wingSkin(outer, far), { mem, memL, memD, bone, claw, dim } = C, bol = outer ? C.low : olOf(bone);
@@ -754,7 +754,6 @@
     A.register('dragon_' + col, (pose, tier) => cached(`d|${col}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawDragon(col, pose, tier, { shrink: G.artScale('dragon_' + col, tier) })), { fly: true, atkVars: ['claw'] });
   }
   // alias: packs, icons and old references keep working (adult red dragon art)
-  G.Turn.set(['dragon', ...Object.keys(DPAL).map((c) => 'dragon_' + c)], { max: 82 }); // (every layer marked: seen well from all round)
   A.register('dragon', (pose) => cached(`d|red|3|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}`, () => drawDragon('red', pose, 3, { shrink: G.artScale('dragon_red', 3) })), { fly: true });
 
   // ---------------------------------------------------------------------------------------------
@@ -833,7 +832,6 @@
       spikes: [3, 6, 9][tier - 1], stinger: tier >= 3 ? '#e8e0b0' : '#cfc390', veins: tier >= 3,
     });
   }
-  if (G.Turn) G.Turn.set(['wyvern', 'drake_rider', 'drake_mount'], { max: 82 });
   A.register('wyvern', (pose, tier) => cached(`w|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawWyvern(pose, tier)), { fly: true });
 
   // ---------------------------------------------------------------------------------------------
@@ -1208,7 +1206,7 @@
     return S;
   }
 
-  // lay (the frame's cut): paint every part on a sheet of its own instead and hand those back (whole, hidden halves too: for js/turn.js)
+  // lay (the frame's cut): paint every part on a sheet of its own instead and hand those back (whole, hidden halves too)
   function drawHydra(pose, tier, n, lay) {
     const T = tier, k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), OX = 19, OY = 27, W = Math.ceil((OX + 193) * k), Hh = Math.ceil((OY + 104) * k), N = W * Hh;
     const S = hyPose(pose, n), gy = 98, bx = 62, TAU = Math.PI * 2, PO = lay ? hyOrder(n) : null; hyBuf(PO ? N * PO.n : N);
@@ -1326,12 +1324,12 @@
     return f;
   }
   const body0 = '#2a6656';
-  // the dragons' edges: a warm rim along the top, a darker foot; and one dark outline all round (one colour, so js/turn.js can tell it from the skin, in the gaps between the heads too)
+  // the dragons' edges: a warm rim along the top, a darker foot; and one dark outline all round (one colour, so it can be told from the skin, in the gaps between the heads too)
   function hyEdge(O, w, h) { const src = O.slice(), lift = (v, k, a, b, c) => (0xff000000 | ((((v >>> 16) & 255) * (1 - k) + c * k) << 16) | ((((v >>> 8) & 255) * (1 - k) + b * k) << 8) | ((v & 255) * (1 - k) + a * k)) >>> 0;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const u = y > 0 ? src[i - w] : 0, d = y < h - 1 ? src[i + w] : 0, l = x > 0 ? src[i - 1] : 0, r = x < w - 1 ? src[i + 1] : 0;
       if (src[i]) { if (!u || (!l && !(y > 0 && x > 0 && src[i - w - 1]))) O[i] = lift(src[i], 0.24, 255, 240, 200); else if (!d) O[i] = lift(src[i], 0.22, 16, 8, 22); continue; }
       if (u || d || l || r) O[i] = 0xff1a180e; } }
-  // its parts for the turning system (js/turn.js), from the farthest to the nearest: seen from the front the necks fan out to
+  // its parts for the turning system, from the farthest to the nearest: seen from the front the necks fan out to
   // either side, the middle one straight ahead. hyOrder: which sheet each group is painted on, and how many there are
   const hyOrder = (n) => memoC('HYO' + n, () => { const Z = HYN.slice(0, n).map((N, i) => [N.z, i]).sort((a, b) => a[0] - b[0]), L = [], at = new Uint8Array(40), nk = (i) => { at[10 + 3 * i] = L.length; L.push(['neck', i]); at[11 + 3 * i] = at[12 + 3 * i] = L.length; L.push(['head', i]); }, put = (name, ...g) => { for (const q of g) at[q] = L.length; L.push([name, -1]); };
     for (const [z, i] of Z) if (z < -2) nk(i); put('legF', 3, 4); put('body', 1, 2); put('spine', 7); for (const [z, i] of Z) if (Math.abs(z) <= 2) nk(i); put('legN', 5, 6); for (const [z, i] of Z) if (z > 2) nk(i); return { L, at, n: L.length }; });
@@ -1341,41 +1339,37 @@
       const I = [], V = [], o0 = q * N; for (let j = 0; j < N; j++) if (H[o0 + j] > -1e8) { I.push(((j / W | 0) - cy) * cw + j % W - cx); V.push(shade(o0 + j)); } out.push({ name, o: o || {}, i: Uint32Array.from(I), v: Uint32Array.from(V) }); });
     return out; }
   const HYDRA_HEADS = [3, 4, 5], HYDRA_KEYS = ['hydra', 'hydra_h1', 'hydra_h2', 'hydra_h3', 'hydra_h4', 'hydra_h5', 'hydra_h6', 'hydra_h7'];
-  if (G.Turn) G.Turn.set(HYDRA_KEYS, { max: 80 });
   // how far its walk carries it (js/gait.js): each foot goes back 22 while it is down (0.66 of a step), two steps to a cycle of its 16 pictures
   if (G.Gait) G.Gait.tune(HYDRA_KEYS, { live: (T) => { const k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), feet = []; for (const [x, off, z] of [[51, 0.25, -6], [88, 0, -6], [42, 0.75, 6], [80, 0.5, 6]]) for (const h of [0, 0.5]) feet.push({ c: (((1 - off) % 1) / 2 + h) % 1, x: (x + 11 + 3 - 62) * k, z: z * k, L: 17 * k, kind: 'talon', flat: 0.7 }); return { cyc: 2 * 22 / 0.66 * k, d: 0.33, feet }; } });
   const hydraFrame = (pose, tier, n) => cached(`h|${n}|${tier}|${hyKey(pose)}`, () => { const f = drawHydra(pose, tier, n); Object.defineProperty(f, '_src', { value: { key: 'hydra_h' + n, tier, pose: Object.assign({ tier }, pose) }, enumerable: false, writable: true });
     let L, skip = noting() && !A.recording(); Object.defineProperty(f, '_lay', { enumerable: false, configurable: true, set: (v) => { L = v; }, get: () => { if (skip) { skip = false; return null; } return L === undefined ? (L = drawHydra(pose, tier, n, f._cut)) : L; } }); return f; }); // (its layers are made only if it is ever seen turned)
   // ---- alive: which frame it shows at this moment (G.unitFrame asks, js/fx.js) ----
   // Standing, its necks weave and its heads hiss, blink and look about on a loop of their own; walking, the stride has sixteen
-  // steps; before a blow lands the heads draw back, then they go in one after another and take their time coming home. Seen
-  // turned (js/turn.js makes each of those pictures from the side view) it moves in half as many steps.
+  // steps; before a blow lands the heads draw back, then they go in one after another and take their time coming home.
   function hydraLive(u, time, S) {
     const s = S.walk[0]._src, n = s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7), m = u._mo;
     hydraWarm(n, s.tier);
     const now = u._hyC != null ? u._hyC : time || 0, e = u._hy || (u._hy = { t: now, sw: 0, hit: -1, i0: now - (((u.x * 0.37 + u.y * 0.61) % 3) + 3), all: 0 }), dt = now - e.t; e.t = now; if (dt < 0 || dt > 1) e.i0 += dt; // (another clock)
-    const sw = u.swing || 0, half = m && m.spr === S && G.Turn && (!G.turnMode || G.turnMode() === 'solid') && G.Motion.headOf(u, null)[1] ? 2 : 1;
-    // turned, a frame is shown once its depth has been worked out (some milliseconds, done in an idle moment); till then a plain one stands in
-    const get = (p, by) => { const f = hydraFrame(p, s.tier, n); if (half < 2 || f._sol || !by || f === by || typeof requestIdleCallback !== 'function') return f; if (!f._ask) { f._ask = 1; hyQ.unshift(() => hySolid(f)); hydraPump(); } return by; };
+    const sw = u.swing || 0;
+    const get = (p) => hydraFrame(p, s.tier, n);
     if (u.tailWhip > 0 || (m && (m.spinOn || m.twOn || m.rollOn))) { e.hit = -1; e.sw = sw; return S.walk[0]; } // (spun round: the body turns, the pose holds)
-    if (u.grab && !u.grab.carry && u.grab.ph !== 'slam' && u.grab.ph !== 'throw') { e.hit = -1; e.sw = sw; return get({ grip: (now * 9 | 0) % 2 }, S.atk[0]); }
+    if (u.grab && !u.grab.carry && u.grab.ph !== 'slam' && u.grab.ph !== 'throw') { e.hit = -1; e.sw = sw; return get({ grip: (now * 9 | 0) % 2 }); }
     if (sw > e.sw + 0.02) { e.hit = 0; e.all = u._hyAll || 0; u._hyAll = 0; } else if (e.hit >= 0) e.hit += Math.max(0, Math.min(0.1, dt)); e.sw = sw;
     const mv = u.walkVis != null ? u.walkVis : u.moving;
-    if (e.hit >= 0) { const q = Math.floor(e.hit / HY.AT); if (q >= HY.NA || (mv && q > 7 && !(sw > 0))) { e.hit = -1; e.i0 = now; } else return get({ hit: half > 1 && q > 6 ? q - (q & 1) : q, atkVar: e.all ? 'all' : u.atkVar === 'odd' || u.atkVar === 'even' ? u.atkVar : undefined }, q < 2 ? S.atk[0] : q < 6 ? S.atk[1] : S.walk[0]); }
-    const an = m && m.spr === S ? m.ant : 0; if (an > 0.12) return get({ coil: an > 0.8 ? 1 : an > 0.45 ? 0.7 : 0.35 }, S.atk[0]);
-    if (mv) { const w = ((u.anim % 4) + 4) % 4; return get({ walk: half > 1 ? Math.floor(w * 2) / 2 : Math.floor(w * 4) / 4, gait: 1 }, S.walk[w | 0]); }
-    const j = ((Math.floor((now - e.i0) / HY.IT) % HY.NI) + HY.NI) % HY.NI; return get({ idle: j - j % half }, S.walk[0]);
+    if (e.hit >= 0) { const q = Math.floor(e.hit / HY.AT); if (q >= HY.NA || (mv && q > 7 && !(sw > 0))) { e.hit = -1; e.i0 = now; } else return get({ hit: q, atkVar: e.all ? 'all' : u.atkVar === 'odd' || u.atkVar === 'even' ? u.atkVar : undefined }); }
+    const an = m && m.spr === S ? m.ant : 0; if (an > 0.12) return get({ coil: an > 0.8 ? 1 : an > 0.45 ? 0.7 : 0.35 });
+    if (mv) { const w = ((u.anim % 4) + 4) % 4; return get({ walk: Math.floor(w * 4) / 4, gait: 1 }); }
+    const j = ((Math.floor((now - e.i0) / HY.IT) % HY.NI) + HY.NI) % HY.NI; return get({ idle: j });
   }
   const hydraLimp = (S) => { const s = S.walk[0]._src; return hydraFrame({ limp: true }, s.tier, s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7)); };
   // its frames are painted ahead in idle moments (from when it is first seen), a few ms at a time, so a fight finds them ready
   const HYW = new Set(), hyQ = []; let hyOn = false;
-  const hySolid = (f) => { if (!f._sol) { f._sol = 1; if (G.Turn && (!G.turnMode || G.turnMode() === 'solid')) G.Turn.solid(f); } };
   function hydraPump() { if (hyOn || !hyQ.length) return; hyOn = true;
     requestIdleCallback((dl) => { hyOn = false; const t1 = performance.now() + Math.min(7, dl.timeRemaining ? dl.timeRemaining() : 4) - 2; do { const q = hyQ.shift(); if (typeof q === 'function') q(); else if (q) hydraFrame(...q); } while (hyQ.length && performance.now() < t1); hydraPump(); }, { timeout: 300 }); }
   function hydraWarm(n, tier) { const id = n + '|' + tier; if (HYW.has(id) || typeof requestIdleCallback !== 'function') return; HYW.add(id); if (n !== HYDRA_HEADS[tier - 1]) return; // (other head counts as they come)
     const P = [], R = []; for (let i = 0; i < HY.NI; i++) (i % 2 ? R : P).push({ idle: i }); for (let i = 0; i < 4; i += 0.25) (i * 2 % 1 ? R : P).push({ walk: i, gait: 1 }); for (const c of [0.35, 0.7, 1]) P.push({ coil: c });
     for (const v of [undefined, 'odd', 'even']) for (let i = 0; i < HY.NA; i++) (v || (i > 6 && i % 2) ? R : P).push({ hit: i, atkVar: v });
-    for (const p of P) hyQ.push([p, tier, n]); for (const p of R) hyQ.push([p, tier, n]); for (const p of P) hyQ.push(() => hySolid(hydraFrame(p, tier, n))); hydraPump(); }
+    for (const p of P) hyQ.push([p, tier, n]); for (const p of R) hyQ.push([p, tier, n]); hydraPump(); }
   for (let n = 1; n <= 7; n++) A.register('hydra_h' + n, (pose, tier) => hydraFrame(pose, tier, n), { atkVars: ['odd', 'even'], live: hydraLive, limp: hydraLimp });
   A.register('hydra', (pose, tier) => hydraFrame(pose, tier, HYDRA_HEADS[tier - 1]), { atkVars: ['odd', 'even'], live: hydraLive, limp: hydraLimp });
 
@@ -1491,7 +1485,6 @@
     helm: (T, g, P, o) => { const { hx, hy, hr, u } = o; if (T >= 3) { vol(g, (gg) => gg.ellipse(hx - hr * 0.1, hy - hr * 0.35, hr * 1.1, hr * 0.8, 0, Math.PI, Math.PI * 2), tones(STEEL), 0.3 * u); hornC(g, P, [hx + hr * 0.2, hy - hr * 0.9], [hx + hr * 0.6, hy - hr * 1.8], [hx + hr * 1.3, hy - hr * 2.1], Math.max(0.8, 0.5 * u), '#efe6d0'); } },
     shield: (T) => (T === 2 ? { r: 2.2, col: '#8a6a40', boss: '#c8b890' } : null),
   };
-  if (G.Turn) G.Turn.set(['kobold', 'kobold_lancer', 'kobold_sling', 'dragonfolk'], { max: 80, legN: { z: 0.85 }, legF: { z: -0.85 } });
   A.register('kobold', (pose, tier) => biped(Object.assign({}, KOBOLD, { weapon: W8.spear }), pose, tier), { throwPose: true });
   A.register('kobold_lancer', (pose, tier) => biped(Object.assign({}, KOBOLD, { h: 13.5, weapon: W8.spear, shield: () => null }), pose, tier), { throwPose: true }); // the drake rider on foot: a bigger, bolder kobold
   const KSLING = Object.assign({}, KOBOLD, { skin: '#b85a34', shield: null,

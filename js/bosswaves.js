@@ -65,7 +65,7 @@
   // hard rule for a unit in a biome (an 'allow' list re-admits a few of a denied race, e.g. the infernal warlock)
   G.themeDenied = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.deny(u) && !(T.allow && T.allow.has(u.id)); };
   G.themeHome = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.home.has(u.id) && !G.themeDenied(bk, u); };
-  G.THEME_BUDGET = { forest: 0.95, tundra: 0.8, volcano: 0.84, caves: 0.68, grotto: 0.73, magma: 0.74, hell: 0.88, styx: 0.88, throne: 0.92 }; // (BALANCE-2: world 2 eased ~8%: trimming the stat outliers the bot drafted cost its armies about 5 points of world-2 wins) // per-land budget factor for regular armies, calibrated in real battles (runbal bot). v0.9.17 (BALANCE-LEAD): world 1 a little tougher (its strongest T1 rares and epics were trimmed), worlds 2 and 3 a little easier (young dragons and mythics are weaker now)
+  G.THEME_BUDGET = { forest: 0.95, tundra: 0.8, volcano: 0.84, caves: 0.74, grotto: 0.75, magma: 0.74, hell: 0.88, styx: 0.88, throne: 1 }; // (BALANCE-2: world 2 eased ~8%: trimming the stat outliers the bot drafted cost its armies about 5 points of world-2 wins) // per-land budget factor for regular armies, calibrated in real battles (runbal bot). v0.9.17 (BALANCE-LEAD): world 1 a little tougher (its strongest T1 rares and epics were trimmed), worlds 2 and 3 a little easier (young dragons and mythics are weaker now)
   G.THEME_OFF = 0.15; // the share of picks that may wander in from elsewhere (never a denied one)
 
   // ---- boss waves: [boss, tier] and the army, each [unit, tier] ----
@@ -109,9 +109,9 @@
       W('Black Wings Over Avernus', ['black_dragon', 2], [['dragonfolk', 3], ['hellhound', 3], ['dragonfolk', 3], ['imp', 3], ['imp', 3], ['fire_elemental', 2]]),
     ],
     [ // 3-2 River Styx
-      W('The Bone Tide', ['necromancer', 3], [['death_knight', 2], ['skeletons', 3], ['zombies', 3], ['plague_bearer', 2], ['skeleton_archers', 2]]),
+      W('The Bone Tide', ['necromancer', 3], [['death_knight', 2], ['skeletons', 3], ['zombies', 2], ['skeleton_archers', 2]]),
       W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 3], ['wraith', 2], ['spectre', 3]]),
-      W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 2], ['giant_crocodile', 3], ['zombies', 3], ['gibbering_mouther', 3], ['draugr', 2]]),
+      W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 3], ['giant_crocodile', 3], ['zombies', 3], ['gibbering_mouther', 3], ['draugr', 3]]),
       W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 2], ['sporecaps', 3], ['gourd_guards', 3]]),
     ],
   ];
