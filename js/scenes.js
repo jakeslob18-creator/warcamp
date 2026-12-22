@@ -472,6 +472,7 @@ G.ShopArt = (() => {
     mapBack: ["Seen enough road? My wares are right here!", "Plotting a route? Stock up first!", "All roads lead back to Snik."],
     leave: ["Come back soon! With fuller pockets!", "Off you go! Don't die, you're a good customer.", "Safe roads! Tell your friends about Snik!"],
     poke: ["Oi! Hands off the merchandise. That's me!", "Tickles! Buy something instead.", "I'm not for sale. ...Make me an offer."],
+    toy: ["Ahh, that's, uh... not for sale. NOT for sale!", "Oi! That's not stock, that's... personal. Not for sale!", "Hey hey HEY! Family heirloom. Very old. Not for sale!"],
   };
   const LINES_E = { // the elite stall: finer goods, oilier manners
     greet: ["Ah, a discerning customer. Only the finest here.", "Psst... rare goods. Very rare. Very pricey.", "Welcome to the special stock. Shh!"],
@@ -481,7 +482,7 @@ G.ShopArt = (() => {
     broke: ["Fine goods need fine coin, friend.", "Window shopping? Hmph.", "Finest stock. Not finest credit."],
     leave: ["Until next time, dear customer.", "Do come back. Bring a bigger purse."],
   };
-  const MOOD = { greet: 'happy', buy: 'happy', merge: 'happy', relic: 'happy', gem: 'happy', horn: 'happy', reroll: 'happy', packBack: 'happy', sell: 'smug', pick: 'smug', poke: 'sour', broke: 'sour', full: 'sour' };
+  const MOOD = { greet: 'happy', buy: 'happy', merge: 'happy', relic: 'happy', gem: 'happy', horn: 'happy', reroll: 'happy', packBack: 'happy', sell: 'smug', pick: 'smug', poke: 'sour', broke: 'sour', full: 'sour', toy: 'sour' };
 
   function backdrop(c, t, P) {
     const bi = Math.max(0, Math.min(G.BIOMES.length - 1, G.Run.s.stage | 0));
@@ -496,11 +497,7 @@ G.ShopArt = (() => {
     R(c, x0 - 1, y0, 1, h, '#140c10');
     for (let x = x0, i = 0; x < G.W; x += 10, i++) { R(c, x, y0, 10, h, i % 2 ? P.wagon : shade(P.wagon, 0.08)); R(c, x, y0, 1, h, P.wagonD); }
     const gr = c.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(0,0,0,0.38)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.05)'); gr.addColorStop(1, 'rgba(0,0,0,0.3)'); c.fillStyle = gr; c.fillRect(x0, y0, w, h);
-    const sy = y1 - 40, sw = Math.max(0, cx - 30 - x0); // bottle shelf left of him
-    if (sw >= 12) { R(c, x0, sy, sw, 3, shade(P.wagon, 0.3)); R(c, x0, sy + 3, sw, 1, '#140c10');
-      [['#5ab0ff', 9], ['#e8504a', 7], ['#7ad06a', 10], ['#c890ff', 8]].forEach(([col, bh], i) => { const bx = x0 + 3 + i * 8; if (bx + 5 > x0 + sw) return;
-        R(c, bx, sy - bh, 5, bh, '#140c10'); R(c, bx + 1, sy - bh + 1, 3, bh - 1, col); R(c, bx + 1, sy - bh + 1, 1, bh - 2, 'rgba(255,255,255,0.4)'); R(c, bx + 1, sy - bh - 2, 3, 2, '#140c10'); R(c, bx + 2, sy - bh - 3, 1, 2, '#c8a070'); }); }
-    if (sw >= 14) { const px = x0 + 11, py = sy - 30; R(c, px, py - 8, 1, 4, '#2a2a30'); c.fillStyle = '#16161c'; c.beginPath(); c.arc(px + 0.5, py + 2, 6, 0, 7); c.fill(); c.fillStyle = '#4a4a56'; c.beginPath(); c.arc(px + 0.5, py + 2, 5, 0, 7); c.fill(); R(c, px - 2, py - 1, 2, 2, '#7a7a88'); R(c, px - 1, py - 5, 3, 2, '#3a2414'); }
+    bookcase(c, t, L, P); // shelves of books and trinkets behind him (pixel art; the old bottle shelf and hanging pan are gone)
     const wr = 15, wx = G.W - wr - 9, wy = y1 - wr - 1; // the spare wheel
     if (wx - wr > cx + 26) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(wheelArt(), Math.round(wx) - 17, Math.round(wy) - 17); c.imageSmoothingEnabled = sm; }
   }
@@ -525,6 +522,83 @@ G.ShopArt = (() => {
     px(C - 1, C - 1, '#e0c090'); // a glint on the hub
     wheelCv = cv; return cv;
   }
+  // ---- the bookcase behind Snik: a tall case of shelves (books, a leaning one, stacks, and trinkets: potions, a skull, a
+  // candle, a scroll, a little chest, a jar of eyeballs, coins, a crystal ball), pixel art at 1 px per game px, made once per
+  // stall size. One spot on a low shelf at its left (where he can't hide it) is kept for his golden trinket (toySpot). ----
+  const CASE_RH = 30, caseCv = {};
+  const caseGeom = (L) => { const x0 = L.MX - 3, top = L.AWB + 20, y1 = L.TS - 5, w = Math.max(0, G.W - 7 - x0), h = Math.max(0, y1 - top);
+    const boards = []; for (let b = h - 4; b - CASE_RH >= 6; b -= CASE_RH) boards.push(b); return { x0, top, w, h, boards }; };
+  // where the trinket lies (game px, its left end and the shelf top it rests on), or null if the case is too small
+  function toySpot(L) { const G0 = caseGeom(L); if (G0.boards.length < 2 || G0.w < 40) return null; return { x: G0.x0 + 4, y: G0.top + G0.boards[1], w: 12 }; }
+  function bookcase(c, t, L, P) {
+    const g0 = caseGeom(L); if (g0.w < 30 || g0.boards.length < 1) return;
+    const el = P === PAL.e, key = g0.w + 'x' + g0.h + (el ? 'e' : 'n') + (G.Run.s.stage | 0);
+    let A = caseCv[key];
+    if (!A) {
+      const cv = document.createElement('canvas'); cv.width = g0.w; cv.height = g0.h; const g = cv.getContext('2d');
+      const px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+      let sd = (1337 + (el ? 71 : 0) + (G.Run.s.stage | 0) * 13 + g0.w * 7) >>> 0; const rnd = () => { sd = (sd + 0x6D2B79F5) >>> 0; let q = sd; q = Math.imul(q ^ (q >>> 15), q | 1); q ^= q + Math.imul(q ^ (q >>> 7), q | 61); return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
+      const pick = (a) => a[(rnd() * a.length) | 0], W = g0.w, H = g0.h, O = '#140c10';
+      const WD = el ? ['#3a2246', '#2a1636', '#4e2e5e', '#1c0e26'] : ['#5a3a22', '#462c18', '#76502e', '#2e1c10']; // case wood: body, back, lit edge, dark
+      // the case: back boards, side posts, a cornice
+      px(0, 0, W, H, O); px(2, 3, W - 4, H - 3, WD[1]);
+      for (let x = 2; x < W - 2; x += 9) px(x, 3, 1, H - 3, shade(WD[1], -0.25));
+      px(0, 0, 3, H, WD[0]); px(0, 0, 1, H, WD[2]); px(W - 3, 0, 3, H, WD[0]); px(W - 1, 0, 1, H, WD[3]);
+      px(0, 0, W, 3, WD[0]); px(0, 0, W, 1, WD[2]); px(0, 3, W, 1, O);
+      const BOOK = el ? ['#5a2a7a', '#2a3a7a', '#7a2a4a', '#2a6a6a', '#8a6a2a', '#3a1a4a', '#6a4aa0'] : ['#7a2a2a', '#2a4a7a', '#3a6a3a', '#8a5a22', '#4a2a5a', '#2a5a5a', '#6a3a22', '#9a8a5a'];
+      const GOLD = el ? '#ffd86a' : '#d8a838';
+      const book = (x, by, bw, bh, col) => { px(x, by - bh, bw, bh, O); px(x + 1, by - bh + 1, bw - 1, bh - 1, col); px(x + 1, by - bh + 1, 1, bh - 1, shade(col, 0.18)); px(x + 1, by - bh + 1, bw - 1, 1, shade(col, 0.28));
+        if (bw >= 3 && rnd() < 0.7) { const gy = by - bh + 3 + ((rnd() * 2) | 0); px(x + 1, gy, bw - 1, 1, GOLD); if (bh > 11) px(x + 1, by - 4, bw - 1, 1, GOLD); } };
+      const lean = (x, by, bh, col) => { for (let k = 0; k < bh; k++) { const sx = x + Math.floor(k / 3); px(sx, by - 1 - k, 4, 1, O); if (k > 0 && k < bh - 1) px(sx + 1, by - 1 - k, 2, 1, k % 5 === 3 ? GOLD : col); } return Math.floor(bh / 3) + 4; };
+      const stack = (x, by) => { const n = 2 + ((rnd() * 3) | 0); let y = by, mw = 0; for (let k = 0; k < n; k++) { const bw = 9 + ((rnd() * 4) | 0), bh = 2 + ((rnd() * 2) | 0), ox = (rnd() * 2) | 0, col = pick(BOOK);
+        px(x + ox, y - bh - 1, bw, bh + 1, O); px(x + ox + 1, y - bh, bw - 2, bh, col); px(x + ox + 1, y - bh, bw - 2, 1, shade(col, 0.25)); px(x + ox + 2, y - bh + (bh > 2 ? 1 : 0), 1, 1, '#e8dcc0'); y -= bh + 1; mw = Math.max(mw, bw + ox); } return mw + 1; };
+      const TR = {
+        potion: (x, by) => { const col = pick(['#5ab0ff', '#e8504a', '#7ad06a', '#c890ff', '#ffb040']); px(x, by - 7, 7, 7, O); px(x + 1, by - 6, 5, 5, col); px(x + 1, by - 6, 1, 3, 'rgba(255,255,255,0.55)'); px(x + 2, by - 10, 3, 3, O); px(x + 3, by - 9, 1, 2, '#e8f0ff'); px(x + 2, by - 11, 3, 1, '#a07a4a'); return 8; },
+        bottle: (x, by) => { const col = pick(['#3a8a4a', '#8a3a3a', '#4a5a9a']); px(x, by - 11, 5, 11, O); px(x + 1, by - 10, 3, 10, col); px(x + 1, by - 10, 1, 8, 'rgba(255,255,255,0.4)'); px(x + 1, by - 14, 3, 3, O); px(x + 2, by - 15, 1, 2, '#c8a070'); return 6; },
+        skull: (x, by) => { px(x, by - 7, 8, 7, O); px(x + 1, by - 6, 6, 4, '#e8e0c8'); px(x + 2, by - 2, 4, 2, '#d0c6a8'); px(x + 2, by - 5, 1, 2, O); px(x + 5, by - 5, 1, 2, O); px(x + 3, by - 2, 1, 1, O); px(x + 1, by - 6, 1, 1, '#ffffff'); return 9; },
+        candle: (x, by) => { px(x, by - 9, 4, 9, O); px(x + 1, by - 8, 2, 8, '#f0e8d0'); px(x + 1, by - 8, 1, 3, '#ffffff'); px(x + 2, by - 5, 1, 2, '#d8d0b8'); px(x - 1, by - 1, 6, 1, '#8a8a96'); A0.fl.push([x + 1, by - 11]); return 6; },
+        scroll: (x, by) => { px(x, by - 4, 10, 4, O); px(x + 1, by - 3, 8, 2, '#e8dcb0'); px(x + 1, by - 3, 8, 1, '#fff4d0'); px(x + 4, by - 4, 2, 4, '#a83a2a'); return 11; },
+        chest: (x, by) => { px(x, by - 7, 10, 7, O); px(x + 1, by - 6, 8, 5, '#8a5a30'); px(x + 1, by - 6, 8, 1, '#a87444'); px(x + 1, by - 4, 8, 1, GOLD); px(x + 4, by - 5, 2, 2, GOLD); px(x + 4, by - 4, 1, 1, O); return 11; },
+        jar: (x, by) => { px(x, by - 9, 8, 9, O); px(x + 1, by - 8, 6, 7, '#7aa0a8'); px(x + 1, by - 9, 6, 1, '#6a4a2e'); for (const [ex, ey] of [[2, 6], [4, 4], [5, 7], [2, 3]]) { px(x + ex, by - ey, 2, 2, '#f0f0e8'); px(x + ex + 1, by - ey + 1, 1, 1, pick(['#2a6a2a', '#7a2a2a', '#2a3a7a'])); } px(x + 1, by - 8, 1, 5, 'rgba(255,255,255,0.45)'); return 9; },
+        coins: (x, by) => { const n = 2 + ((rnd() * 3) | 0); for (let k = 0; k < n; k++) { px(x, by - 2 - k * 2, 6, 2, O); px(x + 1, by - 2 - k * 2, 4, 1, '#ffd23a'); px(x + 1, by - 1 - k * 2, 4, 1, '#b08020'); } px(x + 7, by - 2, 4, 2, O); px(x + 8, by - 2, 2, 1, '#ffd23a'); return 12; },
+        orb: (x, by) => { px(x + 1, by - 2, 6, 2, O); px(x + 2, by - 2, 4, 1, '#8a6a3a'); px(x + 1, by - 9, 6, 7, O); px(x, by - 8, 8, 5, O); px(x + 2, by - 8, 4, 5, el ? '#c890ff' : '#7ab0ff'); px(x + 1, by - 7, 6, 3, el ? '#c890ff' : '#7ab0ff'); px(x + 2, by - 8, 2, 1, '#ffffff'); return 9; },
+        glass: (x, by) => { px(x, by - 10, 7, 2, O); px(x, by - 2, 7, 2, O); px(x + 1, by - 9, 5, 1, '#8a6a3a'); px(x + 1, by - 2, 5, 1, '#8a6a3a'); px(x + 1, by - 8, 5, 6, O); px(x + 2, by - 8, 3, 2, '#e8d8a0'); px(x + 3, by - 6, 1, 2, '#e8d8a0'); px(x + 2, by - 4, 3, 1, '#e8d8a0'); return 8; },
+      };
+      const KINDS = ['potion', 'bottle', 'skull', 'candle', 'scroll', 'chest', 'jar', 'coins', 'orb', 'glass'];
+      const A0 = { cv, fl: [] }; A = A0; // (candle flames are drawn live, flickering)
+      const used = new Set(); // (trinkets don't repeat until every kind has been placed once)
+      g0.boards.forEach((b, r) => {
+        // the board: a lit top edge, its front, a shadow under it on the back panel
+        px(2, b, W - 4, 1, WD[2]); px(2, b + 1, W - 4, 2, WD[0]); px(2, b + 3, W - 4, 1, O); px(2, b + 4, W - 4, 2, 'rgba(0,0,0,0.35)');
+        const res = r === 1 ? 20 : 3; // (row 1 keeps its left end clear for the golden trinket)
+        let x = res;
+        while (x < W - 6) {
+          const room = W - 4 - x, q = rnd();
+          if (q < 0.5) { const n = 2 + ((rnd() * 5) | 0); for (let k = 0; k < n && x < W - 7; k++) { const bw = 2 + ((rnd() * 3) | 0), bh = Math.round(CASE_RH * (0.42 + rnd() * 0.4)); if (bw + 1 > W - 4 - x) break; book(x, b, bw + 1, bh, pick(BOOK)); x += bw + 1; }
+            if (rnd() < 0.25 && W - 4 - x > 10) x += lean(x, b, Math.round(CASE_RH * 0.62), pick(BOOK)) + 1; }
+          else if (q < 0.62 && room > 14) x += stack(x, b);
+          else { if (used.size >= KINDS.length) used.clear(); let k = pick(KINDS), tries = 0; while (used.has(k) && tries++ < 12) k = pick(KINDS); used.add(k); if (room < 12) { x += 2; continue; } x += TR[k](x, b) + 1; }
+          x += (rnd() * 3) | 0;
+        }
+      });
+      // a little shading: darker toward the bottom and the sides, so the case sits back behind him
+      const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, 'rgba(0,0,0,0.05)'); sg.addColorStop(1, 'rgba(0,0,0,0.22)'); g.fillStyle = sg; g.fillRect(2, 3, W - 4, H - 3);
+      caseCv[key] = A;
+    }
+    const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(A.cv, g0.x0, g0.top); c.imageSmoothingEnabled = sm;
+    for (const [fx, fy] of A.fl) { const f = Math.sin(t * 13 + fx) > 0 ? 0 : 1; R(c, g0.x0 + fx, g0.top + fy + f, 2, 2 - f, '#ffd86a'); R(c, g0.x0 + fx, g0.top + fy - 1 + f, 1, 1, '#fff4c0'); }
+  }
+  // his golden trinket, lying on its side: a little round base and a rounded gold body with a glint (pixel art, 12 x 6)
+  let toyCv = null;
+  function toyArt() {
+    if (toyCv) return toyCv; const cv = document.createElement('canvas'); cv.width = 12; cv.height = 6; const g = cv.getContext('2d'), px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const O = '#3a2410', Gd = '#ffd84a', Gs = '#c89a20', Gl = '#fff6c0';
+    px(0, 0, 3, 6, O); px(1, 1, 1, 4, Gs); px(2, 1, 1, 4, Gd); // the base, seen edge-on
+    px(3, 1, 7, 4, O); px(10, 2, 1, 2, O); px(3, 2, 7, 2, Gd); px(9, 2, 1, 2, Gd); px(3, 3, 7, 1, Gs); // the body, rounded at the far end
+    px(4, 2, 3, 1, Gl); px(8, 2, 1, 1, Gl); // glints
+    toyCv = cv; return cv;
+  }
+  function toy(c, x, y, a = 1) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; const ga = c.globalAlpha; c.globalAlpha = ga * a; c.drawImage(toyArt(), Math.round(x), Math.round(y) - 6); c.globalAlpha = ga; c.imageSmoothingEnabled = sm; }
   // the shelf the cards stand on, the posts, and the table (cloth runner under the stock, a fringe over its edge)
   function shelfAndTable(c, t, L, P) {
     post(c, L.RX - 2, 0, 6, L.TS + 40); post(c, G.W - 7, 0, 6, L.TS + 40);
@@ -739,7 +813,7 @@ G.ShopArt = (() => {
     else { pg([[-9, hy + 1], [-7, hy - 10], [-2, hy - 12], [5, hy - 11], [9, hy + 1]], O); pg([[-8, hy], [-6, hy - 9], [-2, hy - 11], [5, hy - 10], [8, hy]], P.hat); pg([[2, hy - 10], [5, hy - 10], [8, hy], [3, hy]], P.hatD); r(-8, hy - 3, 16, 2, P.band); }
     el(0, hy, 15, 2, O); el(0, hy, 14, 1, P.hatD); r(-13, hy - 1, 26, 1, P.hat); r(-16, hy + 1, 3, 1, P.hatD); r(14, hy + 1, 3, 1, P.hatD); r(-16, hy + 2, 2, 1, O); r(15, hy + 2, 2, 1, O);
   }
-  return { PAL, LINES, LINES_E, MOOD, backdrop, wagon, shelfAndTable, awning, sign, lantern, glows, ware, priceTag, plaque, note, bubble, snik };
+  return { PAL, LINES, LINES_E, MOOD, backdrop, wagon, shelfAndTable, awning, sign, lantern, glows, ware, priceTag, plaque, note, bubble, snik, toySpot, toy };
 })();
 
 // ---------- SHOPS ----------
@@ -755,7 +829,7 @@ G.ShopScene = (opts = {}) => {
   let peek = null; // the Map button opens a read-only look at this stage's node map, to plan the route
   const shop = s.shop, sh = () => shop, elite = shop.special, ART = G.ShopArt, P = ART.PAL[elite ? 'e' : 'n'];
   // ---- Snik's chatter: one line at a time in a speech bubble, typed out (CPS letters a second); never the same line twice running ----
-  const CPS = 40; let talk = null, idleT = 16 + Math.random() * 6; const used = {};
+  const CPS = 40; let talk = null, idleT = 16 + Math.random() * 6, toyT = -1; const used = {}; // toyT: when his golden trinket was snatched away (s.snikToy: gone for the run)
   const line = (cat, name) => {
     const pool = ((elite && ART.LINES_E[cat]) || ART.LINES[cat] || []).filter((q) => name || !q.includes('{name}'));
     let l = pool.filter((q) => q !== used[cat] && !(talk && talk.raw === q)); if (!l.length) l = pool;
@@ -796,6 +870,7 @@ G.ShopScene = (opts = {}) => {
   const onSell = (card) => { if (G.scene !== me || peek) return; say('sell', { name: nameOf(card), jingle: true }); }; // from the hand strip's Sell (ui.js)
   G.onSell = onSell; say(opts.back === 'pack' ? 'packBack' : 'greet', { delay: 0.5 });
   const me = {
+    talkNow: () => talk && { cat: talk.cat, text: talk.text }, // (read-only, for the test scripts)
     update(dt) { flip = Math.min(1, flip + dt * 3);
       if (talk) { talk.age += dt; if (!talk.voiced && talk.age >= 0) { talk.voiced = true; if (G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', talk.text, { cps: CPS }); } // babbles in step with the typing
         if (talk.jingle && talk.age >= 0.25) { talk.jingle = false; G.Sfx.play('coin'); } if (talk.age > talk.text.length / CPS + 2.6) talk = null; }
@@ -808,6 +883,13 @@ G.ShopScene = (opts = {}) => {
       const L = layout(), { EY, DH, cw, ch } = L;
       // ---- the stall: the road behind, his wagon, Snik behind the table, the shelf, the awning, his sign, lanterns ----
       ART.backdrop(c, t, P); ART.wagon(c, t, L, P);
+      // his golden trinket on the bookcase: tap it and he insists it's not for sale, then whisks it away for the rest of the run
+      { const ts = ART.toySpot && ART.toySpot(L);
+        if (ts && !s.snikToy) { ART.toy(c, ts.x, ts.y);
+          G.hit(ts.x - 6, ts.y - 13, ts.w + 12, 18, { label: 'Golden trinket', click: () => { if (s.snikToy) return; s.snikToy = true; toyT = t; RN.save(); say('toy'); G.Sfx.play('deny'); } }); }
+        else if (ts && toyT >= 0 && t - toyT < 0.45) { const k = (t - toyT) / 0.45; // snatched: it hops up and is gone in a little puff
+          ART.toy(c, ts.x + k * 6, ts.y - Math.sin(k * Math.PI) * 6, 1 - k);
+          for (let i = 0; i < 6; i++) { const a = i * 1.05, r = 2 + k * 9; c.fillStyle = `rgba(232,220,190,${0.7 * (1 - k)})`; c.fillRect(Math.round(ts.x + 6 + Math.cos(a) * r), Math.round(ts.y - 3 + Math.sin(a) * r * 0.6), 2, 2); } } }
       const talking = !!talk && talk.age >= 0, mood = talking ? talk.mood : 'idle', typing = talking && talk.age * CPS < talk.text.length;
       const sc = L.MW >= 170 && L.TS - L.AWB - 100 >= 57 * 3 ? 3 : 2, ox = Math.round(L.MX + L.MW / 2), oy = L.TS - 6;
       const look = t % 2.3 < 0.5 ? [-1, 1, 0, 1, -1, 0, 1][Math.floor(t / 2.3) % 7] : Math.max(-1, Math.min(1, Math.round(((G.input.x || 0) - ox) / 70))); // darting eyes, else he eyes the pointer

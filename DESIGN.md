@@ -587,6 +587,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Legendary and mythic card crests: the boxy crown standing well above the card is now a low crown behind the top gem (five points with curved dips and a bead on each tip), about half as tall, no taller than the rare frame's star-burst; mythic is a touch wider with rubies and end curls, and its light rays no longer cut up through it. `G.frameAbove(w, rarity)` gives a frame's reach above the card; the pack scene budgets its title from the tallest card in the pack.
 - The hand strip's gem pouch sits inside the box's walnut rim, clear of the brass corner cap (8 px in, 7 px up).
 
+## v0.9.19.14
+
+- Snik's stall: the hanging pan (the 'black ball' to his left) and the little bottle shelf are gone; a pixel-art bookcase fills the panel behind him (brown wood, purple for the elite merchant; lit shelf edges and shadows; mixed books with gold bands, a leaning one and flat stacks; potions, a skull, a flickering candle, a scroll, a small chest, a jar of eyeballs, coins, a crystal ball, an hourglass), cached per stall size, land and merchant (only the candle redraws). A little golden novelty item lies on its side on a lower shelf: tap it and Snik insists it's not for sale (3 lines), it hops and vanishes in a puff, and stays hidden for the rest of the run (`RN.s.snikToy`).
+- The travelling map's lands get more detail in their own style: soft light and shadow washes, a faded band of distant country along the top, small landmarks kept clear of nodes and paths (windmills, ruins, flags, signposts, wells, graves, shrines, bones...; MapScene hands node/path positions to the art via `mapGeo()`), and cheap motion (cloud shadows, snow / ash / embers, mist, flickering lights, smoke, birds or bats).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

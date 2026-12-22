@@ -701,7 +701,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.19.13', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.19.14', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -711,7 +711,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.19.13', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.19.14', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -940,6 +940,13 @@ G.MapScene = (o = {}) => {
     else if (n.type === 'shop' || n.type === 'special') { RN.newShop(true); RN.s.afterShop = 'map'; G.go(G.ShopScene()); }
     else if (G.startEvent) G.startEvent(); else G.go(G.EventScene()); // '?': a registered event (js/events.js), incl. ambushes and mimic chests (js/ambush.js)
   };
+  // the nodes and paths in map pixels, for the map art (js/mapart.js) to keep its landmarks clear of them; rebuilt only
+  // when the board changes size
+  let geoK = null, geoV = null; const nodeSig = nodes.map((n) => n.col + ',' + Math.round(n.y * 997)).join(';'), sigSeed = [...nodeSig].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7);
+  const mapGeo = () => { const k = MW + 'x' + MH; if (k !== geoK) { geoK = k; const P0 = (n) => { const [px, py] = pos(n); return [px - MX, py - MY]; };
+      geoV = { key: RN.s.stage + ':' + sigSeed, seed: sigSeed & 0xffff, nodes: nodes.map((n) => P0(n).concat(n.type === 'boss' ? 19 : 14)),
+        edges: RN.s.map.edges.map(([a, b]) => { const na = nodes.find((n) => n.id === a), nb = nodes.find((n) => n.id === b); return na && nb ? P0(na).concat(P0(nb)) : null; }).filter(Boolean) }; }
+    return geoV; };
   return {
     resize: lay,
     draw(c, t) {
@@ -947,7 +954,7 @@ G.MapScene = (o = {}) => {
       if (skin) { G.Skin.mapBackdrop(c, RN.s.stage, t); if (G.Skin.mapFrame) G.Skin.mapFrame(c, MX - 8, MY - 8, MW + 16, MH + 16); }
       else { c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }
       if (peek) { G.hit(0, 0, G.W, G.H, { click: () => o.close && o.close() }); G.hit(MX - 8, MY - 8, MW + 16, MH + 16, { click: () => {} }); } // a tap outside the board closes the peek
-      G.drawWorldMap(c, MX, MY, MW, MH, RN.s.stage, t);
+      G.drawWorldMap(c, MX, MY, MW, MH, RN.s.stage, t, mapGeo());
       { // header: the stage on a plaque right of the menu button (x 0-28 stays free for it); money and team on one at the right
         const title = `Stage ${B.stage} · ${B.name}`; c.font = `700 13px ${G.FONT_H}`; const tw = Math.ceil(c.measureText(title).width);
         plaque(c, 32, 3, tw + 26, 25); G.txt(c, title, 45, 16, '#ffe9b0', 13, 'left', true, true);
