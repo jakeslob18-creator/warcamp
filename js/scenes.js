@@ -18,7 +18,9 @@ G.drawTraits = (c, cards, x, y, t, activeOnly) => {
     if (ic) { c.globalAlpha = on ? 1 : 0.5; c.drawImage(ic, xx + 2, yy + 2, 10, 10); c.globalAlpha = 1; }
     const th = tr.thresholds || [], px = xx + W - 3 - th.length * 4;
     th.forEach((_, k) => { const reached = tr.level > k; c.fillStyle = '#140c10'; c.fillRect(px + k * 4, yy + 4, 3, 6); c.fillStyle = reached ? '#ffd23a' : 'rgba(150,140,165,0.45)'; c.fillRect(px + k * 4 + (reached ? 0 : 1), yy + (reached ? 4 : 5), reached ? 3 : 1, reached ? 6 : 4); });
-    G.txt(c, `${tr.count}`, px - 2, yy + 7.5, on ? '#fff' : '#a098b0', 10, 'right');
+    { const n = `${tr.count}`; c.font = `700 10px ${G.FONT}`; c.textBaseline = 'middle'; const m = c.measureText(n); // centre the digits' actual ink in the badge (a 'middle' baseline sits digits low)
+      const dy = m.actualBoundingBoxAscent != null ? (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2 : 0;
+      G.txt(c, n, px - 2, yy + H / 2 + dy, on ? '#fff' : '#a098b0', 10, 'right'); }
     G.hit(xx, yy, W, H, { info: { trait: tr }, click: () => G.traitPopup(tr) });
   });
 };

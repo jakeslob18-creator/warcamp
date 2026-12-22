@@ -564,6 +564,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - The higher summonings (Rift Gate, Pact of the Pit, Outer Dark Gate: rare and up) can also answer with an angel of their rarity (Lightwarden, Deva, Planetar; each at twice a fallback's chance, demons and aberrations stay 3×), in a pale gold circle. Their cards say "demon, aberration or angel".
 - Quasits T3: the big dark polygon behind it (a 'shadow cloak' that read as a black blob) is now a tattered cape hung from its shoulders down its back, with a lit edge and a hem that flutters as it walks; its hood is smaller and less black, and its purple sparks sit on the cape.
 
+## v0.9.19.9
+
+- Battle trait badges (top left): the unit count is centred on its glyphs' actual ink (measureText bounds), not the font's 'middle' line, which sat the digits low.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
