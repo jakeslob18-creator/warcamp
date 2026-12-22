@@ -130,7 +130,7 @@ G.RELICS = {
   whistle:       { name: "Tamer's Whistle", desc: 'Taming chance 75% instead of 50%.', icon: 'whistle' },
   treasuremap:   { name: 'Treasure Map', desc: 'Treasure caches give +$6 gold, and +$4 gold alongside gems, scrolls and recruits.', icon: 'tmap' },
   charter:       { name: 'Guild Charter', desc: 'Elite merchants stock one extra card (6 slots).', icon: 'charter' },
-  dice:          { name: 'Loaded Dice', desc: 'Luck is on your side: chance-based events lean 25% your way (coin flips, card tricks, rickety bridges, taming, chests, catches). Not contests of skill.', icon: 'dice' },
+  dice:          { name: 'Loaded Dice', desc: "Luck is on your side. Good thing you're gonna need it.", icon: 'dice' },
   iou:           { name: "Snik's IOU", desc: 'Rerolls never cost more than $5.', icon: 'iou' },
 };
 for (const k in G.RELICS) G.RELICS[k].id = k;

@@ -222,7 +222,6 @@ G.FLAVOR.i = {
   whistle: 'Every beast comes when called. Eventually.',
   treasuremap: 'X marks the spot. The X is also a trap.',
   charter: 'The paperwork says the merchant owes you one.',
-  dice: 'Every face says "you win". Most of the time.',
   iou: 'Snik swears he\'ll honour it. Snik swears a lot of things.',
   wagon: 'Room for one more pack. Wheels sold separately.',
   gem_common: 'Shiny enough for a goblin. Barely.',

@@ -702,16 +702,6 @@ G.Art = (() => {
       rBall(P, 10.2, 10.6, 2.4, 2.4, ['#7a1410', '#c0301a', '#e85a3a', '#ff9a7a']); P.px(10, 10, '#8a1a14'); // wax seal
     },
     // Loaded Dice: a white die with black pips in front, an ivory one with red pips behind, both in three-quarter view
-    dice: (P) => {
-      const W = ['#9a968c', '#d4d0c4', '#f4f0e6', '#ffffff'], V = ['#8a7e64', '#c4b896', '#e4d8b8'];
-      // the back die
-      P.r(8, 2, 6, 2, V[2]); P.r(8, 4, 6, 4, V[1]); P.r(13, 3, 1, 5, V[0]); P.px(8, 2, '#f4ecd0');
-      for (const [x, y] of [[9, 5], [11, 5], [9, 7], [11, 7]]) P.px(x, y, '#c0301a'); P.px(10, 2, '#c0301a'); P.px(12, 3, '#c0301a');
-      // the front die
-      P.r(3, 6, 7, 2, W[3]); P.r(2, 8, 7, 6, W[2]); P.r(9, 7, 1, 6, W[0]); P.r(2, 13, 7, 1, W[1]); P.r(2, 8, 7, 1, W[1]);
-      for (const [x, y] of [[3, 9], [5, 10], [7, 12], [3, 12], [7, 9]]) P.px(x, y, '#1a1414'); P.px(6, 6, '#1a1414'); // five on the face, one on top
-      P.px(3, 6, '#ffffff');
-    },
     // Merchant's Wagon: an arched canvas cover on ribs, a plank body with a red stripe, spoked wheels, a lantern
     wagon: (P) => {
       const C = ['#a89878', '#d4c4a0', '#ece0c0', '#fff8e4'], W = ['#4a2a12', '#7a4824', '#a86c38'];
@@ -808,7 +798,18 @@ G.Art = (() => {
       case 'whistle': RELIC_ART.whistle(P); return finish(c, RF);
       case 'tmap': RELIC_ART.tmap(P); return finish(c, RF);
       case 'charter': RELIC_ART.charter(P); return finish(c, RF);
-      case 'dice': RELIC_ART.dice(P); return finish(c, RF);
+      case 'dice': { // Loaded Dice: two ivory cubes of one size, the second behind the first's shoulder, both showing a three. On a finer grid (26 x 26; every screen scales icons to its own size), so the pips are round and none is hidden
+        const [c2, g2] = canvas(26, 26), D = pen(g2), O = '#1a1216';
+        const die = (x, y, F, L, T, S, S2) => { // (x, y): the front face's top-left; a 10 x 10 face, its top and right side 3 px deep
+          D.p([[x - 1, y], [x + 3, y - 4], [x + 13, y - 4], [x + 14, y - 3], [x + 14, y + 7], [x + 10, y + 11], [x, y + 11], [x - 1, y + 10]], O);
+          for (let k = 0; k < 3; k++) { D.r(x + 1 + k, y - 1 - k, 10, 1, T); D.r(x + 10 + k, y - k, 1, 10, k < 1 ? S : S2); } // top, side
+          D.r(x, y, 10, 10, F); D.r(x, y, 10, 1, L); D.r(x, y, 1, 10, L); D.r(x + 9, y + 1, 1, 9, S); D.r(x + 1, y + 9, 9, 1, S);
+          for (const [a, b] of [[0, 0], [9, 9], [0, 9]]) D.px(x + a, y + b, O); // worn corners
+          for (const k of [1, 4, 7]) { D.r(x + k, y + k, 2, 2, O); D.px(x + k + 1, y + k + 1, '#4a3c40'); }
+          D.r(x + 5, y - 2, 2, 1, O); // a pip on top, seen edge-on
+        };
+        die(11, 5, '#e4dcc8', '#f2ecdc', '#f4eedd', '#a89c84', '#8c806a'); die(1, 14, '#f2ecdc', '#ffffff', '#ffffff', '#c0b49c', '#a09480');
+        return c2; }
       case 'iou': { // Snik's IOU: a curled scrap of parchment, scrawled lines, a green goblin thumbprint and a coin pinned to it
         P.r(3, 2, 10, 12, '#3a2a1a'); P.r(4, 3, 8, 10, '#e8d8b0'); P.r(4, 3, 8, 1, '#f6ecd0'); P.r(11, 3, 1, 10, '#c8b488'); P.r(4, 12, 8, 1, '#c8b488'); // the note, lit top edge, shaded side and foot
         P.r(12, 2, 2, 2, '#3a2a1a'); P.r(12, 3, 1, 1, '#d8c498'); P.r(2, 12, 2, 2, '#3a2a1a'); P.r(3, 12, 1, 1, '#d8c498'); // curled corners

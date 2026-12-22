@@ -643,6 +643,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - A cut booster pack opens like a real foil pouch (cards.js drawPack): the two walls part, the back one showing its silver lining, the card tops sit in the dark between, and the printed front sags in a soft lip with a bare silver cut edge and small creases. The cut strip has the same silver edge. The open pack is held 0.2 s longer (ui.js OPEN) so it can be seen.
 
+## v0.9.19.24
+
+- Loaded Dice: new icon (two same-size ivory dice, one behind the other, both showing a three; drawn on a 26 px grid), and its text is now just "Luck is on your side. Good thing you're gonna need it." (its flavor line is gone). The effect is unchanged: see v0.9.19.16.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
