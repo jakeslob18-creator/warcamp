@@ -833,6 +833,7 @@ G.ShopScene = (opts = {}) => {
   const RN = G.Run, s = RN.s; if (!s.shop) RN.newShop(false);
   s.resumeShop = true; RN.save(); G.townMusic();
   let flip = 1, pick = null, calm = null; // tap a slot to select it (Buy appears), hover / hold for details; calm: the one just put down
+  const rel = { y: 0, max: 0, n: -1, box: [0, 0, 0, 0] }; // the relic window in the sidebar: how far it is scrolled, and how far it can be
   const relicPick = { relic: true }; // pick === relicPick: the shop's relic is selected
   let peek = null; // the Map button opens a read-only look at this stage's node map, to plan the route
   const shop = s.shop, sh = () => shop, elite = shop.special, ART = G.ShopArt, P = ART.PAL[elite ? 'e' : 'n'];
@@ -878,6 +879,8 @@ G.ShopScene = (opts = {}) => {
   const onSell = (card) => { if (G.scene !== me || peek) return; say('sell', { name: nameOf(card), jingle: true }); }; // from the hand strip's Sell (ui.js)
   G.onSell = onSell; say(opts.back === 'pack' ? 'packBack' : 'greet', { delay: 0.5 });
   const me = {
+    relWin: () => ({ y: rel.y, max: rel.max, box: rel.box.slice() }),
+    wheel(dy, x, y) { if (peek) { if (peek.wheel) peek.wheel(dy, x, y); return; } if (G.over(...rel.box)) rel.y = Math.max(0, Math.min(rel.max, rel.y + dy * 0.25)); },
     talkNow: () => talk && { cat: talk.cat, text: talk.text }, // (read-only, for the test scripts)
     update(dt) { flip = Math.min(1, flip + dt * 3);
       if (talk) { talk.age += dt; if (!talk.voiced && talk.age >= 0) { talk.voiced = true; if (G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', talk.text, { cps: CPS }); } // babbles in step with the typing
@@ -922,8 +925,21 @@ G.ShopScene = (opts = {}) => {
       G.panel(c, 14, 46, 124, 36, '#1a1220'); G.drawMoney(c, 24, 64, 16);
       G.txt(c, `Team size ${RN.teamMax()}`, 16, 96, '#b8d0ff', 11);
       G.txt(c, `Units ${s.hand.length}/10 · Spells ${s.spells.length}/${RN.spellMax()}`, 16, 112, '#e0d8ea', 10);
-      s.relics.forEach((r, i) => { const rx = 16 + (i % 6) * 21, ry = 124 + ((i / 6) | 0) * 21; c.drawImage(G.icons[G.RELICS[r].icon], rx, ry, 18, 18); G.hit(rx, ry, 18, 18, { info: { relic: r } }); });
-      if (elite) { G.wrap(c, RN.s.stage >= 3 ? 'Elite stock: epic and better cards are 3× as likely. Elite packs hold rares and up. No rerolls.' : 'Elite stock: epic and better cards are 3× as likely. No rerolls.', 16, 178, 122, 10, '#d8c8a0'); }
+      // your relics: six to a row in a window that ends above what sits below it (the elite merchant's note, or Reroll).
+      // More rows than fit scroll: the wheel, or a drag up and down; a half-shown row and the bar say there is more
+      const leaveY = 231 + EY - DH, noteY = leaveY - 53, wy = 122, wh = Math.max(20, (elite ? noteY - 9 : leaveY - 43) - wy), full = Math.ceil(s.relics.length / 6) * 20 - 1;
+      rel.max = Math.max(0, full - wh); rel.box = [12, wy, 128, wh];
+      if (rel.n !== s.relics.length) { if (rel.n >= 0 && s.relics.length > rel.n) rel.y = rel.max; rel.n = s.relics.length; } // (a new one: scroll to it)
+      rel.y = Math.max(0, Math.min(rel.max, rel.y));
+      const relDrag = rel.max > 0 ? { down: (mx, my) => { const y0 = rel.y; G.input.drag = { move: (x, y) => { rel.y = Math.max(0, Math.min(rel.max, y0 + my - y)); }, drop: () => {} }; } } : {};
+      if (rel.max > 0) G.hit(...rel.box, relDrag);
+      c.save(); c.beginPath(); c.rect(...rel.box); c.clip();
+      s.relics.forEach((r, i) => { const rx = 16 + (i % 6) * 20, ry = wy + ((i / 6) | 0) * 20 - rel.y; if (ry > wy + wh || ry + 18 < wy) return;
+        c.drawImage(G.icons[G.RELICS[r].icon], rx, ry, 18, 18);
+        const y0 = Math.max(wy, ry), y1 = Math.min(wy + wh, ry + 18); if (y1 - y0 > 4) G.hit(rx, y0, 18, y1 - y0, { info: { relic: r }, ...relDrag }); });
+      c.restore();
+      if (rel.max > 0) { const bh = Math.max(8, (wh * wh) / full), by = wy + ((wh - bh) * rel.y) / rel.max; c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(136, wy, 3, wh); c.fillStyle = '#c89a3c'; c.fillRect(136, by, 3, bh); c.fillStyle = '#ffe08a'; c.fillRect(136, by, 1, bh); }
+      if (elite) { G.wrap(c, RN.s.stage >= 3 ? 'Elite stock: epic and better cards are 3× as likely. Elite packs hold rares and up. No rerolls.' : 'Elite stock: epic and better cards are 3× as likely. No rerolls.', 16, noteY, 122, 10, '#d8c8a0'); }
       else { const rc = RN.rerollCost(shop), ry = 192 + EY - DH; G.button(c, `Reroll $${rc}`, 16, ry, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); if (s.money < rc) G.hit(16, ry, 120, 32, { click: () => deny('Not enough gold', 'broke') }); }
       G.button(c, elite ? 'Leave' : 'Next Round', 16, 231 + EY - DH, 120, 34, '#c0602a', () => { if (performance.now() - (G.soldAt || -1e9) > 400) next(); /* (a quick second tap on Sell, whose place this takes) */ }, { size: 14 }); // (clear of the hand box's UNITS plate below)
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----

@@ -647,6 +647,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Loaded Dice: new icon (two same-size ivory dice, one behind the other, both showing a three; drawn on a 26 px grid), and its text is now just "Luck is on your side. Good thing you're gonna need it." (its flavor line is gone). The effect is unchanged: see v0.9.19.16.
 
+## v0.9.19.25
+
+- Shop sidebar: your relics sit in a window of their own that ends above the elite merchant's note (or the Reroll button). When there are more than fit, it scrolls up and down (mouse wheel, or drag) with a small gold bar; buying one scrolls to it. Hover / hold still shows details. Test: relscroll/r.js.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
