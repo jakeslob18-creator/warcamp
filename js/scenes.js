@@ -20,15 +20,15 @@ G.drawTraits = (c, cards, x, y, t, activeOnly) => {
     th.forEach((_, k) => { const reached = tr.level > k; c.fillStyle = '#140c10'; c.fillRect(px + k * 4, yy + 4, 3, 6); c.fillStyle = reached ? '#ffd23a' : 'rgba(150,140,165,0.45)'; c.fillRect(px + k * 4 + (reached ? 0 : 1), yy + (reached ? 4 : 5), reached ? 3 : 1, reached ? 6 : 4); });
     { const n = `${tr.count}`; c.font = `700 10px ${G.FONT}`; c.textBaseline = 'middle'; const m = c.measureText(n); // centre the digits' actual ink in the badge (a 'middle' baseline sits digits low)
       const dy = m.actualBoundingBoxAscent != null ? (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2 : 0;
-      G.txt(c, n, px - 2, yy + H / 2 + dy, on ? '#fff' : '#a098b0', 10, 'right'); }
+      void dy; G.txt(c, n, px - 2, yy + H / 2, on ? '#fff' : '#a098b0', 10, 'right'); }
     G.hit(xx, yy, W, H, { info: { trait: tr }, click: () => G.traitPopup(tr) });
   });
 };
 G.traitPopup = (tr) => {
   const T = G.TRAITS && G.TRAITS[tr.id];
   G.popup = { draw(c) {
-    const X = Math.round((G.W - 360) / 2), Y = Math.round((G.H - 200) / 2);
-    G.panel(c, X, Y, 360, 200, '#211826', '#140c10', '#ffd23a'); G.hit(X, Y, 360, 200, { click: () => {} });
+    const PH = G.relicOf && G.relicOf(tr.id) ? 252 : 200, X = Math.round((G.W - 360) / 2), Y = Math.round((G.H - PH) / 2);
+    G.panel(c, X, Y, 360, PH, '#211826', '#140c10', '#ffd23a'); G.hit(X, Y, 360, PH, { click: () => {} });
     G.txt(c, tr.name, X + 18, Y + 20, '#ffd23a', 16, 'left', true, true);
     G.txt(c, tr.kind === 'species' ? 'Species trait' : 'Class trait', X + 18, Y + 38, '#b8d0ff', 11);
     G.txt(c, `Fielded: ${tr.count}`, X + 342, Y + 20, '#fff', 11, 'right');
@@ -39,7 +39,8 @@ G.traitPopup = (tr) => {
       G.txt(c, `(${th})`, X + 18, y, on ? '#ffd23a' : '#8a8098', 11);
       y = G.wrap(c, desc, X + 50, y, 292, 11, on ? '#fff' : '#a098b0') + 2;
     });
-    G.button(c, 'Close', X + 260, Y + 170, 84, 22, '#5a4a6a', () => (G.popup = null), { size: 11 });
+    { const r = G.relicOf && G.relicOf(tr.id); if (r) { const ic = G.icons[r.icon]; c.fillStyle = 'rgba(255,210,58,0.35)'; c.fillRect(X + 18, y - 4, 324, 1); if (ic) c.drawImage(ic, X + 18, y + 2, 24, 24); G.txt(c, r.name, X + 50, y + 5, '#ffd23a', 11, 'left', true); y = G.wrap(c, r.desc, X + 50, y + 19, 292, 11, '#fff2c0') + 2; } } // your relic for this species: always on
+    G.button(c, 'Close', X + 260, Y + PH - 30, 84, 22, '#5a4a6a', () => (G.popup = null), { size: 11 });
   } };
 };
 
@@ -63,7 +64,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const old = new Map(); for (const u of A.units) old.set(at(u), u); seen.clear();
     for (const u of Bn.units) { const o = old.get(at(u)); if (!o || o.x !== u.x || o.y !== u.y) continue; for (const f of ['_wsd', '_wp', '_ropes']) if (o[f] != null) u[f] = o[f]; } };
   const book = { open: false, k: 0 }; // the spells panel of the deploy phase (spellBook)
-  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: RN.has('whetstone') ? 1.15 : 1, tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE }); if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); if (G.Eight) G.Eight.prewarm(B.units); if (G.Turn) G.Turn.prewarm(B.units.map((u) => [u.spr, u.def.sprite])); };
+  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: RN.has('whetstone') ? 1.15 : RN.has('roughstone') ? 1.07 : 1, tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE }); if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); if (G.Eight) G.Eight.prewarm(B.units); if (G.Turn) G.Turn.prewarm(B.units.map((u) => [u.spr, u.def.sprite])); };
   const enemyInfo = new Map(); // stable info objects so hover details don't flicker
   let sidN = 0; const statusInfo = new Map(); // one info object per unit + icon, so a hovered status tip stays put while its numbers tick
   const liveInfo = new Map(); // viewing the field: one info object per unit, carrying the unit itself (its current HP)
@@ -135,7 +136,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       move: (x, y) => { if (!G.input.moved) return; if (!spellDrag) { spellSel = null; G.Sfx.play('cardSelect'); } spellDrag = { sp, x, y }; },
       drop: (x, y, moved) => { const d = spellDrag; spellDrag = null;
         if (!moved || !d) { spellSel = spellSel === sp ? null : sp; G.Sfx.play('cardSelect'); return; } // a tap
-        if (y < FH && !B.over && !used.has(sp.uid)) { const [wx, wy] = toWorld(x, y); B.castSpell(sp.id, wx, wy, sp.tier || 1); used.add(sp.uid); }
+        if (y < FH && !B.over && !used.has(sp.uid)) { const [wx, wy] = toWorld(x, y); B.castSpell(sp.id, wx, wy, sp.tier || 1); spent(sp); }
         else G.Sfx.play('card'); }, // dropped back on the bar: cancelled
       cancel: () => { spellDrag = null; },
     };
@@ -166,8 +167,30 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     let lx = G.input.x, ly = G.input.y;
     G.input.drag = {
       move: (x, y) => { cam.x -= (x - lx) / cam.z; cam.y -= (y - ly) / cam.z; lx = x; ly = y; clampCam(); },
-      drop: (x, y, moved) => { if (!moved && phase === 'fight' && spellSel) { const [wx, wy] = toWorld(x, y); B.castSpell(spellSel.id, wx, wy, spellSel.tier || 1); used.add(spellSel.uid); spellSel = null; } },
+      drop: (x, y, moved) => { if (!moved && phase === 'fight' && spellSel) { const [wx, wy] = toWorld(x, y); B.castSpell(spellSel.id, wx, wy, spellSel.tier || 1); spent(spellSel); spellSel = null; } },
     };
+  }
+  // a cast spell is used up; with the Echo Crystal the battle's first one stays, for a second cast
+  function spent(sp) { if (RN.has('echo') && !B._echo) { B._echo = true; G.toast(`Echo Crystal: ${G.SPELLS[sp.id].name} can be cast once more`, '#d0c0ff'); return; } used.add(sp.uid); }
+  // what a win pays: the territory and the unused slots, the money units (js/units/econ.js), and last the interest on all of it
+  // together with the gold you hold. peek: only looking (the plate at the top of the screen), nothing is marked as paid
+  function payLines(peek, fake) {
+    const lines = RN.reward(Math.max(0, RN.teamMax() - cost()), kind, peek), sum = () => lines.reduce((a, l) => a + l[1], 0);
+    if (RN.has('shovel')) { const n = B.units.filter((u) => u.team === 1 && !u.summoned).length, v = Math.min(4, Math.floor(n / 4)); if (v) lines.push(["Gravedigger's Shovel", v]); }
+    if (G.Econ && !fake) lines.push(...G.Econ.lines(B, sum()));
+    const it = RN.interest(sum()); if (it) { lines.push([`Interest ($1 per $10 of $${Math.round((s.money || 0) + sum())})`, it]); lines[lines.length - 1].interest = true; } return lines;
+  }
+  // your gold and, beside it as in the shop, the interest you would get if you won as things stand (hover or hold: the whole pay,
+  // line by line). It follows every unit you place or take back, and the purses in the fight. Before the fight it sits right of the
+  // Spells button, during the fight in the top left corner
+  function goldPlate(c, t, x, y, w, h) {
+    if (kind === 'tutorial') return; const W = GOLD_WIN, m = '$' + Math.round(G.moneyShown == null ? s.money : G.moneyShown);
+    if (!res && (W.b !== B || t - W.at > 0.25 || t < W.at)) { W.b = B; W.at = t; W.lines = payLines(true, false); W.total = W.lines.reduce((a, l) => a + l[1], 0); const l = W.lines[W.lines.length - 1]; W.it = l && l.interest ? l[1] : 0; }
+    const it = res ? '' : `(+${W.it})`; let fs = 14, mw, iw; do { fs -= 0.5; c.font = `700 ${fs}px ${G.FONT}`; mw = c.measureText(m).width; c.font = `700 ${fs * 0.8}px ${G.FONT}`; iw = it ? c.measureText(it).width + 4 : 0; } while (w && fs > 8 && 27 + mw + iw > w);
+    w = w || Math.round(29 + mw + iw); G.panel(c, x, y, w, h, '#1a1220'); const cy = y + h / 2 + 0.5, x0 = x + Math.max(6, (w - (15 + mw + iw)) / 2);
+    if (G.icons.coin) c.drawImage(G.icons.coin, x0, cy - 6, 12, 12); G.txt(c, m, x0 + 15, cy, '#ffd23a', fs, 'left', true);
+    if (it) { G.txt(c, it, x0 + 19 + mw, cy, W.it >= RN.interestCap() ? '#ffe08a' : W.it ? '#8ee08a' : '#9a90a8', fs * 0.8, 'left', true);
+      GOLD_TIP.name = `Your gold: ${m}`; GOLD_TIP.desc = `If you win as things stand: ${W.lines.map(([l, v]) => `${l} +$${v}`).join(', ')}. In all +$${W.total}, which leaves you with $${Math.round((s.money || 0) + W.total)}. Interest is counted last, so what unused team slots pay counts toward it.`; G.hit(x, y, w, h, { info: { status: GOLD_TIP } }); }
   }
   function finish() {
     G.DRAW_LINE = G.DRAW_LINE || "Well, all the enemies are dead, but you can't really take territory without any troops. Your camp collapses.";
@@ -181,8 +204,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     if (G.runTally && kind !== 'tutorial' && !fake) G.runTally(B, won); // run-long damage / tanking per card (the MVP), our losses (js/runend.js)
     if (ORC) ORC.onFinish(won);
     if (won) {
-      res.lines = RN.reward(Math.max(0, RN.teamMax() - cost()), kind);
-      if (G.Econ && !fake) res.lines.push(...G.Econ.lines(B)); // economy units: wages, steals, bounties, interest (js/units/econ.js)
+      res.lines = payLines(false, fake);
       res.total = res.lines.reduce((a, l) => a + l[1], 0);
       if (!fake) { s.money += res.total; s.stats.wins++; }
       if (kind === 'tame') { const w = enemies[0].card; res.tame = { card: { id: w.id, kind: 'unit', tier: w.tame || w.tier /* tamed a tier below the alpha you beat */ }, chance: Math.min(0.95, (RN.has('whistle') ? 0.75 : 0.5) + (placed.some((p) => G.UNITS[p.card.id] && G.UNITS[p.card.id].druid) ? 0.25 : 0)), rolled: false }; if (RN.luck) res.tame.chance = RN.luck(res.tame.chance); res.tame.ok = RN.rnd() < res.tame.chance; } // (Loaded Dice: x1.25, at most 95%)
@@ -211,7 +233,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   }
 
   return {
-    mark, onBack() { if (phase === 'fight' && !res) paused = true; }, // (back from the main menu: the fight waits, paused)
+    noEvolve: true, mark, onBack() { if (phase === 'fight' && !res) paused = true; }, // (back from the main menu: the fight waits, paused)
     update(dt) {
       if (phase === 'deploy') { B.update(dt); return; }
       if (!paused || res) { if (speed < 1) B.update(Math.min(dt, 1 / 30) * speed); else for (let i = 0; i < speed; i++) B.update(Math.min(dt, 1 / 30)); } // ½× runs one slowed step; paused: nothing moves
@@ -235,7 +257,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (live && !spellSel && !spellDrag) fieldHits();
       c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
       c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
-      B.viewTop = cam.y + (phase === 'deploy' ? 20 : 36) / cam.z; // the world y under the title bar (and the fight's "3 vs 4"): health bars and status icons stay below it
+      B.viewTop = cam.y + (phase === 'deploy' ? 25 : 47) / cam.z; // the world y under the title's plaque (and the fight's "3 vs 4"): health bars and status icons stay below it
       G.drawBattle(c, B, t);
       if (AMB) AMB.drawWorld(c, t);
       if (ORC) ORC.drawWorld(c, t);
@@ -246,10 +268,12 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (AMB) AMB.drawHud(c, t);
       if (G.Econ && phase !== 'deploy') G.Econ.drawHud(c, B, toScreen, t); // coins flying to the purse counter (js/units/econ.js)
       // header
-      { const label = `${G.BIOMES[s.stage].stage} · ${title}`; c.font = `700 12px ${G.FONT_H}`; const lw = c.measureText(label).width + 14;
-        c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - lw / 2, 2, lw, 16); G.txt(c, label, G.W / 2, 10, kind === 'boss' ? '#ff6a5a' : kind === 'elite' ? '#ffc531' : beastCol || '#fff', 12, 'center', true, true); }
+      { const label = `${G.BIOMES[s.stage].stage} · ${title}`; c.font = `700 12px ${G.FONT_H}`; const lw = Math.ceil(c.measureText(label).width) + 24;
+        if (phase !== 'deploy') goldPlate(c, t, 32, 2, 0, 22); // (before the fight it stands beside the Spells button: drawDeploy)
+        G.plaque(c, Math.round(G.W / 2 - lw / 2), 1, lw, 23); G.txt(c, label, G.W / 2, 13, kind === 'boss' ? '#ff6a5a' : kind === 'elite' ? '#ffc531' : beastCol || '#fff', 12, 'center', true, true); }
       if (phase !== 'deploy') { const a = B.units.filter((u) => u.alive && u.team === 0).length, e = B.units.filter((u) => u.alive && u.team === 1 && u.gone !== 'lurk').length;
-        c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(G.W / 2 - 30, 20, 60, 15); G.txt(c, `${a}`, G.W / 2 - 8, 27.5, '#6aa8ff', 12, 'right'); G.txt(c, 'vs', G.W / 2, 27.5, '#cfc6d8', 9, 'center'); G.txt(c, `${e}`, G.W / 2 + 8, 27.5, '#ff6a6a', 12); }
+        c.font = `700 12px ${G.FONT}`; const sw = Math.ceil(Math.max(c.measureText(`${a}`).width, c.measureText(`${e}`).width)), pw = 2 * (sw + 19); G.plaque(c, Math.round(G.W / 2 - pw / 2), 25, pw, 21); // (the same wooden plaque as the title, hung under it)
+        G.txt(c, `${a}`, G.W / 2 - 9, 36, '#7ab4ff', 12, 'right', true); G.txt(c, 'vs', G.W / 2, 36, '#e0d0b8', 9, 'center'); G.txt(c, `${e}`, G.W / 2 + 9, 36, '#ff7a72', 12, 'left', true); }
       // zoom controls
       if (live) {
         const zy = phase === 'deploy' ? 6 : 28; // (in the fight the Stats button holds the corner above them)
@@ -319,6 +343,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (on) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(bx - 0.5, FH + 49.5, 22, 28); } });
     G.button(c, 'FIGHT!', mx + 88, FH + 50, 79, 26, '#c0402a', () => { phase = 'fight'; remember(); B.start(); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
     if (s.spells.length) spellBook(c, t, mx - 3);
+    goldPlate(c, t, mx + 79, FH - 27, 88, 22); // right of the Spells button (its place stays the same without spells)
     if (kind === 'tutorial' && !placed.length) G.txt(c, 'Drag your card onto the blue zone', 150, FH - 14, '#ffd23a', 13);
     if (cam.z === 1 && kind === 'tutorial') G.txt(c, 'Scroll or pinch to zoom · drag the ground to pan', G.W - 170, FH - 10, '#cfc6d8', 9, 'center');
     if (ghost) {
@@ -330,7 +355,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // before the fight: a button over the team panel opens your spells, so you can place your units with them in mind (hover, right-
   // click or hold one for its details; they are cast once the fight has begun)
   function spellBook(c, t, x0) {
-    const sp = s.spells, n = sp.length, bw = 92, by = FH - 27; book.k += ((book.open ? 1 : 0) - book.k) * Math.min(1, G.dt * 16);
+    const sp = s.spells, n = sp.length, bw = 78, by = FH - 27; book.k += ((book.open ? 1 : 0) - book.k) * Math.min(1, G.dt * 16);
     if (book.k > 0.02) { const K = G.CARD_K || 1, cw = Math.round(54 * K), ch = Math.round(75 * K), gap = 7, pw = Math.max(150, n * cw + (n - 1) * gap + 22), ph = ch + 44, px = Math.round(G.W - 6 - pw), py = Math.round(by - 6 - ph + (1 - book.k) * 14);
       c.save(); c.globalAlpha = Math.min(1, book.k * 1.4); G.panel(c, px, py, pw, ph, '#1f1530', '#140c10', '#8a6ad0'); G.txt(c, 'YOUR SPELLS', px + pw / 2, py + 13, '#d8c8ff', 11, 'center', true, true);
       if (book.open) G.hit(px, py, pw, ph, { click: () => {} });
@@ -360,7 +385,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     G.button(c, paused ? 'Resume' : 'Pause', G.W - 92, FH + 34, 84, 22, paused ? '#3d8b4a' : '#4a3e58', () => { paused = !paused; G.Sfx.play('cardSelect'); }, { size: 11, disabled: !!B.over });
     G.txt(c, `${Math.floor(B.time)}s`, G.W - 50, FH + 68, B.time > (G.SUDDEN_DEATH || 120) ? '#ff6a5a' : '#e0d8ea', 13, 'center');
     if (paused && !B.over) { const py = FH - 17; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(0, py - 13, G.W, 26); G.txt(c, 'PAUSED', G.W / 2, py - 2, '#ffd23a', 16, 'center', true, true); G.txt(c, 'tap Resume to continue', G.W / 2, py + 9, '#cfc6d8', 8, 'center'); }
-    if (B.time > (G.SUDDEN_DEATH || 120)) G.txt(c, 'SUDDEN DEATH', G.W / 2, 45, '#ff4a4a', 14, 'center', true, true); // (under the "3 vs 4" counter)
+    if (B.time > (G.SUDDEN_DEATH || 120)) G.txt(c, 'SUDDEN DEATH', G.W / 2, 56, '#ff4a4a', 14, 'center', true, true); // (under the "3 vs 4" counter)
   }
   // ---------- battle stats: the Stats button (top-right corner) slides out a panel on the right with each unit's share of
   // damage dealt, healing done and damage tanked (raw, before armor). Live during the fight (refreshed a few times a
@@ -384,7 +409,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       G.button(c, '', bx, by, bw, bh, ST.open ? '#7a6230' : '#4a5a8a', null, { size: 10 }); // (drawn here, pressed via the labelled hit below)
       G.hit(bx, by, bw, bh + 2, { label: ST.open ? 'Hide stats' : 'Stats', click: () => { ST.open = !ST.open; G.Sfx.play('cardSelect'); } });
       for (let i = 0; i < 3; i++) { const h2 = [5, 9, 7][i]; c.fillStyle = '#140c10'; c.fillRect(bx + 6 + i * 4, by + 14 - h2, 4, h2 + 1); c.fillStyle = ['#ff8a4a', '#7dff8a', '#7ab0ff'][i]; c.fillRect(bx + 6 + i * 4, by + 14 - h2, 3, h2); }
-      G.txt(c, ST.open ? 'Hide' : 'Stats', bx + 22 + (bw - 24) / 2, by + bh / 2, '#fff', 10, 'center', true, true); }
+      G.btnTxt(c, ST.open ? 'Hide' : 'Stats', bx + 20 + (bw - 24) / 2, by + bh / 2, '#fff', 10, 40); }
     if (ST.slide < 0.02) return;
     G.panel(c, px, y0, PW + 6, y1 - y0, '#1c1422', '#0c080e', '#c9a050');
     G.hit(px, y0, PW + 6, y1 - y0, { click: () => {} }); // taps on the panel don't fall through to the field
@@ -425,7 +450,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   function drawView(c, t) {
     const a = Math.max(0, 1 - (G.time - (res.vt || 0)) / 0.25); if (a > 0) { c.fillStyle = `rgba(8,4,10,${(0.62 * a).toFixed(3)})`; c.fillRect(0, 0, G.W, G.H); }
     const touch = G.input.ptype && G.input.ptype !== 'mouse', msg = touch ? 'Hold a unit for its details · drag to pan, pinch to zoom' : 'Hover or right-click a unit for its details · drag to pan, scroll to zoom';
-    c.font = `700 9px ${G.FONT}`; const mw = c.measureText(msg).width + 14; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(Math.round(G.W / 2 - mw / 2), 38, Math.round(mw), 13); G.txt(c, msg, G.W / 2, 44.5, '#e0d8ea', 9, 'center');
+    c.font = `700 9px ${G.FONT}`; const mw = c.measureText(msg).width + 14; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(Math.round(G.W / 2 - mw / 2), 49, Math.round(mw), 13); G.txt(c, msg, G.W / 2, 55.5, '#e0d8ea', 9, 'center');
     const bw = 150, bx = Math.round(Math.max(6, Math.min(G.W / 2 - bw / 2, G.W - statsPW() * (ST.slide || 0) - bw - 12)));
     G.button(c, res.won ? 'Back to results' : 'Back', bx, FH - 36, bw, 28, '#3d8b4a', () => { view = false; res.back = G.time; G.Sfx.play('cardSelect'); }, { size: 13 });
   }
@@ -466,6 +491,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
 };
 
 const INTEREST_TIP = { k: 'interest', pol: 0, name: 'Interest', col: '#ffd23a', desc: '', get icon() { return G.icons.coin; } }; // (hover or hold your gold in the shop)
+const GOLD_TIP = { k: 'gold', pol: 0, name: 'Your gold', col: '#ffd23a', desc: '', get icon() { return G.icons.coin; } }, GOLD_WIN = { b: null, at: -9, lines: [], total: 0 }; // (the plate at the top of a battle)
 
 // ---------- SHOP ART: Snik's travelling stall ----------
 // The shop is Snik the goblin trader's roadside stall: the land of the stage behind (js/backs.js),
@@ -726,7 +752,7 @@ G.ShopArt = (() => {
     R(c, tx + 2, ty, tw - 4, th, '#ecdcae'); R(c, tx, ty + 2, tw, th - 4, '#ecdcae'); R(c, tx + 1, ty + 1, tw - 2, th - 2, '#ecdcae');
     R(c, tx, ty + th - 3, tw, 1, '#cdb47e'); R(c, tx + 1, ty + th - 2, tw - 2, 1, '#cdb47e'); R(c, tx + 2, ty + th - 1, tw - 4, 1, '#cdb47e');
     R(c, cx - 1, ty + 2, 2, 2, '#3a2414');
-    c.font = `700 12px ${G.FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ok ? '#3a2414' : '#b0321e'; c.fillText(`$${price}`, cx, ty + 11);
+    G.pixTxt(c, `$${price}`, cx, ty + 10.5, 12.5, ok ? '#3a2414' : '#b0321e', { max: tw - 5 });
   }
   // a little wooden label (RELIC / BOOSTER PACKS) over the table
   function plaque(c, cx, y, txt) {
@@ -762,7 +788,7 @@ G.ShopArt = (() => {
     c.restore();
   }
   // Snik, in 'art pixels' of s logical px around (ox, oy): his middle on the table's back edge, y < 0 above the table.
-  // st: { bob, blink, look -1..1, mouth 0/1, mood idle|happy|smug|sour, rub -1..1, ear, ear2 }.
+  // st: { bob, blink, look -1..1, mouth 0/1, mood idle|happy|smug|sour, rub -1..1, ear, ear2, cold (his winter scarf) }.
   // part 'body' draws all but his hands (before the table); 'hands' draws his hands and coin purse on the table (after it).
   // Snik is painted at 1 canvas px per art pixel into a small offscreen canvas, then blown up crisply (nearest neighbour):
   // painting each art pixel straight onto a fractionally scaled screen left hairline seams between neighbouring rects.
@@ -816,6 +842,13 @@ G.ShopArt = (() => {
     r(-3, -26 + b, 6, 5, SK.d);
     r(-5, -23 + b, 11, 3, P.scarf); r(-5, -21 + b, 11, 1, P.scarfD); pg([[-2, -21 + b], [3, -21 + b], [1, -16 + b]], P.scarfD);
     const hb = b + 2; // the head sits down on his collar (no stalk of neck between the chin and the neckerchief)
+    { const bx = -18, by = -29 + hb + (st.mouth ? 1 : 0);
+      // the clouds: a puff every couple of seconds, each a small round cloud that swells, drifts up and off with the breeze, and fades.
+      // They rise behind his ear and hat, so no pale streaks ever cross his face
+      for (let i = 0; i < 4; i++) { const ph = (t * 0.45 + i * 0.25) % 1, k = (t * 0.45 + i * 0.25 - ph) | 0, sway = Math.sin(t * 1.3 + i * 2.1) * 1.5 * ph;
+        const cx = Math.round(bx + 2 - ph * 6 + sway + ((k * 7 + i * 3) % 3) - 1), cy = Math.round(by - 3 - ph * 20), rr = 1 + Math.round(ph * 2.6), al = ph < 0.15 ? ph / 0.15 : 1 - (ph - 0.15) / 0.85;
+        if (al <= 0.04) continue; c.globalAlpha = al * 0.85; el(cx, cy, rr + 1, rr, '#c8c0c8'); el(cx - 1, cy - 1, rr, Math.max(1, rr - 1), '#f0ecf0'); c.globalAlpha = 1; }
+    }
     // ---- ears (behind the head), the left one with a gold hoop; they twitch now and then ----
     const e1 = st.ear, e2 = st.ear2;
     pg([[-8, -39 + hb], [-25, -46 + hb + e1], [-21, -39 + hb], [-8, -31 + hb]], O); pg([[-8, -38 + hb], [-23, -45 + hb + e1], [-20, -39 + hb], [-9, -32 + hb]], SK.s);
@@ -846,17 +879,21 @@ G.ShopArt = (() => {
     else if (st.mouth) { r(-6, my - 1, 13, 4, M); r(-5, my - 1, 11, 1, '#f0ead8'); r(2, my - 1, 1, 1, gold); r(-2, my + 2, 4, 1, '#c84a4a'); }
     else if (md === 'smug') { r(-3, my, 10, 2, M); r(-2, my, 8, 1, '#f0ead8'); r(2, my, 1, 1, gold); r(7, my - 1, 1, 1, M); }
     else { r(-7, my - 1, 1, 1, M); r(7, my - 1, 1, 1, M); r(-6, my, 13, 2, M); r(-5, my, 11, 1, '#f0ead8'); for (const k of [-3, 0, 4]) r(k, my, 1, 1, '#c8bca0'); r(2, my, 1, 1, gold); }
-    if (Math.sin(t * 0.9) > 0.97 && md !== 'sour') { r(3, my - 2, 1, 1, '#ffffff'); r(4, my - 1, 1, 1, '#fff6c0'); }
+    if (Math.sin(t * 0.9) > 0.97 && md !== 'sour') r(2, st.mouth ? my - 1 : my, 1, 1, '#fff2a0'); // (the glint stays on the tooth itself: nothing white on his skin)
+    // ---- in the cold (the tundra) he wraps up: a thick knitted scarf, twice round his neck and up to his chin, one end blowing ----
+    if (st.cold) { const A1 = elite ? '#6a3aa8' : '#b8362c', A2 = elite ? '#8a58cc' : '#d8584a', B1 = elite ? '#e0b040' : '#e8dcc0', B2 = elite ? '#b08020' : '#c0b090', AD = elite ? '#46226e' : '#7e2018', y0 = -23 + b, W = [8, 10, 10, 10, 10, 9, 7];
+      const wind = Math.sin(t * 2.1), tail = (x, y, n, dir) => { for (let k = 0; k < n; k++) { const dx = Math.round(dir * k * 0.16 + wind * (k / n) * 1.6), st2 = (k >> 1) % 3 === 2; r(x + dx - 1, y + k, 7, 1, O); r(x + dx, y + k, 5, 1, st2 ? B1 : A1); r(x + dx + 4, y + k, 1, 1, st2 ? B2 : AD); if (!st2 && k % 2) r(x + dx + 1, y + k, 1, 1, A2); if (k === n - 1) { r(x + dx - 1, y + n, 7, 1, O); for (const f of [0, 2, 4]) { r(x + dx + f, y + n, 1, 2, B1); r(x + dx + f + (f < 4 ? 1 : -1), y + n + 1, 1, 1, O); } } } };
+      tail(3, -17 + b, 9, 1); tail(-3, -17 + b, 12, -1); // the two ends, the longer one in front
+      W.forEach((w, i) => { r(-w - 1, y0 + i, w * 2 + 3, 1, O); }); r(-7, y0 + 7, 15, 1, O);
+      W.forEach((w, i) => { for (let x = -w; x <= w; x++) { const fold = i === 3, st2 = ((x + 40 + i) >> 1) % 6 < 2; r(x, y0 + i, 1, 1, fold ? AD : st2 ? (i < 3 ? B1 : B2) : (x + i) % 3 === 0 ? A2 : i === 6 || Math.abs(x) > w - 1 ? AD : A1); } }); // two rounds of knitting, a fold between them
+      r(-3, y0 + 3, 6, 4, O); r(-2, y0 + 3, 4, 3, A2); r(-2, y0 + 5, 4, 1, A1); } // the knot
     // ---- his pipe: clamped in the corner of his mouth, the bowl glowing, small smoke clouds puffing up from it ----
     { const py = my + (st.mouth ? 1 : 0), bx = -18, by = py - 1, WOOD = elite ? '#3a1a10' : '#5a3418', WL = elite ? '#6a3a22' : '#8a5a2e', ST = '#2a1a12';
       for (const [sx2, sy2] of [[-8, 1], [-10, 1], [-12, 2], [-14, 2]]) { r(sx2, py + sy2 + 1, 2, 1, O); r(sx2, py + sy2, 2, 1, ST); } // the stem, sloping down out of the corner of his mouth
       r(bx - 1, by - 1, 6, 7, O); r(bx, by, 4, 5, WOOD); r(bx, by, 1, 5, WL); r(bx + 3, by + 1, 1, 4, '#2a140a'); r(bx + 4, py + 2, 1, 2, ST); // the bowl, standing up at the end of it
       if (elite) r(bx, by + 2, 4, 1, gold); // (a gold band on the posh one)
       const puff = (t * 0.45) % 1, glow = puff < 0.12 ? '#ffd23a' : '#d0582a'; r(bx, by - 1, 4, 1, '#2a140a'); r(bx + 1, by - 1, 2, 1, glow); // the ember
-      // the clouds: a puff every couple of seconds, each a small round cloud that swells, drifts up and off with the breeze, and fades
-      for (let i = 0; i < 4; i++) { const ph = (t * 0.45 + i * 0.25) % 1, k = (t * 0.45 + i * 0.25 - ph) | 0, sway = Math.sin(t * 1.3 + i * 2.1) * 1.5 * ph;
-        const cx = Math.round(bx + 2 - ph * 6 + sway + ((k * 7 + i * 3) % 3) - 1), cy = Math.round(by - 3 - ph * 20), rr = 1 + Math.round(ph * 2.6), al = ph < 0.15 ? ph / 0.15 : 1 - (ph - 0.15) / 0.85;
-        if (al <= 0.04) continue; c.globalAlpha = al * 0.85; el(cx, cy, rr + 1, rr, '#c8c0c8'); el(cx - 1, cy - 1, rr, Math.max(1, rr - 1), '#f0ecf0'); c.globalAlpha = 1; } }
+    }
     // ---- the hat: a floppy brim and a feather (elite: a tall velvet hat with a jewel and a peacock plume) ----
     const hy = -42 + hb, fsw = Math.sin(t * 2.2) * 1.3;
     for (let k = 0; k < 12; k++) { const u = k / 11, fx = 4 + u * 10 + fsw * u * u, fy = hy - 4 - u * 13 + u * u * 4; r(Math.round(fx), Math.round(fy), 2, 2, k % 3 ? P.feather : P.featherD); if (k > 2 && k < 11) r(Math.round(fx) + 2, Math.round(fy) + 1, 1, 1, P.featherD); if (elite && k === 11) { r(Math.round(fx), Math.round(fy), 2, 2, '#1a4a8a'); r(Math.round(fx), Math.round(fy), 1, 1, gold); } }
@@ -897,14 +934,15 @@ G.ShopScene = (opts = {}) => {
   const buyCard = (slot) => {
     if (s.money < slot.price) return deny('Not enough gold', 'broke');
     if (!(slot.card && slot.card.kind !== 'spell' && RN.fieldable(slot.card)) && keepOne()) return;
-    const r = RN.addCard(slot.card); if (!r.ok) return deny(r.msg, 'full');
+    const vet = RN.has('medal') && slot.card.kind !== 'spell' && (slot.card.tier || 1) < 3 && (G.UNITS[slot.card.id] || {}).rarity !== 'mythic' && RN.canAdd(slot.card) === 'ok' && RN.rnd() < 1 / 8; // the Veteran's Medal
+    const r = RN.addCard(vet ? Object.assign({}, slot.card, { tier: (slot.card.tier || 1) + 1 }) : slot.card); if (!r.ok) return deny(r.msg, 'full'); if (vet) G.toast(`A veteran! ${nameOf(slot.card)} arrives at Tier ${(slot.card.tier || 1) + 1}`, '#ffd23a');
     s.money -= slot.price; slot.sold = true; G.Sfx.play(r.merged ? 'tierup' : 'buy');
     if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save();
     sold(r.merged ? 'merge' : 'buy', { name: nameOf(slot.card), jingle: true });
   };
   const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= slot.price; slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save();
     sold(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'horn', { jingle: true });
-    if (slot.item.type === 'gem') { const g = slot.item.rarity; G.gemSel = { gi: s.gems.length - 1, rar: g }; G.toast(s.hand.some((cd) => G.gemFits(g, cd)) ? 'Tap a glowing unit below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
+    if (slot.item.type === 'gem') { const g = slot.item.rarity; G.gemSel = { gi: s.gems.length - 1, rar: g }; G.toast(G.gemTargets(g).length ? 'Tap a glowing card below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
   const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= cst; sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll');
     // he only remarks on the 1st, 4th and 8th reroll of a visit. More than ten in a row without buying a thing (s.snikDry, it
     // carries from shop to shop) and he has had enough: he says so, now and then again, and sulks until you buy something
@@ -955,7 +993,7 @@ G.ShopScene = (opts = {}) => {
       const sc = L.MW >= 170 && L.TS - L.AWB - 100 >= 57 * 3 ? 3 : 2, ox = Math.round(L.MX + L.MW / 2), oy = L.TS - 6;
       const look = t % 2.3 < 0.5 ? [-1, 1, 0, 1, -1, 0, 1][Math.floor(t / 2.3) % 7] : Math.max(-1, Math.min(1, Math.round(((G.input.x || 0) - ox) / 70))); // darting eyes, else he eyes the pointer
       const st = { bob: Math.sin(t * 2.4) > 0.35 ? -1 : 0, blink: t % 3.9 < 0.13, look, mouth: typing ? ((t * 11) | 0) % 2 : 0, mood,
-        rub: mood === 'happy' || (t % 4.6 < 1.7 && !mad()) ? (((t * 9) | 0) % 2 ? 1 : -1) : 0, ear: mad() ? 4 : t % 5.3 < 0.18 ? -1 : 0, ear2: mad() ? 4 : t % 6.7 < 0.15 ? -1 : 0 }; // (sulking, his ears hang)
+        rub: mood === 'happy' || (t % 4.6 < 1.7 && !mad()) ? (((t * 9) | 0) % 2 ? 1 : -1) : 0, ear: mad() ? 4 : t % 5.3 < 0.18 ? -1 : 0, ear2: mad() ? 4 : t % 6.7 < 0.15 ? -1 : 0, cold: G.BIOME_KEYS[s.stage] === 'tundra' }; // (sulking, his ears hang)
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'body');
       ART.shelfAndTable(c, t, L, P);
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'hands');
@@ -976,7 +1014,7 @@ G.ShopScene = (opts = {}) => {
       { // the interest you sit at, beside your gold: gold-coloured once it is at its cap
         const it = RN.interest(), cap = RN.interestCap(), top = it >= cap; c.font = `700 17px ${G.FONT}`; const mx = 41 + c.measureText('$' + Math.round(G.moneyShown == null ? s.money : G.moneyShown)).width + 6;
         G.txt(c, `(+${it})`, mx, 60.5, top ? '#ffe08a' : it ? '#8ee08a' : '#9a90a8', mx > 104 ? 10 : 12, 'left', true);
-        INTEREST_TIP.desc = `You would earn $${it} at your next win: $1 for every $10 you hold, up to $${cap}${cap > 5 ? ' (War Chest)' : ''}.${top ? ' That is the most it can be.' : ` Hold $${(it + 1) * 10} for $${it + 1}.`}`; G.hit(12, 46, 128, 28, { info: { status: INTEREST_TIP } }); }
+        INTEREST_TIP.desc = `$1 for every $10 you hold, up to $${cap}${cap > 5 ? ' (War Chest)' : ''}, paid with every win. You sit at $${it} now${top ? ', the most it can be' : `; $${(it + 1) * 10} makes it $${it + 1}`}. It is counted last, on top of everything else the win pays.`; G.hit(12, 46, 128, 28, { info: { status: INTEREST_TIP } }); }
       G.drawTeamPlate(c, 12, 77, 128, 37, { max: RN.teamMax(), need: G.teamNeed() }); G.hit(12, 77, 128, 37, { info: { status: G.TEAM_TIP } }); // (js/teamsize.js)
       G.txt(c, `Units ${s.hand.length}/10 · Spells ${s.spells.length}/${RN.spellMax()}`, 76, 122, '#e0d8ea', 10, 'center');
       // your relics: six to a row in a window that ends above what sits below it (the elite merchant's note, or Reroll).
@@ -992,7 +1030,7 @@ G.ShopScene = (opts = {}) => {
         c.drawImage(G.icons[G.RELICS[r].icon], rx, ry, 18, 18);
         const y0 = Math.max(wy, ry), y1 = Math.min(wy + wh, ry + 18); if (y1 - y0 > 4) G.hit(rx, y0, 18, y1 - y0, { info: { relic: r }, ...relDrag }); });
       c.restore();
-      if (rel.max > 0) { const bh = Math.max(8, (wh * wh) / full), by = wy + ((wh - bh) * rel.y) / rel.max; c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(136, wy, 3, wh); c.fillStyle = '#c89a3c'; c.fillRect(136, by, 3, bh); c.fillStyle = '#ffe08a'; c.fillRect(136, by, 1, bh); }
+      if (rel.max > 0) { const bh = Math.max(8, (wh * wh) / full), by = wy + ((wh - bh) * rel.y) / rel.max; G.scrollBar(130, wy, 13, wh, bh, () => rel.y / rel.max, (k) => { rel.y = k * rel.max; }); c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(136, wy, 3, wh); c.fillStyle = '#c89a3c'; c.fillRect(136, by, 3, bh); c.fillStyle = '#ffe08a'; c.fillRect(136, by, 1, bh); }
       if (elite) { G.wrap(c, RN.s.stage >= 3 ? 'Elite stock: epic and better cards are 3× as likely. Elite packs hold rares and up. No rerolls.' : 'Elite stock: epic and better cards are 3× as likely. No rerolls.', 16, noteY, 122, 10, '#d8c8a0'); }
       else { const rc = RN.rerollCost(shop), ry = 192 + EY - DH; G.button(c, `Reroll $${rc}`, 16, ry, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); if (s.money < rc) G.hit(16, ry, 120, 32, { click: () => deny('Not enough gold', 'broke') }); }
       G.button(c, elite ? 'Leave' : 'Next Round', 16, 231 + EY - DH, 120, 34, '#c0602a', () => { if (performance.now() - (G.soldAt || -1e9) > 400) next(); /* (a quick second tap on Sell, whose place this takes) */ }, { size: 14 }); // (clear of the hand box's UNITS plate below)
@@ -1060,7 +1098,7 @@ G.ShopScene = (opts = {}) => {
       } else {
         const n = L.n, np = sh().packs.length, packX = (i) => (np <= n - 1 ? col(n - np + i) : col(1) + i * ((col(n - 1) - col(1)) / Math.max(1, np - 1)));
         if (plq) { ART.plaque(c, col(0) + cw / 2, y2 - 13, 'RELIC'); if (np) ART.plaque(c, (packX(0) + packX(np - 1) + cw) / 2, y2 - 13, 'BOOSTER PACKS'); }
-        { const x = col(0), rid = sh().relic, rp = sh().relicPrice || 20;
+        { const x = col(0), rid = sh().relic, rp = sh().relicPrice || RN.relicPrice(sh().relic) || 20;
           if (rid) {
             const r = G.RELICS[rid], on = pick === relicPick, pk = () => { pick = relicPick; G.Sfx.play('cardSelect'); picked(rp, r.name); };
             shadow(x, y2); lay(relicPick, x, on, (c2, X, Y) => { G.drawRelic(c, r, X, Y, cw, ch, t); G.wrap(c, r.name, X + cw / 2, Y + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center'); });
@@ -1068,7 +1106,7 @@ G.ShopScene = (opts = {}) => {
             plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= rp; s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); sold('relic', { jingle: true }); }, pk);
           } else sold(x, y2); }
         sh().packs.forEach((p, i) => {
-          const pn = (p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (p.jumbo ? 2 : 0), x = Math.round(packX(i));
+          const pn = (p.kind === 'relic' ? G.RELIC_PACK.n : p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (p.jumbo ? 2 : 0), x = Math.round(packX(i));
           if (p.sold) { sold(x, y2); return; }
           const on = pick === p, pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
           shadow(x, y2); packUp(p, x, on, { jumbo: p.jumbo });
@@ -1088,6 +1126,8 @@ G.drawRelic = (c, r, x, y, w, h, t) => {
   const fb = G.drawFrame ? G.frameThick(Math.round(w)) : 3; // a carved gold frame (js/cards.js)
   if (!G.drawFrame) { c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = '#c8a040'; c.fillRect(x, y, w, h); }
   const gr = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); gr.addColorStop(0, '#4a3a5a'); gr.addColorStop(1, '#1a1220'); c.fillStyle = gr; c.fillRect(x + fb, y + fb, w - fb * 2, h - fb * 2);
-  const s = Math.max(2, Math.floor(w / 22)); c.drawImage(G.icons[r.icon], x + w / 2 - 8 * s, y + h / 2 - 8 * s + Math.sin(t * 2) * 2, 16 * s, 16 * s);
-  if (G.drawFrame) G.drawFrame(c, 'legendary', x, y, w, h, { gem: false, plain: true });
+  const s = Math.max(2, Math.floor(w / 22)), low = w >= 40 ? Math.max(3, h * 0.045) : 0; c.drawImage(G.icons[r.icon], x + w / 2 - 8 * s, y + h / 2 - 8 * s + low + Math.sin(t * 2) * 2, 16 * s, 16 * s); // (a little low: its heading stands above it)
+  const gr2 = G.relicGrade ? G.relicGrade(r.id) : { frame: 'legendary', col: '#ffd86a' }, big = r.grade === 'greater'; // silver frame: a lesser relic; gold; red and platinum: a greater one
+  if (w >= 40) { const s0 = Math.max(7, Math.min(13, w * 0.15)), hy = y + fb + Math.max(6, h * 0.075); let one = 0; if (big) for (let z = s0; z >= 7 && !one; z -= 0.5) { c.font = `700 ${z}px ${G.FONT_H}`; if (c.measureText('GREATER RELIC').width <= w - fb * 2 - 6) one = z; } if (one) G.txt(c, 'GREATER RELIC', x + w / 2, hy, gr2.col, one, 'center', true, true); else if (big) { G.txt(c, 'GREATER', x + w / 2, hy - s0 * 0.12, gr2.col, s0 * 0.72, 'center', true, true); G.txt(c, 'RELIC', x + w / 2, hy + s0 * 0.78, gr2.col, s0, 'center', true, true); } else G.txt(c, 'RELIC', x + w / 2, hy, r.grade === 'lesser' ? '#dfe8f2' : '#ffd86a', s0, 'center', true, true); }
+  if (G.drawFrame) G.drawFrame(c, gr2.frame, x, y, w, h, { gem: false, plain: true });
 };

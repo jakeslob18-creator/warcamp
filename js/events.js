@@ -98,7 +98,7 @@
   const onward = (c, L, label = 'Onward') => choices(c, L, [{ label, col: '#3d8b4a', fn: () => G.go(G.MapScene()) }]);
   const bg = (c, top, bot) => { const gr = c.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, top); gr.addColorStop(1, bot); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H); };
   const relicIcon = (c, id, x, y, s = 24) => { const r = G.RELICS[id]; if (r && G.icons[r.icon]) c.drawImage(G.icons[r.icon], x, y, s, s); };
-  const unowned = () => Object.keys(G.RELICS).filter((k) => !RN.s.relics.includes(k));
+  const unowned = () => { const id = RN.pickRelic(); return id ? [id] : []; }; // (one relic you could find now, greater ones rarely)
   const mkScene = (o) => Object.assign({ noQuit: false, update(dt) { if (o.tick) o.tick(dt); }, draw(c, t) { bg(c, o.top || '#1a1024', o.bot || '#0a060c'); G.midBlock(c, () => o.body(c, t)); if (o.after) o.after(c, t); } }, o.extra || {});
 
   // =====================================================================================================================
@@ -167,7 +167,7 @@
         if (won) { gained = Math.min(RN.s.money, 50); RN.s.money += gained; msg = `It lands ${side}! "Hrmph. A deal's a deal." +$${gained}`; G.Sfx.play('win'); G.Sfx.play('coin'); }
         else { gained = -RN.s.money; RN.s.money = 0; msg = `It lands ${side}. He cackles and sweeps up every coin you carried (-$${-gained}).`; G.Sfx.play('lose'); }
       } else {
-        if (won) { const l = unowned(); if (l.length) { wonRelic = pick(l); RN.s.relics.push(wonRelic); msg = `It lands ${side}! He grumbles and hands over the ${G.RELICS[wonRelic].name}.`; G.Sfx.play('relic'); } else { RN.s.money += 30; msg = `It lands ${side}! His sack is empty, so he pays you $30 instead.`; G.Sfx.play('coin'); } }
+        if (won) { const l = unowned(); if (l.length) { wonRelic = pick(l); RN.s.relics.push(wonRelic); RN.gotRelic(wonRelic); msg = `It lands ${side}! He grumbles and hands over the ${G.RELICS[wonRelic].name}.`; G.Sfx.play('relic'); } else { RN.s.money += 30; msg = `It lands ${side}! His sack is empty, so he pays you $30 instead.`; G.Sfx.play('coin'); } }
         else { lostRelic = pick(RN.s.relics); RN.s.relics.splice(RN.s.relics.indexOf(lostRelic), 1); msg = `It lands ${side}. He pockets your ${G.RELICS[lostRelic].name} with a toothless grin.`; G.Sfx.play('lose'); }
       }
       RN.save();
@@ -345,7 +345,7 @@
       if (cfg.light) clipArt(c, L, () => cfg.light(c, L, t, ctx, res));
       if (!res) {
         const txt = cfg.text(ctx); if (G.Voice) G.Voice.line(VOICE_OF[cfg.key], txt);
-        const y = say(c, L, cfg.who, txt);
+        const y = say(c, L, typeof cfg.who === 'function' ? cfg.who(ctx) : cfg.who, txt);
         if (cfg.show) cfg.show(c, L, y, t, ctx);
         choices(c, L, cfg.options(ctx).map((o) => ({ label: o.label, col: o.col, disabled: o.disabled, fn: () => { if (res) return; const r = o.act(ctx); if (!r) return; res = r; RN.save(); G.Sfx.play(r.good ? 'win' : r.bad ? 'lose' : 'click'); } })));
       } else {
@@ -408,21 +408,27 @@
       ell(g, 64, 50, 2, 2, '#d8d0c0'); px(g, 63, 50, '#1a1014'); px(g, 65, 50, '#1a1014');
     },
     light: (c, L, t) => { glow(c, L.ax + 50 * S, L.ay + (44 + L.oy) * S, 70 + Math.sin(t * 3) * 8, 'rgba(176,112,255,A)', 0.28); const fy = L.ay + (54 + L.oy) * S, gr = c.createLinearGradient(0, fy - 30, 0, fy + 30); gr.addColorStop(0, 'rgba(120,90,170,0)'); gr.addColorStop(0.5, `rgba(120,90,170,${0.18 + Math.sin(t) * 0.05})`); gr.addColorStop(1, 'rgba(120,90,170,0)'); c.fillStyle = gr; c.fillRect(L.ax, fy - 30, AW * S, 60); },
-    options: (x) => [{ label: 'Take the relic', col: '#7a3a9a', act: () => { RN.s.relics.push(x.relic); RN.s.nextBattle = { hpFrac: 0.8, why: 'Cursed: 80% health' }; G.Sfx.play('relic');
+    options: (x) => [{ label: 'Take the relic', col: '#7a3a9a', act: () => { RN.s.relics.push(x.relic); RN.gotRelic(x.relic); RN.s.nextBattle = { hpFrac: 0.8, why: 'Cursed: 80% health' }; G.Sfx.play('relic');
       return { head: 'It is yours...', msg: `You take the ${G.RELICS[x.relic].name}. A chill runs through your army: they start the next battle at 80% health.`, relic: x.relic }; } },
       { label: 'Leave it', col: '#7a4a3a', act: () => ({ head: 'Wise, perhaps', msg: 'You leave the shrine and its relic to the dark.' }) }] });
 
   // ---- a deserter (good): a free common or uncommon soldier ----
-  const deserter = choiceEvent({ key: 'deserter', compact: true, title: 'A Deserter on the Road', col: '#e8dcc0', sky: '#d88a5a', top: '#1e1418', bot: '#0a0608', who: 'A ragged soldier',
+  // (who can speak, and what to call them: the talking folk say it themselves, beasts, the dead, machines and plants show it)
+  const mute = (d) => ['Beasts', 'Undead', 'Constructs', 'Plants', 'Aberrations'].includes(d.race) || ['hellhound', 'lemure', 'dretch'].includes(d.id);
+  const pron = (cd) => (many(cd) ? { They: 'They', their: 'their', them: 'them' } : mute(G.UNITS[cd.id]) ? { They: 'It', their: 'its', them: 'it' } : ['hedge_witch'].includes(cd.id) ? { They: 'She', their: 'her', them: 'her' } : { They: 'He', their: 'his', them: 'him' });
+  const deserter = choiceEvent({ key: 'deserter', compact: true, title: 'A Deserter on the Road', col: '#e8dcc0', sky: '#d88a5a', top: '#1e1418', bot: '#0a0608', who: (x) => `${many(x.card) ? 'Ragged' : 'A ragged'} ${nameOf(x.card).toLowerCase()}`,
     init: () => { const rar = rnd() < 0.4 ? 'uncommon' : 'common', l = Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly); return { card: { id: pick(l).id, kind: 'unit', tier: 1, uid: 'des' } }; },
-    text: (x) => `"Take me in, warlord. I'll fight for you... anywhere's better than where I've been." The ${G.UNITS[x.card.id].name} ${vb(x.card, 'offers', 'offer')} to join you for free.`,
+    text: (x) => { const d = G.UNITS[x.card.id], m = many(x.card), I = m ? 'us' : 'me', P1 = pron(x.card);
+      const says = mute(d) ? { Undead: `${m ? 'They raise their hands' : 'It raises one hand'}, palm out, the way the living do when they have had enough.`, Constructs: `${m ? 'Their orders have' : 'Its last order has'} run out, and so has the oil. ${P1.They} ${m ? 'stand' : 'stands'} in the road and ${m ? 'wait' : 'waits'} for new ones.`, Plants: `Half ${P1.their} leaves are torn off. ${P1.They} ${m ? 'have' : 'has'} taken root right in your path and will not let you by.` }[d.race]
+        || `${P1.They} ${m ? 'limp' : 'limps'} out of the ditch, sore and hungry, and ${m ? 'lie' : 'lies'} down at your feet.` : `"Take ${I} in, warlord. ${m ? "We'll" : "I'll"} fight for you... anywhere's better than where ${m ? "we've" : "I've"} been."`;
+      return `${says} The ${nameOf(x.card)} ${vb(x.card, 'offers', 'offer')} to join you for free.`; },
     show: (c, L, y, t, x) => { const yy = Math.min(y + 2, L.ay + L.ah * S - 122); G.drawCardFx(c, x.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: x.card }); if (RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.txt(c, 'Hand full: tap a card below to sell one', L.px + 64, yy + 40, '#ff9a8a', 10); else if (RN.canAdd(x.card) === 'merge') G.txt(c, 'EVOLVES one of yours!', L.px + 64, yy + 40, '#ffd23a', 11, 'left', true); },
-    art: (g, t) => { sky(g, AW, 64, ['#d88a5a', '#e8a46a', '#f0c088', '#f4d4a0'], 36); ell(g, 74, 30, 7, 7, '#fff0c0'); pines(g, AW, 38, '#5a3a3a', 51, 6); ground(g, AW, 64, 39, '#8a6a42', '#9a7a52');
+    art: (g, t, x) => { sky(g, AW, 64, ['#d88a5a', '#e8a46a', '#f0c088', '#f4d4a0'], 36); ell(g, 74, 30, 7, 7, '#fff0c0'); pines(g, AW, 38, '#5a3a3a', 51, 6); ground(g, AW, 64, 39, '#8a6a42', '#9a7a52');
       poly(g, [[0, 64], [30, 39], [42, 39], [30, 64]], '#b09060'); rect(g, 70, 40, 2, 14, '#5a3a22'); rect(g, 62, 41, 12, 4, '#7a5232'); px(g, 63, 42, '#3a2414'); rect(g, 66, 47, 9, 3, '#7a5232');
-      if (G.EventArt) G.EventArt.deserter(g, t); else { ell(g, 50, 58, 6, 3, '#6a6a70'); person(g, 50, 57, { skin: '#d8a880', robe: '#6a6a5a', robeD: '#4a4a40', hood: '#8a8a94', sit: true }); } },
-    options: (x) => [{ label: 'Take him in', act: () => { const r = RN.addCard(x.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return null; } G.Sfx.play(r.merged ? 'tierup' : 'buy');
-      return { head: 'A new recruit', msg: r.merged ? `He joins his comrades: your ${G.UNITS[x.card.id].name} evolve to Tier ${r.merged.tier}!` : `The ${G.UNITS[x.card.id].name} falls in with your army.`, good: true, card: r.merged || r.card }; } },
-      { label: 'Send him away', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: 'He shrugs and limps off down the road.' }) }],
+      G.EventArt.deserter(g, t, x.card); },
+    options: (x) => [{ label: `Take ${pron(x.card).them} in`, act: () => { const r = RN.addCard(x.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return null; } G.Sfx.play(r.merged ? 'tierup' : 'buy');
+      return { head: 'A new recruit', msg: r.merged ? `${pron(x.card).They} ${vb(x.card, 'joins', 'join')} ${pron(x.card).their} comrades: your ${G.UNITS[x.card.id].name} ${vb(r.merged, 'evolves', 'evolve')} to Tier ${r.merged.tier}!` : `The ${nameOf(x.card)} ${vb(x.card, 'falls', 'fall')} in with your army.`, good: true, card: r.merged || r.card }; } },
+      { label: `Send ${pron(x.card).them} away`, col: '#7a4a3a', act: () => ({ head: 'You move on', msg: `${pron(x.card).They} ${mute(G.UNITS[x.card.id]) ? vb(x.card, 'watches', 'watch') + ' you go for a while, then' : vb(x.card, 'shrugs', 'shrug') + ' and'} ${vb(x.card, 'limps', 'limp')} off down the road.` }) }],
     strip: (c, t, x, res) => { if (!res && RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.drawHandStrip(c, t, G.H - 78, { noGems: true }); } });
 
   // ---- the rotten bridge (bad): pay the ferryman or lose a soldier ----
@@ -502,7 +508,7 @@
       const cols = ['#4cc05a', '#3d8bff', '#b04dff', '#ffc531', '#ff3d5e']; cols.forEach((col, i) => { rect(g, 28 + i * 7, 33, 4, 3, col); if (Math.sin(t * 3 + i) > 0.7) px(g, 29 + i * 7, 33, '#ffffff'); });
       if (G.EventArt) G.EventArt.trader(g, t); else person(g, 78, 56, { skin: '#c8905a', robe: '#3a5a8a', robeD: '#2a4266', hood: '#e8d8b0', beard: '#2a2018' }); },
     options: (x) => [{ label: 'Trade', disabled: !x.sel || !RN.canLose(x.sel), act: () => { const v = x.sel; if (!v || !RN.s.hand.includes(v) || !RN.canLose(v)) return null; const gem = gemUp(G.UNITS[v.id].rarity); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); RN.s.gems.push(gem); G.Sfx.play('gem');
-      return { head: 'A fair trade?', msg: `Mirza leads your ${nameOf(v)} away and hands you ${an(G.RAR[gem].name)} gemstone. Tap it in your hand to evolve a unit of that rarity.`, gem }; } },
+      return { head: 'A fair trade?', msg: `Mirza leads your ${nameOf(v)} away and hands you ${an(G.RAR[gem].name)} gemstone. Tap it in your hand to evolve a unit or spell of that rarity.`, gem }; } },
       { label: 'No deal', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: '"Another time, perhaps!"' }) }],
     strip: (c, t, x, res) => { if (res) return; G.drawHandStrip(c, t, G.H - 78, { noGems: true, onCard: (cd) => { if (cd.kind === 'spell' || G.UNITS[cd.id].rarity === 'mythic') { G.Sfx.play('deny'); return; } x.sel = x.sel === cd ? null : cd; G.Sfx.play('cardSelect'); }, dim: (cd) => cd.kind === 'spell' || G.UNITS[cd.id].rarity === 'mythic', selected: x.sel });
     } });

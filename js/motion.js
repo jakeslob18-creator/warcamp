@@ -38,6 +38,7 @@
     goat:  { W: [-2, -1, -0.06, 1, 1.03], S: [3.5, 0, 0.06, 1.04, 0.97], ps: 0.28 },
     odd:   ST.bite, even: ST.bite,
   };
+  const CASTV = { gulp: 1, burst: 1 };
   const styleOf = (def, body, h, heavy) => {
     const w = def.weapon, cls = def.cls || '';
     if (body === 'spirit') return def.ranged ? 'cast' : 'surge';
@@ -217,7 +218,7 @@
     // attacks: a fresh swing starts when u.swing jumps up
     if (u.swing > m.swing + 0.02) { m.sw0 = u.swing; m.wAt = m.ant; m.slammed = false;
       // big units with alternate attacks: about half their swings use one (bite / claw / tail, smash / sweep...), never the same one three times running
-      const V = u.spr.atkV; if (V) { const ks = Object.keys(V); let v = Math.random() < 0.45 ? null : ks[(Math.random() * ks.length) | 0];
+      const V = u.spr.atkV; if (u.castVar) u.atkVar = u.castVar; else if (V) { const ks = Object.keys(V).filter((k) => !CASTV[k]); /* (castVar: the pose its ability calls for; CASTV: kept for abilities) */ let v = Math.random() < 0.45 ? null : ks[(Math.random() * ks.length) | 0];
         if (v === m.v1 && v === m.v2) v = v ? null : ks[(Math.random() * ks.length) | 0]; m.v2 = m.v1; m.v1 = v; u.atkVar = v; } }
     m.swing = u.swing;
     // anticipation: lean into the wind-up while the next basic attack is about to land
@@ -257,11 +258,11 @@
   function heading(u, m, P, dt, B, vx, vy, jump) {
     if (!P.hMax) { m.th = m.face < 0 ? Math.PI : 0; return; }
     const kv = 1 - Math.exp(-dt * 7); if (!jump) { m.hx += (vx - m.hx) * kv; m.hy += (vy - m.hy) * kv; }
-    const sp = Math.hypot(m.hx, m.hy), t = u.tgt && u.tgt.alive ? u.tgt : null, st = u.status || {};
+    const sp = Math.hypot(m.hx, m.hy), t = u._look || (u.tgt && u.tgt.alive ? u.tgt : null), st = u.status || {}; // (_look: a spot it keeps its face on while it does something there: the Gorgebloom)
     let psi = 0, along = m.hx * m.face; // (along: moving the way it faces? A unit backing off keeps its eyes on its foe)
     const strike = u.swing > 0 || !!u.channel || !!u.throwA, fight = t && (strike || m.ant > 0.1 || !u.moving);
-    if (sp > 6 && u.moving && (!strike || (u.sw && u.sw.k === 'pass')) && (along > -4 || !t)) psi = Math.atan2(m.hy * (G.Eight && G.Eight.mode === 'eight' ? 2.2 : 1.7), Math.abs(m.hx) + 0.001);
-    else if (fight || (sp > 6 && t)) { const dx = Math.max(Math.abs(t.x - u.x), 1), dy = t.y - u.y, d = Math.hypot(dx, dy); psi = d < 500 ? Math.atan2(dy * 1.5, dx) : 0; }
+    if (sp > 6 && u.moving && (!strike || (u.sw && u.sw.k === 'pass')) && (along > -4 || !t) && !(t && B && u._eyes > B.time)) psi = Math.atan2(m.hy * (G.Eight && G.Eight.mode === 'eight' ? 2.2 : 1.7), Math.abs(m.hx) + 0.001);
+    else if (fight || (sp > 6 && t)) { const rt = u.def.rooted, dx = Math.max(Math.abs(t.x - u.x), rt ? 14 : 1), dy = (t.y - u.y) * (rt && t.y < u.y ? 0.45 : 1), d = Math.hypot(dx, dy); /* (a rooted one turns its back on you only for what stands well behind it) */ psi = d < 500 ? Math.atan2(dy * 1.5, dx) : 0; }
     if (u.def.noTurn || u.def.holeFight || m.rollOn || st.frozen > 0) psi = 0;
     const hm = !G.Eight || G.Eight.mode === 'solid' ? P.hMax : G.Eight.on(u) ? Math.PI / 2 : 0; // (Settings > Unit turning: drawn in eight directions it may face any way; without turning, only to the side)
     const lim = u.channel && u.channel.id === 'breath' && !u.bankV ? Math.min(hm, 0.35) : hm; // (breathing, it holds its line so the flame stays at its jaws)
@@ -273,7 +274,7 @@
     if (Math.abs(d) > 2.2) { const up = Math.sin(m.th) + Math.sin(goal) < -0.35, dn = wrap(goal - m.th), via = Math.sin(m.th + dn / 2); if ((via < 0) !== up) d = dn > 0 ? dn - TAU2 : dn + TAU2; } // an about-turn swings toward you, or away when it is headed up the field
     if (Math.abs(d) > 2.2 && !m.big) { m.big = d > 0 ? 1 : -1; if ((P.heavy || P.huge) && u.alt + u.z < 2 && B) dust(B, u.x, u.y, P.huge ? 4 : 2); } // a heavy pivot scuffs the dirt
     if (m.big) { if (Math.abs(d) < 0.5) m.big = 0; else if (Math.sign(d) !== m.big && Math.abs(d) > 2.2) d += m.big * TAU2; } // (it finishes a turn the way it began it)
-    const vmax = (Math.PI / P.turnT) * (free ? 2 : 1.25), want = clamp(d * 11, -vmax, vmax); m.om += (want - m.om) * (1 - Math.exp(-dt * 26)); // (quick to answer, no wobble)
+    const vmax = (Math.PI / P.turnT) * (free ? 1.7 : 1.25), want = clamp(d * 11, -vmax, vmax); m.om += (want - m.om) * (1 - Math.exp(-dt * 26)); // (quick to answer, no wobble)
     const step = m.om * dt; m.th = wrap(Math.abs(step) >= Math.abs(d) && step * d > 0 ? m.th + d : m.th + step);
   }
   // the heading drawn right now, as [facing, heading step]: a spin, a tail whip and a breather's wheel-round turn the same body
@@ -299,7 +300,7 @@
     const m = u._mo; if (!m || !u.spr || m.spr !== u.spr) return Z;
     const P = m.P, st = u.status || {}, bt = (B && B.time) || time || 0;
     O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mir = 0; O.mirY = 0; O.mirS = 0; O.mirX = 0; O.rollS = null; O.flex = 0; O.bcx = P.bcx; O.bhl = P.blen / 2; O.q = headOf(u, B)[1];
-    if (st.frozen > 0) return O; // frozen solid: no motion at all
+    if (st.frozen > 0 || u.def.rooted) return O; // frozen solid: no motion at all (nor for what is rooted to the ground: its pictures move by themselves)
     const alt = u.alt + u.z, flying = (u.alt > 6 || u.z > 6 || u.aloft) && u.spr.fly, a = u.anim || 0;
     const mv = m.mv, idle = 1 - Math.max(mv, u.swing > 0 ? 1 : 0, m.ant);
     if (flying && P.flap && u._fl) { // hung from its wings: thrown up and on by each downstroke, sinking between; its nose follows its path

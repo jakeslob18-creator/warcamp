@@ -657,11 +657,11 @@
       if (VEIN) veinsIn(g, (gg) => { o.forEach((p, i) => (i ? gg.lineTo(p[0], p[1]) : gg.moveTo(p[0], p[1]))); gg.closePath(); }, cx, chestY, 30 * b, 26, VEIN.col, sd * 7 + 31, Math.round(3 * VEIN.dens + 1), q);
     }
     if (spec.torso) spec.torso(P, jt);
-    if (core) { // glowing core grows with tier, in a socket cut for it
-      const k = cx + 1.5 * b, ky = chestY - 1.5, r = 3.6 + tier * 0.95; A.part(g, 'eye1'); P.e(k, ky, r + 2.2, r + 2.2, OL(col)); P.e(k, ky, r + 1.1, r + 1.1, sh(core, -0.5)); P.e(k, ky, r, r, core); P.e(k - r * 0.25, ky - r * 0.28, r * 0.46, r * 0.46, sh(core, 0.65));
+    if (core) { // glowing core grows with tier, in a socket cut for it: on the front of the chest, so from the side it sits toward the edge the golem faces, narrowed by the turn
+      const k = cx + (8.6 - tier * 0.35) * b, ky = chestY - 1.5, r = 3.6 + tier * 0.95, rx = r * 0.74; A.part(g, 'eye1'); P.e(k, ky, rx + 1.8, r + 2.2, OL(col)); P.e(k, ky, rx + 0.9, r + 1.1, sh(core, -0.5)); P.e(k, ky, rx, r, core); P.e(k + rx * 0.05, ky - r * 0.28, rx * 0.46, r * 0.46, sh(core, 0.65));
       if (tier >= 3 && !spec.noRays) for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; P.l(k + Math.cos(a) * (r + 1.6), ky + Math.sin(a) * (r + 1.6), k + Math.cos(a) * (r + 5), ky + Math.sin(a) * (r + 5), q * 0.8, core); }
     }
-    const rc = spec.runeCol || core || '#4af0e0'; if (spec.runes !== false && tier >= 2) { A.part(g, 'torso', { zs: 1.25 }); R4(P, X(10.4), Y(-6.8), 3, rc, q * 0.7); if (tier >= 3) { A.part(g, 'legN'); R4(P, (kneeN[0] + footN[0]) / 2, (footN.an ? (kneeN[1] + footN.an[1]) / 2 : -12), 2.6, rc, q * 0.7); } }
+    const rc = spec.runeCol || core || '#4af0e0'; if (spec.runes !== false && tier >= 2) { A.part(g, 'torso', { zs: 1.25 }); R4(P, X(-1.5), Y(-6.8), 3, rc, q * 0.7); if (tier >= 3) { A.part(g, 'legN'); R4(P, (kneeN[0] + footN[0]) / 2, (footN.an ? (kneeN[1] + footN.an[1]) / 2 : -12), 2.6, rc, q * 0.7); } }
     // the neck and head, up clear of the shoulders and out in front of them
     A.part(g, 'neck'); { const n0 = [cx + 3 * b, chestY - 15], n1 = [hx - 1.4, hy + 5]; P.l(n0[0], n0[1], n1[0], n1[1], 9.4 + q * 1.6, OL(col)); P.l(n0[0], n0[1], n1[0], n1[1], 9.4, tn(col, steel ? -0.5 : -0.4)); P.l(n0[0] - 2.4, n0[1], n1[0] - 2.4, n1[1], 2.6, tn(col, -0.18));
       if (clay) { P.er(cx + 2.6 * b, chestY - 14.2, 8.6 + q * 0.5, 3 + q * 0.5, 0.05, OL(col)); P.er(cx + 2.6 * b, chestY - 14.6, 8.4, 2.5, 0.05, tn(col, 0.12)); } else { const cl = steel ? '#c89a3a' : tn(col, 0.1); slab(P, [[X(-6), Y(-13.4)], [X(-4.4), Y(-18)], [X(9.6), Y(-18)], [X(11.4), Y(-13.4)]], cl, q * 0.8, [[[[X(-4.4), Y(-18)], [X(9.6), Y(-18)], [X(9.8), Y(-16.6)], [X(-5), Y(-16.6)]], 0.3]]); } } // the collar
@@ -827,7 +827,7 @@
       A.part(g, 'armN'); for (let i = 0; i < 4; i++) { const p = lerp(hdN, elN, R()); P.e(p[0] + 4, p[1] + 9 + R() * 8, 1.4, 2, c3); }
     } else if (earth) {
       VEIN = { g, col: t3 ? '#d060ff' : '#9a50d8', q: 1.1 / S, dens: 0.3 + tier * 0.35 }; const hw = (a, e, w1, w2, cc, k) => hewn(P, 'lava', a, e, w1, w2, cc, E.seed + k, q);
-      const stp = atk === 2 ? [9, -8] : atk === 1 ? [2, -5] : [w1 * 8, -w1 * 8], lift = [Math.max(0, w2) * 3, Math.max(0, -w2) * 3], fN = 11 + stp[0], fF = -12 + stp[1];
+      const stp = atk === 2 ? [9, -8] : atk === 1 ? [2, -5] : [w1 * 8, -w1 * 8], GA = G.Gait && G.Gait.two(pose, { k: S, A: 15, up: 7, leg: 36, cad: 0.8, dMin: 0.58, bob: 0, n: 3, f: -4, L: 21, fc: 1.7, z: 6, kind: 'slab' }), lift = GA ? [-GA.n.y, -GA.f.y] : [Math.max(0, w2) * 3, Math.max(0, -w2) * 3], fN = GA ? GA.n.X : 11 + stp[0], fF = GA ? GA.f.X : -12 + stp[1];
       const limb3 = (s, e, h, cc, k) => { hw(s, e, 7.6, 6, cc, k); hw(lerp(e, h, 0.05), lerp(e, h, 0.8), 6, 7.2, sh(cc, 0.04), k + 1); const a = ang(e, h), u = [Math.cos(a), Math.sin(a)], v = [-u[1], u[0]], F = (l, w) => [h[0] + u[0] * l + v[0] * w, h[1] + u[1] * l + v[1] * w]; hw(F(-4, 0), F(9, 0), 8.6, 8.8, sh(cc, 0.12), k + 2); for (const w of [-3, 1.8]) P.l(...F(4.6, w), ...F(9.4, w), q * 0.8, sh(cc, -0.5)); };
       const stump = (x, f, lf, cc, k) => { hw([x, -40], [x * 0.6 + f * 0.55, -22 - lf * 0.5], 8.4, 6.8, cc, k); hw([x * 0.55 + f * 0.5, -23 - lf * 0.5], [f, -7 - lf], 6.6, 7.8, cc, k + 1); slab(P, [[f - 8, -9 - lf], [f + 4, -10 - lf], [f + 10.6, -6 - lf], [f + 12.4, -lf], [f - 9, -lf]], sh(cc, 0.02), q, [[[[f - 8, -9 - lf], [f + 4, -10 - lf], [f + 10.6, -6 - lf], [f - 8.4, -5.4 - lf]], 0.22], [[[f - 8.8, -2.6 - lf], [f + 11.6, -2.6 - lf], [f + 12.4, -lf], [f - 9, -lf]], -0.3]]); };
       A.part(g, 'armF'); limb3(shF, elF, hdF, c1, 1);

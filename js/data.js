@@ -16,7 +16,7 @@ G.RAR = Object.fromEntries(G.RARITIES.map((r, i) => [r.id, Object.assign(r, { id
 
 G.RACES = {
   Goblins: '#7cc24a', Orcs: '#5e8f3a', Humans: '#d9a066', Elves: '#8fd6c8',
-  Dragonkind: '#6a7bd8', Giants: '#b07a52', Beasts: '#a08060',
+  Dragonkind: '#6a7bd8', Giants: '#b07a52', Beasts: '#a08060', Plants: '#3fae7a',
 };
 
 // flags: ranged, kite, fly, rogue, heavy (tramples + throws boulders), poise (fall threshold for flyers)
@@ -114,24 +114,48 @@ G.SPELLS = {
 };
 for (const k in G.SPELLS) G.SPELLS[k].id = k;
 
+// Relics come in three grades (js/relics.js RELIC_GRADES: how often they turn up, what they cost):
+//   lesser: small helps, and the plain first halves of the strong ones · (none): the ordinary relic · greater: the strong halves.
+// from: a greater relic only ever turns up once you own the lesser one it grew out of, and it takes that one's place
 G.RELICS = {
-  haggler:   { name: 'Haggler\'s Coin', desc: 'First reroll in every shop is free.', icon: 'r_coin' },
-  clover:    { name: 'Four-Leaf Clover', desc: 'Doubles the chance of Epic, Legendary and Mythic cards (6x at elite merchants).', icon: 'r_clover' },
-  warchest:  { name: 'War Chest', desc: 'Interest cap raised from $5 to $10.', icon: 'r_chest' },
-  banner:    { name: 'War Banner', desc: '+2 team size.', icon: 'r_banner' },
-  whetstone: { name: 'Whetstone', desc: 'All your units deal +15% damage.', icon: 'r_stone' },
-  bandolier: { name: 'Bandolier', desc: '+1 spell slot.', icon: 'r_belt' },
-  trophies:  { name: 'Trophy Rack', desc: '+$3 after every won battle.', icon: 'r_skull' },
-  bigpacks:  { name: 'Overstuffed Packs', desc: 'Packs show one extra card.', icon: 'pack' },
-  warhorn:       { name: 'War Horn', desc: 'Your units deal +25% damage for the first 8s of each battle.', icon: 'horn' },
-  ironskin:      { name: 'Ironbark Salve', desc: 'All your units +6 armor.', icon: 'salve' },
-  fieldmedic:    { name: 'Field Medic', desc: 'Your units regenerate 1.5% max HP per second.', icon: 'medkit' },
-  quartermaster: { name: 'Quartermaster', desc: 'Booster packs cost $4 instead of $5.', icon: 'sack' },
-  whistle:       { name: "Tamer's Whistle", desc: 'Taming chance 75% instead of 50%.', icon: 'whistle' },
-  treasuremap:   { name: 'Treasure Map', desc: 'Treasure caches give +$6 gold, and +$4 gold alongside gems, scrolls and recruits.', icon: 'tmap' },
-  charter:       { name: 'Guild Charter', desc: 'Elite merchants stock one extra card (6 slots).', icon: 'charter' },
-  dice:          { name: 'Loaded Dice', desc: "Luck is on your side. Good thing you're gonna need it.", icon: 'dice' },
-  iou:           { name: "Snik's IOU", desc: 'Rerolls never cost more than $5.', icon: 'iou' },
+  // --- shops and gold ---
+  silvercoin:  { name: "Haggler's Silver", grade: 'lesser', desc: 'Rerolls in every shop start at $3 instead of $5.', icon: 'x_silver' },
+  haggler:     { name: "Haggler's Gold", grade: 'greater', from: 'silvercoin', desc: 'Rerolls in every shop start at $0: the first one is free.', icon: 'r_coin' },
+  napkin:      { name: "Snik's Napkin", grade: 'lesser', desc: 'Rerolls never cost more than $8. He wrote it down, so it counts.', icon: 'x_napkin' },
+  iou:         { name: "Snik's IOU", grade: 'greater', from: 'napkin', desc: 'Rerolls never cost more than $5.', icon: 'iou' },
+  clover3:     { name: 'Three-Leaf Clover', grade: 'lesser', desc: 'Epic, Legendary and Mythic cards turn up 40% more often.', icon: 'x_clover3' },
+  clover:      { name: 'Four-Leaf Clover', grade: 'greater', from: 'clover3', desc: 'Doubles the chance of Epic, Legendary and Mythic cards (6x at elite merchants).', icon: 'r_clover' },
+  strongbox:   { name: 'Small Strongbox', grade: 'lesser', desc: 'Interest cap raised from $5 to $7.', icon: 'x_box' },
+  warchest:    { name: 'War Chest', grade: 'greater', from: 'strongbox', desc: 'Interest cap raised to $10.', icon: 'r_chest' },
+  token:       { name: 'Discount Token', grade: 'lesser', desc: 'Everything the merchants sell costs 10% less.', icon: 'x_token' },
+  quartermaster: { name: 'Quartermaster', grade: 'greater', from: 'token', desc: 'Everything the merchants sell costs 25% less.', icon: 'sack' },
+  trophynail:  { name: 'Trophy Nail', grade: 'lesser', desc: '+$1 after every won battle.', icon: 'x_nail' },
+  trophies:    { name: 'Trophy Rack', grade: 'greater', from: 'trophynail', desc: '+$3 after every won battle.', icon: 'r_skull' },
+  shovel:      { name: "Gravedigger's Shovel", desc: '+$1 for every 4 enemies slain in a won battle (up to $4).', icon: 'x_shovel' },
+  loupe:       { name: "Jeweler's Loupe", grade: 'lesser', desc: 'Your gems sell for half as much again.', icon: 'x_loupe' },
+  medal:       { name: "Veteran's Medal", desc: '1 in 8 units you buy at a merchant arrives a tier higher.', icon: 'x_medal' },
+  bigpacks:    { name: 'Overstuffed Packs', desc: 'Packs show one extra card.', icon: 'pack' },
+  charter:     { name: 'Guild Charter', grade: 'lesser', desc: 'Elite merchants stock one extra card (6 slots).', icon: 'charter' },
+  treasuremap: { name: 'Treasure Map', grade: 'lesser', desc: 'Treasure caches give +$6 gold, and +$4 gold alongside gems, scrolls and recruits.', icon: 'tmap' },
+  whistle:     { name: "Tamer's Whistle", grade: 'lesser', desc: 'Taming chance 75% instead of 50%.', icon: 'whistle' },
+  dice:        { name: 'Loaded Dice', grade: 'lesser', desc: "Luck is on your side. Good thing you're gonna need it.", icon: 'dice' },
+  // --- the warband ---
+  pennant:     { name: 'Field Pennant', grade: 'lesser', desc: '+1 team size.', icon: 'x_pennant' },
+  banner:      { name: 'War Banner', grade: 'greater', from: 'pennant', desc: '+2 team size.', icon: 'r_banner' },
+  bandolier:   { name: 'Bandolier', desc: '+1 spell slot.', icon: 'r_belt' },
+  echo:        { name: 'Echo Crystal', desc: 'The first spell you cast in each battle can be cast a second time.', icon: 'x_echo' },
+  // --- battle ---
+  roughstone:  { name: 'Rough Whetstone', grade: 'lesser', desc: 'All your units deal +7% damage.', icon: 'x_rough' },
+  whetstone:   { name: 'Whetstone', grade: 'greater', from: 'roughstone', desc: 'All your units deal +15% damage.', icon: 'r_stone' },
+  bandage:     { name: 'Roll of Bandages', grade: 'lesser', desc: 'Your units regenerate 0.7% max HP per second.', icon: 'x_bandage' },
+  fieldmedic:  { name: 'Field Medic', grade: 'greater', from: 'bandage', desc: 'Your units regenerate 1.5% max HP per second.', icon: 'medkit' },
+  warhorn:     { name: 'War Horn', desc: 'Your units deal +25% damage for the first 8s of each battle.', icon: 'horn' },
+  ironskin:    { name: 'Ironbark Salve', grade: 'lesser', desc: 'All your units +6 armor.', icon: 'salve' },
+  caltrops:    { name: 'Bag of Caltrops', grade: 'lesser', desc: 'Enemies on foot are 40% slower for the first 5s of each battle.', icon: 'x_caltrops' },
+  chalice:     { name: 'Blood Chalice', desc: 'Your units heal for 7% of the damage they deal.', icon: 'x_chalice' },
+  glassball:   { name: 'Glass Cannonball', desc: 'Your units deal +30% damage but have 15% less health.', icon: 'x_glass' },
+  thunderstone:{ name: 'Thunderstone', desc: 'Every 6s in battle a bolt of lightning strikes an enemy. It grows with every stage.', icon: 'x_thunder' },
+  feather:     { name: 'Ember Feather', desc: 'Once per battle, your first unit to fall rises again at half health.', icon: 'x_feather' },
 };
 for (const k in G.RELICS) G.RELICS[k].id = k;
 
@@ -149,7 +173,7 @@ G.BIOMES = [
 ];
 
 // Team size starts at 5 and grows each stage
-G.teamSizeForStage = (i) => 6 + i * 3; // starts at 6, +3 per stage
+G.teamSizeForStage = (i) => 6 + i * 2; // starts at 6, +2 per stage (6 ... 22; was +3 until v0.9.25)
 
 // Tier scaling. Swarms (count >= 3) gain bodies; everyone gains stats.
 // shields: def.shield = true (every tier) or [tiers]. Uncommon and rarer shield bearers block ranged shots (75% less damage) while not fighting.
@@ -166,7 +190,7 @@ G.armorLabel = (a) => { a = Math.round(a); return a <= G.ARMOR.knee ? a + '%' : 
 // an epic one more at tier 3, a mythic 11.
 // Money units (def.econ) stay at their own cost, and an enemy army's budget still counts the plain def.cost (js/run.js)
 G.costOf = (card) => { const d = card && G.UNITS[card.id]; return d ? G.costAt(d, card.tier || 1) : 0; };
-G.MYTHIC_TEAM = 11; G.LEGEND_STEP = 2;
+G.MYTHIC_TEAM = 10; G.LEGEND_STEP = 2;
 G.costAt = (d, tier) => (d.rarity === 'mythic' ? G.MYTHIC_TEAM : (d.cost || 0) + (d.rarity === 'legendary' && !d.econ && !d.enemyOnly ? G.LEGEND_STEP * Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'epic' && !d.econ && !d.enemyOnly && tier >= 3 ? 1 : 0));
 G.tierStats = (def, tier) => {
   tier = Math.max(1, Math.min(3, tier || 1));
@@ -202,7 +226,10 @@ const CARD_NAMES = Object.fromEntries((
   'Black Orc Ironhide=Ironhide|Black Orc Warlord=Warlord|Skywatch Riders=Skywatch|Gyrfalcon Riders=Gyrfalcons|High Arch Mage=High Mage|Starborn Arch Mage=Starborn|Merfolk Warrior=Merfolk|Tide Champion=Champion|' +
   'Merfolk Tidecaller=Tidecaller|Abyssal Tidecaller=Tidecaller|Kraken Tentacle=Tentacle|Elder Kraken Arm=Kraken Arm|Elder Dragon Turtle=Dragon Turtle|Ancient Dragon Turtle=Dragon Turtle|Pirate Deckhand=Deckhand|Pirate Musketeer=Musketeer|' +
   'Pirate Bosun=Bosun|Pirate Captain=Captain|Goblin Pickpockets=Pickpockets|Camp Paymaster=Paymaster|Orc Bounty Taker=Bounty Taker|Goblin Moneylender=Moneylender|Coinheart Golem=Coinheart|Gilded Coinheart=Coinheart|' +
-  'Hoardheart Titan=Hoardheart'
+  'Hoardheart Titan=Hoardheart|Thistle Darters=Darters|Thistle Slingers=Slingers|Thistle Snipers=Snipers|Gourd Guards=Gourds|Pumpkin Guards=Pumpkins|Ironrind Guards=Ironrinds|Elder Deathcaps=Deathcaps|' +
+  'Sunpetal Healer=Sunpetal|Sunpetal Priestess=Priestess|Sunpetal Oracle=Oracle|Bramble Lashers=Lashers|Thorn Lashers=Lashers|Rosethorn Lashers=Rosethorns|Flytrap Stalker=Flytrap|Flytrap Devourer=Flytrap|Flytrap Tyrant=Flytrap|' +
+  'Strangler Vine=Strangler|Choking Vine=Choking Vine|Gallows Vine=Gallows Vine|Prickle Brute=Prickle Brute|Prickle Colossus=Prickle Colossus|Wailing Mandrake=Mandrake|Shambling Mound=Mound|Rotting Mound=Mound|Mire Mound=Mound|' +
+  'Gorgebloom Matriarch=Gorgebloom|Gorgebloom the World-Eater=Gorgebloom'
 ).split('|').map((s) => s.split('=')));
 G.cardName = (def, tier) => { const n = G.unitName(def, tier); return (def && def.cardName) || CARD_NAMES[n] || n; };
 
@@ -259,6 +286,8 @@ G.TRAITS = {
     levels: ['Colossus: Giants +20% max HP.', 'Colossus: Giants +40% max HP and cannot be stunned.'] },
   Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4], vals: [0.15, 0.3], icon: 'paw', color: '#a08060',
     levels: ['Pack hunger: Beasts heal 15% of damage dealt.', 'Pack hunger: Beasts heal 30% of damage dealt.'] },
+  Plants:     { name: 'Plants', kind: 'species', thresholds: [2, 4], vals: [0.3, 0.5], icon: 'leaf', color: '#3fae7a',
+    levels: ['Overgrowth: brambles spring up where a Plant falls. Enemies in them are slowed by 30% and pricked for 5s.', 'Overgrowth: thicker brambles (slow 50%, twice the damage), and Plants heal 2% HP/s while standing still.'] },
   Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4], vals: [0.25, 0.45], icon: 'skull', color: '#9ab890',
     levels: ['Undying: each Undead rises once at 25% HP when slain.', 'Undying: Undead rise once at 45% HP and hit 15% harder.'] },
   Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3], vals: [1.5, 3], icon: 'flame', color: '#d8402a',

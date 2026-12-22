@@ -125,7 +125,7 @@
       const L = [], add = (o, edge, fn) => L.push([o, edge, fn, L.length]); Gx.add = add;
       // ---- the legs: the farther first; the nearer foot lower on the screen ----
       const lg = S.legs ? S.legs(T) : {}, st = mv ? [sw * 1.75, -sw * 1.75] : [bv(3), bv(4)], fw = n === 's' || n === 'n' ? 1.35 : 1, feet = [];
-      for (const s of [1, -1]) { const f = st[s > 0 ? 0 : 1] * u * Math.min(1.2, 0.5 + b * 0.5), lift = Math.max(0, s * cw) * 0.95 * u, hpS = at(0, hz * s, hipY - 0.3 * u), z = (hz + (gob ? 0.35 : 0.15) * u) * s, ftp = at(f * 1.05 - 0.2 * u * vc, z, lift), fx = ftp[0], fyy = ftp[1] + (fw - 1) * f * V.s * 0.34, kn = at(f * 0.5 + (0.9 + lift / u * 0.9) * u, z * 1.02, (hipY + lift) * 0.5), d = ftp[2]; feet.push([fx, fyy, s]);
+      for (const s of [1, -1]) { const W3 = p.st && p.st.feet[s > 0 ? 0 : 1], f = W3 ? W3.x : st[s > 0 ? 0 : 1] * u * Math.min(1.2, 0.5 + b * 0.5), lift = W3 ? W3.up : Math.max(0, s * cw) * 0.95 * u, hpS = at(0, hz * s, hipY - 0.3 * u), z = (hz + (gob ? 0.35 : 0.15) * u) * s, ftp = W3 ? at(f - 0.1 * u * vc, z, W3.h) : at(f * 1.05 - 0.2 * u * vc, z, lift), fx = ftp[0], fyy = W3 ? ftp[1] : ftp[1] + (fw - 1) * f * V.s * 0.34, kn = at(f * 0.5 + (0.9 + lift / u * 0.9) * u, z * 1.02, (hipY + lift) * 0.5), d = ftp[2]; feet.push([fx, fyy, s]);
         add(-3 + d * 0.002, tones(lg.c || sk.b).k, () => leg(Gx, [hpS[0], hpS[1]], [kn[0], kn[1]], [fx, fyy], lg, s, lift)); }
       Gx.feet = feet;
       // ---- the trunk ----

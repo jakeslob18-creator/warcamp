@@ -154,7 +154,7 @@
   }
   // reusable layer canvases (making a canvas per wing per frame cost more than drawing the wing)
   const SCR = {};
-  function scratch(w, h, slot) { let e = SCR[slot]; if (!e || e[0].width < w || e[0].height < h) { e = SCR[slot] = A.canvas(Math.max(w, e ? e[0].width : 0), Math.max(h, e ? e[0].height : 0)); }
+  function scratch(w, h, slot) { let e = SCR[slot]; if (!e || e[0].width < w || e[0].height < h) { const cv = document.createElement('canvas'); cv.width = Math.max(w, e ? e[0].width : 0); cv.height = Math.max(h, e ? e[0].height : 0); e = SCR[slot] = [cv, cv.getContext('2d')]; }
     const [cc, gg] = e; gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'source-over'; gg.clearRect(0, 0, cc.width, cc.height); return e; }
   // the canvas-pixel box round some design-space points under a transform (plus a margin), clamped to w×h
   function boxOf(m, pts, pad, w, h) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { const X = m.a * x + m.c * y + m.e, Y = m.b * x + m.d * y + m.f; x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y); }
@@ -249,15 +249,16 @@
   // the outside of a wing is hide: no bones showing, only shades of one colour (C.edge: the soft line round it)
   const wingBack = (hide, claw, far) => { const dim = (cc) => dimFar(cc, far); return { dim, mem: dim(SH(hide, -0.09)), memL: dim(SH(hide, 0.08)), lit: dim(mixC(SH(hide, 0.2), '#fff0c0', 0.08)), low: dim(mixC(SH(hide, -0.24), '#1a0c2c', 0.06)), memD: dim(mixC(SH(hide, -0.38), '#1a0c2c', 0.16)), edge: dim(mixC(SH(hide, -0.52), '#1a0c2c', 0.26)), bone: dim(SH(hide, 0.03)), claw: dim(claw) }; };
   // a wing painted on a layer of its own, stamped on (k: canvas pixels a drawing unit)
-  const onto = (gg, lc, k, pts) => { const bb = boxOf(gg.getTransform(), pts, 8 * k + 3, gg.canvas.width, gg.canvas.height); gg.save(); gg.setTransform(1, 0, 0, 1, 0, 0); gg.drawImage(lc, bb[0], bb[1], bb[2], bb[3], bb[0], bb[1], bb[2], bb[3]); gg.restore(); };
+  const roomy = (g) => { const m = g.getTransform(), pd = g.canvas._pad; return pd ? new DOMMatrix([m.a, m.b, m.c, m.d, m.e + pd[0], m.f + pd[1]]) : m; }; // (counted from the canvas' own corner, margin and all)
+  const onto = (gg, lc, k, pts) => { const pd = gg.canvas._pad || [0, 0], bb = boxOf(roomy(gg), pts, 8 * k + 3, gg.canvas.width, gg.canvas.height); gg.save(); gg.setTransform(1, 0, 0, 1, -pd[0], -pd[1]); gg.drawImage(lc, bb[0], bb[1], bb[2], bb[3], bb[0], bb[1], bb[2], bb[3]); gg.restore(); };
   // shut like an umbrella, seen from outside: painted back to front in clean pleats, each finger a soft ridge with the next fold of
   // hide in its shade. wp: { s shoulder, e elbow, w wrist, t the finger tips (the top one first), r where the skin meets the flank }, m: its size
   function foldWing(g, used, wp, C, { m, T, k, slot }) { const c = g.canvas, px = 1 / k, { s: S0, e: E0, w: W0, t: tips, r: R0 } = wp;
-    const [lc, lg] = scratch(c.width, c.height, slot); trackColours(lg, used); lg.setTransform(g.getTransform()); const LP = A.pen(lg);
+    const [lc, lg] = scratch(c.width, c.height, slot); trackColours(lg, used); lg.setTransform(roomy(g)); const LP = A.pen(lg);
     const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], bow = (b, h) => { const dx = b[0] - W0[0], dy = b[1] - W0[1], L = Math.hypot(dx, dy) || 1; return curve(W0, [(W0[0] + b[0]) / 2 - dy / L * h, (W0[1] + b[1]) / 2 + dx / L * h], b, 12); };
     const F = tips.map((t, i) => bow(t, (3.4 - i * 0.9) * m)); F.push(bow(R0, 0)); // the fingers, then where the skin meets the flank
     const last = F.length - 1, trail = []; for (let i = 0; i < last; i++) { const a = F[i][12], b = F[i + 1][12], q = mix(mix(a, b, 0.5), W0, i === last - 1 ? 0.1 : 0.13); trail.push(...curve(a, q, b, 6)); }
-    const front = curve(W0, [S0[0] - 3.4 * m, S0[1] - 13 * m], S0, 8), whole = poly([...F[0], ...trail, S0, ...front.slice().reverse()]); // (the web of skin between wrist and shoulder)
+    const front = curve(W0, [2 * E0[0] - (W0[0] + S0[0]) / 2, 2 * E0[1] - (W0[1] + S0[1]) / 2], S0, 8), whole = poly([...F[0], ...trail, S0, ...front.slice().reverse()]); // (the web of skin between wrist and shoulder)
     vol(lg, whole, [C.low, C.mem, C.mem], 1.2, C.edge); lg.save(); lg.beginPath(); whole(lg); lg.clip();
     const strip = (i, f0, f1, t0, t1, col) => { const a = [], b = []; for (let q = t0; q <= t1; q++) { a.push(mix(F[i][q], F[i + 1][q], f0)); b.push(mix(F[i][q], F[i + 1][q], f1)); } LP.p(a.concat(b.reverse()), col); };
     for (let i = last - 1; i >= 0; i--) { strip(i, 0, 1, 0, 12, i === last - 1 ? C.low : C.mem); if (px < 1.9) strip(i, 0.12, 0.5, 2, 12, i === last - 1 ? C.mem : C.memL); strip(i, 0.72, 1, 3, 12, C.low); }
@@ -265,8 +266,7 @@
     LP.p([...front, E0], C.low); // the web in front of the arm, in shade
     const ridge = (pts, dx, dy, w, col) => { lg.beginPath(); pts.forEach(([x, y], i) => (i ? lg.lineTo(x + dx, y + dy) : lg.moveTo(x + dx, y + dy))); lg.lineWidth = w; lg.lineCap = 'round'; lg.lineJoin = 'round'; lg.strokeStyle = col; lg.stroke(); };
     for (let i = last - 1; i >= 0; i--) { const f = F[i].slice(px < 1.9 ? 2 : 3); if (i || px < 1.9) ridge(f, px * 0.35, px, px, C.memD); ridge(f, 0, 0, Math.max(px, 1.3 * (1 - i * 0.12)), i ? C.memL : C.bone); if (px < 1.9) ridge(f.slice(0, 9), 0, -px * 0.4, px * 0.8, C.lit); } // finger ridges, the fold under each in shade
-    const arm = curve(S0, mix(S0, E0, 0.5), E0, 4), fore = curve(E0, [E0[0] + 2.6 * m, (E0[1] + W0[1]) / 2 + 1.5 * m], W0, 6), aw = Math.max(1.7 * px, 2.7 * m); // the arm folded back to the elbow, the forearm rising from there to the wrist: rounded swells under the hide
-    ridge(fore, px, px * 0.6, aw, C.memD); ridge(arm, px * 0.4, px, aw * 1.2, C.memD); ridge(arm, 0, 0, aw * 1.2, C.bone); ridge(fore, 0, 0, aw, C.bone); if (px < 1.9) { ridge(fore, -aw * 0.28, 0, px, C.lit); ridge(arm.slice(1), 0, -aw * 0.42, px, C.lit); }
+    { const aw = Math.max(1.8 * px, 3.4 * m); ridge(front.map(([x, y]) => [x - aw * 0.55, y + aw * 0.2]), 0, 0, aw * 0.7, C.low); ridge(front, 0, 0, aw, C.bone); if (px < 1.9) ridge(front.slice(0, 8).map(([x, y]) => [x - aw * 0.12, y]), 0, 0, px, C.lit); } // the arm, shoulder to elbow to wrist: a rounded swell under the hide along the leading edge
     lg.restore();
     { const q = Math.min(1, m * 0.85), l = (2.6 + T * 0.5) * q; vol(lg, poly([[W0[0] - 1.3 * q, W0[1] - 0.6 * q], [W0[0] + 0.6 * q, W0[1] - 1.6 * q], [W0[0] + l * 0.9, W0[1] - l * 0.5], [W0[0] + l * 1.1, W0[1] + l * 0.35], [W0[0] + 1.4 * q, W0[1] + 1.2 * q]]), tones(C.claw), 0.4); // the thumb's hook on the wrist
       if (T >= 2) { const t = tips[0]; LP.p([[t[0] + 0.8 * q, t[1] - 0.8 * q], [t[0] - 2.8 * q, t[1] + 1.6 * q], [t[0] + 0.8 * q, t[1] + 0.9 * q]], C.claw); } }
@@ -316,9 +316,9 @@
     // the tan arm and fingers showing over it; the OUTSIDE (its back) the dragon's own hide, the bones under it only gentle ridges ----
     const wingPts = (side) => { // side -1 far, +1 near
       const sx = bx + 4 + side * 2, sy = by - 10, far = side < 0;
-      if (!flying) { // at rest: shut like an umbrella against the flank. Upper arm back, forearm up to a high wrist over the shoulder, the fingers closed together pointing back
-        const x0 = far ? sx + 7 : sx, y0 = far ? sy - 4 : sy, q = ([x, y]) => [x0 + x * wingS, y0 + y * wingS];
-        return { s: [x0, y0], e: q([-12.5, -10]), w: q([1, -26]), t: (T === 1 ? [[-43, -8], [-33, 0], [-19, 5]] : [[-43, -8], [-37, -2], [-28.5, 3], [-18, 6]]).map(q), r: [x0 - 5, y0 + 10] }; }
+      if (!flying) { // at rest: shut like an umbrella but still large: the arm rises along the leading edge to a wrist over the shoulder, the fingers sweep back over the hips toward the tail
+        const x0 = far ? sx + 3 : sx, y0 = far ? sy - 4 : sy, q = ([x, y]) => [x0 + x * wingS, y0 + y * wingS];
+        return { s: [x0, y0], e: q([-1.5, -10]), w: q([-4, -22.5]), t: (T === 1 ? [[-55, -23], [-50, -11], [-35, -2]] : [[-62, -27], [-60, -16], [-51, -7], [-35, 0]]).map(q), r: q([-13, 8.6]) }; }
       let elbow, wrist, tips;
       if (wing === 1) { // up stroke: wrist high, four fingers fanning back
         elbow = [sx - 8, sy - 24]; wrist = [sx + 6, sy - 50]; tips = [[sx - 25, sy - 66], [sx - 49, sy - 45], [sx - 48, sy - 17], [sx - 25, sy + 1]];
@@ -345,7 +345,7 @@
       const trail = (gg) => { for (let i = 0; i < edge.length - 1; i++) { const c1 = sagP(edge[i], edge[i + 1], sag); gg.quadraticCurveTo(c1[0], c1[1], edge[i + 1][0], edge[i + 1][1]); } };
       const path = (gg) => { gg.moveTo(wp.s[0], wp.s[1]); gg.lineTo(wp.e[0], wp.e[1]); gg.lineTo(W0[0], W0[1]); gg.lineTo(tips[0][0], tips[0][1]); trail(gg); gg.closePath(); };
       // the wing is painted on its own layer, so tears can be punched through the membrane without cutting the body behind it
-      const [lc, lg] = scratch(c.width, c.height, side); trackColours(lg, gg === g ? used : new Set()); lg.setTransform(g.getTransform()); const LP = A.pen(lg);
+      const [lc, lg] = scratch(c.width, c.height, side); trackColours(lg, gg === g ? used : new Set()); lg.setTransform(roomy(g)); const LP = A.pen(lg);
       vol(lg, path, [memD, C.low, mem], 2.4, C.edge);
       lg.save(); lg.beginPath(); path(lg); lg.clip();
       // each panel is lit along its leading finger and falls into shadow toward the next one (the membrane sags between bones)
@@ -361,11 +361,12 @@
       lg.restore();
       // bones: the arm, then long thin finger bones with a lit top edge, knuckles and claws
       const fr0 = Math.max(1.25, 1.1 * px), fr1 = Math.max(0.55, 0.55 * px);
-      tube(lg, [wp.s, [(wp.s[0] + wp.e[0]) / 2, (wp.s[1] + wp.e[1]) / 2 - 0.5], wp.e], 2.6, 2, bone, 0.8, bol);
-      tube(lg, [wp.e, [(wp.e[0] + W0[0]) / 2 + 0.6, (W0[1] + wp.e[1]) / 2], W0], 2.1, 1.6, bone, 0.7, bol);
-      for (const tp of tips) { const mid = [W0[0] + (tp[0] - W0[0]) * 0.5 + (tp[1] - W0[1]) * 0.03, W0[1] + (tp[1] - W0[1]) * 0.5 - (tp[0] - W0[0]) * 0.03]; tube(lg, [W0, mid, tp], fr0, fr1, bone, 0.5, bol);
+      const soft = (pts, w0, w1) => { for (const [dx, dy, q, col] of [[0.4, 0.7, 1, C.low], [0, 0, 0.92, C.mem], [-0.2, -0.45, 0.42, memL]]) for (let i = 0; i < pts.length - 1; i++) { const a = i / (pts.length - 1), w = (w0 + (w1 - w0) * a) * 2 * q; LP.l(pts[i][0] + dx * w0 * 0.6, pts[i][1] + dy * w0 * 0.6, pts[i + 1][0] + dx * w0 * 0.6, pts[i + 1][1] + dy * w0 * 0.6, Math.max(px, w), col); } };
+      if (outer) soft([wp.s, wp.e, W0], 2.4, 1.4); else { const hd = dim(pal.wingBack || body), h = [(wp.s[0] + wp.e[0]) / 2, (wp.s[1] + wp.e[1]) / 2 - 0.5]; tube(lg, [h, [(h[0] + wp.e[0]) / 2, (h[1] + wp.e[1]) / 2], wp.e], 2.6, 2.1, hd, 0.8, olOf(hd)); tube(lg, [wp.s, h, [h[0] * 0.4 + wp.e[0] * 0.6, h[1] * 0.4 + wp.e[1] * 0.6]], 3, 2.4, hd, 0.8, null); }
+      if (!outer) tube(lg, [wp.e, [(wp.e[0] + W0[0]) / 2 + 0.6, (W0[1] + wp.e[1]) / 2], W0], 2.1, 1.6, bone, 0.7, bol);
+      for (const tp of tips) { const mid = [W0[0] + (tp[0] - W0[0]) * 0.5 + (tp[1] - W0[1]) * 0.03, W0[1] + (tp[1] - W0[1]) * 0.5 - (tp[0] - W0[0]) * 0.03]; if (outer) { LP.l(W0[0], W0[1] + px, mid[0], mid[1] + px, px, C.low); LP.l(mid[0], mid[1] + px, tp[0], tp[1] + px, px, C.low); LP.l(W0[0], W0[1], mid[0], mid[1], 1.2 * px, memL); LP.l(mid[0], mid[1], tp[0], tp[1], px, memL); continue; } tube(lg, [W0, mid, tp], fr0, fr1, bone, 0.5, bol);
         LP.l(W0[0] + (tp[0] - W0[0]) * 0.12, W0[1] + (tp[1] - W0[1]) * 0.12 - fr0 * 0.4, W0[0] + (tp[0] - W0[0]) * 0.8, W0[1] + (tp[1] - W0[1]) * 0.8 - fr1 * 0.4, 0.8 * px, outer ? C.lit : SH(bone, 0.32)); }
-      vol(lg, ell(wp.e[0], wp.e[1], 2.2, 2), tones(bone), 0.6, bol); vol(lg, ell(W0[0], W0[1], 1.8, 1.7), tones(bone), 0.5, bol);
+      if (!outer) vol(lg, ell(W0[0], W0[1], 1.8, 1.7), tones(bone), 0.5, bol);
       { const d = Math.atan2(W0[1] - wp.e[1], W0[0] - wp.e[0]), c1 = Math.cos(d), s1 = Math.sin(d), L1 = 3.4 + T * 0.4; // the wrist's thumb claw, hooked forward
         vol(lg, poly([[W0[0] - s1 * 1.1, W0[1] + c1 * 1.1], [W0[0] + c1 * L1 - s1 * 0.6, W0[1] + s1 * L1 + c1 * 0.6], [W0[0] + c1 * L1 * 0.8 + s1 * 1.6, W0[1] + s1 * L1 * 0.8 - c1 * 1.6], [W0[0] + s1 * 1, W0[1] - c1 * 1]]), tones(claw), 0.35, olOf(claw)); }
       if (T >= 2) for (const tp of tips.slice(0, 3)) { const d = Math.atan2(tp[1] - W0[1], tp[0] - W0[0]); LP.p([[tp[0], tp[1]], [tp[0] + Math.cos(d + 0.6) * 2.6, tp[1] + Math.sin(d + 0.6) * 2.6], [tp[0] + Math.cos(d) * 1.2, tp[1] + Math.sin(d) * 1.2]], claw); }
@@ -419,14 +420,14 @@
       const ridge = (f) => { const path = []; for (let i = Math.round(N * f); i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / N) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); } return path; };
       if (color === 'green') fin(ridge(0.84), (q) => (2 + T * 1.6) * (0.35 + 0.65 * q), SH(pal.memL, 0.32));
       else if (color === 'white') iceRidge(ridge(0.84), (q) => (1.8 + T * 1.3) * (0.4 + 0.6 * q));
-      else { const n = [4, 6, 9][T - 1], f = color === 'drake' ? 0.66 : 0.8; // (the drake's last stretch carries its thagomizer)
+      else { const n = [4, 6, 9][T - 1], f = color === 'drake' ? 0.66 : color === 'black' ? 0.58 : 0.8; // (their last stretch carries the thagomizer)
         for (let i = 0; i < n; i++) { const j = Math.round(2 + i * (N * f - 2) / n), p = pts[j], r = (9 - 7 * j / N) * chub * 0.7, [tx, ty, nx, ny] = back(j), len = 2.5 + (T - 1) + px * 0.8, bx2 = p[0] + nx * r, by2 = p[1] + ny * r;
           P.p([[bx2 - tx * 1.8, by2 - ty * 1.8], [bx2 + nx * len - tx * len * 0.3, by2 + ny * len - ty * len * 0.3], [bx2 + tx * 1.6, by2 + ty * 1.6]], SH(pal.horn, -0.1)); } }
     }
     // the tail's end piece, drawn in the tail's own frame at its tip: Q(a, b) = a along the tail (outward), b toward its belly
     // (so b < 0 is its back, whichever way it curls). Lit from the top-left like the rest (the points move, not the light);
     // drawn a size up on the small (a wyrmling's spade would otherwise be a pixel or two)
-    function tailEnd(pts, back) {
+    function tailEnd(pts, back, far) {
       const N = pts.length - 1, tip = pts[N], pre = pts[N - 2], ul = Math.hypot(tip[0] - pre[0], tip[1] - pre[1]) || 1, ux = (tip[0] - pre[0]) / ul, uy = (tip[1] - pre[1]) / ul;
       const s = Math.max(1, Math.pow(0.95 / k, 0.6)), px = 1 / k, lw = (w) => Math.max(w * s, px);
       const Q = (a, b) => [tip[0] + (ux * a + uy * b) * s, tip[1] + (uy * a - ux * b) * s];
@@ -478,16 +479,13 @@
           vol(g, PL(strand(cl, hw)), tones(horn), 0.4, olOf(pal.body));
           if (T >= 2) { for (let i = 0; i < cl.length - 1; i++) line(...cl[i], ...cl[i + 1], 0.35, pal.glow); dot(...cl[3], '#ffffff'); } }
         if (T >= 2) { line(3, -2.6, 5.2, 0.4, 0.3, SH(pal.glow, 0.3)); line(5.2, 0.4, 3.8, 2.8, 0.3, SH(pal.glow, 0.3)); } // a spark arcing between the prongs
-      } else if (color === 'black') { // a spiked mace of black bone: a knob studded with horn spikes, dripping acid
-        const c0 = [3.4, 0], rK = 3.3 + T * 0.35, n = [5, 6, 8][T - 1];
-        for (let i = 0; i < n; i++) { const t = -2.2 + 4.4 * i / (n - 1), ca = Math.cos(t), sa = Math.sin(t), L = rK + 2.6 + T * 0.5 + (i % 2 ? -0.6 : 0.3), pa = -sa, pb = ca;
-          vol(g, PL([[c0[0] + ca * (rK - 0.6) + pa * 1.3, c0[1] + sa * (rK - 0.6) + pb * 1.3], [c0[0] + ca * L, c0[1] + sa * L], [c0[0] + ca * (rK - 0.6) - pa * 1.3, c0[1] + sa * (rK - 0.6) - pb * 1.3]]), tones(horn), 0.3, olOf(horn)); }
-        const kn = []; for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2; kn.push([c0[0] + Math.cos(t) * rK, c0[1] + Math.sin(t) * rK * 0.9]); }
-        vol(g, PL(kn), tones(SH(pal.horn, -0.55)), 0.7, olOf(pal.body));
-        line(c0[0] - rK * 0.9, -rK * 0.5, c0[0] - rK * 0.9, rK * 0.5, 0.6, SH(body, -0.2)); // the collar where the tail grows into it
-        dot(c0[0] - 0.8, -rK * 0.45, SH(pal.horn, 0.1));
-        if (T >= 2) { const q = Q(c0[0] + 0.6, 0), r0 = rK * 0.85 * s; P.l(q[0], q[1] + r0, q[0], q[1] + r0 + 2 * s, lw(0.6), pal.glow); P.e(q[0], q[1] + r0 + 2.6 * s, 0.7 * s, 0.95 * s, pal.glow); } // acid dripping off it
-        if (T >= 3) { dot(c0[0] + 1, 1, pal.glow); dot(c0[0] - 1, -1.4, pal.glow); dot(c0[0] + 2, -0.6, SH(pal.glow, 0.3)); }
+      } else if (color === 'black') { // the end of a stegosaurus' tail: pairs of long, strong spikes standing out to either side and up, swept back a little, bone with dark roots
+        if (!far) vol(g, PL([[-3, -1.9], [2, -1.3], [6, -0.9], [10, -0.2], [6, 0.7], [2, 1.3], [-3, 1.9]]), tones(pal.body), 0.4, olOf(pal.body)); // the tail's own thin end runs on past them
+        const m0 = pts[Math.round(N * 0.45)], m1 = pts[Math.round(N * 0.9)], ml = Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) || 1, ax = (m1[0] - m0[0]) / ml, ay = (m1[1] - m0[1]) / ml, sd0 = back(Math.round(N * 0.6)), hv = -ay * sd0[2] + ax * sd0[3] > 0 ? 1 : -1, ox = -ay * hv, oy = ax * hv; // (the way the whole end of the tail lies, and its upper side: the spikes stay apart however it curls)
+        [[[0.72, 9], [0.92, 9.5]], [[0.68, 14], [0.86, 14.5]], [[0.66, 20.5], [0.83, 21.5]]][T - 1].forEach(([f, L0], i) => { const j = Math.min(N - 1, Math.round(N * f)), p = pts[j], [, , nx, ny] = back(j), rr = (9 - 7.4 * j / N) * chub * 0.75, L = Math.max(L0 * s, 7 * px) * (far ? 0.94 : 1), e = Math.max([1.25, 1.55, 1.9][T - 1], 0.95 * px), hb = far ? SH(pal.horn, -0.36) : pal.horn, th = (far ? 0.3 : 0.74) + i * 0.1, up = far ? 0.75 : 0.1;
+          const dx = ox * Math.cos(th) + ax * Math.sin(th), dy = oy * Math.cos(th) + ay * Math.sin(th), q = [p[0] + nx * rr * up + dx * 0.6, p[1] + ny * rr * up + dy * 0.6], bend = Math.sign(dx * ay - dy * ax) || 1; // (the near one springs from the flank and lies further back, its partner stands up behind the tail)
+          claw({ p: [[q[0], q[1], e]], a: Math.atan2(dy, dx), h: bend * 0.2, L, pow: 0.9, dark: 0.2, root: tones(SH(hb, -0.52)) }, tones(hb), mixC(olOf(pal.body), '#05060a', 0.4)); });
+        if (T >= 2 && !far) { const q = Q(4.2, 0.6); P.l(q[0], q[1], q[0], q[1] + 2 * s, lw(0.6), pal.glow); P.e(q[0], q[1] + 2.6 * s, 0.7 * s, 0.95 * s, pal.glow); } // acid dripping off the tip
       } else if (color === 'drake') { // a thagomizer: pairs of long bony spikes splayed up and back off the last stretch, then a blunt bone cap
         const m = T; // pairs, well apart along the tail: one splayed up and back, its partner (on the far side) laid further back
         for (let i = 0; i < m; i++) { const j = Math.round(N * (m === 1 ? 0.86 : 0.64 + 0.26 * i / (m - 1))), p = pts[j], [tx, ty, nx, ny] = back(j), r = (9 - 7.4 * j / N) * chub * 0.75, L = (7.5 + T * 0.8 - i * 0.5) * s;
@@ -526,9 +524,9 @@
     const footed = (F0, l, o2) => { l.toes = toesOf(l); l.f = F0.tube('leg', l.toes.length && l.claws === 'foot' ? l.pts.slice(0, -1) : l.pts, o2); for (const t of l.toes) t.f = F0.tube('toe', t.p, { k: 0.8, kh: 0.9, z: (o2 ? 2.4 : 0) + 0.6, n: 3 }); };
     // a hooked claw, set in whole pixels so it stays crisp at any size: it springs up off the knuckle, then bends over to its point
     const claw = (t, ct, ring) => { const m = CPR.getTransform.call(g), [x, y, e] = t.p[t.p.length - 1], n = 14, C = [], w = Math.max(e * 0.92 * k, 0.95), L = t.L * k, tr = Math.atan2(m.b, m.a), up = Math.abs(Math.cos(t.a)) > 0.75 ? e * 0.2 * k : 0; let cx = m.a * (x - Math.cos(t.a) * e * 0.2) + m.c * (y - Math.sin(t.a) * e * 0.2) + m.e, cy = m.b * x + m.d * y + m.f - up;
-      for (let i = 0; i <= n; i++) { const q = i / n, a = t.a + tr - t.h * 0.5 + t.h * 1.1 * q; C.push([cx, cy, w * Math.pow(1 - q, 0.6), a]); cx += Math.cos(a) * L / n; cy += Math.sin(a) * L / n; }
+      for (let i = 0; i <= n; i++) { const q = i / n, a = t.a + tr - t.h * 0.5 + t.h * 1.1 * q; C.push([cx, cy, w * Math.pow(1 - q, t.pow || 0.6), a]); cx += Math.cos(a) * L / n; cy += Math.sin(a) * L / n; }
       const xs = C.map((q) => q[0]), ys = C.map((q) => q[1]), x0 = Math.floor(Math.min(...xs) - w - 2), x1 = Math.ceil(Math.max(...xs) + w + 2), y0 = Math.floor(Math.min(...ys) - w - 2), y1 = Math.ceil(Math.max(...ys) + w + 2), put = [], rim = [], Yg = t.floor == null ? 1e9 : Math.round(m.b * x + m.d * t.floor + m.f);
-      for (let Y = y0; Y <= Math.min(y1, Yg - 1); Y++) for (let X = x0; X <= x1; X++) { let b = 9, v = 0, q0 = 0; for (let i = 0; i <= n; i++) { const q = C[i], dx = X + 0.5 - q[0], dy = Y + 0.5 - q[1], d = Math.hypot(dx, dy) - Math.max(0.52, q[2]); if (d < b) { b = d; v = (-Math.sin(q[3]) * dx + Math.cos(q[3]) * dy) / Math.max(0.6, q[2]); q0 = i / n; } } if (b <= 0) put.push([X, Y, ct[v * (Math.cos(t.a) < 0 ? -1 : 1) < -0.35 ? 3 : v * (Math.cos(t.a) < 0 ? -1 : 1) > 0.45 && q0 < 0.85 ? 1 : 2]]); else if (b < 1) rim.push([X, Y]); }
+      for (let Y = y0; Y <= Math.min(y1, Yg - 1); Y++) for (let X = x0; X <= x1; X++) { let b = 9, v = 0, q0 = 0; for (let i = 0; i <= n; i++) { const q = C[i], dx = X + 0.5 - q[0], dy = Y + 0.5 - q[1], d = Math.hypot(dx, dy) - Math.max(0.52, q[2]); if (d < b) { b = d; v = (-Math.sin(q[3]) * dx + Math.cos(q[3]) * dy) / Math.max(0.6, q[2]); q0 = i / n; } } if (b <= 0) put.push([X, Y, (t.root && q0 < (t.dark || 0.26) ? t.root : ct)[v * (Math.cos(t.a) < 0 ? -1 : 1) < -0.35 ? 3 : v * (Math.cos(t.a) < 0 ? -1 : 1) > 0.45 && q0 < 0.85 ? 1 : 2]]); else if (b < 1) rim.push([X, Y]); }
       g.save(); CPR.setTransform.call(g, 1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = ring; for (const [X, Y] of rim) g.fillRect(X, Y, 1, 1); g.globalCompositeOperation = 'source-over'; for (const [X, Y, c] of put) { g.fillStyle = c; g.fillRect(X, Y, 1, 1); } g.restore(); };
     // the toes are put on from the far one to the near one, each with a soft crease round it where it lies over the next
     function paws(l, far, F0, bits, LY) { const c0 = color === 'white' ? '#8ba4ba' : pal.claw, cl = far ? SH(c0, -0.4) : c0, ct = tones(cl), px = 1 / k, col = far ? farC : body, crease = c32(tones(col)[px > 1.1 ? 1 : 0]), ring = px > 1.1 ? tones(col)[0] : mixC(olOf(cl), tones(col)[0], 0.45);
@@ -578,14 +576,16 @@
       const face = (fn) => { g.save(); g.beginPath(); poly([[1.6, -60], [1.6, -7], [4.2, -3], [4.6, 2], [6.4, 6], [6.4, 60], [160, 60], [160, -60]])(g); g.clip(); fn(); g.restore(); };
       const line = (path) => { g.save(); g.globalCompositeOperation = 'source-atop'; g.beginPath(); path(g); g.lineWidth = 2.2 * hp; g.lineJoin = 'round'; g.strokeStyle = oc; g.stroke(); g.restore(); }; // (its contour, only over what is already painted)
       stampSkull();
-      const jaw = poly([[-7, 1], [6, 3.4], [22.5, 4.2 + jd * 0.6], [24.6, 5.4 + jd * 0.75], [22.6, 8.2 + jd * 0.95], [9, 9.2 + jd * 0.55], [-2.5, 9.4], [-6.5, 6.5]]);
+      const yj = (x) => 4.2 + (x - 6) / 16 * (0.8 + jd * 0.88), jaw = poly([[-7, 1], ...(open > 0.3 ? [[4.4, 3.6], [12, yj(12)], [22.3, yj(22.3)]] : [[6, 3.4], [22.5, 4.2 + jd * 0.6]]), [24.6, 5.4 + jd * 0.75], [22.6, 8.2 + jd * 0.95], [9, 9.2 + jd * 0.55], [-2.5, 9.4], [-6.5, 6.5]]);
       face(() => { line(jaw); vol(g, jaw, tones(SH(body, -0.06)), 0.8); });
       if (open > 0.3) { // mouth interior, tongue, glow of the breath
-        P.p([[4, 4], [22, 4], [20, 6 + jd * 0.9], [7, 5.6 + jd * 0.42]], '#5a1018');
-        P.p([[6.4, 5 + jd * 0.36], [16, 5 + jd * 0.6], [12, 6.8 + jd * 0.7]], '#c8404a');
-        if (open >= 1) P.e(18, 5 + jd * 0.5, 3, 2, pal.glow);
+        // the corner of the mouth sits back under the eye, a short taut web of skin at the hinge; ahead of it you see out between the jaws
+        P.l(11, yj(11) - 0.3, 21.6, yj(21.6) - 0.3, 2 * hp, SH(body, -0.5)); // the far side's rim
+        P.p([[3, 2], [11.4, 3.2], [9.4, (3.4 + yj(9.4)) / 2], [12, yj(12) + 0.8], [4.6, 5.4]], '#5a1018');
+        P.p([[7, yj(7) - 0.2], [12.4, yj(12.4) - 1.5], [16.6, yj(16.6) - 1.9], [18.6, yj(18.6) - 2.6], [18, yj(18) - 0.3], [12, yj(12) + 0.9]], '#c8404a');
+        if (open >= 1) P.e(9.6, (3.6 + yj(9.6)) / 2 + 0.2, 1.9, 1.5, pal.glow); // its breath, kindling in the throat
       }
-      for (let i = 0; i < 5; i++) { const x = 7 + i * 3.4, y = 4 + jd * (0.25 + i * 0.075); vol(g, poly([[x - 0.9, y + 0.8], [x + 0.2, y - (i === 4 ? 2.6 : 1.7)], [x + 0.9, y + 0.8]]), tones(cl), 0.3); } // lower teeth
+      for (let i = 0; i < 5; i++) { const x = 7 + i * 3.4, y = open > 0.3 ? yj(x) : 4 + jd * (0.25 + i * 0.075); if (open > 0.3 && i < 1) continue; vol(g, poly([[x - 0.9, y + 0.8], [x + 0.2, y - (i === 4 ? 2.6 : 1.7)], [x + 0.9, y + 0.8]]), tones(cl), 0.3); } // lower teeth
       // the jaw's underside plates
       g.save(); g.beginPath(); jaw(g); g.clip(); g.lineWidth = hp; for (let i = 1; i < 6; i++) { const x = -3 + i * 4; g.strokeStyle = DK_A(0.5); g.beginPath(); g.moveTo(x, 7.6 + jd * 0.5); g.lineTo(x + 1.2, 10 + jd * 0.6); g.stroke(); } g.restore();
       // skull + snout: a domed cranium, a brow over the eye, the snout sloping down to a raised nostril, a scalloped upper lip
@@ -693,7 +693,7 @@
     const LZ = { z: T === 3 ? 0.76 : 0.84, zs: 0.8 }; // (a lean trunk: the legs stand a little wider on it, so they stay apart from the front)
     A.part(g, 'legF', { z: -LZ.z, zs: LZ.zs });
     { const LF = [legOf(bx - 16, by + 6, LG[2], false, false, UP[2])]; if (frontLegs) LF.push(legOf(bx + 15, by + 6, LG[3], true, false, UP[3])); const FF = flesh(g, used, k); for (const l of LF) footed(FF, l); FF.build().light({ col: farC, tex: px > 1.2 ? 0.4 : 0.8, at: [bx, by] }); FF.stamp((i) => FF.D[i] < 0); for (const l of LF) paws(l, true, FF, 0, ['legF', { z: -LZ.z, zs: LZ.zs }]); }
-    A.part(g, 'tail'); F.stamp(along(-1, sHip + 7)); if (o.tailEnd) o.tailEnd(g, P, hctx); else tailEnd(tailPts, tailBack);
+    A.part(g, 'tail'); if (color === 'black') tailEnd(tailPts, tailBack, true); F.stamp(along(-1, sHip + 7)); if (o.tailEnd) o.tailEnd(g, P, hctx); else tailEnd(tailPts, tailBack);
     A.part(g, 'body', { zs: 0.76 }); F.stamp(along(sHip - 6, sNeck + 6), 1);
     A.part(g, 'neck'); F.stamp(along(sNeck - 3, sEnd + 1), 2);
     drawHead(hx, hy, hs);
@@ -755,14 +755,14 @@
     });
     vol(g, poly([bP, fb, fl, fj, hp([-1, 1])]), tones(body), 0.6); // the neck skin the hood grows from
     // ---- lower jaw (behind the skull), the open mouth, a forked tongue on the strike
-    vol(g, poly([[-3, 2.4], [17.6, 3 + jawDrop * 0.62], [16.4, 5.6 + jawDrop], [4, 6.6 + jawDrop * 0.25], [-2.5, 5.6]]), tones(SH(body, -0.12)), 0.7, olc(body));
+    const yj = (x) => 3.4 + (x - 4) / 13.6 * jawDrop * 0.85; vol(g, poly([[-3, 2.4], ...(open > 0.25 ? [[3.6, 3.2], [17.4, yj(17.4)]] : [[17.6, 3 + jawDrop * 0.62]]), [16.4, 5.6 + jawDrop], [4, 6.6 + jawDrop * 0.25], [-2.5, 5.6]]), tones(SH(body, -0.12)), 0.7, olc(body));
     P.p([[3, 5.2 + jawDrop * 0.2], [16.2, 4.4 + jawDrop * 0.95], [16, 5.6 + jawDrop], [4, 6.6 + jawDrop * 0.25]], SH(belly, -0.12)); // pale chin scales
     if (open > 0.25) {
-      P.p([[-1, 2.8], [18.4, 2.6], [16.4, 4.4 + jawDrop * 0.9], [0, 5.6]], '#4a0e16');
-      P.p([[1, 3.6], [16, 3.4], [13.5, 4.6 + jawDrop * 0.6], [2, 4.8]], '#7a1a26');
-      for (let i = 0; i < 3; i++) { const y = jawDrop * (0.45 + i * 0.13); P.p([[7 + i * 3, 4.8 + y], [8 + i * 3, 3 + y], [9 + i * 3, 4.8 + y]], pal.claw); }
+      // the corner of the mouth sits back under the eye, a short web of skin at the hinge; ahead of it you see out between the jaws
+      P.p([[0, 2.6], [8.6, 3], [6.8, (3.2 + yj(6.8)) / 2], [9.2, yj(9.2) + 0.7], [0, 4.8]], '#4a0e16'); P.p([[1, 3], [6.6, 3.2], [5.6, yj(5.6) + 0.2], [2, 4.2]], '#7a1a26');
+      for (let i = 0; i < 2; i++) { const x = 11 + i * 3.4, y = yj(x); P.p([[x - 1, y + 0.7], [x, y - 1.4], [x + 1, y + 0.7]], pal.claw); }
       if (open > 0.6) { const ty = 4 + jawDrop * 0.45, tx = 24 + 4 * open; // forked tongue
-        L(5, 4 + jawDrop * 0.4, tx, ty, 1.2, '#c8384e'); L(tx, ty, tx + 3, ty - 2, 0.9, '#c8384e'); L(tx, ty, tx + 3, ty + 1.8, 0.9, '#c8384e'); }
+        L(6, yj(6) - 0.4, 12, yj(12) - 1.1, 1.2, '#c8384e'); L(12, yj(12) - 1.1, tx, ty, 1.2, '#c8384e'); L(tx, ty, tx + 3, ty - 2, 0.9, '#c8384e'); L(tx, ty, tx + 3, ty + 1.8, 0.9, '#c8384e'); }
     }
     // ---- skull: a rounded back, a sleek tapering snout ending in a rounded nose (a snake's, not a dragon's box)
     const skull = (gg) => { gg.ellipse(0, -1.2, 7.4, 5.4, 0, 0, Math.PI * 2); poly([[-1, -6.3], [6, -6.9], [12, -6], [16.4, -4.5], [19.5, -2.5], [20.8, -0.3], [20.2, 1.8], [18, 2.9], [10, 3.4], [0, 3.7]])(gg); };
@@ -885,7 +885,8 @@
     { const n = [2, 3, 4][T - 1]; for (let i = 0; i < n; i++) { const a = HJ(3 + i * 3.6, 8.6 - i * 0.12), L = ([3.4, 4.2, 4.8][T - 1] - i * 0.5) * u, th = 2.02 + i * 0.06; lay(g, limbPx([[...a, 1.5], [a[0] + Math.cos(th) * L * 0.6, a[1] + Math.sin(th) * L * 0.6, 1.05], [a[0] + Math.cos(th + 0.2) * L, a[1] + Math.sin(th + 0.2) * L, 0.5]], four(SH(pal.horn, -0.12))), olOf(pal.back)); } }
     // the open mouth: gullet, tongue and the glow of its fire
     if (open > 0.2) { const poly2 = (pts, c) => { const M = new Map(), x0 = Math.floor(Math.min(...pts.map((p) => p[0]))), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.floor(Math.min(...pts.map((p) => p[1]))), y1 = Math.max(...pts.map((p) => p[1])); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const A1 = pts[i], B1 = pts[j]; if ((A1[1] > y + 0.5) !== (B1[1] > y + 0.5) && x + 0.5 < (B1[0] - A1[0]) * (y + 0.5 - A1[1]) / (B1[1] - A1[1]) + A1[0]) ins = !ins; } if (ins) M.set(x + y * 4096, c); } return M; };
-      lay(g, poly2([H(2, 1), H(23, 1.4), H(22, 3), HJ(20, 5), HJ(8, 5), HJ(2, 4)], '#4a0c18')); lay(g, poly2([H(3, 2), H(12, 2), HJ(12, 4.6), HJ(4, 4.6)], '#7a1822'));
+      const wb = [H(9.4, 3.4), HJ(9.4, 3)]; lay(g, poly2([H(2, 1), H(12, 2), [(wb[0][0] + wb[1][0]) / 2, (wb[0][1] + wb[1][1]) / 2], HJ(12.4, 5), HJ(8, 5), HJ(2, 4)], '#4a0c18')); lay(g, poly2([H(3, 2), H(7, 2), HJ(7, 4.6), HJ(4, 4.6)], '#7a1822')); // (a short web at the hinge: ahead of it you see out between the jaws)
+     
       if (open >= 1) { lay(g, limbPx([[...H(5.5, 5.4), 1.9]], ['#ff7a1a', '#ff9a2a', '#ffc23a', '#ffe88a'])); } }
     F.stamp((i) => { const a = F.idx(jaw, i); return F.D[i] < 0 && a >= 0 && jaw.sd[a] < 0.8; }, 3);
     if (open > 0.2) { const a = HJ(6, 3.6), b = HJ(13, 2.6), c = HJ(18, 3.4 - open * 2.2); lay(g, limbPx([[...a, 1.2], [...b, 1.05], [...c, 0.6]], ['#9a2434', '#c23a48', '#d8525c', '#f08a84'])); }
@@ -1228,7 +1229,8 @@
       const at = (x, y, c = cu, s = su) => { const a = (x - hg[0]) * hs, b = (y - hg[1]) * hs; return [e.hx + hg[0] * hs + a * c - b * s, e.hy + hg[1] * hs + a * s + b * c]; }, jw = (x, y) => at(x, y, cd, sd);
       const hpx = (e.hx + hg[0] * hs + OX) * k, hpy = (e.hy + hg[1] * hs + OY) * k, kh = hs * k; // (the hinge on the canvas)
       const tb = (l, f, dz = 0) => l.map(([x, y, r, q]) => [...f(x, y), r * hs, z + dz + (q || 0)]);
-      if (op > 0.12) { const gp = op * 0.74; tube2([[...at(4, 2.6), 1.2 * hs, z - 2], [...at(8, 2.6 + gp * 3.2), (0.8 + gp * 2.6) * hs, z - 2], [...at(12.4, 2.6 + gp * 5), (0.6 + gp * 3) * hs, z - 2]], g + 2, { mat: 5, mk: 0 }); }
+      if (op > 0.12) { const gp = op * 0.74; tube2([[...at(3.4, 2.6), 1.2 * hs, z - 2], [...at(5.4, 2.6 + gp * 2.2), (0.8 + gp * 1.8) * hs, z - 2], [...at(7.4, 2.6 + gp * 3), (0.4 + gp * 1.7) * hs, z - 2]], g + 2, { mat: 5, mk: 0 }); // (the web at the hinge: ahead of it you see out between the jaws)
+        }
       tube2(tb([[0, 2.2, 3.9], [5, 3.2, 2.9], [10, 3.4, 2.3], [14.6, 3.2, 1.7]], jw, -0.5), g + 2, { bv: 0.35, mk: 2, clip: [cd, sd, hpx, hpy, 2 * kh, -0.1 * kh, -1] });
       tube2(tb([[-2, 0.4, 5.1], [2.5, -0.6, 5.7], [6.5, -0.9, 4.9], [11, 0.2, 3.5], [15, 0.8, 2.8], [17.4, 1.2, 2.2]], at), g + 1, { mk: 2, clip: [cu, su, hpx, hpy, 2.4 * kh, 0.1 * kh, 1] });
       tube2(tb([[3.4, -4.5, 1.7, 3], [6.5, -4.4, 1.7, 3.4], [9.6, -3, 1.2, 3]], at), g + 1, { mk: 1.5 }); // the brow
@@ -1618,6 +1620,7 @@
     const T = Math.max(1, Math.min(3, tier || 1)), E = ELEM[el];
     const rise = 0.55, blow = [1.8, 2.3, 2.9][T - 1], land = 0.45, len = [85, 130, 180][T - 1], half = [0.36, 0.46, 0.58][T - 1], per = [0.2, 0.23, 0.26][T - 1] * PASS_K[T - 1];
     const seen = new Map(), sway = api.R() * 6; let tick = 0, lastAng = 0, m0 = null, dropped = false;
+    const bk = G.breathPower ? G.breathPower(u, T) : 1; // how hard this colour breathes for its bite (DRAGON-MELEE, balance.js)
     api.S.play('roar'); api.S.play('whoosh');
     let lost = 0; // time spent banking round (no flame): the breath runs that much longer, so a turn costs no fire
     api.channel(u, rise + blow + land, (api, u, dt, t0) => {
@@ -1627,7 +1630,7 @@
         if (c) c.id = 'custom';
         { const tg = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u)); if (tg && api.breathPass && u._bp && u._bp.c === c) api.breathPass(u, tg, dt * 0.6, { len, mouth: Math.abs(mouth(u).x - u.x), spd: 1.7, turn: 0.55 }); }
         if (!dropped) { dropped = true;
-          if (T >= 3 && el !== 'fire' && m0) for (let i = 0; i < 3; i++) { const s = 0.45 + i * 0.25; addZone(api, { el, team: u.team, src: u, pw: u.atk * u.ap * 0.2, r: 16 + i * 4, x: m0.x + Math.cos(lastAng) * len * s, y: u.y + Math.sin(lastAng) * len * s }); }
+          if (T >= 3 && el !== 'fire' && m0) for (let i = 0; i < 3; i++) { const s = 0.45 + i * 0.25; addZone(api, { el, team: u.team, src: u, pw: u.atk * u.ap * bk * 0.2, r: 16 + i * 4, x: m0.x + Math.cos(lastAng) * len * s, y: u.y + Math.sin(lastAng) * len * s }); }
         }
         return;
       }
@@ -1644,10 +1647,12 @@
       E.fx(api, u, m, ang, len, half, T);
       tick -= dt; if (tick > 0) return; tick = 0.15;
       const fk = G.breathFocus ? G.breathFocus(u, T) : 1; // the foe it is after takes the heart of the flame (DRAGON-BREATH, balance.js)
+      const ap0 = u.ap; u.ap = ap0 * bk; // (the statuses the breath leaves scale with it too)
       for (const v of inCone(api, u, P ? P.ox : m.x, P ? P.oy : u.y, ang, len + (P ? P.back : 0), half)) {
         api.damage(u, v, u.atk * u.ap * per * (v === tgt ? fk : 1), { type: el, fire: el === 'fire', pierce: true });
         if (v.alive) E.hit(api, u, v, T, seen, t, m);
       }
+      u.ap = ap0;
       if (E.ground) E.ground(api, u, m, ang, len, T);
     });
     if (u.channel) u.channel.id = 'breath'; // Systems: altitude + open-mouth fly frame while breathing
@@ -1667,9 +1672,9 @@
     // bites stay physical (an immune foe still feels the teeth); the element rides along as a status
     onHit(api, u, t) {
       if (!t || !t.alive) return; const el = u.def.element, a = u.atk * u.ap;
-      if (el === 'fire') stat(api, t, 'burn', 2.5, a * 0.04, u);
+      if (el === 'fire') { u._fbN = (u._fbN || 0) + 1; if (u._fbN % 5 === 1) stat(api, t, 'burn', 1.2, a * 0.04, u); } // (one bite in five sets alight: burning takes a share of max health, and on every bite it made the red's jaws worth twice their attack)
       else if (el === 'frost') stat(api, t, 'frost', 2.5, 0, u);
-      else if (el === 'poison') stat(api, t, 'poison', 3, a * 0.05, u);
+      else if (el === 'poison') stat(api, t, 'poison', 3, a * 0.035, u);
       else if (el === 'lightning') stat(api, t, 'lightning', 0.4, a * 0.1, u);
       else if (el === 'acid') stat(api, t, 'acid', 3, a * 0.05, u);
     },

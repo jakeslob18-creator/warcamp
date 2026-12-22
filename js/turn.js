@@ -121,7 +121,7 @@
   const RIDER = /^(saddle|torso|cape|pack|armN|armF|weaponN|weaponF)$/, HEADED = /^(head|neck|horn|ear|hat|halo|eye.*|mane)$/;
   function limbs(f, fw, L, M, LK, LX, Y) { const w = f.c.width, box = L.map((l, k) => { const m = M[k]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < m.length; i++) if (m[i]) { const x = i % w - f.ax, y = ((i / w) | 0) - f.ay; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < x0 ? null : [x0, x1 + 1, y0, y1 + 1]; });
     const up = !!fw.up, n = LK.length, c = new Uint8Array(n), g = new Float32Array(n), kind = new Uint8Array(L.length), uni = (re, to) => { let q = null; L.forEach((l, k) => { const b = box[k]; if (!b || k >= to || !re.test(l.name)) return; q = q ? [Math.min(q[0], b[0]), Math.max(q[1], b[1]), Math.min(q[2], b[2]), Math.max(q[3], b[3])] : b.slice(); }); return q; };
-    let rd = L.length; if (!up) { const r = L.findIndex((l) => RIDER.test(l.name)); if (r >= 0) rd = r; } // (what is painted from the saddle on is the rider: it sits on the trunk)
+    let rd = L.length; if (!up && L.some((l) => l.name === 'torso')) { const r = L.findIndex((l) => RIDER.test(l.name)); if (r >= 0) rd = r; } // (what is painted from the saddle on is the rider: it sits on the trunk)
     const tl = uni(/^tail$/, rd), nk = uni(/^neck$/, rd), hd = uni(/^(head|horn)$/, rd), bd = uni(/^(body|torso|robe)$/, up ? 99 : rd) || [-5, 5, -10, 0], mid = (bd[0] + bd[1]) / 2, xt = tl ? tl[1] : -1e9, xn = nk ? Math.max(nk[0], mid) : hd ? Math.max(hd[0], mid) : 1e9, hx = Math.max(xn + 1, hd ? hd[1] : nk ? nk[1] : 0), hem = up ? uni(/^(robe|cape|mane)$/, 99) : null;
     // kinds: 1 along the spine (by x: behind xt the tail, ahead of xn the neck) · 2, 3 near, far leg · 4 a hem · 5 the head of upright folk · 6 their arms and what they hold · 7 their tail
     L.forEach((l, k) => { const nm = l.name; kind[k] = /^wing/.test(nm) && !l.o.mirror ? 0 : /^leg/.test(nm) && k < rd ? (nm === 'legF' ? 3 : 2) : up ? (nm === 'tail' ? 7 : /^(robe|cape)$/.test(nm) || (nm === 'mane' && hem && hem[3] - hem[2] > 9) ? 4 : HEADED.test(nm) ? 5 : /^(arm|weapon|shield)/.test(nm) ? 6 : 0) : k < rd ? 1 : nm === 'flat' ? 1 : 0; });
@@ -133,21 +133,28 @@
       else if (t === 4) { c[i] = 4; g[i] = Math.max(0, Math.min(1, (Y[i] - hem[2]) / Math.max(4, hem[3] - hem[2]))) ** 1.6; }
       else { c[i] = t; g[i] = 1; } }
     const fb = uni(/^(body|torso|robe)$/, up ? 99 : rd); let x0 = 1e9, x1 = -1e9; L.forEach((l, k) => { const b = box[k]; if (b && !/^wing/.test(l.name)) { x0 = Math.min(x0, b[0]); x1 = Math.max(x1, b[1]); } });
-    return { c, g, up, leg, hem: hem ? hem[3] - hem[2] : 0, tail: tl ? tl[1] - tl[0] : 0, neck: hx - xn, len: up ? Math.max(12, f.ay * 0.9) : x1 - x0, atk: !!(f._src && f._src.pose.atk), key: f._src && f._src.key, trunk: fb ? (fb[2] + fb[3]) / 2 : 0 }; }
+    return { c, g, up, leg, lg, hem: hem ? hem[3] - hem[2] : 0, tail: tl ? tl[1] - tl[0] : 0, neck: hx - xn, len: up ? Math.max(12, f.ay * 0.9) : x1 - x0, atk: !!(f._src && f._src.pose.atk), key: f._src && f._src.key, trunk: fb ? (fb[2] + fb[3]) / 2 : 0 }; }
   // one moment of the beat: w where the wings stand (+1 raised, -1 lowered), l: which way they are going (+1 down, -1 up, 0 held
   // out in a glide), m: how the legs are carried (wing() above). at(d): the beat as it was d half beats ago
   const LEGS = [[-0.38, -1.12, 0.14, 0.46, 1.24], [0.5, 0.42, 0.04, 0.1, 1.12], [0, -0.42, 0.16, 0.5, 1.3]]; // thigh, shin (slope: + ahead), how far each swings, and how far they are let down (they are painted drawn up)
-  let bx = new Float32Array(0), by = new Float32Array(0);
-  function bent(S, w, l, m) { const B = S.LB, n = S.n, { X, Y } = S; if (bx.length < n) { bx = new Float32Array(n * 1.5 | 0); by = new Float32Array(bx.length); }
+  // A leg bends as one piece: row by row it slides along and down (sway(), below), and where two rows would part, or step more than
+  // a pixel aside, the upper one is drawn again in between (REP: what else each row paints, [x, y, x, y ...]), so no line of what
+  // lies behind ever shows through it and a slanting leg keeps its thickness
+  let bx = new Float32Array(0), by = new Float32Array(0), br = new Uint16Array(0); const ONE = [0, 0]; let REP = [ONE];
+  function sway(q, thigh, shin, down, lift, leg) { const n = Math.max(1, Math.round(q[1] - q[0])), X = [], Y = [], k0 = REP.length; for (let r = 0; r <= n; r++) { const g = r / n, a = Math.min(g, 0.5), b = Math.max(0, g - 0.5); X.push(Math.round(thigh * a + shin * b)); Y.push(Math.round(down * g - lift * leg * b)); }
+    for (let r = 0; r <= n; r++) { const e = [0, 0]; if (r < n) { const gy = 1 + Y[r + 1] - Y[r], gx = X[r + 1] - X[r]; for (let j = 1; j < gy; j++) e.push(Math.round(gx * j / gy), j); if (gy > 0) for (let j = Math.sign(gx); Math.abs(j) < Math.abs(gx); j += Math.sign(gx)) if (gy === 1) e.push(j, 0); } REP.push(e); }
+    return { X, Y, k0, n, y0: q[0] }; }
+  function bent(S, w, l, m) { const B = S.LB, n = S.n, { X, Y } = S; if (bx.length < n) { bx = new Float32Array(n * 1.5 | 0); by = new Float32Array(bx.length); br = new Uint16Array(bx.length); } REP = [ONE];
     const s = Math.max(-1, Math.min(1, w / 1.25)), c = -l * Math.sqrt(Math.max(0, 1 - s * s)), at = (d) => (l ? c * Math.cos(Math.PI * d) + s * Math.sin(Math.PI * d) : 0.25 * s), amp = Math.max(1.4, Math.min(7.5, B.len * 0.045));
     const hd = amp * (B.up ? 0.3 : 0.62) * at(1.75) + (m === 1 && !B.up ? -amp * 0.35 : 0), ta = Math.max(1.5, Math.min(11, B.tail * 0.17)), td = m === 1 ? ta * 0.9 : m === 2 ? ta * 0.45 : 0, ar = amp * 0.32 * at(1.4), hm = B.hem * 0.17;
     const J = LEGS[m] || LEGS[0], lk = m === 1 && B.atk && /roc|hawk|eagle|phoenix/.test(B.key) ? 0.25 : 1, sw = B.up ? 0.75 : 1, leg = (z, d) => [(J[0] * lk + J[2] * sw * at(1.2 + d)) * z, (J[1] * lk * (B.up && m !== 1 ? 0.6 : 1) + J[3] * sw * at(1.55 + d)) * z], N = leg(B.leg, 0), F = leg(B.leg, 0.22), fN = 1 - Math.cos(N[1] / Math.max(1, B.leg)), fF = 1 - Math.cos(F[1] / Math.max(1, B.leg)), dn = B.leg * (J[4] - 1) * (lk < 1 ? 0 : B.up ? 0.3 : 1);
     const T = new Float32Array(33); for (let i = 0; i < 33; i++) { const g = i / 32; T[i] = Math.round(g ** 1.35 * (ta * at(1.2 + 0.6 * g) + td)); }
-    for (let i = 0; i < n; i++) { let x = X[i], y = Y[i]; const g = B.g[i]; switch (B.c[i]) {
+    const SN = B.lg[2] && sway(B.lg[2], N[0], N[1], dn, fN, B.leg), SF = B.lg[3] && sway(B.lg[3], F[0], F[1], dn, fF, B.leg);
+    for (let i = 0; i < n; i++) { let x = X[i], y = Y[i]; br[i] = 0; const g = B.g[i]; switch (B.c[i]) {
       case 1: y += T[(g * 32) | 0]; break;
       case 5: y += Math.round(hd * g); break;
       case 6: y += Math.round(ar); break;
-      case 2: case 3: { const near = B.c[i] === 2, q = near ? N : F, a = Math.min(g, 0.5), b = Math.max(0, g - 0.5); x += Math.round(q[0] * a + q[1] * b); y += Math.round(dn * g - (near ? fN : fF) * B.leg * b); break; }
+      case 2: case 3: { const q = B.c[i] === 2 ? SN : SF, r = Math.max(0, Math.min(q.n, Math.round(y - q.y0))); x += q.X[r]; y += q.Y[r]; br[i] = q.k0 + r; break; }
       case 4: x += Math.round(hm * g * (at(1.45) - (m === 0 ? 0.7 : 0.15))); break; }
       bx[i] = x; by[i] = y; }
   }
@@ -233,8 +240,8 @@
       if (RAW[i]) c = RAW[i]; const soft = (c >>> 24) < 200; // (soft light: only where nothing solid is)
       const t = TT[i]; let zc = ZC[i], xx = X[i], bias = 0; let off = 0, down = 0; if (SL[i] === 3) off = OF[i]; else if (SL[i]) { off = OF[i] * (SL[i] === 4 ? 1 : sn > 0 ? cs + (1 - cs) * 0.85 : cs); if (sn > 0 || SL[i] === 4) { const zs = zc; zc = zc * ka + SK[i] * a; bias = BX[i] * sn + Math.hypot(BA[i] * sn, zs * cs) + 1 + 1.5 * a - (xx * sn + zc * cs); down = ((DX[i] + DA[i] * sg) - xx) * a * sn; } else { zc += 0.4; bias = OF[i] * sn; } }
       const hy = Y[i], c2 = dark(c, 0.86), r = RAW[i] ? 0.9 : 1, cF = r < 1 ? dark(c, r) : c;
-      const sk = SL[i] === 2 ? 9 : SK[i], in0 = -t + sk, in1 = t - sk, ax = xx * cs + ox + off, ad = xx * sn, lim = -t * 0.35, cD = r < 1 ? dark(c2, r) : c2, cA = AI[i] ? ((cF & 0xffffff) | 0xfe000000) >>> 0 : 0, kz = K * (cs - ka), y0 = hy + K * (ad + down) + oy + 0.5, kk = -hy * 0.03 + bias + ad + (S.LD ? S.LD[i] * sn : 0);
-      for (let z = -t; ; z += st) { if (z > in0 && z < in1) z = in1; if (z > t) z = t; const zz = zc + z, px = (ax - zz * sn) | 0, dep = kk + zz * cs, j = ((y0 + kz * zz) | 0) * w + px;
+      const rp = lb ? REP[br[i]] : ONE, sk = SL[i] === 2 ? 9 : SK[i], in0 = -t + sk, in1 = t - sk, ax = xx * cs + ox + off, ad = xx * sn, lim = -t * 0.35, cD = r < 1 ? dark(c2, r) : c2, cA = AI[i] ? ((cF & 0xffffff) | 0xfe000000) >>> 0 : 0, kz = K * (cs - ka), y0 = hy + K * (ad + down) + oy + 0.5, kk = -hy * 0.03 + bias + ad + (S.LD ? S.LD[i] * sn : 0);
+      for (let e = 0; e < rp.length; e += 2) for (let z = -t; ; z += st) { if (z > in0 && z < in1) z = in1; if (z > t) z = t; const zz = zc + z, px = (ax + rp[e] - zz * sn) | 0, dep = kk + zz * cs, j = ((y0 + rp[e + 1] + kz * zz) | 0) * w + px;
         if (soft) { if (!cb[j]) cb[j] = cF; } else if (dep > zb[j] && (un < 3 || hb[j] < 5 - un)) { zb[j] = dep; if (UN && un < 3) hb[j] = un; cb[j] = cA || (z * sg < lim && t > 1 ? cD : cF); }
         if (z >= t) break; }
     }

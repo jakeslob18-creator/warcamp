@@ -69,7 +69,7 @@
         c.globalAlpha = 1; G.txt(c, '$', sx, sy, '#ffd23a', 8, 'center', true); }
       if (!S || !S.has) return;
       const dt = S.last == null ? 0 : Math.max(0, Math.min(0.1, t - S.last)); S.last = t;
-      const px = G.W / 2 + 34, py = 20, pw = 46, ph = 15, tx = px + 9, ty = py + 7.5; // the purse pill
+      const px = Math.round(G.W / 2 + 40), py = 25, pw = 50, ph = 21, tx = px + 13, ty = py + 11; // the purse plaque, beside the "3 vs 4"
       const carried = EC.carried(B);
       let arrived = 0;
       for (const q of S.coins) { q.t += dt;
@@ -84,18 +84,19 @@
       S.drops = S.drops.filter((d) => d.t < 1.4);
       for (const d of S.drops) { const [sx, sy] = toScreen(d.x, d.y - d.z); c.globalAlpha = Math.max(0, 1 - d.t / 1.4); const w = Math.abs(Math.cos(d.t * 10)) * 5 + 1; c.fillStyle = GOLD_D; c.fillRect(sx - w / 2, sy - 2, w, 4); c.fillStyle = GOLD; c.fillRect(sx - w / 2, sy - 2, Math.max(1, w - 1), 3); } c.globalAlpha = 1;
       S.bump = Math.max(0, S.bump - dt * 4); S.lostT = Math.max(0, S.lostT - dt * 1.5);
-      c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(px, py, pw, ph);
-      if (S.lostT > 0) { c.fillStyle = `rgba(255,70,60,${0.45 * S.lostT})`; c.fillRect(px, py, pw, ph); }
+      if (G.plaque) G.plaque(c, px, py, pw, ph); else { c.fillStyle = 'rgba(10,6,12,0.55)'; c.fillRect(px, py, pw, ph); }
+      if (S.lostT > 0) { c.fillStyle = `rgba(255,70,60,${0.45 * S.lostT})`; c.fillRect(px + 2, py + 2, pw - 4, ph - 4); }
       const s = 1 + S.bump * 0.35; if (G.icons && G.icons.coin) c.drawImage(G.icons.coin, tx - 4.5 * s, ty - 4.5 * s, 9 * s, 9 * s);
-      G.txt(c, '$' + S.disp, px + 18, ty, S.lostT > 0.3 ? '#ff8a7a' : '#ffd23a', 11, 'left', true);
+      G.txt(c, '$' + S.disp, px + 21, ty, S.lostT > 0.3 ? '#ff8a7a' : '#ffd23a', 11, 'left', true);
     },
-    // the result-screen lines for a won fight: [label, amount]; BattleScene adds them to the purse with the rest
-    lines(B) {
+    // the result-screen lines for a won fight: [label, amount]; BattleScene adds them to the purse with the rest.
+    // paid: what the win has paid so far (the moneylender counts his interest on that too, after everybody else's pay)
+    lines(B, paid = 0) {
       const s = G.Run && G.Run.s; if (!s || !B) return [];
       const w = world(), groups = new Map();
       for (const u of B.units) if (u.team === 0 && u.def && u.def.econ && u.card && !u.def.hidden) { const k = cardKey(u); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(u); }
-      const out = [];
-      for (const us of groups.values()) {
+      const out = [], sum = () => out.reduce((a, l) => a + l[1], 0), lend = (us) => us[0].def.econ === 'lend';
+      for (const us of [...groups.values()].sort((a, b) => lend(a) - lend(b))) {
         const d = us[0].def, T = tierOf(us[0]), alive = us.filter((u) => u.alive);
         const purse = alive.reduce((a, u) => a + (u.purse || 0), 0);
         if (d.econ === 'pick') out.push(['Pickpocketed', E.pickBase[T - 1] + w * E.perWorld + purse]); // (these two pay their base even when they fell)
@@ -104,7 +105,7 @@
         else if (d.econ === 'golem') out.push(['Coins off the golem', E.golemBase[T - 1] + purse]);
         else if (d.econ === 'wages') out.push(["Paymaster's wages", E.wages[T - 1] + w * E.perWorld]);
         else if (d.econ === 'dividend') out.push(["Coin Baron's dividend", E.dividend[T - 1] + w * E.perWorldBig]);
-        else if (d.econ === 'lend') out.push(["Moneylender's interest", E.lendBase[T - 1] + Math.min(E.lendCap[T - 1], Math.floor((s.money || 0) / E.lendPer[T - 1]))]);
+        else if (d.econ === 'lend') out.push(["Moneylender's interest", E.lendBase[T - 1] + Math.min(E.lendCap[T - 1], Math.floor(((s.money || 0) + paid + sum()) / E.lendPer[T - 1]))]);
       }
       // one purse per fight: over the cap, the biggest line gives up a dollar at a time (so nobody's pay is wiped out)
       let over = out.reduce((a, l) => a + l[1], 0) - E.fightCap[w]; const full = new Set();

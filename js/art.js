@@ -486,13 +486,15 @@ G.Art = (() => {
     const ck = key + '|' + tier;
     if (cache[ck]) return cache[ck];
     const set = { tier };
-    const reg = REG[key]; if (reg && reg.opts.live) { set.live = reg.opts.live; set.limp = reg.opts.limp; } // live(u, time, set): a unit that picks its own frame moment by moment (the hydra; G.unitFrame); limp(set): the frame its body falls from (js/ragdoll.js pick)
+    const reg = REG[key]; if (reg && (reg.opts.live || reg.opts.limp)) { set.live = reg.opts.live; set.limp = reg.opts.limp; } // live(u, time, set): a unit that picks its own frame moment by moment (the hydra; G.unitFrame); limp(set): the frame its body falls from (js/ragdoll.js pick)
     const gen0 = makeGen(key, tier), gen = (pose) => withLayers(() => gen0(pose));
     set.walk = [0, 1, 2, 3].map((w) => gen({ walk: w }));
     set.atk = [gen({ atk: 1 }), gen({ atk: 2 })];
     // extra attack animations (e.g. a dragon's claw swipe and tail lash): opts.atkVars names them, the generator reads pose.atkVar
     if (reg && reg.opts.atkVars) { set.atkV = {}; for (const v of reg.opts.atkVars) set.atkV[v] = [gen({ atk: 1, atkVar: v }), gen({ atk: 2, atkVar: v })]; }
-    set.unarmed = [0, 1, 2, 3].map((w) => gen({ walk: w, unarmed: true }));
+    // (drawn when first asked for: the empty hands and the raised shield below; a walk has its own steps, js/gait.js)
+    const lazy = (mk) => { const L = []; for (let w = 0; w < 4; w++) Object.defineProperty(L, w, { enumerable: true, configurable: true, get: () => { const f = mk(w); Object.defineProperty(L, w, { value: f, enumerable: true, writable: true, configurable: true }); return f; } }); return L; };
+    set.unarmed = lazy((w) => gen({ walk: w, unarmed: true }));
     Object.defineProperty(set, '_gen', { value: gen, enumerable: false }); // (kept for frames made on demand: unarmedAtk)
     if (reg ? reg.opts.throwPose : SPEC[key] && SPEC[key].weapon !== 'bow') set.throw = [gen({ throw: 1 }), gen({ throw: 2 })]; // a throw: [cocked back, let fly] (rigs that draw pose.throw; battle.js throwAct)
     if (reg ? reg.opts.fly : DRAGONS[key]) set.fly = [gen({ wing: 1, walk: 0 }), gen({ wing: 2, walk: 0 }), gen({ wing: 1, atk: 1 }), gen({ wing: 2, atk: 1 })]; // [3]: striking / breathing with the wings down, so wings keep beating
@@ -500,7 +502,7 @@ G.Art = (() => {
     if (reg ? reg.opts.shoot : SPEC[key] && SPEC[key].weapon === 'bow') set.shoot = gen({ shoot: true });
     if (set.shoot && set.fly && reg && reg.opts.shoot) set.flyShoot = [gen({ wing: 1, walk: 0, shoot: true }), gen({ wing: 2, walk: 0, shoot: true })]; // casting while flying (wings keep beating)
     // shield bearers that block: [raising, shield up] × the four walk frames (the legs keep stepping behind the shield)
-    if (reg && reg.opts.block && (typeof reg.opts.block !== 'function' || reg.opts.block(tier))) set.block = [1, 2].map((lv) => [0, 1, 2, 3].map((w) => gen({ walk: w, block: lv })));
+    if (reg && reg.opts.block && (typeof reg.opts.block !== 'function' || reg.opts.block(tier))) set.block = [1, 2].map((lv) => lazy((w) => gen({ walk: w, block: lv })));
     set.h = set.walk[0].h;
     set.face = set.walk[0].face;
     return (cache[ck] = set);
@@ -790,6 +792,24 @@ G.Art = (() => {
         for (let x = 6; x <= 9; x++) P.px(x, 9, H); P.px(5, 10, H);
         for (let x = 5; x <= 10; x++) P.px(x, 13, S); P.px(4, 12, S); P.px(11, 12, S); P.px(7, 13, D); P.px(8, 13, D);
         break; }
+      case 'leaf': { // plants: a broad leaf on a thorned stem, its pale midrib running up to the tip, lit from the top left
+        const K = { l: '#a6ecbe', L: '#6fd49a', m: '#3fae7a', d: '#2a8260', D: '#1c5c48', v: '#d8f6d0', t: '#8a5a34', T: '#5e3a20', r: '#ff6a86', R: '#c8345a' };
+        ['................',
+          '...........lLm..',
+          '.......lLLmmmvm.',
+          '.....lLLLmmmvmd.',
+          '....lLLvmmmvmdd.',
+          '...lLLmmvmvmddD.',
+          '..lLLvmmmvvdddD.',
+          '..LLmmvmvmdvddD.',
+          '..LmmmmvvdddvD..',
+          '..mmmvmvdvddDD..',
+          '..mmmmvddddvD...',
+          '...mmvtdddDD....',
+          '....vt.DDD......',
+          '.rRtt...........',
+          '..rtT...........',
+          '..tT............'].forEach((r, y) => { for (let x = 0; x < 16; x++) if (K[r[x]]) P.r(x, y, 1, 1, K[r[x]]); }); } break;
       case 'question': { // a crisp pixel '?': two-pixel stroke with a proper hook, a separate dot, dark outline, soft shading
         P.e(8, 8, 6.7, 6.7, '#2457c4'); P.e(8, 8.4, 5.7, 5.4, '#3d8bff'); P.e(6.4, 5.4, 2.8, 1.7, '#78b4ff');
         const Q = [[6, 3], [7, 3], [8, 3], [9, 3], [5, 4], [6, 4], [9, 4], [10, 4], [5, 5], [6, 5], [9, 5], [10, 5], [9, 6], [10, 6], [8, 7], [9, 7], [7, 8], [8, 8], [7, 9], [8, 9], [7, 11], [8, 11], [7, 12], [8, 12]];
@@ -861,7 +881,7 @@ G.Art = (() => {
   const pcache = {};
   function portrait(key, tier = 1) {
     tier = Math.max(1, Math.min(3, tier | 0 || 1));
-    const ck = key + '|' + tier;
+    const ck = key + '|' + tier, own = REG[key] && REG[key].opts.portrait; if (own) return pcache[ck] || (pcache[ck] = own(tier)); // (a sprite may sit for its card turned toward you: js/units/plants3.js)
     if (cache[ck]) return cache[ck].walk[0];
     return pcache[ck] || (pcache[ck] = makeGen(key, tier)({ walk: 0 }));
   }
@@ -946,10 +966,6 @@ Object.assign(G.SPRITE_PAD, {
   gob_worgrider: [[0, 0, 0, 2], [0, 0, 0, 3], [0, 0, 1, 4]],
   goblin_king: [null, [12, 0, 0, 0], [16, 0, 0, 0]],
   goblin_minion: [null, [0, 0, 0, 2], null],
-  mimic_gold: [[0, 5, 3, 2], [0, 5, 3, 2], [2, 5, 3, 2]],
-  mimic_iron: [[0, 5, 3, 2], [0, 5, 3, 2], [2, 5, 3, 2]],
-  mimic_wood: [[0, 5, 3, 0], [0, 5, 3, 0], [2, 5, 3, 0]],
-  mimicling: [0, 5, 3, 0],
   orc: [null, null, [0, 0, 0, 2]],
   sentinel: [null, [0, 0, 1, 2], [0, 0, 1, 2]],
   troll: [null, null, [4, 0, 0, 0]],

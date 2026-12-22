@@ -115,7 +115,7 @@
   }
 
   // ---------- encyclopedia ----------
-  const RACE_ORDER = ['Goblins', 'Orcs', 'Humans', 'Elves', 'Dragonkind', 'Beasts', 'Giants', 'Constructs', 'Undead', 'Demons', 'Aberrations', 'Angels'];
+  const RACE_ORDER = ['Goblins', 'Orcs', 'Humans', 'Elves', 'Dragonkind', 'Beasts', 'Plants', 'Giants', 'Constructs', 'Undead', 'Demons', 'Aberrations', 'Angels'];
   const rIdx = (r) => { const i = RACE_ORDER.indexOf(r); return i < 0 ? 99 : i; };
   const rarIdx = (r) => (G.RAR[r] ? G.RAR[r].idx : 0);
   function lists() {
@@ -135,6 +135,7 @@
     for (const [kind, jumbo] of [['unit', false], ['unit', true], ['spell', false], ['spell', true]])
       out.push({ id: `pack_${kind}${jumbo ? '_jumbo' : ''}`, kind: 'pack', grp: 'Packs', pack: { kind, jumbo }, d: { name: `${jumbo ? 'Jumbo ' : ''}${kind === 'spell' ? 'Magic' : 'Creature'} Pack` } });
     for (const kind of ['unit', 'spell']) out.push({ id: `pack_${kind}_elite`, kind: 'pack', grp: 'Packs', pack: { kind, jumbo: true, elite: true }, d: { name: `Elite ${kind === 'spell' ? 'Magic' : 'Creature'} Pack` } });
+    if (G.RELIC_PACK) out.push({ id: 'pack_relic', kind: 'pack', grp: 'Packs', pack: { kind: 'relic' }, d: { name: 'Relic Pack' } });
     out.push({ id: 'scroll', kind: 'scroll', grp: 'Other', item: { type: 'scroll' }, d: { name: 'Spell Scroll' } });
     out.push({ id: 'muster', kind: 'muster', grp: 'Other', item: { type: 'muster' }, d: { name: 'Muster Horn' } });
     return out;
@@ -231,7 +232,7 @@
       }
       c.restore();
       // scroll bar
-      const ms = maxScroll(); if (ms > 0) { const vh = G.H - TOP, bh = Math.max(24, vh * vh / contentH), by = TOP + (vh - bh) * (st.scroll / ms); c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(G.W - 6, TOP, 4, vh); c.fillStyle = '#b08a2a'; c.fillRect(G.W - 6, by, 4, bh); }
+      const ms = maxScroll(), vh = G.H - TOP, bh = Math.max(24, vh * vh / contentH); if (ms > 0) { const by = TOP + (vh - bh) * (st.scroll / ms), hot = G.over(G.W - 14, TOP, 14, vh); c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(G.W - 8, TOP, 7, vh); c.fillStyle = '#140c10'; c.fillRect(G.W - 8, by, 7, bh); c.fillStyle = hot ? '#d8ae3e' : '#b08a2a'; c.fillRect(G.W - 7, by + 1, 5, bh - 2); c.fillStyle = 'rgba(255,240,180,0.55)'; c.fillRect(G.W - 7, by + 1, 1, bh - 2); }
       // drag to scroll, tap to open
       const gridDown = (x0, y0) => { const s0 = st.scroll; let ly = y0, lt = performance.now(); vel = 0;
         G.input.drag = { move: (mx, my) => { const n = performance.now(); vel = -(my - ly) * 16 / Math.max(8, n - lt); ly = my; lt = n; st.scroll = Math.max(0, Math.min(maxScroll(), s0 - (my - y0))); },
@@ -245,6 +246,7 @@
       if (opts.pick) for (const L2 of layout) { if (L2.head) continue; const y = oy + L2.y; if (y + CH < TOP || y > G.H) continue;
         const it = items[L2.i], key = it.id + ':' + st.tier; let cd = pickInfo.get(key); if (!cd) pickInfo.set(key, (cd = card(it)));
         G.hit(L2.x, Math.max(TOP, y), CW, Math.min(CH, y + CH - TOP), { info: cd, down: gridDown }); }
+      if (ms > 0) G.scrollBar(G.W - 16, TOP, 16, vh, bh, () => st.scroll / ms, (k) => { vel = 0; st.scroll = k * ms; }); // (the bar itself can be dragged: it goes the way the finger goes)
     }
     // ---- tap the card art: the unit as it looks in battle, animated on a patch of its own biome's ground ----
     // A tiny real battle (G.Battle) is built for it but never started: each frame the preview sets the units' gait / swing
@@ -268,7 +270,8 @@
       us.forEach((u, i) => { u.face = 1; u.anim = i * 1.3; u._wph = i * 0.37; if (fly) u.alt = 22; });
       // the acts it cycles through: walk (or fly), stand, then each kind of attack it has
       const vars = [null].concat(Object.keys((fly ? S.flyAtkV : S.atkV) || {})), acts = [[fly ? 'Flying' : 'Walking', 2.4, 'move'], [fly ? 'Hovering' : 'Standing', 1.0, 'idle']];
-      vars.forEach((v) => acts.push([v ? `${v[0].toUpperCase()}${v.slice(1)} attack` : def.ranged ? 'Attacking (ranged)' : 'Attacking', 1.3, 'atk', v]));
+      if (def.previewActs) acts.splice(0, 9, ...def.previewActs); // (one with a clock of its own, that never walks: the Gorgebloom)
+      else vars.forEach((v) => acts.push([v ? `${v[0].toUpperCase()}${v.slice(1)} attack` : def.ranged ? 'Attacking (ranged)' : 'Attacking', 1.3, 'atk', v]));
       // the crop: every frame it can show, at its place on the field (plus altitude), with some ground around it
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       const frames = [].concat(S.walk || [], S.atk || [], S.shoot ? [S.shoot] : [], S.fly || [], S.flyShoot || [], ...Object.values(S.atkV || {}), ...Object.values(S.flyAtkV || {}), S.fly && G.Turn && G.Turn.reach ? G.Turn.reach(S) : []).filter((f) => f && f.c);
@@ -292,6 +295,7 @@
       for (const a of prev.acts) { if (k < a[1]) { act = a; break; } k -= a[1]; }
       B.time = el;
       for (const u of prev.us) {
+        if (act[2] === 'own') { G.PASSIVES[def.passive].preview(u, act, k); continue; }
         u.moving = act[2] === 'move' && !prev.fly; u.walkVis = null; if (u.moving) u.anim += G.Motion ? G.Motion.animStep(u, u.speed * dt, dt) : dt * Math.max(4, u.speed / 5); // walking on the spot at its battle pace (legs as if covering ground at its speed), whatever the frame rate
         u.atkVar = act[3] || null; u.swingKind = null;
         if (act[2] === 'atk') { const per = 0.55, ph = k % per; u.swing = ph < 0.3 ? 0.3 - ph : 0; } else u.swing = 0;
@@ -338,9 +342,9 @@
       const cd = card(it), def = it.d;
       G.panel(c, 10, 40, G.W - 20, G.H - 48, '#211826', '#140c10', G.RAR[def.rarity].color);
       // the card, a line of flavor beneath it in italics (js/flavor.js), then the tiers; the card is a little smaller to make room
-      const FL = !!G.flavorOf, ccw = FL ? 116 : 132, cch = FL ? 162 : 184;
-      G.drawCard(c, cd, 90 - ccw / 2, FL ? 50 : 52, ccw, cch, { time: t });
-      if (FL) G.flavorText(c, G.flavorOf(it), 90, 222, 146, { size: 9.5, min: 8, lines: 2, col: '#d8c8a0' });
+      const FL = !!G.flavorOf, ccw = FL ? 110 : 128, cch = FL ? 153 : 178;
+      G.drawCard(c, cd, 90 - ccw / 2, FL ? 57 : 58, ccw, cch, { time: t });
+      if (FL) G.flavorText(c, G.flavorOf(it), 90, 222, 132, { size: 9.5, min: 8, lines: 2, col: '#d8c8a0' });
       const ty0 = FL ? 254 : 250, trs = FL ? 19 : 20;
       // tier names under the card (units)
       if (it.spell && G.spellLabel) { for (let i = 1; i <= 3; i++) { const on = st.tier === i, w = 128, x = 26, yy = ty0 + (i - 1) * trs; // spell tiers: what each does
@@ -371,7 +375,7 @@
       G.hit(20, 48, 140, 192, { down: (x0) => { G.input.drag = { move: () => {}, drop: (mx, my, moved) => { if (moved && Math.abs(mx - x0) > 24) o.step(mx < x0 ? 1 : -1); else if (!moved) openPreview(it); } }; } });
     }
     // ---- items ----
-    const packN = (p) => (p.kind === 'spell' ? 3 : 4) + (p.jumbo ? 2 : 0); // choices in a pack (the Overstuffed Packs relic adds one)
+    const packN = (p) => (p.kind === 'relic' || p.kind === 'spell' ? 3 : 4) + (p.jumbo ? 2 : 0); // choices in a pack (the Overstuffed Packs relic adds one)
     const itemCol = (it) => (it.kind === 'relic' ? '#ffc531' : it.kind === 'gem' ? G.gemInfo(it.item.rarity).color : it.kind === 'pack' ? (it.pack.jumbo ? '#ffc531' : it.pack.kind === 'spell' ? '#8ab8ff' : '#ff9a6a') : it.kind === 'scroll' ? '#e8d8a8' : '#6aa8ff');
     const infoCache = new Map();
     function itemInfo(it) { // the tooltip info for an item tile (the tooltip already knows relics, gems, packs and the horn)
@@ -399,15 +403,16 @@
       const f = [];
       if (it.kind === 'relic') {
         const r = G.RELICS[it.item.id];
-        f.push(['What it does', r.desc]); f.push(['Lasts', 'The whole run. Relics stack with each other.']);
-        f.push(['Where to find it', 'One relic waits in every shop after a battle ($20, half price in 1-1). Elite merchants sometimes stock one ($18). Every mimic\'s hoard holds one: beat the mimic in a Treasure Chest or the swarm in a Treasure Trove.']);
+        f.push(['What it does', G.relicText(r.id)]); f.push(['Lasts', 'The whole run. Relics stack with each other.']);
+        f.push(['Where to find it', `${r.from ? `Only once you own the ${G.RELICS[r.from].name}. ` : ''}One relic waits in every shop after a battle (this one: $${G.relicGrade(r.id).price}, half price in 1-1). Elite merchants sometimes stock one, and a rare Relic Pack shows three. Every mimic's hoard holds one: beat the mimic in a Treasure Chest or the swarm in a Treasure Trove.`]);
       } else if (it.kind === 'gem') {
         const pz = it.item.rarity === 'prismatic', nm = G.gemInfo(it.item.rarity).name, price = { uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }[it.item.rarity];
-        f.push(['What it does', pz ? 'Evolves any unit one tier, whatever its rarity, no duplicate needed. Tap the gem, then the unit.' : `Evolves any ${nm.toLowerCase()} unit one tier, no duplicate needed. Tap the gem, then the unit.`]);
+        f.push(['What it does', pz ? 'Evolves any unit or spell one tier, whatever its rarity, no duplicate needed. Tap the gem, then the card.' : `Evolves any ${nm.toLowerCase()} unit or spell one tier, no duplicate needed. Tap the gem, then the card.`]);
         f.push(['Limits', 'Mythic units never evolve, and a tier III unit is already at its peak.']);
         f.push(['Where to find it', pz ? `Rare: about 3 stage bosses in 10 leave one in their hoard, now and then a treasure cache, Treasure Trove or Treasure Chest holds one, and elite merchants sometimes sell one for about $${price}.` : `Treasure caches, Treasure Troves and Treasure Chests on the map, mimic hoards, fortress strongboxes, events and loot at sea${price ? `; elite merchants sell them for about $${price}` : ''}.`]);
       } else if (it.kind === 'pack') {
         const p = it.pack, n = packN(p);
+        if (p.kind === 'relic') { f.push(['What it does', `Open it and choose 1 of ${n} relics to keep. Relics for the species in your warband turn up more often. The Overstuffed Packs relic shows one more.`]); f.push(['Price', `$${G.RELIC_PACK.price}. A rare find: about 1 shop in ${Math.round(1 / G.RELIC_PACK.chance)} has one in place of a booster pack.`]); return f; }
         if (p.elite) {
           f.push(['What it does', `Open it and choose 1 of ${n} ${p.kind === 'spell' ? 'spells' : 'units'} to keep, every one rare or better. Always jumbo. The Overstuffed Packs relic shows one more.`]);
           f.push(['Price', `$${G.ELITE_PACK_PRICE[p.kind]} at elite merchants from world 2 on (one Creature and one Magic pack each visit). Epic and up come at the merchant's tripled odds, 6x with the Four-Leaf Clover.`]);
@@ -431,7 +436,7 @@
       const aw = 112, ah = it.kind === 'pack' ? 150 : 112, ax = 90 - aw / 2, ay = 56;
       if (it.kind === 'pack') { if (G.drawPack) G.drawPack(c, it.pack.kind, ax, ay, aw, ah, t, { jumbo: it.pack.jumbo, elite: it.pack.elite }); }
       else if (G.drawItem) G.drawItem(c, it.item, ax, ay, aw, ah, t);
-      if (G.flavorText && G.flavorOf) G.flavorText(c, G.flavorOf(it), 90, ay + ah + 18, 150, { size: 9.5, min: 8, lines: 3, col: '#d8c8a0' });
+      if (G.flavorText && G.flavorOf) G.flavorText(c, G.flavorOf(it), 90, ay + ah + 18, 132, { size: 9.5, min: 8, lines: 4, col: '#d8c8a0' });
       // the facts
       const tx = 176, tw = G.W - tx - 26; let y = 60;
       G.txt(c, it.d.name, tx, y, col, 17, 'left', true, true); y += 18;

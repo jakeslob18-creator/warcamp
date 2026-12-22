@@ -270,11 +270,11 @@
     T.bleed = (x, y, amt, col) => { if (!onDeck(x, y)) return; const red = !col || col === 'red'; const i = cell(x, y); if (i >= 0 && red) blood[i] = Math.min(1.5, blood[i] + amt); // (only real blood is tracked about by feet)
       const a = clamp(0.25 + amt * 0.5, 0, 0.75) * (red ? 1 : col[3]); dg.fillStyle = red ? `rgba(${110 + (R() * 30 | 0)},8,10,${a})` : `rgba(${col[0]},${col[1]},${col[2]},${a})`; dg.beginPath(); dg.ellipse(x + (R() - 0.5) * 2, y, 1.5 + amt * 5 + R() * 2, 0.8 + amt * 1.6, 0, 0, 7); dg.fill();
       const sy = seamY(y); if (Math.abs(sy - y) < 4 && amt > 0.2 && (red || col[3] >= 0.8)) { dg.fillStyle = red ? `rgba(90,4,6,${a * 0.8})` : `rgba(${col[0] * 0.8 | 0},${col[1] * 0.8 | 0},${col[2] * 0.8 | 0},${a * 0.8})`; dg.fillRect(Math.round(x - amt * 9), sy, Math.round(amt * 18) + 1, 1); } }; // a spill runs along the seam
-    T.footstep = (x, y, ang, size, kind2 = 'boot') => {
+    T.footstep = (x, y, ang, size, kind2 = 'boot', flat = 1) => {
       if (!onDeck(x, y)) return; const i = cell(x, y), bl = i >= 0 ? blood[i] : 0;
       const s = Math.max(1.6, size), ca = Math.cos(ang), sa = Math.sin(ang), rr = Math.ceil(s * 0.7) + 2;
       dg.fillStyle = bl > 0.05 ? `rgba(110,10,12,${clamp(0.2 + bl * 0.5, 0, 0.7)})` : `rgba(40,24,12,${s >= 6 ? 0.2 : 0.11})`; // tracked blood, or the damp print of a sea-wet foot
-      for (let py = (y - rr) | 0; py <= y + rr; py++) for (let px = (x - rr) | 0; px <= x + rr; px++) { const dx = px + 0.5 - x, dy = py + 0.5 - y, u = (dx * ca + dy * sa) / s, v = (-dx * sa + dy * ca) / s; if (inFoot(u, v, kind2, s)) dg.fillRect(px, py, 1, 1); }
+      for (let py = (y - rr) | 0; py <= y + rr; py++) for (let px = (x - rr) | 0; px <= x + rr; px++) { const dx = px + 0.5 - x, dy = (py + 0.5 - y) / flat, u = (dx * ca + dy * sa) / s, v = (-dx * sa + dy * ca) / s; if ((G.footShape || inFoot)(u, v, kind2, s)) dg.fillRect(px, py, 1, 1); }
       if (bl > 0.05) { // the blood is carried away on the feet: the next prints fade
         for (let k = 1; k <= 3; k++) { const j = cell(x + ca * k * 4, y + sa * k * 4); if (j >= 0) blood[j] = Math.max(blood[j], bl * (0.7 - k * 0.15)); } blood[i] *= 0.8; } };
     T.crater = (x, y, r) => { if (!onDeck(x, y)) return; r = Math.max(3, Math.min(14, r)); // splintered planks: a dark hole with torn, pale edges
@@ -722,10 +722,10 @@
         const tame = G.tameRarity ? G.tameRarity(st) : 'rare', up = (r, k) => G.RARITIES[clamp(G.RAR[r].idx + k, 0, 4)].id;
         L.gold = kind === 'pirates' ? 26 + 5 * st + ((rnd() * 11) | 0) : kind === 'merfolk' ? 22 + 5 * st + ((rnd() * 11) | 0) : 30 + 6 * st + ((rnd() * 13) | 0);
         if (RN().has('treasuremap')) L.gold += 8;
-        const left = Object.keys(G.RELICS).filter((r) => !s.relics.includes(r)); L.relic = left.length ? RN().pick(left) : null;
+        L.relic = RN().pickRelic();
         if (!L.relic || kind === 'turtle') L.gem = kind === 'turtle' ? up(tame, 1) : tame;
         let g = 0; while (L.cards.length < 3 && g++ < 40) { const cd = RN().randomCard('unit', 'special'); if (!L.cards.some((o) => o.id === cd.id)) L.cards.push(cd); }
-        s.money += L.gold; if (L.relic) s.relics.push(L.relic); if (L.gem) s.gems.push(L.gem);
+        s.money += L.gold; if (L.relic) { s.relics.push(L.relic); RN().gotRelic(L.relic); } if (L.gem) s.gems.push(L.gem);
         const rec = (v.haul || []).map((h) => h.card).find((cd) => cd); if (rec && !v.fishCardTaken && !L.cards.some((o) => o.id === rec.id)) { L.cards.push(rec); v.fishCardTaken = true; } // the drowned recruit joins the line-up
       }
       // the fishing haul (already paid as it came aboard)
@@ -837,7 +837,7 @@
     ['fish', 'A Fat Fish', 28, 'Sold at the next port'],
     ['chest', 'Treasure Chest', 12, 'Gold, crusted with barnacles'],
     ['gem', 'Sunken Gem', 10, 'An evolve gem from the sea floor'],
-    ['bottle', 'Message in a Bottle', 12, 'A smuggler\'s note... and a few coins'],
+    ['bottle', 'Message in a Bottle', 12, 'A soggy note, and a few coins'],
     ['card', 'Drowned Recruit', 4, 'A soldier fished out of the sea joins up'],
   ];
   const GEMW = [['common', 40], ['uncommon', 30], ['rare', 18], ['epic', 9], ['legendary', 3]];
@@ -857,6 +857,7 @@
     return o;
   }
   SEA._rollCatch = rollCatch; // (test scripts: the catch odds)
+  SEA.nextNote = () => nextNote(); SEA.readNote = (s) => readNote(s); // (and the bottles' notes)
   // tiny catch icons (16x16)
   function catchIcon(id) {
     const key = 'ci:' + id; if (CACHE.has(key)) return CACHE.get(key); const [c, g] = A.canvas(16, 16), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
@@ -869,64 +870,308 @@
   }
   const iconOf = (it) => it.id === 'chest' ? G.icons.chest : it.id === 'gem' ? G.gemIcon[it.gem] : catchIcon(it.id);
 
-  // ---- the anglers' little rods ----
-  // the frame a unit fishes in (its weapon put away) and where it holds the rod: its hand; failing a marked one, the end of
-  // its near arm as drawn; a beast without arms holds it in its jaws. { f, x, y (from the anchor), jaws, len }
-  const gripOf = (cd, sp) => {
-    const def = (cd && G.UNITS[cd.id]) || {}, f = (sp.unarmed && sp.unarmed[0]) || sp.walk[0], h = sp.h || f.ay, len = clamp(h * 0.62, 12, 30), body = G.bodyOf ? G.bodyOf(def, sp) : 'biped';
-    if (f.hand) { const q = G.handPt(f); return { f, x: q[0], y: q[1], len }; }
-    if (!/quad|spider|serpent|blob/.test(body)) try { const L = (A.record && A.record(f)) || [], W = f.c.width, m = L.filter((l) => l.name === 'armN'); // (js/art.js: the parts it is drawn from)
-      const P = []; for (const l of m) for (let i = 0; i < l.px.length; i++) if ((l.px[i] >>> 24) > 120) P.push([i % W, (i / W) | 0]);
-      if (P.length > 6) { P.sort((a, b) => a[1] - b[1]); const n = Math.max(3, P.length >> 3), sx = P.slice(0, n).reduce((a, q) => a + q[0], 0) / n, sy = P.slice(0, n).reduce((a, q) => a + q[1], 0) / n; // the shoulder, then the far end of the arm
-        P.sort((a, b) => Math.hypot(b[0] - sx, b[1] - sy) - Math.hypot(a[0] - sx, a[1] - sy)); const e = P.slice(0, n); return { f, x: e.reduce((a, q) => a + q[0], 0) / n - f.ax, y: e.reduce((a, q) => a + q[1], 0) / n - f.ay, len }; } } catch (e) { /* no layers to read */ }
-    if (f.face) return { f, x: f.face.x - f.ax + f.face.r * 0.72, y: f.face.y - f.ay + f.face.r * 0.42, jaws: true, len };
-    const q = G.holdPoint ? G.holdPoint({ spr: sp }, f) : [4, -h * 0.4]; return { f, x: q[0], y: q[1], len };
+  // ---- the anglers: how every creature holds its little rod ----
+  // A creature with arms holds the rod in its near hand: the arm is lifted off its drawing (js/art.js record: the layers it is
+  // painted from) and bent again at the shoulder and elbow for each moment of a cast, so the hand really carries the rod. A
+  // beast has it in its jaws, an elephant in its trunk: the head (or the trunk) gives with the rod. What has neither has it
+  // lashed on. The rod always runs out ahead: angler() looks for a hold and an angle that keep it off the body in every pose.
+  //   HOLD[unit]: what its own drawing doesn't tell. by: 'arm' | 'jaws' | 'trunk' | 'lash' | 'crew' (a crewman's own arm, drawn
+  //   here) | 'vine' (a tendril put out for it: any plant whose drawing has no arm) | 'paw' (the foremost hand of its rig, where
+  //   it rests), at: [x, y] the grip from its feet or the crewman's shoulder, row: how high up its front edge (of its height),
+  //   of: the layer whose end it is, armed: fish in its everyday picture, keep: its weapon is part of it
+  const HOLD = {
+    war_elephant: { by: 'trunk', armed: true }, hawk_riders: { by: 'arm', armed: true }, eagle_knight: { by: 'arm', armed: true },
+    goblin_cannon: { by: 'jaws', keep: true, of: 'weaponN' }, goblin_mech: { keep: true }, goblin_stomper: { keep: true }, // (down the cannon's muzzle; in the machine's own fist)
+    goblin_gyrocopter: { by: 'crew', at: [6, -18], l: 5 }, goblin_blimp: { by: 'crew', at: [14, -26], l: 5, len: 20 },
+    giant_spiders: { by: 'lash' }, spiderling: { by: 'lash' }, spider_queen: { by: 'lash' }, // spun to the knee of a front leg with their own silk
+    intellect_devourer: { by: 'lash' }, giant_scorpion: { by: 'jaws' }, glabrezu: { by: 'jaws', at: [31, -31] }, wyvern_rider: { by: 'jaws' }, // (the wyvern's jaws: its neck is in its rider's way)
+    gibbering_mouther: { by: 'jaws', row: 0.42 },
+    flytrap: { by: 'jaws' }, strangler_vine: { by: 'jaws' }, prickleback: { by: 'jaws' }, gorgebloom: { by: 'jaws', row: 0.44 }, ent: { by: 'paw' },
   };
-  // a little rod: cork grip and a brass reel at the hand, a slim cane tapering to a ringed tip that bends under load.
-  // a: its angle, bow: how hard the tip is pulled down (px). Returns the tip
-  const drawRod = (c, x, y, len, a, bow) => {
-    const dx = Math.cos(a), dy = Math.sin(a), at = (d) => { const k = Math.max(0, d / len); return [x + dx * d, y + dy * d + bow * k * k]; }, dot = (d, w, col, oy = 0) => { const [px, py] = at(d); c.fillStyle = col; c.fillRect(Math.round(px - w / 2), Math.round(py - w / 2 + oy), w, w); };
-    for (let d = -3; d <= len; d += 0.8) dot(d, d < len * 0.55 ? 3 : 2, '#22140a'); // its outline
-    for (let d = -3; d <= len; d += 0.8) dot(d, d < 3 ? 2 : 1, d < 3 ? '#c89a62' : d < len * 0.55 ? '#9a6636' : '#c89454');
-    for (const k of [0.35, 0.68]) dot(len * k, 1, '#ffe9a8'); dot(len, 1, '#f4f6fa');
-    { const [rx, ry] = at(3.5), ux = -dy, uy = dx, s = ux * 0 + uy > 0 ? 1 : -1; c.fillStyle = '#22140a'; c.fillRect(Math.round(rx + ux * 2 * s) - 2, Math.round(ry + uy * 2 * s) - 1, 4, 4); c.fillStyle = '#d8a83a'; c.fillRect(Math.round(rx + ux * 2 * s) - 1, Math.round(ry + uy * 2 * s), 2, 2); } // the reel, slung under the cane
+  const PUT_BY = /^(weapon|shield)[NF]$|^unseen/; // weapons and shields are put away for the day
+  const SOFT = /^(glow|halo)$/; // (light: no body of its own)
+  // key poses. arm: upper arm and forearm (0 ahead, PI / 2 straight down); jaws: how far the head gives, in tenths of its
+  // reach; an: the rod's angle
+  const POSES = {
+    rest: { a: 1.15, b: -0.25, x: 0, y: 0, an: -0.95 }, back: { a: 0.75, b: -0.8, x: -1, y: -0.7, an: -2.1 }, fwd: { a: 0.6, b: 0.02, x: 0.9, y: 0.35, an: -0.5 },
+    wait: { a: 1.0, b: -0.16, x: 0.15, y: 0, an: -0.8 }, reel: { a: 1.2, b: -0.6, x: -0.7, y: -0.6, an: -1.35 },
+    bite: { a: 0.82, b: 0.04, x: 0.7, y: 0.5, an: -0.66 } };
+  const lum4 = (v) => (v & 255) + ((v >>> 8) & 255) + ((v >>> 16) & 255);
+  // the picture without its near arm (and its weapons), and that arm on its own
+  function lift(f, limb, keep) {
+    const w = f.c.width, h = f.c.height, n = w * h, D = new Uint32Array(f.c.getContext('2d').getImageData(0, 0, w, h).data.buffer.slice(0));
+    const L = ((A.record && A.record(f)) || []).filter((l) => !/^unseen/.test(l.name) && !SOFT.test(l.name)), put = L.map((l) => !keep && PUT_BY.test(l.name)), mine = L.map((l) => !!limb && l.name === limb);
+    const on = (l, i) => (l.px[i] >>> 24) > 110, body = new Uint32Array(n), arm = new Uint32Array(n), solid = new Uint8Array(n), old = new Uint8Array(n); let ink = 0xff100c14, most = 0; const cn = new Map();
+    const lone = [], near = new Uint8Array(n), Q = []; // (loose: painted by no layer. Its outline, or light)
+    for (let i = 0; i < n; i++) { let top = -1, under = -1, a = -1; for (let k = 0; k < L.length; k++) if (on(L[k], i)) { top = k; if (mine[k]) a = k; else if (!put[k]) under = k; }
+      if (a >= 0) arm[i] = top === a && (D[i] >>> 24) > 60 ? D[i] : L[a].px[i] | 0xff000000;
+      if (!L.length) { body[i] = D[i]; solid[i] = (D[i] >>> 24) > 110 ? 1 : 0; continue; }
+      if (top < 0) { if (D[i] >>> 24) lone.push(i); if ((D[i] >>> 24) > 200 && lum4(D[i]) < 150) { old[i] = 1; const c = (cn.get(D[i]) || 0) + 1; cn.set(D[i], c); if (c > most) { most = c; ink = D[i]; } } continue; }
+      near[i] = under < 0 ? 2 : 1; Q.push(i); if (under < 0) continue; solid[i] = 1; body[i] = top === under && (D[i] >>> 24) > 60 ? D[i] : L[under].px[i] | 0xff000000; }
+    for (let q = 0; q < Q.length; q++) { const i = Q[q], x = i % w; for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < n && !near[j]) { near[j] = near[i]; Q.push(j); } }
+    for (const i of lone) if (!old[i] && near[i] === 1) body[i] = D[i]; // (what burns on a blade or in the palm goes with it)
+    for (let i = 0; i < n; i++) if (!solid[i] && (!(body[i] >>> 24) || old[i])) { const x = i % w; if ((x && solid[i - 1]) || (x < w - 1 && solid[i + 1]) || (i >= w && solid[i - w]) || (i < n - w && solid[i + w])) body[i] = old[i] ? D[i] : ink; }
+    if (!L.length) for (let i = 0; i < n; i++) solid[i] = (body[i] >>> 24) > 110 ? 1 : 0; else for (let i = 0; i < n; i++) if (!solid[i] && (body[i] >>> 24) > 200 && lum4(body[i]) < 150) solid[i] = 1;
+    const firm = solid.slice(); for (const l of L) if (l.name === 'armF') for (let i = 0; i < n; i++) if (on(l, i) && !L.some((m, k) => m !== l && !put[k] && !mine[k] && m.name !== 'armF' && on(m, i))) firm[i] = 0; // (the rod may cross the far hand: it steadies it)
+    const [c, g] = A.canvas(w, h), im = g.createImageData(w, h); new Uint32Array(im.data.buffer).set(body); g.putImageData(im, 0, 0);
+    return { c, solid, firm, arm, w, h, ink, L };
+  }
+  // where that arm bends: shoulder, elbow, hand, from the feet (its rig's own joints, or read off the drawing)
+  function bends(f, arm, w) {
+    const P = []; for (let i = 0; i < arm.length; i++) if (arm[i]) P.push([(i % w) - f.ax + 0.5, ((i / w) | 0) - f.ay + 0.5]); if (P.length < 7) return null;
+    const near = (q) => { let b = 1e9; for (const p of P) { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < b) b = d; } return b; }, avg = (Q) => [Q.reduce((s, q) => s + q[0], 0) / Q.length, Q.reduce((s, q) => s + q[1], 0) / Q.length];
+    const J = f.joints; let J3 = null;
+    if (J && J.shF && J.shB) { const s = ['F', 'B'].map((k) => [J['sh' + k], J['el' + k], J['ha' + k]]).filter((q) => q.every(Boolean)).map((q) => [q, near(q[0]) + near(q[1]) + near(q[2]) * 1.5]).sort((a, b) => a[1] - b[1])[0]; if (s && s[1] < 9) J3 = s[0]; }
+    if (!J3 && f.handF && f.elbow) { const H = [f.hand[0] - f.ax, f.hand[1] - f.ay], E = [f.elbow[0] - f.ax, f.elbow[1] - f.ay], Q = P.slice().sort((a, b) => a[1] - b[1]); J3 = [avg(Q.slice(0, Q.length >> 2)), E, H]; }
+    if (!J3) { const Q = P.slice().sort((a, b) => a[1] - b[1]), S = avg(Q.slice(0, Math.max(3, Q.length >> 2))), R = P.map((p) => [Math.hypot(p[0] - S[0], p[1] - S[1]), p]).sort((a, b) => b[0] - a[0]), m = R[0][0], H = avg(R.slice(0, Math.max(3, R.length >> 3)).map((r) => r[1])), Z = R.filter((r) => Math.abs(r[0] - m * 0.5) < m * 0.12).map((r) => r[1]); J3 = [S, Z.length ? avg(Z) : [(S[0] + H[0]) / 2, (S[1] + H[1]) / 2], H]; }
+    // how thick it is at the wrist: the hand closes round the rod with it
+    let k = 0; for (const p of P) if (Math.hypot(p[0] - J3[2][0], p[1] - J3[2][1]) < 6) k++; return { J: J3.map((q) => q.slice()), fist: clamp(Math.sqrt(k / PI) * 0.62, 1.5, 4.2) };
+  }
+  // the arm drawn along a new line of bones: every pixel is looked up where it sat along (and beside) the old ones
+  function bent(R, T) {
+    const S = R.J, n = S.length - 1, seg = []; for (let k = 0; k < n; k++) { const f = (P) => { const dx = P[k + 1][0] - P[k][0], dy = P[k + 1][1] - P[k][1], l = Math.hypot(dx, dy) || 0.01; return { x: P[k][0], y: P[k][1], ux: dx / l, uy: dy / l, l }; }; seg.push([f(S), f(T)]); }
+    const m = R.thick + 3; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const t of T) { x0 = Math.min(x0, t[0]); y0 = Math.min(y0, t[1]); x1 = Math.max(x1, t[0]); y1 = Math.max(y1, t[1]); } x0 = Math.floor(x0 - m); y0 = Math.floor(y0 - m); const w = Math.ceil(x1 + m) - x0, h = Math.ceil(y1 + m) - y0, out = new Uint32Array(w * h), W = R.w;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const px = x + x0 + 0.5, py = y + y0 + 0.5; let bd = 1e9, bk = 0, bt = 0, bs = 0;
+      for (let k = 0; k < n; k++) { const t = seg[k][1], dx = px - t.x, dy = py - t.y, al = dx * t.ux + dy * t.uy, sd = dy * t.ux - dx * t.uy; let q = al; if (q < 0 && k) q = 0; if (q > t.l && k < n - 1) q = t.l; const d = Math.hypot(al - q, sd) + (q < 0 ? -q : q > t.l ? q - t.l : 0) * 0.02; if (d < bd) { bd = d; bk = k; bt = q; bs = q === al ? sd : Math.sign(sd || 1) * d; } }
+      const s = seg[bk][0], q = bk === 0 && bt < 0 ? bt : bk === n - 1 && bt > seg[bk][1].l ? s.l + bt - seg[bk][1].l : bt * s.l / seg[bk][1].l, sx = Math.floor(s.x + s.ux * q - s.uy * bs + R.ax), sy = Math.floor(s.y + s.uy * q + s.ux * bs + R.ay); if (sx >= 0 && sy >= 0 && sx < W && sy < R.h) out[y * w + x] = R.arm[sy * W + sx]; }
+    // its outline, left off at the shoulder where it grows out of the body
+    const ed = []; for (let i = 0; i < out.length; i++) if (!out[i]) { const x = i % w; if ((x && out[i - 1]) || (x < w - 1 && out[i + 1]) || (i >= w && out[i - w]) || (i < out.length - w && out[i + w])) { const X = x + x0, Y = ((i / w) | 0) + y0, bx = X + R.ax, by = Y + R.ay; if (Math.hypot(X - T[0][0], Y - T[0][1]) < (R.by === 'crew' || R.by === 'vine' ? 1.5 : R.thick + 1) && bx >= 0 && by >= 0 && bx < W && by < R.h && R.solid[by * W + bx]) continue; ed.push(i); } } for (const i of ed) out[i] = R.ink;
+    if (!R.cv || R.cv[0].width < w || R.cv[0].height < h) R.cv = A.canvas(Math.max(w, R.cv ? R.cv[0].width : 0), Math.max(h, R.cv ? R.cv[0].height : 0)); const [c, g] = R.cv, im = g.createImageData(w, h); new Uint32Array(im.data.buffer).set(out); g.clearRect(0, 0, c.width, c.height); g.putImageData(im, 0, 0);
+    return { c, x: x0, y: y0, w, h, px: out };
+  }
+  // a little rod: a cork grip with a brass reel slung under it, a slim cane tapering to a ringed tip that bends under load.
+  // a: its angle, bow: how hard the tip is pulled down (px), hold: how far up the grip the hand reaches. Returns the tip
+  const drawRod = (c, x, y, len, a, bow, hold = 1.5) => {
+    const big = len > 36 ? 1 : 0, dx = Math.cos(a), dy = Math.sin(a), s = dx >= 0 ? 1 : -1, butt = -hold - 2 - big, cork = hold + 1, at = (d) => { const k = Math.max(0, d / len); return [x + dx * d, y + dy * d + bow * k * k]; }, dot = (d, w, col, o = 0) => { const [px, py] = at(d); c.fillStyle = col; c.fillRect(Math.round(px - dy * o * s - w / 2), Math.round(py + dx * o * s - w / 2), w, w); };
+    const wide = (d) => (d < cork + big || (big && d < len * 0.3) ? 2 : 1);
+    for (let d = butt; d <= len; d += 0.7) dot(d, wide(d) + (d < len * (big ? 0.42 : 0.55) ? 2 : 1), '#22140a'); // its outline
+    for (let d = butt; d <= len; d += 0.7) dot(d, wide(d), d < butt + 1.2 ? '#6a4020' : d < cork ? '#dcb47c' : d < cork + 1.5 ? '#6a4020' : d < len * 0.6 ? '#a06a36' : '#cc9a58');
+    for (const k of big ? [0.35, 0.52, 0.68, 0.84] : [0.45, 0.68, 0.86]) dot(len * k, 1, '#ffe9a8', k < 0.6 ? 1 : 0.6); dot(len, 1, '#f4f6fa'); // its rings
+    { const [rx, ry] = at(cork + 0.5 + big), qx = Math.round(rx - dy * (2 + big) * s), qy = Math.round(ry + dx * (2 + big) * s), z = 2 + big; c.fillStyle = '#22140a'; c.fillRect(qx - 2, qy - 1, z + 2, z + 2); c.fillStyle = '#d8a83a'; c.fillRect(qx - 1, qy, z, z); c.fillStyle = '#ffe28a'; c.fillRect(qx - 1, qy, 1, 1); } // the reel
     return at(len);
   };
-  G.SeaRod = { gripOf, drawRod };
+  const RIGS = new Map();
+  // everything a creature needs to fish: G.SeaRod.angler(card, sprite set)
+  function angler(cd, sp) {
+    const def = (cd && G.UNITS[cd.id]) || {}, key = (def.id || '') + '|' + (def.sprite || '') + '|' + (sp.tier || 1); if (RIGS.has(key) && RIGS.get(key).sp === sp) return RIGS.get(key);
+    const O = HOLD[def.id] || {}, f = (!O.armed && sp.unarmed && sp.unarmed[0]) || sp.walk[0], size = sp.h || f.ay, ax = Math.round(f.ax), ay = Math.round(f.ay);
+    const limb = O.by === 'trunk' ? 'trunk' : !O.by || O.by === 'arm' ? 'armN' : null; let R = lift(f, limb, O.keep), by = O.by, B = null;
+    if (by === 'crew') { const [x, y] = O.at, l = O.l, sk = skin(R), dot = (u, v, k) => { const i = (Math.round(v) + ay) * R.w + Math.round(u) + ax; if (i >= 0 && i < R.arm.length) R.arm[i] = sk[k]; }; for (let v = -1; v <= l * 2 + 1; v++) for (let u = -1; u <= (v > l * 2 - 1.5 ? 1 : 0.5); u++) dot(x + u, y + v, u < 0 ? 0 : v > l * 2 - 1.5 ? 0 : 1); B = { J: [[x, y], [x, y + l], [x, y + l * 2]], fist: 1.5 }; }
+    else if (limb) { B = bends(f, R.arm, R.w); if (B) by = by || 'arm'; else { by = def.race === 'Plants' ? 'vine' : 'jaws'; R = lift(f, null, O.keep); } }
+    if (by === 'vine') { const y = Math.round(ay - size * 0.45), l = clamp(size * 0.13, 3.5, 7), g = greens(R); let x = R.w - 1; while (x > 0 && !R.solid[y * R.w + x]) x--; x -= 4; for (let v = -1; v <= l * 3 + 1.5; v++) for (let u = -1; u <= (v > l * 1.6 ? 0 : 1); u++) { const i = (y + v) * R.w + x + u; if (i >= 0 && i < R.arm.length) R.arm[i] = u < 0 ? g[0] : g[1]; }
+      R.tint = g.map((v) => `rgb(${v & 255},${(v >>> 8) & 255},${(v >>> 16) & 255})`); B = { J: [0, 1, 2, 3].map((k) => [x - ax + 0.5, y - ay + k * l]), fist: 1.5 }; }
+    const rider = B && by !== 'crew' && by !== 'vine' && (f.mount || /rider|knight$/.test(def.id || '')) && !/_foot$/.test(def.id || ''), len = O.len || Math.round(clamp(8 + (by === 'crew' ? 21 : rider ? size * 0.55 : size) * 0.62, 13, 46));
+    Object.assign(R, { sp, f, ax, ay, by, len, size, key: '' });
+    if (B) { Object.assign(R, B); R.src2 = R.J.slice(1).map((q, k) => Math.hypot(q[0] - R.J[k][0], q[1] - R.J[k][1])); R.len2 = R.src2; let t = 0; for (let i = 0; i < R.arm.length; i++) if (R.arm[i]) { const x = (i % R.w) - ax, y = ((i / R.w) | 0) - ay; let b = 1e9; for (let k = 0; k < R.J.length - 1; k++) { const a = R.J[k], q = R.J[k + 1], l = R.src2[k] * R.src2[k] || 1, s = clamp(((x - a[0]) * (q[0] - a[0]) + (y - a[1]) * (q[1] - a[1])) / l, 0, 1); b = Math.min(b, Math.hypot(x - a[0] - (q[0] - a[0]) * s, y - a[1] - (q[1] - a[1]) * s)); } if (b > t) t = b; } R.thick = t; }
+    else { // the grip: given; the knee of a spider's front leg; or the front of its muzzle just under the nose
+      let g = O.at; const F = f.face, r = F ? Math.min(10, F.r) : 6;
+      if (O.of) { const l = R.L.filter((m) => m.name === O.of).pop(); let bx = -1, sy = 0, n = 0; if (l) { for (let i = 0; i < l.px.length; i++) if ((l.px[i] >>> 24) > 110 && i % R.w > bx) bx = i % R.w; for (let i = 0; i < l.px.length; i++) if ((l.px[i] >>> 24) > 110 && i % R.w > bx - 3) { sy += (i / R.w) | 0; n++; } if (n) g = [bx - ax - 2, Math.round(sy / n) - ay]; } }
+      if (by === 'paw') { const J = f.joints || {}, H = [J.haF, J.haB].filter(Boolean).sort((a, b) => b[0] - a[0])[0]; if (H) g = [Math.round(H[0]) + 1, Math.min(-3, Math.round(H[1]))]; }
+      if (O.row) { let x = R.w - 1; const y = Math.round(ay - size * O.row); while (x > 0 && !R.solid[y * R.w + x]) x--; g = [x - ax - 2, y - ay]; }
+      if (!g && by === 'lash') { const legs = R.L.filter((l) => l.name === 'wingN' || l.name === 'legN'), l = legs[legs.length - 1]; if (l && /spider/.test(def.id)) { const i = l.px.findIndex((v) => (v >>> 24) > 110); g = [(i % R.w) - ax + 1, ((i / R.w) | 0) - ay + 2]; R.silk = true; } }
+      if (!g) { const y0 = F ? Math.round(F.y - r * 0.4) : 0, y1 = F ? Math.round(F.y + r * 1.2) : R.h - 1; let bx = -1, yy = 0; for (let y = Math.max(0, y0); y <= Math.min(R.h - 1, y1); y++) for (let x = R.w - 1; x > bx; x--) if (R.solid[y * R.w + x]) { bx = x; yy = y; break; } g = [bx - ax - 2, yy - ay + 1 + Math.round(r * 0.12)]; }
+      R.at = g; R.fist = 1.5; R.give = clamp(size * 0.07, 1.6, 3.6); R.soft = R.silk ? 6 : Math.max(8, r * 2.1); }
+    // the rod clear of the body in every pose: the arm reaches out as far as it must, the rod leans as near to its best angle as it can
+    const fat = new Uint8Array(R.w * R.h); for (let y = 0, i = 0; y < R.h; y++) for (let x = 0; x < R.w; x++, i++) if (R.firm[i]) for (let v = Math.max(0, y - 1); v <= Math.min(R.h - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(R.w - 1, x + 1); u++) fat[v * R.w + u] = 1;
+    const hits = (x, y, an) => { let n = 0; const dx = Math.cos(an), dy = Math.sin(an); for (let d = R.fist + (B ? 1.5 : 3.5); d <= R.len; d += 1) { const u = Math.round(x + dx * d) + ax, v = Math.round(y + dy * d) + ay; if (u >= 0 && v >= 0 && u < R.w && v < R.h && fat[v * R.w + u]) n++; } return n; };
+    const F0 = f.face, fx = F0 ? F0.x - f.ax : 0, fy = F0 ? F0.y - f.ay : 0, fr = F0 && !rider ? Math.min(F0.r, size * 0.17) + R.fist : 0, veil = (t) => { if (!B || !F0) return 0; const P = reach(R, t), n = P.length; let v = 0; for (const k of [0.4, 0.7, 1]) v = Math.max(v, 1 - Math.hypot(mix(P[n - 2][0], P[n - 1][0], k) - fx, mix(P[n - 2][1], P[n - 1][1], k) - fy) / Math.max(1, fr)); return v * 3; }; // (nor the hand and forearm over its own face)
+    const K = (R.K = {}); let up = 0, st = 1; const out = (q, e) => (q.a = Math.max(0.12, q.a - 0.6 * e), q.b += 0.5 * e * (q.b < -0.5 ? 0.6 : 1), q), grip = (q) => (B ? reach(R, q)[R.J.length - 1] : [R.at[0] + q.x * R.give, R.at[1] + q.y * R.give]);
+    if (B) { let best = 1e9; for (const m of [1, 1.12, 1.25]) for (const e of [0, 0.2, 0.4, 0.6, 0.8, 1]) { R.len2 = R.src2.map((v) => v * m); const [x, y] = grip(out(Object.assign({}, POSES.rest), e)); let n = 1e9; for (const an of [-0.95, -0.8, -0.65, -0.5]) n = Math.min(n, hits(x, y, an) * 4 + (an + 0.95) * 5); const c = n + e * 1.2 + (m - 1) * 5; if (c < best - 0.01) { best = c; up = e; st = m; } } R.len2 = R.src2.map((v) => v * st); }
+    const lo = by === 'jaws' || by === 'paw' ? -1.35 : -2.2; let hi = -0.15; // (a rod in the jaws never tips back over the muzzle)
+    for (const k in POSES) { const p = out(Object.assign({}, POSES[k]), up); let best = 1e9, q = p;
+      for (const da of B ? [0, -0.2, 0.2, -0.4, -0.6] : [0]) for (const db of B ? [0, 0.25, -0.25, 0.5, 0.75] : [0]) { const t = Object.assign({}, p, { a: Math.max(0.05, p.a + da), b: p.b + db }), [x, y] = grip(t), c0 = (Math.abs(da) + Math.abs(db)) * 0.55 + veil(t);
+        for (let s = 0; s <= 1.8 && c0 + s < best; s += 0.06) for (const m of s ? [1, -1] : [1]) { const v = p.an + s * m; if (v > hi || v < lo) continue; const h = hits(x, y, v), c = c0 + h * 3 + s * (m > 0 ? 1 : 1.5); if (c < best) { best = c; q = t; q.an = v; q.hits = h; } } }
+      K[k] = q; hi = k === 'rest' || k === 'wait' ? q.an : -0.15; }
+    RIGS.set(key, R); return R;
+  }
+  // a tendril's greens: the lit and the plain one the plant has most of
+  const greens = (R) => { const cn = new Map(), d = R.c.getContext('2d').getImageData(0, 0, R.w, R.h).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i + 1] > d[i] + 12 && d[i + 1] >= d[i + 2] && d[i + 1] > 60) { const k = (d[i] >> 5) + ',' + (d[i + 1] >> 5) + ',' + (d[i + 2] >> 5), e = cn.get(k) || [0, 0, 0, 0]; e[0]++; for (let j = 0; j < 3; j++) e[j + 1] += d[i + j]; cn.set(k, e); }
+    const s = [...cn.values()].sort((a, b) => b[0] - a[0]).slice(0, 3).map((e) => [e[1] / e[0], e[2] / e[0], e[3] / e[0]]).sort((a, b) => b[1] - a[1]), pk = (v, k) => (0xff000000 | (Math.min(255, v[2] * k) << 16) | (Math.min(255, v[1] * k) << 8) | Math.min(255, v[0] * k)) >>> 0; return s.length ? [pk(s[0], 1.2), pk(s[0], 0.85)] : [0xff6ab87a, 0xff3e7e4a]; };
+  // a crewman's skin: the lit and the plain colour his face has most of
+  const skin = (R) => { const cn = new Map(); for (const l of R.L) if (l.name === 'head') for (const v of l.px) if ((v >>> 24) > 110 && lum4(v) > 150) cn.set(v, (cn.get(v) || 0) + 1); const s = [...cn].sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => (e[0] | 0xff000000) >>> 0).sort((a, b) => lum4(b) - lum4(a)); return [s[0] || 0xff4ab06a, s[1] || s[0] || 0xff3a8a4a]; };
+  // shoulder, elbow and hand for a pose (arms of more than two bones share out the bend)
+  function reach(R, q) { const n = R.len2.length, P = [R.J[0].slice()]; for (let k = 0; k < n; k++) { const a = n < 2 ? q.b : mix(q.a, q.b, k / (n - 1)), p = P[k]; P.push([p[0] + Math.cos(a) * R.len2[k], p[1] + Math.sin(a) * R.len2[k]]); } return P; }
+  const blend = (p, q, k) => { const o = {}; for (const i of ['a', 'b', 'x', 'y', 'an', 'bow']) o[i] = mix(p[i] || 0, q[i] || 0, k); return o; };
+  const gripPt = (R, q) => { if (R.J) { const p = reach(R, q); return p[p.length - 1]; } return [R.at[0] + q.x * R.give, R.at[1] + q.y * R.give]; };
+  const rodEnd = (R, q) => { const [x, y] = gripPt(R, q); return [x + Math.cos(q.an) * R.len, y + Math.sin(q.an) * R.len + (q.bow || 0)]; };
+  // the head giving with the rod: the picture pushed over near the grip, less and less with distance
+  function pushed(R, dx, dy) {
+    const k = Math.round(dx * 4) + ',' + Math.round(dy * 4); if (R.key === k) return R.cv[0]; R.key = k; if (!R.cv) R.cv = A.canvas(R.w, R.h); if (!R.src) R.src = new Uint32Array(R.c.getContext('2d').getImageData(0, 0, R.w, R.h).data.buffer.slice(0));
+    const [c, g] = R.cv, im = g.createImageData(R.w, R.h), o = new Uint32Array(im.data.buffer), gx = R.at[0] + R.ax, gy = R.at[1] + R.ay, s2 = R.soft * 2;
+    for (let y = 0, i = 0; y < R.h; y++) for (let x = 0; x < R.w; x++, i++) { const d = Math.hypot(x - gx, y - gy); let q = d < R.soft ? 1 : d < s2 ? 1 - (d - R.soft) / R.soft : 0; q = q * q * (3 - 2 * q); const u = Math.round(x - dx * q), v = Math.round(y - dy * q); if (u >= 0 && v >= 0 && u < R.w && v < R.h) o[i] = R.src[v * R.w + u]; }
+    g.putImageData(im, 0, 0); return c;
+  }
+  // the bands that tie it on: rope, or a spider's own thread
+  const lash = (c, x, y, an, silk, vine) => { const dx = Math.cos(an), dy = Math.sin(an), px = (d, o, col) => { c.fillStyle = col; c.fillRect(Math.round(x + dx * d - dy * o - 0.5), Math.round(y + dy * d + dx * o - 0.5), 1, 1); };
+    if (vine) { for (const d of [-1.7, 0.1, 1.9]) for (let o = -2; o <= 2; o += 0.7) px(d + o * 0.3, o, vine[o < 0 ? 0 : 1]); return; }
+    for (const d of silk ? [-1.6, -0.6, 0.4] : [-1.6, 0.8]) for (let o = -2; o <= 2; o += 0.7) px(d, o, silk ? (Math.abs(o) > 1.5 ? '#aab0c0' : '#f4f6fa') : Math.abs(o) > 1.5 ? '#3a2614' : '#8a5a30'); for (let k = 0; k < 3; k++) px(-2.4 - k * 0.8, k * 0.8, silk ? '#c8ccd8' : '#8a5a30'); };
+  // an angler with its rod, its feet at (0, 0). Returns the rod's tip
+  function drawAngler(c, R, q) {
+    const [x, y] = gripPt(R, q);
+    if (R.J) { c.drawImage(R.c, -R.ax, -R.ay); const k = Math.round(q.a * 50) + ',' + Math.round(q.b * 50); if (R.key !== k) { R.key = k; R.pic = bent(R, reach(R, q)); } const p = R.pic; c.drawImage(p.c, 0, 0, p.w, p.h, p.x, p.y, p.w, p.h);
+      const tip = drawRod(c, x, y, R.len, q.an, q.bow || 0, R.fist);
+      for (let v = Math.floor(y - R.fist); v <= y + R.fist; v++) for (let u = Math.floor(x - R.fist); u <= x + R.fist; u++) if (Math.hypot(u + 0.5 - x, v + 0.5 - y) <= R.fist) { const a = u - p.x, b = v - p.y, z = a >= 0 && b >= 0 && a < p.w && b < p.h ? p.px[b * p.w + a] : 0; if (z >>> 24) { c.fillStyle = `rgb(${z & 255},${(z >>> 8) & 255},${(z >>> 16) & 255})`; c.fillRect(u, v, 1, 1); } } // (its fingers close over the grip)
+      if (R.by === 'vine') lash(c, x, y, q.an, null, R.tint); return tip; }
+    const under = R.by !== 'lash'; let tip; if (under) tip = drawRod(c, x, y, R.len, q.an, q.bow || 0, 2.5); c.drawImage(pushed(R, x - R.at[0], y - R.at[1]), -R.ax, -R.ay); if (!under) { tip = drawRod(c, x, y, R.len, q.an, q.bow || 0, 1.5); lash(c, x, y, q.an, R.silk); }
+    return tip;
+  }
+  // how much room an angler takes from its feet: left, right (rod and all, in every pose), up, and how far out its tip gets
+  const reachBox = (R) => { let x0 = 0, x1 = 0, top = 0, tip = 0; for (let y = 0, i = 0; y < R.h; y++) for (let x = 0; x < R.w; x++, i++) if (R.solid[i]) { x0 = Math.min(x0, x - R.ax); x1 = Math.max(x1, x - R.ax); top = Math.max(top, R.ay - y); } for (const k in R.K) { const [x, y] = rodEnd(R, R.K[k]); tip = Math.max(tip, x); top = Math.max(top, -y); } return { x0, x1: Math.max(x1, tip), side: x1, top, tip }; };
+  G.SeaRod = { angler, drawAngler, drawRod, rodEnd, gripPt, blend, POSES, RIGS, HOLD };
+  // ---- a message in a bottle: what the note says. All of them are seen before any comes round again ----
+  const NOTES = [
+    'THE ONE PIECE IS REALLL!',
+    'You will soon read a damp note.',
+    'Help! I am stranded on an island. The food is excellent. Take your time.',
+    'Your lucky numbers are four, nine and goblin.',
+    'A tall stranger is about to enter your life. It is an ogre. Move.',
+    'This bottle used to have rum in it. I regret nothing.',
+    'Beware of Tuesday. Not this one. You will know the one.',
+    'Dear Mother, the new job is going well. Please ignore anything you hear about a dragon.',
+    'X marks the spot. I have lost the map, but it was a lovely X.',
+    'The treasure is buried where I said in the other note.',
+    'Good fortune comes to those who check the other boot.',
+    'A wise man lives on top of this hill. He would like you to stop visiting.',
+    'Never trust a chest with good teeth.',
+    'I see water in your future. A great deal of water. Are you on a boat?',
+    'Today is a good day to sit down.',
+    'Wanted: one sea captain. Must bring own sea.',
+    'I am almost out of ink, so I will be brief. The secret of eternal life is',
+    'Note to self: stop throwing notes into the sea.',
+    'I have now explored the whole island. It took nine steps.',
+    'The seagulls have elected a king. I came third.',
+    'You will meet the love of your life near a cabbage.',
+    'Do not open this bottle.',
+    'Great wealth is on its way to you. It is travelling by snail.',
+    'A skeleton is just a person who has stopped worrying about lunch.',
+    'The answer is yes. Please send the question.',
+    'Shopping list: rope, candles, more rope, a good explanation.',
+    'The fish have been thinking about you too.',
+    'May your socks be dry and your enemies slightly damp.',
+    'One day the bards will sing your name. They will get it wrong.',
+    'The kraken only wants somebody to hold hands with. And hands. And hands.',
+    'My parrot wrote this note. Send crackers. Signed, the captain.',
+    'Patience is a virtue. Hurry up and get some.',
+    'The stars say you will be lucky. The moon says it has heard that one before.',
+    'Your horse knows what you did.',
+    'This was going to be a ship in a bottle. I ran out of ship.',
+    'Every ending is a new beginning, except with cheese.',
+    'Whoever finds this owes me one bottle.',
+    'A goblin sold me this prophecy. It says: no refunds.',
+    'You have a secret admirer. He is a troll. He likes your bridge.',
+    'All great journeys begin with somebody forgetting the sandwiches.',
+    'Weather report: wet.',
+    'Rescue no longer needed. The crabs and I have opened a tavern.',
+    'Fortune favours the bold. The bold have asked it to stop.',
+    'Trust your gut, but feed it first.',
+    'This note is good for one wish. Lamp not included. Genie on holiday.',
+    'I found the lost city. It was not lost. It just did not want visitors.',
+    'Sorry, wrong ocean.',
+    'You will live a long life and smell faintly of herring.',
+    'If you are a mermaid, hello. If you are not a mermaid, please pass this on.',
+    'I asked the sea for a sign. It threw a fish at me. I am choosing to be flattered.',
+    'The necromancer next door is very quiet. His guests are quieter.',
+    'Behind every great wizard is a cat that did the reading.',
+    'Avoid the soup.',
+    'Tomorrow you will find what you are looking for. It will be in your other hand.',
+  ];
+  SEA.NOTES = NOTES;
+  const NKEY = 'warcamp_bottles'; let seenNotes = null; // (kept on this machine from run to run; in memory only where storage is off)
+  function nextNote() {
+    if (!seenNotes) { let a = null; try { a = JSON.parse(localStorage.getItem(NKEY) || '[]'); } catch (e) { a = null; } seenNotes = Array.isArray(a) ? a.filter((s) => NOTES.includes(s)) : []; }
+    let left = NOTES.filter((s) => !seenNotes.includes(s)); if (!left.length) { const last = seenNotes[seenNotes.length - 1]; seenNotes = []; left = NOTES.filter((s) => s !== last); }
+    const s = left[Math.floor(Math.random() * left.length)]; seenNotes.push(s); try { localStorage.setItem(NKEY, JSON.stringify(seenNotes)); } catch (e) { /* no storage here */ } return s;
+  }
+  // the paper: torn all round, stained by the sea, creased where it was folded, its two ends still curling
+  const NW = 178, NH = 96;
+  function notePaper(seed) {
+    const key = 'note:' + seed; if (CACHE.has(key)) return CACHE.get(key); const R = A.rng(seed * 97 + 5), [c, g] = A.canvas(NW, NH), im = g.createImageData(NW, NH), d = im.data;
+    const edge = (n, base, deep) => { const e = []; let v = base; for (let i = 0; i < n; i++) { v += (R() - 0.5) * 1.7; v = clamp(v, 0.4, base + 2); e.push(v); } for (let k = 0; k < 3; k++) { const at = (R() * n) | 0, dp = deep * (0.5 + R() * 0.5), w = 2 + R() * 4; for (let i = 0; i < n; i++) { const q = Math.abs(i - at) / w; if (q < 1) e[i] += dp * (1 - q); } } return e; };
+    const eL = edge(NH, 2.4, 9), eR = edge(NH, 2.4, 9), eT = edge(NW, 1.6, 4), eB = edge(NW, 1.6, 6), rings = [0, 1, 2].map(() => [R() * NW, R() * NH, 9 + R() * 17, 0.75 + R() * 0.4]), tide = 0.72 + R() * 0.1, ph = R() * 6;
+    const inside = (x, y) => x >= eL[y] && x < NW - eR[y] && y >= eT[x] && y < NH - eB[x] && !(x + y < 5 + R() * 1.2) && !(NW - x + y < 13 + ((x * 7) % 3)); // (one corner long gone)
+    const M = new Uint8Array(NW * NH); for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) M[y * NW + x] = inside(x, y) ? 1 : 0;
+    const at = (x, y) => x >= 0 && y >= 0 && x < NW && y < NH && M[y * NW + x];
+    for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) { const i = (y * NW + x) * 4; if (!M[y * NW + x]) continue;
+      const near = !at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1), near2 = !near && (!at(x - 3, y) || !at(x + 3, y) || !at(x, y - 3) || !at(x, y + 3)), line = y > NH * tide + Math.sin(x * 0.07 + ph) * 3 + Math.sin(x * 0.19 + ph * 2) * 1.5;
+      let k = 1 + (R() - 0.5) * 0.05 + 0.05 * Math.sin(x * 0.05 + y * 0.11 + ph) * Math.sin(y * 0.09); if (line) k *= 0.93; if (Math.abs(y - (NH * tide + Math.sin(x * 0.07 + ph) * 3 + Math.sin(x * 0.19 + ph * 2) * 1.5)) < 0.8) k *= 0.88;
+      for (const [rx, ry, r, q] of rings) { const e = Math.hypot(x - rx, (y - ry) / q) + Math.sin(Math.atan2(y - ry, x - rx) * 5 + rx) * 1.2 - r; if (Math.abs(e) < 0.9) k *= 0.86; else if (e < 0) k *= 0.965; }
+      if (y === 32 || y === 64) k *= 0.88; else if (y === 33 || y === 65) k *= 1.06; if (x === 88) k *= 0.93; else if (x === 89) k *= 1.04; // folds
+      if (R() < 0.006) k *= 0.8; if (near) k *= 0.42; else if (near2) k *= 0.84;
+      d[i] = Math.min(255, 232 * k); d[i + 1] = Math.min(255, 212 * k); d[i + 2] = Math.min(255, 164 * k); d[i + 3] = 255; }
+    g.putImageData(im, 0, 0); CACHE.set(key, c); return c;
+  }
+  // a rolled end of it, seen as a tube (x0..x1 wide, r rows tall), in art pixels
+  const noteRoll = (g, x0, y, w, r) => { const N = r * 2 + 1; for (let j = 0; j < N; j++) { const q = (j + 0.5) / N, k = 0.62 + 0.48 * Math.sin(q * PI * 0.86 + 0.32); g.fillStyle = `rgb(${Math.min(255, 226 * k) | 0},${Math.min(255, 204 * k) | 0},${Math.min(255, 154 * k) | 0})`; g.fillRect(x0 + (j === 0 || j === N - 1 ? 1 : 0), y + j, w - (j === 0 || j === N - 1 ? 2 : 0), 1); }
+    g.fillStyle = '#5a4024'; g.fillRect(x0 + 1, y - 1, w - 2, 1); g.fillRect(x0 + 1, y + N, w - 2, 1); g.fillRect(x0 - 1, y + 1, 1, N - 2); g.fillRect(x0 + w, y + 1, 1, N - 2); for (const s of [0, w - 3]) { g.fillStyle = '#a8865a'; g.fillRect(x0 + s, y + 1, 3, N - 2); g.fillStyle = '#5a4024'; g.fillRect(x0 + s + 1, y + (r >> 0), 1, 1); } };
+  // the note read out: it unrolls over the dimmed screen, and a tap (or Escape) rolls it away. A layer over the scene (js/menu.js G.overlay)
+  function readNote(text) {
+    let t0 = null, out = null; const pid = 1 + (NOTES.indexOf(text) + 1) % 5, [cv, g] = A.canvas(NW + 8, NH + 24), fit = (c) => { for (let z = 22; ; z -= 1) { c.font = `700 ${z}px ${G.FONT_H}`; const L = []; let line = ''; for (const w of text.split(' ')) { const q = line ? line + ' ' + w : w; if (line && c.measureText(q).width > 286) { L.push(line); line = w; } else line = q; } L.push(line); if (z <= 12 || (L.length * z * 1.32 <= 122 && L.every((l) => c.measureText(l).width <= 290) && (z <= 17 || L.length <= 3))) return { z, L }; } };
+    const o = { note: text, back() { if (out == null) { out = G.time; G.Sfx.play('leaves'); } },
+      draw(c, time) { if (t0 == null) t0 = time; const t = time - t0, shut = out == null ? 0 : clamp((time - out) / 0.22, 0, 1), k = G.ease(t / 0.55) * (1 - shut); if (shut >= 1) { G.overlay = null; return; }
+        c.fillStyle = `rgba(8,12,20,${0.62 * Math.min(1, t * 4) * (1 - shut)})`; c.fillRect(-400, -400, G.W + 800, G.H + 800); G.hit(-400, -400, G.W + 800, G.H + 800, { label: 'Close the note', click: () => { if (t > 0.35) o.back(); } });
+        const cx = G.W / 2, cy = G.H / 2 + 4, vh = Math.round(8 + (NH - 8) * k), oy = Math.round(cy - vh), ox = Math.round(cx - NW - 8);
+        g.clearRect(0, 0, cv.width, cv.height); if (vh > 9) g.drawImage(notePaper(pid), 0, 0, NW, vh, 4, 8, NW, vh); const r = k > 0.98 ? 2 : 3; noteRoll(g, 4, 5 - r + 2, NW, r); noteRoll(g, 4, 8 + vh - r, NW, r);
+        c.save(); c.globalAlpha = shut > 0.5 ? 2 - shut * 2 : 1; c.imageSmoothingEnabled = false; c.drawImage(cv, ox, oy - 16, cv.width * 2, cv.height * 2);
+        if (t < 1.6) for (let i = 0; i < 5; i++) { const q = t * 1.3 - i * 0.16; if (q > 0 && q < 0.75) { c.fillStyle = i % 2 ? '#9ad8f0' : '#d8f4ff'; c.fillRect(Math.round((cx - 130 + i * 62) / 2) * 2, Math.round((oy + vh * 2 + 8 + q * q * 120) / 2) * 2, 2, 4); } } // the last of the sea runs off it
+        const a = clamp((t - 0.42) / 0.3, 0, 1) * (1 - shut) * (1 - shut);
+        if (a > 0) { const F = fit(c), lh = F.z * 1.32; c.globalAlpha = a; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${F.z}px ${G.FONT_H}`; F.L.forEach((l, i) => { c.save(); c.translate(cx + Math.sin(i * 2.3 + pid) * 3, cy + (i - (F.L.length - 1) / 2) * lh); c.rotate(Math.sin(i * 1.7 + pid * 2) * 0.011 - 0.006); c.fillStyle = 'rgba(255,240,200,0.5)'; c.fillText(l, 0.5, 1); c.fillStyle = '#3a2216'; c.fillText(l, 0, 0); c.restore(); }); }
+        c.restore();
+        if (t > 0.9 && !shut) { c.save(); c.globalAlpha = Math.min(1, (t - 0.9) * 3) * 0.9; G.txt(c, 'Tap to put it away', cx, cy + NH + 26, '#e8e0f0', 11, 'center'); c.restore(); }
+      } };
+    G.overlay = o; G.Sfx.play('leaves'); return o;
+  }
+  // ---- one catch in its box: icon, name and what it brought, laid out by measuring, so all of it sits inside the frame ----
+  // (G.panel's frame is 4 px thick: everything keeps M px clear of it). Text too wide is set smaller, and at the last cut short
+  function catchBox(c, h, x, y, w, H, time) {
+    x = Math.round(x); const M = 5, F = 4, ih = H - 2 * (F + M), iw = h.card ? Math.round(ih * 0.72) : ih, ix = x + F + M, tx = ix + ih + 6, tw = x + w - F - M - tx - 1;
+    const fit = (str, z, col, yy) => { let q = str; for (;;) { c.font = `700 ${z}px ${G.FONT}`; if (c.measureText(q).width <= tw) break; if (z > 7.5) z -= 0.5; else { str = str.slice(0, -1); q = str.trimEnd() + '\u2026'; if (!str) break; } } G.txt(c, q, tx, yy, col, z, 'left', true); };
+    G.panel(c, x, y, w, H, '#1a1220'); if (h.card) G.drawCardFx(c, h.card, ix + Math.round((ih - iw) / 2), y + F + M, iw, ih, { time }); else { c.imageSmoothingEnabled = false; c.drawImage(iconOf(h), ix, y + F + M, ih, ih); }
+    const mid = y + H / 2; fit(h.name, 10.5, '#ffffff', mid - 6.5);
+    fit(h.gold ? `+$${h.gold}${h.note ? ' \u00b7 read it' : ''}` : h.gem ? `${G.RAR[h.gem].name} Gem` : h.card ? 'A recruit!' : 'Worthless', 10.5, h.gold ? '#ffd23a' : h.gem ? G.RAR[h.gem].color : h.card ? '#9ad8ff' : '#a098b0', mid + 7.5);
+    G.hit(x, y, w, H, { info: h.card ? h.card : h.gem ? { item: { type: 'gem', rarity: h.gem } } : null, click: h.note ? () => readNote(h.note) : undefined });
+  }
   G.FishingScene = () => {
     const RNr = RN(), s = RNr.s, v = s.voyage || (s.voyage = { kind: 'fishing', seed: 7, to: s.stage, step: 'fish' }), st = s.stage;
     v.haul = v.haul || []; v.casts = v.casts || 0;
     G.setMusic('town' + G.world());
     const FW = Math.max(640, Math.ceil(G.W)), FH = 272, T = G.ShipTerrain(st, v.seed || 7, { w: FW, h: FH, ship: 'fishing' }), L = T.L;
-    // the anglers: up to three of the army's own units, rods out over the far rail
-    const units = s.hand.filter((cd) => cd.kind !== 'spell' && G.UNITS[cd.id]).slice(0, 3), anglers = units.map((cd, i) => {
-      const def = G.UNITS[cd.id], sp = G.Art.sprite(def.sprite, cd.tier || 1); return { cd, sp, g: gripOf(cd, sp), x: Math.round(FW * (0.36 + i * 0.2)), y: L.Y0 + 6 + (i % 2) * 4 }; });
-    if (!anglers.length) anglers.push({ cd: null, sp: G.Art.sprite('footman', 1), g: gripOf(null, G.Art.sprite('footman', 1)), x: Math.round(FW * 0.5), y: L.Y0 + 6 });
+    // the anglers: up to three of the army's own units, rods out over the far rail, each with room for its body and its rod
+    // (the tall ones a step back from the rail, so nobody fishes off the top of the screen)
+    const room0 = L.FX + 8, room1 = L.TIP - 12, anglers = []; let used = 0;
+    const stand = (cd) => { const def = cd ? G.UNITS[cd.id] : null, sp = G.Art.sprite(def ? def.sprite : 'footman', cd ? cd.tier || 1 : 1), g = angler(cd, sp), box = reachBox(g); return { cd, sp, g, box, q: blend(g.K.rest, g.K.rest, 0), w: box.x1 - box.x0 }; };
+    for (const cd of s.hand) { if (anglers.length > 2) break; if (cd.kind === 'spell' || !G.UNITS[cd.id]) continue; const a = stand(cd); if (anglers.length && used + a.w + 8 * anglers.length > room1 - room0) continue; anglers.push(a); used += a.w; }
+    if (!anglers.length) { anglers.push(stand(null)); used = anglers[0].w; }
+    { const n = anglers.length, M = masts(FW), bays = [[room0, M[0] - 7], [M[0] + 7, M[1] - 7], [M[1] + 7, room1]], fits = (o) => o.every((b, i) => anglers[i].w <= bays[b][1] - bays[b][0]); // each in a bay of its own between the masts, where that leaves room
+      const order = (n === 1 ? [[1], [0], [2]] : n === 2 ? [[0, 2], [0, 1], [1, 2], [2, 0], [1, 0], [2, 1]] : [[0, 1, 2], [0, 2, 1], [1, 0, 2], [2, 0, 1], [1, 2, 0], [2, 1, 0]]).find(fits);
+      const pad = Math.min(70, Math.max(0, (room1 - room0 - used) / (n + 1))); let x = room0 + (room1 - room0 - used - pad * (n - 1)) / 2;
+      anglers.forEach((a, i) => { const b = order && bays[order[i]]; a.x = Math.round((b ? (b[0] + b[1] - a.w) / 2 : x) - a.box.x0); x += a.w + pad; a.y = Math.min(L.Y1 - 30, Math.max(L.Y0 + 6 + (i % 2) * 4, a.box.top + 5)); }); }
     const R = A.rng((v.seed || 7) + v.casts * 31);
     let st0 = 0, cast = null, msg = null, done = v.casts >= 3 || v.turtleCaught, last = null;
     const parts = [];
-    const begin = () => { if (cast || done) return; const a = anglers[v.casts % anglers.length], res = rollCatch(RNr.rnd, st, !v.turtleCaught);
-      cast = { a, res, t: 0, phase: 'cast', bx: a.x + 24 + R() * 40, by: 10 + R() * 14, wait: 1.2 + R() * 1.6 }; G.Sfx.play('swish'); };
+    const begin = () => { if (cast || done || G.overlay) return; const a = anglers[v.casts % anglers.length], res = rollCatch(RNr.rnd, st, !v.turtleCaught);
+      cast = { a, res, t: 0, phase: 'cast', bx: Math.min(FW - 14, a.x + a.box.x1 + 5 + R() * 30), by: 10 + R() * 14, wait: 1.2 + R() * 1.6 }; G.Sfx.play('swish'); };
     const land = () => { // the catch comes aboard: pay it out now (recorded on the voyage, so a reload can't pay twice)
       const r = cast.res; v.casts++;
       if (r.id === 'turtle') { v.turtleCaught = true; v.step = 'turtle'; RNr.save(); return; }
       if (r.gold) s.money += r.gold; if (r.gem) s.gems.push(r.gem);
-      v.haul.push({ id: r.id, name: r.name, gold: r.gold || 0, gem: r.gem || null, card: r.card || null }); RNr.save();
-      G.Sfx.play(r.id === 'boots' || r.id === 'kelp' ? 'thud' : r.id === 'gem' ? 'gem' : r.gold ? 'coin' : 'pickup'); last = { r, t: 0 };
+      v.haul.push({ id: r.id, name: r.name, gold: r.gold || 0, gem: r.gem || null, card: r.card || null, note: r.id === 'bottle' ? (r.note = nextNote()) : undefined }); RNr.save();
+      G.Sfx.play(r.id === 'boots' || r.id === 'kelp' ? 'thud' : r.id === 'gem' ? 'gem' : r.gold ? 'coin' : 'pickup'); last = { r, t: 0 }; if (r.note) readNote(r.note);
       if (v.casts >= 3) done = true;
     };
     const cam = () => { const z = G.W / FW; return z; };
-    // how each angler holds its rod right now: [grip x, y, angle, bow]. Cast: swung back over the shoulder, then whipped
-    // forward; a bite plucks the tip down; reeling in, the rod is heaved up, bent under the catch
-    function rodPose(a, time) { const g = a.g, C = cast && cast.a === a ? cast : null, bob = Math.round(Math.sin(time * 1.5 + a.x) * 0.5); let an = -0.95 + Math.sin(time * 1.3 + a.x) * 0.04, bow = 1;
-      if (C) { if (C.phase === 'cast') { const k = clamp(C.t / 0.6, 0, 1); an = k < 0.45 ? mix(-0.95, -2.3, Math.sin(k / 0.45 * PI / 2)) : mix(-2.3, -0.55, 1 - Math.pow(1 - (k - 0.45) / 0.55, 3)); bow = k < 0.45 ? -2 : -4 * (1 - (k - 0.45) / 0.55); }
-        else if (C.phase === 'wait') an = mix(-0.55, -0.85, clamp(C.t * 2, 0, 1)) + Math.sin(time * 1.3 + a.x) * 0.04;
-        else if (C.phase === 'bite') { an = -0.8; bow = a.g.len * 0.16 + Math.abs(Math.sin(C.t * 18)) * a.g.len * 0.16; }
-        else { const k = clamp(C.t / 0.5, 0, 1); an = mix(-0.8, -1.45, k); bow = a.g.len * 0.3 * (1 - k * 0.6); } }
-      return [a.x + g.x, a.y + bob + g.y, an, bow]; }
-    function rodTip(a, time) { const [x, y, an, bow] = rodPose(a, time), l = a.g.len; return [x + Math.cos(an) * l, y + Math.sin(an) * l + bow, x, y]; }
+    // how each angler holds its rod right now (POSES): swung back with the arm drawn up, then whipped forward; a bite plucks
+    // hand and tip down; reeling in, the rod is heaved up, bent under the catch, the hand giving with every pull
+    function want(a) { const K = a.g.K, C = cast && cast.a === a ? cast : null, l = a.g.len, sway = Math.sin(st0 * 1.3 + a.x) * 0.04; let q;
+      if (!C) { q = blend(K.rest, K.rest, 0); q.an += sway; q.bow = 1; return q; }
+      if (C.phase === 'cast') { const k = clamp(C.t / 0.6, 0, 1); if (k < 0.45) { q = blend(K.rest, K.back, Math.sin(k / 0.45 * PI / 2)); q.bow = 2 * k / 0.45; } else { const e = 1 - Math.pow(1 - (k - 0.45) / 0.55, 3); q = blend(K.back, K.fwd, e); q.bow = -4 * (1 - e) - 1; } }
+      else if (C.phase === 'wait') { q = blend(K.fwd, K.wait, G.ease(C.t * 1.6)); q.an += sway; q.bow = 1; }
+      else if (C.phase === 'bite') { const p = Math.abs(Math.sin(C.t * 14)); q = blend(K.wait, K.bite, 0.25 + 0.75 * p); q.bow = l * (0.14 + 0.16 * p); }
+      else { const k = G.ease(C.t / 0.5), p = Math.sin(C.t * 17) * (1 - k * 0.6); q = blend(K.bite, K.reel, k); q.a += p * 0.07; q.b += p * 0.1; q.y += p * 0.35; q.bow = l * 0.28 * (1 - k * 0.55); }
+      return q; }
+    const bobOf = (a) => Math.round(Math.sin(st0 * 1.5 + a.x) * 0.5);
+    function rodTip(a) { const [x, y] = rodEnd(a.g, a.q); return [a.x + x, a.y + bobOf(a) + y]; }
     return {
-      update(dt) { st0 += dt; T.update(dt); if (last) last.t += dt;
+      update(dt) { st0 += dt; T.update(dt); for (const a of anglers) a.q = blend(a.q, want(a), 1 - Math.exp(-dt * (cast && cast.a === a ? 34 : 7))); if (last) last.t += dt;
         for (const p of parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; } for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1);
         if (!cast) return; const C = cast; C.t += dt;
         if (C.phase === 'cast' && C.t > 0.6) { C.phase = 'wait'; C.t = 0; for (let i = 0; i < 6; i++) parts.push({ x: C.bx, y: C.by, vx: (R() - 0.5) * 30, vy: -30 - R() * 30, t: 0.5, c: T.foam[i % 2] }); }
@@ -940,17 +1185,15 @@
         T.drawGround(c, time);
         const list = T.drawables(time);
         for (const a of anglers) list.push({ y: a.y, draw: (cc) => { // each angler leans on the rail, rod up, line in the water
-          const f = a.g.f, bob = Math.round(Math.sin(time * 1.5 + a.x) * 0.5), [tx, ty, hx, hy] = rodTip(a, time), C = cast && cast.a === a ? cast : null;
-          cc.drawImage(f.c, a.x - Math.round(f.ax), a.y + bob - Math.round(f.ay));
-          let bx = tx + 8, by = 20; if (C) { if (C.phase === 'cast') { const k = Math.min(1, C.t / 0.6); const q = clamp((k - 0.5) * 2, 0, 1); bx = mix(tx, C.bx, q); by = mix(ty + 3, C.by, q) - Math.sin(q * PI) * 20; } else if (C.phase === 'reel' || C.phase === 'turtle') { bx = tx; by = ty; } else { bx = C.bx; by = C.by + (C.phase === 'bite' ? 2 + Math.sin(C.t * 30) * 1.5 : Math.sin(time * 3) * 0.8); } }
-          { const [rx, ry, an, bow] = rodPose(a, time); drawRod(cc, rx, ry, a.g.len, an, bow); const sx = Math.round(f.ax + a.g.x) - 1, sy = Math.round(f.ay + a.g.y) - 1; if (!a.g.jaws) cc.drawImage(f.c, sx, sy, 3, 3, a.x - Math.round(f.ax) + sx, a.y + bob - Math.round(f.ay) + sy, 3, 3); } // (its fingers close over the grip)
+          const [tx, ty] = rodTip(a), C = cast && cast.a === a ? cast : null; cc.save(); cc.translate(a.x, a.y + bobOf(a)); drawAngler(cc, a.g, a.q); cc.restore();
+          let bx = Math.max(tx + 8, a.x + a.box.side + 3), by = 20; if (C) { if (C.phase === 'cast') { const k = Math.min(1, C.t / 0.6); const q = clamp((k - 0.5) * 2, 0, 1); bx = mix(tx, C.bx, q); by = mix(ty + 3, C.by, q) - Math.sin(q * PI) * 20; } else if (C.phase === 'reel' || C.phase === 'turtle') { bx = tx; by = ty; } else { bx = C.bx; by = C.by + (C.phase === 'bite' ? 2 + Math.sin(C.t * 30) * 1.5 : Math.sin(time * 3) * 0.8); } }
           if (!C || C.phase !== 'turtle') { cc.strokeStyle = 'rgba(240,240,240,0.7)'; cc.lineWidth = 0.6; cc.beginPath(); cc.moveTo(tx, ty); cc.quadraticCurveTo((tx + bx) / 2, Math.max(ty, by) + (C && C.phase === 'bite' ? 0 : 6), bx, by); cc.stroke();
             if (!C || C.phase !== 'reel') { cc.fillStyle = '#e83a2a'; cc.fillRect(Math.round(bx) - 1, Math.round(by) - 2, 3, 2); cc.fillStyle = '#ffffff'; cc.fillRect(Math.round(bx) - 1, Math.round(by), 3, 1); } }
           if (C && C.phase === 'bite') { G.txt(cc, '!', C.bx, C.by - 10 - Math.abs(Math.sin(C.t * 10)) * 3, '#ffd23a', 12, 'center', true, true); for (let k = 0; k < 2; k++) { const rr = ((C.t * 1.5 + k * 0.5) % 1) * 9; cc.strokeStyle = T.soul ? `rgba(170,255,215,${1 - rr / 9})` : `rgba(255,255,255,${1 - rr / 9})`; cc.lineWidth = 1; cc.beginPath(); cc.ellipse(C.bx, C.by + 2, rr, rr * 0.4, 0, 0, 7); cc.stroke(); } }
         } });
         list.sort((a, b) => a.y - b.y).forEach((o) => o.draw(c));
         // the catch flying aboard on the line
-        if (cast && (cast.phase === 'reel' || cast.phase === 'turtle')) { const C = cast, turtle = C.res.id === 'turtle', [tx, ty] = rodTip(C.a, time);
+        if (cast && (cast.phase === 'reel' || cast.phase === 'turtle')) { const C = cast, turtle = C.res.id === 'turtle', [tx, ty] = rodTip(C.a);
           if (!turtle) { const k = clamp(C.t / 0.9, 0, 1), x = mix(C.bx, C.a.x + 18, k), y = mix(C.by, C.a.y + 8, k) - Math.sin(k * PI) * 40;
             c.strokeStyle = 'rgba(240,240,240,0.7)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(tx, ty); c.lineTo(x, y - 6); c.stroke();
             c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(Math.sin(st0 * 12) * 0.4); const ic = iconOf(C.res.id === 'card' ? { id: 'bottle' } : C.res); if (C.res.id === 'card') { c.fillStyle = '#e8dcc0'; c.fillRect(-6, -8, 12, 16); c.fillStyle = '#8a5a30'; c.fillRect(-5, -7, 10, 14); c.fillStyle = '#ffd23a'; c.fillRect(-1, -2, 2, 2); } else c.drawImage(ic, -8, -8, 16, 16); c.restore(); }
@@ -964,10 +1207,7 @@
         const by = FH * z + 4, cx = G.W / 2;
         c.fillStyle = '#1a1220'; c.fillRect(0, by - 4, G.W, G.H - by + 4);
         G.txt(c, `Fishing · cast ${Math.min(3, v.casts + (cast ? 1 : 0))} of 3`, 12, by + 10, '#ffe08a', 12, 'left', true, true);
-        v.haul.forEach((h, i) => { const x = 14 + i * 150, y = by + 22; G.panel(c, x - 4, y - 4, 144, 30, '#2a2030');
-          if (h.card) { G.drawCardFx(c, h.card, x, y - 2, 18, 26, { time }); } else c.drawImage(iconOf(h), x, y, 22, 22);
-          G.txt(c, h.name, x + 26, y + 6, '#fff', 9, 'left', true); G.txt(c, h.gold ? `+$${h.gold}` : h.gem ? `${G.RAR[h.gem].name} gem` : h.card ? 'A recruit!' : 'worthless', x + 26, y + 18, h.gold ? '#ffd23a' : h.gem ? G.RAR[h.gem].color : h.card ? '#9ad8ff' : '#a098b0', 9, 'left');
-          G.hit(x - 4, y - 4, 144, 30, { info: h.card ? h.card : h.gem ? { item: { type: 'gem', rarity: h.gem } } : null }); });
+        v.haul.forEach((h, i) => catchBox(c, h, 10 + i * 154, by + 20, 148, 44, time));
         if (last && last.t < 2.2) { const a = Math.min(1, (2.2 - last.t) * 2), r = last.r; c.save(); c.globalAlpha = a; G.txt(c, r.name + '!', cx, FH * z * 0.42 - last.t * 10, r.id === 'boots' || r.id === 'kelp' ? '#c8c0b0' : '#ffe08a', 18, 'center', true, true); G.txt(c, r.desc || '', cx, FH * z * 0.42 + 18 - last.t * 10, '#e8e0f0', 10, 'center'); c.restore(); }
         if (cast && cast.phase === 'turtle') { const sc = 1 + Math.max(0, 0.3 - cast.t) * 2; c.save(); c.translate(cx, FH * z * 0.3); c.scale(sc, sc); G.txt(c, 'DRAGON TURTLE!', 0, 0, '#ff6a4a', 26, 'center', true, true); c.restore();
           G.txt(c, 'It hauls itself onto the deck. Fight it!', cx, FH * z * 0.3 + 24, '#ffd8a0', 12, 'center');
@@ -1000,11 +1240,9 @@
         let y = 58;
         if (kind === 'fishing') { // the haul, item by item
           const hl = v.haul || [], tot = hl.reduce((a, h) => a + (h.gold || 0), 0);
-          hl.forEach((h, i) => { const x = cx - (hl.length * 150) / 2 + i * 150 + 4; G.panel(c, x, y, 142, 44, '#1a1220'); if (h.card) G.drawCardFx(c, h.card, x + 6, y + 4, 26, 36, { time: t }); else c.drawImage(iconOf(h), x + 6, y + 6, 32, 32);
-            G.txt(c, h.name, x + 44, y + 15, '#fff', 10, 'left', true); G.txt(c, h.gold ? `+$${h.gold}` : h.gem ? `${G.RAR[h.gem].name} Gem` : h.card ? 'Joins your army' : 'Worthless', x + 44, y + 31, h.gold ? '#ffd23a' : h.gem ? G.RAR[h.gem].color : h.card ? '#9ad8ff' : '#a098b0', 10, 'left');
-            G.hit(x, y, 142, 44, { info: h.card ? h.card : h.gem ? { item: { type: 'gem', rarity: h.gem } } : null }); });
+          hl.forEach((h, i) => catchBox(c, h, cx - (hl.length * 156 - 6) / 2 + i * 156, y, 150, 46, t));
           if (!hl.length) G.txt(c, 'Not a nibble.', cx, y + 22, '#c8c0d0', 12, 'center');
-          y += 56; if (tot) { c.drawImage(G.icons.coin, cx - 40, y, 20, 20); G.txt(c, `+$${tot} in all`, cx - 14, y + 12, '#ffd23a', 13, 'left', true, true); y += 30; }
+          y += 56; if (tot) { const s1 = `+$${tot} in all`; c.font = `700 13px ${G.FONT_H}`; const tw = c.measureText(s1).width, x0 = Math.round(cx - (tw + 26) / 2); c.drawImage(G.icons.coin, x0, y, 20, 20); G.txt(c, s1, x0 + 26, y + 11, '#ffd23a', 13, 'left', true, true); y += 30; } // (coin and sum centred together)
           if (fishCard && !fishTook) { G.txt(c, 'The drowned recruit wants to join you:', cx, y + 4, '#e0d8ea', 11, 'center'); const x = cx - 36; G.drawCardFx(c, fishCard, x, y + 12, 72, 100, { time: t });
             G.hit(x, y + 12, 72, 100, { info: fishCard }); G.button(c, 'Take', x + 6, y + 116, 60, 22, '#3d8b4a', () => { const r = RNr.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 12 }); }
         } else if (!won) {
@@ -1019,7 +1257,7 @@
           G.panel(c, x0, y, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, x0 + 8, y + 9, 32, 32); G.txt(c, `+$${L.gold}`, x0 + 50, y + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, kind === 'turtle' ? 'wreck-gold' : 'plundered gold', x0 + 50, y + 37, '#cfc6d8', 9, 'left');
           items.forEach((it, i) => { const x = x0 + (i + 1) * (bw + 8); G.panel(c, x, y, bw, 50, '#1a1220');
             if (it.relic) { const R = G.RELICS[it.relic]; c.drawImage(G.icons[R.icon], x + 8, y + 9, 32, 32); G.txt(c, R.name, x + 48, y + 19, '#ffc531', 12, 'left', true); G.txt(c, 'Relic', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { relic: it.relic } }); }
-            else { c.drawImage(G.gemIcon[it.gem], x + 8, y + 9, 32, 32); G.txt(c, `${G.RAR[it.gem].name} Gem`, x + 48, y + 19, G.RAR[it.gem].color, 12, 'left', true); G.txt(c, 'Evolves a unit', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
+            else { c.drawImage(G.gemIcon[it.gem], x + 8, y + 9, 32, 32); G.txt(c, `${G.RAR[it.gem].name} Gem`, x + 48, y + 19, G.RAR[it.gem].color, 12, 'left', true); G.txt(c, 'Evolves a card', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
           if ((v.haul || []).length && kind === 'turtle') G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 62, '#cfe4ff', 10, 'center');
           if (!took) { G.txt(c, kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, 136, '#e0d8ea', 12, 'center');
             L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = 146; G.drawCardFx(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });

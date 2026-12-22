@@ -639,7 +639,7 @@
   for (const key in SP) G.Art.register(key, (pose, tier) => H.humanoid(H.look(key, tier, SP[key](tier)), pose), { shoot: !!bows[key], throwPose: !bows[key], block: key === 'footman' });
 })();
 
-// ---------- big custom units: War Elephant, Colossus, Treant (id ent), druid beast forms ----------
+// ---------- big custom units: War Elephant, Colossus, druid beast forms (the Treant moved to js/units/plants3.js) ----------
 (() => {
   const A = G.Art, K = G.SCALE, shade = A.shade, H = G._H, { GOLD, GOLD_D, STEEL, STEEL_D, STEEL_L, IRON, LEATHER, LEATHER_D, WOOD, WOOD_D } = H;
   const mk = (w, h) => { const [c, g] = A.canvas(Math.ceil(w), Math.ceil(h)); return [c, g, H.painter(g)]; };
@@ -852,76 +852,6 @@
     return { c, ax: cx * k, ay: fy * k, h: (fy - (hy - 14)) * k, face: { x: (hx + 3) * k, y: hy * k, r: 9 * k }, joints };
   }
 
-  // ===== ENT =====
-  // an old tree on the move: knuckled root legs, a barrel of ridged bark with a face grown into it, long gnarled arms
-  function ent(pose, T) {
-    const k = (T === 3 ? 0.76 : T === 2 ? 0.72 : 0.67) * G.artScale('ent', T), W = 124 * k, Hh = 128 * k;
-    const [c, g, P] = mk(W, Hh); g.scale(k, k);
-    const R = A.rng(400 + T);
-    const ph = pose.walk || 0, atk = pose.atk || 0, sw = atk ? (atk === 2 ? 0.8 : 0.3) : Math.sin(ph * Math.PI / 2), GA = G.Gait && G.Gait.two(pose, { k, A: 12, up: 6, leg: 33, cad: 0.8, bob: 2.4, n: 2, f: 0, L: 21, fc: 1, z: 5, kind: 'root' }), bob = GA ? GA.bob - 2 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2;
-    const bark = T === 1 ? '#87633f' : T === 2 ? '#785538' : '#6a4e3a', bkD = shade(bark, -0.24), dk = shade(bark, -0.52), lt = shade(bark, 0.24);
-    const leaf = T === 1 ? ['#5aa83a', '#76c04a', '#3f8a2e'] : T === 2 ? ['#3f8a2e', '#5aa03a', '#2f6a24'] : ['#4a8a34', '#6aaa44', '#2f6a24'];
-    const cx = 56, fy = 122, hip = 84 - bob, sh = 46 - bob, ln = atk === 2 ? 4 : atk === 1 ? -3 : 0, LG = {};
-    const grain = (a, b, r, col) => { const an = Math.atan2(b[1] - a[1], b[0] - a[0]), nx = -Math.sin(an), ny = Math.cos(an); for (const o of [-0.35, 0.3]) P.l(a[0] + nx * r * o, a[1] + ny * r * o, b[0] + nx * r * o * 0.8, b[1] + ny * r * o * 0.8, 0.9, shade(col, -0.42)); };
-    const legPts = (near) => { if (GA) { const Fg = near ? GA.n : GA.f, H0 = [cx + (near ? 4 : -4), hip], F = [cx + Fg.X, fy + Fg.y], A2 = G.Gait.ankle({ tilt: Fg.tilt * 0.6 }, F[0], F[1] - 7, F[0] + 9, F[0] - 7, F[1]); return [H0, bik(H0, A2, 17, 17, 1), A2, F]; }
-      const s = near ? 1 : -1, H0 = [cx + s * 7, hip], F = [cx + (near ? 9 : -10) + s * sw * 8, fy - (near && ph === 2 && !atk ? 2 : 0)], A2 = [F[0], F[1] - 7]; return [H0, bik(H0, A2, 17, 17, 1), A2, F]; };
-    const rootLeg = (near) => { const col = near ? bark : bkD, [H0, K1, A2, F] = legPts(near); LG[near ? 'F' : 'B'] = [H0, K1, A2];
-      for (const [dx, w] of [[-9, 2], [-3.5, 2.4], [4, 2.6], [11, 2.4]]) { P.l(A2[0], A2[1] + 1, F[0] + dx * 0.6, F[1] - 3.4, w + 3, OLb(col)); P.l(F[0] + dx * 0.6, F[1] - 3.4, F[0] + dx, F[1] - 0.6, w + 1.6, OLb(col)); } // splayed root toes
-      bseg(P, H0[0], H0[1], K1[0], K1[1], 7.6, 5, col); bseg(P, K1[0], K1[1], A2[0], A2[1], 5.2, 4.6, col); grain(H0, K1, 6, col); grain(K1, A2, 4.6, col);
-      bmus(P, g, K1[0] + 1, K1[1], 4.8, 4.2, 0, shade(col, 0.05), 1); P.e(K1[0] + 1.2, K1[1] + 0.2, 1.7, 1.4, dk); // a knot for a knee
-      for (const [dx, w] of [[-9, 2], [-3.5, 2.4], [4, 2.6], [11, 2.4]]) { P.l(A2[0], A2[1] + 1, F[0] + dx * 0.6, F[1] - 3.4, w + 1, shade(col, -0.2)); P.l(F[0] + dx * 0.6, F[1] - 3.4, F[0] + dx, F[1] - 0.8, w, shade(col, -0.1)); P.l(A2[0] - 0.8, A2[1], F[0] + dx * 0.6 - 0.8, F[1] - 4.2, 0.9, shade(col, 0.22)); } };
-    const branchArm = (sx, sy, b1, b2, near) => { const col = near ? bark : bkD, ex = sx + Math.cos(b1) * 20, ey = sy + Math.sin(b1) * 20, fx = ex + Math.cos(b2) * 18, fy2 = ey + Math.sin(b2) * 18;
-      for (let i = 0; i < 4; i++) { const a = b2 + (i - 1.5) * 0.42, m = [fx + Math.cos(a) * 5, fy2 + Math.sin(a) * 5], e = [m[0] + Math.cos(a + 0.35) * 5, m[1] + Math.sin(a + 0.35) * 5]; for (const [w, c2] of [[4.2, OLb(col)], [2.2, col]]) { P.l(fx, fy2, m[0], m[1], w, c2); P.l(m[0], m[1], e[0], e[1], w * 0.75, c2); } } // twig fingers
-      bseg(P, sx, sy, ex, ey, 6, 4, col); bseg(P, ex, ey, fx, fy2, 4.8, 3.4, col); grain([sx, sy], [ex, ey], 5, col); grain([ex, ey], [fx, fy2], 4, col); bmus(P, g, ex, ey, 4.4, 4, 0, shade(col, 0.03), 0.9);
-      { const x0 = ex - Math.cos(b1) * 6, y0 = ey - Math.sin(b1) * 6, sx2 = Math.cos(b1 + 2.3) * 9, sy2 = Math.sin(b1 + 2.3) * 9; P.l(x0, y0, x0 + sx2, y0 + sy2, 3.4, OLb(col)); P.l(x0, y0, x0 + sx2, y0 + sy2, 1.8, col); for (const [q, d] of [[2, 3.4], [0, 2.6]]) { P.e3(x0 + sx2 + q, y0 + sy2 - q * 0.4, d, d * 0.72, leaf[q ? 0 : 1]); } } // a leafy shoot
-      return [fx, fy2, ex, ey]; };
-    const [a1, a2] = atk === 1 ? [-2.72, -1.85] : atk === 2 ? [0.45, 0.8] : [1.75 + sw * 0.25, 1.15 + sw * 0.18], b1 = atk === 1 ? 1.4 : atk === 2 ? 2.3 : 1.95 - sw * 0.28, b2 = atk === 1 ? 0.6 : atk === 2 ? 1.7 : 1.35 - sw * 0.2;
-    const sN = [cx - 7 + ln, sh + 9], sB = [cx + 11 + ln, sh + 9]; // side on: the near arm hangs beside the trunk, clear of the face; the far one shows in front
-    const tr = [[cx - 7 + ln, sh - 14], [cx - 15 + ln, sh - 5], [cx - 17 + ln, sh + 9], [cx - 12 + ln * 0.5, sh + 24], [cx - 15, hip - 2], [cx - 14, hip + 8], [cx, hip + 5], [cx + 15, hip + 8], [cx + 16, hip - 3], [cx + 13 + ln * 0.5, sh + 23], [cx + 18 + ln, sh + 9], [cx + 17 + ln, sh - 6], [cx + 7 + ln, sh - 14]];
-    H.unseen(g, (Q) => { // the bark of its front and back, and the face looking straight out (js/turn.js)
-      const ridge = (l) => (y) => shade(bark, l + (Math.round(y * 0.7) % 5 ? 0 : -0.12)), Y = sh + 3, bc = T === 1 ? '#6a9a3a' : '#5a8a32', bl = T === 3 ? 19 : T === 2 ? 15 : 12, two = (a, t) => ({ zp: a * k, mirror: true, t: t * k });
-      bpath(g, tr); Q.strip(1, { t: 10 * k }, (y) => (y > Y - 5 && y < Y - 1 ? shade(bark, 0.1) : y > Y + 8 && y < Y + 11 ? '#1a1008' : y >= Y + 11 && y < Y + 11 + bl * 0.75 ? shade(bc, Math.round(y) % 3 ? 0 : -0.12) : ridge(0)(y))); Q.strip(1, { t: 2.4 * k }, (y) => (y > Y - 1 && y < Y + 7 ? shade(bark, 0.16) : null), 3.6); Q.strip(1, two(4.6, 0.6), (y) => (y < Y + 12 + bl * 0.75 ? null : dk), 3); Q.strip(0, { t: 11 * k }, ridge(-0.14)); Q.strip(0, two(5, 0.6), () => dk, 3); Q.strip(0, { t: 0.5 }, () => dk, 3);
-      for (const n of [1, 0]) { const [a, b, q] = legPts(!!n), c2 = n ? bark : bkD, [x, y] = n ? sN : sB, [q1, q2] = n ? [a1, a2] : [b1, b2], e = [x + Math.cos(q1) * 20, y + Math.sin(q1) * 20]; H.limbs(Q, [[a[0], a[1] + 9, 6.6], [...b, 5.2], [...q, 4.8]], { zp: (n ? 11 : -11) * k, t: 3 * k }, c2, shade(c2, -0.16)); H.limbs(Q, [[x, y, 6], [...e, 4.6], [e[0] + Math.cos(q2) * 18, e[1] + Math.sin(q2) * 18, 3.6]], { zp: (n ? 16.4 : -16.4) * k, t: 2.6 * k }, c2, shade(c2, -0.16)); }
-    });
-    A.part(g, 'armF', { z: -0.01, zp: 16.4 * k }); const AB = branchArm(sB[0], sB[1], b1, b2, false);
-    A.part(g, 'legF', { z: -0.01, zp: 11 * k }); rootLeg(false); A.part(g, 'legN', { z: 0.01, zp: 11 * k }); rootLeg(true); A.part(g, 'branch', { t: 2.4 * k });
-    if (T >= 2) for (const [x0, y0, x1, y1] of [[cx - 9, sh - 6, cx - 26, sh - 24], [cx + 9, sh - 7, cx + 27, sh - 26], [cx, sh - 8, cx + 2, sh - 30]]) bseg(P, x0 + ln, y0, x1 + ln, y1, 3.4, 1.8, bark, 1.1);
-    A.part(g, 'torso', { zs: 1 });
-    bmass(g, tr, bark, () => { // ridged bark: dark furrows, each with a lit lip, bending round the waist
-      for (let i = 0; i < 8; i++) { const x = cx - 14 + i * 4.2 + R() * 1.4, m = cx + (x - cx) * 0.72 + R() * 1.6; for (const [o, w, c2] of [[0, 1.5, dk], [1.5, 0.9, i < 4 ? lt : shade(bark, 0.1)]]) { g.strokeStyle = c2; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + o + ln, sh - 8 + R() * 4); g.quadraticCurveTo(m + o + ln * 0.5, sh + 22, x + o + R() * 2, hip + 6 - R() * 6); g.stroke(); } }
-      P.e(cx - 5, sh + 27, 3.6, 4.4, dk); P.e(cx - 5, sh + 27, 2.5, 3.2, shade(bark, -0.1)); P.e(cx - 5, sh + 27, 1.3, 1.9, '#2a1a10'); // a ringed knot
-    }, 1.5);
-    if (T >= 2) { for (let i = 0; i < 6; i++) { const x = cx - 11 + R() * 21, y = sh + 21 + R() * 20; P.e(x, y, 3.2, 1.7, '#3f6a28'); P.e(x - 0.8, y - 0.7, 2.2, 1, '#6a9a40'); } for (const [x, y, w] of [[cx - 14, hip - 7, 4], [cx - 15, hip - 2, 3]]) { P.e(x, y, w + 0.8, 2.4, OLb('#c8b090')); P.e(x, y, w, 1.6, '#c8a878'); P.e(x - 0.8, y - 0.6, w * 0.6, 0.8, '#ecdcb8'); } } // moss and shelf fungus
-    if (T === 3) for (let i = 0; i < 3; i++) { const x = cx - 13 + i * 12, y1 = sh + 26 + (i % 2) * 9; P.l(x, sh + 4, x + 2, y1, 1.3, '#2f5a22'); for (let j = 0; j < 4; j++) P.e(x + (j % 2 ? 2 : -1), sh + 8 + j * 6, 1.5, 1.1, '#6aa848'); P.e(x + 2, y1, 1.9, 1.7, '#ff9ac8'); P.px(x + 2, y1, '#fff27a'); }
-    // the face: a heavy brow, deep lit eyes, a gnarled nose, a cracked mouth and a beard of moss
-    const fxc = cx + 8.5 + ln, fyc = sh + 3, eye = T === 3 ? '#ffe070' : T === 2 ? '#d8ff80' : '#c8f070';
-    const bc = T === 1 ? '#6a9a3a' : '#5a8a32', bl = T === 3 ? 19 : T === 2 ? 15 : 12;
-    P.e(fxc + 1, fyc + 9.4, 5.6, 2.4 + (atk ? 2 : 0), '#1a1008'); P.l(fxc - 4, fyc + 7.4, fxc + 6, fyc + 7.2, 1, lt);
-    bmass(g, [[fxc - 6, fyc + 11], [fxc + 1, fyc + 12.5], [fxc + 9, fyc + 10], [fxc + 8, fyc + 11 + bl * 0.6], [fxc + 3, fyc + 12 + bl], [fxc - 1, fyc + 10 + bl * 0.6], [fxc - 4, fyc + 11 + bl * 0.7]], bc, () => { for (let i = 0; i < 4; i++) P.l(fxc - 4 + i * 3.4, fyc + 12, fxc - 3 + i * 2.6, fyc + 11 + bl, 1, shade(bc, i % 2 ? 0.2 : -0.35)); }, 1.1, 1, 0.8);
-    for (const ox of [-4.4, 5]) { P.e(fxc + ox, fyc + 1.2, 3.7, 3.1, '#1a1008'); P.e(fxc + ox + 0.4, fyc + 1.5, 2.2, 1.9, eye); P.e(fxc + ox + 1, fyc + 1.6, 0.9, 1.2, '#2a2008'); P.px(fxc + ox - 0.8, fyc + 0.6, '#ffffff'); }
-    bmass(g, [[fxc - 0.6, fyc - 1], [fxc + 2.6, fyc], [fxc + 4.8, fyc + 5.4], [fxc + 1.4, fyc + 7.4], [fxc - 1.4, fyc + 5]], shade(bark, 0.12), null, 0.9, 0.8, 0.6);
-    bmass(g, [[fxc - 9.5, fyc - 4.4], [fxc - 2, fyc - 5.6], [fxc + 1, fyc - 3], [fxc + 5, fyc - 6], [fxc + 11, fyc - 5.4], [fxc + 10, fyc - 1.4], [fxc + 1, fyc - 0.4], [fxc - 9, fyc - 1]], shade(bark, 0.05), null, 0.9, 0.8, 1);
-    // canopy: one leafy mass, dark underside, lit clumps up-left
-    let AF; const nearArm = () => { A.part(g, 'armN', { z: 0.01, zp: 16.4 * k }); AF = branchArm(sN[0], sN[1], a1, a2, true); bmus(P, g, sN[0], sN[1] - 1, 6.8, 6.2, 0, shade(bark, 0.06), 1.1); P.e(sN[0] - 1.4, sN[1] - 4, 4.6, 2, '#4a7a30'); P.e(sN[0] - 2.2, sN[1] - 4.7, 3, 1.1, '#7ab04a'); }; // (a mossy shoulder)
-    A.part(g, 'canopy', { zs: 1.2 });
-    const crx = 19 + T * 3.4, cry = 13 + T * 2.5, ccy = sh - 16 - T * 2, ccx = cx + ln;
-    for (let i = 0; i < 11; i++) { const a = i * 0.571; P.e(ccx + 1 + Math.cos(a) * crx * 0.8, ccy + 1 + Math.sin(a) * cry * 0.72, 6.4, 5.4, shade(leaf[2], -0.36)); }
-    P.e(ccx + 1, ccy + 2, crx * 0.95, cry * 0.92, shade(leaf[2], -0.3));
-    const cl = []; for (let i = 0; i < 20 + T * 7; i++) { const a = R() * 6.283, rr = Math.sqrt(R()); cl.push([ccx + Math.cos(a) * crx * 0.86 * rr, ccy + Math.sin(a) * cry * 0.8 * rr, 4.2 + R() * 2.6]); }
-    cl.sort((p, q) => q[1] - p[1]).forEach(([lx, ly, r]) => { const v = (lx - ccx) / crx * 0.7 + (ly - ccy) / cry; bmus(P, g, lx, ly, r, r * 0.76, 0, v < -0.35 ? leaf[1] : v < 0.25 ? leaf[0] : leaf[2], v < 0.2 ? 0.7 : 0, 0.26); });
-    for (let i = 0; i < 6 + T * 4; i++) P.px(ccx - crx * 0.8 + R() * crx * 1.1, ccy - cry * 0.75 + R() * cry * 0.9, shade(leaf[1], 0.5));
-    if (T === 3) for (let i = 0; i < 12; i++) { const bx = ccx - crx * 0.8 + R() * crx * 1.6, byy = ccy - cry * 0.7 + R() * cry * 1.3; P.e(bx, byy, 2, 1.7, shade('#ff9ac8', -0.3)); P.e(bx - 0.3, byy - 0.3, 1.5, 1.2, i % 3 ? '#ff9ac8' : '#ffffff'); P.px(bx, byy, '#fff27a'); }
-    nearArm();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    H.seal(c); A.finish(c, { seed: 131 + ph * 3 + T * 17, noise: 0.11, grad: 0.1 });
-    // where the body bends, for the ragdoll (js/ragdoll.js): canvas px from the feet. The canopy is its head, the face stays on the trunk
-    const rj = (x, y) => [(x - cx) * k, (y - fy) * k], lg = (q) => q.map(([x, y]) => rj(x, y)), [hipF, knF, ftF] = lg(LG.F), [hipB, knB, ftB] = lg(LG.B);
-    const headX = [[...rj(ccx + 1 - crx * 0.55, ccy + 2), ...rj(ccx + 1 + crx * 0.55, ccy + 2), cry * 0.85 * k]];
-    if (T >= 2) headX.push([...rj(cx - 12 + ln, sh - 10), ...rj(cx - 26 + ln, sh - 24), 2 * k], [...rj(cx + 12 + ln, sh - 11), ...rj(cx + 27 + ln, sh - 26), 2 * k], [...rj(cx + 0.5 + ln, sh - 14), ...rj(cx + 2 + ln, sh - 30), 2 * k]);
-    const joints = { neck: rj(ccx + 1, sh - 9), pelvis: rj(cx, hip), head: rj(ccx + 1, ccy + 2), hr: cry * 0.9 * k, tw: 13 * k, aw: 4 * k, lw: 5 * k, shF: rj(...sN), elF: rj(AF[2], AF[3]), haF: rj(AF[0], AF[1]), shB: rj(...sB), elB: rj(AB[2], AB[3]), haB: rj(AB[0], AB[1]), hipF, knF, ftF, hipB, knB, ftB, headX };
-    return { c, ax: cx * k, ay: fy * k, h: (fy - (sh - 16 - T * 2 - 13 - T * 2.5)) * k, face: { x: fxc * k, y: (fyc + 3) * k, r: 10 * k }, joints };
-  }
-
   // ===== druid beast forms =====
   function bear(pose, T) {
     const k = K * (T === 3 ? 1.12 : T === 2 ? 1.05 : 1), [c, g, P] = mk(52 * k, 38 * k); g.scale(k, k);
@@ -936,7 +866,7 @@
     const swipe = () => { A.part(g, 'legN'); L.fore(36 - up * 2 + sl * 3, byF - up * 4, 0, fur, true, { reach: [44 + sl * 3, 18 - up * 12 + sl * 10], bare: true }); }; if (up) swipe(); // raised, it is behind the head
     A.part(g, 'head', { zs: 0.95 }); P.e3(hx, hy, 6.5, 6, fur); P.e(hx + 5, hy + 1.6, 3.6, 2.6, shade(fur, 0.12)); P.e(hx + 7.5, hy + 1, 1.2, 1, '#1a1010');
     A.part(g, 'ear', { z: 0, zp: 4.4 * k, t: 1 }); P.e(hx - 3, hy - 5, 2, 2, fur); P.e(hx - 3, hy - 5, 1, 1, fD); A.part(g, 'eye', { zp: 4.6 * k, t: 0.5, mirror: true }); P.px(hx + 2.5, hy - 1.2, T === 3 ? '#bfff7a' : '#1a1010');
-    if (pose.atk) { A.part(g, 'mouth', { zs: 1.5 }); P.p([[hx + 3, hy + 3], [hx + 9, hy + 4], [hx + 4, hy + 6]], '#7a1a1a'); P.px(hx + 5, hy + 3.4, '#f0ead0'); }
+    if (pose.atk) { A.part(g, 'mouth', { zs: 1.5 }); P.p([[hx + 1, hy + 3.6], [hx + 5, hy + 5], [hx + 8.8, hy + 5.8], [hx + 8.4, hy + 7.2], [hx + 4, hy + 7], [hx, hy + 5.8]], shade(fur, -0.12)); P.p([[hx + 3, hy + 3], [hx + 6.4, hy + 3.6], [hx + 5.2, hy + 4.4], [hx + 6, hy + 5.6], [hx + 3, hy + 5.2]], '#5a1010'); P.l(hx + 5, hy + 5.2, hx + 7.4, hy + 5.5, 1, '#c0505a'); P.px(hx + 6, hy + 3.9, '#f0ead0'); P.px(hx + 8, hy + 5.1, '#f0ead0'); /* a jaw of its own, the web at the hinge only */ }
     if (sl) swipe(); // brought down, the paw is in front of the head
     const ty = -up * 4;
     if (T >= 2) { // Thornhide: bark plates over shoulders and haunch, thorns down the spine
@@ -983,10 +913,9 @@
     return { c, ax: 24 * k, ay: 43 * k, h: 40 * k, face: { x: (hx + 1) * k, y: hy * k, r: 5 * k } };
   }
 
-  G.Turn.set(['war_elephant', 'colossus', 'ent', 'druid_bear', 'druid_stag'], { max: 80 });
+  G.Turn.set(['war_elephant', 'colossus', 'druid_bear', 'druid_stag'], { max: 80 });
   G.Art.register('war_elephant', (pose, t) => elephant(pose, t));
   G.Art.register('colossus', (pose, t) => colossus(pose, t));
-  G.Art.register('ent', (pose, t) => ent(pose, t));
   G.Art.register('druid_bear', (pose, t) => bear(pose, t));
   G.Art.register('druid_stag', (pose, t) => stag(pose, t));
 })();
@@ -1081,9 +1010,6 @@
     elven_lifebinder: { name: 'Elven Lifebinder', tierNames: ['Elven Lifebinder', 'Grove Lifebinder', 'Bloomwarden'], race: 'Elves', cls: 'support', rarity: 'rare', count: 1, hp: 32, atk: 6, armor: 5,
       range: 105, speed: 30, aspd: 1.3, cost: 3, sprite: 'lifebinder', ranged: true, kite: true, proj: 'bolt', projColor: '#9aff9a', foot: [2, 'boot'], biomes: ['forest'],
       ability: { id: 'elf_lifebloom', mana: 50, name: 'Lifebloom', desc: 'Blooms on the 3 most wounded allies: heals 8% now, then 5% per second for 5s.', up: ['T2: 4 allies, and the blooms grant +15 armor.', 'T3: 6 allies at 6% per second, cleansing burn and poison.'] } },
-    ent: { name: 'Treant', tierNames: ['Young Treant', 'Treant', 'Elder Treant'], race: 'Elves', cls: 'tank', rarity: 'legendary', count: 1, hp: 460, atk: 26, armor: 35,
-      range: 24, speed: 15, aspd: 1.8, cost: 6, sprite: 'ent', weapon: 'fists', big: true, heavy: true, rad: [13, 14, 15], foot: [8, 'bare'], regen: 0.008, resist: { poison: 0.5 }, biomes: ['forest'],
-      ability: { id: 'elf_roots', mana: 60, name: 'Entangling Roots', desc: 'Roots burst under the 3 nearest enemies, crushing and holding them in place for 1.4s.', up: ['T2: 4 enemies, 1.8s, and the Ent drinks 30% of the damage as health.', 'T3: 6 enemies, 2.2s, thorns poison them and nearby allies heal 8%.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
@@ -1242,21 +1168,6 @@
     }
     api.S.play('heal');
   };
-  ABI.elf_roots = (api, u, t, T) => {
-    const n = T >= 3 ? 6 : T >= 2 ? 4 : 3, dur = T >= 3 ? 2.2 : T >= 2 ? 1.8 : 1.4;
-    const list = byNear(api, u, ground(api, api.enemies(u)).filter((v) => api.dist(u, v) < 140)).slice(0, n); if (!list.length) { u.mana = u.manaMax * 0.5; return; }
-    let drained = 0;
-    for (const v of list) {
-      const eff = api.damage(u, v, u.atk * u.ap * 0.9, { knock: 0 }) || 0; drained += eff;
-      if (v.alive) { api.stun(v, dur); if (T >= 3) api.status(v, 'poison', 3, u.atk * 0.15, u); }
-      api.FX.splinters(v.x, v.y); api.FX.dust(v.x, v.y, 6); api.text(v.x, chest(v) - 10, 'ROOTED', '#9adf5a', 0.8);
-      if (api.T && api.T.trample) api.T.trample(v.x, v.y, 6, 0.4);
-    }
-    if (T >= 2) api.heal(u, drained * 0.3);
-    if (T >= 3) { for (const a of api.allies(u)) if (a !== u && api.dist(u, a) < 70) api.heal(a, a.maxhp * 0.08); api.FX.ring(u.x, u.y, 70, '#9adf5a'); }
-    api.B.shake = Math.max(api.B.shake || 0, 4); api.S.play('thud');
-  };
-
   // ===== passives =====
   PAS.hum_howdah = { // crew in the howdah: 1 / 2 / 3 archers shoot the nearest enemy (they can hit flyers)
     onTick(api, u, dt) {

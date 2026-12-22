@@ -1,0 +1,126 @@
+// ===== WARCAMP — species relics: one for each species, for the whole run =====
+// A species relic gives every unit of that species something of its own, however few of them you field; owned, it stands in the
+// species' trait details as an extra last line (G.relicOf). The data and icons are here; js/battle.js calls G.SR.unit when a unit is
+// made ready, G.SR.hit after a blow has landed and G.SR.kill when somebody falls.
+(() => {
+  const S = G.SPECIES_RELICS = {
+    fusebox:    { race: 'Goblins', name: 'Box of Short Fuses', desc: 'Goblins go out with a bang: each one that falls blows up for 2.5x its attack.' },
+    bloodtusk:  { race: 'Orcs', name: 'Bloodied Tusk', desc: 'Orcs refuse to die: the first deadly blow leaves an Orc at 1 HP, and nothing can kill it for 2.5s.' },
+    realmoath:  { race: 'Humans', name: 'Oath of the Realm', desc: 'Humans +15% health and +15% damage.' },
+    moonring:   { race: 'Elves', name: 'Moonstone Ring', desc: 'Elves attack 20% faster, and their bows and spells reach 25% farther.' },
+    dragoneye:  { race: 'Dragonkind', name: 'Dragon Eye', desc: 'Dragonkind +15% damage, and they start every battle with half their mana.' },
+    kneebone:   { race: 'Giants', name: "Mountain's Knucklebone", desc: "Giants' melee blows shake the ground: enemies beside the target take 35% of the damage." },
+    alphafang:  { race: 'Beasts', name: "Alpha's Fang", desc: 'Each kill by a Beast gives all your Beasts +5% damage for the rest of the battle (up to +50%).' },
+    blackcandle:{ race: 'Undead', name: 'Black Candle', desc: 'The first 4 enemies your Undead slay in a battle rise and fight for you.' },
+    contract:   { race: 'Demons', name: 'Infernal Contract', desc: 'With a Demon on the field, enemies that die burning burst into flames and set those beside them alight.' },
+    brokenhalo: { race: 'Angels', name: 'Broken Halo', desc: 'Angels +20% health. When an Angel falls, its light heals all your units for 25% of their health.' },
+    whisperjar: { race: 'Aberrations', name: 'Jar of Whispers', desc: "Aberrations' hits have a 15% chance to stun for 0.8s, and their abilities are 20% stronger." },
+    evercog:    { race: 'Constructs', name: 'Ever-Turning Cog', desc: 'Constructs mend themselves: 2% of their health every second.' },
+    goldacorn:  { race: 'Plants', name: 'Golden Acorn', desc: 'Where a Plant falls, a Sproutling springs up and fights on.' },
+  };
+  const BY = {}; for (const k in S) { const r = S[k]; r.id = k; r.species = r.race; r.icon = 'sr_' + k; G.RELICS[k] = r; BY[r.race] = r; }
+  // the species relic of a trait, if you own it (null otherwise: nothing in the trait hints at it before)
+  G.relicOf = (id) => { const r = BY[id], s = G.Run && G.Run.s; return r && s && s.relics && s.relics.includes(r.id) ? r : null; };
+  Object.assign(G.FLAVOR && G.FLAVOR.i ? G.FLAVOR.i : {}, { fusebox: 'Something in this box is ticking. Everything in this box is ticking.', bloodtusk: 'The owner would like it back. The owner is still coming.', realmoath: 'Sworn, signed, sealed, and slightly stained.',
+    moonring: 'It hums when nobody is looking.', dragoneye: 'It blinked. You are almost sure it blinked.', kneebone: 'Do not ask where the rest of the mountain went.', alphafang: 'First bite, first pick, first in line.', blackcandle: 'Burns down a little more every time somebody else does.',
+    contract: 'The small print is also on fire.', brokenhalo: 'Still glows. Mostly out of spite.', whisperjar: 'Do not open. Do not listen. Do not answer.', evercog: 'It was running before there were machines to run.', goldacorn: 'Plant it and stand well back.', silvercoin: 'Not gold. Do not tell Snik.', napkin: 'There is soup on the contract. It is still binding.', clover3: 'One leaf short of a miracle.', strongbox: 'Strong for its size. It is not a big size.', token: 'Good for ten percent and one dirty look.', trophynail: 'A start.', shovel: 'Somebody has to. Somebody gets paid.', loupe: 'It makes every stone look bigger. That is the trick.', medal: 'Awarded for surviving the last idea.', pennant: 'Small flag, big plans.', echo: 'Cast it once. Cast it once.', roughstone: 'Sharpens swords. Also chips them.', bandage: 'One size fits nobody.', caltrops: 'Point up. Always point up.', chalice: 'Hand wash only.', glassball: 'Hits like a cannon. Breaks like a window.', thunderstone: 'It is never the first bolt that gets you.', feather: 'Warm to the touch, a week later.', pack_relic: 'It does not rattle. It hums.' });
+
+  // ---------- in battle ----------
+  // the other battle relics are here too: G.SR.start when the horn sounds
+  const KILLS = 10, melee = (u) => !u.def.ranged || u.def.hybrid;
+  G.SR = {
+    unit(u, R) { // (your units only)
+      const r = u.def.race, has = (k) => R.has(k) && S[k].race === r; u.sr = null;
+      if (has('fusebox')) u.sr = 'fuse'; else if (has('bloodtusk')) u.sr = 'tusk'; else if (has('kneebone')) u.sr = 'quake'; else if (has('alphafang')) u.sr = 'pack'; else if (has('blackcandle')) u.sr = 'candle'; else if (has('brokenhalo')) u.sr = 'halo'; else if (has('whisperjar')) u.sr = 'jar'; else if (has('goldacorn')) u.sr = 'acorn';
+      if (has('realmoath')) { u.atk *= 1.15; u.maxhp *= 1.15; u.hp = u.maxhp; }
+      if (has('moonring')) { u.aspdMul *= 1.2; if (u.def.ranged) u.range *= 1.25; }
+      if (has('dragoneye')) { u.atk *= 1.15; u.mana = Math.max(u.mana, u.manaMax * 0.5); }
+      if (has('brokenhalo')) { u.maxhp *= 1.2; u.hp = u.maxhp; }
+      if (has('whisperjar')) u.ap *= 1.2;
+      if (has('evercog')) u.regen = Math.max(u.regen, 0) + 0.02;
+      if (R.has('chalice')) u.ls += 0.07;
+      if (R.has('glassball')) { u.atk *= 1.3; u.maxhp *= 0.85; u.hp = u.maxhp; }
+    },
+    start(api, R) { const B = api.B;
+      if (R.has('caltrops')) { let n = 0; for (const u of B.units) if (u.alive && u.team === 1 && !u.def.fly && !u.hover && !u.pin) { u.buffs.push({ k: 'spd', v: 0.6, t: 5, src: 'caltrops' }); if (n++ < 14) for (let k = 0; k < 3; k++) api.FX.mote(u.x - 14 + api.R() * 28, u.y - 4 + api.R() * 8, 1, '#c8ccd6', 0.8); } }
+      if (R.has('thunderstone')) { let at = B.time + 3, n = 0; const st = (G.Run && G.Run.s && G.Run.s.stage) || 0; (B.tickers || (B.tickers = [])).push(() => { if (B.over) return false; if (B.time < at) return true; at = B.time + 6; const es = B.units.filter((u) => u.alive && u.team === 1 && !u.gone); if (!es.length) return true; const v = es[(api.R() * es.length) | 0], z = v.alt + v.z;
+        if (api.FX.beam) { let x = v.x + (n++ % 2 ? 14 : -14), y = v.y - z - 150; for (let k = 0; k < 6; k++) { const q = (k + 1) / 6, x2 = k === 5 ? v.x : v.x + (api.R() - 0.5) * 26 * (1 - q) + (x - v.x) * 0.3, y2 = v.y - z - 150 * (1 - q); api.FX.beam(x, y, x2, y2, '#e8f4ff', 2); x = x2; y = y2; } }
+        api.FX.sparkle(v.x, v.y - z - v.spr.h * 0.5, '#cfe4ff', 10); api.damage(null, v, 14 + st * 9, { type: 'lightning', noFire: true }); api.S.play('zap', { vol: 0.5 }); return true; }); }
+    },
+    hit(api, u, t, eff, o) { // u's blow has landed on t for eff
+      if (u.sr === 'quake' && !o.fire && !o.type && !o.explode && !o.sr && melee(u) && api.dist(u, t) < u.range + u.rad + t.rad + 14) {
+        const near = api.enemies(u).filter((v) => v !== t && !api.flying(v) && Math.hypot(v.x - t.x, v.y - t.y) < 24 + v.rad); if (near.length) { api.FX.dust(t.x, t.y, 5); for (const v of near) api.damage(u, v, eff * 0.35, { sr: true }); } }
+      if (u.sr === 'jar' && !o.sr && t.alive && !t.stunImm && !(t._jar > api.B.time) && api.R() < 0.15) { t._jar = api.B.time + 2; t.stun = Math.max(t.stun, 0.8); api.FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 8, '?!', '#d0a0ff', 1.2); }
+    },
+    // a deadly blow: true when the unit holds on (the Bloodied Tusk)
+    deny(api, t, R) { const B = api.B, now = B.time;
+      if (R.has('feather') && !B._feather && !t.summoned) { B._feather = true; t.hp = t.maxhp * 0.5; t.stun = 0; t.burn = 0; t.flash = 0.2; api.FX.ring(t.x, t.y, 30, '#ffb040'); api.FX.sparkle(t.x, t.y - t.spr.h * 0.5, '#ffd060', 14); api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'REBORN', '#ffd060', 1.4); api.S.play('heal'); return true; }
+      if (t.sr !== 'tusk') return false;
+      if (!t._tusk) { t._tusk = now + 2.5; t.hp = 1; api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'NOT YET!', '#ff5a3a', 1.3); api.FX.ring(t.x, t.y, 20, '#ff5a3a'); api.S.play('roar', { vol: 0.5 }); return true; }
+      if (t._tusk > now) { t.hp = 1; return true; } return false; },
+    kill(api, t, src, R) {
+      const B = api.B, E = B.srE || (B.srE = { pack: 0, candle: 4 });
+      if (t.team === 0) {
+        if (t.sr === 'fuse') { t.sr = null; api.explode(t.x, t.y, 24, t.atk * 2.5, t, { knock: 40 }); }
+        else if (t.sr === 'halo') { t.sr = null; api.FX.ring(t.x, t.y, 60, '#ffe9a0'); for (const v of B.units) if (v.alive && v.team === 0 && !v.gone) { api.heal(v, v.maxhp * 0.25); api.FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#ffe9a0', 6); } }
+        else if (t.sr === 'acorn' && !t.sprout && G.UNITS.sproutlings) { const x = t.x, y = t.y; t.sr = null; later(api, 0.7, () => { const u = api.summon(t, 'sproutlings', Math.max(1, t.tier || 1), x, y); if (u) { u.sprout = true; u.sr = null; api.FX.dust(x, y, 6); if (api.S) api.S.play('leaves'); } }); }
+        return; }
+      if (src && src.team === 0) {
+        if (src.sr === 'pack' && E.pack < KILLS) { E.pack++; for (const v of B.units) if (v.alive && v.team === 0 && v.def.race === 'Beasts') { const k = 1 + 0.05 * (E.pack - 1); v.atk *= (k + 0.05) / k; if (E.pack % 2) api.FX.text(v.x, v.y - v.alt - v.spr.h - 8, 'PACK!', '#ffb060', 0.8); } }
+        if (src.sr === 'candle' && E.candle > 0 && !t.summoned && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race) && !t.def.enemyOnly && !t.big) { E.candle--; B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: 0, uid: (src.card && src.card.uid) || 'z' }); api.FX.text(t.x, t.y - t.spr.h - 8, 'RISE', '#8affb0', 1); }
+      }
+      if (R.has('contract') && (t.burn > 0) && B.units.some((v) => v.alive && v.team === 0 && !v.gone && v.def.race === 'Demons')) {
+        const by = src && src.team === 0 ? src : B.units.find((v) => v.alive && v.team === 0 && v.def.race === 'Demons'), x = t.x, y = t.y, dmg = Math.min(90, t.maxhp * 0.12);
+        if (!(B._srBoom > 5)) { B._srBoom = (B._srBoom || 0) + 1; api.FX.explosion(x, y, 14); for (const v of B.units) if (v.alive && v.team === 1 && !v.gone && Math.hypot(v.x - x, v.y - y) < 26 + v.rad) { api.damage(by, v, dmg, { fire: true, sr: true }); api.status(v, 'burn', 2, 0, by); } B._srBoom--; } }
+    },
+  };
+  const later = (api, dt, fn) => { const B = api.B, at = B.time + dt; (B.tickers || (B.tickers = [])).push(() => { if (B.time < at) return true; fn(); return false; }); };
+
+  // ---------- icons, 16 x 16 ----------
+  const ICON = {
+    fusebox(P) { P.r(2, 8, 12, 6, '#7a4a22'); P.r(2, 8, 12, 1, '#a8743c'); P.r(2, 11, 12, 1, '#54300f'); P.r(4, 9, 1, 5, '#c89a50'); P.r(11, 9, 1, 5, '#c89a50'); for (const [x, y, c] of [[3, 3, '#e0402c'], [6, 2, '#c8301e'], [9, 3, '#e0402c'], [12, 4, '#c8301e']]) { P.r(x, y, 2, 8 - y, c); P.px(x, y, '#ff8a70'); } P.px(7, 1, '#d8c8a0'); P.px(8, 0, '#ffe060'); P.px(9, 1, '#ff8a2a'); P.px(4, 2, '#d8c8a0'); },
+    bloodtusk(P) { P.p([[3, 2], [6, 1], [9, 4], [12, 8], [13, 14], [9, 12], [6, 8]], '#efe4c8'); P.p([[3, 2], [5, 2], [8, 6], [11, 11], [12, 14], [9, 12], [6, 8]], '#c9b98e'); P.p([[10, 9], [12, 9], [13, 14], [10, 12]], '#c02a20'); P.px(12, 10, '#ff6a50'); P.r(2, 2, 4, 2, '#6b4a2e'); P.r(3, 4, 4, 1, '#8a6238'); P.px(4, 1, '#fff8e0'); },
+    realmoath(P) { P.r(3, 2, 10, 11, '#ecdcae'); P.r(3, 2, 10, 1, '#fff4d0'); P.r(2, 1, 12, 2, '#c8a870'); P.r(2, 12, 12, 2, '#c8a870'); for (const y of [5, 7]) P.r(5, y, 6, 1, '#7a5a34'); P.r(5, 9, 3, 1, '#7a5a34'); P.e(10.5, 10.5, 2.4, 2.4, '#c02a2a'); P.px(10, 10, '#ff8a7a'); P.r(10, 13, 1, 2, '#3d6bff'); P.r(12, 13, 1, 2, '#3d6bff'); },
+    moonring(P, g) { P.e(8, 10, 5, 4.8, '#aeb6c8'); P.e(7.4, 9.4, 4.4, 4.2, '#dfe6f2'); g.globalCompositeOperation = 'destination-out'; P.e(8, 10.4, 3, 2.9, '#000'); g.globalCompositeOperation = 'source-over'; P.e(8, 4, 3.4, 3, '#5a86c8'); P.e(7.8, 3.8, 2.8, 2.4, '#9ad8ff'); P.r(6, 2, 2, 1, '#ffffff'); P.px(9, 5, '#d0f0ff'); P.r(5, 6, 1, 1, '#f0d070'); P.r(10, 6, 1, 1, '#f0d070'); },
+    dragoneye(P) { P.p([[1, 8], [4, 4], [8, 2], [12, 4], [15, 8], [12, 12], [8, 14], [4, 12]], '#8a1c14'); P.p([[2, 7], [5, 4], [8, 3], [11, 4], [13, 6], [8, 5]], '#c23a24'); P.e(8, 8, 5, 3.6, '#e08a14'); P.e(8, 8, 3.6, 3.2, '#ffd23a'); P.r(7, 5, 2, 7, '#1a0c08'); P.px(8, 4, '#1a0c08'); P.px(5, 7, '#fff6c0'); P.px(6, 6, '#ffffff'); P.px(3, 11, '#c23a24'); P.px(12, 11, '#5a100a'); },
+    kneebone(P) { P.l(5, 11, 11, 5, 3.4, '#d8ceb0'); P.l(5, 10, 10, 5, 1.6, '#f4ecd6'); for (const [x, y] of [[3, 11], [5, 13], [11, 3], [13, 5]]) { P.e(x, y, 2.1, 2.1, '#d8ceb0'); P.px(x - 1, y - 1, '#fffaf0'); } P.px(8, 9, '#a89a78'); P.px(7, 10, '#a89a78'); P.px(9, 7, '#a89a78'); },
+    alphafang(P) { P.l(2, 2, 7, 5, 1, '#6b4a2e'); P.l(14, 2, 9, 5, 1, '#6b4a2e'); P.r(6, 5, 4, 2, '#c89a3a'); P.r(6, 5, 4, 1, '#ffe08a'); P.p([[5, 7], [11, 7], [10, 11], [8, 15], [7, 11]], '#efe6d0'); P.p([[9, 7], [11, 7], [10, 11], [8, 15]], '#bfae88'); P.px(6, 8, '#ffffff'); P.px(3, 3, '#d8503a'); P.px(13, 3, '#d8503a'); },
+    blackcandle(P) { P.e(8, 14, 5, 1.5, '#7a6a3a'); P.r(6, 6, 5, 8, '#2c2636'); P.r(6, 6, 1, 8, '#4c4460'); P.r(10, 7, 1, 7, '#181420'); P.r(5, 7, 1, 3, '#2c2636'); P.r(11, 6, 1, 5, '#2c2636'); P.r(8, 5, 1, 1, '#d8d0c0'); P.p([[8.5, 0], [10.6, 3.4], [8.5, 5.4], [6.4, 3.4]], '#3ad08a'); P.r(8, 3, 1, 2, '#e0fff0'); },
+    contract(P) { P.r(3, 1, 10, 13, '#4a1712'); P.r(3, 1, 10, 1, '#7a2a1e'); P.r(4, 3, 8, 1, '#ff8a2a'); P.r(4, 5, 6, 1, '#d8502a'); P.r(4, 7, 7, 1, '#d8502a'); P.l(5, 11, 8, 10, 1, '#ffd23a'); P.l(8, 10, 10, 12, 1, '#ffd23a'); P.p([[13, 14], [13, 9], [11, 11], [10, 14]], '#ff7a1a'); P.px(12, 12, '#ffe060'); P.px(12, 13, '#ffe060'); P.px(3, 13, '#ff7a1a'); P.px(4, 14, '#ffb040'); P.px(13, 7, '#ffb040'); },
+    brokenhalo(P, g) { P.e(8, 8, 6.4, 4, '#c8902a'); P.e(8, 7.4, 6.2, 3.7, '#ffe27a'); g.globalCompositeOperation = 'destination-out'; P.e(8, 7.8, 4, 2, '#000'); P.r(9, 9, 2, 4, '#000'); P.r(4, 2, 1, 4, '#000'); g.globalCompositeOperation = 'source-over'; P.px(4, 5, '#ffffff'); P.r(6, 4, 3, 1, '#fffbe0'); P.px(10, 13, '#ffe27a'); P.px(12, 2, '#fff6c0'); P.px(2, 12, '#fff6c0'); },
+    whisperjar(P) { P.r(4, 1, 8, 2, '#8a6238'); P.r(4, 1, 8, 1, '#b08450'); P.r(3, 4, 10, 11, '#4a3a78'); P.r(4, 3, 8, 1, '#8a7ac0'); P.r(4, 5, 8, 9, '#6a4fae'); P.e(8, 9.6, 3.2, 3, '#f0e2ff'); P.e(8.4, 9.8, 1.6, 1.8, '#b04dff'); P.r(8, 9, 1, 2, '#1a0c24'); P.r(4, 5, 1, 6, '#c8b8f0'); P.px(6, 6, '#ffffff'); P.px(11, 13, '#c070ff'); P.px(5, 13, '#c070ff'); },
+    evercog(P, g) { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; P.e(8 + Math.cos(a) * 5.6, 8 + Math.sin(a) * 5.6, 1.5, 1.5, k > 4 || k === 0 ? '#e0c070' : '#a8803a'); } P.e(8, 8, 5, 5, '#a8803a'); P.e(7.5, 7.5, 4.2, 4.2, '#d8b45c'); P.e(8, 8, 2.8, 2.8, '#7a5a24'); g.globalCompositeOperation = 'destination-out'; P.e(8, 8, 1.6, 1.6, '#000'); g.globalCompositeOperation = 'source-over'; P.px(5, 5, '#fff0b0'); P.px(6, 4, '#fff0b0'); },
+    goldacorn(P) { P.e(8, 10, 4.2, 4.6, '#c88a1c'); P.e(7.4, 9.6, 3.4, 3.8, '#ffcf4a'); P.r(6, 8, 1, 3, '#fff3b0'); P.px(8, 15, '#8a5a10'); P.e(8, 6, 5.2, 2.6, '#6b4420'); P.e(7.6, 5.4, 4.4, 1.8, '#94622e'); for (const x of [4, 7, 10]) P.px(x, 6, '#4a2c12'); P.r(8, 1, 1, 3, '#6b4420'); P.e(11, 2, 2, 1.2, '#4cc05a'); P.px(10, 2, '#a0f0a8'); },
+  };
+  const X = { // the lesser halves and the newer relics
+    silver(P) { P.e(8, 8, 6, 6, '#8f9aa8'); P.e(7.6, 7.6, 5.2, 5.2, '#c8d2de'); P.e(8, 8, 3.5, 3.5, '#9aa6b4'); P.r(7, 5, 2, 6, '#eef4fa'); P.px(4, 5, '#ffffff'); P.px(5, 4, '#ffffff'); },
+    napkin(P) { P.p([[2, 4], [12, 2], [14, 12], [4, 14]], '#efe8dc'); P.p([[2, 4], [12, 2], [12, 4], [3, 6]], '#fffaf0'); P.l(5, 7, 10, 6, 1, '#4a5a8a'); P.l(5, 9, 11, 8, 1, '#4a5a8a'); P.l(6, 11, 9, 10.5, 1, '#4a5a8a'); P.e(11, 11, 1.6, 1.4, '#b08a5a'); P.px(3, 12, '#cfc4b0'); P.px(13, 8, '#cfc4b0'); },
+    clover3(P) { for (const [x, y] of [[8, 4], [5, 8], [11, 8]]) { P.e(x, y, 2.9, 2.7, '#3a9a48'); P.e(x - 0.6, y - 0.6, 1.7, 1.5, '#66c86e'); } P.l(8, 8, 9, 15, 1, '#2a6a34'); P.px(8, 7, '#2a6a34'); },
+    box(P) { P.r(3, 6, 10, 8, '#5a5e6a'); P.r(3, 6, 10, 2, '#8a90a0'); P.r(3, 9, 10, 1, '#33363e'); P.r(3, 13, 10, 1, '#33363e'); P.r(5, 4, 6, 1, '#a0a6b4'); P.r(5, 4, 1, 2, '#a0a6b4'); P.r(10, 4, 1, 2, '#a0a6b4'); P.r(7, 9, 2, 3, '#e0b040'); P.px(7, 10, '#4a3008'); P.px(4, 7, '#d0d6e2'); },
+    token(P, g) { P.e(8, 8, 6, 6, '#9a5a2a'); P.e(7.6, 7.6, 5.2, 5.2, '#d08a48'); P.l(5, 11, 11, 5, 1, '#5a3010'); P.e(5.6, 6, 1.4, 1.4, '#5a3010'); P.e(10.4, 10, 1.4, 1.4, '#5a3010'); P.px(5, 6, '#d08a48'); P.px(10, 10, '#d08a48'); P.px(5, 3, '#ffd0a0'); g.globalCompositeOperation = 'source-over'; },
+    nail(P) { P.r(1, 12, 14, 2, '#6b4a2e'); P.r(1, 12, 14, 1, '#94683e'); P.l(8, 3, 8, 12, 1.6, '#9aa4b2'); P.r(6, 2, 5, 1, '#d0d8e4'); P.p([[6, 5], [2, 6], [1, 9], [4, 8]], '#efe6d0'); P.p([[10, 5], [14, 6], [15, 9], [12, 8]], '#efe6d0'); P.px(3, 7, '#bfae88'); P.px(13, 7, '#bfae88'); },
+    shovel(P) { P.l(12, 2, 6, 10, 1.4, '#8a5a30'); P.l(12, 1, 14, 3, 1.4, '#6b4420'); P.p([[2, 10], [6, 8], [8, 11], [6, 15], [2, 14]], '#9aa4b2'); P.p([[3, 10], [6, 9], [6, 12], [3, 13]], '#d0d8e4'); P.e(11, 14, 3.4, 1.4, '#5a4030'); P.px(10, 13, '#ffd23a'); P.px(12, 13, '#ffd23a'); },
+    loupe(P, g) { P.e(7, 7, 5, 5, '#c8902a'); g.globalCompositeOperation = 'destination-out'; P.e(7, 7, 3.6, 3.6, '#000'); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.55; P.e(7, 7, 3.6, 3.6, '#a8dcff'); g.globalAlpha = 1; P.p([[7, 5], [9, 7], [7, 9], [5, 7]], '#ff4a6a'); P.px(6, 6, '#ffd0da'); P.l(10.5, 10.5, 14, 14, 2, '#7a4a22'); P.px(5, 4, '#ffffff'); },
+    medal(P) { P.p([[4, 1], [8, 1], [9, 7], [6, 7]], '#3d6bff'); P.p([[8, 1], [12, 1], [10, 7], [7, 7]], '#c02a2a'); P.e(8, 10.5, 4.4, 4.4, '#b07a1c'); P.e(7.7, 10.2, 3.6, 3.6, '#ffd23a'); P.r(7, 8, 2, 5, '#a86a10'); P.r(6, 10, 4, 1, '#a86a10'); P.px(6, 8, '#fff6c0'); },
+    pennant(P) { P.r(3, 1, 1, 14, '#6b4a2e'); P.px(3, 0, '#e0b040'); P.p([[4, 2], [14, 5], [4, 9]], '#3d6bff'); P.p([[4, 2], [11, 4], [4, 5]], '#7aa0ff'); P.px(6, 5, '#ffd23a'); P.px(7, 5, '#ffd23a'); },
+    echo(P) { P.p([[8, 1], [12, 6], [10, 14], [6, 14], [4, 6]], '#5a3ab0'); P.p([[8, 1], [8, 14], [6, 14], [4, 6]], '#8a6aea'); P.p([[8, 1], [10, 6], [8, 8], [6, 6]], '#d0c0ff'); P.px(2, 5, '#c0a8ff'); P.px(1, 8, '#c0a8ff'); P.px(2, 11, '#c0a8ff'); P.px(14, 5, '#c0a8ff'); P.px(15, 8, '#c0a8ff'); P.px(14, 11, '#c0a8ff'); },
+    rough(P) { P.p([[2, 9], [5, 5], [11, 5], [14, 8], [13, 12], [4, 13]], '#7a7670'); P.p([[2, 9], [5, 5], [11, 5], [8, 8], [4, 10]], '#a8a49a'); P.px(6, 11, '#54504a'); P.px(10, 10, '#54504a'); P.px(8, 7, '#d0ccc0'); P.l(4, 3, 7, 3, 1, '#ffd23a'); P.px(9, 2, '#ffb040'); },
+    bandage(P) { P.e(8, 9, 5.4, 5, '#d8cfbc'); P.e(7.6, 8.6, 4.6, 4.2, '#f4eee0'); P.e(8, 9, 2.4, 2.2, '#cfc4ac'); P.e(8, 9, 1, 0.9, '#9a8e76'); P.r(11, 11, 4, 3, '#efe8d8'); P.r(11, 13, 4, 1, '#cfc4ac'); P.r(12, 4, 1, 3, '#d83a3a'); P.r(11, 5, 3, 1, '#d83a3a'); },
+    caltrops(P) { for (const [x, y] of [[4, 11], [11, 12], [8, 5]]) { P.l(x, y, x, y - 4, 1, '#d0d8e4'); P.l(x, y, x - 3, y + 2, 1, '#8a94a4'); P.l(x, y, x + 3, y + 2, 1, '#a8b2c0'); P.px(x, y - 4, '#ffffff'); } },
+    chalice(P) { P.p([[3, 2], [13, 2], [11, 8], [5, 8]], '#c8902a'); P.p([[3, 2], [8, 2], [7, 8], [5, 8]], '#ffd86a'); P.e(8, 2.6, 4.6, 1.4, '#a01420'); P.px(6, 2, '#ff6a70'); P.r(7, 8, 2, 4, '#b07a1c'); P.e(8, 13, 4, 1.6, '#c8902a'); P.e(7.6, 12.6, 3, 1, '#ffd86a'); P.px(12, 5, '#c02a30'); P.px(12, 7, '#c02a30'); },
+    glass(P, g) { g.globalAlpha = 0.75; P.e(8, 8, 6, 6, '#5a9ac8'); P.e(7.4, 7.4, 5, 5, '#a8dcf8'); g.globalAlpha = 1; P.e(8.4, 8.6, 2.4, 2.2, '#ff8a2a'); P.e(8.4, 8.8, 1.2, 1.2, '#ffe060'); P.r(4, 4, 2, 1, '#ffffff'); P.r(3, 5, 1, 2, '#ffffff'); P.l(10, 3, 12, 6, 1, '#e8faff'); P.l(12, 6, 11, 8, 1, '#e8faff'); },
+    thunder(P) { P.e(8, 11, 6, 3.6, '#5a5e70'); P.e(7.4, 10.2, 5, 2.6, '#8088a0'); P.p([[9, 0], [5, 6], [8, 6], [6, 12], [12, 4], [9, 4]], '#ffe060'); P.p([[9, 1], [6, 5], [8, 5], [8, 4]], '#ffffff'); P.px(3, 7, '#9ad8ff'); P.px(13, 8, '#9ad8ff'); },
+    feather(P) { P.p([[13, 1], [14, 5], [10, 11], [5, 13], [5, 8], [9, 3]], '#e0501a'); P.p([[13, 1], [9, 3], [5, 8], [6, 9], [11, 5]], '#ff9a2a'); P.l(13, 2, 2, 15, 1, '#ffe8a0'); P.px(11, 9, '#8a1c0c'); P.px(8, 11, '#8a1c0c'); P.px(12, 2, '#ffe060'); P.px(3, 5, '#ffb040'); P.px(12, 13, '#ff8a2a'); },
+  };
+  { const i0 = G.Art.icon; G.Art.icon = (kind, col) => { const f = typeof kind !== 'string' ? null : kind.startsWith('sr_') ? ICON[kind.slice(3)] : kind.startsWith('x_') ? X[kind.slice(2)] : null; if (!f) return i0(kind, col); const [c, g] = G.Art.canvas(16, 16); f(G.Art.pen(g), g); return G.Art.finish(c, { seed: 5, noise: 0.03, grad: 0.05 }); }; }
+
+  // ---------- grades: how often a relic turns up (w) and what it costs ----------
+  G.RELIC_GRADES = { lesser: { w: 1, price: 14, name: 'Lesser relic', frame: 'uncommon', col: '#c8d4e0' }, plain: { w: 0.75, price: 20, name: 'Relic', frame: 'legendary', col: '#ffc531' }, greater: { w: 0.5, price: 32, name: 'Greater relic', frame: 'mythic', col: '#ff9a5a' } };
+  G.relicGrade = (id) => G.RELIC_GRADES[(G.RELICS[id] || {}).grade || 'plain'];
+  G.relicCol = (id) => G.relicGrade(id).col;
+  // what it does, and how it hangs together with its other half
+  G.relicText = (id) => { const r = G.RELICS[id]; if (!r) return ''; const up = Object.values(G.RELICS).find((q) => q.from === id); return r.desc + (r.from ? ` Takes the place of the ${G.RELICS[r.from].name}.` : up ? ` Own it, and the ${up.name} can turn up.` : ''); };
+
+  // ---------- the relic pack: a rare yellow booster in the shop after a battle: choose 1 of 3 relics ----------
+  G.RELIC_PACK = { price: 15, chance: 0.07, n: 3 }; // (chance per shop)
+})();

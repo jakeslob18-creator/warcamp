@@ -627,6 +627,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   const blit = (c, kind, cx, cy, k) => { const cv = pixSprite(kind); c.imageSmoothingEnabled = false; c.drawImage(cv, Math.round(cx - (cv.width * k) / 2), Math.round(cy - (cv.height * k) / 2), cv.width * k, cv.height * k); return cv; };
   // one number size per card width (smaller than before); every number on a card uses it
   const statLayout = (c, w) => ({ NUM: Math.max(9, Math.min(12.5, Math.round(w * 0.25) / 2)), k: w >= 104 ? 2 : 1 });
+  const nameSize = (w) => Math.min(w >= 90 ? 13 : 9, Math.max(8, w * 0.16)), typeOf = (c, w, aw, NUM) => G.cardType(c, w, aw / 3 - 0.5, aw - 2, NUM, nameSize(w));
   function drawStats(c, st, def, w, h, ax, ay, aw, ah, NUM, k, style) {
     const atk = G.fmtNum(st.atk), arm = String(st.armor), hp = G.fmtNum(st.hp);
     if (style === 'B') { // compact row: icon beside number
@@ -650,13 +651,11 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     // A (default): sword / shield / heart evenly along the bottom, numbers on top
     // the three numbers share one size that always fits a third of the card (outline included): wide fonts, small screens
     // or three-digit stats shrink the numbers a little instead of running them into each other
-    c.font = `700 ${NUM}px ${G.FONT}`;
-    const slot = aw / 3 - 1, wMax = Math.max(c.measureText(atk).width, c.measureText(arm).width, c.measureText(hp).width);
-    if (wMax + Math.max(2, NUM / 3.5) > slot) { let n2 = NUM; while (n2 > 6 && wMax * n2 / NUM + Math.max(2, n2 / 3.5) > slot) n2 -= 0.25; NUM = n2; }
+    const K = Object.assign({ room: aw / 3 - 0.5 }, typeOf(c, w, aw, NUM)); // (one size and cut for every number on every card of this width: js/pixfont.js G.cardType)
     const cy = ay + ah - Math.round(8.5 * k) - 1, s1 = ax + aw / 6, s2 = ax + aw / 2, s3 = ax + aw * 5 / 6;
-    blit(c, 'sword', s1, cy + 0.5 * k, k); G.txt(c, atk, s1, cy - k, '#ffffff', NUM, 'center', true); // the number sits on the blade, guard and grip below it
-    blit(c, 'shield', s2, cy, k); G.txt(c, arm, s2, cy - k * 0.5, '#ffffff', NUM, 'center', true);
-    blit(c, 'heart', s3, cy - k * 0.5, k); G.txt(c, hp, s3, cy - k, '#ffffff', NUM, 'center', true);
+    blit(c, 'sword', s1, cy + 0.5 * k, k); G.pixFig(c, atk, s1, cy - k, K); // the number sits on the blade, guard and grip below it
+    blit(c, 'shield', s2, cy, k); G.pixFig(c, arm, s2, cy - k * 0.5, K);
+    blit(c, 'heart', s3, cy - k * 0.5, k); G.pixFig(c, hp, s3, cy - k, K);
     return cy - 8 * k;
   }
 
@@ -668,11 +667,15 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     mimic_wood: { z: 1.5 },
     mimic_iron: { z: 1.5 },
     mimic_gold: { z: 1.5 },
+    mimic_big: { z: 1.15 },
     cel_mouther: { z: 1.5 },
+    cel_beholder: { z: [1.6, 1.4, 1.15], y: [-6, -8, -11] }, // (tier by tier: room above for its eyestalks)
     elf_hawkrider_foot: { z: 3 },
     elf_eagleknight_foot: { z: 3 },
     wyvern_rider_orc: { z: 2.5 },
     kraken_tentacle: { x: -6, y: -8 },
+    pl_gorge: { z: 1.25, y: 6 },
+    pl_mound: { z: 1.75, y: -2 },
   };
   function drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0 = aw) { // aw0: the window the art is sized for (a thicker frame doesn't shrink it)
     const tier = card.tier || 1;
@@ -692,7 +695,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     for (let i = 0; i < 3; i++) { const rx = ax + aw * (0.15 + i * 0.32); c.beginPath(); c.moveTo(rx, ay); c.lineTo(rx + aw * 0.12, ay); c.lineTo(rx - aw * 0.1, ay + ah); c.lineTo(rx - aw * 0.22, ay + ah); c.fill(); }
     // one close-up for every card, whatever the unit's size: head and shoulders, 2 to 3 card px per sprite px on an 84-wide
     // card and the same share of the window on every other size (so a giant isn't a small figure next to a big-headed imp)
-    const q = aw0 / 74, ov = CARD_ZOOM[def.sprite], S0 = Math.max(1, G.S || 2);
+    const q = aw0 / 74, ov0 = CARD_ZOOM[def.sprite], ofT = (v) => (Array.isArray(v) ? v[tier - 1] : v), ov = ov0 && { z: ofT(ov0.z), x: ofT(ov0.x), y: ofT(ov0.y) }, S0 = Math.max(1, G.S || 2);
     let z = ov && ov.z ? ov.z : Math.max(2, Math.min(3, 12.6 / face.r + (beast ? 0.4 : 0)));
     z = Math.max(1, Math.round(z * q * S0)) / S0; // (a whole number of screen pixels per sprite pixel: every pixel the same size)
     const sx = Math.round(fx - (face.x + (ov && ov.x || 0)) * z), sy = Math.round(fy - (face.y + (ov && ov.y || 0)) * z);
@@ -750,9 +753,10 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       fg.addColorStop(0, 'rgba(10,6,12,0)'); fg.addColorStop(0.4, 'rgba(10,6,12,0.42)'); fg.addColorStop(1, 'rgba(10,6,12,0.73)');
       c.fillStyle = fg; c.fillRect(ax, ny - nh, aw, ay + ah - (ny - nh)); }
     const fullName = !spell && G.cardName ? G.cardName(def, tier) : def.name;
-    if (!mini) { const n0 = Math.min(big ? 13 : 9, Math.max(8, w * 0.16)), nW = aw - 3, nH = nh - 1; // the name, inside its panel
+    if (!mini) { const n0 = nameSize(w), nW = aw - 3, nH = nh - 1, TY = typeOf(c, w, aw, NUM), one = (s) => G.pixLine(c, s, w / 2, ny + nh / 2, '#fff', TY.name, aw - 2); // the name, inside its panel, at the size every name has on cards this wide
+      if (!one(fullName) && !one(fullName.split(' ').slice(1).join(' ')) && !one(fullName.split(' ').slice(-1)[0])) {
       let name = fullName; if (!fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6.5, '#fff', false, true)) name = fullName.split(' ').slice(-1)[0];
-      fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6, '#fff'); }
+      fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6, '#fff'); } }
     const cy = sy + shh / 2;
     const pips = (ps) => { for (let i = 0; i < 3; i++) { const qx = ax + 3 + i * (ps + (w >= 90 ? 2 : 1)), qy = ay + 3.5, on = i < tier; // tier diamonds: side by side with a little air between them, clear of the window's corner
       c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
@@ -767,7 +771,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     } else if (spell) {
       // the headline follows the spell's tier (js/spells.js); spells show tier pips like units
       const col = G.spellColor ? G.spellColor(def) : def.kind === 'heal' ? '#8affa0' : def.kind === 'buff' ? '#ffb07a' : '#ffd27a';
-      if (spLines.length === 1) fitLine(c, spLines[0], w / 2, cy, aw - 5, shh - 2, NUM, 5.5, col);
+      if (spLines.length === 1) { const TY = typeOf(c, w, aw, NUM); if (!G.pixLine(c, spLines[0], w / 2, cy, col, Math.max(TY.name, TY.fig[0]), aw - 2) && !G.pixLine(c, spLines[0], w / 2, cy, col, TY.name, aw - 1)) fitLine(c, spLines[0], w / 2, cy, aw - 5, shh - 2, NUM, 5.5, col); }
       else { // every line at one shared size: the largest that fits the widest
         let fs = Math.min(NUM, lnH + 1); const wide = (f) => spLines.some((ln) => { c.font = `700 ${f}px ${G.FONT}`; return c.measureText(ln).width + Math.max(2, f / 3.5) > aw - 5; });
         while (fs > 5.5 && wide(fs)) fs -= 0.5;
@@ -779,7 +783,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       if (def.rarity !== 'mythic' && !(def.rarity === 'legendary' && tier >= 3)) pips(Math.max(6, Math.round(w * 0.09)));
       else starMark(def.rarity === 'mythic'); // a mythic has no tiers: a single red star sits where the tier diamonds go; a legendary at its top tier earns a gold one
       // how much of the team it takes: a small war banner hung in the art window's top right corner (js/teamsize.js), clear of its notch
-      { const bw = Math.max(9, NUM * 1.55), dd = Math.max(0, S.rn * 0.6); G.drawTeamBanner(c, ax + aw - bw / 2 - 2.2 - dd, ay + 2 + dd * 0.6, bw, G.costAt(def, tier)); }
+      { const bw = k === 2 ? 24 : Math.max(9, NUM * 1.55), dd = Math.max(0, S.rn * 0.6); G.drawTeamBanner(c, ax + aw - bw / 2 - 2.2 - dd, ay + 2 + dd * 0.6, bw, G.costAt(def, tier)); }
       if (st.count > 1 && !o.noCount) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);
     }
     if (o.label) { // a note laid on the card (EVOLVES, why it can't be taken): a dark tab at the foot of the art, fitted inside the opening
@@ -865,14 +869,14 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   G.packPath = (w, h) => { const hs = Math.max(5, Math.round(h * 0.09)), bow = Math.max(1, w * 0.035), p = new Path2D(); p.moveTo(0, 0); p.lineTo(w, 0); p.lineTo(w, hs); p.quadraticCurveTo(w + bow, h / 2, w, h - hs); p.lineTo(w, h); p.lineTo(0, h); p.lineTo(0, h - hs); p.quadraticCurveTo(-bow, h / 2, 0, hs); p.closePath(); return p; };
   G.drawPack = (c, kind, x, y, w, h, t = 0, o = {}) => {
     if (o.sel) { c.save(); c.translate(Math.round(x), Math.round(y)); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(G.packPath(w, h)); c.restore(); }
-    const spell = kind === 'spell', el = !!o.elite, base = el ? (spell ? '#5a2aa8' : '#7a2290') : spell ? '#2c47b4' : '#b02c26', trim = el ? (spell ? '#e8d0ff' : '#ffd86a') : spell ? '#bfe4ff' : '#f2c450', deep = sh(base, -0.6); // elite: royal purple
+    const rel = kind === 'relic', spell = kind === 'spell', el = !!o.elite, base = rel ? '#d89a18' : el ? (spell ? '#5a2aa8' : '#7a2290') : spell ? '#2c47b4' : '#b02c26', trim = rel ? '#fff3b4' : el ? (spell ? '#e8d0ff' : '#ffd86a') : spell ? '#bfe4ff' : '#f2c450', deep = sh(base, -0.6); // elite: royal purple
     const tear = Math.max(0, Math.min(1, o.tear || 0));
     c.save(); c.translate(Math.round(x), Math.round(y));
     const hs = Math.max(5, Math.round(h * 0.09)), by0 = hs, by1 = h - hs, bow = Math.max(1, w * 0.035);
     const cutAt = (xx) => by0 + 1.8 - 1.6 * (xx / w); // the cut line, rising a touch to the right (the blade's path)
     const lipK = Math.min(1, tear * 1.25), lipAt = (xx) => cutAt(xx) + (by0 + 1 - cutAt(xx)) * lipK; // the mouth's corners settle level as it opens: both sides alike
     if (!o.stripOnly) { // (stripOnly: just the flying cut strip, for the pack scene once the pack itself has gone)
-    if (o.hover) { const hc = el ? '200,120,255' : spell ? '120,180,255' : '255,190,90'; c.save(); c.translate(w / 2, h / 2); c.scale(w / h, 1); const hg = c.createRadialGradient(0, 0, h * 0.3, 0, 0, h * 0.8); hg.addColorStop(0, `rgba(${hc},0.42)`); hg.addColorStop(0.6, `rgba(${hc},0.16)`); hg.addColorStop(1, `rgba(${hc},0)`); c.fillStyle = hg; c.fillRect(-h * 0.8, -h * 0.8, h * 1.6, h * 1.6); c.restore(); } // a soft glow round it
+    if (o.hover) { const hc = rel ? '255,226,110' : el ? '200,120,255' : spell ? '120,180,255' : '255,190,90'; c.save(); c.translate(w / 2, h / 2); c.scale(w / h, 1); const hg = c.createRadialGradient(0, 0, h * 0.3, 0, 0, h * 0.8); hg.addColorStop(0, `rgba(${hc},0.42)`); hg.addColorStop(0.6, `rgba(${hc},0.16)`); hg.addColorStop(1, `rgba(${hc},0)`); c.fillStyle = hg; c.fillRect(-h * 0.8, -h * 0.8, h * 1.6, h * 1.6); c.restore(); } // a soft glow round it
     c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(w / 2 + 2, h + 2, w * 0.45, Math.max(2, h * 0.03), 0, 0, 7); c.fill();
     const tL = tear > 0 ? lipAt(0) : by0, tR = tear > 0 ? lipAt(w) : by0; // cut open: the sides end exactly at the lip's corners, nothing of the old edge above them
     const body = () => { c.beginPath(); c.moveTo(1, tL); c.lineTo(w - 1, tR); c.quadraticCurveTo(w + bow, h / 2, w - 1, by1); c.lineTo(1, by1); c.quadraticCurveTo(-bow, h / 2, 1, tL); c.closePath(); };
@@ -881,9 +885,14 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     c.fillStyle = g; c.fill();
     c.save(); body(); c.clip();
     const cx = w / 2, cy = h * 0.48, r = Math.min(w * 0.36, h * 0.24);
-    const glow = c.createRadialGradient(cx, cy, 1, cx, cy, r * 1.6); glow.addColorStop(0, el ? 'rgba(220,150,255,0.6)' : spell ? 'rgba(150,220,255,0.55)' : 'rgba(255,170,80,0.5)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+    const glow = c.createRadialGradient(cx, cy, 1, cx, cy, r * 1.6); glow.addColorStop(0, rel ? 'rgba(255,246,190,0.75)' : el ? 'rgba(220,150,255,0.6)' : spell ? 'rgba(150,220,255,0.55)' : 'rgba(255,170,80,0.5)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = glow; c.fillRect(0, 0, w, h);
-    if (spell) { // glowing rune circle
+    if (rel) { // relic packs: a sunburst turning slowly behind the Dragon Eye in a ring of studs
+      c.fillStyle = 'rgba(255,248,200,0.3)'; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + t * 0.18; c.beginPath(); c.moveTo(cx + Math.cos(a - 0.09) * r * 0.5, cy + Math.sin(a - 0.09) * r * 0.5); c.lineTo(cx + Math.cos(a - 0.13) * r * 1.75, cy + Math.sin(a - 0.13) * r * 1.75); c.lineTo(cx + Math.cos(a + 0.13) * r * 1.75, cy + Math.sin(a + 0.13) * r * 1.75); c.lineTo(cx + Math.cos(a + 0.09) * r * 0.5, cy + Math.sin(a + 0.09) * r * 0.5); c.fill(); }
+      c.fillStyle = '#5a3408'; c.beginPath(); c.arc(cx, cy, r * 0.98, 0, 7); c.fill(); c.fillStyle = '#f0b830'; c.beginPath(); c.arc(cx, cy, r * 0.92, 0, 7); c.fill(); c.fillStyle = '#3a1c10'; c.beginPath(); c.arc(cx, cy, r * 0.76, 0, 7); c.fill();
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.39, q = Math.max(1, r * 0.09); c.fillStyle = '#fff6c0'; c.fillRect(cx + Math.cos(a) * r * 0.84 - q / 2, cy + Math.sin(a) * r * 0.84 - q / 2, q, q); }
+      const ic = G.icons && G.icons.sr_dragoneye; if (ic) { const q = r * 1.3, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(ic, cx - q / 2, cy - q / 2, q, q); c.imageSmoothingEnabled = sm; }
+    } else if (spell) { // glowing rune circle
       c.strokeStyle = trim; c.lineWidth = Math.max(0.8, r * 0.06);
       c.beginPath(); c.arc(cx, cy, r, 0, 7); c.stroke(); c.beginPath(); c.arc(cx, cy, r * 0.72, 0, 7); c.stroke();
       for (const off of [0, Math.PI / 4]) { c.beginPath(); for (let i = 0; i <= 4; i++) { const a = off + i * Math.PI / 2 + t * 0.3; const px = cx + Math.cos(a) * r * 0.72, py = cy + Math.sin(a) * r * 0.72; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); } // eight-point arcane star
@@ -906,7 +915,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const eh = Math.max(7, h * 0.085), ey = by1 - eh * 1.15;
     c.fillStyle = 'rgba(10,6,12,0.65)'; c.fillRect(3, ey - eh / 2, w - 6, eh);
     c.fillStyle = trim; c.fillRect(3, ey - eh / 2, w - 6, 0.8); c.fillRect(3, ey + eh / 2 - 0.8, w - 6, 0.8);
-    const ed = el ? (spell ? 'ELITE MAGIC' : 'ELITE CREATURE') : spell ? 'MAGIC EDITION' : 'CREATURE EDITION';
+    const ed = rel ? 'RELIC EDITION' : el ? (spell ? 'ELITE MAGIC' : 'ELITE CREATURE') : spell ? 'MAGIC EDITION' : 'CREATURE EDITION';
     G.txt(c, ed, w / 2, ey + 0.5, '#fff', fit(c, ed, Math.min(11, eh * 0.8), w - 12, 4.5), 'center', true);
     }
     const seal = (y0, top) => { // crimped strip with a serrated outer edge

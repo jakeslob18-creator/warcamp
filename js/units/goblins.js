@@ -817,8 +817,9 @@
     P.p([[X(hx + 1.5), Y(hy - 1.4)], [X(hx + 7.4), Y(hy + 0.2)], [X(hx + 7.2), Y(hy + 1.4)], [X(hx + 1.5), Y(hy + 1.6)]], fur);
     P.px(X(hx + 7.2), Y(hy + 0.1), C.ink);
     P.p([[X(hx + 1), Y(hy + 1.8)], [X(hx + 6.6), Y(hy + 1.8 + jaw)], [X(hx + 1.4), Y(hy + 3.2 + jaw * 0.5)]], f.d);
-    if (jaw > 1) { P.p([[X(hx + 1.6), Y(hy + 1.6)], [X(hx + 6.8), Y(hy + 1.5)], [X(hx + 6.2), Y(hy + 1.7 + jaw)], [X(hx + 1.6), Y(hy + 2.6 + jaw * 0.4)]], '#6a1018');
-      for (let k = 0; k < 3; k++) { P.px(X(hx + 3 + k * 1.3), Y(hy + 1.7), C.white); P.px(X(hx + 3.4 + k * 1.3), Y(hy + 1.5 + jaw), C.white); } }
+    if (jaw > 1) { P.p([[X(hx + 1.6), Y(hy + 1.5)], [X(hx + 4.4), Y(hy + 1.5)], [X(hx + 3.5), Y(hy + 1.7 + jaw * 0.25)], [X(hx + 4), Y(hy + 1.9 + jaw * 0.55)], [X(hx + 1.6), Y(hy + 2.6 + jaw * 0.4)]], '#6a1018'); P.l(X(hx + 3), Y(hy + 1.9 + jaw * 0.36), X(hx + 5.2), Y(hy + 1.6 + jaw * 0.7), Math.max(1, 0.8 * s), '#c0505a'); // (the web at the hinge, the tongue: ahead of it you see out between the jaws)
+     
+      for (let k = 0; k < 3; k++) { P.px(X(hx + 3 + k * 1.3), Y(hy + 1.7), C.white); P.px(X(hx + 3.6 + k * 1.2), Y(hy + 1.5 + jaw * (0.46 + k * 0.22)), C.white); } }
     else for (let k = 0; k < 3; k++) P.px(X(hx + 3 + k * 1.3), Y(hy + 1.9), C.white);
     P.r(X(hx + 0.8), Y(hy - 1.4), Math.max(2, 1.4 * s), Math.max(1, 0.8 * s), T >= 3 ? '#ff5020' : '#ffd030');
     P.l(X(hx - 0.2), Y(hy - 2.4), X(hx + 2.6), Y(hy - 1.6), 1.1, f.dd);
@@ -1127,7 +1128,7 @@
   function mechGen(pose, T) { const stk = [];
     const s = K * (T >= 3 ? 1.08 : T >= 2 ? 1.04 : 1) * G.artScale('goblin_mech', T), W = Math.ceil(118 * s), H = Math.ceil(104 * s);
     const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, shot = !!pose.shoot, sw = atk || shot ? 0 : Math.sin(ph * Math.PI / 2);
-    const GA = G.Gait && G.Gait.two(pose, { A: 14 * s, up: 7 * s, leg: 34 * s, cad: 0.85, bob: 3 * s, n: 4 * s, f: -3 * s, L: 23 * s, fc: 1.5 * s, z: 5 * s, kind: 'slab' }), cx = 52 * s, fy = 100 * s, bob = GA ? GA.bob - 2 * s : atk || shot ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.6 * s;
+    const GA = G.Gait && G.Gait.two(pose, { A: 14 * s, up: 7 * s, leg: 34 * s, cad: 0.85, bob: 3 * s, n: 4 * s, f: -3 * s, L: 23.6 * s, fc: 2.8 * s, z: 9.6 * s, kind: 'mech' }), cx = 52 * s, fy = 100 * s, bob = GA ? GA.bob - 2 * s : atk || shot ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.6 * s;
     const iron = C.iron, ironT = tones(iron), plate = T >= 2 ? '#6e737c' : iron, band = T >= 2 ? C.gold : C.ironD;
     const bodyY = fy - 62 * s - bob, bW = 34 * s, bH = 30 * s, bX = cx - bW / 2 + (atk === 2 ? 2 * s : 0);
     // legs: hip piston → knee joint → shin piston → splayed iron foot

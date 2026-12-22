@@ -392,7 +392,7 @@
   // No weapons: both fight with clawed, ghostly hands and feed on souls. The attack draws in (arms up, a breath in),
   // then lunges with both claws thrust out and the maw gaping while the victim's soul streams into it (the stream
   // itself is drawn live in battle by PAS.u_ghostly.onHit → soulStream).
-  // wraith:  T1 hooded shroud with claws · T2 wrapped in chains with a soul lantern at its belt · T3 spectral crown, longer glowing talons
+  // wraith:  T1 hooded shroud with claws · T2 wrapped in chains, a soul lantern held out in its near hand · T3 spectral crown, longer glowing talons, the lantern still in its grip
   // spectre: T1 screaming ghost in tattered mail · T2 great helm with a jaw that drops open · T3 crowned, soul-chains, glowing talons
   function ghost(pose, tier, spectre) {
     const t2 = tier >= 2, t3 = tier >= 3, h = Math.round((spectre ? 35 : 31) * (t3 ? 1.08 : 1)), { c, g, cx, fy, P } = stage(h, 2.9, 1.75, 0.47), glows = [], R = A.rng((spectre ? 61 : 63) + tier + (pose.walk || 0));
@@ -402,14 +402,15 @@
     // the shroud: strips of torn cloth streaming back from the shoulders to nothing
     const strip = (x0, w, len, bend, col, k) => { const s0 = [ch[0] + x0 * h, ch[1] + 0.02 * h], e = [s0[0] - (0.12 + bend) * h - lean * 0.8 + wv * (k % 2 ? 0.05 : -0.04) * h, ch[1] + len * h + (k % 2 ? wv : -wv) * 0.02 * h], mid = [s0[0] + (0.02 - bend * 0.2) * h, ch[1] + len * 0.55 * h];
       g.fillStyle = col; g.beginPath(); g.moveTo(s0[0] - w * h, s0[1]); g.quadraticCurveTo(mid[0] - w * 0.8 * h, mid[1], e[0], e[1]); g.quadraticCurveTo(mid[0] + w * 0.9 * h, mid[1] + 0.04 * h, s0[0] + w * h, s0[1]); g.fill(); };
-    const arm = (sh0, a, len, near) => { const col = near ? body : dk, el = [sh0[0] + Math.cos(a + 0.5) * len * 0.45 * h, sh0[1] + Math.sin(a + 0.5) * len * 0.45 * h], hdp = [el[0] + Math.cos(a - 0.15) * len * 0.55 * h, el[1] + Math.sin(a - 0.15) * len * 0.55 * h], r = 0.05 * h;
+    const lamp = !spectre && t2, arm = (sh0, a, len, near) => { const col = near ? body : dk, el = [sh0[0] + Math.cos(a + 0.5) * len * 0.45 * h, sh0[1] + Math.sin(a + 0.5) * len * 0.45 * h], hdp = [el[0] + Math.cos(a - 0.15) * len * 0.55 * h, el[1] + Math.sin(a - 0.15) * len * 0.55 * h], r = 0.05 * h;
       P.seg(sh0, el, r * 1.1, r, col, near ? q : 0); P.seg(el, mix2(el, hdp, 0.75), r, r * 1.15, col, near ? q : 0); // a sleeve that widens to a torn cuff
       P.cloth([el[0], el[1] + r * 0.4], [hdp[0] - Math.cos(a) * 0.04 * h, hdp[1] + r * 0.4], [el[0] - 0.04 * h, el[1] + 0.17 * h + wv * 0.02 * h], [hdp[0] - 0.05 * h, hdp[1] + 0.14 * h], col, { n: 3, rag: 3 });
       const cc = near ? bone : shade(bone, -0.32), n = 4, L = (t3 ? 0.17 : t2 ? 0.15 : 0.13) * h; P.mus(hdp[0], hdp[1], 0.032 * h, 0.028 * h, a, cc, 0.4);
+      if (near && lamp) { for (let k = 0; k < 3; k++) { const kx = hdp[0] + (0.035 - k * 0.04) * h, ky = hdp[1] - 0.012 * h; P.curve(kx, ky, kx + 0.075 * h, ky + 0.03 * h, kx + 0.01 * h, ky + 0.085 * h, 1.05, k ? shade(cc, 0.15) : shade(cc, 0.3)); } return hdp; } // the hand that carries the lantern: its claws closed over the chain
       for (let k = 0; k < n; k++) { const ca = a + (k - 1.4) * (suck ? 0.42 : 0.3) + (suck ? 0 : 0.2), m0 = [hdp[0] + Math.cos(ca) * L * 0.55, hdp[1] + Math.sin(ca) * L * 0.55], t = [m0[0] + Math.cos(ca + 0.65) * L * 0.5, m0[1] + Math.sin(ca + 0.65) * L * 0.5]; P.l(hdp[0], hdp[1], m0[0], m0[1], 1.05, cc); P.l(m0[0], m0[1], t[0], t[1], 0.95, shade(cc, near ? 0.3 : 0)); if (t3 && near && k % 2) glows.push([t[0], t[1], soul]); }
       return hdp; };
     A.part(g, 'cape', { t: 3 }); strip(-0.1, 0.07, 0.42, 0.2, dk, 0); strip(0.03, 0.09, 0.62, 0.14, shade(body, -0.28), 1);
-    const aF = suck ? -0.1 : draw ? -1.15 : 0.3 - wv * 0.1, aN = suck ? 0.1 : draw ? -0.12 : 0.5 + wv * 0.1; A.part(g, 'armF'); arm(S(0.07), aF, suck ? 0.33 : 0.3, false);
+    const aF = suck ? -0.1 : draw ? -1.15 : 0.3 - wv * 0.1, aN = suck ? 0.1 : draw ? -0.12 : (lamp ? 0.2 : 0.5) + wv * 0.1; A.part(g, 'armF'); arm(S(0.07), aF, suck ? 0.33 : 0.3, false);
     A.part(g, 'robe'); strip(-0.07, 0.08, 0.55, 0.06, body, 0); strip(0.07, 0.08, 0.56, 0.04, shade(body, -0.16), 1); strip(-0.02, 0.07, 0.66, 0.02, shade(body, 0.08), 0); strip(-0.1, 0.035, 0.5, 0.1, lit, 1); strip(0.05, 0.03, 0.48, 0, lit, 0);
     // chest: ribs showing through (spectre) or a gathered shroud
     P.mus(ch[0], ch[1], 0.15 * h, 0.15 * h, 0.15, body, q, 0.28);
@@ -438,7 +439,7 @@
     for (const [gx, gy, gc] of glows) glow(g, gx, gy, gc, false);
     loose(g); if (suck) for (let k = 0; k < 4; k++) dot(g, x + hr * (1.4 + k * 0.7), y + hr * (0.7 - Math.sin(k * 1.6) * 0.4), k === 0 ? shade(soul, 0.5) : soul); // the tail of a soul being drawn in
     loose(g); motes(g, R, t3 ? 8 : t2 ? 5 : 3, -0.35 * h, -0.5 * h, 0.4 * h, 0.45 * h, soul);
-    const ropes = !spectre && t2 ? [{ x: cx + ch[0] - 0.12 * h, y: fy + ch[1] + 0.2 * h, a: 1.8, s: WRAITH_CHAIN }] : null; if (!spectre && t2 && !t3) ropes.push({ x: cx + ch[0] + 0.08 * h, y: fy + ch[1] + 0.2 * h, a: 1.5, s: WRAITH_LANTERN });
+    const ropes = !spectre && t2 ? [{ x: cx + ch[0] - 0.12 * h, y: fy + ch[1] + 0.2 * h, a: 1.8, s: WRAITH_CHAIN }] : null; if (ropes) ropes.push({ x: cx + hdN[0], y: fy + hdN[1] + 0.05 * h, a: 1.5, s: WRAITH_LANTERN }); // (the soul lantern swings from its hand)
     return { c, ax: cx, ay: fy, h, face: { x: cx + x + hr * 0.35, y: fy + y + hr * 0.1, r: hr * 1.35 }, ropes, ex: cx + hdN[0], ey: fy + hdN[1] };
   }
 
@@ -734,7 +735,7 @@
     // ---- wings: arm (shoulder → elbow → wrist), four finger struts, scalloped membrane punched with rot holes ----
     const SH = [86, 54];
     const WINGS = {
-      0: { e: [68, 39], w: [84, 12], f: [[28, 33], [35, 42], [45, 49], [57, 55]], root: [70, 58] }, // at rest: shut like an umbrella along the ribs, the arm folded back to the elbow, the wrist high over the shoulder
+      0: { e: [85, 41], w: [82, 27], f: [[25, 22], [27, 34], [35, 44], [51, 52]], root: [73, 62] }, // at rest: shut like an umbrella but still large: the arm rises along the leading edge, the fingers sweep back over the hips
       1: { e: [95, 31], w: [76, 8], f: [[40, 6], [22, 13], [18, 30], [38, 48]], root: [64, 54] },
       2: { e: [76, 66], w: [58, 84], f: [[20, 92], [26, 106], [42, 112], [58, 104]], root: [72, 60] },
     };

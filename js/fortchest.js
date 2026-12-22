@@ -31,26 +31,11 @@
     return Object.assign(out, { type: 'gold', amount: T.purse(w, R) });
   };
 
-  // a little iron-bound strongbox, 20 x 16 art pixels (drawn at 3x: smaller and plainer than the supply cache)
+  // the storeroom wall behind the box (the box itself is the iron-bound chest of the treasure screens: js/treasure.js)
   let ART = null;
   const art = () => {
     if (ART) return ART;
     const mk = (w, h, fn) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); fn((x, y, ww, hh, col) => { g.fillStyle = col; g.fillRect(x, y, ww, hh); }); return cv; };
-    const WD = '#7a4526', WL = '#9a5e34', WS = '#4e2a16', WK = '#2a160c', IR = '#5c6068', IL = '#9aa0a8', ID = '#34363c', GO = '#ffd23a', GD = '#b0802a';
-    const body = mk(20, 10, (p) => {
-      p(0, 0, 20, 10, WK); p(1, 0, 18, 9, WD); // outline + planks
-      p(1, 3, 18, 1, WS); p(1, 6, 18, 1, WS); p(2, 1, 16, 1, WL); p(2, 4, 3, 1, WL); p(11, 4, 5, 1, WL); p(1, 8, 18, 1, WS); // grain
-      for (const bx of [3, 15]) { p(bx, 0, 2, 9, IR); p(bx, 0, 1, 9, IL); p(bx + 1, 8, 1, 1, ID); p(bx, 2, 1, 1, ID); p(bx, 6, 1, 1, ID); } // iron bands, rivets
-      p(0, 0, 2, 2, IR); p(18, 0, 2, 2, IR); p(0, 8, 2, 2, IR); p(18, 8, 2, 2, IR); // corner caps
-      p(7, 0, 5, 4, GD); p(7, 0, 4, 3, GO); p(9, 1, 1, 2, WK); // the lock plate and its keyhole
-    });
-    const lid = mk(20, 7, (p) => {
-      p(1, 0, 18, 7, WK); p(0, 2, 20, 5, WK); p(2, 1, 16, 6, WD); p(1, 3, 18, 4, WD); // a gently domed lid
-      p(3, 1, 14, 1, WL); p(2, 3, 16, 1, WL); p(1, 5, 18, 1, WS); p(1, 6, 18, 1, WK);
-      for (const bx of [3, 15]) { p(bx, 0, 2, 7, IR); p(bx, 0, 1, 7, IL); p(bx, 2, 1, 1, ID); } // the bands run over it
-      p(8, 5, 4, 2, GO); p(9, 6, 2, 1, GD); // the hasp
-    });
-    const inside = mk(18, 6, (p) => { p(0, 0, 18, 6, '#1a0c06'); p(1, 1, 16, 5, '#2c160a'); p(2, 4, 14, 2, '#5a3a14'); p(4, 5, 10, 1, '#c8962a'); }); // the dark inside (a glint of the prize) once the lid is up
     // a stretch of the fort's storeroom wall behind it: rough stone blocks, darker toward the edges
     const wall = mk(110, 28, (p) => {
       p(0, 0, 110, 28, '#1c1820');
@@ -62,21 +47,7 @@
     const fadeOut = (src) => { const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height; const g = cv.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'destination-in';
       const hz = g.createLinearGradient(0, 0, cv.width, 0); hz.addColorStop(0, 'rgba(0,0,0,0)'); hz.addColorStop(0.28, 'rgba(0,0,0,1)'); hz.addColorStop(0.72, 'rgba(0,0,0,1)'); hz.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = hz; g.fillRect(0, 0, cv.width, cv.height);
       const vt = g.createLinearGradient(0, 0, 0, cv.height); vt.addColorStop(0, 'rgba(0,0,0,0)'); vt.addColorStop(0.5, 'rgba(0,0,0,1)'); g.fillStyle = vt; g.fillRect(0, 0, cv.width, cv.height); return cv; };
-    // the lid's underside, seen once it has swung back
-    const lidIn = mk(20, 7, (p) => { p(1, 0, 18, 7, WK); p(0, 1, 20, 5, WK); p(2, 1, 16, 5, '#4a2814'); p(2, 2, 16, 1, '#3a1e0e'); p(2, 4, 16, 1, '#3a1e0e'); p(2, 5, 16, 1, '#5a3418');
-      for (const bx of [3, 15]) { p(bx, 1, 2, 5, ID); p(bx, 1, 1, 5, IR); } });
-    return (ART = { body, lid, lidIn, inside, wall: fadeOut(wall) });
-  };
-  // draw it: cx, bottom y, scale s, lid opening 0..1, shake
-  const drawBox = (c, cx, by, s, open, sh) => {
-    const A = art(), x = Math.round(cx - 10 * s + sh), y = Math.round(by - 10 * s);
-    c.save(); c.imageSmoothingEnabled = false;
-    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(cx, by + 2, 12 * s, 2.6 * s, 0, 0, 7); c.fill(); // its shadow on the ground
-    const lift = Math.round(open * 6) * s, hk = 1 - 0.35 * open; // the lid swings up and back: it rises and shows less of its face
-    if (open > 0) c.drawImage(A.inside, x + s, y - 6 * s, 18 * s, 6 * s);
-    c.drawImage(A.body, x, y, 20 * s, 10 * s);
-    c.drawImage(open > 0.5 ? A.lidIn : A.lid, x, Math.round(y - 7 * s * hk - lift), 20 * s, Math.round(7 * s * hk));
-    c.restore();
+    return (ART = { wall: fadeOut(wall) });
   };
 
   G.FortChestScene = () => {
@@ -107,12 +78,12 @@
         G.txt(c, 'Fortress Strongbox', cx, 24, '#ffd23a', 18, 'center', true, true);
         G.txt(c, 'The fleeing garrison left something behind', cx, 44, '#e8d8b8', 11, 'center');
         if (!ch.opened) {
-          drawBox(c, cx, by, S, 0, Math.sin(t * 9) * 1.2);
+          G.drawTreasureChest(c, 1, cx, by, S, 0, Math.sin(t * 9) * 1.2);
           G.txt(c, 'Tap to open', cx, 136, '#ffd23a', 13, 'center');
           G.hit(cx - 50, 56, 100, 90, { label: 'Open strongbox', click: open });
           return;
         }
-        const op = Math.min(1, ot * 3.2); drawBox(c, cx, by, S, op, 0);
+        const op = Math.min(1, ot * 3.2); G.drawTreasureChest(c, 1, cx, by, S, op, 0);
         if (ot < 1.2) for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i - 4.5) * 0.22, d = ot * 70 * (0.6 + (i % 3) * 0.2); // a puff of glints as it opens
           c.globalAlpha = Math.max(0, 1 - ot / 1.2); c.fillStyle = i % 2 ? '#ffd23a' : '#fff4dc'; c.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(by - 36 + Math.sin(a) * d), 2, 2); c.globalAlpha = 1; }
         if (ch.type === 'gold') {

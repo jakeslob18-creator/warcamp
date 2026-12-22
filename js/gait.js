@@ -18,7 +18,7 @@
   const PLAN = {}; let BYSPR = null, last = null;
   const tune = (keys, o) => { for (const k of [].concat(keys)) PLAN[k] = Object.assign(PLAN[k] || {}, o); };
   function plan(key, tier) { if (!BYSPR || BYSPR.n !== Object.keys(G.UNITS).length) { BYSPR = { n: Object.keys(G.UNITS).length, m: {} }; for (const id in G.UNITS) { const d = G.UNITS[id]; if (!BYSPR.m[d.sprite] || (BYSPR.m[d.sprite].hidden && !d.hidden)) BYSPR.m[d.sprite] = d; } }
-    const d = BYSPR.m[key]; return Object.assign({ key, v: ((d && d.speed) || 30) * (G.SCALE || 1.35), kind: d && d.foot && d.foot[1] }, PLAN[key]); }
+    const d = BYSPR.m[key]; return Object.assign({ key, v: ((d && d.speed) || 30) * (G.SCALE || 1.35), kind: d && d.foot && d.foot[1], heavy: !!(d && (d.heavy || d.big)) }, PLAN[key]); }
   // one foot at p (0..1 of its own stride: it lands at 0, leaves the ground at d)
   function footAt(p, d, run) {
     if (p <= d + 1e-6) { const q = p / d; let t = 0; if (q < 0.16 && !run) t = -0.42 * (1 - q / 0.16); else if (q > 0.62) t = 0.7 * Math.pow((q - 0.62) / 0.38, 1.4); return { x: 1 - 2 * q, up: 0, tilt: t, down: true, p, q }; }
@@ -32,17 +32,17 @@
     if (!P.d && d > hi) { A = Math.max(A * 0.6, (hi * P.v) / cad / 2); d = hi; } d = clamp(d, lo, hi); d = Math.round(d * 48) / 48; return { A: A / k, d, cyc: (2 * A) / d, run: d < 0.49 }; }
   function many(pose, o) { const P = pose.gait; if (!P) return null; const M = measure(P, o), ph = (pose.walk || 0) / 4, k = o.k || 1, up = o.up * (P.up || 1), feet = o.legs.map((l) => { const F = footAt(mod1(ph - l.c), M.d, M.run), a = l.A == null ? 1 : l.A; F.x *= M.A * a; F.X = (l.x || 0) + F.x; F.y = -F.up * up * (l.up == null ? 1 : l.up); return F; });
     const w = 4 * PI * (ph - (o.legs[0].c) - (M.d - 0.5) / 2), s = clamp((0.5 - M.d) / 0.05, -1, 1); // (walking, the body is highest over the standing leg; running, in the air between two)
-    const N = P.N || (M.cyc <= 22 ? 8 : M.cyc <= 34 ? 12 : 16);
-    last = { cyc: M.cyc, d: M.d, N, run: M.run, feet: o.legs.map((l) => ({ c: mod1(l.c), x: ((l.x || 0) - (o.ax || 0) + M.A * (l.A == null ? 1 : l.A) + (l.fc != null ? l.fc : o.fc || 0)) * k, z: (l.z || 0) * k, L: (l.L || o.L || 3) * k, kind: l.kind || o.kind || P.kind || 'boot' })), out: o.pathOut || 0 };
+    const N = P.N || clamp(Math.ceil(M.cyc / 1.3 / 4) * 4, 12, 32); // (a new picture for every px and a bit of ground: the body glides on evenly between them, and a standing foot strays by less than a px)
+    last = { cyc: M.cyc, d: M.d, N, run: M.run, feet: o.legs.map((l) => ({ c: mod1(l.c), x: ((l.x || 0) - (o.ax || 0) + M.A * (l.A == null ? 1 : l.A) + (l.fc != null ? l.fc : o.fc || 0)) * k, z: (l.z || 0) * k, L: (l.L || o.L || 3) * k, kind: l.kind || o.kind || P.kind || 'boot', A: M.A * (l.A == null ? 1 : l.A) * k, up: up * (l.up == null ? 1 : l.up) * k })), bob: (o.bob || 0) * k, A: M.A * k, go: null };
     return { feet, bob: (0.5 + 0.5 * s * Math.cos(w)) * (o.bob || 0), run: M.run, d: M.d, A: M.A, cyc: M.cyc, ph, sw: Math.sin(ph * 2 * PI) }; }
-  function two(pose, o) { if (!pose.gait) return null; const z = o.z == null ? (o.L || 3) * 0.32 : o.z, r = many(pose, Object.assign({}, o, { legs: o.legs || [{ c: 0.25, x: o.n, z }, { c: 0.75, x: o.f, z: -z }] })); r.n = r.feet[0]; r.f = r.feet[1]; return r; }
+  function two(pose, o) { if (!pose.gait) return null; const z = o.z == null ? (o.L || 3) * 0.32 : o.z, r = many(pose, Object.assign(pose.gait.heavy ? { dMin: 0.54 } : {}, o, { legs: o.legs || [{ c: 0.25, x: o.n, z }, { c: 0.75, x: o.f, z: -z }] })); r.n = r.feet[0]; r.f = r.feet[1]; return r; }
   const SEQ = { walk: [0.25, 0.75, 0.5, 0], trot: [0.25, 0.75, 0.75, 0.25], gallop: [0.37, 0.25, 0.8, 0.67] }; // when each foot lands: hind near, hind far, fore near, fore far
   function four(pose, o) { const P = pose.gait; if (!P) return null; const M = measure(P, o), g = P.gait || o.gait || (M.d >= 0.5 ? 'walk' : M.d > 0.4 ? 'trot' : 'gallop'), S = SEQ[g], z = o.z == null ? (o.L || 3) * 0.5 : o.z, lg = (i, x, nr, q) => ({ c: S[i], x, z: nr ? z : -z, L: q ? o.Lf || o.L : o.L, kind: q ? o.kindF || o.kind : o.kind });
-    const r = many(pose, Object.assign({}, o, { legs: [lg(0, o.hn, 1), lg(1, o.hf, 0), lg(2, o.fn, 1, 1), lg(3, o.ff, 0, 1)] })); [r.hn, r.hf, r.fn, r.ff] = r.feet; r.gait = g;
+    const r = many(pose, Object.assign({}, o, { legs: [lg(0, o.hn, 1), lg(1, o.hf, 0), lg(2, o.fn, 1, 1), lg(3, o.ff, 0, 1)] })); [r.hn, r.hf, r.fn, r.ff] = r.feet; r.gait = g; last.go = g;
     const a = 2 * PI * r.ph; r.pitch = g === 'gallop' ? Math.cos(a - 2 * PI * 0.33) : 0; if (g === 'gallop') r.bob = (0.5 + 0.5 * Math.cos(a - 2 * PI * 0.12)) * (o.bob || 0); else if (g === 'walk') r.bob = (0.5 - 0.5 * Math.cos(2 * a)) * (o.bob || 0) * 0.6; // (gallop: + nose up, as the hind feet land; flung through the air with all four gathered under it)
     r.stretch = g === 'gallop' ? Math.cos(a - 2 * PI * 0.62) : 0; return r; }
   // eight legs (spiders, scorpions): xs where the near feet stand front to back, xf the far ones; two sets of four step in turn, or (o.wave) a ripple along each side
-  function eight(pose, o) { if (!pose.gait) return null; const c = (i, near) => mod1(0.25 + (o.wave ? -i * 0.25 : (i % 2) * 0.5) + (near ? 0 : 0.5)), legs = []; for (const near of [1, 0]) for (let i = 0; i < 4; i++) legs.push({ c: c(i, near), x: (near ? o.xs : o.xf || o.xs)[i], z: near ? o.z || 2 : -(o.z || 2) }); const R = many(pose, Object.assign({ dMin: 0.5, dMax: 0.66, kind: 'point' }, o, { legs })); R.of = (i, near) => R.feet[near ? i : i + 4]; return R; }
+  function eight(pose, o) { if (!pose.gait) return null; const c = (i, near) => mod1(0.25 + (o.wave ? -i * 0.25 : (i % 2) * 0.5) + (near ? 0 : 0.5)), legs = []; for (const near of [1, 0]) for (let i = 0; i < 4; i++) legs.push({ c: c(i, near), x: (near ? o.xs : o.xf || o.xs)[i], z: (near ? 1 : -1) * (Array.isArray(o.z) ? o.z[i] : o.z || 2) }); const R = many(pose, Object.assign({ dMin: 0.5, dMax: 0.66, kind: 'point' }, o, { legs })); R.of = (i, near) => R.feet[near ? i : i + 4]; return R; }
   // a galloping body rocks from its hind feet to its fore feet: the whole drawing turns about (cx, cy) by a; its feet stay on the ground
   // (R.loc: a point of the ground as the turned drawing sees it; R.flat: draw something unturned)
   function rock(g, R, cx, cy, a) { const t = R.rot = -R.pitch * a, c = Math.cos(t), s = Math.sin(t); if (!t) return R; g.translate(cx, cy); g.rotate(t); g.translate(-cx, -cy); R.loc = (x, y) => [cx + (x - cx) * c + (y - cy) * s, cy - (x - cx) * s + (y - cy) * c]; R.flat = (draw) => { g.save(); g.translate(cx, cy); g.rotate(-t); g.translate(-cx, -cy); draw(); g.restore(); }; for (const F of R.feet) F.R = R; return R; }
@@ -70,26 +70,31 @@
   function frame(S, anim, kind, now) { const g = of(S); if (!g || g.live) return null; const N = g.N, i = ((Math.floor((anim * N) / 4 + 1e-6) % N) + N) % N, L = g.L[kind] || (g.L[kind] = []); if (L[i] !== undefined) return L[i] || null;
     if (now !== tick) { tick = now; spent = 0; } if (now != null && spent > BUDGET) { for (let d = 1; d <= N / 2; d++) for (const j of [(i + d) % N, (i - d + N) % N]) if (L[j]) return L[j]; return null; }
     const t0 = performance.now(); L[i] = make(S, i, kind); spent += performance.now() - t0; return L[i]; }
-  // made ahead in idle moments (js/turn.js prewarm): one picture a call; false when there is nothing left to do
+  // made ahead in idle moments (js/eight.js prewarm): one picture a call; false when there is nothing left to do
   function prep(S) { const g = of(S); if (!g || g.live) return false; const L = g.L['']; for (let i = 0; i < g.N; i++) if (L[i] === undefined) { L[i] = make(S, i, ''); return true; } return false; }
   const steps = (S) => { const g = of(S); return g && !g.live ? g.L[''] : null; };
 
+  // the same stride for a picture painted from another side (js/eight.js): every foot at this moment of it, in px. V: the view. Each foot:
+  // { x ahead of where it stands, up off the ground, h: the height to draw it at (a step toward you comes down the screen, one away goes up it:
+  // as far as the body travels, so the foot stays put there, too), t: how it tips (+ heel up), down }. In the order of the side view's feet: the near one (its right) first
+  const TILT = 0.34;
+  function at(S, walk, V) { const G0 = of(S); if (!G0 || G0.live) return null; const ph = walk / 4, w = 4 * PI * (ph - G0.feet[0].c - (G0.d - 0.5) / 2), s = clamp((0.5 - G0.d) / 0.05, -1, 1), a = 2 * PI * ph, gl = G0.go === 'gallop';
+    const bob = G0.go === 'walk' ? (0.5 - 0.5 * Math.cos(2 * a)) * G0.bob * 0.6 : gl ? (0.5 + 0.5 * Math.cos(a - 2 * PI * 0.12)) * G0.bob : (0.5 + 0.5 * s * Math.cos(w)) * G0.bob;
+    return { bob, mid: G0.bob * 0.5, pitch: gl ? Math.cos(a - 2 * PI * 0.33) : 0, go: G0.go, run: G0.run, A: G0.A, d: G0.d, sw: Math.sin(a), ph, feet: G0.feet.map((f) => { const F = footAt(mod1(ph - f.c), G0.d, G0.run), x = F.x * f.A, up = F.up * f.up; return { x, up, h: up - x * V.s * (EK - TILT), t: F.tilt, down: F.down, L: f.L, side: f.z >= 0 ? 1 : -1 }; }) }; }
+  const N8 = (S) => { const g = of(S); return !g ? 8 : clamp(Math.ceil(g.cyc / 1.7 / 4) * 4, 12, 24); }; // (how many of its steps are painted in each of the other views)
+
   // ---------- on the ground ----------
   // the way a unit is drawn facing, as the screen travel of one px straight ahead of it: [x, y]
-  const V = [1, 0], Q = Math.PI / 18;
-  function way(u, B) { const M = G.Motion, h = M && M.headOf && u._mo ? M.headOf(u, B) : null; if (!h) { V[0] = u.face || 1; V[1] = 0; return V; }
-    if (h[2] != null && G.Eight && G.Eight.mode === 'eight' && G.Eight.on(u)) { const w = G.Eight.WAYS[G.Eight.wayOf(u, h[2])], a = { e: 0, se: PI / 4, s: PI / 2, ne: -PI / 4, n: -PI / 2 }[w[0]]; V[0] = Math.cos(a) * w[1]; V[1] = Math.sin(a) * EK; if (Math.abs(V[0]) < 1e-6) V[0] = 0; return V; }
-    const a = h[1] * Q; V[0] = h[0] * Math.cos(a); V[1] = (G.Turn ? G.Turn.K : 0.5) * Math.sin(a); return V; }
-  const EK = 0.62; // (js/eight.js: how a stride toward or away from you shows on the screen; its painters draw it that long, stride())
+  const V = [1, 0, 0]; // ([2]: the same way as an angle on the ground itself)
+  function way(u, B) { const M = G.Motion, h = M && M.headOf && u._mo ? M.headOf(u, B) : null; if (!h || h[2] == null || !G.Eight || !G.Eight.on(u)) { V[0] = h ? h[0] : u.face || 1; V[1] = 0; V[2] = V[0] < 0 ? PI : 0; return V; }
+    const w = G.Eight.WAYS[G.Eight.wayOf(u, h[2])], a = { e: 0, se: PI / 4, s: PI / 2, ne: -PI / 4, n: -PI / 2 }[w[0]]; V[0] = Math.abs(Math.cos(a)) < 1e-6 ? 0 : Math.cos(a) * w[1]; V[1] = Math.sin(a) * EK; V[2] = Math.atan2(Math.sin(a), V[0]); return V; }
+  const EK = 0.55; // (how long a stride toward or away from you shows on the screen: at() above tells the painters, prints() lays the prints as flat)
   // how far along its own way a move of (dx, dy) on the screen takes it: that many px of stride (- : it is walking backward)
-  function along(u, dx, dy, B) { const m = Math.hypot(dx, dy); if (!(m > 0)) return 0; const v = way(u, B), f = (dx * v[0] + dy * v[1]) / (v[0] * v[0] + v[1] * v[1]); const back = f < -0.3 * m; return (back ? -1 : 1) * clamp(Math.abs(f), 0.75 * m, 1.7 * m); }
-  // a step shows one picture for a px or three of travel: the body is drawn up to a px back or ahead so the standing foot stays where it is
-  const LK = [0, 0];
-  function lock(u, B) { LK[0] = LK[1] = 0; const g = u.spr && u.spr._gait; if (!g || !g.N || !(u.walkVis != null ? u.walkVis : u.moving) || u.swing > 0) return LK; const a = ((u.anim || 0) * g.N) / 4, e = clamp((a - Math.floor(a) - 0.5) * (g.cyc / g.N), -1, 1), v = way(u, B); LK[0] = e * v[0]; LK[1] = e * v[1]; return LK; }
+  function along(u, dx, dy, B) { const m = Math.hypot(dx, dy); if (!(m > 0)) return 0; const v = way(u, B), f = (dx * v[0] + dy * v[1]) / (v[0] * v[0] + v[1] * v[1]); const back = f < -0.3 * m; return (back ? -1 : 1) * clamp(Math.abs(f), 0.75 * m, 1.85 * m); }
   // the feet that came down as the stride went from a0 to a1: a print where each one stands, as long as it is drawn
   function prints(u, a0, a1, B, T) { const g = of(u.spr); if (!g || a0 === a1) return 0; const v = way(u, B), bw = a1 < a0; let n = 0; const lo = Math.min(a0, a1) / 4, hi = Math.max(a0, a1) / 4;
-    for (const f of g.feet) { const c = bw ? f.c + g.d - 0.02 : f.c; if (Math.floor(hi - c) === Math.floor(lo - c)) continue; const x = f.x - (bw ? g.cyc * (g.d - 0.02) : 0), l = Math.hypot(v[0], v[1]) || 1; n++; // (walking backward, a foot lands where it would have left)
-      if (T.footstep) T.footstep(u.x + v[0] * x - v[1] * f.z * 0.6, u.y + v[1] * x + (Math.abs(v[0]) / l) * f.z * 0.6, Math.atan2(v[1], v[0]), f.L, f.kind); }
+    for (const f of g.feet) { const c = bw ? f.c + g.d - 0.02 : f.c; if (Math.floor(hi - c) === Math.floor(lo - c)) continue; const x = f.x - (bw ? g.cyc * (g.d - 0.02) : 0) + (g.cyc / g.N) * 0.5; n++; // (walking backward, a foot lands where it would have left)
+      if (T.footstep) T.footstep(u.x + v[0] * x - Math.sin(v[2]) * f.z * (v[0] < 0 ? -1 : 1), u.y + v[1] * x + Math.abs(Math.cos(v[2])) * f.z * EK, v[2], f.L, f.kind, EK); }
     return n; }
-  G.Gait = { two, four, many, eight, rock, foot, put, ankle, knee, digi, footAt, frame, prep, steps, of, along, lock, way, prints, tune, plan, NOW, steady, EK };
+  G.Gait = { at, N8, TILT, two, four, many, eight, rock, foot, put, ankle, knee, digi, footAt, frame, prep, steps, of, along, way, prints, tune, plan, NOW, steady, EK };
 })();

@@ -113,7 +113,7 @@ G.Skin = G.Skin || {};
     const tex = memo(`b|${Math.round(w)}|${Math.round(h)}|${col}|${state}`, () => buttonTex(w, h, col, state));
     c.drawImage(tex, Math.round(x) - 1, Math.round(y) - 1);
     const yy = y + (pr ? 2 : 0);
-    G.txt(c, label, x + w / 2, yy + h / 2, dis ? '#a09aa8' : '#fff', o.size || 9, 'center');
+    G.btnTxt(c, label, x + w / 2, yy + h / 2, dis ? '#a09aa8' : '#fff', o.size || 9, w);
     if (!dis && onClick) G.hit(x, y, w, h + 2, { label, click: () => { G.Sfx.play('click'); onClick(); } });
   };
 

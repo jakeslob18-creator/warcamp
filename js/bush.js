@@ -160,9 +160,9 @@
   // the fight: the opening skirmish's two goblins, minus their clothes
   { const ea = RN.enemyArmy; RN.enemyArmy = (kind, col) => kind !== 'bush' ? ea.call(RN, kind, col) : [
       { card: { id: 'goblin_bare', kind: 'unit', tier: 1, n: 1, uid: 'bz0' }, x: 428, y: 134 }, { card: { id: 'goblin_bare_f', kind: 'unit', tier: 1, n: 1, uid: 'bz1' }, x: 436, y: 160 }]; }
-  { const rw = RN.reward; RN.reward = (unused, kind) => { const lines = rw.call(RN, unused, kind); if (kind !== 'bush') return lines;
+  { const rw = RN.reward; RN.reward = (unused, kind, peek) => { const lines = rw.call(RN, unused, kind, peek); if (kind !== 'bush') return lines;
       if (lines[0]) lines[0][0] = 'Goblins flushed out'; lines.splice(1, 0, ['Caught with their trousers down', 2]); // (they had no trousers)
-      const b = RN.s.bush; if (b) b.phase = 'done'; return lines; }; } // (saved by the battle's finish)
+      const b = RN.s.bush; if (b && !peek) b.phase = 'done'; return lines; }; } // (saved by the battle's finish)
   G.BUSH_LOSS = 'Routed by two naked goblins. The bards will be singing about this one for years.';
   // Main Menu -> Continue: back to the bush (opened or not), or back into the fight
   { const resume0 = G.resume; G.resume = () => { const s = RN.s, b = s && !s.voyage ? here() : null;

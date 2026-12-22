@@ -170,34 +170,25 @@
   const healer = (g, t) => { E(g, 66, 58.5, 9, 1.6, 'rgba(0,0,0,0.3)'); g.drawImage(healerFig(), 66 - 16, 58 - 43); };
   healer.lantern = [75, 16]; // (scene coords of the lantern, for the glow and the motes)
 
-  // ---- the deserter: a worn-out soldier slumped on a rock, helm off, arm bandaged, sword planted in the dirt ----
-  const MAIL = ['#7a7c86', '#a4a6b0', '#565862', '#383a42'], TABARD = ['#8a3a2e', '#aa5a44', '#62261e', '#421810'];
-  const deserterFig = () => spr('deserter', 36, 34, (g) => { const S = SKIN.tan;
-    // the rock under him
-    E(g, 15, 30, 10, 4, '#4a4a52'); E(g, 14, 29, 9, 3.4, '#6a6a72'); E(g, 11, 28, 5, 1.6, '#84848c'); P(g, 19, 31, '#3a3a42');
-    // legs: the near thigh forward to the knee, the shin down to a scuffed boot
-    limb(g, 13, 25, 3.4, 21, 24, 3.0, ['#5a4a3a', '#7a6a52', '#3e3226', '#2a2018']); limb(g, 21, 24, 2.8, 22, 31, 2.4, ['#5a4a3a', '#7a6a52', '#3e3226', '#2a2018']);
-    R(g, 20, 30, 6, 3, '#3a2a1e'); R(g, 20, 30, 5, 1, '#5a4434'); P(g, 25, 32, '#2a1e14'); // boot
-    limb(g, 11, 25, 3.0, 16, 26, 2.6, ['#4e4034', '#6a5a46', '#362a20', '#241a12']); R(g, 15, 28, 4, 3, '#30241a'); // the far leg, tucked
-    // the torso, hunched forward: mail shirt under a torn, faded tabard
-    Q(g, [[9, 26], [17, 26], [19, 12], [11, 11]], MAIL[2]); Q(g, [[10, 26], [16, 26], [18, 13], [11, 12]], MAIL[0]); for (let y = 13; y < 26; y += 2) L(g, 11, y, 17, y - 1, MAIL[2]); // mail rings
-    Q(g, [[11, 13], [17, 14], [16, 27], [12, 27]], TABARD[0]); Q(g, [[11, 13], [13, 13], [13, 27], [12, 27]], TABARD[1]); Q(g, [[12, 24], [14, 27], [16, 24], [16, 27], [12, 27]], '#3a3a42'); // tabard, the hem torn
-    P(g, 14, 18, '#d8c070'); P(g, 15, 19, '#d8c070'); P(g, 13, 19, '#9a8a50'); // what's left of a stitched badge
-    R(g, 10, 24, 8, 2, '#4a3220'); P(g, 13, 24, '#a08a50'); // belt
-    // the head, bowed: tousled hair, a stubbled jaw, a bruise
-    const hx = 19, hy = 8; E(g, hx, hy + 0.5, 3.8, 4, S[2]); E(g, hx - 0.2, hy, 3.5, 3.6, S[0]); E(g, hx - 1, hy - 1.5, 1.4, 1.2, S[1]);
-    Q(g, [[hx - 4, hy - 1], [hx - 3, hy - 4], [hx + 1, hy - 5], [hx + 4, hy - 3], [hx + 3, hy - 1], [hx, hy - 2]], '#4a3020'); P(g, hx - 4, hy, '#4a3020'); P(g, hx + 2, hy - 4, '#6a4a30'); // hair
-    P(g, hx + 1, hy + 0.5, '#1a1014'); P(g, hx + 2.6, hy + 0.5, '#1a1014'); R(g, hx + 1, hy - 0.5, 2, 1, '#3a2a1e'); // eyes downcast under a heavy brow
-    for (const [dx, dy] of [[0, 3], [1, 3], [2, 2], [-1, 2], [3, 3]]) P(g, hx + dx, hy + dy, '#5a4a3a'); // stubble
-    P(g, hx - 2, hy, '#7a5a6a'); P(g, hx - 2, hy + 1, '#8a6a7a'); // a bruise
-    // the arms: elbows on the knee, a bandaged forearm, hands hanging
-    limb(g, 17, 13, 2.6, 20, 21, 2.3, MAIL); limb(g, 20, 21, 2.2, 24, 20, 2.0, S); for (const xx of [21, 23]) { R(g, xx, 19, 1, 3, '#e8e4d8'); } P(g, 22, 20, '#e8e4d8'); P(g, 22, 19, '#b03a2a'); // bandage, a blood spot
-    E(g, 25, 20.5, 1.6, 1.4, S[0]);
-    outline(g, 36, 34, '#140e0a'); });
-  const deserter = (g, t) => { g.drawImage(deserterFig(), 50 - 15, 58 - 31);
-    // his sword, planted point-first beside him; his dented helm in the dust
-    R(g, 63, 44, 1, 14, '#c8cad4'); R(g, 64, 44, 1, 14, '#8a8c96'); P(g, 63, 50, '#5a5c66'); R(g, 61, 43, 5, 1, '#7a5a3a'); R(g, 63, 40, 1, 3, '#5a3a22'); P(g, 63, 39, '#d8c070');
-    E(g, 41, 59, 3, 1.5, '#5a5c66'); E(g, 41, 58, 2.6, 1.6, '#8a8c96'); P(g, 40, 57, '#c8cad4'); P(g, 43, 59, '#3a3c46'); };
+  // ---- the deserters: the very unit that is offered (its own sprite, as many of them as the card brings, three at most), battered:
+  // scuffed and dusty, the leader's head bandaged, breathing hard; what is left of their gear lies in the dirt ----
+  const battered = {}; const recruitFig = (id, tier, lead) => { const key = `${id}|${tier}|${lead}`; if (battered[key]) return battered[key];
+    const f = G.Art.sprite(G.UNITS[id].sprite, tier).walk[0], s = f.c, [cv, g] = G.Art.canvas(s.width, s.height), R1 = G.Art.rng(7 + id.length); g.drawImage(s, 0, 0);
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = lead ? 'rgba(96,66,40,0.16)' : 'rgba(44,24,30,0.34)'; g.fillRect(0, 0, s.width, s.height);
+    for (let i = 0; i < 26; i++) { const w = 1 + (R1() * 3 | 0); g.fillStyle = i % 4 ? 'rgba(88,62,38,0.45)' : 'rgba(128,24,20,0.5)'; g.fillRect((R1() * s.width) | 0, (R1() * s.height) | 0, w, 1); } // mud and scratches
+    if (lead && f.face && f.face.r) { const r = f.face.r, y = Math.round(f.face.y - r * 0.55), x0 = Math.round(f.face.x - r * 1.2), w = Math.round(r * 2.4), th = r > 7 ? 3 : 2; // the bandage: only where there is head under it
+      g.fillStyle = '#b8b2a0'; g.fillRect(x0, y, w, th); g.fillStyle = '#f0ece0'; g.fillRect(x0, y, w, th - 1); g.fillStyle = '#c03a2c'; g.fillRect(Math.round(f.face.x + r * 0.1), y, 2, th - 1); }
+    g.globalCompositeOperation = 'source-over'; const d = g.getImageData(0, 0, s.width, s.height).data; let x0 = s.width, x1 = 0, y0 = s.height; for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) if (d[(y * s.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); }
+    return (battered[key] = { c: cv, ax: f.ax, ay: f.ay, x0, x1, y0 }); };
+  const deserter = (g, t, card) => { const id = card && G.UNITS[card.id] ? card.id : 'footmen', tier = (card && card.tier) || 1, n = Math.min(3, G.tierStats(G.UNITS[id], tier).count || 1), F = recruitFig(id, tier, true);
+    const h = F.ay - F.y0, w = F.x1 - F.x0 + 1, k = Math.min(1, 46 / h, (n > 1 ? 44 : 66) / w), beast = !/tank|marksman|mage|support|ranger|assassin/.test(G.UNITS[id].cls || '') && !G.UNITS[id].weapon;
+    // the gear in the dust: a dented helm and a snapped sword, or for beasts a broken chain and its stake
+    if (beast) { R(g, 24, 53, 2, 6, '#5a3a22'); P(g, 24, 52, '#7a5232'); for (let i = 0; i < 7; i++) E(g, 28 + i * 2.6, 58 + (i % 2), 1.3, 0.9, i % 2 ? '#8a8c96' : '#5a5c66'); }
+    else { E(g, 24, 60, 3.4, 1.6, '#4a4c56'); E(g, 24, 58.6, 3, 2, '#8a8c96'); P(g, 23, 57, '#d0d2dc'); P(g, 26, 59, '#3a3c46'); L(g, 76, 60, 83, 57, '#b8bac6'); L(g, 76, 61, 83, 58, '#74767f'); R(g, 74, 59, 2, 4, '#7a5a3a'); }
+    const one = (x, y, lead, ph) => { const q = recruitFig(id, tier, lead), puff = Math.sin(t * 2.4 + ph) > 0.2 ? 1 : 0, W = q.c.width, H = q.c.height, cut = Math.round(q.y0 + (q.ay - q.y0) * 0.55), px = Math.round(x - (q.ax + ((q.x0 + q.x1) / 2 - q.ax) * 0.8) * k), py = Math.round(y - q.ay * k); // (its middle over the spot, heaving breaths: the upper body sinks a pixel)
+      E(g, x, y, Math.max(5, (w * k) / 2.3), 1.8, 'rgba(30,14,8,0.32)'); const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = k < 1; g.imageSmoothingQuality = 'high';
+      g.drawImage(q.c, 0, cut, W, H - cut, px, py + Math.round(cut * k), Math.round(W * k), Math.round((H - cut) * k)); g.drawImage(q.c, 0, 0, W, cut, px, py + puff, Math.round(W * k), Math.round(cut * k)); g.imageSmoothingEnabled = sm; };
+    const dx = Math.max(13, Math.min(24, w * k * 0.62)); if (n > 2) one(50 + dx, 54, false, 2.1); if (n > 1) one(50 - dx, 55, false, 4.0); one(n > 1 ? 51 : 50, 60, true, 0); };
 
   // ---- Mirza the collector: a turbaned gem merchant in a gold-trimmed coat, holding up a stone to the light ----
   const COAT = ['#2e4e8a', '#4a6eb0', '#1e3462', '#122042'];
@@ -230,7 +221,7 @@
 
   // ---- the plague doctor: beaked mask, wide hat, waxed coat, a lantern of green fire ----
   const BLACK = ['#2a2630', '#44404e', '#1a1620', '#0e0c12'];
-  const doctorFig = () => spr('doctor', 32, 46, (g) => { const cx = 16;
+  const doctorFig = () => spr('doctor', 34, 56, (g) => { const cx = 16; g.save(); g.translate(0, 10); // (ten rows of air above, so the whole hat fits)
     Q(g, [[cx - 6, 18], [cx + 6, 18], [cx + 11, 45], [cx - 11, 45]], BLACK[3]); Q(g, [[cx - 6, 18], [cx + 5, 18], [cx + 10, 44], [cx - 10, 44]], BLACK[0]); Q(g, [[cx - 5, 19], [cx - 1, 19], [cx - 4, 44], [cx - 9, 44]], BLACK[1]); // the waxed coat
     for (const [x0, x1] of [[cx + 1, cx + 3], [cx + 5, cx + 8]]) L(g, x0, 24, x1, 43, BLACK[2]); R(g, cx - 6, 28, 12, 2, '#4a3220'); P(g, cx - 1, 28, '#a08a50'); // folds, belt
     R(g, cx - 4, 44, 3, 2, '#1a1410'); R(g, cx + 2, 44, 3, 2, '#1a1410');
@@ -239,13 +230,21 @@
     limb(g, cx - 5, 19, 2.6, cx - 9, 23, 2.2, BLACK); E(g, cx - 9.5, 23, 1.6, 1.4, '#3a3226'); // gloved hand on the cane
     limb(g, cx + 5, 19, 2.6, cx + 10, 26, 2.2, BLACK); E(g, cx + 10.5, 27, 1.6, 1.4, '#3a3226'); L(g, cx + 11, 27, cx + 11, 30, '#3a3a42');
     R(g, cx + 9, 30, 5, 6, '#2a2a32'); R(g, cx + 10, 31, 3, 4, '#8aff6a'); P(g, cx + 11, 32, '#e8ffd8'); R(g, cx + 9, 30, 5, 1, '#5a5a62'); // the green-fire lantern
-    // the head: a pale leather beak mask with glass eyes, under a wide-brimmed hat
-    E(g, cx, 11, 4.2, 4.4, '#d8cdb4'); E(g, cx - 0.6, 10.4, 3.4, 3.4, '#ece4d0'); Q(g, [[cx + 2, 10], [cx + 13, 15], [cx + 2, 14]], '#c8bc9e'); Q(g, [[cx + 2, 10], [cx + 13, 15], [cx + 3, 12]], '#e0d6bc'); L(g, cx + 3, 14, cx + 12, 15, '#9a8e74'); // the beak
-    E(g, cx + 1, 9.5, 1.6, 1.4, '#1a1a1e'); P(g, cx + 0.6, 9, '#a8e0c8'); E(g, cx - 2.4, 9.5, 1.2, 1.2, '#1a1a1e'); P(g, cx - 2.6, 9, '#a8e0c8'); // round glass eyes
-    E(g, cx, 7, 9, 1.6, BLACK[3]); E(g, cx - 0.6, 6.6, 8.4, 1.2, BLACK[1]); Q(g, [[cx - 4, 7], [cx - 3, 0], [cx + 4, 0], [cx + 5, 7]], BLACK[0]); Q(g, [[cx - 4, 7], [cx - 3, 0], [cx - 1, 0], [cx - 1, 7]], BLACK[1]); R(g, cx - 4, 5, 9, 1, '#5a3a22'); // the hat
     Q(g, [[cx - 6, 15], [cx + 6, 15], [cx + 7, 20], [cx - 7, 20]], BLACK[2]); // the hood's cape over the shoulders
-    outline(g, 32, 46, '#060508'); });
-  const doctor = (g, t) => { E(g, 84, 60.5, 9, 1.4, 'rgba(0,0,0,0.35)'); g.drawImage(doctorFig(), 84 - 16, 60 - 45); };
+    // the head, turned the way the beak points: a black leather hood behind, the pale mask in front, one big glass eye beside the
+    // beak looking along it and the rim of the other just showing past its bridge
+    E(g, cx - 1.2, 11, 4.4, 4.8, BLACK[2]); E(g, cx - 1.8, 10.2, 3.6, 3.8, BLACK[0]); L(g, cx - 4, 9, cx - 3, 14, BLACK[1]);
+    E(g, cx + 1.6, 11, 3.6, 4.2, '#c8bc9e'); E(g, cx + 1.4, 10.4, 3.2, 3.6, '#ece4d0');
+    Q(g, [[cx + 3, 8], [cx + 8, 10], [cx + 13, 14], [cx + 15, 17], [cx + 10, 15.5], [cx + 3, 15]], '#c8bc9e'); Q(g, [[cx + 3, 8], [cx + 8, 10], [cx + 13, 14], [cx + 14, 15.6], [cx + 8, 12.6], [cx + 3, 12]], '#ece4d0'); L(g, cx + 4, 13, cx + 13, 16, '#9a8e74'); P(g, cx + 6, 14, '#6a5e4a'); P(g, cx + 8, 15, '#6a5e4a'); // the beak, curving down, its seam stitched
+    E(g, cx + 5, 8.4, 1, 1.2, '#7a6a3a'); // (the far lens's brass rim)
+    E(g, cx + 1.6, 9.6, 2.4, 2.4, '#a8843a'); E(g, cx + 1.8, 9.6, 1.6, 1.7, '#14181a'); P(g, cx + 2.6, 8.8, '#c8fff0'); P(g, cx + 3, 10, '#5aa88c'); P(g, cx + 1, 10.6, '#2a4a42'); // the near one, its glint toward the beak
+    // the hat: a wide brim that dips front and back, a tall crown with a rounded, dented top
+    Q(g, [[cx - 4, 6], [cx - 4, -4], [cx - 2, -7], [cx + 4, -7], [cx + 6, -4], [cx + 6, 6]], BLACK[0]); Q(g, [[cx - 4, 6], [cx - 4, -4], [cx - 2, -7], [cx - 1, -7], [cx - 1, 6]], BLACK[1]); Q(g, [[cx + 3, 6], [cx + 4, -6], [cx + 6, -4], [cx + 6, 6]], BLACK[2]);
+    L(g, cx, -5, cx + 3, -5, BLACK[2]); L(g, cx + 1, -4, cx + 3, -2, BLACK[2]); L(g, cx - 2, -7, cx + 2, -7, '#5e5a6c'); // the dent, a lit edge
+    R(g, cx - 4, 3, 11, 2, '#5a3a22'); R(g, cx - 4, 3, 11, 1, '#7a5232'); R(g, cx + 2, 3, 2, 2, '#c8a040'); // the band and its buckle
+    E(g, cx + 1, 6.6, 10.5, 1.8, BLACK[3]); E(g, cx + 0.6, 6, 10, 1.4, BLACK[1]); R(g, cx - 10, 7, 3, 1, BLACK[0]); R(g, cx + 9, 7, 3, 1, BLACK[0]); R(g, cx - 5, 7, 12, 1, BLACK[3]);
+    g.restore(); outline(g, 34, 56, '#060508'); });
+  const doctor = (g, t) => { E(g, 84, 60.5, 9, 1.4, 'rgba(0,0,0,0.35)'); g.drawImage(doctorFig(), 84 - 16, 60 - 55); };
   doctor.lamp = [96, 32];
 
   // ---- the shrine's mourning statue: a hooded stone figure weeping over the altar, cracked, mossy ----

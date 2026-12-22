@@ -57,6 +57,12 @@
     return { er, cap, arc, seg, vol, fold, ik, tufts, legs };
   };
   A.beastKit = beastKit;
+  // A spider's hourglass, on top of its abdomen, as it shows from the side: two red wedges squeezed flat along the crest, meeting at a
+  // narrow waist (the whole glass shows only from ahead or behind: js/eight). at(x, y): a point of the ellipse (rx, ry) about its middle.
+  // o: { x0 its middle, L half its length, w0 / w1 how far down the side it reaches at the waist / the ends (radians), col, dark, edge }
+  A.topGlass = (P, at, rx, ry, o) => { const UPV = 0.35, half = (t) => o.w0 + Math.abs(t) * (o.w1 - o.w0), y = (x, f) => -ry * Math.sqrt(Math.max(0, 1 - (x / rx) * (x / rx))) * Math.cos(f + UPV);
+    const shape = (g, L) => { const a = [], b = []; for (let i = 0; i <= 16; i++) { const t = i / 8 - 1, x = o.x0 + t * L, w = Math.max(0.03, half(t) + g); a.push(at(x, y(x, w))); b.unshift(at(x, y(x, -Math.min(w, UPV)))); } return a.concat(b); };
+    if (o.edge) P.p(shape(0.14, o.L + 0.9), o.edge); P.p(shape(0, o.L), o.dark); P.p(shape(-0.13, o.L - 0.55 * ry / 6), o.col); };
   // Extra layers for the turning system (js/turn.js) that never show in the side view: painted only while a frame's layers
   // are being noted (A.part), then taken off again to the pixel. fn paints them, calling A.part before each.
   const layering = () => A.recording() || A.record({ _lay: [] }) === null;
@@ -144,7 +150,7 @@
     P.p([[hx + 2.6, hy + 0.4], [hx + 8.4, hy + 0.3], [hx + 7.4, hy + 1.8], [hx + 2, hy + 2.6]], sh(belly, -0.05)); // pale lip
     P.l(hx + 4, hy - 1.1, hx + 8, hy - 0.6, 0.8, lt); // the lit bridge
     if (open > 0.3) {
-      P.p([[hx + 2, hy + 1.9], [hx + 8, hy + 1.5], [hx + 7, hy + 2.2 + open * 2.9], [hx + 2, hy + 3]], '#5a1010'); P.l(hx + 3.4, hy + 2.8, hx + 6.4, hy + 2 + open * 2.4, 0.9, '#c0505a');
+      P.p([[hx + 2, hy + 1.8], [hx + 5, hy + 1.6], [hx + 4.1, hy + 1.9 + open * 0.9], [hx + 4.6, hy + 2.3 + open * 1.9], [hx + 2, hy + 3]], '#5a1010'); /* the corner of the mouth, a short web: ahead of it you see out between the jaws */ P.l(hx + 3.4, hy + 2.8, hx + 6.4, hy + 2 + open * 2.4, 0.9, '#c0505a');
       for (const tx of [3.4, 5.2, 7.4]) P.p([[hx + tx - 0.5, hy + 1.5], [hx + tx + 0.5, hy + 1.5], [hx + tx, hy + 3]], '#f8f2dc'); P.l(hx + 6.6, hy + 2 + open * 2.8, hx + 6.7, hy + 0.9 + open * 2.8, 0.8, '#f4eed8');
     } else { P.l(hx + 2.6, hy + 2.2, hx + 7.8, hy + 1.6, 0.7, dk2); P.px(hx + 6.6, hy + 1.6, '#f4eed8'); }
     P.e(hx + 8.5, hy - 0.5, 1.15, 0.95, '#141010'); P.px(hx + 8.3, hy - 1, '#8a8080');
@@ -258,35 +264,35 @@
   // ================================================================ GIANT SPIDER
   function spider(pose, tier) {
     const T = tier, s = 0.95 * (1 + (T - 1) * 0.14), k = K * s;
-    const [c, g] = A.canvas(Math.ceil(40 * k), Math.ceil(24 * k)), P = A.pen(g); g.scale(k, k);
+    const [c, g] = A.canvas(Math.ceil(40 * k), Math.ceil(29 * k)), P = A.pen(g); g.scale(k, k);
     const ph = (pose.walk || 0) * Math.PI / 2, rear = pose.atk === 1 ? 1 : 0, lunge = pose.atk === 2 ? 2 : 0, gy = 22, by = 15 - rear * 1.5, ox = lunge, B = beastKit(P, g), R = A.rng(93 + T);
     const body = T >= 3 ? '#352b42' : '#4a3b42', dk = sh(body, -0.4), out = sh(body, -0.72), legN = sh(body, 0.16), legF = sh(body, -0.32), mark = T >= 3 ? '#7aff5a' : '#d03030', markD = T >= 3 ? '#2f8a2a' : '#7a1418';
     const bx = 22 + ox;
     // four pairs of jointed legs, arching high over the body: femur up to the knee, shin down to a fine hooked foot. The near ones
     // carry a dark contour so each reads against the body behind it
-    const FOOT = [15.6, 9.4, -5.4, -15.4], KNEE = [8.8, 5, -4.4, -8.6], KY = [-8.4, -9.6, -9.8, -7.4], GA = G.Gait && G.Gait.eight(pose, { k, ax: 18, A: 3.5, up: 2.2, leg: 6, xs: FOOT.map((v) => 22 + v), xf: FOOT.map((v) => 23 + v * 0.84), L: 1.4 });
+    const FZ = [8.6, 14, 14.6, 10], FOOT = [15.6, 9.4, -5.4, -15.4], KNEE = [8.8, 5, -4.4, -8.6], KY = [-8.4, -9.6, -9.8, -7.4], GA = G.Gait && G.Gait.eight(pose, { k, ax: 18, A: 3.5, up: 2.2, leg: 6, xs: FOOT.map((v) => 22 + v), xf: FOOT.map((v) => 23 + v * 0.84), L: 1.4, z: FZ }); // (FZ: how far to its side a foot stands: the near ones come down lower on the screen, the far ones higher, as in its other views)
     const leg = (i, near) => {
-      const p = ph + (i % 2) * Math.PI + (near ? 0 : Math.PI), step = GA ? GA.of(i, near).x : Math.sin(p) * 1.6, lift = GA ? -GA.of(i, near).y : Math.max(0, Math.cos(p)) * 1.2, raise = rear && i < 2 ? 6 : 0, f = near ? 1 : 0.84, d = FOOT[i] > 0 ? 1 : -1;
-      const hip = [bx + 1.6 - i * 1.1, by - 0.8], kn = [bx + KNEE[i] * f + (near ? 0 : 1.2) + step * 0.3, by + KY[i] - (near ? 0 : 0.8) - raise * 0.5], ft = [bx + FOOT[i] * f + (near ? 0 : 1) + step, gy - 0.7 - lift - raise], col = near ? legN : legF;
+      const p = ph + (i % 2) * Math.PI + (near ? 0 : Math.PI), step = GA ? GA.of(i, near).x : Math.sin(p) * 1.6, lift = GA ? -GA.of(i, near).y : Math.max(0, Math.cos(p)) * 1.2, raise = rear && i < 2 ? 6 : 0, f = near ? 1 : 0.84, d = FOOT[i] > 0 ? 1 : -1, zy = (near ? 1 : -1) * FZ[i] * 0.34;
+      const hip = [bx + 1.6 - i * 1.1, by - 0.8], kn = [bx + KNEE[i] * f + (near ? 0 : 1.2) + step * 0.3, by + KY[i] + zy * (near ? 0.25 : 0.3) - raise * 0.5 - lift * 0.35], ft = [bx + FOOT[i] * f + (near ? 0 : 1) + step, gy - 0.7 + zy - lift - raise], col = near ? legN : legF;
       const an = [kn[0] + (ft[0] - kn[0]) * 0.52 + d * 1.1, kn[1] + (ft[1] - kn[1]) * 0.46];
       A.part(g, near ? 'wingN' : 'wingF', { root: hip, out: i === 1 || i === 2 ? 1.25 : 0.8, z: near ? 0.35 : -0.35, t: 1.1 });
       if (near) { B.cap(hip, kn, 1.7, 1.55, out); B.cap(kn, an, 1.55, 1.3, out); B.cap(an, ft, 1.3, 0.9, out); }
       B.seg(hip, kn, near ? 1.15 : 0.9, near ? 1.05 : 0.85, col, near); B.seg(kn, an, near ? 1.05 : 0.8, near ? 0.8 : 0.65, col, near); B.seg(an, ft, near ? 0.8 : 0.65, 0.45, sh(col, -0.18), false);
       if (near) { P.e(kn[0], kn[1], 1, 0.95, sh(col, 0.22)); P.px(an[0], an[1], mark); P.l(kn[0] + d * 0.8, kn[1] + 1.6, kn[0] + d * 2.2, kn[1] + 1.2, 0.5, dk); if (T >= 2) P.l(kn[0], kn[1] - 0.5, kn[0] - d * 0.7, kn[1] - 2.6, 0.9, T >= 3 ? mark : '#8a7a80'); } // knee spur
     };
-    for (let i = 0; i < 4; i++) leg(i, false);
+    for (const i of [2, 1, 3, 0]) leg(i, false); // (the furthest first)
     // the abdomen: a swollen, glossy egg carried high behind, banded, with a bright marking and spinnerets
     const ax = bx - 9.6, ay = by - 2.2;
     A.part(g, 'body', { zs: 1 }); P.p([[ax - 5, ay + 2.4], [ax - 7.8, ay + 4], [ax - 3.4, ay + 4.4]], dk);
     B.vol(ax, ay, 6.8, 5.7, -0.16, body, { lo: -0.42, hi: 0.18 });
     for (let i = 0; i < 3; i++) B.arc(ax + 3 - i * 3, ay + 0.2, 1.5, 4.8 - i * 0.5, -0.1, 1.8, 4.4, dk, 0.6);
-    P.p([[ax + 0.4, ay - 3.4], [ax + 2.4, ay - 1.8], [ax + 0.9, ay - 0.2], [ax + 2.2, ay + 1.6], [ax, ay + 2.8], [ax - 2, ay + 1.4], [ax - 0.7, ay - 0.2], [ax - 1.6, ay - 2]], markD); P.p([[ax + 0.2, ay - 2.8], [ax + 1.5, ay - 1.7], [ax + 0.2, ay - 0.4], [ax + 1.4, ay + 1.4], [ax - 0.1, ay + 2], [ax - 1.2, ay + 1.1], [ax - 0.1, ay - 0.2], [ax - 0.9, ay - 1.7]], mark); // an hourglass
+    A.topGlass(P, (x, y) => [ax + x * 0.987 + y * 0.159, ay - x * 0.159 + y * 0.987], 6.8, 5.7, { x0: -0.4, L: 4.8, w0: 0.1, w1: 0.95, col: mark, dark: markD }); // an hourglass on top of it
     B.er(ax - 2.6, ay - 3.4, 2, 0.75, -0.4, sh(body, 0.5)); strokes(P, R, ax - 1, ay - 1, 5, 4, dk, 6, 1.2, 0.55);
     for (let i = 0; i < (T >= 2 ? 7 : 5); i++) { const t = i / (T >= 2 ? 6 : 4), a = -2.75 + t * 1.7; B.tufts([[ax + Math.cos(a) * 6.3, ay + Math.sin(a) * 5.3, a, T >= 2 ? 2.2 : 1.4]], dk, 0.6); } // bristles
     if (T >= 3) { for (const [x, y, x2, y2] of [[-5.4, -0.6, -3.2, -2.8], [-5, 1.6, -3, 0.2], [3.4, -3.2, 4.6, -1.2]]) P.l(ax + x, ay + y, ax + x2, ay + y2, 0.7, mark); }
     // cephalothorax: a hard shield with a groove down it
     A.part(g, 'body', { zs: 1 }); P.e(bx - 2.6, by - 0.6, 1.6, 1.8, out); B.vol(bx + 1, by - 0.9, 4.5, 3.5, 0.1, body, { lo: -0.38, hi: 0.2 }); B.arc(bx + 0.8, by - 0.6, 2.6, 1.7, 0, 3.4, 5.7, dk, 0.6);
-    for (const i of [3, 2, 1, 0]) leg(i, true);
+    for (const i of [3, 0, 2, 1]) leg(i, true);
     // the face, out in front of the legs: a cluster of eyes over two swollen chelicerae and curved fangs, spread wide to bite
     const hx = bx + 6, hy = by - 0.2, eyeC = T >= 3 ? '#9aff6a' : '#ff3a3a', eyeD = '#1a0c12', bite = pose.atk === 2, fo = bite ? 1.5 : rear ? 0.7 : 0, fang = T >= 3 ? '#d8f0c8' : '#ece2cc';
     A.part(g, 'head'); P.e(hx, hy, 4.1, 3.5, out); B.vol(hx - 0.1, hy - 0.2, 3.6, 3, 0.1, sh(body, 0.04), { lo: -0.3, hi: 0.22 });
@@ -400,7 +406,7 @@
     P.e(hx - 2.4, hy - 4.2, 1.8, 1.7, fur); P.e(hx - 2.3, hy - 4.1, 1, 1, '#2e1e14'); A.part(g, 'head', { t: 2.7 * k });
     P.p([[hx + 2, hy - 1.8], [hx + 7.4, hy - 0.4], [hx + 7.4, hy + 2.4], [hx + 2, hy + 3]], muz);
     const open = pose.atk === 2 ? 1 : rear * 0.6;
-    if (open) { P.p([[hx + 2, hy + 2], [hx + 7, hy + 2], [hx + 6, hy + 2.6 + open * 3], [hx + 2, hy + 3.4]], '#5a1010'); P.l(hx + 3.4, hy + 2, hx + 3.5, hy + 3, 0.9, BONE); P.l(hx + 5.8, hy + 2, hx + 5.9, hy + 3, 0.9, BONE); }
+    if (open) { P.p([[hx, hy + 2.4], [hx + 3, hy + 2.8 + open * 0.8], [hx + 6.6, hy + 2.6 + open * 2.5], [hx + 6.6, hy + 3.5 + open * 2.9], [hx + 3, hy + 4 + open * 2], [hx - 1, hy + 4.2]], sh(muz, -0.22)); P.p([[hx + 2, hy + 2], [hx + 4.8, hy + 2], [hx + 3.8, hy + 2.3 + open * 0.8], [hx + 4.4, hy + 2.7 + open * 1.5], [hx + 2, hy + 3.4]], '#5a1010'); P.l(hx + 3.4, hy + 2.8 + open * 1, hx + 5.6, hy + 2.5 + open * 2, 0.9, '#c0505a'); P.l(hx + 6.2, hy + 2.7 + open * 2.3, hx + 6.2, hy + 1.8 + open * 2.3, 0.9, BONE); P.l(hx + 3.4, hy + 2, hx + 3.5, hy + 3, 0.9, BONE); P.l(hx + 5.8, hy + 2, hx + 5.9, hy + 3, 0.9, BONE); }
     P.e(hx + 7.4, hy + 0.2, 1.3, 1.1, '#141010');
     P.e(hx + 2.2, hy - 1.6, 0.9, 0.75, T >= 3 ? '#ffb030' : '#1a0e0a'); P.px(hx + 2.4, hy - 1.9, '#fff');
     P.l(hx + 0.6, hy - 2.7, hx + 3.4, hy - 2.2, 1, dk);
@@ -426,7 +432,7 @@
     const legL = (o.legL || 5.6) * u, GA = G.Gait && G.Gait.two(pose, { A: 0.68 * legL, up: 2 * u, leg: legL, bob: 1 * u, cad: o.legL ? 1 : 0.85, n: 0.2 * u, f: 0.7 * u, L: (o.hoof ? 3 : o.digi ? 4.4 : 5.6) * u, fc: (o.hoof ? 0.4 : o.digi ? 0.8 : 1) * u, kind: o.hoof ? 'cloven' : o.digi ? 'paw' : 'bare' }), hipY = fy - legL - (GA ? GA.bob - 0.5 * u : bob), waist = (o.waist || 2.5) * u, shW = (o.shW || 4.6) * u, tTop = hipY - (o.torso || 5.8) * u;
     // legs: a heavy thigh, the knee thrust forward, a lean shin; the wolf and the bull go up on their hocks
     const leg = (off, col, near) => { const F = GA && (near ? GA.n : GA.f), x = F ? cx + (near ? 0.9 : -0.9) * u : cx + off, hip = [x, hipY + 0.5 * u], fX = F ? cx + F.X : 0, put = (a, b, draw) => (F ? G.Gait.put(g, F, a, b, fy, draw) : draw());
-      if (o.digi) { let kn = [x + 1.4 * u, hipY + legL * 0.44], hk = [x - 0.8 * u, fy - 2 * u], ft = [x + 0.3 * u, fy - 0.8 * u]; const fB = ft; if (F) { const D = G.Gait.digi(F, hip, fX, fy, [-1.1 * u, -2 * u], legL * 0.44, legL * 0.44, 1); hk = D.hk; kn = D.kn; fB[0] = fX; ft = [fX + 0.1 * u, fy + F.y - 0.8 * u]; }
+      if (o.digi) { let kn = [x + 1.4 * u, hipY + legL * 0.44], hk = [x - 0.8 * u, fy - 2 * u], ft = [x + 0.3 * u, fy - 0.8 * u]; const fB = ft; if (F) { const D = G.Gait.digi(F, hip, fX - F.x, fy, [-1.1 * u, -2 * u], legL * 0.44, legL * 0.44, 1); hk = D.hk; kn = D.kn; fB[0] = fX; ft = [fX + 0.1 * u, fy + F.y - 0.8 * u]; }
         B.seg(hip, kn, 2.1 * u, 1.35 * u, col, near); B.vol(x - 0.1 * u, hipY + 1.2 * u, 2.3 * u, 2.9 * u, -0.25, col, near ? { lo: -0.22, hi: 0.16 } : { lo: -0.12, hi: 0 });
         B.seg(kn, hk, 1.3 * u, 0.78 * u, col, near); B.seg(hk, ft, 0.8 * u, 0.85 * u, col, near); P.e(hk[0] - 0.2 * u, hk[1], 0.85 * u, 0.75 * u, col);
         if (near) { B.fold(kn, hip, hk, 1.2 * u, dark, px1(0.4)); B.arc(x - 0.1 * u, hipY + 1.2 * u, 2.3 * u, 2.9 * u, -0.25, 0.2, 1.7, dark, px1(0.35)); }
@@ -552,7 +558,7 @@
     A.part(g, 'mane'); B.tufts([[X(-0.8), Y(0.1), 2.7, 2.6 * u], [X(-0.7), Y(0.8), 2.3, 2.8 * u], [X(-0.1), Y(1), 1.9, 2.6 * u], [X(-0.8), Y(-0.6), -2.8, 2.2 * u]], dk, 1.1 * u); // ruff
     A.part(g, 'ear', { z: 0, zp: -hr * 0.5, t: 0.45 * u, mirror: false }); P.p([[X(0), Y(-0.6)], [X(0.35), Y(-2)], [X(0.7), Y(-0.6)]], dk); // far ear
     A.part(g, 'head'); P.p([[X(0.3), Y(0.4)], [X(1.85), Y(0.55 + open * 0.75)], [X(1.6), Y(0.9 + open * 0.75)], [X(0.1), Y(1.05)]], dk);
-    P.p([[X(0.5), Y(0.4)], [X(2), Y(0.35)], [X(1.75), Y(0.55 + open * 0.68)], [X(0.4), Y(0.7)]], '#5a1010'); if (open > 0.4) P.l(X(0.8), Y(0.65), X(1.5), Y(0.5 + open * 0.5), q(0.45), '#c0505a');
+    P.p([[X(0.5), Y(0.4)], [X(1.25), Y(0.4)], [X(1.05), Y(0.45 + open * 0.24)], [X(1.2), Y(0.5 + open * 0.44)], [X(0.4), Y(0.7)]], '#5a1010'); if (open > 0.4) P.l(X(0.8), Y(0.65), X(1.5), Y(0.5 + open * 0.5), q(0.45), '#c0505a');
     B.vol(hx, hy, hr * 1.05, hr * 0.98, 0.05, fur, { lo: -0.3, hi: 0.18 });
     P.p([[X(0.3), Y(-0.65)], [X(1), Y(-0.35)], [X(2.15), Y(-0.2)], [X(2.2), Y(0.3)], [X(1.8), Y(0.48)], [X(0.3), Y(0.6)]], sh(fur, -0.18)); P.p([[X(0.3), Y(-0.65)], [X(1), Y(-0.35)], [X(2.1), Y(-0.2)], [X(2), Y(0.15)], [X(0.4), Y(0.25)]], fur); P.l(X(0.9), Y(-0.3), X(1.9), Y(-0.12), q(0.4), lt);
     for (const v of [0.9, 1.25]) P.l(X(v), Y(-0.15), X(v + 0.15), Y(0.2), q(0.25), dk); // snarl lines
@@ -758,7 +764,7 @@
     const wPts = (o2) => wing === 1 ? [[30 + o2, 28], [14 + o2, 2], [30 + o2, 6], [46 + o2, 0], [52 + o2, 12], [40 + o2, 28]]
       : wing === 2 ? [[30 + o2, 28], [10 + o2, 40], [24 + o2, 46], [38 + o2, 48], [48 + o2, 38], [40 + o2, 28]]
       : [[28 + o2, 28], [20 + o2, 12], [32 + o2, 14], [44 + o2, 10], [44 + o2, 28]];
-    const wingHide = '#5c3638', shutWing = (dx, dy, far) => { const q = ([x, y]) => [x + ox + dx, by + y + dy], DA = G.DRAGON_ART; DA.foldWing(g, new Set(), { s: q([32, -5]), e: q([24.5, -11]), w: q([31, -23]), t: [[15, -13], [17, -9], [20.4, -5.6], [24.6, -3.4]].map(q), r: q([28.4, -2.6]) }, DA.wingBack(wingHide, BONE, far), { m: 0.62, T, k, slot: far ? 'cf' : 'cn' }); }; // at rest: shut at the flank (js/units/dragons.js)
+    const wingHide = '#5c3638', shutWing = (dx, dy, far) => { const q = ([x, y]) => [x + ox + dx, by + y + dy], DA = G.DRAGON_ART; DA.foldWing(g, new Set(), { s: q([32, -5]), e: q([31.2, -11]), w: q([30, -18.6]), t: [[10, -21], [10.4, -14.6], [13, -9.4], [18.4, -5.8]].map(q), r: q([26, -0.8]) }, DA.wingBack(wingHide, BONE, far), { m: 0.62, T, k, slot: far ? 'cf' : 'cn' }); }; // at rest: shut at the flank (js/units/dragons.js)
     // spread: far, and which face of it we see: its inside (tan bones over the skin) or its back (hide, the bones only ridges)
     const drawWing = (pts, far, back, P = P0, B = B0) => { const C = back ? (far ? ['#38222a', '#4a2c34', '#543238'] : ['#523032', '#6a4042', '#7a4c4c']) : far ? ['#2e1a1c', '#40262a', '#5a4030'] : ['#4a2a2c', '#6e4042', '#b08a62'], r0 = pts[0], tips = pts.slice(1, -1), end = pts[pts.length - 1], n = tips.length, lead = tips[wing ? 0 : 0], wr = [r0[0] + (tips[1][0] - r0[0]) * 0.52, r0[1] + (tips[1][1] - r0[1]) * 0.52];
       const edge = [r0]; tips.forEach((p, i) => { edge.push(p); const nx = tips[i + 1] || end, m = [(p[0] + nx[0]) / 2, (p[1] + nx[1]) / 2]; edge.push([m[0] + (wr[0] - m[0]) * 0.3, m[1] + (wr[1] - m[1]) * 0.3]); }); edge.push(end);
@@ -826,7 +832,7 @@
     A.part(g, 'head'); B.vol(hx + 0.4, hy, 4.8, 4.6, 0.05, fur, { lo: -0.24, hi: 0.18 });
     P.p([[hx + 1.6, hy - 2.6], [hx + 5, hy - 1.6], [hx + 7.6, hy - 0.4], [hx + 7.6, hy + 1], [hx + 2, hy + 1.6]], fur); P.p([[hx + 2.6, hy + 0.6], [hx + 7.8, hy + 0.6], [hx + 7.2, hy + 2.8], [hx + 2, hy + 3.4]], lt); P.l(hx + 3.4, hy - 1.8, hx + 6.8, hy - 0.4, 0.8, sh(fur, 0.32)); P.px(hx + 4.6, hy + 1.8, dk); P.px(hx + 5.8, hy + 2, dk); B.tufts([[hx + 2.6, hy + 4 + open * 1.4, 1.8, 2.6]], manD, 1.1);
     P.p([[hx + 1.6, hy + 2.6], [hx + 7, hy + 2.6 + open * 3.4], [hx + 1.6, hy + 4 + open * 1.4]], dk);
-    if (open) { P.p([[hx + 2.6, hy + 2.6], [hx + 7.2, hy + 2.4], [hx + 6, hy + 3 + open * 3]], '#5a1010'); P.l(hx + 4, hy + 2.4, hx + 4.1, hy + 3.6, 1, BONE); P.l(hx + 6.4, hy + 2.3, hx + 6.5, hy + 3.4, 1, BONE);
+    if (open) { P.p([[hx + 2.4, hy + 2.4], [hx + 5, hy + 2.4], [hx + 4, hy + 2.8 + open * 0.7], [hx + 4.4, hy + 3.1 + open * 1.5], [hx + 2.4, hy + 3.2]], '#5a1010'); P.l(hx + 3.6, hy + 2.8 + open * 1, hx + 5.6, hy + 2.6 + open * 2.2, 0.9, '#c0505a'); P.l(hx + 4, hy + 2.4, hx + 4.1, hy + 3.6, 1, BONE); P.l(hx + 6.4, hy + 2.3, hx + 6.5, hy + 3.4, 1, BONE);
       if (pose.wing) for (let i = 0; i < 3; i++) P.e(hx + 8 + i * 2, hy + 3.4 + i * 0.6, 1.4 - i * 0.3, 1.2 - i * 0.3, i ? '#ffb030' : '#fff0a0'); }
     P.p([[hx + 6.6, hy - 0.6], [hx + 8.4, hy - 0.4], [hx + 8.2, hy + 0.9], [hx + 7.2, hy + 1]], '#5a2a22');
     if (T >= 3) P.e(hx + 2.4, hy - 1.4, 1.8, 1.3, 'rgba(255,120,40,0.5)');
@@ -975,11 +981,11 @@
     A.part(g, 'head', { zs: 1.35 }); erB(g, hx - 4, hy + 0.2, 6, 4.4, 0, hide);
     erB(g, hx, hy - 0.4, 4.6, 3.3, 0, hide);
     // lower jaw (swings open), mouth inside, then the upper jaw over it
-    const jaw = [[hx - 2, hy + 1.2], [hx + 15, hy + 1.6 + open * 1.4], [hx + 15, hy + 2.8 + open * 5], [hx + 5, hy + 3.4 + open * 2.6], [hx - 2, hy + 3.4]];
-    if (open) P.p([[hx - 1, hy + 1], [hx + 15.5, hy + 0.6], [hx + 14.6, hy + 2 + open * 4.6], [hx, hy + 3]], '#a8484a');
-    if (open) P.p([[hx + 1, hy + 1.6], [hx + 12, hy + 1.4], [hx + 11, hy + 1.8 + open * 3.4]], '#d87878');
+    const jt = (x) => 1.2 + (x + 2) / 17 * (0.4 + open * 3.7), jaw = [[hx - 2, hy + 1.2], [hx + 15, hy + jt(15)], [hx + 15, hy + 2.8 + open * 5], [hx + 5, hy + 3.4 + open * 2.6], [hx - 2, hy + 3.4]];
+    if (open) P.p([[hx - 1, hy + 1], [hx + 5.6, hy + 1], [hx + 3.8, hy + (1.2 + jt(3.8)) / 2], [hx + 5.4, hy + jt(5.4) + 0.4], [hx, hy + 3]], '#a8484a'); // (the web at the hinge)
+    if (open > 0.5) P.p([[hx + 2, hy + jt(2) - 0.2], [hx + 9, hy + jt(9) - 0.9], [hx + 11.4, hy + jt(11.4) - 0.3], [hx + 9, hy + jt(9) + 0.5]], '#d87878');
     P.p(jaw, sh(hide, -0.1)); P.l(hx - 1.6, hy + 3.2, hx + 13, hy + 2.8 + open * 4.6, 0.6, bellyD);
-    for (let i = 0; i < 6; i++) P.p([[hx + 2 + i * 2.1, hy + 1.6 + open * (0.4 + i * 0.25)], [hx + 2.6 + i * 2.1, hy + 0.2 + open * (0.4 + i * 0.25)], [hx + 3.2 + i * 2.1, hy + 1.6 + open * (0.4 + i * 0.25)]], '#f2ecd8'); // lower teeth
+    for (let i = 0; i < 6; i++) P.p([[hx + 2 + i * 2.1, hy + jt(2.6 + i * 2.1) + 0.3], [hx + 2.6 + i * 2.1, hy + jt(2.6 + i * 2.1) - 1.2], [hx + 3.2 + i * 2.1, hy + jt(2.6 + i * 2.1) + 0.3]], '#f2ecd8'); // lower teeth
     P.p([[hx - 1, hy - 3.2], [hx + 7, hy - 2.6], [hx + 15.6, hy - 1.5], [hx + 16.4, hy + 0.2], [hx + 15, hy + 1.3], [hx - 1, hy + 1.4]], hide); // upper jaw
     P.l(hx + 1, hy - 2.7, hx + 15.2, hy - 1.4, 0.6, lt); P.e(hx + 15.4, hy - 1.2, 1.3, 1.1, hide); P.px(hx + 15.9, hy - 1.6, '#140c08'); // the snout's lit top, nostril knob
     for (let i = 0; i < 7; i++) P.p([[hx + 1 + i * 2.1, hy + 0.9], [hx + 1.6 + i * 2.1, hy + 2.6 - (i % 2) * 0.6], [hx + 2.2 + i * 2.1, hy + 0.9]], '#f6f0de'); // upper teeth, hanging over the lip

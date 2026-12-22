@@ -428,18 +428,38 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         return seg(u, v, -0.3, 0, -0.5, 0) <= tr * 0.7;
       case 'paw': if (ell(u, v, -0.06, 0, 0.2, 0.22)) return true;
         for (const [tu, tv] of [[0.3, -0.09], [0.3, 0.09], [0.22, -0.24], [0.22, 0.24]]) if (Math.hypot(u - tu, v - tv) <= Math.max(0.09, tr)) return true; return false;
+      // cloven: two halves side by side; hoof: a horse's round shoe; talon: a dragon's broad pad, spread toes, a claw's point ahead of each and one behind;
+      // bird: thin toes from one joint; bone: a skeleton's; pad: an elephant's drum of a foot; fist: knuckles; slab: a golem's or a machine's; web, root, heel, peg, point
+      case 'cloven': return (ell(u, v, -0.04, 0.15, 0.46, 0.13) || ell(u, v, -0.04, -0.15, 0.46, 0.13)) && Math.abs(v) > Math.min(0.05, 0.2 / s);
+      case 'hoof': return ell(u, v, 0, 0, 0.5, 0.42) && !(ell(u, v, -0.2, 0, 0.42, 0.2) && s > 5);
+      case 'talon': if (ell(u, v, -0.1, 0, 0.2, 0.19)) return true; for (const [tv, l] of [[-0.3, 0.3], [0, 0.4], [0.3, 0.3]]) { if (seg(u, v, 0, tv * 0.4, l * 0.72, tv) <= Math.max(tr * 0.8, 0.075)) return true; if (seg(u, v, l * 0.98, tv * 1.16, l * 1.22, tv * 1.3) <= tr * 0.6) return true; } return seg(u, v, -0.36, 0, -0.5, 0) <= tr * 0.7;
+      case 'bird': for (const tv of [-0.3, 0, 0.3]) if (seg(u, v, -0.12, 0, 0.5 - Math.abs(tv) * 0.4, tv) <= tr * 0.7) return true; return seg(u, v, -0.12, 0, -0.5, 0) <= tr * 0.6;
+      case 'bone': for (const tv of [-0.14, 0, 0.14]) if (seg(u, v, -0.05, tv * 0.4, 0.48, tv * 1.3) <= tr * 0.55) return true; return ell(u, v, -0.36, 0, 0.13, 0.13);
+      case 'pad': if (ell(u, v, -0.04, 0, 0.45, 0.44)) return true; for (const tv of [-0.26, 0, 0.26]) if (Math.hypot(u - 0.46 + Math.abs(tv) * 0.4, v - tv) <= 0.1) return true; return false;
+      case 'fist': if (ell(u, v, -0.1, 0, 0.3, 0.34)) return true; for (const tv of [-0.27, -0.09, 0.09, 0.27]) if (Math.hypot(u - 0.3, v - tv) <= Math.max(0.1, tr * 0.8)) return true; return false;
+      // mech: the goblins' walking machine, the very outline of its foot (js/eight/giants.js: a plate 19 long and 14 wide, three claws standing 4.6 out of its front)
+      case 'mech': { const a = Math.abs(v); if (u >= -0.5 && u <= 0.305 && a <= 0.297) return true; const w = Math.min(a, Math.abs(a - 0.186)); return u > 0.3 && u <= 0.5 && w <= Math.max(0.045, 0.08 * (1 - (u - 0.3) / 0.24)); }
+      case 'slab': return Math.abs(u) <= 0.5 && Math.abs(v) <= 0.27 && !(Math.abs(u) > 0.42 && Math.abs(v) > 0.2);
+      case 'web': return u > -0.4 && u < 0.5 - Math.abs(v) * 0.5 && Math.abs(v) <= 0.1 + (u + 0.4) * 0.36;
+      case 'root': if (ell(u, v, -0.05, 0, 0.18, 0.16)) return true; for (const [a, b] of [[0.5, -0.2], [0.46, 0.14], [0.2, 0.32], [-0.5, 0.1], [-0.3, -0.26]]) if (seg(u, v, 0, 0, a, b) <= tr * 0.8) return true; return false;
+      case 'heel': return ell(u, v, 0.16, 0, 0.32, 0.15) || Math.hypot(u + 0.44, v) <= Math.max(0.05, tr * 0.6);
+      case 'peg': return Math.hypot(u, v) <= 0.5;
+      case 'point': return Math.hypot(u, v) <= 0.34;
+      case 'smear': return ell(u, v, 0, 0, 0.5, 0.3);
       case 'box': return Math.abs(u) <= 0.5 && Math.abs(v) <= 0.22 && !(Math.abs(u) > 0.42 && Math.abs(v) > 0.15); // a chest's base board (a hopping mimic), corners worn round
       default: return ell(u, v, 0.12, 0, 0.36, 0.2) || ell(u, v, -0.36, 0, 0.14, 0.17); // boot: sole + heel
     }
   }
-  T.footstep = (x, y, ang, size, kind = 'boot') => {
+  G.footShape = inFoot; // (js/sea.js stamps the same shapes on a deck)
+  // flat: how much of its length a foot pointing up or down the field shows (the ground is seen from a little above); then ang is the way it points on the ground itself
+  T.footstep = (x, y, ang, size, kind = 'boot', flat = 1) => {
     if (!clampP(x | 0, y | 0) || wm[(y | 0) * W + (x | 0)]) return;
-    const s = Math.max(1.6, size), heavy = s >= 6, ca = Math.cos(ang), sa = Math.sin(ang), rr = Math.ceil(s * 0.7) + 2, cells = new Set();
+    const s = Math.max(1.6, size), heavy = s >= 6, ca = Math.cos(ang), sa = Math.sin(ang), rr = Math.ceil(s * 0.7) + 2, rim = kind === 'mech' ? 1 + 2 / s : 1.2, cells = new Set();
     for (let py = (y - rr) | 0; py <= y + rr; py++) for (let px = (x - rr) | 0; px <= x + rr; px++) {
       if (!clampP(px, py)) continue; const p = py * W + px; if (wm[p]) continue;
-      const dx = px + 0.5 - x, dy = py + 0.5 - y, u = (dx * ca + dy * sa) / s, v = (-dx * sa + dy * ca) / s;
-      let m = inFoot(u, v, kind, s) ? 1 : heavy && inFoot(u / 1.2, v / 1.2, kind, s) ? 2 : 0;
-      if (!m && Math.abs(dx) < 0.6 && Math.abs(dy) < 0.6) m = 1; // never vanish entirely
+      const dx = px + 0.5 - x, dy0 = py + 0.5 - y, dy = dy0 / flat, u = (dx * ca + dy * sa) / s, v = (-dx * sa + dy * ca) / s;
+      let m = inFoot(u, v, kind, s) ? 1 : heavy && inFoot(u / rim, v / rim, kind, s) ? 2 : 0;
+      if (!m && Math.abs(dx) < 0.6 && Math.abs(dy0) < 0.6) m = 1; // never vanish entirely
       if (!m) continue;
       if (heavy) pd[p] = pd[p] === 1 ? 1 : m; else pm[p] = Math.min(255, pm[p] + (s < 3 ? 190 : 210));
       const i = idx(px, py); if (i >= 0) cells.add(i);
@@ -1085,6 +1105,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   }
 
 
+  // the water's own spots at least r px from any shore
+  let midPts = null, glintPts = null; const inner = (r) => { const out = []; for (let k = 0; k < waterPts.length; k += 2) { const x = waterPts[k], y = waterPts[k + 1]; let ok = true; for (let j = 0; j < 12 && ok; j++) { const a = j * Math.PI / 6, xx = Math.round(x + Math.cos(a) * r), yy = Math.round(y + Math.sin(a) * r); ok = xx >= 0 && yy >= 0 && xx < W && yy < H && !!wm[yy * W + xx]; } if (ok) out.push(x, y); } return out; };
   // ---------- living water: reeds, lotus, frogs, dragonflies / floes / lava bubbles / cave fish / soul wisps ----------
   const wdecoCv = (wf.stones.length || wf.floes.length) ? cached(`w${KEY}`, () => {
     const [c, gg] = A.canvas(W, H), P = A.pen(gg);
@@ -1143,9 +1165,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         const x = pl[0] + Math.sin(time * 0.9 + k * 3) * pl[2] * 0.8 + Math.sin(time * 4.1 + k) * 3, y = pl[1] - 8 + Math.sin(time * 1.3 + k * 2) * pl[3] * 0.6;
         ctx.fillStyle = '#2a6ad8'; ctx.fillRect(x | 0, y | 0, 3, 1); ctx.fillStyle = (time * 30 | 0) % 2 ? 'rgba(220,240,255,0.8)' : 'rgba(220,240,255,0.35)'; ctx.fillRect((x | 0) + 1, (y | 0) - 1, 1, 1); ctx.fillRect((x | 0) + 1, (y | 0) + 1, 1, 1); }
     }
-    if (WTYPE === 'lava' && waterPts.length) { // bubbles that swell and pop, sparks rising off the surface
-      const np = waterPts.length >> 1;
-      for (let k = 0; k < 14; k++) { const q = ((k * 977) % np) * 2, bx = waterPts[q], by = waterPts[q + 1], ph = (time * 0.55 + k * 0.37) % 1;
+    if (WTYPE === 'lava' && waterPts.length) { // bubbles that swell and pop (well inside the pools: nothing swells on the crust or the bank), sparks rising off the surface
+      const np = waterPts.length >> 1, dp = midPts || (midPts = inner(6)), nd = dp.length >> 1;
+      if (nd) for (let k = 0; k < 14; k++) { const q = ((k * 977) % nd) * 2, bx = dp[q], by = dp[q + 1], ph = (time * 0.55 + k * 0.37) % 1;
         if (ph < 0.8) { const r = 0.6 + ph / 0.8 * 1.8; ctx.fillStyle = '#ff9a2a'; ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe080'; ctx.fillRect(bx - 1, (by - r) | 0, 1, 1); }
         else { ctx.globalAlpha = (1 - ph) * 5; ctx.strokeStyle = '#ffe080'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(bx, by, 1 + (ph - 0.8) * 14, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
       for (let k = 0; k < 18; k++) { const q = ((k * 613) % np) * 2, ph = (time * 0.4 + k * 0.29) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = k % 2 ? '#ffcf60' : '#ff7a2a';
@@ -1188,9 +1210,10 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     // water shimmer / lava bubbles / ice glints
     if (waterPts.length) {
       ctx.fillStyle = WTYPE === 'lava' ? '#ffe080' : ECTO ? '#c8ffe4' : '#ffffff';
-      for (let k = 0; k < waterPts.length; k += 2) {
+      const gp = glintPts || (glintPts = inner(3));
+      for (let k = 0; k < gp.length; k += 2) {
         const ph = (time * (WTYPE === 'lava' ? 0.5 : 0.35) + k * 0.6180339) % 1;
-        if (ph < 0.1) { ctx.globalAlpha = 1 - ph * 10; ctx.fillRect(waterPts[k], waterPts[k + 1], WTYPE === 'ice' ? 1 : 2, 1); }
+        if (ph < 0.1) { ctx.globalAlpha = 1 - ph * 10; ctx.fillRect(gp[k], gp[k + 1], WTYPE === 'ice' ? 1 : 2, 1); }
       }
       ctx.globalAlpha = 1;
     }

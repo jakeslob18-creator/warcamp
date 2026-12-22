@@ -17,7 +17,7 @@
 
   // ---------------------------------------------------------------- what stands on the enemy's side
   const RACE_CAMP = { Humans: 'raider', Angels: 'raider', Constructs: 'raider', Merfolk: 'raider', Orcs: 'orc', Giants: 'orc', Goblins: 'goblin', Elves: 'elf',
-    Undead: 'undead', Demons: 'demon', Dragonkind: 'dragon', Beasts: 'wild', Aberrations: 'wild' };
+    Undead: 'undead', Demons: 'demon', Dragonkind: 'dragon', Beasts: 'wild', Plants: 'wild', Aberrations: 'wild' };
   const WAVE_LOOK = {
     'The Goblin Warband': 'goblinfort', 'Under the Troll Bridge': 'trollbridge', 'The Glade Wardens': 'grove',
     'The Long Winter Pack': 'icecrag', 'Frost Raiders': 'frosthall', 'The Howling Barrow': 'barrow',
@@ -27,6 +27,7 @@
     'The Molten Heart': 'forge', 'The Foundry Giants': 'forge', 'The Hound Master': 'kennel',
     "The Pit's Vanguard": 'hellgate', 'The Chained Host': 'hellgate', 'Black Wings Over Avernus': 'roost',
     'The Bone Tide': 'necropolis', 'The Night Court': 'gothic', 'The Styx Serpent': 'sunken',
+    'The Overgrown Garden': 'grove', 'The Rotting Garden': 'grove', 'The Drowned Wood': 'sunken',
   };
   const STAGE_LOOK = ['goblinfort', 'frosthall', 'forge', 'goblinhall', 'icespire', 'forge', 'hellgate', 'gothic', 'bonekeep'];
   const FINAL_LOOK = { orcus: 'bonekeep', vharzul: 'obsidian', chain_queen: 'chainpit' };
@@ -255,7 +256,7 @@
   // the cave the beasts came out of: a natural, irregular hole falling away into the dark, a few points of rock hanging
   // from its brow, bones and claw marks round it. One cached sprite per land and field size, dressed for the land (moss
   // and vines, snow and icicles, ash, crystals, lava seams, slime, embers).
-  const DEN_CW = 100, DEN_E = 48, DEN_B = 27, DEN_MW = 15, DEN_MH = 36; // sprite width (from the field's right edge); the
+  const DEN_CW = 100, DEN_E = 48, DEN_B = 33, DEN_MW = 22, DEN_MH = 72; // sprite width (from the field's right edge); the
   // cliff's usual edge (sprite x; on the field W - 52, the fortress wall's line); how far the buttress stands out; the cave's half-width, height
   function denLayout(H, by) {
     const Rr = G.Art.rng(4517 + H), ph1 = Rr() * 6, ph2 = Rr() * 6, e = new Float32Array(H + 1);
@@ -341,7 +342,7 @@
     for (let y = bot - MH - 2; y <= bot; y++) for (let x = 1; x < CW - 1; x++) { // its rim: the brow and the far (right) wall catch the light, the near (left) wall is in shadow
       if (y < 1) continue; const i = y * CW + x; if (kd[i] !== 2) continue;
       if (kd[i + CW] === 3) put(i, tone(get(i), 0.18)); else if (kd[i - 1] === 3) put(i, tone(get(i), 0.16)); else if (kd[i + 1] === 3) put(i, tone(get(i), -0.3)); }
-    for (const [ox, l] of [[-8, 3], [-3, 5], [2, 2], [6, 4], [9, 2]]) { const sx = Math.round(cx + ox); // points of rock hanging from the brow
+    for (const [ox, l] of [[-13, 4], [-8, 6], [-3, 9], [2, 4], [6, 7], [10, 4], [14, 6]]) { const sx = Math.round(cx + ox); // points of rock hanging from the brow
       let y = bot - MH; while (y < bot && !inCave(sx, y)) y++; for (let k = 0; k < l && inCave(sx, y + k); k++) { put((y + k) * CW + sx, tone(rock, -0.22 - k * 0.07)); if (k < l - 2 && inCave(sx + 1, y + k)) put((y + k) * CW + sx + 1, tone(rock, -0.42)); } }
     // claw marks raked into the rock beside the mouth
     for (const [ox, oy] of [[cx + MW + 7, bot - 22], [cx + MW + 12, bot - 9], [cx - 3, bot - MH - 9]]) for (let k = 0; k < 3; k++) for (let s = 0; s < 7; s++) {

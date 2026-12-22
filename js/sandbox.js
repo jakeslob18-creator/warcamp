@@ -36,7 +36,7 @@ G.SandboxScene = () => {
   const fight = () => { if (!placed.some((p) => p.side === 0) || !placed.some((p) => p.side === 1)) { G.toast('Put units on both sides first', '#ffb070'); G.Sfx.play('deny'); return; } st.phase = 'fight'; build(); B.start(); G.Sfx.play('whoosh'); };
 
   return {
-    sandbox: true,
+    sandbox: true, noEvolve: true,
     dbg: () => ({ st, B, placed, cam, FH, place: (id, x, y, tier = 1) => { st.pick = id; st.tier = tier; place(x, y); }, fight }), // (tests)
     wheel(dy, x, y) { if (y < FH) zoomAt(Math.exp(-dy * 0.0018), x, y); else if (recentBox) st.rs = Math.max(0, (st.rs || 0) + dy * 0.4); },
     pinch(r, mx, my, dx, dy) { zoomAt(r, mx, Math.min(my, FH)); cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); },

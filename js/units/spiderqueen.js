@@ -2,7 +2,7 @@
 // From afar she spits webs that slow what they catch; once a foe closes in she rears and drives her venom-wet fangs into
 // it (a poisoning bite). Every few seconds she lays a spiderling (up to a cap), and her Brood Burst splits an egg sac
 // into a swarm of them (T2: venomous; T3: plus a web net that roots everything round her target).
-// Art: side view, facing right. A bulbous crowned abdomen (a crimson hourglass on the flank, chevrons down the back),
+// Art: side view, facing right. A bulbous abdomen (a crimson hourglass on top of it),
 // a crested carapace with chitin brow spikes (T1–T2; at T3 she drops them for gold-traced grooves, long pale leg spines and
 // a blaze of glowing eyes), a cluster of glowing eyes, heavy chelicerae with hooked fangs,
 // eight jointed legs that arch high above the body in a tetrapod gait.
@@ -28,7 +28,7 @@
 
   // ================================================================ THE QUEEN
   function queen(pose, T) {
-    const s = 1 + (T - 1) * 0.08, k = K * s * G.artScale('beast_spiderqueen', T), CW = 116, CH = 70;
+    const s = 1 + (T - 1) * 0.08, k = K * s * G.artScale('beast_spiderqueen', T), CW = 116, CH = 86;
     const [c, g] = A.canvas(Math.ceil(CW * k), Math.ceil(CH * k)), P = A.pen(g); g.scale(k, k);
     const R = A.rng(733 + T * 11), pal = PAL[T - 1];
     const walk = pose.walk || 0, ph = walk * PI / 2, atk = pose.atk || 0, shoot = !!pose.shoot, rear = atk === 1, bite = atk === 2;
@@ -50,7 +50,7 @@
     // drawn in front of the body (after the fangs), the far legs behind it. A tetrapod gait.
     const [cx, cy] = F(8, -1.5), cRot = -pitch, [hx, hy] = F(18.5, -2.4); // the carapace and the head bulge
     const spread = rear ? 1 : bite ? 0.4 : shoot ? 0.2 : 0, strike = bite ? 1 : 0;
-    const crownH = T === 1 ? 5.8 : T === 2 ? 6.8 : 7.8;
+    const crownH = 1.6; // (her bare brow)
     const ABD = [ax, ay, arx + 0.9, ary + 0.9, aRot], CAR = [cx, cy, 12.8, 9, cRot], HEAD = [hx, hy, 7.6, 6.6, cRot];
     const CROWN = [...F(13.75, -8.8 - crownH * 0.42), 8.4, crownH * 0.55 + 1.2, cRot], JAW = [...F(24.8 + strike * 1.5, 7.8 + strike), 5.6, 7.4, cRot], EYES = [...F(21, -4.6), 5.4, 3.8, cRot];
     const ALL = [ABD, CAR, HEAD, CROWN, JAW];
@@ -63,26 +63,26 @@
     // little above the body, then the front legs come down in front of the face and the back legs over the abdomen and
     // down behind it. The solver below only nudges them where a pose would put a joint or segment into the body.
     // (the feet stand out at the front and back, clear of the middle columns that a corpse folds as hanging legs, js/ragdoll.js)
-    const HIP = [[11, 5.2], [8.6, 6.2], [6.1, 6.4], [3.6, 5.9]], FOOT = [45, 36.5, -38.5, -46];
-    const KNEE = [[19, -21], [11.5, -26], [-2.5, -25], [-10, -26.5]], AXO = [8, -1.5, -1.5, 2], AYO = [0.26, 0.4, 0.22, 0.3];
+    const HIP = [[11, 5.2], [8.6, 6.2], [6.1, 6.4], [3.6, 5.9]], FOOT = [45, 30, -29, -46], FZ = [21, 42, 44, 25], TL = 0.34; // (FZ: how far to her side each foot stands; TL: how much of that shows, seen from a little above: the near feet come down lower on the screen, the far ones higher, as in her other views)
+    const KNEE = [[19, -21], [12, -26], [-4, -25.5], [-11, -26.5]], AXO = [8, -1.5, -1.5, 2], AYO = [0.26, 0.4, 0.22, 0.3];
     // spinning (the abdomen tipped up over her back), the back pair crouch under it instead, feet drawn in beneath
     const KNEE_SH = [[-7, 4], [-14, 4.5]], FOOT_SH = [-24, -34];
     const LEGS = []; // the legs' joints (art units), kept on the frame for the overlap check
-    const GA = G.Gait && G.Gait.eight(pose, { k, ax: 52, A: 8, up: 6, leg: 26, cad: 1.2, xs: FOOT.map((v) => 56 + v), L: 3.4, z: 3 });
+    const GA = G.Gait && G.Gait.eight(pose, { k, ax: 52, A: 8, up: 6, leg: 26, cad: 1.2, xs: FOOT.map((v) => 56 + v), L: 3.4, z: FZ });
     const plan = (i, near) => {
-      const p = ph + (i % 2) * PI + (near ? 0 : PI), moving = walking(pose), front = i < 2, dir = front ? 1 : -1;
+      const p = ph + (i % 2) * PI + (near ? 0 : PI), moving = walking(pose), front = i < 2, dir = front ? 1 : -1, zy = (near ? 1 : -1) * FZ[i] * TL * (shoot && !front ? 0.5 : 1);
       const Fg = GA && GA.of(i, near), stroke = Fg ? Fg.x : moving ? Math.sin(p) * 4.5 : 0, up = Fg ? -Fg.y : moving ? Math.max(0, Math.cos(p)) * 3.6 : 0;
       const hip = F(HIP[i][0] + (near ? 0 : 0.6), HIP[i][1] - (near ? 0 : 2.4));
       const tuck = shoot && !front; // (the back legs under the raised abdomen)
-      let fx = PX + (tuck ? FOOT_SH[i - 2] : FOOT[i]) + stroke, fy = gy - (near ? 0.5 : 2.8) - up; // (the far feet stand behind the near ones; the gait parts them)
-      if (rear && i === 0) { fx = PX + 41 * (near ? 1 : 0.93); fy = PY - 12 - (near ? 0 : 2); } // the front legs raised high, threatening
-      else if (rear && i === 1) { fx = PX + 37 * (near ? 1 : 0.93); fy = gy - 10 - (near ? 0 : 2); }
+      let fx = PX + (tuck ? FOOT_SH[i - 2] : FOOT[i]) + stroke, fy = gy - 0.5 + zy - up;
+      if (rear && i === 0) { fx = PX + 41 * (near ? 1 : 0.93); fy = PY - 12 + zy * 0.5; } // the front legs raised high, threatening
+      else if (rear && i === 1) { fx = PX + 37 * (near ? 1 : 0.93); fy = gy - 10 + zy; }
       else if (bite && i === 0) { fx += 3; } else if (bite && i === 1) { fx += 2; }
-      else if (shoot && i === 0) { fx = PX + 43 * (near ? 1 : 0.93); fy = gy - 1.5 - (near ? 0 : 2); }
+      else if (shoot && i === 0) { fx = PX + 43 * (near ? 1 : 0.93); fy = gy - 1.5 + zy; }
       const w = near ? 1 : 0.85, R = [2.25 * w, 1.85 * w, 1.75 * w, 1.3 * w, 1.2 * w, 0.6 * w];
       // the far legs' knees sit a touch higher and further out, so they peek past the near ones
       const KN = tuck ? KNEE_SH[i - 2] : KNEE[i];
-      let [kx, ky] = F(KN[0] + (near ? 0 : dir * 2.2) + stroke * 0.25, KN[1] - (near ? 0 : 1.6) - (rear && front ? 4 : 0) + (moving ? up * 0.4 : 0));
+      let [kx, ky] = F(KN[0] + (near ? 0 : dir * 2.2) + stroke * 0.25, KN[1] + (near ? 0.18 : 0.3) * zy - (rear && front ? 4 : 0) + (moving ? up * 0.4 : 0));
       let anx = fx - dir * AXO[i], any = lerp(ky, fy, AYO[i]);
       const FEM = near ? [JAW, EYES] : [JAW];
       for (let it = 0; it < 14; it++) {
@@ -115,8 +115,8 @@
         P.l(fx, fy, fx + (i < 2 ? 1 : -1), fy + 0.4, 0.6, dk); // the claw
       }
     };
-    for (let i = 3; i >= 0; i--) plan(i, false);
-    for (let i = 3; i >= 0; i--) plan(i, true);
+    for (const i of [2, 1, 3, 0]) plan(i, false); // (the furthest first)
+    for (const i of [3, 0, 2, 1]) plan(i, true);
     for (const L of LEGS) if (!L.near) drawLeg(L);
 
     // ---- abdomen ----
@@ -128,17 +128,7 @@
     const A2 = (x, y) => { const ca = Math.cos(aRot), sa = Math.sin(aRot); return [ax + x * ca - y * sa, ay + x * sa + y * ca]; }; // abdomen-local
     // hairs round the rim
     for (let i = 0; i < 26; i++) { const a = -PI * 0.95 + i * 0.12, [x, y] = A2(Math.cos(a) * arx, Math.sin(a) * ary); P.l(x, y, x - 1 + Math.cos(a) * 1.6, y + Math.sin(a) * 1.6 - 0.4, 0.55, i % 3 ? pal.hair : lt); }
-    // the dorsal chevrons: a row of crimson crowns down the back, shrinking toward the spinnerets
-    for (let i = 0; i < 5; i++) { const u0 = 11 - i * 6.2, w = 3.2 - i * 0.35, yb = -ary * 0.86 + Math.abs(i - 1) * 0.5;
-      const pts = [A2(u0 + w, yb + 0.6), A2(u0, yb + 2.6 - i * 0.15), A2(u0 - w, yb + 0.6), A2(u0 - w * 0.4, yb - 0.4), A2(u0, yb + 0.8), A2(u0 + w * 0.4, yb - 0.4)];
-      P.p(pts, pal.mark2); P.p(pts.map(([x, y]) => [x - 0.3, y - 0.3]), pal.mark);
-      if (pal.edge) { const [x, y] = A2(u0, yb - 0.1); P.px(x, y, pal.edge); } }
-    // the hourglass on the flank
-    { const [hx, hy] = A2(-6.5, 2.6), w = 5, h = 5.2;
-      const hg = [[hx - w, hy - h], [hx + w, hy - h], [hx + 0.9, hy - 0.2], [hx + w * 0.9, hy + h], [hx - w * 0.9, hy + h], [hx - 0.9, hy - 0.2]];
-      if (pal.edge) P.p(hg.map(([x, y]) => [x + (x - hx) * 0.18, y + (y - hy) * 0.16]), pal.edge);
-      P.p(hg, pal.mark2); P.p(hg.map(([x, y]) => [x + (x - hx) * -0.16 - 0.2, y + (y - hy) * -0.14 - 0.3]), pal.mark);
-      P.l(hx - w * 0.7, hy - h + 1, hx - 1.4, hy - 1, 0.6, sh(pal.mark, 0.35)); if (pal.glow) { P.px(hx, hy - 0.4, '#ffd0d8'); P.px(hx - 0.6, hy - 2.4, '#ff8aa0'); P.px(hx + 0.4, hy + 2, '#ff8aa0'); } }
+    A.topGlass(P, A2, arx, ary, { x0: -1.5, L: 11, w0: 0.1, w1: 0.85, col: pal.mark, dark: pal.mark2, edge: pal.edge }); // the hourglass on top of her back: from the side it lies squeezed along the crest
     if (pal.spots) for (const [u0, v0] of [[13, -4], [6, -8], [-6, -9], [-14, -5], [16, 3], [-17, 2]]) { const [x, y] = A2(u0, v0); P.e(x, y, 0.9, 0.7, pal.spots); }
     // the spinnerets at the tail end (aimed forward when she tucks under to spin)
     { const [sx, sy] = A2(-arx + 0.6, 2.4), [sx2, sy2] = A2(-arx - 3.4, 3.8), [sx3, sy3] = A2(-arx - 2.6, 1.2);
@@ -153,16 +143,6 @@
       if (T >= 3) { for (let i = 0; i < 6; i++) { const a = -PI * 0.15 + i * 0.5, ex = Math.cos(a) * 6, ey = Math.sin(a) * 3.4 + 2; P.l(fvx + ex * 0.35, fvy + ey * 0.35, fvx + ex * 0.92, fvy + ey * 0.92, 0.35, pal.edge); } P.e(fvx, fvy, 0.9, 0.55, pal.mark); P.px(fvx - 0.3, fvy - 0.3, '#ffb0c0'); } } // radial grooves (gold-traced at T3)
     // the head, a bulge at the front of the carapace
     A.part(g, 'head', { zs: 1 }); er(g, hx, hy, 7.6, 6.6, cRot, sh(body, -0.5)); er(g, hx - 0.2, hy - 0.2, 7, 6, cRot, sh(body, 0.05)); er(g, hx - 1.4, hy - 3, 4.4, 1.8, cRot, lt);
-
-    // ---- the crown: chitin spikes on the brow (bone · dark chitin with a blood gem · gold with glowing gems) ----
-    A.part(g, 'horn', { z: 0, zp: 3 * k, zs: 0.9 }); if (T < 3) { const n = T === 1 ? 3 : 5, base = F(13, -9.2), [bx0, by0] = base; // (no crown at T3)
-      if (T >= 3) { const a1 = F(7.5, -8.6), a2 = F(20, -7.6); P.l(a1[0], a1[1], a2[0], a2[1], 2.2, pal.crownD); P.l(a1[0], a1[1] - 0.6, a2[0], a2[1] - 0.6, 1.2, pal.crown); }
-      for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1), [x, y] = F(lerp(7.5, 20, t), -8.8 + Math.abs(t - 0.5) * 1.6), hgt = (T === 1 ? 5.8 : T === 2 ? 6.8 : 7.8) * (1 - Math.abs(t - 0.5) * 0.7), lean = (t - 0.5) * 1.6 - pitch * 6;
-        P.p([[x - 1.5, y + 0.8], [x + lean, y - hgt], [x + 1.4, y + 0.8]], pal.crownD); P.p([[x - 1, y + 0.4], [x + lean - 0.2, y - hgt + 0.9], [x + 0.6, y + 0.4]], pal.crown);
-        if (T >= 2 && (i === 0 || i === n - 1)) P.px(x + lean * 0.9, y - hgt + 0.6, sh(pal.crown, 0.5)); }
-      if (pal.gem) { const [gx, gyy] = F(13.8, -9.6); P.e(gx, gyy, 1.6, 1.4, sh(pal.gem, -0.5)); P.e(gx - 0.2, gyy - 0.2, 1.1, 1, pal.gem); P.px(gx - 0.6, gyy - 0.8, '#ffffff'); }
-      if (T >= 3) for (const t of [0.22, 0.78]) { const [gx, gyy] = F(lerp(7.5, 20, t), -8.6); P.e(gx, gyy, 0.9, 0.8, pal.gem); }
-      void bx0; void by0; }
 
     // ---- chelicerae (the fangs' heavy bases) and the hooked fangs ----
     const chel = (dx, col, fcol, open) => {
@@ -199,7 +179,7 @@
       for (let i = 0; i < 2; i++) { const [ex, ey] = eyes[i]; px(ex - 0.3, ey - 0.2, sh(pal.eye, 0.35)); px(ex - 0.9, ey - 0.9, '#ffffff'); }
       if (pal.glow) { g2.globalAlpha = 0.55; for (let i = 0; i < 2; i++) { const [ex, ey] = eyes[i]; px(ex + 1.4, ey - 1.2, pal.eye); px(ex - 1.6, ey + 0.8, pal.eye); } g2.globalAlpha = 1;
         for (let i = 2; i < eyes.length; i++) { const [ex, ey] = eyes[i]; px(ex - 0.1, ey - 0.2, sh(pal.eye, 0.45)); } } }
-    const top = Math.min(F(13, -9.2 - (T < 3 ? crownH : 0))[1], ay - ary, ...LEGS.map((L) => L.pts[1][1] - L.r[1]));
+    const top = Math.min(F(13, -9.2)[1], ay - ary, ...LEGS.map((L) => L.pts[1][1] - L.r[1]));
     const [fx, fy] = F(21, -2);
     const out = frame(c, (PX - 4) * k, gy * k, (gy - top) * k, fx * k, fy * k, 6.5 * k);
     out.spin = { x: (A2(-arx - 3.4, 3.8)[0] - (PX - 4)) * k, y: (A2(-arx - 3.4, 3.8)[1] - gy) * k }; // the spinnerets (canvas px from the feet anchor)
@@ -214,18 +194,18 @@
   // ================================================================ SPIDERLINGS
   // small and quick: a round abdomen with the queen's mark (green-striped and venomous at T2, crimson and gold at T3)
   function spiderling(pose, T) {
-    const k = K * 1.04, [c, g] = A.canvas(Math.ceil(26 * k), Math.ceil(17 * k)), P = A.pen(g), B = A.beastKit(P, g); g.scale(k, k);
+    const k = K * 1.04, [c, g] = A.canvas(Math.ceil(26 * k), Math.ceil(20 * k)), P = A.pen(g), B = A.beastKit(P, g); g.scale(k, k);
     const ph = (pose.walk || 0) * PI / 2, atk = pose.atk || 0, gy = 15.4, by = 10.2 - (atk === 1 ? 1 : 0) - Math.abs(Math.sin(ph)) * 0.4, lx = atk === 2 ? 1.6 : 0;
     const body = T === 1 ? '#40324a' : T === 2 ? '#34443a' : '#3a2840', dk = sh(body, -0.45), out = sh(body, -0.72), legN = sh(body, 0.3), legF = sh(body, -0.3);
     const mark = T === 1 ? '#d42c38' : T === 2 ? '#8aff4a' : '#f0304a', eye = T === 2 ? '#c8ff6a' : '#ff5a4a';
-    const bx = 13 + lx, FOOT = [9.2, 5.2, -4.6, -9.4], KN = [5, 3, -2.8, -5.2], GA = G.Gait && G.Gait.eight(pose, { k, ax: 13 + 1 / k, A: 3, up: 1.9, leg: 4, xs: FOOT.map((v) => 13 + v), xf: FOOT.map((v) => 13 + v * 0.84), L: 1.2, z: 1 });
-    const leg = (i, near) => { const p = ph + (i % 2) * PI + (near ? 0 : PI), st = GA ? GA.of(i, near).x : Math.sin(p) * 1.4, up = GA ? -GA.of(i, near).y : Math.max(0, Math.cos(p)) * 1.2, raise = atk === 1 && i === 0 ? 3.4 : 0, f = near ? 1 : 0.84, col = near ? legN : legF;
-      const h0 = [bx + 1.2 - i * 0.7, by - 0.2], kn = [bx + KN[i] * f + st * 0.3 + (near ? 0 : 0.8), by - 5 - (near ? 0 : 0.7) - raise * 0.6], ft = [bx + FOOT[i] * f + st, gy - (near ? 0.3 : 1) - up - raise];
+    const bx = 13 + lx, FZ = [5, 8.4, 8.8, 6.2], FOOT = [9.2, 5.2, -4.6, -9.4], KN = [5, 3, -2.8, -5.2], GA = G.Gait && G.Gait.eight(pose, { k, ax: 13 + 1 / k, A: 3, up: 1.9, leg: 4, xs: FOOT.map((v) => 13 + v), xf: FOOT.map((v) => 13 + v * 0.84), L: 1.2, z: FZ });
+    const leg = (i, near) => { const p = ph + (i % 2) * PI + (near ? 0 : PI), st = GA ? GA.of(i, near).x : Math.sin(p) * 1.4, up = GA ? -GA.of(i, near).y : Math.max(0, Math.cos(p)) * 1.2, raise = atk === 1 && i === 0 ? 3.4 : 0, f = near ? 1 : 0.84, col = near ? legN : legF, zy = (near ? 1 : -1) * FZ[i] * 0.34;
+      const h0 = [bx + 1.2 - i * 0.7, by - 0.2], kn = [bx + KN[i] * f + st * 0.3 + (near ? 0 : 0.8), by - 5 + zy * (near ? 0.2 : 0.3) - raise * 0.6 - up * 0.35], ft = [bx + FOOT[i] * f + st, gy - 0.5 + zy - up - raise];
       A.part(g, near ? 'wingN' : 'wingF', { root: h0, z: near ? 0.35 : -0.35, out: i === 1 || i === 2 ? 1.05 : 0.7, t: 0.6 }); if (near) { B.cap(h0, kn, 0.95, 0.9, out); B.cap(kn, ft, 0.9, 0.6, out); } B.cap(h0, kn, near ? 0.55 : 0.5, 0.5, col); B.cap(kn, ft, near ? 0.5 : 0.45, 0.3, sh(col, -0.15)); if (near) P.px(kn[0], kn[1] - 0.3, T === 2 ? mark : sh(col, 0.4)); };
     for (let i = 0; i < 4; i++) leg(i, false);
     // the abdomen: a fat glossy bead with the queen's mark
     A.part(g, 'body', { zs: 1 }); const ax = bx - 5, ay = by - 1.2; P.e(ax, ay, 4.7, 4, out); B.vol(ax, ay, 4.2, 3.5, -0.12, body, { lo: -0.42, hi: 0.26 });
-    if (T === 2) for (const [a, b2] of [[-1.2, -1.6], [0.6, 0.2]]) P.l(ax - 2.8, ay + a, ax + 2.4, ay + b2, 0.9, mark); else { P.p([[ax - 0.2, ay - 1.9], [ax + 1.4, ay - 0.1], [ax - 0.2, ay + 1.7], [ax - 1.8, ay - 0.1]], sh(mark, -0.4)); P.p([[ax - 0.2, ay - 1.3], [ax + 0.8, ay - 0.1], [ax - 0.2, ay + 1.1], [ax - 1.2, ay - 0.1]], mark); if (T === 3) P.px(ax - 0.2, ay - 0.1, '#ffd86a'); }
+    A.topGlass(P, (x, y) => [ax + x + y * 0.12, ay - x * 0.12 + y], 4.2, 3.5, { x0: -0.2, L: 2.9, w0: 0.14, w1: 1, col: mark, dark: sh(mark, -0.4) }); if (T === 3) P.px(ax - 0.4, ay - 3, '#ffd86a'); // the queen's mark on top
     B.tufts([[ax - 3.4, ay - 1.6, -2.7, 1.1], [ax - 2, ay - 2.9, -2.2, 1.1], [ax + 0.4, ay - 3.3, -1.7, 1]], dk, 0.4);
     leg(3, true); leg(2, true); leg(1, true);
     // a big-eyed head on the hard shield, little fangs under it (drawn before the front leg only)

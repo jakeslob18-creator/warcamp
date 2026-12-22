@@ -1,7 +1,7 @@
 // ===== WARCAMP — engine core: screen scaling, input, text, sound, cards =====
 G.W = 640; G.H = 360;
-G.FONT = '"Alegreya Sans", "Trebuchet MS", sans-serif';   // body / numbers: readable with a calligraphic feel
-G.FONT_H = '"Cinzel", Georgia, serif';                       // headings: fantasy capitals
+G.FONT = '"Camp Pixel", "Alegreya Sans", "Trebuchet MS", sans-serif';   // body / numbers: readable with a calligraphic feel
+G.FONT_H = '"Camp Pixel Bold", "Cinzel", Georgia, serif';                       // headings: fantasy capitals
 
 // ---------- canvas + crisp scaling (integer device-pixel scale, pixel art stays sharp, text stays crisp) ----------
 G.initScreen = (cv) => {
@@ -136,7 +136,8 @@ G.over = (x, y, w, h) => { const I = G.input; return I.x >= x && I.x <= x + w &&
 // ---------- drawing helpers ----------
 // size is in logical px (canvas is 640x360). Pass head=true for the Cinzel heading face.
 G.txt = (c, s, x, y, col = '#fff', size = 8, align = 'left', outline = true, head = false) => {
-  c.font = `${head ? 700 : 700} ${size}px ${head ? G.FONT_H : G.FONT}`; c.textAlign = align; c.textBaseline = 'middle';
+  c.font = `${head ? 700 : 700} ${size}px ${head ? G.FONT_H : G.FONT}`; if (G.pixNum && size >= 6 && (typeof s === 'number' || G.isNum(s)) && G.pixNum(c, String(s), x, y, col, size, align, outline)) return; // (numbers stand in the game's own pixel figures: js/pixfont.js)
+  c.textAlign = align; c.textBaseline = 'middle';
   if (outline) { c.lineJoin = 'round'; c.strokeStyle = '#140c10'; c.lineWidth = Math.max(2, size / 3.5); c.strokeText(s, x, y); }
   c.fillStyle = col; c.fillText(s, x, y);
 };
@@ -147,6 +148,10 @@ G.wrap = (c, s, x, y, maxW, size = 10, col = '#e8dcc0', lh = 1.25, align = 'left
   if (line) { G.txt(c, line, x, y, col, size, align); y += size * lh; }
   return y;
 };
+// a scroll bar you can take hold of: the thumb (th high) follows the finger or the mouse, and a press beside it brings it there.
+// get(): how far down it is (0..1), set(k). Ask for it after the list's own hit area, so it lies on top
+G.scrollBar = (x, y, w, h, th, get, set) => { const to = (my, off) => set(Math.max(0, Math.min(1, (my - off - y) / Math.max(1, h - th))));
+  G.hit(x, y, w, h, { down: (mx, my) => { const top = y + (h - th) * get(), off = my >= top - 4 && my <= top + th + 4 ? my - top : th / 2; to(my, off); G.input.drag = { move: (a, b) => to(b, off), drop: () => {} }; } }); };
 G.panel = (c, x, y, w, h, col = '#2a2030', edge = '#140c10', lite) => {
   c.fillStyle = edge; c.fillRect(x - 1, y - 1, w + 2, h + 2);
   c.fillStyle = col; c.fillRect(x, y, w, h);
@@ -184,7 +189,7 @@ G.lazy = (obj, key, make) => {
 };
 G.makeIcons = () => {
   G.icons = {};
-  for (const k of ['coin', 'scroll', 'chest', 'clover', 'banner', 'stone', 'belt', 'skull', 'pack', 'sword', 'shield', 'heart', 'flame', 'bolt', 'drum', 'meteor', 'map', 'tent', 'castle', 'paw', 'question', 'crown', 'shop', 'club']) G.lazy(G.icons, k, () => G.Art.icon(k));
+  for (const k of ['coin', 'scroll', 'chest', 'clover', 'banner', 'stone', 'belt', 'skull', 'pack', 'sword', 'shield', 'heart', 'flame', 'bolt', 'drum', 'meteor', 'map', 'tent', 'castle', 'paw', 'leaf', 'question', 'crown', 'shop', 'club']) G.lazy(G.icons, k, () => G.Art.icon(k));
   for (const r of Object.values(G.RELICS)) if (!(r.icon in G.icons)) G.lazy(G.icons, r.icon, () => G.Art.icon(r.icon)); // relic icons, incl. new ones
   G.gemIcon = {}; for (const r of G.RARITIES) G.lazy(G.gemIcon, r.id, () => G.Art.icon('gem', r.color));
   setTimeout(() => G.prewarmIcons(), 2500); // (by then the title is up and every wrapper above has added its own)
@@ -246,11 +251,18 @@ G.Sfx = (() => {
     clank: (V) => { noise(V, 0.02, 0.4, 5000, 1.5, 0, 'bandpass'); [1120, 1650, 2470].forEach((f, k) => tone(V, 'square', f, f * 0.99, 0.16 - k * 0.03, 0.07, 0, { lp: 5000 })); tone(V, 'sine', 260, 180, 0.06, 0.25); },
     slash: (V) => { noise(V, 0.11, 0.45, 1800, 1.2, 0, 'bandpass', 6500); noise(V, 0.03, 0.25, 4500, 1, 0.06, 'highpass'); },
     swish: (V) => noise(V, 0.2, 0.7, 500, 2.2, 0, 'bandpass', 2400, 0.03),
+    snap: (V) => { noise(V, 0.012, 0.6, 3800, 1, 0, 'highpass'); tone(V, 'sine', 300, 80, 0.09, 0.6); noise(V, 0.07, 0.5, 1300, 2.4, 0.004, 'bandpass', 500); tone(V, 'triangle', 900, 260, 0.04, 0.16, 0.006); }, // a trap's two halves clapping shut
+    rustle: (V) => { for (let k = 0; k < 5; k++) noise(V, 0.05, 0.16, R(2600, 5200), 1.3, k * R(0.03, 0.05), 'bandpass', R(1800, 3200), 0.012); }, // leaves dragged over the ground
+    creak: (V) => { for (let k = 0; k < 6; k++) tone(V, 'sawtooth', R(120, 190), R(90, 130), 0.035, 0.12, k * R(0.035, 0.055), { lp: 1100 }); noise(V, 0.25, 0.14, 700, 3, 0, 'bandpass', 420, 0.04); }, // a vine drawn tight
+    shriek: (V) => { tone(V, 'sawtooth', 780, 1500, 0.95, 0.13, 0, { lp: 5200, a: 0.06, glide: 0.16 }); tone(V, 'sawtooth', 835, 1420, 0.9, 0.11, 0.01, { lp: 4600, a: 0.07, glide: 0.2, detune: 30 }); tone(V, 'square', 1560, 2900, 0.7, 0.035, 0.04, { lp: 6500, a: 0.05, glide: 0.2 }); noise(V, 0.8, 0.22, 2600, 3, 0.02, 'bandpass', 3400, 0.08); }, // a scream out of the ground
     squeak: (V) => { tone(V, 'square', 1700, 2500, 0.05, 0.035, 0, { lp: 5000 }); tone(V, 'sine', 2600, 1500, 0.07, 0.03, 0.04); }, // a critter's last word
     whoosh: (V) => { noise(V, 0.5, 0.6, 280, 1.6, 0, 'bandpass', 1500, 0.08); noise(V, 0.4, 0.25, 900, 0.8, 0.1, 'lowpass', 300); tone(V, 'sine', 90, 60, 0.4, 0.2, 0, { a: 0.06 }); },
     bow: (V) => { noise(V, 0.018, 0.3, 4500, 1, 0, 'highpass'); tone(V, 'triangle', 330, 165, 0.16, 0.28, 0, { glide: 0.05 }); tone(V, 'sine', 660, 330, 0.08, 0.08); },
     arrowHit: (V) => { noise(V, 0.04, 0.45, 1300); tone(V, 'sine', 250, 110, 0.07, 0.4); tone(V, 'triangle', 620, 420, 0.03, 0.14); },
     throw: (V) => { noise(V, 0.17, 0.65, 380, 3, 0, 'bandpass', 1300, 0.02); },
+    leaves: (V) => { for (let k = 0; k < 5; k++) noise(V, 0.07, 0.22, R(2200, 5200), 1.1, k * R(0.03, 0.055), 'bandpass', R(1600, 3000), 0.012); noise(V, 0.1, 0.18, 700, 1.4, 0.02, 'bandpass'); }, // plants: something growing fast through dry leaves
+    puff: (V) => { noise(V, 0.3, 0.42, 520, 0.9, 0, 'lowpass', 240, 0.03); noise(V, 0.24, 0.14, 1900, 0.8, 0.02, 'bandpass', 900, 0.04); tone(V, 'sine', 210, 90, 0.12, 0.2); }, // a breath of spores
+    thwip: (V) => { for (let k = 0; k < 4; k++) { noise(V, 0.035, 0.26, 3600 + k * 500, 2, k * 0.022, 'bandpass', 6800); tone(V, 'triangle', 900 + k * 90, 480, 0.03, 0.06, k * 0.022); } }, // a sheaf of needles let go
     zap: (V) => { tone(V, 'sawtooth', 1700, 140, 0.22, 0.12, 0, { lp: 6000, lp1: 900 }); tone(V, 'sawtooth', 1750, 150, 0.2, 0.1, 0, { detune: 25, lp: 5000 }); noise(V, 0.14, 0.3, 5500, 1, 0, 'highpass'); tone(V, 'square', 90, 60, 0.08, 0.15); },
     boom: (V) => { noise(V, 0.035, 0.6, 4000, 1, 0, 'highpass'); noise(V, 0.75, 0.95, 1100, 0.7, 0, 'lowpass', 110); tone(V, 'sine', 115, 32, 0.65, 0.75); tone(V, 'triangle', 60, 30, 0.5, 0.3, 0.02); },
     splat: (V) => {

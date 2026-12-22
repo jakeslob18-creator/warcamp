@@ -260,11 +260,11 @@
   // 80-90% of the single-target damage per second of a fight without it. Everyone else in the cone takes the normal
   // breath, so the damage spread over a crowd rises only by the target's extra share. Tuned in BALANCE_NOTES.md (DRAGON-BREATH).
   G.BREATH_FOCUS = {
-    red_dragon: [1.45, 2.65, 1.35],
-    white_dragon: [1.7, 3.2, 1.45],
-    green_dragon: [1.8, 3.4, 1.45],
-    blue_dragon: [1.9, 3.8, 1.5],
-    black_dragon: [1.85, 3.4, 1.45],
+    red_dragon: [1.85, 3.1, 2.5], // (the five colours retuned with DRAGON-MELEE below: the bites were evened out)
+    white_dragon: [1.7, 2.9, 1.45],
+    green_dragon: [2, 3.4, 1.9],
+    blue_dragon: [2.15, 3.6, 1.4],
+    black_dragon: [2, 3.8, 1.85],
     skeleton_dragon: [1.8, 1.35, 1], // (raised at T3 by the Necromancer, where it already sat at about 0.87)
     // chimera: none; its burn carries the breath (about 0.81-0.95 of its bite already)
   };
@@ -281,6 +281,28 @@
   for (const id in DRAGON_ATK) { const d = G.UNITS[id], a = DRAGON_ATK[id]; if (!d) continue; const m = d.tierMul || [1, 1.6, 2.5], h = d.tierHp || [1, 1, 1];
     d.tierMul = m.map((v, i) => Math.round(v * a[i] * 1e4) / 1e4); d.tierHp = h.map((v, i) => Math.round((v / a[i]) * 1e4) / 1e4); }
   // ===== /DRAGON-BREATH =====
+  // ===== DRAGON-MELEE =====
+  // The five colours bite about equally hard (the user: no large gap between the dragons' melee attacks): attack by tier and
+  // health by tier below replace the tierMul / tierHp products above. What a colour lost or won in its jaws is in its breath
+  // instead (G.BREATH_POWER x attack, statuses included). Measured in BALANCE_NOTES.md, DRAGON-MELEE.
+  const DRAGON_MELEE = { // attack T1 / T2 / T3, health T1 / T2 / T3
+    red_dragon: { atk: [30, 47, 88], hp: [255, 363, 928] },
+    white_dragon: { atk: [33, 52, 95], hp: [255, 363, 928] },
+    green_dragon: { atk: [31, 48, 88], hp: [255, 363, 928] },
+    blue_dragon: { atk: [33, 52, 95], hp: [255, 363, 928] },
+    black_dragon: { atk: [33, 51, 94], hp: [255, 363, 928] },
+  };
+  G.BREATH_POWER = {
+    red_dragon: [0.9, 0.85, 0.85],
+    white_dragon: [0.96, 0.95, 0.97],
+    green_dragon: [1.1, 1.02, 1.2],
+    blue_dragon: [1.15, 1.03, 1.1],
+    black_dragon: [1.7, 2, 1.6],
+  };
+  G.breathPower = (u, T) => { const f = G.BREATH_POWER[u && u.def && u.def.id]; return f ? f[Math.max(1, Math.min(3, T || 1)) - 1] : 1; };
+  G.dragonMelee = (id, r) => { const d = G.UNITS[id]; if (!d) return; d.atk = r.atk[0]; d.hp = r.hp[0]; d.tierMul = r.atk.map((v) => v / r.atk[0]); d.tierHp = r.hp.map((v, i) => v / r.hp[0] / d.tierMul[i]); };
+  for (const id in DRAGON_MELEE) G.dragonMelee(id, DRAGON_MELEE[id]);
+  // ===== /DRAGON-MELEE =====
   // ===== ECON-BALANCE =====
   // Money units are there for the gold, not the fighting, so each should lose most of its duels with the non-money units
   // of its own rarity at the same tier (about 30-40% wins; round robins in BALANCE_NOTES.md, ECON-BALANCE). Only the
@@ -288,6 +310,7 @@
   // than not (Pickpockets 36/31/27%, Paymaster 38/29/19%, Moneylender 29/23/25%, Coin Baron 18/24/29%, Coinheart Golem 21/29/22%).
   const ECX = {
     orc_bounty_taker: { tierMul: [0.95, 1.56, 2.5] }, // was the default [1, 1.6, 2.5]; T3 already sat at about 38-40%
+    coinheart_golem: { hp: 315, atk: 40 }, // was 450 / 31 (user, 22 Dec: "less health"); the attack holds its duels at about 20%, where they were
   };
   for (const id in ECX) { const d = G.UNITS[id]; if (!d) continue; for (const k in ECX[id]) { if (ECX[id][k] === null) delete d[k]; else d[k] = ECX[id][k]; } }
   // ===== /ECON-BALANCE =====

@@ -30,47 +30,95 @@
     A.part(g, null); g.restore(); glow(c, x, y, rx * (bright ? 1.9 : 1.4), col, bright ? 0.45 : 0.3);
   }
 
-  // Feathered wing built from individual feathers (primaries fan from the wrist, secondaries hang off the arm, a covert band
-  // and a bright leading edge on top) so it reads as a wing at any size. mode 0 folded, 1 up-stroke, 2 down-stroke. Points back (−x).
-  // cols = { base, shade, line, light, covert }; o.flame = colours for flaming tips (phoenix), o.trim gilds the coverts, o.tilt rotates.
-  const WING = [
-    { a: -1.95, al: 0.3, f: -2.7, fl: 0.2, s0: 1.62, s1: 1.88, sl: [0.62, 0.86], p0: 1.95, p1: 2.18, pl: [0.95, 1.02, 0.92] },
-    { a: -2.15, al: 0.42, f: -1.8, fl: 0.38, s0: 2.5, s1: 2.95, sl: [0.4, 0.5], p0: -2.95, p1: -1.88, pl: [0.6, 0.74, 0.84, 0.86, 0.74] },
-    { a: 3.0, al: 0.4, f: 2.55, fl: 0.34, s0: 1.55, s1: 1.95, sl: [0.38, 0.48], p0: 2.0, p1: 2.7, pl: [0.58, 0.7, 0.78, 0.8, 0.7] },
-  ];
-  function wing(P, sx, sy, mode, size, cols, o = {}) {
-    const w = WING[mode] || WING[0], tl = o.tilt || 0, lerp = (a, b, t) => a + (b - a) * t;
-    const A1 = w.a + tl, F1 = w.f + tl, E = [sx + Math.cos(A1) * w.al * size, sy + Math.sin(A1) * w.al * size];
-    const Wr = [E[0] + Math.cos(F1) * w.fl * size, E[1] + Math.sin(F1) * w.fl * size];
-    const at = (t) => (t < 0.5 ? [lerp(sx, E[0], t * 2), lerp(sy, E[1], t * 2)] : [lerp(E[0], Wr[0], t * 2 - 1), lerp(E[1], Wr[1], t * 2 - 1)]);
-    const feather = (r, d, L, fw, col, edge) => {
-      const ux = Math.cos(d), uy = Math.sin(d), qx = -uy, qy = ux, tip = [r[0] + ux * L, r[1] + uy * L];
-      P.p([[r[0] + qx * fw / 2, r[1] + qy * fw / 2], [r[0] + ux * L * 0.7 + qx * fw * 0.5, r[1] + uy * L * 0.7 + qy * fw * 0.5], tip,
-        [r[0] + ux * L * 0.8 - qx * fw * 0.32, r[1] + uy * L * 0.8 - qy * fw * 0.32], [r[0] - qx * fw / 2, r[1] - qy * fw / 2]], col);
-      P.l(r[0] + qx * fw * 0.42, r[1] + qy * fw * 0.42, tip[0] + qx * 0.2, tip[1] + qy * 0.2, 0.75, edge);
-      return tip;
-    };
-    const tips = [], np = w.pl.length, ns = Math.max(4, Math.min(7, Math.round((o.n || 9) * 0.6)));
-    for (let i = np - 1; i >= 0; i--) { const t = np === 1 ? 1 : i / (np - 1); // primaries, outermost first (underneath)
-      tips.push(feather(at(0.8 + t * 0.2), lerp(w.p0, w.p1, t) + tl, w.pl[i] * size, size * 0.14, i % 2 ? cols.base : sh(cols.base, -0.05), cols.line)); }
-    for (let j = ns - 1; j >= 0; j--) { const t = j / (ns - 1); // secondaries along the arm
-      tips.push(feather(at(0.06 + t * 0.74), lerp(w.s0, w.s1, t) + tl, lerp(w.sl[0], w.sl[1], t) * size, size * 0.15, j % 2 ? cols.base : sh(cols.base, -0.04), cols.shade)); }
-    // shade toward the trailing edge: a darker inner band over the feather roots
-    const band = (k, col) => { const pts = []; for (let i = 0; i <= 6; i++) pts.push(at(i / 6)); for (let i = 6; i >= 0; i--) { const t = i / 6, d = lerp(w.s0, w.s1, Math.min(1, t * 1.1)) + tl, q = at(t); pts.push([q[0] + Math.cos(d) * size * k, q[1] + Math.sin(d) * size * k]); } P.p(pts, col); };
-    band(0.3, cols.shade); band(0.2, cols.covert);
-    for (let i = 1; i <= 6; i++) { const t = i / 6.5, d = lerp(w.s0, w.s1, t) + tl, q = at(t), x = q[0] + Math.cos(d) * size * 0.19, y = q[1] + Math.sin(d) * size * 0.19; // scalloped coverts
-      P.e(x, y, size * 0.065, size * 0.055, cols.covert); P.l(x - size * 0.05, y + size * 0.04, x + size * 0.05, y + size * 0.04, 0.6, o.trim || cols.shade); }
-    P.l(sx, sy, E[0], E[1], size * 0.13, cols.covert); P.l(E[0], E[1], Wr[0], Wr[1], size * 0.11, cols.covert); // leading edge (arm)
-    P.l(sx, sy - 0.3, E[0], E[1] - 0.3, 0.8, cols.light); P.l(E[0], E[1] - 0.3, Wr[0], Wr[1] - 0.3, 0.7, cols.light);
-    if (o.trim) P.e(E[0], E[1], size * 0.06, size * 0.06, o.trim);
-    if (o.flame) tips.forEach(([x, y], i) => { P.e(x, y, size * 0.07, size * 0.06, o.flame[i % o.flame.length]); P.e(x - size * 0.03, y + size * 0.02, size * 0.04, size * 0.04, o.flame[(i + 1) % o.flame.length]); });
-    const tp = tips[np - 1] || Wr; return { tx: tp[0], ty: tp[1], tips: tips.slice(0, np) };
-  }
-  const featherCols = (base, far) => { const b = far ? sh(base, -0.22) : base; return { base: b, shade: sh(b, -0.26), line: sh(b, -0.5), light: far ? sh(b, 0.05) : '#ffffff', covert: sh(b, far ? 0.03 : 0.08) }; };
+  // ---------- wings of feather with a body to them (G.Plumage): the angels' here and in every view of js/eight/winged.js, the great birds' too ----------
+  // A wing is worked out in space: upper arm, forearm and hand (thick with muscle, thinning to the fingers), flight feathers that
+  // bend along their length, and three rows of coverts lying over their roots like roof tiles. Each piece is rounded and lit from
+  // the top left, what lies under another is in its shade, and the wing is turned a little about its own length wherever it would
+  // be seen edge on, so from no side and at no moment of the beat does it thin to a sheet of paper.
+  //   Plumage.wing(o, V) -> { x0, y0, w, h, d (its pixels), tips, segs, root, at(t): the arm on the canvas }, canvas px from the feet; V: a view of js/eight.js
+  //   o: side 1 right (near, from the side) / -1 left, root [ahead, right, up] px, len: shoulder to the longest tip, W, D: the beat
+  //   (+1 raised .. -1 lowered; +1 going down, -1 up, 0 held), sweep: how far it is swept back, pitch: how flat it lies (0 upright, as an angel's; 1.4 level, as a bird's),
+  //   hi, mid, lo: its heights (radians), fold: standing, the wings put away; far: the one turned from you; C: its colours (Plumage.colours)
+  const Plumage = (() => {
+    const TL = 0.34, rgb = (hx) => { const [r, g, b] = A.hex(hx); return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0; }, mix = (a, b, t) => { const p = A.hex(a), q = A.hex(b); return '#' + p.map((v, i) => Math.max(0, Math.min(255, Math.round(v + (q[i] - v) * t))).toString(16).padStart(2, '0')).join(''); };
+    const lp = (a, b, t) => a + (b - a) * t, cl = (v, a, b) => Math.max(a, Math.min(b, v)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+    const tab = (T, t) => { for (let i = 1; i < T.length; i++) if (t <= T[i][0]) return lp(T[i - 1][1], T[i][1], (t - T[i - 1][0]) / (T[i][0] - T[i - 1][0])); return T[T.length - 1][1]; };
+    // eight tones of a colour, deep shade to full light; o.lite, o.deep: what its lights and its shades lean to
+    const tones = (c, o = {}) => { const L = o.lite || '#ffffff', D = o.deep || '#1c1420'; return [mix(c, D, 0.8), mix(c, D, 0.58), mix(c, D, 0.38), mix(c, D, 0.18), c, mix(c, L, 0.4), mix(c, L, 0.72), L]; };
+    const COL = new Map(), dimOf = (T, k, c) => T.map((v) => mix(v, c, k));
+    // o: feather, tip (the ends of the primaries), cov, arm: colours or ready tones; band: a ring at the wrist; bars: across the greater coverts; line: its outline
+    function colours(id, o) { let q = COL.get(id); if (q) return q; const T = (v, d) => (v ? (Array.isArray(v) ? v : tones(v, o)) : d), f = T(o.feather), set = [f, T(o.tip, f), T(o.cov, f), T(o.arm, T(o.cov, f)), T(o.band, null), T(o.bars, null), T(o.end, T(o.tip, f))], line = o.line || '#2e2822', sh0 = o.shade || '#5a5068';
+      const face = (far, under) => set.map((R) => (R ? dimOf(far ? dimOf(R, 0.24, sh0) : R, under ? 0.07 : 0, sh0).map(rgb) : null)); q = { near: [face(0, 0), face(0, 1)], far: [face(1, 0), face(1, 1)], line: rgb(line) }; COL.set(id, q); return q; }
+    let N0 = 0, TN, LY, KD, DR; const room = (n) => { if (N0 < n) { N0 = n * 1.5 | 0; TN = new Float32Array(N0); LY = new Uint8Array(N0); KD = new Uint8Array(N0); DR = new Uint8Array(N0); } LY.fill(0, 0, n); }; // (tone, which layer, which colour, which way its feather runs)
+    function wing(o, V) {
+      const sd = o.side, L = o.len, vw = unit([V.s * 0.94, V.c * 0.94, TL]), ex = [V.c, -V.s, 0], ey = [V.s * TL, V.c * TL, -1], pr = (p) => [dot(p, ex), dot(p, ey)], S0 = o.root, D = o.D || 0, W = cl(o.W || 0, -1, 1), up = [0, 0, 1];
+      // the beat: every part of the wing follows the one before it a little late (b: how late); drawn in on the way up, spread wide on the way down
+      const q0 = Math.asin(W), ph = D > 0 ? PI - q0 : q0, run = D || Math.abs(W) > 0.9, beat = (b) => (run ? Math.sin(ph - b * (o.lag == null ? 1 : o.lag)) : W), hi = o.hi == null ? 1.02 : o.hi, mid = o.mid == null ? 0.08 : o.mid, lo = o.lo == null ? -0.7 : o.lo, elev = (w) => (w > 0 ? mid + (hi - mid) * w : mid + (mid - lo) * w), x = o.flex != null ? o.flex : run ? cl(0.14 + 0.62 * Math.cos(ph), 0, 0.72) : 0.12;
+      const th = o.sweep || 0, P = [-Math.sin(th), sd * Math.cos(th), 0], cp = Math.cos(o.pitch || 0), sp = Math.sin(o.pitch || 0); let tw = 0;
+      const frame = (e) => { const c = Math.cos(e), s = Math.sin(e), a = [P[0] * c, P[1] * c, s], b0 = add([-1, 0, 0], a, a[0]), bl = Math.hypot(...b0), b = bl > 0.15 ? unit(b0) : [0, 0, 0]; let q = [(P[0] * s) * cp + b[0] * sp, (P[1] * s) * cp + b[1] * sp, -c * cp + b[2] * sp]; q = unit(add(q, a, -dot(q, a))); if (tw) { const r = cross(a, q); q = add([q[0] * Math.cos(tw), q[1] * Math.cos(tw), q[2] * Math.cos(tw)], r, Math.sin(tw)); } let n = cross(a, q); if (sd < 0) n = [-n[0], -n[1], -n[2]]; return { a, q, n }; }; // (a: out along it, q: toward its trailing edge, n: out of its back)
+      const fold = !!o.fold; let base, curve, armAt, armR, rows, NF, wide, under = false;
+      if (!fold) {
+        { const F = frame(elev(W)), a2 = pr(F.a), l = Math.hypot(...a2) || 1, br = (v) => { const p = pr(v); return (a2[0] * p[1] - a2[1] * p[0]) / l; }, m = (o.broad == null ? 0.62 : o.broad) * Math.min(1, l * 1.6), A1 = br(F.q), B1 = br(cross(F.a, F.q)), R = Math.hypot(A1, B1), f0 = Math.atan2(B1, A1); // never edge on: turned about its length just as far as it takes
+          if (Math.abs(A1) < m && R > 0.01) { const k = Math.acos(Math.min(1, m / R)), T = []; for (const j of [0, PI, -PI]) for (const s of [-1, 1]) T.push(f0 + j + s * k); tw = T.map((t) => Math.atan2(Math.sin(t), Math.cos(t))).filter((t) => !o.face || Math.sign(R * Math.cos(t - f0)) === o.face).sort((a, b) => Math.abs(a) - Math.abs(b))[0] || 0; } }
+        const fr = new Map(), F = (b) => { const k = Math.round(b * 40); let f = fr.get(k); if (!f) fr.set(k, (f = frame(elev(beat(k / 40))))); return f; }, dir = (f, a) => [0, 1, 2].map((i) => f.a[i] * Math.cos(a) + f.q[i] * Math.sin(a)); under = dot(F(0.1).n, vw) < 0;
+        const g = o.grip || 1, a0 = lp(0.38, 0.72, x), a1 = lp(-0.2, -0.72, x), a2 = lp(0.1, 0.56, x), pS = S0, pE = add(pS, dir(F(-0.3), a0), 0.17 * L), pW = add(pE, dir(F(-0.05), a1), 0.22 * L), pH = add(pW, dir(F(0.25), a2), 0.115 * L);
+        const K = [pS, pE, pW, pH], cr = (u) => { u = cl(u, 0, 2.999); const i = u | 0, t = u - i, p = [K[Math.max(0, i - 1)], K[i], K[i + 1], K[Math.min(3, i + 2)]], t2 = t * t, t3 = t2 * t; return [0, 1, 2].map((j) => 0.5 * (2 * p[1][j] + (p[2][j] - p[0][j]) * t + (2 * p[0][j] - 5 * p[1][j] + 4 * p[2][j] - p[3][j]) * t2 + (3 * p[1][j] - p[0][j] - 3 * p[2][j] + p[3][j]) * t3)); };
+        // t: 0 the tip of the hand .. 0.4 the wrist .. 0.78 the elbow .. 1 the shoulder
+        armAt = (t) => cr(t < 0.4 ? 3 - t / 0.4 : t < 0.78 ? 2 - (t - 0.4) / 0.38 : 1 - (t - 0.78) / 0.22); armR = (t) => L * g * tab([[0, 0.022], [0.2, 0.04], [0.38, 0.058], [0.5, 0.05], [0.66, 0.056], [0.8, 0.054], [0.92, 0.066], [1, 0.062]], t);
+        const an = (t) => tab([[0, a2 - 0.06], [0.4, lp(1.16, 0.98, x) + (D > 0 ? 0.08 : 0)], [0.78, lp(1.56, 1.5, x)], [1, 1.95]], t), ln = (t) => L * tab([[0, 0.56], [0.08, 0.64], [0.18, 0.63], [0.3, 0.55], [0.42, 0.46], [0.6, 0.41], [0.78, 0.37], [1, 0.25]], t) * (o.deep || 1), late = (t) => 0.3 - 0.6 * t;
+        curve = (t) => { const p0 = armAt(t), a = an(t), l = ln(t), f0 = F(late(t)), f1 = F(late(t) + 0.55), p1 = add(add(p0, dir(f0, a), l * 0.52), f0.n, l * 0.05), p2 = add(add(p1, dir(f1, a + 0.1 * (1 - t)), l * 0.48), f1.n, -l * (0.13 + (o.camber || 0))); return [p0, p1, p2, l]; };
+        NF = o.n || cl(Math.round(L * 0.5), 12, 17); wide = L * 0.098 * (o.fw || 1) * 17 / NF; rows = L < 30 ? [[0.2, 11, 0], [0.11, 11, 0.5]] : [[0.215, 11, 0], [0.145, 11, 0.5], [0.088, 10, 0]];
+      } else { // put away: the wrist up over the shoulder, the hand down behind it, the feathers falling in a deep rounded bundle to the heels
+        const at3 = (f, z, y) => [S0[0] + f * L, S0[1] + sd * z * L, S0[2] + y * L], lift = o.lift || 0, K = [at3(0, 0, 0), at3(-0.03, 0.15, 0.17 + lift * 0.6), at3(-0.13, 0.27, 0.27 + lift), at3(-0.25, 0.345, 0.15 + lift * 0.8), at3(-0.315, 0.37, -0.03 + lift * 0.5)], n = K.length - 1;
+        armAt = (t) => { const u = cl((1 - t) * n, 0, n - 0.001), i = u | 0, k = u - i, p = [K[Math.max(0, i - 1)], K[i], K[i + 1], K[Math.min(n, i + 2)]], k2 = k * k, k3 = k2 * k; return [0, 1, 2].map((j) => 0.5 * (2 * p[1][j] + (p[2][j] - p[0][j]) * k + (2 * p[0][j] - 5 * p[1][j] + 4 * p[2][j] - p[3][j]) * k2 + (3 * p[1][j] - p[0][j] - 3 * p[2][j] + p[3][j]) * k3)); };
+        armR = (t) => L * tab([[0, 0.034], [0.25, 0.058], [0.5, 0.072], [0.75, 0.068], [1, 0.05]], t);
+        curve = (t) => { const p0 = armAt(t), p2 = at3(lp(-0.31, -0.03, t), lp(0.21, 0.07, t), tab([[0, -0.6], [0.2, -0.67], [0.45, -0.62], [0.7, -0.52], [1, -0.36]], t) + (o.drop || 0)), p1 = [0, 1, 2].map((j) => (p0[j] + p2[j]) / 2); p1[0] -= L * lp(0.075, 0.03, t); p1[1] += sd * L * lp(0.1, 0.05, t); return [p0, p1, p2, Math.hypot(p0[0] - p2[0], p0[1] - p2[1], p0[2] - p2[2])]; };
+        NF = o.n || cl(Math.round(L * 0.19), 5, 8); wide = L * 0.62 / NF; rows = [[0.33, 8, 0], [0.22, 8, 0.5], [0.13, 7, 0]]; under = false;
+      }
+      // everything as strips on the canvas: [points, half width, kind, layer]; kind 0 a flight feather, 1 a primary (coloured end), 2 a covert
+      const strips = [], put = (pts, hw, kind, ly, ref) => strips.push({ q: pts.map(pr), hw, kind, ly, ref }), bez = ([a, b, c], s0, s1, n) => { const b2 = b.map((v, j) => 2 * v - (a[j] + c[j]) / 2), r = []; for (let i = 0; i <= n; i++) { const t = lp(s0, s1, i / n), u = 1 - t; r.push([0, 1, 2].map((j) => u * u * a[j] + 2 * u * t * b2[j] + t * t * c[j])); } return r; };
+      const tips = [], segs = [], flight = []; for (let i = 0; i < NF; i++) { const t = (i + 0.15) / (NF - 0.7), c = curve(Math.min(1, t)), prim = t < (fold ? 0.5 : 0.42), hw = wide / 2 * (prim ? 1 : 1.1); flight.push([bez(c, 0.04, 1, 7), hw, prim ? 1 : 0, 1, t]); if (i < 4) tips.push(pr(c[2])); if (i % 2 === 0) { const a = pr(c[0]), b = pr(c[2]); segs.push([a[0], a[1], b[0], b[1], L * 0.08]); } }
+      const toward = !fold && dot(add(armAt(0), armAt(1), -1), vw) > 0.3 * L; if (toward) flight.reverse(); for (const f of flight) put(...f); // (a wing reaching out toward you: its hand lies over its arm)
+      rows.forEach(([r, n0, sh], k) => { const T = [], n = Math.max(5, Math.min(n0, Math.round(L * (fold ? 0.6 : 0.62) / 3.6))); for (let i = 0; i < n; i++) { const t = (i + 0.35 + sh) / (n + 0.1); if (t > 1) continue; const c = curve(t), l = c[3], reach = Math.min(0.72, r * L * (fold ? lp(1.05, 0.9, t) : tab([[0, 0.72], [0.3, 1], [0.8, 1.05], [1, 0.9]], t)) / l); T.push([bez(c, 0, reach, 4), L * n0 / n * (fold ? 0.062 : tab([[0, 0.045], [0.35, 0.055], [1, 0.06]], t)), 2, (rows.length < 3 ? 3 : 2) + k, t]); } if (toward) T.reverse(); for (const f of T) put(...f); });
+      const arm = []; { const n = Math.max(12, Math.ceil(L * 0.9)); for (let i = 0; i <= n; i++) { const t = i / n, p = pr(armAt(t)); arm.push([p[0], p[1], Math.max(0.9, armR(t)), t]); } }
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const s of strips) for (const [a, b] of s.q) { x0 = Math.min(x0, a - s.hw); x1 = Math.max(x1, a + s.hw); y0 = Math.min(y0, b - s.hw); y1 = Math.max(y1, b + s.hw); } for (const [a, b, r] of arm) { x0 = Math.min(x0, a - r); x1 = Math.max(x1, a + r); y0 = Math.min(y0, b - r); y1 = Math.max(y1, b + r); }
+      x0 = Math.floor(x0) - 2; y0 = Math.floor(y0) - 2; const w = Math.ceil(x1) + 3 - x0, h = Math.ceil(y1) + 3 - y0, n = w * h; room(n);
+      const set = (X, Y, tone, kind, ly, dr) => { const i = (Math.floor(Y) - y0) * w + Math.floor(X) - x0; TN[i] = tone; KD[i] = kind; LY[i] = ly; DR[i] = dr; }, fine = L < 34 ? 0.72 : 1, tipAt = o.tipAt || 0.64, LX = -0.5, LYy = -0.866;
+      for (const s of strips) { const q = s.q, m = q.length - 1; let len = 0; const cu = [0]; for (let i = 0; i < m; i++) cu.push(len += Math.hypot(q[i + 1][0] - q[i][0], q[i + 1][1] - q[i][1])); if (len < 0.8) continue; const cov = s.kind === 2, dl = 0.66 / len; let i = 0;
+        for (let t = 0; t <= 1; t += dl) { const d = t * len; while (i < m - 1 && cu[i + 1] < d) i++; const k = (d - cu[i]) / (cu[i + 1] - cu[i] || 1), cx = lp(q[i][0], q[i + 1][0], k), cy = lp(q[i][1], q[i + 1][1], k), a = q[Math.max(0, i - (k < 0.5 ? 1 : 0))], b = q[Math.min(m, i + 1 + (k > 0.5 ? 1 : 0))]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l; const nx = -ty, ny = tx, dr = (Math.round(Math.atan2(ty, tx) / (PI / 4)) + 8) & 7, fc = nx * LX + ny * LYy, sg = (fc < 0 ? -1 : 1) * Math.max(0.8, Math.abs(fc));
+          const e = cov ? (t > 0.6 ? Math.sqrt(Math.max(0, 1 - ((t - 0.6) / 0.4) ** 2)) : 1) : s.kind === 1 ? (t < 0.42 ? 1 : 1 - 0.52 * ((t - 0.42) / 0.58) ** 1.1 - (t > 0.9 ? 0.4 * (t - 0.9) / 0.1 : 0)) : t > 0.82 ? 1 - 0.55 * ((t - 0.82) / 0.18) ** 1.5 : 1, hw = s.hw * e, u1 = Math.max(0.45, hw), du = 2 * u1 / Math.ceil(2 * u1 / 0.68);
+          for (let u = -u1; u <= u1 + 0.01; u += du) { const v = u / Math.max(0.8, s.hw), lit = v * sg; let tone; if (cov) { tone = 5 + (lit > 0.35 ? 0.6 : lit < -0.6 ? -1.1 * fine : 0) + (t > 0.7 && lit > -0.5 ? 0.7 : 0) + (s.ly - 3) * 0.25; } else tone = 4.5 + (lit > 0.34 ? 1.3 : lit < -0.34 ? -2.2 * fine : 0) - (t < 0.45 ? 0.6 : 0) - (s.ref > 0.8 && !fold ? 0.5 : 0);
+            set(cx + nx * u, cy + ny * u, tone, cov ? (s.ly === 2 && o.bars && t > 0.5 && t < 0.8 ? 5 : 2) : s.kind === 1 && t > tipAt ? 1 : s.kind === 0 && t > 0.84 ? 6 : 0, s.ly, dr); } } }
+      // the arm over their roots: a tapering limb, round in every light
+      { let lx = 1e9, ly = 1e9; const m = arm.length - 1; for (let k = 0; k <= m; k++) { const [cx, cy, r] = arm[toward ? m - k : k]; if (k && k < m && Math.hypot(cx - lx, cy - ly) < r * 0.3) continue; lx = cx; ly = cy; const r2 = r * r, ya = Math.ceil(cy - r - 0.5), yb = Math.floor(cy + r - 0.5);
+        for (let Y = ya; Y <= yb; Y++) { const v = Y + 0.5 - cy, hw = Math.sqrt(Math.max(0, r2 - v * v)), xb = Math.floor(cx + hw - 0.5); for (let X = Math.ceil(cx - hw - 0.5), i2 = (Y - y0) * w + X - x0; X <= xb; X++, i2++) { const u = X + 0.5 - cx, q = u * u + v * v, l = (u * LX * 0.8 + v * LYy + Math.sqrt(Math.max(0, r2 - q)) * 0.45) / r, tone = l > 0.78 ? 7 : l > 0.35 ? 6 : l > -0.12 ? 5 : l > -0.5 ? 3.8 : 2.8; if (LY[i2] === 5 && TN[i2] > tone && q >= r2 * 0.2 && l < 0) continue; TN[i2] = tone; KD[i2] = 3; LY[i2] = 5; } } } }
+      if (o.band) { const [ax, ay, r, t] = arm[Math.round((arm.length - 1) * (fold ? 0.62 : 0.4))], q = pr(armAt(Math.min(1, t + 0.05))); let bx = q[0] - ax, by = q[1] - ay; const l = Math.hypot(bx, by) || 1; bx /= l; by /= l; const wd = Math.max(0.7, L * 0.022); for (let a = -wd; a <= wd; a += 0.5) for (let u = -r; u <= r; u += 0.45) { const i = (Math.floor(ay + by * a + bx * u) - y0) * w + Math.floor(ax + bx * a - by * u) - x0, s = (-by * LX + bx * LYy) * u / r; if (LY[i]) { TN[i] = s > 0.35 ? 7 : s > -0.3 ? 5 : 3; KD[i] = 4; LY[i] = 5; } } } // (a gilded band round the wrist)
+      // what lies under something else is in its shade; then the tones become colours, and a dark line goes round it
+      const d = new Uint32Array(n), C = (o.far ? o.C.far : o.C.near)[under ? 1 : 0], ol = o.C.line, dn = (under ? -0.25 : 0) - (o.dim || 0), BX = [1, 1, 0, -1, -1, -1, 0, 1], BY = [0, 1, 1, 1, 0, -1, -1, -1];
+      for (let y = 2; y < h - 1; y++) for (let xx = 2, i = y * w + 2; xx < w - 1; xx++, i++) { const a = LY[i]; if (!a) continue; let t = TN[i] + dn; if (a < 5) { const b = -BY[DR[i]] * w - BX[DR[i]]; if (LY[i + b] > a) t -= 2.3; else if (LY[i + 2 * b] > a) t -= 0.9 * fine; } const R = C[KD[i]] || C[2]; d[i] = R[cl(Math.round(t), 0, 7)]; }
+      if (o.line !== false) for (let y = 1; y < h - 1; y++) for (let xx = 1, i = y * w + 1; xx < w - 1; xx++, i++) if (!LY[i] && (LY[i - 1] || LY[i + 1] || LY[i - w] || LY[i + w])) d[i] = ol;
+      segs.unshift([...pr(armAt(1)), ...pr(armAt(0.6)), L * 0.1], [...pr(armAt(0.6)), ...pr(armAt(0)), L * 0.09]);
+      return { x0, y0, w, h, d, ly: LY.slice(0, n), tips, segs, root: pr(S0), at: (t) => pr(armAt(t)) };
+    }
+    // lay a painted wing on a canvas whose feet are at x, y
+    const stamp = (g, w, x, y, line) => { const X = Math.round(x) + w.x0, Y = Math.round(y) + w.y0, lay = (f, op) => { const c = A.canvas(w.w, w.h)[0], q = c.getContext('2d'), im = q.createImageData(w.w, w.h), d = new Uint32Array(im.data.buffer); for (let i = 0; i < d.length; i++) if (f(w.ly[i])) d[i] = w.d[i]; q.putImageData(im, 0, 0); g.globalCompositeOperation = op; g.drawImage(c, X, Y); };
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; if (line === 'atop') lay((v) => !v, 'source-atop'); lay((v) => v || line === 'all', 'source-over'); g.restore(); }; // (line: 'all' its dark outline too, 'atop' only where it crosses something already there, else none: whoever finishes the picture draws it)
+    // an angel's: white, its flight feathers ending in brown-grey, silver or gold by tier; a gilded band round the wrist
+    const WH = ['#5c544c', '#80766a', '#a39a8c', '#c6beb0', '#e2dbcf', '#f1ece3', '#faf7f1', '#ffffff'], TIP = { 1: ['#3e362e', '#5a5046', '#766b5e', '#8f8475', '#a69b8b', '#bdb3a4', '#d6cec1', '#efeae1'], 2: ['#4c4a50', '#6c6a70', '#8c8a8e', '#a8a6a8', '#c0bebc', '#d6d4d0', '#e8e6e2', '#ffffff'], 3: ['#5a3608', '#7e5010', '#a4701e', '#c48e2c', '#dcaa42', '#ecc364', '#f8de96', '#fff6cc'] }, GB = ['#4a2c06', '#7a4a10', '#a06a18', '#c89028', '#e8b440', '#f6cc62', '#ffe89a', '#fff8d8'];
+    const angel = (T, gilt = T > 1) => colours('angel' + T + (gilt ? 'g' : ''), { feather: WH, tip: TIP[T], end: T > 2 ? ['#6a4a18', '#92702e', '#b8944c', '#d4b46e', '#e8cf92', '#f2e0b2', '#faf0d2', '#ffffff'] : ['#564e46', '#786e62', '#988e80', '#b8afa1', '#d2cabd', '#e4ddd2', '#f2eee6', '#ffffff'], band: gilt ? GB : null, line: '#2e2822' });
+    // an angel's wings seen from the side, in the order they are painted: { far, near }: [the lesser pair, the great pair]. o: f, y: between its shoulder blades (px from the feet),
+    // len, C, pairs, h: its height, beat: [W, D] on the wing, open: standing with them raised (how high, how far drawn in), lift: how the folded ones stir
+    const SIDE = { c: 1, s: 0 }, pairs = (o) => { const one = (sd, low) => { const [W, D] = o.beat || o.open || [0, 0], w = low ? -W * 0.8 : W, far = sd < 0, q = { side: sd, len: o.len * (low ? 0.64 : 1), C: o.C, far, band: !low, root: [o.f + (low ? 0.01 : 0) * o.h, sd * 0.045 * o.h, o.y - (low ? 0.1 * o.h : 0)] };
+      if (o.beat || o.open) Object.assign(q, { W: w, D: o.beat ? (low ? -D : D) : 0, sweep: 0.7 + 0.16 * Math.abs(w) + (far ? 0.06 : 0), pitch: 0.42 }, low ? { hi: 0.25, mid: -0.35, lo: -0.85 } : { hi: far ? 1.2 : 1.1, mid: far ? 0.2 : 0.1, lo: -0.72 }, o.open ? { flex: D } : null);
+      else { q.len = Math.min(o.len, o.y * 1.42) * (low ? 0.86 : 1); q.fold = 1; q.lift = (low ? -0.06 : 0.03) + (o.lift || 0); q.drop = low ? -0.02 : o.pairs > 1 ? 0.11 : 0; if (low) q.root[0] -= 0.03 * o.h; }
+      return wing(q, SIDE); }, set2 = (sd) => (o.pairs > 1 ? [one(sd, true), one(sd, false)] : [one(sd, false)]); return { far: set2(-1), near: set2(1) }; };
+    return { wing, colours, tones, stamp, angel, pairs };
+  })();
+  G.Plumage = Plumage;
 
   // =====================================================================
   //  ANGELS — winged warriors, sculpted like the big beasts (G.Sculpt, undead.js): a posed body in rounded, shaded masses under
-  //  great feathered wings (solWing, below). Tier adds gear and light.
+  //  great feathered wings (Plumage, above). Tier adds gear and light.
   //  deva:     T1 linen tunic, blue sash, a bronze-headed mace · T2 silver breastplate, circlet, flanged mace, gilded wrists
   //            T3 gold-edged plate, winged helm, a blazing morningstar, a second pair of wings
   //  planetar: T1 ivory cuirass, plain greatsword · T2 gold trim, circlet, a broad blade · T3 gilded plate and tabard, crown-helm, a radiant blade
@@ -87,10 +135,10 @@
       m.footN = [m.hipN[0] - 0.1 * h, -0.03 * h]; m.footF = [m.hipF[0] - 0.17 * h, -0.07 * h]; m.knN = KT.ik2(m.hipN, m.footN, 0.232 * h, 0.215 * h, 1); m.knF = KT.ik2(m.hipF, m.footF, 0.232 * h, 0.215 * h, 1);
       Object.assign(m.joints, { knF: m.knN, knB: m.knF, ftF: m.footN, ftB: m.footF }); }
     const { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, [x, y] = hd, full = t3 ? GOLD : s.armor, plate = big || t2, far = sh(s.skin, -0.3), trim = t2 ? GOLD : s.trim;
-    // wings behind the body, in the sheet's own units
-    g.setTransform(K, 0, 0, K, cx, fy + bobF); const Pw = A.pen(g), wx = ch[0] / K - 1, wy = (ch[1] - 0.07 * h) / K, sz = s.wing * (1 + (tier - 1) * 0.1), wo = { tipC: t3 ? '#d8a43c' : t2 ? '#b8ae9c' : '#a59c8e', wrist: t2 }; let tips = [];
-    if (!fly) { A.part(g, 'wingF', { root: [wx + 2.4, wy - 1.6], out: 0.5 }); if (t3) solWing(Pw, wx + 1, wy + 3.4, 0, sz * 0.72, true, Object.assign({ tilt: 0.5 }, wo)); solWing(Pw, wx + 2.4, wy - 1.6, 1, sz * 0.84, true, Object.assign({ tilt: 0.5 }, wo)); A.part(g, 'wingN', { root: [wx - 0.4, wy], out: 0.5 }); tips = solWing(Pw, wx - 0.4, wy, 1, sz, false, Object.assign({ tilt: -0.08 + m.sw * 0.04 }, wo)); }
-    else { A.part(g, 'wingF', { root: [wx + 1.8, wy - 1.2], out: 0.95 }); if (t3) solWing(Pw, wx + 1, wy + 3.2, mode === 1 ? 2 : 1, sz * 0.72, true, Object.assign({ tilt: mode === 1 ? 0.1 : -0.55 }, wo)); solWing(Pw, wx + 1.8, wy - 1.2, mode, sz * 0.92, true, Object.assign({ tilt: mode === 1 ? 0.4 : 0.1 }, wo)); A.part(g, 'wingN', { root: [wx - 0.6, wy + 0.4], out: 0.95 }); tips = solWing(Pw, wx - 0.6, wy + 0.4, mode, sz * 1.04, false, wo); }
+    // wings behind the body: on the wing they beat, standing they are folded, half raised for a blow (bare: without them, for the views that paint their own: js/eight/winged.js)
+    const wy = -(ch[1] - 0.07 * h) - bobF, wroot = [ch[0] - 0.08 * h, wy], wlen = (big ? 37 : 27.5) * (1 + (tier - 1) * 0.08); let tips = [];
+    if (!pose.bare) { const W2 = Plumage.pairs({ f: wroot[0], y: wy, h, len: wlen, C: Plumage.angel(tier), pairs: t3 ? 2 : 1, beat: fly ? (mode === 1 ? [0.85, 0] : [-0.25, 1]) : null, open: !fly && pose.atk ? (pose.atk === 1 ? [0.7, 0.5] : [0.25, 0.4]) : null, lift: m.sw * 0.012 });
+      g.setTransform(1, 0, 0, 1, cx, fy); A.part(g, 'wingF', { root: [wroot[0] + 1, -wy], out: fly ? 0.95 : 0.5 }); for (const w of W2.far) Plumage.stamp(g, w, cx, fy, 'atop'); A.part(g, 'wingN', { root: [wroot[0], -wy], out: fly ? 0.95 : 0.5 }); for (const w of W2.near) Plumage.stamp(g, w, cx, fy, 'atop'); tips = W2.near[W2.near.length - 1].tips; }
     g.setTransform(1, 0, 0, 1, cx, fy + bobF);
     // far arm, legs
     A.part(g, 'armF'); KT.armOf(P, shF, elF, hdF, 0.046 * h * b, far, far, 0, plate ? { cuff: sh(full, -0.3) } : {}); if (plate) P.mus(shF[0] + 0.01 * h, shF[1], 0.06 * h * b, 0.05 * h, 0, sh(full, -0.3), 0.4); // (its pauldron with it, behind the chest)
@@ -135,9 +183,9 @@
     // light: halo, eyes, weapon, gilded primaries
     const U = (v, o) => (v + o) / K, ox = cx, oy = fy + bobF; halo(c, U(x - hr * 0.2, ox), U(y - hr * (t3 ? 2.35 : 1.85), oy), hr * (t3 ? 1.2 : 1.0) / K, s.haloC, t3);
     KT.eyeM(g, hr); g.fillStyle = '#ffffff'; g.fillRect(Math.round(x + hr * 0.42 + ox), Math.round(y + hr * 0.08 + oy), 2, 1); A.part(g, null); if (t2) glow(c, U(x + hr * 0.5, ox), U(y + hr * 0.1, oy), 1.5, '#fff6d0', 0.35);
-    for (const [a1, b1, r, col] of gl) glow(c, U(a1, ox), U(b1, oy), r, col, 0.35); if (t3) for (const [a1, b1] of tips) glow(c, a1 + ox / K, b1 + oy / K, 2, '#ffe8a0', 0.24);
+    for (const [a1, b1, r, col] of gl) glow(c, U(a1, ox), U(b1, oy), r, col, 0.35); if (t3) for (const [a1, b1] of tips) glow(c, (a1 + cx) / K, (b1 + fy) / K, 2, '#ffe8a0', 0.24);
     const mv = (v) => [v[0], v[1] + bobF], J2 = {}; for (const k in m.joints) J2[k] = Array.isArray(m.joints[k]) ? mv(m.joints[k]) : m.joints[k];
-    return { c, ax: cx, ay: fy, h: h + 2, face: { x: x + hr * 0.3 + ox, y: y + oy, r: hr * 1.45 }, joints: J2 };
+    return { c, ax: cx, ay: fy, h: h + 2, face: { x: x + hr * 0.3 + ox, y: y + oy, r: hr * 1.45 }, joints: J2, wroot };
   }
 
   // =====================================================================
@@ -204,39 +252,6 @@
     }
     const g = c.getContext('2d'), im = g.createImageData(w, h); im.data.set(res); g.putImageData(im, 0, 0);
   }
-  // a great feathered wing: primaries fanning from the wrist with darker tips, secondaries along the arm, two scalloped
-  // rows of coverts and a bright leading edge. Geometry from WING (mode 0 half-folded, 1 up-stroke, 2 down-stroke).
-  function solWing(P, sx, sy, mode, size, far, o = {}) {
-    const w = WING[mode] || WING[0], tl = o.tilt || 0, lerp = (a, b, t) => a + (b - a) * t, k = far ? -0.22 : 0, C = (hx) => (k ? sh(hx, k) : hx);
-    const base = C(o.base || '#e6e0d4'), mid = C(o.mid || '#d4cdc0'), tipC = C(o.tipC || '#a59c8e'), line = C('#6e6559'), lite = C('#fffdf7'), cov = C('#f4f0e8'), covD = C('#c2baac');
-    const A1 = w.a + tl, F1 = w.f + tl, E = [sx + Math.cos(A1) * w.al * size, sy + Math.sin(A1) * w.al * size];
-    const Wr = [E[0] + Math.cos(F1) * w.fl * size, E[1] + Math.sin(F1) * w.fl * size];
-    const at = (t) => (t < 0.5 ? [lerp(sx, E[0], t * 2), lerp(sy, E[1], t * 2)] : [lerp(E[0], Wr[0], t * 2 - 1), lerp(E[1], Wr[1], t * 2 - 1)]);
-    const feather = (r, d, L, fw, col, tip) => {
-      const ux = Math.cos(d), uy = Math.sin(d), qx = -uy, qy = ux, pt = (f, s2) => [r[0] + ux * L * f + qx * fw * s2, r[1] + uy * L * f + qy * fw * s2], T = pt(1, 0);
-      P.p([pt(0, 0.5), pt(0.7, 0.52), T, pt(0.85, -0.36), pt(0, -0.5)], col); // the vane
-      P.p([pt(0.6, 0.51), pt(0.7, 0.52), T, pt(0.85, -0.36), pt(0.6, -0.42)], tip); // its darker tip
-      P.l(...pt(0.08, -0.44), ...pt(0.88, -0.32), 0.85, line); // the shadowed trailing edge separates it from the next
-      P.l(...pt(0.06, 0.34), ...pt(0.6, 0.4), 0.8, lite); // the leading edge catches the light
-      return T;
-    };
-    const pl = (t) => { const a = w.pl, x = t * (a.length - 1), i = Math.min(a.length - 2, Math.floor(x)); return lerp(a[i], a[i + 1], x - i); };
-    const np = 7, ns = 8, tips = [];
-    for (let i = np - 1; i >= 0; i--) { const t = i / (np - 1); tips.push(feather(at(0.78 + t * 0.22), lerp(w.p0, w.p1, t) + tl, pl(t) * size * 1.05, size * 0.125, i % 2 ? base : mid, tipC)); }
-    for (let j = ns - 1; j >= 0; j--) { const t = j / (ns - 1); feather(at(0.04 + t * 0.76), lerp(w.s0, w.s1, t) + tl, lerp(w.sl[0], w.sl[1], t) * size, size * 0.135, j % 2 ? base : mid, sh(tipC, 0.1)); }
-    for (const [row, off] of [[0, 0.21], [1, 0.11]]) for (let i = 0; i <= 7; i++) { // coverts, the upper row brighter
-      const t = 0.05 + (i / 7) * 0.8, d = lerp(w.s0, w.s1, Math.min(1, t)) + tl, q = at(t), x = q[0] + Math.cos(d) * size * off, y = q[1] + Math.sin(d) * size * off;
-      P.e(x, y, size * (0.075 - row * 0.012), size * (0.06 - row * 0.01), row ? sh(cov, 0.03) : sh(cov, -0.03)); P.l(x - size * 0.05, y + size * 0.045, x + size * 0.05, y + size * 0.045, 0.8, covD); }
-    P.l(sx, sy, E[0], E[1], size * 0.12, cov); P.l(E[0], E[1], Wr[0], Wr[1], size * 0.1, cov); // the arm of the wing
-    P.l(sx, sy - size * 0.045, E[0], E[1] - size * 0.045, 0.9, lite); P.l(E[0], E[1] - size * 0.04, Wr[0], Wr[1] - size * 0.04, 0.85, lite);
-    if (o.wrist !== false) P.e(E[0], E[1], size * 0.045, size * 0.045, far ? '#a87c22' : '#e8b440'); // a gilded wrist
-    // (its bones, for the ragdoll: the arm of the wing, the primaries fanning from the hand, three strokes across the secondaries)
-    const out = tips.slice(0, 4), segs = [[sx, sy, E[0], E[1], size * 0.1], [E[0], E[1], Wr[0], Wr[1], size * 0.09]];
-    for (const T of tips) { const r = at(0.9); segs.push([r[0], r[1], T[0], T[1], size * 0.08]); }
-    for (const t of [0.2, 0.45, 0.7]) { const r = at(t), d = lerp(w.s0, w.s1, t) + tl, L = lerp(w.sl[0], w.sl[1], t) * size * 0.85; segs.push([r[0], r[1], r[0] + Math.cos(d) * L, r[1] + Math.sin(d) * L, size * 0.09]); }
-    out.segs = segs; out.root = [sx, sy];
-    return out;
-  }
   function solar(pose) {
     const s = ANGEL.solar, u = s.h / 16, b = s.build, fly = !!pose.wing, mode = fly ? pose.wing : 0, cast = !!pose.shoot;
     const [c] = cv(s.w, s.ch), layers = [];
@@ -249,22 +264,10 @@
       Ly.D = () => { if (!Ly.dc) { const [dc, dg, dP] = cv(s.w, s.ch); Ly.dc = dc; Ly.dg = dg; Ly.dP = dP; } return Ly.dP; }; layers.push(Ly); return Ly; };
     const S = SOL, flut = fly ? (mode === 1 ? 1 : -0.6) : sw * 0.4;
     // ---- four wings, two pairs, all behind the body: the great upper pair and a smaller lower pair beating out of phase ----
-    const size = 15.5 * u, wsx = cx - tW * 0.25, wsy = shY - 0.2 * u, alt = mode === 1 ? 2 : mode === 2 ? 1 : 0, wingTips = [], wingsR = [];
-    const WF = layer(null, { line: '#3a342e', pt: ['wingF', { root: [wsx + 1.8 * u, wsy - 1.8 * u], out: fly ? 0.95 : 0.5 }] }), WL = fly ? layer(null, { line: '#3a342e', pt: ['wingN', { root: [wsx + 0.2 * u, wsy + 3.2 * u], out: 0.95, pair: 'low' }] }) : null, WN = layer(null, { line: '#3a342e', pt: ['wingN', { root: [wsx - 0.4 * u, wsy], out: fly ? 0.95 : 0.5 }] }); // (WL: in flight the near lower wing is a sheet of its own, js/turn.js)
-    // On the ground the upper pair stands raised and spread up behind the shoulders (as in its portrait) and the lower pair
-    // hangs half-folded down its back, so all four read at once; in flight both pairs beat, out of phase, and each far wing
-    // is turned a little off its near twin so its feathers show past it
-    if (!fly) {
-      wingsR.push(solWing(WF.P, wsx + 2.6 * u, wsy - 2.0 * u, 1, size * 0.72, true, { tilt: 0.72 })); // upper pair, far: raised over the shoulders, fanning up beyond the head
-      wingsR.push(solWing(WF.P, wsx + 1.4 * u, wsy + 2.8 * u, 0, size * 0.64, true, { tilt: 0.62 })); // lower pair, far
-      wingsR.push(solWing(WN.P, wsx + 0.2 * u, wsy + 3.0 * u, 0, size * 0.74, false, { tilt: 0.36 })); // lower pair, near: hangs down the back
-      wingsR.push(solWing(WN.P, wsx - 0.4 * u, wsy - 0.6 * u, 1, size * 0.82, false, { tilt: 0.04 })); wingTips.push(...wingsR[3]); // upper pair, near: raised and swept back, so the pair spreads in a V
-    } else {
-      wingsR.push(solWing(WF.P, wsx + 1.8 * u, wsy - 1.8 * u, mode, size * 0.88, true, { tilt: mode === 1 ? -0.62 : -0.42 })); // upper pair, far: turned back past the near one
-      wingsR.push(solWing(WF.P, wsx + 1.2 * u, wsy + 2.6 * u, alt, size * 0.62, true, { tilt: alt === 1 ? -0.7 : 0.5 })); // lower pair, far
-      wingsR.push(solWing(WL.P, wsx + 0.2 * u, wsy + 3.2 * u, alt, size * 0.68, false, { tilt: alt === 1 ? -0.4 : 0.2 })); // lower pair, near
-      wingsR.push(solWing(WN.P, wsx - 0.6 * u, wsy + 0.4 * u, mode, size, false, { tilt: 0 })); wingTips.push(...wingsR[3]); // upper pair, near
-    }
+    // Standing, the great pair is folded over the lesser one in a deep bundle down its back, and half raised when it strikes or casts
+    const wroot = [-tW * 0.3 * K, (fy - shY + 0.3 * u) * K], W4 = pose.bare ? { far: [], near: [] } : Plumage.pairs({ f: wroot[0], y: wroot[1], h: s.h * K, len: 46 * K / G.SCALE, C: Plumage.angel(1, true), pairs: 2, beat: fly ? (mode === 1 ? [0.85, 0] : [-0.25, 1]) : null, open: !fly && (cast || pose.atk) ? (cast ? [0.75, 0.3] : pose.atk === 1 ? [0.7, 0.5] : [0.25, 0.4]) : null, lift: sw * 0.012 });
+    const wingTips = W4.near.length ? W4.near[1].tips.map(([x, y]) => [cx + x / K, fy + y / K]) : [], lay = (w, name, o) => { Plumage.stamp(layer(null, { line: '#3a342e', pt: [name, Object.assign({ root: [cx + wroot[0] / K, fy - wroot[1] / K], out: fly ? 0.95 : 0.5 }, o)] }).g, w, cx * K, fy * K); };
+    for (const w of W4.far) lay(w, 'wingF'); W4.near.forEach((w, i) => lay(w, 'wingN', i || !fly ? null : { pair: 'low' })); // (in flight the near lower wing is a sheet of its own, js/turn.js)
     // ---- the far arm hangs at the front edge of the chest, fist clenched (thrust forward instead when casting) ----
     pt = ['armF']; if (!cast) {
       const back = fly ? 0.6 : 0.4 + sw * 0.4, bsx = cx + tW * 0.36, ex = bsx + Math.sin(back) * 2.6 * u, ey = shY + Math.cos(back) * 2.6 * u, hx2 = bsx + Math.sin(back) * 4.9 * u, hy2 = shY + Math.cos(back) * 4.9 * u;
@@ -288,8 +291,9 @@
       [hx - hr * 1.0 - hs * 1.2 * u, hy + hr * 2.4], [hx - hr * 0.55, hy + hr * 1.6], [hx - hr * 0.1, hy + hr * 0.5]], '#fff');
     const hd = hb.D(); for (let k = 0; k < 4; k++) { const t = k / 3; hd.l(hx - hr * (0.5 + t * 0.35), hy - hr * (0.5 - t * 0.2), hx - hr * (1.1 + t * 0.4) - hs * (1 + t * 0.6) * u, hy + hr * (1.4 + t * 0.7), 0.8, k % 2 ? '#3a1408' : '#a84c22'); } // strands
     // ---- legs: wrapped leather boots below the robe (striding on the ground, trailing together in flight) ----
+    const GA = !fly && G.Gait && G.Gait.two(pose, { k: K, A: legL * 0.62, up: 1.9 * u, leg: legL, bob: 0, n: 0, f: 0.4 * u, L: 3.2 * u, fc: 0.6 * u, kind: 'boot' }); // (walking, js/gait.js)
     const leg = (ox, lean, near) => {
-      const kx = cx + ox + lean * 0.45, ky = hipY + legL * 0.52, fx2 = cx + ox + lean, fyy = fy - bob * 0.2 - (fly ? 0.8 * u : 0);
+      const Fg = GA && (near ? GA.n : GA.f), fx2 = Fg ? cx + Fg.X : cx + ox + lean, fyy = Fg ? fy + Fg.y : fy - bob * 0.2 - (fly ? 0.8 * u : 0), [kx, ky] = Fg ? G.Gait.knee(cx + ox * 0.5, hipY, fx2, fyy, legL * 0.54, legL * 0.5, 1) : [cx + ox + lean * 0.45, hipY + legL * 0.52];
       pt = [near ? 'legN' : 'legF']; const L = layer(S.leather, { bias: near ? 0 : -0.7 }); L.P.l(cx + ox, hipY, kx, ky, 1.9 * u * b, '#fff'); L.P.l(kx, ky, fx2, fyy, 1.75 * u * b, '#fff');
       if (fly) L.P.p([[fx2 - 1 * u, fyy - 1.4 * u], [fx2 + 1.5 * u, fyy + 0.4 * u], [fx2 - 0.8 * u, fyy + 0.6 * u]], '#fff');
       else L.P.p([[fx2 - 1.1 * u, fy - 1.9 * u], [fx2 + 1.1 * u, fy - 1.9 * u], [fx2 + 2 * u, fy - 0.4 * u], [fx2 + 1.8 * u, fy], [fx2 - 1.1 * u, fy]], '#fff');
@@ -385,8 +389,8 @@
     const joints = { neck: rl(hx - 0.2 * u, tTop + 0.2 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr: hr * 1.15 * K, tw: tW * 0.55 * K, aw: 0.95 * u * b * K, lw: 0.95 * u * b * K, robe: true,
       shF: rl(fsx, shY), elF: rl(ex2, ey2), haF: rl(hX, hY), shB: cast ? rl(csx, csy) : rl(bsx, shY), elB: cast ? rl((csx + chx) / 2, (csy + chy) / 2 + 0.7 * u) : rl(bex, bey), haB: cast ? rl(chx, chy) : rl(bhx, bhy),
       wpn: [wp0[0], wp0[1], wp1[0], wp1[1], bw * 0.6 * K],
-      wings: wingsR.map((r) => ({ at: rl(...r.root), near: false, segs: r.segs.map(([x0, y0, x1, y1, w]) => [...rl(x0, y0), ...rl(x1, y1), w * K]) })) }; // (all four wings sit behind the body, each hinged at its root)
-    return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.2)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K }, joints };
+      wings: W4.far.concat(W4.near).map((r) => ({ at: r.root, near: false, segs: r.segs })) }; // (all four wings sit behind the body, each hinged at its root)
+    return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.2)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K }, joints, wroot };
   }
 
   // =====================================================================
@@ -419,20 +423,11 @@
       Ly.D = () => { if (!Ly.dc) { const [dc, dg, dP] = cv(W0, CH); Ly.dc = dc; Ly.dg = dg; Ly.dP = dP; } return Ly.dP; }; layers.push(Ly); return Ly; };
     const flut = fly ? (mode === 1 ? 1 : -0.6) : sw * 0.4, trim = t2 ? '#e8b440' : null;
     const metal = t3 ? S.gold : t2 ? S.steel : LWR.wood, stole = LWR.stole[T];
-    // ---- one pair of feathered wings behind the body: raised in a V on the ground, beating in flight ----
-    const size = (12 + (t2 ? 1.6 : 0) + (t3 ? 1.6 : 0)) * u, wsx = cx - tW * 0.25, wsy = shY - 0.2 * u, wingTips = [];
-    const wo = { tipC: t3 ? '#d8a43c' : t2 ? '#b8ae9c' : '#a59c8e', wrist: t2 };
-    const WF = layer(null, { line: '#3a342e', pt: ['wingF', { root: [wsx + 1.8 * u, wsy - 1.6 * u], out: fly ? 0.95 : 0.5 }] }), WN = layer(null, { line: '#3a342e', pt: ['wingN', { root: [wsx - 0.4 * u, wsy], out: fly ? 0.95 : 0.5 }] });
-    if (heal === 2) { // wings flung wide and high as the light pours down
-      solWing(WF.P, wsx + 2.2 * u, wsy - 1.6 * u, 1, size * 0.86, true, Object.assign({ tilt: 0.55 }, wo));
-      wingTips.push(...solWing(WN.P, wsx - 0.4 * u, wsy - 0.4 * u, 1, size, false, Object.assign({ tilt: -0.15 }, wo)));
-    } else if (!fly) { // on the ground the pair stands raised behind the shoulders, spread in a V
-      solWing(WF.P, wsx + 2.4 * u, wsy - 1.8 * u, 1, size * 0.76, true, Object.assign({ tilt: 0.74 }, wo)); // far wing, fanning up beyond the head
-      wingTips.push(...solWing(WN.P, wsx - 0.4 * u, wsy - 0.2 * u, 1, size * 0.86, false, Object.assign({ tilt: heal ? -0.1 : 0.06 + sw * 0.04 }, wo))); // near wing, swept back
-    } else {
-      solWing(WF.P, wsx + 1.8 * u, wsy - 1.6 * u, mode, size * 0.9, true, Object.assign({ tilt: mode === 1 ? -0.6 : -0.4 }, wo));
-      wingTips.push(...solWing(WN.P, wsx - 0.6 * u, wsy + 0.4 * u, mode, size, false, Object.assign({ tilt: 0 }, wo)));
-    }
+    // ---- one pair of feathered wings behind the body: folded on the ground, beating in flight ----
+    const wroot = [-tW * 0.3 * K, (fy - shY + 0.3 * u) * K], W2 = pose.bare ? { far: [], near: [] } : Plumage.pairs({ f: wroot[0], y: wroot[1], h: 18 * K, len: [26, 29, 32.5][T - 1], C: Plumage.angel(T), pairs: 1, beat: fly ? (mode === 1 ? [0.85, 0] : [-0.25, 1]) : null, lift: sw * 0.012,
+      open: fly ? null : heal === 2 ? [1, 0.05] : heal || cast ? [0.75, 0.35] : atk ? (atk === 1 ? [0.7, 0.5] : [0.25, 0.4]) : null }); // (flung wide and high as the light pours down)
+    const wingTips = W2.near.length ? W2.near[0].tips.map(([x, y]) => [cx + x / K, fy + y / K]) : [];
+    for (const [L, name] of [[W2.far, 'wingF'], [W2.near, 'wingN']]) for (const w of L) Plumage.stamp(layer(null, { line: '#3a342e', pt: [name, { root: [cx + wroot[0] / K, fy - wroot[1] / K], out: fly ? 0.95 : 0.5 }] }).g, w, cx * K, fy * K);
     // ---- long pale-gold hair down the back (streaming in flight) ----
     pt = ['mane', { zs: 1.2 }]; const hb = layer(LWR.hair, { bias: -0.2, noise: 0.45 }), hs = fly ? 1.5 : 0.7 + sw * 0.2;
     hb.P.p([[hx + hr * 0.1, hy - hr * 0.95], [hx - hr * 1.0, hy - hr * 0.6], [hx - hr * 1.45 - hs * u, hy + hr * 0.9], [hx - hr * 1.35 - hs * 1.7 * u, hy + hr * 2.4],
@@ -447,8 +442,9 @@
       const sl = layer(LWR.robe, { bias: -0.7 }); sl.P.l(ex, ey, hx2, hy2, 1.5 * u * b, '#fff'); if (trim) sl.D().l(hx2 - (hx2 - ex) * 0.2, hy2 - (hy2 - ey) * 0.2, hx2 - (hx2 - ex) * 0.05, hy2 - (hy2 - ey) * 0.05, 1.3 * u, '#a87c22');
       layer(LWR.skin, { bias: -0.5 }).P.e(hx2 + 0.2 * u, hy2 + (heal ? -0.2 : 0.4) * u, 0.95 * u, 1.0 * u, '#fff'); }
     // ---- feet below the hem: bare, with gold sandal straps (pointed and trailing in flight) ----
+    const GA = !fly && G.Gait && G.Gait.two(pose, { k: K, A: legL * 0.5, up: 1.5 * u, leg: legL, bob: 0, n: 0, f: 0.4 * u, L: 2.8 * u, fc: 0.5 * u, kind: 'bare' }); // (walking, js/gait.js)
     const foot = (ox, lean, near) => {
-      pt = [near ? 'legN' : 'legF']; const fx2 = cx + ox + lean, fyy = fy - bob * 0.2 - (fly ? 0.8 * u : 0), L = layer(LWR.skin, { bias: near ? 0 : -0.7 });
+      pt = [near ? 'legN' : 'legF']; const Fg = GA && (near ? GA.n : GA.f), fx2 = Fg ? cx + Fg.X : cx + ox + lean, fyy = Fg ? fy + Fg.y : fy - bob * 0.2 - (fly ? 0.8 * u : 0), L = layer(LWR.skin, { bias: near ? 0 : -0.7 });
       L.P.l(cx + ox + lean * 0.5, hipY + legL * 0.55, fx2, fyy - 0.6 * u, 1.3 * u * b, '#fff');
       if (fly) L.P.p([[fx2 - 0.8 * u, fyy - 1.2 * u], [fx2 + 1.4 * u, fyy + 0.5 * u], [fx2 - 0.6 * u, fyy + 0.4 * u]], '#fff');
       else L.P.p([[fx2 - 0.9 * u, fy - 1.3 * u], [fx2 + 0.9 * u, fy - 1.4 * u], [fx2 + 1.9 * u, fy - 0.3 * u], [fx2 + 1.7 * u, fy], [fx2 - 0.9 * u, fy]], '#fff');
@@ -539,7 +535,7 @@
     glow(c, lx, ly, (lit ? 5 : 2.6) * u * (t3 ? 1.15 : 1), '#fff2a0', lit ? 0.55 : 0.3); if (lit) glow(c, lx, ly, 2.0 * u, '#ffffff', 0.75);
     if (t3) for (const [x, y] of wingTips) glow(c, x, y, 2 * u, '#ffe8a0', 0.22);
     if (heal === 2) glow(c, cx, tTop + tH * 0.4, 9 * u, '#fff6c0', 0.12);
-    return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.3)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K }, tip: [(lx - cx) * K, (ly - fy) * K] };
+    return { c, ax: cx * K, ay: fy * K, h: (fy - (hy - hr * 2.3)) * K, face: { x: (hx + 0.2 * u) * K, y: hy * K, r: hr * 1.2 * K }, tip: [(lx - cx) * K, (ly - fy) * K], wroot };
   }
 
   // =====================================================================
@@ -672,15 +668,7 @@
     const hide = T === 1 ? '#c8703a' : T === 2 ? '#7a5a8c' : '#8c4a5e', iris = T === 1 ? '#3aa0ff' : T === 2 ? '#ffb43a' : '#ff3a3a';
     // feeding tentacles (gazer)
     A.part(g, 'flat', { t: 1 }); if (T === 2) for (let i = 0; i < 4; i++) { const x0 = cx - R * 0.5 + i * R * 0.33; for (let s2 = 0; s2 < 6; s2++) P.e(x0 + Math.sin(s2 * 0.8 + ph + i) * 1.2, cy + R * 0.7 + s2 * 1.6, 1.1 - s2 * 0.12, 1.1, sh(hide, -0.15)); }
-    // eyestalks behind the body
-    A.part(g, 'stalks', { bill: true, t: 1.2 }); const stalks = [4, 6, 10][T - 1];
-    const stalkEyes = [];
-    for (let i = 0; i < stalks; i++) {
-      const base = -Math.PI * 0.95 + (i / (stalks - 1)) * Math.PI * 0.9, len = R * (T === 3 ? 1.15 : 0.9) * (0.8 + ((i * 37) % 5) * 0.08);
-      let x = cx + Math.cos(base) * R * 0.75, y = cy + Math.sin(base) * R * 0.75, a = base;
-      for (let s2 = 0; s2 < 6; s2++) { a += Math.sin(ph * 1.57 + i * 1.3) * 0.12 + (i % 2 ? 0.05 : -0.05); x += Math.cos(a) * len / 6; y += Math.sin(a) * len / 6; P.e(x, y, 1.25 - s2 * 0.08, 1.25 - s2 * 0.08, s2 % 2 ? hide : sh(hide, -0.12)); }
-      P.e(x, y, 1.9, 1.7, sh(hide, -0.1)); stalkEyes.push([x, y]);
-    }
+    // (its eyestalks: js/watcher.js, over the bare body)
     // body sphere with 4-tone shading and chitin plates
     A.part(g, 'body', { zs: 1 }); P.e(cx, cy, R, R, sh(hide, -0.35)); P.e(cx - R * 0.08, cy - R * 0.1, R * 0.9, R * 0.88, hide); P.e(cx - R * 0.28, cy - R * 0.32, R * 0.55, R * 0.48, sh(hide, 0.14)); P.e(cx - R * 0.45, cy - R * 0.5, R * 0.22, R * 0.18, sh(hide, 0.32));
     if (T === 3) for (let i = 0; i < 5; i++) { const a = -2.6 + i * 0.5; P.l(cx + Math.cos(a) * R * 0.55, cy + Math.sin(a) * R * 0.55, cx + Math.cos(a) * R * 0.95, cy + Math.sin(a) * R * 0.95, 0.8, sh(hide, -0.4)); }
@@ -695,12 +683,10 @@
     P.e(ex, ey, er * 1.25, er * 1.05, sh(hide, -0.25));
     P.e(ex, ey, er, er * 0.82, '#f8f0dc'); P.e(ex + er * 0.25, ey, er * 0.62, er * 0.62, iris); P.e(ex + er * 0.3, ey, er * 0.22, er * 0.52, '#0c0606');
     P.p([[ex - er * 1.25, ey - er * 0.4], [ex + er * 1.25, ey - er * 0.6], [ex + er * 1.2, ey - er * 1.05], [ex - er * 1.2, ey - er * 1.0]], sh(hide, -0.05)); // brow lid
-    A.part(g, 'stalks', { bill: true, t: 1.2 }); for (const [x, y] of stalkEyes) { P.e(x + 0.3, y, 1.2, 1.0, '#f4ecd8'); P.px(x + 0.7, y, '#140808'); }
     A.finish(c, { seed: 300 + T * 11 + ph + atk * 7, noise: 0.1, outline: '#1a0a10' });
     glow(c, ex + er * 0.3, ey, er * (atk ? 2.6 : 1.6), T === 3 ? '#ff5a5a' : iris, atk ? 0.45 : 0.25);
-    for (const [x, y] of stalkEyes) px(c, x + 0.6, y - 0.4, '#ffffff', 0.6, 0.6);
-    if (atk === 2) for (const [x, y] of stalkEyes.slice(0, 3)) glow(c, x, y, 3, '#c8ff9a', 0.4);
-    return { c, ax: cx * K, ay: fy * K, h: (fy - cy + R * 1.9) * K, face: { x: ex * K, y: ey * K, r: er * 1.6 * K } };
+    const f = { c, ax: cx * K, ay: fy * K, h: (fy - cy + R * 1.9) * K, face: { x: ex * K, y: ey * K, r: er * 1.6 * K } }, geo = G.StalkEyes.geo(0, (cy - fy) * K, R * K, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 1, 0); geo.eye = [(ex - cx) * K, (ey - fy) * K, er * 1.15 * K, er * 1.02 * K];
+    return G.StalkEyes.dress(f, T, geo, ph, atk === 2 ? 0.6 : 0);
   }
 
   // Mind flayer: tall robed humanoid, octopoid head with blank white eyes and four face-tentacles over the chest.
@@ -1014,7 +1000,8 @@
   const RAYS = { disintegrate: '#7dff5a', frost: '#9ae8ff', sleep: '#c8b0ff', poison: '#a8d040', charm: '#ff7ad8' };
   function fireRay(api, u, v, kind, tier) {
     if (!v || !v.alive) return;
-    C.beam(api, u.x + u.face * u.rad * 0.6, u.y, C.eyeZ(u), v.x, v.y, (v.alt || 0) + (v.z || 0) + v.spr.h * 0.5, RAYS[kind], kind === 'disintegrate' ? 3 : 2);
+    const m = G.StalkEyes ? G.StalkEyes.fire(u, v, kind) : null; // (the eye that has this ray lunges and fires: js/watcher.js)
+    C.beam(api, m ? u.x + m.dx : u.x + u.face * u.rad * 0.6, u.y, m ? (u.alt || 0) + (u.z || 0) + m.dz : C.eyeZ(u), v.x, v.y, (v.alt || 0) + (v.z || 0) + v.spr.h * 0.5, RAYS[kind], kind === 'disintegrate' ? 3 : 2);
     const P = C.ap(u);
     if (kind === 'disintegrate') { api.damage(u, v, P * (tier >= 3 ? 3.2 : 2.3), { pierce: true, explode: true, type: 'acid' }); if (!v.alive) api.text(v.x, v.y - 18, 'DISINTEGRATED', '#9aff7a', 1.1); }
     else if (kind === 'frost') { api.damage(u, v, P * 0.7, { type: 'frost' }); C.status(api, v, 'frost', 3, 1, u); C.status(api, v, 'frost', 3, 1, u); }
@@ -1027,7 +1014,7 @@
     const es = api.enemies(u).filter((v) => !(v.invis > 0)).sort((a, b) => api.dist(u, a) - api.dist(u, b)).slice(0, Math.max(n + 2, 4));
     if (!es.length) return;
     const shots = []; for (let i = 0; i < n; i++) shots.push([es[i % es.length], kinds[(Math.random() * kinds.length) | 0]]);
-    let fired = 0; api.S.play('zap');
+    let fired = 0; api.S.play('zap'); if (G.StalkEyes) G.StalkEyes.aim(u, shots);
     api.channel(u, 0.14 * n + 0.1, (api, u, dt, el) => { while (fired < n && el >= fired * 0.14) { const [v, k] = shots[fired++]; fireRay(api, u, v, k, tier); } });
   };
   PAS.beholder = {

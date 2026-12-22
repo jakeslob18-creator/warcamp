@@ -723,6 +723,19 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - money units cost 1 (Coin Baron and Coinheart Golem 2) and always turn a profit (G.ECON, armyCost)
 - drake rider redrawn; packs are empty once their cards are out; (+x) interest beside your gold in the shop; bigger sandbox cards; tier diamonds with room between them; the team banner sits inside its plates; map dice
 
+## v0.9.26
+- text: the game's own pixel letters everywhere (js/pixfont.js): G.FONT_H = the heavy cut (buttons, headings), G.FONT = the slim cut (descriptions, names), bare numbers = pixNum. The canvas measures and paints them itself, letters are whole screen pixels
+- walking: bodies glide by the screen's pixels (fx.js drawUnit, PX) over 12-32 pictures a stride, no more holding still and jumping (js/gait.js)
+- plants: 13 units, trait Plants [2, 4] "Overgrowth" (js/units/plants*.js, js/eight/plants*.js); the treant is one of them, the Gorgebloom is rooted
+- relics in three grades: lesser (silver, $14), plain (gold, $20), greater (platinum, $32; only once you own its lesser twin, which it replaces); 9 new ones; species relics (js/relics.js, in the trait's details once owned) and a rare yellow relic pack ($15)
+- shop: rerolls start at $5; interest is counted last, after all the money a win pays, and shown (+x) beside your gold in the fight, too; gems work on spells and can be sold
+- team size 6 + 2 a stage; mythics take 10; enemy budgets follow (ENEMY_CURVE)
+- the Coinheart Golem: 30 % less health, more attack; dragons' attacks evened out
+- the Watcher's eyestalks live one by one (js/watcher.js); flyers that shoot float backwards with their face to the foe
+- spiders: feet spread on the ground in the side view, the hourglass on top; black dragon: a stegosaurus' tail; dragon wings folded far back; legs without gaps in flight; the siege mech leaves the outline of its feet
+- encyclopedia: room round every text; scroll bars can be dragged (G.scrollBar)
+- whoever stands lower on the field is in front; landing flyers blow dust; bubbles stay off the shore
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

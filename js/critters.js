@@ -340,7 +340,7 @@
       B.onHit = (t, src, o) => { try { onHit(C, t, src, o); } catch (e) {} };
       if (B.FX && B.FX.explosion) { const ex0 = B.FX.explosion; B.FX.explosion = function (x, y, r, ...a) { try { onBlast(C, x, y, r || 10); } catch (e) {} return ex0.call(this, x, y, r, ...a); }; }
       if (B.api && B.api.breathPass) { const bp0 = B.api.breathPass; B.api.breathPass = (u, t, dt, o) => { const P = bp0(u, t, dt, o); try { if (P && P.on) onCone(C, P.ox, P.oy, P.ang, (o && o.len) || 90, 0.42); } catch (e) {} return P; }; }
-      const td0 = B.T.drawables; B.T.drawables = (time) => { const l = td0(time); for (const c of C.list) if (!c.dead && !c.gone) l.push({ y: c.y + (c.alt > 6 ? 60 : 0) - 0.3, draw: (ctx) => drawCritter(C, ctx, c, time) }); if (C.puffs.length) l.push({ y: 1e6, draw: (ctx) => drawPuffs(C, ctx) }); return l; };
+      const td0 = B.T.drawables; B.T.drawables = (time) => { const l = td0(time); for (const c of C.list) if (!c.dead && !c.gone) l.push({ y: c.y - 0.3, draw: (ctx) => drawCritter(C, ctx, c, time) }); if (C.puffs.length) l.push({ y: 1e6, draw: (ctx) => drawPuffs(C, ctx) }); return l; };
       (B.groundFx = B.groundFx || []).push({ draw: (ctx, bt, time) => { drawGround(C, ctx, time); return true; } });
     } catch (e) { console.warn('critters', e); }
     return B;

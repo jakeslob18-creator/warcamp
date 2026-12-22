@@ -10,6 +10,7 @@ G.Battle = function (cfg) {
   const T = G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress, w: cfg.w, h: cfg.h, ship: cfg.ship, scene: cfg.scene });
   // player relics that act in combat (team 0 only)
   const REL = new Set(cfg.relics || (G.Run && G.Run.s && G.Run.s.relics) || []);
+  const MED = REL.has('fieldmedic') ? 0.015 : REL.has('bandage') ? 0.007 : 0;
   const B = { T, units: [], proj: [], parts: [], decals: [], items: [], texts: [], bolts: [], rings: [],
     beams: [], rises: [], time: 0, over: false, winner: -1, endT: 0, shake: 0, started: false, traits: [[], []], tv: [{}, {}], tlv: [{}, {}] };
   const FX = G.FX(B, R); B.FX = FX;
@@ -51,7 +52,7 @@ G.Battle = function (cfg) {
     return A.sprite('footman', tier);
   }
   const tierVal = (v, tier) => (Array.isArray(v) ? (v[tier - 1] != null ? v[tier - 1] : v[v.length - 1]) : v);
-  const yTopOf = (u) => Math.max(Y0, 26 + (u.big ? 62 : u.spr.h > 40 ? 30 : 0)); // tall sprites stop short of the top edge (they'd be drawn off the field)
+  const yTopOf = (u) => Math.max(Y0, 26 + (u.def && u.def.rooted ? u.spr.h : u.big ? 62 : u.spr.h > 40 ? 30 : 0)); // tall sprites stop short of the top edge (they'd be drawn off the field)
   // The enemy's base (their palisade, a fortress, the boss's castle, a den's cliff) is a wall: a whole body stays on this side
   // of it, not only its feet. bodyOf: how far the drawn body reaches behind and in front of its feet; maxX: the furthest
   // right a unit can stand at depth y (a long tail or a raised weapon may still brush the stones)
@@ -127,6 +128,7 @@ G.Battle = function (cfg) {
     if (r === 'Dragonkind' && v.Dragonkind) { u.fireRes = v.Dragonkind; u.burnHit = lv.Dragonkind >= 2 ? 3 : 1.5; }
     if (r === 'Giants' && v.Giants) { u.maxhp *= 1 + v.Giants; u.hp = u.maxhp; u.stunImm = lv.Giants >= 2; }
     if (r === 'Beasts' && v.Beasts) u.ls += v.Beasts;
+    if (r === 'Plants' && v.Plants) { u.overgrow = v.Plants; u.overgrowLv = lv.Plants; } // (where it falls, brambles spring up: G.overgrowth, js/units/plants.js)
     if (r === 'Undead' && v.Undead) { u.undeadRise = v.Undead; if (lv.Undead >= 2) u.atk *= 1.15; }
     if (r === 'Demons' && v.Demons) { u.burnHit = Math.max(u.burnHit, v.Demons); if (lv.Demons >= 2) u.vsBurn = 0.2; }
     if (r === 'Angels' && v.Angels) u.angelAura = v.Angels;
@@ -143,6 +145,7 @@ G.Battle = function (cfg) {
     if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; u.shiftHeal = (lv.shapeshifter >= 2 ? 0.5 : 0.25) * (u.def.druid ? 0.4 : 1); } // druids: +10% / +20%
     if (c === 'support' && v.support) { u.supportAura = v.support; u.supportArmor = lv.support >= 2 ? 5 : 0; }
     if (u.apMul2) u.ap *= u.apMul2;
+    if (u.team === 0 && REL.size && G.SR) G.SR.unit(u, REL); // the species relics (js/relics.js)
     u.hpMul = u.maxhp / Math.max(1, G.tierStats(u.def, u.card.tier || 1).hp);
   }
   function applyTraits(team, list) {
@@ -238,12 +241,14 @@ G.Battle = function (cfg) {
     if (ty === 'fire' && u.fireRes) r = Math.max(r, u.fireRes);
     if (ty === 'poison' && u.poisonImm) r = 1;
     r = Math.max(0, Math.min(1, r));
+    if (ty === 'fire' && r <= 0 && u.def.race === 'Plants') return -G.PLANT_FIRE; // plants burn: fire (and burning) hurts them 25% more
     // no stalemates: as a fight drags on, resistances and immunities wear thin (from 25 s on, down to 40% of themselves by
     // about 80 s), so two armies immune to each other's damage still grind each other down before sudden death
     if (r > 0 && B.time > G.RESIST_FADE.from) { const k = Math.min(G.RESIST_FADE.max, (B.time - G.RESIST_FADE.from) / G.RESIST_FADE.over); r *= 1 - k;
       if (!u._fadeShown && k > 0.15 && r < 0.9) { u._fadeShown = true; FX.text(u.x, u.y - (u.z || 0) - u.spr.h - 14, 'RESIST FADING', '#c8b0ff', 0.9); } }
     return r;
   }
+  if (G.PLANT_FIRE == null) G.PLANT_FIRE = 0.25;
   G.RESIST_FADE = G.RESIST_FADE || { from: 25, over: 90, max: 0.6 }; // tunable
   function clearStatus(u) { u.status = {}; u.burn = 0; u.burnDps = 0; }
   function applyStatus(u, type, dur, power, src) {
@@ -310,6 +315,7 @@ G.Battle = function (cfg) {
     if (src && src.vsBurn && t.burn > 0) eff *= 1 + src.vsBurn;
     if (t.status.frozen > 0) eff *= 1.5; // frozen solid: frail, every blow hits half again as hard
     if (o.crit) eff *= o.crit;
+    if (type && t.def.absorb === type) { const h0 = t.hp; healQ(t, eff * 0.6, t); if (t.hp > h0) FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, '+' + Math.max(1, Math.round(t.hp - h0)), '#7dffa0', 1); FX.sparkle(t.x, t.y - t.spr.h * 0.5, '#cfe4ff', 5); return 0; } // (what would burn it feeds it: the Shambling Mound and lightning)
     if (type) { const rs = resistOf(t, type); eff *= 1 - rs;
       if (rs >= 1) { // fully immune to this damage type: a muted IMMUNE instead of a number (at most twice a second per unit)
         if (!(t._immT > B.time)) { t._immT = B.time + 0.5; B.texts.push({ x: t.x, y: t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.5 - 6, s: 'IMMUNE', c: '#7a7484', sz: 1, t: 0.9, vy: -22 }); }
@@ -334,6 +340,7 @@ G.Battle = function (cfg) {
       const ls = src.ls + buffSum(src, 'ls'); if (ls) healQ(src, eff * ls, src);
       if (src.burnHit && !o.fire && t.alive) applyStatus(t, 'burn', src.burnHit, 0, src);
       if (src.manaDrain && t.manaMax) t.mana = Math.max(0, t.mana - src.manaDrain);
+      if (src.sr && t !== src) G.SR.hit(B.api, src, t, eff, o);
     }
     runPassive(t, 'onDamaged', src, eff);
     if (t.bloodrage && !t.raged && t.hp > 0 && t.hp < t.maxhp * 0.5) { t.raged = true; FX.text(t.x, t.y - t.spr.h - 14, 'BLOODRAGE', '#ff4a3a', 1.1); }
@@ -347,6 +354,7 @@ G.Battle = function (cfg) {
   }
   function kill(t, src, eff, o) {
     o = o || {}; let pd = null;
+    if (t.team === 0 && REL.size && !t.swallowed && G.SR && G.SR.deny(B.api, t, REL)) return;
     if (!t.swallowed) {
       pd = runPassive(t, 'onDeath', src); // true: it cheated death. 'vanish': it dies, but the passive plays its own exit (no corpse)
       if (pd && pd !== 'vanish') { if (t.hp <= 0) t.hp = 1; return; }
@@ -372,15 +380,18 @@ G.Battle = function (cfg) {
     if (src && src.alive && src.manaMax) gainMana(src, 8);
     for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { const fz = v.buffs.find((x) => x.src === 'gobFrenzy'); if (fz) fz.t = 3; else v.buffs.push({ k: 'aspd', v: 1.5, t: 3, src: 'gobFrenzy' }); /* refreshed, never stacked: a swarm losing ten goblins doesn't go 50x faster */ if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }
     // plague: victims of infected units rise as weakened zombies on the infector's team
-    if (infects && !gib && !['Constructs', 'Undead', 'Angels'].includes(t.def.race))
+    if (infects && !gib && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race))
       B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: src.team, uid: (src.card && src.card.uid) || 'z' });
+    if (t.overgrow && G.overgrowth && pd !== 'vanish') G.overgrowth(B.api, t); // the Plants' trait: brambles where it fell
     runPassive(src, 'onKill', t);
+    if (REL.size && G.SR) G.SR.kill(B.api, t, src, REL);
   }
   // badly hurt, by material: blood / ichor drips, a treant's falling leaves and weeping sap, a machine's sparking joints
   // and a smoking vent, stone grit and flakes, bone dust, meltwater, embers, a mimic's dropped coin, a spirit's wisps
   function hurtFx(u) {
     const mat = G.matOf(u.def), x = u.x + (R() - 0.5) * u.rad * 1.2, z = u.alt + u.z + u.spr.h * (0.25 + R() * 0.5), hl = G.hurtLvl(u), top = u.alt + u.z + u.spr.h * 0.85;
-    if (mat === 'flesh' || mat === 'undead' || mat === 'ichor') FX.drip(x, u.y, z, G.bloodOf(u.def)[1]);
+    if (mat === 'plant' && R() < 0.4) FX.leaf(x, u.y, u.alt + u.z + u.spr.h * (0.4 + R() * 0.5));
+    else if (mat === 'flesh' || mat === 'undead' || mat === 'ichor' || mat === 'plant') FX.drip(x, u.y, z, G.bloodOf(u.def)[1]);
     else if (mat === 'infernal') { if (R() < 0.5) FX.drip(x, u.y, z, G.bloodOf(u.def)[1]); else FX.fireBit(x, u.y, z); }
     else if (mat === 'magma') FX.fireBit(x, u.y, z);
     else if (mat === 'wood') { if (R() < 0.6) FX.leaf(x, u.y, u.alt + u.z + u.spr.h * (0.55 + R() * 0.4)); else FX.drip(x, u.y, z, G.bloodOf(u.def)[1]); }
@@ -487,13 +498,14 @@ G.Battle = function (cfg) {
   function shoot(u, t, o) {
     o = o || {};
     if (!t || !t.spr) { if (!o.aim && t) o.aim = { x: t.x, y: t.y }; if (!o.aim) return; t = { x: o.aim.x, y: o.aim.y, mvx: 0, mvy: 0, alt: 0, z: 0, spr: { h: 0 }, rad: 4, alive: false }; }
-    const sx = u.x + u.face * 4, sy = u.y, sz = u.alt + u.z + u.spr.h * 0.6;
+    const mz = u._stk && G.StalkEyes ? G.StalkEyes.fire(u, t) : null; if (mz) o.eye = mz.col; // (the Watcher: from the very eye that fires, in its colour: js/watcher.js)
+    const sx = mz ? u.x + mz.dx : u.x + u.face * 4, sy = u.y, sz = u.alt + u.z + (mz ? mz.dz : u.spr.h * 0.6);
     const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = Math.max(0.12, d / sp);
     const tx = o.aim ? o.aim.x : t.x + t.mvx * fl, ty = o.aim ? o.aim.y : t.y + t.mvy * fl;
     const tz = o.aim ? 0 : t.alt + t.z + t.spr.h * 0.5;
     if (u.rangerK && o.dmg && !o.aoe) o.dmg *= 1 + u.rangerK * Math.min(1, d / Math.max(1, u.range));
     B.proj.push(Object.assign({ x: sx, y: sy, z: sz, sx, sy, sz, tx, ty, tz, t: 0, T: fl, arc: o.arc != null ? o.arc : d * 0.12, src: u, tgt: t, spin: 0 }, o));
-    S.play(o.kind === 'arrow' ? 'bow' : ['arcane', 'firebolt', 'fireball', 'bolt', 'frost', 'lightning', 'eye', 'radiant', 'acid', 'poison'].includes(o.kind) ? 'zap' : 'throw');
+    S.play(o.kind === 'arrow' ? 'bow' : o.kind === 'needle' ? 'thwip' : o.kind === 'spore' ? 'puff' : ['arcane', 'firebolt', 'fireball', 'bolt', 'frost', 'lightning', 'eye', 'radiant', 'acid', 'poison', 'sunray'].includes(o.kind) ? 'zap' : 'throw');
   }
   // ---------- thrown weapons: where they end up ----------
   function weaponLands(p, t, hit, blocked) {
@@ -582,7 +594,7 @@ G.Battle = function (cfg) {
       if (p.basic) onBasicHit(p.src, t, eff);
       if (p.onHit) { try { p.onHit(B.api, t); } catch (e) { warnOnce('proj.onHit', e); } }
     }
-    else if (p.kind === 'arrow' && !p.pierceLine) B.decals.push({ k: 'arrow', x: p.tx + (R() - 0.5) * 6, y: p.ty + (R() - 0.5) * 4, a: Math.atan2(p.ty - p.sy, p.tx - p.sx) });
+    else if ((p.kind === 'arrow' || p.kind === 'needle') && !p.pierceLine && !p.onLand) B.decals.push({ k: 'arrow', needle: p.kind === 'needle', x: p.tx + (R() - 0.5) * 6, y: p.ty + (R() - 0.5) * 4, a: Math.atan2(p.ty - p.sy, p.tx - p.sx) });
     else if (p.kind === 'boulder') { T.crater(p.tx, p.ty, 6); FX.dust(p.tx, p.ty, 8); S.play('thud'); }
     if (p.pierceLine && p.src) { // the shot keeps going through the line
       for (const v of onLine(p.src, p.sx, p.sy, p.tx, p.ty, 90, 5)) if (v !== t) damage(p.src, v, p.dmg * 0.8, { crit: 1 });
@@ -800,6 +812,7 @@ G.Battle = function (cfg) {
     u.pend = null; moveTo(u, u.x + Math.cos(a) * 24, u.y + Math.sin(a) * 24, 1.08, dt); return true;
   }
   function moveTo(u, px, py, mul, dt) {
+    if (u.pin) { faceTo(u, px); return; } // (rooted where it stands)
     const dx = px - u.x, dy = py - u.y, d = Math.hypot(dx, dy);
     if (d < 1) return;
     const s = u.speed * mul * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (u.status.acid ? STATUS.acidSlow : 1) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * (u.tk && u.aloft ? 1.7 : 1) * dt; // (a take-off is a leap forward as well as up); flyers surge with each downstroke
@@ -809,6 +822,7 @@ G.Battle = function (cfg) {
 
   // Ranged units hold near the edge of their range and back away from melee that is closing in (still shooting as they go).
   // Hysteresis bands keep it calm; a unit that is cornered or has run for a while stands and fights for a moment.
+  const eyesOn = (u) => { if (u.def.fly || u.def.hover || u.alt > 4) u._eyes = B.time + 0.35; }; // (what flies or floats gives ground and weaves with its face to its foe: no turning round between two shots, js/motion.js heading)
   const KITE = 0.6; // ranged units moving while they fight (backpedalling, stepping back, weaving) go 40% slower, so melee can catch them
   function rangedMove(u, t, d, reach, dt) {
     if (u._corner > 0) u._corner -= dt;
@@ -826,7 +840,7 @@ G.Battle = function (cfg) {
       if ((ax < 0 && u.x - X0 < 10) || (ax > 0 && maxX(u) - u.x < 10)) ax = 0;
       if ((ay < 0 && u.y - yMin < 8) || (ay > 0 && Y1 - u.y < 8)) ay = 0;
       if (Math.hypot(ax, ay) < 0.25 || u._fleeT > 4) { u._corner = 2.5; u._fleeT = 0; u._flee = false; } // cornered, or run long enough: stand and fight
-      else { moveTo(u, u.x + ax * 24, u.y + ay * 24, (u.def.kite ? 0.8 : 0.7) * KITE, dt); faceTo(u, t.x); return; } // backpedal, facing the fight (slowed: shooting while moving)
+      else { moveTo(u, u.x + ax * 24, u.y + ay * 24, (u.def.kite ? 0.8 : 0.7) * KITE, dt); faceTo(u, t.x); eyesOn(u); return; } // backpedal, facing the fight (slowed: shooting while moving)
     } else { u._flee = false; if (!th || td > danger + 40) u._fleeT = Math.max(0, (u._fleeT || 0) - dt); }
     // hold position near the edge of range: close in when out of reach, stop at ~88%, ease back if something is right on top of us
     if (!u._appr && d > reach * 0.97) u._appr = true;
@@ -834,8 +848,8 @@ G.Battle = function (cfg) {
     if (u._appr) { moveTo(u, t.x, t.y, 1, dt); return; }
     if (!u._back && d < reach * 0.5 && !u.drainDip) u._back = true; // (a draining spirit doesn't give ground: it rises out of reach between swoops instead)
     if (u._back && d >= reach * 0.72) u._back = false;
-    if (u._back) { const a = Math.atan2(u.y - t.y, u.x - t.x); moveTo(u, u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20, 0.5 * KITE, dt); faceTo(u, t.x); }
-    else if (flying(u) && !u.drainDip) strafe(u, t, reach * 0.8, 0.65 * KITE, dt); // flyers weave while they shoot (slowed like any ranged unit on the move)
+    if (u._back) { const a = Math.atan2(u.y - t.y, u.x - t.x); moveTo(u, u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20, 0.5 * KITE, dt); faceTo(u, t.x); eyesOn(u); }
+    else if (flying(u) && !u.drainDip) { strafe(u, t, reach * 0.8, 0.65 * KITE, dt); eyesOn(u); } // flyers weave while they shoot (slowed like any ranged unit on the move)
     // (a draining spirit doesn't weave off to the edge of its range between shots: it holds over its prey and rises out of reach instead)
   }
   // Flyers don't hang in one spot while they fight: they sweep back and forth across an arc on their side of the target
@@ -939,14 +953,14 @@ G.Battle = function (cfg) {
   // damage over time is the same however it fights. u.aloft: off the ground; u.fm: what it is up to, for js/motion.js flight()
   // Per kind: mix, the shares of pass, hover and land; blow: what a blow struck on the wing is worth; meet: what a blow landed on it as
   // it sweeps by or hangs low is worth (it runs onto the blade). The last two keep each kind about as strong as it was before it flew this way
-  G.FLIGHT = Object.assign({ kinds: { bird: { mix: [0.62, 0.38, 0], blow: 1.06, meet: 1.45 }, wyvern: { mix: [0.5, 0.38, 0.12], blow: 1.08, meet: 1.3 }, dragon: { mix: [0.32, 0.36, 0.32], blow: 1.05, meet: 1.3 },
-      angel: { mix: [0.42, 0.58, 0], blow: 1, meet: 1.12 }, planetar: { mix: [0.52, 0.48, 0], blow: 0.88, meet: 1.45 }, imp: { mix: [0.45, 0.55, 0], blow: 1.05, meet: 1.5 }, fiend: { mix: [0.36, 0.3, 0.34], blow: 1, meet: 1.25 }, beast: { mix: [0.32, 0.36, 0.32], blow: 1.04, meet: 1.3 } },
+  G.FLIGHT = Object.assign({ kinds: { bird: { mix: [0.62, 0.38, 0], blow: 1.06, meet: 1.25 }, lancer: { mix: [0.66, 0.34, 0], blow: 1.04, meet: 1.35 }, wyvern: { mix: [0.5, 0.38, 0.12], blow: 1.1, meet: 1.15 }, dragon: { mix: [0.32, 0.36, 0.32], blow: 1.07, meet: 1.18 },
+      angel: { mix: [0.5, 0.5, 0], blow: 1, meet: 1.05 }, planetar: { mix: [0.52, 0.48, 0], blow: 0.88, meet: 1.2 }, imp: { mix: [0.55, 0.45, 0], blow: 0.95, meet: 1.45 }, fiend: { mix: [0.36, 0.3, 0.34], blow: 1, meet: 1.25 }, beast: { mix: [0.32, 0.36, 0.32], blow: 1.08, meet: 1.12 } },
     dash: 2.15, dashMin: 84, low: [4.4, 8], linger: 0.24, after: 0.7, brace: 0.45, stay: 3, stand: [2.8, 5.2], catchUp: 2, turn: [7, 2.4], crouch: [0.1, 0.15], leap: [0.2, 0.2] }, G.FLIGHT || {});
   const FLT = G.FLIGHT, clamp1 = (v, a, b) => (v < a ? a : v > b ? b : v), ease2 = (q) => q * q * (3 - 2 * q);
   function winged(u) { return !!(u.spr && u.spr.fly && G.Turn && G.Turn.foldOf && G.Turn.foldOf(u.spr)); }
   const bulkOf = (u) => clamp1(((u.spr.h || 30) - 20) / 70, 0, 1), fightAlt = (u) => 24 + 5 * bulkOf(u); // bulk: 0 an imp .. 1 a grown dragon
   const doing = (u, k, p) => { const f = u.fm || (u.fm = { k: '', p: 0, at: 0 }); f.k = k; f.p = p; f.at = B.time; };
-  const diveKind = (u) => { const s = u.def.sprite || ''; return /^(elf_|cel_phoenix)/.test(s) ? 'bird' : /^wyvern/.test(s) ? 'wyvern' : /dragon/.test(s) ? 'dragon' : s === 'cel_planetar' ? 'planetar' : /^cel_/.test(s) ? 'angel' : s === 'dm_imp' ? 'imp' : /^dm_/.test(s) ? 'fiend' : 'beast'; };
+  const diveKind = (u) => { const s = u.def.sprite || ''; return s === 'elf_eagleknight' ? 'lancer' : /^(elf_|cel_phoenix)/.test(s) ? 'bird' : /^wyvern/.test(s) ? 'wyvern' : /dragon/.test(s) ? 'dragon' : s === 'cel_planetar' ? 'planetar' : /^cel_/.test(s) ? 'angel' : s === 'dm_imp' ? 'imp' : /^dm_/.test(s) ? 'fiend' : 'beast'; };
   // altitude of a winged unit, one step: true while it is gathered for the jump
   function flightTick(u, want, rate, dt) {
     if (u.grounded > 0) { u.sw = u.tk = null; u.aloft = false; u.alt = Math.max(0, u.alt - dt * 60); return false; }
@@ -975,20 +989,20 @@ G.Battle = function (cfg) {
     const run = d - reach * 0.45, T = Math.max(0.28 + 0.14 * b, run / sp);
     if (!s) {
       if (!u.aloft || u.tk || u.alt < 9 || run > sp * 0.8) return false;
-      s = u.sw = { v: t, k: 'pass', ph: 'round', t: 0, n: 0, th: Math.atan2(u.mvy || 0, u.mvx || u.face), turn: u.y < t.y ? 1 : -1, fc: 1, open: false };
+      s = u.sw = { v: t, k: 'pass', ph: 'round', t: 0, n: 0, th: Math.atan2(u.mvy || 0, u.mvx || u.face), turn: u.y < t.y ? 1 : -1, open: false };
     }
     if (s.v !== t) { if (s.ph === 'in' || (s.ph === 'hold' && d > reach + 10)) { s.dir = s.dir || u.face; pullOut(u, s, sp * 0.8); } s.v = t; }
     s.t += dt;
     if (s.ph === 'round') { // wheeling about at fighting height, till it is ready and has its target ahead of it
-      const ready = u.atkT <= T && run > 0, to = Math.atan2(t.y - u.y, t.x - u.x), R0 = reach * 0.45 + sp * 0.5, late = s.t > 1.5; let g = ready || late ? to : to + s.turn * (d < R0 ? 1.5 : 0.7);
+      const ready = u.atkT <= T, to = Math.atan2(t.y - u.y, t.x - u.x), R0 = reach * 0.45 + sp * 0.5, need = reach * 0.42 + 9; if (ready && !s.nk) s.nk = pickDive(u, t); let g = d < need && s.nk !== 'hover' && s.nk !== 'land' ? s.th : ready ? to : to + s.turn * (d < R0 ? 1.5 : 0.7); // (too close for a run at it: straight on first)
       let q = Math.atan2(Math.sin(g - s.th), Math.cos(g - s.th)); const w = (FLT.turn[0] - FLT.turn[1] * b) * dt; s.th += clamp1(q, -w, w);
       const v = Math.max(u.speed * 1.2, sp * 0.62), x0 = u.x, y0 = u.y; u.x += Math.cos(s.th) * v * dt; u.y += Math.sin(s.th) * v * 0.7 * dt; const x1 = u.x, y1 = u.y; clampU(u); if (Math.abs(u.x - x1) > 0.01 || Math.abs(u.y - y1) > 0.01) { s.th = Math.atan2(t.y - y0, t.x - x0); s.turn = -s.turn; } // (the edge of the field turns it)
-      s.fc = (s.fc || 0) + dt; if (Math.abs(Math.cos(s.th)) > 0.25) { const f = Math.sign(Math.cos(s.th)); if (f !== u.face) { u.face = f; s.fc = 0; } } u.moving = true; const fa = fightAlt(u); u.alt += (fa - u.alt) * Math.min(1, dt * 3.4); doing(u, 'round', 0);
-      if (u.atkT <= T && ((Math.abs(q) < 0.6 && run > sp * 0.16 && s.fc > 0.06 + 0.14 * b) || s.t > 1.5)) { s.k = pickDive(u, t); s.ph = 'in'; s.t = 0; s.T = Math.max(T, 0.28 + 0.14 * b); s.e = 0; s.a0 = u.alt; s.n = 0; s.N = FLT.stay + (R() < 0.4 ? 1 : 0); s.dir = Math.abs(t.x - u.x) > 3 ? Math.sign(t.x - u.x) : u.face; s.ux = (t.x - u.x) / (d || 1); s.uy = (t.y - u.y) / (d || 1); s.side = u.y < t.y ? -1 : 1; s.low = clamp1((t.spr.h || 20) * 0.16, FLT.low[0], FLT.low[1]); s.open = false; s.hp = u.hp; }
+      if (Math.abs(Math.cos(s.th)) > 0.25) u.face = Math.sign(Math.cos(s.th)); u.moving = true; const fa = fightAlt(u); u.alt += (fa - u.alt) * Math.min(1, dt * 3.4); doing(u, 'round', 0);
+      if (ready && (s.nk !== 'pass' || (d >= need && (Math.abs(q) < 1 || s.t > 2.4)))) { s.k = s.nk; s.nk = null; s.ph = 'in'; /* (a pass wants a little room and its nose about on the target; down beside it, it can go from anywhere) */ s.t = 0; s.T = Math.max(T, 0.28 + 0.14 * b); s.e = 0; s.a0 = u.alt; s.n = 0; s.N = FLT.stay + (R() < 0.4 ? 1 : 0); s.dir = Math.abs(t.x - u.x) > 3 ? Math.sign(t.x - u.x) : u.face; s.ux = (t.x - u.x) / (d || 1); s.uy = (t.y - u.y) / (d || 1); s.side = u.y < t.y ? -1 : 1; s.low = clamp1((t.spr.h || 20) * 0.16, FLT.low[0], FLT.low[1]); s.open = false; s.hp = u.hp; }
       return true;
     }
     if (s.ph === 'in') { // the stoop: gathering speed down a falling curve, to arrive at its lowest just as it strikes
-      const p = Math.min(1, s.t / s.T), e = p * (0.5 + 0.5 * p), f = p >= 1 ? 1 : (e - s.e) / Math.max(1e-3, 1 - s.e), off = reach * (s.k === 'pass' ? 0.42 : 0.62); s.e = e;
+      const p = Math.min(1, s.t / s.T), e = p * (0.75 + 0.25 * p), f = p >= 1 ? 1 : (e - s.e) / Math.max(1e-3, 1 - s.e), off = reach * (s.k === 'pass' ? 0.42 : 0.62); s.e = e;
       let mx = (t.x - s.ux * off - u.x) * f, my = (t.y - s.uy * off + s.side * Math.min(5, t.rad * 0.35) * Math.abs(s.ux) - u.y) * f; /* straight at it, whichever way it lies */ const m = Math.hypot(mx, my), cap = sp * 1.9 * dt; if (m > cap) { mx *= cap / m; my *= cap / m; }
       u.x += mx; u.y += my; clampU(u); u.moving = true; u.face = s.dir; u.alt = s.a0 + ((s.k === 'land' ? 7 : s.low) - s.a0) * ease2(p); doing(u, 'in', p); s.open = s.k !== 'land' && p > 0.66 && u.alt < 11;
       if (p >= 1) { s.t = 0; s.ph = s.k === 'pass' ? 'low' : s.k === 'hover' ? 'hold' : 'down'; s.vx = s.ux * sp * 1.15; s.vy = s.uy * sp * 0.9; s.S = FLT.stand[0] + R() * (FLT.stand[1] - FLT.stand[0]); }
@@ -997,7 +1011,7 @@ G.Battle = function (cfg) {
     if (s.ph === 'low') { u.x += s.vx * dt; u.y += s.vy * dt; clampU(u); u.moving = true; u.face = s.dir; u.alt = s.low; s.open = true; const L = FLT.linger + 0.08 * b; doing(u, 'low', s.t / L); if (s.t >= L && !u.pend) pullOut(u, s, sp * 1.15); return true; }
     if (s.ph === 'out') { // on past it, up again, bending toward open ground
       const p = Math.min(1, s.t / s.T), v = s.v0 * (1 - 0.3 * p), ux = s.ux != null ? s.ux : s.dir, vy = (s.uy || 0) * 0.8 + (s.side || 1) * 0.3 * p, x1 = u.x + ux * v * dt, y1 = u.y + vy * v * dt; u.x = x1; u.y = y1; clampU(u); u.moving = true; u.face = s.dir; u.alt = s.a1 + (fightAlt(u) - s.a1) * ease2(p); doing(u, 'out', p);
-      if (p >= 1 || Math.abs(u.x - x1) > 0.01 || Math.abs(u.y - y1) > 0.01) { s.ph = 'round'; s.t = s.fc = 0; s.th = Math.atan2(vy, ux); s.turn = -s.dir * (s.side || 1); } return true; }
+      if (p >= 1 || Math.abs(u.x - x1) > 0.01 || Math.abs(u.y - y1) > 0.01) { s.ph = 'round'; s.t = 0; s.th = Math.atan2(vy, ux); s.turn = -s.dir * (s.side || 1); } return true; }
     if (s.ph === 'hold') { // hanging beside it on hard beats
       s.open = true; faceTo(u, t.x); const g = d - reach * 0.68, m = clamp1(g, -1, 1) * Math.min(Math.abs(g), u.speed * 0.9 * dt); if (Math.abs(g) > 2.5) { u.x += (t.x - u.x) / (d || 1) * m; u.y += (t.y - u.y) / (d || 1) * m; clampU(u); u.moving = true; }
       u.alt += (s.low + 0.8 - u.alt) * Math.min(1, dt * 8); doing(u, 'hover', 0); if (s.n >= s.N && !u.pend) s.q = (s.q || 0) + dt;
@@ -1059,6 +1073,7 @@ G.Battle = function (cfg) {
   const jawsAt = (u) => { const f = u.spr.atk && u.spr.atk[1], k = f && f.face; return k ? [k.x - f.ax + (k.r || 5) * 0.78, f.ay - k.y - (k.r || 5) * 0.42] : null; }; // where the bite is, from the sprite: ahead of the feet, up from the ground
   function grabTick(u, dt) {
     const g = u.grab, v = g.v; if (!v.alive || v.held !== g) { u.grab = null; return; }
+    if (g.eat) { g.eat(u, g, dt); return; } // (the flytrap: snapped up, tossed back and swallowed, js/units/plants2.js)
     if (g.carry) { carryTick(u, g, dt); return; } // a great bird's snatch: carried up into the sky, then dropped
     g.t += dt; u.face = g.face; u.atkT = Math.max(u.atkT, 0.35);
     const H = u.spr.h, jw = g.jaws ? jawsAt(u) : null, bx = g.face * (jw ? jw[0] : u.rad * (g.jaws ? 1.05 : 0.85) + (g.jaws ? 5 : 3)), bz = (u.alt || 0) + (jw ? jw[1] - v.spr.h * 0.5 : H * (g.jaws ? 0.78 : 0.68)); // (in the jaws themselves; js/fx.js drawPrey draws it between the teeth)
@@ -1222,7 +1237,7 @@ G.Battle = function (cfg) {
     if (u.swallowed) {
       const by = u.swallowed.by; u.x = by.x; u.y = by.y;
       if (!by.alive) { u.gone = null; u.swallowed = null; u.stun = 1; u.z = 1; u.vz = 90; u.vx = (R() - 0.5) * 80; FX.blood(u.x, u.y, 8, 10, 0, u); FX.text(u.x, u.y - 14, 'spat out!', '#ffd0a0', 1); return; }
-      u.swallowed.t += dt; damageTick(u, u.maxhp * 0.22 * dt, by); return;
+      const sw = u.swallowed; sw.t += dt; if (sw.tick) { sw.tick(u, by, dt, damageTick); return; } /* (its own way of digesting: the flytrap, js/units/plants2.js) */ damageTick(u, u.maxhp * 0.22 * dt, by); return;
     }
     if (u.held && !heldTick(u, dt)) return; // dangling from a grabber's hand
     if (u.life != null) { u.life -= dt; if (u.life <= 0) { u.alive = false; FX.dust(u.x, u.y, 10); FX.smoke(u.x, u.y - 6); return; } }
@@ -1250,7 +1265,8 @@ G.Battle = function (cfg) {
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
     for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt, b.by || u); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
     if (u.regen) healQ(u, u.regen * u.maxhp * dt, u);
-    if (u.team === 0 && REL.has('fieldmedic') && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * 0.015 * dt);
+    if (u.overgrowLv >= 2) { const st = u._ogX != null && Math.abs(u.x - u._ogX) + Math.abs(u.y - u._ogY) < 6 * dt; u._ogT = st ? (u._ogT || 0) + dt : 0; u._ogX = u.x; u._ogY = u.y; if (u._ogT > 0.4) healQ(u, G.OVERGROWTH.heal * u.maxhp * dt, u); } // Overgrowth: a Plant standing still drinks from the ground
+    if (u.team === 0 && MED && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * MED * dt);
     if (u.invis > 0) u.invis -= dt;
     if (u.stalk > 0) u.stalk -= dt;
     if (u.after > 0) { u.after -= dt; if (u.after <= 0 && u.alt < 4) { label(u, 'Aftershock'); doStomp(u, 0.7, 62); } }
@@ -1331,7 +1347,7 @@ G.Battle = function (cfg) {
     if (!u.tgt || !u.tgt.alive || u.retarget <= 0 || (u.tgt.invis > 0 && u.tgt.team !== u.team)) { u.tgt = pickTarget(u); u.retarget = 0.5; }
     const t = u.tgt;
     if (!t) { finishStep(u, ox, oy, dt); return; }
-    if (u.manaMax && u.mana >= u.manaMax && !u.pend) { cast(u); finishStep(u, ox, oy, dt); return; }
+    if (u.manaMax && u.mana >= u.manaMax && !u.pend && !(u.def.ability.near && reachDist(u, t) > u.range + u.rad + t.rad + u.def.ability.near)) { cast(u); finishStep(u, ox, oy, dt); return; } // (ability.near: one that only works close up is saved until its mark is within reach, that far past its own)
     if (u.def.passive && runPassive(u, 'onAct', dt) === true) { finishStep(u, ox, oy, dt); return; } // a passive can take the turn (the Lightwarden mends the wounded before it fights)
     const d = reachDist(u, t), reach = u.range + u.rad + t.rad;
     u.fighting = !rngd(u) && d <= reach * 1.08; // trading blows in melee: the shield arm is busy, no blocking
@@ -1424,11 +1440,12 @@ G.Battle = function (cfg) {
       const md = Math.hypot(u.x - ox, u.y - oy);
       if (md > 0.01 && md < 20) {
         u.stride += md;
-        const f = u.foot || FOOT[u.def.sprite] || [2, 'boot'];
-        if (u.stride >= f[0] * 1.8 + 1.5) {
+        let f = u.foot || FOOT[u.def.sprite] || [2, 'boot']; if (G.Gait) { const bd = G.bodyOf(u.def, u.spr); f = bd === 'spirit' || bd === 'construct' ? null : [Math.max(3, u.rad * 1.1), 'smear']; } // (no feet of its own: what crawls, oozes or slithers drags a smear along, what floats leaves nothing)
+        if (f && u.stride >= f[0] * (f[1] === 'smear' ? 0.9 : 1.8) + 1.5) {
           u.stride = 0; u.footSide = -u.footSide;
           const ang = Math.atan2(u.y - oy, u.x - ox), px = -Math.sin(ang), py = Math.cos(ang), off = f[0] * 0.6 + (u.big ? 6 : 0);
-          if (T.footstep) { // each print lands under one of the sprite's own feet (its standing frame's), in turn
+          if (T.footstep && f[1] === 'smear') T.footstep(u.x, u.y, ang, f[0], f[1]);
+          else if (T.footstep) { // each print lands under one of the sprite's own feet (its standing frame's), in turn
             const fx0 = G.footXs ? G.footXs(u.spr.walk[0]) : [0], vfx = (G.Motion ? G.Motion.faceOf(u) : u.face) < 0 ? -1 : 1;
             u.footI = ((u.footI || 0) + 1) % fx0.length; const lat = (fx0.length > 1 ? f[0] * 0.45 : off) * u.footSide;
             T.footstep(u.x + fx0[u.footI] * vfx + px * lat, u.y + py * lat * 0.5, ang, f[0], f[1]);
@@ -1444,7 +1461,7 @@ G.Battle = function (cfg) {
     const us = B.units.filter((u) => u.alive && !u.gone && u.alt < 6 && u.z < 2 && !(u.aloft && u.sw)); // (over their heads, however low: nothing shoves it aside)
     for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
       const a = us[i], b = us[j], dx = b.x - a.x, dy = b.y - a.y, min = (a.rad + b.rad) * 0.85, d2 = dx * dx + dy * dy;
-      if (d2 < min * min && d2 > 0.0001) { const ha = a.def.holeFight, hb = b.def.holeFight; if (ha && hb) continue; // a unit in its burrow can't be shoved
+      if (d2 < min * min && d2 > 0.0001) { const ha = a.def.holeFight || a.pin, hb = b.def.holeFight || b.pin; if (ha && hb) continue; // a unit in its burrow, or rooted to the ground, can't be shoved
         const d = Math.sqrt(d2), push = (min - d) / 2, wa = ha ? 0 : hb ? 1 : b.rad / (a.rad + b.rad); a.x -= (dx / d) * push * wa * 2; a.y -= (dy / d) * push * wa * 2; b.x += (dx / d) * push * (1 - wa) * 2; b.y += (dy / d) * push * (1 - wa) * 2; }
     }
   }
@@ -1602,6 +1619,7 @@ G.Battle = function (cfg) {
     B.time += dt; T.update(dt);
     if (B.tickers && B.tickers.length) B.tickers = B.tickers.filter((k) => { try { return k(dt) !== false; } catch (e) { warnOnce('ticker', e); return false; } }); // timed spell effects
     for (const u of B.units) if (u.alive) step(u, dt);
+    for (const u of B.units) if (u.alive && u.def.fly && !u.gone) { const hi = Math.max(u.alt || 0, u.z || 0); if (hi > 11) u._up = true; else if (u._up && hi < 0.8) { u._up = false; if (u.rad >= 8 || u.big) FX.landing(u); else FX.dust(u.x, u.y, 4); } } // a flyer touching down: dust rolls away from a big one
     separate();
     B.stepRopes(dt);
     for (const p of B.proj) { p.t += dt; const s = Math.min(1, p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
@@ -1610,6 +1628,7 @@ G.Battle = function (cfg) {
       else if (FX.PCOL[p.kind] && R() < 0.5) FX.mote(p.x, p.y, p.z, p.color || FX.PCOL[p.kind], 0.25);
       if (s >= 1) { p.done = true; p.aoe && !p.src ? withCtx('c', p.credit || 'spells', () => explode(p.tx, p.ty, p.aoe, p.dmg, null, p)) : resolve(p); } }
     B.proj = B.proj.filter((p) => !p.done);
+    for (const u of B.units) if (u.pin && u.alive) { u.x = u.pin[0]; u.y = u.pin[1]; if (u.def.rooted) { u.z = u.vx = u.vy = u.vz = 0; } } // (whatever tugged at it this step, a rooted body stands where it stood)
     // plague rises
     if (B.rises.length) for (const r of B.rises) { r.t -= dt; if (r.t <= 0 && !r.done) { r.done = true;
       if (aliveCount() < MAXU && G.UNITS[r.id]) { const z = makeUnit({ id: r.id, tier: r.tier, uid: r.uid + '~z' }, r.team, r.x, r.y);
@@ -1651,7 +1670,7 @@ G.Battle = function (cfg) {
     channel: (u, dur, fn) => { u.channel = { id: 'custom', t: dur, tick: 0, fn, el: 0 }; },
     buff: (u, k, v, t, src) => addBuff(u, k === 'hot' ? { k, v, t, by: CREDIT || ACTOR || undefined } : { k, v, t }, src === undefined ? abilSrc() : src), // heal-over-time remembers its healer (stats); the same ability's buff refreshes rather than stacks
     charm, swallow, burrow, fear,
-    toss: (src, v, vx, vy, vz) => { if (!v || !v.alive) return; v.vx = vx; v.vy = vy; v.vz = vz; v.z = Math.max(v.z, 1); v.tossBy = src || null; }, // hurl a unit: it crashes into its friends where it lands
+    toss: (src, v, vx, vy, vz) => { if (!v || !v.alive || v.pin) return; v.vx = vx; v.vy = vy; v.vz = vz; v.z = Math.max(v.z, 1); v.tossBy = src || null; }, // hurl a unit: it crashes into its friends where it lands
     enemies: enemiesOf, allies: alliesOf, dist, flying,
     nearest: (u, list) => (list || []).reduce((b, v) => (!b || dist(u, v) < dist(u, b) ? v : b), null),
     text: (x, y, s, c, z) => FX.text(x, y, s, c || '#fff', z || 1),
@@ -1661,6 +1680,6 @@ G.Battle = function (cfg) {
     breathPass: (u, t, dt, o) => breathPass(u, t, dt, o || {}), BP_WAIT, fwdAng: (u, mx, my, tx, ty, m) => fwdAng(u, mx, my, tx, ty, m), // strafing breath runs / a ground breather's forward cone
     moveTo: (u, x, y, mul, dt) => moveTo(u, x, y, mul == null ? 1 : mul, dt), faceTo: (u, x) => faceTo(u, x, 1), reachUp: (u, t) => reachUp(u, t), rngd: (u) => rngd(u), // (js/props.js walks a giant to a rock)
   };
-  B.start = () => { B.started = true; S.play('horn'); for (const u of B.units.slice()) runPassive(u, 'onStart'); for (const u of B.units) if (winged(u) && !u.aloft && !u.grounded) u.alt = 0; /* (everything with wings jumps up from where it stood) */ if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)
+  B.start = () => { B.started = true; S.play('horn'); if (REL.size && G.SR) G.SR.start(B.api, REL); for (const u of B.units.slice()) runPassive(u, 'onStart'); for (const u of B.units) if (winged(u) && !u.aloft && !u.grounded) u.alt = 0; /* (everything with wings jumps up from where it stood) */ if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)
   return B;
 };
