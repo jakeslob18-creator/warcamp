@@ -539,6 +539,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Treasure screens have their own scene instead of the dimmed battlefield (painted once per land and screen size; only torches, dust and sparks move): a single chest sits in a hidden nook under a rock arch with a shaft of light (roots in the forest: a hollow under a tree), a trove in a hoard chamber with a vaulted recess, pillars and flickering torches, cobwebs, an old sword and shield. Dressed per land (dressed stone or rough rock, roots and moss, icicles and drifts, ash and embers, crystals, lava seams, chains, slime pools, bones), kept to the edges so the middle stays calm. It stays through a mimic springing and the hoard after the fight. (Supply cache and strongbox keep the land backdrop.)
 - The trove's coin heap sits naturally: a lumpy top with coins on edge, a rounded uneven foot, darker toward the ground, a soft shadow, loose coins and small stacks scattered past the edge, a goblet, a crown and gems poking out. Cached; only glints animate.
 
+## v0.9.19.3
+
+- An opened chest's light (treasure.js `openGlow`, used by every chest screen) is no longer a flat golden ellipse: a soft haze wells up from the mouth, five beams fan up from it, swaying and fading as they rise, a hot rim lights the opening and little glints drift up out of it. Tinted per chest (warm gold for wood and red-gold, cool white for iron), easing to a calm breathing glow.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

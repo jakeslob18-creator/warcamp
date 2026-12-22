@@ -297,6 +297,27 @@
     const inside = mk(22, 6, (p) => { p(0, 0, 22, 6, '#1a0c06'); p(1, 1, 20, 5, '#2c160a'); p(2, 3, 18, 3, '#6a4a14'); p(4, 4, 14, 2, '#c8962a'); p(6, 4, 3, 1, '#fff0a0'); p(13, 5, 2, 1, '#fff0a0'); });
     return (ART[gi] = { body, lid, lidIn, inside });
   };
+  // the light out of an opened chest: a warm haze welling up from its mouth, soft beams fanning up and swaying, a hot rim
+  // along the opening and glints drifting up out of it (all 'lighter'; strength follows the lid, settling to a calm glow)
+  const GLOW = [['255,226,150', '255,176,70'], ['226,236,255', '160,190,255'], ['255,214,120', '255,140,60']]; // wood / iron / red-gold
+  const openGlow = (c, cx, y, S, open, gi) => {
+    const tm = performance.now() / 1000, [hot, warm] = GLOW[gi] || GLOW[0], a = Math.min(1, open) * (0.9 + Math.sin(tm * 2.3) * 0.1), my = y - S; // (my: the mouth)
+    c.save(); c.globalCompositeOperation = 'lighter';
+    // the haze: a soft radial glow, taller than wide, sitting on the mouth
+    const hz = c.createRadialGradient(cx, my, S, cx, my - 4 * S, 18 * S); hz.addColorStop(0, `rgba(${hot},${0.34 * a})`); hz.addColorStop(0.45, `rgba(${warm},${0.16 * a})`); hz.addColorStop(1, `rgba(${warm},0)`);
+    c.fillStyle = hz; c.beginPath(); c.ellipse(cx, my - 4 * S, 18 * S, 15 * S, 0, 0, 7); c.fill();
+    // the beams: five soft shafts fanning up from the mouth, each fading out as it rises, swaying a little
+    for (let i = 0; i < 5; i++) { const ang = (i - 2) * 0.24 + Math.sin(tm * 0.9 + i * 1.7) * 0.05, len = (14 + ((i * 7) % 5)) * S, w0 = 2.2 * S, w1 = (4.4 + (i % 2) * 1.6) * S;
+      const bx = cx + (i - 2) * 3.6 * S, tx = bx + Math.sin(ang) * len, ty = my - Math.cos(ang) * len, k = (0.55 + 0.45 * Math.sin(tm * 1.6 + i * 2.1)) * a;
+      const g = c.createLinearGradient(bx, my, tx, ty); g.addColorStop(0, `rgba(${hot},${0.42 * k})`); g.addColorStop(0.6, `rgba(${warm},${0.14 * k})`); g.addColorStop(1, `rgba(${warm},0)`);
+      c.fillStyle = g; c.beginPath(); c.moveTo(bx - w0 / 2, my); c.lineTo(tx - w1 / 2, ty); c.lineTo(tx + w1 / 2, ty); c.lineTo(bx + w0 / 2, my); c.closePath(); c.fill(); }
+    // a hot rim along the opening
+    c.fillStyle = `rgba(${hot},${0.55 * a})`; c.fillRect(Math.round(cx - 10 * S), Math.round(my - S), 20 * S, S); c.fillStyle = `rgba(255,255,235,${0.4 * a})`; c.fillRect(Math.round(cx - 7 * S), Math.round(my - S), 14 * S, Math.max(1, Math.round(S / 2)));
+    // glints drifting up out of it, each a little cross that fades as it climbs
+    for (let i = 0; i < 7; i++) { const ph = (tm * (0.35 + (i % 3) * 0.08) + i * 0.137) % 1, gx = Math.round(cx + ((i * 53) % 19 - 9) * S + Math.sin(tm * 2 + i) * S), gy = Math.round(my - 2 * S - ph * 16 * S), al = Math.sin(ph * Math.PI) * a;
+      c.fillStyle = `rgba(255,248,210,${0.85 * al})`; const p = Math.max(1, Math.round(S / 2)); c.fillRect(gx, gy, p, p);
+      if (i % 2 === 0) { c.fillStyle = `rgba(${hot},${0.5 * al})`; c.fillRect(gx - p, gy, p, p); c.fillRect(gx + p, gy, p, p); c.fillRect(gx, gy - p, p, p); c.fillRect(gx, gy + p, p, p); } }
+    c.restore(); };
   // x, bottom y, scale (whole), how far the lid has swung back (0..1), jitter
   const drawChest = (c, gi, cx, by, S, open, jx) => {
     const A = chestArt(gi), x = Math.round(cx - 12 * S + (jx || 0)), y = Math.round(by - 12 * S);
@@ -306,7 +327,7 @@
       c.drawImage(A.body, x, y, 24 * S, 12 * S);
       if (open < 0.5) { const hk = 1 - open * 1.6; c.drawImage(A.lid, x, Math.round(y - 7 * S * hk), 24 * S, Math.max(S, Math.round(8 * S * hk))); } // swinging up...
       else { const k = (open - 0.5) * 2; c.drawImage(A.lidIn, x, Math.round(y - (1 + 6 * k) * S), 24 * S, Math.max(S, Math.round((1 + 6 * k) * S))); } // ...and back on its hinge: now its underside shows
-      c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.35 * open; c.fillStyle = '#ffc860'; c.beginPath(); c.ellipse(cx, y - 3 * S, 11 * S, 4 * S, 0, 0, 7); c.fill(); }
+      openGlow(c, cx, y, S, open, gi); }
     else { c.drawImage(A.body, x, y, 24 * S, 12 * S); c.drawImage(A.lid, x, y - 7 * S, 24 * S, 8 * S); }
     c.restore(); };
   G.drawTreasureChest = drawChest; // (the supply cache in ui.js opens the same chest)
