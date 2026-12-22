@@ -573,6 +573,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Greed: lose a battle while holding fieldable units back with team size to spare for them, and the loss quip (the defeat box, and the run-over screen) calls it out by name with biblical-grade scorn ('Moses parted the Red Sea. You could not part with Wolves.'; `G.greedQuip`, js/runend.js; two names, then "and N more").
 - Shop price tags: the bottom corners are rounded the same way as the top, with the darker lip following them.
 
+## v0.9.19.11
+
+- Treasure screens: an opened chest's prizes (cards, gems, gold) are drawn after every chest and the coins spilled over their feet, so cards from a front chest are no longer half-buried under the trove's gold.
+- The hand strip's gem pouch keeps its place at the right end even with no gems (two dim empty sockets, 'None yet').
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

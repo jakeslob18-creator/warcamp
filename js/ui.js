@@ -535,7 +535,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
   // two sections in the box: units from the left, spells against the right end (by the gem pouch), each under its own
   // count plate. Cards keep their size: when the row runs out of room they stack, each partly covering the one before
   // (a fanned hand), and every covered card keeps a sliver a finger can still tap
-  const pouch = s.gems.length && !opts.onCard && !opts.noGems, L0 = 8, R0 = G.W - (pouch ? 88 : 8), GAP = 14;
+  const pouch = !opts.onCard && !opts.noGems, L0 = 8, /* (the gem pouch keeps its place at the right end even when empty) */ R0 = G.W - (pouch ? 88 : 8), GAP = 14;
   const minS = Math.max(10, Math.ceil(16 / Math.max(0.5, (G.S || 1) / (G.dpr || 1)))); // ~16 css px
   const nat = (n) => (n ? n * (cw + 6) - 6 : 0), room = R0 - L0 - (nU && nS ? GAP : 0), kk = Math.max(0, nU - 1) + Math.max(0, nS - 1);
   let step = cw + 6;
@@ -625,7 +625,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
     } else
     G.button(c, `Sell $${G.sellPrice(sel)}`, sbx, sby, 80, 22, '#b0402a', () => { const pr = G.sellPrice(sel); if (!RN.sell(sel)) return; G.handSel = null; G.Sfx.play('sell'); RN.save(); if (G.onSell) G.onSell(sel, pr); }, { size: 12 }); } // G.onSell: set by the shop while it is on screen (the merchant's quip)
   // gem pouch (right end of the strip): bigger gems, a glow when one can be used now, tap to start evolving
-  if (s.gems.length && !opts.onCard && !opts.noGems) {
+  if (!opts.onCard && !opts.noGems) { // (always there, empty or not: the strip keeps one tidy shape)
     const gw = 76, gx0 = G.W - gw - 4, gy0 = y - 2, per = Math.min(26, (gw - 8 - 24) / Math.max(1, s.gems.length - 1)); // the last gem ends inside the pouch
     c.fillStyle = 'rgba(20,12,24,0.85)'; c.fillRect(gx0, gy0, gw, ch + 4); c.strokeStyle = 'rgba(201,160,80,0.55)'; c.strokeRect(gx0 + 0.5, gy0 + 0.5, gw - 1, ch + 3);
     G.txt(c, 'GEMS', gx0 + gw / 2, gy0 + 8, '#ffc531', 9, 'center', true, true);
@@ -635,7 +635,10 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
       G.drawGem(c, g, gx, gy + (on ? -2 : 0), 24, t + i * 0.7);
       G.hit(gx - 2, gy - 2, 28, 28, { info: { item: { type: 'gem', rarity: g } }, click: () => { G.gemSel = on ? null : { gi: i, rar: g }; G.handSel = null; G.Sfx.play('cardSelect'); } });
     });
-    G.txt(c, gm ? 'Pick a unit' : 'Tap a gem', gx0 + gw / 2, gy0 + ch - 2, '#a098b0', 8, 'center');
+    if (!s.gems.length) { // an empty pouch: two dim sockets waiting for gems
+      for (const [dx, dy] of [[-13, 0], [13, 6]]) { const ex = gx0 + gw / 2 + dx, ey = gy0 + 30 + dy; c.strokeStyle = 'rgba(160,140,180,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(ex, ey - 8); c.lineTo(ex + 7, ey); c.lineTo(ex, ey + 8); c.lineTo(ex - 7, ey); c.closePath(); c.stroke(); }
+      G.txt(c, 'None yet', gx0 + gw / 2, gy0 + ch - 2, '#6e6680', 8, 'center'); }
+    else G.txt(c, gm ? 'Pick a unit' : 'Tap a gem', gx0 + gw / 2, gy0 + ch - 2, '#a098b0', 8, 'center');
   }
 };
 G.gemPicker = (gi) => {
@@ -697,7 +700,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.19.10', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.19.11', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -707,7 +710,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.19.10', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.19.11', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

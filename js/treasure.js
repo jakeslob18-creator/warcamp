@@ -421,8 +421,9 @@
           drawChest(c, im, x, by + twitch, S, o ? Math.min(1, ot[i] * 3) : 0, !o ? Math.sin(tm * 8 + i) * 0.8 : 0);
           if (trove && i === n - 1) drawHoard(c, cx, 152, tm, true); // (after the last chest: the loose coins lie over their feet)
           if (!o) { G.hit(x - 13 * S, by - 20 * S, 26 * S, 21 * S, { label: trove ? 'Open chest ' + (i + 1) : 'Open chest', click: () => open(i) }); continue; }
-          prizeBody(c, tm, i, x, by + 16);
         }
+        // the prizes go on top of everything: every chest and the coins spilled over their feet (cards were left under the gold)
+        for (let i = 0; i < n; i++) { if (!t.open[i]) continue; const [dx, by] = spots[i]; prizeBody(c, tm, i, cx + dx, by + 16); }
         if (!t.open.some(Boolean)) G.txt(c, trove ? 'Tap a chest to open it' : 'Tap to open', cx, 172, '#ffd23a', 13, 'center');
         const picking = t.prizes.some((P, i) => t.open[i] && full(P)); // (the hand strip is up: Leave moves to the top corner, out of everyone's way)
         if (picking) G.button(c, allDone() ? 'Onward' : 'Leave', G.W - 118, 8, 106, 26, allDone() ? '#3d8b4a' : '#7a4a3a', leave, { size: 13 });
