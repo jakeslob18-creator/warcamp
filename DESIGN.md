@@ -543,6 +543,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - An opened chest's light (treasure.js `openGlow`, used by every chest screen) is no longer a flat golden ellipse: a soft haze wells up from the mouth, five beams fan up from it, swaying and fading as they rise, a hot rim lights the opening and little glints drift up out of it. Tinted per chest (warm gold for wood and red-gold, cool white for iron), easing to a calm breathing glow.
 
+## v0.9.19.4
+
+- The hand strip's UNITS n/m and SPELLS n/m plates stay plain gold when full (no red / amber enamel inlay); the count says it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
