@@ -664,6 +664,15 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Hand strip: a tapped card slips back between its neighbours when let go (touch leaves no hover). Pack screen: EVOLVES! sits below the frame.
 - Divine Judgment is a holy beam: a seal on the ground and a halo above, guide rays, the beam slamming down, then cracked glowing ground (js/spellfx.js). Rules and damage unchanged; it lands at 0.6 s.
 
+## v0.9.20
+- Units turn the way they move (js/turn.js): every sprite's layers are marked (`G.Art.part`), given depth and drawn from any heading in 10-degree steps; views are cached and prepared during deployment. `P.hMax` (motion.js) caps the held heading by build (beasts and winged ones nearly all round, two-legged 60, big hunched ones 48 degrees). Tools and guide: comment at the top of js/turn.js.
+- Flight (`flight` in motion.js): wings beat hard to take off, climb and gather speed, then the flyer glides, sinks a little and beats again; bigger wings beat slower and deeper. Wings swing smoothly between the two drawn frames (`G.Turn.wing`), and head, legs and tail bend against the beat (`G.bendDraw`). Dragons, the chimera and the balor now fly to the fight (`flyWant`).
+- Front-to-back order checked on every unit: far arms behind chest and head, raised arms beside or behind the head.
+- New art: final bosses (both forms), dragon turtle, kraken arms, pirates, merfolk, mimics, skeleton dragon; phoenix as an eagle; slimmer dragons with bigger wings.
+- All 25 spells have crafted effects (js/spellfx.js): wind-up, body, aftermath. Rules and damage unchanged.
+- Money units look after themselves (`saveSelf`, `G.SAVE`); the Goblin Moneylender adds up to $5 at every tier, $1 per $10 / $8 / $6 held.
+- Fishing: every angler holds a little rod of its own size in its hand, claw or jaws (`G.SeaRod`), swings it back and casts.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

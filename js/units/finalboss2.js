@@ -141,8 +141,8 @@
   };
 
   // ======================================================================================
-  // ART: Vharzul (and Reforged). The volume renderer of js/finalboss.js: capsules and ellipsoids lit from the top left,
-  // a warm bounce from the magma below. His skin is plates of volcanic glass (flat facets, each tilted its own way) with
+  // ART: Vharzul (and Reforged). The volume renderer of js/finalboss.js, lit by G.volShade (js/units/orcus.js) from the top
+  // left, a warm bounce from the magma below. His skin is plates of volcanic glass (cut flat, each tilted its own way) with
   // glowing seams between them; in his second form half the plates are gone and the magma beneath shows, flowing.
   // ======================================================================================
   const hex = A.hex, hash = FB.hashN, vnoise = FB.vnoise;
@@ -154,14 +154,9 @@
     o[key] = Array.isArray(v) ? (v[0] && v[0].segs ? v.map((w) => ({ at: [(w.at[0] - ax) * k, (w.at[1] - ay) * k], near: w.near, segs: w.segs.map(seg) })) : Array.isArray(v[0]) ? v.map(seg) : v.length >= 4 ? seg(v) : [(v[0] - ax) * k, (v[1] - ay) * k])
       : typeof v === 'number' ? v * k : v && v.at ? { at: [(v.at[0] - ax) * k, (v.at[1] - ay) * k], dir: v.dir, w: v.w * k } : v; }
     fr.joints = o; return fr; };
-  const OB = ['#060405', '#0c0809', '#140e0e', '#1c1414', '#261b19', '#33241f', '#45302a', '#5c4136'].map(hex);
-  const OB2 = ['#050303', '#0a0606', '#110b0a', '#18100e', '#211613', '#2c1d18', '#3a2620', '#4e3428'].map(hex);
-  const HN = ['#0a0706', '#16100d', '#231914', '#33251c', '#463326', '#5e4632', '#7a5c40'].map(hex);
-  const HF = ['#040303', '#0b0909', '#161212', '#241e1e'].map(hex);
   const HIDE = ['#0c0808', '#160e0c', '#201410', '#2c1c16', '#3a261c', '#4a3022'].map(hex);
   const MAG = ['#3a0a02', '#7a1a04', '#c23a08', '#f0701a', '#ffb040', '#ffe28a', '#fff6d8'].map(hex);
   const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-  const WARM = [110, 30, 8];
 
   function vharzulArt(pose, tier, P2) {
     const SZ = (P2 ? 0.7 : 0.62) * G.artScale(P2 ? 'vharzul2' : 'vharzul', tier), k = K * SZ, W = 300, H = 258, PW = Math.ceil(W * k), PH = Math.ceil(H * k);
@@ -169,175 +164,166 @@
     const cx = 146, by = 252, bob = Math.abs(cwk) * 2;
     const lean = atk === 1 ? -7 : atk === 2 ? 10 : 3;
     const T0 = (x, y) => [cx + x + lean * (-y / 100), by + y - bob];
-    const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    const V = FB.vol(PW, PH, k), cap = V.cap, ell = V.ell;
-    // materials: 1 glass plate, 2 horn, 3 claw, 4 bare magma, 6 charred hide (the joints)
+    const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const [cv, g] = A.canvas(PW, PH); g.imageSmoothingEnabled = false;
+    // materials: 1 volcanic glass, 2 horn, 3 claw, 4 bare magma, 5 a shard of clear glass, 6 charred hide (the joints), 7 forged iron, 8 tooth, 9 the furnace of his mouth, 10 the hammer's hot face
+    const V = FB.vol(PW, PH, k), LAY = G.volLayers(g, PW, PH, k), cap0 = LAY.wrap(V.cap, 'cap'), ell0 = LAY.wrap(V.ell, 'ell'), GRP = [], FRM = []; const TOR = [], ROOT = [], CLOTH = []; let gr = 0, tor = 0, fr = [T0(0, -100), 0]; // (each part under its name, for the turning views; GRP: what melts together; FRM: the bone it rides on, so its plates move with it)
+    const cap = (...a) => { const p = cap0(...a); GRP[p] = gr; FRM[p] = fr; TOR[p] = tor; return p; }, ell = (...a) => { const p = ell0(...a); GRP[p] = gr; FRM[p] = fr; TOR[p] = tor; return p; };
+    const chain = (pts, rad, z, mat, dark) => G.volChain(cap, pts, rad, pts.map(() => z), mat, dark);
 
     // ---------------- skeleton ----------------
-    const legPose = (s) => { const fx = 4 + s * 17, lift = s < -0.35 ? (-s - 0.35) * 4 : 0; return [[s * 3, -58], [13 + s * 10, -32], [fx, -8 - lift], [fx + 13, -2 - lift * 0.4]]; }; // hip, knee, ankle, toes
-    const sn0 = Math.max(-1, Math.min(1, 0.4 + sw * 0.6)), sf0 = Math.max(-1, Math.min(1, -0.4 - sw * 0.6));
+    const legPose = (s) => { const fx = 4 + s * 17, lift = s < -0.35 ? (-s - 0.35) * 4 : 0; return [[s * 3, -60], [14 + s * 10, -33], [fx, -8 - lift], [fx + 13, -2 - lift * 0.4]]; }; // hip, knee, ankle, toes
+    const sn0 = sw < 0 ? 0.4 + sw * 0.95 : 0.4 + sw * 0.6, sf0 = -sn0; // (the far leg swings right through: a full stride either way)
     const LG = { near: legPose(atk ? 0.55 : sn0).map(([x, y]) => T0(x, y)), far: legPose(atk ? -0.45 : sf0).map(([x, y], i) => { const p = T0(x, y); p[0] -= [7, 6, 5, 5][i]; return p; }) };
-    const NS = T0(20, -122), FS = T0(-8, -126);
-    const [NE, NH] = atk === 1 ? [T0(16, -150), T0(2, -170)] : atk === 2 ? [T0(46, -108), T0(68, -88)] : [T0(34 + sw * 1.5, -94), T0(48 + sw * 2, -68)];
-    const [FE, FH] = atk === 1 ? [T0(-6, -146), T0(-4, -163)] : atk === 2 ? [T0(28, -104), T0(52, -92)] : [T0(-16 - sw * 2, -96), T0(-10 - sw * 3, -66)];
-    const HD = [cx + 42 + lean * 1.2, by - 120 - bob], Hp = (x, y) => [HD[0] + x, HD[1] + y];
+    const NS = T0(4, -122), FS = T0(28, -121);
+    const [NE, NH] = atk === 1 ? [T0(-14, -150), T0(6, -175)] : atk === 2 ? [T0(33, -101), T0(61, -80)] : [T0(7 + sw * 1.5, -92), T0(42 + sw * 2, -80)];
+    // the hammer's haft: pommel, head and the way it points (at rest its head stands on the ground before him; the windup lifts it high behind him, the blow brings it down in front)
+    const hx = NH[0], hy = NH[1]; let hh, d;
+    if (atk === 1) { d = [Math.cos(-2.3), Math.sin(-2.3)]; hh = [hx + d[0] * 54, hy + d[1] * 54]; }
+    else if (atk === 2) { d = [Math.cos(0.8), Math.sin(0.8)]; hh = [hx + d[0] * 58, hy + d[1] * 58]; }
+    else { hh = T0(74 + sw * 2, -19.5); const dx = hh[0] - hx, dy = hh[1] - hy, dl = Math.hypot(dx, dy) || 1; d = [dx / dl, dy / dl]; }
+    const n = [-d[1], d[0]], on = (s, o = 0) => [hx + d[0] * s + n[0] * o, hy + d[1] * s + n[1] * o];
+    const [FE, FH] = atk === 1 ? [T0(30, -152), on(-14)] : atk === 2 ? [T0(50, -103), on(13)] : [T0(40 - sw * 2, -94), T0(44 - sw * 3, -66)];
+    const HD = [cx + 41 + lean * 1.2, by - 123 - bob], Hp = (x, y) => [HD[0] + x, HD[1] + y];
 
-    // ---------------- volumes, far to near ----------------
-    const leg = (P, z, dk) => { const [h0, k0, an, to] = P, ta = Math.atan2(k0[1] - h0[1], k0[0] - h0[0]), sa = Math.atan2(an[1] - k0[1], an[0] - k0[0]);
-      cap(h0, k0, 15, 11, z, 1, dk); ell(lerp2(h0, k0, 0.42), 14, 10.5, ta, z + 2, 1, dk, 10);              // a pillar of a thigh
-      ell(k0, 8.6, 7.6, 0, z + 3, 6, dk);                                                                    // the knee (charred hide)
-      cap(k0, an, 10, 7, z + 1, 1, dk); ell([lerp2(k0, an, 0.35)[0] - 3, lerp2(k0, an, 0.35)[1]], 7.4, 10.4, sa - 1.57, z, 1, dk + 0.04, 7);
-      ell(an, 6.6, 5.4, 0, z + 1.5, 6, dk);
-      ell(lerp2(an, to, 0.5), 11, 4.6, Math.atan2(to[1] - an[1], to[0] - an[0]), z + 2, 1, dk + 0.02, 5);   // a broad slab of a foot
-      for (let i = 0; i < 3; i++) cap([to[0] - 1, to[1] - 3 + i * 1.7], [to[0] + 6 - i * 0.6, to[1] + 0.7 + i * 0.5], 2.1, 0.4, z + 3 + i, 3, dk);
-      cap([k0[0] + 3, k0[1] - 2], [k0[0] + 10, k0[1] - 7], 2.8, 0.5, z + 5, 2, dk);                           // a spike off the knee
-    };
-    leg(LG.far, -12, 0.34);
-    // far arm (behind the body), hanging heavy, the fist near the ground
-    cap(FS, FE, 10, 9, -22, 1, 0.38); ell(FE, 8.4, 7.6, 0, -20, 6, 0.4); cap(FE, FH, 11, 8, -20, 1, 0.38); ell(lerp2(FE, FH, 0.4), 11, 8.6, Math.atan2(FH[1] - FE[1], FH[0] - FE[0]), -19, 1, 0.38, 8);
-    ell(FH, 8.6, 7.6, 0, -17, 1, 0.4); for (let i = 0; i < 3; i++) cap([FH[0] - 4 + i * 3.4, FH[1] + 4], [FH[0] - 3 + i * 3.4, FH[1] + 10], 1.6, 0.35, -16, 3, 0.3);
-    // shards of black volcanic glass jutting back from his shoulders and spine, the cracks at their roots glowing (in his
-    // last form fire pours up out of those cracks)
-    const VENTS = [[T0(-14, -132), T0(-36, -158), 6.4], [T0(-2, -138), T0(-14, -170), 6], [T0(-28, -120), T0(-52, -136), 5.6], [T0(-34, -104), T0(-56, -112), 4.6]].concat(P2 ? [[T0(8, -138), T0(0, -164), 5]] : []);
-    for (const [a, b, r0] of VENTS) { cap(a, b, r0, 0.7, -8, 1, 0.1); cap(lerp2(a, b, 0.15), lerp2(a, b, 0.7), r0 * 0.45, 0.5, -6, 1, 0.02); }
-    // the body: hips, the deep belly, a great chest pushed forward, the hump of his back and the shoulders
-    ell(T0(-12, -112), 23, 21, 0.2, -4, 1, 0.12);                                           // the hump
-    ell(T0(0, -62), 19, 13, 0.1, -2, 1, 0.08);                                              // hips
-    ell(T0(8, -82), 21, 18, 0, 0, 1, 0.02, 18);                                             // belly
-    const chestP = ell(T0(14, -106), 29, 22, -0.32, 2, 1, 0, 22);                         // chest
-    ell(T0(26, -112), 12, 9, -0.4, 10, 1, 0, 8);                                            // near pec
-    if (P2) ell(T0(16, -102), 9.5, 8.5, 0, 22, 4, 0, 4.6);                                  // the heart of the forge, bare
-    // a belt of black iron and a hanging plate of it over the hips (hammered, rivets glowing)
-    cap(T0(-14, -66), T0(22, -72), 4.6, 4.6, 14, 1, 0.1);
-    leg(LG.near, 10, 0);
-    // neck and head: low between the shoulders; a heavy brow, a jutting underbite with tusks, a crown of charred horns
-    cap(T0(24, -116), HD, 12, 10, 4, 1);
-    ell(HD, 14, 12.5, 0, 6, 1);
-    ell(Hp(6, -6), 11, 4.2, 0.12, 11, 1, 0, 5);                                             // brow ridge
-    ell(Hp(14, -0.5), 5.2, 4, 0, 11, 1);                                                    // the blunt snout
-    cap(Hp(-3, 7), Hp(17, 10), 8.4, 6, 8, 1, 0.04);                                         // the great lower jaw, jutting
-    cap(Hp(13, 8), Hp(16, -2), 2.8, 0.5, 14, 2);  cap(Hp(6, 9), Hp(7.5, 1.5), 2.1, 0.4, 13, 2); // tusks
-    const hornSegs = []; // (the horns, for the ragdoll: they go with the head)
-    const horn = (ox, oy, a0, L, curl, w0, z, dk) => { const pts = [Hp(ox, oy)]; let a = a0; const n = 9;
-      for (let i = 0; i < n; i++) { const p = pts[pts.length - 1]; pts.push([p[0] + Math.cos(a) * L / n, p[1] + Math.sin(a) * L / n]); a += curl; }
-      for (let i = 0; i < n; i++) cap(pts[i], pts[i + 1], w0 * (1 - i / n * 0.8), w0 * (1 - (i + 1) / n * 0.8), z, 2, dk);
-      for (let i = 0; i < n; i += 3) { const j = Math.min(n, i + 3); hornSegs.push([pts[i][0], pts[i][1], pts[j][0], pts[j][1], Math.max(1.2, w0 * (1 - i / n * 0.8) * 0.9)]); }
-      return pts[n]; };
-    const tips = [];
-    tips.push(horn(-7, -7, -2.55, P2 ? 42 : 36, 0.2, 6, -1, 0.3));                          // the far great horn: up, back, and curling over
-    tips.push(horn(-3, -9, -2.3, P2 ? 46 : 40, 0.21, 6.8, 13, 0));                          // the near one
-    tips.push(horn(5, -11, -1.75, P2 ? 16 : 12, 0.06, 2.8, 12, 0));                         // two short brow horns
-    tips.push(horn(10, -9, -1.4, P2 ? 12 : 9, 0.04, 2.3, 12, 0));
-    // near arm in front: a boulder of a shoulder plate with spikes, a thick upper arm, a forearm like a tree trunk
-    cap(NS, NE, 10.5, 9.4, 24, 1); ell(lerp2(NS, NE, 0.45), 10, 8.4, Math.atan2(NE[1] - NS[1], NE[0] - NS[0]), 26, 1, 0, 8);
-    ell(NE, 8.4, 7.6, 0, 27, 6);
-    cap(NE, NH, 11.6, 8.4, 25, 1); ell(lerp2(NE, NH, 0.38), 12, 9.4, Math.atan2(NH[1] - NE[1], NH[0] - NE[0]), 27, 1, 0, 8);
-    ell(NS, 15.5, 12.5, -0.3, 30, 1, 0, 11);                                                // the pauldron of glass
-    for (let i = 0; i < 3; i++) cap(T0(10 + i * 7, -130 + i), T0(7 + i * 7 - i, -146 - (i === 1 ? 5 : 0)), 2.8, 0.5, 33, 2, 0);
-    ell(NH, 8.8, 8, 0, 31, 1);                                                              // the fist
-    for (let i = 0; i < 3; i++) cap([NH[0] - 4 + i * 3.6, NH[1] - 4], [NH[0] - 3 + i * 3.6, NH[1] + 4], 1.9, 0.4, 33, 3, 0); // knuckle claws over the haft
+    // ---------------- limbs: slabs of glass over charred joints ----------------
+    const fist = (H0, a, z, dk, grip) => { const c = Math.cos(a), s = Math.sin(a), [gx, gy] = grip || [-s, c]; fr = [H0, a]; gr = 0; ell(H0, 8.2, 7.4, a, z, 6, dk, 6);
+      gr = 0; for (let i = 0; i < 4; i++) { const o = -6.6 + i * 4.3, p = [H0[0] + gx * o, H0[1] + gy * o]; ell([p[0] - c * 5, p[1] - s * 5], 3.2, 2.7, a, z + 7, 1, dk); cap([p[0] - c * 4, p[1] - s * 4], [p[0] + c * 1.8, p[1] + s * 1.8], 2.6, 2.3, z + 7.4, 6, dk); cap([p[0] + c * 2, p[1] + s * 2], [p[0] + c * 5 + gx, p[1] + s * 5 + gy], 1.8, 0.35, z + 8, 3, dk); } // knuckles of glass, fingers, claws
+      cap([H0[0] - c * 3 - gx * 7, H0[1] - s * 3 - gy * 7], [H0[0] + c * 4 - gx * 9, H0[1] + s * 4 - gy * 9], 2.8, 2.2, z + 7, 6, dk); };
+    const arm = (S, E, H0, z, dk) => { const u = ang(S, E), f = ang(E, H0), nu = [Math.sin(u), -Math.cos(u)], m = [Math.sin(f), -Math.cos(f)], N0 = z > 0; gr = N0 ? 7 : 5; fr = [S, u];
+      cap(S, E, 10, 8.4, z, 6, dk); ell([lerp2(S, E, 0.52)[0] + nu[0] * 3, lerp2(S, E, 0.52)[1] + nu[1] * 3], 12, 7.6, u, z + 3, 1, dk, 7); ell([lerp2(S, E, 0.5)[0] - nu[0] * 4.4, lerp2(S, E, 0.5)[1] - nu[1] * 4.4], 12.4, 6.4, u, z + 1, 1, dk + 0.03, 6.4); // biceps, triceps
+      fr = [E, f]; gr = N0 ? 8 : 5; ell(E, 7.6, 7, 0, z + 2, 6, dk); chain([E, lerp2(E, H0, 0.3), lerp2(E, H0, 0.72), H0], [7.4, 9, 7.4, 5.8], z + 1, 1, dk); ell([lerp2(E, H0, 0.34)[0] + m[0] * 3.6, lerp2(E, H0, 0.34)[1] + m[1] * 3.6], 11.5, 6.8, f - 0.1, z + 4.6, 1, dk, 7); // a forearm like a tree trunk
+      gr = 0; for (const t of [0.66, 0.82]) { const p = lerp2(E, H0, t), r = 7.8 - t * 1.6; cap([p[0] + m[0] * r, p[1] + m[1] * r], [p[0] - m[0] * r, p[1] - m[1] * r], 2.4, 2.4, z + 7.6, 7, dk); }            // an iron cuff, hammered on hot
+      if (N0) for (const t of [0.02, 0.24]) { const p = lerp2(E, H0, t), q = [p[0] - m[0] * 7, p[1] - m[1] * 7], L = 12 - t * 16; chain(G.volCurve(q, [q[0] - m[0] * L * 0.6 - Math.cos(f) * 2, q[1] - m[1] * L * 0.6 - Math.sin(f) * 2], [q[0] - m[0] * L - Math.cos(f) * 7, q[1] - m[1] * L - Math.sin(f) * 7], 3), [3.6, 2.6, 1.6, 0.3], z + 2, 5, dk); } };   // shards off the elbow
+    const leg = (P, z, dk) => { const [h0, k0, an, to] = P, ta = ang(h0, k0), sa = ang(k0, an), tn = [Math.sin(ta), -Math.cos(ta)], N0 = z > 0; gr = N0 ? 3 : 4; fr = [h0, ta];
+      cap(h0, k0, 14.6, 10, z, 1, dk + 0.02); ell([lerp2(h0, k0, 0.46)[0] + tn[0] * 4.6, lerp2(h0, k0, 0.46)[1] + tn[1] * 4.6], 15.5, 9, ta + 0.06, z + 3.4, 1, dk, 9); ell([lerp2(h0, k0, 0.4)[0] - tn[0] * 6, lerp2(h0, k0, 0.4)[1] - tn[1] * 6], 14, 8, ta - 0.08, z + 1, 1, dk + 0.04, 8);
+      fr = [k0, sa]; ell(k0, 8.2, 7.2, 0, z + 4, 6, dk); cap(k0, an, 9.2, 6.6, z + 1, 6, dk); const sh = lerp2(k0, an, 0.46); ell([sh[0] + 2.8, sh[1]], 13, 7.6, sa, z + 4, 1, dk, 8); ell([sh[0] - 5.4, sh[1] - 2.4], 11, 7, sa, z + 1, 1, dk + 0.03, 7);                       // greave of glass, calf
+      gr = 0; ell([k0[0] + 2.4, k0[1] - 1], 7, 6, ta, z + 8.5, 1, dk, 4); chain(G.volCurve([k0[0] + 6, k0[1] - 3], [k0[0] + 12, k0[1] - 5], [k0[0] + 14, k0[1] - 14], 4), [3.8, 3.2, 2.4, 1.4, 0.3], z + 10, 5, dk);                                                                   // a kneecap, a shard growing off it
+      fr = [an, 0]; gr = N0 ? 3 : 4; ell(an, 6.6, 5.4, 0, z + 2, 6, dk); ell([an[0] - 3, an[1] + 3], 6, 4.6, 0, z + 1, 6, dk + 0.03, 5); cap(an, lerp2(an, to, 0.75), 6.2, 4.2, z + 2.4, 1, dk);                                                                                    // heel and instep
+      gr = 0; for (let i = 0; i < 3; i++) { const p = [to[0] + 1 - Math.abs(i - 1) * 2.4, to[1] - 1 + (i - 1) * 2], b0 = lerp2(an, to, 0.62); cap([b0[0], b0[1] + (i - 1) * 1.6], p, 3.2, 3, z + 3 + i * 2.2, 1, dk); chain([p, [p[0] + 4.6, p[1] - 0.6], [p[0] + 8.6, p[1] + 2.4]], [2.6, 1.9, 0.35], z + 4.4 + i * 2.2, 3, dk); } };
 
-    // ---------------- shade ----------------
-    const [cv, g] = A.canvas(PW, PH); g.imageSmoothingEnabled = false;
-    const img = g.createImageData(PW, PH);
-    const CELL = 6.2 * k * 1.9, core = T0(16, -100), coreP = [core[0] * k, core[1] * k], RO = P2 ? OB2 : OB;
-    const { Uc, Vc, PART, DARK, NY, NZ } = V;
-    V.shade(img, (i, x, y, b, m) => {
-      b += 0.1 * Math.pow(1 - NZ[i], 2) * Math.max(0, NY[i]);                               // the bounce off the magma below
-      const warm = Math.max(0, NY[i]) * 0.35 * (1 - DARK[i]);
-      if (m === 1) {
-        const part = PART[i], cu = Uc[i] / CELL, cvv = Vc[i] / CELL + part * 13.7, gu = Math.floor(cu), gv = Math.floor(cvv);
-        let f1 = 9, f2 = 9, id1 = 0, id2 = 0;
-        for (let j = -1; j <= 1; j++) for (let q = -1; q <= 1; q++) { const gx = gu + j, gy = gv + q, fx = gx + hash(gx, gy, 1), fy = gy + hash(gx, gy, 2), d = Math.hypot(cu - fx, cvv - fy);
-          if (d < f1) { f2 = f1; id2 = id1; f1 = d; id1 = gx * 7919 + gy; } else if (d < f2) { f2 = d; id2 = gx * 7919 + gy; } }
-        const edge = f2 - f1, dc = Math.hypot(x - coreP[0], y - coreP[1]), hot = Math.max(0, 1 - dc / ((P2 ? 46 : 32) * k));
-        if (P2 && DARK[i] < 0.3 && hash(id1, part, 8) < 0.16 + hot * 0.5) { // a plate burst away: the magma beneath, flowing (a dark crust at its rim)
-          const fl = vnoise(Uc[i] / k * 0.3 + part, Vc[i] / k * 0.3 - ph * 0.6, 21);
-          if (edge < 0.16) return edge < 0.08 ? MAG[1] : MAG[2];
-          return MAG[Math.max(2, Math.min(hot > 0.6 ? 6 : 5, Math.floor(2.2 + fl * 2.4 + hot * 1.6 + b * 0.6)))];
-        }
-        const seamOn = hash(Math.min(id1, id2), Math.max(id1, id2), 5) < (P2 ? 0.85 : 0.42) + hot * 0.4 && DARK[i] < 0.34, sw2 = P2 ? 0.11 : 0.06;
-        if (edge < sw2 && seamOn) return edge < sw2 * 0.45 ? MAG[(P2 ? 5 : 3) + (hot > 0.5 ? 1 : 0)] : MAG[P2 ? 3 : 1 + (hot > 0.4 ? 1 : 0)];
-        if (edge < sw2 * 0.55) b -= 0.18;                                                     // a dark crack where the seam is cold
-        b += (hash(id1, part, 3) - 0.5) * 0.3;                                                // every plate a facet of its own
-        const ri = Math.max(0, Math.min(7, Math.floor(b * 8)));
-        let col = b > 0.97 ? hex('#8a6a58') : RO[ri];
-        if (part === chestP && P2 && hot > 0.75) col = MAG[2];
-        return warm > 0.02 ? mix(col, WARM, warm * 0.5) : col;
-      }
-      if (m === 6) { // charred hide at the joints: ash-black with embers caught in it
-        const ri = Math.max(0, Math.min(5, Math.floor(b * 6)));
-        if (hash(x, y, P2 ? 12 : 11) < (P2 ? 0.07 : 0.035) && DARK[i] < 0.3) return MAG[P2 ? 4 : 3];
-        return mix(HIDE[ri], WARM, warm * 0.4);
-      }
-      if (m === 2) { const ring = (Uc[i] / k) % 3.6 < 1; return HN[Math.max(0, Math.min(6, Math.floor(b * 7) - (ring ? 1 : 0)))]; }
-      if (m === 4) { const fl = vnoise(Uc[i] / k * 0.5, Vc[i] / k * 0.5 + ph, 23); return MAG[Math.max(3, Math.min(6, Math.floor(3 + fl * 3.2 + b * 0.6)))]; }
-      return HF[Math.max(0, Math.min(3, Math.floor(b * 4)))];
-    }, { outline: [8, 4, 3] });
-    g.putImageData(img, 0, 0);
-    const P2px = (p) => [Math.round(p[0] * k), Math.round(p[1] * k)];
-    const line = (x1, y1, x2, y2, w, c2) => { g.strokeStyle = c2; g.lineWidth = Math.max(1, w * k); g.lineCap = 'round'; g.beginPath(); g.moveTo(x1 * k, y1 * k); g.lineTo(x2 * k, y2 * k); g.stroke(); };
-    const poly = (pts, c2) => { g.fillStyle = c2; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k))); g.closePath(); g.fill(); };
+    LAY.at('armF', { lift: 0.5, z: atk === 1 ? -0.6 : -0.95 }); { const dk = atk === 1 ? 0.02 : 0.07; arm(FS, FE, FH, -24, dk); fist(FH, atk ? ang(FE, FH) : 1.2, -20, dk, atk ? d : null); }
+    LAY.at('legF', { lift: 0.5 }); leg(LG.far, -13, 0.16);
+    // shards of clear black glass jutting back from his shoulders and spine, the cracks at their roots glowing (in his last
+    // form fire pours up out of those cracks)
+    const VENTS = [[T0(-14, -130), T0(-38, -160), 7.4], [T0(0, -136), T0(-13, -174), 7.6], [T0(-24, -118), T0(-54, -137), 6.6], [T0(-28, -103), T0(-54, -110), 5.4]].concat(P2 ? [[T0(12, -137), T0(6, -168), 5.6]] : []);
+    gr = 0; fr = [T0(0, -100), 0]; const shard = (a, b, r0, z, dk) => { const f = ang(a, b); ROOT[cap(lerp2(a, b, -0.1), lerp2(a, b, 0.55), r0, r0 * 0.62, z, 5, dk)] = 1; cap(lerp2(a, b, 0.55), b, r0 * 0.62, 0.4, z, 5, dk); const o = [Math.sin(f) * r0 * 0.9, -Math.cos(f) * r0 * 0.9]; cap([a[0] - o[0], a[1] - o[1]], lerp2([a[0] - o[0] * 1.6, a[1] - o[1] * 1.6], b, 0.5), r0 * 0.6, 0.4, z + 2, 5, dk); }; // one great blade and a splinter beside it
+    VENTS.forEach(([a, b, r0], i) => { LAY.at('spine', { t: 7 * k, z: [0.45, -0.1, -0.5, 0.2, 0.5][i] }); shard(a, b, r0, -7, 0.02); }); // (they stand to either side of his spine)
+
+    // the body: hips, slabs of belly plate, the wedge of his ribs, a chest like an anvil, the great yoke of his shoulders
+    LAY.at('body', { zs: 1.1 }); gr = 1; tor = 1; ell(T0(1, -63), 16, 12, 0.1, -2, 6, 0.02); ell(T0(9, -80), 15.5, 15, 0, 0, 6, 0, 15);
+    ell(T0(-6, -84), 9.5, 13, 0.3, 6, 1, 0.02, 8);                                                                   // his flank
+    for (let i = 0; i < 3; i++) { ell(T0(14 + (i === 1 ? 1 : 0), -72 - i * 9), 8.4, 5.6, -0.06, 10, 1, 0, 6); ell(T0(24, -73 - i * 9), 5.4, 5.2, -0.06, 4, 1, 0.02, 6); } // three courses of belly plate
+    ell(T0(7, -108), 25, 19, -0.3, 0, 1, 0, 18); ell(T0(-14, -105), 12.5, 19, 0.3, 5, 1, 0.02, 10);                   // ribs and back
+    ell(T0(35, -110), 12, 10.5, -0.45, 5, 1, 0, 9); ell(T0(20, -110), 16.5, 12, -0.25, 12, 1, 0, 9.5);                 // the chest, far side and near
+    ell(T0(-11, -121), 23, 15.5, -0.42, 0, 1, 0.02, 15); ell(T0(14, -131), 19, 10, -0.2, 2, 1, 0, 11);                 // the hump, the yoke of the neck
+    if (P2) { gr = 0; ell(T0(24, -99), 9.5, 8.5, 0, 17, 4, 0, 5); } tor = 0;                                           // the heart of the forge, bare
+    LAY.at('legN'); leg(LG.near, 11, 0);
+    // a smith's girdle: a belt of black iron, the scorched hide of his apron, two lames of plate over the hip
+    LAY.at('apron', { slide: true, t: 1.2 }); gr = 0; fr = [T0(0, -66), 0]; { const s = Math.sin(ph * 1.57) * 1.4, q = (x, y) => T0(x + (y > -60 ? s * (y + 66) / 30 : 0), y), fc = (poly, z, nn, dk) => { const p = G.volFacet(V, LAY, poly, z, nn, 6, dk + 0.13, HIDE[2]); FRM[p] = fr; CLOTH[p] = 1; };
+      fc([q(3, -66), q(13, -66), q(14, -33), q(8, -36), q(1, -31)], 25, [-0.5, -0.3, 0.8], -0.06); fc([q(13, -66), q(21, -66), q(23, -37), q(18, -40), q(14, -33)], 25, [0.1, -0.2, 1], -0.02); fc([q(21, -66), q(29, -67), q(32, -43), q(27, -46), q(23, -37)], 20, [0.6, -0.1, 0.7], 0);
+      LAY.at('robe', { zs: 1.4 }); ell(q(-7, -49), 11, 8.6, 0.1, 18, 7, 0.02, 7); ell(q(-6, -58), 12, 9, 0.08, 21, 7, 0, 7);
+      chain(G.volCurve(T0(-16, -69), T0(5, -63), T0(32, -70), 7), [3.6, 4, 4.2, 4.2, 4.2, 4, 3.8, 3.4], 27, 7, 0); ell(T0(13, -66.5), 6.4, 5.8, 0, 30, 7); ell(T0(13, -66.5), 3, 2.8, 0, 35, 4); }
+
+    // ---------------- head: a brow like a shelf, a jaw like a drawbridge, the furnace alight behind his teeth ----------------
+    LAY.at('neck'); gr = 1; fr = [T0(0, -100), 0]; chain([T0(20, -118), T0(28, -122), HD], [16, 14, 11], 3, 6, 0.02);
+    const op = atk ? 5 : 0;
+    LAY.at('head'); fr = [HD, 0]; gr = 0; cap(Hp(3, 8), Hp(15.5, 8.6 + op * 0.5), 3.2, 2.6, 10, 9);
+    gr = 2; chain([Hp(-6, 6), Hp(3, 14 + op), Hp(16, 13.5 + op)], [7.4, 6.6, 5.4], 7, 1, 0); cap(Hp(8, 14 + op), Hp(18, 12 + op), 4.2, 4, 10, 1, 0);           // the great lower jaw, thrust out
+    gr = 0; for (const [x, z] of [[17, 14], [12.6, 15], [8.4, 15], [4.6, 14]]) cap(Hp(x, 10.5 + op), Hp(x + 0.3, 6.6 + op * 0.8), 1.4, 0.35, z, 8);                 // its teeth
+    chain(G.volCurve(Hp(15, 10 + op), Hp(20, 7 + op * 0.6), Hp(18.8, 0.5), 4), [2.3, 2.2, 1.8, 1.2, 0.3], 17, 8, 0); chain(G.volCurve(Hp(3.5, 11 + op), Hp(3, 6), Hp(7, 0.5 + op * 0.5), 3), [1.7, 1.5, 1.1, 0.3], 17, 8, 0.04);   // tusks
+    for (const [x, L] of [[14, 9], [8, 12], [1.5, 10]]) { const p = Hp(x, 18 + op); chain([p, [p[0] - 1.6, p[1] + L * 0.6], [p[0] - 4, p[1] + L]], [3, 2, 0.3], 9, 5, 0); }           // a beard of glass splinters
+    gr = 2; ell(HD, 14, 12.4, 0, 5, 1, 0, 12); ell(Hp(-7, 3), 8.5, 9, 0, 6, 1, 0.02, 8);                                                                          // the skull, the hinge of his jaw
+    ell(Hp(10, 1.4), 7.4, 4.6, 0.12, 11, 1, 0, 5); ell(Hp(15, 1.2), 4, 3.4, 0, 13, 1); ell(Hp(5, 3.4), 6, 3.6, 0.2, 14, 1, 0, 3.6);                               // muzzle, a blunt nose, the cheekbone
+    chain([Hp(-6, -8), Hp(5, -7.4), Hp(16, -4.6)], [4.8, 4.6, 3], 13, 1, 0); ell(Hp(-1, -10), 10, 5, -0.05, 9, 1, 0, 6);                                          // the brow
+    const hornSegs = [], tips = [], HRN = []; // (the horns, for the ragdoll: they go with the head)
+    const horn = (ox, oy, a0, L, curl, w0, z, dk) => { const N1 = 14, pts = [Hp(ox, oy)]; let a = a0; for (let i = 0; i < N1; i++) { const p = pts[pts.length - 1]; pts.push([p[0] + Math.cos(a) * L / N1, p[1] + Math.sin(a) * L / N1]); a += curl * 9 / N1; }
+      gr = 0; const w = (t) => w0 * Math.pow(1 - t, 0.7) + 0.4; for (let i = 0; i < N1; i++) HRN[cap(pts[i], pts[i + 1], w(i / N1), w((i + 1) / N1), z + (dk ? 0 : i * 0.5), 2, dk)] = i;
+      for (let i = 0; i < N1; i += 5) { const j = Math.min(N1, i + 5); hornSegs.push([pts[i][0], pts[i][1], pts[j][0], pts[j][1], Math.max(1.2, w(i / N1) * 0.9)]); } tips.push(pts[N1]); };
+    LAY.at('horn', { z: -0.5, mirror: false }); horn(-5, -9, -2.7, P2 ? 48 : 42, 0.22, 7, -4, 0.18);        // the far great horn: back, up, and curling over
+    LAY.at('horn', { z: 0.5, mirror: false }); horn(-9, -8, -2.8, P2 ? 54 : 48, 0.225, 7.4, 11, 0);         // the near one
+    LAY.at('horn', { z: 0.2 }); horn(5, -11, -1.8, P2 ? 18 : 13, 0.06, 3.4, 13, 0); horn(12, -8, -1.4, P2 ? 14 : 10, 0.04, 2.8, 14, 0); // two short brow horns
 
     // ---------------- the Anvil of Ruin: a forge hammer with an anvil for a head ----------------
-    // at rest its head stands on the ground before him, the haft up in his fist; the windup lifts it high behind him, and
-    // the blow brings it down in front
-    const hx = NH[0], hy = NH[1];
-    let head = null, wpnJ;
-    if (!unarmed) {
-      let hh, d;
-      if (atk === 1) { const a = -2.05; d = [Math.cos(a), Math.sin(a)]; hh = [hx + d[0] * 54, hy + d[1] * 54]; }
-      else if (atk === 2) { const a = 0.88; d = [Math.cos(a), Math.sin(a)]; hh = [hx + d[0] * 58, hy + d[1] * 58]; }
-      else { hh = T0(70 + sw * 2, -11); const dx = hh[0] - hx, dy = hh[1] - hy, dl = Math.hypot(dx, dy) || 1; d = [dx / dl, dy / dl]; }
-      const pm = [hx - d[0] * 17, hy - d[1] * 17], n = [-d[1], d[0]];
-      wpnJ = [pm[0] - d[0] * 3, pm[1] - d[1] * 3, hh[0], hh[1], 2.8]; // (for the ragdoll: pommel to head)
-      line(pm[0], pm[1], hh[0], hh[1], 5, '#140c0a');                                            // the haft: black iron
-      line(pm[0] + n[0] * 0.5, pm[1] + n[1] * 0.5, hh[0] + n[0] * 0.5, hh[1] + n[1] * 0.5, 3.4, '#3a2e2a');
-      line(pm[0] - n[0] * 1, pm[1] - n[1] * 1, hh[0] - n[0] * 1, hh[1] - n[1] * 1, 1, '#6a5648');
-      for (const s2 of [0.32, 0.5, 0.68]) { const p = lerp2(pm, hh, s2); line(p[0] - n[0] * 2.2, p[1] - n[1] * 2.2, p[0] + n[0] * 2.2, p[1] + n[1] * 2.2, 1.1, P2 ? '#ffb040' : '#c23a08'); } // runes burning in it
-      line(pm[0] - d[0] * 3, pm[1] - d[1] * 3, pm[0] + d[0] * 2, pm[1] + d[1] * 2, 4.4, '#241a16');   // the pommel
-      // the head: a black anvil set across the haft, its striking face glowing
-      const q = (a, b2) => [hh[0] + n[0] * a + d[0] * b2, hh[1] + n[1] * a + d[1] * b2];
-      // which way the face points: down to the ground at rest, forward in the blow
-      const sgn = atk === 2 ? 1 : atk === 1 ? -1 : (n[1] > 0 ? 1 : -1);
-      const F = (a, b2) => q(a * sgn, b2);
-      poly([F(17, -7), F(17, 8), F(-8, 7), F(-15, 3), F(-26, 1.5), F(-15, -3), F(-8, -6)], '#140c0a');   // outline
-      poly([F(16, -6), F(16, 7), F(-7.5, 6), F(-14, 2.5), F(-24, 1.2), F(-14, -2.5), F(-7.5, -5)], '#2a201c'); // iron
-      poly([F(16, -6), F(16, -2), F(-7.5, -1.5), F(-14, -0.5), F(-24, 0.6), F(-14, -2.5), F(-7.5, -5)], '#4a3c34'); // its lit top
-      line(F(16, -6)[0], F(16, -6)[1], F(16, 7)[0], F(16, 7)[1], 2.6, P2 ? '#ffe28a' : '#f0701a');          // the striking face, red-hot
-      line(F(14.6, -5)[0], F(14.6, -5)[1], F(14.6, 6)[0], F(14.6, 6)[1], 1, P2 ? '#fff6d8' : '#ffb040');
-      for (const [a, b2] of [[2, -2], [7, 2], [-4, 1]]) { const p = F(a, b2); line(p[0], p[1], p[0] + 0.5, p[1] + 0.5, 0.9, P2 ? '#ffb040' : '#c23a08'); } // runes on the cheek
-      head = F(17, 0.5);
-    }
+    const IRc = hex('#3a3a44'), HOTc = hex('#f0701a'); let head = null, wpnJ;
+    const sgn = atk === 2 ? 1 : atk === 1 ? -1 : (n[1] > 0 ? 1 : -1), F = (a, b2) => [hh[0] + n[0] * a * sgn + d[0] * b2, hh[1] + n[1] * a * sgn + d[1] * b2]; // (which way the face points: down to the ground at rest, forward in the blow)
+    if (!unarmed) { LAY.at('weaponN', { t: 8 * k, zs: 1 }); const z = 38; fr = [hh, Math.atan2(d[1], d[0])]; gr = 0; wpnJ = [...on(-20), hh[0], hh[1], 2.8]; // (for the ragdoll: pommel to head)
+      const L = Math.hypot(hh[0] - hx, hh[1] - hy); cap(on(-16), hh, 3.2, 3.2, z, 7); for (let s = -10; s < 12; s += 3.6) cap(on(s - 1, -3.2), on(s + 1, 3.2), 1.5, 1.5, z + 1, 6);                  // the haft, a grip of wound hide
+      ell(on(-18), 4.6, 4.4, 0, z + 1, 7); ell(on(-18), 2, 2, 0, z + 5, 4); for (const t of [0.42, 0.72]) cap(on(L * t, -3.4), on(L * t, 3.4), 2, 2, z + 1.6, 7);                                     // the pommel, iron rings
+      const u = (v, w) => [v[0] * w[0], v[1] * w[0], w[1]], fN = [n[0] * sgn, n[1] * sgn], fc = (poly, zz, nn, m, dk, col) => { const p = G.volFacet(V, LAY, poly, zz, nn, m, dk, col); FRM[p] = fr; return p; };
+      chain([F(-9, -0.5), F(-18, -1.6), F(-31, -3.4)], [7, 4.8, 0.5], z + 1, 7, 0);                                                                                                               // the anvil's horn
+      fc([F(-11, -7), F(18, -8.5), F(18, 10), F(-7, 8.5), F(-11, 5)], z + 4, [0.05, 0.05, 1], 7, 0.02, IRc);                                                                                      // its cheek
+      fc([F(-11, -7), F(18, -8.5), F(18, -4.6), F(-9, -3.4)], z + 5, [-d[0] * 0.8, -d[1] * 0.8, 0.6], 7, -0.04, IRc); fc([F(-9, 6.4), F(18, 6.6), F(18, 10), F(-7, 8.5)], z + 5, [d[0] * 0.8, d[1] * 0.8, 0.6], 7, 0, IRc); // its bevels
+      fc([F(-1, -9.5), F(5, -9.5), F(5, 11), F(-1, 11)], z + 7, [0, 0, 1], 7, -0.02, IRc); cap(F(2, -8.6), F(2, 10.2), 2.4, 2.4, z + 6, 7, 0);                                                         // the strap that holds it to the haft
+      fc([F(15.5, -10.5), F(22, -10.5), F(22, 12), F(15.5, 12)], z + 8, u(fN, [0.35, 0.94]), 10, 0, HOTc); head = F(22, 0.5); }
+
+    // ---------------- the near arm, in front ----------------
+    LAY.at('armN'); arm(NS, NE, NH, 26, 0); gr = 1; fr = [NS, 0]; const da = ang(NS, NE); ell(lerp2(NS, NE, 0.1), 15, 12.5, da * 0.6 - 0.2, 26, 1, 0, 12);
+    gr = 0; { const s = lerp2(NS, NE, 0.02), a = da * 0.25 - 0.35, c = Math.cos(a), q = Math.sin(a), at = (x, y) => [s[0] + x * c - y * q, s[1] + x * q + y * c]; ell(at(0, 1.6), 15, 7, a, 35, 7, 0.02, 6); ell(at(0, -4), 16, 10.5, a, 36, 1, 0, 9); // a pauldron: a slab of glass on an iron rim
+      for (const [x, L] of [[-10, 13], [-1, 19], [8, 13]]) { const p = at(x, -12 + Math.abs(x + 1) * 0.3); const t = [p[0] - 7 + x * 0.25, p[1] - L]; cap(p, lerp2(p, t, 0.5), 4, 2.6, 40, 5, 0); cap(lerp2(p, t, 0.5), t, 2.6, 0.4, 40, 5, 0); } }
+    fist(NH, unarmed ? ang(NE, NH) : atk === 1 ? -0.7 : ang(NE, NH), 31, 0, unarmed ? null : d);
+
+    // ---------------- shade ----------------
+    const GL = (P2 ? ['#070508', '#100c11', '#1b151b', '#292027', '#3b2e35', '#544248', '#76605f', '#a58c84', '#d8c4b4'] : ['#0a080d', '#151219', '#221d28', '#332c3a', '#494050', '#645969', '#887c8c', '#b5aab6', '#ece4ea']).map(hex);
+    const HD6 = ['#0a0607', '#170e0d', '#281814', '#3c251d', '#543629', '#6f4b38', '#8f684e'].map(hex), IR = ['#08080a', '#15151a', '#25252c', '#393941', '#51515b', '#70707c', '#9898a6', '#ccccd8'].map(hex);
+    const HNR = ['#0b0807', '#1c1410', '#30241c', '#4a392b', '#69533d', '#8c7152', '#b2946c', '#d8bd92'].map(hex), BN = ['#2a1a10', '#5a4228', '#8c7048', '#bca070', '#e0cc9e', '#fbf0d0'].map(hex), CLW = ['#060505', '#141010', '#282020', '#453a36', '#746660', '#a89a90'].map(hex);
+    const R = G.volRamp, img = g.createImageData(PW, PH), CELL = 11, core = T0(22, -100), NLL = Math.hypot(0.5, 0.68, 0.54), LV = [-0.5 / NLL, -0.68 / NLL, 0.54 / NLL], HOT = hex('#ff7a22');
+    const { Uc, Vc, PART, DARK, NX, NY, NZ } = V;
+    G.volShade(V, img, (i, x, y, b, m) => {
+      const part = PART[i], nz = NZ[i], X = x / k, Y = y / k, back = Math.pow(1 - nz, 2) * Math.max(0, NX[i] * 0.55 + NY[i] * 0.85) * (P2 ? 0.8 : 0.55) * (1 - DARK[i] * 2);
+      const glow = (c) => (back > 0.02 ? mix(c, HOT, Math.min(0.62, back)) : c);                                    // the bounce off the magma below
+      const near = !TOR[part] ? 0 : Math.max(0, 1 - Math.hypot(X - core[0], Y - core[1]) / (P2 ? 50 : 34));
+      if (GRP[part] === 5) b = 0.12 + b * 0.94; // (a little sky light reaches the far arm)
+      if (m === 1) { // plates of glass, each cut flat and tilted its own way, seams between them
+        const [o, a] = FRM[part] || [[0, 0], 0], qx = X - o[0], qy = Y - o[1], c = Math.cos(-a), s = Math.sin(-a), cu = (qx * c - qy * s) / CELL + 40, cv2 = (qx * s + qy * c) / CELL * 1.15 + 40, gu = Math.floor(cu), gv = Math.floor(cv2);
+        let f1 = 9, f2 = 9, id1 = 0, id2 = 0; for (let j = -1; j <= 1; j++) for (let q = -1; q <= 1; q++) { const ax = gu + j, ay = gv + q, dd = Math.hypot(cu - ax - hash(ax, ay, 1), cv2 - ay - hash(ax, ay, 2)); if (dd < f1) { f2 = f1; id2 = id1; f1 = dd; id1 = ax * 7919 + ay; } else if (dd < f2) { f2 = dd; id2 = ax * 7919 + ay; } }
+        const edge = f2 - f1, tx = (hash(id1, 3, 3) - 0.5) * 1.05, ty = (hash(id1, 5, 4) - 0.5) * 1.05;
+        if (P2 && DARK[i] < 0.12 && GRP[part] !== 2 && hash(id1, 7, 8) < 0.1 + near * 0.62) { // a plate burst away: the magma beneath, flowing (a dark crust at its rim)
+          const fl = vnoise(cu * 2.1, cv2 * 2.1 - ph * 0.6, 21); if (edge < 0.14) return edge < 0.07 ? MAG[1] : MAG[2]; return R(MAG, 0.3 + fl * 0.34 + near * 0.26 + b * 0.12); }
+        const az = (Math.round(Math.atan2(NY[i], NX[i]) / 0.7854 + hash(id1, 9, 6) * 0.8 - 0.4)) * 0.7854, th = Math.min(1.45, Math.round(Math.acos(Math.min(1, nz)) / 0.52 + hash(id1, 2, 6) * 0.7 - 0.35) * 0.52), qx1 = Math.sin(th) * Math.cos(az) + tx * 0.4, qy1 = Math.sin(th) * Math.sin(az) + ty * 0.4, qz1 = Math.cos(th), L = Math.hypot(qx1, qy1, qz1), fx = qx1 / L, fy = qy1 / L, fz = qz1 / L, // (the round of the limb struck into flats)
+          dl = (fx * LV[0] + fy * LV[1] + fz * LV[2]) - (NX[i] * LV[0] + NY[i] * LV[1] + nz * LV[2]);
+        b += dl * 0.78 * (1 - V.SH[i] * 0.6); const spec = Math.max(0, fx * -0.29 + fy * -0.4 + fz * 0.87); if (spec > 0.972 && V.SH[i] < 0.3 && DARK[i] < 0.1) b += 0.14;     // a glint where a facet catches the light
+        b = 0.46 + (b - 0.46) * 1.22 - 0.05; if (b > 0.66 && spec < 0.985) b = 0.66 + (b - 0.66) * 0.42;
+        const seam = hash(Math.min(id1, id2), Math.max(id1, id2), 5) < (P2 ? 0.45 + near : near * 1.5) * (GRP[part] === 2 ? 0.3 : TOR[part] ? 1 : 0.7) && DARK[i] < 0.12 && nz > 0.15;
+        if (edge < (P2 ? 0.15 : 0.12) && seam) return edge < 0.07 ? MAG[near > 0.45 ? 5 : near > 0.15 || P2 ? 4 : 3] : MAG[near > 0.3 ? 3 : 2]; if (edge < 0.24 && seam) return mix(R(GL, b), MAG[2], 0.45);
+        if (edge < 0.09) b -= 0.15; else if (edge < 0.2 && b > 0.25) b += 0.06;                                       // the cut between two plates: a dark line, a bright lip
+        return glow(near > 0.1 ? mix(R(GL, b), MAG[1], near * (P2 ? 0.4 : 0.22)) : R(GL, b)); }
+      if (m === 5) { const v = Vc[i] / k, u = Uc[i] / k; b += v < -0.4 ? 0.2 : v > 0.8 ? -0.14 : 0.02; if (v > -0.9 && v < -0.1) b += 0.16; const root = Math.max(0, 1 - u / 13); return glow(root > 0 && ROOT[part] ? mix(R(GL, b), MAG[3], root * (P2 ? 0.8 : 0.5)) : R(GL, b)); } // a blade of glass: a lit face, a dark one, the ridge between
+      if (m === 6) { b += (vnoise(X * 0.6, Y * 0.6, 4) - 0.5) * 0.14;
+        if (CLOTH[part]) { const q = T0(0, -66), dy = Y - q[1], fold = Math.sin((X - q[0] - dy * 0.08) * 0.8), hy1 = dy - fold * 0.7 + Math.pow((X - q[0] - 13) / 9, 2) * 1.6, hem = hy1 > 22 && hy1 < 25; b += fold * 0.13 * Math.min(1, dy / 12) - Math.max(0, dy - 24) * 0.016; if (hem) return glow(R(IR, b * 0.75 + 0.1 + (x % 3 === 0 ? -0.16 : 0))); if (dy > 27 && hash(x, y, 14) < (P2 ? 0.16 : 0.07)) return MAG[P2 ? 4 : 3]; } // the apron falls in folds, a band of iron scales sewn along its scorched hem
+        if (hash(x, y, P2 ? 12 : 11) < (P2 ? 0.05 : 0.02) && DARK[i] < 0.1) return MAG[P2 ? 4 : 3]; return glow(R(HD6, b)); }  // charred hide, embers caught in it
+      if (m === 2) { const t = HRN[part]; const tip = t != null ? t / 14 : 0; return glow(mix(R(HNR, b - (t != null && t % 2 ? 0.1 : -0.02)), P2 ? MAG[3] : MAG[1], tip > 0.75 ? (tip - 0.75) * (P2 ? 2.6 : 1.8) : 0)); }
+      if (m === 4) return R(MAG, 0.45 + vnoise(X * 0.5, Y * 0.5 + ph, 23) * 0.35 + b * 0.2);
+      if (m === 7) { b += (vnoise(X * 0.5, Y * 0.5, 15) - 0.5) * 0.1 + (hash(x >> 1, y >> 1, 21) < 0.12 ? -0.07 : 0); return glow(R(IR, b > 0.78 ? b + 0.1 : b)); }
+      if (m === 8) return glow(R(BN, b + 0.05));
+      if (m === 9) return R(MAG, (P2 ? 0.55 : 0.4) + b * 0.4 + (hash(x, y, 31) - 0.5) * 0.12);
+      if (m === 10) { const t = Math.max(0, Math.min(1, ((X - F(15.5, 0)[0]) * n[0] * sgn + (Y - F(15.5, 0)[1]) * n[1] * sgn) / 6.5)); return R(MAG, (P2 ? 0.55 : 0.36) + t * 0.42 + (vnoise(X * 0.7, Y * 0.7, 6) - 0.5) * 0.16); } // red-hot, whitest at the edge that strikes
+      return glow(R(CLW, b * 1.05)); }, { grp: GRP, outline: [9, 5, 6] });
+    const RAMP = { 2: HNR, 3: CLW, 6: HD6, 7: IR, 8: BN }; LAY.paint(img, V.MAT, V.PART, (m, b) => (m === 4 || m === 9 ? MAG[4] : m === 10 ? MAG[3] : R(RAMP[m] || GL, b)));
+    g.putImageData(img, 0, 0);
 
     // ---------------- finish, then the glow that sits on top ----------------
-    A.finish(cv, { seed: 517 + ph * 3 + atk * 11 + (P2 ? 77 : 0) + (unarmed ? 5 : 0), noise: 0.02, grad: 0 });
-    const dot = (p, c2, w = 1, h = 1) => { const [x, y] = P2px(p); g.fillStyle = c2; g.fillRect(x, y, w, h); };
-    // eyes: white-hot slits under the brow
-    { const [ex, ey] = P2px(Hp(9, -2.4)); g.fillStyle = '#020101'; g.fillRect(ex - 3, ey - 1, 8, 1);
-      g.fillStyle = 'rgba(255,120,30,0.45)'; g.fillRect(ex - 3, ey - 1, 8, 3);
-      g.fillStyle = P2 ? '#ffffff' : '#ffe28a'; g.fillRect(ex - 1, ey, 5, 1); g.fillStyle = P2 ? '#ffb040' : '#f0701a'; g.fillRect(ex - 2, ey, 1, 1); g.fillRect(ex + 4, ey, 1, 1);
-      if (P2) { g.fillStyle = 'rgba(255,176,64,0.7)'; g.fillRect(ex, ey + 1, 4, 1); g.fillRect(ex + 5, ey - 1, 3, 1); } }
-    { const [mx0, my0] = P2px(Hp(2, 4.4)), [mx1, my1] = P2px(Hp(18, 6.2)), n = Math.max(3, mx1 - mx0); // the mouth: the furnace door, ajar
-      for (let i = 0; i <= n; i++) { const t = i / n, x = Math.round(mx0 + (mx1 - mx0) * t), y = Math.round(my0 + (my1 - my0) * t);
-        g.fillStyle = '#1a0402'; g.fillRect(x, y - 1, 1, 1);
-        g.fillStyle = P2 ? (i % 3 === 1 ? '#fff6d8' : '#ffb040') : (i % 3 === 1 ? '#ffe28a' : '#f0701a'); g.fillRect(x, y, 1, 2);
-        if (i % 4 === 2) { g.fillStyle = '#d8c8a8'; g.fillRect(x, y - 1, 1, 1); } } }        // (teeth in the glow)
+    A.finish(cv, { seed: 517 + ph * 3 + atk * 11 + (P2 ? 77 : 0) + (unarmed ? 5 : 0), noise: 0.015, grad: 0 });
+    const P2px = (p) => [Math.round(p[0] * k), Math.round(p[1] * k)], dot = (p, c2, w = 1, h = 1) => { const [x, y] = P2px(p); g.fillStyle = c2; g.fillRect(x, y, w, h); };
+    // the eye: a white-hot slit under the brow
+    G.Sculpt.eyeM(g, 13 * k); { const [ex, ey] = P2px(Hp(9.5, -2.4)); g.fillStyle = '#0a0405'; g.fillRect(ex - 3, ey - 1, 7, 3); g.fillStyle = '#c23a08'; g.fillRect(ex - 2, ey, 5, 1);
+      g.fillStyle = P2 ? '#ffffff' : '#ffe28a'; g.fillRect(ex - 1, ey, 4, 1); g.fillStyle = P2 ? '#ffb040' : '#f0701a'; g.fillRect(ex + 3, ey, 1, 1); g.fillRect(ex, ey + 1, 2, 1);
+      if (P2) { g.fillStyle = 'rgba(255,176,64,0.75)'; g.fillRect(ex + 3, ey - 1, 3, 1); g.fillRect(ex - 3, ey, 1, 1); } }
+    A.part(g, null); dot(Hp(17.4, 0.6), '#f0701a'); // a nostril, alight
+    { const s = (a, b2, c) => dot(F(a, b2), c); if (!unarmed) { A.part(g, 'weaponN', { t: 8 * k, zs: 1 }); const c1 = P2 ? '#ffe28a' : '#f0701a', c2 = P2 ? '#ffb040' : '#c23a08'; for (const [a, b2] of [[9, -1.5], [10.5, 0.5], [9, 2.5], [12, -1.5], [12, 2.5]]) s(a, b2, c1); s(-5, 0.5, c2); s(-3.6, 2, c2); s(-6.4, 2, c2); A.part(g, null); } } // runes in its cheek
+    for (const [x, y] of [[-12, -57], [-6, -55], [0, -56], [-11, -47], [-5, -46]]) dot(T0(x, y), P2 ? '#ffb040' : '#e05a10');                                                                    // rivets on the plates
     const flame = (bx, byy, h, s, hotter) => { for (let i = 0; i < h; i++) { const t = i / h, w = Math.max(1, Math.round((1 - t) * s)); const [x, y] = P2px([bx + Math.sin(ph * 1.6 + i * 0.9 + bx) * 1.6 * t, byy - i]);
       g.fillStyle = t < 0.25 ? (hotter ? '#fff6d8' : '#ffe28a') : t < 0.55 ? '#ffb040' : t < 0.8 ? '#f0701a' : '#a8300a'; g.fillRect(x - (w >> 1), y, w, 1); } };
     // the horns' tips smoulder (and burn in his last form)
-    for (const p of tips) { if (P2) flame(p[0], p[1], 7, 2, true); else { dot(p, '#c23a08'); dot([p[0], p[1] - 1.2], '#ffb040'); } }
-    // the chimneys: smoke and sparks (a roar of fire in his last form)
-    for (const [a, b] of VENTS) { const r0 = lerp2(a, b, 0.08);
+    tips.forEach((p, i) => { A.part(g, 'glow', { z: [-0.5, 0.5, 0.2, 0.2][i], mirror: i > 1 }); if (P2) flame(p[0], p[1], 7, 2, true); else { dot(p, '#c23a08'); dot([p[0], p[1] - 1.2], '#ffb040'); } }); G.Sculpt.loose(g);
+    // the cracks at the shards' roots: smoke and sparks (a roar of fire in his last form)
+    for (const [a, b] of VENTS) { const r0 = lerp2(a, b, 0.12);
       if (P2) { flame(r0[0], r0[1], 16, 4, true); flame(r0[0] - 3, r0[1] + 1, 10, 2, false); }
-      else { dot([r0[0] - 1, r0[1]], '#f0701a', 2, 1); for (let i = 0; i < 3; i++) { const r2 = ((i * 29 + ph * 9) % 17) / 17; const [x, y] = P2px([r0[0] + Math.sin(ph + i * 2) * 3 * r2 - r2 * 4, r0[1] - 3 - r2 * 20]);
-          g.fillStyle = i === 0 ? 'rgba(255,176,64,0.9)' : `rgba(70,58,54,${0.7 - r2 * 0.5})`; const s2 = i === 0 ? 1 : Math.max(2, Math.round((2 + r2 * 3) * k * 0.8)); g.fillRect(x, y, s2, s2); } }
-    }
-    if (head && P2) { for (let i = 0; i < 4; i++) dot([head[0] + Math.sin(ph + i) * 2, head[1] + 3 + ((i * 5 + ph * 4) % 7)], i % 2 ? '#ffb040' : '#fff6d8'); } // the white-hot face drips
-    if (P2) { // molten drips off his chest and fists, and sparks rising off him
-      for (const p of [T0(10, -92), T0(22, -96), T0(4, -84)]) for (let i = 0; i < 3; i++) dot([p[0] + (i - 1) * 0.6, p[1] + i * 1.4 + (ph % 2)], i ? '#f0701a' : '#ffe28a');
-      for (let i = 0; i < 7; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; dot([cx - 34 + i * 13 + Math.sin(ph + i) * 2, by - 140 - r2 * 46 - bob], i % 2 ? '#ffb040' : '#f0701a'); }
-    } else for (let i = 0; i < 3; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; dot([cx - 20 + i * 18, by - 30 - r2 * 22], '#7a2a10'); } // heat shimmer sparks
+      else for (let i = 0; i < 3; i++) { const r2 = ((i * 29 + ph * 9) % 17) / 17; const [x, y] = P2px([r0[0] + Math.sin(ph + i * 2) * 3 * r2 - r2 * 4, r0[1] - 3 - r2 * 20]);
+        g.fillStyle = i === 0 ? 'rgba(255,176,64,0.9)' : `rgba(70,58,54,${0.7 - r2 * 0.5})`; const s2 = i === 0 ? 1 : Math.max(2, Math.round((2 + r2 * 3) * k * 0.8)); g.fillRect(x, y, s2, s2); } }
+    if (head && P2) { A.part(g, 'glow', { z: 0.95 }); for (let i = 0; i < 4; i++) dot([head[0] + Math.sin(ph + i) * 2, head[1] + 3 + ((i * 5 + ph * 4) % 7)], i % 2 ? '#ffb040' : '#fff6d8'); } G.Sculpt.loose(g); // the white-hot face drips
+    if (P2) { for (let i = 0; i < 7; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; dot([cx - 34 + i * 13 + Math.sin(ph + i) * 2, by - 150 - r2 * 46 - bob], i % 2 ? '#ffb040' : '#f0701a'); } } // sparks rising off him
+    else for (let i = 0; i < 3; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; dot([cx - 20 + i * 18, by - 30 - r2 * 22], '#7a2a10'); }
 
     cv._k = k;
     // the ragdoll's skeleton: neck low between the shoulders, hips, both arms, both legs (to mid-foot), and the hammer from
@@ -349,6 +335,7 @@
   }
   A.register('vharzul', (pose, tier) => vharzulArt(pose, tier, false));
   A.register('vharzul2', (pose, tier) => vharzulArt(pose, tier, true));
+  G.Turn.set(['vharzul', 'vharzul2'], { max: 80 }); // (every part noted: js/turn.js)
 
   // ======================================================================================
   // THE CLAW (for the false-victory cinematic): obsidian talons over a palm of magma, seen from the front as it bursts

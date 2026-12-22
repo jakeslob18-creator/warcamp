@@ -61,7 +61,7 @@ G.BattleScene = (kind, col = 0) => {
   const keepPose = (A, Bn) => { const key = (u, i) => u.team + ':' + (u.card.uid || '') + ':' + u.card.id + ':' + i, seen = new Map(), at = (u) => { const k = u.team + ':' + (u.card.uid || '') + ':' + u.card.id, n = seen.get(k) || 0; seen.set(k, n + 1); return key(u, n); };
     const old = new Map(); for (const u of A.units) old.set(at(u), u); seen.clear();
     for (const u of Bn.units) { const o = old.get(at(u)); if (!o || o.x !== u.x || o.y !== u.y) continue; for (const f of ['_wsd', '_wp', '_ropes']) if (o[f] != null) u[f] = o[f]; } };
-  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: RN.has('whetstone') ? 1.15 : 1, tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE }); if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); };
+  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: RN.has('whetstone') ? 1.15 : 1, tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE }); if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); if (G.Turn) G.Turn.prewarm(B.units.map((u) => [u.spr, u.def.sprite])); };
   const enemyInfo = new Map(); // stable info objects so hover details don't flicker
   let sidN = 0; const statusInfo = new Map(); // one info object per unit + icon, so a hovered status tip stays put while its numbers tick
   const liveInfo = new Map(); // viewing the field: one info object per unit, carrying the unit itself (its current HP)

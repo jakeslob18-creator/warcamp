@@ -16,7 +16,7 @@
     pickCap: [3, 4, 6], pickEvery: [3, 2, 2], pickKill: [1, 1, 2], // Goblin Pickpockets: the pair shares one cap
     wages: [2, 3, 5], //                                               Camp Paymaster, if he survives
     bountyCap: [3, 4, 6], //                                            Orc Bounty Taker: $1 a kill, $2 for a big one or a boss
-    lendCap: [2, 3, 5], //                                              Goblin Moneylender: +$1 per $10 you hold, up to this
+    lendCap: [5, 5, 5], lendPer: [10, 8, 6], //                         Goblin Moneylender: +$1 per this many dollars you hold, up to $5
     dividend: [5, 8, 12], //                                            Coin Baron, if he survives
     golemCap: [8, 12, 18], golemEvery: [2, 2, 1], //                    Coinheart Golem: a coin every Nth blow it takes
     perWorld: 1, perWorldBig: 2, //                                     + this per world (0, 1, 2) on the scaled payouts
@@ -97,7 +97,7 @@
         else if (d.econ === 'golem' && purse) out.push(['Coins off the golem', purse]);
         else if (d.econ === 'wages') out.push(["Paymaster's wages", E.wages[T - 1] + w * E.perWorld]);
         else if (d.econ === 'dividend') out.push(["Coin Baron's dividend", E.dividend[T - 1] + w * E.perWorldBig]);
-        else if (d.econ === 'lend') { const n = Math.min(E.lendCap[T - 1], Math.floor((s.money || 0) / 10)); if (n) out.push(["Moneylender's interest", n]); }
+        else if (d.econ === 'lend') { const n = Math.min(E.lendCap[T - 1], Math.floor((s.money || 0) / E.lendPer[T - 1])); if (n) out.push(["Moneylender's interest", n]); }
       }
       // one purse per fight: over the cap, the biggest lines are trimmed first
       const cap = E.fightCap[w]; let over = out.reduce((a, l) => a + l[1], 0) - cap;
@@ -122,8 +122,8 @@
         up: ['T2: Up to $4. +50% damage on the hunt.', 'T3: Up to $6. A thrown bola stuns the mark for 1.5s.'] } },
     goblin_moneylender: { name: 'Goblin Moneylender', race: 'Goblins', cls: 'support', rarity: 'rare', count: 1, hp: 44, atk: 6, armor: 5,
       range: 92, speed: 26, aspd: 1.5, cost: 3, sprite: 'goblin_lender', ranged: true, kite: true, proj: 'bolt', projColor: GOLD, foot: [2, 'boot'], econ: 'lend',
-      ability: { id: 'econ_debt', mana: 50, name: 'Debt Collector', desc: 'A goblin who lends at shocking rates and flicks coins at his enemies. Interest: if he is alive when you win, he adds $1 for every $10 you hold, up to $2 (so $2 once you hold $20), on top of your usual interest. Debt Collector: hurls a heavy purse at the toughest enemy in range for 2.2× damage and a 1s stun.',
-        up: ['T2: Interest up to $3. 1.5s stun.', 'T3: Interest up to $5. The purse bursts, pelting everything near the target.'] } },
+      ability: { id: 'econ_debt', mana: 50, name: 'Debt Collector', desc: 'A goblin who lends at shocking rates and flicks coins at his enemies. Interest: if he is alive when you win, he adds $1 for every $10 you hold, up to $5, on top of your usual interest. Debt Collector: hurls a heavy purse at the toughest enemy in range for 2.2× damage and a 1s stun.',
+        up: ['T2: $1 for every $8 you hold (still up to $5). 1.5s stun.', 'T3: $1 for every $6 you hold. The purse bursts, pelting everything near the target.'] } },
     coin_baron: { name: 'Coin Baron', race: 'Humans', cls: 'summoner', rarity: 'epic', count: 1, hp: 120, atk: 10, armor: 10,
       range: 12, speed: 24, aspd: 1.3, cost: 4, sprite: 'hu_baron', weapon: 'sword', foot: [3, 'boot'], econ: 'dividend',
       ability: { id: 'econ_hire', mana: 60, name: 'Hire Sellswords', desc: 'A merchant lord who would rather pay others to fight. Dividend: if he is alive when you win, he pays $5 (+$2 per world). Hire Sellswords: two sellswords join the fight on his coin.',
@@ -221,6 +221,7 @@
       P.px(px + 0.4 * u, py - 2.4 * u, GOLD_L); P.px(px - 0.5 * u, py - 2.3 * u, GOLD); // coins peeking out
       if (T >= 3) { P.px(px + 0.8 * u, py + 0.2 * u, GOLD); P.px(px - 0.9 * u, py + 0.6 * u, GOLD); }
     };
+    if (G.Turn) G.Turn.set(['goblin_cutpurse', 'goblin_lender', 'orc_bounty'], { max: 80 }); // (the shared rig marks their layers)
     const pouch = (G, col, coins) => { const { P, cx, hipY, tW, u } = G; P.e(cx + tW * 0.36, hipY + 0.2 * u, 1.3 * u + 0.6, 1.4 * u + 0.6, '#1c1418'); P.e(cx + tW * 0.36, hipY + 0.2 * u, 1.3 * u, 1.4 * u, col); P.px(cx + tW * 0.3, hipY - 0.2 * u, shade(col, 0.3)); if (coins) P.px(cx + tW * 0.4, hipY - 1.1 * u, GOLD); };
     const sack = (G, col, big, coins) => { const { P, cx, tTop, tW, u } = G, x = cx - tW * 0.75, y = tTop + 2.4 * u, rx = (big ? 2.8 : 2.2) * u, ry = (big ? 3.2 : 2.5) * u;
       P.e(x, y, rx + 1, ry + 1, '#1c1418'); P.e(x, y, rx, ry, col); P.e(x - rx * 0.35, y - ry * 0.35, rx * 0.4, ry * 0.3, shade(col, 0.25)); P.e(x + rx * 0.3, y + ry * 0.4, rx * 0.45, ry * 0.3, shade(col, -0.25));
@@ -234,7 +235,7 @@
       if (gem) P.px(x + cw * 0.15, by - ch * 0.3, gem); };
 
     // ===== GOBLIN PICKPOCKETS: rags, a grey cowl and a coin pouch → masked thief in dark leather with a loot sack → stolen finery: a plum cloak, gold, a bulging sack, two knives =====
-    SPECS.goblin_cutpurse = { H: 18, headK: 1.38, legK: 0.84, build: 0.84, species: 'gob', skin: '#74ae42', lean: 0.65, seed: 233,
+    SPECS.goblin_cutpurse = { cheek: (T) => (T >= 2 ? '#140e14' : null), H: 18, headK: 1.38, legK: 0.84, build: 0.84, species: 'gob', skin: '#74ae42', lean: 0.65, seed: 233,
       face: (T) => ({ eye: T >= 3 ? '#ffd040' : '#ffe24a', earring: T >= 3, droop: 0.1 }),
       legCol: (T) => (T >= 2 ? '#2e2630' : null), boot: (T) => (T >= 3 ? '#3a2430' : T >= 2 ? '#241c20' : null),
       back(G) { if (G.T >= 2) sack(G, G.T >= 3 ? '#a8885a' : '#8a7652', G.T >= 3, G.T >= 3 ? 3 : 1); if (G.T >= 3) gear.cape(G, '#4a1e52'); },
@@ -312,6 +313,7 @@
         : T === 2 ? { top: '#5a5a60', armor: 'chain', tabard: '#a8382a', headgear: 'nasal', offhand: { kind: 'round', col: '#c8a040', rim: STEEL }, weapon: { kind: 'longsword' }, glove: '#5a4030' }
         : { top: '#4a4048', armor: 'brigandine', armorCol: '#8a2a22', headgear: 'kettle', helmCol: STEEL, plume: '#e8c040', weapon: { kind: 'bastard' }, greaves: IRON, glove: STEEL, cape: '#6a2a1a' }),
     };
+    G.Turn.set(Object.keys(SPH), { max: 80 });
     for (const k in SPH) A.register(k, (pose, tier) => H.humanoid(H.look(k, tier, SPH[k](tier)), pose), { throwPose: true });
   }
 
@@ -343,5 +345,6 @@
         if (T >= 2) GI.band(P, j.elN[0], j.elN[1], j.hdN[0], j.hdN[1], 0.72, 6.2, '#4a4e56'), GI.band(P, j.elN[0], j.elN[1], j.hdN[0], j.hdN[1], 0.7, 5.6, '#a0a6b0'); },
       head(P, j, hx, hy) { const T = j.tier; coin(P, hx + 1, hy - 8, 6, T, 1); if (T >= 3) { P.e(hx + 1, hy - 8, 2.4, 1.6, '#1c1418'); P.e(hx + 1, hy - 8, 1.7, 1.1, '#ff2a4a'); } } }; // a coin set in the brow (a ruby in it at T3)
     A.register('econ_golem', (pose, tier) => GI.golem(GSPEC, pose, tier));
+    if (G.Turn) G.Turn.set('econ_golem', { max: 80 }); // (the golem rig marks its layers)
   }
 })();

@@ -99,6 +99,7 @@
     };
     const drawLeg = (L) => {
       const { i, near, pts: [hip, [kx, ky], [anx, any], [fx, fy]], r: R } = L, col = near ? legN : legF;
+      A.part(g, near ? 'wingN' : 'wingF', { root: hip, z: near ? 0.35 : -0.35, out: i === 1 || i === 2 ? 0.88 : 0.64, t: 1.5 * k }); // (each leg a layer of its own for the turned views: it spreads out sideways from its socket)
       seg(P, hip, [kx, ky], R[0], R[1], col, near); // femur, rising from its socket
       seg(P, [kx, ky], [anx, any], R[2], R[3], col, near); // patella + tibia, reaching out over the body
       seg(P, [anx, any], [fx, fy], R[4], R[5], col, near); // metatarsus + tarsus down to the claw
@@ -118,7 +119,7 @@
     for (const L of LEGS) if (!L.near) drawLeg(L);
 
     // ---- abdomen ----
-    er(g, ax, ay, arx + 0.9, ary + 0.9, aRot, sh(body, -0.55));
+    A.part(g, 'body', { zs: 1 }); er(g, ax, ay, arx + 0.9, ary + 0.9, aRot, sh(body, -0.55));
     er(g, ax, ay, arx, ary, aRot, body);
     er(g, ax + 1.5, ay + 4.5, arx * 0.85, ary * 0.55, aRot, dk); // the shadowed belly
     er(g, ax - 2, ay - 6, arx * 0.72, ary * 0.36, aRot, lt); // the lit back
@@ -144,16 +145,16 @@
       if (shoot) { P.e(sx2 - 0.6, sy2, 1.2, 1.2, '#f4f0e8'); P.px(sx2 - 1, sy2 - 0.6, '#ffffff'); } }
 
     // ---- carapace (cephalothorax) and head ----
-    er(g, cx, cy, 12.8, 9, cRot, sh(body, -0.55)); er(g, cx, cy - 0.2, 12, 8.3, cRot, body);
+    A.part(g, 'body', { zs: 1.05 }); er(g, cx, cy, 12.8, 9, cRot, sh(body, -0.55)); er(g, cx, cy - 0.2, 12, 8.3, cRot, body);
     er(g, cx - 1.5, cy - 3.6, 9, 3.6, cRot, lt); er(g, cx - 2.8, cy - 5.6, 5.2, 1.3, cRot, lt2);
     er(g, cx + 1, cy + 4.6, 10, 2.8, cRot, dk);
     { const [fvx, fvy] = F(6.5, -5); for (let i = 0; i < 6; i++) { const a = -PI * 0.15 + i * 0.5; P.l(fvx, fvy, fvx + Math.cos(a) * 6, fvy + Math.sin(a) * 3.4 + 2, 0.5, sh(body, -0.2)); } P.e(fvx, fvy, 1, 0.6, dk);
       if (T >= 3) { for (let i = 0; i < 6; i++) { const a = -PI * 0.15 + i * 0.5, ex = Math.cos(a) * 6, ey = Math.sin(a) * 3.4 + 2; P.l(fvx + ex * 0.35, fvy + ey * 0.35, fvx + ex * 0.92, fvy + ey * 0.92, 0.35, pal.edge); } P.e(fvx, fvy, 0.9, 0.55, pal.mark); P.px(fvx - 0.3, fvy - 0.3, '#ffb0c0'); } } // radial grooves (gold-traced at T3)
     // the head, a bulge at the front of the carapace
-    er(g, hx, hy, 7.6, 6.6, cRot, sh(body, -0.5)); er(g, hx - 0.2, hy - 0.2, 7, 6, cRot, sh(body, 0.05)); er(g, hx - 1.4, hy - 3, 4.4, 1.8, cRot, lt);
+    A.part(g, 'head', { zs: 1 }); er(g, hx, hy, 7.6, 6.6, cRot, sh(body, -0.5)); er(g, hx - 0.2, hy - 0.2, 7, 6, cRot, sh(body, 0.05)); er(g, hx - 1.4, hy - 3, 4.4, 1.8, cRot, lt);
 
     // ---- the crown: chitin spikes on the brow (bone · dark chitin with a blood gem · gold with glowing gems) ----
-    if (T < 3) { const n = T === 1 ? 3 : 5, base = F(13, -9.2), [bx0, by0] = base; // (no crown at T3)
+    A.part(g, 'horn', { z: 0, zp: 3 * k, zs: 0.9 }); if (T < 3) { const n = T === 1 ? 3 : 5, base = F(13, -9.2), [bx0, by0] = base; // (no crown at T3)
       if (T >= 3) { const a1 = F(7.5, -8.6), a2 = F(20, -7.6); P.l(a1[0], a1[1], a2[0], a2[1], 2.2, pal.crownD); P.l(a1[0], a1[1] - 0.6, a2[0], a2[1] - 0.6, 1.2, pal.crown); }
       for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1), [x, y] = F(lerp(7.5, 20, t), -8.8 + Math.abs(t - 0.5) * 1.6), hgt = (T === 1 ? 5.8 : T === 2 ? 6.8 : 7.8) * (1 - Math.abs(t - 0.5) * 0.7), lean = (t - 0.5) * 1.6 - pitch * 6;
         P.p([[x - 1.5, y + 0.8], [x + lean, y - hgt], [x + 1.4, y + 0.8]], pal.crownD); P.p([[x - 1, y + 0.4], [x + lean - 0.2, y - hgt + 0.9], [x + 0.6, y + 0.4]], pal.crown);
@@ -172,19 +173,19 @@
       P.px(t1[0] - 0.4, t1[1] - 0.6, sh(fcol, 0.5));
       return t2;
     };
-    if (bite || rear) { const m = F(26, 6.5 + strike); P.e(m[0], m[1], 2.4, 1.8, '#5a0a18'); P.e(m[0] - 0.4, m[1] - 0.3, 1.4, 0.9, '#9a1a30'); } // the maw between them
-    chel(-2.6, sh(body, -0.18), sh('#e8dcc4', -0.3), -spread * 0.7);
+    A.part(g, 'head'); if (bite || rear) { const m = F(26, 6.5 + strike); P.e(m[0], m[1], 2.4, 1.8, '#5a0a18'); P.e(m[0] - 0.4, m[1] - 0.3, 1.4, 0.9, '#9a1a30'); } // the maw between them
+    A.part(g, 'legF', { z: 0, zp: -2.7 * k }); chel(-2.6, sh(body, -0.18), sh('#e8dcc4', -0.3), -spread * 0.7);
     // pedipalps: short feelers in front of the fangs
-    { const p0 = F(23, 2.2), p1 = F(30 + strike * 2, 1 - spread * 3), p2 = F(31.5 + strike * 2, 6 - spread * 2); seg(P, p0, p1, 1.3, 1, legF, false); seg(P, p1, p2, 1, 0.8, legF, false); }
-    const tip = chel(0, sh(body, 0.06), T >= 3 ? '#f2ead8' : '#e8dcc4', spread);
-    { const p0 = F(23.5, 3), p1 = F(31 + strike * 2, 2.5 - spread * 3), p2 = F(33 + strike * 2, 7.5 - spread * 2); seg(P, p0, p1, 1.4, 1.1, legN, true); seg(P, p1, p2, 1.1, 0.9, legN, true); P.e(p2[0], p2[1], 1, 0.9, sh(legN, 0.25)); }
+    A.part(g, 'legF', { z: 0, zp: -4.4 * k }); { const p0 = F(23, 2.2), p1 = F(30 + strike * 2, 1 - spread * 3), p2 = F(31.5 + strike * 2, 6 - spread * 2); seg(P, p0, p1, 1.3, 1, legF, false); seg(P, p1, p2, 1, 0.8, legF, false); }
+    A.part(g, 'legN', { z: 0, zp: 2.7 * k }); const tip = chel(0, sh(body, 0.06), T >= 3 ? '#f2ead8' : '#e8dcc4', spread);
+    A.part(g, 'legN', { z: 0, zp: 4.4 * k }); { const p0 = F(23.5, 3), p1 = F(31 + strike * 2, 2.5 - spread * 3), p2 = F(33 + strike * 2, 7.5 - spread * 2); seg(P, p0, p1, 1.4, 1.1, legN, true); seg(P, p1, p2, 1.1, 0.9, legN, true); P.e(p2[0], p2[1], 1, 0.9, sh(legN, 0.25)); }
     if (bite) { P.px(tip[0], tip[1] + 1.4, pal.venom); P.px(tip[0], tip[1] + 2.6, pal.venom); P.px(tip[0] - 0.6, tip[1] + 3.6, sh(pal.venom, -0.2)); }
 
 
     for (const L of LEGS) if (L.near) drawLeg(L); // the near legs, in front of the body
 
     // ---- eyes: two great front eyes, a pair beside them, four small ones in a row on the brow ----
-    const eyes = [];
+    A.part(g, 'eyes', { mirror: true, zs: 9, t: 0.7 * k, root: F(26.5, -3), out: 0.8 }); const eyes = [];
     { const big = [[22.6, -3.4, 1.55], [24.3, -1.4, 1.45]], mid = [[20.8, -5, 0.95], [23.8, -4.6, 0.9]], sm = [[17.2, -6.4], [18.6, -6.9], [20.1, -7.1], [21.6, -6.9]];
       for (const [x, y, r] of big) { const [ex, ey] = F(x, y); P.e(ex, ey, r + 0.6, r + 0.6, '#120810'); P.e(ex, ey, r, r, sh(pal.eye, -0.25)); P.e(ex - 0.2, ey - 0.2, r * 0.6, r * 0.6, pal.eye); P.px(ex - r * 0.5, ey - r * 0.6, '#ffffff'); eyes.push([ex, ey]); }
       for (const [x, y, r] of mid) { const [ex, ey] = F(x, y); P.e(ex, ey, r + 0.4, r + 0.4, '#120810'); P.e(ex, ey, r, r, pal.eye); eyes.push([ex, ey]); }
@@ -206,6 +207,7 @@
     return out;
   }
   const walking = (pose) => pose.walk != null && !pose.atk && !pose.shoot;
+  G.Turn.set(['beast_spiderqueen', 'beast_spiderling'], { max: 80 });
   A.register('beast_spiderqueen', (p, t) => queen(p, t), { shoot: true });
 
   // ================================================================ SPIDERLINGS
@@ -218,15 +220,15 @@
     const bx = 13 + lx, FOOT = [9.2, 5.2, -4.6, -9.4], KN = [5, 3, -2.8, -5.2];
     const leg = (i, near) => { const p = ph + (i % 2) * PI + (near ? 0 : PI), st = Math.sin(p) * 1.4, up = Math.max(0, Math.cos(p)) * 1.2, raise = atk === 1 && i === 0 ? 3.4 : 0, f = near ? 1 : 0.84, col = near ? legN : legF;
       const h0 = [bx + 1.2 - i * 0.7, by - 0.2], kn = [bx + KN[i] * f + st * 0.3 + (near ? 0 : 0.8), by - 5 - (near ? 0 : 0.7) - raise * 0.6], ft = [bx + FOOT[i] * f + st, gy - (near ? 0.3 : 1) - up - raise];
-      if (near) { B.cap(h0, kn, 0.95, 0.9, out); B.cap(kn, ft, 0.9, 0.6, out); } B.cap(h0, kn, near ? 0.55 : 0.5, 0.5, col); B.cap(kn, ft, near ? 0.5 : 0.45, 0.3, sh(col, -0.15)); if (near) P.px(kn[0], kn[1] - 0.3, T === 2 ? mark : sh(col, 0.4)); };
+      A.part(g, near ? 'wingN' : 'wingF', { root: h0, z: near ? 0.35 : -0.35, out: i === 1 || i === 2 ? 1.05 : 0.7, t: 0.6 }); if (near) { B.cap(h0, kn, 0.95, 0.9, out); B.cap(kn, ft, 0.9, 0.6, out); } B.cap(h0, kn, near ? 0.55 : 0.5, 0.5, col); B.cap(kn, ft, near ? 0.5 : 0.45, 0.3, sh(col, -0.15)); if (near) P.px(kn[0], kn[1] - 0.3, T === 2 ? mark : sh(col, 0.4)); };
     for (let i = 0; i < 4; i++) leg(i, false);
     // the abdomen: a fat glossy bead with the queen's mark
-    const ax = bx - 5, ay = by - 1.2; P.e(ax, ay, 4.7, 4, out); B.vol(ax, ay, 4.2, 3.5, -0.12, body, { lo: -0.42, hi: 0.26 });
+    A.part(g, 'body', { zs: 1 }); const ax = bx - 5, ay = by - 1.2; P.e(ax, ay, 4.7, 4, out); B.vol(ax, ay, 4.2, 3.5, -0.12, body, { lo: -0.42, hi: 0.26 });
     if (T === 2) for (const [a, b2] of [[-1.2, -1.6], [0.6, 0.2]]) P.l(ax - 2.8, ay + a, ax + 2.4, ay + b2, 0.9, mark); else { P.p([[ax - 0.2, ay - 1.9], [ax + 1.4, ay - 0.1], [ax - 0.2, ay + 1.7], [ax - 1.8, ay - 0.1]], sh(mark, -0.4)); P.p([[ax - 0.2, ay - 1.3], [ax + 0.8, ay - 0.1], [ax - 0.2, ay + 1.1], [ax - 1.2, ay - 0.1]], mark); if (T === 3) P.px(ax - 0.2, ay - 0.1, '#ffd86a'); }
     B.tufts([[ax - 3.4, ay - 1.6, -2.7, 1.1], [ax - 2, ay - 2.9, -2.2, 1.1], [ax + 0.4, ay - 3.3, -1.7, 1]], dk, 0.4);
     leg(3, true); leg(2, true); leg(1, true);
     // a big-eyed head on the hard shield, little fangs under it (drawn before the front leg only)
-    P.e(bx + 1.4, by - 0.4, 3.1, 2.6, out); B.vol(bx + 1.3, by - 0.5, 2.7, 2.2, 0.05, sh(body, 0.08), { lo: -0.4, hi: 0.26 });
+    A.part(g, 'head', { zs: 1 }); P.e(bx + 1.4, by - 0.4, 3.1, 2.6, out); B.vol(bx + 1.3, by - 0.5, 2.7, 2.2, 0.05, sh(body, 0.08), { lo: -0.4, hi: 0.26 });
     const fo = atk === 1 ? 0.9 : 0; for (const q of [2, 3.3]) { P.l(bx + q, by + 1, bx + q + 0.4 + fo * 0.5, by + 2.7 + fo * 0.3, 0.95, '#efe4cc'); }
     leg(0, true);
     g.setTransform(1, 0, 0, 1, 0, 0);

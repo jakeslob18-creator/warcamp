@@ -6,7 +6,7 @@
   const GOLD = '#f2c44a', GOLD_D = '#a87a1c', SILVER = '#d8dee6', SILVER_D = '#8a94a2';
 
   // ---------- drawing toolkit (base units, scaled by G.SCALE) ----------
-  function cv(w, h) { const [c, g] = A.canvas(Math.ceil(w * K), Math.ceil(h * K)); g.scale(K, K); const P = A.pen(g); P.B = A.beastKit(P, g); return [c, g, P]; } // (P.B: the shared anatomy kit of beasts.js)
+  function cv(w, h) { const [c, g] = A.canvas(Math.ceil(w * K), Math.ceil(h * K)); g.scale(K, K); const P = A.pen(g); P.B = A.beastKit(P, g); P.g = g; P.m = (name, o) => A.part(g, name, o); return [c, g, P]; } // (P.B: the shared anatomy kit of beasts.js; P.m: names the layer drawn next, for the turned views of js/turn.js)
   function ball(P, x, y, rx, ry, col, hl = 0.3) { P.e(x, y, rx, ry, sh(col, -0.3)); P.e(x - rx * 0.1, y - ry * 0.12, rx * 0.86, ry * 0.84, col); P.e(x - rx * 0.36, y - ry * 0.4, rx * 0.36, ry * 0.3, sh(col, hl)); }
   function limb(P, x1, y1, x2, y2, w, col) { P.l(x1, y1, x2, y2, w, sh(col, -0.3)); P.l(x1 - w * 0.12, y1 - w * 0.14, x2 - w * 0.12, y2 - w * 0.14, w * 0.62, col); }
   function glow(c, x, y, r, col, a = 0.5) {
@@ -61,6 +61,10 @@
     const B = by - hop, perch = !fly && !atk;
     const hx = cx + (fly ? 8.2 : 7.4) * s + (atk === 1 ? -0.8 * s : atk === 2 ? 0.8 * s : 0), hy = B - (fly ? 2.6 : 4.6) * s, hr = 2.7 * s;
     // tail fan (barred), streaming behind
+    G._H.unseen(P.g, (Q) => { const g = P.g; // the breast and the rump, seen from in front or behind
+      g.beginPath(); g.ellipse(cx + 2.3 * s, B + 0.1 * s, 5 * s, 4.4 * s, 0.35, 0, 7); Q.strip(1, { t: 2.9 * s * K }, (y) => (gear >= 2 && y < B + 2.4 * s ? pal.metal : sh(pal.belly, y > B + 2 * s ? -0.16 : 0.02)), 1); Q.strip(1, { zp: 1.5 * s * K, mirror: true, t: 0.4 }, (y) => (gear >= 2 && y < B + 2.4 * s ? null : Math.round(y * K) % 3 ? null : pal.streak), 2);
+      g.beginPath(); g.ellipse(cx - 2.2 * s, B - 0.2 * s, 6 * s, 4.2 * s, -0.12, 0, 7); Q.strip(0, { t: 2.8 * s * K }, () => sh(pal.body, -0.08), 1); });
+    P.m('tail', { zs: 2.2, t: 3.4 * s * K });
     const tx = cx - 6.4 * s, ty = B + (fly ? 0 : 0.8 * s), fan = 5;
     for (let i = 0; i < fan; i++) {
       const a = Math.PI + (fly ? -0.04 : 0.22) + (i - 2) * 0.11 + Math.sin(ph * 1.3 + i) * 0.02, L = (8.2 + (i === 2 ? 0.8 : 0)) * s;
@@ -70,6 +74,7 @@
     }
     // far wing
     const span = o.span * s;
+    P.m('wingF', { root: [cx - 0.4 * s, B - 2.4 * s], out: mode ? 0.95 : 0.3 });
     wing(P, cx - 0.4 * s, B - 2.4 * s, mode, span * (mode ? 0.86 : 0.7), wingCols(pal.wing, true), { n: 8, bars: o.bars ? sh(o.bars, -0.2) : null, tilt: mode ? 0 : 0.32 }); // folded wings lie along the back
     // legs: perched on the ground, tucked back in flight, or thrust forward to strike
     const leg = (x0, y0, x1, y1, near) => {
@@ -83,12 +88,13 @@
       for (const [dx, dy] of open ? [[2.4, -0.6], [2.6, 0.8], [1.8, 1.8]] : [[2.2, 0.2], [2, 0.9], [1.4, 1.3]]) { const ex = x + dir * dx * s, ey = y + dy * s; P.l(x, y, ex, ey, 0.75 * s, tal); P.l(ex, ey, ex + dir * 0.5 * s, ey + 0.5 * s, 0.6 * s, cl); }
       P.l(x, y, x - dir * 1.3 * s, y + 0.5 * s, 0.7 * s, tal); P.px(x - dir * 1.6 * s, y + 0.8 * s, cl);
     };
+    P.m('legF');
     if (atk) { // talons forward (strike) — the near foot reaches furthest
       const far = leg(cx + 0.5 * s, B + 3 * s, cx + (atk === 2 ? 8 : 5.8) * s, B + (atk === 2 ? 6.2 : 5.2) * s, false); claws(far[0], far[1], 1, atk === 1, far[2]);
     } else if (fly) { const far = leg(cx - 0.6 * s, B + 3.2 * s, cx - 4.2 * s, B + 5 * s, false); claws(far[0], far[1], 1, false, far[2]); }
     else { const far = leg(cx + 0.2 * s, B + 3.4 * s, cx + 0.8 * s, fy - 0.6 * s, false); claws(far[0], far[1], 1, false, far[2]); }
     // body
-    const V = P.B; V.vol(cx - 2.2 * s, B - 0.2 * s, 6 * s, 4.2 * s, -0.12, pal.body, { lo: -0.34, hi: 0.12 }); // rump and back
+    P.m('body', { zs: 0.95 }); const V = P.B; V.vol(cx - 2.2 * s, B - 0.2 * s, 6 * s, 4.2 * s, -0.12, pal.body, { lo: -0.34, hi: 0.12 }); // rump and back
     V.er(cx + 2.4 * s, B + 0.4 * s, 5.4 * s, 4.7 * s, 0.35, sh(pal.belly, -0.34)); V.vol(cx + 2.3 * s, B + 0.1 * s, 4.9 * s, 4.2 * s, 0.35, pal.belly, { lo: -0.18, hi: 0.18 }); // the deep keel of the breast
     for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - (r === 2 ? 1 : 0); i++) { const x = cx + (0.2 + i * 1.7 + (r % 2) * 0.8) * s, y = B + (-0.6 + r * 1.6) * s; P.l(x - 0.6 * s, y, x, y + 0.7 * s, 0.6, pal.streak); P.l(x, y + 0.7 * s, x + 0.6 * s, y, 0.6, pal.streak); } // scalloped breast feathers
     for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) P.e(cx - 4 * s + i * 2.2 * s + r * 1.1 * s, B - 2.6 * s + r * 1.5 * s, 1.2 * s, 0.8 * s, sh(pal.body, 0.1 - r * 0.08)); // back coverts
@@ -103,13 +109,15 @@
       P.l(cx + 4.6 * s, B - 1.2 * s, cx + 6.8 * s, B - 0.3 * s, 0.6, '#ffffff');
     }
     // perched near leg in front of the body
+    P.m('legN');
     if (!atk && !fly) { const nr = leg(cx + 2 * s, B + 3.6 * s, cx + 2.8 * s, fy - 0.6 * s, true); claws(nr[0], nr[1], 1, false, nr[2]); }
     else if (fly && !atk) { const nr = leg(cx + 0.6 * s, B + 3.4 * s, cx - 3 * s, B + 5.6 * s, true); claws(nr[0], nr[1], 1, false, nr[2]); }
     else { const nr = leg(cx + 1.4 * s, B + 3.2 * s, cx + (atk === 2 ? 9 : 7) * s, B + (atk === 2 ? 5.4 : 4.4) * s, true); claws(nr[0], nr[1], 1, atk === 1, nr[2]); }
     // neck and head: a raptor's flat crown, heavy brow, hooked beak
+    P.m('neck', { zs: 1 });
     V.seg([cx + 3.4 * s, B - 1.2 * s], [hx - 0.8 * s, hy + 0.8 * s], 3.4 * s, 2.2 * s, pal.neck, true);
     V.tufts([[cx + 3.4 * s, B + 0.4 * s, 1.6, 2 * s], [cx + 5 * s, B + 0.1 * s, 1.3, 1.9 * s], [cx + 6.2 * s, B - 0.9 * s, 1, 1.7 * s], [cx + 1.6 * s, B - 0.6 * s, 2, 2 * s]], sh(pal.neck, -0.06), 0.9 * s); // the ruff, ragged over the breast
-    V.vol(hx, hy, hr, hr * 0.92, 0, pal.head, { lo: -0.28, hi: 0.2 }); V.vol(hx + 0.4 * s, hy + 0.9 * s, hr * 0.62, hr * 0.5, 0.1, sh(pal.head, 0.06), { lo: -0.16, hi: 0 }); // cheek
+    P.m('head', { zs: 1 }); V.vol(hx, hy, hr, hr * 0.92, 0, pal.head, { lo: -0.28, hi: 0.2 }); V.vol(hx + 0.4 * s, hy + 0.9 * s, hr * 0.62, hr * 0.5, 0.1, sh(pal.head, 0.06), { lo: -0.16, hi: 0 }); // cheek
     if (o.crest) for (let i = 0; i < o.crest; i++) { const a = -2.5 - i * 0.18; P.l(hx - 1.2 * s, hy - 1.4 * s, hx - 1.2 * s + Math.cos(a) * (3.6 + i * 0.6) * s, hy - 1.4 * s + Math.sin(a) * (3.6 + i * 0.6) * s, 1.1 * s, i % 2 ? pal.crest : sh(pal.crest, 0.2)); }
     P.p([[hx - 1 * s, hy - 1.5 * s], [hx + 2.4 * s, hy - 1.3 * s], [hx + 1.8 * s, hy - 0.6 * s], [hx - 0.6 * s, hy - 0.7 * s]], sh(pal.head, -0.38)); // brow ridge
     const open = atk === 1 && o.screech;
@@ -119,9 +127,11 @@
     P.p([[hx + 2.3 * s, hy + (open ? 1.2 : 1) * s], [hx + 4.4 * s, hy + (open ? 2.4 : 1.4) * s], [hx + 2.6 * s, hy + (open ? 2.2 : 1.7) * s]], sh(pal.beak, -0.2)); // lower beak
     P.l(hx + 2.2 * s, hy + 0.9 * s, hx + 4.6 * s, hy + 1.1 * s, 0.5, sh(pal.beak, -0.5)); // gape
     if (gear >= 2) { P.p([[hx - 0.6 * s, hy - 1.9 * s], [hx + 2.2 * s, hy - 1.6 * s], [hx + 2.6 * s, hy - 0.4 * s], [hx + 0.2 * s, hy - 0.6 * s]], pal.metal); P.px(hx + 1 * s, hy - 1.4 * s, '#ffffff'); } // chanfron
-    // near wing (drawn last of the bird; a rider sits on top)
-    const nw = wing(P, cx + 0.6 * s, B - 2.7 * s, mode, span * (mode ? 1 : 0.8), wingCols(pal.wing, false, pal.wingLight), { n: 10, trim: gear >= 2 ? GOLD : null, bars: o.bars || null, tilt: mode ? 0 : 0.32 });
-    return { hx, hy, hr, eye: [hx + 0.9 * s, hy - 0.6 * s], seat: [cx - 0.4 * s, B - 3.9 * s], wingTip: [nw.tx, nw.ty], B };
+    // near wing: last of the bird. A rider's cloak and quiver go behind it, the rider over it (o.late: rider() draws it in between)
+    const nearWing = () => { P.m('wingN', { root: [cx + 0.6 * s, B - 2.7 * s], out: mode ? 0.95 : 0.3 });
+      return wing(P, cx + 0.6 * s, B - 2.7 * s, mode, span * (mode ? 1 : 0.8), wingCols(pal.wing, false, pal.wingLight), { n: 10, trim: gear >= 2 ? GOLD : null, bars: o.bars || null, tilt: mode ? 0 : 0.32 }); };
+    if (!o.late) nearWing();
+    return { hx, hy, hr, eye: [hx + 0.9 * s, hy - 0.6 * s], seat: [cx - 0.4 * s, B - 3.9 * s], nearWing, B };
   }
 
   // ---------- an elf rider in the saddle (facing right) ----------
@@ -130,59 +140,79 @@
     const r = o.r, T = o.T, C = o.cols, atk = o.atk || 0, flut = Math.sin((o.ph || 0) * 1.7) * 0.6 * r + (o.fly ? 0.6 * r : 0);
     const lean = o.foot ? 0.06 : o.fly ? 0.32 : 0.18, sx = X + 6 * lean * r, sy = Y - 6 * r; // (o.foot: standing on the ground, thrown from a fallen mount)
     const B = P.B, OUT = (q) => sh(q, -0.62);
+    const side = (z, o) => Object.assign({ z: z < 0 ? -0.01 : 0.01, zp: Math.abs(z) * r * K }, o); // (how far to either side, whatever the mount's girth)
+    G._H.unseen(P.g, (Q) => { // the chest and the face, and a pair of eyes, seen from in front
+      const g = P.g, hx = sx + 0.9 * r, hy = sy - 2.4 * r, X1 = hx + 2.5 * r, at = (z, t) => ({ zp: z * r * K, mirror: true, t }), skin = sh(C.skin, 0.06), ey = Math.round((hy - 0.2 * r) * K) / K;
+      g.beginPath(); [[X - 1.6 * r, Y - 1 * r], [sx - 2 * r, sy + 0.6 * r], [sx + 2.1 * r, sy + 0.6 * r], [X + 1.8 * r, Y - 1.2 * r], [X + 2.1 * r, Y + 0.8 * r], [X - 1.6 * r, Y + 0.8 * r]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+      Q.strip(1, { t: 1.5 * r * K }, (y) => (y > Y - 2 * r && y < Y - 1 * r ? C.belt : T >= 2 && y < Y - 2 * r ? C.metal : sh(C.cloth, 0.05)));
+      for (let y = ey - 1.2 * r; y < hy + 2.1 * r; y += 1 / K) Q.dot({ t: (Math.abs(y - ey) < 0.6 / K ? 0.55 : 1.4) * r * K }, X1, y, 1, 1, skin);
+      Q.dot(at(0.8, 0.3), X1, ey, 1, 1, '#140c10'); Q.dot(at(0.8 + 0.95 / (r * K), 0.35), X1, ey, 1, 1, '#ffffff'); Q.dot(at(0.8 + 1.95 / (r * K), 0.3), X1, ey, 1, 1, skin); });
+    // back to front: the far arm with the bow it holds out (string drawn), a far leg, cloak and quiver, the near wing or leg, the
+    // trunk, the head, the near arm with what it holds
+    const armTo = (a, b, w, col, near) => { const e = B.ik(a, b, 3 * r, 2.9 * r, -1); if (near) { B.cap(a, e, w + 0.4 * r, w + 0.3 * r, OUT(col)); B.cap(e, b, w + 0.3 * r, w + 0.1 * r, OUT(col)); } B.seg(a, e, w, w * 0.9, col, near); B.seg(e, b, w * 0.9, w * 0.72, T >= 2 && near ? C.metal : sh(col, -0.08), near); P.e(b[0], b[1], 0.85 * r, 0.8 * r, near ? C.skin : sh(C.skin, -0.2)); if (near && T >= 2) B.vol(a[0], a[1] - 0.2 * r, 1.45 * r, 1.15 * r, 0.15, C.metal, { lo: -0.4, hi: 0.35 }); };
+    const armN = () => P.m('armN', side(2.3)), wpn = () => P.m('weaponN', side(2.4, { t: 0.9 }));
+    const isBow = o.weapon === 'bow' && !o.empty;
+    const draw = atk === 1, bowX = draw ? sx + 6.2 * r : sx + 4.6 * r, bowY = draw ? sy + 0.2 * r : sy + 2.2 * r, bh = 4.8 * r;
+    const wood = T >= 3 ? '#f0e0a0' : T >= 2 ? '#c8a060' : '#7a4a24';
+    const ang = draw ? 0 : 0.5; // the bow stands upright when drawn, slants when held
+    const tipU = [bowX + Math.cos(-1.05) * 1.6 * r - Math.sin(ang) * Math.sin(-1.05) * bh, bowY + Math.sin(-1.05) * bh * Math.cos(ang)], tipD = [bowX + Math.cos(1.05) * 1.6 * r - Math.sin(ang) * Math.sin(1.05) * bh, bowY + Math.sin(1.05) * bh * Math.cos(ang)];
+    const bowWood = () => {
+      for (let i = -6; i < 6; i++) { const a1 = (i / 6) * 1.05, a2 = ((i + 1) / 6) * 1.05;
+        const p1 = [bowX + Math.cos(a1) * 1.6 * r - Math.sin(ang) * Math.sin(a1) * bh, bowY + Math.sin(a1) * bh * Math.cos(ang)], p2 = [bowX + Math.cos(a2) * 1.6 * r - Math.sin(ang) * Math.sin(a2) * bh, bowY + Math.sin(a2) * bh * Math.cos(ang)];
+        P.l(p1[0], p1[1], p2[0], p2[1], 0.9 * r, wood); }
+      if (T >= 2) { P.px(tipU[0], tipU[1], SILVER); P.px(tipD[0], tipD[1], SILVER); }
+    };
+    if (isBow && draw) { P.m('weaponF', side(-1.6, { t: 0.9 })); bowWood(); P.m('armF', side(-2)); armTo([sx + 0.6 * r, sy + 0.9 * r], [bowX, bowY], 0.85 * r, sh(C.cloth, -0.18), false); }
+    if (o.empty && atk === 1) { armN(); armTo([sx + 0.7 * r, sy + 0.9 * r], [sx - 2 * r, sy - 2 * r], 1 * r, C.cloth, true); } // (swung up: behind the head)
+    if (o.farLeg) o.farLeg(); else if (o.under && !o.fly) o.under(); // (a folded wing lies along the bird's back, under the cloak; a spread one is nearer you than the cloak)
     // cloak streaming back in three folds
+    P.m('cape', { zs: 3, t: 1.9 * r * K });
     P.p([[sx - 0.6 * r, sy - 0.2 * r], [sx - 7.4 * r, sy + 1.6 * r + flut], [sx - 6.6 * r, sy + 3.4 * r + flut], [sx - 7 * r, sy + 5 * r + flut * 0.7], [X - 1.4 * r, Y - 0.4 * r]], sh(C.cloak, -0.3));
     P.p([[sx - 0.8 * r, sy], [sx - 7 * r, sy + 1.8 * r + flut], [sx - 6.2 * r, sy + 3.2 * r + flut], [X - 1.2 * r, Y - 2.6 * r]], C.cloak); P.l(sx - 1 * r, sy + 0.1 * r, sx - 6.6 * r, sy + 1.9 * r + flut, 0.8, sh(C.cloak, 0.35)); P.l(sx - 1.2 * r, sy + 1.8 * r, sx - 6 * r, sy + 3.5 * r + flut, 0.7, sh(C.cloak, -0.45));
-    if (o.weapon === 'bow') { const q0 = [sx - 2.6 * r, sy - 0.8 * r], q1 = [X - 1.9 * r, Y - 1.2 * r]; for (let i = 0; i < 3; i++) { P.l(q0[0] - i * 0.7 * r, q0[1], q0[0] - (0.7 + i * 0.8) * r, q0[1] - 2.2 * r, 0.6, '#c8a870'); P.px(q0[0] - (0.7 + i * 0.8) * r, q0[1] - 2.4 * r, T >= 3 ? GOLD : '#f4f0e4'); } B.cap(q0, q1, 1.45 * r, 1.15 * r, '#2a1a10'); B.seg(q0, q1, 1.1 * r, 0.85 * r, '#8a5a34', true); } // quiver
+    if (o.weapon === 'bow') { P.m('pack', { zs: 1 }); const q0 = [sx - 2.6 * r, sy - 0.8 * r], q1 = [X - 1.9 * r, Y - 1.2 * r]; for (let i = 0; i < 3; i++) { P.l(q0[0] - i * 0.7 * r, q0[1], q0[0] - (0.7 + i * 0.8) * r, q0[1] - 2.2 * r, 0.6, '#c8a870'); P.px(q0[0] - (0.7 + i * 0.8) * r, q0[1] - 2.4 * r, T >= 3 ? GOLD : '#f4f0e4'); } B.cap(q0, q1, 1.45 * r, 1.15 * r, '#2a1a10'); B.seg(q0, q1, 1.1 * r, 0.85 * r, '#8a5a34', true); } // quiver
+    if (o.under && (o.farLeg || o.fly)) o.under();
     // near leg: thigh forward along the bird's back, shin down its side, boot in the stirrup
-    if (!o.foot) { const h0 = [X, Y - 0.1 * r], kn = [X + 2.9 * r, Y + 0.6 * r], an = [X + 1.9 * r, Y + 3.4 * r]; B.cap(h0, kn, 1.75 * r, 1.5 * r, OUT(C.pants)); B.cap(kn, an, 1.5 * r, 1.3 * r, OUT(C.pants)); B.seg(h0, kn, 1.4 * r, 1.15 * r, C.pants, true); B.seg(kn, an, 1.1 * r, 0.9 * r, C.boots, true); B.vol(an[0] + 0.8 * r, an[1] + 0.5 * r, 1.7 * r, 0.8 * r, 0, C.boots, { lo: -0.35, hi: 0.2 });
+    if (!o.foot) { P.m('legN', side(3.1, { mirror: true })); const h0 = [X, Y - 0.1 * r], kn = [X + 2.9 * r, Y + 0.6 * r], an = [X + 1.9 * r, Y + 3.4 * r]; B.cap(h0, kn, 1.75 * r, 1.5 * r, OUT(C.pants)); B.cap(kn, an, 1.5 * r, 1.3 * r, OUT(C.pants)); B.seg(h0, kn, 1.4 * r, 1.15 * r, C.pants, true); B.seg(kn, an, 1.1 * r, 0.9 * r, C.boots, true); B.vol(an[0] + 0.8 * r, an[1] + 0.5 * r, 1.7 * r, 0.8 * r, 0, C.boots, { lo: -0.35, hi: 0.2 });
       if (T >= 2) B.vol(kn[0] - 0.1 * r, kn[1] + 0.2 * r, 1.1 * r, 1 * r, 0, C.metal, { lo: -0.35, hi: 0.3 }); } // knee guard
     // torso: a lean chest over a belted waist, the tunic's skirt below it
-    const mid = [(X + sx) / 2, (Y + sy) / 2]; B.cap([X + 0.2 * r, Y - 0.6 * r], [sx + 0.1 * r, sy + 1.6 * r], 1.9 * r, 2.3 * r, OUT(C.cloth));
+    P.m('torso', { zs: 1.25 }); const mid = [(X + sx) / 2, (Y + sy) / 2]; B.cap([X + 0.2 * r, Y - 0.6 * r], [sx + 0.1 * r, sy + 1.6 * r], 1.9 * r, 2.3 * r, OUT(C.cloth));
     P.p([[X - 1.5 * r, Y - 1.4 * r], [X + 1.7 * r, Y - 1.4 * r], [X + 2.2 * r, Y + 0.9 * r], [X + 0.4 * r, Y + 0.4 * r], [X - 1.7 * r, Y + 1 * r]], sh(C.cloth, -0.16)); B.vol(mid[0], mid[1] + 0.6 * r, 1.65 * r, 1.9 * r, 0.1, C.cloth, { lo: -0.32, hi: 0.1 }); B.vol(sx + 0.1 * r, sy + 1.5 * r, 2 * r, 2 * r, 0.1, C.cloth, { lo: -0.3, hi: 0.18 });
     if (T >= 2) { B.vol(sx + 0.3 * r, sy + 1.9 * r, 1.9 * r, 2 * r, 0.1, C.metal, { lo: -0.38, hi: 0.3 }); P.l(sx + 0.9 * r, sy + 0.4 * r, sx + 0.8 * r, sy + 3.4 * r, 0.6, sh(C.metal, -0.4)); if (T >= 3) P.l(sx - 1.2 * r, sy + 3.2 * r, sx + 2 * r, sy + 3.2 * r, 0.7, GOLD); }
     P.l(X - 1.4 * r, Y - 1.4 * r, X + 1.8 * r, Y - 1.5 * r, 1 * r, C.belt); P.px(X + 1 * r, Y - 1.5 * r, GOLD);
     // head: long hair blowing back, a fine-boned face, the swept ear
-    const hx = sx + 0.9 * r, hy = sy - 2.4 * r, hr = 2.15 * r, hdk = sh(C.hair, -0.28); B.cap([sx + 0.2 * r, sy + 0.4 * r], [hx - 0.2 * r, hy + 1.2 * r], 0.9 * r, 0.85 * r, sh(C.skin, -0.3));
+    const hx = sx + 0.9 * r, hy = sy - 2.4 * r, hr = 2.15 * r, hdk = sh(C.hair, -0.28); P.m('head', { zs: 1 }); B.cap([sx + 0.2 * r, sy + 0.4 * r], [hx - 0.2 * r, hy + 1.2 * r], 0.9 * r, 0.85 * r, sh(C.skin, -0.3));
     P.p([[hx - 0.6 * r, hy - 2 * r], [hx - 3.2 * r, hy - 0.6 * r], [hx - 6.2 * r, hy + 1.4 * r + flut * 0.6], [hx - 4.4 * r, hy + 1.6 * r + flut * 0.4], [hx - 4.6 * r, hy + 3 * r + flut * 0.4], [hx - 1.4 * r, hy + 2 * r]], hdk); P.l(hx - 1.4 * r, hy - 1.2 * r, hx - 5.4 * r, hy + 1.2 * r + flut * 0.6, 0.9 * r, C.hair); P.l(hx - 1.4 * r, hy + 0.4 * r, hx - 4 * r, hy + 2 * r + flut * 0.4, 0.8 * r, C.hair);
     B.er(hx - 0.2 * r, hy - 0.1 * r, hr * 1.12, hr * 1.12, 0, hdk); B.vol(hx + 0.35 * r, hy + 0.25 * r, hr * 0.86, hr * 0.92, 0, C.skin, { lo: -0.26, hi: 0.16 }); P.e(hx + 0.8 * r, hy + 1.6 * r, 0.9 * r, 0.6 * r, C.skin); // face and chin
     P.p([[hx - 1.9 * r, hy + 0.4 * r], [hx - 1.6 * r, hy - 1.7 * r], [hx + 0.2 * r, hy - 2.4 * r], [hx + 1.9 * r, hy - 1.5 * r], [hx + 1.8 * r, hy - 0.8 * r], [hx + 0.6 * r, hy - 1.1 * r], [hx - 0.3 * r, hy - 0.4 * r], [hx - 0.8 * r, hy + 1.5 * r]], C.hair); P.l(hx - 1 * r, hy - 1.6 * r, hx + 0.9 * r, hy - 1.7 * r, 0.7, sh(C.hair, 0.4)); // parted hair
-    P.p([[hx - 0.2 * r, hy - 0.1 * r], [hx - 3.4 * r, hy - 2.1 * r], [hx - 0.7 * r, hy + 1.1 * r]], sh(C.skin, -0.3)); P.p([[hx - 0.3 * r, hy - 0.1 * r], [hx - 2.8 * r, hy - 1.7 * r], [hx - 0.7 * r, hy + 0.7 * r]], C.skin); // the long elf ear
+    P.m('ear', { z: 0, zp: 2.1 * r * K, t: 0.6 }); P.p([[hx - 0.2 * r, hy - 0.1 * r], [hx - 3.4 * r, hy - 2.1 * r], [hx - 0.7 * r, hy + 1.1 * r]], sh(C.skin, -0.3)); P.p([[hx - 0.3 * r, hy - 0.1 * r], [hx - 2.8 * r, hy - 1.7 * r], [hx - 0.7 * r, hy + 0.7 * r]], C.skin); // the long elf ear
+    P.m('hat', { zs: T >= 3 ? 1.5 : 30, t: 2.1 * r * K });
     if (T === 2) { P.l(hx - 1.7 * r, hy - 1 * r, hx + 1.9 * r, hy - 1.1 * r, 0.8 * r, C.metal); P.px(hx + 1.2 * r, hy - 1.2 * r, '#9affc8'); } // circlet with a leaf-green gem
     if (T >= 3) { // a gilt winged helm: close over the crown, two short feathers laid back from the temple
       P.p([[hx - 0.9 * r, hy - 1.6 * r], [hx - 4.4 * r, hy - 3.6 * r], [hx - 3.8 * r, hy - 2.4 * r], [hx - 4.2 * r, hy - 1.9 * r], [hx - 1.2 * r, hy - 0.5 * r]], '#c8c2b4'); P.p([[hx - 0.9 * r, hy - 1.6 * r], [hx - 4 * r, hy - 3.3 * r], [hx - 1.4 * r, hy - 1 * r]], '#fffaf0');
       P.p([[hx - hr * 1.05, hy - 0.3 * r], [hx - hr * 0.95, hy - hr * 0.95], [hx - hr * 0.1, hy - hr * 1.35], [hx + hr * 0.75, hy - hr * 1.05], [hx + hr * 1.08, hy - hr * 0.4], [hx + hr * 0.4, hy - hr * 0.5], [hx - hr * 0.4, hy - hr * 0.15]], sh(C.metal, -0.2)); B.vol(hx - 0.2 * r, hy - 1.75 * r, 1.7 * r, 1 * r, 0, C.metal, { lo: -0.1, hi: 0.3 }); P.l(hx - 1.4 * r, hy - 0.6 * r, hx + 2.2 * r, hy - 1 * r, 0.7, GOLD); }
-    P.px(hx + hr * 1.02, hy + 0.5 * r, sh(C.skin, -0.12)); P.px(hx + 1.2 * r, hy + 1.6 * r, sh(C.skin, -0.45)); // nose, mouth
-    const armTo = (a, b, w, col, near) => { const e = B.ik(a, b, 3 * r, 2.9 * r, -1); if (near) { B.cap(a, e, w + 0.4 * r, w + 0.3 * r, OUT(col)); B.cap(e, b, w + 0.3 * r, w + 0.1 * r, OUT(col)); } B.seg(a, e, w, w * 0.9, col, near); B.seg(e, b, w * 0.9, w * 0.72, T >= 2 && near ? C.metal : sh(col, -0.08), near); P.e(b[0], b[1], 0.85 * r, 0.8 * r, near ? C.skin : sh(C.skin, -0.2)); if (near && T >= 2) B.vol(a[0], a[1] - 0.2 * r, 1.45 * r, 1.15 * r, 0.15, C.metal, { lo: -0.4, hi: 0.35 }); };
+    P.m('nose', { t: 0.5 }); P.px(hx + hr * 1.02, hy + 0.5 * r, sh(C.skin, -0.12)); P.px(hx + 1.2 * r, hy + 1.6 * r, sh(C.skin, -0.45)); // nose, mouth
     // arms and weapon
     let top = hy - hr * (T >= 3 ? 1.9 : 1.4);
     const fs = [sx + 0.7 * r, sy + 0.9 * r];
-    if (o.empty) armTo(fs, atk === 1 ? [sx - 2 * r, sy - 2 * r] : atk === 2 ? [sx + 6 * r, sy + 1 * r] : [sx + 3.4 * r, sy + 3.6 * r], 1 * r, C.cloth, true); // bare-handed
+    armN();
+    if (o.empty) { if (atk !== 1) armTo(fs, atk === 2 ? [sx + 6 * r, sy + 1 * r] : [sx + 3.4 * r, sy + 3.6 * r], 1 * r, C.cloth, true); } // bare-handed
     else if (o.weapon === 'bow') {
-      const draw = atk === 1, bowX = draw ? sx + 6.2 * r : sx + 4.6 * r, bowY = draw ? sy + 0.2 * r : sy + 2.2 * r, bh = 4.8 * r;
-      
-      const wood = T >= 3 ? '#f0e0a0' : T >= 2 ? '#c8a060' : '#7a4a24';
-      const ang = draw ? 0 : 0.5; // the bow stands upright when drawn, slants when held
-      for (let i = -6; i < 6; i++) { const a1 = (i / 6) * 1.05, a2 = ((i + 1) / 6) * 1.05;
-        const p1 = [bowX + Math.cos(a1) * 1.6 * r - Math.sin(ang) * Math.sin(a1) * bh, bowY + Math.sin(a1) * bh * Math.cos(ang)], p2 = [bowX + Math.cos(a2) * 1.6 * r - Math.sin(ang) * Math.sin(a2) * bh, bowY + Math.sin(a2) * bh * Math.cos(ang)];
-        P.l(p1[0], p1[1], p2[0], p2[1], 0.9 * r, wood); }
-      const tipU = [bowX + Math.cos(-1.05) * 1.6 * r - Math.sin(ang) * Math.sin(-1.05) * bh, bowY + Math.sin(-1.05) * bh * Math.cos(ang)], tipD = [bowX + Math.cos(1.05) * 1.6 * r - Math.sin(ang) * Math.sin(1.05) * bh, bowY + Math.sin(1.05) * bh * Math.cos(ang)];
-      if (T >= 2) { P.px(tipU[0], tipU[1], SILVER); P.px(tipD[0], tipD[1], SILVER); }
+      wpn(); if (!draw) bowWood();
       const nock = draw ? [sx - 0.6 * r, sy + 0.6 * r] : [bowX - 0.4 * r, bowY];
       P.l(tipU[0], tipU[1], nock[0], nock[1], 0.4, '#e8e0d0'); P.l(nock[0], nock[1], tipD[0], tipD[1], 0.4, '#e8e0d0');
-      if (draw) { P.l(nock[0], nock[1], bowX + 2.6 * r, bowY, 0.6, '#d8c8a0'); P.px(bowX + 2.8 * r, bowY, SILVER); armTo([sx + 0.6 * r, sy + 0.9 * r], [bowX, bowY], 0.85 * r, sh(C.cloth, -0.18), false); armTo([sx - 0.6 * r, sy + 0.9 * r], nock, 1 * r, C.cloth, true); }
-      else armTo(fs, [bowX, bowY], 1 * r, C.cloth, true);
+      if (draw) { P.l(nock[0], nock[1], bowX + 2.6 * r, bowY, 0.6, '#d8c8a0'); P.px(bowX + 2.8 * r, bowY, SILVER); armN(); armTo([sx - 0.6 * r, sy + 0.9 * r], nock, 1 * r, C.cloth, true); }
+      else { armN(); armTo(fs, [bowX, bowY], 1 * r, C.cloth, true); }
       top = Math.min(top, tipU[1]);
     } else { // lance with a pennant
       const ang = atk === 1 ? -0.05 : atk === 2 ? 0.06 : -0.62, reach = atk === 2 ? 2.6 * r : 0, len = (T >= 3 ? 17 : 15) * r;
       const gx = sx + 1.8 * r + reach, gy = sy + 1.6 * r, ux = Math.cos(ang), uy = Math.sin(ang);
       const bx = gx - ux * 4 * r, by2 = gy - uy * 4 * r, tx = gx + ux * len, ty = gy + uy * len;
-            P.l(bx, by2, tx, ty, 0.95 * r, T >= 3 ? '#e8d8a8' : '#8a6a40'); P.l(gx - ux * 0.6 * r, gy - uy * 0.6 * r, gx + ux * 1.2 * r, gy + uy * 1.2 * r, 1.6 * r, T >= 2 ? C.metal : '#6a4a28'); // grip guard
+      wpn(); P.l(bx, by2, tx, ty, 0.95 * r, T >= 3 ? '#e8d8a8' : '#8a6a40'); P.l(gx - ux * 0.6 * r, gy - uy * 0.6 * r, gx + ux * 1.2 * r, gy + uy * 1.2 * r, 1.6 * r, T >= 2 ? C.metal : '#6a4a28'); // grip guard
       P.p([[tx, ty], [tx + ux * 3.2 * r, ty + uy * 3.2 * r], [tx - uy * 0.9 * r, ty + ux * 0.9 * r]], SILVER); P.p([[tx, ty], [tx + ux * 3.2 * r, ty + uy * 3.2 * r], [tx + uy * 0.9 * r, ty - ux * 0.9 * r]], SILVER_D); // leaf blade
       const pk = 0.32, px0 = bx + (tx - bx) * (1 - pk), py0 = by2 + (ty - by2) * (1 - pk), wv = Math.sin((o.ph || 0) * 2) * 0.8 * r;
       P.p([[px0, py0], [px0 - ux * 3.6 * r + uy * 0.2, py0 - uy * 3.6 * r - 2.6 * r + wv], [px0 - ux * 5.4 * r, py0 - uy * 5.4 * r - 1 * r + wv], [px0 - ux * 0.6 * r, py0 - uy * 0.6 * r + 1.2 * r]], C.pennant); // pennant
       if (T >= 2) P.l(px0, py0, px0 - ux * 4.4 * r, py0 - uy * 4.4 * r - 1.8 * r + wv, 0.5, GOLD);
-      armTo(fs, [gx, gy], 1.05 * r, C.cloth, true); // the hand over the haft
+      armN(); armTo(fs, [gx, gy], 1.05 * r, C.cloth, true); // the hand over the haft
       top = Math.min(top, ty - 1 * r, py0 - 3 * r);
     }
     return { hx, hy, hr, eye: [hx + hr * 0.12, hy - 0.2 * r], top };
@@ -223,11 +253,11 @@
       const fly = !!pose.wing, mode = fly ? pose.wing : 0, atk = pose.atk || 0, ph = pose.walk || 0;
       const cx = W * 0.5, fy = H - 12 * s, by = fly ? fy - 15 * s - (mode === 1 ? 1.2 : -0.8) * s : fy - 9.6 * s;
       const pal = (knight ? EAGLE : HAWK)[T - 1], cols = (knight ? KNIGHT : ELF)[T - 1];
-      const b = bird(P, { s, cx, by, fy, fly, mode, atk: knight ? atk : 0, ph, pal, span: knight ? [18, 19.5, 21][T - 1] : [16, 17, 18.5][T - 1], gear: Math.min(2, T - 1 + (knight ? 1 : 0)), crest: knight && T >= 2 ? T : 0, bars: knight && T >= 3 ? '#ffffff' : null, screech: !knight });
-      const rd = pose.unarmed ? null : rider(P, b.seat[0], b.seat[1], { r, T, fly, atk: knight ? atk : atk, ph, weapon: knight ? 'lance' : 'bow', cols });
+      const b = bird(P, { s, cx, by, fy, fly, mode, atk: knight ? atk : 0, ph, pal, span: knight ? [18, 19.5, 21][T - 1] : [16, 17, 18.5][T - 1], gear: Math.min(2, T - 1 + (knight ? 1 : 0)), crest: knight && T >= 2 ? T : 0, bars: knight && T >= 3 ? '#ffffff' : null, screech: !knight, late: !pose.unarmed });
+      const rd = pose.unarmed ? null : rider(P, b.seat[0], b.seat[1], { under: b.nearWing, r, T, fly, atk: knight ? atk : atk, ph, weapon: knight ? 'lance' : 'bow', cols });
       // reins from the rider's hand to the beak
-      if (rd) { const hx0 = b.seat[0] + (fly ? 2.4 : 1.6) * r, hy0 = b.seat[1] - 2.6 * r, n = 8; for (let i = 0; i <= n; i++) { const t = i / n, x = hx0 + (b.hx + 2.6 * s - hx0) * t, y = hy0 + (b.hy + 0.6 * s - hy0) * t + Math.sin(t * Math.PI) * 1.2; P.px(x, y, T >= 3 ? GOLD : '#4a2c16'); } }
-      A.finish(c, { seed: (knight ? 501 : 401) + T * 7 + ph * 3 + mode * 5 + atk * 11, noise: 0.06, outline: '#140c10' });
+      if (rd) { P.m('flat', { t: 0.5 }); const hx0 = b.seat[0] + (fly ? 2.4 : 1.6) * r, hy0 = b.seat[1] - 2.6 * r, n = 8; for (let i = 0; i <= n; i++) { const t = i / n, x = hx0 + (b.hx + 2.6 * s - hx0) * t, y = hy0 + (b.hy + 0.6 * s - hy0) * t + Math.sin(t * Math.PI) * 1.2; P.px(x, y, T >= 3 ? GOLD : '#4a2c16'); } }
+      G._H.seal(c); A.finish(c, { seed: (knight ? 501 : 401) + T * 7 + ph * 3 + mode * 5 + atk * 11, noise: 0.06, outline: '#140c10' });
       eye2(c, b.eye[0], b.eye[1], '#f4d040', '#140c10'); // the bird's fierce yellow eye
       if (rd) eye2(c, rd.eye[0], rd.eye[1]);
       if (knight && T >= 3) glow(c, b.hx, b.hy - 1 * s, 3 * s, '#fff6d0', 0.2);
@@ -245,9 +275,8 @@
       const cols = (knight ? KNIGHT : ELF)[T - 1];
       const leg = (o, q, near) => { const V = P.B, pc = near ? cols.pants : sh(cols.pants, -0.28), bc = near ? cols.boots : sh(cols.boots, -0.25), lift = atk ? 0 : Math.max(0, near ? Math.cos(ph * Math.PI / 2) : -Math.cos(ph * Math.PI / 2)) * 0.7 * r, h0 = [X + o * r, Y - 0.2 * r], an = [X + o * r + q, fy - 1.4 * r - lift], kn = V.ik(h0, an, 4 * r, 3.9 * r, 1);
         if (near) { V.cap(h0, kn, 1.75 * r, 1.45 * r, sh(pc, -0.62)); V.cap(kn, an, 1.45 * r, 1.25 * r, sh(pc, -0.62)); } V.seg(h0, kn, 1.4 * r, 1.1 * r, pc, near); V.seg(kn, an, 1.1 * r, 0.9 * r, bc, near); V.vol(an[0] + 0.7 * r, fy - 0.9 * r - lift, 1.7 * r, 0.85 * r, 0, bc, { lo: -0.35, hi: near ? 0.2 : 0 }); if (T >= 2) V.vol(kn[0], kn[1], 1.1 * r, 1 * r, 0, near ? cols.metal : sh(cols.metal, -0.3), { lo: -0.35, hi: 0.3 }); };
-      leg(-0.5, -0.4 * r - st, false); leg(0.6, 0.5 * r + st, true);
-      const rd = rider(P, X, Y, { empty: pose.unarmed, r, T, fly: false, foot: true, atk, ph, weapon: knight ? 'lance' : 'bow', cols });
-      A.finish(c, { seed: (knight ? 531 : 431) + T * 7 + ph * 3 + atk * 11, noise: 0.06, outline: '#140c10' });
+      const rd = rider(P, X, Y, { farLeg: () => { P.m('legF', { z: -0.01, zp: 1.5 * r * K }); leg(-0.5, -0.4 * r - st, false); }, under: () => { P.m('legN', { z: 0.01, zp: 1.5 * r * K }); leg(0.6, 0.5 * r + st, true); }, empty: pose.unarmed, r, T, fly: false, foot: true, atk, ph, weapon: knight ? 'lance' : 'bow', cols });
+      G._H.seal(c); A.finish(c, { seed: (knight ? 531 : 431) + T * 7 + ph * 3 + atk * 11, noise: 0.06, outline: '#140c10' });
       if (rd) eye2(c, rd.eye[0], rd.eye[1]);
       const topY = rd ? rd.top : Y - 14 * r;
       return { c, ax: cx * K, ay: fy * K, h: (fy - topY) * K, face: { x: (rd ? rd.hx : X) * K, y: (rd ? rd.hy : Y - 10 * r) * K, r: 4.6 * r * K } };
@@ -259,15 +288,16 @@
     const cx = W * 0.52, fy = H - 12 * s, by = fly ? fy - 14 * s - (mode === 1 ? 1.2 : -0.8) * s : fy - 9.4 * s;
     const pal = ROC[T - 1];
     const b = bird(P, { s, cx, by, fy, fly, mode, atk, ph, pal, span: [19, 20.5, 22][T - 1], gear: 0, crest: T >= 2 ? T + 1 : 0, bars: T >= 3 ? pal.bar : null, screech: true });
-    if (T >= 2) { // elven gifts: feather charms braided into the neck ruff, and at T3 a gold war collar
+    if (T >= 2) { P.m('neck', { zs: 3, t: 3 * s * K }); // elven gifts: feather charms braided into the neck ruff, and at T3 a gold war collar
       for (let i = 0; i < (T >= 3 ? 3 : 2); i++) { const x = b.hx - 2.4 * s + i * 1.2 * s, y = b.hy + 2.6 * s + i * 0.6 * s; P.l(x, y, x - 0.6 * s, y + 2.4 * s, 0.5, '#4a2c16'); P.e(x - 0.6 * s, y + 2.8 * s, 0.6 * s, 0.6 * s, i % 2 ? '#4cc05a' : '#3d8bff'); }
       if (T >= 3) { P.l(b.hx - 3.6 * s, b.hy + 2 * s, b.hx + 0.4 * s, b.hy + 3.6 * s, 1.1 * s, GOLD); P.l(b.hx - 3.4 * s, b.hy + 1.7 * s, b.hx + 0.2 * s, b.hy + 3.3 * s, 0.4 * s, '#fff6c0'); }
     }
-    A.finish(c, { seed: 611 + T * 9 + ph * 3 + mode * 5 + atk * 11, noise: 0.07, outline: '#140c10' });
+    G._H.seal(c); A.finish(c, { seed: 611 + T * 9 + ph * 3 + mode * 5 + atk * 11, noise: 0.07, outline: '#140c10' });
     eye2(c, b.eye[0], b.eye[1], T >= 3 ? '#bfe4ff' : '#fff2b0', '#140c10');
     if (T >= 3) glow(c, b.eye[0], b.eye[1], 2.2 * s, '#bfe4ff', 0.35);
     return { c, ax: cx * K, ay: fy * K, h: (fy - (b.hy - b.hr) + 1.5 * s) * K, face: { x: b.hx * K, y: b.hy * K, r: 4.4 * s * K }, claw: fly ? [-3.4 * s * K, (b.B + 5.8 * s - fy) * K] : null }; // claw: where carried prey hangs (Sky Snatch)
   }
+  G.Turn.set(['elf_hawkrider', 'elf_eagleknight', 'elf_hawkrider_foot', 'elf_eagleknight_foot', 'elf_roc'], { max: 80 });
   A.register('elf_hawkrider', rideGen('hawk'), { fly: true });
   A.register('elf_eagleknight', rideGen('eagle'), { fly: true });
   A.register('elf_hawkrider_foot', footGen('hawk'), {});

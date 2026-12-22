@@ -29,27 +29,30 @@
 
   // drawn straight onto the finished frame (crisp pixels): K-scaled points relative to the feet anchor
   function px(g, x, y, col) { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
+  const side = (g) => { let was = null; return (z) => { const q = Math.round(z / 1.7) * 1.7; if (q !== was) { was = q; A.part(g, 'glow', { zp: q, t: 0.4 }); } }; }; // for the turned views (js/turn.js): how near you the next sparks float
   function windy(f, T, pose) { // wind curling round the hem and up the staff side: pale streaks that shift each frame
-    const g = f.c.getContext('2d'), ax = f.ax, ay = f.ay, s = K, ph = ((pose.walk || 0) + (pose.atk || 0) * 2) * 0.8;
+    const g = f.c.getContext('2d'), ax = f.ax, ay = f.ay, s = K, ph = ((pose.walk || 0) + (pose.atk || 0) * 2) * 0.8, at = side(g);
     g.save(); g.globalAlpha = 0.85;
     const n = 3 + T;
     for (let i = 0; i < n; i++) {
       const a0 = ph + i * (Math.PI * 2 / n), r = (6 + (i % 2) * 2.2) * s, y0 = ay - (1.5 + i * 1.6) * s;
-      for (let k = 0; k < 6; k++) { const a = a0 + k * 0.24, x = ax + Math.cos(a) * r, y = y0 + Math.sin(a) * r * 0.32; if (Math.sin(a) < -0.2) continue; px(g, x, y, k < 2 ? '#ffffff' : '#cfe6f4'); }
+      for (let k = 0; k < 6; k++) { const a = a0 + k * 0.24, x = ax + Math.cos(a) * r, y = y0 + Math.sin(a) * r * 0.32; if (Math.sin(a) < -0.2) continue; at(Math.sin(a) * r * 0.9); px(g, x, y, k < 2 ? '#ffffff' : '#cfe6f4'); }
     }
+    if (pose.atk) A.part(g, 'glow', { zs: 30, t: 1.4 }); // (a gust: loose sparks either side of the staff)
     if (pose.atk) for (let k = 0; k < 7; k++) { const a = ph * 2 + k * 0.9, x = ax + (5 + Math.cos(a) * 3) * s, y = ay - (12 + k * 1.4) * s; px(g, x, y, k % 2 ? '#ffffff' : '#bfe8ff'); } // gusts tearing off the staff as it casts
     g.restore(); return f;
   }
   function arcane(f, T, pose) { // a glowing sigil it floats on, and motes of its four elements drifting round it
-    const g = f.c.getContext('2d'), ax = f.ax, ay = f.ay, s = K, ph = ((pose.walk || 0) + (pose.atk || 0) * 3) * 0.7;
+    const g = f.c.getContext('2d'), ax = f.ax, ay = f.ay, s = K, ph = ((pose.walk || 0) + (pose.atk || 0) * 3) * 0.7, at = side(g);
     g.save();
     const rx = 6.5 * s, ry = 1.8 * s, cy = ay + 0.5 * s;
-    for (let k = 0; k < 28; k++) { const a = (k / 28) * Math.PI * 2, x = ax + Math.cos(a) * rx, y = cy + Math.sin(a) * ry; g.globalAlpha = 0.55 + 0.4 * Math.sin(a + ph); px(g, x, y, k % 4 === 0 ? '#ffffff' : '#b89aff'); }
-    g.globalAlpha = 0.9; for (let k = 0; k < 4; k++) { const a = ph + k * Math.PI / 2; px(g, ax + Math.cos(a) * rx * 0.55, cy + Math.sin(a) * ry * 0.55, '#e8d8ff'); } // runes on the sigil
+    for (let k = 0; k < 28; k++) { const a = (k / 28) * Math.PI * 2, x = ax + Math.cos(a) * rx, y = cy + Math.sin(a) * ry; at(Math.sin(a) * rx); g.globalAlpha = 0.55 + 0.4 * Math.sin(a + ph); px(g, x, y, k % 4 === 0 ? '#ffffff' : '#b89aff'); }
+    g.globalAlpha = 0.9; for (let k = 0; k < 4; k++) { const a = ph + k * Math.PI / 2; at(Math.sin(a) * rx * 0.55); px(g, ax + Math.cos(a) * rx * 0.55, cy + Math.sin(a) * ry * 0.55, '#e8d8ff'); } // runes on the sigil
     const EL = ['#ff8a3a', '#9ad8ff', '#d8f0ff', '#e8f2ff'];
-    for (let i = 0; i < 2 + T; i++) { const a = ph + i * 2.1, x = ax + Math.cos(a) * (7 + i) * s * 0.9, y = ay - (8 + (i % 3) * 3.5 + Math.sin(a) * 1.5) * s; g.globalAlpha = 0.95; px(g, x, y, EL[i % 4]); g.globalAlpha = 0.5; px(g, x + 1, y, EL[i % 4]); }
+    for (let i = 0; i < 2 + T; i++) { at(Math.sin(ph + i * 2.1) * (7 + i) * s * 0.7); const a = ph + i * 2.1, x = ax + Math.cos(a) * (7 + i) * s * 0.9, y = ay - (8 + (i % 3) * 3.5 + Math.sin(a) * 1.5) * s; g.globalAlpha = 0.95; px(g, x, y, EL[i % 4]); g.globalAlpha = 0.5; px(g, x + 1, y, EL[i % 4]); }
     g.restore(); return f;
   }
+  G.Turn.set(['tempest_mage', 'elf_archmage'], { max: 80 });
   A.register('tempest_mage', (pose, T) => windy(H.humanoid(H.look('tempest_mage', T, SPEC.tempest_mage(T)), pose), T, pose));
   A.register('elf_archmage', (pose, T) => arcane(H.humanoid(H.look('elf_archmage', T, SPEC.elf_archmage(T)), pose), T, pose));
 

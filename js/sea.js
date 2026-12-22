@@ -869,6 +869,30 @@
   }
   const iconOf = (it) => it.id === 'chest' ? G.icons.chest : it.id === 'gem' ? G.gemIcon[it.gem] : catchIcon(it.id);
 
+  // ---- the anglers' little rods ----
+  // the frame a unit fishes in (its weapon put away) and where it holds the rod: its hand; failing a marked one, the end of
+  // its near arm as drawn; a beast without arms holds it in its jaws. { f, x, y (from the anchor), jaws, len }
+  const gripOf = (cd, sp) => {
+    const def = (cd && G.UNITS[cd.id]) || {}, f = (sp.unarmed && sp.unarmed[0]) || sp.walk[0], h = sp.h || f.ay, len = clamp(h * 0.62, 12, 30), body = G.bodyOf ? G.bodyOf(def, sp) : 'biped';
+    if (f.hand) { const q = G.handPt(f); return { f, x: q[0], y: q[1], len }; }
+    if (!/quad|spider|serpent|blob/.test(body)) try { const L = (A.record && A.record(f)) || [], W = f.c.width, m = L.filter((l) => l.name === 'armN'); // (js/art.js: the parts it is drawn from)
+      const P = []; for (const l of m) for (let i = 0; i < l.px.length; i++) if ((l.px[i] >>> 24) > 120) P.push([i % W, (i / W) | 0]);
+      if (P.length > 6) { P.sort((a, b) => a[1] - b[1]); const n = Math.max(3, P.length >> 3), sx = P.slice(0, n).reduce((a, q) => a + q[0], 0) / n, sy = P.slice(0, n).reduce((a, q) => a + q[1], 0) / n; // the shoulder, then the far end of the arm
+        P.sort((a, b) => Math.hypot(b[0] - sx, b[1] - sy) - Math.hypot(a[0] - sx, a[1] - sy)); const e = P.slice(0, n); return { f, x: e.reduce((a, q) => a + q[0], 0) / n - f.ax, y: e.reduce((a, q) => a + q[1], 0) / n - f.ay, len }; } } catch (e) { /* no layers to read */ }
+    if (f.face) return { f, x: f.face.x - f.ax + f.face.r * 0.72, y: f.face.y - f.ay + f.face.r * 0.42, jaws: true, len };
+    const q = G.holdPoint ? G.holdPoint({ spr: sp }, f) : [4, -h * 0.4]; return { f, x: q[0], y: q[1], len };
+  };
+  // a little rod: cork grip and a brass reel at the hand, a slim cane tapering to a ringed tip that bends under load.
+  // a: its angle, bow: how hard the tip is pulled down (px). Returns the tip
+  const drawRod = (c, x, y, len, a, bow) => {
+    const dx = Math.cos(a), dy = Math.sin(a), at = (d) => { const k = Math.max(0, d / len); return [x + dx * d, y + dy * d + bow * k * k]; }, dot = (d, w, col, oy = 0) => { const [px, py] = at(d); c.fillStyle = col; c.fillRect(Math.round(px - w / 2), Math.round(py - w / 2 + oy), w, w); };
+    for (let d = -3; d <= len; d += 0.8) dot(d, d < len * 0.55 ? 3 : 2, '#22140a'); // its outline
+    for (let d = -3; d <= len; d += 0.8) dot(d, d < 3 ? 2 : 1, d < 3 ? '#c89a62' : d < len * 0.55 ? '#9a6636' : '#c89454');
+    for (const k of [0.35, 0.68]) dot(len * k, 1, '#ffe9a8'); dot(len, 1, '#f4f6fa');
+    { const [rx, ry] = at(3.5), ux = -dy, uy = dx, s = ux * 0 + uy > 0 ? 1 : -1; c.fillStyle = '#22140a'; c.fillRect(Math.round(rx + ux * 2 * s) - 2, Math.round(ry + uy * 2 * s) - 1, 4, 4); c.fillStyle = '#d8a83a'; c.fillRect(Math.round(rx + ux * 2 * s) - 1, Math.round(ry + uy * 2 * s), 2, 2); } // the reel, slung under the cane
+    return at(len);
+  };
+  G.SeaRod = { gripOf, drawRod };
   G.FishingScene = () => {
     const RNr = RN(), s = RNr.s, v = s.voyage || (s.voyage = { kind: 'fishing', seed: 7, to: s.stage, step: 'fish' }), st = s.stage;
     v.haul = v.haul || []; v.casts = v.casts || 0;
@@ -876,8 +900,8 @@
     const FW = Math.max(640, Math.ceil(G.W)), FH = 272, T = G.ShipTerrain(st, v.seed || 7, { w: FW, h: FH, ship: 'fishing' }), L = T.L;
     // the anglers: up to three of the army's own units, rods out over the far rail
     const units = s.hand.filter((cd) => cd.kind !== 'spell' && G.UNITS[cd.id]).slice(0, 3), anglers = units.map((cd, i) => {
-      const def = G.UNITS[cd.id], sp = G.Art.sprite(def.sprite, cd.tier || 1); return { cd, sp, x: Math.round(FW * (0.36 + i * 0.2)), y: L.Y0 + 6 + (i % 2) * 4 }; });
-    if (!anglers.length) anglers.push({ cd: null, sp: G.Art.sprite('footman', 1), x: Math.round(FW * 0.5), y: L.Y0 + 6 });
+      const def = G.UNITS[cd.id], sp = G.Art.sprite(def.sprite, cd.tier || 1); return { cd, sp, g: gripOf(cd, sp), x: Math.round(FW * (0.36 + i * 0.2)), y: L.Y0 + 6 + (i % 2) * 4 }; });
+    if (!anglers.length) anglers.push({ cd: null, sp: G.Art.sprite('footman', 1), g: gripOf(null, G.Art.sprite('footman', 1)), x: Math.round(FW * 0.5), y: L.Y0 + 6 });
     const R = A.rng((v.seed || 7) + v.casts * 31);
     let st0 = 0, cast = null, msg = null, done = v.casts >= 3 || v.turtleCaught, last = null;
     const parts = [];
@@ -892,7 +916,15 @@
       if (v.casts >= 3) done = true;
     };
     const cam = () => { const z = G.W / FW; return z; };
-    function rodTip(a, time) { const f = a.sp.walk[0], hx = a.x + 5, hy = a.y - f.h * 0.42; return [hx + 20, hy - 24 + Math.sin(time * 1.3 + a.x) * 1.2, hx, hy]; }
+    // how each angler holds its rod right now: [grip x, y, angle, bow]. Cast: swung back over the shoulder, then whipped
+    // forward; a bite plucks the tip down; reeling in, the rod is heaved up, bent under the catch
+    function rodPose(a, time) { const g = a.g, C = cast && cast.a === a ? cast : null, bob = Math.round(Math.sin(time * 1.5 + a.x) * 0.5); let an = -0.95 + Math.sin(time * 1.3 + a.x) * 0.04, bow = 1;
+      if (C) { if (C.phase === 'cast') { const k = clamp(C.t / 0.6, 0, 1); an = k < 0.45 ? mix(-0.95, -2.3, Math.sin(k / 0.45 * PI / 2)) : mix(-2.3, -0.55, 1 - Math.pow(1 - (k - 0.45) / 0.55, 3)); bow = k < 0.45 ? -2 : -4 * (1 - (k - 0.45) / 0.55); }
+        else if (C.phase === 'wait') an = mix(-0.55, -0.85, clamp(C.t * 2, 0, 1)) + Math.sin(time * 1.3 + a.x) * 0.04;
+        else if (C.phase === 'bite') { an = -0.8; bow = a.g.len * 0.16 + Math.abs(Math.sin(C.t * 18)) * a.g.len * 0.16; }
+        else { const k = clamp(C.t / 0.5, 0, 1); an = mix(-0.8, -1.45, k); bow = a.g.len * 0.3 * (1 - k * 0.6); } }
+      return [a.x + g.x, a.y + bob + g.y, an, bow]; }
+    function rodTip(a, time) { const [x, y, an, bow] = rodPose(a, time), l = a.g.len; return [x + Math.cos(an) * l, y + Math.sin(an) * l + bow, x, y]; }
     return {
       update(dt) { st0 += dt; T.update(dt); if (last) last.t += dt;
         for (const p of parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; } for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1);
@@ -908,10 +940,10 @@
         T.drawGround(c, time);
         const list = T.drawables(time);
         for (const a of anglers) list.push({ y: a.y, draw: (cc) => { // each angler leans on the rail, rod up, line in the water
-          const f = a.sp.walk[0], [tx, ty, hx, hy] = rodTip(a, time), C = cast && cast.a === a ? cast : null;
-          cc.save(); cc.translate(a.x, a.y + Math.round(Math.sin(time * 1.5 + a.x) * 0.5)); cc.drawImage(f.c, -f.ax, -f.ay); cc.restore();
-          let bx = tx + 8, by = 20; if (C) { if (C.phase === 'cast') { const k = Math.min(1, C.t / 0.6); bx = mix(tx, C.bx, k); by = mix(ty, C.by, k) - Math.sin(k * PI) * 20; } else if (C.phase === 'reel' || C.phase === 'turtle') { bx = tx; by = ty; } else { bx = C.bx; by = C.by + (C.phase === 'bite' ? 2 + Math.sin(C.t * 30) * 1.5 : Math.sin(time * 3) * 0.8); } }
-          cc.strokeStyle = '#4a2e18'; cc.lineWidth = 1.6; cc.beginPath(); cc.moveTo(hx, hy); cc.lineTo(tx, ty); cc.stroke(); cc.strokeStyle = '#a87848'; cc.lineWidth = 0.8; cc.stroke();
+          const f = a.g.f, bob = Math.round(Math.sin(time * 1.5 + a.x) * 0.5), [tx, ty, hx, hy] = rodTip(a, time), C = cast && cast.a === a ? cast : null;
+          cc.drawImage(f.c, a.x - Math.round(f.ax), a.y + bob - Math.round(f.ay));
+          let bx = tx + 8, by = 20; if (C) { if (C.phase === 'cast') { const k = Math.min(1, C.t / 0.6); const q = clamp((k - 0.5) * 2, 0, 1); bx = mix(tx, C.bx, q); by = mix(ty + 3, C.by, q) - Math.sin(q * PI) * 20; } else if (C.phase === 'reel' || C.phase === 'turtle') { bx = tx; by = ty; } else { bx = C.bx; by = C.by + (C.phase === 'bite' ? 2 + Math.sin(C.t * 30) * 1.5 : Math.sin(time * 3) * 0.8); } }
+          { const [rx, ry, an, bow] = rodPose(a, time); drawRod(cc, rx, ry, a.g.len, an, bow); const sx = Math.round(f.ax + a.g.x) - 1, sy = Math.round(f.ay + a.g.y) - 1; if (!a.g.jaws) cc.drawImage(f.c, sx, sy, 3, 3, a.x - Math.round(f.ax) + sx, a.y + bob - Math.round(f.ay) + sy, 3, 3); } // (its fingers close over the grip)
           if (!C || C.phase !== 'turtle') { cc.strokeStyle = 'rgba(240,240,240,0.7)'; cc.lineWidth = 0.6; cc.beginPath(); cc.moveTo(tx, ty); cc.quadraticCurveTo((tx + bx) / 2, Math.max(ty, by) + (C && C.phase === 'bite' ? 0 : 6), bx, by); cc.stroke();
             if (!C || C.phase !== 'reel') { cc.fillStyle = '#e83a2a'; cc.fillRect(Math.round(bx) - 1, Math.round(by) - 2, 3, 2); cc.fillStyle = '#ffffff'; cc.fillRect(Math.round(bx) - 1, Math.round(by), 3, 1); } }
           if (C && C.phase === 'bite') { G.txt(cc, '!', C.bx, C.by - 10 - Math.abs(Math.sin(C.t * 10)) * 3, '#ffd23a', 12, 'center', true, true); for (let k = 0; k < 2; k++) { const rr = ((C.t * 1.5 + k * 0.5) % 1) * 9; cc.strokeStyle = T.soul ? `rgba(170,255,215,${1 - rr / 9})` : `rgba(255,255,255,${1 - rr / 9})`; cc.lineWidth = 1; cc.beginPath(); cc.ellipse(C.bx, C.by + 2, rr, rr * 0.4, 0, 0, 7); cc.stroke(); } }

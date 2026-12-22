@@ -120,8 +120,31 @@
     g.restore();
   }
   function frame(c, ax, ay, h, face) { return { c, ax, ay, h, face }; }
+  // for the turned views only (js/turn.js): fn(g2, P2) paints marks on a canvas of its own, the same size and under the same
+  // transform as g's, and only its layers are handed over: the sprite itself never changes
+  const noting = () => { let on = false; A.partsFrom({ get canvas() { on = true; return { width: 1, height: 1 }; } }, null); return on; };
+  const note = (g, fn) => { if (!noting()) return; const c = g.canvas, p = c._pad, [c2, g2] = A.canvas(p ? p[2] : c.width, p ? p[3] : c.height); g2.setTransform(g.getTransform()); fn(g2, A.pen(g2)); A.partsFrom(g, c2); };
+  // a pair of eyes on the front of a face, either side of the snout (x, y, z in the current drawing's units; z: half the space between them)
+  const frontEyes = (g, x, y, z, col, sz = 1, cheek) => note(g, (g2, P2) => { const m = g2.getTransform(), k = Math.hypot(m.a, m.b), X = Math.round(m.a * x + m.c * y + m.e), Y = Math.round(m.b * x + m.d * y + m.f), zp = Math.max(1.4, z * k); g2.setTransform(1, 0, 0, 1, 0, 0);
+    if (cheek) { A.part(g2, 'cheek', { zp: cheek[2], mirror: true, t: 0.65 }); P2.r(cheek[0], Y - 1, 1, 3, cheek[1]); } // (cheek: [x, colour, how far out]: hides the eye on the side of the face once the pair in front shows)
+    A.part(g2, 'eyes', { zp, mirror: true, t: 0.3 * sz }); P2.r(X, Y, 1, sz, '#140808'); A.part(g2, 'eyes', { zp: zp + sz, mirror: true, t: 0.3 * sz }); P2.r(X, Y, 1, sz, col); });
+  // the same for a dragon's long skull, each eye given its own spot [x, y, z: that far out from the middle]. The near one sits just
+  // ahead of the eye painted on the side, so from any heading the two read as one; the far one is walled in by hide on the inner
+  // side and behind, so it only shows from well round the front, and neither shows from the back
+  const skullEyes = (g, near, far, col, skin, sz = 1) => note(g, (g2, P2) => { const m = g2.getTransform(), k = Math.hypot(m.a, m.b), at = ([x, y, z]) => [Math.round(m.a * x + m.c * y + m.e), Math.round(m.b * x + m.d * y + m.f), z * k + 1.5], [X, Y, Z] = at(near), [U, V, Q] = at(far); g2.setTransform(1, 0, 0, 1, 0, 0);
+    A.part(g2, 'pupilN', { zp: Z - 0.6, t: 0.5 }); P2.r(X, Y, 1, sz, '#140808'); A.part(g2, 'eyeNear', { zp: Z + 0.7, t: 0.8 }); P2.r(X, Y, 1, sz, col);
+    A.part(g2, 'lidF', { z: -1e-9, zp: Q - 1.2, t: 0.9 }); P2.r(U - 3, V - 2, 6, sz + 2, skin); A.part(g2, 'lidB', { z: -1e-9, zp: Q + 0.6, t: 1.3 }); P2.r(U - 3, V - 1, 3, sz + 1, SH(skin, -0.08)); // (a layer is what changed: its own shade, or it would not count)
+   
+    A.part(g2, 'pupilF', { z: -1e-9, zp: Q - 0.6, t: 0.5 }); P2.r(U, V, 1, sz, '#140808'); A.part(g2, 'eyeFar', { z: -1e-9, zp: Q + 0.7, t: 0.8 }); P2.r(U, V, 1, sz, col); });
+  // a clean front for a chest: each row of it takes the colour the trunk mostly has there (draw(g2, P2) draws the trunk alone); t: half its width
+  const frontRows = (g, t, draw) => note(g, (g3) => { const c = g.canvas, p = c._pad, [c2, g2] = A.canvas(p ? p[2] : c.width, p ? p[3] : c.height); g2.setTransform(g.getTransform()); draw(g2, A.pen(g2)); const w = c2.width, h = c2.height, [pl, pt] = c2._pad || [0, 0], d = new Uint32Array(g2.getImageData(0, 0, w, h).data.buffer);
+    g3.save(); g3.setTransform(1, 0, 0, 1, 0, 0); A.part(g3, 'front', { zs: 30, t });
+    for (let y = 0; y < h; y++) { let a = -1, b = -1; for (let x = 0; x < w; x++) if ((d[y * w + x] >>> 24) > 110) { if (a < 0) a = x; b = x; } if (a < 0) continue; let r = 0, gg = 0, bl = 0, n = 0;
+      const x0 = Math.floor(a + (b - a) * 0.5), x1 = Math.ceil(a + (b - a) * 0.85); for (let x = x0; x <= x1; x++) { const v = d[y * w + x]; if ((v >>> 24) < 200) continue; r += v & 255; gg += (v >>> 8) & 255; bl += (v >>> 16) & 255; n++; }
+      if (n) { g3.fillStyle = `rgb(${Math.min(255, r / n * 1.12) | 0},${Math.min(255, gg / n * 1.12) | 0},${Math.min(255, bl / n * 1.12) | 0})`; g3.fillRect(b + 1 - pl, y - pt, 1, 1); } }
+    A.part(g3, 'coat', { t: 0 }); g3.globalCompositeOperation = 'source-atop'; g3.fillStyle = 'rgba(0,0,0,0.12)'; g3.fillRect(-99, -99, w + 199, h + 199); g3.restore(); }); // (the second coat lies behind the first: where it falls on the sprite's own outline it keeps its own colour)
   const memo = new Map();
-  const cached = (key, fn) => { if (memo.has(key)) return memo.get(key); const v = fn(); memo.set(key, v); return v; };
+  const cached = (key, fn) => { if (A.recording()) return fn(); if (memo.has(key)) return memo.get(key); const v = fn(); memo.set(key, v); return v; };
 
   // a tapering mass along a polyline as one path (a thigh flowing into the knee, a shoulder into the elbow)
   function capsule(pts, r0, r1) {
@@ -169,17 +192,20 @@
   function drawDragon(color, pose, tier, o = {}) { const t0 = TONES; TONES = tonesHS; try { return drawDragon0(color, pose, tier, o); } finally { TONES = t0; } }
   function drawDragon0(color, pose, tier, o = {}) {
     const pal = o.pal || DPAL[color], T = tier, k = (o.k || DK[T - 1]) * G.SCALE * (o.shrink || 1); // shrink: G.artScale (the biggest are drawn a notch smaller)
-    const OY = 26, W = Math.ceil(170 * k), H = Math.ceil((112 + OY) * k);
+    const wing = pose.wing || 0, flying = wing > 0, hasWings = o.wings !== false, wingS = (o.wingS || [0.62, 0.86, 1.08][T - 1]) * 1.2; // (the span: about a quarter more than the body's own size asks for)
+    // room over the back, and under the feet, for the beating wings (a flyer's canvas only; the anchor moves with it)
+    const OY = flying && hasWings ? Math.max(26, Math.ceil(70 * wingS - 34)) : 26, UY = flying && hasWings ? Math.max(0, Math.ceil(54 * wingS - 54)) : 0;
+    const W = Math.ceil(170 * k), H = Math.ceil((112 + OY + UY) * k);
     const [c, g] = A.canvas(W, H), used = trackColours(g), P = A.pen(g); g.scale(k, k); g.translate(0, OY);
-    const wing = pose.wing || 0, flying = wing > 0, ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), sw2 = Math.cos(ph * Math.PI / 2);
+    const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), sw2 = Math.cos(ph * Math.PI / 2);
     // attack variant (ground): 'claw' = the near foreleg rears up then rakes down (a tail smack turns the whole body instead: js/battle.js tailTurn)
     const av = pose.atk && pose.atkVar && !flying ? pose.atkVar : null;
     const open = av ? 0.12 : pose.atk === 2 || (flying && pose.atk) ? 1 : pose.atk === 1 ? 0.35 : 0;
     // proportions by tier: wyrmlings are chubby with big heads, adults are long, spiky and ancient
     // build by colour: the red is royal and sleek (slim body, long neck), the blue stocky (deep body, short thick neck)
-    const BD = { red: { chub: 0.9, neck: 1.1, head: 0.95 }, blue: { chub: 1.13, neck: 0.88, head: 1.05 } }[DPAL[color] ? color : ''] || {};
-    const head = (o.head || [1.35, 1.12, 1][T - 1]) * (BD.head || 1), neckL = (o.neckL || [0.62, 0.88, 1][T - 1]) * (BD.neck || 1), wingS = o.wingS || [0.62, 0.86, 1.08][T - 1], chub = (o.chub || [1.14, 1.04, 1][T - 1]) * (BD.chub || 1);
-    const hasWings = o.wings !== false, frontLegs = o.frontLegs !== false, veinsOn = o.veins !== false && T >= 2;
+    const BD = { red: { chub: 0.9, neck: 1.1, head: 0.95 }, blue: { chub: 1.07, neck: 0.88, head: 1.05 } }[DPAL[color] ? color : ''] || {};
+    const head = (o.head || [1.35, 1.12, 1][T - 1]) * (BD.head || 1), neckL = (o.neckL || [0.62, 0.88, 1][T - 1]) * (BD.neck || 1), chub = (o.chub || [1.06, 1.02, 1][T - 1]) * (BD.chub || 1) * 0.84; // (0.84: a lean, deep-chested body, narrow at the waist)
+    const frontLegs = o.frontLegs !== false, veinsOn = o.veins !== false && T >= 2;
     const body = pal.body, bodyT = tones(body), dark = SH(body, -0.42), belly = pal.belly;
     const gy = flying ? 88 : 98; // feet line (design px); flyers tuck legs
     const bx = 70, by = (flying ? 58 : 64) + (flying ? (wing === 1 ? -2 : 2) : Math.abs(sw2) * 0.8);
@@ -190,17 +216,18 @@
       const sx = bx + 4 + side * 2, sy = by - 10;
       let elbow, wrist, tips;
       if (!flying) { // folded along the back
-        elbow = [sx - 15, sy - 11]; wrist = [sx - 3, sy - 27]; tips = [[sx - 34, sy - 7], [sx - 25, sy + 1], [sx - 13, sy + 4]];
+        elbow = [sx - 15, sy - 12]; wrist = [sx - 2, sy - 29]; tips = [[sx - 41, sy - 10], [sx - 31, sy], [sx - 16, sy + 4]];
       } else if (wing === 1) { // up stroke: wrist high, four fingers fanning back
-        elbow = [sx - 8, sy - 24]; wrist = [sx + 6, sy - 50]; tips = [[sx - 22, sy - 62], [sx - 44, sy - 42], [sx - 42, sy - 16], [sx - 22, sy + 1]];
+        elbow = [sx - 8, sy - 24]; wrist = [sx + 6, sy - 50]; tips = [[sx - 25, sy - 66], [sx - 49, sy - 45], [sx - 48, sy - 17], [sx - 25, sy + 1]];
       } else { // down stroke: wings sweep below the body
-        elbow = [sx - 10, sy + 10]; wrist = [sx + 2, sy + 34]; tips = [[sx - 22, sy + 50], [sx - 42, sy + 42], [sx - 46, sy + 22], [sx - 24, sy + 6]];
+        elbow = [sx - 10, sy + 9]; wrist = [sx + 2, sy + 31]; tips = [[sx - 25, sy + 49], [sx - 47, sy + 41], [sx - 51, sy + 21], [sx - 27, sy + 5]];
       }
       const sc = (p) => [sx + (p[0] - sx) * wingS, sy + (p[1] - sy) * wingS];
       return { s: [sx, sy], e: sc(elbow), w: sc(wrist), t: tips.map(sc) };
     };
     function drawWing(side) {
-      const wp = wingPts(side), far = side < 0, dim = (cc) => (far ? mixC(SH(cc, -0.34), '#1a0c2c', 0.16) : cc), px = 1 / k;
+      const wp = wingPts(side), far = side < 0; A.part(g, far ? 'wingF' : 'wingN', { root: wp.s, out: flying ? 0.95 : 0.3, z: far ? -0.55 : 0.55 });
+      const dim = (cc) => (far ? mixC(SH(cc, -0.34), '#1a0c2c', 0.16) : cc), px = 1 / k;
       const mem = dim(pal.mem), memL = dim(pal.memL), memD = mixC(SH(mem, -0.38), '#1a0c2c', 0.22), bone = dim(pal.bone || SH(body, 0.1)), claw = dim(pal.claw);
       const W0 = wp.w, tips = wp.t, root = [wp.s[0] - 6, wp.s[1] + 10], sag = flying ? 0.34 : 0.2;
       const sagP = (a, b, f) => { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; return [mx + (W0[0] - mx) * f, my + (W0[1] - my) * f]; };
@@ -268,7 +295,7 @@
     // own way: the red a barbed ember spade, the white a burst of ice shards, the green a finned leaf, the blue a forked
     // lightning bolt, the black a spiked mace, the drake a thagomizer of paired spikes, the wyvern a scorpion's stinger
     function drawTail() {
-      const sway = flying ? 4 : sw * 3, lift = flying ? 0 : Math.min(0, tilt), R0 = [bx - 22, by + 2], N = 20, sting = !!o.stinger;
+      const sway = flying ? 4 : sw * 3, lift = flying ? 0 : Math.min(0, tilt), R0 = [bx - 22, by + 0.5], N = 20, sting = !!o.stinger;
       const pts = sting ? curve3(R0, [bx - 44, by + 10 + sway * 0.5], [bx - 74, by + 28 + sway + lift * 60], [bx - 82, by + 4 - sway * 0.6 + lift * 100], N) // the wyvern holds its sting up, a scorpion's curl
         : flying ? curve3(R0, [bx - 42, by + 5], [bx - 60, by + 22 + sway * 0.5], [bx - 80, by + 4 - sway * 0.3], N) // streaming out behind, the tip lifting
         : color === 'drake' ? curve3(R0, [bx - 40, by + 4 + sway * 0.5], [bx - 62, by + 12 + sway + lift * 60], [bx - 84, by + 6 - sway * 0.4 + lift * 100], N) // held out straight behind, a little lifted at the end, so the thagomizer stands up off it
@@ -384,14 +411,14 @@
       const crease = (pts, a = 0.5) => { g.save(); g.lineWidth = px; g.lineCap = 'round'; g.strokeStyle = DK_A(a); g.beginPath(); pts.forEach(([xx, yy], i) => (i ? g.lineTo(xx, yy) : g.moveTo(xx, yy))); g.stroke(); g.restore(); };
       if (flying) { // tucked under the belly, claws dangling
         const j = front ? [[x, y], [x + 5, y + 9], [x + 9, y + 14]] : [[x, y], [x - 2, y + 9], [x + 4, y + 14]];
-        vol(g, ell(x + (front ? 0 : 1), y + 2, front ? 6.5 : 8.5, front ? 8 : 10, front ? 0.2 : -0.3), tones(col), 1.4, oc);
-        tube(g, j, front ? 4.6 : 5.6, 2.8, col, 0.8, oc);
+        vol(g, ell(x + (front ? 0 : 1), y + 2, front ? 5.7 : 7.3, front ? 7.4 : 9.2, front ? 0.2 : -0.3), tones(col), 1.4, oc);
+        tube(g, j, front ? 4.2 : 5, 2.7, col, 0.8, oc);
         for (let i = 0; i < 3; i++) vol(g, poly([[j[2][0] - 1 + i * 1.7, j[2][1] + 1], [j[2][0] + 1.6 + i * 1.9, j[2][1] + 5.2], [j[2][0] + 0.6 + i * 1.7, j[2][1] + 1.6]]), tones(pal.claw), 0.3, olOf(pal.claw));
         return;
       }
       if (av === 'claw' && front && !far) { // the raking foreleg: raised high with the claws forward, then swept down and out
         const up = pose.atk === 1, j2 = up ? [[x, y + 2], [x + 8, y - 12], [x + 16, y - 25], [x + 25, y - 28]] : [[x, y + 2], [x + 10, y + 5], [x + 19, y + 14], [x + 27, y + 21]];
-        vol(g, ell(x, y + 3, 7.5, 9.5, 0.2), tones(col), 1.5, oc); tube(g, j2, 5.4, 3.4, col, 0.9, oc);
+        vol(g, ell(x, y + 3, 6.4, 8.8, 0.2), tones(col), 1.5, oc); tube(g, j2, 4.9, 3.3, col, 0.9, oc);
         const [px2, py] = j2[3], [qx, qy] = j2[2], d = Math.atan2(py - qy, px2 - qx);
         for (let i = -1; i <= 1; i++) { const a2 = d + i * 0.35; vol(g, poly([[px2 + Math.cos(a2 - 1.2) * 1.8, py + Math.sin(a2 - 1.2) * 1.8], [px2 + Math.cos(a2 - 0.25) * 7.5, py + Math.sin(a2 - 0.25) * 7.5], [px2 + Math.cos(a2 + 1.2) * 1.8, py + Math.sin(a2 + 1.2) * 1.8]]), tones(pal.claw), 0.3, olOf(pal.claw)); }
         if (!up) for (let i = 0; i < 3; i++) P.l(px2 + 8 + i * 2, py - 8 + i * 4, px2 + 14 + i * 2, py - 3 + i * 4, 0.8, 'rgba(255,255,255,0.55)'); // the rake's swish
@@ -400,8 +427,8 @@
       const foot = [x + phase * 8 + (front ? 3 : 2), gy - 2];
       if (front) { // shoulder mass, upper arm, forearm down to a thick wrist
         const el = [x - 3 + phase * 3, y + len * 0.5], wr = [foot[0] - 1.5, gy - 6];
-        tube(g, [[x, y + 2], el], 5.6, 4.6, col, 0.9, oc); tube(g, [el, [(el[0] + wr[0]) / 2 + 0.8, (el[1] + wr[1]) / 2], wr], 4.4, 3.3, col, 0.8, oc);
-        const sh = tube(g, [[x + 1, y - 1], [x - 0.5, y + 5], [el[0] + 0.5, el[1] - 2]], 7.6, 4.6, col, 1.3); bumps(g, sh.shape, ...sh.box, Math.max(3.4, 5.2 * px), px, 0.36); // the shoulder's muscle flowing down into the arm
+        tube(g, [[x, y + 2], el], 5, 4.2, col, 0.9, oc); tube(g, [el, [(el[0] + wr[0]) / 2 + 0.8, (el[1] + wr[1]) / 2], wr], 4.4, 3.3, col, 0.8, oc);
+        const sh = tube(g, [[x + 1, y - 1], [x - 0.5, y + 5], [el[0] + 0.5, el[1] - 2]], 6.5, 4.2, col, 1.3); bumps(g, sh.shape, ...sh.box, Math.max(3.4, 5.2 * px), px, 0.36); // the shoulder's muscle flowing down into the arm
         crease([[x - 5, y + 7], [x - 1, y + 11], [x + 5, y + 10]], 0.45); crease([[x + 3, y - 4], [x + 6, y + 1]], 0.35);
         crease([[el[0] + 1.5, el[1] - 2.4], [el[0] + 2.6, el[1] + 0.4], [el[0] + 1, el[1] + 2.8]], 0.42); // the elbow's fold
         drawFoot(foot[0], col, far);
@@ -410,8 +437,8 @@
         tube(g, [kn, [(kn[0] + hk[0]) / 2 + 1, (kn[1] + hk[1]) / 2], hk], 5.2, 3.6, col, 0.8, oc);
         tube(g, [hk, [(hk[0] + foot[0]) / 2 - 0.5, (hk[1] + foot[1]) / 2], [foot[0] - 1, gy - 3.5]], 3.6, 2.9, col, 0.7, oc);
         crease([[hk[0] - 2.2, hk[1] - 1.5], [hk[0] - 2.6, hk[1] + 1], [hk[0] - 1, hk[1] + 2.6]], 0.42); // the hock's point
-        const th = tube(g, [[x, y - 1], [x + 2, y + 4], [kn[0] - 1, kn[1] - 1.5]], 10.5, 5, col, 1.4); bumps(g, th.shape, ...th.box, Math.max(3.4, 5.2 * px), px, 0.36); if (veinsOn && !far) glowVeins(th.shape, th.box, 53 + T, T === 3 ? 3 : 1); // the thigh: the biggest muscle on the body, tapering into the knee
-        crease([[x - 6, y + 10], [x - 1, y + 14.5], [x + 6, y + 13.5], [x + 10, y + 8]], 0.5); crease([[x - 4, y - 4], [x + 1, y + 3]], 0.32);
+        const th = tube(g, [[x, y - 1], [x + 2, y + 4], [kn[0] - 1, kn[1] - 1.5]], 8.7, 4.7, col, 1.4); bumps(g, th.shape, ...th.box, Math.max(3.4, 5.2 * px), px, 0.36); if (veinsOn && !far) glowVeins(th.shape, th.box, 53 + T, T === 3 ? 3 : 1); // the thigh: the biggest muscle on the body, tapering into the knee
+        crease([[x - 5, y + 9], [x - 0.5, y + 13], [x + 5.5, y + 12.4], [x + 9, y + 7.6]], 0.5); crease([[x - 4, y - 4], [x + 1, y + 3]], 0.32);
         crease([[kn[0] - 3, kn[1] + 2.4], [kn[0] + 0.5, kn[1] + 3.6], [kn[0] + 3.4, kn[1] + 1.6]], 0.45); // under the knee
         drawFoot(foot[0], col, far, 3);
       }
@@ -420,8 +447,10 @@
     function drawHead(hx, hy, s) {
       g.save(); g.translate(hx, hy); g.scale(s, s); g.rotate(open ? -0.12 * open : 0);
       const jawDrop = open * 9, hT = tones(body);
-      if (color === 'wyvern') { drawCobraHead(g, P, { pal, T, open, jawDrop, hood: o.hood }); g.restore(); return; } // wyverns: a cobra's head (drawCobraHead)
+      if (color === 'wyvern') { skullEyes(g, [9.4, -3.3, 4.2], [11.4, -5, 3], pal.eye, SH(body, -0.2), T >= 3 ? 2 : 1); A.part(g, 'head'); drawCobraHead(g, P, { pal, T, open, jawDrop, hood: o.hood }); g.restore(); return; } // wyverns: a cobra's head (drawCobraHead)
+      skullEyes(g, [9.6, -4.1, 5.5], [11, -5.4, 4.4], pal.eye, SH(body, -0.2), T >= 3 ? 2 : 1); // (before the skull: a mark painted over it would take the skull's colour)
       // horns behind the skull
+      A.part(g, 'horn', { z: 0.4 });
       const hc = pal.horn, hw = [1.5, 2.2, 2.8][T - 1];
       const horn = (pts) => { vol(g, poly(pts), tones(hc), 0.7); };
       if (color === 'red') { // regal horns: swept straight back along the skull, the tips curling up
@@ -436,6 +465,7 @@
       if (color === 'green') fin(crest(0.86), (q) => (2.4 + T * 1.5) * (0.75 + 0.25 * Math.sin(Math.PI * q)), SH(pal.memL, 0.32));
       if (color === 'white') iceRidge(crest(0.86), (q) => (3 + T * 1.2) * (0.7 + 0.3 * Math.sin(Math.PI * q)));
       if (!DPAL[color]) { hornC(g, P, [-4, -6], [-12, -9], [-17 - T * 2, -6 - T], hw * 0.8, hc); if (T >= 2) hornC(g, P, [-3, -2], [-9, -2], [-13 - T, 1], hw * 0.6, hc); }
+      A.part(g, 'head');
       // the white dragon has no horns: a smooth, sleek skull with a slightly hooked, beak-like snout
       const hp = 1 / (k * s), oc = olOf(body), jd = jawDrop, cl = pal.claw;
       const hdT = [hT[0], hT[1], hT[2], mixC(hT[2], hT[3], 0.6)];
@@ -509,10 +539,13 @@
     // ---------- compose: far wing, tail, far legs, body, neck, head, near legs, near wing ----------
     g.save(); g.translate(bx, by); g.rotate(tilt); g.translate(-bx, -by);
     if (hasWings) drawWing(-1);
-    drawTail();
-    drawLeg(bx - 16, by + 6, -sw, true, false); if (frontLegs) drawLeg(bx + 15, by + 6, sw, true, true);
-    // torso
-    const torso = (gg) => { gg.ellipse(bx + 9, by - 1, bodyRX * 0.72, bodyRY * 1.08, -0.18, 0, Math.PI * 2); gg.moveTo(bx - 8 + bodyRX * 0.62, by + 1); gg.ellipse(bx - 8, by + 1, bodyRX * 0.62, bodyRY * 0.9, 0.08, 0, Math.PI * 2); };
+    A.part(g, 'tail'); drawTail();
+    const LZ = { z: T === 3 ? 0.76 : 0.84, zs: 0.8 }; // (a lean trunk: the legs stand a little wider on it, so they stay apart from the front)
+    A.part(g, 'legF', { z: -LZ.z, zs: LZ.zs }); drawLeg(bx - 16, by + 6, -sw, true, false); if (frontLegs) drawLeg(bx + 15, by + 6, sw, true, true);
+    A.part(g, 'body', { zs: 0.76 });
+    // torso: a deep keeled chest, the belly line rising from it to a narrow waist, then the loins (the haunches go over them)
+    const TOR = [[bx + 10, by - 0.8, bodyRX * 0.67, bodyRY * 1.08, 0.12], [bx - 9, by - 1.8, bodyRX * 0.6, bodyRY * 0.76, 0.05]];
+    const torso = (gg) => TOR.forEach(([x, y, rx, ry, ro]) => { gg.moveTo(x + rx * Math.cos(ro), y + rx * Math.sin(ro)); gg.ellipse(x, y, rx, ry, ro, 0, Math.PI * 2); });
     vol(g, torso, bodyT, 3.2, olOf(body));
     const px = 1 / k, stp = Math.max(3.4, 5.2 * px), sp = Math.max(3.6, 5.6 * px);
     // the ribcage under the hide: arcs between the shoulder and the haunch, each a crease with a lit ridge beside it
@@ -524,7 +557,7 @@
     bumps(g, torso, bx - bodyRX - 4, by - bodyRY * 1.15, bx + bodyRX + 4, by + bodyRY * 0.4, stp, px);
     // belly plates: banded scutes along the underside, each seam a dark line with a lit edge
     g.save(); g.beginPath(); torso(g); g.clip();
-    const bandP = ell(bx + 3, by + bodyRY * 1.22, bodyRX * 1.04, bodyRY * 0.62);
+    const bandP = ell(bx + 2, by + bodyRY * 1.07, bodyRX * 1.04, bodyRY * 0.62, 0.2);
     vol(g, bandP, tones(belly), 0.9, olOf(belly));
     g.save(); g.beginPath(); bandP(g); g.clip(); g.lineWidth = px;
     for (let x = bx - bodyRX - 6; x <= bx + bodyRX + 8; x += sp) { g.strokeStyle = DK_A(0.55); g.beginPath(); g.moveTo(x - 1.4, by); g.lineTo(x + 1.4, by + bodyRY * 1.6); g.stroke();
@@ -556,6 +589,7 @@
     }
     // neck (S-curve), belly plates underneath
     const nx0 = bx + 20, ny0 = by - 6, hx = bx + 20 + 30 * neckL, hy = by - 6 - 34 * neckL + (open ? 3 : 0) + (flying ? 2 : 0);
+    A.part(g, 'neck');
     const neck = curve([nx0, ny0], o.neckCtl ? [nx0 + o.neckCtl[0] * neckL, ny0 + o.neckCtl[1] * neckL] : [nx0 + 18 * neckL, ny0 - 4], [hx - 4, hy + 4], 9); // (o.neckCtl: wyverns arch theirs like a raised cobra)
     const nk = tube(g, neck, 9.5 * chub, 6.2, body, 1.3, olOf(body));
     { // the neck's scales, then the throat: a strip of banded plates down its front
@@ -573,9 +607,10 @@
     }
     // the spine: over the top of the torso, then up the top of the neck to the skull. Dorsal spikes (or the green's webbed
     // fin) are set on it, so they stay on the body in every pose: walking, flying, rearing, biting
-    const topOf = (x) => { let y = 1e9; for (const [cx, cy, rx, ry] of [[bx + 9, by - 1, bodyRX * 0.72, bodyRY * 1.08], [bx - 8, by + 1, bodyRX * 0.62, bodyRY * 0.9]]) { const q = (x - cx) / rx; if (Math.abs(q) < 1) y = Math.min(y, cy - ry * Math.sqrt(1 - q * q)); } return y; };
+    const topOf = (x) => { let y = 1e9; for (const [cx, cy, rx, ry, ro] of TOR) { const d = x - cx, co = Math.cos(ro), si = Math.sin(ro), a = co * co / rx / rx + si * si / ry / ry, b = 2 * co * si * (1 / rx / rx - 1 / ry / ry) * d, q = si * si / rx / rx + co * co / ry / ry, D = b * b - 4 * q * (a * d * d - 1); if (D > 0) y = Math.min(y, cy + (-b - Math.sqrt(D)) / 2 / q); } return y; };
     const spine = []; for (let x = bx - 20; x <= nx0 - 1; x += 2) { const y = topOf(x); if (y < 1e8) spine.push([x, y + 1.4]); }
     for (let i = 1; i < neck.length - 1; i++) { const p = neck[i], q = neck[i + 1], tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, r = (9.5 - 3.3 * i / 9) * chub * 0.8; spine.push([p[0] + (ty / L) * r, p[1] - (tx / L) * r]); }
+    A.part(g, 'spine');
     if (color === 'green') fin(spine, (q) => (3 + T * 2.2) * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, q * 1.15))), SH(pal.memL, 0.32));
     else if (color === 'white') iceRidge(spine, (q) => (2.6 + T * 2) * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, q * 1.1))));
     else if (color === 'black') fin(spine, (q) => (2.6 + T * 2.4) * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, q * 1.1))), pal.memL); // a tattered dorsal sail
@@ -588,12 +623,12 @@
       }
     }
     drawHead(hx, hy, head * 1.05);
-    drawLeg(bx - 13, by + 8, sw, false, false); if (frontLegs) drawLeg(bx + 18, by + 8, -sw, false, true);
-    if (o.extra) o.extra(g, P, { bx, by, hx, hy, bodyRX, bodyRY, flying, sw, T, head, open });
+    A.part(g, 'legN', LZ); drawLeg(bx - 13, by + 8, sw, false, false); if (frontLegs) drawLeg(bx + 18, by + 8, -sw, false, true);
+    if (o.extra) { A.part(g, 'saddle'); o.extra(g, P, { bx, by, hx, hy, bodyRX, bodyRY, flying, sw, T, head, open }); }
     if (hasWings) drawWing(1);
     g.restore();
     g.setTransform(1, 0, 0, 1, 0, 0);
-    dfinish(c, used);
+    A.part(g, null); dfinish(c, used);
     if (o.postFinish) o.postFinish(c, k, OY);
     // face anchor for card close-ups (head centre in canvas px)
     const fxp = (hx + 8 * head) * k, fyp = (hy - 1 + OY) * k;
@@ -603,6 +638,7 @@
     A.register('dragon_' + col, (pose, tier) => cached(`d|${col}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawDragon(col, pose, tier, { shrink: G.artScale('dragon_' + col, tier) })), { fly: true, atkVars: ['claw'] });
   }
   // alias: packs, icons and old references keep working (adult red dragon art)
+  G.Turn.set(['dragon', ...Object.keys(DPAL).map((c) => 'dragon_' + c)], { max: 82 }); // (every layer marked: seen well from all round)
   A.register('dragon', (pose) => cached(`d|red|3|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}`, () => drawDragon('red', pose, 3, { shrink: G.artScale('dragon_red', 3) })), { fly: true });
 
   // ---------------------------------------------------------------------------------------------
@@ -680,6 +716,7 @@
       spikes: [3, 6, 9][tier - 1], stinger: tier >= 3 ? '#e8e0b0' : '#cfc390', veins: tier >= 3,
     });
   }
+  if (G.Turn) G.Turn.set(['wyvern', 'drake_rider', 'drake_mount'], { max: 82 });
   A.register('wyvern', (pose, tier) => cached(`w|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawWyvern(pose, tier)), { fly: true });
 
   // ---------------------------------------------------------------------------------------------
@@ -689,36 +726,36 @@
   function drawRiderOn(g, P, at, tier, pose) {
     const T = tier, { bx, by, bodyRY, hx, hy } = at, sx = bx - 1, sy = by - bodyRY + 1;
     const steel = '#a8b0bc', leather = '#7a4e2a', red = '#a8242a', gold = '#e0b040', scale = '#9a4a2a';
+    const k0 = Math.abs(g.getTransform().a), mk = (n, o) => A.part(g, n, o); mk('saddle', { zs: 30, t: bodyRY * 1.12 * k0 });
     if (T >= 2) { // caparison: leather (T2) / steel barding (T3), chest strap, chamfron on T3
       vol(g, poly([[bx - 20, by - bodyRY + 6], [bx + 20, by - bodyRY + 4], [bx + 22, by + 4], [bx - 18, by + 6]]), tones(T >= 3 ? steel : '#6a3a22'), 0.8);
       g.strokeStyle = T >= 3 ? gold : '#c8a060'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(bx - 18, by + 5); g.lineTo(bx + 21, by + 3); g.stroke();
-      if (T >= 3) { for (let i = 0; i < 5; i++) P.e(bx - 14 + i * 8, by - 2, 1.2, 1.2, gold); vol(g, poly([[hx - 2, hy - 8], [hx + 16, hy - 6], [hx + 20, hy - 2], [hx - 2, hy + 1]]), tones(steel), 0.5); P.l(hx + 2, hy - 7, hx + 14, hy - 5, 0.8, gold); }
+      if (T >= 3) { for (let i = 0; i < 5; i++) P.e(bx - 14 + i * 8, by - 2, 1.2, 1.2, gold); mk('head', { zs: 30, t: 9.4 * k0 }); vol(g, poly([[hx - 2, hy - 8], [hx + 16, hy - 6], [hx + 20, hy - 2], [hx - 2, hy + 1]]), tones(steel), 0.5); P.l(hx + 2, hy - 7, hx + 14, hy - 5, 0.8, gold); }
     }
-    vol(g, ell(sx, sy + 1, 9, 4), tones(T >= 3 ? '#4a2a18' : leather), 0.6); // saddle
+    mk('saddle', { zs: 1.8 }); vol(g, ell(sx, sy + 1, 9, 4), tones(T >= 3 ? '#4a2a18' : leather), 0.6); // saddle
     if (pose.noRider) return; // the drake alone (its rider has been thrown)
     g.save(); g.translate(sx, sy); g.scale(1.35, 1.35); g.translate(-sx, -sy);
-    P.l(sx - 2, sy + 3, sx - 3, sy + 14, 1, '#3a2414'); P.e(sx - 3, sy + 15, 1.6, 1, '#888');
-    const lean = pose.atk === 2 ? 3 : pose.atk === 1 ? -2 : 0;
+    const lean = pose.atk === 2 ? 3 : pose.atk === 1 ? -2 : 0, tx = sx + 1 + lean, ty = sy - 12;
+    mk('cape', { zs: 3, t: 6.5 * 1.35 * k0 }); if (T >= 2) vol(g, poly([[tx - 7, ty - 4], [tx + 1, ty - 6], [tx - 2, sy + 4], [tx - 12, sy + 6]]), tones(red), 0.6); // cloak
+    mk('legN', { z: 0.95, mirror: true }); P.l(sx - 2, sy + 3, sx - 3, sy + 14, 1, '#3a2414'); P.e(sx - 3, sy + 15, 1.6, 1, '#888');
     tube(g, [[sx - 1, sy - 1], [sx + 5, sy + 5], [sx + 2, sy + 13]], 3.4, 2.6, T >= 3 ? steel : T >= 2 ? '#5a5e66' : leather, 0.5);
-    const tx = sx + 1 + lean, ty = sy - 12;
-    if (T >= 2) vol(g, poly([[tx - 7, ty - 4], [tx + 1, ty - 6], [tx - 2, sy + 4], [tx - 12, sy + 6]]), tones(red), 0.6); // cloak
-    vol(g, ell(tx, ty + 2, 6.5, 9), tones(T >= 3 ? steel : T >= 2 ? '#8a8e96' : leather), 1);
+    mk('torso'); vol(g, ell(tx, ty + 2, 6.5, 9), tones(T >= 3 ? steel : T >= 2 ? '#8a8e96' : leather), 1);
     if (T === 2) { for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) P.px(tx - 3 + j * 3, ty - 2 + i * 3, '#5a5e66'); vol(g, poly([[tx - 3, ty - 2], [tx + 4, ty - 2], [tx + 3, ty + 9], [tx - 2, ty + 9]]), tones(red), 0.4); }
     if (T >= 3) { P.l(tx - 4, ty - 3, tx + 4, ty - 3, 1.2, gold); P.e(tx + 1, ty + 3, 2, 2, gold); vol(g, ell(tx - 3, ty - 5, 4, 3), tones(steel), 0.5); }
     const hdx = tx + 2, hdy = ty - 11; // dragonfolk head, helmet by tier
-    vol(g, ell(hdx, hdy, 4.6, 4.2), tones(scale), 0.6); vol(g, poly([[hdx + 1, hdy - 3], [hdx + 9, hdy - 1], [hdx + 9, hdy + 2], [hdx + 1, hdy + 3]]), tones(scale), 0.5);
+    frontEyes(g, hdx + 5.6, hdy - 2.6, 1.9, '#ffd84a'); mk('head'); vol(g, ell(hdx, hdy, 4.6, 4.2), tones(scale), 0.6); vol(g, poly([[hdx + 1, hdy - 3], [hdx + 9, hdy - 1], [hdx + 9, hdy + 2], [hdx + 1, hdy + 3]]), tones(scale), 0.5);
     P.r(hdx + 3, hdy - 1.6, 1.2, 1.2, '#ffd84a'); P.l(hdx - 3, hdy - 3, hdx - 8, hdy - 6, 1.2, '#e2d4ac');
     if (T >= 2) vol(g, (gg) => gg.ellipse(hdx - 0.5, hdy - 2, 5.2, 3.6, 0, Math.PI, Math.PI * 2), tones(steel), 0.5);
     if (T >= 3) { vol(g, poly([[hdx - 2, hdy - 5], [hdx + 1, hdy - 13], [hdx + 3, hdy - 5]]), tones(red), 0.4); P.l(hdx + 2, hdy - 1, hdx + 7, hdy - 1, 1, gold); }
     const la = pose.atk === 2 ? -0.08 : pose.atk === 1 ? -0.9 : -0.55, ll = [30, 38, 44][T - 1], hxl = tx + 5, hyl = ty + 1;
     const ex = hxl + Math.cos(la) * ll, ey = hyl + Math.sin(la) * ll;
-    P.l(hxl - Math.cos(la) * 8, hyl - Math.sin(la) * 8, ex, ey, T >= 2 ? 1.8 : 1.4, T >= 2 ? '#c8a060' : '#7a5230');
+    mk('weaponN', { z: 0.62 }); P.l(hxl - Math.cos(la) * 8, hyl - Math.sin(la) * 8, ex, ey, T >= 2 ? 1.8 : 1.4, T >= 2 ? '#c8a060' : '#7a5230');
     if (T === 1) P.p([[ex, ey - 1.4], [ex + Math.cos(la) * 5, ey + Math.sin(la) * 5], [ex, ey + 1.4]], '#cfd4dc');
     else { P.p([[ex - Math.sin(la) * 2, ey + Math.cos(la) * 2], [ex + Math.cos(la) * 8, ey + Math.sin(la) * 8], [ex + Math.sin(la) * 2, ey - Math.cos(la) * 2]], '#e4e8ee');
       const px = hxl + Math.cos(la) * ll * 0.7, py = hyl + Math.sin(la) * ll * 0.7;
       P.p([[px, py], [px - 8, py + (T >= 3 ? 9 : 4)], [px - 2, py + 2], [px - 9, py + (T >= 3 ? 1 : -1)]], T >= 3 ? red : '#e8d8a0'); if (T >= 3) P.e(px - 5, py + 3, 1.2, 1.2, gold); }
-    vol(g, ell(hxl, hyl, 2.4, 2.4), tones(T >= 3 ? steel : scale), 0.4);
-    if (T >= 2) { vol(g, poly([[tx - 9, ty - 2], [tx - 3, ty - 2], [tx - 4, ty + 9], [tx - 6.5, ty + 12], [tx - 9, ty + 9]]), tones(T >= 3 ? red : '#7a4a2a'), 0.6); P.e(tx - 6, ty + 3, 1.4, 1.4, T >= 3 ? gold : '#c8c8c8'); }
+    mk('armN', { z: 0.62 }); vol(g, ell(hxl, hyl, 2.4, 2.4), tones(T >= 3 ? steel : scale), 0.4);
+    if (T >= 2) { mk('shieldN', { z: 0.72, t: 1.4 }); vol(g, poly([[tx - 9, ty - 2], [tx - 3, ty - 2], [tx - 4, ty + 9], [tx - 6.5, ty + 12], [tx - 9, ty + 9]]), tones(T >= 3 ? red : '#7a4a2a'), 0.6); P.e(tx - 6, ty + 3, 1.4, 1.4, T >= 3 ? gold : '#c8c8c8'); }
     g.restore();
   }
   function drawDrakeRider(pose, tier) {
@@ -747,6 +784,7 @@
     const px = 1 / k, stp = Math.max(3.2, 4.4 * px), sp = Math.max(2.8, 4 * px);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), body = HPAL.body, belly = HPAL.belly, gy = 98, bx = 62, by = 70, lunge = pose.atk === 2 ? 1 : pose.atk === 1 ? -0.4 : 0;
     // tail: a long tapering tube, scaled on top, ringed, with a plated underside
+    A.part(g, 'tail');
     const tailPts = curve([bx - 24, by + 2], [bx - 52, by + 10 + sw * 2], [bx - 76, by + 26 - sw], 14);
     const tb = tube(g, tailPts, 11, 1.8, body, 1.1, olOf(body)); bumps(g, tb.shape, ...tb.box, stp, px, 0.36);
     g.save(); g.beginPath(); tb.shape(g); g.clip(); g.lineCap = 'round';
@@ -760,7 +798,45 @@
       tube(g, [[x + p * 4, by + 16], [x + p * 5, by + 22], [x + p * 6 + 2, gy - 2]], 5.6, 4.2, col, 0.8, ol);
       vol(g, ell(x + p * 6 + 4, gy - 1.6, 5, 2.2), tones(col), 0.5, ol); // the foot
       for (let i = 0; i < 3; i++) vol(g, poly([[x + p * 6 + 4 + i * 2.6, gy - 2.4], [x + p * 6 + 8 + i * 2.6, gy + 0.4], [x + p * 6 + 4.6 + i * 2.6, gy + 0.2]]), tones(HPAL.claw), 0.3, olOf(HPAL.claw)); };
-    leg(bx - 18, true, -sw); leg(bx + 16, true, sw);
+    A.part(g, 'legF'); leg(bx - 18, true, -sw); leg(bx + 16, true, sw);
+    const heads = [];
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0.55 : i / (n - 1), a = -1.95 + t * 1.7, len = 36 + (1 - Math.abs(t - 0.55) * 1.6) * 14 + (i % 2) * 5, bxN = bx + 2 + t * 24, byN = by - 12 + t * 6;
+      // attack variants: 'odd' / 'even' = only every other head strikes while the rest rear back (default: all of them at once)
+      const lg = !pose.atkVar ? lunge : (pose.atkVar === 'odd') === (i % 2 === 1) ? lunge * 1.25 : -lunge * 0.35;
+      const wob = Math.sin(ph * 1.6 + i * 1.7) * 3, lx = Math.cos(a) * (len + lg * 8) + wob + lg * 6, ly = Math.sin(a) * (len + lg * 2);
+      heads.push({ i, far: i % 2 === 1, p0: [bxN, byN], p1: [bxN + lx * 0.15 + 10, byN + ly * 0.6], p2: [bxN + lx, byN + ly], a, strike: !pose.atkVar || lg * lunge > 0 });
+    }
+    heads.sort((a, b) => (b.far ? 1 : 0) - (a.far ? 1 : 0) || a.p2[1] - b.p2[1]);
+    const drawNeck = (h) => {
+      const col = h.far ? mixC(SH(body, -0.22), '#1a0c2c', 0.08) : body, ol = olOf(col), pts = curve(h.p0, h.p1, h.p2, 10);
+      // seen from the front the necks fan out: the foremost runs down the middle, the rest by turns to either side
+      const back = n - 1 - h.i, sd = h.far ? -1 : 1, fan = back ? 0.2 + 0.24 * Math.ceil(back / 2) : 0.03, z0 = sd * (back ? 0.12 + 0.16 * Math.ceil(back / 2) : 0.02);
+      A.part(g, 'neck', { z: z0, out: fan, root: h.p0 });
+      const nk = tube(g, pts, 7.5, 5, col, 1.1, ol); bumps(g, nk.shape, ...nk.box, stp * 0.85, px, 0.34);
+      // the throat: a strip of banded plates down the front of the neck
+      g.save(); g.beginPath(); nk.shape(g); g.clip(); g.lineCap = 'round';
+      for (const [w, cc, dx] of [[0.9, SH(belly, h.far ? -0.42 : -0.3), 0], [0.55, h.far ? SH(belly, -0.2) : belly, -0.5]]) { g.strokeStyle = cc; g.lineWidth = 7 * w; g.beginPath(); pts.forEach(([x, y], j) => { const r = 7.5 - 2.5 * j / 10; (j ? g.lineTo : g.moveTo).call(g, x + r * 0.55 + dx, y + r * 0.35 + dx); }); g.stroke(); }
+      g.lineWidth = px; for (let d = sp; d < nk.L - 2; d += sp) { const p = nk.at(d), q = nk.at(Math.min(nk.L, d + 0.5)), tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, r = 7.5 - 2.5 * d / nk.L;
+        g.strokeStyle = DK_A(0.5); g.beginPath(); g.moveTo(p[0] - ty / L * r * 0.1, p[1] + tx / L * r * 0.1); g.lineTo(p[0] - ty / L * r, p[1] + tx / L * r); g.stroke(); }
+      g.restore();
+      const [x, y] = h.p2, open = pose.atk === 2 && h.strike ? 1 : (h.i % 3 === 1 ? 0.35 : 0);
+      g.save(); g.translate(x, y); g.rotate(Math.max(-0.5, Math.min(0.3, h.a + 0.9))); note(g, (g2, P2) => { const m = g2.getTransform(), X = Math.round(m.a * 9 + m.c * -4.2 + m.e), Y = Math.round(m.b * 9 + m.d * -4.2 + m.f), zc = fan * Math.hypot(h.p2[0] - h.p0[0], h.p2[1] - h.p0[1]) * k; g2.setTransform(1, 0, 0, 1, 0, 0); for (const e of [-1, 1]) { A.part(g2, 'eyes', { z: z0, zp: zc + e * Math.max(1.6, 2.6 * k), t: 0.5 }); P2.r(X, Y, 1, 1, e > 0 ? HPAL.eye : '#ffd23f'); } });
+      const hz = { z: z0, zp: fan * Math.hypot(h.p2[0] - h.p0[0], h.p2[1] - h.p0[1]) * k }; A.part(g, 'head', hz);
+      vol(g, poly([[-3, 2], [13, 3 + open * 5], [12, 5 + open * 6], [-2, 6]]), [SH(col, -0.5), SH(col, -0.3)], 0.5, ol); // lower jaw
+      if (open) { P.p([[0, 3], [12, 3.5], [10, 4 + open * 5]], '#6a1420'); P.p([[1, 3.6], [8, 4.2], [6, 5 + open * 3]], '#a8283a'); for (let q = 0; q < 3; q++) P.r(2 + q * 3.5, 3.4, 0.9, 1.6, HPAL.claw); }
+      vol(g, ell(0, -0.5, 6, 5), tones(col), 0.8, ol); vol(g, poly([[1, -4.5], [14, -2], [15, 1], [1, 3]]), tones(col), 0.6, ol); // skull and snout
+      bumps(g, ell(0, -0.5, 6, 5), -6, -6, 6, 4, Math.max(2.6, 3.6 * px), px, 0.26, 0.16);
+      P.l(2, -4.4, 13.5, -2.2, px * 1.1, mixC(col, '#fff0c0', 0.3)); // lit ridge of the snout
+      P.e(4, -1.9, 1.9, 1.4, '#140808'); P.e(4.1, -2, 1.5, 1.1, T >= 3 ? '#fff2a0' : HPAL.eye); P.r(4.2, -3, 0.6, 2, '#140808'); P.px(3.6, -2.6, '#ffffff'); // slit-pupil eye
+      P.l(1.6, -3.8, 6.6, -3.2, px * 1.4, SH(col, -0.45)); // brow
+      P.px(13.6, -1.2, '#140808'); // nostril
+      for (let q = 0; q < 3; q++) P.p([[5 + q * 3, 2.4], [5.7 + q * 3, 4.2], [6.4 + q * 3, 2.4]], HPAL.claw);
+      if (T >= 2) for (let q = 0; q < 2 + T; q++) vol(g, poly([[-4 + q * 2.6, -4], [-6 + q * 2.6, -8 - T], [-2 + q * 2.6, -4.4]]), tones(T >= 3 ? '#e8c860' : HPAL.horn), 0.25, olOf(HPAL.horn));
+      g.restore();
+    };
+    for (const h of heads) if (h.far) drawNeck(h); // the far necks, behind the back
+    A.part(g, 'body');
     const torso = ell(bx, by, 32, 18);
     vol(g, torso, tones(body), 2.2, olOf(body));
     bumps(g, torso, bx - 36, by - 20, bx + 36, by + 8, stp, px);
@@ -776,41 +852,11 @@
       g.strokeStyle = LT_A(0.3); g.beginPath(); g.moveTo(x - 1.4 + px, by + 8); g.lineTo(x + 1.4 + px, by + 34); g.stroke(); }
     g.restore(); g.restore();
     // a ridge of small spines along the back
+    A.part(g, 'spine');
     for (let i = 0; i < 6 + T; i++) { const x = bx - 26 + i * (50 / (6 + T)), y = by - 17 + Math.abs(i - 3) * 0.5; vol(g, poly([[x - 1.8, y + 1.5], [x + 0.4, y - 3.2 - T * 0.4], [x + 2, y + 1.6]]), tones(HPAL.horn), 0.3, olOf(HPAL.horn)); }
-    const heads = [];
-    for (let i = 0; i < n; i++) {
-      const t = n === 1 ? 0.55 : i / (n - 1), a = -1.95 + t * 1.7, len = 36 + (1 - Math.abs(t - 0.55) * 1.6) * 14 + (i % 2) * 5, bxN = bx + 2 + t * 24, byN = by - 12 + t * 6;
-      // attack variants: 'odd' / 'even' = only every other head strikes while the rest rear back (default: all of them at once)
-      const lg = !pose.atkVar ? lunge : (pose.atkVar === 'odd') === (i % 2 === 1) ? lunge * 1.25 : -lunge * 0.35;
-      const wob = Math.sin(ph * 1.6 + i * 1.7) * 3, lx = Math.cos(a) * (len + lg * 8) + wob + lg * 6, ly = Math.sin(a) * (len + lg * 2);
-      heads.push({ i, far: i % 2 === 1, p0: [bxN, byN], p1: [bxN + lx * 0.15 + 10, byN + ly * 0.6], p2: [bxN + lx, byN + ly], a, strike: !pose.atkVar || lg * lunge > 0 });
-    }
-    heads.sort((a, b) => (b.far ? 1 : 0) - (a.far ? 1 : 0) || a.p2[1] - b.p2[1]);
-    for (const h of heads) {
-      const col = h.far ? mixC(SH(body, -0.22), '#1a0c2c', 0.08) : body, ol = olOf(col), pts = curve(h.p0, h.p1, h.p2, 10);
-      const nk = tube(g, pts, 7.5, 5, col, 1.1, ol); bumps(g, nk.shape, ...nk.box, stp * 0.85, px, 0.34);
-      // the throat: a strip of banded plates down the front of the neck
-      g.save(); g.beginPath(); nk.shape(g); g.clip(); g.lineCap = 'round';
-      for (const [w, cc, dx] of [[0.9, SH(belly, h.far ? -0.42 : -0.3), 0], [0.55, h.far ? SH(belly, -0.2) : belly, -0.5]]) { g.strokeStyle = cc; g.lineWidth = 7 * w; g.beginPath(); pts.forEach(([x, y], j) => { const r = 7.5 - 2.5 * j / 10; (j ? g.lineTo : g.moveTo).call(g, x + r * 0.55 + dx, y + r * 0.35 + dx); }); g.stroke(); }
-      g.lineWidth = px; for (let d = sp; d < nk.L - 2; d += sp) { const p = nk.at(d), q = nk.at(Math.min(nk.L, d + 0.5)), tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, r = 7.5 - 2.5 * d / nk.L;
-        g.strokeStyle = DK_A(0.5); g.beginPath(); g.moveTo(p[0] - ty / L * r * 0.1, p[1] + tx / L * r * 0.1); g.lineTo(p[0] - ty / L * r, p[1] + tx / L * r); g.stroke(); }
-      g.restore();
-      const [x, y] = h.p2, open = pose.atk === 2 && h.strike ? 1 : (h.i % 3 === 1 ? 0.35 : 0);
-      g.save(); g.translate(x, y); g.rotate(Math.max(-0.5, Math.min(0.3, h.a + 0.9)));
-      vol(g, poly([[-3, 2], [13, 3 + open * 5], [12, 5 + open * 6], [-2, 6]]), [SH(col, -0.5), SH(col, -0.3)], 0.5, ol); // lower jaw
-      if (open) { P.p([[0, 3], [12, 3.5], [10, 4 + open * 5]], '#6a1420'); P.p([[1, 3.6], [8, 4.2], [6, 5 + open * 3]], '#a8283a'); for (let q = 0; q < 3; q++) P.r(2 + q * 3.5, 3.4, 0.9, 1.6, HPAL.claw); }
-      vol(g, ell(0, -0.5, 6, 5), tones(col), 0.8, ol); vol(g, poly([[1, -4.5], [14, -2], [15, 1], [1, 3]]), tones(col), 0.6, ol); // skull and snout
-      bumps(g, ell(0, -0.5, 6, 5), -6, -6, 6, 4, Math.max(2.6, 3.6 * px), px, 0.26, 0.16);
-      P.l(2, -4.4, 13.5, -2.2, px * 1.1, mixC(col, '#fff0c0', 0.3)); // lit ridge of the snout
-      P.e(4, -1.9, 1.9, 1.4, '#140808'); P.e(4.1, -2, 1.5, 1.1, T >= 3 ? '#fff2a0' : HPAL.eye); P.r(4.2, -3, 0.6, 2, '#140808'); P.px(3.6, -2.6, '#ffffff'); // slit-pupil eye
-      P.l(1.6, -3.8, 6.6, -3.2, px * 1.4, SH(col, -0.45)); // brow
-      P.px(13.6, -1.2, '#140808'); // nostril
-      for (let q = 0; q < 3; q++) P.p([[5 + q * 3, 2.4], [5.7 + q * 3, 4.2], [6.4 + q * 3, 2.4]], HPAL.claw);
-      if (T >= 2) for (let q = 0; q < 2 + T; q++) vol(g, poly([[-4 + q * 2.6, -4], [-6 + q * 2.6, -8 - T], [-2 + q * 2.6, -4.4]]), tones(T >= 3 ? '#e8c860' : HPAL.horn), 0.25, olOf(HPAL.horn));
-      g.restore();
-    }
-    leg(bx - 14, false, sw); leg(bx + 20, false, -sw);
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (const h of heads) if (!h.far) drawNeck(h);
+    A.part(g, 'legN'); leg(bx - 14, false, sw); leg(bx + 20, false, -sw);
+    g.setTransform(1, 0, 0, 1, 0, 0); A.part(g, null);
     dfinish(c, used);
     if (T >= 2) { const g2 = c.getContext('2d'), R = RNG(9 + T); g2.fillStyle = 'rgba(236,222,200,0.9)';
       for (let i = 0; i < T * 2; i++) { let x = (44 + OX + R() * 36) * k, y = (by - 8 + OY + R() * 14) * k; for (let q = 0; q < 5; q++) { g2.fillRect(x | 0, y | 0, 1, 1); x += 1; y += R() < 0.5 ? 1 : 0; } } }
@@ -818,6 +864,7 @@
     return frame(c, (bx + OX) * k, (gy + OY) * k, (gy - 20) * k, { x: (top.p2[0] + 6 + OX) * k, y: (top.p2[1] + OY) * k, r: 16 * k });
   }
   const HYDRA_HEADS = [3, 4, 5];
+  if (G.Turn) G.Turn.set(['hydra', 'hydra_h1', 'hydra_h2', 'hydra_h3', 'hydra_h4', 'hydra_h5', 'hydra_h6', 'hydra_h7'], { max: 80 });
   for (let n = 1; n <= 7; n++) A.register('hydra_h' + n, (pose, tier) => cached(`h|${n}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.atkVar || ''}`, () => drawHydra(pose, tier, n)), { atkVars: ['odd', 'even'] });
   A.register('hydra', (pose, tier) => cached(`h|${HYDRA_HEADS[tier - 1]}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.atkVar || ''}`, () => drawHydra(pose, tier, HYDRA_HEADS[tier - 1])), { atkVars: ['odd', 'even'] });
 
@@ -835,9 +882,15 @@
     const skin = sp.skin, sk = tones(skin), skD = SH(skin, -0.3), OLK = olOf(skin), LF = sw * 1.7 * u + 1.15 * u, LB = -LF; // LF, LB: the near and far foot's stride, braced apart at rest
     const hipY = fy - 6 * u - bob, tTop = hipY - 6.2 * u, tW = 4.8 * u * b;
     const lean = thr ? (thr === 1 ? -0.6 * u : 1.3 * u) : pose.atk === 2 ? 1.2 * u : pose.atk === 1 ? -0.8 * u : 0;
-    tube(g, curve([cx - 1.5 * u, hipY - u], [cx - 6 * u, hipY + 2 * u + sw * u], [cx - 9.5 * u, fy - 0.6 * u], 10), 1.9 * u * b, 0.5 * u, SH(skin, -0.12), 0.5 * u); // tail
-    for (let i = 0; i < 4; i++) { const t = 0.12 + i * 0.2, q = 1 - t, tx = q * q * (cx - 1.5 * u) + 2 * q * t * (cx - 6 * u) + t * t * (cx - 9.5 * u), ty = q * q * (hipY - u) + 2 * q * t * (hipY + 2 * u + sw * u) + t * t * (fy - 0.6 * u); P.p([[tx - 0.3 * u, ty - 1.2 * u * (1 - t * 0.5)], [tx - 1.5 * u, ty - 2.6 * u * (1 - t * 0.5)], [tx + 1 * u, ty - 1.5 * u * (1 - t * 0.5)]], SH(skin, -0.38)); } // ridge spines down the tail
-    if (T >= 3 && sp.cape) vol(g, poly([[cx - tW * 0.4 + lean, tTop + u], [cx + tW * 0.2 + lean, tTop + u], [cx - tW * 0.4, fy - 0.6 * u], [cx - tW - 2 * u + sw * u, fy - 1.4 * u]]), tones(sp.cape), 0.6 * u);
+    const trunk = (g, P) => {
+    const tor = (gg) => gg.ellipse(cx + lean * 0.6, tTop + 3.2 * u, tW * 0.62, 3.8 * u, 0.12, 0, Math.PI * 2);
+    vol(g, tor, sk, 0.7 * u, OLK);
+    g.save(); g.beginPath(); tor(g); g.clip(); vol(g, ell(cx + tW * 0.35 + lean * 0.6, tTop + 3.8 * u, tW * 0.32, 3.4 * u), tones(sp.belly), 0.3 * u);
+    g.strokeStyle = SH(sp.belly, -0.3); g.lineWidth = Math.max(0.6, 0.3 * u); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(cx + tW * 0.1 + lean, tTop + (1.6 + i * 1.5) * u); g.lineTo(cx + tW * 0.6 + lean, tTop + (1.8 + i * 1.5) * u); g.stroke(); } g.restore();
+    if (sp.armor) sp.armor(T, g, P, { cx: cx + lean * 0.6, tTop, tW, hipY, u });
+    };
+    frontRows(g, tW * 0.56, trunk);
+    const mk = (nm, o) => A.part(g, nm, o);
     const leg = (o, far) => {
       const col = far ? SH(skin, -0.22) : skin, hx0 = cx + o * 0.4, knee = [hx0 + 1.4 * u + o * 0.5, hipY + 2.6 * u], hock = [hx0 - 0.6 * u + o * 0.8, fy - 1.6 * u], foot = [hx0 + 1.2 * u + o, fy - 0.4 * u];
       tube(g, [[hx0, hipY], knee, hock, foot], 1.75 * u * b, 0.95 * u, col, 0.45 * u, far ? null : SH(skin, -0.6)); if (!far) vol(g, ell(hx0 + 0.5 * u, hipY + 0.9 * u, 1.9 * u * b, 2 * u, 0.5), tones(col), 0.5 * u); // the haunch
@@ -845,35 +898,37 @@
       if (sp.greaves && T >= 3) vol(g, ell(hock[0] + 0.4 * u, hock[1] - 0.8 * u, 1.1 * u, 1.6 * u), tones(STEEL), 0.3 * u);
       else if (sp.greaves && T >= 2) P.l(hock[0], hock[1] - 1.8 * u, hock[0] + 0.4 * u, hock[1], Math.max(1, 1.2 * u), DLEATHER);
     };
-    leg(LB, true);
-    const shY = tTop + 1.2 * u, armL = 4.6 * u;
+    // front to back: the far arm and its shield, the far leg, the tail and cape, the near leg, the trunk, the head, the near arm
+    const shd = sp.shield && !thr && sp.shield(T), shY = tTop + 1.2 * u, armL = 4.6 * u; mk('armF', { out: 0.35, root: [cx - tW * 0.35 + lean, shY] });
     { const bx = cx - tW * 0.35 + lean, pts = thr === 1 ? [[bx, shY], [bx + armL * 0.5, shY - 0.2 * u], [bx + armL * 0.95, shY - 1.3 * u]] : thr === 2 ? [[bx, shY], [bx - armL * 0.35, shY + armL * 0.45], [bx - armL * 0.6, shY + armL * 0.82]] // (a throw: the free arm points the way, then swings back)
+        : shd ? [[bx, shY], [bx + armL * 0.45, shY + armL * 0.4], [bx + armL * 1.1, shY + armL * 0.58]] // (held out ahead, behind its shield)
         : [[bx, shY], [bx - sw * 1.2 * u, shY + armL * 0.55], [cx - tW * 0.3 + lean - sw * 2 * u, shY + armL]];
       tube(g, pts, 1.3 * u * b, 0.9 * u, skD, 0.3 * u); }
-    const shd = sp.shield && sp.shield(T);
-    const drawShield = () => { if (!shd) return; const sx = cx - tW * 0.1 + lean, sy = shY + armL * 0.62; vol(g, ell(sx, sy, shd.r * u * 0.8, shd.r * u), tones(shd.col), 0.4 * u); P.e(sx, sy, shd.r * u * 0.35, shd.r * u * 0.42, shd.boss || IRON);
+    const drawShield = () => { if (!shd) return; mk('shieldF', { z: -0.8, t: 1.3 }); const sx = cx + tW * 0.74 + lean, sy = shY + armL * 0.6; vol(g, ell(sx, sy, shd.r * u * 0.8, shd.r * u), tones(shd.col), 0.4 * u); P.e(sx, sy, shd.r * u * 0.35, shd.r * u * 0.42, shd.boss || IRON);
       if (shd.rim) { g.strokeStyle = shd.rim; g.lineWidth = Math.max(1, 0.5 * u); g.beginPath(); g.ellipse(sx, sy, shd.r * u * 0.8, shd.r * u, 0, 0, 7); g.stroke(); } };
-    leg(LF, false);
-    const tor = (gg) => gg.ellipse(cx + lean * 0.6, tTop + 3.2 * u, tW * 0.62, 3.8 * u, 0.12, 0, Math.PI * 2);
-    vol(g, tor, sk, 0.7 * u, OLK);
-    g.save(); g.beginPath(); tor(g); g.clip(); vol(g, ell(cx + tW * 0.35 + lean * 0.6, tTop + 3.8 * u, tW * 0.32, 3.4 * u), tones(sp.belly), 0.3 * u);
-    g.strokeStyle = SH(sp.belly, -0.3); g.lineWidth = Math.max(0.6, 0.3 * u); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(cx + tW * 0.1 + lean, tTop + (1.6 + i * 1.5) * u); g.lineTo(cx + tW * 0.6 + lean, tTop + (1.8 + i * 1.5) * u); g.stroke(); } g.restore();
-    if (sp.armor) sp.armor(T, g, P, { cx: cx + lean * 0.6, tTop, tW, hipY, u });
-    drawShield();
+    drawShield(); mk('legF'); leg(LB, true);
+    mk('tail');
+    tube(g, curve([cx - 1.5 * u, hipY - u], [cx - 6 * u, hipY + 2 * u + sw * u], [cx - 9.5 * u, fy - 0.6 * u], 10), 1.9 * u * b, 0.5 * u, SH(skin, -0.12), 0.5 * u); // tail
+    for (let i = 0; i < 4; i++) { const t = 0.12 + i * 0.2, q = 1 - t, tx = q * q * (cx - 1.5 * u) + 2 * q * t * (cx - 6 * u) + t * t * (cx - 9.5 * u), ty = q * q * (hipY - u) + 2 * q * t * (hipY + 2 * u + sw * u) + t * t * (fy - 0.6 * u); P.p([[tx - 0.3 * u, ty - 1.2 * u * (1 - t * 0.5)], [tx - 1.5 * u, ty - 2.6 * u * (1 - t * 0.5)], [tx + 1 * u, ty - 1.5 * u * (1 - t * 0.5)]], SH(skin, -0.38)); } // ridge spines down the tail
+    mk('cape', { zs: 3, t: tW * 0.6 }); if (T >= 3 && sp.cape) vol(g, poly([[cx - tW * 0.4 + lean, tTop + u], [cx + tW * 0.2 + lean, tTop + u], [cx - tW * 0.4, fy - 0.6 * u], [cx - tW - 2 * u + sw * u, fy - 1.4 * u]]), tones(sp.cape), 0.6 * u);
+    mk('legN'); leg(LF, false); mk('torso');
+    trunk(g, P);
     const a = pose.atk === 1 ? -2.3 : pose.atk === 2 ? 0.45 : -0.85 + sw * 0.2;
-    const aa = thr === 1 ? -2.2 : thr === 2 ? 0.2 : a + 1.2, fsx = cx + tW * 0.14 + lean, handX = fsx + Math.cos(aa) * armL * 0.95, handY = shY + Math.sin(aa) * armL * 0.95; // (a throw: hand up behind the head, then whipped through)
-    const drawFront = () => {
+    const up = thr === 1 || (!thr && pose.atk === 1), aa = up ? -2.0 : thr === 2 ? 0.2 : a + 1.2, // (up: the near arm raised beside the head, which goes on after it)
+      fsx = cx + tW * 0.14 + lean, handX = fsx + Math.cos(aa) * armL * 0.95, handY = shY + Math.sin(aa) * armL * 0.95; // (a throw: hand up behind the head, then whipped through)
+    const drawFront = () => { const dN = 0.35 * Math.hypot(handX - fsx, handY - shY); mk('armN', up ? { z: 0.25 } : { out: 0.35, root: [fsx, shY] });
     tube(g, [[fsx, shY], [(fsx + handX) / 2 + 0.4 * u, (shY + handY) / 2 + 0.6 * u], [handX, handY]], 1.35 * u * b, 1 * u, skin, 0.4 * u, SH(skin, -0.6)); vol(g, ell(fsx, shY + 0.2 * u, 1.65 * u * b, 1.5 * u * b), tones(skin), 0.4 * u); // the shoulder over the arm
     if (sp.bracer && T >= 2) vol(g, ell((fsx + handX * 2) / 3, (shY + handY * 2) / 3, 1.1 * u, 1.1 * u), tones(T >= 3 ? STEEL : LEATHER), 0.2 * u);
-    if (!pose.unarmed && thr !== 2 && sp.weapon) sp.weapon(T, g, P, { x: handX, y: handY, a: thr === 1 ? (sp.weapon === W8.spear ? -0.18 : -2.75) : a, u, pose }); };
+    mk('weaponN', up ? { z: 0.25 } : { zp: dN }); if (!pose.unarmed && thr !== 2 && sp.weapon) sp.weapon(T, g, P, { x: handX, y: handY, a: thr === 1 ? (sp.weapon === W8.spear ? -0.18 : -2.75) : a, u, pose }); };
 
-    if (thr === 1) drawFront(); // (cocked back: the arm behind the head)
+    if (up) drawFront(); // (cocked back: the arm behind the head)
     const hr = 2.3 * u * (sp.head || 1), hx = cx + 1.4 * u + lean, hy = tTop - hr * 0.86, open = pose.atk === 2 ? 1 : 0, sn = sp.snout || 1;
-    if (sp.horn) { hornC(g, P, [hx - hr * 0.5, hy - hr * 0.6], [hx - hr * 1.3, hy - hr * 1.1], [hx - hr * (1.9 + T * 0.25), hy - hr * (0.7 + T * 0.15)], Math.max(0.8, 0.55 * u), sp.horn);
+    frontEyes(g, hx + hr * 1.12, hy - hr * 0.52, hr * 0.38, sp.eye, 1, [Math.round(hx + hr * 0.45) + 2, skin, hr * 0.95 + 0.8]);
+    if (sp.horn) { mk('horn', { z: 0.001, zp: hr * 0.42, out: 0.45, root: [hx - hr * 0.5, hy - hr * 0.6] }); hornC(g, P, [hx - hr * 0.5, hy - hr * 0.6], [hx - hr * 1.3, hy - hr * 1.1], [hx - hr * (1.9 + T * 0.25), hy - hr * (0.7 + T * 0.15)], Math.max(0.8, 0.55 * u), sp.horn);
       if (T >= 2) hornC(g, P, [hx - hr * 0.4, hy - hr * 0.1], [hx - hr * 1.1, hy], [hx - hr * 1.6, hy + hr * 0.4], Math.max(0.7, 0.4 * u), sp.horn); }
-    vol(g, poly([[hx, hy + hr * 0.3], [hx + hr * 2 * sn, hy + hr * 0.5 + open * hr * 0.5], [hx + hr * 1.8 * sn, hy + hr * 0.9 + open * hr * 0.7], [hx, hy + hr * 0.9]]), [SH(skin, -0.45), SH(skin, -0.25)], 0.2 * u);
-    tube(g, [[cx + lean * 0.6, tTop + 1.2 * u], [hx - hr * 0.2, hy + hr * 0.4]], 1.7 * u * b, 1.4 * u * b, SH(skin, -0.1), 0.4 * u);
-    vol(g, ell(hx, hy, hr, hr * 0.9), sk, 0.45 * u, SH(skin, -0.6));
+    mk('head', { zs: 1.3 }); vol(g, poly([[hx, hy + hr * 0.3], [hx + hr * 2 * sn, hy + hr * 0.5 + open * hr * 0.5], [hx + hr * 1.8 * sn, hy + hr * 0.9 + open * hr * 0.7], [hx, hy + hr * 0.9]]), [SH(skin, -0.45), SH(skin, -0.25)], 0.2 * u);
+    mk('neck'); tube(g, [[cx + lean * 0.6, tTop + 1.2 * u], [hx - hr * 0.2, hy + hr * 0.4]], 1.7 * u * b, 1.4 * u * b, SH(skin, -0.1), 0.4 * u);
+    mk('head'); vol(g, ell(hx, hy, hr, hr * 0.9), sk, 0.45 * u, SH(skin, -0.6));
     vol(g, poly([[hx + hr * 0.2, hy - hr * 0.7], [hx + hr * 2.1 * sn, hy - hr * 0.1], [hx + hr * 2.2 * sn, hy + hr * 0.4], [hx + hr * 0.2, hy + hr * 0.6]]), sk, 0.35 * u); vol(g, ell(hx + hr * 0.1, hy, hr * 0.8, hr * 0.68), sk, 0.4 * u); // (the cheek runs into the snout)
     P.l(hx + hr * 0.35, hy - hr * 0.62, hx + hr * 1.1, hy - hr * 0.6, 1, SH(skin, -0.4)); // the brow ridge
     P.l(hx + hr * 0.5, hy + hr * 0.5, hx + hr * 2 * sn, hy + hr * 0.42, 1, SH(skin, -0.5)); // the long mouth
@@ -881,7 +936,7 @@
     for (let i = 0; i < 3; i++) P.px(hx + hr * (0.9 + i * 0.4) * sn, hy + hr * 0.6, '#f4ecd8');
     { const X = Math.round(hx + hr * 0.45), Y = Math.round(hy - hr * 0.3); P.px(X, Y, sp.eye); P.px(X + 1, Y, '#140808'); } // yellow behind, pupil in front
     if (sp.helm) sp.helm(T, g, P, { hx, hy, hr, u });
-    if (thr !== 1) drawFront();
+    if (!up) drawFront();
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.finish(c, { seed: h * 13 + T * 5 + (pose.walk || 0), noise: 0.05, grad: 0.08 });
     const fr = frame(c, cx, fy, h, { x: hx + hr * 0.8, y: hy, r: hr * 1.9 }); fr.hand = [handX - cx, handY - fy];
@@ -925,6 +980,7 @@
     helm: (T, g, P, o) => { const { hx, hy, hr, u } = o; if (T >= 3) { vol(g, (gg) => gg.ellipse(hx - hr * 0.1, hy - hr * 0.35, hr * 1.1, hr * 0.8, 0, Math.PI, Math.PI * 2), tones(STEEL), 0.3 * u); hornC(g, P, [hx + hr * 0.2, hy - hr * 0.9], [hx + hr * 0.6, hy - hr * 1.8], [hx + hr * 1.3, hy - hr * 2.1], Math.max(0.8, 0.5 * u), '#efe6d0'); } },
     shield: (T) => (T === 2 ? { r: 2.2, col: '#8a6a40', boss: '#c8b890' } : null),
   };
+  if (G.Turn) G.Turn.set(['kobold', 'kobold_lancer', 'kobold_sling', 'dragonfolk'], { max: 80, legN: { z: 0.85 }, legF: { z: -0.85 } });
   A.register('kobold', (pose, tier) => biped(Object.assign({}, KOBOLD, { weapon: W8.spear }), pose, tier), { throwPose: true });
   A.register('kobold_lancer', (pose, tier) => biped(Object.assign({}, KOBOLD, { h: 13.5, weapon: W8.spear, shield: () => null }), pose, tier), { throwPose: true }); // the drake rider on foot: a bigger, bolder kobold
   const KSLING = Object.assign({}, KOBOLD, { skin: '#b85a34', shield: null,

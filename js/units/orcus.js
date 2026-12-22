@@ -169,288 +169,303 @@
       : typeof v === 'number' ? v * k : v && v.at ? { at: [(v.at[0] - ax) * k, (v.at[1] - ay) * k], dir: v.dir, w: v.w * k } : v; }
     fr.joints = o; return fr; };
 
+  // ---------- the volume bosses' layers for the turning views (js/turn.js) ----------
+  // Their bodies are lit pixel by pixel in one go, so what a part hides is never painted. This keeps every volume under its
+  // part's name (at) and, only while a frame's layers are being noted, paints the parts one by one: what shows takes the
+  // finished pixel, what is hidden its plain ramp. Drawing the frame itself is untouched. (Orcus, Vharzul, the Chain Queen)
+  G.volLayers = (g, PW, PH, k) => {
+    const list = [], own = []; let cur = null;
+    const L = {
+      at(name, o) { cur = { name, o: o || {}, calls: [] }; list.push(cur); },
+      wrap: (f, kind) => (...a) => { const p = f(...a); own[p] = list.length - 1; cur.calls.push([kind, a]); return p; }, // kind: 'cap' | 'ell'
+      sheet(part, z, col) { own[part] = list.length - 1; cur.calls.push(['sheet', z, col]); }, // a flat painted shape at depth z; col(i): its colour, or null
+      paint(img, MAT, PART, ramp) { let on = false; A.part(g, null, { get noted() { on = true; return 1; } }); if (!on) return; // (nobody is noting layers)
+        const V = G.FinalBoss.vol(PW, PH, k), N = PW * PH, D = img.data, C = new Array(N), n = Math.hypot(0.48, 0.72, 0.5), lx = -0.48 / n, ly = -0.72 / n, lz = 0.5 / n;
+        list.forEach((q, qi) => { if (!q.calls.length) return; V.DEP.fill(-1e9); V.MAT.fill(0);
+          for (const [kind, a, col] of q.calls) { if (kind !== 'sheet') { V[kind](...a); continue; } for (let i = 0; i < N; i++) { const c = a > V.DEP[i] && col(i); if (c) { V.put(i, a, 0, 0, 1, 0, 0, 255, 0, 0); C[i] = c; } } }
+          const out = new ImageData(PW, PH), O = out.data;
+          for (let i = 0; i < N; i++) { const m = V.MAT[i]; if (!m) continue; const j = i * 4, w = MAT[i] ? own[PART[i]] : D[j + 3] > 60 ? 0 : -1; if (w >= 0 && w < qi) continue; // (what shows here is painted earlier: it must stay on top)
+            const up = q.o.lift || 0, tone = (dk) => ramp(m, Math.max(0, 0.06 + 0.98 * Math.max(0, V.NX[i] * lx + V.NY[i] * ly + V.NZ[i] * lz) - V.DARK[i] * dk)); // (lift: a far limb, dark in the side view, takes some of the light back as he turns)
+            let c = w === qi ? [D[j], D[j + 1], D[j + 2]] : m === 255 ? C[i] : tone(1 - up); if (up && w === qi && m !== 255) { const t = tone(0); c = [c[0] + (t[0] - c[0]) * up, c[1] + (t[1] - c[1]) * up, c[2] + (t[2] - c[2]) * up]; } O[j] = c[0]; O[j + 1] = c[1]; O[j + 2] = c[2]; O[j + 3] = 255; }
+          g.clearRect(0, 0, PW, PH); A.part(g, q.name, q.o); g.putImageData(out, 0, 0); A.part(g, null); });
+        g.clearRect(0, 0, PW, PH); A.part(g, null); } };
+    return L; };
+  // ---------- the bosses' sculpting light (Orcus, Vharzul, the Chain Queen) ----------
+  // Takes a G.FinalBoss.vol full of volumes and lights it like one carved figure: volumes of one group (o.grp[part]) melt
+  // into each other as muscles do under a hide; hollows darken where something stands beside them; whatever is in front
+  // throws its shadow away from the light (upper left, toward you). fn(i, x, y, b, m) picks a pixel's colour from b (0..1),
+  // with the melted normals in V.NX/NY/NZ and the cast shadow in V.SH; volumes that pass in front get a dark contour.
+  G.volShade = (V, img, fn, o = {}) => {
+    const { PW, PH, N, k, DEP, NX, NY, NZ, MAT, PART, DARK } = V, grp = o.grp || [], D = img.data;
+    const LX = -0.5, LY = -0.68, LZ = 0.54, LL = Math.hypot(LX, LY, LZ), lx = LX / LL, ly = LY / LL, lz = LZ / LL, hl = Math.hypot(lx, ly), dx = lx / hl, dy = ly / hl, rise = lz / hl;
+    // work inside the figure's own box, with each pixel's group at hand
+    const GP = new Uint8Array(N); let X0 = PW, X1 = -1, Y0 = PH, Y1 = -1; for (let i = 0; i < N; i++) if (MAT[i]) { const x = i % PW, y = (i / PW) | 0; if (x < X0) X0 = x; if (x > X1) X1 = x; if (y < Y0) Y0 = y; if (y > Y1) Y1 = y; GP[i] = grp[PART[i]] || 0; }
+    const x0 = Math.max(1, X0), x1 = Math.min(PW - 2, X1), y0 = Math.max(1, Y0), y1 = Math.min(PH - 2, Y1);
+    // melt: the depth evens out inside a group (never across a big step), and the slope of that gives the soft normals
+    const lim = (o.melt || 4) * k; let A0 = DEP.slice(), B0 = DEP.slice();
+    for (let pass = 0; pass < (o.passes || 4); pass++) {
+      for (let y = y0; y <= y1; y++) for (let i = y * PW + x0, e = y * PW + x1; i <= e; i++) { const g = GP[i]; if (!g) continue; const c = A0[i]; let s = c * 2, n = 2, v;
+        if (GP[i - 1] === g && (v = A0[i - 1]) - c < lim && c - v < lim) { s += v; n++; } if (GP[i + 1] === g && (v = A0[i + 1]) - c < lim && c - v < lim) { s += v; n++; }
+        if (GP[i - PW] === g && (v = A0[i - PW]) - c < lim && c - v < lim) { s += v; n++; } if (GP[i + PW] === g && (v = A0[i + PW]) - c < lim && c - v < lim) { s += v; n++; } B0[i] = s / n; }
+      const t = A0; A0 = B0; B0 = t; }
+    const mixW = o.soft == null ? 0.7 : o.soft;
+    for (let y = y0; y <= y1; y++) for (let i = y * PW + x0, e = y * PW + x1; i <= e; i++) { const g = GP[i]; if (!g) continue; const c = A0[i];
+      const near = (j) => GP[j] === g && Math.abs(A0[j] - c) < lim, l = near(i - 1), r = near(i + 1), u = near(i - PW), d = near(i + PW);
+      const gx = l && r ? (A0[i + 1] - A0[i - 1]) / 2 : r ? A0[i + 1] - c : l ? c - A0[i - 1] : 0, gy = u && d ? (A0[i + PW] - A0[i - PW]) / 2 : d ? A0[i + PW] - c : u ? c - A0[i - PW] : 0;
+      const q = Math.sqrt(gx * gx + gy * gy + 1), w = mixW * Math.max(0, Math.min(1, (NZ[i] - 0.12) / 0.4)), ax = NX[i] * (1 - w) - (gx / q) * w, ay = NY[i] * (1 - w) - (gy / q) * w, az = NZ[i] * (1 - w) + w / q, L = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
+      NX[i] = ax / L; NY[i] = ay / L; NZ[i] = az / L; }
+    const SH = (V.SH = new Float32Array(N)), ring = [], ray = []; for (const r of [1.6, 3.6, 6.5]) for (let a = 0; a < 8; a++) ring.push([Math.round(Math.cos(a * 0.7854 + r) * r * k), Math.round(Math.sin(a * 0.7854 + r) * r * k), r * k]);
+    const RN = ring.length, reach = Math.round((o.reach || 20) * k), ao = o.ao == null ? 0.5 : o.ao, shK = o.shadow == null ? 0.55 : o.shadow; for (let s = 2; s <= reach; s++) ray.push([Math.round(dx * s), Math.round(dy * s), s * rise + 1.2 * k]);
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const i = y * PW + x, m = MAT[i]; if (!m) continue; const z = DEP[i];
+      let occ = 0; for (let j = 0; j < RN; j++) { const q = ring[j], X = x + q[0], Y = y + q[1]; if (X < X0 || Y < Y0 || X > X1 || Y > Y1) continue; const v = (DEP[Y * PW + X] - z) / q[2] - 0.35; if (v > 0) occ += v < 1 ? v : 1; } // (nothing there: far behind)
+      let sh = 0; for (let j = 0; j < ray.length && sh < 1; j++) { const q = ray[j], X = x + q[0], Y = y + q[1]; if (X < X0 || Y < Y0) break; const v = (DEP[Y * PW + X] - z - q[2]) / (3.2 * k); if (v > sh) sh = v < 1 ? v : 1; }
+      SH[i] = sh; let b = 0.1 + 0.92 * Math.max(0, NX[i] * lx + NY[i] * ly + NZ[i] * lz) * (1 - shK * sh) - (occ / RN) * ao * 2 - DARK[i];
+      b += (((x + y) & 1) - 0.5) * 0.022;
+      const col = fn(i, x, y, b, m); if (!col) continue; const q = i * 4; D[q] = col[0]; D[q + 1] = col[1]; D[q + 2] = col[2]; D[q + 3] = 255; }
+    const OL = o.outline || [8, 7, 9], dz = (o.depth || 4.5) * k, dg = (o.depthIn || 7) * k;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * PW + x; if (!MAT[i]) continue; const z = DEP[i], p = PART[i], g = GP[i];
+      for (let s = 0; s < 4; s++) { const j = s === 0 ? i - 1 : s === 1 ? i + 1 : s === 2 ? i - PW : i + PW; if (MAT[j] && PART[j] !== p && DEP[j] - z > (g && GP[j] === g ? dg : dz)) { const q = i * 4; for (let c = 0; c < 3; c++) D[q + c] = OL[c] + (D[q + c] - OL[c]) * 0.16; break; } } }
+    return img; };
+  // a tone from a ramp of colours, in half steps between them
+  G.volRamp = (cols, b) => { const n = cols.length - 1, t = Math.round(Math.max(0, Math.min(1, b)) * n * 2) / 2, i = Math.min(n - 1, Math.floor(t)), f = t - i, a = cols[i], c = cols[i + 1]; return f ? [a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f, a[2] + (c[2] - a[2]) * f] : i + f >= n ? c : a; };
+  // volumes strung along a path: pts [x, y], radii, depths (each a list as long as pts)
+  G.volChain = (cap, pts, rad, z, mat, dark) => { for (let i = 0; i < pts.length - 1; i++) cap(pts[i], pts[i + 1], rad[i], rad[i + 1], z[i], mat, dark); };
+  G.volCurve = (a, c, b, n) => { const o = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; o.push([a[0] * u * u + 2 * c[0] * u * t + b[0] * t * t, a[1] * u * u + 2 * c[1] * u * t + b[1] * t * t]); } return o; };
+  // a flat face of something hewn or forged, painted into the volume with one normal: poly in drawing units
+  G.volFacet = (V, LAY, poly, z, n, mat, dark, col) => { const { PW, PH, N, k } = V, [c, g] = A.canvas(PW, PH); g.fillStyle = '#fff'; g.beginPath(); poly.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k))); g.closePath(); g.fill();
+    let x0 = PW, x1 = 0, y0 = PH, y1 = 0; for (const [x, y] of poly) { x0 = Math.min(x0, x * k - 1); x1 = Math.max(x1, x * k + 2); y0 = Math.min(y0, y * k - 1); y1 = Math.max(y1, y * k + 2); } x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(PW, Math.ceil(x1)); y1 = Math.min(PH, Math.ceil(y1)); const w = x1 - x0, h = y1 - y0, part = ++V.n, zz = z * k; if (w < 1 || h < 1) return part;
+    const md = g.getImageData(x0, y0, w, h).data, on = (i) => { const x = (i % PW) - x0, y = Math.floor(i / PW) - y0; return x >= 0 && y >= 0 && x < w && y < h && md[(y * w + x) * 4 + 3] > 110; }, L = Math.hypot(...n) || 1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (md[(y * w + x) * 4 + 3] > 110) { const i = (y + y0) * PW + x + x0; V.put(i, zz, n[0] / L, n[1] / L, n[2] / L, x, y, mat, part, dark || 0); }
+    LAY.sheet(part, zz, (i) => on(i) && col); return part; };
   function orcusArt(pose, tier, P2) {
-    const SZ = (P2 ? 0.7 : 0.62) * G.artScale(P2 ? 'orcus2' : 'orcus', tier), k = K * SZ, W = 300, H = 258, PW = Math.ceil(W * k), PH = Math.ceil(H * k), N = PW * PH;
+    const FB = G.FinalBoss, SZ = (P2 ? 0.7 : 0.62) * G.artScale(P2 ? 'orcus2' : 'orcus', tier), k = K * SZ, W = 300, H = 258, PW = Math.ceil(W * k), PH = Math.ceil(H * k), N = PW * PH;
     const ph = pose.walk || 0, atk = pose.atk || 0, sw = Math.sin(ph * Math.PI / 2), cwk = Math.cos(ph * Math.PI / 2), noWand = !!pose.unarmed;
     const cx = 152, by = 252, bob = Math.abs(cwk) * 1.8;
     const lean = atk === 1 ? -6 : atk === 2 ? 9 : 2;
     const T0 = (x, y) => [cx + x + lean * (-y / 100), by + y - bob];
-
-    const DEP = new Float32Array(N).fill(-1e9), NX = new Float32Array(N), NY = new Float32Array(N), NZ = new Float32Array(N);
-    const Uc = new Float32Array(N), Vc = new Float32Array(N), MAT = new Uint8Array(N), PART = new Uint8Array(N), DARK = new Float32Array(N), MC = new Uint8Array(N * 3);
-    // materials: 1 skin, 2 horn, 3 hoof / claw, 4 wing bone, 5 wing membrane (baked colour), 6 fur
-    let partN = 0;
-    const put = (i, d, nx, ny, nz, u, v, mat, part, dark) => { if (d <= DEP[i]) return; DEP[i] = d; NX[i] = nx; NY[i] = ny; NZ[i] = nz; Uc[i] = u; Vc[i] = v; MAT[i] = mat; PART[i] = part; DARK[i] = dark; };
-    const cap = (A2, B2, ra, rb, z0, mat = 1, dark = 0) => {
-      const part = ++partN, ax = A2[0] * k, ay = A2[1] * k, bx = B2[0] * k, by2 = B2[1] * k, Ra = ra * k, Rb = rb * k;
-      const dx = bx - ax, dy = by2 - ay, L2 = dx * dx + dy * dy || 1e-6, L = Math.sqrt(L2), R = Math.max(Ra, Rb);
-      const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - R)), x1 = Math.min(PW - 1, Math.ceil(Math.max(ax, bx) + R));
-      const y0 = Math.max(0, Math.floor(Math.min(ay, by2) - R)), y1 = Math.min(PH - 1, Math.ceil(Math.max(ay, by2) + R));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const px = x + 0.5, py = y + 0.5, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
-        const qx = ax + dx * t, qy = ay + dy * t, r = Ra + (Rb - Ra) * t, ex = px - qx, ey = py - qy, d2 = ex * ex + ey * ey;
-        if (d2 >= r * r) continue;
-        const h = Math.sqrt(r * r - d2);
-        put(y * PW + x, z0 * k + h, ex / r, ey / r, h / r, t * L, (ex * -dy + ey * dx) / L, mat, part, dark);
-      }
-      return part;
-    };
-    const ell = (C, rx, ry, rot, z0, mat = 1, dark = 0, rz) => {
-      const part = ++partN, cxp = C[0] * k, cyp = C[1] * k, RX = rx * k, RY = ry * k, RZ = (rz || Math.min(rx, ry)) * k, cs = Math.cos(rot), sn = Math.sin(rot), R = Math.max(RX, RY);
-      const x0 = Math.max(0, Math.floor(cxp - R)), x1 = Math.min(PW - 1, Math.ceil(cxp + R)), y0 = Math.max(0, Math.floor(cyp - R)), y1 = Math.min(PH - 1, Math.ceil(cyp + R));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const ox = x + 0.5 - cxp, oy = y + 0.5 - cyp, lx = ox * cs + oy * sn, ly = -ox * sn + oy * cs, q = (lx * lx) / (RX * RX) + (ly * ly) / (RY * RY);
-        if (q >= 1) continue;
-        const h = Math.sqrt(1 - q); let gx = lx / (RX * RX), gy = ly / (RY * RY), gz = h / RZ; const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
-        put(y * PW + x, z0 * k + h * RZ, gx * cs - gy * sn, gx * sn + gy * cs, gz, lx, ly, mat, part, dark);
-      }
-      return part;
-    };
-    const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const [cv, g] = A.canvas(PW, PH); g.imageSmoothingEnabled = false; A.part(g, null);
+    // materials: 1 hide, 2 horn, 3 claw, 4 wing bone, 5 wing membrane (baked colour), 6 fur, 7 old iron, 8 bone, 9 the dark inside his mouth, 10 leather
+    const V = FB.vol(PW, PH, k), LAY = G.volLayers(g, PW, PH, k), cap0 = LAY.wrap(V.cap, 'cap'), ell0 = LAY.wrap(V.ell, 'ell'), GRP = []; let gr = 0;
+    const cap = (...a) => { const p = cap0(...a); GRP[p] = gr; return p; }, ell = (...a) => { const p = ell0(...a); GRP[p] = gr; return p; };
+    const MC = new Uint8Array(N * 3);
 
     // ---------------- skeleton ----------------
     // hip, knee, ankle, toes: a demon's heavy, man-shaped leg (the knee forward, flat on a broad clawed foot)
     const legPose = (s) => { const fx = 5 + s * 19, lift = s < -0.35 ? (-s - 0.35) * 4 : 0; return [[s * 3, -64], [12 + s * 11, -35], [fx - 2, -8 - lift], [fx + 11, -2 - lift * 0.4]]; };
-    const sn0 = Math.max(-1, Math.min(1, 0.4 + sw * 0.6)), sf0 = Math.max(-1, Math.min(1, -0.4 - sw * 0.6));
+    const sn0 = sw < 0 ? 0.4 + sw * 0.95 : 0.4 + sw * 0.6, sf0 = -sn0; // (the far leg swings right through: a full stride either way)
     const LG = { near: legPose(atk ? 0.5 : sn0).map(([x, y]) => T0(x, y)), far: legPose(atk ? -0.5 : sf0).map(([x, y], i) => { const p = T0(x, y); p[0] -= [6, 5, 4, 4][i]; return p; }) };
-    const NS = T0(12, -120), FS = T0(-6, -121);
-    const [NE, NH] = atk === 1 ? [T0(6, -146), T0(-6, -164)] : atk === 2 ? [T0(36, -110), T0(58, -96)] : [T0(30 + sw * 1.5, -101), T0(55 + sw * 2, -91)]; // (idle: the arm out, the hand on the planted staff)
-    const [FE, FH] = atk === 1 ? [T0(-26, -134), T0(-38, -150)] : atk === 2 ? [T0(-8, -98), T0(8, -84)] : [T0(-24 - sw * 2, -98), T0(-22 - sw * 3, -78)];
-    const HD = [cx + 28 + lean * 1.3, by - 140 - bob], Hp = (x, y) => [HD[0] + x, HD[1] + y];
+    const NS = T0(6, -121), FS = T0(20, -122);
+    const [NE, NH] = atk === 1 ? [T0(-16, -146), T0(-22, -173)] : atk === 2 ? [T0(31, -108), T0(57, -97)] : [T0(35 + sw * 1.5, -100), T0(68 + sw * 2, -94)]; // (idle: the arm out, the hand on the planted staff)
+    const [FE, FH] = atk === 1 ? [T0(38, -103), T0(60, -99)] : atk === 2 ? [T0(8, -98), T0(6, -78)] : [T0(33 - sw * 2, -97), T0(38 - sw * 3, -76)];
+    const HD = [cx + 30 + lean * 1.3, by - 141 - bob], Hp = (x, y) => [HD[0] + x, HD[1] + y];
 
-    // ---------------- wings (2D membranes, written into the depth buffer) ----------------
-    const [cv, g] = A.canvas(PW, PH); g.imageSmoothingEnabled = false;
+    // ---------------- wings: an arm, three long fingers, and the skin between them billowing toward you ----------------
     const wr = atk === 1 ? 0.3 : atk === 2 ? -0.32 : sw * 0.05;
     const wingGeo = (J, Wr0, F0, E0, rotK) => { const rot = wr * rotK, R2 = ([x, y]) => { const dx = x - J[0], dy = y - J[1]; return [J[0] + dx * Math.cos(rot) - dy * Math.sin(rot), J[1] + dx * Math.sin(rot) + dy * Math.cos(rot)]; };
       return { J, Wr: R2(Wr0), F: F0.map(R2), E: R2(E0) }; };
     const farW = wingGeo(T0(-4, -124), T0(-20, -192), [T0(-58, -190), T0(-80, -164), T0(-78, -134)], T0(-14, -112), 0.85);
     const nearW = wingGeo(T0(-10, -122), T0(-62, -188), [T0(-110, -170), T0(-130, -132), T0(-114, -98)], T0(-24, -94), 1);
-    const MEM = P2 ? ['#140a12', '#3a1630'] : ['#120c14', '#30223a'];
-    const membrane = (w, base, lit, gg, holes) => {
-      const { J, Wr, F, E } = w, P2p = (p) => [p[0] * k, p[1] * k], edge = [J, Wr];
-      F.forEach((t, i) => { edge.push(t); const n = F[i + 1] || E, mx = (t[0] + n[0]) / 2, my = (t[1] + n[1]) / 2; edge.push([mx + (Wr[0] - mx) * 0.28, my + (Wr[1] - my) * 0.28]); });
-      edge.push(E);
-      const far = F[1], grd = gg.createLinearGradient(J[0] * k, J[1] * k, far[0] * k, far[1] * k);
-      grd.addColorStop(0, SH(base, -0.3)); grd.addColorStop(0.55, base); grd.addColorStop(0.92, lit); grd.addColorStop(1, SH(lit, 0.2));
-      gg.fillStyle = grd; gg.beginPath(); edge.map(P2p).forEach(([x, y], i) => (i ? gg.lineTo(x, y) : gg.moveTo(x, y))); gg.closePath(); gg.fill();
-      gg.fillStyle = 'rgba(0,0,0,0.3)';
-      F.forEach((t, i) => { const n = F[i + 1] || E, mx = (t[0] + n[0]) / 2, my = (t[1] + n[1]) / 2, a = lerp2(Wr, t, 0.55), b = lerp2(Wr, n, 0.55);
-        gg.beginPath(); [a, t, [mx + (Wr[0] - mx) * 0.28, my + (Wr[1] - my) * 0.28], b].map(P2p).forEach(([x, y], j) => (j ? gg.lineTo(x, y) : gg.moveTo(x, y))); gg.closePath(); gg.fill(); });
-      // veins: grave-green in his last form, dull and dark before
-      gg.strokeStyle = P2 ? 'rgba(106,255,138,0.55)' : 'rgba(90,120,80,0.35)'; gg.lineWidth = Math.max(1, 0.7 * k);
-      F.forEach((t) => { const a = lerp2(Wr, t, 0.15), b = lerp2(Wr, t, 0.82); gg.beginPath(); gg.moveTo(a[0] * k, a[1] * k); gg.quadraticCurveTo((a[0] + b[0]) / 2 * k + 2, (a[1] + b[1]) / 2 * k + 2, b[0] * k, b[1] * k); gg.stroke(); });
-      // ragged holes torn through the membrane near its trailing edge
-      gg.globalCompositeOperation = 'destination-out';
-      holes.forEach(([fi, s, r]) => { const t = F[fi], n = F[fi + 1] || E, p = lerp2(lerp2(Wr, t, 0.72 + s * 0.1), lerp2(Wr, n, 0.72 + s * 0.1), 0.5); gg.beginPath(); gg.ellipse(p[0] * k, p[1] * k, r * k, r * 0.7 * k, 0.4, 0, 7); gg.fill(); });
-      gg.globalCompositeOperation = 'source-over';
-    };
-    membrane(farW, MEM[0], MEM[1], g, [[0, 0.5, 3.2], [1, 1, 2.4]]);
-    { const [nc, ng] = A.canvas(PW, PH); membrane(nearW, SH(MEM[0], 0.12), SH(MEM[1], 0.22), ng, [[0, 0.3, 3.6], [1, 1.1, 2.8], [2, 0.4, 3]]);
-      const md = ng.getImageData(0, 0, PW, PH).data, zW = 21 * k;
-      for (let i = 0; i < N; i++) if (md[i * 4 + 3] > 110 && zW > DEP[i]) { DEP[i] = zW; MAT[i] = 5; PART[i] = 250; DARK[i] = 0; MC[i * 3] = md[i * 4]; MC[i * 3 + 1] = md[i * 4 + 1]; MC[i * 3 + 2] = md[i * 4 + 2]; } }
+    const MEM = (P2 ? ['#0c0508', '#1c0a14', '#331322', '#521f30', '#7a3040', '#a84c50', '#d08068'] : ['#0b080d', '#17111b', '#271c2c', '#3b2b3e', '#544052', '#745a68', '#9a7f84']).map(hex), VEIN = hex(P2 ? '#2ed878' : '#2c2030');
+    const bow = (w, t, i) => { const m = lerp2(w.Wr, t, 0.5), d = [t[0] - w.Wr[0], t[1] - w.Wr[1]], L = Math.hypot(d[0], d[1]) || 1, b = [5, 8, 8][i] || 6; return G.volCurve(w.Wr, [m[0] - (d[1] / L) * -b, m[1] + (d[0] / L) * -b], t, 6); }; // a finger bends a little on its way out
+    const wing = (w, z, dark, holes, LN, seed) => {
+      const { J, Wr, F, E } = w, FC = F.map((t, i) => bow(w, t, i)), edge = [J, Wr, ...FC[0].slice(1)];
+      F.forEach((t, i) => { const n = F[i + 1] || E, mx = (t[0] + n[0]) / 2, my = (t[1] + n[1]) / 2; edge.push(...G.volCurve(t, [mx + (Wr[0] - mx) * 0.5, my + (Wr[1] - my) * 0.5], n, 7).slice(1)); });
+      const [nc, ng] = A.canvas(PW, PH); ng.fillStyle = '#fff'; ng.beginPath(); edge.forEach(([x, y], i) => (i ? ng.lineTo(x * k, y * k) : ng.moveTo(x * k, y * k))); ng.closePath(); ng.fill();
+      ng.globalCompositeOperation = 'destination-out'; holes.forEach(([fi, s, t, r]) => { const p = lerp2(Wr, lerp2(F[fi], F[fi + 1] || E, s), t); ng.beginPath(); ng.ellipse(p[0] * k, p[1] * k, r * k, r * 0.6 * k, 0.7 + fi, 0, 7); ng.fill(); });
+      const md = ng.getImageData(0, 0, PW, PH).data, zW = z * k, part = ++V.n, dirs = [...F, E, J].map((t) => ang(Wr, t)); GRP[part] = 0;
+      const far = Math.max(...F.map((t) => Math.hypot(t[0] - Wr[0], t[1] - Wr[1]))), col = new Array(N);
+      for (let i = 0; i < N; i++) if (md[i * 4 + 3] > 110) { const x = (i % PW + 0.5) / k, y = (Math.floor(i / PW) + 0.5) / k, a = Math.atan2(y - Wr[1], x - Wr[0]), r = Math.hypot(x - Wr[0], y - Wr[1]);
+        const rel = (q) => { let v = dirs[0] - q; while (v < -Math.PI) v += Math.PI * 2; while (v > Math.PI) v -= Math.PI * 2; return v; }; let s = 0, pn = 0; const v = rel(a);
+        for (let j = 0; j < dirs.length - 1; j++) { const v0 = rel(dirs[j]), v1 = rel(dirs[j + 1]); if (v >= v0 && v <= v1) { s = (v - v0) / (v1 - v0 || 1); pn = j; break; } if (j === dirs.length - 2) { s = v < 0 ? 0 : 1; pn = v < 0 ? 0 : j; } }
+        let b = 0.4 + 0.3 * Math.cos(Math.PI * s) + 0.12 * Math.sin(s * 9.4 + pn) * Math.min(1, r / 40) + 0.16 * Math.max(0, r / far - 0.45) - 0.1 * pn * (pn > 2 ? 1 : 0.4) - dark; // each panel swells: lit by the finger above it, falling into shade by the next
+        b += (vnoise(x * 0.16, y * 0.16, seed) - 0.5) * 0.12;
+        const vn = Math.abs(((s * 3 + 0.25 * Math.sin(r * 0.12 + pn)) % 1) - 0.5) < 0.035 + 0.02 * (1 - r / far) && r > 14; // fine veins running out with the fingers
+        col[i] = vn ? (P2 && b > 0.12 ? mix3(VEIN, G.volRamp(MEM, b), 0.45) : G.volRamp(MEM, b - 0.14)) : G.volRamp(MEM, b); }
+      LAY.at(LN, { root: [J[0] * k, J[1] * k], out: 0.75 }); LAY.sheet(part, zW, (i) => col[i]);
+      for (let i = 0; i < N; i++) if (col[i] && zW > V.DEP[i]) { V.put(i, zW, -0.2, -0.2, 0.96, 0, 0, 5, part, 0); MC[i * 3] = col[i][0]; MC[i * 3 + 1] = col[i][1]; MC[i * 3 + 2] = col[i][2]; }
+      const el = lerp2(J, Wr, 0.5), n = [-(Wr[1] - J[1]), Wr[0] - J[0]], nl = Math.hypot(n[0], n[1]) || 1; el[0] += (n[0] / nl) * -6; el[1] += (n[1] / nl) * -6; gr = z > 0 ? 8 : 9; // the arm, bent at its elbow
+      G.volChain(cap, G.volCurve(J, el, Wr, 5), [6, 5.6, 4.6, 4, 3.8, 4], [z + 1, z + 1, z + 1, z + 1, z + 1], 4, dark); ell(Wr, 4.4, 4, 0, z + 2, 4, dark); gr = 0;
+      FC.forEach((c) => { G.volChain(cap, c, [3, 2.5, 2.1, 1.9, 1.5, 1.2, 0.6], [z, z, z, z, z, z], 4, dark); ell(c[2], 2.9, 2.6, 0, z + 0.5, 4, dark); });
+      const u = [(Wr[0] - J[0]), (Wr[1] - J[1])], ul = Math.hypot(u[0], u[1]) || 1; G.volChain(cap, G.volCurve(Wr, [Wr[0] + (u[0] / ul) * 9, Wr[1] + (u[1] / ul) * 9], [Wr[0] + (u[0] / ul) * 11 + 8, Wr[1] + (u[1] / ul) * 11 - 3], 4), [2.6, 2.3, 1.7, 1, 0.3], [z + 2, z + 2, z + 2, z + 2], 3, dark * 0.6); // the thumb's hook
+      F.forEach((t, i) => { const c = FC[i], d = [c[6][0] - c[5][0], c[6][1] - c[5][1]], L = Math.hypot(d[0], d[1]) || 1; cap(t, [t[0] + (d[0] / L) * 5, t[1] + (d[1] / L) * 5], 1.3, 0.3, z + 1, 3, dark * 0.6); }); };
+    const mix3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+    wing(farW, -47, 0.2, [[0, 0.5, 0.78, 3.2]], 'wingF', 3);
 
-    // ---------------- volumes ----------------
-    for (const [w, z] of [[farW, -46], [nearW, 22]]) { // wing arm, fingers and the hooked thumb claw
-      const dk = z < -40 ? 0.34 : 0.1;
-      cap(w.J, w.Wr, 4.6, 3.2, z, 4, dk); ell(w.Wr, 3.6, 3.6, 0, z + 1, 4, dk);
-      w.F.forEach((t) => cap(w.Wr, t, 2.2, 0.9, z - 1, 4, dk));
-      const ux = w.Wr[0] - w.J[0], uy = w.Wr[1] - w.J[1], ul = Math.hypot(ux, uy) || 1;
-      cap(w.Wr, [w.Wr[0] + (ux / ul) * 10, w.Wr[1] + (uy / ul) * 10 - 3], 1.9, 0.4, z + 1, 3, 0.1);
-    }
-    // far arm (behind the body)
-    cap(FS, FE, 7, 6, -20, 1, 0.38); cap(FE, FH, 6.6, 5.2, -19, 1, 0.38); ell(FH, 5.6, 5.2, 0, -17, 1, 0.4);
-    for (let i = 0; i < 3; i++) cap([FH[0] - 3 + i * 3, FH[1] + 3], [FH[0] - 2 + i * 3, FH[1] + 9], 1.3, 0.3, -16, 3, 0.3);
-    // far leg (set back, darker): a thick thigh, a heavy calf, the ankle and a broad three-clawed foot
-    const leg = (P, z, dk, near) => { const [h0, k0, an, to] = P, ta = Math.atan2(k0[1] - h0[1], k0[0] - h0[0]), sa = Math.atan2(an[1] - k0[1], an[0] - k0[0]);
-      cap(h0, k0, 13.6, 9.6, z, 1, dk); ell(lerp2(h0, k0, 0.42), 12.4, 9.4, ta, z + 2, 1, dk, 9);                     // thigh, its great muscle
-      ell(k0, 7.6, 6.8, 0, z + 2.5, 1, dk);                                                                          // knee
-      cap(k0, an, 8.4, 5.4, z + 1, 1, dk); ell([lerp2(k0, an, 0.34)[0] - 3.4, lerp2(k0, an, 0.34)[1]], 6.2, 9.6, sa - 1.57, z, 1, dk + 0.04, 6); // shin, the calf behind
-      ell(an, 5.6, 4.8, 0, z + 1.5, 1, dk);                                                                          // ankle
-      ell(lerp2(an, to, 0.5), 9.2, 3.9, Math.atan2(to[1] - an[1], to[0] - an[0]), z + 2, 1, dk + 0.02, 4);           // the foot, flat and broad
-      for (let i = 0; i < 3; i++) cap([to[0] - 1, to[1] - 2.6 + i * 1.5], [to[0] + 6 - i * 0.6, to[1] + 0.6 + i * 0.5], 1.9, 0.35, z + 3 + i, 3, dk); // claws
-      cap([an[0] - 3, an[1] - 1], [an[0] - 10, an[1] + 1.5], 2.4, 0.4, z - 1, 2, dk);                                 // a horn spur off the heel
-      cap([k0[0] + 2, k0[1] - 3], [k0[0] + 8, k0[1] - 8.5], 2.3, 0.4, z + 4, 2, dk);                                 // and one jutting from the knee
-    };
-    leg(LG.far, -12, 0.32, false);
-    // tail: a lash from the rump down to a tuft on the ground
-    { const tw = Math.sin(ph * 1.57) * 3, pts = [T0(-18, -64), T0(-34, -54 + tw), T0(-46, -36), T0(-46 + tw, -16), T0(-38, -6)];
-      for (let i = 0; i < pts.length - 1; i++) cap(pts[i], pts[i + 1], 3.4 - i * 0.6, 3 - i * 0.6, -14, 1, 0.22);
-      ell(pts[pts.length - 1], 5, 3.4, 0.3, -13, 6, 0.2); }
-    ell(T0(-10, -116), 13, 11, 0, -8, 1, 0.22);                                              // far shoulder hump
-    // the body: hips, the great bloated belly, a deep chest, back and shoulders
-    ell(T0(-2, -66), 18, 12, 0.1, -2, 6, 0.08);                                               // furred haunches
-    const bellyP = ell(T0(11, -86), 25, 21, 0, 0, 1, 0, 23);
-    const chestP = ell(T0(4, -112), 26, 18, -0.28, 0, 1, 0, 19);
-    ell(T0(-14, -104), 13, 19, 0.2, 2, 1, 0.05);
-    ell(T0(-2, -127), 17, 9, -0.2, 3, 1);
-    ell(T0(19, -112), 11, 9, -0.4, 8, 1, 0, 8);                                               // near pec
-    // near leg (forward)
-    leg(LG.near, 10, 0, true);
-    // a ragged wrap of black fur slung round his hips, hanging in strips over the thighs
-    for (const [x0, y0, x1, y1, r, z] of [[-10, -70, -12, -50, 7, -6], [-2, -71, -3, -47, 7, 18], [7, -72, 9, -44, 7.4, 22], [15, -72, 18, -51, 6.6, 23], [22, -74, 26, -57, 5.6, 22]])
-      cap(T0(x0, y0), T0(x1, y1), r, r * 0.62, z, 6, z < 0 ? 0.22 : 0.04);
-    // neck and head: a thick neck, a broad goat skull, a heavy brow, a long muzzle, slack jaw and a goat's beard
-    cap(T0(8, -126), HD, 10.5, 8, 2, 1);
-    ell(HD, 12.5, 11.5, 0, 4, 1);
-    ell(Hp(5, -4.5), 7.8, 4.2, 0.15, 8, 1, 0, 5);
-    cap(Hp(3, 0), Hp(23, 9), 7.6, 2.8, 6, 1);
-    ell(Hp(22, 8.5), 3.2, 2.6, 0, 8, 1);
-    cap(Hp(2, 7.5), Hp(16, 13), 5.4, 1.8, 5, 1, 0.12);
-    cap(Hp(9, 12), Hp(4, 28), 4.4, 1.1, 6, 6);                                                // beard
-    cap(Hp(-5, -3), Hp(-16, 1.5), 3, 0.8, 3, 1, 0.1);                                         // ear
-    // ram horns: thick ridged spirals from the crown, back, down and curling forward round the ear
-    const horn = (cxo, cyo, z, dark, r0, turns) => {
-      const n = 30, ccx = HD[0] + cxo, ccy = HD[1] + cyo, pts = [];
-      for (let i = 0; i <= n; i++) { const t = i / n, th = -1.3 - t * turns, r = r0 * (1 - t * 0.6); pts.push([ccx + Math.cos(th) * r, ccy + Math.sin(th) * r]); }
-      for (let i = 0; i < n; i++) { const t = i / n, w = 5.4 - t * 3.6; cap(pts[i], pts[i + 1], w, 5.4 - (i + 1) / n * 3.6, z + (dark ? 0 : t * 4), 2, dark); }
-      return pts; };
-    const hornFarPts = horn(-4, -3, -2, 0.42, 13, 5.4);
-    const hornPts = horn(-7, -2, 10, 0, 15, 5.6);
+    // ---------------- limbs ----------------
+    const hand = (H0, a, z, dk, grip) => { // a: the way the fingers point. Closed on a haft (grip: its direction) or hanging in a claw
+      gr = z > 0 ? 1 : 5; ell(H0, 6.2, 5.6, a, z, 1, dk, 5); const c = Math.cos(a), s = Math.sin(a);
+      if (grip) { const [gx, gy] = grip; for (let i = 0; i < 4; i++) { const o = -5.4 + i * 3.5, p = [H0[0] + gx * o, H0[1] + gy * o]; gr = 0; cap([p[0] - c * 4.6, p[1] - s * 4.6], [p[0] + c * 1.4, p[1] + s * 1.4], 2.1, 1.9, z + 7, 1, dk + 0.02); cap([p[0] + c * 1.6, p[1] + s * 1.6], [p[0] + c * 4.2 + gx * 0.6, p[1] + s * 4.2 + gy * 0.6], 1.5, 0.3, z + 7.5, 3, dk); }
+        cap([H0[0] - c * 3 - gx * 5, H0[1] - s * 3 - gy * 5], [H0[0] + c * 3 - gx * 7.5, H0[1] + s * 3 - gy * 7.5], 2.2, 1.8, z + 6, 1, dk); }
+      else for (let i = 0; i < 4; i++) { const o = (i - 1.5) * 2.9, b0 = [H0[0] + c * 3 - s * o, H0[1] + s * 3 + c * o], a1 = a + (i - 1.5) * 0.14, b1 = [b0[0] + Math.cos(a1) * 5.5, b0[1] + Math.sin(a1) * 5.5], a2 = a1 + 0.5, b2 = [b1[0] + Math.cos(a2) * 4, b1[1] + Math.sin(a2) * 4]; gr = 0;
+        cap(b0, b1, 2, 1.7, z + 1 + i * 0.6, 1, dk); cap(b1, b2, 1.6, 1.3, z + 1 + i * 0.6, 1, dk); cap(b2, [b2[0] + Math.cos(a2 + 0.4) * 5, b2[1] + Math.sin(a2 + 0.4) * 5], 1.3, 0.25, z + 2 + i * 0.6, 3, dk); } gr = 0; };
+    const arm = (S, E, H0, z, dk) => { gr = z > 0 ? 1 : 5; const u = ang(S, E), f = ang(E, H0), n = [Math.sin(u), -Math.cos(u)], m = [Math.sin(f), -Math.cos(f)];
+      cap(S, E, 7.6, 5.6, z, 1, dk); ell([lerp2(S, E, 0.56)[0] + n[0] * 2.6, lerp2(S, E, 0.56)[1] + n[1] * 2.6], 9.6, 5.4, u, z + 2.4, 1, dk, 5.6); // biceps
+      ell([lerp2(S, E, 0.5)[0] - n[0] * 3.4, lerp2(S, E, 0.5)[1] - n[1] * 3.4], 10.4, 4.8, u + 0.05, z + 0.6, 1, dk + 0.03, 5);                      // triceps
+      ell(E, 5.4, 5, 0, z + 1.6, 1, dk); G.volChain(cap, [E, lerp2(E, H0, 0.3), lerp2(E, H0, 0.7), H0], [5.4, 6.8, 5, 4], [z + 1, z + 1, z + 1], 1, dk);
+      ell([lerp2(E, H0, 0.3)[0] + m[0] * 2.4, lerp2(E, H0, 0.3)[1] + m[1] * 2.4], 9, 4.6, f - 0.12, z + 3.4, 1, dk, 5);                                 // the forearm's long muscle over the elbow
+      gr = 0; for (const t of [0.72, 0.84]) { const p = lerp2(E, H0, t); cap([p[0] + m[0] * 4.4, p[1] + m[1] * 4.4], [p[0] - m[0] * 4.4, p[1] - m[1] * 4.4], 1.7, 1.7, z + 5.4, 7, dk); } }; // iron bands round the wrist
+    const leg = (P, z, dk) => { const [h0, k0, an, to] = P, ta = ang(h0, k0), sa = ang(k0, an), tn = [Math.sin(ta), -Math.cos(ta)], ft = ang(an, to), ND = z > 0; gr = ND ? 3 : 4;
+      cap(h0, k0, 13, 8.4, z, 1, dk); cap(h0, lerp2(h0, k0, 0.52), 13.6, 12.6, z + 0.6, 6, dk); ell([lerp2(h0, k0, 0.5)[0] + tn[0] * 4.4, lerp2(h0, k0, 0.5)[1] + tn[1] * 4.4], 14.5, 7.4, ta + 0.08, z + 3, 6, dk, 8);       // thighs shaggy with black fur
+      ell([lerp2(h0, k0, 0.42)[0] - tn[0] * 6, lerp2(h0, k0, 0.42)[1] - tn[1] * 6], 13, 6.8, ta - 0.1, z + 1, 6, dk + 0.04, 7);
+      ell([lerp2(h0, k0, 0.8)[0] + tn[0] * 2, lerp2(h0, k0, 0.8)[1] + tn[1] * 2], 5.6, 4.8, ta, z + 5, 1, dk, 5);                                                 // the teardrop over the knee
+      ell(k0, 6.4, 5.8, 0, z + 4.4, 1, dk); cap(k0, an, 6.6, 4.4, z + 1, 1, dk);
+      const cf = lerp2(k0, an, 0.34); ell([cf[0] - 4, cf[1]], 5.8, 9.6, sa - 1.57, z + 0.5, 1, dk + 0.03, 6); cap([k0[0] + 1.5, k0[1] + 4], [an[0] + 1.6, an[1] - 2], 2.6, 1.8, z + 5, 1, dk); // calf behind, the shin's ridge in front
+      ell(an, 5, 4.4, 0, z + 2, 1, dk); ell([an[0] - 3, an[1] + 3], 4.6, 3.8, 0, z + 1, 1, dk + 0.03, 4); cap(an, lerp2(an, to, 0.8), 4.8, 3.2, z + 2, 1, dk); // ankle, heel, instep
+      gr = 0; for (let i = 0; i < 3; i++) { const b0 = lerp2(an, to, 0.66), y = (i - 1) * 1.9, p = [to[0] + 1 - Math.abs(i - 1) * 2, to[1] - 0.6 + y]; cap([b0[0], b0[1] + y * 0.7], p, 2.5, 2.3, z + 3 + i * 2, 1, dk + (i === 0 ? 0.06 : 0)); G.volChain(cap, [p, [p[0] + 4, p[1] - 0.6], [p[0] + 8, p[1] + 2.2]], [2, 1.5, 0.3], [z + 4 + i * 2, z + 4 + i * 2], 3, dk); } // three great toes, each with a hooked claw
+      G.volChain(cap, [[an[0] - 5, an[1] + 0.5], [an[0] - 10, an[1] - 2], [an[0] - 13, an[1] - 7]], [2.6, 1.8, 0.3], [z, z], 2, dk);                              // a spur off the heel
+      for (const [t, L] of [[0.02, 9], [0.24, 6]]) { const p = lerp2(k0, an, t); G.volChain(cap, [[p[0] + 4, p[1] - 1], [p[0] + 8, p[1] - 3 - L * 0.2], [p[0] + 10, p[1] - 3 - L]], [2.7, 1.8, 0.3], [z + 6, z + 6], 2, dk); } gr = 0; };  // horn growing out of the knee and shin
+    // locks of black fur: a curved tuft from a to b
+    const lock = (a, b, r, z, dk) => { const m = lerp2(a, b, 0.55); m[0] += (b[0] - a[0]) * 0.25 - 1.5; G.volChain(cap, G.volCurve(a, m, b, 4), [r * 0.8, r, r * 0.86, r * 0.55, 0.4], [z, z, z, z], 6, dk); };
+
+    LAY.at('armF', { lift: 0.5 }); arm(FS, FE, FH, -22, 0.2); hand(FH, atk === 1 ? 0 : 1.5, -19, 0.2);
+    LAY.at('legF', { lift: 0.5 }); leg(LG.far, -13, 0.2);
+    LAY.at('tail'); { const tw = Math.sin(ph * 1.57) * 3, P = [T0(-14, -68), T0(-34, -58 + tw), T0(-47, -36), T0(-47 + tw, -15), T0(-37, -5)]; // a bull's lash from the rump to a tuft on the ground
+      const pts = []; for (let i = 0; i < 4; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(4, i + 2)]; for (let j = 0; j < 3; j++) { const t = j / 3, q = (n) => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t); pts.push([q(0), q(1)]); } } pts.push(P[4]);
+      gr = 6; G.volChain(cap, pts, pts.map((_, i) => 4.6 - i * 0.24), pts.map(() => -15), 1, 0.12); gr = 0;
+      for (const [x, y, r] of [[6, -4, 2.4], [9, 0.5, 2.8], [5, 3.5, 2.4]]) lock([P[4][0] - 2, P[4][1]], [P[4][0] + x, P[4][1] + y], r, -13, 0.02); }
+
+    // the body: haunches, a gut in three sagging rolls, a barrel of ribs, the slab of his chest, the bull's hump of his neck
+    LAY.at('body', { zs: 1.1 }); gr = 1; ell(T0(-3, -67), 17, 12, 0.1, -2, 1, 0.04);
+    ell(T0(12, -72), 20, 10.5, 0.06, 2, 1, 0.03, 19); const bellyP = ell(T0(14, -83), 24.5, 13.5, 0.03, 1, 1, 0, 22); ell(T0(11, -95), 23, 12, -0.08, 0, 1, 0, 19);
+    ell(T0(3, -109), 24, 18, -0.28, 0, 1, 0, 17); ell(T0(-12, -101), 11, 16.5, 0.28, 4, 1, 0.03, 8);           // ribs, the broad muscle of his back
+    ell(T0(-7, -84), 10, 7.5, 0.35, 11, 1, 0.02, 8);                                                       // the roll over his hip
+    ell(T0(24, -113), 12.5, 9, -0.5, 7, 1, 0, 8); ell(T0(15, -111), 12, 9.4, -0.25, 13, 1, 0, 8);             // his chest, the far side and the near
+    ell(T0(-6, -123), 17, 10.5, -0.3, 1, 1, 0.02, 12); ell(T0(9, -129), 15, 9, -0.35, 4, 1, 0, 10);           // the hump, the neck's great muscle
+    if (P2) { LAY.at('spine', { t: 2 }); gr = 0; for (let i = 0; i < 5; i++) { const p = T0(0 - i * 7, -132 + i * i * 1.6), L = 17 - Math.abs(i - 1.5) * 2.4; G.volChain(cap, G.volCurve(p, [p[0] - 5, p[1] - L * 0.6], [p[0] - 12, p[1] - L], 3), [3.4, 2.4, 1.4, 0.3], [2, 2, 2], 2, 0.04); } } // horns broken through along his back
+    LAY.at('legN'); leg(LG.near, 11, 0);
+    // his wrap: two rows of black fur hung from a belt of old leather, a skull for its clasp
+    LAY.at('robe', { zs: 1.4 }); { const s = Math.sin(ph * 1.57) * 1.6;
+      for (const [x, y, x1, y1, r, z, d] of [[-14, -70, -21, -44, 6, 4, 0.1], [-6, -71, -10, -41, 6.4, 24, 0.04], [3, -71, 1, -38, 6.6, 26, 0.03], [12, -71, 12, -40, 6.4, 26, 0.03], [20, -72, 23, -46, 5.8, 22, 0.06], [27, -74, 31, -53, 4.6, 14, 0.12]]) lock(T0(x, y), T0(x1 + s, y1), r, z, d);
+      for (const [x, y, x1, y1, r, z] of [[-10, -71, -15, -56, 5.4, 27], [-1, -71, -5, -53, 5.6, 29], [8, -71, 6, -52, 5.8, 30], [16, -72, 18, -54, 5.4, 29], [24, -74, 28, -60, 4.6, 24]]) lock(T0(x, y), T0(x1 + s, y1), r, z, 0);
+      gr = 0; G.volChain(cap, G.volCurve(T0(-18, -73), T0(4, -66), T0(31, -76), 7), [3.2, 3.4, 3.5, 3.5, 3.5, 3.4, 3.2, 2.8], [17, 26, 32, 33, 32, 27, 18], 10, 0);
+      ell(T0(9, -70.5), 5, 4.6, 0, 34, 8); cap(T0(9, -67), T0(9.4, -64.6), 3, 2.4, 35, 8, 0.04); for (const x of [-6, 22]) ell(T0(x, -70.5 - Math.abs(x - 8) * 0.1), 1.9, 1.9, 0, 33, 7); }
+
+    // ---------------- head: a carrion goat's, on a bull's neck ----------------
+    LAY.at('neck'); gr = 1; G.volChain(cap, [T0(10, -124), T0(18, -130), HD], [12.5, 11.5, 9.5], [3, 3], 1, 0.02);
+    const op = atk ? 5 : 1.5; // his jaw hangs (and drops open as he strikes)
+    LAY.at('head'); gr = 0; cap(Hp(4, 5), Hp(21, 8 + op * 0.5), 5.2, 2.4, 3, 9);                                      // the dark of his mouth
+    gr = 2; G.volChain(cap, [Hp(-1, 7), Hp(9, 12 + op * 0.7), Hp(19, 12.5 + op)], [6.4, 4.4, 2.6], [3, 4], 1, 0.03); // the lower jaw
+    gr = 0; for (const [x, r] of [[19, 1.1], [15, 0.9], [11.5, 0.9]]) cap(Hp(x, 11 + op * (x / 19)), Hp(x + 0.6, 6.6 + op * (x / 19)), r, 0.25, 7, 8);  // its teeth
+    gr = 2; ell(HD, 12.4, 11.4, 0, 3, 1, 0, 11); ell(Hp(-4, 4), 9, 8.4, 0.2, 5, 1, 0.02, 8);                         // the skull, the heavy cheek
+    G.volChain(cap, [Hp(3, -2), Hp(13, 0.4), Hp(23, 4.6)], [8, 5.8, 4], [6, 6], 1); ell(Hp(24, 4.6), 4.2, 3.7, 0.2, 7, 1); // the long muzzle and its blunt nose
+    cap(Hp(8, -5.2), Hp(21, 0.6), 2.2, 1.6, 10, 1); ell(Hp(3.5, 3.8), 6.4, 3.2, 0.24, 11, 1, 0, 3.4);                    // the ridge of the nose, the cheekbone
+    cap(Hp(-3, -7.4), Hp(12, -4.6), 3.6, 2.6, 11.5, 1);                                                              // a brow like a shelf over the eye
+    gr = 0; for (const [x, y, r] of [[22, 7, 1.3], [17.5, 6, 1.1], [13.5, 5.6, 0.9]]) cap(Hp(x, y), Hp(x + 0.4, y + 5.4), r, 0.25, 9, 8);             // fangs over the lip
+    for (const [x, y, r, z] of [[4, 36, 3, 5], [10, 33, 2.8, 7], [1, 29, 2.6, 6], [14, 26, 2.2, 6]]) lock(Hp(x * 0.5 + 5, 11 + op * 0.6), Hp(x, y + op * 0.4), r, z, 0);   // a goat's beard, matted
+    // ram horns: from the crown back, down and round, the tips jutting forward past his cheeks
+    const horn = (cxo, cyo, z, dark, r0) => { const n = 30, pts = []; for (let i = 0; i <= n; i++) { const t = i / n, th = -1.02 - t * 5.35, r = r0 * (1 - t * 0.42) + (t > 0.86 ? (t - 0.86) * 22 : 0); pts.push([HD[0] + cxo + Math.cos(th) * r * 1.06, HD[1] + cyo + Math.sin(th) * r]); }
+      gr = 0; for (let i = 0; i < n; i++) { const w = (t) => 7 * Math.pow(1 - t, 0.72) + 0.5; HORNU.push(cap(pts[i], pts[i + 1], w(i / n), w((i + 1) / n), z + (dark ? 0 : Math.sin(i / n * 3.1) * 4 + i / n * 3), 2, dark)); HORNT[HORNU[HORNU.length - 1]] = i; }
+      return pts; }, HORNU = [], HORNT = [];
+    LAY.at('horn', { z: -0.5, mirror: false }); const hornFarPts = horn(-5, -5, -8, 0.26, 16);
+    LAY.at('head'); gr = 0; G.volChain(cap, [Hp(-9, 2), Hp(-17, 5), Hp(-25, 11)], [3.4, 3, 0.5], [18, 18], 1, 0.02);                           // an ear, hanging out through the curl
+    LAY.at('horn', { z: 0.5, mirror: false }); const hornPts = horn(-14, -4, 19, 0, 15.5);
     const crownSegs = [];
-    if (P2) { // the crown of his last form: a ring of black horns rising from the brow and skull, and two brow spikes
-      for (const [ox, oy, a, L, z] of [[-6, -10, -1.9, 15, 2], [-1, -12, -1.65, 18, 5], [4, -11, -1.4, 14, 7], [9, -8, -1.1, 10, 9]]) {
-        const p0 = Hp(ox, oy), p1 = Hp(ox + Math.cos(a) * L, oy + Math.sin(a) * L); cap(p0, p1, 2.6, 0.5, z, 2, 0); crownSegs.push([p0[0], p0[1], p1[0], p1[1], 2]); }
-      cap(Hp(10, -7), Hp(17, -15), 2, 0.4, 10, 2, 0);
-      for (let i = 0; i < 4; i++) cap(T0(-6 - i * 7, -124 + i * 2), T0(-12 - i * 7, -138 + i * 2), 2.2, 0.4, 4, 2, 0.1); // spines along the back
-    }
-    // near arm in front: shoulder, bicep, forearm, the clawed hand on the staff
-    cap(NS, NE, 7.8, 6.6, 24, 1); ell(lerp2(NS, NE, 0.45), 7.4, 6.2, Math.atan2(NE[1] - NS[1], NE[0] - NS[0]), 26, 1, 0, 6);
-    cap(NE, NH, 7.6, 5.6, 25, 1); ell(lerp2(NE, NH, 0.35), 7.4, 6.2, Math.atan2(NH[1] - NE[1], NH[0] - NE[0]), 27, 1, 0, 6);
-    ell(NS, 13, 11.5, -0.3, 28, 1, 0, 10);
-    ell(NH, 6.2, 5.8, 0, 28, 1);
-    if (P2) { ell(T0(10, -124), 10, 6, -0.3, 30, 2, 0.05); for (let i = 0; i < 3; i++) cap(T0(4 + i * 6, -128), T0(2 + i * 6, -138 - (i === 1 ? 4 : 0)), 2, 0.4, 31, 2, 0); } // a bone pauldron with spikes
+    if (P2) { LAY.at('hat'); gr = 0; for (const [ox, oy, a, L, z] of [[-12, -8, -2.0, 40, 4], [-2, -10, -1.7, 44, 9], [6, -10, -1.36, 29, 11], [12, -7, -1.0, 17, 12]]) { // the crown of his last form: black horns rising from the brow
+        const p0 = Hp(ox, oy), p1 = Hp(ox + Math.cos(a) * L, oy + Math.sin(a) * L), m = Hp(ox + Math.cos(a - 0.22) * L * 0.55, oy + Math.sin(a - 0.22) * L * 0.55); G.volChain(cap, G.volCurve(p0, m, p1, 4), [4.6, 4.1, 3.3, 2, 0.3], [z, z, z, z], 2, -0.05); crownSegs.push([p0[0], p0[1], p1[0], p1[1], 2]); } }
+
+    wing(nearW, 8, 0, [[0, 0.35, 0.8, 3.4], [1, 0.62, 0.74, 2.6], [2, 0.3, 0.84, 2.8]], 'wingN', 5);
+
+    // ---------------- the near arm and the Staff of Orcus ----------------
+    // idle and walking it stands planted on the ground beside him; the windup lifts it back over his head and the strike
+    // brings the skull down in front of him
+    const hx = NH[0], hy = NH[1]; let b0, b1;
+    if (atk === 1) { const a = -2.74, d = [Math.cos(a), Math.sin(a)]; b1 = [hx + d[0] * 104, hy + d[1] * 104]; b0 = [hx - d[0] * 30, hy - d[1] * 30]; }
+    else if (atk === 2) { const a = 0.6, d = [Math.cos(a), Math.sin(a)]; b1 = [hx + d[0] * 78, hy + d[1] * 78]; b0 = [hx - d[0] * 50, hy - d[1] * 50]; }
+    else { b0 = T0(67 + sw * 3, 0); const dx = hx - b0[0], dy = hy - b0[1], dl = Math.hypot(dx, dy) || 1; b1 = [b0[0] + (dx / dl) * 196, b0[1] + (dy / dl) * 196]; }
+    const L0 = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) || 1, wd = [(b1[0] - b0[0]) / L0, (b1[1] - b0[1]) / L0], wn = [-wd[1], wd[0]], at = (s, o = 0) => [b0[0] + wd[0] * s + wn[0] * o, b0[1] + wd[1] * s + wn[1] * o], sc = [b1[0] + wd[0] * 6.5, b1[1] + wd[1] * 6.5];
+    let skull = null, haftP = -1;
+    if (!noWand) { const SP = { t: 6 * k, zs: 0.9, z: atk ? 0.95 : 1.4 }; LAY.at('weaponN', SP); const z = 32; gr = 0; skull = sc;
+      haftP = cap(at(4), at(L0 - 4), 2.7, 2.7, z, 8); for (let s = 14; s < L0 - 14; s += 11.5) ell(at(s), 2.2, 3.7, Math.atan2(wd[1], wd[0]), z + 0.4, 8);                      // a haft of fused spine
+      for (const s of [L0 * 0.3, L0 * 0.62]) { cap(at(s, -3.4), at(s, 3.4), 2.2, 2.2, z + 1.4, 7); cap(at(s + 4, -2.8), at(s + 4, 2.8), 1.4, 1.4, z + 1, 7); }                  // bound with iron
+      G.volChain(cap, [at(12), at(5), at(-5)], [3.6, 3.4, 0.4], [z + 1, z + 1], 7);                                                                                             // shod with it
+      const c = L0 - 9; cap(at(c, -5), at(c, 5), 2.4, 2.4, z + 2, 7); cap(at(c - 5, -3.6), at(c - 5, 3.6), 1.8, 1.8, z + 1, 7);
+      for (const sd of [-1, 1]) G.volChain(cap, G.volCurve(at(c, sd * 5), at(c + 8, sd * 16), at(c + 27, sd * 11), 6), [2.6, 2.5, 2.2, 1.8, 1.4, 0.9, 0.3], [z, z, z, z, z, z], P2 ? 2 : 7);  // two iron horns cradling the skull
+      ell([sc[0] - 0.6, sc[1] - 1.6], 9, 8.2, 0, z + 2, 8, 0, 8); ell([sc[0] + 5.4, sc[1] + 1.6], 4.4, 4, 0.3, z + 6, 8); cap([sc[0] - 0.5, sc[1] + 7.6], [sc[0] + 6.6, sc[1] + 7.6], 2.4, 2.1, z + 5, 8, 0.05); cap([sc[0] - 3, sc[1] + 3], [sc[0] + 0.5, sc[1] + 7], 2.6, 2.2, z + 4, 8, 0.06); // cranium, face, jaw
+      ell([sc[0] + 2.4, sc[1] + 0.4], 2.4, 2.6, 0, z + 11, 9); ell([sc[0] + 7.4, sc[1] + 0.8], 1.6, 2.2, 0, z + 11, 9); }                                                         // its sockets
+    LAY.at('armN', { z: atk ? 0.95 : 1.15 }); arm(NS, NE, NH, 25, 0); gr = 1; const da = ang(NS, NE); // the shoulder's cap of muscle runs from the neck down over the arm
+    ell(lerp2(NS, NE, 0.14), 13.5, 10, da * 0.7 - 0.25, 25, 1, 0, 10.5); ell(lerp2(T0(4, -129), NS, 0.4), 11, 7.6, -0.35, 17, 1, 0, 8);
+    if (P2) { gr = 0; const s = lerp2(NS, NE, 0.06), q = (x, y) => [s[0] + x, s[1] + y]; ell(q(-3, -5), 13, 9, 0.25, 31, 8, 0, 8); cap(q(5, -2), q(16, 6), 6, 3.6, 34, 8, 0.02); ell(q(-6, 2), 7, 4.4, 0.7, 36, 8, 0.05, 4); ell(q(6, -5), 3, 2.6, 0.4, 41, 9); ell(q(14.5, 3), 1.3, 1.6, 0.4, 40, 9); for (const [x, L] of [[-11, 13], [-4, 19], [4, 13]]) { const p = q(x, -9 + Math.abs(x + 3) * 0.35); G.volChain(cap, G.volCurve(p, [p[0] - 1, p[1] - L * 0.6], [p[0] - 6, p[1] - L], 3), [3.2, 2.4, 1.4, 0.3], [38, 38, 38], 2); } } // a beast's skull for a pauldron, horns grown through it
+    hand(NH, noWand ? ang(NE, NH) + 0.3 : atk === 1 ? -0.4 : ang(NE, NH), 28, 0, noWand ? null : wd);
 
     // ---------------- shade ----------------
-    const SK = (P2 ? ['#050605', '#0a0e0b', '#111712', '#1a221a', '#243024', '#303e2e', '#40503b', '#56644a'] : ['#070807', '#0e130f', '#172019', '#202c21', '#2c3a2b', '#3c4b38', '#536148', '#6d7a59']).map(hex);
-    const FU = ['#050404', '#0b0908', '#130f0c', '#1c1612', '#271f18', '#33291f', '#433528'].map(hex);
-    const HN = (P2 ? ['#060505', '#0e0c0c', '#181514', '#24201d', '#332d28', '#463e35', '#5c5245'] : ['#0e0b09', '#211b15', '#352c23', '#4c4132', '#665846', '#86765c', '#a8987a']).map(hex);
-    const HF = ['#040303', '#0b0909', '#161212', '#241e1e'].map(hex);
-    const GLOW = [hex('#0a2614'), hex('#0f6a34'), hex('#24c866'), hex('#8affb4'), hex('#eafff0')];
-    const LX = -0.48, LY = -0.72, LZ = 0.5, LL = Math.hypot(LX, LY, LZ), lx = LX / LL, ly = LY / LL, lz = LZ / LL;
-    const BAY = [0, 0.5, 0.75, 0.25];
-    const core = T0(12, -98), coreP = [core[0] * k, core[1] * k];
-    const img = g.getImageData(0, 0, PW, PH), D = img.data;
-    const CELL = 5.4 * k * 1.9;
-    for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
-      const i = y * PW + x, m = MAT[i]; if (!m) continue;
-      const nx = NX[i], ny = NY[i], nz = NZ[i];
-      let b = 0.06 + 0.98 * Math.max(0, nx * lx + ny * ly + nz * lz);
-      b += 0.12 * Math.pow(1 - nz, 2) * Math.max(0, -nx * 0.3 + ny);               // cold bounce light from the grave-fire below
-      b -= DARK[i];
-      b += (BAY[(x & 1) + ((y & 1) << 1)] - 0.375) * 0.09;
-      let col;
-      if (m === 1 || m === 4) {
-        const pu = Uc[i] / k, pv = Vc[i] / k, part = PART[i];
-        // grey, rotting flesh: mottled blotches, a net of dark veins, and fat folds across the belly
-        b += (vnoise(pu * 0.22 + part * 3.1, pv * 0.22, 7) - 0.5) * 0.22;
-        const vein = Math.abs(vnoise(pu * 0.34 + part * 1.7, pv * 0.34, 11) - 0.5) < 0.035;
-        if (part === bellyP && Math.abs(((pv + 40) % 8.5) - 4.25) < 0.55 && nz > 0.25) b -= 0.22;   // the folds of his belly
-        let ri = Math.max(0, Math.min(7, Math.floor(b * 8)));
-        if (vein && b > 0.2) ri = Math.max(0, ri - 2);
-        col = SK[ri];
-        if (P2 && m === 1) { // his last form is cracked through, the cracks burning with grave-fire
+    const SK = (P2 ? ['#07090a', '#0f1413', '#19211d', '#253129', '#344437', '#475a47', '#5e735a', '#7a8e70', '#9aa98a'] : ['#0b0d10', '#161b1c', '#232c29', '#333f37', '#475646', '#5f7058', '#7b8c6e', '#9aa988', '#bcc6a4']).map(hex);
+    const FU = ['#060405', '#0e0a0a', '#191211', '#271c18', '#392a22', '#51402f', '#6e5a42'].map(hex);
+    const HN = (P2 ? ['#070607', '#110f10', '#1e1a1b', '#2f2928', '#453c38', '#61564c', '#857763', '#aa9a7e'] : ['#120d0b', '#271d16', '#403225', '#5d4b38', '#7d684d', '#9f8866', '#c0aa84', '#dfceaa']).map(hex);
+    const BN = (P2 ? ['#15110d', '#2c261d', '#4a4130', '#6d6148', '#938565', '#b7a986', '#d6caa8', '#f0e8d0'] : ['#1a140e', '#362c20', '#594b36', '#7f6d50', '#a59270', '#c6b592', '#e2d5b6', '#f8f0dc']).map(hex);
+    const IR = ['#070709', '#131317', '#212127', '#33333c', '#4a4a56', '#696976', '#9090a0', '#c0c0d0'].map(hex), LE = ['#0c0705', '#1c110b', '#2f1d12', '#46301c', '#62472a', '#83633c'].map(hex);
+    const HF = ['#050404', '#100d0c', '#1f1a17', '#342c26', '#564a3e', '#877660'].map(hex);
+    const GLOW = [hex('#0a2614'), hex('#0f6a34'), hex('#24c866'), hex('#8affb4'), hex('#eafff0')], RIM = hex(P2 ? '#2ec46c' : '#4a7a62');
+    const { Uc, Vc, PART, DARK, NX, NY, NZ } = V, core = T0(12, -98), coreP = [core[0] * k, core[1] * k], CELL = 5.4 * k * 1.9, R = G.volRamp;
+    const img = g.createImageData(PW, PH);
+    G.volShade(V, img, (i, x, y, b, m) => {
+      const pu = Uc[i] / k, pv = Vc[i] / k, part = PART[i], nz = NZ[i];
+      const back = Math.pow(1 - nz, 2.2) * Math.max(0, NX[i] * 0.75 + NY[i] * 0.6) * (1 - DARK[i] * 2.4) * (P2 ? 0.55 : 0.34); // the sick green light of the pit, along his shadowed side
+      const rim = (c) => (back > 0.02 ? mix3(c, RIM, Math.min(0.6, back)) : c);
+      if (GRP[part] === 5) b = 0.1 + b * 0.92; // (a little sky light reaches the far arm)
+      if (m === 1) {
+        const wx = x / k, wy = y / k; b += (vnoise(wx * 0.2, wy * 0.2, 7) - 0.5) * 0.13 + (vnoise(wx * 0.55, wy * 0.55, 9) - 0.5) * 0.06;   // rot, blotched under the hide
+        if (GRP[part] === 2) b += V.SH[i] * 0.2 + 0.03; let col = R(SK, b); const blot = vnoise(wx * 0.12 + 9, wy * 0.12, 13); if (blot > 0.6) col = mix3(col, P2 ? [40, 52, 58] : [92, 74, 84], (blot - 0.6) * 0.9); // bruised, livid patches
+        if (Math.abs(vnoise(wx * 0.17, wy * 0.17, 31) - 0.5) < 0.012 && b > 0.3 && b < 0.8 && !P2) col = mix3(col, [38, 44, 52], 0.4);                                         // dark veins
+        if (P2) { // his last form is cracked through, the cracks burning with grave-fire
           const cu = Uc[i] / CELL, cvv = Vc[i] / CELL + part * 13.7, gu = Math.floor(cu), gv = Math.floor(cvv);
           let f1 = 9, f2 = 9, id1 = 0, id2 = 0;
           for (let j = -1; j <= 1; j++) for (let q = -1; q <= 1; q++) { const gx = gu + j, gy = gv + q, fx = gx + hash(gx, gy, 1), fy = gy + hash(gx, gy, 2), d = Math.hypot(cu - fx, cvv - fy);
             if (d < f1) { f2 = f1; id2 = id1; f1 = d; id1 = gx * 7919 + gy; } else if (d < f2) { f2 = d; id2 = gx * 7919 + gy; } }
-          const edge = f2 - f1, dc = Math.hypot(x - coreP[0], y - coreP[1]), heat = Math.max(0, 1 - dc / (34 * k));
-          const seam = hash(Math.min(id1, id2), Math.max(id1, id2), 5) < 0.22 + heat * 0.6 && DARK[i] < 0.3;
-          if (edge < 0.06 && seam) col = edge < 0.028 ? GLOW[3 + (heat > 0.55 ? 1 : 0)] : GLOW[2];
-          else if (edge < 0.12 && seam) col = edge < 0.09 ? GLOW[1] : GLOW[0];
-        }
-        if (m === 4) col = SK[Math.max(0, ri - 2)];
-      } else if (m === 6) { // fur: dark, coarse strands running down the limb, lighter tips
-        const strand = Math.floor(Vc[i] / (1.25 * k)), hv = hash(strand, PART[i], 3), along = (Uc[i] / k + hv * 9) % 6;
-        let ri = Math.max(0, Math.min(6, Math.floor((b + (hv - 0.5) * 0.3) * 7)));
-        if (along < 0.9) ri = Math.max(0, ri - 2); else if (along > 5.2 && b > 0.45) ri = Math.min(6, ri + 1);
-        col = FU[ri];
-      } else if (m === 2) { // horn with growth ridges
-        const ring = (Uc[i] / k) % 3.4 < 0.9;
-        col = HN[Math.max(0, Math.min(6, Math.floor(b * 7) - (ring ? 1 : 0)))];
-        if (P2 && ring && b > 0.58 && hash(x, y, 9) < 0.12) col = GLOW[1];
-      } else if (m === 5) col = [MC[i * 3], MC[i * 3 + 1], MC[i * 3 + 2]];
-      else col = HF[Math.max(0, Math.min(3, Math.floor(b * 4)))];
-      const o = i * 4; D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 255;
-    }
-    for (let y = 1; y < PH - 1; y++) for (let x = 1; x < PW - 1; x++) { // contour lines where one volume passes in front of another
-      const i = y * PW + x; if (!MAT[i]) continue;
-      for (const j of [i - 1, i + 1, i - PW, i + PW]) if (MAT[j] && PART[j] !== PART[i] && DEP[j] - DEP[i] > 5 * k) { const o = i * 4; D[o] = 6; D[o + 1] = 8; D[o + 2] = 6; break; }
-    }
+          const edge = f2 - f1, heat = Math.max(0, 1 - Math.hypot(x - coreP[0], y - coreP[1]) / (40 * k)), seam = hash(Math.min(id1, id2), Math.max(id1, id2), 5) < 0.1 + heat * 0.55 && DARK[i] < 0.15 && nz > 0.25 && GRP[part] !== 2; // (none on his face: the eye and the throat burn there)
+          if (edge < 0.07 && seam) return edge < 0.04 && heat > 0.35 ? GLOW[3] : GLOW[2]; if (edge < 0.15 && seam) return mix3(col, GLOW[1], 0.6); if (heat > 0.2) col = mix3(col, GLOW[1], heat * 0.18); }
+        return rim(col); }
+      if (m === 4) return rim(R(SK, b * 0.72 - 0.02));
+      if (m === 5) { const s = 1 - V.SH[i] * 0.45; return [MC[i * 3] * s, MC[i * 3 + 1] * s, MC[i * 3 + 2] * s]; }
+      if (m === 6) { const st = Math.floor(Vc[i] / (1.1 * k)), hv = hash(st, part, 3); return rim(R(FU, b * 0.95 + (hv - 0.5) * 0.3 + (((pu + hv * 7) % 7) > 5.6 ? 0.1 : 0))); } // coarse strands down each lock
+      if (m === 2) { const t = HORNT[part]; const ring = t != null ? t % 2 === 1 : pu % 3.4 < 0.9; let c = R(HN, b - (ring ? 0.13 : -0.03)); return rim(c); } // growth ridges
+      if (m === 8) { let q = b; if (part === haftP) q -= 0.06; if (hash(x, y, 17) < 0.05) q -= 0.12; return rim(R(BN, q)); }
+      if (m === 7) return rim(R(IR, b * 1.05 + (b > 0.8 ? 0.12 : 0) - (hash(x >> 1, y >> 1, 21) < 0.14 ? 0.08 : 0)));
+      if (m === 9) return y / k > HD[1] ? mix3([10, 6, 8], GLOW[0], 0.4) : [8, 7, 8];
+      if (m === 10) return R(LE, b);
+      return rim(R(HF, b * 1.05)); }, { grp: GRP, outline: [7, 8, 8] });
+    const RAMP = { 2: HN, 3: HF, 6: FU, 7: IR, 8: BN, 10: LE }; LAY.paint(img, V.MAT, V.PART, (m, b) => (m === 9 ? [10, 9, 10] : R(RAMP[m] || SK, b)));
     g.putImageData(img, 0, 0);
-    const P2px = (p) => [Math.round(p[0] * k), Math.round(p[1] * k)];
-    const line = (x1, y1, x2, y2, w, c2) => { g.strokeStyle = c2; g.lineWidth = Math.max(1, w * k); g.lineCap = 'round'; g.beginPath(); g.moveTo(x1 * k, y1 * k); g.lineTo(x2 * k, y2 * k); g.stroke(); };
-    const disc = (x, y, r, c2) => { g.fillStyle = c2; g.beginPath(); g.ellipse(x * k, y * k, Math.max(0.6, r * k), Math.max(0.6, r * k), 0, 0, 7); g.fill(); };
-
-    // ---------------- the Staff of Orcus: a tall haft of fused bone, iron-shod, crowned with a skull ----------------
-    // idle and walking it stands planted on the ground beside him, gripped mid-haft; the windup lifts it back over his
-    // head and the strike brings the skull down in front of him
-    const hx = NH[0], hy = NH[1];
-    let skull = null, b0, b1;
-    if (atk === 1) { const a = -2.4, dx = Math.cos(a), dy = Math.sin(a); b1 = [hx + dx * 96, hy + dy * 96]; b0 = [hx - dx * 72, hy - dy * 72]; }
-    else if (atk === 2) { const a = 0.72, dx = Math.cos(a), dy = Math.sin(a); b1 = [hx + dx * 74, hy + dy * 74]; b0 = [hx - dx * 92, hy - dy * 92]; }
-    else { b0 = T0(46 + sw * 3, 0); const dx = hx - b0[0], dy = hy - b0[1], dl = Math.hypot(dx, dy) || 1; b1 = [b0[0] + (dx / dl) * 196, b0[1] + (dy / dl) * 196]; }
-    if (!noWand) {
-      const L0 = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) || 1, wdx = (b1[0] - b0[0]) / L0, wdy = (b1[1] - b0[1]) / L0, wnx = -wdy, wny = wdx;
-      const at = (s2, o = 0) => [b0[0] + wdx * L0 * s2 + wnx * o, b0[1] + wdy * L0 * s2 + wny * o];
-      line(b0[0], b0[1], b1[0], b1[1], 4.6, '#241e17');                                                      // the haft's dark edge
-      line(b0[0] + wnx * 0.5, b0[1] + wny * 0.5, b1[0] + wnx * 0.5, b1[1] + wny * 0.5, 3.2, P2 ? '#8e8468' : '#a89c7c'); // bone
-      line(b0[0] - wnx * 0.9, b0[1] - wny * 0.9, b1[0] - wnx * 0.9, b1[1] - wny * 0.9, 1.1, P2 ? '#c8c0a4' : '#e2d8bc'); // its lit edge
-      for (let s2 = 0.1; s2 < 0.86; s2 += 0.075) { const p = at(s2); line(p[0] - wnx * 2.3, p[1] - wny * 2.3, p[0] + wnx * 2.3, p[1] + wny * 2.3, 1.2, '#3a3026'); } // joints of fused vertebrae
-      for (const s2 of [0.3, 0.62]) { const p = at(s2), q = at(s2 + 0.025); line(p[0] - wnx * 3, p[1] - wny * 3, p[0] + wnx * 3, p[1] + wny * 3, 2.2, '#24222a'); line(q[0] - wnx * 2.8, q[1] - wny * 2.8, q[0] + wnx * 2.8, q[1] + wny * 2.8, 1.4, '#3c3a44'); } // iron bands
-      line(b0[0], b0[1], at(0.06)[0], at(0.06)[1], 4.4, '#1e1c22');                                          // the iron shoe
-      line(b0[0] - wdx * 3.2, b0[1] - wdy * 3.2, b0[0], b0[1], 2, '#2e2c34');                               // its spike
-      // the head: an iron collar and four hooked prongs cradling the skull
-      const cP = at(0.94);
-      line(cP[0] - wnx * 4.4, cP[1] - wny * 4.4, cP[0] + wnx * 4.4, cP[1] + wny * 4.4, 3, P2 ? '#1a1416' : '#2c2a30');
-      for (const sd of [-1, -0.4, 0.4, 1]) { const q0 = [cP[0] + wnx * sd * 3.6, cP[1] + wny * sd * 3.6], q1 = [b1[0] + wnx * sd * 7.2 + wdx * 4, b1[1] + wny * sd * 7.2 + wdy * 4], q2 = [q1[0] - wnx * sd * 2 + wdx * 3.4, q1[1] - wny * sd * 2 + wdy * 3.4];
-        line(q0[0], q0[1], q1[0], q1[1], 1.5, '#16141a'); line(q1[0], q1[1], q2[0], q2[1], 1.1, '#16141a'); }
-      // the skull, upright and facing forward, set on the haft's top
-      const sc = [b1[0] + wdx * 6.5, b1[1] + wdy * 6.5];
-      disc(sc[0], sc[1], 8.4, '#241e17'); disc(sc[0] - 0.5, sc[1] - 0.8, 7.5, P2 ? '#b8ae8e' : '#cfc4a2'); disc(sc[0] - 2.2, sc[1] - 2.8, 4, P2 ? '#d8d0b6' : '#ece4cc'); // cranium, lit top-left
-      line(sc[0] + 1.2, sc[1] + 6.2, sc[0] + 6.8, sc[1] + 5.6, 3.2, '#b2a684');                                                     // jaw
-      for (let i = 0; i < 5; i++) line(sc[0] + 0.8 + i * 1.4, sc[1] + 4.8, sc[0] + 0.8 + i * 1.4, sc[1] + 6.8, 0.6, '#2a241c');      // teeth
-      disc(sc[0] + 2.2, sc[1] - 0.2, 2.1, '#0c0a08'); disc(sc[0] + 6, sc[1] + 0.3, 1.5, '#0c0a08');                                 // sockets
-      line(sc[0] + 4.4, sc[1] + 2.4, sc[0] + 4.9, sc[1] + 3.7, 1, '#0c0a08');                                                       // nose
-      line(sc[0] - 4, sc[1] - 3, sc[0] - 1, sc[1] - 0.5, 0.7, '#5a4e3a');                                                           // a crack across the brow
-      skull = sc;
-      for (let i = 0; i < 3; i++) line(hx - 3.4 + i * 3, hy - 3, hx - 2.2 + i * 3, hy + 3.2, 1.8, '#141814');                       // claws over the grip
-    }
 
     // ---------------- finish, then the glow that sits on top ----------------
-    A.finish(cv, { seed: 331 + ph * 3 + atk * 11 + (P2 ? 77 : 0) + (noWand ? 5 : 0), noise: 0.02, grad: 0 });
-    const dot = (p, c2, w = 1, h = 1) => { const [x, y] = P2px(p); g.fillStyle = c2; g.fillRect(x, y, w, h); };
-    // eyes: deep under the brow, burning sickly green (blazing white-green in his last form)
-    { const [ex, ey] = P2px(Hp(7, -1.6)); g.fillStyle = '#020302'; g.fillRect(ex - 2, ey - 1, 5, 1);
-      g.fillStyle = P2 ? '#ffffff' : '#d8ff7a'; g.fillRect(ex - 1, ey, 3, 1); g.fillStyle = P2 ? '#8affb4' : '#7ad83a'; g.fillRect(ex - 2, ey, 1, 1); g.fillRect(ex + 2, ey, 1, 1);
-      if (P2) { g.fillStyle = 'rgba(138,255,180,0.6)'; g.fillRect(ex - 1, ey + 1, 3, 1); g.fillRect(ex + 3, ey - 1, 2, 1); } }
-    { const [mx0, my0] = P2px(Hp(6, 8)), [mx1, my1] = P2px(Hp(18, 11)), n = Math.max(3, mx1 - mx0); // the mouth: a seam of grave-light between his jaws
-      for (let i = 0; i <= n; i++) { const t = i / n, x = Math.round(mx0 + (mx1 - mx0) * t), y = Math.round(my0 + (my1 - my0) * t) + (i % 3 === 1 ? -1 : 0);
-        g.fillStyle = P2 ? (i % 3 === 1 ? '#eafff0' : '#24c866') : (i % 3 === 1 ? '#8affb4' : '#1a6a34'); g.fillRect(x, y, 1, 1); } }
-    if (skull) { const [sx, sy] = P2px([skull[0] + 2.2, skull[1] - 0.2]), [s2x, s2y] = P2px([skull[0] + 6, skull[1] + 0.3]);
-      g.fillStyle = NECRO; g.fillRect(sx - 1, sy - 1, 2, 2); g.fillRect(s2x - 1, s2y - 1, 2, 2);
-      g.fillStyle = '#ffffff'; g.fillRect(sx - 1, sy - 1, 1, 1);
-      for (let i = 0; i < (P2 ? 7 : 4); i++) { const a = -1.57 + (i - 3) * 0.45 + Math.sin(ph + i) * 0.15, r = 10 + ((i * 7 + ph * 3) % 5); dot([skull[0] + Math.cos(a) * r, skull[1] + Math.sin(a) * r], i % 2 ? '#8affb4' : '#24c866'); } }
-    if (P2) { // grave-fire licking up off his shoulders, horns and back
-      const flame = (bx, byy, h, s) => { for (let i = 0; i < h; i++) { const t = i / h, w = Math.max(1, Math.round((1 - t) * s)); const [x, y] = P2px([bx + Math.sin(ph * 1.6 + i * 0.9) * 1.6 * t, byy - i]);
-        g.fillStyle = t < 0.3 ? '#eafff0' : t < 0.65 ? '#8affb4' : '#24c866'; g.fillRect(x - (w >> 1), y, w, 1); } };
-      flame(NS[0] - 4, NS[1] - 10, 14, 3); flame(NS[0] + 6, NS[1] - 9, 10, 2); flame(FS[0] - 2, FS[1] - 8, 11, 2);
-      for (const p of hornPts.filter((_, i) => i % 9 === 4)) flame(p[0], p[1] - 2, 7, 2);
-      for (let i = 0; i < 6; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; dot([cx - 30 + i * 14 + Math.sin(ph + i) * 2, by - 150 - r2 * 40 - bob], i % 2 ? '#8affb4' : '#24c866'); }
+    A.finish(cv, { seed: 331 + ph * 3 + atk * 11 + (P2 ? 77 : 0) + (noWand ? 5 : 0), noise: 0.015, grad: 0 });
+    const P2px = (p) => [Math.round(p[0] * k), Math.round(p[1] * k)], dot = (p, c2, w = 1, h = 1) => { const [x, y] = P2px(p); g.fillStyle = c2; g.fillRect(x, y, w, h); };
+    // the eye: deep under the brow, burning sickly green (blazing white-green in his last form)
+    G.Sculpt.eyeM(g, 12 * k); { const [ex, ey] = P2px(Hp(7.5, -1.2)); g.fillStyle = '#060806'; g.fillRect(ex - 2, ey - 1, 5, 1); g.fillRect(ex - 2, ey, 5, 2);
+      g.fillStyle = P2 ? '#ffffff' : '#e8ff8a'; g.fillRect(ex - 1, ey, 3, 1); g.fillStyle = P2 ? '#8affb4' : '#86e03e'; g.fillRect(ex - 1, ey + 1, 2, 1); g.fillRect(ex + 2, ey, 1, 1);
+      if (P2) { g.fillStyle = 'rgba(138,255,180,0.6)'; g.fillRect(ex + 3, ey - 1, 2, 1); g.fillRect(ex - 3, ey, 1, 1); } }
+    A.part(g, null); dot(Hp(25.4, 4.4), '#0a0c0b', 2, 1);                                     // a nostril
+    if (P2) { const [mx0, my0] = P2px(Hp(7, 9 + op * 0.3)), [mx1, my1] = P2px(Hp(19, 9.5 + op * 0.7)), n = Math.max(3, mx1 - mx0); for (let i = 0; i <= n; i++) { g.fillStyle = i % 3 === 1 ? '#8affb4' : '#24c866'; g.fillRect(mx0 + i, Math.round(my0 + (my1 - my0) * i / n), 1, 1); } } // grave-fire in his throat
+    // an old wound laced shut across his belly
+    if (!P2) for (let i = 0; i < 6; i++) { const p = P2px(T0(7 + i * 3.4, -91 + i * 2.6)); g.fillStyle = 'rgba(20,16,20,0.85)'; g.fillRect(p[0], p[1], 2, 1); if (i % 2) { g.fillRect(p[0], p[1] - 1, 1, 3); } }
+    dot(T0(25, -80), 'rgba(12,14,14,0.8)', 2, 1);
+    { const q = T0(9, -70.5); for (const x of [-2, 1.8]) dot([q[0] + x, q[1]], '#120e0c', 2, 1); }  // the clasp's sockets
+    A.part(g, 'weaponN', { t: 6 * k, zs: 0.9, z: atk ? 0.95 : 1.4 }); if (skull) { const [sx, sy] = P2px([skull[0] + 2.4, skull[1] + 0.4]), [s2x, s2y] = P2px([skull[0] + 7.4, skull[1] + 0.8]);
+      g.fillStyle = '#24c866'; g.fillRect(sx - 1, sy - 1, 3, 2); g.fillStyle = NECRO; g.fillRect(sx - 1, sy - 1, 2, 2); g.fillRect(s2x - 1, s2y - 1, 2, 2); g.fillStyle = '#ffffff'; g.fillRect(sx, sy - 1, 1, 1);
+      g.fillStyle = '#2a2218'; for (let i = 0; i < 3; i++) dot([skull[0] + 1 + i * 2.6, skull[1] + 6.4], '#2a2218');     // teeth
+      for (let i = 0; i < (P2 ? 7 : 4); i++) { const a = -1.57 + (i - 3) * 0.45 + Math.sin(ph + i) * 0.15, r = 13 + ((i * 7 + ph * 3) % 5); dot([skull[0] + Math.cos(a) * r, skull[1] + Math.sin(a) * r], i % 2 ? '#8affb4' : '#24c866'); } }
+    G.Sculpt.loose(g); if (P2) { // grave-fire licking up off his shoulders, horns and back
+      const flame = (bx, byy, h, s) => { for (let i = 0; i < h; i++) { const t = i / h, w = Math.max(1, Math.round((t < 0.22 ? 0.7 : 1.15 - t) * s)); const [x, y] = P2px([bx + Math.sin(ph * 1.6 + i * 0.45 + bx) * 2.2 * t, byy - i]);
+        g.fillStyle = t < 0.2 ? '#d8ffe6' : t < 0.48 ? '#7dfcaa' : t < 0.78 ? '#24c866' : '#0f7a3a'; g.fillRect(x - (w >> 1), y, w, 1); } };
+      for (const [x, y, h, w] of [[-12, -131, 15, 4], [-24, -122, 12, 3], [-33, -110, 9, 2]]) { const p = T0(x, y); flame(p[0], p[1], h, w); }
+      for (const q of crownSegs) flame(q[2], q[3] + 1, 7, 2);
+      for (let i = 0; i < 6; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; dot([cx - 30 + i * 14 + Math.sin(ph + i) * 2, by - 160 - r2 * 40 - bob], i % 2 ? '#8affb4' : '#24c866'); }
     } else for (let i = 0; i < 3; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; dot([cx - 18 + i * 16, by - 30 - r2 * 20], '#3a6a3a'); } // rot rising off him
 
     cv._k = k;
     // the ragdoll's skeleton: neck under the skull, hips at the haunches, both arms, both legs (to mid-foot), and the staff
     // end to end (from the iron shoe to the skull) in the near hand
     const ft = (L) => lerp2(L[2], L[3], 0.4);
-    return withJ(frame(cv, k, cx, by, P2 ? 168 : 154, HD[0] + 8, HD[1] - 2, 26), k, cx, by, { neck: lerp2(T0(8, -126), HD, 0.25), pelvis: T0(0, -66), head: HD, hr: 12, tw: 19, aw: 6.4, lw: 8,
+    return withJ(frame(cv, k, cx, by, P2 ? 168 : 154, HD[0] + 8, HD[1] - 2, 26), k, cx, by, { neck: lerp2(T0(10, -126), HD, 0.25), pelvis: T0(0, -66), head: HD, hr: 12, tw: 19, aw: 6.4, lw: 8,
       shF: NS, elF: NE, haF: NH, shB: FS, elB: FE, haB: FH, hipF: LG.near[0], knF: LG.near[1], ftF: ft(LG.near), hipB: LG.far[0], knB: LG.far[1], ftB: ft(LG.far),
-      wpn: !noWand ? [b0[0], b0[1], skull ? skull[0] : b1[0], skull ? skull[1] : b1[1], 2.8] : undefined, loose: true,
+      wpn: !noWand ? [b0[0], b0[1], sc[0], sc[1], 2.8] : undefined, loose: true,
       wings: [[farW, false], [nearW, true]].map(([w, near]) => ({ at: w.J, near, segs: [[w.J[0], w.J[1], w.Wr[0], w.Wr[1], 5]].concat(w.F.concat([w.E]).map((t) => [w.Wr[0], w.Wr[1], t[0], t[1], 6])) })), // (his wings hinge at his back)
       bodyX: ((tw) => { const P = [T0(-18, -64), T0(-34, -54 + tw), T0(-46, -36), T0(-46 + tw, -16), T0(-38, -6)]; return P.slice(1).map((q, i) => [P[i][0], P[i][1], q[0], q[1], 3.4 - i * 0.6]); })(Math.sin(ph * 1.57) * 3), // (his tail, with his body)
-      headX: [hornFarPts, hornPts].flatMap((H) => [0, 6, 12, 18, 24].map((i) => [H[i][0], H[i][1], H[i + 6][0], H[i + 6][1], Math.max(1.6, 5.4 - (i / 30) * 3.6)])).concat(crownSegs) }); // (the ram horns and his crown go with his head) // (planted on the ground: a loose grip, so the corpse can't stand on it)
+      headX: [hornFarPts, hornPts].flatMap((H) => [0, 6, 12, 18, 24].map((i) => [H[i][0], H[i][1], H[i + 6][0], H[i + 6][1], Math.max(1.6, 6 - (i / 30) * 4)])).concat(crownSegs) }); // (the ram horns and his crown go with his head) // (planted on the ground: a loose grip, so the corpse can't stand on it)
   }
   A.register('orcus', (pose, tier) => orcusArt(pose, tier, false));
   A.register('orcus2', (pose, tier) => orcusArt(pose, tier, true));
+  G.Turn.set(['orcus', 'orcus2'], { max: 80 }); // (every part noted: js/turn.js)
 
   // ======================================================================================
   // THE HAND (for the false-victory cinematic): a huge grey clawed hand, open to reach, closed to grab
@@ -459,7 +474,7 @@
   function handSprite(closed) {
     if (handCache[closed]) return handCache[closed];
     const W = 104, H = 150, [c, g] = A.canvas(W, H), P = A.pen(g);
-    const SKN = ['#0e130f', '#172019', '#202c21', '#2c3a2b', '#3c4b38', '#536148']; // his own skin ramp, from its dark end, so the hand reads as his
+    const SKN = ['#161b1c', '#232c29', '#333f37', '#475646', '#5f7058', '#7b8c6e']; // his own skin ramp, from its dark end, so the hand reads as his
     // forearm rising from below, a bony wrist
     P.p([[30, H], [36, 96], [68, 96], [76, H]], SKN[2]); P.p([[36, H], [40, 98], [52, 98], [50, H]], SKN[3]); P.p([[62, H], [66, 100], [72, 100], [74, H]], SKN[1]);
     P.e(52, 96, 21, 9, SKN[2]);
@@ -509,7 +524,7 @@
   // hand; the tile and the piece above it are drawn on the same 40px rhythm, so they join without a seam.
   function armSprites() {
     if (handCache.arm) return handCache.arm;
-    const FB = G.FinalBoss, W = 104, H = 160, TH = 40, SKN = ['#0e130f', '#172019', '#202c21', '#2c3a2b', '#3c4b38', '#536148'];
+    const FB = G.FinalBoss, W = 104, H = 160, TH = 40, SKN = ['#161b1c', '#232c29', '#333f37', '#475646', '#5f7058', '#7b8c6e'];
     const prof = (y) => { // the arm's left and right edges at row y (0 = the wrist)
       if (y <= 52) { const q = Math.max(0, y) / 52; return [30 - 4 * q, 76 + 5 * q]; }
       if (y <= 98) { const q = (y - 52) / 46, b = Math.sin(Math.PI * q); return [26 - 5 * b, 81 + 3 * b + 7 * q * q]; }

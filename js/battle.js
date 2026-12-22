@@ -193,7 +193,7 @@ G.Battle = function (cfg) {
   }
   function throwHand(u) { // where the shot leaves: the hand of the windup frame, moved with the body's pose, in world space (x, ground y, height z)
     const A = u.throwA, f = G.throwFrame ? G.throwFrame(u, 'wind') : null, fr = f || u.spr.walk[0];
-    let lx, ly; if (fr.hand) [lx, ly] = fr.hand; else if (A.style === 'head' && fr.face) { lx = fr.face.x - fr.ax + fr.face.r * 0.8; ly = fr.face.y - fr.ay + fr.face.r * 0.4; } else { const tp = A.style === 'scoop' ? G.holdPoint(u, fr) : G.topPoint(fr); lx = tp[0]; ly = tp[1]; }
+    let lx, ly; if (fr.hand) [lx, ly] = G.handPt(fr); else if (A.style === 'head' && fr.face) { lx = fr.face.x - fr.ax + fr.face.r * 0.8; ly = fr.face.y - fr.ay + fr.face.r * 0.4; } else { const tp = A.style === 'scoop' ? G.holdPoint(u, fr) : G.topPoint(fr); lx = tp[0]; ly = tp[1]; }
     const vf = G.Motion ? G.Motion.faceOf(u) : u.face, [hx, hy] = G.Motion ? G.Motion.xf(u, lx, ly, B.time, B) : [lx, ly];
     return { x: u.x + vf * hx, y: u.y, z: Math.max(2, u.alt + u.z - hy) };
   }
@@ -764,6 +764,37 @@ G.Battle = function (cfg) {
     else if (d > reach * (away > 3 ? 1 : 0.95)) u._chase = true;
     return u._chase;
   }
+  // Money units are here for the pay, and the dead don't collect. When it looks grim (badly hurt with a foe at hand, or the
+  // battle going against their side) or something far stronger comes for them, they stop fighting and run for the safest
+  // ground: away from anything that can reach them, behind friends if there are any. A shooter with nobody near keeps
+  // shooting. Cornered they fight, and if only money folk are left on their side they make a stand after a while (G.SAVE)
+  G.SAVE = G.SAVE || { hurt: 0.45, far: 6, grim: 0.4, near: 74, stand: 6, off: false };
+  const might = (v) => Math.max(1, v.hp) * v.atk / Math.max(0.35, v.aspd / (v.aspdMul || 1));
+  function saveSelf(u, dt) {
+    const S = G.SAVE; if (S.off || u.charm || u._stand || u.invis > 0) return false; // (unseen, nobody is after them)
+    if ((u._svT = (u._svT || 0) - dt) <= 0) { u._svT = 0.2 + R() * 0.05;
+      const mine = might(u); let foe = 0, own = 0, pals = 0, brute = false, close = 1e9;
+      for (const v of B.units) { if (!v.alive || v.gone || v.swallowed) continue; const m = might(v);
+        if (v.team === u.team) { own += m; if (!v.def.econ) pals++; continue; }
+        foe += m; if (rngd(v) || v.stun > 0.4 || v.invis > 0) continue; const g = dist(u, v) - v.rad - u.rad - v.range; if (g < close) close = g;
+        if (m > mine * S.far && v.maxhp > u.maxhp * 2.5 && g < (v.tgt === u ? S.near : 16)) brute = true; }
+      const why = brute ? 1 : close < S.near && u.hp < u.maxhp * S.hurt ? 2 : close < S.near * 1.3 && own < foe * S.grim ? 3 : 0;
+      u._pals = pals; if (why) { if (!u._svN) { u._svN = 1; label(u, why === 1 ? 'Too big for me!' : why === 2 ? 'Not dying for this!' : 'Not worth it!'); } u._sv = why === 1 ? 0.6 : 0.9; } }
+    if (!(u._sv > 0)) return false; u._sv -= dt;
+    if (!u._pals && (u._svAll = (u._svAll || 0) + dt) > S.stand) { u._stand = true; label(u, 'Fine! Have it your way!'); return false; }
+    // the best way to run: a dozen headings, the one that ends furthest from every blade, a little toward its own side and behind friends
+    if ((u._svD = (u._svD || 0) - dt) <= 0 || !u._svA) { u._svD = 0.22; let best = -1e9; const y0 = yTopOf(u), x1 = maxX(u);
+      for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, px = u.x + Math.cos(a) * 34, py = u.y + Math.sin(a) * 34; if (px < X0 + 2 || px > x1 - 2 || py < y0 || py > Y1) continue;
+        let sc = (u.team ? 1 : -1) * Math.cos(a) * 5 + (u._svA ? Math.cos(a - u._svA[0]) * 4 : 0); let gap = 1e9;
+        for (const v of B.units) { if (!v.alive || v.gone || v === u) continue; const g = Math.hypot(v.x - px, v.y - py);
+          if (v.team !== u.team) { if (!rngd(v)) gap = Math.min(gap, g - v.range - v.rad); else sc -= 300 / (g + 20); } else if (!v.def.econ && g < 90 && (v.x - px) * (u.team ? -1 : 1) > 0) sc += 5; }
+        sc += Math.min(gap, 130) * 0.6; if (sc > best) { best = sc; u._svA = [a, gap]; } } }
+    if (!u._svA) return false; const [a, gap] = u._svA; let now = 1e9; for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !rngd(v)) now = Math.min(now, dist(u, v) - v.range - v.rad - u.rad);
+    if (now < 4 && gap < now + 6) return false; // nowhere to go: it fights
+    if (rngd(u) && now > 58) return false; // (nobody close: it can shoot from here)
+    if (now > 120) { const t = u.tgt; if (t) faceTo(u, t.x); return true; } // safe enough: it waits and watches
+    u.pend = null; moveTo(u, u.x + Math.cos(a) * 24, u.y + Math.sin(a) * 24, 1.08, dt); return true;
+  }
   function moveTo(u, px, py, mul, dt) {
     const dx = px - u.x, dy = py - u.y, d = Math.hypot(dx, dy);
     if (d < 1) return;
@@ -876,6 +907,7 @@ G.Battle = function (cfg) {
   }
   // Melee flyers fight from the air: they stay up out of reach of ground melee (and between strikes), dive in to land
   // each strike on a ground target, then climb back out. Returns [altitude, rate] or null to keep the default.
+  const CRUISE = (u) => 22 + Math.min(16, u.spr.fly ? u.spr.fly[0].c.width * 0.09 : 0); // bigger wings ride a little higher
   function flyWant(u) {
     const t = u.tgt && u.tgt.alive ? u.tgt : null;
     let threat = false;
@@ -884,7 +916,9 @@ G.Battle = function (cfg) {
       const reach = u.range + u.rad + t.rad, d = reachDist(u, t);
       if (d <= reach + 8 && (u.atkT <= 0.28 || u.pend || u.lowT > 0)) return [1, 8]; // dive for the strike, and stay down a moment after it (open to a counter-blow)
       if (threat || u.hover) return [24, 4]; // pull up out of reach
+      if (d > reach + (u.alt > 6 ? 26 : 70)) return [CRUISE(u), 1.7]; // a way to go: it takes off and flies there
     } else if (threat) return [24, 4];
+    else if (t && u.def.fly) return [CRUISE(u), 1.7]; // (up after something that flies)
     return null;
   }
   // A ranged spirit that drains life (the Spectre: G.DRAIN_DIP) can't feed from on high: it swoops down into blade reach for
@@ -1209,6 +1243,7 @@ G.Battle = function (cfg) {
     if (u.def.burrow && (u.burrowCd -= dt) <= 0 && (u.def.holeFight ? d > reach + 4 && !(u.riseT > 0) : d > 70) && (!flying(t) || (u.def.holeFight && d > 110)) && !u.pend) { burrow(u, t.x, t.y); finishStep(u, ox, oy, dt); return; }
     u.atkT -= dt * (rngd(u) && u._flee ? 0.75 : 1); // shooting while backpedalling is a bit slower too
     if (G.Props && G.Props.tick(B.api, u, t, d, reach, dt)) { finishStep(u, ox, oy, dt); return; } // big brutes tear up rocks / logs / trees to hurl or club with (js/props.js)
+    if (u.def.econ && saveSelf(u, dt)) { finishStep(u, ox, oy, dt); return; } // money folk look after themselves first
     // melee vs flyer → throw weapon / boulder
     if (!rngd(u) && u.alt < 6 && flying(t) && !reachUp(u, t)) {
       // a flyer swooping at this unit: brace instead of throwing, so the blade is ready when it comes down

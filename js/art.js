@@ -92,8 +92,41 @@ G.Art = (() => {
     };
   }
 
+  // ---------- layers for the turning system (js/turn.js) ----------
+  // A generator says what it is about to draw: part(g, 'legF'), part(g, 'body'), part(g, 'wingN', { root: [x, y] }) … Everything
+  // painted on that canvas until the next part() is that layer. It costs nothing in normal drawing (REC is null): a frame is
+  // drawn a second time, recording, only when it is first seen from another heading. A layer built on a canvas of its own
+  // and stamped on is fine (call part() on the main canvas first); partsFrom(g, src, dx, dy) brings the marks of a whole
+  // sub-figure along (a rider or a mount with its own parts), dx / dy: where src was stamped, in canvas pixels.
+  let REC = null;
+  const snapPx = (c) => new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer.slice(0));
+  const recOf = (c) => { let r = REC.get(c); if (!r) REC.set(c, (r = { last: new Uint32Array(c.width * c.height), lay: [], cur: { name: 'body', o: {} } })); return r; };
+  function closePart(r, c) { const now = snapPx(c); if (r.cur) { const px = new Uint32Array(now.length); let any = 0; for (let i = 0; i < now.length; i++) if (now[i] !== r.last[i] && (now[i] >>> 24) > 60) { px[i] = now[i]; any = 1; } if (any) r.lay.push({ name: r.cur.name, o: r.cur.o, px }); } r.last = now; r.cur = null; }
+  function part(g, name, o) { if (!REC) return; const c = g.canvas, r = recOf(c); closePart(r, c); const q = Object.assign({}, o);
+    if (q.root && CP) { const m = CP.getTransform.call(g); q.root = [m.a * q.root[0] + m.c * q.root[1] + m.e, m.b * q.root[0] + m.d * q.root[1] + m.f]; }
+    r.cur = name ? { name, o: q } : null; r.marked = true; }
+  function partsFrom(g, src, dx = 0, dy = 0) { if (!REC) return; const s = REC.get(src), c = g.canvas, r = recOf(c); if (!s) return; if (s.cur) closePart(s, src); closePart(r, c);
+    r.marked = r.marked || s.marked; dx = Math.round(dx); dy = Math.round(dy); for (const l of s.lay) { const px = new Uint32Array(c.width * c.height); for (let y = 0; y < src.height; y++) { const Y = y + dy; if (Y < 0 || Y >= c.height) continue; for (let x = 0; x < src.width; x++) { const v = l.px[y * src.width + x], X = x + dx; if (v && X >= 0 && X < c.width) px[Y * c.width + X] = v; } }
+      r.lay.push({ name: l.name, o: l.o.root ? Object.assign({}, l.o, { root: [l.o.root[0] + dx, l.o.root[1] + dy] }) : l.o, px }); } }
+  // the marked layers of a finished frame (drawn again, recording), or null if its generator marks none
+  function record(f) { if (!f || REC) return null; if (f._lay) return f._lay.map((l) => { const px = new Uint32Array(f.c.width * f.c.height); for (let i = 0; i < l.i.length; i++) px[l.i[i]] = l.v[i]; return { name: l.name, o: l.o, px }; });
+    if (!f._src) return null; const { key, tier, pose } = f._src; REC = new Map(); REC.force = true; let r = null;
+    try { const f2 = makeGen(key, tier)(Object.assign({}, pose)); const e = f2 && f2.c.width === f.c.width && f2.c.height === f.c.height && REC.get(f2.c); if (e) { if (e.cur) closePart(e, f2.c); r = e.marked ? e.lay : null; } } finally { REC = null; }
+    return r; }
+
+  // the sets a battle uses note their layers while they are first drawn (kept small: just the pixels each layer painted), so
+  // nothing has to be drawn twice; frames made without (a card's portrait) are drawn again, recording, if they ever turn
+  function withLayers(make) { if (REC) return make(); REC = new Map(); let f, m; try { f = make(); } finally { m = REC; REC = null; } if (!f || !f.c || f._lay) return f; const e = m.get(f.c); if (!e || !e.marked) return f;
+    if (e.cur) { REC = m; try { closePart(e, f.c); } finally { REC = null; } }
+    const lay = e.lay.map((l) => { let n = 0; for (let i = 0; i < l.px.length; i++) if (l.px[i]) n++; const I = new Uint32Array(n), V = new Uint32Array(n); n = 0; for (let i = 0; i < l.px.length; i++) if (l.px[i]) { I[n] = i; V[n++] = l.px[i]; } return { name: l.name, o: l.o, i: I, v: V }; });
+    Object.defineProperty(f, '_lay', { value: lay, enumerable: false, writable: true }); return f; }
+
   // Post-process: hard alpha + rim light + shade + noise + outline
   function finish(c, opts = {}) {
+    const rc = REC && REC.get(c); if (rc) closePart(rc, c);
+    finish0(c, opts); if (rc) rc.last = snapPx(c); return c;
+  }
+  function finish0(c, opts) {
     const g = c.getContext('2d'), w = c.width, h = c.height;
     const im = g.getImageData(0, 0, w, h), d = im.data, R0 = rng(opts.seed || 7);
     // a padded sprite shades exactly as it did on its old canvas: the gradient runs over the old height, and the old area
@@ -443,9 +476,10 @@ G.Art = (() => {
   // one frame of a unit's rig in a pose (padded like the rest of its set)
   function makeGen(key, tier) {
     const reg = REG[key];
+    const keep = (f, pose) => { if (f && !f._src) Object.defineProperty(f, '_src', { value: { key, tier, pose: Object.assign({}, pose) }, enumerable: false, writable: true }); return f; }; // (so it can be drawn again, layer by layer: record())
     const gen0 = (pose) => { pose.tier = tier; if (reg) return reg.fn(pose, tier); return key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose); };
     const pad = padOf(key, tier);
-    return !pad ? gen0 : (pose) => { const prev = PADNOW; PADNOW = { p: pad, w: -1, h: -1 }; let f; try { f = gen0(pose); } finally { PADNOW = prev; } return padShift(f); };
+    return !pad ? (pose) => keep(gen0(pose), pose) : (pose) => { const prev = PADNOW; PADNOW = { p: pad, w: -1, h: -1 }; let f; try { f = gen0(pose); } finally { PADNOW = prev; } return keep(padShift(f), pose); };
   }
   function sprite(key, tier = 1) {
     tier = Math.max(1, Math.min(3, tier | 0 || 1));
@@ -453,7 +487,7 @@ G.Art = (() => {
     if (cache[ck]) return cache[ck];
     const set = { tier };
     const reg = REG[key];
-    const gen = makeGen(key, tier);
+    const gen0 = makeGen(key, tier), gen = (pose) => withLayers(() => gen0(pose));
     set.walk = [0, 1, 2, 3].map((w) => gen({ walk: w }));
     set.atk = [gen({ atk: 1 }), gen({ atk: 2 })];
     // extra attack animations (e.g. a dragon's claw swipe and tail lash): opts.atkVars names them, the generator reads pose.atkVar
@@ -839,7 +873,21 @@ G.Art = (() => {
     let r = null; try { if (set._gen) { const a = [set._gen({ atk: 1, unarmed: true }), set._gen({ atk: 2, unarmed: true })]; if (a[0] && a[1] && a[0] !== set.atk[0]) r = a; } } catch (e) { r = null; }
     Object.defineProperty(set, '_ua', { value: r, writable: true, enumerable: false }); return r;
   }
-  return { sprite, portrait, register, REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC, flush, unarmedAtk };
+  // eight-step walks: the half steps between the four drawn leg poses, asked of the same generator (pose.walk 0.5, 1.5 …)
+  // and kept only if every one really falls between its neighbours (a rig that can only draw whole steps keeps its four).
+  // Made in idle moments (js/turn.js); tween(set) is [step 0, 0.5, 1, …] or null.
+  function makeTween(set) {
+    if (!set || set._tw !== undefined || !set._gen || !set.walk) return; let ok = true; const out = [];
+    const px = (f) => f.c.getContext('2d').getImageData(0, 0, f.c.width, f.c.height).data, W = set.walk;
+    try { const D = W.map(px), cnt = (d) => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++; return n; }, N = D.map(cnt);
+      const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) { const A1 = a[i + 3] > 60, B1 = b[i + 3] > 60; if (A1 !== B1 || (A1 && Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 90)) n++; } return n; };
+      for (let w = 0; w < 4 && ok; w++) { const h = set._gen({ walk: w + 0.5 }), n = (w + 1) % 4; if (!h || !h.c || h === W[w] || h.c.width !== W[w].c.width || h.c.height !== W[w].c.height || !(Math.abs(h.ax - W[w].ax) < 2) || !(Math.abs(h.ay - W[w].ay) < 2)) { ok = false; break; }
+        const d = px(h), c = cnt(d), whole = diff(D[w], D[n]), a = diff(d, D[w]), b = diff(d, D[n]); if (Math.max(a, b) > whole * 1.2 + 8 || (whole > 12 && Math.min(a, b) < 2) || c < Math.min(N[w], N[n]) * 0.93 || c > Math.max(N[w], N[n]) * 1.07) ok = false; out.push(W[w], h); }
+    } catch (e) { ok = false; }
+    Object.defineProperty(set, '_tw', { value: ok && out.length === 8 ? out : null, enumerable: false, writable: true });
+  }
+  const tween = (set) => (set && set._tw) || null;
+  return { makeTween, tween, sprite, portrait, register, REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC, flush, unarmedAtk, part, partsFrom, record, recording: () => !!(REC && REC.force) };
 })();
 // canvas padding per sprite key, [left, top, right, bottom] in sprite pixels, or one entry per tier (null: none). Each is the
 // most any frame of that set (walk, attack, throw, fly, every variant) reaches past its old canvas, plus a pixel for the

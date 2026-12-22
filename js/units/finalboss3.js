@@ -226,19 +226,11 @@
   // ======================================================================================
   // ART: the Chain Queen (and her unchained form), depth-buffered volumes through G.FinalBoss.vol (as Orcus's): every
   // part is a capsule or an ellipsoid with a depth and a normal; the shading pass picks each pixel's tone from the light,
-  // the material and a texture in the part's own coordinates (chain links run along the capsule, horn ridges round it).
-  // Materials: 1 skin, 2 horn, 3 iron, 4 claw, 5 baked colour (cloth, fire webbing), 6 hair, 7 chain
+  // the material and a texture in the part's own coordinates; muscles melt together, hollows darken and whatever stands in
+  // front throws its shadow (G.volShade, js/units/orcus.js). Materials: 1 skin, 2 horn, 3 iron, 4 claw, 5 fire webbing
+  // (baked), 6 hair, 7 chain, 8 gold, 9 a hole, 10 cloth, 11 lips
   // ======================================================================================
   const hexA = (h) => A.hex(h);
-  const SK1 = ['#1a0406', '#2c070a', '#420b10', '#5a1016', '#74161e', '#8e2228', '#a8343a', '#c4504e'].map(hexA);
-  const SK2 = ['#120304', '#200508', '#32080c', '#460c10', '#5e1216', '#781a1e', '#94282a', '#b03c38'].map(hexA);
-  const IR = ['#08080a', '#121216', '#1c1c22', '#2a2a32', '#3a3a44', '#50505c', '#6c6c7a', '#a4a4b4'].map(hexA);
-  const HN = ['#0c0907', '#1a140f', '#2a2018', '#3c2f24', '#524234', '#6c5946', '#8c765e'].map(hexA);
-  const HR = ['#030303', '#08080a', '#0e0e12', '#16161c', '#202028', '#2c2c36', '#3e3e4c'].map(hexA);
-  const GD = ['#2a1806', '#4a2e0c', '#6e4a16', '#94681e', '#b88a2c', '#dcb04a', '#f4d880'].map(hexA);
-  const CL = ['#040303', '#0b0909', '#161212', '#241e1e'].map(hexA);
-  const MOL = ['#3a0a00', '#8a2200', '#e05a10', '#ffa030', '#fff0b0'].map(hexA);
-  const CLOTH = ['#0c0306', '#16050b', '#220810', '#300c16', '#40101c', '#541626'].map(hexA);
   const frame = (c, k, ax, ay, h, fx, fy, fr) => ({ c, ax: ax * k, ay: ay * k, h: h * k, face: { x: fx * k, y: fy * k, r: fr * k } });
   // where the body bends, for the ragdoll (js/ragdoll.js): drawing units -> canvas pixels relative to the feet anchor ([x, y] a point, numbers lengths)
   const withJ = (fr, k, ax, ay, J) => { const o = {}; for (const key in J) { const v = J[key];
@@ -253,211 +245,154 @@
     const cx = 160, by = 256, bob = Math.abs(cwk) * 1.4;
     const lean = atk === 1 ? -7 : atk === 2 ? 8 : 1.5;
     const T0 = (x, y) => [cx + x + lean * (-y / 100), by + y - bob];
-    const V = FB.vol(PW, PH, k), cap = V.cap, ell = V.ell;
-    const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const [cv, g] = A.canvas(PW, PH); g.imageSmoothingEnabled = false;
+    const V = FB.vol(PW, PH, k), LAY = G.volLayers(g, PW, PH, k), cap0 = LAY.wrap(V.cap, 'cap'), ell0 = LAY.wrap(V.ell, 'ell'), GRP = []; let gr = 0; // (each part under its name, for the turning views: js/units/orcus.js; GRP: what melts together)
+    const cap = (...a) => { const p = cap0(...a); GRP[p] = gr; return p; }, ell = (...a) => { const p = ell0(...a); GRP[p] = gr; return p; }, chain = (pts, rad, z, mat, dark) => G.volChain(cap, pts, rad, pts.map(() => z), mat, dark);
+    const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]), mix3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
     const MC = new Uint8Array(N * 3), BK = new Uint8Array(N); // baked colours (material 5) and what they are (1 cloth, 2 fire webbing)
-    const H1 = FB.hashN, VN = FB.vnoise;
+    const H1 = FB.hashN, VN = FB.vnoise, P2px = (p) => [p[0] * k, p[1] * k];
 
     // ---------------- skeleton ----------------
     // legs: hip, knee, ankle, the pointed toe, and the spike of a stiletto heel
-    const legPose = (s) => { const fx = 3 + s * 17; return [[s * 2.5, -79], [fx * 0.45 + 6, -44], [fx, -10], [fx + 12, -1.5], [fx - 4, -0.5]]; };
+    const legPose = (s) => { const fx = 3 + s * 17; return [[s * 2.5, -79], [fx * 0.45 + 7, -44], [fx, -10], [fx + 12, -1.5], [fx - 4, -0.5]]; };
     const sN = atk ? 0.45 : 0.25 + sw * 0.7, sF = atk ? -0.45 : -0.25 - sw * 0.7;
     const LG = { near: legPose(sN).map(([x, y]) => T0(x, y)), far: legPose(sF).map(([x, y], i) => { const p = T0(x, y); p[0] -= [4, 4, 3, 3, 3][i]; return p; }) };
-    const NS = T0(8, -121), FS = T0(-4, -122);
-    const [NE, NH] = atk === 1 ? [T0(0, -140), T0(-12, -152)] : atk === 2 ? [T0(26, -116), T0(46, -108)] : [T0(15 + sw * 1.5, -100), T0(24 + sw * 2.5, -86)];
-    const [FE, FH] = atk === 1 ? [T0(12, -104), T0(24, -100)] : atk === 2 ? [T0(-14, -106), T0(-22, -96)] : [T0(-9 - sw * 1.5, -101), T0(-6 - sw * 3, -85)];
-    const HD = [cx + 9 + lean * 1.4, by - 141 - bob], Hp = (x, y) => [HD[0] + x, HD[1] + y];
-    const [cv, g] = A.canvas(PW, PH); g.imageSmoothingEnabled = false;
+    const NS = T0(-4, -121), FS = T0(12, -121);
+    const [NE, NH] = atk === 1 ? [T0(-19, -134), T0(-22, -156)] : atk === 2 ? [T0(17, -115), T0(43, -109)] : [T0(-9 + sw * 2, -98), T0(11 + sw * 3, -88)];
+    const [FE, FH] = atk === 1 ? [T0(28, -109), T0(40, -121)] : atk === 2 ? [T0(4, -102), T0(-10, -92)] : [T0(20 - sw * 2, -100), T0(30 - sw * 3, -86)];
+    const HD = [cx + 7 + lean * 1.4, by - 143 - bob], Hp = (x, y) => [HD[0] + x, HD[1] + y];
     const bake = (draw, z, test, kind = 2) => { // a 2D shape written into the depth buffer with its own colours (material 5)
-      const [nc, ng] = A.canvas(PW, PH); draw(ng); const md = ng.getImageData(0, 0, PW, PH).data, zz = z * k, part = ++V.n;
-      for (let i = 0; i < N; i++) if (md[i * 4 + 3] > 110 && zz > V.DEP[i] && (!test || test(i % PW, (i / PW) | 0, md, i))) {
-        V.put(i, zz, 0, 0, 1, 0, 0, 5, part, 0); MC[i * 3] = md[i * 4]; MC[i * 3 + 1] = md[i * 4 + 1]; MC[i * 3 + 2] = md[i * 4 + 2]; BK[i] = kind; }
-      return part; };
-    const polyFill = (ng, pts, col) => { ng.fillStyle = col; ng.beginPath(); pts.map(P2px).forEach(([x, y], j) => (j ? ng.lineTo(x, y) : ng.moveTo(x, y))); ng.closePath(); ng.fill(); };
-    const P2px = (p) => [p[0] * k, p[1] * k];
+      const [nc, ng] = A.canvas(PW, PH); draw(ng); const md = ng.getImageData(0, 0, PW, PH).data, zz = z * k, part = ++V.n; GRP[part] = 0;
+      const on = (i) => md[i * 4 + 3] > 110 && (!test || test(i % PW, (i / PW) | 0, md, i));
+      for (let i = 0; i < N; i++) if (zz > V.DEP[i] && on(i)) { V.put(i, zz, -0.15, -0.2, 0.97, 0, 0, 5, part, 0); MC[i * 3] = md[i * 4]; MC[i * 3 + 1] = md[i * 4 + 1]; MC[i * 3 + 2] = md[i * 4 + 2]; BK[i] = kind; }
+      LAY.sheet(part, zz, (i) => on(i) && [md[i * 4], md[i * 4 + 1], md[i * 4 + 2]]); return part; };
 
     // ---------------- the unchained form's wings: a fan of burning chains from her back, fire webbed between them ----------------
     const wingTips = [], wingSegs = []; // (wingSegs: the spokes, for the ragdoll: they hang from her body)
     if (P2) {
-      const J = T0(-8, -121), A0 = [-1.36, -1.7, -2.04, -2.38, -2.72, -3.06], LW = [70, 84, 92, 90, 80, 64], mid = -2.21;
+      const J = T0(-8, -119), A0 = [-1.36, -1.7, -2.04, -2.38, -2.72, -3.06], LW = [70, 84, 92, 90, 80, 64], mid = -2.21;
       const spread = atk === 1 ? 1.12 : atk === 2 ? 0.9 : 1 + sw * 0.02, shift = atk === 2 ? 0.16 : atk === 1 ? -0.06 : sw * 0.03;
       const spokes = A0.map((a0, i) => { const a = mid + (a0 - mid) * spread + shift, dx = Math.cos(a), dy = Math.sin(a), nx = dy, ny = -dx;
-        const pt = (t) => [J[0] + dx * LW[i] * t + nx * 7 * Math.sin(Math.PI * t), J[1] + dy * LW[i] * t + ny * 7 * Math.sin(Math.PI * t)];
-        return { a, pt }; });
-      // the webbing: flame-coloured sheets between the spokes, ragged at the outer edge
-      bake((ng) => {
-        for (let i = 0; i < spokes.length - 1; i++) {
-          const s0 = spokes[i], s1 = spokes[i + 1], o0 = s0.pt(0.9), o1 = s1.pt(0.9), mo = lerp2(lerp2(o0, o1, 0.5), J, 0.22);
-          const poly = [s0.pt(0.2), s0.pt(0.55), o0, mo, o1, s1.pt(0.55), s1.pt(0.2)].map(P2px);
-          const gr = ng.createRadialGradient(J[0] * k, J[1] * k, 4 * k, J[0] * k, J[1] * k, 92 * k);
-          gr.addColorStop(0, '#2a0402'); gr.addColorStop(0.35, '#7a1404'); gr.addColorStop(0.7, '#d0400a'); gr.addColorStop(0.92, '#ffa030'); gr.addColorStop(1, '#ffe08a');
-          ng.fillStyle = gr; ng.beginPath(); poly.forEach(([x, y], j) => (j ? ng.lineTo(x, y) : ng.moveTo(x, y))); ng.closePath(); ng.fill();
-        } }, -34, (x, y) => { const d = Math.hypot(x / k - J[0], y / k - J[1]) / 92; return d < 0.55 || VN(x * 0.22, y * 0.22, 5) > (d - 0.55) * 1.9; });
-      // the spokes: chains glowing orange-hot (material 7 burns in this form), hooks at their tips
+        const pt = (t) => [J[0] + dx * LW[i] * t + nx * 7 * Math.sin(Math.PI * t), J[1] + dy * LW[i] * t + ny * 7 * Math.sin(Math.PI * t)]; return { a, pt }; });
+      // the webbing: sheets of flame between the spokes, each billowing from its spoke, ragged and white-hot at the outer edge
+      LAY.at('chainwing', { root: [J[0] * k, J[1] * k], out: 0.75, z: 0.3, t: 0.8, mirror: true }); bake((ng) => {
+        for (let i = 0; i < spokes.length - 1; i++) { const s0 = spokes[i], s1 = spokes[i + 1], o0 = s0.pt(0.92), o1 = s1.pt(0.92), mo = lerp2(lerp2(o0, o1, 0.5), J, 0.26);
+          const poly = [J, s0.pt(0.3), s0.pt(0.6), ...G.volCurve(o0, mo, o1, 6), s1.pt(0.6), s1.pt(0.3)].map(P2px), gr2 = ng.createRadialGradient(J[0] * k, J[1] * k, 4 * k, J[0] * k, J[1] * k, 92 * k);
+          gr2.addColorStop(0, '#1c0203'); gr2.addColorStop(0.3, '#520c06'); gr2.addColorStop(0.58, '#a82a08'); gr2.addColorStop(0.8, '#ee6a14'); gr2.addColorStop(0.93, '#ffb040'); gr2.addColorStop(1, '#ffe9a0');
+          ng.fillStyle = gr2; ng.beginPath(); poly.forEach(([x, y], j) => (j ? ng.lineTo(x, y) : ng.moveTo(x, y))); ng.closePath(); ng.fill();
+          const m0 = lerp2(s0.pt(0.5), s1.pt(0.5), 0.72), sh = [J, s1.pt(0.3), s1.pt(0.6), o1, lerp2(mo, o1, 0.4), m0].map(P2px); ng.fillStyle = 'rgba(40,2,4,0.42)'; ng.beginPath(); sh.forEach(([x, y], j) => (j ? ng.lineTo(x, y) : ng.moveTo(x, y))); ng.closePath(); ng.fill(); // the shaded side of each fold
+        } }, -34, (x, y) => { const d = Math.hypot(x / k - J[0], y / k - J[1]) / 92; return d < 0.62 || VN(x * 0.22, y * 0.22, 5) > (d - 0.62) * 1.7; });
       spokes.forEach((s) => { for (let j = 0; j < 3; j++) { const a = s.pt(j / 3), b = s.pt((j + 1) / 3); wingSegs.push([a[0], a[1], b[0], b[1], j === 2 ? 4.5 : 3]); } });
-      spokes.forEach((s, i) => { for (let j = 0; j < 9; j++) cap(s.pt(j / 9), s.pt((j + 1) / 9), 2.3 - j * 0.09, 2.3 - (j + 1) * 0.09, -28 + (i % 2), 7, 0.06); wingTips.push([s.pt(1), s.a]); });
+      spokes.forEach((s, i) => { const n = Math.round(LW[i] / 6.4); for (let j = 0; j < n; j++) { const a = s.pt(j / n), b = s.pt((j + 0.86) / n), c = lerp2(a, b, 0.5), f = ang(a, b), r = 3.1 - j / n * 0.8; if (j % 2) cap(a, b, 1.5, 1.5, -26, 7, 0); else { ell(c, 3.9, r, f, -28, 7, 0, 2); ell(c, 1.9, 1.1, f, -26, 9, 0, 0.6); } } // chains glowing orange-hot, link by link
+        const p = s.pt(1), a = s.a; chain([p, [p[0] + Math.cos(a) * 4, p[1] + Math.sin(a) * 4], [p[0] + Math.cos(a - 0.7) * 9, p[1] + Math.sin(a - 0.7) * 9], [p[0] + Math.cos(a - 1.3) * 8.4, p[1] + Math.sin(a - 1.3) * 8.4]], [2, 2, 1.6, 0.4], -25, 7, 0); wingTips.push([p, a]); }); // a hook at each end
     }
 
-    // ---------------- volumes ----------------
-    // hair: a black mane with a red sheen, swept back from the crown and down between her shoulders in two locks
-    const hs = Math.sin(ph * 1.57 + 0.6) * 2.2 + (atk === 1 ? -3 : atk === 2 ? 4 : 0);
-    const hairPts = [Hp(-5, -4), Hp(-11, 3), T0(-18 + hs * 0.3, -117), T0(-23 + hs * 0.6, -105), T0(-27 + hs, -95), T0(-30 + hs * 1.3, -88)], hairR = [7, 6.2, 5, 3.6, 2.2, 0.8];
-    for (let i = 0; i < hairPts.length - 1; i++) cap(hairPts[i], hairPts[i + 1], hairR[i], hairR[i + 1], -5 - i, 6, 0.04);
-    cap(Hp(-8, 1), T0(-14 + hs * 0.4, -110), 4, 1.6, -10, 6, 0.22); cap(T0(-14 + hs * 0.4, -110), T0(-17 + hs * 0.7, -99), 1.6, 0.5, -10, 6, 0.22); // a second lock behind
-    // far arm (behind the body): spiked pauldron, a bare arm, the chain-wound forearm, the clawed hand
-    ell(FS, 7, 6, -0.3, -16, 3, 0.36); for (const [a, b] of [[[-2, -4], [-5, -14]], [[3, -5], [3, -15]]]) cap([FS[0] + a[0], FS[1] + a[1]], [FS[0] + b[0], FS[1] + b[1]], 1.7, 0.3, -15, 3, 0.36);
-    cap(FS, FE, 4, 3.4, -20, 1, 0.34); const farFore = cap(FE, FH, 3.4, 2.7, -19, 7, 0.34); ell(FH, 3.1, 2.9, 0, -18, 1, 0.36);
-    for (let i = 0; i < 3; i++) cap([FH[0] - 1.6 + i * 1.6, FH[1] + 1.6], [FH[0] - 1.2 + i * 1.8, FH[1] + 5], 0.8, 0.2, -17, 4, 0.3);
-    // legs: far (set back, darker; mostly behind the train), then near (out through the slit of her skirt)
-    const leg = (L, z, dk) => { const [h0, k0, an, toe, heel] = L;
-      cap(h0, k0, 6.8, 5, z, 1, dk); cap(k0, an, 4.7, 3.2, z + 1, 3, dk); ell(k0, 5, 4.4, 0, z + 2, 3, dk);
-      cap([k0[0] + 3, k0[1] - 1], [k0[0] + 8.5, k0[1] - 4.5], 1.6, 0.3, z + 3, 3, dk);   // the knee spike
-      cap([k0[0] - 2, k0[1] - 6], [k0[0] + 4, k0[1] - 6.5], 1.1, 1.1, z + 4, 8, dk);      // a gold band above the knee
-      ell(an, 3.5, 3.3, 0, z + 2, 3, dk); cap(an, toe, 3.3, 1.1, z + 1, 3, dk);           // ankle, the pointed sabaton
-      cap([an[0] - 2, an[1] + 1.5], heel, 1.5, 0.6, z, 3, dk); };                          // the heel spike
-    leg(LG.far, -12, 0.3); leg(LG.near, 10, 0);
-    // the train: a long skirt of dark cloth flaring back from her hips to the ground, slit open at the front
+    // ---------------- limbs ----------------
+    const hand = (H0, a, z, dk, open) => { const c = Math.cos(a), s = Math.sin(a); gr = 0; ell([H0[0] + c * 1.2, H0[1] + s * 1.2], 4, 3.3, a, z, 1, dk, 3);
+      const nf = open ? 3 : 4, mid = (nf - 1) / 2; for (let i = 0; i < nf; i++) { const o = (i - mid) * (open ? 2.5 : 1.8), sp = open ? (i - mid) * 0.42 : 0, b0 = [H0[0] + c * 3.6 - s * o, H0[1] + s * 3.6 + c * o], a1 = a + sp + (open ? 0 : 0.5), b1 = [b0[0] + Math.cos(a1) * 4, b0[1] + Math.sin(a1) * 4], a2 = a1 + (open ? 0.35 : 1.2); cap(b0, b1, 1.35, 1.1, z + 1 + i * 0.4, 1, dk); cap(b1, [b1[0] + Math.cos(a2) * (open ? 7 : 5), b1[1] + Math.sin(a2) * (open ? 7 : 5)], 1.2, 0.25, z + 1.4 + i * 0.4, 4, open ? 0 : dk); }
+      cap([H0[0] + s * 2, H0[1] - c * 2], [H0[0] + c * 5 + s * 4, H0[1] + s * 5 - c * 4], 1.4, 0.8, z + 2, 1, dk); };
+    const coils = []; // turns of chain wound round a forearm
+    const arm = (S, E, H0, z, dk) => { const u = ang(S, E), f = ang(E, H0), n = [Math.sin(u), -Math.cos(u)], m = [Math.sin(f), -Math.cos(f)]; gr = z > 0 ? 2 : 5;
+      chain([S, lerp2(S, E, 0.45), E], [4.4, 4.5, 3.2], z, 1, dk); ell([lerp2(S, E, 0.5)[0] + n[0] * 1.5, lerp2(S, E, 0.5)[1] + n[1] * 1.5], 6.4, 3.3, u, z + 1.2, 1, dk, 3.2); ell(E, 3.4, 3.2, 0, z + 1, 1, dk);
+      chain([E, lerp2(E, H0, 0.32), H0], [3.3, 4.2, 2.6], z + 1, 1, dk); gr = 0;
+      for (let i = 0; i < 4; i++) { const p = lerp2(E, H0, 0.2 + i * 0.2), r = 4.6 - i * 0.45, q = [Math.cos(f) * 1.3, Math.sin(f) * 1.3]; for (const [a, b, w] of [[-1, -0.35, 1.5], [-0.35, 0.35, 1.9], [0.35, 1, 1.5]]) coils[cap([p[0] + m[0] * r * a - q[0] * a, p[1] + m[1] * r * a - q[1] * a], [p[0] + m[0] * r * b * 0.82 - q[0] * b, p[1] + m[1] * r * b * 0.82 - q[1] * b], w, w, z + 4.4 - Math.abs(a + b), 7, dk)] = a === -0.35 ? 1 + (i & 1) : 3; } };
+    const leg = (L, z, dk) => { const [h0, k0, an, toe, heel] = L, ta = ang(h0, k0), sa = ang(k0, an), n = [Math.sin(ta), -Math.cos(ta)]; gr = z > 0 ? 3 : 4;
+      chain([h0, lerp2(h0, k0, 0.36)], [8, 8], z, 10, dk + 0.04); chain([lerp2(h0, k0, 0.34), k0], [7.4, 5], z, 1, dk); ell([lerp2(h0, k0, 0.6)[0] + n[0] * 1.8, lerp2(h0, k0, 0.6)[1] + n[1] * 1.8], 9, 5.2, ta, z + 1.6, 1, dk, 5.2); // (cloth over the top of the thigh)
+      gr = 0; const top = lerp2(h0, k0, 0.72); cap([top[0] + n[0] * 5.6, top[1] + n[1] * 5.6], [top[0] - n[0] * 5.6, top[1] - n[1] * 5.6], 1.7, 1.7, z + 6, 8, dk); // the gold rim of her boot
+      gr = z > 0 ? 6 : 4; chain([top, k0], [6.4, 5.8], z + 1.4, 3, dk); chain([k0, lerp2(k0, an, 0.3), an], [5.4, 5.6, 3.2], z + 1.2, 3, dk); ell([lerp2(k0, an, 0.28)[0] - 2.6, lerp2(k0, an, 0.28)[1]], 7.4, 4.2, sa, z + 1, 3, dk + 0.03, 4); // cuisse, greave, the calf
+      gr = 0; ell([k0[0] + 1, k0[1]], 5.4, 4.8, 0, z + 5, 3, dk, 4); chain([[k0[0] + 4.4, k0[1] - 1], [k0[0] + 8, k0[1] - 3], [k0[0] + 10.5, k0[1] - 8]], [2, 1.3, 0.3], z + 6, 3, dk); cap([k0[0] + 2, k0[1] + 4], [an[0] + 2, an[1] - 3], 1.2, 0.8, z + 7, 3, dk - 0.06); // the knee, its spike, the ridge of the shin
+      ell(an, 3.9, 3.5, 0, z + 2, 3, dk); chain([an, lerp2(an, toe, 0.5), toe, [toe[0] + 5, toe[1] + 0.6]], [3.6, 3.2, 2, 0.3], z + 2, 3, dk); cap([an[0] - 2.4, an[1] + 1.5], heel, 1.9, 0.6, z, 3, dk); };                 // the pointed sabaton and the spike of its heel
+
+    // hair: a black mane with a violet sheen, swept back from the crown and down behind her shoulders in long locks
+    const hs = Math.sin(ph * 1.57 + 0.6) * 2.2 + (atk === 1 ? -3 : atk === 2 ? 4 : 0), hairPts = [Hp(-5, -4), Hp(-12, 4), T0(-18 + hs * 0.3, -119), T0(-24 + hs * 0.6, -106), T0(-28 + hs, -94), T0(-34 + hs * 1.3, -84)];
+    LAY.at('mane'); gr = 0; for (const [dx, dy, r, z, d, e] of [[2, 3, 0.8, -14, 0.1, 6], [-2, -2, 0.7, -12, 0.04, -7], [0, 0, 1, -9, 0, 0]]) chain(hairPts.map(([x, y], i) => [x + dx * (i / 2), y + dy * (i / 2) + (i > 3 ? e : 0)]), [7, 6.8, 5.6, 4.4, 2.8, 0.4].map((q) => q * r), z, 6, d);
+    LAY.at('armF', { lift: 0.5 }); gr = 0; ell(FS, 7, 6, -0.3, -13, 3, 0.16); arm(FS, FE, FH, -18, 0.16); hand(FH, atk === 1 ? -0.7 : ang(FE, FH), -15, 0.16, true);
+    LAY.at('legF', { lift: 0.5 }); leg(LG.far, -12, 0.16); LAY.at('legN'); leg(LG.near, 9, 0);
+    // the train: a long skirt of dark cloth flaring back from her hips to the ground, slit open at the front, its folds rounding toward you
     const tr = sw * 2 + (atk === 1 ? -2 : atk === 2 ? 3 : 0);
-    bake((ng) => polyFill(ng, [T0(11, -84), T0(-13, -85), T0(-18, -74), T0(-22, -54), T0(-27 + tr * 0.5, -30), T0(-35 + tr, -8), T0(-42 + tr, -1), T0(-33 + tr, -3), T0(-27 + tr, -1), T0(-19, -4), T0(-12, -2), T0(-6, -9), T0(-2, -24), T0(2, -44), T0(6, -62), T0(9, -76)], '#300c16'), -2, null, 1);
-    // the body: hips, a narrow iron-corseted waist, a breastplate; bare crimson shoulders, collarbones and back
-    ell(T0(0, -80), 12, 9.5, 0.05, 0, 1, 0.05);
-    const corsetP = cap(T0(1, -84), T0(3, -102), 7.4, 8.6, 2, 3, 0);
-    const chestP = ell(T0(3, -111), 10, 9.5, -0.15, 1, 3, 0, 9);
-    const bustP = ell(T0(10, -111.5), 6, 5.6, 0, 6, 3, 0, 6);
-    ell(T0(-5, -108), 7, 10, 0.15, -1, 3, 0.06);
-    ell(T0(-4, -120), 8, 6, -0.1, 0, 1, 0.04);                                               // shoulder blades
-    ell(T0(4, -121), 8.5, 5.5, -0.2, 3, 1);                                                  // collarbones, upper chest
-    cap(T0(5, -124), HD, 4, 3.6, 2, 1);                                                      // neck
-    // the hip wrap over the top of the train (a pointed peplum), an iron belt with a gold ring buckle, and her chains:
-    // two swags looped round her hips, hooks hanging from them
-    bake((ng) => polyFill(ng, [T0(12, -85), T0(-14, -86), T0(-19, -76), T0(-17, -68), T0(-11, -71), T0(-6, -64), T0(-1, -70), T0(4, -66), T0(8, -73), T0(13, -76)], '#300c16'), 19, null, 1);
-    cap(T0(-14, -85), T0(13, -84), 2.6, 2.6, 20, 3, 0);
-    const buckleP = ell(T0(5, -84), 3.4, 3.4, 0, 22, 8, 0);
-    const swag = (x0, x1, y0, droop, z) => { const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(T0(x0 + (x1 - x0) * t + Math.sin(ph * 1.57 + t * 3) * 0.6, y0 + droop * Math.sin(Math.PI * t))); }
-      for (let i = 0; i < 8; i++) cap(pts[i], pts[i + 1], 1.3, 1.3, z, 7, 0); return pts; };
-    const sw1 = swag(11, -14, -82, 9, 21), sw2 = swag(11, -15, -81, 17, 22);
-    const skirtEnds = [];
-    for (const [pts, j, L] of [[sw2, 3, 10], [sw2, 6, 14], [sw1, 5, 8]]) { const p0 = pts[j], p1 = [p0[0] + Math.sin(ph * 1.57 + j) * 1.2, p0[1] + L]; cap(p0, p1, 1.2, 1.1, 23, 7, 0); skirtEnds.push(p1); }
-    if (!P2) cap(T0(-7, -120), T0(12, -86), 1.6, 1.6, 13, 7, 0);                             // a chain bound across her body (broken when unchained)
-    // the head: a narrow skull, high cheekbones, a sharp nose and chin, a long pointed ear
-    ell(HD, 8.4, 9.8, 0, 4, 1);
-    cap(Hp(1, 4), Hp(6.8, 8), 4.6, 2, 5, 1); ell(Hp(7, 7.6), 2, 2, 0, 6, 1);
-    cap(Hp(7, -0.8), Hp(9.6, 2.2), 1.3, 0.7, 8, 1); ell(Hp(4.2, 2), 3, 2.4, 0, 8, 1);
-    cap(Hp(2, -3.6), Hp(7.8, -2.6), 1.5, 1.1, 8, 1);                                         // brow
-    ell(Hp(-3, -3.5), 8.4, 8, 0, 2, 6, 0);                                                   // the hair over her skull
-    cap(Hp(-2.5, 0), Hp(-10.5, -6), 1.9, 0.3, 7, 1, 0.05);                                   // ear
-    // horns: thick at the root, ridged, sweeping back from the brow in a crescent and curling up at the tips
-    const horn = (ox, oy, z, dk, L, sc) => { const n = 22, pts = []; let x = HD[0] + ox, y = HD[1] + oy, a = -1.62;
-      for (let i = 0; i <= n; i++) { pts.push([x, y]); const t = i / n; a += t < 0.55 ? -0.092 : 0.062; x += (Math.cos(a) * L) / n; y += (Math.sin(a) * L) / n; }
-      for (let i = 0; i < n; i++) cap(pts[i], pts[i + 1], (4.2 - (i / n) * 3.6) * sc, (4.2 - ((i + 1) / n) * 3.6) * sc, z + (i / n) * 2, 2, dk);
-      return pts; };
-    const hornFar = horn(-1.5, -8, -1, 0.38, P2 ? 42 : 37, P2 ? 1.08 : 1);
-    const hornPts = horn(1, -7, 8, 0, P2 ? 47 : 41, P2 ? 1.15 : 1);
-    // the crown: a gold band round the brow, black iron spikes rising from it (taller, and burning, when unchained)
-    const crownP = cap(Hp(-6, -6), Hp(6.5, -6.6), 1.5, 1.5, 11, 8, 0);
-    const spikeTips = [];
-    for (const [ox, a, L] of [[-4.5, -1.95, 8], [-1, -1.72, 12], [2.6, -1.55, 10], [5.6, -1.35, 7]]) { const L2 = P2 ? L * 1.45 : L, b0 = Hp(ox, -7), b1 = [b0[0] + Math.cos(a) * L2, b0[1] + Math.sin(a) * L2];
-      cap(b0, b1, 1.4, 0.3, 11, 3, 0); spikeTips.push(b1); }
-    // near arm in front: the spiked pauldron (gold-rimmed), a bare arm, the chain-wound forearm, the clawed hand on the whip
-    const pauldP = ell(NS, 9, 6.8, -0.35, 24, 3, 0, 6);
-    for (const [a, b] of [[[-3, -4], [-8, -17]], [[2, -5], [1, -19]], [[6, -3], [12, -13]]]) cap([NS[0] + a[0], NS[1] + a[1]], [NS[0] + b[0], NS[1] + b[1]], 2, 0.3, 26, 3, 0);
-    cap(NS, NE, 4.1, 3.5, 22, 1); const nearFore = cap(NE, NH, 3.5, 2.7, 23, 7); ell(NH, 3.2, 2.9, 0, 24, 1);
-    const hd = Math.atan2(NH[1] - NE[1], NH[0] - NE[0]);
-    for (let i = 0; i < 3; i++) { const o = (i - 1) * 1.7; cap([NH[0] + Math.cos(hd) * 2 - Math.sin(hd) * o, NH[1] + Math.sin(hd) * 2 + Math.cos(hd) * o], [NH[0] + Math.cos(hd) * 5.5 - Math.sin(hd) * o * 1.2 + 1, NH[1] + Math.sin(hd) * 5.5 + Math.cos(hd) * o * 1.2 + 1.5], 0.85, 0.2, 25, 4, 0); }
-    const wristN = lerp2(NE, NH, 0.82), wristF = lerp2(FE, FH, 0.82);
-    if (P2) { ell(wristN, 3.9, 3.6, 0, 25, 3, 0); ell(wristF, 3.5, 3.2, 0, -17, 3, 0.36); } // the broken shackles
-    const trimParts = new Set([pauldP, bustP, chestP]), wrapParts = new Set([farFore, nearFore]);
+    LAY.at('robe', { zs: 1 }); gr = 0; for (const [x0, x1, y1, r0, r1, z] of [[-13, -48 + tr, -3, 4.6, 5, -10], [-12, -39 + tr, 0, 5.6, 9, -6], [-8, -27 + tr * 0.8, -2, 6, 5.6, -4], [-6, -19 + tr * 0.6, 0, 6.4, 8.6, 1], [-1, -7 + tr * 0.4, -6, 6, 5, 2], [1, 1 + tr * 0.2, -20, 6, 5, 5], [6, 5 + tr * 0.2, -44, 5, 2.6, 6]]) { const a = T0(x0, -84), b = T0(x1, y1 - r1 * 0.9), m = [lerp2(a, b, 0.5)[0] + (x0 - x1) * 0.24, lerp2(a, b, 0.5)[1]], pts = G.volCurve(a, m, b, 6); pts.forEach((p, i) => { if (i < 6) cap(p, pts[i + 1], r0 + (r1 - r0) * i / 6, r0 + (r1 - r0) * (i + 1) / 6, z, 10, 0); }); }
+
+    // ---------------- the body: hips, a waist drawn in by an iron corset, a breastplate; bare crimson shoulders ----------------
+    const PLT = []; LAY.at('torso', { zs: 1.15 }); gr = 1; ell(T0(0, -81), 12.5, 10, 0.05, 1, 10); chain([T0(-2, -122), T0(5, -122)], [8, 8], 2, 1, 0); ell(T0(-8, -117), 6.6, 9.5, 0.2, 1, 1, 0.02); ell(T0(8, -120), 6.4, 4.2, 0.25, 5, 1); // shoulders, back, collarbones
+    gr = 8; for (const p of [ell(T0(-1, -86), 10.6, 6, 0, 3, 3, 0, 9), ell(T0(0.5, -93), 8.2, 6.4, 0, 3, 3, 0, 7.4), ell(T0(1, -101), 8.8, 6.6, 0, 3, 3, 0, 8), ell(T0(-5, -107), 8, 9, 0.2, 3, 3, 0.03, 8)]) PLT[p] = 1;                                     // the corset, laced in at the waist
+    gr = 0; for (const [x, y, rx, ry, z, d] of [[13, -112, 6.6, 6, 6, 0.03], [5, -111.5, 8, 7, 9, 0]]) { ell(T0(x, y), rx, ry, -0.12, z, 3, d, ry); cap(T0(x - rx * 0.8, y - ry * 0.55), T0(x + rx * 0.8, y - ry * 0.75), 1.1, 1.1, z + ry * 0.8, 8, d); }               // the breastplate, gold at its lip
+    chain(G.volCurve(T0(12, -108), T0(9, -96), T0(9, -86), 5), [1.6, 1.3, 1.3, 1.3, 1.5, 1.7], 11, 8, 0);                                                        // a gold seam down the front of the corset
+    LAY.at('neck'); gr = 1; chain([T0(3, -122), T0(5, -131), Hp(-1, 4)], [5, 3.8, 4], 3, 1, 0); gr = 0; for (const y of [-128, -131]) cap([T0(1, y)[0], T0(1, y)[1]], T0(9, y + 1.6), 1.4, 1.4, 6, 3, 0);  // a high iron collar
+    // the wrap over the top of the train, an iron belt with a gold ring, and her chains: two swags looped round her hips
+    LAY.at('torso', { zs: 1.15 }); gr = 0; for (const [x, w, y1, z, d] of [[-12, 6, -64, 8, 0.05], [-5, 6.6, -57, 13, 0], [3, 6.4, -61, 15, 0], [10, 5.4, -67, 12, 0.04]]) { const a = T0(x * 0.85, -85), b = T0(x * 1.1, y1); cap(a, lerp2(a, b, 0.6), w * 0.85, w, z, 10, d); cap(lerp2(a, b, 0.6), b, w, 0.7, z, 10, d); }
+    chain(G.volCurve(T0(-13, -86), T0(1, -81), T0(14, -86), 6), [2.8, 3, 3.2, 3.2, 3.2, 3, 2.6], 20, 3, 0);
+    LAY.at('chains', { slide: true, t: 0.8 }); ell(T0(7, -83.5), 4.6, 4.6, 0, 22, 8, 0); ell(T0(7, -83.5), 2.2, 2.2, 0, 26, 9, 0);
+    const links = (pts, z, r = 1) => pts.forEach((p, i) => { if (!i) return; const a = pts[i - 1], f = ang(a, p), c = lerp2(a, p, 0.5), L = Math.hypot(p[0] - a[0], p[1] - a[1]) * 0.62; if (i % 2) { ell(c, L, 2.1 * r, f, z, 7, 0, 1.4); ell(c, L * 0.5, 0.8 * r, f, z + 1, 9, 0, 0.8); } else cap(a, p, 1.05 * r, 1.05 * r, z + 1, 7, 0); }); // a chain, link by link: face on, edge on
+    const swag = (x0, x1, y0, droop, z, n) => { const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(T0(x0 + (x1 - x0) * t + Math.sin(ph * 1.57 + t * 3) * 0.6, y0 + droop * Math.sin(Math.PI * t))); } links(pts, z); return pts; };
+    const sw1 = swag(12, -13, -82, 10, 23, 8), sw2 = swag(12, -15, -80, 21, 24, 11), skirtEnds = [];
+    for (const [pts, j, L] of [[sw2, 4, 13], [sw2, 8, 18], [sw1, 5, 9]]) { const p0 = pts[j], n = Math.round(L / 4), q = []; for (let i = 0; i <= n; i++) q.push([p0[0] + Math.sin(ph * 1.57 + j) * 1.2 * i / n, p0[1] + L * i / n]); links(q, 25); const e = q[n]; chain([e, [e[0], e[1] + 2.4], [e[0] + 2.6, e[1] + 4.6], [e[0] + 4.4, e[1] + 1.6]], [1.2, 1.2, 1.1, 0.3], 26, 7, 0); skirtEnds.push(e); }  // hooks hanging from them
+    LAY.at('torso', { zs: 1.15 }); if (!P2) { const q = []; for (let i = 0; i <= 10; i++) q.push(lerp2(T0(-9, -121), T0(14, -88), i / 10)); links(q, 18, 1.15); }                             // a chain bound across her body (broken when unchained)
+
+    // ---------------- head: a long, high-boned face, a crown, horns swept back like a gazelle's ----------------
+    LAY.at('head'); gr = 0; ell(Hp(-3.4, -2.6), 9, 9, 0, 2, 6, 0, 7.6); gr = 9; ell(HD, 8, 9.4, 0, 4, 1, 0, 8); ell(Hp(2.4, 3), 6, 6.8, 0.1, 5, 1, 0, 6);                                              // the skull, the hair over it, the face
+    ell(Hp(3.6, 1.9), 3.8, 2.3, 0.35, 10, 1, -0.03, 2.4); chain([Hp(0.5, 7), Hp(6, 9.4)], [3.6, 2.2], 6, 1, 0.02); ell(Hp(7, 9.2), 2.1, 1.9, 0, 7, 1);                                                    // cheekbone, jaw, chin
+    chain([Hp(6.4, -2.6), Hp(8.8, 0.6), Hp(10.6, 3)], [1.7, 1.5, 1.3], 8, 1, -0.02); ell(Hp(8.4, 5.6), 1.9, 1.2, 0.1, 8, 11); cap(Hp(1.6, -4), Hp(8, -3.2), 1.7, 1.3, 10, 1, 0);                             // nose, lips, brow
+    gr = 0; chain([Hp(-2, 0.6), Hp(-9, -2.6), Hp(-15, -8)], [2.3, 1.7, 0.3], 10, 1, 0.02); ell(Hp(-2.6, 4), 1.2, 1.2, 0, 12, 8);                                                                     // a long pointed ear, a ring in it
+    chain([Hp(-1, -8), Hp(-3.6, -1), Hp(-4.4, 8), Hp(-7.4, 16)], [3.4, 2.9, 2.2, 0.4], 8, 6, 0);                                                                                                       // a lock falling before the ear
+    const HNP = [], horn = (ox, oy, z, dk, L, sc) => { const n = 22, pts = []; let x = HD[0] + ox, y = HD[1] + oy, a = -1.7; for (let i = 0; i <= n; i++) { pts.push([x, y]); const t = i / n; a += t < 0.5 ? -0.105 : 0.085; x += (Math.cos(a) * L) / n; y += (Math.sin(a) * L) / n; }
+      gr = 0; for (let i = 0; i < n; i++) { const w = (t) => (4.9 * Math.pow(1 - t, 0.75) + 0.3) * sc; HNP[cap(pts[i], pts[i + 1], w(i / n), w((i + 1) / n), z + (i / n) * 2, 2, dk)] = i; } return pts; };
+    LAY.at('horn', { z: -0.45, mirror: false }); const hornFar = horn(1, -8, -5, 0.2, P2 ? 46 : 41, P2 ? 1.08 : 1); LAY.at('horn', { z: 0.45, mirror: false }); const hornPts = horn(-2, -7, 9, 0, P2 ? 52 : 46, P2 ? 1.15 : 1);
+    LAY.at('hat'); gr = 0; chain(G.volCurve(Hp(-8, -6), Hp(1, -4), Hp(8.4, -7), 5), [1.7, 1.9, 2, 2, 1.9, 1.5], 12, 8, 0); const spikeTips = []; // the crown: a gold band round the brow, black iron spikes rising from it (taller, and burning, when unchained)
+    for (const [ox, a, L] of [[-6, -2.0, 9], [-1.6, -1.8, 13], [3, -1.55, 15], [7, -1.25, 10]]) { const L2 = P2 ? L * 1.4 : L, b0 = Hp(ox, -7), b1 = [b0[0] + Math.cos(a) * L2, b0[1] + Math.sin(a) * L2]; chain([b0, lerp2(b0, b1, 0.35), b1], [1.6, 2.1, 0.3], 13, 3, 0); spikeTips.push(b1); }
+
+    // near arm in front: a bare arm, the chain-wound forearm, the clawed hand on the whip, under a spiked pauldron of three gold-rimmed plates
+    LAY.at('armN'); arm(NS, NE, NH, 20, 0); const hd = ang(NE, NH), pa = atk === 1 ? -0.7 : ang(NS, NE) - 1.57, pc = Math.cos(pa * 0.5), ps = Math.sin(pa * 0.5), Q = (x, y) => [NS[0] + x * pc - y * ps, NS[1] + x * ps + y * pc]; gr = 0;
+    for (const [y, rx, ry, z] of [[6.5, 6.4, 4.4, 22], [2.4, 7.8, 5, 24], [-2.6, 8.4, 6, 26]]) { ell(Q(-0.6, y), rx, ry, pa * 0.5, z, 3, 0, 5); chain(G.volCurve(Q(-rx * 0.86, y + ry * 0.4), Q(-0.6, y + ry * 1.25), Q(rx * 0.72, y + ry * 0.4), 4), [0.8, 1.1, 1.2, 1.1, 0.8], z + 3.4, 8, 0); }
+    for (const [x, y, dx, dy, r] of [[-5.6, -4, -6.5, -8, 2.8], [-0.6, -6.6, -3.4, -13, 3.4], [4.2, -5, 0.4, -8.5, 2.7]]) { const p = Q(x, y); chain([p, Q(x + dx * 0.36, y + dy * 0.5), Q(x + dx, y + dy)], [r, r * 0.66, 0.3], atk === 1 && x < -1 ? 17 : 29, 3, 0); } // three stout spikes along its crest
+    hand(NH, hd, 24, 0, false);
+    const wristN = lerp2(NE, NH, 0.86), wristF = lerp2(FE, FH, 0.86);
+    if (P2) { const cuff = (E, H0, z, dk) => { const f = ang(E, H0), m = [Math.sin(f), -Math.cos(f)]; for (const [t, r, w, d] of [[0.8, 3.5, 1.5, 3], [0.89, 3.2, 1.9, 4], [0.98, 3, 1.4, 3]]) { const p = lerp2(E, H0, t); cap([p[0] + m[0] * r, p[1] + m[1] * r], [p[0] - m[0] * r, p[1] - m[1] * r], w, w, z + d, 3, dk); } }; cuff(NE, NH, 23, 0); LAY.at('armF', { lift: 0.5 }); cuff(FE, FH, -16, 0.1); } // the broken shackles, still locked on her wrists
 
     // ---------------- shade ----------------
-    const SK = P2 ? SK2 : SK1, core = T0(4, -104), coreP = [core[0] * k, core[1] * k], CELL = 5.4 * k * 1.9;
-    const seamParts = new Set([corsetP, chestP]);
-    const img = g.getImageData(0, 0, PW, PH);
-    V.shade(img, (i, x, y, b, m) => {
-      const pu = V.Uc[i] / k, pv = V.Vc[i] / k, part = V.PART[i], nz = V.NZ[i];
-      b += 0.12 * Math.pow(1 - nz, 2) * Math.max(0, -V.NX[i] * 0.3 + V.NY[i]); // hellfire bounce light from below
-      if (m === 1) {
-        b += (VN(pu * 0.25 + part * 3.1, pv * 0.25, 7) - 0.5) * 0.12;
-        let col = SK[Math.max(0, Math.min(7, Math.floor(b * 8)))];
-        if (P2) { // her unchained skin is cracked through, the cracks running molten
-          const cu = V.Uc[i] / CELL, cvv = V.Vc[i] / CELL + part * 13.7, gu = Math.floor(cu), gv = Math.floor(cvv);
-          let f1 = 9, f2 = 9, id1 = 0, id2 = 0;
-          for (let j = -1; j <= 1; j++) for (let q = -1; q <= 1; q++) { const gx = gu + j, gy = gv + q, fx = gx + H1(gx, gy, 1), fy = gy + H1(gx, gy, 2), d = Math.hypot(cu - fx, cvv - fy);
-            if (d < f1) { f2 = f1; id2 = id1; f1 = d; id1 = gx * 7919 + gy; } else if (d < f2) { f2 = d; id2 = gx * 7919 + gy; } }
-          const edge = f2 - f1, heat = Math.max(0, 1 - Math.hypot(x - coreP[0], y - coreP[1]) / (40 * k));
-          const seam = H1(Math.min(id1, id2), Math.max(id1, id2), 5) < 0.2 + heat * 0.5 && V.DARK[i] < 0.3;
-          if (edge < 0.06 && seam) col = edge < 0.028 ? MOL[3 + (heat > 0.6 ? 1 : 0)] : MOL[2];
-          else if (edge < 0.11 && seam) col = edge < 0.085 ? MOL[1] : MOL[0];
-        }
-        return col;
-      }
-      if (m === 2) { // obsidian horn with growth ridges, a red sheen on the lit side
-        const ring = pu % 2.6 < 0.7; let col = HN[Math.max(0, Math.min(6, Math.floor(b * 7) - (ring ? 1 : 0)))];
-        if (P2 && ring && b > 0.55 && H1(x, y, 9) < 0.14) col = MOL[1];
-        return col;
-      }
-      if (m === 3) { // blackened iron: hard highlights, gold-rimmed edges, molten seams laced across the corset, rivets
-        if (trimParts.has(part) && nz < 0.3 && V.DARK[i] < 0.2) return GD[Math.max(0, Math.min(6, Math.floor(b * 7) + 1))];
-        if (seamParts.has(part) && Math.abs(((pv + 60) % 6.2) - 3.1) < 0.45 && nz > 0.25) return P2 ? MOL[3] : MOL[1];
-        if (seamParts.has(part) && Math.abs(((pu + 40) % 7) - 3.5) < 0.4 && Math.abs(((pv + 60) % 6.2) - 3.1) < 1.4 && nz > 0.3) return P2 ? MOL[2] : MOL[0];
-        let ri = Math.max(0, Math.min(6, Math.floor(b * 7)));
-        if (b > 0.86 && nz > 0.5) ri = 7;
-        return IR[ri];
-      }
-      if (m === 4) return CL[Math.max(0, Math.min(3, Math.floor(b * 4)))];
-      if (m === 8) { let ri = Math.max(0, Math.min(6, Math.floor(b * 7))); if (b > 0.85 && nz > 0.55) ri = 6; return GD[ri]; } // gold
-      if (m === 5) { // baked: the cloth hangs in folds from her hips and darkens to a ragged hem; the fire webbing flickers
-        if (BK[i] === 1) { const hx = (cx + 0) * k, hy = (by - 84) * k, ang = Math.atan2(x - hx, y - hy), dd = Math.hypot(x - hx, y - hy) / k;
-          const fold = Math.sin(ang * 26 + Math.sin(dd * 0.08) * 1.5), hem = clamp01((dd - 60) / 30), lift = (x - hx) / k > 4 ? 0.6 : 0;
-          let ri = Math.round(2.2 + fold * 1.5 - hem * 1.3 + lift + (H1(x, y, 3) - 0.5) * 0.6);
-          if (P2 && hem > 0.55 && H1(x >> 1, y >> 1, 11) < (hem - 0.55) * 1.6) return MOL[(H1(x, y, 12) * 3) | 0];
-          return CLOTH[Math.max(0, Math.min(5, ri))]; }
-        const r0 = MC[i * 3], g0 = MC[i * 3 + 1], b0 = MC[i * 3 + 2], fl = (VN(x * 0.3, y * 0.3 + ph * 2, 8) - 0.5) * 0.5;
-        return [Math.min(255, r0 * (1 + fl)), Math.min(255, g0 * (1 + fl * 1.4)), Math.min(255, b0 * (1 + fl))];
-      }
-      if (m === 6) { // hair: fine strands running down the lock, a cold violet sheen where the light catches
-        const strand = Math.floor(V.Vc[i] / (0.9 * k)), hv = H1(strand, part, 3), along = (pu + hv * 9) % 5;
-        let ri = Math.max(0, Math.min(6, Math.floor((b + (hv - 0.5) * 0.3) * 7)));
-        if (along < 0.8) ri = Math.max(0, ri - 2); else if (along > 4.3 && b > 0.5) ri = Math.min(6, ri + 1);
-        return HR[ri];
-      }
-      if (m === 7) { // chain: links alternate side-on (a bar) and face-on (a ring with its hole), each with a gap
-        if (wrapParts.has(part) && (pu + pv * 0.45 + 40) % 4.4 > 2.1) return SK[Math.max(0, Math.min(7, Math.floor((b - V.DARK[i] * 0) * 8)))]; // her bare arm between the turns of chain
-        const L = 2.3, f = pu / L, li = Math.floor(f), fr = f - li, hot = P2;
-        if (fr < 0.1) return hot ? MOL[0] : IR[0];
-        let lv;
-        if (li % 2) lv = nz > 0.78 && fr > 0.25 && fr < 0.8 ? -0.5 : b;   // face-on: the dark hole through the ring
-        else lv = nz > 0.5 ? b + 0.15 : b - 0.15;                          // side-on: a bright bar
-        if (hot) return MOL[Math.max(0, Math.min(4, Math.floor(lv * 5 + 0.6)))];
-        return IR[Math.max(0, Math.min(7, Math.floor(lv * 8)))];
-      }
-      return null;
-    }, { outline: [8, 3, 4] });
+    const SK = (P2 ? ['#16040a', '#2a080d', '#451014', '#64181a', '#872426', '#ab3632', '#cc5142', '#e8785a', '#ffab80'] : ['#1a050c', '#320a12', '#50121a', '#721c22', '#96292c', '#b83c38', '#d65a4a', '#ee8468', '#ffb894']).map(hexA);
+    const IRN = ['#09090c', '#15151b', '#24242d', '#373742', '#50505e', '#71717f', '#9a9aaa', '#c8c8d6', '#f4f4fc'].map(hexA), HNR = ['#0c0807', '#1e1411', '#35241c', '#523a2a', '#74553c', '#987354', '#bd9670', '#dfbd94'].map(hexA);
+    const HRR = ['#050408', '#0d0b13', '#181521', '#262233', '#3a344c', '#564e6e', '#7e769a'].map(hexA), GDR = ['#2c1606', '#5a320c', '#8c5a18', '#bc8828', '#e2b548', '#f8dc84', '#fff6cc'].map(hexA), CLR = ['#120a0c', '#2a1a1e', '#4a3238', '#7c5c64', '#c0a0a4'].map(hexA);
+    const CLO = ['#0d0308', '#1c0610', '#300a19', '#470f22', '#64182e', '#86283f', '#ab4458'].map(hexA), MOLR = ['#5a1000', '#a82e04', '#ea6612', '#ffa030', '#ffd070', '#fff6d0'].map(hexA), R = G.volRamp, HOT = hexA('#ff6a22');
+    const core = T0(4, -104), CELL = 5.4 * 1.9, img = g.createImageData(PW, PH), { Uc, Vc, PART, DARK, NX, NY, NZ } = V;
+    G.volShade(V, img, (i, x, y, b, m) => {
+      const pu = Uc[i] / k, pv = Vc[i] / k, part = PART[i], nz = NZ[i], back = Math.pow(1 - nz, 2) * Math.max(0, NX[i] * 0.7 + NY[i] * 0.6) * (P2 ? 0.8 : 0.45) * (1 - DARK[i] * 2), glow = (c) => (back > 0.02 ? mix3(c, HOT, Math.min(0.55, back)) : c); // hellfire along her shadowed side
+      if (m === 1) { if (GRP[part] === 9) b = 0.45 + (b + V.SH[i] * 0.22 - 0.45) * 1.2 + 0.09; let col = R(SK, b + 0.02);
+        if (P2 && GRP[part] !== 9) { // her unchained skin is cracked through, the cracks running molten
+          const cu = pu / CELL, cvv = pv / CELL + part * 13.7, gu = Math.floor(cu), gv = Math.floor(cvv); let f1 = 9, f2 = 9, id1 = 0, id2 = 0;
+          for (let j = -1; j <= 1; j++) for (let q = -1; q <= 1; q++) { const gx = gu + j, gy = gv + q, d = Math.hypot(cu - gx - H1(gx, gy, 1), cvv - gy - H1(gx, gy, 2)); if (d < f1) { f2 = f1; id2 = id1; f1 = d; id1 = gx * 7919 + gy; } else if (d < f2) { f2 = d; id2 = gx * 7919 + gy; } }
+          const edge = f2 - f1, heat = Math.max(0, 1 - Math.hypot(x / k - core[0], y / k - core[1]) / 46), seam = H1(Math.min(id1, id2), Math.max(id1, id2), 5) < 0.25 + heat * 0.5 && DARK[i] < 0.1;
+          if (edge < 0.1 && seam) return edge < 0.05 ? MOLR[4] : MOLR[3]; if (edge < 0.18 && seam) col = mix3(col, MOLR[2], 0.5); }
+        return glow(col); }
+      if (m === 11) return b > 0.62 ? [170, 36, 66] : [70, 8, 30];                                                                 // dark lips
+      if (m === 2) { const t = HNP[part]; return glow(mix3(R(HNR, b - (t % 2 ? 0.13 : -0.02)), P2 ? MOLR[2] : HNR[1], t > 16 ? (t - 16) * (P2 ? 0.1 : 0.05) : 0)); }                                    // ridged horn, darkening to the tip
+      if (m === 3) { let q = b * 1.04; if (b > 0.74) q += 0.07; if (PLT[part]) { const wx = x / k - T0(0, 0)[0], wy = y / k - T0(0, 0)[1]; if (Math.abs(((wy + (wx - 1) * (wx - 1) * 0.045 + 200) % 7.6) - 3.8) < 0.7) return P2 ? MOLR[3] : R(IRN, q - 0.22); if (Math.abs(((wx + 200 + wy * 0.1) % 5.6) - 2.8) < 0.6) q -= 0.1; } return glow(R(IRN, q)); } // plate armour: hard highlights; the corset in bands
+      if (m === 4) return glow(R(CLR, b * 1.1));
+      if (m === 8) return glow(R(GDR, b * 1.05 + 0.05));
+      if (m === 9) return P2 ? MOLR[0] : [12, 9, 12];
+      if (m === 10) { const hem = clamp01((y / k - (by - 26)) / 26); b += (VN(x / k * 0.5, y / k * 0.1, 5) - 0.5) * 0.1 - hem * 0.1; if (P2 && hem > 0.45 && H1(x >> 1, y >> 1, 11) < (hem - 0.45) * 0.9) return MOLR[1 + ((H1(x, y, 12) * 3) | 0)]; return glow(R(CLO, b * 0.8 - 0.02)); } // the cloth
+      if (m === 6) { const st = Math.floor(pv / 1.1), hv = H1(st, part & 3, 3); return glow(R(HRR, b * 0.95 + (hv - 0.5) * 0.26)); }
+      if (m === 7) { const cl = coils[part], q = cl ? b * 0.98 - (cl === 3 ? 0.16 : cl === 2 ? 0.1 : 0) + (cl === 1 && b > 0.66 ? 0.12 : 0) : b * 1.1 + 0.05 + (b > 0.7 ? 0.14 : 0); return P2 && (V.DEP[i] < 0 || GRP[part] === 0) ? R(MOLR, 0.18 + b * 0.85) : R(IRN, q); }
+      if (m === 5) { const r0 = MC[i * 3], g0 = MC[i * 3 + 1], b0 = MC[i * 3 + 2], fl = (VN(x * 0.3, y * 0.3 + ph * 2, 8) - 0.5) * 0.5; return [Math.min(255, r0 * (1 + fl)), Math.min(255, g0 * (1 + fl * 1.4)), Math.min(255, b0 * (1 + fl))]; } // the webbing flickers
+      return null; }, { grp: GRP, outline: [10, 4, 7], reach: 14, melt: 3.4, shadow: 0.4 });
+    const RAMP = { 2: HNR, 3: IRN, 4: CLR, 6: HRR, 7: P2 ? MOLR : IRN, 8: GDR, 10: CLO }; LAY.paint(img, V.MAT, V.PART, (m, b) => (m === 9 ? [14, 8, 10] : R(RAMP[m] || SK, b)));
     g.putImageData(img, 0, 0);
-    // details drawn on top before the finish (so they get the outline): hooks on the skirt chains and the wing tips
-    const hook = (p, a, s, cA, cB) => { const [x, y] = P2px(p), ux = Math.cos(a), uy = Math.sin(a), S2 = s * k;
-      g.strokeStyle = cB; g.lineWidth = Math.max(1, 1.2 * k); g.beginPath(); g.moveTo(x, y); g.lineTo(x + ux * S2 * 1.6, y + uy * S2 * 1.6);
-      g.arc(x + ux * S2 * 1.6 - uy * S2 * 0.8, y + uy * S2 * 1.6 + ux * S2 * 0.8, S2 * 0.8, a - Math.PI / 2, a + Math.PI * 0.7, false); g.stroke();
-      g.fillStyle = cA; g.fillRect(Math.round(x + ux * S2 * 1.2), Math.round(y + uy * S2 * 1.2), 1, 1); };
-    skirtEnds.forEach((p, i) => { if (i < 3) hook(p, Math.PI / 2, 2, P2 ? '#ffe070' : '#c4c8d4', P2 ? '#ff7a1a' : '#4a4650'); });
-    for (const [p, a] of wingTips) hook(p, a, 3.2, '#fff0b0', '#ff8a20');
 
     // ---------------- finish, then the glow that sits on top ----------------
-    A.finish(cv, { seed: 517 + ph * 3 + atk * 11 + (P2 ? 77 : 0) + (noWhip ? 5 : 0), noise: 0.02, grad: 0 });
+    A.finish(cv, { seed: 517 + ph * 3 + atk * 11 + (P2 ? 77 : 0) + (noWhip ? 5 : 0), noise: 0.015, grad: 0 });
     const dot = (p, c2, w = 1, h = 1) => { const [x, y] = P2px(p); g.fillStyle = c2; g.fillRect(Math.round(x), Math.round(y), w, h); };
-    { // eyes: a slit of burning amber under the brow (white-gold when unchained), a dark lip
-      const [ex, ey] = P2px(Hp(5.4, -1.3)).map(Math.round); g.fillStyle = '#0a0204'; g.fillRect(ex - 2, ey - 1, 5, 1);
-      g.fillStyle = P2 ? '#fffbe0' : '#ffb020'; g.fillRect(ex - 1, ey, 3, 1); g.fillStyle = P2 ? '#ffd070' : '#ff6a10'; g.fillRect(ex + 2, ey, 1, 1);
-      if (P2) { g.fillStyle = 'rgba(255,220,140,0.55)'; g.fillRect(ex - 1, ey + 1, 3, 1); g.fillRect(ex + 3, ey - 1, 3, 1); }
-      const [lx0, ly0] = P2px(Hp(6.6, 4.8)).map(Math.round); g.fillStyle = '#1a0206'; g.fillRect(lx0, ly0, Math.max(2, Math.round(2.2 * k)), 1); }
-    dot(T0(5, -84.6), P2 ? '#fff0b0' : '#ff3a10', 2, 2);                                        // the buckle's molten heart
-    dot(Hp(1.2, -8.2), P2 ? '#fff0b0' : '#ff5a10', 2, 2);                                       // a jewel in the crown
-    if (P2) { // fire: on the crown, at the ends of her hair, at the hooks of her wings; embers rising off her
+    G.Sculpt.eyeM(g, 9 * k); { // the eye: a slit of burning amber under the brow, painted dark round it (white-gold when unchained)
+      const [ex, ey] = P2px(Hp(5.6, -0.7)).map(Math.round); g.fillStyle = '#1c0408'; g.fillRect(ex - 2, ey - 1, 5, 1); g.fillRect(ex - 2, ey, 5, 1);
+      g.fillStyle = P2 ? '#fffbe0' : '#ffc83a'; g.fillRect(ex - 1, ey, 3, 1); g.fillStyle = P2 ? '#ffd070' : '#ff7a18'; g.fillRect(ex + 1, ey, 1, 1);
+      if (P2) { g.fillStyle = 'rgba(255,220,140,0.55)'; g.fillRect(ex + 2, ey - 1, 3, 1); g.fillRect(ex - 1, ey + 1, 3, 1); } }
+    A.part(g, null); dot(T0(7, -84), P2 ? '#fff0b0' : '#ff3a10', 2, 2);                        // the buckle's molten heart
+    dot(Hp(3, -8), P2 ? '#fff0b0' : '#ff5a10', 2, 1); dot(Hp(3, -7), P2 ? '#ffb040' : '#a81a08', 1, 1); // a jewel in the crown
+    G.Sculpt.loose(g); if (P2) { // fire: on the crown, at the ends of her hair, at the hooks of her wings; embers rising off her
       const flame = (bx, byy, h, s) => { for (let i = 0; i < h; i++) { const t = i / h, w = Math.max(1, Math.round((1 - t) * s)), [x, y] = P2px([bx + Math.sin(ph * 1.6 + i * 0.9) * 1.6 * t, byy - i]);
         g.fillStyle = t < 0.3 ? '#fff0b0' : t < 0.65 ? '#ffa030' : '#e04a10'; g.fillRect(Math.round(x) - (w >> 1), Math.round(y), w, 1); } };
       for (const p of spikeTips) flame(p[0], p[1], 9, 3);
+      { const J = T0(-8, -119); A.part(g, 'glow', { root: [J[0] * k, J[1] * k], out: 0.75, z: 0.3, t: 0.8, mirror: true }); for (const [p] of wingTips) { dot(p, '#fff0b0', 2, 2); flame(p[0], p[1] - 1, 6, 2); } G.Sculpt.loose(g); } // (the fires at the hooks go with her wings)
       flame(hairPts[5][0], hairPts[5][1], 8, 3); flame(hairPts[4][0] - 1, hairPts[4][1], 6, 2);
-      for (const p of hornPts.filter((_, i) => i % 8 === 6)) flame(p[0], p[1] - 1.5, 5, 2);
-      for (const [p] of wingTips) { dot(p, '#fff0b0', 2, 2); flame(p[0], p[1] - 1, 6, 2); }
+      for (const p of hornPts.filter((_, i) => i % 9 === 8)) flame(p[0], p[1] - 1.5, 5, 2);
       for (let i = 0; i < 7; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; dot([cx - 50 + i * 15 + Math.sin(ph + i) * 2, by - 160 - r2 * 40 - bob], i % 2 ? '#ffd070' : '#ff7a1a'); }
     } else for (let i = 0; i < 3; i++) { const r2 = ((i * 37 + ph * 11) % 23) / 23; dot([cx - 14 + i * 14, by - 40 - r2 * 22], '#8a2a10'); } // a few sparks off her
 
@@ -476,6 +411,7 @@
   }
   A.register('chainqueen', (pose, tier) => queenArt(pose, tier, false));
   A.register('chainqueen2', (pose, tier) => queenArt(pose, tier, true));
+  G.Turn.set(['chainqueen', 'chainqueen2'], { max: 80 }); // (every part noted: js/turn.js)
 
   // ======================================================================================
   // THE HAND (for the false-victory cinematic): her crimson clawed hand coming down from above on a chained arm,

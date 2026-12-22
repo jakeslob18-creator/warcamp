@@ -9,7 +9,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const ease = (q) => 1 - (1 - q) * (1 - q); // fast out
   const smooth = (q) => q * q * (3 - 2 * q);
-  const Z = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
+  const Z = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, q: 0 };
 
   // ---------- attack styles: W = wind-up pose (anticipation), S = strike pose; ps = share of the swing spent snapping W -> S ----------
   // dx forward px, dy px (negative = up), rot rad (positive = top tips forward), sx / sy scale; all pivot at the feet
@@ -79,7 +79,10 @@
       tk: clamp(h / 22, 0.75, 2.2),        // translation scale by size
       rk: huge ? 0.6 : heavy ? 0.8 : 1,     // big things rotate less
       breath: huge ? 1.6 : 2.3, bAmp: huge ? 0.018 : 0.014,
-      turnT: huge ? 0.19 : heavy ? 0.15 : 0.12, // a turn takes a beat: longer for the heavy and the huge
+      turnT: huge ? 0.42 : heavy ? 0.32 : small ? 0.2 : 0.26, // how long a full about-turn takes: longer for the heavy and the huge
+      // how far its heading may swing off the side view (js/turn.js): beasts and winged bodies nearly all the way round, folk on
+      // two legs a three-quarter view, the big hunched ones a little less (straight on, there isn't much of them drawn to see)
+      hMax: G.Turn ? Math.min(G.Turn.maxOf(def.sprite), quad || (S.fly && (def.fly || def.hover)) || body === 'serpent' || body === 'blob' ? 9 : (h >= 34 ? 48 : 60) * Math.PI / 180) : 0,
       ant: heavy || huge ? 0.24 : 0.16,     // anticipation window before a basic attack lands
     };
     if (def.hop) { // a hopper (the legless mimics): one hop per walk cycle, so cyc is the hop's length and the frames follow the hop
@@ -101,20 +104,46 @@
       const old = m;
       m = u._mo = { spr: u.spr, P: profile(u), ph: (u.anim || 0) * 1.7 + (u.x * 0.37 + u.y * 0.61) % 6.28,
         px: u.x, py: u.y, pa: u.alt + u.z, fwd: 0, vz: 0, mv: 0, lean: 0, face: u.face, turn: 0, since: 9, want: u.face, wantT: 0, spinA: 0, spinOn: false,
-        swing: 0, sw0: 0, wAt: 0, ant: 0, land: 0, air: false, imp: 0, lastAnim: u.anim || 0, slammed: false };
-      if (old) { m.face = old.face; m.ph = old.ph; m.since = old.since; }
+        swing: 0, sw0: 0, wAt: 0, ant: 0, land: 0, air: false, imp: 0, lastAnim: u.anim || 0, slammed: false,
+        th: u.face < 0 ? Math.PI : 0, om: 0, hx: 0, hy: 0 }; // th: the heading as drawn (0 right, PI/2 down the field toward you, PI left, -PI/2 up it); om: how fast it is turning; hx, hy: smoothed velocity
+      if (old) { m.face = old.face; m.ph = old.ph; m.since = old.since; m.th = old.th; m.om = old.om; m.hx = old.hx; m.hy = old.hy; }
     }
     return m;
   }
 
+  // ---------- flight: how a winged body works the air ----------
+  // Wings beat hard and deep to take off, climb and gather speed, ease as it gets going, then stop, spread, for a glide; it
+  // sinks a little on the glide, beats a few times to win the height back, and glides again. Hovering, striking and breathing
+  // it has to keep beating; dropping, it rides down on raised wings. The bigger the wings the slower and deeper the beat
+  // (an imp whirrs ~4 a second, a grown dragon heaves about one). u._wp: the beat's phase in half beats (0.5 wings up, 1.5
+  // down; it slows to a stop on the glide); F.w: where the wings stand (+1 up, -1 down); the body answers a moment later:
+  // F.y (px, + up) its rise on the downstroke, F.d (px, + up) how far head, legs and tail swing against it: they droop as the
+  // wings come up and lift as the wings go down. fx.js bends the drawn body by it
+  function flight(u, m, P, sp, va, dt, B) {
+    const L = P.blen, bt = (B && B.time) || 0, F = u._fl || (u._fl = { e: 1, g: 0, v: 0, acc: 0, n: 1 + Math.random(), t: 0, sag: 0, w: 0, wl: 0, y: 0, d: 0, up: 0, sd: Math.random() * 100 });
+    if (u._wp == null) u._wp = Math.random() * 2; dt = Math.min(dt, 0.1);
+    const air = u.alt > 6 || u.z > 6, ks = (t) => 1 - Math.exp(-dt / t), sz = clamp(L / 60, 0.45, 2.4);
+    sp /= Math.max(0.6, G.flapSurge ? G.flapSurge(u) : 1); F.v += (sp - F.v) * ks(0.12); F.vs = F.vs == null ? 0 : F.vs + (F.v - F.vs) * ks(0.7); F.acc = clamp((F.v - F.vs) * 2, 0, 1); // (its speed without the surge of each beat; acc: still gathering speed)
+    if (!air) F.up = 0; else F.up += dt; // (time since it left the ground)
+    const breath = u.channel && u.channel.id === 'breath', busy = u.swing > 0 || m.ant > 0.05 || !!u.channel || u.stun > 0 || !!u.grab || !!u.held;
+    const climb = clamp(va / 30, 0, 1), drop = clamp((-va - 10) / 30, 0, 1), f0 = clamp(3.7 * Math.pow(24 / L, 0.68), 0.8, 4.2);
+    // how hard it is working, and whether it can afford to rest its wings
+    const want = clamp((F.v > 0.45 ? 0.55 : 0.85) + climb * 0.8 + F.acc * 0.6 + (F.up < 1.1 ? 0.6 : 0), 0.4, 1.6); F.e += (want - F.e) * ks(want > F.e ? 0.12 : 0.5);
+    const can = air && !busy && F.v > 0.4 && climb < 0.4 && F.acc < 0.45 && F.up > 0.9;
+    if (can && F.t > 0) F.t -= dt; else if (F.t > 0) { F.t = 0; F.n = 2; }
+    const gl = F.t > 0 ? 1 : drop > 0.3 && !busy ? drop : 0; F.g += (gl - F.g) * ks(gl > F.g ? 0.13 * sz + 0.05 : 0.09 * sz + 0.03);
+    // the beat: the downstroke drives, the upstroke takes its time
+    const hb = u._wp % 2, down = hb > 0.5 && hb < 1.5, wob = 1 + 0.1 * Math.sin(bt * 0.8 + F.sd) + 0.05 * Math.sin(bt * 2.3 + F.sd * 1.7);
+    const rate = 2 * f0 * (0.62 + 0.42 * F.e) * wob * (down ? 1.18 : 0.87) * (breath ? 0.75 : 1) * (1 - 0.96 * F.g), p0 = u._wp; u._wp += rate * dt;
+    if (Math.floor((p0 + 0.5) / 2) !== Math.floor((u._wp + 0.5) / 2)) { if (can && --F.n <= 0) { F.t = (0.45 + 0.55 * sz) * (0.8 + 0.5 * Math.random()); F.n = Math.round(clamp(5.5 - 1.7 * sz, 2, 5) + Math.random() * 1.5); } } // (counted as the wings pass level on the way up: it spreads them there)
+    const amp = Math.min(1.32, (0.8 + 0.22 * F.e) * (0.88 + 0.15 * sz)), hold = 0.22 + 0.45 * drop + 0.07 * Math.sin(bt * 1.9 + F.sd) + 0.04 * Math.sin(bt * 5.3 + F.sd);
+    F.w = Math.sin(Math.PI * u._wp) * amp * (1 - F.g) + hold * F.g; F.wl += (F.w - F.wl) * ks(0.1 / f0 + 0.02);
+    F.sag += (F.g - F.sag) * ks(0.35 * sz + 0.2);
+    F.y = clamp(L * 0.028, 1, 4.6) * amp * Math.cos(Math.PI * (u._wp - 1.75)) * (1 - F.g) - clamp(L * 0.035, 0.8, 5.5) * F.sag;
+    F.d = clamp(L * 0.034, 1, 5.5) * (-F.wl * (1 - 0.6 * F.g) - 0.25 * climb + 0.2 * F.sag);
+  }
   // ---------- state: velocity, lean, turn, attack tracking, footfalls (battle clock) ----------
   function step(u, dt, B) {
-    if (u.spr && u.spr.fly && dt > 0) { // organic wingbeat: ~2 flaps/s drifting between ~1.5 and ~2.5, slower when big, labouring while breathing
-      const sd = u._wsd != null ? u._wsd : (u._wsd = Math.random() * 100), tt = (B && B.time) || 0;
-      let rate = 4 * (1 + 0.2 * Math.sin(tt * 0.8 + sd) + 0.1 * Math.sin(tt * 2.3 + sd * 1.7)); rate = Math.max(3, Math.min(5, rate));
-      if (u.big) rate *= 0.88; if (u.channel && u.channel.id === 'breath') rate *= 0.6;
-      u._wp = (u._wp != null ? u._wp : Math.random() * 2) + rate * Math.min(dt, 0.1);
-    }
     if (!(dt > 0) || !u.spr || !u.spr.walk) return;
     const m = state(u), P = m.P;
     const vx = (u.x - m.px) / dt, vy = (u.y - m.py) / dt, alt = u.alt + u.z, va = (alt - m.pa) / dt;
@@ -122,6 +151,7 @@
     const jump = Math.abs(vx) + Math.abs(vy) > 600; // teleports / summons: ignore the spike
     const spd = Math.max(20, u.speed || 20), k = 1 - Math.exp(-dt * 9);
     const fwd = jump ? 0 : clamp((vx * u.face) / spd, -1.2, 1.2), moving = (u.walkVis != null ? u.walkVis : u.moving) && !jump ? 1 : 0; // brief pauses keep the gait going
+    if (u.spr.fly) flight(u, m, P, jump ? 0 : Math.hypot(vx, vy) / spd, jump ? 0 : va, dt, B);
     const prevF = m.fwd; m.fwd += (fwd - m.fwd) * k; m.mv += (moving - m.mv) * (1 - Math.exp(-dt * 10));
     const acc = clamp((m.fwd - prevF) / dt, -6, 6);
     m.lean += (P.lean * (m.fwd > 0 ? m.fwd : m.fwd * 0.7) + acc * P.lean * 0.12 - m.lean) * (1 - Math.exp(-dt * 7));
@@ -151,10 +181,11 @@
       if (m.want !== u.face) { m.want = u.face; m.wantT = 0; } else m.wantT += dt;
       const now = u.swing > m.swing + 0.02 || !!u.grab || !!u.channel || u.blockT > 0;
       if (now || (m.wantT >= 0.06 && m.since >= 0.22)) {
-        m.face = u.face; m.turn = m.turn > 0 ? P.turnT - m.turn : P.turnT; m.since = 0;
+        m.face = u.face; m.since = 0;
         if ((P.heavy || P.huge) && u.alt + u.z < 2 && B) dust(B, u.x, u.y, P.huge ? 4 : 2); // a heavy pivot scuffs the dirt
       }
-    } else { m.want = m.face; m.wantT = 0; if (m.turn > 0) m.turn = Math.max(0, m.turn - dt); }
+    } else { m.want = m.face; m.wantT = 0; }
+    heading(u, m, P, dt, B, vx, vy, jump);
     // attacks: a fresh swing starts when u.swing jumps up
     if (u.swing > m.swing + 0.02) { m.sw0 = u.swing; m.wAt = m.ant; m.slammed = false;
       // big units with alternate attacks: about half their swings use one (bite / claw / tail, smash / sweep...), never the same one three times running
@@ -190,6 +221,41 @@
     }
     m.lastAnim = a;
   }
+  // ---------- the heading: which way the body points, all the way round ----------
+  // On the move it points along its path; fighting, at its foe; at rest it comes back to the side view. The side (left or
+  // right) is the settled facing above. It turns like a body: it gathers speed, is slowed by its size, and swings through
+  // the views in between (toward you, unless it is already headed away), never a flip.
+  const TAU2 = Math.PI * 2, wrap = (a) => { a = (a + Math.PI) % TAU2; return (a < 0 ? a + TAU2 : a) - Math.PI; };
+  function heading(u, m, P, dt, B, vx, vy, jump) {
+    if (!P.hMax) { m.th = m.face < 0 ? Math.PI : 0; return; }
+    const kv = 1 - Math.exp(-dt * 7); if (!jump) { m.hx += (vx - m.hx) * kv; m.hy += (vy - m.hy) * kv; }
+    const sp = Math.hypot(m.hx, m.hy), t = u.tgt && u.tgt.alive ? u.tgt : null, st = u.status || {};
+    let psi = 0, along = m.hx * m.face; // (along: moving the way it faces? A unit backing off keeps its eyes on its foe)
+    const strike = u.swing > 0 || !!u.channel || !!u.throwA, fight = t && (strike || m.ant > 0.1 || !u.moving);
+    if (sp > 6 && u.moving && !strike && (along > -4 || !t)) psi = Math.atan2(m.hy * 1.7, Math.abs(m.hx) + 0.001);
+    else if (fight || (sp > 6 && t)) { const dx = Math.max(Math.abs(t.x - u.x), 1), dy = t.y - u.y, d = Math.hypot(dx, dy); psi = d < 500 ? Math.atan2(dy * 1.5, dx) : 0; }
+    if (u.def.noTurn || u.def.holeFight || m.rollOn || st.frozen > 0) psi = 0;
+    const lim = u.channel && u.channel.id === 'breath' && !u.bankV ? Math.min(P.hMax, 0.35) : P.hMax; // (breathing, it holds its line so the flame stays at its jaws)
+    psi = clamp(psi, -lim, lim);
+    m.psiT = m.psiT == null ? psi : m.psiT + (psi - m.psiT) * (1 - Math.exp(-dt * 10)); // (small changes of course ease in)
+    if (st.frozen > 0) return;
+    const goal = m.face < 0 ? Math.PI - m.psiT : m.psiT; let d = wrap(goal - m.th);
+    if (Math.abs(d) > 2.2) { const up = Math.sin(m.th) + Math.sin(goal) < -0.35, dn = wrap(goal - m.th), via = Math.sin(m.th + dn / 2); if ((via < 0) !== up) d = dn > 0 ? dn - TAU2 : dn + TAU2; } // an about-turn swings toward you, or away when it is headed up the field
+    if (Math.abs(d) > 2.2 && !m.big) { m.big = d > 0 ? 1 : -1; if ((P.heavy || P.huge) && u.alt + u.z < 2 && B) dust(B, u.x, u.y, P.huge ? 4 : 2); } // a heavy pivot scuffs the dirt
+    if (m.big) { if (Math.abs(d) < 0.5) m.big = 0; else if (Math.sign(d) !== m.big && Math.abs(d) > 2.2) d += m.big * TAU2; } // (it finishes a turn the way it began it)
+    const vmax = (Math.PI / P.turnT) * 1.25, want = clamp(d * 11, -vmax, vmax); m.om += (want - m.om) * (1 - Math.exp(-dt * 26)); // (quick to answer, no wobble)
+    const step = m.om * dt; m.th = wrap(Math.abs(step) >= Math.abs(d) && step * d > 0 ? m.th + d : m.th + step);
+  }
+  // the heading drawn right now, as [facing, heading step]: a spin, a tail whip and a breather's wheel-round turn the same body
+  const HD = [1, 0];
+  function headOf(u, B) {
+    const m = u._mo; if (!m || m.spr !== u.spr || !m.P.hMax || m.rollOn) { HD[0] = m && m.spr === u.spr && m.face ? m.face : u.face; HD[1] = 0; return HD; }
+    let th = m.th; const base = m.face < 0 ? Math.PI : 0, bv = bankOf(u, B);
+    if (m.spinOn) th = base + m.spinA * (m.face < 0 ? -1 : 1);
+    else if (m.twOn && m.tw0 > 0) { const p = clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1), e = p < TW[0] ? 0 : p < TW[1] ? smooth((p - TW[0]) / (TW[1] - TW[0])) : 1 + smooth((p - TW[1]) / (1 - TW[1])); th = m.th - Math.PI * e * (Math.cos(m.th) < 0 ? -1 : 1); }
+    else if (bv && (u.alt > 6 || u.z > 6) && u.spr.fly) { const p = clamp(bv.p, 0, 1), b0 = bv.from < 0 ? Math.PI : 0; th = b0 + smooth(p) * Math.PI * (bv.from < 0 ? -1 : 1); }
+    const c = Math.cos(th); HD[0] = c >= 0 ? 1 : -1; HD[1] = clamp(Math.round(Math.atan2(Math.sin(th), Math.abs(c)) / G.Turn.STEP), -9, 9); return HD;
+  }
   function dust(B, x, y, n) {
     if (!B || !B.parts) return;
     for (let i = 0; i < n && B.parts.length < 1400; i++) B.parts.push({ k: 'p', x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 3, z: 1, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 8, vz: 6 + Math.random() * 12, life: 0.45 + Math.random() * 0.35, c: '#b8a080', s: 2, g: 0, fade: 1 });
@@ -198,18 +264,19 @@
   // a flying breather banking round between strafing runs (battle.js breathPass sets u.bankV each frame of the turn)
   const bankOf = (u, B) => { const bv = u.bankV; return bv && u.alive !== false && (!B || B.time == null || Math.abs(B.time - bv.at) < 0.1) ? bv : null; };
   // ---------- pose: a pure read of the state ----------
-  const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mir: 0, mirY: 0, mirS: 0, rollS: null, hc: 0 }; // mir: how strongly a mirrored twin shows (a body seen front-on mid-turn); mirY/rollS/hc: a death roll
+  const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, q: 0, mir: 0, mirY: 0, mirS: 0, rollS: null, hc: 0 }; // mir: how strongly a mirrored twin shows (a body seen front-on mid-turn); mirY/rollS/hc: a death roll
   function pose(u, time, B) {
     const m = u._mo; if (!m || !u.spr || m.spr !== u.spr) return Z;
     const P = m.P, st = u.status || {}, bt = (B && B.time) || time || 0;
-    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mir = 0; O.mirY = 0; O.mirS = 0; O.mirX = 0; O.rollS = null;
+    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mir = 0; O.mirY = 0; O.mirS = 0; O.mirX = 0; O.rollS = null; O.flex = 0; O.bcx = P.bcx; O.bhl = P.blen / 2; O.q = headOf(u, B)[1];
     if (st.frozen > 0) return O; // frozen solid: no motion at all
     const alt = u.alt + u.z, flying = (u.alt > 6 || u.z > 6) && u.spr.fly, a = u.anim || 0;
     const mv = m.mv, idle = 1 - Math.max(mv, u.swing > 0 ? 1 : 0, m.ant);
     if (flying) { // bank with speed, pitch with climb / dive, bob with the wingbeat
       const big = P.huge;
       O.rot = clamp(m.fwd, -1, 1) * (big ? 0.05 : 0.08) + clamp(-m.vz / 140, -0.12, 0.12);
-      O.dy = -Math.sin(Math.PI * (G.wingPhase ? G.wingPhase(u, time) : time * 6)) * (big ? 2 : 1.5); // one bob per wingbeat, on the shared wing clock
+      const F = u._fl; O.dy = F ? -F.y : -Math.sin(Math.PI * G.wingPhase(u, time)) * (big ? 2 : 1.5); O.flex = F ? F.d : -Math.sin(Math.PI * (G.wingPhase(u, time) - 0.2)) * 1.5; // the body heaves with each beat, its ends swinging after it
+      if (F) O.rot += 0.03 * F.g - 0.05 * clamp(F.e - 1, 0, 0.5); // nose a touch down on the glide, up while it labours
     } else if (u.z > 2 && !(u.alt > 6)) { // knocked up or leaping: tip with the throw
       O.rot = clamp((u.vx || 0) * u.face * 0.0016, -0.35, 0.35);
     } else {
@@ -277,18 +344,18 @@
     // a body is about as wide seen front-on as from the side, so it never thins to a card: it narrows to about half,
     // and around the front-on moment a faint mirrored twin fills in the other side (a symmetric, facing-you silhouette)
     const turnW = (v) => { const a = Math.abs(v); O.sx *= (v < 0 ? -1 : 1) * (0.45 + 0.55 * a); O.mir = Math.max(O.mir, clamp(1 - a / 0.45, 0, 1) * 0.55); };
-    if (m.spinOn) { turnW(Math.cos(m.spinA)); O.rot += 0.06 * P.rk; O.dy -= Math.abs(Math.sin(m.spinA)); }
+    const real = P.hMax > 0; // (the body really turns, js/turn.js: nothing to squash)
+    if (m.spinOn) { if (!real) turnW(Math.cos(m.spinA)); O.rot += 0.06 * P.rk; O.dy -= Math.abs(Math.sin(m.spinA)); }
     // tail whip: coil down and back (squash), whip round half a turn so the tail lashes past in front (stretch, lean into
     // it), then come back round to face the foe. Never a full flat spin
     else if (m.twOn && m.tw0 > 0) { const p = clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1);
       if (p < TW[0]) { const e = smooth(p / TW[0]); O.sy *= 1 - 0.09 * e; O.sx *= 1 + 0.07 * e; O.dy += 1.6 * e; O.rot -= 0.08 * e * P.rk; O.dx -= 1.6 * e * P.tk; }
-      else if (p < TW[1]) { const e = smooth((p - TW[0]) / (TW[1] - TW[0])), s2 = Math.sin(Math.PI * e); turnW(Math.cos(Math.PI * e));
+      else if (p < TW[1]) { const e = smooth((p - TW[0]) / (TW[1] - TW[0])), s2 = Math.sin(Math.PI * e); if (!real) turnW(Math.cos(Math.PI * e));
         O.sx *= 1 + 0.08 * s2; O.sy *= 1 - 0.05 * s2; O.rot += 0.12 * s2 * P.rk; O.dy += 1.2 * (1 - e); }
-      else { const e = smooth((p - TW[1]) / (1 - TW[1])), s2 = Math.sin(Math.PI * e); turnW(-Math.cos(Math.PI * e)); O.sy *= 1 + 0.04 * s2; O.dy -= 1.2 * s2; O.rot -= 0.05 * s2 * P.rk; }
+      else { const e = smooth((p - TW[1]) / (1 - TW[1])), s2 = Math.sin(Math.PI * e); if (!real) turnW(-Math.cos(Math.PI * e)); O.sy *= 1 + 0.04 * s2; O.dy -= 1.2 * s2; O.rot -= 0.05 * s2 * P.rk; }
     }
-    // turning: eased through the middle (never narrower than a fifth), a little crouch and a lean into the new way
-    else if (m.turn > 0) { const e = smooth(1 - m.turn / P.turnT), s2 = Math.sin(Math.PI * e);
-      turnW(-Math.cos(Math.PI * e)); O.sy *= 1 - 0.04 * s2; O.dy += 1.2 * s2; O.rot += 0.08 * s2 * P.rk; }
+    // turning hard: a little crouch
+    else if (real) { const s2 = clamp(Math.abs(m.om) / (Math.PI / P.turnT), 0, 1); O.sy *= 1 - 0.035 * s2; O.dy += 0.8 * s2; }
     // death roll: turned about the long (head-to-tail) axis. Right way up -> the belly faces you (squashed, pale) -> upside
     // down (legs on top) -> the back faces you (squashed, dark) -> right way up. It turns about the middle of the body
     // and never thins to a card: a faint flipped twin fills it in at the quarter turns
@@ -300,7 +367,8 @@
     // changes), opens out the other way and pitches back down to level as it drops into its next run. The pitch is a
     // real in-plane rotation of the side view; it all turns about the body's middle; the wingbeat bob is kept
     const bv = bankOf(u, B);
-    if (bv && flying) { const p = clamp(bv.p, 0, 1), ext = 0.7, thin = 0.8;
+    if (bv && flying && real) { const p = clamp(bv.p, 0, 1), s2 = Math.sin(Math.PI * p); O.dy -= clamp(P.blen * 0.07, 3, 9) * s2; O.rot -= 0.1 * Math.sin(TAU2 * p); } // it banks round through the front view on beating wings, rising a little over the top of the turn
+    else if (bv && flying) { const p = clamp(bv.p, 0, 1), ext = 0.7, thin = 0.8;
       // its spine: tail tip to head. The pitch brings that line upright (not the sprite's box), and the turn is about it
       const a0 = Math.atan2(P.ty - P.hy, P.hx - P.tx), top = Math.PI / 2 - a0, mx0 = (P.tx + P.hx) / 2, my0 = (P.ty + P.hy) / 2;
       let ang = top, sx = ext, sy = 1;
@@ -327,6 +395,7 @@
   const XY = [0, 0];
   function xf(u, lx, ly, time, B) {
     const p = pose(u, time, B); if (p === Z) { XY[0] = lx; XY[1] = ly; return XY; }
+    if (p.q) { const a = p.q * G.Turn.STEP; ly += G.Turn.K * lx * Math.sin(a); lx *= Math.cos(a); } // (turned with the body)
     const x = lx * p.sx, y = ly * p.sy, c = Math.cos(p.rot), s = Math.sin(p.rot);
     XY[0] = p.dx + x * c - y * s; XY[1] = p.dy + x * s + y * c; return XY;
   }
@@ -343,9 +412,9 @@
   }
 
   // the facing as DRAWN (it lags the logical facing through a turn and while a twitch settles) and the spin angle (or null)
-  function faceOf(u) { const m = u._mo; return m && m.spr === u.spr && m.face ? m.face : u.face; }
+  function faceOf(u) { const m = u._mo; return m && m.spr === u.spr && m.face ? headOf(u, m.B)[0] : u.face; }
   const spinOf = (u) => { const m = u._mo; return m && m.spinOn && m.spr === u.spr ? m.spinA : null; };
   const TW = [0.26, 0.62]; // tail whip phases: coil until 26%, the lash until 62%, then the turn back
   const whipOf = (u) => { const m = u._mo; return m && m.twOn && m.tw0 > 0 && m.spr === u.spr ? clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1) : null; };
-  G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, pose, xf, hand, animStep, faceOf, spinOf, whipOf, TW, styleOf: (u) => state(u).P.style };
+  G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, pose, xf, hand, animStep, faceOf, spinOf, whipOf, TW, headOf, styleOf: (u) => state(u).P.style };
 })();

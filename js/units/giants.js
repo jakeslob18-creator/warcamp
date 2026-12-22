@@ -120,7 +120,7 @@
       else { hdN = [shN[0] + reach * 0.86, shN[1] + reach * 0.34]; hdF = two ? [shN[0] + reach * 0.68, shN[1] + reach * 0.4] : [shF[0] - 6, shF[1] + reach * 0.72]; }
     }
     const elN = ik(shN, hdN, UL, FL, -1), elF = ik(shF, hdF, UL, FL, -1);
-    const jt = { hipN, hipF, kneeN, kneeF, footN, footF, shN, shF, elN, elF, hdN, hdF, head, headR, cx, chestY, b, hipY, sw, pose, tier, q, S, H, skin };
+    const jt = { hipN, hipF, kneeN, kneeF, footN, footF, shN, shF, elN, elF, hdN, hdF, head, headR, cx, chestY, b, hipY, sw, pose, tier, q, S, H, skin, g };
     const crease = (x, y, rx, ry, rot, t0, t1, col, w = q * 0.9) => { // a dark curved line along part of an ellipse
       let px = null, py = null; const cr = Math.cos(rot), sr = Math.sin(rot);
       for (let i = 0; i <= 6; i++) { const t = t0 + (t1 - t0) * i / 6, ex = Math.cos(t) * rx, ey = Math.sin(t) * ry, X = x + ex * cr - ey * sr, Y = y + ex * sr + ey * cr; if (px != null) P.l(px, py, X, Y, w, col); px = X; py = Y; }
@@ -155,14 +155,14 @@
       mus(P, foot[0] + 4 * b, foot[1] - 3, 9 * b, 3.9, 0, col, k, 0.18); // foot
       for (let i = 0; i < 3; i++) { const tx = foot[0] + 9.4 * b + i * 0.2, ty = foot[1] - 1.6 - i * 2.2; P.e(tx, ty, 2.1 * b, 1.5, sh(col, 0.04 - i * 0.05)); P.e(tx + 1.1 * b, ty - 0.2, 0.9 * b, 0.8, '#d8c8a8'); } // toes and nails
     };
-    if (spec.gearBack) spec.gearBack(P, jt); // capes and cloaks hang behind everything
-    arm(shF, elF, hdF, skF, false); if (!wing) fist(elF, hdF, skF); // far arm (behind)
+    A.part(g, 'cape'); if (spec.gearBack) spec.gearBack(P, jt); // capes and cloaks hang behind everything
+    A.part(g, 'armF'); arm(shF, elF, hdF, skF, false); if (!wing) fist(elF, hdF, skF); // far arm (behind)
     if (spec.gearFarArm) spec.gearFarArm(P, jt);
-    leg(hipF, kneeF, footF, skF, false); leg(hipN, kneeN, footN, skin, true);
+    A.part(g, 'legF'); leg(hipF, kneeF, footF, skF, false); A.part(g, 'legN'); leg(hipN, kneeN, footN, skin, true);
     if (spec.gearLegs) spec.gearLegs(P, jt);
     // torso: traps behind, then pelvis, lats, ribcage, gut or abs, pecs (shaded masses, creases only where muscles meet)
     const bel = spec.belly || 1, dk = sh(skin, -0.5);
-    mus(P, (shF[0] + head[0]) / 2 - 1, chestY - 13 + hun * 3, 13 * b, 7.5, -0.2 + hun * 0.35, skin, 0, 0.3); // trapezius hump
+    A.part(g, 'torso'); mus(P, (shF[0] + head[0]) / 2 - 1, chestY - 13 + hun * 3, 13 * b, 7.5, -0.2 + hun * 0.35, skin, 0, 0.3); // trapezius hump
     mus(P, cx - 2 * b, hipY - 4, 14 * b, 9.5, 0, sh(skin, -0.14)); // pelvis / glutes
     mus(P, cx - 7 * b, chestY + 3, 11 * b, 16, -0.25, sh(skin, 0.02), 0, 0.28); // lats / back
     mus(P, cx + 2 * b, chestY - 2, 17 * b, 13.5, 0.12, skin, 0, 0.24); // ribcage
@@ -195,17 +195,17 @@
     if (spec.torsoVeins) veinsIn(g, (gg) => { ellP(gg, cx + 2 * b, chestY - 2, 17 * b, 13.5, 0.12); ellP(gg, cx - 7 * b, chestY + 3, 11 * b, 16, -0.25); ellP(gg, cx + 3 * b, chestY + 14, 10 * b, 10, 0.05); },
       cx, chestY + 8, 40 * b, 40, spec.torsoVeins, (spec.seed || 9) * 13, 3 + tier * 2, q);
     // near arm, weapon, fist, then the head last so the face always reads
-    arm(shN, elN, hdN, skin, true);
-    if (!pose.unarmed && spec.weaponFn && !wing) { const k = spec.wk || 1; g.save(); g.translate(hdN[0], hdN[1]); g.scale(k, k); g.translate(-hdN[0], -hdN[1]); spec.weaponFn(P, jt); g.restore(); }
+    A.part(g, 'armN'); arm(shN, elN, hdN, skin, true);
+    if (!pose.unarmed && spec.weaponFn && !wing) { A.part(g, 'weaponN', two && atk ? { z: 0.4 } : {}); const k = spec.wk || 1; g.save(); g.translate(hdN[0], hdN[1]); g.scale(k, k); g.translate(-hdN[0], -hdN[1]); spec.weaponFn(P, jt); g.restore(); }
     if (wing) { // a boulder torn from the ground, held overhead
       const bx = (hdN[0] + hdF[0]) / 2, by = Math.min(hdN[1], hdF[1]) - 8;
-      chunk(P, 'rock', bx, by, 26 * b, 20 * b, '#9a8a72', 7 + tier); P.e(bx - 6 * b, by + 7 * b, 4 * b, 2 * b, '#5a6a32'); // moss and earth still on it
+      A.part(g, 'armF'); fist(elF, hdF, skF); // (the far hand grips its far side)
+      A.part(g, 'hat'); chunk(P, 'rock', bx, by, 26 * b, 20 * b, '#9a8a72', 7 + tier); P.e(bx - 6 * b, by + 7 * b, 4 * b, 2 * b, '#5a6a32'); // moss and earth still on it
       if (wing === 1) for (let i = 0; i < 6; i++) P.e(bx - 10 * b + i * 4 * b, by + 9 * b + (i % 3) * 3, 1.3 * q, 1.1 * q, i % 2 ? '#6a5a44' : '#4a3a2a'); // falling dirt
-      fist(elF, hdF, skF);
     }
-    fist(elN, hdN, skin);
+    A.part(g, 'armN'); fist(elN, hdN, skin);
     if (spec.gearArm) spec.gearArm(P, jt);
-    spec.headFn(P, jt);
+    A.part(g, 'head'); spec.headFn(P, jt);
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.finish(c, { seed: (spec.seed || 9) + (pose.walk || 0) * 3 + atk * 7 + wing * 11, noise: 0.07, grad: 0.12 });
     if (spec.post) spec.post(c, jt, ox, oy, S);
@@ -286,7 +286,7 @@
       P.p([[x + r * 0.6, y - r * 0.15], [x + r * 1.75, y + r * 0.35], [x + r * 1.5, y + r * 0.55], [x + r * 0.7, y + r * 0.35]], sh(sk, 0.05)); // long nose
       P.e(x + r * 1.55, y + r * 0.5, r * 0.18, r * 0.12, sh(sk, -0.4));
       P.l(x + r * 0.05, y - r * 0.38, x + r * 0.95, y - r * 0.28, r * 0.3, sh(sk, -0.35)); // brow ridge
-      eye(P, x + r * 0.62, y - r * 0.12, r * 0.22, j.tier >= 3 ? '#ffe04a' : '#e8c040', j.tier >= 3);
+      G.Sculpt.eyeM(j.g, r * j.S); eye(P, x + r * 0.62, y - r * 0.12, r * 0.22, j.tier >= 3 ? '#ffe04a' : '#e8c040', j.tier >= 3); A.part(j.g, 'head');
       P.p([[x + r * 0.55, y + r * 0.85], [x + r * 0.68, y + r * 0.35], [x + r * 0.8, y + r * 0.85]], '#efe6c8'); // tusk
       P.p([[x + r * 1.0, y + r * 0.8], [x + r * 1.1, y + r * 0.45], [x + r * 1.2, y + r * 0.8]], '#efe6c8');
       for (let i = 0; i < 5; i++) P.l(x - r * 0.6 + i * r * 0.3, y - r * 0.8, x - r * 1.0 + i * r * 0.25, y + r * 0.2, 1.1, '#2a3320'); // stringy hair
@@ -302,12 +302,12 @@
       P.p([[x - r * 0.3, y - r * 0.64], [x + r * 0.95, y - r * 0.44], [x + r * 1.02, y - r * 0.2], [x + r * 0.7, y - r * 0.26], [x - r * 0.2, y - r * 0.38]], sh(sk, -0.32)); // brow ridge
       P.l(x - r * 0.25, y - r * 0.62, x + r * 0.9, y - r * 0.46, q, sh(sk, 0.22)); // lit top of the brow
       const ex = x + r * 0.44, ey = y - r * 0.02, glow = t >= 3;
-      P.e(ex, ey, r * 0.46, r * 0.36, '#1e120c'); // socket
+      A.part(j.g, 'eye1'); P.e(ex, ey, r * 0.46, r * 0.36, '#1e120c'); // socket
       P.e(ex, ey + r * 0.03, r * 0.38, r * 0.28, glow ? '#fff4c0' : '#f0e6cc'); // white
       P.e(ex + r * 0.1, ey + r * 0.03, r * 0.24, r * 0.24, glow ? '#ffb020' : '#e8b830'); P.e(ex + r * 0.06, ey - r * 0.02, r * 0.1, r * 0.08, glow ? '#fff0a0' : '#ffe080'); // iris
       P.e(ex + r * 0.13, ey + r * 0.04, r * 0.07, r * 0.17, '#140c08'); // slit pupil
       P.p([[ex - r * 0.48, ey - r * 0.38], [ex + r * 0.48, ey - r * 0.22], [ex + r * 0.44, ey - r * 0.1], [ex - r * 0.42, ey - r * 0.2]], sh(sk, -0.18)); // heavy upper lid: a glare
-      P.e(x + r * 0.94, y + r * 0.3, r * 0.22, r * 0.17, sh(sk, -0.06)); P.e(x + r * 0.98, y + r * 0.37, r * 0.08, r * 0.06, dk); // nose
+      A.part(j.g, 'head'); P.e(x + r * 0.94, y + r * 0.3, r * 0.22, r * 0.17, sh(sk, -0.06)); P.e(x + r * 0.98, y + r * 0.37, r * 0.08, r * 0.06, dk); // nose
       P.l(x + r * 0.05, y + r * 0.62, x + r * 1.08, y + r * 0.53, q, '#24120a'); // mouth
       for (const [tx, tl] of [[0.36, 0.5], [0.88, 0.38]]) { P.p([[x + r * (tx - 0.1), y + r * 0.7], [x + r * tx, y + r * (0.7 - tl)], [x + r * (tx + 0.1), y + r * 0.68]], '#f2eacc'); P.l(x + r * (tx + 0.02), y + r * (0.72 - tl), x + r * (tx + 0.08), y + r * 0.68, q * 0.7, '#b8ac88'); } // tusks
       if (t >= 2) { // red war paint and a scar
@@ -346,7 +346,7 @@
       P.p([[x - r * 0.2, y + r * 0.2], [x + r * 1.0, y + r * 0.15], [x + r * 0.8, y + r * 1.55], [x + r * 0.3, y + r * 1.9], [x - r * 0.2, y + r * 1.3]], hair); // beard
       for (let i = 0; i < 4; i++) P.l(x + r * (0.0 + i * 0.25), y + r * 0.5, x + r * (0.1 + i * 0.2), y + r * 1.6, 0.6, sh(hair, -0.3));
       P.l(x + r * 0.15, y - r * 0.32, x + r * 0.9, y - r * 0.26, r * 0.22, sh(hair, -0.2));
-      eye(P, x + r * 0.55, y - r * 0.1, r * 0.2, '#3a5a8a');
+      G.Sculpt.eyeM(j.g, r * j.S); eye(P, x + r * 0.55, y - r * 0.1, r * 0.2, '#3a5a8a'); A.part(j.g, 'head');
       P.p([[x + r * 0.75, y - r * 0.05], [x + r * 1.25, y + r * 0.3], [x + r * 0.8, y + r * 0.35]], sh(sk, 0.05));
       if (j.tier >= 3) { // boar-skull helm
         ball(P, x + r * 0.1, y - r * 0.65, r * 1.0, r * 0.55, '#e0d4b4');
@@ -362,12 +362,12 @@
       P.p(bd.map(([px, py]) => [px + 0.6, py + 1]), '#6a7e92'); P.p(bd, '#c8d6e2'); P.p(bd.map(([px, py]) => [px - 0.8, py - 0.8]), beard);
       for (const dx of [0.35, 0.72]) { P.l(x + r * dx, y + r * 1.0, x + r * (dx - 0.05), y + r * 2.0, q * 1.6, '#d4e2ec'); band(P, x + r * dx, y + r * 1.0, x + r * dx, y + r * 2.0, 0.75, 1.5, t >= 2 ? '#8a9ab0' : '#7a5a3a'); } // braids
       P.l(x + r * 0.25, y + r * 0.42, x + r * 0.95, y + r * 0.4, q * 0.9, '#5a7088'); // mouth under the moustache
-      P.e(x + r * 0.52, y - r * 0.06, r * 0.3, r * 0.22, '#142030'); P.e(x + r * 0.56, y - r * 0.04, r * 0.2, r * 0.15, t >= 3 ? '#8af8ff' : '#e8f4ff'); P.e(x + r * 0.62, y - r * 0.04, r * 0.08, r * 0.1, t >= 3 ? '#ffffff' : '#1a3a5a'); // eye
-      P.e(x + r * 0.3, y + r * 0.18, r * 0.2, r * 0.12, sh(sk, 0.18)); // cheek
+      G.Sculpt.eyeM(j.g, r * j.S); P.e(x + r * 0.52, y - r * 0.06, r * 0.3, r * 0.22, '#142030'); P.e(x + r * 0.56, y - r * 0.04, r * 0.2, r * 0.15, t >= 3 ? '#8af8ff' : '#e8f4ff'); P.e(x + r * 0.62, y - r * 0.04, r * 0.08, r * 0.1, t >= 3 ? '#ffffff' : '#1a3a5a'); // eye
+      A.part(j.g, 'head'); P.e(x + r * 0.3, y + r * 0.18, r * 0.2, r * 0.12, sh(sk, 0.18)); // cheek
       P.l(x + r * 0.15, y - r * 0.3, x + r * 0.9, y - r * 0.24, q * 1.6, '#e8f0f4'); // frosty brow
       if (t === 1) { oball(P, x - r * 0.05, y - r * 0.68, r * 0.95, r * 0.42, '#7a6a5a', 0.26); P.l(x - r * 0.95, y - r * 0.42, x + r * 0.9, y - r * 0.42, q * 1.4, '#5a4a3a'); for (let i = 0; i < 4; i++) P.l(x - r * 0.9 + i * r * 0.5, y - r * 0.42, x - r * 0.95 + i * r * 0.5, y - r * 0.2, q, '#d8dee4'); } // fur-trimmed leather cap
-      else { for (const s of [-1, 1]) { const hx = x + s * r * 0.6; P.p([[hx, y - r * 0.7], [hx + s * r * 0.55, y - r * 1.35], [hx + s * r * 0.35, y - r * 2.05], [hx + s * r * 0.25, y - r * 1.3], [hx - s * r * 0.15, y - r * 0.55]], '#6a5a44'); P.p([[hx, y - r * 0.68], [hx + s * r * 0.45, y - r * 1.3], [hx + s * r * 0.35, y - r * 1.95], [hx + s * r * 0.15, y - r * 1.28], [hx - s * r * 0.1, y - r * 0.6]], '#e8dcc0'); } // horns
-        oball(P, x - r * 0.05, y - r * 0.72, r * 1.0, r * 0.46, '#6a7280', 0.36); P.l(x - r * 0.98, y - r * 0.44, x + r * 0.95, y - r * 0.44, q * 1.6, '#3a4250'); P.l(x + r * 0.55, y - r * 0.44, x + r * 0.62, y + r * 0.1, q * 1.6, '#5a6270'); rivets(P, [[x - r * 0.6, y - r * 0.5], [x, y - r * 0.52], [x + r * 0.6, y - r * 0.5]], '#6a7280'); } // iron helm with nasal
+      else { for (const s of [-1, 1]) { const hx = x + s * r * 0.6; A.part(j.g, 'horn', { z: s < 0 ? 0.3 : -0.3, mirror: false }); P.p([[hx, y - r * 0.7], [hx + s * r * 0.55, y - r * 1.35], [hx + s * r * 0.35, y - r * 2.05], [hx + s * r * 0.25, y - r * 1.3], [hx - s * r * 0.15, y - r * 0.55]], '#6a5a44'); P.p([[hx, y - r * 0.68], [hx + s * r * 0.45, y - r * 1.3], [hx + s * r * 0.35, y - r * 1.95], [hx + s * r * 0.15, y - r * 1.28], [hx - s * r * 0.1, y - r * 0.6]], '#e8dcc0'); } // horns
+        A.part(j.g, 'head'); oball(P, x - r * 0.05, y - r * 0.72, r * 1.0, r * 0.46, '#6a7280', 0.36); P.l(x - r * 0.98, y - r * 0.44, x + r * 0.95, y - r * 0.44, q * 1.6, '#3a4250'); P.l(x + r * 0.55, y - r * 0.44, x + r * 0.62, y + r * 0.1, q * 1.6, '#5a6270'); rivets(P, [[x - r * 0.6, y - r * 0.5], [x, y - r * 0.52], [x + r * 0.6, y - r * 0.5]], '#6a7280'); } // iron helm with nasal
       if (t >= 3) for (let i = 0; i < 5; i++) { const cx = x - r * 0.72 + i * r * 0.36, hh = r * (0.65 + (i % 2) * 0.45); P.p([[cx - r * 0.14, y - r * 1.05], [cx, y - r * 1.05 - hh], [cx + r * 0.14, y - r * 1.05]], '#7ac8ee'); P.p([[cx - r * 0.14, y - r * 1.05], [cx, y - r * 1.05 - hh], [cx, y - r * 1.05]], '#d8f6ff'); } // ice crown
     },
     fire(P, j) { // basalt skin, ember eyes, a beard and mane of living flame; iron helm and gold crest with tier
@@ -378,17 +378,17 @@
       for (let i = 0; i < 3; i++) flame(P, x + r * (0.05 + i * 0.36), y + r * 1.25, r * 0.85, 60 + i + f); // flaming beard
       P.p([[x - r * 0.05, y + r * 0.3], [x + r * 1.0, y + r * 0.28], [x + r * 0.75, y + r * 1.25], [x + r * 0.2, y + r * 1.15]], '#c83a12'); P.p([[x + r * 0.1, y + r * 0.38], [x + r * 0.9, y + r * 0.36], [x + r * 0.7, y + r * 1.0], [x + r * 0.3, y + r * 0.95]], '#ff8a1e');
       P.e(x + r * 0.95, y + r * 0.1, r * 0.2, r * 0.15, sh(sk, 0.06)); // nose
-      P.e(x + r * 0.52, y - r * 0.08, r * 0.24, r * 0.16, '#1a0a06'); P.e(x + r * 0.55, y - r * 0.07, r * 0.17, r * 0.11, '#ffb02a'); P.px(x + r * 0.58, y - r * 0.1, '#fff4c0'); // ember eye
-      P.p([[x + r * 0.15, y - r * 0.38], [x + r * 0.95, y - r * 0.3], [x + r * 0.9, y - r * 0.18], [x + r * 0.2, y - r * 0.24]], sh(sk, -0.4)); // glowering brow
+      G.Sculpt.eyeM(j.g, r * j.S); P.e(x + r * 0.52, y - r * 0.08, r * 0.24, r * 0.16, '#1a0a06'); P.e(x + r * 0.55, y - r * 0.07, r * 0.17, r * 0.11, '#ffb02a'); P.px(x + r * 0.58, y - r * 0.1, '#fff4c0'); // ember eye
+      A.part(j.g, 'head'); P.p([[x + r * 0.15, y - r * 0.38], [x + r * 0.95, y - r * 0.3], [x + r * 0.9, y - r * 0.18], [x + r * 0.2, y - r * 0.24]], sh(sk, -0.4)); // glowering brow
       if (t >= 2) { oball(P, x - r * 0.1, y - r * 0.68, r * 0.95, r * 0.42, '#2e2e36', 0.36); P.l(x - r * 0.98, y - r * 0.42, x + r * 0.9, y - r * 0.42, q * 1.4, t >= 3 ? '#e8c040' : '#5a5a62'); rivets(P, [[x - r * 0.5, y - r * 0.5], [x + r * 0.3, y - r * 0.52]], '#3a3a42'); }
       if (t >= 3) for (let i = 0; i < 3; i++) spike(P, x - r * 0.5 + i * r * 0.45, y - r * 1.0, -0.2 + i * 0.2, r * 0.6, r * 0.14, '#e8c040'); // gold crest
     },
     storm(P, j) {
       const [x, y] = j.head, r = j.headR, sk = j.skin, f = j.pose.walk || 0;
-      for (let i = 0; i < 6; i++) P.l(x - r * 0.3, y - r * 0.5 + i * r * 0.25, x - r * (1.8 + (i % 3) * 0.3) - f * 0.3, y + r * (0.2 + i * 0.35), 2.4, i % 2 ? '#e8eef8' : '#f8fbff'); // long flowing hair
-      oball(P, x, y, r * 0.9, r * 0.98, sk);
+      A.part(j.g, 'mane'); for (let i = 0; i < 6; i++) P.l(x - r * 0.3, y - r * 0.5 + i * r * 0.25, x - r * (1.8 + (i % 3) * 0.3) - f * 0.3, y + r * (0.2 + i * 0.35), 2.4, i % 2 ? '#e8eef8' : '#f8fbff'); // long flowing hair
+      A.part(j.g, 'head'); oball(P, x, y, r * 0.9, r * 0.98, sk);
       P.p([[x + r * 0.05, y + r * 0.45], [x + r * 0.95, y + r * 0.4], [x + r * 0.6, y + r * 1.15], [x + r * 0.2, y + r * 1.0]], '#f4f8ff'); // short beard
-      eye(P, x + r * 0.55, y - r * 0.08, r * 0.2, '#eaffff', true);
+      G.Sculpt.eyeM(j.g, r * j.S); eye(P, x + r * 0.55, y - r * 0.08, r * 0.2, '#eaffff', true); A.part(j.g, 'head');
       P.l(x + r * 0.15, y - r * 0.32, x + r * 0.9, y - r * 0.3, r * 0.2, '#e8eef8');
       P.l(x - r * 0.85, y - r * 0.55, x + r * 0.85, y - r * 0.6, 1.6, '#e8c040'); // circlet
       P.e(x + r * 0.3, y - r * 0.6, 1.4, 1.4, '#4ac0ff');
@@ -459,7 +459,7 @@
     gearFarArm(P, j) { if (j.tier >= 2) cuff(P, j, j.elF, j.hdF, 0.52, 0.88, 4.4 * j.b, j.tier >= 3 ? sh(opt.plate || '#7a808a', -0.2) : '#4a3020'); },
     gearLegs(P, j) {
       const t = j.tier, ank = (f) => [f[0], f[1] - 4];
-      if (t >= 2) { cuff(P, j, j.kneeF, ank(j.footF), 0.72, 0.95, 4.3 * j.b, t >= 3 ? '#4a4e56' : '#4a3020'); cuff(P, j, j.kneeN, ank(j.footN), t >= 3 ? 0.45 : 0.7, 0.95, 4.5 * j.b, t >= 3 ? (opt.plate || '#7a808a') : '#6a4428', t >= 3 ? '#d8dce4' : null); }
+      if (t >= 2) { A.part(j.g, 'legF'); cuff(P, j, j.kneeF, ank(j.footF), 0.72, 0.95, 4.3 * j.b, t >= 3 ? '#4a4e56' : '#4a3020'); A.part(j.g, 'legN'); cuff(P, j, j.kneeN, ank(j.footN), t >= 3 ? 0.45 : 0.7, 0.95, 4.5 * j.b, t >= 3 ? (opt.plate || '#7a808a') : '#6a4428', t >= 3 ? '#d8dce4' : null); }
       if (t >= 3) ironPlate(P, j.kneeN[0] + 1.5, j.kneeN[1], 4.8 * j.b, 4.2, opt.plate || '#7a808a');
     },
   });
@@ -484,7 +484,7 @@
       weaponFn: (P, j) => W8.club(P, j, j.tier >= 3, j.tier),
       // two crisp pixels under the brow, about a third of the way back from the face: pale yellowed white behind, dark pupil in front
       post: (c, j, ox, oy, S) => { const g = c.getContext('2d'), [x, y] = j.head, r = j.headR, ex = Math.round(ox + (x + r * 0.38) * S), ey = Math.round(oy + (y - r * 0.08) * S);
-        g.fillStyle = '#f0e2a8'; g.fillRect(ex, ey, 1, 1); g.fillStyle = '#140c08'; g.fillRect(ex + 1, ey, 1, 1); } }, tierGear('#7a6a50')),
+        G.Sculpt.eyeM(g, r * S); g.fillStyle = '#f0e2a8'; g.fillRect(ex, ey, 1, 1); g.fillStyle = '#140c08'; g.fillRect(ex + 1, ey, 1, 1); A.part(g, null); } }, tierGear('#7a6a50')),
     troll: Object.assign({ h: 41, skin: '#5f8458', build: 1.1, belly: 0.95, hunch: 1, armL: 1.35, headR: 11.5, headX: 11, head: 'troll', seed: 33, wk: 1.4,
       weaponFn: (P, j) => W8.club(P, j, j.tier >= 2, j.tier) }, tierGear('#6b5a3a', { loin3: '#3a3028' })),
     hill_giant: Object.assign({ h: 55, skin: '#c8966a', build: 1.3, belly: 1.2, hunch: 0.2, headR: 11.5, head: 'hill', seed: 45, twoHand: true, wk: 1.1,
@@ -519,7 +519,7 @@
         },
         gearArm(P, j) { cuff(P, j, j.elN, j.hdN, 0.5, 0.88, 4.6 * j.b, '#c8a040', j.tier >= 3 ? '#4ac0ff' : null); pauldron(P, j.shN[0] - 2, j.shN[1] - 5, 0.8 * j.b, '#c8a040', j.tier >= 3 ? 3 : 0); if (j.tier >= 3) mus(P, j.shN[0] - 2, j.shN[1] - 4, 2.4, 2.4, 0, '#4ac0ff', j.q, 0.5); },
         gearFarArm(P, j) { cuff(P, j, j.elF, j.hdF, 0.5, 0.88, 4.4 * j.b, '#9a7a30'); },
-        gearLegs(P, j) { cuff(P, j, j.kneeN, [j.footN[0], j.footN[1] - 4], 0.45, 0.95, 4.6 * j.b, '#c8a040'); cuff(P, j, j.kneeF, [j.footF[0], j.footF[1] - 4], 0.5, 0.95, 4.3 * j.b, '#9a7a30'); } }),
+        gearLegs(P, j) { A.part(j.g, 'legN'); cuff(P, j, j.kneeN, [j.footN[0], j.footN[1] - 4], 0.45, 0.95, 4.6 * j.b, '#c8a040'); A.part(j.g, 'legF'); cuff(P, j, j.kneeF, [j.footF[0], j.footF[1] - 4], 0.5, 0.95, 4.3 * j.b, '#9a7a30'); } }),
   };
   for (const k in GIANTS) { const s = GIANTS[k]; s.headFn = HEADS[s.head]; }
 
@@ -608,7 +608,7 @@
     TINT = ice ? [34, 92, 164] : null; VEIN = spec.lavaVeins ? { g, col: spec.lavaVeins, q, dens: 0.75 + tier * 0.25 } : null; // lava cracks ride on every rock of the body
     // whole screen pixels at a rig position, so eyes and seams stay crisp at any size
     const dot = (x, y, w, h, cc) => { g.fillStyle = cc; g.fillRect((Math.round(ox + x * S) - ox) / S, (Math.round(oy + y * S) - oy) / S, w / S, h / S); };
-    const jt = { cx, chestY, hipY, shN, shF, elN, hdN, elF, hdF, kneeN, kneeF, footN, footF, b, tier, pose, sw, q, S, hx, hy, dot, col };
+    const jt = { g, cx, chestY, hipY, shN, shF, elN, hdN, elF, hdF, kneeN, kneeF, footN, footF, b, tier, pose, sw, q, S, hx, hy, dot, col };
     const jointC = steel ? '#c89a3a' : lava ? '#e8601a' : tn(col, -0.45), joint = (p, r, far) => { P.e(p[0], p[1], r + q * 0.8, r + q * 0.8, OL(col)); P.e(p[0], p[1], r, r, far ? sh(jointC, -0.35) : jointC); if (steel || lava) P.e(p[0] - r * 0.3, p[1] - r * 0.3, r * 0.4, r * 0.4, sh(jointC, far ? 0 : 0.5)); };
     const arm = (s, e, h, far) => { const cc = far ? tn(col, -0.24) : col, k = far ? 100 : 50;
       hewn(P, kind, [s[0], s[1] + 2], e, 5 * b, 4.2 * b, cc, sd + k + 1, q); if (!clay) joint(e, 3.1 * b, far);
@@ -621,19 +621,27 @@
       hewn(P, kind, lerp(k, f, 0.08), [f[0], -5], 4.7 * b, 5.6 * b, cc, sd + sk + 1, q);
       const X = (x) => f[0] + x * b; if (clay) { P.er(X(1.6), -3.6, 8.2 * b + q, 4 + q * 0.6, 0, OL(cc)); P.er(X(1.6), -3.6, 8.2 * b, 4, 0, tn(cc, -0.3)); P.er(X(1), -4.4, 7 * b, 2.9, 0, cc); for (const x of [5, 7.6]) P.l(X(x), -4, X(x + 0.8), -0.6, q * 0.6, tn(cc, -0.45)); }
       else slab(P, [[X(-6), -7.5], [X(2.4), -8.6], [X(7.6), -5.4], [X(9.8), -3], [X(9.4), 0], [X(-7), 0]], tn(cc, -0.05), q, [[[[X(-6), -7.5], [X(2.4), -8.6], [X(7.6), -5.4], [X(1), -4.6], [X(-6.4), -4.6]], ice ? 0.4 : 0.2], [[[X(-6.8), -2.4], [X(9.6), -2.4], [X(9.4), 0], [X(-7), 0]], -0.3]]); };
-    arm(shF, elF, hdF, true);
-    const X = (x) => cx + x * b, Y = (y) => chestY + y, HX = (x) => hc + x * b;
+    // a shoulder: a cap set on the corner of the chest
+    const cap2 = (s, far) => { const cc = far ? tn(col, -0.1) : tn(col, 0.05), k = far ? 0.92 : 1, Z = (x) => s[0] + x * b * k, V = (y) => s[1] + y * k;
+      if (clay) { P.er(Z(0), V(0), 7 * b * k + q, 6 * k + q, 0.1, OL(cc)); P.er(Z(0), V(0), 7 * b * k, 6 * k, 0.1, tn(cc, -0.28)); P.er(Z(-0.7), V(-0.9), 6 * b * k, 4.8 * k, 0.1, cc); P.er(Z(-2.2), V(-2.6), 2.8 * b * k, 1.7 * k, 0.1, tn(cc, 0.24)); return; }
+      const p = ice ? [[-7.4, 2], [-5.4, -4.4], [0.6, -8], [6.6, -3.6], [7.6, 3], [1, 6.4]] : steel ? [[-7.6, 4.4], [-7.6, -2.6], [-4.6, -6], [4.6, -6], [7.6, -2.6], [7.6, 4.4]] : [[-7.4, 3.6], [-7, -3.6], [-2.6, -6.4], [4.4, -5.8], [7.6, -1.2], [7, 4.4], [0.4, 6]], T = p.map(([x, y]) => [Z(x), V(y)]);
+      slab(P, T, cc, q, [[[T[0], T[1], T[2], T[3], [Z(3), V(-2.4)], [Z(-4.4), V(-0.6)]], ice ? 0.5 : 0.26], [[T[3], T[4], T[5], [Z(2.6), V(4.4)], [Z(3), V(-2.4)]], -0.3]]);
+      if (steel) { P.l(Z(-7), V(2.6), Z(7), V(2.6), q * 0.8, tn(col, -0.5)); rivets(P, [[Z(-4.4), V(-1)], [Z(3.6), V(-1)]], col); }
+      if (lava) P.l(Z(-4), V(1.4), Z(4), V(3), q * 0.8, '#ff7a1a'); };
+    // back to front: the far arm and its shoulder, the far leg, the body, the near leg, the near arm, the head
+    A.part(g, 'armF'); arm(shF, elF, hdF, true); cap2(shF, true); if (spec.shF) spec.shF(P, jt);
+    A.part(g, 'legF'); leg(hpF, kneeF, footF, true);
+    A.part(g, 'torso', { zs: 1.25 }); const X = (x) => cx + x * b, Y = (y) => chestY + y, HX = (x) => hc + x * b;
     if (!clay) slab(P, [[HX(-9.6), hipY - 6], [HX(10), hipY - 6], [HX(11), hipY + 1], [HX(4), hipY + 6], [HX(-4), hipY + 6], [HX(-10.4), hipY + 1]], tn(col, -0.3), q, [[[[HX(-9.6), hipY - 6], [HX(10), hipY - 6], [HX(10.4), hipY - 3], [HX(-9.8), hipY - 3]], -0.05]]); // the girdle the thighs hang from
-    leg(hpF, kneeF, footF, true);
-    leg(hpN, kneeN, footN, false);
+    A.part(g, 'legN'); leg(hpN, kneeN, footN, false);
     // hips, then a waist, then a chest that opens out to the shoulders
-    if (clay) { seg(P, HX(-3.4), hipY + 0.6, HX(3.6), hipY + 0.6, 7.4, 7.4, tn(col, -0.12), q); seg(P, (cx + hc) / 2, hipY - 5, X(0), Y(3), 9 * b, 11.4 * b, tn(col, -0.06), q); }
+    A.part(g, 'torso', { zs: 1.25 }); if (clay) { seg(P, HX(-3.4), hipY + 0.6, HX(3.6), hipY + 0.6, 7.4, 7.4, tn(col, -0.12), q); seg(P, (cx + hc) / 2, hipY - 5, X(0), Y(3), 9 * b, 11.4 * b, tn(col, -0.06), q); }
     else {
       slab(P, [[HX(-8), hipY - 4], [X(-9.6), Y(6)], [X(10.6), Y(6)], [HX(9), hipY - 4]], tn(col, steel ? -0.5 : -0.24), q, steel ? [] : [[[[HX(3.4), hipY - 4], [X(4), Y(6)], [X(10.6), Y(6)], [HX(9), hipY - 4]], -0.42]]);
       if (lava) { P.l(X(-8.6), Y(7.4), X(-2), Y(9), q * 0.9, '#ff7a1a'); P.l(X(-2), Y(9), X(4), hipY - 5, q * 0.9, '#ff9a2a'); P.l(X(4), hipY - 5, X(9), hipY - 7, q * 0.9, '#ff7a1a'); }
       if (steel) for (let i = 0; i < 3; i++) { const t = i / 2.6 + 0.1, y = hipY - 5 + (Y(7) - hipY + 5) * t; P.l(X(-8), y, X(9), y, q * 0.9, i % 2 ? '#c89a3a' : tn(col, -0.1)); } // the bellows at its waist
     }
-    if (spec.back) spec.back(P, jt);
+    A.part(g, 'spine', { t: 3 }); if (spec.back) spec.back(P, jt); A.part(g, 'torso', { zs: 1.25 }); 
     if (clay) { seg(P, X(-9), Y(-6), X(9.4), Y(-6), 8.8, 8.8, col, q); P.er(X(0.5), Y(0), 14.4 * b, 11, 0, tn(col, -0.3)); P.er(X(-0.8), Y(-1.4), 13.4 * b, 9.6, 0, col); P.er(X(-6), Y(-8.6), 7.4 * b, 3.4, -0.1, tn(col, 0.2)); }
     else {
       const o = [[-9, -16.5], [-16, -12.5], [-17, -4], [-13.6, 6], [-9.6, 11.5], [10.4, 11.5], [14.4, 6], [17, -4], [16, -12.5], [9.6, -16.5]].map(([x, y], i) => { const rr = A.rng(sd * 3 + i); return kind === 'rock' || lava ? [X(x + (rr() - 0.5) * 1.6), Y(y + (rr() - 0.5) * 1.6)] : [X(x), Y(y)]; });
@@ -646,26 +654,17 @@
     }
     if (spec.torso) spec.torso(P, jt);
     if (core) { // glowing core grows with tier, in a socket cut for it
-      const k = cx + 1.5 * b, ky = chestY - 1.5, r = 3.6 + tier * 0.95; P.e(k, ky, r + 2.2, r + 2.2, OL(col)); P.e(k, ky, r + 1.1, r + 1.1, sh(core, -0.5)); P.e(k, ky, r, r, core); P.e(k - r * 0.25, ky - r * 0.28, r * 0.46, r * 0.46, sh(core, 0.65));
+      const k = cx + 1.5 * b, ky = chestY - 1.5, r = 3.6 + tier * 0.95; A.part(g, 'eye1'); P.e(k, ky, r + 2.2, r + 2.2, OL(col)); P.e(k, ky, r + 1.1, r + 1.1, sh(core, -0.5)); P.e(k, ky, r, r, core); P.e(k - r * 0.25, ky - r * 0.28, r * 0.46, r * 0.46, sh(core, 0.65));
       if (tier >= 3 && !spec.noRays) for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; P.l(k + Math.cos(a) * (r + 1.6), ky + Math.sin(a) * (r + 1.6), k + Math.cos(a) * (r + 5), ky + Math.sin(a) * (r + 5), q * 0.8, core); }
     }
-    const rc = spec.runeCol || core || '#4af0e0'; if (spec.runes !== false && tier >= 2) { R4(P, X(-10.6), Y(-6.4), 3, rc, q * 0.7); if (tier >= 3) R4(P, (kneeN[0] + footN[0]) / 2, -12, 2.6, rc, q * 0.7); }
-    // the far shoulder: a cap set on the corner of the chest
-    const cap2 = (s, far) => { const cc = far ? tn(col, -0.1) : tn(col, 0.05), k = far ? 0.92 : 1, Z = (x) => s[0] + x * b * k, V = (y) => s[1] + y * k;
-      if (clay) { P.er(Z(0), V(0), 7 * b * k + q, 6 * k + q, 0.1, OL(cc)); P.er(Z(0), V(0), 7 * b * k, 6 * k, 0.1, tn(cc, -0.28)); P.er(Z(-0.7), V(-0.9), 6 * b * k, 4.8 * k, 0.1, cc); P.er(Z(-2.2), V(-2.6), 2.8 * b * k, 1.7 * k, 0.1, tn(cc, 0.24)); return; }
-      const p = ice ? [[-7.4, 2], [-5.4, -4.4], [0.6, -8], [6.6, -3.6], [7.6, 3], [1, 6.4]] : steel ? [[-7.6, 4.4], [-7.6, -2.6], [-4.6, -6], [4.6, -6], [7.6, -2.6], [7.6, 4.4]] : [[-7.4, 3.6], [-7, -3.6], [-2.6, -6.4], [4.4, -5.8], [7.6, -1.2], [7, 4.4], [0.4, 6]], T = p.map(([x, y]) => [Z(x), V(y)]);
-      slab(P, T, cc, q, [[[T[0], T[1], T[2], T[3], [Z(3), V(-2.4)], [Z(-4.4), V(-0.6)]], ice ? 0.5 : 0.26], [[T[3], T[4], T[5], [Z(2.6), V(4.4)], [Z(3), V(-2.4)]], -0.3]]);
-      if (steel) { P.l(Z(-7), V(2.6), Z(7), V(2.6), q * 0.8, tn(col, -0.5)); rivets(P, [[Z(-4.4), V(-1)], [Z(3.6), V(-1)]], col); }
-      if (lava) P.l(Z(-4), V(1.4), Z(4), V(3), q * 0.8, '#ff7a1a'); };
-    cap2(shF, true);
-    if (spec.shF) spec.shF(P, jt);
+    const rc = spec.runeCol || core || '#4af0e0'; if (spec.runes !== false && tier >= 2) { A.part(g, 'torso', { zs: 1.25 }); R4(P, X(-10.6), Y(-6.4), 3, rc, q * 0.7); if (tier >= 3) { A.part(g, 'legN'); R4(P, (kneeN[0] + footN[0]) / 2, -12, 2.6, rc, q * 0.7); } }
     // near arm and its shoulder
-    arm(shN, elN, hdN, false); cap2(shN, false);
+    A.part(g, 'armN'); arm(shN, elN, hdN, false); cap2(shN, false);
     if (spec.arm) spec.arm(P, jt);
     // the neck and head: always the last thing painted, up clear of the shoulders and out in front of them
-    { const n0 = [cx + 3 * b, chestY - 15], n1 = [hx - 1.4, hy + 5]; P.l(n0[0], n0[1], n1[0], n1[1], 9.4 + q * 1.6, OL(col)); P.l(n0[0], n0[1], n1[0], n1[1], 9.4, tn(col, steel ? -0.5 : -0.4)); P.l(n0[0] - 2.4, n0[1], n1[0] - 2.4, n1[1], 2.6, tn(col, -0.18));
+    A.part(g, 'neck'); { const n0 = [cx + 3 * b, chestY - 15], n1 = [hx - 1.4, hy + 5]; P.l(n0[0], n0[1], n1[0], n1[1], 9.4 + q * 1.6, OL(col)); P.l(n0[0], n0[1], n1[0], n1[1], 9.4, tn(col, steel ? -0.5 : -0.4)); P.l(n0[0] - 2.4, n0[1], n1[0] - 2.4, n1[1], 2.6, tn(col, -0.18));
       if (clay) { P.er(cx + 2.6 * b, chestY - 14.2, 8.6 + q * 0.5, 3 + q * 0.5, 0.05, OL(col)); P.er(cx + 2.6 * b, chestY - 14.6, 8.4, 2.5, 0.05, tn(col, 0.12)); } else { const cl = steel ? '#c89a3a' : tn(col, 0.1); slab(P, [[X(-6), Y(-13.4)], [X(-4.4), Y(-18)], [X(9.6), Y(-18)], [X(11.4), Y(-13.4)]], cl, q * 0.8, [[[[X(-4.4), Y(-18)], [X(9.6), Y(-18)], [X(9.8), Y(-16.6)], [X(-5), Y(-16.6)]], 0.3]]); } } // the collar
-    HEADG[spec.face || kind](P, hx, hy, q, tn(col, 0.06), jt, spec.eye || core || '#4af0e0');
+    A.part(g, 'head'); HEADG[spec.face || kind](P, hx, hy, q, tn(col, 0.06), jt, spec.eye || core || '#4af0e0');
     if (spec.head) spec.head(P, jt, hx, hy);
     g.setTransform(1, 0, 0, 1, 0, 0);
     VEIN = null; TINT = null;
@@ -697,9 +696,9 @@
       P.er(x + 3, y - 2.8, 7, 1.6, -0.04, tn(col, 0.16)); eyes(j, x, y - 1.4, ec, col); P.er(x + 4.4, y + 5.6, 3.6, 1.3, -0.05, tn(col, -0.62)); },
   };
   // the eyes: whole pixels, a dark hollow with two lit pupils
-  function eyes(j, x, y, ec, col, slit) { const { dot, S, tier } = j, w = Math.max(4, Math.round(10.4 * S)), h = S > 0.4 ? 2 : 1, dk = '#120c12', px = 1 / S, x0 = x - (S < 0.4 ? 2 : 0.8);
-    dot(x0, y, w, h + (S > 0.4 ? 1 : 1), dk); const e = S > 0.5 ? 2 : 1; dot(x0 + px, y, e, h, ec); dot(x0 + (w - e) * px - (slit ? px * 0.6 : 0), y, e, h, ec);
-    if (tier >= 2) { dot(x0 + px, y, 1, 1, sh(ec, 0.6)); dot(x0 + (w - 1) * px - (slit ? px * 0.6 : 0), y, 1, 1, sh(ec, 0.6)); } }
+  function eyes(j, x, y, ec, col, slit) { const { dot, S, tier, g } = j, w = Math.max(4, Math.round(10.4 * S)), h = S > 0.4 ? 2 : 1, dk = '#120c12', px = 1 / S, x0 = x - (S < 0.4 ? 2 : 0.8);
+    dot(x0, y, w, h + (S > 0.4 ? 1 : 1), dk); const e = S > 0.5 ? 2 : 1; G.Sculpt.eyeN(g, 8.5 * S); dot(x0 + px, y, e, h, ec); G.Sculpt.eyeF(g, 8.5 * S); dot(x0 + (w - e) * px - (slit ? px * 0.6 : 0), y, e, h, ec);
+    if (tier >= 2) { G.Sculpt.eyeN(g, 8.5 * S); dot(x0 + px, y, 1, 1, sh(ec, 0.6)); G.Sculpt.eyeF(g, 8.5 * S); dot(x0 + (w - 1) * px - (slit ? px * 0.6 : 0), y, 1, 1, sh(ec, 0.6)); } A.part(j.g, 'head'); }
   const GOLEMS = {
     clay_golem: { h: 33, headY: 1.5, headX: 1, kind: 'clay', cols: ['#9a6a4a', '#b0603a', '#a8583a'], core: '#ffd23a', runeCol: '#ffe08a', eye: '#ffe08a', build: 1.05, seed: 11, noise: 0.08, // raw clay → kiln-fired, rope-bound → iron-riveted
       head(P, j, hx, hy) { R4(P, hx + 1.4, hy - 7, 1.8, j.tier >= 3 ? '#fff0a0' : '#ffd23a', j.q * 0.55); }, // the 'emet' rune on the brow
@@ -719,9 +718,9 @@
     ice_golem: { h: 44, kind: 'ice', col: '#b4e4fa', core: '#2a7aff', runeCol: '#2a7aff', eye: '#1a5aff', runes: false, build: 1.1, seed: 23, noise: 0.07,
       back(P, j) { for (let i = 0; i < 2 + j.tier; i++) { const x = j.cx - 16 + i * 5.6, hh = 9 + (i % 2) * 6 + j.tier * 1.5, l = -4 + i * 1.2; P.p([[x - 3.4, j.chestY - 11], [x + l, j.chestY - 12 - hh], [x + 3.4, j.chestY - 11]], '#4a86b0'); P.p([[x - 2.6, j.chestY - 11], [x + l, j.chestY - 11 - hh], [x + 2.4, j.chestY - 11]], '#bfe8fb'); P.p([[x - 2.6, j.chestY - 11], [x + l, j.chestY - 11 - hh], [x - 0.6, j.chestY - 11]], '#ffffff'); } }, // icicles standing off its back
       arm(P, j) { const a = ang(j.elN, j.hdN), v = [-Math.sin(a), Math.cos(a)], s = v[1] < 0 || (Math.abs(v[1]) < 0.3 && v[0] < 0) ? 1 : -1; for (let i = 0; i < 1 + j.tier; i++) { const p = lerp(j.elN, j.hdN, 0.1 + i * 0.24), t = [p[0] + v[0] * s * 11 - Math.cos(a) * 5, p[1] + v[1] * s * 11 - Math.sin(a) * 5]; P.p([[p[0] - Math.cos(a) * 2.6 + v[0] * s * 3, p[1] - Math.sin(a) * 2.6 + v[1] * s * 3], t, [p[0] + Math.cos(a) * 2.6 + v[0] * s * 3, p[1] + Math.sin(a) * 2.6 + v[1] * s * 3]], i % 2 ? '#d8f4ff' : '#f4fdff'); } }, // blades of ice down the forearm
-      head(P, j, hx, hy) { const n = j.tier >= 3 ? 5 : j.tier + 1; for (let i = 0; i < n; i++) { const x = hx - 6 + i * (12 / n), hh = (j.tier >= 3 ? 8 : 4.6) + (i % 2) * 4; P.p([[x - 2, hy - 8], [x + (i - n / 2) * 0.8, hy - 9 - hh], [x + 2.4, hy - 8.4]], '#5a9ac4'); P.p([[x - 1.6, hy - 8], [x + (i - n / 2) * 0.8, hy - 8.6 - hh], [x + 1, hy - 8.2]], '#f0fbff'); } } }, // a crown of icicles
+      head(P, j, hx, hy) { const n = j.tier >= 3 ? 5 : j.tier + 1; A.part(j.g, 'hat'); for (let i = 0; i < n; i++) { const x = hx - 6 + i * (12 / n), hh = (j.tier >= 3 ? 8 : 4.6) + (i % 2) * 4; P.p([[x - 2, hy - 8], [x + (i - n / 2) * 0.8, hy - 9 - hh], [x + 2.4, hy - 8.4]], '#5a9ac4'); P.p([[x - 1.6, hy - 8], [x + (i - n / 2) * 0.8, hy - 8.6 - hh], [x + 1, hy - 8.2]], '#f0fbff'); } } }, // a crown of icicles
     lava_golem: { h: 50, kind: 'lava', col: '#4a3e3a', core: '#ff7a1a', runes: false, build: 1.18, seed: 29, grow: 0.06, lavaVeins: '#ff6a14',
-      head(P, j, hx, hy) { if (j.tier >= 2) for (let i = 0; i < 2 + j.tier; i++) flame(P, hx - 6 + i * (13 / (1 + j.tier)), hy - 7.4, 5 + j.tier * 1.4, 7 + i + (j.pose.walk || 0)); },
+      head(P, j, hx, hy) { A.part(j.g, 'hat'); if (j.tier >= 2) for (let i = 0; i < 2 + j.tier; i++) flame(P, hx - 6 + i * (13 / (1 + j.tier)), hy - 7.4, 5 + j.tier * 1.4, 7 + i + (j.pose.walk || 0)); },
       back(P, j) { if (j.tier >= 2) for (let i = 0; i < 3; i++) { const x = j.cx - 15 + i * 5.4, hh = 7 + (i % 2) * 5; P.p([[x - 3.4, j.chestY - 11], [x - 3 + i, j.chestY - 12 - hh], [x + 3.4, j.chestY - 11]], '#1c1614'); P.l(x - 1, j.chestY - 12, x - 2.6 + i, j.chestY - 9 - hh, j.q * 0.8, '#ff8a2a'); } }, // slabs of crust stood up on its back
       shF(P, j) { if (j.tier >= 3) flame(P, j.shF[0] - 1, j.shF[1] - 4, 8, 5 + (j.pose.walk || 0)); },
       arm(P, j) { if (j.tier >= 3) flame(P, j.shN[0] + 1, j.shN[1] - 4.6, 8, 3 + (j.pose.walk || 0)); } },
@@ -735,7 +734,7 @@
         P.l(p0[0] + v[0] * 0.4, p0[1] + v[1] * 0.4, p1[0] + v[0] * 0.4, p1[1] + v[1] * 0.4, q * 2, '#3a2a10'); P.l(p0[0] + v[0] * 0.4, p0[1] + v[1] * 0.4, p1[0] + v[0] * 0.4, p1[1] + v[1] * 0.4, q * 1.1, '#e0b450');
         if (tier >= 2) { P.l(shN[0] - 6.6 * b, shN[1] + 3, shN[0] + 6.6 * b, shN[1] + 3, q * 1.3, '#c89a3a'); }
         if (tier >= 3) { for (let i = 0; i < 3; i++) spike(P, shN[0] - 4 + i * 4.4, shN[1] - 5.4, -0.3 + i * 0.3, 7.6, 2, '#e8c040'); const u = [Math.cos(a), Math.sin(a)], w = [-u[1], u[0]]; for (const k of [-3.8, 0, 3.8]) { const t = [hdN[0] + u[0] * 9 * b + w[0] * k * b, hdN[1] + u[1] * 9 * b + w[1] * k * b]; P.p([[t[0] - w[0] * 1.8, t[1] - w[1] * 1.8], [t[0] + u[0] * 5.4, t[1] + u[1] * 5.4], [t[0] + w[0] * 1.8, t[1] + w[1] * 1.8]], '#eef2f6'); } } }, // steel claws
-      head(P, j, hx, hy) { if (j.tier >= 2) { const t3 = j.tier >= 3, o = [[hx - 6, hy - 8], [hx - 3.4, hy - (t3 ? 17 : 13.4)], [hx + 1.6, hy - (t3 ? 18.6 : 14.4)], [hx + 5.6, hy - 9.6]]; P.p(o.map(([x, y]) => [hx + (x - hx) * 1.18, y - 1]), sh('#c89a3a', -0.6)); P.p(o, t3 ? '#e8c040' : '#c89a3a'); P.p([o[0], o[1], [hx - 1, hy - 9]], '#f8e08a'); } } }, // a brass crest on the helm
+      head(P, j, hx, hy) { if (j.tier >= 2) { A.part(j.g, 'hat'); const t3 = j.tier >= 3, o = [[hx - 6, hy - 8], [hx - 3.4, hy - (t3 ? 17 : 13.4)], [hx + 1.6, hy - (t3 ? 18.6 : 14.4)], [hx + 5.6, hy - 9.6]]; P.p(o.map(([x, y]) => [hx + (x - hx) * 1.18, y - 1]), sh('#c89a3a', -0.6)); P.p(o, t3 ? '#e8c040' : '#c89a3a'); P.p([o[0], o[1], [hx - 1, hy - 9]], '#f8e08a'); } } }, // a brass crest on the helm
   };
 
   // ---------- ANIMATED ARMOR (common construct): an empty knight's suit, held up by the light inside it ----------
@@ -744,27 +743,27 @@
     const K2 = G.Sculpt, t2 = tier >= 2, t3 = tier >= 3, h = [0, 29, 30, 32][tier], { c, g, cx, fy, P } = K2.stage(h, 2.7, 1.8);
     const m = K2.posed(pose, h, { build: 1.35, headR: 0.125, stance: 0.055, aw: 0.05, lw: 0.055 }), { chest: ch, hipC: hp, head: [x, y], hr, shN, shF, hdN, hdF, elN, elF } = m;
     const steel = t3 ? '#c4cad6' : t2 ? '#a2aab6' : '#878a92', far = sh(steel, -0.34), dark = '#15121c', soul = t3 ? '#6ae6ff' : '#4aa8f0', gold = '#e8c040', trim = t3 ? gold : sh(steel, 0.35), q = 0.6;
-    if (t3) P.cloth([hp[0] - 0.12 * h, hp[1] - 0.06 * h], [hp[0] + 0.1 * h, hp[1] - 0.06 * h], [hp[0] - 0.17 * h - m.sw, -0.12 * h], [hp[0] + 0.1 * h, -0.1 * h], '#a02228', { n: 5, rag: 1.5 }); // tabard
-    K2.armOf(P, shF, elF, hdF, 0.05 * h, far, sh(steel, -0.25), 0);
+    A.part(g, 'cape', { t: 5 }); if (t3) P.cloth([hp[0] - 0.12 * h, hp[1] - 0.06 * h], [hp[0] + 0.1 * h, hp[1] - 0.06 * h], [hp[0] - 0.17 * h - m.sw, -0.12 * h], [hp[0] + 0.1 * h, -0.1 * h], '#a02228', { n: 5, rag: 1.5 }); // tabard
+    A.part(g, 'armF'); K2.armOf(P, shF, elF, hdF, 0.05 * h, far, sh(steel, -0.25), 0); P.mus(shF[0], shF[1], 0.075 * h, 0.058 * h, 0, far, 0.5);
     { const s = 0.17 * h, sx = hdF[0] - 0.03 * h, sy = hdF[1] - 0.03 * h, sc = t3 ? '#34489e' : t2 ? '#8a3232' : '#7a5636', o = [[-1, -1.05], [0, -1.2], [1, -1.05], [0.95, 0.4], [0, 1.4], [-0.95, 0.4]].map(([a, b]) => [sx + a * s * 0.92, sy + b * s]); // the shield on the far arm
-      P.poly(o, t3 ? gold : sh(steel, -0.1), 0.8); const f = (k, dx) => o.map(([a, b]) => [sx + (a - sx) * k + dx, sy + (b - sy) * k + dx]); P.p(f(0.82, 0), sh(sc, -0.3)); P.p(f(0.7, -0.5), sc); P.p([o[0], o[1], [sx, sy], o[5]].map(([a, b]) => [sx + (a - sx) * 0.62, sy + (b - sy) * 0.62]), sh(sc, 0.18)); if (t2) { P.l(sx, sy - s * 0.85, sx, sy + s * 0.9, 1.2, gold); P.l(sx - s * 0.6, sy - s * 0.25, sx + s * 0.6, sy - s * 0.25, 1.2, gold); } else { P.px(sx - 2, sy - 2, '#3a2a1c'); P.px(sx + 1, sy + 2, '#3a2a1c'); } }
+      A.part(g, 'shieldF', { z: -1.35, t: 1.8 }); P.poly(o, t3 ? gold : sh(steel, -0.1), 0.8); const f = (k, dx) => o.map(([a, b]) => [sx + (a - sx) * k + dx, sy + (b - sy) * k + dx]); P.p(f(0.82, 0), sh(sc, -0.3)); P.p(f(0.7, -0.5), sc); P.p([o[0], o[1], [sx, sy], o[5]].map(([a, b]) => [sx + (a - sx) * 0.62, sy + (b - sy) * 0.62]), sh(sc, 0.18)); if (t2) { P.l(sx, sy - s * 0.85, sx, sy + s * 0.9, 1.2, gold); P.l(sx - s * 0.6, sy - s * 0.25, sx + s * 0.6, sy - s * 0.25, 1.2, gold); } else { P.px(sx - 2, sy - 2, '#3a2a1c'); P.px(sx + 1, sy + 2, '#3a2a1c'); } }
     const leg = (hip, kn, ft, near) => { const cc = near ? steel : far; P.seg(hip, kn, 0.03 * h, 0.028 * h, dark); K2.legOf(P, [hip[0] * 0.8 + kn[0] * 0.2, hip[1] * 0.8 + kn[1] * 0.2], kn, ft, 0.058 * h, cc, sh(cc, -0.1), near ? q : 0, { cuff: near ? sh(steel, 0.08) : far, knee: near ? sh(steel, 0.15) : 0 }); if (t3 && near) P.px(kn[0] + 0.5, kn[1], gold); };
-    leg(m.hipF, m.knF, m.footF, false); leg(m.hipN, m.knN, m.footN, true);
-    P.mus((ch[0] + hp[0]) / 2, hp[1] - 0.075 * h, 0.08 * h, 0.05 * h, 0, dark); P.l(hp[0] - 0.05 * h, hp[1] - 0.08 * h, hp[0] + 0.07 * h, hp[1] - 0.08 * h, 1.1, soul); // nothing at the waist but light
+    A.part(g, 'legF'); leg(m.hipF, m.knF, m.footF, false); A.part(g, 'legN'); leg(m.hipN, m.knN, m.footN, true);
+    A.part(g, 'torso', { zs: 1.25 }); P.mus((ch[0] + hp[0]) / 2, hp[1] - 0.075 * h, 0.08 * h, 0.05 * h, 0, dark); P.l(hp[0] - 0.05 * h, hp[1] - 0.08 * h, hp[0] + 0.07 * h, hp[1] - 0.08 * h, 1.1, soul); // nothing at the waist but light
     for (const [o, k] of [[-0.075, -0.18], [0.085, -0.06], [0.005, 0.02]]) { const tx = hp[0] + o * h; P.poly([[tx - 0.05 * h, hp[1] - 0.045 * h], [tx + 0.05 * h, hp[1] - 0.045 * h], [tx + 0.058 * h, hp[1] + 0.07 * h], [tx, hp[1] + 0.1 * h], [tx - 0.058 * h, hp[1] + 0.07 * h]], sh(steel, k), 0.5); P.l(tx - 0.03 * h, hp[1] - 0.03 * h, tx - 0.035 * h, hp[1] + 0.05 * h, 0.9, sh(steel, 0.4)); }
     P.l(hp[0] - 0.12 * h, hp[1] - 0.045 * h, hp[0] + 0.13 * h, hp[1] - 0.045 * h, 1.4, t3 ? gold : '#4a3626');
     K2.plateAt(P, ch[0], ch[1] - 0.01 * h, 0.165 * h, 0.125 * h, 0.08, steel); P.curve(ch[0] + 0.05 * h, ch[1] - 0.11 * h, ch[0] + 0.075 * h, ch[1], ch[0] + 0.045 * h, ch[1] + 0.09 * h, 1, sh(steel, 0.6)); P.curve(ch[0] - 0.12 * h, ch[1] + 0.045 * h, ch[0] + 0.02 * h, ch[1] + 0.12 * h, ch[0] + 0.14 * h, ch[1] + 0.03 * h, 1, t3 ? gold : sh(steel, -0.48));
     if (!t2) for (const [dx, dy] of [[-0.08, -0.02], [0.08, 0.04], [-0.02, 0.06]]) { P.e(ch[0] + dx * h, ch[1] + dy * h, 1.4, 1, '#8a4a22'); P.px(ch[0] + dx * h - 0.5, ch[1] + dy * h - 0.5, '#c07a3a'); } // rust
     if (t3) { P.e(ch[0] + 0.03 * h, ch[1] - 0.01 * h, 1.9, 1.9, gold); P.e(ch[0] + 0.03 * h, ch[1] - 0.01 * h, 1.2, 1.2, soul); }
-    P.mus(shF[0], shF[1], 0.075 * h, 0.058 * h, 0, far, 0.5); P.er(ch[0] + 0.03 * h, ch[1] - 0.125 * h, 0.06 * h, 0.028 * h, 0, dark); P.l(ch[0], ch[1] - 0.13 * h, ch[0] + 0.06 * h, ch[1] - 0.13 * h, 1, soul); // the empty collar
+    P.er(ch[0] + 0.03 * h, ch[1] - 0.125 * h, 0.06 * h, 0.028 * h, 0, dark); P.l(ch[0], ch[1] - 0.13 * h, ch[0] + 0.06 * h, ch[1] - 0.13 * h, 1, soul); // the empty collar
     // sword arm
-    if (!pose.unarmed) { const a = m.wa, dx = Math.cos(a), dy = Math.sin(a), L = (t3 ? 0.48 : 0.42) * h, w = t3 ? 1.5 : 1.2, at = (l, s = 0) => [hdN[0] + dx * l - dy * s, hdN[1] + dy * l + dx * s]; P.poly([at(1, -w), at(L * 0.85, -w * 0.9), at(L), at(L * 0.85, w * 0.9), at(1, w)], t2 ? '#aab2be' : '#8e8a86', 0.5); P.l(...at(1.5, -w * 0.5), ...at(L * 0.85, -w * 0.45), 1, '#f6faff'); P.l(...at(1.2, -0.085 * h), ...at(1.2, 0.085 * h), 1.5, t3 ? gold : '#6a5a3a'); P.l(...at(-2.4), ...at(0), 1.3, '#4a3020'); }
-    K2.armOf(P, shN, elN, hdN, 0.052 * h, steel, sh(steel, 0.05), q, { cuff: sh(steel, 0.12) }); P.mus(elN[0], elN[1], 0.048 * h, 0.045 * h, 0, sh(steel, 0.12), 0.4, 0.5);
+    if (!pose.unarmed) { const a = m.wa, dx = Math.cos(a), dy = Math.sin(a), L = (t3 ? 0.48 : 0.42) * h, w = t3 ? 1.5 : 1.2, at = (l, s = 0) => [hdN[0] + dx * l - dy * s, hdN[1] + dy * l + dx * s]; A.part(g, 'weaponN'); P.poly([at(1, -w), at(L * 0.85, -w * 0.9), at(L), at(L * 0.85, w * 0.9), at(1, w)], t2 ? '#aab2be' : '#8e8a86', 0.5); P.l(...at(1.5, -w * 0.5), ...at(L * 0.85, -w * 0.45), 1, '#f6faff'); P.l(...at(1.2, -0.085 * h), ...at(1.2, 0.085 * h), 1.5, t3 ? gold : '#6a5a3a'); P.l(...at(-2.4), ...at(0), 1.3, '#4a3020'); }
+    A.part(g, 'armN'); K2.armOf(P, shN, elN, hdN, 0.052 * h, steel, sh(steel, 0.05), q, { cuff: sh(steel, 0.12) }); P.mus(elN[0], elN[1], 0.048 * h, 0.045 * h, 0, sh(steel, 0.12), 0.4, 0.5);
     K2.plateAt(P, shN[0] + 0.005 * h, shN[1] + 0.03 * h, 0.07 * h, 0.045 * h, 0.1, sh(steel, -0.12)); K2.plateAt(P, shN[0], shN[1] - 0.01 * h, 0.088 * h, 0.062 * h, 0.05, steel, t3 ? gold : null);
     // the great helm: a domed crown, a visor slit with the light behind it, breaths, an open rim
-    if (t2) P.poly(t3 ? [[x + hr * 0.2, y - hr * 1.0], [x - hr * 0.1, y - hr * 2.1], [x - hr * 1.2, y - hr * 2.0], [x - hr * 2.0, y - hr * 0.9], [x - hr * 1.7, y + hr * 0.4], [x - hr * 1.1, y - hr * 0.5]] : [[x + hr * 0.5, y - hr * 1.05], [x + hr * 0.1, y - hr * 1.75], [x - hr * 0.8, y - hr * 1.6], [x - hr * 1.15, y - hr * 0.5]], t3 ? '#c0282e' : '#5a6270', 0.5);
+    A.part(g, 'spine', { t: 1.6 }); if (t2) P.poly(t3 ? [[x + hr * 0.2, y - hr * 1.0], [x - hr * 0.1, y - hr * 2.1], [x - hr * 1.2, y - hr * 2.0], [x - hr * 2.0, y - hr * 0.9], [x - hr * 1.7, y + hr * 0.4], [x - hr * 1.1, y - hr * 0.5]] : [[x + hr * 0.5, y - hr * 1.05], [x + hr * 0.1, y - hr * 1.75], [x - hr * 0.8, y - hr * 1.6], [x - hr * 1.15, y - hr * 0.5]], t3 ? '#c0282e' : '#5a6270', 0.5);
     if (t3) P.curve(x - hr * 0.1, y - hr * 1.85, x - hr * 1.3, y - hr * 1.7, x - hr * 1.6, y - hr * 0.5, 1, '#ec6a60');
-    P.poly([[x - hr * 1.0, y + hr * 0.95], [x - hr * 1.1, y - hr * 0.5], [x - hr * 0.5, y - hr * 1.15], [x + hr * 0.6, y - hr * 1.1], [x + hr * 1.1, y - hr * 0.4], [x + hr * 1.25, y + hr * 0.25], [x + hr * 0.8, y + hr * 1.05], [x - hr * 0.2, y + hr * 1.15]], sh(steel, -0.28), 0.6); P.mus(x - hr * 0.2, y - hr * 0.42, hr * 0.85, hr * 0.7, -0.15, steel, 0, 0.5);
+    A.part(g, 'head'); P.poly([[x - hr * 1.0, y + hr * 0.95], [x - hr * 1.1, y - hr * 0.5], [x - hr * 0.5, y - hr * 1.15], [x + hr * 0.6, y - hr * 1.1], [x + hr * 1.1, y - hr * 0.4], [x + hr * 1.25, y + hr * 0.25], [x + hr * 0.8, y + hr * 1.05], [x - hr * 0.2, y + hr * 1.15]], sh(steel, -0.28), 0.6); P.mus(x - hr * 0.2, y - hr * 0.42, hr * 0.85, hr * 0.7, -0.15, steel, 0, 0.5);
     P.p([[x - hr * 0.2, y - hr * 0.16], [x + hr * 1.12, y - hr * 0.2], [x + hr * 1.18, y + hr * 0.2], [x - hr * 0.1, y + hr * 0.2]], dark); P.l(x - hr * 0.95, y - hr * 0.3, x + hr * 1.05, y - hr * 0.36, 1, trim); P.p([[x + hr * 0.05, y + hr * 0.3], [x + hr * 1.2, y + hr * 0.3], [x + hr * 0.75, y + hr * 0.95], [x + hr * 0.1, y + hr * 0.95]], sh(steel, 0.06)); for (const k of [0.35, 0.7]) P.px(x + hr * k, y + hr * 0.58, dark);
     A.finish(c, { seed: 13 + (pose.walk || 0), noise: 0.05, grad: 0.1 });
     const lit = (a, b, cc) => { g.fillStyle = cc; g.fillRect(Math.round(a), Math.round(b), 1, 1); }; for (let k = 0; k < 4; k++) lit(x + hr * (0.02 + k * 0.3), y - hr * 0.02, k === 1 || k === 3 ? '#e8fbff' : soul); lit(hp[0] + 1, hp[1] - 0.085 * h, soul); lit(hp[0] - 1, hp[1] - 0.085 * h, sh(soul, -0.2));
@@ -793,74 +792,74 @@
     const armP = (s, e, d, k) => [[s[0], s[1], e[0], e[1], 8.5 * k, 6.4 * k], [e[0], e[1], d[0], d[1], 7 * k, 6 * k], [s[0], s[1], 10 * k, 9.4 * k], [d[0], d[1] + 1, 8.6 * k, 8 * k]];
     const lo = [0.98, 0.8, 0.54], KS = [1, 0.82, 0.58, 0.3];
     if (fire) {
-      for (const [x, h, l] of [[-12, 28, -10], [-3, 34, -12], [6, 26, -5]]) blaze(cx * 0.5 + x + w1 * 2, cy + 6 - 10, 7, h * 0.95 + (x + f * 5) % 4, l - w1 * 3); // flames streaming off its back
-      nest(armP(shF, elF, hdF, 0.95), [c0, sh(c0, 0.12), c1], lo);
-      for (const [x, h, l] of [[-9, 40, -13], [11, 36, 12], [-14, 24, -9], [16, 20, 8]]) blaze(x * 0.8, -1, 8, h + ((f + x) & 3) * 1.6, l + w1 * 3); // it stands on a leaping fire, not on legs
+      A.part(g, 'cape'); for (const [x, h, l] of [[-12, 28, -10], [-3, 34, -12], [6, 26, -5]]) blaze(cx * 0.5 + x + w1 * 2, cy + 6 - 10, 7, h * 0.95 + (x + f * 5) % 4, l - w1 * 3); // flames streaming off its back
+      A.part(g, 'armF'); nest(armP(shF, elF, hdF, 0.95), [c0, sh(c0, 0.12), c1], lo);
+      A.part(g, 'body', { zs: 1 }); for (const [x, h, l] of [[-9, 40, -13], [11, 36, 12], [-14, 24, -9], [16, 20, 8]]) blaze(x * 0.8, -1, 8, h + ((f + x) & 3) * 1.6, l + w1 * 3); // it stands on a leaping fire, not on legs
       nest([[1 + w1 * 1.5, -6, cx * 0.7, cy + 16, 8, 13]], [c0, c1, c2, c3], KS); for (const [x, h, l] of [[-8, 24, 4], [8, 27, -4], [0, 32, 3]]) blaze(x, 0, 7, h + ((f + x) & 1) * 4, l - w1 * 3);
       { const b = [-9, -3, 4, 10]; b.forEach((x, k) => tongue(x, k % 3 ? 0 : -2, 4.6, 9 + ((k + f) % 2) * 4, (k - 1.5) * 2, k % 2 ? c4 : c3)); }
-      nest([[cx - 4, cy + 1, 19, 16.5, 0.1], [cx + 6, cy - 2, 14, 13, 0], [cx, cy + 13, 11.5, 10, 0]], [c0, c1, c2, c3], KS); P.er(cx + 4, cy - 1, 7, 6.4, 0, c3); P.er(cx + 4, cy - 1, 4.6, 4.2, 0, c4); P.er(cx + 3.4, cy - 1.6, 2.4, 2, 0, '#ffffff'); // the furnace in its chest
-      for (const [a, b, d, e] of [[-13, -7, -6, 1], [-10, 6, -3, 11], [12, 8, 7, 13]]) P.l(cx + a, cy + b, cx + d, cy + e, q * 0.8, c0);
-      nest(armP(shN, elN, hdN, 1), [c0, c1, c2, c3], KS); blaze(shN[0] - 3, shN[1] - 5, 5, 14 + (f % 2) * 3, -5); blaze(hdN[0] - 2, hdN[1] - 3, 5, 11 + tier * 2, -4 - w1); for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 4, hdN[0] + k + 1, hdN[1] + 8, q * 0.8, c0);
-      for (const [dx, h, l] of [[-7, 19, -9], [-1, 25 + tier * 2, -7], [5, 17, -2]]) blaze(hx + dx, hy - 2, 5.4, h + ((f + dx) & 1) * 3, l - w1 * 2);
-      nest([[hx, hy, 9.6, 10, 0], [hx + 3, hy + 5, 6.8, 5.6, 0]], [c0, c1, c2, c3], [1, 0.84, 0.6, 0.3]);
-      if (t2) for (const s of [-1, 1]) { const b = hx + (s < 0 ? -6 : 6); P.p([[b - 3, hy - 5], [b + s * 9 - 2, hy - 13], [b + s * 9, hy - 23 - tier * 2], [b + s * 4, hy - 13], [b + 2.6, hy - 7]], '#2a0a08'); P.l(b, hy - 7, b + s * 6.5, hy - 14, q * 0.9, '#7a3020'); } // horns of cinder
-      if (t3) for (let i = 0; i < 5; i++) tongue(hx - 8 + i * 4, hy - 8, 2.2, 9 + (i % 2) * 6, (f + i) % 2 ? 1 : -1, i % 2 ? c4 : c3);
-      P.p([[hx - 1, hy - 2.6], [hx + 5.4, hy - 0.4], [hx + 4, hy + 2.2], [hx - 0.4, hy + 1.2]], '#3a0804'); P.p([[hx + 7, hy - 0.4], [hx + 11, hy - 2.6], [hx + 10.5, hy + 1], [hx + 7.4, hy + 2]], '#3a0804'); P.p([[hx + 0.5, hy + 5.4], [hx + 9.6, hy + 4.6], [hx + 8, hy + 8.6 + (atk === 2 ? 3 : 0)], [hx + 2, hy + 8.8 + (atk === 2 ? 3 : 0)]], '#5a0e06'); for (const k of [2.6, 6.4]) P.p([[hx + k - 1.2, hy + 5], [hx + k, hy + 7.4], [hx + k + 1.2, hy + 5]], c4);
+      A.part(g, 'torso'); nest([[cx - 4, cy + 1, 19, 16.5, 0.1], [cx + 6, cy - 2, 14, 13, 0], [cx, cy + 13, 11.5, 10, 0]], [c0, c1, c2, c3], KS); A.part(g, 'eye1'); P.er(cx + 4, cy - 1, 7, 6.4, 0, c3); P.er(cx + 4, cy - 1, 4.6, 4.2, 0, c4); P.er(cx + 3.4, cy - 1.6, 2.4, 2, 0, '#ffffff'); // the furnace in its chest
+      A.part(g, 'torso'); for (const [a, b, d, e] of [[-13, -7, -6, 1], [-10, 6, -3, 11], [12, 8, 7, 13]]) P.l(cx + a, cy + b, cx + d, cy + e, q * 0.8, c0);
+      A.part(g, 'armN'); nest(armP(shN, elN, hdN, 1), [c0, c1, c2, c3], KS); blaze(shN[0] - 3, shN[1] - 5, 5, 14 + (f % 2) * 3, -5); blaze(hdN[0] - 2, hdN[1] - 3, 5, 11 + tier * 2, -4 - w1); for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 4, hdN[0] + k + 1, hdN[1] + 8, q * 0.8, c0);
+      A.part(g, 'mane'); for (const [dx, h, l] of [[-7, 19, -9], [-1, 25 + tier * 2, -7], [5, 17, -2]]) blaze(hx + dx, hy - 2, 5.4, h + ((f + dx) & 1) * 3, l - w1 * 2);
+      A.part(g, 'head'); nest([[hx, hy, 9.6, 10, 0], [hx + 3, hy + 5, 6.8, 5.6, 0]], [c0, c1, c2, c3], [1, 0.84, 0.6, 0.3]);
+      if (t2) for (const s of [-1, 1]) { const b = hx + (s < 0 ? -6 : 6); A.part(g, 'horn', { z: s < 0 ? 0.35 : -0.35, mirror: false }); P.p([[b - 3, hy - 5], [b + s * 9 - 2, hy - 13], [b + s * 9, hy - 23 - tier * 2], [b + s * 4, hy - 13], [b + 2.6, hy - 7]], '#2a0a08'); P.l(b, hy - 7, b + s * 6.5, hy - 14, q * 0.9, '#7a3020'); } // horns of cinder
+      A.part(g, 'hat'); if (t3) for (let i = 0; i < 5; i++) tongue(hx - 8 + i * 4, hy - 8, 2.2, 9 + (i % 2) * 6, (f + i) % 2 ? 1 : -1, i % 2 ? c4 : c3);
+      G.Sculpt.eyeN(g, 10 * S); P.p([[hx - 1, hy - 2.6], [hx + 5.4, hy - 0.4], [hx + 4, hy + 2.2], [hx - 0.4, hy + 1.2]], '#3a0804'); G.Sculpt.eyeF(g, 10 * S); P.p([[hx + 7, hy - 0.4], [hx + 11, hy - 2.6], [hx + 10.5, hy + 1], [hx + 7.4, hy + 2]], '#3a0804'); A.part(g, 'eye1'); P.p([[hx + 0.5, hy + 5.4], [hx + 9.6, hy + 4.6], [hx + 8, hy + 8.6 + (atk === 2 ? 3 : 0)], [hx + 2, hy + 8.8 + (atk === 2 ? 3 : 0)]], '#5a0e06'); for (const k of [2.6, 6.4]) P.p([[hx + k - 1.2, hy + 5], [hx + k, hy + 7.4], [hx + k + 1.2, hy + 5]], c4);
     } else if (water) {
-      nest(armP(shF, elF, hdF, 0.95), [c0, sh(c0, 0.1), c1], lo);
-      g.fillStyle = c0; const wave = (y0, w, col, dx) => { g.fillStyle = col; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(-w * 1.05 + dx, y0 * 0.7, -w * 0.62 + dx, y0 * 0.75); g.quadraticCurveTo(-w * 0.35, y0 * 0.3, -w * 0.1, y0 * 0.55); g.quadraticCurveTo(w * 0.2, y0 * 0.25, w * 0.5 + dx, y0); g.quadraticCurveTo(w * 1.0 + dx, y0 * 0.95, w * 0.98 + dx, y0 * 0.45); g.quadraticCurveTo(w * 1.05, 0, w * 1.1, 0); g.fill(); };
+      A.part(g, 'armF'); nest(armP(shF, elF, hdF, 0.95), [c0, sh(c0, 0.1), c1], lo);
+      A.part(g, 'body', { zs: 1 }); g.fillStyle = c0; const wave = (y0, w, col, dx) => { g.fillStyle = col; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(-w * 1.05 + dx, y0 * 0.7, -w * 0.62 + dx, y0 * 0.75); g.quadraticCurveTo(-w * 0.35, y0 * 0.3, -w * 0.1, y0 * 0.55); g.quadraticCurveTo(w * 0.2, y0 * 0.25, w * 0.5 + dx, y0); g.quadraticCurveTo(w * 1.0 + dx, y0 * 0.95, w * 0.98 + dx, y0 * 0.45); g.quadraticCurveTo(w * 1.05, 0, w * 1.1, 0); g.fill(); };
       const col = (k, cc, o = 0) => { g.fillStyle = cc; g.beginPath(); g.moveTo(-20 * k + o, 0); g.quadraticCurveTo(-13 * k + o + w1 * 3, -22, cx - 12 * k + o, cy + 10); g.lineTo(cx + 13 * k + o, cy + 10); g.quadraticCurveTo(14 * k + o + w1 * 3, -20, 22 * k + o, 0); g.fill(); };
       col(0.9, c0); col(0.8, c1); col(0.6, c2, -2); col(0.3, c3, -4); for (let i = 0; i < 4; i++) { const y = -10 - i * 9; g.strokeStyle = i % 2 ? c3 : c4; g.lineWidth = q * 0.9; g.beginPath(); g.moveTo(-13 + w1 * 2, y + 4); g.quadraticCurveTo(0 + w1 * 3, y + 7, 12 + w1 * 2, y - 2); g.stroke(); } // the current winding up its body
       { const curl = (s2, k, cc) => { g.fillStyle = cc; g.beginPath(); g.moveTo(-2 * s2, 0); g.quadraticCurveTo(12 * s2, -6 * k, 17 * s2 * k, -19 * k + w1 * s2); g.quadraticCurveTo(22 * s2 * k, -30 * k + w1 * s2, 31 * s2 * k, -24 * k); g.quadraticCurveTo(34 * s2 * k, -18 * k, 28 * s2 * k, -17 * k); g.quadraticCurveTo(29 * s2 * k, -21 * k, 25 * s2 * k, -19 * k); g.quadraticCurveTo(22 * s2, -8 * k, 29 * s2, 0); g.fill(); }; for (const s2 of [-1, 1]) { curl(s2, 1.05, c0); curl(s2, 0.94, c2); curl(s2, 0.72, c3); P.e(27 * s2, -23, 2.6, 1.8, '#ffffff'); P.e(21 * s2, -22, 2, 1.6, c4); } } wave(-9, 24, c2, w1 * 2); wave(-5.5, 22, c3, w1 * 2); for (let i = 0; i < 8; i++) P.e(-24 + i * 7 + w1, -1.4 - (i % 2) * 1.4, 2.6, 1.7, i % 2 ? '#ffffff' : c4);
-      nest([[cx - 4, cy + 1, 19, 16, 0.1], [cx + 6, cy - 2, 14, 13, 0], [cx, cy + 13, 12, 9, 0]], [c0, c1, c2, c3], [1, 0.86, 0.62, 0.26]);
-      { let px2 = null; for (let k = 0; k <= 16; k++) { const a = k * 0.62 + f * 0.5, r0 = 1.5 + k * 0.72, p = [cx + 4 + Math.cos(a) * r0, cy + 1 + Math.sin(a) * r0 * 0.85]; if (px2) P.l(px2[0], px2[1], p[0], p[1], q * 0.9, k % 5 < 3 ? c4 : c3); px2 = p; } } // the whirlpool in its chest
-      P.er(cx - 11, cy - 9, 5, 2.4, -0.5, c4);
-      nest(armP(shN, elN, hdN, 1), [c0, c1, c2, c3], [1, 0.84, 0.58, 0.24]); for (const p of [shN, elN, hdN]) P.er(p[0] - 3, p[1] - 4, 2.6, 1.5, -0.4, c4); if (t2) for (const k of [-0.6, 0.2, 1]) P.p([[shN[0] + k * 6 - 2, shN[1] - 6], [shN[0] + k * 9 - 3, shN[1] - 15 - tier], [shN[0] + k * 6 + 2, shN[1] - 6]], c4); for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 3, hdN[0] + k + 1, hdN[1] + 8, q * 0.8, c0);
-      const cr = (k, cc, o) => { g.fillStyle = cc; g.beginPath(); g.moveTo(hx + 7, hy - 7 * k); g.quadraticCurveTo(hx - 2, hy - 20 * k, hx - 17 * k - w1 * 2, hy - 13 * k + o); g.quadraticCurveTo(hx - 25 * k - w1 * 2, hy - 8 * k + o, hx - 21 * k - w1 * 2, hy + 2 + o); g.quadraticCurveTo(hx - 15 * k, hy - 5 + o, hx - 9 * k, hy + 2); g.fill(); };
-      cr(1.12, c0, 0); cr(1, c1, 0); cr(0.8, c2, -1); nest([[hx, hy, 9.6, 9.8, 0], [hx + 3.4, hy + 5, 6.6, 5.2, 0]], [c0, c1, c2, c3], [1, 0.86, 0.62, 0.28]); g.strokeStyle = '#ffffff'; g.lineWidth = q; g.beginPath(); g.moveTo(hx + 4, hy - 9); g.quadraticCurveTo(hx - 4, hy - 17, hx - 16 - w1 * 2, hy - 11); g.stroke(); P.e(hx - 18 - w1 * 2, hy - 4, 2.2, 2, '#ffffff'); // a breaking wave for hair
-      if (t2) for (let i = 0; i < (t3 ? 5 : 3); i++) { const b = hx - 7 + i * (t3 ? 3.8 : 6), tl = (t3 ? 13 : 8) + (i % 2) * 4; P.p([[b - 2.4, hy - 7], [b, hy - 8 - tl], [b + 2.4, hy - 7]], c3); P.p([[b - 1.4, hy - 7], [b, hy - 8 - tl], [b, hy - 7]], '#ffffff'); } // a crown of ice
-      for (let i = 0; i < 4; i++) { const p = lerp(hdN, elN, R()); P.e(p[0] + 4, p[1] + 9 + R() * 8, 1.4, 2, c3); }
-      P.p([[hx - 0.5, hy - 2.4], [hx + 5.2, hy - 0.4], [hx + 4, hy + 2], [hx, hy + 1.2]], '#0a2452'); P.p([[hx + 7, hy - 0.4], [hx + 10.8, hy - 2.4], [hx + 10.4, hy + 1], [hx + 7.4, hy + 1.8]], '#0a2452'); P.er(hx + 5, hy + 6.6, 3.8, atk === 2 ? 3.4 : 1.4, 0, '#0a2452');
+      A.part(g, 'torso'); nest([[cx - 4, cy + 1, 19, 16, 0.1], [cx + 6, cy - 2, 14, 13, 0], [cx, cy + 13, 12, 9, 0]], [c0, c1, c2, c3], [1, 0.86, 0.62, 0.26]);
+      A.part(g, 'eye1'); { let px2 = null; for (let k = 0; k <= 16; k++) { const a = k * 0.62 + f * 0.5, r0 = 1.5 + k * 0.72, p = [cx + 4 + Math.cos(a) * r0, cy + 1 + Math.sin(a) * r0 * 0.85]; if (px2) P.l(px2[0], px2[1], p[0], p[1], q * 0.9, k % 5 < 3 ? c4 : c3); px2 = p; } } // the whirlpool in its chest
+      A.part(g, 'torso'); P.er(cx - 11, cy - 9, 5, 2.4, -0.5, c4);
+      A.part(g, 'armN'); nest(armP(shN, elN, hdN, 1), [c0, c1, c2, c3], [1, 0.84, 0.58, 0.24]); for (const p of [shN, elN, hdN]) P.er(p[0] - 3, p[1] - 4, 2.6, 1.5, -0.4, c4); if (t2) for (const k of [-0.6, 0.2, 1]) P.p([[shN[0] + k * 6 - 2, shN[1] - 6], [shN[0] + k * 9 - 3, shN[1] - 15 - tier], [shN[0] + k * 6 + 2, shN[1] - 6]], c4); for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 3, hdN[0] + k + 1, hdN[1] + 8, q * 0.8, c0);
+      A.part(g, 'mane'); const cr = (k, cc, o) => { g.fillStyle = cc; g.beginPath(); g.moveTo(hx + 7, hy - 7 * k); g.quadraticCurveTo(hx - 2, hy - 20 * k, hx - 17 * k - w1 * 2, hy - 13 * k + o); g.quadraticCurveTo(hx - 25 * k - w1 * 2, hy - 8 * k + o, hx - 21 * k - w1 * 2, hy + 2 + o); g.quadraticCurveTo(hx - 15 * k, hy - 5 + o, hx - 9 * k, hy + 2); g.fill(); };
+      cr(1.12, c0, 0); cr(1, c1, 0); cr(0.8, c2, -1); A.part(g, 'head'); nest([[hx, hy, 9.6, 9.8, 0], [hx + 3.4, hy + 5, 6.6, 5.2, 0]], [c0, c1, c2, c3], [1, 0.86, 0.62, 0.28]); A.part(g, 'mane'); g.strokeStyle = '#ffffff'; g.lineWidth = q; g.beginPath(); g.moveTo(hx + 4, hy - 9); g.quadraticCurveTo(hx - 4, hy - 17, hx - 16 - w1 * 2, hy - 11); g.stroke(); P.e(hx - 18 - w1 * 2, hy - 4, 2.2, 2, '#ffffff'); // a breaking wave for hair
+      A.part(g, 'hat'); if (t2) for (let i = 0; i < (t3 ? 5 : 3); i++) { const b = hx - 7 + i * (t3 ? 3.8 : 6), tl = (t3 ? 13 : 8) + (i % 2) * 4; P.p([[b - 2.4, hy - 7], [b, hy - 8 - tl], [b + 2.4, hy - 7]], c3); P.p([[b - 1.4, hy - 7], [b, hy - 8 - tl], [b, hy - 7]], '#ffffff'); } // a crown of ice
+      A.part(g, 'armN'); for (let i = 0; i < 4; i++) { const p = lerp(hdN, elN, R()); P.e(p[0] + 4, p[1] + 9 + R() * 8, 1.4, 2, c3); }
+      G.Sculpt.eyeN(g, 10 * S); P.p([[hx - 0.5, hy - 2.4], [hx + 5.2, hy - 0.4], [hx + 4, hy + 2], [hx, hy + 1.2]], '#0a2452'); G.Sculpt.eyeF(g, 10 * S); P.p([[hx + 7, hy - 0.4], [hx + 10.8, hy - 2.4], [hx + 10.4, hy + 1], [hx + 7.4, hy + 1.8]], '#0a2452'); A.part(g, 'eye1'); P.er(hx + 5, hy + 6.6, 3.8, atk === 2 ? 3.4 : 1.4, 0, '#0a2452');
     } else if (earth) {
       VEIN = { g, col: t3 ? '#d060ff' : '#9a50d8', q: 1.1 / S, dens: 0.3 + tier * 0.35 }; const hw = (a, e, w1, w2, cc, k) => hewn(P, 'lava', a, e, w1, w2, cc, E.seed + k, q);
       const stp = atk === 2 ? [9, -8] : atk === 1 ? [2, -5] : [w1 * 8, -w1 * 8], lift = [Math.max(0, w2) * 3, Math.max(0, -w2) * 3], fN = 11 + stp[0], fF = -12 + stp[1];
       const limb3 = (s, e, h, cc, k) => { hw(s, e, 7.6, 6, cc, k); hw(lerp(e, h, 0.05), lerp(e, h, 0.8), 6, 7.2, sh(cc, 0.04), k + 1); const a = ang(e, h), u = [Math.cos(a), Math.sin(a)], v = [-u[1], u[0]], F = (l, w) => [h[0] + u[0] * l + v[0] * w, h[1] + u[1] * l + v[1] * w]; hw(F(-4, 0), F(9, 0), 8.6, 8.8, sh(cc, 0.12), k + 2); for (const w of [-3, 1.8]) P.l(...F(4.6, w), ...F(9.4, w), q * 0.8, sh(cc, -0.5)); };
       const stump = (x, f, lf, cc, k) => { hw([x, -40], [x * 0.6 + f * 0.55, -22 - lf * 0.5], 8.4, 6.8, cc, k); hw([x * 0.55 + f * 0.5, -23 - lf * 0.5], [f, -7 - lf], 6.6, 7.8, cc, k + 1); slab(P, [[f - 8, -9 - lf], [f + 4, -10 - lf], [f + 10.6, -6 - lf], [f + 12.4, -lf], [f - 9, -lf]], sh(cc, 0.02), q, [[[[f - 8, -9 - lf], [f + 4, -10 - lf], [f + 10.6, -6 - lf], [f - 8.4, -5.4 - lf]], 0.22], [[[f - 8.8, -2.6 - lf], [f + 11.6, -2.6 - lf], [f + 12.4, -lf], [f - 9, -lf]], -0.3]]); };
-      limb3(shF, elF, hdF, c1, 1);
-      stump(-8, fF, lift[1], c1, 4);
-      stump(8, fN, lift[0], c2, 6);
-      slab(P, [[cx * 0.5 - 11, -48], [cx * 0.5 + 12, -48], [cx * 0.4 + 12.4, -39], [3, -33], [-3, -33], [cx * 0.4 - 12, -39]], sh(c2, -0.12), q, [[[[cx * 0.5 + 4, -48], [cx * 0.5 + 12, -48], [cx * 0.4 + 12.4, -39], [3, -33]], -0.34]]);
-      if (t2) for (let i = 0; i < 3 + tier; i++) { const b = cx - 22 + i * 6, tl = 12 + (i % 2) * 8 + tier * 2, l = -5 + i * 1.4; P.p([[b - 4, cy - 8], [b + l, cy - 11 - tl], [b + 4, cy - 8]], '#4a1a7a'); P.p([[b - 3, cy - 8], [b + l, cy - 10 - tl], [b + 2.6, cy - 8]], '#9a50d8'); P.p([[b - 3, cy - 8], [b + l, cy - 10 - tl], [b - 0.4, cy - 8]], '#e4b0ff'); } // amethysts breaking out of its back
-      { const o = [[-13, -16], [-21, -9], [-20, 2], [-12.6, 14], [-9.6, 19], [11.6, 19], [16, 10], [19.6, -1], [16.6, -12], [6, -17]].map(([x, y]) => [cx + x, cy + y]), at = (x, y) => [cx + x, cy + y]; // the hunched chest, narrowing to the waist
+      A.part(g, 'armF'); limb3(shF, elF, hdF, c1, 1);
+      A.part(g, 'legF'); stump(-8, fF, lift[1], c1, 4);
+      A.part(g, 'legN'); stump(8, fN, lift[0], c2, 6);
+      A.part(g, 'torso', { zs: 1.25 }); slab(P, [[cx * 0.5 - 11, -48], [cx * 0.5 + 12, -48], [cx * 0.4 + 12.4, -39], [3, -33], [-3, -33], [cx * 0.4 - 12, -39]], sh(c2, -0.12), q, [[[[cx * 0.5 + 4, -48], [cx * 0.5 + 12, -48], [cx * 0.4 + 12.4, -39], [3, -33]], -0.34]]);
+      A.part(g, 'spine', { t: 3 }); if (t2) for (let i = 0; i < 3 + tier; i++) { const b = cx - 22 + i * 6, tl = 12 + (i % 2) * 8 + tier * 2, l = -5 + i * 1.4; P.p([[b - 4, cy - 8], [b + l, cy - 11 - tl], [b + 4, cy - 8]], '#4a1a7a'); P.p([[b - 3, cy - 8], [b + l, cy - 10 - tl], [b + 2.6, cy - 8]], '#9a50d8'); P.p([[b - 3, cy - 8], [b + l, cy - 10 - tl], [b - 0.4, cy - 8]], '#e4b0ff'); } // amethysts breaking out of its back
+      A.part(g, 'torso', { zs: 1.25 }); { const o = [[-13, -16], [-21, -9], [-20, 2], [-12.6, 14], [-9.6, 19], [11.6, 19], [16, 10], [19.6, -1], [16.6, -12], [6, -17]].map(([x, y]) => [cx + x, cy + y]), at = (x, y) => [cx + x, cy + y]; // the hunched chest, narrowing to the waist
         slab(P, o, c2, q, [[[o[0], o[1], at(-10, -5), at(6, -7), o[8], o[9]], 0.24], [[at(-6, -6), at(9, -8), at(17, -4), at(14, 8), at(2, 11), at(-7, 5)], 0.1], [[o[3], o[4], o[5], o[6], at(2, 11), at(-8, 6)], -0.2], [[o[5], o[6], o[7], at(13, 6)], -0.38]]);
         for (const [x1, y1, x2, y2] of [[-18, -4, -10, -5], [-10, -5, -7, 5], [-7, 5, -11, 13], [2, 11, 4, 18], [13, 6, 17, 1]]) P.l(...at(x1, y1), ...at(x2, y2), q * 0.8, sh(c0, -0.2));
         veinsIn(g, (gg) => { o.forEach((p, i) => (i ? gg.lineTo(p[0], p[1]) : gg.moveTo(p[0], p[1]))); gg.closePath(); }, cx, cy, 32, 30, VEIN.col, E.seed * 7, Math.round(2 * VEIN.dens + 0.6), VEIN.q); }
       for (const [dx, dy, r] of [[-16, -13, 4.4], [-8, -16, 5], [1, -16.6, 3.6]]) { P.er(cx + dx, cy + dy, r, 2.4, 0, '#33501f'); P.er(cx + dx - 0.6, cy + dy - 0.8, r * 0.75, 1.5, 0, '#6f9e42'); } // moss
-      P.er(cx + 6, cy + 1, 5.2, 6, 0.2, '#2a1240'); P.p([[cx + 2, cy + 1], [cx + 6, cy - 5], [cx + 10, cy + 1], [cx + 6, cy + 7]], '#a050e0'); P.p([[cx + 2, cy + 1], [cx + 6, cy - 5], [cx + 6, cy + 2]], '#ecc4ff'); // the geode at its heart
-      limb3(shN, elN, hdN, c2, 15);
+      A.part(g, 'eye1'); P.er(cx + 6, cy + 1, 5.2, 6, 0.2, '#2a1240'); P.p([[cx + 2, cy + 1], [cx + 6, cy - 5], [cx + 10, cy + 1], [cx + 6, cy + 7]], '#a050e0'); P.p([[cx + 2, cy + 1], [cx + 6, cy - 5], [cx + 6, cy + 2]], '#ecc4ff'); // the geode at its heart
+      A.part(g, 'armN'); limb3(shN, elN, hdN, c2, 15);
       { const [x, y] = shN, T = [[-9.4, 3], [-8.4, -5], [-2, -9], [6, -7.6], [9.6, -1], [8, 5.6], [0, 7.4]].map(([a, b]) => [x + a, y + b]); slab(P, T, c3, q, [[[T[0], T[1], T[2], T[3], [x + 3, y - 2.6], [x - 5, y - 0.4]], 0.24], [[T[3], T[4], T[5], [x + 3, y + 5], [x + 3, y - 2.6]], -0.3]]); }
-      P.l(cx + 5, cy - 13, hx - 3, hy + 5, 11 + q * 1.6, OL(c1)); P.l(cx + 5, cy - 13, hx - 3, hy + 5, 11, c1); P.l(cx + 2.6, cy - 13.6, hx - 5.4, hy + 4, 3, c2);
-      slab(P, [[hx - 10, hy - 2], [hx - 7.4, hy - 7.4], [hx + 5, hy - 8], [hx + 10.6, hy - 4], [hx + 12, hy + 5], [hx + 11, hy + 11], [hx + 1, hy + 12], [hx - 7, hy + 7.6]], c3, q, [
+      A.part(g, 'neck'); P.l(cx + 5, cy - 13, hx - 3, hy + 5, 11 + q * 1.6, OL(c1)); P.l(cx + 5, cy - 13, hx - 3, hy + 5, 11, c1); P.l(cx + 2.6, cy - 13.6, hx - 5.4, hy + 4, 3, c2);
+      A.part(g, 'head'); slab(P, [[hx - 10, hy - 2], [hx - 7.4, hy - 7.4], [hx + 5, hy - 8], [hx + 10.6, hy - 4], [hx + 12, hy + 5], [hx + 11, hy + 11], [hx + 1, hy + 12], [hx - 7, hy + 7.6]], c3, q, [
         [[[hx - 10, hy - 2], [hx - 7.4, hy - 7.4], [hx + 5, hy - 8], [hx + 10.6, hy - 4], [hx - 2, hy - 3.6]], 0.22], [[[hx - 10, hy - 2], [hx - 3, hy - 3], [hx - 2.4, hy + 9.8], [hx - 7, hy + 7.6]], -0.24], [[[hx - 1.6, hy + 5.6], [hx + 12, hy + 5], [hx + 11, hy + 11], [hx + 1, hy + 12]], -0.12]]);
       P.p([[hx - 6, hy - 3.4], [hx + 13, hy - 4.4], [hx + 13, hy - 0.4], [hx - 5, hy + 0.8]], sh(c1, -0.1)); P.l(hx - 5, hy - 3.2, hx + 12, hy - 4.2, q, c4); P.r(hx, hy + 1, 11, 3, '#1c0f26'); P.l(hx + 1, hy + 8, hx + 11, hy + 7.4, q, c0); // a jutting brow over buried eyes
-      if (t3) for (let i = 0; i < 4; i++) { const b = hx - 6 + i * 4.4, tl = 9 + (i % 2) * 6; P.p([[b - 2.6, hy - 5], [b + (i - 1.5) * 1.4, hy - 6 - tl], [b + 2.6, hy - 5]], '#8a3ac8'); P.p([[b - 2, hy - 5], [b + (i - 1.5) * 1.4, hy - 6 - tl], [b, hy - 5]], '#f0c8ff'); }
+      A.part(g, 'hat'); if (t3) for (let i = 0; i < 4; i++) { const b = hx - 6 + i * 4.4, tl = 9 + (i % 2) * 6; P.p([[b - 2.6, hy - 5], [b + (i - 1.5) * 1.4, hy - 6 - tl], [b + 2.6, hy - 5]], '#8a3ac8'); P.p([[b - 2, hy - 5], [b + (i - 1.5) * 1.4, hy - 6 - tl], [b, hy - 5]], '#f0c8ff'); }
     } else {
-      nest(armP(shF, elF, hdF, 0.9), [c0, sh(c0, 0.15), c1], lo);
-      for (let i = 0; i < 9; i++) { const t = i / 8, y = -1 - i * 5.4, w = 3 + t * t * 13 + t * 6, x = cx * t + Math.sin(i * 0.9 + f * 1.4) * 4 * (1 - t * 0.6); P.er(x, y, w + q * 0.7, 4.4, 0.05, c0); P.er(x - 0.4, y - 0.6, w, 3.6, 0.05, i % 2 ? c1 : c2); P.er(x - w * 0.22, y - 1.2, w * 0.68, 2, 0.05, i % 2 ? c2 : c3); P.er(x - w * 0.4, y - 1.8, w * 0.32, 1, 0.05, c4); if (i % 3 === 1) { g.strokeStyle = c4; g.lineWidth = q * 0.8; g.beginPath(); g.ellipse(x, y, w + 5, 4.2, 0.05, 0.4 + f, 2.6 + f); g.stroke(); } } // the funnel
-      for (let i = 0; i < 3 + tier; i++) { const a = i * 2.1 + f * 1.2, r0 = 13 + (i % 3) * 5; P.er(Math.cos(a) * r0, -10 - i * 7, 2, 1.1, a, i % 2 ? '#7aa84a' : '#b08a48'); } // leaves caught in it
       const cloud = (x, y, s, far) => nest([[x, y, 10 * s, 8.6 * s], [x - 8 * s, y + 3 * s, 7 * s, 6 * s], [x + 8 * s, y + 3 * s, 6.6 * s, 5.8 * s], [x - 3 * s, y - 5 * s, 7 * s, 6 * s], [x + 5 * s, y - 4 * s, 6 * s, 5 * s]], far ? [c0, sh(c0, 0.15), c1] : [c0, c1, c2, c3], far ? lo : [1, 0.86, 0.66, 0.4]);
-      nest([[cx - 4, cy + 1, 18, 15.5, 0.1], [cx + 6, cy - 2, 14, 12.5, 0], [cx, cy + 12, 11, 9, 0]], [c0, c1, c2, c3], [1, 0.87, 0.68, 0.36]); cloud(shF[0] + 3, shF[1] - 2, 0.85, true);
-      for (let k = 0; k < 3; k++) { g.strokeStyle = k % 2 ? c4 : c1; g.lineWidth = q; g.beginPath(); g.moveTo(cx - 14, cy - 5 + k * 7); g.quadraticCurveTo(cx + 2, cy + 2 + k * 7, cx + 17, cy - 7 + k * 7); g.stroke(); }
-      nest(armP(shN, elN, hdN, 0.94), [c0, c1, c2, c3], [1, 0.85, 0.64, 0.34]); cloud(shN[0], shN[1] - 1, 0.95, false); for (let k = 0; k < 2; k++) { const p = lerp(elN, hdN, 0.35 + k * 0.4); g.strokeStyle = c4; g.lineWidth = q * 0.9; g.beginPath(); g.ellipse(p[0], p[1], 10, 3.6, ang(elN, hdN) + PI / 2, 0.2, 2.9); g.stroke(); } for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 3, hdN[0] + k + 1, hdN[1] + 7.4, q * 0.8, c1);
-      for (let i = 0; i < 4; i++) { g.strokeStyle = i % 2 ? c2 : c4; g.lineWidth = q * (i === 1 ? 2.4 : 1.6); g.beginPath(); g.moveTo(hx + 2, hy - 8 + i * 3); g.quadraticCurveTo(hx - 12, hy - 14 + i * 4 - w1 * 2, hx - 21 - i * 2, hy - 8 + i * 5 + w1 * 3); g.stroke(); } // hair blown back
-      nest([[hx, hy, 9.4, 9.6, 0], [hx + 3.4, hy + 5, 6.4, 5, 0]], [c0, c1, c2, c3], [1, 0.87, 0.68, 0.4]);
-      P.p([[hx - 2, hy - 3.6], [hx + 5.4, hy - 0.8], [hx + 4.4, hy + 2.4], [hx - 0.8, hy + 1.4]], '#2a4a68'); P.p([[hx + 7, hy - 0.8], [hx + 11, hy - 3.4], [hx + 10.4, hy + 1.4], [hx + 7.4, hy + 2]], '#2a4a68'); P.er(hx + 5.6, hy + 7, 2.6, atk === 2 ? 3.4 : 1.9, 0, '#2a4a68'); // blowing
-      if (t2) for (let k = 0; k < (t3 ? 3 : 2); k++) { g.strokeStyle = k % 2 ? c2 : c4; g.lineWidth = q * 1.3; g.beginPath(); g.ellipse(hx - 0.5, hy - 11 - k * 3.4, 10 + k * 3, 3, -0.08, f + k, f + k + 4.6); g.stroke(); } if (t3) bolt(P, hx - 2, hy - 17, hx + 8, hy - 32, 9 + f, 0.8, '#eaffff'); // a halo of whirling wind
+      A.part(g, 'armF'); nest(armP(shF, elF, hdF, 0.9), [c0, sh(c0, 0.15), c1], lo); cloud(shF[0] + 3, shF[1] - 2, 0.85, true);
+      A.part(g, 'body', { zs: 1 }); for (let i = 0; i < 9; i++) { const t = i / 8, y = -1 - i * 5.4, w = 3 + t * t * 13 + t * 6, x = cx * t + Math.sin(i * 0.9 + f * 1.4) * 4 * (1 - t * 0.6); P.er(x, y, w + q * 0.7, 4.4, 0.05, c0); P.er(x - 0.4, y - 0.6, w, 3.6, 0.05, i % 2 ? c1 : c2); P.er(x - w * 0.22, y - 1.2, w * 0.68, 2, 0.05, i % 2 ? c2 : c3); P.er(x - w * 0.4, y - 1.8, w * 0.32, 1, 0.05, c4); if (i % 3 === 1) { g.strokeStyle = c4; g.lineWidth = q * 0.8; g.beginPath(); g.ellipse(x, y, w + 5, 4.2, 0.05, 0.4 + f, 2.6 + f); g.stroke(); } } // the funnel
+      A.part(g, 'flat', { t: 1 }); for (let i = 0; i < 3 + tier; i++) { const a = i * 2.1 + f * 1.2, r0 = 13 + (i % 3) * 5; P.er(Math.cos(a) * r0, -10 - i * 7, 2, 1.1, a, i % 2 ? '#7aa84a' : '#b08a48'); } // leaves caught in it
+      A.part(g, 'torso'); nest([[cx - 4, cy + 1, 18, 15.5, 0.1], [cx + 6, cy - 2, 14, 12.5, 0], [cx, cy + 12, 11, 9, 0]], [c0, c1, c2, c3], [1, 0.87, 0.68, 0.36]);
+      A.part(g, 'torso'); for (let k = 0; k < 3; k++) { g.strokeStyle = k % 2 ? c4 : c1; g.lineWidth = q; g.beginPath(); g.moveTo(cx - 14, cy - 5 + k * 7); g.quadraticCurveTo(cx + 2, cy + 2 + k * 7, cx + 17, cy - 7 + k * 7); g.stroke(); }
+      A.part(g, 'armN'); nest(armP(shN, elN, hdN, 0.94), [c0, c1, c2, c3], [1, 0.85, 0.64, 0.34]); cloud(shN[0], shN[1] - 1, 0.95, false); for (let k = 0; k < 2; k++) { const p = lerp(elN, hdN, 0.35 + k * 0.4); g.strokeStyle = c4; g.lineWidth = q * 0.9; g.beginPath(); g.ellipse(p[0], p[1], 10, 3.6, ang(elN, hdN) + PI / 2, 0.2, 2.9); g.stroke(); } for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 3, hdN[0] + k + 1, hdN[1] + 7.4, q * 0.8, c1);
+      A.part(g, 'mane'); for (let i = 0; i < 4; i++) { g.strokeStyle = i % 2 ? c2 : c4; g.lineWidth = q * (i === 1 ? 2.4 : 1.6); g.beginPath(); g.moveTo(hx + 2, hy - 8 + i * 3); g.quadraticCurveTo(hx - 12, hy - 14 + i * 4 - w1 * 2, hx - 21 - i * 2, hy - 8 + i * 5 + w1 * 3); g.stroke(); } // hair blown back
+      A.part(g, 'head'); nest([[hx, hy, 9.4, 9.6, 0], [hx + 3.4, hy + 5, 6.4, 5, 0]], [c0, c1, c2, c3], [1, 0.87, 0.68, 0.4]);
+      G.Sculpt.eyeN(g, 10 * S); P.p([[hx - 2, hy - 3.6], [hx + 5.4, hy - 0.8], [hx + 4.4, hy + 2.4], [hx - 0.8, hy + 1.4]], '#2a4a68'); G.Sculpt.eyeF(g, 10 * S); P.p([[hx + 7, hy - 0.8], [hx + 11, hy - 3.4], [hx + 10.4, hy + 1.4], [hx + 7.4, hy + 2]], '#2a4a68'); A.part(g, 'eye1'); P.er(hx + 5.6, hy + 7, 2.6, atk === 2 ? 3.4 : 1.9, 0, '#2a4a68'); // blowing
+      A.part(g, 'hat'); if (t2) for (let k = 0; k < (t3 ? 3 : 2); k++) { g.strokeStyle = k % 2 ? c2 : c4; g.lineWidth = q * 1.3; g.beginPath(); g.ellipse(hx - 0.5, hy - 11 - k * 3.4, 10 + k * 3, 3, -0.08, f + k, f + k + 4.6); g.stroke(); } if (t3) bolt(P, hx - 2, hy - 17, hx + 8, hy - 32, 9 + f, 0.8, '#eaffff'); // a halo of whirling wind
     }
-    if (!earth) for (let i = 0; i < 4 + tier * 2; i++) { const a = R() * PI * 2, rr = 24 + R() * 16; P.e(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.9, 1.2, 1.2, i % 2 ? c4 : c3); }
+    A.part(g, 'flat', { t: 1 }); if (!earth) for (let i = 0; i < 4 + tier * 2; i++) { const a = R() * PI * 2, rr = 24 + R() * 16; P.e(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.9, 1.2, 1.2, i % 2 ? c4 : c3); }
     g.setTransform(1, 0, 0, 1, 0, 0); VEIN = null;
     A.finish(c, { seed: E.seed + f, noise: earth ? 0.12 : 0.05, grad: 0.06, outline: fire ? '#3a0804' : water ? '#081a3a' : air ? '#23344a' : undefined });
-    const pt = (X, Y, cc) => { g.fillStyle = cc; g.fillRect(Math.round(ox + X * S), Math.round(oy + Y * S), 1, 1); }, ey = earth ? hy + 2 : hy + 0.2; pt(hx + 2.2, ey, '#ffffff'); pt(hx + 2.2 + 1 / S, ey, E.eye); pt(hx + 9, ey, E.eye);
+    const pt = (X, Y, cc) => { g.fillStyle = cc; g.fillRect(Math.round(ox + X * S), Math.round(oy + Y * S), 1, 1); }, ey = earth ? hy + 2 : hy + 0.2; G.Sculpt.eyeN(g, 10 * S); pt(hx + 2.2, ey, '#ffffff'); pt(hx + 2.2 + 1 / S, ey, E.eye); G.Sculpt.eyeF(g, 10 * S); pt(hx + 9, ey, E.eye);
         return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + (hx + 2) * S), y: Math.round(oy + hy * S), r: Math.round(12 * S) }, grip: [hdN[0] * S, hdN[1] * S], gripF: [hdF[0] * S, hdF[1] * S] }; // (the fists, relative to the anchor: where a tree club is held, js/props.js)
   }
 
@@ -872,6 +871,7 @@
   A.register('gi_animated_armor', animatedArmor);
   G._GIANTS = { golem, chunk, block, band, ironPlate, R4, pen2 }; // the golem rig, for golems defined in other files (js/units/econ.js)
   for (const k in ELEM) A.register('gi_' + k, (pose, tier) => elemental(k, pose, tier));
+  G.Turn.set([...Object.keys(GIANTS).map((k) => GIANTS[k]._art), ...Object.keys(GOLEMS).map((k) => 'gi_' + k), 'gi_animated_armor', ...Object.keys(ELEM).map((k) => 'gi_' + k)], { max: 80 }); // (every layer marked: js/turn.js)
 
   // ---------- unit data ----------
   const up = (t2, t3) => ['T2: ' + t2, 'T3: ' + t3];
