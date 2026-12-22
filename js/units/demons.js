@@ -1225,21 +1225,21 @@
     return [ex, ey];
   }
 
-  // HORNED DEVIL: T1 red-skinned devil, loincloth, iron pitchfork · T2 spiked iron pauldron and bracers, skull belt, barbed fork,
+  // HORNED DEVIL: T1 a tan, sandy-skinned devil, loincloth, iron pitchfork · T2 spiked iron pauldron and bracers, skull belt, barbed fork,
   // bigger horns · T3 obsidian plate with molten runes, great ram horns, a burning fork, a flaming tail spade
   function hornedDevil(pose, tier) {
     const [c, g, P] = mk(78, 68, PX1); P.g = g; const B = A.beastKit(P, g);
     const ph = pose.walk || 0, atk = pose.atk || 0, shoot = !!pose.shoot, sw = Math.sin(ph * Math.PI / 2), GA = G.Gait && G.Gait.two(pose, { k: c._k, A: 9.6, up: 4.4, leg: 16, bob: 1.8, n: 2.4, f: 1.4, L: 5.6, fc: 1.2, kind: 'claw' }), bob = GA ? GA.bob - 0.8 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.8;
-    const S = ['#4a0e12', '#8a2420', '#c4473a'], BEL = '#5e1616', HN = tier >= 3 ? ['#3a2a26', '#f0e0c0'] : ['#6a5a48', '#e2d2b0'];
+    const S = ['#5a3218', '#a5753f', '#dbb27c'], BEL = '#6e4422', HN = tier >= 3 ? ['#2c2536', '#76698a'] : ['#3c2c2e', '#94806f'];
     const IR = ['#2c2830', '#5a5664', '#a4a0ae'], OB = ['#141016', '#2e2630', '#4c4250'], MOLT = ['#ff6a1a', '#ffd040'];
-    const WC = { mem: ['#3a0c12', '#5c1a1c', '#7e2c26'], bone: ['#2a0a0c', '#6a2e2a'], vein: '#2e080c', claw: '#e2d2b0' };
+    const WC = { mem: ['#33191d', '#512a28', '#734236'], bone: ['#33201c', '#a5753f'], vein: '#1c0e14', claw: '#e2d2b0' };
     const cx = 38, by = 65, hipY = by - 17 - bob, shY = by - 29 - bob;
     const lean = atk === 2 ? 2 : atk === 1 ? -1.5 : 0;
     const glows = [];
     // wings behind everything (half-spread; they flare when it swings)
     const flare = atk === 1 ? -0.18 : atk === 2 ? 0.12 : shoot ? -0.1 : sw * 0.06;
-    A.part(g, 'wingF', { root: [cx - 2 + lean, shY], out: 0.65 }); batWing(P, cx - 2 + lean, shY, -1.75 + flare, 28, 0.95, { mem: ['#2a080c', '#3e1014', '#561c1c'], bone: ['#1e0608', '#5a2424'], vein: '#22060a', claw: WC.claw }, { by: 8, torn: tier >= 3 }); // far wing
-    A.part(g, 'wingN', { root: [cx - 4 + lean, shY + 2], out: 0.65, z: 0.35 }); batWing(P, cx - 4 + lean, shY + 2, -2.3 + flare * 1.2, 32, 1.05, { mem: ['#4a1216', '#6c2220', '#92362c'], bone: ['#2a0a0c', '#8a4234'], vein: '#3a0c10', claw: WC.claw }, { by: 10, torn: tier >= 3 }); // near wing
+    A.part(g, 'wingF', { root: [cx - 2 + lean, shY], out: 0.65 }); batWing(P, cx - 2 + lean, shY, -1.75 + flare, 28, 0.95, { mem: ['#26141b', '#3a2024', '#4e2f2e'], bone: ['#1e1014', '#6e5640'], vein: '#160c14', claw: WC.claw }, { by: 8, torn: tier >= 3 }); // far wing
+    A.part(g, 'wingN', { root: [cx - 4 + lean, shY + 2], out: 0.65, z: 0.35 }); batWing(P, cx - 4 + lean, shY + 2, -2.3 + flare * 1.2, 32, 1.05, { mem: ['#33191d', '#512a28', '#734236'], bone: ['#33201c', '#a5753f'], vein: '#1c0e14', claw: WC.claw }, { by: 10, torn: tier >= 3 }); // near wing
     // tail (behind the legs)
     A.part(g, 'tail'); const tip = devilTail(P, cx - 3, hipY + 2, sw, S[0], tier >= 3 ? '#2e2630' : S[0], 1.05);
     if (tier >= 3) glows.push((Q) => { Q.e(tip[0] + 1, tip[1], 1.6, 1.6, MOLT[0]); Q.px(tip[0] + 1, tip[1] - 1, MOLT[1]); });

@@ -794,6 +794,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - encyclopedia: tapping a unit's art shows it in a real fight against a band of its rivals, round after round (js/spar.js; js/battle.js takes a ready field: cfg.terrain); the old walk-on-the-spot preview is gone
 - the hydra's front legs grow out of its shoulder like the hind legs out of the hip: no pale stripe across the shoulder (js/units/dragons.js, js/eight/winged.js)
 
+## v0.9.38
+- balor, pit fiend and horned devil: wings with a real arm, bent fingers and scalloped skin, the near one rooted at the near shoulder blade in front of the back; lean separate muscles, new faces, finished backs (js/eight/demons.js, sources work/demons8/big)
+- the horned devil is tan (also his remains: js/units/demons.js)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

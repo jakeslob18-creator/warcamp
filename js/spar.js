@@ -27,12 +27,13 @@ G.Spar = (() => {
     const def = G.UNITS[id], spr = G.Art.sprite(def.sprite, tier), bb = G.bboxOf(spr.walk[0].c), bw = bb.x1 - bb.x0, bh = bb.y1 - bb.y0, n = G.tierStats(def, tier).count;
     const far = def.ranged && !def.rooted, reach = far ? Math.min(150, def.range) : 0, gap = far ? Math.max(84, reach * 0.92) : 70 + bw * 0.5, up = def.fly || def.hover ? 30 : 0;
     const z = clamp(Math.floor(Math.min(vh / (bh * 1.12 + up * 0.8 + 16), vw / (bw * 0.8 + gap + 60)) * 4) / 4, 1, 3), W = vw / z, H = vh / z; // the window in field px
-    const FW = Math.ceil(Math.max(720, W + 330)), FH = Math.ceil(Math.max(260, H + 60)), biome = BIOME[(def.biomes || [])[0]] || 0, big = bh > 44 || bw > 70, huge = bh > 90;
+    const low = bh + (up ? 68 : 0) + 36, FW = Math.ceil(Math.max(720, W + 330)), FH = Math.ceil(Math.max(260, H + 60, low + 74)), // (low: where it can stand and still have its height, and its flight, on the field)
+      biome = BIOME[(def.biomes || [])[0]] || 0, big = bh > 44 || bw > 70, huge = bh > 90;
     const T = quiet(() => G.Battle({ biome, seed: 7, allies: [], enemies: [], relics: [], spar: true, w: FW, h: FH })).T; // one field for every round (its scars stay)
     // a dry spot for the two sides
-    const X = FW / 2, Y = Math.round(Math.max(FH * 0.56, bh + up + 36)); let ox = 0, oy = 0;
+    const X = FW / 2, Y = Math.round(Math.max(FH * 0.56, low)); let ox = 0, oy = 0;
     if (T.isWater) { const wet = (dx, dy) => { let k = 0; for (const sx of [-gap / 2, 0, gap / 2]) for (const e of [-16, 0, 16]) if (T.isWater(X + sx + e, Y + dy + e * 0.6) || T.isWater(X + dx + sx + e, Y + dy)) k++; return k; };
-      let best = 99; for (const dy of [0, 22, -22, 40]) for (const dx of [0, 30, -30, 60, -60, 90, -90]) { if (Y + dy > FH - 26 || Y + dy < bh * 0.7 + 30) continue; const k = wet(dx, dy) + (Math.abs(dx) + Math.abs(dy)) * 0.004; if (k < best) { best = k; ox = dx; oy = dy; } } }
+      let best = 99; for (const dy of [0, 22, -22, 40]) for (const dx of [0, 30, -30, 60, -60, 90, -90]) { if (Y + dy > FH - 26 || Y + dy < Math.min(Y, low)) continue; const k = wet(dx, dy) + (Math.abs(dx) + Math.abs(dy)) * 0.004; if (k < best) { best = k; ox = dx; oy = dy; } } }
     const cx = X + ox, cy = Y + oy, rivals = RIVALS[def.race] || ['men', 'goblins', 'orcs'];
     let B = null, own = [], round = 0, end = 0, clock = 0, cam = null;
     const card = (i, t, uid) => ({ id: i, kind: 'unit', tier: t, uid });
