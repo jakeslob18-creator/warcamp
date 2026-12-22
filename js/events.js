@@ -20,7 +20,11 @@
     for (const e of l) { x -= e.weight || 1; if (x <= 0) { RN.s.lastEvent = e.id; return e; } }
     return l[0];
   };
-  G.startEvent = (id) => { const e = (id && G.EVENTS.find((q) => q.id === id)) || RN.pickEvent(); RN.s.lastEvent = e.id; RN.save(); G.go(e.scene()); return e; };
+  // keep: the state a scene had when the player left the game in the middle of it (its mark().st, js/resume.js)
+  G.startEvent = (id, keep) => { const e = (id && G.EVENTS.find((q) => q.id === id)) || RN.pickEvent(); RN.s.lastEvent = e.id; RN.save();
+    const sc = e.scene(keep), st = sc.evState; if (st && !sc.mark) sc.mark = () => ({ k: 'event', id: e.id, st: st() }); G.go(sc); return e; };
+  // cards inside a kept state: one that is in your hand must be that very card again, not a copy
+  const revive = (o) => { if (!o || typeof o !== 'object') return o; const mine = o.uid != null && RN.s.hand.concat(RN.s.spells).find((c) => c.uid === o.uid && c.id === o.id); if (mine) return mine; const out = Array.isArray(o) ? [] : {}; for (const k in o) out[k] = revive(o[k]); return out; };
 
   // ---------- next-battle boons and curses (consumed by the first battle fought after they were set) ----------
   G.onBattleStart = (B) => {
@@ -151,11 +155,12 @@
       else { c.fillRect(x - w * 0.55, y - 1, w * 1.1, 2); c.fillRect(x - 1, y - r * 0.55, 2, r * 1.1); } } // tails: crossed blades
     c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x - w * 0.5, y - r * 0.75, Math.max(1, w * 0.3), 1);
   };
-  const goblinScene = (force) => {
+  const goblinScene = (force, keep) => {
     G.townMusic();
-    const variant = force || (RN.s.relics.length && rnd() < 0.5 ? 'relic' : 'money');
+    const variant = (keep && keep.variant) || force || (RN.s.relics.length && rnd() < 0.5 ? 'relic' : 'money');
     let phase = 'offer', call = null, side = null, won = false, ft = 0, msg = '', gained = 0, lostRelic = null, wonRelic = null;
-    const flip = (c0) => { if (phase !== 'offer') return; call = c0; won = rnd() < RN.luck(0.5); side = won ? call : call === 'heads' ? 'tails' : 'heads'; /* (Loaded Dice: the coin favours you) */ phase = 'flipping'; ft = 0; G.Sfx.play('coin'); };
+    if (keep) ({ phase, call, side, won, msg, gained, lostRelic, wonRelic } = keep); if (phase === 'result') ft = 9; // (a coin in the air comes down as it was going to)
+    const flip = (c0) => { if (phase !== 'offer') return; call = c0; won = rnd() < RN.luck(0.5); side = won ? call : call === 'heads' ? 'tails' : 'heads'; /* (Loaded Dice: the coin favours you) */ phase = 'flipping'; ft = 0; G.Sfx.play('coin'); RN.save(); };
     const settle = () => {
       phase = 'result';
       if (variant === 'money') {
@@ -197,7 +202,7 @@
         }
       },
     };
-    const sc = mkScene(o); sc._dbg = () => ({ variant, phase, call, side, won }); sc._flip = flip; return sc;
+    const sc = mkScene(o); sc._dbg = () => ({ variant, phase, call, side, won }); sc._flip = flip; sc.evState = () => ({ variant, phase, call, side, won, msg, gained, lostRelic, wonRelic }); return sc;
   };
 
   // =====================================================================================================================
@@ -239,17 +244,19 @@
     ell(g, cx - 18, 42, 3, 2, '#f4f0f0'); ell(g, cx + 18, 42, 3, 2, '#f4f0f0'); // gloves on the table
     if (mood === 'wink') { const k = (t * 6) % 1; px(g, cx - 8, 14 - k * 4, '#fff6c0'); px(g, cx - 9, 15 - k * 4, '#fff6c0'); px(g, cx - 7, 15 - k * 4, '#fff6c0'); }
   };
-  const trickScene = () => {
+  const trickScene = (keep) => {
     G.townMusic();
-    const cards = trickCards(), slotOf = cards.map((_, i) => i);
+    const cards = keep ? keep.cards : trickCards(), slotOf = cards.map((_, i) => i);
     let phase = 'pick', chosen = null, swaps = [], si = 0, st = 0, guess = null, outcome = null, revealCard = null, mood = 'grin', rt = 0, kept = false, plays = 0, wonCard = null;
+    if (keep) { const at = (i) => (i >= 0 ? cards[i] : null); ({ phase, swaps, guess, outcome, mood, kept, plays } = keep); chosen = at(keep.chosen); revealCard = at(keep.reveal); wonCard = outcome === 'win' ? chosen : null;
+      if (phase === 'flip' || phase === 'shuffle' || phase === 'guess') phase = 'flip'; else if (phase !== 'pick') { keep.slotOf.forEach((k, i) => { slotOf[i] = k; }); rt = 9; } } // (a shuffle you paid for is dealt again, the same way)
     const CW = 58, CH = 81;
     const slotX = (k) => G.W / 2 + (k - 1) * 86 - CW / 2, slotY = 150;
     const play = () => { // pay, flip face down, plan the shuffle
       if (phase !== 'pick' || !chosen || RN.s.money < 10) return;
       RN.s.money -= 10; plays++; RN.save(); G.Sfx.play('coin');
       const n = 10 + ((rnd() * 5) | 0); swaps = []; for (let i = 0; i < n; i++) { let a = (rnd() * 3) | 0, b = (rnd() * 3) | 0; if (a === b) b = (a + 1 + ((rnd() * 2) | 0)) % 3; swaps.push([a, b]); }
-      phase = 'flip'; st = 0; si = 0;
+      phase = 'flip'; st = 0; si = 0; RN.save();
     };
     const dur = (i) => 0.28 - (0.1 * i) / Math.max(1, swaps.length - 1); // faster and faster: 0.28s down to 0.18s
     const choose = (k) => { // tapped a face-down slot
@@ -257,7 +264,7 @@
       const right = at === chosen, cheat = right && rnd() < RN.luck(0.5, false); // (Loaded Dice: his sleight of hand slips more often)
       outcome = right && !cheat ? 'win' : cheat ? 'cheat' : 'lose';
       revealCard = outcome === 'cheat' ? pick(cards.filter((cd) => cd !== chosen)) : at;
-      mood = outcome === 'win' ? 'sad' : outcome === 'cheat' ? 'wink' : 'grin'; phase = 'reveal'; rt = 0; G.Sfx.play('cardPlace');
+      mood = outcome === 'win' ? 'sad' : outcome === 'cheat' ? 'wink' : 'grin'; phase = 'reveal'; rt = 0; if (outcome === 'win') wonCard = chosen; RN.save(); G.Sfx.play('cardPlace');
       if (outcome === 'win') { wonCard = chosen; G.Sfx.play('win'); } else G.Sfx.play(outcome === 'cheat' ? 'whoosh' : 'deny');
       if (G.Voice) { if (outcome === 'win') G.Voice.say('trickster', 'Hmph... hmm. Well played.'); // a sore loser's grumble
         else if (outcome === 'cheat') { G.Voice.line('trickster', '"Oh dear, not that one!"'); G.Voice.laugh('trickster', 'cackle', true); } // "wrong"... with a cackle
@@ -319,6 +326,7 @@
     };
     const sc = mkScene(o);
     sc._dbg = () => ({ phase, cards: cards.map((c0) => c0.id + ':' + G.UNITS[c0.id].rarity), chosen: chosen && chosen.id, slotOf: slotOf.slice(), outcome, plays, money: RN.s.money, kept, swaps: swaps.length });
+    sc.evState = () => ({ cards, phase, swaps, guess, outcome, mood, kept, plays, chosen: cards.indexOf(chosen), reveal: cards.indexOf(revealCard), slotOf: slotOf.slice() });
     sc._pick = (i) => { chosen = cards[i]; }; sc._play = play; sc._choose = choose; sc._again = again; sc._take = takeWin; sc._slotOfChosen = () => slotOf[cards.indexOf(chosen)];
     return sc;
   };
@@ -328,9 +336,9 @@
   //  options(ctx) → [{ label, col, disabled, act(ctx) → { head, msg, good|bad, card, relic, gem } }], strip (hand row) }
   // =====================================================================================================================
   const VOICE_OF = { healer: 'healer', deserter: 'soldier', bridge: 'ferryman', dwarf: 'dwarf', trader: 'trader' }; // who speaks the quoted words (js/voice.js)
-  const choiceEvent = (cfg) => () => {
+  const choiceEvent = (cfg) => (keep) => {
     G.townMusic(); if (G.Voice) G.Voice.reset();
-    const ctx = cfg.init ? cfg.init() : {}; let res = null;
+    const ctx = keep ? revive(keep.ctx) : cfg.init ? cfg.init() : {}; let res = keep ? revive(keep.res) : null;
     const sc = mkScene({ top: cfg.top || '#141020', bot: cfg.bot || '#08060a', body(c, t) {
       const L = frame(c, cfg.title, cfg.col, cfg.compact);
       const e = art(cfg.key, cfg.sky || '#1c1430'); cfg.art(e.g, t, ctx, res); blitArt(c, e, L);
@@ -351,7 +359,7 @@
       if (cfg.strip) cfg.strip(c, t, ctx, res, L);
     } });
     sc._dbg = () => ({ ctx: Object.fromEntries(Object.entries(ctx).filter(([k]) => typeof ctx[k] !== 'function').map(([k, v]) => [k, v && v.id ? v.id : v])), res: res && { head: res.head, msg: res.msg } });
-    sc._ctx = ctx;
+    sc._ctx = ctx; sc.evState = () => ({ ctx, res });
     sc._opt = (i) => { const o = cfg.options(ctx)[i]; if (!o || o.disabled || res) return false; const r = o.act(ctx); if (r) { res = r; RN.save(); } return !!r; };
     return sc;
   };
@@ -504,8 +512,8 @@
   G.GoblinCoinScene = goblinScene; G.TricksterScene = trickScene;
   G.EV = { low, blit, rect, px, ell, line, poly, hash, sky, stars, pines, ground, fire, glow, frame, say, choices, onward, mkScene, relicIcon, unowned, S, AW, AH };
 
-  G.addEvent({ id: 'cache', name: 'Supply Cache', weight: 26, kind: 'good', scene: () => G.EventScene() });
-  G.addEvent({ id: 'goblin', name: "The Old Goblin's Coin", weight: 10, kind: 'risky', ok: () => RN.s.money > 0 || RN.s.relics.length > 0, scene: goblinScene });
+  G.addEvent({ id: 'cache', name: 'Supply Cache', weight: 26, kind: 'good', scene: (keep) => G.EventScene({ keep }) });
+  G.addEvent({ id: 'goblin', name: "The Old Goblin's Coin", weight: 10, kind: 'risky', ok: () => RN.s.money > 0 || RN.s.relics.length > 0, scene: (keep) => goblinScene(null, keep) });
   G.addEvent({ id: 'trickster', name: "The Trickster's Cards", weight: 7, kind: 'risky', scene: trickScene });
   G.addEvent({ id: 'healer', name: 'The Wandering Healer', weight: 7, kind: 'good', scene: healer });
   G.addEvent({ id: 'shrine', name: 'The Cursed Shrine', weight: 5, kind: 'risky', ok: () => unowned().length > 0, scene: shrine });

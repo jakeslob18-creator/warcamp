@@ -265,9 +265,9 @@
       wingsR.push(solWing(WL.P, wsx + 0.2 * u, wsy + 3.2 * u, alt, size * 0.68, false, { tilt: alt === 1 ? -0.4 : 0.2 })); // lower pair, near
       wingsR.push(solWing(WN.P, wsx - 0.6 * u, wsy + 0.4 * u, mode, size, false, { tilt: 0 })); wingTips.push(...wingsR[3]); // upper pair, near
     }
-    // ---- the far arm hangs at the side, fist clenched (thrust forward instead when casting) ----
+    // ---- the far arm hangs at the front edge of the chest, fist clenched (thrust forward instead when casting) ----
     pt = ['armF']; if (!cast) {
-      const back = fly ? 0.55 : -sw * 0.55, bsx = cx - tW * 0.38, ex = bsx + Math.sin(back) * 2.6 * u, ey = shY + Math.cos(back) * 2.6 * u, hx2 = bsx + Math.sin(back) * 4.9 * u, hy2 = shY + Math.cos(back) * 4.9 * u;
+      const back = fly ? 0.6 : 0.4 + sw * 0.4, bsx = cx + tW * 0.36, ex = bsx + Math.sin(back) * 2.6 * u, ey = shY + Math.cos(back) * 2.6 * u, hx2 = bsx + Math.sin(back) * 4.9 * u, hy2 = shY + Math.cos(back) * 4.9 * u;
       layer(S.cloth, { bias: -0.8 }).P.l(bsx, shY, ex, ey, 2 * u * b, '#fff');
       const br = layer(S.leather, { bias: -0.5 }); br.P.l(ex, ey, hx2, hy2, 1.75 * u * b, '#fff');
       br.D().l(ex + (hx2 - ex) * 0.15, ey + (hy2 - ey) * 0.15, ex + (hx2 - ex) * 0.62, ey + (hy2 - ey) * 0.62, 1.05 * u, '#a87420'); // gilded plate on the bracer
@@ -276,7 +276,7 @@
     // ---- …or thrust forward from behind the chest, palm open and blazing with holy light ----
     let castPt = null;
     if (cast) {
-      const csx = cx + tW * 0.02, csy = shY + 0.3 * u, chx = cx + tW * 0.62 + 4.4 * u, chy = shY - 0.5 * u, ex = (csx + chx) / 2, ey = (csy + chy) / 2 + 0.7 * u;
+      const csx = cx + tW * 0.34, csy = shY + 0.3 * u, chx = cx + tW * 0.62 + 4.4 * u, chy = shY - 0.5 * u, ex = (csx + chx) / 2, ey = (csy + chy) / 2 + 0.7 * u;
       layer(S.cloth).P.l(csx, csy, ex, ey, 1.95 * u * b, '#fff');
       const cb = layer(S.leather); cb.P.l(ex, ey, chx - 0.6 * u, chy, 1.7 * u * b, '#fff'); cb.D().l(ex + 0.4 * u, ey - 0.1 * u, chx - 1.4 * u, chy - 0.1 * u, 1.05 * u, '#d8a43a');
       const ch = layer(S.skin); ch.P.e(chx, chy, 1.05 * u, 1.15 * u, '#fff'); ch.P.r(chx + 0.6 * u, chy - 1.4 * u, 0.7 * u, 1.1 * u, '#fff'); ch.P.r(chx + 0.9 * u, chy - 0.2 * u, 0.9 * u, 0.6 * u, '#fff'); // fingers spread
@@ -323,7 +323,7 @@
     sa.P.p([[cx - tW * 0.5, hipY - 1.0 * u], [cx - tW * 0.3, hipY - 0.6 * u], [cx - tW * 0.55 - flut * 0.8 * u - (fly ? 1.4 * u : 0), hipY + 3.4 * u], [cx - tW * 0.8 - flut * 0.8 * u - (fly ? 1.6 * u : 0), hipY + 3.0 * u]], '#fff'); // the knotted end
     const sd = sa.D(); for (let k = 0; k < 2; k++) sd.l(cx - tW * 0.5, hipY - (1.55 - k * 0.7) * u, cx + tW * 0.55, hipY - (1.45 - k * 0.7) * u, 0.8, k ? '#3a4c64' : '#a8bed6'); // its folds
     // ---- neck and head: a strong profile facing right, auburn hair swept back, a heavy brow ----
-    const drawn = pose.atk === 1 && !cast, headL = () => { // (the sword arm drawn back over the shoulder goes behind the head)
+    const headL = () => {
     pt = ['head']; const nk = layer(S.skin, { edge: false }); nk.P.r(hx - hr * 0.7, hy + hr * 0.4, hr * 1.1, tTop - hy - hr * 0.2, '#fff');
     const he = layer(S.skin, { under: -1, bias: 0.55 }); // the face, lit: it must read at battle size
     he.P.e(hx, hy, hr * 0.98, hr * 1.04, '#fff');
@@ -339,16 +339,16 @@
     const hd2 = ht.D(); hd2.l(hx - hr * 0.6, hy - hr * 0.75, hx - hr * 0.85, hy + hr * 0.2, 0.8, '#3a1408'); hd2.l(hx - hr * 0.1, hy - hr * 0.95, hx - hr * 0.45, hy - hr * 0.2, 0.8, '#d27a44'); hd2.l(hx + hr * 0.35, hy - hr * 0.95, hx + hr * 0.05, hy - hr * 0.5, 0.8, '#3a1408');
     hd2.l(hx + hr * 0.75, hy - hr * 0.65, hx + hr * 0.55, hy - hr * 0.1, 0.8, '#8a3618'); // a loose lock over the temple
     };
-    if (!drawn) headL();
-    // ---- the gilded pauldron on the near shoulder ----
-    pt = ['armN']; const pa = layer(S.gold), px0 = cx + tW * 0.22, py0 = shY - 0.2 * u;
+    headL();
+    // ---- the gilded pauldron on the near shoulder, back on the trunk (seen a little from the front) ----
+    pt = ['armN']; const pa = layer(S.gold), px0 = cx - tW * 0.24, py0 = shY - 0.2 * u;
     pa.P.e(px0, py0, 2.1 * u * b * 0.82, 1.55 * u, '#fff'); pa.P.p([[px0 - 1.7 * u, py0 + 0.6 * u], [px0 + 1.8 * u, py0 + 0.5 * u], [px0 + 1.2 * u, py0 + 1.8 * u], [px0 - 1.1 * u, py0 + 1.9 * u]], '#fff');
     const pd = pa.D(); pd.l(px0 - 1.5 * u, py0 + 0.55 * u, px0 + 1.6 * u, py0 + 0.45 * u, 0.8, '#7a4a10'); pd.l(px0 - 1.2 * u, py0 + 1.25 * u, px0 + 1.3 * u, py0 + 1.15 * u, 0.8, '#7a4a10'); // plate ridges
     pd.e(px0 - 0.2 * u, py0 - 0.4 * u, 0.55 * u, 0.5 * u, '#fff2a6'); pd.px(px0 - 0.5 * u, py0 - 0.7 * u, '#ffffff'); // engraved boss, catching the light
     // ---- the sword arm and the longsword: steel blade wreathed in holy fire, gilded guard, blue pommel stone ----
     let a = cast ? 2.95 : pose.atk === 1 ? -2.45 : pose.atk === 2 ? 0.55 : fly ? -1.15 + (pose.wing === 1 ? -0.12 : 0.1) : -0.95 + sw * 0.2;
-    if (pose.atk === 2 && !fly && !cast) for (let it = 0; it < 4; it++) { const hy0 = shY + Math.sin(a + 1.25) * 5 * u, room = fy - 1.5 * u - hy0; a = Math.min(a, Math.asin(Math.max(-1, Math.min(1, room / (19 * u))))); } // the downstroke ends at the ground, not through it
-    const ad = cast ? 2.0 : a + 1.25, armL = 5 * u, fsx = cx + tW * 0.32, hX = fsx + Math.cos(ad) * armL, hY = shY + Math.sin(ad) * armL, ex2 = (fsx + hX) / 2, ey2 = (shY + hY) / 2;
+    if (pose.atk === 2 && !fly && !cast) { const hy0 = shY + Math.sin(0.72) * 6.4 * u, room = fy - 1.5 * u - hy0; a = Math.min(a, Math.asin(Math.max(-1, Math.min(1, room / (19 * u))))); } // the downstroke ends at the ground, not through it
+    const up = pose.atk === 1 && !cast, ad = cast ? 2.0 : up ? -1.98 : pose.atk === 2 ? 0.72 : a + 1.35, armL = (cast ? 5.4 : 6.4) * u, fsx = cx - tW * 0.18, hX = fsx + Math.cos(ad) * armL, hY = shY + Math.sin(ad) * armL, bend = (up ? -1.3 : cast ? 0.5 : 1.1) * u, ex2 = (fsx + hX) / 2 - Math.sin(ad) * bend, ey2 = (shY + hY) / 2 + Math.cos(ad) * bend;
     const dx = Math.cos(a), dy = Math.sin(a), Lb = 16.5, bw = 1.7 * u, at = (l, q = 0) => [hX + dx * l * u - dy * q, hY + dy * l * u + dx * q];
     pt = ['weaponN']; const bl = layer(S.steel, { rim: true }); // the blade: a long tapering point
     bl.P.p([at(1.6, bw * 0.5), at(Lb - 2.4, bw * 0.42), at(Lb), at(Lb - 2.4, -bw * 0.42), at(1.6, -bw * 0.5)], '#fff');
@@ -367,7 +367,6 @@
       FL.P.p([[bx - 0.9 * u, by + 0.3 * u], [bx + sway, by - hgt], [bx + 0.9 * u, by + 0.3 * u]], k2 % 4.2 < 2.1 ? '#ff8a1e' : '#ffb636');
       FL.P.p([[bx - 0.45 * u, by + 0.2 * u], [bx + sway * 0.6, by - hgt * 0.6], [bx + 0.45 * u, by + 0.2 * u]], '#fff0a0');
       glowPts.push([bx, by - hgt * 0.3, 2.4 * u, '#ff9a2a']); }
-    if (drawn) headL();
     solCompose(c, layers);
     // ---- light: halo, the eye's glow, the holy fire, radiant primaries, a faint aura and the casting palm ----
     halo(c, hx - 0.3 * u, hy - hr * 1.5 - 0.8 * u, hr * 1.3, s.haloC, true);
@@ -380,8 +379,8 @@
     // (at the hip and the knee, legs and all); both arms bend at the elbow (the far one is the casting arm when it casts); the
     // longsword goes with the sword hand, pommel to point; the wings ride the body
     const rl = (x, y) => [(x - cx) * K, (y - fy) * K];
-    const back = fly ? 0.55 : -sw * 0.55, bsx = cx - tW * 0.38, bex = bsx + Math.sin(back) * 2.6 * u, bey = shY + Math.cos(back) * 2.6 * u, bhx = bsx + Math.sin(back) * 4.9 * u, bhy = shY + Math.cos(back) * 4.9 * u;
-    const csx = cx + tW * 0.02, csy = shY + 0.3 * u, chx = cx + tW * 0.62 + 4.4 * u, chy = shY - 0.5 * u;
+    const back = fly ? 0.6 : 0.4 + sw * 0.4, bsx = cx + tW * 0.36, bex = bsx + Math.sin(back) * 2.6 * u, bey = shY + Math.cos(back) * 2.6 * u, bhx = bsx + Math.sin(back) * 4.9 * u, bhy = shY + Math.cos(back) * 4.9 * u;
+    const csx = cx + tW * 0.34, csy = shY + 0.3 * u, chx = cx + tW * 0.62 + 4.4 * u, chy = shY - 0.5 * u;
     const wp0 = rl(...at(-3.1)), wp1 = rl(...at(Lb));
     const joints = { neck: rl(hx - 0.2 * u, tTop + 0.2 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr: hr * 1.15 * K, tw: tW * 0.55 * K, aw: 0.95 * u * b * K, lw: 0.95 * u * b * K, robe: true,
       shF: rl(fsx, shY), elF: rl(ex2, ey2), haF: rl(hX, hY), shB: cast ? rl(csx, csy) : rl(bsx, shY), elB: cast ? rl((csx + chx) / 2, (csy + chy) / 2 + 0.7 * u) : rl(bex, bey), haB: cast ? rl(chx, chy) : rl(bhx, bhy),
@@ -440,10 +439,10 @@
       [hx - hr * 0.8 - hs * 1.3 * u, hy + hr * 2.9], [hx - hr * 0.4, hy + hr * 1.8], [hx - hr * 0.05, hy + hr * 0.5]], '#fff');
     const hbd = hb.D(); for (let k = 0; k < 4; k++) { const t = k / 3; hbd.l(hx - hr * (0.45 + t * 0.35), hy - hr * (0.45 - t * 0.2), hx - hr * (1.0 + t * 0.35) - hs * (1 + t * 0.7) * u, hy + hr * (1.7 + t * 0.9), 0.75, k % 2 ? '#8a7038' : '#fff2c0'); }
     // ---- the far arm: hangs at the side; raised forward, palm up, as the light falls; trails back while casting ----
-    { const bsx = cx - tW * 0.36;
+    { const bsx = cx + tW * 0.32;
       let ex, ey, hx2, hy2;
-      if (heal) { const k = heal === 2 ? 1 : 0.6; ex = bsx + 2.4 * u * k; ey = shY + 1.2 * u - 1.2 * u * k; hx2 = bsx + 4.6 * u * k + 0.6 * u; hy2 = shY + 0.4 * u - 2.6 * u * k; }
-      else { const back = cast ? 0.9 : fly ? 0.55 : -sw * 0.5; ex = bsx + Math.sin(back) * 2.6 * u; ey = shY + Math.cos(back) * 2.6 * u; hx2 = bsx + Math.sin(back) * 4.8 * u; hy2 = shY + Math.cos(back) * 4.8 * u; }
+      if (heal) { const k = heal === 2 ? 1 : 0.6; ex = bsx + 2 * u * k; ey = shY + 2.4 * u; hx2 = bsx + 4.4 * u * k + 0.8 * u; hy2 = shY + 2.2 * u - 1.2 * u * k; }
+      else { const back = cast ? 0.15 : fly ? 0.6 : 0.3 + sw * 0.4; ex = bsx + Math.sin(back) * 2.6 * u; ey = shY + Math.cos(back) * 2.6 * u; hx2 = bsx + Math.sin(back) * 4.8 * u; hy2 = shY + Math.cos(back) * 4.8 * u; }
       pt = ['armF']; layer(LWR.robe, { bias: -0.9 }).P.l(bsx, shY, ex, ey, 1.75 * u * b, '#fff'); // the wide sleeve
       const sl = layer(LWR.robe, { bias: -0.7 }); sl.P.l(ex, ey, hx2, hy2, 1.5 * u * b, '#fff'); if (trim) sl.D().l(hx2 - (hx2 - ex) * 0.2, hy2 - (hy2 - ey) * 0.2, hx2 - (hx2 - ex) * 0.05, hy2 - (hy2 - ey) * 0.05, 1.3 * u, '#a87c22');
       layer(LWR.skin, { bias: -0.5 }).P.e(hx2 + 0.2 * u, hy2 + (heal ? -0.2 : 0.4) * u, 0.95 * u, 1.0 * u, '#fff'); }
@@ -487,7 +486,7 @@
     if (t3) { const gc = layer(S.gold, { bias: 0.3 }); gc.P.p([[cx - tW * 0.42, tTop - 0.3 * u], [cx + tW * 0.5, tTop - 0.3 * u], [cx + tW * 0.58, tTop + 1.1 * u], [cx + tW * 0.1, tTop + 1.9 * u], [cx - tW * 0.5, tTop + 1.1 * u]], '#fff');
       const gd = gc.D(); gd.e(cx + tW * 0.1, tTop + 1.2 * u, 0.55 * u, 0.55 * u, '#7ad8ff'); gd.px(cx + tW * 0.06, tTop + 0.95 * u, '#ffffff'); }
     // ---- neck and head: a gentle profile facing right ----
-    const drawn = atk === 1 || heal > 0, headL = () => { // (the staff arm cocked back or held high goes behind the head)
+    const headL = () => {
     pt = ['head']; const nk = layer(LWR.skin, { edge: false }); nk.P.r(hx - hr * 0.6, hy + hr * 0.4, hr * 0.95, tTop - hy - hr * 0.2, '#fff');
     const he = layer(LWR.skin, { under: -1, bias: 0.6 });
     he.P.e(hx, hy, hr * 0.95, hr * 1.02, '#fff');
@@ -503,18 +502,18 @@
     if (t3) { const dm = layer(S.gold, { bias: 0.4 }); dm.P.p([[hx - hr * 0.55, hy - hr * 0.88], [hx + hr * 0.75, hy - hr * 0.62], [hx + hr * 0.62, hy - hr * 0.4], [hx - hr * 0.6, hy - hr * 0.62]], '#fff'); dm.P.p([[hx + hr * 0.05, hy - hr * 0.8], [hx + hr * 0.25, hy - hr * 1.35], [hx + hr * 0.42, hy - hr * 0.74]], '#fff'); dm.D().px(hx + hr * 0.22, hy - hr * 0.85, '#7ad8ff'); }
     else if (t2) { const ci = layer(S.steel, { bias: 0.5 }); ci.P.p([[hx - hr * 0.6, hy - hr * 0.82], [hx + hr * 0.72, hy - hr * 0.6], [hx + hr * 0.66, hy - hr * 0.44], [hx - hr * 0.62, hy - hr * 0.64]], '#fff'); ci.D().px(hx + hr * 0.3, hy - hr * 0.72, '#ffe680'); }
     };
-    if (!drawn) headL();
-    // ---- the near arm and the lantern staff ----
+    headL();
+    // ---- the near arm and the lantern staff, over everything ----
     // a = the staff's angle (up the shaft toward the lantern); hand = where the near hand grips it
     let a, hX, hY;
-    const fsx = cx + tW * 0.3;
-    if (heal) { a = -Math.PI / 2 + (heal === 2 ? 0.32 : 0.42); hX = hx + (heal === 2 ? 3.4 : 3.6) * u; hY = heal === 2 ? hy - 0.2 * u : tTop + 0.9 * u; } // raised high and forward, the lantern held up ahead of the face
-    else if (cast) { a = -0.32; hX = cx + tW * 0.6 + 3.8 * u; hY = shY - 0.2 * u; } // thrust forward, the lantern blazing ahead
-    else if (atk === 1) { a = -2.2; hX = cx + tW * 0.1; hY = shY - 2.2 * u; } // cocked back over the shoulder
-    else if (atk === 2) { a = 0.25; hX = cx + tW * 0.6 + 3.4 * u; hY = shY + 1.6 * u; } // swung down and forward
+    const fsx = cx - tW * 0.2; // (the near shoulder, back on the trunk: seen a little from the front)
+    if (heal) { a = -Math.PI / 2 + (heal === 2 ? 0.32 : 0.42); hX = cx + (heal === 2 ? 4.8 : 4.4) * u; hY = heal === 2 ? tTop - 0.9 * u : tTop + 1.3 * u; } // raised high and forward, the lantern held up ahead of the face
+    else if (cast) { a = -0.32; hX = cx + tW * 0.6 + 3.1 * u; hY = shY - 0.2 * u; } // thrust forward, the lantern blazing ahead
+    else if (atk === 1) { a = -2.2; hX = cx - 2.8 * u; hY = shY - 4 * u; } // cocked back over the shoulder
+    else if (atk === 2) { a = 0.25; hX = cx + tW * 0.6 + 2.8 * u; hY = shY + 1.6 * u; } // swung down and forward
     else { a = -Math.PI / 2 + 0.18 + (fly ? 0.12 : sw * 0.05); hX = cx + tW * 0.6 + 1.4 * u; hY = shY + 3.6 * u + (fly ? -0.4 * u : 0); } // carried upright at the side
-    const sl2 = Math.hypot(hX - fsx, hY - shY), ex2 = (fsx + hX) / 2 - (hY - shY) / (sl2 || 1) * 0.8 * u * (heal ? -0.4 : 1), ey2 = (shY + hY) / 2 + (hX - fsx) / (sl2 || 1) * 0.8 * u;
-    const dx = Math.cos(a), dy = Math.sin(a), up = 10.5 * u, down = 4.2 * u, at = (l, q = 0) => [hX + dx * l - dy * q, hY + dy * l + dx * q];
+    const bend = (atk === 1 ? -1 : heal ? 1.7 : 0.9) * u, sl2 = Math.hypot(hX - fsx, hY - shY), ex2 = (fsx + hX) / 2 - (hY - shY) / (sl2 || 1) * bend, ey2 = (shY + hY) / 2 + (hX - fsx) / (sl2 || 1) * bend;
+    const dx = Math.cos(a), dy = Math.sin(a), up = 10.5 * u, down = (atk === 1 ? 2.4 : 4.2) * u, at = (l, q = 0) => [hX + dx * l - dy * q, hY + dy * l + dx * q];
     pt = ['weaponN']; const sf = layer(metal, { rim: true, bias: t2 ? 0.2 : 0 });
     sf.P.l(...at(-down), ...at(up - 1.6 * u), 0.95 * u, '#fff'); // the shaft
     const sfd = sf.D(); if (t2) for (let k = 0; k < 3; k++) { const q = at(-down + (k + 0.6) * 3.2 * u); sfd.l(q[0] - dy * 0.5 * u, q[1] + dx * 0.5 * u, q[0] + dy * 0.5 * u, q[1] - dx * 0.5 * u, 0.8, t3 ? '#fff2a6' : '#e8b440'); } // bands
@@ -534,7 +533,6 @@
     pt = ['armN']; layer(LWR.robe, { bias: -0.15 }).P.l(fsx, shY, ex2, ey2, 1.8 * u * b, '#fff');
     const fa = layer(LWR.robe); fa.P.l(ex2, ey2, hX, hY, 1.5 * u * b, '#fff'); if (trim) fa.D().l(hX - (hX - ex2) * 0.28, hY - (hY - ey2) * 0.28, hX - (hX - ex2) * 0.1, hY - (hY - ey2) * 0.1, 1.3 * u, t3 ? '#f0c450' : '#d8a43a');
     layer(LWR.skin).P.e(hX, hY, 0.95 * u, 0.95 * u, '#fff');
-    if (drawn) headL();
     solCompose(c, layers);
     // ---- light: halo, the lantern, radiant primaries ----
     halo(c, hx - 0.45 * u, hy - hr * 1.95 - (t3 ? 0.3 * u : 0), hr * (t3 ? 1.1 : t2 ? 1.0 : 0.92), t3 ? '#fff6c0' : '#ffe890', t3);
@@ -1186,9 +1184,16 @@
     const r = tier >= 2 ? 24 : 18, hit = new Set(); let tick = 0;
     if (tier >= 3) C.heal(api, u, u.maxhp * 0.1);
     api.S.play('whoosh'); api.text(u.x, u.y - 30, 'Firestorm Dive', '#ffb04a', 1);
-    api.channel(u, 0.65, (api, u, dt, el) => {
-      const s = Math.min(1, el / 0.6); u.x = sx + (ex - sx) * s; u.y = sy + (ey - sy) * s; u.face = Math.sign(ex - sx) || u.face;
+    // it rears up on its wings, stoops to the ground, skims it through their line with its talons out, and pulls up on the far side
+    const a0 = u.alt || 0, UP = 0.2, LOW = 0.42, RISE = 0.76, END = 1, FLOOR = 3, sm = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }; let down = false;
+    api.channel(u, END, (api, u, dt, el) => {
+      const s = el < UP ? 0 : el < LOW ? 0.3 * ((el - UP) / (LOW - UP)) ** 1.5 : el < RISE ? 0.3 + 0.55 * (el - LOW) / (RISE - LOW) : 0.85 + 0.15 * sm((el - RISE) / (END - RISE)); u.moving = true;
+      u.alt = el < UP ? a0 + 13 * sm(el / UP) : el < LOW ? a0 + 13 + (FLOOR - a0 - 13) * ((el - UP) / (LOW - UP)) ** 1.6 : el < RISE ? FLOOR + Math.sin(el * 30) * 0.6 : FLOOR + (Math.max(20, a0) - FLOOR) * sm((el - RISE) / (END - RISE));
+      u.x = sx + (ex - sx) * s; u.y = sy + (ey - sy) * s; u.face = Math.sign(ex - sx) || u.face;
       for (let i = 0; i < 4; i++) api.FX.fireBit(u.x + (Math.random() - 0.5) * r, u.y + (Math.random() - 0.5) * r * 0.5, (u.alt || 0) * Math.random(), 2);
+      if (el < UP) return; if (el >= LOW && el < RISE) u.swing = Math.max(u.swing || 0, 0.2);
+      if (!down && el >= LOW) { down = true; api.FX.ring(u.x, u.y, r + 12, '#ffb04a'); api.FX.dust(u.x, u.y, 12); api.S.play('fire'); api.B.shake = Math.max(api.B.shake || 0, 3); } // (the ground flares where it comes down)
+      if (el > RISE + 0.1) return;
       tick -= dt; if (tick <= 0) { tick = 0.08; api.T.ignite(u.x, u.y, tier >= 3 ? 12 : 7, 0.8);
         for (const v of api.enemies(u)) if (!hit.has(v) && api.dist(u, v) < r + v.rad) { hit.add(v); api.damage(u, v, C.ap(u) * (tier >= 2 ? 1.8 : 1.4), { type: 'fire' }); if (v.alive) { v.burn = Math.max(v.burn || 0, tier >= 3 ? 4 : 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.2, u); } } }
     });

@@ -96,31 +96,30 @@
     const TL = 23, SL = 22, kneeN = ik(hipN, [footN[0], footN[1] - 4], TL, SL, 1), kneeF = ik(hipF, [footF[0], footF[1] - 4], TL, SL, 1);
     // torso and head
     const cx = hun * 4 + lean, chestY = -67 + hun * 5 + bob + crouch;
-    // side view: the near shoulder sits on the side of the ribcage (its arm hangs beside the body, not out of the chest);
-    // the far shoulder is just behind it, so the far arm is mostly hidden by the torso and only peeks out where it swings
-    const shN = [cx + 3 * b, chestY - 10 + hun * 2], shF = [cx - 6 * b, chestY - 9];
+    // seen a little from the front: the near shoulder sits back on the ribcage (its arm hangs beside the body, over everything);
+    // the far one is at the chest's front edge, behind it, so only what reaches out past the body shows
+    const shN = [cx - 5.5 * b, chestY - 9.5 + hun * 1.5], shF = [cx + 12 * b, chestY - 8.5 + hun * 2];
     const headR = spec.headR || 9.5, head = [cx + (spec.headX != null ? spec.headX : 11) * Math.min(1.25, b) + hun * 6 + lean * 0.3, chestY - 21 + hun * 9];
     // arms: hand targets per pose, elbows by IK
     const UL = 21 * aL, FL = 20 * aL, reach = UL + FL, fists = spec.weapon === 'fists', two = spec.twoHand;
-    let hdN, hdF;
-    if (wing) { const by = head[1] - headR - (wing === 2 ? 17 : 8); hdN = [cx + 2 + 12 * b, by + 6]; hdF = [cx + 2 - 11 * b, by + 4]; }
+    let hdN, hdF; const armed = !!spec.weaponFn && !fists && !pose.unarmed, near2 = (v) => { const dx = v[0] - shF[0], dy = v[1] - shF[1], d = Math.hypot(dx, dy) || 1, m = Math.min(1, reach * 0.98 / d); return [shF[0] + dx * m, shF[1] + dy * m]; }; // (near2: the far hand on the same haft, as far as its arm goes)
+    if (wing) { const by = head[1] - headR - (wing === 2 ? 17 : 8); hdN = [cx + 2 - 11 * b, by + 4]; hdF = [cx + 2 + 12 * b, by + 6]; }
     else if (atk === 1) {
-      if (fists) { hdN = [head[0] - 4, head[1] - headR - 13]; hdF = [head[0] - 13, head[1] - headR - 9]; }
-      else { hdN = [shN[0] - (two ? 22 : 16), shN[1] - reach * (two ? 0.68 : 0.74)]; hdF = two ? [shN[0] - 25, shN[1] - reach * 0.58] : [shF[0] + 12, shF[1] + reach * 0.6]; }
+      if (fists) { hdN = [head[0] - 14, head[1] - headR - 11]; hdF = [head[0] - 2, head[1] - headR - 13]; }
+      else { hdN = [shN[0] - (two ? 14 : 11), shN[1] - reach * (two ? 0.78 : 0.8)]; hdF = two ? near2([hdN[0] + 4, hdN[1] + 6]) : [shF[0] + 14, shF[1] + reach * 0.58]; }
     } else if (atk === 2) {
-      hdN = [shN[0] + reach * 0.8, shN[1] + reach * 0.46];
-      hdF = two || fists ? [shN[0] + reach * 0.66, shN[1] + reach * 0.56] : [shF[0] - 8, shF[1] + reach * 0.74];
+      hdN = [shN[0] + reach * 0.91, shN[1] + reach * 0.38];
+      hdF = two ? near2([hdN[0] + 9, hdN[1] - 1]) : fists ? [hdN[0] + 5, hdN[1] - 4] : [shF[0] + 5, shF[1] + reach * 0.72];
     } else { // idle / walk: an armed giant carries its weapon with the elbow bent and the hand out front (so a club or spear
       // is held up ahead of the face instead of dragging on the ground or standing up through the head); empty hands swing
-      const armed = !!spec.weaponFn && !fists && !pose.unarmed;
-      hdN = armed ? J(shN[0], shN[1], reach * 0.72, 0.8 - sw * 0.1) : J(shN[0], shN[1], reach * 0.9, -sw * 0.34 + 0.16);
-      hdF = J(shF[0], shF[1], reach * 0.9, sw * 0.3 - 0.1); }
+      hdN = armed ? J(shN[0], shN[1], reach * 0.86, 0.95 - sw * 0.1) : J(shN[0], shN[1], reach * 0.9, -sw * 0.34 + 0.2);
+      hdF = armed && two ? near2([hdN[0] + 7, hdN[1] - 7.5]) : J(shF[0], shF[1], reach * 0.9, sw * 0.3 + 0.32); }
     if (atk && pose.atkVar === 'sweep' && !wing) { // a flat sweep: wound back low behind the hip, then swung straight out in front
-      if (atk === 1) { hdN = [shN[0] - reach * 0.78, shN[1] + reach * 0.32]; hdF = two ? [shN[0] - reach * 0.6, shN[1] + reach * 0.42] : [shF[0] + 4, shF[1] + reach * 0.78]; }
-      else { hdN = [shN[0] + reach * 0.86, shN[1] + reach * 0.34]; hdF = two ? [shN[0] + reach * 0.68, shN[1] + reach * 0.4] : [shF[0] - 6, shF[1] + reach * 0.72]; }
+      if (atk === 1) { hdN = [shN[0] - reach * 0.52, shN[1] + reach * 0.46]; hdF = two ? near2([hdN[0] + 8, hdN[1]]) : [shF[0] + 8, shF[1] + reach * 0.76]; }
+      else { hdN = [shN[0] + reach * 0.94, shN[1] + reach * 0.28]; hdF = two ? near2([hdN[0] + 8, hdN[1] + 1.5]) : [shF[0] + 4, shF[1] + reach * 0.74]; }
     }
-    const elN = ik(shN, hdN, UL, FL, -1), elF = ik(shF, hdF, UL, FL, -1);
-    const jt = { hipN, hipF, kneeN, kneeF, footN, footF, shN, shF, elN, elF, hdN, hdF, head, headR, cx, chestY, b, hipY, sw, pose, tier, q, S, H, skin, g };
+    const elN = ik(shN, hdN, UL, FL, hdN[1] < shN[1] - 8 && hdN[0] < shN[0] + 12 ? 1 : -1), elF = ik(shF, hdF, UL, FL, -1);
+    const jt = { capeB: [cx - 6 * b, chestY - 9], capeF: [cx + 3 * b, chestY - 10 + hun * 2], hipN, hipF, kneeN, kneeF, footN, footF, shN, shF, elN, elF, hdN, hdF, head, headR, cx, chestY, b, hipY, sw, pose, tier, q, S, H, skin, g };
     const crease = (x, y, rx, ry, rot, t0, t1, col, w = q * 0.9) => { // a dark curved line along part of an ellipse
       let px = null, py = null; const cr = Math.cos(rot), sr = Math.sin(rot);
       for (let i = 0; i <= 6; i++) { const t = t0 + (t1 - t0) * i / 6, ex = Math.cos(t) * rx, ey = Math.sin(t) * ry, X = x + ex * cr - ey * sr, Y = y + ex * sr + ey * cr; if (px != null) P.l(px, py, X, Y, w, col); px = X; py = Y; }
@@ -194,7 +193,8 @@
     if (spec.gearTorso) spec.gearTorso(P, jt);
     if (spec.torsoVeins) veinsIn(g, (gg) => { ellP(gg, cx + 2 * b, chestY - 2, 17 * b, 13.5, 0.12); ellP(gg, cx - 7 * b, chestY + 3, 11 * b, 16, -0.25); ellP(gg, cx + 3 * b, chestY + 14, 10 * b, 10, 0.05); },
       cx, chestY + 8, 40 * b, 40, spec.torsoVeins, (spec.seed || 9) * 13, 3 + tier * 2, q);
-    // near arm, weapon, fist, then the head last so the face always reads
+    // the head, then the near arm with its weapon and fist over everything
+    A.part(g, 'head'); spec.headFn(P, jt);
     A.part(g, 'armN'); arm(shN, elN, hdN, skin, true);
     if (!pose.unarmed && spec.weaponFn && !wing) { A.part(g, 'weaponN', two && atk ? { z: 0.4 } : {}); const k = spec.wk || 1; g.save(); g.translate(hdN[0], hdN[1]); g.scale(k, k); g.translate(-hdN[0], -hdN[1]); spec.weaponFn(P, jt); g.restore(); }
     if (wing) { // a boulder torn from the ground, held overhead
@@ -205,7 +205,6 @@
     }
     A.part(g, 'armN'); fist(elN, hdN, skin);
     if (spec.gearArm) spec.gearArm(P, jt);
-    A.part(g, 'head'); spec.headFn(P, jt);
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.finish(c, { seed: (spec.seed || 9) + (pose.walk || 0) * 3 + atk * 7 + wing * 11, noise: 0.07, grad: 0.12 });
     if (spec.post) spec.post(c, jt, ox, oy, S);
@@ -437,14 +436,14 @@
       const t = j.tier, { cx, chestY, b, hipY } = j;
       hideLoin(P, j, t >= 3 ? (opt.loin3 || '#4a3a30') : t >= 2 ? (opt.loin2 || '#6b4a2e') : loinCol);
       if (t >= 2) { // studded leather harness, broad belt with a bone buckle
-        const lc = opt.leather || '#6a4428', s0 = [j.shN[0] - 1, j.shN[1] + 1], s1 = [cx - 9 * b, hipY - 6];
+        const lc = opt.leather || '#6a4428', s0 = [cx + 10 * b, chestY - 12], s1 = [cx - 11 * b, hipY - 6];
         P.l(s0[0], s0[1], s1[0], s1[1], 4.4, OL(lc)); P.l(s0[0], s0[1], s1[0], s1[1], 3, lc); P.l(s0[0] - 0.6, s0[1] - 0.6, s1[0] - 0.6, s1[1] - 0.6, 0.8, sh(lc, 0.3));
         for (let i = 1; i < 5; i++) { const p = lerp(s0, s1, i / 5); P.e(p[0], p[1], 1.1, 1.1, t >= 3 ? '#c8ccd4' : '#e0d4b0'); }
         if (opt.belt !== false) { P.l(cx - 16 * b, hipY - 6, cx + 18 * b, hipY - 6, 4.2, OL(lc)); P.l(cx - 16 * b, hipY - 6, cx + 18 * b, hipY - 6, 3, sh(lc, -0.15)); if (t >= 3) ironPlate(P, cx + 4 * b, hipY - 6, 4.2, 3.4, opt.plate || '#7a808a'); else skullTrophy(P, cx + 4 * b, hipY - 6, 0.9); }
       }
       if (t >= 3) { // iron chest plate, a chain across the body and skull trophies on the belt
         ironPlate(P, cx + 6 * b, chestY - 2, 10 * b, 8, opt.plate || '#7a808a');
-        chain(P, j.shF[0] + 2, j.shF[1] + 3, cx + 15 * b, chestY + 12, 8);
+        chain(P, j.capeB[0] + 2, j.capeB[1] + 3, cx + 15 * b, chestY + 12, 8);
         for (let i = 0; i < 3; i++) skullTrophy(P, cx - 9 * b + i * 6 * b, hipY + 1, 0.85);
       }
       if (opt.torso) opt.torso(P, j);
@@ -473,7 +472,7 @@
   }
   // ---------- giant specs ----------
   const furRuff = (P, j, col, n = 7) => { // a jagged fur ruff over the shoulders, behind the head
-    const { shF, shN } = j, pts = [[shF[0] - 6, shF[1] - 5]];
+    const { capeB: shF, capeF: shN } = j, pts = [[shF[0] - 6, shF[1] - 5]];
     for (let i = 0; i <= n; i++) { const t = i / n, x = shF[0] - 4 + (shN[0] + 6 - shF[0]) * t, y = shF[1] + (shN[1] - shF[1]) * t; pts.push([x, y + (i % 2 ? 9 : 5)]); }
     pts.push([shN[0] + 6, shN[1] - 6], [(shF[0] + shN[0]) / 2, Math.min(shF[1], shN[1]) - 10]);
     P.p(pts.map(([x, y]) => [x + 0.6, y + 1]), OL(col)); P.p(pts, sh(col, -0.25)); P.p(pts.map(([x, y]) => [x - 1, y - 2.2]), col);
@@ -492,7 +491,7 @@
     cyclops: Object.assign({ h: 62, skin: '#7b5c44', build: 1.45, belly: 0.75, hunch: 0.35, armL: 1.18, muscles: true, headR: 13.5, headX: 9, head: 'cyclops', seed: 57, weapon: 'fists', boulder: true, fistFn: cycFist }, tierGear('#c27a2a', { loin2: '#b06a22', loin3: '#8a4a1a' })),
     frost_giant: Object.assign({ h: 62, skin: '#8cb2d2', build: 1.3, belly: 0.9, hunch: 0.1, muscles: true, headR: 11.5, head: 'frost', seed: 69, twoHand: true, wk: 1.3,
       weaponFn: (P, j) => W8.iceaxe(P, j, j.tier),
-      gearBack(P, j) { if (j.tier < 2) return; const { shF, shN, hipY, cx } = j, col = j.tier >= 3 ? '#dfe6ee' : '#a8a098'; // wolf-fur cloak → white bear cloak
+      gearBack(P, j) { if (j.tier < 2) return; const { capeB: shF, capeF: shN, hipY, cx } = j, col = j.tier >= 3 ? '#dfe6ee' : '#a8a098'; // wolf-fur cloak → white bear cloak
         const pts = [[shF[0] - 9, shF[1] - 3], [shN[0] + 2, shN[1] - 6], [cx + 4, hipY + 26], [shF[0] - 8, hipY + 31], [shF[0] - 18, hipY + 28]];
         P.p(pts.map(([x, y]) => [x - 1, y + 1]), OL(col)); P.p(pts, sh(col, -0.22)); P.p(pts.map(([x, y]) => [x + (x - cx) * -0.08 - 1.5, y - 1.5]), col);
         for (let i = 0; i < 7; i++) P.l(shF[0] - 15 + i * 4, hipY + 20 + (i % 2) * 3, shF[0] - 16 + i * 4, hipY + 28, 1.1, sh(col, -0.3)); } },
@@ -505,7 +504,7 @@
         if (tier >= 3) { P.l(cx - 8 * b, chestY - 12, cx + 15 * b, chestY - 9, q * 1.4, '#e8c040'); P.l(cx - 8 * b, chestY + 20, cx + 13 * b, chestY + 19, q * 1.4, '#e8c040'); } } })),
     storm_giant: Object.assign({ h: 75, skin: '#8a9ad8', build: 1.22, belly: 0.85, muscles: true, headR: 11, head: 'storm', seed: 93, wk: 1.1,
       weaponFn: (P, j) => W8.trident(P, j, j.tier),
-      gearBack(P, j) { if (j.tier < 2) return; const col = j.tier >= 3 ? '#5a2a8a' : '#2a3a7a'; const { shF, shN, hipY } = j; // royal cape behind
+      gearBack(P, j) { if (j.tier < 2) return; const col = j.tier >= 3 ? '#5a2a8a' : '#2a3a7a'; const { capeB: shF, capeF: shN, hipY } = j; // royal cape behind
         P.p([[shF[0] - 6, shF[1] - 3], [shN[0], shN[1] - 6], [shF[0] + 6, hipY + 36], [shF[0] - 20, hipY + 38]], OL(col)); P.p([[shF[0] - 5, shF[1] - 2], [shN[0] - 2, shN[1] - 5], [shF[0] + 4, hipY + 34], [shF[0] - 18, hipY + 36]], col);
         P.p([[shF[0] - 3, shF[1]], [shN[0] - 6, shN[1] - 3], [shF[0] - 2, hipY + 20], [shF[0] - 12, hipY + 26]], sh(col, 0.14)); P.l(shF[0] - 18, hipY + 35, shF[0] + 4, hipY + 33, 1.6, '#e8c040'); } },
       { gearTorso(P, j) { // pleated sky-blue kilt and a moulded bronze cuirass; storm sapphire and gold trim with tier
@@ -597,11 +596,11 @@
     const col = spec.cols ? spec.cols[tier - 1] : spec.col, core = spec.core, b = spec.build || 1, kind = spec.kind || 'rock', sd = spec.seed || 5, clay = kind === 'clay', ice = kind === 'ice', steel = kind === 'steel', lava = kind === 'lava';
     const hipY = -40 + bob + (atk === 2 ? 1.5 : 0), lean = atk === 2 ? 4.5 : atk === 1 ? -3 : 0;
     const chestY = -61 + bob + (atk === 2 ? 1.5 : 0), cx = lean, hc = lean * 0.35; // (the hips give a little with the blow)
-    const shN = [cx + 15 * b, chestY - 8], shF = [cx - 16.5 * b, chestY - 7.5];
+    const shN = [cx + (atk === 2 ? -5 : -13) * b, chestY - 7.5], shF = [cx + 16 * b, chestY - 8]; // (seen a little from the front: the near shoulder toward its back, over the chest; the far one at the front edge, behind it. The chest turns into the blow)
     let uaN, faN, uaF, faF;
     // haymaker: pull the fist back, then swing it through; walking, the arms hang and swing against the legs
-    if (atk === 1) { uaN = -1.5; faN = -2.5; uaF = 0.55; faF = 0.95; } else if (atk === 2) { uaN = 1.3; faN = 1.5; uaF = -0.6; faF = -0.25; } else { uaN = 0.2 - sw * 0.24; faN = uaN + 0.2; uaF = -0.22 + sw * 0.2; faF = uaF + 0.22; } // swing against the legs, but never so far that an arm vanishes into the torso
-    const elN = J(shN[0], shN[1], 19, uaN), hdN = J(elN[0], elN[1], 18, faN), elF = J(shF[0], shF[1], 19, uaF), hdF = J(elF[0], elF[1], 18, faF);
+    if (atk === 1) { uaN = -1.15; faN = -2.35; uaF = 0.6; faF = 1.15; } else if (atk === 2) { uaN = 1.32; faN = 1.5; uaF = -0.15; faF = 0.2; } else { uaN = -0.06 - sw * 0.24; faN = uaN + 0.3; uaF = 0.2 + sw * 0.2; faF = uaF + 0.24; } // swing against the legs, but never so far that an arm vanishes into the torso
+    const elN = J(shN[0], shN[1], atk === 2 ? 21 : 19, uaN), hdN = J(elN[0], elN[1], atk === 2 ? 20 : 18, faN), elF = J(shF[0], shF[1], 19, uaF), hdF = J(elF[0], elF[1], 18, faF);
     const st = atk === 2 ? 3 : 0, footN = [8.5 * b + sw * 9 + st, 0], footF = [-8 * b - sw * 9 - st, 0];
     const hpN = [hc + 5.8 * b, hipY - 0.5], hpF = [hc - 5.8 * b, hipY - 0.5], kneeN = [7.6 * b + sw * 5.5 + st + 0.6, -20 + bob * 0.4], kneeF = [-6.4 * b - sw * 5.5 - st * 0.4, -20 + bob * 0.4];
     const hx = cx + 7 * b + (spec.headX || 0), hy = chestY - 25 - (spec.headY || 0);
@@ -628,7 +627,7 @@
       slab(P, T, cc, q, [[[T[0], T[1], T[2], T[3], [Z(3), V(-2.4)], [Z(-4.4), V(-0.6)]], ice ? 0.5 : 0.26], [[T[3], T[4], T[5], [Z(2.6), V(4.4)], [Z(3), V(-2.4)]], -0.3]]);
       if (steel) { P.l(Z(-7), V(2.6), Z(7), V(2.6), q * 0.8, tn(col, -0.5)); rivets(P, [[Z(-4.4), V(-1)], [Z(3.6), V(-1)]], col); }
       if (lava) P.l(Z(-4), V(1.4), Z(4), V(3), q * 0.8, '#ff7a1a'); };
-    // back to front: the far arm and its shoulder, the far leg, the body, the near leg, the near arm, the head
+    // back to front: the far arm and its shoulder, the far leg, the body, the near leg, the head, the near arm
     A.part(g, 'armF'); arm(shF, elF, hdF, true); cap2(shF, true); if (spec.shF) spec.shF(P, jt);
     A.part(g, 'legF'); leg(hpF, kneeF, footF, true);
     A.part(g, 'torso', { zs: 1.25 }); const X = (x) => cx + x * b, Y = (y) => chestY + y, HX = (x) => hc + x * b;
@@ -657,15 +656,15 @@
       const k = cx + 1.5 * b, ky = chestY - 1.5, r = 3.6 + tier * 0.95; A.part(g, 'eye1'); P.e(k, ky, r + 2.2, r + 2.2, OL(col)); P.e(k, ky, r + 1.1, r + 1.1, sh(core, -0.5)); P.e(k, ky, r, r, core); P.e(k - r * 0.25, ky - r * 0.28, r * 0.46, r * 0.46, sh(core, 0.65));
       if (tier >= 3 && !spec.noRays) for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; P.l(k + Math.cos(a) * (r + 1.6), ky + Math.sin(a) * (r + 1.6), k + Math.cos(a) * (r + 5), ky + Math.sin(a) * (r + 5), q * 0.8, core); }
     }
-    const rc = spec.runeCol || core || '#4af0e0'; if (spec.runes !== false && tier >= 2) { A.part(g, 'torso', { zs: 1.25 }); R4(P, X(-10.6), Y(-6.4), 3, rc, q * 0.7); if (tier >= 3) { A.part(g, 'legN'); R4(P, (kneeN[0] + footN[0]) / 2, -12, 2.6, rc, q * 0.7); } }
-    // near arm and its shoulder
-    A.part(g, 'armN'); arm(shN, elN, hdN, false); cap2(shN, false);
-    if (spec.arm) spec.arm(P, jt);
-    // the neck and head: always the last thing painted, up clear of the shoulders and out in front of them
+    const rc = spec.runeCol || core || '#4af0e0'; if (spec.runes !== false && tier >= 2) { A.part(g, 'torso', { zs: 1.25 }); R4(P, X(10.4), Y(-6.8), 3, rc, q * 0.7); if (tier >= 3) { A.part(g, 'legN'); R4(P, (kneeN[0] + footN[0]) / 2, -12, 2.6, rc, q * 0.7); } }
+    // the neck and head, up clear of the shoulders and out in front of them
     A.part(g, 'neck'); { const n0 = [cx + 3 * b, chestY - 15], n1 = [hx - 1.4, hy + 5]; P.l(n0[0], n0[1], n1[0], n1[1], 9.4 + q * 1.6, OL(col)); P.l(n0[0], n0[1], n1[0], n1[1], 9.4, tn(col, steel ? -0.5 : -0.4)); P.l(n0[0] - 2.4, n0[1], n1[0] - 2.4, n1[1], 2.6, tn(col, -0.18));
       if (clay) { P.er(cx + 2.6 * b, chestY - 14.2, 8.6 + q * 0.5, 3 + q * 0.5, 0.05, OL(col)); P.er(cx + 2.6 * b, chestY - 14.6, 8.4, 2.5, 0.05, tn(col, 0.12)); } else { const cl = steel ? '#c89a3a' : tn(col, 0.1); slab(P, [[X(-6), Y(-13.4)], [X(-4.4), Y(-18)], [X(9.6), Y(-18)], [X(11.4), Y(-13.4)]], cl, q * 0.8, [[[[X(-4.4), Y(-18)], [X(9.6), Y(-18)], [X(9.8), Y(-16.6)], [X(-5), Y(-16.6)]], 0.3]]); } } // the collar
     A.part(g, 'head'); HEADG[spec.face || kind](P, hx, hy, q, tn(col, 0.06), jt, spec.eye || core || '#4af0e0');
     if (spec.head) spec.head(P, jt, hx, hy);
+    // near arm and its shoulder, over everything
+    A.part(g, 'armN'); arm(shN, elN, hdN, false); cap2(shN, false);
+    if (spec.arm) spec.arm(P, jt);
     g.setTransform(1, 0, 0, 1, 0, 0);
     VEIN = null; TINT = null;
     A.finish(c, { seed: sd + (pose.walk || 0) * 5 + atk * 3, noise: spec.noise || 0.1, grad: 0.1 });
@@ -741,11 +740,11 @@
   // T1 rusty plate, a leather-faced shield · T2 steel, a red shield with a gold cross, a crest · T3 gilded plate, tabard, plume and soul-gem
   function animatedArmor(pose, tier) {
     const K2 = G.Sculpt, t2 = tier >= 2, t3 = tier >= 3, h = [0, 29, 30, 32][tier], { c, g, cx, fy, P } = K2.stage(h, 2.7, 1.8);
-    const m = K2.posed(pose, h, { build: 1.35, headR: 0.125, stance: 0.055, aw: 0.05, lw: 0.055 }), { chest: ch, hipC: hp, head: [x, y], hr, shN, shF, hdN, hdF, elN, elF } = m;
+    const m = K2.posed(pose, h, { build: 1.35, shield: true, headR: 0.125, stance: 0.055, aw: 0.05, lw: 0.055 }), { chest: ch, hipC: hp, head: [x, y], hr, shN, shF, hdN, hdF, elN, elF } = m;
     const steel = t3 ? '#c4cad6' : t2 ? '#a2aab6' : '#878a92', far = sh(steel, -0.34), dark = '#15121c', soul = t3 ? '#6ae6ff' : '#4aa8f0', gold = '#e8c040', trim = t3 ? gold : sh(steel, 0.35), q = 0.6;
     A.part(g, 'cape', { t: 5 }); if (t3) P.cloth([hp[0] - 0.12 * h, hp[1] - 0.06 * h], [hp[0] + 0.1 * h, hp[1] - 0.06 * h], [hp[0] - 0.17 * h - m.sw, -0.12 * h], [hp[0] + 0.1 * h, -0.1 * h], '#a02228', { n: 5, rag: 1.5 }); // tabard
     A.part(g, 'armF'); K2.armOf(P, shF, elF, hdF, 0.05 * h, far, sh(steel, -0.25), 0); P.mus(shF[0], shF[1], 0.075 * h, 0.058 * h, 0, far, 0.5);
-    { const s = 0.17 * h, sx = hdF[0] - 0.03 * h, sy = hdF[1] - 0.03 * h, sc = t3 ? '#34489e' : t2 ? '#8a3232' : '#7a5636', o = [[-1, -1.05], [0, -1.2], [1, -1.05], [0.95, 0.4], [0, 1.4], [-0.95, 0.4]].map(([a, b]) => [sx + a * s * 0.92, sy + b * s]); // the shield on the far arm
+    { const s = 0.17 * h, sx = hdF[0] + 0.04 * h, sy = hdF[1] - 0.01 * h, sc = t3 ? '#34489e' : t2 ? '#8a3232' : '#7a5636', o = [[-1, -1.05], [0, -1.2], [1, -1.05], [0.95, 0.4], [0, 1.4], [-0.95, 0.4]].map(([a, b]) => [sx + a * s * 0.92, sy + b * s]); // the shield on the far arm
       A.part(g, 'shieldF', { z: -1.35, t: 1.8 }); P.poly(o, t3 ? gold : sh(steel, -0.1), 0.8); const f = (k, dx) => o.map(([a, b]) => [sx + (a - sx) * k + dx, sy + (b - sy) * k + dx]); P.p(f(0.82, 0), sh(sc, -0.3)); P.p(f(0.7, -0.5), sc); P.p([o[0], o[1], [sx, sy], o[5]].map(([a, b]) => [sx + (a - sx) * 0.62, sy + (b - sy) * 0.62]), sh(sc, 0.18)); if (t2) { P.l(sx, sy - s * 0.85, sx, sy + s * 0.9, 1.2, gold); P.l(sx - s * 0.6, sy - s * 0.25, sx + s * 0.6, sy - s * 0.25, 1.2, gold); } else { P.px(sx - 2, sy - 2, '#3a2a1c'); P.px(sx + 1, sy + 2, '#3a2a1c'); } }
     const leg = (hip, kn, ft, near) => { const cc = near ? steel : far; P.seg(hip, kn, 0.03 * h, 0.028 * h, dark); K2.legOf(P, [hip[0] * 0.8 + kn[0] * 0.2, hip[1] * 0.8 + kn[1] * 0.2], kn, ft, 0.058 * h, cc, sh(cc, -0.1), near ? q : 0, { cuff: near ? sh(steel, 0.08) : far, knee: near ? sh(steel, 0.15) : 0 }); if (t3 && near) P.px(kn[0] + 0.5, kn[1], gold); };
     A.part(g, 'legF'); leg(m.hipF, m.knF, m.footF, false); A.part(g, 'legN'); leg(m.hipN, m.knN, m.footN, true);
@@ -756,15 +755,16 @@
     if (!t2) for (const [dx, dy] of [[-0.08, -0.02], [0.08, 0.04], [-0.02, 0.06]]) { P.e(ch[0] + dx * h, ch[1] + dy * h, 1.4, 1, '#8a4a22'); P.px(ch[0] + dx * h - 0.5, ch[1] + dy * h - 0.5, '#c07a3a'); } // rust
     if (t3) { P.e(ch[0] + 0.03 * h, ch[1] - 0.01 * h, 1.9, 1.9, gold); P.e(ch[0] + 0.03 * h, ch[1] - 0.01 * h, 1.2, 1.2, soul); }
     P.er(ch[0] + 0.03 * h, ch[1] - 0.125 * h, 0.06 * h, 0.028 * h, 0, dark); P.l(ch[0], ch[1] - 0.13 * h, ch[0] + 0.06 * h, ch[1] - 0.13 * h, 1, soul); // the empty collar
-    // sword arm
-    if (!pose.unarmed) { const a = m.wa, dx = Math.cos(a), dy = Math.sin(a), L = (t3 ? 0.48 : 0.42) * h, w = t3 ? 1.5 : 1.2, at = (l, s = 0) => [hdN[0] + dx * l - dy * s, hdN[1] + dy * l + dx * s]; A.part(g, 'weaponN'); P.poly([at(1, -w), at(L * 0.85, -w * 0.9), at(L), at(L * 0.85, w * 0.9), at(1, w)], t2 ? '#aab2be' : '#8e8a86', 0.5); P.l(...at(1.5, -w * 0.5), ...at(L * 0.85, -w * 0.45), 1, '#f6faff'); P.l(...at(1.2, -0.085 * h), ...at(1.2, 0.085 * h), 1.5, t3 ? gold : '#6a5a3a'); P.l(...at(-2.4), ...at(0), 1.3, '#4a3020'); }
+    // the sword arm, painted last
+    const nearArm = () => { if (!pose.unarmed) { const a = m.wa, dx = Math.cos(a), dy = Math.sin(a), L = (t3 ? 0.48 : 0.42) * h, w = t3 ? 1.5 : 1.2, at = (l, s = 0) => [hdN[0] + dx * l - dy * s, hdN[1] + dy * l + dx * s]; A.part(g, 'weaponN'); P.poly([at(1, -w), at(L * 0.85, -w * 0.9), at(L), at(L * 0.85, w * 0.9), at(1, w)], t2 ? '#aab2be' : '#8e8a86', 0.5); P.l(...at(1.5, -w * 0.5), ...at(L * 0.85, -w * 0.45), 1, '#f6faff'); P.l(...at(1.2, -0.085 * h), ...at(1.2, 0.085 * h), 1.5, t3 ? gold : '#6a5a3a'); P.l(...at(-2.4), ...at(0), 1.3, '#4a3020'); }
     A.part(g, 'armN'); K2.armOf(P, shN, elN, hdN, 0.052 * h, steel, sh(steel, 0.05), q, { cuff: sh(steel, 0.12) }); P.mus(elN[0], elN[1], 0.048 * h, 0.045 * h, 0, sh(steel, 0.12), 0.4, 0.5);
-    K2.plateAt(P, shN[0] + 0.005 * h, shN[1] + 0.03 * h, 0.07 * h, 0.045 * h, 0.1, sh(steel, -0.12)); K2.plateAt(P, shN[0], shN[1] - 0.01 * h, 0.088 * h, 0.062 * h, 0.05, steel, t3 ? gold : null);
+    K2.plateAt(P, shN[0] + 0.005 * h, shN[1] + 0.03 * h, 0.07 * h, 0.045 * h, 0.1, sh(steel, -0.12)); K2.plateAt(P, shN[0], shN[1] - 0.01 * h, 0.088 * h, 0.062 * h, 0.05, steel, t3 ? gold : null); };
     // the great helm: a domed crown, a visor slit with the light behind it, breaths, an open rim
     A.part(g, 'spine', { t: 1.6 }); if (t2) P.poly(t3 ? [[x + hr * 0.2, y - hr * 1.0], [x - hr * 0.1, y - hr * 2.1], [x - hr * 1.2, y - hr * 2.0], [x - hr * 2.0, y - hr * 0.9], [x - hr * 1.7, y + hr * 0.4], [x - hr * 1.1, y - hr * 0.5]] : [[x + hr * 0.5, y - hr * 1.05], [x + hr * 0.1, y - hr * 1.75], [x - hr * 0.8, y - hr * 1.6], [x - hr * 1.15, y - hr * 0.5]], t3 ? '#c0282e' : '#5a6270', 0.5);
     if (t3) P.curve(x - hr * 0.1, y - hr * 1.85, x - hr * 1.3, y - hr * 1.7, x - hr * 1.6, y - hr * 0.5, 1, '#ec6a60');
     A.part(g, 'head'); P.poly([[x - hr * 1.0, y + hr * 0.95], [x - hr * 1.1, y - hr * 0.5], [x - hr * 0.5, y - hr * 1.15], [x + hr * 0.6, y - hr * 1.1], [x + hr * 1.1, y - hr * 0.4], [x + hr * 1.25, y + hr * 0.25], [x + hr * 0.8, y + hr * 1.05], [x - hr * 0.2, y + hr * 1.15]], sh(steel, -0.28), 0.6); P.mus(x - hr * 0.2, y - hr * 0.42, hr * 0.85, hr * 0.7, -0.15, steel, 0, 0.5);
     P.p([[x - hr * 0.2, y - hr * 0.16], [x + hr * 1.12, y - hr * 0.2], [x + hr * 1.18, y + hr * 0.2], [x - hr * 0.1, y + hr * 0.2]], dark); P.l(x - hr * 0.95, y - hr * 0.3, x + hr * 1.05, y - hr * 0.36, 1, trim); P.p([[x + hr * 0.05, y + hr * 0.3], [x + hr * 1.2, y + hr * 0.3], [x + hr * 0.75, y + hr * 0.95], [x + hr * 0.1, y + hr * 0.95]], sh(steel, 0.06)); for (const k of [0.35, 0.7]) P.px(x + hr * k, y + hr * 0.58, dark);
+    nearArm();
     A.finish(c, { seed: 13 + (pose.walk || 0), noise: 0.05, grad: 0.1 });
     const lit = (a, b, cc) => { g.fillStyle = cc; g.fillRect(Math.round(a), Math.round(b), 1, 1); }; for (let k = 0; k < 4; k++) lit(x + hr * (0.02 + k * 0.3), y - hr * 0.02, k === 1 || k === 3 ? '#e8fbff' : soul); lit(hp[0] + 1, hp[1] - 0.085 * h, soul); lit(hp[0] - 1, hp[1] - 0.085 * h, sh(soul, -0.2));
     return { c, ax: cx, ay: fy, h, face: { x: cx + x + hr * 0.3, y: fy + y, r: hr * 1.4 }, joints: m.joints };
@@ -782,9 +782,9 @@
     const H = Math.round(37 * (1 + (tier - 1) * 0.13)), S = H / 100, q = 1.1 / S, W = Math.ceil(H * 2.05) + 8, Hc = Math.ceil(H * 1.55) + 8, [c, g] = A.canvas(W, Hc), P = pen2(g), ox = Math.round(W * 0.45), oy = Hc - 3;
     g.translate(ox, oy); g.scale(S, S);
     const wk = pose.walk || 0, atk = pose.atk || 0, f = wk + atk * 4, w1 = Math.sin(wk * PI / 2), w2 = Math.cos(wk * PI / 2), [c0, c1, c2, c3, c4] = E.cols, lean = atk === 2 ? 7 : atk === 1 ? -4 : 0;
-    const cx = lean, cy = -63 + (earth ? 0 : w2 * 1.4) + (atk === 2 ? 2 : 0), shN = [cx + (earth ? 8 : air ? 13 : 7), cy - (earth ? 5 : air ? 8 : 6)], shF = [cx - 17, cy - 8], UL = earth ? 22 : 20, FL = earth ? 21 : 19;
-    const hdN = atk === 1 ? [shN[0] - 12, shN[1] - 28] : atk === 2 ? [shN[0] + 34, shN[1] + 12] : [shN[0] + (earth ? 14 : air ? 11 : 17) - w1 * 5, shN[1] + (earth ? 34 : air ? 31 : 29)], hdF = atk === 1 ? [shF[0] + 18, shF[1] + 24] : atk === 2 ? [shF[0] - 9, shF[1] + 32] : [shF[0] - 3 + w1 * 5, shF[1] + (earth ? 37 : 32)];
-    const elN = ik(shN, hdN, UL, FL, -1), elF = ik(shF, hdF, UL, FL, -1), hx = cx + (earth ? 13 : air ? 7 : 9), hy = cy - (earth ? 25 : 24), R = A.rng(E.seed + f * 17);
+    const cx = lean, cy = -63 + (earth ? 0 : w2 * 1.4) + (atk === 2 ? 2 : 0), shN = [cx - (earth ? 9 : 8), cy - (earth ? 6 : 7)], shF = [cx + (earth ? 14 : 12), cy - 7], UL = earth ? 22 : 20, FL = earth ? 21 : 19;
+    const hdN = atk === 1 ? [shN[0] - 13, shN[1] - 28] : atk === 2 ? [shN[0] + (earth ? 41 : 37), shN[1] + 9] : [shN[0] + (earth ? 13 : 15) - w1 * 5, shN[1] + (earth ? 35 : 30)], hdF = atk === 1 ? [shF[0] + 20, shF[1] + 20] : atk === 2 ? [shF[0] + 5, shF[1] + 32] : [shF[0] + 9 + w1 * 5, shF[1] + (earth ? 35 : 30)];
+    const elN = ik(shN, hdN, UL, FL, atk === 1 ? 1 : -1), elF = ik(shF, hdF, UL, FL, -1), hx = cx + (earth ? 13 : air ? 7 : 9), hy = cy - (earth ? 25 : 24), R = A.rng(E.seed + f * 17);
     // a glowing body: the same masses drawn again and again, smaller and hotter toward the light
     const nest = (parts, cols, ks) => cols.forEach((col, i) => { const k = ks[i], d = (1 - k) * 0.28; for (const p of parts) { if (p.length === 6) cap(P, p[0] - p[4] * d, p[1] - p[4] * d, p[2] - p[5] * d, p[3] - p[5] * d, p[4] * k + (i ? 0 : q * 0.6), p[5] * k + (i ? 0 : q * 0.6), col); else P.er(p[0] - p[2] * d, p[1] - p[3] * d, p[2] * k + (i ? 0 : q * 0.6), p[3] * k + (i ? 0 : q * 0.6), p[4] || 0, col); } });
     const tongue = (x, y, w, h, ln, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x - w * 1.2 + ln * 0.1, y - h * 0.5, x + ln, y - h); g.quadraticCurveTo(x + w * 0.5 + ln * 0.3, y - h * 0.55, x + w, y); g.quadraticCurveTo(x, y + w * 0.6, x - w, y); g.fill(); };
@@ -799,12 +799,12 @@
       { const b = [-9, -3, 4, 10]; b.forEach((x, k) => tongue(x, k % 3 ? 0 : -2, 4.6, 9 + ((k + f) % 2) * 4, (k - 1.5) * 2, k % 2 ? c4 : c3)); }
       A.part(g, 'torso'); nest([[cx - 4, cy + 1, 19, 16.5, 0.1], [cx + 6, cy - 2, 14, 13, 0], [cx, cy + 13, 11.5, 10, 0]], [c0, c1, c2, c3], KS); A.part(g, 'eye1'); P.er(cx + 4, cy - 1, 7, 6.4, 0, c3); P.er(cx + 4, cy - 1, 4.6, 4.2, 0, c4); P.er(cx + 3.4, cy - 1.6, 2.4, 2, 0, '#ffffff'); // the furnace in its chest
       A.part(g, 'torso'); for (const [a, b, d, e] of [[-13, -7, -6, 1], [-10, 6, -3, 11], [12, 8, 7, 13]]) P.l(cx + a, cy + b, cx + d, cy + e, q * 0.8, c0);
-      A.part(g, 'armN'); nest(armP(shN, elN, hdN, 1), [c0, c1, c2, c3], KS); blaze(shN[0] - 3, shN[1] - 5, 5, 14 + (f % 2) * 3, -5); blaze(hdN[0] - 2, hdN[1] - 3, 5, 11 + tier * 2, -4 - w1); for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 4, hdN[0] + k + 1, hdN[1] + 8, q * 0.8, c0);
       A.part(g, 'mane'); for (const [dx, h, l] of [[-7, 19, -9], [-1, 25 + tier * 2, -7], [5, 17, -2]]) blaze(hx + dx, hy - 2, 5.4, h + ((f + dx) & 1) * 3, l - w1 * 2);
       A.part(g, 'head'); nest([[hx, hy, 9.6, 10, 0], [hx + 3, hy + 5, 6.8, 5.6, 0]], [c0, c1, c2, c3], [1, 0.84, 0.6, 0.3]);
       if (t2) for (const s of [-1, 1]) { const b = hx + (s < 0 ? -6 : 6); A.part(g, 'horn', { z: s < 0 ? 0.35 : -0.35, mirror: false }); P.p([[b - 3, hy - 5], [b + s * 9 - 2, hy - 13], [b + s * 9, hy - 23 - tier * 2], [b + s * 4, hy - 13], [b + 2.6, hy - 7]], '#2a0a08'); P.l(b, hy - 7, b + s * 6.5, hy - 14, q * 0.9, '#7a3020'); } // horns of cinder
       A.part(g, 'hat'); if (t3) for (let i = 0; i < 5; i++) tongue(hx - 8 + i * 4, hy - 8, 2.2, 9 + (i % 2) * 6, (f + i) % 2 ? 1 : -1, i % 2 ? c4 : c3);
       G.Sculpt.eyeN(g, 10 * S); P.p([[hx - 1, hy - 2.6], [hx + 5.4, hy - 0.4], [hx + 4, hy + 2.2], [hx - 0.4, hy + 1.2]], '#3a0804'); G.Sculpt.eyeF(g, 10 * S); P.p([[hx + 7, hy - 0.4], [hx + 11, hy - 2.6], [hx + 10.5, hy + 1], [hx + 7.4, hy + 2]], '#3a0804'); A.part(g, 'eye1'); P.p([[hx + 0.5, hy + 5.4], [hx + 9.6, hy + 4.6], [hx + 8, hy + 8.6 + (atk === 2 ? 3 : 0)], [hx + 2, hy + 8.8 + (atk === 2 ? 3 : 0)]], '#5a0e06'); for (const k of [2.6, 6.4]) P.p([[hx + k - 1.2, hy + 5], [hx + k, hy + 7.4], [hx + k + 1.2, hy + 5]], c4);
+      A.part(g, 'armN'); nest(armP(shN, elN, hdN, 1), [c0, c1, c2, c3], KS); blaze(shN[0] - 3, shN[1] - 5, 5, 14 + (f % 2) * 3, -5); blaze(hdN[0] - 2, hdN[1] - 3, 5, 11 + tier * 2, -4 - w1); for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 4, hdN[0] + k + 1, hdN[1] + 8, q * 0.8, c0);
     } else if (water) {
       A.part(g, 'armF'); nest(armP(shF, elF, hdF, 0.95), [c0, sh(c0, 0.1), c1], lo);
       A.part(g, 'body', { zs: 1 }); g.fillStyle = c0; const wave = (y0, w, col, dx) => { g.fillStyle = col; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(-w * 1.05 + dx, y0 * 0.7, -w * 0.62 + dx, y0 * 0.75); g.quadraticCurveTo(-w * 0.35, y0 * 0.3, -w * 0.1, y0 * 0.55); g.quadraticCurveTo(w * 0.2, y0 * 0.25, w * 0.5 + dx, y0); g.quadraticCurveTo(w * 1.0 + dx, y0 * 0.95, w * 0.98 + dx, y0 * 0.45); g.quadraticCurveTo(w * 1.05, 0, w * 1.1, 0); g.fill(); };
@@ -814,12 +814,12 @@
       A.part(g, 'torso'); nest([[cx - 4, cy + 1, 19, 16, 0.1], [cx + 6, cy - 2, 14, 13, 0], [cx, cy + 13, 12, 9, 0]], [c0, c1, c2, c3], [1, 0.86, 0.62, 0.26]);
       A.part(g, 'eye1'); { let px2 = null; for (let k = 0; k <= 16; k++) { const a = k * 0.62 + f * 0.5, r0 = 1.5 + k * 0.72, p = [cx + 4 + Math.cos(a) * r0, cy + 1 + Math.sin(a) * r0 * 0.85]; if (px2) P.l(px2[0], px2[1], p[0], p[1], q * 0.9, k % 5 < 3 ? c4 : c3); px2 = p; } } // the whirlpool in its chest
       A.part(g, 'torso'); P.er(cx - 11, cy - 9, 5, 2.4, -0.5, c4);
-      A.part(g, 'armN'); nest(armP(shN, elN, hdN, 1), [c0, c1, c2, c3], [1, 0.84, 0.58, 0.24]); for (const p of [shN, elN, hdN]) P.er(p[0] - 3, p[1] - 4, 2.6, 1.5, -0.4, c4); if (t2) for (const k of [-0.6, 0.2, 1]) P.p([[shN[0] + k * 6 - 2, shN[1] - 6], [shN[0] + k * 9 - 3, shN[1] - 15 - tier], [shN[0] + k * 6 + 2, shN[1] - 6]], c4); for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 3, hdN[0] + k + 1, hdN[1] + 8, q * 0.8, c0);
       A.part(g, 'mane'); const cr = (k, cc, o) => { g.fillStyle = cc; g.beginPath(); g.moveTo(hx + 7, hy - 7 * k); g.quadraticCurveTo(hx - 2, hy - 20 * k, hx - 17 * k - w1 * 2, hy - 13 * k + o); g.quadraticCurveTo(hx - 25 * k - w1 * 2, hy - 8 * k + o, hx - 21 * k - w1 * 2, hy + 2 + o); g.quadraticCurveTo(hx - 15 * k, hy - 5 + o, hx - 9 * k, hy + 2); g.fill(); };
       cr(1.12, c0, 0); cr(1, c1, 0); cr(0.8, c2, -1); A.part(g, 'head'); nest([[hx, hy, 9.6, 9.8, 0], [hx + 3.4, hy + 5, 6.6, 5.2, 0]], [c0, c1, c2, c3], [1, 0.86, 0.62, 0.28]); A.part(g, 'mane'); g.strokeStyle = '#ffffff'; g.lineWidth = q; g.beginPath(); g.moveTo(hx + 4, hy - 9); g.quadraticCurveTo(hx - 4, hy - 17, hx - 16 - w1 * 2, hy - 11); g.stroke(); P.e(hx - 18 - w1 * 2, hy - 4, 2.2, 2, '#ffffff'); // a breaking wave for hair
       A.part(g, 'hat'); if (t2) for (let i = 0; i < (t3 ? 5 : 3); i++) { const b = hx - 7 + i * (t3 ? 3.8 : 6), tl = (t3 ? 13 : 8) + (i % 2) * 4; P.p([[b - 2.4, hy - 7], [b, hy - 8 - tl], [b + 2.4, hy - 7]], c3); P.p([[b - 1.4, hy - 7], [b, hy - 8 - tl], [b, hy - 7]], '#ffffff'); } // a crown of ice
-      A.part(g, 'armN'); for (let i = 0; i < 4; i++) { const p = lerp(hdN, elN, R()); P.e(p[0] + 4, p[1] + 9 + R() * 8, 1.4, 2, c3); }
       G.Sculpt.eyeN(g, 10 * S); P.p([[hx - 0.5, hy - 2.4], [hx + 5.2, hy - 0.4], [hx + 4, hy + 2], [hx, hy + 1.2]], '#0a2452'); G.Sculpt.eyeF(g, 10 * S); P.p([[hx + 7, hy - 0.4], [hx + 10.8, hy - 2.4], [hx + 10.4, hy + 1], [hx + 7.4, hy + 1.8]], '#0a2452'); A.part(g, 'eye1'); P.er(hx + 5, hy + 6.6, 3.8, atk === 2 ? 3.4 : 1.4, 0, '#0a2452');
+      A.part(g, 'armN'); nest(armP(shN, elN, hdN, 1), [c0, c1, c2, c3], [1, 0.84, 0.58, 0.24]); for (const p of [shN, elN, hdN]) P.er(p[0] - 3, p[1] - 4, 2.6, 1.5, -0.4, c4); if (t2) for (const k of [-1.2, -0.6, 0]) P.p([[shN[0] + k * 6 - 2.4, shN[1] - 4 + k * -2], [shN[0] + k * 7 - 6, shN[1] - 9 - tier + k * -5], [shN[0] + k * 6 + 1.4, shN[1] - 6 + k * -2]], c4); for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 3, hdN[0] + k + 1, hdN[1] + 8, q * 0.8, c0);
+      A.part(g, 'armN'); for (let i = 0; i < 4; i++) { const p = lerp(hdN, elN, R()); P.e(p[0] + 4, p[1] + 9 + R() * 8, 1.4, 2, c3); }
     } else if (earth) {
       VEIN = { g, col: t3 ? '#d060ff' : '#9a50d8', q: 1.1 / S, dens: 0.3 + tier * 0.35 }; const hw = (a, e, w1, w2, cc, k) => hewn(P, 'lava', a, e, w1, w2, cc, E.seed + k, q);
       const stp = atk === 2 ? [9, -8] : atk === 1 ? [2, -5] : [w1 * 8, -w1 * 8], lift = [Math.max(0, w2) * 3, Math.max(0, -w2) * 3], fN = 11 + stp[0], fF = -12 + stp[1];
@@ -836,13 +836,13 @@
         veinsIn(g, (gg) => { o.forEach((p, i) => (i ? gg.lineTo(p[0], p[1]) : gg.moveTo(p[0], p[1]))); gg.closePath(); }, cx, cy, 32, 30, VEIN.col, E.seed * 7, Math.round(2 * VEIN.dens + 0.6), VEIN.q); }
       for (const [dx, dy, r] of [[-16, -13, 4.4], [-8, -16, 5], [1, -16.6, 3.6]]) { P.er(cx + dx, cy + dy, r, 2.4, 0, '#33501f'); P.er(cx + dx - 0.6, cy + dy - 0.8, r * 0.75, 1.5, 0, '#6f9e42'); } // moss
       A.part(g, 'eye1'); P.er(cx + 6, cy + 1, 5.2, 6, 0.2, '#2a1240'); P.p([[cx + 2, cy + 1], [cx + 6, cy - 5], [cx + 10, cy + 1], [cx + 6, cy + 7]], '#a050e0'); P.p([[cx + 2, cy + 1], [cx + 6, cy - 5], [cx + 6, cy + 2]], '#ecc4ff'); // the geode at its heart
-      A.part(g, 'armN'); limb3(shN, elN, hdN, c2, 15);
-      { const [x, y] = shN, T = [[-9.4, 3], [-8.4, -5], [-2, -9], [6, -7.6], [9.6, -1], [8, 5.6], [0, 7.4]].map(([a, b]) => [x + a, y + b]); slab(P, T, c3, q, [[[T[0], T[1], T[2], T[3], [x + 3, y - 2.6], [x - 5, y - 0.4]], 0.24], [[T[3], T[4], T[5], [x + 3, y + 5], [x + 3, y - 2.6]], -0.3]]); }
       A.part(g, 'neck'); P.l(cx + 5, cy - 13, hx - 3, hy + 5, 11 + q * 1.6, OL(c1)); P.l(cx + 5, cy - 13, hx - 3, hy + 5, 11, c1); P.l(cx + 2.6, cy - 13.6, hx - 5.4, hy + 4, 3, c2);
       A.part(g, 'head'); slab(P, [[hx - 10, hy - 2], [hx - 7.4, hy - 7.4], [hx + 5, hy - 8], [hx + 10.6, hy - 4], [hx + 12, hy + 5], [hx + 11, hy + 11], [hx + 1, hy + 12], [hx - 7, hy + 7.6]], c3, q, [
         [[[hx - 10, hy - 2], [hx - 7.4, hy - 7.4], [hx + 5, hy - 8], [hx + 10.6, hy - 4], [hx - 2, hy - 3.6]], 0.22], [[[hx - 10, hy - 2], [hx - 3, hy - 3], [hx - 2.4, hy + 9.8], [hx - 7, hy + 7.6]], -0.24], [[[hx - 1.6, hy + 5.6], [hx + 12, hy + 5], [hx + 11, hy + 11], [hx + 1, hy + 12]], -0.12]]);
       P.p([[hx - 6, hy - 3.4], [hx + 13, hy - 4.4], [hx + 13, hy - 0.4], [hx - 5, hy + 0.8]], sh(c1, -0.1)); P.l(hx - 5, hy - 3.2, hx + 12, hy - 4.2, q, c4); P.r(hx, hy + 1, 11, 3, '#1c0f26'); P.l(hx + 1, hy + 8, hx + 11, hy + 7.4, q, c0); // a jutting brow over buried eyes
       A.part(g, 'hat'); if (t3) for (let i = 0; i < 4; i++) { const b = hx - 6 + i * 4.4, tl = 9 + (i % 2) * 6; P.p([[b - 2.6, hy - 5], [b + (i - 1.5) * 1.4, hy - 6 - tl], [b + 2.6, hy - 5]], '#8a3ac8'); P.p([[b - 2, hy - 5], [b + (i - 1.5) * 1.4, hy - 6 - tl], [b, hy - 5]], '#f0c8ff'); }
+      A.part(g, 'armN'); limb3(shN, elN, hdN, c2, 15);
+      { const [x, y] = shN, T = [[-9.4, 3], [-8.4, -5], [-2, -9], [6, -7.6], [9.6, -1], [8, 5.6], [0, 7.4]].map(([a, b]) => [x + a, y + b]); slab(P, T, c3, q, [[[T[0], T[1], T[2], T[3], [x + 3, y - 2.6], [x - 5, y - 0.4]], 0.24], [[T[3], T[4], T[5], [x + 3, y + 5], [x + 3, y - 2.6]], -0.3]]); }
     } else {
       const cloud = (x, y, s, far) => nest([[x, y, 10 * s, 8.6 * s], [x - 8 * s, y + 3 * s, 7 * s, 6 * s], [x + 8 * s, y + 3 * s, 6.6 * s, 5.8 * s], [x - 3 * s, y - 5 * s, 7 * s, 6 * s], [x + 5 * s, y - 4 * s, 6 * s, 5 * s]], far ? [c0, sh(c0, 0.15), c1] : [c0, c1, c2, c3], far ? lo : [1, 0.86, 0.66, 0.4]);
       A.part(g, 'armF'); nest(armP(shF, elF, hdF, 0.9), [c0, sh(c0, 0.15), c1], lo); cloud(shF[0] + 3, shF[1] - 2, 0.85, true);
@@ -850,11 +850,11 @@
       A.part(g, 'flat', { t: 1 }); for (let i = 0; i < 3 + tier; i++) { const a = i * 2.1 + f * 1.2, r0 = 13 + (i % 3) * 5; P.er(Math.cos(a) * r0, -10 - i * 7, 2, 1.1, a, i % 2 ? '#7aa84a' : '#b08a48'); } // leaves caught in it
       A.part(g, 'torso'); nest([[cx - 4, cy + 1, 18, 15.5, 0.1], [cx + 6, cy - 2, 14, 12.5, 0], [cx, cy + 12, 11, 9, 0]], [c0, c1, c2, c3], [1, 0.87, 0.68, 0.36]);
       A.part(g, 'torso'); for (let k = 0; k < 3; k++) { g.strokeStyle = k % 2 ? c4 : c1; g.lineWidth = q; g.beginPath(); g.moveTo(cx - 14, cy - 5 + k * 7); g.quadraticCurveTo(cx + 2, cy + 2 + k * 7, cx + 17, cy - 7 + k * 7); g.stroke(); }
-      A.part(g, 'armN'); nest(armP(shN, elN, hdN, 0.94), [c0, c1, c2, c3], [1, 0.85, 0.64, 0.34]); cloud(shN[0], shN[1] - 1, 0.95, false); for (let k = 0; k < 2; k++) { const p = lerp(elN, hdN, 0.35 + k * 0.4); g.strokeStyle = c4; g.lineWidth = q * 0.9; g.beginPath(); g.ellipse(p[0], p[1], 10, 3.6, ang(elN, hdN) + PI / 2, 0.2, 2.9); g.stroke(); } for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 3, hdN[0] + k + 1, hdN[1] + 7.4, q * 0.8, c1);
       A.part(g, 'mane'); for (let i = 0; i < 4; i++) { g.strokeStyle = i % 2 ? c2 : c4; g.lineWidth = q * (i === 1 ? 2.4 : 1.6); g.beginPath(); g.moveTo(hx + 2, hy - 8 + i * 3); g.quadraticCurveTo(hx - 12, hy - 14 + i * 4 - w1 * 2, hx - 21 - i * 2, hy - 8 + i * 5 + w1 * 3); g.stroke(); } // hair blown back
       A.part(g, 'head'); nest([[hx, hy, 9.4, 9.6, 0], [hx + 3.4, hy + 5, 6.4, 5, 0]], [c0, c1, c2, c3], [1, 0.87, 0.68, 0.4]);
       G.Sculpt.eyeN(g, 10 * S); P.p([[hx - 2, hy - 3.6], [hx + 5.4, hy - 0.8], [hx + 4.4, hy + 2.4], [hx - 0.8, hy + 1.4]], '#2a4a68'); G.Sculpt.eyeF(g, 10 * S); P.p([[hx + 7, hy - 0.8], [hx + 11, hy - 3.4], [hx + 10.4, hy + 1.4], [hx + 7.4, hy + 2]], '#2a4a68'); A.part(g, 'eye1'); P.er(hx + 5.6, hy + 7, 2.6, atk === 2 ? 3.4 : 1.9, 0, '#2a4a68'); // blowing
       A.part(g, 'hat'); if (t2) for (let k = 0; k < (t3 ? 3 : 2); k++) { g.strokeStyle = k % 2 ? c2 : c4; g.lineWidth = q * 1.3; g.beginPath(); g.ellipse(hx - 0.5, hy - 11 - k * 3.4, 10 + k * 3, 3, -0.08, f + k, f + k + 4.6); g.stroke(); } if (t3) bolt(P, hx - 2, hy - 17, hx + 8, hy - 32, 9 + f, 0.8, '#eaffff'); // a halo of whirling wind
+      A.part(g, 'armN'); nest(armP(shN, elN, hdN, 0.94), [c0, c1, c2, c3], [1, 0.85, 0.64, 0.34]); cloud(shN[0], shN[1] - 1, 0.95, false); for (let k = 0; k < 2; k++) { const p = lerp(elN, hdN, 0.35 + k * 0.4); g.strokeStyle = c4; g.lineWidth = q * 0.9; g.beginPath(); g.ellipse(p[0], p[1], 10, 3.6, ang(elN, hdN) + PI / 2, 0.2, 2.9); g.stroke(); } for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 3, hdN[0] + k + 1, hdN[1] + 7.4, q * 0.8, c1);
     }
     A.part(g, 'flat', { t: 1 }); if (!earth) for (let i = 0; i < 4 + tier * 2; i++) { const a = R() * PI * 2, rr = 24 + R() * 16; P.e(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.9, 1.2, 1.2, i % 2 ? c4 : c3); }
     g.setTransform(1, 0, 0, 1, 0, 0); VEIN = null;

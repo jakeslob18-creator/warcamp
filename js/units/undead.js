@@ -35,7 +35,7 @@
   // bone limb: shaft + knobbed joint ends
   const boneLimb = (P, x1, y1, x2, y2, w, col) => { P.l(x1, y1, x2, y2, w, col); P.e(x1, y1, w * 0.62, w * 0.62, col); P.e(x2, y2, w * 0.62, w * 0.62, col); };
   // weapons that evolve with tier (angle a: 0 = pointing right). runes: glow colour list collected for post-finish
-  function weapon(P, g, kind, hx, hy, a, u, tier, glows, rune = NECRO) {
+  function weapon(P, g, kind, hx, hy, a, u, tier, glows, rune = NECRO, nock = null) { // (nock: where the string is drawn back to)
     const dx = Math.cos(a), dy = Math.sin(a), at = (l) => [hx + dx * l * u, hy + dy * l * u], perp = (l) => [-dy * l * u, dx * l * u];
     if (kind === 'sword') {
       if (tier >= 3) { // runic black blade, longer, with a crossguard of bone
@@ -60,7 +60,7 @@
       if (tier >= 2) { g.moveTo(hx + u * 0.6, hy - len * u); g.quadraticCurveTo(hx + 4 * u, hy - len * 0.5 * u, hx + 2.8 * u, hy); g.quadraticCurveTo(hx + 4 * u, hy + len * 0.5 * u, hx + u * 0.6, hy + len * u); } // recurve / longbow
       else g.ellipse(hx + u, hy, 2.4 * u, len * u, 0, -1.35, 1.35);
       g.stroke();
-      P.l(hx + u * 0.6, hy - len * u, hx + u * 0.6, hy + len * u, tier >= 3 ? 1 : 0.6, tier >= 3 ? '#a8ffd0' : '#d8d0b8');
+      { const sc = tier >= 3 ? '#a8ffd0' : '#d8d0b8', sw = tier >= 3 ? 1 : 0.6; if (nock) { P.l(hx + u * 0.6, hy - len * u, nock[0], nock[1], sw, sc); P.l(nock[0], nock[1], hx + u * 0.6, hy + len * u, sw, sc); } else P.l(hx + u * 0.6, hy - len * u, hx + u * 0.6, hy + len * u, sw, sc); }
       if (tier >= 3) { glows.push([hx + u * 0.6, hy - len * 0.4 * u, rune]); glows.push([hx + u * 0.6, hy + len * 0.4 * u, rune]); P.e(hx + 3 * u, hy, 0.9 * u, 0.9 * u, BONE); }
       if (tier >= 2) P.r(hx + 2.6 * u, hy - 0.6 * u, 1, 1.2 * u, '#3a2618');
     }
@@ -122,13 +122,13 @@
     const knN = ik2(hipN, [footN[0], footN[1] - an], T, S, 1), knF = ik2(hipF, [footF[0], footF[1] - an], T, S, 1);
     const chest = [lean + hun * 0.05 * h, hipY - (0.2 - hun * 0.02) * h], hr = (o.headR || 0.135) * h, neck = [chest[0] + (0.02 + hun * 0.06) * h, chest[1] - (0.12 - hun * 0.03) * h];
     const head = [neck[0] + (0.02 + hun * 0.07) * h + lean * 0.2, neck[1] - hr * (0.92 - hun * 0.35)];
-    const shN = [chest[0] + 0.075 * h * b, chest[1] - 0.075 * h], shF = [chest[0] - 0.085 * h * b, chest[1] - 0.08 * h], aL = o.arms || 1, U = 0.165 * h * aL, F = 0.16 * h * aL, R = U + F;
+    const shN = [chest[0] - 0.058 * h * b, chest[1] - 0.07 * h], shF = [chest[0] + 0.078 * h * b, chest[1] - 0.08 * h], aL = o.arms || 1, U = 0.176 * h * aL, F = 0.17 * h * aL, R = U + F; // (seen a little from the front: the near shoulder sits back on the trunk, the far one at its front edge, behind it)
     let hdN, hdF, wa; const at = (s, a, k) => [s[0] + Math.cos(a) * R * k, s[1] + Math.sin(a) * R * k]; // (angles: 0 points ahead, + is down)
-    if (o.reach) { const up = atk === 1 ? -0.6 : atk === 2 ? 0.3 : 0; hdN = at(shN, 0.32 + up + sw * 0.14, atk === 2 ? 0.99 : 0.92); hdF = at(shF, 0.08 + up - sw * 0.14, atk === 2 ? 0.99 : 0.9); wa = 0; }
-    else { hdN = atk === 1 ? at(shN, -2.25, 0.72) : atk === 2 ? at(shN, 0.38, 0.95) : thr === 1 ? at(shN, -2.5, 0.8) : thr === 2 ? at(shN, 0.12, 0.98) : blk ? at(shN, blk === 2 ? 2.3 : 1.9, 0.75) : shot || o.bow ? at(shN, 0, shot ? 0.98 : 0.86) : o.empty || pose.unarmed ? at(shN, PI / 2 - sw * 0.45 - 0.15, 0.93) : at(shN, 0.82 - sw * 0.1, 0.78);
-      hdF = thr === 1 ? at(shF, -0.25, 0.9) : thr === 2 ? at(shF, 2.4, 0.85) : blk === 2 ? at(shF, -0.1, 0.95) : blk === 1 ? at(shF, 0.35, 0.85) : o.bow ? at(shF, 0.05, shot ? 0.62 : 0.85) : atk ? at(shF, atk === 1 ? 0.9 : 2.5, 0.8) : at(shF, PI / 2 + sw * 0.45 + 0.3, 0.9);
+    if (o.reach) { const up = atk === 1 ? -0.6 : atk === 2 ? 0.3 : 0; hdN = at(shN, 0.42 + up * (atk === 1 ? 0.5 : 0.8) + sw * 0.14, atk === 2 ? 0.99 : 0.95); hdF = at(shF, 0.08 + up - sw * 0.14, atk === 2 ? 0.99 : 0.9); wa = 0; }
+    else { hdN = o.bow && !thr ? [chest[0] + (shot ? 0.13 : atk === 1 ? 0.16 : atk === 2 ? 0.02 : 0.19) * h, shN[1] + (shot || atk === 1 ? 0.03 : atk ? 0.05 : 0.07) * h] : atk === 1 ? at(shN, -2.02, 0.92) : atk === 2 ? at(shN, 0.32, 0.99) : thr === 1 ? at(shN, -2.3, 0.88) : thr === 2 ? at(shN, 0.1, 0.99) : blk ? at(shN, blk === 2 ? 2.3 : 1.9, 0.75) : shot ? at(shN, 0.02, 0.99) : o.empty || pose.unarmed ? at(shN, PI / 2 - sw * 0.45 - 0.2, 0.93) : o.shield ? at(shN, 0.4 - sw * 0.1, 0.92) : at(shN, 0.6 - sw * 0.1, 0.9); // (o.bow: at the string; the far hand holds the bow out)
+      hdF = thr === 1 ? at(shF, -0.2, 0.9) : thr === 2 ? at(shF, o.shield ? 1 : 1.75, 0.85) : blk === 2 ? at(shF, -0.1, 0.85) : blk === 1 ? at(shF, 0.35, 0.78) : o.bow ? at(shF, shot || atk ? 0.02 : 0.12, shot || atk === 1 ? 0.94 : 0.84) : o.shield ? at(shF, (atk ? 0.95 : 1.15) + sw * 0.08, 0.72) : atk ? at(shF, atk === 1 ? 0.7 : 1.5, 0.85) : at(shF, PI / 2 - 0.38 + sw * 0.45, 0.9); // (o.shield: carried out ahead)
       wa = atk === 1 || thr === 1 ? -2.4 : atk === 2 ? 0.42 : thr === 2 ? 0.1 : blk ? -1.9 : shot || o.bow ? 0 : -0.95 + sw * 0.12; }
-    const elN = ik2(shN, hdN, U, F, -1), elF = ik2(shF, hdF, U, F, -1);
+    const elN = ik2(shN, hdN, U, F, hdN[0] < shN[0] && hdN[1] < shN[1] - 0.05 * h ? 1 : -1), elF = ik2(shF, hdF, U, F, -1);
     const r2 = (v) => [v[0], v[1]], joints = { neck: r2(neck), pelvis: r2(hipC), head: r2(head), hr: hr * 1.1, tw: 0.12 * h * b, aw: (o.aw || 0.035) * h, lw: (o.lw || 0.045) * h, shF: shN, elF: elN, haF: hdN, shB: shF, elB: elF, haB: hdF, hipF: hipN, knF: knN, ftF: [footN[0], footN[1] - an * 0.6], hipB: hipF, knB: knF, ftB: [footF[0], footF[1] - an * 0.6] };
     return { h, b, sw, cw, ph, atk, thr, blk, shot, hipC, hipY, hipN, hipF, knN, knF, footN, footF, chest, neck, head, hr, shN, shF, elN, elF, hdN, hdF, wa, lean, joints, pose };
   }
@@ -165,7 +165,7 @@
   function skeleton(pose, tier, v) {
     const t2 = tier >= 2, t3 = tier >= 3, draugr = v.kind === 'draugr', archer = v.weapon === 'bow', h = Math.round((draugr ? 32 : v.h >= 16 ? 29 : 27) * (t3 ? 1.04 : 1)), u = h / 21;
     const { c, g, cx, fy, P } = stage(h, 2.7, 1.8), glows = [], R = A.rng(17 + tier * 13 + (pose.walk || 0));
-    const m = posed(pose, h, { bow: archer, headR: 0.142, build: draugr ? 1.12 : 1, hunch: draugr ? 0.5 : 0.15, aw: 0.03, lw: 0.034 }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m;
+    const m = posed(pose, h, { bow: archer, shield: v.shield && !(draugr && t3), headR: 0.142, build: draugr ? 1.12 : 1, hunch: draugr ? 0.5 : 0.15, aw: 0.03, lw: 0.034 }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m;
     const bone = v.bone || BONE, far = shade(bone, -0.3), rune = draugr ? FROST : NECRO, eye = v.eye || NECRO, q = 0.6, br = 0.028 * h;
     const flesh = '#7d6f5a', fleshD = shade(flesh, -0.28), plate = draugr ? '#3c4b5c' : '#2f3542', cloth = draugr ? '#3a4c5c' : archer ? '#25222e' : '#5c141e';
     // cape and quiver
@@ -176,8 +176,9 @@
     const arm = (s, e, d, near) => { const cc = near ? bone : far;
       if (draugr) armOf(P, s, e, d, 0.046 * h, near ? flesh : fleshD, near ? flesh : fleshD, near ? q : 0, t2 ? { cuff: near ? plate : shade(plate, -0.25) } : { cuff: near ? '#5a3c26' : '#3c281a' });
       else { boneAt(P, s, e, br, cc); boneAt(P, e, d, br * 0.92, cc); P.mus(d[0], d[1], br * 1.35, br * 1.25, 0, cc, 0.5); if (t3 && !archer) P.seg(mix2(e, d, 0.2), mix2(e, d, 0.8), 0.045 * h, 0.04 * h, near ? plate : shade(plate, -0.3), 0.4); } };
-    A.part(g, 'armF'); arm(shF, elF, hdF, false); if (hasShield) { A.part(g, 'shieldF'); if (blk) shieldArt(P, hdF[0] + 0.12 * h, hdF[1] - 0.01 * h, ss, tier, draugr, glows, rune); else shieldArt(P, hdF[0] - 0.02 * h, hdF[1] - 0.04 * h, ss, tier, draugr, glows, rune); } // (held up out in front to block)
-    A.part(g, 'weaponF'); if (draugr && t3 && !pose.unarmed) weapon(P, g, 'axe', hdF[0], hdF[1], -2.25 - m.sw * 0.12, u, tier, glows, rune);
+    A.part(g, 'armF'); arm(shF, elF, hdF, false); if (hasShield) { A.part(g, 'shieldF'); if (blk) shieldArt(P, hdF[0] + 0.08 * h, hdF[1] - 0.01 * h, ss, tier, draugr, glows, rune); else shieldArt(P, hdF[0] + 0.045 * h, hdF[1] - 0.01 * h, ss, tier, draugr, glows, rune); } // (held up out in front to block)
+    A.part(g, 'weaponF'); if (draugr && t3 && !pose.unarmed) weapon(P, g, 'axe', hdF[0], hdF[1], (m.atk ? 0.2 : 0.15) - m.sw * 0.12, u, tier, glows, rune);
+    if (archer && !pose.unarmed) { const nk = m.shot || m.atk === 1 ? [hdN[0] + 0.02 * h, hdN[1]] : null; weapon(P, g, 'bow', hdF[0], hdF[1], 0, u, tier, glows, rune, nk); if (nk || !m.atk) { P.l(nk ? nk[0] : hdN[0], nk ? nk[1] : hdN[1], hdF[0] + (nk ? 0.13 : 0.1) * h, hdF[1], 0.9, '#d8ccb0'); P.px(hdF[0] + (nk ? 0.14 : 0.11) * h, hdF[1], '#c8ccd4'); } A.part(g, 'armF'); P.mus(hdF[0], hdF[1], 0.036 * h, 0.034 * h, 0, far, 0.4); } // (the bow in the far hand, an arrow on the string)
     A.part(g, 'armF'); if (t2 && !archer) P.mus(shF[0] + 0.01 * h, shF[1], 0.05 * h, 0.042 * h, 0, t3 ? shade(plate, -0.2) : '#6b4527', 0.4);
     // legs
     const leg = (hip, kn, ft, near) => { const cc = near ? bone : far, an = [ft[0], ft[1] - 0.03 * h];
@@ -206,11 +207,10 @@
       P.l(hp[0] - wd * 0.85, hp[1] - 0.03 * h, hp[0] + wd * 0.85, hp[1] - 0.03 * h, 1.6, '#2e1e14'); P.e(hp[0] + 0.03 * h, hp[1] - 0.03 * h, 1.1, 1, t3 ? shade(rune, -0.2) : '#c8a050');
     } else { const rag = archer && t3 ? '#2b2735' : archer ? '#6b5236' : '#6b5847'; P.cloth([hp[0] - 0.075 * h, hp[1] - 0.02 * h], [hp[0] + 0.08 * h, hp[1] - 0.02 * h], [hp[0] - 0.07 * h, hp[1] + 0.13 * h], [hp[0] + 0.085 * h + m.sw * 0.02 * h, hp[1] + 0.12 * h], rag, { n: 4, rag: 3 }); P.l(hp[0] - 0.08 * h, hp[1] - 0.02 * h, hp[0] + 0.085 * h, hp[1] - 0.02 * h, 1.1, '#3a281a');
       if (archer) { P.l(ch[0] - 0.1 * h, ch[1] - 0.1 * h, ch[0] + 0.1 * h, ch[1] + 0.09 * h, 1.4, t3 ? '#3a3040' : '#7a5230'); if (t2) P.mus(ch[0] - 0.01 * h, ch[1] - 0.09 * h, 0.13 * h, 0.055 * h, 0.05, t3 ? '#2f2b3c' : '#74492a', 0.5); } }
-    // pauldrons, near arm and weapon (cocked back for a throw: behind the skull)
-    const nearArm = () => { A.part(g, 'weaponN'); if (archer) { const d = [shF[0] + (m.shot ? 0.07 : 0.17) * h, shN[1] + 0.02 * h]; if (!pose.unarmed) P.l(d[0], d[1], hdN[0] + 0.03 * h, hdN[1], 0.8, '#d8ccb0'); }
+    // pauldrons, near arm and weapon: over everything
+    const nearArm = () => {
       A.part(g, 'armN'); arm(shN, elN, hdN, true); if (t2 && !archer) { P.mus(shN[0], shN[1] - 0.008 * h, 0.062 * h, 0.05 * h, 0.1, t3 ? plate : '#8a5a34', q, 0.45); if (t3) for (const s of [-1, 0.6]) P.p([[shN[0] + s * 0.03 * h - 1, shN[1] - 0.04 * h], [shN[0] + s * 0.05 * h, shN[1] - 0.12 * h], [shN[0] + s * 0.03 * h + 1, shN[1] - 0.04 * h]], draugr ? '#d8f4ff' : BONE); }
-      if (!pose.unarmed && m.thr !== 2) { A.part(g, 'weaponN'); weapon(P, g, v.weapon, hdN[0], hdN[1], m.wa, u, tier, glows, rune); A.part(g, 'armN'); P.mus(hdN[0], hdN[1], 0.04 * h, 0.036 * h, 0, draugr ? flesh : bone, 0.4); } };
-    const back = m.thr === 1 || m.atk === 1; if (back) nearArm(); // (drawn back over the shoulder: behind the head, never over the face)
+      if (!pose.unarmed && m.thr !== 2 && !archer) { A.part(g, 'weaponN'); weapon(P, g, v.weapon, hdN[0], hdN[1], m.wa, u, tier, glows, rune); A.part(g, 'armN'); P.mus(hdN[0], hdN[1], 0.04 * h, 0.036 * h, 0, draugr ? flesh : bone, 0.4); } };
     // neck and head
     const [x, y] = hd, open = m.atk === 2 ? 0.35 : 0; A.part(g, 'neck'); P.seg([ch[0] + 0.01 * h, top], [x - hr * 0.1, y + hr * 0.4], 0.024 * h, 0.022 * h, draugr ? fleshD : far, 0.3);
     A.part(g, 'head'); if (archer && t2) { const hc = t3 ? '#2f2b3c' : '#74492a'; P.mus(x - hr * 0.3, y - hr * 0.05, hr * 1.22, hr * 1.25, 0.2, hc, 0.5); P.poly([[x - hr * 1.2, y + hr * 0.2], [x - hr * 1.75, y + hr * 1.1], [x - hr * 0.2, y + hr * 1.3]], shade(hc, -0.2)); }
@@ -223,12 +223,12 @@
     else if (t2) { const cc = t3 ? plate : draugr ? '#7a7e88' : '#8a5a34'; if (t3 || draugr) { A.part(g, 'horn', { z: 0.4, mirror: false }); horn(-1, t3 ? 1.5 : 1.1, shade(t3 && draugr ? '#dcecf8' : BONE, -0.12)); A.part(g, 'horn', { z: -0.4, mirror: false }); horn(1, t3 ? 1.5 : 1.1, t3 && draugr ? '#eaf6ff' : BONE); } A.part(g, 'head'); helm(cc, shade(cc, t3 ? 0.4 : -0.35)); P.l(x + hr * 0.55, y - hr * 0.2, x + hr * 0.58, y + hr * 0.42, 1.3, shade(cc, t3 ? 0.15 : -0.1)); if (t3) P.poly([[x - hr * 1.1, y - hr * 0.1], [x - hr * 0.3, y - hr * 0.1], [x - hr * 0.25, y + hr * 0.75], [x - hr * 0.9, y + hr * 0.6]], cc); }
     else if (draugr) { P.mus(x - hr * 0.2, y - hr * 0.72, hr * 0.98, hr * 0.5, 0, '#4e3524', 0, 0.2); P.l(x - hr * 1.1, y - hr * 0.35, x + hr * 0.95, y - hr * 0.45, 1.5, '#8a6a4a'); }
     else { P.l(x - hr * 0.45, y - hr * 0.95, x - hr * 0.2, y - hr * 0.5, 0.8, shade(bone, -0.55)); P.l(x - hr * 0.2, y - hr * 0.5, x - hr * 0.4, y - hr * 0.25, 0.8, shade(bone, -0.55)); } // a crack
-    if (!back) nearArm();
+    nearArm();
     A.finish(c, { seed: 3 + tier + (pose.walk || 0), noise: 0.05, grad: 0.08 });
     eyeN(g, hr); dot(g, x + hr * 0.24, y + hr * 0.08, shade(eye, 0.35)); eyeF(g, hr); dot(g, x + hr * 0.86, y + hr * 0.08, eye); eyeN(g, hr); if (t2) dot(g, x + hr * 0.24 - 1, y + hr * 0.08, shade(eye, -0.45)); A.part(g, null);
     for (const [gx, gy, gc] of glows) { dot(g, gx, gy, shade(gc, 0.3)); dot(g, gx, gy + 1, shade(gc, -0.35)); }
     if (t3) { loose(g); motes(g, R, 4, x - hr * 1.6, y - hr * 1.6, hr * 3, hr * 4, eye); }
-    return { c, ax: cx, ay: fy, h, face: { x: cx + x + hr * 0.25, y: fy + y + hr * 0.1, r: hr * 1.35 }, hand: hdN.slice(), joints: m.joints };
+    return { c, ax: cx, ay: fy, h, face: { x: cx + x + hr * 0.25, y: fy + y + hr * 0.1, r: hr * 1.35 }, hand: archer && !pose.unarmed ? hdF.slice() : hdN.slice(), joints: m.joints };
   }
 
   // ---------- zombie: T1 shambler in a torn shirt · T2 bloated & shirtless, boils, wrist/ankle shackles with broken chains
@@ -240,7 +240,7 @@
     const hand = (d, e, col, near) => { const a = Math.atan2(d[1] - e[1], d[0] - e[0]); P.mus(d[0], d[1], r * 1.05, r * 0.9, a, col, near ? 0.4 : 0); for (let k = -1; k <= 1; k++) P.l(d[0] + Math.cos(a) * r * 0.6, d[1] + Math.sin(a) * r * 0.6 + k * r * 0.45, d[0] + Math.cos(a + 0.35 + k * 0.3) * r * 2, d[1] + Math.sin(a + 0.35 + k * 0.3) * r * 2 + k * 0.3, 1, t3 && near ? '#f0e6cc' : shade(col, k ? -0.12 : 0.08)); };
     const shackle = (e, d) => { const p = mix2(e, d, 0.78); P.mus(p[0], p[1], r * 1.15, r * 1.2, 0, '#70757f', 0.5, 0.5); P.l(p[0], p[1] + r, p[0] - 1, p[1] + r + 0.1 * h, 1, '#8a8e96'); P.px(p[0] - 1.6, p[1] + r + 0.12 * h, '#b8bcc4'); };
     A.part(g, 'armF', { z: 0.1 }); if (t3) { const s = [ch[0] - 0.13 * h, ch[1] - 0.08 * h], e = [s[0] - 0.12 * h, s[1] - 0.12 * h + m.sw], d = [e[0] + 0.12 * h, e[1] - 0.1 * h]; boneAt(P, s, e, 0.024 * h, BONE); boneAt(P, e, d, 0.022 * h, BONE); for (let k = 0; k < 3; k++) P.l(d[0], d[1], d[0] + (0.03 + k * 0.03) * h, d[1] - (0.06 - k * 0.025) * h, 1, '#f0e6cc'); }
-    A.part(g, 'armF'); armOf(P, shF, elF, hdF, r, far, 0, 0); hand(hdF, elF, far, false); if (t2) shackle(elF, hdF);
+    A.part(g, 'armF'); armOf(P, shF, elF, hdF, r, far, 0, 0); hand(hdF, elF, far, false); if (t2 && !t3) shackle(elF, hdF);
     A.part(g, 'legF'); legOf(P, m.hipF, m.knF, m.footF, 0.062 * h * (t3 ? 1.15 : 1), shade(pants, -0.3), shade(far, -0.1), 0, { shin: t2 ? far : 0 }); A.part(g, 'legN'); legOf(P, m.hipN, m.knN, m.footN, 0.066 * h * (t3 ? 1.15 : 1), pants, skin, q, { shin: t2 ? skin : 0 });
     P.l(m.footN[0] + 0.05 * h, -1, m.footN[0] + 0.11 * h, -1, 1, shade(skin, -0.35)); if (!t2) P.mus(m.knN[0] + 0.01 * h, m.knN[1], 0.035 * h, 0.03 * h, 0, skin);
     A.part(g, 'legF'); if (t2) { const p = [m.footF[0], m.footF[1] - 0.06 * h]; P.mus(p[0], p[1], 0.06 * h, 0.035 * h, 0, '#70757f', 0.4, 0.5); for (let k = 1; k < 4; k++) P.px(p[0] - k * 2, p[1] + 1 + (k % 2), '#9a9ea6'); }
@@ -256,12 +256,11 @@
       for (let k = 0; k < 4; k++) { const s = [ch[0] - (0.06 + k * 0.045) * h, ch[1] - (0.125 - k * 0.055) * h]; P.poly([[s[0] - 1.3, s[1] + 1], [s[0] - 0.06 * h, s[1] - 0.11 * h + k], [s[0] + 1.5, s[1]]], k % 2 ? shade(BONE, -0.15) : '#f2e8d0'); }
       P.l(ch[0] + 0.02 * h, ch[1] - 0.1 * h, ch[0] - 0.01 * h, ch[1] - 0.2 * h, 1.4, '#5a3a24'); P.poly([[ch[0] - 0.01 * h, ch[1] - 0.17 * h], [ch[0] - 0.13 * h, ch[1] - 0.2 * h], [ch[0] - 0.14 * h, ch[1] - 0.27 * h], [ch[0] - 0.02 * h, ch[1] - 0.24 * h]], '#aab0ba', 0.4); P.l(ch[0] - 0.13 * h, ch[1] - 0.265 * h, ch[0] - 0.03 * h, ch[1] - 0.235 * h, 0.8, '#eef2f6');
       glows.push([hp[0] + 0.13 * h, hp[1] - 0.09 * h, NECRO], [ch[0] - 0.09 * h, ch[1] + 0.03 * h, NECRO], [hp[0] + 0.05 * h, hp[1] - 0.05 * h, NECRO]); }
-    // the near arm (thrown up to strike: behind the head, never over the face)
+    // the near arm, over everything
     const nearArm = () => {
     A.part(g, 'armN'); armOf(P, shN, elN, hdN, r, t2 ? skin : skin, 0, q); if (!t2) { P.seg(shN, mix2(shN, elN, 0.75), r * 1.25, r * 1.2, shirt, q); const e = mix2(shN, elN, 0.85); P.px(e[0], e[1] + r * 1.2, shade(shirt, -0.3)); P.px(e[0] - 2, e[1] + r * 1.5, shirt); }
     if (t3) { boneAt(P, mix2(elN, hdN, 0.35), hdN, 0.03 * h, BONE); P.mus(shN[0], shN[1], r * 1.5, r * 1.3, 0.2, skin, 0.5); } hand(hdN, elN, skin, true); if (t2 && !t3) shackle(elN, hdN);
     };
-    if (m.atk === 1) nearArm();
     // head hanging forward: sunken eyes, a slack broken jaw
     const [x, y] = hd, open = m.atk === 2 ? 0.5 : 0.18; A.part(g, 'neck'); P.seg([ch[0] + 0.05 * h, ch[1] - 0.09 * h], [x - hr * 0.3, y + hr * 0.3], 0.045 * h, 0.04 * h, far);
     A.part(g, 'head'); P.mus(x + hr * 0.3, y + hr * (0.72 + open), hr * 0.62, hr * 0.36, 0.15, shade(skin, -0.12), 0.4); P.er(x + hr * 0.45, y + hr * 0.58, hr * 0.48, hr * (0.16 + open * 0.5), 0.1, '#3a0c10');
@@ -269,7 +268,7 @@
     P.er(x + hr * 0.25, y - hr * 0.02, hr * 0.32, hr * 0.28, 0, '#2a2418'); P.er(x + hr * 0.82, y - hr * 0.02, hr * 0.2, hr * 0.26, 0, '#2a2418'); P.px(x + hr * 0.6, y + hr * 0.32, shade(skin, -0.55)); for (const k of [0.15, 0.5, 0.8]) P.px(x + hr * k, y + hr * 0.52, '#efe4c4'); P.px(x + hr * 0.35, y + hr * (0.7 + open), '#d8caa0');
     if (t3) { P.curve(x - hr * 0.9, y - hr * 0.4, x - hr * 0.1, y - hr * 0.5, x + hr * 0.5, y - hr * 0.95, 1, '#2a1a16'); for (let k = 0; k < 4; k++) P.px(x + (-0.7 + k * 0.35) * hr, y - hr * (0.62 + k * 0.06), '#d8c8a8'); P.r(x - hr * 1.1, y - hr * 0.35, 1.5, 3, '#8a8e98'); }
     else { P.p([[x - hr * 1.05, y + hr * 0.1], [x - hr * 0.95, y - hr * 0.85], [x - hr * 0.2, y - hr * 1.2], [x + hr * 0.6, y - hr * 0.95], [x + hr * 0.1, y - hr * 0.65], [x - hr * 0.15, y - hr * 0.35], [x - hr * 0.55, y - hr * 0.5]], '#3c3026'); P.l(x - hr * 0.7, y - hr * 0.8, x - hr * 0.2, y - hr * 1.02, 0.9, '#6a5844'); P.l(x - hr * 0.95, y, x - hr * 1.15, y + hr * 0.5, 1, '#3c3026'); P.l(x - hr * 0.05, y + hr * 0.3, x + hr * 0.12, y + hr * 0.6, 1, gore); }
-    if (m.atk !== 1) nearArm();
+    nearArm();
     A.finish(c, { seed: 91 + tier + (pose.walk || 0), noise: 0.06, grad: 0.08 });
     const eye = t3 ? NECRO : t2 ? '#e4f87a' : '#fff6b8'; eyeN(g, hr); if (t3) glow(g, x + hr * 0.28, y - hr * 0.02, eye, false); else dot(g, x + hr * 0.28, y - hr * 0.02, eye); eyeF(g, hr); dot(g, x + hr * 0.82, y - hr * 0.02, shade(eye, -0.15)); A.part(g, null);
     for (const [gx, gy, gc] of glows) glow(g, gx, gy, gc, false);
@@ -300,11 +299,10 @@
     for (const [dx, dy, s] of [[-0.11, -0.02, 1.7], [-0.07, 0.07, 1.4], [0.12, 0.02, 1.6], [0.14, -0.07, 1.2]].concat(t2 ? [[-0.02, 0.11, 1.5]] : [], t3 ? [[-0.13, 0.06, 1.3]] : [])) { P.e(bx + dx * h, by + dy * h, s, s, '#5e7224'); P.e(bx + dx * h - 0.3, by + dy * h - 0.3, s * 0.65, s * 0.6, '#c6d84a'); P.px(bx + dx * h - 0.6, by + dy * h - 0.8, '#f4ffb0'); }
     if (t3) for (let k = 0; k < 3; k++) glows.push([hp[0] - (0.17 - k * 0.045) * h, hp[1] + 0.03 * h, NECRO]);
     P.l(hp[0] - 0.17 * h, hp[1] + 0.03 * h, bx + 0.15 * h, by + 0.13 * h, 1.5, t2 ? '#33241a' : '#9a8456'); if (t2) { P.seg([hp[0] + 0.02 * h, hp[1] + 0.05 * h], [hp[0] + 0.02 * h, hp[1] + 0.1 * h], 1.2, 1.4, '#8ac04a', 0.5); P.px(hp[0] + 0.02 * h, hp[1] + 0.03 * h, '#c8a878'); }
-    // near arm: a wide sleeve, the censer's chain in its fist (swung up to strike: behind the head)
+    // near arm: a wide sleeve, the censer's chain in its fist
     const nearArm = () => {
     A.part(g, 'armN'); armOf(P, shN, elN, hdN, r, robe, flesh, q); P.cloth([elN[0] - 0.02 * h, elN[1]], [hdN[0] - 0.01 * h, hdN[1] - 0.02 * h], [elN[0] - 0.02 * h, elN[1] + 0.11 * h], [hdN[0] - 0.03 * h, hdN[1] + 0.07 * h], robe, { n: 3, rag: 2 });
     };
-    if (m.atk === 1) nearArm();
     // hood and head
     const [x, y] = hd; A.part(g, 'head'); P.poly([[x - hr * 1.5, y + hr * 1.3], [x - hr * 1.45, y - hr * 0.3], [x - hr * 0.7, y - hr * 1.35], [x + hr * 0.4, y - hr * 1.35], [x + hr * 1.0, y - hr * 0.5], [x + hr * 0.7, y + hr * 1.3], [x - hr * 0.3, y + hr * 1.75]], shade(robe, -0.25), 0.5);
     P.mus(x - hr * 0.35, y - hr * 0.35, hr * 1.05, hr * 0.95, -0.2, robe, 0, 0.25); P.er(x + hr * 0.3, y + hr * 0.12, hr * 0.78, hr * 0.86, 0, '#171209');
@@ -312,7 +310,7 @@
       P.l(x + hr * 0.5, y + hr * 0.52, x + hr * 2.0, y + hr * 1.02, 0.8, '#6a5c40'); P.e(x + hr * 0.42, y, hr * 0.36, hr * 0.36, '#6a4a2a'); P.e(x + hr * 0.42, y, hr * 0.22, hr * 0.22, '#141008'); P.px(x + hr * 1.5, y + hr * 0.42, '#5a4c34'); } // the beaked mask
     else { P.mus(x + hr * 0.42, y + hr * 0.22, hr * 0.62, hr * 0.66, 0, flesh, 0, 0.2); P.er(x + hr * 0.3, y + hr * 0.08, hr * 0.2, hr * 0.2, 0, '#1e2410'); P.er(x + hr * 0.82, y + hr * 0.08, hr * 0.15, hr * 0.2, 0, '#1e2410'); P.l(x + hr * 0.15, y + hr * 0.62, x + hr * 0.9, y + hr * 0.58, 1.4, '#3a1a14'); P.px(x + hr * 0.3, y + hr * 0.55, '#e8dcb8'); P.px(x + hr * 0.7, y + hr * 0.62, '#e8dcb8'); }
     if (t3) for (const [s, k] of [[-0.75, 1], [0.35, 0.9]]) { A.part(g, 'horn', { z: s < 0 ? 0.35 : -0.35, mirror: false }); P.poly([[x + hr * (s - 0.25), y - hr * 1.0], [x + hr * (s - 0.65), y - hr * 1.9 * k], [x + hr * (s - 0.35), y - hr * 2.9 * k], [x + hr * (s - 0.1), y - hr * 1.95 * k], [x + hr * (s + 0.25), y - hr * 1.1]], shade(BONE, -0.18), 0.5); P.l(x + hr * (s - 0.2), y - hr * 1.2, x + hr * (s - 0.42), y - hr * 2.3 * k, 0.9, '#f4ead0'); }
-    if (m.atk !== 1) nearArm();
+    nearArm();
     A.finish(c, { seed: 51 + tier + (pose.walk || 0), noise: 0.07 });
     for (const [gx, gy, gc] of glows) glow(g, gx, gy, gc, false);
     const eye = t2 ? '#9aff6a' : '#f0ffb0'; if (t2) { glow(g, x + hr * 0.42, y, eye, false); } else { eyeN(g, hr); dot(g, x + hr * 0.3, y + hr * 0.08, eye); eyeF(g, hr); dot(g, x + hr * 0.82, y + hr * 0.08, eye); } A.part(g, null);
@@ -329,13 +327,13 @@
     const t2 = tier >= 2, t3 = tier >= 3, h = 47, { c, g, cx, fy, P } = stage(h, 2.3, 1.7, 0.46), R = A.rng(19 + tier + (pose.walk || 0) + (minion ? 7 : 0)), glows = [];
     const ph = (pose.walk || 0) * PI / 2, atk = pose.atk || 0, sw = atk ? 0 : Math.sin(ph), cw = atk ? 0 : Math.cos(ph), lf = atk === 2 ? 2.5 : atk === 1 ? -1 : 0, by = atk ? 0 : -Math.abs(cw) * 0.8;
     const bone = minion ? '#d6ccb2' : BONE, far = shade(bone, -0.3), dk = '#2a1c18', hollow = '#160c10', hornC = minion ? '#e4dcc4' : '#efe6cc', eye = minion ? NECRO : EMBER, rune = eye;
-    const hip = [0, -17.5 + by], ch = [1 + lf * 0.6, -28.5 + by], shN = [ch[0] + 4.5, ch[1] - 5], shF = [ch[0] - 7, ch[1] - 5.4], hd = [ch[0] + 7.5 + lf * 0.4, ch[1] - 9.5 + (atk === 2 ? 1 : 0)];
+    const hip = [0, -17.5 + by], ch = [1 + lf * 0.6, -28.5 + by], shN = [ch[0] - 3.4, ch[1] - 4.8], shF = [ch[0] + 5.6, ch[1] - 5.2], hd = [ch[0] + 7.5 + lf * 0.4, ch[1] - 9.5 + (atk === 2 ? 1 : 0)];
     const at = (s, a, r) => [s[0] + Math.cos(a) * r, s[1] + Math.sin(a) * r], arms = (s, e, d, cc) => { boneAt(P, s, e, 1.9, cc, 0.9); boneAt(P, e, d, 1.7, cc, 0.9); };
-    // far arm (T3: a second axe, carried low behind)
-    { const e = at(shF, 1.95 + sw * 0.3, 7), d = at(e, 1.1 + sw * 0.3, 6.5); A.part(g, 'armF'); arms(shF, e, d, far); if (t3) P.seg(mix2(e, d, 0.15), mix2(e, d, 0.8), 2.2, 1.9, shade(PLATE, -0.1), 0.5);
-      if (t3 && !pose.unarmed) { A.part(g, 'weaponF'); weapon(P, g, 'axe', d[0], d[1], 2.75 - sw * 0.15, 1.5, tier, glows, rune); } A.part(g, 'armF'); P.mus(d[0], d[1], 1.9, 1.7, 0, far, 0.5); var haB = d, elB = e; }
+    // far arm, at the front edge of the ribs (T3: a second axe, carried low ahead)
+    { const e = at(shF, (atk === 1 ? 0.9 : atk ? 1.5 : 1.35) + sw * 0.3, 7), d = at(e, (atk === 1 ? 0.3 : atk ? 0.9 : 0.75) + sw * 0.3, 6.5); A.part(g, 'armF'); arms(shF, e, d, far); if (t3) P.seg(mix2(e, d, 0.15), mix2(e, d, 0.8), 2.2, 1.9, shade(PLATE, -0.1), 0.5);
+      if (t3 && !pose.unarmed) { A.part(g, 'weaponF'); weapon(P, g, 'axe', d[0], d[1], 0.55 - sw * 0.15, 1.5, tier, glows, rune); } A.part(g, 'armF'); P.mus(d[0], d[1], 1.9, 1.7, 0, far, 0.5); var haB = d, elB = e; }
     A.part(g, 'armF'); P.mus(shF[0], shF[1], 2.5, 2.3, 0, far, 0.6);
-    if (t3) { P.mus(shF[0] - 0.4, shF[1] - 1, 3.4, 2.7, -0.2, shade(PLATE, -0.1), 0.6, 0.4); P.p([[shF[0] - 2, shF[1] - 2.6], [shF[0] - 3.4, shF[1] - 6.6], [shF[0], shF[1] - 3]], BONE); }
+    if (t3) { P.mus(shF[0] + 0.4, shF[1] - 1, 3.4, 2.7, 0.2, shade(PLATE, -0.1), 0.6, 0.4); P.p([[shF[0] + 0.4, shF[1] - 2.6], [shF[0] + 3.2, shF[1] - 6], [shF[0] + 2.4, shF[1] - 2.4]], shade(BONE, -0.2)); }
     // legs: up on the hocks. hip, knee thrust forward, hock set back, a split hoof
     const J = {}, leg = (o, st, near) => { const cc = near ? bone : far, lift = Math.max(0, near ? cw : -cw) * 1.6, hp = [hip[0] + o, hip[1] + 0.5], kn = [o + 3.4 + st * 0.6, -10.8 - lift * 0.6], hk = [o - 1 + st, -5.4 - lift], ft = [o + 0.8 + st, -1.8 - lift];
       boneAt(P, hp, kn, 2.2, cc, 0.9); boneAt(P, kn, hk, 1.9, cc, 0.9); boneAt(P, hk, ft, 1.6, cc, 0.8);
@@ -350,13 +348,13 @@
     P.er(ch[0], ch[1], 8.6, 7.4, 0.05, dk); P.er(ch[0], ch[1] + 0.2, 7.8, 6.6, 0.05, hollow); P.er(ch[0] - 1, ch[1] + 0.5, 2.6, 4.6, 0, '#3a1c1c');
     for (let k = 0; k < 5; k++) { const y = ch[1] - 5.2 + k * 2.5, w = [6.6, 7.6, 7.8, 7, 5.4][k]; P.curve(ch[0] - w, y - 0.4, ch[0] - w * 0.2, y + 3, ch[0] + w * 0.78, y + 0.3, 1.5, k > 2 ? shade(bone, -0.16) : bone); P.curve(ch[0] - w * 0.9, y - 0.9, ch[0] - w * 0.45, y + 0.9, ch[0], y + 1.1, 0.7, shade(bone, 0.3)); P.l(ch[0] + w * 0.78, y + 0.3, ch[0] + w, y + 1.4, 1, shade(bone, -0.32)); }
     P.seg([ch[0] + 4.7, ch[1] - 5], [ch[0] + 4.3, ch[1] + 2], 1.2, 0.9, bone, 0.4); // breastbone
-    P.seg(shF, [shN[0] + 1, shN[1] - 0.4], 1.3, 1.4, bone, 0.6);
+    P.seg([shF[0] - 1, shF[1]], [shN[0] + 1, shN[1] - 0.4], 1.3, 1.4, bone, 0.6);
     if (t2 && !t3) for (let k = 0; k < 9; k++) { const s = mix2([ch[0] - 6.5, ch[1] - 5.5], [ch[0] + 5.5, ch[1] + 6], k / 8); P.er(s[0], s[1], k % 2 ? 1 : 1.5, k % 2 ? 1.4 : 0.9, 0.8, k % 2 ? RUSTD : '#a8784a'); } // the chain
     // the skirt
     if (t3) { for (let k = 0; k < 4; k++) P.poly([[-5.4 + k * 2.8, hip[1] - 0.6], [-2.8 + k * 2.8, hip[1] - 0.6], [-2.6 + k * 2.9 + sw * 0.4, hip[1] + 5 - (k % 2)], [-5.6 + k * 2.9 + sw * 0.4, hip[1] + 5 - (k % 2)]], k % 2 ? PLATE : shade(PLATE, 0.14), 0.5); P.l(-5.4, hip[1] - 0.8, 5.8, hip[1] - 0.8, 1.6, PLATEL); glows.push([0.5, hip[1] - 0.8, rune]); }
     else { const cc = t2 ? RUST : minion ? '#3f4032' : '#5a3228'; P.cloth([-5, hip[1] - 1], [5.4, hip[1] - 1], [-5.8 - sw * 0.6, hip[1] + 6], [6 + sw * 0.8, hip[1] + 5.4], cc, { n: 5, rag: t2 ? 1 : 3.4 }); if (t2) { const Rs = A.rng(5); for (let y = 0; y < 5; y++) for (let x = -5; x < 6; x++) if ((x + y) & 1) P.px(x, hip[1] + y, shade(RUST, Rs() < 0.4 ? 0.3 : -0.35)); } P.l(-5.2, hip[1] - 1.1, 5.6, hip[1] - 1.1, 1.5, '#3a2618'); if (t2) P.e(1.4, hip[1] - 1.1, 1.2, 1.1, '#c8a050'); }
-    // near arm: pauldron and weapon (swung up to strike: behind the skull, never over the face)
-    const a = atk === 1 ? -2.45 : atk === 2 ? 0.5 : -0.5 + sw * 0.08, e = at(shN, atk === 1 ? -0.9 : atk === 2 ? 0.75 : 1.35 - sw * 0.2, 7.5), d = at(e, atk === 1 ? -1.9 : atk === 2 ? 0.25 : -0.05 - sw * 0.15, 7);
+    // near arm: pauldron and weapon, over everything
+    const a = atk === 1 ? -2.45 : atk === 2 ? 0.5 : -0.5 + sw * 0.08, e = at(shN, atk === 1 ? -2.35 : atk === 2 ? 0.5 : 1.05 - sw * 0.2, 8.2), d = at(e, atk === 1 ? -1.35 : atk === 2 ? 0.15 : -0.02 - sw * 0.15, 8);
     const nearArm = () => {
     A.part(g, 'armN'); arms(shN, e, d, bone); if (t3) P.seg(mix2(e, d, 0.15), mix2(e, d, 0.8), 2.3, 2, PLATE, 0.5);
     P.mus(shN[0], shN[1], 2.7, 2.5, 0, bone, 0.6, 0.35);
@@ -364,7 +362,6 @@
     A.part(g, 'weaponN'); if (!pose.unarmed) weapon(P, g, t3 ? 'axe' : t2 || minion ? 'greataxe' : 'stoneaxe', d[0], d[1], a, t3 ? 1.75 : 1.75, minion ? Math.min(2, tier) : tier, glows, rune);
     A.part(g, 'armN'); P.mus(d[0], d[1], 2, 1.8, 0, bone, 0.6, 0.35);
     };
-    if (atk === 1) nearArm();
     // neck vertebrae
     A.part(g, 'neck'); for (let k = 0; k < 4; k++) { const s = mix2([ch[0] + 1, ch[1] - 6], [hd[0] - 2.6, hd[1] + 1.6], k / 3); P.mus(s[0], s[1], 2.1, 1.7, 0.5, k % 2 ? bone : shade(bone, -0.14), 0.7, 0.25); }
     if (t3) { P.mus(ch[0] + 2.4, ch[1] - 6.6, 4.2, 2.1, -0.25, PLATE, 0.6, 0.45); glows.push([ch[0] + 3, ch[1] - 6.6, rune]); } // gorget
@@ -380,7 +377,7 @@
     P.er(X(1.6), Y(-0.3), 1.9, 1.7, 0.3, hollow); P.l(X(-0.6), Y(-2.5), X(3.8), Y(-1.8), 1.2, shade(bone, -0.1)); P.er(X(8.8), Y(1.7), 1, 0.75, 0.4, hollow); P.l(X(4.2), Y(0.9), X(6.8), Y(1.6), 0.8, shade(bone, -0.4)); // socket, brow, nostril, cheek seam
     if (!t2) { P.l(X(-2.6), Y(-2.6), X(-1.4), Y(-0.6), 0.8, shade(bone, -0.55)); P.l(X(-1.4), Y(-0.6), X(-2.2), Y(0.6), 0.8, shade(bone, -0.55)); } else { g.strokeStyle = t3 ? '#8a94a6' : '#9a9ea6'; g.lineWidth = 0.9; g.beginPath(); g.arc(X(10), Y(4.4), 1.5, -0.8, 3.6); g.stroke(); }
     A.part(g, 'horn', { z: 0.3, mirror: false }); horn([[-1.8, -2.6], [-5 * L, -4.6 * L], [-6 * L, -8 * L], [-4 * L, -11 * L]], hornC);
-    if (atk !== 1) nearArm();
+    nearArm();
     A.finish(c, { seed: 33 + tier + (pose.walk || 0), noise: 0.05, grad: 0.08 });
     glow(g, X(1.8), Y(-0.3), eye, true); A.part(g, null); for (const [gx, gy, gc] of glows) { dot(g, gx, gy, shade(gc, 0.3)); dot(g, gx, gy + 1, shade(gc, -0.35)); }
     loose(g); if (t3 || minion) motes(g, R, t3 ? 5 : 3, ch[0] - 9, ch[1] - 10, 18, 14, eye);
@@ -409,7 +406,7 @@
       for (let k = 0; k < n; k++) { const ca = a + (k - 1.4) * (suck ? 0.42 : 0.3) + (suck ? 0 : 0.2), m0 = [hdp[0] + Math.cos(ca) * L * 0.55, hdp[1] + Math.sin(ca) * L * 0.55], t = [m0[0] + Math.cos(ca + 0.65) * L * 0.5, m0[1] + Math.sin(ca + 0.65) * L * 0.5]; P.l(hdp[0], hdp[1], m0[0], m0[1], 1.05, cc); P.l(m0[0], m0[1], t[0], t[1], 0.95, shade(cc, near ? 0.3 : 0)); if (t3 && near && k % 2) glows.push([t[0], t[1], soul]); }
       return hdp; };
     A.part(g, 'cape', { t: 3 }); strip(-0.1, 0.07, 0.42, 0.2, dk, 0); strip(0.03, 0.09, 0.62, 0.14, shade(body, -0.28), 1);
-    const aF = suck ? -0.1 : draw ? -1.15 : 0.3 - wv * 0.1, aN = suck ? 0.12 : draw ? -0.8 : 0.55 + wv * 0.1; A.part(g, 'armF'); arm(S(-0.03), aF, suck ? 0.36 : 0.3, false);
+    const aF = suck ? -0.1 : draw ? -1.15 : 0.3 - wv * 0.1, aN = suck ? 0.1 : draw ? -0.12 : 0.5 + wv * 0.1; A.part(g, 'armF'); arm(S(0.07), aF, suck ? 0.33 : 0.3, false);
     A.part(g, 'robe'); strip(-0.07, 0.08, 0.55, 0.06, body, 0); strip(0.07, 0.08, 0.56, 0.04, shade(body, -0.16), 1); strip(-0.02, 0.07, 0.66, 0.02, shade(body, 0.08), 0); strip(-0.1, 0.035, 0.5, 0.1, lit, 1); strip(0.05, 0.03, 0.48, 0, lit, 0);
     // chest: ribs showing through (spectre) or a gathered shroud
     P.mus(ch[0], ch[1], 0.15 * h, 0.15 * h, 0.15, body, q, 0.28);
@@ -417,8 +414,7 @@
     else if (spectre) { P.mus(ch[0] + 0.02 * h, ch[1], 0.14 * h, 0.12 * h, 0.1, '#a59cec', 0.6, 0.45); P.l(ch[0] + 0.05 * h, ch[1] - 0.1 * h, ch[0] + 0.05 * h, ch[1] + 0.1 * h, 1, '#e6e0ff'); P.curve(ch[0] - 0.1 * h, ch[1] + 0.05 * h, ch[0] + 0.03 * h, ch[1] + 0.13 * h, ch[0] + 0.14 * h, ch[1] + 0.04 * h, 1, '#5a50a0'); }
     else { P.curve(ch[0] - 0.08 * h, ch[1] - 0.1 * h, ch[0] - 0.02 * h, ch[1] + 0.02 * h, ch[0] - 0.08 * h, ch[1] + 0.16 * h, 1, dk); P.curve(ch[0] + 0.03 * h, ch[1] - 0.09 * h, ch[0] + 0.06 * h, ch[1] + 0.03 * h, ch[0] + 0.02 * h, ch[1] + 0.17 * h, 1, dk); P.curve(ch[0] - 0.03 * h, ch[1] - 0.09 * h, ch[0] + 0.02 * h, ch[1] + 0.03 * h, ch[0] - 0.03 * h, ch[1] + 0.15 * h, 0.9, lit); }
     if (t2) { const cc = spectre ? '#d8d2ff' : '#9aa6b2'; for (const o of t3 ? [0, 0.1] : [0.03]) for (let k = 0; k < 8; k++) { const px = ch[0] + (-0.14 + k * 0.042) * h, py = ch[1] + (-0.03 + o + k * 0.018) * h; P.e(px, py, 1.1, 0.9, k % 2 ? shade(cc, -0.4) : cc); } }
-    let hdN; const nearArm = () => { A.part(g, 'armN'); hdN = arm([ch[0] + 0.07 * h, ch[1] - 0.025 * h], aN, suck ? 0.42 : 0.35, true); };
-    if (draw) nearArm(); // (arms up, drawing in: behind the head)
+    let hdN; const nearArm = () => { A.part(g, 'armN'); hdN = arm([ch[0] - 0.05 * h, ch[1] - 0.02 * h], aN, suck ? 0.5 : draw ? 0.44 : 0.42, true); }; // (the near shoulder, back on the shroud)
     // the head
     A.part(g, 'head'); if (spectre) { // no flesh to it: the veil simply rises into a head, with two lights burning in its shadow. Feeding, the cloth hollows below them
       const op = suck ? 1 : draw ? 0.4 : 0;
@@ -433,7 +429,7 @@
       P.mus(x - hr * 0.45, y - hr * 0.5, hr * 0.85, hr * 0.98, -0.3, body, 0, 0.35); P.er(x + hr * 0.38, y + hr * (0.12 + op * 0.5), hr * 0.76, hr * (0.8 + op), 0.05, '#080c12'); P.er(x + hr * 0.42, y - hr * 0.02, hr * 0.62, hr * 0.26, 0, '#123c3a'); // the void inside, lit faintly by its own eyes
       P.curve(x - hr * 0.3, y + hr * 0.6, x - hr * 0.42, y - hr * 0.7, x + hr * 0.6, y - hr * 0.78, 1.1, lit); }
     if (t3) { const cr = spectre ? '#f0ecff' : '#a8f4e4'; for (let k = 0; k < 4; k++) P.poly([[x + hr * (-0.95 + k * 0.5), y - hr * 0.85], [x + hr * (-0.8 + k * 0.5), y - hr * (k % 2 ? 1.75 : 2.35)], [x + hr * (-0.45 + k * 0.5), y - hr * 0.9]], k % 2 ? shade(cr, -0.2) : cr); P.l(x - hr * 0.98, y - hr * 0.88, x + hr * 1.0, y - hr * 0.95, 1.5, cr); glows.push([x + hr * 0.1, y - hr * 0.92, soul]); }
-    if (!draw) nearArm();
+    nearArm();
     A.finish(c, { seed: 71 + tier + (pose.walk || 0), noise: 0.05, outline: spectre ? '#1a1430' : '#0a1014' });
     if (spectre) { eyeN(g, hr); glow(g, x + hr * 0.12, y, '#ffffff', false); eyeF(g, hr); glow(g, x + hr * 0.78, y, '#ffffff', false); } else { eyeN(g, hr); glow(g, x + hr * 0.15, y - hr * 0.05, SOUL, false); eyeF(g, hr); glow(g, x + hr * 0.72, y - hr * 0.05, SOUL, false); } A.part(g, null);
     for (const [gx, gy, gc] of glows) glow(g, gx, gy, gc, false);
@@ -461,7 +457,7 @@
   // ---------- necromancer: T1 tattered hermit with a gnarled staff · T2 skull pauldrons, bone crown, skull staff · T3 lich-lord: black robes, runes, floating grimoire, orbiting skulls ----------
   function necromancer(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3, h = t3 ? 38 : 36, u = h / 21, { c, g, cx, fy, P } = stage(h, 2.7, 1.95), glows = [], R = A.rng(101 + tier + (pose.walk || 0));
-    const m = posed(pose, h, { hunch: 0.3, headR: 0.122 }); if (!pose.unarmed && !m.atk) { m.hdN[0] += 0.055 * h; m.hdN[1] -= 0.02 * h; const e = ik2(m.shN, m.hdN, 0.17 * h, 0.17 * h, -1); m.elN[0] = e[0]; m.elN[1] = e[1]; } const { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, [x, y] = hd, pa = m.ph;
+    const m = posed(pose, h, { hunch: 0.3, headR: 0.122 }); if (!pose.unarmed && !m.atk) { m.hdN[0] += 0.03 * h; m.hdN[1] += 0.01 * h; const e = ik2(m.shN, m.hdN, 0.18 * h, 0.18 * h, -1); m.elN[0] = e[0]; m.elN[1] = e[1]; } const { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, [x, y] = hd, pa = m.ph;
     const robe = t3 ? '#33204a' : t2 ? '#4a2a5e' : '#57504c', trim = t3 ? '#8a62b8' : '#b09a68', q = 0.6;
     A.part(g, 'flat', { z: 0.5, t: 2 }); if (t3) smallSkull(P, ch[0] - 0.33 * h + Math.cos(pa) * 1.5, ch[1] - 0.14 * h, 0.055 * h);
     A.part(g, 'armF'); sleeve(P, shF, elF, hdF, 0.045 * h, shade(robe, -0.35), t2 ? shade(BONE, -0.2) : '#8a8274', 0, h);
@@ -472,18 +468,17 @@
     else for (const [dx, dy, s] of [[-0.06, 0.12, 1], [0.05, 0.24, 1.2]]) { P.r(hp[0] + dx * h, hp[1] + dy * h, 0.07 * h * s, 0.06 * h, '#7a6a52'); P.px(hp[0] + dx * h, hp[1] + dy * h, '#2a2420'); P.px(hp[0] + (dx + 0.05) * h, hp[1] + (dy + 0.04) * h, '#2a2420'); } // patches
     P.l(hp[0] - 0.115 * h, hp[1] - 0.045 * h, hp[0] + 0.12 * h, hp[1] - 0.045 * h, 1.7, t2 ? '#3a271c' : '#a08c5c'); if (t2) for (let k = 0; k < 3; k++) smallSkull(P, hp[0] + (-0.075 + k * 0.075) * h, hp[1] - 0.025 * h, 0.036 * h); else P.l(hp[0] + 0.04 * h, hp[1] - 0.04 * h, hp[0] + 0.05 * h, hp[1] + 0.08 * h, 1, '#a08c5c');
     for (let k = 0; k < 3; k++) P.curve(ch[0] - 0.05 * h, ch[1] + (-0.05 + k * 0.045) * h, ch[0] + 0.03 * h, ch[1] + (-0.02 + k * 0.045) * h, ch[0] + 0.1 * h, ch[1] + (-0.055 + k * 0.045) * h, 0.95, k ? shade(BONE, -0.15) : BONE); // a necklace of ribs
-    // the staff and the near sleeve over it (raised high: behind the head)
+    // the staff and the near sleeve over it
     const nearArm = () => {
     A.part(g, 'weaponN'); if (!pose.unarmed) weapon(P, g, 'staff', hdN[0], hdN[1], m.atk ? m.wa * 0.4 : -0.9, u, tier, glows);
-    A.part(g, 'armN'); sleeve(P, shN, elN, hdN, 0.05 * h, robe, t2 ? BONE : '#b8ac98', q, h); if (t2) { P.mus(shN[0] - 0.005 * h, shN[1] + 0.015 * h, 0.075 * h, 0.042 * h, 0.15, shade(BONE, -0.12), 0.6); P.l(shN[0] - 0.055 * h, shN[1] + 0.03 * h, shN[0] + 0.05 * h, shN[1] + 0.04 * h, 0.9, '#6a5a44'); for (let k = 0; k < 3; k++) P.px(shN[0] + (-0.035 + k * 0.032) * h, shN[1] + 0.045 * h, '#f4ead2'); if (t3) for (let k = 0; k < 3; k++) P.poly([[shF[0] + (-0.05 + k * 0.035) * h, shF[1] - 0.04 * h], [shF[0] + (-0.09 + k * 0.03) * h, shF[1] - 0.17 * h], [shF[0] + (-0.02 + k * 0.035) * h, shF[1] - 0.05 * h]], k % 2 ? shade(BONE, -0.2) : BONE); }
+    A.part(g, 'armN'); sleeve(P, shN, elN, hdN, 0.05 * h, robe, t2 ? BONE : '#b8ac98', q, h); if (t2) { P.mus(shN[0] - 0.005 * h, shN[1] + 0.015 * h, 0.075 * h, 0.042 * h, 0.15, shade(BONE, -0.12), 0.6); P.l(shN[0] - 0.055 * h, shN[1] + 0.03 * h, shN[0] + 0.05 * h, shN[1] + 0.04 * h, 0.9, '#6a5a44'); for (let k = 0; k < 3; k++) P.px(shN[0] + (-0.035 + k * 0.032) * h, shN[1] + 0.045 * h, '#f4ead2'); if (t3) for (let k = 0; k < 3; k++) P.poly([[shN[0] + (-0.065 + k * 0.035) * h, shN[1] - 0.02 * h], [shN[0] + (-0.11 + k * 0.03) * h, shN[1] - 0.15 * h], [shN[0] + (-0.035 + k * 0.035) * h, shN[1] - 0.03 * h]], k % 2 ? shade(BONE, -0.2) : BONE); }
     };
-    if (m.atk === 1) nearArm();
     A.part(g, 'head'); if (t2) { // high collar, skull, crown
       P.poly([[x - hr * 1.0, y + hr * 1.6], [x - hr * 1.9, y + hr * 0.3], [x - hr * 1.75, y - hr * 1.35], [x - hr * 0.8, y - hr * 0.9], [x + hr * 0.4, y + hr * 0.9], [x + hr * 1.3, y + hr * 0.7], [x + hr * 0.6, y + hr * 1.8]], shade(robe, -0.2), 0.5); P.curve(x - hr * 1.65, y - hr * 1.2, x - hr * 1.6, y + hr * 0.4, x - hr * 0.8, y + hr * 1.4, 1, trim);
       skullAt(P, x, y, hr, BONE, m.atk === 2 ? 0.3 : 0); const cc = t3 ? '#584878' : '#d8c898'; for (let k = 0; k < 4; k++) { const a = x + hr * (-0.95 + k * 0.52); P.poly([[a, y - hr * 0.62], [a + hr * 0.1, y - hr * (k % 2 ? 1.6 : 2.2)], [a + hr * 0.48, y - hr * 0.7]], k % 2 ? shade(cc, -0.2) : cc); } P.l(x - hr * 0.98, y - hr * 0.62, x + hr * 0.92, y - hr * 0.7, 1.7, cc); P.l(x - hr * 0.9, y - hr * 0.75, x + hr * 0.4, y - hr * 0.84, 0.8, shade(cc, 0.45)); if (t3) glows.push([x + hr * 0.2, y - hr * 0.75, '#c890ff']); }
     else { cowl(P, x, y, hr, robe, 0.2); P.mus(x + hr * 0.4, y + hr * 0.2, hr * 0.66, hr * 0.74, 0, '#b8ac98', 0, 0.2); P.er(x + hr * 0.28, y + hr * 0.08, hr * 0.22, hr * 0.2, 0, '#241a1c'); P.er(x + hr * 0.82, y + hr * 0.08, hr * 0.16, hr * 0.2, 0, '#241a1c'); P.mus(x + hr * 0.66, y + hr * 0.32, hr * 0.14, hr * 0.24, 0, '#c8bca6'); // a gaunt face, a grey beard
       P.p([[x - hr * 0.15, y + hr * 0.55], [x + hr * 0.95, y + hr * 0.52], [x + hr * 0.85, y + hr * 1.3], [x + hr * 0.45, y + hr * 2.3], [x + hr * 0.05, y + hr * 1.4]], '#8f8a80'); P.l(x + hr * 0.15, y + hr * 0.75, x + hr * 0.4, y + hr * 1.9, 1.3, '#cfcac0'); P.l(x + hr * 0.6, y + hr * 0.7, x + hr * 0.55, y + hr * 1.5, 1, '#e6e2da'); }
-    if (m.atk !== 1) nearArm();
+    nearArm();
     A.part(g, 'flat', { z: -0.5, t: 2 }); if (t3) smallSkull(P, ch[0] + 0.4 * h + Math.sin(pa) * 1.5, ch[1] - 0.24 * h, 0.05 * h);
     A.finish(c, { seed: 61 + tier + (pose.walk || 0), noise: 0.06 });
     eyeN(g, hr); dot(g, x + hr * 0.24, y + hr * 0.08, '#c8ff9a'); eyeF(g, hr); dot(g, x + hr * 0.84, y + hr * 0.08, NECRO); eyeN(g, hr); if (t3) glow(g, x + hr * 0.24, y + hr * 0.08, NECRO, false); A.part(g, 'weaponN');
@@ -504,7 +499,7 @@
     A.part(g, 'flat', { t: 2 }); if (fam) { for (let k = 0; k < 4; k++) P.curve(fam[0] - 2 + k, fam[1] + 1.5, fam[0] - 3 + k, fam[1] + 4, fam[0] - 5 + k * 1.2 - m.sw, fam[1] + 6 + (k % 2) * 2, 1.2, k % 2 ? NECRO : '#3ab82a'); smallSkull(P, fam[0], fam[1], 0.08 * h); }
     A.part(g, 'spine'); if (t3) for (let k = 0; k < 5; k++) { const a = -2.95 + k * 0.32; P.l(x - hr * 0.6, y + hr * 0.4, x - hr * 0.6 + Math.cos(a) * hr * 2.5, y + hr * 0.4 + Math.sin(a) * hr * 2.5, 1.1, k % 2 ? BONE : shade(BONE, -0.25)); }
     // the open tome on its far arm, behind the robe and held out past it (T3: it floats)
-    const bh = up || cast ? [ch[0] - 0.19 * h, ch[1] + 0.13 * h] : [ch[0] - 0.2 * h, ch[1] + 0.15 * h - m.sw * 0.5], tb = t3 ? [ch[0] - 0.29 * h, ch[1] + 0.14 * h - Math.cos(m.ph)] : [bh[0] - 0.05 * h, bh[1]], cov = t3 ? '#2e5436' : t2 ? '#5a3524' : '#7a5230';
+    const bh = [ch[0] + 0.24 * h, ch[1] + (cast ? 0.17 : 0.2) * h - (up || cast ? 0 : m.sw * 0.5)], tb = t3 ? [ch[0] + 0.35 * h, ch[1] + 0.2 * h - Math.cos(m.ph)] : [bh[0] + 0.05 * h, bh[1] - 0.01 * h], cov = t3 ? '#2e5436' : t2 ? '#5a3524' : '#7a5230';
     A.part(g, 'armF'); const eF = ik2(shF, bh, 0.165 * h, 0.16 * h, -1); sleeve(P, shF, eF, bh, 0.045 * h, shade(robe, -0.2), t2 ? '#d8ccb0' : skin, 0.4, h, 0.07);
     A.part(g, 'weaponF'); P.poly([[tb[0] - 0.12 * h, tb[1] - 0.075 * h], [tb[0], tb[1] - 0.045 * h], [tb[0] + 0.12 * h, tb[1] - 0.085 * h], [tb[0] + 0.12 * h, tb[1] + 0.06 * h], [tb[0], tb[1] + 0.1 * h], [tb[0] - 0.12 * h, tb[1] + 0.07 * h]], cov, 0.6); P.p([[tb[0] - 0.1 * h, tb[1] - 0.075 * h], [tb[0], tb[1] - 0.045 * h], [tb[0], tb[1] + 0.07 * h], [tb[0] - 0.1 * h, tb[1] + 0.045 * h]], '#f0e6cc'); P.p([[tb[0] + 0.1 * h, tb[1] - 0.085 * h], [tb[0], tb[1] - 0.045 * h], [tb[0], tb[1] + 0.07 * h], [tb[0] + 0.1 * h, tb[1] + 0.035 * h]], '#cfc1a0');
     for (let k = 0; k < 2; k++) { P.l(tb[0] - 0.075 * h, tb[1] + (-0.03 + k * 0.04) * h, tb[0] - 0.025 * h, tb[1] + (-0.015 + k * 0.04) * h, 0.8, '#7a6a54'); P.l(tb[0] + 0.03 * h, tb[1] + (-0.015 + k * 0.04) * h, tb[0] + 0.075 * h, tb[1] + (-0.035 + k * 0.04) * h, 0.8, '#7a6a54'); }
@@ -514,16 +509,15 @@
     if (!t2) { P.r(hp[0] - 0.09 * h, hp[1] + 0.1 * h, 0.08 * h, 0.07 * h, '#7d6c54'); P.px(hp[0] - 0.09 * h, hp[1] + 0.1 * h, '#2a261e'); }
     A.part(g, 'robe'); P.l(hp[0] - 0.115 * h, hp[1] - 0.045 * h, hp[0] + 0.12 * h, hp[1] - 0.045 * h, 1.6, t2 ? '#33241a' : '#a08c5c'); if (t3) smallSkull(P, hp[0] + 0.03 * h, hp[1] - 0.03 * h, 0.045 * h); else P.l(hp[0] + 0.05 * h, hp[1] - 0.04 * h, hp[0] + 0.06 * h, hp[1] + 0.07 * h, 1, t2 ? BONE : '#a08c5c');
     if (t2) for (let k = 0; k < 6; k++) P.px(ch[0] + (-0.08 + k * 0.035) * h, ch[1] + (-0.06 + Math.sin(k / 5 * PI) * 0.08) * h, k % 2 ? '#f0e6cc' : '#8a7a5c'); // bone beads
-    // the bone wand and near arm (0 = pointing ahead; raised to call: behind the hood)
+    // the bone wand and near arm (0 = pointing ahead), over everything
     const a = cast ? -0.12 : up ? -1.95 : down ? 0.6 : -0.75 + m.sw * 0.1, dx = Math.cos(a), dy = Math.sin(a), L = (t3 ? 0.26 : 0.22) * h; let ember = null;
     const nearArm = () => {
     A.part(g, 'weaponN'); if (!pose.unarmed) { const tip = [hdN[0] + dx * L, hdN[1] + dy * L]; boneAt(P, [hdN[0] - dx * 0.05 * h, hdN[1] - dy * 0.05 * h], tip, 0.022 * h, BONE, 0); if (t2) smallSkull(P, tip[0], tip[1], 0.05 * h); if (t3) for (const s of [-1, 1]) P.l(tip[0], tip[1], tip[0] + dx * 2.4 - dy * s * 1.8, tip[1] + dy * 2.4 + dx * s * 1.8, 1, BONE); ember = [tip[0] + dx * (t2 ? 2.4 : 1.4), tip[1] + dy * (t2 ? 2.4 : 1.4)]; }
     A.part(g, 'armN'); sleeve(P, shN, elN, hdN, 0.05 * h, robe, t2 ? '#d8ccb0' : skin, q, h, 0.09); if (t2) { P.mus(shN[0], shN[1], 0.07 * h, 0.045 * h, 0, shade(robe, -0.2), 0.4); smallSkull(P, shN[0] - 0.01 * h, shN[1] + 0.005 * h, 0.05 * h); }
     };
-    if (up) nearArm();
     A.part(g, 'head'); cowl(P, x, y, hr, robe, 0.5);
     if (!t3) { P.mus(x + hr * 0.42, y + hr * 0.5, hr * 0.56, hr * 0.5, 0, t2 ? BONE : skin, 0, 0.2); P.l(x + hr * 0.2, y + hr * 0.72, x + hr * 0.8, y + hr * 0.7, 0.8, '#4a342c'); P.l(x - hr * 0.1, y + hr * 0.18, x + hr * 1.0, y + hr * 0.14, 1.6, t2 ? shade(BONE, -0.4) : '#1a1214'); }
-    if (!up) nearArm();
+    nearArm();
     A.finish(c, { seed: 133 + tier + (pose.walk || 0), noise: 0.06 });
     eyeN(g, hr); dot(g, x + hr * 0.2, y + hr * 0.12, '#c8ff9a'); eyeF(g, hr); dot(g, x + hr * 0.78, y + hr * 0.12, NECRO); if (t3) { eyeN(g, hr); glow(g, x + hr * 0.2, y + hr * 0.1, NECRO, false); eyeF(g, hr); glow(g, x + hr * 0.82, y + hr * 0.1, NECRO, false); }
     A.part(g, 'weaponN'); if (ember) { glow(g, ember[0], ember[1], NECRO, cast || t3); if (cast || up || down) for (let k = 0; k < (t3 ? 9 : 6); k++) dot(g, ember[0] + (R() - 0.5) * 7, ember[1] + (R() - 0.5) * 7, k % 3 ? NECRO : '#e8ffd8'); }
@@ -542,7 +536,7 @@
     const t2 = tier >= 2, t3 = tier >= 3, h = t3 ? 41 : 39, { c, g, cx, fy, P } = stage(h, 2.9, 1.95, 0.42), glows = [], R = A.rng(151 + tier * 9 + (pose.walk || 0) + (pose.atk || 0) * 5 + (pose.shoot ? 3 : 0)), ice = [];
     const m = posed(pose, h, { build: 1.3, headR: 0.112, stance: 0.06, aw: 0.045, lw: 0.055 }), { chest: ch, hipC: hp, head: hd, hr, shN, shF } = m, [x, y] = hd, cast = m.shot, wind = m.atk === 1, cleave = m.atk === 2, RUNE = '#7ae8ff', q = 0.7;
     const plate = t3 ? '#36425e' : t2 ? '#3c4252' : '#686c76', far = shade(plate, -0.35), trim = t3 ? '#a8e4f4' : t2 ? BONE : '#8a7458', cloak = t3 ? '#33284e' : t2 ? '#7a1c24' : '#5a5456';
-    const grip = cast ? [ch[0] + 0.03 * h, ch[1] + 0.12 * h] : wind ? [ch[0] + 0.02 * h, ch[1] - 0.22 * h] : cleave ? [ch[0] + 0.3 * h, ch[1] + 0.06 * h] : [ch[0] + 0.19 * h, hp[1] - 0.03 * h + m.sw * 0.4], sa = cast ? -2.25 : wind ? -2.4 : cleave ? 0.3 : 0.92 + m.sw * 0.04, L = (t3 ? 0.64 : t2 ? 0.58 : 0.53) * h, dx = Math.cos(sa), dy = Math.sin(sa), at = (l, s = 0) => [grip[0] + dx * l - dy * s, grip[1] + dy * l + dx * s];
+    const grip = cast ? [ch[0] + 0.03 * h, ch[1] + 0.12 * h] : wind ? [ch[0] - 0.13 * h, ch[1] - 0.27 * h] : cleave ? [ch[0] + 0.27 * h, ch[1] + 0.05 * h] : [ch[0] + 0.17 * h, hp[1] - 0.05 * h + m.sw * 0.4], sa = cast ? -2.25 : wind ? -2.4 : cleave ? 0.3 : 0.92 + m.sw * 0.04, L = (t3 ? 0.64 : t2 ? 0.58 : 0.53) * h, dx = Math.cos(sa), dy = Math.sin(sa), at = (l, s = 0) => [grip[0] + dx * l - dy * s, grip[1] + dy * l + dx * s];
     const sword = () => { if (pose.unarmed) return; const gc = t3 ? '#a8e4f4' : t2 ? BONE : '#7a7e88', st = t3 ? '#4a5672' : t2 ? '#565c6c' : '#7e828c', w = (t3 ? 0.052 : 0.046) * h; P.l(...at(-0.13 * h), ...at(0), 1.6, '#3a271c'); P.mus(...at(-0.14 * h), 1.5, 1.4, 0, gc, 0.4);
       const b = [at(0.03 * h, -w), at(L * 0.84, -w * 0.85), at(L), at(L * 0.84, w * 0.85), at(0.03 * h, w)]; P.poly(b, shade(st, -0.3), 0.6); P.p([at(0.03 * h, -w), at(L * 0.84, -w * 0.85), at(L), at(0.03 * h, 0)], shade(st, 0.12)); P.l(...at(0.05 * h, -w * 0.8), ...at(L * 0.84, -w * 0.7), 0.9, t3 ? '#dcf6ff' : '#d2d8e0'); P.l(...at(0.05 * h, w * 0.1), ...at(L * 0.78, w * 0.1), 0.9, shade(st, -0.55));
       P.l(...at(0.02 * h, -0.095 * h), ...at(0.02 * h, 0.095 * h), 1.8, gc); if (t2) for (const s of [-1, 1]) P.l(...at(0.02 * h, s * 0.095 * h), ...at(0.07 * h, s * 0.125 * h), 1.3, gc); if (!t2) { P.px(...at(L * 0.5, w), '#22222a'); P.px(...at(L * 0.68, -w), '#22222a'); }
@@ -558,18 +552,17 @@
     plateAt(P, ch[0], ch[1] - 0.005 * h, 0.17 * h, 0.13 * h, 0.08, plate); P.curve(ch[0] - 0.13 * h, ch[1] + 0.04 * h, ch[0] + 0.02 * h, ch[1] + 0.12 * h, ch[0] + 0.15 * h, ch[1] + 0.03 * h, 1, shade(plate, -0.5)); P.curve(ch[0] + 0.045 * h, ch[1] - 0.11 * h, ch[0] + 0.065 * h, ch[1], ch[0] + 0.045 * h, ch[1] + 0.08 * h, 1, shade(plate, 0.45)); P.l(hp[0] - 0.12 * h, hp[1] - 0.045 * h, hp[0] + 0.13 * h, hp[1] - 0.045 * h, 1.7, '#2e2019'); smallSkull(P, hp[0] + 0.025 * h, hp[1] - 0.045 * h, 0.036 * h);
     if (t2) P.curve(ch[0] - 0.11 * h, ch[1] - 0.09 * h, ch[0] + 0.03 * h, ch[1] - 0.05 * h, ch[0] + 0.13 * h, ch[1] - 0.09 * h, 1.1, trim); else { P.er(ch[0] - 0.05 * h, ch[1] + 0.03 * h, 0.04 * h, 0.04 * h, 0, '#140d10'); P.l(ch[0] - 0.08 * h, ch[1] + 0.02 * h, ch[0] - 0.02 * h, ch[1] + 0.03 * h, 0.9, BONE); P.l(ch[0] - 0.075 * h, ch[1] + 0.045 * h, ch[0] - 0.025 * h, ch[1] + 0.055 * h, 0.9, shade(BONE, -0.2)); P.px(ch[0] + 0.09 * h, ch[1] + 0.02 * h, RUST); P.px(ch[0] + 0.02 * h, ch[1] + 0.07 * h, RUST); P.px(ch[0] - 0.09 * h, ch[1] - 0.05 * h, RUST); }
     if (t3) glows.push([ch[0] + 0.1 * h, ch[1] - 0.02 * h, RUNE], [ch[0] - 0.02 * h, ch[1] - 0.01 * h, RUNE], [ch[0] + 0.05 * h, ch[1] + 0.06 * h, RUNE]);
-    // the sword passes between its two hands; then the near arm and its pauldron (raised to cleave: both behind the helm)
+    // the sword passes between its two hands; then the near arm and its pauldron, over everything
     let e; const blade = () => { A.part(g, 'weaponN', { z: 0.4 }); sword(); }, nearArm = () => {
-    A.part(g, 'armN'); e = ik2(shN, grip, 0.17 * h, 0.17 * h, -1); armOf(P, shN, e, grip, 0.05 * h, plate, shade(plate, -0.1), q, { fore: shade(plate, 0.05), cuff: shade(plate, 0.12) }); P.mus(e[0], e[1], 0.05 * h, 0.046 * h, 0, shade(plate, 0.15), 0.4, 0.4);
+    A.part(g, 'armN'); e = ik2(shN, grip, 0.19 * h, 0.19 * h, wind ? 1 : -1); armOf(P, shN, e, grip, 0.05 * h, plate, shade(plate, -0.1), q, { fore: shade(plate, 0.05), cuff: shade(plate, 0.12) }); P.mus(e[0], e[1], 0.05 * h, 0.046 * h, 0, shade(plate, 0.15), 0.4, 0.4);
     plateAt(P, shN[0] + 0.005 * h, shN[1] + 0.035 * h, 0.075 * h, 0.045 * h, 0.1, shade(plate, -0.12)); if (t2) for (let k = 0; k < 3; k++) P.poly([[shN[0] + (-0.07 + k * 0.045) * h, shN[1] - 0.04 * h], [shN[0] + (-0.095 + k * 0.045) * h, shN[1] - (k === 1 ? 0.17 : 0.14) * h], [shN[0] + (-0.03 + k * 0.045) * h, shN[1] - 0.05 * h]], k % 2 ? shade(trim, -0.2) : trim); plateAt(P, shN[0], shN[1] - 0.005 * h, 0.095 * h, 0.065 * h, 0.05, plate, trim); if (t3) smallSkull(P, shN[0] + 0.005 * h, shN[1] - 0.005 * h, 0.05 * h);
     };
-    if (wind || cast) blade(); if (wind) nearArm();
     // skull and helm
     A.part(g, 'head'); P.seg([ch[0] + 0.02 * h, ch[1] - 0.12 * h], [x - hr * 0.1, y + hr * 0.5], 0.045 * h, 0.04 * h, far); skullAt(P, x, y, hr, BONE, cleave ? 0.3 : 0);
     if (t2) { const hc = t3 ? '#e0e8f0' : '#4a3c40', horn = (s, k, cc) => { P.poly([[x + hr * (s - 0.3), y - hr * 0.7], [x + hr * (s * 1.9 - 0.7), y - hr * 1.35 * k], [x + hr * (s * 1.9 - 1.0), y - hr * 2.7 * k], [x + hr * (s * 1.5 - 0.25), y - hr * 1.75 * k], [x + hr * (s + 0.25), y - hr * 0.95]], cc, 0.4); P.l(x + hr * (s * 1.8 - 0.65), y - hr * 1.4 * k, x + hr * (s * 1.9 - 0.9), y - hr * 2.3 * k, 0.9, shade(cc, 0.35)); }; A.part(g, 'horn', { z: -0.4, mirror: false }); horn(0.6, t3 ? 1.15 : 0.95, shade(hc, -0.25));
       A.part(g, 'head'); P.poly([[x - hr * 1.1, y + hr * 1.1], [x - hr * 1.2, y - hr * 0.45], [x - hr * 0.45, y - hr * 1.25], [x + hr * 0.7, y - hr * 1.1], [x + hr * 1.2, y - hr * 0.3], [x + hr * 1.2, y + hr * 0.7], [x + hr * 0.6, y + hr * 1.25], [x - hr * 0.3, y + hr * 1.3]], shade(plate, -0.22), 0.6); P.mus(x - hr * 0.25, y - hr * 0.45, hr * 0.85, hr * 0.72, -0.2, plate, 0, 0.5); P.p([[x - hr * 0.15, y - hr * 0.12], [x + hr * 1.18, y - hr * 0.2], [x + hr * 1.18, y + hr * 0.22], [x + hr * 0.6, y + hr * 0.28], [x + hr * 0.05, y + hr * 0.24]], '#05060c'); P.l(x + hr * 0.62, y + hr * 0.45, x + hr * 0.6, y + hr * 1.05, 1, '#05060c'); P.l(x - hr * 0.95, y - hr * 0.22, x + hr * 1.1, y - hr * 0.34, 1.1, trim); A.part(g, 'horn', { z: 0.4, mirror: false }); horn(-0.5, t3 ? 1.2 : 1, hc); A.part(g, 'hat'); if (t3) for (let k = 0; k < 3; k++) P.p([[x + hr * (-0.4 + k * 0.45), y - hr * 0.95], [x + hr * (-0.2 + k * 0.45), y - hr * 1.95], [x + hr * (k * 0.45), y - hr * 0.95]], k % 2 ? '#e4faff' : '#a8e4f4'); }
     else { P.mus(x - hr * 0.05, y - hr * 0.72, hr * 0.98, hr * 0.62, 0, '#747882', 0.4, 0.45); P.poly([[x - hr * 1.6, y - hr * 0.18], [x - hr * 0.9, y - hr * 0.6], [x + hr * 0.9, y - hr * 0.62], [x + hr * 1.6, y - hr * 0.28], [x + hr * 0.5, y - hr * 0.2], [x - hr * 0.6, y - hr * 0.12]], '#5a5e68', 0.4); P.px(x + hr * 0.3, y - hr * 0.9, RUST); P.px(x - hr * 0.6, y - hr * 0.7, '#33363e'); }
-    if (!wind && !cast) blade(); if (!wind) nearArm();
+    blade(); nearArm();
     A.finish(c, { seed: 157 + tier + (pose.walk || 0), noise: 0.05, outline: '#0a0810' });
     if (t2) { eyeN(g, hr); glow(g, x + hr * 0.3, y + hr * 0.02, RUNE, t3); eyeF(g, hr); glow(g, x + hr * 0.92, y + hr * 0.02, RUNE, false); } else { eyeN(g, hr); dot(g, x + hr * 0.24, y + hr * 0.08, '#d0f6ff'); eyeF(g, hr); dot(g, x + hr * 0.84, y + hr * 0.08, RUNE); }
     A.part(g, null); for (const [gx, gy, gc] of glows) glow(g, gx, gy, gc, false); for (const [a, b] of ice) dot(g, a, b, R() < 0.5 ? '#e8faff' : RUNE);
@@ -591,20 +584,19 @@
     P.p([[ch[0] + 0.0 * h, ch[1] - 0.11 * h], [ch[0] + 0.105 * h, ch[1] - 0.09 * h], [ch[0] + 0.06 * h, ch[1] + 0.12 * h]], t3 ? '#1a0c12' : '#2a1420'); P.p([[ch[0] + 0.02 * h, ch[1] - 0.12 * h], [ch[0] + 0.1 * h, ch[1] - 0.11 * h], [ch[0] + 0.085 * h, ch[1] - 0.01 * h], [ch[0] + 0.05 * h, ch[1] + 0.02 * h]], '#f6f0f4'); P.e(ch[0] + 0.06 * h, ch[1] - 0.07 * h, 1.1, 1.1, t3 ? '#ff3040' : '#c01828'); P.l(ch[0] - 0.01 * h, ch[1] - 0.1 * h, ch[0] + 0.05 * h, ch[1] + 0.1 * h, 1, shade(coat, 0.35)); // waistcoat, cravat, lapel
     if (t2) for (let k = 0; k < 3; k++) P.px(ch[0] + (0.01 + k * 0.012) * h, ch[1] + (0.03 + k * 0.045) * h, gold); P.l(hp[0] - 0.09 * h, hp[1] - 0.045 * h, hp[0] + 0.095 * h, hp[1] - 0.045 * h, 1.5, t3 ? gold : '#7a1c2c');
     A.part(g, 'cape', { zs: 1 }); if (t2) { const k = t3 ? 1.2 : 0.85; P.poly([[ch[0] - 0.13 * h, ch[1] - 0.06 * h], [x - hr * 1.6 * k, y + hr * (0.4 - k * 0.6)], [x - hr * 1.0, y + hr * 0.5], [x - hr * 0.2, y + hr * 1.35], [ch[0] + 0.02 * h, ch[1] - 0.05 * h]], '#241420', 0.4); P.p([[x - hr * 1.45 * k, y + hr * (0.55 - k * 0.6)], [x - hr * 0.95, y + hr * 0.6], [x - hr * 0.3, y + hr * 1.3], [ch[0] - 0.07 * h, ch[1] - 0.09 * h]], '#b01828'); } // the raised collar
-    // the near arm and the rapier (drawn back to strike: behind the head)
+    // the near arm and the rapier, over everything
     const nearArm = () => {
     A.part(g, 'armN'); armOf(P, shN, elN, hdN, 0.046 * h, sl, skin, q, { cuff: '#f0e8ee' }); if (t2) P.mus(shN[0], shN[1], 0.06 * h, 0.05 * h, 0, t3 ? '#6a1c30' : sl, 0.4, 0.3);
     A.part(g, 'weaponN'); if (!pose.unarmed) { const a = m.wa, dx = Math.cos(a), dy = Math.sin(a); if (!t2) { const a2 = Math.atan2(hdN[1] - elN[1], hdN[0] - elN[0]); for (let k = -1; k <= 1; k++) P.l(hdN[0], hdN[1], hdN[0] + Math.cos(a2 + k * 0.38) * 0.1 * h, hdN[1] + Math.sin(a2 + k * 0.38) * 0.1 * h, 0.95, '#fbf4f6'); }
       else { const L = (t3 ? 0.44 : 0.38) * h; P.l(hdN[0] - dx * 0.05 * h, hdN[1] - dy * 0.05 * h, hdN[0], hdN[1], 1.3, '#2a1a1c'); P.l(hdN[0], hdN[1], hdN[0] + dx * L, hdN[1] + dy * L, 1.3, '#a8aebb'); P.l(hdN[0] - dy * -0.3, hdN[1] - 0.4, hdN[0] + dx * L, hdN[1] + dy * L - 0.3, 0.8, '#ffffff'); P.curve(hdN[0] - dx * 0.06 * h, hdN[1] - dy * 0.06 * h, hdN[0] - dy * 0.07 * h + dx * 1, hdN[1] + dx * 0.07 * h + dy, hdN[0] + dx * 0.05 * h, hdN[1] + dy * 0.05 * h, 1.1, t3 ? gold : '#c8a050'); P.l(hdN[0] + dx * 1.5 + dy * 2, hdN[1] + dy * 1.5 - dx * 2, hdN[0] + dx * 1.5 - dy * 2, hdN[1] + dy * 1.5 + dx * 2, 1.1, t3 ? gold : '#c8a050'); } }
     };
-    if (m.atk === 1) nearArm();
     A.part(g, 'neck'); P.seg([ch[0] + 0.02 * h, ch[1] - 0.1 * h], [x, y + hr * 0.5], 0.035 * h, 0.033 * h, shade(skin, -0.2));
     A.part(g, 'head'); P.mus(x + hr * 0.02, y - hr * 0.1, hr * 0.95, hr * 0.95, 0, skin, 0.4, 0.3); P.p([[x - hr * 0.5, y + hr * 0.3], [x + hr * 0.95, y + hr * 0.1], [x + hr * 0.85, y + hr * 0.75], [x + hr * 0.45, y + hr * 1.15], [x + hr * 0.05, y + hr * 1.0]], shade(skin, -0.1)); P.mus(x + hr * 0.95, y + hr * 0.22, hr * 0.18, hr * 0.24, 0.3, skin); // a narrow jaw, a sharp nose
     P.p([[x - hr * 0.35, y + hr * 0.1], [x - hr * 1.15, y - hr * 0.45], [x - hr * 0.55, y + hr * 0.5]], shade(skin, -0.12)); // pointed ear
     P.p([[x - hr * 0.95, y + hr * 0.45], [x - hr * 1.12, y - hr * 0.45], [x - hr * 0.55, y - hr * 1.15], [x + hr * 0.4, y - hr * 1.15], [x + hr * 0.85, y - hr * 0.8], [x + hr * 0.55, y - hr * 0.75], [x + hr * 0.4, y - hr * 0.42], [x + hr * 0.1, y - hr * 0.72], [x - hr * 0.35, y - hr * 0.55], [x - hr * 0.5, y - hr * 0.05]], '#1c1622'); P.curve(x - hr * 0.8, y - hr * 0.55, x - hr * 0.2, y - hr * 1.1, x + hr * 0.5, y - hr * 0.9, 1, '#5a4e6a'); // slicked hair, a widow's peak
     if (t3) { P.l(x - hr * 0.95, y - hr * 0.62, x + hr * 0.95, y - hr * 0.7, 1.4, gold); P.e(x + hr * 0.5, y - hr * 0.72, 1.1, 1.2, '#ff3040'); }
     P.l(x + hr * 0.1, y - hr * 0.22, x + hr * 0.5, y - hr * 0.1, 1, '#1c1622'); const bite = m.atk === 2; P.l(x + hr * 0.35, y + hr * 0.62, x + hr * 0.85, y + hr * 0.58, bite ? 1.8 : 1, '#7a1020'); P.px(x + hr * 0.4, y + hr * 0.72, '#ffffff'); P.px(x + hr * 0.75, y + hr * 0.72, '#ffffff');
-    if (m.atk !== 1) nearArm();
+    nearArm();
     A.finish(c, { seed: 241 + tier + (pose.walk || 0), noise: 0.05 });
     eyeN(g, hr); dot(g, x + hr * 0.32, y + hr * 0.08, '#ff3040'); eyeF(g, hr); dot(g, x + hr * 0.82, y + hr * 0.04, '#e02030'); loose(g);
     if (t3) { const o = [hdF[0] - 1, hdF[1] + 1]; for (let k = 0; k < 6; k++) dot(g, o[0] + Math.cos(k * 1.05 + m.ph) * 3, o[1] + Math.sin(k * 1.05 + m.ph) * 2.6, k % 2 ? '#ff4050' : '#b01020'); if (!pose.unarmed) glow(g, hdN[0] + Math.cos(m.wa) * 0.44 * h, hdN[1] + Math.sin(m.wa) * 0.44 * h, '#ff3a4a', false); } // blood orbiting its hand
@@ -641,8 +633,8 @@
     A.part(g, 'cape'); P.p([[cx - 1.6 * u, shY - 0.6 * u], [cx + 1.4 * u, shY - 0.4 * u], [cx - 1 * u, bot - 1 * u], [cx - 3.6 * u + wave * 0.6 * u, bot + 1.2 * u], [cx - 5.8 * u + wave * u, bot - 0.4 * u], [cx - 5.6 * u + wave * 0.6 * u, bot - 5 * u], [cx - 4 * u, shY + 3 * u]], robeD);
     for (let k = 0; k < 4; k++) { const x0 = cx - 5.6 * u + k * 1.2 * u + wave * u, y0 = bot - 0.6 * u - (k % 2) * 0.6 * u; P.p([[x0, y0], [x0 + 1 * u, y0], [x0 + 0.2 * u - wave * 0.5 * u, y0 + (1.4 + (k % 3) * 0.6) * u]], shade(robeD, -0.2)); }
     if (t3) for (let k = 0; k < 3; k++) glows.push([cx - 5.6 * u + k * 1.5 * u + wave * u, bot - 2.4 * u, ICE]);
-    // the staff, upright in the far hand (thrust up when it raises the dead)
-    const lift = raise ? 2.8 * u : 0, sx = cx - 3.4 * u, sTop = shY - 7.4 * u - lift, sBot = bot + 1.4 * u - lift;
+    // the staff, upright ahead of it in the far hand (thrust up when it raises the dead)
+    const lift = raise ? 2.8 * u : 0, sx = cx + 5 * u, sTop = shY - 7.4 * u - lift, sBot = bot + 1.4 * u - lift;
     A.part(g, 'weaponF'); P.l(sx, sBot, sx + 0.7 * u, sTop, Math.max(1.4, 0.95 * u), t2 ? '#d6caa8' : '#4e3c2a');
     if (!t2) { P.l(sx + 0.7 * u, sTop, sx - 0.7 * u, sTop - 1.8 * u, Math.max(1, 0.6 * u), '#4e3c2a'); P.l(sx + 0.7 * u, sTop, sx + 2.1 * u, sTop - 1.6 * u, Math.max(1, 0.6 * u), '#4e3c2a'); for (let k = 0; k < 3; k++) P.px(sx + 0.4 * u + k * 0.1 * u, sTop + (3 + k * 3) * u, '#2e2218'); } // gnarled tines, knots
     else { for (let k = 0; k < 3; k++) P.e(sx + 0.4 * u + k * 0.05 * u, sTop + (3.4 + k * 3.2) * u, 0.55 * u, 0.4 * u, boneS); // vertebrae knuckles down the shaft
@@ -652,7 +644,7 @@
     P.p([[crys[0], crys[1] - 1.7 * u], [crys[0] + 0.9 * u, crys[1] - 0.2 * u], [crys[0], crys[1] + 1.2 * u], [crys[0] - 0.9 * u, crys[1] - 0.2 * u]], '#6ac8ec');
     P.p([[crys[0], crys[1] - 1.7 * u], [crys[0] + 0.9 * u, crys[1] - 0.2 * u], [crys[0], crys[1] - 0.1 * u]], '#c8f4ff');
     // far arm on the staff
-    A.part(g, 'armF'); sleeve([cx - 1.2 * u, shY + 0.8 * u], [cx - 2.6 * u, shY + 3.4 * u - lift * 0.5], [sx + 0.4 * u, shY + 4.8 * u - lift], robeD, false);
+    A.part(g, 'armF'); sleeve([cx + 2 * u, shY + 0.9 * u], [cx + 3.6 * u, shY + 4.2 * u - lift * 0.5], [sx - 0.2 * u, shY + 4.6 * u - lift], robeD, false);
     P.e(sx + 0.45 * u, shY + 5 * u - lift, 0.8 * u, 0.75 * u, boneS); // its hand
     // the robe: long and flaring, falling to wisps that drift above the ground
     const hemL = cx - 3.9 * u - wave * 0.5 * u, hemR = cx + 3.8 * u + wave * 0.4 * u;
@@ -677,9 +669,9 @@
     const phy = [cx + 1 * u, shY + 3.2 * u];
     A.part(g, 'eye1'); P.p([[phy[0], phy[1] - 1.7 * u], [phy[0] + 1.25 * u, phy[1]], [phy[0], phy[1] + 1.7 * u], [phy[0] - 1.25 * u, phy[1]]], goldD); P.e(phy[0], phy[1], 0.85 * u, 1.05 * u, PHY);
     // the near arm: a bell sleeve and a skeletal hand, casting
-    const sh0 = [cx + 1.9 * u, shY + 0.9 * u];
-    const wr = cast ? [cx + 7.4 * u, shY + 1.6 * u] : raise ? [cx + 4.2 * u, shY - 4.4 * u] : sweep ? [cx + 6.6 * u, shY + 5.2 * u] : [cx + 3.8 * u, shY + 5 * u + wave * 0.3 * u];
-    const el = raise ? [cx + 3.8 * u, shY - 0.4 * u] : cast ? [cx + 4.4 * u, shY + 2.6 * u] : sweep ? [cx + 4.2 * u, shY + 3.4 * u] : [cx + 3.2 * u, shY + 3 * u];
+    const sh0 = [cx - 1.4 * u, shY + 1 * u]; // (back on the mantle: seen a little from the front)
+    const wr = cast ? [cx + 7.2 * u, shY + 1.8 * u] : raise ? [cx - 3.6 * u, shY - 5.2 * u] : sweep ? [cx + 6.2 * u, shY + 5.4 * u] : [cx + 1.4 * u, shY + 6.3 * u + wave * 0.3 * u];
+    const el = raise ? [cx - 4.4 * u, shY - 0.6 * u] : cast ? [cx + 2.6 * u, shY + 2.9 * u] : sweep ? [cx + 2 * u, shY + 4.2 * u] : [cx - 1.7 * u, shY + 4.4 * u];
     let hd; const da = Math.atan2(wr[1] - el[1], wr[0] - el[0]), nearArm = () => {
     A.part(g, 'armN'); sleeve(sh0, el, wr, robe, true);
     hd = [wr[0] + Math.cos(da) * 0.9 * u, wr[1] + Math.sin(da) * 0.9 * u];
@@ -687,7 +679,6 @@
     for (let k = 0; k < 4; k++) { const fa = da + (k - 1.5) * (cast ? 0.38 : raise ? 0.3 : 0.25) - (raise ? 0.2 : 0), l1 = 1.1 * u, l2 = 0.9 * u, m = [hd[0] + Math.cos(fa) * l1, hd[1] + Math.sin(fa) * l1];
       P.l(hd[0], hd[1], m[0], m[1], 1, k % 2 ? boneS : bone); P.l(m[0], m[1], m[0] + Math.cos(fa + (cast ? 0 : 0.6)) * l2, m[1] + Math.sin(fa + (cast ? 0 : 0.6)) * l2, 1, k % 2 ? boneS : bone); } // long jointed finger bones
     };
-    if (raise) nearArm(); // (thrown up to raise the dead: beside the skull, behind it)
     // the skull: deep sockets, a hinged jaw, teeth; crowned
     A.part(g, 'head'); P.e(hx, hy - hr * 0.1, hr * 1.05, hr * 1.0, bone); // cranium
     P.e(hx + hr * 0.2, hy - hr * 0.55, hr * 0.7, hr * 0.38, shade(bone, 0.12)); // its lit dome
@@ -702,7 +693,7 @@
     A.part(g, 'hat'); P.r(hx - hr * 1.0, cY, hr * 2.05, Math.max(1, hr * 0.42), crownC); P.l(hx - hr * 1.0, cY, hx + hr * 1.0, cY, 1, shade(crownC, 0.3));
     if (t2) for (let k = 0; k < 4; k++) P.p([[hx - hr * 0.95 + k * hr * 0.52, cY], [hx - hr * 0.72 + k * hr * 0.52, cY - hr * (t3 ? (k % 2 ? 1.2 : 1.9) : (k % 2 ? 0.75 : 1.2))], [hx - hr * 0.48 + k * hr * 0.52, cY]], k % 2 ? goldD : crownC);
     glows.push([hx + hr * 0.05, cY + hr * 0.2, t2 ? '#ff4a6a' : '#6a8aff']);
-    if (!raise) nearArm();
+    nearArm();
     A.finish(f.c, { seed: 177 + tier + (pose.walk || 0), noise: 0.07, outline: '#08060e' });
     eyeN(g, hr); glow(g, hx + hr * 0.25, hy + hr * 0.02, ICE, true); eyeF(g, hr); glow(g, hx + hr * 0.88, hy + hr * 0.04, ICE, false); A.part(g, null); // eyes of cold light
     glow(g, phy[0], phy[1], PHY, true);
@@ -717,7 +708,7 @@
     // where the body bends, for the ragdoll (js/ragdoll.js): canvas px from the feet; the robe folds for the legs, the staff hangs loose in the far hand
     const rl = (x, y) => [x - cx, y - fy], fhd = [sx + 0.45 * u, shY + 5 * u - lift], stTop = crys[1] - 1.2 * u;
     const joints = { neck: rl(cx + 0.6 * u, shY), pelvis: rl(cx, shY + 6.4 * u), head: rl(hx, hy - hr * 0.1), hr: hr * 1.15, tw: 2.1 * u, aw: 1.2 * u, robe: true,
-      shF: rl(...sh0), elF: rl(...el), haF: rl(...hd), shB: rl(cx - 1.2 * u, shY + 0.8 * u), elB: rl(cx - 2.6 * u, shY + 3.4 * u - lift * 0.5), haB: rl(...fhd),
+      shF: rl(...sh0), elF: rl(...el), haF: rl(...hd), shB: rl(cx + 2 * u, shY + 0.9 * u), elB: rl(cx + 3.6 * u, shY + 4.2 * u - lift * 0.5), haB: rl(...fhd),
       wpnB: [...rl(sx, sBot), ...rl(sx + 0.7 * u, stTop), 0.7 * u], looseB: true, bodyX: [[...rl(cx - 2 * u, shY + 1 * u), ...rl(cx - 4.4 * u, shY + 6 * u), 1.8 * u], [...rl(cx - 4.4 * u, shY + 6 * u), ...rl(cx - 4.6 * u, bot - 1 * u), 1.4 * u]], headX: [[...rl(hx - hr * 0.9, cY - hr * 0.2), ...rl(hx + hr * 0.9, cY - hr * 0.2), hr * (t3 ? 0.9 : t2 ? 0.6 : 0.35)]] };
     return { c: f.c, ax: cx, ay: fy, h: Math.round(fy - (cY - hr * 0.6)), face: { x: hx + hr * 0.5, y: hy + hr * 0.3, r: hr * 1.6 }, joints };
   }
@@ -740,28 +731,29 @@
     // ---- wings: arm (shoulder → elbow → wrist), four finger struts, scalloped membrane punched with rot holes ----
     const SH = [86, 54];
     const WINGS = {
-      0: { e: [93, 38], w: [72, 14], f: [[32, 6], [16, 26], [22, 46], [42, 58]], root: [64, 55] },
+      0: { e: [68, 39], w: [84, 12], f: [[28, 33], [35, 42], [45, 49], [57, 55]], root: [70, 58] }, // at rest: shut like an umbrella along the ribs, the arm folded back to the elbow, the wrist high over the shoulder
       1: { e: [95, 31], w: [76, 8], f: [[40, 6], [22, 13], [18, 30], [38, 48]], root: [64, 54] },
       2: { e: [76, 66], w: [58, 84], f: [[20, 92], [26, 106], [42, 112], [58, 104]], root: [72, 60] },
     };
     const hsz = () => (t3 ? 2.4 : t2 ? 3.6 : 5.4);
     function drawWing(dx, dy, far) {
-      A.part(g, far ? 'wingF' : 'wingN', { root: [SH[0] + dx, SH[1] + dy], out: wing ? 0.95 : 0.35 }); const d = WINGS[wing], o = (p) => [p[0] + dx, p[1] + dy], sh = o(SH), e = o(d.e), wr = o(d.w), fs = d.f.map(o), root = o(d.root);
+      A.part(g, far ? 'wingF' : 'wingN', { root: [SH[0] + dx, SH[1] + dy], out: wing ? 0.95 : 0.35 }); const d = WINGS[wing], o = (p) => [p[0] + dx, p[1] + dy], sh = o(SH), e = o(d.e), wr = o(d.w), fs = d.f.map(o), root = o(d.root), shut = !wing;
       const bc = far ? boneF : bone, bs = far ? shade(boneF, -0.15) : boneS;
       // membrane on its own layer so rot holes never cut the body behind it
       const [mc, mg] = A.canvas(W, H), MP = A.pen(mg); mg.scale(k, k);
-      const pts = [sh, e, wr];
-      fs.forEach((p, i) => { pts.push(p); const nx = fs[i + 1] || root; pts.push(lerp(lerp(p, nx, 0.5), wr, t3 ? 0.24 : 0.32)); });
+      const pts = shut ? [sh, lerp(lerp(sh, wr, 0.5), e, 0.3), wr] : [sh, e, wr];
+      fs.forEach((p, i) => { pts.push(p); const nx = fs[i + 1] || root; pts.push(lerp(lerp(p, nx, 0.5), wr, shut ? 0.13 : t3 ? 0.24 : 0.32)); });
       pts.push(root);
       MP.p(pts, far ? memF : mem);
-      const inner = [root, sh, e, lerp(wr, fs[fs.length - 1], 0.45)];
+      const inner = shut ? [root, sh, lerp(sh, wr, 0.5), lerp(wr, fs[fs.length - 1], 0.45)] : [root, sh, e, lerp(wr, fs[fs.length - 1], 0.45)];
       MP.p(inner, shade(far ? memF : mem, -0.14)); // membrane nearest the body sits in shadow
-      MP.l(e[0], e[1], lerp(fs[fs.length - 1], root, 0.5)[0], lerp(fs[fs.length - 1], root, 0.5)[1], 1, shade(far ? memF : mem, -0.3)); // fold
+      if (shut) for (let i = fs.length - 1; i >= 0; i--) { const n = fs[i + 1] || root; MP.p([wr, lerp(fs[i], n, 0.55), n], shade(far ? memF : mem, -0.24)); MP.p([wr, fs[i], lerp(fs[i], n, 0.3)], shade(far ? memF : mem, 0.1)); } // the skin hangs between the closed fingers in pleats: each lit under its finger, falling into the shade of the next
+      if (!shut) MP.l(e[0], e[1], lerp(fs[fs.length - 1], root, 0.5)[0], lerp(fs[fs.length - 1], root, 0.5)[1], 1, shade(far ? memF : mem, -0.3)); // fold
       for (let i = 0; i < (t3 ? 1 : t2 ? 4 : 8); i++) { const u1 = Rs(), u2 = Rs() * (1 - u1), q = [inner[0][0] * (1 - u1 - u2) + inner[2][0] * u1 + inner[3][0] * u2, inner[0][1] * (1 - u1 - u2) + inner[2][1] * u1 + inner[3][1] * u2];
         mg.clearRect(q[0], q[1], 1.5 + Rs() * hsz(), 1.2 + Rs() * hsz() * 0.7); }
-      for (let i = 0; i < fs.length; i++) MP.l(wr[0], wr[1], (fs[i][0] + (fs[i + 1] || root)[0]) / 2, (fs[i][1] + (fs[i + 1] || root)[1]) / 2, 1, shade(far ? memF : mem, -0.25)); // membrane folds
+      if (!shut) for (let i = 0; i < fs.length; i++) MP.l(wr[0], wr[1], (fs[i][0] + (fs[i + 1] || root)[0]) / 2, (fs[i][1] + (fs[i + 1] || root)[1]) / 2, 1, shade(far ? memF : mem, -0.25)); // membrane folds
       const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
-      const holes = t3 ? 5 : t2 ? 14 : 30, hs = t3 ? 2.4 : t2 ? 3.6 : 5.4;
+      const holes = (t3 ? 5 : t2 ? 14 : 30) * (shut ? 0.45 : 1), hs = t3 ? 2.4 : t2 ? 3.6 : 5.4;
       for (let i = 0; i < holes; i++) { const hx = x0 + Rs() * bw, hy = y0 + Rs() * bh; mg.clearRect(hx, hy, 1.4 + Rs() * hs, 1.2 + Rs() * hs * 0.6); }
       // ragged trailing edge: bite notches near each scallop
       // ragged trailing edge: rot tears running from each scallop toward the wrist (long strips at T1, nicks at T3)
@@ -770,6 +762,11 @@
         for (let j = 0; j < (t3 ? 1 : t2 ? 2 : 3); j++) { const s = lerp(m, lerp(p, nx, 0.25 + j * 0.25), 0.5), e2 = lerp(s, wr, t3 ? 0.08 : t2 ? 0.22 : 0.42);
           mg.lineWidth = t3 ? 1.2 : 1.6 + Rs(); mg.beginPath(); mg.moveTo(s[0], s[1]); mg.lineTo(e2[0], e2[1]); mg.stroke(); } });
       mg.globalCompositeOperation = 'source-over';
+      for (const q of fs) MP.l(wr[0], wr[1], q[0], q[1], 1, far ? memF : mem); // (every strip of skin hangs on its finger)
+      { const w = mc.width, h = mc.height, im = mg.getImageData(0, 0, w, h), D = new Uint32Array(im.data.buffer), keep = new Uint8Array(w * h), st = [], pd = mc._pad || [0, 0], at = (p) => Math.min(h - 1, Math.max(0, Math.round(p[1] * k) + pd[1])) * w + Math.min(w - 1, Math.max(0, Math.round(p[0] * k) + pd[0])); // scraps torn clean off are gone
+        for (const p of [wr, sh, ...fs.map((q) => lerp(wr, q, 0.5))]) { const i0 = at(p); for (const i of [i0, i0 + 1, i0 - 1, i0 + w, i0 - w]) if (D[i] && !keep[i]) { keep[i] = 1; st.push(i); } }
+        while (st.length) { const i = st.pop(); for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < D.length && !keep[j] && (D[j] >>> 24) > 90) { keep[j] = 1; st.push(j); } }
+        for (let i = 0; i < D.length; i++) if (!keep[i]) D[i] = 0; mg.save(); mg.setTransform(1, 0, 0, 1, 0, 0); mg.putImageData(im, 0, 0); mg.restore(); }
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(mc, 0, 0); g.restore();
       // bones on top of the membrane
       boneLimb(P, sh[0], sh[1], e[0], e[1], 3.4, bs); boneLimb(P, e[0], e[1], wr[0], wr[1], 2.8, bc);
@@ -780,7 +777,7 @@
       if (t3) { P.e(sh[0], sh[1], 5, 4, far ? shade(PLATE, -0.2) : PLATE); P.p([[sh[0] - 3, sh[1] - 2], [sh[0] - 6, sh[1] - 9], [sh[0], sh[1] - 3]], far ? PLATE : PLATEL); } // pauldron
     }
     g.save(); g.scale(k, k);
-    drawWing(14, -3, true);
+    drawWing(wing ? 14 : 6, wing ? -3 : -5, true);
     // ---- far legs ----
     // a long bone: a dark edge, a waisted shaft lit along the top, two knuckles at each end
     const OLB = '#241a1a', longBone = (a, z, w, col) => { const dx = z[0] - a[0], dy = z[1] - a[1], LL = Math.hypot(dx, dy) || 1, nx = -dy / LL, ny = dx / LL, kn = (p, r, c2) => { P.e(p[0] + nx * w * 0.34, p[1] + ny * w * 0.34, r, r, c2); P.e(p[0] - nx * w * 0.34, p[1] - ny * w * 0.34, r, r, c2); };

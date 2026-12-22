@@ -7,10 +7,10 @@ G.PASSIVES = G.PASSIVES || {};   // id -> { onStart, onTick, onHit, onKill, onDe
 G.RARITIES = [
   { id: 'common',    name: 'Common',    color: '#9aa0a6', weight: 50, price: 3 },
   { id: 'uncommon',  name: 'Uncommon',  color: '#4cc05a', weight: 28, price: 5 },
-  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 15, price: 8 },
+  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 15.25, price: 8 },
   { id: 'epic',      name: 'Epic',      color: '#b04dff', weight: 5,  price: 12 },
-  { id: 'legendary', name: 'Legendary', color: '#ffc531', weight: 1.75, price: 18 },
-  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 0.25, price: 30 }, // v0.9.16 odds: 50 / 28 / 15 / 5 / 1.75 / 0.25
+  { id: 'legendary', name: 'Legendary', color: '#ffc531', weight: 1.5, price: 18 },
+  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 0.25, price: 30 }, // odds: 50 / 28 / 15.25 / 5 / 1.5 / 0.25 (v0.9.24: legendaries 1.75 -> 1.5, the difference went to the rares)
 ];
 G.RAR = Object.fromEntries(G.RARITIES.map((r, i) => [r.id, Object.assign(r, { idx: i })]));
 
@@ -162,6 +162,12 @@ G.shieldBlocks = (def, tier) => G.hasShield(def, tier) && def.rarity !== 'common
 G.ARMOR = { knee: 50, cap: 90, soft: 60 }; // soft: how slowly the curve bends toward the cap past the knee
 G.armorPct = (a) => { const A = G.ARMOR; a = Math.max(0, a || 0); return a <= A.knee ? a : A.knee + (A.cap - A.knee) * (1 - Math.exp(-(a - A.knee) / A.soft)); };
 G.armorLabel = (a) => { a = Math.round(a); return a <= G.ARMOR.knee ? a + '%' : `${a} (${Math.round(G.armorPct(a))}%)`; }; // "35%", or "100 (73%)" past the knee
+// what a card takes of your team size: its unit's cost; a legendary takes two more with every tier up (6 / 8 / 10),
+// an epic one more at tier 3, a mythic 11.
+// Money units (def.econ) stay at their own cost, and an enemy army's budget still counts the plain def.cost (js/run.js)
+G.costOf = (card) => { const d = card && G.UNITS[card.id]; return d ? G.costAt(d, card.tier || 1) : 0; };
+G.MYTHIC_TEAM = 11; G.LEGEND_STEP = 2;
+G.costAt = (d, tier) => (d.rarity === 'mythic' ? G.MYTHIC_TEAM : (d.cost || 0) + (d.rarity === 'legendary' && !d.econ && !d.enemyOnly ? G.LEGEND_STEP * Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'epic' && !d.econ && !d.enemyOnly && tier >= 3 ? 1 : 0));
 G.tierStats = (def, tier) => {
   tier = Math.max(1, Math.min(3, tier || 1));
   const m = (def.tierMul && def.tierMul[tier - 1]) || [1, 1.6, 2.5][tier - 1];

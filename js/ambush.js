@@ -102,5 +102,5 @@
   const col = () => { const n = RN.s.map && RN.s.map.nodes.find((q) => q.id === RN.s.node); return n ? n.col : 3; };
   const add = G.addEvent || ((e) => { (G.EVENTS = G.EVENTS || []).push(e); });
   add({ id: 'ambush', name: 'Ambush', weight: 15, kind: 'bad', scene: () => G.BattleScene('ambush', col()) });
-  add({ id: 'mimic', name: 'Supply Cache', weight: 4.5, kind: 'bad', scene: () => G.EventScene({ mimic: true }) });
+  add({ id: 'mimic', name: 'Supply Cache', weight: 4.5, kind: 'bad', scene: (keep) => G.EventScene({ mimic: true, keep }) });
 })();

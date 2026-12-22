@@ -763,9 +763,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       c.fillStyle = '#140c10'; star(R1 + 1.2, R2 + 0.9); c.fill(); c.fillStyle = red ? '#e8243e' : '#f0b41c'; star(R1, R2); c.fill();
       c.fillStyle = red ? '#ff8a9a' : '#ffe680'; star(R1 * 0.5, R2 * 0.5); c.fill(); c.fillStyle = red ? '#fff0f2' : '#fffbe0'; c.fillRect(Math.round(sx0 - 1), Math.round(sy0 - R1 * 0.45), 1, 1); };
     if (mini) {
-      if (!spell) { const cr = Math.max(4, Math.round(w * 0.17)), ccx = ax + aw - cr, ccy = ay + cr; // the cost alone, tucked in the corner
-        c.fillStyle = '#140c10'; c.beginPath(); c.arc(ccx, ccy, cr + 1, 0, 7); c.fill(); c.fillStyle = '#2f62e0'; c.beginPath(); c.arc(ccx, ccy, cr, 0, 7); c.fill();
-        G.txt(c, String(def.cost), ccx, ccy + 0.5, '#fff', Math.max(5, cr * 1.5), 'center', false); }
+      if (!spell) { const bw = Math.max(7, w * 0.4); G.drawTeamBanner(c, ax + aw - bw / 2 - 1.5, ay + 1.5, bw, G.costAt(def, tier)); } // the cost alone, hung in the corner
     } else if (spell) {
       // the headline follows the spell's tier (js/spells.js); spells show tier pips like units
       const col = G.spellColor ? G.spellColor(def) : def.kind === 'heal' ? '#8affa0' : def.kind === 'buff' ? '#ffb07a' : '#ffd27a';
@@ -780,14 +778,8 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       drawStats(c, st, def, w, h, ax, ay, aw, ah, NUM, k, style);
       if (def.rarity !== 'mythic' && !(def.rarity === 'legendary' && tier >= 3)) pips(Math.max(6, Math.round(w * 0.09)));
       else starMark(def.rarity === 'mythic'); // a mythic has no tiers: a single red star sits where the tier diamonds go; a legendary at its top tier earns a gold one
-      // the team-size dot, nudged off the window's corner notch when it would touch it
-      const cr = Math.max(5, Math.round(NUM * 0.64)), dd = Math.max(0, (S.rn + 0.8 + cr + 1) / Math.SQRT2 - (cr + 1)), ccx = ax + aw - cr - 1 - dd, ccy = ay + cr + 1 + dd;
-      c.fillStyle = '#140c10'; c.beginPath(); c.arc(ccx, ccy, cr + 1, 0, 7); c.fill();
-      c.fillStyle = '#2f62e0'; c.beginPath(); c.arc(ccx, ccy, cr, 0, 7); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc(ccx - cr * 0.25, ccy - cr * 0.3, cr * 0.45, 0, 7); c.fill();
-      { const fs = Math.min(NUM, cr * 1.55), str = String(def.cost); c.font = `700 ${fs}px ${G.FONT}`; c.textBaseline = 'middle'; const m = c.measureText(str);
-        const dy = m.actualBoundingBoxAscent != null ? (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2 : -fs * 0.08; // centre the digits' ink, not the font's em box
-        G.txt(c, str, ccx, ccy - dy, '#fff', fs, 'center', false); }
+      // how much of the team it takes: a small war banner hung in the art window's top right corner (js/teamsize.js), clear of its notch
+      { const bw = Math.max(9, NUM * 1.55), dd = Math.max(0, S.rn * 0.6); G.drawTeamBanner(c, ax + aw - bw / 2 - 2.2 - dd, ay + 2 + dd * 0.6, bw, G.costAt(def, tier)); }
       if (st.count > 1 && !o.noCount) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);
     }
     if (o.label) { // a note laid on the card (EVOLVES, why it can't be taken): a dark tab at the foot of the art, fitted inside the opening

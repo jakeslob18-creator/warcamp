@@ -47,7 +47,7 @@
     api.S.play('pack');
     ground(api, { draw(ctx, now) {
       const a = now - t0; if (a > END) return false;
-      const fade = a < spawnAt + 0.55 ? 1 : Math.max(0, 1 - (a - spawnAt - 0.55) / (END - spawnAt - 0.55));
+      const fade = 0.6 * (a < spawnAt + 0.55 ? 1 : Math.max(0, 1 - (a - spawnAt - 0.55) / (END - spawnAt - 0.55))); // (0.6: see-through, like every spell's emblem: VEIL in js/spellfx.js)
       const p1 = clamp(a / 0.45, 0, 1), p2 = clamp((a - 0.1) / 0.45, 0, 1), p3 = clamp((a - 0.28) / 0.38, 0, 1), rot = a * 0.7;
       const pulse = a > 0.6 ? 0.75 + 0.25 * Math.sin((a - 0.6) * 14) : 1, flare = Math.max(0, 1 - Math.abs(a - spawnAt) / 0.22);
       sq(ctx, x, y, () => {

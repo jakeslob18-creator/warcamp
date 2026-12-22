@@ -391,9 +391,9 @@
     const wName = sp.weapon && sp.weapon(T), pole = /spear|lance|pike|pitchfork|trident|javelin|halberd|glaive/.test(wName || '');
     if (thr === 1) wa = pole ? -0.18 : -2.75; // cocked behind the head: a spear held level over the shoulder, anything else laid back
     const armL = 6 * u * (sp.armK || 1), aw = 1.9 * u * b * (sp.armW || 1);
-    const armA = thr === 2 ? 0 : atk === 2 ? Math.min(0.55, wa + 1.25) : wa + 1.25;
+    const armA = thr === 2 ? 0 : atk === 2 ? Math.min(/totem/.test(wName || '') ? 0.15 : 0.55, wa + 1.25) : atk === 1 && !thr && /totem/.test(wName || '') ? Math.max(-0.42, wa + 1.25) : wa + 1.25; // (a staff is thrust up ahead of the face, never across it)
     // a near arm that would swing up across the face goes up past the back of the head instead, the hand behind the crown (raised)
-    const raised = thr === 1 || (!thr && (atk === 1 || blk) && !!wName && !/bow|totem/.test(wName) && Math.sin(armA + 0.4) * 0.5 + Math.sin(armA - 0.3) * 0.52 < -0.28), both = wName === 'bigbomb', reach = raised && !thr ? (sp.species === 'gob' ? 1.4 : wName === 'mallet' ? 1.35 : 1) : thr === 2 ? 1.12 : thr === 1 && pole ? 1.25 : 1; // (reach: over a big crown, so the fist and a short blade still show)
+    const raised = thr === 1 || (!thr && (atk === 1 || blk) && !!wName && !/bow|totem/.test(wName) && Math.sin(armA + 0.4) * 0.5 + Math.sin(armA - 0.3) * 0.52 < -0.28), both = wName === 'bigbomb', reach = raised && !thr ? (sp.species === 'gob' ? 1.4 : wName === 'mallet' ? 1.35 : 1) : atk === 1 && !thr && /totem/.test(wName || '') ? 1.2 : thr === 2 ? 1.12 : thr === 1 && pole ? 1.25 : 1; // (reach: over a big crown, so the fist and a short blade still show)
     const eA = thr === 1 ? (pole ? -2.1 : -2.75) : raised ? (both ? -1.75 : -2.2) : armA + 0.4, hA = thr === 1 ? (pole ? -1.5 : -1.75) : raised ? (both ? -1.45 : -1.5) : armA - 0.3; // (a throw: elbow back at shoulder height, hand up behind the head; then whipped through to the front)
     let ex = fsx + Math.cos(eA) * armL * 0.5 * reach, ey = shY + Math.sin(eA) * armL * 0.5 * reach;
     let hxf = ex + Math.cos(hA) * armL * 0.52 * reach, hyf = ey + Math.sin(hA) * armL * 0.52 * reach;
@@ -891,7 +891,8 @@
       P.se(kx, ky, 2.4 * s, 2.4 * s, T >= 2 ? C.iron : C.ironD); P.limb(kx, ky, fx, fy - 3 * s, 4 * s, col);
       planks(P, fx - 4.4 * s, fy - 3.6 * s, 9 * s, 3.6 * s, front ? C.woodD : shade(C.woodD, -0.2), 2, true); if (T >= 2) rivets(P, fx - 4 * s, fy - 3 * s, 8 * s, 3, C.stud); };
     mk(P, 'legF'); leg(-sw * 4 * s - 3 * s, false);
-    mk(P, 'armF', { out: 0.25, root: [cabX + 2 * s, cabY + 5 * s] }); P.limb(cabX + 2 * s, cabY + 5 * s, cabX - 3 * s, cabY + 12 * s + sw * s, 3 * s, shade(wood, -0.3));
+    { const fx = cabX + cabW - 2.5 * s, fyy = cabY + 5.5 * s, hx = cabX + cabW + (atk === 1 ? 5.5 : 4) * s, hy = cabY + (atk === 1 ? 9.5 : 12.5) * s - sw * s; // the far arm: from behind the front edge of the cab, a stub with an iron knuckle
+      mk(P, 'armF', { out: 0.25, root: [fx, fyy] }); P.limb(fx, fyy, hx, hy, 3 * s, shade(wood, -0.3)); P.se(hx, hy, 2.3 * s, 2.1 * s, shade(C.iron, -0.35)); }
     mk(P, 'legN'); leg(sw * 4 * s + 3 * s, true);
     mk(P, 'body', { zs: 1.25 }); planks(P, cabX, cabY, cabW, cabH, wood, 4);
     P.r(cabX - 1 * s, cabY - 1.4 * s, cabW + 2 * s, 2 * s, C.woodD);
@@ -901,11 +902,11 @@
     if (T >= 2) { P.e(cabX + cabW + 0.4 * s, cabY + 3 * s, 1.4 * s, 1.4 * s, '#fff0a0'); P.r(cabX + cabW - 0.8 * s, cabY + 1.6 * s, 1.4 * s, 2.8 * s, C.ironD); }
     const pl = pilot(P, cabX + cabW * 0.45, cabY - 2.8 * s, s, T, atk, sw);
     if (T >= 3) { mk(P, 'flat'); const x = cabX - 0.5 * s, top = cabY - 18 * s; P.l(x, cabY, x, top, 1.2, C.woodD); P.p([[x, top + 0.5 * s], [x - 5 * s, top + 1.6 * s + sw * 0.6 * s], [x, top + 4 * s]], '#2a7a2a'); }
-    // (wound up, the hammer stands straight up ahead of the pilot, clear of his face)
-    const sa = atk === 1 ? -1.36 : atk === 2 ? 0.9 : 0.2 + sw * 0.15, shx = cabX + cabW - 2 * s, shy = cabY + 5 * s;
-    const ex = shx + Math.cos(sa) * 8 * s, ey = shy + Math.sin(sa) * 8 * s;
-    mk(P, 'armN', { z: 1.05 }); P.se(shx, shy, 2.6 * s, 2.6 * s, C.iron);
-    P.limb(shx, shy, ex, ey, 3.4 * s, wood); P.l(shx, shy, ex, ey, 1.2 * s, T >= 2 ? C.steel : C.ironD);
+    // (the near arm sits on the back half of the cab, in front of it all; wound up, the hammer stands up behind the pilot, clear of his face)
+    const sa = atk === 1 ? -2 : atk === 2 ? 0.6 : 0.1 + sw * 0.1, shx = cabX + 5.5 * s, shy = cabY + 4.4 * s, aL = (atk === 1 ? 13 : atk === 2 ? 21 : 18.5) * s; // (a ram: it shoots out on the strike)
+    const ex = shx + Math.cos(sa) * aL, ey = shy + Math.sin(sa) * aL;
+    mk(P, 'armN', { z: 1.05, t: 0.6 }); { const o = shade(wood, -0.6); P.l(shx, shy, ex, ey, 5.4 * s, o); P.e(shx, shy, 3.6 * s, 3.6 * s, o); } mk(P, 'armN', { z: 1.05 }); P.se(shx, shy, 2.8 * s, 2.8 * s, C.iron); // (a dark contour, so the arm stands off the planks)
+    P.limb(shx, shy, ex, ey, 3.6 * s, shade(wood, 0.16)); P.l(shx, shy, ex, ey, 1.2 * s, T >= 2 ? C.steel : C.ironD);
     const hl = (T >= 3 ? 7 : T >= 2 ? 6 : 5) * s, hw = (T >= 3 ? 4.2 : 3.4) * s, [nx, ny] = ang(sa + Math.PI / 2), [dx, dy] = ang(sa);
     const hp = [[ex - nx * hl * 0.5 - dx * hw * 0.5, ey - ny * hl * 0.5 - dy * hw * 0.5], [ex + nx * hl * 0.5 - dx * hw * 0.5, ey + ny * hl * 0.5 - dy * hw * 0.5], [ex + nx * hl * 0.5 + dx * hw * 0.5, ey + ny * hl * 0.5 + dy * hw * 0.5], [ex - nx * hl * 0.5 + dx * hw * 0.5, ey - ny * hl * 0.5 + dy * hw * 0.5]];
     mk(P, 'weaponN', { z: 1.05, t: 9, zs: 1.1 }); P.p(hp, T >= 3 ? C.iron : C.woodL);
@@ -1130,7 +1131,7 @@
       if (front) rivets(P, fx - 6 * s, fy - 3.4 * s, 14 * s, 5, C.stud); };
     mk(P, 'legF', { z: -0.75 }); leg(-sw * 7 * s - 6 * s, false);
     // shoulder cannons: one on each shoulder, aimed forward; the shoot frame kicks them back with a muzzle flash
-    const can = (front) => { const rx = (front ? bX + bW - 9 * s : bX + 4 * s) + (shot ? -2.4 * s : 0), ry = bodyY - (front ? 2.5 : 8.5) * s, L = front ? 20 * s : 17 * s, R = front ? 3.4 * s : 3 * s, ca = shot ? -0.1 : -0.04, [dx, dy] = ang(ca);
+    const can = (front) => { const rx = (front ? bX + 11 * s : bX + bW - 8 * s) + (shot ? -2.4 * s : 0), ry = bodyY - (front ? 3 : 6) * s, L = front ? 23 * s : 18 * s, R = front ? 3.4 * s : 3 * s, ca = shot ? -0.1 : -0.04, [dx, dy] = ang(ca);
       P.se(rx, ry + 2 * s, 4.6 * s, 3.6 * s, front ? C.ironD : shade(C.ironD, -0.3)); // the mount
       P.l(rx, ry, rx + dx * L, ry + dy * L, R * 2, front ? iron : shade(iron, -0.3)); P.l(rx, ry - R * 0.5, rx + dx * L, ry + dy * L - R * 0.5, 1.2, front ? C.steel : C.steelD);
       for (const f of [0.3, 0.97]) P.l(rx + dx * L * f, ry + dy * L * f - R * 1.25, rx + dx * L * f, ry + dy * L * f + R * 1.25, 2 * s, band);
@@ -1140,11 +1141,12 @@
     for (let k = 0; k < 3; k++) { const x = bX - 1 * s + k * 4.4 * s, top = bodyY - (12 + k * 2.5) * s; P.r(x, top, 3.2 * s, bodyY - top + 3 * s, k === 1 ? C.iron : C.ironD); P.r(x - 0.8 * s, top, 4.8 * s, 1.8 * s, k === 1 ? C.ironD : C.iron); if (T >= 2) P.r(x - 0.3 * s, top + 4 * s, 3.8 * s, 1.2 * s, band); smoke(P, x + 1.6 * s, top - 1.8 * s, s, ph + k, 1); stk.push([x + 1.6 * s - cx, top - 1.8 * s - fy]); }
     // the back arm (behind the body)
     const arm = (front) => {
-      const shx = front ? bX + bW - 3 * s : bX + 6 * s, shy = bodyY + 7 * s;
-      const a1 = atk === 1 ? (front ? -2.35 : 1.0) : atk === 2 ? (front ? 0.35 : 1.25) : shot ? (front ? 1.15 : 1.35) : (front ? 1.05 : 1.45) + (front ? 1 : -1) * sw * 0.12;
+      const shx = front ? bX + 9.5 * s : bX + bW - 4 * s, shy = bodyY + 7 * s; // (the near shoulder on the back half of the hull, the far one behind its front edge)
+      const a1 = atk === 1 ? (front ? -2.35 : 1.0) : atk === 2 ? (front ? 0.8 : 1.5) : (front ? 1.38 : 1.5) + (front ? 1 : -1) * sw * 0.12;
       const L1 = 17 * s, ex = shx + Math.cos(a1) * L1, ey = shy + Math.sin(a1) * L1;
-      const a2 = atk === 1 ? (front ? -1.4 : 0.6) : atk === 2 ? (front ? 0.95 : 0.9) : (front ? 0.25 : 0.6);
-      const L2 = 16 * s, hx = ex + Math.cos(a2) * L2, hy = ey + Math.sin(a2) * L2, col = front ? iron : shade(iron, -0.3);
+      const a2 = atk === 1 ? (front ? -1.4 : 0.6) : atk === 2 ? (front ? 0.45 : 0.8) : (front ? 0.3 : 0.7);
+      const L2 = 16 * s, hx = ex + Math.cos(a2) * L2, hy = ey + Math.sin(a2) * L2, col = front ? shade(iron, 0.08) : shade(iron, -0.3);
+      if (front) { const o = shade(iron, -0.62); mk(P, 'armN', { z: 1.1, t: 0.6 }); P.l(shx, shy, ex, ey, 10.6 * s, o); P.l(ex, ey, hx, hy, 11.4 * s, o); P.e(ex, ey, 5.6 * s, 5.6 * s, o); P.l(hx, hy, hx + Math.cos(a2) * 1.6 * s, hy + Math.sin(a2) * 1.6 * s, 14 * s, o); mk(P, 'armN', { z: 1.1 }); } // a dark contour, so the arm stands off the hull
       P.se(shx, shy, 7 * s, 7 * s, front ? plate : shade(plate, -0.28));
       P.limb(shx, shy, ex, ey, 8 * s, col); P.l(shx, shy - 1.5 * s, ex, ey - 1.5 * s, 1.6 * s, front ? C.steel : C.steelD);
       P.se(ex, ey, 4.4 * s, 4.4 * s, front ? plate : shade(plate, -0.28)); P.se(ex, ey, 1.6 * s, 1.6 * s, band);
@@ -1166,11 +1168,11 @@
     for (let k = 0; k < 4; k++) rivets(P, bX + 2 * s, bodyY + 2.4 * s + k * bH / 4, bW - 2 * s, 8, T >= 3 ? C.goldL : C.stud);
     P.r(bX + 1 * s, bodyY + bH * 0.5 - 1 * s, bW, 2 * s, band);
     // furnace grille
-    const gx0 = bX + bW * 0.45, gy0 = bodyY + bH * 0.58; P.r(gx0, gy0, 11 * s, 7.5 * s, C.ironD); P.r(gx0 + 1.2 * s, gy0 + 1.2 * s, 8.6 * s, 5.1 * s, '#ff8a20'); P.r(gx0 + 2.4 * s, gy0 + 2.6 * s, 6 * s, 2.4 * s, C.fireL);
-    for (let k = 0; k < 4; k++) P.r(gx0 + 1.2 * s + k * 2.4 * s, gy0 + 1.2 * s, 1, 5.1 * s, C.ironD);
+    const gx0 = bX + 18.5 * s, gy0 = bodyY + 14.6 * s; P.r(gx0, gy0, 13 * s, 5.8 * s, C.ironD); P.r(gx0 + 1.2 * s, gy0 + 0.9 * s, 10.6 * s, 4 * s, '#ff8a20'); P.r(gx0 + 2.4 * s, gy0 + 2 * s, 8 * s, 1.8 * s, C.fireL); // (under the cab, over the near forearm)
+    for (let k = 0; k < 5; k++) P.r(gx0 + 1.2 * s + k * 2.4 * s, gy0 + 0.9 * s, 1, 4 * s, C.ironD);
     cog(P, bX + 7 * s, bodyY + bH - 6 * s, 3.8 * s, T >= 2 ? C.gold : C.iron);
     // the cockpit: a riveted porthole in the upper chest with the goblin war-chief at the levers behind thick glass
-    const cbX = bX + 7 * s, cbY = bodyY + 2.5 * s, cW = 14 * s, cH = 10.5 * s;
+    const cbX = bX + 18 * s, cbY = bodyY + 2.5 * s, cW = 14 * s, cH = 10.5 * s; // (in the front half, ahead of the near shoulder)
     P.r(cbX - 1.2 * s, cbY - 1.2 * s, cW + 2.4 * s, cH + 2.4 * s, band); P.r(cbX, cbY, cW, cH, '#2a343a');
     const pl = pilot(Object.assign({}, P, { part: null }), cbX + 6 * s, cbY + 3.6 * s, s, Math.max(2, T), atk, sw); // (behind the glass: part of the hull)
     P.l(cbX + cW * 0.62, cbY + 0.8 * s, cbX + cW * 0.9, cbY + cH * 0.55, 1, '#d8f0ff'); P.l(cbX + cW * 0.78, cbY + 0.8 * s, cbX + cW - 0.6 * s, cbY + 3 * s, 1, '#d8f0ff'); // glass glints
@@ -1185,14 +1187,14 @@
     // spikes along the shoulders at T2+
     mk(P, 'spine', { z: 0.6, mirror: true });
     if (T >= 2) for (let k = 0; k < 4; k++) P.p([[bX + 4 * s + k * 7 * s, bodyY + 0.4 * s], [bX + 6 * s + k * 7 * s, bodyY - 4 * s], [bX + 8 * s + k * 7 * s, bodyY + 0.4 * s]], C.steel);
+    // T3 war banner on a pole behind the cab
+    if (T >= 3) { mk(P, 'flat'); const x = bX + 3 * s, top = bodyY - 30 * s; P.l(x, bodyY, x, top, 1.6 * s, C.woodD); P.p([[x, top + 1 * s], [x - 10 * s, top + 3 * s + sw * s], [x - 7 * s, top + 6 * s], [x - 10.5 * s, top + 9 * s + sw * s], [x, top + 10 * s]], '#2a7a2a'); P.px(x - 4 * s, top + 5 * s, C.bone); P.px(x - 5 * s, top + 5 * s, C.bone); }
     mk(P, 'legN', { z: 0.75 }); leg(sw * 7 * s + 6 * s, true);
     mk(P, 'weaponN', { z: 0.72, t: 9, zs: 1 }); can(true);
     mk(P, 'armN', { z: 1.1 }); arm(true); mk(P, 'armN', { z: 1.2 });
-    { const px = bX + bW - 3 * s, py = bodyY + 5 * s; P.p([[px - 8 * s, py - 2 * s], [px + 6 * s, py - 3.6 * s], [px + 8.5 * s, py + 3.5 * s], [px - 6 * s, py + 4.5 * s]], plate);
+    { const px = bX + 9 * s, py = bodyY + 5 * s; P.p([[px - 8 * s, py - 2 * s], [px + 6 * s, py - 3.6 * s], [px + 8.5 * s, py + 3.5 * s], [px - 6 * s, py + 4.5 * s]], plate);
       P.l(px - 7.5 * s, py - 1.6 * s, px + 6 * s, py - 3 * s, 1.4 * s, shade(plate, 0.22)); P.r(px - 6 * s, py + 2.4 * s, 13 * s, 1.4 * s, band); rivets(P, px - 6 * s, py + 0.6 * s, 12 * s, 4, C.stud);
       if (T >= 2) P.p([[px - 1 * s, py - 3 * s], [px + 1 * s, py - 8.5 * s], [px + 3 * s, py - 3.4 * s]], C.steel); } // a pauldron over the shoulder joint
-    // T3 war banner on a pole behind the cab
-    if (T >= 3) { mk(P, 'flat'); const x = bX + 3 * s, top = bodyY - 30 * s; P.l(x, bodyY, x, top, 1.6 * s, C.woodD); P.p([[x, top + 1 * s], [x - 10 * s, top + 3 * s + sw * s], [x - 7 * s, top + 6 * s], [x - 10.5 * s, top + 9 * s + sw * s], [x, top + 10 * s]], '#2a7a2a'); P.px(x - 4 * s, top + 5 * s, C.bone); P.px(x - 5 * s, top + 5 * s, C.bone); }
     const c = finishS(S, 359 + ph * 3 + T * 7 + atk * 5 + (shot ? 13 : 0), { noise: 0.06 });
     return { c, ax: cx, ay: fy, h: fy - bodyY + 9 * s, face: { x: pl.hx + 0.5 * s, y: pl.hy, r: 5.2 * s }, stacks: stk };
   }

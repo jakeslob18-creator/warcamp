@@ -704,6 +704,16 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - goblin bombers cost 2; the Spells button only shows when there are spells
 - option B: undead and demons in 8 directions (js/eight/undead.js)
 
+## v0.9.24
+- leaving mid-event, with a pack in hand, on a won / lost box or on the fallen-camp screen: Continue brings you right back there (js/resume.js: scene.mark(), RN.s.at, G.park); Main Menu -> Continue in the same visit returns to the very scene, a fight included (paused)
+- team size: a war banner with the number (js/teamsize.js) on cards, the TEAM SIZE plate in the shop and warband, the standard on the map; legendaries take 6 / 8 / 10 by tier, epics +1 at tier 3, mythics 11 (G.costAt, RN.costIn)
+- odds 50 / 28 / 15.25 / 5 / 1.5 / 0.25
+- Snik's stalls stand in front of each stage's own land (js/backs.js); the travel map is an inked vellum on a war table (js/mapart.js)
+- option B: giants, constructs, elementals, brutes, goblin machines, bosses, aberrations, mimics, dragons, birds, angels, the hydra (js/eight/giants.js, bosses.js, winged.js): every unit has its 8 ways
+- near arm in front, far arm behind for every remaining unit; dragon wings: tan bones on the inside only, clean folds
+- spell seals, drums, banners and marks are see-through (VEIL in js/spellfx.js); lightning throws up earth and leaves black branching scars (V.touchDown)
+- the phoenix's Firestorm Dive comes down to the ground; castles: no floating battlements, horns or leaves; the win box grows with its lines
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

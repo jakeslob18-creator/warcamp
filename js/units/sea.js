@@ -69,13 +69,13 @@
 
   // ---------- the sailor: one painter for pirates (legs, coats, hats) and merfolk (a fish tail instead of legs) ----------
   // pose: walk 0-3, atk 1 (wind-up) / 2 (strike), shoot (firing / casting), unarmed
-  // where the front hand goes from its shoulder (u) and the weapon's angle, for each grip: at rest, wound up, striking, shooting
+  // where the near hand goes from its shoulder (u) and the weapon's angle, for each grip: at rest, wound up, striking, shooting
   const GRIP = {
-    cutlass: { rest: [3.2, 2.5, -1.0], a1: [-2.3, -3.1, -2.45], a2: [5.1, 0.7, 0.24], sh: [4.6, 1, -0.25] },
-    musket: { rest: [2.7, 2.7, -1.0], a1: [2.9, 1.0, -1.2], a2: [3.7, 1.7, 0.36], sh: [2.4, 0.5, -0.04] },
-    pole: { rest: [2.7, 2.6, -1.12], a1: [0.2, 1.7, -0.2], a2: [3.4, 1.5, -0.04], sh: [4.6, 1, -0.35] },
-    staff: { rest: [3.5, 1.6, -1.4], a1: [3.4, -0.9, -1.3], a2: [4.6, 0.4, -0.95], sh: [4.9, -0.6, -0.78] },
-    hookpole: { rest: [4.1, 2.2, -1.26], a1: [-2.4, -2.9, -2.25], a2: [5.1, 0.9, 0.3], sh: [4.6, 1, -0.35] }, // planted at his side; swung overhead and down
+    cutlass: { rest: [4.4, 2.4, -0.95], a1: [-1.0, -4.9, -2.4], a2: [5.9, 0.9, 0.24], sh: [5.6, 1, -0.25] },
+    musket: { rest: [3.5, 2.8, -0.95], a1: [3.8, 1.2, -1.15], a2: [4.4, 1.7, 0.36], sh: [3.1, 0.6, -0.04] },
+    pole: { rest: [3.7, 2.7, -1.05], a1: [0.6, 1.9, -0.2], a2: [4.2, 1.6, -0.04], sh: [5.6, 1, -0.35] },
+    staff: { rest: [4.8, 1.8, -1.35], a1: [4.9, -0.5, -1.3], a2: [5.6, 0.7, -0.95], sh: [5.8, -0.1, -0.78] },
+    hookpole: { rest: [4.9, 2.2, -1.2], a1: [-1.4, -4.7, -2.25], a2: [5.9, 1, 0.3], sh: [5.6, 1, -0.35] }, // planted at his side; swung overhead and down
   };
   function sailor(s, pose) {
     const T = pose.tier || 1, ts = [1, 1.04, 1.08][T - 1];
@@ -98,11 +98,11 @@
     const ik = (a, d, L, dir) => G.Sculpt.ik2(a, d, L, L, dir), at2 = (a, d, t) => [a[0] + (d[0] - a[0]) * t, a[1] + (d[1] - a[1]) * t];
     // ----- where the hands go -----
     const wk = s.weapon, G0 = GRIP[s.grip || wk] || GRIP.cutlass, gp = shoot ? G0.sh : atk === 1 ? G0.a1 : atk === 2 ? G0.a2 : G0.rest;
-    const wa = gp[2] + (still ? 0 : sw * 0.08), shN = [chx + tW * 0.24, shY + 0.1 * u], shF = [chx - tW * 0.32, shY], UL = 2.75 * u, aw = 0.95 * u * Math.min(1.25, b);
+    const wa = gp[2] + (still ? 0 : sw * 0.08), shN = [chx - tW * 0.2, shY + 0.1 * u], shF = [chx + tW * 0.3, shY], UL = 3.05 * u, /* (seen a little from the front: the near shoulder back on the trunk, the far one at its front edge, behind it) */ aw = 0.95 * u * Math.min(1.25, b);
     const hand = [shN[0] + (gp[0] + sw * 0.3) * u, shN[1] + (gp[1] - Math.abs(sw) * 0.2) * u], [handX, handY] = hand, [wdx, wdy] = dirOf(wa);
     const two = (wk === 'musket' || (wk === 'pole' && !s.hook)) && !un, reachK = wk === 'musket' ? 3.6 : 2.7;
-    const back = two ? [handX + wdx * reachK * u, handY + wdy * reachK * u] : atk === 1 ? [shF[0] + 3.4 * u, shF[1] + 2.4 * u] : atk === 2 ? [shF[0] - 2.6 * u, shF[1] + 3.6 * u] : wk === 'staff' && shoot ? [shF[0] + 4.4 * u, shF[1] + 0.6 * u] : [shF[0] + (-1.5 - sw * 1.6) * u, shF[1] + (4.5 - Math.abs(sw) * 0.5) * u];
-    const bareArm = !!s.armSkin, slv = bareArm ? skin : (s.sleeve || (s.coat ? sh(s.coat, 0.16) : top)), elN = ik(shN, hand, UL, -1), elF = ik(shF, back, UL, -1);
+    const back = two ? [handX + wdx * reachK * u, handY + wdy * reachK * u] : atk === 1 ? [shF[0] + 2.8 * u, shF[1] + 2.8 * u] : atk === 2 ? [shF[0] + 0.5 * u, shF[1] + 4.4 * u] : wk === 'staff' && shoot ? [shF[0] + 3.8 * u, shF[1] + 1.8 * u] : [shF[0] + (1 + sw * 1.7) * u, shF[1] + (4.5 - Math.abs(sw) * 0.5) * u];
+    const bareArm = !!s.armSkin, slv = bareArm ? skin : (s.sleeve || (s.coat ? sh(s.coat, 0.16) : top)), elN = ik(shN, hand, UL, hand[0] < shN[0] && hand[1] < shN[1] - 2 * u ? 1 : -1), elF = ik(shF, back, UL, -1);
     const fist = (p, near) => { const col = near ? skin : skinD; P.e(p[0], p[1], 0.92 * u + 0.5, 0.92 * u + 0.5, OL(col)); P.e(p[0], p[1], 0.92 * u, 0.92 * u, sh(col, -0.12)); P.e(p[0] - 0.3, p[1] - 0.3, 0.66 * u, 0.66 * u, sh(col, 0.1)); };
     const arm = (a, e, d, near) => { const col = near ? slv : sh(slv, -0.24), sk = near ? skin : skinD;
       if (s.armFin) { const m = at2(e, d, 0.1), m2 = at2(e, d, 0.86), fc = near ? s.armFin : sh(s.armFin, -0.25), dx = d[0] - e[0], dy = d[1] - e[1], L = Math.hypot(dx, dy) || 1, nx = dy / L, ny = -dx / L, k = nx * -0.4 + ny * 0.9 > 0 ? 1 : -1; // a webbed fin along the forearm, on its outer side
@@ -118,11 +118,12 @@
     const trimW = Math.max(1, 0.55 * u), ct = s.coatTrim;
     A.part(g, 'cape', { t: 4 }); if (s.coat) { const cT2 = [[cx - tW * 0.1, hipY - 1.6 * u], [cx - tW * 0.56, hipY - 1.4 * u], [cx - tW * 0.86 - sw * 0.4 * u - lean * 0.3, hipY + 2 * u], [cx - tW * 1.1 - sw * 0.7 * u - lean * 0.5, hipY + 4.3 * u], [cx - tW * 0.72 - sw * 0.6 * u, hipY + 4.6 * u], [cx - tW * 0.34 - sw * 0.4 * u, hipY + 4.2 * u], [cx + tW * 0.08, hipY + 1 * u]];
       mass(cT2, sh(s.coat, -0.2), () => { fold(cx - tW * 0.42, hipY, cx - tW * 0.78 - sw * 0.5 * u, hipY + 4.4 * u, sh(s.coat, -0.2), -0.4 * u); if (ct) P.l(cx - tW * 1.14 - sw * 0.7 * u, hipY + 4.1 * u, cx - tW * 0.3, hipY + 4.2 * u, trimW * 1.3, sh(ct, -0.15)); }); }
-    // --- far arm (a hook in place of the hand for the bosun). On a two-handed weapon it lies behind the chest; its hand shows on the shaft
+    // --- far arm (a hook in place of the hand for the bosun). On a two-handed weapon its hand holds the shaft ahead of the chest
     A.part(g, 'armF'); arm(shF, elF, back, false);
     if (s.hook && !two) { const hc = T >= 3 ? GOLD : STEEL, [bx, by] = back, d = Math.atan2(by - elF[1], bx - elF[0]), H2 = (a, r) => [bx + Math.cos(d) * a * u - Math.sin(d) * r * u, by + Math.sin(d) * a * u + Math.cos(d) * r * u], pp = [H2(0.4, 0), H2(1.5, 0), H2(2.6, -0.5), H2(2.9, -1.6), H2(2.1, -2.2), H2(1.5, -1.7)];
       seg(H2(-0.8, 0), H2(0.3, 0), aw * 1.0, aw * 0.85, LEATHER_D, 0.6); for (const [w, cl] of [[1.5 * u, OL(hc)], [0.85 * u, hc]]) for (let i = 0; i < 5; i++) P.l(pp[i][0], pp[i][1], pp[i + 1][0], pp[i + 1][1], w * (1 - i * 0.08), cl); P.px(pp[2][0], pp[2][1], sh(hc, 0.5)); }
-    else if (!two) fist(back, false);
+    else fist(back, false);
+    if (s.shell) { A.part(g, 'armF', { zs: 1 }); const pc = sh(s.shell, -0.2), x = chx + tW * 0.46, y = shY - 0.1 * u; KT.mus(x, y, 1.5 * u * b, 1.15 * u, -0.1, pc, 0.6, 0.3); for (let k = -2; k <= 2; k++) P.l(x + 0.2 * u, y + 1.1 * u, x + k * 0.8 * u, y - 1.1 * u, 0.8, sh(pc, -0.32)); }
 
     // --- legs, or the fish tail
     const LG = {};
@@ -183,13 +184,12 @@
     if (s.horn) { const x = cx - tW * 0.12, y = hipY + 0.9 * u; KT.curve(x - 1.2 * u, y - 0.9 * u, x + 0.2 * u, y + 1.3 * u, x + 2.2 * u, y + 0.2 * u, 1.5 * u + 0.8, '#3a2c1a'); KT.curve(x - 1.2 * u, y - 0.9 * u, x + 0.2 * u, y + 1.3 * u, x + 2.2 * u, y + 0.2 * u, 1.35 * u, '#d8caa4'); P.e(x + 2.2 * u, y + 0.1 * u, 0.6 * u, 0.5 * u, '#c8a050'); P.e(x - 1.2 * u, y - 0.9 * u, 0.8 * u, 0.7 * u, '#c8a050'); } // powder horn
     if (s.coat) { // the coat's skirts over the thighs, open at the front
       for (const [pp, cc, near] of [[[[cx + tW * 0.3, hipY - 0.5 * u], [cx + tW * 0.56, hipY - 0.5 * u], [cx + tW * 0.72 + sw * 0.3 * u, hipY + 1.6 * u], [cx + tW * 0.8 + sw * 0.4 * u, hipY + 3.2 * u], [cx + tW * 0.4 + sw * 0.5 * u, hipY + 3.4 * u]], sh(s.coat, -0.16), 1], [[[cx - tW * 0.58, hipY - 0.6 * u], [cx - tW * 0.02, hipY - 0.6 * u], [cx - tW * 0.02 + sw * 0.4 * u, hipY + 1.8 * u], [cx - tW * 0.1 + sw * 0.4 * u, hipY + 3.7 * u], [cx - tW * 0.78, hipY + 3.9 * u], [cx - tW * 0.7, hipY + 1.6 * u]], s.coat, 0]]) mass(pp, cc, () => { if (!near) fold(cx - tW * 0.36, hipY + 0.4 * u, cx - tW * 0.5, hipY + 3.8 * u, cc, -0.3 * u); if (ct) { const n = pp.length; if (near) { P.l(pp[0][0], pp[0][1], pp[4][0], pp[4][1], trimW * 1.6, ct); P.l(pp[4][0], pp[4][1] - 0.1 * u, pp[3][0], pp[3][1], trimW * 1.5, ct); } else { P.l(pp[1][0], pp[1][1], pp[3][0], pp[3][1], trimW * 1.7, ct); P.l(pp[3][0], pp[3][1] - 0.2 * u, pp[4][0], pp[4][1] - 0.2 * u, trimW * 1.7, ct); } void n; } }); if (s.sash) P.l(cx - tW * 0.46, hipY - 0.5 * u, cx + tW * 0.48, hipY - 0.3 * u, 1.5 * u, s.sash); else P.l(cx - tW * 0.46, hipY - 0.5 * u, cx + tW * 0.5, hipY - 0.3 * u, 1.1 * u, s.belt || LEATHER_D), P.r(cx + tW * 0.1, hipY - 1.2 * u, 1.6 * u, 1.5 * u, s.buckle || '#c8a860'); }
-    if (s.shell) { A.part(g, 'armF', { zs: 1 }); const pc = sh(s.shell, -0.2), x = chx - tW * 0.5, y = shY - 0.1 * u; KT.mus(x, y, 1.5 * u * b, 1.15 * u, -0.1, pc, 0.6, 0.3); for (let k = -2; k <= 2; k++) P.l(x + 0.2 * u, y + 1.1 * u, x + k * 0.8 * u, y - 1.1 * u, 0.8, sh(pc, -0.32)); A.part(g, 'torso', { zs: 1.25 }); }
 
-    // --- the front arm and weapon: over the head normally; behind it while cocked back, so it never crosses the face
+    // --- the near arm and weapon: over everything
     let orb = null; const held = wk === 'musket' || (wk === 'pole' && !s.hook);
     const frontArm = () => {
       const wpn = () => { if (un) return; A.part(g, 'weaponN', two ? { z: 0.45 } : {}); if (wk === 'cutlass') cutlass(P, handX, handY, wa, u, T, s); else if (wk === 'musket') musket(P, handX, handY, wa, u, T); else if (wk === 'pole') pole(P, handX, handY, wa, u, T, s.poleHead); else if (wk === 'staff') orb = coral(P, handX, handY, wa, u, T); };
-      if (held) wpn(); if (two) { A.part(g, 'armF', { z: 0.2 }); fist(back, false); }
+      if (held) wpn();
       if (!held && wk !== 'cutlass') wpn();
       A.part(g, 'armN'); arm(shN, elN, hand, true);
       if (s.shell) { const x = shN[0] - 0.1 * u, y = shN[1] + 0.35 * u; KT.mus(x, y, 1.45 * u * b, 1.1 * u, 0.1, s.shell, 0.6, 0.35); for (let k = -1; k <= 1; k++) P.l(x + 0.1 * u, y + 0.8 * u, x + k * 0.85 * u, y - 0.8 * u, 0.8, sh(s.shell, -0.3)); if (T >= 3) P.e(x + 0.1 * u, y + 0.8 * u, 0.5 * u, 0.45 * u, GOLD); }
@@ -206,7 +206,6 @@
       else { KT.poly([[fx - 0.8 * u, fy2 - 1 * u], [fx + 0.7 * u, fy2 - 0.5 * u], [fx + 0.4 * u, fy2 + 1.4 * u], [fx - 0.9 * u, fy2 + 2.6 * u]], pr.wing, 0.5); P.l(fx - 0.4 * u, fy2 - 0.2 * u, fx - 0.6 * u, fy2 + 1.9 * u, 0.8, sh(pr.wing, 0.35)); }
       KT.poly([[fx + 1.3 * u, fy2 - 2.4 * u], [fx + 2.4 * u, fy2 - 1.9 * u], [fx + 2.1 * u, fy2 - 0.9 * u], [fx + 1.3 * u, fy2 - 1.4 * u]], '#e8e0c8', 0.5); // hooked beak
       P.px(fx + 0.9 * u, fy2 - 2.1 * u, '#ffffff'); P.px(fx + 0.9 * u + 1, fy2 - 2.1 * u, '#140c10'); }
-    if (atk === 1 && !held && wk !== 'staff') frontArm();
     A.part(g, 'neck'); P.l(chx + 0.25 * u, tTop + 0.8 * u, hx - 0.2 * u, hy + hr * 0.6, 2.1 * u * Math.min(1.15, b), sh(skin, -0.42)); // the neck, in the chin's shadow
     A.part(g, 'ink', { t: 0.2 }); P.e(hx + 0.1, hy + 0.2, hr + 0.6, hr * 1.02 + 0.6, OL(skin));
     A.part(g, 'head'); P.e(hx + 0.3, hy + 0.3, hr, hr * 1.02, skinD); P.e(hx - 0.2, hy - 0.2, hr - 0.4, hr * 0.98 - 0.4, skin); P.e(hx + hr * 0.3, hy + hr * 0.62, hr * 0.52, hr * 0.36, sh(skin, -0.1)); P.e(hx + hr * 0.1, hy - hr * 0.35, hr * 0.5, hr * 0.3, sh(skin, 0.14));
@@ -253,7 +252,7 @@
       for (let k = 0; k < 5; k++) { const x0 = hx - hr * 0.8 + k * hr * 0.42, hh2 = (k % 2 ? 1.0 : 0.62) + (k === 2 ? 0.15 : 0); KT.poly([[x0 - 0.75 * u, hy - hr * 0.62], [x0 + 0.1 * u - 0.25 * u * (2 - k), hy - hr * (0.75 + hh2)], [x0 + 0.8 * u, hy - hr * 0.62]], k % 2 ? hc : sh(hc, -0.15), 0.6); P.px(x0 - 0.15 * u, hy - hr * (0.75 + hh2 * 0.4), sh(hc, 0.4)); }
       P.l(hx - hr * 0.95, hy - hr * 0.5, hx + hr * 0.85, hy - hr * 0.64, Math.max(1.5, 1.0 * u) + 0.8, OL(hc)); P.l(hx - hr * 0.95, hy - hr * 0.5, hx + hr * 0.85, hy - hr * 0.64, Math.max(1.5, 1.0 * u), sh(hc, -0.12)); P.e(hx + hr * 0.6, hy - hr * 0.62, 0.85 * u, 0.85 * u, '#6a6a86'); P.e(hx + hr * 0.6, hy - hr * 0.64, 0.7 * u, 0.7 * u, '#f4f0ff');
     }
-    if (!(atk === 1 && !held && wk !== 'staff')) frontArm();
+    frontArm();
     A.part(g, 'weaponN', { z: 0.45, t: 1.6 }); if (wk === 'musket' && shoot && !un) { const fxm = handX + wdx * (T >= 3 ? 10.2 : 9.2) * u, fym = handY + wdy * 9.2 * u - 0.5 * u; P.e(fxm, fym, 1.1 * u, 0.9 * u, '#ffe8a0'); P.p([[fxm, fym - 0.5 * u], [fxm + 2.6 * u, fym], [fxm, fym + 0.5 * u]], '#ffb040'); } // the flash at the muzzle
     A.finish(c, { seed: h * 13 + ph * 3 + T * 101 + (s.seed || 0) + (atk || 0) * 7 + (shoot ? 29 : 0), noise: s.noise || 0.05, grad: 0.1 });
     { const g2 = c.getContext('2d'); // the shading pass dims the eye a touch: put back pure white and black wherever it still shows

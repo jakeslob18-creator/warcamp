@@ -367,7 +367,7 @@
     const wName = sp.weapon && sp.weapon(T), pole = /spear|lance|pike|pitchfork|trident|javelin|halberd|glaive/.test(wName || '');
     if (thr === 1) wa = pole ? -0.18 : -2.75; // cocked behind the head: a spear held level over the shoulder, anything else laid back
     const armL = 6 * u * (sp.armK || 1), aw = 1.9 * u * b * (sp.armW || 1);
-    const armA = thr === 2 ? 0 : atk === 2 ? Math.min(0.55, wa + 1.25) : wa + 1.25;
+    const armA = thr === 2 ? 0 : atk === 2 ? Math.min(/totem/.test(wName || '') ? 0.15 : 0.55, wa + 1.25) : wa + 1.25;
     // a near arm that would swing up across the face goes up past the back of the head instead, the hand behind the crown (raised)
     const raised = thr === 1 || (!thr && (atk === 1) && !!wName && !/bow|totem/.test(wName) && Math.sin(armA + 0.4) * 0.5 + Math.sin(armA - 0.3) * 0.52 < -0.28), both = wName === 'bigbomb', reach = raised && !thr ? (sp.species === 'gob' ? 1.4 : wName === 'mallet' ? 1.35 : 1) : thr === 2 ? 1.12 : thr === 1 && pole ? 1.25 : 1; // (reach: over a big crown, so the fist and a short blade still show)
     const eA = thr === 1 ? (pole ? -2.1 : -2.75) : raised ? (both ? -1.75 : -2.2) : armA + 0.4, hA = thr === 1 ? (pole ? -1.5 : -1.75) : raised ? (both ? -1.45 : -1.5) : armA - 0.3; // (a throw: elbow back at shoulder height, hand up behind the head; then whipped through to the front)

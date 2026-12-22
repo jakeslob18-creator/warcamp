@@ -195,18 +195,19 @@
   };
 
   // ---------- the hoard: twice a chest's gold, a relic (or a gem if you own them all) and a pick of three fine cards ----------
-  G.MimicLootScene = () => {
-    if (G.Treasure && G.Treasure.hoardWaiting && G.Treasure.hoardWaiting()) return G.Treasure.hoardScene(); // a Treasure Trove's or Treasure Chest's mimic (js/treasure.js)
+  G.MimicLootScene = (keep) => {
+    if (G.Treasure && G.Treasure.hoardWaiting && G.Treasure.hoardWaiting()) return G.Treasure.hoardScene(); /* keep: back to a hoard already paid out (js/resume.js) */ // a Treasure Trove's or Treasure Chest's mimic (js/treasure.js)
     const RN = G.Run, s = RN.s, st = s.stage;
     G.townMusic();
-    const gold = 2 * (8 + ((RN.rnd() * 10) | 0)) + st * 3 + (RN.has('treasuremap') ? 8 : 0);
-    const left = Object.keys(G.RELICS).filter((r) => !s.relics.includes(r)), relic = left.length ? RN.pick(left) : null;
-    const gemR = G.tameRarity ? G.tameRarity(st) : 'rare';
-    const cards = []; let g = 0; while (cards.length < 3 && g++ < 40) { const cd = RN.randomCard('unit', 'special'); if (!cards.some((o) => o.id === cd.id)) cards.push(cd); }
-    s.money += gold; if (relic) s.relics.push(relic); else s.gems.push(gemR); RN.save();
+    const gold = keep ? keep.gold : 2 * (8 + ((RN.rnd() * 10) | 0)) + st * 3 + (RN.has('treasuremap') ? 8 : 0);
+    const left = Object.keys(G.RELICS).filter((r) => !s.relics.includes(r)), relic = keep ? keep.relic : left.length ? RN.pick(left) : null;
+    const gemR = keep ? keep.gemR : G.tameRarity ? G.tameRarity(st) : 'rare';
+    const cards = keep ? keep.cards : []; let g = 0; while (!keep && cards.length < 3 && g++ < 40) { const cd = RN.randomCard('unit', 'special'); if (!cards.some((o) => o.id === cd.id)) cards.push(cd); }
+    if (!keep) { s.money += gold; if (relic) s.relics.push(relic); else s.gems.push(gemR); RN.save(); }
     let pick = null, t0 = 0;
     const back = () => G.go(G.MapScene());
     return {
+      mark: () => ({ k: 'loot', gold, relic, gemR, cards }),
       update(dt) { t0 += dt; },
       draw(c, t) {
         if (G.envBackdrop) G.envBackdrop(c, t, 'mimic:' + RN.s.node); else { const B = G.BIOMES[st]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }

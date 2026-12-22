@@ -85,8 +85,8 @@
         const PW = 316, PH = confirm ? 150 : 314, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
-          G.wrap(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept. Continue picks up from your last stop on the map or in the shop; a battle in progress starts over.', PX + PW / 2, PY + 58, PW - 40, 11, '#e8dcc0', 1.3, 'center');
-          G.button(c, 'Main Menu', PX + 24, PY + PH - 40, 128, 28, '#c0402a', () => { G.overlay = null; G.popup = null; G.handSel = null; if (G.tip) { G.tip.sticky = null; G.tip.info = null; } G.go(G.TitleScene()); }, { size: 13 });
+          G.wrap(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept: Continue brings you right back here. If you close the game itself, a battle in progress starts over.', PX + PW / 2, PY + 58, PW - 40, 11, '#e8dcc0', 1.3, 'center');
+          G.button(c, 'Main Menu', PX + 24, PY + PH - 40, 128, 28, '#c0402a', () => { G.overlay = null; G.popup = null; G.handSel = null; if (G.tip) { G.tip.sticky = null; G.tip.info = null; } if (G.park) G.park(); G.go(G.TitleScene()); }, { size: 13 });
           G.button(c, 'Cancel', PX + PW - 24 - 128, PY + PH - 40, 128, 28, '#5a4a6a', () => (confirm = false), { size: 13 });
           return;
         }

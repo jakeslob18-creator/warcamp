@@ -209,6 +209,7 @@ G.FX = function (B, R) {
       for (let i = P.length - 1; i >= 0; i--) if (P[i].life <= 0) P.splice(i, 1);
       if (B.decals.length > 900) B.decals.splice(0, B.decals.length - 900);
       B.texts = B.texts.filter((t) => { t.t -= dt; t.y += t.vy * dt; t.vy *= 0.94; return t.t > 0; });
+      if (G.SpellFx && G.SpellFx.boltDown) for (const b of B.bolts) if (!b._g) { b._g = 1; G.SpellFx.boltDown(B, b); } // where lightning touches down it throws up earth and leaves a black scar (js/spellfx.js)
       B.bolts = B.bolts.filter((b) => (b.t -= dt) > 0);
       if (B.beams) B.beams = B.beams.filter((b) => (b.t -= dt) > 0);
       B.rings = B.rings.filter((r) => { r.t -= dt; r.r += (r.R - r.r) * Math.min(1, dt * 12); return r.t > 0; });
@@ -1014,7 +1015,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.drawHook && u.drawHook(c, u, f, x, y, vf, time) === true) return; // a unit drawing itself for a moment (the phoenix as ash: units/celestial.js)
     if (f.stacks && u.alive && B.time >= (u._smT || 0)) { // steam-walker smokestacks: puffs that rise, swell and roll with the wind, like the leaves
       u._smT = B.time + (u.moving ? 0.12 : 0.2); const sc = Math.max(1, f.c.width / 60);
-      for (const [sx, sy] of f.stacks) { const [hx, hy] = M ? G.Motion.xf(u, sx, sy, time, B) : [sx, sy]; if (B.parts.length > 1300) break;
+      const st8 = G.Eight && G.Eight.stacksOf ? G.Eight.stacksOf(u) : null; for (const [sx, sy] of st8 || f.stacks) { const [hx, hy] = st8 ? [sx * vf, sy] : M ? G.Motion.xf(u, sx, sy, time, B) : [sx, sy]; if (B.parts.length > 1300) break; // (st8: where the chimneys are in the view drawn, js/eight.js)
         const blk = f.sputter && Math.random() < 0.09; // a rickety engine (the goblin gyrocopter) now and then coughs a fat black puff
         B.parts.push({ k: 'p', x: x + vf * hx + (Math.random() - 0.5), y: u.y, z: u.y - (y + hy), vx: 0, vy: 0, vz: (blk ? 7 : 11) + Math.random() * 6, life: 1.4 + Math.random() * 0.5, c: blk ? (Math.random() < 0.5 ? '#2a2a30' : '#3c3c44') : Math.random() < 0.5 ? '#9a9aa2' : '#b4b4bc', s: (blk ? 2.4 : 1.6) * sc, g: 0, fade: 1, grow: 3.2, max: (blk ? 7 : 5.5) * sc, wind: 16 }); } }
     const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || (!!a.s.back && !(r.lash && r.lash.t > 0.09)) !== back) continue; // a lashing whip comes round in front of the body

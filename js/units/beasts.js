@@ -634,11 +634,11 @@
       for (let i = 0; i < 5; i++) { const t = 0.05 + i * 0.2, x = r.S[0] + (r.E[0] - r.S[0]) * t, y = r.S[1] + (r.E[1] - r.S[1]) * t; quill(x + 0.6, y - 0.4, ang + 0.35, 2.6, i % 2 ? fea : feaD); }
       quill(r.E[0] + 0.3, r.E[1] - 0.6, ang + 0.5, 2.2, feaL); };
     // front limbs: walking, or a wrist target while striking (world coords; -y is up)
-    const [sNx, sNy] = W2(14, 0), [sFx, sFy] = W2(12, -0.6);
+    const [sNx, sNy] = atk === 1 ? W2(13, -3) : W2(12.8, 0), [sFx, sFy] = W2(14.6, -0.6); // (the near shoulder a little toward the back, the far one ahead)
     const reach = (x, y, near) => {
       if (!atk) return null;
-      if (claw) return atk === 1 ? (near ? [x - 2.5, y - 10.5] : [x + 2.5, y - 7]) : (near ? [x + 9.5, y + 5.5] : [x + 7.5, y + 7]);
-      return atk === 1 ? (near ? [x + 2.2, y - 10.8] : [x + 4.2, y - 9.8]) : [x + (near ? 8.6 : 7.2), gy - 2.4];
+      if (claw) return atk === 1 ? (near ? [x - 6.5, y - 9.5] : [x + 5, y - 6]) : (near ? [x + 9.5, y + 5.5] : [x + 7.5, y + 7]);
+      return atk === 1 ? (near ? [x - 5.2, y - 11.2] : [x + 7, y - 9]) : [x + (near ? 8.6 : 7.2), gy - 2.4];
     };
     const fore = (x, y, p, col, near) => { const t = reach(x, y, near); return L.fore(x, y, p, col, near, t ? { reach: t } : {}); };
     const hind = (lx, p, col, near) => { const [x, y] = W2(lx, 0); return L.hind(x, y, atk ? 0 : p, col, near, { push: atk ? (a > 0.6 ? -1.6 : -0.8) : 0 }); };
@@ -671,15 +671,14 @@
     g.restore();
     // ---- near legs
     A.part(g, 'legN'); hind(-1, ph, fur, true);
-    // the head stays upright whatever the body does; raised paws go behind it, striking paws come down in front
+    // the head stays upright whatever the body does; the near paw always passes in front of it, raised it goes up behind the crown
     const [hhx, hhy] = W2(20.4, -5.4), hX = hhx + (atk === 2 && !claw ? 1 : 0), hY = hhy + (atk === 2 && !claw ? 1.2 : 0);
     let face;
     const nearFore = () => { A.part(g, 'legN', atk ? { z: 1 } : null); const r = fore(sNx, sNy, ph + Math.PI, fur, true); feathers(r);
       if (T >= 3) { const px = r.S[0] - 1.2, py = r.S[1] - 6.6; P.e(px, py, 3.8, 2.3, sh(STEEL, -0.3)); P.e(px - 0.2, py - 0.3, 3.4, 1.9, STEEL); P.e(px - 0.7, py - 1, 2.2, 0.7, '#e0e6ee'); spikes(P, [[px - 1.4, py - 1.6, -1.9], [px + 1, py - 1.8, -1.3]], '#e8ecf2', 2.4); } };
     const owl = () => { A.part(g, 'ear', { z: 0, zp: 3 * k, t: 1.1 * k }); face = owlHead(P, hX, hY, 2.15, pose, T, g); const hr = 5.375;
       faceMarks(g, { r: hr, eyes: [[hX + hr * 0.35, hY - hr * 0.15, hr * 0.46, hr * 0.46, 0, '#f0c020', '', 0.5]] }); };
-    if (atk === 1) { nearFore(); owl(); }
-    else { owl(); nearFore(); }
+    owl(); nearFore();
     g.setTransform(1, 0, 0, 1, 0, 0);
     return frame(fin(c, 141 + T * 5 + (pose.walk || 0) + atk * 3 + (claw ? 11 : 0)), 24 * k, gy * k, (gy - W2(20.4, -5.4)[1] + 8.5) * k, face.x * k, face.y * k, face.r * k);
   }
@@ -727,7 +726,7 @@
     A.part(g, 'armN'); armOf(P, m.shN, m.elN, m.hdN, 0.048 * h, t2 ? skin : shirt, t3 ? sh(skin, -0.12) : skin, 0.6, t2 ? {} : { fore: skin }); if (t2) P.p([[m.shN[0] - 1.8, m.shN[1] - 1.6], [m.shN[0] + 1.7, m.shN[1] - 1.5], [m.shN[0] + 1.9, m.shN[1] + 1.8], [m.shN[0] + 0.6, m.shN[1] + 0.8], [m.shN[0] - 0.4, m.shN[1] + 2.2], [m.shN[0] - 1.8, m.shN[1] + 0.8]], shirt); // the ragged sleeve
     if (t3) { for (let i = 0; i < 4; i++) { const p = mix2(m.elN, m.hdN, 0.1 + i * 0.22); P.l(p[0], p[1] - 0.4, p[0] - 1.1, p[1] + 1.1, 0.8, fur); } const a = Math.atan2(m.hdN[1] - m.elN[1], m.hdN[0] - m.elN[0]); for (const q of [-0.45, 0, 0.45]) P.l(m.hdN[0] + Math.cos(a + q) * 1.2, m.hdN[1] + Math.sin(a + q) * 1.2, m.hdN[0] + Math.cos(a + q * 0.7) * 3.6, m.hdN[1] + Math.sin(a + q * 0.7) * 3.6, 0.8, BONE); }
     };
-    if (pose.atk === 1) { armOn(); headOn(); } else { headOn(); armOn(); } // raised for the blow, the near arm goes up behind the head, not across the face
+    headOn(); armOn(); // (the near arm over everything)
     g.setTransform(1, 0, 0, 1, cx, fy); A.finish(c, { seed: 221 + T * 3 + (pose.walk || 0), noise: 0.05, grad: 0.08 });
     g.fillStyle = t3 ? '#ffd030' : '#1a1210'; g.fillRect(Math.round((x + hr * 0.62) * z) + (t3 ? 0 : 1), Math.round((y + hr * 0.26) * z), 1, 1);
     const F = frame(c, cx, fy, h * z, cx + (x + hr * 0.4) * z, fy + y * z, hr * 1.3 * z); F.joints = {}; for (const k in m.joints) { const v = m.joints[k]; F.joints[k] = Array.isArray(v) ? v.map((q) => q * z) : v * z; } return F;
@@ -739,8 +738,8 @@
   // ================================================================ CHIMERA (lion body, goat head, dragon-headed tail, wings)
   function chimera(pose, tier) {
     const T = tier, s = 1 + (T - 1) * 0.1, k = K * s * G.artScale('beast_chimera', T);
-    const [c, g] = A.canvas(Math.ceil(78 * k), Math.ceil(58 * k)), P = A.pen(g); g.scale(k, k);
-    const R = A.rng(261 + T * 11), ph = (pose.walk || 0) * Math.PI / 2, wing = pose.wing || 0, B = beastKit(P, g), still = !!(pose.atk || pose.wing);
+    const [c, g] = A.canvas(Math.ceil(78 * k), Math.ceil(58 * k)), P0 = A.pen(g), P = P0; g.scale(k, k);
+    const R = A.rng(261 + T * 11), ph = (pose.walk || 0) * Math.PI / 2, wing = pose.wing || 0, B0 = beastKit(P0, g), B = B0, still = !!(pose.atk || pose.wing);
     // attack variants: 'goat' = the goat head rears and butts; 'tail' = the dragon-headed tail arches over the back and strikes
     const av = pose.atk && pose.atkVar ? pose.atkVar : null;
     const lunge = av ? (pose.atk === 2 ? 1 : -0.5) : pose.atk === 2 ? 3 : pose.atk === 1 ? -1.5 : 0, gy = 55, by = 37 - Math.abs(Math.cos(ph)) * 0.6, ox = lunge;
@@ -750,12 +749,14 @@
     const wPts = (o2) => wing === 1 ? [[30 + o2, 28], [14 + o2, 2], [30 + o2, 6], [46 + o2, 0], [52 + o2, 12], [40 + o2, 28]]
       : wing === 2 ? [[30 + o2, 28], [10 + o2, 40], [24 + o2, 46], [38 + o2, 48], [48 + o2, 38], [40 + o2, 28]]
       : [[28 + o2, 28], [20 + o2, 12], [32 + o2, 14], [44 + o2, 10], [44 + o2, 28]];
-    const drawWing = (pts, far) => { const C = far ? ['#2e1a1c', '#40262a', '#5a4030'] : ['#4a2a2c', '#6e4042', '#b08a62'], r0 = pts[0], tips = pts.slice(1, -1), end = pts[pts.length - 1], n = tips.length, lead = tips[wing ? 0 : 0], wr = [r0[0] + (tips[1][0] - r0[0]) * 0.52, r0[1] + (tips[1][1] - r0[1]) * 0.52];
+    const wingHide = '#5c3638', shutWing = (dx, dy, far) => { const q = ([x, y]) => [x + ox + dx, by + y + dy], DA = G.DRAGON_ART; DA.foldWing(g, new Set(), { s: q([32, -5]), e: q([24.5, -11]), w: q([31, -23]), t: [[15, -13], [17, -9], [20.4, -5.6], [24.6, -3.4]].map(q), r: q([28.4, -2.6]) }, DA.wingBack(wingHide, BONE, far), { m: 0.62, T, k, slot: far ? 'cf' : 'cn' }); }; // at rest: shut at the flank (js/units/dragons.js)
+    // spread: far, and which face of it we see: its inside (tan bones over the skin) or its back (hide, the bones only ridges)
+    const drawWing = (pts, far, back, P = P0, B = B0) => { const C = back ? (far ? ['#38222a', '#4a2c34', '#543238'] : ['#523032', '#6a4042', '#7a4c4c']) : far ? ['#2e1a1c', '#40262a', '#5a4030'] : ['#4a2a2c', '#6e4042', '#b08a62'], r0 = pts[0], tips = pts.slice(1, -1), end = pts[pts.length - 1], n = tips.length, lead = tips[wing ? 0 : 0], wr = [r0[0] + (tips[1][0] - r0[0]) * 0.52, r0[1] + (tips[1][1] - r0[1]) * 0.52];
       const edge = [r0]; tips.forEach((p, i) => { edge.push(p); const nx = tips[i + 1] || end, m = [(p[0] + nx[0]) / 2, (p[1] + nx[1]) / 2]; edge.push([m[0] + (wr[0] - m[0]) * 0.3, m[1] + (wr[1] - m[1]) * 0.3]); }); edge.push(end);
       P.p(edge, C[0]); for (let i = 0; i < n; i++) { const a = tips[i], m = edge[2 + i * 2]; P.p([wr, a, m], C[1]); } // each panel lit along its leading finger
-      B.cap(r0, wr, 1.6, 1.25, sh(C[2], -0.4)); B.cap([r0[0] - 0.3, r0[1] - 0.3], [wr[0] - 0.3, wr[1] - 0.3], 0.9, 0.7, C[2]); for (const t of tips) { P.l(wr[0], wr[1], t[0], t[1], 1.3, sh(C[2], -0.42)); P.l(wr[0], wr[1], wr[0] + (t[0] - wr[0]) * 0.8, wr[1] + (t[1] - wr[1]) * 0.8, 0.6, C[2]); P.e(t[0], t[1], 0.7, 0.7, BONE); }
+      B.cap(r0, wr, 1.6, 1.25, sh(C[2], back ? -0.24 : -0.4)); B.cap([r0[0] - 0.3, r0[1] - 0.3], [wr[0] - 0.3, wr[1] - 0.3], 0.9, 0.7, C[2]); for (const t of tips) { P.l(wr[0], wr[1], t[0], t[1], 1.3, sh(C[2], back ? -0.24 : -0.42)); P.l(wr[0], wr[1], wr[0] + (t[0] - wr[0]) * 0.8, wr[1] + (t[1] - wr[1]) * 0.8, 0.6, C[2]); P.e(t[0], t[1], 0.7, 0.7, BONE); }
       P.e(wr[0], wr[1], 1.4, 1.4, C[2]); P.l(wr[0], wr[1], wr[0] + 1.6, wr[1] - 2.4, 0.9, BONE); };
-    A.part(g, 'wingF', { root: wPts(-3 + ox)[0], out: wing ? 0.95 : 0.4 }); drawWing(wPts(-3 + ox), true);
+    if (wing) { A.part(g, 'wingF', { root: wPts(-3 + ox)[0], out: 0.95 }); drawWing(wPts(-3 + ox), true, wing === 1); } else { A.part(g, 'wingF', { root: [34 + ox, by - 7], out: 0.14, z: -0.4, t: 1.6 * k }); shutWing(3.5, -2.6, true); }
     // dragon-headed tail
     const drawTailHead = (over) => { // (over: a striking tail comes over the wings, but its root stays behind the rump)
       const tw = Math.sin(ph) * 2;
@@ -792,7 +793,8 @@
     // near legs
     A.part(g, 'legN'); for (const j of JN) paw(j, fur); LG.forEach((l) => FB.stamp((i) => FB.inside(l, i) && (l.S[FB.idx(l, i)] > 6 || !T3plate), 3)); strokes(P, R, 21.4 + ox, by, 4, 5, dk, 8, 1.7); strokes(P, R, 20.4 + ox, by - 3, 3, 2, lt, 4, 1.4);
     // near wing
-    A.part(g, 'wingN', { root: wPts(4 + ox)[0], out: wing ? 0.95 : 0.4 }); drawWing(wPts(4 + ox), false);
+    if (wing) { A.part(g, 'wingN', { root: wPts(4 + ox)[0], out: 0.95 }); drawWing(wPts(4 + ox), false, wing === 2); if (wing === 1) G.DRAGON_ART.note(g, (g2, P2) => { A.part(g2, 'wingTop', { root: wPts(4 + ox)[0], out: 0.95 }); drawWing(wPts(4 + ox), false, true, P2, beastKit(P2, g2)); }); } // (its other face, for js/turn.js)
+    else { A.part(g, 'wingN', { root: [32 + ox, by - 5], out: 0.14, z: 0.7, t: 1.6 * k }); shutWing(0, 0, false); }
     A.part(g, 'tail'); if (av === 'tail') drawTailHead(true);
     // goat head rising from the back
     const gx = 37 + ox + (av === 'goat' ? (pose.atk === 1 ? -2.5 : 5) : 0), gyy = by - 16 + (av === 'goat' ? (pose.atk === 1 ? -3 : 3) : pose.atk === 1 ? 1 : 0); // the goat head rears, then butts forward
@@ -995,8 +997,8 @@
     const shx = 41 + (slam ? 3 : 0) - (up ? 2 : 0), shy = 30 - bob - rise, hpx = 23, hpy = 41 - bob * 0.5 - rise * 0.35;
     const legF = (x, p, col, near) => { const st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.4, hp = [x, hpy + 2], ft = [x + 1.5 + st * 3.2, gy - 2 - lift], kn = ikB(hp, ft, 9.5, 9, -1);
       limbB(P, hp, kn, 5.2, 4, col, near); limbB(P, kn, ft, 3.8, 3, col, near); erB(g, ft[0] + 2.4, ft[1] + 0.6, 4.4, 1.7, 0, skinD); erB(g, ft[0] + 2.6, ft[1] + 0.3, 3.6, 1.1, 0, skin); };
-    const armF = (p, col, near) => { const st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.8, sx = shx + (near ? 1 : -3), sy = shy + 3;
-      const hand = up ? [sx + 3 + (near ? 2 : -1), sy - 21] : slam ? [sx + 14 + (near ? 1 : -2), gy - 3] : [sx + 6 + st * 4.6, gy - 2.6 - lift];
+    const armF = (p, col, near) => { const st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.8, sx = shx + (near ? (up ? -3 : -1) : 2), sy = shy + 3; // (the near shoulder toward the back, the far one ahead of it)
+      const hand = up ? (near ? [sx - 1, sy - 21] : [sx + 5.5, sy - 21.5]) : slam ? [sx + (near ? 15.5 : 14.5), gy - 3] : [sx + 6 + st * 4.6, gy - 2.6 - lift];
       const el = ikB([sx, sy], hand, 12.5, 12, up ? -1 : 1);
       limbB(P, [sx, sy], el, 6.2, 5, col, near); limbB(P, el, hand, 5.4, 4.2, col, near);
       if (near) { const ux = el[0] - sx, uy = el[1] - sy, L = Math.hypot(ux, uy) || 1, nx = uy / L, ny = -ux / L; // a lit edge along the top of the upper arm, fur strokes on the forearm
@@ -1023,7 +1025,7 @@
     A.part(g, 'legN'); legF(hpx + 2, ph, fur, true);
     // head: low and forward between the shoulders, with a crest on top, a heavy brow, small deep-set eyes and a jutting muzzle
     const hx = shx + 9 + (slam ? 2 : 0), hy = shy - 2 + (slam ? 3 : 0) - (up ? 1 : 0), roar = up || slam;
-    let hand = null; const nearArm = () => { A.part(g, 'armN'); hand = armF(ph + Math.PI, fur, true); }; if (up) nearArm(); // raised, the near arm goes up behind the head, not across the face
+    let hand = null; const nearArm = () => { A.part(g, 'armN'); hand = armF(ph + Math.PI, fur, true); }; // (always last: raised, it goes up over the back of the head, clear of the face)
     A.part(g, 'head'); erB(g, hx - 1, hy - 1, 6.5, 6.4, 0, fur);
     P.p([[hx - 6, hy - 3], [hx - 2.6, hy - 10.6], [hx + 1, hy - 5.6]], fur); P.l(hx - 5.2, hy - 4, hx - 2.4, hy - 9.6, 0.7, lt); // the sagittal crest
     erB(g, hx + 2.6, hy + 1.2, 5.2, 4.6, 0, skinD); erB(g, hx + 2.8, hy + 0.8, 4.5, 4, 0, skin); // face
@@ -1036,7 +1038,7 @@
       for (let i = 0; i < 5; i++) P.p([[hx - 4 + i * 1.8, hy - 6.4 + Math.abs(i - 2) * 0.5], [hx - 3.4 + i * 1.8, hy - 9.4 + Math.abs(i - 2) * 0.6], [hx - 2.8 + i * 1.8, hy - 6.4 + Math.abs(i - 2) * 0.5]], BONE); P.l(hx - 4.4, hy - 6, hx + 4.6, hy - 5.6, 1, '#8a6a3a'); } // bone crown
     faceMarks(g, { r: 6, eyes: [[hx + 2.7, hy - 1.2, 1.2, 1, 0, '#140c0a']] });
     A.part(g, 'ear', { z: 0, zp: 6 * k, t: 0.9 * k }); P.e(hx - 3.8, hy + 0.4, 1.3, 1.7, skinD); // ear
-    if (!up) nearArm();
+    nearArm();
     g.setTransform(1, 0, 0, 1, 0, 0);
     const F = frame(fin(c, 331 + T + (pose.walk || 0) + (pose.atk || 0) * 3, 0.14), 32 * k, (gy + 10) * k, (gy - hy + 12) * k, (hx + 3) * k, (hy + 10) * k, 8 * k);
     F.grip = [(hand[0] + 1 - 32) * k, (hand[1] + 0.5 - gy) * k]; F.gripF = [(handFar[0] + 1 - 32) * k, (handFar[1] + 0.5 - gy) * k]; // (the fists, relative to the anchor: a tree club's grip, js/props.js)

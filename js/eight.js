@@ -8,7 +8,9 @@
 //                              V.at(f, z, y) -> [x, y, d]: a point f ahead, z to the unit's right, y up (px from its feet) on
 //                              the canvas (feet at 0, 0); d: how near you it is (paint the smaller d first)
 //   p                          the pose: { walk: 0..3.5 (in halves), idle, k: blow 0..8 (0-3 wind-up, 4-5 the blow, 6-8 back; null: none),
-//                              shot: the blow is a shot / a spell, throw, block: 1|2, unarmed, fly, W: wings +1 up .. -1 down, var }
+//                              shot: the blow is a shot / a spell, throw, block: 1|2, unarmed, fly, W: wings +1 up .. -1 down, var,
+//                              D: +1 the wings going down, -1 up, 0 held out; L: legs 0 trailing, 1 thrown forward, 2 dangling;
+//                              J: from those, what hangs on the beat a moment late (limp(), below) }
 //   G.Eight.of(u, f, B, time)  what to draw for unit u whose side frame is f: { f, sx, V } or null (not in this mode / no art yet)
 //   G.Eight.folk(spec)         a generator for two-legged folk from a spec (below)
 (() => {
@@ -23,7 +25,14 @@
     views[n] = { n, a, c, s, front: s > 0.1, back: s < -0.1, side: n === 'e', at: (f, z, y) => { const d = f * s + z * c; return [f * c - z * s, -y + d * TILT, d]; } }; }
   const REG = {}, cache = new Map(); let bad = {};
   const reg = (keys, gen) => { for (const k of [].concat(keys)) REG[k] = gen; };
-  const pk = (p) => (p.walk || 0) + (p.idle ? 'i' : '') + '.' + (p.k == null ? '' : p.k + (p.shot ? 's' : '')) + '.' + (p.throw ? 't' : '') + (p.block || '') + (p.unarmed ? 'u' : '') + (p.fly ? 'f' + p.W : '') + (p.var || '');
+  const LIVE = ['idle', 'walk', 'coil', 'hit', 'atkVar', 'atk', 'grip', 'limp']; // (a sprite that picks its own moments, S.live: the hydra's poses go through as they are)
+  const pk = (p) => p.live ? 'L' + LIVE.map((k) => (p[k] == null ? '' : p[k])).join() : (p.walk || 0) + (p.idle ? 'i' : '') + '.' + (p.k == null ? '' : p.k + (p.shot ? 's' : '')) + '.' + (p.throw ? 't' : '') + (p.block || '') + (p.unarmed ? 'u' : '') + (p.fly ? 'f' + p.W + (p.D ? (p.D > 0 ? 'd' : 'u') : '') + (p.L || '') : '') + (p.var || '');
+  // on the wing everything hung on the trunk follows the beat a little late (js/turn.js bent() does the same for the side view):
+  // p.J = { R, L: [thigh, shin], how far each swings from straight down (+ ahead) on the near and far leg, tl(g): the tail g of
+  // the way along (+ hanging down), hd: the head against the body's bob, droop: the tail let down (braking, dangling) }
+  const HANG = [[-0.34, -0.98, 0.14, 0.44], [0.55, 0.45, 0.04, 0.1], [-0.02, -0.44, 0.17, 0.52]];
+  function limp(p) { if (!p.fly) return p; const s = Math.max(-1, Math.min(1, p.W || 0)), D = p.D || 0, c = -D * Math.sqrt(1 - s * s), at = (d) => (D || Math.abs(s) > 0.9 ? c * Math.cos(PI * d) + s * Math.sin(PI * d) : 0.25 * s), H = HANG[p.L || 0], leg = (d) => [H[0] + H[2] * at(1.2 + d), H[1] + H[3] * at(1.55 + d)];
+    p.J = { R: leg(0), L: leg(0.22), tl: (g) => at(1.2 + 0.6 * g), hd: at(1.75), droop: p.L === 1 ? 0.9 : p.L === 2 ? 0.45 : 0 }; return p; }
   let area = 0; const AREA = 20e6; // (pixels kept: about 80 MB)
   // cut a frame down to what is painted on it: less to keep, and faster to draw
   function trim(f) { if (!f || !f.c) return f || null; const c = f.c, w = c.width, h = c.height, d = new Uint32Array(c.getContext('2d').getImageData(0, 0, w, h).data.buffer); let a = w, b = -1, t = h, e = -1;
@@ -36,7 +45,7 @@
   function frame(key, tier, dir, p, tick) {
     const gen = REG[key]; if (!gen) return null; const id = key + '|' + tier + dir + pk(p); let f = cache.get(id);
     if (f === undefined && tick) { const now = performance.now(); if (tick !== tickAt) { tickAt = tick; spent = 0; } if (spent > BUDGET) return undefined; f = frame(key, tier, dir, p); spent += performance.now() - now; return f; }
-    if (f === undefined) { try { f = gen(views[dir], Object.assign({ tier }, p), tier, key) || null; } catch (e) { f = null; if (!bad[key + dir]) { bad[key + dir] = 1; console.warn('[warcamp] eight', key, dir, e && e.stack); } } f = trim(f); cache.set(id, f); if (f) { area += f.c.width * f.c.height; for (const [k, v] of cache) { if (area < AREA) break; if (k === id) continue; cache.delete(k); if (v) area -= v.c.width * v.c.height; } } } // (over the limit, the ones longest unused go)
+    if (f === undefined) { try { f = gen(views[dir], limp(Object.assign({ tier }, p)), tier, key) || null; } catch (e) { f = null; if (!bad[key + dir]) { bad[key + dir] = 1; console.warn('[warcamp] eight', key, dir, e && e.stack); } } f = trim(f); cache.set(id, f); if (f) { area += f.c.width * f.c.height; for (const [k, v] of cache) { if (area < AREA) break; if (k === id) continue; cache.delete(k); if (v) area -= v.c.width * v.c.height; } } } // (over the limit, the ones longest unused go)
     else if (f && area > AREA * 0.6) { cache.delete(id); cache.set(id, f); }
     return f;
   }
@@ -44,23 +53,26 @@
   function wayOf(u, th) { const q = ((th / (PI / 4)) % 8 + 8) % 8, w = u._way; if (w != null) { let d = Math.abs(q - w); if (d > 4) d = 8 - d; if (d < 0.62) return w; } return (u._way = Math.round(q) % 8); }
   // where a unit's chains and whips hang in the view it was last drawn in: a frame's ropesAt, [{ x, y, a, s, back }] px from the feet,
   // in the order of its side frames' ropes (null: the side view's own, or this view names none)
-  const ropesOf = (u) => (mode === 'eight' && u._e8 && u._e8.ropesAt) || null;
+  const ropesOf = (u) => { const e = mode === 'eight' && u._e8; if (!e) return null; if (!e.ropesAt && e.ropes) e.ropesAt = e.ropes.map((r) => r && Object.assign({}, r, { x: r.x - e.ax, y: r.y - e.ay })); return e.ropesAt || null; }; // (or its ropes, in the frame's own pixels)
+  // chimneys in the view it was last drawn in: [[x, y], ...] from the feet, mirrored as drawn
+  const stacksOf = (u) => { const e = mode === 'eight' && u._e8; return e && e.stacks ? e.stacks.map(([x, y]) => [x * (u._e8s || 1), y]) : null; };
   const on = (u) => mode === 'eight' && !!REG[u.def.sprite || (u.spr && u.spr.key)];
   // what the unit is doing, read off its own clocks rather than its side frame, so each view can move in more steps
   function poseOf(u, f, time) {
-    const src = (f._src && f._src.pose) || {}, S = u.spr, p = { unarmed: !!src.unarmed }, fl = S.fly && (u.alt > 6 || u.z > 6 || u.channel);
-    if (src.throw) { p.throw = 1; p.k = src.throw === 1 ? 3 : 5; }
+    const src = (f._src && f._src.pose) || {}, S = u.spr, p = { unarmed: !!src.unarmed }, fl = S.fly && (u.alt > 6 || u.z > 6 || u.aloft || u.channel);
+    if (S.live) return Object.assign({}, src, { live: 1, unarmed: !!src.unarmed });
+    if (src.throw || u.throwA) { p.throw = 1; p.k = (src.throw ? src.throw === 1 : !u.throwA.done) ? 3 : 5; } // (a hurled rock or tree has no throw frame of its own from the side, but these views do)
     else if (u.swing > 0 && !u.gulp) { const s0 = u._sw0 = Math.max(u.swing, u._swL > 0 && u.swing <= u._swL + 1e-6 ? u._sw0 || 0.25 : 0.0), t = s0 > 0.14 ? (u.swing > 0.13 ? 0.5 * (s0 - u.swing) / Math.max(0.01, s0 - 0.13) : 0.5 + 0.5 * (0.13 - u.swing) / 0.13) : 0.5 + 0.5 * (s0 - u.swing) / Math.max(0.01, s0); // (the blow lands half way)
       p.k = Math.max(0, Math.min(8, Math.floor(t * 9))); p.shot = !!(S.shoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged)); if (u.atkVar) p.var = u.atkVar; }
     u._swL = u.swing || 0;
     if (src.block) p.block = src.block;
-    const mv = u.walkVis != null ? u.walkVis : u.moving; if (fl) { p.fly = 1; const st = p.k == null ? 4 : 2; p.W = Math.max(-1, Math.min(1, Math.round((G.wingW ? G.wingW(u, time) : 0) * st) / st)); } else if (p.k == null) { if (mv) p.walk = (((u.anim * 2) | 0) % 8 + 8) % 8 / 2; else p.idle = 1; }
+    const mv = u.walkVis != null ? u.walkVis : u.moving; if (fl) { p.fly = 1; const st = p.k == null ? 4 : 2; p.W = Math.max(-1, Math.min(1, Math.round((G.wingW ? G.wingW(u, time) : 0) * st) / st)); const F = u._fl; if (F && G.Turn && G.Turn.foldOf(S)) { const l = F.wl - F.w; p.D = p.k != null || Math.abs(p.W) > 0.9 || Math.abs(l) < 0.1 ? 0 : l > 0 ? 1 : -1; p.L = F.leg | 0; } } else if (p.k == null) { if (mv) p.walk = (((u.anim * 2) | 0) % 8 + 8) % 8 / 2; else p.idle = 1; }
     return p;
   }
   function of(u, f, th, time) {
     if (mode !== 'eight' || !f || !f._src || !REG[f._src.key]) return null; const [n, sx] = WAYS[wayOf(u, th)], V = views[n];
     if (n === 'e') { u._e8 = null; return { f, sx, V }; } const p = poseOf(u, f, time); let e = frame(f._src.key, f._src.tier, n, p, time || 1);
-    if (e) { u._e8 = e; u._e8n = n; } else if (e === undefined) { e = u._e8 && u._e8n === n ? u._e8 : cache.get(f._src.key + '|' + f._src.tier + n + '0i...') || null; }
+    if (e) { u._e8 = e; u._e8n = n; u._e8s = sx; } else if (e === undefined) { e = u._e8 && u._e8n === n ? u._e8 : cache.get(f._src.key + '|' + f._src.tier + n + '0i...') || null; }
     return e ? { f: e, sx, V } : { f, sx: Math.cos(th) < 0 ? -1 : 1, V: views.e };
   }
   // while a battle is being set up, its kinds are painted ahead, a few ms at a time between screen frames: ready stance and
@@ -70,7 +82,7 @@
     for (const u of units) { const S = u.spr, src = S && S.walk && S.walk[0] && S.walk[0]._src, key = src && src.key; if (!key || !REG[key]) continue; const id = key + '|' + src.tier; if (seen.has(id)) continue; seen.add(id);
       const air = !!(S.fly && (u.def.fly || u.hover)), shot = !!(S.shoot && u.def.ranged);
       for (const d of ['se', 'ne', 's', 'n']) { if (!air) { a.push([key, src.tier, d, { idle: 1 }]); for (let w = 0; w < 4; w += 0.5) a.push([key, src.tier, d, { walk: w }]); for (let k = 0; k < 9; k++) b.push([key, src.tier, d, { k, shot }]); }
-        else { for (let W = -1; W <= 1; W += 0.25) a.push([key, src.tier, d, { fly: 1, W }]); } } }
+        else { for (let W = -1; W <= 1; W += 0.25) for (const D of Math.abs(W) > 0.9 ? [0] : [1, -1]) a.push([key, src.tier, d, { fly: 1, W, D, L: 0 }]); } } }
     queue = queue.concat(a, b); if (queue.length && !busy) { busy = true; setTimeout(work, 60); } }
   function work() { const t0 = performance.now(); while (queue.length && performance.now() - t0 < 5) { const [k, t, d, p] = queue.shift(); if (mode === 'eight') frame(k, t, d, Object.assign({ unarmed: false }, p)); } if (queue.length) setTimeout(work, 12); else busy = false; }
 
@@ -237,5 +249,5 @@
     pack(G, o) { const { P, V, S3, h } = G, a = V.at(S3.chest[0] - 0.17 * h, 0, S3.chest[2] - 0.03 * h), w = 0.13 * h * (0.7 + 0.3 * Math.abs(V.s)); P.mus(a[0], a[1], w, 0.13 * h, 0, o.c || '#7a5230', 0.75, 0.2); P.l(a[0] - w * 0.8, a[1] - 0.03 * h, a[0] + w * 0.8, a[1] - 0.03 * h, 1, shade(o.c || '#7a5230', -0.4)); if (o.roll) P.seg([a[0] - w, a[1] - 0.13 * h], [a[0] + w, a[1] - 0.13 * h], 0.045 * h, 0.045 * h, o.roll, 0.6); },
   };
 
-  G.Eight = { reg, prewarm, ropesOf, has: (k) => !!REG[k], on, frame, of, wayOf, poseOf, views, WAYS, TILT, pose3, folk, stamp, mixc, trunk, WPN, SHD, HEAD, HAT, TRUNK, PACK, get mode() { return mode; }, keys: () => Object.keys(REG), flush: () => { cache.clear(); area = 0; seen = new Set(); queue = []; }, queued: () => queue.length, size: () => cache.size, area: () => area };
+  G.Eight = { reg, prewarm, ropesOf, stacksOf, has: (k) => !!REG[k], on, frame, of, wayOf, poseOf, views, WAYS, TILT, pose3, folk, stamp, mixc, trunk, WPN, SHD, HEAD, HAT, TRUNK, PACK, get mode() { return mode; }, keys: () => Object.keys(REG), flush: () => { cache.clear(); area = 0; seen = new Set(); queue = []; }, queued: () => queue.length, size: () => cache.size, area: () => area };
 })();

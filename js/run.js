@@ -36,6 +36,8 @@ G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable 
 // the enemy curve by difficulty d (stage + column / 7): army budget = base + per·d (+1 at a fortress); each enemy is tier 2
 // with chance t2·d and tier 3 with chance t3·(d − t3from); the army's leader is tier 1 + floor(d / leaderStep)
 G.ENEMY_CURVE = { base: 1.5, per: 2.1, t2: 0.35, t3: 0.13, t3from: 3, leaderStep: 3 }; // v0.9.16 (rarer epics and up for the player): was per 2.4, t3 0.3, leaderStep 2. v0.9.17: t3 0.15 -> 0.13 (legendaries and mythics carry less health now, so late teams are a little lighter)
+// what a unit counts for in an enemy army's budget: its cost, or its armyCost (money units take little of YOUR team, but fight like units of their old cost)
+G.armyCost = (u) => u.armyCost || u.cost;
 // gold for a win, by kind of fight
 G.WIN_GOLD = { battle: 10, elite: 15, ambush: 15, boss: 20, tame: 6, mimic: 6 };
 G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by stage (1-x, 2-x, 3-x); any later stage stays legendary
@@ -84,7 +86,7 @@ G.Run = (() => {
     load() { try { const d = readSave(); if (d && d.started) { d.hand = (d.hand || []).filter((c) => G.UNITS[c.id]); d.spells = (d.spells || []).filter((c) => G.SPELLS[c.id]); if (d.shop) d.shop.slots = (d.shop.slots || []).filter((o) => o.item || (o.card && (G.UNITS[o.card.id] || G.SPELLS[o.card.id]))); RN.s = d; R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
     hasSave() { try { const d = readSave(); return !!(d && d.started); } catch (e) { return false; } },
     saveInfo() { try { const d = readSave(); if (!d || !d.started) return null; const st = d.stage || 0;
-      return { where: `${Math.floor(st / 3) + 1}-${(st % 3) + 1}`, units: (d.hand || []).filter((c) => c.kind !== 'spell').length, money: d.money || 0 }; } catch (e) { return null; } },
+      return { where: `${Math.floor(st / 3) + 1}-${(st % 3) + 1}`, units: (d.hand || []).filter((c) => c.kind !== 'spell').length, money: d.money || 0, over: !!(d.at && d.at.k === 'over') }; } catch (e) { return null; } },
     clear() { MEM = null; try { localStorage.removeItem(SAVE); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
     // Loaded Dice: a chance-based event leans 25% your way. good: the chance of the outcome you want (x1.25, capped at 95%,
@@ -114,7 +116,10 @@ G.Run = (() => {
     },
     // softlock guard: you always keep at least one unit that fits your team size (a mythic found early can't be fielded yet,
     // so selling everything else would leave you with nothing to put on the field)
-    fieldable(card) { const d = card && card.kind !== 'spell' && G.UNITS[card.id]; return !!d && d.cost <= RN.teamMax(); },
+    fieldable(card) { const d = card && card.kind !== 'spell' && G.UNITS[card.id]; return !!d && RN.costIn(card) <= RN.teamMax(); },
+    // what a card takes of the team right now. A legendary that has outgrown the whole team (evolved in the first stage) fills it
+    // instead of sitting out, so an upgrade can never leave you with nobody to field
+    costIn(card) { const d = card && G.UNITS[card.id]; if (!d) return 0; const c = G.costOf(card), m = RN.teamMax(); return c > m && G.costAt(d, 1) <= m ? m : c; },
     // …unless you are at a merchant who stocks a unit that fits your team that you could buy now, or with the money the sale
     // brings (extra): then your last one may go (the shop then holds you until you've bought one: ShopScene keepOne)
     shopRescue(extra = 0) { const sh = RN.s.shop; if (!sh || !RN.s.resumeShop) return null; let best = null;
@@ -291,9 +296,9 @@ G.Run = (() => {
       const homePool = themed ? pool.filter((u) => G.themeHome(bk, u)) : pool, strays = themed ? pool.filter((u) => !G.themeHome(bk, u)) : [];
       const army = []; let guard = 0;
       while (budget > 0.5 && guard++ < 40) {
-        const hf = homePool.filter((u) => u.cost <= budget + 0.5), sf = strays.filter((u) => u.cost <= budget + 0.5);
+        const hf = homePool.filter((u) => G.armyCost(u) <= budget + 0.5), sf = strays.filter((u) => G.armyCost(u) <= budget + 0.5);
         const opts = hf.length && (!sf.length || rnd() >= G.THEME_OFF) ? hf : sf.length ? sf : hf;
-        if (!opts.length) break; const u = pick(opts); budget -= u.cost;
+        if (!opts.length) break; const u = pick(opts); budget -= G.armyCost(u);
         const tier = Math.min(3, 1 + (rnd() < d * EC.t2 ? 1 : 0) + (rnd() < (d - EC.t3from) * EC.t3 ? 1 : 0));
         army.push({ card: { id: u.id, kind: 'unit', tier, uid: 'e' + army.length } });
       }
@@ -308,7 +313,7 @@ G.Run = (() => {
       if (kind === 'boss') { const b = bossPick(); army.push({ card: { id: b.id, kind: 'unit', tier: b.tier, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 }); }
       else if (st > 0 || col >= 3 || kind === 'elite') {
         const lr = Math.min(kind === 'elite' ? 4 : 3, maxRar + (kind === 'elite' ? 1 : 0)), lo = Math.min(kind === 'elite' ? 3 : 2, lr - 1);
-        const bp0 = Object.values(G.UNITS).filter((u) => !u.hidden && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && u.cost >= 2 && !(themed && G.themeDenied(bk, u)));
+        const bp0 = Object.values(G.UNITS).filter((u) => !u.hidden && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && G.armyCost(u) >= 2 && !(themed && G.themeDenied(bk, u)));
         const bh = themed ? bp0.filter((u) => G.themeHome(bk, u)) : [], bp = bh.length && rnd() >= G.THEME_OFF / 2 ? bh : bp0; // the leader: one of the land's own, nearly always
         if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / EC.leaderStep)), boss: true, uid: 'b' }, x: kind === 'elite' ? 520 : 530, y: 120 + rnd() * 50 });
       }

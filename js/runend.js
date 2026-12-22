@@ -141,7 +141,7 @@
   // ---------- the fallen camp (a lost run) ----------
   G.drawRunLoss = (c, t, sc, why) => {
     const s = RN.s || {}, st = s.stats || {};
-    if (!sc.init) { sc.init = true; sc.t0 = t; s.over = true; sc.quip = G.lastGreed && G.greedQuip ? G.greedQuip(G.lastGreed) : /so did every last one of yours/.test(why || '') && G.DRAW_LINE ? G.DRAW_LINE : G.quip('runLoss'); G.lastGreed = null; sc.mvp = G.runMVP(); G.Sfx.play('lose'); }
+    if (!sc.init) { sc.init = true; sc.t0 = t; s.over = true; sc.quip = sc.quip || (G.lastGreed && G.greedQuip ? G.greedQuip(G.lastGreed) : /so did every last one of yours/.test(why || '') && G.DRAW_LINE ? G.DRAW_LINE : G.quip('runLoss')); G.lastGreed = null; sc.mvp = G.runMVP(); G.Sfx.play('lose'); }
     const W = G.W, cx = W / 2;
     G.txt(c, 'YOUR CAMP HAS FALLEN', cx, 44, '#ff4a4a', 28, 'center', true, true);
     G.txt(c, why || '', cx, 74, '#e8d0d0', 13, 'center');
