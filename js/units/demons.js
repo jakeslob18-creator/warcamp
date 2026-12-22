@@ -1300,16 +1300,18 @@
       const f2 = finger(1, ang, 11 * sz); // the hinged one (on top)
       for (let i = 1; i <= 2; i++) { P.px(pc[0] + ux * (5 + i * 2.2) * sz + nx * 0.9, pc[1] + uy * (5 + i * 2.2) * sz + ny * 0.9, BN); } // serrations on the inner edge
       if (tier >= 2) { const rx = ex + (wx - ex) * 0.5, ry = ey + (wy - ey) * 0.5; P.e(rx, ry, 3.2 * sz, 2.6 * sz, '#3c3c46'); P.e(rx, ry - 0.7, 2.2 * sz, 1.2 * sz, '#8a8a96'); // a chained iron ring
-        for (let i = 0; i < 2; i++) P.p([[ex - 1.6 + i * 3, ey - 2], [ex - 0.6 + i * 3, ey - 6.4 * sz], [ex + 0.6 + i * 3, ey - 2]], BN); } // bone spikes at the elbow
+        if (!far) for (let i = 0; i < 2; i++) P.p([[ex - 1.6 + i * 3, ey - 2], [ex - 0.6 + i * 3, ey - 6.4 * sz], [ex + 0.6 + i * 3, ey - 2]], BN); } // bone spikes at the elbow (the far elbow is behind the chest)
       if (tier >= 3) glows.push((Q) => { Q.px(pc[0] - 1, pc[1] - 1, RUNE[0]); Q.px(pc[0] + 1.6, pc[1], RUNE[0]); Q.px(pc[0], pc[1] + 1, RUNE[1]); });
     };
     // far pincer (behind the body)
     const fOpen = atk === 1 ? 1 : atk === 2 ? 0.6 : 0.8 + sw * 0.1; // claws held open (they read as claws)
-    // a bent arm, not a post: the upper arm swings back from the shoulder, the elbow kinks, and the forearm angles forward and up so
-    // the pincer cocks over the shoulders toward the enemy; it rocks with the stride, rears further back to wind up, and snaps forward
-    const FS = [tx - 4, shY + 3];
-    const [FE, FW, Fa] = atk === 1 ? [[tx - 14, shY + 2], [tx - 18, shY - 7], -2.35] : atk === 2 ? [[tx + 2, shY - 4], [tx + 12, shY - 8], -0.4]
-      : [[tx - 12 - sw * 1.2, shY + 1 + sw * 0.8], [tx - 5 - sw * 1.6, shY - 13 + sw * 0.6], -0.72 - sw * 0.1];
+    // held forward like the near one, a little higher and behind it (the far side of the body): the upper arm runs down and
+    // forward from the shoulder behind the chest, the elbow kinks low, and the forearm rises out under the jaw so the claw reaches
+    // toward the enemy beside the head; it swings against the stride, swings back behind the body to wind up, and thrusts
+    // forward past the snout on the strike
+    const FS = [tx + 1, shY + 2];
+    const [FE, FW, Fa] = atk === 1 ? [[tx - 5, shY + 9], [tx - 11, shY + 13], 2.75] : atk === 2 ? [[tx + 9, shY + 4], [tx + 19, shY + 1], -0.08]
+      : [[tx + 7 - sw * 0.8, shY + 7 + sw * 0.4], [tx + 15 - sw * 1.2, shY + 3 + sw * 0.5], -0.14 + sw * 0.05];
     pincer(FS[0], FS[1], FE[0], FE[1], FW[0], FW[1], Fa, fOpen, 0.9, true);
     // far leg
     const leg = (x, s, col, dk) => { const kx = x + 2 + s * 4, ky = hipY + 8, fx = x + s * 6, fy = by - 1;

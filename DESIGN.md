@@ -551,6 +551,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Pack opening: the cut strip pops off with a snappier kick and flies clear of the pack: it is always past the pack's right side before any of it drops below the cut, so it never passes over the pack, and it stays on screen (kick and drag tuned in `G.drawPack`). While it flies, the pack title and 'Choose 1 card' are drawn over it.
 
+## v0.9.19.6
+
+- Glabrezu: the rear pincer no longer sticks up over the shoulders. It comes from a shoulder behind the chest, bends low at the elbow and reaches forward beside the head, a little higher than and behind the near claw (smaller and darker as the far arm), swinging opposite the stride; on the wind-up it swings back behind the body, and on the strike it thrusts forward past the snout. Its tier 2+ elbow spikes are no longer drawn (that elbow now sits behind the chest). The death split follows the new pose.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
