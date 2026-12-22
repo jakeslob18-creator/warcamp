@@ -967,7 +967,12 @@ G.Ragdoll = (() => {
   // false: this body falls apart, so they fall off it (js/battle.js dropStuck)
   function stick(R, u) {
     const rig = R.rig, PT = rig.parts; if (rig.broken || !G.stuckAt) return false; const K = G.trunkOf(R.f), L = [], up = PT.findIndex((p) => p.n && p.role === 'torso'), bands = PT.filter((p) => p.n && p.role === 'band'), hv = bands.length < 4 ? bands.reduce((a, p) => (!a || p.m > a.m ? p : a), null) : null, core = (k) => k >= 0 && PT[k].n && (hv && !SQ.hd ? PT[k] === hv : /^(torso|band|legs|root)$/.test(PT[k].role)); // (a beast's trunk, not the head or tail that swings from it; a serpent: whichever length of it)
-    for (const w of u.stuckW) { const p = G.stuckAt(w, K, 0, R.face, false); SQ.hd = p.hd; let k = up;
+    const WG = G.Wounds && G.Wounds.geo(R.f.c);
+    for (const w of u.stuckW) { const q = WG && w.at ? G.Wounds.place(WG, w.at) : null;
+      if (q) { // the spot it is fixed to, on whichever piece of the body has that spot
+        const own = (x, y) => { x = Math.floor(x + rig.ax); y = Math.floor(y + rig.ay); const i = x >= 0 && y >= 0 && x < rig.W && y * rig.W + x < rig.own.length ? rig.own[y * rig.W + x] : -1; return i != null && i >= 0 && PT[i] && PT[i].n ? i : -1; }; let k = own(q.x, q.y), x = q.x, y = q.y; for (let r = 1; r < 9 && k < 0; r++) for (let a = 0; a < 12 && k < 0; a++) { x = q.x + Math.cos(a * 0.5236) * r; y = q.y + Math.sin(a * 0.5236) * r; k = own(x, y); }
+        if (k >= 0) { const f = WG ? (q.nd > 0 && G.Wounds.near(WG, Math.floor(q.x), Math.floor(q.y)) <= q.d + 3.4 ? 1 : -1) : 1; L.push({ w, k, x: x - PT[k].cx, z: -y - PT[k].cz, b: f * Math.acos(Math.max(-1, Math.min(1, q.nx)) * 0.9), nx: q.ux, nu: -q.uy, nz: 0, L: G.stuckLen(w, u.spr && u.spr.h) }); continue; } }
+      const p = G.stuckAt(w, K, 0, R.face, false); SQ.hd = p.hd; let k = up;
       if (k < 0) { const n = Math.max(1, Math.ceil(Math.hypot(p.cx - p.x, p.cy - p.y))); for (let i = 0; i <= n && !core(k); i++) { const x = Math.floor(p.x + (p.cx - p.x) * i / n + rig.ax), y = Math.floor(p.y + (p.cy - p.y) * i / n + rig.ay); k = x >= 0 && x < rig.W ? rig.own[y * rig.W + x] : -1; if (k == null) k = -1; if (core(k)) { p.x = x + 0.5 - rig.ax; p.y = y + 0.5 - rig.ay; } } }
       if (k < 0 || !PT[k].n) { let b = 1e9; PT.forEach((q, i) => { if (!q.n || !core(i)) return; const d = Math.hypot(q.cx - p.x, q.cz + p.y); if (d < b) { b = d; k = i; } }); if (k < 0) return false; }
       const b = R.face * w.b, ce = Math.cos(w.e); L.push({ w, k, x: p.x - PT[k].cx, z: -p.y - PT[k].cz, b, nx: ce * Math.cos(b), nu: Math.sin(w.e), nz: ce * Math.sin(b), L: G.stuckLen(w, u.spr && u.spr.h) }); }

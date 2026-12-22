@@ -503,8 +503,9 @@ G.Battle = function (cfg) {
     const mz = u._stk && G.StalkEyes ? G.StalkEyes.fire(u, t) : null; if (mz) o.eye = mz.col; // (the Watcher: from the very eye that fires, in its colour: js/watcher.js)
     const sx = mz ? u.x + mz.dx : u.x + u.face * 4, sy = u.y, sz = u.alt + u.z + (mz ? mz.dz : u.spr.h * 0.6);
     const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = Math.max(0.12, d / sp);
-    const tx = o.aim ? o.aim.x : t.x + t.mvx * fl, ty = o.aim ? o.aim.y : t.y + t.mvy * fl;
-    const tz = o.aim ? 0 : t.alt + t.z + t.spr.h * 0.5;
+    const wa = o.kind === 'weapon' && !o.aim && t.alive && G.Wounds ? G.Wounds.aim(t) : null; if (wa) { o.ox = wa.x * (t._sv.sg < 0 ? -1 : 1); o.ad = wa.d; } // (a thrown weapon goes at some part of it, a wing as well as the chest: js/wounds.js)
+    const tx = o.aim ? o.aim.x : t.x + t.mvx * fl + (wa ? o.ox : 0), ty = o.aim ? o.aim.y : t.y + t.mvy * fl;
+    const tz = o.aim ? 0 : wa ? Math.max(2, t.alt + t.z - wa.y) : t.alt + t.z + t.spr.h * 0.5;
     if (u.rangerK && o.dmg && !o.aoe) o.dmg *= 1 + u.rangerK * Math.min(1, d / Math.max(1, u.range));
     B.proj.push(Object.assign({ x: sx, y: sy, z: sz, sx, sy, sz, tx, ty, tz, t: 0, T: fl, arc: o.arc != null ? o.arc : d * 0.12, src: u, tgt: t, spin: 0 }, o));
     S.play(o.kind === 'arrow' ? 'bow' : o.kind === 'needle' ? 'thwip' : o.kind === 'spore' ? 'puff' : ['arcane', 'firebolt', 'fireball', 'bolt', 'frost', 'lightning', 'eye', 'radiant', 'acid', 'poison', 'sunray'].includes(o.kind) ? 'zap' : 'throw');
@@ -561,13 +562,15 @@ G.Battle = function (cfg) {
     const K = G.trunkOf(t.spr.walk[0]), h = t.spr.h || 20, hz = Math.max(4, Math.min(h * 0.85, p.tz - (t.alt || 0) - (t.z || 0)));
     let v = Math.max(0.15, Math.min(0.72, (-hz - K.y0) / K.l.length - 0.05 + (r1 - 0.5) * 0.45)); // how far down the trunk it went in
     const L = t.stuckW || (t.stuckW = []); for (const s of [0, 0.25, -0.25, 0.45, -0.45]) if (v + s > 0.1 && v + s < 0.8 && !L.some((w) => Math.abs(w.v - v - s) < 0.2 && Math.abs(wrap(w.b - b)) < 0.7)) { v += s; break; } // (not into the very hole another one is in)
-    L.push({ img: p.img || null, weapon: p.weapon || (p.kind === 'arrow' ? 'arrow' : !p.wshape && p.src && G.weaponClass(p.src.def.weapon) === 'sharp' ? p.src.def.weapon : null), wshape: p.wshape || null, b, v, e: Math.max(-1.1, Math.min(1.1, Math.atan2(-vz, Math.max(1, Math.hypot(vx, vy))))), j: r1 * 2 - 1, t: B.time });
+    // the spot on its body it ran into, to stay in for good (js/wounds.js); b, v, e: the same roughly, for a body whose pictures don't say what they are made of
+    let at = null; if (G.Wounds) { const sg0 = t._sv && t._sv.sg < 0 ? -1 : 1, fl0 = Math.hypot(vx, vy) < 1, d3 = fl0 ? [-(t.face || 1), 0, 0] : [vx, vy, vz]; for (let i = 0; i < 5; i++) { at = G.Wounds.hit(t, sg0 * (p.tx - t.x) + (i ? (Math.random() - 0.5) * 6 * i : 0), -Math.max(2, p.tz - (t.alt || 0) - (t.z || 0)) + (i ? (Math.random() - 0.5) * 6 * i : 0), p.ad, d3); if (!at) break; const g = G.Wounds.geoFor(t), q = G.Wounds.place(g, at), x = q && q.x, y = q && q.y; if (!q || !L.some((w) => { const o = w.at && G.Wounds.place(g, w.at); return o && Math.hypot(o.x - x, o.y - y) < 4; })) break; } }
+    L.push({ at, img: p.img || null, weapon: p.weapon || (p.kind === 'arrow' ? 'arrow' : !p.wshape && p.src && G.weaponClass(p.src.def.weapon) === 'sharp' ? p.src.def.weapon : null), wshape: p.wshape || null, b, v, e: Math.max(-1.1, Math.min(1.1, Math.atan2(-vz, Math.max(1, Math.hypot(vx, vy))))), j: r1 * 2 - 1, t: B.time });
     if (L.length > W.keep) L.shift();
     t.flinch = Math.max(t.flinch || 0, 0.12);
   }
   function dropStuck(u) { // it's down: what was stuck in it falls to the ground beside it
     const hd = G.headSeen(u, B), a = hd[0], sg = hd[1], K = G.trunkOf(u.spr.walk[0]);
-    for (const w of u.stuckW || []) { const q = G.stuckAt(w, K, a, sg, false), x = u.x + sg * q.x, z = Math.max(1, (u.alt || 0) + (u.z || 0) - q.y), out = sg * q.ux * 4;
+    for (const w of u.stuckW || []) { const g = w.at && G.Wounds.geoFor(u), q0 = g && G.Wounds.place(g, w.at), q = q0 || G.stuckAt(w, K, a, sg, false), x = u.x + (q0 && u._sv.sg < 0 ? -1 : q0 ? 1 : sg) * q.x, z = Math.max(1, (u.alt || 0) + (u.z || 0) - q.y), out = sg * q.ux * 4;
       B.proj.push({ kind: 'weapon', img: w.img, weapon: w.weapon, wshape: w.wshape, x, y: u.y, z, sx: x, sy: u.y, sz: z, tx: x + (R() - 0.5) * 12 + out, ty: u.y + (R() - 0.5) * 6, tz: 0, t: 0, T: 0.22 + Math.sqrt(Math.max(1, z)) * 0.05, arc: 3, src: null, tgt: null, drop: true, spin: 0, dir: R() < 0.5 ? -1 : 1 }); }
     u.stuckW = null;
   }
@@ -579,7 +582,7 @@ G.Battle = function (cfg) {
       if (p.split) for (const s of [-1, 1]) { const a = Math.atan2(p.ty - p.sy, p.tx - p.sx) + s * 1.3; explode(p.tx + Math.cos(a) * p.aoe * 0.9, p.ty + Math.sin(a) * p.aoe * 0.6, p.aoe * 0.7, p.dmg * 0.6, p.src, p); }
       return;
     }
-    const t = p.tgt, hitPos = t && t.alive && Math.hypot(t.x - p.tx, t.y - p.ty) < t.rad + 7;
+    const t = p.tgt, hitPos = t && t.alive && Math.hypot(t.x - p.tx + (p.ox || 0), t.y - p.ty) < t.rad + 7;
     const hit = hitPos && (p.chance == null || R() < p.chance);
     const blocked = hit && canBlock(t), keep = blocked ? 1 - G.SHIELD_BLOCK : 1;
     if (hit && p.kind === 'arrow' && !blocked) S.play('arrowHit');

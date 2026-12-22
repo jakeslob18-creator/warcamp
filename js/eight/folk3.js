@@ -196,6 +196,7 @@
   // a body of round cross-sections down the picture: rows [[x, y, half width, depth?], …] from the top, px from the feet; round 0..1
   function loft(S, rows, col, q = {}) {
     const n = rows.length, P = rows.map((r) => { const [a, b] = S.at(r[0], r[1]); return [a, b, Math.max(0.4, r[2]), r[3] == null ? r[2] : r[3]]; }), sl = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; return (b[2] - a[2]) / Math.max(0.5, b[1] - a[1]); });
+    S.noteT(P.map((p) => [p[0], p[1], p[2], (q.z || 0) + p[3] - p[2]]), Object.assign({}, q, { z: 0 }));
     let x0 = 1e9, x1 = -1e9; for (const p of P) { x0 = Math.min(x0, p[0] - p[2]); x1 = Math.max(x1, p[0] + p[2]); } const rd = q.round == null ? 0.96 : q.round, up = q.up || 0, y0 = P[0][1], y1 = P[n - 1][1];
     S.form(x0 - 1, y0 - 1, x1 + 1, y1 + 1, (x, y, o) => { if (y < y0 || y >= y1) return false; let i = 0; while (i < n - 2 && y >= P[i + 1][1]) i++; const a = P[i], b = P[i + 1], t = (y - a[1]) / Math.max(0.01, b[1] - a[1]), w = a[2] + (b[2] - a[2]) * t, k = (x - a[0] - (b[0] - a[0]) * t) / w; if (k <= -1 || k >= 1) return false;
       const m = sl[i] + (sl[i + 1] - sl[i]) * t, l = Math.sqrt(1 + m * m * 0.6), nz = Math.sqrt(1 - k * k); o[0] = (a[3] + (b[3] - a[3]) * t) * nz; o[1] = k * rd / l; o[2] = clamp(-m * 0.77 / l - up, -0.9, 0.9); o[3] = y - y0; o[4] = k; return true; }, col, q); }
@@ -564,7 +565,7 @@
   // ---------------------------------------------------------------- the whole figure ----------------------------------------------------------------
   function paint(s, V0, p, T, key) {
     const V = V0.side == null ? Object.assign({}, V0, { side: V0.n === 'e' }) : V0, u = s.u || Math.round(s.h * SC * 1.12) / 16, wk = s.weapon ? s.weapon.kind : 'punch', kind0 = HK[wk] || (wk === 'punch' ? 'punch' : s.offhand && /round|kite|heater/.test(s.offhand.kind) ? 'guard' : 'swing'), kind = kind0 === 'musket' && p.k != null && !p.shot && !p.throw ? 'bayonet' : kind0, ex = kind0 === 'lance' ? 20 : /spear|fork|scythe/.test(kind0) ? 19 : 16;
-    const S = Y.stage3(V, u, { l: ex, r: ex, up: 26, dn: 5, small: true }), B = bones(s, p, V, u, kind, key), F = { S, V, B, s, u, T, p, key, skin: s.skin }; const hc = px3(F, B.bv([B.hf, B.hz * 0.8, B.headY])); F.hc = hc; F.hx = Math.round(hc[0]); F.hy = Math.round(hc[1]); F.hr = B.hr * u * 1.04;
+    const S = Y.stage3(V, u, { l: ex, r: ex, up: 26, dn: 5, small: true }), B = (S.flat = 1, bones(s, p, V, u, kind, key)), F = { S, V, B, s, u, T, p, key, skin: s.skin }; const hc = px3(F, B.bv([B.hf, B.hz * 0.8, B.headY])); F.hc = hc; F.hx = Math.round(hc[0]); F.hy = Math.round(hc[1]); F.hr = B.hr * u * 1.04;
     for (const n of ['trunk', 'head', 'armR', 'armL', 'tail']) S.part(n);
     if (s.tail) tail(F); else if (s.robe) toes(F); else legs(F);
     if (s.cape) cape(F); if (s.coat) coat(F); if (s.scarf) scarf(F); trunk(F); if (s.robe) robe(F); if (s.mantle) mantle(F); backs(F); arms(F); head(F);

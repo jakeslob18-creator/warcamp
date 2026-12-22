@@ -798,6 +798,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - balor, pit fiend and horned devil: wings with a real arm, bent fingers and scalloped skin, the near one rooted at the near shoulder blade in front of the back; lean separate muscles, new faces, finished backs (js/eight/demons.js, sources work/demons8/big)
 - the horned devil is tan (also his remains: js/units/demons.js)
 
+## v0.9.39
+- weapons stuck in a body stay in the very spot they hit, on that side of it: each picture keeps the forms it is made of (G.Hy.geo), a weapon is fixed to one of them (limb, mass or wing skin) and found again in every view and pose, each of its pixels hidden by what is nearer to you (js/wounds.js; tests work/stick)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

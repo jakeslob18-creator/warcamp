@@ -56,7 +56,7 @@
       K2.scar = (pts, col) => S.LN(fr, pts.map(([f, t]) => (K2.sees(f, t) > 0 ? pt(f, t, 0) : null)), 1, col, { paint: 1 });
       return K2; };
     // the trunk through those sections: a tube from the side and aslant, seen end on a row of masses melted into one
-    S.trunk = (fr, sec, col, q = {}) => { const pure = ax < 0.1, dg = ax < 0.9 && !pure; if (!pure) { S.T(fr, sec.map(([f, y, rz, ry]) => [f, 0, y, dg ? ry * 0.62 + rz * 0.38 : ry]), col, q); if (dg && q.wide !== 0) for (const [f, y, rz, ry] of sec) if (rz > 2.5) S.O(fr, [f, 0, y], [rz * 0.8, rz, ry], col, { mk: q.mk }); return; } for (const [f, y, rz, ry] of sec) if (rz > 1.2) S.O(fr, [f, 0, y], [Math.min(rz, ry) * 0.95, rz, ry], col, { mk: q.mk || 3 }); };
+    S.trunk = (fr, sec, col, q = {}) => { S.noteT(sec.map(([f, y, rz, ry]) => { const w = fr([f, 0, y]), a = S.p3(w[0], w[1], w[2]), b = S.at(a[0], a[1]); return [b[0], b[1], (rz * 0.45 + ry * 0.55) * k, a[2]]; })); q = Object.assign({ nn: 1 }, q); const pure = ax < 0.1, dg = ax < 0.9 && !pure; if (!pure) { S.T(fr, sec.map(([f, y, rz, ry]) => [f, 0, y, dg ? ry * 0.62 + rz * 0.38 : ry]), col, q); if (dg && q.wide !== 0) for (const [f, y, rz, ry] of sec) if (rz > 2.5) S.O(fr, [f, 0, y], [rz * 0.8, rz, ry], col, { mk: q.mk, nn: 1 }); return; } for (const [f, y, rz, ry] of sec) if (rz > 1.2) S.O(fr, [f, 0, y], [Math.min(rz, ry) * 0.95, rz, ry], col, { mk: q.mk || 3, nn: 1 }); };
     // where a point of the finished picture lies in its own pixels
     S.fin = (o) => S.done(o); return S; }
 

@@ -637,6 +637,7 @@ G.drawThrownWeapon = (ctx, p, x, y) => {
     else { const bl = /shank|dagger|knife/.test(k) ? L * 0.55 : L; ctx.fillStyle = '#c8ccd4'; ctx.fillRect(-bl * 0.2, -0.6, bl * 0.75, 1.5); ctx.fillStyle = '#eef0f4'; ctx.fillRect(-bl * 0.2, -0.6, bl * 0.75, 0.6); ctx.fillStyle = '#a07a30'; ctx.fillRect(-bl * 0.25, -1.6, 1, 3.4); ctx.fillStyle = '#6b4a2e'; ctx.fillRect(-bl * 0.5, -0.6, bl * 0.25, 1.5); } }
   ctx.restore(); };
 // ---------- weapons stuck in bodies ----------
+// (js/wounds.js fixes them to the very part they hit; what follows is for the few whose pictures don't keep what they are made of, and the look of those in a corpse)
 // A blade, spear, axe or arrow sunk into a body lives on it in 3D. battle.js stickWeapon keeps, on the unit (u.stuckW):
 //   b: where round the body it went in, from the way the unit looked at that moment (0 its front, PI its back, + its right side)
 //   v: how far down the trunk (0 top, 1 bottom) · e: how far its free end is raised (it came down at a slant) · j: -1..1, along a long flank
@@ -701,7 +702,7 @@ G.putStuck = (c, w, p, L, blood, q = 1) => { const k = w.weapon || w.wshape || '
 G.stuckBlood = (def) => { const mat = G.matOf ? G.matOf(def) : 'flesh'; return G.WET && (G.WET.has(mat) || mat === 'wood') ? G.bloodOf(def)[1] : null; }; // (blood, ichor, sap round the wound; none for stone, metal or bone)
 // the ones on the far side of the body (front 0: before it is drawn) or the ones on the side toward you (1: after). V: { a, sg: the way it is drawn (headSeen), eight: a view js/eight.js painted, K: its trunk, c, ax, ay: the picture, roll: < 0 upside down }
 G.drawStuck = (c, u, V, front) => { const bl = front ? G.stuckBlood(u.def) : null;
-  for (const w of u.stuckW) { const p = G.stuckAt(w, V.K, V.a, V.sg, V.eight); if (V.roll < 0) p.f = -p.f; if ((p.f > -0.12 ? 1 : 0) !== front) continue; if (V.c) G.stuckOnto(p, V.c, V.ax, V.ay); G.putStuck(c, w, p, G.stuckLen(w, u.spr && u.spr.h), bl); } };
+  for (const w of V.list || u.stuckW) { const p = G.stuckAt(w, V.K, V.a, V.sg, V.eight); if (V.roll < 0) p.f = -p.f; if ((p.f > -0.12 ? 1 : 0) !== front) continue; if (V.c) G.stuckOnto(p, V.c, V.ax, V.ay); G.putStuck(c, w, p, G.stuckLen(w, u.spr && u.spr.h), bl); } };
 G.unitFrame = (u, time) => {
   if (u.throwA && !(u.alt > 6)) { const tf = G.throwFrame(u); if (tf) return tf; } // winding up / letting fly (battle.js throwAct)
   if (u.gulp && G.WurmFx && G.WurmFx.gulpFrame) { const gf = G.WurmFx.gulpFrame(u); if (gf) return gf; } // the wurm swallowing its catch (js/units/beasts.js)
@@ -1154,7 +1155,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   function drawPrey(c, u, F, put, time) {
     const v = u.grab.v, fc = F.face; if (!fc) return; if (u.grab.draw) { u.grab.draw(c, u, F, put, time); return; } /* (its own way of holding it: the flytrap, js/units/plants2.js) */ const vf = G.unitFrame(v, time), lv = G.hurtLvl(v), body = lv ? G.woundOf(vf.c, G.matOf(v.def), lv, G.bloodOf(v.def)) : vf.c, R = fc.r || 5;
     const mx = fc.x - F.ax + R * 0.78, my = fc.y - F.ay + R * 0.42, g = u.grab, h = vf.ay, wob = Math.sin((g.t || 0) * 38) * 0.14, ga = c.globalAlpha;
-    const sv = v.stuckW ? { a: 0, sg: 1, eight: false, K: G.trunkFor(v.spr, vf), c: null, roll: 1 } : null, sw = (n) => { if (!sv) return; c.save(); c.translate(0, Math.round(h * 0.48)); G.drawStuck(c, v, sv, n); c.restore(); }; // (weapons stuck in it go along)
+    const sv = v.stuckW ? { a: 0, sg: 1, eight: false, K: G.trunkFor(v.spr, vf), c: null, roll: 1 } : null, sw = (n) => { if (!sv) return; const wg = G.Wounds && G.Wounds.geo(vf.c); if (wg && !n) return; c.save(); c.translate(0, Math.round(h * 0.48)); if (wg) { sv.list = G.Wounds.draw(c, v, vf.c, null) || []; } G.drawStuck(c, v, sv, n); c.restore(); }; // (weapons stuck in it go along)
     c.save(); c.translate(mx, my); c.rotate(1.25 + wob); sw(0); c.drawImage(body, -Math.round(vf.ax), -Math.round(vf.ay) + Math.round(h * 0.48)); sw(1); if (v.flash > 0) { c.globalAlpha = ga * Math.min(1, v.flash * 8); c.drawImage(G.whiteOf(vf.c), -Math.round(vf.ax), -Math.round(vf.ay) + Math.round(h * 0.48)); } c.restore();
     c.save(); c.beginPath(); c.rect(mx - R * 1.9, my - 400, 800, 400); c.clip(); put(); c.restore(); // the upper jaw and its teeth
   }
@@ -1208,7 +1209,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     // what it has in its hands (js/props.js): in whole pixels, where the hands of this very picture are; first what lies behind the body
     let HD = null, HO = null; if ((u.lift || u.club || u.throwA) && G.Props) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, dx = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, dy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, ox = sg * (x - u.x) + dx, cs = Math.cos(pR), sn = Math.sin(pR), oy = y + sinkPx - u.y + dy;
       HO = { V: E ? E.V : { n: 'e', c: 1, s: 0 }, sg, T0, time: B.time, rot: pR, ox, oy, wx: sg * ox, pt: (px, py) => { const a = px * pX, b = py * pY; return [a * cs - b * sn, a * sn + b * cs]; } }; HD = G.Props.held(u, b8, HO); if (HD) HD(c, 0, null); }
-    const sk = u.stuckW ? stuckView(u, f, E, E1, LV ? LV.bare : bf0) : null; if (sk) G.drawStuck(c, u, sk, 0); // weapons stuck in it, on the side turned from you: behind the body, only what sticks out past it shows
+    const pic = G.Wounds && G.Wounds.geo(bf0.c) ? bf0.c : b8.c, sv = u._sv || (u._sv = { c: null, sg: 1 }); sv.c = pic; sv.sg = (E ? E.sx : vf) < 0 ? -1 : 1; // (the picture it is seen in: js/wounds.js)
+    const WG = u.stuckW && G.Wounds && G.Wounds.geo(pic), wl = u.stuckW ? (WG ? u.stuckW.filter((w) => !w.at) : u.stuckW) : null, sk = wl && wl.length ? stuckView(u, f, E, E1, LV ? LV.bare : bf0) : null; if (sk) { sk.list = wl; G.drawStuck(c, u, sk, 0); } // weapons stuck in it, on the side turned from you: behind the body, only what sticks out past it shows
     put(body);
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
     if (u.grab && u.grab.jaws && inJaws(u.grab.v)) { if (E1 && E1.f.face) drawPrey(c, u, E1.f, () => put(body), time); else if (f.face) { lean(); drawPrey(c, u, f, () => put(body), time); c.restore(); } }
@@ -1228,6 +1230,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.charm) tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1);
     if (u.flash > 0) { c.globalAlpha = Math.min(u.def.rooted ? 0.35 : 1, u.flash * 8); /* (a house-high plant doesn't blink white at every scratch) */ put(LV ? G.StalkEyes.tint(LV, '#ffffff') : G.whiteOf(bf0.c)); }
     if (HD) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; HD(c, 1, PV); } // and what is in front of it, with its fingers over it
+    if (WG) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; G.Wounds.draw(c, u, pic, G.stuckBlood(u.def)); c.globalAlpha = 1; } // (each in the spot it hit, behind whatever of the body is nearer)
     if (sk) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; G.drawStuck(c, u, sk, 1); } // and the ones on the side toward you (battle.js stickWeapon)
     c.restore();
     if (sinkPx) c.restore();

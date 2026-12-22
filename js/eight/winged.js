@@ -233,7 +233,9 @@
     for (let j = 0; j < N0; j++) O[j] = H[j] > -1e8 ? shade(j) : 0;
     const ink = [], inkOf = (v) => (0xff000000 | (((v >>> 16) & 255) * 0.24 + 9 << 16) | (((v >>> 8) & 255) * 0.22 + 3 << 8) | ((v & 255) * 0.24 + 6)) >>> 0;
     for (let y = 1; y < Hh - 1; y++) for (let x = 1, j = y * W + 1; x < W - 1; x++, j++) { if (H[j] < -1e8 || MT[j] === 9) continue; const h = H[j] + TH, g = GR[j], cuts = (q) => H[q] > h && !same(g, GR[q]) && (H[q] > h + TH * 1.6 || !((g <= TAIL && GR[q] < SPN) || (g < SPN && GR[q] <= TAIL))); if (cuts(j - 1) || cuts(j + 1) || cuts(j - W) || cuts(j + W)) ink.push(j); } for (const j of ink) O[j] = inkOf(O[j]);
-    finish(S); const f0 = V.at(...HD[0].H0.map((v) => v * k)); return done(S, 78 * k, [f0[0], f0[1], 16 * k]); }
+    finish(S); // what it is made of (js/hyart.js GEO)
+    G.Hy.keep(S.c, { c: V.c, s: V.s }, H, W, 0, 0, W, Hh, OX, OY, JOB.map(({ q, g, o }) => { const n = q.length, c = Math.min(n, 13), a = new Float32Array(c * 4); for (let i = 0; i < c; i++) { const s = q[c > 1 ? Math.round(i * (n - 1) / (c - 1)) : 0]; a[i * 4] = s.x; a[i * 4 + 1] = s.y; a[i * 4 + 2] = s.r; a[i * 4 + 3] = s.d; } return { name: 'g' + g, kind: 't', on: o.mat ? 1 : 0, q: a }; }));
+    const f0 = V.at(...HD[0].H0.map((v) => v * k)); return done(S, 78 * k, [f0[0], f0[1], 16 * k]); }
   E.reg(['hydra', 'hydra_h1', 'hydra_h2', 'hydra_h3', 'hydra_h4', 'hydra_h5', 'hydra_h6', 'hydra_h7'], (V, p, T, key) => hydra8(V, p, T, key === 'hydra' ? [3, 4, 5][T - 1] : +key.slice(7)));
   void INK;
 })();

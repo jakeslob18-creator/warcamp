@@ -1210,7 +1210,7 @@
   function drawHydra(pose, tier, n, lay) {
     const T = tier, k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), OX = 19, OY = 27, W = Math.ceil((OX + 193) * k), Hh = Math.ceil((OY + 104) * k), N = W * Hh;
     const S = hyPose(pose, n), gy = 98, bx = 62, TAU = Math.PI * 2, PO = lay ? hyOrder(n) : null; hyBuf(PO ? N * PO.n : N);
-    const { H, X, Y, U, V, G: GR, M, C, h: th, x: tx, y: ty, u: tu, v: tv, g: tg, I } = HY;
+    const { H, X, Y, U, V, G: GR, M, C, h: th, x: tx, y: ty, u: tu, v: tv, g: tg, I } = HY, FORMS = []; // (FORMS: what it is made of, for js/hyart.js GEO; its legs by the numbers of the other views)
     const BODY = 1, TAIL = 2, LHF = 3, LFF = 4, LHN = 5, LFN = 6, SPN = 7, NK = 10; // groups (a neck: NK + 3i, its skull + 1, its jaw + 2)
     // ---- a tube through points [x, y, radius, z, group?] (design units), melted (mk px) into what it overlaps at the same height ----
     // mat: 0 skin with a pale belly beyond v = bv, 1 plain (ramp pal), clip [cos, sin, x, y, from, lim, side]: pixels past the lips left out
@@ -1219,6 +1219,7 @@
       for (let i = 0; i < m - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(m - 1, i + 2)], d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * k, c = Math.max(1, Math.ceil(d / Math.max(0.7, Math.min(p1[2], p2[2]) * k * 0.11)));
         for (let j = i ? 1 : 0; j <= c; j++) { const t = j / c, t2 = t * t, t3 = t2 * t, f = (a) => (o.raw ? p1[a] + (p2[a] - p1[a]) * t : 0.5 * (2 * p1[a] + (p2[a] - p0[a]) * t + (2 * p0[a] - 5 * p1[a] + 4 * p2[a] - p3[a]) * t2 + (3 * p1[a] - p0[a] - 3 * p2[a] + p3[a]) * t3)); q.push([(f(0) + OX) * k, (f(1) + OY) * k, Math.max(0.55, (p1[2] + (p2[2] - p1[2]) * t) * k), (p1[3] + (p2[3] - p1[3]) * t) * k, p1[4] || g]); } }
       const o0 = PO ? PO.at[g] * N : 0;
+      if (!PO) { const n = q.length, c = Math.min(n, 13), a = new Float32Array(c * 4); for (let i = 0; i < c; i++) { const s = q[c > 1 ? Math.round(i * (n - 1) / (c - 1)) : 0]; a[i * 4] = s[0] - (bx + OX) * k; a[i * 4 + 1] = s[1] - (gy + OY) * k; a[i * 4 + 2] = s[2]; a[i * 4 + 3] = s[3]; } FORMS.push({ name: 'g' + (g > 2 && g < 7 ? [5, 6, 3, 4][g - 3] : g), kind: 't', on: o.mat ? 1 : 0, q: a }); }
       let x0 = W, x1 = 0, y0 = Hh, y1 = 0; for (const s of q) { x0 = Math.min(x0, s[0] - s[2]); x1 = Math.max(x1, s[0] + s[2]); y0 = Math.min(y0, s[1] - s[2]); y1 = Math.max(y1, s[1] + s[2]); }
       x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W - 1, Math.ceil(x1)); y1 = Math.min(Hh - 1, Math.ceil(y1));
       for (let y = y0; y <= y1; y++) th.fill(-1e9, y * W + x0, y * W + x1 + 1);
@@ -1322,7 +1323,7 @@
     const cut = [bx0 - 1, by0 - 1, bx1 - bx0 + 3, by1 - by0 + 3], [cx0, cy0, cw, ch] = cut, c = document.createElement('canvas'); c.width = cw; c.height = ch; const g2 = c.getContext('2d', { willReadFrequently: true }), im = g2.createImageData(cw, ch), I2 = new Uint32Array(im.data.buffer);
     for (let y = by0; y <= by1; y++) I2.set(O.subarray(y * W + bx0, y * W + bx1 + 1), (y - cy0) * cw + 1);
     if (A.recording()) { const L = new ImageData(cw, ch), q = new Uint32Array(L.data.buffer); for (const l of drawHydra(pose, tier, n, cut)) { A.part(g2, l.name, l.o); for (let i = 0; i < l.i.length; i++) q[l.i[i]] = l.v[i] === q[l.i[i]] ? (l.v[i] ^ 0x010000) >>> 0 : l.v[i]; g2.putImageData(L, 0, 0); } A.part(g2, null); } // (asked for again part by part)
-    g2.putImageData(im, 0, 0);
+    g2.putImageData(im, 0, 0); if (G.Hy) G.Hy.keep(c, { c: 1, s: 0, T: 0 }, H, W, cx0, cy0, cw, ch, (bx + OX) * k, (gy + OY) * k, FORMS);
     const top = S.necks[0], f = frame(c, (bx + OX) * k - cx0, (gy + OY) * k - cy0, (gy - 20) * k, { x: (top.hx + 7 + OX) * k - cx0, y: (top.hy + 5 + OY) * k - cy0, r: 16 * k }); f._cut = cut; f.ragNeck = (94 + OX) * k - cx0; // (its necks and heads fall together)
     return f;
   }
