@@ -80,6 +80,7 @@
     return { x0, y0, w, h, d: new Uint8ClampedArray(w * h * 4), dec: [] }; }
   // a planar convex face, its corners listed so that a face turned toward us runs positive on screen (faces turned away are
   // skipped); O, U, V: the texture frame (p along U, q along V; U, V in ground coords per world unit)
+  let FQ = null; // while a build step runs a builder, its faces' pixel loops queue here (fill, area, ...) to be filled over the next steps
   function face(Pc, vs, O, U, V, fn, both) {
     const sp = vs.map((v) => prj(v[0], v[1], v[2])), n = sp.length;
     let ar = 0; for (let i = 0; i < n; i++) { const a = sp[i], b = sp[(i + 1) % n]; ar += a[0] * b[1] - b[0] * a[1]; }
@@ -88,12 +89,13 @@
     if (Math.abs(det) < 1e-7) return;
     let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; for (const s of sp) { bx0 = Math.min(bx0, s[0]); by0 = Math.min(by0, s[1]); bx1 = Math.max(bx1, s[0]); by1 = Math.max(by1, s[1]); }
     const X0 = Math.max(Pc.x0, Math.floor(bx0)), X1 = Math.min(Pc.x0 + Pc.w, Math.ceil(bx1)), Y0 = Math.max(Pc.y0, Math.floor(by0)), Y1 = Math.min(Pc.y0 + Pc.h, Math.ceil(by1)), d = Pc.d;
-    for (let y = Y0; y < Y1; y++) { const cy = y + 0.5;
+    const fill = () => { for (let y = Y0; y < Y1; y++) { const cy = y + 0.5;
       for (let x = X0; x < X1; x++) { const cx = x + 0.5; let ins = true;
         for (let i = 0; i < n; i++) { const a = sp[i], b = sp[(i + 1) % n]; if (sg * ((b[0] - a[0]) * (cy - a[1]) - (b[1] - a[1]) * (cx - a[0])) < 0) { ins = false; break; } }
         if (!ins) continue;
         const dx = cx - so[0], dy = cy - so[1], p = (dx * B[1] - dy * B[0]) / det, q = (A[0] * dy - A[1] * dx) / det, col = fn(p, q);
-        if (!col) continue; const i = ((y - Pc.y0) * Pc.w + (x - Pc.x0)) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; } }
+        if (!col) continue; const i = ((y - Pc.y0) * Pc.w + (x - Pc.x0)) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; } } };
+    if (FQ) FQ.push(fill, Math.max(0, X1 - X0) * Math.max(0, Y1 - Y0)); else fill(); // (a piece's faces still fill in the order drawn)
   }
   // the side walls of a prism (a footprint listed anticlockwise on screen: west side first, going south) and its top
   function prism(Pc, foot, z0, z1, side, top, o = {}) {
@@ -324,8 +326,8 @@
         fxp('flag', cx, cy, hy + 22); }
       else if (t === 'junk') { // a goblin junk tower: crates stacked crooked, a patched roof, a crane arm
         let z = 0, k = 0; const cols = ['#7a5634', '#6a4a2c', '#8a6238', '#5e4228'];
-        for (; z < ht - 8; k++) { const s = r * (1 - k * 0.07), hh = 9 + (k % 2) * 3, a = 0.52 + (k % 2 ? 0.25 : -0.15), ox = (k % 2 ? 1.2 : -0.8) * k * 0.4;
-          prism(Pc, boxFoot(cx + ox, cy, a, s, s * 0.9), z, z + hh, sideTex('plank', cols[k % 4], sd + k, (p, q, Ln, Hh, f) => (Math.abs(p - q * Ln / Hh) < 0.6 ? sv(RGB(cols[k % 4]), f - 0.3) : undefined)), topTex('plank', sh(cols[k % 4], 0.1), sd)); z += hh; }
+        for (; z < ht - 8; k++) { const s = r * (1 - k * 0.07), hh = 9 + (k % 2) * 3, a = 0.52 + (k % 2 ? 0.25 : -0.15), ox = (k % 2 ? 1.2 : -0.8) * k * 0.4, ck = cols[k % 4]; // (ck: this crate's colour, fixed now for its faces' fill)
+          prism(Pc, boxFoot(cx + ox, cy, a, s, s * 0.9), z, z + hh, sideTex('plank', cols[k % 4], sd + k, (p, q, Ln, Hh, f) => (Math.abs(p - q * Ln / Hh) < 0.6 ? sv(RGB(ck), f - 0.3) : undefined)), topTex('plank', sh(cols[k % 4], 0.1), sd)); z += hh; }
         B.roof(Pc, cx + 1, cy, 0.7, r * 1.05, r * 0.95, z, 10, 'pyr', T.thatch, '#8a3a2a', sd);
         dec(Pc, (P, at) => { const [sx, sy] = at(cx, cy, z + 6); P.l(sx, sy, sx + 16, sy - 6, 1.2, '#5a3a22'); P.l(sx + 16, sy - 6, sx + 16, sy + 6, 0.8, '#3a2a1a'); });
         { const ft = boxFoot(cx, cy, 0.52, r, r * 0.9); glow((ft[0][0] + ft[1][0]) / 2, (ft[0][1] + ft[1][1]) / 2, ht * 0.5, 9); } fxp('flag', cx, cy, z + 10); }
@@ -509,17 +511,25 @@
   // ================================================================ assembling a castle
   const TH = { round: 64, ruin: 58, square: 62, spire: 58, bone: 66, obsidian: 52, chain: 60, log: 52, junk: 56, tree: 66, mega: 40, crag: 58, eye: 60, icespike: 56, chimney: 70 };
   const WH = { stone: 26, ruin: 24, mega: 24, rock: 24, ice: 26, bone: 22, log: 24, thorn: 20, obsidian: 24 };
-  G.SceneryCastle = (T0, E, lookName) => {
-    const L = LOOKS[lookName] || LOOKS.hellgate, K = PAL[L.pal] || PAL.hell, { W, H, DY, STYLE } = E, snow = !!L.snow;
-    const { memo, bannerCloth, smoke, flameC } = SA();
-    const WX = W - 52, WT = 12, WCX = WX + WT / 2, GC = Math.round(148 + DY / 2), wallH = WH[L.wall] || 24;
-    const X0 = WX - 70, Y0 = -150, CWd = W + 8 - X0, CHt = H + 30 - Y0;
-    const built = memo(`csc3:${lookName}:${STYLE}:${W}x${H}`, () => {
+  // The stone is built as a run of steps (one per wall run, tower, gatehouse, keep, yard building: each a rasterise + bake),
+  // so it can be pre-built a step at a time in idle moments while you are on the map / in a shop of a stage whose boss is
+  // ahead (castlePrewarm below), and the boss fight then opens on a finished picture. Whatever is still unbuilt when the
+  // fight starts is finished on the spot, from where the prewarm stopped: the same steps, in the same order, same pixels.
+  const castleDims = (lookName, W, H) => { const L = LOOKS[lookName] || LOOKS.hellgate, DY = H - 272, WX = W - 52, WT = 12;
+    return { L, K: PAL[L.pal] || PAL.hell, snow: !!L.snow, DY, WX, WT, WCX: WX + WT / 2, GC: Math.round(148 + DY / 2), wallH: WH[L.wall] || 24, X0: WX - 70, Y0: -150, CWd: W + 8 - (WX - 70), CHt: H + 30 + 150 }; };
+  // a builder's shapes and dressing are laid out in one step (its faces queued, not filled), then the faces are filled a
+  // few thousand pixels per step (piece(): the queue, fill(): the steps); a piece is baked once all its faces are in
+  const queued = (f) => { FQ = []; try { const r = f(); return { r, q: FQ }; } finally { FQ = null; } };
+  function* fillQ(q) { let a = 0; for (let i = 0; i < q.length; i += 2) { q[i](); a += q[i + 1]; if (a >= 2400 && i + 2 < q.length) { a = 0; yield; } } }
+  function* castleSteps(lookName, W, H) {
+    const { L, K, snow, WX, WT, WCX, GC, wallH, X0, Y0, CWd, CHt, DY } = castleDims(lookName, W, H);
+    {
       const [cv, g] = G.Art.canvas(CWd, CHt), fxs = [], B = builders(L, K, snow, fxs), pieces = [];
+      yield; // (setting up is a step of its own: on a fresh page it also pays for compiling the builders)
       const add = (r, back) => { if (!r) return; const c = bake(r.Pc, { seed: Math.round(r.key) + 3 }); pieces.push({ c, x: r.Pc.x0, y: r.Pc.y0, key: r.key, back: !!back }); };
       // the gatehouse straddles the wall line, pushed out toward the field just far enough that its whole front stands
       // clear of the wall: the curtain then runs into its side faces (south: seen, north: behind it), never across its door
-      const gate = B.gate(WX - (L.big ? 5 : 4), GC, WX, WT);
+      const G0 = queued(() => B.gate(WX - (L.big ? 5 : 4), GC, WX, WT)), gate = G0.r; yield; yield* fillQ(G0.q); yield;
       // the towers: one up the wall, one down it (a third further up on a tall field), standing on the wall line
       const tr = L.big ? 13 : 12, tys = [Math.round(GC - 64 - DY * 0.2), Math.round(GC + 74 + DY * 0.3)];
       if (tys[0] - 70 > 30) tys.unshift(tys[0] - 84);
@@ -532,20 +542,46 @@
       ends.push({ n: gate.cutN, s: gate.cutS, y: GC });
       for (const tw of towers) if (tw.ty > GC) ends.push({ n: arcN(tw.ty, tr), s: arcS(tw.ty, tr), y: tw.ty });
       let prevCut = null, prevY = -40;
-      ends.forEach((en, i) => { add(B.wall(WX, WT, wallH, prevY, en.y, prevCut, en.n, 10 + i)); prevCut = en.s; prevY = en.y; });
-      add(B.wall(WX, WT, wallH, prevY, H + 30, prevCut, null, 20));
-      towers.forEach((tw, i) => add(B.tower(tw.type, WCX, tw.ty, tr, Math.round((TH[tw.type] || 60) * (L.big ? 0.84 : 0.76)), 1 + i)));
-      add(gate);
+      // (each piece is a step to rasterise and a step to bake: an idle slice is one or the other)
+      for (let i = 0; i < ends.length; i++) { const en = ends[i], Q = queued(() => B.wall(WX, WT, wallH, prevY, en.y, prevCut, en.n, 10 + i)); yield; yield* fillQ(Q.q); yield; add(Q.r); prevCut = en.s; prevY = en.y; yield; }
+      { const Q = queued(() => B.wall(WX, WT, wallH, prevY, H + 30, prevCut, null, 20)); yield; yield* fillQ(Q.q); yield; add(Q.r); yield; }
+      for (let i = 0; i < towers.length; i++) { const tw = towers[i], Q = queued(() => B.tower(tw.type, WCX, tw.ty, tr, Math.round((TH[tw.type] || 60) * (L.big ? 0.84 : 0.76)), 1 + i)); yield; yield* fillQ(Q.q); yield; add(Q.r); yield; }
+      add(gate); yield;
       // the yard behind: the keep (behind the gate, a little north) and the small buildings, turned toward the field too
       const kt = L.keep, kx = W - 22, ky = GC - 30;
-      if (kt) add(B.tower(kt, kx, ky, L.big ? 17 : 15, Math.round((TH[kt] || 60) * (L.big ? 1.2 : 1.05)), 11, 1.3), true);
+      if (kt) { const Q = queued(() => B.tower(kt, kx, ky, L.big ? 17 : 15, Math.round((TH[kt] || 60) * (L.big ? 1.2 : 1.05)), 11, 1.3)); yield; yield* fillQ(Q.q); yield; add(Q.r, true); yield; }
       const wardT = L.ward || [];
-      if (wardT.length) for (let y = 40, k = 0; y < H + 20; y += 58 + ((k * 17) % 14), k++) { if (Math.abs(y - ky) < 46) continue; add(B.ward(wardT[k % wardT.length], W - 20 + (k % 2) * 6, y, 3 + k), true); }
+      if (wardT.length) for (let y = 40, k = 0; y < H + 20; y += 58 + ((k * 17) % 14), k++) { if (Math.abs(y - ky) < 46) continue; const Q = queued(() => B.ward(wardT[k % wardT.length], W - 20 + (k % 2) * 6, y, 3 + k)); yield; yield* fillQ(Q.q); yield; add(Q.r, true); yield; }
       // paint back to front by the nearest point of each footprint (the yard buildings stand east of the wall line, so
       // they only ever meet a tower's or the gatehouse's edge, and then the nearer one is in front)
       pieces.sort((a, b) => a.key - b.key).forEach((p) => g.drawImage(p.c, p.x - X0, p.y - Y0));
       return { c: cv, fx: fxs, door: gate.door, water: gate.water };
-    });
+    }
+  }
+  // the build in progress per key (a prewarm may have started it); run(): finish it now
+  const BUILDS = new Map(), ckey = (lookName, STYLE, W, H) => `csc3:${lookName}:${STYLE}:${W}x${H}`;
+  const buildOf = (lookName, W, H, k) => { let b = BUILDS.get(k); if (!b) { b = { it: castleSteps(lookName, W, H), res: null }; BUILDS.set(k, b); } return b; };
+  // the last few finished pictures (castle and yard) by key, kept here as well: the shared picture cache empties itself
+  // when it fills up, which a few fights between the prewarm and the boss could make it do
+  const DONE = new Map(), FAILED = new Set();
+  const keep = (k, v) => { DONE.delete(k); DONE.set(k, v); while (DONE.size > 4) DONE.delete(DONE.keys().next().value); return v; };
+  const finishBuild = (lookName, W, H, k) => { const d = DONE.get(k); if (d) return d; const b = buildOf(lookName, W, H, k); while (!b.res) { const n = b.it.next(); if (n.done) b.res = n.value; } BUILDS.delete(k); return keep(k, b.res); };
+  // the yard picture behind the wall (built with the castle in the prewarm too)
+  const ykey = (lookName, STYLE, W, H) => `csy3:${lookName}:${STYLE}:${W}x${H}`;
+  const buildYard = (lookName, W, H) => { const { L, K, snow, WX, WT } = castleDims(lookName, W, H);
+    { const x0 = WX + WT - 2, [c, g2] = G.Art.canvas(Math.max(8, W - x0), H), P = G.Art.pen(g2), w = c.width, R2 = G.Art.rng(41), base = sh(K.dark, -0.12);
+      P.r(0, 0, w, H, base);
+      if (L.yard === 'flag') for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? -4 : 0; x < w; x += 9) P.r(x + 1, y + 1, 7, 4, sh(base, (R2() - 0.5) * 0.16 + 0.08));
+      else if (L.yard === 'rock') for (let k = 0; k < w * H / 40; k++) { const x = R2() * w, y = R2() * H; P.e(x, y, 2 + R2() * 3, 1 + R2() * 2, sh(base, (R2() - 0.4) * 0.3)); }
+      else for (let k = 0; k < w * H / 14; k++) P.px(R2() * w, R2() * H, sh(base, (R2() - 0.5) * 0.3));
+      if (snow) for (let k = 0; k < w * H / 26; k++) P.px(R2() * w, R2() * H, '#e8f2fa');
+      if (L.lava) for (let k = 0; k < 6; k++) { let px = 6 + R2() * (w - 8), py = R2() * H; for (let s2 = 0; s2 < 10; s2++) { P.px(px, py, '#c8401a'); px += (R2() - 0.5) * 3; py += 1.5; } }
+      const gr = g2.createLinearGradient(0, 0, Math.min(w, 22), 0); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, w, H);
+      return c; } };
+  G.SceneryCastle = (T0, E, lookName) => {
+    const { W, H, STYLE } = E, { memo, bannerCloth, smoke, flameC } = SA();
+    const { L, K, snow, WX, WT, WCX, GC, wallH, X0, Y0, DY } = castleDims(lookName, W, H);
+    const built = memo(ckey(lookName, STYLE, W, H), () => finishBuild(lookName, W, H, ckey(lookName, STYLE, W, H)));
     const doorS = prj(...built.door), brz = L.braz ? [[doorS[0] - 10, doorS[1] - 16], [doorS[0] - 4, doorS[1] + 10]] : [];
     const fxDraw = (ctx, f, ox, oy, time, ph) => {
       const kind = f[0];
@@ -572,15 +608,7 @@
     };
     // the yard behind the wall (paving, rough rock or trodden earth, in the castle's colours), the wall's shadow on the
     // field, the worn track out of the gate toward the field, and per look: water, lava, the Chain Queen's fire pit, wisps
-    const yard = memo(`csy3:${lookName}:${STYLE}:${W}x${H}`, () => { const x0 = WX + WT - 2, [c, g2] = G.Art.canvas(Math.max(8, W - x0), H), P = G.Art.pen(g2), w = c.width, R2 = G.Art.rng(41), base = sh(K.dark, -0.12);
-      P.r(0, 0, w, H, base);
-      if (L.yard === 'flag') for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? -4 : 0; x < w; x += 9) P.r(x + 1, y + 1, 7, 4, sh(base, (R2() - 0.5) * 0.16 + 0.08));
-      else if (L.yard === 'rock') for (let k = 0; k < w * H / 40; k++) { const x = R2() * w, y = R2() * H; P.e(x, y, 2 + R2() * 3, 1 + R2() * 2, sh(base, (R2() - 0.4) * 0.3)); }
-      else for (let k = 0; k < w * H / 14; k++) P.px(R2() * w, R2() * H, sh(base, (R2() - 0.5) * 0.3));
-      if (snow) for (let k = 0; k < w * H / 26; k++) P.px(R2() * w, R2() * H, '#e8f2fa');
-      if (L.lava) for (let k = 0; k < 6; k++) { let px = 6 + R2() * (w - 8), py = R2() * H; for (let s2 = 0; s2 < 10; s2++) { P.px(px, py, '#c8401a'); px += (R2() - 0.5) * 3; py += 1.5; } }
-      const gr = g2.createLinearGradient(0, 0, Math.min(w, 22), 0); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, w, H);
-      return c; });
+    const yk = ykey(lookName, STYLE, W, H), yard = memo(yk, () => DONE.get(yk) || keep(yk, buildYard(lookName, W, H)));
     const track = memo(`csp3:${lookName}:${STYLE}:${W}x${H}`, () => { const BW = 120, [c, g2] = G.Art.canvas(BW, 36), P = G.Art.pen(g2), dirt = E.dirt || '#6a4a2e';
       g2.globalAlpha = 0.34; for (let s2 = 0; s2 < 28; s2++) { const t = s2 / 27, x = BW - 4 - t * (BW - 12), y = 18 + t * 6 + Math.sin(t * 3.4) * 3; P.e(x, y, 8 - t * 4, 3.4 - t * 1.4, dirt); }
       g2.globalAlpha = 1; return c; });
@@ -601,5 +629,29 @@
     return { pieces: [{ y: GC, draw }], back, wallX: WX,
       solids: [{ x0: WX, x1: WX + 24, h: 400, side: -1, y0: -99, y1: H + 99, gap: [gap0, gap1] }], clear: { x0: WX - 44, y0: 0, y1: H, trees: WX - 34 } };
   };
+  // ---------------------------------------------------------------- prewarm
+  // While a run is out of battle (map, shop, events), the castle of the current stage's boss is built a step at a time in
+  // idle moments, so the boss fight opens with its castle ready instead of stalling to build it. Small steps (each piece
+  // is rasterised in one and baked in the next), taken only while the browser reports enough idle time; nothing runs
+  // during a fight. Same steps, same order: same pixels.
+  const STYLES = ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'];
+  const rIC = (typeof requestIdleCallback === 'function') ? (f) => requestIdleCallback(f, { timeout: 700 }) : (f) => setTimeout(() => f({ timeRemaining: () => 12, didTimeout: false }), 40);
+  const upcoming = () => { const RN = G.Run, s = RN && RN.s; if (!s || !s.started || s.inBattle || (G.scene && G.scene.dbg) || !G.sceneFor) return null;
+    const st = s.stage | 0, sc = G.sceneFor('boss', null, st); if (!sc || sc.kind !== 'castle' || !LOOKS[sc.look]) return null;
+    const W = Math.max(640, Math.round(Math.max(640, Math.ceil(G.W)) / 4) * 4), H = Math.max(272, Math.round(Math.max(272, G.FIELD_H || 272) / 4) * 4);
+    return { look: sc.look, W, H, k: ckey(sc.look, STYLES[st] || 'lush', W, H), yk: ykey(sc.look, STYLES[st] || 'lush', W, H) }; };
+  let warming = false;
+  const warmStep = (dl) => { warming = false; let u = null; try { u = upcoming(); } catch (e) { u = null; }
+    const has = (k) => DONE.has(k) || FAILED.has(k);
+    if (!u || (has(u.k) && has(u.yk))) { setTimeout(kick, 1500); return; }
+    if (dl && !dl.didTimeout && dl.timeRemaining() < 8) { warming = true; rIC(warmStep); return; } // (not idle enough: wait for a quieter moment)
+    if (has(u.k)) { try { keep(u.yk, buildYard(u.look, u.W, u.H)); } catch (e) { FAILED.add(u.yk); console.warn('castle prewarm', e); } setTimeout(kick, 1500); return; } // (then the yard behind it, in a slice of its own)
+    try { const b = buildOf(u.look, u.W, u.H, u.k), t0 = performance.now(), forced = !dl || dl.didTimeout; // (steps while the slice lasts, ~10 ms at most so a tap is never kept waiting; a forced slice, after a busy spell with no idle time, takes ~3 ms)
+      do { const n = b.it.next(); if (n.done) { b.res = n.value; BUILDS.delete(u.k); keep(u.k, b.res); break; } } while (forced ? performance.now() - t0 < 3 : dl.timeRemaining() >= 8 && performance.now() - t0 < 10); }
+    catch (e) { BUILDS.delete(u.k); FAILED.add(u.k); console.warn('castle prewarm', e); } // (on any trouble, leave it to the fight)
+    warming = true; rIC(warmStep); };
+  const kick = () => { if (!warming) { warming = true; rIC(warmStep); } };
+  G.castlePrewarm = { kick, ready: (k) => DONE.has(k), upcoming, steps: castleSteps, done: DONE }; // (tests)
+  setTimeout(kick, 2500);
   G.CASTLE_LOOKS = Object.keys(LOOKS); // (tests)
 })();

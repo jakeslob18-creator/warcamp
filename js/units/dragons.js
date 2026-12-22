@@ -827,24 +827,27 @@
   // REPTILIAN BIPEDS: kobolds and dragonfolk (digitigrade legs, tail, snout, gear by tier)
   // ---------------------------------------------------------------------------------------------
   const STEEL = '#aab2be', IRON = '#7a808a', LEATHER = '#7a4c28', DLEATHER = '#5a3820', GOLD = '#e2b444', CLOTH_R = '#9a2a26';
-  function biped(sp, pose, tier) {
-    const T = tier, h = Math.round(sp.h * G.SCALE), u = h / 16, b = sp.build || 1;
+  // drawn with the dragons' hue-shifted ramps and part contours, so limbs, jaw and gear read as separate shaded forms
+  function biped(sp, pose, tier) { const keep = TONES; TONES = tonesHS; try { return biped0(sp, pose, tier); } finally { TONES = keep; } }
+  function biped0(sp, pose, tier) {
+    const T = tier, h = Math.round(sp.h * 1.15 * G.SCALE), u = h / 16, b = sp.build || 1;
     const W = Math.ceil(h * 2.8), H = Math.ceil(h * 2.05), [c, g] = A.canvas(W, H), P = A.pen(g);
     const cx = W * 0.46, fy = Math.round(h * 1.86);
     const thr = pose.throw || 0, ph = pose.walk || 0, sw = thr ? (thr === 2 ? 0.95 : 0.7) : Math.sin(ph * Math.PI / 2), bob = thr ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6 * u; // thr: a throw (battle.js throwAct)
-    const skin = sp.skin, sk = tones(skin), skD = SH(skin, -0.3);
+    const skin = sp.skin, sk = tones(skin), skD = SH(skin, -0.3), OLK = olOf(skin), LF = sw * 1.7 * u + 1.15 * u, LB = -LF; // LF, LB: the near and far foot's stride, braced apart at rest
     const hipY = fy - 6 * u - bob, tTop = hipY - 6.2 * u, tW = 4.8 * u * b;
     const lean = thr ? (thr === 1 ? -0.6 * u : 1.3 * u) : pose.atk === 2 ? 1.2 * u : pose.atk === 1 ? -0.8 * u : 0;
     tube(g, curve([cx - 1.5 * u, hipY - u], [cx - 6 * u, hipY + 2 * u + sw * u], [cx - 9.5 * u, fy - 0.6 * u], 10), 1.9 * u * b, 0.5 * u, SH(skin, -0.12), 0.5 * u); // tail
+    for (let i = 0; i < 4; i++) { const t = 0.12 + i * 0.2, q = 1 - t, tx = q * q * (cx - 1.5 * u) + 2 * q * t * (cx - 6 * u) + t * t * (cx - 9.5 * u), ty = q * q * (hipY - u) + 2 * q * t * (hipY + 2 * u + sw * u) + t * t * (fy - 0.6 * u); P.p([[tx - 0.3 * u, ty - 1.2 * u * (1 - t * 0.5)], [tx - 1.5 * u, ty - 2.6 * u * (1 - t * 0.5)], [tx + 1 * u, ty - 1.5 * u * (1 - t * 0.5)]], SH(skin, -0.38)); } // ridge spines down the tail
     if (T >= 3 && sp.cape) vol(g, poly([[cx - tW * 0.4 + lean, tTop + u], [cx + tW * 0.2 + lean, tTop + u], [cx - tW * 0.4, fy - 0.6 * u], [cx - tW - 2 * u + sw * u, fy - 1.4 * u]]), tones(sp.cape), 0.6 * u);
     const leg = (o, far) => {
       const col = far ? SH(skin, -0.22) : skin, hx0 = cx + o * 0.4, knee = [hx0 + 1.4 * u + o * 0.5, hipY + 2.6 * u], hock = [hx0 - 0.6 * u + o * 0.8, fy - 1.6 * u], foot = [hx0 + 1.2 * u + o, fy - 0.4 * u];
-      tube(g, [[hx0, hipY], knee, hock, foot], 1.6 * u * b, 0.9 * u, col, 0.35 * u);
+      tube(g, [[hx0, hipY], knee, hock, foot], 1.75 * u * b, 0.95 * u, col, 0.45 * u, far ? null : SH(skin, -0.6)); if (!far) vol(g, ell(hx0 + 0.5 * u, hipY + 0.9 * u, 1.9 * u * b, 2 * u, 0.5), tones(col), 0.5 * u); // the haunch
       for (let i = 0; i < 3; i++) P.l(foot[0] + i * 0.7 * u, foot[1], foot[0] + (0.8 + i * 0.7) * u, fy, Math.max(1, 0.5 * u), '#e8dcc0');
       if (sp.greaves && T >= 3) vol(g, ell(hock[0] + 0.4 * u, hock[1] - 0.8 * u, 1.1 * u, 1.6 * u), tones(STEEL), 0.3 * u);
       else if (sp.greaves && T >= 2) P.l(hock[0], hock[1] - 1.8 * u, hock[0] + 0.4 * u, hock[1], Math.max(1, 1.2 * u), DLEATHER);
     };
-    leg(-sw * 1.8 * u, true);
+    leg(LB, true);
     const shY = tTop + 1.2 * u, armL = 4.6 * u;
     { const bx = cx - tW * 0.35 + lean, pts = thr === 1 ? [[bx, shY], [bx + armL * 0.5, shY - 0.2 * u], [bx + armL * 0.95, shY - 1.3 * u]] : thr === 2 ? [[bx, shY], [bx - armL * 0.35, shY + armL * 0.45], [bx - armL * 0.6, shY + armL * 0.82]] // (a throw: the free arm points the way, then swings back)
         : [[bx, shY], [bx - sw * 1.2 * u, shY + armL * 0.55], [cx - tW * 0.3 + lean - sw * 2 * u, shY + armL]];
@@ -852,38 +855,41 @@
     const shd = sp.shield && sp.shield(T);
     const drawShield = () => { if (!shd) return; const sx = cx - tW * 0.1 + lean, sy = shY + armL * 0.62; vol(g, ell(sx, sy, shd.r * u * 0.8, shd.r * u), tones(shd.col), 0.4 * u); P.e(sx, sy, shd.r * u * 0.35, shd.r * u * 0.42, shd.boss || IRON);
       if (shd.rim) { g.strokeStyle = shd.rim; g.lineWidth = Math.max(1, 0.5 * u); g.beginPath(); g.ellipse(sx, sy, shd.r * u * 0.8, shd.r * u, 0, 0, 7); g.stroke(); } };
-    leg(sw * 1.8 * u, false);
+    leg(LF, false);
     const tor = (gg) => gg.ellipse(cx + lean * 0.6, tTop + 3.2 * u, tW * 0.62, 3.8 * u, 0.12, 0, Math.PI * 2);
-    vol(g, tor, sk, 0.7 * u);
+    vol(g, tor, sk, 0.7 * u, OLK);
     g.save(); g.beginPath(); tor(g); g.clip(); vol(g, ell(cx + tW * 0.35 + lean * 0.6, tTop + 3.8 * u, tW * 0.32, 3.4 * u), tones(sp.belly), 0.3 * u);
     g.strokeStyle = SH(sp.belly, -0.3); g.lineWidth = Math.max(0.6, 0.3 * u); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(cx + tW * 0.1 + lean, tTop + (1.6 + i * 1.5) * u); g.lineTo(cx + tW * 0.6 + lean, tTop + (1.8 + i * 1.5) * u); g.stroke(); } g.restore();
     if (sp.armor) sp.armor(T, g, P, { cx: cx + lean * 0.6, tTop, tW, hipY, u });
     drawShield();
     const a = pose.atk === 1 ? -2.3 : pose.atk === 2 ? 0.45 : -0.85 + sw * 0.2;
-    const aa = thr === 1 ? -2.2 : thr === 2 ? 0.2 : a + 1.2, fsx = cx + tW * 0.3 + lean, handX = fsx + Math.cos(aa) * armL * 0.95, handY = shY + Math.sin(aa) * armL * 0.95; // (a throw: hand up behind the head, then whipped through)
+    const aa = thr === 1 ? -2.2 : thr === 2 ? 0.2 : a + 1.2, fsx = cx + tW * 0.14 + lean, handX = fsx + Math.cos(aa) * armL * 0.95, handY = shY + Math.sin(aa) * armL * 0.95; // (a throw: hand up behind the head, then whipped through)
     const drawFront = () => {
-    tube(g, [[fsx, shY], [(fsx + handX) / 2 + 0.4 * u, (shY + handY) / 2 + 0.6 * u], [handX, handY]], 1.35 * u * b, 1 * u, skin, 0.3 * u);
+    tube(g, [[fsx, shY], [(fsx + handX) / 2 + 0.4 * u, (shY + handY) / 2 + 0.6 * u], [handX, handY]], 1.35 * u * b, 1 * u, skin, 0.4 * u, SH(skin, -0.6)); vol(g, ell(fsx, shY + 0.2 * u, 1.65 * u * b, 1.5 * u * b), tones(skin), 0.4 * u); // the shoulder over the arm
     if (sp.bracer && T >= 2) vol(g, ell((fsx + handX * 2) / 3, (shY + handY * 2) / 3, 1.1 * u, 1.1 * u), tones(T >= 3 ? STEEL : LEATHER), 0.2 * u);
     if (!pose.unarmed && thr !== 2 && sp.weapon) sp.weapon(T, g, P, { x: handX, y: handY, a: thr === 1 ? (sp.weapon === W8.spear ? -0.18 : -2.75) : a, u, pose }); };
 
     if (thr === 1) drawFront(); // (cocked back: the arm behind the head)
-    const hr = 2.3 * u * (sp.head || 1), hx = cx + 1.4 * u + lean, hy = tTop - hr * 0.6, open = pose.atk === 2 ? 1 : 0, sn = sp.snout || 1;
+    const hr = 2.3 * u * (sp.head || 1), hx = cx + 1.4 * u + lean, hy = tTop - hr * 0.86, open = pose.atk === 2 ? 1 : 0, sn = sp.snout || 1;
     if (sp.horn) { hornC(g, P, [hx - hr * 0.5, hy - hr * 0.6], [hx - hr * 1.3, hy - hr * 1.1], [hx - hr * (1.9 + T * 0.25), hy - hr * (0.7 + T * 0.15)], Math.max(0.8, 0.55 * u), sp.horn);
       if (T >= 2) hornC(g, P, [hx - hr * 0.4, hy - hr * 0.1], [hx - hr * 1.1, hy], [hx - hr * 1.6, hy + hr * 0.4], Math.max(0.7, 0.4 * u), sp.horn); }
     vol(g, poly([[hx, hy + hr * 0.3], [hx + hr * 2 * sn, hy + hr * 0.5 + open * hr * 0.5], [hx + hr * 1.8 * sn, hy + hr * 0.9 + open * hr * 0.7], [hx, hy + hr * 0.9]]), [SH(skin, -0.45), SH(skin, -0.25)], 0.2 * u);
-    vol(g, ell(hx, hy, hr, hr * 0.9), sk, 0.4 * u);
-    vol(g, poly([[hx + hr * 0.2, hy - hr * 0.7], [hx + hr * 2.1 * sn, hy - hr * 0.1], [hx + hr * 2.2 * sn, hy + hr * 0.4], [hx + hr * 0.2, hy + hr * 0.6]]), sk, 0.3 * u);
+    tube(g, [[cx + lean * 0.6, tTop + 1.2 * u], [hx - hr * 0.2, hy + hr * 0.4]], 1.7 * u * b, 1.4 * u * b, SH(skin, -0.1), 0.4 * u);
+    vol(g, ell(hx, hy, hr, hr * 0.9), sk, 0.45 * u, SH(skin, -0.6));
+    vol(g, poly([[hx + hr * 0.2, hy - hr * 0.7], [hx + hr * 2.1 * sn, hy - hr * 0.1], [hx + hr * 2.2 * sn, hy + hr * 0.4], [hx + hr * 0.2, hy + hr * 0.6]]), sk, 0.35 * u); vol(g, ell(hx + hr * 0.1, hy, hr * 0.8, hr * 0.68), sk, 0.4 * u); // (the cheek runs into the snout)
+    P.l(hx + hr * 0.35, hy - hr * 0.62, hx + hr * 1.1, hy - hr * 0.6, 1, SH(skin, -0.4)); // the brow ridge
+    P.l(hx + hr * 0.5, hy + hr * 0.5, hx + hr * 2 * sn, hy + hr * 0.42, 1, SH(skin, -0.5)); // the long mouth
     P.px(hx + hr * 2 * sn, hy - hr * 0.05, SH(skin, -0.6));
     for (let i = 0; i < 3; i++) P.px(hx + hr * (0.9 + i * 0.4) * sn, hy + hr * 0.6, '#f4ecd8');
-    P.r(hx + hr * 0.5, hy - hr * 0.45, Math.max(1, 0.8 * u), Math.max(1, 0.7 * u), sp.eye); P.px(hx + hr * 0.5 + 0.3 * u, hy - hr * 0.45, '#140808');
+    { const X = Math.round(hx + hr * 0.45), Y = Math.round(hy - hr * 0.3); P.px(X, Y, sp.eye); P.px(X + 1, Y, '#140808'); } // yellow behind, pupil in front
     if (sp.helm) sp.helm(T, g, P, { hx, hy, hr, u });
     if (thr !== 1) drawFront();
     g.setTransform(1, 0, 0, 1, 0, 0);
-    A.finish(c, { seed: h * 13 + T * 5 + (pose.walk || 0), noise: 0.1 });
+    A.finish(c, { seed: h * 13 + T * 5 + (pose.walk || 0), noise: 0.05, grad: 0.08 });
     const fr = frame(c, cx, fy, h, { x: hx + hr * 0.8, y: hy, r: hr * 1.9 }); fr.hand = [handX - cx, handY - fy];
     { // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor (digitigrade: the hock rides with the shin)
       const rl = (x, y) => [x - cx, y - fy], legJ = (o) => { const hx0 = cx + o * 0.4; return [rl(hx0, hipY), rl(hx0 + 1.4 * u + o * 0.5, hipY + 2.6 * u), rl(hx0 + 1.2 * u + o, fy - 0.6 * u)]; };
-      const [jhB, jkB, jfB] = legJ(-sw * 1.8 * u), [jhF, jkF, jfF] = legJ(sw * 1.8 * u), bx = cx - tW * 0.35 + lean;
+      const [jhB, jkB, jfB] = legJ(LB), [jhF, jkF, jfF] = legJ(LF), bx = cx - tW * 0.35 + lean;
       fr.joints = { neck: rl(cx + lean * 0.6 + 0.6 * u, tTop + 0.4 * u), pelvis: rl(cx + lean * 0.3, hipY), head: rl(hx + hr * 0.3, hy), hr: hr * 1.15, tw: tW * 0.6, aw: 0.7 * u * b, lw: 0.85 * u * b,
         shF: rl(fsx, shY), elF: rl((fsx + handX) / 2 + 0.4 * u, (shY + handY) / 2 + 0.6 * u), haF: rl(handX, handY),
         shB: rl(bx, shY), elB: rl(bx - sw * 1.2 * u, shY + armL * 0.55), haB: rl(cx - tW * 0.3 + lean - sw * 2 * u, shY + armL),

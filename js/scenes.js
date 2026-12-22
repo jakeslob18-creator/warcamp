@@ -529,7 +529,7 @@ G.ShopArt = (() => {
   const caseGeom = (L) => { const x0 = L.MX - 3, top = L.AWB + 20, y1 = L.TS - 5, w = Math.max(0, G.W - 7 - x0), h = Math.max(0, y1 - top);
     const boards = []; for (let b = h - 4; b - CASE_RH >= 6; b -= CASE_RH) boards.push(b); return { x0, top, w, h, boards }; };
   // where the trinket lies (game px, its left end and the shelf top it rests on), or null if the case is too small
-  function toySpot(L) { const G0 = caseGeom(L); if (G0.boards.length < 2 || G0.w < 40) return null; return { x: G0.x0 + 4, y: G0.top + G0.boards[1], w: 12 }; }
+  function toySpot(L) { const G0 = caseGeom(L); if (G0.boards.length < 2 || G0.w < 40) return null; return { x: G0.x0 + 4, y: G0.top + G0.boards[1], w: 18 }; }
   function bookcase(c, t, L, P) {
     const g0 = caseGeom(L); if (g0.w < 30 || g0.boards.length < 1) return;
     const el = P === PAL.e, key = g0.w + 'x' + g0.h + (el ? 'e' : 'n') + (G.Run.s.stage | 0);
@@ -570,7 +570,7 @@ G.ShopArt = (() => {
       g0.boards.forEach((b, r) => {
         // the board: a lit top edge, its front, a shadow under it on the back panel
         px(2, b, W - 4, 1, WD[2]); px(2, b + 1, W - 4, 2, WD[0]); px(2, b + 3, W - 4, 1, O); px(2, b + 4, W - 4, 2, 'rgba(0,0,0,0.35)');
-        const res = r === 1 ? 20 : 3; // (row 1 keeps its left end clear for the golden trinket)
+        const res = r === 1 ? 24 : 3; // (row 1 keeps its left end clear for the golden trinket)
         let x = res;
         while (x < W - 6) {
           const room = W - 4 - x, q = rnd();
@@ -588,17 +588,24 @@ G.ShopArt = (() => {
     const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(A.cv, g0.x0, g0.top); c.imageSmoothingEnabled = sm;
     for (const [fx, fy] of A.fl) { const f = Math.sin(t * 13 + fx) > 0 ? 0 : 1; R(c, g0.x0 + fx, g0.top + fy + f, 2, 2 - f, '#ffd86a'); R(c, g0.x0 + fx, g0.top + fy - 1 + f, 1, 1, '#fff4c0'); }
   }
-  // his golden trinket, lying on its side: a little round base and a rounded gold body with a glint (pixel art, 12 x 6)
+  // his golden trinket, lying on its side (pixel art, 18 x 10): a shaft that droops a little to a flared tip, a pair below its base
   let toyCv = null;
   function toyArt() {
-    if (toyCv) return toyCv; const cv = document.createElement('canvas'); cv.width = 12; cv.height = 6; const g = cv.getContext('2d'), px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-    const O = '#3a2410', Gd = '#ffd84a', Gs = '#c89a20', Gl = '#fff6c0';
-    px(0, 0, 3, 6, O); px(1, 1, 1, 4, Gs); px(2, 1, 1, 4, Gd); // the base, seen edge-on
-    px(3, 1, 7, 4, O); px(10, 2, 1, 2, O); px(3, 2, 7, 2, Gd); px(9, 2, 1, 2, Gd); px(3, 3, 7, 1, Gs); // the body, rounded at the far end
-    px(4, 2, 3, 1, Gl); px(8, 2, 1, 1, Gl); // glints
+    if (toyCv) return toyCv; const cv = document.createElement('canvas'); cv.width = 18; cv.height = 10; const g = cv.getContext('2d');
+    const K = { O: '#3a2410', G: '#ffd84a', S: '#c89a20', L: '#fff6c0', T: '#ffbe52', D: '#d08a2c' };
+    ['.OOOOOO...........',
+      'OGLLLLGOOOO.......',
+      'OGGGGGGLLLLOO.....',
+      'OGGGGGGGGGGLLOOO..',
+      'OSGGGGGGGGGGGSTTO.',
+      'OGLGSGLGSGGGGSTLTO',
+      'OGGGSGGGOSSGGSTTTO',
+      'OGGGSGGGO.OSSSTTTO',
+      'OSGGSGGSO..OOODDO.',
+      '.OSSOSSO......OO..'].forEach((r, y) => { for (let x = 0; x < 18; x++) if (K[r[x]]) { g.fillStyle = K[r[x]]; g.fillRect(x, y, 1, 1); } });
     toyCv = cv; return cv;
   }
-  function toy(c, x, y, a = 1) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; const ga = c.globalAlpha; c.globalAlpha = ga * a; c.drawImage(toyArt(), Math.round(x), Math.round(y) - 6); c.globalAlpha = ga; c.imageSmoothingEnabled = sm; }
+  function toy(c, x, y, a = 1) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; const ga = c.globalAlpha; c.globalAlpha = ga * a; c.drawImage(toyArt(), Math.round(x), Math.round(y) - 10); c.globalAlpha = ga; c.imageSmoothingEnabled = sm; }
   // the shelf the cards stand on, the posts, and the table (cloth runner under the stock, a fringe over its edge)
   function shelfAndTable(c, t, L, P) {
     post(c, L.RX - 2, 0, 6, L.TS + 40); post(c, G.W - 7, 0, 6, L.TS + 40);

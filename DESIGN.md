@@ -619,6 +619,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Card art: every unit is framed as the same head-and-shoulders close-up (2 to 3 card px per sprite px on an 84-wide card, whole screen pixels), so large units are no longer zoomed out. Eleven sprites that need more room are in CARD_ZOOM (cards.js).
 - The dark name and stat panels let a little more of the art through (alpha 0.74-0.90 down to 0.62-0.76).
 
+## v0.9.19.20
+
+- Goblins, orcs, kobolds and dragonfolk redrawn on a rebuilt shared body: rounded torsos, real arms and fists, two bent legs, five-step shading (goblins +16% size, orcs +12%, kobolds +15%, feet in the same place). The boar and the goblin worg mounts have jointed legs.
+- Merchant map nodes show a travelling peddler's wagon: striped gold-trimmed canopy, painted body with a crest, lantern, gilt wheels (art.js 'shop').
+- Boss castles are built in small idle steps on the map and in shops (scenery_castle.js castlePrewarm), so opening a boss fight no longer waits on the castle. Pixel-identical.
+- Snik's golden novelty has more shape to it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -784,7 +784,23 @@ G.Art = (() => {
         P.l(7.7, 7.9, 10.6, 5.0, 0.9, L); P.px(11, 2, L);
         for (const [x, y] of [[13, 4], [9, 5], [9, 7]]) { P.px(x, y, '#eef0f4'); P.px(x + 1, y + 1, '#4e4e58'); }
         break; }
-      case 'shop': P.r(2, 7, 12, 8, '#a06a3a'); P.p([[1, 7], [15, 7], [13, 3], [3, 3]], '#e8384a'); P.r(6, 10, 4, 5, '#2a1a14'); break;
+      case 'shop': { // merchants: a travelling peddler's wagon, side on. A striped canopy with a gold finial and trim, a painted body with a gilt crest, a lantern on its corner, gilt wheels and a hitch pole
+        const K = { r: '#8a1c26', R: '#d23444', C: '#f8ecc8', G: '#d9a02c', Y: '#ffe07a', k: '#3a2012', W: '#2f8a80', w: '#1f625e', P: '#a860e0', L: '#8a5a22', H: '#8a5a2e' };
+        ['.......YY.......',
+          '....RRRCCRRr....',
+          '..RRCCRRRCCRRr..',
+          '..RRCCRRRCCRRr..',
+          '..RRCCRRRCCRRr..',
+          '..YGGYGGYGGYGGG.',
+          '..WWWWWWWWWWWWL.',
+          '..WPWWWYYWWWPWY.',
+          '..wwwwwGGwwwww..',
+          '..GGGGGGGGGGGGHH',
+          '..GGG....GGG....',
+          '.GkkkG..GkkkG...',
+          '.GkYkG..GkYkG...',
+          '.GkkkG..GkkkG...',
+          '..GGG....GGG....'].forEach((r, y) => { for (let x = 0; x < 16; x++) if (K[r[x]]) P.r(x, y, 1, 1, K[r[x]]); }); } break;
       case 'horn': RELIC_ART.horn(P); return finish(c, RF);
       case 'salve': RELIC_ART.salve(P); return finish(c, RF);
       case 'medkit': RELIC_ART.medkit(P); return finish(c, RF);
