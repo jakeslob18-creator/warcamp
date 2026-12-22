@@ -81,7 +81,7 @@ G.unitInfo = (c, card, w, o = {}) => {
   // header: name + tier pips
   add(S(18), (x, yy) => {
     G.txt(c, name, x, yy + S(8), '#fff', S(14), 'left', true, true);
-    if (def.rarity !== 'mythic') for (let i = 0; i < 3; i++) { const px = x + w - 30 + i * 11, py = yy + S(8); c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(px, py - 5); c.lineTo(px + 5, py); c.lineTo(px, py + 5); c.lineTo(px - 5, py); c.fill(); c.fillStyle = i < tier ? '#ffd23a' : '#3a3046'; c.beginPath(); c.moveTo(px, py - 3.5); c.lineTo(px + 3.5, py); c.lineTo(px, py + 3.5); c.lineTo(px - 3.5, py); c.fill(); }
+    if (def.rarity === 'mythic' || tier >= 3) G.tierStar(c, x + w - 8, yy + S(8), 6, def.rarity); else for (let i = 0; i < 3; i++) { const px = x + w - 30 + i * 11, py = yy + S(8); c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(px, py - 5); c.lineTo(px + 5, py); c.lineTo(px, py + 5); c.lineTo(px - 5, py); c.fill(); c.fillStyle = i < tier ? '#ffd23a' : '#3a3046'; c.beginPath(); c.moveTo(px, py - 3.5); c.lineTo(px + 3.5, py); c.lineTo(px, py + 3.5); c.lineTo(px - 3.5, py); c.fill(); }
   });
   // chips: rarity, species, class, team size, enemy
   const cls = def.cls ? (G.CLASS_NAMES && G.CLASS_NAMES[def.cls]) || def.cls : '';
@@ -726,7 +726,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.31', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.32', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -736,7 +736,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.31', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.32', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

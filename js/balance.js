@@ -334,6 +334,20 @@
   };
   for (const id in PLX) { const d = G.UNITS[id]; if (d) Object.assign(d, PLX[id]); }
   // ===== /PLANTS =====
+  // ===== REACH =====
+  // Melee reach follows the drawn strike since v0.9.30 (js/battle.js setReach). Units whose place in their rarity moved most at
+  // equal team size, brought back (win rates T1 / T2 / T3 before -> after in BALANCE_NOTES.md, REACH).
+  const RCX = {
+    wolves: { tierMul: [0.92, 1.29, 1.4] }, // was [1, 1.37, 1.841]: 64 / 68 / 90%
+    brown_bear: { tierMul: [1.06, 1.84, 2.92] }, // was the default: 31 / 17 / 19%
+    brood_wyrm: { tierMul: [0.91, 1.46, 2.27] }, // was [0.82, 1.414, 2.391]: 29 / 40 / 73%
+    giant_crocodile: { tierMul: [0.8, 1.334, 2.088] }, // was 0.835 at T1: 69%
+    storm_giant: { tierMul: [0.92, 1.56, 2.85] }, // was [1, 1.777, 2.85]: 70 / 78 / 55%
+    spider_queen: { tierMul: [0.892, 1.49, 2.35] }, // was 1.567 at T2: 69%
+  };
+  RCX.goblin_king = { tierMul: [1.05, 1.48, 2.2] }; // was 1 at T1: 31%
+  for (const id in RCX) { const d = G.UNITS[id]; if (d) Object.assign(d, RCX[id]); }
+  // ===== /REACH =====
   // v0.9.1: at common and uncommon, squads (2+ bodies) outclassed single units of the same rarity (dire wolves shredding the
   // bear), so squads lose 5% health and attack and single units gain 5% (health to the nearest whole point, attack to 0.1)
   for (const id in G.UNITS) {

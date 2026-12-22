@@ -33,8 +33,8 @@
   const mixC0 = (a, b, t) => { const p = A.hex(a), q = A.hex(b); return '#' + p.map((v, i) => Math.max(0, Math.min(255, Math.round(v + (q[i] - v) * t))).toString(16).padStart(2, '0')).join(''); };
   // hue-shifted ramp: shadows sink toward a cool violet and lights warm toward cream, the way a pixel artist ramps colour
   const tonesHS = (c) => memoC('T' + c, () => tonesHS0(c));
-  const tonesHS0 = (c) => [mixC(SH(c, -0.5), '#1a0c2c', 0.24), mixC(SH(c, -0.22), '#2a1846', 0.12), c, mixC(SH(c, 0.24), '#fff0c0', 0.14)];
-  const olOf = (c) => memoC('O' + c, () => mixC(SH(c, -0.7), '#10060f', 0.4)); // a part's own contour colour: a very dark shade of it, not black
+  const tonesHS0 = (c) => [mixC(A.plain(c, -0.5), '#1a0c2c', 0.24), mixC(A.plain(c, -0.22), '#2a1846', 0.12), c, mixC(A.plain(c, 0.24), '#fff0c0', 0.14)];
+  const olOf = (c) => memoC('O' + c, () => mixC(A.plain(c, -0.7), '#10060f', 0.4)); // a part's own contour colour: a very dark shade of it, not black
   let TONES = null;
   const tones = (c) => (TONES ? TONES(c) : [SH(c, -0.42), SH(c, -0.18), c, SH(c, 0.22)]);
   // tapered tube along points (neck, tail, limbs): circles with shrinking radius, shaded
@@ -1168,7 +1168,7 @@
     HY.H.fill(-1e9, 0, n); HY.G.fill(0, 0, n); HY.I.fill(0, 0, n); };
   const hyRGB = (c) => { const [r, g, b] = A.hex(c); return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0; };
   // nine half tones of a colour: 0 deep shadow, 2 dark, 4 itself, 6 lit, 8 the brightest
-  const hyRamp = (c, far) => memoC('HY' + c + (far ? 1 : 0), () => { if (far) c = mixC(SH(c, -0.2), '#1a2440', 0.16); const t = tonesHS(c), q = [t[0], t[1], t[2], t[3], mixC(t[3], '#fff6d0', 0.35)], o = []; for (let i = 0; i < 9; i++) o.push(hyRGB(i % 2 ? mixC(q[i >> 1], q[(i >> 1) + 1], 0.5) : q[i >> 1])); return o; });
+  const hyRamp = (c, far) => memoC('HY' + c + (far ? 1 : 0), () => { if (far) c = mixC(A.plain(c, -0.2), '#1a2440', 0.16); const t = tonesHS(c), q = [t[0], t[1], t[2], t[3], mixC(t[3], '#fff6d0', 0.35)], o = []; for (let i = 0; i < 9; i++) o.push(hyRGB(i % 2 ? mixC(q[i >> 1], q[(i >> 1) + 1], 0.5) : q[i >> 1])); return o; });
 
   // ---- how it stands: everything that moves, worked out from the pose ----
   // pose: { walk } the stride (0..4; two steps of each leg) · { idle: 0..NI-1 } standing · { coil: 0..1 } heads drawn back ·

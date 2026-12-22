@@ -8,6 +8,12 @@ G.cardPrice = (card) => G.RAR[G.cardDef(card).rarity].price;
 G.sellPrice = (card) => Math.max(1, Math.floor(G.cardPrice(card) / 2) * (card.tier || 1));
 G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(v); };
 
+// the star of the top tier, cut from the gemstone of the card's rarity (a mythic, which has no tiers, always wears its red one): centre, radius
+G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'mythic' ? '#e8243e' : rarity === 'legendary' ? '#f0b41c' : (G.RAR[rarity] || G.RAR.common).color, mx = (q, t) => G.Hy.mix(col, q, t);
+  const at = (k, q) => { const a = -Math.PI / 2 + k * Math.PI / 5; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }, star = (r1, r2) => { c.beginPath(); for (let k = 0; k < 10; k++) c.lineTo(...at(k, k % 2 ? r2 : r1)); c.closePath(); };
+  c.fillStyle = '#140c10'; star(r + 1.2, R2 + 0.9); c.fill(); c.fillStyle = col; star(r, R2); c.fill();
+  c.fillStyle = mx('#1a0c2c', 0.3); for (const k of [1, 3, 5, 7]) { c.beginPath(); c.moveTo(x, y); c.lineTo(...at(k === 7 ? 6 : k + 1, r)); c.lineTo(...at(k, R2)); c.closePath(); c.fill(); } // (the facets turned from the light)
+  c.fillStyle = mx('#ffffff', 0.5); star(r * 0.46, R2 * 0.5); c.fill(); c.fillStyle = mx('#ffffff', 0.88); c.fillRect(Math.round(x - 1), Math.round(y - r * 0.45), 1, 1); };
 (() => {
   const SPELL_BG = { heal: '#2f8a4a', lightning: '#3a5ad8', drums: '#a8402a', fireball: '#d0561a', meteor: '#8a3a1a' };
   const sh = (c, f) => G.Art.shade(c, f);
@@ -764,10 +770,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
       c.fillStyle = on ? '#ffd23a' : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(qx + ps / 2, qy + 1); c.lineTo(qx + ps - 1, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps - 1); c.lineTo(qx + 1, qy + ps / 2); c.fill();
       if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } } };
-    const starMark = (red) => { const ps = Math.max(6, Math.round(w * 0.1)), R1 = ps * 0.95, R2 = R1 * 0.45, sx0 = ax + 3.5 + R1, sy0 = ay + 3.5 + R1 * 0.95; // the star in place of the tier diamonds (mythic red, top-tier legendary gold)
-      const star = (r1, r2) => { c.beginPath(); for (let k2 = 0; k2 < 10; k2++) { const a2 = -Math.PI / 2 + k2 * Math.PI / 5, rr = k2 % 2 ? r2 : r1; c.lineTo(sx0 + Math.cos(a2) * rr, sy0 + Math.sin(a2) * rr); } c.closePath(); };
-      c.fillStyle = '#140c10'; star(R1 + 1.2, R2 + 0.9); c.fill(); c.fillStyle = red ? '#e8243e' : '#f0b41c'; star(R1, R2); c.fill();
-      c.fillStyle = red ? '#ff8a9a' : '#ffe680'; star(R1 * 0.5, R2 * 0.5); c.fill(); c.fillStyle = red ? '#fff0f2' : '#fffbe0'; c.fillRect(Math.round(sx0 - 1), Math.round(sy0 - R1 * 0.45), 1, 1); };
+    const starMark = () => { const ps = Math.max(6, Math.round(w * 0.1)); G.tierStar(c, ax + 3.5 + ps * 0.92, ay + 3.5 + ps * 0.9, ps * 0.87, def.rarity); }; // in place of the tier diamonds
     if (mini) {
       if (!spell) { const bw = Math.max(7, w * 0.4); G.drawTeamBanner(c, ax + aw - bw / 2 - 1.5, ay + 1.5, bw, G.costAt(def, tier)); } // the cost alone, hung in the corner
     } else if (spell) {
@@ -778,12 +781,12 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
         let fs = Math.min(NUM, lnH + 1); const wide = (f) => spLines.some((ln) => { c.font = `700 ${f}px ${G.FONT}`; return c.measureText(ln).width + Math.max(2, f / 3.5) > aw - 5; });
         while (fs > 5.5 && wide(fs)) fs -= 0.5;
         spLines.forEach((ln, i) => { const last = i === spLines.length - 1, f = last ? Math.max(5.5, fs - 1) : fs; fitLine(c, ln, w / 2, cy + (i - (spLines.length - 1) / 2) * lnH, aw - 5, lnH + 3, f, f, last ? '#e8dcc0' : col); }); }
-      if (def.rarity === 'legendary' && tier >= 3) starMark(false); else pips(Math.max(6, Math.round(w * 0.09)));
+      if (tier >= 3) starMark(); else pips(Math.max(6, Math.round(w * 0.09)));
     } else {
       const st = G.tierStats(def, tier);
       drawStats(c, st, def, w, h, ax, ay, aw, ah, NUM, k, style);
-      if (def.rarity !== 'mythic' && !(def.rarity === 'legendary' && tier >= 3)) pips(Math.max(6, Math.round(w * 0.09)));
-      else starMark(def.rarity === 'mythic'); // a mythic has no tiers: a single red star sits where the tier diamonds go; a legendary at its top tier earns a gold one
+      if (def.rarity !== 'mythic' && tier < 3) pips(Math.max(6, Math.round(w * 0.09)));
+      else starMark(); // at its top tier every unit earns the star of its gemstone; a mythic has no tiers and always wears its red one
       // how much of the team it takes: a small war banner hung in the art window's top right corner (js/teamsize.js), clear of its notch
       { const bw = k === 2 ? 24 : Math.max(9, NUM * 1.55), dd = Math.max(0, S.rn * 0.6); G.drawTeamBanner(c, ax + aw - bw / 2 - 0.9 - dd * 0.35, ay + 2 + dd * 0.6, bw, G.costAt(def, tier)); }
       if (st.count > 1 && !o.noCount) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);

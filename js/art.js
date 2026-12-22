@@ -55,7 +55,10 @@ G.Art = (() => {
   const rng = (seed) => { if (G.Gait && G.Gait.NOW.key) seed = G.Gait.steady(seed); return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }; // (steady: a stride's steps share the standing picture's details, js/gait.js)
   const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-  const shade = (c, f) => { const [r, g, b] = hex(c); const k = (v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))));
+  // While a unit is being painted (UNIT) every lighter or darker tone of a colour is the hydra's: shadows sink toward violet, lights warm toward cream
+  let UNIT = 0; const unitDo = (fn) => { UNIT++; try { return fn(); } finally { UNIT--; } }, TONED = new Map();
+  const shade = (c, f) => { if (!UNIT) return shade0(c, f); let m = TONED.get(c); if (!m) { if (TONED.size > 6000) TONED.clear(); TONED.set(c, (m = new Map())); } let v = m.get(f); if (v === undefined) { v = shade0(c, f); const [r, g, b] = hex(v), t = f < 0 ? Math.min(0.3, -f * 0.5) : Math.min(0.3, f * 0.58), q = f < 0 ? [31, 16, 56] : [255, 240, 192]; v = '#' + [r, g, b].map((x, i) => Math.round(x + (q[i] - x) * t).toString(16).padStart(2, '0')).join(''); m.set(f, v); } return v; };
+  const shade0 = (c, f) => { const [r, g, b] = hex(c); const k = (v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))));
     return '#' + [k(r), k(g), k(b)].map((v) => v.toString(16).padStart(2, '0')).join(''); };
 
   // PADNOW: the pad of the generator now running (sprite() sets it). The first canvas it asks for, and every later one of
@@ -126,7 +129,23 @@ G.Art = (() => {
     const rc = REC && REC.get(c); if (rc) closePart(rc, c);
     finish0(c, opts); if (rc) rc.last = snapPx(c); return c;
   }
+  // a unit's picture: no soft edges (a colour that is only the mixture of its neighbours becomes one of them), no grain; then the
+  // hydra's edges: a warm rim along the top, a darker foot, one dark line all round
+  function finishU(c, opts) {
+    const g = c.getContext('2d', { willReadFrequently: true }), w = c.width, h = c.height, im = g.getImageData(0, 0, w, h), d = new Uint32Array(im.data.buffer), n = w * h, src = new Uint32Array(n), cnt = new Map(); let any = 0;
+    for (let i = 0; i < n; i++) { const v = d[i]; if ((v >>> 24) > 110) { const q = src[i] = (v | 0xff000000) >>> 0; cnt.set(q, (cnt.get(q) || 0) + 1); any = 1; } }
+    if (any) { const need = Math.min(5, 2 + n / 1400), S2 = src.slice(), nb = [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1], cols = [];
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const v = src[i]; if (!v || cnt.get(v) >= need) continue; cols.length = 0; for (let k = 0; k < 8; k++) { const j = i + nb[k]; if (j < 0 || j >= n || (x === 0 && (k === 0 || k === 3 || k === 5)) || (x === w - 1 && (k === 2 || k === 4 || k === 7))) continue; const q = src[j]; if (q && cnt.get(q) >= need && !cols.includes(q)) cols.push(q); }
+        if (!cols.length) continue; const r = v & 255, gg = (v >>> 8) & 255, b = (v >>> 16) & 255; let best = 0, bd = 1e9; for (const q of cols) { const a = r - (q & 255), e = gg - ((q >>> 8) & 255), f = b - ((q >>> 16) & 255), dd = a * a + e * e + f * f; if (dd < bd) { bd = dd; best = q; } }
+        let snap = bd < 500; if (!snap) for (let p = 0; p < cols.length && !snap; p++) for (let q = p + 1; q < cols.length; q++) { const A1 = cols[p], B1 = cols[q], ar = A1 & 255, ag = (A1 >>> 8) & 255, ab = (A1 >>> 16) & 255, br = (B1 & 255) - ar, bg = ((B1 >>> 8) & 255) - ag, bb = ((B1 >>> 16) & 255) - ab, l = br * br + bg * bg + bb * bb || 1, t = ((r - ar) * br + (gg - ag) * bg + (b - ab) * bb) / l; if (t <= 0.02 || t >= 0.98) continue; const er = r - ar - br * t, eg = gg - ag - bg * t, eb = b - ab - bb * t; if (er * er + eg * eg + eb * eb < 260) { best = t < 0.5 ? A1 : B1; snap = true; break; } }
+        if (snap) S2[i] = best; }
+      const ol = opts.outline === false ? 0 : (() => { const [r, gg, b] = hex(opts.outline && opts.outline !== '#140c10' ? opts.outline : '#130f16'); return ((255 << 24) | (b << 16) | (gg << 8) | r) >>> 0; })(), lift = (v, k, a, b, e) => ((255 << 24) | ((((v >>> 16) & 255) * (1 - k) + e * k) << 16) | ((((v >>> 8) & 255) * (1 - k) + b * k) << 8) | ((v & 255) * (1 - k) + a * k)) >>> 0;
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const u = y > 0 ? S2[i - w] : 0, dn = y < h - 1 ? S2[i + w] : 0, l = x > 0 ? S2[i - 1] : 0, r = x < w - 1 ? S2[i + 1] : 0, v = S2[i]; if (v) d[i] = !u || (!l && !(y > 0 && x > 0 && S2[i - w - 1])) ? lift(v, 0.2, 255, 240, 200) : !dn ? lift(v, 0.22, 16, 8, 22) : v; else d[i] = ol && (u || dn || l || r) ? ol : 0; }
+    } else d.fill(0);
+    g.putImageData(im, 0, 0); return c;
+  }
   function finish0(c, opts) {
+    if (UNIT) return finishU(c, opts);
     const g = c.getContext('2d'), w = c.width, h = c.height;
     const im = g.getImageData(0, 0, w, h), d = im.data, R0 = rng(opts.seed || 7);
     // a padded sprite shades exactly as it did on its old canvas: the gradient runs over the old height, and the old area
@@ -474,13 +493,19 @@ G.Art = (() => {
     return f;
   }
   // one frame of a unit's rig in a pose (padded like the rest of its set)
-  function makeGen(key, tier) {
+  // OWN: units whose side view js/eight.js paints as well (alive like the hydra): key -> (pose, tier, key) => frame. old: the rig registered here all the same (it still says how the unit strides: measure())
+  const OWN = {};
+  function makeGen(key, tier, old) {
     const reg = REG[key];
     const keep = (f, pose) => { if (f && !f._src) Object.defineProperty(f, '_src', { value: { key, tier, pose: Object.assign({}, pose) }, enumerable: false, writable: true }); return f; }; // (so it can be drawn again, layer by layer: record())
+    const own = !old && OWN[key]; if (own) return (pose) => keep(own(Object.assign({}, pose, { tier }), tier, key), pose);
     const gen0 = (pose) => { pose.tier = tier; if (reg) return reg.fn(pose, tier); return key === 'wolf' ? wolf(pose) : DRAGONS[key] ? dragon(pose, DRAGONS[key][0] * G.SCALE, DRAGONS[key][1]) : humanoid(SPEC[key], pose); };
     const pad = padOf(key, tier);
-    return !pad ? (pose) => keep(gen0(pose), pose) : (pose) => { const prev = PADNOW; PADNOW = { p: pad, w: -1, h: -1 }; let f; try { f = gen0(pose); } finally { PADNOW = prev; } return keep(padShift(f), pose); };
+    return !pad ? (pose) => keep(unitDo(() => gen0(pose)), pose) : (pose) => { const prev = PADNOW; PADNOW = { p: pad, w: -1, h: -1 }; let f; try { f = unitDo(() => gen0(pose)); } finally { PADNOW = prev; } return keep(padShift(f), pose); };
   }
+  const pcache = {};
+  const meas = {}; function measure(key, tier) { const ck = key + '|' + tier; if (meas[ck]) return meas[ck]; const g = makeGen(key, tier, true), s = meas[ck] = { tier }; Object.defineProperty(s, '_gen', { value: g, enumerable: false }); s.walk = [g({ walk: 0 })]; return s; }
+  const ownSide = (key, fn) => { OWN[key] = fn; for (const C of [cache, pcache]) for (const k in C) if (k.startsWith(key + '|')) delete C[k]; };
   function sprite(key, tier = 1) {
     tier = Math.max(1, Math.min(3, tier | 0 || 1));
     const ck = key + '|' + tier;
@@ -878,7 +903,6 @@ G.Art = (() => {
   // a card's portrait: its set's first walking frame (cards.js drawArt). That is the very frame sprite() makes first, so
   // while the set isn't built it is made alone: a page of cards (the encyclopedia, a shop, a pack) no longer builds every
   // walk, attack, flight and throw frame of every unit on it just to show one picture each
-  const pcache = {};
   function portrait(key, tier = 1) {
     tier = Math.max(1, Math.min(3, tier | 0 || 1));
     const ck = key + '|' + tier, own = REG[key] && REG[key].opts.portrait; if (own) return pcache[ck] || (pcache[ck] = own(tier)); // (a sprite may sit for its card turned toward you: js/units/plants3.js)
@@ -907,7 +931,7 @@ G.Art = (() => {
     Object.defineProperty(set, '_tw', { value: ok && out.length === 8 ? out : null, enumerable: false, writable: true });
   }
   const tween = (set) => (set && set._tw) || null;
-  return { makeTween, tween, sprite, portrait, register, REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC, flush, unarmedAtk, part, partsFrom, record, recording: () => !!(REC && REC.force) };
+  return { makeTween, tween, sprite, portrait, register, unitDo, plain: shade0, measure, ownSide, owns: (key) => !!OWN[key], REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC, flush, unarmedAtk, part, partsFrom, record, recording: () => !!(REC && REC.force) };
 })();
 // canvas padding per sprite key, [left, top, right, bottom] in sprite pixels, or one entry per tier (null: none). Each is the
 // most any frame of that set (walk, attack, throw, fly, every variant) reaches past its old canvas, plus a pixel for the

@@ -901,7 +901,7 @@ function barFrame(ctx, u, x, y, w, h, boss) { // a one-pixel band round the bar 
     if (tier >= 2 || myth) { const cx = Math.round(x + w / 2); // the crest: a small peak on the top edge (a gem in it for gold and mythic)
       ctx.fillStyle = K; ctx.fillRect(cx - 2, y - 3, 5, 2); ctx.fillRect(cx - 1, y - 4, 3, 1);
       ctx.fillStyle = md; ctx.fillRect(cx - 1, y - 2, 3, 1); ctx.fillRect(cx, y - 3, 1, 1); ctx.fillStyle = lt; ctx.fillRect(cx - 1, y - 2, 1, 1);
-      if (tier >= 3 || myth) { ctx.fillStyle = myth ? '#fff0f2' : '#e8243e'; ctx.fillRect(cx, y - 2, 1, 1); } }
+      if (tier >= 3 || myth) { ctx.fillStyle = myth ? '#fff0f2' : (G.RAR[u.def.rarity] || G.RAR.common).color; ctx.fillRect(cx, y - 2, 1, 1); } } // (its gemstone's colour, like the star on its card)
   }
   if (boss === 'boss') { const sx = x - 12, sy = Math.round(y + h / 2) - 4; // the boss's skull at the bar's left end
     ctx.fillStyle = K; ctx.fillRect(sx - 1, sy - 1, 9, 9);

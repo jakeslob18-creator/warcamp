@@ -764,6 +764,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - black dragon: a crest of vertebrae and ribs, heavier horn bases
 - Gorgebloom: shorter roots that stay put, no purple rear arm; mimic fights and chest texts retuned
 
+## v0.9.32
+- every unit in the hydra's tones (js/art.js: shade() while a unit is painted, finishU: no grain, no soft edges, warm rim, darker foot, one outline)
+- js/hyart.js: G.Hy, the hydra's way of painting as a library, and G.Live, its clocks; js/eight.js reg(key, gen, { live }): standing loops, 13-step blows, own side view (units follow family by family)
+- angels: small faceless heads, sharp slanted white eyes
+- the star of tier 3 on every card, in the colour of its rarity gemstone, a little smaller
+- shops: no wagon behind the special stall's donkey; the donkey grazes on the meadow, is uneasy in world 2 and frightened in world 3
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
