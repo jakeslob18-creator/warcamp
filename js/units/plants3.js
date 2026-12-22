@@ -191,8 +191,6 @@
   // (a picture is painted when it is first looked at: one seen from another side never costs the side view's)
   function gFrame(S, T, p) { const id = T + gKey(p); let f = GF.get(id); if (f) return f; let real = null; const get = () => { if (!real) { const t0 = performance.now(); real = S._gen(Object.assign({}, p)); gSpent += performance.now() - t0; } return real; }; f = { get made() { return !!real; } }; for (const k of ['c', 'ax', 'ay', 'h', 'face', 'mouth']) Object.defineProperty(f, k, { enumerable: true, get: () => get()[k] }); Object.defineProperty(f, 'mir', { get: () => get().mir }); Object.defineProperty(f, '_src', { value: { key: 'pl_gorge', tier: T, pose: Object.assign({ tier: T }, p) }, enumerable: false }); GF.set(id, f); return f; }
   const GA = { spit: { dur: 0.95, at: 0.45 }, seed: { dur: 0.95, at: 0.45 }, bite: { dur: 0.75, at: 0.36 }, slap: { dur: 0.9, at: 0.42 }, gulp: { dur: 1.5, at: 0.78 }, roar: { dur: 1.35, at: 0.6 } };
-  // (the codex shows it off without a battle: js/menu.js asks preview(unit, [label, seconds, 'own', act], seconds into it))
-  const gPreview = (u, act, k) => { const g = u.gb || (u.gb = { ck: 0, act: null, el: 0 }); g.ck = (g.ck + 1 / 60) % 1000; const A2 = GA[act[3]]; g.act = A2 && k < A2.dur ? act[3] : null; g.el = k; u.moving = false; u.swing = 0; };
   function gorgeLive(u, time, S) { const T = S.tier, g = u.gb, ck = g ? g.ck : (time || 0) + (u.x || 0) * 0.013, A2 = g && g.act && GA[g.act]; const p = A2 ? { hit: Math.min(12, Math.floor(g.el / A2.dur * 13)), atkVar: g.act } : { idle: ((Math.floor(ck / 0.15) % 24) + 24) % 24 };
     if (G.Eight && u._e8n == null) warm(T, 'e', S); const f = gFrame(S, T, p); if (time !== gTick) { gTick = time; gSpent = 0; } if (f.made || u._e8n || !u._gf || gSpent < 1) { if (f.made || u._e8n == null) u._gf = f; return f; } return u._gf; }
   // its weaving is painted ahead in idle moments, for the side it is seen from and the two beside it
@@ -390,7 +388,6 @@
       ability: { id: 'elf_roots', mana: 60, name: 'Grasping Roots', desc: 'Roots burst up under the 3 nearest enemies and close over them, crushing and holding them for 1.4s.', up: ['T2: 4 enemies, 1.8s, and the Treant drinks 30% of the damage as health.', 'T3: 6 enemies, 2.2s, thorns poison them and nearby allies heal 8%.'] } },
     gorgebloom: { name: 'Gorgebloom', tierNames: ['Gorgebloom', 'Gorgebloom Matriarch', 'Gorgebloom the World-Eater'], race: 'Plants', cls: 'tank', rarity: 'mythic', count: 1, hp: 1220, atk: 78, armor: 38,
       range: 480, speed: 0, aspd: 1.5, cost: 9, sprite: 'pl_gorge', weapon: 'bite', big: true, heavy: true, ranged: true, hybrid: { on: 60, off: 80, range: 60, melee: 1, shot: 0.7 }, rooted: true, rad: 26, foot: [4, 'root'], body: 'serpent', noSweep: true, passive: 'pl_gorge', swallow: true, resist: { poison: 1, acid: 1 }, biomes: ['forest', 'grotto', 'styx'],
-      previewActs: [['Rooted to the spot', 3.2, 'own', null], ['Spitting acid', 1.3, 'own', 'spit'], ['Lobbing a seed bomb', 1.3, 'own', 'seed'], ['Biting', 1.1, 'own', 'bite'], ['Crushing', 1.2, 'own', 'slap'], ['Swallowing', 1.9, 'own', 'gulp'], ['Feeding Time', 1.7, 'own', 'roar']],
       ability: { id: 'pl_feeding', mana: 70, name: 'Feeding Time', desc: 'Rooted: it never moves, but it reaches the whole battlefield, spitting acid and lobbing seed bombs (weaker far away), and bites, crushes and swallows whatever comes near. Feeding Time: roots burst under its 4 farthest foes, hold them fast and drag the small ones to its mouths.', up: ['T2: \u2014', 'T3: \u2014'] } },
   });
   for (const id of ['shambling_mound', 'ent', 'gorgebloom']) U[id].id = id;
@@ -455,7 +452,7 @@
       if (drag) { const x0 = v.x, y0 = v.y, [dx, dy, d] = aim(u, v), stop = 58 * GK(LOOK(u.card.tier || 1)), k1 = Math.max(0, d - stop) / d; let t = 0; (B.tickers || (B.tickers = [])).push((dt) => { t += dt; if (!u.alive || !v.alive || v.gone || v.held || t > D) return false; const q = smooth((t - 0.25) / (D - 0.25)); if (t > 0.25) { v.x = x0 - dx * d * k1 * q; v.y = y0 - dy * d * k1 * q; if (Math.random() < dt * 26) { api.FX.dust(v.x, v.y, 2); if (api.T.trample) api.T.trample(v.x, v.y, 5, 0.5); } } return true; }); } }
     u.gb.gulp = 0; }
   AB.pl_feeding = (api, u) => { const g = u.gb; if (!g) return; g.act = 'roar'; g.el = 0; g.hit = false; g.v = null; u._look = null; };
-  PAS.pl_gorge = { preview: gPreview,
+  PAS.pl_gorge = {
     onStart(api, u) { root(u); u.stalk = 0; u.invis = 0; api.FX.dust(u.x, u.y, 16); },
     onTick(api, u, dt) { if (!u.pin) root(u); const g = u.gb; u.x = u.pin[0]; u.y = u.pin[1]; u.vx = u.vy = u.vz = 0; u.z = 0; u.swing = 0; if (u.flash > 0.05) u.flash = 0.05; const cold = u.status.frozen > 0; g.ck += dt * (cold ? 0 : u.stun > 0 ? 0.35 : u.status.frost ? 0.6 : 1); if (g.gulp > 0) g.gulp -= dt; if ((u.stun > 0 || cold) && g.act) { if (!g.hit) u.atkT = Math.min(u.atkT, 0.4); g.act = null; u._look = null; } },
     onAct(api, u, dt) { const g = u.gb, slow = u.status.frost ? 0.6 : 1, haste = u.buffs.reduce((a, b) => (b.k === 'aspd' ? a * b.v : a), 1) * (u.aspdMul || 1) * slow; let v = u.tgt;

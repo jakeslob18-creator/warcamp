@@ -254,92 +254,45 @@
         G.hit(L2.x, Math.max(TOP, y), CW, Math.min(CH, y + CH - TOP), { info: cd, down: gridDown }); }
       if (ms > 0) G.scrollBar(G.W - 16, TOP, 16, vh, bh, () => st.scroll / ms, (k) => { vel = 0; st.scroll = k * ms; }); // (the bar itself can be dragged: it goes the way the finger goes)
     }
-    // ---- tap the card art: the unit as it looks in battle, animated on a patch of its own biome's ground ----
-    // A tiny real battle (G.Battle) is built for it but never started: each frame the preview sets the units' gait / swing
-    // / altitude by hand and draws the field with the battle renderer, so wings, motion, groups and rings all match
-    const BIOME_IX = { forest: 0, tundra: 1, volcano: 2, caves: 3, grotto: 4, magma: 5, hell: 6, styx: 7, throne: 8 };
+    // ---- tap the card art: the unit fights a band of its rivals on a patch of its own biome's ground (js/spar.js) ----
     let prev = null;
     function openPreview(it) {
       if (!it || it.spell || !it.d.sprite) return;
-      prev = { it, tier: it.d.rarity === 'mythic' ? 1 : st.tier, t0: null, wait: true }; G.Sfx.play('card'); // (built on the frame after the tap: drawPreview)
+      prev = { it, tier: it.d.rarity === 'mythic' ? 1 : st.tier, wait: true }; G.Sfx.play('card'); // (its field is built on the frame after the tap: drawPreview)
     }
-    function buildPreview(grow) {
-      const def = prev.it.d, gw = grow ? grow[0] : 0, gh = grow ? grow[1] : 0, FW = 720 + gw, FH2 = 260 + gh, gx = FW / 2, gy = 160 + gh; // wider and taller than the viewport, so the camps at the edges stay out of the crop and it never shows bare canvas
-      const biome = BIOME_IX[(def.biomes || [])[0]] || 0;
-      let B = null; try { B = G.Battle({ biome, seed: 7, allies: [{ card: { id: prev.it.id, kind: 'unit', tier: prev.tier, uid: 'cxp_' + prev.it.id }, x: gx, y: gy }], enemies: [], w: FW, h: FH2 }); } catch (e) { console.warn('preview', e); }
-      if (!B || !B.units.length) { prev = null; return; }
-      B.viewTop = -999; const us = B.units.filter((u) => u.alive), S = us[0].spr, fly = !!(S.fly && def.fly);
-      // stand it on dry ground: slide the group sideways (then up/down) off any pond
-      const T = B.T, wet = (dx, dy) => T && T.isWater && us.some((u) => T.isWater(u.x + dx, u.y + dy) || T.isWater(u.x + dx - 8, u.y + dy) || T.isWater(u.x + dx + 8, u.y + dy));
-      if (!fly) { let best = null; for (const dy of [0, -24, 24, -44]) { for (const dx of [0, 24, -24, 48, -48, 72, -72, 96, -96]) if (!wet(dx, dy)) { best = [dx, dy]; break; } if (best) break; }
-        if (best) us.forEach((u) => { u.x += best[0]; u.y += best[1]; }); }
-      us.forEach((u, i) => { u.face = 1; u.anim = i * 1.3; u._wph = i * 0.37; if (fly) u.alt = 22; });
-      // the acts it cycles through: walk (or fly), stand, then each kind of attack it has
-      const vars = [null].concat(Object.keys((fly ? S.flyAtkV : S.atkV) || {})), acts = [[fly ? 'Flying' : 'Walking', 2.4, 'move'], [fly ? 'Hovering' : 'Standing', 1.0, 'idle']];
-      if (def.previewActs) acts.splice(0, 9, ...def.previewActs); // (one with a clock of its own, that never walks: the Gorgebloom)
-      else vars.forEach((v) => acts.push([v ? `${v[0].toUpperCase()}${v.slice(1)} attack` : def.ranged ? 'Attacking (ranged)' : 'Attacking', 1.3, 'atk', v]));
-      // the crop: every frame it can show, at its place on the field (plus altitude), with some ground around it
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      const frames = [].concat(S.walk || [], S.atk || [], S.shoot ? [S.shoot] : [], S.fly || [], S.flyShoot || [], ...Object.values(S.atkV || {}), ...Object.values(S.flyAtkV || {}), G.Wings.reach(S)).filter((f) => f && f.c);
-      for (const u of us) for (const f of frames) { const ax = u.x - f.ax, ay = u.y - (u.alt || 0) - f.ay; x0 = Math.min(x0, ax); x1 = Math.max(x1, ax + f.c.width); y0 = Math.min(y0, ay - 4); y1 = Math.max(y1, ay + f.c.height); }
-      y1 = Math.max(y1, Math.max(...us.map((u) => u.y)) + 6);
-      // a big or high-flying unit (an adult dragon) reaches past the little field: rebuild it taller / wider, once
-      if (!grow && (y0 < 12 || x0 < 12 || x1 > FW - 12)) return buildPreview([Math.ceil(Math.max(0, 12 - x0, x1 - FW + 12) * 2), Math.ceil(Math.max(0, 12 - y0))]);
-      const pad = fly ? 15 : 10; x0 = Math.max(0, x0 - pad); x1 = Math.min(FW, x1 + pad); y0 = Math.max(0, y0 - pad); y1 = Math.min(FH2, y1 + pad);
-      prev.B = B; prev.us = us; prev.fly = fly; prev.acts = acts; prev.box = [x0, y0, x1 - x0, y1 - y0];
-      prev.cv = document.createElement('canvas'); prev.cv.width = FW; prev.cv.height = FH2; prev.t0 = null;
-    }
+    // the panel, and in it the window on the field
+    const previewBox = () => { const PW = Math.round(Math.min(G.W - 24, 680)), PH = Math.round(Math.min(G.H - 16, 344)), PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2); return { PW, PH, PX, PY, VX: PX + 10, VY: PY + 28, VW: PW - 20, VH: PH - 66 }; };
     function drawPreview(c, t) {
       if (!prev) return;
-      if (!prev.B) { // its little battle (ground, trees, the unit's every frame) can take a moment to build the first time: the
-        // panel shows first, on the frame after the tap, and the field is built on the next one, instead of the tap freezing the screen
+      const q = previewBox(), { PW, PH, PX, PY, VX, VY, VW, VH } = q, def = prev.it.d;
+      if (!prev.spar || prev.vw !== VW || prev.vh !== VH) { // the field (ground, trees) can take a moment to build: the panel shows
+        // first, on the frame after the tap, and the field is built on the next one, instead of the tap freezing the screen
         if (prev.wait) { prev.wait = false; previewShell(c); return; }
-        buildPreview(); if (!prev || !prev.B) return; }
-      const B = prev.B, def = prev.it.d; if (prev.t0 == null) prev.t0 = prev.lt = t; const el = t - prev.t0, dt = Math.max(0, Math.min(0.05, t - prev.lt)); prev.lt = t; // (real time between frames: the gait must not depend on the frame rate)
-      // where in the cycle we are
-      const total = prev.acts.reduce((s, a) => s + a[1], 0); let k = el % total, act = prev.acts[0];
-      for (const a of prev.acts) { if (k < a[1]) { act = a; break; } k -= a[1]; }
-      B.time = el;
-      for (const u of prev.us) {
-        if (act[2] === 'own') { G.PASSIVES[def.passive].preview(u, act, k); continue; }
-        u.moving = act[2] === 'move' && !prev.fly; u.walkVis = null; if (u.moving) u.anim += G.Motion ? G.Motion.animStep(u, u.speed * dt, dt) : dt * Math.max(4, u.speed / 5); // walking on the spot at its battle pace (legs as if covering ground at its speed), whatever the frame rate
-        u.atkVar = act[3] || null; u.swingKind = null;
-        if (act[2] === 'atk') { const per = 0.55, ph = k % per; u.swing = ph < 0.3 ? 0.3 - ph : 0; } else u.swing = 0;
-        if (prev.fly) { u.alt = 22 + Math.sin(el * 2 + u.anim) * 1.5; u.simV = act[2] === 'move' ? 1 : 0; } // (simV: it hangs in one spot here, but its wings, neck, legs and tail go as if on its way: js/motion.js)
-      }
-      // the field, drawn by the battle renderer into its own canvas, then cropped and blown up crisp
-      try { B.update(dt); } catch (e) {} // never started, so this only ticks the ground, wind and particles (steam, sparks), which would otherwise pile up frozen
-      const g = prev.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, prev.cv.width, prev.cv.height);
-      try { G.drawBattle(g, B, t); } catch (e) { console.warn('preview draw', e); prev = null; return; }
-      const PW = Math.min(G.W - 40, 560), PH = Math.min(G.H - 50, 300), PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2) + 6;
+        try { prev.spar = G.Spar(prev.it.id, prev.tier, VW, VH); } catch (e) { console.warn('preview', e); prev = null; return; }
+        prev.vw = VW; prev.vh = VH; prev.lt = t; }
+      const dt = Math.max(0, Math.min(0.05, t - prev.lt)); prev.lt = t;
+      try { prev.spar.step(dt); } catch (e) { console.warn('preview', e); prev = null; return; }
       c.fillStyle = 'rgba(8,4,10,0.72)'; c.fillRect(-400, -400, G.W + 800, G.H + 800);
       G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => { prev = null; G.Sfx.play('cardHover'); } }); // tap outside: close
       G.panel(c, PX, PY, PW, PH, '#211826', '#140c10', G.RAR[def.rarity].color);
       G.hit(PX, PY, PW, PH, { click: () => {} }); // taps on the panel don't close it
       G.txt(c, `${G.unitName(def, prev.tier)}`, PX + 12, PY + 15, G.RAR[def.rarity].color, 14, 'left', true, true);
-      G.txt(c, `on the battlefield · ${act[0]}`, PX + PW - 12, PY + 15, '#cfc6d8', 10, 'right');
-      // viewport
-      const VX = PX + 10, VY = PY + 28, VW = PW - 20, VH = PH - 66, [bx, by, bw, bh] = prev.box;
-      const z = Math.max(1, Math.min(4, Math.floor(Math.min(VW / bw, VH / bh) * 2) / 2)), sw = VW / z, sh = VH / z;
-      const cx = Math.max(0, Math.min(prev.cv.width - sw, bx + bw / 2 - sw / 2)), cy = Math.max(0, Math.min(prev.cv.height - sh, by + bh / 2 - sh / 2 + (prev.fly ? 0 : sh * 0.06)));
+      G.txt(c, prev.spar.title, PX + PW - 12, PY + 15, '#cfc6d8', 10, 'right');
       c.fillStyle = '#0c080e'; c.fillRect(VX - 2, VY - 2, VW + 4, VH + 4);
-      const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
-      c.drawImage(prev.cv, cx, cy, Math.min(sw, prev.cv.width), Math.min(sh, prev.cv.height), VX, VY, Math.min(sw, prev.cv.width) * z, Math.min(sh, prev.cv.height) * z);
-      c.imageSmoothingEnabled = sm;
+      try { prev.spar.draw(c, VX, VY, VW, VH, t); } catch (e) { console.warn('preview draw', e); prev = null; return; }
       c.strokeStyle = '#5a4a3a'; c.lineWidth = 1; c.strokeRect(VX - 1.5, VY - 1.5, VW + 3, VH + 3);
       // tiers + close
       const ty = PY + PH - 30, mythic = def.rarity === 'mythic';
       G.txt(c, 'Tier', VX + 2, ty + 11, '#cfc6d8', 10, 'left');
-      for (let i = 1; i <= 3; i++) { const dis = mythic && i > 1; G.button(c, 'I'.repeat(i), VX + 30 + (i - 1) * 42, ty, 38, 22, prev.tier === i ? '#c0402a' : '#4a3e58', () => { if (dis || prev.tier === i) return; prev.tier = i; buildPreview(); G.Sfx.play('cardSelect'); }, { size: 12, disabled: dis }); }
+      for (let i = 1; i <= 3; i++) { const dis = mythic && i > 1; G.button(c, 'I'.repeat(i), VX + 30 + (i - 1) * 42, ty, 38, 22, prev.tier === i ? '#c0402a' : '#4a3e58', () => { if (dis || prev.tier === i) return; prev.tier = i; prev.spar = null; G.Sfx.play('cardSelect'); }, { size: 12, disabled: dis }); }
       if (prev) G.button(c, 'Close', PX + PW - 92, ty, 82, 22, '#5a4a6a', () => { prev = null; G.Sfx.play('cardHover'); }, { size: 11 });
     }
     function previewShell(c) { // the preview's panel with its window still empty (one frame, while the field is built)
-      const def = prev.it.d, PW = Math.min(G.W - 40, 560), PH = Math.min(G.H - 50, 300), PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2) + 6;
+      const def = prev.it.d, { PW, PH, PX, PY, VX, VY, VW, VH } = previewBox();
       c.fillStyle = 'rgba(8,4,10,0.72)'; c.fillRect(-400, -400, G.W + 800, G.H + 800);
       G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => {} });
       G.panel(c, PX, PY, PW, PH, '#211826', '#140c10', G.RAR[def.rarity].color);
       G.txt(c, `${G.unitName(def, prev.tier)}`, PX + 12, PY + 15, G.RAR[def.rarity].color, 14, 'left', true, true);
-      const VX = PX + 10, VY = PY + 28, VW = PW - 20, VH = PH - 66;
       c.fillStyle = '#0c080e'; c.fillRect(VX - 2, VY - 2, VW + 4, VH + 4); c.strokeStyle = '#5a4a3a'; c.lineWidth = 1; c.strokeRect(VX - 1.5, VY - 1.5, VW + 3, VH + 3);
     }
     function drawDetail(c, t) {
@@ -365,7 +318,7 @@
           G.txt(c, `${'I'.repeat(i)}`, x + 6, yy, on ? '#ffd23a' : '#8a80a0', 10, 'left', true); G.txt(c, nm, x + 26, yy, on ? '#fff' : '#a098b0', 10, 'left', true);
           G.hit(x, yy - 8, w, 17, { click: () => { st.tier = i; G.Sfx.play('cardSelect'); } }); }
         if (def.sprite) { const pul = 0.75 + 0.25 * Math.sin(t * 3); c.globalAlpha = pul; // a gentle pulse, so the hint is noticed
-          const hy = FL ? 311 : 306; G.txt(c, '▶ Tap the art to see', 90, hy, '#ffd23a', 10, 'center', true, true); G.txt(c, 'it on the battlefield', 90, hy + 12, '#ffd23a', 10, 'center', true, true); c.globalAlpha = 1; }
+          const hy = FL ? 311 : 306; G.txt(c, '▶ Tap the art to', 90, hy, '#ffd23a', 10, 'center', true, true); G.txt(c, 'watch it fight', 90, hy + 12, '#ffd23a', 10, 'center', true, true); c.globalAlpha = 1; }
         const ny = FL ? 337 : 334;
         if (def.hidden && !def.enemyOnly) G.txt(c, 'Summoned or transformed in battle', 90, ny, '#9a90a8', 9, 'center');
         if (def.enemyOnly) G.txt(c, 'Only fought as an enemy', 90, ny, '#ff9a8a', 9, 'center');
@@ -377,7 +330,7 @@
       G.txt(c, `${st.sel + 1} / ${items.length}`, G.W - 84, G.H - 24, '#a098b0', 10, 'right');
       G.button(c, '›', G.W - 40, G.H - 36, 30, 24, '#4a3e58', () => o.step(1), { size: 16 });
       // swipe left/right on the card to browse
-      // swipe left/right on the card to browse; tap it (the art) to watch the unit as it looks on the battlefield
+      // swipe left/right on the card to browse; tap it (the art) to watch the unit fight
       G.hit(20, 48, 140, 192, { down: (x0) => { G.input.drag = { move: () => {}, drop: (mx, my, moved) => { if (moved && Math.abs(mx - x0) > 24) o.step(mx < x0 ? 1 : -1); else if (!moved) openPreview(it); } }; } });
     }
     // ---- items ----

@@ -790,6 +790,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - the lich has one light in each socket
 - every future sprite keeps the hydra's art and animation style (js/hyart.js)
 
+## v0.9.37
+- encyclopedia: tapping a unit's art shows it in a real fight against a band of its rivals, round after round (js/spar.js; js/battle.js takes a ready field: cfg.terrain); the old walk-on-the-spot preview is gone
+- the hydra's front legs grow out of its shoulder like the hind legs out of the hip: no pale stripe across the shoulder (js/units/dragons.js, js/eight/winged.js)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

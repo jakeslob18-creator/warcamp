@@ -1244,13 +1244,15 @@
     const HX = 40 + S.fw * 0.4, SX = 82 + S.fw, hipY = 65 + S.hp, shY = 63 + S.sh + S.up, TL = [];
     for (let i = 0; i <= 6; i++) { const s = 1 - i / 6; TL.push([HX - 6 - 43 * s - 2.5 * s * Math.sin(S.a - 2 * s), hipY + 3.5 + 28 * Math.pow(s, 1.25) * (1 - 0.16 * s) + wav(s), 1.5 + 12.2 * Math.pow(1 - s, 1.35), -2 * (1 - s), TAIL]); }
     const spine = tube2([...TL, [HX + 5, hipY, 15.6, 0, BODY], [61 + S.fw * 0.7, (hipY + shY) / 2 + 2.2, 15.6 + S.br, 0, BODY], [SX - 6, shY + 0.8, 16.6 + S.br * 0.7, 0, BODY], [SX + 5, shY + 0.5, 13.8, 0, BODY], [SX + 10, shY + 2, 9.5, -1, BODY]], BODY, { bv: 0.5 });
+    // (the pale belly thins out toward the front leg and ends at it, as it does at the hind leg: no stripe across the shoulder)
+    { const o0 = PO ? PO.at[BODY] * N : 0, xa = (SX - 21 + OX) * k, xb = (SX - 13 + OX) * k; for (let y = 0, j = 0; y < Hh; y++) for (let x = 0; x < W; x++, j++) if (x > xa && M[j + o0] === 1 && H[j + o0] > -1e8 && V[j + o0] < 0.5 + 0.55 * (x - xa) / (xb - xa)) M[j + o0] = 0; }
     // ---- legs ----
     const legs = [[LHF, HX + 11, 0.25, -13, 0], [LFF, SX + 6, 0, -13, 1], [LHN, HX + 2, 0.75, 5, 0], [LFN, SX - 3, 0.5, 5, 1]];
     for (const [g, hxx, off, z, fore] of legs) { const p = (((S.leg + off) % 1) + 1) % 1, near = z > 0, D = 0.66; let fx, lift = 0;
       if (S.gait) { if (p < D) fx = 11 - 22 * p / D; else { const u = (p - D) / (1 - D); fx = -11 + 22 * u * u * (3 - 2 * u); lift = 7.5 * Math.sin(Math.PI * u); } } else fx = fore ? 2 : near ? -1 : -3;
       const top = fore ? shY + 4 : hipY + 4, x0 = hxx, gyy = near ? gy : gy - 2.4, F = [x0 + fx + (fore ? 1 : 0) - S.fw * 0.15, gyy - 3.4 - lift], A1 = [F[0] - 2.4 + (lift ? -1.5 : 0), F[1] - 5.6], K1 = [(x0 + A1[0]) / 2 + (fore ? -2.4 : 3.6) + fx * 0.08, (top + A1[1]) / 2 + 3 - lift * 0.35];
       const s1 = fore ? 0.94 : 1;
-      tube2([[x0 - (fore ? 1 : 2), top - 3, 12.4 * s1, z - 2.6], [K1[0], K1[1], 8 * s1, z], [A1[0], A1[1], 5.2, z + 1], [F[0] - 0.5, F[1], 4.4, z + 1.5]], g, { mk: near ? 4 : 2 });
+      tube2([[x0 - (fore ? 1 : 2), top - (fore && near ? 5 : 3), fore && near ? 12.6 : 12.4 * s1, z - (fore && near ? 0.8 : 2.6)], [K1[0], K1[1], fore && near ? 8.6 : 8 * s1, z], [A1[0], A1[1], 5.2, z + 1], [F[0] - 0.5, F[1], 4.4, z + 1.5]], g, { mk: near ? (fore ? 6 : 4) : 2 });
       tube2([[F[0] - 1.5, F[1] + 0.6, 3.6, z + 1.5], [F[0] + 4.6, F[1] + 0.9 + (lift ? 1.2 : 0), 3, z + 2]], g, { mk: 2 });
       for (let i = 0; i < 3; i++) { const [cx, cy] = px2(F[0] + 4.4 + i * 2.1, F[1] + 2 + (lift ? 1.4 : 0) - i * 0.2); dot(cx, cy, (z + 6) * k, hyRamp(HPAL.claw, !near)[i === 2 ? 5 : 3], g, g); dot(cx + 1, cy + 0.4, (z + 6) * k, hyRamp(HPAL.claw, !near)[5], g, g); } }
     // ---- necks and heads ----
@@ -1262,6 +1264,7 @@
         const x = c0 * R[0] + c1 * pA[0] + c2 * pB[0] + c3 * e.hx, y = c0 * R[1] + c1 * pA[1] + c2 * pB[1] + c3 * e.hy, tx1 = u * u * (pA[0] - R[0]) + 2 * u * t * (pB[0] - pA[0]) + t * t * (e.hx - pB[0]), ty1 = u * u * (pA[1] - R[1]) + 2 * u * t * (pB[1] - pA[1]) + t * t * (e.hy - pB[1]), l = Math.hypot(tx1, ty1) || 1;
         pts.push([x - ty1 / l * wv, y + tx1 / l * wv, (4.7 + 3.4 * Math.pow(u, 1.4)) * nS + 4.6 * Math.pow(Math.max(0, 1 - t / 0.24), 2), zz * hyS(t / 0.55) + (far ? -4 : 0)]); }
       const nk = tube2(pts, g, { bv: 0.28 });
+      if (zz > 2 && NN.r[1] > 62) { const o0 = PO ? PO.at[g] * N : 0, u1 = 13 * k; for (let j = o0; j < o0 + N; j++) if (GR[j] === g && M[j] === 1 && H[j] > -1e8 && U[j] < u1 && V[j] < 1.1 - 0.82 * hyS(U[j] / u1)) M[j] = 0; } // (a low neck's pale throat begins past the shoulder, not across the leg)
       // small spines down the back of the neck
       if (!far) spines(nk, Math.round(nk.length * 0.16), nk.length - 6, 6.5, () => (T > 2 && !e.i ? 2 : 1), hyRamp(T > 1 ? HPAL.horn : body0), g, -0.5);
       // the skull: one tapering form from the neck to the snout, cut flat along the lips; the jaw hinges under it
