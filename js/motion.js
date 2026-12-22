@@ -299,7 +299,7 @@
   function pose(u, time, B) {
     const m = u._mo; if (!m || !u.spr || m.spr !== u.spr) return Z;
     const P = m.P, st = u.status || {}, bt = (B && B.time) || time || 0;
-    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mir = 0; O.mirY = 0; O.mirS = 0; O.mirX = 0; O.rollS = null; O.flex = 0; O.bcx = P.bcx; O.bhl = P.blen / 2; O.q = headOf(u, B)[1];
+    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mir = 0; O.mirY = 0; O.mirS = 0; O.mirX = 0; O.rollS = null; O.br = 0; O.flex = 0; O.bcx = P.bcx; O.bhl = P.blen / 2; O.q = headOf(u, B)[1];
     if (st.frozen > 0 || u.def.rooted) return O; // frozen solid: no motion at all (nor for what is rooted to the ground: its pictures move by themselves)
     const alt = u.alt + u.z, flying = (u.alt > 6 || u.z > 6 || u.aloft) && u.spr.fly, a = u.anim || 0;
     const mv = m.mv, idle = 1 - Math.max(mv, u.swing > 0 ? 1 : 0, m.ant);
@@ -343,7 +343,7 @@
       // breathing / drifting when idle, each unit on its own phase
       if (idle > 0.01) {
         if (P.ghost && !u.hover) { O.rot += 0.03 * Math.sin(bt * 1.7 + m.ph) * idle; O.dy -= Math.round((0.5 + 0.5 * Math.sin(bt * 2 + m.ph)) * 1.4) * idle; }
-        const b = Math.sin(bt * P.breath + m.ph) * P.bAmp * idle; O.sy *= 1 + b; O.sx *= 1 - b * 0.5;
+        const b0 = Math.sin(bt * P.breath + m.ph) * idle, b = b0 * P.bAmp; O.sy *= 1 + b; O.sx *= 1 - b * 0.5; O.br = b0;
       }
     }
     // hover drift for floating casters (the vertical bob already lives in drawUnit)

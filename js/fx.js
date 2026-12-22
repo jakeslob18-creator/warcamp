@@ -434,6 +434,18 @@ G.hoverBob = (u, time) => (u.hover && !(u.spr && u.spr.fly && G.Turn && G.Turn.f
 G.wingW = (u, time) => (u._fl && u._wp != null ? u._fl.w : Math.sin(Math.PI * G.wingPhase(u, time)));
 // a drawn body bent along its length: columns away from the middle (mx, half length hl; px from the anchor) lifted by up to
 // d px (+ up). Whole-pixel steps, so the pixels stay crisp
+// A picture leaned, stretched or squashed a little without mangling its pixels: whole rows and columns are moved, let in or taken
+// out, never resampled (a lean is three shears by whole pixels, so not one pixel is lost). It turns and stretches about (ax, ay),
+// its feet; breath 1: it draws a breath (a row more at the chest, however small it is). -> { c, ax, ay }, kept with the picture
+{ let KEPT = new WeakMap(), area = 0; const AREA = 14e6;
+  const runs = (n, src) => { const R = []; for (let i = 0, s = 0; i <= n; i++) if (i === n || (i > s && src(i) !== src(i - 1) + 1)) { if (i > s) R.push([s, src(s), i - s]); s = i; } return R; }; // [to, from, how many]
+  const shear = (im, w, h, k, ox, oy, across) => { const n = across ? h : w, at = (i) => Math.round(k * (i - (across ? oy : ox) + 0.5)); let m = 0; for (const i of [0, n - 1]) m = Math.max(m, Math.abs(at(i))); if (!m) return [im, w, h, ox, oy]; // rows moved across, or columns up and down
+    const W = across ? w + m * 2 : w, H = across ? h : h + m * 2, [c, g] = G.Art.canvas(W, H); for (let i = 0, s = 0; i <= n; i++) if (i === n || at(i) !== at(s)) { if (across) g.drawImage(im, 0, s, w, i - s, m + at(s), s, w, i - s); else g.drawImage(im, s, 0, i - s, h, s, m + at(s), i - s, h); s = i; } return [c, W, H, across ? ox + m : ox, across ? oy : oy + m]; };
+  G.pixPose = (img, ax, ay, rot, sx, sy, breath) => { const w = img.width, h = img.height, L = Math.max(ay, ax, w - ax, 1), q = Math.round(rot * L), ml = Math.round(ax * (sx - 1)), mr = Math.round((w - ax) * (sx - 1)); let n = Math.round(ay * (sy - 1)); if (!n && breath > 0.4) n = 1;
+    if (!q && !n && !ml && !mr) return { c: img, ax, ay }; const key = q + ',' + n + ',' + ml + ',' + mr; let K = KEPT.get(img); if (!K) KEPT.set(img, (K = new Map())); let v = K.get(key); if (v) return v;
+    let im = img, W = w, H = h, X = ax, Y = ay; if (n || ml || mr) { W = w + ml + mr; H = h + n; X = ax + ml; Y = ay + n; const [c, g] = G.Art.canvas(W, H), row = (j) => (j >= Y ? j - n : ay - 1 - Math.floor((Y - 1 - j + 0.5) * ay / Y)), col = (i) => (i < X ? ax - 1 - Math.floor((X - 1 - i + 0.5) * ax / X) : ax + Math.floor((i - X + 0.5) * (w - ax) / Math.max(1, W - X))); const CR = runs(W, col); for (const [ty, fy, nh] of runs(H, row)) for (const [tx, fx, nw] of CR) g.drawImage(img, fx, fy, nw, nh, tx, ty, nw, nh); im = c; }
+    if (q) { const a = q / L, t = -Math.tan(a / 2); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); [im, W, H, X, Y] = shear(im, W, H, Math.sin(a), X, Y, false); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); }
+    v = { c: im, ax: X, ay: Y }; area += W * H; if (area > AREA) { KEPT = new WeakMap(); area = W * H; K = new Map(); KEPT.set(img, K); } K.set(key, v); return v; }; }
 G.bendDraw = (c, img, X0, Y0, d, mx, hl) => {
   const w = img.width, h = img.height, off = (x) => { const g = Math.min(1.15, Math.abs(x + 0.5 + X0 - mx) / hl); return -Math.round(d * g * g) || 0; }, lap = c.globalAlpha > 0.99 ? 1 : 0;
   for (let x = 0; x < w;) { const o = off(x); let e = x + 1; while (e < w && off(e) === o) e++; const n = Math.min(w, e + lap) - x; c.drawImage(img, x, 0, n, h, X0 + x, Y0 + o, n, h); x = e; }
@@ -1143,13 +1155,15 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     // option B (js/eight.js): its picture drawn for the way it faces, in place of the side view; E.V: that view
     const hd8 = G.Eight && G.Eight.mode === 'eight' && G.Motion ? G.Motion.headOf(u, B)[2] : null, E = hd8 != null ? G.Eight.of(u, f, hd8, time) : null, E1 = E && E.f !== f ? E : null;
     c.save(); c.translate(x, y + sinkPx); if ((E ? E.sx : vf) < 0) c.scale(-1, 1);
-    if (M && E1) { const V = E.V; if (M.dx || M.dy) c.translate(Math.round(M.dx * V.c), Math.round(M.dy + M.dx * V.s * 0.5)); if (M.rot) c.rotate(M.rot * V.c); if (M.sx !== 1 || M.sy !== 1) c.scale(M.sx, M.sy); }
-    else if (M) { if (M.dx || M.dy) c.translate(M.dx, M.dy); if (M.rot) c.rotate(M.rot); if (M.sx !== 1 || M.sy !== 1) c.scale(M.sx, M.sy); }
-    if (lvl >= 2 && walkV && grounded && !u.big) c.rotate(lvl >= 3 ? 0.07 : 0.04); // hunched forward when badly hurt
-    if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); c.scale(1 - 0.05 * k, 1 + 0.04 * k); }
+    if (M && (M.dx || M.dy)) { if (E1) c.translate(Math.round(M.dx * E.V.c), Math.round(M.dy + M.dx * E.V.s * 0.5)); else c.translate(M.dx, M.dy); }
+    // its lean and stretch: the body is posed in whole pixels (G.pixPose, in put() below); what it holds or has stuck in it goes along on the canvas
+    let pR = 0, pX = 1, pY = 1, jx = 0; const T0 = c.getTransform(); if (M) { pR = M.rot * (E1 ? E.V.c : 1); pX = M.sx; pY = M.sy; }
+    if (lvl >= 2 && walkV && grounded && !u.big) pR += lvl >= 3 ? 0.07 : 0.04; // hunched forward when badly hurt
+    if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); pX *= 1 - 0.05 * k; pY *= 1 + 0.04 * k; }
+    if (pR) c.rotate(pR); if (pX !== 1 || pY !== 1) c.scale(pX, pY); const whole = Math.abs(pR) < 0.7 && pX > 0.7 && pX < 1.4 && pY > 0.7 && pY < 1.4 && !(M && (M.rollS != null || M.mirS > 0.02));
     if (u.invis > 0) c.globalAlpha = u.def.creeps ? 0.62 + Math.sin(time * 5) * 0.08 : 0.25 + Math.sin(time * 20) * 0.08; // (creeps: it hides by lying flat, it isn't see-through: the strangler vine)
     else if (mat === 'spirit' && lvl >= 1) c.globalAlpha = lvl === 1 ? 0.86 : lvl === 2 ? 0.5 + 0.42 * Math.abs(Math.sin(time * 9 + u.anim)) : (0.28 + 0.55 * Math.abs(Math.sin(time * 17 + u.anim))) * (((time * 5 + u.anim) % 1) < 0.1 ? 0.35 : 1); // a spirit thins and flickers as it weakens
-    if (mat === 'metal' && lvl >= 3 && ((time * 4 + u.anim) % 1) < 0.08) c.translate(((time * 50) | 0) % 2 ? 1 : -1, 0); // a failing machine judders
+    if (mat === 'metal' && lvl >= 3 && ((time * 4 + u.anim) % 1) < 0.08) c.translate((jx = ((time * 50) | 0) % 2 ? 1 : -1), 0); // a failing machine judders
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
     const bf1 = E1 ? E1.f : f, LV = bf1.stk && G.StalkEyes ? G.StalkEyes.live(u, bf1, (E ? E.sx : vf) < 0 ? -1 : 1, time, B, lvl) : null, bf0 = LV || bf1; // (LV: the Watcher's eyestalks, each alive on its own: js/watcher.js)
     const body0 = lvl && !LV ? G.woundOf(bf0.c, mat, lvl, G.bloodOf(u.def)) : bf0.c;
@@ -1157,7 +1171,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const q = M ? M.q : 0, wg = u.spr.fly && G.Turn && !E1 ? G.Turn.wing(u.spr, G.wingW(u, time), f, u._fl ? u._fl.wl - u._fl.w : 0, u._fl ? u._fl.leg : 0) : null; // (on the wing, cruising, striking or casting: its wings are spread out from its shoulders and beaten step by step, the tips trailing)
     const flp = wg ? wg.fl : 0;
     const tv0 = (q || flp) && G.Turn && !E1 ? G.Turn.view(f, q, body0 === f.c ? null : body0, flp, flp ? wg.fold : 0) : null, tv = tv0 && !tv0.lean ? tv0 : null, fv = tv || bf0, body = tv ? tv.c : body0, X0 = -Math.round(fv.ax), Y0 = -Math.round(fv.ay);
-    const fx0 = M && wg && !flp ? M.flex * (tv ? Math.cos(q * G.Turn.STEP) : 1) : 0, fx = Math.abs(fx0) >= 0.5 ? fx0 : 0, put = (img) => (fx ? G.bendDraw(c, img, X0, Y0, fx, M.bcx * (tv ? Math.cos(q * G.Turn.STEP) : 1), M.bhl) : c.drawImage(img, X0, Y0)); // on the wing its ends swing with the beat
+    const fx0 = M && wg && !flp ? M.flex * (tv ? Math.cos(q * G.Turn.STEP) : 1) : 0, fx = Math.abs(fx0) >= 0.5 ? fx0 : 0, put = (img) => { if (fx) { G.bendDraw(c, img, X0, Y0, fx, M.bcx * (tv ? Math.cos(q * G.Turn.STEP) : 1), M.bhl); return; } if (!whole || (tv0 && !tv)) { c.drawImage(img, X0, Y0); return; } const v = G.pixPose(img, -X0, -Y0, pR, pX, pY, M ? M.br : 0), t1 = c.getTransform(); c.setTransform(T0); c.drawImage(v.c, jx - v.ax, -v.ay); c.setTransform(t1); }; // on the wing its ends swing with the beat
     // things held are drawn in its side view's space: lean that space round with the body
     const lean = E1 ? () => { const V = E1.V; c.save(); c.transform(Math.max(0.25, V.c), 0.5 * V.s, 0, 1, 0, 0); } : tv0 && tv ? () => { const a = q * G.Turn.STEP; c.save(); c.transform(Math.max(0.25, Math.cos(a)), G.Turn.K * Math.sin(a), 0, 1, 0, 0); } : () => c.save();
     if (tv0 && !tv) { const a = q * G.Turn.STEP; c.transform(Math.max(0.3, Math.cos(a)), G.Turn.K * Math.sin(a), 0, 1, 0, 0); } // (its turned picture isn't ready: slanted for a moment)

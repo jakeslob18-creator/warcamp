@@ -878,7 +878,8 @@
   //   HOLD[unit]: what its own drawing doesn't tell. by: 'arm' | 'jaws' | 'trunk' | 'lash' | 'crew' (a crewman's own arm, drawn
   //   here) | 'vine' (a tendril put out for it: any plant whose drawing has no arm) | 'paw' (the foremost hand of its rig, where
   //   it rests), at: [x, y] the grip from its feet or the crewman's shoulder, row: how high up its front edge (of its height),
-  //   of: the layer whose end it is, armed: fish in its everyday picture, keep: its weapon is part of it
+  //   of: the layer whose end it is, armed: fish in its everyday picture, keep: its weapon is part of it,
+  //   reach: how far its arm stretches (1: as drawn)
   const HOLD = {
     war_elephant: { by: 'trunk', armed: true }, hawk_riders: { by: 'arm', armed: true }, eagle_knight: { by: 'arm', armed: true },
     goblin_cannon: { by: 'jaws', keep: true, of: 'weaponN' }, goblin_mech: { keep: true }, goblin_stomper: { keep: true }, // (down the cannon's muzzle; in the machine's own fist)
@@ -887,6 +888,7 @@
     intellect_devourer: { by: 'lash' }, giant_scorpion: { by: 'jaws' }, glabrezu: { by: 'jaws', at: [31, -31] }, wyvern_rider: { by: 'jaws' }, // (the wyvern's jaws: its neck is in its rider's way)
     gibbering_mouther: { by: 'jaws', row: 0.42 },
     flytrap: { by: 'jaws' }, strangler_vine: { by: 'jaws' }, prickleback: { by: 'jaws' }, gorgebloom: { by: 'jaws', row: 0.44 }, ent: { by: 'paw' },
+    plague_bearer: { reach: 1.5 }, // (out past its beak)
   };
   const PUT_BY = /^(weapon|shield)[NF]$|^unseen/; // weapons and shields are put away for the day
   const SOFT = /^(glow|halo)$/; // (light: no body of its own)
@@ -973,15 +975,21 @@
       R.at = g; R.fist = 1.5; R.give = clamp(size * 0.07, 1.6, 3.6); R.soft = R.silk ? 6 : Math.max(8, r * 2.1); }
     // the rod clear of the body in every pose: the arm reaches out as far as it must, the rod leans as near to its best angle as it can
     const fat = new Uint8Array(R.w * R.h); for (let y = 0, i = 0; y < R.h; y++) for (let x = 0; x < R.w; x++, i++) if (R.firm[i]) for (let v = Math.max(0, y - 1); v <= Math.min(R.h - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(R.w - 1, x + 1); u++) fat[v * R.w + u] = 1;
-    const hits = (x, y, an) => { let n = 0; const dx = Math.cos(an), dy = Math.sin(an); for (let d = R.fist + (B ? 1.5 : 3.5); d <= R.len; d += 1) { const u = Math.round(x + dx * d) + ax, v = Math.round(y + dy * d) + ay; if (u >= 0 && v >= 0 && u < R.w && v < R.h && fat[v * R.w + u]) n++; } return n; };
+    const hits = (x, y, an, bow = 0, M = fat) => { let n = 0; const dx = Math.cos(an), dy = Math.sin(an); for (let d = R.fist + (B ? 1.5 : 3.5); d <= R.len; d += 1) { const u = Math.round(x + dx * d) + ax, v = Math.round(y + dy * d + bow * d * d / R.len / R.len) + ay; if (u >= 0 && v >= 0 && u < R.w && v < R.h && M[v * R.w + u]) n++; } return n; };
     const F0 = f.face, fx = F0 ? F0.x - f.ax : 0, fy = F0 ? F0.y - f.ay : 0, fr = F0 && !rider ? Math.min(F0.r, size * 0.17) + R.fist : 0, veil = (t) => { if (!B || !F0) return 0; const P = reach(R, t), n = P.length; let v = 0; for (const k of [0.4, 0.7, 1]) v = Math.max(v, 1 - Math.hypot(mix(P[n - 2][0], P[n - 1][0], k) - fx, mix(P[n - 2][1], P[n - 1][1], k) - fy) / Math.max(1, fr)); return v * 3; }; // (nor the hand and forearm over its own face)
     const K = (R.K = {}); let up = 0, st = 1; const out = (q, e) => (q.a = Math.max(0.12, q.a - 0.6 * e), q.b += 0.5 * e * (q.b < -0.5 ? 0.6 : 1), q), grip = (q) => (B ? reach(R, q)[R.J.length - 1] : [R.at[0] + q.x * R.give, R.at[1] + q.y * R.give]);
-    if (B) { let best = 1e9; for (const m of [1, 1.12, 1.25]) for (const e of [0, 0.2, 0.4, 0.6, 0.8, 1]) { R.len2 = R.src2.map((v) => v * m); const [x, y] = grip(out(Object.assign({}, POSES.rest), e)); let n = 1e9; for (const an of [-0.95, -0.8, -0.65, -0.5]) n = Math.min(n, hits(x, y, an) * 4 + (an + 0.95) * 5); const c = n + e * 1.2 + (m - 1) * 5; if (c < best - 0.01) { best = c; up = e; st = m; } } R.len2 = R.src2.map((v) => v * st); }
-    const lo = by === 'jaws' || by === 'paw' ? -1.35 : -2.2; let hi = -0.15; // (a rod in the jaws never tips back over the muzzle)
-    for (const k in POSES) { const p = out(Object.assign({}, POSES[k]), up); let best = 1e9, q = p;
-      for (const da of B ? [0, -0.2, 0.2, -0.4, -0.6] : [0]) for (const db of B ? [0, 0.25, -0.25, 0.5, 0.75] : [0]) { const t = Object.assign({}, p, { a: Math.max(0.05, p.a + da), b: p.b + db }), [x, y] = grip(t), c0 = (Math.abs(da) + Math.abs(db)) * 0.55 + veil(t);
-        for (let s = 0; s <= 1.8 && c0 + s < best; s += 0.06) for (const m of s ? [1, -1] : [1]) { const v = p.an + s * m; if (v > hi || v < lo) continue; const h = hits(x, y, v), c = c0 + h * 3 + s * (m > 0 ? 1 : 1.5); if (c < best) { best = c; q = t; q.an = v; q.hits = h; } } }
-      K[k] = q; hi = k === 'rest' || k === 'wait' ? q.an : -0.15; }
+    if (B) { let best = 1e9; for (const m of O.reach ? [O.reach] : [1, 1.12, 1.25]) for (const e of [0, 0.2, 0.4, 0.6, 0.8, 1]) { R.len2 = R.src2.map((v) => v * m); const [x, y] = grip(out(Object.assign({}, POSES.rest), e)); let n = 1e9; for (const an of [-0.95, -0.8, -0.65, -0.5]) n = Math.min(n, hits(x, y, an) * 4 + (an + 0.95) * 5); const c = n + e * 1.2 + (m - 1) * 5; if (c < best - 0.01) { best = c; up = e; st = m; } } R.len2 = R.src2.map((v) => v * st); }
+    const lo = by === 'jaws' || by === 'paw' ? -1.35 : -2.2; // (a rod in the jaws never tips back over the muzzle)
+    // ... and on its way there from the pose before, bent as it is then (a rod in the jaws or a paw is behind the body anyway)
+    const FROM = B || by === 'lash' ? { back: 'rest', fwd: 'back', wait: 'fwd', bite: 'wait', reel: 'bite' } : {}, BOW = { back: (m) => 2 * m, fwd: (m) => 4 * m - 5, wait: () => 1, bite: (m) => R.len * (0.1 + 0.2 * m), reel: (m) => R.len * 0.28 * (1 - m * 0.55) };
+    const way = (k, q, most) => { if (!FROM[k]) return 0; let n = 0; for (const m of [1, 0.8, 0.6, 0.4, 0.2]) { const t = blend(K[FROM[k]], q, m), [x, y] = grip(t); n += Math.max(0, hits(x, y, t.an, BOW[k](m), R.firm) - 1) + (m < 1 ? veil(t) * 0.3 : 0); if (n * 1.5 >= most) break; } return n * 1.5; };
+    const still = (k, x, y) => { if (k !== 'back' || !B) return 0; const p = grip(K.rest); return Math.max(0, 3 - Math.hypot(x - p[0], y - p[1])) * 0.9; }; // (the hand is to be seen to move)
+    for (const k of ['rest', 'back', 'fwd', 'wait', 'bite', 'reel']) { const hi = k === 'back' ? K.rest.an : k === 'reel' ? K.wait.an : -0.15, p = out(Object.assign({}, POSES[k]), up); let best = 1e9, q = p;
+      for (const da of B ? (k === 'back' ? [0, -0.2, 0.2, -0.4, -0.6, 0.45, 0.8] : [0, -0.2, 0.2, -0.4, -0.6]) : [0]) for (const db of B ? (k === 'back' ? [0, 0.25, -0.25, 0.5, 0.75, 1.05] : [0, 0.25, -0.25, 0.5, 0.75]) : [0]) { // (short arms draw back low instead)
+        const t = Object.assign({}, p, { a: Math.max(0.05, p.a + da), b: p.b + db }), [x, y] = grip(t), c0 = (Math.abs(da) + Math.abs(db)) * 0.55 + veil(t) + still(k, x, y);
+        for (let s = 0; s <= 1.8 && c0 + s < best; s += 0.06) for (const m of s ? [1, -1] : [1]) { const v = p.an + s * m; if (v > hi || v < lo) continue; const h = hits(x, y, v); let c = c0 + h * 3 + s * (m > 0 ? 1 : 1.5); if (c < best) c += way(k, Object.assign({}, t, { an: v }), best - c); if (c < best) { best = c; q = t; q.an = v; q.hits = h; } } }
+      K[k] = q; }
+    if (B) { const p = grip(K.back), q = grip(K.fwd); R.rock = clamp(3.4 - Math.hypot(p[0] - q[0], p[1] - q[1]), 0, 1.5); } // (where its arm is too short to show the swing, the whole creature rocks back and forth with it)
     RIGS.set(key, R); return R;
   }
   // a tendril's greens: the lit and the plain one the plant has most of
@@ -1105,7 +1113,10 @@
     g.fillStyle = '#5a4024'; g.fillRect(x0 + 1, y - 1, w - 2, 1); g.fillRect(x0 + 1, y + N, w - 2, 1); g.fillRect(x0 - 1, y + 1, 1, N - 2); g.fillRect(x0 + w, y + 1, 1, N - 2); for (const s of [0, w - 3]) { g.fillStyle = '#a8865a'; g.fillRect(x0 + s, y + 1, 3, N - 2); g.fillStyle = '#5a4024'; g.fillRect(x0 + s + 1, y + (r >> 0), 1, 1); } };
   // the note read out: it unrolls over the dimmed screen, and a tap (or Escape) rolls it away. A layer over the scene (js/menu.js G.overlay)
   function readNote(text) {
-    let t0 = null, out = null; const pid = 1 + (NOTES.indexOf(text) + 1) % 5, [cv, g] = A.canvas(NW + 8, NH + 24), fit = (c) => { for (let z = 22; ; z -= 1) { c.font = `700 ${z}px ${G.FONT_H}`; const L = []; let line = ''; for (const w of text.split(' ')) { const q = line ? line + ' ' + w : w; if (line && c.measureText(q).width > 286) { L.push(line); line = w; } else line = q; } L.push(line); if (z <= 12 || (L.length * z * 1.32 <= 122 && L.every((l) => c.measureText(l).width <= 290) && (z <= 17 || L.length <= 3))) return { z, L }; } };
+    let t0 = null, out = null, set = null; const pid = 1 + (NOTES.indexOf(text) + 1) % 5, [cv, g] = A.canvas(NW + 8, NH + 24), fit = (c) => { // as large as it goes, clear of the tears in the paper's sides, its lines as even as they come
+      const a = c.getTransform().a, W = (q) => c.measureText(q).width, lay = (m) => { const L = []; let line = ''; for (const w of text.split(' ')) { const q = line ? line + ' ' + w : w; if (line && W(q) > m) { L.push(line); line = w; } else line = q; } L.push(line); return L; };
+      if (set && set.a === a) return set;
+      for (let z = 28; ; z -= 1) { c.font = `700 ${z}px ${G.FONT_H}`; let L = lay(274); if (z > 12 && !(L.length * z * 1.32 <= 124 && L.every((l) => W(l) <= 276) && (z <= 15 || L.length <= 4))) continue; for (let m = 266; m > 60; m -= 8) { const q = lay(m); if (q.length > L.length) break; L = q; } return (set = { a, z, L }); } };
     const o = { note: text, back() { if (out == null) { out = G.time; G.Sfx.play('leaves'); } },
       draw(c, time) { if (t0 == null) t0 = time; const t = time - t0, shut = out == null ? 0 : clamp((time - out) / 0.22, 0, 1), k = G.ease(t / 0.55) * (1 - shut); if (shut >= 1) { G.overlay = null; return; }
         c.fillStyle = `rgba(8,12,20,${0.62 * Math.min(1, t * 4) * (1 - shut)})`; c.fillRect(-400, -400, G.W + 800, G.H + 800); G.hit(-400, -400, G.W + 800, G.H + 800, { label: 'Close the note', click: () => { if (t > 0.35) o.back(); } });
@@ -1123,11 +1134,12 @@
   // ---- one catch in its box: icon, name and what it brought, laid out by measuring, so all of it sits inside the frame ----
   // (G.panel's frame is 4 px thick: everything keeps M px clear of it). Text too wide is set smaller, and at the last cut short
   function catchBox(c, h, x, y, w, H, time) {
-    x = Math.round(x); const M = 5, F = 4, ih = H - 2 * (F + M), iw = h.card ? Math.round(ih * 0.72) : ih, ix = x + F + M, tx = ix + ih + 6, tw = x + w - F - M - tx - 1;
+    x = Math.round(x); const M = 5, F = 4, ih = H - 2 * (F + M), iw = h.card ? Math.round(ih * 0.72) : ih, ix = x + F + M; let tx = ix + ih + 6, tw = x + w - F - M - tx - 1;
     const fit = (str, z, col, yy) => { let q = str; for (;;) { c.font = `700 ${z}px ${G.FONT}`; if (c.measureText(q).width <= tw) break; if (z > 7.5) z -= 0.5; else { str = str.slice(0, -1); q = str.trimEnd() + '\u2026'; if (!str) break; } } G.txt(c, q, tx, yy, col, z, 'left', true); };
     G.panel(c, x, y, w, H, '#1a1220'); if (h.card) G.drawCardFx(c, h.card, ix + Math.round((ih - iw) / 2), y + F + M, iw, ih, { time }); else { c.imageSmoothingEnabled = false; c.drawImage(iconOf(h), ix, y + F + M, ih, ih); }
     const mid = y + H / 2; fit(h.name, 10.5, '#ffffff', mid - 6.5);
-    fit(h.gold ? `+$${h.gold}${h.note ? ' \u00b7 read it' : ''}` : h.gem ? `${G.RAR[h.gem].name} Gem` : h.card ? 'A recruit!' : 'Worthless', 10.5, h.gold ? '#ffd23a' : h.gem ? G.RAR[h.gem].color : h.card ? '#9ad8ff' : '#a098b0', mid + 7.5);
+    fit(h.gold ? `+$${h.gold}` : h.gem ? `${G.RAR[h.gem].name} Gem` : h.card ? 'A recruit!' : 'Worthless', 10.5, h.gold ? '#ffd23a' : h.gem ? G.RAR[h.gem].color : h.card ? '#9ad8ff' : '#a098b0', mid + 7.5);
+    if (h.gold && h.note) { const w0 = c.measureText(`+$${h.gold}`).width + 5; tx += w0; tw -= w0; fit('\u00b7 read it', 10.5, '#ffd23a', mid + 7.5); } // (the sum in the same figures as every other catch)
     G.hit(x, y, w, H, { info: h.card ? h.card : h.gem ? { item: { type: 'gem', rarity: h.gem } } : null, click: h.note ? () => readNote(h.note) : undefined });
   }
   G.FishingScene = () => {
@@ -1169,7 +1181,8 @@
       else { const k = G.ease(C.t / 0.5), p = Math.sin(C.t * 17) * (1 - k * 0.6); q = blend(K.bite, K.reel, k); q.a += p * 0.07; q.b += p * 0.1; q.y += p * 0.35; q.bow = l * 0.28 * (1 - k * 0.55); }
       return q; }
     const bobOf = (a) => Math.round(Math.sin(st0 * 1.5 + a.x) * 0.5);
-    function rodTip(a) { const [x, y] = rodEnd(a.g, a.q); return [a.x + x, a.y + bobOf(a) + y]; }
+    const rockOf = (a) => Math.round(a.q.x * (a.g.rock || 0));
+    function rodTip(a) { const [x, y] = rodEnd(a.g, a.q); return [a.x + rockOf(a) + x, a.y + bobOf(a) + y]; }
     return {
       update(dt) { st0 += dt; T.update(dt); for (const a of anglers) a.q = blend(a.q, want(a), 1 - Math.exp(-dt * (cast && cast.a === a ? 34 : 7))); if (last) last.t += dt;
         for (const p of parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; } for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1);
@@ -1185,7 +1198,7 @@
         T.drawGround(c, time);
         const list = T.drawables(time);
         for (const a of anglers) list.push({ y: a.y, draw: (cc) => { // each angler leans on the rail, rod up, line in the water
-          const [tx, ty] = rodTip(a), C = cast && cast.a === a ? cast : null; cc.save(); cc.translate(a.x, a.y + bobOf(a)); drawAngler(cc, a.g, a.q); cc.restore();
+          const [tx, ty] = rodTip(a), C = cast && cast.a === a ? cast : null; cc.save(); cc.translate(a.x + rockOf(a), a.y + bobOf(a)); drawAngler(cc, a.g, a.q); cc.restore();
           let bx = Math.max(tx + 8, a.x + a.box.side + 3), by = 20; if (C) { if (C.phase === 'cast') { const k = Math.min(1, C.t / 0.6); const q = clamp((k - 0.5) * 2, 0, 1); bx = mix(tx, C.bx, q); by = mix(ty + 3, C.by, q) - Math.sin(q * PI) * 20; } else if (C.phase === 'reel' || C.phase === 'turtle') { bx = tx; by = ty; } else { bx = C.bx; by = C.by + (C.phase === 'bite' ? 2 + Math.sin(C.t * 30) * 1.5 : Math.sin(time * 3) * 0.8); } }
           if (!C || C.phase !== 'turtle') { cc.strokeStyle = 'rgba(240,240,240,0.7)'; cc.lineWidth = 0.6; cc.beginPath(); cc.moveTo(tx, ty); cc.quadraticCurveTo((tx + bx) / 2, Math.max(ty, by) + (C && C.phase === 'bite' ? 0 : 6), bx, by); cc.stroke();
             if (!C || C.phase !== 'reel') { cc.fillStyle = '#e83a2a'; cc.fillRect(Math.round(bx) - 1, Math.round(by) - 2, 3, 2); cc.fillStyle = '#ffffff'; cc.fillRect(Math.round(bx) - 1, Math.round(by), 3, 1); } }
@@ -1243,7 +1256,7 @@
           hl.forEach((h, i) => catchBox(c, h, cx - (hl.length * 156 - 6) / 2 + i * 156, y, 150, 46, t));
           if (!hl.length) G.txt(c, 'Not a nibble.', cx, y + 22, '#c8c0d0', 12, 'center');
           y += 56; if (tot) { const s1 = `+$${tot} in all`; c.font = `700 13px ${G.FONT_H}`; const tw = c.measureText(s1).width, x0 = Math.round(cx - (tw + 26) / 2); c.drawImage(G.icons.coin, x0, y, 20, 20); G.txt(c, s1, x0 + 26, y + 11, '#ffd23a', 13, 'left', true, true); y += 30; } // (coin and sum centred together)
-          if (fishCard && !fishTook) { G.txt(c, 'The drowned recruit wants to join you:', cx, y + 4, '#e0d8ea', 11, 'center'); const x = cx - 36; G.drawCardFx(c, fishCard, x, y + 12, 72, 100, { time: t });
+          if (fishCard && !fishTook) { G.txt(c, 'The drowned recruit wants to join you:', cx, y, '#e0d8ea', 11, 'center'); const x = cx - 36; G.drawCardFx(c, fishCard, x, y + 12, 72, 100, { time: t });
             G.hit(x, y + 12, 72, 100, { info: fishCard }); G.button(c, 'Take', x + 6, y + 116, 60, 22, '#3d8b4a', () => { const r = RNr.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 12 }); }
         } else if (!won) {
           G.panel(c, cx - 160, y, 320, 50, '#1a1220'); c.drawImage(G.icons.skull || G.icons.coin, cx - 150, y + 9, 32, 32);
@@ -1253,14 +1266,15 @@
             G.button(c, 'Take', x + 6, yy + 106, 60, 22, '#3d8b4a', () => { const r = RNr.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 12 }); }
         } else {
           const bw = 150, items = []; if (L.relic) items.push({ relic: L.relic }); if (L.gem) items.push({ gem: L.gem });
-          const n = items.length + 1, x0 = cx - (n * bw + (n - 1) * 8) / 2; // the gold and every item side by side, centred as one row
+          const n = items.length + 1, wd = items.map((it) => { if (!it.relic) return bw; c.font = `700 12px ${G.FONT}`; return Math.max(bw, Math.ceil(c.measureText(G.RELICS[it.relic].name).width) + 48 + 12); }); // (a box as wide as its relic's name asks for)
+          const x0 = Math.round(cx - (bw + wd.reduce((a, q) => a + q + 8, 0)) / 2); // the gold and every item side by side, centred as one row
           G.panel(c, x0, y, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, x0 + 8, y + 9, 32, 32); G.txt(c, `+$${L.gold}`, x0 + 50, y + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, kind === 'turtle' ? 'wreck-gold' : 'plundered gold', x0 + 50, y + 37, '#cfc6d8', 9, 'left');
-          items.forEach((it, i) => { const x = x0 + (i + 1) * (bw + 8); G.panel(c, x, y, bw, 50, '#1a1220');
-            if (it.relic) { const R = G.RELICS[it.relic]; c.drawImage(G.icons[R.icon], x + 8, y + 9, 32, 32); G.txt(c, R.name, x + 48, y + 19, '#ffc531', 12, 'left', true); G.txt(c, 'Relic', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { relic: it.relic } }); }
+          items.forEach((it, i) => { const x = x0 + bw + 8 + wd.slice(0, i).reduce((a, q) => a + q + 8, 0), w = wd[i]; G.panel(c, x, y, w, 50, '#1a1220');
+            if (it.relic) { const R = G.RELICS[it.relic]; c.drawImage(G.icons[R.icon], x + 8, y + 9, 32, 32); G.txt(c, R.name, x + 48, y + 19, '#ffc531', 12, 'left', true); G.txt(c, 'Relic', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, w, 50, { info: { relic: it.relic } }); }
             else { c.drawImage(G.gemIcon[it.gem], x + 8, y + 9, 32, 32); G.txt(c, `${G.RAR[it.gem].name} Gem`, x + 48, y + 19, G.RAR[it.gem].color, 12, 'left', true); G.txt(c, 'Evolves a card', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
-          if ((v.haul || []).length && kind === 'turtle') G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 62, '#cfe4ff', 10, 'center');
-          if (!took) { G.txt(c, kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, 136, '#e0d8ea', 12, 'center');
-            L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = 146; G.drawCardFx(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
+          if ((v.haul || []).length && kind === 'turtle') G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 60, '#cfe4ff', 10, 'center');
+          if (!took) { G.txt(c, kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, 134, '#e0d8ea', 12, 'center');
+            L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = 150; G.drawCardFx(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
               G.hit(x, yy, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
               if (pick === cd) G.button(c, 'Take', x + 6, yy + 106, 60, 22, '#3d8b4a', () => { const r = RNr.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); took = true; L.cards = []; RNr.save(); }, { size: 12 }); }); }
         }

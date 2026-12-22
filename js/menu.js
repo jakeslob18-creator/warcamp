@@ -152,7 +152,7 @@
   // opts.pick(item, tier): picker mode (sandbox) - tapping a card chooses it instead of opening its sheet; no spells tab
   function codexOverlay(onBack, opts = {}) {
     const L = lists(), st = { tab: 'units', tier: opts.tier || 1, race: 'All', scroll: 0, sel: -1 };
-    const CW = opts.pick ? 74 : 58, CH = opts.pick ? 102 : 80, GAP = opts.pick ? 10 : 8, TOP = 60; // (picking for the sandbox: bigger cards, their numbers in full)
+    const CW = opts.pick ? 74 : 58, CH = opts.pick ? 102 : 80, GAP = 10, TOP = 60; // (picking for the sandbox: bigger cards, their numbers in full)
     let COLS = 9, GX = 0, builtW = 0, items = [], layout = [], contentH = 0, vel = 0; // columns follow the screen width
     let nFrame = 0, bdT = null; // (frames drawn; when the backdrop first showed, for its fade-in)
     const pickInfo = new Map(); // one card object per unit + tier, so its hover details hold still
@@ -176,7 +176,7 @@
     const o = {
       back() { if (prev) prev = null; else if (st.sel >= 0) st.sel = -1; else onBack(); },
       wheel(dy) { if (prev) return; if (st.sel < 0) { st.scroll = Math.max(0, Math.min(maxScroll(), st.scroll + dy * 0.5)); vel = 0; } else if (dy) o.step(dy > 0 ? 1 : -1); },
-      get tips() { return !!opts.pick || (st.tab === 'items' && st.sel < 0); }, // picking a unit, or browsing items: hover / hold for the full details
+      get tips() { return !!opts.pick || st.sel < 0 || !(prev || (items[st.sel] || {}).kind); }, // picking a unit, browsing items, or a species' or class's name: hover / hold for the full details
       get previewing() { return prev ? { id: prev.it.id, tier: prev.tier } : null; }, // the battlefield preview showing (tests)
       select(id) { for (const tab of opts.pick ? ['units', 'summons'] : ['units', 'summons', 'spells', 'items']) { const i = L[tab].findIndex((u) => u.id === id); if (i >= 0) { st.tab = tab; st.race = 'All'; rebuild(); st.sel = items.findIndex((u) => u.id === id); return true; } } return false; }, // jump to a unit's sheet (tests, links)
       step(d) { if (!items.length) return; prev = null; st.sel = (st.sel + d + items.length) % items.length; G.Sfx.play('cardHover'); },
@@ -216,14 +216,14 @@
         rs.forEach((r, i) => { const w = ws[i] * k, on = st.race === r, hov = G.over(x, 38, w, 17);
           c.fillStyle = '#140c10'; c.fillRect(x - 1, 37, w + 2, 19); c.fillStyle = on ? '#b08a2a' : hov ? '#4e4060' : '#2e2438'; c.fillRect(x, 38, w, 17);
           G.txt(c, r, x + w / 2, 47, on ? '#fff' : '#d8cce0', 10 * Math.max(0.85, k), 'center', true);
-          G.hit(x, 38, w, 17, { click: () => { st.race = r; st.scroll = 0; rebuild(); G.Sfx.play('cardHover'); } }); x += w + 4 * k; });
+          const tr = st.tab !== 'items' && G.traitFor(r); G.hit(x, 38, w, 17, { info: tr ? { trait: tr } : undefined, click: () => { st.race = r; st.scroll = 0; rebuild(); G.Sfx.play('cardHover'); } }); x += w + 4 * k; });
       } else G.txt(c, 'Spells are cast once per battle. Tiers II and III make them stronger: pick a tier above.', G.W / 2, 47, '#a098b0', 10, 'center');
       // cards
       c.save(); c.beginPath(); c.rect(0, TOP - 2, G.W, G.H - TOP + 2); c.clip();
       const oy = TOP - Math.round(st.scroll), t0 = performance.now(); let fresh = false;
       for (const L2 of layout) {
         const y = oy + L2.y;
-        if (L2.head) { if (y > TOP - 20 && y < G.H) { G.txt(c, `${L2.head}`, GX, y + 8, '#ffd23a', 12, 'left', true, true); c.font = `700 12px ${G.FONT_H}`; const hw = c.measureText(L2.head).width; G.txt(c, `${L2.n}`, GX + hw + 8, y + 8, '#a098b0', 10, 'left'); c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(GX + hw + 24, y + 8, G.W - GX * 2 - hw - 24, 1); } continue; }
+        if (L2.head) { if (y > TOP - 20 && y < G.H) { G.txt(c, `${L2.head}`, GX, y + 8, '#ffd23a', 12, 'left', true, true); c.font = `700 12px ${G.FONT_H}`; const hw = c.measureText(L2.head).width; G.txt(c, `${L2.n}`, GX + hw + 8, y + 8, '#a098b0', 10, 'left'); let lx = GX + hw + 24; if (st.tab !== 'spells' && st.tab !== 'items' && G.traitFor(L2.head)) { const hov = G.over(GX - 4, Math.max(TOP, y - 2), hw + 96, 20) && !G.input.drag; G.txt(c, 'Team bonus', lx, y + 8, hov ? '#ffffff' : '#8fb4e8', 9, 'left'); lx += c.measureText('Team bonus').width + 8; } c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(lx, y + 8, G.W - GX - lx, 1); } continue; }
         if (y + CH < TOP - 2 || y > G.H) continue;
         const it = items[L2.i], sk = it.kind ? 'i:' + it.id : it.id + '|' + st.tier;
         if (!codexSeen.has(sk)) { // (its frame and art may still have to be built: see codexSeen)
@@ -242,6 +242,9 @@
           drop: (mx, my, moved) => { if (moved) return; vel = 0; const oy2 = TOP - Math.round(st.scroll);
             for (const L2 of layout) if (!L2.head && mx >= L2.x && mx <= L2.x + CW && my >= oy2 + L2.y && my <= oy2 + L2.y + CH) { if (opts.pick) { G.Sfx.play('cardSelect'); opts.pick(items[L2.i], st.tier); return; } st.sel = L2.i; G.Sfx.play('card'); return; } } }; };
       G.hit(0, TOP, G.W, G.H - TOP, { down: gridDown });
+      // a species' heading: hover it, or press and hold it, for its team bonuses; a tap opens them
+      if (st.tab !== 'spells' && st.tab !== 'items') for (const L2 of layout) { if (!L2.head) continue; const y = oy + L2.y - 2, tr = y + 20 > TOP && y < G.H ? G.traitFor(L2.head) : null; if (!tr) continue;
+        G.hit(GX - 4, Math.max(TOP, y), 190, y + 20 - Math.max(TOP, y), { info: { trait: tr }, down: (x0, y0) => { gridDown(x0, y0); const d = G.input.drag, drop = d.drop; d.drop = (mx, my, moved) => { if (moved) drop(mx, my, moved); else { vel = 0; G.traitPopup(G.traitFor(L2.head)); G.Sfx.play('cardSelect'); } }; } }); }
       // items: hover an item, or press and hold it, for what it does (tap opens its page)
       if (st.tab === 'items' && !opts.pick) for (const L2 of layout) { if (L2.head) continue; const y = oy + L2.y; if (y + CH < TOP || y > G.H) continue;
         G.hit(L2.x, Math.max(TOP, y), CW, Math.min(CH, y + CH - TOP), { info: itemInfo(items[L2.i]), down: gridDown }); }
@@ -466,7 +469,7 @@
     open() { G.overlay = menuOverlay(); G.Sfx.play('card'); },
     settings() { G.overlay = settingsOverlay(); G.Sfx.play('card'); },
     codex(onBack, opts) { G.overlay = codexOverlay(onBack || (() => (G.overlay = null)), opts); G.Sfx.play('card'); },
-    escape() { if (G.overlay) { if (G.overlay.back) G.overlay.back(); else G.overlay = null; } else if (G.popup) G.popup = null; else if (!(G.scene && G.scene.isTitle)) G.Menu.open(); },
+    escape() { if (G.overlay && G.popup && G.popup.over) G.popup = null; else if (G.overlay) { if (G.overlay.back) G.overlay.back(); else G.overlay = null; } else if (G.popup) G.popup = null; else if (!(G.scene && G.scene.isTitle)) G.Menu.open(); },
     // small wooden plaque with three bars, top-LEFT corner of every scene except the title (scenes keep their own top-left
     // UI clear of x 0-28, y 0-25; the battle puts its Stats button in the top-right corner)
     button(c) {

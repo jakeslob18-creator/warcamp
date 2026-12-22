@@ -770,87 +770,9 @@
     if (q) cap(1, q, OLb(col), 0); cap(1, 0, shade(col, -0.34), 0); cap(0.74, 0, col, -0.17); cap(0.26, 0, shade(col, 0.2), -0.36); };
   const bmus = (P, g, x, y, rx, ry, rot, col, q = 0, hi = 0.2) => { const E = (dx, dy, a, b, c2) => { g.fillStyle = c2; g.beginPath(); g.ellipse(x + dx, y + dy, a, b, rot, 0, 7); g.fill(); };
     if (q) E(0, 0, rx + q, ry + q, OLb(col)); E(0, 0, rx, ry, shade(col, -0.32)); E(-rx * 0.1, -ry * 0.16, rx * 0.84, ry * 0.8, col); E(-rx * 0.26, -ry * 0.4, rx * 0.42, ry * 0.32, shade(col, hi)); };
-  const bik = (a, t, L1, L2, dir) => { const dx = t[0] - a[0], dy = t[1] - a[1], d = Math.max(0.01, Math.min(L1 + L2 - 0.01, Math.hypot(dx, dy))), b = Math.atan2(dy, dx), k = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))); return [a[0] + Math.cos(b - dir * k) * L1, a[1] + Math.sin(b - dir * k) * L1]; };
   const bpath = (g, pts, dx = 0, dy = 0) => { const n = pts.length; g.beginPath(); for (let i = 0; i < n; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % n], p = pts[(i + n - 1) % n]; if (!i) g.moveTo((p[0] + x0) / 2 + dx, (p[1] + y0) / 2 + dy); g.quadraticCurveTo(x0 + dx, y0 + dy, (x0 + x1) / 2 + dx, (y0 + y1) / 2 + dy); } g.closePath(); };
   const bmass = (g, pts, col, inside, q = 1.4, sx = 2.6, sy = 1.6) => { bpath(g, pts); if (q) { g.lineJoin = 'round'; g.strokeStyle = OLb(col); g.lineWidth = q * 2; g.stroke(); } g.fillStyle = shade(col, -0.34); g.fill(); g.save(); bpath(g, pts); g.clip(); bpath(g, pts, -sx, -sy); g.fillStyle = col; g.fill(); bpath(g, pts, -sx * 4.4, -sy * 2.6); g.fillStyle = shade(col, 0.13); g.fill(); if (inside) inside(); g.restore(); };
 
-  // ===== COLOSSUS (moving statue) =====
-  // a hero's statue come to life: helm and crest, a moulded cuirass, a skirt of stone straps, greaves, great fists
-  function colossus(pose, T) {
-    const k = (T === 3 ? 0.87 : T === 2 ? 0.83 : 0.79) * G.artScale('colossus', T), W = 118 * k, Hh = 118 * k;
-    const [c, g, P] = mk(W, Hh); g.scale(k, k);
-    const ph = pose.walk || 0, atk = pose.atk || 0, sw = atk ? (atk === 2 ? 0.9 : 0.3) : Math.sin(ph * Math.PI / 2), GA = G.Gait && G.Gait.two(pose, { k, A: 14, up: 7, leg: 36, cad: 0.8, bob: 2.8, n: 2, f: 0, L: 18.6, fc: 2.2, z: 5, kind: 'slab' }), bob = GA ? GA.bob - 2.2 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.4;
-    const st = T === 3 ? '#beb6a6' : T === 2 ? '#a8a194' : '#9c968c', stD = shade(st, -0.24), band = T >= 2 ? (T === 3 ? GOLD : '#b8783a') : null, rune = T === 3 ? '#7ff8ff' : '#4ab8c8', dk = shade(st, -0.5);
-    const cx = 50, fy = 112, hip = 71 - bob + (atk === 2 ? 2 : 0), sh = 37 - bob + (atk === 2 ? 2.5 : 0), ln = atk === 2 ? 5 : atk === 1 ? -3 : 0, chX = cx + 1 + ln;
-    const LG = {};
-    const legPts = (near) => { if (GA) { const Fg = near ? GA.n : GA.f, H0 = [cx + (near ? 4 : -4), hip], F = [cx + Fg.X, fy + Fg.y], T = { tilt: Fg.tilt * 0.6 }, A = G.Gait.ankle(T, F[0] - 1, F[1] - 6, F[0] + 10, F[0] - 6, F[1]); F.T = T; return [H0, bik(H0, A, 18.5, 18.5, 1), A, F]; }
-      const s = near ? 1 : -1, H0 = [cx + s * 6.5 + ln * 0.3, hip], F = [cx + (near ? 9 : -10) + s * sw * 9, fy - (near && ph === 2 && !atk ? 2.5 : 0)], A = [F[0] - 1, F[1] - 6]; return [H0, bik(H0, A, 18.5, 18.5, 1), A, F]; };
-    const leg = (near) => { const col = near ? st : stD, [H0, K1, A, F] = legPts(near); LG[near ? 'F' : 'B'] = [H0, K1, A];
-      bseg(P, H0[0], H0[1], K1[0], K1[1], 8.4, 6.2, col); bmus(P, g, (H0[0] * 0.55 + K1[0] * 0.45) + 1.5, H0[1] * 0.55 + K1[1] * 0.45, 6, 7.4, 0, shade(col, 0.04));
-      bseg(P, K1[0], K1[1], A[0], A[1], 6, 4.8, col); bmus(P, g, K1[0] * 0.65 + A[0] * 0.35 - 1.6, K1[1] * 0.65 + A[1] * 0.35, 4.6, 6.2, 0, col);
-      const gc = band ? (near ? band : shade(band, -0.28)) : shade(col, -0.1); bseg(P, K1[0] * 0.45 + A[0] * 0.55, K1[1] * 0.45 + A[1] * 0.55, A[0], A[1] - 1, 5.6, 5.2, T >= 2 ? shade(col, 0.08) : col, 1.1); P.l(A[0] - 5, A[1] - 0.5, A[0] + 5, A[1] - 0.5, 1.8, gc); // greave
-      bmus(P, g, K1[0] + 1.4, K1[1], 4.6, 4.4, 0, shade(col, 0.08), 1); if (band) P.e(K1[0] + 1.4, K1[1], 1.5, 1.5, gc);
-      G.Gait.foot(g, F.T, F[0] + 10, F[0] - 6, F[1], () => bmass(g, [[F[0] - 7, F[1] - 6], [F[0] + 2, F[1] - 7.5], [F[0] + 10, F[1] - 4.5], [F[0] + 11.5, F[1] + 0.6], [F[0] - 7, F[1] + 0.6]], col, () => { for (let i = 0; i < 3; i++) P.l(F[0] + 4 + i * 2.4, F[1] - 2.4, F[0] + 5 + i * 2.4, F[1], 0.9, dk); }, 1.2)); };
-    const arm = (sx, sy, a1, a2, near) => { const col = near ? st : stD, ex = sx + Math.cos(a1) * 17, ey = sy + Math.sin(a1) * 17, fx = ex + Math.cos(a2) * 16, fy2 = ey + Math.sin(a2) * 16;
-      bseg(P, sx, sy, ex, ey, 6.6, 5.2, col); bmus(P, g, (sx + ex) / 2 + Math.sin(a1), (sy + ey) / 2 - Math.cos(a1), 7, 5.6, a1, shade(col, 0.05));
-      bseg(P, ex, ey, fx, fy2, 6.2, 4.6, col); bmus(P, g, ex * 0.68 + fx * 0.32, ey * 0.68 + fy2 * 0.32, 6, 5.4, a2, shade(col, 0.03));
-      if (band) { const q = (t) => [ex + (fx - ex) * t, ey + (fy2 - ey) * t], [ax, ay] = q(0.5), [bx, by] = q(0.8); bseg(P, ax, ay, bx, by, 5.9, 5.4, near ? band : shade(band, -0.28), 1); }
-      const kx = Math.cos(a2), ky = Math.sin(a2), hx2 = fx + kx * 2, hy2 = fy2 + ky * 2; bmus(P, g, hx2, hy2, 6.8, 6.2, a2, col, 1.3); for (let i = -1; i <= 1; i++) { P.l(hx2 + kx * 2.5 - ky * i * 2.6, hy2 + ky * 2.5 + kx * i * 2.6, hx2 + kx * 6 - ky * i * 2.6, hy2 + ky * 6 + kx * i * 2.6, 0.9, dk); } bmus(P, g, hx2 + ky * 3.4, hy2 - kx * 3.4, 3.4, 2.3, a2, shade(col, 0.08), 0.8);
-      if (near && T >= 2) { P.px(ex - 2, ey + 1, rune); P.px(ex - 1, ey + 3, rune); }
-      return [fx, fy2, ex, ey]; };
-    const [a1, a2] = atk === 1 ? [-2.0, -1.35] : atk === 2 ? [0.38, 0.6] : [1.75 + sw * 0.28, (T === 3 ? 0.7 : 1.2) + sw * 0.2], b1 = atk === 1 ? 0.95 : atk === 2 ? 1.75 : 1.35 - sw * 0.3, b2 = atk === 1 ? 0.35 : atk === 2 ? 1.3 : 0.95 - sw * 0.24;
-    const sN = [chX - 9.5, sh + 6], sB = [chX + 14.5, sh + 6]; // (seen a little from the front: the near shoulder back on the trunk, clear of the face, the far one at its front edge, behind it)
-    const skirt = [[cx - 15 + ln * 0.4, hip - 7], [cx + 16 + ln * 0.4, hip - 7], [cx + 19, hip + 11], [cx - 19, hip + 11]], trunk = [[chX - 11, sh - 2], [chX - 21, sh + 3], [chX - 17, sh + 17], [cx - 13 + ln * 0.5, hip - 10], [cx - 15 + ln * 0.4, hip - 1], [cx + 16 + ln * 0.4, hip - 1], [cx + 14 + ln * 0.5, hip - 10], [chX + 20, sh + 15], [chX + 20, sh + 2], [chX + 10, sh - 2]];
-    H.unseen(g, (Q) => { // chest, back, straps, legs, arms and the two eyes in the visor, seen from in front or behind (js/turn.js)
-      const belt = (y, l) => (band && y > hip - 7 && y < hip - 2 ? band : shade(st, l)), out = (n, [a, b]) => { const [x, y] = n, e = [x + Math.cos(a) * 17, y + Math.sin(a) * 17]; return [[x, y, 6.6], [...e, 5.6], [e[0] + Math.cos(b) * 16, e[1] + Math.sin(b) * 16, 5]]; };
-      bpath(g, trunk); Q.strip(1, { t: 10 * k }, (y) => belt(y, 0.05)); Q.strip(1, { t: 0.4 }, (y) => (y > sh + 4 && y < hip - 8 ? dk : null), 3); Q.strip(1, { zp: 4 * k, mirror: true, t: 2.6 * k }, (y) => (y > sh + 17 && y < hip - 8 && Math.round(y) % 5 ? shade(st, 0.14) : null), 3); Q.strip(0, { t: 11 * k }, (y) => belt(y, -0.1)); Q.strip(0, { t: 0.4 }, (y) => (y > sh + 4 && y < hip - 8 ? shade(st, -0.35) : null), 3);
-      bpath(g, skirt); for (const f of [1, 0]) { Q.strip(f, { t: 9 * k }, () => shade(st, f ? -0.04 : -0.2)); Q.strip(f, { zp: 3.4 * k, mirror: true, t: 0.4 }, () => shade(st, -0.4), 3); }
-      for (const n of [1, 0]) { const [a, b, q] = legPts(!!n), c2 = n ? st : stD; H.limbs(Q, [[a[0], a[1] + 9, 8], [...b, 6.2], [q[0], q[1], 5]], { zp: (n ? 12.6 : -12.6) * k, t: 3.6 * k }, shade(c2, 0.03), shade(c2, -0.18)); if (T < 3 || !n) H.limbs(Q, out(n ? sN : sB, n ? [a1, a2] : [b1, b2]), { zp: (n ? 19.4 : -19.4) * k, t: 3.4 * k }, shade(c2, 0.03), shade(c2, -0.18)); }
-      for (const [z, t, col] of [[3.4, 1.2, T >= 2 ? rune : '#e8e0c8'], [6.6, 1.6, shade(st, -0.1)]]) Q.dot({ zp: z * k, mirror: true, t: t * k }, chX + 5 + 11.3, sh - 9 - 2.4, 1, 2, col); });
-    A.part(g, 'armF', { z: -0.01, zp: 19.4 * k }); const AB = arm(sB[0], sB[1], b1, b2, false); bmus(P, g, sB[0] + 0.5, sB[1] - 2, 8, 6.4, 0.2, stD, 1.2);
-    A.part(g, 'legF', { z: -0.01, zp: 12.6 * k }); leg(false); A.part(g, 'legN', { z: 0.01, zp: 12.6 * k }); leg(true); A.part(g, 'skirt', { zs: 1.1 });
-    // skirt of straps, over the thighs
-    bmass(g, skirt, shade(st, -0.1), null, 1.2);
-    for (let i = 0; i < 6; i++) { const x = cx - 17 + i * 6.2, sc = shade(st, i > 3 ? -0.2 : i < 2 ? 0.04 : -0.06), y1 = hip + 11 + (i % 2) * 2; P.p([[x, hip - 4], [x + 5, hip - 4], [x + 5.6, y1], [x + 2.7, y1 + 2.4], [x - 0.4, y1]], OLb(st)); P.p([[x + 0.8, hip - 4], [x + 4.4, hip - 4], [x + 4.8, y1 - 0.6], [x + 2.6, y1 + 1.2], [x + 0.6, y1 - 0.6]], sc); if (band) P.e(x + 2.6, y1 - 2.4, 1.2, 1.2, band); }
-    // cuirass: pecs, ribs, a six-pack, all moulded
-    A.part(g, 'torso', { zs: 1 });
-    bmass(g, trunk, st, () => {
-      bmus(P, g, chX - 5, sh + 10, 9.6, 7, -0.1, shade(st, 0.03), 0, 0.22); bmus(P, g, chX + 11, sh + 10, 8, 6.8, 0.12, shade(st, -0.03), 0, 0.2);
-      g.lineCap = 'round'; g.strokeStyle = dk; g.lineWidth = 1.2; g.beginPath(); g.ellipse(chX - 5, sh + 10, 9.4, 6.9, -0.1, 0.3, 2.7); g.stroke(); g.beginPath(); g.ellipse(chX + 11, sh + 10, 7.8, 6.6, 0.12, 0.4, 2.8); g.stroke(); P.l(chX + 3, sh + 3, chX + 3.4, sh + 15, 1, dk);
-      for (let r = 0; r < 3; r++) for (const d of [-3.6, 3.2]) bmus(P, g, chX + 3.6 + d - ln * 0.1 * r, sh + 20 + r * 5, 3.5, 2.5, 0, shade(st, -0.02 - r * 0.04), 0.6);
-      if (band) { P.l(cx - 18, hip - 4, cx + 18, hip - 4, 3.6, shade(band, -0.35)); P.l(cx - 18, hip - 4.6, cx + 18, hip - 4.6, 2.2, band); }
-      if (T < 3) { g.strokeStyle = '#3a3632'; g.lineWidth = 0.9; for (const cr of [[[chX + 14, sh], [chX + 10, sh + 6], [chX + 13, sh + 12], [chX + 9, sh + 17]], [[chX - 17, sh + 9], [chX - 12, sh + 15], [chX - 13, sh + 21]]]) { g.beginPath(); cr.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); } }
-      if (T >= 2) for (const [x, y] of [[chX - 12, sh + 15], [chX + 14, sh + 18], [chX - 9, sh + 25], [chX - 4, sh + 5]]) { P.px(x, y, rune); P.px(x + 1.2, y + 1.2, rune); P.px(x, y + 2.4, rune); } }, 1.5);
-    if (T === 3) { bmus(P, g, chX + 3, sh + 5, 3.4, 3.2, 0, GOLD, 0.8, 0.5); P.e(chX + 3, sh + 5, 1.5, 1.5, rune); }
-    if (T === 1) for (const [x, y, w] of [[chX - 16, sh + 1, 4.5], [chX + 13, sh, 3], [cx - 13, hip + 5, 3.4], [LG.F[2][0] - 3, fy - 5, 3]]) { if (y > fy - 9) A.part(g, 'legN', { z: 0.01, zp: 12.6 * k }); P.e(x, y, w, 1.9, '#3f6a30'); P.e(x - 0.8, y - 0.7, w * 0.7, 1.1, '#6aa04a'); }
-    // near arm, over everything; tier 3 carries a stone maul
-    const fxp = sN[0] + Math.cos(a1) * 17 + Math.cos(a2) * 16, fyp = sN[1] + Math.sin(a1) * 17 + Math.sin(a2) * 16, wa = atk === 1 ? -2.2 : atk === 2 ? 0.75 : 0.95, hdx = Math.cos(wa), hdy = Math.sin(wa), L = 20;
-    let AF; const nearArm = () => {
-      if (T === 3) { A.part(g, 'weaponN', { zs: 0.9, t: 7 * k }); bseg(P, fxp - hdx * 9, fyp - hdy * 9, fxp + hdx * L, fyp + hdy * L, 1.9, 1.9, '#6a5238', 1); const mx = fxp + hdx * (L + 2), my = fyp + hdy * (L + 2), Q = (u, v) => [mx + hdx * u - hdy * v, my + hdy * u + hdx * v];
-        P.p([Q(-7, -11), Q(8, -11), Q(8, 11), Q(-7, 11)], OLb(st)); P.p([Q(-5.6, -9.6), Q(6.6, -9.6), Q(6.6, 9.6), Q(-5.6, 9.6)], shade(st, -0.26)); P.p([Q(-5.6, -9.6), Q(3.4, -9.6), Q(3.4, 8), Q(-5.6, 8)], st); P.l(...Q(-3.6, -8), ...Q(-3.6, 6), 1.6, shade(st, 0.3)); for (const v of [-7.2, 7.2]) P.l(...Q(-6, v), ...Q(7, v), 2, GOLD); P.e(...Q(0.5, 0), 2.4, 2.4, '#1a3a44'); P.e(...Q(0.5, 0), 1.6, 1.6, rune); }
-      A.part(g, 'armN', { z: 0.01, zp: 19.4 * k }); AF = arm(sN[0], sN[1], a1, a2, true);
-      bmus(P, g, sN[0] + 0.5, sN[1] - 2.6, 9.4, 7.4, 0.12, shade(st, 0.05), 1.4, 0.26); P.l(sN[0] - 7, sN[1] + 1.4, sN[0] + 8.4, sN[1] + 1.8, 1.5, band || dk);
-    };
-    A.part(g, 'neck');
-    // neck and head: a great helm with cheek guards, the crest sweeping back
-    const hx = chX + 5, hy = sh - 9; bseg(P, chX + 2, sh + 1, hx - 1, hy + 5, 6.4, 5.8, shade(st, -0.18));
-    const crest = T === 3 ? '#c8202a' : shade(st, -0.16), cp = []; for (let i = 0; i <= 10; i++) { const a = -1.05 - i * 0.235; cp.push([hx - 0.5 + Math.cos(a) * 11.5, hy - 1 + Math.sin(a) * 12.5, 4.4 - Math.abs(i - 4) * 0.22]); }
-    A.part(g, 'crest', { t: 3 * k }); for (const [x, y, r] of cp) P.e(x, y, r + 1.3, r + 1.3, OLb(crest)); cp.forEach(([x, y, r], i) => { P.e(x, y, r, r, shade(crest, i % 2 ? -0.18 : 0.04)); P.e(x - 0.7, y - 0.9, r * 0.45, r * 0.45, shade(crest, 0.24)); });
-    A.part(g, 'head', { zs: 0.95 }); bmus(P, g, hx, hy, 9.6, 10.6, 0, st, 1.3, 0.24);
-    bmass(g, [[hx + 1, hy + 0.5], [hx + 6, hy + 2], [hx + 6.4, hy + 11.5], [hx + 2, hy + 12], [hx - 5, hy + 6], [hx - 5, hy]], shade(st, 0.04), null, 0.8, 1, 0.8);
-    P.p([[hx + 0.5, hy - 3], [hx + 10, hy - 3.5], [hx + 10, hy + 0.8], [hx + 8.6, hy + 9], [hx + 6.6, hy + 9], [hx + 6.6, hy + 1], [hx + 0.5, hy + 0.6]], '#1a1418'); P.p([[hx + 8, hy - 4], [hx + 11, hy + 4], [hx + 8.8, hy + 4.4]], shade(st, 0.1)); // visor and nose guard
-    P.l(hx - 1, hy - 4.4, hx + 9.6, hy - 5, 1.6, band ? band : shade(st, 0.25)); A.part(g, 'eye0', { t: 0.4 }); P.r(hx + 3.4, hy - 1.8, 2.6, 1.9, T >= 2 ? rune : '#d8d0b8'); if (T >= 2) P.px(hx + 4, hy - 1.6, '#ffffff');
-    if (T === 3) A.part(g, 'laurel', { zs: 2.4, t: 9.4 * k });
-    if (T === 3) for (let i = 0; i < 5; i++) { P.e(hx - 7 + i * 3.4, hy - 5.4 - Math.sin(i * 0.7) * 2, 2, 1.4, shade(GOLD, -0.3)); P.e(hx - 7.4 + i * 3.4, hy - 5.9 - Math.sin(i * 0.7) * 2, 1.4, 0.9, '#ffe07a'); } // laurel
-    nearArm();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    H.seal(c); A.finish(c, { seed: 91 + ph * 7 + T * 3, noise: 0.11, grad: 0.1 });
-    // where the body bends, for the ragdoll (js/ragdoll.js): canvas px from the feet
-    const rj = (x, y) => [(x - cx) * k, (y - fy) * k], lg = (q) => q.map(([x, y]) => rj(x, y)), [hipF, knF, ftF] = lg(LG.F), [hipB, knB, ftB] = lg(LG.B);
-    const joints = { neck: rj(chX + 3, sh - 1), pelvis: rj(cx, hip), head: rj(hx, hy - 1), hr: 11.5 * k, tw: 16 * k, aw: 5.4 * k, lw: 6.4 * k, shF: rj(...sN), elF: rj(AF[2], AF[3]), haF: rj(AF[0], AF[1]), shB: rj(...sB), elB: rj(AB[2], AB[3]), haB: rj(AB[0], AB[1]), hipF, knF, ftF, hipB, knB, ftB };
-    if (T === 3) joints.wpn = [...rj(fxp + hdx * 3, fyp + hdy * 3), ...rj(fxp + hdx * (L + 6), fyp + hdy * (L + 6)), 3 * k];
-    return { c, ax: cx * k, ay: fy * k, h: (fy - (hy - 14)) * k, face: { x: (hx + 3) * k, y: hy * k, r: 9 * k }, joints };
-  }
 
   // ===== druid beast forms =====
   function bear(pose, T) {
@@ -913,9 +835,8 @@
     return { c, ax: 24 * k, ay: 43 * k, h: 40 * k, face: { x: (hx + 1) * k, y: hy * k, r: 5 * k } };
   }
 
-  G.Turn.set(['war_elephant', 'colossus', 'druid_bear', 'druid_stag'], { max: 80 });
+  G.Turn.set(['war_elephant', 'druid_bear', 'druid_stag'], { max: 80 });
   G.Art.register('war_elephant', (pose, t) => elephant(pose, t));
-  G.Art.register('colossus', (pose, t) => colossus(pose, t));
   G.Art.register('druid_bear', (pose, t) => bear(pose, t));
   G.Art.register('druid_stag', (pose, t) => stag(pose, t));
 })();

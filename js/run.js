@@ -1,6 +1,6 @@
 // relic reworks + new relic (base data lives in data.js; adjusted here)
 if (G.RELICS.haggler) Object.assign(G.RELICS.haggler, { desc: 'Rerolls start at $0 (then $1, $2, ...).' });
-if (G.RELICS.quartermaster) Object.assign(G.RELICS.quartermaster, { desc: '25% discount on everything in shops.' });
+if (G.RELICS.quartermaster) Object.assign(G.RELICS.quartermaster, { desc: 'Everything in shops costs 25% less, rounded down.' });
 G.RELICS.wagon = { id: 'wagon', name: "Merchant's Wagon", desc: 'Every shop stocks a third booster pack.', icon: 'wagon' };
 G.BIOME_KEYS = ['forest', 'tundra', 'volcano', 'caves', 'grotto', 'magma', 'hell', 'styx', 'throne'];
 // species that feel at home in each biome (enemy armies lean on these)
@@ -32,7 +32,7 @@ G.partAround = (army) => {
 // card already at tier 3, or a mythic (mythics don't evolve). gemTargets: every card you hold that it would evolve
 G.gemTargets = (g) => [...RN.s.hand, ...RN.s.spells].filter((cd) => G.gemFits(g, cd));
 G.gemFits = (g, cd) => { const d = cd && (cd.kind === 'spell' ? G.SPELLS : G.UNITS)[cd.id]; return !!d && (cd.tier || 1) < 3 && d.rarity !== 'mythic' && g !== 'mythic' && (g === 'prismatic' || d.rarity === g); };
-G.GEM_PRICE = { common: 6, uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }; G.gemSell = (g) => Math.floor((G.GEM_PRICE[g] || 6) * (G.Run && G.Run.s && G.Run.has('loupe') ? 0.75 : 0.5)); // (an elite merchant's price for a gem; you get half of it back, like for a card)
+G.GEM_PRICE = { common: 6, uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }; G.gemSell = (g) => Math.floor((G.GEM_PRICE[g] || 6) * (G.Run && G.Run.s && G.Run.has('loupe') ? Math.max(0.5, G.Run.discount()) : 0.5) + 1e-6); // (an elite merchant's price for a gem; you get half of it back, like for a card; with the Jeweler's Loupe all of what he asks of you)
 G.ELITE_PACK_PRICE = { unit: 18, spell: 15 }; // (a plain jumbo is $7; an epic card $12, a legendary $18)
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
 // the enemy curve by difficulty d (stage + column / 7): army budget = base + per·d (+1 at a fortress); each enemy is tier 2
@@ -195,14 +195,14 @@ G.Run = (() => {
       }
       for (let i = 0; i < 4; i++) { const c = RN.randomCard(rnd() < 0.75 ? 'unit' : 'spell', null); sh.slots.push({ card: c, price: RN.price(G.cardPrice(c)) }); } },
     discount: () => (RN.has('quartermaster') ? 0.75 : RN.has('token') ? 0.9 : 1),
-    price: (p) => { const k = RN.discount(); return k < 1 ? Math.max(1, Math.round(p * k)) : p; },
+    price: (p) => { const k = RN.discount(); return k < 1 ? Math.max(1, Math.floor(p * k + 1e-6)) : p; } /* (rounded down: 10% off a $3 or $5 card has to be worth something) */,
     buyItem(it) { const s = RN.s; if (it.type === 'gem') s.gems.push(it.rarity); else if (it.type === 'relic') { s.relics.push(it.id); RN.gotRelic(it.id); } else if (it.type === 'muster') s.bonusTeam = (s.bonusTeam || 0) + 1; },
     // a relic just gained takes the place of the lesser one it grew out of; one that changes the shop it was bought in takes effect
     // at once: the Quartermaster's 25% (the Discount Token's 10%) comes off
     // every price still on the table (cards, packs, the relic slot), not only after the next restock
     gotRelic(id) { const from = (G.RELICS[id] || {}).from; if (from && RN.s) RN.s.relics = RN.s.relics.filter((r) => r !== from);
       const sh = RN.s && RN.s.shop, k1 = RN.s ? RN.discount() : 1; if (!sh) return; const k0 = sh.disc || (sh.qmApplied ? 0.75 : 1); if (k1 >= k0) return; sh.disc = k1;
-      const d = (p) => (p > 0 && isFinite(p) ? Math.max(1, Math.round(p * k1 / k0)) : p);
+      const d = (p) => (p > 0 && isFinite(p) ? Math.max(1, k0 === 1 ? Math.floor(p * k1 + 1e-6) : Math.round(p * k1 / k0)) : p);
       for (const o of sh.slots || []) if (o && o.price != null) o.price = d(o.price); for (const p of sh.packs || []) if (p && p.price != null) p.price = d(p.price); if (sh.relicPrice) sh.relicPrice = d(sh.relicPrice); },
     itemInfo(it) {
       if (it.type === 'gem' && it.rarity === 'prismatic') return { name: 'Prismatic Gemstone', desc: 'Evolves any unit or spell one tier, whatever its rarity, no duplicate needed. (Mythics never evolve.)', col: '#e6d6ff' };
@@ -210,14 +210,15 @@ G.Run = (() => {
       if (it.type === 'relic') return { name: G.RELICS[it.id].name, desc: G.relicText(it.id) + ' (Lasts the whole run.)', col: G.relicCol(it.id) };
       return { name: 'Muster Horn', desc: '+1 team size for the rest of the run.', col: '#6aa8ff' };
     },
-    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 5; if (sh.special) return Infinity; const c = (RN.has('haggler') ? 0 : RN.has('silvercoin') ? 3 : 5) + sh.rerolls; return RN.has('iou') ? Math.min(5, c) : RN.has('napkin') ? Math.min(8, c) : c; }, // $5 and a dollar more each time; the Haggler's coins start it lower, Snik's papers cap it
+    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 5; if (sh.special) return Infinity; const c = (RN.has('haggler') ? 0 : RN.has('silvercoin') ? 3 : 5) + sh.rerolls; return RN.has('iou') ? Math.min(3, c) : RN.has('napkin') ? Math.min(5, c) : c; }, // $5 and a dollar more each time; the Haggler's coins start it lower, Snik's papers cap it
 
     // ---- rewards ----
     // Unused team slots pay out: field a leaner army for more gold (high risk, high reward).
-    // interest: $1 per $10, up to $5 (the Small Strongbox: $7, the War Chest: $10). At a win it is counted last, on your gold plus everything else the win
+    // interest: $1 per $10, up to $5 (the Small Strongbox: $1 per $8, up to $7; the War Chest: $1 per $6, up to $10). At a win it is counted last, on your gold plus everything else the win
     // pays (extra), so leaving team slots empty can tip you over the next $10
     interestCap: () => (RN.has('warchest') ? 10 : RN.has('strongbox') ? 7 : 5),
-    interest: (extra = 0) => Math.max(0, Math.min(RN.interestCap(), Math.floor(((RN.s.money || 0) + extra) / 10))),
+    interestPer: () => (RN.has('warchest') ? 6 : RN.has('strongbox') ? 8 : 10), // $ held for each $1
+    interest: (extra = 0) => Math.max(0, Math.min(RN.interestCap(), Math.floor(((RN.s.money || 0) + extra) / RN.interestPer()))),
     reward(unused, kind) {
       const s = RN.s, lines = [];
       const sea = G.Sea && G.Sea.kinds && G.Sea.kinds[kind]; // a fight at sea (js/sea.js): its own line; the plunder comes after

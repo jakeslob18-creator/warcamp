@@ -314,6 +314,26 @@
   };
   for (const id in ECX) { const d = G.UNITS[id]; if (!d) continue; for (const k in ECX[id]) { if (ECX[id][k] === null) delete d[k]; else d[k] = ECX[id][k]; } }
   // ===== /ECON-BALANCE =====
+  // ===== PLANTS =====
+  // The plants against every other unit of their rarity at equal team size (both sides of the field, no money units): each tier
+  // set to win about as often as the middle of its rarity (the healer and the mandrake a little less). Tables in BALANCE_NOTES.md.
+  const PLX = {
+    sproutlings: { tierMul: [1.03, 1.475, 2.4] }, // was [1.06, 1.6, 2.75]: 56 / 74 / 68%
+    thistle_darts: { tierMul: [0.755, 1.41, 2.75] }, // was [0.9, 1.75, 3.2]: 84 / 84 / 76%
+    gourd_guards: { tierMul: [0.99, 2.07, 3.42] }, // was [1.05, 1.95, 3.6]: 62 / 36 / 62%
+    sporecaps: { tierMul: [0.95, 1.54, 2.62] }, // was [1.05, 1.8, 3.1]: 66 / 73 / 70%
+    sunpetal: { tierMul: [0.98, 1.555, 2.37] }, // was [1.12, 1.85, 3.2]: 77 / 74 / 78%
+    bramble_lashers: { tierMul: [1.04, 1.76, 3.04] }, // was [1.1, 1.9, 3.2]: 57 / 61 / 59%
+    flytrap: { tierMul: [0.905, 1.57, 2.49] }, // was the default [1, 1.6, 2.5]: 77 / 56 / 50%
+    strangler_vine: { tierMul: [1.02, 1.616, 2.8] }, // was the default: 43 / 47 / 29%
+    prickleback: { tierMul: [0.98, 1.64, 2.725] }, // was the default: 51 / 42 / 37%
+    mandrake: { tierMul: [1.2, 1.9, 2.75] }, // was the default: 19 / 7 / 27%; its scream hits harder too (G.MANDRAKE, js/units/plants2.js)
+    shambling_mound: { tierMul: [0.927, 1.57, 2.8] }, // was the default: 69 / 52 / 37%
+    ent: { hp: 430, atk: 34, tierMul: [1, 2.06, 3.235], tierHp: [1, 0.8445, 0.8907] }, // 430 / 748 / 1239 health, 34 / 70 / 110 attack; was 420 / 714 / 1155 and 32 / 54 / 88: 44 / 33 / 25%
+    gorgebloom: { hp: 1260, atk: 94 }, // was 1220 / 78: 2 of 10 against the other mythics
+  };
+  for (const id in PLX) { const d = G.UNITS[id]; if (d) Object.assign(d, PLX[id]); }
+  // ===== /PLANTS =====
   // v0.9.1: at common and uncommon, squads (2+ bodies) outclassed single units of the same rarity (dire wolves shredding the
   // bear), so squads lose 5% health and attack and single units gain 5% (health to the nearest whole point, attack to 0.1)
   for (const id in G.UNITS) {

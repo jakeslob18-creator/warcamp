@@ -749,6 +749,14 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Card borders: Pixel (each rarity its own stuff: lashed sticks, mossy stone, riveted copper, silver grown over with amethyst, gold with claws, platinum with horns) is the default, Smooth stays as the other choice in the menu; the trial styles are gone. Epics: cut stones between clasps along the sides, crystals along every corner and fanning out of the sides, head and foot, a faint violet glow. The number on the team-size banner is smaller. Numbers in the thousands never shrink on small cards.
 - Angels: heads painted pixel by pixel for every view with white eyes, crisp halos, new detail on armour and robes tier by tier; the solar's wings fall whole.
 
+## v0.9.30
+- Units stay crisp in every pose: leaning, breathing, recoiling and striking move whole rows and columns of the picture (G.pixPose, js/fx.js) instead of stretching it by a few percent.
+- Pixel borders: thinner on the inside, edges that swoop between corners and middle like the smooth ones, rounded openings; gems as large as on the smooth frames, a crown to match; gold corners are claws fitted to the band at every scale; the card back has a pixel version of its own.
+- Cyclops, frost, fire and storm giant repainted with one painter for all views (muscle, plate, ice, flame, storm), each with its own portrait; the colossus is a chiselled statue with a two-fisted maul.
+- Plants balanced against their rarities (tables in BALANCE_NOTES); econ relics: napkin / IOU cap rerolls, strongbox / war chest change the interest rate, discounts round down, loupe sells gems at full price, medal 1 in 5.
+- Encyclopedia: a species' or class's name shows its team bonuses (hover, hold or tap), in the list and on a unit's page.
+- Fishing: rods clear of the body, larger notes, prize boxes that fit; chests and mimics share one chest; the scorpion's far claw lies level with the near one.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

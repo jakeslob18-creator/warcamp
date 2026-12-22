@@ -1086,7 +1086,7 @@
       : [[16, by - 2], [8, by - 12], [11, by - 24], [21, by - 28], [29, by - 25], [32, by - 19]];
     // pincers: a jointed arm forward from the head, a big swollen claw, two fingers that gape on the wind-up and snap shut
     const claw = (dy, col, near) => { A.part(g, near ? 'armN' : 'armF', { z: near ? 1.3 : -1.3 }); const reach = pinch ? (atk === 1 ? -1 : 5) : sw * 0.8, gape = pinch && atk === 1 ? 1 : 0.15;
-      const sh0 = [43 + ox, by + 0.8 + dy], el = near ? [47 + ox + reach * 0.4, by + 3.6 + dy] : [47.4 + ox + reach * 0.4, by - 9.6 + dy], wr = near ? [52.4 + ox + reach, by + 3 + dy] : [52.6 + ox + reach, by - 10.6 + dy]; // the near claw is held low, the far one high, so the face shows between them
+      const sh0 = [43 + ox, by + 0.8 + dy], el = near ? [47 + ox + reach * 0.4, by + 3.6 + dy] : [48 + ox + reach * 0.4, by - 1.6 + dy], wr = near ? [52.4 + ox + reach, by + 3 + dy] : [54 + ox + reach, by - 2.6 + dy]; // (the far claw is held just as the near one: it only stands as much higher as it is further off)
       B.cap(sh0, el, 2.4, 2.2, sh(col, -0.65)); B.cap(el, wr, 2.2, 2.4, sh(col, -0.65)); B.seg(sh0, el, 1.8, 1.6, col, near); B.seg(el, wr, 1.7, 1.9, col, near); B.vol(el[0], el[1], 1.9, 1.8, 0, col, { lo: -0.3, hi: near ? 0.2 : 0 });
       erB(g, wr[0] + 3, wr[1], 5.1, 3.8, -0.15, sh(col, -0.65)); B.vol(wr[0] + 3, wr[1], 4.6, 3.3, -0.15, col, { lo: -0.36, hi: near ? 0.2 : 0.08 }); // the swollen hand of the claw
       if (near) erB(g, wr[0] + 2.2, wr[1] - 1.6, 2.4, 0.9, -0.15, edge);

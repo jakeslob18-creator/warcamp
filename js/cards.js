@@ -69,7 +69,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     gold:     { amb: 0.32, dif: 0.84, ks: 0.55, sh: 16, spc: [255, 250, 220], cut: 0.45, ao: 0.5, gd: 0.5 },
     platinum: { amb: 0.32, dif: 0.84, ks: 0.62, sh: 22, spc: [255, 255, 255], cut: 0.5, ao: 0.45, gd: 0.55 },
   };
-  const frameThick = (w) => (w < 54 ? 3 : w < 70 ? 4 : Math.round(w * 0.08)); // small cards keep their room for the stats
+  const frameThick = (w) => (G.CARD_FRAME === 'pixel' ? (w < 54 ? 2 : w < 70 ? 3 : Math.max(4, Math.round(w * 0.062))) : w < 54 ? 3 : w < 70 ? 4 : Math.round(w * 0.08)); // small cards keep their room for the stats
   G.frameThick = frameThick;
   const PAD = 6; // room round the frame so crests, gems and glows can overhang the edge
   const frameK = () => Math.max(1, Math.min(8, Math.round((G.S || 3) * 100) / 100)); // device pixels per logical pixel
@@ -815,47 +815,61 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   };
 
   // ---------- card back: ornate, MTG-style, with the WARCAMP title ----------
-  function crest(c, cx, cy, r, gold) { // crossed swords over a campfire inside a ring
+  function crest(c, cx, cy, r, gold, part = 0, q = 0) { // crossed swords over a campfire inside a ring (part 1: the ring alone, no line of it thinner than q; 2: what is in it)
+    if (part === 2) { c.save(); G.Emblem.draw(c, cx, cy - r * 0.04, r * 1.4, 0.4, { glow: false }); c.restore(); return; }
     c.save();
     c.strokeStyle = '#140c10'; c.lineWidth = Math.max(1.5, r * 0.18); c.beginPath(); c.arc(cx, cy, r, 0, 7); c.stroke();
     c.strokeStyle = gold; c.lineWidth = Math.max(1, r * 0.11); c.beginPath(); c.arc(cx, cy, r, 0, 7); c.stroke();
-    c.lineWidth = Math.max(0.5, r * 0.04); c.beginPath(); c.arc(cx, cy, r * 0.8, 0, 7); c.stroke();
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.fillStyle = gold; c.beginPath(); c.arc(cx + Math.cos(a) * r * 0.9, cy + Math.sin(a) * r * 0.9, Math.max(0.5, r * 0.04), 0, 7); c.fill(); }
+    c.lineWidth = Math.max(0.5, r * 0.04, q * 1.05); c.beginPath(); c.arc(cx, cy, r * 0.8, 0, 7); c.stroke();
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.fillStyle = gold; c.beginPath(); c.arc(cx + Math.cos(a) * r * 0.9, cy + Math.sin(a) * r * 0.9, Math.max(0.5, r * 0.04, q * 0.75), 0, 7); c.fill(); }
     const fl = (s, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(cx, cy - r * 0.55 * s); c.quadraticCurveTo(cx + r * 0.32 * s, cy - r * 0.05 * s, cx + r * 0.2 * s, cy + r * 0.3 * s); c.lineTo(cx - r * 0.2 * s, cy + r * 0.3 * s); c.quadraticCurveTo(cx - r * 0.32 * s, cy - r * 0.05 * s, cx, cy - r * 0.55 * s); c.fill(); };
     if (!G.Emblem) for (const d of [-1, 1]) { c.save(); c.translate(cx, cy); c.rotate(d * Math.PI / 4); c.fillStyle = '#140c10'; c.fillRect(-r * 0.07 - 0.5, -r * 0.72 - 0.5, r * 0.14 + 1, r * 1.2 + 1);
       c.fillStyle = '#dfe6ee'; c.fillRect(-r * 0.07, -r * 0.72, r * 0.14, r * 1.0); c.fillStyle = gold; c.fillRect(-r * 0.24, r * 0.26, r * 0.48, r * 0.09); c.fillStyle = '#6a3a1a'; c.fillRect(-r * 0.05, r * 0.33, r * 0.1, r * 0.17); c.restore(); }
-    if (G.Emblem) { c.restore(); c.save(); c.beginPath(); c.arc(cx, cy, r * 0.78, 0, 7); c.clip(); const gl = c.createRadialGradient(cx, cy, 1, cx, cy, r * 0.8); gl.addColorStop(0, 'rgba(255,150,60,0.45)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gl; c.fillRect(cx - r, cy - r, r * 2, r * 2); c.restore(); c.save(); G.Emblem.draw(c, cx, cy - r * 0.04, r * 1.4, 0.4, { glow: false }); }
+    if (G.Emblem) { c.restore(); c.save(); c.beginPath(); c.arc(cx, cy, r * 0.78, 0, 7); c.clip(); const gl = c.createRadialGradient(cx, cy, 1, cx, cy, r * 0.8); gl.addColorStop(0, 'rgba(255,150,60,0.45)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gl; c.fillRect(cx - r, cy - r, r * 2, r * 2); c.restore(); c.save(); if (!part) G.Emblem.draw(c, cx, cy - r * 0.04, r * 1.4, 0.4, { glow: false }); }
     else { fl(1, '#ff6a1a'); fl(0.62, '#ffc040'); fl(0.3, '#fff2a0');
     c.fillStyle = '#5a3418'; c.fillRect(cx - r * 0.34, cy + r * 0.3, r * 0.68, Math.max(1, r * 0.1)); }
     c.restore();
   }
-  G.drawCardBack = (c, x, y, w, h, col = '#b04dff', label = '') => {
-    w = Math.round(w); h = Math.round(h);
-    c.save(); c.translate(Math.round(x), Math.round(y));
-    const gold = '#e2b450', b = frameThick(w), fr = buildFrame('legendary', w, h, 'back', { gem: false, plain: true });
-    const bg = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, Math.max(w, h) * 0.7);
-    bg.addColorStop(0, sh(col, -0.1)); bg.addColorStop(0.6, sh(col, -0.55)); bg.addColorStop(1, sh(col, -0.82));
-    c.fillStyle = bg; c.fillRect(b - 1, b - 1, w - b * 2 + 2, h - b * 2 + 2); // (only behind the window: the frame's swooping edge stays clean)
-    c.save(); c.beginPath(); c.rect(b, b, w - b * 2, h - b * 2); c.clip();
-    c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 0.6;
-    for (let i = -h; i < w + h; i += 6) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); }
-    c.fillStyle = 'rgba(255,220,150,0.07)';
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; c.beginPath(); c.moveTo(w / 2, h * 0.4); c.lineTo(w / 2 + Math.cos(a) * w, h * 0.4 + Math.sin(a) * w); c.lineTo(w / 2 + Math.cos(a + 0.12) * w, h * 0.4 + Math.sin(a + 0.12) * w); c.fill(); }
-    c.restore();
-    blitFrame(c, fr, 0, 0); // the carved gold frame (the same work as a legendary card's, without its gems and crown)
-    const dr = Math.max(1.4, b * 0.45), ins = b + fr.S.rn * 0.8 + dr + 0.4; // an inner gold rule with a diamond at each corner, clear of the frame's notches
-    c.strokeStyle = gold; c.lineWidth = Math.max(0.5, b * 0.14); c.strokeRect(ins, ins, w - ins * 2, h - ins * 2);
-    for (const [cx, cy] of [[ins, ins], [w - ins, ins], [ins, h - ins], [w - ins, h - ins]]) {
+  // everything on the back but its frame, the picture in the ring and the words, painted on c: a glowing ground with a fine lattice and
+  // rays, a gold rule with a diamond at each corner, the ring, the ribbon
+  function backFace(c, w, h, col, b, rn, G0, part) {
+    const { gold, r, ry, rh, rw } = G0;
+    if (part !== 2) {
+      const bg = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, Math.max(w, h) * 0.7);
+      bg.addColorStop(0, sh(col, -0.1)); bg.addColorStop(0.6, sh(col, -0.55)); bg.addColorStop(1, sh(col, -0.82));
+      c.fillStyle = bg; c.fillRect(b - 1, b - 1, w - b * 2 + 2, h - b * 2 + 2); // (only behind the window: the frame's swooping edge stays clean)
+      c.save(); c.beginPath(); c.rect(b, b, w - b * 2, h - b * 2); c.clip();
+      c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 0.6;
+      if (!G0.cell) for (let i = -h; i < w + h; i += 6) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + h, h); c.stroke(); c.beginPath(); c.moveTo(i + h, 0); c.lineTo(i, h); c.stroke(); }
+      c.fillStyle = `rgba(255,220,150,${G0.cell ? 0.13 : 0.07})`;
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; c.beginPath(); c.moveTo(w / 2, h * 0.4); c.lineTo(w / 2 + Math.cos(a) * w, h * 0.4 + Math.sin(a) * w); c.lineTo(w / 2 + Math.cos(a + 0.12) * w, h * 0.4 + Math.sin(a + 0.12) * w); c.fill(); }
+      c.restore();
+    }
+    if (part === 1) return;
+    const q = G0.cell, dr = q ? (Math.max(2, Math.round(w * 0.026 / q)) + 0.4) * q : Math.max(1.4, b * 0.45), ins0 = b + rn * 0.8 + dr + 0.4, k = Math.round(ins0 / q), ins = q ? (k + 0.5) * q : ins0, x1 = q ? (Math.round(w / q) - k - 0.5) * q : w - ins, y1 = q ? (Math.round(h / q) - k - 0.5) * q : h - ins; // an inner gold rule with a diamond at each corner, clear of the frame's notches
+    c.strokeStyle = gold; c.lineWidth = q || Math.max(0.5, b * 0.14); c.strokeRect(ins, ins, x1 - ins, y1 - ins);
+    for (const [cx, cy] of [[ins, ins], [x1, ins], [ins, y1], [x1, y1]]) {
       c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(cx, cy - dr - 1); c.lineTo(cx + dr + 1, cy); c.lineTo(cx, cy + dr + 1); c.lineTo(cx - dr - 1, cy); c.fill();
       c.fillStyle = gold; c.beginPath(); c.moveTo(cx, cy - dr); c.lineTo(cx + dr, cy); c.lineTo(cx, cy + dr); c.lineTo(cx - dr, cy); c.fill();
       c.fillStyle = sh(col, 0.2); c.beginPath(); c.moveTo(cx, cy - dr * 0.45); c.lineTo(cx + dr * 0.45, cy); c.lineTo(cx, cy + dr * 0.45); c.lineTo(cx - dr * 0.45, cy); c.fill();
     }
-    const r = Math.min(w * 0.3, h * 0.2);
-    crest(c, w / 2, h * 0.4, r, gold);
-    const ry = h * 0.4 + r + Math.max(5, h * 0.08), rh = Math.max(8, h * 0.11), rw = Math.min(w * 0.86, w - b * 2 - 6); // the ribbon stays inside the frame's opening (its dark edge included)
+    crest(c, w / 2, h * 0.4, r, gold, q ? 1 : 0, q);
     c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(w / 2 - rw / 2 - 2, ry - rh / 2 - 1); c.lineTo(w / 2 + rw / 2 + 2, ry - rh / 2 - 1); c.lineTo(w / 2 + rw / 2 - 2, ry); c.lineTo(w / 2 + rw / 2 + 2, ry + rh / 2 + 1); c.lineTo(w / 2 - rw / 2 - 2, ry + rh / 2 + 1); c.lineTo(w / 2 - rw / 2 + 2, ry); c.fill();
     c.fillStyle = '#8a1c1c'; c.beginPath(); c.moveTo(w / 2 - rw / 2, ry - rh / 2); c.lineTo(w / 2 + rw / 2, ry - rh / 2); c.lineTo(w / 2 + rw / 2 - 3, ry); c.lineTo(w / 2 + rw / 2, ry + rh / 2); c.lineTo(w / 2 - rw / 2, ry + rh / 2); c.lineTo(w / 2 - rw / 2 + 3, ry); c.fill();
     c.fillStyle = 'rgba(255,255,255,0.15)'; c.fillRect(w / 2 - rw / 2 + 3, ry - rh / 2, rw - 6, Math.max(1, rh * 0.18));
+  }
+  const hexOf = (v) => { if (v[0] === '#') return v; const m = v.match(/[\d.]+/g).map(Number); return '#' + m.slice(0, 3).map((q) => Math.round(q).toString(16).padStart(2, '0')).join(''); };
+  const backs = new Map(); // (the pixel ones, painted once: per size, colour and screen scale)
+  G.drawCardBack = (c, x, y, w, h, col = '#b04dff', label = '') => {
+    w = Math.round(w); h = Math.round(h);
+    c.save(); c.translate(Math.round(x), Math.round(y));
+    const gold = '#e2b450', b = frameThick(w), fr = buildFrame('legendary', w, h, 'back', { gem: false, plain: true }), pix = G.CARD_FRAME === 'pixel';
+    const r = Math.min(w * 0.3, h * 0.2), rh = Math.max(8, h * 0.11), rw = Math.min(w * 0.86, w - b * 2 - 6), ry = h * 0.4 + r + Math.max(5, h * 0.08), G0 = { gold, r, ry, rh, rw, cell: pix ? fr.cell : 0 }; // (the ribbon stays inside the frame's opening, its dark edge included)
+    if (pix) { // the same back in pixels as large as its frame's: painted small, brought down to flat colours
+      const key = `${w}|${h}|${col}|${fr.K}`; let f = backs.get(key); if (!f) { const q = fr.cell, W = Math.ceil(w / q), H = Math.ceil(h / q), mk = (part) => { const d = document.createElement('canvas'); d.width = W; d.height = H; const g = d.getContext('2d'); g.setTransform(1 / q, 0, 0, 1 / q, 0, 0); backFace(g, w, h, col, b, fr.S.rn, G0, part); return d; };
+        const ground = G.pixSnap(mk(1), [-0.82, -0.7, -0.58, -0.46, -0.34, -0.22, -0.1].map((k) => G.Art.shade(col, k)), 3), top = G.pixSnap(mk(2), ['#140c10', '#5a1212', '#8a1c1c', '#b03a34', '#8a5a16', gold, '#fff0b0', hexOf(sh(col, 0.2)), '#a0441a', '#5a2410'], 0); f = document.createElement('canvas'); f.width = W; f.height = H; const g = f.getContext('2d'); g.drawImage(ground, 0, 0); g.fillStyle = 'rgba(255,255,255,0.055)'; { const n = Math.max(6, Math.round(6 / q)); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if ((i + j) % n === 0 || (i - j + 999 * n) % n === 0) g.fillRect(i, j, 1, 1); } /* a fine lattice, cell by cell */ g.drawImage(top, 0, 0); if (backs.size > 24) backs.clear(); backs.set(key, f); }
+      const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.save(); c.beginPath(); c.rect(b - fr.cell * 0.6, b - fr.cell * 0.6, w - b * 2 + fr.cell * 1.2, h - b * 2 + fr.cell * 1.2); c.clip(); c.drawImage(f, 0, 0, f.width * fr.cell, f.height * fr.cell); c.restore(); blitFrame(c, fr, 0, 0); crest(c, w / 2, h * 0.4, r, gold, 2); c.imageSmoothingEnabled = sm;
+    } else { backFace(c, w, h, col, b, fr.S.rn, G0, 1); blitFrame(c, fr, 0, 0); backFace(c, w, h, col, b, fr.S.rn, G0, 2); } // the carved gold frame (the same work as a legendary card's, without its gems and crown)
     const ts = fit(c, 'WARCAMP', Math.min(18, rh * 0.95), rw - 8, 5, true);
     G.txt(c, 'WARCAMP', w / 2, ry + 0.5, gold, ts, 'center', true, true);
     if (label) { const ls = fit(c, label, Math.max(7, Math.min(11, w * 0.11)), w - b * 3, 5); G.txt(c, label, w / 2, Math.min(h - b * 2 - ls / 2, ry + rh / 2 + ls * 0.9 + 1), '#f0e0c0', ls, 'center', true); }

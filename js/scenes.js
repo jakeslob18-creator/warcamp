@@ -26,7 +26,7 @@ G.drawTraits = (c, cards, x, y, t, activeOnly) => {
 };
 G.traitPopup = (tr) => {
   const T = G.TRAITS && G.TRAITS[tr.id];
-  G.popup = { draw(c) {
+  G.popup = { over: !!G.overlay, draw(c) {
     const PH = G.relicOf && G.relicOf(tr.id) ? 252 : 200, X = Math.round((G.W - 360) / 2), Y = Math.round((G.H - PH) / 2);
     G.panel(c, X, Y, 360, PH, '#211826', '#140c10', '#ffd23a'); G.hit(X, Y, 360, PH, { click: () => {} });
     G.txt(c, tr.name, X + 18, Y + 20, '#ffd23a', 16, 'left', true, true);
@@ -178,7 +178,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const lines = RN.reward(Math.max(0, RN.teamMax() - cost()), kind, peek), sum = () => lines.reduce((a, l) => a + l[1], 0);
     if (RN.has('shovel')) { const n = B.units.filter((u) => u.team === 1 && !u.summoned).length, v = Math.min(4, Math.floor(n / 4)); if (v) lines.push(["Gravedigger's Shovel", v]); }
     if (G.Econ && !fake) lines.push(...G.Econ.lines(B, sum()));
-    const it = RN.interest(sum()); if (it) { lines.push([`Interest ($1 per $10 of $${Math.round((s.money || 0) + sum())})`, it]); lines[lines.length - 1].interest = true; } return lines;
+    const it = RN.interest(sum()); if (it) { lines.push([`Interest ($1 per $${RN.interestPer()} of $${Math.round((s.money || 0) + sum())})`, it]); lines[lines.length - 1].interest = true; } return lines;
   }
   // your gold and, beside it as in the shop, the interest you would get if you won as things stand (hover or hold: the whole pay,
   // line by line). It follows every unit you place or take back, and the purses in the fight. Before the fight it sits right of the
@@ -934,7 +934,7 @@ G.ShopScene = (opts = {}) => {
   const buyCard = (slot) => {
     if (s.money < slot.price) return deny('Not enough gold', 'broke');
     if (!(slot.card && slot.card.kind !== 'spell' && RN.fieldable(slot.card)) && keepOne()) return;
-    const vet = RN.has('medal') && slot.card.kind !== 'spell' && (slot.card.tier || 1) < 3 && (G.UNITS[slot.card.id] || {}).rarity !== 'mythic' && RN.canAdd(slot.card) === 'ok' && RN.rnd() < 1 / 8; // the Veteran's Medal
+    const vet = RN.has('medal') && slot.card.kind !== 'spell' && (slot.card.tier || 1) < 3 && (G.UNITS[slot.card.id] || {}).rarity !== 'mythic' && RN.canAdd(slot.card) === 'ok' && RN.rnd() < 1 / 5; // the Veteran's Medal
     const r = RN.addCard(vet ? Object.assign({}, slot.card, { tier: (slot.card.tier || 1) + 1 }) : slot.card); if (!r.ok) return deny(r.msg, 'full'); if (vet) G.toast(`A veteran! ${nameOf(slot.card)} arrives at Tier ${(slot.card.tier || 1) + 1}`, '#ffd23a');
     s.money -= slot.price; slot.sold = true; G.Sfx.play(r.merged ? 'tierup' : 'buy');
     if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save();
@@ -1014,7 +1014,7 @@ G.ShopScene = (opts = {}) => {
       { // the interest you sit at, beside your gold: gold-coloured once it is at its cap
         const it = RN.interest(), cap = RN.interestCap(), top = it >= cap; c.font = `700 17px ${G.FONT}`; const mx = 41 + c.measureText('$' + Math.round(G.moneyShown == null ? s.money : G.moneyShown)).width + 6;
         G.txt(c, `(+${it})`, mx, 60.5, top ? '#ffe08a' : it ? '#8ee08a' : '#9a90a8', mx > 104 ? 10 : 12, 'left', true);
-        INTEREST_TIP.desc = `$1 for every $10 you hold, up to $${cap}${cap > 5 ? ' (War Chest)' : ''}, paid with every win. You sit at $${it} now${top ? ', the most it can be' : `; $${(it + 1) * 10} makes it $${it + 1}`}. It is counted last, on top of everything else the win pays.`; G.hit(12, 46, 128, 28, { info: { status: INTEREST_TIP } }); }
+        INTEREST_TIP.desc = `$1 for every $${RN.interestPer()} you hold, up to $${cap}${cap > 7 ? ' (War Chest)' : cap > 5 ? ' (Small Strongbox)' : ''}, paid with every win. You sit at $${it} now${top ? ', the most it can be' : `; $${(it + 1) * RN.interestPer()} makes it $${it + 1}`}. It is counted last, on top of everything else the win pays.`; G.hit(12, 46, 128, 28, { info: { status: INTEREST_TIP } }); }
       G.drawTeamPlate(c, 12, 77, 128, 37, { max: RN.teamMax(), need: G.teamNeed() }); G.hit(12, 77, 128, 37, { info: { status: G.TEAM_TIP } }); // (js/teamsize.js)
       G.txt(c, `Units ${s.hand.length}/10 · Spells ${s.spells.length}/${RN.spellMax()}`, 76, 122, '#e0d8ea', 10, 'center');
       // your relics: six to a row in a window that ends above what sits below it (the elite merchant's note, or Reroll).

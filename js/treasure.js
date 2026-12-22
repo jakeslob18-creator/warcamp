@@ -257,57 +257,31 @@
 
   // ---------- art: map icons, and the chests on the treasure screen ----------
   { const mk0 = G.makeIcons; G.makeIcons = () => { mk0(); const A = G.Art;
-      const ico = (fn, seed) => { const [c, g] = A.canvas(16, 16), P = A.pen(g); fn(P); return A.finish(c, { seed, noise: 0.05 }); };
-      const box = (P, x, y, w, h, wood, band, lock) => { P.r(x, y + 2, w, h - 2, wood); P.r(x, y, w, 2.4, A.shade(wood, 0.18)); P.r(x, y + 2.4, w, 0.8, A.shade(wood, -0.35));
-        P.r(x + 1, y, 1, h, band); P.r(x + w - 2, y, 1, h, band); P.r(x + w / 2 - 1, y + 2, 2, 2, lock); };
-      G.lazy(G.icons, 'lonechest', () => ico((P) => { P.e(8, 14.2, 6.5, 1.4, '#2a1a10'); box(P, 2, 5, 12, 9, '#8a5a2a', '#6a6e78', '#e0b040'); P.r(4, 10, 8, 0.8, '#5e3a18'); }, 41)); // (each made on first use: G.lazy)
-      // the trove's three chests on the treasure screen: plain wood, iron-bound, and a red-and-gold one with gems
-      G.lazy(G.icons, 'tchest', () => [['#8a5a2a', '#6a6e78', '#e0b040'], ['#4c4856', '#b0b4be', '#c8ccd6'], ['#7a3226', '#e0b040', '#ffd23a']].map(([w, b2, l], i) => ico((P) => { box(P, 2, 5, 12, 9, w, b2, l); P.r(4, 10, 8, 0.8, A.shade(w, -0.3)); if (i === 2) { P.px(5, 11, '#ff3d5e'); P.px(8, 11, '#3d8bff'); P.px(11, 11, '#4cc05a'); } }, 44 + i)));
-      G.lazy(G.icons, 'trove', () => ico((P) => { P.e(8, 14.4, 7.5, 1.4, '#2a1a10');
-        for (const [x, y] of [[2, 12], [5, 11.5], [9, 12.2], [12, 11.8], [7, 12.6]]) { P.e(x, y + 1, 1.8, 1.2, '#d89a18'); P.px(x - 0.5, y + 0.4, '#fff0a0'); } // a spill of coins
-        box(P, 0.5, 8, 7, 6, '#7a4a22', '#6a6e78', '#e0b040'); box(P, 8.5, 8.5, 7, 5.5, '#4c4856', '#b0b4be', '#c8ccd6'); box(P, 4, 2.5, 8, 6.5, '#7a3226', '#e0b040', '#ffd23a');
-        P.px(6, 6, '#ff3d5e'); P.px(10, 6, '#3d8bff'); }, 43));
+      // every chest icon is the chest of the treasure screens itself (paintChest, below) on a patch of shade: the map's treasure, the chest fished up from the sea (js/sea.js)
+      const pic = () => { const [c, g] = A.canvas(38, 38), q = chestArt(0, 1.5), y = 33 - q.body.height; g.fillStyle = 'rgba(14,8,6,0.5)'; g.fillRect(3, 32, 34, 3); g.fillRect(6, 35, 27, 1); g.drawImage(q.body, 1, y); g.drawImage(q.lid, 1, y - q.LY); return c; };
+      for (const k of ['chest', 'lonechest']) G.lazy(G.icons, k, pic); // (each made on first use: G.lazy)
     }; }
   // the chests on the treasure screens
-  const GR = [ // plain wood · iron-bound · red-and-gold with gems
-    { W: '#8a5a2a', L: '#a8743c', D: '#5e3a18', B: '#6a6e78', BL: '#b0b4be', K: '#e0b040', KD: '#a07020' },
-    { W: '#4c4856', L: '#66627a', D: '#2e2a36', B: '#9aa0aa', BL: '#e0e4ec', K: '#c8ccd6', KD: '#7a7e88' },
-    { W: '#7a3226', L: '#9a4a36', D: '#4a1a12', B: '#e0b040', BL: '#fff0a0', K: '#ffd23a', KD: '#b08020', gems: true } ];
   const ART = [], INK = '#1a0c08';
   const mix2 = (a, b, t) => { const A = hexRGB(a), B = hexRGB(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
-  // g: the grain. 1: a small picture (24 x 19 px shut), the mimiclings'. 2 and 1.5: the same chest properly drawn, at 48 x 38 (every
-  // chest on a screen, and the lone mimic) and 36 x 29 (the trove's mimics on the field: js/mimic.js), below
+  // g: the grain. 2: 48 x 38 px shut (every chest on a screen, and the lone mimic); 1.5: 36 x 29 (the trove's mimics on the field:
+  // js/mimic.js); 1: 24 x 19 (the mimiclings)
   const chestArt = (gi, g = 1) => {
     const id = gi + '|' + g; if (ART[id]) return ART[id];
-    const g0 = GR[gi], mk = (w, h, fn) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true }); fn((x, y, ww, hh, col) => { c.fillStyle = col; c.fillRect(x, y, ww, hh); }); return cv; };
-    if (g !== 1) return (ART[id] = paintChest(gi, g));
-    const body = mk(24, 12, (p) => {
-      p(0, 0, 24, 12, '#1a0c08'); p(1, 0, 22, 11, g0.W); p(1, 0, 22, 1, g0.L); // outline, planks, a lit top edge
-      for (const y of [4, 8]) p(1, y, 22, 1, g0.D); p(2, 2, 5, 1, g0.L); p(13, 6, 6, 1, g0.L); p(1, 10, 22, 1, g0.D);
-      for (const x of [3, 19]) { p(x, 0, 2, 11, g0.B); p(x, 0, 1, 11, g0.BL); p(x + 1, 3, 1, 1, g0.D); p(x + 1, 8, 1, 1, g0.D); } // bands + rivets
-      p(10, 0, 4, 5, g0.KD); p(10, 0, 4, 4, g0.K); p(11, 2, 2, 2, g0.KD); p(11, 3, 2, 1, '#1a0c08'); // lock plate, keyhole
-      if (g0.gems) for (const [x, c] of [[6, '#ff3d5e'], [16, '#3d8bff']]) { p(x, 6, 2, 2, c); p(x, 6, 1, 1, '#ffffff'); }
-    });
-    const lid = mk(24, 8, (p) => {
-      p(2, 0, 20, 8, '#1a0c08'); p(0, 2, 24, 6, '#1a0c08'); p(3, 1, 18, 7, g0.W); p(1, 3, 22, 5, g0.W); // a gently domed lid
-      p(4, 1, 16, 1, g0.L); p(2, 3, 20, 1, g0.L); p(1, 6, 22, 1, g0.D); p(1, 7, 22, 1, '#1a0c08');
-      for (const x of [3, 19]) { p(x, 0, 2, 8, g0.B); p(x, 0, 1, 8, g0.BL); }
-      p(10, 6, 4, 2, g0.K); p(11, 7, 2, 1, g0.KD); // the hasp
-      if (g0.gems) { p(11, 2, 2, 2, '#4cc05a'); p(11, 2, 1, 1, '#ffffff'); }
-    });
-    return (ART[id] = { body, lid, LY: 7 });
+    return (ART[id] = paintChest(gi, g));
   };
   // the chests of the treasure, supply-cache, strongbox and mimic screens, and the mimics on the field: drawn once each, by one hand
-  // at two sizes (LAY: 2: 48 x 38 px shut; 1.5: 36 x 29 px), lit from the upper left. Everything has its place on a 24 x 19 grid
-  // (GR's old picture, chestArt(gi, 1): still the mimiclings'), so the bands, the lock and the stones sit alike at every size
+  // at three sizes (LAY), lit from the upper left. Everything has its place on a 24 x 19 grid, so the bands, the lock and the
+  // stones sit alike at every size (the smallest does without rings, knots and nails)
   const RAMP = [ // wood: deep .. lit; metal: deep .. lit; the lock's; lining: dark, mid, lit; the wood's tarnish
     { w: ['#2a160a', '#442810', '#5e3a18', '#744a20', '#8a5a2a', '#a06c36', '#b98448', '#d2a266'], m: ['#23252c', '#41444d', '#5c606a', '#7c818c', '#a2a7b2', '#cdd2da', '#f2f5f8'], k: ['#4a2e0a', '#805a18', '#b08428', '#e0b040', '#f4d474', '#fff2b8'], l: ['#241a12', '#3e2e1e', '#5a4530'], rust: '#7a4a2a' },
     { w: ['#15131a', '#25222c', '#36323e', '#443f4e', '#544e60', '#676074', '#807890', '#a099ae'], m: ['#2c3038', '#4e535e', '#737985', '#98a0ab', '#bdc4ce', '#dfe4ea', '#ffffff'], k: ['#33363e', '#5e636e', '#8c929e', '#bcc2cc', '#dde2e8', '#ffffff'], l: ['#121a30', '#1e2c4e', '#30447a'], rust: '#5a5058' },
     { w: ['#260a08', '#40140e', '#5a2016', '#722c20', '#8a3a2a', '#a34c38', '#bf684e', '#da8c6c'], m: ['#4a2a06', '#7e5412', '#b07c20', '#d8a436', '#f0c654', '#ffe48a', '#fff8d0'], k: ['#5a3608', '#946016', '#cc9026', '#ffc832', '#ffe27a', '#fff8cc'], l: ['#2a0a26', '#4a1240', '#722060'], rust: '#a06a1a', gems: ['#ff3d5e', '#3d8bff', '#3cc05a'] } ];
   const LAY = { 2: { BW: 48, BH: 24, LH: 16, LY: 14, band: [6, 38], bw: 4, lk: 20, lw: 8, lh: 11, seam: [8, 16], base: 20, st: [14, 34], sy: 13, sr: 3, lseam: [6, 10], lip: 12, dome: [6, 4, 2, 1, 1, 0], joint: [33, -9, 26], ring: [15, 32], g: 2 },
-    1.5: { BW: 36, BH: 18, LH: 12, LY: 11, band: [5, 28], bw: 3, lk: 15, lw: 6, lh: 8, seam: [6, 12], base: 15, st: [10, 26], sy: 9.5, sr: 2, lseam: [5, 8], lip: 9, dome: [4, 2, 1, 1, 0], joint: [26, -9, 19], ring: [11, 24], g: 1.5 } };
+    1.5: { BW: 36, BH: 18, LH: 12, LY: 11, band: [5, 28], bw: 3, lk: 15, lw: 6, lh: 8, seam: [6, 12], base: 15, st: [10, 26], sy: 9.5, sr: 2, lseam: [5, 8], lip: 9, dome: [4, 2, 1, 1, 0], joint: [26, -9, 19], ring: [11, 24], g: 1.5 },
+    1: { BW: 24, BH: 12, LH: 8, LY: 7, band: [3, 19], bw: 2, lk: 10, lw: 4, lh: 4, seam: [4, 8], base: 10, st: [7, 17], sy: 7, sr: 1, lseam: [3, 5], lip: 6, dome: [2, 1, 0], joint: [17, -9, 13], ring: [], g: 1 } };
   const paintChest = (gi, g) => {
-    const Z = LAY[g], C = RAMP[gi], big = g === 2, { BW, BH, LH } = Z, S0 = 41 + gi * 17, last = (r) => r.length - 1;
+    const Z = LAY[g], C = RAMP[gi], big = g === 2, tiny = g === 1, { BW, BH, LH } = Z, S0 = 41 + gi * 17, last = (r) => r.length - 1;
     const sheet = (w, h, fn) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true }); fn((x, y, col, ww = 1, hh = 1) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), ww, hh); }); return cv; };
     const R = (r, v) => r[Math.max(0, Math.min(last(r), Math.round(v)))], side = (x) => 0.55 - 1.1 * x / BW; // (light falls off to the right)
     // timber: long uneven grain, a knot here and there; t: how far down its board (0 .. 1), v: how lit the board is
@@ -316,9 +290,9 @@
     const knot = (p, x, y, v) => { const r = big ? 2 : 1.4; for (let j = -2; j <= 2; j++) for (let i = -3; i <= 3; i++) { const d = Math.hypot(i / 1.5, j) / r; if (d < 0.45) p(x + i, y + j, R(C.w, v - 2.4)); else if (d < 0.8) p(x + i, y + j, R(C.w, v - 0.2)); else if (d < 1.12) p(x + i, y + j, R(C.w, v - 1.4)); } };
     // an iron strap: a lit left lip, a dark right one, hammered and scuffed, its shadow on the wood beside it
     const strap = (p, x0, y0, y1, lit) => { const w = Z.bw; for (let y = y0; y < y1; y++) { const v = lit(y); for (let i = 0; i < w; i++) { const n = hsh(x0 + i, y, S0 + 5), e = i === 0 ? 1.5 : i === w - 1 ? -1.7 : i === 1 ? 0.7 : -0.1; let q = v + e + (n > 0.88 ? 0.45 : n < 0.12 ? -0.5 : 0); p(x0 + i, y, n > 0.965 && i > 0 && i < w - 1 ? C.rust : R(C.m, q)); } } };
-    const rivet = (p, x, y, v) => { if (big) { p(x, y + 2, R(C.m, 0), 3, 1); p(x + 2, y + 1, R(C.m, 0)); p(x, y, R(C.m, v + 1.4), 2, 2); p(x + 1, y + 1, R(C.m, v - 0.4)); p(x, y, R(C.m, 6)); } else { p(x, y + 1, R(C.m, 0), 2, 1); p(x, y, R(C.m, 5.6)); p(x + 1, y, R(C.m, v)); } };
+    const rivet = (p, x, y, v) => { if (tiny) { p(x, y, R(C.m, 0.6)); return; } if (big) { p(x, y + 2, R(C.m, 0), 3, 1); p(x + 2, y + 1, R(C.m, 0)); p(x, y, R(C.m, v + 1.4), 2, 2); p(x + 1, y + 1, R(C.m, v - 0.4)); p(x, y, R(C.m, 6)); } else { p(x, y + 1, R(C.m, 0), 2, 1); p(x, y, R(C.m, 5.6)); p(x + 1, y, R(C.m, v)); } };
     // a cut stone in its setting
-    const stone = (p, cx, cy, r, col) => { const lt = mix2(col, '#ffffff', 0.55), dk = G.Art.shade(col, -0.45), md = G.Art.shade(col, -0.15), rr = r + 1; for (let j = -rr - 1; j <= rr; j++) for (let i = -rr - 1; i <= rr; i++) { const a = i + 0.5, b = j + 0.5, d = Math.abs(a) + Math.abs(b), m = Math.max(Math.abs(a), Math.abs(b)); if (d > rr * 1.62 || m > rr) continue; const rim = d > r * 1.62 || m > r;
+    const stone = (p, cx, cy, r, col) => { if (tiny) { p(cx - 1, cy - 1, col, 2, 2); p(cx - 1, cy - 1, '#ffffff'); p(cx, cy, G.Art.shade(col, -0.4)); return; } const lt = mix2(col, '#ffffff', 0.55), dk = G.Art.shade(col, -0.45), md = G.Art.shade(col, -0.15), rr = r + 1; for (let j = -rr - 1; j <= rr; j++) for (let i = -rr - 1; i <= rr; i++) { const a = i + 0.5, b = j + 0.5, d = Math.abs(a) + Math.abs(b), m = Math.max(Math.abs(a), Math.abs(b)); if (d > rr * 1.62 || m > rr) continue; const rim = d > r * 1.62 || m > r;
         p(cx + i, cy + j, rim ? R(C.m, a + b < -1 ? 6 : a + b > 1.4 ? 0.6 : 3) : a + b < -r * 0.7 ? lt : a + b > r * 0.8 ? dk : Math.abs(a - b) < 1.1 && a + b < 0 ? mix2(col, '#ffffff', 0.25) : a - b > r * 0.6 ? md : col); } p(cx - Math.round(r * 0.5) - 1 + (big ? 0 : 1), cy - Math.round(r * 0.5) - 1 + (big ? 0 : 1), '#ffffff'); };
     // a drop ring on its staple
     const ring = (p, cx, cy) => { const r = big ? 3 : 2.1, o = big ? 1 : 0.5; p(cx - 1, cy - r - 1, R(C.m, 0.4), 3, big ? 3 : 2); p(cx - 1, cy - r - 1, R(C.m, 5), 2, 1); for (let j = -4; j <= 5; j++) for (let i = -4; i <= 4; i++) { const d = Math.hypot(i, j - o); if (d > r + 0.45 || d < r - 0.62) { if (d >= r + 0.45 && d < r + 1.1 && i + j > 1) p(cx + i, cy + j, R(C.w, 0.8)); continue; } p(cx + i, cy + j, R(C.m, i + j < -1 ? 5.4 : i + j > 2 ? 1.6 : 3.6)); } };
@@ -331,18 +305,19 @@
         if (k === 0) q = b === 0 ? 5.6 + side(x) : q + 1.3; if (e === 0) q = b === 3 ? q - 1.6 : 0.8 + side(x) * 0.6; else if (e === 1 && big) q -= 0.8;
         if (y > 0 && y <= (big ? 4 : 3)) q -= (big ? [0, 1.9, 1.4, 0.9, 0.4] : [0, 1.7, 1, 0.5])[y]; // (the lid's lip throws a soft shadow)
         if (x === 1) q += 0.7; if (x >= BW - 3) q -= x === BW - 2 ? 1.3 : 0.6; p(x, y, R(C.w, q)); }
-      knot(p, big ? 31 : 23, big ? 19 - 1 : 14 - 1, 3.4);
+      if (!tiny) knot(p, big ? 31 : 23, big ? 19 - 1 : 14 - 1, 3.4);
       if (bare) return;
       if (big) for (const [x, y] of [[31, 4], [36, 4], [24, 18], [29, 18]]) p(x, y, R(C.w, 0.6)); // nails by the joints
       // feet: the base board is cut away between them
       { const f = Math.round(3.5 * g), y = BH - (big ? 3 : 2); for (let x = f; x < BW - f; x++) { p(x, y, R(C.w, 0.9)); p(x, y + 1, INK, 1, BH - y - 1); } p(f, y + 1, R(C.w, 0.4)); }
-      for (const [i, x0] of Z.band.entries()) { const v = i ? 2.7 : 3.5; for (let y = 1; y < BH - 1; y++) p(x0 + Z.bw, y, R(C.w, 1 + (hsh(x0, y, 3) > 0.5 ? 0.4 : 0))); strap(p, x0, 0, BH - 1, (y) => v - (y < (big ? 4 : 3) && y > 0 ? 1.2 - y * 0.3 : 0) - y / BH * 0.7); p(x0, 0, R(C.m, 6), Z.bw - 1, 1); for (const y of big ? [5, 12, 18] : [4, 12]) rivet(p, x0 + (big ? 1 : 0) + (big ? 0 : 1), y, v); }
+      for (const [i, x0] of Z.band.entries()) { const v = i ? 2.7 : 3.5; for (let y = 1; y < BH - 1; y++) p(x0 + Z.bw, y, R(C.w, 1 + (hsh(x0, y, 3) > 0.5 ? 0.4 : 0))); strap(p, x0, 0, BH - 1, (y) => v - (y < (big ? 4 : 3) && y > 0 ? 1.2 - y * 0.3 : 0) - y / BH * 0.7); p(x0, 0, R(C.m, 6), Z.bw - 1, 1); for (const y of big ? [5, 12, 18] : tiny ? [3, 8] : [4, 12]) rivet(p, x0 + 1, y, v); }
       // corner irons, low down
       for (const s of [0, 1]) { const L = Math.round(3 * g), t = big ? 2 : 1, X = (i) => (s ? BW - 2 - i : 1 + i), y1 = BH - 2; for (let i = 0; i < L - (big ? 1 : 1); i++) for (let j = 0; j < L; j++) { if (i >= t + (big ? 1 : 1) && j >= t + 1) continue; if (i + j > L + (big ? 1 : 0)) continue; const edge = j === L - 1 || (i >= t + 1 && j === t) || (i === t && j > t); p(X(i), y1 - j, R(C.m, edge ? (s ? 4 : 5) : (s ? 1.8 : 2.6) + (hsh(i, j, S0 + s) - 0.5) * 1.4)); } p(X(big ? 1 : 0), y1 - (big ? 1 : 0), R(C.m, 6)); }
       if (C.gems) { for (let x = 3; x < BW - 3; x += 4) if (!Z.band.some((b) => x >= b - 2 && x <= b + Z.bw + 1)) { p(x, Z.base + (big ? 1 : 0), R(C.m, 5)); if (big) p(x + 1, Z.base + 1, R(C.m, 1.4)); } Z.st.forEach((x, i) => stone(p, x, Z.sy, Z.sr, C.gems[i])); }
       else for (const x of Z.ring) ring(p, x, Math.floor(Z.sy));
       // the lock: a shield-shaped plate, bevelled, a keyhole worn bright round its edge
-      { const x0 = Z.lk, w = Z.lw, h = Z.lh; for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const c0 = y >= h - 2 ? h - y : 9; if (i < 3 - c0 || i > w - 4 + c0) continue; const l = i === 0 || y === 0, d = i === w - 1 || y === h - 1 || (c0 < 9 && (i === 3 - c0 || i === w - 4 + c0)); p(x0 + i, y, R(C.k, y < 2 ? 2.4 : l ? 4.4 : d ? 1 : 3 - (i + y) / (w + h) * 0.9 + (hsh(i, y, S0 + 9) > 0.85 ? 0.7 : 0))); } for (let y = 1; y < h - 1; y++) p(x0 + w, y, R(C.w, 0.8)); p(x0 + 1, h, R(C.w, 0.8), w - 1, 1);
+      if (tiny) { const x = Z.lk; for (let y = 0; y < 4; y++) for (let i = 0; i < 4; i++) p(x + i, y, R(C.k, i === 0 || y === 1 ? 4.2 : i === 3 || y === 3 ? 1.4 : 3)); p(x + 1, 2, INK, 2, 1); p(x, 4, R(C.w, 0.8), 5, 1); }
+      else { const x0 = Z.lk, w = Z.lw, h = Z.lh; for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const c0 = y >= h - 2 ? h - y : 9; if (i < 3 - c0 || i > w - 4 + c0) continue; const l = i === 0 || y === 0, d = i === w - 1 || y === h - 1 || (c0 < 9 && (i === 3 - c0 || i === w - 4 + c0)); p(x0 + i, y, R(C.k, y < 2 ? 2.4 : l ? 4.4 : d ? 1 : 3 - (i + y) / (w + h) * 0.9 + (hsh(i, y, S0 + 9) > 0.85 ? 0.7 : 0))); } for (let y = 1; y < h - 1; y++) p(x0 + w, y, R(C.w, 0.8)); p(x0 + 1, h, R(C.w, 0.8), w - 1, 1);
         if (big) { p(x0 + 2, 4, R(C.k, 1), 4, 5); p(x0 + 3, 4, INK, 2, 5); p(x0 + 2, 5, INK, 4, 1); p(x0 + 2, 9 - 1, R(C.k, 4.4)); p(x0 + 5, 8, R(C.k, 4.4)); for (const i of [1, 6]) p(x0 + i, 2, R(C.k, 0.4)); } else { p(x0 + 1, 3, R(C.k, 1), 4, 3); p(x0 + 2, 3, INK, 2, 3); } } };
 
     // ---- the lid, shut: a low barrel of boards, curved off at its ends ----
@@ -355,9 +330,10 @@
           const ends = big ? 6 : 4; if (e < ends) q -= (1 - e / ends) * (x < BW / 2 ? 0.9 : 1.9); p(x, y, R(C.w, q)); } }
       if (bare) return; const lit = (v) => (y) => v + (y < lip ? curve(y) - 4.2 : y === lip ? 1 : -0.4);
       for (const [i, x0] of Z.band.entries()) { for (let y = crest(x0) + 1; y < LH - 1; y++) p(x0 + Z.bw, y, R(C.w, 1.2)); strap(p, x0, 0, LH - 1, lit(i ? 2.9 : 3.6)); p(x0, 0, R(C.m, 5), Z.bw - 1, 1); for (const y of big ? [3, 9] : [3]) rivet(p, x0 + 1, y, i ? 3 : 3.6); }
-      if (C.gems) stone(p, BW / 2, big ? 6 : 4, Z.sr, C.gems[2]); else { const x = big ? 17 : 13; for (let y = 2; y < Z.lseam[0]; y++) p(x, y, R(C.w, 1.6)); }
+      if (C.gems) stone(p, BW / 2, big ? 6 : tiny ? 3 : 4, Z.sr, C.gems[2]); else { const x = big ? 17 : 13; for (let y = 2; y < Z.lseam[0]; y++) p(x, y, R(C.w, 1.6)); }
       // the hasp: hinged on the lid, down over the lock plate
-      { const x0 = Z.lk + (big ? 1 : 1), w = Z.lw - 2, y0 = Z.lip - (big ? 3 : 2); p(x0 - 1, y0, INK, w + 2, LH - y0); for (let y = y0; y < LH; y++) for (let i = 0; i < w; i++) p(x0 + i, y, R(C.k, y === y0 ? 4.8 : i === 0 ? 4.4 : i === w - 1 ? 1.4 : y === LH - 1 ? 1.6 : 3.1 - (y - y0) * 0.12)); p(x0, y0 + 1, R(C.k, 1), w, 1); if (big) { p(x0 + 2, LH - 3, R(C.k, 0.6), 2, 2); p(x0 + 2, LH - 3, R(C.k, 5)); } else p(x0 + 1, LH - 2, R(C.k, 0.8), 2, 1); }
+      if (tiny) { p(Z.lk - 1, 5, R(C.w, 0.8), 6, 2); for (let i = 0; i < 4; i++) for (let y = 5; y < LH; y++) p(Z.lk + i, y, R(C.k, y === 5 ? 4.6 : i === 0 ? 4 : i === 3 ? 1.6 : 3)); }
+      else { const x0 = Z.lk + (big ? 1 : 1), w = Z.lw - 2, y0 = Z.lip - (big ? 3 : 2); p(x0 - 1, y0, INK, w + 2, LH - y0); for (let y = y0; y < LH; y++) for (let i = 0; i < w; i++) p(x0 + i, y, R(C.k, y === y0 ? 4.8 : i === 0 ? 4.4 : i === w - 1 ? 1.4 : y === LH - 1 ? 1.6 : 3.1 - (y - y0) * 0.12)); p(x0, y0 + 1, R(C.k, 1), w, 1); if (big) { p(x0 + 2, LH - 3, R(C.k, 0.6), 2, 2); p(x0 + 2, LH - 3, R(C.k, 5)); } else p(x0 + 1, LH - 2, R(C.k, 0.8), 2, 1); }
     };
 
     // ---- the lid thrown back: its hollow underside, boards and ribs in shadow, hung on two hinges ----
@@ -535,7 +511,7 @@
         }
         // the prizes go on top of everything: every chest and the coins spilled over their feet (cards were left under the gold)
         for (let i = 0; i < n; i++) { if (!t.open[i]) continue; const [dx, by] = spots[i]; prizeBody(c, tm, i, cx + dx, by + 16); }
-        if (!t.open.some(Boolean)) G.txt(c, trove ? 'Tap a chest to open it' : 'Tap to open', cx, 172, '#ffd23a', 13, 'center');
+        if (!t.open.some(Boolean)) G.txt(c, trove ? 'Tap a chest to open it' : 'Tap to open', cx, trove ? 188 : 172, '#ffd23a', 13, 'center');
         const picking = t.prizes.some((P, i) => t.open[i] && full(P)); // (the hand strip is up: Leave moves to the top corner, out of everyone's way)
         if (picking) G.button(c, allDone() ? 'Onward' : 'Leave', G.W - 118, 8, 106, 26, allDone() ? '#3d8b4a' : '#7a4a3a', leave, { size: 13 });
         else G.button(c, allDone() ? 'Onward' : 'Leave', cx - 55, 292, 110, 26, allDone() ? '#3d8b4a' : '#7a4a3a', leave, { size: 13 }); // (well clear of a prize's Take button)
@@ -578,6 +554,9 @@
     }
   };
 
+  // a prize's name and what it is, beside its picture in a 50-tall panel (its top: by): a long name takes two lines
+  G.prizeName = (c, name, kind, x, by, w, col, size) => { c.font = `700 ${size}px ${G.FONT}`; const two = c.measureText(name).width > w; if (two) G.wrap(c, name, x, by + 12, w, size, col, 1.1); else G.txt(c, name, x, by + 19, col, size, 'left', true); G.txt(c, kind, x, by + (two ? 39 : 36), '#cfc6d8', 9, 'left'); };
+
   // ---------- the hoard after a won mimic fight ----------
   function hoardScene() {
     const s = RN.s, t = here();
@@ -601,12 +580,12 @@
         const items = [['gold']].concat(relic ? [['relic', relic]] : []).concat(gems.map((g) => ['gem', g])), bw = 132, gap = 8, x0 = cx - (items.length * (bw + gap) - gap) / 2, by = 58;
         items.forEach(([k, v], i) => { const x = x0 + i * (bw + gap); G.panel(c, x, by, bw, 50, '#1a1220');
           if (k === 'gold') { c.drawImage(G.icons.coin, x + 8, by + 9, 32, 32); G.txt(c, `+$${H.gold}`, x + 48, by + 19, '#ffd23a', 17, 'left', true, true); G.txt(c, 'gold', x + 48, by + 37, '#cfc6d8', 9, 'left'); }
-          else if (k === 'relic') { const R = G.RELICS[v]; c.drawImage(G.icons[R.icon], x + 8, by + 9, 32, 32); G.txt(c, R.name, x + 46, by + 19, '#ffc531', 11, 'left', true); G.txt(c, 'Relic', x + 46, by + 36, '#cfc6d8', 9, 'left'); G.hit(x, by, bw, 50, { info: { relic: v } }); }
+          else if (k === 'relic') { const R = G.RELICS[v]; c.drawImage(G.icons[R.icon], x + 8, by + 9, 32, 32); G.prizeName(c, R.name, 'Relic', x + 46, by, bw - 54, '#ffc531', 11); G.hit(x, by, bw, 50, { info: { relic: v } }); }
           else { const gi = G.gemInfo(v); G.drawGem(c, v, x + 10, by + 11, 28, tm); G.txt(c, gi.name, x + 46, by + 19, gi.color, 11, 'left', true); G.txt(c, 'Gemstone', x + 46, by + 36, '#cfc6d8', 9, 'left'); G.hit(x, by, bw, 50, { info: { item: { type: 'gem', rarity: v } } }); } });
         if (!t.taken) {
-          G.txt(c, 'Something still squirms in its belly: take one', cx, 126, '#e0d8ea', 12, 'center');
+          G.txt(c, 'Something still squirms in its belly: take one', cx, 118, '#e0d8ea', 12, 'center');
           const cw = 72, k = H.cards.length, gx = cx - (k * 84) / 2;
-          H.cards.forEach((cd, i) => { const x = gx + i * 84 + 6, y = 138; G.drawCardFx(c, cd, x, y, cw, 100, { time: tm, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
+          H.cards.forEach((cd, i) => { const x = gx + i * 84 + 6, y = 139; /* (a picked card's lift and crest stay clear of the line) */ G.drawCardFx(c, cd, x, y, cw, 100, { time: tm, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
             G.hit(x, y, cw, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
             if (pick === cd) G.button(c, 'Take', x + 6, y + 106, 60, 22, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
               t.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 12 }); });

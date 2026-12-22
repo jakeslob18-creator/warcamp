@@ -97,8 +97,8 @@
           G.txt(c, 'Evolves one unit of that rarity a tier. Tap it in your hand to use.', cx, 190, '#e0d8ea', 10, 'center');
           G.button(c, 'Onward', cx - 55, 204, 110, 26, '#3d8b4a', leave, { size: 13 });
         } else {
-          const cd = ch.card, x = Math.round(cx - 36), y = 138;
-          G.txt(c, 'A prisoner in the cells offers to join you', cx, 128, '#e0d8ea', 11, 'center');
+          const cd = ch.card, x = Math.round(cx - 36), y = 148; // (picked, its lift and crest stay clear of the line)
+          G.txt(c, 'A prisoner in the cells offers to join you', cx, 127, '#e0d8ea', 11, 'center');
           G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = !pick; G.Sfx.play('cardSelect'); } });
           const take = () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); leave(); };
