@@ -252,6 +252,35 @@
   };
   for (const id in B3X) { const d = G.UNITS[id]; if (!d) continue; for (const k in B3X[id]) { if (B3X[id][k] === null) delete d[k]; else d[k] = B3X[id][k]; } }
   // ===== /BALANCE-3 =====
+  // ===== DRAGON-BREATH =====
+  // A strafing breath only burns a lone foe while it is ahead of the jaws, and the dragon is out of the fight for the
+  // passes, turns and the flight back, so against a single foe the breath fell far behind simply biting (as low as a
+  // quarter of the bite's damage over the same time). The foe a breather is after now takes the heart of the flame: its
+  // direct breath damage is multiplied by the factor below (T1/T2/T3), set so that a fight with the breath deals about
+  // 80-90% of the single-target damage per second of a fight without it. Everyone else in the cone takes the normal
+  // breath, so the damage spread over a crowd rises only by the target's extra share. Tuned in BALANCE_NOTES.md (DRAGON-BREATH).
+  G.BREATH_FOCUS = {
+    red_dragon: [1.45, 2.65, 1.35],
+    white_dragon: [1.7, 3.2, 1.45],
+    green_dragon: [1.8, 3.4, 1.45],
+    blue_dragon: [1.9, 3.8, 1.5],
+    black_dragon: [1.85, 3.4, 1.45],
+    skeleton_dragon: [1.8, 1.35, 1], // (raised at T3 by the Necromancer, where it already sat at about 0.87)
+    // chimera: none; its burn carries the breath (about 0.81-0.95 of its bite already)
+  };
+  G.breathFocus = (u, T) => { const f = G.BREATH_FOCUS[u && u.def && u.def.id]; return f ? f[Math.max(1, Math.min(3, T || 1)) - 1] : 1; };
+  // That made the breath a far better deal in a straight fight (dragons' duel scores vs their legendary peers rose 5-27
+  // points), so the colours and tiers that overshot their bands give some attack back (attack only: health is held by
+  // dividing tierHp by the same factor). Melee and breath both scale with attack, so the breath stays at ~85% of the bite.
+  const DRAGON_ATK = { // T1 / T2 / T3
+    white_dragon: [0.96, 1, 1],
+    blue_dragon: [0.91, 0.8, 0.85], // (young blue still ~52%: the focused breath now wins its phoenix duel outright; deeper cuts barely move it)
+    black_dragon: [0.935, 1, 0.9],
+    red_dragon: [1, 1, 0.98],
+  };
+  for (const id in DRAGON_ATK) { const d = G.UNITS[id], a = DRAGON_ATK[id]; if (!d) continue; const m = d.tierMul || [1, 1.6, 2.5], h = d.tierHp || [1, 1, 1];
+    d.tierMul = m.map((v, i) => Math.round(v * a[i] * 1e4) / 1e4); d.tierHp = h.map((v, i) => Math.round((v / a[i]) * 1e4) / 1e4); }
+  // ===== /DRAGON-BREATH =====
   // ===== ECON-BALANCE =====
   // Money units are there for the gold, not the fighting, so each should lose most of its duels with the non-money units
   // of its own rarity at the same tier (about 30-40% wins; round robins in BALANCE_NOTES.md, ECON-BALANCE). Only the

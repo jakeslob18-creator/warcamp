@@ -1,5 +1,5 @@
 // Offline support for the installed app. Bump VERSION whenever game files change.
-const VERSION = 'warcamp-v0.9.19.20';
+const VERSION = 'warcamp-v0.9.19.21';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/data.js', 'js/art.js', 'js/terrain.js', 'js/scenery.js', 'js/scenery_castle.js', 'js/fx.js', 'js/ragdoll.js', 'js/motion.js', 'js/battle.js', 'js/props.js', 'js/tornado.js', 'js/core.js', 'js/cards.js', 'js/emblem.js', 'js/skin.js', 'js/title.js', 'js/music.js', 'js/mapart.js', 'js/units/goblins.js', 'js/units/humans.js', 'js/units/dragons.js', 'js/units/beasts.js', 'js/units/giants.js', 'js/units/undead.js', 'js/units/demons.js', 'js/units/celestial.js', 'js/units/orcs.js', 'js/units/elves2.js', 'js/units/casters.js', 'js/units/sea.js', 'js/finalboss.js', 'js/units/orcus.js', 'js/units/finalboss2.js', 'js/units/finalboss3.js', 'js/units/spiderqueen.js', 'js/units/econ.js', 'js/balance.js', 'js/spells.js', 'js/run.js', 'js/bosswaves.js', 'js/ui.js', 'js/voice.js', 'js/flavor.js', 'js/runend.js', 'js/menu.js', 'js/sandbox.js', 'js/scenes.js', 'js/eventart.js', 'js/events.js', 'js/bush.js', 'js/mimic.js', 'js/treasure.js', 'js/critters.js', 'js/ambush.js', 'js/sea.js', 'js/fortchest.js'];
 

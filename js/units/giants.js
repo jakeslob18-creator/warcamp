@@ -548,7 +548,7 @@
   function chunk(P, kind, x, y, w, h, col, seed) {
     const R = A.rng(seed), dk = OL(col);
     if (kind === 'clay') { oball(P, x, y, w / 2, h / 2, col, 0.18); P.e(x + w * 0.1, y + h * 0.05, w * 0.08, h * 0.06, sh(col, -0.3)); return; }
-    if (kind === 'steel') { block(P, x, y, w + 2, h + 2, dk); block(P, x, y, w, h, col, { rivet: w > 10 }); P.l(x - w / 2 + 2, y - h / 2 + 2, x + w / 3, y - h / 2 + 2, 0.7, sh(col, 0.5)); return; }
+    if (kind === 'steel') { ironPlate(P, x, y, w / 2 + 0.8, h / 2 + 0.8, col); return; } // bevelled, riveted plate with cut corners
     const n = kind === 'ice' ? 6 : 8, pts = [];
     for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2 - PI / 2 + (kind === 'ice' ? 0 : (R() - 0.5) * 0.3), j = kind === 'ice' ? (i % 2 ? 0.86 : 1.06) : 0.84 + R() * 0.24; pts.push([x + Math.cos(a) * w / 2 * j, y + Math.sin(a) * h / 2 * j]); }
     P.p(pts.map(([px, py]) => [x + (px - x) * 1.12 + 0.4, y + (py - y) * 1.12 + 0.6]), dk);
@@ -594,8 +594,8 @@
     if (spec.runes !== false) { const rc = spec.runeCol || core || '#4af0e0'; if (tier >= 2) { R4(P, cx - 11 * b, chestY - 7, 3.6, rc, q * 0.8); R4(P, cx + 13 * b, chestY + 8, 3.2, rc, q * 0.8); } if (tier >= 3) { R4(P, kneeN[0], kneeN[1] + 6, 3, rc, q * 0.8); R4(P, cx - 13 * b, chestY + 8, 3, rc, q * 0.8); } }
     ch(shF[0] + 3, shF[1] - 1, 15 * b, 13, -0.08, 32);
     // head sunk between the shoulders
-    const hx = cx + 7 * b + (spec.headX || 0), hy = chestY - 19;
-    ch(hx, hy, 15, 13, 0.04, 40);
+    const hx = cx + 7 * b + (spec.headX || 0), hy = chestY - 19 - (spec.headY || 0);
+    ch(hx, hy, spec.headW || 15, spec.headH || 13, 0.04, 40);
     const ec = spec.eye || core || '#4af0e0';
     P.r(hx - 2, hy - 2, 9, 2.4, '#140c10'); P.r(hx + 1, hy - 2, 3, 2, ec); P.r(hx + 5, hy - 2, 2.5, 2, ec); if (tier >= 3) { P.px(hx + 1.5, hy - 2, sh(ec, 0.6)); P.px(hx + 5.5, hy - 2, sh(ec, 0.6)); }
     if (spec.head) spec.head(P, jt, hx, hy);
@@ -612,8 +612,8 @@
       hand: [ox + hdN[0] * S, oy + hdN[1] * S], elbow: [ox + elN[0] * S, oy + elN[1] * S], handF: [ox + hdF[0] * S, oy + hdF[1] * S] };
   }
   const GOLEMS = {
-    clay_golem: { h: 30, kind: 'clay', cols: ['#9a6a4a', '#b0603a', '#a8583a'], core: '#ffd23a', runeCol: '#ffe08a', build: 1.05, crack: false, seed: 11, noise: 0.08, // raw clay → kiln-fired, rope-bound → iron-riveted
-      head(P, j, hx, hy) { R4(P, hx - 2, hy - 4, 2.2, j.tier >= 3 ? '#fff0a0' : '#ffe08a', j.q * 0.6); }, // the 'emet' rune on the brow
+    clay_golem: { h: 33, headW: 21, headH: 19, headY: 5, headX: 3, kind: 'clay', cols: ['#9a6a4a', '#b0603a', '#a8583a'], core: '#ffd23a', runeCol: '#ffe08a', build: 1.05, crack: false, seed: 11, noise: 0.08, // raw clay → kiln-fired, rope-bound → iron-riveted
+      head(P, j, hx, hy) { P.er(hx + 3, hy - 4.6, 8, 1.8, -0.05, '#7a4a30'); P.er(hx + 2, hy - 5.8, 7, 1.4, -0.05, '#d09a74'); P.r(hx, hy - 2.6, 11, 3.4, '#241410'); P.r(hx + 1, hy - 2.2, 3.4, 2.8, '#ffe08a'); P.r(hx + 7, hy - 2.2, 3, 2.8, '#ffe08a'); P.er(hx + 4.4, hy + 5.4, 3.6, 1.5, 0.05, '#2a1610'); R4(P, hx - 2, hy - 7, 2.2, j.tier >= 3 ? '#fff0a0' : '#ffe08a', j.q * 0.6); }, // the 'emet' rune on the brow
       torso(P, j) { const { cx, chestY, tier, q } = j;
         for (let i = 0; i < 4; i++) P.e(j.cx - 9 + i * 5, j.chestY + 7 + (i % 2) * 3, 1.3 * q, 0.9 * q, '#6a3e24'); // finger gouges
         if (tier >= 2) { for (const dy of [-6, 9]) { P.l(cx - 17, chestY + dy, cx + 17, chestY + dy + 3, 3.4 * q, '#4a3220'); P.l(cx - 17, chestY + dy - 0.6, cx + 17, chestY + dy + 2.4, 1.6 * q, '#c8a060'); for (let k = 0; k < 6; k++) P.l(cx - 14 + k * 6, chestY + dy - 1, cx - 12 + k * 6, chestY + dy + 2.6, 0.7 * q, '#7a5a30'); } // rope bindings
@@ -645,46 +645,40 @@
       arm(P, j) { P.l(j.elN[0], j.elN[1], j.hdN[0], j.hdN[1], 3, '#c89a3a'); if (j.tier >= 3) for (let i = 0; i < 3; i++) P.p([[j.hdN[0] + 6, j.hdN[1] - 5 + i * 4], [j.hdN[0] + 12, j.hdN[1] - 4 + i * 4], [j.hdN[0] + 6, j.hdN[1] - 2 + i * 4]], '#dfe4ea'); } },
   };
 
-  // ---------- ANIMATED ARMOR (common construct): an empty knight's suit ----------
+  // ---------- ANIMATED ARMOR (common construct): an empty knight's suit, held up by the light inside it ----------
+  // T1 rusty plate, a leather-faced shield · T2 steel, a red shield with a gold cross, a crest · T3 gilded plate, tabard, plume and soul-gem
   function animatedArmor(pose, tier) {
-    const H = Math.round(25 * (1 + (tier - 1) * 0.06)), S = H / 100, W = Math.ceil(H * 1.9) + 6, Hc = Math.ceil(H * 1.5) + 6;
-    const [c, g] = A.canvas(W, Hc), P = A.pen(g), ox = Math.round(W * 0.45), oy = Hc - 3;
-    g.translate(ox, oy); g.scale(S, S);
-    const ph = (pose.walk || 0) * PI / 2, sw = Math.sin(ph), steel = tier >= 3 ? '#c8ccd4' : tier >= 2 ? '#a8aeb6' : '#8a8e94', dark = '#1a1620';
-    const hipY = -44, chestY = -66;
-    for (const [x, s] of [[-6 - sw * 7, -0.2], [6 + sw * 7, 0]]) { block(P, x, hipY + 20, 11, 22, sh(steel, s)); block(P, x + 2, -4, 15, 8, sh(steel, s - 0.05)); }
-    P.e(0, hipY - 6, 10, 4, dark); P.e(1, hipY - 6, 6, 2.2, tier >= 3 ? '#4ad8ff' : '#2a7ab8'); // gap where a body should be: only a haunting glow inside
-    block(P, 0, hipY, 24, 10, sh(steel, -0.1));
-    // shield, gripped by the far gauntlet: carried at the side and a little behind, swaying with the stride
-    const shCol = tier >= 3 ? '#2a3a8a' : tier >= 2 ? '#6a2a2a' : '#6b4a2e', qx = -sw * 2.5 - (pose.atk ? 3 : 0);
-    limb(P, -8, chestY - 6, -17 + qx, chestY + 4, 7, sh(steel, -0.3)); // the far arm
-    P.p([[-27 + qx, chestY - 11], [-5 + qx, chestY - 11], [-5 + qx, chestY + 15], [-16 + qx, chestY + 25], [-27 + qx, chestY + 15]], '#16121a');
-    P.p([[-26 + qx, chestY - 10], [-6 + qx, chestY - 10], [-6 + qx, chestY + 14], [-16 + qx, chestY + 24], [-26 + qx, chestY + 14]], shCol);
-    P.p([[-24 + qx, chestY - 8], [-8 + qx, chestY - 8], [-8 + qx, chestY + 13], [-16 + qx, chestY + 21], [-24 + qx, chestY + 13]], sh(shCol, 0.15));
-    if (tier >= 2) { P.l(-16 + qx, chestY - 6, -16 + qx, chestY + 19, 2, '#e8c040'); P.l(-23 + qx, chestY + 2, -9 + qx, chestY + 2, 2, '#e8c040'); }
-    block(P, -19 + qx, chestY + 4, 8, 7, sh(steel, -0.15)); // the gauntlet's fist on the grip
-    block(P, 2, chestY, 30, 26, steel, { rivet: tier >= 2 });
-    P.l(-8, chestY - 4, 12, chestY - 4, 1, sh(steel, 0.4));
-    if (tier >= 3) { P.p([[-12, chestY - 14], [14, chestY - 14], [10, chestY + 30], [-16, chestY + 34]], '#8a1a1a'); block(P, 2, chestY, 30, 26, steel, { rivet: true }); } // tabard under, armour on top
-    if (tier === 1) for (const [rx, ry] of [[-6, chestY + 4], [8, chestY - 6], [3, chestY + 9]]) { P.e(rx, ry, 3.4, 2.4, '#8a4a22'); P.e(rx - 0.6, ry - 0.5, 1.8, 1.2, '#b0662e'); } // rust: an old suit
-    if (tier >= 3) { P.l(-12, chestY - 13, 16, chestY - 13, 2.2, '#e8c040'); P.l(-12, chestY + 12, 16, chestY + 12, 2.2, '#e8c040'); P.e(2, chestY, 4, 4, '#e8c040'); P.e(2, chestY, 2.4, 2.4, '#4ad8ff'); } // gilded trim and a soul-gem
-    // helm with glowing visor
-    const hy = chestY - 22; P.e(4, hy + 9, 6, 2.5, dark); P.e(4, hy + 9, 3.5, 1.4, tier >= 3 ? '#4ad8ff' : '#2a7ab8');
-    block(P, 4, hy, 18, 16, steel);
-    P.r(2, hy - 1, 12, 3, dark); P.r(6, hy - 1, 4, 2, tier >= 3 ? '#8af0ff' : '#4ab0ff');
-    if (tier >= 2) P.p([[0, hy - 8], [8, hy - 8], [4, hy - 18 - (tier >= 3 ? 6 : 0)]], tier >= 3 ? '#c02a2a' : '#8a8e96'); // crest / plume
+    const K2 = G.Sculpt, t2 = tier >= 2, t3 = tier >= 3, h = [0, 29, 30, 32][tier], { c, g, cx, fy, P } = K2.stage(h, 2.7, 1.8);
+    const m = K2.posed(pose, h, { build: 1.35, headR: 0.125, stance: 0.055, aw: 0.05, lw: 0.055 }), { chest: ch, hipC: hp, head: [x, y], hr, shN, shF, hdN, hdF, elN, elF } = m;
+    const steel = t3 ? '#c4cad6' : t2 ? '#a2aab6' : '#878a92', far = sh(steel, -0.34), dark = '#15121c', soul = t3 ? '#6ae6ff' : '#4aa8f0', gold = '#e8c040', trim = t3 ? gold : sh(steel, 0.35), q = 0.6;
+    if (t3) P.cloth([hp[0] - 0.12 * h, hp[1] - 0.06 * h], [hp[0] + 0.1 * h, hp[1] - 0.06 * h], [hp[0] - 0.17 * h - m.sw, -0.12 * h], [hp[0] + 0.1 * h, -0.1 * h], '#a02228', { n: 5, rag: 1.5 }); // tabard
+    K2.armOf(P, shF, elF, hdF, 0.05 * h, far, sh(steel, -0.25), 0);
+    { const s = 0.17 * h, sx = hdF[0] - 0.03 * h, sy = hdF[1] - 0.03 * h, sc = t3 ? '#34489e' : t2 ? '#8a3232' : '#7a5636', o = [[-1, -1.05], [0, -1.2], [1, -1.05], [0.95, 0.4], [0, 1.4], [-0.95, 0.4]].map(([a, b]) => [sx + a * s * 0.92, sy + b * s]); // the shield on the far arm
+      P.poly(o, t3 ? gold : sh(steel, -0.1), 0.8); const f = (k, dx) => o.map(([a, b]) => [sx + (a - sx) * k + dx, sy + (b - sy) * k + dx]); P.p(f(0.82, 0), sh(sc, -0.3)); P.p(f(0.7, -0.5), sc); P.p([o[0], o[1], [sx, sy], o[5]].map(([a, b]) => [sx + (a - sx) * 0.62, sy + (b - sy) * 0.62]), sh(sc, 0.18)); if (t2) { P.l(sx, sy - s * 0.85, sx, sy + s * 0.9, 1.2, gold); P.l(sx - s * 0.6, sy - s * 0.25, sx + s * 0.6, sy - s * 0.25, 1.2, gold); } else { P.px(sx - 2, sy - 2, '#3a2a1c'); P.px(sx + 1, sy + 2, '#3a2a1c'); } }
+    const leg = (hip, kn, ft, near) => { const cc = near ? steel : far; P.seg(hip, kn, 0.03 * h, 0.028 * h, dark); K2.legOf(P, [hip[0] * 0.8 + kn[0] * 0.2, hip[1] * 0.8 + kn[1] * 0.2], kn, ft, 0.058 * h, cc, sh(cc, -0.1), near ? q : 0, { cuff: near ? sh(steel, 0.08) : far, knee: near ? sh(steel, 0.15) : 0 }); if (t3 && near) P.px(kn[0] + 0.5, kn[1], gold); };
+    leg(m.hipF, m.knF, m.footF, false); leg(m.hipN, m.knN, m.footN, true);
+    P.mus((ch[0] + hp[0]) / 2, hp[1] - 0.075 * h, 0.08 * h, 0.05 * h, 0, dark); P.l(hp[0] - 0.05 * h, hp[1] - 0.08 * h, hp[0] + 0.07 * h, hp[1] - 0.08 * h, 1.1, soul); // nothing at the waist but light
+    for (const [o, k] of [[-0.075, -0.18], [0.085, -0.06], [0.005, 0.02]]) { const tx = hp[0] + o * h; P.poly([[tx - 0.05 * h, hp[1] - 0.045 * h], [tx + 0.05 * h, hp[1] - 0.045 * h], [tx + 0.058 * h, hp[1] + 0.07 * h], [tx, hp[1] + 0.1 * h], [tx - 0.058 * h, hp[1] + 0.07 * h]], sh(steel, k), 0.5); P.l(tx - 0.03 * h, hp[1] - 0.03 * h, tx - 0.035 * h, hp[1] + 0.05 * h, 0.9, sh(steel, 0.4)); }
+    P.l(hp[0] - 0.12 * h, hp[1] - 0.045 * h, hp[0] + 0.13 * h, hp[1] - 0.045 * h, 1.4, t3 ? gold : '#4a3626');
+    K2.plateAt(P, ch[0], ch[1] - 0.01 * h, 0.165 * h, 0.125 * h, 0.08, steel); P.curve(ch[0] + 0.05 * h, ch[1] - 0.11 * h, ch[0] + 0.075 * h, ch[1], ch[0] + 0.045 * h, ch[1] + 0.09 * h, 1, sh(steel, 0.6)); P.curve(ch[0] - 0.12 * h, ch[1] + 0.045 * h, ch[0] + 0.02 * h, ch[1] + 0.12 * h, ch[0] + 0.14 * h, ch[1] + 0.03 * h, 1, t3 ? gold : sh(steel, -0.48));
+    if (!t2) for (const [dx, dy] of [[-0.08, -0.02], [0.08, 0.04], [-0.02, 0.06]]) { P.e(ch[0] + dx * h, ch[1] + dy * h, 1.4, 1, '#8a4a22'); P.px(ch[0] + dx * h - 0.5, ch[1] + dy * h - 0.5, '#c07a3a'); } // rust
+    if (t3) { P.e(ch[0] + 0.03 * h, ch[1] - 0.01 * h, 1.9, 1.9, gold); P.e(ch[0] + 0.03 * h, ch[1] - 0.01 * h, 1.2, 1.2, soul); }
+    P.mus(shF[0], shF[1], 0.075 * h, 0.058 * h, 0, far, 0.5); P.er(ch[0] + 0.03 * h, ch[1] - 0.125 * h, 0.06 * h, 0.028 * h, 0, dark); P.l(ch[0], ch[1] - 0.13 * h, ch[0] + 0.06 * h, ch[1] - 0.13 * h, 1, soul); // the empty collar
+    // the great helm: a domed crown, a visor slit with the light behind it, breaths, an open rim
+    if (t2) P.poly(t3 ? [[x + hr * 0.2, y - hr * 1.0], [x - hr * 0.1, y - hr * 2.1], [x - hr * 1.2, y - hr * 2.0], [x - hr * 2.0, y - hr * 0.9], [x - hr * 1.7, y + hr * 0.4], [x - hr * 1.1, y - hr * 0.5]] : [[x + hr * 0.5, y - hr * 1.05], [x + hr * 0.1, y - hr * 1.75], [x - hr * 0.8, y - hr * 1.6], [x - hr * 1.15, y - hr * 0.5]], t3 ? '#c0282e' : '#5a6270', 0.5);
+    if (t3) P.curve(x - hr * 0.1, y - hr * 1.85, x - hr * 1.3, y - hr * 1.7, x - hr * 1.6, y - hr * 0.5, 1, '#ec6a60');
+    P.poly([[x - hr * 1.0, y + hr * 0.95], [x - hr * 1.1, y - hr * 0.5], [x - hr * 0.5, y - hr * 1.15], [x + hr * 0.6, y - hr * 1.1], [x + hr * 1.1, y - hr * 0.4], [x + hr * 1.25, y + hr * 0.25], [x + hr * 0.8, y + hr * 1.05], [x - hr * 0.2, y + hr * 1.15]], sh(steel, -0.28), 0.6); P.mus(x - hr * 0.2, y - hr * 0.42, hr * 0.85, hr * 0.7, -0.15, steel, 0, 0.5);
+    P.p([[x - hr * 0.2, y - hr * 0.16], [x + hr * 1.12, y - hr * 0.2], [x + hr * 1.18, y + hr * 0.2], [x - hr * 0.1, y + hr * 0.2]], dark); P.l(x - hr * 0.95, y - hr * 0.3, x + hr * 1.05, y - hr * 0.36, 1, trim); P.p([[x + hr * 0.05, y + hr * 0.3], [x + hr * 1.2, y + hr * 0.3], [x + hr * 0.75, y + hr * 0.95], [x + hr * 0.1, y + hr * 0.95]], sh(steel, 0.06)); for (const k of [0.35, 0.7]) P.px(x + hr * k, y + hr * 0.58, dark);
     // sword arm
-    const atk = pose.atk || 0, a = atk === 1 ? -2.6 : atk === 2 ? 1.3 : -sw * 0.3 + 0.3;
-    const sh0 = [16, chestY - 6], el = J(sh0[0], sh0[1], 14, a), hd = J(el[0], el[1], 14, a + 0.3);
-    block(P, sh0[0], sh0[1], 12, 10, steel); limb(P, sh0[0], sh0[1], el[0], el[1], 7, steel); limb(P, el[0], el[1], hd[0], hd[1], 6, steel);
-    if (!pose.unarmed) { const L = tier >= 3 ? 34 : 28, [tx, ty] = J(hd[0], hd[1], L, a + 0.3 + PI); P.l(hd[0], hd[1], tx, ty, tier >= 3 ? 4 : 3, '#dfe4ea'); P.l(hd[0], hd[1], tx, ty, 1, '#ffffff'); const n = Math.atan2(ty - hd[1], tx - hd[0]) + PI / 2; P.l(hd[0] - Math.cos(n) * 6, hd[1] - Math.sin(n) * 6, hd[0] + Math.cos(n) * 6, hd[1] + Math.sin(n) * 6, 2.4, tier >= 3 ? '#e8c040' : '#6a5a3a'); }
-    block(P, hd[0], hd[1], 9, 8, steel);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    A.finish(c, { seed: 13 + (pose.walk || 0), noise: 0.06 });
-    return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + 4 * S), y: Math.round(oy + hy * S), r: Math.round(12 * S) } };
+    if (!pose.unarmed) { const a = m.wa, dx = Math.cos(a), dy = Math.sin(a), L = (t3 ? 0.48 : 0.42) * h, w = t3 ? 1.5 : 1.2, at = (l, s = 0) => [hdN[0] + dx * l - dy * s, hdN[1] + dy * l + dx * s]; P.poly([at(1, -w), at(L * 0.85, -w * 0.9), at(L), at(L * 0.85, w * 0.9), at(1, w)], t2 ? '#aab2be' : '#8e8a86', 0.5); P.l(...at(1.5, -w * 0.5), ...at(L * 0.85, -w * 0.45), 1, '#f6faff'); P.l(...at(1.2, -0.085 * h), ...at(1.2, 0.085 * h), 1.5, t3 ? gold : '#6a5a3a'); P.l(...at(-2.4), ...at(0), 1.3, '#4a3020'); }
+    K2.armOf(P, shN, elN, hdN, 0.052 * h, steel, sh(steel, 0.05), q, { cuff: sh(steel, 0.12) }); P.mus(elN[0], elN[1], 0.048 * h, 0.045 * h, 0, sh(steel, 0.12), 0.4, 0.5);
+    K2.plateAt(P, shN[0] + 0.005 * h, shN[1] + 0.03 * h, 0.07 * h, 0.045 * h, 0.1, sh(steel, -0.12)); K2.plateAt(P, shN[0], shN[1] - 0.01 * h, 0.088 * h, 0.062 * h, 0.05, steel, t3 ? gold : null);
+    A.finish(c, { seed: 13 + (pose.walk || 0), noise: 0.05, grad: 0.1 });
+    const lit = (a, b, cc) => { g.fillStyle = cc; g.fillRect(Math.round(a), Math.round(b), 1, 1); }; for (let k = 0; k < 4; k++) lit(x + hr * (0.02 + k * 0.3), y - hr * 0.02, k === 1 || k === 3 ? '#e8fbff' : soul); lit(hp[0] + 1, hp[1] - 0.085 * h, soul); lit(hp[0] - 1, hp[1] - 0.085 * h, sh(soul, -0.2));
+    return { c, ax: cx, ay: fy, h, face: { x: cx + x + hr * 0.3, y: fy + y, r: hr * 1.4 }, joints: m.joints };
   }
 
-  // ---------- ELEMENTALS: a torso with arms riding a body of its element, bigger and crowned at higher tiers ----------
+  // ---------- ELEMENTALS: hulking bodies of living fire, water, rock and wind, bigger and crowned at higher tiers ----------
   const ELEM = {
     fire_elemental: { cols: ['#7a140a', '#c8320e', '#ff6a1a', '#ffb43a', '#fff0a0'], eye: '#fff8d0', seed: 101 },
     water_elemental: { cols: ['#123a7a', '#1e5aa8', '#2e86d0', '#6ab8ec', '#d8f4ff'], eye: '#e8ffff', seed: 131 },
@@ -692,80 +686,78 @@
     air_elemental: { cols: ['#4a6480', '#7a98b4', '#a8c4dc', '#d8e8f4', '#ffffff'], eye: '#7af0ff', seed: 171 },
   };
   function elemental(key, pose, tier) {
-    const E = ELEM[key], H = Math.round(35 * (1 + (tier - 1) * 0.15)), S = H / 100, W = Math.ceil(H * 1.7) + 8, Hc = Math.ceil(H * 1.45) + 8;
-    const [c, g] = A.canvas(W, Hc), P = pen2(g), ox = Math.round(W * 0.45), oy = Hc - 3;
+    const E = ELEM[key], fire = key === 'fire_elemental', water = key === 'water_elemental', earth = key === 'earth_elemental', air = key === 'air_elemental', t2 = tier >= 2, t3 = tier >= 3;
+    const H = Math.round(37 * (1 + (tier - 1) * 0.13)), S = H / 100, q = 1.1 / S, W = Math.ceil(H * 2.05) + 8, Hc = Math.ceil(H * 1.55) + 8, [c, g] = A.canvas(W, Hc), P = pen2(g), ox = Math.round(W * 0.45), oy = Hc - 3;
     g.translate(ox, oy); g.scale(S, S);
-    const f = (pose.walk || 0) + (pose.atk || 0) * 4, R = A.rng(E.seed + f * 17), [c0, c1, c2, c3, c4] = E.cols;
-    VEIN = key === 'earth_elemental' ? { g, col: tier >= 3 ? '#d060ff' : '#9a50d8', q: 1.1 / S, dens: tier * 0.4 } : null; // amethyst veins ride on each rock
-    const atk = pose.atk || 0, sway = Math.sin(f * PI / 2) * 3, chestY = -62, cx = atk === 2 ? 4 : atk === 1 ? -3 : 0;
-    // body column (the element itself, no legs)
-    if (key === 'fire_elemental') { for (let i = 0; i < 7; i++) flame(P, -10 + i * 3.5 + sway * 0.3, 0, 16 + R() * 12, E.seed + i + f * 7); for (let i = 0; i < 5; i++) flame(P, -8 + i * 4, -22, 22 + R() * 10, E.seed + 50 + i + f * 7); }
-    else if (key === 'water_elemental') { // a surging column of water on a curling, foaming wave
-      const col = (pts, cc) => P.p(pts.map(([x, y]) => [x + sway * (-y / 44) * 0.6, y]), cc);
-      col([[-22, 0], [-15, -24], [-6, -45], [9, -45], [17, -24], [24, 0]], c0); col([[-19, 0], [-13, -23], [-5, -42], [8, -42], [14, -22], [20, 0]], c1);
-      col([[-14, 0], [-9, -21], [-2, -39], [6, -38], [10, -20], [13, 0]], c2); col([[-10, -4], [-7, -20], [-2, -34], [1, -33], [-2, -18], [-4, -4]], c3); // lit core of the current
-      for (let i = 0; i < 5; i++) { const yy = -5 - i * 8, w = 15 - i * 2; P.l(-w + sway * 0.4, yy + 1.5, -w * 0.2 + sway * 0.4, yy - 1, 1.1, c4); P.l(w * 0.3 + sway * 0.4, yy - 0.5, w + sway * 0.4, yy + 1.5, 0.9, c3); } // flow lines
-      P.p([[-27, 0], [-24, -7], [-17, -11], [-10, -8], [-12, -4], [-4, -3], [4, -8], [10, -11], [17, -9], [24, -5], [29, 0]], c2); // the wave at its base
-      P.p([[-24, -6], [-17, -10], [-11, -8], [-15, -6]], c4); P.p([[8, -10], [16, -9], [22, -5], [14, -6]], c4); // curling crests
-      for (let i = 0; i < 9; i++) P.e(-24 + i * 6, -1 - (i % 2), 2.2, 1.3, i % 2 ? '#ffffff' : c4); // foam
-      for (let i = 0; i < 7; i++) { const bx = -11 + R() * 22, by = -8 - R() * 34; P.e(bx, by, 1.3, 1.3, c1); P.px(bx - 0.4, by - 0.4, '#ffffff'); } } // bubbles
-    else if (key === 'earth_elemental') { for (const s of [-1, 1]) chunk(P, 'rock', s * 11 + sway * 0.3, -6, 15, 12, c1, E.seed + s + 3); chunk(P, 'rock', -1, -14, 32, 20, c2, E.seed + 5); chunk(P, 'rock', 0, -34, 30, 24, c2, E.seed + 6); for (let i = 0; i < 6; i++) P.e(-14 + R() * 28, -2 - R() * 6, 1.2, 0.9, c0); }
-    else { // a spinning vortex that tapers to a point: alternating bands, gaps, streaks and caught leaves
-      for (let i = 0; i < 9; i++) { const t = i / 8, yy = -2 - i * 5.6, w = 2.5 + t * t * 19 + t * 4, xo = Math.sin(i * 0.9 + f * 1.3) * 3.5 * (1 - t * 0.5);
-        P.e(xo + 0.6, yy + 0.8, w, 3.2, c0); P.e(xo, yy, w, 3, i % 2 ? c2 : c3); P.e(xo - w * 0.25, yy - 1, w * 0.55, 1.3, c4); // band
-        P.l(xo - w - 2, yy + 1, xo - w * 0.2, yy - 2.2, 0.8, c4); P.l(xo + w * 0.3, yy + 2, xo + w + 3, yy + 0.5, 0.7, c3); } // streaks
-      for (let i = 0; i < 4 + tier; i++) { const a = R() * PI * 2, rr = 8 + R() * 16, lx = Math.cos(a + f) * rr, ly = -8 - R() * 40; P.e(lx, ly, 1.6, 0.9, i % 3 ? '#6a9a3a' : '#a8803a'); } } // leaves and grit
-    // torso
-    if (key === 'earth_elemental') { chunk(P, 'rock', cx, chestY, 36, 28, c3, E.seed + 7); for (let i = 0; i < 2 + tier; i++) { const xx = cx - 13 + i * 7, tall = 9 + (i % 2) * 5 + tier * 2; P.p([[xx - 2.6, chestY - 9], [xx, chestY - 9 - tall], [xx + 2.6, chestY - 9]], '#5a2a8a'); P.p([[xx - 1.4, chestY - 9], [xx, chestY - 8 - tall], [xx + 0.6, chestY - 9]], E.eye); } }
-    else if (key === 'water_elemental') { // a churning orb of water: deep core, bright rim, a swirl of current
-      ball(P, cx, chestY, 17, 15, c1, 0.3); ball(P, cx + 1, chestY - 1, 12.5, 11, c2, 0.34);
-      for (let i = 0; i < 3; i++) { const r0 = 6 + i * 3.6; let px = null, py = null; for (let k = 0; k <= 6; k++) { const t = -0.6 + k * 0.45 + f * 0.3 + i, X = cx + Math.cos(t) * r0, Y = chestY + Math.sin(t) * r0 * 0.8; if (px != null) P.l(px, py, X, Y, 1.1, i % 2 ? c4 : c3); px = X; py = Y; } }
-      P.e(cx - 7, chestY - 8, 4, 2, c4); }
-    else if (key === 'air_elemental') { // a knot of cloud: puffs lit from above, wind threading through
-      for (const [dx, dy, rx, ry, cc] of [[-9, 3, 9, 8, c1], [8, 4, 9, 8, c1], [-6, -6, 10, 8, c2], [7, -5, 10, 8, c2], [0, 2, 12, 10, c2], [-3, -9, 8, 6, c3], [5, -10, 7, 5, c3]]) ball(P, cx + dx, chestY + dy, rx, ry, cc, 0.4, -0.25);
-      P.l(cx - 16, chestY + 2, cx + 14, chestY - 3, 1, c4); P.l(cx - 12, chestY + 8, cx + 10, chestY + 5, 0.8, c3); }
-    else { ball(P, cx, chestY, 17, 15, c2); ball(P, cx + 1, chestY - 1, 12, 11, c3); if (key === 'fire_elemental') { for (let i = 0; i < 3; i++) flame(P, cx - 10 + i * 10, chestY - 10, 14, E.seed + 80 + i + f * 3); ball(P, cx + 1, chestY, 6, 6, c4); } }
-    // arms
-    const a = atk === 1 ? -2.4 : atk === 2 ? 1.2 : 0.25 + Math.sin(f) * 0.1, shN = [cx + 15, chestY - 6], el = J(shN[0], shN[1], 16, a), hd = J(el[0], el[1], 15, a + 0.25);
-    const shF = [cx - 14, chestY - 6], elF = J(shF[0], shF[1], 16, -0.2 - Math.sin(f) * 0.1), hdF = J(elF[0], elF[1], 14, 0);
-    if (key === 'earth_elemental') { chunk(P, 'rock', (shF[0] + hdF[0]) / 2, (shF[1] + hdF[1]) / 2, 12, 18, c1, E.seed + 8); chunk(P, 'rock', hdF[0], hdF[1], 15, 14, c1, E.seed + 9); }
-    else if (key === 'air_elemental' || key === 'water_elemental') { seg(P, shF[0], shF[1], elF[0], elF[1], 5.5, 4.2, c1, 0); seg(P, elF[0], elF[1], hdF[0], hdF[1], 4.2, 2.6, c1, 0); ball(P, hdF[0], hdF[1], 4.6, 4.6, c2, 0.4); }
-    else { limb(P, shF[0], shF[1], elF[0], elF[1], 9, c1); limb(P, elF[0], elF[1], hdF[0], hdF[1], 8, c1); ball(P, hdF[0], hdF[1], 6, 6, c2); }
-    // head
-    const hx = cx + 6, hy = chestY - 21;
-    if (key === 'water_elemental') { P.p([[hx - 4, hy - 8], [hx - 16 - sway, hy - 4], [hx - 22 - sway, hy + 4], [hx - 15, hy + 1], [hx - 8, hy + 6]], c1); P.p([[hx - 4, hy - 7], [hx - 14 - sway, hy - 3], [hx - 19 - sway, hy + 2], [hx - 9, hy + 2]], c3); } // a wave sweeping back like hair
-    if (key === 'earth_elemental') chunk(P, 'rock', hx, hy, 17, 14, c3, E.seed + 10);
-    else if (key === 'air_elemental') { ball(P, hx - 2, hy + 1, 9, 8.5, c2, 0.36, -0.22); ball(P, hx + 2, hy - 2, 7, 7, c3, 0.4, -0.2); for (let i = 0; i < 3; i++) P.l(hx - 9, hy - 4 + i * 3.4, hx - 20 - i * 3 - f, hy - 7 + i * 4.5, 1, c4); }
-    else { ball(P, hx, hy, 9, 9.5, c2); ball(P, hx + 1, hy - 1, 6.5, 7, c3); }
-    if (key === 'fire_elemental') for (let i = 0; i < 3; i++) flame(P, hx - 6 + i * 6, hy - 4, 12 + tier * 2, E.seed + 90 + i + f * 5);
-    if (key === 'air_elemental') for (let i = 0; i < 4; i++) P.l(hx - 8, hy - 6 + i * 3, hx - 18 - i * 3 - f, hy - 8 + i * 4, 1.2, c4);
-    P.e(hx + 2, hy - 1, 2.2, 1.6, E.eye); P.e(hx + 6.5, hy - 1, 2, 1.5, E.eye); P.px(hx + 2.4, hy - 1, '#ffffff');
-    P.l(hx + 1, hy + 4, hx + 7, hy + 3.5, 0.8, sh(c1, -0.4));
-    // crown of the element at tier 2 / 3
-    if (tier >= 2) {
-      const n = tier >= 3 ? 7 : 4;
-      for (let i = 0; i < n; i++) { const xx = hx - 7 + i * (14 / (n - 1)), tall = 4 + (i % 2 ? 3 : 6) + (tier >= 3 ? 3 : 0);
-        if (key === 'fire_elemental') flame(P, xx, hy - 8, tall + 4, E.seed + 120 + i + f);
-        else if (key === 'water_elemental') P.p([[xx - 1.6, hy - 8], [xx, hy - 8 - tall], [xx + 1.6, hy - 8]], c4);
-        else if (key === 'earth_elemental') P.p([[xx - 2, hy - 6], [xx, hy - 6 - tall], [xx + 2, hy - 6]], tier >= 3 ? '#e070ff' : '#b8a084');
-        else if (i === 0) { for (let k = 0; k < (tier >= 3 ? 3 : 2); k++) { let px = null, py = null; for (let m = 0; m <= 8; m++) { const t = m * 0.8 + k * 2 + f * 0.5, X = hx + Math.cos(t) * (9 + k * 2.5), Y = hy - 10 - k * 2.5 + Math.sin(t) * 2.4; if (px != null) P.l(px, py, X, Y, 1.1, k % 2 ? c3 : c4); px = X; py = Y; } } // halo of whirling wind
-          if (tier >= 3) bolt(P, hx - 3, hy - 14, hx + 7, hy - 26, 9 + f, 0.6, '#eaffff'); } }
-      if (key === 'water_elemental' && tier >= 3) for (let i = 0; i < 7; i++) P.e(hx - 7 + i * (14 / 6), hy - 9, 1, 1, '#ffffff'); // frosted tips: the icy wave
+    const wk = pose.walk || 0, atk = pose.atk || 0, f = wk + atk * 4, w1 = Math.sin(wk * PI / 2), w2 = Math.cos(wk * PI / 2), [c0, c1, c2, c3, c4] = E.cols, lean = atk === 2 ? 7 : atk === 1 ? -4 : 0;
+    const cx = lean, cy = -63 + (earth ? 0 : w2 * 1.4) + (atk === 2 ? 2 : 0), shN = [cx + (earth ? 8 : air ? 13 : 7), cy - (earth ? 5 : air ? 8 : 6)], shF = [cx - 17, cy - 8], UL = earth ? 22 : 20, FL = earth ? 21 : 19;
+    const hdN = atk === 1 ? [shN[0] - 12, shN[1] - 28] : atk === 2 ? [shN[0] + 34, shN[1] + 12] : [shN[0] + (earth ? 14 : air ? 11 : 17) - w1 * 5, shN[1] + (earth ? 34 : air ? 31 : 29)], hdF = atk === 1 ? [shF[0] + 18, shF[1] + 24] : atk === 2 ? [shF[0] - 9, shF[1] + 32] : [shF[0] - 3 + w1 * 5, shF[1] + (earth ? 37 : 32)];
+    const elN = ik(shN, hdN, UL, FL, -1), elF = ik(shF, hdF, UL, FL, -1), hx = cx + (earth ? 13 : air ? 7 : 9), hy = cy - (earth ? 25 : 24), R = A.rng(E.seed + f * 17);
+    // a glowing body: the same masses drawn again and again, smaller and hotter toward the light
+    const nest = (parts, cols, ks) => cols.forEach((col, i) => { const k = ks[i], d = (1 - k) * 0.28; for (const p of parts) { if (p.length === 6) cap(P, p[0] - p[4] * d, p[1] - p[4] * d, p[2] - p[5] * d, p[3] - p[5] * d, p[4] * k + (i ? 0 : q * 0.6), p[5] * k + (i ? 0 : q * 0.6), col); else P.er(p[0] - p[2] * d, p[1] - p[3] * d, p[2] * k + (i ? 0 : q * 0.6), p[3] * k + (i ? 0 : q * 0.6), p[4] || 0, col); } });
+    const tongue = (x, y, w, h, ln, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x - w * 1.2 + ln * 0.1, y - h * 0.5, x + ln, y - h); g.quadraticCurveTo(x + w * 0.5 + ln * 0.3, y - h * 0.55, x + w, y); g.quadraticCurveTo(x, y + w * 0.6, x - w, y); g.fill(); };
+    const blaze = (x, y, w, h, ln) => { tongue(x, y, w, h, ln, c1); tongue(x, y, w * 0.7, h * 0.72, ln * 0.7, c2); tongue(x, y, w * 0.4, h * 0.45, ln * 0.4, c3); };
+    const armP = (s, e, d, k) => [[s[0], s[1], e[0], e[1], 8.5 * k, 6.4 * k], [e[0], e[1], d[0], d[1], 7 * k, 6 * k], [s[0], s[1], 10 * k, 9.4 * k], [d[0], d[1] + 1, 8.6 * k, 8 * k]];
+    const lo = [0.98, 0.8, 0.54], KS = [1, 0.82, 0.58, 0.3];
+    if (fire) {
+      for (const [x, h, l] of [[-12, 28, -10], [-3, 34, -12], [6, 26, -5]]) blaze(cx * 0.5 + x + w1 * 2, cy + 6 - 10, 7, h * 0.95 + (x + f * 5) % 4, l - w1 * 3); // flames streaming off its back
+      nest(armP(shF, elF, hdF, 0.95), [c0, sh(c0, 0.12), c1], lo);
+      for (const [x, h, l] of [[-9, 40, -13], [11, 36, 12], [-14, 24, -9], [16, 20, 8]]) blaze(x * 0.8, -1, 8, h + ((f + x) & 3) * 1.6, l + w1 * 3); // it stands on a leaping fire, not on legs
+      nest([[1 + w1 * 1.5, -6, cx * 0.7, cy + 16, 8, 13]], [c0, c1, c2, c3], KS); for (const [x, h, l] of [[-8, 24, 4], [8, 27, -4], [0, 32, 3]]) blaze(x, 0, 7, h + ((f + x) & 1) * 4, l - w1 * 3);
+      { const b = [-9, -3, 4, 10]; b.forEach((x, k) => tongue(x, k % 3 ? 0 : -2, 4.6, 9 + ((k + f) % 2) * 4, (k - 1.5) * 2, k % 2 ? c4 : c3)); }
+      nest([[cx - 4, cy + 1, 19, 16.5, 0.1], [cx + 6, cy - 2, 14, 13, 0], [cx, cy + 13, 11.5, 10, 0]], [c0, c1, c2, c3], KS); P.er(cx + 4, cy - 1, 7, 6.4, 0, c3); P.er(cx + 4, cy - 1, 4.6, 4.2, 0, c4); P.er(cx + 3.4, cy - 1.6, 2.4, 2, 0, '#ffffff'); // the furnace in its chest
+      for (const [a, b, d, e] of [[-13, -7, -6, 1], [-10, 6, -3, 11], [12, 8, 7, 13]]) P.l(cx + a, cy + b, cx + d, cy + e, q * 0.8, c0);
+      nest(armP(shN, elN, hdN, 1), [c0, c1, c2, c3], KS); blaze(shN[0] - 3, shN[1] - 5, 5, 14 + (f % 2) * 3, -5); blaze(hdN[0] - 2, hdN[1] - 3, 5, 11 + tier * 2, -4 - w1); for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 4, hdN[0] + k + 1, hdN[1] + 8, q * 0.8, c0);
+      for (const [dx, h, l] of [[-7, 19, -9], [-1, 25 + tier * 2, -7], [5, 17, -2]]) blaze(hx + dx, hy - 2, 5.4, h + ((f + dx) & 1) * 3, l - w1 * 2);
+      nest([[hx, hy, 9.6, 10, 0], [hx + 3, hy + 5, 6.8, 5.6, 0]], [c0, c1, c2, c3], [1, 0.84, 0.6, 0.3]);
+      if (t2) for (const s of [-1, 1]) { const b = hx + (s < 0 ? -6 : 6); P.p([[b - 3, hy - 5], [b + s * 9 - 2, hy - 13], [b + s * 9, hy - 23 - tier * 2], [b + s * 4, hy - 13], [b + 2.6, hy - 7]], '#2a0a08'); P.l(b, hy - 7, b + s * 6.5, hy - 14, q * 0.9, '#7a3020'); } // horns of cinder
+      if (t3) for (let i = 0; i < 5; i++) tongue(hx - 8 + i * 4, hy - 8, 2.2, 9 + (i % 2) * 6, (f + i) % 2 ? 1 : -1, i % 2 ? c4 : c3);
+      P.p([[hx - 1, hy - 2.6], [hx + 5.4, hy - 0.4], [hx + 4, hy + 2.2], [hx - 0.4, hy + 1.2]], '#3a0804'); P.p([[hx + 7, hy - 0.4], [hx + 11, hy - 2.6], [hx + 10.5, hy + 1], [hx + 7.4, hy + 2]], '#3a0804'); P.p([[hx + 0.5, hy + 5.4], [hx + 9.6, hy + 4.6], [hx + 8, hy + 8.6 + (atk === 2 ? 3 : 0)], [hx + 2, hy + 8.8 + (atk === 2 ? 3 : 0)]], '#5a0e06'); for (const k of [2.6, 6.4]) P.p([[hx + k - 1.2, hy + 5], [hx + k, hy + 7.4], [hx + k + 1.2, hy + 5]], c4);
+    } else if (water) {
+      nest(armP(shF, elF, hdF, 0.95), [c0, sh(c0, 0.1), c1], lo);
+      g.fillStyle = c0; const wave = (y0, w, col, dx) => { g.fillStyle = col; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(-w * 1.05 + dx, y0 * 0.7, -w * 0.62 + dx, y0 * 0.75); g.quadraticCurveTo(-w * 0.35, y0 * 0.3, -w * 0.1, y0 * 0.55); g.quadraticCurveTo(w * 0.2, y0 * 0.25, w * 0.5 + dx, y0); g.quadraticCurveTo(w * 1.0 + dx, y0 * 0.95, w * 0.98 + dx, y0 * 0.45); g.quadraticCurveTo(w * 1.05, 0, w * 1.1, 0); g.fill(); };
+      const col = (k, cc, o = 0) => { g.fillStyle = cc; g.beginPath(); g.moveTo(-20 * k + o, 0); g.quadraticCurveTo(-13 * k + o + w1 * 3, -22, cx - 12 * k + o, cy + 10); g.lineTo(cx + 13 * k + o, cy + 10); g.quadraticCurveTo(14 * k + o + w1 * 3, -20, 22 * k + o, 0); g.fill(); };
+      col(0.9, c0); col(0.8, c1); col(0.6, c2, -2); col(0.3, c3, -4); for (let i = 0; i < 4; i++) { const y = -10 - i * 9; g.strokeStyle = i % 2 ? c3 : c4; g.lineWidth = q * 0.9; g.beginPath(); g.moveTo(-13 + w1 * 2, y + 4); g.quadraticCurveTo(0 + w1 * 3, y + 7, 12 + w1 * 2, y - 2); g.stroke(); } // the current winding up its body
+      { const curl = (s2, k, cc) => { g.fillStyle = cc; g.beginPath(); g.moveTo(-2 * s2, 0); g.quadraticCurveTo(12 * s2, -6 * k, 17 * s2 * k, -19 * k + w1 * s2); g.quadraticCurveTo(22 * s2 * k, -30 * k + w1 * s2, 31 * s2 * k, -24 * k); g.quadraticCurveTo(34 * s2 * k, -18 * k, 28 * s2 * k, -17 * k); g.quadraticCurveTo(29 * s2 * k, -21 * k, 25 * s2 * k, -19 * k); g.quadraticCurveTo(22 * s2, -8 * k, 29 * s2, 0); g.fill(); }; for (const s2 of [-1, 1]) { curl(s2, 1.05, c0); curl(s2, 0.94, c2); curl(s2, 0.72, c3); P.e(27 * s2, -23, 2.6, 1.8, '#ffffff'); P.e(21 * s2, -22, 2, 1.6, c4); } } wave(-9, 24, c2, w1 * 2); wave(-5.5, 22, c3, w1 * 2); for (let i = 0; i < 8; i++) P.e(-24 + i * 7 + w1, -1.4 - (i % 2) * 1.4, 2.6, 1.7, i % 2 ? '#ffffff' : c4);
+      nest([[cx - 4, cy + 1, 19, 16, 0.1], [cx + 6, cy - 2, 14, 13, 0], [cx, cy + 13, 12, 9, 0]], [c0, c1, c2, c3], [1, 0.86, 0.62, 0.26]);
+      { let px2 = null; for (let k = 0; k <= 16; k++) { const a = k * 0.62 + f * 0.5, r0 = 1.5 + k * 0.72, p = [cx + 4 + Math.cos(a) * r0, cy + 1 + Math.sin(a) * r0 * 0.85]; if (px2) P.l(px2[0], px2[1], p[0], p[1], q * 0.9, k % 5 < 3 ? c4 : c3); px2 = p; } } // the whirlpool in its chest
+      P.er(cx - 11, cy - 9, 5, 2.4, -0.5, c4);
+      nest(armP(shN, elN, hdN, 1), [c0, c1, c2, c3], [1, 0.84, 0.58, 0.24]); for (const p of [shN, elN, hdN]) P.er(p[0] - 3, p[1] - 4, 2.6, 1.5, -0.4, c4); if (t2) for (const k of [-0.6, 0.2, 1]) P.p([[shN[0] + k * 6 - 2, shN[1] - 6], [shN[0] + k * 9 - 3, shN[1] - 15 - tier], [shN[0] + k * 6 + 2, shN[1] - 6]], c4); for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 3, hdN[0] + k + 1, hdN[1] + 8, q * 0.8, c0);
+      const cr = (k, cc, o) => { g.fillStyle = cc; g.beginPath(); g.moveTo(hx + 7, hy - 7 * k); g.quadraticCurveTo(hx - 2, hy - 20 * k, hx - 17 * k - w1 * 2, hy - 13 * k + o); g.quadraticCurveTo(hx - 25 * k - w1 * 2, hy - 8 * k + o, hx - 21 * k - w1 * 2, hy + 2 + o); g.quadraticCurveTo(hx - 15 * k, hy - 5 + o, hx - 9 * k, hy + 2); g.fill(); };
+      cr(1.12, c0, 0); cr(1, c1, 0); cr(0.8, c2, -1); nest([[hx, hy, 9.6, 9.8, 0], [hx + 3.4, hy + 5, 6.6, 5.2, 0]], [c0, c1, c2, c3], [1, 0.86, 0.62, 0.28]); g.strokeStyle = '#ffffff'; g.lineWidth = q; g.beginPath(); g.moveTo(hx + 4, hy - 9); g.quadraticCurveTo(hx - 4, hy - 17, hx - 16 - w1 * 2, hy - 11); g.stroke(); P.e(hx - 18 - w1 * 2, hy - 4, 2.2, 2, '#ffffff'); // a breaking wave for hair
+      if (t2) for (let i = 0; i < (t3 ? 5 : 3); i++) { const b = hx - 7 + i * (t3 ? 3.8 : 6), tl = (t3 ? 13 : 8) + (i % 2) * 4; P.p([[b - 2.4, hy - 7], [b, hy - 8 - tl], [b + 2.4, hy - 7]], c3); P.p([[b - 1.4, hy - 7], [b, hy - 8 - tl], [b, hy - 7]], '#ffffff'); } // a crown of ice
+      for (let i = 0; i < 4; i++) { const p = lerp(hdN, elN, R()); P.e(p[0] + 4, p[1] + 9 + R() * 8, 1.4, 2, c3); }
+      P.p([[hx - 0.5, hy - 2.4], [hx + 5.2, hy - 0.4], [hx + 4, hy + 2], [hx, hy + 1.2]], '#0a2452'); P.p([[hx + 7, hy - 0.4], [hx + 10.8, hy - 2.4], [hx + 10.4, hy + 1], [hx + 7.4, hy + 1.8]], '#0a2452'); P.er(hx + 5, hy + 6.6, 3.8, atk === 2 ? 3.4 : 1.4, 0, '#0a2452');
+    } else if (earth) {
+      VEIN = { g, col: t3 ? '#d060ff' : '#9a50d8', q: 1.1 / S, dens: tier * 0.4 }; const ch = (x, y, w, h, col, k) => chunk(P, 'rock', x, y, w, h, col, E.seed + k);
+      const stp = atk === 2 ? [9, -8] : atk === 1 ? [2, -5] : [w1 * 8, -w1 * 8], lift = [Math.max(0, w2) * 3, Math.max(0, -w2) * 3], fN = 11 + stp[0], fF = -12 + stp[1];
+      ch(shF[0] * 0.5 + elF[0] * 0.5, shF[1] * 0.5 + elF[1] * 0.5, 15, 20, c1, 1); ch(elF[0] * 0.5 + hdF[0] * 0.5, elF[1] * 0.5 + hdF[1] * 0.5, 15, 18, c1, 2); ch(hdF[0], hdF[1] + 2, 20, 18, c1, 3);
+      ch(-9 + stp[1] * 0.5, -27, 17, 20, c1, 4); ch(fF + 1, -7 - lift[1], 23, 14, c1, 5); ch(9 + stp[0] * 0.5, -27, 18, 21, c2, 6); ch(fN + 2, -7 - lift[0], 25, 14.5, c2, 7); // stump legs on slab feet
+      ch(cx * 0.6, -40, 30, 18, sh(c2, -0.1), 8); if (t2) for (let i = 0; i < 3 + tier; i++) { const b = cx - 22 + i * 6.5, tl = 12 + (i % 2) * 8 + tier * 2, l = -5 + i * 1.4; P.p([[b - 4, cy - 8], [b + l, cy - 11 - tl], [b + 4, cy - 8]], '#4a1a7a'); P.p([[b - 3, cy - 8], [b + l, cy - 10 - tl], [b + 2.6, cy - 8]], '#9a50d8'); P.p([[b - 3, cy - 8], [b + l, cy - 10 - tl], [b - 0.4, cy - 8]], '#e4b0ff'); } // amethysts breaking out of its back
+      ch(cx - 9, cy - 2, 30, 31, c2, 9); ch(cx + 6, cy + 1, 32, 32, c3, 10); ch(cx + 9, cy - 4, 17, 14, c4, 11); ch(cx, cy + 15, 22, 12, c2, 12);
+      for (const [dx, dy, r] of [[-17, -15, 4.4], [-8, -17, 5], [2, -16, 3.6]]) { P.er(cx + dx, cy + dy, r, 2.4, 0, '#33501f'); P.er(cx + dx - 0.6, cy + dy - 0.8, r * 0.75, 1.5, 0, '#6f9e42'); } // moss
+      P.er(cx + 7, cy + 3, 5.4, 6, 0.2, '#2a1240'); P.p([[cx + 3, cy + 3], [cx + 7, cy - 3], [cx + 11, cy + 3], [cx + 7, cy + 9]], '#a050e0'); P.p([[cx + 3, cy + 3], [cx + 7, cy - 3], [cx + 7, cy + 4]], '#ecc4ff'); // the geode at its heart
+      ch((shN[0] + elN[0]) / 2, (shN[1] + elN[1]) / 2 + 2, 16, 21, c2, 15); ch((elN[0] + hdN[0]) / 2, (elN[1] + hdN[1]) / 2, 17, 20, c2, 16); ch(shN[0], shN[1], 24, 20, c3, 17); ch(hdN[0], hdN[1] + 2, 23, 20, c3, 18); for (const k of [-5, 0, 5]) P.l(hdN[0] + k, hdN[1] + 4, hdN[0] + k + 0.6, hdN[1] + 11, q * 0.9, c0);
+      ch(hx - 1, hy + 2, 21, 17, c3, 13); ch(hx + 5, hy + 8, 15, 8, c2, 14); P.p([[hx - 9, hy - 3], [hx + 11, hy - 4], [hx + 12, hy + 0.5], [hx - 7, hy + 1.5]], c1); P.l(hx - 8, hy - 3.4, hx + 10, hy - 4.2, q, c4); P.r(hx, hy + 1, 11, 3, '#1c0f26'); P.l(hx + 1, hy + 8, hx + 11, hy + 7.4, q, c0); // a jutting brow over buried eyes
+      if (t3) for (let i = 0; i < 4; i++) { const b = hx - 6 + i * 4.4, tl = 9 + (i % 2) * 6; P.p([[b - 2.6, hy - 5], [b + (i - 1.5) * 1.4, hy - 6 - tl], [b + 2.6, hy - 5]], '#8a3ac8'); P.p([[b - 2, hy - 5], [b + (i - 1.5) * 1.4, hy - 6 - tl], [b, hy - 5]], '#f0c8ff'); }
+    } else {
+      nest(armP(shF, elF, hdF, 0.9), [c0, sh(c0, 0.15), c1], lo);
+      for (let i = 0; i < 9; i++) { const t = i / 8, y = -1 - i * 5.4, w = 3 + t * t * 13 + t * 6, x = cx * t + Math.sin(i * 0.9 + f * 1.4) * 4 * (1 - t * 0.6); P.er(x, y, w + q * 0.7, 4.4, 0.05, c0); P.er(x - 0.4, y - 0.6, w, 3.6, 0.05, i % 2 ? c1 : c2); P.er(x - w * 0.22, y - 1.2, w * 0.68, 2, 0.05, i % 2 ? c2 : c3); P.er(x - w * 0.4, y - 1.8, w * 0.32, 1, 0.05, c4); if (i % 3 === 1) { g.strokeStyle = c4; g.lineWidth = q * 0.8; g.beginPath(); g.ellipse(x, y, w + 5, 4.2, 0.05, 0.4 + f, 2.6 + f); g.stroke(); } } // the funnel
+      for (let i = 0; i < 3 + tier; i++) { const a = i * 2.1 + f * 1.2, r0 = 13 + (i % 3) * 5; P.er(Math.cos(a) * r0, -10 - i * 7, 2, 1.1, a, i % 2 ? '#7aa84a' : '#b08a48'); } // leaves caught in it
+      const cloud = (x, y, s, far) => nest([[x, y, 10 * s, 8.6 * s], [x - 8 * s, y + 3 * s, 7 * s, 6 * s], [x + 8 * s, y + 3 * s, 6.6 * s, 5.8 * s], [x - 3 * s, y - 5 * s, 7 * s, 6 * s], [x + 5 * s, y - 4 * s, 6 * s, 5 * s]], far ? [c0, sh(c0, 0.15), c1] : [c0, c1, c2, c3], far ? lo : [1, 0.86, 0.66, 0.4]);
+      nest([[cx - 4, cy + 1, 18, 15.5, 0.1], [cx + 6, cy - 2, 14, 12.5, 0], [cx, cy + 12, 11, 9, 0]], [c0, c1, c2, c3], [1, 0.87, 0.68, 0.36]); cloud(shF[0] + 3, shF[1] - 2, 0.85, true);
+      for (let k = 0; k < 3; k++) { g.strokeStyle = k % 2 ? c4 : c1; g.lineWidth = q; g.beginPath(); g.moveTo(cx - 14, cy - 5 + k * 7); g.quadraticCurveTo(cx + 2, cy + 2 + k * 7, cx + 17, cy - 7 + k * 7); g.stroke(); }
+      for (let i = 0; i < 4; i++) { g.strokeStyle = i % 2 ? c2 : c4; g.lineWidth = q * (i === 1 ? 2.4 : 1.6); g.beginPath(); g.moveTo(hx + 2, hy - 8 + i * 3); g.quadraticCurveTo(hx - 12, hy - 14 + i * 4 - w1 * 2, hx - 21 - i * 2, hy - 8 + i * 5 + w1 * 3); g.stroke(); } // hair blown back
+      nest([[hx, hy, 9.4, 9.6, 0], [hx + 3.4, hy + 5, 6.4, 5, 0]], [c0, c1, c2, c3], [1, 0.87, 0.68, 0.4]);
+      P.p([[hx - 2, hy - 3.6], [hx + 5.4, hy - 0.8], [hx + 4.4, hy + 2.4], [hx - 0.8, hy + 1.4]], '#2a4a68'); P.p([[hx + 7, hy - 0.8], [hx + 11, hy - 3.4], [hx + 10.4, hy + 1.4], [hx + 7.4, hy + 2]], '#2a4a68'); P.er(hx + 5.6, hy + 7, 2.6, atk === 2 ? 3.4 : 1.9, 0, '#2a4a68'); // blowing
+      if (t2) for (let k = 0; k < (t3 ? 3 : 2); k++) { g.strokeStyle = k % 2 ? c2 : c4; g.lineWidth = q * 1.3; g.beginPath(); g.ellipse(hx - 0.5, hy - 11 - k * 3.4, 10 + k * 3, 3, -0.08, f + k, f + k + 4.6); g.stroke(); } if (t3) bolt(P, hx - 2, hy - 17, hx + 8, hy - 32, 9 + f, 0.8, '#eaffff'); // a halo of whirling wind
+      nest(armP(shN, elN, hdN, 0.94), [c0, c1, c2, c3], [1, 0.85, 0.64, 0.34]); cloud(shN[0], shN[1] - 1, 0.95, false); for (let k = 0; k < 2; k++) { const p = lerp(elN, hdN, 0.35 + k * 0.4); g.strokeStyle = c4; g.lineWidth = q * 0.9; g.beginPath(); g.ellipse(p[0], p[1], 10, 3.6, ang(elN, hdN) + PI / 2, 0.2, 2.9); g.stroke(); } for (const k of [-3, 0.5, 4]) P.l(hdN[0] + k, hdN[1] + 3, hdN[0] + k + 1, hdN[1] + 7.4, q * 0.8, c1);
     }
-    // near arm
-    if (key === 'earth_elemental') { chunk(P, 'rock', shN[0], shN[1], 16, 14, c3, E.seed + 11); chunk(P, 'rock', (shN[0] + el[0]) / 2, (shN[1] + el[1]) / 2, 12, 16, c2, E.seed + 12); chunk(P, 'rock', (el[0] + hd[0]) / 2, (el[1] + hd[1]) / 2, 11, 14, c2, E.seed + 13); chunk(P, 'rock', hd[0], hd[1], 17, 16, c2, E.seed + 14); }
-    else if (key === 'air_elemental' || key === 'water_elemental') { seg(P, shN[0], shN[1], el[0], el[1], 6, 4.6, c2, 0); seg(P, el[0], el[1], hd[0], hd[1], 4.6, 3, c2, 0); ball(P, hd[0], hd[1], 5.2, 5.2, c3, 0.42);
-      if (key === 'air_elemental') for (let k = 0; k < 2; k++) P.l(hd[0] - 6, hd[1] - 3 + k * 4, hd[0] + 6 + k * 2, hd[1] - 5 + k * 5, 0.9, c4); }
-    else { limb(P, shN[0], shN[1], el[0], el[1], 10, c2); limb(P, el[0], el[1], hd[0], hd[1], 9, c2); ball(P, hd[0], hd[1], 6.5, 6.5, c3);
-      if (key === 'fire_elemental') flame(P, hd[0], hd[1], 10 + tier * 2, E.seed + 140 + f); }
-    // swirling particles
-    for (let i = 0; i < 6 + tier * 3; i++) { const aa = R() * PI * 2, rr = 18 + R() * 16; P.e(cx + Math.cos(aa) * rr, chestY + Math.sin(aa) * rr * 0.8, 1, 1, i % 2 ? c4 : c3); }
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    VEIN = null;
-    A.finish(c, { seed: E.seed + f, noise: key === 'earth_elemental' ? 0.16 : 0.07, grad: 0.06, outline: key === 'fire_elemental' ? '#3a0804' : key === 'water_elemental' ? '#081a3a' : key === 'air_elemental' ? '#23344a' : undefined });
-
-    return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + hx * S), y: Math.round(oy + hy * S), r: Math.round(10 * S) },
-      grip: [hd[0] * S, hd[1] * S], gripF: [hdF[0] * S, hdF[1] * S] }; // (the fists, relative to the anchor: where a tree club is held, js/props.js)
+    if (!earth) for (let i = 0; i < 4 + tier * 2; i++) { const a = R() * PI * 2, rr = 24 + R() * 16; P.e(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.9, 1.2, 1.2, i % 2 ? c4 : c3); }
+    g.setTransform(1, 0, 0, 1, 0, 0); VEIN = null;
+    A.finish(c, { seed: E.seed + f, noise: earth ? 0.12 : 0.05, grad: 0.06, outline: fire ? '#3a0804' : water ? '#081a3a' : air ? '#23344a' : undefined });
+    const pt = (X, Y, cc) => { g.fillStyle = cc; g.fillRect(Math.round(ox + X * S), Math.round(oy + Y * S), 1, 1); }, ey = earth ? hy + 2 : hy + 0.2; pt(hx + 2.2, ey, '#ffffff'); pt(hx + 2.2 + 1 / S, ey, E.eye); pt(hx + 9, ey, E.eye);
+        return { c, ax: ox, ay: oy, h: H, face: { x: Math.round(ox + (hx + 2) * S), y: Math.round(oy + hy * S), r: Math.round(12 * S) }, grip: [hdN[0] * S, hdN[1] * S], gripF: [hdF[0] * S, hdF[1] * S] }; // (the fists, relative to the anchor: where a tree club is held, js/props.js)
   }
 
   // ---------- register sprites ----------

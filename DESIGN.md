@@ -626,6 +626,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Boss castles are built in small idle steps on the map and in shops (scenery_castle.js castlePrewarm), so opening a boss fight no longer waits on the castle. Pixel-identical.
 - Snik's golden novelty has more shape to it.
 
+## v0.9.19.21
+
+- Humans, elves and casters redrawn (humans.js shared humanoid): rounded shaded bodies, bent elbows and knees, two legs, cloth folds, a silhouette for each, about 15% taller. The colossus, war elephant and ent are redrawn too.
+- Beasts and demons redrawn with a shared kit (beasts.js A.beastKit, also used by demons.js, so ship the two together): wolves, boars, rats, chimera, spiders, scorpion, minotaur, yeti, werewolf, hellhound, hound rider, Cerberus, Stormhoof, chain devil, Glabrezu, pit fiend, horned devil. Lighter touch-ups for the other small demons.
+- Undead, constructs, aberrations and angels redrawn with a shared kit (undead.js G.Sculpt, also used by giants.js and celestial.js; the vampire's art now lives in undead.js): zombies, skeletons, archers, draugr, vampire, wraith, spectre, plague bearer, necromancers, death knight, animated armor, the four elementals, mind flayer, deva, planetar. Touch-ups for the clay golem, steel construct, brood wyrm and Coinheart Golem.
+- Dragon breath keeps up with biting on a single foe: the foe a dragon is after takes extra breath damage (balance.js BREATH_FOCUS), about 75-80% of the bite's damage per second without armour and 88-96% with armour 30 (it was 16-83%). White T1, blue, black T1/T3 and red T3 dragons give back a little attack so they don't overshoot.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

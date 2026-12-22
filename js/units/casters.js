@@ -50,8 +50,8 @@
     for (let i = 0; i < 2 + T; i++) { const a = ph + i * 2.1, x = ax + Math.cos(a) * (7 + i) * s * 0.9, y = ay - (8 + (i % 3) * 3.5 + Math.sin(a) * 1.5) * s; g.globalAlpha = 0.95; px(g, x, y, EL[i % 4]); g.globalAlpha = 0.5; px(g, x + 1, y, EL[i % 4]); }
     g.restore(); return f;
   }
-  A.register('tempest_mage', (pose, T) => windy(H.humanoid(SPEC.tempest_mage(T), pose), T, pose));
-  A.register('elf_archmage', (pose, T) => arcane(H.humanoid(SPEC.elf_archmage(T), pose), T, pose));
+  A.register('tempest_mage', (pose, T) => windy(H.humanoid(H.look('tempest_mage', T, SPEC.tempest_mage(T)), pose), T, pose));
+  A.register('elf_archmage', (pose, T) => arcane(H.humanoid(H.look('elf_archmage', T, SPEC.elf_archmage(T)), pose), T, pose));
 
   // ---------- unit data ----------
   const U = {

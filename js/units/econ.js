@@ -312,7 +312,7 @@
         : T === 2 ? { top: '#5a5a60', armor: 'chain', tabard: '#a8382a', headgear: 'nasal', offhand: { kind: 'round', col: '#c8a040', rim: STEEL }, weapon: { kind: 'longsword' }, glove: '#5a4030' }
         : { top: '#4a4048', armor: 'brigandine', armorCol: '#8a2a22', headgear: 'kettle', helmCol: STEEL, plume: '#e8c040', weapon: { kind: 'bastard' }, greaves: IRON, glove: STEEL, cape: '#6a2a1a' }),
     };
-    for (const k in SPH) A.register(k, (pose, tier) => H.humanoid(SPH[k](tier), pose), { throwPose: true });
+    for (const k in SPH) A.register(k, (pose, tier) => H.humanoid(H.look(k, tier, SPH[k](tier)), pose), { throwPose: true });
   }
 
   // the Coinheart Golem on the golem rig (js/units/giants.js): minted gold heaped around a ruby heart
@@ -327,7 +327,7 @@
     // a short stack of coins (a pauldron, a crest)
     const stack = (P, x, y, r, n, T) => { for (let i = n - 1; i >= 0; i--) { const yy = y - i * r * 0.42, base = metal(T); P.e(x + 0.5, yy + 0.8, r + 1, r * 0.5 + 1, '#3a2408'); P.e(x, yy, r, r * 0.5, shade(base, i % 2 ? -0.12 : -0.22)); P.r(x - r, yy - 0.6, r * 2, 1.2, shade(base, 0.12)); }
       P.e(x, y - (n - 1) * r * 0.42 - 0.5, r * 0.9, r * 0.42, metal(T)); P.e(x - r * 0.3, y - (n - 1) * r * 0.42 - 0.8, r * 0.3, r * 0.12, '#fff6c0'); };
-    const GSPEC = { h: 46, kind: 'clay', cols: ['#86683a', '#987234', '#a87c2e'], core: '#ff2a4a', eye: '#4ad0ff', runes: false, build: 1.15, crack: false, seed: 41, noise: 0.05, grow: 0.08,
+    const GSPEC = { h: 46, headX: 5, headY: 6, headW: 18, headH: 16, kind: 'clay', cols: ['#86683a', '#987234', '#a87c2e'], core: '#ff2a4a', eye: '#4ad0ff', runes: false, build: 1.15, crack: false, seed: 41, noise: 0.05, grow: 0.08,
       torso(P, j) { const { cx, chestY, hipY, tier: T, q } = j;
         // the chest: minted coins heaped like scales, the ruby heart (drawn after) set in the middle
         const at = [[-12, -9], [0, -11], [12, -8], [-15, 3], [-4, 1], [9, 4], [-9, 13], [4, 14]];
