@@ -61,10 +61,6 @@
     const af = G.autoFullscreen ? G.autoFullscreen() : false;
     G.button(c, af ? 'On' : 'Off', sx, y - 11, 64, 22, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
     G.txt(c, 'phones, on first tap', sx + 74, y, '#9a90a8', 10, 'left');
-    if (G.turnMode) { // how units turn in a fight: A the side view given depth (js/turn.js), B drawn in eight directions (js/eight.js), or never
-      y += 30; G.txt(c, 'Unit turning', PX + 46, y, '#f0e4c8', 12, 'left', true); const tm = G.turnMode();
-      [['solid', 'A: 3D-like'], ['eight', 'B: 8-way'], ['side', 'Off']].forEach(([m, lab], i) => { const w = [66, 60, 34][i], x = sx - 22 + [0, 69, 132][i]; G.button(c, lab, x, y - 11, w, 22, tm === m ? '#3d8b4a' : '#5a4a6a', () => G.turnMode(m), { size: 10 }); });
-    }
     return y + 22;
   }
 
@@ -82,7 +78,7 @@
       back() { if (confirm) confirm = false; else G.overlay = null; },
       draw(c, t) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const PW = 316, PH = confirm ? 150 : 314, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const PW = 316, PH = confirm ? 150 : 284, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
           G.wrap(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept: Continue brings you right back here. If you close the game itself, a battle in progress starts over.', PX + PW / 2, PY + 58, PW - 40, 11, '#e8dcc0', 1.3, 'center');
@@ -152,7 +148,7 @@
   // opts.pick(item, tier): picker mode (sandbox) - tapping a card chooses it instead of opening its sheet; no spells tab
   function codexOverlay(onBack, opts = {}) {
     const L = lists(), st = { tab: 'units', tier: opts.tier || 1, race: 'All', scroll: 0, sel: -1 };
-    const CW = 58, CH = 80, GAP = 8, TOP = 60;
+    const CW = opts.pick ? 74 : 58, CH = opts.pick ? 102 : 80, GAP = opts.pick ? 10 : 8, TOP = 60; // (picking for the sandbox: bigger cards, their numbers in full)
     let COLS = 9, GX = 0, builtW = 0, items = [], layout = [], contentH = 0, vel = 0; // columns follow the screen width
     let nFrame = 0, bdT = null; // (frames drawn; when the backdrop first showed, for its fade-in)
     const pickInfo = new Map(); // one card object per unit + tier, so its hover details hold still
@@ -280,7 +276,7 @@
       y1 = Math.max(y1, Math.max(...us.map((u) => u.y)) + 6);
       // a big or high-flying unit (an adult dragon) reaches past the little field: rebuild it taller / wider, once
       if (!grow && (y0 < 12 || x0 < 12 || x1 > FW - 12)) return buildPreview([Math.ceil(Math.max(0, 12 - x0, x1 - FW + 12) * 2), Math.ceil(Math.max(0, 12 - y0))]);
-      const pad = 10; x0 = Math.max(0, x0 - pad); x1 = Math.min(FW, x1 + pad); y0 = Math.max(0, y0 - pad); y1 = Math.min(FH2, y1 + pad);
+      const pad = fly ? 15 : 10; x0 = Math.max(0, x0 - pad); x1 = Math.min(FW, x1 + pad); y0 = Math.max(0, y0 - pad); y1 = Math.min(FH2, y1 + pad);
       prev.B = B; prev.us = us; prev.fly = fly; prev.acts = acts; prev.box = [x0, y0, x1 - x0, y1 - y0];
       prev.cv = document.createElement('canvas'); prev.cv.width = FW; prev.cv.height = FH2; prev.t0 = null;
     }
@@ -299,7 +295,7 @@
         u.moving = act[2] === 'move' && !prev.fly; u.walkVis = null; if (u.moving) u.anim += G.Motion ? G.Motion.animStep(u, u.speed * dt, dt) : dt * Math.max(4, u.speed / 5); // walking on the spot at its battle pace (legs as if covering ground at its speed), whatever the frame rate
         u.atkVar = act[3] || null; u.swingKind = null;
         if (act[2] === 'atk') { const per = 0.55, ph = k % per; u.swing = ph < 0.3 ? 0.3 - ph : 0; } else u.swing = 0;
-        if (prev.fly) u.alt = 22 + Math.sin(el * 2 + u.anim) * 1.5;
+        if (prev.fly) { u.alt = 22 + Math.sin(el * 2 + u.anim) * 1.5; u.simV = act[2] === 'move' ? 1 : 0; } // (simV: it hangs in one spot here, but its wings, neck, legs and tail go as if on its way: js/motion.js)
       }
       // the field, drawn by the battle renderer into its own canvas, then cropped and blown up crisp
       try { B.update(dt); } catch (e) {} // never started, so this only ticks the ground, wind and particles (steam, sparks), which would otherwise pile up frozen

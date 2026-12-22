@@ -4,7 +4,7 @@
 G.SandboxScene = () => {
   G.setMusic('battle1');
   const st = { pick: null, tier: 1, biome: 0, fort: false, speed: 1, paused: false, phase: 'setup', seed: 1234, recent: [] };
-  let FW = Math.max(640, Math.ceil(G.W)), FH = Math.max(272, G.FIELD_H), placed = [], B = null, uid = 0, drag = null, endT = 0;
+  let FW = Math.max(640, Math.ceil(G.W)), FH = Math.max(272, G.FIELD_H), placed = [], B = null, uid = 0, drag = null, endT = 0, recentBox = null;
   const MAX = 40;
   // camera: wheel / pinch / +- buttons to zoom, drag the ground to pan (same feel as real battles)
   const cam = { z: 1, x: 0, y: 0 };
@@ -29,7 +29,7 @@ G.SandboxScene = () => {
   };
   const openPicker = () => G.Menu.codex(() => (G.overlay = null), { tier: st.tier, pick: (it, tier) => {
     G.overlay = null; st.pick = it.id; st.tier = tier;
-    st.recent = [it.id].concat(st.recent.filter((r) => r !== it.id)).slice(0, 8);
+    st.recent = [it.id].concat(st.recent.filter((r) => r !== it.id)).slice(0, 12); st.rs = 0;
   } });
   const reset = () => { st.phase = 'setup'; st.paused = false; endT = 0; build(); };
   const liveInfo = new Map(), statusInfo = new Map(); let sidN = 0; // the details of each fighting unit / status icon (live stats, like a real battle)
@@ -38,7 +38,7 @@ G.SandboxScene = () => {
   return {
     sandbox: true,
     dbg: () => ({ st, B, placed, cam, FH, place: (id, x, y, tier = 1) => { st.pick = id; st.tier = tier; place(x, y); }, fight }), // (tests)
-    wheel(dy, x, y) { if (y < FH) zoomAt(Math.exp(-dy * 0.0018), x, y); },
+    wheel(dy, x, y) { if (y < FH) zoomAt(Math.exp(-dy * 0.0018), x, y); else if (recentBox) st.rs = Math.max(0, (st.rs || 0) + dy * 0.4); },
     pinch(r, mx, my, dx, dy) { zoomAt(r, mx, Math.min(my, FH)); cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); },
     resize() { if (st.phase === 'setup') { const k = (Math.max(640, Math.ceil(G.W))) / FW; FW = Math.max(640, Math.ceil(G.W)); FH = Math.max(272, G.FIELD_H); placed.forEach((p) => { p.x *= k; }); build(); } },
     update(dt) {
@@ -111,22 +111,24 @@ G.SandboxScene = () => {
       return;
     }
     // the selected unit (shown here; "Choose unit" picks another, right-click clears it)
-    const cw = 50, ch = 70;
+    const cw = 54, ch = 75;
     if (st.pick) G.drawCard(c, { id: st.pick, kind: 'unit', tier: st.tier, uid: 'sb_pick' }, 8, y0, cw, ch, { time: t, sel: true });
     else { c.fillStyle = '#140c10'; c.fillRect(7, y0 - 1, cw + 2, ch + 2); c.fillStyle = '#231a20'; c.fillRect(8, y0, cw, ch); G.txt(c, 'No unit', 8 + cw / 2, y0 + ch / 2, '#6a5e70', 9, 'center'); } // an empty slot, not a second button: "Choose unit" picks
     G.hit(8, y0, cw, ch, { info: st.pick ? { id: st.pick, kind: 'unit', tier: st.tier } : null, rclick: () => { if (!st.pick) return; st.recent = st.recent.filter((q) => q !== st.pick); st.pick = null; if (G.tip) G.tip.info = null; G.Sfx.play('sell'); } });
     // tier
-    G.txt(c, 'Tier', 66, y0 + 6, '#cfc6d8', 9);
-    for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), 64 + (i - 1) * 30, y0 + 14, 27, 20, st.tier === i ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 11 });
-    G.button(c, 'Choose unit', 64, y0 + 40, 87, 22, '#3d6bff', openPicker, { size: 11 });
-    // recent picks
-    const rx = 162, rw = 36, rh = 50, room = G.W - rx - 250;
-    const n = Math.max(0, Math.min(st.recent.length, Math.floor((room + 4) / (rw + 4))));
-    if (n) G.txt(c, 'Recent', rx, y0 + 4, '#a098b0', 9);
-    st.recent.slice(0, n).forEach((id, i) => { const x = rx + i * (rw + 4), on = id === st.pick;
-      G.drawCard(c, { id, kind: 'unit', tier: st.tier, uid: 'sb_r' + id }, x, y0 + 10, rw, rh, { time: t, sel: on });
-      G.hit(x, y0 + 10, rw, rh, { info: { id, kind: 'unit', tier: st.tier, uid: 'sb_r' + id }, click: () => { st.pick = id; G.Sfx.play('cardSelect'); },
-        rclick: () => { st.recent = st.recent.filter((q) => q !== id); if (st.pick === id) st.pick = st.recent[0] || null; if (G.tip) { G.tip.info = null; G.tip.sticky = null; } G.Sfx.play('sell'); } }); }); // right click: take it off the list
+    G.txt(c, 'Tier', 70, y0 + 6, '#cfc6d8', 9);
+    for (let i = 1; i <= 3; i++) G.button(c, 'I'.repeat(i), 68 + (i - 1) * 30, y0 + 14, 27, 20, st.tier === i ? '#c0402a' : '#4a3e58', () => { st.tier = i; G.Sfx.play('cardSelect'); }, { size: 11 });
+    G.button(c, 'Choose unit', 68, y0 + 40, 87, 22, '#3d6bff', openPicker, { size: 11 });
+    // recent picks: full-height cards, so their numbers read; more than fit slide sideways (drag, or the wheel)
+    const rx = 164, rw = 54, rh = 75, gap = 5, room = G.W - rx - 252, n = st.recent.length, span = n * (rw + gap) - gap, max = Math.max(0, span - room); st.rs = Math.max(0, Math.min(max, st.rs || 0)); recentBox = max > 0 ? [rx, y0, room, rh] : null;
+    if (n) { c.save(); c.beginPath(); c.rect(rx - 5, FH + 1, room + 10, G.H - FH - 1); c.clip();
+      st.recent.forEach((id, i) => { const x = rx + i * (rw + gap) - st.rs, on = id === st.pick; if (x > rx + room || x + rw < rx) return; const cd = { id, kind: 'unit', tier: st.tier, uid: 'sb_r' + id };
+        G.drawCard(c, cd, x, y0, rw, rh, { time: t, sel: on });
+        const x0 = Math.max(rx, x), x1 = Math.min(rx + room, x + rw); if (x1 - x0 > 6) G.hit(x0, y0, x1 - x0, rh, { info: cd,
+          down: (mx) => { const s0 = st.rs; G.input.drag = { move: (px) => { if (max > 0) st.rs = Math.max(0, Math.min(max, s0 + mx - px)); }, drop: (px, py, moved) => { if (!moved) { st.pick = id; G.Sfx.play('cardSelect'); } }, cancel: () => {} }; },
+          rclick: () => { st.recent = st.recent.filter((q) => q !== id); if (st.pick === id) st.pick = st.recent[0] || null; if (G.tip) { G.tip.info = null; G.tip.sticky = null; } G.Sfx.play('sell'); } }); }); // right click: take it off the list
+      c.restore();
+      if (max > 0) for (const [on, x, d] of [[st.rs > 1, rx - 5, 1], [st.rs < max - 1, rx + room + 5, -1]]) if (on) { c.fillStyle = '#ffd23a'; c.beginPath(); c.moveTo(x, y0 + rh / 2 - 6); c.lineTo(x - 6 * d, y0 + rh / 2); c.lineTo(x, y0 + rh / 2 + 6); c.fill(); } } // (there is more that way)
     if (!n) G.wrap(c, 'Pick a unit, then tap the left half of the field for your side or the right half for enemies. Tap a unit (or drag it down here) to remove it, drag to move it. Right-click a card to take it off your list.', rx, y0 + 10, Math.max(120, room), 10, '#cfc6d8', 1.2);
     // right: battlefield options and fight
     const bx = G.W - 244;

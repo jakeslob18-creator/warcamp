@@ -2,10 +2,14 @@
 // The Goblin Pickpockets lift coins mid-fight, the Camp Paymaster draws wages, the Orc Bounty Taker cashes in kills,
 // the Goblin Moneylender earns on your savings, the Coin Baron pays a dividend (and hires sellswords), and the
 // Coinheart Golem sheds coins as it is struck. They all fight, but are weaker than combat units of their rarity.
-// Rules: every payout needs the unit ALIVE at the end of a WON fight (coins ride with whoever pocketed them), is paid
-// once in BattleScene.finish() with the other result lines (so it is saved with the win: no double pay on Continue),
-// grows a little each world, and is capped per unit and per fight (G.ECON.fightCap) so stacking econ units can't
-// break the economy. Numbers here are PROVISIONAL: BALANCE-LEAD owns final stats (see BALANCE_NOTES.md).
+// Rules: payouts need a WON fight and the unit ALIVE at its end (coins ride with whoever pocketed them), except the flat
+// base of the Pickpockets and the Bounty Taker, who go down too often: any win pays that. All is paid once in
+// BattleScene.finish() with the other result lines (so it is saved with the win: no double pay on Continue), grows a
+// little each world, and is capped per unit and per fight (G.ECON.fightCap) so stacking econ units can't break the
+// economy. Team size left unused pays $1 a point (RN.reward), so a unit's real profit is its pay minus its cost: they
+// take 1 (the Baron and the Golem 2, flat at every tier) and always bring home more than that. `armyCost` is what they
+// count for in an ENEMY army's budget (G.armyCost, js/run.js): their old cost, as they fight like units
+// of that size. How the numbers were measured: BALANCE_NOTES.md, ECON-COST.
 (() => {
   const A = G.Art, shade = A.shade;
   const GOB = G._GOB, H = G._H, GI = G._GIANTS;
@@ -13,14 +17,16 @@
 
   // ---------- money rules (provisional) ----------
   const E = G.ECON = {
+    pickBase: [2, 3, 4], bountyBase: [3, 4, 5], //                      Pickpockets, Bounty Taker: any win (+ perWorld), on their feet or not
+    lendBase: [2, 3, 4], golemBase: [3, 4, 5], //                       Moneylender, Golem: on top, if alive
     pickCap: [3, 4, 6], pickEvery: [3, 2, 2], pickKill: [1, 1, 2], // Goblin Pickpockets: the pair shares one cap
-    wages: [2, 3, 5], //                                               Camp Paymaster, if he survives
+    wages: [3, 4, 6], //                                               Camp Paymaster, if he survives
     bountyCap: [3, 4, 6], //                                            Orc Bounty Taker: $1 a kill, $2 for a big one or a boss
     lendCap: [5, 5, 5], lendPer: [10, 8, 6], //                         Goblin Moneylender: +$1 per this many dollars you hold, up to $5
-    dividend: [5, 8, 12], //                                            Coin Baron, if he survives
+    dividend: [7, 10, 14], //                                           Coin Baron, if he survives
     golemCap: [8, 12, 18], golemEvery: [2, 2, 1], //                    Coinheart Golem: a coin every Nth blow it takes
     perWorld: 1, perWorldBig: 2, //                                     + this per world (0, 1, 2) on the scaled payouts
-    fightCap: [14, 19, 24], //                                          all econ income from one fight, by world
+    fightCap: [18, 20, 24], //                                          all econ income from one fight, by world
   };
   const world = () => Math.max(0, Math.min(2, Math.floor(((((G.Run && G.Run.s) || {}).stage) || 0) / 3)));
   const tierOf = (u) => Math.max(1, Math.min(3, (u.card && u.card.tier) || u.tier || 1));
@@ -90,48 +96,50 @@
       for (const u of B.units) if (u.team === 0 && u.def && u.def.econ && u.card && !u.def.hidden) { const k = cardKey(u); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(u); }
       const out = [];
       for (const us of groups.values()) {
-        const d = us[0].def, T = tierOf(us[0]), alive = us.filter((u) => u.alive); if (!alive.length) continue;
+        const d = us[0].def, T = tierOf(us[0]), alive = us.filter((u) => u.alive);
         const purse = alive.reduce((a, u) => a + (u.purse || 0), 0);
-        if (d.econ === 'pick' && purse) out.push(['Pickpocketed', purse]);
-        else if (d.econ === 'bounty' && purse) out.push(['Bounties collected', purse]);
-        else if (d.econ === 'golem' && purse) out.push(['Coins off the golem', purse]);
+        if (d.econ === 'pick') out.push(['Pickpocketed', E.pickBase[T - 1] + w * E.perWorld + purse]); // (these two pay their base even when they fell)
+        else if (d.econ === 'bounty') out.push(['Bounty pay', E.bountyBase[T - 1] + w * E.perWorld + purse]);
+        else if (!alive.length) continue;
+        else if (d.econ === 'golem') out.push(['Coins off the golem', E.golemBase[T - 1] + purse]);
         else if (d.econ === 'wages') out.push(["Paymaster's wages", E.wages[T - 1] + w * E.perWorld]);
         else if (d.econ === 'dividend') out.push(["Coin Baron's dividend", E.dividend[T - 1] + w * E.perWorldBig]);
-        else if (d.econ === 'lend') { const n = Math.min(E.lendCap[T - 1], Math.floor((s.money || 0) / E.lendPer[T - 1])); if (n) out.push(["Moneylender's interest", n]); }
+        else if (d.econ === 'lend') out.push(["Moneylender's interest", E.lendBase[T - 1] + Math.min(E.lendCap[T - 1], Math.floor((s.money || 0) / E.lendPer[T - 1]))]);
       }
-      // one purse per fight: over the cap, the biggest lines are trimmed first
-      const cap = E.fightCap[w]; let over = out.reduce((a, l) => a + l[1], 0) - cap;
-      if (over > 0) for (const l of out.slice().sort((a, b) => b[1] - a[1])) { const cut = Math.min(over, l[1]); if (cut > 0) { l[1] -= cut; l[0] += ' (purse full)'; over -= cut; } if (over <= 0) break; }
-      return out.filter((l) => l[1] > 0 || / \(purse full\)$/.test(l[0])); // (a line trimmed to nothing still shows, so the player sees why)
+      // one purse per fight: over the cap, the biggest line gives up a dollar at a time (so nobody's pay is wiped out)
+      let over = out.reduce((a, l) => a + l[1], 0) - E.fightCap[w]; const full = new Set();
+      for (; over > 0; over--) { const l = out.reduce((a, q) => (q[1] > a[1] ? q : a)); l[1]--; full.add(l); }
+      for (const l of full) l[0] += ' (purse full)';
+      return out.filter((l) => l[1] > 0);
     },
   };
 
   // ---------- units (provisional stats: BALANCE-LEAD owns the final numbers) ----------
   const U = {
     goblin_pickpockets: { name: 'Goblin Pickpockets', race: 'Goblins', cls: 'assassin', rarity: 'uncommon', count: 2, hp: 14, atk: 4, armor: 0,
-      range: 10, speed: 40, aspd: 0.75, cost: 2, sprite: 'goblin_cutpurse', weapon: 'shank', rogue: true, foot: [2, 'bare'], econ: 'pick', passive: 'econ_pick',
-      ability: { id: 'econ_cutpurse', mana: 45, name: 'Cutpurse', desc: 'A pair of light-fingered goblins. Every 3rd hit lifts $1 from the victim, and every kill $1 more: up to $3 a fight (+$1 per world; usually $1–3), paid after a win. Coins ride with the thief who took them: if he falls, they are lost. Cutpurse: snatches $1 from the nearest enemy and slips into the shadows.',
-        up: ['T2: Every 2nd hit steals, up to $4. Cutpurse also heals 15%.', 'T3: Kills steal $2, up to $6, and Cutpurse hides them longer.'] } },
+      range: 10, speed: 40, aspd: 0.75, cost: 1, armyCost: 2, sprite: 'goblin_cutpurse', weapon: 'shank', rogue: true, foot: [2, 'bare'], econ: 'pick', passive: 'econ_pick',
+      ability: { id: 'econ_cutpurse', mana: 45, name: 'Cutpurse', desc: 'A pair of light-fingered goblins. Every win pays $2 (+$1 per world), even if they fall. On top, every 3rd hit lifts $1 from the victim and every kill $1 more: up to $3 a fight (+$1 per world). Those coins ride with the thief who took them: if he falls, they are lost. Cutpurse: snatches $1 from the nearest enemy and slips into the shadows.',
+        up: ['T2: Every win pays $3. Every 2nd hit steals, up to $4. Cutpurse also heals 15%.', 'T3: Every win pays $4. Kills steal $2, up to $6, and Cutpurse hides them longer.'] } },
     camp_paymaster: { name: 'Camp Paymaster', race: 'Humans', cls: 'support', rarity: 'uncommon', count: 1, hp: 30, atk: 4, armor: 5,
-      range: 105, speed: 26, aspd: 1.6, cost: 2, sprite: 'hu_paymaster', ranged: true, kite: true, proj: 'arrow', foot: [2, 'boot'], econ: 'wages',
-      ability: { id: 'econ_bonuspay', mana: 60, name: 'Bonus Pay', desc: 'The army\'s quartermaster, with a light crossbow and the strongbox. Wages: if he is alive when you win, he pays out $2 (+$1 per world). Bonus Pay: tosses coins to nearby allies for +25% attack speed for 4s.',
-        up: ['T2: Wages $3. Bonus Pay +35% for 5s.', 'T3: Wages $5. Bonus Pay also gives +10 armor.'] } },
+      range: 105, speed: 26, aspd: 1.6, cost: 1, armyCost: 2, sprite: 'hu_paymaster', ranged: true, kite: true, proj: 'arrow', foot: [2, 'boot'], econ: 'wages',
+      ability: { id: 'econ_bonuspay', mana: 60, name: 'Bonus Pay', desc: 'The army\'s quartermaster, with a light crossbow and the strongbox. Wages: if he is alive when you win, he pays out $3 (+$1 per world). Bonus Pay: tosses coins to nearby allies for +25% attack speed for 4s.',
+        up: ['T2: Wages $4. Bonus Pay +35% for 5s.', 'T3: Wages $6. Bonus Pay also gives +10 armor.'] } },
     orc_bounty_taker: { name: 'Orc Bounty Taker', race: 'Orcs', cls: 'brawler', rarity: 'rare', count: 1, hp: 88, atk: 9, armor: 10,
-      range: 12, speed: 28, aspd: 1.2, cost: 3, sprite: 'orc_bounty', weapon: 'axe', foot: [3, 'boot'], econ: 'bounty', passive: 'econ_bounty',
-      ability: { id: 'econ_mark', mana: 50, name: 'Mark the Bounty', desc: 'An orc who fights for pay. Every enemy he finishes is worth a $1 bounty ($2 for a big one or a boss): up to $3 a fight (+$1 per world), collected if he survives a win (usually $2–3). Mark the Bounty: marks the toughest enemy and hunts it with +30% damage; if it falls within 8s, +$1.',
-        up: ['T2: Up to $4. +50% damage on the hunt.', 'T3: Up to $6. A thrown bola stuns the mark for 1.5s.'] } },
+      range: 12, speed: 28, aspd: 1.2, cost: 1, armyCost: 3, sprite: 'orc_bounty', weapon: 'axe', foot: [3, 'boot'], econ: 'bounty', passive: 'econ_bounty',
+      ability: { id: 'econ_mark', mana: 50, name: 'Mark the Bounty', desc: 'An orc who fights for pay. Every win pays $3 (+$1 per world), even if he falls. On top, every enemy he finishes is worth a $1 bounty ($2 for a big one or a boss): up to $3 a fight (+$1 per world), collected if he survives. Mark the Bounty: marks the toughest enemy and hunts it with +30% damage; if it falls within 8s, +$1.',
+        up: ['T2: Every win pays $4, bounties up to $4. +50% damage on the hunt.', 'T3: Every win pays $5, bounties up to $6. A thrown bola stuns the mark for 1.5s.'] } },
     goblin_moneylender: { name: 'Goblin Moneylender', race: 'Goblins', cls: 'support', rarity: 'rare', count: 1, hp: 44, atk: 6, armor: 5,
-      range: 92, speed: 26, aspd: 1.5, cost: 3, sprite: 'goblin_lender', ranged: true, kite: true, proj: 'bolt', projColor: GOLD, foot: [2, 'boot'], econ: 'lend',
-      ability: { id: 'econ_debt', mana: 50, name: 'Debt Collector', desc: 'A goblin who lends at shocking rates and flicks coins at his enemies. Interest: if he is alive when you win, he adds $1 for every $10 you hold, up to $5, on top of your usual interest. Debt Collector: hurls a heavy purse at the toughest enemy in range for 2.2× damage and a 1s stun.',
-        up: ['T2: $1 for every $8 you hold (still up to $5). 1.5s stun.', 'T3: $1 for every $6 you hold. The purse bursts, pelting everything near the target.'] } },
+      range: 92, speed: 26, aspd: 1.5, cost: 1, armyCost: 3, sprite: 'goblin_lender', ranged: true, kite: true, proj: 'bolt', projColor: GOLD, foot: [2, 'boot'], econ: 'lend',
+      ability: { id: 'econ_debt', mana: 50, name: 'Debt Collector', desc: 'A goblin who lends at shocking rates and flicks coins at his enemies. Interest: if he is alive when you win, he pays $2, plus $1 for every $10 you hold (up to $5), on top of your usual interest. Debt Collector: hurls a heavy purse at the toughest enemy in range for 2.2× damage and a 1s stun.',
+        up: ['T2: Pays $3, plus $1 for every $8 you hold (still up to $5). 1.5s stun.', 'T3: Pays $4, plus $1 for every $6 you hold. The purse bursts, pelting everything near the target.'] } },
     coin_baron: { name: 'Coin Baron', race: 'Humans', cls: 'summoner', rarity: 'epic', count: 1, hp: 120, atk: 10, armor: 10,
-      range: 12, speed: 24, aspd: 1.3, cost: 4, sprite: 'hu_baron', weapon: 'sword', foot: [3, 'boot'], econ: 'dividend',
-      ability: { id: 'econ_hire', mana: 60, name: 'Hire Sellswords', desc: 'A merchant lord who would rather pay others to fight. Dividend: if he is alive when you win, he pays $5 (+$2 per world). Hire Sellswords: two sellswords join the fight on his coin.',
-        up: ['T2: Dividend $8, and better-armed sellswords.', 'T3: Dividend $12, and three veteran sellswords.'] } },
+      range: 12, speed: 24, aspd: 1.3, cost: 2, armyCost: 4, sprite: 'hu_baron', weapon: 'sword', foot: [3, 'boot'], econ: 'dividend',
+      ability: { id: 'econ_hire', mana: 60, name: 'Hire Sellswords', desc: 'A merchant lord who would rather pay others to fight. Dividend: if he is alive when you win, he pays $7 (+$2 per world). Hire Sellswords: two sellswords join the fight on his coin.',
+        up: ['T2: Dividend $10, and better-armed sellswords.', 'T3: Dividend $14, and three veteran sellswords.'] } },
     coinheart_golem: { name: 'Coinheart Golem', tierNames: ['Coinheart Golem', 'Gilded Coinheart', 'Hoardheart Titan'], race: 'Constructs', cls: 'tank', rarity: 'legendary', count: 1, hp: 300, atk: 16, armor: 30,
-      range: 16, speed: 15, aspd: 1.8, cost: 5, sprite: 'econ_golem', weapon: 'fists', heavy: true, rad: 13, poise: 120, foot: [7, 'bare'], resist: { poison: 1 }, econ: 'golem', passive: 'econ_golem',
-      ability: { id: 'econ_coinburst', mana: 70, name: 'Coin Burst', desc: 'A slow golem of minted gold around a ruby heart. Every 2nd blow it takes knocks a coin loose: up to $8 a fight (+$2 per world; usually $3–6), gathered if it survives a win. Coin Burst: blasts coins outward, hurting and throwing back nearby enemies.',
-        up: ['T2: Up to $12. The burst stuns for 0.8s.', 'T3: A coin with every blow, up to $18. The burst weighs enemies down with gold (slowed 3s) and shakes $2 loose.'] } },
+      range: 16, speed: 15, aspd: 1.8, cost: 2, armyCost: 5, sprite: 'econ_golem', weapon: 'fists', heavy: true, rad: 13, poise: 120, foot: [7, 'bare'], resist: { poison: 1 }, econ: 'golem', passive: 'econ_golem',
+      ability: { id: 'econ_coinburst', mana: 70, name: 'Coin Burst', desc: 'A slow golem of minted gold around a ruby heart. If it is standing when you win, it pays $3. On top, every 2nd blow it takes knocks a coin loose: up to $8 a fight (+$2 per world; usually $3–6), gathered if it survives. Coin Burst: blasts coins outward, hurting and throwing back nearby enemies.',
+        up: ['T2: Pays $4, coins up to $12. The burst stuns for 0.8s.', 'T3: Pays $5. A coin with every blow, up to $18. The burst weighs enemies down with gold (slowed 3s) and shakes $2 loose.'] } },
     // the Coin Baron's hired help (a summon: never in shops, packs or enemy armies)
     econ_sellsword: { name: 'Sellsword', race: 'Humans', cls: 'brawler', rarity: 'common', count: 1, hp: 26, atk: 5, armor: 10,
       range: 12, speed: 30, aspd: 1.1, cost: 1, sprite: 'hu_sellsword', weapon: 'sword', hidden: true, foot: [2, 'boot'],

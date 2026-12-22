@@ -662,7 +662,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
 
   // art the close-up rule doesn't suit (z: zoom on an 84-wide card; x, y: sprite px the focus moves off the face)
   const CARD_ZOOM = {
-    drake_rider: { z: 1.5, x: -7, y: -3 },
+    drake_rider: { z: 1.36, x: -9, y: -4 },
     wyvern_rider: { z: 1.5, x: -9 },
     beast_wurm: { z: 1.5, x: 7 },
     mimic_wood: { z: 1.5 },
@@ -754,7 +754,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       let name = fullName; if (!fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6.5, '#fff', false, true)) name = fullName.split(' ').slice(-1)[0];
       fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6, '#fff'); }
     const cy = sy + shh / 2;
-    const pips = (ps) => { for (let i = 0; i < 3; i++) { const qx = ax + 3.5 + i * Math.round(ps * 0.82), qy = ay + 3.5, on = i < tier; // tier diamonds: squeezed together, clear of the window's corner
+    const pips = (ps) => { for (let i = 0; i < 3; i++) { const qx = ax + 3 + i * (ps + (w >= 90 ? 2 : 1)), qy = ay + 3.5, on = i < tier; // tier diamonds: side by side with a little air between them, clear of the window's corner
       c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
       c.fillStyle = on ? '#ffd23a' : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(qx + ps / 2, qy + 1); c.lineTo(qx + ps - 1, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps - 1); c.lineTo(qx + 1, qy + ps / 2); c.fill();
       if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } } };
@@ -937,8 +937,9 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       lin.addColorStop(0, '#dfe3ea'); lin.addColorStop(0.3, '#9aa0ae'); lin.addColorStop(0.65, '#4a4c5a'); lin.addColorStop(1, '#17141e'); c.fillStyle = lin; c.fill();
       c.save(); c.clip();
       for (let k = 0; k < 9; k++) { const u = 0.07 + k * 0.108; c.fillStyle = k % 2 ? 'rgba(255,255,255,0.22)' : 'rgba(20,18,30,0.2)'; c.beginPath(); c.moveTo(u * w - 1.6, top - 2); c.lineTo(u * w + 1.6, top - 2); c.lineTo(w / 2 + (u * w - w / 2) * 0.9, bot + 2); c.fill(); } // creases in the lining
-      const deck = el ? '#5a2aa8' : spell ? '#2c47b4' : '#8a2420'; // the stack of cards, back to front, each a gold-edged card back
-      for (let k = 0; k < 4; k++) { const ix = w * (0.115 - k * 0.008), cy0 = top + (bot - top) * (0.46 + k * 0.13); c.fillStyle = '#100a0e'; c.fillRect(ix - 0.6, cy0 - 0.6, w - ix * 2 + 1.2, h * 0.2); c.fillStyle = k % 2 ? '#c89a3c' : '#e8c468'; c.fillRect(ix, cy0, w - ix * 2, 1); c.fillStyle = sh(deck, -0.45 + k * 0.12); c.fillRect(ix, cy0 + 1, w - ix * 2, h * 0.2); }
+      const deck = el ? '#5a2aa8' : spell ? '#2c47b4' : '#8a2420'; // the stack of cards, back to front, each a gold-edged card back (o.left: how many are still in there; an emptied pack shows its bare lining)
+      const inPack = o.left == null ? 4 : Math.min(4, o.left); if (inPack < 1) { const dk = c.createLinearGradient(0, top, 0, bot + 1); dk.addColorStop(0, 'rgba(12,8,18,0.1)'); dk.addColorStop(0.55, 'rgba(12,8,18,0.7)'); dk.addColorStop(1, 'rgba(12,8,18,0.92)'); c.fillStyle = dk; c.fillRect(0, top - 2, w, bot - top + 5); }
+      for (let k = 0; k < inPack; k++) { const ix = w * (0.115 - k * 0.008), cy0 = top + (bot - top) * (0.46 + k * 0.13); c.fillStyle = '#100a0e'; c.fillRect(ix - 0.6, cy0 - 0.6, w - ix * 2 + 1.2, h * 0.2); c.fillStyle = k % 2 ? '#c89a3c' : '#e8c468'; c.fillRect(ix, cy0, w - ix * 2, 1); c.fillStyle = sh(deck, -0.45 + k * 0.12); c.fillRect(ix, cy0 + 1, w - ix * 2, h * 0.2); }
       const shd = c.createLinearGradient(0, bot - 4, 0, bot + 1); shd.addColorStop(0, 'rgba(8,5,12,0)'); shd.addColorStop(1, 'rgba(8,5,12,0.6)'); c.fillStyle = shd; c.fillRect(0, bot - 4, w, 6);
       const gl = c.createRadialGradient(w / 2, bot, 1, w / 2, bot, w * 0.5); gl.addColorStop(0, `rgba(${lc},${0.38 * op})`); gl.addColorStop(1, `rgba(${lc},0)`); c.fillStyle = gl; c.fillRect(0, top - 3, w, bot - top + 6);
       c.restore();

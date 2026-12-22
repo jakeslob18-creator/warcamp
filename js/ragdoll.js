@@ -960,6 +960,26 @@ G.Ragdoll = (() => {
       DX[v] = qx - (rvx * cv - rvz * sv); DZ[v] = qz - (rvx * sv + rvz * cv); }
     return [DX, DZ];
   }
+  // weapons left stuck in the body (js/fx.js 'weapons stuck in bodies'): each goes with the part it went into, on the side it
+  // went in from: round the far side it is drawn before the body, and what would run into the ground is snapped off short.
+  // false: this body falls apart, so they fall off it (js/battle.js dropStuck)
+  function stick(R, u) {
+    const rig = R.rig, PT = rig.parts; if (rig.broken || !G.stuckAt) return false; const K = G.trunkOf(R.f), L = [], up = PT.findIndex((p) => p.n && p.role === 'torso'), bands = PT.filter((p) => p.n && p.role === 'band'), hv = bands.length < 4 ? bands.reduce((a, p) => (!a || p.m > a.m ? p : a), null) : null, core = (k) => k >= 0 && PT[k].n && (hv && !SQ.hd ? PT[k] === hv : /^(torso|band|legs|root)$/.test(PT[k].role)); // (a beast's trunk, not the head or tail that swings from it; a serpent: whichever length of it)
+    for (const w of u.stuckW) { const p = G.stuckAt(w, K, 0, R.face, false); SQ.hd = p.hd; let k = up;
+      if (k < 0) { const n = Math.max(1, Math.ceil(Math.hypot(p.cx - p.x, p.cy - p.y))); for (let i = 0; i <= n && !core(k); i++) { const x = Math.floor(p.x + (p.cx - p.x) * i / n + rig.ax), y = Math.floor(p.y + (p.cy - p.y) * i / n + rig.ay); k = x >= 0 && x < rig.W ? rig.own[y * rig.W + x] : -1; if (k == null) k = -1; if (core(k)) { p.x = x + 0.5 - rig.ax; p.y = y + 0.5 - rig.ay; } } }
+      if (k < 0 || !PT[k].n) { let b = 1e9; PT.forEach((q, i) => { if (!q.n || !core(i)) return; const d = Math.hypot(q.cx - p.x, q.cz + p.y); if (d < b) { b = d; k = i; } }); if (k < 0) return false; }
+      const b = R.face * w.b, ce = Math.cos(w.e); L.push({ w, k, x: p.x - PT[k].cx, z: -p.y - PT[k].cz, b, nx: ce * Math.cos(b), nu: Math.sin(w.e), nz: ce * Math.sin(b), L: G.stuckLen(w, u.spr && u.spr.h) }); }
+    R.stuck = L; R.blood = G.stuckBlood(u.def); return true;
+  }
+  const SQ = { x: 0, y: 0, ux: 0, uy: 0, bx: 0, by: -1, f: 0, hd: false };
+  function drawStuck(c, R, front, bounds) {
+    if (!R.stuck) return; const [DX, DZ] = drawPos(R);
+    for (const s of R.stuck) { const a = R.A[s.k], co = Math.cos(a), si = Math.sin(a), f = Math.sin(s.b + (R.psi || 0)); if (!bounds && (f > -0.12 ? 1 : 0) !== front) continue; // (psi: the heading it died from, easing round to its side)
+      const z = DZ[s.k] + s.x * si + s.z * co, nu = s.nx * si + s.nu * co, len = nu < -0.05 ? Math.max(0, z / -nu) : 1e9, q = Math.min(1, (len + 1) / (s.L * 1.35));
+      SQ.x = DX[s.k] + s.x * co - s.z * si; SQ.y = -z; SQ.ux = s.nx * co - s.nu * si; SQ.uy = 0.55 * s.nz - nu; SQ.f = f; const bx = -s.nu * Math.cos(s.b), bu = Math.cos(s.w.e); SQ.bx = bx * co - bu * si; SQ.by = -(bx * si + bu * co);
+      if (bounds) { const r = s.L * 1.4 + 3; bounds[0] = Math.min(bounds[0], SQ.x - r); bounds[1] = Math.min(bounds[1], SQ.y - r); bounds[2] = Math.max(bounds[2], SQ.x + r); bounds[3] = Math.max(bounds[3], SQ.y + r); continue; }
+      G.putStuck(c, s.w, SQ, s.L, front ? R.blood : null, q); }
+  }
   function drawParts(c, R, img, bounds) {
     const rig = R.rig, PT = rig.parts, A = R.A, [DX, DZ] = drawPos(R), parts = img ? partsFor(rig, img) : null;
     const put = (k, px, pz, ang) => { // part k with its centre at (px, pz), turned by ang
@@ -984,15 +1004,16 @@ G.Ragdoll = (() => {
   // the body is composed in its own pixel buffer, then every soft edge is snapped to solid or clear: the turned parts
   // and the joint fills meet without a hairline of ground showing through, and the outline stays crisp pixel art
   function compose(R, o, keep) {
-    const b = [1e9, 1e9, -1e9, -1e9]; drawParts(null, R, null, b);
+    const b = [1e9, 1e9, -1e9, -1e9]; drawParts(null, R, null, b); drawStuck(null, R, 0, b);
     const x0 = Math.floor(b[0]) - 4, y0 = Math.floor(b[1]) - 4, w = Math.ceil(b[2]) - x0 + 5, h = Math.ceil(b[3]) - y0 + 5;
     if (!(w > 0 && h > 0) || w > 2000 || h > 2000 || (!keep && w * h > 160000)) return null; // pieces flung far apart: drawn directly
     let cv = keep ? null : R._oc;
     if (!cv || cv.width < w || cv.height < h) { cv = document.createElement('canvas'); cv.width = keep ? w : Math.max(w, R._oc ? R._oc.width : 0); cv.height = keep ? h : Math.max(h, R._oc ? R._oc.height : 0); if (!keep) R._oc = cv; }
     const g = cv.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.imageSmoothingEnabled = false; g.translate(-x0, -y0);
-    drawParts(g, R, R.src);
+    drawStuck(g, R, 0); drawParts(g, R, R.src);
     if (o && o.darken > 0) { const tc = R.mat === 'flesh' ? '#280606' : '#0a080c'; g.globalAlpha = o.darken; drawParts(g, R, G.tintOf(R.src, tc)); g.globalAlpha = 1; }
     if (o && o.white > 0) { g.globalAlpha = o.white; drawParts(g, R, G.whiteOf(R.f.c)); g.globalAlpha = 1; }
+    drawStuck(g, R, 1);
     g.setTransform(1, 0, 0, 1, 0, 0);
     const im = g.getImageData(0, 0, w, h), d = im.data; let soft = false;
     for (let i = 3; i < d.length; i += 4) { const a = d[i]; if (a > 0 && a < 255) { d[i] = a >= 96 ? 255 : 0; soft = true; } }
@@ -1002,12 +1023,12 @@ G.Ragdoll = (() => {
   function draw(c, R, o) { // o: { darken, white }
     c.save(); c.translate(Math.round(R.x0), Math.round(R.y)); if (R.face < 0) c.scale(-1, 1);
     if (R.air > 2) { c.fillStyle = 'rgba(0,0,0,0.2)'; c.beginPath(); c.ellipse(0, 0, Math.max(4, R.rig.size * 0.35), Math.max(2, R.rig.size * 0.12), 0, 0, 7); c.fill(); }
-    let key = (o && o.darken || 0) * 7 + (o && o.white || 0) * 13; for (let i = 0; i < R.n; i++) key += Math.round(R.X[i] * 4) * (i + 1) + Math.round(R.Z[i] * 4) * (i + 31) + Math.round(R.A[i] * 300) * (i + 57);
+    let key = (o && o.darken || 0) * 7 + (o && o.white || 0) * 13 + (R.stuck && R.psi ? Math.round(R.psi * 20) * 0.37 : 0); for (let i = 0; i < R.n; i++) key += Math.round(R.X[i] * 4) * (i + 1) + Math.round(R.Z[i] * 4) * (i + 31) + Math.round(R.A[i] * 300) * (i + 57);
     const k = R._ok && R._okey === key ? R._ok : (R._ok = compose(R, o)); R._okey = key; // a body that hasn't moved keeps last frame's picture
     if (k) c.drawImage(k.c, 0, 0, k.w, k.h, k.ox, k.oy, k.w, k.h);
-    else { drawParts(c, R, R.src);
+    else { drawStuck(c, R, 0); drawParts(c, R, R.src);
       if (o && o.darken > 0) { c.globalAlpha = o.darken; drawParts(c, R, G.tintOf(R.src, R.mat === 'flesh' ? '#280606' : '#0a080c')); c.globalAlpha = 1; }
-      if (o && o.white > 0) { c.globalAlpha = o.white; drawParts(c, R, G.whiteOf(R.f.c)); c.globalAlpha = 1; } }
+      if (o && o.white > 0) { c.globalAlpha = o.white; drawParts(c, R, G.whiteOf(R.f.c)); c.globalAlpha = 1; } drawStuck(c, R, 1); }
     c.restore();
   }
   // the final pose, baked into a ground decal { c, ox, oy } (local space, facing right; the decal layer mirrors it)
@@ -1017,5 +1038,5 @@ G.Ragdoll = (() => {
   function bends(R) { return R.J.map((j) => ({ role: j.role, rel: R.A[j.b] - R.A[j.a], lo: j.lo, hi: j.hi })); }
   function gap(R) { let g = 0; for (const j of R.J) { const ca = Math.cos(R.A[j.a]), sa = Math.sin(R.A[j.a]), cb = Math.cos(R.A[j.b]), sb = Math.sin(R.A[j.b]);
     g = Math.max(g, Math.hypot(R.X[j.a] + j.rax * ca - j.raz * sa - R.X[j.b] - (j.rbx * cb - j.rbz * sb), R.Z[j.a] + j.rax * sa + j.raz * ca - R.Z[j.b] - (j.rbx * sb + j.rbz * cb))); } return g; }
-  return { ok: (body) => !!KIND[body], plan, rig: rigFor, pick, make, step, draw, bake, points, bends, gap };
+  return { ok: (body) => !!KIND[body], plan, rig: rigFor, pick, make, stick, step, draw, bake, points, bends, gap };
 })();

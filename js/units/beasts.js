@@ -35,21 +35,24 @@
     const tufts = (pts, col, w = 1.1) => { for (const [x, y, a, L] of pts) P.p([[x - Math.sin(a) * w, y + Math.cos(a) * w], [x + Math.cos(a) * L, y + Math.sin(a) * L], [x + Math.sin(a) * w, y - Math.cos(a) * w]], col); };
     // digitigrade legs (wolves, hounds, big cats, boars with o.hoof). z: thickness, H: height from the body line to the ground
     const legs = (gy, o = {}) => { const z = o.z || 1, claw = o.claw || BONE, st = o.stride == null ? 1 : o.stride;
-      const foot = (x, y, col) => { if (o.hoof) { P.p([[x - 1.2 * z, y - 1.1 * z], [x + 1 * z, y - 1.1 * z], [x + 1.7 * z, gy], [x - 1.1 * z, gy]], o.hoof); return; }
+      const foot = (x, y, col) => { if (o.hoof) { const g1 = o.gait ? y + 1 * z : gy; P.p([[x - 1.2 * z, y - 1.1 * z], [x + 1 * z, y - 1.1 * z], [x + 1.7 * z, g1], [x - 1.1 * z, g1]], o.hoof); return; }
         er(x + 0.9 * z, y, 2.05 * z, 1.15 * z, 0, sh(col, -0.34)); er(x + 0.7 * z, y - 0.25 * z, 1.8 * z, 0.85 * z, 0, sh(col, -0.06)); P.l(x + 1.5 * z, y - 0.4 * z, x + 1.7 * z, y + 0.5 * z, 0.45 * z, sh(col, -0.5));
         if (claw) for (let i = 0; i < 2; i++) P.l(x + (2.1 + i * 0.6) * z, y + (0.1 + i * 0.25) * z, x + (2.9 + i * 0.5) * z, y + (0.6 + i * 0.1) * z, 0.55 * z, claw); };
+      // a step of a walk (q.F: js/gait.js): the ball of the foot on the ground, the wrist or hock (m up from it) tipping over the toes
+      const step = (F, m) => { const x = F.X, y = gy + F.y, T = { tilt: Math.max(-0.16, Math.min(1.25, F.tilt * 1.25)) }, toe = x + 1.7 * z, heel = x - 1.1 * z, j = G.Gait.ankle(T, x + m[0], y + m[1], toe, heel, y), R = F.R, W = R ? R.loc(j[0], j[1]) : j, f = G.Gait.ankle(T, x, y - 1 * z, toe, heel, y);
+        return { W, F: R ? R.loc(f[0], f[1]) : f, st: { T, toe, heel, x, y }, foot: (col) => { const d = () => G.Gait.foot(g, T, toe, heel, y, () => foot(x, y - 1 * z, col)); if (R) R.flat(d); else d(); } }; };
       return {
-        fore(x, by, p, col, near, q = {}) { const s = Math.sin(p) * st, lift = q.still ? 0 : Math.max(0, Math.cos(p)) * 1.2 * z, H = gy - by, dk = sh(col, -0.46);
-          const S = [x - 0.4 * z, by + 0.6 * z], W = q.reach || [x + 0.4 * z + s * 2.5 * z + (q.push || 0), gy - H * 0.2 - lift], L = Math.hypot(W[0] - S[0], W[1] - S[1]), E = ik(S, W, Math.max(H * 0.42, L * 0.52), Math.max(H * 0.43, L * 0.52), -1);
-          const F = q.reach ? [W[0] + 1.6 * z, W[1] + 0.6 * z] : [W[0] + 0.5 * z, gy - 1 * z - lift * 0.8];
+        fore(x, by, p, col, near, q = {}) { const s = Math.sin(p) * st, lift = q.still ? 0 : Math.max(0, Math.cos(p)) * 1.2 * z, H = gy - by, dk = sh(col, -0.46), st1 = q.F && step(q.F, [-0.6 * z, -H * 0.24]);
+          const S = [x - 0.4 * z, by + 0.6 * z], W = st1 ? st1.W : q.reach || [x + 0.4 * z + s * 2.5 * z + (q.push || 0), gy - H * 0.2 - lift], L = Math.hypot(W[0] - S[0], W[1] - S[1]), E = ik(S, W, Math.max(H * 0.42, L * 0.52), Math.max(H * 0.43, L * 0.52), -1);
+          const F = st1 ? st1.F : q.reach ? [W[0] + 1.6 * z, W[1] + 0.6 * z] : [W[0] + 0.5 * z, gy - 1 * z - lift * 0.8];
           seg(S, E, 2.9 * z, 1.95 * z, col, near); vol(x - 0.5 * z, by - 0.4 * z, 3.3 * z, 4.6 * z, -0.25, col, near ? { lo: -0.2, hi: 0.14 } : { lo: -0.1, hi: 0 });
-          seg(E, W, 1.75 * z, 1.12 * z, col, near); seg(W, F, 1.15 * z, 1.1 * z, col, false); foot(F[0], F[1], col);
-          if (near) { arc(x - 0.5 * z, by - 0.4 * z, 3.3 * z, 4.6 * z, -0.25, 0.5, 2.5, dk, 0.7 * z); fold(E, S, W, 1.4 * z, dk, 0.7 * z); } return { S, E, W, F }; },
-        hind(x, by, p, col, near, q = {}) { const s = Math.sin(p) * st, lift = q.still ? 0 : Math.max(0, Math.cos(p)) * 1.2 * z, H = gy - by, dk = sh(col, -0.46);
-          const S = [x, by + 0.4 * z], k = [x - 2.2 * z + s * 2.3 * z + (q.push || 0), gy - H * 0.33 - lift], K0 = ik(S, k, H * 0.44, H * 0.4, 1), F = [k[0] + 1 * z + s * 0.5 * z, gy - 1 * z - lift * 0.7];
+          seg(E, W, 1.75 * z, 1.12 * z, col, near); seg(W, F, 1.15 * z, 1.1 * z, col, false); if (st1) st1.foot(col); else foot(F[0], F[1], col);
+          if (near) { arc(x - 0.5 * z, by - 0.4 * z, 3.3 * z, 4.6 * z, -0.25, 0.5, 2.5, dk, 0.7 * z); fold(E, S, W, 1.4 * z, dk, 0.7 * z); } return { S, E, W, F, st: st1 && st1.st }; },
+        hind(x, by, p, col, near, q = {}) { const s = Math.sin(p) * st, lift = q.still ? 0 : Math.max(0, Math.cos(p)) * 1.2 * z, H = gy - by, dk = sh(col, -0.46), st1 = q.F && step(q.F, [-1.5 * z, -H * 0.33]);
+          const S = [x, by + 0.4 * z], k = st1 ? st1.W : [x - 2.2 * z + s * 2.3 * z + (q.push || 0), gy - H * 0.33 - lift], K0 = ik(S, k, H * 0.44, H * 0.42, 1), F = st1 ? st1.F : [k[0] + 1 * z + s * 0.5 * z, gy - 1 * z - lift * 0.7];
           seg(S, K0, 3 * z, 2 * z, col, near); vol(x - 0.5 * z, by + 0.3 * z, 4 * z, 5 * z, 0.28, col, near ? { lo: -0.2, hi: 0.16 } : { lo: -0.1, hi: 0 });
-          seg(K0, k, 1.85 * z, 1.05 * z, col, near); seg(k, F, 1.05 * z, 1.05 * z, col, near); P.e(k[0] - 0.35 * z, k[1], 1.05 * z, 0.95 * z, col); foot(F[0], F[1], col);
-          if (near) { arc(x - 0.5 * z, by + 0.3 * z, 4 * z, 5 * z, 0.28, 0.1, 1.6, dk, 0.7 * z); fold(K0, S, k, 1.3 * z, dk, 0.7 * z); } return { S, E: K0, W: k, F }; },
+          seg(K0, k, 1.85 * z, 1.05 * z, col, near); seg(k, F, 1.05 * z, 1.05 * z, col, near); P.e(k[0] - 0.35 * z, k[1], 1.05 * z, 0.95 * z, col); if (st1) st1.foot(col); else foot(F[0], F[1], col);
+          if (near) { arc(x - 0.5 * z, by + 0.3 * z, 4 * z, 5 * z, 0.28, 0.1, 1.6, dk, 0.7 * z); fold(K0, S, k, 1.3 * z, dk, 0.7 * z); } return { S, E: K0, W: k, F, st: st1 && st1.st }; },
       }; };
     return { er, cap, arc, seg, vol, fold, ik, tufts, legs };
   };
@@ -86,15 +89,16 @@
     const R = A.rng(o.seed + T * 17), B = beastKit(P, g);
     const ph = (pose.walk || 0) * Math.PI / 2, cw = Math.cos(ph);
     const lunge = pose.atk === 2 ? 3 : pose.atk === 1 ? -1.5 : 0, crouch = pose.atk === 1 ? 1.4 : 0, open = pose.atk === 2 ? 1 : pose.atk === 1 ? 0.35 : 0;
-    const gy = 29, by = 17 + crouch - Math.abs(cw) * 0.5, ox = lunge;
+    const GA = G.Gait && G.Gait.four(pose, { k, ax: 22, A: 7, up: 3.4, leg: 13, bob: 1.7, hn: 15.4, hf: 16.8, fn: 30.4, ff: 31.6, L: 3.9, fc: 0.8, kind: 'paw' }); if (GA) G.Gait.rock(g, GA, 22, 17, 0.09); // (js/gait.js)
+    const gy = 29, by = 17 + crouch - (GA ? GA.bob - 0.6 : Math.abs(cw) * 0.5), ox = lunge;
     const { fur, dk, lt, belly, eye } = o.pal, dk2 = sh(dk, -0.35), glow = T >= 3, far = sh(dk, -0.08), ruff = o.ruff || o.pal.ruff || fur;
-    const L = B.legs(gy, { z: 0.86, claw: T >= 2 ? BONE : null }), still = !!pose.atk;
+    const L = B.legs(gy, { z: 0.86, claw: T >= 2 ? BONE : null, gait: GA }), still = !!pose.atk, Q = GA || {};
     // the tail: a full brush, thick in the middle, dark above, pale at the tip
     A.part(g, 'tail'); const wag = Math.sin(ph) * 1.4, tq = (t) => [11.5 + ox - t * 9.4, by - 2.6 + t * t * 6.6 + wag * t];
     for (const [col, dr, dy] of [[dk2, 0, 0.35], [dk, -0.45, 0], [fur, -1, -0.45]]) for (let i = 0; i <= 10; i++) { const t = i / 10, [x, y] = tq(t), r = (1.35 + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 1.5) * (t > 0.9 ? 0.75 : 1) + dr; if (r > 0.3) P.e(x, y + dy, r + 0.2, r, col); }
     { const [x, y] = tq(0.95); B.tufts([[x + 1, y, 2.7, 3], [x + 1.6, y + 0.8, 2.3, 2.6]], lt, 0.9); }
     // far legs
-    A.part(g, 'legF'); L.hind(15.4 + ox, by - 0.2, ph + Math.PI, far, false, { still, push: 2 - lunge * 0.4 }); L.fore(28.4 + ox, by + 0.6, ph, far, false, { still, push: -2.4 + lunge * 0.5 });
+    A.part(g, 'legF'); L.hind(15.4 + ox, by - 0.2, ph + Math.PI, far, false, { F: Q.hf, still, push: 2 - lunge * 0.4 }); L.fore(28.4 + ox, by + 0.6, ph, far, false, { F: Q.ff, still, push: -2.4 + lunge * 0.5 });
     // the body: a lean tucked loin between the haunches and a deep chest
     A.part(g, 'body', { zs: 1 }); B.er(21 + ox, by + 0.2, 10, 4.5, -0.04, dk); B.er(20.6 + ox, by - 0.8, 9.6, 3.9, -0.04, fur);
     B.vol(26.6 + ox, by + 0.2, 6.9, 6.6, 0.12, fur, { lo: -0.28, hi: 0.1 });
@@ -110,7 +114,7 @@
       P.e(22.2 + ox, by - 0.7, 1.5, 1.5, STEEL_D); P.e(21.9 + ox, by - 1, 0.9, 0.9, '#dfe6ee'); // a ring where the girth meets the breast strap
     }
     // near hind leg
-    A.part(g, 'legN'); L.hind(16 + ox, by, ph, fur, true, { still, push: -lunge * 0.4 });
+    A.part(g, 'legN'); L.hind(16 + ox, by, ph, fur, true, { F: Q.hn, still, push: -lunge * 0.4 });
     strokes(P, R, 15.4 + ox, by, 2.6, 3.4, dk, 5, 1.4);
     if (T >= 3) { // steel barding: overlapping lames down the back
       A.part(g, 'body', { zs: 1 }); P.p([[14 + ox, by - 4.6], [29 + ox, by - 7.2], [31.4 + ox, by - 2.4], [15.4 + ox, by - 0.4]], STEEL_D);
@@ -125,7 +129,7 @@
     B.tufts([[33.6 + ox, by + 0.6, 1.7, 2.8], [31.6 + ox, by + 2.4, 1.9, 2.8], [35 + ox, by - 1.8, 1.4, 2.4]], sh(belly, -0.08), 1.2); // throat
     strokes(P, R, 30.6 + ox, by - 2.4, 3, 3.4, dk, 8, 1.7);
     // near foreleg, its shoulder over the mane
-    A.part(g, 'legN'); L.fore(30 + ox, by + 0.8, ph + Math.PI, fur, true, { still, push: lunge * 0.7 });
+    A.part(g, 'legN'); L.fore(30 + ox, by + 0.8, ph + Math.PI, fur, true, { F: Q.fn, still, push: lunge * 0.7 });
     strokes(P, R, 29.4 + ox, by, 2, 3, dk, 4, 1.3);
     if (T >= 2) { // spiked collar
       A.part(g, 'neck', { zs: 1.1 }); const cc = T >= 3 ? IRON : LEATHER_D; P.l(30.8 + ox, hy + 0.4, 34 + ox, by + 0.2, 2.3, sh(cc, -0.3)); P.l(30.4 + ox, hy + 0.2, 33.6 + ox, by - 0.2, 1.3, cc);
@@ -172,11 +176,11 @@
     const T = tier, s = 0.95 * (1 + (T - 1) * 0.12), k = K * s;
     const [c, g] = A.canvas(Math.ceil(40 * k), Math.ceil(26 * k)), P = A.pen(g); g.scale(k, k);
     const R = A.rng(51 + T * 13), ph = (pose.walk || 0) * Math.PI / 2, B = beastKit(P, g), still = !!pose.atk;
-    const lunge = pose.atk === 2 ? 2.5 : pose.atk === 1 ? -1.5 : 0, gy = 24.4, by = 15 - Math.abs(Math.cos(ph)) * 0.4 + (pose.atk === 1 ? 1 : 0), ox = lunge;
+    const lunge = pose.atk === 2 ? 2.5 : pose.atk === 1 ? -1.5 : 0, gy = 24.4, GA = G.Gait && G.Gait.four(pose, { k, ax: 19, A: 5, up: 2.8, leg: 10, bob: 1.2, hn: 13.8, hf: 14.6, fn: 25, ff: 26, L: 2.7, fc: 0.2, kind: 'cloven' }), Q = GA || {}, by = 15 - (GA ? GA.bob - 0.4 : Math.abs(Math.cos(ph)) * 0.4) + (pose.atk === 1 ? 1 : 0), ox = lunge; if (GA) G.Gait.rock(g, GA, 19, 15, 0.08);
     const fur = '#6b4a34', dk = '#432c1e', dk2 = '#2e1e14', lt = '#93704f', snout = '#c98a7a';
-    const L = B.legs(gy, { z: 0.8, hoof: '#1e1410', stride: 0.9 });
+    const L = B.legs(gy, { z: 0.8, hoof: '#1e1410', stride: 0.9, gait: GA });
     A.part(g, 'tail'); { const ty = Math.sin(ph) * 0.8; P.l(8.4 + ox, by - 2.4, 6 + ox, by - 3, 1, dk); P.l(6 + ox, by - 3, 5 + ox, by - 0.4 + ty, 0.9, dk); P.e(4.9 + ox, by + 0.6 + ty, 0.9, 1.2, dk2); } // tail with a tuft
-    A.part(g, 'legF'); L.hind(13.4 + ox, by + 0.6, ph + Math.PI, sh(dk, -0.1), false, { still, push: 1.6 }); L.fore(23 + ox, by + 1.4, ph, sh(dk, -0.1), false, { still, push: -1.8 });
+    A.part(g, 'legF'); L.hind(13.4 + ox, by + 0.6, ph + Math.PI, sh(dk, -0.1), false, { F: Q.hf, still, push: 1.6 }); L.fore(23 + ox, by + 1.4, ph, sh(dk, -0.1), false, { F: Q.ff, still, push: -1.8 });
     // a wedge of muscle: narrow rump, enormous humped shoulders
     A.part(g, 'body', { zs: 1 }); B.vol(14.6 + ox, by, 7.4, 5.5, 0.1, fur, { lo: -0.3, hi: 0.1 });
     B.vol(22.4 + ox, by - 1.2, 8, 7.1, 0.08, fur, { lo: -0.3, hi: 0.12 });
@@ -186,14 +190,14 @@
     // the bristle mane: two rows of stiff hair standing along the hump, tallest over the shoulders
     A.part(g, 'spine', { t: 1.6 }); for (let i = 0; i < 12; i++) { const t = i / 11, x = 11 + t * 17 + ox, y = by - 4.4 - Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.62) * 3.2 + (t > 0.8 ? (t - 0.8) * 9 : 0), h = 2 + Math.sin(t * Math.PI) * 2.4 + (i % 2) * 0.5; B.tufts([[x, y + 0.8, -2.0 + t * 0.25, h]], i % 2 ? dk2 : dk, 0.9); }
     A.part(g, 'body', { zs: 1 }); if (T === 2) { for (const [w, d, cl] of [[1.9, 0, LEATHER_D], [1, -0.35, LEATHER]]) { P.l(17.6 + ox + d, by - 5.4, 18.6 + ox + d, by + 4.6, w, cl); P.l(18.4 + ox, by - 0.4 + d, 27 + ox, by + 2.6 + d, w, cl); } P.e(18.4 + ox, by - 0.4, 1.4, 1.4, STEEL_D); P.e(18.1 + ox, by - 0.7, 0.8, 0.8, '#dfe6ee'); spikes(P, [[17.8 + ox, by - 4, -2], [22 + ox, by + 0.6, -1.4]], '#c8ccd4', 2); }
-    A.part(g, 'legN'); L.hind(14.4 + ox, by + 0.8, ph, fur, true, { still, push: -lunge * 0.3 });
+    A.part(g, 'legN'); L.hind(14.4 + ox, by + 0.8, ph, fur, true, { F: Q.hn, still, push: -lunge * 0.3 });
     if (T >= 3) { // iron plates riveted over the hump, each with a spike
       A.part(g, 'body', { zs: 1 }); for (let i = 0; i < 4; i++) { const x = 11.4 + i * 3.9 + ox, y = by - 4 - i * 0.75; P.p([[x - 0.4, y - 0.4], [x + 4, y - 1.2], [x + 4.8, y + 4], [x + 0.6, y + 4.6]], '#33363c'); P.p([[x, y], [x + 3.7, y - 0.7], [x + 4.2, y + 3.2], [x + 0.8, y + 3.8]], IRON); P.p([[x, y], [x + 3.7, y - 0.7], [x + 3.9, y + 0.6], [x + 0.2, y + 1.2]], '#8a909a'); P.px(x + 1.4, y + 2.8, '#b8bec8'); spikes(P, [[x + 1.8, y - 0.4, -1.7]], '#e8ecf2', 2.8); }
     }
     // head: a long wedge carried low, the cheek heavy, the snout a pink disc
     const hx = 30 + ox + lunge * 0.3, hy = by + 0.4 + (pose.atk === 1 ? 1 : 0);
     A.part(g, 'neck', { zs: 1.1 }); P.p([[22 + ox, by - 5.6], [hx + 0.6, hy - 3.8], [hx + 1, hy + 4], [23 + ox, by + 4.6]], sh(fur, -0.24)); P.p([[22 + ox, by - 5.4], [hx + 0.4, hy - 3.6], [hx - 0.4, hy + 2.2], [23 + ox, by + 2.6]], fur);
-    A.part(g, 'legN'); L.fore(24.6 + ox, by + 1.6, ph + Math.PI, fur, true, { still, push: lunge * 0.5 }); strokes(P, R, 24 + ox, by, 2.4, 3.2, dk, 5, 1.4);
+    A.part(g, 'legN'); L.fore(24.6 + ox, by + 1.6, ph + Math.PI, fur, true, { F: Q.fn, still, push: lunge * 0.5 }); strokes(P, R, 24 + ox, by, 2.4, 3.2, dk, 5, 1.4);
     A.part(g, 'ear', { z: -0.2, zp: 1.5, mirror: false }); P.p([[hx - 3.6, hy - 2.6], [hx - 4.4, hy - 6.4], [hx - 0.8, hy - 3.6]], dk2); // far ear
     A.part(g, 'head'); B.vol(hx, hy, 4.7, 4, 0.12, fur, { lo: -0.28, hi: 0.14 });
     P.p([[hx + 0.6, hy - 3.2], [hx + 7, hy - 0.9], [hx + 7.2, hy + 2.8], [hx + 1.4, hy + 3.9]], sh(fur, -0.24)); P.p([[hx + 0.6, hy - 3.2], [hx + 7, hy - 0.9], [hx + 7, hy + 1.4], [hx + 1.6, hy + 2.2]], fur); P.l(hx + 1.6, hy - 2.4, hx + 6.6, hy - 0.8, 0.8, lt);
@@ -217,11 +221,12 @@
   function rat(pose, tier) {
     const T = tier, s = 0.8 * (1 + (T - 1) * 0.15), k = K * s;
     const [c, g] = A.canvas(Math.ceil(30 * k), Math.ceil(18 * k)), P = A.pen(g); g.scale(k, k);
-    const ph = (pose.walk || 0) * Math.PI / 2, lunge = pose.atk === 2 ? 2 : pose.atk === 1 ? -1 : 0, gy = 16.4, by = 11 - Math.abs(Math.cos(ph)) * 0.4, ox = lunge, B = beastKit(P, g), R = A.rng(71 + T);
+    const ph = (pose.walk || 0) * Math.PI / 2, lunge = pose.atk === 2 ? 2 : pose.atk === 1 ? -1 : 0, gy = 16.4, GA = G.Gait && G.Gait.four(pose, { k, ax: 14, A: 3.9, up: 1.9, leg: 6, bob: 0.9, hn: 12.4, hf: 12.9, fn: 19.2, ff: 19.8, L: 2.3, fc: 0.5, kind: 'paw' }), Q = GA || {}, by = 11 - (GA ? GA.bob - 0.3 : Math.abs(Math.cos(ph)) * 0.4), ox = lunge, B = beastKit(P, g), R = A.rng(71 + T); if (GA) G.Gait.rock(g, GA, 14, 11, 0.12);
     const fur = T >= 3 ? '#5a544c' : '#7a6e64', dk = sh(fur, -0.38), lt = sh(fur, 0.28), pink = '#d89a9a', pinkD = '#a86a6c';
     // the bare ringed tail, thick at the root, whipping out behind
     A.part(g, 'tail'); for (let i = 0; i <= 14; i++) { const t = i / 14, x = 8.6 + ox - t * 8.4, y = by + 1.6 + Math.sin(t * 3.4 + ph) * 1.7 + t * 0.6, r = 1.25 - t * 0.7; P.e(x, y, r, r, i % 3 === 2 ? pinkD : pink); }
-    const leg = (x, p, col, hind, near) => { const sw = Math.sin(p), f = [x + sw * 1.7 + (hind ? 0.6 : 0.8), gy - 0.6 - Math.max(0, Math.cos(p)) * 0.6], kn = hind ? [x + 1.4, by + 2.4] : [x - 0.7, by + 2.6];
+    const leg = (x, p, col, hind, near) => { const F = GA && (hind ? (near ? GA.hn : GA.hf) : near ? GA.fn : GA.ff), sw = Math.sin(p); let f = F ? [F.X, gy - 0.6 + F.y] : [x + sw * 1.7 + (hind ? 0.6 : 0.8), gy - 0.6 - Math.max(0, Math.cos(p)) * 0.6]; if (F && F.R && F.R.loc) f = F.R.loc(f[0], f[1]);
+      const kn = F ? G.Gait.knee(x, by + 0.8, f[0], f[1], 2.7, 2.9, hind ? 1 : -1) : hind ? [x + 1.4, by + 2.4] : [x - 0.7, by + 2.6];
       B.seg([x, by + 0.8], kn, hind ? 2 : 1.4, 1, col, near); B.seg(kn, f, 0.9, 0.65, col, false); P.l(f[0] - 0.4, f[1] + 0.2, f[0] + 1.6, f[1] + 0.3, 0.8, near ? pink : pinkD); };
     A.part(g, 'legF'); leg(11.6 + ox, ph + Math.PI, dk, true, false); leg(17 + ox, ph, dk, false, false);
     // a hunched, matted body: fat haunches, narrowing to the shoulders
@@ -259,9 +264,9 @@
     const bx = 22 + ox;
     // four pairs of jointed legs, arching high over the body: femur up to the knee, shin down to a fine hooked foot. The near ones
     // carry a dark contour so each reads against the body behind it
-    const FOOT = [15.6, 9.4, -5.4, -15.4], KNEE = [8.8, 5, -4.4, -8.6], KY = [-8.4, -9.6, -9.8, -7.4];
+    const FOOT = [15.6, 9.4, -5.4, -15.4], KNEE = [8.8, 5, -4.4, -8.6], KY = [-8.4, -9.6, -9.8, -7.4], GA = G.Gait && G.Gait.eight(pose, { k, ax: 18, A: 3.5, up: 2.2, leg: 6, xs: FOOT.map((v) => 22 + v), xf: FOOT.map((v) => 23 + v * 0.84), L: 1.4 });
     const leg = (i, near) => {
-      const p = ph + (i % 2) * Math.PI + (near ? 0 : Math.PI), step = Math.sin(p) * 1.6, lift = Math.max(0, Math.cos(p)) * 1.2, raise = rear && i < 2 ? 6 : 0, f = near ? 1 : 0.84, d = FOOT[i] > 0 ? 1 : -1;
+      const p = ph + (i % 2) * Math.PI + (near ? 0 : Math.PI), step = GA ? GA.of(i, near).x : Math.sin(p) * 1.6, lift = GA ? -GA.of(i, near).y : Math.max(0, Math.cos(p)) * 1.2, raise = rear && i < 2 ? 6 : 0, f = near ? 1 : 0.84, d = FOOT[i] > 0 ? 1 : -1;
       const hip = [bx + 1.6 - i * 1.1, by - 0.8], kn = [bx + KNEE[i] * f + (near ? 0 : 1.2) + step * 0.3, by + KY[i] - (near ? 0 : 0.8) - raise * 0.5], ft = [bx + FOOT[i] * f + (near ? 0 : 1) + step, gy - 0.7 - lift - raise], col = near ? legN : legF;
       const an = [kn[0] + (ft[0] - kn[0]) * 0.52 + d * 1.1, kn[1] + (ft[1] - kn[1]) * 0.46];
       A.part(g, near ? 'wingN' : 'wingF', { root: hip, out: i === 1 || i === 2 ? 1.25 : 0.8, z: near ? 0.35 : -0.35, t: 1.1 });
@@ -326,11 +331,14 @@
         if (tl === 1) { P.l(x + u * c - v * s, y + u * s + v * c, x + (u + 1) * c - (v + 0.9) * s, y + (u + 1) * s + (v + 0.9) * c, 0.6, claw); continue; }
         const m1 = [x + (u + tl * 0.75) * c - (v + 0.35 * tl) * s, y + (u + tl * 0.75) * s + (v + 0.35 * tl) * c], m2 = [x + (u + tl * 1.1) * c - (v + 1.15 * tl) * s, y + (u + tl * 1.1) * s + (v + 1.15 * tl) * c];
         P.l(x + u * c - v * s, y + u * s + v * c, m1[0], m1[1], 0.85, claw); P.l(m1[0], m1[1], m2[0], m2[1], 0.6, claw); } };
+    // a step of a walk (opt.F: js/gait.js): the paw on the ground at F.X, the wrist or heel m from it, all tipping over the toes
+    const step = (F, m, a, b) => { const x = F.X, y = gy + F.y, T = { tilt: Math.max(-0.2, Math.min(1.1, F.tilt * 1.1)) }, at = (q) => { const j = G.Gait.ankle(T, x + q[0], y + q[1], x + a, x - b, y); return F.R && F.R.loc ? F.R.loc(j[0], j[1]) : j; }; return { W: at(m), at, t: T.tilt - (F.R && F.R.rot || 0) }; };
     return {
       fore(x, by, p, col, near, opt = {}) {
+        const st = opt.F && step(opt.F, [-1.2 * z, -2.1 * z], 2.6 * z, 1.9 * z);
         const sw = Math.sin(p), lift = opt.reach ? 0 : Math.max(0, Math.cos(p)) * 1.3, dkc = sh(col, -0.45);
         const S = [x - 0.6 * z, by + 1 * z], Lm = (5.7 + 5.3) * zl * 0.97;
-        let W = opt.reach || [x + 0.9 + sw * 2.2 + (opt.push || 0), gy - 2 * z - lift];
+        let W = st ? st.W : opt.reach || [x + 0.9 + sw * 2.2 + (opt.push || 0), gy - 2 * z - lift];
         if (opt.reach) { const dx = W[0] - S[0], dy = W[1] - S[1], d = Math.hypot(dx, dy); if (d > Lm) W = [S[0] + dx / d * Lm, S[1] + dy / d * Lm]; } // a swipe reaches no further than the arm
         const E = ik(S, W, 5.7 * zl, 5.3 * zl, -1);
         if (opt.reach) { const ol = sh(col, -0.55); cap(S[0], S[1], E[0], E[1], 3.1 * z + 0.7, 2.5 * z + 0.7, ol); cap(E[0], E[1], W[0], W[1], 2.1 * z + 0.7, 1.5 * z + 0.7, ol); } // a contour so a raised paw reads against the body
@@ -338,23 +346,23 @@
         if (!opt.bare) mass(x - 1 * z, by - 2.4 * z, 3.8 * z, 5.4 * z, -0.3, col, near ? 0.2 : 0); // scapula + shoulder
         mass(E[0] + 0.3, E[1] - 1.5 * z, 2.2 * z, 2.8 * z, -0.25, col, 0); // triceps swelling over the elbow
         seg(E, W, 2.1 * z, 1.5 * z, col, near); // forearm, narrowing to the wrist
-        const pa = opt.reach ? Math.atan2(W[1] - E[1], W[0] - E[0]) * 0.7 : lift * 0.25;
-        const pc = opt.reach ? [W[0] + Math.cos(pa) * 1.5 * z, W[1] + Math.sin(pa) * 1.5 * z] : [W[0] + Math.cos(pa) * 1.2 * z, W[1] + 0.9 * z + Math.sin(pa) * 1.2 * z];
+        const pa = st ? st.t : opt.reach ? Math.atan2(W[1] - E[1], W[0] - E[0]) * 0.7 : lift * 0.25;
+        const pc = st ? st.at([0, -1.2 * z]) : opt.reach ? [W[0] + Math.cos(pa) * 1.5 * z, W[1] + Math.sin(pa) * 1.5 * z] : [W[0] + Math.cos(pa) * 1.2 * z, W[1] + 0.9 * z + Math.sin(pa) * 1.2 * z];
         er(pc[0], pc[1], 2.6 * z, 1.35 * z, pa, sh(col, -0.15)); // broad paw
         claws(pc[0] + Math.cos(pa) * 1.6 * z, pc[1] + Math.sin(pa) * 1.6 * z, pa);
         if (near) { if (!opt.bare) arc(x - 1 * z, by - 2.4 * z, 3.8 * z, 5.4 * z, -0.3, 0.7, 2.9, dkc); fold(E, S, W, 1.9 * z, dkc); }
         return { S, E, W };
       },
       hind(x, by, p, col, near, opt = {}) {
-        const sw = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.2, dkc = sh(col, -0.45);
-        const Hp = [x + 0.4 * z, by + 0.8 * z], hk = [x - 1.3 * z + sw * 2.2 + (opt.push || 0), gy - 2.5 * z - lift], Kn = ik(Hp, hk, 5.4 * zl, 5.2 * zl, 1);
-        const toe = [hk[0] + 3.9 * z, gy - 1 * z - lift * 0.45];
+        const sw = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.2, dkc = sh(col, -0.45), st = opt.F && step(opt.F, [-2.4 * z, -2.5 * z], 2.4 * z, 3 * z);
+        const Hp = [x + 0.4 * z, by + 0.8 * z], hk = st ? st.W : [x - 1.3 * z + sw * 2.2 + (opt.push || 0), gy - 2.5 * z - lift], Kn = ik(Hp, hk, 5.4 * zl, 5.2 * zl, 1);
+        const toe = st ? st.at([1.5 * z, -1 * z]) : [hk[0] + 3.9 * z, gy - 1 * z - lift * 0.45];
         seg(Hp, Kn, 3.4 * z, 2.5 * z, col, near); // thigh, knee forward (its top hides under the haunch)
         mass(x - 0.8 * z, by - 0.6 * z, 5 * z, 6 * z, 0.3, col, near ? 0.18 : 0); // haunch
         seg(Kn, hk, 2.3 * z, 1.4 * z, col, near); // shin, back down to the hock
         seg(hk, toe, 1.35 * z, 1.45 * z, sh(col, -0.1), false); // long flat sole
         P.e(hk[0] - 0.4 * z, hk[1] + 0.1, 1.2 * z, 1.1 * z, sh(col, -0.08)); // heel
-        claws(toe[0] + 0.5 * z, toe[1] + 0.3, lift * 0.3);
+        claws(toe[0] + 0.5 * z, toe[1] + 0.3, st ? st.t : lift * 0.3);
         if (near) { arc(x - 0.8 * z, by - 0.6 * z, 5 * z, 6 * z, 0.3, 0.3, 1.7, dkc); fold(Kn, Hp, hk, 1.9 * z, dkc); fold(hk, Kn, toe, 1.3 * z, dkc); }
         return { Hp, Kn, hk, toe };
       },
@@ -365,14 +373,14 @@
     const T = tier, s = 1.0 * (1 + (T - 1) * 0.12), k = K * s;
     const [c, g] = A.canvas(Math.ceil(48 * k), Math.ceil(34 * k)), P = A.pen(g); g.scale(k, k);
     const R = A.rng(121 + T * 9), ph = (pose.walk || 0) * Math.PI / 2;
-    const rear = pose.atk === 1 ? 1 : 0, lunge = pose.atk === 2 ? 2.5 : 0, gy = 31, by = 18 - Math.abs(Math.cos(ph)) * 0.6 - rear * 2, ox = lunge;
+    const rear = pose.atk === 1 ? 1 : 0, lunge = pose.atk === 2 ? 2.5 : 0, gy = 31, GA = G.Gait && G.Gait.four(pose, { k, ax: 23, A: 5.6, up: 3, leg: 13, bob: 1.1, hn: 16, hf: 14, fn: 32.4, ff: 31, L: 6.4, Lf: 5.4, fc: 0, kind: 'paw' }), Q = GA || {}, by = 18 - (GA ? GA.bob - 0.3 : Math.abs(Math.cos(ph)) * 0.6) - rear * 2, ox = lunge; if (GA) G.Gait.rock(g, GA, 23, 18, 0.05);
     const fur = '#6a4a30', dk = '#45301e', lt = '#8e6a48', muz = '#a07a58';
     // jointed legs, built like the giants' limbs: a shaded muscle mass over each joint, tapered bones between, creases where they fold.
     // front: scapula mass → thick upper arm → elbow (tucked back) → forearm → narrow wrist → broad clawed paw;
     // hind: haunch → thigh → knee (forward) → shin → hock (back and low: a bear walks on its whole sole) → long flat foot
     const L = bearLegs(P, g, gy, sh), hx = 37 + ox + lunge * 0.3, hy = by - 5 - rear * 1.5;
-    const fore = (x, p, col, near) => L.fore(x, by, p, col, near, rear ? { reach: [x + 3.6, gy - 6.6] } : { push: lunge * 0.5 });
-    const hind = (x, p, col, near) => L.hind(x, by, p, col, near, { push: -lunge * 0.5 });
+    const fore = (x, p, col, near) => L.fore(x, by, p, col, near, rear ? { reach: [x + 3.6, gy - 6.6] } : { F: near ? Q.fn : Q.ff, push: lunge * 0.5 });
+    const hind = (x, p, col, near) => L.hind(x, by, p, col, near, { F: near ? Q.hn : Q.hf, push: -lunge * 0.5 });
     A.part(g, 'tail'); P.e(9 + ox, by - 2, 1.6, 1.4, dk); // stub tail
     A.part(g, 'legF'); hind(13 + ox, ph + Math.PI, dk, false); fore(29 + ox, ph, dk, false);
     A.part(g, 'body', { zs: 1 }); P.e(17 + ox, by, 9, 7, fur); P.e(27 + ox, by - 1.6, 9.4, 8, fur); // rump + shoulders
@@ -415,22 +423,23 @@
     const ph = (pose.walk || 0) * Math.PI / 2, sw = Math.sin(ph), bob = Math.abs(Math.cos(ph)) * 0.5 * u;
     const lean = (o.lean || 0) * u + (pose.atk === 2 ? 1.2 * u : pose.atk === 1 ? -0.6 * u : 0);
     const skin = o.fur, far = sh(skin, -0.3), sk2 = sh(skin, -0.3), sk3 = sh(skin, 0.2), dark = sh(skin, -0.52), out = sh(skin, -0.7), px1 = (v) => Math.max(1, v * u);
-    const legL = (o.legL || 5.6) * u, hipY = fy - legL - bob, waist = (o.waist || 2.5) * u, shW = (o.shW || 4.6) * u, tTop = hipY - (o.torso || 5.8) * u;
+    const legL = (o.legL || 5.6) * u, GA = G.Gait && G.Gait.two(pose, { A: 0.68 * legL, up: 2 * u, leg: legL, bob: 1 * u, cad: o.legL ? 1 : 0.85, n: 0.2 * u, f: 0.7 * u, L: (o.hoof ? 3 : o.digi ? 4.4 : 5.6) * u, fc: (o.hoof ? 0.4 : o.digi ? 0.8 : 1) * u, kind: o.hoof ? 'cloven' : o.digi ? 'paw' : 'bare' }), hipY = fy - legL - (GA ? GA.bob - 0.5 * u : bob), waist = (o.waist || 2.5) * u, shW = (o.shW || 4.6) * u, tTop = hipY - (o.torso || 5.8) * u;
     // legs: a heavy thigh, the knee thrust forward, a lean shin; the wolf and the bull go up on their hocks
-    const leg = (off, col, near) => { const x = cx + off, hip = [x, hipY + 0.5 * u];
-      if (o.digi) { const kn = [x + 1.4 * u, hipY + legL * 0.44], hk = [x - 0.8 * u, fy - 2 * u], ft = [x + 0.3 * u, fy - 0.8 * u];
+    const leg = (off, col, near) => { const F = GA && (near ? GA.n : GA.f), x = F ? cx + (near ? 0.9 : -0.9) * u : cx + off, hip = [x, hipY + 0.5 * u], fX = F ? cx + F.X : 0, put = (a, b, draw) => (F ? G.Gait.put(g, F, a, b, fy, draw) : draw());
+      if (o.digi) { let kn = [x + 1.4 * u, hipY + legL * 0.44], hk = [x - 0.8 * u, fy - 2 * u], ft = [x + 0.3 * u, fy - 0.8 * u]; const fB = ft; if (F) { const D = G.Gait.digi(F, hip, fX, fy, [-1.1 * u, -2 * u], legL * 0.44, legL * 0.44, 1); hk = D.hk; kn = D.kn; fB[0] = fX; ft = [fX + 0.1 * u, fy + F.y - 0.8 * u]; }
         B.seg(hip, kn, 2.1 * u, 1.35 * u, col, near); B.vol(x - 0.1 * u, hipY + 1.2 * u, 2.3 * u, 2.9 * u, -0.25, col, near ? { lo: -0.22, hi: 0.16 } : { lo: -0.12, hi: 0 });
         B.seg(kn, hk, 1.3 * u, 0.78 * u, col, near); B.seg(hk, ft, 0.8 * u, 0.85 * u, col, near); P.e(hk[0] - 0.2 * u, hk[1], 0.85 * u, 0.75 * u, col);
         if (near) { B.fold(kn, hip, hk, 1.2 * u, dark, px1(0.4)); B.arc(x - 0.1 * u, hipY + 1.2 * u, 2.3 * u, 2.9 * u, -0.25, 0.2, 1.7, dark, px1(0.35)); }
         B.tufts([[hk[0] - 0.4 * u, hk[1] - 0.4 * u, 2.7, 1.7 * u], [kn[0] - 1.6 * u, kn[1] + 0.4 * u, 2.5, 1.5 * u]], sh(col, -0.22), 0.6 * u);
-        if (o.hoof) { P.p([[ft[0] - 1.1 * u, fy - 1.5 * u], [ft[0] + 1.1 * u, fy - 1.5 * u], [ft[0] + 1.9 * u, fy], [ft[0] - 1.1 * u, fy]], '#1c1210'); P.l(ft[0] - 0.5 * u, fy - 1.2 * u, ft[0] + 0.9 * u, fy - 1.2 * u, px1(0.3), '#5a4a40'); P.l(ft[0] + 0.7 * u, fy - 0.9 * u, ft[0] + 0.9 * u, fy, px1(0.25), '#000000'); B.tufts([[ft[0] - 0.8 * u, fy - 1.9 * u, 1.9, 1.5 * u], [ft[0] + 0.3 * u, fy - 1.9 * u, 1.5, 1.3 * u]], sh(col, 0.08), 0.6 * u); }
-        else { B.er(ft[0] + 0.8 * u, fy - 0.55 * u, 1.9 * u, 0.95 * u, 0, sh(col, -0.35)); B.er(ft[0] + 0.6 * u, fy - 0.8 * u, 1.6 * u, 0.7 * u, 0, col); for (let i = 0; i < 3; i++) P.l(ft[0] + (1.4 + i * 0.5) * u, fy - (0.9 - i * 0.2) * u, ft[0] + (2.2 + i * 0.4) * u, fy - (0.3 - i * 0.05) * u, px1(0.4), BONE); }
-      } else { const kn = [x + 0.7 * u, hipY + legL * 0.5], an = [x + 0.1 * u, fy - 1.3 * u];
+        put(ft[0] + 1.6 * u, ft[0] - 1 * u, () => { if (o.hoof) { P.p([[ft[0] - 1.1 * u, fy - 1.5 * u], [ft[0] + 1.1 * u, fy - 1.5 * u], [ft[0] + 1.9 * u, fy], [ft[0] - 1.1 * u, fy]], '#1c1210'); P.l(ft[0] - 0.5 * u, fy - 1.2 * u, ft[0] + 0.9 * u, fy - 1.2 * u, px1(0.3), '#5a4a40'); P.l(ft[0] + 0.7 * u, fy - 0.9 * u, ft[0] + 0.9 * u, fy, px1(0.25), '#000000'); B.tufts([[ft[0] - 0.8 * u, fy - 1.9 * u, 1.9, 1.5 * u], [ft[0] + 0.3 * u, fy - 1.9 * u, 1.5, 1.3 * u]], sh(col, 0.08), 0.6 * u); }
+        else { B.er(ft[0] + 0.8 * u, fy - 0.55 * u, 1.9 * u, 0.95 * u, 0, sh(col, -0.35)); B.er(ft[0] + 0.6 * u, fy - 0.8 * u, 1.6 * u, 0.7 * u, 0, col); for (let i = 0; i < 3; i++) P.l(ft[0] + (1.4 + i * 0.5) * u, fy - (0.9 - i * 0.2) * u, ft[0] + (2.2 + i * 0.4) * u, fy - (0.3 - i * 0.05) * u, px1(0.4), BONE); } });
+      } else { let kn = [x + 0.7 * u, hipY + legL * 0.5], an = [x + 0.1 * u, fy - 1.3 * u]; const x0 = x; if (F) { an = G.Gait.ankle(F, fX + 0.1 * u, fy + F.y - 1.3 * u, fX + 3 * u, fX - 1.4 * u, fy + F.y); kn = G.Gait.knee(hip[0], hip[1], an[0], an[1], legL * 0.45, legL * 0.4, 1); }
         if (near) { A.part(g, 'legN', { t: 0.6 }); const oc = sh(col, -0.6); B.cap(hip, kn, 2.75 * u, 2.2 * u, oc); B.cap(kn, an, 2.2 * u, 1.9 * u, oc); A.part(g, 'legN'); } // a contour between the two legs
         B.seg(hip, kn, 2.2 * u, 1.7 * u, col, near); B.vol(x - 0.1 * u, hipY + 1.1 * u, 2.4 * u, 2.6 * u, -0.15, col, near ? { lo: -0.22, hi: 0.14 } : { lo: -0.12, hi: 0 }); B.seg(kn, an, 1.7 * u, 1.4 * u, col, near);
-        B.er(x + 1 * u, fy - 0.8 * u, 2.7 * u, 1.2 * u, 0, sh(col, -0.36)); B.er(x + 0.7 * u, fy - 1.1 * u, 2.3 * u, 0.9 * u, 0, sh(col, -0.06));
+        const step = (x) => { B.er(x + 1 * u, fy - 0.8 * u, 2.7 * u, 1.2 * u, 0, sh(col, -0.36)); B.er(x + 0.7 * u, fy - 1.1 * u, 2.3 * u, 0.9 * u, 0, sh(col, -0.06));
         for (let i = 0; i < 3; i++) P.l(x + (2 + i * 0.6) * u, fy - (1.1 - i * 0.2) * u, x + (3 + i * 0.4) * u, fy - (0.4 - i * 0.1) * u, px1(0.45), BONE);
-        B.tufts([[x - 1.2 * u, fy - 2 * u, 1.9, 1.6 * u], [x + 0.2 * u, fy - 2.2 * u, 1.6, 1.5 * u], [x + 1.5 * u, fy - 2.4 * u, 1.3, 1.4 * u]], sh(col, -0.06), 0.7 * u); // shaggy ankles
+        B.tufts([[x - 1.2 * u, fy - 2 * u, 1.9, 1.6 * u], [x + 0.2 * u, fy - 2.2 * u, 1.6, 1.5 * u], [x + 1.5 * u, fy - 2.4 * u, 1.3, 1.4 * u]], sh(col, -0.06), 0.7 * u); }; // shaggy ankles
+        if (F) put(fX + 3 * u, fX - 1.4 * u, () => step(fX)); else step(x0);
         if (near) B.fold(kn, hip, an, 1.2 * u, dark, px1(0.4)); }
     };
     const AJ = {};
@@ -624,10 +633,10 @@
     const fur = '#7a5a3c', dk = sh(fur, -0.28), lt = sh(fur, 0.2), chest = '#ac8c5e', fea = '#d2b484', feaD = sh(fea, -0.32), feaL = sh(fea, 0.2);
     // body pitch about the hips (rad, + = front up)
     const a = !atk ? 0 : claw ? (atk === 1 ? 0.8 : 0.42) : (atk === 1 ? 1.08 : -0.12);
-    const ox = atk === 2 ? (claw ? 2 : 4) : atk === 1 ? -1 : 0, by = gy - 13 - (atk ? 0 : Math.abs(Math.cos(ph)) * 0.6);
+    const ox = atk === 2 ? (claw ? 2 : 4) : atk === 1 ? -1 : 0, by = gy - 13 - (atk || pose.gait ? 0 : Math.abs(Math.cos(ph)) * 0.6);
     const hx0 = 17 + ox, hy0 = by - (a > 0 ? a * 2.6 : a * 3); // the hip pivot (rises as it stands)
     const ca = Math.cos(-a), sa = Math.sin(-a), W2 = (lx, ly) => [hx0 + lx * ca - ly * sa, hy0 + lx * sa + ly * ca];
-    const L = bearLegs(P, g, gy, sh, { size: 1.06, claw: '#efe6d0', talon: 1.6 });
+    const L = bearLegs(P, g, gy, sh, { size: 1.06, claw: '#efe6d0', talon: 1.6 }), GA = !atk && G.Gait && G.Gait.four(pose, { k, ax: 24, A: 5.6, up: 3, leg: 12, bob: 1.1, hn: 17, hf: 14.6, fn: 31.6, ff: 33, L: 6.6, Lf: 6.2, kind: 'claw' }), Q = GA || {}; if (GA) { const d = 0.9 - GA.bob; g.translate(0, d); for (const F of GA.feet) F.y -= d; }
     // feathers laid along a limb from the shoulder to the elbow (the near one), so the plumage runs down the forelegs
     const quill = (x, y, ang, len, col) => P.p([[x - Math.sin(ang) * 0.9, y + Math.cos(ang) * 0.9], [x + Math.sin(ang) * 0.9, y - Math.cos(ang) * 0.9], [x + Math.cos(ang) * len, y + Math.sin(ang) * len]], col);
     const feathers = (r) => { const ang = Math.atan2(r.E[1] - r.S[1], r.E[0] - r.S[0]);
@@ -640,8 +649,8 @@
       if (claw) return atk === 1 ? (near ? [x - 6.5, y - 9.5] : [x + 5, y - 6]) : (near ? [x + 9.5, y + 5.5] : [x + 7.5, y + 7]);
       return atk === 1 ? (near ? [x - 5.2, y - 11.2] : [x + 7, y - 9]) : [x + (near ? 8.6 : 7.2), gy - 2.4];
     };
-    const fore = (x, y, p, col, near) => { const t = reach(x, y, near); return L.fore(x, y, p, col, near, t ? { reach: t } : {}); };
-    const hind = (lx, p, col, near) => { const [x, y] = W2(lx, 0); return L.hind(x, y, atk ? 0 : p, col, near, { push: atk ? (a > 0.6 ? -1.6 : -0.8) : 0 }); };
+    const fore = (x, y, p, col, near) => { const t = reach(x, y, near); return L.fore(x, y, p, col, near, t ? { reach: t } : { F: near ? Q.fn : Q.ff }); };
+    const hind = (lx, p, col, near) => { const [x, y] = W2(lx, 0); return L.hind(x, y, atk ? 0 : p, col, near, { F: near ? Q.hn : Q.hf, push: atk ? (a > 0.6 ? -1.6 : -0.8) : 0 }); };
     // ---- back layer: tail tuft, far legs
     A.part(g, 'tail'); { const [tx, ty] = W2(-9.6, -1.5); P.e(tx, ty, 2.2, 1.7, dk); quill(tx - 0.8, ty - 0.6, Math.PI + 0.5 + Math.sin(ph) * 0.15, 3.2, feaD); quill(tx - 0.6, ty + 0.2, Math.PI + 0.15, 2.6, fea); }
     A.part(g, 'legF'); hind(-4, ph + Math.PI, dk, false); A.part(g, 'legF', atk ? { z: -1 } : null);
@@ -742,7 +751,7 @@
     const R = A.rng(261 + T * 11), ph = (pose.walk || 0) * Math.PI / 2, wing = pose.wing || 0, B0 = beastKit(P0, g), B = B0, still = !!(pose.atk || pose.wing);
     // attack variants: 'goat' = the goat head rears and butts; 'tail' = the dragon-headed tail arches over the back and strikes
     const av = pose.atk && pose.atkVar ? pose.atkVar : null;
-    const lunge = av ? (pose.atk === 2 ? 1 : -0.5) : pose.atk === 2 ? 3 : pose.atk === 1 ? -1.5 : 0, gy = 55, by = 37 - Math.abs(Math.cos(ph)) * 0.6, ox = lunge;
+    const lunge = av ? (pose.atk === 2 ? 1 : -0.5) : pose.atk === 2 ? 3 : pose.atk === 1 ? -1.5 : 0, gy = 55, by = 37 - (pose.gait && !pose.wing ? 0 : Math.abs(Math.cos(ph)) * 0.6), ox = lunge;
     const fur = '#b8884a', dk = '#80582a', lt = '#dab27a', mane = T >= 3 ? '#c8401a' : '#8a4a1e', manD = sh(mane, -0.3);
     const scale = '#3a5a3a', scD = '#243a24', mem = '#5a3a3a', T3plate = T >= 3;
     // wings (far)
@@ -777,11 +786,11 @@
     };
     A.part(g, 'tail'); drawTailHead(false); // (a striking tail is drawn again over the wings, below)
     // legs (far)
-    const [, gq] = A.canvas(2, 2), L = beastKit(A.pen(gq), gq).legs(gy, { z: 1.42 }), joints = (x, p, col, front, near) => (front ? L.fore(x, by + 1.6, p, col, near, { still, push: (near ? 0.6 : -2.4) + lunge * 0.4 }) : L.hind(x, by + 0.8, p, col, near, { still, push: (near ? -0.6 : 2.4) - lunge * 0.3 }));
+    const [, gq] = A.canvas(2, 2), L = beastKit(A.pen(gq), gq).legs(gy, { z: 1.42 }), GA = !pose.wing && G.Gait && G.Gait.four(pose, { k, ax: 32, A: 8.2, up: 4.4, leg: 18, bob: 1.6, hn: 21, hf: 23, fn: 43.4, ff: 45, L: 6.4, fc: 1.3, kind: 'paw' }), Q = GA || {}, dG = GA ? 0.8 - GA.bob : 0, joints = (x, p, col, front, near) => (front ? L.fore(x, by + 1.6, p, col, near, { F: near ? Q.fn : Q.ff, still, push: (near ? 0.6 : -2.4) + lunge * 0.4 }) : L.hind(x, by + 0.8, p, col, near, { F: near ? Q.hn : Q.hf, still, push: (near ? -0.6 : 2.4) - lunge * 0.3 }));
     // (its body is one mass, painted by flesh() in js/units/dragons.js: each leg a single tapering limb from haunch or shoulder to paw, melted into the trunk)
     const limb = ({ S, E, W, F }, front) => (front ? [[S[0] - 0.6, S[1] - 4, 5.4], [S[0] - 0.4, S[1] + 1, 5], [E[0], E[1], 3], [(E[0] + W[0]) / 2, (E[1] + W[1]) / 2, 2.4], [W[0], W[1], 1.8], [F[0], F[1], 1.7]]
       : [[S[0] - 0.8, S[1] - 2.6, 5.7], [S[0] + 0.2, S[1] + 2, 5.4], [E[0], E[1], 3.2], [(E[0] + W[0]) / 2, (E[1] + W[1]) / 2, 2.4], [W[0], W[1], 1.7], [F[0], F[1], 1.6]]);
-    const paw = ({ F }, col) => { const z = 1.42, x = F[0], y = F[1]; B.er(x + 0.9 * z, y, 2.05 * z, 1.15 * z, 0, sh(col, -0.3)); B.er(x + 0.7 * z, y - 0.25 * z, 1.8 * z, 0.85 * z, 0, sh(col, -0.04)); P.l(x + 1.5 * z, y - 0.4 * z, x + 1.7 * z, y + 0.5 * z, 0.45 * z, sh(col, -0.4)); for (let i = 0; i < 2; i++) P.l(x + (2.1 + i * 0.6) * z, y + (0.1 + i * 0.25) * z, x + (2.9 + i * 0.5) * z, y + (0.6 + i * 0.1) * z, 0.55 * z, BONE); };
+    const paw = ({ F, st }, col) => { if (st) { G.Gait.foot(g, st.T, st.toe, st.heel, st.y, () => paw({ F: [st.x, st.y - 1.42] }, col)); return; } const z = 1.42, x = F[0], y = F[1]; B.er(x + 0.9 * z, y, 2.05 * z, 1.15 * z, 0, sh(col, -0.3)); B.er(x + 0.7 * z, y - 0.25 * z, 1.8 * z, 0.85 * z, 0, sh(col, -0.04)); P.l(x + 1.5 * z, y - 0.4 * z, x + 1.7 * z, y + 0.5 * z, 0.45 * z, sh(col, -0.4)); for (let i = 0; i < 2; i++) P.l(x + (2.1 + i * 0.6) * z, y + (0.1 + i * 0.25) * z, x + (2.9 + i * 0.5) * z, y + (0.6 + i * 0.1) * z, 0.55 * z, BONE); };
     const JF = [joints(20 + ox, ph + Math.PI, dk, false, false), joints(40 + ox, ph, dk, true, false)], JN = [joints(22 + ox, ph, fur, false, true), joints(42 + ox, ph + Math.PI, fur, true, true)], fopt = { relief: 0.7, tex: 0, seam: 0, at: [ox, by] };
     A.part(g, 'legF'); { const F = G.DRAGON_ART.flesh(g, new Set(), k); JF.forEach((j, i) => { paw(j, dk); F.tube('l', limb(j, i === 1), { n: 3 }); }); F.build().light(Object.assign({ col: dk }, fopt)); F.stamp((i) => F.D[i] < 0); }
     const FB = G.DRAGON_ART.flesh(g, new Set(), k), trunk = FB.tube('t', [[17.6 + ox, by - 1.4, 5], [22 + ox, by - 1.2, 6.3], [29 + ox, by - 0.8, 6.5], [36.6 + ox, by - 1, 8.2], [43 + ox, by - 2.6, 7.6], [49 + ox, by - 5, 6]], { n: 3 }), LG = JN.map((j, i) => FB.tube('l', limb(j, i === 1), { z: 1.4, melt: [7, 14], k: 3.4, n: 3 }));
@@ -945,8 +954,9 @@
       P.p([[x - 0.9, y - r + 0.5], [x - 0.1, y - r - hgt], [x + 0.8, y - r + 0.5]], i % 2 ? scute : sh(scute, -0.18)); }
     for (let i = 2; i < tp.length - 1; i += 2) { const [x, y, r] = tp[i]; P.l(x, y - r + 0.6, x, y + r * 0.5, 0.5, dk); } // rings
     // legs: short, thick, sprawled out to the side; the far pair first. A croc walks with diagonal pairs.
+    const GA = G.Gait && G.Gait.four(pose, { k, ax: 40, A: 4.4, up: 2, leg: 8, bob: 0.4, dMin: 0.5, gait: 'trot', hn: 31.4, hf: 28.8, fn: 51.8, ff: 49.2, L: 6.4, fc: 1.8, kind: 'claw' });
     const leg = (x, p, col, near, front) => {
-      const st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.1, top = [x, by + 2.2], el = [x + (front ? 1.6 : -1.4) + st * 1.2, by + 5.2], ft = [x + st * 2.6 + (front ? 1.8 : 0.4), gy - 1.1 - lift];
+      const Fg = GA && (front ? (near ? GA.fn : GA.ff) : near ? GA.hn : GA.hf), st = Fg ? Fg.x / 2.6 : Math.sin(p), lift = Fg ? -Fg.y : Math.max(0, Math.cos(p)) * 1.1, top = [x, by + 2.2], el = [x + (front ? 1.6 : -1.4) + st * 1.2, by + 5.2 - lift * 0.4], ft = [x + st * 2.6 + (front ? 1.8 : 0.4), gy - 1.1 - lift];
       limbB(P, top, el, 3.2, 2.4, col, near); limbB(P, el, ft, 2.2, 1.7, col, near);
       erB(g, ft[0] + 1, ft[1] + 0.3, 2.6, 1.1, 0, sh(col, -0.12));
       for (let i = 0; i < 4; i++) P.l(ft[0] + 1.8 + i * 0.5, ft[1] + 0.2 + (i - 1.5) * 0.25, ft[0] + 3.2 + i * 0.55, ft[1] + 0.8 + (i - 1.5) * 0.35, 0.55, '#e8dcc0'); };
@@ -995,9 +1005,10 @@
     const fur = T >= 3 ? '#2a2624' : '#36322e', dk = sh(fur, -0.4), lt = sh(fur, 0.28), skin = '#4e423c', skinD = sh(skin, -0.32), skinL = sh(skin, 0.2), silver = '#8e8e96';
     const rise = up ? 8 : slam ? -1.5 : 0;
     const shx = 41 + (slam ? 3 : 0) - (up ? 2 : 0), shy = 30 - bob - rise, hpx = 23, hpy = 41 - bob * 0.5 - rise * 0.35;
-    const legF = (x, p, col, near) => { const st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.4, hp = [x, hpy + 2], ft = [x + 1.5 + st * 3.2, gy - 2 - lift], kn = ikB(hp, ft, 9.5, 9, -1);
+    const GA = G.Gait && G.Gait.four(pose, { k, ax: 32, A: 8.4, up: 4.4, leg: 22, bob: 1.6, hn: 25.4, hf: 24.4, fn: 45, ff: 48, L: 8.8, Lf: 8, fc: 2.2, kind: 'bare', kindF: 'fist' });
+    const legF = (x, p, col, near) => { const Fg = GA && (near ? GA.hn : GA.hf), st = Fg ? (Fg.x + (near ? -1.1 : 0.9)) / 3.2 : Math.sin(p), lift = Fg ? -Fg.y : Math.max(0, Math.cos(p)) * 1.4, hp = [x, hpy + 2], ft = [x + 1.5 + st * 3.2, gy - 2 - lift], kn = ikB(hp, ft, 9.5, 9, -1);
       limbB(P, hp, kn, 5.2, 4, col, near); limbB(P, kn, ft, 3.8, 3, col, near); erB(g, ft[0] + 2.4, ft[1] + 0.6, 4.4, 1.7, 0, skinD); erB(g, ft[0] + 2.6, ft[1] + 0.3, 3.6, 1.1, 0, skin); };
-    const armF = (p, col, near) => { const st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.8, sx = shx + (near ? (up ? -3 : -1) : 2), sy = shy + 3; // (the near shoulder toward the back, the far one ahead of it)
+    const armF = (p, col, near) => { const Fg = GA && (near ? GA.fn : GA.ff), st = Fg ? (Fg.x - 1) / 4.6 : Math.sin(p), lift = Fg ? -Fg.y : Math.max(0, Math.cos(p)) * 1.8, sx = shx + (near ? (up ? -3 : -1) : 2), sy = shy + 3; // (the near shoulder toward the back, the far one ahead of it)
       const hand = up ? (near ? [sx - 1, sy - 21] : [sx + 5.5, sy - 21.5]) : slam ? [sx + (near ? 15.5 : 14.5), gy - 3] : [sx + 6 + st * 4.6, gy - 2.6 - lift];
       const el = ikB([sx, sy], hand, 12.5, 12, up ? -1 : 1);
       limbB(P, [sx, sy], el, 6.2, 5, col, near); limbB(P, el, hand, 5.4, 4.2, col, near);
@@ -1060,7 +1071,8 @@
     const PALS = [{ sh: '#b8924c', dk: '#7a5a2a', lt: '#e0c080', st: '#3a2614' }, { sh: '#36302e', dk: '#1e1a1a', lt: '#5e5450', st: '#b0201c' }, { sh: '#262a3e', dk: '#12141e', lt: '#4e587a', st: '#7dff4a' }];
     const pal = PALS[T - 1], shell = pal.sh, dk = pal.dk, lt = pal.lt, edge = T >= 3 ? '#d8b048' : lt;
     // legs: four a side, each rising to a knee above the body, then down to a fine foot. Far set darker, drawn first.
-    const legs = (col, near) => { for (let i = 0; i < 4; i++) { const x = 21 + i * 5 + ox, p = ph + i * Math.PI / 2 + (near ? Math.PI : 0), st = Math.sin(p), lift = Math.max(0, Math.cos(p)) * 1.4;
+    const GA = G.Gait && G.Gait.eight(pose, { k, ax: 30, A: 3.6, up: 2.4, leg: 8, wave: true, xs: [0, 1, 2, 3].map((i) => 21 + i * 5 + (i - 1.5) * 5.98), L: 1.6 });
+    const legs = (col, near) => { for (let i = 0; i < 4; i++) { const Fg = GA && GA.of(i, near), x = 21 + i * 5 + ox, p = ph + i * Math.PI / 2 + (near ? Math.PI : 0), st = Fg ? Fg.x / 1.8 : Math.sin(p), lift = Fg ? -Fg.y : Math.max(0, Math.cos(p)) * 1.4;
       const sp = (i - 1.5) * 5.2, ft = [x + sp * 1.15 + st * 1.8, gy - 0.6 - lift], kn = [x + sp * 0.62 + st * 0.8, by - (near ? 1.4 : 3.2)];
       A.part(g, near ? 'wingN' : 'wingF', { root: [x, by], out: i === 1 || i === 2 ? 1.15 : 0.8, z: near ? 0.4 : -0.4, t: 1 }); limbB(P, [x, by + (near ? 2.4 : 0.6)], kn, 1.15, 0.95, col, near); limbB(P, kn, ft, 0.95, 0.5, col, near); P.px(kn[0] - 0.3, kn[1] - 0.9, near ? lt : col); } };
     // tail: five segments arching up and over, then the bulb and the sting

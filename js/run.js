@@ -201,9 +201,12 @@ G.Run = (() => {
 
     // ---- rewards ----
     // Unused team slots pay out: field a leaner army for more gold (high risk, high reward).
+    // what your gold would earn at the next win: $1 per $10, up to $5 (the War Chest: $10)
+    interestCap: () => (RN.has('warchest') ? 10 : 5),
+    interest: () => Math.max(0, Math.min(RN.interestCap(), Math.floor((RN.s.money || 0) / 10))),
     reward(unused, kind) {
       const s = RN.s, lines = [];
-      const interest = Math.min(RN.has('warchest') ? 10 : 5, Math.floor(s.money / 10));
+      const interest = RN.interest();
       const sea = G.Sea && G.Sea.kinds && G.Sea.kinds[kind]; // a fight at sea (js/sea.js): its own line; the plunder comes after
       lines.push(sea ? [sea.won, sea.reward] : [kind === 'ambush' ? 'Ambush repelled' : kind === 'mimic' ? 'Mimic slain' : 'Territory claimed', G.WIN_GOLD[kind] != null ? G.WIN_GOLD[kind] : G.WIN_GOLD.battle]);
       if (unused > 0) lines.push([`Unused team slots ×${unused}`, unused]);

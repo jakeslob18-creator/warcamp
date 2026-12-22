@@ -375,7 +375,7 @@
     const S = surf(W, HC), P = S.P;
     const cx = Math.round(W * 0.42), fy = Math.round(H * 1.95);
     const ph = pose.walk || 0, sw = thr ? (thr === 2 ? 0.95 : 0.7) : atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk || thr ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
-    const legL = 5 * u * (sp.legK || 1), hipY = fy - legL - bob + (atk === 2 || thr ? 0.5 * u : 0);
+    const legL = 5 * u * (sp.legK || 1), GA = G.Gait && G.Gait.two(pose, { A: 0.74 * legL, up: 1.9 * u, leg: legL, bob: 0.9 * u, n: -0.1 * u, f: 0.5 * u, L: 1.85 * u * b * (sp.legW || 1) * 1.9 + 0.8, fc: 0.85 * u, kind: sp.boot && sp.boot(T) ? 'boot' : 'bare' }), hipY = fy - legL - (GA ? GA.bob - 0.35 * u : bob) + (atk === 2 || thr ? 0.5 * u : 0); // (GA: walking, js/gait.js: feet planted, the knees solved)
     const tH = 5.4 * u * (sp.torsoK || 1), tW = 5 * u * b;
     const blk = pose.block || 0, lean = (sp.lean || 0) * u + (blk ? -0.4 * u * blk : thr ? (thr === 1 ? -0.6 * u : 1.3 * u) : atk === 2 ? 0.9 * u : atk === 1 ? -0.5 * u : 0);
     const tTop = hipY - tH;
@@ -454,14 +454,17 @@
     // legs: a braced stance, near leg forward, knees bent, each its own shape
     const lw = 1.85 * u * b * (sp.legW || 1), boot = sp.boot && sp.boot(T);
     const legPts = (front) => { const s0 = front ? 1 : -1, off = s0 * (sw * 1.8 + 1.75) * u * Math.min(1.15, 0.5 + b * 0.5), hx0 = cx + s0 * tW * 0.23, fx = cx + off * 1.1 - 0.35 * u, fyy = fy - 0.7 * u;
+      if (GA) { const F = front ? GA.n : GA.f, x = cx + (front ? -0.1 : 0.5) * u + F.x, h1 = cx + s0 * tW * 0.16, [ax, ay] = G.Gait.ankle(F, x, fyy + F.y, x + 1.7 * u, x - 0.5 * u, fy + F.y), l = legL * 0.53; return [[h1, hipY - 0.2 * u], G.Gait.knee(h1, hipY - 0.2 * u, ax, ay, l, l * 0.94, 1), [ax, ay], F, x]; }
       return [[hx0, hipY - 0.2 * u], [(hx0 + fx) / 2 + 1.0 * u, hipY + legL * 0.46], [fx, fyy]]; };
     const leg = (front) => {
-      const [[hx0, hy0], [kx, ky], [fx, fyy]] = legPts(front), col = front ? lc : shade(lc, -0.24), q = front ? QC : 0, r = lw * 0.6;
-      P.seg(hx0, hy0, kx, ky, r * 1.25, r * 0.94, col, q); P.seg(kx, ky, fx, fyy - 0.2 * u, r * 0.96, r * 0.7, col, q);
+      const [[hx0, hy0], [kx, ky], [ax0, ay0], F, x0] = legPts(front), fx = F ? x0 : ax0, fyy = F ? fy - 0.7 * u + F.y : ay0, gy = F ? fy + F.y : fy, col = front ? lc : shade(lc, -0.24), q = front ? QC : 0, r = lw * 0.6;
+      P.seg(hx0, hy0, kx, ky, r * 1.25, r * 0.94, col, q); P.seg(kx, ky, F ? ax0 : fx, (F ? ay0 : fyy) - 0.2 * u, r * 0.96, r * 0.7, col, q);
       if (front) P.er(kx + r * 0.1, ky - r * 0.2, r * 0.5, r * 0.42, 0, shade(col, 0.2)); // kneecap
-      if (boot) { const bc2 = front ? boot : shade(boot, -0.24), top = Math.max(ky + 0.5 * u, fyy - 1.7 * u); P.seg(fx - 0.1 * u, top, fx, fyy, r * 0.88, r * 0.78, bc2, q * 0.8); P.mus(fx + 0.75 * u, fy - 0.72 * u, lw * 0.82, 0.9 * u, 0, bc2, q * 0.6);
+      if (boot) { const bc2 = front ? boot : shade(boot, -0.24), top = Math.max(ky + 0.5 * u, fyy - 1.7 * u);
+        if (F) { const s = Math.min(1, 1.7 * u / Math.max(1, Math.hypot(kx - ax0, ky - ay0))), tx = ax0 + (kx - ax0) * s, ty = ay0 + (ky - ay0) * s; P.seg(tx, ty, ax0, ay0, r * 0.88, r * 0.78, bc2, q * 0.8); G.Gait.foot(S.g, F, fx + 1.7 * u, fx - 0.5 * u, gy, () => { P.mus(fx + 0.75 * u, gy - 0.72 * u, lw * 0.82, 0.9 * u, 0, bc2, q * 0.6); P.l(fx - lw * 0.2, gy - 0.1, fx + lw * 0.9, gy - 0.1, 1, shade(bc2, -0.45)); }); P.l(tx - r * 0.8, ty, tx + r * 0.75, ty + 0.1 * u, 1.2, shade(bc2, 0.3)); return void (sp.legGear && sp.legGear(Gx, kx, ky, ax0, ay0, front)); }
+        P.seg(fx - 0.1 * u, top, fx, fyy, r * 0.88, r * 0.78, bc2, q * 0.8); P.mus(fx + 0.75 * u, fy - 0.72 * u, lw * 0.82, 0.9 * u, 0, bc2, q * 0.6);
         P.l(fx - r * 0.85, top - 0.1 * u, fx + r * 0.7, top + 0.1 * u, 1.2, shade(bc2, 0.3)); P.l(fx - lw * 0.2, fy - 0.1, fx + lw * 0.9, fy - 0.1, 1, shade(bc2, -0.45)); }
-      else { P.mus(fx + 0.8 * u, fy - 0.62 * u, lw * 0.95, 0.85 * u, 0, col, q * 0.6); for (const k of [0.55, 1.0]) P.px(fx + 0.6 * u + lw * k, fy - 0.8, front ? '#e8dcc0' : '#a89c84'); } // toenails
+      else G.Gait.foot(S.g, F, fx + 1.7 * u, fx - 0.5 * u, gy, () => { P.mus(fx + 0.8 * u, gy - 0.62 * u, lw * 0.95, 0.85 * u, 0, col, q * 0.6); for (const k of [0.55, 1.0]) P.px(fx + 0.6 * u + lw * k, gy - 0.8, front ? '#e8dcc0' : '#a89c84'); }); // toenails
       if (sp.legGear) sp.legGear(Gx, kx, ky, fx, fyy, front);
     };
     mk(P, 'legF'); leg(false);
@@ -489,7 +492,7 @@
     if (sp.after) { mk(P, 'glow', { z: 0.95 }); sp.after(Gx); }
     const c = finishS(S, (sp.seed || 5) + (pose.walk || 0) * 3 + T * 11 + atk * 17);
     // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor
-    const rl = (x, y) => [x - cx, y - fy], legJ = (front) => legPts(front).map(([x, y]) => rl(x, y));
+    const rl = (x, y) => [x - cx, y - fy], legJ = (front) => legPts(front).slice(0, 3).map(([x, y]) => rl(x, y));
     const [jhB, jkB, jfB] = legJ(false), [jhF, jkF, jfF] = legJ(true);
     const joints = { neck: rl((cx + hx) / 2, tTop + 0.3 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr, tw: tW * 0.48, aw: aw * 0.48, lw: lw * 0.48,
       shF: rl(fsx, shY), elF: rl(ex, ey), haF: rl(hxf, hyf), shB: rl(bsx, shY), elB: rl(bex, bey), haB: rl(bhx, bhy),
@@ -769,25 +772,31 @@
   // T1 lean scarred hunter → T2 spiked collar + harness → T3 iron back plates, skull face plate, war paint, bigger
   // ---------- jointed legs for the mounts: a muscle mass over each joint, tapered bones, a bent elbow, knee and hock ----------
   const beastLegs = (P, X, Y, s, gy, hoof) => {
+    // a step of a gallop (F: js/gait.js): the ball of the foot, and the hock or wrist m up from it, tipping over the toes
+    const stepOf = (F, m) => { const T = { tilt: Math.max(-0.15, Math.min(1.2, F.tilt * 1.2)) }, y = gy + F.y, R = F.R && F.R.loc, at = (dx, dy) => { const [a, b] = G.Gait.ankle(T, F.X + dx, y + dy, F.X + 2, F.X - 1, y); if (!R) return [X(a), Y(b)]; const q = R(X(a), Y(b)); return q; }; return { hk: at(m[0], m[1]), ft: at(0.1, -1.2), foot: (col, near) => { const d = () => G.Gait.foot(P.g, T, X(F.X + 2), X(F.X - 1), Y(y), () => end(F.X, y, col, near)); if (F.R && F.R.flat) F.R.flat(d); else d(); } }; };
     const end = (x, y, col, near) => { if (hoof) { P.p([[X(x - 1), Y(y - 1.5)], [X(x + 0.9), Y(y - 1.5)], [X(x + 1.6), Y(y)], [X(x - 1.2), Y(y)]], near ? '#3a2a20' : '#241812'); P.l(X(x - 0.8), Y(y - 1.5), X(x + 0.7), Y(y - 1.5), 1, near ? '#5a4434' : '#3a2a20'); }
       else { P.mus(X(x + 0.9), Y(y - 0.8), 2 * s, 1.05 * s, 0, col, near ? 0.6 : 0); if (near) for (let k = 0; k < 3; k++) P.px(X(x + 1.4 + k * 0.7), Y(y - 0.3), '#d8ccb0'); } };
     return {
-      hind(x, y, st, col, near) { const q = near ? 0.8 : 0, kn = [x + 2.1 + st * 0.7, y + (gy - y) * 0.42], hk = [x - 1.1 + st * 1.6, y + (gy - y) * 0.7], ft = [x + 0.1 + st * 2.4, gy - 1.2]; mk(P, near ? 'legN' : 'legF');
+      hind(x, y, st, col, near, F) { if (F) { const H = gy - y, J = stepOf(F, [-1.3, -H * 0.32]), q = near ? 0.8 : 0, k = G.Gait.knee(X(x), Y(y + 1), J.hk[0], J.hk[1], H * 0.43 * s, H * 0.42 * s, 1); mk(P, near ? 'legN' : 'legF');
+        P.seg(X(x), Y(y + 1), k[0], k[1], 2.8 * s, 1.75 * s, col, q); P.seg(k[0], k[1], J.hk[0], J.hk[1], 1.7 * s, 1.05 * s, col, q); P.seg(J.hk[0], J.hk[1], J.ft[0], J.ft[1], 1.1 * s, 0.9 * s, col, q); J.foot(col, near); P.mus(X(x - 0.3), Y(y), 3.7 * s, 4 * s, 0.25, col, 0); return; }
+        const q = near ? 0.8 : 0, kn = [x + 2.1 + st * 0.7, y + (gy - y) * 0.42], hk = [x - 1.1 + st * 1.6, y + (gy - y) * 0.7], ft = [x + 0.1 + st * 2.4, gy - 1.2]; mk(P, near ? 'legN' : 'legF');
         P.seg(X(x), Y(y + 1), X(kn[0]), Y(kn[1]), 2.8 * s, 1.75 * s, col, q); P.seg(X(kn[0]), Y(kn[1]), X(hk[0]), Y(hk[1]), 1.7 * s, 1.05 * s, col, q); P.seg(X(hk[0]), Y(hk[1]), X(ft[0]), Y(ft[1]), 1.1 * s, 0.9 * s, col, q); end(ft[0], gy, col, near);
         P.mus(X(x - 0.3), Y(y), 3.7 * s, 4 * s, 0.25, col, 0); },
-      fore(x, y, st, col, near) { const q = near ? 0.8 : 0, el = [x - 0.9 + st * 0.5, y + (gy - y) * 0.42], wr = [x + 0.5 + st * 1.8, y + (gy - y) * 0.76], ft = [x + 0.2 + st * 2.6, gy - 1.2]; mk(P, near ? 'legN' : 'legF');
+      fore(x, y, st, col, near, F) { if (F) { const H = gy - y, J = stepOf(F, [-0.5, -H * 0.25]), q = near ? 0.8 : 0, k = G.Gait.knee(X(x + 0.4), Y(y), J.hk[0], J.hk[1], H * 0.43 * s, H * 0.42 * s, -1); mk(P, near ? 'legN' : 'legF');
+        P.seg(X(x + 0.4), Y(y), k[0], k[1], 2.6 * s, 1.7 * s, col, q); P.seg(k[0], k[1], J.hk[0], J.hk[1], 1.55 * s, 1.05 * s, col, q); P.seg(J.hk[0], J.hk[1], J.ft[0], J.ft[1], 1.05 * s, 0.95 * s, col, q); J.foot(col, near); P.mus(X(x + 0.3), Y(y - 0.4), 3.1 * s, 3.8 * s, -0.3, col, 0); return; }
+        const q = near ? 0.8 : 0, el = [x - 0.9 + st * 0.5, y + (gy - y) * 0.42], wr = [x + 0.5 + st * 1.8, y + (gy - y) * 0.76], ft = [x + 0.2 + st * 2.6, gy - 1.2]; mk(P, near ? 'legN' : 'legF');
         P.seg(X(x + 0.4), Y(y), X(el[0]), Y(el[1]), 2.6 * s, 1.7 * s, col, q); P.seg(X(el[0]), Y(el[1]), X(wr[0]), Y(wr[1]), 1.55 * s, 1.05 * s, col, q); P.seg(X(wr[0]), Y(wr[1]), X(ft[0]), Y(ft[1]), 1.05 * s, 0.95 * s, col, q); end(ft[0], gy, col, near);
         P.mus(X(x + 0.3), Y(y - 0.4), 3.1 * s, 3.8 * s, -0.3, col, 0); } }; };
   // short tufts of fur laid back along the body
   const tufts = (P, X, Y, cx, cy, rx, ry, col, n, L = 1.6) => { for (let k = 0; k < n; k++) { const a = k * 2.4, r = Math.sqrt((k + 0.5) / n), x = cx + Math.cos(a) * rx * r, y = cy + Math.sin(a) * ry * r; P.l(X(x), Y(y), X(x - L), Y(y + L * 0.35), 1.1, col); } };
 
   function drawWorg(P, ox, oy, s, pose, T, o = {}) {
-    const ph = pose.walk || 0, atk = pose.atk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6;
+    const ph = pose.walk || 0, atk = pose.atk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2), GA = G.Gait && G.Gait.four(pose, { k: s, ax: 15, A: 6.2, up: 3.4, leg: 12, bob: 1.5, hn: 8.6, hf: 7.4, fn: 23, ff: 23.6, L: 4, fc: 0.8, kind: 'paw' }), Q = GA || {}, bob = GA ? 0.6 - GA.bob : atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6; if (GA) G.Gait.rock(P.g, GA, ox + 15 * s, oy + 12 * s, 0.085);
     const fur = o.fur || '#5c5048', f = tones(fur), X = (x) => ox + x * s, Y = (y) => oy + (y + (y < 20 ? bob : 0)) * s;
     const lunge = atk === 2 ? 2.2 : atk === 1 ? -1 : 0, headDrop = atk === 2 ? 1.6 : atk === 1 ? -0.8 : 0;
     mk(P, 'tail'); P.l(X(4), Y(9), X(-2), Y(13 + sw * 0.8), 3.2 * s, f.d); P.l(X(-2), Y(13 + sw * 0.8), X(-4), Y(16), 2.2 * s, f.b); // tail
     const L = beastLegs(P, X, Y, s, 24), farC = shade(fur, -0.3);
-    L.hind(7.5, 12.5, -sw, farC, false); L.fore(22.5 + lunge * 0.4, 12.5, sw, farC, false);
+    L.hind(7.5, 12.5, -sw, farC, false, Q.hf); L.fore(22.5 + lunge * 0.4, 12.5, sw, farC, false, Q.ff);
     mk(P, 'body'); P.mus(X(9), Y(11), 7 * s, 5 * s, 0.1, fur); P.mus(X(15), Y(11.4), 8.5 * s, 4.8 * s, 0, fur); P.mus(X(20.5), Y(10.6), 6.2 * s, 6 * s, -0.2, fur); // rump, barrel and deep chest
     P.e(X(14.5), Y(15.4), 6 * s, 1.2 * s, f.dd); P.e(X(13.5), Y(14.4), 6 * s, 1.1 * s, f.l); // belly fur over its shadow
     for (let k = 0; k < 8; k++) P.p([[X(5 + k * 2.4), Y(7.4 - Math.max(0, k - 3) * 0.45)], [X(4.6 + k * 2.4), Y(4.6 - (k % 3) * 0.5 - Math.max(0, k - 3) * 0.45)], [X(7.4 + k * 2.4), Y(7 - Math.max(0, k - 3) * 0.45)]], k % 2 ? f.d : f.dd); // shaggy spine
@@ -797,10 +806,10 @@
       P.l(X(18), Y(9), X(21), Y(13), 1.3 * s, '#b01818'); P.l(X(15), Y(9.5), X(17.5), Y(13.5), 1.3 * s, '#b01818');
     }
     if (T >= 2 && !o.rider) { P.l(X(10), Y(6), X(11), Y(15), 1.3 * s, C.leatherD); P.l(X(17), Y(6), X(18), Y(15.5), 1.3 * s, C.leatherD); }
-    L.hind(9, 12, sw, fur, true);
+    L.hind(9, 12, sw, fur, true, Q.hn);
     const hx = 27 + lunge, hy = 7.5 + headDrop;
     mk(P, 'neck', { zs: 1 }); P.mus(X(23 + lunge * 0.5), Y(8.4 + headDrop * 0.5), 5 * s, 4.6 * s, -0.4, fur); tufts(P, X, Y, 22.5 + lunge * 0.5, 9 + headDrop * 0.5, 3, 3.4, f.l, 5, 1.4); tufts(P, X, Y, 22 + lunge * 0.5, 10 + headDrop * 0.5, 3, 3.4, f.dd, 5, 1.4); // the ruff
-    L.fore(22 + lunge * 0.6, 12.4, -sw + (atk === 2 ? 1 : 0), fur, true);
+    L.fore(22 + lunge * 0.6, 12.4, -sw + (atk === 2 ? 1 : 0), fur, true, Q.fn);
     beastEyes(P, X(hx + (T >= 3 ? 5 : 3.4)), Y(hy - 1.7), 1.6 * s, Math.max(1, Math.round(0.8 * s)), T >= 3 ? '#ff5020' : '#ffd030', T >= 3 ? C.bone : fur, X(hx + 0.8), 1.4 * s);
     mk(P, 'ear', { z: 0.001, zp: 1.7 * s }); P.p([[X(hx - 1.6), Y(hy - 3.6)], [X(hx - 0.4), Y(hy - 7.2)], [X(hx + 1.2), Y(hy - 3.4)]], f.d); // ear
     mk(P, 'head'); P.se(X(hx), Y(hy), 3.6 * s, 3.1 * s, fur);
@@ -835,7 +844,7 @@
       P.r(r.backX - 5 * s, r.backY + 0.4 * s, 9 * s, 1.2 * s, T >= 3 ? C.gold : C.leatherD); }
     else P.p([[r.backX - 4 * s, r.backY + 0.8 * s], [r.backX + 3 * s, r.backY + 0.8 * s], [r.backX + 2.4 * s, r.backY + 3.6 * s], [r.backX - 3.4 * s, r.backY + 3.6 * s]], C.fur);
     const sk = tones('#74b23e'), sx = r.backX + 0.6 * s, sy = r.backY;
-    const bob = pose.walk ? Math.abs(Math.cos(pose.walk * Math.PI / 2)) * 0.8 * s : 0;
+    const bob = pose.walk && !pose.gait ? Math.abs(Math.cos(pose.walk * Math.PI / 2)) * 0.8 * s : 0;
     const torsoTop = sy - 7.4 * s - bob, lean = atk === 2 ? 1.6 * s : atk === 1 ? -0.8 * s : 0.4 * s;
     const lc = T >= 2 ? '#4a3a2a' : sk.b, tc = T >= 3 ? C.steel : sk.b, Gr = { P, cx: sx, tTop: torsoTop, tH: sy - torsoTop, hipY: sy + 0.6 * s, tW: 5 * s, u: s * 0.92, lean, T, b: 1, sp: {} };
     mk(P, 'armF', { z: -0.5 }); { const x0 = sx + 1.5 * s + lean * 0.7, y0 = torsoTop + 1.6 * s; P.seg(x0, y0, x0 + 2.2 * s, y0 + 2.2 * s, 1.1 * s, 0.9 * s, sk.d); P.seg(x0 + 2.2 * s, y0 + 2.2 * s, sx + 5.4 * s, sy - 1.2 * s, 0.95 * s, 0.75 * s, sk.d); } // the far arm, out past the chest and down to the scruff
@@ -881,12 +890,12 @@
   function stomperGen(pose, T) { const stk = []; // smokestack mouths (relative to the feet) for the live steam
     const s = K * (T >= 3 ? 1.12 : T >= 2 ? 1.05 : 1), W = Math.ceil(56 * s), H = Math.ceil(58 * s);
     const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2);
-    const cx = 24 * s, fy = 54 * s, bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2 * s;
+    const GA = G.Gait && G.Gait.two(pose, { A: 8.4 * s, up: 4 * s, leg: 18 * s, bob: 2 * s, n: 2 * s, f: -1 * s, L: 9 * s, fc: 0.1 * s, z: 3 * s, kind: 'slab' }), cx = 24 * s, fy = 54 * s, bob = GA ? GA.bob - 1.4 * s : atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2 * s;
     const cabY = fy - 30 * s - bob, cabW = 20 * s, cabH = 14 * s, cabX = cx - cabW / 2;
     const wood = C.wood;
     const stacks = T >= 3 ? 3 : T >= 2 ? 2 : 1; mk(P, 'saddle');
     for (let k = 0; k < stacks; k++) { const x = cabX + 1.4 * s + k * 3.2 * s, top = cabY - (8 + k * 1.6) * s; P.r(x, top, 2.4 * s, cabY - top + 2 * s, k === 0 ? C.ironD : C.iron); P.r(x - 0.6 * s, top, 3.6 * s, 1.4 * s, C.ironD); smoke(P, x + 1.2 * s, top - 1.8 * s, s, ph + k, 1); stk.push([x + 1.2 * s - cx, top - 1.8 * s - fy]); } // the plume itself is live smoke in battle, blown by the wind
-    const leg = (off, front) => { const hx = cx + off * 0.4, kx = cx + off + 2 * s, ky = fy - 12 * s, fx = cx + off * 1.2, col = front ? wood : shade(wood, -0.25);
+    const leg = (off, front) => { const F = GA && (front ? GA.n : GA.f), hx = F ? cx + (front ? 1.6 : -1.6) * s : cx + off * 0.4, fx = F ? cx + F.X : cx + off * 1.2, col = front ? wood : shade(wood, -0.25), fy = 54 * s + (F ? F.y : 0), [kx, ky] = F ? G.Gait.knee(hx, cabY + cabH - 2 * s, fx, fy - 3 * s, 8.6 * s, 8.6 * s, 1) : [cx + off + 2 * s, fy - 12 * s];
       P.limb(hx, cabY + cabH - 2 * s, kx, ky, 4.4 * s, col); P.l(hx, cabY + cabH - 1 * s, kx, ky, 1.6 * s, T >= 2 ? C.steel : C.ironD);
       P.se(kx, ky, 2.4 * s, 2.4 * s, T >= 2 ? C.iron : C.ironD); P.limb(kx, ky, fx, fy - 3 * s, 4 * s, col);
       planks(P, fx - 4.4 * s, fy - 3.6 * s, 9 * s, 3.6 * s, front ? C.woodD : shade(C.woodD, -0.2), 2, true); if (T >= 2) rivets(P, fx - 4 * s, fy - 3 * s, 8 * s, 3, C.stud); };
@@ -919,10 +928,10 @@
   function cannonGen(pose, T) { const stk = []; // smokestack mouths (relative to the feet) for the live steam
     const s = K * (T >= 3 ? 1.1 : T >= 2 ? 1.05 : 1), W = Math.ceil(64 * s), H = Math.ceil(64 * s);
     const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, sw = atk ? 0 : Math.sin(ph * Math.PI / 2);
-    const cx = 26 * s, fy = 60 * s, bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.4 * s;
+    const GA = G.Gait && G.Gait.two(pose, { A: 9 * s, up: 4.6 * s, leg: 22 * s, bob: 2.2 * s, n: 2 * s, f: -1 * s, L: 9 * s, fc: 0.5 * s, z: 3 * s, kind: 'slab' }), cx = 26 * s, fy = 60 * s, bob = GA ? GA.bob - 1.6 * s : atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.4 * s;
     const recoil = atk === 2 ? -1.6 * s : 0;
     const bodyY = fy - 34 * s - bob, bW = 22 * s, bH = 11 * s, bX = cx - bW / 2 + recoil;
-    const leg = (off, front) => { const col = front ? C.wood : shade(C.wood, -0.25), hx = cx + off * 0.3 + recoil, kx = cx + off - 4 * s, ky = fy - 16 * s, fx = cx + off * 1.2;
+    const leg = (off, front) => { const F = GA && (front ? GA.n : GA.f), col = front ? C.wood : shade(C.wood, -0.25), hx = F ? cx + (front ? 1.4 : -1.4) * s : cx + off * 0.3 + recoil, fx = F ? cx + F.X : cx + off * 1.2, fy = 60 * s + (F ? F.y : 0), [kx, ky] = F ? G.Gait.knee(hx, bodyY + bH - 1 * s, fx, fy - 2.6 * s, 11 * s, 11 * s, -1) : [cx + off - 4 * s, fy - 16 * s];
       P.limb(hx, bodyY + bH - 1 * s, kx, ky, 3.4 * s, col); P.se(kx, ky, 2.2 * s, 2.2 * s, T >= 2 ? C.iron : C.ironD); P.limb(kx, ky, fx, fy - 2.6 * s, 3 * s, col);
       P.l(hx, bodyY + bH, kx, ky, 1.2 * s, C.ironD);
       P.p([[fx - 4 * s, fy], [fx + 5 * s, fy], [fx + 3 * s, fy - 3 * s], [fx - 3 * s, fy - 3 * s]], front ? C.woodD : shade(C.woodD, -0.25)); };
@@ -1118,11 +1127,11 @@
   function mechGen(pose, T) { const stk = [];
     const s = K * (T >= 3 ? 1.08 : T >= 2 ? 1.04 : 1) * G.artScale('goblin_mech', T), W = Math.ceil(118 * s), H = Math.ceil(104 * s);
     const S = surf(W, H), P = S.P, atk = pose.atk || 0, ph = pose.walk || 0, shot = !!pose.shoot, sw = atk || shot ? 0 : Math.sin(ph * Math.PI / 2);
-    const cx = 52 * s, fy = 100 * s, bob = atk || shot ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.6 * s;
+    const GA = G.Gait && G.Gait.two(pose, { A: 14 * s, up: 7 * s, leg: 34 * s, cad: 0.85, bob: 3 * s, n: 4 * s, f: -3 * s, L: 23 * s, fc: 1.5 * s, z: 5 * s, kind: 'slab' }), cx = 52 * s, fy = 100 * s, bob = GA ? GA.bob - 2 * s : atk || shot ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.6 * s;
     const iron = C.iron, ironT = tones(iron), plate = T >= 2 ? '#6e737c' : iron, band = T >= 2 ? C.gold : C.ironD;
     const bodyY = fy - 62 * s - bob, bW = 34 * s, bH = 30 * s, bX = cx - bW / 2 + (atk === 2 ? 2 * s : 0);
     // legs: hip piston → knee joint → shin piston → splayed iron foot
-    const leg = (off, front) => { const col = front ? iron : shade(iron, -0.28), hx = cx + off * 0.45, hy = bodyY + bH - 3 * s, kx = cx + off + 5 * s, ky = fy - 26 * s, fx = cx + off * 1.25, fyy = fy - 5 * s;
+    const leg = (off, front) => { const F = GA && (front ? GA.n : GA.f), col = front ? iron : shade(iron, -0.28), hx = F ? cx + (front ? 4 : -4) * s : cx + off * 0.45, hy = bodyY + bH - 3 * s, fx = F ? cx + F.X : cx + off * 1.25, fy = 100 * s + (F ? F.y : 0), fyy = fy - 5 * s, [kx, ky] = F ? G.Gait.knee(hx, hy, fx, fyy, 16 * s, 16 * s, 1) : [cx + off + 5 * s, fy - 26 * s];
       P.limb(hx, hy, kx, ky, 10 * s, col); P.l(hx + 2 * s, hy, kx + 2 * s, ky, 2.2 * s, front ? C.steel : C.steelD); // the hydraulic ram
       P.se(kx, ky, 5.4 * s, 5.4 * s, front ? plate : shade(plate, -0.25)); P.se(kx, ky, 2 * s, 2 * s, band);
       P.limb(kx, ky, fx, fyy, 9 * s, col); for (let k = 1; k < 3; k++) P.r(kx + (fx - kx) * k / 3 - 4.6 * s, ky + (fyy - ky) * k / 3, 9.2 * s, 1.2 * s, shade(col, -0.35));
@@ -1209,7 +1218,7 @@
     const s = K * (T >= 3 ? 1.1 : T >= 2 ? 1.05 : 1), atk = pose.atk || 0, ph = pose.walk || 0;
     const W = Math.ceil(72 * s), HC = Math.ceil(60 * s), S = surf(W, HC), P = S.P;
     const cx0 = 24 * s, fy = 56 * s;
-    const sw = atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.7;
+    const GA = G.Gait && G.Gait.two(pose, { k: s, A: 5, up: 2.8, leg: 9, cad: 0.9, bob: 1.5, n: 0.6, f: -1.6, L: 8.4, fc: 1.6, z: 2.4, kind: 'bare' }), sw = atk ? 0 : Math.sin(ph * Math.PI / 2), bob = GA ? GA.bob - 0.6 : atk ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.7;
     const lean = atk === 2 ? 2.4 : atk === 1 ? -0.9 : 0, dip = atk === 2 ? 1.3 : atk === 1 ? -0.5 : 0;
     // u = units right of the body centre, v = units above the feet; the upper body leans and bobs
     const X = (u) => cx0 + u * s, Y = (v) => fy - v * s;
@@ -1227,7 +1236,9 @@
     if (T >= 3) { P.px(bh[0] + 0.6 * s, bh[1] + 0.2 * s, C.gold); P.px(bh[0] - 0.8 * s, bh[1] + 0.4 * s, C.gold); }
     // --- stubby bowed legs and big bare feet ---
     const leg = (off, front) => {
-      const col = front ? sk.b : sk.d, step = (front ? 1 : -1) * sw * 2.2, lift = atk ? 0 : Math.max(0, (front ? 1 : -1) * sw) * 1.1;
+      const F = GA && (front ? GA.n : GA.f), col = front ? sk.b : sk.d, step = (front ? 1 : -1) * sw * 2.2, lift = atk ? 0 : Math.max(0, (front ? 1 : -1) * sw) * 1.1;
+      if (F) { const hp = [HX(front ? 1.4 : -3.4), Y(9.4 - bob)], x = X(F.X), y = fy + F.y * s, tp = x + 5 * s, hl = x - 1.8 * s, an = G.Gait.ankle(F, x, y - 1.6 * s, tp, hl, y), kn = G.Gait.knee(hp[0], hp[1], an[0], an[1], 4.6 * s, 4.4 * s, 1);
+        P.limb(hp[0], hp[1], kn[0], kn[1], 6.4 * s, col); P.limb(kn[0], kn[1], an[0], an[1], 5.2 * s, col); G.Gait.put(P.g, F && { tilt: F.tilt, y: F.y * s }, tp, hl, fy, () => { P.se(x + 1.6 * s, Y(0.9), 3.9 * s, 1.6 * s, col); for (let k = 0; k < 3; k++) P.r(x + (2.7 + k * 0.95) * s, Y(0.9) - 0.2 * s, 1, 1.2 * s, front ? sk.d : sk.dd); }); return; }
       const hip = [HX(front ? 2.2 : -5), Y(9.8 - bob - dip * 0.5)], knee = [X(off + step * 0.6 + (front ? 1.1 : 0.5)), Y(5.2 - bob * 0.4 + lift * 0.5)], ank = [X(off + step - (front ? 0 : 0.2)), Y(1.6 + lift)]; // each leg stands straight under its own half of him, the knee a little forward
       P.limb(hip[0], hip[1], knee[0], knee[1], 6.4 * s, col); P.limb(knee[0], knee[1], ank[0], ank[1], 5.2 * s, col);
       const fx = ank[0] + 1.6 * s, fyy = Y(0.9 + lift);

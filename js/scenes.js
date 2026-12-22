@@ -465,6 +465,8 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   }
 };
 
+const INTEREST_TIP = { k: 'interest', pol: 0, name: 'Interest', col: '#ffd23a', desc: '', get icon() { return G.icons.coin; } }; // (hover or hold your gold in the shop)
+
 // ---------- SHOP ART: Snik's travelling stall ----------
 // The shop is Snik the goblin trader's roadside stall: the land of the stage behind (js/backs.js),
 // a striped awning that sways in the wind, lanterns and hanging wares, a shelf for the cards, a cloth-covered table for
@@ -971,6 +973,10 @@ G.ShopScene = (opts = {}) => {
       G.txt(c, `Stage ${G.BIOMES[s.stage].stage}`, 16, 36, '#cfc6d8', 11, 'left');
       G.button(c, 'Map', 96, 27, 42, 17, '#5a4a6a', () => { if (!s.map) RN.genMap(); pick = null; peek = G.MapScene({ peek: true, close: () => { peek = null; say('mapBack'); } }); }, { size: 10 });
       G.panel(c, 12, 46, 128, 28, '#1a1220'); G.drawMoney(c, 22, 60, 15);
+      { // the interest you sit at, beside your gold: gold-coloured once it is at its cap
+        const it = RN.interest(), cap = RN.interestCap(), top = it >= cap; c.font = `700 17px ${G.FONT}`; const mx = 41 + c.measureText('$' + Math.round(G.moneyShown == null ? s.money : G.moneyShown)).width + 6;
+        G.txt(c, `(+${it})`, mx, 60.5, top ? '#ffe08a' : it ? '#8ee08a' : '#9a90a8', mx > 104 ? 10 : 12, 'left', true);
+        INTEREST_TIP.desc = `You would earn $${it} at your next win: $1 for every $10 you hold, up to $${cap}${cap > 5 ? ' (War Chest)' : ''}.${top ? ' That is the most it can be.' : ` Hold $${(it + 1) * 10} for $${it + 1}.`}`; G.hit(12, 46, 128, 28, { info: { status: INTEREST_TIP } }); }
       G.drawTeamPlate(c, 12, 77, 128, 37, { max: RN.teamMax(), need: G.teamNeed() }); G.hit(12, 77, 128, 37, { info: { status: G.TEAM_TIP } }); // (js/teamsize.js)
       G.txt(c, `Units ${s.hand.length}/10 · Spells ${s.spells.length}/${RN.spellMax()}`, 76, 122, '#e0d8ea', 10, 'center');
       // your relics: six to a row in a window that ends above what sits below it (the elite merchant's note, or Reroll).

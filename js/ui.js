@@ -714,7 +714,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.24', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.25', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -724,7 +724,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.24', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.25', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -771,7 +771,7 @@ G.PackScene = (kind, cards, o = {}) => {
   const drawPackAt = (c, t, tear, a, dx, dy, rot, sc, sy, slash, pop) => {
     const P = pack(); if (a <= 0.01) return;
     c.save(); c.globalAlpha = a; c.translate(P.cx + dx, P.cy + dy); c.rotate(rot); c.scale(sc, sc * sy);
-    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, slash, pop, hover: true, jumbo: o.jumbo, elite: o.elite });
+    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, slash, pop, hover: true, jumbo: o.jumbo, elite: o.elite, left: phase === 'pack' ? null : cards.reduce((a, _, i) => a + (pt < T0(i) + RISE * 0.1 ? 1 : 0), 0) }); // (left: the cards that haven't come out yet)
     else G.drawCardBack(c, -P.pw / 2, -P.ph / 2, P.pw, P.ph, col, kind === 'spell' ? 'MAGIC' : 'CREATURE');
     c.restore();
   };
@@ -978,13 +978,13 @@ G.MapScene = (o = {}) => {
       if (peek) { G.hit(0, 0, G.W, G.H, { click: () => o.close && o.close() }); G.hit(MX - 8, MY - 8, MW + 16, MH + 16, { click: () => {} }); } // a tap outside the board closes the peek
       { // header: the stage on a plaque right of the menu button (x 0-28 stays free for it); money and team on one at the right
         const title = `Stage ${B.stage} · ${B.name}`; c.font = `700 13px ${G.FONT_H}`; const tw = Math.ceil(c.measureText(title).width);
-        plaque(c, 32, 3, tw + 26, 25); G.txt(c, title, 45, 16, '#ffe9b0', 13, 'left', true, true);
+        plaque(c, 32, 3, tw + 26, 32); G.txt(c, title, 45, 19.5, '#ffe9b0', 13, 'left', true, true);
         const m = G.moneyShown == null ? RN.s.money : G.moneyShown, team = String(RN.teamMax());
-        c.font = `700 15px ${G.FONT}`; const mw = 17 + Math.ceil(c.measureText('$' + Math.round(m)).width); const tmw = 27; // (the standard)
-        const pw = 12 + mw + 19 + tmw + 12, px = Math.round(G.W - 6 - pw); plaque(c, px, 3, pw, 25);
-        G.drawMoney(c, px + 12, 16, 13);
-        c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(px + 12 + mw + 9, 9, 1, 14); c.fillStyle = 'rgba(255,220,160,0.18)'; c.fillRect(px + 12 + mw + 10, 9, 1, 14);
-        G.drawTeamBanner(c, px + 12 + mw + 19 + tmw / 2, 1.5, tmw, team, { sway: Math.sin(t * 1.8) }); G.hit(px + 12 + mw + 12, 2, tmw + 14, 36, { info: { status: G.TEAM_TIP } }); // your team size on its war banner, hung over the plaque's edge
+        c.font = `700 15px ${G.FONT}`; const mw = 17 + Math.ceil(c.measureText('$' + Math.round(m)).width); const tmw = 17; // (the standard)
+        const pw = 12 + mw + 19 + tmw + 12, px = Math.round(G.W - 6 - pw); plaque(c, px, 3, pw, 32);
+        G.drawMoney(c, px + 12, 19.5, 14);
+        c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(px + 12 + mw + 9, 10, 1, 18); c.fillStyle = 'rgba(255,220,160,0.18)'; c.fillRect(px + 12 + mw + 10, 10, 1, 18);
+        G.drawTeamBanner(c, px + 12 + mw + 19 + tmw / 2, 7, tmw, team, { sway: Math.sin(t * 1.8) }); G.hit(px + 12 + mw + 12, 3, tmw + 14, 32, { info: { status: G.TEAM_TIP } }); // your team size on its war banner, inside the plaque
       }
       for (const [a, b] of RN.s.map.edges) {
         const na = nodes.find((n) => n.id === a), nb = nodes.find((n) => n.id === b), [x1, y1] = pos(na), [x2, y2] = pos(nb);

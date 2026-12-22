@@ -242,7 +242,7 @@
     const FB = FBm(), key = P2 ? 'chainqueen2' : 'chainqueen';
     const SZ = (P2 ? 0.54 : 0.48) * G.artScale(key, tier), k = K * SZ, W = 300, H = 262, PW = Math.ceil(W * k), PH = Math.ceil(H * k), N = PW * PH;
     const ph = pose.walk || 0, atk = pose.atk || 0, sw = Math.sin((ph * Math.PI) / 2), cwk = Math.cos((ph * Math.PI) / 2), noWhip = !!pose.unarmed;
-    const cx = 160, by = 256, bob = Math.abs(cwk) * 1.4;
+    const cx = 160, by = 256, GA = G.Gait && G.Gait.two(pose, { k, A: 27, up: 11, leg: 70, cad: 0.8, bob: 4, n: 5, f: 1, L: 17, fc: 4, z: 5, kind: 'heel' }), bob = GA ? GA.bob - 2.4 : Math.abs(cwk) * 1.4; // (GA: walking, js/gait.js)
     const lean = atk === 1 ? -7 : atk === 2 ? 8 : 1.5;
     const T0 = (x, y) => [cx + x + lean * (-y / 100), by + y - bob];
     const [cv, g] = A.canvas(PW, PH); g.imageSmoothingEnabled = false;
@@ -257,6 +257,7 @@
     const legPose = (s) => { const fx = 3 + s * 17; return [[s * 2.5, -79], [fx * 0.45 + 7, -44], [fx, -10], [fx + 12, -1.5], [fx - 4, -0.5]]; };
     const sN = atk ? 0.45 : 0.25 + sw * 0.7, sF = atk ? -0.45 : -0.25 - sw * 0.7;
     const LG = { near: legPose(sN).map(([x, y]) => T0(x, y)), far: legPose(sF).map(([x, y], i) => { const p = T0(x, y); p[0] -= [4, 4, 3, 3, 3][i]; return p; }) };
+    if (GA) for (const [nm, F, hx] of [['near', GA.n, 4], ['far', GA.f, -5]]) { const x = cx + F.X, y = by + F.y, tp = x + 13, hl = x - 7, h0 = T0(hx, -79), an = G.Gait.ankle(F, x, y - 10, tp, hl, y); LG[nm] = [h0, G.Gait.knee(h0[0], h0[1], an[0], an[1], 36, 34.5, 1), an, G.Gait.ankle(F, x + 12, y - 2, tp, hl, y), G.Gait.ankle(F, x - 4, y - 0.5, tp, hl, y)]; }
     const NS = T0(-4, -121), FS = T0(12, -121);
     const [NE, NH] = atk === 1 ? [T0(-19, -134), T0(-22, -156)] : atk === 2 ? [T0(17, -115), T0(43, -109)] : [T0(-9 + sw * 2, -98), T0(11 + sw * 3, -88)];
     const [FE, FH] = atk === 1 ? [T0(28, -109), T0(40, -121)] : atk === 2 ? [T0(4, -102), T0(-10, -92)] : [T0(20 - sw * 2, -100), T0(30 - sw * 3, -86)];

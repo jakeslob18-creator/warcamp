@@ -95,8 +95,8 @@
     // far arm, legs
     A.part(g, 'armF'); KT.armOf(P, shF, elF, hdF, 0.046 * h * b, far, far, 0, plate ? { cuff: sh(full, -0.3) } : {}); if (plate) P.mus(shF[0] + 0.01 * h, shF[1], 0.06 * h * b, 0.05 * h, 0, sh(full, -0.3), 0.4); // (its pauldron with it, behind the chest)
     const leg = (hip, kn, ft, near) => { const col = near ? s.skin : far, bt = t2 || big ? (near ? full : sh(full, -0.3)) : near ? '#c89a58' : '#8a6a3a', r = 0.054 * h * b;
-      P.seg(hip, kn, r, r * 0.78, col, near ? q : 0); P.seg(kn, ft, r * 0.8, r * 0.5, col, near ? q : 0); P.seg(KT.mix2(kn, ft, 0.35), KT.mix2(kn, ft, 0.92), r * 0.92, r * 0.72, bt, 0.4); if (t2 || big) P.mus(kn[0] + r * 0.15, kn[1], r * 0.8, r * 0.75, 0, sh(bt, 0.12), 0.4, 0.4);
-      if (fly) P.seg(ft, [ft[0] - r * 1.1, ft[1] + r * 0.9], r * 0.6, r * 0.32, bt, 0.4); else P.mus(ft[0] + r * 0.55, ft[1] - r * 0.4, r * 1.45, r * 0.62, 0, bt, 0.4); };
+      P.seg(hip, kn, r, r * 0.78, col, near ? q : 0); const an = ft.an || ft; P.seg(kn, an, r * 0.8, r * 0.5, col, near ? q : 0); P.seg(KT.mix2(kn, an, 0.35), KT.mix2(kn, an, 0.92), r * 0.92, r * 0.72, bt, 0.4); if (t2 || big) P.mus(kn[0] + r * 0.15, kn[1], r * 0.8, r * 0.75, 0, sh(bt, 0.12), 0.4, 0.4);
+      if (fly) P.seg(ft, [ft[0] - r * 1.1, ft[1] + r * 0.9], r * 0.6, r * 0.32, bt, 0.4); else KT.tipped(g, ft, () => P.mus(ft[0] + r * 0.55, ft[1] - r * 0.4, r * 1.45, r * 0.62, 0, bt, 0.4)); };
     A.part(g, 'legF'); leg(m.hipF, m.knF, m.footF, false); A.part(g, 'legN'); leg(m.hipN, m.knN, m.footN, true);
     // skirt of folded linen (and the gilded tassets over it), streaming back in flight
     const fl = fly ? -0.12 * h : -m.sw * 0.02 * h; A.part(g, 'torso', { zs: 1.25 }); P.cloth([hp[0] - 0.105 * h * b, hp[1] - 0.05 * h], [hp[0] + 0.11 * h * b, hp[1] - 0.05 * h], [hp[0] - 0.17 * h * b + fl, hp[1] + (big ? 0.17 : 0.2) * h], [hp[0] + 0.13 * h * b + fl * 0.6, hp[1] + (big ? 0.15 : 0.18) * h], s.robe, { n: 7, rag: 1.4, q, bow: -0.01 * h });
@@ -706,7 +706,7 @@
   // Mind flayer: tall robed humanoid, octopoid head with blank white eyes and four face-tentacles over the chest.
   // T1 ragged thrall-garb → T2 high-collared violet robe, gold trim and a brain-jewel → T3 black-violet regalia, psionic crown and staff
   function mindflayer(pose, tier) {
-    const t2 = tier >= 2, t3 = tier >= 3, KT = G.Sculpt, h = t3 ? 37 : 35, { c, g, cx, fy, P } = KT.stage(h, 2.6, 1.75), m = KT.posed(pose, h, { hunch: 0.45, headR: 0.125 }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, q = 0.6, x = hd[0], y = hd[1] - 0.02 * h; if (!m.atk) { hdN[0] += 0.02 * h; hdN[1] += 0.07 * h; const e = KT.ik2(shN, hdN, 0.18 * h, 0.18 * h, -1); elN[0] = e[0]; elN[1] = e[1]; }
+    const t2 = tier >= 2, t3 = tier >= 3, KT = G.Sculpt, h = t3 ? 37 : 35, { c, g, cx, fy, P } = KT.stage(h, 2.6, 1.75), m = KT.posed(pose, h, { hunch: 0.45, headR: 0.125, robe: true }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, q = 0.6, x = hd[0], y = hd[1] - 0.02 * h; if (!m.atk) { hdN[0] += 0.02 * h; hdN[1] += 0.07 * h; const e = KT.ik2(shN, hdN, 0.18 * h, 0.18 * h, -1); elN[0] = e[0]; elN[1] = e[1]; }
     const skin = '#b080bc', far = sh(skin, -0.3), robe = t3 ? '#3a2052' : t2 ? '#573080' : '#5e525c', trim = t3 ? '#c890ff' : t2 ? '#e0b048' : '#8a7668', gl = [];
     const staff = t3 ? [ch[0] + 0.32 * h, ch[1] + 0.1 * h] : null; if (staff) { const e = KT.ik2(shF, staff, 0.176 * h, 0.17 * h, -1); elF[0] = e[0]; elF[1] = e[1]; hdF[0] = staff[0]; hdF[1] = staff[1];
       A.part(g, 'weaponF'); P.l(staff[0] + 0.5, -1, staff[0], ch[1] - 0.42 * h, 2, '#3a2630'); P.l(staff[0], -2, staff[0] - 0.5, ch[1] - 0.4 * h, 0.8, '#8a6470'); const ty = ch[1] - 0.45 * h; for (const s of [-1, 1]) P.curve(staff[0], ty + 2, staff[0] + s * 4, ty, staff[0] + s * 2.6, ty - 5, 1.3, '#6a4658'); P.poly([[staff[0], ty - 7], [staff[0] + 2.2, ty - 3], [staff[0], ty + 0.5], [staff[0] - 2.2, ty - 3]], '#c088f4', 0.4); P.p([[staff[0], ty - 7], [staff[0], ty + 0.5], [staff[0] - 2.2, ty - 3]], '#f0dcff'); gl.push([staff[0], ty - 3, 5, '#d8a8ff', 0.45]); }
@@ -747,10 +747,11 @@
     const bx = cx + (atk === 2 ? 2.6 * k : atk === 1 ? -0.8 * k : 0), by = fy - 7.4 * k - lift, lean = atk === 2 ? 0.2 : atk === 1 ? -0.1 : Math.sin(step) * 0.03;
     const pink = T === 3 ? '#e58cab' : '#e9a3ab', pinkD = sh(pink, -0.3), pinkL = sh(pink, 0.24), groove = sh(pink, -0.58), legC = T >= 2 ? '#7a4a5c' : '#9a6672', claw = '#f0e6d0';
     // legs: [hip x offset, forward?, gait phase]; far ones darker and drawn behind the brain
+    const GA = G.Gait && G.Gait.four(pose, { k: K, A: 3.4 * k, up: 2 * k, leg: 4.6 * k, bob: 0, gait: 'trot', hn: -5.8 * k, hf: -4.8 * k, fn: 5 * k, ff: 6 * k, L: 1.8 * k, z: k, kind: 'point' }); // (js/gait.js)
     const LEGS = [[-3.4, -1, 0], [2.6, 1, Math.PI], [-2.4, -1, Math.PI], [3.6, 1, 0]];
     const leg = ([ox, dir, lp], near) => {
       const col = near ? legC : sh(legC, -0.28), hx = bx + ox * k, hy = by + 2.6 * k;
-      let st = Math.sin(step + lp) * 1.9 * k, up = Math.max(0, Math.cos(step + lp)) * 1.1 * k;
+      const Fg = GA && (dir < 0 ? (near ? GA.hn : GA.hf) : near ? GA.fn : GA.ff); let st = Fg ? Fg.x : Math.sin(step + lp) * 1.9 * k, up = Fg ? -Fg.y : Math.max(0, Math.cos(step + lp)) * 1.1 * k;
       if (atk === 2) { st = dir > 0 ? 3.2 * k : -2.2 * k; up = dir > 0 ? 2.6 * k : 0; } else if (atk === 1) { st = dir * 0.6 * k; up = 0; }
       const fx = hx + dir * 2.4 * k + st, fyy = fy - up, kx = hx + dir * 1.2 * k + st * 0.45, ky = Math.min(hy + 1.6 * k, fyy - 1.4 * k) - (atk === 1 ? 0.6 * k : 0);
       P.l(hx, hy, kx, ky - 0.6 * k, 1.25 * k, sh(col, -0.15)); P.l(kx, ky - 0.6 * k, fx, fyy, 1.0 * k, col);

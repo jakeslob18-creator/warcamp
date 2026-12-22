@@ -91,7 +91,7 @@
   const PI = Math.PI, OLC = (c) => shade(c, -0.66);
   const mix2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   function kit(g) {
-    const P = A.pen(g);
+    const P = A.pen(g); P.g = g;
     P.er = (x, y, rx, ry, rot, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), rot || 0, 0, 7); g.fill(); };
     P.cap = (x1, y1, x2, y2, r1, r2, c) => { const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 0.01, nx = -dy / L, ny = dx / L; P.e(x1, y1, r1, r1, c); P.e(x2, y2, r2, r2, c);
       P.p([[x1 + nx * r1, y1 + ny * r1], [x2 + nx * r2, y2 + ny * r2], [x2 - nx * r2, y2 - ny * r2], [x1 - nx * r1, y1 - ny * r1]], c); };
@@ -114,12 +114,13 @@
   // the posed body: every pose the game asks for (walk, wind-up, strike, shot, throw, block). o: hunch, build, headR (of h), legs, bow, reach (both arms out), stoop
   function posed(pose, h, o = {}) {
     const atk = pose.atk || 0, thr = pose.throw || 0, blk = pose.block || 0, shot = !!pose.shoot, still = atk || thr || shot, b = o.build || 1, hun = o.hunch || 0;
-    const ph = (pose.walk || 0) * PI / 2, sw = still ? 0 : Math.sin(ph), cw = still ? 0 : Math.cos(ph), bob = still ? 0 : -Math.abs(cw) * 0.022 * h, lk = o.legs || 1;
+    const ph = (pose.walk || 0) * PI / 2, sw = still ? 0 : Math.sin(ph), cw = still ? 0 : Math.cos(ph), lk = o.legs || 1, rb = !!o.robe, GA = G.Gait && G.Gait.two(pose, Object.assign({ A: (rb ? 0.17 : 0.25) * h * lk, up: (rb ? 0.06 : 0.1) * h, leg: 0.42 * h * lk, bob: 0.045 * h, n: 0, f: 0.02 * h, L: 0.19 * h * Math.sqrt(b), fc: 0.035 * h, kind: 'boot' }, o.gait)), bob = GA ? 0.02 * h - GA.bob : still ? 0 : -Math.abs(cw) * 0.022 * h; // (GA: walking, js/gait.js: feet planted, the knees solved. o.gait: how this one goes; o.robe: under a robe)
     const lean = (atk === 2 || thr === 2 ? 0.075 : atk === 1 || thr === 1 ? -0.045 : shot && !o.bow ? 0.03 : 0) * h, crouch = (atk === 2 ? 0.03 : 0) * h;
     const hipY = -0.44 * h * lk + bob + crouch, hipC = [lean * 0.3, hipY], hipN = [hipC[0] + 0.05 * h * b, hipY], hipF = [hipC[0] - 0.05 * h * b, hipY];
     const st = atk === 2 || thr === 2 ? [0.1, -0.12] : atk === 1 || thr === 1 ? [0.03, -0.08] : shot ? [0.06, -0.06] : [sw * 0.125, -sw * 0.125], sp = (o.stance || 0.05) * h * b;
     const footN = [sp + st[0] * h, -Math.max(0, cw) * 0.05 * h], footF = [-sp + st[1] * h, -Math.max(0, -cw) * 0.05 * h], T = 0.232 * h * lk, S = 0.215 * h * lk, an = 0.03 * h;
-    const knN = ik2(hipN, [footN[0], footN[1] - an], T, S, 1), knF = ik2(hipF, [footF[0], footF[1] - an], T, S, 1);
+    if (GA) for (const [q, F, x] of [[footN, GA.n, 0], [footF, GA.f, 0.02 * h]]) { q[0] = lean * 0.3 + x + F.x; q[1] = F.y; q.F = F; q.toe = q[0] + 0.09 * h; q.heel = q[0] - 0.03 * h; q.an = G.Gait.ankle(F, q[0], q[1] - an, q.toe, q.heel, q[1]); }
+    const knN = ik2(hipN, footN.an || [footN[0], footN[1] - an], T, S, 1), knF = ik2(hipF, footF.an || [footF[0], footF[1] - an], T, S, 1);
     const chest = [lean + hun * 0.05 * h, hipY - (0.2 - hun * 0.02) * h], hr = (o.headR || 0.135) * h, neck = [chest[0] + (0.02 + hun * 0.06) * h, chest[1] - (0.12 - hun * 0.03) * h];
     const head = [neck[0] + (0.02 + hun * 0.07) * h + lean * 0.2, neck[1] - hr * (0.92 - hun * 0.35)];
     const shN = [chest[0] - 0.058 * h * b, chest[1] - 0.07 * h], shF = [chest[0] + 0.078 * h * b, chest[1] - 0.08 * h], aL = o.arms || 1, U = 0.176 * h * aL, F = 0.17 * h * aL, R = U + F; // (seen a little from the front: the near shoulder sits back on the trunk, the far one at its front edge, behind it)
@@ -133,9 +134,11 @@
     return { h, b, sw, cw, ph, atk, thr, blk, shot, hipC, hipY, hipN, hipF, knN, knF, footN, footF, chest, neck, head, hr, shN, shF, elN, elF, hdN, hdF, wa, lean, joints, pose };
   }
   const stage = (h, wk = 2.6, hk = 1.75, fx = 0.45) => { const W = Math.ceil(h * wk) + 8, H = Math.ceil(h * hk) + 6, [c, g] = A.canvas(W, H), cx = Math.round(W * fx), fy = H - 4; g.translate(cx, fy); return { c, g, cx, fy, P: kit(g) }; };
+  // a foot in mid-step is tipped on its toes or its heel (js/gait.js): ft carries how
+  const tipped = (g, ft, draw) => (ft.F ? G.Gait.foot(g, ft.F, ft.toe, ft.heel, ft[1], draw) : draw());
   // a clothed or bare leg: thigh, shin, a boot or foot; r = thickness of the thigh
-  const legOf = (P, hip, kn, ft, r, col, boot, q, o = {}) => { P.seg(hip, kn, r, r * 0.76, col, q); P.seg(kn, [ft[0], ft[1] - r * 0.7], r * 0.8, r * 0.6, o.shin || col, q);
-    if (o.cuff) P.seg(mix2(kn, ft, 0.3), [ft[0], ft[1] - r * 0.8], r * 0.95, r * 0.85, o.cuff, 0); P.mus(ft[0] + r * 0.55, ft[1] - r * 0.42, r * 1.5, r * 0.66, 0, boot, q * 0.6, 0.16); if (o.knee) P.mus(kn[0] + r * 0.15, kn[1], r * 0.85, r * 0.8, 0, o.knee, 0.5, 0.35); };
+  const legOf = (P, hip, kn, ft, r, col, boot, q, o = {}) => { const an = ft.an || [ft[0], ft[1] - r * 0.7]; P.seg(hip, kn, r, r * 0.76, col, q); P.seg(kn, an, r * 0.8, r * 0.6, o.shin || col, q);
+    if (o.cuff) P.seg(mix2(kn, ft.an || ft, 0.3), ft.an || [ft[0], ft[1] - r * 0.8], r * 0.95, r * 0.85, o.cuff, 0); tipped(P.g, ft, () => P.mus(ft[0] + r * 0.55, ft[1] - r * 0.42, r * 1.5, r * 0.66, 0, boot, q * 0.6, 0.16)); if (o.knee) P.mus(kn[0] + r * 0.15, kn[1], r * 0.85, r * 0.8, 0, o.knee, 0.5, 0.35); };
   const armOf = (P, sh0, el, hd, r, col, hand, q, o = {}) => { P.seg(sh0, el, r, r * 0.84, col, q); P.seg(el, hd, r * 0.88, r * 0.68, o.fore || col, q); if (o.cuff) P.seg(mix2(el, hd, 0.45), mix2(el, hd, 0.8), r * 0.98, r * 0.92, o.cuff, 0); if (hand) P.mus(hd[0], hd[1], r * 0.92, r * 0.88, 0, hand, q * 0.6, 0.25); };
   // a skull in three-quarter view (r = cranium radius), its jaw dropping by `open`
   const skullAt = (P, x, y, r, bone, open = 0) => {
@@ -147,7 +150,7 @@
   // a bare bone: a thin shaft with knuckled ends, on a dark edge so crossing bones stay apart
   const boneAt = (P, a, b, r, col, q = 0.7) => { const w = Math.max(0.62, r * 0.8); if (q) P.cap(a[0], a[1], b[0], b[1], w + q, w + q, '#2a1c18'); P.cap(a[0], a[1], b[0], b[1], w, w, shade(col, -0.2)); P.l(a[0] - 0.3, a[1] - 0.3, b[0] - 0.3, b[1] - 0.3, 0.9, col); for (const p of [a, b]) { P.e(p[0], p[1], w * 1.55, w * 1.5, shade(col, -0.2)); P.e(p[0] - 0.3, p[1] - 0.3, w * 1.1, w, shade(col, 0.2)); } };
   const plateAt = (P, x, y, rx, ry, rot, col, trim) => { P.mus(x, y, rx, ry, rot, col, 0.7, 0.42); if (trim) { P.l(x - rx * 0.85, y + ry * 0.55, x + rx * 0.85, y + ry * 0.5, 0.9, trim); } };
-  G.Sculpt = { kit, posed, stage, ik2, mix2, legOf, armOf, plateAt }; // (robed and sleeve join it below)
+  G.Sculpt = { kit, posed, stage, ik2, mix2, legOf, armOf, plateAt, tipped }; // (robed and sleeve join it below)
   // ---------- skeletons (warrior / archer / minion) and the draugr ----------
   // warriors: T1 bare bones, loin-rag, notched blade, board shield · T2 rusty chain shirt, iron cap, steel sword, studded round shield
   //           T3 black plate, horned black helm, runic blade, skull tower shield, tattered cape
@@ -165,7 +168,7 @@
   function skeleton(pose, tier, v) {
     const t2 = tier >= 2, t3 = tier >= 3, draugr = v.kind === 'draugr', archer = v.weapon === 'bow', h = Math.round((draugr ? 32 : v.h >= 16 ? 29 : 27) * (t3 ? 1.04 : 1)), u = h / 21;
     const { c, g, cx, fy, P } = stage(h, 2.7, 1.8), glows = [], R = A.rng(17 + tier * 13 + (pose.walk || 0));
-    const m = posed(pose, h, { bow: archer, shield: v.shield && !(draugr && t3), headR: 0.142, build: draugr ? 1.12 : 1, hunch: draugr ? 0.5 : 0.15, aw: 0.03, lw: 0.034 }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m;
+    const m = posed(pose, h, { bow: archer, shield: v.shield && !(draugr && t3), headR: 0.142, build: draugr ? 1.12 : 1, hunch: draugr ? 0.5 : 0.15, aw: 0.03, lw: 0.034, gait: draugr ? null : { kind: 'bone', L: 0.14 * h } }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m;
     const bone = v.bone || BONE, far = shade(bone, -0.3), rune = draugr ? FROST : NECRO, eye = v.eye || NECRO, q = 0.6, br = 0.028 * h;
     const flesh = '#7d6f5a', fleshD = shade(flesh, -0.28), plate = draugr ? '#3c4b5c' : '#2f3542', cloth = draugr ? '#3a4c5c' : archer ? '#25222e' : '#5c141e';
     // cape and quiver
@@ -181,9 +184,9 @@
     if (archer && !pose.unarmed) { const nk = m.shot || m.atk === 1 ? [hdN[0] + 0.02 * h, hdN[1]] : null; weapon(P, g, 'bow', hdF[0], hdF[1], 0, u, tier, glows, rune, nk); if (nk || !m.atk) { P.l(nk ? nk[0] : hdN[0], nk ? nk[1] : hdN[1], hdF[0] + (nk ? 0.13 : 0.1) * h, hdF[1], 0.9, '#d8ccb0'); P.px(hdF[0] + (nk ? 0.14 : 0.11) * h, hdF[1], '#c8ccd4'); } A.part(g, 'armF'); P.mus(hdF[0], hdF[1], 0.036 * h, 0.034 * h, 0, far, 0.4); } // (the bow in the far hand, an arrow on the string)
     A.part(g, 'armF'); if (t2 && !archer) P.mus(shF[0] + 0.01 * h, shF[1], 0.05 * h, 0.042 * h, 0, t3 ? shade(plate, -0.2) : '#6b4527', 0.4);
     // legs
-    const leg = (hip, kn, ft, near) => { const cc = near ? bone : far, an = [ft[0], ft[1] - 0.03 * h];
+    const leg = (hip, kn, ft, near) => { const cc = near ? bone : far, an = ft.an || [ft[0], ft[1] - 0.03 * h];
       if (draugr) legOf(P, hip, kn, ft, 0.058 * h, near ? '#574a3c' : '#3f352b', near ? '#4a3626' : '#33251a', near ? q : 0, { cuff: t3 ? (near ? plate : shade(plate, -0.3)) : near ? '#6b4a30' : '#4a3220', knee: near && t3 ? '#5e7488' : 0 });
-      else { boneAt(P, hip, kn, br * 1.15, cc); boneAt(P, kn, an, br, cc); P.seg([ft[0] - 0.01 * h, ft[1] - 0.018 * h], [ft[0] + 0.085 * h, ft[1] - 0.012 * h], 0.026 * h, 0.018 * h, cc, 0); P.px(ft[0] + 0.06 * h, ft[1] - 1, shade(cc, -0.45));
+      else { boneAt(P, hip, kn, br * 1.15, cc); boneAt(P, kn, an, br, cc); tipped(g, ft, () => { P.seg([ft[0] - 0.01 * h, ft[1] - 0.018 * h], [ft[0] + 0.085 * h, ft[1] - 0.012 * h], 0.026 * h, 0.018 * h, cc, 0); P.px(ft[0] + 0.06 * h, ft[1] - 1, shade(cc, -0.45)); });
         if (t2 && !archer) { P.seg(mix2(kn, an, 0.15), mix2(kn, an, 0.85), 0.044 * h, 0.038 * h, t3 ? (near ? plate : shade(plate, -0.3)) : near ? '#8a5a34' : '#5e3e26', 0.4); if (t3 && near) P.mus(kn[0] + 0.01 * h, kn[1], 0.042 * h, 0.04 * h, 0, '#5a6478', 0.4, 0.5); }
         else if (archer) { P.seg(mix2(kn, an, 0.45), an, 0.036 * h, 0.034 * h, near ? '#5e4630' : '#40301f', 0); } } };
     A.part(g, 'legF'); leg(m.hipF, m.knF, m.footF, false); A.part(g, 'legN'); leg(m.hipN, m.knN, m.footN, true);
@@ -235,15 +238,15 @@
   //            T3 hulking stitched abomination: grafted flesh, bone spikes, an extra bone arm, a cleaver stuck in its back, glowing pustules ----------
   function zombie(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3, h = [0, 29, 30, 34][tier], { c, g, cx, fy, P } = stage(h, 2.7, 1.75), glows = [], R = A.rng(41 + tier * 9 + (pose.walk || 0));
-    const m = posed(pose, h, { reach: true, hunch: t3 ? 1.5 : 1.15, build: t3 ? 1.4 : t2 ? 1.18 : 1, headR: t3 ? 0.12 : 0.138, arms: 1.08, aw: t3 ? 0.055 : 0.042, lw: 0.06 }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF, b } = m;
+    const m = posed(pose, h, { reach: true, hunch: t3 ? 1.5 : 1.15, build: t3 ? 1.4 : t2 ? 1.18 : 1, headR: t3 ? 0.12 : 0.138, arms: 1.08, aw: t3 ? 0.055 : 0.042, lw: 0.06, gait: { kind: 'bare', A: 0.22 * h, dMin: 0.5, legs: [{ c: 0.25, x: 0, z: 1.5, up: 0.8 }, { c: 0.75, x: 0.02 * h, z: -1.5, up: 0.3 }] } }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF, b } = m;
     const skin = t3 ? '#7d9a5c' : t2 ? '#87a463' : '#93ae74', far = shade(skin, -0.3), shirt = '#5d6a88', pants = t3 ? '#4a4038' : '#5a4835', graft = '#a98a76', gore = '#8a1a1c', q = 0.6, r = (t3 ? 0.062 : 0.045) * h;
     const hand = (d, e, col, near) => { const a = Math.atan2(d[1] - e[1], d[0] - e[0]); P.mus(d[0], d[1], r * 1.05, r * 0.9, a, col, near ? 0.4 : 0); for (let k = -1; k <= 1; k++) P.l(d[0] + Math.cos(a) * r * 0.6, d[1] + Math.sin(a) * r * 0.6 + k * r * 0.45, d[0] + Math.cos(a + 0.35 + k * 0.3) * r * 2, d[1] + Math.sin(a + 0.35 + k * 0.3) * r * 2 + k * 0.3, 1, t3 && near ? '#f0e6cc' : shade(col, k ? -0.12 : 0.08)); };
     const shackle = (e, d) => { const p = mix2(e, d, 0.78); P.mus(p[0], p[1], r * 1.15, r * 1.2, 0, '#70757f', 0.5, 0.5); P.l(p[0], p[1] + r, p[0] - 1, p[1] + r + 0.1 * h, 1, '#8a8e96'); P.px(p[0] - 1.6, p[1] + r + 0.12 * h, '#b8bcc4'); };
     A.part(g, 'armF', { z: 0.1 }); if (t3) { const s = [ch[0] - 0.13 * h, ch[1] - 0.08 * h], e = [s[0] - 0.12 * h, s[1] - 0.12 * h + m.sw], d = [e[0] + 0.12 * h, e[1] - 0.1 * h]; boneAt(P, s, e, 0.024 * h, BONE); boneAt(P, e, d, 0.022 * h, BONE); for (let k = 0; k < 3; k++) P.l(d[0], d[1], d[0] + (0.03 + k * 0.03) * h, d[1] - (0.06 - k * 0.025) * h, 1, '#f0e6cc'); }
     A.part(g, 'armF'); armOf(P, shF, elF, hdF, r, far, 0, 0); hand(hdF, elF, far, false); if (t2 && !t3) shackle(elF, hdF);
     A.part(g, 'legF'); legOf(P, m.hipF, m.knF, m.footF, 0.062 * h * (t3 ? 1.15 : 1), shade(pants, -0.3), shade(far, -0.1), 0, { shin: t2 ? far : 0 }); A.part(g, 'legN'); legOf(P, m.hipN, m.knN, m.footN, 0.066 * h * (t3 ? 1.15 : 1), pants, skin, q, { shin: t2 ? skin : 0 });
-    P.l(m.footN[0] + 0.05 * h, -1, m.footN[0] + 0.11 * h, -1, 1, shade(skin, -0.35)); if (!t2) P.mus(m.knN[0] + 0.01 * h, m.knN[1], 0.035 * h, 0.03 * h, 0, skin);
-    A.part(g, 'legF'); if (t2) { const p = [m.footF[0], m.footF[1] - 0.06 * h]; P.mus(p[0], p[1], 0.06 * h, 0.035 * h, 0, '#70757f', 0.4, 0.5); for (let k = 1; k < 4; k++) P.px(p[0] - k * 2, p[1] + 1 + (k % 2), '#9a9ea6'); }
+    tipped(g, m.footN, () => P.l(m.footN[0] + 0.05 * h, m.footN[1] - 1, m.footN[0] + 0.11 * h, m.footN[1] - 1, 1, shade(skin, -0.35))); if (!t2) P.mus(m.knN[0] + 0.01 * h, m.knN[1], 0.035 * h, 0.03 * h, 0, skin);
+    A.part(g, 'legF'); if (t2) { const p = m.footF.an ? mix2(m.footF.an, m.knF, 0.25) : [m.footF[0], m.footF[1] - 0.06 * h]; P.mus(p[0], p[1], 0.06 * h, 0.035 * h, 0, '#70757f', 0.4, 0.5); for (let k = 1; k < 4; k++) P.px(p[0] - k * 2, p[1] + 1 + (k % 2), '#9a9ea6'); }
     // body: a sagging back, ribs, a gut
     A.part(g, 'torso', { zs: 1.2 }); const bc = t2 ? skin : shirt; P.mus(hp[0], hp[1] - 0.03 * h, 0.1 * h * b, 0.07 * h, 0, pants, q); P.mus(ch[0] - 0.03 * h, ch[1] + 0.02 * h, 0.125 * h * b, 0.145 * h, 0.35, bc, q); P.mus(ch[0] + 0.015 * h, ch[1] - 0.02 * h, 0.118 * h * b, 0.105 * h, 0.25, bc, 0, 0.26);
     if (t2) { P.mus((ch[0] + hp[0]) / 2 + 0.05 * h, hp[1] - 0.075 * h, 0.11 * h * b, 0.09 * h, 0.1, skin, 0.3, 0.3); P.px((ch[0] + hp[0]) / 2 + 0.1 * h, hp[1] - 0.06 * h, shade(skin, -0.5)); }
@@ -287,7 +290,7 @@
   // ---------- plague bearer: T1 hooded bloated corpse with a rag censer · T2 beaked plague mask, iron censer · T3 bone-horned, two censers, rune-cloth ----------
   function plague(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3, h = [0, 32, 34, 36][tier], { c, g, cx, fy, P } = stage(h, 2.7, 1.8), glows = [];
-    const m = posed(pose, h, { hunch: 1.35, build: 1.35, headR: 0.125, arms: 1, stance: 0.055, aw: 0.05, lw: 0.06 }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m;
+    const m = posed(pose, h, { hunch: 1.35, build: 1.35, headR: 0.125, arms: 1, stance: 0.055, aw: 0.05, lw: 0.06, gait: { A: 0.2 * h, up: 0.07 * h, dMin: 0.56 } }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m;
     const robe = t3 ? '#3a3120' : t2 ? '#4a4230' : '#5c5038', flesh = '#a4bc74', far = shade(flesh, -0.3), q = 0.6, r = 0.056 * h, bx = (ch[0] + hp[0]) / 2 + 0.075 * h, by = hp[1] - 0.075 * h;
     A.part(g, 'cape'); P.cloth([ch[0] - 0.2 * h, ch[1] - 0.06 * h], [ch[0] + 0.02 * h, ch[1] - 0.12 * h], [hp[0] - 0.3 * h - m.sw * 0.03 * h, -0.07 * h], [hp[0] - 0.02 * h, -0.05 * h], shade(robe, -0.2), { n: 6, rag: 3, q: 0.5, bow: -0.04 * h }); // the mantle down its back
     A.part(g, 'armF'); armOf(P, shF, elF, hdF, r, shade(robe, -0.3), far, 0);
@@ -325,7 +328,7 @@
   // T2 rusty mail skirt, a chain lashed over the ribs, iron-ringed horns, a great axe · T3 black plate, spiked pauldrons, two runic axes
   function minotaur(pose, tier, minion) {
     const t2 = tier >= 2, t3 = tier >= 3, h = 47, { c, g, cx, fy, P } = stage(h, 2.3, 1.7, 0.46), R = A.rng(19 + tier + (pose.walk || 0) + (minion ? 7 : 0)), glows = [];
-    const ph = (pose.walk || 0) * PI / 2, atk = pose.atk || 0, sw = atk ? 0 : Math.sin(ph), cw = atk ? 0 : Math.cos(ph), lf = atk === 2 ? 2.5 : atk === 1 ? -1 : 0, by = atk ? 0 : -Math.abs(cw) * 0.8;
+    const ph = (pose.walk || 0) * PI / 2, atk = pose.atk || 0, sw = atk ? 0 : Math.sin(ph), cw = atk ? 0 : Math.cos(ph), lf = atk === 2 ? 2.5 : atk === 1 ? -1 : 0, GA = G.Gait && G.Gait.two(pose, { A: 9.6, up: 4.4, leg: 17, bob: 2, n: 1.6, f: 0.6, L: 5.2, fc: 0.6, kind: 'cloven' }), by = GA ? 1 - GA.bob : atk ? 0 : -Math.abs(cw) * 0.8;
     const bone = minion ? '#d6ccb2' : BONE, far = shade(bone, -0.3), dk = '#2a1c18', hollow = '#160c10', hornC = minion ? '#e4dcc4' : '#efe6cc', eye = minion ? NECRO : EMBER, rune = eye;
     const hip = [0, -17.5 + by], ch = [1 + lf * 0.6, -28.5 + by], shN = [ch[0] - 3.4, ch[1] - 4.8], shF = [ch[0] + 5.6, ch[1] - 5.2], hd = [ch[0] + 7.5 + lf * 0.4, ch[1] - 9.5 + (atk === 2 ? 1 : 0)];
     const at = (s, a, r) => [s[0] + Math.cos(a) * r, s[1] + Math.sin(a) * r], arms = (s, e, d, cc) => { boneAt(P, s, e, 1.9, cc, 0.9); boneAt(P, e, d, 1.7, cc, 0.9); };
@@ -335,9 +338,9 @@
     A.part(g, 'armF'); P.mus(shF[0], shF[1], 2.5, 2.3, 0, far, 0.6);
     if (t3) { P.mus(shF[0] + 0.4, shF[1] - 1, 3.4, 2.7, 0.2, shade(PLATE, -0.1), 0.6, 0.4); P.p([[shF[0] + 0.4, shF[1] - 2.6], [shF[0] + 3.2, shF[1] - 6], [shF[0] + 2.4, shF[1] - 2.4]], shade(BONE, -0.2)); }
     // legs: up on the hocks. hip, knee thrust forward, hock set back, a split hoof
-    const J = {}, leg = (o, st, near) => { const cc = near ? bone : far, lift = Math.max(0, near ? cw : -cw) * 1.6, hp = [hip[0] + o, hip[1] + 0.5], kn = [o + 3.4 + st * 0.6, -10.8 - lift * 0.6], hk = [o - 1 + st, -5.4 - lift], ft = [o + 0.8 + st, -1.8 - lift];
+    const J = {}, leg = (o, st, near) => { const cc = near ? bone : far, Fg = GA && (near ? GA.n : GA.f), D = Fg && G.Gait.digi(Fg, [hip[0] + (near ? 1.4 : -1.6), hip[1] + 0.5], Fg.X - Fg.x, -1.8, [-1.8, -3.8], 9.4, 8.6, 1), lift = Fg ? -Fg.y : Math.max(0, near ? cw : -cw) * 1.6, hp = [hip[0] + (Fg ? (near ? 1.4 : -1.6) : o), hip[1] + 0.5], kn = Fg ? D.kn : [o + 3.4 + st * 0.6, -10.8 - lift * 0.6], hk = Fg ? D.hk : [o - 1 + st, -5.4 - lift], ft = Fg ? [Fg.X, -1.8 - lift] : [o + 0.8 + st, -1.8 - lift];
       boneAt(P, hp, kn, 2.2, cc, 0.9); boneAt(P, kn, hk, 1.9, cc, 0.9); boneAt(P, hk, ft, 1.6, cc, 0.8);
-      P.p([[ft[0] - 1.8, -2.9 - lift], [ft[0] + 1.7, -2.9 - lift], [ft[0] + 3.2, 0 - lift], [ft[0] - 2, 0 - lift]], near ? '#4a3c32' : '#30261e'); P.l(ft[0] - 1.2, -2.3 - lift, ft[0] + 1.2, -2.3 - lift, 0.9, near ? '#7a6654' : '#4a3c32'); P.px(ft[0] + 1, -1 - lift, '#140e0a'); // the hoof
+      (Fg ? (d) => G.Gait.foot(g, Fg, ft[0] + 2.6, ft[0] - 1.6, -lift, d) : (d) => d())(() => { P.p([[ft[0] - 1.8, -2.9 - lift], [ft[0] + 1.7, -2.9 - lift], [ft[0] + 3.2, 0 - lift], [ft[0] - 2, 0 - lift]], near ? '#4a3c32' : '#30261e'); P.l(ft[0] - 1.2, -2.3 - lift, ft[0] + 1.2, -2.3 - lift, 0.9, near ? '#7a6654' : '#4a3c32'); P.px(ft[0] + 1, -1 - lift, '#140e0a'); }); // the hoof
       if (t3) { P.seg(mix2(kn, hk, 0.1), mix2(kn, hk, 0.95), 2.4, 1.9, near ? PLATE : shade(PLATE, -0.25), 0.5); P.mus(kn[0] + 0.4, kn[1], 2.3, 2.1, 0, near ? PLATEL : PLATE, 0.5, 0.4); } else if (t2 && near) P.seg(mix2(hk, ft, 0.1), mix2(hk, ft, 0.5), 2, 1.9, RUST, 0.4);
       J[near ? 'N' : 'F'] = [hp, kn, ft]; };
     A.part(g, 'legF'); leg(-3 - sw * 0.4, -sw * 3.4, false); A.part(g, 'legN'); leg(2.4 + sw * 0.4, sw * 3.4, true);
@@ -442,7 +445,7 @@
   // robed casters share a body: a mantle, a long robe with folds over the legs, boots at the hem
   function robed(P, m, h, robe, o = {}) { const { chest: ch, hipC: hp, sw } = m, w = o.w || 1;
     if (o.mark) A.part(o.mark, 'cape'); if (o.back !== false) P.cloth([ch[0] - 0.13 * h * w, ch[1] - 0.1 * h], [ch[0] + 0.04 * h, ch[1] - 0.12 * h], [hp[0] - 0.29 * h * w - sw * 0.03 * h, -0.025 * h], [hp[0] + 0.02 * h, -0.02 * h], o.cloak || shade(robe, -0.32), { n: 6, rag: 3.5, q: 0.5, bow: -0.035 * h });
-    if (o.mark) A.part(o.mark, 'robe'); P.mus(m.footF[0] + 0.03 * h, m.footF[1] - 0.02 * h, 0.06 * h, 0.028 * h, 0, '#2c2019'); P.mus(m.footN[0] + 0.035 * h, m.footN[1] - 0.02 * h, 0.065 * h, 0.03 * h, 0, '#3a2a20');
+    if (o.mark) A.part(o.mark, 'robe'); tipped(P.g, m.footF, () => P.mus(m.footF[0] + 0.03 * h, m.footF[1] - 0.02 * h, 0.06 * h, 0.028 * h, 0, '#2c2019')); tipped(P.g, m.footN, () => P.mus(m.footN[0] + 0.035 * h, m.footN[1] - 0.02 * h, 0.065 * h, 0.03 * h, 0, '#3a2a20'));
     const l = Math.min(m.footN[0], m.footF[0]) - 0.1 * h * w, r = Math.max(m.footN[0], m.footF[0]) + 0.07 * h * w; P.cloth([hp[0] - 0.115 * h * w, hp[1] - 0.05 * h], [hp[0] + 0.12 * h * w, hp[1] - 0.05 * h], [l, -0.035 * h], [r, -0.03 * h], robe, { n: 7, rag: o.rag == null ? 2.2 : o.rag, q: 0.6, bow: 0.012 * h });
     P.mus(Math.min(m.knN[0] - 0.01 * h, r - 0.075 * h), m.knN[1] + 0.02 * h, 0.04 * h, 0.08 * h, 0.1, shade(robe, 0.06), 0, 0.14); // the leading knee under the cloth
     P.mus((ch[0] + hp[0]) / 2, hp[1] - 0.08 * h, 0.12 * h * w, 0.09 * h, 0, shade(robe, -0.06)); P.mus(ch[0], ch[1] - 0.005 * h, 0.145 * h * w, 0.12 * h, 0.1, robe, 0.6, 0.26); P.curve(ch[0] + 0.05 * h, ch[1] - 0.09 * h, ch[0] + 0.02 * h, ch[1] + 0.03 * h, hp[0] + 0.03 * h, hp[1] - 0.05 * h, 1, shade(robe, -0.45)); return [l, r]; }
@@ -457,7 +460,7 @@
   // ---------- necromancer: T1 tattered hermit with a gnarled staff · T2 skull pauldrons, bone crown, skull staff · T3 lich-lord: black robes, runes, floating grimoire, orbiting skulls ----------
   function necromancer(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3, h = t3 ? 38 : 36, u = h / 21, { c, g, cx, fy, P } = stage(h, 2.7, 1.95), glows = [], R = A.rng(101 + tier + (pose.walk || 0));
-    const m = posed(pose, h, { hunch: 0.3, headR: 0.122 }); if (!pose.unarmed && !m.atk) { m.hdN[0] += 0.03 * h; m.hdN[1] += 0.01 * h; const e = ik2(m.shN, m.hdN, 0.18 * h, 0.18 * h, -1); m.elN[0] = e[0]; m.elN[1] = e[1]; } const { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, [x, y] = hd, pa = m.ph;
+    const m = posed(pose, h, { hunch: 0.3, headR: 0.122, robe: true }); if (!pose.unarmed && !m.atk) { m.hdN[0] += 0.03 * h; m.hdN[1] += 0.01 * h; const e = ik2(m.shN, m.hdN, 0.18 * h, 0.18 * h, -1); m.elN[0] = e[0]; m.elN[1] = e[1]; } const { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, [x, y] = hd, pa = m.ph;
     const robe = t3 ? '#33204a' : t2 ? '#4a2a5e' : '#57504c', trim = t3 ? '#8a62b8' : '#b09a68', q = 0.6;
     A.part(g, 'flat', { z: 0.5, t: 2 }); if (t3) smallSkull(P, ch[0] - 0.33 * h + Math.cos(pa) * 1.5, ch[1] - 0.14 * h, 0.055 * h);
     A.part(g, 'armF'); sleeve(P, shF, elF, hdF, 0.045 * h, shade(robe, -0.35), t2 ? shade(BONE, -0.2) : '#8a8274', 0, h);
@@ -493,7 +496,7 @@
   //   T3 black-green vestments with glowing hem runes, a fan of finger bones behind the cowl, a floating tome shedding pages, a skull familiar ----------
   function necroAdept(pose, tier) {
     const t2 = tier >= 2, t3 = tier >= 3, h = 33, { c, g, cx, fy, P } = stage(h, 2.7, 1.85), glows = [], R = A.rng(131 + tier * 7 + (pose.walk || 0) + (pose.shoot ? 40 : 0) + (pose.atk || 0) * 11);
-    const m = posed(pose, h, { hunch: 0.6, headR: 0.125 }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, [x, y] = hd, cast = m.shot, up = m.atk === 1, down = m.atk === 2;
+    const m = posed(pose, h, { hunch: 0.6, headR: 0.125, robe: true }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, [x, y] = hd, cast = m.shot, up = m.atk === 1, down = m.atk === 2;
     const robe = t3 ? '#22484a' : t2 ? '#2f5a56' : '#5a4e48', skin = '#c2b8a4', trim = t3 ? '#5a9a4a' : '#d0be90', q = 0.6;
     const fam = t3 ? [ch[0] - 0.27 * h, ch[1] - 0.34 * h + Math.sin(m.ph) * 1] : null;
     A.part(g, 'flat', { t: 2 }); if (fam) { for (let k = 0; k < 4; k++) P.curve(fam[0] - 2 + k, fam[1] + 1.5, fam[0] - 3 + k, fam[1] + 4, fam[0] - 5 + k * 1.2 - m.sw, fam[1] + 6 + (k % 2) * 2, 1.2, k % 2 ? NECRO : '#3ab82a'); smallSkull(P, fam[0], fam[1], 0.08 * h); }
@@ -545,7 +548,7 @@
     let orb = null; A.part(g, 'armF'); if (cast) { const hdp = [ch[0] + 0.33 * h, ch[1] - 0.05 * h], e = ik2(shF, hdp, 0.21 * h, 0.21 * h, -1); armOf(P, shF, e, hdp, 0.05 * h, far, shade(plate, -0.15), 0.4); orb = [hdp[0] + 0.1 * h, hdp[1] - 0.02 * h]; P.mus(orb[0], orb[1], 0.09 * h, 0.09 * h, 0, '#2f9a40', 0.4, 0.5); }
     if (!cast) { const p = at(-0.1 * h), e = ik2(shF, p, 0.21 * h, 0.21 * h, -1); armOf(P, shF, e, p, 0.048 * h, far, shade(plate, -0.2), 0.4); } // the far hand low on the grip
     A.part(g, 'armF'); P.mus(shF[0], shF[1] - 0.005 * h, 0.08 * h, 0.06 * h, 0, far, 0.5);
-    const lg = (hip, kn, ft, near) => { const c2 = near ? plate : far; legOf(P, hip, kn, ft, 0.066 * h, c2, near ? shade(plate, -0.12) : far, near ? q : 0, { cuff: near ? shade(plate, 0.06) : far, knee: near ? shade(plate, 0.2) : 0 }); P.p([[ft[0] + 0.1 * h, ft[1] - 0.045 * h], [ft[0] + 0.17 * h, ft[1]], [ft[0] + 0.08 * h, ft[1]]], shade(c2, -0.1)); if (near) { P.poly([[kn[0] + 0.035 * h, kn[1] - 0.02 * h], [kn[0] + 0.09 * h, kn[1] - 0.06 * h], [kn[0] + 0.05 * h, kn[1] + 0.02 * h]], t2 ? trim : shade(plate, 0.2)); if (t3) glows.push([kn[0] + 0.01 * h, kn[1] + 0.09 * h, RUNE]); } };
+    const lg = (hip, kn, ft, near) => { const c2 = near ? plate : far; legOf(P, hip, kn, ft, 0.066 * h, c2, near ? shade(plate, -0.12) : far, near ? q : 0, { cuff: near ? shade(plate, 0.06) : far, knee: near ? shade(plate, 0.2) : 0 }); tipped(g, ft, () => P.p([[ft[0] + 0.1 * h, ft[1] - 0.045 * h], [ft[0] + 0.17 * h, ft[1]], [ft[0] + 0.08 * h, ft[1]]], shade(c2, -0.1))); if (near) { P.poly([[kn[0] + 0.035 * h, kn[1] - 0.02 * h], [kn[0] + 0.09 * h, kn[1] - 0.06 * h], [kn[0] + 0.05 * h, kn[1] + 0.02 * h]], t2 ? trim : shade(plate, 0.2)); if (t3) glows.push([kn[0] + 0.01 * h, kn[1] + 0.09 * h, RUNE]); } };
     A.part(g, 'legF'); lg(m.hipF, m.knF, m.footF, false); A.part(g, 'legN'); lg(m.hipN, m.knN, m.footN, true);
     // tassets, waist, breastplate
     A.part(g, 'torso', { zs: 1.25 }); P.mus(hp[0], hp[1] - 0.07 * h, 0.115 * h, 0.08 * h, 0, shade(plate, -0.3), 0.5); for (const [o, k] of [[-0.09, 0], [0.1, 1], [0.005, 2]]) { const tx = hp[0] + o * h; P.poly([[tx - 0.055 * h, hp[1] - 0.035 * h], [tx + 0.055 * h, hp[1] - 0.035 * h], [tx + 0.06 * h, hp[1] + 0.09 * h], [tx, hp[1] + 0.125 * h], [tx - 0.06 * h, hp[1] + 0.09 * h]], shade(plate, -0.12 + k * 0.05), 0.5); P.l(tx - 0.035 * h, hp[1] - 0.02 * h, tx - 0.04 * h, hp[1] + 0.07 * h, 0.9, shade(plate, 0.3)); if (t2) P.l(tx - 0.055 * h, hp[1] + 0.085 * h, tx, hp[1] + 0.115 * h, 0.9, trim); }
@@ -784,7 +787,16 @@
       kn(a, w * 0.66 + 0.9, OLB); kn(z, w * 0.62 + 0.9, OLB); P.l(a[0], a[1], z[0], z[1], w * 0.86 + 1.8, OLB); P.l(a[0], a[1], z[0], z[1], w * 0.86, shade(col, -0.24)); P.l(a[0] - 0.4, a[1] - 0.4, z[0] - 0.4, z[1] - 0.4, w * 0.5, col); kn(a, w * 0.66, shade(col, -0.2)); kn(z, w * 0.62, shade(col, -0.2)); P.e(a[0] - 0.6, a[1] - 0.6, w * 0.5, w * 0.44, shade(col, 0.14)); P.e(z[0] - 0.5, z[1] - 0.5, w * 0.44, w * 0.4, shade(col, 0.12)); };
     const leg = (hip, knee, ank, col, w, claws) => {
       const m = [ank[0] + 1.4, ank[1] + 3.4]; longBone(knee, ank, w * 0.92, col); P.l(knee[0] - w * 0.8, knee[1] + 1.5, ank[0] - w * 0.55, ank[1] - 1, 1.1, shade(col, -0.3)); longBone(hip, knee, w * 1.18, col); // the splint bone behind the shin, the thigh over it
-      for (let i = 0; i < 3; i++) { const tx = m[0] + 2.2 + i * 2.6, ty = m[1] + 2.4 - (i === 1 ? 0 : 0.9), kx = m[0] + 0.6 + i * 1.5, ky = m[1] - 0.6; P.l(ank[0], ank[1], kx, ky, 2.6, OLB); P.l(kx, ky, tx, ty, 2.4, OLB); P.l(ank[0], ank[1], kx, ky, 1.6, col); P.l(kx, ky, tx, ty, 1.4, shade(col, -0.1)); P.p([[tx - 0.4, ty - 1], [tx + 3.4, ty + 1.6], [tx - 0.2, ty + 1]], claws); } // toes and talons
+      // three long toes fanned out and one back from the heel, bone by bone, each with a hooked claw that grows with the beast; loose and curling in
+      // flight. Set in whole pixels, a dark line round each, so they stay apart
+      const ax = ank[0], ay = ank[1], gy = ay + 7.2, L = [3.8, 5.2, 7][tier - 1], cc = claws === '#3a3028' ? '#8a8070' : '#f6eed8', CP = CanvasRenderingContext2D.prototype, M4 = CP.getTransform.call(g);
+      const TO = wing ? [[6, 4, 9, 6.6, 1.1, 2], [-2.6, 4.6, -4.6, 7, 1.7, 0.9], [3.2, 5.4, 4.6, 9, 1.4, 2.1], [0, 5.4, -0.2, 9.4, 1.6, 2.2]].map(([a, b, c, d, e, h]) => [ax + a, ay + b, ax + c, ay + d, e, h]) : [[ax + 5.4, gy - 8.8, ax + 9, gy - 7.6, -0.15, 0.95], [ax - 3, gy - 4.6, ax - 5.6, gy - 3.4, Math.PI + 0.2, Math.PI - 0.95], [ax + 5.4, gy - 5.6, ax + 9, gy - 4.2, -0.15, 0.85], [ax + 2.6, gy - 3.4, ax + 5, gy - 1.6, -0.1, 0.6]];
+      g.save(); CP.setTransform.call(g, 1, 0, 0, 1, 0, 0);
+      TO.forEach(([kx, ky, tx, ty, a0, a1], i) => { const Q = [[ax + 0.4, ay + 1.8, 1], [kx, ky, 0.95], [tx, ty, 0.9]], n = 5, l = L * (i === 1 ? 0.72 : i === 3 ? 0.92 : 1) / n; let x = tx, y = ty; for (let j = 0; j < n; j++) { const a = a0 + (a1 - a0) * j / (n - 1); x += Math.cos(a) * l; y += Math.sin(a) * l; Q.push([x, wing ? y : Math.min(gy, y), 1.15 * (1 - (j + 1) / n) + 0.3]); }
+        const V = Q.map(([a, b, r]) => [M4.a * a + M4.e, M4.d * b + M4.f, Math.max(0.55, r * M4.a)]), xs = V.map((q) => q[0]), ys = V.map((q) => q[1]), fill = [], rim = [];
+        for (let Y = Math.floor(Math.min(...ys)) - 3; Y <= Math.max(...ys) + 3; Y++) for (let X = Math.floor(Math.min(...xs)) - 3; X <= Math.max(...xs) + 3; X++) { let b = 9, bi = 0, up = 0; for (let j = 0; j < V.length - 1; j++) { const [x0, y0, r0] = V[j], [x1, y1, r1] = V[j + 1], dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((X + 0.5 - x0) * dx + (Y + 0.5 - y0) * dy) / (dx * dx + dy * dy || 1))), ex = X + 0.5 - x0 - dx * t, ey = Y + 0.5 - y0 - dy * t, d = Math.hypot(ex, ey) - (r0 + (r1 - r0) * t); if (d < b) { b = d; bi = j; up = ey; } }
+          if (b <= 0) fill.push([X, Y, bi < 2 ? shade(col, up < -0.2 ? 0.08 : -0.16) : up < 0.3 ? cc : shade(cc, -0.2)]); else if (b <= 1) rim.push([X, Y]); }
+        g.globalCompositeOperation = 'source-atop'; g.fillStyle = OLB; for (const [X, Y] of rim) g.fillRect(X, Y, 1, 1); g.globalCompositeOperation = 'source-over'; for (const [X, Y, c] of fill) { g.fillStyle = c; g.fillRect(X, Y, 1, 1); } }); g.restore(); // toes and talons
     };
     A.part(g, 'legF'); leg([60, 64], [70 - sw * 3, 78], [62 - sw * 3, 90], boneF, 3, '#3a3028');
     leg([94, 60], [90 + sw * 3, 74], [98 + sw * 3, 86], boneF, 2.6, '#3a3028');

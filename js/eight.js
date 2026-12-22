@@ -1,5 +1,5 @@
 // ===== WARCAMP — option B for turning: flat 2D sprites drawn for eight directions =====
-// Settings > Unit turning: 'solid' (A, js/turn.js: the side view given depth), 'eight' (B, this file), 'side' (never turns).
+// This is how every unit turns (the only way: the earlier styles are gone).
 // Every unit is painted afresh for each direction it can face: to the side (its usual sprite), toward you, away, and the
 // diagonals between; the left-hand ones are the right-hand ones mirrored. Nothing is a turned picture: each view is its own
 // drawing with its own walk (eight steps), wind-up, blow and follow-through (nine steps), in the pens of the side view.
@@ -14,9 +14,8 @@
 //   G.Eight.of(u, f, B, time)  what to draw for unit u whose side frame is f: { f, sx, V } or null (not in this mode / no art yet)
 //   G.Eight.folk(spec)         a generator for two-legged folk from a spec (below)
 (() => {
-  const PI = Math.PI, TAU = PI * 2, KEY = 'warcamp_turn', MODES = ['solid', 'eight', 'side'];
-  let mode = 'solid'; try { const v = localStorage.getItem(KEY); if (MODES.includes(v)) mode = v; } catch (e) { /* no storage */ }
-  G.turnMode = (v) => { if (v && MODES.includes(v) && v !== mode) { mode = v; try { localStorage.setItem(KEY, v); } catch (e) { /* no storage */ } } return mode; };
+  const PI = Math.PI, TAU = PI * 2;
+  const mode = 'eight'; G.turnMode = () => mode;
   // the eight ways to face, clockwise from right (as the heading angle runs: + is down the field, toward you)
   const WAYS = [['e', 1], ['se', 1], ['s', 1], ['se', -1], ['e', -1], ['ne', -1], ['n', 1], ['ne', 1]];
   const TILT = 0.34; // how much of a step toward or away from you shows as height on the screen (the field is seen from a little above)
@@ -72,7 +71,7 @@
   function of(u, f, th, time) {
     if (mode !== 'eight' || !f || !f._src || !REG[f._src.key]) return null; const [n, sx] = WAYS[wayOf(u, th)], V = views[n];
     if (n === 'e') { u._e8 = null; return { f, sx, V }; } const p = poseOf(u, f, time); let e = frame(f._src.key, f._src.tier, n, p, time || 1);
-    if (e) { u._e8 = e; u._e8n = n; u._e8s = sx; } else if (e === undefined) { e = u._e8 && u._e8n === n ? u._e8 : cache.get(f._src.key + '|' + f._src.tier + n + '0i...') || null; }
+    if (e) { u._e8 = e; u._e8n = n; u._e8s = sx; } else if (e === undefined) { if (p.fly) { const L = p.L; for (const l of [0, 2, 1]) if (l !== L && !e) { p.L = l; e = cache.get(f._src.key + '|' + f._src.tier + n + pk(p)); } p.L = L; } if (e) { u._e8 = e; u._e8n = n; u._e8s = sx; } else e = u._e8 && u._e8n === n ? u._e8 : /* (on the wing: the same beat with its legs carried another way, for a moment) */ cache.get(f._src.key + '|' + f._src.tier + n + '0i...') || null; }
     return e ? { f: e, sx, V } : { f, sx: Math.cos(th) < 0 ? -1 : 1, V: views.e };
   }
   // while a battle is being set up, its kinds are painted ahead, a few ms at a time between screen frames: ready stance and
@@ -82,7 +81,7 @@
     for (const u of units) { const S = u.spr, src = S && S.walk && S.walk[0] && S.walk[0]._src, key = src && src.key; if (!key || !REG[key]) continue; const id = key + '|' + src.tier; if (seen.has(id)) continue; seen.add(id);
       const air = !!(S.fly && (u.def.fly || u.hover)), shot = !!(S.shoot && u.def.ranged);
       for (const d of ['se', 'ne', 's', 'n']) { if (!air) { a.push([key, src.tier, d, { idle: 1 }]); for (let w = 0; w < 4; w += 0.5) a.push([key, src.tier, d, { walk: w }]); for (let k = 0; k < 9; k++) b.push([key, src.tier, d, { k, shot }]); }
-        else { for (let W = -1; W <= 1; W += 0.25) for (const D of Math.abs(W) > 0.9 ? [0] : [1, -1]) a.push([key, src.tier, d, { fly: 1, W, D, L: 0 }]); } } }
+        else { for (let W = -1; W <= 1; W += 0.25) for (const D of Math.abs(W) > 0.9 ? [0] : [1, -1]) { a.push([key, src.tier, d, { fly: 1, W, D, L: 0 }]); if (d === 'se' || d === 'ne') b.push([key, src.tier, d, { fly: 1, W, D, L: 2 }]); } } } }
     queue = queue.concat(a, b); if (queue.length && !busy) { busy = true; setTimeout(work, 60); } }
   function work() { const t0 = performance.now(); while (queue.length && performance.now() - t0 < 5) { const [k, t, d, p] = queue.shift(); if (mode === 'eight') frame(k, t, d, Object.assign({ unarmed: false }, p)); } if (queue.length) setTimeout(work, 12); else busy = false; }
 

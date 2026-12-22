@@ -161,7 +161,7 @@
   function vharzulArt(pose, tier, P2) {
     const SZ = (P2 ? 0.7 : 0.62) * G.artScale(P2 ? 'vharzul2' : 'vharzul', tier), k = K * SZ, W = 300, H = 258, PW = Math.ceil(W * k), PH = Math.ceil(H * k);
     const ph = pose.walk || 0, atk = pose.atk || 0, sw = Math.sin(ph * Math.PI / 2), cwk = Math.cos(ph * Math.PI / 2), unarmed = !!pose.unarmed;
-    const cx = 146, by = 252, bob = Math.abs(cwk) * 2;
+    const cx = 146, by = 252, GA = G.Gait && G.Gait.two(pose, { k, A: 24, up: 11, leg: 54, cad: 0.72, bob: 5, n: 6, f: 1, L: 26, fc: 4, z: 6, kind: 'slab' }), bob = GA ? GA.bob - 3 : Math.abs(cwk) * 2; // (GA: walking, js/gait.js)
     const lean = atk === 1 ? -7 : atk === 2 ? 10 : 3;
     const T0 = (x, y) => [cx + x + lean * (-y / 100), by + y - bob];
     const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -175,6 +175,7 @@
     const legPose = (s) => { const fx = 4 + s * 17, lift = s < -0.35 ? (-s - 0.35) * 4 : 0; return [[s * 3, -60], [14 + s * 10, -33], [fx, -8 - lift], [fx + 13, -2 - lift * 0.4]]; }; // hip, knee, ankle, toes
     const sn0 = sw < 0 ? 0.4 + sw * 0.95 : 0.4 + sw * 0.6, sf0 = -sn0; // (the far leg swings right through: a full stride either way)
     const LG = { near: legPose(atk ? 0.55 : sn0).map(([x, y]) => T0(x, y)), far: legPose(atk ? -0.45 : sf0).map(([x, y], i) => { const p = T0(x, y); p[0] -= [7, 6, 5, 5][i]; return p; }) };
+    if (GA) for (const [nm, F, hx] of [['near', GA.n, 4], ['far', GA.f, -5]]) { const x = cx + F.X, y = by + F.y, tp = x + 15, hl = x - 7, h0 = T0(hx, -60), an = G.Gait.ankle(F, x, y - 8, tp, hl, y); LG[nm] = [h0, G.Gait.knee(h0[0], h0[1], an[0], an[1], 28, 27, 1), an, G.Gait.ankle(F, x + 12, y - 2, tp, hl, y)]; }
     const NS = T0(4, -122), FS = T0(28, -121);
     const [NE, NH] = atk === 1 ? [T0(-14, -150), T0(6, -175)] : atk === 2 ? [T0(33, -101), T0(61, -80)] : [T0(7 + sw * 1.5, -92), T0(42 + sw * 2, -80)];
     // the hammer's haft: pommel, head and the way it points (at rest its head stands on the ground before him; the windup lifts it high behind him, the blow brings it down in front)

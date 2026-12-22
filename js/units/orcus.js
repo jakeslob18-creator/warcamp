@@ -240,7 +240,7 @@
   function orcusArt(pose, tier, P2) {
     const FB = G.FinalBoss, SZ = (P2 ? 0.7 : 0.62) * G.artScale(P2 ? 'orcus2' : 'orcus', tier), k = K * SZ, W = 300, H = 258, PW = Math.ceil(W * k), PH = Math.ceil(H * k), N = PW * PH;
     const ph = pose.walk || 0, atk = pose.atk || 0, sw = Math.sin(ph * Math.PI / 2), cwk = Math.cos(ph * Math.PI / 2), noWand = !!pose.unarmed;
-    const cx = 152, by = 252, bob = Math.abs(cwk) * 1.8;
+    const cx = 152, by = 252, GA = G.Gait && G.Gait.two(pose, { k, A: 25, up: 11, leg: 58, cad: 0.72, bob: 5, n: 6, f: 1, L: 26, fc: 3, z: 6, kind: 'claw' }), bob = GA ? GA.bob - 3 : Math.abs(cwk) * 1.8; // (GA: walking, js/gait.js)
     const lean = atk === 1 ? -6 : atk === 2 ? 9 : 2;
     const T0 = (x, y) => [cx + x + lean * (-y / 100), by + y - bob];
     const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -255,6 +255,7 @@
     const legPose = (s) => { const fx = 5 + s * 19, lift = s < -0.35 ? (-s - 0.35) * 4 : 0; return [[s * 3, -64], [12 + s * 11, -35], [fx - 2, -8 - lift], [fx + 11, -2 - lift * 0.4]]; };
     const sn0 = sw < 0 ? 0.4 + sw * 0.95 : 0.4 + sw * 0.6, sf0 = -sn0; // (the far leg swings right through: a full stride either way)
     const LG = { near: legPose(atk ? 0.5 : sn0).map(([x, y]) => T0(x, y)), far: legPose(atk ? -0.5 : sf0).map(([x, y], i) => { const p = T0(x, y); p[0] -= [6, 5, 4, 4][i]; return p; }) };
+    if (GA) for (const [nm, F, hx] of [['near', GA.n, 4], ['far', GA.f, -5]]) { const x = cx + F.X, y = by + F.y, tp = x + 14, hl = x - 7, h0 = T0(hx, -64), an = G.Gait.ankle(F, x, y - 8, tp, hl, y); LG[nm] = [h0, G.Gait.knee(h0[0], h0[1], an[0], an[1], 30, 29, 1), an, G.Gait.ankle(F, x + 12, y - 2, tp, hl, y)]; }
     const NS = T0(6, -121), FS = T0(20, -122);
     const [NE, NH] = atk === 1 ? [T0(-16, -146), T0(-22, -173)] : atk === 2 ? [T0(31, -108), T0(57, -97)] : [T0(35 + sw * 1.5, -100), T0(68 + sw * 2, -94)]; // (idle: the arm out, the hand on the planted staff)
     const [FE, FH] = atk === 1 ? [T0(38, -103), T0(60, -99)] : atk === 2 ? [T0(8, -98), T0(6, -78)] : [T0(33 - sw * 2, -97), T0(38 - sw * 3, -76)];

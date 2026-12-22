@@ -208,7 +208,8 @@
     const [c, g] = A.canvas(Wc, Hc), P = painter(g);
     const cx = Math.round(Wc * 0.44), fy = Hc - 4;
     const ph = pose.walk || 0, sw = thr ? (thr === 2 ? 0.8 : 0.4) : pose.atk === 2 ? 0.55 : Math.sin(ph * Math.PI / 2), lift = !thr && !pose.atk && ph === 2 ? 0.8 * u : 0;
-    const bob = thr || pose.atk ? 0 : (ph % 2 ? 0.35 * u : 0);
+    const GA = G.Gait && G.Gait.two(pose, { A: (s.robe ? 2.9 : 3.9) * u * (s.legs || 1), up: 1.9 * u, leg: 6 * u * (s.legs || 1), bob: 0.75 * u, n: -0.1 * u, f: 0.35 * u, L: 3.3 * u, fc: 0.35 * u, kind: s.feet === 'bare' ? 'bare' : 'boot' }); // (walking, js/gait.js: feet planted, the knees solved)
+    const bob = GA ? 0.3 * u - GA.bob : thr || pose.atk ? 0 : (ph % 2 ? 0.35 * u : 0);
     const shieldLike = s.offhand && /round|kite|heater|leaf/.test(s.offhand.kind), blk = shieldLike ? pose.block || 0 : 0; // blk 1: raising the shield, 2: shield up
     const lean = blk ? -0.35 * u * blk : thr ? (thr === 1 ? -0.7 * u : 1.1 * u) : pose.atk === 2 ? 0.95 * u : pose.atk === 1 ? -0.5 * u : 0;
     const hun = s.hunch || 0, crouch = (s.crouch || 0) * u + (pose.atk === 2 ? 0.4 * u : 0);
@@ -341,17 +342,17 @@
     // --- legs: hips over planted feet, the knees bent forward
     const LG = {}, wideS = s.stance || 1, LL = 3.0 * u * (s.legs || 1);
     const leg = (near) => {
-      const k = near ? 1 : -1, fx = cx + (near ? 1.75 : -2.35) * u * wideS + k * sw * 2.5 * u, fY = fy - (near ? lift : 0), x0 = cx + k * 0.75 * u * b, y0 = hipY + 0.2 * u, ay = fY - 1.0 * u;
-      const [nx, ny] = ik(x0, y0, fx - 0.2 * u, ay, LL * 0.98, LL * 0.98, 1); LG[near ? 'F' : 'B'] = [[x0, y0], [nx, ny], [fx - 0.2 * u, ay]];
+      const k = near ? 1 : -1, F = GA && (near ? GA.n : GA.f), fx = F ? cx + (near ? -0.1 : 0.35) * u + F.x : cx + (near ? 1.75 : -2.35) * u * wideS + k * sw * 2.5 * u, fY = F ? fy + F.y : fy - (near ? lift : 0), x0 = cx + k * (F ? 0.5 : 0.75) * u * b, y0 = hipY + 0.2 * u, [aX, ay] = F ? G.Gait.ankle(F, fx - 0.2 * u, fY - 1.0 * u, fx + 1.5 * u, fx - 0.95 * u, fY) : [fx - 0.2 * u, fY - 1.0 * u];
+      const [nx, ny] = ik(x0, y0, aX, ay, LL * 0.98, LL * 0.98, 1); LG[near ? 'F' : 'B'] = [[x0, y0], [nx, ny], [aX, ay]];
       const col = near ? pants : shade(pants, -0.24), bc = near ? boots : shade(boots, -0.24), sk = near ? skin : skinD, bare = s.feet === 'bare';
-      if (!robe) { seg(x0, y0, nx, ny, 1.12 * u * b, 0.88 * u * b, col, near ? 0.8 : 0); seg(nx, ny, fx - 0.2 * u, ay, 0.86 * u * b, 0.62 * u * b, bare ? sk : col, near ? 0.8 : 0);
+      if (!robe) { seg(x0, y0, nx, ny, 1.12 * u * b, 0.88 * u * b, col, near ? 0.8 : 0); seg(nx, ny, aX, ay, 0.86 * u * b, 0.62 * u * b, bare ? sk : col, near ? 0.8 : 0);
         if (bare) P.l(nx - 0.9 * u, ny + 0.6 * u, nx + 0.9 * u, ny + 0.5 * u, 1.3, shade(col, -0.2));
-        else { const qx = nx + (fx - nx) * 0.45, qy = ny + (ay - ny) * 0.45; seg(qx, qy, fx - 0.2 * u, ay, 0.88 * u, 0.74 * u, bc, near ? 0.7 : 0); P.l(qx - 0.95 * u, qy, qx + 0.95 * u, qy, 1, s.bootCuff ? (near ? s.bootCuff : shade(s.bootCuff, -0.2)) : shade(bc, 0.22)); }
-        if (s.wraps) for (let q = 0; q < 3; q++) P.l(fx - 1.1 * u, ay - (0.1 + q * 0.75) * u, fx + 0.6 * u, ay - (0.4 + q * 0.75) * u, 0.9, near ? s.wraps : shade(s.wraps, -0.25));
-        if (s.greaves) { const gc = near ? s.greaves : shade(s.greaves, -0.25); seg(nx + 0.1 * u, ny + 0.6 * u, fx - 0.1 * u, ay, 1.0 * u, 0.85 * u, gc, 0.8); P.e(nx + 0.3 * u, ny, 0.95 * u, 0.85 * u, OL(gc)); P.e(nx + 0.2 * u, ny - 0.1 * u, 0.75 * u, 0.65 * u, shade(gc, 0.2)); } }
+        else { const qx = nx + (aX + 0.2 * u - nx) * 0.45, qy = ny + (ay - ny) * 0.45; seg(qx, qy, aX, ay, 0.88 * u, 0.74 * u, bc, near ? 0.7 : 0); P.l(qx - 0.95 * u, qy, qx + 0.95 * u, qy, 1, s.bootCuff ? (near ? s.bootCuff : shade(s.bootCuff, -0.2)) : shade(bc, 0.22)); }
+        if (s.wraps) for (let q = 0; q < 3; q++) P.l(aX - 0.9 * u, ay - (0.1 + q * 0.75) * u, aX + 0.8 * u, ay - (0.4 + q * 0.75) * u, 0.9, near ? s.wraps : shade(s.wraps, -0.25));
+        if (s.greaves) { const gc = near ? s.greaves : shade(s.greaves, -0.25); seg(nx + 0.1 * u, ny + 0.6 * u, aX + 0.1 * u, ay, 1.0 * u, 0.85 * u, gc, 0.8); P.e(nx + 0.3 * u, ny, 0.95 * u, 0.85 * u, OL(gc)); P.e(nx + 0.2 * u, ny - 0.1 * u, 0.75 * u, 0.65 * u, shade(gc, 0.2)); } }
       const fc = bare ? sk : s.greaves ? shade(near ? s.greaves : shade(s.greaves, -0.25), -0.12) : bc; // heel and toe
-      mass([[fx - 1.05 * u, fY - 1.5 * u], [fx + 0.4 * u, fY - 1.5 * u], [fx + 1.6 * u, fY - 0.8 * u], [fx + 1.8 * u, fY + 0.1 * u], [fx - 1.05 * u, fY + 0.1 * u]], fc, null, near ? 0.8 : 0);
-      if (bare) { P.px(fx + 1.3 * u, fY - 0.4 * u, shade(fc, 0.3)); if (s.hairyFeet) { P.px(fx, fY - 1.2 * u, s.hair); P.px(fx + 0.7 * u, fY - 1.1 * u, s.hair); } } else P.r(fx - 1.0 * u, fY - 0.4, 2.8 * u, 1, shade(fc, -0.45)); };
+      G.Gait.foot(g, F, fx + 1.5 * u, fx - 0.95 * u, fY, () => { mass([[fx - 1.05 * u, fY - 1.5 * u], [fx + 0.4 * u, fY - 1.5 * u], [fx + 1.6 * u, fY - 0.8 * u], [fx + 1.8 * u, fY + 0.1 * u], [fx - 1.05 * u, fY + 0.1 * u]], fc, null, near ? 0.8 : 0);
+      if (bare) { P.px(fx + 1.3 * u, fY - 0.4 * u, shade(fc, 0.3)); if (s.hairyFeet) { P.px(fx, fY - 1.2 * u, s.hair); P.px(fx + 0.7 * u, fY - 1.1 * u, s.hair); } } else P.r(fx - 1.0 * u, fY - 0.4, 2.8 * u, 1, shade(fc, -0.45)); }); };
     A.part(g, 'legF'); leg(false);
     // --- cape / cloak on its back, over the far arm and leg: hung from the shoulders, its hem trailing
     if (s.cape) { const { pts, tx, hem } = CB; A.part(g, 'cape', { zs: 3, t: tW * 0.62 });
@@ -660,11 +661,11 @@
     const crew = pose.unarmed ? () => {} : rider; // (unarmed: the riderless beast, for its corpse once the crew has jumped clear)
     const k = (T === 3 ? 0.74 : 0.77) * G.artScale('war_elephant', T), TOP = 22, W = 118 * k, Hh = (104 + TOP) * k;
     const [c, g, P] = mk(W, Hh); g.scale(k, k); g.translate(0, TOP);
-    const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2;
+    const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), GA = G.Gait && G.Gait.four(pose, { k, ax: 54, A: 9, up: 5, leg: 34, cad: 1.05, dMin: 0.56, gait: 'walk', bob: 1.6, hn: 39, hf: 35, fn: 75, ff: 71, L: 14.6, fc: 0.8, z: 4, kind: 'pad' }), bob = GA ? GA.bob - 0.2 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2;
     const rear = pose.atk === 1 ? 1 : 0, gore = pose.atk === 2 ? 1 : 0;
     const skin = '#8c8a94', skD = shade(skin, -0.28), skL = shade(skin, 0.14), by = 58 - bob - rear * 4 + gore * 2;
-    const leg = (x, o, near) => { const col = near ? skin : skD, top = by + 6, ft = 96;
-      const hind = x < 55, fx = x + o * 5, kx = (x + fx) / 2 + (hind ? 2.6 : 1.4) + Math.abs(o) * 1.2, ky = top + (ft - top) * 0.52; // a heavy thigh, a bent knee, a shin that flares into a round pad
+    const leg = (x, o, near) => { const Fg = GA && (x < 55 ? (near ? GA.hn : GA.hf) : near ? GA.fn : GA.ff), col = near ? skin : skD, top = by + 6, ft = 96 + (Fg ? Fg.y : 0); if (Fg) o = (Fg.X - x) / 5;
+      const hind = x < 55, fx = x + o * 5, kx = (x + fx) / 2 + (hind ? 2.6 : 1.4) + (Fg ? -Fg.y * 0.9 : Math.abs(o) * 1.2), ky = top + (ft - top) * 0.52; // a heavy thigh, a bent knee, a shin that flares into a round pad
       bseg(P, x, top + (hind ? -2 : 0), kx, ky, hind ? 9.4 : 8, 6, col, near ? 1.5 : 0.8); bseg(P, kx, ky, fx, ft - 5, 5.8, 5.6, col, near ? 1.4 : 0.8); bmus(P, g, kx + 0.8, ky, 5, 4.4, 0, shade(col, 0.05));
       for (let i = 0; i < 2; i++) P.l(kx - 4, ky + 3 + i * 2.4, kx + 4.4, ky + 3.6 + i * 2.4, 0.8, shade(col, -0.36));
       bmus(P, g, fx + 0.6, ft - 2.6, 7.2, 3.8, 0, shade(col, -0.08), near ? 1.2 : 0.8); for (let i = 0; i < 3; i++) { P.e(fx + 1 + i * 2.6, ft - 1.5, 1.4, 1.2, '#8a8474'); P.e(fx + 0.8 + i * 2.6, ft - 1.8, 1, 0.8, '#efe9da'); }
@@ -778,17 +779,18 @@
   function colossus(pose, T) {
     const k = (T === 3 ? 0.87 : T === 2 ? 0.83 : 0.79) * G.artScale('colossus', T), W = 118 * k, Hh = 118 * k;
     const [c, g, P] = mk(W, Hh); g.scale(k, k);
-    const ph = pose.walk || 0, atk = pose.atk || 0, sw = atk ? (atk === 2 ? 0.9 : 0.3) : Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 1.4;
+    const ph = pose.walk || 0, atk = pose.atk || 0, sw = atk ? (atk === 2 ? 0.9 : 0.3) : Math.sin(ph * Math.PI / 2), GA = G.Gait && G.Gait.two(pose, { k, A: 14, up: 7, leg: 36, cad: 0.8, bob: 2.8, n: 2, f: 0, L: 18.6, fc: 2.2, z: 5, kind: 'slab' }), bob = GA ? GA.bob - 2.2 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.4;
     const st = T === 3 ? '#beb6a6' : T === 2 ? '#a8a194' : '#9c968c', stD = shade(st, -0.24), band = T >= 2 ? (T === 3 ? GOLD : '#b8783a') : null, rune = T === 3 ? '#7ff8ff' : '#4ab8c8', dk = shade(st, -0.5);
     const cx = 50, fy = 112, hip = 71 - bob + (atk === 2 ? 2 : 0), sh = 37 - bob + (atk === 2 ? 2.5 : 0), ln = atk === 2 ? 5 : atk === 1 ? -3 : 0, chX = cx + 1 + ln;
     const LG = {};
-    const legPts = (near) => { const s = near ? 1 : -1, H0 = [cx + s * 6.5 + ln * 0.3, hip], F = [cx + (near ? 9 : -10) + s * sw * 9, fy - (near && ph === 2 && !atk ? 2.5 : 0)], A = [F[0] - 1, F[1] - 6]; return [H0, bik(H0, A, 18.5, 18.5, 1), A, F]; };
+    const legPts = (near) => { if (GA) { const Fg = near ? GA.n : GA.f, H0 = [cx + (near ? 4 : -4), hip], F = [cx + Fg.X, fy + Fg.y], T = { tilt: Fg.tilt * 0.6 }, A = G.Gait.ankle(T, F[0] - 1, F[1] - 6, F[0] + 10, F[0] - 6, F[1]); F.T = T; return [H0, bik(H0, A, 18.5, 18.5, 1), A, F]; }
+      const s = near ? 1 : -1, H0 = [cx + s * 6.5 + ln * 0.3, hip], F = [cx + (near ? 9 : -10) + s * sw * 9, fy - (near && ph === 2 && !atk ? 2.5 : 0)], A = [F[0] - 1, F[1] - 6]; return [H0, bik(H0, A, 18.5, 18.5, 1), A, F]; };
     const leg = (near) => { const col = near ? st : stD, [H0, K1, A, F] = legPts(near); LG[near ? 'F' : 'B'] = [H0, K1, A];
       bseg(P, H0[0], H0[1], K1[0], K1[1], 8.4, 6.2, col); bmus(P, g, (H0[0] * 0.55 + K1[0] * 0.45) + 1.5, H0[1] * 0.55 + K1[1] * 0.45, 6, 7.4, 0, shade(col, 0.04));
       bseg(P, K1[0], K1[1], A[0], A[1], 6, 4.8, col); bmus(P, g, K1[0] * 0.65 + A[0] * 0.35 - 1.6, K1[1] * 0.65 + A[1] * 0.35, 4.6, 6.2, 0, col);
       const gc = band ? (near ? band : shade(band, -0.28)) : shade(col, -0.1); bseg(P, K1[0] * 0.45 + A[0] * 0.55, K1[1] * 0.45 + A[1] * 0.55, A[0], A[1] - 1, 5.6, 5.2, T >= 2 ? shade(col, 0.08) : col, 1.1); P.l(A[0] - 5, A[1] - 0.5, A[0] + 5, A[1] - 0.5, 1.8, gc); // greave
       bmus(P, g, K1[0] + 1.4, K1[1], 4.6, 4.4, 0, shade(col, 0.08), 1); if (band) P.e(K1[0] + 1.4, K1[1], 1.5, 1.5, gc);
-      bmass(g, [[F[0] - 7, F[1] - 6], [F[0] + 2, F[1] - 7.5], [F[0] + 10, F[1] - 4.5], [F[0] + 11.5, F[1] + 0.6], [F[0] - 7, F[1] + 0.6]], col, () => { for (let i = 0; i < 3; i++) P.l(F[0] + 4 + i * 2.4, F[1] - 2.4, F[0] + 5 + i * 2.4, F[1], 0.9, dk); }, 1.2); };
+      G.Gait.foot(g, F.T, F[0] + 10, F[0] - 6, F[1], () => bmass(g, [[F[0] - 7, F[1] - 6], [F[0] + 2, F[1] - 7.5], [F[0] + 10, F[1] - 4.5], [F[0] + 11.5, F[1] + 0.6], [F[0] - 7, F[1] + 0.6]], col, () => { for (let i = 0; i < 3; i++) P.l(F[0] + 4 + i * 2.4, F[1] - 2.4, F[0] + 5 + i * 2.4, F[1], 0.9, dk); }, 1.2)); };
     const arm = (sx, sy, a1, a2, near) => { const col = near ? st : stD, ex = sx + Math.cos(a1) * 17, ey = sy + Math.sin(a1) * 17, fx = ex + Math.cos(a2) * 16, fy2 = ey + Math.sin(a2) * 16;
       bseg(P, sx, sy, ex, ey, 6.6, 5.2, col); bmus(P, g, (sx + ex) / 2 + Math.sin(a1), (sy + ey) / 2 - Math.cos(a1), 7, 5.6, a1, shade(col, 0.05));
       bseg(P, ex, ey, fx, fy2, 6.2, 4.6, col); bmus(P, g, ex * 0.68 + fx * 0.32, ey * 0.68 + fy2 * 0.32, 6, 5.4, a2, shade(col, 0.03));
@@ -856,12 +858,13 @@
     const k = (T === 3 ? 0.76 : T === 2 ? 0.72 : 0.67) * G.artScale('ent', T), W = 124 * k, Hh = 128 * k;
     const [c, g, P] = mk(W, Hh); g.scale(k, k);
     const R = A.rng(400 + T);
-    const ph = pose.walk || 0, atk = pose.atk || 0, sw = atk ? (atk === 2 ? 0.8 : 0.3) : Math.sin(ph * Math.PI / 2), bob = Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2;
+    const ph = pose.walk || 0, atk = pose.atk || 0, sw = atk ? (atk === 2 ? 0.8 : 0.3) : Math.sin(ph * Math.PI / 2), GA = G.Gait && G.Gait.two(pose, { k, A: 12, up: 6, leg: 33, cad: 0.8, bob: 2.4, n: 2, f: 0, L: 21, fc: 1, z: 5, kind: 'root' }), bob = GA ? GA.bob - 2 : Math.abs(Math.cos(ph * Math.PI / 2)) * 1.2;
     const bark = T === 1 ? '#87633f' : T === 2 ? '#785538' : '#6a4e3a', bkD = shade(bark, -0.24), dk = shade(bark, -0.52), lt = shade(bark, 0.24);
     const leaf = T === 1 ? ['#5aa83a', '#76c04a', '#3f8a2e'] : T === 2 ? ['#3f8a2e', '#5aa03a', '#2f6a24'] : ['#4a8a34', '#6aaa44', '#2f6a24'];
     const cx = 56, fy = 122, hip = 84 - bob, sh = 46 - bob, ln = atk === 2 ? 4 : atk === 1 ? -3 : 0, LG = {};
     const grain = (a, b, r, col) => { const an = Math.atan2(b[1] - a[1], b[0] - a[0]), nx = -Math.sin(an), ny = Math.cos(an); for (const o of [-0.35, 0.3]) P.l(a[0] + nx * r * o, a[1] + ny * r * o, b[0] + nx * r * o * 0.8, b[1] + ny * r * o * 0.8, 0.9, shade(col, -0.42)); };
-    const legPts = (near) => { const s = near ? 1 : -1, H0 = [cx + s * 7, hip], F = [cx + (near ? 9 : -10) + s * sw * 8, fy - (near && ph === 2 && !atk ? 2 : 0)], A2 = [F[0], F[1] - 7]; return [H0, bik(H0, A2, 17, 17, 1), A2, F]; };
+    const legPts = (near) => { if (GA) { const Fg = near ? GA.n : GA.f, H0 = [cx + (near ? 4 : -4), hip], F = [cx + Fg.X, fy + Fg.y], A2 = G.Gait.ankle({ tilt: Fg.tilt * 0.6 }, F[0], F[1] - 7, F[0] + 9, F[0] - 7, F[1]); return [H0, bik(H0, A2, 17, 17, 1), A2, F]; }
+      const s = near ? 1 : -1, H0 = [cx + s * 7, hip], F = [cx + (near ? 9 : -10) + s * sw * 8, fy - (near && ph === 2 && !atk ? 2 : 0)], A2 = [F[0], F[1] - 7]; return [H0, bik(H0, A2, 17, 17, 1), A2, F]; };
     const rootLeg = (near) => { const col = near ? bark : bkD, [H0, K1, A2, F] = legPts(near); LG[near ? 'F' : 'B'] = [H0, K1, A2];
       for (const [dx, w] of [[-9, 2], [-3.5, 2.4], [4, 2.6], [11, 2.4]]) { P.l(A2[0], A2[1] + 1, F[0] + dx * 0.6, F[1] - 3.4, w + 3, OLb(col)); P.l(F[0] + dx * 0.6, F[1] - 3.4, F[0] + dx, F[1] - 0.6, w + 1.6, OLb(col)); } // splayed root toes
       bseg(P, H0[0], H0[1], K1[0], K1[1], 7.6, 5, col); bseg(P, K1[0], K1[1], A2[0], A2[1], 5.2, 4.6, col); grain(H0, K1, 6, col); grain(K1, A2, 4.6, col);
@@ -925,10 +928,10 @@
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), up = pose.atk === 1 ? 1 : 0, sl = pose.atk === 2 ? 1 : 0;
     const fur = T === 3 ? '#5a3a24' : '#6a4a2e', fD = shade(fur, -0.3), mark = T === 3 ? '#9aff6a' : '#6aa04a';
     // jointed legs shared with the brown bear (beasts.js): shoulder and haunch masses, elbow tucked back, knee forward, hock low
-    const L = G.Art.bearLegs(P, g, 34.8, shade, { size: 1.3, len: 1, claw: '#e8e0d0' }), p0 = ph * Math.PI / 2, byH = 21 - up * 1.5, byF = 21 - up * 5;
-    A.part(g, 'legF'); L.hind(12, byH, p0 + Math.PI, fD, false); L.fore(32 - up * 2, byF, p0, fD, false); A.part(g, 'body');
+    const L = G.Art.bearLegs(P, g, 34.8, shade, { size: 1.3, len: 1, claw: '#e8e0d0' }), p0 = ph * Math.PI / 2, GA = G.Gait && G.Gait.four(pose, { k, ax: 24, A: 5.8, up: 3.2, leg: 14, bob: 1.2, hn: 15, hf: 12, fn: 37, ff: 33.4, L: 8, Lf: 6.8, kind: 'paw' }), Q = GA || {}, byH = 21 - up * 1.5, byF = 21 - up * 5; if (GA) { g.translate(0, 0.3 - GA.bob); for (const F of GA.feet) F.y -= 0.3 - GA.bob; G.Gait.rock(g, GA, 25, 20, 0.05); }
+    A.part(g, 'legF'); L.hind(12, byH, p0 + Math.PI, fD, false, { F: Q.hf }); L.fore(32 - up * 2, byF, p0, fD, false, { F: Q.ff }); A.part(g, 'body');
     P.e3(22, 20 - up * 3, 15, 9.5, fur, 0.16); P.e(28, 15 - up * 5, 9, 7, fur);
-    A.part(g, 'legN'); L.hind(16, byH, p0, fur, true); if (!up && !sl) L.fore(36, byF, p0 + Math.PI, fur, true);
+    A.part(g, 'legN'); L.hind(16, byH, p0, fur, true, { F: Q.hn }); if (!up && !sl) L.fore(36, byF, p0 + Math.PI, fur, true, { F: Q.fn });
     const hx = 38 + sl * 3, hy = 16 - up * 9 + sl * 3;
     const swipe = () => { A.part(g, 'legN'); L.fore(36 - up * 2 + sl * 3, byF - up * 4, 0, fur, true, { reach: [44 + sl * 3, 18 - up * 12 + sl * 10], bare: true }); }; if (up) swipe(); // raised, it is behind the head
     A.part(g, 'head', { zs: 0.95 }); P.e3(hx, hy, 6.5, 6, fur); P.e(hx + 5, hy + 1.6, 3.6, 2.6, shade(fur, 0.12)); P.e(hx + 7.5, hy + 1, 1.2, 1, '#1a1010');
@@ -953,13 +956,16 @@
     const k = T === 3 ? 1.16 : T === 2 ? 1.1 : 1.05, [c, g, P] = mk(50 * k, 46 * k); g.scale(k, k);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), ch = pose.atk === 2 ? 1 : 0, rr = pose.atk === 1 ? 1 : 0;
     const fur = T === 3 ? '#ece6da' : T === 2 ? '#b2aca4' : '#a8703a', fD = shade(fur, T === 3 ? -0.2 : -0.3), belly = T === 3 ? '#ffffff' : T === 2 ? '#e4e0d8' : '#e8d0a8', ant = T === 3 ? '#f4d880' : T === 2 ? '#e8e2d0' : '#d8c8a0';
-    const lg = (x, o, near) => { const col = near ? fur : fD; P.l3(x, 30 - rr * 2, x + o * 3, 43, 2.4, col); P.r(x + o * 3 - 1, 42, 2.4, 1.6, '#2a1a10'); };
-    A.part(g, 'legF'); lg(14, -sw, false); lg(32 - rr, sw, false); A.part(g, 'body');
+    const GA = G.Gait && G.Gait.four(pose, { k, ax: 24, A: 7.6, up: 4, leg: 13, bob: 1.8, hn: 16.4, hf: 14.6, fn: 34.6, ff: 32.6, L: 2.8, kind: 'cloven' }); if (GA) { const d = 0.8 - GA.bob; g.translate(0, d); for (const F of GA.feet) F.y -= d; G.Gait.rock(g, GA, 24, 28, 0.09); }
+    const lg = (x, o, near, F) => { const col = near ? fur : fD; if (F) { const hind = x < 25, T = { tilt: Math.max(-0.15, F.tilt * 1.2), x: 0, y: F.y, R: F.R }, y = 43 + F.y, a = G.Gait.ankle(T, F.X + (hind ? -1.2 : -0.5), y - (hind ? 5.4 : 4.6), F.X + 1.2, F.X - 1, y), W = F.R && F.R.loc ? F.R.loc(a[0], a[1]) : a, B0 = F.R && F.R.loc ? F.R.loc(F.X, y - 1) : [F.X, y - 1], K1 = G.Gait.knee(x, 30 - rr * 2, W[0], W[1], 5, 4.4, hind ? 1 : -1);
+      P.l3(x, 30 - rr * 2, K1[0], K1[1], 2.9, col); P.l3(K1[0], K1[1], W[0], W[1], 2, col); P.l3(W[0], W[1], B0[0], B0[1], 1.7, col); const hoof = () => G.Gait.foot(g, T, F.X + 1.2, F.X - 1, y, () => P.r(F.X - 1.1, y - 1.2, 2.6, 1.7, '#2a1a10')); if (F.R && F.R.flat) F.R.flat(hoof); else hoof(); return; }
+      P.l3(x, 30 - rr * 2, x + o * 3, 43, 2.4, col); P.r(x + o * 3 - 1, 42, 2.4, 1.6, '#2a1a10'); };
+    A.part(g, 'legF'); lg(14, -sw, false, GA && GA.hf); lg(32 - rr, sw, false, GA && GA.ff); A.part(g, 'body');
     P.e3(23, 28 - rr * 2, 13, 6.5, fur, 0.16); P.e(23, 31.5 - rr * 2, 9, 2.4, belly);
     for (let i = 0; i < 4; i++) P.px(16 + i * 4, 26 - rr * 2, belly);
     const nx = 34 + ch * 2, ny = 24 - rr * 6 + ch * 5;
     A.part(g, 'tail', { t: 1 }); P.l(11, 26, 8, 24, 1.4, belly);
-    A.part(g, 'legN'); lg(17, sw, true); lg(35 - rr, -sw, true);
+    A.part(g, 'legN'); lg(17, sw, true, GA && GA.hn); lg(35 - rr, -sw, true, GA && GA.fn);
     A.part(g, 'neck', { zs: 1 }); P.l3(31, 25 - rr * 2, nx + 2, ny - 6, 4.4, fur);
     const hx = nx + 5, hy = ny - 7 + ch * 2;
     const antler = (o) => { const bx = hx - 1 + o, byy = hy - 3, lean = ch ? 4 : 0; A.part(g, 'antler', { z: Math.sign(o) * 0.01, zp: 1.3 * k, out: 0.6, t: 0.7, root: [bx, byy] });

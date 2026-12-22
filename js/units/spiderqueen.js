@@ -68,9 +68,10 @@
     // spinning (the abdomen tipped up over her back), the back pair crouch under it instead, feet drawn in beneath
     const KNEE_SH = [[-7, 4], [-14, 4.5]], FOOT_SH = [-24, -34];
     const LEGS = []; // the legs' joints (art units), kept on the frame for the overlap check
+    const GA = G.Gait && G.Gait.eight(pose, { k, ax: 52, A: 8, up: 6, leg: 26, cad: 1.2, xs: FOOT.map((v) => 56 + v), L: 3.4, z: 3 });
     const plan = (i, near) => {
       const p = ph + (i % 2) * PI + (near ? 0 : PI), moving = walking(pose), front = i < 2, dir = front ? 1 : -1;
-      const stroke = moving ? Math.sin(p) * 4.5 : 0, up = moving ? Math.max(0, Math.cos(p)) * 3.6 : 0;
+      const Fg = GA && GA.of(i, near), stroke = Fg ? Fg.x : moving ? Math.sin(p) * 4.5 : 0, up = Fg ? -Fg.y : moving ? Math.max(0, Math.cos(p)) * 3.6 : 0;
       const hip = F(HIP[i][0] + (near ? 0 : 0.6), HIP[i][1] - (near ? 0 : 2.4));
       const tuck = shoot && !front; // (the back legs under the raised abdomen)
       let fx = PX + (tuck ? FOOT_SH[i - 2] : FOOT[i]) + stroke, fy = gy - (near ? 0.5 : 2.8) - up; // (the far feet stand behind the near ones; the gait parts them)
@@ -217,8 +218,8 @@
     const ph = (pose.walk || 0) * PI / 2, atk = pose.atk || 0, gy = 15.4, by = 10.2 - (atk === 1 ? 1 : 0) - Math.abs(Math.sin(ph)) * 0.4, lx = atk === 2 ? 1.6 : 0;
     const body = T === 1 ? '#40324a' : T === 2 ? '#34443a' : '#3a2840', dk = sh(body, -0.45), out = sh(body, -0.72), legN = sh(body, 0.3), legF = sh(body, -0.3);
     const mark = T === 1 ? '#d42c38' : T === 2 ? '#8aff4a' : '#f0304a', eye = T === 2 ? '#c8ff6a' : '#ff5a4a';
-    const bx = 13 + lx, FOOT = [9.2, 5.2, -4.6, -9.4], KN = [5, 3, -2.8, -5.2];
-    const leg = (i, near) => { const p = ph + (i % 2) * PI + (near ? 0 : PI), st = Math.sin(p) * 1.4, up = Math.max(0, Math.cos(p)) * 1.2, raise = atk === 1 && i === 0 ? 3.4 : 0, f = near ? 1 : 0.84, col = near ? legN : legF;
+    const bx = 13 + lx, FOOT = [9.2, 5.2, -4.6, -9.4], KN = [5, 3, -2.8, -5.2], GA = G.Gait && G.Gait.eight(pose, { k, ax: 13 + 1 / k, A: 3, up: 1.9, leg: 4, xs: FOOT.map((v) => 13 + v), xf: FOOT.map((v) => 13 + v * 0.84), L: 1.2, z: 1 });
+    const leg = (i, near) => { const p = ph + (i % 2) * PI + (near ? 0 : PI), st = GA ? GA.of(i, near).x : Math.sin(p) * 1.4, up = GA ? -GA.of(i, near).y : Math.max(0, Math.cos(p)) * 1.2, raise = atk === 1 && i === 0 ? 3.4 : 0, f = near ? 1 : 0.84, col = near ? legN : legF;
       const h0 = [bx + 1.2 - i * 0.7, by - 0.2], kn = [bx + KN[i] * f + st * 0.3 + (near ? 0 : 0.8), by - 5 - (near ? 0 : 0.7) - raise * 0.6], ft = [bx + FOOT[i] * f + st, gy - (near ? 0.3 : 1) - up - raise];
       A.part(g, near ? 'wingN' : 'wingF', { root: h0, z: near ? 0.35 : -0.35, out: i === 1 || i === 2 ? 1.05 : 0.7, t: 0.6 }); if (near) { B.cap(h0, kn, 0.95, 0.9, out); B.cap(kn, ft, 0.9, 0.6, out); } B.cap(h0, kn, near ? 0.55 : 0.5, 0.5, col); B.cap(kn, ft, near ? 0.5 : 0.45, 0.3, sh(col, -0.15)); if (near) P.px(kn[0], kn[1] - 0.3, T === 2 ? mark : sh(col, 0.4)); };
     for (let i = 0; i < 4; i++) leg(i, false);

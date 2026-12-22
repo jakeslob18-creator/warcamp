@@ -52,8 +52,8 @@ G.artScale = (key, tier) => { const f = G.ART_SHRINK[key]; return f ? f[Math.max
 // Measured by /home/claude/work/spritebounds/check.js; filled in below the G.Art block.
 G.SPRITE_PAD = {};
 G.Art = (() => {
-  const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const rng = (seed) => { if (G.Gait && G.Gait.NOW.key) seed = G.Gait.steady(seed); return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }; // (steady: a stride's steps share the standing picture's details, js/gait.js)
   const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const shade = (c, f) => { const [r, g, b] = hex(c); const k = (v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))));
     return '#' + [k(r), k(g), k(b)].map((v) => v.toString(16).padStart(2, '0')).join(''); };
@@ -138,7 +138,7 @@ G.Art = (() => {
     for (let p = 0, j = 3; p < n; p++, j += 4) { const a = d[j] > 110 ? 1 : 0; A[p] = a; d[j] = a ? 255 : 0; }
     const out = new Uint8ClampedArray(d);
     const ol = hex(opts.outline || '#140c10'), olOn = opts.outline !== false, nz = opts.noise !== 0, amp = opts.noise || 0.1, grad = opts.grad || 0.12;
-    const X1 = L0 + W0, Y1 = T0 + H0, xe = w - 1, ye = h - 1;
+    const X1 = L0 + W0, Y1 = T0 + H0, xe = w - 1, ye = h - 1, still = G.Gait && G.Gait.NOW.key; // (still: a step of a walk, js/gait.js: its grain hangs on the place, so it doesn't crawl from step to step)
     for (let y = 0; y < h; y++) {
       const row = y * w, up = row - w, dn = row + w, gy = ((y - T0) / H0) * grad, yIn = y >= T0 && y < Y1;
       for (let x = 0; x < w; x++) {
@@ -147,7 +147,7 @@ G.Art = (() => {
           let f = 0;
           if (y === 0 || x === 0 || !A[up + x - 1] || !A[up + x]) f += 0.22;
           if (y === ye || x === xe || !A[dn + x + 1] || !A[dn + x]) f -= 0.25;
-          if (nz) f += ((pd ? (yIn && x >= L0 && x < X1 ? R0() : R1()) : R0()) - 0.5) * amp;
+          if (still) f += (((Math.imul(Math.imul(x + 71, 374761393) ^ Math.imul(y + 13, 668265263), 1274126177) >>> 8) & 1023) / 1023 - 0.5) * amp * (nz ? 1 : 0); else if (nz) f += ((pd ? (yIn && x >= L0 && x < X1 ? R0() : R1()) : R0()) - 0.5) * amp;
           f -= gy;
           const i = p * 4; let v;
           if (f > 0) { v = d[i]; out[i] = v + (255 - v) * f; v = d[i + 1]; out[i + 1] = v + (255 - v) * f; v = d[i + 2]; out[i + 2] = v + (255 - v) * f; }

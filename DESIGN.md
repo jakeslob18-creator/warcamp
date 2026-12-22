@@ -714,6 +714,15 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - spell seals, drums, banners and marks are see-through (VEIL in js/spellfx.js); lightning throws up earth and leaves black branching scars (V.touchDown)
 - the phoenix's Firestorm Dive comes down to the ground; castles: no floating battlements, horns or leaves; the win box grows with its lines
 
+## v0.9.25
+- the 8-way view is the only way units turn (Settings > Unit turning is gone)
+- flight: bodies ride the wingbeat, legs hang limp and late, take-offs are a crouch and a leap, melee flyers swoop, strike in passing or hover low without landing (battle.js 'on the wing', G.FLIGHT)
+- walking: the step follows the ground covered, a standing foot stays on its spot, the other lifts and swings (js/gait.js); footprints as long as the foot that made them
+- stuck weapons keep the side they came in from and turn with the body; corpses keep them
+- dragons hold their prey between their jaws (fx.js drawPrey); chains and whips are drawn at their own depth (ropeSlices)
+- money units cost 1 (Coin Baron and Coinheart Golem 2) and always turn a profit (G.ECON, armyCost)
+- drake rider redrawn; packs are empty once their cards are out; (+x) interest beside your gold in the shop; bigger sandbox cards; tier diamonds with room between them; the team banner sits inside its plates; map dice
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

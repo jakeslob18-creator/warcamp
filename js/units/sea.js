@@ -84,9 +84,9 @@
     const [c, g] = A.canvas(Wc, Hc), P = painter(g), KT = G.Sculpt.kit(g);
     const cx = Math.round(Wc * 0.44), fy = Hc - 3;
     const ph = pose.walk || 0, atk = pose.atk || 0, shoot = !!pose.shoot, un = !!pose.unarmed, still = atk || shoot;
-    const sw = still ? 0 : Math.sin(ph * PI / 2), bob = still ? 0 : Math.abs(Math.cos(ph * PI / 2)) * 0.5 * u;
+    const sw = still ? 0 : Math.sin(ph * PI / 2), GA = !s.tail && G.Gait && G.Gait.two(pose, { A: 3.8 * u, up: 1.9 * u, leg: 5.4 * u, bob: 0.75 * u, n: -0.1 * u, f: 0.35 * u, L: 3.3 * u, fc: 0.35 * u, legs: s.peg ? [{ c: 0.25, x: -0.1 * u, z: u, kind: 'peg', L: 1.8 * u, fc: 0 }, { c: 0.75, x: 0.35 * u, z: -u }] : undefined, kind: s.feet === 'bare' ? 'bare' : 'boot' }), bob = GA ? 0.45 * u - GA.bob : still ? 0 : Math.abs(Math.cos(ph * PI / 2)) * 0.5 * u;
     const lean = atk === 2 ? 0.95 * u : atk === 1 ? -0.5 * u : shoot ? 0.25 * u : 0;
-    const tail = s.tail, OL = (col) => sh(col, -0.66), hipY = fy - (tail ? 6.1 : 6.0) * u - bob * (tail ? 0.5 : -0.6) + (atk === 2 ? 0.35 * u : 0) - (tail ? Math.abs(sw) * 0.3 * u : 0);
+    const tail = s.tail, OL = (col) => sh(col, -0.66), hipY = fy - (tail ? 6.1 : 6.0) * u - bob * (tail ? 0.5 : GA ? -1 : -0.6) + (atk === 2 ? 0.35 * u : 0) - (tail ? Math.abs(sw) * 0.3 * u : 0);
     const tH = (tail ? 5.3 : 4.75) * u, tW = 4.5 * u * b, tTop = hipY - tH, shY = tTop + 1.05 * u, chx = cx + lean * 0.7;
     const hr = 2.35 * u * (s.head || 1), hx = chx + 0.6 * u + lean * 0.35, hy = tTop - hr * 0.76;
     const skin = s.skin, skinD = sh(skin, -0.28), top = s.top || skin, pants = s.pants || '#3a3040', boots = s.boots || LEATHER_D;
@@ -143,7 +143,7 @@
       { const f = pts[5], n = nrm(5), r = wd[5]; KT.poly([[f[0] + n[0] * r * 0.8, f[1] + n[1] * r * 0.8], [f[0] - 3.6 * u, f[1] - 1.7 * u - sw * 0.3 * u], [f[0] - 2.4 * u, f[1] + 0.2 * u]], sh(fin, -0.06), 0.6); P.l(f[0] + n[0] * r * 0.8, f[1] + n[1] * r * 0.8, f[0] - 3.2 * u, f[1] - 1.4 * u, 0.8, sh(fin, -0.35)); } // a fin at the hip
     } else {
       const leg = (near) => { const k = near ? 1 : -1, stx = atk === 2 ? (near ? 1.9 : -1.6) : atk === 1 ? (near ? 0.5 : -0.9) : shoot ? (near ? 0.9 : -0.9) : k * sw * 2.3, lift = still ? 0 : Math.max(0, k * Math.cos(ph * PI / 2)) * (ph === 2 || !near ? 0.55 : 0.0) * u, f = near ? 0 : -0.24;
-        const hp0 = [cx + k * 0.8 * u * b, hipY + 0.2 * u], fx = cx + (near ? 1.65 : -2.15) * u * Math.min(1.12, b) + stx * u, fY = fy - lift, an = [fx - 0.2 * u, fY - 1.0 * u], kn = ik(hp0, an, 2.72 * u, 1); LG[near ? 'F' : 'B'] = [hp0, kn, an];
+        const F = GA && (near ? GA.n : GA.f), hp0 = [cx + k * (F ? 0.5 : 0.8) * u * b, hipY + 0.2 * u], fx = F ? cx + F.X : cx + (near ? 1.65 : -2.15) * u * Math.min(1.12, b) + stx * u, fY = F ? fy + F.y : fy - lift, an = F ? G.Gait.ankle(F, fx - 0.2 * u, fY - 1.0 * u, fx + 1.6 * u, fx - 0.95 * u, fY) : [fx - 0.2 * u, fY - 1.0 * u], kn = ik(hp0, an, 2.72 * u, 1); LG[near ? 'F' : 'B'] = [hp0, kn, an];
         const col = f ? sh(pants, f) : pants, bc = f ? sh(boots, f) : boots, sk = near ? skin : skinD, bare = s.feet === 'bare', q = near ? 0.7 : 0.4;
         if (s.peg && near) { // a turned wooden leg, strapped on below the knee
           const wd = '#9a7446'; KT.cap(kn[0], kn[1] + 0.6 * u, an[0] + 0.1 * u, fY - 0.4 * u, 0.95 * u + 0.6, 0.55 * u + 0.6, OL(wd)); KT.cap(kn[0], kn[1] + 0.6 * u, an[0] + 0.1 * u, fY - 0.4 * u, 0.95 * u, 0.55 * u, sh(wd, -0.25)); P.l(kn[0] - 0.35 * u, kn[1] + 0.8 * u, an[0] - 0.1 * u, fY - 0.6 * u, 0.6 * u, sh(wd, 0.22)); P.r(an[0] - 0.6 * u, fY - 1.0 * u, 1.4 * u, 0.9 * u, IRON); P.r(an[0] - 0.6 * u, fY - 1.0 * u, 0.6 * u, 0.4 * u, '#9a9aa6');
@@ -152,7 +152,7 @@
         seg(hp0, kn, 1.2 * u * b, 0.94 * u * b, col, q); seg(kn, an, 0.9 * u * b, 0.62 * u * b, bare ? sk : col, q);
         if (pl < 1) { const m = at2(kn, an, 0.22); seg(kn, m, 1.0 * u * b, 1.06 * u * b, col, 0); P.l(m[0] - 1.1 * u, m[1] + 0.3 * u, m[0] + 1.1 * u, m[1] + 0.4 * u, 1, sh(col, -0.42)); for (const d of [-0.8, 0.1, 0.8]) P.px(m[0] + d * u, m[1] + 0.8 * u, sh(col, -0.1)); } // breeches torn off at the knee
         if (!bare) { const m = at2(kn, an, 0.3); seg(m, an, 0.98 * u * b, 0.8 * u * b, bc, q); const cf = s.cuff ? (near ? s.cuff : sh(s.cuff, -0.2)) : null; if (cf) { seg([m[0], m[1] - 0.5 * u], [m[0], m[1] + 0.3 * u], 1.32 * u * b, 1.05 * u * b, sh(cf, 0.12), q); P.l(m[0] - 1.1 * u * b, m[1] - 0.9 * u, m[0] + 1.0 * u * b, m[1] - 0.9 * u, 0.9, sh(cf, 0.34)); } else P.l(m[0] - 0.9 * u, m[1], m[0] + 0.9 * u, m[1], 1, sh(bc, 0.24)); }
-        const fc = bare ? sk : bc; mass([[fx - 1.1 * u, fY - 1.55 * u], [fx + 0.5 * u, fY - 1.5 * u], [fx + 1.7 * u, fY - 0.85 * u], [fx + 1.95 * u, fY + 0.1 * u], [fx - 1.15 * u, fY + 0.1 * u]], fc, null, q); if (bare) { for (const d of [0.7, 1.3]) P.px(fx + d * u, fY - 0.5 * u, sh(fc, -0.3)); } else { P.r(fx - 1.1 * u, fY - 0.4, 3 * u, 1, sh(fc, -0.45)); if (s.coat) P.r(fx + 0.2 * u, fY - 1.3 * u, Math.max(1, 0.7 * u), Math.max(1, 0.6 * u), near ? '#d8b868' : '#8a7440'); } };
+        const fc = bare ? sk : bc; G.Gait.foot(g, F, fx + 1.6 * u, fx - 0.95 * u, fY, () => { mass([[fx - 1.1 * u, fY - 1.55 * u], [fx + 0.5 * u, fY - 1.5 * u], [fx + 1.7 * u, fY - 0.85 * u], [fx + 1.95 * u, fY + 0.1 * u], [fx - 1.15 * u, fY + 0.1 * u]], fc, null, q); if (bare) { for (const d of [0.7, 1.3]) P.px(fx + d * u, fY - 0.5 * u, sh(fc, -0.3)); } else { P.r(fx - 1.1 * u, fY - 0.4, 3 * u, 1, sh(fc, -0.45)); if (s.coat) P.r(fx + 0.2 * u, fY - 1.3 * u, Math.max(1, 0.7 * u), Math.max(1, 0.6 * u), near ? '#d8b868' : '#8a7440'); } }); };
       A.part(g, 'legF'); leg(false); A.part(g, 'legN'); leg(true);
     }
 
@@ -384,7 +384,7 @@
     const T = tier, C = DT[T - 1], k = [0.9, 1.03, 1.18][T - 1] * G.artScale('dragon_turtle', T), ph = pose.walk || 0, atk = pose.atk || 0;
     const W = 142 * k, Hh = 70 * k, [c, g] = cv(W, Hh), P = G.Sculpt.kit(g), px = 1 / K;
     const s0 = atk ? 0 : Math.sin(ph * PI / 2), c0 = atk ? 0.5 : Math.abs(Math.cos(ph * PI / 2)), fy = Hh - 3;
-    const cx = 60 * k + (atk === 2 ? 2 * k : 0), heave = (atk === 1 ? -0.8 : atk === 2 ? 0.8 : c0 * 1.2 - 0.6) * k; // the shell rises as the legs push
+    const GA = G.Gait && G.Gait.four(pose, { k, A: 8, up: 4.2, leg: 22, cad: 0.9, dMin: 0.55, gait: 'walk', bob: 1.8, hn: -21, hf: -19, fn: 36, ff: 34, L: 13, fc: 2.6, z: 6, kind: 'web' }), cx = 60 * k + (atk === 2 ? 2 * k : 0), heave = (atk === 1 ? -0.8 : atk === 2 ? 0.8 : GA ? 0.9 - GA.bob : c0 * 1.2 - 0.6) * k; // the shell rises as the legs push
     const X = (x) => cx + x * k, Y = (y) => fy - heave - y * k, F = (y) => fy - y * k, pt = (x, y) => [X(x), Y(y)];
     const skin = C.skin, OL = (col) => sh(col, -0.64), mixP = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     const poly = (pp, col, q = 0) => P.poly(pp, col, q);
@@ -396,7 +396,7 @@
     const flesh = (parts, opt) => { const F = G.DRAGON_ART.flesh(g, new Set(), K); F.t = parts.map(([pts, rs, o]) => F.tube('t', pts.map((p, i) => [p[0], p[1], rs[i]]), o)); F.build().light(Object.assign({ tex: 0.9, step: 4.4, th: [-0.1, 0.2, 0.5, 0.86], at: [cx, fy] }, opt)); return F; };
     const c32 = (cc) => { const p = A.hex(cc); return (0xff000000 | (p[2] << 16) | (p[1] << 8) | p[0]) >>> 0; };
     // ---- a leg: a heavy scaled forearm bent at the elbow, ending in a broad webbed paddle with claws. phs: where it is in the stride
-    const limb = (x, y, reach, back, phs, col, size, q) => { const st = atk ? (back ? -1.2 : atk === 2 ? 3 : -1) : phs * 4.2, lift = atk ? 0 : Math.max(0, Math.cos(ph * PI / 2 + (phs === s0 ? 0 : PI))) * 0.9;
+    const limb = (x, y, reach, back, phs, col, size, q) => { const Fg = GA && (back ? (q ? GA.hn : GA.hf) : q ? GA.fn : GA.ff), st = Fg ? Fg.x : atk ? (back ? -1.2 : atk === 2 ? 3 : -1) : phs * 4.2, lift = Fg ? -Fg.y : atk ? 0 : Math.max(0, Math.cos(ph * PI / 2 + (phs === s0 ? 0 : PI))) * 0.9;
       const sh0 = [X(x), Y(y)], wr = [X(x + reach + st), F(3.4 * size + lift)], el = [X(x + reach * 0.42 + st * 0.45 + (back ? -3.4 : 2.6) * size), F(8.6 * size + lift * 0.6)];
       const d = back ? 0.86 : 1, wx = wr[0], wy = wr[1]; // the paddle: a web between four toes, each with a claw
       const toes = [[6.6 * d, 3.1], [8.4 * d, 1.9], [8.6 * d, 0.7], [6.6 * d, -0.1]].map(([a, b]) => [wx + a * size * k, F(b * size + lift)]);

@@ -3,7 +3,8 @@
 // flying down the field faces down it, and a turn swings through every angle in between instead of flipping.
 //   G.Turn.view(f, q, src)   frame f from heading step q (-9..9, 10 degrees each: + toward you / down the field, - away / up it);
 //                            src: a repainted copy of f.c (wounds), same size. -> { c, ax, ay } (cropped, cached)
-//   G.Turn.wing(S, W, f, L)  where the wings of sprite S are in the beat, as { fl, fold } for view(f, q, src, fl, fold)
+//   G.Turn.wing(S, W, f, L, m)  where the wings of sprite S are in the beat, as { fl, fold } for view(f, q, src, fl, fold); m: how its
+//                            legs hang (0 trailing on the wing, 1 thrown forward to strike or land, 2 dangling: climbing, hovering)
 //   G.Turn.reach(S)          pictures of a flyer at the top, middle and bottom of a beat, side on (how much room it takes)
 //   G.Turn.maxOf(key)        how far (radians) a sprite may hold its heading off the side view
 //   G.Turn.K                 how much a pixel of ground depth shows as screen height
@@ -65,6 +66,7 @@
       if (!x || !y || x === w - 1 || y === h - 1 || !A[i - 1] || !A[i + 1] || !A[i - w] || !A[i + w]) B[i] = 0; }
     const opt = (f._src && TUNE[f._src.key]) || {};
     let rec = null; try { rec = G.Art.record ? G.Art.record(f) : null; } catch (e) { rec = null; }
+    const backs = rec ? rec.filter((l) => l.name === 'wingTop') : []; if (backs.length) rec = rec.filter((l) => l.name !== 'wingTop'); // ('wingTop': the back of the near wing, noted beside its inside: only sheets(), below, wants it)
     // which layer shows at each pixel, topmost last; loose pixels go to a neighbour's layer
     const top = new Int16Array(n).fill(-1), L = rec && rec.length ? rec : [{ name: 'body', o: {}, px: null }];
     if (rec && rec.length) {
@@ -79,7 +81,7 @@
     } else for (let i = 0; i < n; i++) if (B[i]) top[i] = 0;
     const NB = [1, -1, w, -w];
     // a flying frame: its wings are not part of the solid (they are spread and beaten by wings(), below)
-    const FW = flapOf(f), isW = FW ? L.map((l) => !l.o.mirror && (l.name === 'wingN' || l.name === 'wingF') && (l.o.out || 0) > 0.8) : null; if (FW && isBase(f)) sheets(f, L, isW, top, B, d);
+    const FW = flapOf(f), isW = FW ? L.map((l) => !l.o.mirror && (l.name === 'wingN' || l.name === 'wingF') && (l.o.out || 0) > 0.8) : null; if (FW && isBase(f)) sheets(f, L, isW, top, B, d, backs);
     // each layer's own mask (the parts of it hidden under later layers too) and its roundness
     const M = L.map((l, k) => { const m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = top[i] === k || (l.px && (l.px[i] >>> 24) > 110 && (B[i] || top[i] >= 0)) ? 1 : 0; return m; });
     const sp = L.map((l) => Object.assign({}, SPEC[l.name] || SPEC.body, opt[l.name], l.o));
@@ -94,7 +96,7 @@
     if (opt.w) W *= opt.w; if (!W) W = 3; W = Math.max(1.2, W);
     // rows: X (from the anchor), H (screen y from the anchor), zc, t, colour pixel, raw colour (hidden pixels), slide
     let cnt = 0; L.forEach((l, k) => { let q = 0; for (let i = 0; i < n; i++) q += M[k][i]; cnt += q * (sp[k].mirror ? 2 : 1); });
-    const X = new Float32Array(cnt), Y = new Float32Array(cnt), ZC = new Float32Array(cnt), TT = new Float32Array(cnt), PX = new Int32Array(cnt), RAW = new Uint32Array(cnt), SL = new Uint8Array(cnt), SK = new Float32Array(cnt), P2 = new Int32Array(cnt), R2 = new Uint32Array(cnt), AI = new Uint8Array(cnt), OF = new Float32Array(cnt), BX = new Float32Array(cnt), BA = new Float32Array(cnt), DX = new Float32Array(cnt), DA = new Float32Array(cnt), UN = sp.some((s) => s.under) ? new Uint8Array(cnt) : null, LD = sp.some((s) => s.lead) ? new Float32Array(cnt) : null, ul = new Int16Array(n).fill(-1), MD = {}, mid = (k) => { const nm = L[k].name; if (MD[nm] != null) return MD[nm]; let a = 1e9, b = -1, c = 1e9, e = -1; L.forEach((o, j) => { if (o.name === nm) for (let i = 0; i < n; i++) if (M[j][i]) { const x = i % w; if (x < a) a = x; if (x > b) b = x; const y = (i / w) | 0; if (y < c) c = y; if (y > e) e = y; } }); MD[nm + '|y'] = (c + e) >> 1; return (MD[nm] = (a + b) / 2 + 0.5 - f.ax); }; // SK: how deep its skin goes (a pixel deep inside the body only ever shows its outer faces)
+    const X = new Float32Array(cnt), Y = new Float32Array(cnt), ZC = new Float32Array(cnt), TT = new Float32Array(cnt), PX = new Int32Array(cnt), RAW = new Uint32Array(cnt), SL = new Uint8Array(cnt), SK = new Float32Array(cnt), P2 = new Int32Array(cnt), R2 = new Uint32Array(cnt), LK = FW ? new Uint8Array(cnt) : null, LX = FW ? new Float32Array(cnt) : null, AI = new Uint8Array(cnt), OF = new Float32Array(cnt), BX = new Float32Array(cnt), BA = new Float32Array(cnt), DX = new Float32Array(cnt), DA = new Float32Array(cnt), UN = sp.some((s) => s.under) ? new Uint8Array(cnt) : null, LD = sp.some((s) => s.lead) ? new Float32Array(cnt) : null, ul = new Int16Array(n).fill(-1), MD = {}, mid = (k) => { const nm = L[k].name; if (MD[nm] != null) return MD[nm]; let a = 1e9, b = -1, c = 1e9, e = -1; L.forEach((o, j) => { if (o.name === nm) for (let i = 0; i < n; i++) if (M[j][i]) { const x = i % w; if (x < a) a = x; if (x > b) b = x; const y = (i / w) | 0; if (y < c) c = y; if (y > e) e = y; } }); MD[nm + '|y'] = (c + e) >> 1; return (MD[nm] = (a + b) / 2 + 0.5 - f.ax); }; // SK: how deep its skin goes (a pixel deep inside the body only ever shows its outer faces)
     let m = 0; const zt = new Float32Array(n); // zt: the surface below (what a sliding eye rides on)
     L.forEach((l, k) => { const s = sp[k], Z = lay[k], base = (s.z || 0) * W + (s.zp || 0) * Math.sign(s.z || 1); let rx = 0, ry = 0;
       if (s.out) { if (s.root) { rx = s.root[0]; ry = s.root[1]; } else { let by = -1; for (let i = 0; i < n; i++) if (M[k][i] && ((i / w) | 0) > by) by = (i / w) | 0; let sx = 0, q = 0; for (let x = 0; x < w; x++) if (M[k][by * w + x]) { sx += x; q++; } rx = sx / Math.max(1, q); ry = by; } }
@@ -102,13 +104,52 @@
       for (let i = 0; i < n; i++) { if (!mk[i] || (la && la[i] !== k)) continue; const x = i % w, y = (i / w) | 0; let zc = base, t = Z[i];
         if (s.out) zc += Math.sign(s.z || 1) * s.out * Math.max(0, Math.hypot(x - rx, y - ry) - (s.free || 0));
         const seen = top[i] === k && B[i];
-        for (let mi = 0; mi < (s.mirror ? 2 : 1); mi++) { let mn = t; if (t > 1.2 && x && y && x < w - 1 && y < h - 1) { let v = mk[i - 1] ? Z[i - 1] : 0; if (v < mn) mn = v; v = mk[i + 1] ? Z[i + 1] : 0; if (v < mn) mn = v; v = mk[i - w] ? Z[i - w] : 0; if (v < mn) mn = v; v = mk[i + w] ? Z[i + w] : 0; if (v < mn) mn = v; } SK[m] = t - mn + 1.1; X[m] = x + 0.5 - f.ax; Y[m] = y - f.ay; ZC[m] = mi ? -zc : zc; if (UN) UN[m] = s.under ? 2 + s.under : HEADS.test(l.name) || (/^wing/.test(l.name) && (s.mirror || s.top)) ? 2 : TRUNK.test(l.name) ? 1 : 0; if (LD) LD[m] = s.lead || 0; TT[m] = t; PX[m] = i; RAW[m] = seen ? 0 : l.px ? (l.px[i] | 0xff000000) >>> 0 : 0; P2[m] = i; R2[m] = RAW[m];
+        for (let mi = 0; mi < (s.mirror ? 2 : 1); mi++) { let mn = t; if (t > 1.2 && x && y && x < w - 1 && y < h - 1) { let v = mk[i - 1] ? Z[i - 1] : 0; if (v < mn) mn = v; v = mk[i + 1] ? Z[i + 1] : 0; if (v < mn) mn = v; v = mk[i - w] ? Z[i - w] : 0; if (v < mn) mn = v; v = mk[i + w] ? Z[i + w] : 0; if (v < mn) mn = v; } SK[m] = t - mn + 1.1; if (LK) { LK[m] = k; LX[m] = x + 0.5 - f.ax; } X[m] = x + 0.5 - f.ax; Y[m] = y - f.ay; ZC[m] = mi ? -zc : zc; if (UN) UN[m] = s.under ? 2 + s.under : HEADS.test(l.name) || (/^wing/.test(l.name) && (s.mirror || s.top)) ? 2 : TRUNK.test(l.name) ? 1 : 0; if (LD) LD[m] = s.lead || 0; TT[m] = t; PX[m] = i; RAW[m] = seen ? 0 : l.px ? (l.px[i] | 0xff000000) >>> 0 : 0; P2[m] = i; R2[m] = RAW[m];
           if (ink && D0[i] < 2) { // (the dark contour round a part is ink, not skin: from well round, its edge takes the colour just inside it)
              const c0 = lum(seen ? cd32[i] : l.px[i]); if (c0 < 200) { let bj = -1, bl = c0 * 1.35 + 12; for (let q = 0; q < 4; q++) { const j = i + NB[q]; if (j < 0 || j >= n || !mk[j] || D0[j] <= D0[i]) continue; const v = lum(top[j] === k && B[j] ? cd32[j] : l.px[j]); if (v > bl) { bl = v; bj = j; } } if (bj >= 0) { P2[m] = bj; R2[m] = top[bj] === k && B[bj] ? 0 : (l.px[bj] | 0xff000000) >>> 0; } } }
           if (loose) AI[m] = 1; if (rides) { SL[m] = s.pair ? 2 : s.bill ? (s.slide ? 4 : 3) : 1; SK[m] = s.pair ? s.pair * (s.r || 3) * (mi ? -1 : 1) : 0; ZC[m] = SL[m] === 3 ? 0 : Math.max(1, zt[i]); R2[m] = 0; OF[m] = X[m] - mid(k); X[m] -= OF[m]; const u = ul[i]; if (u >= 0) { const D0 = DR[u][0]; let a = x, b = x; while (a > 0 && D0[y * w + a - 1]) a--; while (b < w - 1 && D0[y * w + b + 1]) b++; BX[m] = (a + b + 1) / 2 - f.ax; BA[m] = (b - a + 1) / 2; const q = mid(k), my = MD[l.name + '|y']; if (my !== y) { a = b = Math.max(0, Math.min(w - 1, Math.round(q + f.ax - 0.5))); if (!D0[my * w + a]) a = b = x; while (a > 0 && D0[my * w + a - 1]) a--; while (b < w - 1 && D0[my * w + b + 1]) b++; } DX[m] = (a + b + 1) / 2 - f.ax; DA[m] = (b - a + 1) / 2; } } m++; } }
       for (let i = 0; i < n; i++) if (M[k][i] && !s.slide && !s.pair && !s.bill) { zt[i] = Math.max(zt[i], base + Z[i]); ul[i] = k; }
     });
-    S = { w, h, n: m, X, Y, ZC, TT, SK, PX, RAW, SL, P2, R2, AI, OF, BX, BA, DX, DA, UN, LD, OLC, flap: FW, W, col: new Uint32Array(d.buffer.slice(0)), layers: L.length, named: !!(rec && rec.length) }; solids.set(f.c, S); if (f._lay) f._lay = null; return S;
+    S = { w, h, n: m, X, Y, ZC, TT, SK, PX, RAW, SL, P2, R2, AI, OF, BX, BA, DX, DA, UN, LD, OLC, flap: FW, LB: FW ? limbs(f, FW, L, M, LK, LX, Y) : null, W, col: new Uint32Array(d.buffer.slice(0)), layers: L.length, named: !!(rec && rec.length) }; solids.set(f.c, S); if (rec && G.trunkOf) G.trunkOf(f, rec); if (f._lay) f._lay = null; return S; // (its trunk is noted while the layers are at hand: weapons stuck in it, js/fx.js)
+  }
+
+  // ---------- in flight the rest of the body gives with the beat ----------
+  // The trunk is what the wings lift; everything hung on it follows a little late: the neck gives so the head stays the steadier
+  // end, the tail trails in a wave from root to tip, legs hang loose from the hip and again from the knee, feet last, and the
+  // hems of robes and cloaks go with them. limbs() notes for every painted pixel what it hangs from (c) and how far along it is
+  // (g: 0 at the root .. 1 at the tip); bent() sets them for one moment of the beat, in whole pixels so the drawing stays crisp.
+  const RIDER = /^(saddle|torso|cape|pack|armN|armF|weaponN|weaponF)$/, HEADED = /^(head|neck|horn|ear|hat|halo|eye.*|mane)$/;
+  function limbs(f, fw, L, M, LK, LX, Y) { const w = f.c.width, box = L.map((l, k) => { const m = M[k]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < m.length; i++) if (m[i]) { const x = i % w - f.ax, y = ((i / w) | 0) - f.ay; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < x0 ? null : [x0, x1 + 1, y0, y1 + 1]; });
+    const up = !!fw.up, n = LK.length, c = new Uint8Array(n), g = new Float32Array(n), kind = new Uint8Array(L.length), uni = (re, to) => { let q = null; L.forEach((l, k) => { const b = box[k]; if (!b || k >= to || !re.test(l.name)) return; q = q ? [Math.min(q[0], b[0]), Math.max(q[1], b[1]), Math.min(q[2], b[2]), Math.max(q[3], b[3])] : b.slice(); }); return q; };
+    let rd = L.length; if (!up) { const r = L.findIndex((l) => RIDER.test(l.name)); if (r >= 0) rd = r; } // (what is painted from the saddle on is the rider: it sits on the trunk)
+    const tl = uni(/^tail$/, rd), nk = uni(/^neck$/, rd), hd = uni(/^(head|horn)$/, rd), bd = uni(/^(body|torso|robe)$/, up ? 99 : rd) || [-5, 5, -10, 0], mid = (bd[0] + bd[1]) / 2, xt = tl ? tl[1] : -1e9, xn = nk ? Math.max(nk[0], mid) : hd ? Math.max(hd[0], mid) : 1e9, hx = Math.max(xn + 1, hd ? hd[1] : nk ? nk[1] : 0), hem = up ? uni(/^(robe|cape|mane)$/, 99) : null;
+    // kinds: 1 along the spine (by x: behind xt the tail, ahead of xn the neck) · 2, 3 near, far leg · 4 a hem · 5 the head of upright folk · 6 their arms and what they hold · 7 their tail
+    L.forEach((l, k) => { const nm = l.name; kind[k] = /^wing/.test(nm) && !l.o.mirror ? 0 : /^leg/.test(nm) && k < rd ? (nm === 'legF' ? 3 : 2) : up ? (nm === 'tail' ? 7 : /^(robe|cape)$/.test(nm) || (nm === 'mane' && hem && hem[3] - hem[2] > 9) ? 4 : HEADED.test(nm) ? 5 : /^(arm|weapon|shield)/.test(nm) ? 6 : 0) : k < rd ? 1 : nm === 'flat' ? 1 : 0; });
+    const lg = {}; L.forEach((l, k) => { const b = box[k]; if (!b || (kind[k] !== 2 && kind[k] !== 3)) return; const q = lg[kind[k]]; lg[kind[k]] = q ? [Math.min(q[0], b[2]), Math.max(q[1], b[3])] : [b[2], b[3]]; });
+    let leg = 0; for (const q of Object.values(lg)) leg = Math.max(leg, q[1] - q[0]);
+    for (let i = 0; i < n; i++) { const t = kind[LK[i]]; if (!t) continue;
+      if (t === 1 || t === 7) { const x = LX[i]; if (x < xt) { c[i] = 1; g[i] = Math.min(1, (xt - x) / Math.max(4, xt - tl[0])); } else if (t === 1 && x > xn) { c[i] = 5; g[i] = Math.min(1, (x - xn) / Math.max(4, hx - xn)) ** 1.15; } }
+      else if (t === 2 || t === 3) { const q = lg[t]; c[i] = t; g[i] = Math.max(0, Math.min(1, (Y[i] - q[0]) / Math.max(3, q[1] - q[0]))); }
+      else if (t === 4) { c[i] = 4; g[i] = Math.max(0, Math.min(1, (Y[i] - hem[2]) / Math.max(4, hem[3] - hem[2]))) ** 1.6; }
+      else { c[i] = t; g[i] = 1; } }
+    const fb = uni(/^(body|torso|robe)$/, up ? 99 : rd); let x0 = 1e9, x1 = -1e9; L.forEach((l, k) => { const b = box[k]; if (b && !/^wing/.test(l.name)) { x0 = Math.min(x0, b[0]); x1 = Math.max(x1, b[1]); } });
+    return { c, g, up, leg, hem: hem ? hem[3] - hem[2] : 0, tail: tl ? tl[1] - tl[0] : 0, neck: hx - xn, len: up ? Math.max(12, f.ay * 0.9) : x1 - x0, atk: !!(f._src && f._src.pose.atk), key: f._src && f._src.key, trunk: fb ? (fb[2] + fb[3]) / 2 : 0 }; }
+  // one moment of the beat: w where the wings stand (+1 raised, -1 lowered), l: which way they are going (+1 down, -1 up, 0 held
+  // out in a glide), m: how the legs are carried (wing() above). at(d): the beat as it was d half beats ago
+  const LEGS = [[-0.38, -1.12, 0.14, 0.46, 1.24], [0.5, 0.42, 0.04, 0.1, 1.12], [0, -0.42, 0.16, 0.5, 1.3]]; // thigh, shin (slope: + ahead), how far each swings, and how far they are let down (they are painted drawn up)
+  let bx = new Float32Array(0), by = new Float32Array(0);
+  function bent(S, w, l, m) { const B = S.LB, n = S.n, { X, Y } = S; if (bx.length < n) { bx = new Float32Array(n * 1.5 | 0); by = new Float32Array(bx.length); }
+    const s = Math.max(-1, Math.min(1, w / 1.25)), c = -l * Math.sqrt(Math.max(0, 1 - s * s)), at = (d) => (l ? c * Math.cos(Math.PI * d) + s * Math.sin(Math.PI * d) : 0.25 * s), amp = Math.max(1.4, Math.min(7.5, B.len * 0.045));
+    const hd = amp * (B.up ? 0.3 : 0.62) * at(1.75) + (m === 1 && !B.up ? -amp * 0.35 : 0), ta = Math.max(1.5, Math.min(11, B.tail * 0.17)), td = m === 1 ? ta * 0.9 : m === 2 ? ta * 0.45 : 0, ar = amp * 0.32 * at(1.4), hm = B.hem * 0.17;
+    const J = LEGS[m] || LEGS[0], lk = m === 1 && B.atk && /roc|hawk|eagle|phoenix/.test(B.key) ? 0.25 : 1, sw = B.up ? 0.75 : 1, leg = (z, d) => [(J[0] * lk + J[2] * sw * at(1.2 + d)) * z, (J[1] * lk * (B.up && m !== 1 ? 0.6 : 1) + J[3] * sw * at(1.55 + d)) * z], N = leg(B.leg, 0), F = leg(B.leg, 0.22), fN = 1 - Math.cos(N[1] / Math.max(1, B.leg)), fF = 1 - Math.cos(F[1] / Math.max(1, B.leg)), dn = B.leg * (J[4] - 1) * (lk < 1 ? 0 : B.up ? 0.3 : 1);
+    const T = new Float32Array(33); for (let i = 0; i < 33; i++) { const g = i / 32; T[i] = Math.round(g ** 1.35 * (ta * at(1.2 + 0.6 * g) + td)); }
+    for (let i = 0; i < n; i++) { let x = X[i], y = Y[i]; const g = B.g[i]; switch (B.c[i]) {
+      case 1: y += T[(g * 32) | 0]; break;
+      case 5: y += Math.round(hd * g); break;
+      case 6: y += Math.round(ar); break;
+      case 2: case 3: { const near = B.c[i] === 2, q = near ? N : F, a = Math.min(g, 0.5), b = Math.max(0, g - 0.5); x += Math.round(q[0] * a + q[1] * b); y += Math.round(dn * g - (near ? fN : fF) * B.leg * b); break; }
+      case 4: x += Math.round(hm * g * (at(1.45) - (m === 0 ? 0.7 : 0.15))); break; }
+      bx[i] = x; by[i] = y; }
   }
 
   // ---------- wings: spread out sideways from the shoulders, and beaten ----------
@@ -125,7 +166,7 @@
   const flapOf = (f) => { const c = f && f._src; if (!c || !c.pose.wing) return null; const t = TUNE[c.key]; return (t && t.flap) || null; };
   const isBase = (f) => { const p = f._src.pose; return p.wing === 1 && !p.atk && !p.shoot && !p.atkVar && !p.unarmed; };
   const SHEETS = new Map(), sid = (f) => f._src.key + '|' + f._src.tier; // the wing sheets of a sprite: [{ c, w, h, px, ... }], the near side's
-  function sheets(f, L, isW, top, B, d) {
+  function sheets(f, L, isW, top, B, d, backs) {
     const id = sid(f); if (SHEETS.has(id)) return; const w = f.c.width, h = f.c.height, cd = new Uint32Array(d.buffer), O = Object.assign({}, FLAP, flapOf(f)), out = [];
     L.forEach((l, k) => { if (!isW[k] || l.name !== 'wingN') return; const px = new Uint32Array(w * h), root = l.o.root; let n = 0, sx = 0, sy = 0;
       for (let i = 0; i < px.length; i++) { if ((l.px[i] >>> 24) <= 110) continue; px[i] = top[i] === k && B[i] ? (cd[i] | 0xff000000) >>> 0 : (dark(l.px[i], 0.94) | 0xff000000) >>> 0; n++; sx += i % w; sy += (i / w) | 0; }
@@ -134,16 +175,19 @@
       const N = Math.max(3, Math.min(10, Math.round((s1 - s0) / 9))), ds = (s1 - s0 + 1) / N, lo = new Float32Array(N).fill(1e9), hi = new Float32Array(N).fill(-1e9), T = [];
       for (let i = 0; i < px.length; i++) if (px[i]) { const x = i % w + 0.5 - root[0], y = ((i / w) | 0) + 0.5 - root[1], s = (x * ux + y * uy - s0 + 0.5) / ds, t = x * nx + y * ny, k2 = Math.max(0, Math.min(N - 1, s | 0)); if (t < lo[k2]) lo[k2] = t; if (t > hi[k2]) hi[k2] = t; T.push(k2, s - k2, t, i); }
       for (let q = 0; q < N; q++) { lo[q] -= 1; hi[q] += 1; }
-      out.push({ id: id + k, w, h, px, o, ux, uy, nx, ny, rx: root[0], ry: root[1], X: root[0] - f.ax, Y: root[1] - f.ay, s0: s0 - 0.5, ds, N, S: Math.max(1, s1), lo, hi, T: Float32Array.from(T), i: k }); });
+      const bk = backs && backs[out.length], back = bk ? px.map((v, i) => (!v ? 0 : (bk.px[i] >>> 24) > 110 ? (bk.px[i] | 0xff000000) >>> 0 : (dark(v, 0.8) | 0xff000000) >>> 0)) : null; // (its other face, pixel for pixel)
+      out.push({ id: id + k, w, h, px, back, o, ux, uy, nx, ny, rx: root[0], ry: root[1], X: root[0] - f.ax, Y: root[1] - f.ay, s0: s0 - 0.5, ds, N, S: Math.max(1, s1), lo, hi, T: Float32Array.from(T), i: k }); });
     if (O.low && out.length && f._src.tier >= (O.low.tier || 1) && !out.some((q) => q.o.pair)) { const q = out[0], z = O.low.size || 0.68; out.push(Object.assign({}, q, { id: q.id + 'l', o: Object.assign({}, q.o, O.low, { span: q.o.span * z, chord: q.o.chord * z }) })); } // (a second, smaller pair under the first)
     SHEETS.set(id, out);
   }
   const sheetsOf = (f) => { const id = sid(f); if (!SHEETS.has(id)) { const S = G.Art.sprite(f._src.key, f._src.tier); if (S && S.fly) solid(S.fly[0]); if (!SHEETS.has(id)) SHEETS.set(id, []); } return SHEETS.get(id); };
   // the colours of a sheet, wounds and all: the raised frame bleeds the same way whichever frame is showing (src._w: js/fx.js woundOf)
   const bled = new WeakMap();
-  function skinOf(sh, f, src) { const w = src && src !== f.c && src._w; if (!w || !G.woundOf) return sh.px; const S = G.Art.sprite(f._src.key, f._src.tier), b = S && S.fly && S.fly[0].c; if (!b || b.width !== sh.w) return sh.px;
-    const c = G.woundOf(b, w[0], w[1], w[2]); if (c === b) return sh.px; let m = bled.get(c); if (!m) bled.set(c, (m = {})); if (m[sh.id]) return m[sh.id];
-    const a = new Uint32Array(b.getContext('2d').getImageData(0, 0, sh.w, sh.h).data.buffer), e = new Uint32Array(c.getContext('2d').getImageData(0, 0, sh.w, sh.h).data.buffer), px = sh.px.slice(); for (let i = 0; i < px.length; i++) if (px[i] && e[i] !== a[i]) px[i] = (e[i] >>> 24) < 60 ? 0 : e[i]; return (m[sh.id] = px); }
+  function skinOf(sh, f, src, back) { const own = (back && sh.back) || sh.px, id = sh.id + (own === sh.back ? 'b' : ''), w = src && src !== f.c && src._w; if (!w || !G.woundOf) return own; const S = G.Art.sprite(f._src.key, f._src.tier), b = S && S.fly && S.fly[0].c; if (!b || b.width !== sh.w) return own;
+    const c = G.woundOf(b, w[0], w[1], w[2]); if (c === b) return own; let m = bled.get(c); if (!m) bled.set(c, (m = {})); if (m[id]) return m[id];
+    const a = new Uint32Array(b.getContext('2d').getImageData(0, 0, sh.w, sh.h).data.buffer), e = new Uint32Array(c.getContext('2d').getImageData(0, 0, sh.w, sh.h).data.buffer), px = own.slice(); for (let i = 0; i < px.length; i++) if (px[i] && e[i] !== a[i]) px[i] = (e[i] >>> 24) < 60 ? 0 : e[i]; return (m[id] = px); }
+  // which face of a wing is toward you: its back (seen from above and behind) or its inside (from below and in front)
+  function backOf(sh, sg, R) { if (!sh.back) return false; let t = 0; for (let i = 0; i < sh.N; i++) { const q = i * 6, r = q + 6; t += ((R[r] - R[q]) * (R[q + 4] + R[r + 4]) - (R[r + 1] - R[q + 1]) * (R[q + 3] + R[r + 3])) * (sh.hi[i] - sh.lo[i]); } return t * sg < 0; }
   // the beat: W +1.3 raised .. -1.3 lowered; how far the tips trail it, -1 (hanging, on the way up) .. +1 (bent up, driving down)
   const rad = Math.PI / 180;
   // how far the wings of upright folk are turned about their own length: about square to the way they face, but eased toward
@@ -173,8 +217,9 @@
     const S = solid(f); if (S.flap) return winged(f, S, psi, src, beat); const p = paint(S, f, psi, src), v = finish(p); return v;
   }
   // the solid's pixels, with their depth, in cb / zb (w x h, the anchor at ox, oy)
-  function paint(S, f, psi, src) {
-    const cs = Math.cos(psi), sn = Math.sin(psi), a = Math.abs(sn), ka = 1 - a, { X, TT, SK, SL, AI, OF, BX, BA, DX, DA } = S, PX = a > 0.6 ? S.P2 : S.PX, RAW = a > 0.6 ? S.R2 : S.RAW, { Y, ZC } = S;
+  function paint(S, f, psi, src, lb) { // lb: [w, l, m], the moment of the beat its limbs are set for (bent(), above)
+    if (lb && S.LB) bent(S, lb[0], lb[1], lb[2]); else lb = null;
+    const cs = Math.cos(psi), sn = Math.sin(psi), a = Math.abs(sn), ka = 1 - a, { TT, SK, SL, AI, OF, BX, BA, DX, DA, ZC } = S, PX = a > 0.6 ? S.P2 : S.PX, RAW = a > 0.6 ? S.R2 : S.RAW, X = lb ? bx : S.X, Y = lb ? by : S.Y;
     let col = S.col; if (src && src !== f.c) { col = cols.get(src); if (!col) cols.set(src, (col = new Uint32Array(src.getContext('2d').getImageData(0, 0, S.w, S.h).data.buffer))); }
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (let i = 0; i < S.n; i++) { const z = Math.abs(ZC[i]) + TT[i], sx = X[i] * cs, ex = z * a + Math.abs(OF[i]), sy = Y[i] + K * (X[i] * sn), ey = K * z * (cs + ka) + (SL[i] ? K * BA[i] : 0); if (sx - ex < x0) x0 = sx - ex; if (sx + ex > x1) x1 = sx + ex; if (sy - ey < y0) y0 = sy - ey; if (sy + ey > y1) y1 = sy + ey; }
@@ -211,15 +256,16 @@
     g.putImageData(im, 0, 0); return { c: cv, ax: ox - bx0, ay: oy - by0, px: cw * ch };
   }
   // a flying frame: its body (kept, with its depth, so a beat of the wings costs only the wings) and the wings set on it
-  const bodies = new Map(); let barea = 0; const BAREA = 1.6e6; let ib = new Uint8Array(0);
+  const bodies = new Map(); let barea = 0; const BAREA = 2.4e6; let ib = new Uint8Array(0);
   function winged(f, S, psi, src, beat) {
-    const key = idOf(src || f.c) + '|' + Math.round(psi * 1000); let b = bodies.get(key);
+    const md = beat == null ? 0 : Math.round(beat / 64); if (beat != null) beat -= md * 64; const lag = beat == null ? 0 : Math.round(beat / 8), W = beat == null ? (f._src.pose.wing === 1 ? 1 : -1) : beat - lag * 8;
+    const lw = beat == null ? 0 : lag ? Math.round(W * 4) / 4 : Math.round(W * 2) / 2, key = idOf(src || f.c) + '|' + Math.round(psi * 1000) + (beat == null ? '' : '|' + lw + '|' + lag + '|' + md); let b = bodies.get(key); // (its limbs give in quarter steps of the beat)
     if (b) { bodies.delete(key); bodies.set(key, b); }
-    else { const p = paint(S, f, psi, src), { w, h } = p; let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let y = 0, j = 0; y < h; y++) for (let x = 0; x < w; x++, j++) if (cb[j]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    else { const p = paint(S, f, psi, src, beat == null ? null : [lw, lag, md]), { w, h } = p; let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let y = 0, j = 0; y < h; y++) for (let x = 0; x < w; x++, j++) if (cb[j]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       const bw = Math.max(1, x1 - x0 + 1), bh = Math.max(1, y1 - y0 + 1); b = { w: bw, h: bh, x: x0 - p.ox, y: y0 - p.oy, c: new Uint32Array(bw * bh), z: new Float32Array(bw * bh) };
       for (let y = 0; y < bh; y++) { const j = (y + y0) * w + x0; b.c.set(cb.subarray(j, j + bw), y * bw); b.z.set(zb.subarray(j, j + bw), y * bw); }
       bodies.set(key, b); barea += bw * bh; for (const [ok, ov] of bodies) { if (barea < BAREA) break; bodies.delete(ok); barea -= ov.w * ov.h; } }
-    const SH = sheetsOf(f), cs = Math.cos(psi), sn = Math.sin(psi), ka = 1 - Math.abs(sn), kz = K * (cs - ka), lag = beat == null ? 0 : Math.round(beat / 8), W = beat == null ? (f._src.pose.wing === 1 ? 1 : -1) : beat - lag * 8;
+    const SH = sheetsOf(f), cs = Math.cos(psi), sn = Math.sin(psi), ka = 1 - Math.abs(sn), kz = K * (cs - ka);
     // the corners of every strip on the screen: [x, y, depth] at the leading and trailing edge of each cut
     const Q = []; let x0 = b.x, x1 = b.x + b.w, y0 = b.y, y1 = b.y + b.h;
     for (const sh of SH) { const P = pin(sh, W, lag * Math.sqrt(Math.max(0, 1 - W * W / 1.69)), psi), o = sh.o, rx = sh.X + o.x, rh = -(sh.Y + o.y), z0 = o.z * S.W;
@@ -235,7 +281,7 @@
     if (zb.length < n) { zb = new Float32Array(n * 1.5 | 0); cb = new Uint32Array(zb.length); } if (ib.length < n) ib = new Uint8Array(zb.length);
     zb.fill(-1e9, 0, n); cb.fill(0, 0, n); ib.fill(0, 0, n);
     for (let y = 0; y < b.h; y++) { const j = (y + b.y + oy) * w + b.x + ox; cb.set(b.c.subarray(y * b.w, (y + 1) * b.w), j); zb.set(b.z.subarray(y * b.w, (y + 1) * b.w), j); }
-    let id = 0; for (const [sh, sg, R, P] of Q) spread(sh, sg, R, P, skinOf(sh, f, src), ++id, w, h, ox, oy, cs, sn);
+    let id = 0; for (const [sh, sg, R, P] of Q) spread(sh, sg, R, P, skinOf(sh, f, src, backOf(sh, sg, R)), ++id, w, h, ox, oy, cs, sn);
     // a dark line where a wing passes in front of the body or the body in front of a wing, as round any part of the drawing
     const OL = S.OLC; for (let y = 1; y < h - 1; y++) for (let x = 1, j = y * w + 1; x < w - 1; x++, j++) { const c = ib[j]; if (ib[j - 1] === c && ib[j + 1] === c && ib[j - w] === c && ib[j + w] === c) continue; if (!cb[j]) continue; const z = zb[j] + 2.4;
       if ((ib[j - 1] !== c && zb[j - 1] > z && (cb[j - 1] >>> 24) > 254) || (ib[j + 1] !== c && zb[j + 1] > z && (cb[j + 1] >>> 24) > 254) || (ib[j - w] !== c && zb[j - w] > z && (cb[j - w] >>> 24) > 254) || (ib[j + w] !== c && zb[j + w] > z && (cb[j + w] >>> 24) > 254)) LN.push(j); }
@@ -279,23 +325,24 @@
   const BUDGET = 3; // ms of new views in one drawn frame (past that a unit shows its nearest view for a moment)
   function view(f, q, src, fl, beat) { // fl: 0, or which step of the wingbeat, beat: where the wings are then (both from wing())
     q = Math.max(-QMAX, Math.min(QMAX, q | 0)); fl = fl | 0; if (!f || !f.c) return null; const fw = flapOf(f); if (!fw) fl = 0; if (!q && !fw) return null;
-    const base = idOf(src || f.c) * 4096 + 10 + fl * 20, k = base + q; let v = views.get(k);
+    const base = idOf(src || f.c) * 8192 + 10 + fl * 20, k = base + q; let v = views.get(k);
     if (v) { views.delete(k); views.set(k, v); return v; }
     if (tick !== G.time) { tick = G.time; spent = 0; }
     if (spent > BUDGET) { for (let d = 1; d <= 3; d++) for (const s of [Math.sign(-q || 1) * d, Math.sign(q || -1) * d]) { const o = q + s; if ((o === 0 && !fw) || Math.abs(o) > QMAX) continue; const n = views.get(base + o); if (n) return n; }
       if (fw) for (let d = 1; d <= 4; d++) for (const s of [d, -d]) { const n = fl + s * LAGS > 0 && views.get(base + s * LAGS * 20 + q); if (n) return n; } // (or the beat a moment before)
-      if (src && src !== f.c) { const n = views.get(idOf(f.c) * 4096 + 10 + fl * 20 + q); if (n) return n; } } // (a fresh wound can wait a frame)
-    if (!solids.has(f.c) && spent > 2) { if (jobs.length < 60) jobs.push([f, q]); const S = fw && G.Art.sprite(f._src.key, f._src.tier); if (S && S.fly) for (const g of S.fly) { const n = views.get(idOf(g.c) * 4096 + 10 + fl * 20 + q); if (n) return n; } return q ? LEAN : null; } // (its solid isn't made yet and this frame has done enough: a quick slant of the side view stands in for a moment)
+      if (fl > LEGN) for (let m = fl - LEGN; m > 0; m -= LEGN) { const n = views.get(idOf(src || f.c) * 8192 + 10 + m * 20 + q); if (n) return n; } // (or its legs as they hung before)
+      if (src && src !== f.c) { const n = views.get(idOf(f.c) * 8192 + 10 + fl * 20 + q); if (n) return n; } } // (a fresh wound can wait a frame)
+    if (!solids.has(f.c) && spent > 2) { if (jobs.length < 60) jobs.push([f, q]); const S = fw && G.Art.sprite(f._src.key, f._src.tier); if (S && S.fly) for (const g of S.fly) { const n = views.get(idOf(g.c) * 8192 + 10 + fl * 20 + q); if (n) return n; } return q ? LEAN : null; } // (its solid isn't made yet and this frame has done enough: a quick slant of the side view stands in for a moment)
     const t0 = performance.now(); v = keep(k, render(f, q * STEP, src, fw && fl ? beat : null)); spent += performance.now() - t0; return v;
   }
   // where the wings stand (W: +1 raised, -1 lowered, a little past either for a deep beat; L: whether the tips trail behind it: +
   // on the way down, - on the way up) as a step of the beat: fl names it for the cache, fold is what view() needs to draw it,
   // i: which drawn frame of the two the body shows (0 up, 1 down). Bigger wings are cut into finer steps, so a long slow beat
   // is as smooth as a quick one. f: the frame shown, if it may be any of its flying ones (null: it isn't one)
-  const wingO = { i: 0, fl: 0, fold: 0 }, LAGS = 3;
-  function wing(S, W, f, L) { wingO.i = W >= 0 ? 0 : 1; wingO.fl = 0; wingO.fold = 0; if (f && !(f._src && f._src.pose.wing)) return null; if (!S.fly || !flapOf(S.fly[0])) return wingO;
+  const wingO = { i: 0, fl: 0, fold: 0 }, LAGS = 3, LEGN = 95;
+  function wing(S, W, f, L, m) { wingO.i = W >= 0 ? 0 : 1; wingO.fl = 0; wingO.fold = 0; if (f && !(f._src && f._src.pose.wing)) return null; if (!S.fly || !flapOf(S.fly[0])) return wingO;
     const n = S.fly[0].c.width, dw = n > 120 ? 2 / 11 : n > 70 ? 2 / 9 : n > 40 ? 2 / 7 : 0.33, k = Math.max(0, Math.min(29, Math.floor((W + 1.4) / dw))), w = (k + 0.5) * dw - 1.4, l = !L || Math.abs(L) < 0.12 || Math.abs(w) > 1.2 ? 0 : L > 0 ? 1 : -1;
-    wingO.fl = 1 + k * LAGS + l + 1; wingO.fold = w + 8 * l; return wingO; }
+    m = m | 0; wingO.fl = 1 + k * LAGS + l + 1 + m * LEGN; wingO.fold = w + 8 * l + 64 * m; return wingO; }
   // how far a flyer reaches, wings and all, at the top, middle and bottom of a beat (pictures with their anchors: the codex frames it by them)
   const reach = (S) => (!S.fly ? [] : !flapOf(S.fly[0]) ? S.fly : [1.2, 0, -1.2].map((W) => render(S.fly[0], 0, null, W)));
   const LEAN = { lean: true };
@@ -307,13 +354,14 @@
   const QS = [2, -2, 4, -4, 1, -1, 3, -3, 5, -5, 6, -6, 7, -7, 8, -8];
   function prewarm(sprs) {
     for (const [S, key] of sprs) { if (!S || seen.has(S)) continue; seen.add(S); const fr = [...(S.walk || []), ...(S.fly ? S.fly.slice(0, 2) : []), ...(S.atk || []), ...(S.shoot ? [S.shoot] : []), ...(S.fly ? S.fly.slice(2) : []), ...(S.flyShoot || []), ...(S.throw || []), ...Object.values(S.atkV || {}).flat(), ...Object.values(S.flyAtkV || {}), ...(S.block ? S.block.flat() : [])];
-      const lim = G.turnMode && G.turnMode() !== 'solid' ? 0 : Math.round(maxOf(key) / STEP); for (const f of fr) jobs.push([f, 0]); jobs.push({ 2: 1.5, tw: S, lim }); for (const q of QS) if (Math.abs(q) <= lim) for (const f of (S.fly && !flapOf(S.fly[0]) ? S.fly.slice(0, 2) : []).concat(S.walk)) jobs.push([f, q, S.fly ? 1.3 : 1]); }
+      const lim = G.turnMode && G.turnMode() !== 'solid' ? 0 : Math.round(maxOf(key) / STEP); for (const f of fr) jobs.push([f, 0]); jobs.push(G.Gait ? { 2: 0.4, gt: S, lim } : { 2: 1.5, tw: S, lim }); for (const q of QS) if (Math.abs(q) <= lim) for (const f of (S.fly && !flapOf(S.fly[0]) ? S.fly.slice(0, 2) : []).concat(G.Gait ? [S.walk[0]] : S.walk)) jobs.push([f, q, S.fly ? 1.3 : 1]); }
     for (const [S, key] of sprs) if (S && S.fly && !S._flapQ && flapOf(S.fly[0])) { Object.defineProperty(S, '_flapQ', { value: 1 }); const lim = G.turnMode && G.turnMode() !== 'solid' ? 0 : Math.round(maxOf(key) / STEP); for (const q of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) if (Math.abs(q) <= lim) for (let a = 0; a < 1; a += 1 / 40) jobs.push([S.fly[0], q, Math.abs(q) < 3 ? 1.1 : 2, a, S]); } // the wingbeat, step by step
     jobs.sort((a, b) => (a[2] || 0) - (b[2] || 0)); pump();
   }
-  function work(until) { while (jobs.length && performance.now() < until) { const j = jobs.shift(); if (j.tw) { G.Art.makeTween(j.tw); const w = G.Art.tween(j.tw); if (w && j.lim) for (const q of QS) if (Math.abs(q) <= j.lim) for (let i = 1; i < 8; i += 2) jobs.push([w[i], q, 3]); continue; } let [f, q] = j, fl = 0, fd = 0; if (!f || !f.c) continue; if (!q && !j[4]) { solid(f); continue; }
+  function work(until) { while (jobs.length && performance.now() < until) { const j = jobs.shift(); if (j.gt) { if (G.Gait.prep(j.gt)) { jobs.unshift(j); continue; } const w = G.Gait.steps(j.gt); if (!w) jobs.push({ 2: 1.5, tw: j.gt, lim: j.lim }); for (const q of QS) if (Math.abs(q) <= j.lim) for (const f of w || j.gt.walk.slice(1)) jobs.push([f, q, 3]); continue; } // (the steps of its stride, js/gait.js, one at a time)
+    if (j.tw) { G.Art.makeTween(j.tw); const w = G.Art.tween(j.tw); if (w && j.lim) for (const q of QS) if (Math.abs(q) <= j.lim) for (let i = 1; i < 8; i += 2) jobs.push([w[i], q, 3]); continue; } let [f, q] = j, fl = 0, fd = 0; if (!f || !f.c) continue; if (!q && !j[4]) { solid(f); continue; }
     if (j[4]) { if (!flapOf(f)) continue; const p = j[3] * Math.PI * 2, o = wing(j[4], Math.sin(p) * 1.15, null, -Math.cos(p) * 0.55); f = j[4].fly[o.i]; fl = o.fl; fd = o.fold; } // (a step of the wingbeat)
-    const k = idOf(f.c) * 4096 + 10 + fl * 20 + q; if (!views.has(k) && area < AREA * 0.8) keep(k, render(f, q * STEP, null, fl ? fd : null)); } }
+    const k = idOf(f.c) * 8192 + 10 + fl * 20 + q; if (!views.has(k) && area < AREA * 0.8) keep(k, render(f, q * STEP, null, fl ? fd : null)); } }
   function pump() { if (run || !jobs.length) return; run = 1; const go = (dl) => { run = 0; const b = dl && dl.timeRemaining ? Math.min(8, dl.timeRemaining()) : 4; if (b > 1.5) work(performance.now() + b - 1); pump(); };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 30); }
   // per sprite: G.Turn.set('key' or [keys], { max, zs, w, <layer>: {...} }). max: degrees off the side view it may hold (52
@@ -329,5 +377,8 @@
     for (const k of keys) TUNE[k] = { flap };
   const set = (keys, o) => { for (const k of [].concat(keys)) TUNE[k] = Object.assign(TUNE[k] || {}, o); };
   const maxOf = (key) => ((TUNE[key] && TUNE[key].max) || 52) * Math.PI / 180;
-  G.Turn = { set, foldOf: (S) => (S.fly && flapOf(S.fly[0]) ? 1 : 0), reach, wing, view, render, solid, maxOf, prewarm, K, STEP, SPEC, flush: () => { views.clear(); area = 0; bodies.clear(); barea = 0; SHEETS.clear(); solids = new WeakMap(); seen = new Set(); jobs = []; }, stats: () => ({ made: nmade, views: views.size, area, jobs: jobs.length }) };
+  // how much higher the trunk is drawn in the flying frames than in the standing one (px): taking off and flying low, that much is taken off again
+  function liftOf(S) { if (S._lift != null) return S._lift; let v = 0; try { const y = (f) => { const c = f._src, L = G.Art.record ? G.Art.record(f) : null, w = f.c.width; let a = 1e9, b = -1e9; for (const l of L || []) if (/^(body|torso|robe)$/.test(l.name)) for (let i = 0; i < l.px.length; i++) if ((l.px[i] >>> 24) > 110) { const q = ((i / w) | 0) - f.ay; if (q < a) a = q; if (q > b) b = q; } return b < a ? null : [a, b, c && c.key]; }, p = y(S.walk[0]), q = y(S.fly[0]); if (p && q) v = Math.max(0, Math.round((p[0] + p[1] - q[0] - q[1]) / 2)); } catch (e) { v = 0; } Object.defineProperty(S, '_lift', { value: v, configurable: true }); return v; }
+  const legOf = (S) => { const b = S.fly && flapOf(S.fly[0]) && solid(S.fly[0]).LB; return b ? b.leg : 0; }; // how long the legs of a flying frame are drawn (px)
+  G.Turn = { set, liftOf, legOf, carriesUp: (S) => !!(S.fly && (flapOf(S.fly[0]) || {}).up), foldOf: (S) => (S.fly && flapOf(S.fly[0]) ? 1 : 0), reach, wing, view, render, solid, maxOf, prewarm, K, STEP, SPEC, flush: () => { views.clear(); area = 0; bodies.clear(); barea = 0; SHEETS.clear(); solids = new WeakMap(); seen = new Set(); jobs = []; }, stats: () => ({ made: nmade, views: views.size, area, jobs: jobs.length }) };
 })();

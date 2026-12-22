@@ -29,8 +29,8 @@
   // your units would take (blue: room left, gold: they fill it, more than fits: you choose who fights)
   G.drawTeamPlate = (c, x, y, w, h, o) => {
     const max = o.max, need = o.need, over = need > max, full = need === max; G.panel(c, x, y, w, h, '#16182c', '#0c0a14', '#c9a050');
-    const bw = Math.min(h * 0.72, (h + 6) / H), bx = x + 8 + bw / 2; G.drawTeamBanner(c, bx, y - 3, bw, max, { col: 'blue', sway: Math.sin((G.time || 0) * 1.8) });
-    const tx = x + 8 + bw + 9, tw = x + w - 9 - tx, fs = Math.max(8.5, Math.min(12, h * 0.3)); G.txt(c, 'TEAM SIZE', tx, y + h * 0.26, '#cfe0ff', fs, 'left', true, true);
+    const bw = (h - 13) / H, bx = x + 9 + bw / 2; G.drawTeamBanner(c, bx, y + 5.5, bw, max, { col: 'blue', sway: Math.sin((G.time || 0) * 1.8) });
+    const tx = x + 9 + bw + 9, tw = x + w - 9 - tx, fs = Math.max(8.5, Math.min(12, h * 0.3)); G.txt(c, 'TEAM SIZE', tx, y + h * 0.26, '#cfe0ff', fs, 'left', true, true);
     if (need == null) return; const by = Math.round(y + h * 0.42), bh = Math.max(4, Math.round(h * 0.14)), n = Math.min(max, 40), pw = tw / n;
     c.fillStyle = '#08060c'; c.fillRect(tx - 1, by - 1, tw + 2, bh + 2);
     for (let i = 0; i < n; i++) { const a = Math.round(tx + i * pw), b = Math.round(tx + (i + 1) * pw) - (pw >= 3 ? 1 : 0), on = i < need; c.fillStyle = on ? (over || full ? '#ffc531' : '#3d8bff') : '#2c2840'; c.fillRect(a, by, Math.max(1, b - a), bh); if (bh > 3) { c.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.07)'; c.fillRect(a, by, Math.max(1, b - a), 1); } }

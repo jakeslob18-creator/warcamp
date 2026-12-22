@@ -90,7 +90,7 @@ G.Battle = function (cfg) {
       hp, maxhp: hp, atk, armor: st.armor + armorAdd, armorAdd, hpMul: st.hp ? hp / st.hp : 1, atkMul0: st.atk ? atk / st.atk : 1,
       range: def.range * K, speed: def.speed * K * (0.9 + R() * 0.2), aspd: def.aspd, atkT: 0.3 + R() * def.aspd,
       mana: 0, manaMax: def.ability ? def.ability.mana : 0, face: team ? -1 : 1, spr, rad, wrad: rad / shrink, big, foot: fs, // wrad: its weight class (the radius before the big-unit shrink) for knockback, stun and sweep rules
-      hover, alt: hover ? 24 : 0, poiseD: 0, grounded: 0, stun: 0,
+      hover, alt: hover && !(spr.fly && G.Turn && G.Turn.foldOf(spr)) ? 24 : 0, aloft: false, tk: null, sw: null, fm: null, /* (wings of flesh and feather start on the ground and jump up: 'on the wing', below) */ poiseD: 0, grounded: 0, stun: 0,
       unarmed: false, invis: def.rogue ? 7 : 0, stalk: def.cls === 'assassin' && !def.rogue ? 8 : 0, wounds: [], burn: 0, burnDps: 0, buffs: [], anim: R() * 4, swing: 0, flash: 0,
       alive: true, tgt: null, retarget: 0, shotMul: 1, leapMul: 0, channel: null, pend: null, moving: false, heavy: !!def.heavy || big,
       stride: R() * 4, footSide: 1, after: 0, pounceChain: 0,
@@ -363,12 +363,12 @@ G.Battle = function (cfg) {
       }
     }
     t.alive = false; t.hp = 0;
-    if (t.stuckW) dropStuck(t); // the weapons stuck in it fall off with the body
-    if (t.swallowed) { const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
+    if (t.swallowed) { if (t.stuckW) dropStuck(t); const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
     const infects = !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
     if (pd === 'vanish' || o.vanish) { /* e.g. a severed kraken arm slithering back into the sea; prey swallowed whole by the wurm */ }
     else if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
     else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
+    if (t.stuckW) dropStuck(t); // the corpse keeps the weapons stuck in it (js/fx.js die); from a body blown apart, crumbling or gone they fall to the ground
     if (src && src.alive && src.manaMax) gainMana(src, 8);
     for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { const fz = v.buffs.find((x) => x.src === 'gobFrenzy'); if (fz) fz.t = 3; else v.buffs.push({ k: 'aspd', v: 1.5, t: 3, src: 'gobFrenzy' }); /* refreshed, never stacked: a swarm losing ten goblins doesn't go 50x faster */ if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }
     // plague: victims of infected units rise as weakened zombies on the infector's team
@@ -536,21 +536,25 @@ G.Battle = function (cfg) {
     if (p.cont || p.drop) { FX.dust(it.x, it.y, 3); S.play('clank'); }
     return it;
   }
-  // a blade / spear / axe sunk into a body: drawn on it (js/fx.js G.drawStuck) until it dies, then it falls off
+  // a blade / spear / axe sunk into a body: it stays in the side it was hit from, however the body turns (js/fx.js, 'weapons
+  // stuck in bodies'), until it dies: then the corpse keeps it (js/ragdoll.js stick), or it falls off with a body that doesn't last
   function stickWeapon(t, p) {
     if (!t || !t.alive) { layItem(p.tx, p.ty, Object.assign({}, p), null); return; } // (it killed it: it lies by the body)
     const W = G.THROW; W.stats.stuck++;
-    const side = Math.sign(p.sx - t.x) || -(t.face || 1), rel = side * (t.face || 1); // +1: it came at its front
-    const T0 = Math.max(0.05, p.T), vx = (p.tx - p.sx) / T0, vz = ((p.tz - p.sz) - 4 * p.arc) / T0;
-    const a = Math.atan2(-vz, Math.abs(vx) || 1); // the angle it was travelling at (down is +)
-    const h = (t.spr && t.spr.h) || 20, hz = Math.max(4, Math.min(h * 0.85, p.tz - (t.alt || 0) - (t.z || 0)));
-    const w = { img: p.img || null, weapon: p.weapon || null, wshape: p.wshape || null, x: rel * (t.rad || 6) * (0.2 + R() * 0.35), y: -(hz * (0.85 + R() * 0.25)), a, rel, t: B.time };
-    (t.stuckW || (t.stuckW = [])).push(w); if (t.stuckW.length > W.keep) t.stuckW.shift();
+    const T0 = Math.max(0.05, p.T), near = p.src && Math.hypot(p.tx - p.sx, p.ty - p.sy) < 10, vx = (near ? t.x - p.src.x : p.tx - p.sx) / T0, vy = (near ? t.y - p.src.y : p.ty - p.sy) / T0 * 1.6, vz = ((p.tz - p.sz) - 4 * p.arc) / T0, r1 = R(), r2 = R(); // (depth is squeezed on the screen: 1.6 as in js/motion.js heading; near: thrown point-blank, the hand may already be past it)
+    const hd = G.headSeen(t, B), th = hd[1] > 0 ? hd[0] : Math.PI - hd[0], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const from = Math.hypot(vx, vy) < 1 ? (t.face > 0 ? 0 : Math.PI) : Math.atan2(-vy, -vx), b = wrap(from - th + (r2 - 0.5) * 0.3); // the way it came from, as seen from the body: 0 its front, PI its back, + its right
+    const K = G.trunkOf(t.spr.walk[0]), h = t.spr.h || 20, hz = Math.max(4, Math.min(h * 0.85, p.tz - (t.alt || 0) - (t.z || 0)));
+    let v = Math.max(0.15, Math.min(0.72, (-hz - K.y0) / K.l.length - 0.05 + (r1 - 0.5) * 0.45)); // how far down the trunk it went in
+    const L = t.stuckW || (t.stuckW = []); for (const s of [0, 0.25, -0.25, 0.45, -0.45]) if (v + s > 0.1 && v + s < 0.8 && !L.some((w) => Math.abs(w.v - v - s) < 0.2 && Math.abs(wrap(w.b - b)) < 0.7)) { v += s; break; } // (not into the very hole another one is in)
+    L.push({ img: p.img || null, weapon: p.weapon || (p.kind === 'arrow' ? 'arrow' : !p.wshape && p.src && G.weaponClass(p.src.def.weapon) === 'sharp' ? p.src.def.weapon : null), wshape: p.wshape || null, b, v, e: Math.max(-1.1, Math.min(1.1, Math.atan2(-vz, Math.max(1, Math.hypot(vx, vy))))), j: r1 * 2 - 1, t: B.time });
+    if (L.length > W.keep) L.shift();
     t.flinch = Math.max(t.flinch || 0, 0.12);
   }
   function dropStuck(u) { // it's down: what was stuck in it falls to the ground beside it
-    for (const w of u.stuckW || []) { const x = u.x + w.x * (u.face || 1), z = (u.alt || 0) + (u.z || 0) - w.y;
-      B.proj.push({ kind: 'weapon', img: w.img, weapon: w.weapon, wshape: w.wshape, x, y: u.y, z, sx: x, sy: u.y, sz: z, tx: x + (R() - 0.5) * 12 + w.rel * -(u.face || 1) * 4, ty: u.y + (R() - 0.5) * 6, tz: 0, t: 0, T: 0.22 + Math.sqrt(Math.max(1, z)) * 0.05, arc: 3, src: null, tgt: null, drop: true, spin: 0, dir: R() < 0.5 ? -1 : 1 }); }
+    const hd = G.headSeen(u, B), a = hd[0], sg = hd[1], K = G.trunkOf(u.spr.walk[0]);
+    for (const w of u.stuckW || []) { const q = G.stuckAt(w, K, a, sg, false), x = u.x + sg * q.x, z = Math.max(1, (u.alt || 0) + (u.z || 0) - q.y), out = sg * q.ux * 4;
+      B.proj.push({ kind: 'weapon', img: w.img, weapon: w.weapon, wshape: w.wshape, x, y: u.y, z, sx: x, sy: u.y, sz: z, tx: x + (R() - 0.5) * 12 + out, ty: u.y + (R() - 0.5) * 6, tz: 0, t: 0, T: 0.22 + Math.sqrt(Math.max(1, z)) * 0.05, arc: 3, src: null, tgt: null, drop: true, spin: 0, dir: R() < 0.5 ? -1 : 1 }); }
     u.stuckW = null;
   }
   function disarm(u) { if (!u) return; u.disarmed = true; u.unarmed = true; u.item = null; } // its weapon is in someone: fists from here on
@@ -798,7 +802,7 @@ G.Battle = function (cfg) {
   function moveTo(u, px, py, mul, dt) {
     const dx = px - u.x, dy = py - u.y, d = Math.hypot(dx, dy);
     if (d < 1) return;
-    const s = u.speed * mul * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (u.status.acid ? STATUS.acidSlow : 1) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * dt; // flyers surge with each downstroke
+    const s = u.speed * mul * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (u.status.acid ? STATUS.acidSlow : 1) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * (u.tk && u.aloft ? 1.7 : 1) * dt; // (a take-off is a leap forward as well as up); flyers surge with each downstroke
     u.x += (dx / d) * Math.min(s, d); u.y += (dy / d) * Math.min(s, d); u.moving = true;
     if (Math.abs(dx) > 2) u.face = Math.sign(dx);
   }
@@ -910,6 +914,7 @@ G.Battle = function (cfg) {
   const CRUISE = (u) => 22 + Math.min(16, u.spr.fly ? u.spr.fly[0].c.width * 0.09 : 0); // bigger wings ride a little higher
   function flyWant(u) {
     const t = u.tgt && u.tgt.alive ? u.tgt : null;
+    if (t && u.def.fly && winged(u)) return dist(u, t) > u.range + u.rad + t.rad + 60 ? [CRUISE(u), 1.7] : [fightAlt(u), u.alt < 14 ? 3.4 : 2]; // (its dives are flown by swoopTick, below)
     let threat = false;
     for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !rngd(v) && v.alt < 6 && v.z < 4 && !(v.stun > 0) && dist(u, v) < v.range + v.rad + u.rad + 22) { threat = true; break; }
     if (t && !flying(t)) {
@@ -920,6 +925,85 @@ G.Battle = function (cfg) {
     } else if (threat) return [24, 4];
     else if (t && u.def.fly) return [CRUISE(u), 1.7]; // (up after something that flies)
     return null;
+  }
+  // ---------- on the wing: birds, dragons, angels, winged demons (not ghosts, mages or machines) ----------
+  // Taking off is a jump: it gathers itself, wings flung up (u.tk, first part: nothing else happens), then leaps up and forward on
+  // one great downstroke and beats its way up to cruising height. Landing it flares, legs out, and gives at the knees.
+  // A foe on the ground is fought from the air in one of three ways (u.sw.k), picked for each attack by its kind and what is going on:
+  //   pass   a stoop: in on a falling curve, one hit at the lowest point, straight on past the target, up and wheeling round for the next
+  //   hover  down beside it, a few px off the ground on hard beats, for two or three blows, then up and away past it
+  //   land   settles in front of it and fights on foot for a few seconds, then jumps up again
+  // At the bottom of a pass, while it hovers and while it stands, anything in reach may hit back (reachUp: it is low enough then).
+  // (Those it dives at see it coming: a blow that is nearly ready is ready as it sweeps by (brace), and it runs onto the blade: × meet.)
+  // A wide turn can take longer than its attack speed: the next blow then carries what the wait was worth (catchUp), so its
+  // damage over time is the same however it fights. u.aloft: off the ground; u.fm: what it is up to, for js/motion.js flight()
+  // Per kind: mix, the shares of pass, hover and land; blow: what a blow struck on the wing is worth; meet: what a blow landed on it as
+  // it sweeps by or hangs low is worth (it runs onto the blade). The last two keep each kind about as strong as it was before it flew this way
+  G.FLIGHT = Object.assign({ kinds: { bird: { mix: [0.62, 0.38, 0], blow: 1.06, meet: 1.45 }, wyvern: { mix: [0.5, 0.38, 0.12], blow: 1.08, meet: 1.3 }, dragon: { mix: [0.32, 0.36, 0.32], blow: 1.05, meet: 1.3 },
+      angel: { mix: [0.42, 0.58, 0], blow: 1, meet: 1.12 }, planetar: { mix: [0.52, 0.48, 0], blow: 0.88, meet: 1.45 }, imp: { mix: [0.45, 0.55, 0], blow: 1.05, meet: 1.5 }, fiend: { mix: [0.36, 0.3, 0.34], blow: 1, meet: 1.25 }, beast: { mix: [0.32, 0.36, 0.32], blow: 1.04, meet: 1.3 } },
+    dash: 2.15, dashMin: 84, low: [4.4, 8], linger: 0.24, after: 0.7, brace: 0.45, stay: 3, stand: [2.8, 5.2], catchUp: 2, turn: [7, 2.4], crouch: [0.1, 0.15], leap: [0.2, 0.2] }, G.FLIGHT || {});
+  const FLT = G.FLIGHT, clamp1 = (v, a, b) => (v < a ? a : v > b ? b : v), ease2 = (q) => q * q * (3 - 2 * q);
+  function winged(u) { return !!(u.spr && u.spr.fly && G.Turn && G.Turn.foldOf && G.Turn.foldOf(u.spr)); }
+  const bulkOf = (u) => clamp1(((u.spr.h || 30) - 20) / 70, 0, 1), fightAlt = (u) => 24 + 5 * bulkOf(u); // bulk: 0 an imp .. 1 a grown dragon
+  const doing = (u, k, p) => { const f = u.fm || (u.fm = { k: '', p: 0, at: 0 }); f.k = k; f.p = p; f.at = B.time; };
+  const diveKind = (u) => { const s = u.def.sprite || ''; return /^(elf_|cel_phoenix)/.test(s) ? 'bird' : /^wyvern/.test(s) ? 'wyvern' : /dragon/.test(s) ? 'dragon' : s === 'cel_planetar' ? 'planetar' : /^cel_/.test(s) ? 'angel' : s === 'dm_imp' ? 'imp' : /^dm_/.test(s) ? 'fiend' : 'beast'; };
+  // altitude of a winged unit, one step: true while it is gathered for the jump
+  function flightTick(u, want, rate, dt) {
+    if (u.grounded > 0) { u.sw = u.tk = null; u.aloft = false; u.alt = Math.max(0, u.alt - dt * 60); return false; }
+    if (u.alt > 6) u.aloft = true; else if (u.aloft && u.alt < 0.4 && !u.tk && !u.sw) u.aloft = false; // (however it got up there, or down)
+    if (u.sw && (u.channel || u.snatch || u.grab || rngd(u) || !u.tgt || !u.tgt.alive || flying(u.tgt))) u.sw = null;
+    if (u.sw) return false;
+    if (!u.aloft || u.tk) { if (want < 6) { u.tk = null; if (!u.aloft) { u.alt = 0; return false; } }
+      else { const b = bulkOf(u), k = u.tk || (u.tk = { t: 0, T0: u.channel ? 0 : FLT.crouch[0] + FLT.crouch[1] * b, T1: FLT.leap[0] + FLT.leap[1] * b, h: Math.min(want, 34) * 0.62 }); k.t += dt;
+        if (k.t < k.T0) { u.alt = 0; u.aloft = k.t > k.T0 * 0.35; doing(u, 'crouch', k.t / k.T0); return true; }
+        const s = (k.t - k.T0) / k.T1; u.aloft = true; if (s < 1) { u.alt = Math.max(u.alt, k.h * (1 - (1 - s) * (1 - s))); doing(u, 'leap', s); return false; } u.tk = null; } }
+    u.alt += (want - u.alt) * Math.min(1, dt * rate * (G.flapSurge ? G.flapSurge(u) : 1)); // climbing rides the wingbeats too
+    if (want < 1 && u.alt < 13) { doing(u, 'flare', 1 - u.alt / 13); if (u.alt < 0.8) { u.alt = 0; u.aloft = false; } } // coming in to land
+    return false;
+  }
+  function pickDive(u, t) {
+    const m = FLT.kinds[diveKind(u)].mix.slice(); let small = 0, near = 0; for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !flying(v) && !(v.invis > 0) && dist(u, v) < u.range + u.rad + v.rad + 22) { near++; if (v.rad < u.rad * 0.62) small++; }
+    if (u.big && small >= 3 && m[2]) m[2] += 0.5; // a crowd round it: down among them to sweep
+    if (u.hp < u.maxhp * 0.3) { m[0] += 0.35; m[2] *= 0.3; } // badly hurt: it keeps moving
+    if (rngd(t) && near < 2) { m[0] *= 0.6; m[1] += 0.2; } else if (t.big || t.heavy) m[0] += 0.15; // an archer alone can be mauled at leisure; a brute is best struck in passing
+    let r = R() * (m[0] + m[1] + m[2]); return (r -= m[0]) < 0 ? 'pass' : (r -= m[1]) < 0 ? 'hover' : 'land';
+  }
+  const pullOut = (u, s, sp) => { s.ph = 'out'; s.t = 0; s.a1 = u.alt; s.open = false; s.T = 0.32 + 0.2 * bulkOf(u); s.v0 = sp; };
+  // flies the attack; true when it moved the unit itself (false: too far off yet, or fighting on foot)
+  function swoopTick(u, t, d, reach, dt) {
+    const b = bulkOf(u), sp = Math.max(u.speed * FLT.dash, FLT.dashMin) * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (u.status.acid ? STATUS.acidSlow : 1); let s = u.sw;
+    const run = d - reach * 0.45, T = Math.max(0.28 + 0.14 * b, run / sp);
+    if (!s) {
+      if (!u.aloft || u.tk || u.alt < 9 || run > sp * 0.8) return false;
+      s = u.sw = { v: t, k: 'pass', ph: 'round', t: 0, n: 0, th: Math.atan2(u.mvy || 0, u.mvx || u.face), turn: u.y < t.y ? 1 : -1, fc: 1, open: false };
+    }
+    if (s.v !== t) { if (s.ph === 'in' || (s.ph === 'hold' && d > reach + 10)) { s.dir = s.dir || u.face; pullOut(u, s, sp * 0.8); } s.v = t; }
+    s.t += dt;
+    if (s.ph === 'round') { // wheeling about at fighting height, till it is ready and has its target ahead of it
+      const ready = u.atkT <= T && run > 0, to = Math.atan2(t.y - u.y, t.x - u.x), R0 = reach * 0.45 + sp * 0.5, late = s.t > 1.5; let g = ready || late ? to : to + s.turn * (d < R0 ? 1.5 : 0.7);
+      let q = Math.atan2(Math.sin(g - s.th), Math.cos(g - s.th)); const w = (FLT.turn[0] - FLT.turn[1] * b) * dt; s.th += clamp1(q, -w, w);
+      const v = Math.max(u.speed * 1.2, sp * 0.62), x0 = u.x, y0 = u.y; u.x += Math.cos(s.th) * v * dt; u.y += Math.sin(s.th) * v * 0.7 * dt; const x1 = u.x, y1 = u.y; clampU(u); if (Math.abs(u.x - x1) > 0.01 || Math.abs(u.y - y1) > 0.01) { s.th = Math.atan2(t.y - y0, t.x - x0); s.turn = -s.turn; } // (the edge of the field turns it)
+      s.fc = (s.fc || 0) + dt; if (Math.abs(Math.cos(s.th)) > 0.25) { const f = Math.sign(Math.cos(s.th)); if (f !== u.face) { u.face = f; s.fc = 0; } } u.moving = true; const fa = fightAlt(u); u.alt += (fa - u.alt) * Math.min(1, dt * 3.4); doing(u, 'round', 0);
+      if (u.atkT <= T && ((Math.abs(q) < 0.6 && run > sp * 0.16 && s.fc > 0.06 + 0.14 * b) || s.t > 1.5)) { s.k = pickDive(u, t); s.ph = 'in'; s.t = 0; s.T = Math.max(T, 0.28 + 0.14 * b); s.e = 0; s.a0 = u.alt; s.n = 0; s.N = FLT.stay + (R() < 0.4 ? 1 : 0); s.dir = Math.abs(t.x - u.x) > 3 ? Math.sign(t.x - u.x) : u.face; s.ux = (t.x - u.x) / (d || 1); s.uy = (t.y - u.y) / (d || 1); s.side = u.y < t.y ? -1 : 1; s.low = clamp1((t.spr.h || 20) * 0.16, FLT.low[0], FLT.low[1]); s.open = false; s.hp = u.hp; }
+      return true;
+    }
+    if (s.ph === 'in') { // the stoop: gathering speed down a falling curve, to arrive at its lowest just as it strikes
+      const p = Math.min(1, s.t / s.T), e = p * (0.5 + 0.5 * p), f = p >= 1 ? 1 : (e - s.e) / Math.max(1e-3, 1 - s.e), off = reach * (s.k === 'pass' ? 0.42 : 0.62); s.e = e;
+      let mx = (t.x - s.ux * off - u.x) * f, my = (t.y - s.uy * off + s.side * Math.min(5, t.rad * 0.35) * Math.abs(s.ux) - u.y) * f; /* straight at it, whichever way it lies */ const m = Math.hypot(mx, my), cap = sp * 1.9 * dt; if (m > cap) { mx *= cap / m; my *= cap / m; }
+      u.x += mx; u.y += my; clampU(u); u.moving = true; u.face = s.dir; u.alt = s.a0 + ((s.k === 'land' ? 7 : s.low) - s.a0) * ease2(p); doing(u, 'in', p); s.open = s.k !== 'land' && p > 0.66 && u.alt < 11;
+      if (p >= 1) { s.t = 0; s.ph = s.k === 'pass' ? 'low' : s.k === 'hover' ? 'hold' : 'down'; s.vx = s.ux * sp * 1.15; s.vy = s.uy * sp * 0.9; s.S = FLT.stand[0] + R() * (FLT.stand[1] - FLT.stand[0]); }
+      return true;
+    }
+    if (s.ph === 'low') { u.x += s.vx * dt; u.y += s.vy * dt; clampU(u); u.moving = true; u.face = s.dir; u.alt = s.low; s.open = true; const L = FLT.linger + 0.08 * b; doing(u, 'low', s.t / L); if (s.t >= L && !u.pend) pullOut(u, s, sp * 1.15); return true; }
+    if (s.ph === 'out') { // on past it, up again, bending toward open ground
+      const p = Math.min(1, s.t / s.T), v = s.v0 * (1 - 0.3 * p), ux = s.ux != null ? s.ux : s.dir, vy = (s.uy || 0) * 0.8 + (s.side || 1) * 0.3 * p, x1 = u.x + ux * v * dt, y1 = u.y + vy * v * dt; u.x = x1; u.y = y1; clampU(u); u.moving = true; u.face = s.dir; u.alt = s.a1 + (fightAlt(u) - s.a1) * ease2(p); doing(u, 'out', p);
+      if (p >= 1 || Math.abs(u.x - x1) > 0.01 || Math.abs(u.y - y1) > 0.01) { s.ph = 'round'; s.t = s.fc = 0; s.th = Math.atan2(vy, ux); s.turn = -s.dir * (s.side || 1); } return true; }
+    if (s.ph === 'hold') { // hanging beside it on hard beats
+      s.open = true; faceTo(u, t.x); const g = d - reach * 0.68, m = clamp1(g, -1, 1) * Math.min(Math.abs(g), u.speed * 0.9 * dt); if (Math.abs(g) > 2.5) { u.x += (t.x - u.x) / (d || 1) * m; u.y += (t.y - u.y) / (d || 1) * m; clampU(u); u.moving = true; }
+      u.alt += (s.low + 0.8 - u.alt) * Math.min(1, dt * 8); doing(u, 'hover', 0); if (s.n >= s.N && !u.pend) s.q = (s.q || 0) + dt;
+      if (s.q > FLT.after || s.t > 5.5 || s.hp - u.hp > u.maxhp * 0.34) { s.dir = u.face; s.ux = (t.x - u.x) / (d || 1); s.uy = (t.y - u.y) / (d || 1); s.q = 0; pullOut(u, s, sp * 0.95); } return true; }
+    if (s.ph === 'down') { u.alt += (0 - u.alt) * Math.min(1, dt * 6); u.alt -= dt * 4; doing(u, 'flare', 1); faceTo(u, t.x); if (u.alt < 0.8) { u.alt = 0; u.aloft = false; s.ph = 'stand'; s.t = 0; } return true; }
+    s.open = true; if (s.t > s.S && !u.pend) u.sw = null; return false; // on foot: it fights like anything else on the ground, then takes off again
   }
   // A ranged spirit that drains life (the Spectre: G.DRAIN_DIP) can't feed from on high: it swoops down into blade reach for
   // each shot (it only fires once it is low, G.DRAIN_DIP.fireAlt), lingers a moment while the soul streams in, then drifts
@@ -972,17 +1056,19 @@ G.Battle = function (cfg) {
     v.moving = true; v.anim += dt * 9; v.face = -g.face; v.swing = 0; v.pend = null;
     return false;
   }
+  const jawsAt = (u) => { const f = u.spr.atk && u.spr.atk[1], k = f && f.face; return k ? [k.x - f.ax + (k.r || 5) * 0.78, f.ay - k.y - (k.r || 5) * 0.42] : null; }; // where the bite is, from the sprite: ahead of the feet, up from the ground
   function grabTick(u, dt) {
     const g = u.grab, v = g.v; if (!v.alive || v.held !== g) { u.grab = null; return; }
     if (g.carry) { carryTick(u, g, dt); return; } // a great bird's snatch: carried up into the sky, then dropped
     g.t += dt; u.face = g.face; u.atkT = Math.max(u.atkT, 0.35);
-    const H = u.spr.h, bx = g.face * (u.rad * (g.jaws ? 1.05 : 0.85) + (g.jaws ? 5 : 3)), bz = (u.alt || 0) + H * (g.jaws ? 0.78 : 0.68);
+    const H = u.spr.h, jw = g.jaws ? jawsAt(u) : null, bx = g.face * (jw ? jw[0] : u.rad * (g.jaws ? 1.05 : 0.85) + (g.jaws ? 5 : 3)), bz = (u.alt || 0) + (jw ? jw[1] - v.spr.h * 0.5 : H * (g.jaws ? 0.78 : 0.68)); // (in the jaws themselves; js/fx.js drawPrey draws it between the teeth)
     if (g.ph === 'lift') { const k = Math.min(1, g.t / 0.2); g.x = bx * (0.55 + 0.45 * k); g.z = g.z0 + (bz - g.z0) * k; u.swing = 0.25; if (g.t >= 0.2) { g.ph = 'hold'; g.t = 0; } }
     else if (g.ph === 'hold') { // shake it like a rag doll; a flyer carries it up as it does
-      g.x = bx + Math.sin(g.t * 38) * 2; g.z = bz + Math.cos(g.t * 31) * 1.5; u.swing = 0.2; if (u.def.fly && u.alt > 3) u.alt += dt * 14;
+      g.x = bx + Math.sin(g.t * 38) * 2; g.z = bz + Math.cos(g.t * 31) * 1.5; u.swing = g.jaws ? 0.1 : 0.2; // (jaws: the bite's own frame, mouth open round the prey)
+      if (u.def.fly && u.alt > 3) u.alt += dt * 14;
       if (R() < dt * 6) FX.blood(v.x, v.y, v.z + v.spr.h * 0.4, 2, g.face, v);
       if (g.t >= g.hold) { if (!g.spike && !g.swarm) { g.at = throwTarget(u, v); if (g.at) g.face = u.face = Math.sign(g.at.x - u.x) || g.face; } g.ph = g.spike || !(g.swarm || g.at) ? 'raise' : 'throw'; g.t = 0; }
-    } else if (g.ph === 'raise') { const k = Math.min(1, g.t / 0.16); g.x = bx * (1 - 0.3 * k); g.z = bz + 12 * k; u.swing = 0.2; if (g.t >= 0.16) { g.ph = 'slam'; g.t = 0; S.play('swish'); } }
+    } else if (g.ph === 'raise') { const k = Math.min(1, g.t / 0.16); g.x = bx * (1 - 0.3 * k); g.z = bz + 12 * k; u.swing = g.jaws ? 0.1 : 0.2; if (g.t >= 0.16) { g.ph = 'slam'; g.t = 0; S.play('swish'); } }
     else if (g.ph === 'slam') { const k = Math.min(1, g.t / 0.09); g.x = bx * (0.7 + 0.55 * k); g.z = (bz + 12) * (1 - k); u.swing = 0.08; if (g.t >= 0.09) grabSlam(u, g); }
     else if (g.ph === 'throw') grabThrow(u, g);
   }
@@ -998,13 +1084,13 @@ G.Battle = function (cfg) {
   // o: { h: drop height, mul: fall-damage multiplier, splash: the faller crashes into its friends, again: snatch a second one, medium: bigger prey }
   const canSnatch = (u, v, medium) => !!(u && v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.big && !v.heavy && !(v.card && v.card.boss)
     && !flying(v) && v.z < 4 && !(v.invis > 0) && G.matOf(v.def) !== 'spirit' && (v.rad <= u.rad * (medium ? 0.8 : 0.6) || v.spr.h <= u.spr.h * (medium ? 0.85 : 0.65)));
-  const clawOf = (u) => (u.spr.fly && u.spr.fly[0] && u.spr.fly[0].claw) || [u.rad * 0.12, -3]; // where the prey hangs, from the sprite's talons
+  const clawOf = (u) => { let c = (u.spr.fly && u.spr.fly[0] && u.spr.fly[0].claw) || [u.rad * 0.12, -3]; if (u.aloft && u.grab && winged(u) && G.Motion) { const L = G.Turn.legOf ? G.Turn.legOf(u.spr) : 0; c = G.Motion.xf(u, c[0] - L * 0.2, c[1] + L * 0.2, B.time, B).slice(); } return c; }; // where the prey hangs, from the sprite's talons (let down to hold it, and tipped with the body)
   function snatchTick(u, dt) { // the dive: fast and low at the prey, talons first
     const s = u.snatch, v = s.v; s.t += dt; const aim = Math.max(2, v.spr.h * 0.82 + clawOf(u)[1]);
     if (s.t > 1.6 || u.stun > 0 || u.grounded > 0 || !canSnatch(u, v, s.o.medium)) { u.snatch = null; return; }
     const dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy) || 1; u.face = Math.sign(dx) || u.face;
     if (d > u.rad * 0.3 + 2) { const m = Math.min(d, 240 * dt); u.x += (dx / d) * m; u.y += (dy / d) * m; u.moving = true; clampU(u); }
-    u.alt += (aim - u.alt) * Math.min(1, dt * 10); u.swing = 0.25; u.atkT = Math.max(u.atkT, 0.4);
+    u.alt += (aim - u.alt) * Math.min(1, dt * 10); u.swing = 0.25; u.atkT = Math.max(u.atkT, 0.4); doing(u, 'in', Math.max(0, Math.min(1, 1 - d / 60)));
     if (d < u.rad * 0.6 + v.rad + 4 && u.alt < aim + 6) {
       u.snatch = null; startGrab(u, v, { dmg: 0 });
       const g = u.grab; if (!g) return;
@@ -1091,7 +1177,7 @@ G.Battle = function (cfg) {
   const swSmall = (u, v) => !v.big && (v.wrad || v.rad) <= (u.wrad || u.rad) * G.SWEEP.smaller;
   // at the moment of a melee swing: mobbed? then sweep (or throw one of them into the rest). Returns true if it took over.
   function sweepTry(u, t, aspd) {
-    if (G.SWEEP.off || rngd(u) || u.alt >= 6 || u.charm) return false; const k = sweepKind(u); if (!k) return false;
+    if (G.SWEEP.off || rngd(u) || (u.alt >= 6 && !(u.sw && u.sw.k === 'hover')) || u.charm || (u.sw && u.sw.k === 'pass')) return false; const k = sweepKind(u); if (!k) return false;
     const vs = sweepVictims(u, k), small = vs.filter((v) => swSmall(u, v)); if (small.length < G.SWEEP.min) return false;
     const p = u.pend; if (!p) return false;
     // worth it? Weigh what the sweep would take off the crowd (slower, so per second) against one full blow on the target.
@@ -1188,6 +1274,7 @@ G.Battle = function (cfg) {
     if (!u.alive) return;
     // physics (launched, knocked down, charging, pouncing)
     if (u.z > 0 || u.vz > 0) {
+      if (u.alt < 1) { u.aloft = false; u.sw = u.tk = null; } // (knocked out of the air)
       if (u.throwA && !u.throwA.done) u.throwA = null; // knocked off its feet mid-throw
       u.z += u.vz * dt; u.vz -= 320 * dt; u.x += u.vx * dt; u.y += u.vy * dt; clampU(u);
       if (u.z <= 0) { const hard = u.vz < -140, imp = -u.vz; u.z = 0; u.vz = 0; u.vx *= 0.3; u.vy *= 0.3; FX.dust(u.x, u.y, hard ? 10 : 3);
@@ -1201,14 +1288,15 @@ G.Battle = function (cfg) {
         } }
       return;
     }
-    if (Math.abs(u.vx) + Math.abs(u.vy) > 1) { u.x += u.vx * dt; u.y += u.vy * dt; u.vx *= 0.85; u.vy *= 0.85; clampU(u); }
+    if (Math.abs(u.vx) + Math.abs(u.vy) > 1) { u.x += u.vx * dt; u.y += u.vy * dt; u._kx = u.vx * dt; u._ky = u.vy * dt; u.vx *= 0.85; u.vy *= 0.85; clampU(u); }
     if (u.stun > 0) { u.stun -= dt; if (u.throwA && !u.throwA.done) u.throwA = null; finishStep(u, ox, oy, dt); return; }
     // altitude
     if (u.grounded > 0) { u.grounded -= dt; if (u.grounded <= 0 && (u.def.fly || u.hover) && u.alive && !u.held) { FX.dust(u.x, u.y, 10); label(u, 'Takes off!'); } } // airborne again
     let want = u.grounded > 0 ? 0 : u.channel && u.channel.id === 'breath' ? (u.big ? 46 : 30) : u.hover ? 24 : 0, arate = 2.5;
     if ((u.def.fly || u.hover) && !rngd(u) && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } } // (hovering melee too: the Air Elemental dives to strike like any melee flyer, BALANCE-2)
     else if (u.drainDip && u.grounded <= 0 && !u.channel) { const dw = dipWant(u, dt); if (dw) { want = dw[0]; arate = dw[1]; } }
-    u.alt += (want - u.alt) * Math.min(1, dt * arate * (u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1)); // climbing rides the wingbeats too
+    if (winged(u)) { if (flightTick(u, want, arate, dt)) { faceTo(u, u.tgt && u.tgt.alive ? u.tgt.x : u.x); u.atkT = Math.max(0, u.atkT - dt); finishStep(u, ox, oy, dt); return; } } // (gathered for the jump)
+    else u.alt += (want - u.alt) * Math.min(1, dt * arate * (u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1));
     if (u.channel) { channelTick(u, dt); if (u.moving) finishStep(u, ox, oy, dt); return; } // (a breath pass flies while it channels)
     if (u.grab) { grabTick(u, dt); finishStep(u, ox, oy, dt); return; }
     if (u.snatchNext && (u.snatchNext.t -= dt) <= 0) { // the second snatch (Roc T3): the nearest prey it can still lift
@@ -1238,7 +1326,7 @@ G.Battle = function (cfg) {
         if (!near) { u.atkT -= dt; moveTo(u, it.x, it.y, 1.15, dt); if (Math.hypot(it.x - u.x, it.y - u.y) < 4) { u.stoopT = 0.2; u.swing = 0; FX.dust(it.x, it.y, 2); } finishStep(u, ox, oy, dt); return; }
       }
     }
-    u.retarget -= dt;
+    u.retarget -= dt; if (u.sw && /in|low|hold/.test(u.sw.ph)) u.retarget = Math.max(u.retarget, 0.05); // (committed to its dive)
     if (u.def.hybrid) hybridMode(u);
     if (!u.tgt || !u.tgt.alive || u.retarget <= 0 || (u.tgt.invis > 0 && u.tgt.team !== u.team)) { u.tgt = pickTarget(u); u.retarget = 0.5; }
     const t = u.tgt;
@@ -1259,7 +1347,7 @@ G.Battle = function (cfg) {
     // melee vs flyer → throw weapon / boulder
     if (!rngd(u) && u.alt < 6 && flying(t) && !reachUp(u, t)) {
       // a flyer swooping at this unit: brace instead of throwing, so the blade is ready when it comes down
-      const diving = t.tgt === u && d < reach + 40 && t.def.fly && !rngd(t);
+      const diving = t.tgt === u && d < reach + (t.sw ? 75 : 40) && t.def.fly && !rngd(t); // (t.sw: wheeling round for its next pass)
       if (diving) { faceTo(u, t.x); if (d > reach * 0.8) moveTo(u, t.x, t.y, 0.6, dt); finishStep(u, ox, oy, dt); return; }
       if (t.drainDip && d < 140) { faceTo(u, t.x); if (d > reach * 0.7) moveTo(u, t.x, t.y, 1, dt); finishStep(u, ox, oy, dt); return; } // a draining spirit has to come down to feed: stay right under it, blade up, for the swoop
       const waitProp = G.Props && G.Props.prefer && u.atkT <= 0 && d < 120 && G.Props.prefer(B.api, u, t); // a boulder lies within reach: that hits harder than its own weapon
@@ -1275,7 +1363,8 @@ G.Battle = function (cfg) {
       } else if (d > 90 && !u.def.holeFight) moveTo(u, t.x, t.y, 1, dt);
       finishStep(u, ox, oy, dt); return;
     }
-    if (rngd(u) && !stalking(u)) rangedMove(u, t, d, reach, dt);
+    if (u.def.fly && !rngd(u) && !flying(t) && winged(u) && (u.aloft || u.sw) && (u.sw || !sneaking(u, t)) && swoopTick(u, t, d, reach, dt)) { /* flying its attack */ }
+    else if (rngd(u) && !stalking(u)) rangedMove(u, t, d, reach, dt);
     else if (u.def.holeFight) { if (d > reach) faceTo(u, t.x); } // rooted in its burrow: it waits for the tunnel to be ready
     else if (sneaking(u, t)) { // round to its back: a wide arc past its side while far, then in tight past its shoulder
       if (u._fsT !== t) { u._fsT = t; u._fs = u.y < t.y ? -1 : 1; }
@@ -1289,11 +1378,13 @@ G.Battle = function (cfg) {
       } else moveTo(u, t.x, t.y, 1, dt);
     } else if (u.def.fly && flying(u) && !u.pend && u.atkT > 0.35) strafe(u, t, reach * 0.85, 0.65, dt); // between strikes, weave; hold steady for the dive
     if (u.lowT > 0) u.lowT -= dt;
-    if (d <= reach && u.atkT <= 0 && !sneaking(u, t) && !(u.def.fly && !rngd(u) && !flying(t) && u.alt > 8) && !(u.drainDip && u.alt > G.DRAIN_DIP.fireAlt) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
+    const onto = t.sw && t.aloft && !rngd(u) && !u.aloft; if (onto && t.sw.ph === 'low' && u.atkT < FLT.brace) u.atkT = Math.min(u.atkT, 0); // (set for it as it sweeps by)
+    if (d <= reach && u.atkT <= 0 && !sneaking(u, t) && !(u.def.fly && !rngd(u) && !flying(t) && (winged(u) ? u.aloft && !(u.sw && u.sw.open) : u.alt > 8)) && !(u.drainDip && u.alt > G.DRAIN_DIP.fireAlt) && (rngd(u) || u.alt >= 6 || reachUp(u, t))) {
       if (u.drainDip) u._dipT = G.DRAIN_DIP.linger; // (it lingers low while the drain lands)
       if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
+      const wait = u.sw && u.aloft ? clamp1(1 - u.atkT / aspd, 1, FLT.catchUp) * FLT.kinds[diveKind(u)].blow : 1; if (u.sw) u.sw.n++; // (atkT runs on below 0 while it wheels round, ready: a blow after a wide turn is worth the wait)
       u.atkT = aspd; u.swing = u._lash && !rngd(u) ? 0.34 : 0.25; faceTo(u, t.x, 1); u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
-      if (u.manaMax) gainMana(u, 10);
+      if (u.manaMax) gainMana(u, 10 * wait);
       const critRoll = u.critC && R() < u.critC ? 1.8 : null;
       const hy = u.def.hybrid;
       if (rngd(u)) {
@@ -1303,10 +1394,10 @@ G.Battle = function (cfg) {
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {
         const back = stalking(u) && (behindOf(u, t) || !sneakRoom(u, t)); u.swingKind = 'melee';
-        u.pend = { t: u._lash ? 0.2 : 0.1, tgt: t, dmg: u.atk * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club };
+        u.pend = { t: u._lash ? 0.2 : 0.1, tgt: t, dmg: u.atk * wait * (onto ? FLT.kinds[diveKind(t)].meet : 1) * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club };
         if (back) { u.invis = 0; u.backBonus = 0; } u.stalk = 0; u.shotMul = 1; // (its first swing ends a stalk, from behind or not)
         if (back || !sweepTry(u, t, aspd)) { S.play(u.heavy ? 'swish' : 'slash'); // mobbed by small foes: a big unit sweeps them instead
-          if (tailTurn(u)) { u.pend.t = 0.2; u.tailWhip = 0.52; u.swing = 0; } } // every so often a tail smack: the same half turn as the sweep, the tail coming round into the foe in front (js/motion.js)
+          if (!(u.sw && u.sw.k === 'pass') && tailTurn(u)) { u.pend.t = 0.2; u.tailWhip = 0.52; u.swing = 0; } } // every so often a tail smack: the same half turn as the sweep, the tail coming round into the foe in front (js/motion.js)
       }
     }
     finishStep(u, ox, oy, dt);
@@ -1324,9 +1415,12 @@ G.Battle = function (cfg) {
     // snapping to the standing pose and back
     if (u.moving) u._mvHold = 0.16; else if (u._mvHold > 0) u._mvHold -= dt;
     u.walkVis = u.moving || u._mvHold > 0;
-    if (u.moving) u.anim += G.Motion ? G.Motion.animStep(u, Math.hypot(u.x - ox, u.y - oy), dt) : dt * Math.max(4, u.speed / 5); // legs keep pace with the ground
+    const an0 = u.anim, gt = G.Gait && !u.def.hop ? G.Gait.of(u.spr) : null, wx = u._wx != null && Math.abs(u.x - u._wx) + Math.abs(u.y - u._wy) < 12 ? [u._wx, u._wy] : [ox, oy]; u._wx = u.x; u._wy = u.y; // (gt: its own stride, js/gait.js; wx: where it stood after its last step, so a jostle in the crowd is stepped, too)
+    if (u.moving) { u.anim += G.Motion ? G.Motion.animStep(u, Math.hypot(u.x - ox, u.y - oy), dt, u.x - wx[0] - (u._kx || 0), u.y - wx[1] - (u._ky || 0), B) : dt * Math.max(4, u.speed / 5); if (u.anim < 0) u.anim += 4000; } // legs keep pace with the ground (_kx, _ky: how far a blow threw it, which isn't walking)
+    u._kx = u._ky = 0;
     // footprints: one print per stride, alternating feet (heavy feet crush grass to dirt)
-    if (u.alt < 4 && u.z < 1 && !u.def.hop) { // (a hopper leaves its print where it lands: js/motion.js)
+    if (gt) { if (u.moving && u.alt < 4 && u.z < 1 && !u.aloft && Math.abs(u.anim - an0) < 2) { const n = G.Gait.prints(u, an0, u.anim, B, T); if (n && u.heavy) { FX.dust(u.x, u.y, 2); if (u.big || u.rad >= 12) B.shake = Math.max(B.shake, 1.5); } } } // each foot leaves its print where and when it comes down
+    else if (u.alt < 4 && u.z < 1 && !u.def.hop && !u.aloft) { // (a hopper leaves its print where it lands: js/motion.js)
       const md = Math.hypot(u.x - ox, u.y - oy);
       if (md > 0.01 && md < 20) {
         u.stride += md;
@@ -1347,7 +1441,7 @@ G.Battle = function (cfg) {
     if (u.hp < u.maxhp * 0.5 && R() < dt * 2) FX.blood(u.x, u.y, u.spr.h * 0.4, 1, 0, u);
   }
   function separate() {
-    const us = B.units.filter((u) => u.alive && !u.gone && u.alt < 6 && u.z < 2);
+    const us = B.units.filter((u) => u.alive && !u.gone && u.alt < 6 && u.z < 2 && !(u.aloft && u.sw)); // (over their heads, however low: nothing shoves it aside)
     for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
       const a = us[i], b = us[j], dx = b.x - a.x, dy = b.y - a.y, min = (a.rad + b.rad) * 0.85, d2 = dx * dx + dy * dy;
       if (d2 < min * min && d2 > 0.0001) { const ha = a.def.holeFight, hb = b.def.holeFight; if (ha && hb) continue; // a unit in its burrow can't be shoved
@@ -1474,7 +1568,7 @@ G.Battle = function (cfg) {
   function unitRopes(u, dt) {
     const f = G.unitFrame(u, B.time), L8 = f.ropes && G.Eight && G.Eight.ropesOf(u), L = L8 || f.ropes; if (!L) return; // (L8: where they hang in the view drawn for the way it faces, from its feet: js/eight.js)
     const rs = u._ropes || (u._ropes = []);
-    const X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z + (u.hover ? Math.sin(B.time * 3 + u.anim) * 2 : 0)), ground = u.y + 1;
+    const X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z + G.hoverBob(u, B.time)), ground = u.y + 1;
     for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a) continue;
       const [lx, ly] = L8 ? [a.x, a.y] : G.Motion ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, B.time, B) : [a.x - f.ax, a.y - f.ay], la = a.a + (G.Motion && u._mo ? G.Motion.pose(u, B.time, B).rot : 0); // hand follows the motion layer
       const vf = G.Motion ? G.Motion.faceOf(u) : u.face, ax = X + vf * lx, ay = Y + ly, ang = vf > 0 ? la : Math.PI - la; // the drawn facing (eases through a turn)
@@ -1567,6 +1661,6 @@ G.Battle = function (cfg) {
     breathPass: (u, t, dt, o) => breathPass(u, t, dt, o || {}), BP_WAIT, fwdAng: (u, mx, my, tx, ty, m) => fwdAng(u, mx, my, tx, ty, m), // strafing breath runs / a ground breather's forward cone
     moveTo: (u, x, y, mul, dt) => moveTo(u, x, y, mul == null ? 1 : mul, dt), faceTo: (u, x) => faceTo(u, x, 1), reachUp: (u, t) => reachUp(u, t), rngd: (u) => rngd(u), // (js/props.js walks a giant to a rock)
   };
-  B.start = () => { B.started = true; S.play('horn'); for (const u of B.units.slice()) runPassive(u, 'onStart'); if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)
+  B.start = () => { B.started = true; S.play('horn'); for (const u of B.units.slice()) runPassive(u, 'onStart'); for (const u of B.units) if (winged(u) && !u.aloft && !u.grounded) u.alt = 0; /* (everything with wings jumps up from where it stood) */ if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)
   return B;
 };
