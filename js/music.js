@@ -2,13 +2,13 @@
 // G.Music.unlock()            create/resume the AudioContext (call on every pointerdown)
 // G.Music.setTrack(name|null) crossfade to: town1 town2 town3 battle1 battle2 battle3 boss final
 // G.Music.muted / toggle()    persisted in localStorage 'warcamp_music_mute'
-// G.Music.volume              master level (default 0.18, sits under the SFX)
+// G.Music.volume              master level, 0..0.35 (0.0875 when the game is first opened: 25% in the settings)
 // G.Music.duck(on)            halve the music while something important plays
 // G.Music._renderOffline(name, seconds) -> Promise<AudioBuffer>   (testing)
 G.Music = (() => {
   const LS = 'warcamp_music_mute', LOOK = 0.3, FADE = 1.5;
   let muted = false; try { muted = localStorage.getItem(LS) === '1'; } catch (e) {}
-  let vol = 0.18, duckF = 1, E = null, cur = null, want = null, timer = null;
+  let vol = 0.0875, duckF = 1, E = null, cur = null, want = null, timer = null;
   try { const v = parseFloat(localStorage.getItem('warcamp_music_vol')); if (v >= 0 && v <= 0.35) vol = v; } catch (e) {}
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

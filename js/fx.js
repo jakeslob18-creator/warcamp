@@ -84,7 +84,7 @@ G.FX = function (B, R) {
       const dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, big = u.big || u.rad > 17, small = !big && (u.rad < 7 || (u.def.count || 1) >= 3);
       const T0 = { biped: 0.62, quad: 0.72, spider: 0.5, blob: 0.6, serpent: 0.95, bones: 0.38, construct: 0.55, spirit: 0.8 }[body] || 0.6;
       const d = { u, spr: S, body, mat, def: u.def, x: u.x, y: u.y, face: u.face, dir, sign: dir === u.face ? 1 : -1, t: 0, T: T0 * (big ? 1.55 : small ? 0.75 : 1),
-        f: S.walk[0], ff: air && S.fly ? S.fly[0] : null, alt: air ? u.alt + u.z : 0, vz: 0, spin: 0, big, small, hit: false, rad: u.rad, h: S.h || S.walk[0].ay };
+        f: S.walk[0], ff: air && S.fly ? (G.Turn && G.Turn.view(S.fly[0], 0)) || S.fly[0] : null, alt: air ? u.alt + u.z : 0, vz: 0, spin: 0, big, small, hit: false, rad: u.rad, h: S.h || S.walk[0].ay };
       if (air && body === 'spirit') d.alt = 0;
       if (u.def.holeFight && G.WurmFx) d.hole = T.dirtCol ? T.dirtCol() : [110, 80, 55]; // a burrower dies in its burrow: the hole stays (js/units/beasts.js G.WurmFx)
       const rb = (u.def.holeFight || u.def.passive === 'tentacle') && G.Ragdoll && G.Ragdoll.ok('wurm') ? 'wurm' : body; // (rooted in the hole, it slumps over the rim)
@@ -350,7 +350,7 @@ G.woundOf = (() => { const m = new WeakMap(); return (c, mat, lvl, bloodC) => {
   if (!lvl || mat === 'spirit') return c;
   let e = m.get(c); if (!e) m.set(c, (e = {})); const key = mat + lvl + (bloodC ? bloodC[1] : ''); if (e[key]) return e[key];
   const bb = G.bboxOf(c), D = bb.D, W = c.width, H = c.height, op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && D[(y * W + x) * 4 + 3] > 120;
-  const [o, g] = G.Art.canvas(W, H); g.drawImage(c, 0, 0);
+  const [o, g] = G.Art.canvas(W, H); g.drawImage(c, 0, 0); o._w = [mat, lvl, bloodC]; // (_w: so its wings, drawn apart in js/turn.js, bleed the same way)
   const R = G.Art.rng(W * 131 + H * 7 + (mat.charCodeAt(0) * 3)), col = bloodC || G.BLOODC[mat] || G.BLOODC.flesh;
   const pick = () => { for (let k = 0; k < 30; k++) { const x = bb.x0 + 1 + ((R() * (bb.w - 2)) | 0), y = bb.y0 + 2 + ((R() * (bb.h - 3)) | 0); if (op(x, y)) return [x, y]; } return null; };
   const dot = (x, y, cc) => { if (op(x, y)) { g.fillStyle = cc; g.fillRect(x, y, 1, 1); } };
@@ -1026,34 +1026,37 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     // a burrower bursting up out of its hole: it rises from below the ground line (clipped there) over the first moments
     const rise = u.riseT > 0 ? 1 - Math.pow(1 - Math.min(1, 1 - u.riseT / 0.34), 3) : 1, sinkPx = rise < 1 ? Math.round((1 - rise) * f.ay) : 0;
     if (sinkPx) { c.save(); c.beginPath(); c.rect(x - 400, y - 600, 800, 600); c.clip(); }
-    c.save(); c.translate(x, y + sinkPx); if (vf < 0) c.scale(-1, 1);
-    if (M) { if (M.dx || M.dy) c.translate(M.dx, M.dy); if (M.rot) c.rotate(M.rot); if (M.sx !== 1 || M.sy !== 1) c.scale(M.sx, M.sy); }
+    // option B (js/eight.js): its picture drawn for the way it faces, in place of the side view; E.V: that view
+    const hd8 = G.Eight && G.Eight.mode === 'eight' && G.Motion ? G.Motion.headOf(u, B)[2] : null, E = hd8 != null ? G.Eight.of(u, f, hd8, time) : null, E1 = E && E.f !== f ? E : null;
+    c.save(); c.translate(x, y + sinkPx); if ((E ? E.sx : vf) < 0) c.scale(-1, 1);
+    if (M && E1) { const V = E.V; if (M.dx || M.dy) c.translate(Math.round(M.dx * V.c), Math.round(M.dy + M.dx * V.s * 0.5)); if (M.rot) c.rotate(M.rot * V.c); if (M.sx !== 1 || M.sy !== 1) c.scale(M.sx, M.sy); }
+    else if (M) { if (M.dx || M.dy) c.translate(M.dx, M.dy); if (M.rot) c.rotate(M.rot); if (M.sx !== 1 || M.sy !== 1) c.scale(M.sx, M.sy); }
     if (lvl >= 2 && walkV && grounded && !u.big) c.rotate(lvl >= 3 ? 0.07 : 0.04); // hunched forward when badly hurt
     if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); c.scale(1 - 0.05 * k, 1 + 0.04 * k); }
     if (u.invis > 0) c.globalAlpha = 0.25 + Math.sin(time * 20) * 0.08;
     else if (mat === 'spirit' && lvl >= 1) c.globalAlpha = lvl === 1 ? 0.86 : lvl === 2 ? 0.5 + 0.42 * Math.abs(Math.sin(time * 9 + u.anim)) : (0.28 + 0.55 * Math.abs(Math.sin(time * 17 + u.anim))) * (((time * 5 + u.anim) % 1) < 0.1 ? 0.35 : 1); // a spirit thins and flickers as it weakens
     if (mat === 'metal' && lvl >= 3 && ((time * 4 + u.anim) % 1) < 0.08) c.translate(((time * 50) | 0) % 2 ? 1 : -1, 0); // a failing machine judders
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
-    const body0 = lvl ? G.woundOf(f.c, mat, lvl, G.bloodOf(u.def)) : f.c;
+    const bf0 = E1 ? E1.f : f, body0 = lvl ? G.woundOf(bf0.c, mat, lvl, G.bloodOf(u.def)) : bf0.c;
     // seen from its heading (js/turn.js): the turned picture of this very frame, wounds and all; fv: what is drawn, f: its side view
-    const q = M ? M.q : 0, fi = u.spr.fly && G.Turn ? u.spr.fly.indexOf(f) : -1, wg = fi >= 0 ? G.Turn.wing(u.spr, G.wingW(u, time)) : null; // (on the wing: the beats between the two drawn ones, the wings swung round their shoulders)
-    const flp = wg && wg.fl && wg.i === fi % 2 ? wg.fl : 0;
-    const tv0 = (q || flp) && G.Turn ? G.Turn.view(f, q, body0 === f.c ? null : body0, flp, flp ? wg.fold : 0) : null, tv = tv0 && !tv0.lean ? tv0 : null, fv = tv || f, body = tv ? tv.c : body0, X0 = -Math.round(fv.ax), Y0 = -Math.round(fv.ay);
-    const fx = M && fi >= 0 && Math.abs(M.flex) >= 0.5 ? M.flex : 0, put = (img) => (fx ? G.bendDraw(c, img, X0, Y0, fx, M.bcx * (tv ? Math.cos(q * G.Turn.STEP) : 1), M.bhl) : c.drawImage(img, X0, Y0)); // on the wing its ends swing with the beat
+    const q = M ? M.q : 0, wg = u.spr.fly && G.Turn && !E1 ? G.Turn.wing(u.spr, G.wingW(u, time), f, u._fl ? u._fl.wl - u._fl.w : 0) : null; // (on the wing, cruising, striking or casting: its wings are spread out from its shoulders and beaten step by step, the tips trailing)
+    const flp = wg ? wg.fl : 0;
+    const tv0 = (q || flp) && G.Turn && !E1 ? G.Turn.view(f, q, body0 === f.c ? null : body0, flp, flp ? wg.fold : 0) : null, tv = tv0 && !tv0.lean ? tv0 : null, fv = tv || bf0, body = tv ? tv.c : body0, X0 = -Math.round(fv.ax), Y0 = -Math.round(fv.ay);
+    const fx0 = M && wg ? M.flex * (tv ? Math.cos(q * G.Turn.STEP) : 1) : 0, fx = Math.abs(fx0) >= 0.5 ? fx0 : 0, put = (img) => (fx ? G.bendDraw(c, img, X0, Y0, fx, M.bcx * (tv ? Math.cos(q * G.Turn.STEP) : 1), M.bhl) : c.drawImage(img, X0, Y0)); // on the wing its ends swing with the beat
     // things held or stuck in it are drawn in its side view's space: lean that space round with the body
-    const lean = tv0 && tv ? () => { const a = q * G.Turn.STEP; c.save(); c.transform(Math.max(0.25, Math.cos(a)), G.Turn.K * Math.sin(a), 0, 1, 0, 0); } : () => c.save();
+    const lean = E1 ? () => { const V = E1.V; c.save(); c.transform(Math.max(0.25, V.c), 0.5 * V.s, 0, 1, 0, 0); } : tv0 && tv ? () => { const a = q * G.Turn.STEP; c.save(); c.transform(Math.max(0.25, Math.cos(a)), G.Turn.K * Math.sin(a), 0, 1, 0, 0); } : () => c.save();
     if (tv0 && !tv) { const a = q * G.Turn.STEP; c.transform(Math.max(0.3, Math.cos(a)), G.Turn.K * Math.sin(a), 0, 1, 0, 0); } // (its turned picture isn't ready: slanted for a moment)
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'back'); // its catch, in (behind) the jaws
     if ((u.lift || u.club) && G.Props) { lean(); G.Props.drawHeld(c, u, f, time, 0); c.restore(); } // a torn-up tree held up behind the body (js/props.js)
     if (M && M.mirS > 0.02) { c.save(); // a wheeling turn (js/motion.js): its far side swings into view behind it, mirrored about the upright spine
       c.scale(1 / (M.sx || 1), 1 / (M.sy || 1)); c.rotate(-M.rot); c.translate(-M.dx, -M.dy); c.translate(M.mirX || 0, 0); c.scale(-M.mirS, 1); c.translate(-(M.mirX || 0), 0); c.translate(M.dx, M.dy); c.rotate(M.rot); c.scale(M.sx, M.sy);
-      c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay)); if (G.tintOf) { c.globalAlpha *= 0.24; c.drawImage(G.tintOf(body, '#1a0c14'), -Math.round(f.ax), -Math.round(f.ay)); } c.restore(); } // (a touch darker: the far side)
+      c.drawImage(body, X0, Y0); if (G.tintOf) { c.globalAlpha *= 0.24; c.drawImage(G.tintOf(body, '#1a0c14'), -Math.round(f.ax), -Math.round(f.ay)); } c.restore(); } // (a touch darker: the far side)
     put(body);
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
     if (u.throwA) { lean(); G.heldRock(c, u, f); c.restore(); } // a rock in the fist / jaws while winding up
-    if (M && M.mir > 0.02) { const ga = c.globalAlpha; c.save(); c.scale(-1, 1); c.globalAlpha = ga * M.mir; c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); }
+    if (M && M.mir > 0.02) { const ga = c.globalAlpha; c.save(); c.scale(-1, 1); c.globalAlpha = ga * M.mir; c.drawImage(body, X0, Y0); c.restore(); }
     if (M && M.rollS != null) { const ga = c.globalAlpha; // a death roll (js/motion.js): a faint flipped twin fills the squashed body; the pale belly / dark back show at the quarter turns
-      if (M.mirY > 0.02) { c.save(); c.translate(0, -M.hc); c.scale(1, -1); c.translate(0, M.hc); c.globalAlpha = ga * M.mirY; c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); }
+      if (M.mirY > 0.02) { c.save(); c.translate(0, -M.hc); c.scale(1, -1); c.translate(0, M.hc); c.globalAlpha = ga * M.mirY; c.drawImage(body, X0, Y0); c.restore(); }
       const k = Math.abs(M.rollS); if (k > 0.05) { c.globalAlpha = ga * k * 0.42; c.drawImage(G.tintOf(f.c, M.rollS > 0 ? '#e6dcb0' : '#26301e'), -Math.round(f.ax), -Math.round(f.ay)); }
       c.globalAlpha = ga; } // mid-turn: the far side shows too
     const h = f.ay;

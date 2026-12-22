@@ -82,7 +82,7 @@ G.initInput = (cv) => {
     // a right click on something that offers one (e.g. removing a sandbox unit): that alone, no press, drag or tap
     if (e.button === 2 && (e.pointerType || 'mouse') === 'mouse' && !G.overlay) { pos(e); const h = find(); if (h && h.rclick) { I.down = true; I.consumed = true; I.pressHit = null; h.rclick(I.x, I.y); return; } }
     // otherwise a right-click pins (or closes) the details of what's under the pointer, and does nothing else (ui.js G.rightTip)
-    if (e.button === 2 && (e.pointerType || 'mouse') === 'mouse') { pos(e); I.ptype = 'mouse'; I.down = true; I.consumed = true; I.pressHit = null; if (G.rightTip) G.rightTip(); return; }
+    if ((e.button === 2 || (e.button === 0 && e.ctrlKey)) && (e.pointerType || 'mouse') === 'mouse') { pos(e); I.ptype = 'mouse'; I.down = true; I.consumed = true; I.pressHit = null; if (G.rightTip) G.rightTip(); return; }
     // a pinned (press-and-hold) detail card closes on the next tap, and that tap does nothing else
     if (G.tip && G.tip.sticky) { pos(e); const chipHit = (G.tip.lastHits || []).find((r) => r.info && r.info.trait && I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h);
       I.down = true; I.consumed = true; I.pressHit = null;
@@ -203,7 +203,7 @@ G.SPELL_ICON = { heal: 'heart', lightning: 'bolt', drums: 'drum', fireball: 'fla
 // play(name, { pitch (semitones), vol (0..1), i (index, e.g. cash-out line) })
 G.Sfx = (() => {
   let ac = null, master = null, muted = false; const last = {}, ends = [];
-  let vol = 1; try { muted = localStorage.getItem('warcamp_mute') === '1'; const v = parseFloat(localStorage.getItem('warcamp_sfx_vol')); if (v >= 0 && v <= 1) vol = v; } catch (e) {}
+  let vol = 0.5; try { muted = localStorage.getItem('warcamp_mute') === '1'; const v = parseFloat(localStorage.getItem('warcamp_sfx_vol')); if (v >= 0 && v <= 1) vol = v; } catch (e) {}
   // master chain: gain -> gentle compressor (glues layered hits, prevents clipping)
   const chain = (ctx) => {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.15;
@@ -290,9 +290,13 @@ G.Sfx = (() => {
     cardHover: (V) => { noise(V, 0.018, 0.14, 4200, 1, 0, 'highpass'); tone(V, 'sine', 1100, 900, 0.015, 0.025); },
     cardSelect: (V) => { tone(V, 'square', 1900, 1500, 0.008, 0.09, 0, { lp: 6000 }); noise(V, 0.04, 0.7, 3300, 1.6, 0.002, 'bandpass'); tone(V, 'triangle', 540, 300, 0.05, 0.24, 0.003); noise(V, 0.05, 0.2, 900, 1, 0.01); },
     cardPlace: (V) => { noise(V, 0.06, 0.45, 950); tone(V, 'sine', 190, 85, 0.07, 0.24); noise(V, 0.015, 0.12, 3500, 1, 0, 'highpass'); },
-    pack: (V) => { SND.packTear(V); [784, 1047, 1319, 1568].forEach((f, k) => bell(V, f, 0.3, 0.06, 0.25 + k * 0.05)); },
+    pack: (V) => { noise(V, 0.16, 0.12, 900, 0.9, 0, 'bandpass', 2600, 0.05); [784, 1047, 1319, 1568].forEach((f, k) => bell(V, f, 0.3, 0.06, 0.16 + k * 0.05)); }, // the cards come up out of the pack (it was cut open a moment ago: packSlice)
     packPop: (V) => { tone(V, 'sine', 260, 980, 0.07, 0.16, 0); noise(V, 0.035, 0.12, 2600, 1.4, 0, 'bandpass'); bell(V, 1568, 0.12, 0.05, 0.06); }, // the cut strip popping off the pack, like a cork
-    packSlice: (V) => { noise(V, 0.13, 0.22, 2400, 0.7, 0, 'bandpass'); noise(V, 0.1, 0.16, 6200, 0.9, 0.025, 'highpass'); bell(V, 2637, 0.32, 0.03, 0.04); bell(V, 3951, 0.22, 0.018, 0.05); }, // a blade whoosh and a bright 'shing'
+    // *shink*: the blade's edge hisses up the foil, bites with a crisp tick, and the steel sings: high inharmonic partials in
+    // close pairs (they shimmer against each other), the first blink of them rising in pitch, with a small thump of foil under it
+    packSlice: (V0) => { const V = Object.assign({}, V0, { v: V0.v * 0.62 }); noise(V, 0.03, 0.34, 2600, 1.6, 0, 'bandpass', 9500, 0.055); noise(V, 0.02, 0.2, 7000, 0.8, 0.02, 'highpass', 0, 0.04);
+      const t1 = 0.066; noise(V, 0.012, 0.4, 5200, 0.7, t1, 'highpass'); tone(V, 'sine', 330, 120, 0.045, 0.2, t1); noise(V, 0.09, 0.16, 8200, 2.2, t1, 'bandpass', 11000);
+      [[3136, 0.85, 0.1], [4710, 0.7, 0.085], [6480, 0.48, 0.055], [8350, 0.3, 0.034], [10900, 0.16, 0.018]].forEach(([f, d, v]) => { tone(V, 'sine', f * 0.93, f, d, v, t1, { a: 0.002, glide: 0.028 }); tone(V, 'sine', f * 0.937, f * 1.0065, d * 0.8, v * 0.7, t1, { a: 0.004, glide: 0.03 }); }); },
     packTear: (V) => { for (let k = 0; k < 9; k++) noise(V, 0.028, 0.32, 1800 + k * 380, 1.2, k * 0.026, 'bandpass'); noise(V, 0.3, 0.12, 5000, 0.8, 0.02, 'highpass'); },
     pickup: (V) => { tone(V, 'square', 700, 1100, 0.06, 0.07, 0, { lp: 4000 }); bell(V, 1500, 0.08, 0.06, 0.03); },
     click: (V) => { tone(V, 'square', 620, 420, 0.025, 0.1, 0, { lp: 3500 }); noise(V, 0.012, 0.22, 4000, 1, 0, 'highpass'); },

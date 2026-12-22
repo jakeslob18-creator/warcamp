@@ -232,10 +232,11 @@
     const sp = Math.hypot(m.hx, m.hy), t = u.tgt && u.tgt.alive ? u.tgt : null, st = u.status || {};
     let psi = 0, along = m.hx * m.face; // (along: moving the way it faces? A unit backing off keeps its eyes on its foe)
     const strike = u.swing > 0 || !!u.channel || !!u.throwA, fight = t && (strike || m.ant > 0.1 || !u.moving);
-    if (sp > 6 && u.moving && !strike && (along > -4 || !t)) psi = Math.atan2(m.hy * 1.7, Math.abs(m.hx) + 0.001);
+    if (sp > 6 && u.moving && !strike && (along > -4 || !t)) psi = Math.atan2(m.hy * (G.Eight && G.Eight.mode === 'eight' ? 2.2 : 1.7), Math.abs(m.hx) + 0.001);
     else if (fight || (sp > 6 && t)) { const dx = Math.max(Math.abs(t.x - u.x), 1), dy = t.y - u.y, d = Math.hypot(dx, dy); psi = d < 500 ? Math.atan2(dy * 1.5, dx) : 0; }
     if (u.def.noTurn || u.def.holeFight || m.rollOn || st.frozen > 0) psi = 0;
-    const lim = u.channel && u.channel.id === 'breath' && !u.bankV ? Math.min(P.hMax, 0.35) : P.hMax; // (breathing, it holds its line so the flame stays at its jaws)
+    const hm = !G.Eight || G.Eight.mode === 'solid' ? P.hMax : G.Eight.on(u) ? Math.PI / 2 : 0; // (Settings > Unit turning: drawn in eight directions it may face any way; without turning, only to the side)
+    const lim = u.channel && u.channel.id === 'breath' && !u.bankV ? Math.min(hm, 0.35) : hm; // (breathing, it holds its line so the flame stays at its jaws)
     psi = clamp(psi, -lim, lim);
     m.psiT = m.psiT == null ? psi : m.psiT + (psi - m.psiT) * (1 - Math.exp(-dt * 10)); // (small changes of course ease in)
     if (st.frozen > 0) return;
@@ -247,14 +248,14 @@
     const step = m.om * dt; m.th = wrap(Math.abs(step) >= Math.abs(d) && step * d > 0 ? m.th + d : m.th + step);
   }
   // the heading drawn right now, as [facing, heading step]: a spin, a tail whip and a breather's wheel-round turn the same body
-  const HD = [1, 0];
+  const HD = [1, 0, null]; // ([2]: the heading itself, for js/eight.js)
   function headOf(u, B) {
-    const m = u._mo; if (!m || m.spr !== u.spr || !m.P.hMax || m.rollOn) { HD[0] = m && m.spr === u.spr && m.face ? m.face : u.face; HD[1] = 0; return HD; }
+    const m = u._mo, e8 = G.Eight && G.Eight.mode !== 'solid'; if (!m || m.spr !== u.spr || !(m.P.hMax || e8) || m.rollOn) { HD[2] = null; HD[0] = m && m.spr === u.spr && m.face ? m.face : u.face; HD[1] = 0; return HD; }
     let th = m.th; const base = m.face < 0 ? Math.PI : 0, bv = bankOf(u, B);
     if (m.spinOn) th = base + m.spinA * (m.face < 0 ? -1 : 1);
     else if (m.twOn && m.tw0 > 0) { const p = clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1), e = p < TW[0] ? 0 : p < TW[1] ? smooth((p - TW[0]) / (TW[1] - TW[0])) : 1 + smooth((p - TW[1]) / (1 - TW[1])); th = m.th - Math.PI * e * (Math.cos(m.th) < 0 ? -1 : 1); }
     else if (bv && (u.alt > 6 || u.z > 6) && u.spr.fly) { const p = clamp(bv.p, 0, 1), b0 = bv.from < 0 ? Math.PI : 0; th = b0 + smooth(p) * Math.PI * (bv.from < 0 ? -1 : 1); }
-    const c = Math.cos(th); HD[0] = c >= 0 ? 1 : -1; HD[1] = clamp(Math.round(Math.atan2(Math.sin(th), Math.abs(c)) / G.Turn.STEP), -9, 9); return HD;
+    HD[2] = th; const c = Math.cos(th); HD[0] = c >= 0 ? 1 : -1; if (e8) { if (G.Eight.on(u)) HD[0] = G.Eight.WAYS[G.Eight.wayOf(u, th)][1]; HD[1] = 0; return HD; } HD[1] = clamp(Math.round(Math.atan2(Math.sin(th), Math.abs(c)) / G.Turn.STEP), -9, 9); return HD;
   }
   function dust(B, x, y, n) {
     if (!B || !B.parts) return;

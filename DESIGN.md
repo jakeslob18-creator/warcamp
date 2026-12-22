@@ -676,6 +676,18 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.20.1
 - New campfire icon: the sword and axe lean together like an "A", mirror images of each other; the burn marks start low on both logs. Title, packs, card backs, app and web icon.
 
+## v0.9.21
+- Settings > Unit turning: choose A (3D-like, js/turn.js), B (flat 2D sprites drawn for 8 directions, js/eight.js) or off. Saved, and it applies at once.
+- Option B trial: goblin stabbers, goblin archers, farmhands, footmen, militia archers and orc grunts are painted afresh for every direction, each with its own 8-step walk and 9-step attack. Units without B art yet keep the side view.
+- Card faces show a short name (Wyrmling, Stabbers, War-Blimp); the details panel keeps the full one (G.cardName, js/data.js).
+- Packs: the open pack glides under the row and every card slides up out of its mouth, hidden by the front until it clears the lip (js/ui.js PackScene, G.packLip). The cut is a bright metallic shink (packSlice in js/core.js).
+- Shop: booster packs, relics and rare goods are picked up exactly like the cards (G.liftFx): lift, tilt, shadow, sounds, white edge when chosen; no more glow behind packs.
+- Mouse: details show on hover (0.4 s) as well as on a right-click (which pins them). The panel stands beside, below or above the thing, never over it or its Buy button, and stays away after a click until the pointer has been elsewhere.
+- Grabs: a big melee unit throws its victim only at someone worth hitting (an archer or caster out of reach, or a knot of its friends: throwTarget in js/battle.js); otherwise it slams it down just in front. Thrown or slammed, the victim lies stunned for 0.9 s (G.THROWN_STUN).
+- Option A flight (js/turn.js FLAP, G.Turn.wing): in the air every wing spreads out from the shoulders to both sides, raised, level or lowered with the beat, on all 20 winged units, in the plain side view too. Birds, dragons and beasts carry them level, angels and demons from the upper back; tier 3 angels show four wings.
+- First launch: music at 25% and sound effects at 50%.
+- Snik's speech bubble: no more hairlines across its point.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

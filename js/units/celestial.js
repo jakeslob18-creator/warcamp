@@ -251,7 +251,7 @@
     const S = SOL, flut = fly ? (mode === 1 ? 1 : -0.6) : sw * 0.4;
     // ---- four wings, two pairs, all behind the body: the great upper pair and a smaller lower pair beating out of phase ----
     const size = 15.5 * u, wsx = cx - tW * 0.25, wsy = shY - 0.2 * u, alt = mode === 1 ? 2 : mode === 2 ? 1 : 0, wingTips = [], wingsR = [];
-    const WF = layer(null, { line: '#3a342e', pt: ['wingF', { root: [wsx + 1.8 * u, wsy - 1.8 * u], out: fly ? 0.95 : 0.5 }] }), WN = layer(null, { line: '#3a342e', pt: ['wingN', { root: [wsx - 0.4 * u, wsy], out: fly ? 0.95 : 0.5 }] });
+    const WF = layer(null, { line: '#3a342e', pt: ['wingF', { root: [wsx + 1.8 * u, wsy - 1.8 * u], out: fly ? 0.95 : 0.5 }] }), WL = fly ? layer(null, { line: '#3a342e', pt: ['wingN', { root: [wsx + 0.2 * u, wsy + 3.2 * u], out: 0.95, pair: 'low' }] }) : null, WN = layer(null, { line: '#3a342e', pt: ['wingN', { root: [wsx - 0.4 * u, wsy], out: fly ? 0.95 : 0.5 }] }); // (WL: in flight the near lower wing is a sheet of its own, js/turn.js)
     // On the ground the upper pair stands raised and spread up behind the shoulders (as in its portrait) and the lower pair
     // hangs half-folded down its back, so all four read at once; in flight both pairs beat, out of phase, and each far wing
     // is turned a little off its near twin so its feathers show past it
@@ -263,7 +263,7 @@
     } else {
       wingsR.push(solWing(WF.P, wsx + 1.8 * u, wsy - 1.8 * u, mode, size * 0.88, true, { tilt: mode === 1 ? -0.62 : -0.42 })); // upper pair, far: turned back past the near one
       wingsR.push(solWing(WF.P, wsx + 1.2 * u, wsy + 2.6 * u, alt, size * 0.62, true, { tilt: alt === 1 ? -0.7 : 0.5 })); // lower pair, far
-      wingsR.push(solWing(WN.P, wsx + 0.2 * u, wsy + 3.2 * u, alt, size * 0.68, false, { tilt: alt === 1 ? -0.4 : 0.2 })); // lower pair, near
+      wingsR.push(solWing(WL.P, wsx + 0.2 * u, wsy + 3.2 * u, alt, size * 0.68, false, { tilt: alt === 1 ? -0.4 : 0.2 })); // lower pair, near
       wingsR.push(solWing(WN.P, wsx - 0.6 * u, wsy + 0.4 * u, mode, size, false, { tilt: 0 })); wingTips.push(...wingsR[3]); // upper pair, near
     }
     // ---- the far arm hangs at the side, fist clenched (thrust forward instead when casting) ----

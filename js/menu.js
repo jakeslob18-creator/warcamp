@@ -61,6 +61,10 @@
     const af = G.autoFullscreen ? G.autoFullscreen() : false;
     G.button(c, af ? 'On' : 'Off', sx, y - 11, 64, 22, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
     G.txt(c, 'phones, on first tap', sx + 74, y, '#9a90a8', 10, 'left');
+    if (G.turnMode) { // how units turn in a fight: A the side view given depth (js/turn.js), B drawn in eight directions (js/eight.js), or never
+      y += 30; G.txt(c, 'Unit turning', PX + 46, y, '#f0e4c8', 12, 'left', true); const tm = G.turnMode();
+      [['solid', 'A: 3D-like'], ['eight', 'B: 8-way'], ['side', 'Off']].forEach(([m, lab], i) => { const w = [66, 60, 34][i], x = sx - 22 + [0, 69, 132][i]; G.button(c, lab, x, y - 11, w, 22, tm === m ? '#3d8b4a' : '#5a4a6a', () => G.turnMode(m), { size: 10 }); });
+    }
     return y + 22;
   }
 
@@ -78,7 +82,7 @@
       back() { if (confirm) confirm = false; else G.overlay = null; },
       draw(c, t) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const PW = 316, PH = confirm ? 150 : 284, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const PW = 316, PH = confirm ? 150 : 314, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
           G.wrap(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept. Continue picks up from your last stop on the map or in the shop; a battle in progress starts over.', PX + PW / 2, PY + 58, PW - 40, 11, '#e8dcc0', 1.3, 'center');
@@ -106,7 +110,7 @@
       back() { G.overlay = null; },
       draw(c) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const PW = 316, PH = 226, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const PW = 316, PH = 256, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         panelFrame(c, PX, PY, PW, PH, 'Settings');
         const y = settingsRows(c, PX, PY + 60, PW);
         G.button(c, 'Done', PX + PW / 2 - 64, y + 6, 128, 26, '#3d8b4a', () => (G.overlay = null), { size: 13 });
@@ -271,7 +275,7 @@
       vars.forEach((v) => acts.push([v ? `${v[0].toUpperCase()}${v.slice(1)} attack` : def.ranged ? 'Attacking (ranged)' : 'Attacking', 1.3, 'atk', v]));
       // the crop: every frame it can show, at its place on the field (plus altitude), with some ground around it
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      const frames = [].concat(S.walk || [], S.atk || [], S.shoot ? [S.shoot] : [], S.fly || [], S.flyShoot || [], ...Object.values(S.atkV || {}), ...Object.values(S.flyAtkV || {})).filter((f) => f && f.c);
+      const frames = [].concat(S.walk || [], S.atk || [], S.shoot ? [S.shoot] : [], S.fly || [], S.flyShoot || [], ...Object.values(S.atkV || {}), ...Object.values(S.flyAtkV || {}), S.fly && G.Turn && G.Turn.reach ? G.Turn.reach(S) : []).filter((f) => f && f.c);
       for (const u of us) for (const f of frames) { const ax = u.x - f.ax, ay = u.y - (u.alt || 0) - f.ay; x0 = Math.min(x0, ax); x1 = Math.max(x1, ax + f.c.width); y0 = Math.min(y0, ay - 4); y1 = Math.max(y1, ay + f.c.height); }
       y1 = Math.max(y1, Math.max(...us.map((u) => u.y)) + 6);
       // a big or high-flying unit (an adult dragon) reaches past the little field: rebuild it taller / wider, once

@@ -749,7 +749,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     } else if (!mini) { const fg = c.createLinearGradient(0, ny - nh, 0, ay + ah);
       fg.addColorStop(0, 'rgba(10,6,12,0)'); fg.addColorStop(0.4, 'rgba(10,6,12,0.42)'); fg.addColorStop(1, 'rgba(10,6,12,0.73)');
       c.fillStyle = fg; c.fillRect(ax, ny - nh, aw, ay + ah - (ny - nh)); }
-    const fullName = !spell && G.unitName ? G.unitName(def, tier) : def.name;
+    const fullName = !spell && G.cardName ? G.cardName(def, tier) : def.name;
     if (!mini) { const n0 = Math.min(big ? 13 : 9, Math.max(8, w * 0.16)), nW = aw - 3, nH = nh - 1; // the name, inside its panel
       let name = fullName; if (!fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6.5, '#fff', false, true)) name = fullName.split(' ').slice(-1)[0];
       fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6, '#fff'); }
@@ -866,8 +866,13 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
 
   // ---------- booster pack: foil pouch with crimped seals ----------
   // G.drawPack(c, kind 'unit'|'spell', x, y, w, h, t, { tear: 0..1, hover })
+  // the front lip of an open pack drawn w by h (its own corner at 0, 0), left to right: what is still inside shows only above it
+  G.packLip = (w, h) => { const hs = Math.max(5, Math.round(h * 0.09)), dip = w * 0.046, pts = []; for (let k = 0; k <= 24; k++) { const u = k / 24, s = Math.sin(Math.PI * u); pts.push([1 + (w - 2) * u, hs + 1 + dip * Math.pow(Math.max(0, s), 0.62) + (Math.sin(u * 9.4 + 4.1) * 0.5 + Math.sin(u * 21 + 4.1 * 2.3) * 0.3) * s]); } return pts; };
   const POP_T = 1.05; G.PACK_POP_T = POP_T; // how long the cut strip flies (s): the pack scene runs o.pop over it
+  // a closed pack's outline from its own corner (its shadow on a table, and the white edge of a chosen one: o.sel, like a chosen card's)
+  G.packPath = (w, h) => { const hs = Math.max(5, Math.round(h * 0.09)), bow = Math.max(1, w * 0.035), p = new Path2D(); p.moveTo(0, 0); p.lineTo(w, 0); p.lineTo(w, hs); p.quadraticCurveTo(w + bow, h / 2, w, h - hs); p.lineTo(w, h); p.lineTo(0, h); p.lineTo(0, h - hs); p.quadraticCurveTo(-bow, h / 2, 0, hs); p.closePath(); return p; };
   G.drawPack = (c, kind, x, y, w, h, t = 0, o = {}) => {
+    if (o.sel) { c.save(); c.translate(Math.round(x), Math.round(y)); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(G.packPath(w, h)); c.restore(); }
     const spell = kind === 'spell', el = !!o.elite, base = el ? (spell ? '#5a2aa8' : '#7a2290') : spell ? '#2c47b4' : '#b02c26', trim = el ? (spell ? '#e8d0ff' : '#ffd86a') : spell ? '#bfe4ff' : '#f2c450', deep = sh(base, -0.6); // elite: royal purple
     const tear = Math.max(0, Math.min(1, o.tear || 0));
     c.save(); c.translate(Math.round(x), Math.round(y));
@@ -875,7 +880,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const cutAt = (xx) => by0 + 1.8 - 1.6 * (xx / w); // the cut line, rising a touch to the right (the blade's path)
     const lipK = Math.min(1, tear * 1.25), lipAt = (xx) => cutAt(xx) + (by0 + 1 - cutAt(xx)) * lipK; // the mouth's corners settle level as it opens: both sides alike
     if (!o.stripOnly) { // (stripOnly: just the flying cut strip, for the pack scene once the pack itself has gone)
-    if (o.hover) { c.fillStyle = el ? 'rgba(200,120,255,0.3)' : spell ? 'rgba(120,180,255,0.25)' : 'rgba(255,190,90,0.25)'; c.beginPath(); c.ellipse(w / 2, h / 2, w * 0.7, h * 0.62, 0, 0, 7); c.fill(); }
+    if (o.hover) { const hc = el ? '200,120,255' : spell ? '120,180,255' : '255,190,90'; c.save(); c.translate(w / 2, h / 2); c.scale(w / h, 1); const hg = c.createRadialGradient(0, 0, h * 0.3, 0, 0, h * 0.8); hg.addColorStop(0, `rgba(${hc},0.42)`); hg.addColorStop(0.6, `rgba(${hc},0.16)`); hg.addColorStop(1, `rgba(${hc},0)`); c.fillStyle = hg; c.fillRect(-h * 0.8, -h * 0.8, h * 1.6, h * 1.6); c.restore(); } // a soft glow round it
     c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(w / 2 + 2, h + 2, w * 0.45, Math.max(2, h * 0.03), 0, 0, 7); c.fill();
     const tL = tear > 0 ? lipAt(0) : by0, tR = tear > 0 ? lipAt(w) : by0; // cut open: the sides end exactly at the lip's corners, nothing of the old edge above them
     const body = () => { c.beginPath(); c.moveTo(1, tL); c.lineTo(w - 1, tR); c.quadraticCurveTo(w + bow, h / 2, w - 1, by1); c.lineTo(1, by1); c.quadraticCurveTo(-bow, h / 2, 1, tL); c.closePath(); };

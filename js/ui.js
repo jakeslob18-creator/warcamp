@@ -174,17 +174,10 @@ G.unitInfo = (c, card, w, o = {}) => {
 // Any hit region can carry `info`: a card, { item }, { trait }, { relic }.
 G.tip = { info: null, t: 0, sticky: null }; // sticky: shown by press-and-hold on touch, stays until the next tap
 G.HOLD_MS = 230; // press-and-hold time before the details pin (was 380, plus the mouse's hover delay on top)
-// On PC a unit or spell card's full description opens on a right-click (G.rightTip), not on hover; small hints (relics,
-// gems, traits, packs, status icons) still show on hover. The sandbox keeps card hover: a right-click there removes units.
+// With a mouse, resting on anything that has details shows them after a moment, and a right-click pins them (G.rightTip) so
+// the pointer can go to the trait chips. Moving on to a neighbouring card shows that one's at once, even from under the panel.
 const isCardTip = (i) => !!i && !i.trait && !i.relic && !i.item && !i.pack && !i.status;
-const cardHover = () => !!(G.scene && G.scene.sandbox);
 const inR = (r) => { const I = G.input; return I.x >= r.x && I.x <= r.x + r.w && I.y >= r.y && I.y <= r.y + r.h; };
-let rcT = 0, rcInfo = null; // one-time hint for mouse players who rest on a card waiting for its details
-const rcHint = (info, dt) => {
-  if (G._rcHinted) return; if (!sameTip(info, rcInfo)) { rcInfo = info; rcT = 0; } rcT += dt; if (rcT < 0.6) return;
-  G._rcHinted = true; try { if (localStorage.getItem('warcamp_rclick_hint')) return; localStorage.setItem('warcamp_rclick_hint', '1'); } catch (e) {}
-  G.toast('Right-click a card to see its details', '#ffd23a');
-};
 function updateTip(dt) {
   const I = G.input; let target = null;
   const popTips = !!(G.popup && G.popup.tips); // a popup can take part in hover / hold details (the Warband's cards and relics)
@@ -200,8 +193,10 @@ function updateTip(dt) {
     if (mouse && !I.down && !I.drag) {
       const lh = G.tip.lastHits && G.tip.info ? G.tip.lastHits.slice().reverse().find(inR) : null;
       // on the tooltip: keep it up; a hovered trait chip opens that trait's bonuses beside it (G.tip.sub) without closing it
-      if (lh) { target = G.tip.info; G.tip.sub = lh.info.trait ? lh.info : lh.keepSub ? G.tip.sub : null; }
-      else { G.tip.sub = null; const h = G.findHit(); if (h && h.info) { if (!isCardTip(h.info) || cardHover()) target = h.info; else rcHint(h.info, dt); } } }
+      const hv = G.findHit(), other = lh && !lh.info.trait && isCardTip(G.tip.info) && hv && hv.info && !hv.info.trait && !sameTip(hv.info, G.tip.info); // (a card's panel never blocks the cards it lies over)
+      if (lh && !other) { target = G.tip.info; G.tip.sub = lh.info.trait ? lh.info : lh.keepSub ? G.tip.sub : null; }
+      else { G.tip.sub = null; if (hv && hv.info) { if (sameTip(hv.info, G.tip.hush)) { /* just clicked: its Buy button is what matters now */ } else { target = hv.info; G.tip.hush = null; G.tip.at = hv; } } else G.tip.hush = null; } }
+    else if (mouse && I.down && !I.consumed && I.pressHit && I.pressHit.info && isCardTip(I.pressHit.info)) G.tip.hush = I.pressHit.info; // (a click puts the panel away until the pointer has been elsewhere)
     else if (!mouse && I.down && !I.moved && I.pressHit && I.pressHit.info && performance.now() - I.downAt > G.HOLD_MS) { // press-and-hold (touch) pins the details
       target = I.pressHit.info;
       if (!I.holdShown) { I.holdShown = true; G.tip.sticky = target; G.Sfx.play('cardSelect'); if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } }
@@ -216,13 +211,18 @@ G.rightTip = () => {
   const cur = G.tip.sticky, onTip = !!cur && (G.tip.lastHits || []).some(inR);
   const h = onTip ? null : G.findHit(), info = h && h.info;
   if (!info || (cur && sameTip(info, cur))) { if (cur) { G.tip.sticky = null; G.tip.info = null; G.tip.sub = null; G.tip.subPin = false; } return; }
-  G.tip.sticky = info; G.tip.info = info; G.tip.t = 0; G.tip.sub = null; G.tip.subPin = false; G.tip.pos = null; G.Sfx.play('cardSelect');
-  if (isCardTip(info)) { G._rcHinted = true; try { localStorage.setItem('warcamp_rclick_hint', '1'); } catch (e) {} }
+  G.tip.at = h; G.tip.sticky = info; G.tip.info = info; G.tip.t = 0; G.tip.sub = null; G.tip.subPin = false; G.tip.pos = null; G.Sfx.play('cardSelect');
 };
 // relic, trait, pack and item tips are rebuilt as new objects every frame: compare what they point at, not the object
 // (comparing objects restarted the hover delay every frame, so those tips never appeared on a mouse hover)
 const tipKey = (i) => !i ? null : i.status ? 'status:' + i.status.k + i.status.pol + ':' + (i.status.uid || '') : i.relic ? 'relic:' + i.relic : i.trait ? 'trait:' + (i.trait.id || i.trait.name) : i.pack ? i.pack : i.item ? 'item:' + i.item.type + ':' + (i.item.id || i.item.rarity || '') : i;
 const sameTip = (a, b) => a === b || (!!a && !!b && tipKey(a) === tipKey(b));
+// where a panel W by H goes for the thing in rect r, so that thing and the button under it stay in view: to its right, its left,
+// below (clear of its price tag or button) or above it
+const beside = (r, W, H) => { const right = r.x + r.w + 12, left = r.x - 12 - W, my = r.y + r.h / 2 - H / 2, mx = r.x + r.w / 2 - W / 2;
+  if (right + W <= G.W - 4) return [right, my]; if (left >= 4) return [left, my];
+  if (r.y + r.h + 32 + H <= G.H - 4) return [mx, r.y + r.h + 32]; if (r.y - 10 - H >= 4) return [mx, r.y - 10 - H];
+  return [right + W - G.W < -left ? right : left, my]; };
 function tipOps(c, info, w) {
   const ops = []; let y = 0;
   const T = (s, col, size, head, dx = 0) => { ops.push([s, dx, y, col, size, head]); y += size * 1.3; };
@@ -262,10 +262,11 @@ function drawTip(c, t) {
       if (k > 0 && k < 1) { c.save(); c.lineCap = 'round'; c.strokeStyle = 'rgba(20,12,16,0.7)'; c.lineWidth = 4; c.beginPath(); c.arc(I.x, I.y, 10, 0, 7); c.stroke();
         c.strokeStyle = '#ffd23a'; c.lineWidth = 2.2; c.beginPath(); c.arc(I.x, I.y, 10, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); c.restore(); } } }
   const info = G.tip.info; if (!info) { G.tip.lastHits = null; G.tip.pos = null; G.tip.sub = null; return; }
-  const touch = G.input.ptype && G.input.ptype !== 'mouse'; if (!touch && G.tip.t < 0.22 && !(G.tip.sticky && sameTip(G.tip.sticky, info))) return; // a held press shows at once
+  const touch = G.input.ptype && G.input.ptype !== 'mouse'; { const now = performance.now(), wait = now - (G.tip.shownAt || -9e9) < 250 ? 0.06 : isCardTip(info) ? 0.38 : 0.22; if (!touch && G.tip.t < wait && !(G.tip.sticky && sameTip(G.tip.sticky, info))) return; G.tip.shownAt = now; } // a held press or a right-click shows at once; moving from one shown card to the next hardly waits
   if (!info.trait && !info.relic && !info.item && !info.pack && !info.status) { // unit or spell card: rich layout
     const chipRects = [], cw = 88, ch = 123, tw = 226, L = G.unitInfo(c, info, tw, { chipHits: true, chipRects }), W = 8 + cw + 10 + tw + 8, H = Math.max(ch, L.h) + 16, I = G.input;
     let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
+    if (!touch && G.tip.at) [x, y] = beside(G.tip.at, W, H);
     if (touch) { x = I.x < G.W / 2 ? Math.min(G.W - W - 6, I.x + 30) : Math.max(6, I.x - 30 - W); y = I.y - H - 24; if (y < 6) y = Math.min(G.H - H - 6, I.y + 28); }
     x = Math.max(4, Math.min(G.W - W - 4, x)); y = Math.max(4, Math.min(G.H - H - 4, y));
     if (G.tip.pos && sameTip(G.tip.pos.info, info)) { x = G.tip.pos.x; y = G.tip.pos.y; } else G.tip.pos = { info, x, y }; // once shown it stays put, so the pointer can move onto it
@@ -296,6 +297,7 @@ function drawTip(c, t) {
   const tw = info.status ? 170 : 206, { ops, h } = tipOps(c, info, tw);
   const W = 16 + (cw ? cw + 10 : 0) + tw, H = Math.max(chh, h + (G.tip.sticky ? 9 : 0)) + 16; // (a pinned tip keeps a row of its own for 'tap anywhere to close')
   const I = G.input; let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
+  if (!touch && G.tip.at && (info.pack || info.relic || info.item) && G.tip.at.w > 40) [x, y] = beside(G.tip.at, W, H);
   if (touch) { x = I.x < G.W / 2 ? Math.min(G.W - W - 6, I.x + 30) : Math.max(6, I.x - 30 - W); y = I.y - H - 24; if (y < 6) y = Math.min(G.H - H - 6, I.y + 28); }
   x = Math.max(4, Math.min(G.W - W - 4, x)); y = Math.max(4, Math.min(G.H - H - 4, y));
   if (G.tip.sticky) { if (G.tip.pos && sameTip(G.tip.pos.info, info)) { x = G.tip.pos.x; y = G.tip.pos.y; } else G.tip.pos = { info, x, y }; } // a pinned tip stays put
@@ -312,10 +314,12 @@ function drawTip(c, t) {
 // ---------- Balatro-style card feel: smooth lift, tilt toward the cursor, shadow, hover + select sounds ----------
 G.dt = 1 / 60;
 const cardFx = new WeakMap();
-G.drawCardFx = (c, card, x, y, w, h, o = {}) => {
+// the feel itself, for anything lying on a table (cards, booster packs, relics): paint(c, x, y, w, h) draws it, sil is its outline
+// (a Path2D from its own corner; without one, a box) for the shadow it leaves below. key: what the lift is remembered by
+G.liftFx = (c, key, x, y, w, h, o, sil, paint) => {
   const I = G.input, mouse = I.ptype === 'mouse' || !I.ptype;
   const hov = o.hover != null ? o.hover : mouse && !I.drag && !G.popup && G.over(x, y, w, h);
-  let st = cardFx.get(o.key || card); if (!st) { st = { l: 0, h: false }; cardFx.set(o.key || card, st); }
+  let st = cardFx.get(key); if (!st) { st = { l: 0, h: false }; cardFx.set(key, st); }
   if (hov && !st.h && mouse) G.Sfx.play('cardHover');
   st.h = hov;
   const target = (hov ? 1 : 0) + (o.sel ? 0.9 : 0);
@@ -323,15 +327,16 @@ G.drawCardFx = (c, card, x, y, w, h, o = {}) => {
   const lift = st.l * (o.liftPx || 7), sc = 1 + Math.min(1.4, st.l) * 0.045;
   const tilt = hov && mouse ? Math.max(-0.09, Math.min(0.09, ((I.x - (x + w / 2)) / w) * 0.14)) + Math.sin(G.time * 3.2) * 0.006 : (o.sel ? Math.sin(G.time * 2.4) * 0.012 : 0);
   c.save(); c.translate(x + w / 2, y + h / 2 - lift);
-  const sil = !o.item && G.cardPath ? G.cardPath(G.cardDef(card).rarity, w, h) : null; // the card frame's own outline (js/cards.js)
   if (st.l > 0.03) { c.fillStyle = `rgba(0,0,0,${0.32 * Math.min(1, st.l)})`; if (sil) { c.save(); c.translate(-w / 2 + 3, -h / 2 + 3 + lift * 0.7); c.fill(sil); c.restore(); } else c.fillRect(-w / 2 + 3, -h / 2 + 3 + lift * 0.7, w, h); }
-  c.rotate(tilt); c.scale(sc, sc);
-  // a rarity halo rides the card's lift, tilt and scale; on a card, drawCard lays it along the frame's outline, under the frame
-  if (o.halo && o.item) { c.globalAlpha = 0.4 + Math.sin(G.time * 5) * 0.3; c.strokeStyle = o.halo; c.lineWidth = 2; c.strokeRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6); c.globalAlpha = 1; }
-  if (o.item) G.drawItem(c, o.item, -w / 2, -h / 2, w, h, G.time); else G.drawCard(c, card, -w / 2, -h / 2, w, h, o);
+  c.rotate(tilt); c.scale(sc, sc); paint(c, -w / 2, -h / 2, w, h);
   c.restore();
   return lift;
 };
+G.drawCardFx = (c, card, x, y, w, h, o = {}) => G.liftFx(c, o.key || card, x, y, w, h, o, !o.item && G.cardPath ? G.cardPath(G.cardDef(card).rarity, w, h) : null, (c2, X, Y) => { // (the card frame's own outline: js/cards.js)
+  // a rarity halo rides the card's lift, tilt and scale; on a card, drawCard lays it along the frame's outline, under the frame
+  if (o.halo && o.item) { c.globalAlpha = 0.4 + Math.sin(G.time * 5) * 0.3; c.strokeStyle = o.halo; c.lineWidth = 2; c.strokeRect(X - 3, Y - 3, w + 6, h + 6); c.globalAlpha = 1; }
+  if (o.item) G.drawItem(c, o.item, X, Y, w, h, G.time); else G.drawCard(c, card, X, Y, w, h, o);
+});
 
 // ---------- popups ----------
 G.popup = null;
@@ -702,7 +707,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.20.1', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.21', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -712,7 +717,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.20.1', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.21', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -739,7 +744,9 @@ G.PackScene = (kind, cards, o = {}) => {
     const cwB = Math.min(base, fit), chB = Math.round(cwB * 1.39); cw = Math.min(Math.round(base * K2), fit); ch = Math.round(cw * 1.39); x0 = (G.W - (n * cw + (n - 1) * gap)) / 2;
     const g = Math.max(0, ch - chB); UP = Math.min(g, 7); BY = G.H - 360 - (chB - 128) + (g - UP); }; lay();
   const col = kind === 'spell' ? '#3d6bff' : '#c0402a', warm = kind === 'spell' ? '150,205,255' : '255,200,120';
-  const OPEN = 1.45, STAG = 0.09, FLY = 0.55; // pack animation length, delay between cards, card flight time
+  // the reveal: the open pack glides down (DOWN) until its mouth is under the row, each card slides up out of it, hidden by
+  // the pack's front until it clears the lip (RISE), then sails to its place and turns over (FLY); STAG: between cards
+  const OPEN = 1.45, STAG = 0.13, DOWN = 0.3, RISE = 0.3, FLY = 0.42, T0 = (i) => DOWN * 0.8 + i * STAG, OUT = T0(cards.length - 1) + RISE, GONE = OUT + 0.3, END = OUT + FLY + 0.36;
   const HOVER = 5; // how far a card rises under the mouse here (it stays clear of 'Choose 1 card')
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
   const back = (v) => { v = Math.max(0, Math.min(1, v)); const k = 1.5; return 1 + (k + 1) * (v - 1) ** 3 + k * (v - 1) ** 2; }; // ease out with a small overshoot
@@ -774,15 +781,17 @@ G.PackScene = (kind, cards, o = {}) => {
     },
     draw(c, t) {
       lay();
-      G.hit(0, 0, G.W, G.H, { click: () => { if (G.handSel) G.handSel = null; if (sel >= 0 && !done) { sel = -1; G.Sfx.play('cardSelect'); } } }); // tapping nothing puts the picked card (pack or hand) down
+      G.hit(0, 0, G.W, G.H, { click: () => { if (phase === 'reveal' && pt < END) pt = END; if (G.handSel) G.handSel = null; if (sel >= 0 && !done) { sel = -1; G.Sfx.play('cardSelect'); } } }); // tapping nothing puts the picked card (pack or hand) down
       const gr = c.createRadialGradient(G.W / 2, 150, 10, G.W / 2, 150, 380 * Math.max(1, G.W / 640)); gr.addColorStop(0, '#3a2a4a'); gr.addColorStop(1, '#120a16'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
       for (let i = 0; i < 30; i++) { c.fillStyle = 'rgba(255,220,150,0.25)'; const yy = (i * 53 - t * 14 * (1 + i % 3)) % G.H; c.fillRect((i * 97 + t * 10) % G.W, yy < 0 ? yy + G.H : yy, 1, 1); }
-      const P = pack();
+      const P = pack(), e0 = phase === 'pack' ? 0 : sm(pt / DOWN), sink = phase === 'pack' ? 0 : Math.pow(Math.max(0, Math.min(1, (pt - OUT - 0.02) / 0.5)), 2);
+      const lipRow = 58 - UP + ch + 10, bump = phase === 'pack' ? 0 : cards.reduce((a, _, i) => { const q = (pt - T0(i)) / RISE; return a + (q > 0 && q < 1 ? Math.sin(q * Math.PI) * 2.5 : 0); }, 0); // (the pack gives a little as each card leaves)
+      const packDY = phase === 'pack' ? 0 : -6 + (lipRow - P.mouth + 6) * e0 + bump + sink * (G.H + 40 - lipRow), mouthY = P.mouth + packDY;
       { // a warm bloom that swells as the pack opens and settles once the cards are out
         const b = phase === 'pack' ? sm((pt - 0.7) / 0.4) : 1 - 0.65 * sm(pt / 1.1);
-        if (b > 0.01) { const R = 200 * Math.max(1, G.H / 360), bl = c.createRadialGradient(P.cx, P.mouth, 4, P.cx, P.mouth, R);
+        if (b > 0.01) { const R = 200 * Math.max(1, G.H / 360), bl = c.createRadialGradient(P.cx, mouthY, 4, P.cx, mouthY, R);
           bl.addColorStop(0, `rgba(${warm},${0.32 * b})`); bl.addColorStop(0.45, `rgba(${warm},${0.1 * b})`); bl.addColorStop(1, `rgba(${warm},0)`);
-          c.fillStyle = bl; c.fillRect(P.cx - R, P.mouth - R, R * 2, R * 2); }
+          c.fillStyle = bl; c.fillRect(P.cx - R, mouthY - R, R * 2, R * 2); }
       }
       // the title and 'Choose 1 card' sit clear of the cards' highest reach: a card's resting top, its gentle bob, a hover
       // lift (HOVER) and swell (4.5%), and the crest / gem on its frame's top (G.frameAbove)
@@ -806,17 +815,20 @@ G.PackScene = (kind, cards, o = {}) => {
         G.hit(0, 0, G.W, G.H, { click: () => { if (pt < OPEN) { pt = OPEN; if (!burst) { burst = true; spawnMotes(); } } } });
         return;
       }
-      { const e = sm(pt / 0.5); drawPackAt(c, t, 1, 1 - e, 0, -6 + e * P.ph * 0.55, 0, 1 - 0.12 * e, 1); } // the empty pack sinks away beneath the cards
+      if (sink < 1) drawPackAt(c, t, 1, 1, 0, packDY, 0, 1, 1); // the open pack stands under the row, then, empty, drops away
+      const lipC = G.packLip ? G.packLip(P.pw, P.ph) : [[0, 0], [P.pw, 0]], clipLip = () => { const lx = P.cx - P.pw / 2, ly = P.cy + packDY - P.ph / 2; c.beginPath(); c.moveTo(-50, -300); c.lineTo(G.W + 50, -300); c.lineTo(G.W + 50, ly + lipC[24][1]); for (let k = lipC.length - 1; k >= 0; k--) c.lineTo(lx + lipC[k][0], ly + lipC[k][1]); c.lineTo(-50, ly + lipC[0][1]); c.closePath(); c.clip(); };
       if (popS >= 0 && popS < (G.PACK_POP_T || 1) && G.drawPack) { // the cut strip finishes its flight where the pack stood (it falls on its own, not with the pack)
         const P2 = pack(); c.save(); c.translate(P2.cx, P2.cy - 6);
         G.drawPack(c, kind, -P2.pw / 2, -P2.ph / 2, P2.pw, P2.ph, t, { tear: 1, slash: 1, pop: popS / G.PACK_POP_T, stripOnly: true, jumbo: o.jumbo, elite: o.elite }); c.restore(); }
       if (flying) heads();
       cards.forEach((cd, i) => {
-        const t0 = 0.04 + i * STAG, u = (pt - t0) / FLY; if (u <= 0) return;
+        const ts = T0(i), t0 = ts + RISE, ur = Math.min(1, (pt - ts) / RISE), u = Math.max(0, (pt - t0) / FLY); if (ur <= 0) return;
         const e = G.ease(u), tx = x0 + i * (cw + gap) + cw / 2, settle = sm(u);
         const ty = 58 - UP + ch / 2 - lift[i] + Math.sin(t * 2 + i) * 1.5 * settle;
-        const sy0 = P.mouth + 22, cx = P.cx + (tx - P.cx) * e, cy = sy0 + (ty - sy0) * e - Math.sin(Math.PI * Math.min(1, u)) * 10; // rise out of the pack's mouth and fan out
-        const sc = 0.42 + 0.58 * back(u), rot = (1 - e) * (i - (n - 1) / 2) * 0.22, alpha = sm(u * 4);
+        const s0 = Math.min(1, P.pw * 0.84 / cw), er = 1 - (1 - ur) * (1 - ur), hh = ch * s0 / 2, inY = lipRow + hh + 6, outY = lipRow - hh - 5, sy0 = inY + (outY - inY) * er; // up out of the pack's mouth...
+        const cx = P.cx + (tx - P.cx) * e, cy = sy0 + (ty - sy0) * e - Math.sin(Math.PI * Math.min(1, u)) * 8; // ...and over to its place in the row
+        const sc = s0 + (1 - s0) * back(u), rot = Math.sin(Math.min(1, u) * Math.PI) * (i - (n - 1) / 2) * 0.07 + (1 - e) * (i % 2 ? 0.02 : -0.02) * ur, inside = ur < 1;
+        if (!cd._o) { cd._o = 1; G.Sfx.play('cardHover'); for (let k = 0; k < 5; k++) motes.push({ x: P.cx + (Math.random() - 0.5) * P.pw * 0.7, y: lipRow, vx: (Math.random() - 0.5) * 50, vy: -40 - Math.random() * 60, life: 0.5 + Math.random() * 0.5, max: 1.5, s: 1 }); }
         const fr = (pt - t0 - FLY * 0.62) / 0.34, flip = sm(fr);
         if (fr > 0 && !cd._s) { cd._s = 1; G.Sfx.play('cardPlace', { i }); }
         const sx = Math.max(0.04, Math.abs(Math.cos(flip * Math.PI))), front = flip > 0.5, sq = 1 + 0.07 * Math.sin(Math.PI * flip);
@@ -826,7 +838,7 @@ G.PackScene = (kind, cards, o = {}) => {
           c.save(); c.globalAlpha = Math.max(0, k) * (rar.idx >= 2 ? 0.9 : 0.55); c.shadowColor = rar.color; c.shadowBlur = 22; c.fillStyle = rar.color;
           c.fillRect(fx + 4, y + 4, cw - 8, ch - 8); c.restore(); }
         if (!settled) {
-          c.save(); c.globalAlpha = alpha; c.translate(cx, cy); c.rotate(rot); c.scale(sc * sx, sc * sq);
+          c.save(); if (inside) clipLip(); c.translate(cx, cy); c.rotate(rot); c.scale(sc * sx, sc * sq);
           if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else G.drawCardBack(c, -cw / 2, -ch / 2, cw, ch, col);
           c.restore();
         } else G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER, halo: front && rar.idx >= 3 ? rar.color : null });
@@ -837,6 +849,7 @@ G.PackScene = (kind, cards, o = {}) => {
       });
       drawMotes();
       if (G.handSel && G.handSel !== lastHS) sel = -1; lastHS = G.handSel; // picking a hand card to sell puts the pack's pick down
+      const clear = pt > GONE; // (the lines and buttons under the row wait until the pack has dropped away)
       if (sel >= 0 && !done) {
         const cd = cards[sel], def = G.cardDef(cd), ev = G.evolveTarget(cd);
         const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. ${G.input.ptype && G.input.ptype !== 'mouse' ? 'Hold' : 'Right-click'} the card to preview it.` : def.ability ? `${def.ability.name}: ${def.ability.desc}` : def.desc || '';
@@ -844,16 +857,16 @@ G.PackScene = (kind, cards, o = {}) => {
         // Take sits right under the chosen card, like Buy in the shop
         const tcx = x0 + sel * (cw + gap) + cw / 2, tbw = Math.min(cw, 96), tby = 58 - UP + ch + 6;
         G.button(c, 'Take', Math.round(tcx - tbw / 2), tby, tbw, 24, '#3d8b4a', () => take(cd), { size: 13 });
-      } else G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? 'Tap a card to choose it · press-and-hold for details' : 'Click a card to choose it · right-click for details', G.W / 2, 220 + BY, '#a098b0', 11, 'center');
+      } else if (clear) G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? 'Tap a card to choose it · press-and-hold for details' : 'Click a card to choose it · hover or right-click for details', G.W / 2, 220 + BY, '#a098b0', 11, 'center');
       const stripY = G.H - 78 - (Math.round(G.HAND_H * (G.CARD_K || 1)) - G.HAND_H), hsOn = !done && G.handSel && G.handSel._hx != null && RN.s.hand.concat(RN.s.spells).includes(G.handSel) ? G.handSel : null;
       const rowY = Math.min(248 + BY, stripY - 38); // Skip (and, with a hand card up for sale, Sell) always clear the collection box's rim
-      if (!o.free) { // centred below everything; when a hand card is picked to sell, its Sell button takes the spot above that card and Skip steps aside
+      if (!o.free && clear) { // centred below everything; when a hand card is picked to sell, its Sell button takes the spot above that card and Skip steps aside
         let kx = Math.round(G.W / 2 - 50); const hs = hsOn;
         if (hs) { const sx = Math.min(G.W - 84, Math.max(4, hs._hx + (G._handCW || G.HAND_W) / 2 - 40)); if (sx < kx + 100 + 6 && sx + 80 > kx - 6) kx = sx + 40 < G.W / 2 ? sx + 80 + 10 : sx - 10 - 100; }
         G.button(c, 'Skip', kx, rowY, 100, hsOn ? 22 : 24, '#7a4a3a', finish, { size: 12 }); }
       // your hand: tap a card to sell it while deciding (making room for the pick); no gems here
       if (done) G.drawHandStrip(c, t, G.H - 78, { onCard: () => {} });
-      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellY: rowY }); if (!G.handSel && phase !== 'pack') G.txt(c, 'Tap a card below to sell it', 16, Math.min(262 + BY, stripY - 22), '#8a8098', 9, 'left'); } // (the hint sits above the UNITS plate)
+      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellY: rowY }); if (!G.handSel && clear) G.txt(c, 'Tap a card below to sell it', 16, Math.min(262 + BY, stripY - 22), '#8a8098', 9, 'left'); } // (the hint sits above the UNITS plate)
     },
   };
 };

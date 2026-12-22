@@ -934,7 +934,9 @@ G.Battle = function (cfg) {
   }
   // ---------- grabs: a big brute (or a dragon's jaws) snatches a small enemy, shakes it, then slams it into the ground ----------
   // If the slam would kill it outright (the same overkill rule as kill(): a blow of 90% of its max health) the victim is
-  // raised high and SPIKED into the dirt, blowing it apart; otherwise it is flung away and lands stunned.
+  // raised high and SPIKED into the dirt, blowing it apart. Otherwise it is thrown only at someone worth hitting with it (an
+  // archer or caster out of the brute's reach, or a knot of its friends: throwTarget), and with nobody like that about, it is
+  // slammed down just in front of the brute. Thrown or slammed, it lies stunned where it lands (G.THROWN_STUN).
   const GRABBERS = new Set(['ogre', 'hill_giant', 'frost_giant', 'fire_giant', 'storm_giant', 'forest_troll', 'cyclops', 'yeti', 'minotaur', 'skeleton_minotaur', 'balor', 'ent', 'colossus',
     'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king']);
   const canGrab = (u, v) => !rngd(u) && !u.grab && !(u.grabCD > 0) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct'))
@@ -945,6 +947,15 @@ G.Battle = function (cfg) {
     const eff = amt * buff(u, 'atk') * (1 - poisonWeak(u)) * (1 - arm / 100) * (crit || 1) * (type ? 1 - resistOf(v, type) : 1) * (1 - (v.dmgRed || 0));
     return eff >= v.hp && eff / v.maxhp >= 0.9;
   }
+  G.THROWN_STUN = G.THROWN_STUN || 0.9;
+  function throwTarget(u, v) { // who the held victim is worth throwing at: { x, y, u } or null
+    let best = null, bs = 0; const near = u.range + u.rad + 26, far = 170 + u.rad * 2;
+    for (const w of B.units) { if (w === v || !w.alive || w.gone || w.team !== v.team || w.held || w.swallowed || flying(w) || w.alt > 6 || w.z > 6 || w.invis > 0) continue;
+      const d = dist(u, w); if (d < near || d > far) continue; let q = rngd(w) || w.def.kite || w.def.heal ? 3 : 0, c = 0;
+      for (const o of B.units) if (o !== w && o !== v && o.alive && !o.gone && o.team === w.team && !flying(o) && Math.hypot(o.x - w.x, o.y - w.y) < 22 + o.rad) c++;
+      if (c >= 3 && d < 110 + u.rad) q += 1 + Math.min(4, c) * 0.4; if (!q) continue; // (a lone fighter further off isn't worth it)
+      if (Math.sign(w.x - u.x) !== u.grab.face) q -= 0.8; q -= d / far; if (q > bs) { bs = q; best = w; } }
+    return best && { x: best.x, y: best.y, u: best }; }
   function startGrab(u, v, p) {
     const g = { by: u, v, t: 0, ph: 'lift', face: Math.sign(v.x - u.x) || u.face, dmg: p.dmg, crit: p.crit, z0: v.z, x: 0, z: v.z,
       jaws: G.bodyOf(u.def, u.spr) === 'quad', hold: 0.5 + R() * 0.25 };
@@ -970,17 +981,17 @@ G.Battle = function (cfg) {
     else if (g.ph === 'hold') { // shake it like a rag doll; a flyer carries it up as it does
       g.x = bx + Math.sin(g.t * 38) * 2; g.z = bz + Math.cos(g.t * 31) * 1.5; u.swing = 0.2; if (u.def.fly && u.alt > 3) u.alt += dt * 14;
       if (R() < dt * 6) FX.blood(v.x, v.y, v.z + v.spr.h * 0.4, 2, g.face, v);
-      if (g.t >= g.hold) { g.ph = g.spike ? 'raise' : 'throw'; g.t = 0; }
+      if (g.t >= g.hold) { if (!g.spike && !g.swarm) { g.at = throwTarget(u, v); if (g.at) g.face = u.face = Math.sign(g.at.x - u.x) || g.face; } g.ph = g.spike || !(g.swarm || g.at) ? 'raise' : 'throw'; g.t = 0; }
     } else if (g.ph === 'raise') { const k = Math.min(1, g.t / 0.16); g.x = bx * (1 - 0.3 * k); g.z = bz + 12 * k; u.swing = 0.2; if (g.t >= 0.16) { g.ph = 'slam'; g.t = 0; S.play('swish'); } }
     else if (g.ph === 'slam') { const k = Math.min(1, g.t / 0.09); g.x = bx * (0.7 + 0.55 * k); g.z = (bz + 12) * (1 - k); u.swing = 0.08; if (g.t >= 0.09) grabSlam(u, g); }
     else if (g.ph === 'throw') grabThrow(u, g);
   }
-  function grabSlam(u, g) { // SPIKED: driven into the ground in front, blown apart on impact
+  function grabSlam(u, g) { // driven into the ground just in front; SPIKED (g.spike), it is blown apart on impact, otherwise it lies there stunned
     const v = g.v, x = u.x + g.x, y = u.y + 1; u.grab = null; v.held = null; v.x = x; v.y = y; v.z = 0; v.alt = 0; clampU(v);
     B.shake = Math.max(B.shake, u.big ? 8 : 5); FX.dust(v.x, v.y, 16); B.rings.push({ x: v.x, y: v.y, r: 2, R: 18 + u.rad * 0.4, t: 0.3, c: '#e0cfa8' });
     T.crater(v.x, v.y, 4 + u.rad * 0.15); T.trample(v.x, v.y, 8, 1); S.play('thud');
-    const eff = damage(u, v, g.dmg, { crit: g.crit, type: u.def.dmgType, explode: true }); onBasicHit(u, v, eff);
-    if (v.alive) { v.z = 1; v.vz = 70; v.vx = g.face * 20; v.stun = Math.max(v.stun, 0.8); }
+    const eff = damage(u, v, g.dmg, { crit: g.crit, type: u.def.dmgType, explode: !!g.spike }); onBasicHit(u, v, eff);
+    if (v.alive) { v.z = 1; v.vz = 45; v.vx = g.face * 12; v.stun = Math.max(v.stun, G.THROWN_STUN); } // (a small bounce)
     u.swing = 0.12;
   }
   // ---------- sky snatch (the Roc): swoop on a small ground enemy, carry it up helpless, drop it from a height ----------
@@ -1037,10 +1048,11 @@ G.Battle = function (cfg) {
     for (const w of B.units) if (w !== v && w.alive && !w.gone && w.team === v.team && !flying(w) && w.z < 6 && dist(v, w) < R0 + w.rad) {
       damage(src, w, dmg, { knock: 30 }); if (w.alive) stunU(w, 0.35); }
   }
-  function grabThrow(u, g) { // flung away: takes the blow, sails, lands stunned (or dies in the air and falls limp)
+  function grabThrow(u, g) { // hurled at someone: takes the blow, sails, crashes into them and lies stunned (or dies in the air and falls limp)
     const v = g.v; u.grab = null; v.held = null; v.x = u.x + g.x; v.z = Math.max(1, g.z); v.vx = g.face * (85 + u.rad * 2); v.vz = 85; v.vy = (R() - 0.5) * 20; clampU(v); v.tossBy = u;
     if (g.swarm) { const vz = 60, tf = (vz + Math.sqrt(vz * vz + 640 * v.z)) / 320; v.vz = vz; v.vx = (g.swarm.x - v.x) / tf; v.vy = (g.swarm.y - v.y) / tf; } // a swarm throw: hurled down into the thick of its friends
-    v.stun = Math.max(v.stun, 0.55); S.play('swish'); u.swing = 0.12;
+    else if (g.at) { const w = g.at.u && g.at.u.alive ? g.at.u : g.at, d = Math.hypot(w.x - v.x, w.y - v.y), vz = 70 + Math.min(50, d * 0.3), tf = (vz + Math.sqrt(vz * vz + 640 * v.z)) / 320; v.vz = vz; v.vx = (w.x - v.x) / tf; v.vy = (w.y - v.y) / tf; }
+    v.stun = Math.max(v.stun, G.THROWN_STUN); S.play('swish'); u.swing = 0.12;
     const eff = damage(u, v, g.dmg, { crit: g.crit, type: u.def.dmgType }); onBasicHit(u, v, eff);
   }
   // ---------- swarm sweeps: a big melee unit mobbed by several smaller foes trades its single blow for one that hits them all ----------
@@ -1179,7 +1191,7 @@ G.Battle = function (cfg) {
       if (u.throwA && !u.throwA.done) u.throwA = null; // knocked off its feet mid-throw
       u.z += u.vz * dt; u.vz -= 320 * dt; u.x += u.vx * dt; u.y += u.vy * dt; clampU(u);
       if (u.z <= 0) { const hard = u.vz < -140, imp = -u.vz; u.z = 0; u.vz = 0; u.vx *= 0.3; u.vy *= 0.3; FX.dust(u.x, u.y, hard ? 10 : 3);
-        if (u.tossBy) { const by = u.tossBy; u.tossBy = null; tossLand(u, by, imp); } // thrown: it lands on its friends
+        if (u.tossBy) { const by = u.tossBy; u.tossBy = null; stunU(u, G.THROWN_STUN); tossLand(u, by, imp); } // thrown: it lands on its friends, and lies there stunned
         if (hard) { damageTick(u, u.maxhp * 0.12); B.shake = Math.max(B.shake, u.big ? 8 : 2); if (u.heavy) T.crater(u.x, u.y, u.rad * 0.6); }
         if (u.fall) fallLand(u); // dropped from a great height by a Roc
         if (u.leapMul) {

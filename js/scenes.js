@@ -398,7 +398,7 @@ G.BattleScene = (kind, col = 0) => {
   // fight), hover / hold one for its details and current health; drag to pan, zoom as in the fight; Back brings the box back
   function drawView(c, t) {
     const a = Math.max(0, 1 - (G.time - (res.vt || 0)) / 0.25); if (a > 0) { c.fillStyle = `rgba(8,4,10,${(0.62 * a).toFixed(3)})`; c.fillRect(0, 0, G.W, G.H); }
-    const touch = G.input.ptype && G.input.ptype !== 'mouse', msg = touch ? 'Hold a unit for its details · drag to pan, pinch to zoom' : 'Right-click a unit for its details · drag to pan, scroll to zoom';
+    const touch = G.input.ptype && G.input.ptype !== 'mouse', msg = touch ? 'Hold a unit for its details · drag to pan, pinch to zoom' : 'Hover or right-click a unit for its details · drag to pan, scroll to zoom';
     c.font = `700 9px ${G.FONT}`; const mw = c.measureText(msg).width + 14; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(Math.round(G.W / 2 - mw / 2), 38, Math.round(mw), 13); G.txt(c, msg, G.W / 2, 44.5, '#e0d8ea', 9, 'center');
     const bw = 150, bx = Math.round(Math.max(6, Math.min(G.W / 2 - bw / 2, G.W - statsPW() * (ST.slide || 0) - bw - 12)));
     G.button(c, res.won ? 'Back to results' : 'Back', bx, FH - 36, bw, 28, '#3d8b4a', () => { view = false; res.back = G.time; G.Sfx.play('cardSelect'); }, { size: 13 });
@@ -716,8 +716,9 @@ G.ShopArt = (() => {
     R(c, bx + 1, by - 1, bw - 2, bh + 2, O); R(c, bx - 1, by + 1, bw + 2, bh - 2, O); R(c, bx, by, bw, bh, O);
     R(c, bx + 1, by, bw - 2, bh, F); R(c, bx, by + 1, bw, bh - 2, F); R(c, bx + 1, by + bh - 2, bw - 2, 1, '#e0d0a8');
     const tx = Math.round(Math.max(bx + 5, Math.min(bx + bw - 12, tipX - 4)));
-    for (let k = 0; k <= 4; k++) { const ww = 8 - 2 * k; R(c, tx + k - 1, by + bh + k - 1, ww + 2, 1, O); if (ww > 0) R(c, tx + k, by + bh + k - 1, ww, 1, k ? F : '#e0d0a8'); }
-    R(c, tx + 3, by + bh + 4, 2, 1, O);
+    // the pointed part: two stepped shapes, each filled in one go (row by row left hairlines across it on fractional screen scales)
+    const point = (x, y, w, n, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < n; k++) { c.lineTo(x + k, y + k); c.lineTo(x + k, y + k + 1); } for (let k = n - 1; k >= 0; k--) { c.lineTo(x + w - k, y + k + 1); c.lineTo(x + w - k, y + k); } c.closePath(); c.fill(); };
+    point(tx - 1, by + bh - 1, 10, 5, O); R(c, tx + 3, by + bh + 3, 2, 2, O); c.fillStyle = F; c.fillRect(tx, by + bh - 3, 8, 2.5); point(tx, by + bh - 1, 8, 4, F);
     c.font = `700 ${fs}px ${G.FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#3a2414';
     let left = shown; lines.forEach((ln, i) => { if (left <= 0) return; c.fillText(ln.slice(0, left), bx + 6, by + 4 + i * lh + lh / 2); left -= ln.length + 1; });
     c.restore();
@@ -836,7 +837,7 @@ G.ShopArt = (() => {
 G.ShopScene = (opts = {}) => {
   const RN = G.Run, s = RN.s; if (!s.shop) RN.newShop(false);
   s.resumeShop = true; RN.save(); G.townMusic();
-  let flip = 1, pick = null, calm = null; // tap a slot to select it (Buy appears), hover / hold for details; calm: the one just put down
+  let flip = 1, pick = null; // tap a slot to select it (Buy appears), hover / hold for details
   const rel = { y: 0, max: 0, n: -1, box: [0, 0, 0, 0] }; // the relic window in the sidebar: how far it is scrolled, and how far it can be
   const relicPick = { relic: true }; // pick === relicPick: the shop's relic is selected
   let peek = null; // the Map button opens a read-only look at this stage's node map, to plan the route
@@ -964,11 +965,12 @@ G.ShopScene = (opts = {}) => {
         const tw = Math.min(room, Math.ceil(c.measureText(txt).width) + 6), ty = yy + fb + 1.5; c.fillStyle = 'rgba(14,8,16,0.92)'; c.fillRect(Math.round(x + cw / 2 - tw / 2), ty, tw, 11); G.txt(c, txt, x + cw / 2, ty + 5.5, col, fs, 'center', false, true); };
       const sold = (x, y) => { c.fillStyle = 'rgba(10,6,8,0.35)'; c.fillRect(x, y, cw, ch); c.strokeStyle = 'rgba(255,240,200,0.3)'; c.setLineDash([3, 3]); c.strokeRect(x + 0.5, y + 0.5, cw, ch); c.setLineDash([]); G.txt(c, 'SOLD', x + cw / 2, y + ch / 2, '#d8c8b0', 12, 'center', true, true); };
       const shadow = (x, y) => { c.fillStyle = 'rgba(0,0,0,0.32)'; c.fillRect(x + 3, y + ch - 1, cw - 6, 3); };
-      const glowSel = (x, y) => { c.save(); c.shadowColor = '#fff6c0'; c.shadowBlur = 12; c.fillStyle = 'rgba(255,246,192,0.32)'; c.fillRect(x + 2, y + 2, cw - 4, ch - 4); c.restore(); };
-      const toggle = (on, pk) => () => { if (on) { calm = pick; pick = null; G.Sfx.play('cardSelect'); } else pk(); }; // (put down: it settles back to its resting spot)
-      // hover lifts a shelf item a little (mouse only: touch has no hover); the chosen one sits higher. One just put down stays
-      // at rest until the pointer leaves it, so unselecting visibly sets it back down
-      const lift = (it, x, on) => { const ov = G.over(x, y2, cw, ch); if (calm === it && !ov) calm = null; const hov = ov && calm !== it && G.input.ptype !== 'touch'; return { hov, py: y2 - (on ? 6 : hov ? 2 : 0) }; };
+      const toggle = (on, pk) => () => { if (on) { pick = null; G.Sfx.play('cardSelect'); } else pk(); };
+      // everything on the table is picked up just like the cards are: the same lift, tilt toward the pointer, shadow, sounds and white
+      // edge when chosen (js/ui.js G.liftFx)
+      const lay = (key, x, on, paint) => G.liftFx(c, key, x, y2, cw, ch, { sel: on, liftPx: 8 }, null, (c2, X, Y) => { if (on) { c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeRect(X + 1, Y + 1, cw - 2, ch - 2); } paint(c2, X, Y); });
+      const packUp = (p, x, on, o) => G.liftFx(c, p, x, y2, cw, ch, { sel: on, liftPx: 8 }, G.packPath(cw, ch), (c2, X, Y) => { G.drawPack(c, p.kind, X, Y, cw, ch, t, Object.assign({ sel: on }, o));
+        if (o.jumbo) { c.save(); c.translate(X + cw / 2, Y + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = o.elite ? '#c070ff' : '#ffc531'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, o.elite ? '#2a0a3a' : '#3a1a00', 8, 'center', false, true); c.restore(); } });
       // the shelf: the cards (elite: its 3-4 elite cards, centred)
       const cards = sh().slots.filter((o) => o.card), items = sh().slots.filter((o) => o.item);
       cards.forEach((sl, i) => {
@@ -992,11 +994,10 @@ G.ShopScene = (opts = {}) => {
         items.forEach((sl, i) => {
           const x = col(i), it = sl.item;
           if (sl.sold) { sold(x, y2); return; }
-          const on = pick === sl, { hov, py } = lift(sl, x, on), pk = () => { pick = sl; G.Sfx.play('cardSelect'); picked(sl.price, RN.itemInfo(it).name); };
-          shadow(x, y2); if (on) glowSel(x, py);
-          G.drawItem(c, it, x, py, cw, ch, t);
-          if (it.type === 'relic') G.wrap(c, G.RELICS[it.id].name, x + cw / 2, py + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center');
-          else tag(x, py, it.type === 'gem' ? G.gemInfo(it.rarity).name.toUpperCase() : 'MUSTER', it.type === 'gem' ? G.gemInfo(it.rarity).color : '#9ac8ff');
+          const on = pick === sl, pk = () => { pick = sl; G.Sfx.play('cardSelect'); picked(sl.price, RN.itemInfo(it).name); };
+          shadow(x, y2); lay(sl, x, on, (c2, X, Y) => { G.drawItem(c, it, X, Y, cw, ch, t);
+            if (it.type === 'relic') G.wrap(c, G.RELICS[it.id].name, X + cw / 2, Y + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center');
+            else tag(X, Y, it.type === 'gem' ? G.gemInfo(it.rarity).name.toUpperCase() : 'MUSTER', it.type === 'gem' ? G.gemInfo(it.rarity).color : '#9ac8ff'); });
           G.hit(x, y2, cw, ch, { info: { item: it }, click: toggle(on, pk) });
           plate(x, y2, sl.price, on, () => { pick = null; buyItem(sl); }, pk);
         });
@@ -1006,10 +1007,8 @@ G.ShopScene = (opts = {}) => {
         eps.forEach((p, i) => {
           const pn = (p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + 2, x = Math.round(pcol(i));
           if (p.sold) { sold(x, y2); return; }
-          const on = pick === p, { hov, py } = lift(p, x, on), pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
-          shadow(x, y2); if (on) glowSel(x, py);
-          G.drawPack(c, p.kind, x, py, cw, ch, t, { hover: hov || on, jumbo: true, elite: true });
-          c.save(); c.translate(x + cw / 2, py + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = '#c070ff'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, '#2a0a3a', 8, 'center', false, true); c.restore();
+          const on = pick === p, pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
+          shadow(x, y2); packUp(p, x, on, { jumbo: true, elite: true });
           const buy = () => { if (s.money < p.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= p.price; p.sold = true; s.snikDry = 0; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, true, 'elite'), { jumbo: true, elite: true, after: () => G.go(G.ShopScene({ special: true, back: 'pack' })) })); };
           G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
@@ -1020,20 +1019,16 @@ G.ShopScene = (opts = {}) => {
         if (plq) { ART.plaque(c, col(0) + cw / 2, y2 - 13, 'RELIC'); if (np) ART.plaque(c, (packX(0) + packX(np - 1) + cw) / 2, y2 - 13, 'BOOSTER PACKS'); }
         { const x = col(0), rid = sh().relic, rp = sh().relicPrice || 20;
           if (rid) {
-            const r = G.RELICS[rid], on = pick === relicPick, { hov, py } = lift(relicPick, x, on), pk = () => { pick = relicPick; G.Sfx.play('cardSelect'); picked(rp, r.name); };
-            shadow(x, y2); if (on) glowSel(x, py);
-            G.drawRelic(c, r, x, py, cw, ch, t); G.wrap(c, r.name, x + cw / 2, py + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center');
+            const r = G.RELICS[rid], on = pick === relicPick, pk = () => { pick = relicPick; G.Sfx.play('cardSelect'); picked(rp, r.name); };
+            shadow(x, y2); lay(relicPick, x, on, (c2, X, Y) => { G.drawRelic(c, r, X, Y, cw, ch, t); G.wrap(c, r.name, X + cw / 2, Y + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center'); });
             G.hit(x, y2, cw, ch, { info: { relic: rid }, click: toggle(on, pk) });
             plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= rp; s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); sold('relic', { jingle: true }); }, pk);
           } else sold(x, y2); }
         sh().packs.forEach((p, i) => {
           const pn = (p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (p.jumbo ? 2 : 0), x = Math.round(packX(i));
           if (p.sold) { sold(x, y2); return; }
-          const on = pick === p, { hov, py } = lift(p, x, on), pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
-          shadow(x, y2); if (on) glowSel(x, py);
-          if (G.drawPack) G.drawPack(c, p.kind, x, py, cw, ch, t, { hover: hov || on, jumbo: p.jumbo });
-          else G.drawCardBack(c, x, py, cw, ch, p.kind === 'spell' ? '#3d6bff' : '#c0402a', '');
-          if (p.jumbo) { c.save(); c.translate(x + cw / 2, py + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = '#ffc531'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, '#3a1a00', 8, 'center', false, true); c.restore(); }
+          const on = pick === p, pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
+          shadow(x, y2); packUp(p, x, on, { jumbo: p.jumbo });
           const buy = () => { if (s.money < p.price) return; if (keepOne()) return; s.money -= p.price; p.sold = true; s.snikDry = 0; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, p.jumbo), { jumbo: p.jumbo, after: () => G.go(G.ShopScene({ back: 'pack' })) })); };
           G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
