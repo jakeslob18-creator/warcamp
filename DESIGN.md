@@ -779,6 +779,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - the last units after the hydra: the ent, the mound, the Gorgebloom, the great birds, demons' final pass; what is picked up is held in the hands (js/props.js G.Hold)
 - the old turning code is gone (js/turn.js, js/eight/giants.js): js/wings.js only answers who flies on wings
 
+## v0.9.35
+- the great bosses' second pass: the hydra's full range of light; the spider queen's legs straight again
+- run difficulty set anew around the shop and relic update (work/BALANCE_NOTES.md)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

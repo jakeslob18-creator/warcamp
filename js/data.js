@@ -147,13 +147,13 @@ G.RELICS = {
   // --- battle ---
   roughstone:  { name: 'Rough Whetstone', grade: 'lesser', desc: 'All your units deal +7% damage.', icon: 'x_rough' },
   whetstone:   { name: 'Whetstone', grade: 'greater', from: 'roughstone', desc: 'All your units deal +15% damage.', icon: 'r_stone' },
-  bandage:     { name: 'Roll of Bandages', grade: 'lesser', desc: 'Your units regenerate 0.7% max HP per second.', icon: 'x_bandage' },
+  bandage:     { name: 'Roll of Bandages', grade: 'lesser', desc: 'Your units regenerate 0.9% max HP per second.', icon: 'x_bandage' },
   fieldmedic:  { name: 'Field Medic', grade: 'greater', from: 'bandage', desc: 'Your units regenerate 1.5% max HP per second.', icon: 'medkit' },
   warhorn:     { name: 'War Horn', desc: 'Your units deal +25% damage for the first 8s of each battle.', icon: 'horn' },
   ironskin:    { name: 'Ironbark Salve', grade: 'lesser', desc: 'All your units +6 armor.', icon: 'salve' },
   caltrops:    { name: 'Bag of Caltrops', grade: 'lesser', desc: 'Enemies on foot are 40% slower for the first 5s of each battle.', icon: 'x_caltrops' },
   chalice:     { name: 'Blood Chalice', desc: 'Your units heal for 7% of the damage they deal.', icon: 'x_chalice' },
-  glassball:   { name: 'Glass Cannonball', desc: 'Your units deal +30% damage but have 15% less health.', icon: 'x_glass' },
+  glassball:   { name: 'Glass Cannonball', desc: 'Your units deal +30% damage but have 10% less health.', icon: 'x_glass' },
   thunderstone:{ name: 'Thunderstone', desc: 'Every 6s in battle a bolt of lightning strikes an enemy. It grows with every stage.', icon: 'x_thunder' },
   feather:     { name: 'Ember Feather', desc: 'Once per battle, your first unit to fall rises again at half health.', icon: 'x_feather' },
 };

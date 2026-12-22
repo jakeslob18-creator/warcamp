@@ -37,7 +37,7 @@ G.ELITE_PACK_PRICE = { unit: 18, spell: 15 }; // (a plain jumbo is $7; an epic c
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
 // the enemy curve by difficulty d (stage + column / 7): army budget = base + per·d (+1 at a fortress); each enemy is tier 2
 // with chance t2·d and tier 3 with chance t3·(d − t3from); the army's leader is tier 1 + floor(d / leaderStep)
-G.ENEMY_CURVE = { base: 1.8, per: 1.46, t2: 0.22, t3: 0.13, t3from: 3, leaderStep: 3.6, rar: 0.6 }; // rar: how fast rarer enemies come in (1 + floor(rar x d): rares from the middle of 1-2, epics from 2-1). v0.9.33: rar 0.9 -> 0.6, t2 0.35 -> 0.22, leaderStep 3 -> 3.6: a tier-2 epic in a regular 1-3 fight was what broke armies of tiered-up commons
+G.ENEMY_CURVE = { base: 1.8, per: 1.46, t2: 0.22, t3: 0.17, t3from: 4.5, leaderStep: 3.6, rar: 0.6 }; // rar: how fast rarer enemies come in (1 + floor(rar x d): rares from the middle of 1-2, epics from 2-1). v0.9.33: rar 0.9 -> 0.6, t2 0.35 -> 0.22, leaderStep 3 -> 3.6, tier 3 only from the end of 2-2 (t3from 3 -> 4.5, t3 0.13 -> 0.17, about as many as before by 3-3): a tier-2 epic in a regular 1-3 fight was what broke armies of tiered-up commons
 // // v0.9.26: was base 1.5, per 2.1; your team grows by 2 a stage instead of 3, and the enemy's budget keeps the same share of it. v0.9.16 (rarer epics and up for the player): was per 2.4, t3 0.3, leaderStep 2. v0.9.17: t3 0.15 -> 0.13 (legendaries and mythics carry less health now, so late teams are a little lighter)
 // what a unit counts for in an enemy army's budget: its cost, or its armyCost (money units take little of YOUR team, but fight like units of their old cost)
 G.armyCost = (u) => u.armyCost || u.cost;
@@ -305,7 +305,7 @@ G.Run = (() => {
       if (kind === 'boss' && G.BOSS_WAVES && G.BOSS_WAVES[st] && RN.bossWave) return G.bossWaveArmy(RN.bossWave(st));
       // fortress: only slightly bigger army; its leader is one rarity step higher
       const maxRar = Math.min(5, 1 + Math.floor(d * (G.ENEMY_CURVE.rar || 0.9)));
-      const EC = G.ENEMY_CURVE; let budget = EC.base + d * EC.per + (kind === 'elite' ? 1 : 0);
+      const EC = G.ENEMY_CURVE; let budget = (EC.base + d * EC.per + (kind === 'elite' ? (st ? 1 : 0.5) : 0)) * (d < 0.2 ? 0.7 : 1); // (the very first fight: a single cheap squad)
       // themed to the land (js/bosswaves.js): most picks from the biome's own creatures, a few strays from elsewhere, and
       // never one the land forbids (no angels in hell, no demons in the first world...)
       const bk = G.BIOME_KEYS[st] || 'forest', themed = !!(G.BIOME_THEME && G.BIOME_THEME[bk]);
@@ -329,7 +329,7 @@ G.Run = (() => {
         [['white_dragon', 'frost_giant', 'ice_golem'], 2], [['lava_golem', 'fire_giant', 'red_dragon'], 3], [['cerberus', 'chain_devil', 'black_dragon'], 3], [['necromancer', 'black_dragon'], 3], [['balor', 'black_dragon'], 1]];
       const bossPick = () => { if (st >= G.BIOMES.length - 1 && G.UNITS.orcus) return { id: 'orcus', tier: 1 }; /* the final boss (js/units/orcus.js) */ const [ids, tier] = bossByStage[st] || bossByStage[0]; const id = ids.find((k) => G.UNITS[k]) || 'forest_troll'; return { id, tier: G.UNITS[id] && G.UNITS[id].rarity === 'mythic' ? 1 : tier }; };
       if (kind === 'boss') { const b = bossPick(); army.push({ card: { id: b.id, kind: 'unit', tier: b.tier, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 }); }
-      else if (st > 0 || col >= 3 || kind === 'elite') {
+      else if (st > 0 || col >= 5 || kind === 'elite') { // (a leader from 1-1's last stops on; was from its third)
         const lr = Math.min(kind === 'elite' ? 4 : 3, maxRar + (kind === 'elite' ? 1 : 0)), lo = Math.min(kind === 'elite' ? 3 : 2, lr - 1);
         const bp0 = Object.values(G.UNITS).filter((u) => !u.hidden && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && G.armyCost(u) >= 2 && !(themed && G.themeDenied(bk, u)));
         const bh = themed ? bp0.filter((u) => G.themeHome(bk, u)) : [], bp = bh.length && rnd() >= G.THEME_OFF / 2 ? bh : bp0; // the leader: one of the land's own, nearly always

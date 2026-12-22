@@ -141,7 +141,11 @@
     goblin_moneylender: { hp: 72, atk: 11.5, tierMul: [1, 1.6, 2.7] },
     coin_baron: { hp: 240, atk: 20, tierMul: [1, 1.6, 2.7] },
     coinheart_golem: { hp: 450, atk: 31, armor: 35, tierMul: [1, 1.6, 2.7] },
-    chain_queen2: { hp: 900, atk: 47 }, // (v0.9.33, teams of 22 instead of 30: was 1230 / 60)
+    // the final bosses' first forms (v0.9.33, for teams of 22 instead of 30: Orcus and Vharzul were 1500 / 58, Vexhara 1900 / 62)
+    orcus: { hp: 1000, atk: 41 },
+    vharzul: { hp: 1050, atk: 44 },
+    chain_queen: { hp: 1350, atk: 46 },
+    chain_queen2: { hp: 760, atk: 39 }, // (v0.9.33, teams of 22 instead of 30: was 1230 / 60)
   };
   for (const id in XT) { const d = G.UNITS[id]; if (d) Object.assign(d, XT[id]); }
   // ===== /cross-tier =====
@@ -289,14 +293,14 @@
     red_dragon: { atk: [30, 47, 88], hp: [255, 363, 928] },
     white_dragon: { atk: [33, 52, 95], hp: [255, 363, 928] },
     green_dragon: { atk: [31, 48, 88], hp: [255, 363, 928] },
-    blue_dragon: { atk: [33, 52, 95], hp: [255, 363, 928] },
+    blue_dragon: { atk: [33, 52, 88], hp: [255, 363, 928] }, // (T3 was 95: 80-88% of the duels on the repainted pictures)
     black_dragon: { atk: [33, 51, 94], hp: [255, 363, 928] },
   };
   G.BREATH_POWER = {
-    red_dragon: [0.9, 0.85, 0.85],
-    white_dragon: [0.96, 0.95, 0.97],
+    red_dragon: [1.25, 1.35, 0.85], // (T1 / T2 were 0.9 / 0.85: 19 / 16% of the duels once the others' new claws reached further)
+    white_dragon: [0.85, 0.75, 0.75], // (was 0.96 / 0.95 / 0.97: 56 / 66 / 83%)
     green_dragon: [1.1, 1.02, 1.2],
-    blue_dragon: [1.15, 1.03, 1.1],
+    blue_dragon: [0.85, 1.03, 0.7], // (was 1.15 / 1.03 / 1.1: 59 / 44 / 88%)
     black_dragon: [1.7, 2, 1.6],
   };
   G.breathPower = (u, T) => { const f = G.BREATH_POWER[u && u.def && u.def.id]; return f ? f[Math.max(1, Math.min(3, T || 1)) - 1] : 1; };
@@ -339,13 +343,23 @@
   // equal team size, brought back (win rates T1 / T2 / T3 before -> after in BALANCE_NOTES.md, REACH).
   const RCX = {
     wolves: { tierMul: [0.92, 1.29, 1.4] }, // was [1, 1.37, 1.841]: 64 / 68 / 90%
-    brown_bear: { tierMul: [1.06, 1.84, 2.92] }, // was the default: 31 / 17 / 19%
-    brood_wyrm: { tierMul: [0.91, 1.46, 2.27] }, // was [0.82, 1.414, 2.391]: 29 / 40 / 73%
-    giant_crocodile: { tierMul: [0.8, 1.334, 2.088] }, // was 0.835 at T1: 69%
-    storm_giant: { tierMul: [0.92, 1.56, 2.85] }, // was [1, 1.777, 2.85]: 70 / 78 / 55%
-    spider_queen: { tierMul: [0.892, 1.49, 2.35] }, // was 1.567 at T2: 69%
+    brown_bear: { tierMul: [1.1, 1.92, 2.92] }, // was the default: 31 / 17 / 19%
+    brood_wyrm: { tierMul: [0.95, 1.55, 2.38] }, // was [0.82, 1.414, 2.391]: 29 / 40 / 73%
+    giant_crocodile: { tierMul: [0.825, 1.334, 2.088] }, // was 0.835 at T1: 69%
+    storm_giant: { tierMul: [0.865, 1.51, 2.85] }, // was [1, 1.777, 2.85]: 70 / 78 / 55%
+    spider_queen: { tierMul: [0.892, 1.49, 2.7] }, // was 1.567 at T2: 69%
   };
-  RCX.goblin_king = { tierMul: [1.05, 1.48, 2.2] }; // was 1 at T1: 31%
+  RCX.goblin_king = { tierMul: [1.07, 1.5, 2.37] }; // was [1, 1.48, 2.2]: 31% at T1, 28% at T3
+  Object.assign(RCX, { // measured again on the repainted pictures (22 Dec), whose claws, wings and clubs reach further
+    goblin_chieftain: { tierMul: [1.07, 1.41, 2.28] }, // was [1.097, 1.706, 2.6]: 63 / 82 / 65%
+    hill_giant: { tierMul: [0.76, 1.29, 2.32] }, // was [0.815, 1.442, 2.5]: 66 / 79 / 65%
+    minotaur: { tierMul: [0.926, 1.64, 2.87] }, // was [0.926, 1.537, 2.5]: 57 / 35 / 21%
+    wyvern: { tierMul: [0.92, 1.52, 2.4] }, // was the default: 69 / 63 / 60%
+    yeti: { tierMul: [0.925, 1.43, 2.09] }, // was [0.9, 1.338, 1.95]: 42 / 35 / 35%
+    fire_giant: { tierMul: [0.68, 1.19, 1.9] }, // was [0.721, 1.214, 2.005]: 65 / 56 / 62%
+    planetar: { tierMul: [0.8, 1.41, 2.15] }, // was [0.951, 1.588, 2.4]: 78 / 66 / 70%
+    wyvern_rider: { tierMul: [0.93, 1.61, 3.4] }, // was [1, 1.778, 3.1]: 59 / 63 / 34%
+  });
   for (const id in RCX) { const d = G.UNITS[id]; if (d) Object.assign(d, RCX[id]); }
   // ===== /REACH =====
   // v0.9.1: at common and uncommon, squads (2+ bodies) outclassed single units of the same rarity (dire wolves shredding the

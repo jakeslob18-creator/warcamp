@@ -5,7 +5,7 @@
 (() => {
   const S = G.SPECIES_RELICS = {
     fusebox:    { race: 'Goblins', name: 'Box of Short Fuses', desc: 'Goblins go out with a bang: each one that falls blows up for 2.5x its attack.' },
-    bloodtusk:  { race: 'Orcs', name: 'Bloodied Tusk', desc: 'Orcs refuse to die: the first deadly blow leaves an Orc at 1 HP, and nothing can kill it for 2.5s.' },
+    bloodtusk:  { race: 'Orcs', name: 'Bloodied Tusk', desc: 'Orcs refuse to die: the first deadly blow leaves an Orc at 1 HP, and nothing can kill it for 1.2s.' },
     realmoath:  { race: 'Humans', name: 'Oath of the Realm', desc: 'Humans +15% health and +15% damage.' },
     moonring:   { race: 'Elves', name: 'Moonstone Ring', desc: 'Elves attack 20% faster, and their bows and spells reach 25% farther.' },
     dragoneye:  { race: 'Dragonkind', name: 'Dragon Eye', desc: 'Dragonkind +15% damage, and they start every battle with half their mana.' },
@@ -15,7 +15,7 @@
     contract:   { race: 'Demons', name: 'Infernal Contract', desc: 'With a Demon on the field, enemies that die burning burst into flames and set those beside them alight.' },
     brokenhalo: { race: 'Angels', name: 'Broken Halo', desc: 'Angels +20% health. When an Angel falls, its light heals all your units for 25% of their health.' },
     whisperjar: { race: 'Aberrations', name: 'Jar of Whispers', desc: "Aberrations' hits have a 15% chance to stun for 0.8s, and their abilities are 20% stronger." },
-    evercog:    { race: 'Constructs', name: 'Ever-Turning Cog', desc: 'Constructs mend themselves: 2% of their health every second.' },
+    evercog:    { race: 'Constructs', name: 'Ever-Turning Cog', desc: 'Constructs mend themselves: 1% of their health every second.' },
     goldacorn:  { race: 'Plants', name: 'Golden Acorn', desc: 'Where a Plant falls, a Sproutling springs up and fights on.' },
   };
   const BY = {}; for (const k in S) { const r = S[k]; r.id = k; r.species = r.race; r.icon = 'sr_' + k; G.RELICS[k] = r; BY[r.race] = r; }
@@ -37,9 +37,9 @@
       if (has('dragoneye')) { u.atk *= 1.15; u.mana = Math.max(u.mana, u.manaMax * 0.5); }
       if (has('brokenhalo')) { u.maxhp *= 1.2; u.hp = u.maxhp; }
       if (has('whisperjar')) u.ap *= 1.2;
-      if (has('evercog')) u.regen = Math.max(u.regen, 0) + 0.02;
+      if (has('evercog')) u.regen = Math.max(u.regen, 0) + 0.01;
       if (R.has('chalice')) u.ls += 0.07;
-      if (R.has('glassball')) { u.atk *= 1.3; u.maxhp *= 0.85; u.hp = u.maxhp; }
+      if (R.has('glassball')) { u.atk *= 1.3; u.maxhp *= 0.9; u.hp = u.maxhp; }
     },
     start(api, R) { const B = api.B;
       if (R.has('caltrops')) { let n = 0; for (const u of B.units) if (u.alive && u.team === 1 && !u.def.fly && !u.hover && !u.pin) { u.buffs.push({ k: 'spd', v: 0.6, t: 5, src: 'caltrops' }); if (n++ < 14) for (let k = 0; k < 3; k++) api.FX.mote(u.x - 14 + api.R() * 28, u.y - 4 + api.R() * 8, 1, '#c8ccd6', 0.8); } }
@@ -56,7 +56,7 @@
     deny(api, t, R) { const B = api.B, now = B.time;
       if (R.has('feather') && !B._feather && !t.summoned) { B._feather = true; t.hp = t.maxhp * 0.5; t.stun = 0; t.burn = 0; t.flash = 0.2; api.FX.ring(t.x, t.y, 30, '#ffb040'); api.FX.sparkle(t.x, t.y - t.spr.h * 0.5, '#ffd060', 14); api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'REBORN', '#ffd060', 1.4); api.S.play('heal'); return true; }
       if (t.sr !== 'tusk') return false;
-      if (!t._tusk) { t._tusk = now + 2.5; t.hp = 1; api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'NOT YET!', '#ff5a3a', 1.3); api.FX.ring(t.x, t.y, 20, '#ff5a3a'); api.S.play('roar', { vol: 0.5 }); return true; }
+      if (!t._tusk) { t._tusk = now + 1.2; t.hp = 1; api.FX.text(t.x, t.y - t.alt - t.spr.h - 14, 'NOT YET!', '#ff5a3a', 1.3); api.FX.ring(t.x, t.y, 20, '#ff5a3a'); api.S.play('roar', { vol: 0.5 }); return true; }
       if (t._tusk > now) { t.hp = 1; return true; } return false; },
     kill(api, t, src, R) {
       const B = api.B, E = B.srE || (B.srE = { pack: 0, candle: 4 });

@@ -20,7 +20,7 @@
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const NECRO = '#6aff8a', NECRO_D = '#1a8a4a', VIOLET = '#b06aff';
   // balance (js/finalboss.js tests: about 83% of strong late armies beat phase 1, and 50% of them beat him for good)
-  const TUNE = { budget: 0.47, hp2: 0.55, atk2: 0.61 }; // (v0.9.33, teams of 22 instead of 30: was 0.76 / 0.79) (BALANCE-2: was 0.72 / 0.75; after the stat pass 24 late armies beat him for good 63% of the time, 58% with this) // v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts left late armies weaker going in; // N=40 late armies: 82.5% beat phase 1, 52.5% beat him for good (finalboss/bal4_orcus.txt)
+  const TUNE = { budget: 0.32, hp2: 0.42, atk2: 0.44 }; // (v0.9.33, teams of 22 instead of 30: was 0.76 / 0.79) (BALANCE-2: was 0.72 / 0.75; after the stat pass 24 late armies beat him for good 63% of the time, 58% with this) // v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts left late armies weaker going in; // N=40 late armies: 82.5% beat phase 1, 52.5% beat him for good (finalboss/bal4_orcus.txt)
 
   // ======================================================================================
   // UNIT DATA (hidden from shops and packs: only ever fought as the final boss)
@@ -115,8 +115,8 @@
     u.swing = 0.6;
     if (step === 1) deathToll(api, u, tier);
     else if (step === 2) staffBolt(api, u, t || api.nearest(u, api.enemies(u)), 2.4, true);
-    else if (step === 3) raiseFallen(api, u, 6, 3, 3);
-    else if (!pitFiend(api, u, 3)) deathToll(api, u, tier);
+    else if (step === 3) raiseFallen(api, u, 5, 2, 2);
+    else if (!pitFiend(api, u, 2)) deathToll(api, u, tier);
   };
 
   // the smash: the staff lands in a small burst that knocks and rots whoever stands next to the target

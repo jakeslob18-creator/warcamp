@@ -15,7 +15,7 @@
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const EMBER = '#ffb040', MAGMA = '#f0701a', MAGMA_D = '#a8300a', WHITE = '#fff6d8', ASH = '#3a2c28';
   // balance (the js/finalboss.js tests: about 83% of strong late armies beat phase 1 and 50% beat him for good, as Orcus)
-  const TUNE = { budget: 0.47, hp2: 0.65, atk2: 0.69 }; // (v0.9.33, teams of 22 instead of 30: was 0.9 / 0.9) v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts (was 1.1 / 1.05)
+  const TUNE = { budget: 0.32, hp2: 0.52, atk2: 0.55 }; // (v0.9.33, teams of 22 instead of 30: was 0.9 / 0.9) v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts (was 1.1 / 1.05)
   G.ART_SHRINK = G.ART_SHRINK || {};
   G.ART_SHRINK.vharzul = G.ART_SHRINK.vharzul || [0.77, 0.77, 0.77];
   G.ART_SHRINK.vharzul2 = G.ART_SHRINK.vharzul2 || [0.77, 0.77, 0.77];
@@ -105,8 +105,8 @@
     u.swing = 0.6;
     if (step === 1) cinderNova(api, u);
     else if (step === 2) magmaHurl(api, u, t || api.nearest(u, api.enemies(u)), 2.4, 3);
-    else if (step === 3) forgeHounds(api, u, 3, 3);
-    else if (!callCerberus(api, u, 3)) cinderNova(api, u);
+    else if (step === 3) forgeHounds(api, u, 2, 3);
+    else if (!callCerberus(api, u, 2)) cinderNova(api, u);
   };
   // the hammer lands: the ground cracks in a burst of fire round whoever it hit
   const quake = (api, u, t, r, mul) => { if (!t) return; const x = t.x, y = t.y;

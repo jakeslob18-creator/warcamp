@@ -10,7 +10,7 @@ G.Battle = function (cfg) {
   const T = G.Terrain(cfg.biome || 0, cfg.seed || 1, { fortress: !!cfg.fortress, w: cfg.w, h: cfg.h, ship: cfg.ship, scene: cfg.scene });
   // player relics that act in combat (team 0 only)
   const REL = new Set(cfg.relics || (G.Run && G.Run.s && G.Run.s.relics) || []);
-  const MED = REL.has('fieldmedic') ? 0.015 : REL.has('bandage') ? 0.007 : 0;
+  const MED = REL.has('fieldmedic') ? 0.015 : REL.has('bandage') ? 0.009 : 0;
   const B = { T, units: [], proj: [], parts: [], decals: [], items: [], texts: [], bolts: [], rings: [],
     beams: [], rises: [], time: 0, over: false, winner: -1, endT: 0, shake: 0, started: false, traits: [[], []], tv: [{}, {}], tlv: [{}, {}] };
   const FX = G.FX(B, R); B.FX = FX;

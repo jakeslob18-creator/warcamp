@@ -114,7 +114,7 @@
     const mine = api.B.units.filter((v) => v.alive && !v.gone && v.owner === u).length;
     if (mine >= (P2 ? 6 : 5)) return false;
     const list = [];
-    if (!u._devil && G.UNITS.chain_devil) { u._devil = true; list.push(['chain_devil', P2 ? 3 : 2]); }
+    if (!u._devil && G.UNITS.chain_devil) { u._devil = true; list.push(['chain_devil', 2]); }
     const fod = P2 && G.UNITS.hellhound ? 'hellhound' : 'lemure';
     if (G.UNITS[fod]) for (let i = 0; i < 2; i++) list.push([fod, 2]);
     if (!list.length) return false;
