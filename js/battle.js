@@ -1472,11 +1472,11 @@ G.Battle = function (cfg) {
     if (sp.smoke && R() < dt * sp.smoke) B.parts.length < 1400 && B.parts.push({ k: 'p', x: r.x[n] + (R() - 0.5) * 2, y: ground, z: ground - r.y[n] - 1, vx: (R() - 0.5) * 5, vy: 0, vz: 7 + R() * 6, life: 0.8 + R() * 0.4, c: R() < 0.5 ? (sp.smokeC || '#6a8a4a') : (sp.fumeC || '#9aff6a'), s: 1, g: 0, fade: 1 }); // thin wisps of fume
   };
   function unitRopes(u, dt) {
-    const f = G.unitFrame(u, B.time), L = f.ropes; if (!L) return;
+    const f = G.unitFrame(u, B.time), L8 = f.ropes && G.Eight && G.Eight.ropesOf(u), L = L8 || f.ropes; if (!L) return; // (L8: where they hang in the view drawn for the way it faces, from its feet: js/eight.js)
     const rs = u._ropes || (u._ropes = []);
     const X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z + (u.hover ? Math.sin(B.time * 3 + u.anim) * 2 : 0)), ground = u.y + 1;
     for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a) continue;
-      const [lx, ly] = G.Motion ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, B.time, B) : [a.x - f.ax, a.y - f.ay], la = a.a + (G.Motion && u._mo ? G.Motion.pose(u, B.time, B).rot : 0); // hand follows the motion layer
+      const [lx, ly] = L8 ? [a.x, a.y] : G.Motion ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, B.time, B) : [a.x - f.ax, a.y - f.ay], la = a.a + (G.Motion && u._mo ? G.Motion.pose(u, B.time, B).rot : 0); // hand follows the motion layer
       const vf = G.Motion ? G.Motion.faceOf(u) : u.face, ax = X + vf * lx, ay = Y + ly, ang = vf > 0 ? la : Math.PI - la; // the drawn facing (eases through a turn)
       let r = rs[i]; if (!r || r.s !== a.s) { r = rs[i] = newRope(a.s, ax, ay, ang); r.hx = ax; r.hy = ay; r.hc = Math.cos(ang); r.hs = Math.sin(ang); }
       const act = u.swing > 0 || !!(u.channel && u.channel.t > 0), k = 1 - Math.exp(-dt * (act ? 14 : 8)); // the hand carries the whip's weight: it eases rather than snaps

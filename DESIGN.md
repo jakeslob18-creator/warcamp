@@ -688,6 +688,12 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - First launch: music at 25% and sound effects at 50%.
 - Snik's speech bubble: no more hairlines across its point.
 
+## v0.9.22
+- Option B (Settings > Unit turning > B): 78 more units drawn in 8 directions: goblins, orcs, kobolds and dragonfolk (js/eight/folk2.js), humans, elves, pirates and merfolk (folk3.js), wolves, bears, boars, elephants, riders, spiders, the scorpion and the wurm (beasts.js). Their frames are painted ahead while you place your units; the pictures kept are capped (js/eight.js).
+- Before a fight, a Spells button over the team panel shows your spells (js/scenes.js spellBook).
+- Goblin Bombers: each bomb deals 25 / 41 / 68 damage to everything in its blast, so a pack blows up a single 2-cost unit of its own tier; the bomber takes the same damage instead of 1000+. Health 6 to 9, speed 40 to 46.
+- Old Grizzlebeard (the coin event) has two eyes, one scarred shut, and a long grey beard.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

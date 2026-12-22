@@ -114,26 +114,33 @@
     rect(g, 30, 58, 10, 3, '#5a3a22'); rect(g, 30, 58, 10, 1, '#7a5232'); ell(g, 30, 59, 1, 1, '#8a6a42');
     fire(g, 50, 56, t);
     // the old goblin on his log, hunched toward the fire
-    rect(g, 60, 55, 24, 4, '#5a3a22'); rect(g, 60, 55, 24, 1, '#7a5232'); ell(g, 84, 57, 1, 2, '#8a6a42');
-    const bob = Math.sin(t * 1.6) > 0.6 ? 1 : 0;
-    poly(g, [[63, 55], [66, 40 + bob], [74, 38 + bob], [81, 44 + bob], [82, 55]], '#4a3a2e'); // cloak
-    poly(g, [[74, 38 + bob], [81, 44 + bob], [82, 55], [77, 55]], '#36281f');
-    rect(g, 64, 53, 7, 2, '#3a2c22'); rect(g, 61, 54, 4, 2, '#2a1e16'); // knees and feet
-    // head under the hood: olive-grey skin, a hooked nose, a droopy ear, one gleaming eye
-    poly(g, [[64, 37 + bob], [67, 31 + bob], [73, 30 + bob], [76, 35 + bob], [74, 40 + bob], [66, 40 + bob]], '#3e3024'); // hood
-    ell(g, 68, 36 + bob, 3, 3, '#7a8a5a'); rect(g, 66, 37 + bob, 4, 1, '#5e6c44');
-    poly(g, [[66, 35 + bob], [62, 37 + bob], [65, 36 + bob]], '#7a8a5a'); px(g, 62, 37 + bob, '#5e6c44'); // nose
-    poly(g, [[71, 35 + bob], [77, 39 + bob], [72, 37 + bob]], '#6a7a4c'); // ear poking from the hood
-    px(g, 67, 35 + bob, '#ffe27a'); px(g, 68, 35 + bob, '#1a1410'); rect(g, 66, 34 + bob, 3, 1, '#4a5634'); // eye under a heavy brow
-    // the long grey beard down to his lap
-    poly(g, [[65, 38 + bob], [71, 38 + bob], [72, 45 + bob], [70, 51], [67, 53], [65, 47 + bob]], '#b8b8b0');
-    line(g, 67, 40 + bob, 67, 50, '#d8d8d0'); line(g, 70, 41 + bob, 69, 49, '#8e8e88'); px(g, 66, 52, '#9a9a94');
-    // pipe and smoke; a hand on the knee holding a coin
-    line(g, 64, 39 + bob, 60, 41 + bob, '#3a2414'); rect(g, 59, 39 + bob, 2, 2, '#4a2e18'); px(g, 59, 39 + bob, Math.sin(t * 3) > 0 ? '#ff8a3a' : '#d8401a');
-    for (let i = 0; i < 4; i++) { const ph = (t * 0.35 + i * 0.25) % 1; const sx = 59 - ph * 9 + Math.sin(t * 1.3 + i) * 2, sy = 38 - ph * 20; if (ph < 0.9) ell(g, sx, sy, ph > 0.5 ? 2 : 1, 1, ph < 0.5 ? '#9a96a4' : '#6e6a7a'); }
-    rect(g, 72, 49, 3, 2, '#7a8a5a'); if (state !== 'flipping') { ell(g, 75, 49, 1, 1, '#ffd23a'); px(g, 75, 48, '#fff6c0'); }
+    rect(g, 58, 55, 30, 4, '#5a3a22'); rect(g, 58, 55, 30, 1, '#7a5232'); ell(g, 88, 57, 1, 2, '#8a6a42');
+    const b = Math.sin(t * 1.6) > 0.6 ? 1 : 0, SK = '#8a9c62', SKD = '#64754a', SKL = '#a9b878', GR = ['#8c8c88', '#b4b4ae', '#d2d2ca', '#ecece4'];
+    poly(g, [[59, 56], [63, 43 + b], [67, 39 + b], [78, 39 + b], [84, 45 + b], [87, 56]], '#4a3a2e'); poly(g, [[78, 39 + b], [84, 45 + b], [87, 56], [80, 56]], '#36281f'); line(g, 63, 44 + b, 60, 55, '#6a5540'); // cloak
+    rect(g, 61, 54, 6, 2, '#2a1e16'); rect(g, 79, 54, 6, 2, '#241a13'); // his feet on the log's edge
+    ell(g, 72, 33 + b, 9, 8, '#3e3024'); ell(g, 73, 33 + b, 8, 7, '#2c2119'); line(g, 65, 28 + b, 70, 25 + b, '#5e4a38'); // the hood, fallen back round his head
+    poly(g, [[66, 32 + b], [55, 29 + b], [58, 33 + b], [65, 37 + b]], SK); poly(g, [[65, 33 + b], [58, 31 + b], [64, 35 + b]], '#a8685a'); line(g, 56, 29 + b, 65, 32 + b, SKL); // big ragged ears, a nick in one and a ring in the other
+    px(g, 60, 30 + b, '#2a1a3e'); poly(g, [[78, 32 + b], [89, 30 + b], [86, 34 + b], [79, 37 + b]], SKD); poly(g, [[79, 33 + b], [86, 31 + b], [80, 35 + b]], '#7e4c44'); px(g, 86, 34 + b, '#ffd23a'); px(g, 86, 35 + b, '#c89a1a');
+    ell(g, 72, 33 + b, 7, 6, SK); ell(g, 70, 30 + b, 4, 2, SKL); poly(g, [[76, 28 + b], [79, 32 + b], [78, 38 + b], [75, 38 + b]], SKD); line(g, 69, 28 + b, 73, 28 + b, SKD); // the old bald head, a wrinkle on its brow
+    // two eyes: one gleams at you, the other was put out long ago: shut, with a scar from brow to cheek
+    rect(g, 66, 32 + b, 4, 3, '#3c4629'); rect(g, 66, 32 + b, 4, 2, '#ffe27a'); rect(g, 67 + (Math.sin(t * 0.7) > 0.3 ? 1 : 0), 32 + b, 1, 2, '#1a1410'); if ((t * 0.31) % 1 > 0.97) rect(g, 66, 32 + b, 4, 2, SKD);
+    rect(g, 74, 32 + b, 4, 2, '#76884f'); rect(g, 74, 34 + b, 4, 1, '#232b16'); px(g, 73, 33 + b, '#232b16'); px(g, 78, 33 + b, '#232b16'); px(g, 74, 35 + b, '#3c4629'); px(g, 77, 35 + b, '#3c4629');
+    for (const [x, y] of [[77, 28], [77, 29], [76, 30], [76, 31], [76, 32], [75, 33], [75, 34], [75, 35], [74, 36], [74, 37]]) px(g, x, y + b, '#d8a08e'); for (const [x, y] of [[78, 29], [75, 31], [77, 32], [74, 34], [76, 35]]) px(g, x, y + b, '#8e5248');
+    rect(g, 65, 30 + b, 5, 1, GR[3]); px(g, 64, 31 + b, GR[2]); px(g, 70, 31 + b, GR[1]); rect(g, 73, 30 + b, 3, 1, GR[2]); rect(g, 78, 30 + b, 2, 1, GR[1]); // bushy brows, one of them parted by the scar
+    // a wizard's beard: grey, thick and wavy, down past his lap, stirring as he breathes
+    const w = Math.sin(t * 1.1) * 0.8;
+    poly(g, [[64, 38 + b], [79, 38 + b], [81, 43 + b], [79, 49], [76 + w, 54], [73 + w, 59], [70 + w, 55], [66, 50], [63, 44 + b]], GR[1]);
+    poly(g, [[76, 39 + b], [79, 38 + b], [81, 43 + b], [79, 49], [76 + w, 54], [74 + w, 57], [76, 48]], GR[0]); // its shaded side
+    for (const [x0, y0, x1, y1, c0] of [[65, 41 + b, 68, 50, GR[2]], [67, 41 + b, 70 + w, 54, GR[3]], [70, 42 + b, 72 + w, 57, GR[2]], [73, 42 + b, 73 + w, 54, GR[3]], [71, 45, 72 + w, 52, GR[0]], [68, 46, 70, 52, GR[0]], [77, 42 + b, 76, 50, GR[1]]]) line(g, x0, y0, x1, y1, c0);
+    poly(g, [[71, 39 + b], [66, 39 + b], [62, 42 + b], [61, 45 + b], [66, 42 + b], [71, 41 + b], [77, 42 + b], [82, 45 + b], [81, 41 + b], [76, 39 + b]], GR[2]); line(g, 63, 42 + b, 69, 40 + b, GR[3]); line(g, 73, 40 + b, 79, 42 + b, GR[1]); // the drooping moustache over it
+    // the long hooked nose, over the moustache
+    poly(g, [[70, 32 + b], [73, 32 + b], [74, 37 + b], [73, 40 + b], [69, 41 + b], [67, 39 + b], [69, 37 + b]], '#4a5634'); poly(g, [[70, 32 + b], [72, 32 + b], [73, 37 + b], [72, 39 + b], [68, 39 + b], [69, 37 + b]], SK); line(g, 70, 33 + b, 69, 38 + b, SKL); px(g, 69, 40 + b, '#2c351d'); px(g, 71, 40 + b, '#2c351d');
+    // pipe and smoke, from the corner of his mouth
+    line(g, 65, 41 + b, 58, 43 + b, '#3a2414'); rect(g, 56, 41 + b, 3, 3, '#4a2e18'); rect(g, 56, 41 + b, 3, 1, Math.sin(t * 3) > 0 ? '#ff8a3a' : '#d8401a');
+    for (let i = 0; i < 4; i++) { const ph = (t * 0.35 + i * 0.25) % 1; const sx = 57 - ph * 9 + Math.sin(t * 1.3 + i) * 2, sy = 39 - ph * 22; if (ph < 0.9) ell(g, sx, sy, ph > 0.5 ? 2 : 1, 1, ph < 0.5 ? '#9a96a4' : '#6e6a7a'); }
+    poly(g, [[82, 45 + b], [86, 49], [84, 52], [81, 50]], '#3a2c22'); rect(g, 81, 49, 5, 2, SK); rect(g, 81, 49, 5, 1, SKL); if (state !== 'flipping') { ell(g, 84, 47, 2, 1, '#ffd23a'); px(g, 83, 46, '#fff6c0'); } // the coin on his palm
     // his coins
-    for (let i = 0; i < 6; i++) ell(g, 86 + (i % 3) * 3, 60 - ((i / 3) | 0) * 1, 1, 0, i % 2 ? '#ffd23a' : '#c89a1a');
+    for (let i = 0; i < 6; i++) ell(g, 90 + (i % 3) * 3, 60 - ((i / 3) | 0) * 1, 1, 0, i % 2 ? '#ffd23a' : '#c89a1a');
   };
   const coinFace = (c, x, y, r, a, heads) => { // a: spin angle; the coin's face narrows and turns over as it spins
     const w = Math.max(1, Math.abs(Math.cos(a)) * r), up = Math.cos(a) >= 0 ? heads : !heads;
@@ -168,7 +175,7 @@
         const e = art('gob', '#1c1430'); drawGoblinCamp(e.g, t, phase); blit(c, e, L.ax, L.ay, S);
         const fx = L.ax + 50 * S, fy = L.ay + (50 + OY) * S; clipArt(c, L, () => glow(c, fx, fy, 90 + Math.sin(t * 9) * 6, 'rgba(255,150,60,A)', 0.22)); // firelight
         if (phase === 'flipping' || phase === 'result') { // the coin: tossed from his hand, spinning high, then landing by the fire
-          const u = Math.min(1, ft / 1.35), x0 = L.ax + 75 * S, y0 = L.ay + (48 + OY) * S, x1 = L.ax + 62 * S, y1 = L.ay + (58 + OY) * S;
+          const u = Math.min(1, ft / 1.35), x0 = L.ax + 84 * S, y0 = L.ay + (47 + OY) * S, x1 = L.ax + 62 * S, y1 = L.ay + (58 + OY) * S;
           const x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u - Math.sin(Math.PI * u) * 120, a = phase === 'result' ? 0 : ft * 26 * (1 - u * 0.6);
           coinFace(c, x, y, 7, phase === 'result' ? 0 : a, side === 'heads');
           if (phase === 'result') G.txt(c, side === 'heads' ? 'HEADS' : 'TAILS', x, y - 16, '#ffd23a', 11, 'center', true, true);

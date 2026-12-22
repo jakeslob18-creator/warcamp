@@ -61,7 +61,8 @@ G.BattleScene = (kind, col = 0) => {
   const keepPose = (A, Bn) => { const key = (u, i) => u.team + ':' + (u.card.uid || '') + ':' + u.card.id + ':' + i, seen = new Map(), at = (u) => { const k = u.team + ':' + (u.card.uid || '') + ':' + u.card.id, n = seen.get(k) || 0; seen.set(k, n + 1); return key(u, n); };
     const old = new Map(); for (const u of A.units) old.set(at(u), u); seen.clear();
     for (const u of Bn.units) { const o = old.get(at(u)); if (!o || o.x !== u.x || o.y !== u.y) continue; for (const f of ['_wsd', '_wp', '_ropes']) if (o[f] != null) u[f] = o[f]; } };
-  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: RN.has('whetstone') ? 1.15 : 1, tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE }); if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); if (G.Turn) G.Turn.prewarm(B.units.map((u) => [u.spr, u.def.sprite])); };
+  const book = { open: false, k: 0 }; // the spells panel of the deploy phase (spellBook)
+  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: RN.has('whetstone') ? 1.15 : 1, tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE }); if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); if (G.Eight) G.Eight.prewarm(B.units); if (G.Turn) G.Turn.prewarm(B.units.map((u) => [u.spr, u.def.sprite])); };
   const enemyInfo = new Map(); // stable info objects so hover details don't flicker
   let sidN = 0; const statusInfo = new Map(); // one info object per unit + icon, so a hovered status tip stays put while its numbers tick
   const liveInfo = new Map(); // viewing the field: one info object per unit, carrying the unit itself (its current HP)
@@ -304,6 +305,7 @@ G.BattleScene = (kind, col = 0) => {
       G.button(c, `${v === 0.5 ? '½' : v}×`, bx, FH + 50, 21, 26, on ? '#b07a1e' : '#4a3e58', () => { speed = v; G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: on ? 12 : 11 });
       if (on) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(bx - 0.5, FH + 49.5, 22, 28); } });
     G.button(c, 'FIGHT!', mx + 88, FH + 50, 79, 26, '#c0402a', () => { phase = 'fight'; remember(); B.start(); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
+    if (kind !== 'tutorial') spellBook(c, t, mx - 3);
     if (kind === 'tutorial' && !placed.length) G.txt(c, 'Drag your card onto the blue zone', 150, FH - 14, '#ffd23a', 13);
     if (cam.z === 1 && kind === 'tutorial') G.txt(c, 'Scroll or pinch to zoom · drag the ground to pan', G.W - 170, FH - 10, '#cfc6d8', 9, 'center');
     if (ghost) {
@@ -311,6 +313,17 @@ G.BattleScene = (kind, col = 0) => {
       c.fillStyle = ok ? 'rgba(80,150,255,0.35)' : 'rgba(255,80,80,0.3)'; c.beginPath(); c.ellipse(ghost.x, ghost.y, 20 * cam.z, 9 * cam.z, 0, 0, 7); c.fill();
       { const K = G.CARD_K || 1, gw = Math.round(50 * K), gh = Math.round(70 * K); G.drawCard(c, ghost.card, ghost.x - gw / 2, ghost.y - gh - 10, gw, gh, { time: t }); }
     }
+  }
+  // before the fight: a button over the team panel opens your spells, so you can place your units with them in mind (hover, right-
+  // click or hold one for its details; they are cast once the fight has begun)
+  function spellBook(c, t, x0) {
+    const sp = s.spells, n = sp.length, bw = 92, by = FH - 27; book.k += ((book.open ? 1 : 0) - book.k) * Math.min(1, G.dt * 16);
+    if (book.k > 0.02) { const K = G.CARD_K || 1, cw = Math.round(54 * K), ch = Math.round(75 * K), gap = 7, pw = Math.max(150, n * cw + (n - 1) * gap + 22), ph = ch + 44, px = Math.round(G.W - 6 - pw), py = Math.round(by - 6 - ph + (1 - book.k) * 14);
+      c.save(); c.globalAlpha = Math.min(1, book.k * 1.4); G.panel(c, px, py, pw, ph, '#1f1530', '#140c10', '#8a6ad0'); G.txt(c, 'YOUR SPELLS', px + pw / 2, py + 13, '#d8c8ff', 11, 'center', true, true);
+      if (book.open) G.hit(px, py, pw, ph, { click: () => {} });
+      const cx = px + (pw - (n * cw + (n - 1) * gap)) / 2; sp.forEach((cd, i) => { const x = Math.round(cx + i * (cw + gap)), y = py + 25; G.drawCardFx(c, cd, x, y, cw, ch, { time: t, liftPx: 5, hover: book.open ? undefined : false }); if (book.open) G.hit(x, y, cw, ch, { info: cd, click: () => {} }); });
+      G.txt(c, 'Cast them once the fight has begun', px + pw / 2, py + ph - 9, '#a89ac0', 8, 'center'); c.restore(); }
+    G.button(c, n ? `Spells  ${n}` : 'No spells', x0, by, bw, 22, book.open ? '#7a56c8' : '#4e3a86', () => { book.open = !book.open; G.Sfx.play(book.open ? 'card' : 'cardSelect'); }, { size: 11, disabled: !n });
   }
   function drawFight(c, t) {
     bar(c);

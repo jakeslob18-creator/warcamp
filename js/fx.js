@@ -583,6 +583,7 @@ G.unitFrame = (u, time) => {
   if (u.gulp && G.WurmFx && G.WurmFx.gulpFrame) { const gf = G.WurmFx.gulpFrame(u); if (gf) return gf; } // the wurm swallowing its catch (js/units/beasts.js)
   if (u.def.holeFight && u.swing > 0 && !(u.alt > 6)) return u.spr.atk[u.swing > 0.17 ? 0 : 1]; // the wurm: jaws flung open, then SNAP shut just as the bite lands
   const S = u.spr, fl = u.alt > 6 || u.z > 6, V = u.atkVar;
+  if (S.live && !u.club && !u.lift) { const lf = S.live(u, time, S); if (lf) return lf; } // (the hydra: js/units/dragons.js)
   if (S.fly && (fl || u.channel)) { const wp = G.wingW(u, time) >= 0 ? 0 : 1;
     if (u.bankV && Math.abs((time || 0) - u.bankV.at) < 0.1) return S.fly[wp]; // wheeling round between breath runs: jaws shut, wings beating
     if (u.swing > 0 && S.flyShoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged)) return S.flyShoot[wp]; // casting on the wing
@@ -1005,7 +1006,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const limp = lvl >= 2 && walkV && grounded && mat !== 'spirit' ? ((u.anim | 0) % 2 ? 1 : 0) : 0;
     const fl = u.flinch > 0 ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
     const y = Math.round(u.y - u.alt - u.z + bob + limp), x = Math.round(u.x) + fl;
-    const RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
+    const L8 = f.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
     const vf = G.Motion ? G.Motion.faceOf(u) : u.face, spinA = G.Motion ? G.Motion.spinOf(u) : null; // the facing as drawn (eases through turns), spin angle
@@ -1017,7 +1018,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
         const blk = f.sputter && Math.random() < 0.09; // a rickety engine (the goblin gyrocopter) now and then coughs a fat black puff
         B.parts.push({ k: 'p', x: x + vf * hx + (Math.random() - 0.5), y: u.y, z: u.y - (y + hy), vx: 0, vy: 0, vz: (blk ? 7 : 11) + Math.random() * 6, life: 1.4 + Math.random() * 0.5, c: blk ? (Math.random() < 0.5 ? '#2a2a30' : '#3c3c44') : Math.random() < 0.5 ? '#9a9aa2' : '#b4b4bc', s: (blk ? 2.4 : 1.6) * sc, g: 0, fade: 1, grow: 3.2, max: (blk ? 7 : 5.5) * sc, wind: 16 }); } }
     const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || (!!a.s.back && !(r.lash && r.lash.t > 0.09)) !== back) continue; // a lashing whip comes round in front of the body
-      const [hx, hy] = M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
+      const [hx, hy] = L8 ? [a.x, a.y] : M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
       G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35)); } };
     if (RL) rope(true);
     if (B.ropes.length) for (const fr of B.ropes) if (fr.u === u && fr.s.back) G.drawRope(c, fr.r, 0, -(fr.z || 0), (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * ra); // ability ropes held in the far hand

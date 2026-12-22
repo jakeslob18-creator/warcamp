@@ -24,17 +24,27 @@
   const REG = {}, cache = new Map(); let bad = {};
   const reg = (keys, gen) => { for (const k of [].concat(keys)) REG[k] = gen; };
   const pk = (p) => (p.walk || 0) + (p.idle ? 'i' : '') + '.' + (p.k == null ? '' : p.k + (p.shot ? 's' : '')) + '.' + (p.throw ? 't' : '') + (p.block || '') + (p.unarmed ? 'u' : '') + (p.fly ? 'f' + p.W : '') + (p.var || '');
+  let area = 0; const AREA = 20e6; // (pixels kept: about 80 MB)
+  // cut a frame down to what is painted on it: less to keep, and faster to draw
+  function trim(f) { if (!f || !f.c) return f || null; const c = f.c, w = c.width, h = c.height, d = new Uint32Array(c.getContext('2d').getImageData(0, 0, w, h).data.buffer); let a = w, b = -1, t = h, e = -1;
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (d[i]) { if (x < a) a = x; if (x > b) b = x; if (y < t) t = y; e = y; }
+    if (b < 0 || (b - a + 1) * (e - t + 1) > w * h * 0.8) return f; const [c2, g2] = G.Art.canvas(b - a + 1, e - t + 1); g2.drawImage(c, -a, -t); const mv = (q) => (q ? [q[0] - a, q[1] - t] : q);
+    const o = Object.assign({}, f, { c: c2, ax: f.ax - a, ay: f.ay - t }); if (f.face) o.face = Object.assign({}, f.face, { x: f.face.x - a, y: f.face.y - t }); if (f.handF) { o.handF = mv(f.handF); o.hand = mv(f.hand); o.elbow = mv(f.elbow); } return o; }
   // Painting a frame takes a millisecond or two: a drawing asks with `tick` and gets what is ready, a few being painted each
   // screen frame; wanted ones wait their turn (a unit shows its last picture meanwhile), so a busy fight never hitches
   let tickAt = -1, spent = 0; const BUDGET = 4;
   function frame(key, tier, dir, p, tick) {
     const gen = REG[key]; if (!gen) return null; const id = key + '|' + tier + dir + pk(p); let f = cache.get(id);
     if (f === undefined && tick) { const now = performance.now(); if (tick !== tickAt) { tickAt = tick; spent = 0; } if (spent > BUDGET) return undefined; f = frame(key, tier, dir, p); spent += performance.now() - now; return f; }
-    if (f === undefined) { try { f = gen(views[dir], Object.assign({ tier }, p), tier, key) || null; } catch (e) { f = null; if (!bad[key + dir]) { bad[key + dir] = 1; console.warn('[warcamp] eight', key, dir, e && e.stack); } } cache.set(id, f); if (cache.size > 7000) cache.delete(cache.keys().next().value); }
+    if (f === undefined) { try { f = gen(views[dir], Object.assign({ tier }, p), tier, key) || null; } catch (e) { f = null; if (!bad[key + dir]) { bad[key + dir] = 1; console.warn('[warcamp] eight', key, dir, e && e.stack); } } f = trim(f); cache.set(id, f); if (f) { area += f.c.width * f.c.height; for (const [k, v] of cache) { if (area < AREA) break; if (k === id) continue; cache.delete(k); if (v) area -= v.c.width * v.c.height; } } } // (over the limit, the ones longest unused go)
+    else if (f && area > AREA * 0.6) { cache.delete(id); cache.set(id, f); }
     return f;
   }
   // the way a unit is drawn facing: its heading (js/motion.js) in eighths, holding on a little so it never flickers between two
   function wayOf(u, th) { const q = ((th / (PI / 4)) % 8 + 8) % 8, w = u._way; if (w != null) { let d = Math.abs(q - w); if (d > 4) d = 8 - d; if (d < 0.62) return w; } return (u._way = Math.round(q) % 8); }
+  // where a unit's chains and whips hang in the view it was last drawn in: a frame's ropesAt, [{ x, y, a, s, back }] px from the feet,
+  // in the order of its side frames' ropes (null: the side view's own, or this view names none)
+  const ropesOf = (u) => (mode === 'eight' && u._e8 && u._e8.ropesAt) || null;
   const on = (u) => mode === 'eight' && !!REG[u.def.sprite || (u.spr && u.spr.key)];
   // what the unit is doing, read off its own clocks rather than its side frame, so each view can move in more steps
   function poseOf(u, f, time) {
@@ -44,7 +54,7 @@
       p.k = Math.max(0, Math.min(8, Math.floor(t * 9))); p.shot = !!(S.shoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged)); if (u.atkVar) p.var = u.atkVar; }
     u._swL = u.swing || 0;
     if (src.block) p.block = src.block;
-    const mv = u.walkVis != null ? u.walkVis : u.moving; if (fl) { p.fly = 1; p.W = Math.max(-1, Math.min(1, Math.round((G.wingW ? G.wingW(u, time) : 0) * 4) / 4)); } else if (p.k == null) { if (mv) p.walk = (((u.anim * 2) | 0) % 8 + 8) % 8 / 2; else p.idle = 1; }
+    const mv = u.walkVis != null ? u.walkVis : u.moving; if (fl) { p.fly = 1; const st = p.k == null ? 4 : 2; p.W = Math.max(-1, Math.min(1, Math.round((G.wingW ? G.wingW(u, time) : 0) * st) / st)); } else if (p.k == null) { if (mv) p.walk = (((u.anim * 2) | 0) % 8 + 8) % 8 / 2; else p.idle = 1; }
     return p;
   }
   function of(u, f, th, time) {
@@ -53,8 +63,16 @@
     if (e) { u._e8 = e; u._e8n = n; } else if (e === undefined) { e = u._e8 && u._e8n === n ? u._e8 : cache.get(f._src.key + '|' + f._src.tier + n + '0i...') || null; }
     return e ? { f: e, sx, V } : { f, sx: Math.cos(th) < 0 ? -1 : 1, V: views.e };
   }
-  // before a battle: the ready stance and the walk of every kind in it, a little at a time (js/scenes.js warms the rest)
-  function prewarm(key, tier) { if (mode !== 'eight' || !REG[key]) return []; const q = []; for (const d of ['se', 'ne', 's', 'n']) { q.push(() => frame(key, tier, d, { idle: 1 })); for (let w = 0; w < 4; w += 0.5) q.push(() => frame(key, tier, d, { walk: w })); } return q; }
+  // while a battle is being set up, its kinds are painted ahead, a few ms at a time between screen frames: ready stance and
+  // walks first, then the blows, so the first seconds of the fight already have every view
+  let queue = [], seen = new Set(), busy = false;
+  function prewarm(units) { if (mode !== 'eight') return; const a = [], b = [];
+    for (const u of units) { const S = u.spr, src = S && S.walk && S.walk[0] && S.walk[0]._src, key = src && src.key; if (!key || !REG[key]) continue; const id = key + '|' + src.tier; if (seen.has(id)) continue; seen.add(id);
+      const air = !!(S.fly && (u.def.fly || u.hover)), shot = !!(S.shoot && u.def.ranged);
+      for (const d of ['se', 'ne', 's', 'n']) { if (!air) { a.push([key, src.tier, d, { idle: 1 }]); for (let w = 0; w < 4; w += 0.5) a.push([key, src.tier, d, { walk: w }]); for (let k = 0; k < 9; k++) b.push([key, src.tier, d, { k, shot }]); }
+        else { for (let W = -1; W <= 1; W += 0.25) a.push([key, src.tier, d, { fly: 1, W }]); } } }
+    queue = queue.concat(a, b); if (queue.length && !busy) { busy = true; setTimeout(work, 60); } }
+  function work() { const t0 = performance.now(); while (queue.length && performance.now() - t0 < 5) { const [k, t, d, p] = queue.shift(); if (mode === 'eight') frame(k, t, d, Object.assign({ unarmed: false }, p)); } if (queue.length) setTimeout(work, 12); else busy = false; }
 
   // ---------------------------------------------------------------- two-legged folk ----------------------------------------------------------------
   const A = G.Art, shade = A.shade, K = G.Sculpt, INK = '#1a1012';
@@ -219,5 +237,5 @@
     pack(G, o) { const { P, V, S3, h } = G, a = V.at(S3.chest[0] - 0.17 * h, 0, S3.chest[2] - 0.03 * h), w = 0.13 * h * (0.7 + 0.3 * Math.abs(V.s)); P.mus(a[0], a[1], w, 0.13 * h, 0, o.c || '#7a5230', 0.75, 0.2); P.l(a[0] - w * 0.8, a[1] - 0.03 * h, a[0] + w * 0.8, a[1] - 0.03 * h, 1, shade(o.c || '#7a5230', -0.4)); if (o.roll) P.seg([a[0] - w, a[1] - 0.13 * h], [a[0] + w, a[1] - 0.13 * h], 0.045 * h, 0.045 * h, o.roll, 0.6); },
   };
 
-  G.Eight = { reg, prewarm, has: (k) => !!REG[k], on, frame, of, wayOf, poseOf, views, WAYS, TILT, pose3, folk, stamp, mixc, trunk, WPN, SHD, HEAD, HAT, TRUNK, PACK, get mode() { return mode; }, keys: () => Object.keys(REG), flush: () => cache.clear(), size: () => cache.size };
+  G.Eight = { reg, prewarm, ropesOf, has: (k) => !!REG[k], on, frame, of, wayOf, poseOf, views, WAYS, TILT, pose3, folk, stamp, mixc, trunk, WPN, SHD, HEAD, HAT, TRUNK, PACK, get mode() { return mode; }, keys: () => Object.keys(REG), flush: () => { cache.clear(); area = 0; seen = new Set(); queue = []; }, queued: () => queue.length, size: () => cache.size, area: () => area };
 })();

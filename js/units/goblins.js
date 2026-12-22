@@ -1496,9 +1496,9 @@
   const U = {
     // --- common ---
     // v0.9.14: no longer ranged: they sprint in holding a big lit bomb and blow themselves up on contact (or when they're cut down)
-    goblin_bombers: { name: 'Goblin Bombers', race: 'Goblins', cls: 'brawler', rarity: 'common', count: 3, hp: 6, atk: 3, armor: 0,
-      range: 6, speed: 40, aspd: 1.2, cost: 1, sprite: 'goblin_bomber', weapon: 'shank', foot: [2, 'boot'], passive: 'gob_bomber',
-      ability: { id: 'gob_fuse', mana: 30, name: 'Short Fuse', desc: 'Each bomber runs in holding a big lit bomb and blows itself up on reaching an enemy, blasting everything nearby. Cut one down first and its bomb still goes off. Short Fuse: a sprint at +70% speed.',
+    goblin_bombers: { name: 'Goblin Bombers', race: 'Goblins', cls: 'brawler', rarity: 'common', count: 3, hp: 9, atk: 3, armor: 0,
+      range: 6, speed: 46, aspd: 1.2, cost: 1, sprite: 'goblin_bomber', weapon: 'shank', foot: [2, 'boot'], passive: 'gob_bomber',
+      ability: { id: 'gob_fuse', mana: 30, name: 'Short Fuse', desc: 'Each bomber runs in holding a big lit bomb and blows itself up on reaching an enemy, blasting everything nearby for heavy damage (a pack can blow up a tougher unit). Cut one down first and its bomb still goes off. Short Fuse: a sprint at +70% speed.',
         up: ['T2: A bigger blast that throws enemies off their feet.', 'T3: A barrel bomb: a huge blast that sets the ground alight.'] } },
     orc_axethrowers: { name: 'Orc Axe-Throwers', race: 'Orcs', cls: 'marksman', rarity: 'common', count: 2, hp: 16, atk: 3.5, armor: 5,
       range: 85, speed: 28, aspd: 1.3, cost: 1, sprite: 'orc_axe', ranged: true, proj: 'weapon', weapon: 'axe', foot: [3, 'boot'],
@@ -1595,12 +1595,15 @@
   AB.gob_bigbomb = (api, u, t, T) => { if (!t) return;
     api.shoot(u, t, { kind: 'pot', dmg: AP(u) * (T >= 2 ? 3 : 2.2), aoe: T >= 2 ? 26 : 20, ignite: 1, knock: T >= 2 ? 90 : 50, split: T >= 3, arc: 34, speed: 140, aim: { x: t.x, y: t.y } }); };
   // ---- Goblin Bombers: run in, blow up. The blast goes off on contact, or when the bomber is cut down first ----
-  const BOMB = { mul: [3.5, 3.6, 3.7], r: [21, 24, 27] }; // × attack, blast radius, by tier
+  // One bomb is a third of what it takes to kill nearly any single 2-cost unit of its own tier (about 25 / 41 / 68 damage), so a
+  // pack of three that gets there blows one up; the blast hits everything in reach just as hard. The bomber takes
+  // exactly what its bomb deals (far more than it has, as a rule; one that lives through it lights another fuse)
+  const BOMB = { mul: [8.9, 12.2, 16.6], r: [21, 24, 27], again: 1.4 }; // × attack, blast radius (by tier), seconds to a new bomb
   const bomberBlast = (api, u) => { if (u.boomed) return; u.boomed = true; const T = Math.min(3, u.tier || 1);
     api.explode(u.x, u.y, BOMB.r[T - 1], AP(u) * BOMB.mul[T - 1], u, { ignite: T >= 3 ? 0.9 : 0, knock: T >= 2 ? 120 : 60, crater: T >= 2 }); };
   PS.gob_bomber = {
-    onTick(api, u) { if (u.boomed || !u.alive || u.stun > 0) return;
-      for (const v of foes(api, u)) if (!api.flying(v) && api.dist(u, v) <= u.range + u.rad + v.rad + 2) { bomberBlast(api, u); if (u.alive) api.damage(u, u, u.hp + 999, { explode: true }); return; } },
+    onTick(api, u, dt) { if (u.boomed && u.alive) { u._refuse = (u._refuse || 0) + (dt || 1 / 60); if (u._refuse > BOMB.again) { u.boomed = false; u._refuse = 0; } return; } if (!u.alive || u.stun > 0) return;
+      for (const v of foes(api, u)) if (!api.flying(v) && api.dist(u, v) <= u.range + u.rad + v.rad + 2) { bomberBlast(api, u); if (u.alive) api.damage(u, u, AP(u) * BOMB.mul[Math.min(3, u.tier || 1) - 1], { explode: true }); return; } },
     onDeath(api, u) { bomberBlast(api, u); } };
   AB.gob_fuse = (api, u) => { api.buff(u, 'spd', 1.7, 2.2); api.label(u, 'Short fuse!'); };
   // ---- Goblin Gyrocopter: a burst of crossbow bolts ----
