@@ -56,6 +56,9 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     legendary: { name: 'gold',     stops: ['#fff6b8', '#f2c444', '#c08a14', '#6a4404'], lite: '#fffbe6', dark: '#3e2402', face: '#f6cc4c', shine: 1 },
     mythic:    { name: 'platinum', stops: ['#ffffff', '#e6ecfa', '#b8c2d8', '#7a86a2'], lite: '#ffffff', dark: '#323c56', face: '#e4eaf6', acc: '#d81c3a', acc2: '#ff9aac', shine: 1 },
   };
+  // frames that are no card's rarity. greater: the greater relics' red gold, hot as a forge, with a crown and ember stones
+  MAT.greater = { name: 'gold', stops: ['#ffd9a0', '#ff8a3c', '#c23a1c', '#5e0f12'], lite: '#fff3d0', dark: '#33060a', face: '#e2582a', acc: '#ffb03a', acc2: '#ffe08a', shine: 1 };
+  const XRAR = { greater: { idx: 4, color: '#ff5a2a' } };
   // how each material takes the light: ambient, diffuse, specular strength, shininess, the tint of its highlights,
   // how dark its cuts are (grime / niello) and how strongly hollows darken, and how far the sunk ground behind relief work darkens
   const LIT = {
@@ -466,7 +469,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const hit = frameCache.get(key); if (hit) return hit;
     if (frameCache.size > 200) frameCache.clear();
     const T0 = performance.now();
-    const m = MAT[rarity] || MAT.common, lit = LIT[m.name], RR = G.RAR[rarity] || G.RAR.common, idx = RR.idx, col = opt.gem || RR.color, gemsOn = opt.gem !== false;
+    const m = MAT[rarity] || MAT.common, lit = LIT[m.name], RR = G.RAR[rarity] || XRAR[rarity] || G.RAR.common, idx = RR.idx, col = opt.gem || RR.color, gemsOn = opt.gem !== false;
     const S = shapeOf(idx, w, h, kind, gemsOn, pl), b = S.b, u = 1 / K;
     const pad = Math.max(PAD, Math.ceil(b * 2.6), S.ext + 2);
     const cv = document.createElement('canvas'); cv.width = Math.ceil((w + pad * 2) * K); cv.height = Math.ceil((h + pad * 2) * K);
@@ -506,7 +509,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const lx3 = scratch(3, BW, BH); lx3.putImageData(out, 0, 0); const lay = SCR[3].cv;
 
     // ---- under the material: glow (gold / platinum), drop shadow, dark outline, the frame's shadow cast into each opening ----
-    if (idx >= 4 && !opt.plain) { c.save(); c.shadowColor = idx >= 5 ? 'rgba(200,190,255,0.95)' : 'rgba(255,205,80,0.9)'; c.shadowBlur = (idx >= 5 ? 5 : 4) * K; c.strokeStyle = idx >= 5 ? 'rgba(230,225,255,0.9)' : 'rgba(255,220,120,0.9)'; c.lineWidth = 1.2; c.stroke(sil); c.restore(); }
+    if (idx >= 4 && !opt.plain) { c.save(); const hot = rarity === 'greater'; c.shadowColor = idx >= 5 ? 'rgba(200,190,255,0.95)' : hot ? 'rgba(255,96,40,1)' : 'rgba(255,205,80,0.9)'; c.shadowBlur = (idx >= 5 ? 5 : hot ? 6 : 4) * K; c.strokeStyle = idx >= 5 ? 'rgba(230,225,255,0.9)' : hot ? 'rgba(255,140,70,1)' : 'rgba(255,220,120,0.9)'; c.lineWidth = 1.2; c.stroke(sil); c.restore(); }
     c.save(); c.translate(0.35, 1); c.fillStyle = 'rgba(0,0,0,0.34)'; c.fill(mat, 'evenodd'); c.restore();
     c.strokeStyle = '#0c0709'; c.lineWidth = 1.5; c.stroke(sil); c.fillStyle = '#0c0709'; c.fill(mat, 'evenodd');
     for (const hp of holes) { c.save(); c.clip(hp); const big = new Path2D(); big.rect(-pad, -pad, w + pad * 2, h + pad * 2); big.addPath(hp);
@@ -597,10 +600,10 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const pal = { L: '#f2f6fa', S: '#9aa8ba', Y: '#ffe27a', G: '#e0a428', O: '#a0661a', B: '#7a4422', b: '#4a2814',
       r: '#d42a44', l: '#ff6e80', h: '#ffd2da', d: '#8a1022' };
     let w, hgt, cells = [];
-    if (kind === 'sword') { // an upright silver broadsword: wide blade with a fuller (the number sits on it), steel crossguard, leather grip, pommel
+    if (kind === 'sword') { // an upright silver broadsword: a wide blade with a fuller (the number sits on it, and it shows a little on both sides), steel crossguard, leather grip, pommel
       const rows = [
-        '.......e.......', '......elm......', '.....elLmd.....', '....elLfmmd....', '....elLfmmd....', '....elLfmmd....', '....elLfmmd....', '....elLfmmd....',
-        '....elLfmmd....', '....elLfmmd....', '....elLfmmd....', '.hhhhhhhhhhhhh.', 'gssssssssssssss', 'g.............g', '......tTt......', '......TtT......', '.....pPPpp.....', '......ppp......'];
+        '.......e.......', '......elm......', '.....elLmd.....', '....elLfmmd....', '...elLLfmmmd...', '...elLLfmmmd...', '...elLLfmmmd...', '...elLLfmmmd...',
+        '...elLLfmmmd...', '...elLLfmmmd...', '...elLLfmmmd...', '.hhhhhhhhhhhhh.', 'gssssssssssssss', 'g.............g', '......tTt......', '......TtT......', '.....pPPpp.....', '......ppp......'];
       const SW = { e: '#f4f7fb', l: '#d6dee8', L: '#bcc7d4', f: '#7f8ca0', m: '#a6b2c2', d: '#717e92', h: '#e4eaf2', s: '#7c899c', g: '#56627a',
         t: '#5a3820', T: '#7a5232', p: '#b8c3d0', P: '#eef2f7' };
       w = 17; hgt = 20; rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') cells.push([x + 1, y + 1, SW[ch]]); }));
@@ -628,6 +631,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   // one number size per card width (smaller than before); every number on a card uses it
   const statLayout = (c, w) => ({ NUM: Math.max(9, Math.min(12.5, Math.round(w * 0.25) / 2)), k: w >= 104 ? 2 : 1 });
   const nameSize = (w) => Math.min(w >= 90 ? 13 : 9, Math.max(8, w * 0.16)), typeOf = (c, w, aw, NUM) => G.cardType(c, w, aw / 3 - 0.5, aw - 2, NUM, nameSize(w));
+  G.cardNamePx = (c, w) => typeOf(c, w, w - frameThick(w) * 2, statLayout(null, w).NUM).name; // (the size names have on cards this wide: relics use it, too)
   function drawStats(c, st, def, w, h, ax, ay, aw, ah, NUM, k, style) {
     const atk = G.fmtNum(st.atk), arm = String(st.armor), hp = G.fmtNum(st.hp);
     if (style === 'B') { // compact row: icon beside number
@@ -653,9 +657,9 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     // or three-digit stats shrink the numbers a little instead of running them into each other
     const K = Object.assign({ room: aw / 3 - 0.5 }, typeOf(c, w, aw, NUM)); // (one size and cut for every number on every card of this width: js/pixfont.js G.cardType)
     const cy = ay + ah - Math.round(8.5 * k) - 1, s1 = ax + aw / 6, s2 = ax + aw / 2, s3 = ax + aw * 5 / 6;
-    blit(c, 'sword', s1, cy + 0.5 * k, k); G.pixFig(c, atk, s1, cy - k, K); // the number sits on the blade, guard and grip below it
+    blit(c, 'sword', s1, cy, k); G.pixFig(c, atk, s1, cy - k * 0.5, K); // the number sits on the blade, guard and grip below it
     blit(c, 'shield', s2, cy, k); G.pixFig(c, arm, s2, cy - k * 0.5, K);
-    blit(c, 'heart', s3, cy - k * 0.5, k); G.pixFig(c, hp, s3, cy - k, K);
+    blit(c, 'heart', s3, cy - k * 0.5, k); G.pixFig(c, hp, s3, cy - k * 0.5, K);
     return cy - 8 * k;
   }
 
@@ -783,7 +787,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       if (def.rarity !== 'mythic' && !(def.rarity === 'legendary' && tier >= 3)) pips(Math.max(6, Math.round(w * 0.09)));
       else starMark(def.rarity === 'mythic'); // a mythic has no tiers: a single red star sits where the tier diamonds go; a legendary at its top tier earns a gold one
       // how much of the team it takes: a small war banner hung in the art window's top right corner (js/teamsize.js), clear of its notch
-      { const bw = k === 2 ? 24 : Math.max(9, NUM * 1.55), dd = Math.max(0, S.rn * 0.6); G.drawTeamBanner(c, ax + aw - bw / 2 - 2.2 - dd, ay + 2 + dd * 0.6, bw, G.costAt(def, tier)); }
+      { const bw = k === 2 ? 24 : Math.max(9, NUM * 1.55), dd = Math.max(0, S.rn * 0.6); G.drawTeamBanner(c, ax + aw - bw / 2 - 0.9 - dd * 0.35, ay + 2 + dd * 0.6, bw, G.costAt(def, tier)); }
       if (st.count > 1 && !o.noCount) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);
     }
     if (o.label) { // a note laid on the card (EVOLVES, why it can't be taken): a dark tab at the foot of the art, fitted inside the opening
@@ -884,7 +888,10 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, deep); g.addColorStop(0.25, sh(base, 0.12)); g.addColorStop(0.5, base); g.addColorStop(0.78, sh(base, -0.25)); g.addColorStop(1, deep);
     c.fillStyle = g; c.fill();
     c.save(); body(); c.clip();
-    const cx = w / 2, cy = h * 0.48, r = Math.min(w * 0.36, h * 0.24);
+    // what is inside, in two lines at the foot: as large as 'CREATURE' may be on this pack, so every pack's print is the same size
+    const ed = rel ? ['RELIC', 'EDITION'] : el ? ['ELITE', spell ? 'MAGIC' : 'CREATURE'] : [spell ? 'MAGIC' : 'CREATURE', 'EDITION'];
+    const em = c.getTransform(), ea = Math.hypot(em.a, em.b) || 1, eq = G.pixCalm(ea), ep = Math.max(1, Math.min(Math.floor((w - 9) * eq / 48), Math.round(h * 0.225 * eq / 19))), eh = 18 * ep / ea + 2.6, ey = by1 - eh / 2 - 1.2;
+    const cx = w / 2, top0 = by0 + Math.min(20, w * 0.2) * 1.25, cy = (top0 + ey - eh / 2) / 2 + 0.5, r = Math.min(w * 0.36, (ey - eh / 2 - top0) * 0.5);
     const glow = c.createRadialGradient(cx, cy, 1, cx, cy, r * 1.6); glow.addColorStop(0, rel ? 'rgba(255,246,190,0.75)' : el ? 'rgba(220,150,255,0.6)' : spell ? 'rgba(150,220,255,0.55)' : 'rgba(255,170,80,0.5)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = glow; c.fillRect(0, 0, w, h);
     if (rel) { // relic packs: a sunburst turning slowly behind the Dragon Eye in a ring of studs
@@ -901,7 +908,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       if (G.Emblem) G.Emblem.draw(c, cx, cy + r * 0.04, r * 1.45, t, { spell: true, glow: false });
       else { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(cx, cy, Math.max(1, r * 0.12), 0, 7); c.fill(); }
     } else if (G.Emblem) { // the Warcamp campfire emblem
-      G.Emblem.draw(c, cx, cy + r * 0.05, r * 2.35, t, { glow: false });
+      G.Emblem.draw(c, cx, cy - r * 0.03, r * 2.2, t, { glow: false });
     }
     { // foil sheen: a soft diagonal band of light sweeping across
       const sx = ((t * 0.5) % 1.6) * w * 1.6 - w * 0.6, mx = sx + w * 0.3, my = h / 2, L = Math.hypot(h, w * 0.42), nx = h / L, ny = w * 0.42 / L, bw = w * 0.16;
@@ -912,11 +919,9 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     c.restore();
     const ts = fit(c, 'WARCAMP', Math.min(20, w * 0.2), w * 0.84, 5, true);
     G.txt(c, 'WARCAMP', w / 2, by0 + ts * 0.95, trim, ts, 'center', true, true);
-    const eh = Math.max(7, h * 0.085), ey = by1 - eh * 1.15;
     c.fillStyle = 'rgba(10,6,12,0.65)'; c.fillRect(3, ey - eh / 2, w - 6, eh);
     c.fillStyle = trim; c.fillRect(3, ey - eh / 2, w - 6, 0.8); c.fillRect(3, ey + eh / 2 - 0.8, w - 6, 0.8);
-    const ed = rel ? 'RELIC EDITION' : el ? (spell ? 'ELITE MAGIC' : 'ELITE CREATURE') : spell ? 'MAGIC EDITION' : 'CREATURE EDITION';
-    G.txt(c, ed, w / 2, ey + 0.5, '#fff', fit(c, ed, Math.min(11, eh * 0.8), w - 12, 4.5), 'center', true);
+    ed.forEach((q, i) => G.pixLine(c, q, w / 2, ey + (i - 0.5) * 9 * ep / ea, i ? '#fff' : trim, ep, 999));
     }
     const seal = (y0, top) => { // crimped strip with a serrated outer edge
       const sg = c.createLinearGradient(0, y0, 0, y0 + hs); sg.addColorStop(0, sh(trim, top ? 0.2 : -0.25)); sg.addColorStop(1, sh(trim, top ? -0.3 : 0.15));

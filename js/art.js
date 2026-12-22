@@ -840,11 +840,11 @@ G.Art = (() => {
           '..WPWWWYYWWWPWY.',
           '..wwwwwGGwwwww..',
           '..GGGGGGGGGGGGHH',
-          '..GGG....GGG....',
-          '.GkkkG..GkkkG...',
-          '.GkYkG..GkYkG...',
-          '.GkkkG..GkkkG...',
-          '..GGG....GGG....'].forEach((r, y) => { for (let x = 0; x < 16; x++) if (K[r[x]]) P.r(x, y, 1, 1, K[r[x]]); }); } break;
+          '...GGG....GGG...',
+          '..GkkkG..GkkkG..',
+          '..GkYkG..GkYkG..',
+          '..GkkkG..GkkkG..',
+          '...GGG....GGG...'].forEach((r, y) => { for (let x = 0; x < 16; x++) if (K[r[x]]) P.r(x, y, 1, 1, K[r[x]]); }); } break;
       case 'horn': RELIC_ART.horn(P); return finish(c, RF);
       case 'salve': RELIC_ART.salve(P); return finish(c, RF);
       case 'medkit': RELIC_ART.medkit(P); return finish(c, RF);

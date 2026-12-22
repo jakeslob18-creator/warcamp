@@ -383,20 +383,13 @@
       inf = it.kind === 'relic' ? { relic: it.item.id } : it.kind === 'pack' ? { pack: it.pack, n: packN(it.pack) } : { item: it.item };
       infoCache.set(it.id, inf); return inf;
     }
-    // a name squeezed into a tile: one line if it fits at 7px or more, else two smaller lines
-    function nameFit(c, s, cx, cy, maxW, col) {
-      for (let size = 9; size >= 7; size -= 0.5) { c.font = `700 ${size}px ${G.FONT}`; if (c.measureText(s).width <= maxW) { G.txt(c, s, cx, cy, col, size, 'center', true); return; } }
-      const words = String(s).split(' '), half = Math.ceil(words.length / 2), a = words.slice(0, half).join(' '), b = words.slice(half).join(' ');
-      let size = 8; c.font = `700 ${size}px ${G.FONT}`; while (size > 6 && Math.max(c.measureText(a).width, c.measureText(b).width) > maxW) { size -= 0.5; c.font = `700 ${size}px ${G.FONT}`; }
-      G.txt(c, a, cx, cy - size * 0.55, col, size, 'center', true); G.txt(c, b, cx, cy + size * 0.55, col, size, 'center', true);
-    }
     function drawItemTile(c, it, x, y, w, h, t) {
       if (it.kind === 'pack') { c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x, y, w, h); if (G.drawPack) G.drawPack(c, it.pack.kind, x + 4, y + 3, w - 8, h - 26, t, { jumbo: it.pack.jumbo, elite: it.pack.elite }); }
       else if (G.drawItem) G.drawItem(c, it.item, x, y, w, h, t);
       // the real name along the bottom (over the tile's own short GEM / HORN label), inside the frame's opening, clear of its border
       const fb = it.kind === 'pack' || !G.frameThick ? 2 : G.frameThick(Math.round(w)) + 1;
       c.fillStyle = '#0e0910'; c.fillRect(x + fb, y + h - fb - 18, w - fb * 2, 17);
-      nameFit(c, it.d.name, x + w / 2, y + h - fb - 9.5, w - fb * 2 - 3, itemCol(it));
+      G.pixBlock(c, it.d.name, x + w / 2, y + h - fb - 9.5, itemCol(it), G.cardNamePx(c, Math.round(w)), w - fb * 2 - 3); // (one line or two, in the size of the unit names)
     }
     // where it comes from, what it costs, what it does: one page per item
     function itemFacts(it) {

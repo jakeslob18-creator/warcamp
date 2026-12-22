@@ -706,9 +706,9 @@ G.ShopArt = (() => {
     for (let x = x0 + 30; x < G.W; x += 47) R(c, x, 8, 1, B - 18, 'rgba(0,0,0,0.13)');
     R(c, x0, B - 10, G.W - x0, 1, O); R(c, x0, B - 9, G.W - x0, 2, P.trim); R(c, x0, B - 7, G.W - x0, 1, shade(P.trim, -0.35)); R(c, x0, 0, G.W - x0, 2, '#2a1a10');
   }
-  // the stall's name board, hung from the awning over Snik's end
+  // the stall's name board, hung from the awning right over Snik's head
   function sign(c, t, L, P) {
-    const sw = Math.min(L.MW - 34, 104), sx = Math.round(L.MX + 6), sy = L.AWB + 3, sh2 = 15;
+    const sw = Math.min(L.MW - 38, 104), sx = Math.round(L.MX + L.MW / 2 - sw / 2), sy = L.AWB + 3, sh2 = 15; // (its middle over his, and clear of the lantern beside it)
     R(c, sx + 7, L.AWB - 1, 1, 4, '#c8b890'); R(c, sx + sw - 8, L.AWB - 1, 1, 4, '#c8b890');
     R(c, sx - 1, sy - 1, sw + 2, sh2 + 2, '#140c10'); R(c, sx, sy, sw, sh2, '#7a4e2a'); R(c, sx, sy, sw, 1, '#a87444'); R(c, sx, sy + sh2 - 2, sw, 2, '#5a3a20');
     R(c, sx + 2, sy + 2, 1, 1, '#c8c8d0'); R(c, sx + sw - 3, sy + 2, 1, 1, '#c8c8d0');
@@ -1033,7 +1033,7 @@ G.ShopScene = (opts = {}) => {
       if (rel.max > 0) { const bh = Math.max(8, (wh * wh) / full), by = wy + ((wh - bh) * rel.y) / rel.max; G.scrollBar(130, wy, 13, wh, bh, () => rel.y / rel.max, (k) => { rel.y = k * rel.max; }); c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(136, wy, 3, wh); c.fillStyle = '#c89a3c'; c.fillRect(136, by, 3, bh); c.fillStyle = '#ffe08a'; c.fillRect(136, by, 1, bh); }
       if (elite) { G.wrap(c, RN.s.stage >= 3 ? 'Elite stock: epic and better cards are 3× as likely. Elite packs hold rares and up. No rerolls.' : 'Elite stock: epic and better cards are 3× as likely. No rerolls.', 16, noteY, 122, 10, '#d8c8a0'); }
       else { const rc = RN.rerollCost(shop), ry = 192 + EY - DH; G.button(c, `Reroll $${rc}`, 16, ry, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); if (s.money < rc) G.hit(16, ry, 120, 32, { click: () => deny('Not enough gold', 'broke') }); }
-      G.button(c, elite ? 'Leave' : 'Next Round', 16, 231 + EY - DH, 120, 34, '#c0602a', () => { if (performance.now() - (G.soldAt || -1e9) > 400) next(); /* (a quick second tap on Sell, whose place this takes) */ }, { size: 14 }); // (clear of the hand box's UNITS plate below)
+      G.button(c, elite ? 'Leave' : 'Next Round', 16, 231 + EY - DH, 120, 34, '#c0602a', () => { if (performance.now() - (G.soldAt || -1e9) > 400) next(); /* (a quick second tap on Sell, whose place this takes) */ }, { size: 13 }); // (its words as large as the Reroll button's above it) // (clear of the hand box's UNITS plate below)
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----
       const small = cw < 74, plateY = (yy) => yy + ch + 4;
       const plate = (x, yy, price, on, buyFn, pickFn) => {
@@ -1077,7 +1077,7 @@ G.ShopScene = (opts = {}) => {
           if (sl.sold) { sold(x, y2); return; }
           const on = pick === sl, pk = () => { pick = sl; G.Sfx.play('cardSelect'); picked(sl.price, RN.itemInfo(it).name); };
           shadow(x, y2); lay(sl, x, on, (c2, X, Y) => { G.drawItem(c, it, X, Y, cw, ch, t);
-            if (it.type === 'relic') G.wrap(c, G.RELICS[it.id].name, X + cw / 2, Y + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center');
+            if (it.type === 'relic') G.relicName(c, G.RELICS[it.id].name, X, Y, cw, ch);
             else tag(X, Y, it.type === 'gem' ? G.gemInfo(it.rarity).name.toUpperCase() : 'MUSTER', it.type === 'gem' ? G.gemInfo(it.rarity).color : '#9ac8ff'); });
           G.hit(x, y2, cw, ch, { info: { item: it }, click: toggle(on, pk) });
           plate(x, y2, sl.price, on, () => { pick = null; buyItem(sl); }, pk);
@@ -1101,7 +1101,7 @@ G.ShopScene = (opts = {}) => {
         { const x = col(0), rid = sh().relic, rp = sh().relicPrice || RN.relicPrice(sh().relic) || 20;
           if (rid) {
             const r = G.RELICS[rid], on = pick === relicPick, pk = () => { pick = relicPick; G.Sfx.play('cardSelect'); picked(rp, r.name); };
-            shadow(x, y2); lay(relicPick, x, on, (c2, X, Y) => { G.drawRelic(c, r, X, Y, cw, ch, t); G.wrap(c, r.name, X + cw / 2, Y + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center'); });
+            shadow(x, y2); lay(relicPick, x, on, (c2, X, Y) => { G.drawRelic(c, r, X, Y, cw, ch, t); G.relicName(c, r.name, X, Y, cw, ch); });
             G.hit(x, y2, cw, ch, { info: { relic: rid }, click: toggle(on, pk) });
             plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= rp; s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); sold('relic', { jingle: true }); }, pk);
           } else sold(x, y2); }
@@ -1122,12 +1122,16 @@ G.ShopScene = (opts = {}) => {
   };
   return me;
 };
+// a relic's name at the foot of its card: in the size of the unit names beside it, one line or two, always inside the frame
+G.relicName = (c, name, x, y, w, h, col = '#fff2c8') => { const fb = G.frameThick ? G.frameThick(Math.round(w)) : 3, zone = Math.max(19, h * 0.2), m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1; G.pixBlock(c, name, x + w / 2, y + h - fb - zone / 2 - 0.5, col, Math.max(1, Math.min(G.cardNamePx(c, Math.round(w)), Math.floor((zone - 3) * a / 18 + 0.15))), w - fb * 2 - 4); }; // (small enough that two lines have room, and the same for every relic)
 G.drawRelic = (c, r, x, y, w, h, t) => {
   const fb = G.drawFrame ? G.frameThick(Math.round(w)) : 3; // a carved gold frame (js/cards.js)
   if (!G.drawFrame) { c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = '#c8a040'; c.fillRect(x, y, w, h); }
   const gr = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); gr.addColorStop(0, '#4a3a5a'); gr.addColorStop(1, '#1a1220'); c.fillStyle = gr; c.fillRect(x + fb, y + fb, w - fb * 2, h - fb * 2);
-  const s = Math.max(2, Math.floor(w / 22)), low = w >= 40 ? Math.max(3, h * 0.045) : 0; c.drawImage(G.icons[r.icon], x + w / 2 - 8 * s, y + h / 2 - 8 * s + low + Math.sin(t * 2) * 2, 16 * s, 16 * s); // (a little low: its heading stands above it)
-  const gr2 = G.relicGrade ? G.relicGrade(r.id) : { frame: 'legendary', col: '#ffd86a' }, big = r.grade === 'greater'; // silver frame: a lesser relic; gold; red and platinum: a greater one
-  if (w >= 40) { const s0 = Math.max(7, Math.min(13, w * 0.15)), hy = y + fb + Math.max(6, h * 0.075); let one = 0; if (big) for (let z = s0; z >= 7 && !one; z -= 0.5) { c.font = `700 ${z}px ${G.FONT_H}`; if (c.measureText('GREATER RELIC').width <= w - fb * 2 - 6) one = z; } if (one) G.txt(c, 'GREATER RELIC', x + w / 2, hy, gr2.col, one, 'center', true, true); else if (big) { G.txt(c, 'GREATER', x + w / 2, hy - s0 * 0.12, gr2.col, s0 * 0.72, 'center', true, true); G.txt(c, 'RELIC', x + w / 2, hy + s0 * 0.78, gr2.col, s0, 'center', true, true); } else G.txt(c, 'RELIC', x + w / 2, hy, r.grade === 'lesser' ? '#dfe8f2' : '#ffd86a', s0, 'center', true, true); }
-  if (G.drawFrame) G.drawFrame(c, gr2.frame, x, y, w, h, { gem: false, plain: true });
+  const gr2 = G.relicGrade ? G.relicGrade(r.id) : { frame: 'legendary', col: '#ffd86a' }, big = r.grade === 'greater'; // silver frame: a lesser relic; gold; red gold with a crown: a greater one
+  let head = 2; // (how much of the card its heading takes)
+  if (w >= 40) { const s0 = Math.max(7, Math.min(13, w * 0.15)), hy = y + fb + Math.max(6, h * 0.075) + (big ? 1.5 : 0); let one = 0; if (big) for (let z = s0; z >= 7 && !one; z -= 0.5) { c.font = `700 ${z}px ${G.FONT_H}`; if (c.measureText('GREATER RELIC').width <= w - fb * 2 - 6) one = z; } head = hy - y - fb + (one ? one * 0.5 : big ? s0 * 1.3 : s0 * 0.5) + 1; if (one) G.txt(c, 'GREATER RELIC', x + w / 2, hy, gr2.col, one, 'center', true, true); else if (big) { G.txt(c, 'GREATER', x + w / 2, hy - s0 * 0.12, gr2.col, s0 * 0.72, 'center', true, true); G.txt(c, 'RELIC', x + w / 2, hy + s0 * 0.78, gr2.col, s0, 'center', true, true); } else G.txt(c, 'RELIC', x + w / 2, hy, r.grade === 'lesser' ? '#dfe8f2' : '#ffd86a', s0, 'center', true, true); }
+  // the relic hovers in the middle of what is free between its heading and its name (two lines at the foot of a card; a square tile has none), and never into either
+  { const s = Math.max(2, Math.floor(w / 22)), top = y + fb + head, foot = y + h - fb - (h > w * 1.2 ? Math.max(19, h * 0.2) : 2), free = foot - top - 16 * s, bob = Math.max(0, Math.min(1.6, free / 2)); c.drawImage(G.icons[r.icon], x + w / 2 - 8 * s, top + free / 2 + Math.sin(t * 2) * bob, 16 * s, 16 * s); }
+  if (G.drawFrame) G.drawFrame(c, gr2.frame, x, y, w, h, big ? {} : { gem: false, plain: true }); // (a greater relic's: red gold, crowned, with stones)
 };

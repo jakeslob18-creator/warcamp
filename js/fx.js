@@ -89,7 +89,7 @@ G.FX = function (B, R) {
       const T0 = { biped: 0.62, quad: 0.72, spider: 0.5, blob: 0.6, serpent: 0.95, bones: 0.38, construct: 0.55, spirit: 0.8 }[body] || 0.6;
       const d = { u, spr: S, body, mat, def: u.def, x: u.x, y: u.y, face: u.face, dir, sign: dir === u.face ? 1 : -1, t: 0, T: T0 * (big ? 1.55 : small ? 0.75 : 1),
         f: S.walk[0], ff: air && S.fly ? (G.Turn && G.Turn.view(S.fly[0], 0)) || S.fly[0] : null, alt: air ? u.alt + u.z : 0, vz: 0, spin: 0, big, small, hit: false, rad: u.rad, h: S.h || S.walk[0].ay };
-      if (air && body === 'spirit') d.alt = 0; if (d.f.stk && G.StalkEyes) d.T = G.StalkEyes.FALL / 0.55; // (js/watcher.js: time for every one of its stalks to go limp)
+      if (air && body === 'spirit') d.alt = 0; if (d.f.stk && G.StalkEyes) { d.T = G.StalkEyes.FALL / 0.55; d.over = how.over || 0; d.wr = (T.W || 640) - 8; } // (js/watcher.js: time for every one of its stalks to go limp)
       if (u.def.holeFight && G.WurmFx) d.hole = T.dirtCol ? T.dirtCol() : [110, 80, 55]; // a burrower dies in its burrow: the hole stays (js/units/beasts.js G.WurmFx)
       const rb = (u.def.holeFight || u.def.passive === 'tentacle') && G.Ragdoll && G.Ragdoll.ok('wurm') ? 'wurm' : body; // (rooted in the hole, it slumps over the rim)
       if (G.Ragdoll && G.Ragdoll.ok(rb) && ragRoom()) { // limp physics: the body buckles, topples or is thrown, then settles into a corpse
@@ -128,6 +128,9 @@ G.FX = function (B, R) {
       const L = B.dying; if (!L || !L.length) return;
       for (let i = L.length - 1; i >= 0; i--) {
         const d = L[i]; d.age = (d.age || 0) + dt;
+        if (d.f && d.f.stk && G.StalkEyes) { const hit = G.StalkEyes.update(d, dt); // the Watcher: a ball that rolls, stalks that swing (js/watcher.js)
+          if (hit) { F.dust(d.x, d.y, d.big ? 12 : 5); if (d.big && hit > 90) B.shake = Math.max(B.shake, 5); if (d.stain) { T.bleed(d.x, d.y, d.small ? 0.25 : 0.5, d.stain); T.bleed(d.x + d.dir * 4, d.y + 1, 0.25, d.stain); } }
+          if (d.stk.done) { L.splice(i, 1); const r = G.StalkEyes.rest(d); B.decals.push({ k: 'dead', r, x: Math.round(d.x), y: Math.round(d.y), face: r.face }); } continue; }
         if (d.rag) {
           const done = G.Ragdoll.step(d.rag, dt, RAGEV); d.alt = d.rag.air;
           if (done) { L.splice(i, 1); const r = G.Ragdoll.bake(d.rag); if (d.hole) B.decals.push({ k: 'hole', part: 'back', x: d.x, y: d.y, col: d.hole });

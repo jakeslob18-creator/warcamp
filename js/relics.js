@@ -115,7 +115,7 @@
   { const i0 = G.Art.icon; G.Art.icon = (kind, col) => { const f = typeof kind !== 'string' ? null : kind.startsWith('sr_') ? ICON[kind.slice(3)] : kind.startsWith('x_') ? X[kind.slice(2)] : null; if (!f) return i0(kind, col); const [c, g] = G.Art.canvas(16, 16); f(G.Art.pen(g), g); return G.Art.finish(c, { seed: 5, noise: 0.03, grad: 0.05 }); }; }
 
   // ---------- grades: how often a relic turns up (w) and what it costs ----------
-  G.RELIC_GRADES = { lesser: { w: 1, price: 14, name: 'Lesser relic', frame: 'uncommon', col: '#c8d4e0' }, plain: { w: 0.75, price: 20, name: 'Relic', frame: 'legendary', col: '#ffc531' }, greater: { w: 0.5, price: 32, name: 'Greater relic', frame: 'mythic', col: '#ff9a5a' } };
+  G.RELIC_GRADES = { lesser: { w: 1, price: 14, name: 'Lesser relic', frame: 'uncommon', col: '#c8d4e0' }, plain: { w: 0.75, price: 20, name: 'Relic', frame: 'legendary', col: '#ffc531' }, greater: { w: 0.5, price: 32, name: 'Greater relic', frame: 'greater', col: '#ffb25a' } };
   G.relicGrade = (id) => G.RELIC_GRADES[(G.RELICS[id] || {}).grade || 'plain'];
   G.relicCol = (id) => G.relicGrade(id).col;
   // what it does, and how it hangs together with its other half

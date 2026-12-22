@@ -736,6 +736,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - encyclopedia: room round every text; scroll bars can be dragged (G.scrollBar)
 - whoever stands lower on the field is in front; landing flyers blow dust; bubbles stay off the shore
 
+## v0.9.27
+- Cards: letters never grow while a card is lifted; the team-size banner sits further right; the sword behind the attack number is the older, wider sprite. Relic art stands clear of its name, names always fit the frame (codex, shop, packs); greater relics have a red-gold crowned frame. Packs print their edition in two large lines. 'Next Round' and 'Reroll' share one letter size.
+- The Watcher line dies like the others: stalks with a joint at the root and one halfway, small pupils, stalks that keep swaying. Animated armor wears a closed great helm. Snik's sign hangs over Snik; the merchant's wagon has its wheels under its middle.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
