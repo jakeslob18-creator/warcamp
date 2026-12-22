@@ -788,7 +788,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       { const fs = Math.min(NUM, cr * 1.55), str = String(def.cost); c.font = `700 ${fs}px ${G.FONT}`; c.textBaseline = 'middle'; const m = c.measureText(str);
         const dy = m.actualBoundingBoxAscent != null ? (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2 : -fs * 0.08; // centre the digits' ink, not the font's em box
         G.txt(c, str, ccx, ccy - dy, '#fff', fs, 'center', false); }
-      if (st.count > 1) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);
+      if (st.count > 1 && !o.noCount) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);
     }
     if (o.label) { // a note laid on the card (EVOLVES, why it can't be taken): a dark tab at the foot of the art, fitted inside the opening
       const ls = String(o.label).toUpperCase(), fs = fit(c, ls, 8, aw - 8, 5, true); c.font = `700 ${fs}px ${G.FONT_H}`;

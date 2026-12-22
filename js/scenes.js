@@ -317,7 +317,8 @@ G.BattleScene = (kind, col = 0) => {
     let x = 8;
     const K = G.CARD_K || 1, cw = Math.round(46 * K), ch = Math.round(64 * K), fy = Math.min(FH + 19, G.H - ch - 2), step = Math.min(cw + 3, placed.length > 1 ? (G.W - 340 - cw) / (placed.length - 1) : cw);
     placed.forEach((p) => { const alive = B.units.filter((u) => u.alive && u.team === 0 && u.card === p.card).length;
-      G.drawCard(c, p.card, x, fy, cw, ch, { time: t, dim: !alive, label: alive ? `×${alive}` : null, labelCol: '#7dff8a' }); G.hit(x, fy, step, ch, { info: p.card }); // (how many still stand: a tab on the card itself, inside its frame)
+      G.drawCard(c, p.card, x, fy, cw, ch, { time: t, dim: !alive, noCount: true }); G.hit(x, fy, step, ch, { info: p.card });
+      if (alive) G.txt(c, `×${alive}`, x + Math.min(step, cw) / 2, Math.max(FH + 7, fy - (G.frameAbove ? G.frameAbove(cw, (G.UNITS[p.card.id] || {}).rarity) : 4) - 5), '#7dff8a', 11, 'center'); // how many still stand: above the card, clear of its art and crest
       if (!alive) { const ks = Math.min(20, Math.round(ch * 0.26)); c.drawImage(G.icons.skull, Math.round(x + cw / 2 - ks / 2), Math.round(fy + ch * 0.36 - ks / 2), ks, ks); } // sized to the card, on the art between the top badges and the name plate
       x += step; });
     x = Math.max(x + cw - step + 12, G.W - 310);
@@ -924,7 +925,7 @@ G.ShopScene = (opts = {}) => {
       s.relics.forEach((r, i) => { const rx = 16 + (i % 6) * 21, ry = 124 + ((i / 6) | 0) * 21; c.drawImage(G.icons[G.RELICS[r].icon], rx, ry, 18, 18); G.hit(rx, ry, 18, 18, { info: { relic: r } }); });
       if (elite) { G.wrap(c, RN.s.stage >= 3 ? 'Elite stock: epic and better cards are 3× as likely. Elite packs hold rares and up. No rerolls.' : 'Elite stock: epic and better cards are 3× as likely. No rerolls.', 16, 178, 122, 10, '#d8c8a0'); }
       else { const rc = RN.rerollCost(shop), ry = 192 + EY - DH; G.button(c, `Reroll $${rc}`, 16, ry, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); if (s.money < rc) G.hit(16, ry, 120, 32, { click: () => deny('Not enough gold', 'broke') }); }
-      G.button(c, elite ? 'Leave' : 'Next Round', 16, 231 + EY - DH, 120, 34, '#c0602a', next, { size: 14 }); // (clear of the hand box's UNITS plate below)
+      G.button(c, elite ? 'Leave' : 'Next Round', 16, 231 + EY - DH, 120, 34, '#c0602a', () => { if (performance.now() - (G.soldAt || -1e9) > 400) next(); /* (a quick second tap on Sell, whose place this takes) */ }, { size: 14 }); // (clear of the hand box's UNITS plate below)
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----
       const small = cw < 74, plateY = (yy) => yy + ch + 4;
       const plate = (x, yy, price, on, buyFn, pickFn) => {

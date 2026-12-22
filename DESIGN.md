@@ -633,6 +633,12 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Undead, constructs, aberrations and angels redrawn with a shared kit (undead.js G.Sculpt, also used by giants.js and celestial.js; the vampire's art now lives in undead.js): zombies, skeletons, archers, draugr, vampire, wraith, spectre, plague bearer, necromancers, death knight, animated armor, the four elementals, mind flayer, deva, planetar. Touch-ups for the clay golem, steel construct, brood wyrm and Coinheart Golem.
 - Dragon breath keeps up with biting on a single foe: the foe a dragon is after takes extra breath damage (balance.js BREATH_FOCUS), about 75-80% of the bite's damage per second without armour and 88-96% with armour 30 (it was 16-83%). White T1, blue, black T1/T3 and red T3 dragons give back a little attack so they don't overshoot.
 
+## v0.9.19.22
+
+- In battle, how many of a squad still stand is shown above its card, not on the art.
+- Stage-clear screen: the Prismatic Gem sits centred below its text.
+- Buttons light up and push in only for a press that is really theirs (core.js G.button, input.topHit): selling a unit over Next Round no longer pushes it, and a quick second tap on Sell doesn't start the next round.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

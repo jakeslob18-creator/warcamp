@@ -108,7 +108,7 @@ G.Skin = G.Skin || {};
     return c;
   }
   G.button = (c, label, x, y, w, h, col, onClick, o = {}) => {
-    const dis = o.disabled, hov = !dis && G.over(x, y, w, h), pr = hov && G.input.down;
+    const dis = o.disabled, [hov, pr] = G.btnState(label, x, y, w, h, dis);
     const state = dis ? 'd' : pr ? 'p' : hov ? 'h' : 'n';
     const tex = memo(`b|${Math.round(w)}|${Math.round(h)}|${col}|${state}`, () => buttonTex(w, h, col, state));
     c.drawImage(tex, Math.round(x) - 1, Math.round(y) - 1);

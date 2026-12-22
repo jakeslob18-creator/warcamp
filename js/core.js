@@ -154,9 +154,16 @@ G.panel = (c, x, y, w, h, col = '#2a2030', edge = '#140c10', lite) => {
   c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x, y + h - 2, w, 2);
   if (lite) { c.strokeStyle = lite; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
 };
+// is a button lit / pushed in? Only when the pointer is really on it: not while something lies over it (the Sell button over
+// Next Round), and not for a press that began on something else (selling takes the Sell button away under the finger)
+G.btnState = (label, x, y, w, h, dis) => {
+  const I = G.input, mine = (q) => q.label === label && Math.abs(q.x - x) < 8 && Math.abs(q.y - y) < 8;
+  const hov = !dis && G.over(x, y, w, h) && (!I.topHit || mine(I.topHit));
+  return [hov, hov && I.down && !!I.pressHit && mine(I.pressHit) && performance.now() - (G.soldAt || -1e9) > 400];
+};
 // chunky Balatro-style button with press + hover feedback
 G.button = (c, label, x, y, w, h, col, onClick, o = {}) => {
-  const dis = o.disabled, hov = !dis && G.over(x, y, w, h), pr = hov && G.input.down;
+  const dis = o.disabled, [hov, pr] = G.btnState(label, x, y, w, h, dis);
   const yy = y + (pr ? 2 : 0);
   c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 3);
   c.fillStyle = dis ? '#4a4450' : G.Art.shade(col, -0.35); c.fillRect(x, yy + h - 2, w, pr ? 0 : 3);

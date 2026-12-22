@@ -623,7 +623,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
       G.button(c, 'Can\'t sell', sbx, sby, 80, 22, '#5a4a52', () => { G.Sfx.play('deny'); G.toast(RN.s.shop && RN.s.resumeShop ? `Keep one unit that fits your team (${RN.teamMax()}): nothing here that fits is within your gold` : `Keep at least one unit that fits your team size (${RN.teamMax()})`, '#ffb070'); }, { size: 11 });
       G.txt(c, 'Your only unit that fits the team', Math.min(G.W - 90, Math.max(90, sbx + 40)), sby - 7, '#ffb070', 9, 'center', true);
     } else
-    G.button(c, `Sell $${G.sellPrice(sel)}`, sbx, sby, 80, 22, '#b0402a', () => { const pr = G.sellPrice(sel); if (!RN.sell(sel)) return; G.handSel = null; G.Sfx.play('sell'); RN.save(); if (G.onSell) G.onSell(sel, pr); }, { size: 12 }); } // G.onSell: set by the shop while it is on screen (the merchant's quip)
+    G.button(c, `Sell $${G.sellPrice(sel)}`, sbx, sby, 80, 22, '#b0402a', () => { const pr = G.sellPrice(sel); if (!RN.sell(sel)) return; G.handSel = null; G.soldAt = performance.now(); G.Sfx.play('sell'); RN.save(); if (G.onSell) G.onSell(sel, pr); }, { size: 12 }); } // G.onSell: set by the shop while it is on screen (the merchant's quip)
   // gem pouch (right end of the strip): bigger gems, a glow when one can be used now, tap to start evolving
   if (!opts.onCard && !opts.noGems) { // (always there, empty or not: the strip keeps one tidy shape)
     // (kept inside the box's walnut rim and clear of its brass corner cap: 8 px in from the right edge, 7 px up from the bottom)
@@ -701,7 +701,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.19.21', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.19.22', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -711,7 +711,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.19.21', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.19.22', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -1101,8 +1101,9 @@ G.StageClearScene = () => {
     G.txt(c, `Stage ${G.BIOMES[st0].stage} conquered!`, G.W / 2, 96, '#ffd23a', 28, 'center', true, true);
     G.txt(c, `Team size ${old} → ${old + G.teamSizeForStage(st0 + 1) - G.teamSizeForStage(st0)}`, G.W / 2, 140, '#b8d0ff', 15, 'center');
     G.txt(c, `Next: ${nb.stage} · ${nb.name}`, G.W / 2, 166, '#fff', 14, 'center');
-    if (prism) { const gy = 244 + Math.sin(t * 2.4) * 1.5; G.drawGem(c, 'prismatic', G.W / 2 - 112, gy - 2, 24, t); G.txt(c, "In the boss's hoard: a Prismatic Gem!", G.W / 2 + 14, 252, '#e6d6ff', 12, 'center', true, true);
-      G.txt(c, 'It evolves a unit of any rarity.', G.W / 2 + 14, 266, '#a098b0', 10, 'center'); G.hit(G.W / 2 - 116, gy - 6, 32, 32, { info: { item: { type: 'gem', rarity: 'prismatic' } } }); }
+    if (prism) { const gs = 32, gy = 284 + Math.sin(t * 2.4) * 1.5; // the words, then the gem centred below them
+      G.txt(c, "In the boss's hoard: a Prismatic Gem!", G.W / 2, 252, '#e6d6ff', 12, 'center', true, true); G.txt(c, 'It evolves a unit of any rarity.', G.W / 2, 266, '#a098b0', 10, 'center');
+      G.drawGem(c, 'prismatic', G.W / 2 - gs / 2, gy, gs, t); G.hit(G.W / 2 - gs / 2 - 4, 280, gs + 8, gs + 8, { info: { item: { type: 'gem', rarity: 'prismatic' } } }); }
     G.button(c, 'March on', G.W / 2 - 70, 200, 140, 32, '#3d8b4a', () => { if (marched) return; marched = true; RN.s.stage = st0 + 1; RN.s.bossCleared = false; RN.s.inBattle = null; RN.genMap(); RN.newShop(false); RN.s.afterShop = 'map'; RN.save(); if (G.Sea && G.Sea.depart && G.Sea.depart()) return; /* sometimes the way on is by sea (js/sea.js) */ G.go(G.ShopScene()); }, { size: 14 });
   } };
 };
@@ -1128,7 +1129,7 @@ G.boot = () => {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; G.time += dt; G.dt = dt; // (never negative: the first frame's timestamp can predate boot on a busy machine)
     G.refit(); // catches system bars / browser chrome appearing or hiding without a resize event
     const c = G.ctx; c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.imageSmoothingEnabled = false;
-    G.input.hits = [];
+    G.input.topHit = G.findHit ? G.findHit() : null; G.input.hits = []; // (topHit: what the pointer was on as the last frame was drawn)
     if (G.moneyShown != null && RN.s) { G.moneyShown += (RN.s.money - G.moneyShown) * Math.min(1, dt * 8); if (Math.abs(G.moneyShown - RN.s.money) < 0.5) G.moneyShown = RN.s.money; }
     else if (RN.s) G.moneyShown = RN.s.money;
     if (G.runTrack) G.runTrack(dt); // run time and gold earned, for the end-of-run review (js/runend.js)
