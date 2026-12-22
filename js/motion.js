@@ -86,6 +86,12 @@
       P.hop = { L: clamp(bw * 0.55, 9, 22), H: clamp(h * 0.3, 4, 12) }; P.cyc = P.hop.L; P.bob = 0; P.style = 'chomp';
     }
     P.st = ST[P.style] || ST.slash;
+    { const ff = (S.fly && S.fly[0]) || f, b2 = G.bboxOf ? G.bboxOf(ff.c) : { x0: 0, x1: ff.c.width, y0: 0, y1: ff.c.height }; // the body's middle (a wheeling turn turns about it)
+      P.bcx = (b2.x0 + b2.x1) / 2 - ff.ax; P.bcy = ((b2.y0 != null ? b2.y0 : 0) + (b2.y1 != null ? b2.y1 : ff.c.height)) / 2 - ff.ay; P.blen = Math.max(4, b2.x1 - b2.x0);
+      const fc = ff.face || { x: b2.x1 - 4, y: (b2.y0 || 0) + 6 }; P.hx = fc.x - ff.ax; P.hy = fc.y - ff.ay; // (its head...
+      let ty = 0, tn = 0; try { const W = ff.c.width, Hh = ff.c.height, d = ff.c.getContext('2d').getImageData(0, 0, W, Hh).data; // ...and its tail's tip: the left-most columns
+        for (let x = b2.x0; x <= Math.min(W - 1, b2.x0 + 2); x++) for (let y = 0; y < Hh; y++) if (d[(y * W + x) * 4 + 3] > 60) { ty += y; tn++; } } catch (e) {}
+      P.tx = b2.x0 - ff.ax; P.ty = (tn ? ty / tn : ff.ay * 0.6) - ff.ay; }
     return P;
   }
 
@@ -139,7 +145,9 @@
     // and leans into the new way. The DRAWN facing also waits out brief twitches (a target straight above or below):
     // a new facing must hold for a moment, and turns are spaced out, unless the unit is striking that way right now
     m.since += dt;
-    if (!m.spinOn && !m.twOn && u.face !== m.face) {
+    const bv = bankOf(u, B);
+    if (bv && (u.alt > 6 || u.z > 6) && u.spr.fly) { m.face = bv.p < 0.5 ? bv.from : -bv.from; m.turn = 0; m.want = m.face; m.wantT = 0; m.since = 0; } // a breather wheeling round (battle.js breathPass): it draws the turn itself
+    else if (!m.spinOn && !m.twOn && u.face !== m.face) {
       if (m.want !== u.face) { m.want = u.face; m.wantT = 0; } else m.wantT += dt;
       const now = u.swing > m.swing + 0.02 || !!u.grab || !!u.channel || u.blockT > 0;
       if (now || (m.wantT >= 0.06 && m.since >= 0.22)) {
@@ -187,12 +195,14 @@
     for (let i = 0; i < n && B.parts.length < 1400; i++) B.parts.push({ k: 'p', x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 3, z: 1, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 8, vz: 6 + Math.random() * 12, life: 0.45 + Math.random() * 0.35, c: '#b8a080', s: 2, g: 0, fade: 1 });
   }
 
+  // a flying breather banking round between strafing runs (battle.js breathPass sets u.bankV each frame of the turn)
+  const bankOf = (u, B) => { const bv = u.bankV; return bv && u.alive !== false && (!B || B.time == null || Math.abs(B.time - bv.at) < 0.1) ? bv : null; };
   // ---------- pose: a pure read of the state ----------
-  const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mir: 0, mirY: 0, rollS: null, hc: 0 }; // mir: how strongly a mirrored twin shows (a body seen front-on mid-turn); mirY/rollS/hc: a death roll
+  const O = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, mir: 0, mirY: 0, mirS: 0, rollS: null, hc: 0 }; // mir: how strongly a mirrored twin shows (a body seen front-on mid-turn); mirY/rollS/hc: a death roll
   function pose(u, time, B) {
     const m = u._mo; if (!m || !u.spr || m.spr !== u.spr) return Z;
     const P = m.P, st = u.status || {}, bt = (B && B.time) || time || 0;
-    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mir = 0; O.mirY = 0; O.rollS = null;
+    O.dx = 0; O.dy = 0; O.rot = 0; O.sx = 1; O.sy = 1; O.mir = 0; O.mirY = 0; O.mirS = 0; O.mirX = 0; O.rollS = null;
     if (st.frozen > 0) return O; // frozen solid: no motion at all
     const alt = u.alt + u.z, flying = (u.alt > 6 || u.z > 6) && u.spr.fly, a = u.anim || 0;
     const mv = m.mv, idle = 1 - Math.max(mv, u.swing > 0 ? 1 : 0, m.ant);
@@ -284,6 +294,31 @@
     // and never thins to a card: a faint flipped twin fills it in at the quarter turns
     if (m.rollOn) { const ca = Math.cos(m.rollA), s = (ca < 0 ? -1 : 1) * (0.62 + 0.38 * Math.abs(ca)), hc = (u.spr.h || 20) * 0.42; // (seen from below or above a body is about as deep as it is tall)
       O.sy *= s; O.dy -= hc * (1 - s); O.mirY = clamp(1 - Math.abs(ca) / 0.5, 0, 1) * 0.45; O.rollS = Math.sin(m.rollA); O.hc = hc; O.dy -= 0.6 * Math.abs(Math.sin(m.rollA * 2)); }
+    // wheeling round (a flying breather's turn between strafing runs): no flip. A stall turn: it pulls its nose up into
+    // a climb until it points straight up (the body also foreshortens a little, angled toward you), turns about its own
+    // upright body (the wings and body narrow edge-on, a mirrored twin fills in at the very middle, where the facing
+    // changes), opens out the other way and pitches back down to level as it drops into its next run. The pitch is a
+    // real in-plane rotation of the side view; it all turns about the body's middle; the wingbeat bob is kept
+    const bv = bankOf(u, B);
+    if (bv && flying) { const p = clamp(bv.p, 0, 1), ext = 0.7, thin = 0.8;
+      // its spine: tail tip to head. The pitch brings that line upright (not the sprite's box), and the turn is about it
+      const a0 = Math.atan2(P.ty - P.hy, P.hx - P.tx), top = Math.PI / 2 - a0, mx0 = (P.tx + P.hx) / 2, my0 = (P.ty + P.hy) / 2;
+      let ang = top, sx = ext, sy = 1;
+      if (p < 0.38) { const e = smooth(p / 0.38); ang = top * e; sx = 1 - (1 - ext) * e; }
+      else if (p < 0.5) sy = 1 - (1 - thin) * smooth((p - 0.38) / 0.12);
+      else if (p < 0.62) sy = thin + (1 - thin) * smooth((p - 0.5) / 0.12);
+      else { const e = smooth((p - 0.62) / 0.38); ang = top * (1 - e); sx = ext + (1 - ext) * e; }
+      const climb = clamp(P.blen * 0.06, 3, 8) * Math.sin(Math.PI * p), bob = O.dy;
+      // mirS: the far side swinging into view as it turns about its upright spine (js/fx.js draws the other facing's picture
+      // BEHIND it, mirrored about the spine and as wide as mirS): the far wing grows out from behind the body until, at the
+      // middle, it shows one head on top and a wing either side; then the facing changes and the old side folds away behind.
+      // Opaque all the way (no see-through ghost), and its width eases, so nothing pops
+      const w2 = p < 0.38 || p > 0.62 ? 0 : p < 0.5 ? smooth((p - 0.38) / 0.12) : 1 - smooth((p - 0.5) / 0.12);
+      O.rot = -ang; O.sx = sx; O.sy = sy; O.mir = 0; O.mirS = w2;
+      const c = Math.cos(O.rot), s = Math.sin(O.rot), x = mx0 * sx, y = my0 * sy, mx = mx0 * (1 - smooth(clamp(1 - Math.abs(p - 0.5) / 0.3, 0, 1)));
+      O.mirX = mx; // (where the upright spine stands: the twin mirrors about it)
+      O.dx = mx - (x * c - y * s); O.dy = my0 - climb - (x * s + y * c) + bob; // (the spine's middle stays put, lifted by the climb)
+    }
     O.dx = Math.round(O.dx); O.dy = Math.round(O.dy);
     return O;
   }

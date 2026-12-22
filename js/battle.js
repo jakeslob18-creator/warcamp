@@ -824,27 +824,31 @@ G.Battle = function (cfg) {
       if (!dir) { let cx = 0, n = 0; for (const v of enemiesOf(u)) if (!(v.invis > 0)) { cx += v.x; n++; } cx = n ? cx / n : t.x; // nothing ahead either way (it's over them): fly out of the crowd for a run-up
         dir = r > 0 ? (Math.sign(t.x - u.x) || u.face) : (Math.sign(u.x - cx) || -u.face); if ((dir > 0 ? X1 - u.x : u.x - X0) < len * 0.6) dir = -dir; }
       P = u._bp = { c: u.channel, dir, bank: 0, flip: false, lane: t.y, runs: 0 };
-      if (dir !== u.face) { P.bank = turnT * 0.6; P.flip = true; } // already facing the wrong way: a quick turn first
+      if (dir !== u.face) { P.bank = P.bank0 = turnT * 0.6; P.flip = true; P.from = -dir; P.dir = -dir; P.v0 = 0; } // already facing the wrong way: a quick turn first
     }
     const sp = Math.max(36, u.speed * (o.spd || 1.6)) * buff(u, 'spd') * (u.status.frost ? 0.6 : 1);
     const ahead0 = aheadOf(u, P.dir, u.x + P.dir * mo, len + 20), lead = ahead0.find((v) => v === t) || ahead0[0];
     if (lead) P.lane += (lead.y - P.lane) * Math.min(1, dt * 1.5);
-    if (P.bank > 0) { // banking round: slow, the facing comes round half way through
-      P.bank -= dt; const k = Math.max(0, P.bank) / turnT;
+    if (P.bank > 0) { // banking round: it slows to a stop at the top of the turn and picks up the other way (no kink in
+      // its path), the facing comes round half way through. u.bankV tells the motion layer (js/motion.js) to draw the
+      // turn as a climbing wheel round, not a flip
+      P.bank -= dt; const b0 = P.bank0 || turnT, k = Math.max(0, P.bank) / b0;
       if (P.flip && k < 0.5) { P.flip = false; P.dir = -P.dir; u.face = P.dir; }
-      const v = sp * (0.25 + Math.abs(k - 0.5)); // slowing into the turn, picking up out of it
+      const v = (P.v0 != null ? P.v0 : sp * 0.75) * Math.abs(2 * k - 1); // (0 at the very top of the turn)
       u.x += P.dir * v * dt; u.y += Math.sign(P.lane - u.y) * Math.min(Math.abs(P.lane - u.y), sp * 0.5 * dt);
+      u.bankV = { p: 1 - k, from: P.from != null ? P.from : (P.flip ? P.dir : -P.dir), at: B.time, len: b0 };
       u.moving = true; clampU(u); if (u.channel && u.channel.t != null && (P.ext = (P.ext || 0) + dt) < BP_WAIT) u.channel.t += dt; // (the turn doesn't eat into the breath; capped)
       return { on: false, ang: P.dir > 0 ? 0 : Math.PI, dir: P.dir, ox: u.x + P.dir * mo, oy: u.y };
     }
-    u.face = P.dir;
+    u.bankV = null; u.face = P.dir;
     const edge = P.dir > 0 ? X1 - u.x : u.x - X0;
     // once nothing is left ahead of the jaws it flies on (faster) until it is clear of them all by a jaw's length, so
     // that when it comes round they are all in front of it again; then it banks. The field's edge turns it too
     let behind = false, clear = true;
     if (!ahead0.length) for (const v of enemiesOf(u)) { if (v.invis > 0 || v.gone || v.swallowed) continue; const bx = (u.x - v.x) * P.dir; if (bx > -v.rad) { behind = true; if (bx < mo + 12 + v.rad) clear = false; } }
-    if ((!ahead0.length && behind && clear) || edge < 14 + u.rad) { P.bank = turnT; P.flip = true; P.runs++; }
-    u.x += P.dir * sp * (ahead0.length ? 1 : 2) * dt; // (flying clear of them, or closing in, it picks up speed) u.y += Math.sign(P.lane - u.y) * Math.min(Math.abs(P.lane - u.y), sp * 0.45 * dt); u.moving = true; clampU(u);
+    if ((!ahead0.length && behind && clear) || edge < 14 + u.rad) { P.bank = P.bank0 = turnT; P.flip = true; P.from = P.dir; P.v0 = Math.min(sp * 1.4, sp * (ahead0.length ? 1 : 2)); P.runs++; } // (it carries its speed into the turn)
+    u.x += P.dir * sp * (ahead0.length ? 1 : 2) * dt; // (flying clear of them, or closing in, it picks up speed)
+    u.y += Math.sign(P.lane - u.y) * Math.min(Math.abs(P.lane - u.y), sp * 0.45 * dt); u.moving = true; clampU(u);
     if (!ahead0.length) { // nothing in reach ahead (closing in, or flying clear): the flame waits, and the breath waits with it
       if (u.channel && u.channel.t != null && (P.ext = (P.ext || 0) + dt) < BP_WAIT) u.channel.t += dt;
       return { on: false, ang: P.dir > 0 ? 0 : Math.PI, dir: P.dir, ox: u.x + P.dir * mo, oy: u.y, back: 0 };

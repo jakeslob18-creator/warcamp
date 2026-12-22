@@ -573,6 +573,7 @@ G.unitFrame = (u, time) => {
   if (u.def.holeFight && u.swing > 0 && !(u.alt > 6)) return u.spr.atk[u.swing > 0.17 ? 0 : 1]; // the wurm: jaws flung open, then SNAP shut just as the bite lands
   const S = u.spr, fl = u.alt > 6 || u.z > 6, V = u.atkVar;
   if (S.fly && (fl || u.channel)) { const wp = (G.wingPhase(u, time) | 0) % 2;
+    if (u.bankV && Math.abs((time || 0) - u.bankV.at) < 0.1) return S.fly[wp]; // wheeling round between breath runs: jaws shut, wings beating
     if (u.swing > 0 && S.flyShoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged)) return S.flyShoot[wp]; // casting on the wing
     if (S.fly[2] && u.swing > 0) return (V && S.flyAtkV && S.flyAtkV[V]) || (wp && S.fly[3] ? S.fly[3] : S.fly[2]); // strikes and breath keep the wings beating
     return S.fly[wp]; }
@@ -1021,6 +1022,9 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const body = lvl ? G.woundOf(f.c, mat, lvl, G.bloodOf(u.def)) : f.c;
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'back'); // its catch, in (behind) the jaws
     if ((u.lift || u.club) && G.Props) G.Props.drawHeld(c, u, f, time, 0); // a torn-up tree held up behind the body (js/props.js)
+    if (M && M.mirS > 0.02) { c.save(); // a wheeling turn (js/motion.js): its far side swings into view behind it, mirrored about the upright spine
+      c.scale(1 / (M.sx || 1), 1 / (M.sy || 1)); c.rotate(-M.rot); c.translate(-M.dx, -M.dy); c.translate(M.mirX || 0, 0); c.scale(-M.mirS, 1); c.translate(-(M.mirX || 0), 0); c.translate(M.dx, M.dy); c.rotate(M.rot); c.scale(M.sx, M.sy);
+      c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay)); if (G.tintOf) { c.globalAlpha *= 0.24; c.drawImage(G.tintOf(body, '#1a0c14'), -Math.round(f.ax), -Math.round(f.ay)); } c.restore(); } // (a touch darker: the far side)
     c.drawImage(body, -Math.round(f.ax), -Math.round(f.ay));
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
     if (u.throwA) G.heldRock(c, u, f); // a rock in the fist / jaws while winding up

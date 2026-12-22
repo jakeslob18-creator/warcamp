@@ -592,6 +592,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Snik's stall: the hanging pan (the 'black ball' to his left) and the little bottle shelf are gone; a pixel-art bookcase fills the panel behind him (brown wood, purple for the elite merchant; lit shelf edges and shadows; mixed books with gold bands, a leaning one and flat stacks; potions, a skull, a flickering candle, a scroll, a small chest, a jar of eyeballs, coins, a crystal ball, an hourglass), cached per stall size, land and merchant (only the candle redraws). A little golden novelty item lies on its side on a lower shelf: tap it and Snik insists it's not for sale (3 lines), it hops and vanishes in a puff, and stays hidden for the rest of the run (`RN.s.snikToy`).
 - The travelling map's lands get more detail in their own style: soft light and shadow washes, a faded band of distant country along the top, small landmarks kept clear of nodes and paths (windmills, ruins, flags, signposts, wells, graves, shrines, bones...; MapScene hands node/path positions to the art via `mapGeo()`), and cheap motion (cloud shadows, snow / ash / embers, mist, flickering lights, smoke, birds or bats).
 
+## v0.9.19.15
+
+- Dragons turning between breath passes do a stall turn instead of a flat mirror flip: the nose pitches up into a short climb (height scaled to the dragon) until it points straight up, it turns about its upright body (the body narrows to 0.8 at most; the far side grows out from behind as a solid, slightly darker mirror and folds away), then pitches back down to level facing the other way. Speed drops to zero at the top, the facing switches at the midpoint, the flame is off and the jaws shut for the whole turn, and breath resumes from the side the head faces (battle.js turn timer, motion.js pose, fx.js draw). Every flying dragon, tier and direction, and the skeleton dragon and chimera, which share the pass.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
