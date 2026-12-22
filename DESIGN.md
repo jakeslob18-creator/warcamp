@@ -602,6 +602,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - New relic, Snik's IOU (iou): rerolls never cost more than $5 (the cap the Dice used to give). Parchment scrap with a goblin thumbprint and a pinned coin.
 - Every relic icon redrawn with more detail and hand shading (art.js relic section). Seven relics that shared an icon with trait badges, the money counter, the boss node or cache chests now use relic-only icons (r_coin, r_clover, r_chest, r_banner, r_stone, r_belt, r_skull), so those other icons are unchanged.
 
+## v0.9.19.17
+
+- The SPELLS count plate on the hand strip sits centred over the spells (never past the section's right end) instead of hugging the gem pouch.
+- A legendary at Tier 3 (unit or spell) shows a gold star where the tier diamonds go, as a mythic shows its red star (cards.js starMark).
+- Money units fight a little worse than the units they share a rarity with: the Orc Bounty Taker's tier multipliers go from 1 / 1.6 / 2.5 to 0.95 / 1.56 / 2.5 (1v1 vs same-rarity, same-tier non-money units: about 46/40/38% wins before, 38/34-36/38-40% after). The other money units (Pickpockets, Camp Paymaster, Goblin Moneylender, Coin Baron, Coinheart Golem) already won 18-40% and are unchanged (balance.js ECON-BALANCE).
+- The sea voyage ship loses its jib (the front triangular sail) and the stay that ran from the foremast down past the bow; the pirate ship shares the drawing.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

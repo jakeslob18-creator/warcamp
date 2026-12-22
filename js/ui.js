@@ -563,7 +563,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
   { // a brass plate on the box's top rail over each section: how many of its slots are taken (amber one short of full, red when full)
     const plate = (txt, n, max, x, right) => {
       c.font = `700 7.5px ${G.FONT_H || G.FONT}`; const w = Math.ceil(c.measureText(txt).width) + 13, h = 9, py = y - 12.5; // (on the rail: clear of the Sell button above, and of most of the cards' top gems below)
-      let px0 = right ? x - w : x; px0 = Math.round(Math.max(21, Math.min(G.W - 21 - w, px0))); G._handPlates.push({ x: px0, y: py, w, h, txt });
+      let px0 = right === 'mid' ? Math.min(R0 - w, x - w / 2) : right ? x - w : x; px0 = Math.round(Math.max(21, Math.min(G.W - 21 - w, px0))); // ('mid': centred over the section, never past its right end) G._handPlates.push({ x: px0, y: py, w, h, txt });
       const st = 0; // (the plate stays plain gold however full you are: the count says it)
       c.fillStyle = '#1a0e04'; c.fillRect(px0 - 1, py - 1, w + 2, h + 2);
       const bg = c.createLinearGradient(0, py, 0, py + h); bg.addColorStop(0, '#fff0b0'); bg.addColorStop(0.4, '#d8a838'); bg.addColorStop(1, '#7a5418'); c.fillStyle = bg; c.fillRect(px0, py, w, h);
@@ -575,7 +575,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
     };
     const uMax = RN.unitMax ? RN.unitMax() : 10, sMax = RN.spellMax ? RN.spellMax() : 3; G._handPlates = []; // (kept for layout checks)
     plate(`UNITS ${nU}/${uMax}`, nU, uMax, xU + 13, false);
-    plate(`SPELLS ${nS}/${sMax}`, nS, sMax, R0, true);
+    plate(`SPELLS ${nS}/${sMax}`, nS, sMax, nS ? xS + wS / 2 : R0 - cw / 2, 'mid'); // (centred over the spells)
   }
   let hovI = -1;
   all.forEach((card, i) => { if (!hd && G.over(px[i], y, sw[i], ch)) hovI = i; });
@@ -701,7 +701,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.19.16', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.19.17', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -711,7 +711,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.19.16', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.19.17', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

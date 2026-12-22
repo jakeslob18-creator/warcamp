@@ -252,6 +252,16 @@
   };
   for (const id in B3X) { const d = G.UNITS[id]; if (!d) continue; for (const k in B3X[id]) { if (B3X[id][k] === null) delete d[k]; else d[k] = B3X[id][k]; } }
   // ===== /BALANCE-3 =====
+  // ===== ECON-BALANCE =====
+  // Money units are there for the gold, not the fighting, so each should lose most of its duels with the non-money units
+  // of its own rarity at the same tier (about 30-40% wins; round robins in BALANCE_NOTES.md, ECON-BALANCE). Only the
+  // Orc Bounty Taker sat above that (about 46-48/40% at T1/T2): trimmed to about 38/34%. The rest already lose more often
+  // than not (Pickpockets 36/31/27%, Paymaster 38/29/19%, Moneylender 29/23/25%, Coin Baron 18/24/29%, Coinheart Golem 21/29/22%).
+  const ECX = {
+    orc_bounty_taker: { tierMul: [0.95, 1.56, 2.5] }, // was the default [1, 1.6, 2.5]; T3 already sat at about 38-40%
+  };
+  for (const id in ECX) { const d = G.UNITS[id]; if (!d) continue; for (const k in ECX[id]) { if (ECX[id][k] === null) delete d[k]; else d[k] = ECX[id][k]; } }
+  // ===== /ECON-BALANCE =====
   // v0.9.1: at common and uncommon, squads (2+ bodies) outclassed single units of the same rarity (dire wolves shredding the
   // bear), so squads lose 5% health and attack and single units gain 5% (health to the nearest whole point, attack to 0.1)
   for (const id in G.UNITS) {

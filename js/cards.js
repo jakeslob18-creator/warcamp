@@ -741,6 +741,10 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       c.fillStyle = '#140c10'; c.beginPath(); c.moveTo(qx + ps / 2, qy - 0.5); c.lineTo(qx + ps + 0.5, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps + 0.5); c.lineTo(qx - 0.5, qy + ps / 2); c.fill();
       c.fillStyle = on ? '#ffd23a' : 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(qx + ps / 2, qy + 1); c.lineTo(qx + ps - 1, qy + ps / 2); c.lineTo(qx + ps / 2, qy + ps - 1); c.lineTo(qx + 1, qy + ps / 2); c.fill();
       if (on) { c.fillStyle = '#fff6c0'; c.fillRect(Math.round(qx + ps / 2 - 1), Math.round(qy + ps / 2 - 1), 1, 1); } } };
+    const starMark = (red) => { const ps = Math.max(6, Math.round(w * 0.1)), R1 = ps * 0.95, R2 = R1 * 0.45, sx0 = ax + 3.5 + R1, sy0 = ay + 3.5 + R1 * 0.95; // the star in place of the tier diamonds (mythic red, top-tier legendary gold)
+      const star = (r1, r2) => { c.beginPath(); for (let k2 = 0; k2 < 10; k2++) { const a2 = -Math.PI / 2 + k2 * Math.PI / 5, rr = k2 % 2 ? r2 : r1; c.lineTo(sx0 + Math.cos(a2) * rr, sy0 + Math.sin(a2) * rr); } c.closePath(); };
+      c.fillStyle = '#140c10'; star(R1 + 1.2, R2 + 0.9); c.fill(); c.fillStyle = red ? '#e8243e' : '#f0b41c'; star(R1, R2); c.fill();
+      c.fillStyle = red ? '#ff8a9a' : '#ffe680'; star(R1 * 0.5, R2 * 0.5); c.fill(); c.fillStyle = red ? '#fff0f2' : '#fffbe0'; c.fillRect(Math.round(sx0 - 1), Math.round(sy0 - R1 * 0.45), 1, 1); };
     if (mini) {
       if (!spell) { const cr = Math.max(4, Math.round(w * 0.17)), ccx = ax + aw - cr, ccy = ay + cr; // the cost alone, tucked in the corner
         c.fillStyle = '#140c10'; c.beginPath(); c.arc(ccx, ccy, cr + 1, 0, 7); c.fill(); c.fillStyle = '#2f62e0'; c.beginPath(); c.arc(ccx, ccy, cr, 0, 7); c.fill();
@@ -753,16 +757,12 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
         let fs = Math.min(NUM, lnH + 1); const wide = (f) => spLines.some((ln) => { c.font = `700 ${f}px ${G.FONT}`; return c.measureText(ln).width + Math.max(2, f / 3.5) > aw - 5; });
         while (fs > 5.5 && wide(fs)) fs -= 0.5;
         spLines.forEach((ln, i) => { const last = i === spLines.length - 1, f = last ? Math.max(5.5, fs - 1) : fs; fitLine(c, ln, w / 2, cy + (i - (spLines.length - 1) / 2) * lnH, aw - 5, lnH + 3, f, f, last ? '#e8dcc0' : col); }); }
-      pips(Math.max(6, Math.round(w * 0.09)));
+      if (def.rarity === 'legendary' && tier >= 3) starMark(false); else pips(Math.max(6, Math.round(w * 0.09)));
     } else {
       const st = G.tierStats(def, tier);
       drawStats(c, st, def, w, h, ax, ay, aw, ah, NUM, k, style);
-      if (def.rarity !== 'mythic') pips(Math.max(6, Math.round(w * 0.09)));
-      // a mythic has no tiers: a single red star sits where the tier diamonds go
-      else { const ps = Math.max(6, Math.round(w * 0.1)), R1 = ps * 0.95, R2 = R1 * 0.45, sx0 = ax + 3.5 + R1, sy0 = ay + 3.5 + R1 * 0.95;
-        const star = (r1, r2) => { c.beginPath(); for (let k2 = 0; k2 < 10; k2++) { const a2 = -Math.PI / 2 + k2 * Math.PI / 5, rr = k2 % 2 ? r2 : r1; c.lineTo(sx0 + Math.cos(a2) * rr, sy0 + Math.sin(a2) * rr); } c.closePath(); };
-        c.fillStyle = '#140c10'; star(R1 + 1.2, R2 + 0.9); c.fill(); c.fillStyle = '#e8243e'; star(R1, R2); c.fill();
-        c.fillStyle = '#ff8a9a'; star(R1 * 0.5, R2 * 0.5); c.fill(); c.fillStyle = '#fff0f2'; c.fillRect(Math.round(sx0 - 1), Math.round(sy0 - R1 * 0.45), 1, 1); }
+      if (def.rarity !== 'mythic' && !(def.rarity === 'legendary' && tier >= 3)) pips(Math.max(6, Math.round(w * 0.09)));
+      else starMark(def.rarity === 'mythic'); // a mythic has no tiers: a single red star sits where the tier diamonds go; a legendary at its top tier earns a gold one
       // the team-size dot, nudged off the window's corner notch when it would touch it
       const cr = Math.max(5, Math.round(NUM * 0.64)), dd = Math.max(0, (S.rn + 0.8 + cr + 1) / Math.SQRT2 - (cr + 1)), ccx = ax + aw - cr - 1 - dd, ccy = ay + cr + 1 + dd;
       c.fillStyle = '#140c10'; c.beginPath(); c.arc(ccx, ccy, cr + 1, 0, 7); c.fill();

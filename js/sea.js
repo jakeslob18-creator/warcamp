@@ -742,7 +742,7 @@
     const pitch = Math.sin(t * 1.3) * 0.03; g.save(); g.translate(x, y); g.rotate(pitch);
     // rigging behind
     g.strokeStyle = '#2a1e12'; g.lineWidth = 1; for (const mx of [-22, 18]) { for (const dx of [-26, -14, 14, 26]) { g.beginPath(); g.moveTo(mx, -66); g.lineTo(mx + dx, -6); g.stroke(); } }
-    g.beginPath(); g.moveTo(18, -66); g.lineTo(78, -10); g.stroke(); g.beginPath(); g.moveTo(-22, -66); g.lineTo(18, -60); g.stroke();
+    g.beginPath(); g.moveTo(-22, -66); g.lineTo(18, -60); g.stroke(); // (no jib, so no stay running from the foremast down past the bow)
     // hull: a high stern, a sweeping sheer, the bow rising to a bowsprit
     g.fillStyle = '#140a06'; g.beginPath(); g.moveTo(-64, -18); g.lineTo(-60, -26); g.lineTo(-44, -24); g.quadraticCurveTo(0, -10, 50, -14); g.lineTo(62, -20); g.lineTo(58, 2); g.quadraticCurveTo(0, 14, -58, 4); g.closePath(); g.fill();
     g.fillStyle = hull[0]; g.beginPath(); g.moveTo(-62, -18); g.lineTo(-59, -24); g.lineTo(-44, -22); g.quadraticCurveTo(0, -8, 50, -12); g.lineTo(60, -18); g.lineTo(56, 1); g.quadraticCurveTo(0, 12, -56, 3); g.closePath(); g.fill();
@@ -759,7 +759,6 @@
         g.fillStyle = sail[0]; g.beginPath(); g.moveTo(mx - w2 + 3, sy + 1); g.lineTo(mx + w2 - 2, sy + 1); g.quadraticCurveTo(mx + w2 + b - 2, sy + hh / 2, mx + w2 - 3, sy + hh - 2); g.quadraticCurveTo(mx + 2, sy + hh + b - 3, mx - w2 + 4, sy + hh - 2); g.fill();
         g.fillStyle = sail[2]; g.fillRect(mx + 2, sy + 3, w2 * 0.5, 2);
         if (o.black && sy > top + 10) { g.fillStyle = '#f0ece0'; g.fillRect(mx - 3, sy + 5, 6, 5); g.fillStyle = '#141014'; g.fillRect(mx - 2, sy + 7, 1, 1); g.fillRect(mx + 1, sy + 7, 1, 1); g.fillStyle = '#f0ece0'; g.fillRect(mx - 5, sy + 12, 10, 1); g.fillRect(mx - 5, sy + 14, 10, 1); } } }
-    g.fillStyle = sail[1]; g.beginPath(); g.moveTo(22, -60); g.lineTo(80, -28); g.lineTo(26, -22); g.fill(); g.fillStyle = sail[0]; g.beginPath(); g.moveTo(24, -56); g.lineTo(74, -29); g.lineTo(27, -24); g.fill(); // jib
     // pennant
     for (let i = 0; i < 14; i++) { g.fillStyle = o.black ? '#141014' : (i < 7 ? '#c83a2a' : '#e0b040'); g.fillRect(18 - i, -76 + Math.sin(t * 6 - i * 0.6) * (0.5 + i * 0.12), 1, o.black ? 6 : 2); }
     g.restore();
