@@ -118,8 +118,7 @@
       const L = frame(c, 'The Rustling Bush', '#9ad86a', true);
       const e = art('bush', '#8ac0e8'); draw(e.g, t, b, openT); blitArt(c, e, L);
       if (b.phase === 'closed') {
-        G.hit(L.ax, L.ay, AW * S, L.ah * S, { label: 'Tap the bush', click: openIt });
-        if (t % 1.6 < 1.1) G.txt(c, 'Tap the bush', L.ax + AW * S / 2, L.ay + L.ah * S - 14, '#ffffff', 12, 'center', true, true);
+        // (opened only with the 'Part the leaves' button: tapping the picture does nothing)
         say(c, L, 'A rustling bush', 'By the roadside, a thick bush rustles... stops... and rustles again. Something is in there.');
         choices(c, L, [{ label: 'Part the leaves', fn: openIt }, { label: 'Leave it be', col: '#7a4a3a', fn: done }]);
         return;
