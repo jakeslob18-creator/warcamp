@@ -16,6 +16,18 @@ for (const id of ['minotaur', 'wyvern', 'hydra', 'cerberus', 'red_dragon', 'whit
 // beasts trimmed from the player's pool (packs, shops, events, summons) but still met in the wild as enemies and den
 // escorts: the generic vermin and the extra wolf packs (Wolves stay; Ice Wolves were already enemy-only)
 for (const id of ['giant_rats', 'wild_boars', 'dire_wolves', 'worgs']) if (G.UNITS[id]) G.UNITS[id].enemyOnly = true;
+// where a boss takes its place: close behind its front ranks, well clear of its own gatehouse (js/battle.js backs it off
+// further if its body needs the room)
+G.BOSS_X = 505;
+// the shooters part around the boss (or leader) standing among them: half in the rows above it, half below
+G.partAround = (army) => {
+  const b = army.find((a) => a.card.boss); if (!b) return army;
+  const L = army.filter((a) => a !== b && G.UNITS[a.card.id] && G.UNITS[a.card.id].ranged && a.x > 450).sort((p, q) => p.y - q.y); if (!L.length) return army;
+  const big = G.UNITS[b.card.id] && G.UNITS[b.card.id].big, up = b.y - (big ? 56 : 40), dn = b.y + (big ? 34 : 32), n = L.length === 1 ? (L[0].y < b.y && !big ? 1 : 0) : Math.floor(L.length / 2);
+  L.forEach((a, i) => { const [y0, y1, k, m] = i < n ? [Math.min(54, up), up, i, n] : [dn, 232, i - n, L.length - n];
+    if (i < n ? a.y > up : a.y < dn || (n && L[0].y > up)) a.y = Math.round(i < n ? y1 - (m - 1 - k) * Math.min(36, (y1 - y0) / Math.max(1, m - 1)) : y0 + k * Math.min(36, (y1 - y0) / Math.max(1, m - 1))); });
+  return army;
+};
 // does gem g evolve this card? A rarity's gem fits units of that rarity; the Prismatic gem fits any unit. Never a spell,
 // a unit already at tier 3, or a mythic (mythics don't evolve)
 G.gemFits = (g, cd) => { const d = cd && cd.kind !== 'spell' && G.UNITS[cd.id]; return !!d && (cd.tier || 1) < 3 && d.rarity !== 'mythic' && g !== 'mythic' && (g === 'prismatic' || d.rarity === g); };
@@ -237,6 +249,8 @@ G.Run = (() => {
       const fav = l.filter((d) => d.biomes && d.biomes.includes(bk));
       return pick(fav.length && rnd() < 0.5 ? fav : l).id;
     },
+    // a roll in [0, 1) fixed by the run's seed and a key (a reload never rerolls it)
+    hashRoll(key) { let h = (RN.s.seed | 0) ^ Math.imul(key | 0, 0x9e3779b1); h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; },
     denBeast() { // the beast waiting at the current (or given) den node
       const st = RN.s.stage, rar = G.tameRarity(st), node = RN.s.map && RN.s.map.nodes.find((n) => n.id === RN.s.node);
       return node && node.beast && G.UNITS[node.beast] && G.UNITS[node.beast].rarity === rar ? node.beast : null;
@@ -291,14 +305,14 @@ G.Run = (() => {
       const bossByStage = [[['forest_troll', 'cyclops'], 1], [['frost_giant', 'yeti', 'cyclops'], 1], [['red_dragon', 'fire_giant', 'cyclops'], 2], [['beholder', 'mind_flayer', 'stone_golem'], 2],
         [['white_dragon', 'frost_giant', 'ice_golem'], 2], [['lava_golem', 'fire_giant', 'red_dragon'], 3], [['cerberus', 'chain_devil', 'black_dragon'], 3], [['necromancer', 'black_dragon'], 3], [['balor', 'black_dragon'], 1]];
       const bossPick = () => { if (st >= G.BIOMES.length - 1 && G.UNITS.orcus) return { id: 'orcus', tier: 1 }; /* the final boss (js/units/orcus.js) */ const [ids, tier] = bossByStage[st] || bossByStage[0]; const id = ids.find((k) => G.UNITS[k]) || 'forest_troll'; return { id, tier: G.UNITS[id] && G.UNITS[id].rarity === 'mythic' ? 1 : tier }; };
-      if (kind === 'boss') { const b = bossPick(); army.push({ card: { id: b.id, kind: 'unit', tier: b.tier, boss: true, uid: 'boss' }, x: 585, y: 146 }); }
+      if (kind === 'boss') { const b = bossPick(); army.push({ card: { id: b.id, kind: 'unit', tier: b.tier, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 }); }
       else if (st > 0 || col >= 3 || kind === 'elite') {
         const lr = Math.min(kind === 'elite' ? 4 : 3, maxRar + (kind === 'elite' ? 1 : 0)), lo = Math.min(kind === 'elite' ? 3 : 2, lr - 1);
         const bp0 = Object.values(G.UNITS).filter((u) => !u.hidden && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && u.cost >= 2 && !(themed && G.themeDenied(bk, u)));
         const bh = themed ? bp0.filter((u) => G.themeHome(bk, u)) : [], bp = bh.length && rnd() >= G.THEME_OFF / 2 ? bh : bp0; // the leader: one of the land's own, nearly always
-        if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / EC.leaderStep)), boss: true, uid: 'b' }, x: kind === 'elite' ? 548 : 580, y: 120 + rnd() * 50 });
+        if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / EC.leaderStep)), boss: true, uid: 'b' }, x: kind === 'elite' ? 520 : 530, y: 120 + rnd() * 50 });
       }
-      return army;
+      return G.partAround(army);
     },
 
     // ---- events ----

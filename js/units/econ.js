@@ -327,19 +327,20 @@
     // a short stack of coins (a pauldron, a crest)
     const stack = (P, x, y, r, n, T) => { for (let i = n - 1; i >= 0; i--) { const yy = y - i * r * 0.42, base = metal(T); P.e(x + 0.5, yy + 0.8, r + 1, r * 0.5 + 1, '#3a2408'); P.e(x, yy, r, r * 0.5, shade(base, i % 2 ? -0.12 : -0.22)); P.r(x - r, yy - 0.6, r * 2, 1.2, shade(base, 0.12)); }
       P.e(x, y - (n - 1) * r * 0.42 - 0.5, r * 0.9, r * 0.42, metal(T)); P.e(x - r * 0.3, y - (n - 1) * r * 0.42 - 0.8, r * 0.3, r * 0.12, '#fff6c0'); };
-    const GSPEC = { h: 46, headX: 5, headY: 6, headW: 18, headH: 16, kind: 'clay', cols: ['#86683a', '#987234', '#a87c2e'], core: '#ff2a4a', eye: '#4ad0ff', runes: false, build: 1.15, crack: false, seed: 41, noise: 0.05, grow: 0.08,
+    const GSPEC = { h: 46, headX: 1.5, headY: 2, kind: 'clay', cols: ['#86683a', '#987234', '#a87c2e'], core: '#ff2a4a', eye: '#4ad0ff', runes: false, build: 1.15, crack: false, seed: 41, noise: 0.05, grow: 0.08,
       torso(P, j) { const { cx, chestY, hipY, tier: T, q } = j;
         // the chest: minted coins heaped like scales, the ruby heart (drawn after) set in the middle
-        const at = [[-12, -9], [0, -11], [12, -8], [-15, 3], [-4, 1], [9, 4], [-9, 13], [4, 14]];
+        const at = [[-11, -9], [-1, -11.6], [10, -9.6], [-12.4, 0.4], [-3, 0], [9.6, 1], [-7, 7.6], [3.6, 9]];
         at.forEach(([dx, dy], k) => coin(P, cx + dx, chestY + dy, 6.2, T, k));
         for (let k = 0; k < 3; k++) coin(P, cx - 8 + k * 8, hipY - 1, 5.4, T, k + 8);
         coin(P, j.kneeF[0] - 1, j.kneeF[1] + 4, 5, T, 11); coin(P, j.kneeN[0] + 1, j.kneeN[1] + 4, 5.6, T, 12); // knee coins
-        if (T >= 2) { P.l(cx - 18, chestY + 20, cx + 18, chestY + 22, 3.4 * q, '#5a5e66'); P.l(cx - 18, chestY + 19.2, cx + 18, chestY + 21.2, 1.4 * q, '#e8eef4'); } // a silver hoop round the belly
-        if (T >= 3) { const gems = ['#4af08a', '#4ad0ff', '#ff5ab0']; [[-13, -2], [13, -1], [0, 10]].forEach(([dx, dy], k) => { const x = cx + dx, y = chestY + dy; P.e(x, y, 4, 3.2, '#1c1418'); P.e(x, y, 3, 2.4, gems[k]); P.e(x - 1, y - 0.8, 1.1, 0.8, '#ffffff'); }); } },
+        if (T >= 2) { P.l(cx - 11.4, chestY + 13, cx + 12.4, chestY + 14, 3.4 * q, '#5a5e66'); P.l(cx - 11.4, chestY + 12.2, cx + 12.4, chestY + 13.2, 1.4 * q, '#e8eef4'); } // a silver hoop round the waist
+        if (T >= 3) { const gems = ['#4af08a', '#4ad0ff', '#ff5ab0']; [[-12, -3], [12.6, -2], [1, 9.4]].forEach(([dx, dy], k) => { const x = cx + dx, y = chestY + dy; P.e(x, y, 4, 3.2, '#1c1418'); P.e(x, y, 3, 2.4, gems[k]); P.e(x - 1, y - 0.8, 1.1, 0.8, '#ffffff'); }); } },
+      shF(P, j) { if (j.tier >= 2) stack(P, j.shF[0], j.shF[1] - 1.5, 7, j.tier, j.tier); },
       arm(P, j) { const T = j.tier;
-        stack(P, j.shN[0] + 1, j.shN[1] - 3, 9, T >= 3 ? 4 : T >= 2 ? 3 : 2, T); // a pauldron of stacked coins
-        for (let k = 0; k < 2; k++) { const f = 0.25 + k * 0.4, x = j.elN[0] + (j.hdN[0] - j.elN[0]) * f, y = j.elN[1] + (j.hdN[1] - j.elN[1]) * f; coin(P, x, y, 6, T, k + 2); } // forearm coins
-        if (T >= 2) GI.band(P, j.elN[0], j.elN[1], j.hdN[0], j.hdN[1], 0.85, 7, '#7a808a'); },
+        stack(P, j.shN[0] + 1, j.shN[1] - 1, 8, T >= 2 ? 3 : 2, T); // a pauldron of stacked coins
+        for (let k = 0; k < 2; k++) { const f = 0.25 + k * 0.4, x = j.elN[0] + (j.hdN[0] - j.elN[0]) * f, y = j.elN[1] + (j.hdN[1] - j.elN[1]) * f; coin(P, x, y, 5.2, T, k + 2); } // forearm coins
+        if (T >= 2) GI.band(P, j.elN[0], j.elN[1], j.hdN[0], j.hdN[1], 0.72, 6.2, '#4a4e56'), GI.band(P, j.elN[0], j.elN[1], j.hdN[0], j.hdN[1], 0.7, 5.6, '#a0a6b0'); },
       head(P, j, hx, hy) { const T = j.tier; coin(P, hx + 1, hy - 8, 6, T, 1); if (T >= 3) { P.e(hx + 1, hy - 8, 2.4, 1.6, '#1c1418'); P.e(hx + 1, hy - 8, 1.7, 1.1, '#ff2a4a'); } } }; // a coin set in the brow (a ruby in it at T3)
     A.register('econ_golem', (pose, tier) => GI.golem(GSPEC, pose, tier));
   }

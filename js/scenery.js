@@ -237,6 +237,7 @@
       g.globalAlpha = 1; return c; });
     return { pieces: P.map((pc) => ({ y: pc.y, draw: (ctx, time) => draw(ctx, pc, time) })), back: (ctx) => ctx.drawImage(backCv, W - 66, 0),
       solids: look === 'wild' ? [] : [{ x0: EX + 1, x1: EX + 7, h: 24, side: -1, y0: 54, y1: 232 + DY, gap: [gate0, gate1] }],
+      baseAt: look === 'wild' ? null : () => () => EX, // (their palisade is a wall to everyone, like ours)
       clear: { x0: EX - 14, y0: 54, y1: H - 26 } };
   }
   // a flame in a chosen palette (the terrain's own flame, or ghost-green for the dead)

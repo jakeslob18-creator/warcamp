@@ -577,8 +577,9 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
     plate(`UNITS ${nU}/${uMax}`, nU, uMax, xU + 13, false);
     plate(`SPELLS ${nS}/${sMax}`, nS, sMax, nS ? xS + wS / 2 : R0 - cw / 2, 'mid'); // (centred over the spells)
   }
-  let hovI = -1;
-  all.forEach((card, i) => { if (!hd && G.over(px[i], y, sw[i], ch)) hovI = i; });
+  let hovI = -1; // the card under the mouse comes to the front, whole. (A finger leaves no hover behind it: a card tapped and let go
+  // slips back into the stack, over the card on its left and under the one on its right)
+  if (!G.input.ptype || G.input.ptype === 'mouse') all.forEach((card, i) => { if (!hd && G.over(px[i], y, sw[i], ch)) hovI = i; });
   // gem mode: a gem was tapped - eligible units glow, tapping one previews and applies the evolution
   const gm = G.gemSel && s.gems[G.gemSel.gi] === G.gemSel.rar && !opts.onCard && !opts.noGems ? G.gemSel : (G.gemSel = null);
   const fits = (cd) => gm && G.gemFits(gm.rar, cd); // a rarity's gem fits that rarity; the prismatic gem fits any unit that can still evolve
@@ -701,7 +702,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.19.26', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.19.27', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -711,7 +712,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.19.26', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.19.27', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -830,7 +831,7 @@ G.PackScene = (kind, cards, o = {}) => {
           c.restore();
         } else G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER, halo: front && rar.idx >= 3 ? rar.color : null });
         if (front && settled) {
-          if (!done && sel !== i && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + 10, '#ffd23a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
+          if (!done && sel !== i && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + G.frameBelow(cw) + 9, '#ffd23a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
         }
         if (front && !done) G.hit(fx, y, cw, ch, { info: cd, click: () => { sel = sel === i ? -1 : i; G.handSel = null; G.Sfx.play('cardSelect'); } }); // (tap the chosen card again to put it down; one choice up at a time: the pick or a hand card to sell)
       });
@@ -1085,8 +1086,9 @@ G.StageClearScene = () => {
   // everything shown is fixed when the screen opens: 'March on' moves the run to the next stage at once, and this screen
   // keeps drawing through the fade-out (it used to flash the stage after next); one tap only
   const old = RN.teamMax(), st0 = RN.s.stage, last = st0 >= G.BIOMES.length - 1; let marched = false, hof = null; // hof: the Hall of Fame (js/runend.js)
-  // the stage boss's hoard holds a Prismatic gem about 3 times in 10 (fixed per run and stage, so a reload can't reroll it; given once)
-  const prism = !last && ((((RN.s.seed | 0) >>> 0) + st0 * 7919) % 100) < 30;
+  // a Prismatic gem: always in the hoard of a boss that ends a world (1-3 and 2-3), 1 in 5 from the others (fixed per run and
+  // stage, so a reload can't reroll it; given once)
+  const prism = !last && (st0 % 3 === 2 || RN.hashRoll(st0 + 101) < 0.2);
   if (prism && RN.s.stageGem !== st0) { RN.s.stageGem = st0; RN.s.gems.push('prismatic'); RN.save(); setTimeout(() => G.Sfx.play('gem'), 450); }
   G.setMusic(last ? 'town1' : 'town' + G.world());
   return { draw(c, t) {

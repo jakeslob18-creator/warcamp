@@ -626,7 +626,11 @@
       ctx.globalAlpha = 1;
     };
     const gap0 = GC - 12, gap1 = GC + 12;
-    return { pieces: [{ y: GC, draw }], back, wallX: WX,
+    if (built.gx == null) { built.gx = WX - 24; try { // how far the gatehouse stands out, read off the picture: its leftmost point near the ground
+      const y0 = GC - 30 - Y0, w = WX - X0, h = 40, d = built.c.getContext('2d').getImageData(0, y0, w, h).data; let gx = w;
+      for (let y = 0; y < h; y++) for (let x = 0; x < gx; x++) if (d[(y * w + x) * 4 + 3] > 200) { gx = x; break; }
+      built.gx = Math.max(WX - 40, X0 + gx); } catch (e) { /* no pixels to read */ } }
+    return { pieces: [{ y: GC, draw }], back, wallX: WX, baseAt: (T) => T.frontOf(WX, built.gx, GC - 26, GC + 8),
       solids: [{ x0: WX, x1: WX + 24, h: 400, side: -1, y0: -99, y1: H + 99, gap: [gap0, gap1] }], clear: { x0: WX - 44, y0: 0, y1: H, trees: WX - 34 } };
   };
   // ---------------------------------------------------------------- prewarm

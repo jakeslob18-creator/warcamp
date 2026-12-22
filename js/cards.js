@@ -872,11 +872,14 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const tear = Math.max(0, Math.min(1, o.tear || 0));
     c.save(); c.translate(Math.round(x), Math.round(y));
     const hs = Math.max(5, Math.round(h * 0.09)), by0 = hs, by1 = h - hs, bow = Math.max(1, w * 0.035);
+    const cutAt = (xx) => by0 + 1.8 - 1.6 * (xx / w); // the cut line, rising a touch to the right (the blade's path)
+    const lipK = Math.min(1, tear * 1.25), lipAt = (xx) => cutAt(xx) + (by0 + 1 - cutAt(xx)) * lipK; // the mouth's corners settle level as it opens: both sides alike
     if (!o.stripOnly) { // (stripOnly: just the flying cut strip, for the pack scene once the pack itself has gone)
     if (o.hover) { c.fillStyle = el ? 'rgba(200,120,255,0.3)' : spell ? 'rgba(120,180,255,0.25)' : 'rgba(255,190,90,0.25)'; c.beginPath(); c.ellipse(w / 2, h / 2, w * 0.7, h * 0.62, 0, 0, 7); c.fill(); }
     c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(w / 2 + 2, h + 2, w * 0.45, Math.max(2, h * 0.03), 0, 0, 7); c.fill();
-    const body = () => { c.beginPath(); c.moveTo(1, by0); c.lineTo(w - 1, by0); c.quadraticCurveTo(w + bow, h / 2, w - 1, by1); c.lineTo(1, by1); c.quadraticCurveTo(-bow, h / 2, 1, by0); c.closePath(); };
-    body(); c.lineWidth = 2; c.strokeStyle = '#100a0e'; c.stroke();
+    const tL = tear > 0 ? lipAt(0) : by0, tR = tear > 0 ? lipAt(w) : by0; // cut open: the sides end exactly at the lip's corners, nothing of the old edge above them
+    const body = () => { c.beginPath(); c.moveTo(1, tL); c.lineTo(w - 1, tR); c.quadraticCurveTo(w + bow, h / 2, w - 1, by1); c.lineTo(1, by1); c.quadraticCurveTo(-bow, h / 2, 1, tL); c.closePath(); };
+    body(); c.lineWidth = 2; c.strokeStyle = '#100a0e'; c.lineJoin = tear > 0 ? 'round' : 'miter'; c.stroke(); c.lineJoin = 'miter';
     const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, deep); g.addColorStop(0.25, sh(base, 0.12)); g.addColorStop(0.5, base); g.addColorStop(0.78, sh(base, -0.25)); g.addColorStop(1, deep);
     c.fillStyle = g; c.fill();
     c.save(); body(); c.clip();
@@ -923,13 +926,12 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     // a light upward kick and a push to the right from the blade, gravity, air drag and a tumble that slows, so it arcs up a
     // little, turns over and drops away past the pack's right side, fading as it falls.
     const slash = Math.max(0, Math.min(1, o.slash == null ? (tear > 0 ? 1 : 0) : o.slash)), lc = el ? '235,200,255' : spell ? '190,230,255' : '255,236,180';
-    const cutAt = (xx) => by0 + 1.8 - 1.6 * (xx / w); // the cut line, rising a touch to the right (the blade's path)
     if (tear > 0 && !o.stripOnly) { // the cut pouch: its two foil walls part. The back wall stands behind, showing its plain
       // silver lining, the tops of the cards sit in the dark between, and the printed front wall sags open in a soft lip
-      const op = Math.min(1, tear * 1.25), rise = w * 0.066 * op, dip = w * 0.046 * op, N = 24, X = (k) => 0.6 + (w - 1.2) * (k / N);
+      const op = lipK, rise = w * 0.066 * op, dip = w * 0.046 * op, N = 24, X = (k) => 1 + (w - 2) * (k / N);
       const wav = (u, sd) => (Math.sin(u * 9.4 + sd) * 0.5 + Math.sin(u * 21 + sd * 2.3) * 0.3) * op * Math.sin(Math.PI * u); // foil never hangs perfectly even
       const arc = (u) => Math.pow(Math.sin(Math.PI * u), 0.62);
-      const yB = (u) => cutAt(u * w) - rise * arc(u) + wav(u, 1.7) * 0.8, yF = (u) => cutAt(u * w) + dip * arc(u) + wav(u, 4.1);
+      const yB = (u) => lipAt(u * w) - rise * arc(u) + wav(u, 1.7) * 0.8, yF = (u) => lipAt(u * w) + dip * arc(u) + wav(u, 4.1);
       const run = (f, d = 0, rev) => { for (let k = 0; k <= N; k++) { const q = rev ? N - k : k; c.lineTo(X(q), f(q / N) + d); } };
       const edge = (f, d, col, lw) => { c.beginPath(); run(f, d); c.strokeStyle = col; c.lineWidth = lw; c.stroke(); };
       c.save(); c.lineJoin = 'round';
@@ -947,7 +949,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       // the front wall: soft folds running down from the sagging lip and in from the pinched corners
       c.save(); c.beginPath(); run(yF); c.lineTo(w - 1, by1); c.lineTo(1, by1); c.closePath(); c.clip();
       const fold = (x0, y0, x1, y1, ww, a) => { for (const [d, col] of [[0, `rgba(0,0,0,${a * op})`], [ww, `rgba(255,255,255,${a * 0.8 * op})`]]) { c.fillStyle = col; c.beginPath(); c.moveTo(x0 + d, y0); c.lineTo(x0 + d + ww, y0); c.lineTo(x1 + d * 0.4, y1); c.fill(); } };
-      fold(1, by0, w * 0.07, h * 0.36, 2, 0.3); fold(w - 5, by0, w * 0.93, h * 0.33, 2, 0.3);
+      fold(2, lipAt(0), w * 0.08, h * 0.35, 1.6, 0.26); c.save(); c.translate(w, 0); c.scale(-1, 1); fold(2, lipAt(w), w * 0.08, h * 0.35, 1.6, 0.26); c.restore(); // (the two pinched corners mirror each other)
       for (const [u, L, q] of [[0.2, 0.045, 1.5], [0.36, 0.035, 1.2], [0.63, 0.035, 1.2], [0.8, 0.045, 1.5]]) fold(u * w, yF(u), (u + (0.5 - u) * -0.12) * w, yF(u) + h * L, q, 0.22);
       c.restore();
       edge(yF, 1.5, 'rgba(0,0,0,0.35)', 1); edge(yF, 0.5, '#f4f6fa', 1.1); edge(yF, -0.3, '#100a0e', 0.5); // the front lip: a sliver of bare silver where the blade went through, its thickness shadowed below

@@ -269,7 +269,7 @@ G.BattleScene = (kind, col = 0) => {
     // hand (compresses when full)
     // phone-sized cards (50×70) grow a little on big screens (G.CARD_K), upward, so they still sit inside the bottom bar
     const K = G.CARD_K || 1, hand = inHand(), cw = Math.round(50 * K), ch = Math.round(70 * K), hy = FH + 10 - Math.round((ch - 70) * 0.7), room = G.W - 190, step = Math.min(cw + 3, hand.length > 1 ? (room - cw) / (hand.length - 1) : cw);
-    let hov = -1; hand.forEach((cd, i) => { if (G.over(8 + i * step, hy - 2, i === hand.length - 1 ? cw : step, ch)) hov = i; });
+    let hov = -1; if (!G.input.ptype || G.input.ptype === 'mouse') hand.forEach((cd, i) => { if (G.over(8 + i * step, hy - 2, i === hand.length - 1 ? cw : step, ch)) hov = i; });
     const mouse = G.input.ptype === 'mouse' || !G.input.ptype;
     hand.forEach((cd, i) => { G.hit(8 + i * step, hy - 4, i === hand.length - 1 ? cw : step, ch + 6, { info: cd, down: () => pending(() => { G.Sfx.play('cardSelect'); startDrag(cd, null); }) }); });
     hand.map((cd, i) => i).sort((a, b) => (a === hov) - (b === hov)).forEach((i) => { const cd = hand[i], afford = cost() + G.UNITS[cd.id].cost <= RN.teamMax();
@@ -466,6 +466,10 @@ G.ShopArt = (() => {
     horn: ["Toot that and more friends come running!", "Loud, isn't it? No returns on the horn."],
     sell: ["A fair price! Totally fair. Don't check.", "I'm practically robbing myself here!", "Generous, that's me. Far too generous!", "I'll take that off your hands. Out of kindness.", "Best offer on this road. Honest!", "Hehe... I mean, what a loss for me!", "{name}? I'll find 'em a nice home. Probably."],
     reroll: ["Fresh stock, just for you!", "New wares, straight off the... cart.", "Ooh, let me dig in the back...", "Shiny new junk! I mean, treasures!", "Didn't like those? Neither did I."],
+    wasted: ["Ten times! TEN! And not one coin in my till!", "Do I look like a museum to you? BUY something!", "You're wasting my time, and my time costs extra.", "That's good stock you're turning your nose up at!", "Every one of those was a treasure. You wound me.", "Look, look, look. Spend, spend, spend! That's how it works!", "My arms hurt. My back hurts. My feelings hurt.", "You insult my wares, you insult my mother. She made half of 'em!"],
+    mad: ["Hmph.", "Still just looking, are we?", "I've seen gravestones spend more.", "The mule and I are both judging you.", "Purse stuck, is it? Need a crowbar?", "Go on. Waste some more of my evening."],
+    madGreet: ["Oh. You again. Buying this time?", "Back to stare at my shelves, are you?", "Hands where I can see 'em. Coin where I can count it."],
+    finally: ["FINALLY! I take back most of what I said.", "A sale! He lives! All is forgiven.", "There. Was that so hard?", "Coin! Sweet coin! We're friends again."],
     broke: ["No coin, no deal, friend.", "Your purse is lighter than your head!", "I don't do credit. Or charity.", "Come back with more shinies."],
     full: ["No room? Sell me something, then!", "Pockets full! Lighten the load. I'm buying!"],
     pick: ["Ooh, that one? Good eye.", "Ah, {name}! A fine choice.", "Go on, it's practically free."],
@@ -483,7 +487,7 @@ G.ShopArt = (() => {
     broke: ["Fine goods need fine coin, friend.", "Window shopping? Hmph.", "Finest stock. Not finest credit."],
     leave: ["Until next time, dear customer.", "Do come back. Bring a bigger purse."],
   };
-  const MOOD = { greet: 'happy', buy: 'happy', merge: 'happy', relic: 'happy', gem: 'happy', horn: 'happy', reroll: 'happy', packBack: 'happy', sell: 'smug', pick: 'smug', poke: 'sour', broke: 'sour', full: 'sour', toy: 'sour' };
+  const MOOD = { greet: 'happy', buy: 'happy', merge: 'happy', relic: 'happy', gem: 'happy', horn: 'happy', reroll: 'happy', packBack: 'happy', finally: 'happy', wasted: 'sour', mad: 'sour', madGreet: 'sour', sell: 'smug', pick: 'smug', poke: 'sour', broke: 'sour', full: 'sour', toy: 'sour' };
 
   function backdrop(c, t, P) {
     const bi = Math.max(0, Math.min(G.BIOMES.length - 1, G.Run.s.stage | 0));
@@ -786,20 +790,20 @@ G.ShopArt = (() => {
     r(-8, -33 + hb, 1, 1, SK.dd); r(7, -34 + hb, 1, 1, SK.dd); r(-6, -26 + hb, 12, 1, SK.d);
     // ---- brows and eyes (yellow, pupils dart about; squint when pleased, half-lidded when smug) ----
     const by = -40 + hb, ey = -38 + hb;
-    if (md === 'sour') { r(-8, by, 2, 1, O); r(-6, by + 1, 3, 1, O); r(6, by, 2, 1, O); r(3, by + 1, 3, 1, O); }
+    if (md === 'sour') { for (const [q, w2, d] of [[-9, 2, -1], [-7, 2, 0], [-5, 3, 1]]) { r(q, by + d, w2, 2, O); r(-q - w2 + 1, by + d, w2, 2, O); } r(-1, by + 1, 1, 2, SK.dd); r(1, by + 1, 1, 2, SK.dd); } // a scowl: heavy brows driven down to the nose, the skin pinched between them
     else if (md === 'happy') { r(-8, by - 1, 5, 1, O); r(3, by - 1, 5, 1, O); }
     else { r(-8, by, 5, 1, O); r(3, by - 1, 4, 1, O); r(7, by, 1, 1, O); }
     if (md === 'happy') { for (const x of [-8, 3]) { r(x, ey + 2, 1, 1, O); r(x + 1, ey + 1, 3, 1, O); r(x + 4, ey + 2, 1, 1, O); } }
     else if (st.blink) { r(-8, ey + 1, 5, 1, O); r(3, ey + 1, 5, 1, O); }
     else {
       const lx = st.look;
-      for (const x of [-8, 3]) { r(x, ey, 5, 3, '#f4e86a'); r(x, ey + 3, 5, 1, SK.d); r(x + 1 + lx + 1 - 1, ey + 1, 2, 2, '#140c10'); r(x + 1 + lx, ey + 1, 1, 1, '#ffffff'); if (md === 'smug') r(x, ey, 5, 1, SK.d); }
+      for (const x of [-8, 3]) { r(x, ey, 5, 3, '#f4e86a'); r(x, ey + 3, 5, 1, SK.d); r(x + 1 + lx + 1 - 1, ey + 1, 2, 2, '#140c10'); r(x + 1 + lx, ey + 1, 1, 1, '#ffffff'); if (md === 'smug' || md === 'sour') r(x, ey, 5, 1, SK.d); if (md === 'sour') r(x, ey + 3, 5, 1, SK.dd); }
     }
     if (elite) { r(2, ey - 1, 7, 1, gold); r(2, ey + 4, 7, 1, gold); r(2, ey - 1, 1, 6, gold); r(8, ey - 1, 1, 6, gold); r(7, ey, 1, 1, '#ffffff'); r(9, ey + 5, 1, 2, gold); r(10, ey + 7, 1, 3, gold); }
     // ---- the long nose and the grin (a gold tooth that glints) ----
     pg([[-1, -37 + hb], [2, -37 + hb], [5, -31 + hb], [3, -30 + hb], [-1, -31 + hb]], SK.d); r(0, -36 + hb, 1, 4, SK.l); r(-1, -31 + hb, 2, 1, SK.dd);
     const my = -28 + hb, M = '#3a1410';
-    if (md === 'sour') { r(-5, my + 1, 10, 1, M); r(-6, my + 2, 1, 1, M); r(5, my + 2, 1, 1, M); }
+    if (md === 'sour') { if (st.mouth) { r(-5, my - 1, 11, 3, M); r(-4, my - 1, 9, 1, '#f0ead8'); r(2, my - 1, 1, 1, gold); r(-7, my + 1, 2, 1, M); r(6, my + 1, 2, 1, M); } else { r(-4, my - 1, 9, 1, M); r(-6, my, 2, 1, M); r(5, my, 2, 1, M); r(-7, my + 1, 1, 1, M); r(7, my + 1, 1, 1, M); r(-3, my + 1, 7, 1, SK.d); } } // the corners of his mouth pulled right down
     else if (st.mouth) { r(-6, my - 1, 13, 4, M); r(-5, my - 1, 11, 1, '#f0ead8'); r(2, my - 1, 1, 1, gold); r(-2, my + 2, 4, 1, '#c84a4a'); }
     else if (md === 'smug') { r(-3, my, 10, 2, M); r(-2, my, 8, 1, '#f0ead8'); r(2, my, 1, 1, gold); r(7, my - 1, 1, 1, M); }
     else { r(-7, my - 1, 1, 1, M); r(7, my - 1, 1, 1, M); r(-6, my, 13, 2, M); r(-5, my, 11, 1, '#f0ead8'); for (const k of [-3, 0, 4]) r(k, my, 1, 1, '#c8bca0'); r(2, my, 1, 1, gold); }
@@ -857,12 +861,18 @@ G.ShopScene = (opts = {}) => {
     const r = RN.addCard(slot.card); if (!r.ok) return deny(r.msg, 'full');
     s.money -= slot.price; slot.sold = true; G.Sfx.play(r.merged ? 'tierup' : 'buy');
     if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save();
-    say(r.merged ? 'merge' : 'buy', { name: nameOf(slot.card), jingle: true });
+    sold(r.merged ? 'merge' : 'buy', { name: nameOf(slot.card), jingle: true });
   };
   const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= slot.price; slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save();
-    say(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'horn', { jingle: true });
+    sold(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'horn', { jingle: true });
     if (slot.item.type === 'gem') { const g = slot.item.rarity; G.gemSel = { gi: s.gems.length - 1, rar: g }; G.toast(s.hand.some((cd) => G.gemFits(g, cd)) ? 'Tap a glowing unit below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
-  const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= cst; sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll'); RN.save(); say('reroll'); };
+  const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= cst; sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll');
+    // he only remarks on the 1st, 4th and 8th reroll of a visit. More than ten in a row without buying a thing (s.snikDry, it
+    // carries from shop to shop) and he has had enough: he says so, now and then again, and sulks until you buy something
+    s.snikDry = (s.snikDry || 0) + 1; const n = sh().rerolls; RN.save();
+    if (s.snikDry > 10) { if ((s.snikDry - 11) % 5 === 0) say('wasted'); } else if (n === 1 || n === 4 || n === 8) say('reroll'); };
+  const mad = () => (s.snikDry || 0) > 10; // fed up with a customer who only looks
+  const sold = (cat, o) => { const was = mad(); s.snikDry = 0; RN.save(); say(was ? 'finally' : cat, o); }; // any purchase makes it up to him
   const next = () => { if (keepOne()) return; G.onSell = null; const bye = line('leave').text; if (bye) G.toast(`Snik: "${bye}"`, '#c8f0a0');
     s.shop = null; s.resumeShop = false; if (!s.map) RN.genMap(); RN.save(); G.go(G.MapScene()); if (bye && G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', bye); };
   // the stall's layout: sidebar (left), the stock area, Snik's end (MW wide, right). Two rows of one card size: cards on the
@@ -877,7 +887,7 @@ G.ShopScene = (opts = {}) => {
     return { DH, EY, RX, MW, MX, IX0, IX1, AWB, y1, y2, TS: y2 + ch, ch, cw, n, gap, x0, col: (i) => Math.round(x0 + i * (cw + gap)) };
   };
   const onSell = (card) => { if (G.scene !== me || peek) return; say('sell', { name: nameOf(card), jingle: true }); }; // from the hand strip's Sell (ui.js)
-  G.onSell = onSell; say(opts.back === 'pack' ? 'packBack' : 'greet', { delay: 0.5 });
+  G.onSell = onSell; say(mad() ? 'madGreet' : opts.back === 'pack' ? 'packBack' : 'greet', { delay: 0.5 });
   const me = {
     relWin: () => ({ y: rel.y, max: rel.max, box: rel.box.slice() }),
     wheel(dy, x, y) { if (peek) { if (peek.wheel) peek.wheel(dy, x, y); return; } if (G.over(...rel.box)) rel.y = Math.max(0, Math.min(rel.max, rel.y + dy * 0.25)); },
@@ -885,7 +895,7 @@ G.ShopScene = (opts = {}) => {
     update(dt) { flip = Math.min(1, flip + dt * 3);
       if (talk) { talk.age += dt; if (!talk.voiced && talk.age >= 0) { talk.voiced = true; if (G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', talk.text, { cps: CPS }); } // babbles in step with the typing
         if (talk.jingle && talk.age >= 0.25) { talk.jingle = false; G.Sfx.play('coin'); } if (talk.age > talk.text.length / CPS + 2.6) talk = null; }
-      else if (!peek && (idleT -= dt) <= 0) say('idle'); },
+      else if (!peek && (idleT -= dt) <= 0) say(mad() ? 'mad' : 'idle'); },
     draw(c, t) {
       if (peek) { peek.draw(c, t); return; }
       // a tap or click on nothing in particular puts down whatever is picked up (a shop card, a hand card, a gem)
@@ -901,11 +911,11 @@ G.ShopScene = (opts = {}) => {
         else if (ts && toyT >= 0 && t - toyT < 0.45) { const k = (t - toyT) / 0.45; // snatched: it hops up and is gone in a little puff
           ART.toy(c, ts.x + k * 6, ts.y - Math.sin(k * Math.PI) * 6, 1 - k);
           for (let i = 0; i < 6; i++) { const a = i * 1.05, r = 2 + k * 9; c.fillStyle = `rgba(232,220,190,${0.7 * (1 - k)})`; c.fillRect(Math.round(ts.x + 6 + Math.cos(a) * r), Math.round(ts.y - 3 + Math.sin(a) * r * 0.6), 2, 2); } } }
-      const talking = !!talk && talk.age >= 0, mood = talking ? talk.mood : 'idle', typing = talking && talk.age * CPS < talk.text.length;
+      const talking = !!talk && talk.age >= 0, mood = mad() && !(talking && talk.cat === 'poke') ? 'sour' : talking ? talk.mood : 'idle', typing = talking && talk.age * CPS < talk.text.length;
       const sc = L.MW >= 170 && L.TS - L.AWB - 100 >= 57 * 3 ? 3 : 2, ox = Math.round(L.MX + L.MW / 2), oy = L.TS - 6;
       const look = t % 2.3 < 0.5 ? [-1, 1, 0, 1, -1, 0, 1][Math.floor(t / 2.3) % 7] : Math.max(-1, Math.min(1, Math.round(((G.input.x || 0) - ox) / 70))); // darting eyes, else he eyes the pointer
       const st = { bob: Math.sin(t * 2.4) > 0.35 ? -1 : 0, blink: t % 3.9 < 0.13, look, mouth: typing ? ((t * 11) | 0) % 2 : 0, mood,
-        rub: mood === 'happy' || t % 4.6 < 1.7 ? (((t * 9) | 0) % 2 ? 1 : -1) : 0, ear: t % 5.3 < 0.18 ? -1 : 0, ear2: t % 6.7 < 0.15 ? -1 : 0 };
+        rub: mood === 'happy' || (t % 4.6 < 1.7 && !mad()) ? (((t * 9) | 0) % 2 ? 1 : -1) : 0, ear: mad() ? 4 : t % 5.3 < 0.18 ? -1 : 0, ear2: mad() ? 4 : t % 6.7 < 0.15 ? -1 : 0 }; // (sulking, his ears hang)
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'body');
       ART.shelfAndTable(c, t, L, P);
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'hands');
@@ -1000,7 +1010,7 @@ G.ShopScene = (opts = {}) => {
           shadow(x, y2); if (on) glowSel(x, py);
           G.drawPack(c, p.kind, x, py, cw, ch, t, { hover: hov || on, jumbo: true, elite: true });
           c.save(); c.translate(x + cw / 2, py + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = '#c070ff'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, '#2a0a3a', 8, 'center', false, true); c.restore();
-          const buy = () => { if (s.money < p.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= p.price; p.sold = true; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, true, 'elite'), { jumbo: true, elite: true, after: () => G.go(G.ShopScene({ special: true, back: 'pack' })) })); };
+          const buy = () => { if (s.money < p.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= p.price; p.sold = true; s.snikDry = 0; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, true, 'elite'), { jumbo: true, elite: true, after: () => G.go(G.ShopScene({ special: true, back: 'pack' })) })); };
           G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         });
@@ -1014,7 +1024,7 @@ G.ShopScene = (opts = {}) => {
             shadow(x, y2); if (on) glowSel(x, py);
             G.drawRelic(c, r, x, py, cw, ch, t); G.wrap(c, r.name, x + cw / 2, py + ch - 18, cw - 8, 8, '#fff2c8', 1.1, 'center');
             G.hit(x, y2, cw, ch, { info: { relic: rid }, click: toggle(on, pk) });
-            plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= rp; s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); RN.save(); say('relic', { jingle: true }); }, pk);
+            plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= rp; s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); sold('relic', { jingle: true }); }, pk);
           } else sold(x, y2); }
         sh().packs.forEach((p, i) => {
           const pn = (p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (p.jumbo ? 2 : 0), x = Math.round(packX(i));
@@ -1024,7 +1034,7 @@ G.ShopScene = (opts = {}) => {
           if (G.drawPack) G.drawPack(c, p.kind, x, py, cw, ch, t, { hover: hov || on, jumbo: p.jumbo });
           else G.drawCardBack(c, x, py, cw, ch, p.kind === 'spell' ? '#3d6bff' : '#c0402a', '');
           if (p.jumbo) { c.save(); c.translate(x + cw / 2, py + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = '#ffc531'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, '#3a1a00', 8, 'center', false, true); c.restore(); }
-          const buy = () => { if (s.money < p.price) return; if (keepOne()) return; s.money -= p.price; p.sold = true; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, p.jumbo), { jumbo: p.jumbo, after: () => G.go(G.ShopScene({ back: 'pack' })) })); };
+          const buy = () => { if (s.money < p.price) return; if (keepOne()) return; s.money -= p.price; p.sold = true; s.snikDry = 0; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, p.jumbo), { jumbo: p.jumbo, after: () => G.go(G.ShopScene({ back: 'pack' })) })); };
           G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         });

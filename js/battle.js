@@ -52,10 +52,16 @@ G.Battle = function (cfg) {
   }
   const tierVal = (v, tier) => (Array.isArray(v) ? (v[tier - 1] != null ? v[tier - 1] : v[v.length - 1]) : v);
   const yTopOf = (u) => Math.max(Y0, 26 + (u.big ? 62 : u.spr.h > 40 ? 30 : 0)); // tall sprites stop short of the top edge (they'd be drawn off the field)
-  const clampU = (u) => { if (u.pin) { u.x = u.pin[0]; u.y = u.pin[1]; return; } u.x = Math.max(X0, Math.min(X1, u.x)); u.y = Math.max(yTopOf(u), Math.min(Y1, u.y)); }; // pin: rooted in place (a kraken's tentacle over the rail)
+  // The enemy's base (their palisade, a fortress, the boss's castle, a den's cliff) is a wall: a whole body stays on this side
+  // of it, not only its feet. bodyOf: how far the drawn body reaches behind and in front of its feet; maxX: the furthest
+  // right a unit can stand at depth y (a long tail or a raised weapon may still brush the stones)
+  const bodyOf = (u) => { if (u._bxS === u.spr) return u._bx; let r = [u.rad || 6, u.rad || 6]; try { const f = u.spr.walk[0], b = G.bboxOf(f.c); r = [f.ax - b.x0, b.x1 - f.ax]; } catch (e) { warnOnce('body', e); } u._bxS = u.spr; return (u._bx = r); }; // (a shape-changer is measured again)
+  const maxX = (u, y) => (T.baseAt ? Math.min(X1, T.baseAt(y == null ? u.y : y) - 3 - Math.max(4, Math.min(46, ...bodyOf(u)))) : X1);
+  const clampU = (u) => { if (u.pin) { u.x = u.pin[0]; u.y = u.pin[1]; return; } u.x = Math.max(X0, Math.min(maxX(u), u.x)); u.y = Math.max(yTopOf(u), Math.min(Y1, u.y)); }; // pin: rooted in place (a kraken's tentacle over the rail)
   // distance for reaching a target: a big unit held back from the top edge still reaches what stands in the strip above it
   // (it's tall enough to lean over), or something hugging the top edge could never be hit
-  const reachDist = (u, t) => (u.pin ? dist(u, t) : Math.hypot(t.x - u.x, Math.max(t.y, yTopOf(u)) - u.y));
+  // (the same goes for the base's wall: a big one that can't squeeze up to it still reaches a small one standing against it)
+  const reachDist = (u, t) => (u.pin ? dist(u, t) : Math.hypot(Math.min(t.x, Math.max(u.x, maxX(u))) - u.x, Math.max(t.y, yTopOf(u)) - u.y));
   // foot length (px) + print shape per sprite
   const FOOT = { goblin: [2, 'bare'], goblin_sling: [2, 'bare'], goblin_sneak: [2, 'bare'], farmer: [2, 'boot'], hobbit: [2, 'bare'], archer: [2, 'boot'],
     orc: [3, 'boot'], kobold: [2, 'claw'], elf: [2, 'boot'], elf_ranger: [2, 'boot'], footman: [2, 'boot'], berserker: [3, 'boot'], pyro: [2, 'boot'],
@@ -104,6 +110,7 @@ G.Battle = function (cfg) {
     for (let i = 0; i < n; i++) {
       const r = (i / cols) | 0, k = i % cols;
       const u = makeUnit(c.card, team, c.x + (r - (Math.ceil(n / cols) - 1) / 2) * sp * (team ? 1 : -1) + (R() - 0.5) * 3, c.y + (k - (cols - 1) / 2) * sp + (R() - 0.5) * 3);
+      if (team && T.baseAt) u.x = Math.min(u.x, T.baseAt(u.y) - Math.min(90, bodyOf(u)[0]) - 6); // the army forms up clear of its own walls, tails and all
       clampU(u); B.units.push(u);
     }
   }
@@ -732,7 +739,7 @@ G.Battle = function (cfg) {
   function stalking(u) { return u.def.rogue ? u.invis > 0 : u.stalk > 0; }
   function behindOf(u, t) { return t.team ? u.x >= t.x - 2 : u.x <= t.x + 2; } // on the far side of the mark from its own lines
   // room to get round behind the mark (not when it stands with its back to the field's edge: then a blow from the side counts)
-  function sneakRoom(u, t) { const bx = t.x + (u.team ? -1 : 1) * (t.rad + u.rad + 6); return bx > X0 + 2 && bx < X1 - 2; }
+  function sneakRoom(u, t) { const bx = t.x + (u.team ? -1 : 1) * (t.rad + u.rad + 6); return bx > X0 + 2 && bx < maxX(u, t.y) - 2; }
   // a stalking assassin that hasn't got round its mark yet: it circles to the mark's back before it strikes
   function sneaking(u, t) { return stalking(u) && !rngd(u) && !behindOf(u, t) && sneakRoom(u, t); }
   function pickTarget(u) {
@@ -781,7 +788,7 @@ G.Battle = function (cfg) {
       let ax = u.x - th.x, ay = u.y - th.y; const n = Math.hypot(ax, ay) || 1; ax = ax / n * 0.85 + (u.team ? 0.15 : -0.15); ay /= n; // away, drifting back toward our own side
       const yMin = Math.max(Y0, 26 + (u.big ? 62 : u.spr.h > 40 ? 30 : 0)), yMid = (yMin + Y1) / 2;
       if (Math.abs(ay) < 0.3) ay += u.y < yMid ? 0.3 : -0.3; // slide toward open ground, not into an edge
-      if ((ax < 0 && u.x - X0 < 10) || (ax > 0 && X1 - u.x < 10)) ax = 0;
+      if ((ax < 0 && u.x - X0 < 10) || (ax > 0 && maxX(u) - u.x < 10)) ax = 0;
       if ((ay < 0 && u.y - yMin < 8) || (ay > 0 && Y1 - u.y < 8)) ay = 0;
       if (Math.hypot(ax, ay) < 0.25 || u._fleeT > 4) { u._corner = 2.5; u._fleeT = 0; u._flee = false; } // cornered, or run long enough: stand and fight
       else { moveTo(u, u.x + ax * 24, u.y + ay * 24, (u.def.kite ? 0.8 : 0.7) * KITE, dt); faceTo(u, t.x); return; } // backpedal, facing the fight (slowed: shooting while moving)
@@ -825,7 +832,7 @@ G.Battle = function (cfg) {
       const score = (dir) => { let s = 0; for (const v of aheadOf(u, dir, u.x + dir * mo, len + 70)) s += v === t ? 1.5 : 1; return s; };
       const r = score(1), l = score(-1); let dir = r > l ? 1 : l > r ? -1 : 0;
       if (!dir) { let cx = 0, n = 0; for (const v of enemiesOf(u)) if (!(v.invis > 0)) { cx += v.x; n++; } cx = n ? cx / n : t.x; // nothing ahead either way (it's over them): fly out of the crowd for a run-up
-        dir = r > 0 ? (Math.sign(t.x - u.x) || u.face) : (Math.sign(u.x - cx) || -u.face); if ((dir > 0 ? X1 - u.x : u.x - X0) < len * 0.6) dir = -dir; }
+        dir = r > 0 ? (Math.sign(t.x - u.x) || u.face) : (Math.sign(u.x - cx) || -u.face); if ((dir > 0 ? maxX(u) - u.x : u.x - X0) < len * 0.6) dir = -dir; }
       P = u._bp = { c: u.channel, dir, bank: 0, flip: false, lane: t.y, runs: 0 };
       if (dir !== u.face) { P.bank = P.bank0 = turnT * 0.6; P.flip = true; P.from = -dir; P.dir = -dir; P.v0 = 0; } // already facing the wrong way: a quick turn first
     }
@@ -844,7 +851,7 @@ G.Battle = function (cfg) {
       return { on: false, ang: P.dir > 0 ? 0 : Math.PI, dir: P.dir, ox: u.x + P.dir * mo, oy: u.y };
     }
     u.bankV = null; u.face = P.dir;
-    const edge = P.dir > 0 ? X1 - u.x : u.x - X0;
+    const edge = P.dir > 0 ? maxX(u) - u.x : u.x - X0;
     // once nothing is left ahead of the jaws it flies on (faster) until it is clear of them all by a jaw's length, so
     // that when it comes round they are all in front of it again; then it banks. The field's edge turns it too
     let behind = false, clear = true;
@@ -1023,6 +1030,9 @@ G.Battle = function (cfg) {
     else k = u.heavy ? 'slam' : 'swipe'; // fists and jaws: the heavy ones pound the ground, the rest swipe
     return (u._swK = k);
   }
+  // dragons and wyverns mix tail smacks into their bites and claws: about one blow in four
+  const TAILER = /^(dragon_(?!turtle)|wyvern)/;
+  function tailTurn(u) { if (u.charm || u.grab || !TAILER.test(u.def.sprite || '')) return false; u._tailN = (u._tailN == null ? Math.floor(u.stride) : u._tailN) + 1; return u._tailN % 4 === 0; }
   function sweepReach(u, v, k) { return u.range + u.rad + v.rad + (k === 'slam' ? 8 : k === 'tail' || k === 'spin' ? 5 : 3); }
   function sweepVictims(u, k) { // everyone the move reaches right now (a slash or swipe only in front; a spin, slam or tail all round)
     const out = [];
@@ -1248,7 +1258,8 @@ G.Battle = function (cfg) {
         const back = stalking(u) && (behindOf(u, t) || !sneakRoom(u, t)); u.swingKind = 'melee';
         u.pend = { t: u._lash ? 0.2 : 0.1, tgt: t, dmg: u.atk * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club };
         if (back) { u.invis = 0; u.backBonus = 0; } u.stalk = 0; u.shotMul = 1; // (its first swing ends a stalk, from behind or not)
-        if (back || !sweepTry(u, t, aspd)) S.play(u.heavy ? 'swish' : 'slash'); // mobbed by small foes: a big unit sweeps them instead
+        if (back || !sweepTry(u, t, aspd)) { S.play(u.heavy ? 'swish' : 'slash'); // mobbed by small foes: a big unit sweeps them instead
+          if (tailTurn(u)) { u.pend.t = 0.2; u.tailWhip = 0.52; u.swing = 0; } } // every so often a tail smack: the same half turn as the sweep, the tail coming round into the foe in front (js/motion.js)
       }
     }
     finishStep(u, ox, oy, dt);

@@ -843,12 +843,12 @@
     const s = G.Run && G.Run.s;
     if (s && s[PK] === 2) return army2(); // a reload mid-way through her last stand
     const a = COURT.filter(([id]) => G.UNITS[id]).map(([id, tier, x, y], i) => ({ card: { id, kind: 'unit', tier, uid: 'e' + i }, x, y }));
-    a.push({ card: { id: ID, kind: 'unit', tier: 1, boss: true, uid: 'boss' }, x: 585, y: 146 });
+    a.push({ card: { id: ID, kind: 'unit', tier: 1, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 });
     return a;
   }
   // phase 2 after a reload: the fight restarts in her last form, with a small escort of her bound
   function army2() {
-    const a = [{ card: { id: ID2, kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: 560, y: 146 }];
+    const a = [{ card: { id: ID2, kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: G.BOSS_X, y: 146 }];
     if (G.UNITS.chain_devil) a.push({ card: { id: 'chain_devil', kind: 'unit', tier: 2, uid: 'e0' }, x: 470, y: 96 }, { card: { id: 'chain_devil', kind: 'unit', tier: 2, uid: 'e1' }, x: 470, y: 196 });
     if (G.UNITS.hellhound) a.push({ card: { id: 'hellhound', kind: 'unit', tier: 2, uid: 'e2' }, x: 430, y: 146 });
     return a;

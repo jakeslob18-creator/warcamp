@@ -248,7 +248,7 @@
     const melee = army.filter((a) => !G.UNITS[a.card.id].ranged), ranged = army.filter((a) => G.UNITS[a.card.id].ranged);
     melee.forEach((a, i) => { a.x = 380 + (i % 2) * 24 + R() * 10; a.y = 50 + ((i + 0.5) / melee.length) * 190; });
     ranged.forEach((a, i) => { a.x = 500 + R() * 30; a.y = 60 + ((i + 0.5) / ranged.length) * 170; });
-    if (o.boss && G.UNITS[o.boss]) army.push({ card: { id: o.boss, kind: 'unit', tier: o.bossTier || 1, boss: true, uid: 'boss' }, x: 585, y: 146 });
+    if (o.boss && G.UNITS[o.boss]) army.push({ card: { id: o.boss, kind: 'unit', tier: o.bossTier || 1, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 });
     return army;
   };
 

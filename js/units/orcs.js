@@ -191,6 +191,8 @@
   };
 
   // ---------- species heads (face right) ----------
+  // two small fangs side by side, right under the lip near the front of the grin (every goblin alike)
+  const fangs = (P, x, y) => { x = Math.round(x); y = Math.round(y) + 1; P.px(x, y, '#e6e6dc'); P.px(x + 2, y, '#c4c4bc'); };
   function headGob(G, o = {}) { // a long skull, a big swept ear, a hooked nose over a toothy grin
     const { P, hx, hy, hr, atk, sk } = G, ol = shade(sk.b, -0.62), dr = (o.droop || 0) * hr;
     const ear = (dx, dy, k, c1, c2, c3) => { const a = [hx - hr * 0.3 + dx, hy - hr * 0.55 + dy], t = [hx - hr * 2.7 * k + dx, hy - hr * 1.3 * k + dr + dy], m = [hx - hr * 1.5 * k + dx, hy + hr * 0.05 + dr * 0.7 + dy], b = [hx - hr * 0.35 + dx, hy + hr * 0.45 + dy];
@@ -206,7 +208,7 @@
     const ex = hx + hr * 0.3, ey = hy - hr * 0.2;
     P.l(ex - hr * 0.5, ey - hr * 0.42 - 0.7, ex + hr * 0.5, ey - hr * 0.14 - 0.7, 1.1, sk.dd); P.l(ex - hr * 0.5, ey - hr * 0.7 - 0.9, ex + hr * 0.3, ey - hr * 0.42 - 0.9, 1, sk.h); // an angry brow, lit on top
     if (atk) { P.p([[hx + hr * 0.02, hy + hr * 0.5], [hx + hr * 1.15, hy + hr * 0.52], [hx + hr * 0.85, hy + hr * 1.12], [hx + hr * 0.15, hy + hr * 0.95]], '#5a1018'); for (const k of [0.25, 0.65, 1.0]) P.px(hx + hr * k, hy + hr * 0.55, C.white); P.px(hx + hr * 0.5, hy + hr * 0.92, C.white); }
-    else { P.l(hx - hr * 0.1, hy + hr * 0.58, hx + hr * 1.05, hy + hr * 0.7, 1.1, sk.dd); P.px(hx + hr * 0.35, hy + hr * 0.72, C.white); P.px(hx + hr * 0.85, hy + hr * 0.8, C.white); }
+    else { P.l(hx - hr * 0.1, hy + hr * 0.58, hx + hr * 1.05, hy + hr * 0.7, 1.1, sk.dd); fangs(P, hx + hr * 0.52, hy + hr * 0.7); }
     if (o.scar) P.l(hx + hr * 0.55, hy - hr * 0.75, hx + hr * 0.75, hy + hr * 0.05, 1.1, shade(sk.b, 0.5));
     { const k = hr >= 6.6 ? 2 : 1; G.eye = [hx + hr * 0.4 - k - 0.6, ey - 0.1, k]; } eye2(P, ...G.eye); // pupil a third of the way back from the face
   }
@@ -222,9 +224,9 @@
     if (atk) { P.p([[hx + hr * 0.05, hy + hr * 0.46], [hx + hr * 1.28, hy + hr * 0.44], [hx + hr * 1.08, hy + hr * 1.08], [hx + hr * 0.18, hy + hr * 1.0]], '#4a0e14'); P.l(hx + hr * 0.2, hy + hr * 0.5, hx + hr * 1.1, hy + hr * 0.5, 1, C.boneD); }
     else P.l(hx - hr * 0.02, hy + hr * 0.52, hx + hr * 1.26, hy + hr * 0.52, 1.1, sk.dd);
     if (o.scar) { P.l(hx + hr * 0.6, hy - hr * 0.95, hx + hr * 0.72, hy + hr * 0.12, 1.1, shade(sk.b, 0.5)); }
-    if (o.paint) { P.r(hx + hr * 0.32, hy - hr * 0.02, hr * 0.85, Math.max(1, hr * 0.24), o.paint); }
+    if (o.paint) { P.r(Math.round(hx + hr * 0.32), Math.round(hy - hr * 0.02), Math.round(hr * 0.85), Math.max(1, Math.round(hr * 0.24)), o.paint); }
     const tl = o.bigTusks ? 0.78 : 0.56;
-    for (const tx of [hx + hr * 0.42, hx + hr * 1.08]) { P.p([[tx - hr * 0.2, hy + hr * 0.76], [tx + hr * 0.02, hy + hr * (0.74 - tl)], [tx + hr * 0.2, hy + hr * 0.76]], C.bone); P.px(tx + hr * 0.1, hy + hr * 0.68, C.boneD); }
+    for (const tx of [hx + hr * 0.42, hx + hr * 1.08]) { const X = Math.round(tx - hr * 0.16), w = Math.max(2, Math.round(hr * 0.32)), y1 = Math.round(hy + hr * 0.78), y0 = Math.round(hy + hr * (0.8 - tl)); P.r(X, y0 + 1, w, y1 - y0 - 1, C.bone); P.r(X, y0, 1, 1, C.bone); P.r(X + w - 1, y1 - 1, 1, 1, C.boneD); } // (whole pixels: a clean tusk, nothing smeared above its tip)
     { const k = hr >= 6.6 ? 2 : 1; G.eye = [hx + hr * 0.4 - k - 0.6, hy - hr * 0.16, k]; } eye2(P, ...G.eye); // pupil a third of the way back from the face
   }
   function headHob(G, o = {}) {
@@ -790,8 +792,8 @@
   };
   const humanoidGen2 = (key) => (pose, tier) => { const f = figure(SPECS2[key], Object.assign({}, pose, { tier })); f.face = { x: f.face.x - f.face.r * 0.3, y: f.face.y + f.face.r * 0.9, r: f.face.r * 1.75 }; return f; }; // card close-ups show the gear, not just the face
 
-  A.register('wyvern_rider', (pose, tier) => cached(`wr|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.unarmed ? 1 : 0}|${pose.atkVar || ''}`, () => wyvernRiderGen(pose, tier, true)), { fly: true, atkVars: ['tail'] });
-  A.register('wyvern_rider_mount', (pose, tier) => cached(`wm|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => wyvernRiderGen(pose, tier, false)), { fly: true, atkVars: ['tail'] });
+  A.register('wyvern_rider', (pose, tier) => cached(`wr|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.unarmed ? 1 : 0}|${pose.atkVar || ''}`, () => wyvernRiderGen(pose, tier, true)), { fly: true });
+  A.register('wyvern_rider_mount', (pose, tier) => cached(`wm|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => wyvernRiderGen(pose, tier, false)), { fly: true });
   A.register('wyvern_rider_orc', humanoidGen2('wyvern_rider_orc'), { throwPose: true });
   A.register('boar_rider_orc', humanoidGen2('boar_rider_orc'), { throwPose: true });
   A.register('boar_rider_mount', boarMountGen, {});

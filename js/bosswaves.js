@@ -121,8 +121,8 @@
   G.bossTitle = (st) => { const w = st < G.BIOMES.length - 1 && RN.bossWave ? RN.bossWave(st) : null; return w ? 'BOSS · ' + w.name : null; };
   G.bossWaveArmy = (w) => {
     const army = layout(w.army.filter(([id]) => G.UNITS[id]).map(([id, tier], i) => ({ card: { id, kind: 'unit', tier, uid: 'e' + i } })));
-    if (G.UNITS[w.boss[0]]) army.push({ card: { id: w.boss[0], kind: 'unit', tier: w.boss[1], boss: true, uid: 'boss' }, x: 585, y: 146 });
-    return army;
+    if (G.UNITS[w.boss[0]]) army.push({ card: { id: w.boss[0], kind: 'unit', tier: w.boss[1], boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 });
+    return G.partAround(army);
   };
 
   // ---- the final boss (3-3): one of G.FINAL_BOSSES, drawn once per run; its army is demons only ----
@@ -142,7 +142,7 @@
       army.push({ card: { id: u.id, kind: 'unit', tier: Math.min(3, 1 + (RN.rnd() < d * EC.t2 ? 1 : 0) + (RN.rnd() < (d - EC.t3from) * EC.t3 ? 1 : 0)), uid: 'e' + army.length } }); }
     layout(army);
     const unit = fb ? fb.unit || fb.id : 'orcus';
-    if (G.UNITS[unit]) army.push({ card: { id: unit, kind: 'unit', tier: 1, boss: true, uid: 'boss' }, x: 585, y: 146 });
-    return army;
+    if (G.UNITS[unit]) army.push({ card: { id: unit, kind: 'unit', tier: 1, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 });
+    return G.partAround(army);
   };
 })();

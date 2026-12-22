@@ -23,6 +23,10 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     if (T.wallX != null) out.push({ x0: T.wallX, x1: T.wallX + 24, h: 400, side: -1 }); // the castle stands to the field's edge: nothing goes over it
     if (T.sceneSolids) for (const q of T.sceneSolids) if (y >= q.y0 && y <= q.y1 && !(q.gap && y > q.gap[0] && y < q.gap[1])) out.push(q); // the enemy's palisade / den rock / boss castle (js/scenery.js)
     return out; };
+  // the front of the enemy's base at depth y: the wall, with its gatehouse standing out from it (x gx between depths g0 and
+  // g1, sloping back to the wall on either side so nobody is jerked along it). js/battle.js keeps every body on this side of it
+  T.frontOf = (wx, gx, g0, g1) => (y) => { const d = y < g0 ? g0 - y : y > g1 ? y - g1 : 0, r = 18; return d >= r ? wx : gx + (wx - gx) * (d / r); };
+  T.baseAt = FORT ? T.frontOf(588 + DX, 573 + DX, 144 + DY / 2, 164 + DY / 2) : null;
   const STYLE = ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'][biomeIdx] || 'lush';
   const SNOWY = STYLE === 'snow' || STYLE === 'ice';
   const hx = A.hex, sh = (c, f) => hx(A.shade(c, f));
@@ -1256,7 +1260,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // the enemy's side of the field (their camp, a beast den, the boss's castle: js/scenery.js), y-sorted with the units like ours
   const SCN = !FORT && opts.scene && G.EnemyScenery ? G.EnemyScenery(T, { A, STYLE, SNOWY, W, H, DX, DY, seed, biomeIdx, glow, flame, dirt: B.dirt || '#6a4a2e', scene: opts.scene }) : null;
   if (SCN) {
-    T.sceneSolids = SCN.solids || null; const cl = SCN.clear; if (SCN.wallX != null) T.wallX = SCN.wallX; // (a den's cliff bounds the field like the fortress wall)
+    T.sceneSolids = SCN.solids || null; const cl = SCN.clear; if (SCN.wallX != null) T.wallX = SCN.wallX; T.baseAt = SCN.baseAt ? SCN.baseAt(T) : T.wallX != null ? () => T.wallX : null; // (a den's cliff bounds the field like the fortress wall)
     if (cl) { const inC = (o) => o.x > cl.x0 && o.y > cl.y0 && o.y < cl.y1; T.decor = T.decor.filter((o) => !inC(o)); T.trees = T.trees.filter((t) => !(cl.trees != null ? t.x > cl.trees : inC(t))); }
   }
   const scnPieces = SCN && SCN.pieces ? SCN.pieces : [];

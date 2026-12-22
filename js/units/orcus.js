@@ -650,7 +650,7 @@
   // small escort of the damned stands with him instead (as strong as the old one: two Glabrezu for the two risen minotaurs,
   // a horde of Lemures for the zombies)
   function army2() {
-    const a = [{ card: { id: 'orcus_ascended', kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: 560, y: 146 }];
+    const a = [{ card: { id: 'orcus_ascended', kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: G.BOSS_X, y: 146 }];
     if (G.UNITS.glabrezu) a.push({ card: { id: 'glabrezu', kind: 'unit', tier: 1, uid: 'e0' }, x: 470, y: 96 }, { card: { id: 'glabrezu', kind: 'unit', tier: 1, uid: 'e1' }, x: 470, y: 196 });
     if (G.UNITS.lemure) a.push({ card: { id: 'lemure', kind: 'unit', tier: 3, uid: 'e2' }, x: 430, y: 146 });
     return a;

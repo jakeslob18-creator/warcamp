@@ -23,6 +23,7 @@
   const air = (api, o) => { const B = api.B; (B.airFx || (B.airFx = [])).push(o); };
   const sq = (ctx, x, y, fn) => { ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.5); fn(); ctx.restore(); }; // the ground plane is seen at a slant
   const ringFx = (api, x, y, r, col) => api.FX.ring(x, y, r, col);
+  const look = (id, api, x, y, T, more, sp) => { const F = G.SpellFx; if (F && F[id]) F[id](api, x, y, T, more, sp); }; // what it looks like: js/spellfx.js
   const buffAll = (list, k, v, t) => { for (const u of list) u.buffs.push({ k, v, t }); };
   const glowDisc = (ctx, x, y, r, col, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col.replace('A', a)); g.addColorStop(1, col.replace('A', 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
   // a lingering area on the ground (clouds, storms): a soft disc that fades in and out
@@ -221,13 +222,10 @@
     far_realm: { name: 'Outer Dark Gate', rarity: 'legendary', kind: 'summon', radius: 36, bg: '#2a0a3a', lbl: (T) => `SUMMON T${T.t}`, card: () => 'SUMMON', txt: (T) => `Draws a great summoning circle; a random legendary creature steps out at Tier ${T.t} and fights for you this battle (summons at 80% strength).`, cast: (api, x, y, t, sp) => summonSpell(api, x, y, G.spellTier(sp, t), sp) },
     judgment: { name: 'Divine Judgment', rarity: 'legendary', kind: 'dmg', radius: 40, power: 160, bg: '#c8a040', col: '#fff6c0', vals: [1.5, 1.75, 2],
       txt: (T) => `A pillar of holy light falls: ${R0(T.p)} radiant damage and a ${T.v}s stun to enemies under it; allies under it heal 25%.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; let hit = false; ringFx(api, x, y, T.r, '#fff6c0');
-        air(api, { draw(ctx, now) { const a = now - t0; if (a > 1.3) return false; const on = a < 0.6 ? a / 0.6 * 0.25 : Math.max(0, 1 - (a - 0.6) / 0.7), w = T.r * (a < 0.6 ? 0.25 : 0.9);
-          const g = ctx.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, 'rgba(255,240,180,0)'); g.addColorStop(0.5, `rgba(255,250,220,${0.85 * on})`); g.addColorStop(1, 'rgba(255,240,180,0)');
-          ctx.fillStyle = g; ctx.fillRect(x - w, -20, w * 2, y + 20); glowDisc(ctx, x, y, T.r * 1.2, 'rgba(255,240,180,A)', 0.5 * on); } });
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; let hit = false; const lit = []; look('judgment', api, x, y, T, lit); api.S.play('heal');
         tick(api, () => { if (hit) return false; if (api.B.time - t0 < 0.6) return true; hit = true; api.B.shake = Math.max(api.B.shake || 0, 6);
-          for (const u of api.units) if (u.alive && !u.gone && near(u, x, y, T.r)) { if (u.team === 0) api.heal(u, u.maxhp * 0.25); else { api.damage(null, u, T.p, { type: 'radiant', knock: 30 }); if (u.alive) api.stun(u, T.v); } }
-          for (let i = 0; i < 16; i++) api.FX.sparkle(x + (rnd() - 0.5) * T.r * 2, y + (rnd() - 0.5) * T.r * 0.6, '#fff6c0', 1); api.S.play('boom'); return false; }); } },
+          for (const u of api.units) if (u.alive && !u.gone && near(u, x, y, T.r)) { lit.push(u); if (u.team === 0) api.heal(u, u.maxhp * 0.25); else { api.damage(null, u, T.p, { type: 'radiant', knock: 30 }); if (u.alive) api.stun(u, T.v); } }
+          for (let i = 0; i < 16; i++) api.FX.sparkle(x + (rnd() - 0.5) * T.r * 2, y + (rnd() - 0.5) * T.r * 0.6, '#fff6c0', 1); api.S.play('boom'); api.S.play('zap'); return false; }); } },
   };
   for (const id in S) { const sp = G.SPELLS[id] || (G.SPELLS[id] = { id }); Object.assign(sp, S[id]); sp.id = id; } // the originals keep name / rarity / power / radius from data.js
   // every spell's short description is its tier-1 text

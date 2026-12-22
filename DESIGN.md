@@ -656,6 +656,14 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Fortress: both gate towers stand whole in front of the gatehouse (the inner one used to be half covered by it).
 - Last of the sprite upgrade: skeleton and risen minotaur, hawk riders (the eagle knight and roc share the code), giant scorpion (a proper head), werewolf's human form, spiderling, imp, quasit; the tier 3 minotaur's axes are clear of its muzzle. A horned helm now falls with its head (tier 3 Orc Warchief).
 
+## v0.9.19.27
+- Enemy bases are walls: `T.baseAt(y)` (terrain.js, scenery.js, scenery_castle.js) gives the front of the palisade, fortress, castle or den, gatehouse included; `maxX` in battle.js keeps whole bodies off it, and armies form up clear of it. Bosses start at `G.BOSS_X` (505), leaders at 520-530, and the shooters part around them (`G.partAround`).
+- Prismatic gem after a boss: always at the end of a world (1-3, 2-3), 1 in 5 otherwise (`RN.hashRoll`).
+- Dragon and wyvern tail smacks: a half turn that brings the tail round into the foe in front (`tailTurn`, battle.js), not a strike over the back.
+- Constructs redrawn: slimmer limbs and waists, heads in front on a neck. Goblin King's rear leg straight. Minotaur's axe edge faces the foe, pale leather armor. Spectre and wraith faces ghostly again.
+- Hand strip: a tapped card slips back between its neighbours when let go (touch leaves no hover). Pack screen: EVOLVES! sits below the frame.
+- Divine Judgment is a holy beam: a seal on the ground and a halo above, guide rays, the beam slamming down, then cracked glowing ground (js/spellfx.js). Rules and damage unchanged; it lands at 0.6 s.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -172,9 +172,9 @@
     const OY = 26, W = Math.ceil(170 * k), H = Math.ceil((112 + OY) * k);
     const [c, g] = A.canvas(W, H), used = trackColours(g), P = A.pen(g); g.scale(k, k); g.translate(0, OY);
     const wing = pose.wing || 0, flying = wing > 0, ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), sw2 = Math.cos(ph * Math.PI / 2);
-    // attack variants (ground): 'claw' = the near foreleg rears up then rakes down; 'tail' = the tail curls up, then lashes over the back
-    const av = pose.atk && pose.atkVar && (!flying || pose.atkVar === 'tail') ? pose.atkVar : null; // in the air only the tail lash works
-    const open = av ? (av === 'tail' && pose.atk === 2 ? 0.35 : 0.12) : pose.atk === 2 || (flying && pose.atk) ? 1 : pose.atk === 1 ? 0.35 : 0;
+    // attack variant (ground): 'claw' = the near foreleg rears up then rakes down (a tail smack turns the whole body instead: js/battle.js tailTurn)
+    const av = pose.atk && pose.atkVar && !flying ? pose.atkVar : null;
+    const open = av ? 0.12 : pose.atk === 2 || (flying && pose.atk) ? 1 : pose.atk === 1 ? 0.35 : 0;
     // proportions by tier: wyrmlings are chubby with big heads, adults are long, spiky and ancient
     // build by colour: the red is royal and sleek (slim body, long neck), the blue stocky (deep body, short thick neck)
     const BD = { red: { chub: 0.9, neck: 1.1, head: 0.95 }, blue: { chub: 1.13, neck: 0.88, head: 1.05 } }[DPAL[color] ? color : ''] || {};
@@ -183,7 +183,7 @@
     const body = pal.body, bodyT = tones(body), dark = SH(body, -0.42), belly = pal.belly;
     const gy = flying ? 88 : 98; // feet line (design px); flyers tuck legs
     const bx = 70, by = (flying ? 58 : 64) + (flying ? (wing === 1 ? -2 : 2) : Math.abs(sw2) * 0.8);
-    const tilt = flying ? -0.12 : av === 'claw' ? (pose.atk === 1 ? -0.12 : 0.07) : av === 'tail' ? (pose.atk === 1 ? 0.03 : -0.04) : 0;
+    const tilt = flying ? -0.12 : av === 'claw' ? (pose.atk === 1 ? -0.12 : 0.07) : 0;
     const bodyRX = 27, bodyRY = 15.5 * chub;
     // ---- wings: arm bone + 3 finger bones, scalloped membrane with lighter veins ----
     const wingPts = (side) => { // side -1 far, +1 near
@@ -269,9 +269,7 @@
     // lightning bolt, the black a spiked mace, the drake a thagomizer of paired spikes, the wyvern a scorpion's stinger
     function drawTail() {
       const sway = flying ? 4 : sw * 3, lift = flying ? 0 : Math.min(0, tilt), R0 = [bx - 22, by + 2], N = 20, sting = !!o.stinger;
-      const pts = av === 'tail' ? (pose.atk === 1 && !flying ? curve3(R0, [bx - 56, by - 6], [bx - 56, by - 50], [bx - 34, by - 62], N) // coiled up high behind
-        : curve3(R0, [bx - 46, by - 34], [bx - 14, by - 70], [bx + 16, by - 56], N)) // lashed over the back, the tip out past the shoulders
-        : sting ? curve3(R0, [bx - 44, by + 10 + sway * 0.5], [bx - 74, by + 28 + sway + lift * 60], [bx - 82, by + 4 - sway * 0.6 + lift * 100], N) // the wyvern holds its sting up, a scorpion's curl
+      const pts = sting ? curve3(R0, [bx - 44, by + 10 + sway * 0.5], [bx - 74, by + 28 + sway + lift * 60], [bx - 82, by + 4 - sway * 0.6 + lift * 100], N) // the wyvern holds its sting up, a scorpion's curl
         : flying ? curve3(R0, [bx - 42, by + 5], [bx - 60, by + 22 + sway * 0.5], [bx - 80, by + 4 - sway * 0.3], N) // streaming out behind, the tip lifting
         : color === 'drake' ? curve3(R0, [bx - 40, by + 4 + sway * 0.5], [bx - 62, by + 12 + sway + lift * 60], [bx - 84, by + 6 - sway * 0.4 + lift * 100], N) // held out straight behind, a little lifted at the end, so the thagomizer stands up off it
         : curve3(R0, [bx - 42, by + 6 + sway * 0.5], [bx - 60, by + 34 + sway + lift * 60], [bx - 82, by + 14 - sway * 0.6 + lift * 100], N); // sweeping down behind, the tip curling up off the ground (rearing, tilt < 0, lifts it)
@@ -602,7 +600,7 @@
     return frame(c, bx * k, (gy + OY) * k, (gy - 14) * k, { x: fxp, y: fyp, r: 14 * head * k });
   }
   for (const col of Object.keys(DPAL)) {
-    A.register('dragon_' + col, (pose, tier) => cached(`d|${col}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawDragon(col, pose, tier, { shrink: G.artScale('dragon_' + col, tier) })), { fly: true, atkVars: ['claw', 'tail'] });
+    A.register('dragon_' + col, (pose, tier) => cached(`d|${col}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawDragon(col, pose, tier, { shrink: G.artScale('dragon_' + col, tier) })), { fly: true, atkVars: ['claw'] });
   }
   // alias: packs, icons and old references keep working (adult red dragon art)
   A.register('dragon', (pose) => cached(`d|red|3|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}`, () => drawDragon('red', pose, 3, { shrink: G.artScale('dragon_red', 3) })), { fly: true });
@@ -682,7 +680,7 @@
       spikes: [3, 6, 9][tier - 1], stinger: tier >= 3 ? '#e8e0b0' : '#cfc390', veins: tier >= 3,
     });
   }
-  A.register('wyvern', (pose, tier) => cached(`w|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawWyvern(pose, tier)), { fly: true, atkVars: ['tail'] });
+  A.register('wyvern', (pose, tier) => cached(`w|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawWyvern(pose, tier)), { fly: true });
 
   // ---------------------------------------------------------------------------------------------
   // DRAKE RIDERS (rare): dragonfolk lancer on a wingless drake; gear and barding grow per tier

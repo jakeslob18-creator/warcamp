@@ -410,7 +410,7 @@
       const mf = at(E, Hd, 0.3), an2 = Math.atan2(Hd[1] - E[1], Hd[0] - E[0]); B.seg(E, Hd, 1.35 * u, 1.05 * u, col, front); B.vol(mf[0], mf[1], 1.8 * u, 1.45 * u, an2, col, front ? { lo: -0.24, hi: 0.16 } : { lo: -0.1, hi: 0 });
       if (front) B.fold(E, S, Hd, 1.1 * u, dark, px1(0.4));
       B.tufts([[E[0] - 0.7 * u, E[1] + 0.3 * u, an1 + 0.5, 1.8 * u], [mf[0] - 0.9 * u, mf[1] + 0.7 * u, an2 + 0.7, 1.7 * u]], sh(col, -0.24), 0.6 * u); // elbow and forearm hair
-      if (o.bracer && t2) { const p1 = at(E, Hd, 0.45), p2 = at(E, Hd, 0.85), bc = t3 ? STEEL : LEATHER; B.cap(p1, p2, 1.6 * u, 1.4 * u, sh(bc, -0.4)); B.cap([p1[0] - 0.2 * u, p1[1] - 0.2 * u], [p2[0] - 0.2 * u, p2[1] - 0.2 * u], 1.25 * u, 1.05 * u, bc); B.cap([p1[0] - 0.6 * u, p1[1] - 0.4 * u], [p2[0] - 0.5 * u, p2[1] - 0.4 * u], 0.4 * u, 0.3 * u, sh(bc, 0.45)); }
+      if (o.bracer && t2) { const p1 = at(E, Hd, 0.45), p2 = at(E, Hd, 0.85), bc = t3 ? STEEL : o.leather || LEATHER; B.cap(p1, p2, 1.6 * u, 1.4 * u, sh(bc, -0.4)); B.cap([p1[0] - 0.2 * u, p1[1] - 0.2 * u], [p2[0] - 0.2 * u, p2[1] - 0.2 * u], 1.25 * u, 1.05 * u, bc); B.cap([p1[0] - 0.6 * u, p1[1] - 0.4 * u], [p2[0] - 0.5 * u, p2[1] - 0.4 * u], 0.4 * u, 0.3 * u, sh(bc, 0.45)); }
       B.er(Hd[0], Hd[1], 1.65 * u, 1.5 * u, an2, sh(col, -0.36)); B.er(Hd[0] - 0.2 * u, Hd[1] - 0.25 * u, 1.35 * u, 1.1 * u, an2, sh(col, front ? 0.04 : 0)); if (front) for (let i = 0; i < 3; i++) { const q = -0.6 + i * 0.6; P.l(Hd[0] + (0.6 * Math.cos(an2) - q * Math.sin(an2)) * u, Hd[1] + (0.6 * Math.sin(an2) + q * Math.cos(an2)) * u, Hd[0] + (1.3 * Math.cos(an2) - q * Math.sin(an2)) * u, Hd[1] + (1.3 * Math.sin(an2) + q * Math.cos(an2)) * u, px1(0.25), dark); } // knuckles
       AJ[front ? 'F' : 'B'] = [sx, sy, E[0], E[1], Hd[0], Hd[1]]; // (for the ragdoll's joints)
       if (o.claws) for (let i = 0; i < 3; i++) { const a = an2 + (i - 1) * 0.5, x1 = Hd[0] + Math.cos(a) * 1.3 * u, y1 = Hd[1] + Math.sin(a) * 1.3 * u; P.l(x1, y1, x1 + Math.cos(a - 0.25) * 1.5 * u, y1 + Math.sin(a - 0.25) * 1.5 * u, px1(0.5), front ? BONE : sh(BONE, -0.3)); }
@@ -538,7 +538,7 @@
   // ---- weapons
   // minotaur: a studded tree-limb club → a bearded axe → a great labrys with a molten edge
   const axeW = (P, x, y, u, pose, T, back) => {
-    const a = pose.atk === 1 ? -2.3 : pose.atk === 2 ? (T >= 3 ? 0.12 : 0.25) : back ? 2.95 : T >= 3 ? 0.16 : -0.36, dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx, q = (v) => Math.max(1, v * u); // the chop ends with the blade at the ground, not in it
+    const a = pose.atk === 1 ? -2.3 : pose.atk === 2 ? (T >= 3 ? 0.12 : 0.25) : back ? 2.95 : T >= 3 ? 0.16 : T >= 2 ? -0.42 : -0.36, dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx, q = (v) => Math.max(1, v * u); // the chop ends with the blade at the ground, not in it
     const L = (T >= 3 ? 11 : T >= 2 ? 9.5 : 8) * u, at = (d, w) => [x + dx * d + nx * w, y + dy * d + ny * w], dim = back ? -0.2 : 0;
     P.l(...at(-1.8 * u, 0), ...at(L, 0), 1.4 * u, '#3a2416'); P.l(...at(-1.6 * u, -0.25 * u), ...at(L - 0.3 * u, -0.25 * u), 0.7 * u, '#7a5232');
     if (T === 1) { for (const [d, r] of [[0.7, 1.2], [0.88, 1.8], [1.02, 1.9]]) P.e(...at(L * d, 0), r * u, r * u, '#4a3020'); for (const [d, r] of [[0.7, 0.8], [0.88, 1.3], [1.02, 1.35]]) P.e(...at(L * d, -0.4 * u), r * u, r * u, '#7a5636'); P.e(...at(L * 0.98, -0.9 * u), 0.6 * u, 0.5 * u, '#a07a50');
@@ -548,7 +548,7 @@
       P.p([at(m - 0.7 * u, w(0.4)), at(m - 1 * u, w(1.8)), at(m - 2.4 * u, w(3.3)), at(m - 1.2 * u, w(3.8)), at(m + 0.4 * u, w(4)), at(m + 2 * u, w(3.6)), at(m + 2.6 * u, w(2.9)), at(m + 1 * u, w(1.8)), at(m + 0.7 * u, w(0.4))], sh(T >= 3 ? '#c2cad6' : '#a4aab4', dim));
       for (const [d1, w1, d2, w2] of [[-3, 3.5, -1.5, 4.3], [-1.5, 4.3, 0.4, 4.6], [0.4, 4.6, 2.3, 4.1], [2.3, 4.1, 3.2, 3.1]]) P.l(...at(m + d1 * u, w(w1)), ...at(m + d2 * u, w(w2)), q(0.5), sh('#f4f8fc', dim));
       if (T >= 3) P.l(...at(m, w(1)), ...at(m + 0.1 * u, w(3)), q(0.5), '#ff7a2a'); };
-    blade(-1); if (T >= 3) { blade(1); P.p([at(L - 0.6 * u, -0.7 * u), at(L + 2.2 * u, 0), at(L - 0.6 * u, 0.7 * u)], '#dfe6ee'); } else P.p([at(m - 0.9 * u, 0), at(m, 2 * u), at(m + 0.9 * u, 0)], '#59616c'); // the back spike
+    blade(1); if (T >= 3) { blade(-1); P.p([at(L - 0.6 * u, -0.7 * u), at(L + 2.2 * u, 0), at(L - 0.6 * u, 0.7 * u)], '#dfe6ee'); } else P.p([at(m - 0.9 * u, 0), at(m, -2 * u), at(m + 0.9 * u, 0)], '#59616c'); // the back spike (the edge is on the foe's side: forward when raised, down as the chop lands)
     P.e(...at(m, 0), 1.15 * u, 1.15 * u, '#3c3f46'); P.e(...at(m, -0.2 * u), 0.75 * u, 0.7 * u, T >= 3 ? GOLD : '#8a909a'); for (const d of [0.25, 0.35]) P.l(...at(L * d, -0.6 * u), ...at(L * d + 0.3 * u, 0.6 * u), q(0.4), '#c8a070'); // haft binding
   };
   const iceClub = (P, x, y, u, pose, T) => { if (T < 2) return; const a = pose.atk === 1 ? -2.3 : pose.atk === 2 ? 0.4 : -0.5, dx = Math.cos(a), dy = Math.sin(a), L = (T >= 3 ? 10 : 8) * u, at = (d, w) => [x + dx * d - dy * w, y + dy * d + dx * w], ice = T >= 3, C = ice ? ['#5fa6cc', '#bfe6f8', '#f0fbff'] : ['#4a3020', '#7a5a3a', '#a8845a'];
@@ -556,13 +556,18 @@
     if (ice) { for (const [d, w, sz, an] of [[0, 0, 3.6, 0], [-0.6, -1.4, 3.6, -0.9], [-0.6, 1.4, 3.4, 0.9], [-1.8, -1.4, 3, -1.7], [-1.8, 1.4, 2.8, 1.7]]) { const b = a + an, [bx, byy] = at(L + d * u, w * u * 0.5), tx = bx + Math.cos(b) * sz * u, ty = byy + Math.sin(b) * sz * u, n = [-Math.sin(b) * u, Math.cos(b) * u]; P.p([[bx + n[0], byy + n[1]], [tx, ty], [bx - n[0], byy - n[1]]], C[0]); P.p([[bx + n[0] * 0.2, byy + n[1] * 0.2], [tx, ty], [bx - n[0], byy - n[1]]], C[2]); } P.e(...at(L - 0.4 * u, 0), 1.9 * u, 1.8 * u, C[1]); P.e(...at(L - 0.6 * u, -0.6 * u), 0.8 * u, 0.7 * u, '#ffffff'); }
     else { for (const [d, r] of [[0.8, 1.7], [1, 2.4]]) P.e(...at(L * d, 0), r * u, r * 0.95 * u, C[0]); for (const [d, r] of [[0.8, 1.2], [1, 1.8]]) P.e(...at(L * d, -0.5 * u), r * u, r * 0.9 * u, C[1]); P.e(...at(L, -1.1 * u), 0.8 * u, 0.6 * u, C[2]); P.e(...at(L * 1.02, 0.7 * u), 0.6 * u, 0.5 * u, '#33200f'); for (const w of [-1.9, 1.9]) P.l(...at(L * 0.95, w * u), ...at(L * 1.05, w * 1.75 * u), Math.max(1, 0.7 * u), BONE); } };
   // ---- gear per beast
+  const TAN = '#b9854a'; // the minotaur's leather: pale saddle hide, so it reads against his dark brown coat
   const studded = (P, x, tTop, hipY, shW, waist, u, T) => { if (T < 2) return; // T2 studded leather, T3 steel cuirass
-    const col = T >= 3 ? STEEL : LEATHER;
+    const col = T >= 3 ? STEEL : TAN;
+    if (T < 3) P.p([[x - shW * 0.75 - 0.35 * u, tTop + 1.2 * u], [x + shW * 0.8 + 0.35 * u, tTop + 1.2 * u], [x + waist * 1.05 + 0.35 * u, hipY - 0.4 * u], [x - waist * 1.05 - 0.35 * u, hipY - 0.4 * u]], '#3a2010'); // a dark bound edge all round
     P.p([[x - shW * 0.75, tTop + 1.6 * u], [x + shW * 0.8, tTop + 1.6 * u], [x + waist * 1.05, hipY - 0.6 * u], [x - waist * 1.05, hipY - 0.6 * u]], col);
     if (T >= 3) { P.p([[x - shW * 0.75, tTop + 1.6 * u], [x + shW * 0.8, tTop + 1.6 * u], [x + shW * 0.7, tTop + 2.4 * u], [x - shW * 0.65, tTop + 2.4 * u]], '#e4eaf2'); P.l(x + 0.4 * u, tTop + 2 * u, x + 0.2 * u, hipY - 0.8 * u, Math.max(1, 0.4 * u), STEEL_D); P.e(x + 0.3 * u, tTop + 3.4 * u, 0.7 * u, 0.7 * u, GOLD); }
-    else for (let i = 0; i < 8; i++) P.px(x - shW * 0.5 + (i % 4) * shW * 0.4, tTop + 2.6 * u + ((i / 4) | 0) * 2 * u, '#d8dce4');
+    else { const q = Math.max(1, 0.45 * u), yb = tTop + 3.5 * u; // stitched plates of hide, a steel stud in the middle of each
+      P.p([[x + shW * 0.3, tTop + 1.7 * u], [x + shW * 0.78, tTop + 1.7 * u], [x + waist * 1.02, hipY - 0.7 * u], [x + waist * 0.5, hipY - 0.7 * u]], sh(TAN, 0.16)); P.p([[x - shW * 0.75, tTop + 1.6 * u], [x - shW * 0.35, tTop + 1.6 * u], [x - waist * 0.55, hipY - 0.6 * u], [x - waist * 1.05, hipY - 0.6 * u]], sh(TAN, -0.2));
+      P.l(x - shW * 0.66, yb, x + shW * 0.72, yb, q, '#6e4522'); P.l(x + shW * 0.02, tTop + 1.6 * u, x, hipY - 0.6 * u, q, '#6e4522');
+      for (const [dx, y] of [[-0.42, tTop + 2.5 * u], [0.36, tTop + 2.5 * u], [-0.34, tTop + 4.4 * u], [0.32, tTop + 4.4 * u]]) { P.e(x + shW * dx, y, 0.5 * u, 0.5 * u, '#5a626c'); P.px(x + shW * dx - 0.2 * u, y - 0.2 * u, '#f0f4f8'); } }
   };
-  const pauld = (P, x, y, u, T) => { if (T < 2) return; const m = T >= 3 ? STEEL : LEATHER; // two overlapping lames, spiked at T3
+  const pauld = (P, x, y, u, T) => { if (T < 2) return; const m = T >= 3 ? STEEL : TAN; // two overlapping lames, spiked at T3
     if (T >= 3) spikes(P, [[x - 1.2 * u, y - 1 * u, -2], [x + 0.4 * u, y - 1.4 * u, -1.5]], '#e8ecf2', 2.6 * u);
     P.e(x + 0.2 * u, y + 1 * u, 2.3 * u, 1.5 * u, sh(m, -0.45)); P.e(x, y + 0.7 * u, 2 * u, 1.2 * u, sh(m, -0.12)); P.e(x, y - 0.1 * u, 2.3 * u, 1.5 * u, sh(m, -0.4)); P.e(x - 0.15 * u, y - 0.3 * u, 2 * u, 1.2 * u, m); P.e(x - 0.6 * u, y - 0.8 * u, 1.1 * u, 0.45 * u, sh(m, 0.45)); P.px(x + 1.1 * u, y, T >= 3 ? GOLD : '#d8dce4'); };
   const bullTail = (P, cx, hipY, u, ph) => { P.l(cx - 2.4 * u, hipY, cx - 5 * u, hipY + 3 * u + Math.sin(ph) * u, Math.max(1, 0.5 * u), '#3a2418'); P.e(cx - 5 * u, hipY + 3.4 * u + Math.sin(ph) * u, 0.7 * u, 0.9 * u, '#2a1810'); };
@@ -640,7 +645,7 @@
     return frame(fin(c, 141 + T * 5 + (pose.walk || 0) + atk * 3 + (claw ? 11 : 0)), 24 * k, gy * k, (gy - W2(20.4, -5.4)[1] + 8.5) * k, face.x * k, face.y * k, face.r * k);
   }
   A.register('beast_owlbear', (p, t) => owlbear(p, t), { atkVars: ['claw'] });
-  A.register('beast_minotaur', (p, t) => biped(p, t, { h: 25, fur: '#6a4430', chest: '#86604a', seed: 161, lean: 0.5, digi: true, hoof: true, legL: 7.2, shW: 4.2, waist: 2.2, torso: 6, arm: 3.9, headX: 1.6, headUp: 0.8, idle: [1.2, 0.35], head: bullHead, abs: true, gear: studded, pauldron: pauld, loin: '#4a3020', tail: bullTail, weapon: axeW, weapon2: axeW, bracer: true, furN: 8, scars: true }));
+  A.register('beast_minotaur', (p, t) => biped(p, t, { h: 25, fur: '#6a4430', chest: '#86604a', seed: 161, lean: 0.5, digi: true, hoof: true, legL: 7.2, shW: 4.2, waist: 2.2, torso: 6, arm: 3.9, headX: 1.6, headUp: 0.8, idle: [1.2, 0.35], head: bullHead, abs: true, gear: studded, pauldron: pauld, loin: t >= 3 ? '#7a2c20' : '#a5743e', leather: TAN, tail: bullTail, weapon: axeW, weapon2: axeW, bracer: true, furN: 8, scars: true }));
   A.register('beast_werewolf_b', (p, t) => biped(p, t, { h: 24, grow: 0.14, fur: t >= 3 ? '#5a524c' : '#706860', chest: '#a89e92', seed: 181, lean: 1.8, digi: true, head: wolfHead, claws: true, abs: true, tail: wolfTail, loin: t >= 2 ? '#3a3a5a' : null, scars: true, bracer: true, legL: 7.4, shW: 4, waist: 2, torso: 6, arm: 4.3, headX: 2, headUp: 0.6, furN: 22, strike: [0.45, 0.8] }));
   A.register('beast_yeti', (p, t) => biped(p, t, { art: 'beast_yeti', h: 32, fur: '#dde6ee', chest: '#f4f8fc', seed: 201, lean: 0.8, head: yetiHead, idle: t >= 2 ? [1.3, 0.5] : null, claws: true, gear: icyShoulders, weapon: iceClub, arm: 4.4, shW: 5.2, waist: 3.2, legL: 6, torso: 6.4, furN: 22, noise: 0.1 }));
 
