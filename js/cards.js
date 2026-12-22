@@ -888,7 +888,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     if (pp < 1 && (tear < 1 || o.pop != null)) {
       const a0 = c.globalAlpha, fo = Math.max(0, Math.min(1, (pp - 0.72) / 0.28));
       // its flight, in seconds since the pop (o.pop runs over POP_T s): x with drag, y ballistic, spin decaying
-      const ts = pp * POP_T, VX = 0.95 * w, KX = 0.8, VY = 1.05 * h, GR = 3.3 * h, W0 = 2.6, KW = 0.9;
+      const ts = pp * POP_T, VX = 3.0 * w, KX = 0.7, VY = 1.3 * h, GR = 4.2 * h, W0 = 1.4, KW = 0.9; // (a snappy kick; tuned so it is clear of the pack's right side before any of it drops below the cut, so it never passes over the pack, and it stays on screen)
       const dx = (VX / KX) * (1 - Math.exp(-KX * ts)), up = VY * ts - 0.5 * GR * ts * ts, spin = (W0 / KW) * (1 - Math.exp(-KW * ts));
       const kick = ts < 0.06 ? Math.sin((ts / 0.06) * Math.PI) : 0; // (the snap of the pop: a quick squash as it leaves the cut)
       c.save(); c.globalAlpha = a0 * (1 - fo * fo);

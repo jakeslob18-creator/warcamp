@@ -697,7 +697,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.19.4', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.19.5', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -707,7 +707,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.19.4', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.19.5', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -782,8 +782,10 @@ G.PackScene = (kind, cards, o = {}) => {
       // the title and 'Choose 1 card' sit clear of the cards' highest reach: a card's resting top, its gentle bob, a hover
       // lift (HOVER) and swell (4.5%), and the crest / gem on its frame's top (about 7 px)
       const reach = 58 - UP - HOVER - ch * 0.0225 - 1.5 - 7, subY = Math.min(40, reach - 7), titY = Math.min(22, subY - 15);
+      const heads = () => {
       G.txt(c, o.title || `${o.elite ? 'Elite' : o.jumbo ? 'Jumbo' : 'Standard'} ${kind === 'spell' ? 'Magic' : 'Creature'} Pack`, G.W / 2, titY, o.elite ? '#d890ff' : o.jumbo ? '#ffc531' : '#fff', 17, 'center', true, true);
-      if (sel < 0) G.txt(c, 'Choose 1 card', G.W / 2, subY, '#d8cce0', 11, 'center'); // (the chosen card lifts into this line, so it goes while one is up)
+      if (sel < 0) G.txt(c, 'Choose 1 card', G.W / 2, subY, '#d8cce0', 11, 'center'); }; // (the chosen card lifts into this line, so it goes while one is up)
+      const flying = popS >= 0 && popS < (G.PACK_POP_T || 1); if (!flying) heads(); // (while the cut strip flies the titles are drawn over it, after the pack)
       const drawMotes = () => { for (const m of motes) { const a = Math.min(1, m.life / 0.4); c.fillStyle = `rgba(255,${kind === 'spell' ? 235 : 225},${kind === 'spell' ? 255 : 160},${a})`; c.fillRect(m.x - m.s / 2, m.y - m.s / 2, m.s, m.s); } };
       if (phase === 'pack') {
         const intro = sm(pt / 0.35), grow = back(pt / 0.45);
@@ -794,7 +796,7 @@ G.PackScene = (kind, cards, o = {}) => {
         const pop = popS >= 0 ? Math.min(1, popS / (G.PACK_POP_T || 1)) : null; // the cut strip pops off and flies (on into the reveal: below)
         const squash = 1 - 0.045 * Math.sin(Math.PI * Math.max(0, Math.min(1, tr))), jolt = sl > 0 && sl < 1.6 ? Math.sin(Math.min(1.6, sl) / 1.6 * Math.PI) * 2 : 0; // the pack jolts with the cut
         drawPackAt(c, t, tear, intro, jolt, (1 - intro) * 36 - 6 * sm((pt - 0.6) / 0.6), sway, 0.86 + 0.14 * grow, squash, slash, pop);
-        drawMotes();
+        drawMotes(); if (flying) heads();
         G.hit(0, 0, G.W, G.H, { click: () => { if (pt < OPEN) { pt = OPEN; if (!burst) { burst = true; spawnMotes(); } } } });
         return;
       }
@@ -802,6 +804,7 @@ G.PackScene = (kind, cards, o = {}) => {
       if (popS >= 0 && popS < (G.PACK_POP_T || 1) && G.drawPack) { // the cut strip finishes its flight where the pack stood (it falls on its own, not with the pack)
         const P2 = pack(); c.save(); c.translate(P2.cx, P2.cy - 6);
         G.drawPack(c, kind, -P2.pw / 2, -P2.ph / 2, P2.pw, P2.ph, t, { tear: 1, slash: 1, pop: popS / G.PACK_POP_T, stripOnly: true, jumbo: o.jumbo, elite: o.elite }); c.restore(); }
+      if (flying) heads();
       cards.forEach((cd, i) => {
         const t0 = 0.04 + i * STAG, u = (pt - t0) / FLY; if (u <= 0) return;
         const e = G.ease(u), tx = x0 + i * (cw + gap) + cw / 2, settle = sm(u);

@@ -547,6 +547,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - The hand strip's UNITS n/m and SPELLS n/m plates stay plain gold when full (no red / amber enamel inlay); the count says it.
 
+## v0.9.19.5
+
+- Pack opening: the cut strip pops off with a snappier kick and flies clear of the pack: it is always past the pack's right side before any of it drops below the cut, so it never passes over the pack, and it stays on screen (kick and drag tuned in `G.drawPack`). While it flies, the pack title and 'Choose 1 card' are drawn over it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
