@@ -911,14 +911,17 @@
     };
     leg([60, 64], [70 - sw * 3, 78], [62 - sw * 3, 90], boneF, 3, '#3a3028');
     leg([94, 60], [90 + sw * 3, 74], [98 + sw * 3, 86], boneF, 2.6, '#3a3028');
-    // ---- tail: tapering vertebrae with dorsal barbs, swaying ----
-    const tailPt = (t) => [52 - t * 48, 66 + Math.sin(t * Math.PI * 0.9) * 10 - t * t * 14 + Math.sin(t * 5 + ph * 1.57 + wing) * 2 * t];
-    for (let i = 17; i >= 0; i--) { const t = i / 17, [tx, ty] = tailPt(t); if (!t2 && i === 11) continue; // T1: a vertebra lost to rot
-      P.e(tx, ty, 3.4 - t * 2.1, 2.8 - t * 1.6, i % 2 ? bone : boneS);
-      if (i % 2 === 0 && i < 16) P.p([[tx - 1.2, ty - 1.5], [tx - 0.4, ty - 5.2 + t * 2.6], [tx + 1, ty - 1.5]], t3 ? PLATE : boneS); }
-    { const [tx, ty] = tailPt(1), [px, py] = tailPt(0.94);
-      if (t3) { P.p([[tx + 1, ty], [tx - 6, ty - 4], [tx - 9, ty + 1], [tx - 5, ty + 4]], PLATE); P.l(tx, ty, tx - 8, ty + 0.5, 1, PLATEL); glows.push([tx - 4, ty, NECRO]); }
-      else if (t2) P.p([[px, py], [tx - 4, ty - 4], [tx - 6, ty + 1], [tx - 2, ty + 3]], boneS); }
+    // ---- tail: tapering vertebrae with dorsal barbs, swaying; a quarter longer than it was (DRAGON-TAILS), ending in bone ----
+    const tailPt = (t) => [52 - t * 60, 66 + Math.sin(t * Math.PI * 0.9) * 10 - t * t * 15 + Math.sin(t * 5 + ph * 1.57 + wing) * 2.2 * t];
+    for (let i = 21; i >= 0; i--) { const t = i / 21, [tx, ty] = tailPt(t); if (!t2 && (i === 13 || i === 16)) continue; // T1: vertebrae lost to rot
+      P.e(tx, ty, 3.4 - t * 2.2, 2.8 - t * 1.7, i % 2 ? bone : boneS);
+      if (i % 2 === 0 && i < 20) P.p([[tx - 1.2, ty - 1.5], [tx - 0.4, ty - 5.2 + t * 2.8], [tx + 1, ty - 1.5]], t3 ? PLATE : boneS); }
+    { const [tx, ty] = tailPt(1), [px, py] = tailPt(0.95);
+      // the end: a broken, hooked bone spur (T1); a barbed bone arrowhead (T2); a sickle blade of grave-iron with a soul-fire edge (T3)
+      if (t3) { P.p([[px, py - 1], [tx - 3, ty - 6], [tx - 10, ty - 7], [tx - 14, ty - 3], [tx - 9, ty - 2], [tx - 5, ty + 3], [px, py + 2]], PLATE); P.p([[tx - 3, ty - 5], [tx - 10, ty - 6.4], [tx - 13, ty - 3.4], [tx - 8, ty - 3.4]], PLATEL);
+        P.l(tx - 3, ty - 5.6, tx - 12.6, ty - 3.6, 0.8, NECRO); P.p([[tx - 4, ty + 1], [tx - 8, ty + 5], [tx - 6, ty]], PLATE); glows.push([tx - 7, ty - 4, NECRO]); }
+      else if (t2) { P.p([[px, py - 1], [tx - 3, ty - 5], [tx - 2, ty - 1.5], [tx - 8, ty], [tx - 2, ty + 1.5], [tx - 3, ty + 4.5], [px, py + 1.5]], boneS); P.p([[tx - 2, ty - 3.4], [tx - 7, ty - 0.2], [tx - 1, ty - 0.6]], bone); P.px(tx - 8, ty, boneD); }
+      else { P.p([[px, py - 1.4], [tx - 3.5, ty - 5.5], [tx - 7, ty - 4.5], [tx - 4, ty - 2.6], [tx - 3.5, ty + 1.6], [px, py + 2]], boneS); P.p([[tx - 1, ty - 2], [tx - 3.5, ty - 4.8], [tx - 6, ty - 4.4], [tx - 2.5, ty - 1]], bone); P.l(tx - 1, ty - 1.2, tx - 2.6, ty + 1.2, 0.7, boneF); } }
     // ---- ribcage: hollow chest with a necrotic soul-core, far ribs, spine, near ribs, sternum ----
     const spine = (t) => [54 + t * 34 + 0, 64 - t * 10 - Math.sin(t * Math.PI) * 5];
     P.p([spine(0.12), spine(0.5), spine(0.9), [86, 68], [80, 75], [68, 78], [59, 75]], hollow);
@@ -1216,18 +1219,19 @@
     api.S.play('roar'); api.S.play('whoosh');
     api.channel(u, dur, (a2, me, dt, el) => {
       const tg = me.tgt && me.tgt.alive ? me.tgt : a2.nearest(me, a2.enemies(me)); if (!tg) return;
-      me.swing = 0.2;
       // a strafing run (battle.js breathPass): flies across the line facing its way and breathes ahead, banking round
       const k = (0.62 + 0.06 * (me.tier || 3)) * K, len = 130, P = a2.breathPass ? a2.breathPass(me, tg, dt, { len, mouth: 72 * k, spd: 1.7, turn: 0.55 }) : null;
       if (!P) me.face = Math.sign(tg.x - me.x) || me.face;
-      if (P && !P.on) return; // banking round: no flame through the turn
+      if (P && !P.on) { me.swing = Math.min(me.swing || 0, 0.06); return; } // banking round, closing in or flying clear: no flame, jaws shut
+      me.swing = 0.2; // jaws open only while the flame pours out
       const mx = me.x + me.face * 72 * k, ox = P ? P.ox : mx, oy = P ? P.oy : me.y, bk = P ? P.back : 0;
       const ang = (P ? P.ang : Math.atan2(tg.y - me.y, tg.x - mx)) + Math.sin(el * 3) * 0.2;
       const Pp = a2.B && a2.B.parts, z0 = (me.alt || 0) + 63 * k;
       if (Pp) for (let i = 0; i < 3; i++) { const sp = 130 + a2.R() * 60, aa = ang + (a2.R() - 0.5) * wide; Pp.push({ k: 'p', x: mx, y: me.y, z: z0, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp * 0.6, vz: -z0 / (len / sp), life: len / sp, c: a2.R() < 0.5 ? '#8aff6a' : '#3ab82a', s: 3, g: 0, fade: 1, grow: 1 }); }
       tick -= dt; if (tick > 0) return; tick = 0.15;
+      const fk = G.breathFocus ? G.breathFocus(me, me.tier || 1) : 1; // the foe it is after takes the heart of the flame (DRAGON-BREATH, balance.js)
       for (const v of a2.enemies(me)) { const a = Math.atan2(v.y - oy, v.x - ox), d = Math.hypot(v.x - ox, v.y - oy);
-        if (d < len + bk + v.rad && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < wide + Math.atan2(v.rad, Math.max(4, d))) { const nk = [0.64, 1, 1.5][Math.min(3, Math.max(1, me.tier || 1)) - 1]; dmg(a2, me, v, me.atk * 0.22 * (me.ap || 1) * nk, { type: 'poison', pierce: true }); st(a2, v, 'poison', 3, me.atk * 0.15 * nk, me); } } // (nk: provisional per-tier factor for the strafing breath, DRAGON-FLIGHT; see BALANCE_NOTES.md)
+        if (d < len + bk + v.rad && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < wide + Math.atan2(v.rad, Math.max(4, d))) { const nk = [0.64, 1, 1.5][Math.min(3, Math.max(1, me.tier || 1)) - 1]; dmg(a2, me, v, me.atk * 0.22 * (me.ap || 1) * nk * (v === tg ? fk : 1), { type: 'poison', pierce: true }); st(a2, v, 'poison', 3, me.atk * 0.15 * nk, me); } } // (nk: provisional per-tier factor for the strafing breath, DRAGON-FLIGHT; see BALANCE_NOTES.md)
     });
   };
 

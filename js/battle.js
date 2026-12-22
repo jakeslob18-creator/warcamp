@@ -664,20 +664,23 @@ G.Battle = function (cfg) {
         S.play('swish'); if (T3) FX.ring(u.x, u.y, 60, '#c0a0ff');
       }
     } else if (c.id === 'breath') {
+      if (u.swing > 0.06) u.swing = Math.max(0.06, u.swing - dt * 4); // (shut again soon after the flame stops)
       const t = u.tgt && u.tgt.alive ? u.tgt : enemiesOf(u)[0]; if (!t) { u.channel = null; return; }
-      const k = u.big ? 1 : 0.55, half = T3 ? 0.6 : 0.45, len = (T3 ? 175 : 150) * k; u.swing = 0.2;
+      const k = u.big ? 1 : 0.55, half = T3 ? 0.6 : 0.45, len = (T3 ? 175 : 150) * k;
       // on the wing it flies strafing runs and breathes ahead (breathPass); on the ground it breathes forward at its target
       const P = u.grounded > 0 ? null : breathPass(u, t, dt, { len, mouth: 60 * k });
       if (!P) u.face = Math.sign(t.x - u.x) || u.face;
       if (c.t < (T3 ? 3.4 : 2.6) && (!P || P.on)) { // breathing
+        u.swing = 0.2; // jaws open only while the flame pours out (climbing, closing in, flying clear, banking: shut)
         const mx = u.x + u.face * 60 * k, my = u.y - u.alt - 30 * k, back = P ? P.back : 0;
         const ang = (P ? P.ang : fwdAng(u, mx, u.y, t.x, t.y, 0.9)) + Math.sin(B.time * 3) * 0.18, ox = mx - Math.cos(ang) * back, oy = u.y - Math.sin(ang) * back;
         for (let i = 0; i < (T3 ? 4 : 3); i++) FX.flame(mx, my + u.alt, u.alt + 30 * k, ang + (R() - 0.5) * half * 0.9, len);
         if (c.tick <= 0) {
           c.tick = 0.15;
           for (let s = 0.3; s <= 1; s += 0.23) { const fx = mx + Math.cos(ang) * len * s, fy = u.y + Math.sin(ang) * len * s; T.ignite(fx, fy, (10 * k + s * 8) * (T3 ? 1.3 : 1), T3 ? 1 : 0.8); if (T3 && R() < 0.3) T.scorch(fx, fy, 6); }
+          const fk = G.breathFocus ? G.breathFocus(u, u.tier) : 1; // the foe it is after takes the heart of the flame (DRAGON-BREATH, balance.js)
           for (const v of enemiesOf(u)) { const a = Math.atan2(v.y - oy, v.x - ox), d = Math.hypot(v.x - ox, v.y - oy);
-            if (d < len + back + v.rad && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < half + Math.atan2(v.rad, Math.max(4, d))) { damage(u, v, u.atk * u.ap * 0.22 * (T2 ? 1.35 : 1) * (T3 ? 0.55 : T2 ? 0.25 : 0.12), { fire: true, pierce: true }); if (v.alive) applyStatus(v, 'burn', T3 ? 2.6 : T2 ? 1.2 : 0.55, 0, u); } } // (strafing breath factors: DRAGON-FLIGHT, then BALANCE-LEAD v0.9.17 trimmed T1/T2 back to their old damage per breath)
+            if (d < len + back + v.rad && Math.abs(((a - ang + 9.42) % 6.283) - 3.14) < half + Math.atan2(v.rad, Math.max(4, d))) { damage(u, v, u.atk * u.ap * 0.22 * (T2 ? 1.35 : 1) * (T3 ? 0.55 : T2 ? 0.25 : 0.12) * (v === t ? fk : 1), { fire: true, pierce: true }); if (v.alive) applyStatus(v, 'burn', T3 ? 2.6 : T2 ? 1.2 : 0.55, 0, u); } } // (strafing breath factors: DRAGON-FLIGHT, then BALANCE-LEAD v0.9.17 trimmed T1/T2 back to their old damage per breath)
         }
       }
     }

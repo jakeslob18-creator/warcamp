@@ -609,6 +609,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Money units fight a little worse than the units they share a rarity with: the Orc Bounty Taker's tier multipliers go from 1 / 1.6 / 2.5 to 0.95 / 1.56 / 2.5 (1v1 vs same-rarity, same-tier non-money units: about 46/40/38% wins before, 38/34-36/38-40% after). The other money units (Pickpockets, Camp Paymaster, Goblin Moneylender, Coin Baron, Coinheart Golem) already won 18-40% and are unchanged (balance.js ECON-BALANCE).
 - The sea voyage ship loses its jib (the front triangular sail) and the stay that ran from the foremast down past the bow; the pirate ship shares the drawing.
 
+## v0.9.19.18
+
+- Dragon tails are about 25-30% longer, each with its own end: red a barbed spade, white ice shards, green a leaf fin, blue a lightning fork, black a spiked mace, the drake paired bone spikes, the skeleton dragon a bone spur, arrowhead, then sickle by tier. The wyvern (and Wyvern Rider) has a curled scorpion stinger (dragons.js tailEnd, undead.js, art.js SPRITE_PAD).
+- Breathing dragons keep their jaws shut through the whole ability and open them only while the breath is pouring out.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

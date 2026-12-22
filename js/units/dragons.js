@@ -111,6 +111,7 @@
     g.putImageData(im, 0, 0);
   }
   // sample a smooth curve between control points
+  function curve3(p0, p1, p2, p3, n) { const out = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t; out.push([a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]]); } return out; }
   function curve(p0, p1, p2, n) { const out = []; for (let i = 0; i <= n; i++) { const t = i / n, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t; out.push([a * p0[0] + b * p1[0] + c * p2[0], a * p0[1] + b * p1[1] + c * p2[1]]); } return out; }
   // little scale texture (dark arcs) clipped to a shape
   function scales(g, path, col, x0, y0, x1, y1, step) {
@@ -263,11 +264,17 @@
         P.px(t[0], t[1], '#ffffff'); }
     }
     // ---- tail ----
+    // about 30% longer than it was (so the body, neck and tail read in a dragon's proportions), and every kind ends it its
+    // own way: the red a barbed ember spade, the white a burst of ice shards, the green a finned leaf, the blue a forked
+    // lightning bolt, the black a spiked mace, the drake a thagomizer of paired spikes, the wyvern a scorpion's stinger
     function drawTail() {
-      const sway = flying ? 4 : sw * 3;
-      const pts = av === 'tail' ? (pose.atk === 1 && !flying ? curve([bx - 22, by + 2], [bx - 52, by - 20], [bx - 40, by - 54], 16) // coiled up high behind
-        : curve([bx - 22, by + 2], [bx - 34, by - 46], [bx + 22, by - 44], 16)) // lashed over the back, the tip out past the shoulders
-        : curve([bx - 22, by + 2], [bx - 50, by + 14 + sway + Math.min(0, tilt) * 50], [bx - 66, by + 30 - sway * 0.5 + Math.min(0, tilt) * 90], 16); // rearing up (tilt < 0) lifts the tail so its tip stays off the ground; the tip ends inside the frame (it used to be cut flat at the left edge)
+      const sway = flying ? 4 : sw * 3, lift = flying ? 0 : Math.min(0, tilt), R0 = [bx - 22, by + 2], N = 20, sting = !!o.stinger;
+      const pts = av === 'tail' ? (pose.atk === 1 && !flying ? curve3(R0, [bx - 56, by - 6], [bx - 56, by - 50], [bx - 34, by - 62], N) // coiled up high behind
+        : curve3(R0, [bx - 46, by - 34], [bx - 14, by - 70], [bx + 16, by - 56], N)) // lashed over the back, the tip out past the shoulders
+        : sting ? curve3(R0, [bx - 44, by + 10 + sway * 0.5], [bx - 74, by + 28 + sway + lift * 60], [bx - 82, by + 4 - sway * 0.6 + lift * 100], N) // the wyvern holds its sting up, a scorpion's curl
+        : flying ? curve3(R0, [bx - 42, by + 5], [bx - 60, by + 22 + sway * 0.5], [bx - 80, by + 4 - sway * 0.3], N) // streaming out behind, the tip lifting
+        : color === 'drake' ? curve3(R0, [bx - 40, by + 4 + sway * 0.5], [bx - 62, by + 12 + sway + lift * 60], [bx - 84, by + 6 - sway * 0.4 + lift * 100], N) // held out straight behind, a little lifted at the end, so the thagomizer stands up off it
+        : curve3(R0, [bx - 42, by + 6 + sway * 0.5], [bx - 60, by + 34 + sway + lift * 60], [bx - 82, by + 14 - sway * 0.6 + lift * 100], N); // sweeping down behind, the tip curling up off the ground (rearing, tilt < 0, lifts it)
       const tb = tube(g, pts, 9 * chub, 1.6, body, 1.1, olOf(body)), px = 1 / k; bumps(g, tb.shape, ...tb.box, Math.max(3.2, 4.8 * px), px, 0.36); if (veinsOn) glowVeins(tb.shape, [tb.box[0], tb.box[1], (tb.box[0] + tb.box[2]) / 2 + 10, tb.box[3]], 33 + T, T === 3 ? 4 : 2);
       // dorsal tail spikes, set on the tail's own back (its outer side wherever it curls), or the green's fin running down it
       const back = (i) => { const a = pts[Math.min(pts.length - 1, i + 1)], b = pts[Math.max(0, i - 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1; return [tx / L, ty / L, ty / L, -tx / L]; }; // toward the body, and the dorsal normal
@@ -282,20 +289,88 @@
           g.strokeStyle = LT_A(0.28); g.beginPath(); g.moveTo(p[0] + uy * r * 1.1 + ux * px, p[1] - ux * r * 1.1 + uy * px); g.quadraticCurveTo(p[0] + ux * (r * 0.35 + px), p[1] + uy * (r * 0.35 + px), p[0] - uy * r * 0.2 + ux * px, p[1] + ux * r * 0.2 + uy * px); g.stroke(); }
         g.restore();
       }
-      if (color === 'green') { const path = []; for (let i = 12; i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / 16) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); }
-        fin(path, (q) => (2 + T * 1.6) * (0.35 + 0.65 * q), SH(pal.memL, 0.32)); }
-      else if (color === 'white') { const path = []; for (let i = 12; i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / 16) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); }
-        iceRidge(path, (q) => (1.8 + T * 1.3) * (0.4 + 0.6 * q)); }
-      else { const n = [3, 5, 8][T - 1];
-        for (let i = 0; i < n; i++) { const j = Math.round(2 + i * (pts.length - 5) / n), p = pts[j], r = (9 - 7 * j / 16) * chub * 0.7, [tx, ty, nx, ny] = back(j), len = 2.5 + (T - 1), bx2 = p[0] + nx * r, by2 = p[1] + ny * r;
+      const ridge = (f) => { const path = []; for (let i = Math.round(N * f); i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / N) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); } return path; };
+      if (color === 'green') fin(ridge(0.84), (q) => (2 + T * 1.6) * (0.35 + 0.65 * q), SH(pal.memL, 0.32));
+      else if (color === 'white') iceRidge(ridge(0.84), (q) => (1.8 + T * 1.3) * (0.4 + 0.6 * q));
+      else { const n = [4, 6, 9][T - 1], f = color === 'drake' ? 0.66 : 0.8; // (the drake's last stretch carries its thagomizer)
+        for (let i = 0; i < n; i++) { const j = Math.round(2 + i * (N * f - 2) / n), p = pts[j], r = (9 - 7 * j / N) * chub * 0.7, [tx, ty, nx, ny] = back(j), len = 2.5 + (T - 1), bx2 = p[0] + nx * r, by2 = p[1] + ny * r;
           P.p([[bx2 - tx * 1.8, by2 - ty * 1.8], [bx2 + nx * len - tx * len * 0.3, by2 + ny * len - ty * len * 0.3], [bx2 + tx * 1.6, by2 + ty * 1.6]], SH(pal.horn, -0.1)); } }
-      const tip = pts[pts.length - 1], fx = tip[0] > pts[pts.length - 3][0] ? -1 : 1, X = (dx) => tip[0] + dx * fx; // fx: the tail end points back (+1) or, lashed forward, ahead (-1)
-      if (o.stinger) { vol(g, poly([[X(2), tip[1] - 3], [X(-9), tip[1] - 6], [X(-4), tip[1] + 1], [X(2), tip[1] + 3]]), tones(o.stinger), 0.5); P.e(X(-8), tip[1] - 4, 1.4, 1.4, pal.glow); }
-      else if (color === 'red' || color === 'black') P.p([[X(2), tip[1] - 3], [X(-7), tip[1] + 1], [X(2), tip[1] + 4]], SH(pal.horn, -0.2)); // spade / barb
-      if (color === 'white') for (let i = 0; i < 3; i++) P.p([[tip[0] + i * 3, tip[1] - 1], [tip[0] + i * 3 - 2, tip[1] - 5 - i], [tip[0] + i * 3 + 2, tip[1] - 1]], '#e8f6ff');
-      if (color === 'green') P.p([[tip[0] + 3, tip[1] - 5], [tip[0] - 6, tip[1]], [tip[0] + 3, tip[1] + 5], [tip[0] + 6, tip[1]]], SH(body, 0.15));
-      if (color === 'blue') P.p([[tip[0] + 2, tip[1] - 2], [tip[0] - 5, tip[1] - 6], [tip[0] - 2, tip[1]], [tip[0] - 5, tip[1] + 6]], pal.horn);
+      tailEnd(pts, back);
       return pts;
+    }
+    // the tail's end piece, drawn in the tail's own frame at its tip: Q(a, b) = a along the tail (outward), b toward its belly
+    // (so b < 0 is its back, whichever way it curls). Lit from the top-left like the rest (the points move, not the light);
+    // drawn a size up on the small (a wyrmling's spade would otherwise be a pixel or two)
+    function tailEnd(pts, back) {
+      const N = pts.length - 1, tip = pts[N], pre = pts[N - 2], ul = Math.hypot(tip[0] - pre[0], tip[1] - pre[1]) || 1, ux = (tip[0] - pre[0]) / ul, uy = (tip[1] - pre[1]) / ul;
+      const s = Math.max(1, Math.pow(0.95 / k, 0.6)), px = 1 / k, lw = (w) => Math.max(w * s, px);
+      const Q = (a, b) => [tip[0] + (ux * a + uy * b) * s, tip[1] + (uy * a - ux * b) * s];
+      const PL = (l) => poly(l.map(([a, b]) => Q(a, b))), line = (a0, b0, a1, b1, w, col) => { const p = Q(a0, b0), q = Q(a1, b1); P.l(p[0], p[1], q[0], q[1], lw(w), col); };
+      const dot = (a, b, col) => { const p = Q(a, b); P.px(p[0], p[1], col); };
+      // a thick polyline (centre points [a, b], half widths) as one outline polygon: bolts, barbs and hooks
+      const strand = (cl, hw) => { const L = [], R = []; for (let i = 0; i < cl.length; i++) { const p = cl[Math.max(0, i - 1)], q = cl[Math.min(cl.length - 1, i + 1)], da = q[0] - p[0], db = q[1] - p[1], dl = Math.hypot(da, db) || 1, na = -db / dl, nb = da / dl;
+        L.push([cl[i][0] + na * hw[i], cl[i][1] + nb * hw[i]]); R.push([cl[i][0] - na * hw[i], cl[i][1] - nb * hw[i]]); } return L.concat(R.reverse()); };
+      const horn = pal.horn, hornD = SH(horn, -0.22);
+      if (o.stinger) { // WYVERN: a scorpion's sting. A swollen, ringed venom bulb, then a long hooked barb rising off it and curling over
+        // toward its back, pale bone going venom-green to the point (a bead of venom on it, T2+; serrations up the hook, T3)
+        const venom = pal.venom || '#b6ff3a', st = o.stinger, bulb = []; for (let i = 0; i < 20; i++) { const t = i / 20 * Math.PI * 2; bulb.push([3 + Math.cos(t) * 4.4, Math.sin(t) * 3.2 + (Math.sin(t) > 0 ? 0.6 : 0)]); }
+        const barb = [[6.2, -0.4], [9.6, -1.4], [12, -3.8], [12.4, -7.2], [10.6, -10]], bw = [2, 1.6, 1.15, 0.7, 0];
+        vol(g, PL(strand(barb, bw)), tones(st), 0.4, olOf(body));
+        P.p(strand(barb.slice(2), bw.slice(2)).map(([a, b]) => Q(a, b)), mixC(st, venom, 0.6)); // the venom-stained end of the barb
+        line(12.2, -5.4, 10.8, -9.6, 0.5, venom); line(7, -1.6, 11, -3.2, 0.4, SH(st, 0.3)); // its edge, lit
+        if (T >= 3) for (const [a, b] of [[12.6, -4.6], [12.4, -7.6]]) P.p([Q(a, b), Q(a + 1.8, b - 0.6), Q(a - 0.2, b - 1.3)], SH(st, -0.1)); // serrations up the hook
+        vol(g, PL(bulb), tones(mixC(body, st, 0.55)), 0.6, olOf(body));
+        for (const a of [0.4, 3.2, 5.8]) line(a, -2.9, a + 0.4, 3.3, 0.5, SH(body, -0.3)); // the bulb's rings
+        P.p([Q(1.2, 0.4), Q(3.6, -1.8), Q(6.2, -0.4), Q(4, 1.6)], mixC(st, venom, 0.4)); // the gland glowing through
+        if (T >= 2) { const q = Q(10.6, -10); P.e(q[0], q[1] + 1.3 * s, 0.8 * s, 1.1 * s, venom); } // a bead of venom at the point
+      } else if (color === 'red') { // a barbed spade of membrane on a bony rib, its rear lobes swept back into hooks; embers glow along it (T2+)
+        const sp = [[-1.5, -1.6], [-4.8, -6.4], [0.4, -4.9], [5.2, -3.7], [11.5, 0], [5.2, 3.7], [0.4, 4.9], [-4.8, 6.4], [-1.5, 1.6]];
+        if (T >= 3) for (const sg of [-1, 1]) vol(g, PL([[-6.5, sg * 1.2], [-10.4, sg * 5.4], [-4.6, sg * 1.6]]), tones(hornD), 0.3, olOf(horn)); // two more barbs up the tail
+        vol(g, PL(sp), tones(pal.mem), 0.5, olOf(pal.mem));
+        P.p([Q(-0.6, -0.5), Q(0.4, -4.3), Q(5, -3.1), Q(10.4, -0.2)], pal.memL); // the lit upper half
+        for (const sg of [-1, 1]) line(0, 0, -3.8, sg * 5.4, 0.45, SH(pal.mem, -0.35)); // the hooks' ribs
+        line(-1.5, 0, 10.2, 0, 0.6, SH(horn, -0.15)); line(-1.2, -0.5, 8.5, -0.5, 0.35, SH(horn, 0.2)); // the central rib, lit on top
+        if (T >= 2) { const em = T >= 3 ? SH(pal.glow, 0.2) : pal.glow; line(5.2, -3.7, 11.5, 0, 0.45, em); line(11.5, 0, 5.2, 3.7, 0.45, SH(pal.glow, -0.15)); dot(11.6, 0, '#fff2b0'); // ember edges
+          if (T >= 3) { line(0.4, -4.9, 5.2, -3.7, 0.4, em); line(0.4, 4.9, 5.2, 3.7, 0.4, SH(pal.glow, -0.15)); dot(-4.8, -6.4, em); dot(-4.8, 6.4, em); } }
+      } else if (color === 'white') { // a burst of ice shards, faceted, the long one straight on, more and longer with age
+        const SHD = [[0, 14, 2.5], [-0.55, 10.5, 2.1], [0.5, 8.2, 1.9], [-1.05, 7, 1.6], [1.0, 5.8, 1.4]].slice(0, T + 2).reverse();
+        for (const [th, L, w] of SHD) { const c1 = Math.cos(th), s1 = Math.sin(th), at = (d, e) => [-1.2 + c1 * d - s1 * e, s1 * d + c1 * e];
+          const b1 = at(0, -w * 0.8), m1 = at(L * 0.6, -w), t1 = at(L, 0), m2 = at(L * 0.6, w), b2 = at(0, w * 0.8);
+          vol(g, PL([b1, m1, t1, m2, b2]), ['#4f92cc', '#92cdf2', '#dcf4ff'], 0.5, olOf('#4f92cc'));
+          P.p([Q(...at(0.5, 0)), Q(...m1), Q(...t1)], '#dcf4ff'); // the lit facet
+          line(...at(L * 0.12, 0), ...t1, 0.4, '#5fa6dc'); line(...m1, ...t1, 0.35, '#f6fdff'); dot(...t1, '#ffffff'); }
+      } else if (color === 'green') { // a broad finned leaf, ribbed like the dorsal fin it carries on from; poison beads at its point (T3)
+        const col = SH(pal.memL, 0.32), lf = [[-8.5, -1.8], [-5.5, -6.2], [0, -8.6], [6, -7.4], [10.5, -3.6], [13.5, 0], [9.5, 3], [4, 4.8], [-1.5, 4.2], [-6, 1.6]];
+        vol(g, PL(lf), tones(col), 0.6, olOf(col));
+        P.p([Q(-5, -0.8), Q(-4.4, -5.2), Q(0, -7.2), Q(5.5, -6.2), Q(8, -2)], SH(col, 0.18)); // the lit upper vane
+        for (const [a, b] of lf.slice(1, -1)) { line(-4.5, 0, a * 0.92, b * 0.92, 0.42, SH(col, -0.42)); dot(a, b, SH(col, 0.35)); } // ribs fanning from the root
+        line(-6, 0.2, 12.6, 0.1, 0.5, SH(pal.memL, -0.25)); // the midrib
+        if (T >= 3) { const q = Q(14, 1.4); P.e(q[0], q[1], 0.9 * s, 1.2 * s, pal.glow); dot(3, -6.4, pal.glow); dot(8.4, -4.2, pal.glow); }
+      } else if (color === 'blue') { // a forked bolt: zigzag prongs of pale horn, lit with lightning down their cores (T2+); a third prong at T3
+        const PR = [[-0.44, 13], [0.46, 11]].concat(T >= 3 ? [[0, 8]] : []);
+        for (const [th, L] of PR) { const c1 = Math.cos(th), s1 = Math.sin(th), j = th < 0 ? -1 : 1, at = ([d, e]) => [-1 + c1 * d - s1 * e, s1 * d + c1 * e];
+          const cl = [[0, 0], [L * 0.46, -j * L * 0.13], [L * 0.4, j * L * 0.11], [L, 0]].map(at), hw = [1.9, 1.45, 1.3, 0];
+          vol(g, PL(strand(cl, hw)), tones(horn), 0.4, olOf(pal.body));
+          if (T >= 2) { for (let i = 0; i < cl.length - 1; i++) line(...cl[i], ...cl[i + 1], 0.35, pal.glow); dot(...cl[3], '#ffffff'); } }
+        if (T >= 2) { line(3, -2.6, 5.2, 0.4, 0.3, SH(pal.glow, 0.3)); line(5.2, 0.4, 3.8, 2.8, 0.3, SH(pal.glow, 0.3)); } // a spark arcing between the prongs
+      } else if (color === 'black') { // a spiked mace of black bone: a knob studded with horn spikes, dripping acid
+        const c0 = [3.4, 0], rK = 3.3 + T * 0.35, n = [5, 6, 8][T - 1];
+        for (let i = 0; i < n; i++) { const t = -2.2 + 4.4 * i / (n - 1), ca = Math.cos(t), sa = Math.sin(t), L = rK + 2.6 + T * 0.5 + (i % 2 ? -0.6 : 0.3), pa = -sa, pb = ca;
+          vol(g, PL([[c0[0] + ca * (rK - 0.6) + pa * 1.3, c0[1] + sa * (rK - 0.6) + pb * 1.3], [c0[0] + ca * L, c0[1] + sa * L], [c0[0] + ca * (rK - 0.6) - pa * 1.3, c0[1] + sa * (rK - 0.6) - pb * 1.3]]), tones(horn), 0.3, olOf(horn)); }
+        const kn = []; for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2; kn.push([c0[0] + Math.cos(t) * rK, c0[1] + Math.sin(t) * rK * 0.9]); }
+        vol(g, PL(kn), tones(SH(pal.horn, -0.55)), 0.7, olOf(pal.body));
+        line(c0[0] - rK * 0.9, -rK * 0.5, c0[0] - rK * 0.9, rK * 0.5, 0.6, SH(body, -0.2)); // the collar where the tail grows into it
+        dot(c0[0] - 0.8, -rK * 0.45, SH(pal.horn, 0.1));
+        if (T >= 2) { const q = Q(c0[0] + 0.6, 0), r0 = rK * 0.85 * s; P.l(q[0], q[1] + r0, q[0], q[1] + r0 + 2 * s, lw(0.6), pal.glow); P.e(q[0], q[1] + r0 + 2.6 * s, 0.7 * s, 0.95 * s, pal.glow); } // acid dripping off it
+        if (T >= 3) { dot(c0[0] + 1, 1, pal.glow); dot(c0[0] - 1, -1.4, pal.glow); dot(c0[0] + 2, -0.6, SH(pal.glow, 0.3)); }
+      } else if (color === 'drake') { // a thagomizer: pairs of long bony spikes splayed up and back off the last stretch, then a blunt bone cap
+        const m = T; // pairs, well apart along the tail: one splayed up and back, its partner (on the far side) laid further back
+        for (let i = 0; i < m; i++) { const j = Math.round(N * (m === 1 ? 0.86 : 0.64 + 0.26 * i / (m - 1))), p = pts[j], [tx, ty, nx, ny] = back(j), r = (9 - 7.4 * j / N) * chub * 0.75, L = (7.5 + T * 0.8 - i * 0.5) * s;
+          for (const [th, col] of [[1.02, SH(horn, -0.38)], [0.5, horn]]) { const bx2 = p[0] + nx * r * 0.7, by2 = p[1] + ny * r * 0.7, dx = nx * Math.cos(th) - tx * Math.sin(th), dy = ny * Math.cos(th) - ty * Math.sin(th), wb = 1.25 * s;
+            vol(g, poly([[bx2 + tx * wb, by2 + ty * wb], [bx2 + dx * L, by2 + dy * L], [bx2 - tx * wb, by2 - ty * wb]]), tones(col), 0.3, olOf(pal.body));
+            if (th < 1) P.l(bx2 + tx * wb * 0.3, by2 + ty * wb * 0.3, bx2 + dx * L * 0.75, by2 + dy * L * 0.75, lw(0.35), SH(horn, 0.25)); } } // (the near one lit along its edge)
+        vol(g, PL([[-1.2, -2.2], [2.6, -1.6], [3.8, 0], [2.6, 1.6], [-1.2, 2.2]]), tones(hornD), 0.3, olOf(pal.body));
+      }
     }
     // ---- legs ----
     function drawFoot(fx, col, far, toes = 3) { // a splayed foot: a heel pad, toes with knuckles, hooked claws and a dewclaw behind
@@ -1034,14 +1109,16 @@
       // and down, banking round for another pass once the foes are behind its jaws. It flies the run from take-off.
       const mo = Math.abs(mouth(u).x - u.x), P = api.breathPass ? api.breathPass(u, tgt, dt, { len, mouth: mo, spd: 1.7, turn: 0.55 }) : null;
       if (t < rise) { if (api.R() < 0.4) api.FX.dust(u.x, u.y, 2); return; } // climbing, wings beating
-      u.swing = 0.2; if (!P) u.face = Math.sign(tgt.x - u.x) || u.face;
-      if (P && !P.on) { if (t >= rise && lost < (api.BP_WAIT || 2.2)) lost += dt; return; } // banking round, closing in or flying clear: no flame, and the breath waits
+      if (!P) u.face = Math.sign(tgt.x - u.x) || u.face;
+      if (P && !P.on) { u.swing = Math.min(u.swing || 0, 0.06); if (t >= rise && lost < (api.BP_WAIT || 2.2)) lost += dt; return; } // banking round, closing in or flying clear: no flame, jaws shut, and the breath waits
+      u.swing = 0.2; // jaws open only while the flame pours out
       const m = mouth(u); m0 = m;
       const ang = (P ? P.ang : Math.atan2(tgt.y - u.y, tgt.x - m.x)) + Math.sin(api.B.time * 2.6 + sway) * half * 0.3; lastAng = ang;
       E.fx(api, u, m, ang, len, half, T);
       tick -= dt; if (tick > 0) return; tick = 0.15;
+      const fk = G.breathFocus ? G.breathFocus(u, T) : 1; // the foe it is after takes the heart of the flame (DRAGON-BREATH, balance.js)
       for (const v of inCone(api, u, P ? P.ox : m.x, P ? P.oy : u.y, ang, len + (P ? P.back : 0), half)) {
-        api.damage(u, v, u.atk * u.ap * per, { type: el, fire: el === 'fire', pierce: true });
+        api.damage(u, v, u.atk * u.ap * per * (v === tgt ? fk : 1), { type: el, fire: el === 'fire', pierce: true });
         if (v.alive) E.hit(api, u, v, T, seen, t, m);
       }
       if (E.ground) E.ground(api, u, m, ang, len, T);
