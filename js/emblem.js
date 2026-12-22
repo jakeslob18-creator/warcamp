@@ -32,25 +32,28 @@ G.Emblem = (() => {
   const frameOf = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L; return { L, at: (x, y) => { const px = x + 0.5 - x0, py = y + 0.5 - y0; return [px * ux + py * uy, -px * uy + py * ux]; } }; };
 
   // ---------------- back layer: crossed sword and battle-axe ----------------
+  const HILT = 17.5; // how far up the sword its guard sits (clear of the logs)
+  const LEG = [32, 71, 10, 3]; // each weapon's foot (px out from the middle, row) and top (px past the middle, row)
   function backLayer() {
     const b = buf();
     const STEEL = hexA('#c4ccd8'), STEEL_D = hexA('#7a8494'), STEEL_L = hexA('#f2f6fc'), FULLER = hexA('#8e98a8');
     const GOLD = hexA('#e2b450'), GOLD_L = hexA('#fff0a8'), GOLD_D = hexA('#9a6a20');
     const LEATH1 = hexA('#5a3018'), LEATH2 = hexA('#7e4826'), HAFT = hexA('#8a5a30'), RUBY = hexA('#d8283a');
+    // the two lean together like the legs of an 'A' (mirror images of each other), crossing just under the axe head
     // sword: pommel bottom-left, point top-right
-    const sw = frameOf(15, 76, 70, 13);
-    // axe: haft butt bottom-right, head top-left
-    const ax = frameOf(70, 76, 17, 15);
+    const sw = frameOf(CX - LEG[0], LEG[1], CX + LEG[2], LEG[3]);
+    // axe: haft butt bottom-right, head top-left, its blade turned outward
+    const ax = frameOf(CX + LEG[0], LEG[1], CX - LEG[2], LEG[3]);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       // ---- axe (drawn first: the sword crosses in front of it) ----
       {
-        const [s, d] = ax.at(x, y); let col = null;
+        const [s, d0] = ax.at(x, y), d = -d0; let col = null; // (d > 0: the outer side)
         if (s >= 0 && s <= ax.L - 1 && Math.abs(d) <= 1.7) { // haft
           const grain = vnoise(s * 0.35, d * 2.2, 1e9, 3) > 0.62 ? -0.18 : 0;
           col = lit(HAFT, (d < -0.6 ? 0.22 : d > 0.7 ? -0.3 : 0) + grain);
           if (s < 3) col = lit(hexA('#5a5a64'), d < 0 ? 0.3 : -0.1); // iron butt cap
-          else if (s > 6 && s < 17) col = ((Math.floor((s + d * 0.9) / 1.7) & 1) ? LEATH1 : LEATH2); // leather wrap
-          if (s >= 17 && s < 18.2) col = lit(hexA('#4a2c16'), 0);
+          else if (s > 6 && s < HILT + 11) col = ((Math.floor((s + d * 0.9) / 1.7) & 1) ? LEATH1 : LEATH2); // leather wrap
+          if (s >= HILT + 11 && s < HILT + 12.2) col = lit(hexA('#4a2c16'), 0);
         }
         // axe head around s=51..61 on the d>0 side (blade) with a back spike on d<0
         const hs = ax.L - 9;
@@ -78,9 +81,9 @@ G.Emblem = (() => {
       {
         const [s, d] = sw.at(x, y), ad = Math.abs(d); let col = null;
         if (s >= 0 && s < 4.6 && Math.hypot(s - 2.3, d) < 2.6) col = Math.hypot(s - 1.6, d + 0.9) < 1.1 ? GOLD_L : lit(GOLD, d < 0 ? 0.1 : -0.2); // pommel
-        else if (s >= 4.2 && s < 15 && ad <= 1.3) col = ((Math.floor((s - d * 0.9) / 1.6) & 1) ? LEATH1 : LEATH2); // grip
-        else if (s >= 15 && s < 18.5 && ad <= 5.6) { col = lit(GOLD, s < 16 ? 0.25 : s > 17.6 ? -0.3 : 0); if (ad > 4.4) col = lit(GOLD_D, 0.1); if (ad < 1.2 && s > 15.6 && s < 17.8) col = RUBY; } // crossguard
-        else if (s >= 18.5 && s <= sw.L) { // blade, tapering to the point over the last 9px
+        else if (s >= 4.2 && s < HILT && ad <= 1.3) col = ((Math.floor((s - d * 0.9) / 1.6) & 1) ? LEATH1 : LEATH2); // grip
+        else if (s >= HILT && s < HILT + 3.5 && ad <= 5.6) { col = lit(GOLD, s < HILT + 1 ? 0.25 : s > HILT + 2.6 ? -0.3 : 0); if (ad > 4.4) col = lit(GOLD_D, 0.1); if (ad < 1.2 && s > HILT + 0.6 && s < HILT + 2.8) col = RUBY; } // crossguard
+        else if (s >= HILT + 3.5 && s <= sw.L) { // blade, tapering to the point over the last 9px
           const half = 2.8 * Math.min(1, (sw.L - s) / 9);
           if (ad <= half + 0.05) {
             col = d < -half + 0.9 ? STEEL_L : d > half - 0.9 ? STEEL_D : ad < 0.55 && s < sw.L - 7 ? FULLER : lit(STEEL, d < 0 ? 0.05 : -0.08);
@@ -139,6 +142,7 @@ G.Emblem = (() => {
       b.set(x, y, col); cover.add(y * N + x);
     }
     // the two logs: [frontX, frontY, backX, backY, radius, seed]
+    const BURN = 0.4; // how far up each log (0 its cut end, 1 its end in the fire) the burn marks start
     const logs = [[76, 68, 27, 52, 5.8, 2], [8, 68, 57, 52, 5.8, 1]]; // second one is in front (front ends kept clear of the bottom edge)
     for (const [x0, y0, x1, y1, R, seed] of logs) {
       const f = frameOf(x0, y0, x1, y1), up = Math.sign(-(y1 - y0)) || 1; // which side of d is "top"
@@ -158,6 +162,7 @@ G.Emblem = (() => {
             col = lit(col, (-d / R) * 0.12 + (s < 0 ? 0.06 : -0.04)); }
           b.set(x, y, col); cover.add(y * N + x); continue;
         }
+        if (s > 0 && s < f.L && d < -R && d > -R - 1.1 && b.get(x, y) && cover.has(y * N + x)) { b.set(x, y, [20, 12, 14]); for (let i = embersLog.length - 1; i >= 0; i--) if (embersLog[i][0] === x && embersLog[i][1] === y) embersLog.splice(i, 1); continue; } // a dark seam where one log lies over the other
         if (s < 0 || s > f.L || Math.abs(d) > R) continue;
         // bark body: cylinder shading + grain + plates + knots
         let shadeK = -v * 0.45;                    // light from above
@@ -173,8 +178,10 @@ G.Emblem = (() => {
           else if (kd < 1.9 && ((kd * 2.2) % 1) < 0.3) col = lit(BARK[2], -0.15); } // grain swirling around the knot
         // charred and glowing where it meets the fire (inner, upper part of the log)
         const inner = s / f.L, toFire = Math.hypot(x + 0.5 - CX, (y + 0.5 - FIRE_Y) * 1.4);
-        if (inner > 0.6 && v < 0.4) { const ch = (inner - 0.6) / 0.4 + (0.4 - v) * 0.3 + (vnoise(x * 0.4, y * 0.4, 1e9, seed + 40) - 0.5) * 0.6;
-          if (ch > 0.55) { col = lit(CHAR, hash(x, y, 4) * 0.12 - 0.04 - (v > 0 ? 0.1 : 0)); if (grain && ch > 0.9 && v < 0.0) { col = hexA('#e8641c'); embersLog.push([x, y, (s * 0.07) % 1]); } } }
+        if (inner > 0.2) { const ch = (inner - BURN) / 0.22 + (0.1 - v) * 0.22 + 0.5 + (vnoise(x * 0.34, y * 0.34, 1e9, seed + 40) - 0.5) * 0.9; // the burn climbs the log from low down: ragged at its edge, scorched brown, then char
+          if (ch > 0.3 && ch <= 0.55) col = mix(col, CHAR, 0.55);
+          if (ch > 0.55) { col = lit(CHAR, hash(x, y, 4) * 0.12 - 0.04 - (v > 0 ? 0.1 : 0) + (plate ? 0.1 : 0)); if (v < -0.78) col = lit(hexA('#5e3520'), hash(x, y, 6) * 0.2 - 0.05); // the firelit upper edge keeps the round of the log
+            if (grain && ch > 1.05 && v < 0.5 && v > -0.78 && vnoise(s * 0.22, v * 1.3, 1e9, seed + 50) > 0.56) { col = hexA('#e8641c'); embersLog.push([x, y, (s * 0.07) % 1]); } } }
         // firelight on the top surfaces
         if (v < 0.2 && toFire < 30) col = mix(col, FIRE_LIGHT, Math.max(0, (1 - toFire / 30)) * 0.32 * (0.2 - v));
         b.set(x, y, col); cover.add(y * N + x);

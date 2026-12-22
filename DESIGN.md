@@ -673,6 +673,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Money units look after themselves (`saveSelf`, `G.SAVE`); the Goblin Moneylender adds up to $5 at every tier, $1 per $10 / $8 / $6 held.
 - Fishing: every angler holds a little rod of its own size in its hand, claw or jaws (`G.SeaRod`), swings it back and casts.
 
+## v0.9.20.1
+- New campfire icon: the sword and axe lean together like an "A", mirror images of each other; the burn marks start low on both logs. Title, packs, card backs, app and web icon.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
