@@ -52,6 +52,21 @@
     ],
   };
   const lastQ = {};
+  // lost with fieldable units held back and room on the team for them: greed of biblical proportions ({u}: those units)
+  const GREED = [
+    'And lo, {u} sat in thy hand while thy camp burned. Verily, this was greed.',
+    'Thou shalt not hoard {u}. It was right there in the commandments. Probably.',
+    'Seven deadly sins, and you went with greed. {u} watched the whole thing from your pocket.',
+    'Moses parted the Red Sea. You could not part with {u}.',
+    'It is easier for a camel to pass through the eye of a needle than for {u} to see a battlefield under you.',
+    'The Book of Warcamp, chapter 1: and the general kept {u} for himself, and the camp was no more.',
+    'Even Midas would have spent {u}. Biblical levels of greed, champ.',
+    'Forty days and forty nights {u} waited in reserve. The flood came anyway.',
+    'Blessed are the generous, for they deploy {u}. You are not blessed.',
+    '{u}, saved for a rainy day. Behold: it rained.',
+  ];
+  G.greedQuip = (names) => { const u = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+    return GREED[(Math.random() * GREED.length) | 0].replace('{u}', u); };
   G.quip = (pool) => { const P = G.QUIPS[pool] || G.QUIPS.win; let i = (Math.random() * P.length) | 0; if (P.length > 1 && i === lastQ[pool]) i = (i + 1) % P.length; lastQ[pool] = i; return P[i]; };
 
   // ---------- run tallies ----------
@@ -126,7 +141,7 @@
   // ---------- the fallen camp (a lost run) ----------
   G.drawRunLoss = (c, t, sc, why) => {
     const s = RN.s || {}, st = s.stats || {};
-    if (!sc.init) { sc.init = true; sc.t0 = t; s.over = true; sc.quip = /so did every last one of yours/.test(why || '') && G.DRAW_LINE ? G.DRAW_LINE : G.quip('runLoss'); sc.mvp = G.runMVP(); G.Sfx.play('lose'); }
+    if (!sc.init) { sc.init = true; sc.t0 = t; s.over = true; sc.quip = G.lastGreed && G.greedQuip ? G.greedQuip(G.lastGreed) : /so did every last one of yours/.test(why || '') && G.DRAW_LINE ? G.DRAW_LINE : G.quip('runLoss'); G.lastGreed = null; sc.mvp = G.runMVP(); G.Sfx.play('lose'); }
     const W = G.W, cx = W / 2;
     G.txt(c, 'YOUR CAMP HAS FALLEN', cx, 44, '#ff4a4a', 28, 'center', true, true);
     G.txt(c, why || '', cx, 74, '#e8d0d0', 13, 'center');

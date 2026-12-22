@@ -167,6 +167,9 @@ G.BattleScene = (kind, col = 0) => {
     const won = B.winner === 0, fake = !!(ORC && ORC.fake()); // fake: the final boss's false victory (the box shows; nothing is paid or tallied until he falls for good)
     s.inBattle = null; if (won && kind === 'boss' && !fake) s.bossCleared = true; // saved below: a reload won't restart a finished fight
     res = { won, lines: [], total: 0, shown: 0, t: 0, tame: null, draw: !won && !!B.draw }; // draw: both armies fell together
+    // greed: you lost while holding fieldable units back with team size to spare for them (the loss quips call it out)
+    if (!won && kind !== 'tutorial') { const left = RN.teamMax() - cost(), idle = s.hand.filter((cd) => cd.kind !== 'spell' && G.UNITS[cd.id] && (!RN.fieldable || RN.fieldable(cd)) && !placed.some((p) => p.card === cd) && G.UNITS[cd.id].cost <= left);
+      if (idle.length) { res.greed = idle.map((cd) => G.unitName(G.UNITS[cd.id], cd.tier)); G.lastGreed = res.greed; } else G.lastGreed = null; }
     if (!fake) s.stats.kills += B.units.filter((u) => u.team === 1 && !u.alive).length;
     if (G.runTally && kind !== 'tutorial' && !fake) G.runTally(B, won); // run-long damage / tanking per card (the MVP), our losses (js/runend.js)
     if (ORC) ORC.onFinish(won);
@@ -412,7 +415,7 @@ G.BattleScene = (kind, col = 0) => {
       G.txt(c, SEAK ? G.Sea.kinds[SEAK].lost : kind === 'tame' ? 'The beast escaped' : kind === 'mimic' ? 'The mimic scuttled off' : kind === 'ambush' ? 'You broke out and fled' : 'DEFEAT', (x + w / 2), y + 44, '#ff6a5a', 26, 'center', true, true);
       G.txt(c, res.draw ? (soft ? 'Both sides fell together. No reward, but your camp stands.' : 'Both armies fell together. The run is over.') : SEAK ? G.Sea.kinds[SEAK].lostSub : soft ? 'No reward this time, but your camp stands.' : 'Your camp has fallen. The run is over.', (x + w / 2), y + 90, '#e8d0d0', 12, 'center');
       // a draw has its own line: you won the fight and lost the war
-      if (G.quip) G.flavorText(c, `"${res.quip || (res.quip = res.draw && !soft ? G.DRAW_LINE : G.quip(soft ? 'soft' : 'loss'))}"`, x + w / 2, y + 128, w - 40, { size: 11, col: '#ffcf8a' });
+      if (G.quip) G.flavorText(c, `"${res.quip || (res.quip = res.greed && G.greedQuip ? G.greedQuip(res.greed) : res.draw && !soft ? G.DRAW_LINE : G.quip(soft ? 'soft' : 'loss'))}"`, x + w / 2, y + 128, w - 40, { size: 11, col: '#ffcf8a' });
       G.button(c, SEAK ? 'Onward' : soft ? 'Back to map' : 'Continue', (x + w / 2) - 70, y + h - 46, 140, 30, '#7a4a3a', cont, { size: 13 }); return;
     }
     G.txt(c, SEAK ? G.Sea.kinds[SEAK].won + '!' : kind === 'tame' ? 'Beast defeated!' : kind === 'mimic' ? 'Mimic slain!' : kind === 'ambush' ? 'Ambush repelled!' : 'Territory claimed!', (x + w / 2), y + 26, '#ffd23a', 19, 'center', true, true);
@@ -594,8 +597,10 @@ G.ShopArt = (() => {
     const cx = Math.round(x + w / 2), tw = Math.max(30, Math.min(44, w - 18)), tx = cx - Math.floor(tw / 2), ty = y + 5, th = 18;
     const pinY = cardB == null || !G.frameBelow ? y - 3 : Math.min(y + 1, Math.max(y - 3, Math.ceil(cardB + G.frameBelow(w) + 1)));
     R(c, cx - 1, pinY, 3, 2, '#7a7a86'); R(c, cx, pinY + 2, 1, y + 5 - pinY, '#d8c8a0');
-    R(c, tx + 2, ty - 1, tw - 4, th + 2, '#3a2414'); R(c, tx - 1, ty + 2, tw + 2, th - 3, '#3a2414'); R(c, tx, ty + 1, tw, th, '#3a2414');
-    R(c, tx + 2, ty, tw - 4, th, '#ecdcae'); R(c, tx, ty + 2, tw, th - 2, '#ecdcae'); R(c, tx + 1, ty + 1, tw - 2, 1, '#ecdcae'); R(c, tx, ty + th - 2, tw, 2, '#cdb47e');
+    // the tag: its corners rounded the same way top and bottom (outline, then card, then a darker lip along the bottom)
+    R(c, tx + 2, ty - 1, tw - 4, th + 2, '#3a2414'); R(c, tx - 1, ty + 2, tw + 2, th - 4, '#3a2414'); R(c, tx, ty + 1, tw, th - 2, '#3a2414');
+    R(c, tx + 2, ty, tw - 4, th, '#ecdcae'); R(c, tx, ty + 2, tw, th - 4, '#ecdcae'); R(c, tx + 1, ty + 1, tw - 2, th - 2, '#ecdcae');
+    R(c, tx, ty + th - 3, tw, 1, '#cdb47e'); R(c, tx + 1, ty + th - 2, tw - 2, 1, '#cdb47e'); R(c, tx + 2, ty + th - 1, tw - 4, 1, '#cdb47e');
     R(c, cx - 1, ty + 2, 2, 2, '#3a2414');
     c.font = `700 12px ${G.FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ok ? '#3a2414' : '#b0321e'; c.fillText(`$${price}`, cx, ty + 11);
   }
