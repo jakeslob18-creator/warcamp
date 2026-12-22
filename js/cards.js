@@ -268,9 +268,6 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     c.fillStyle = 'rgba(255,255,255,0.95)'; c.beginPath(); c.ellipse(cx - rw * 0.34, cy - r * 0.36, Math.max(0.4, rw * 0.2), Math.max(0.28, r * 0.09), -0.95, 0, 7); c.fill();
     c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(cx + rw * 0.22, cy + r * 0.24, Math.max(0.3, r * 0.1), Math.max(0.3, r * 0.1));
   }
-  function rivet(c, x, y, r, m) { c.fillStyle = '#0c0709'; c.beginPath(); c.arc(x, y, r + 0.45, 0, 7); c.fill(); const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, 0.1, x, y, r); g.addColorStop(0, m.lite); g.addColorStop(1, m.dark); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-  // run fn once per corner with the context mirrored, so corner ornaments are exactly symmetric
-  const corners4 = (c, w, h, fn) => { for (const [x, y, sx, sy] of [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]]) { c.save(); c.translate(x, y); c.scale(sx, sy); fn(); c.restore(); } };
   // runes for spell frames: strokes in a box 0..0.6 wide, -1..1 tall
   const RUNES = [
     [[0, -1, 0, 1], [0, -0.6, 0.5, -1], [0, -0.1, 0.5, -0.5]], [[0, 1, 0, -1], [0, -1, 0.5, -0.4], [0.5, -0.4, 0.5, 1]],
@@ -469,7 +466,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const hit = frameCache.get(key); if (hit) return hit;
     if (frameCache.size > 200) frameCache.clear();
     const T0 = performance.now();
-    if (G.CARD_FRAME && G.CARD_FRAME !== 'A' && G.pixFrame) { const fr = G.pixFrame(G.CARD_FRAME, MAT[rarity] ? rarity : 'common', G.RAR[rarity] || XRAR[rarity] || G.RAR.common, w, h, kind, opt, K, frameThick(w)); frameCache.set(key, fr); return fr; } // (pixel borders: js/pixframe.js)
+    if (G.CARD_FRAME === 'pixel') { const fr = G.pixFrame(MAT[rarity] ? rarity : 'common', G.RAR[rarity] || XRAR[rarity] || G.RAR.common, w, h, kind, opt, K, frameThick(w)); frameCache.set(key, fr); return fr; } // (pixel borders: js/pixframe.js)
     const m = MAT[rarity] || MAT.common, lit = LIT[m.name], RR = G.RAR[rarity] || XRAR[rarity] || G.RAR.common, idx = RR.idx, col = opt.gem || RR.color, gemsOn = opt.gem !== false;
     const S = shapeOf(idx, w, h, kind, gemsOn, pl), b = S.b, u = 1 / K;
     const pad = Math.max(PAD, Math.ceil(b * 2.6), S.ext + 2);
@@ -584,10 +581,10 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   // logical px, outline included (the shop's price-tag pins hang just under it)
   // how far a card's frame reaches above its box at the top middle (the cartouche gem, and on legendary / mythic the low
   // crown and the pearl on its middle point), in logical px, outline included: for laying out lines just above cards
-  G.frameAbove = (w, rarity = 'mythic') => { const idx = (G.RAR[rarity] || G.RAR.common).idx, S = shapeOf(idx, Math.round(w), 100, 'unit', true, null), b = S.b;
+  G.frameAbove = (w, rarity = 'mythic') => { if (G.CARD_FRAME === 'pixel') return buildFrame(rarity, Math.round(w), 100).above + 0.3; const idx = (G.RAR[rarity] || G.RAR.common).idx, S = shapeOf(idx, Math.round(w), 100, 'unit', true, null), b = S.b;
     const gem = S.gemR - S.gemY, crown = idx >= 4 ? S.gemR + b * (0.3 + (idx >= 5 ? 0.08 : 0)) + Math.max(0.45, b * 0.17) * 1.5 + b * 0.12 - S.gemY : 0;
     return Math.max(gem, crown, S.et + S.e0) + 0.75; };
-  G.frameBelow = (w) => { const S = shapeOf(5, Math.round(w), 100, 'unit', true, null); return Math.max(S.eb + S.e0, S.tabG ? (S.eb + S.e0 - S.b) / 2 + S.gemB : 0) + 0.75; };
+  G.frameBelow = (w) => { if (G.CARD_FRAME === 'pixel') return buildFrame('mythic', Math.round(w), 100).below + 0.3; const S = shapeOf(5, Math.round(w), 100, 'unit', true, null); return Math.max(S.eb + S.e0, S.tabG ? (S.eb + S.e0 - S.b) / 2 + S.gemB : 0) + 0.75; };
   G.drawFrame = (c, rarity, x, y, w, h, o = {}) => { w = Math.round(w); h = Math.round(h); const fr = buildFrame(rarity, w, h, 'item', o); blitFrame(c, fr, Math.round(x), Math.round(y)); return fr; };
 
   // ---------- stat emblems: hand-made pixel art (native res, scaled by whole numbers) ----------

@@ -1,12 +1,13 @@
-// js/pixframe.js : card borders drawn in true pixels (one cell = a whole number of screen pixels), in a few styles to choose from.
-//   G.CARD_FRAME: 'A' the smooth, carved frames of js/cards.js; 'B' chiselled; 'C' carved ornament; 'D' each rarity its own
-//   material (sticks, stone, riveted copper, silver and crystal, gold and claws, platinum and horns); 'E' slim lines.
-// G.pixFrame(style, mat, rar, w, h, kind, opt, K, b) -> the same record buildFrame gives: { cv, b, R, gems, pad, K, sil, mat, holes, S, dim }
+// js/pixframe.js : card borders drawn in true pixels (one cell = a whole number of screen pixels), each rarity its own stuff:
+// lashed sticks, mossy stone, riveted copper, silver grown over with crystals, gold held by claws, platinum with horns and
+// rubies; red gold for the greater relics.
+//   G.CARD_FRAME: 'pixel' (these, the default) or 'smooth' (the shaded, carved frames of js/cards.js); G.setCardFrame(id) changes and remembers it
+// G.pixFrame(rarity, rar, w, h, kind, opt, K, b) -> the same record buildFrame gives: { cv, b, R, gems, pad, K, sil, mat, holes, S, dim }, and above, below: how far it reaches past the card's box (logical px)
 (() => {
   const G = window.G;
-  G.CARD_FRAMES = [['A', 'Smooth'], ['B', 'Chiselled'], ['C', 'Carved'], ['D', 'Materials'], ['E', 'Slim']];
-  G.CARD_FRAME = 'A'; try { const s = localStorage.getItem('warcamp_border'); if (s && G.CARD_FRAMES.some((f) => f[0] === s)) G.CARD_FRAME = s; } catch (e) { /* no storage */ }
-  G.setCardFrame = (id) => { G.CARD_FRAME = id; try { localStorage.setItem('warcamp_border', id); } catch (e) { /* no storage */ } if (G._clearFrames) G._clearFrames(); };
+  G.CARD_FRAMES = [['pixel', 'Pixel'], ['smooth', 'Smooth']]; const KEY = 'warcamp_card_border';
+  G.CARD_FRAME = 'pixel'; try { if (localStorage.getItem(KEY) === 'smooth') G.CARD_FRAME = 'smooth'; } catch (e) { /* no storage */ }
+  G.setCardFrame = (id) => { G.CARD_FRAME = id === 'smooth' ? 'smooth' : 'pixel'; try { localStorage.setItem(KEY, G.CARD_FRAME); } catch (e) { /* no storage */ } if (G._clearFrames) G._clearFrames(); };
 
   const HX = new Map(), rgb = (h) => { let v = HX.get(h); if (!v) { v = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), h.length > 7 ? parseInt(h.slice(7, 9), 16) : 255]; HX.set(h, v); } return v; };
   const hex = (r, g, b) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
@@ -22,9 +23,8 @@
     mythic:    [OUT, '#343d5e', '#6a7597', '#9daac8', '#cdd7ea', '#eef2fb', '#ffffff'],
     greater:   [OUT, '#40070c', '#7e1a14', '#bc3c1c', '#ec6c2c', '#ffa552', '#ffe3a8'],
   };
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-  G.pixFrame = (style, rarity, RR, w, h, kind, opt, K, b) => {
+  G.pixFrame = (rarity, RR, w, h, kind, opt, K, b) => {
     const idx = RR.idx, T = RAMP[rarity] || RAMP.common, gemCol = opt.gem || RR.color, gemsOn = opt.gem !== false, plain = !!opt.plain, big = b >= 7;
     const ext = big ? 2.4 : 2, want = big ? 10 : 7, d = Math.max(1, Math.round((b + ext) * K / want)); // device pixels to a cell
     // how many cells wide: the inner edge falls on the opening's edge, or up to half a cell over the picture, never short of it
@@ -55,32 +55,9 @@
 
     // ---------- the band ----------
     const edge = (i) => i === 0 || i === t - 1, bev = (j, lit, m = 4) => (j === 0 ? (lit ? 5 : 2) : j === n - 1 ? (lit ? 2 : 5) : lit ? m : m - 1);
-    const chamf = (x, y, c) => Math.min(x, NX - 1 - x) + Math.min(y, NY - 1 - y) < c; // the outer corner, cut off
-    let cut = 1;
-    if (style === 'B') { // chiselled: a flat moulding with a lit and a shaded bevel, a block at each corner
-      band((i, a, s, lit) => (edge(i) ? 0 : bev(i - 1, lit)));
-      if (n >= 5 && idx >= 1) band((i, a, s, lit) => (i === (t >> 1) ? (lit ? 2 : 1) : i === (t >> 1) + 1 ? (lit ? 5 : 4) : null)); // a groove down the middle
-      const s = t + 1; corners((x, y, fx, fy) => { for (let j = -1; j < s; j++) for (let i = -1; i < s; i++) { const e = i === -1 || j === -1 || i === s - 1 || j === s - 1, X = x + (fx ? -i : i), Y = y + (fy ? -j : j), co = (i === -1 || i === s - 1) && (j === -1 || j === s - 1);
-          const li = fx ? s - 2 - i : i, lj = fy ? s - 2 - j : j; if (co && i === -1) continue; P(X, Y, e ? T[0] : li === 0 || lj === 0 ? T[6 - (idx < 1 ? 1 : 0)] : li === s - 2 || lj === s - 2 ? T[2] : T[4]); }
-        const q = (s - 2) >> 1; if (idx >= 3 && gemsOn) gem(x + (fx ? -q : q), y + (fy ? -q : q), 1, false); else { const z = s >= 8 ? 3 : 2, o = Math.floor((s - 1 - z) / 2); stud(fx ? x - o - z + 1 : x + o, fy ? y - o - z + 1 : y + o, z); } });
-      if (idx >= 2) for (const X of [0, NX - 1]) { const q = X ? X - (t >> 1) : t >> 1; if (idx >= 3 && gemsOn) gem(q, Math.round(cys * 0.86), 1 + (big ? 1 : 0), false); else stud(q - (X ? 0 : 1), Math.round(cys * 0.86), 2); }
-    } else if (style === 'C') { // carved: a bead along each edge, an ornament cut between them, round bosses at the corners
-      const rows = n - 2, ORN = [
-        ['........3.......', '..2.............', '.............2..'], // wood: a few cuts of the knife
-        ['65..65..', '365.365.', '.365.365'], // stone: a rope
-        ['5..33..5', '.53..35.', '..3553..'], // copper: a braid
-        ['.555....', '5...5...', '.....555'], // silver: a wave
-        ['..5...', '.564..', '..3...'], // gold: lozenges on a string
-        ['..5.....', '.5r5.4..', '..5.....'], // platinum: rubies between beads
-      ][idx], per = ORN[0].length;
-      band((i, a, s, lit) => { if (edge(i)) return 0; const j = i - 1; if (j === 0) return lit ? 6 - (idx < 1 ? 1 : 0) : 4; if (j === n - 1) return lit ? 3 : 5; if (n === 3) return a % 4 === 0 ? 5 : a % 4 === 2 ? 1 : 2;
-        const r = rows >= 3 ? j - 1 - ((rows - 3) >> 1) : j - 1, ch = r < 0 || r > 2 ? '.' : ORN[s === 2 || s === 1 ? 2 - r : r][a % per]; return ch === '.' ? (idx < 1 ? 3 : lit ? 2 : 1) : ch === 'r' ? '#e8304e' : +ch - (lit ? 0 : ch > '3' ? 1 : 0); });
-      const rr = t * 0.62 + 0.6; corners((x, y, fx, fy) => { const q = t * 0.44, X0 = x + (fx ? -q : q), Y0 = y + (fy ? -q : q); for (let yy = Math.floor(Y0 - rr - 2); yy <= Y0 + rr + 2; yy++) for (let xx = Math.floor(X0 - rr - 2); xx <= X0 + rr + 2; xx++) { const dx = xx - X0, dy = yy - Y0, r = Math.hypot(dx, dy); if (r > rr + 0.9) continue; if (r > rr - 0.1) { P(xx, yy, T[0]); continue; }
-          const l = -(dx + dy * 1.15) / rr; P(xx, yy, T[r > rr * 0.62 ? (l > 0.6 ? 6 : l > 0 ? 5 : l > -0.7 ? 3 : 2) : r > rr * 0.4 ? 1 : l > 0 ? 6 : 4]); }
-        if (idx >= 4 && gemsOn) gem(Math.round(X0), Math.round(Y0), 1, false, idx >= 5 ? '#e8304e' : undefined); });
-    } else if (style === 'D') { // each rarity its own stuff
+    {
       if (idx === 0) { // rough sticks, lashed together with cord where they cross
-        cut = 0; const wob = (a, s) => ((a * 7 + s * 13) % 23 === 0 ? 1 : 0);
+        const wob = (a, s) => ((a * 7 + s * 13) % 23 === 0 ? 1 : 0);
         band((i, a, s, lit, x, y) => { if (edge(i)) return 0; const j = i - 1, g = Math.floor((a + j * 5 + s * 3) / 6) + j * 3 + s, k = (g * 7) % 5; if (wob(a, s) && j === 1) return 1; return j === 0 ? (lit ? 5 : 3) : j === n - 1 ? 2 : k === 0 ? 2 : k === 3 ? 5 : lit ? 4 : 3; }); // (grain: long streaks along the stick)
         const ov = 2; corners((x, y, fx, fy) => { const X = (i) => x + (fx ? -i : i), Y = (j) => y + (fy ? -j : j); // the ends stick out past each other
           for (let j = 0; j < t; j++) { for (let i = -ov; i < 0; i++) P(X(i), Y(j), T[j === 0 || j === t - 1 || i === -ov ? 0 : (fy ? t - 1 - j : j) === 1 ? 6 : 4]); }
@@ -95,10 +72,19 @@
         for (const s of [0, 1, 2, 3]) { const L = Math.floor(s % 2 ? cys : cxs), m = Math.floor((t - 2) / 2); for (let a = 13; a < L - t - 2; a += len) for (const g of [-1, 1]) { const c = (s % 2 ? cys : cxs) + g * (a + 0.5) - 0.5; if (s % 2) stud(s === 3 ? m : NX - 2 - m, c, 2); else stud(c, s === 0 ? m : NY - 2 - m, 2); } }
         corners((x, y, fx, fy) => { const L = t + 6; for (let j = -1; j <= L; j++) for (let i = -1; i <= L; i++) { if (i > t && j > t) continue; const inA = i <= t && j <= t || (j <= t - 1 && i <= L - Math.abs(j - (t >> 1)) && i > t) || (i <= t - 1 && j <= L - Math.abs(i - (t >> 1)) && j > t); if (!inA || (i === -1 && j === -1)) continue; const e = i === -1 || j === -1 || (j <= t - 1 && i > t && i === L - Math.abs(j - (t >> 1))) || (i <= t - 1 && j > t && j === L - Math.abs(i - (t >> 1))) || (i > t - 2 && j === t - 1) || (j > t - 2 && i === t - 1); const li = fx ? -i : i, lj = fy ? -j : j; P(x + (fx ? -i : i), y + (fy ? -j : j), T[e ? 0 : i === 0 || j === 0 ? (li + lj < (fx || fy ? -t : 99) ? 4 : 6) : i + j > L ? 3 : 5]); }
           const m = (t - 2) >> 1; stud(fx ? x - m - 1 : x + m, fy ? y - m - 1 : y + m, 2); });
-      } else if (idx === 3) { // silver set with crystals of the rarity's colour
-        band((i, a, s, lit) => { if (edge(i)) return 0; const j = i - 1, e = a % 10; if (n >= 4 && j > 0 && j < n - 1 && e === 5) return lit ? 6 : 5; if (n >= 4 && j > 0 && j < n - 1 && (e === 4 || e === 6)) return 2; return bev(j, lit); });
-        const Q = { a: GS[0], b: GS[1], c: GS[2], d: GS[3], e: GS[4], 0: OUT }; const S1 = ['..0........', '.0d0.......', '.0dc0..0...', '..0ec00d0..', '...0dcb0c0.', '..0.0ecbbc0', '.0d00ceba0.', '..0cbbba0..', '...0cba0...', '....000....'];
-        corners((x, y, fx, fy) => spr(S1, x + (fx ? 3 : -3), y + (fy ? 3 : -3), fx, fy, Q));
+      } else if (idx === 3) { // silver grown over with crystals of the rarity's colour: cut stones set along the sides between clasps, clusters at the corners, fans at the sides, the head and the foot
+        const z = Math.max(0.8, t / 7), per = 14; band((i, a, s, lit) => { if (edge(i)) return 0; const j = i - 1, e = a % per, c = Math.abs(e - 7), m = Math.abs(j - (n - 1) / 2); if (j === 0 || j === n - 1 || n < 4) return bev(j, lit);
+          if (c <= 3 && m + c * 0.5 <= n / 2 - 0.5) return m < 0.6 ? (c === 0 ? GS[4] : c <= 1 ? GS[3] : GS[2]) : (j < (n - 1) / 2) === lit ? GS[2] : GS[1]; if (c <= 4) return c === 4 ? 6 : 1; if (c === 5) return 2; return m < 0.6 ? (c === 7 ? 6 : 5) : lit ? 3 : 2; });
+        // a crystal: from a to e (cells), w across; put(i, j, colour) places a cell, flip: its light side is on the other hand
+        const crystals = (all, k, R, put, flip) => { for (const [a, e, w] of all) { const dx = e[0] - a[0], dy = e[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, hw = (s) => (s < -0.4 || s > L ? -1 : Math.min(w / 2, (L - s) * 0.62)), hit = (i, j) => { const X = i / k - a[0], Y = j / k - a[1], s = X * ux + Y * uy, v = -X * uy + Y * ux; return Math.abs(v) <= hw(s) ? [s, v] : null; }, O = -Math.ceil(R * k), E = Math.ceil(R * k);
+          for (let j = O; j <= E; j++) for (let i = O; i <= E; i++) if (!hit(i, j) && (hit(i - 1, j) || hit(i + 1, j) || hit(i, j - 1) || hit(i, j + 1))) put(i, j, OUT);
+          for (let j = O; j <= E; j++) for (let i = O; i <= E; i++) { const q = hit(i, j); if (q) { const f = q[1] * (ux * flip + 0.01 >= 0 ? 1 : -1) / (w / 2); put(i, j, q[0] > L - 1.6 * k ? GS[4] : f < -0.3 ? GS[3] : f < 0.35 ? GS[2] : q[0] < L * 0.3 ? GS[0] : GS[1]); } } } };
+        // round each corner: a great one pointing out of it, others lying along both sides, each shorter than the last
+        const SH = [[[5.2, 2.6], [16.5, 3], 3.2], [[4.6, 2.2], [11.6, -1.6], 3.1], [[3.4, 2.4], [6.8, -3.4], 2.9]], all = SH.flatMap(([a, e, w]) => [[a, e, w], [[a[1], a[0]], [e[1], e[0]], w]]).concat([[[6, 6], [-2.4, -2.4], 5]]);
+        corners((x, y, fx, fy) => crystals(all, z, 17, (i, j, c) => P(x + (fx ? -i : i), y + (fy ? -j : j), c), fy ? -1 : 1));
+        // fans: out of the sides (half way down the picture), and to either hand of the head's gem and the foot's (along: which way the fan spreads, out: which way it points)
+        const fan = (x, y, sd, top, L = 1) => { for (const g of [-1, 1]) crystals([[[0, 0], [8.5 * L, 0.4], 2.8], [[0, 0], [6.4 * L, -3.4], 2.7]], z, 10, (i, j, c) => (sd ? P(x + (top ? -1 : 1) * -j, y + g * i, c) : P(x + g * i, y + (top ? j : -j), c)), top ? 1 : -1); crystals([[[0, 0.8], [0, -4.4], 3]], z, 6, (i, j, c) => (sd ? P(x + (top ? 1 : -1) * j, y + i, c) : P(x + i, y + (top ? j : -j), c)), 1); }, mid = (t - 1) / 2;
+        if (gemsOn) { const y = Math.round(cys * 0.86); fan(mid, y, 1, true, 0.8); fan(NX - 1 - mid, y, 1, false, 0.8); } fan(cxs, mid, 0, true); fan(cxs, NY - 1 - mid, 0, false, 0.8);
       } else if (idx === 4) { // gold, held at the corners by claws; scales along the sides
         band((i, a, s, lit) => { if (edge(i)) return 0; const j = i - 1; if (j === 0) return lit ? 6 : 3; if (j === n - 1) return lit ? 2 : 5; const e = (a + (j % 2 ? 0 : 2)) % 4; return e === 0 ? (lit ? 2 : 1) : e === 1 ? 5 : lit ? 4 : 3; });
         const C1 = ['..000........', '.05540000....', '0564444430...', '0544333344000', '0543200034440', '0.4430..00340', '0.4430....00.', '.04330.......', '.04430.......', '..03440......', '..00340......', '....030......', '.....0.......'].map((r) => r.replace(/\.4/g, '04'));
@@ -108,33 +94,29 @@
         const Hn = ['...00........', '..0550.......', '.05540.......', '.0540........', '0550.........', '0540...00....', '0544000440...', '05554444430..', '.0554433330..', '.00433223300.', '..0332..0330.', '..0320...030.', '...00.....0..'];
         corners((x, y, fx, fy) => { if (!fy) spr(Hn, x + (fx ? 3 : -3), y - 5, fx, 0, { 5: '#fff4dc', 4: '#dcc69c', 3: '#a08558', 2: '#64502f', 0: OUT }); else spr(['..000.....', '.06650....', '0655440...', '0654334000', '0543223440', '.044330330', '..043300..', '...0430...', '....030...', '.....0....'], x + (fx ? 1 : -1), y + 1, fx, 1); });
       }
-    } else { // 'E' slim: a fine bright line inside a dark border, a diamond at each corner
-      cut = 2; const L0 = Math.max(1, Math.round((t - 2) * 0.45)); band((i, a, s, lit) => (i === 0 || i === t - 1 ? 0 : i === L0 ? (lit ? 6 : 4) : i === L0 + 1 && t >= 6 ? (lit ? 4 : 3) : i < L0 ? 1 : idx >= 4 && i === t - 2 && t >= 6 ? 3 : '#1a1116'));
-      corners((x, y, fx, fy) => { const q = L0 + 1; gem(x + (fx ? -q : q), y + (fy ? -q : q), idx >= 3 ? 1 + (big ? 1 : 0) : 1, idx >= 2, gemsOn ? undefined : T[4]); });
     }
-    // the outer corners cut
-    if (cut) for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) if (style === 'E' ? chamf(x, y, 3) && !at(x, y) : false) P(x, y, OUT);
 
     // ---------- the rail between the picture and the name ----------
     const pl = opt.plates; let r0 = 0, r1 = 0;
     if (pl) { r0 = Math.floor((pl.y0 * K - FY.o) / d + 0.3); r1 = Math.max(r0 + 3, Math.ceil((pl.y1 * K - FY.o) / d - 0.3)); const m = r1 - r0;
-      for (let y = r0; y < r1; y++) for (let x = t - 1; x <= NX - t; x++) { const j = y - r0, e = j === 0 || j === m - 1; P(x, y, e ? OUT : style === 'E' ? T[j === 1 ? 5 : 3] : T[j === 1 ? 5 : j === m - 2 ? 2 : 4]); }
-      for (const x of [t - 1, NX - t]) for (let y = r0 + 1; y < r1 - 1; y++) if (style !== 'E') P(x, y, T[y === r0 + 1 ? 5 : 3]); // (it grows out of the sides)
-      if (idx >= 3 && style !== 'E' && gemsOn) gem(cxs, (r0 + r1 - 1) / 2 | 0, 1, false); }
+      for (let y = r0; y < r1; y++) for (let x = t - 1; x <= NX - t; x++) { const j = y - r0, e = j === 0 || j === m - 1; P(x, y, e ? OUT : T[j === 1 ? 5 : j === m - 2 ? 2 : 4]); }
+      for (const x of [t - 1, NX - t]) for (let y = r0 + 1; y < r1 - 1; y++) P(x, y, T[y === r0 + 1 ? 5 : 3]); // (it grows out of the sides)
+      if (idx >= 3 && gemsOn) gem(cxs, (r0 + r1 - 1) / 2 | 0, 1, false); }
 
     // ---------- the head piece: a crown from legendary up, and the gem ----------
-    const topY = style === 'E' ? Math.max(1, Math.round((t - 2) * 0.45)) : (t - 1) >> 1;
-    if (!plain && idx >= 4) { const e = NX % 2 === 0, my = idx >= 5, CR = my
+    const topY = (t - 1) >> 1;
+    if (!plain && idx >= 4) { const my = idx >= 5, CR = my
       ? ['0......0......0', '60....060....06', '040..06560..040', '054006444600450', '.0544444444450.', '.0433333333340.', '..03333333330..']
       : ['.....0.....', '.0..060..0.', '060.050.060', '05005450050', '05444444450', '.044444440.', '.033333330.'];
-      const CW = CR[4].length, cr = CR.map((r) => r.length === CW ? r : r.padEnd(CW, '.')), put = (r) => { const m = Math.ceil(r.length / 2); return r; };
-      cr.forEach((r, j) => { r = put(r); const half = Math.floor(r.length / 2); for (let i = 0; i <= half; i++) { const ch = r[half - i]; if (!ch || ch === '.') continue; const y = topY - (big ? 7 : 6) - cr.length + 4 + j + (gemsOn ? 0 : 3); P(Math.ceil(cxs) + i, y, T[+ch]); P(Math.floor(cxs) - i, y, T[Math.min(6, +ch + (+ch && +ch < 5 ? 1 : 0))]); } }); }
-    if (gemsOn) { const r = (style === 'E' ? [1, 1, 2, 2, 2, 3] : [2, 2, 2, 3, 3, 3])[idx] + (big ? 1 : 0); gem(cxs, topY, r, true);
+      const CW = CR[4].length, cr = CR.map((r) => r.length === CW ? r : r.padEnd(CW, '.'));
+      cr.forEach((r, j) => { const half = Math.floor(r.length / 2); for (let i = 0; i <= half; i++) { const ch = r[half - i]; if (!ch || ch === '.') continue; const y = topY - (big ? 7 : 6) - cr.length + 4 + j + (gemsOn ? 0 : 3); P(Math.ceil(cxs) + i, y, T[+ch]); P(Math.floor(cxs) - i, y, T[Math.min(6, +ch + (+ch && +ch < 5 ? 1 : 0))]); } }); }
+    if (gemsOn) { const r = [2, 2, 2, 3, 3, 3][idx] + (big ? 1 : 0); gem(cxs, topY, r, true);
       if (idx >= 5) gem(cxs, NY - 1 - topY, r - 1, true);
-      if (idx >= 4 && style !== 'B') { const y = Math.round(cys * 0.86); gem(topY, y, r - 2, true); gem(NX - 1 - topY, y, r - 2, true); } }
+      if (idx === 3) { const y = Math.round(cys * 0.86); for (const x of [topY, NX - 1 - topY]) gem(x, y, 1, false); gem(cxs, NY - 1 - topY, 1, false); }
+      if (idx >= 4) { const y = Math.round(cys * 0.86); gem(topY, y, r - 2, true); gem(NX - 1 - topY, y, r - 2, true); } }
 
     // ---------- glow and shadow behind, the frame's shade on the picture ----------
-    const glow = !plain && idx >= 4 ? (rarity === 'greater' ? ['#ff6a2c', 150, 70] : idx >= 5 ? ['#c8c0ff', 135, 60] : ['#ffd45a', 130, 58]) : null, FR = own.slice();
+    const glow = !plain && idx >= 3 ? (rarity === 'greater' ? ['#ff6a2c', 150, 70] : idx === 3 ? ['#a45cff', 95, 38] : idx >= 5 ? ['#c8c0ff', 135, 60] : ['#ffd45a', 130, 58]) : null, FR = own.slice();
     const near = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.abs(i) + Math.abs(j) <= r && x + i >= 0 && y + j >= 0 && x + i < W && y + j < H && FR[(y + j) * W + x + i]) return true; return false; };
     const inside = (x, y) => x >= t && x < NX - t && y >= t && y < NY - t;
     const put = (i, col, a) => { const q = rgb(col); buf[i * 4] = q[0]; buf[i * 4 + 1] = q[1]; buf[i * 4 + 2] = q[2]; buf[i * 4 + 3] = a; };
@@ -148,8 +130,9 @@
     const cv = document.createElement('canvas'); cv.width = Math.ceil((w + pad * 2) * K); cv.height = Math.ceil((h + pad * 2) * K);
     const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(lo, Math.round(pad * K) + FX.o - MG * d, Math.round(pad * K) + FY.o - MG * d, W * d, H * d);
     const lx = (v) => (FX.o + v * d) / K, ly = (v) => (FY.o + v * d) / K, rect = (x0, y0, x1, y1) => { const p = new Path2D(); p.rect(lx(x0), ly(y0), lx(x1) - lx(x0), ly(y1) - ly(y0)); return p; };
-    const sil = new Path2D(), k = cut || 0.01; [[k, 0], [NX - k, 0], [NX, k], [NX, NY - k], [NX - k, NY], [k, NY], [0, NY - k], [0, k]].forEach(([x, y], i) => (i ? sil.lineTo(lx(x), ly(y)) : sil.moveTo(lx(x), ly(y)))); sil.closePath();
+    const sil = new Path2D(), k = idx ? 1 : 0.01; [[k, 0], [NX - k, 0], [NX, k], [NX, NY - k], [NX - k, NY], [k, NY], [0, NY - k], [0, k]].forEach(([x, y], i) => (i ? sil.lineTo(lx(x), ly(y)) : sil.moveTo(lx(x), ly(y)))); sil.closePath();
     const holes = pl ? [rect(t, t, NX - t, r0), rect(t, r1, NX - t, NY - t)] : [rect(t, t, NX - t, NY - t)], mat = new Path2D(); mat.addPath(sil); holes.forEach((q) => mat.addPath(q));
-    return { cv, b, R: 1.5, gems, pad, K, sil, mat, holes, S: { rn: style === 'D' || style === 'B' ? 1.6 : 1.2, b }, dim: null };
+    let y0 = 0, y1 = H - 1; const row = (y) => { for (let x = MG + (NX >> 1) - 6; x < MG + (NX >> 1) + 6; x++) if (FR[y * W + x]) return true; return false; }; while (!row(y0)) y0++; while (!row(y1)) y1--; // (how far the head piece and the foot's gem stick out, at the middle)
+    return { cv, b, R: 1.5, gems, pad, K, sil, mat, holes, S: { rn: 1.6, b }, dim: null, above: (MG - y0) * d / K - FY.o / K, below: (y1 + 1 - MG - NY) * d / K + (FY.o + NY * d) / K - h };
   };
 })();

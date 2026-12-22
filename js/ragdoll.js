@@ -423,8 +423,8 @@ G.Ragdoll = (() => {
     // wings (J.wings [{ at: root on the back, near: over the body or behind it, segs: [[x0, y0, x1, y1, w], ...] }]) are parts
     // of their own, hinged at the root: a dead body's wings fold and fall with it instead of propping it up on the ground
     const WG = [];
-    for (const w of J.wings || []) { const ly = w.near ? 3.5 : -0.3, k = part('wing', ly); WG.push({ k, at: at(w.at) });
-      for (const h of w.segs) bones.push({ k, layer: ly, type: 'cap', p0: at([h[0], h[1]]), p1: at([h[2], h[3]]), r: (h[4] || 1) + 0.35 }); }
+    for (const w of J.wings || []) { const ly = (w.near ? 3.5 : -0.3) + (w.over || 0) * 0.01, k = part('wing', ly); WG.push({ k, at: at(w.at) });
+      for (const h of w.segs) bones.push({ k, layer: ly, type: 'cap', p0: at([h[0], h[1]]), p1: at([h[2], h[3]]), r: (h[4] || 1) + 0.35, has: w.has }); } // (has(x, y): the very pixels that wing was painted with, px from the feet: 2 where it shows, 1 where something lies over it; over: how far up it lies among the others)
     const limbs = [];
     const chain = (kind, s, layer, r) => { const a = at(J[(kind === 'arm' ? 'sh' : 'hip') + s]), b = at(J[(kind === 'arm' ? 'el' : 'kn') + s]), e = at(J[(kind === 'arm' ? 'ha' : 'ft') + s]);
       const u = part(kind === 'arm' ? 'uarm' : 'thigh', layer), l = part(kind === 'arm' ? 'farm' : 'shin', layer);
@@ -441,6 +441,7 @@ G.Ragdoll = (() => {
       if (bot - hipY >= 6) { const u = part('thigh', 2), l = part('shin', 2);
         bones.push({ k: u, layer: 2, type: 'rows', y0: hipY + 1.2, y1: kY + 1 }, { k: l, layer: 2, type: 'rows', y0: kY + 1, y1: bot + 1 }); robe = { u, l, hipY, kY }; } }
     const mem = (b, px, py) => {
+      if (b.has) return [-1, 0.9, 0.2][b.has(px - ax, py - ay)]; // (0: not its own, 1: hidden there, 2: seen)
       if (b.type === 'disc') { const d = Math.hypot(px - b.p0[0], py - b.p0[1]); return d <= b.r ? d / b.r : -1; }
       if (b.type === 'rows') return py >= b.y0 && py < b.y1 ? 0.5 : -1;
       const vx = b.p1[0] - b.p0[0], vy = b.p1[1] - b.p0[1], L2 = vx * vx + vy * vy || 1e-9, L = Math.sqrt(L2), t = ((px - b.p0[0]) * vx + (py - b.p0[1]) * vy) / L2;
@@ -472,7 +473,7 @@ G.Ragdoll = (() => {
     const own = new Int16Array(W * Hh).fill(-1), core = new Uint8Array(W * Hh);
     for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) {
       if (!A(x, y)) continue; let best = -1, bl = -1, bs = 1e9;
-      for (const b of bones) { const s = mem(b, x + 0.5, y + 0.5); if (s < 0) continue; if (b.layer > bl || (b.layer === bl && s < bs)) { best = b.k; bl = b.layer; bs = s; } }
+      for (const b of bones) { const s = mem(b, x + 0.5, y + 0.5); if (s < 0 || (b.has && s > 0.5)) continue; if (b.layer > bl || (b.layer === bl && s < bs)) { best = b.k; bl = b.layer; bs = s; } }
       if (best >= 0) { own[y * W + x] = best; core[y * W + x] = 1; }
     }
     // 2. each part's own edges (outline, a boot, a knuckle) just past its bone: a couple of pixels out from it
@@ -539,9 +540,10 @@ G.Ragdoll = (() => {
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         const i = y * W + x, o = own[i]; if (o < 0 || o === k || layers[o] <= b.layer || mem(b, x + 0.5, y + 0.5) < 0) continue;
         const rx = x + 0.5 - b.p0[0], ry = y + 0.5 - b.p0[1], t = rx * ux + ry * uy, s = rx * nx + ry * ny; let src = -1;
-        for (let d = 1; d <= (trunk ? b.r * 2 + 2 : L + b.r + 1) && src < 0; d++) for (const sg of [1, -1]) {
+        for (let d = 1; d <= (trunk ? b.r * 2 + 2 : (b.has ? L * 3 : L) + b.r + 1) && src < 0; d++) for (const sg of [1, -1]) {
           const tt = trunk ? t : t + sg * d, ss = trunk ? s + sg * d : s, X = Math.floor(b.p0[0] + ux * tt + nx * ss), Y = Math.floor(b.p0[1] + uy * tt + ny * ss);
-          if (X >= bb.x0 && X <= bb.x1 && Y >= bb.y0 && Y <= bb.y1 && own[Y * W + X] === k && core[Y * W + X]) { src = Y * W + X; break; } }
+          if (X >= bb.x0 && X <= bb.x1 && Y >= bb.y0 && Y <= bb.y1 && own[Y * W + X] === k && core[Y * W + X] && !(b.has && (mem(b, X + 0.5, Y + 0.5) !== 0.2 || D[(Y * W + X) * 4] + D[(Y * W + X) * 4 + 1] + D[(Y * W + X) * 4 + 2] < 330))) { src = Y * W + X; break; } } // (a wing's hidden stretch is feathers, not its dark edge drawn out)
+        if (b.has) { if (src >= 0) b.any = src; else if (b.any == null) { b.any = -1; for (let q = 0; q < own.length && b.any < 0; q++) if (own[q] === k && core[q] && D[q * 4] > 150) b.any = q; } if (src < 0) src = b.any; }
         if (src >= 0) (ext[k] || (ext[k] = [])).push(i, src);
       }
     }

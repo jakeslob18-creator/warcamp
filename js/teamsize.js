@@ -31,7 +31,7 @@
     const sw = o.sway || 0, cv = sprite(small, o.col || 'blue', sw > 0.45 ? 1 : sw < -0.45 ? -1 : 0, blank), W = cv.width * k, x = Math.round(cx - W / 2), y = Math.round(top - k);
     c.save(); c.imageSmoothingEnabled = k !== Math.round(k); c.drawImage(cv, x, y, W, cv.height * k);
     if (!blank) { // the number on the cloth, written like the other numbers of the card
-      const str = String(label), mx = x + W / 2, my = y + cv.height * k * (small ? 0.5 : 0.49), fs = W * (small ? 0.78 : 0.72); c.font = `700 ${fs}px ${G.FONT}`; { const mw = c.measureText(str).width; if (mw > W * 0.86) c.font = `700 ${fs * W * 0.86 / mw}px ${G.FONT}`; } G.pixNum(c, str, mx, my, '#ffffff', fs, 'center', true); }
+      const str = String(label), mx = x + W / 2, my = y + cv.height * k * (small ? 0.5 : 0.49), fs = W * (small ? 0.58 : 0.54); c.font = `700 ${fs}px ${G.FONT}`; { const mw = c.measureText(str).width; if (mw > W * 0.86) c.font = `700 ${fs * W * 0.86 / mw}px ${G.FONT}`; } G.pixNum(c, str, mx, my, '#ffffff', fs, 'center', true); }
     c.restore();
   };
   // the plate of the shop, the map and the warband: the standard with your team size, and a bar that shows how much of it

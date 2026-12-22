@@ -61,10 +61,9 @@
     const af = G.autoFullscreen ? G.autoFullscreen() : false;
     G.button(c, af ? 'On' : 'Off', sx, y - 11, 64, 22, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
     G.txt(c, 'phones, on first tap', sx + 74, y, '#9a90a8', 10, 'left');
-    if (G.CARD_FRAMES) { y += 30; // which card borders to use (js/pixframe.js)
-      G.txt(c, 'Card borders', PX + 46, y, '#f0e4c8', 12, 'left', true);
-      const i = Math.max(0, G.CARD_FRAMES.findIndex((f) => f[0] === G.CARD_FRAME)), go = (k) => () => { G.setCardFrame(G.CARD_FRAMES[(i + k + G.CARD_FRAMES.length) % G.CARD_FRAMES.length][0]); G.Sfx.play('cardHover'); };
-      G.button(c, '<', sx, y - 11, 22, 22, '#5a4a6a', go(-1), { size: 11 }); G.button(c, G.CARD_FRAMES[i][1], sx + 25, y - 11, 84, 22, '#6a4a2a', go(1), { size: 11 }); G.button(c, '>', sx + 112, y - 11, 22, 22, '#5a4a6a', go(1), { size: 11 }); }
+    y += 30; // which card borders to use (js/pixframe.js)
+    G.txt(c, 'Card borders', PX + 46, y, '#f0e4c8', 12, 'left', true);
+    G.CARD_FRAMES.forEach(([id, name], i) => G.button(c, name, sx + i * 74, y - 11, 68, 22, G.CARD_FRAME === id ? '#3d8b4a' : '#5a4a6a', () => { G.setCardFrame(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
     return y + 22;
   }
 

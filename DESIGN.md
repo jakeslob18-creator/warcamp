@@ -745,6 +745,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Card borders in true pixels (js/pixframe.js): Chiselled, Carved, Materials (each rarity its own stuff) and Slim, next to the smooth ones; chosen in the menu under 'Card borders' and remembered on the device. One cell is a whole number of screen pixels; gems, crowns and corner pieces are sprites.
 - Castles and fortresses face the player's camp: every gate opens to the left, its towers stand on the wall's line above and below it, and what lies in front of a unit hides it.
 
+## v0.9.29
+- Card borders: Pixel (each rarity its own stuff: lashed sticks, mossy stone, riveted copper, silver grown over with amethyst, gold with claws, platinum with horns) is the default, Smooth stays as the other choice in the menu; the trial styles are gone. Epics: cut stones between clasps along the sides, crystals along every corner and fanning out of the sides, head and foot, a faint violet glow. The number on the team-size banner is smaller. Numbers in the thousands never shrink on small cards.
+- Angels: heads painted pixel by pixel for every view with white eyes, crisp halos, new detail on armour and robes tier by tier; the solar's wings fall whole.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
