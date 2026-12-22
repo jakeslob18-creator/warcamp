@@ -783,6 +783,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - the great bosses' second pass: the hydra's full range of light; the spider queen's legs straight again
 - run difficulty set anew around the shop and relic update (work/BALANCE_NOTES.md)
 
+## v0.9.36
+- the grown white, green and blue dragons have a couple of ragged tears in each wing, like the red's (js/eight/drakes.js, rents)
+- the giant ape and the gorehowler are lean and muscular, the chest set into the ribs (js/eight/brutes.js, demons.js)
+- big hands: what they hold runs through the middle of the fist (J.gripR), the back of the hand is worked out from left or right, a thumb shows only on the palm's side (js/units/giants.js hand)
+- the lich has one light in each socket
+- every future sprite keeps the hydra's art and animation style (js/hyart.js)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
