@@ -1242,15 +1242,18 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     const [c, g] = A.canvas(im.width, im.height); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.drawImage(shadeCv, Math.round(ox), Math.round(oy), im.width, im.height, 0, 0, im.width, im.height);
     shadedTrees.set(o, { im, c }); return c; };
   T.occluders = (time, actors) => {
-    const out = []; if (!actors || !actors.length) return out;
+    const out = []; actors = actors || [];
+    // where fences, walls and buildings stand (both edges of the field), every tree and prop is sorted in with them: one growing in
+    // front of a palisade or a castle's foot hides that part of it
+    const zL = T.camp === false || T.campX == null ? -1e9 : T.campX + 22, zR = T.wallX != null ? T.wallX - 34 : scnPieces.length || castle.length ? W - 90 : 1e9, zone = (x0, x1) => x0 < zL || x1 > zR;
     const wv = T.windAt(time), aw = Math.abs(wv), bend = (amp, ph) => (wv * (0.78 + 0.22 * Math.sin(time * 1.7 + ph)) + Math.sin(time * 1.2 + ph) * 0.5 * Math.max(0.55, aw)) * amp;
     const behind = (x0, x1, y0, y1, by) => actors.some((a) => a.y < by && a.x1 > x0 && a.x0 < x1 && a.y1 > y0 && a.y0 < y1);
     for (const t of T.trees) { if (t.fallen) continue; const im = treeImg(t); if (!im || !im.width) continue;
-      const x0 = t.x - im.width / 2 - 4, y0 = t.y - im.height; if (!behind(x0, x0 + im.width + 8, y0, t.y, t.y)) continue;
+      const x0 = t.x - im.width / 2 - 4, y0 = t.y - im.height; if (!zone(x0, x0 + im.width + 8) && !behind(x0, x0 + im.width + 8, y0, t.y, t.y)) continue;
       const kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time), jx = rusX(t, time), sc = shaded(t, im, t.x - (im.width >> 1), y0);
       out.push({ y: t.y, draw: (ctx) => { ctx.save(); ctx.translate((t.x | 0) + jx, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(sc, -(im.width >> 1), -im.height); ctx.restore(); } }); }
     for (const o of T.decor) { if (!o.img) propImg(o); const im = o.img; if (!im || im.height < 5) continue; // (flat bits on the ground never hide anyone)
-      const x0 = o.x - im.width / 2, y0 = o.y - im.height; if (!behind(x0, x0 + im.width, y0, o.y, o.y)) continue;
+      const x0 = o.x - im.width / 2, y0 = o.y - im.height; if (!zone(x0, x0 + im.width) && !behind(x0, x0 + im.width, y0, o.y, o.y)) continue;
       const kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time), sc = shaded(o, im, x0, y0);
       out.push({ y: o.y, draw: (ctx) => { if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(sc, -(im.width >> 1), -im.height); ctx.restore(); }
         else ctx.drawImage(sc, ((o.x - im.width / 2) | 0) + jx, (o.y - im.height) | 0); } }); }

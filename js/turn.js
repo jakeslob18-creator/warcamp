@@ -19,6 +19,8 @@
   // front as the body turns, keeping its width, just proud of what it rides on (a single eye, a chest emblem, a belt buckle)
   // pair: one of two eyes: it comes round to its own side of the face (r: the head's radius, px); with mirror, the one eye of a
   // profile stands for both · bill: looks the same from every side (a halo, a beholder's stalks); with slide, on the surface
+  // under: an arm that never lies over the head, neck or face, however the body is turned (2: nor over the chest and belly)
+  // lead: px a head slung low in front of a great hump stands further out ahead of it than drawn (only for what hides what)
   // Sparks and halos ('glow', 'halo') get no outline. The dark outline and contours drawn round a part are ink: they come off
   // or stay behind as it turns, and fresh ones go in where the turned parts end or overlap.
   const SPEC = {
@@ -29,6 +31,7 @@
     weaponN: { z: 0.95, t: 0.8 }, weaponF: { z: -0.95, t: 0.8 }, shieldN: { z: 1.2, t: 0.8 }, shieldF: { z: -1.2, t: 0.8 }, flat: { t: 0.8 },
     eye1: { slide: true, t: 0.6 }, eyeN: { pair: 0.42, t: 0.6 }, eyeF: { pair: -0.42, t: 0.6 }, glow: { t: 2 }, saddle: { zs: 1.1 }, rider: { zs: 1.1 },
   };
+  const HEADS = /^(head|neck|hat|ear|horn|eye1|eyeN|eyeF)$/, TRUNK = /^(torso|body|robe)$/; // (what an arm marked 'under' stays behind; also horns and ears drawn as small wings: mirrored ones, or marked top)
   const OUT = (r, g, b) => r < 27 && g < 20 && b < 25;
 
   // distance to the edge of a mask, and at each pixel the radius of the biggest disc that covers it
@@ -91,7 +94,7 @@
     if (opt.w) W *= opt.w; if (!W) W = 3; W = Math.max(1.2, W);
     // rows: X (from the anchor), H (screen y from the anchor), zc, t, colour pixel, raw colour (hidden pixels), slide
     let cnt = 0; L.forEach((l, k) => { let q = 0; for (let i = 0; i < n; i++) q += M[k][i]; cnt += q * (sp[k].mirror ? 2 : 1); });
-    const X = new Float32Array(cnt), Y = new Float32Array(cnt), ZC = new Float32Array(cnt), TT = new Float32Array(cnt), PX = new Int32Array(cnt), RAW = new Uint32Array(cnt), SL = new Uint8Array(cnt), SK = new Float32Array(cnt), P2 = new Int32Array(cnt), R2 = new Uint32Array(cnt), AI = new Uint8Array(cnt), OF = new Float32Array(cnt), BX = new Float32Array(cnt), BA = new Float32Array(cnt), DX = new Float32Array(cnt), DA = new Float32Array(cnt), ul = new Int16Array(n).fill(-1), MD = {}, mid = (k) => { const nm = L[k].name; if (MD[nm] != null) return MD[nm]; let a = 1e9, b = -1, c = 1e9, e = -1; L.forEach((o, j) => { if (o.name === nm) for (let i = 0; i < n; i++) if (M[j][i]) { const x = i % w; if (x < a) a = x; if (x > b) b = x; const y = (i / w) | 0; if (y < c) c = y; if (y > e) e = y; } }); MD[nm + '|y'] = (c + e) >> 1; return (MD[nm] = (a + b) / 2 + 0.5 - f.ax); }; // SK: how deep its skin goes (a pixel deep inside the body only ever shows its outer faces)
+    const X = new Float32Array(cnt), Y = new Float32Array(cnt), ZC = new Float32Array(cnt), TT = new Float32Array(cnt), PX = new Int32Array(cnt), RAW = new Uint32Array(cnt), SL = new Uint8Array(cnt), SK = new Float32Array(cnt), P2 = new Int32Array(cnt), R2 = new Uint32Array(cnt), AI = new Uint8Array(cnt), OF = new Float32Array(cnt), BX = new Float32Array(cnt), BA = new Float32Array(cnt), DX = new Float32Array(cnt), DA = new Float32Array(cnt), UN = sp.some((s) => s.under) ? new Uint8Array(cnt) : null, LD = sp.some((s) => s.lead) ? new Float32Array(cnt) : null, ul = new Int16Array(n).fill(-1), MD = {}, mid = (k) => { const nm = L[k].name; if (MD[nm] != null) return MD[nm]; let a = 1e9, b = -1, c = 1e9, e = -1; L.forEach((o, j) => { if (o.name === nm) for (let i = 0; i < n; i++) if (M[j][i]) { const x = i % w; if (x < a) a = x; if (x > b) b = x; const y = (i / w) | 0; if (y < c) c = y; if (y > e) e = y; } }); MD[nm + '|y'] = (c + e) >> 1; return (MD[nm] = (a + b) / 2 + 0.5 - f.ax); }; // SK: how deep its skin goes (a pixel deep inside the body only ever shows its outer faces)
     let m = 0; const zt = new Float32Array(n); // zt: the surface below (what a sliding eye rides on)
     L.forEach((l, k) => { const s = sp[k], Z = lay[k], base = (s.z || 0) * W + (s.zp || 0) * Math.sign(s.z || 1); let rx = 0, ry = 0;
       if (s.out) { if (s.root) { rx = s.root[0]; ry = s.root[1]; } else { let by = -1; for (let i = 0; i < n; i++) if (M[k][i] && ((i / w) | 0) > by) by = (i / w) | 0; let sx = 0, q = 0; for (let x = 0; x < w; x++) if (M[k][by * w + x]) { sx += x; q++; } rx = sx / Math.max(1, q); ry = by; } }
@@ -99,13 +102,13 @@
       for (let i = 0; i < n; i++) { if (!mk[i] || (la && la[i] !== k)) continue; const x = i % w, y = (i / w) | 0; let zc = base, t = Z[i];
         if (s.out) zc += Math.sign(s.z || 1) * s.out * Math.max(0, Math.hypot(x - rx, y - ry) - (s.free || 0));
         const seen = top[i] === k && B[i];
-        for (let mi = 0; mi < (s.mirror ? 2 : 1); mi++) { let mn = t; if (t > 1.2 && x && y && x < w - 1 && y < h - 1) { let v = mk[i - 1] ? Z[i - 1] : 0; if (v < mn) mn = v; v = mk[i + 1] ? Z[i + 1] : 0; if (v < mn) mn = v; v = mk[i - w] ? Z[i - w] : 0; if (v < mn) mn = v; v = mk[i + w] ? Z[i + w] : 0; if (v < mn) mn = v; } SK[m] = t - mn + 1.1; X[m] = x + 0.5 - f.ax; Y[m] = y - f.ay; ZC[m] = mi ? -zc : zc; TT[m] = t; PX[m] = i; RAW[m] = seen ? 0 : l.px ? (l.px[i] | 0xff000000) >>> 0 : 0; P2[m] = i; R2[m] = RAW[m];
+        for (let mi = 0; mi < (s.mirror ? 2 : 1); mi++) { let mn = t; if (t > 1.2 && x && y && x < w - 1 && y < h - 1) { let v = mk[i - 1] ? Z[i - 1] : 0; if (v < mn) mn = v; v = mk[i + 1] ? Z[i + 1] : 0; if (v < mn) mn = v; v = mk[i - w] ? Z[i - w] : 0; if (v < mn) mn = v; v = mk[i + w] ? Z[i + w] : 0; if (v < mn) mn = v; } SK[m] = t - mn + 1.1; X[m] = x + 0.5 - f.ax; Y[m] = y - f.ay; ZC[m] = mi ? -zc : zc; if (UN) UN[m] = s.under ? 2 + s.under : HEADS.test(l.name) || (/^wing/.test(l.name) && (s.mirror || s.top)) ? 2 : TRUNK.test(l.name) ? 1 : 0; if (LD) LD[m] = s.lead || 0; TT[m] = t; PX[m] = i; RAW[m] = seen ? 0 : l.px ? (l.px[i] | 0xff000000) >>> 0 : 0; P2[m] = i; R2[m] = RAW[m];
           if (ink && D0[i] < 2) { // (the dark contour round a part is ink, not skin: from well round, its edge takes the colour just inside it)
              const c0 = lum(seen ? cd32[i] : l.px[i]); if (c0 < 200) { let bj = -1, bl = c0 * 1.35 + 12; for (let q = 0; q < 4; q++) { const j = i + NB[q]; if (j < 0 || j >= n || !mk[j] || D0[j] <= D0[i]) continue; const v = lum(top[j] === k && B[j] ? cd32[j] : l.px[j]); if (v > bl) { bl = v; bj = j; } } if (bj >= 0) { P2[m] = bj; R2[m] = top[bj] === k && B[bj] ? 0 : (l.px[bj] | 0xff000000) >>> 0; } } }
           if (loose) AI[m] = 1; if (rides) { SL[m] = s.pair ? 2 : s.bill ? (s.slide ? 4 : 3) : 1; SK[m] = s.pair ? s.pair * (s.r || 3) * (mi ? -1 : 1) : 0; ZC[m] = SL[m] === 3 ? 0 : Math.max(1, zt[i]); R2[m] = 0; OF[m] = X[m] - mid(k); X[m] -= OF[m]; const u = ul[i]; if (u >= 0) { const D0 = DR[u][0]; let a = x, b = x; while (a > 0 && D0[y * w + a - 1]) a--; while (b < w - 1 && D0[y * w + b + 1]) b++; BX[m] = (a + b + 1) / 2 - f.ax; BA[m] = (b - a + 1) / 2; const q = mid(k), my = MD[l.name + '|y']; if (my !== y) { a = b = Math.max(0, Math.min(w - 1, Math.round(q + f.ax - 0.5))); if (!D0[my * w + a]) a = b = x; while (a > 0 && D0[my * w + a - 1]) a--; while (b < w - 1 && D0[my * w + b + 1]) b++; } DX[m] = (a + b + 1) / 2 - f.ax; DA[m] = (b - a + 1) / 2; } } m++; } }
       for (let i = 0; i < n; i++) if (M[k][i] && !s.slide && !s.pair && !s.bill) { zt[i] = Math.max(zt[i], base + Z[i]); ul[i] = k; }
     });
-    S = { w, h, n: m, X, Y, ZC, TT, SK, PX, RAW, SL, P2, R2, AI, OF, BX, BA, DX, DA, OLC, flap: FW, W, col: new Uint32Array(d.buffer.slice(0)), layers: L.length, named: !!(rec && rec.length) }; solids.set(f.c, S); if (f._lay) f._lay = null; return S;
+    S = { w, h, n: m, X, Y, ZC, TT, SK, PX, RAW, SL, P2, R2, AI, OF, BX, BA, DX, DA, UN, LD, OLC, flap: FW, W, col: new Uint32Array(d.buffer.slice(0)), layers: L.length, named: !!(rec && rec.length) }; solids.set(f.c, S); if (f._lay) f._lay = null; return S;
   }
 
   // ---------- wings: spread out sideways from the shoulders, and beaten ----------
@@ -165,7 +168,7 @@
   }
 
   // ---------- the solid seen from a heading ----------
-  const cols = new WeakMap(); let zb = new Float32Array(0), cb = new Uint32Array(0);
+  const cols = new WeakMap(); let zb = new Float32Array(0), cb = new Uint32Array(0), ub = new Uint8Array(0);
   function render(f, psi, src, beat) { // beat: where the wings are (wing(), below), for a flying frame
     const S = solid(f); if (S.flap) return winged(f, S, psi, src, beat); const p = paint(S, f, psi, src), v = finish(p); return v;
   }
@@ -179,14 +182,15 @@
     if (zb.length < n) { zb = new Float32Array(n * 1.5 | 0); cb = new Uint32Array(zb.length); }
     zb.fill(-1e9, 0, n); cb.fill(0, 0, n);
     const sg = Math.sign(sn) || 1, st = a > 0.6 ? 0.5 : a > 0.3 ? 0.8 : 1;
-    for (let i = 0; i < S.n; i++) {
+    const UN = S.UN; let hb = null; if (UN) { if (ub.length < n) ub = new Uint8Array(zb.length); hb = ub; hb.fill(0, 0, n); } // (arms marked under go on last, and only where no head shows)
+    for (let pass = UN ? 0 : 1; pass < 2; pass++) for (let i = 0; i < S.n; i++) { const un = UN ? UN[i] : 0; if (UN && (un > 2) !== (pass > 0)) continue;
       let c = col[PX[i]]; if ((c >>> 24) < 60) { if (!RAW[i]) continue; } // (a hole knocked out of a wounded copy)
       if (RAW[i]) c = RAW[i]; const soft = (c >>> 24) < 200; // (soft light: only where nothing solid is)
       const t = TT[i]; let zc = ZC[i], xx = X[i], bias = 0; let off = 0, down = 0; if (SL[i] === 3) off = OF[i]; else if (SL[i]) { off = OF[i] * (SL[i] === 4 ? 1 : sn > 0 ? cs + (1 - cs) * 0.85 : cs); if (sn > 0 || SL[i] === 4) { const zs = zc; zc = zc * ka + SK[i] * a; bias = BX[i] * sn + Math.hypot(BA[i] * sn, zs * cs) + 1 + 1.5 * a - (xx * sn + zc * cs); down = ((DX[i] + DA[i] * sg) - xx) * a * sn; } else { zc += 0.4; bias = OF[i] * sn; } }
       const hy = Y[i], c2 = dark(c, 0.86), r = RAW[i] ? 0.9 : 1, cF = r < 1 ? dark(c, r) : c;
-      const sk = SL[i] === 2 ? 9 : SK[i], in0 = -t + sk, in1 = t - sk, ax = xx * cs + ox + off, ad = xx * sn, lim = -t * 0.35, cD = r < 1 ? dark(c2, r) : c2, cA = AI[i] ? ((cF & 0xffffff) | 0xfe000000) >>> 0 : 0, kz = K * (cs - ka), y0 = hy + K * (ad + down) + oy + 0.5, kk = -hy * 0.03 + bias + ad;
+      const sk = SL[i] === 2 ? 9 : SK[i], in0 = -t + sk, in1 = t - sk, ax = xx * cs + ox + off, ad = xx * sn, lim = -t * 0.35, cD = r < 1 ? dark(c2, r) : c2, cA = AI[i] ? ((cF & 0xffffff) | 0xfe000000) >>> 0 : 0, kz = K * (cs - ka), y0 = hy + K * (ad + down) + oy + 0.5, kk = -hy * 0.03 + bias + ad + (S.LD ? S.LD[i] * sn : 0);
       for (let z = -t; ; z += st) { if (z > in0 && z < in1) z = in1; if (z > t) z = t; const zz = zc + z, px = (ax - zz * sn) | 0, dep = kk + zz * cs, j = ((y0 + kz * zz) | 0) * w + px;
-        if (soft) { if (!cb[j]) cb[j] = cF; } else if (dep > zb[j]) { zb[j] = dep; cb[j] = cA || (z * sg < lim && t > 1 ? cD : cF); }
+        if (soft) { if (!cb[j]) cb[j] = cF; } else if (dep > zb[j] && (un < 3 || hb[j] < 5 - un)) { zb[j] = dep; if (UN && un < 3) hb[j] = un; cb[j] = cA || (z * sg < lim && t > 1 ? cD : cF); }
         if (z >= t) break; }
     }
     // pinholes, then the outline

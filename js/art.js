@@ -21,7 +21,7 @@ G.ART_SHRINK = {
   beast_spiderqueen: [0.88, 0.86, 0.84],
   elf_roc: [0.9, 0.87, 0.85],
   wyvern_rider: [0.92, 0.88, 0.85],
-  hydra: [0.92, 0.89, 0.87],
+  hydra: [1, 0.96, 0.94],
   wyvern: [0.93, 0.89, 0.87],
   gi_storm_giant: [0.9, 0.89, 0.88],
   cel_solar: [0.89, 0.89, 0.89],
@@ -486,7 +486,7 @@ G.Art = (() => {
     const ck = key + '|' + tier;
     if (cache[ck]) return cache[ck];
     const set = { tier };
-    const reg = REG[key];
+    const reg = REG[key]; if (reg && reg.opts.live) { set.live = reg.opts.live; set.limp = reg.opts.limp; } // live(u, time, set): a unit that picks its own frame moment by moment (the hydra; G.unitFrame); limp(set): the frame its body falls from (js/ragdoll.js pick)
     const gen0 = makeGen(key, tier), gen = (pose) => withLayers(() => gen0(pose));
     set.walk = [0, 1, 2, 3].map((w) => gen({ walk: w }));
     set.atk = [gen({ atk: 1 }), gen({ atk: 2 })];

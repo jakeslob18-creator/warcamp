@@ -694,6 +694,16 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Goblin Bombers: each bomb deals 25 / 41 / 68 damage to everything in its blast, so a pack blows up a single 2-cost unit of its own tier; the bomber takes the same damage instead of 1000+. Health 6 to 9, speed 40 to 46.
 - Old Grizzlebeard (the coin event) has two eyes, one scarred shut, and a long grey beard.
 
+## v0.9.23
+- hydra redrawn: bigger, one smooth body, the far head low behind the middle one, idle / walk / attack loops where every neck lives on its own clock (js/units/dragons.js, art.js opts.live / opts.limp)
+- dragons, drakes, wyverns, dragon turtle, chimera, brood wyrm: one-body painter flesh(), no cut lines between tail, legs, torso and head
+- arms: the near arm and shoulder sit in front of everything and a little back on the trunk, the far arm behind body and face, at the front edge (goblins, orcs, humans, colossus, ent, elf riders, all demons)
+- trees and props in front of fences, walls and castle bases are drawn over them (terrain.js occluders)
+- roc T2/T3: collar fitted round the neck, new crest; phoenix T3: white-gold fire, no blue
+- gems float about the middle of their card (G.gemMid)
+- goblin bombers cost 2; the Spells button only shows when there are spells
+- option B: undead and demons in 8 directions (js/eight/undead.js)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

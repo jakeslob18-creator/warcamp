@@ -382,26 +382,36 @@
     const hr = 2.3 * u * (sp.headK || 1) * (sp.species === 'gob' ? 1.04 : 1.16);
     const hx = cx + (sp.species === 'gob' ? 0.8 : 1.3) * u + lean * 1.2 + (sp.headDX || 0) * u, hy = tTop - hr * (sp.species === 'gob' ? 0.82 : 0.8) + (sp.headDY || 0) * u;
     const sk = tones(sp.skin);
-    const shY = tTop + 1.45 * u, bsx = cx - tW * 0.34 + lean * 0.5, fsx = cx + tW * 0.16 + lean * 0.7;
+    const shY = tTop + 1.45 * u, bsx = cx + tW * 0.3 + lean * 0.75, fsx = cx - tW * 0.17 + lean * 0.5; // (seen a little from the front: the near shoulder sits back on the trunk, the far one at its front edge, behind it)
     const Gx = { P, u, b, T, pose, atk, sw, cx, fy, hipY, tTop, tH, tW, hx, hy, hr, sk, lean, shY, W, H, sp };
     // weapon + arm angles
-    let wa = atk === 1 ? -2.35 : atk === 2 ? 0.55 : -0.95 + sw * 0.22;
-    if (sp.wa) wa = sp.wa(atk, sw, wa, T);
+    let wa = atk === 1 ? -2.35 : atk === 2 ? 0.55 : -0.85 + sw * 0.22;
+    if (sp.wa) wa = sp.wa(atk, sw, wa, T); else if (!atk && sp.weapon && /greataxe/.test(sp.weapon(T) || '')) wa = -0.68 + sw * 0.16; // (a big head, carried clear of the face)
     if (blk) wa = blk === 2 ? -2.1 : -1.6; // blocking: blade lifted clear, behind the shield
     const wName = sp.weapon && sp.weapon(T), pole = /spear|lance|pike|pitchfork|trident|javelin|halberd|glaive/.test(wName || '');
     if (thr === 1) wa = pole ? -0.18 : -2.75; // cocked behind the head: a spear held level over the shoulder, anything else laid back
-    const armL = 5.2 * u * (sp.armK || 1), aw = 1.9 * u * b * (sp.armW || 1);
-    const armA = thr === 2 ? 0.2 : wa + 1.25;
-    // a near arm that would swing up across the face goes up beside the head instead, the hand behind the crown (raised: the head is drawn after it)
-    const raised = thr === 1 || (!thr && (atk === 1 || blk) && !!wName && !/bow|totem/.test(wName) && Math.sin(armA + 0.4) * 0.5 + Math.sin(armA - 0.3) * 0.52 < -0.28), both = wName === 'bigbomb', reach = raised && !thr ? (sp.species === 'gob' ? 1.4 : wName === 'mallet' ? 1.35 : 1) : 1; // (reach: over a big crown, so the fist and a short blade still show)
-    const eA = thr === 1 ? -2.75 : raised ? (both ? -1.75 : -2.2) : armA + 0.4, hA = thr === 1 ? -1.75 : raised ? (both ? -1.45 : -1.5) : armA - 0.3; // (a throw: elbow back at shoulder height, hand up behind the head; then whipped through to the front)
-    const ex = fsx + Math.cos(eA) * armL * 0.5 * reach, ey = shY + Math.sin(eA) * armL * 0.5 * reach;
-    const hxf = ex + Math.cos(hA) * armL * 0.52 * reach, hyf = ey + Math.sin(hA) * armL * 0.52 * reach;
-    let bA = atk === 1 ? 0.75 : atk === 2 ? 2.25 : Math.PI / 2 + 0.2 - sw * 0.55;
+    const armL = 6 * u * (sp.armK || 1), aw = 1.9 * u * b * (sp.armW || 1);
+    const armA = thr === 2 ? 0 : atk === 2 ? Math.min(0.55, wa + 1.25) : wa + 1.25;
+    // a near arm that would swing up across the face goes up past the back of the head instead, the hand behind the crown (raised)
+    const raised = thr === 1 || (!thr && (atk === 1 || blk) && !!wName && !/bow|totem/.test(wName) && Math.sin(armA + 0.4) * 0.5 + Math.sin(armA - 0.3) * 0.52 < -0.28), both = wName === 'bigbomb', reach = raised && !thr ? (sp.species === 'gob' ? 1.4 : wName === 'mallet' ? 1.35 : 1) : thr === 2 ? 1.12 : thr === 1 && pole ? 1.25 : 1; // (reach: over a big crown, so the fist and a short blade still show)
+    const eA = thr === 1 ? (pole ? -2.1 : -2.75) : raised ? (both ? -1.75 : -2.2) : armA + 0.4, hA = thr === 1 ? (pole ? -1.5 : -1.75) : raised ? (both ? -1.45 : -1.5) : armA - 0.3; // (a throw: elbow back at shoulder height, hand up behind the head; then whipped through to the front)
+    let ex = fsx + Math.cos(eA) * armL * 0.5 * reach, ey = shY + Math.sin(eA) * armL * 0.5 * reach;
+    let hxf = ex + Math.cos(hA) * armL * 0.52 * reach, hyf = ey + Math.sin(hA) * armL * 0.52 * reach;
+    let bA = atk === 1 ? 0.6 : atk === 2 ? 1.95 : Math.PI / 2 - 0.4 - sw * 0.55;
     if (sp.backArm) bA = sp.backArm(atk, sw, bA, T, pose);
     if (thr) bA = thr === 1 ? -0.5 : 2.35; // the other arm points the way, then swings back as the body turns through
-    const bex = bsx + Math.cos(bA + 0.25) * armL * 0.5, bey = shY + Math.sin(bA + 0.25) * armL * 0.5;
-    const bhx = bex + Math.cos(bA - 0.2) * armL * 0.5, bhy = bey + Math.sin(bA - 0.2) * armL * 0.5;
+    let bex = bsx + Math.cos(bA + 0.25) * armL * 0.5, bey = shY + Math.sin(bA + 0.25) * armL * 0.5;
+    let bhx = bex + Math.cos(bA - 0.2) * armL * 0.5, bhy = bey + Math.sin(bA - 0.2) * armL * 0.5;
+    // a chop or a lowered weapon never sinks into the ground: tilt it up until it clears the foot line
+    let wd = wa; if (wName && !pose.unarmed && thr !== 2 && Math.sin(wd) > 0.05) {
+      const sinks = (aa) => { const T2 = surf(W, HC); WEAP[wName](T2.P, hxf, hyf, aa, u, T, { swing: atk === 1 }); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
+      for (let n = 0; n < 14 && sinks(wd); n++) wd += Math.cos(wd) >= 0 ? -0.08 : 0.08; }
+    if (/greataxe/.test(wName || '') && !pose.unarmed && !thr) { // two hands on the haft: the far one higher up it
+      bhx = hxf + Math.cos(wd) * 2.7 * u; bhy = hyf + Math.sin(wd) * 2.7 * u; const dx = bhx - bsx, dy = bhy - shY, d = Math.hypot(dx, dy) || 1, m = Math.min(d, armL * 1.1), h = Math.sqrt(Math.max(0, armL * armL * 0.25 - m * m * 0.25));
+      bhx = bsx + dx / d * m; bhy = shY + dy / d * m; bex = (bsx + bhx) / 2 - dy / d * h * Math.sign(dx || 1); bey = (shY + bhy) / 2 + Math.abs(dx) / d * h; }
+    const bowy = wName === 'bow' && !pose.unarmed; if (bowy) { // the bow held out in the far hand, the near one at the string (drawn back to the chest; let go, it stays there)
+      const pull = atk ? 4 * u : 1.9 * u; hxf = bhx + 0.5 * u - Math.cos(wd) * pull; hyf = bhy - Math.sin(wd) * pull; const dx = hxf - fsx, dy = hyf - shY, d = Math.hypot(dx, dy) || 1, m = Math.min(d, armL * 0.98), h = Math.sqrt(Math.max(0, armL * armL * 0.25 - m * m * 0.25));
+      hxf = fsx + dx / d * m; hyf = shY + dy / d * m; ex = (fsx + hxf) / 2 - dy / d * h; ey = (shY + hyf) / 2 + dx / d * h; }
     Object.assign(Gx, { hand: [hxf, hyf], bhand: [bhx, bhy], wa, bA });
     const armCol = (side) => (sp.sleeve ? sp.sleeve(T, side) : null) || (side === 'back' ? sk.d : sk.b);
 
@@ -421,8 +431,8 @@
     };
     frontOf(P, tW * 0.54, (P2) => trunk(P2, Object.assign({}, Gx, { P: P2 })));
     // (turned: the arms hang a little out from the shoulders, so each hand and what it holds sits that much further out)
-    const two = w2h.test(wName || ''), oF = { out: two ? 0 : 0.4, root: [bsx, shY] }, oN = raised ? { z: 0.25 } : { out: two ? 0 : 0.4, root: [fsx, shY] }, dF = oF.out * Math.hypot(bhx - bsx, bhy - shY), dN = (oN.out || 0) * Math.hypot(hxf - fsx, hyf - shY); Gx.dF = dF;
-    // front to back: the far arm and what it holds, the far leg, what hangs on the back, the near leg, the trunk, the head, the near arm (or, raised, the near arm, then the head)
+    const two = w2h.test(wName || ''), oF = { out: two ? 0 : 0.4, root: [bsx, shY] }, oN = { out: two || raised ? 0 : 0.4, root: [fsx, shY] }, dF = oF.out * Math.hypot(bhx - bsx, bhy - shY), dN = (oN.out || 0) * Math.hypot(hxf - fsx, hyf - shY); Gx.dF = dF;
+    // back to front: the far arm and what it holds, the far leg, what hangs on the back, the near leg, the trunk, the head, and the near arm over everything
     mk(P, 'armF', oF);
     // back arm (+ off-hand weapon): shaded masses like the big beasts, the far side a step darker
     const bc = armCol('back'), QC = Math.min(1, 0.62 * u), arm = (x1, y1, x2, y2, x3, y3, col, q) => { const r = aw * 0.56;
@@ -433,6 +443,7 @@
     if (sp.armGear) sp.armGear(Gx, 'back', bsx, shY, bex, bey, bhx, bhy);
     mk(P, 'armF', { zp: dF }); fist(bhx, bhy, sk.d, 0);
     if (sp.backHold) { mk(P, 'glow', { z: -0.95, zp: dF }); sp.backHold(Gx); }
+    if (bowy) { mk(P, 'weaponF', Object.assign({ zp: dF }, WP.bow)); WEAP.bow(P, bhx, bhy, wd, u, T, { swing: atk === 1 }); }
     const w2 = sp.weapon2 && sp.weapon2(T);
     if (w2 && !pose.unarmed) { // the off-hand weapon keeps clear of the ground too
       let wd2 = bA - 1.25 + (atk ? 0 : -0.2);
@@ -463,7 +474,7 @@
     // head
     const drawHead = () => { (sp.species === 'orc' ? headOrc : sp.species === 'hob' ? headHob : headGob)(Gx, sp.face ? sp.face(T) : {});
       if (sp.headGear) { sp.headGear(Gx); if (Gx.eye && !(sp.masked && sp.masked(T))) eye2(P, ...Gx.eye); } }; // helms and caps: the eye still shows (masks keep their own)
-    if (!raised) drawHead(); // (the arm raised beside it: the head goes on after it)
+    drawHead();
     if (sp.front) { mk(P, 'saddle'); sp.front(Gx); }
     mk(P, 'armN', oN);
     // front arm + weapon
@@ -471,14 +482,10 @@
     arm(fsx, shY, ex, ey, hxf, hyf, fc, QC);
     if (sp.armGear) sp.armGear(Gx, 'front', fsx, shY, ex, ey, hxf, hyf);
     const wpn = wName;
-    if (wpn && !pose.unarmed && thr !== 2) { // (let fly: the hand is empty) // a chop or a lowered weapon never sinks into the ground: tilt it up until it clears the foot line
-      let wd = wa;
-      const sinks = (aa) => { const T2 = surf(W, HC); WEAP[wpn](T2.P, hxf, hyf, aa, u, T, { swing: atk === 1 }); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
-      if (Math.sin(wd) > 0.05) for (let n = 0; n < 14 && sinks(wd); n++) wd += Math.cos(wd) >= 0 ? -0.08 : 0.08;
-      mk(P, 'weaponN', Object.assign({ zp: dN }, raised ? { z: 0.25 } : null, WP[wpn])); WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 }); Gx.wd = wd;
+    if (wpn && !bowy && !pose.unarmed && thr !== 2) { // (let fly: the hand is empty)
+      mk(P, 'weaponN', Object.assign({ zp: dN }, WP[wpn])); WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 }); Gx.wd = wd;
     }
-    mk(P, 'armN', raised ? { z: 0.25 } : { zp: dN }); fist(hxf, hyf, sk.b, QC * 0.8);
-    if (raised) drawHead();
+    mk(P, 'armN', { zp: dN }); fist(hxf, hyf, sk.b, QC * 0.8);
     if (sp.after) { mk(P, 'glow', { z: 0.95 }); sp.after(Gx); }
     const c = finishS(S, (sp.seed || 5) + (pose.walk || 0) * 3 + T * 11 + atk * 17);
     // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor
@@ -487,9 +494,9 @@
     const joints = { neck: rl((cx + hx) / 2, tTop + 0.3 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr, tw: tW * 0.48, aw: aw * 0.48, lw: lw * 0.48,
       shF: rl(fsx, shY), elF: rl(ex, ey), haF: rl(hxf, hyf), shB: rl(bsx, shY), elB: rl(bex, bey), haB: rl(bhx, bhy),
       hipF: jhF, knF: jkF, ftF: jfF, hipB: jhB, knB: jkB, ftB: jfB };
-    if (Gx.wd != null) joints.wpn = { at: rl(hxf, hyf), dir: [Math.cos(Gx.wd), Math.sin(Gx.wd)], w: 0.7 * u };
+    if (Gx.wd != null) joints.wpn = { at: rl(hxf, hyf), dir: [Math.cos(Gx.wd), Math.sin(Gx.wd)], w: 0.7 * u }; if (bowy) joints.wpnB = { at: rl(bhx, bhy), dir: [Math.cos(wd), Math.sin(wd)], w: 0.7 * u };
     if (Gx.horns) joints.headX = Gx.horns.map(([x0, y0, x1, y1, w]) => [...rl(x0, y0), ...rl(x1, y1), w]);
-    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 }, hand: [hxf - cx, hyf - fy], joints };
+    return { c, ax: cx, ay: fy, h: fy - (hy - hr), face: { x: hx + hr * 0.25, y: hy + hr * 0.1, r: hr * 1.25 }, hand: bowy ? [bhx - cx, bhy - fy] : [hxf - cx, hyf - fy], joints };
   }
 
   // ---------- head-gear helpers ----------
@@ -626,10 +633,10 @@
         else { P.se(hx - hr * 0.05, hy - hr * 0.5, hr * 1.1, hr * 0.68, G.T >= 3 ? '#a82a24' : C.iron); P.r(hx - hr * 1.1, hy - hr * 0.3, hr * 2.2, Math.max(1, u * 0.6), G.T >= 3 ? C.gold : C.ironD);
           P.r(hx - hr * 0.9, hy - hr * 0.3, Math.max(1, u * 0.7), hr * 0.9, G.T >= 3 ? '#7a1a16' : C.ironD); // cheek guard
           if (G.T >= 3) P.p([[hx - hr * 0.9, hy - hr * 0.95], [hx - hr * 0.2, hy - hr * 1.9], [hx + hr * 0.5, hy - hr * 1.0]], '#e8d040'); } }, // crest
-      // the shield rides the back hand: carried at the side and a little behind, thrust out ahead of the body to block
-      backArm: (atk, sw, bA, T, pose) => (pose.block === 2 ? 0.05 : pose.block === 1 ? 0.55 : 2.05 - sw * 0.14 + (atk ? 0.2 : 0)),
+      // the shield rides the far hand: carried out ahead of the chest, thrust up and out to block
+      backArm: (atk, sw, bA, T, pose) => (pose.block === 2 ? 0.05 : pose.block === 1 ? 0.45 : 0.85 - sw * 0.12 + (atk === 2 ? 0.25 : 0)),
       armGear(G, side, sx, sy, ex, ey, hx, hy) { if (G.T >= 2 && side === 'front') gear.pauldron(G, sx, sy, G.T >= 3 ? '#a82a24' : C.iron, { r: 1.6, trim: G.T >= 3 ? C.gold : null });
-        if (side === 'back') hobShield(G, hx + (G.pose.block ? 1.5 : -1.0) * G.u, hy - (G.pose.block ? 0.2 : 1.0) * G.u); }, // on the far arm, so behind the body; held out past the chest to block. The fist (drawn next) grips its edge
+        if (side === 'back') hobShield(G, hx + (G.pose.block ? 1.5 : 0.7) * G.u, hy - (G.pose.block ? 0.2 : 0.5) * G.u); }, // on the far arm, so behind the body, and out past the chest. The fist (drawn next) grips its edge
       weapon: () => 'sword' },
 
     // ===== GOBLIN CHIEFTAIN: skull headdress + fur + skull totem → feather headdress, bone armour, war paint → grand feather crown, gold, glowing totem, banner =====
@@ -689,8 +696,8 @@
     // the King's royal archers: the Royal Goblin's tabard and kit, with a short bow
     goblin_archer: { H: 17, headK: 1.38, legK: 0.82, build: 0.84, species: 'gob', skin: '#78b240', lean: 0.2, seed: 147,
       face: (T) => ({ eye: '#ffe24a' }), legCol: (T) => (T >= 2 ? '#5a4632' : null), boot: (T) => (T >= 2 ? C.leatherD : null),
-      wa: (atk, sw) => (atk === 1 ? -0.35 : atk === 2 ? -0.25 : -0.9 + sw * 0.12),
-      backArm: (atk, sw, d) => (atk ? -0.1 : d),
+      wa: (atk, sw) => (atk === 1 ? -0.12 : atk === 2 ? -0.08 : 0.3 + sw * 0.08),
+      backArm: (atk, sw, d) => (atk ? -0.05 : 0.62 - sw * 0.12),
       back(G) { const { P, cx, tTop, tW, u, T } = G; P.r(cx - tW * 0.9, tTop - 0.6 * u, 1.8 * u, 4.6 * u, C.leather); for (let k = 0; k < (T >= 2 ? 3 : 2); k++) P.l(cx - tW * 0.75 + k * 0.5 * u, tTop - 0.2 * u, cx - tW * 0.9 + k * 0.5 * u, tTop - 2.2 * u, 1, k ? C.white : '#d83a2a'); }, // quiver
       torso(G) { const T = G.T, { P, cx, tTop, hipY, tW, u, lean } = G;
         if (T === 1) gear.rags(G, '#8a6a3c'); else gear.vest(G, C.leather, T >= 3);
@@ -831,7 +838,7 @@
     const bob = pose.walk ? Math.abs(Math.cos(pose.walk * Math.PI / 2)) * 0.8 * s : 0;
     const torsoTop = sy - 7.4 * s - bob, lean = atk === 2 ? 1.6 * s : atk === 1 ? -0.8 * s : 0.4 * s;
     const lc = T >= 2 ? '#4a3a2a' : sk.b, tc = T >= 3 ? C.steel : sk.b, Gr = { P, cx: sx, tTop: torsoTop, tH: sy - torsoTop, hipY: sy + 0.6 * s, tW: 5 * s, u: s * 0.92, lean, T, b: 1, sp: {} };
-    mk(P, 'armF', { z: -0.5 }); P.seg(sx - 1 * s + lean * 0.4, torsoTop + 1.8 * s, sx + 4.4 * s, sy - 1.6 * s, 1 * s, 0.75 * s, sk.d); // the far arm, down to the scruff
+    mk(P, 'armF', { z: -0.5 }); { const x0 = sx + 1.5 * s + lean * 0.7, y0 = torsoTop + 1.6 * s; P.seg(x0, y0, x0 + 2.2 * s, y0 + 2.2 * s, 1.1 * s, 0.9 * s, sk.d); P.seg(x0 + 2.2 * s, y0 + 2.2 * s, sx + 5.4 * s, sy - 1.2 * s, 0.95 * s, 0.75 * s, sk.d); } // the far arm, out past the chest and down to the scruff
     mk(P, 'legN', { z: 0.95, mirror: true }); P.seg(sx + 0.4 * s, sy - 0.2 * s, sx + 3 * s, sy + 1.6 * s, 1.45 * s, 1.1 * s, lc, 0.8); P.seg(sx + 3 * s, sy + 1.6 * s, sx + 1.8 * s, sy + 4.8 * s, 1.1 * s, 0.8 * s, lc, 0.8); P.mus(sx + 2.6 * s, sy + 5.2 * s, 1.5 * s, 0.85 * s, 0, T >= 2 ? C.leatherD : sk.b, 0.6);
     const trunk = (Gr) => { shadeShape(Gr, trunkPts(Gr), sk.b);
       if (T === 1) { gear.rags(Gr, '#7a5a34'); gear.belt(Gr, C.rope); } else if (T === 2) { gear.vest(Gr, C.leather, true); gear.belt(Gr, C.leatherD, C.iron); } else { gear.plate(Gr, '#a4adb8'); gear.belt(Gr, C.leatherD, C.gold); } };
@@ -842,9 +849,9 @@
     if (T >= 3) helm.horned(G2);
     if (T >= 2 && G2.eye) eye2(P, ...G2.eye); // the eye shows under the helm
     const wa = atk === 1 ? -0.9 : atk === 2 ? -0.05 : -0.35;
-    const shx = sx + 1.6 * s + lean * 0.8, shy = torsoTop + 1.4 * s, hx = shx + Math.cos(wa + 1.0) * 4.2 * s, hy = shy + Math.sin(wa + 1.0) * 4.2 * s;
+    const shx = sx - 0.9 * s + lean * 0.5, shy = torsoTop + 1.5 * s, hx = shx + Math.cos(wa * 0.8 + 0.85) * 5.6 * s, hy = shy + Math.sin(wa * 0.8 + 0.85) * 5.6 * s; // (the near shoulder: back on the trunk)
     const dN = 0.35 * Math.hypot(hx - shx, hy - shy); mk(P, 'armN', { z: 0.6, out: 0.35, root: [shx, shy] });
-    { const ax = (shx + hx) / 2 - 0.5 * s, ay = (shy + hy) / 2 + 0.9 * s, col = T >= 3 ? C.steelD : sk.b; P.seg(shx, shy, ax, ay, 1.15 * s, 0.95 * s, col, 0.8); P.seg(ax, ay, hx, hy, 1.05 * s, 0.8 * s, sk.b, 0.8); P.mus(shx, shy, 1.5 * s, 1.35 * s, 0, T >= 3 ? C.iron : sk.b, 0.6); }
+    { const ax = (shx + hx) / 2 - 0.4 * s, ay = (shy + hy) / 2 + 1.1 * s, col = T >= 3 ? C.steelD : sk.b; P.seg(shx, shy, ax, ay, 1.15 * s, 0.95 * s, col, 0.8); P.seg(ax, ay, hx, hy, 1.05 * s, 0.8 * s, sk.b, 0.8); P.mus(shx, shy, 1.5 * s, 1.35 * s, 0, T >= 3 ? C.iron : sk.b, 0.6); }
     mk(P, 'weaponN', { z: 0.6, zp: dN }); if (!pose.unarmed) WEAP.spear(P, hx, hy, wa, s * 1.05, T);
     mk(P, 'armN', { z: 0.6, zp: dN }); P.mus(hx, hy, 1.15 * s, 1.05 * s, 0, sk.b, 0.6);
     const c = finishS(S, 223 + (pose.walk || 0) * 3 + T * 7 + atk * 5);
@@ -1210,9 +1217,9 @@
     const furC = T >= 3 ? '#d8cdb6' : '#6e5a44', fur = tones(furC);
 
     // --- back arm (hangs long, knuckles near the knees) ---
-    const bsh = [UX(-6.6), UY(23.4)];
-    const bh = atk === 1 ? [UX(-13.5), UY(12)] : atk === 2 ? [UX(-8.5), UY(9.5)] : [UX(-11.4 - sw * 1.3), UY(8)];
-    const be = [(bsh[0] + bh[0]) / 2 - 2.4 * s, (bsh[1] + bh[1]) / 2 + 0.6 * s];
+    const bsh = [UX(7.6), UY(22.4)]; // (the far shoulder: at the front edge of the chest, behind it; its hand shows past the belly)
+    const bh = atk === 1 ? [UX(16.4), UY(12.5)] : atk === 2 ? [UX(12.6), UY(8)] : [UX(14 + sw * 1.2), UY(8.6)];
+    const be = [(bsh[0] + bh[0]) / 2 + 2.6 * s, (bsh[1] + bh[1]) / 2 - 0.4 * s];
     mk(P, 'armF', { out: 0.25, root: bsh }); P.limb(bsh[0], bsh[1], be[0], be[1], 5.4 * s, sk.d); P.limb(be[0], be[1], bh[0], bh[1], 4.6 * s, sk.d);
     P.se(bh[0], bh[1], 2.6 * s, 2.4 * s, sk.d); P.l(bh[0] - 1.4 * s, bh[1] + 1.2 * s, bh[0] + 1.6 * s, bh[1] + 1.1 * s, 1, sk.dd);
     if (T >= 3) { P.px(bh[0] + 0.6 * s, bh[1] + 0.2 * s, C.gold); P.px(bh[0] - 0.8 * s, bh[1] + 0.4 * s, C.gold); }
@@ -1241,7 +1248,7 @@
     P.p(loin, lt.b); P.clipP(loin, () => { P.l(HX(1), Y(10), HX(0), Y(3), 1.2 * s, lt.d); P.l(HX(-4), Y(10), HX(-4.6), Y(4), 1, lt.d); P.l(HX(5), Y(10), HX(5.5), Y(5), 1, lt.d); });
     if (T >= 2) for (const [u, v, r] of [[-8.6, 9.2, 1.5], [9.6, 9, 1.4], [-6.4, 7.4, 1.2]]) { P.se(HX(u), Y(v - bob), r * s, r * 0.9 * s, C.bone); P.px(HX(u - 0.35 * r), Y(v - bob), C.ink); P.px(HX(u + 0.35 * r), Y(v - bob), C.ink); }
     // --- chest and sloping shoulders ---
-    P.se(UX(-6.4), UY(23), 3.4 * s, 3 * s, sk.d); // the far shoulder, behind the chest
+    P.se(UX(-6.4), UY(23), 3.4 * s, 3 * s, sk.b); // the hunch of his back
     P.se(UX(0), UY(20.6), 9.4 * s, 6 * s, sk.b);
     // --- the belly: huge, pear-shaped, hanging over the loincloth; jiggles as he walks ---
     const jig = atk ? (atk === 2 ? 0.5 : -0.3) : (ph % 2 ? 0.5 : -0.3);
@@ -1268,13 +1275,13 @@
     }
     // --- the staff hand position for this pose ---
     let hand, a, Ld;
-    if (atk === 1) { hand = [X(1.8 + lean), UY(35.8)]; a = -2.5; Ld = 8 * s; } // hauled back over the shoulder: the fist up behind the crown, the staff clear of his face
-    else if (atk === 2) { hand = [X(18.5 + lean), UY(14.5)]; a = 0.3; Ld = 17 * s; } // the slam stops with the skull at the ground, not buried in it
-    else { hand = [X(17.6), UY(17.6 - bob * 0.3)]; a = -1.62 + sw * 0.03; Ld = (fy - 0.4 * s - hand[1]) / Math.max(0.3, -Math.sin(a)); }
+    if (atk === 1) { hand = [X(-2.6 + lean), UY(35.6)]; a = -2.5; Ld = 5 * s; } // hauled back over the shoulder: the fist up behind the crown, the staff clear of his face
+    else if (atk === 2) { hand = [X(16.4 + lean), UY(14.8)]; a = 0.3; Ld = 8 * s; } // the slam stops with the skull at the ground, not buried in it
+    else { hand = [X(16.2), UY(17.4 - bob * 0.3)]; a = -1.55 + sw * 0.03; Ld = (fy - 0.4 * s - hand[1]) / Math.max(0.3, -Math.sin(a)); }
     // --- front arm: thick, reaching forward to the staff (the fist is drawn over the staff later) ---
-    const fsh = [UX(5.2), UY(22.6)], fe = [(fsh[0] + hand[0]) / 2 + 0.4 * s, (fsh[1] + hand[1]) / 2 + 2 * s];
-    const zN = atk === 1 ? 0.12 : 0.85, dN = atk === 1 ? 0 : 0.45 * Math.hypot(hand[0] - fsh[0], hand[1] - fsh[1]); mk(P, 'armN', { z: zN, out: atk === 1 ? 0 : 0.45, root: fsh }); P.limb(fsh[0], fsh[1], fe[0], fe[1], 5.4 * s, sk.b); P.limb(fe[0], fe[1], hand[0], hand[1], 4.7 * s, sk.b);
-    P.e(fe[0] - 0.6 * s, fe[1] - 1.2 * s, 1.6 * s, 1 * s, sk.l); P.px(fe[0] + 0.8 * s, fe[1] - 0.4 * s, BLOT);
+    const fsh = atk === 1 ? [UX(-3.8), UY(23.6)] : [UX(-1.8), UY(22.4)], fe = atk === 1 ? [fsh[0] - 3 * s, (fsh[1] + hand[1]) / 2 + 0.6 * s] : [(fsh[0] + hand[0]) / 2 - 1.4 * s, (fsh[1] + hand[1]) / 2 + 2.4 * s];
+    const zN = 0.85, dN = atk === 1 ? 0 : 0.45 * Math.hypot(hand[0] - fsh[0], hand[1] - fsh[1]), drawArm = () => { mk(P, 'armN', { z: zN, out: atk === 1 ? 0 : 0.45, root: fsh }); P.se(fsh[0], fsh[1], 3.7 * s, 3.4 * s, sk.b); P.limb(fsh[0], fsh[1], fe[0], fe[1], 5.4 * s, sk.b); P.limb(fe[0], fe[1], hand[0], hand[1], 4.7 * s, sk.b);
+    P.e(fe[0] - 0.6 * s, fe[1] - 1.2 * s, 1.6 * s, 1 * s, sk.l); P.px(fe[0] + 0.8 * s, fe[1] - 0.4 * s, BLOT); };
     const hx = UX(7.4), hy = UY(30.2), hr = 5 * s, cy0 = hy - hr * 0.72, cw = hr * 1.0; let crownTop = cy0;
     const drawHead = () => {
     // --- fur collar (T2) / thick ermine mantle collar (T3) ---
@@ -1320,7 +1327,7 @@
       mk(P, 'hat', { zs: 9, t: hr * 1.1 }); P.e(hx + 0.4 * s, cy0 - 0.1 * s, 0.9 * s, 0.8 * s, '#e02040'); P.e(hx - cw * 0.6, cy0 - 0.1 * s, 0.6 * s, 0.6 * s, '#40c060'); P.e(hx + cw * 0.75, cy0 - 0.1 * s, 0.6 * s, 0.6 * s, '#3a6aff');
     }
     };
-    if (atk !== 1) drawHead(); // (wound up, the staff swings back past the far side of his face: the head goes on after it)
+    drawHead(); drawArm(); // (the near arm over everything)
     // --- the staff: gnarled wood, leather wraps, a horned ram skull and a dangling charm ---
     const Lu = (atk === 1 ? 17.5 : T >= 2 ? 21 : 20) * s, dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
     const bt = [hand[0] - dx * Ld, hand[1] - dy * Ld], tp = [hand[0] + dx * Lu, hand[1] + dy * Lu];
@@ -1355,7 +1362,6 @@
     for (let k = 0; k < 3; k++) P.l(hand[0] - 1.6 * s, hand[1] - 1 * s + k * 0.9 * s, hand[0] + 1.6 * s, hand[1] - 1.2 * s + k * 0.9 * s, 1, sk.d); // fingers round the wood
     if (T >= 3) { P.px(hand[0] + 0.8 * s, hand[1] - 0.2 * s, C.gold); P.px(hand[0] + 0.8 * s, hand[1] - 0.2 * s - 1, '#40c060'); P.px(hand[0] - 0.6 * s, hand[1] + 0.7 * s, C.gold); }
     mk(P, 'glow', { z: 0.85, zp: dN }); if (atk === 2) for (let k = 0; k < 6; k++) { const an = Math.PI + k * 0.45, r = (3 + k % 2) * s; P.px(tp[0] + Math.cos(an) * r + 2 * s, Math.min(fy - 1, tp[1] + 2.5 * s + Math.sin(an) * r * 0.4), k % 2 ? '#c8b896' : '#8e8068'); } // impact dust
-    if (atk === 1) drawHead();
     const c = finishS(S, 131 + ph * 3 + T * 11 + atk * 17, { noise: 0.03, grad: 0.05 });
     // where the body bends, for the ragdoll (js/ragdoll.js): canvas px from the feet; the planted staff hangs loose in the fist
     const rl = (x, y) => [x - cx0, y - fy], lgJ = (off, front) => { const step = (front ? 1 : -1) * sw * 2.2, lift = atk ? 0 : Math.max(0, (front ? 1 : -1) * sw) * 1.1;
@@ -1497,7 +1503,7 @@
     // --- common ---
     // v0.9.14: no longer ranged: they sprint in holding a big lit bomb and blow themselves up on contact (or when they're cut down)
     goblin_bombers: { name: 'Goblin Bombers', race: 'Goblins', cls: 'brawler', rarity: 'common', count: 3, hp: 9, atk: 3, armor: 0,
-      range: 6, speed: 46, aspd: 1.2, cost: 1, sprite: 'goblin_bomber', weapon: 'shank', foot: [2, 'boot'], passive: 'gob_bomber',
+      range: 6, speed: 46, aspd: 1.2, cost: 2, sprite: 'goblin_bomber', weapon: 'shank', foot: [2, 'boot'], passive: 'gob_bomber',
       ability: { id: 'gob_fuse', mana: 30, name: 'Short Fuse', desc: 'Each bomber runs in holding a big lit bomb and blows itself up on reaching an enemy, blasting everything nearby for heavy damage (a pack can blow up a tougher unit). Cut one down first and its bomb still goes off. Short Fuse: a sprint at +70% speed.',
         up: ['T2: A bigger blast that throws enemies off their feet.', 'T3: A barrel bomb: a huge blast that sets the ground alight.'] } },
     orc_axethrowers: { name: 'Orc Axe-Throwers', race: 'Orcs', cls: 'marksman', rarity: 'common', count: 2, hp: 16, atk: 3.5, armor: 5,

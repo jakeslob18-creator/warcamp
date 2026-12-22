@@ -335,7 +335,7 @@
   }
   A.register('vharzul', (pose, tier) => vharzulArt(pose, tier, false));
   A.register('vharzul2', (pose, tier) => vharzulArt(pose, tier, true));
-  G.Turn.set(['vharzul', 'vharzul2'], { max: 80 }); // (every part noted: js/turn.js)
+  G.Turn.set(['vharzul', 'vharzul2'], { max: 80, armF: { under: 2 }, weaponF: { under: 1 } }); // (every part noted: js/turn.js; under: the far arm never lies over head or chest)
 
   // ======================================================================================
   // THE CLAW (for the false-victory cinematic): obsidian talons over a palm of magma, seen from the front as it bursts

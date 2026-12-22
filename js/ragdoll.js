@@ -672,7 +672,7 @@ G.Ragdoll = (() => {
   }
   // the frame a body dies from: for upright bodies the walk frame with the legs furthest apart (each leg then shows whole)
   function pick(S, body) {
-    if (!S || !S.walk) return null; if (body !== 'biped') return S.walk[0];
+    if (!S || !S.walk) return null; if (S.limp) return S.limp(S); if (body !== 'biped') return S.walk[0]; // (limp: the hydra's necks go slack)
     let r = picks.get(S); if (r) return r;
     let best = S.walk[0], bs = -1;
     for (const f of S.walk) {

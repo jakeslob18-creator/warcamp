@@ -745,7 +745,7 @@
     const av = pose.atk && pose.atkVar ? pose.atkVar : null;
     const lunge = av ? (pose.atk === 2 ? 1 : -0.5) : pose.atk === 2 ? 3 : pose.atk === 1 ? -1.5 : 0, gy = 55, by = 37 - Math.abs(Math.cos(ph)) * 0.6, ox = lunge;
     const fur = '#b8884a', dk = '#80582a', lt = '#dab27a', mane = T >= 3 ? '#c8401a' : '#8a4a1e', manD = sh(mane, -0.3);
-    const scale = '#3a5a3a', scD = '#243a24', mem = '#5a3a3a';
+    const scale = '#3a5a3a', scD = '#243a24', mem = '#5a3a3a', T3plate = T >= 3;
     // wings (far)
     const wPts = (o2) => wing === 1 ? [[30 + o2, 28], [14 + o2, 2], [30 + o2, 6], [46 + o2, 0], [52 + o2, 12], [40 + o2, 28]]
       : wing === 2 ? [[30 + o2, 28], [10 + o2, 40], [24 + o2, 46], [38 + o2, 48], [48 + o2, 38], [40 + o2, 28]]
@@ -757,42 +757,51 @@
       P.e(wr[0], wr[1], 1.4, 1.4, C[2]); P.l(wr[0], wr[1], wr[0] + 1.6, wr[1] - 2.4, 0.9, BONE); };
     A.part(g, 'wingF', { root: wPts(-3 + ox)[0], out: wing ? 0.95 : 0.4 }); drawWing(wPts(-3 + ox), true);
     // dragon-headed tail
-    const drawTailHead = () => {
+    const drawTailHead = (over) => { // (over: a striking tail comes over the wings, but its root stays behind the rump)
       const tw = Math.sin(ph) * 2;
       let tx = 5 + ox + tw, ty = by - 18, tf = 1; // tail head; tf = 1: snout points back, -1: turned to strike forward
       if (av === 'tail') { // the tail rears up in an arch, then its head snaps forward over the back
         const up = pose.atk === 1; tx = up ? 12 + ox : 40 + ox; ty = up ? by - 31 : by - 21; tf = up ? 1 : -1;
-        const b0 = [15 + ox, by - 5.4], cp = [up ? 4 + ox : 14 + ox, by - 34];
-        for (let i = 0; i < 9; i++) { const t = i / 8, u = 1 - t; P.e(u * u * b0[0] + 2 * u * t * cp[0] + t * t * tx, u * u * b0[1] + 2 * u * t * cp[1] + t * t * ty, 2.6 - t * 1.1, 2.4 - t * 1, i % 2 ? scale : scD); }
-      } else for (let i = 0; i < 9; i++) { const t = i / 8; P.e(18 + ox - t * 12, by - 3 - t * 14 + Math.sin(t * 4) * 3 + tw * t, 2.6 - t * 1.1, 2.4 - t * 1, i % 2 ? scale : scD); }
+      }
       const TX = (d) => tx + d * tf, tOpen = av === 'tail' ? (pose.atk === 2 ? 3 : 0) : pose.atk ? 2 : 0;
-      for (let i = 0; i < 8; i++) { const t = i / 8, t2 = (i + 0.5) / 8, u = 1 - t2; let x, y; if (av === 'tail') { const up = pose.atk === 1, c0 = [up ? 4 + ox : 14 + ox, by - 34]; x = u * u * (15 + ox) + 2 * u * t2 * c0[0] + t2 * t2 * tx; y = u * u * (by - 5.4) + 2 * u * t2 * c0[1] + t2 * t2 * ty; } else { x = 18 + ox - t2 * 12; y = by - 3 - t2 * 14 + Math.sin(t2 * 4) * 3 + tw * t2; } P.e(x - 0.6, y - 0.6, 1.5 - t * 0.6, 1.3 - t * 0.5, '#5a8a52'); P.px(x + 1, y + 0.8, '#b8b070'); P.p([[x - 2 + t, y], [x - 4 + t, y - 1.6], [x - 1.4, y - 1.4]], scD); } // scales, belly plates, a spined crest
+      { const N = 10, pts = []; for (let i = 0; i <= N; i++) { const t = i / N, u = 1 - t, rr = 3.1 - t * 1.1; // one smooth serpent, growing out of the rump: its crest first, then hide and belly plates
+          if (av === 'tail') { const cp = [pose.atk === 1 ? 4 + ox : 14 + ox, by - 34]; pts.push([u * u * (17 + ox) + 2 * u * t * cp[0] + t * t * tx, u * u * (by - 3) + 2 * u * t * cp[1] + t * t * ty, rr]); }
+          else pts.push([18 + ox - t * 13 + tw * t * 0.6, by - 1.6 - t * 16.4 + Math.sin(t * 4) * 3 * (1 - t * 0.4) + tw * t * 0.4, rr]); }
+        for (let i = over ? 4 : 1; i < N; i++) { const p = pts[i], a = pts[i - 1], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, nx = dy / d, ny = -dx / d, sg = av === 'tail' ? 1 : -1, r = p[2]; // (its back is the outer side of the curl)
+          P.p([[p[0] - dx / d * 1.2, p[1] - dy / d * 1.2], [p[0] + nx * sg * (r + 2) - dx / d * 1.2, p[1] + ny * sg * (r + 2) - dy / d * 1.2], [p[0] + dx / d * 1.2, p[1] + dy / d * 1.2]], scD); }
+        const F = G.DRAGON_ART.flesh(g, new Set(), k), t0 = F.tube('t', pts, { flip: av !== 'tail', n: 3 }); F.build().light({ col: scale, belly: '#b8b070', vb: () => 0.42, seam: 2.8, rings: () => 0, tex: 1, step: 3, at: [ox, by] }); F.stamp((i) => F.D[i] < 0 && (!over || t0.S[F.idx(t0, i)] > 7)); }
       B.vol(tx, ty, 3.5, 2.8, 0, scale, { lo: -0.3, hi: 0.24 }); P.p([[TX(-1), ty - 1.5], [TX(-7), ty - 0.4], [TX(-6.6), ty + 1.4], [TX(-1), ty + 1.6]], scale);
       P.p([[TX(-1), ty + 1], [TX(-6), ty + 1.6 + tOpen], [TX(-1), ty + 2.6]], scD);
       P.px(TX(-2), ty - 0.8, '#ffd030'); P.l(TX(1.5), ty - 2, TX(3.4), ty - 4.4, 0.9, BONE);
     };
-    A.part(g, 'tail'); if (av !== 'tail') drawTailHead(); // a striking tail is drawn over the wings instead (below)
+    A.part(g, 'tail'); drawTailHead(false); // (a striking tail is drawn again over the wings, below)
     // legs (far)
-    const L = B.legs(gy, { z: 1.42 }), leg = (x, p, col, front, near) => (front ? L.fore(x, by + 1.6, p, col, near, { still, push: (near ? 0.6 : -2.4) + lunge * 0.4 }) : L.hind(x, by + 0.8, p, col, near, { still, push: (near ? -0.6 : 2.4) - lunge * 0.3 }));
-    A.part(g, 'legF'); leg(20 + ox, ph + Math.PI, dk, false, false); leg(40 + ox, ph, dk, true, false);
-    // lion body
-    A.part(g, 'body', { zs: 0.95 }); B.er(29 + ox, by - 0.2, 13, 6.2, -0.03, sh(fur, -0.28)); B.er(28.6 + ox, by - 1.4, 12.4, 5.2, -0.03, fur);
-    B.vol(37 + ox, by - 0.6, 9.8, 8.8, 0.08, fur, { lo: -0.28, hi: 0.12 }); // a deep chest, the flank tucked behind it
-    B.er(35 + ox, by + 5.6, 8, 2.1, -0.12, lt); B.er(25 + ox, by + 4, 6, 1.2, -0.12, sh(lt, -0.12)); B.er(28 + ox, by - 6, 9, 1.2, -0.04, lt);
-    for (let i = 0; i < 3; i++) B.arc(28.6 + i * 2.6 + ox, by + 1, 2.4, 4.6, 0.15, -0.9, 0.9, sh(fur, -0.18), 0.7); // ribs
+    const [, gq] = A.canvas(2, 2), L = beastKit(A.pen(gq), gq).legs(gy, { z: 1.42 }), joints = (x, p, col, front, near) => (front ? L.fore(x, by + 1.6, p, col, near, { still, push: (near ? 0.6 : -2.4) + lunge * 0.4 }) : L.hind(x, by + 0.8, p, col, near, { still, push: (near ? -0.6 : 2.4) - lunge * 0.3 }));
+    // (its body is one mass, painted by flesh() in js/units/dragons.js: each leg a single tapering limb from haunch or shoulder to paw, melted into the trunk)
+    const limb = ({ S, E, W, F }, front) => (front ? [[S[0] - 0.6, S[1] - 4, 5.4], [S[0] - 0.4, S[1] + 1, 5], [E[0], E[1], 3], [(E[0] + W[0]) / 2, (E[1] + W[1]) / 2, 2.4], [W[0], W[1], 1.8], [F[0], F[1], 1.7]]
+      : [[S[0] - 0.8, S[1] - 2.6, 5.7], [S[0] + 0.2, S[1] + 2, 5.4], [E[0], E[1], 3.2], [(E[0] + W[0]) / 2, (E[1] + W[1]) / 2, 2.4], [W[0], W[1], 1.7], [F[0], F[1], 1.6]]);
+    const paw = ({ F }, col) => { const z = 1.42, x = F[0], y = F[1]; B.er(x + 0.9 * z, y, 2.05 * z, 1.15 * z, 0, sh(col, -0.3)); B.er(x + 0.7 * z, y - 0.25 * z, 1.8 * z, 0.85 * z, 0, sh(col, -0.04)); P.l(x + 1.5 * z, y - 0.4 * z, x + 1.7 * z, y + 0.5 * z, 0.45 * z, sh(col, -0.4)); for (let i = 0; i < 2; i++) P.l(x + (2.1 + i * 0.6) * z, y + (0.1 + i * 0.25) * z, x + (2.9 + i * 0.5) * z, y + (0.6 + i * 0.1) * z, 0.55 * z, BONE); };
+    const JF = [joints(20 + ox, ph + Math.PI, dk, false, false), joints(40 + ox, ph, dk, true, false)], JN = [joints(22 + ox, ph, fur, false, true), joints(42 + ox, ph + Math.PI, fur, true, true)], fopt = { relief: 0.7, tex: 0, seam: 0, at: [ox, by] };
+    A.part(g, 'legF'); { const F = G.DRAGON_ART.flesh(g, new Set(), k); JF.forEach((j, i) => { paw(j, dk); F.tube('l', limb(j, i === 1), { n: 3 }); }); F.build().light(Object.assign({ col: dk }, fopt)); F.stamp((i) => F.D[i] < 0); }
+    const FB = G.DRAGON_ART.flesh(g, new Set(), k), trunk = FB.tube('t', [[17.6 + ox, by - 1.4, 5], [22 + ox, by - 1.2, 6.3], [29 + ox, by - 0.8, 6.5], [36.6 + ox, by - 1, 8.2], [43 + ox, by - 2.6, 7.6], [49 + ox, by - 5, 6]], { n: 3 }), LG = JN.map((j, i) => FB.tube('l', limb(j, i === 1), { z: 1.4, melt: [7, 14], k: 3.4, n: 3 }));
+    FB.build().light(Object.assign({ col: fur, belly: lt, vb: (q) => (q < 6 ? 2 : 0.62) }, fopt));
+    A.part(g, 'body', { zs: 0.95 }); FB.stamp((i) => { const j = FB.idx(trunk, i); return FB.D[i] < 0 && j >= 0 && trunk.sd[j] < 4 * k; }, 1);
     strokes(P, R, 30 + ox, by - 1, 14, 6, dk, 22, 1.8);
     if (T >= 2) { P.l(28 + ox, by - 3, 32 + ox, by + 2, 0.9, '#d48c8c'); P.l(30 + ox, by - 3.4, 34 + ox, by + 1.4, 0.9, '#d48c8c'); }
     if (T >= 3) { P.p([[21.4 + ox, by - 6.4], [42 + ox, by - 9.6], [44.4 + ox, by - 3.2], [22.8 + ox, by - 1.2]], STEEL_D); for (let i = 0; i < 5; i++) { const x = 22 + i * 4 + ox, y = by - 6 - i * 0.62; P.p([[x, y], [x + 3.7, y - 0.6], [x + 4.4, y + 3.8], [x + 0.9, y + 4.2]], STEEL); P.p([[x, y], [x + 3.7, y - 0.6], [x + 3.9, y + 0.6], [x + 0.2, y + 1.2]], '#e4eaf2'); P.l(x + 0.9, y + 4.2, x + 4.4, y + 3.8, 0.7, GOLD); } for (let i = 0; i < 5; i++) spikes(P, [[25 + i * 4 + ox, by - 6.6 - i * 0.6, -1.8]], '#e8ecf2', 2.6); }
     // near legs
-    A.part(g, 'legN'); leg(22 + ox, ph, fur, false, true); strokes(P, R, 21.4 + ox, by, 4, 5, dk, 8, 1.7); strokes(P, R, 20.4 + ox, by - 3, 3, 2, lt, 4, 1.4); leg(42 + ox, ph + Math.PI, fur, true, true);
+    A.part(g, 'legN'); for (const j of JN) paw(j, fur); LG.forEach((l) => FB.stamp((i) => FB.inside(l, i) && (l.S[FB.idx(l, i)] > 6 || !T3plate), 3)); strokes(P, R, 21.4 + ox, by, 4, 5, dk, 8, 1.7); strokes(P, R, 20.4 + ox, by - 3, 3, 2, lt, 4, 1.4);
     // near wing
     A.part(g, 'wingN', { root: wPts(4 + ox)[0], out: wing ? 0.95 : 0.4 }); drawWing(wPts(4 + ox), false);
-    A.part(g, 'tail'); if (av === 'tail') drawTailHead();
+    A.part(g, 'tail'); if (av === 'tail') drawTailHead(true);
     // goat head rising from the back
     const gx = 37 + ox + (av === 'goat' ? (pose.atk === 1 ? -2.5 : 5) : 0), gyy = by - 16 + (av === 'goat' ? (pose.atk === 1 ? -3 : 3) : pose.atk === 1 ? 1 : 0); // the goat head rears, then butts forward
     A.part(g, 'flat', { t: 0.7 }); const into = () => { g.save(); g.translate(gx, by - 5); g.scale(1.22, 1.16); g.translate(-gx, -(by - 5)); }; into(); // (marks are made outside the stretch: reading the canvas inside one can shift an edge by a hair)
     P.p([[gx - 7.2, by - 5], [gx - 2.8, gyy + 0.6], [gx + 2.8, gyy + 2], [gx + 1.8, by - 5]], '#1e1814'); P.e(gx + 1.2, gyy, 4.3, 3.9, '#1e1814'); // a dark contour, so the goat stands off the wing
     g.restore(); A.part(g, 'neck', { zs: 1.1 }); into(); P.p([[gx - 6.4, by - 5], [gx - 2, gyy + 1], [gx + 2, gyy + 2], [gx + 1, by - 5]], '#6a6458'); P.p([[gx - 6, by - 5], [gx - 2, gyy + 1], [gx + 0.6, gyy + 2], [gx - 1.4, by - 5]], '#9a9486'); for (let i = 0; i < 4; i++) B.tufts([[gx - 1.2 - i * 0.9, gyy + 4 + i * 2, 1.9, 2.4]], i % 2 ? '#c4bfb0' : '#7a7466', 0.8);
+    P.p([[gx - 5.4, by - 8.4], [gx - 9.6, by - 3.4], [gx + 3.6, by - 3.4], [gx + 1, by - 8.4]], '#7f796c'); P.p([[gx - 5.2, by - 8.4], [gx - 8.4, by - 3.8], [gx - 1.6, by - 3.8], [gx - 0.6, by - 8.4]], '#9a9486'); // the neck widens into the lion's back, its hair hanging over the lion's
+    for (let i = 0; i < 9; i++) B.tufts([[gx - 9.4 + i * 1.55, by - 4.2 + (i % 2) * 0.5, 1.9 - i * 0.08, 2.6 + (i % 3) * 0.7]], i > 5 ? '#6f695c' : i % 2 ? '#8f897b' : '#9a9486', 0.95);
+    if (!T3plate) for (let i = 0; i < 8; i++) B.tufts([[gx - 8.8 + i * 1.7, by - 1.6 + (i % 2) * 0.6, -1.7 + (i % 3) * 0.2, 2.6]], fur, 0.7);
     g.restore(); A.part(g, 'head'); into(); B.vol(gx + 1, gyy, 3.4, 3, 0.1, '#a49e90', { lo: -0.3, hi: 0.2 }); P.p([[gx + 2, gyy - 1.4], [gx + 6.8, gyy + 0.6], [gx + 6.4, gyy + 2.6], [gx + 2, gyy + 2.6]], '#8a8476'); P.p([[gx + 2, gyy - 1.4], [gx + 6.8, gyy + 0.6], [gx + 6.4, gyy + 1.6], [gx + 2, gyy + 1.4]], '#b8b2a4'); P.px(gx + 6.2, gyy + 1, '#2a2420'); P.p([[gx - 1, gyy - 0.4], [gx - 3.8, gyy + 0.8], [gx - 0.8, gyy + 1]], '#7a7466');
     const hornL = T >= 2 ? 1.3 : 1;
     g.restore(); A.part(g, 'horn', { z: 0, zp: 2.2 * k }); into(); { const h3 = [[gx + 0.6, gyy - 2], [gx - 1.6 * hornL, gyy - 4.8 * hornL], [gx - 4.4 * hornL, gyy - 4.2 * hornL], [gx - 5.2 * hornL, gyy - 1 * hornL]]; for (const [w, d, cc] of [[2.6, 0, '#1e1814'], [1.7, 0, '#6a5642'], [0.8, -0.4, '#b89c78']]) for (let i = 0; i < 3; i++) P.l(h3[i][0] + d, h3[i][1] + d, h3[i + 1][0] + d, h3[i + 1][1] + d, w - i * w * 0.12, cc); } // ridged horns curling back

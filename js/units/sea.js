@@ -387,42 +387,45 @@
     const s0 = atk ? 0 : Math.sin(ph * PI / 2), c0 = atk ? 0.5 : Math.abs(Math.cos(ph * PI / 2)), fy = Hh - 3;
     const cx = 60 * k + (atk === 2 ? 2 * k : 0), heave = (atk === 1 ? -0.8 : atk === 2 ? 0.8 : c0 * 1.2 - 0.6) * k; // the shell rises as the legs push
     const X = (x) => cx + x * k, Y = (y) => fy - heave - y * k, F = (y) => fy - y * k, pt = (x, y) => [X(x), Y(y)];
-    const skin = C.skin, skinD = sh(skin, -0.26), OL = (col) => sh(col, -0.64), mixP = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const skin = C.skin, OL = (col) => sh(col, -0.64), mixP = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     const poly = (pp, col, q = 0) => P.poly(pp, col, q);
     // a limb, neck or tail as one smooth tube: contour, shadow, base and a lit back laid along the whole length (no beads)
     const tube = (pts, rs, col, q = 0.7) => { const run = (kr, off, cl, add = 0) => { for (let i = 0; i < pts.length - 1; i++) { const r1 = rs[i], r2 = rs[i + 1]; P.cap(pts[i][0] - r1 * off, pts[i][1] - r1 * off * 1.1, pts[i + 1][0] - r2 * off, pts[i + 1][1] - r2 * off * 1.1, r1 * kr + add, r2 * kr + add, cl); } };
       if (q) run(1, 0, OL(col), q); run(1, 0, sh(col, -0.34)); run(0.78, 0.16, col); run(0.3, 0.46, sh(col, 0.2)); };
     const bez = (a, b, d, n) => { const o = []; for (let i = 0; i <= n; i++) { const t = i / n; o.push([a[0] * (1 - t) * (1 - t) + 2 * b[0] * t * (1 - t) + d[0] * t * t, a[1] * (1 - t) * (1 - t) + 2 * b[1] * t * (1 - t) + d[1] * t * t]); } return o; };
+    // hide: limbs, tail and neck are painted as one smooth body, no contour between the masses (flesh(), js/units/dragons.js)
+    const flesh = (parts, opt) => { const F = G.DRAGON_ART.flesh(g, new Set(), K); F.t = parts.map(([pts, rs, o]) => F.tube('t', pts.map((p, i) => [p[0], p[1], rs[i]]), o)); F.build().light(Object.assign({ tex: 0.9, step: 4.4, th: [-0.1, 0.2, 0.5, 0.86], at: [cx, fy] }, opt)); return F; };
+    const c32 = (cc) => { const p = A.hex(cc); return (0xff000000 | (p[2] << 16) | (p[1] << 8) | p[0]) >>> 0; };
     // ---- a leg: a heavy scaled forearm bent at the elbow, ending in a broad webbed paddle with claws. phs: where it is in the stride
     const limb = (x, y, reach, back, phs, col, size, q) => { const st = atk ? (back ? -1.2 : atk === 2 ? 3 : -1) : phs * 4.2, lift = atk ? 0 : Math.max(0, Math.cos(ph * PI / 2 + (phs === s0 ? 0 : PI))) * 0.9;
       const sh0 = [X(x), Y(y)], wr = [X(x + reach + st), F(3.4 * size + lift)], el = [X(x + reach * 0.42 + st * 0.45 + (back ? -3.4 : 2.6) * size), F(8.6 * size + lift * 0.6)];
-      tube([sh0, mixP(sh0, el, 0.6), el, wr], [5.9 * size * k, 5.3 * size * k, 4 * size * k, 2.9 * size * k], col, q);
-      if (q) { const m = mixP(sh0, el, 0.42), v = mixP(el, wr, 0.4); P.er(m[0] - 1.2 * size * k, m[1] - 1.4 * size * k, 2.9 * size * k, 1.5 * size * k, back ? -0.7 : 0.75, sh(col, 0.2)); P.curve(m[0] + 2.8 * size * k, m[1] - 2.6 * size * k, m[0] + 3.6 * size * k, m[1] + 1.4 * size * k, m[0] + 0.4 * size * k, m[1] + 3.8 * size * k, px * 1.4, sh(col, -0.44)); P.curve(el[0] - 2.4 * size * k, el[1] - 1.4 * size * k, el[0] - 0.4 * size * k, el[1] + 1.2 * size * k, el[0] + 2.6 * size * k, el[1] + 0.2 * size * k, px * 1.3, sh(col, -0.44)); P.er(v[0], v[1] - 1.2 * size * k, 2 * size * k, 0.9 * size * k, 0.4, sh(col, 0.16)); } // shoulder, the crease of the elbow, forearm
       const d = back ? 0.86 : 1, wx = wr[0], wy = wr[1]; // the paddle: a web between four toes, each with a claw
       const toes = [[6.6 * d, 3.1], [8.4 * d, 1.9], [8.6 * d, 0.7], [6.6 * d, -0.1]].map(([a, b]) => [wx + a * size * k, F(b * size + lift)]);
-      poly([[wx - 2.6 * size * k, wy - 1.6 * size * k], [wx + 1.6 * size * k, wy - 2.6 * size * k], ...toes, [wx - 1.8 * size * k, F(-0.1 + lift)], [wx - 3.4 * size * k, F(1.4 * size + lift)]], sh(col, -0.16), q * 0.9);
-      for (let i = 0; i < 4; i++) { const [tx, ty] = toes[i]; P.l(wx + 0.6 * k, wy + (i - 1.2) * 0.7 * k, tx - 0.5 * k, ty, 1.5 * size * k, i < 2 ? sh(col, 0.12) : col); P.p([[tx - 0.5 * k, ty - 0.8 * size * k], [tx + 2.3 * size * k, ty + 0.5 * size * k], [tx - 0.4 * k, ty + 0.7 * size * k]], i < 3 ? '#efe4c6' : '#c8bc9c'); }
-      for (let i = 0; i < 5; i++) { const t = 0.12 + i * 0.19, [mx, my] = t < 0.5 ? mixP(sh0, el, t * 2) : mixP(el, wr, t * 2 - 1); P.curve(mx - 1.9 * size * k, my + (i % 2) * 0.8 * k, mx - 0.2 * k, my + 1.8 * size * k, mx + 2 * size * k, my + 0.2 * k, px, sh(col, -0.34)); } }; // rows of scales, creased at the bends
+      poly([[wx - 1.6 * size * k, wy - 1.6 * size * k], [wx + 1.6 * size * k, wy - 2.6 * size * k], ...toes, [wx - 1.8 * size * k, F(-0.1 + lift)], [wx - 3.4 * size * k, F(1.4 * size + lift)]], sh(col, -0.16), q * 0.9);
+      const fl = flesh([[[sh0, mixP(sh0, el, 0.55), el, mixP(el, wr, 0.55), wr, [wx + 2.6 * size * k, wy + 0.9 * size * k]], [6.2, 5.4, 4.3, 3.5, 2.9, 1.7].map((r) => r * size * k)]], { col });
+      fl.stamp((i) => fl.D[i] < 0); // (shoulder to wrist in one, running out over the web of the foot)
+      for (let i = 0; i < 4; i++) { const [tx, ty] = toes[i]; P.l(wx + 2.2 * size * k, wy + (i - 0.6) * 0.7 * k, tx - 0.5 * k, ty, 1.5 * size * k, i < 2 ? sh(col, 0.06) : col); P.p([[tx - 0.5 * k, ty - 0.8 * size * k], [tx + 2.3 * size * k, ty + 0.5 * size * k], [tx - 0.4 * k, ty + 0.7 * size * k]], i < 3 ? '#efe4c6' : '#c8bc9c'); }
+    };
     // ---- far side, in shadow
     A.part(g, 'legF', { z: -0.7 }); limb(-17, 11.5, -5.5, true, -s0, sh(skin, -0.34), 0.88, 0); limb(24, 12.5, 6.5, false, -s0, sh(skin, -0.34), 0.94, 0);
     // ---- the tail: thick, ringed and ridged, ending in a fin
     A.part(g, 'tail', { zs: 1 }); { const tw = s0 * 1.6, tp = bez(pt(-24, 12), pt(-40, 8 + tw * 0.4), pt(-49, 13 + tw), 9), tr = tp.map((_, i) => (6.2 - 4.9 * Math.pow(i / 9, 0.8)) * k), [ex, ey] = tp[9];
       poly([[ex + 2.5 * k, ey - 1 * k], [ex - 1.4 * k, ey - 6.6 * k], [ex - 3.6 * k, ey - 3 * k], [ex - 6.2 * k, ey - 3.2 * k], [ex - 4.4 * k, ey + 0.4 * k], [ex - 4.6 * k, ey + 3.4 * k], [ex + 1.6 * k, ey + 1.8 * k]], sh(C.rim, -0.12), 0.7); for (const [a, b] of [[-1.2, -5.6], [-5.2, -2.8], [-3.9, 2.6]]) P.l(ex + 1.4 * k, ey, ex + a * k, ey + b * k, px * 1.2, sh(C.rim, 0.28));
       for (let i = 1; i < 8; i++) { const [x, y] = tp[i], r = tr[i], hgt = (4.6 - i * 0.35) * k; P.p([[x + 1.8 * k, y - r * 0.7], [x - 1.7 * k, y - r - hgt], [x - 2.2 * k, y - r * 0.7]], OL(C.spike)); P.p([[x + 1.4 * k, y - r * 0.7], [x - 1.4 * k, y - r - hgt + 0.9 * k], [x - 1.7 * k, y - r * 0.7]], i % 2 ? C.spike : sh(C.spike, -0.12)); }
-      tube(tp, tr, skin); for (let i = 1; i < 9; i++) { const [x, y] = tp[i], r = tr[i]; P.curve(x + 0.3 * k, y - r * 0.9, x - 1.6 * k, y, x + 0.4 * k, y + r * 0.9, px, sh(skin, -0.36)); }
-      for (let i = 0; i < 8; i++) { const [x, y] = tp[i], [x2, y2] = tp[i + 1]; P.l(x, y + tr[i] * 0.72, x2, y2 + tr[i + 1] * 0.72, tr[i] * 0.34, sh(C.belly, -0.18)); } }
+      const ft = flesh([[tp.slice().reverse(), tr.slice().reverse()]], { col: skin, belly: C.belly, vb: () => 0.42, seam: 4.6 * k, cut: 0.9, rings: () => 1.2 }); ft.stamp((i) => ft.D[i] < 0); }
     // ---- the neck: a thick S out of the shell's mouth. The head is drawn back (atk 1), lunging (atk 2) or swaying with the stride
     const hd = atk === 1 ? pt(36, 37) : atk === 2 ? [X(50), F(22)] : pt(43 + s0 * 1.2, 27 + c0), ha = atk === 1 ? -0.3 : atk === 2 ? 0.12 : 0.02 + s0 * 0.03, jw = atk === 1 ? 0.3 : atk === 2 ? 0.62 : 0.03;
     A.part(g, 'neck', { zs: 1 }); const np = bez(pt(20, 15), atk === 1 ? pt(41, 17) : atk === 2 ? [X(35), F(14.5)] : pt(37, 14.5), [hd[0] - 2 * k, hd[1] + 1.5 * k], 10), nr = np.map((_, i) => (9 - 3.4 * (i / 10)) * k);
     const nn = (i) => { const a = np[Math.max(0, i - 1)], b = np[Math.min(10, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / L, -(b[0] - a[0]) / L]; }; // toward the neck's back
     { const tips = []; for (let i = 2; i <= 10; i++) { const [nx, ny] = nn(i), r = nr[i], hgt = (i % 2 ? 2.2 : 5.2 - Math.abs(i - 6) * 0.35) * k; tips.push([np[i][0] + nx * (r + hgt) - 1.6 * k, np[i][1] + ny * (r + hgt)]); } // a webbed crest down the nape
       poly([...tips, [np[10][0], np[10][1]], [np[5][0], np[5][1]], [np[2][0], np[2][1]]], sh(C.rim, -0.1), 0.7); for (let i = 2; i <= 10; i += 2) P.l(np[i][0], np[i][1], tips[i - 2][0], tips[i - 2][1], px * 1.4, sh(C.rim, 0.32)); }
-    tube(np, nr, skin);
-    for (let i = 1; i < 10; i++) { const [nx, ny] = nn(i), r = nr[i], [x, y] = np[i], [x2, y2] = np[i + 1], [mx, my] = nn(i + 1), r2 = nr[i + 1], q = (o, w) => [o[0], o[1], w]; void q; // overlapping throat plates
-      P.p([[x - nx * r * 0.35, y - ny * r * 0.35], [x - nx * r * 0.98, y - ny * r * 0.98], [x2 - mx * r2 * 0.98, y2 - my * r2 * 0.98], [x2 - mx * r2 * 0.35, y2 - my * r2 * 0.35]], i % 2 ? C.belly : sh(C.belly, -0.1)); P.l(x - nx * r * 0.32, y - ny * r * 0.32, x - nx * r * 0.98, y - ny * r * 0.98, px * 1.1, sh(C.belly, -0.45)); }
-    for (let i = 1; i < 10; i += 1) { const [nx, ny] = nn(i), r = nr[i], [x, y] = np[i]; P.curve(x + nx * r * 0.8, y + ny * r * 0.8, x + 1.4 * k, y, x - nx * r * 0.2, y - ny * r * 0.2, px, sh(skin, -0.3)); } // folds of loose hide
+    const hk = k * 1.35, [hx, hy] = hd, ch = Math.cos(ha), shh = Math.sin(ha), R2 = (p, q) => [hx + (p * ch - q * shh) * hk, hy + (p * shh + q * ch) * hk];
+    // the neck, its throat plates, the back of the skull and the hinge of the jaw, all one
+    const nf = flesh([[np, nr], [[R2(-2.6, -0.8), R2(0.6, -2.1), R2(4.4, -1.4)], [3.7 * hk, 4.3 * hk, 3.1 * hk], { k: 1.4 }], [[R2(-2.6, 1.6), R2(1, 1.9 + jw * 1.2), R2(4, 2.4 + jw * 3.4)], [2 * hk, 2.2 * hk, 1.7 * hk], { k: 1.6 }]], { col: skin, belly: C.belly, vb: () => 0.26, seam: 3.7 * k, cut: 0.9 });
+    const onNeck = (i, e) => { const j = nf.idx(nf.t[0], i); return j >= 0 && nf.t[0].sd[j] < 1.5 && nf.t[0].S[j] < nf.t[0].L - e; };
+    nf.stamp((i) => nf.D[i] < 0 && onNeck(i, 1.5 * hk));
     // ---- near hind leg, then the shell over it all
-    A.part(g, 'legN', { z: 0.7 }); limb(-20, 11, -5, true, s0, skinD, 0.96, 0.7);
+    A.part(g, 'legN', { z: 0.7 }); limb(-20, 11, -5, true, s0, sh(skin, -0.12), 0.96, 0.7); limb(25, 11.5, 7.4, false, s0, skin, 1.12, 0.7); // (both come out from under the rim of the shell)
     A.part(g, 'body', { zs: 1.2 });
     { const b0 = []; for (let i = 0; i <= 12; i++) { const a = i / 12 * PI; b0.push([X(-Math.cos(a) * 30), Y(10.5 - Math.sin(a) * 6)]); } poly(b0, sh(C.belly, -0.34), 0.7); for (let i = 1; i < 7; i++) P.l(X(-30 + i * 8.6), Y(11), X(-28.5 + i * 8.2), Y(6), px * 1.2, sh(C.belly, -0.55)); // the plastron, in the shell's shadow
       P.er(X(0), Y(11.5), 31 * k, 2.8 * k, 0, sh(C.shell, -0.72)); }
@@ -456,28 +459,27 @@
       for (const [dx, dy] of [[0.2, -8.6], [4.2, -7], [-2.6, -8.6]]) P.e(x + dx * q * k, y + dy * k, 0.8 * k, 0.8 * k, '#ffc4cc'); A.part(g, 'body', { zs: 1.2 }); }
     for (const [a, len] of [[-0.56, 7], [-0.2, 5], [0.3, 6.4], [0.62, 5]]) { const [x, y] = [X(36 * a), Y(rimY(a) - 2)]; P.curve(x, y, x - 1.6 * k, y + len * 0.5 * k, x - (0.4 - s0 * 1.2) * k, y + len * k, 1.7 * k, '#24481f'); P.curve(x - 0.2 * k, y, x - 1.8 * k, y + len * 0.5 * k, x - (0.6 - s0 * 1.2) * k, y + len * 0.92 * k, 0.8 * k, '#5a9a3e'); } // weed trailing off the rim
     // ---- the head, in front of the shell: a long horned skull with a hooked beak. (p, q): forward and down from its root
-    const hk = k * 1.35, [hx, hy] = hd, ch = Math.cos(ha), shh = Math.sin(ha), R2 = (p, q) => [hx + (p * ch - q * shh) * hk, hy + (p * shh + q * ch) * hk], cj = Math.cos(jw), sj = Math.sin(jw), J = (p, q) => { const a = p + 1.5, b = q - 1; return R2(a * cj - b * sj - 1.5, a * sj + b * cj + 1); };
+    const cj = Math.cos(jw), sj = Math.sin(jw), J = (p, q) => { const a = p + 1.5, b = q - 1; return R2(a * cj - b * sj - 1.5, a * sj + b * cj + 1); };
     const hp = (pp, col, q = 0, M = R2) => poly(pp.map(([a, b]) => M(a, b)), col, q), hl = (a, b, d, e, w, col, M = R2) => { const p1 = M(a, b), p2 = M(d, e); P.l(p1[0], p1[1], p2[0], p2[1], w, col); };
     const horn = (pp, r0, col) => { const o = bez(R2(...pp[0]), R2(...pp[1]), R2(...pp[2]), 8); tube(o, o.map((_, i) => Math.max(0.3 * hk, r0 * hk * (1 - i / 8.6))), col, 0.6); for (let i = 1; i < 6; i++) { const r = r0 * hk * (1 - i / 8.6); P.l(o[i][0] - 0.2 * k, o[i][1] - r * 0.9, o[i][0] + 0.5 * k, o[i][1] + r * 0.9, px, sh(col, -0.34)); } };
     A.part(g, 'horn', { z: 0.4 }); if (T >= 2) horn([[-3.6, -1.6], [-7.6, -2], [-10.6, -5.2]], 1.25, sh(C.horn, -0.14));
     A.part(g, 'ear', { z: 0, zp: 3.4 * hk * K, t: 0.8, out: 0.7, root: R2(-2.5, 0) }); { const w = [[-2, -3], [-7.8, -4.2], [-7, -1.8], [-10, -0.4], [-7.6, 1.2], [-8.4, 4.4], [-4.8, 3.6], [-2, 4]]; hp(w, sh(C.rim, -0.16), 0.6); for (const [a, b] of [[-7.4, -3.9], [-9.5, -0.4], [-8, 4.1]]) hl(-2.4, 0.4, a, b, px * 1.4, sh(C.rim, 0.34)); } // a webbed frill at the jaw's hinge
-    A.part(g, 'head', { zs: 1.1 });
+    A.part(g, 'head', { zs: 1.1 }); nf.stamp((i) => { if (nf.D[i] >= 0) return false; if (!onNeck(i, 1.5 * hk)) return true; const a = nf.idx(nf.t[1], i), b = nf.idx(nf.t[2], i); return (a >= 0 && nf.t[1].sd[a] < 0) || (b >= 0 && nf.t[2].sd[b] < 0); }, 3);
+    g.save(); g.beginPath(); [[1.4, -40], [1.4, -5.6], [2.6, -2], [3, 1], [4.6, 3], [4.6, 40], [60, 40], [60, -40]].forEach(([a, b], i) => { const p = R2(a, b); if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.clip(); // (the face, from behind the eye on: no line where it meets the neck)
     if (jw > 0.15) { hp([[-1, 1.2], [6, 0.6], [12.6, 0.4], ...[[11.4, 1.4], [5, 2.4], [-1, 2.6]].map(([a, b]) => { const m = J(a, b), dx = (m[0] - hx) / hk, dy = (m[1] - hy) / hk; return [dx * ch + dy * shh, -dx * shh + dy * ch]; })], '#4a0e1e'); hp([[1, 2.2], [6, 1.2], [9.6, 1], [10.4, 1.9], [6, 2.4], [1, 3]], '#c04a5e', 0, J); }
     hp([[-3.4, 0.4], [1, 1.5], [6, 1.5], [10.6, 0.8], [12.6, 0.2], [12.8, 1.7], [10.4, 3.5], [5, 4.5], [0, 4.4], [-3.4, 3]], sh(skin, -0.3), 0.7, J); hp([[-2.6, 0.9], [1, 1.9], [6, 1.9], [10.6, 1.1], [12, 0.8], [11.4, 1.9], [6, 2.9], [0, 3.1]], sh(skin, -0.06), 0, J); hp([[0, 3.6], [6, 3.2], [10.8, 2.2], [10, 3.3], [5, 4.3], [0.6, 4.2]], sh(C.belly, -0.12), 0, J);
     for (let i = 0; i < 5; i++) hp([[3 + i * 1.9, 1.5 - i * 0.1], [3.6 + i * 1.9, -0.1 - i * 0.12], [4.3 + i * 1.9, 1.45 - i * 0.1]], '#f6f0dc', 0, J); // lower teeth
     if (T >= 2) for (const [a, l] of [[8.6, 4], [6.4, 3]]) { const p1 = J(a, 3.8), p2 = J(a - 1.6, 3.8 + l); P.curve(p1[0], p1[1], p1[0], (p1[1] + p2[1]) / 2, p2[0] + s0 * k, p2[1], 1.2 * k, sh(C.rim, 0.05)); } // barbels under the chin
     const skull = [[-4.8, 2], [-5.6, -1.6], [-4, -5], [-0.6, -6.7], [2.6, -6.2], [5, -4.6], [8.4, -4.5], [11.8, -3.7], [14, -1.7], [14.8, 0.8], [14.3, 2.6], [13, 1], [10.6, 1.1], [6, 1.8], [1, 2.2]];
     hp(skull, sh(skin, -0.34), 0.75); hp(skull.map(([a, b]) => [a * 0.95 - 0.25, b * 0.86 - 0.62]), skin); hp([[-3.8, -4.4], [-0.6, -6.1], [2.4, -5.7], [4.8, -4.2], [8.4, -4.1], [11.4, -3.4], [12.8, -2.2], [8.6, -3], [4.6, -3], [0, -4.2]], sh(skin, 0.2)); // the lit crown and bridge of the snout
-    { const [mx, my] = R2(-1.6, -0.5); P.mus(mx, my, 3.5 * hk, 3 * hk, ha - 0.2, sh(skin, 0.02), 0, 0.2); } // the jaw muscle
     hp([[11.4, 0.6], [13, -2.4], [14, -1.7], [14.8, 0.8], [14.3, 2.6], [13, 1]], sh(C.horn, -0.2)); hp([[12.4, -1.4], [13.2, -2.1], [14.3, 0.4], [13.6, 0.6]], sh(C.horn, 0.15)); // the beak
     for (let i = 0; i < 5; i++) hp([[2.6 + i * 2, 1.7 - i * 0.16], [3.3 + i * 2, 3.4 - i * 0.16], [4 + i * 2, 1.6 - i * 0.16]], i % 2 ? '#f6f0dc' : '#e2d8ba'); // upper teeth over the lip
-    hl(0.6, 1.9, 11.6, 0.9, px * 1.3, sh(skin, -0.5)); hp([[10.6, -3.9], [10.9, -6.6], [12.4, -3.3]], C.horn, 0.45); { const [nx, ny] = R2(11.9, -1.9); P.e(nx, ny, 0.7 * k, 0.5 * k, '#0e1412'); }
+    hl(2.8, 1.8, 11.6, 0.9, px * 1.3, sh(skin, -0.5)); hp([[10.6, -3.9], [10.9, -6.6], [12.4, -3.3]], C.horn, 0.45); { const [nx, ny] = R2(11.9, -1.9); P.e(nx, ny, 0.7 * k, 0.5 * k, '#0e1412'); }
     for (const [a, b] of [[6.4, -1.2], [8, -0.6], [7.4, -2.2], [9.4, -1.8], [5, -0.2]]) { const [x, y] = R2(a, b); P.px(x, y, sh(skin, -0.32)); }
+    g.restore();
     const [ex0, ey0] = R2(3.7, -2.9); G.Sculpt.eyeM(g, 4.4 * hk * K); P.er(ex0, ey0, 1.75 * hk, 1.15 * hk, ha + 0.15, '#0e0c0e'); P.er(ex0 + 0.1 * hk, ey0 + 0.05 * hk, 1.3 * hk, 0.85 * hk, ha + 0.15, C.eye); P.r(ex0 + 0.1 * hk, ey0 - 0.8 * hk, Math.max(px, 0.42 * hk), 1.6 * hk, '#140c10');
     A.part(g, 'head', { zs: 1.1 }); hp([[-0.8, -4.6], [2.2, -7.2], [6.9, -4], [6.3, -3.2], [1.4, -4]], sh(skin, -0.36), 0.4); hp([[-0.6, -4.9], [2.2, -7], [6.4, -4.1], [2, -5]], sh(skin, 0.26)); // a heavy brow, shading the eye
     A.part(g, 'horn', { z: 0.4 }); horn([[-1.6, -5], [-7, -6.4], [-12.4, -12]], 1.9, C.horn); // the great swept-back horn
-    // ---- near foreleg, over the rim
-    A.part(g, 'legN', { z: 0.7 }); limb(20.5, 11, 6.5, false, s0, skin, 1.04, 0.7);
     A.finish(c, { seed: 610 + T * 19 + ph * 3 + atk * 13, noise: 0.06, outline: '#0a1410' });
     glow(c, ex0 + 0.1 * hk, ey0, 2.2 * hk, C.eye, T >= 3 ? 0.6 : 0.35);
     if (C.lum) for (const [a, b] of [[-0.33, 0.6], [0, 0.4], [0.43, 0.42]]) { const [x, y] = S(a, b); glow(c, x, y, 2.6 * k, C.lum, 0.32); }

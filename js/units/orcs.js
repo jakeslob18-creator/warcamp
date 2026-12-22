@@ -359,25 +359,32 @@
     const hr = 2.3 * u * (sp.headK || 1) * (sp.species === 'gob' ? 1.04 : 1.16);
     const hx = cx + (sp.species === 'gob' ? 0.8 : 1.3) * u + lean * 1.2 + (sp.headDX || 0) * u, hy = tTop - hr * (sp.species === 'gob' ? 0.82 : 0.8) + (sp.headDY || 0) * u;
     const sk = tones(sp.skin);
-    const shY = tTop + 1.45 * u, bsx = cx - tW * 0.34 + lean * 0.5, fsx = cx + tW * 0.16 + lean * 0.7;
+    const shY = tTop + 1.45 * u, bsx = cx + tW * 0.3 + lean * 0.75, fsx = cx - tW * 0.17 + lean * 0.5; // (seen a little from the front: the near shoulder sits back on the trunk, the far one at its front edge, behind it)
     const Gx = { P, u, b, T, pose, atk, sw, cx, fy, hipY, tTop, tH, tW, hx, hy, hr, sk, lean, shY, W, H, sp };
     // weapon + arm angles
-    let wa = atk === 1 ? -2.35 : atk === 2 ? 0.55 : -0.95 + sw * 0.22;
-    if (sp.wa) wa = sp.wa(atk, sw, wa, T);
+    let wa = atk === 1 ? -2.35 : atk === 2 ? 0.55 : -0.85 + sw * 0.22;
+    if (sp.wa) wa = sp.wa(atk, sw, wa, T); else if (!atk && sp.weapon && /greataxe/.test(sp.weapon(T) || '')) wa = -0.68 + sw * 0.16; // (a big head, carried clear of the face)
     const wName = sp.weapon && sp.weapon(T), pole = /spear|lance|pike|pitchfork|trident|javelin|halberd|glaive/.test(wName || '');
     if (thr === 1) wa = pole ? -0.18 : -2.75; // cocked behind the head: a spear held level over the shoulder, anything else laid back
-    const armL = 5.2 * u * (sp.armK || 1), aw = 1.9 * u * b * (sp.armW || 1);
-    const armA = thr === 2 ? 0.2 : wa + 1.25;
-    // a near arm that would swing up across the face goes up beside the head instead, the hand behind the crown (raised: the head is drawn after it)
-    const raised = thr === 1 || (!thr && (atk === 1) && !!wName && !/bow|totem/.test(wName) && Math.sin(armA + 0.4) * 0.5 + Math.sin(armA - 0.3) * 0.52 < -0.28), both = wName === 'bigbomb', reach = raised && !thr ? (sp.species === 'gob' ? 1.4 : wName === 'mallet' ? 1.35 : 1) : 1; // (reach: over a big crown, so the fist and a short blade still show)
-    const eA = thr === 1 ? -2.75 : raised ? (both ? -1.75 : -2.2) : armA + 0.4, hA = thr === 1 ? -1.75 : raised ? (both ? -1.45 : -1.5) : armA - 0.3; // (a throw: elbow back at shoulder height, hand up behind the head; then whipped through to the front)
+    const armL = 6 * u * (sp.armK || 1), aw = 1.9 * u * b * (sp.armW || 1);
+    const armA = thr === 2 ? 0 : atk === 2 ? Math.min(0.55, wa + 1.25) : wa + 1.25;
+    // a near arm that would swing up across the face goes up past the back of the head instead, the hand behind the crown (raised)
+    const raised = thr === 1 || (!thr && (atk === 1) && !!wName && !/bow|totem/.test(wName) && Math.sin(armA + 0.4) * 0.5 + Math.sin(armA - 0.3) * 0.52 < -0.28), both = wName === 'bigbomb', reach = raised && !thr ? (sp.species === 'gob' ? 1.4 : wName === 'mallet' ? 1.35 : 1) : thr === 2 ? 1.12 : thr === 1 && pole ? 1.25 : 1; // (reach: over a big crown, so the fist and a short blade still show)
+    const eA = thr === 1 ? (pole ? -2.1 : -2.75) : raised ? (both ? -1.75 : -2.2) : armA + 0.4, hA = thr === 1 ? (pole ? -1.5 : -1.75) : raised ? (both ? -1.45 : -1.5) : armA - 0.3; // (a throw: elbow back at shoulder height, hand up behind the head; then whipped through to the front)
     const ex = fsx + Math.cos(eA) * armL * 0.5 * reach, ey = shY + Math.sin(eA) * armL * 0.5 * reach;
     const hxf = ex + Math.cos(hA) * armL * 0.52 * reach, hyf = ey + Math.sin(hA) * armL * 0.52 * reach;
-    let bA = atk === 1 ? 0.75 : atk === 2 ? 2.25 : Math.PI / 2 + 0.2 - sw * 0.55;
+    let bA = atk === 1 ? 0.6 : atk === 2 ? 1.95 : Math.PI / 2 - 0.4 - sw * 0.55;
     if (sp.backArm) bA = sp.backArm(atk, sw, bA, T);
     if (thr) bA = thr === 1 ? -0.5 : 2.35; // the other arm points the way, then swings back
-    const bex = bsx + Math.cos(bA + 0.25) * armL * 0.5, bey = shY + Math.sin(bA + 0.25) * armL * 0.5;
-    const bhx = bex + Math.cos(bA - 0.2) * armL * 0.5, bhy = bey + Math.sin(bA - 0.2) * armL * 0.5;
+    let bex = bsx + Math.cos(bA + 0.25) * armL * 0.5, bey = shY + Math.sin(bA + 0.25) * armL * 0.5;
+    let bhx = bex + Math.cos(bA - 0.2) * armL * 0.5, bhy = bey + Math.sin(bA - 0.2) * armL * 0.5;
+    // a chop or a lowered weapon never sinks into the ground: tilt it up until it clears the foot line
+    let wd = wa; if (wName && !pose.unarmed && thr !== 2 && Math.sin(wd) > 0.05) {
+      const sinks = (aa) => { const T2 = surf(W, HC); WEAP[wName](T2.P, hxf, hyf, aa, u, T, { swing: atk === 1 }); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
+      for (let n = 0; n < 14 && sinks(wd); n++) wd += Math.cos(wd) >= 0 ? -0.08 : 0.08; }
+    if (/greataxe/.test(wName || '') && !pose.unarmed && !thr) { // two hands on the haft: the far one higher up it
+      bhx = hxf + Math.cos(wd) * 2.7 * u; bhy = hyf + Math.sin(wd) * 2.7 * u; const dx = bhx - bsx, dy = bhy - shY, d = Math.hypot(dx, dy) || 1, m = Math.min(d, armL * 1.1), h = Math.sqrt(Math.max(0, armL * armL * 0.25 - m * m * 0.25));
+      bhx = bsx + dx / d * m; bhy = shY + dy / d * m; bex = (bsx + bhx) / 2 - dy / d * h * Math.sign(dx || 1); bey = (shY + bhy) / 2 + Math.abs(dx) / d * h; }
     Object.assign(Gx, { hand: [hxf, hyf], bhand: [bhx, bhy], wa, bA });
     const armCol = (side) => (sp.sleeve ? sp.sleeve(T, side) : null) || (side === 'back' ? sk.d : sk.b);
 
@@ -397,8 +404,8 @@
     };
     frontOf(P, tW * 0.54, (P2) => trunk(P2, Object.assign({}, Gx, { P: P2 })));
     // (turned: the arms hang a little out from the shoulders, so each hand and what it holds sits that much further out)
-    const two = w2h.test(wName || ''), oF = { out: two ? 0 : 0.4, root: [bsx, shY] }, oN = raised ? { z: 0.25 } : { out: two ? 0 : 0.4, root: [fsx, shY] }, dF = oF.out * Math.hypot(bhx - bsx, bhy - shY), dN = (oN.out || 0) * Math.hypot(hxf - fsx, hyf - shY); Gx.dF = dF;
-    // front to back: the far arm and what it holds, the far leg, what hangs on the back, the near leg, the trunk, the head, the near arm (or, raised, the near arm, then the head)
+    const two = w2h.test(wName || ''), oF = { out: two ? 0 : 0.4, root: [bsx, shY] }, oN = { out: two || raised ? 0 : 0.4, root: [fsx, shY] }, dF = oF.out * Math.hypot(bhx - bsx, bhy - shY), dN = (oN.out || 0) * Math.hypot(hxf - fsx, hyf - shY); Gx.dF = dF;
+    // back to front: the far arm and what it holds, the far leg, what hangs on the back, the near leg, the trunk, the head, and the near arm over everything
     mk(P, 'armF', oF);
     // back arm (+ off-hand weapon): shaded masses like the big beasts, the far side a step darker
     const bc = armCol('back'), QC = Math.min(1, 0.62 * u), arm = (x1, y1, x2, y2, x3, y3, col, q) => { const r = aw * 0.56;
@@ -439,7 +446,7 @@
     // head
     const drawHead = () => { (sp.species === 'orc' ? headOrc : sp.species === 'hob' ? headHob : headGob)(Gx, sp.face ? sp.face(T) : {});
       if (sp.headGear) { sp.headGear(Gx); if (Gx.eye && !(sp.masked && sp.masked(T))) eye2(P, ...Gx.eye); } }; // helms and caps: the eye still shows (masks keep their own)
-    if (!raised) drawHead(); // (the arm raised beside it: the head goes on after it)
+    drawHead();
     if (sp.front) { mk(P, 'saddle'); sp.front(Gx); }
     mk(P, 'armN', oN);
     // front arm + weapon
@@ -448,15 +455,9 @@
     if (sp.armGear) sp.armGear(Gx, 'front', fsx, shY, ex, ey, hxf, hyf);
     const wpn = wName;
     if (wpn && !pose.unarmed && thr !== 2) { // (let fly: the hand is empty)
-      // a chop or a lowered weapon never sinks into the ground: if any of it would land below the foot line, tilt it up
-      // (toward level, on whichever side it points) a little at a time until it clears
-      let wd = wa;
-      const sinks = (aa) => { const T2 = surf(W, HC); WEAP[wpn](T2.P, hxf, hyf, aa, u, T, { swing: atk === 1 }); const y0 = Math.max(0, fy - 1), d = T2.g.getImageData(0, y0, W, HC - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
-      if (Math.sin(wd) > 0.05) for (let n = 0; n < 14 && sinks(wd); n++) wd += Math.cos(wd) >= 0 ? -0.08 : 0.08;
-      mk(P, 'weaponN', Object.assign({ zp: dN }, raised ? { z: 0.25 } : null, WP[wpn])); WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 }); Gx.wd = wd;
+      mk(P, 'weaponN', Object.assign({ zp: dN }, WP[wpn])); WEAP[wpn](P, hxf, hyf, wd, u, T, { swing: atk === 1 }); Gx.wd = wd;
     }
-    mk(P, 'armN', raised ? { z: 0.25 } : { zp: dN }); fist(hxf, hyf, sk.b, QC * 0.8);
-    if (raised) drawHead();
+    mk(P, 'armN', { zp: dN }); fist(hxf, hyf, sk.b, QC * 0.8);
     if (sp.after) { mk(P, 'glow', { z: 0.95 }); sp.after(Gx); }
     const c = finishS(S, (sp.seed || 5) + (pose.walk || 0) * 3 + T * 11 + atk * 17);
     // where the body bends, for the ragdoll (js/ragdoll.js): relative to the feet anchor
@@ -556,10 +557,10 @@
     const bob = pose.walk ? Math.abs(Math.cos(pose.walk * Math.PI / 2)) * 0.7 * s : 0;
     const lean = (strike ? 1.8 : wind ? -1.0 : 0.6) * s;
     const tH = 7.6 * s, tW = 5.4 * s, hipY = sy - bob, tTop = hipY - tH;
-    const shY = tTop + 1.3 * s, bsx = sx - tW * 0.28 + lean * 0.5, fsx = sx + tW * 0.3 + lean * 0.8;
+    const shY = tTop + 1.3 * s, bsx = sx + tW * 0.3 + lean * 0.8, fsx = sx - tW * 0.17 + lean * 0.5, hx0 = sx + tW * 0.24 + lean * 0.8; // (the near shoulder back on the trunk, the far one at its front edge; hx0: what the near hand's reach is counted from)
     const armDark = T >= 3 ? '#26242a' : sk.d, armCol = T >= 3 ? '#3e3c44' : sk.b;
     // behind the body: back gear, then the far arm reaching forward to the reins (darker)
-    const rein = [sx + 5.8 * s + lean * 0.5, hipY - 2.2 * s], bel = [bsx + 2.4 * s, shY + 3.4 * s];
+    const rein = [sx + 5.8 * s + lean * 0.5, hipY - 2.2 * s], bel = [bsx + 2.1 * s, shY + 2.8 * s];
     mk(P, 'armF', { z: -0.55 }); P.seg(bsx, shY, bel[0], bel[1], 1.15 * s, 0.95 * s, armDark); P.seg(bel[0], bel[1], rein[0], rein[1], 1.05 * s, 0.75 * s, armDark);
     P.e(rein[0], rein[1], 0.95 * s, 0.95 * s, sk.dd);
     mk(P, 'saddle'); if (o.back) o.back({ P, s, sx, tTop, tW, lean, T, ph: (pose.walk || 0) + (pose.wing || 0) * 1.5 });
@@ -583,26 +584,25 @@
     const drawHead = () => {
     headOrc(Gh, { scar: T >= 2, bigTusks: T >= 2, eye: T >= 3 ? '#ffb030' : '#ff3a24' });
     if (T === 1) helm.topknot(Gh, '#1e1a16'); else if (T === 2) helm.goggles(Gh); else helm.skull(Gh); };
-    const cocked = o.thrower && wind; if (!cocked) drawHead(); // (a javelin cocked back goes behind the head)
+    drawHead();
     // near arm + weapon
     let hand, wa;
     if (o.thrower) {
-      if (strike) { hand = [fsx + 5.2 * s, shY + 0.8 * s]; wa = 0.2; }
-      else if (wind) { hand = [fsx - 1.6 * s, shY - 3.8 * s]; wa = -0.1; }
-      else { hand = [fsx + 2.4 * s, shY + 3 * s]; wa = -1.2; }
+      if (strike) { hand = [hx0 + 4.6 * s, shY + 0.8 * s]; wa = 0.2; }
+      else if (wind) { hand = [fsx - 1.4 * s, shY - 6.4 * s]; wa = -0.1; } // (over the crown)
+      else { hand = [hx0 + 2 * s, shY + 3 * s]; wa = -1.2; }
     } else {
-      if (strike) { hand = [fsx + 4.6 * s, shY + 1.8 * s]; wa = 0.08; }
-      else if (wind) { hand = [fsx - 0.6 * s, shY + 0.6 * s]; wa = -0.55; }
-      else { hand = [fsx + 2.2 * s, shY + 3 * s]; wa = -0.75; }
+      if (strike) { hand = [hx0 + 4.2 * s, shY + 1.8 * s]; wa = 0.08; }
+      else if (wind) { hand = [fsx + 0.8 * s, shY + 1.8 * s]; wa = -0.55; }
+      else { hand = [hx0 + 1.9 * s, shY + 3 * s]; wa = -0.75; }
     }
-    const el = [(fsx + hand[0]) / 2 + (wind ? -0.8 : 0.5) * s, (shY + hand[1]) / 2 + (wind ? -0.6 : 1.3) * s];
+    const el = [(fsx + hand[0]) / 2 + (wind ? -1.7 : -0.3) * s, (shY + hand[1]) / 2 + (wind ? 0.5 : 1.3) * s];
     const ao = o.still ? 0 : 0.35, dN = 0.35 * Math.hypot(hand[0] - fsx, hand[1] - shY) * (o.still ? 0 : 1); mk(P, 'armN', { z: 0.62, out: ao, root: [fsx, shY] });
     P.seg(fsx, shY, el[0], el[1], 1.25 * s, 1 * s, armCol, 0.8); P.seg(el[0], el[1], hand[0], hand[1], 1.15 * s, 0.85 * s, armCol, 0.8); P.mus(fsx, shY, 1.6 * s, 1.45 * s, 0, armCol, 0.7);
     if (T === 2) gear.bracer(Gt, el[0], el[1], hand[0], hand[1], C.leatherD, true);
     if (T >= 3) gear.pauldron(Gt, fsx, shY, '#3e3c44', { r: 1.7, spikes: 3, spikeCol: '#6a6872', trim: '#8a1a1a' });
     mk(P, 'weaponN', { z: 0.62, zp: dN }); if (!pose.unarmed && !(o.thrower && strike)) WEAP[o.weapon || 'spear'](P, hand[0], hand[1], wa, s, T);
     mk(P, 'armN', { z: 0.62, zp: dN }); P.mus(hand[0], hand[1], 1.2 * s, 1.1 * s, 0, T >= 3 ? '#3e3c44' : sk.b, 0.6);
-    if (cocked) drawHead();
     return { rein, head: { x: Gh.hx, y: Gh.hy, r: Gh.hr }, top: Gh.hy - Gh.hr * 2.1 };
   }
 

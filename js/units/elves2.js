@@ -117,8 +117,11 @@
     P.m('neck', { zs: 1 });
     V.seg([cx + 3.4 * s, B - 1.2 * s], [hx - 0.8 * s, hy + 0.8 * s], 3.4 * s, 2.2 * s, pal.neck, true);
     V.tufts([[cx + 3.4 * s, B + 0.4 * s, 1.6, 2 * s], [cx + 5 * s, B + 0.1 * s, 1.3, 1.9 * s], [cx + 6.2 * s, B - 0.9 * s, 1, 1.7 * s], [cx + 1.6 * s, B - 0.6 * s, 2, 2 * s]], sh(pal.neck, -0.06), 0.9 * s); // the ruff, ragged over the breast
+    if (o.collar) { P.m('neck', { zs: 1.08, zp: 0.4 }); o.collar({ n0: [cx + 3.4 * s, B - 1.2 * s], r0: 3.4 * s, n1: [hx - 0.8 * s, hy + 0.8 * s], r1: 2.2 * s }); } // (round the neck, under the head and the near wing)
     P.m('head', { zs: 1 }); V.vol(hx, hy, hr, hr * 0.92, 0, pal.head, { lo: -0.28, hi: 0.2 }); V.vol(hx + 0.4 * s, hy + 0.9 * s, hr * 0.62, hr * 0.5, 0.1, sh(pal.head, 0.06), { lo: -0.16, hi: 0 }); // cheek
-    if (o.crest) for (let i = 0; i < o.crest; i++) { const a = -2.5 - i * 0.18; P.l(hx - 1.2 * s, hy - 1.4 * s, hx - 1.2 * s + Math.cos(a) * (3.6 + i * 0.6) * s, hy - 1.4 * s + Math.sin(a) * (3.6 + i * 0.6) * s, 1.1 * s, i % 2 ? pal.crest : sh(pal.crest, 0.2)); }
+    if (o.crest) for (let i = o.crest - 1; i >= 0; i--) { // the crest: long feathers laid back over the nape, each tapering to its own tip, a dark edge between them
+      const a = -2.86 - i * 0.17, L = (4.9 - i * 0.45) * s, x0 = hx - (0.5 + i * 0.42) * s, y0 = hy - (2 - i * 0.42) * s, ux = Math.cos(a), uy = Math.sin(a), qx = -uy, qy = ux, tip = [x0 + ux * L, y0 + uy * L - 0.7 * s], f = (w) => [[x0 + qx * w, y0 + qy * w], [x0 + ux * L * 0.55 + qx * w, y0 + uy * L * 0.55 + qy * w], tip, [x0 + ux * L * 0.55 - qx * w, y0 + uy * L * 0.55 - qy * w], [x0 - qx * w, y0 - qy * w]];
+      P.p(f(1.05 * s), sh(pal.crest, -0.45)); P.p(f(0.72 * s), i % 2 ? sh(pal.crest, -0.12) : pal.crest); P.l(x0, y0, x0 + ux * L * 0.6, y0 + uy * L * 0.6, 0.45, sh(pal.crest, 0.35)); }
     P.p([[hx - 1 * s, hy - 1.5 * s], [hx + 2.4 * s, hy - 1.3 * s], [hx + 1.8 * s, hy - 0.6 * s], [hx - 0.6 * s, hy - 0.7 * s]], sh(pal.head, -0.38)); // brow ridge
     const open = atk === 1 && o.screech;
     P.e(hx + 2.4 * s, hy - 0.2 * s, 1 * s, 1 * s, pal.cere); // cere
@@ -149,7 +152,7 @@
       Q.dot(at(0.8, 0.3), X1, ey, 1, 1, '#140c10'); Q.dot(at(0.8 + 0.95 / (r * K), 0.35), X1, ey, 1, 1, '#ffffff'); Q.dot(at(0.8 + 1.95 / (r * K), 0.3), X1, ey, 1, 1, skin); });
     // back to front: the far arm with the bow it holds out (string drawn), a far leg, cloak and quiver, the near wing or leg, the
     // trunk, the head, the near arm with what it holds
-    const armTo = (a, b, w, col, near) => { const e = B.ik(a, b, 3 * r, 2.9 * r, -1); if (near) { B.cap(a, e, w + 0.4 * r, w + 0.3 * r, OUT(col)); B.cap(e, b, w + 0.3 * r, w + 0.1 * r, OUT(col)); } B.seg(a, e, w, w * 0.9, col, near); B.seg(e, b, w * 0.9, w * 0.72, T >= 2 && near ? C.metal : sh(col, -0.08), near); P.e(b[0], b[1], 0.85 * r, 0.8 * r, near ? C.skin : sh(C.skin, -0.2)); if (near && T >= 2) B.vol(a[0], a[1] - 0.2 * r, 1.45 * r, 1.15 * r, 0.15, C.metal, { lo: -0.4, hi: 0.35 }); };
+    const armTo = (a, b, w, col, near) => { const e = B.ik(a, b, 3.2 * r, 3.1 * r, b[1] < a[1] - 2 * r && b[0] < a[0] ? 1 : -1); if (near) { B.cap(a, e, w + 0.4 * r, w + 0.3 * r, OUT(col)); B.cap(e, b, w + 0.3 * r, w + 0.1 * r, OUT(col)); } B.seg(a, e, w, w * 0.9, col, near); B.seg(e, b, w * 0.9, w * 0.72, T >= 2 && near ? C.metal : sh(col, -0.08), near); P.e(b[0], b[1], 0.85 * r, 0.8 * r, near ? C.skin : sh(C.skin, -0.2)); if (near && T >= 2) B.vol(a[0], a[1] - 0.2 * r, 1.45 * r, 1.15 * r, 0.15, C.metal, { lo: -0.4, hi: 0.35 }); };
     const armN = () => P.m('armN', side(2.3)), wpn = () => P.m('weaponN', side(2.4, { t: 0.9 }));
     const isBow = o.weapon === 'bow' && !o.empty;
     const draw = atk === 1, bowX = draw ? sx + 6.2 * r : sx + 4.6 * r, bowY = draw ? sy + 0.2 * r : sy + 2.2 * r, bh = 4.8 * r;
@@ -162,8 +165,12 @@
         P.l(p1[0], p1[1], p2[0], p2[1], 0.9 * r, wood); }
       if (T >= 2) { P.px(tipU[0], tipU[1], SILVER); P.px(tipD[0], tipD[1], SILVER); }
     };
-    if (isBow && draw) { P.m('weaponF', side(-1.6, { t: 0.9 })); bowWood(); P.m('armF', side(-2)); armTo([sx + 0.6 * r, sy + 0.9 * r], [bowX, bowY], 0.85 * r, sh(C.cloth, -0.18), false); }
-    if (o.empty && atk === 1) { armN(); armTo([sx + 0.7 * r, sy + 0.9 * r], [sx - 2 * r, sy - 2 * r], 1 * r, C.cloth, true); } // (swung up: behind the head)
+    // seen a little from the front: the near shoulder (fs) sits back on the trunk, the far one (fb) at its front edge, behind it
+    const fs = [sx - 0.9 * r, sy + 1 * r], fb = [sx + 1.5 * r, sy + 1 * r], lance = !isBow && !o.empty, nock = draw ? [sx + 1.9 * r, sy + 0.4 * r] : [bowX - 0.4 * r, bowY];
+    const la = atk === 1 ? -0.05 : atk === 2 ? 0.06 : -0.62, gx = sx + (2.2 + (atk === 2 ? 2.2 : 0)) * r, gy = sy + 1.9 * r; // (the lance: its slant, the near hand on it)
+    const farH = isBow ? [bowX, bowY] : lance && o.foot ? [gx + Math.cos(la) * 3 * r, gy + Math.sin(la) * 3 * r] : o.empty && atk ? [sx + (atk === 1 ? 5 : 2.6) * r, sy + (atk === 1 ? 2.4 : 4.6) * r] : [sx + 3.5 * r, sy + 3.9 * r];
+    if (isBow) { P.m('weaponF', side(-1.6, { t: 0.9 })); bowWood(); P.l(tipU[0], tipU[1], nock[0], nock[1], 0.4, '#e8e0d0'); P.l(nock[0], nock[1], tipD[0], tipD[1], 0.4, '#e8e0d0'); if (draw) { P.l(nock[0], nock[1], bowX + 2.6 * r, bowY, 0.6, '#d8c8a0'); P.px(bowX + 2.8 * r, bowY, SILVER); } }
+    P.m('armF', side(-2)); armTo(fb, farH, 0.85 * r, sh(C.cloth, -0.18), false);
     if (o.farLeg) o.farLeg(); else if (o.under && !o.fly) o.under(); // (a folded wing lies along the bird's back, under the cloak; a spread one is nearer you than the cloak)
     // cloak streaming back in three folds
     P.m('cape', { zs: 3, t: 1.9 * r * K });
@@ -193,19 +200,14 @@
     P.m('nose', { t: 0.5 }); P.px(hx + hr * 1.02, hy + 0.5 * r, sh(C.skin, -0.12)); P.px(hx + 1.2 * r, hy + 1.6 * r, sh(C.skin, -0.45)); // nose, mouth
     // arms and weapon
     let top = hy - hr * (T >= 3 ? 1.9 : 1.4);
-    const fs = [sx + 0.7 * r, sy + 0.9 * r];
-    armN();
-    if (o.empty) { if (atk !== 1) armTo(fs, atk === 2 ? [sx + 6 * r, sy + 1 * r] : [sx + 3.4 * r, sy + 3.6 * r], 1 * r, C.cloth, true); } // bare-handed
+    armN(); const rest = [sx + 2.5 * r, sy + 3.9 * r]; // (at the reins, or before the belt)
+    if (o.empty) armTo(fs, atk === 1 ? [sx - 2.6 * r, sy - 2.8 * r] : atk === 2 ? [sx + 5 * r, sy + 1 * r] : rest, 1 * r, C.cloth, true); // bare-handed
     else if (o.weapon === 'bow') {
-      wpn(); if (!draw) bowWood();
-      const nock = draw ? [sx - 0.6 * r, sy + 0.6 * r] : [bowX - 0.4 * r, bowY];
-      P.l(tipU[0], tipU[1], nock[0], nock[1], 0.4, '#e8e0d0'); P.l(nock[0], nock[1], tipD[0], tipD[1], 0.4, '#e8e0d0');
-      if (draw) { P.l(nock[0], nock[1], bowX + 2.6 * r, bowY, 0.6, '#d8c8a0'); P.px(bowX + 2.8 * r, bowY, SILVER); armN(); armTo([sx - 0.6 * r, sy + 0.9 * r], nock, 1 * r, C.cloth, true); }
-      else { armN(); armTo(fs, [bowX, bowY], 1 * r, C.cloth, true); }
+      armTo(fs, draw ? nock : atk === 2 ? [sx + 0.8 * r, sy + 1.4 * r] : rest, 1 * r, C.cloth, true); // the hand at the string
       top = Math.min(top, tipU[1]);
     } else { // lance with a pennant
-      const ang = atk === 1 ? -0.05 : atk === 2 ? 0.06 : -0.62, reach = atk === 2 ? 2.6 * r : 0, len = (T >= 3 ? 17 : 15) * r;
-      const gx = sx + 1.8 * r + reach, gy = sy + 1.6 * r, ux = Math.cos(ang), uy = Math.sin(ang);
+      const ang = la, len = (T >= 3 ? 17 : 15) * r;
+      const ux = Math.cos(ang), uy = Math.sin(ang);
       const bx = gx - ux * 4 * r, by2 = gy - uy * 4 * r, tx = gx + ux * len, ty = gy + uy * len;
       wpn(); P.l(bx, by2, tx, ty, 0.95 * r, T >= 3 ? '#e8d8a8' : '#8a6a40'); P.l(gx - ux * 0.6 * r, gy - uy * 0.6 * r, gx + ux * 1.2 * r, gy + uy * 1.2 * r, 1.6 * r, T >= 2 ? C.metal : '#6a4a28'); // grip guard
       P.p([[tx, ty], [tx + ux * 3.2 * r, ty + uy * 3.2 * r], [tx - uy * 0.9 * r, ty + ux * 0.9 * r]], SILVER); P.p([[tx, ty], [tx + ux * 3.2 * r, ty + uy * 3.2 * r], [tx + uy * 0.9 * r, ty - ux * 0.9 * r]], SILVER_D); // leaf blade
@@ -215,7 +217,7 @@
       armN(); armTo(fs, [gx, gy], 1.05 * r, C.cloth, true); // the hand over the haft
       top = Math.min(top, ty - 1 * r, py0 - 3 * r);
     }
-    return { hx, hy, hr, eye: [hx + hr * 0.12, hy - 0.2 * r], top };
+    return { hx, hy, hr, eye: [hx + hr * 0.12, hy - 0.2 * r], top, rein: isBow ? (draw ? null : rest) : farH };
   }
 
   // ---------- palettes ----------
@@ -256,7 +258,7 @@
       const b = bird(P, { s, cx, by, fy, fly, mode, atk: knight ? atk : 0, ph, pal, span: knight ? [18, 19.5, 21][T - 1] : [16, 17, 18.5][T - 1], gear: Math.min(2, T - 1 + (knight ? 1 : 0)), crest: knight && T >= 2 ? T : 0, bars: knight && T >= 3 ? '#ffffff' : null, screech: !knight, late: !pose.unarmed });
       const rd = pose.unarmed ? null : rider(P, b.seat[0], b.seat[1], { under: b.nearWing, r, T, fly, atk: knight ? atk : atk, ph, weapon: knight ? 'lance' : 'bow', cols });
       // reins from the rider's hand to the beak
-      if (rd) { P.m('flat', { t: 0.5 }); const hx0 = b.seat[0] + (fly ? 2.4 : 1.6) * r, hy0 = b.seat[1] - 2.6 * r, n = 8; for (let i = 0; i <= n; i++) { const t = i / n, x = hx0 + (b.hx + 2.6 * s - hx0) * t, y = hy0 + (b.hy + 0.6 * s - hy0) * t + Math.sin(t * Math.PI) * 1.2; P.px(x, y, T >= 3 ? GOLD : '#4a2c16'); } }
+      if (rd) { P.m('flat', { t: 0.5 }); const [hx0, hy0] = rd.rein || [b.seat[0] + (fly ? 2.4 : 1.6) * r, b.seat[1] - 2.6 * r], n = 8; for (let i = 0; i <= n; i++) { const t = i / n, x = hx0 + (b.hx + 2.6 * s - hx0) * t, y = hy0 + (b.hy + 0.6 * s - hy0) * t + Math.sin(t * Math.PI) * 1.2; P.px(x, y, T >= 3 ? GOLD : '#4a2c16'); } }
       G._H.seal(c); A.finish(c, { seed: (knight ? 501 : 401) + T * 7 + ph * 3 + mode * 5 + atk * 11, noise: 0.06, outline: '#140c10' });
       eye2(c, b.eye[0], b.eye[1], '#f4d040', '#140c10'); // the bird's fierce yellow eye
       if (rd) eye2(c, rd.eye[0], rd.eye[1]);
@@ -282,16 +284,26 @@
       return { c, ax: cx * K, ay: fy * K, h: (fy - topY) * K, face: { x: (rd ? rd.hx : X) * K, y: (rd ? rd.hy : Y - 10 * r) * K, r: 4.6 * r * K } };
     };
   }
+  // elven gifts, worn round the neck: they follow its girth, sagging toward the breast like anything that hangs there. T2: a
+  // braided cord with feather charms. T3: a broad golden war collar, chased and jewelled, with charms on fine chains under it
+  function rocCollar(P, s, T, N) {
+    const dx = N.n1[0] - N.n0[0], dy = N.n1[1] - N.n0[1], L = Math.hypot(dx, dy), d = [dx / L, dy / L], q = [-d[1], d[0]], tt = T >= 3 ? 0.46 : 0.4, C = [N.n0[0] + dx * tt, N.n0[1] + dy * tt], r = (N.r0 + (N.r1 - N.r0) * tt) * 1.02;
+    // a point on the band: u -1 (nape) .. 1 (throat), v across it (+ toward the head)
+    const at = (u, v = 0) => { const sag = (1 - u * u) * 1.5 * s; return [C[0] + q[0] * r * u - d[0] * sag + d[0] * v * s, C[1] + q[1] * r * u - d[1] * sag + d[1] * v * s]; };
+    const band = (v0, v1, col, u0 = -1, u1 = 1) => { const a = [], b = []; for (let i = 0; i <= 14; i++) { const u = u0 + (u1 - u0) * i / 14; a.push(at(u, v0)); b.unshift(at(u, v1)); } P.p(a.concat(b), col); };
+    const charm = (u, len, col) => { const [x, y] = at(u, T >= 3 ? -1.1 : -0.4), y2 = y + len * s; P.l(x, y, x, y2, 0.45, T >= 3 ? '#b07a1c' : '#4a2c16'); P.p([[x - 0.55 * s, y2], [x + 0.55 * s, y2], [x + 0.35 * s, y2 + 1.5 * s], [x, y2 + 2.1 * s], [x - 0.35 * s, y2 + 1.5 * s]], sh(col, -0.35)); P.p([[x - 0.3 * s, y2 + 0.1 * s], [x + 0.3 * s, y2 + 0.1 * s], [x, y2 + 1.7 * s]], col); P.e(x, y2, 0.5 * s, 0.45 * s, '#ffe08a'); };
+    if (T >= 3) { for (const [u, l, col] of [[-0.05, 0.9, '#4cc05a'], [0.72, 0.7, '#4cc05a']]) charm(u, l, col);
+      band(-1.25, 1.2, '#5a3408'); band(-0.95, 0.95, sh(GOLD, -0.28)); band(-0.55, 0.95, GOLD); band(0.5, 0.9, '#fff2b0'); // its dark edge, the underside in shadow, the lit rim
+      for (const u of [-0.72, -0.42, -0.1, 0.72]) { const [x, y] = at(u, 0); P.px(x, y, '#8a5a12'); } // chased studs
+      const g = at(0.36, -0.35); P.e(g[0], g[1], 1.25 * s, 1.3 * s, '#5a3408'); P.e(g[0], g[1], 0.98 * s, 1.02 * s, '#ffe08a'); P.e(g[0], g[1], 0.66 * s, 0.7 * s, '#2a6ae0'); P.px(g[0] - 0.25 * s, g[1] - 0.3 * s, '#dff0ff'); } // the jewel at its front
+    else { for (const [u, l, col] of [[0.12, 0.5, '#3d8bff'], [0.55, 0.6, '#4cc05a']]) charm(u, l, col); band(-0.5, 0.5, '#3a2010'); band(-0.2, 0.3, '#a8743a'); for (const u of [-0.6, -0.2, 0.35, 0.8]) { const [x, y] = at(u, 0); P.px(x, y, '#e8c080'); } }
+  }
   function rocGen(pose, T) { // a great raptor; ~1.25× the phoenix
     const s = [2.38, 2.67, 3][T - 1] * G.artScale('elf_roc', T), W = 80 * s, H = 70 * s, [c, g, P] = cv(W, H);
     const fly = !!pose.wing, mode = fly ? pose.wing : 0, atk = pose.atk || 0, ph = pose.walk || 0;
     const cx = W * 0.52, fy = H - 12 * s, by = fly ? fy - 14 * s - (mode === 1 ? 1.2 : -0.8) * s : fy - 9.4 * s;
     const pal = ROC[T - 1];
-    const b = bird(P, { s, cx, by, fy, fly, mode, atk, ph, pal, span: [19, 20.5, 22][T - 1], gear: 0, crest: T >= 2 ? T + 1 : 0, bars: T >= 3 ? pal.bar : null, screech: true });
-    if (T >= 2) { P.m('neck', { zs: 3, t: 3 * s * K }); // elven gifts: feather charms braided into the neck ruff, and at T3 a gold war collar
-      for (let i = 0; i < (T >= 3 ? 3 : 2); i++) { const x = b.hx - 2.4 * s + i * 1.2 * s, y = b.hy + 2.6 * s + i * 0.6 * s; P.l(x, y, x - 0.6 * s, y + 2.4 * s, 0.5, '#4a2c16'); P.e(x - 0.6 * s, y + 2.8 * s, 0.6 * s, 0.6 * s, i % 2 ? '#4cc05a' : '#3d8bff'); }
-      if (T >= 3) { P.l(b.hx - 3.6 * s, b.hy + 2 * s, b.hx + 0.4 * s, b.hy + 3.6 * s, 1.1 * s, GOLD); P.l(b.hx - 3.4 * s, b.hy + 1.7 * s, b.hx + 0.2 * s, b.hy + 3.3 * s, 0.4 * s, '#fff6c0'); }
-    }
+    const b = bird(P, { s, cx, by, fy, fly, mode, atk, ph, pal, span: [19, 20.5, 22][T - 1], gear: 0, crest: T >= 2 ? T + 1 : 0, bars: T >= 3 ? pal.bar : null, screech: true, collar: T >= 2 ? (N) => rocCollar(P, s, T, N) : null });
     G._H.seal(c); A.finish(c, { seed: 611 + T * 9 + ph * 3 + mode * 5 + atk * 11, noise: 0.07, outline: '#140c10' });
     eye2(c, b.eye[0], b.eye[1], T >= 3 ? '#bfe4ff' : '#fff2b0', '#140c10');
     if (T >= 3) glow(c, b.eye[0], b.eye[1], 2.2 * s, '#bfe4ff', 0.35);

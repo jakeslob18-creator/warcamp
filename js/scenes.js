@@ -305,7 +305,7 @@ G.BattleScene = (kind, col = 0) => {
       G.button(c, `${v === 0.5 ? '½' : v}×`, bx, FH + 50, 21, 26, on ? '#b07a1e' : '#4a3e58', () => { speed = v; G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: on ? 12 : 11 });
       if (on) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(bx - 0.5, FH + 49.5, 22, 28); } });
     G.button(c, 'FIGHT!', mx + 88, FH + 50, 79, 26, '#c0402a', () => { phase = 'fight'; remember(); B.start(); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
-    if (kind !== 'tutorial') spellBook(c, t, mx - 3);
+    if (s.spells.length) spellBook(c, t, mx - 3);
     if (kind === 'tutorial' && !placed.length) G.txt(c, 'Drag your card onto the blue zone', 150, FH - 14, '#ffd23a', 13);
     if (cam.z === 1 && kind === 'tutorial') G.txt(c, 'Scroll or pinch to zoom · drag the ground to pan', G.W - 170, FH - 10, '#cfc6d8', 9, 'center');
     if (ghost) {
@@ -323,7 +323,7 @@ G.BattleScene = (kind, col = 0) => {
       if (book.open) G.hit(px, py, pw, ph, { click: () => {} });
       const cx = px + (pw - (n * cw + (n - 1) * gap)) / 2; sp.forEach((cd, i) => { const x = Math.round(cx + i * (cw + gap)), y = py + 25; G.drawCardFx(c, cd, x, y, cw, ch, { time: t, liftPx: 5, hover: book.open ? undefined : false }); if (book.open) G.hit(x, y, cw, ch, { info: cd, click: () => {} }); });
       G.txt(c, 'Cast them once the fight has begun', px + pw / 2, py + ph - 9, '#a89ac0', 8, 'center'); c.restore(); }
-    G.button(c, n ? `Spells  ${n}` : 'No spells', x0, by, bw, 22, book.open ? '#7a56c8' : '#4e3a86', () => { book.open = !book.open; G.Sfx.play(book.open ? 'card' : 'cardSelect'); }, { size: 11, disabled: !n });
+    G.button(c, `Spells  ${n}`, x0, by, bw, 22, book.open ? '#7a56c8' : '#4e3a86', () => { book.open = !book.open; G.Sfx.play(book.open ? 'card' : 'cardSelect'); }, { size: 11 });
   }
   function drawFight(c, t) {
     bar(c);

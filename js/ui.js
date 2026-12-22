@@ -454,6 +454,10 @@ G.drawGem = (c, g, x, y, s, t) => {
 };
 G.buildGemIcons = () => { G.gemIcon = G.gemIcon || {}; for (const r of [...G.RARITIES.map((q) => q.id), 'prismatic']) G.lazy(G.gemIcon, r, () => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; G.drawGem(cv.getContext('2d'), r, 0, 0, 32, 0); return cv; }); }; // (each made on first use: G.lazy)
 { const mk = G.makeIcons; G.makeIcons = () => { mk(); G.buildGemIcons(); }; } // still images for anything that blits G.gemIcon[...] (32 px, 1:1)
+// where the middle of a gem's cut lies in its box (0..1), measured from the picture once: some cuts sit higher or lower than others
+const GEM_MID = {};
+G.gemMid = (r) => { if (GEM_MID[r]) return GEM_MID[r]; let m = [0.5, 0.5]; try { const n = 96, pad = 24, cv = document.createElement('canvas'); cv.width = cv.height = n + pad * 2; const g = cv.getContext('2d', { willReadFrequently: true }); G.drawGem(g, r, pad, pad, n, 0.4); const d = g.getImageData(0, 0, n + pad * 2, n + pad * 2).data, W = n + pad * 2; let a = W, b = 0, c = W, e = 0;
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 200) { if (x < a) a = x; if (x > b) b = x; if (y < c) c = y; if (y > e) e = y; } if (b > a) m = [((a + b + 1) / 2 - pad) / n, ((c + e + 1) / 2 - pad) / n]; } catch (e) { /* keep the box's own middle */ } return (GEM_MID[r] = m); };
 G.drawItem = (c, it, x, y, w, h, t) => {
   if (it.type === 'relic') return G.drawRelic(c, G.RELICS[it.id], x, y, w, h, t);
   const col = it.type === 'gem' ? G.gemInfo(it.rarity).color : it.type === 'scroll' ? '#c8b080' : '#6aa8ff';
@@ -462,7 +466,7 @@ G.drawItem = (c, it, x, y, w, h, t) => {
   if (!G.drawFrame) { c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = col; c.fillRect(x, y, w, h); }
   const gr = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); gr.addColorStop(0, '#3a2c4a'); gr.addColorStop(1, '#140e1a'); c.fillStyle = gr; c.fillRect(x + fb, y + fb, w - fb * 2, h - fb * 2);
   const s = Math.max(2, Math.floor(w / 24)), bob = Math.sin(t * 2.5) * 2;
-  if (it.type === 'gem') { const gs = Math.round(Math.min(w * 0.64, h * 0.5)); G.drawGem(c, it.rarity, x + w / 2 - gs / 2, y + h / 2 - gs / 2 - 6 + bob, gs, t); } // vector cut, crisp at any size
+  if (it.type === 'gem') { const gs = Math.round(Math.min(w * 0.64, h * 0.5)); const [ox, oy] = G.gemMid(it.rarity); G.drawGem(c, it.rarity, x + w / 2 - gs * ox, y + h / 2 - gs * oy + bob, gs, t); } // vector cut, crisp at any size; it floats about the card's very middle
   else c.drawImage(it.type === 'scroll' ? G.icons.scroll : G.icons.banner, x + w / 2 - 8 * s, y + h / 2 - 8 * s - 6 + bob, 16 * s, 16 * s);
   G.txt(c, it.type === 'gem' ? 'GEM' : it.type === 'scroll' ? 'SCROLL' : 'HORN', x + w / 2, y + h - 12 - Math.max(0, fb - 3), '#fff', Math.max(9, w / 7), 'center', true, true);
   if (G.drawFrame) G.drawFrame(c, it.type === 'gem' ? (it.rarity === 'prismatic' ? 'mythic' : it.rarity) : it.type === 'scroll' ? 'common' : 'rare', x, y, w, h, { gem: false, plain: true }); // the prismatic gem sits in platinum
@@ -707,7 +711,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.22', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.23', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -717,7 +721,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.22', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.23', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

@@ -411,7 +411,7 @@
   }
   A.register('chainqueen', (pose, tier) => queenArt(pose, tier, false));
   A.register('chainqueen2', (pose, tier) => queenArt(pose, tier, true));
-  G.Turn.set(['chainqueen', 'chainqueen2'], { max: 80 }); // (every part noted: js/turn.js)
+  G.Turn.set(['chainqueen', 'chainqueen2'], { max: 80, armF: { under: 2 }, weaponF: { under: 1 } }); // (every part noted: js/turn.js; under: the far arm never lies over head or chest)
 
   // ======================================================================================
   // THE HAND (for the false-victory cinematic): her crimson clawed hand coming down from above on a chained arm,

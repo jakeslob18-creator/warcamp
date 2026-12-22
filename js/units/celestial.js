@@ -121,7 +121,6 @@
         P.l(...at(0.03 * h, -0.1 * h), ...at(0.03 * h, 0.1 * h), 2.2, t2 ? sh(GOLD, -0.15) : '#7a6a58'); P.l(...at(0.02 * h, -0.095 * h), ...at(0.02 * h, 0.095 * h), 0.9, t2 ? '#fff0a8' : '#b0a08a'); if (t3) for (let k = 0; k < 4; k++) gl.push([...at((0.16 + k * 0.15) * h), 3, '#fff0a0']); } }
     A.part(g, 'armN'); KT.armOf(P, shN, elN, hdN, 0.05 * h * b, s.skin, s.skin, q, plate ? { cuff: full } : { cuff: '#c89a58' }); if (plate) { KT.plateAt(P, shN[0], shN[1] + 0.025 * h, 0.066 * h * b, 0.042 * h, 0.1, sh(full, -0.15)); KT.plateAt(P, shN[0] - 0.005 * h, shN[1] - 0.012 * h, 0.08 * h * b, 0.056 * h, 0.05, full, t2 && !t3 ? GOLD : t3 ? '#fff0a8' : null); } else P.cloth([shN[0] - 0.06 * h, shN[1] - 0.04 * h], [shN[0] + 0.05 * h, shN[1] - 0.03 * h], [shN[0] - 0.05 * h, shN[1] + 0.1 * h], [shN[0] + 0.06 * h, shN[1] + 0.09 * h], s.robe, { n: 3, rag: 1 });
     };
-    if (m.atk === 1) nearArm(); // (drawn back over the shoulder: behind the head)
     // head: a calm, strong profile; hair to the shoulders (deva), a bare noble brow (planetar)
     A.part(g, 'head'); P.seg([ch[0] + 0.02 * h, ch[1] - 0.1 * h], [x - hr * 0.1, y + hr * 0.5], 0.042 * h, 0.04 * h, far);
     if (s.hair) P.poly([[x - hr * 0.2, y - hr * 0.9], [x - hr * 1.2, y - hr * 0.3], [x - hr * (fly ? 2.0 : 1.4), y + hr * 1.6], [x - hr * 0.8, y + hr * 1.9], [x - hr * 0.2, y + hr * 0.8]], sh(s.hair, -0.22), 0.4);
@@ -130,7 +129,7 @@
     else { P.er(x - hr * 0.5, y + hr * 0.12, hr * 0.18, hr * 0.26, 0, sh(s.skin, -0.35)); P.px(x - hr * 0.5, y + hr * 0.4, GOLD); }
     if (t3) { P.poly([[x - hr * 1.05, y - hr * 0.25], [x - hr * 0.9, y - hr * 0.95], [x - hr * 0.1, y - hr * 1.3], [x + hr * 0.75, y - hr * 1.05], [x + hr * 1.05, y - hr * 0.4]], sh(GOLD, -0.2), 0.4); P.mus(x - hr * 0.2, y - hr * 0.78, hr * 0.7, hr * 0.36, -0.1, GOLD, 0, 0.5); P.l(x - hr * 1.02, y - hr * 0.34, x + hr * 1.05, y - hr * 0.42, 1.2, '#fff0a8'); for (const k of [0, 1]) P.poly([[x - hr * 0.55, y - hr * (0.5 + k * 0.2)], [x - hr * (1.9 - k * 0.3), y - hr * (1.15 + k * 0.75)], [x - hr * (1.2 - k * 0.2), y - hr * (0.55 + k * 0.3)]], k ? '#ffffff' : '#e4dccb', 0.4); P.e(x + hr * 0.45, y - hr * 0.62, 1.2, 1.2, '#7ad8ff'); }
     else if (t2) { P.l(x - hr * 1.0, y - hr * 0.42, x + hr * 0.98, y - hr * 0.52, 1.5, GOLD); P.px(x + hr * 0.5, y - hr * 0.52, '#ffffff'); }
-    if (m.atk !== 1) nearArm();
+    nearArm();
     A.finish(c, { seed: h * 7 + (pose.walk || 0) + tier * 13 + mode * 3 + (pose.atk || 0) * 5, noise: 0.04, grad: 0.08 });
     g.setTransform(1, 0, 0, 1, 0, 0);
     // light: halo, eyes, weapon, gilded primaries
@@ -554,7 +553,7 @@
   const PHOENIX = [
     { head: '#ffc238', hs: '#ff8c1c', sock: '#9a2a06', neck: '#ff9c26', body: '#e8641c', breast: '#ff9030', wing: '#c8400f', cov: '#e8601a', tip: '#ff9a2c', edge: '#7a1c08', lite: '#ffcf70', flame: ['#ffd23a', '#ff7a1a'], tail: 3, tl: 17, span: 21, crest: 4 },
     { head: '#ffe262', hs: '#ffae2c', sock: '#a83408', neck: '#ffbe34', body: '#f28420', breast: '#ffb03a', wing: '#d84e12', cov: '#f47a1e', tip: '#ffc040', edge: '#8a240a', lite: '#ffe9a0', flame: ['#fff0a0', '#ffa02a'], tail: 4, tl: 23, span: 25, crest: 5 },
-    { head: '#fffbe8', hs: '#ffdc8a', sock: '#b0561a', neck: '#ffe88e', body: '#ffc23a', breast: '#ffe07a', wing: '#f08a1c', cov: '#ffc040', tip: '#fff4c8', edge: '#a8480c', lite: '#ffffff', flame: ['#ffffff', '#bfe8ff'], tail: 5, tl: 28, span: 29, crest: 6 },
+    { head: '#fffbe8', hs: '#ffdc8a', sock: '#b0561a', neck: '#ffe88e', body: '#ffc23a', breast: '#ffe07a', wing: '#f08a1c', cov: '#ffc040', tip: '#fff4c8', edge: '#a8480c', lite: '#fffdf0', flame: ['#fffbe0', '#ffd45a'], tail: 5, tl: 28, span: 29, crest: 6 },
   ];
   function phoenix(pose, tier) {
     const T = tier, C = PHOENIX[T - 1], t2 = T >= 2, t3 = T >= 3, k = [1.2, 1.38, 1.56][T - 1];
@@ -660,7 +659,7 @@
     // fire glow
     const X = (x) => cx + x * k, Y = (y) => fy + y * k;
     glow(c, X(0), Y(by), 11 * k, '#ff7a1a', t3 ? 0.16 : 0.22); glow(c, X(tip[0]), Y(tip[1]), 5 * k, C.flame[0], 0.28); if (t3) glow(c, X(hd[0]), Y(hd[1]), 5 * k, '#ffe08a', 0.12);
-    { const e = [X(hd[0] + 1.35), Y(hd[1] - 0.75)]; px(c, e[0], e[1], t3 ? '#8ae0ff' : '#fff6a0'); px(c, e[0] + 1 / K, e[1], '#2a0804'); } // a burning eye under the brow
+    { const e = [X(hd[0] + 1.35), Y(hd[1] - 0.75)]; px(c, e[0], e[1], t3 ? '#ffffff' : '#fff6a0'); px(c, e[0] + 1 / K, e[1], '#2a0804'); } // a burning eye under the brow
     return { c, ax: cx * K, ay: fy * K, h: 28.5 * k * K, face: { x: X(hd[0] + 0.6) * K, y: Y(hd[1]) * K, r: 4.3 * k * K }, mouth: [(hd[0] + 7) * k * K, (hd[1] + 0.8) * k * K] };
   }
 
@@ -709,9 +708,9 @@
   // Mind flayer: tall robed humanoid, octopoid head with blank white eyes and four face-tentacles over the chest.
   // T1 ragged thrall-garb → T2 high-collared violet robe, gold trim and a brain-jewel → T3 black-violet regalia, psionic crown and staff
   function mindflayer(pose, tier) {
-    const t2 = tier >= 2, t3 = tier >= 3, KT = G.Sculpt, h = t3 ? 37 : 35, { c, g, cx, fy, P } = KT.stage(h, 2.6, 1.75), m = KT.posed(pose, h, { hunch: 0.45, headR: 0.125 }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, q = 0.6, x = hd[0], y = hd[1] - 0.02 * h; if (!m.atk) { hdN[0] += 0.05 * h; hdN[1] += 0.05 * h; const e = KT.ik2(shN, hdN, 0.17 * h, 0.17 * h, -1); elN[0] = e[0]; elN[1] = e[1]; }
+    const t2 = tier >= 2, t3 = tier >= 3, KT = G.Sculpt, h = t3 ? 37 : 35, { c, g, cx, fy, P } = KT.stage(h, 2.6, 1.75), m = KT.posed(pose, h, { hunch: 0.45, headR: 0.125 }), { chest: ch, hipC: hp, head: hd, hr, shN, shF, hdN, hdF, elN, elF } = m, q = 0.6, x = hd[0], y = hd[1] - 0.02 * h; if (!m.atk) { hdN[0] += 0.02 * h; hdN[1] += 0.07 * h; const e = KT.ik2(shN, hdN, 0.18 * h, 0.18 * h, -1); elN[0] = e[0]; elN[1] = e[1]; }
     const skin = '#b080bc', far = sh(skin, -0.3), robe = t3 ? '#3a2052' : t2 ? '#573080' : '#5e525c', trim = t3 ? '#c890ff' : t2 ? '#e0b048' : '#8a7668', gl = [];
-    const staff = t3 ? [ch[0] - 0.24 * h, ch[1] + 0.12 * h] : null; if (staff) { const e = KT.ik2(shF, staff, 0.165 * h, 0.16 * h, 1); elF[0] = e[0]; elF[1] = e[1]; hdF[0] = staff[0]; hdF[1] = staff[1];
+    const staff = t3 ? [ch[0] + 0.32 * h, ch[1] + 0.1 * h] : null; if (staff) { const e = KT.ik2(shF, staff, 0.176 * h, 0.17 * h, -1); elF[0] = e[0]; elF[1] = e[1]; hdF[0] = staff[0]; hdF[1] = staff[1];
       A.part(g, 'weaponF'); P.l(staff[0] + 0.5, -1, staff[0], ch[1] - 0.42 * h, 2, '#3a2630'); P.l(staff[0], -2, staff[0] - 0.5, ch[1] - 0.4 * h, 0.8, '#8a6470'); const ty = ch[1] - 0.45 * h; for (const s of [-1, 1]) P.curve(staff[0], ty + 2, staff[0] + s * 4, ty, staff[0] + s * 2.6, ty - 5, 1.3, '#6a4658'); P.poly([[staff[0], ty - 7], [staff[0] + 2.2, ty - 3], [staff[0], ty + 0.5], [staff[0] - 2.2, ty - 3]], '#c088f4', 0.4); P.p([[staff[0], ty - 7], [staff[0], ty + 0.5], [staff[0] - 2.2, ty - 3]], '#f0dcff'); gl.push([staff[0], ty - 3, 5, '#d8a8ff', 0.45]); }
     A.part(g, 'armF'); KT.sleeve(P, shF, elF, hdF, 0.045 * h, t2 ? sh(robe, -0.28) : far, far, 0, h, t2 ? 0.1 : 0);
     const [l, r] = KT.robed(P, m, h, robe, { cloak: sh(robe, -0.36), rag: t2 ? 1 : 3.5, mark: g });
@@ -723,7 +722,6 @@
     A.part(g, 'armN'); KT.sleeve(P, shN, elN, hdN, 0.05 * h, t2 ? robe : skin, skin, q, h, t2 ? 0.12 : 0); if (!t2) { P.cloth([shN[0] - 0.06 * h, shN[1] - 0.04 * h], [shN[0] + 0.055 * h, shN[1] - 0.03 * h], [shN[0] - 0.06 * h, shN[1] + 0.09 * h], [shN[0] + 0.06 * h, shN[1] + 0.08 * h], robe, { n: 3, rag: 2.5 }); } else P.mus(shN[0], shN[1], 0.072 * h, 0.05 * h, 0.05, sh(robe, 0.1), 0.5, 0.25);
     { const a = m.atk === 1 ? -1.9 : m.atk === 2 ? 0.1 : -0.35; for (let k = -1; k <= 1; k++) { const f1 = [hdN[0] + Math.cos(a + k * 0.42) * 0.06 * h, hdN[1] + Math.sin(a + k * 0.42) * 0.06 * h]; P.l(hdN[0], hdN[1], ...f1, 1.2, skin); P.l(...f1, f1[0] + Math.cos(a + k * 0.42 + 0.35) * 0.05 * h, f1[1] + Math.sin(a + k * 0.42 + 0.35) * 0.05 * h, 1, sh(skin, 0.2)); } }
     };
-    if (m.atk === 1) nearArm(); // (raised: behind the head)
     // the head: a great swept-back cranium, ridged, over a narrow face; four long tentacles for a mouth
     A.part(g, 'head'); P.mus(x - hr * 0.75, y - hr * 0.55, hr * 1.35, hr * 1.02, -0.32, skin, q, 0.32); P.mus(x + hr * 0.12, y - hr * 0.1, hr * 0.98, hr * 0.95, 0, skin, 0, 0.18); P.p([[x - hr * 0.5, y + hr * 0.3], [x + hr * 1.05, y], [x + hr * 0.95, y + hr * 0.8], [x + hr * 0.1, y + hr * 0.95]], sh(skin, -0.12));
     for (let k = 0; k < 3; k++) P.curve(x - hr * (1.75 - k * 0.55), y - hr * (0.75 + k * 0.2), x - hr * (1.2 - k * 0.5), y - hr * (0.5 + k * 0.1), x - hr * (1.05 - k * 0.45), y + hr * (0.1 - k * 0.1), 0.95, sh(skin, -0.34)); for (const [a, b] of [[-1.4, -0.95], [-0.8, -1.2]]) P.e(x + hr * a, y + hr * b, 0.9, 0.7, sh(skin, 0.45));
@@ -732,8 +730,8 @@
       const w = (k) => hr * 0.21 * (1 - k / n * 0.6); for (let k = 0; k <= n; k++) P.e(...pts[k], w(k) + 0.7, w(k) + 0.7, '#2a1030'); for (let k = 0; k <= n; k++) P.e(...pts[k], w(k), w(k), sh(col, -0.2)); for (let k = 0; k <= n; k++) P.e(pts[k][0] - 0.35, pts[k][1] - 0.2, w(k) * 0.6, w(k) * 0.6, k % 2 ? col : sh(col, 0.16)); };
     A.part(g, 'hat'); if (t2 && !t3) { P.curve(x - hr * 1.9, y - hr * 0.5, x - hr * 0.6, y - hr * 1.0, x + hr * 0.95, y - hr * 0.62, 1.5, trim); P.mus(x + hr * 0.45, y - hr * 0.78, 1.3, 1.3, 0, '#c070ff', 0.4, 0.6); }
     if (t3) { P.curve(x - hr * 1.9, y - hr * 0.7, x - hr * 0.6, y - hr * 1.2, x + hr * 0.95, y - hr * 0.68, 2, '#8a5ab0'); for (let k = 0; k < 4; k++) { const b = x + hr * (-1.35 + k * 0.62), yy = y - hr * (0.98 - Math.abs(k - 2) * 0.05); P.poly([[b - 1.4, yy + 1], [b - 0.4, yy - hr * (k % 2 ? 0.8 : 1.3)], [b + 1.5, yy + 0.8]], k % 2 ? '#c890ff' : '#ecd4ff', 0.3); } }
-    if (m.atk !== 1) nearArm();
-    A.part(g, 'eye1'); tent(-0.2, 1.75, sh(skin, -0.24), 1.3, 0.25); tent(1.05, 1.7, sh(skin, -0.2), 2.6, -0.5); tent(0.2, 2.2, sh(skin, 0.1), 0.2, 0.4); tent(0.68, 2.05, sh(skin, 0.16), 3.4, -0.45); // (over the arm, so the face always reads)
+    A.part(g, 'eye1'); tent(-0.2, 1.75, sh(skin, -0.24), 1.3, 0.25); tent(1.05, 1.7, sh(skin, -0.2), 2.6, -0.5); tent(0.2, 2.2, sh(skin, 0.1), 0.2, 0.4); tent(0.68, 2.05, sh(skin, 0.16), 3.4, -0.45);
+    nearArm(); // (over everything)
     A.finish(c, { seed: 410 + (pose.walk || 0) + tier * 9, noise: 0.05, outline: '#14081a' });
     g.setTransform(1, 0, 0, 1, 0, 0); const dot2 = (a, b, col, w = 1) => { g.fillStyle = col; g.fillRect(Math.round(a + cx), Math.round(b + fy), w, 1); }, GL = (a, b, r2, col, al) => glow(c, (a + cx) / K, (b + fy) / K, r2, col, al);
     KT.eyeN(g, hr); dot2(x + hr * 0.3, y, '#ffffff', 2); KT.eyeF(g, hr); dot2(x + hr * 0.95, y, '#e8dcff'); A.part(g, null); GL(x + hr * 0.45, y, 2.2, '#f0d8ff', t3 ? 0.5 : 0.32); for (const [a, b, r2, col, al] of gl) { if (r2) GL(a, b, r2, col, al); else dot2(a, b, col); }
@@ -862,23 +860,17 @@
     const c1 = strike ? [nb[0] + 12 * k, nb[1] - 10 * k] : coil ? [nb[0] + 12 * k, nb[1] - 4 * k] : [nb[0] + 10 * k, nb[1] - 2 * k];
     const c2 = strike ? [hd[0] - 8 * k, hd[1] - 2 * k] : coil ? [nb[0] + 16 * k, hd[1] + 6 * k] : [hd[0] - 4 * k, hd[1] + 9 * k];
     for (let i = 1; i <= 16; i++) { const t = i / 16, u2 = 1 - t; pts.push([u2 * u2 * u2 * nb[0] + 3 * u2 * u2 * t * c1[0] + 3 * u2 * t * t * c2[0] + t * t * t * hd[0], u2 * u2 * u2 * nb[1] + 3 * u2 * u2 * t * c1[1] + 3 * u2 * t * t * c2[1] + t * t * t * hd[1], 0.7 + t * 0.3]); }
-    // tube: outline pass, flesh, belly band on the underside, a lit stripe along the top, then segment rings
-    A.part(g, 'body', { zs: 1 }); for (const [x, y, s] of pts) P.e(x, y, rad(s) + 0.8, rad(s) + 0.8, '#241a2c');
-    for (const [x, y, s] of pts) P.e(x, y, rad(s), rad(s), sh(skin, -0.36));
-    for (const [x, y, s] of pts) P.e(x - rad(s) * 0.1, y - rad(s) * 0.14, rad(s) * 0.88, rad(s) * 0.84, skin);
-    for (const [x, y, s] of pts) P.e(x + rad(s) * 0.12, y + rad(s) * 0.5, rad(s) * 0.7, rad(s) * 0.36, s < 0.7 ? sh(belly, -0.12) : sh(belly, -0.18));
-    for (const [x, y, s] of pts) P.e(x - rad(s) * 0.12, y - rad(s) * 0.5, rad(s) * 0.55, rad(s) * 0.26, sh(skin, 0.2));
-    for (let i = 3; i < pts.length - 2; i += 3) { const [x, y, s] = pts[i], [x2, y2] = pts[i + 1], a = Math.atan2(y2 - y, x2 - x) + Math.PI / 2, r = rad(s), sw2 = pts[Math.min(pts.length - 1, i + 2)]; P.e(sw2[0], sw2[1] - rad(sw2[2]) * 0.52, r * 0.3, r * 0.22, sh(skin, 0.42)); // each swell shines
-      P.l(x - Math.cos(a) * r, y - Math.sin(a) * r, x + Math.cos(a) * r, y + Math.sin(a) * r, 0.85, sh(skin, -0.5));
-      P.l(x - Math.cos(a) * r * 0.9, y - Math.sin(a) * r * 0.9, x + Math.cos(a) * r * 0.35, y + Math.sin(a) * r * 0.35, 0.5, ring); } // segment creases over the back
-    for (let i = 5; i < pts.length - 6; i += 7) { const [x, y, s] = pts[i]; P.e(x + 1, y - rad(s) * 0.15, rad(s) * 0.45, rad(s) * 0.3, sh(skin, -0.12)); } // mottling
+    // the whole worm is one smooth body, tail to snout (flesh(), js/units/dragons.js): pale belly, soft rings, no line at the neck
+    const [hx, hy] = hd, ang = strike ? 0.35 : coil ? -0.25 : 0.1, hr = 5.8 * k, hq = (a, b) => [hx + a * Math.cos(ang) - b * Math.sin(ang), hy + a * Math.sin(ang) + b * Math.cos(ang)];
+    const F = G.DRAGON_ART.flesh(g, new Set(), K), trunk = F.tube('t', pts.map(([x, y, s]) => [x, y, rad(s) * 1.04]), { raw: true }), skull = F.tube('h', [[...hq(-1.6 * k, 0), hr * 0.8], [...hq(0.4 * k, 0), hr * 0.86], [...hq(1.8 * k, 0.1 * k), hr * 0.76]], { k: 4 * k });
+    F.build().light({ col: skin, belly: sh(belly, -0.1), vb: () => 0.4, seam: 3.1 * k, cut: 0.8, rings: () => 1.35, tex: 0.7, step: 3.6, relief: 0.85, th: [-0.1, 0.24, 0.52, 0.84], at: [0, fy] });
     A.part(g, 'spine', { t: 1.2 }); if (T >= 2) for (let i = 6; i < pts.length - 6; i += 3) { const [x, y, s] = pts[i]; P.p([[x - 1.2 * k, y - rad(s) + 0.4], [x, y - rad(s) - (T === 3 ? 2.2 : 1.4) * k], [x + 1.2 * k, y - rad(s) + 0.4]], T === 3 ? '#d8c8b0' : '#c8b8a4'); } // bony ridge plates
+    A.part(g, 'body', { zs: 1 }); F.stamp((i) => { const j = F.idx(trunk, i); return F.D[i] < 0 && j >= 0 && trunk.sd[j] < 3 * K; });
     A.part(g, 'body', { zs: 1 }); const porePts = []; if (T === 3) for (let i = 4; i < pts.length - 4; i += 4) porePts.push([pts[i][0], pts[i][1] + rad(pts[i][2]) * 0.1]);
     for (const [x, y] of porePts) P.e(x, y, 0.8 * k, 0.6 * k, '#3a5a10');
     // the head: a blunt eyeless snout, a round toothed maw at the front ringed by feelers
-    const [hx, hy] = hd, ang = strike ? 0.35 : coil ? -0.25 : 0.1, gape = strike ? 1 : coil ? 0.2 : 0.35 + Math.abs(Math.sin(step)) * 0.15, hr = 5.8 * k;
-    g.save(); g.translate(hx, hy); g.rotate(ang);
-    A.part(g, 'head'); P.e(0, 0, hr + 0.9, hr * 0.84 + 0.9, '#241a2c'); P.e(0, 0, hr, hr * 0.84, skin); P.e(-0.8 * k, -hr * 0.4, hr * 0.7, hr * 0.32, sh(skin, 0.2)); P.e(0.6 * k, hr * 0.4, hr * 0.7, hr * 0.3, belly);
+    const gape = strike ? 1 : coil ? 0.2 : 0.35 + Math.abs(Math.sin(step)) * 0.15;
+    A.part(g, 'head'); F.stamp((i) => { const j = F.idx(skull, i); return F.D[i] < 0 && j >= 0 && skull.sd[j] < 1.5; }, 3); g.save(); g.translate(hx, hy); g.rotate(ang);
     for (let i = 0; i < 3; i++) P.l((-2.6 + i * 1.6) * k, -hr * 0.78, (-2.2 + i * 1.6) * k, -hr * 0.2, 0.55, ring); // crown wrinkles
     const mx = hr * 0.78, mr = (1.6 + gape * 1.6) * k;
     A.part(g, 'eye1'); P.e(mx, 0.3 * k, mr + 0.7, mr + 0.7, dark); P.e(mx, 0.3 * k, mr, mr, '#2a0610'); P.e(mx + 0.3, 0.3 * k, mr * 0.55, mr * 0.55, '#7a1a2a');

@@ -174,6 +174,72 @@
   }
 
   // ---------------------------------------------------------------------------------------------
+  // FLESH: a whole animal painted as ONE body (dragons, drakes, wyverns). Tail, trunk and neck are one tube with a changing
+  // radius; haunches, shoulders and the back of the skull are tubes melted into it (a smooth union, so the outline fillets where
+  // they meet). One height field over all of it is lit once, one scale pattern runs across it, and no contour is drawn between
+  // the masses. The painter then stamps it part by part (js/turn.js layers), every part taking its pixels from the same picture.
+  //   const F = flesh(g, used, k); F.tube('body', [[x, y, r], ...]); F.limb('legN', [[x, y, r], ...], { z, melt: [s0, s1], k })
+  //   F.shade({ col, belly, vb(s) }); F.stamp((i) => bool, layerBits) ...
+  // ---------------------------------------------------------------------------------------------
+  const CPR = CanvasRenderingContext2D.prototype; let FSC = null; // (the canvas stamps go through)
+  const sstep = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a || 1))); return t * t * (3 - 2 * t); };
+  // a smooth curve through [x, y, r] points
+  const spline3 = (P, n = 4) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)];
+    for (let j = 0; j < n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t; o.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t2 + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t3))); } } o.push(P[P.length - 1].slice()); return o; };
+  function flesh(g, used, k) {
+    const c = g.canvas, m = CPR.getTransform.call(g), W = c.width, H = c.height, G0 = [], pad = Math.ceil(3.2 * k) + 3; let X0 = 1e9, Y0 = 1e9, X1 = -1, Y1 = -1, w = 0, h = 0, D, HH, OW, col, tone, base;
+    // a tube through design points, as fields: signed distance (px), height, how far along it (design units), side (+1 its underside)
+    const tube0 = (name, pts, o = {}) => { const P = (o.raw ? pts : spline3(pts, o.n || 4)).map(([x, y, r]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, Math.max(0.55, r * k + 0.45)]);
+      let a = 1e9, b = 1e9, c2 = -1e9, d = -1e9; for (const [x, y, r] of P) { a = Math.min(a, x - r); b = Math.min(b, y - r); c2 = Math.max(c2, x + r); d = Math.max(d, y + r); }
+      a = Math.max(0, Math.floor(a) - pad); b = Math.max(0, Math.floor(b) - pad); c2 = Math.min(W, Math.ceil(c2) + pad); d = Math.min(H, Math.ceil(d) + pad); const gw = Math.max(1, c2 - a), gh = Math.max(1, d - b), n = gw * gh;
+      const sd = new Float32Array(n).fill(1e3), R = new Float32Array(n), S = new Float32Array(n), V = new Float32Array(n); let L = 0; const at = [0];
+      for (let i = 0; i < P.length - 1; i++) { const [x1, y1, r1] = P[i], [x2, y2, r2] = P[i + 1], dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy, l = Math.sqrt(l2); if (l < 1e-4) { at.push(L / k); continue; } const rm = Math.max(r1, r2) + pad, fl = o.flip ? -1 : 1;
+        const xa = Math.max(a, Math.floor(Math.min(x1, x2) - rm)), xb = Math.min(c2 - 1, Math.ceil(Math.max(x1, x2) + rm)), ya = Math.max(b, Math.floor(Math.min(y1, y2) - rm)), yb = Math.min(d - 1, Math.ceil(Math.max(y1, y2) + rm));
+        for (let y = ya; y <= yb; y++) for (let x = xa, j = (y - b) * gw + xa - a; x <= xb; x++, j++) { const ex = x + 0.5 - x1, ey = y + 0.5 - y1, t0 = (ex * dx + ey * dy) / l2, t = t0 < 0 ? 0 : t0 > 1 ? 1 : t0, qx = ex - dx * t, qy = ey - dy * t, r = r1 + (r2 - r1) * t, q = Math.sqrt(qx * qx + qy * qy) - r;
+          if (q < sd[j]) { sd[j] = q; R[j] = r; S[j] = (L + l * t) / k; V[j] = (dx * ey - dy * ex) / l / r * fl; } }
+        L += l; at.push(L / k); }
+      X0 = Math.min(X0, a); Y0 = Math.min(Y0, b); X1 = Math.max(X1, c2); Y1 = Math.max(Y1, d);
+      const q = { name, o, x: a, y: b, w: gw, h: gh, sd, R, S, V, L: L / k, at, pts: P, near: (dx, dy) => { const i = Math.round(dx) - a, j = Math.round(dy) - b; return i < 0 || j < 0 || i >= gw || j >= gh ? -1 : j * gw + i; } }; G0.push(q); return q; };
+    const hgt = (q, j, e) => { const r = q.R[j], s = q.sd[j]; if (s >= 0) return -s * 1.1; const u = (r + s) / r; return r * Math.pow(Math.max(0, 1 - Math.pow(Math.max(0, u), e)), 0.5); };
+    const F = { tube: tube0, groups: G0,
+      // merge the fields. Limbs with melt: [s0, s1] flow into the body up to s0 along them, and are on their own past s1
+      build() { w = X1 - X0; h = Y1 - Y0; const n = w * h; D = new Float32Array(n).fill(1e3); HH = new Float32Array(n).fill(-1e3); OW = new Int8Array(n).fill(-1); F.w = w; F.h = h; F.x = X0; F.y = Y0;
+        G0.forEach((q, gi) => { const o = q.o, z = (o.z || 0) * k, kf = (o.k == null ? 3 : o.k) * k, kh = (o.kh || 2.4) * k, e = o.e || 2.2, fl = o.flat || 1, ml = o.melt;
+          for (let y = 0, j = 0; y < q.h; y++) for (let x = 0, i = (y + q.y - Y0) * w + q.x - X0; x < q.w; x++, i++, j++) { const s = q.sd[j]; if (s > pad) continue; const hq = hgt(q, j, e) * fl + z;
+            if (OW[i] < 0 && D[i] > 900) { D[i] = s; HH[i] = hq; if (s < 0) OW[i] = gi; continue; }
+            const u = ml ? 1 - sstep(ml[0], ml[1], q.S[j]) : 1, h0 = HH[i], kk = kf * u;
+            if (kk > 0.3) { const a = Math.max(0, kk - Math.abs(D[i] - s)) / kk; D[i] = Math.min(D[i], s) - a * a * kk * 0.25; } else D[i] = Math.min(D[i], s);
+            const mx = Math.max(h0, hq), sm = mx + kh * Math.log(1 + Math.exp(-Math.min(30, Math.abs(h0 - hq) / kh))); // (smooth max)
+            if (s < 0) { HH[i] = hq + (sm - kh * 0.35 - hq) * u; OW[i] = gi; } else HH[i] = h0 + (sm - kh * 0.35 - h0) * u; } });
+        return F; },
+      idx: (q, i) => { const x = i % w + X0 - q.x, y = ((i / w) | 0) + Y0 - q.y; return x < 0 || y < 0 || x >= q.w || y >= q.h ? -1 : y * q.w + x; },
+      inside: (q, i) => { const j = F.idx(q, i); return j >= 0 && q.sd[j] < 0; },
+      // light it: tones 0 deep .. 4 light. opt: { col, belly, vb(s): how far round the underside the plates begin, seam: their length, rings(s): how strongly the plates' seams run on over the back, tex, amb(x,y) }
+      light(o) { const n = w * h, T = tones(o.col), B = tones(o.belly || o.col), mid = (a) => [mixC(a[0], a[1], 0.3), a[1], mixC(a[1], a[2], 0.5), a[2], mixC(a[2], a[3], 0.62)], R = [mid(T), mid(B)].map((r) => r.map((cc) => { used.add(cc); const p = A.hex(cc); return (0xff000000 | (p[2] << 16) | (p[1] << 8) | p[0]) >>> 0; }));
+        F.ramp = R; tone = new Float32Array(n); base = new Uint8Array(n); col = new Uint32Array(n); const tr = G0[0], px = 1 / k, keep = o.keep || 11, tex = o.tex == null ? 1 : o.tex, stp = Math.max(3.4, (o.step || 5.2) * k), rowH = Math.max(2, Math.round(stp * 0.7)), cw = Math.max(3, Math.round(stp)), bx = o.at ? Math.round(m.a * o.at[0] + m.c * o.at[1] + m.e) : 0, by = o.at ? Math.round(m.b * o.at[0] + m.d * o.at[1] + m.f) : 0;
+        for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { if (D[i] >= 0) continue; const own = OW[i], H0 = HH[i];
+          const nb = (j, ok) => (ok && D[j] < 1.2 && (OW[j] === own || OW[j] < 0 || own < 0 || !G0[Math.max(own, OW[j])].o.melt || Math.abs(HH[j] - H0) < 3 * k) ? HH[j] : null);
+          const l0 = nb(i - 1, x > 0), r0 = nb(i + 1, x < w - 1), u0 = nb(i - w, y > 0), d0 = nb(i + w, y < h - 1);
+          const gx = l0 != null && r0 != null ? (r0 - l0) / 2 : r0 != null ? r0 - H0 : l0 != null ? H0 - l0 : 0, gy = u0 != null && d0 != null ? (d0 - u0) / 2 : d0 != null ? d0 - H0 : u0 != null ? H0 - u0 : 0;
+          const f = o.relief || 0.8, nx = -gx * f, ny = -gy * f, L = Math.hypot(nx, ny, 1); let li = (nx * -0.4 + ny * -0.62 + 0.67) / L;
+          let b = 0; if (o.belly && tr && own <= 0) { const j = F.idx(tr, i); if (j >= 0) { const s = tr.S[j], v = tr.V[j], vb = o.vb(s); if (v > vb && tr.sd[j] < 1) { b = 1; li = li * 0.8 + 0.24; if (v < vb + 1.1 / tr.R[j]) li -= 0.2; }
+              const rg = o.seam === 0 ? 0 : b ? 1 : o.rings ? o.rings(s) : 0; if (rg > 0.05 && tr.sd[j] < 1) { const sl = Math.max(3.4 * px, o.seam || 5.4), q = tr.R[j] / k, vv = Math.max(-1, Math.min(1, v)), s2 = s - (b ? 0 : q * 0.35 * (1 - vv * vv)), fr = ((s2 / sl) % 1 + 1) % 1 * sl * k; if (fr < 1) li -= (b ? o.cut || 0.5 : 0.42) * rg; else if (fr < 2 && !b) li += 0.2 * rg; } } }
+          if (!b && tex) { const X = x + X0 - bx + 4096, Y = y + Y0 - by + 4096, rw = (Y / rowH) | 0, X2 = X + (rw & 1) * (cw >> 1), cx = X2 % cw, cy = Y % rowH, id = (X2 / cw) | 0, tf = tex * (1 - sstep(0.74, 0.88, li)) * ((((id * 73 + rw * 151) ^ (id * rw * 7)) & 15) < keep ? 1 : 0); // rounded scales, in staggered rows, over the whole body (one here and there left out, and none where the light lies)
+            if (cy === rowH - 1 ? cx > 0 && cx < cw - 1 : cy === rowH - 2 && rowH > 2 ? cx === 0 : false) li -= 0.26 * tf; else if (cy === 0 && cx === (cw >> 1)) li += 0.12 * tf; }
+          base[i] = b; tone[i] = li; }
+        const th = o.th || [-0.1, 0.18, 0.44, 0.93]; for (let i = 0; i < n; i++) if (D[i] < 0) { const l = tone[i], t = l < th[0] ? 0 : l < th[1] ? 1 : l < th[2] ? 2 : l < th[3] ? 3 : 4; col[i] = R[base[i]][t]; }
+        F.col = col; F.base = base; F.D = D; F.OW = OW; return F; },
+      // glowing veins and scars: lines over the hide (never the plates), the same picture under every part
+      line(pts, colr, wide) { used.add(colr); const p = A.hex(colr), v = (0xff000000 | (p[2] << 16) | (p[1] << 8) | p[0]) >>> 0, put = (x, y) => { x = Math.floor(x) - X0; y = Math.floor(y) - Y0; if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; if (D[i] < -0.6 && !base[i]) col[i] = v; };
+        for (let i = 0; i < pts.length - 1; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], ax = m.a * x1 + m.c * y1 + m.e, ay = m.b * x1 + m.d * y1 + m.f, bx = m.a * x2 + m.c * y2 + m.e, by = m.b * x2 + m.d * y2 + m.f, n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay))); for (let j = 0; j < n; j++) { const x = ax + (bx - ax) * j / n, y = ay + (by - ay) * j / n; put(x, y); if (wide) { put(x + 1, y); put(x, y + 1); put(x - 1, y); put(x, y - 1); } } } },
+      // put the pixels fn picks on the canvas (bits: the layer's own hair's breadth of blue, so js/turn.js can tell one layer's hide from the next; the finish snaps it off)
+      stamp(fn, bits = 0, over) { if (!FSC || FSC[0].width < w || FSC[0].height < h) { const cv = document.createElement('canvas'); cv.width = Math.max(w, FSC ? FSC[0].width : 0); cv.height = Math.max(h, FSC ? FSC[0].height : 0); FSC = [cv, cv.getContext('2d', { willReadFrequently: true })]; }
+        const im = new ImageData(w, h), d = new Uint32Array(im.data.buffer), n = w * h; let any = 0; for (let i = 0; i < n; i++) { const v = fn(i); if (v) { d[i] = ((v === true ? col[i] : v) ^ (bits << 16)) >>> 0; any = 1; } } if (!any) return;
+        FSC[1].putImageData(im, 0, 0); g.save(); CPR.setTransform.call(g, 1, 0, 0, 1, 0, 0); if (over) g.globalCompositeOperation = over; CPR.drawImage.call(g, FSC[0], 0, 0, w, h, X0, Y0, w, h); g.restore(); } };
+    return F;
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // CHROMATIC DRAGONS
   // ---------------------------------------------------------------------------------------------
   const DPAL = {
@@ -294,34 +360,23 @@
     // about 30% longer than it was (so the body, neck and tail read in a dragon's proportions), and every kind ends it its
     // own way: the red a barbed ember spade, the white a burst of ice shards, the green a finned leaf, the blue a forked
     // lightning bolt, the black a spiked mace, the drake a thagomizer of paired spikes, the wyvern a scorpion's stinger
-    function drawTail() {
-      const sway = flying ? 4 : sw * 3, lift = flying ? 0 : Math.min(0, tilt), R0 = [bx - 22, by + 0.5], N = 20, sting = !!o.stinger;
-      const pts = sting ? curve3(R0, [bx - 44, by + 10 + sway * 0.5], [bx - 74, by + 28 + sway + lift * 60], [bx - 82, by + 4 - sway * 0.6 + lift * 100], N) // the wyvern holds its sting up, a scorpion's curl
+    const TN = 20, tailPts = (() => {
+      const sway = flying ? 4 : sw * 3, lift = flying ? 0 : Math.min(0, tilt), R0 = [bx - 22, by + 0.5], N = TN;
+      return o.stinger ? curve3(R0, [bx - 44, by + 10 + sway * 0.5], [bx - 74, by + 28 + sway + lift * 60], [bx - 82, by + 4 - sway * 0.6 + lift * 100], N) // the wyvern holds its sting up, a scorpion's curl
         : flying ? curve3(R0, [bx - 42, by + 5], [bx - 60, by + 22 + sway * 0.5], [bx - 80, by + 4 - sway * 0.3], N) // streaming out behind, the tip lifting
         : color === 'drake' ? curve3(R0, [bx - 40, by + 4 + sway * 0.5], [bx - 62, by + 12 + sway + lift * 60], [bx - 84, by + 6 - sway * 0.4 + lift * 100], N) // held out straight behind, a little lifted at the end, so the thagomizer stands up off it
         : curve3(R0, [bx - 42, by + 6 + sway * 0.5], [bx - 60, by + 34 + sway + lift * 60], [bx - 82, by + 14 - sway * 0.6 + lift * 100], N); // sweeping down behind, the tip curling up off the ground (rearing, tilt < 0, lifts it)
-      const tb = tube(g, pts, 9 * chub, 1.6, body, 1.1, olOf(body)), px = 1 / k; bumps(g, tb.shape, ...tb.box, Math.max(3.2, 4.8 * px), px, 0.36); if (veinsOn) glowVeins(tb.shape, [tb.box[0], tb.box[1], (tb.box[0] + tb.box[2]) / 2 + 10, tb.box[3]], 33 + T, T === 3 ? 4 : 2);
-      // dorsal tail spikes, set on the tail's own back (its outer side wherever it curls), or the green's fin running down it
-      const back = (i) => { const a = pts[Math.min(pts.length - 1, i + 1)], b = pts[Math.max(0, i - 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1; return [tx / L, ty / L, ty / L, -tx / L]; }; // toward the body, and the dorsal normal
-      { // the ringed tail: a scuted belly strip underneath, and the whole tail banded in segments, each with a lit raised edge
-        const rr = (i) => (9 - 7.4 * i / (pts.length - 1)) * chub, bel = [];
-        for (let i = 0; i < pts.length; i++) { const [, , nx, ny] = back(i), r = rr(i); bel.push([pts[i][0] - nx * r * 0.55, pts[i][1] - ny * r * 0.55, r]); }
-        g.save(); g.beginPath(); tb.shape(g); g.clip(); g.lineCap = 'round';
-        for (let i = 0; i < bel.length - 1; i++) { g.strokeStyle = SH(belly, -0.12); g.lineWidth = bel[i][2] * 0.8; g.beginPath(); g.moveTo(bel[i][0], bel[i][1]); g.lineTo(bel[i + 1][0], bel[i + 1][1]); g.stroke(); }
-        const segL = Math.max(3.6, 5.6 * px), nR = Math.floor(tb.L / segL);
-        for (let s2 = 1; s2 < nR; s2++) { const d = s2 * segL, p = tb.at(d), q = tb.at(Math.min(tb.L, d + 0.5)), tx = q[0] - p[0], ty = q[1] - p[1], Lq = Math.hypot(tx, ty) || 1, ux = tx / Lq, uy = ty / Lq, r = 9 * chub + (1.6 - 9 * chub) * d / tb.L;
-          g.lineWidth = px; g.strokeStyle = DK_A(0.5); g.beginPath(); g.moveTo(p[0] + uy * r * 1.1, p[1] - ux * r * 1.1); g.quadraticCurveTo(p[0] + ux * r * 0.35, p[1] + uy * r * 0.35, p[0] - uy * r * 1.1, p[1] + ux * r * 1.1); g.stroke();
-          g.strokeStyle = LT_A(0.28); g.beginPath(); g.moveTo(p[0] + uy * r * 1.1 + ux * px, p[1] - ux * r * 1.1 + uy * px); g.quadraticCurveTo(p[0] + ux * (r * 0.35 + px), p[1] + uy * (r * 0.35 + px), p[0] - uy * r * 0.2 + ux * px, p[1] + ux * r * 0.2 + uy * px); g.stroke(); }
-        g.restore();
-      }
+    })();
+    const tailBack = (i) => { const pts = tailPts, a = pts[Math.min(pts.length - 1, i + 1)], b = pts[Math.max(0, i - 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1; return [tx / L, ty / L, ty / L, -tx / L]; }; // toward the body, and the dorsal normal
+    // the dorsal spikes down the tail (or the green's fin, the white's ice): set on its own back, its outer side wherever it curls,
+    // and drawn before the hide, so they grow out of it
+    function tailCrest() { const px = 1 / k, pts = tailPts, back = tailBack, N = TN;
       const ridge = (f) => { const path = []; for (let i = Math.round(N * f); i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / N) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); } return path; };
       if (color === 'green') fin(ridge(0.84), (q) => (2 + T * 1.6) * (0.35 + 0.65 * q), SH(pal.memL, 0.32));
       else if (color === 'white') iceRidge(ridge(0.84), (q) => (1.8 + T * 1.3) * (0.4 + 0.6 * q));
       else { const n = [4, 6, 9][T - 1], f = color === 'drake' ? 0.66 : 0.8; // (the drake's last stretch carries its thagomizer)
-        for (let i = 0; i < n; i++) { const j = Math.round(2 + i * (N * f - 2) / n), p = pts[j], r = (9 - 7 * j / N) * chub * 0.7, [tx, ty, nx, ny] = back(j), len = 2.5 + (T - 1), bx2 = p[0] + nx * r, by2 = p[1] + ny * r;
+        for (let i = 0; i < n; i++) { const j = Math.round(2 + i * (N * f - 2) / n), p = pts[j], r = (9 - 7 * j / N) * chub * 0.7, [tx, ty, nx, ny] = back(j), len = 2.5 + (T - 1) + px * 0.8, bx2 = p[0] + nx * r, by2 = p[1] + ny * r;
           P.p([[bx2 - tx * 1.8, by2 - ty * 1.8], [bx2 + nx * len - tx * len * 0.3, by2 + ny * len - ty * len * 0.3], [bx2 + tx * 1.6, by2 + ty * 1.6]], SH(pal.horn, -0.1)); } }
-      tailEnd(pts, back);
-      return pts;
     }
     // the tail's end piece, drawn in the tail's own frame at its tip: Q(a, b) = a along the tail (outward), b toward its belly
     // (so b < 0 is its back, whichever way it curls). Lit from the top-left like the rest (the points move, not the light);
@@ -398,51 +453,36 @@
       }
     }
     // ---- legs ----
-    function drawFoot(fx, col, far, toes = 3) { // a splayed foot: a heel pad, toes with knuckles, hooked claws and a dewclaw behind
-      const cl = far ? SH(pal.claw, -0.3) : pal.claw, oc = olOf(col);
-      vol(g, poly([[fx - 3.5, gy - 4], [fx + 3, gy - 4.4], [fx + 5, gy - 1.2], [fx - 2.5, gy - 0.6]]), tones(col), 0.6, oc);
-      vol(g, poly([[fx - 3, gy - 2.4], [fx - 6.4, gy - 0.2], [fx - 5.4, gy + 0.4], [fx - 2, gy - 0.8]]), tones(cl), 0.3, olOf(cl)); // dewclaw
-      for (let i = toes - 1; i >= 0; i--) { const tx = fx + 3.6 + i * 2.5, ty = gy - 1.1;
-        tube(g, [[fx + 0.5 + i * 0.8, gy - 3], [tx - 1, ty - 1], [tx, ty - 0.4]], 1.85, 1.3, col, 0.4, oc);
-        vol(g, poly([[tx - 0.2, ty - 1.6], [tx + 2, ty - 1.4], [tx + 3.6, ty + 0.6], [tx + 2.6, ty + 1.2], [tx + 0.2, ty + 0.4]]), tones(cl), 0.35, olOf(cl)); }
+    // each leg is one tapering limb, haunch or shoulder to toes ([x, y, r]), melted into the body down to melt[0] along it and on its
+    // own past melt[1]; paws(): its claws, painted after
+    function legOf(x, y, phase, front, raking) {
+      const len = (front ? 22 : 24) * (T === 1 ? 0.82 : 1);
+      if (flying) return front ? { pts: [[x - 1, y - 5, 6.2], [x + 0.6, y + 2, 5.8], [x + 5, y + 9, 4.2], [x + 9, y + 14, 2.8]], melt: [7, 15], claws: 'hang' } // tucked under the belly, claws dangling
+        : { pts: [[x - 1, y - 3, 8], [x + 1.6, y + 3, 7.4], [x - 0.4, y + 9, 4.9], [x + 1.8, y + 12, 3.7], [x + 4.4, y + 15, 2.7]], melt: [7, 15], claws: 'hang' };
+      const q = T === 1 ? 0.8 : 1, q2 = T === 1 ? 0.45 : 1; // (a wyrmling's arm is shorter, its chin nearer)
+      if (raking) return pose.atk === 1 ? { pts: [[x - 1, y + 1, 6.6], [x + 5.5 * q, y + 1.6, 6], [x + 12 * q, y - 0.4, 4.9], [x + 18.4 * q, y - 7 * q2, 4.1], [x + 24.4 * q, y - 13.4 * q2, 3.5], [x + 30 * q, y - 16.4 * q2, 3]], melt: [6, 12], claws: 'rake' } // raised high with the claws forward, then swept down and out
+        : { pts: [[x - 1, y + 1, 6.6], [x + 5, y + 2.6, 5.9], [x + 12, y + 6.6, 4.9], [x + 19, y + 14, 4], [x + 26, y + 20.4, 3.1]], melt: [6, 12], claws: 'rake' };
+      const fx = x + phase * 8 + (front ? 3 : 2);
+      if (front) { const el = [x - 3 + phase * 3, y + len * 0.5], wr = [fx - 1.5, gy - 6]; // shoulder, upper arm, forearm down to a thick wrist
+        return { pts: [[x + 1.4, y - 6, 6.4], [x + 0.4, y + 1, 6.5], [(x + el[0]) / 2 + 0.4, y + len * 0.3, 5.7], [el[0] + 0.4, el[1], 4.7], [(el[0] + wr[0]) / 2 + 0.8, (el[1] + wr[1]) / 2, 4], [wr[0], wr[1], 3.4], [fx + 0.6, gy - 3.6, 2.9], [fx + 4.2, gy - 2.3, 2.2], [fx + 7.2, gy - 1.5, 1.5]], melt: [10, 19], claws: 'foot', fx }; }
+      const kn = [x + 7 + phase * 3, y + len * 0.42], hk = [x - 3 + phase * 5, y + len * 0.8]; // a big haunch, the shin to a hock that bends back, then the long metatarsal down to the foot
+      return { pts: [[x - 1.4, y - 5, 8.2], [x + 1.2, y + 2, 8.3], [kn[0] - 0.8, kn[1] - 1, 5.7], [(kn[0] + hk[0]) / 2 + 0.8, (kn[1] + hk[1]) / 2, 4.5], [hk[0] + 0.5, hk[1], 3.7], [(hk[0] + fx) / 2 - 0.4, (hk[1] + gy - 2) / 2, 3.1], [fx - 0.6, gy - 3.7, 2.9], [fx + 3.4, gy - 2.3, 2.3], [fx + 6.6, gy - 1.5, 1.5]], melt: [10, 21], claws: 'foot', fx };
     }
-    function drawLeg(x, y, phase, far, front) {
-      const col = far ? mixC(SH(body, -0.3), '#1a0c2c', 0.12) : body, len = (front ? 22 : 24) * (T === 1 ? 0.82 : 1), oc = olOf(col), px = 1 / k;
-      const crease = (pts, a = 0.5) => { g.save(); g.lineWidth = px; g.lineCap = 'round'; g.strokeStyle = DK_A(a); g.beginPath(); pts.forEach(([xx, yy], i) => (i ? g.lineTo(xx, yy) : g.moveTo(xx, yy))); g.stroke(); g.restore(); };
-      if (flying) { // tucked under the belly, claws dangling
-        const j = front ? [[x, y], [x + 5, y + 9], [x + 9, y + 14]] : [[x, y], [x - 2, y + 9], [x + 4, y + 14]];
-        vol(g, ell(x + (front ? 0 : 1), y + 2, front ? 5.7 : 7.3, front ? 7.4 : 9.2, front ? 0.2 : -0.3), tones(col), 1.4, oc);
-        tube(g, j, front ? 4.2 : 5, 2.7, col, 0.8, oc);
-        for (let i = 0; i < 3; i++) vol(g, poly([[j[2][0] - 1 + i * 1.7, j[2][1] + 1], [j[2][0] + 1.6 + i * 1.9, j[2][1] + 5.2], [j[2][0] + 0.6 + i * 1.7, j[2][1] + 1.6]]), tones(pal.claw), 0.3, olOf(pal.claw));
-        return;
-      }
-      if (av === 'claw' && front && !far) { // the raking foreleg: raised high with the claws forward, then swept down and out
-        const up = pose.atk === 1, j2 = up ? [[x, y + 2], [x + 8, y - 12], [x + 16, y - 25], [x + 25, y - 28]] : [[x, y + 2], [x + 10, y + 5], [x + 19, y + 14], [x + 27, y + 21]];
-        vol(g, ell(x, y + 3, 6.4, 8.8, 0.2), tones(col), 1.5, oc); tube(g, j2, 4.9, 3.3, col, 0.9, oc);
-        const [px2, py] = j2[3], [qx, qy] = j2[2], d = Math.atan2(py - qy, px2 - qx);
-        for (let i = -1; i <= 1; i++) { const a2 = d + i * 0.35; vol(g, poly([[px2 + Math.cos(a2 - 1.2) * 1.8, py + Math.sin(a2 - 1.2) * 1.8], [px2 + Math.cos(a2 - 0.25) * 7.5, py + Math.sin(a2 - 0.25) * 7.5], [px2 + Math.cos(a2 + 1.2) * 1.8, py + Math.sin(a2 + 1.2) * 1.8]]), tones(pal.claw), 0.3, olOf(pal.claw)); }
-        if (!up) for (let i = 0; i < 3; i++) P.l(px2 + 8 + i * 2, py - 8 + i * 4, px2 + 14 + i * 2, py - 3 + i * 4, 0.8, 'rgba(255,255,255,0.55)'); // the rake's swish
-        return;
-      }
-      const foot = [x + phase * 8 + (front ? 3 : 2), gy - 2];
-      if (front) { // shoulder mass, upper arm, forearm down to a thick wrist
-        const el = [x - 3 + phase * 3, y + len * 0.5], wr = [foot[0] - 1.5, gy - 6];
-        tube(g, [[x, y + 2], el], 5, 4.2, col, 0.9, oc); tube(g, [el, [(el[0] + wr[0]) / 2 + 0.8, (el[1] + wr[1]) / 2], wr], 4.4, 3.3, col, 0.8, oc);
-        const sh = tube(g, [[x + 1, y - 1], [x - 0.5, y + 5], [el[0] + 0.5, el[1] - 2]], 6.5, 4.2, col, 1.3); bumps(g, sh.shape, ...sh.box, Math.max(3.4, 5.2 * px), px, 0.36); // the shoulder's muscle flowing down into the arm
-        crease([[x - 5, y + 7], [x - 1, y + 11], [x + 5, y + 10]], 0.45); crease([[x + 3, y - 4], [x + 6, y + 1]], 0.35);
-        crease([[el[0] + 1.5, el[1] - 2.4], [el[0] + 2.6, el[1] + 0.4], [el[0] + 1, el[1] + 2.8]], 0.42); // the elbow's fold
-        drawFoot(foot[0], col, far);
-      } else { // a big haunch, the shin to a hock that bends back, then the long metatarsal down to the foot
-        const kn = [x + 7 + phase * 3, y + len * 0.42], hk = [x - 3 + phase * 5, y + len * 0.8];
-        tube(g, [kn, [(kn[0] + hk[0]) / 2 + 1, (kn[1] + hk[1]) / 2], hk], 5.2, 3.6, col, 0.8, oc);
-        tube(g, [hk, [(hk[0] + foot[0]) / 2 - 0.5, (hk[1] + foot[1]) / 2], [foot[0] - 1, gy - 3.5]], 3.6, 2.9, col, 0.7, oc);
-        crease([[hk[0] - 2.2, hk[1] - 1.5], [hk[0] - 2.6, hk[1] + 1], [hk[0] - 1, hk[1] + 2.6]], 0.42); // the hock's point
-        const th = tube(g, [[x, y - 1], [x + 2, y + 4], [kn[0] - 1, kn[1] - 1.5]], 8.7, 4.7, col, 1.4); bumps(g, th.shape, ...th.box, Math.max(3.4, 5.2 * px), px, 0.36); if (veinsOn && !far) glowVeins(th.shape, th.box, 53 + T, T === 3 ? 3 : 1); // the thigh: the biggest muscle on the body, tapering into the knee
-        crease([[x - 5, y + 9], [x - 0.5, y + 13], [x + 5.5, y + 12.4], [x + 9, y + 7.6]], 0.5); crease([[x - 4, y - 4], [x + 1, y + 3]], 0.32);
-        crease([[kn[0] - 3, kn[1] + 2.4], [kn[0] + 0.5, kn[1] + 3.6], [kn[0] + 3.4, kn[1] + 1.6]], 0.45); // under the knee
-        drawFoot(foot[0], col, far, 3);
-      }
+    function paws(l, far) { const cl = far ? SH(pal.claw, -0.3) : pal.claw, ct = tones(cl), px = 1 / k, toe = far ? SH(farC, -0.4) : SH(body, -0.42), N = l.pts.length - 1;
+      if (l.claws === 'hang') { const [x, y] = l.pts[N]; for (let i = 0; i < 3; i++) vol(g, poly([[x - 1 + i * 1.7, y], [x + 1.6 + i * 1.9, y + 4.6], [x + 0.6 + i * 1.7, y + 0.6]]), ct, 0.3); return; }
+      if (l.claws === 'rake') { const [x, y] = l.pts[N], [qx, qy] = l.pts[N - 1], d = Math.atan2(y - qy, x - qx), up = pose.atk === 1;
+        for (let i = -1; i <= 1; i++) { const a2 = d + i * 0.55; vol(g, poly([[x + Math.cos(a2 - 0.7) * 2, y + Math.sin(a2 - 0.7) * 2], [x + Math.cos(a2 - 0.2) * (8.4 + px), y + Math.sin(a2 - 0.2) * (8.4 + px)], [x + Math.cos(a2 + 0.7) * 2, y + Math.sin(a2 + 0.7) * 2]]), ct, 0.3); }
+        if (!up) for (let i = 0; i < 3; i++) P.l(x + 8 + i * 2, y - 8 + i * 4, x + 14 + i * 2, y - 3 + i * 4, 0.8, 'rgba(255,255,255,0.55)'); // the rake's swish
+        return; }
+      const fx = l.fx; // a splayed foot: toes parted by a crease, hooked claws, and a dewclaw behind
+      
+      if (px < 1.7) P.p([[fx - 3.2, gy - 2.8], [fx - 5.8, gy - 0.4], [fx - 2.4, gy - 1]], SH(cl, -0.2));
+      const m = CPR.getTransform.call(g), X = (x, y) => Math.round(m.a * x + m.c * y + m.e), Y = (x, y) => Math.round(m.b * x + m.d * y + m.f), st = Math.max(2, Math.round(2.6 * k)), cw = Math.max(1, Math.round(1.7 * k)), x0 = X(fx + 7.4, gy) - st * 2, yb = Y(fx + 6, gy - 0.4);
+      g.save(); CPR.setTransform.call(g, 1, 0, 0, 1, 0, 0); // (set pixel by pixel: at this size a claw is two or three of them, and they must stay apart)
+      for (let i = 0; i < 3; i++) { const x = x0 + i * st; g.fillStyle = toe; g.fillRect(x - 1, yb - cw - (i < 2 ? 1 : 0), 1, cw + 1); g.fillStyle = ct[2]; g.fillRect(x, yb - 1, cw, 1); if (cw > 1) { g.fillStyle = ct[3]; g.fillRect(x, yb - 2, cw - 1, 1); g.fillStyle = ct[1]; g.fillRect(x + 1, yb, cw, 1); } else { g.fillStyle = ct[1]; g.fillRect(x, yb, 1, 1); } }
+      g.restore();
     }
+    const farC = mixC(SH(body, -0.3), '#1a0c2c', 0.12);
     // ---- head (facing right) ----
     function drawHead(hx, hy, s) {
       g.save(); g.translate(hx, hy); g.scale(s, s); g.rotate(open ? -0.12 * open : 0);
@@ -470,33 +510,36 @@
       const hp = 1 / (k * s), oc = olOf(body), jd = jawDrop, cl = pal.claw;
       const hdT = [hT[0], hT[1], hT[2], mixC(hT[2], hT[3], 0.6)];
       // lower jaw: a strong hinge at the back tapering to the chin, lower fangs along its top edge
+      // (the back of the skull and the hinge of the jaw are one with the neck: the body's own hide, painted first. From behind the
+      // eye on, the face goes over it, with no contour where the two meet)
+      const face = (fn) => { g.save(); g.beginPath(); poly([[1.6, -60], [1.6, -7], [4.2, -3], [4.6, 2], [6.4, 6], [6.4, 60], [160, 60], [160, -60]])(g); g.clip(); fn(); g.restore(); };
+      const line = (path) => { g.save(); g.globalCompositeOperation = 'source-atop'; g.beginPath(); path(g); g.lineWidth = 2.2 * hp; g.lineJoin = 'round'; g.strokeStyle = oc; g.stroke(); g.restore(); }; // (its contour, only over what is already painted)
+      stampSkull();
       const jaw = poly([[-7, 1], [6, 3.4], [22.5, 4.2 + jd * 0.6], [24.6, 5.4 + jd * 0.75], [22.6, 8.2 + jd * 0.95], [9, 9.2 + jd * 0.55], [-2.5, 9.4], [-6.5, 6.5]]);
-      vol(g, jaw, tones(SH(body, -0.16)), 0.8, oc);
+      face(() => { line(jaw); vol(g, jaw, tones(SH(body, -0.06)), 0.8); });
       if (open > 0.3) { // mouth interior, tongue, glow of the breath
-        P.p([[-2, 3], [22, 4], [20, 6 + jd * 0.9], [-2, 7]], '#5a1018');
-        P.p([[2, 5 + jd * 0.4], [16, 5 + jd * 0.6], [12, 7 + jd * 0.7]], '#c8404a');
+        P.p([[4, 4], [22, 4], [20, 6 + jd * 0.9], [7, 5.6 + jd * 0.42]], '#5a1018');
+        P.p([[6.4, 5 + jd * 0.36], [16, 5 + jd * 0.6], [12, 6.8 + jd * 0.7]], '#c8404a');
         if (open >= 1) P.e(18, 5 + jd * 0.5, 3, 2, pal.glow);
       }
       for (let i = 0; i < 5; i++) { const x = 7 + i * 3.4, y = 4 + jd * (0.25 + i * 0.075); vol(g, poly([[x - 0.9, y + 0.8], [x + 0.2, y - (i === 4 ? 2.6 : 1.7)], [x + 0.9, y + 0.8]]), tones(cl), 0.3); } // lower teeth
       // the jaw's underside plates
-      g.save(); g.beginPath(); jaw(g); g.clip(); g.lineWidth = hp; for (let i = 0; i < 6; i++) { const x = -3 + i * 4; g.strokeStyle = DK_A(0.5); g.beginPath(); g.moveTo(x, 7.6 + jd * 0.5); g.lineTo(x + 1.2, 10 + jd * 0.6); g.stroke(); } g.restore();
+      g.save(); g.beginPath(); jaw(g); g.clip(); g.lineWidth = hp; for (let i = 1; i < 6; i++) { const x = -3 + i * 4; g.strokeStyle = DK_A(0.5); g.beginPath(); g.moveTo(x, 7.6 + jd * 0.5); g.lineTo(x + 1.2, 10 + jd * 0.6); g.stroke(); } g.restore();
       // skull + snout: a domed cranium, a brow over the eye, the snout sloping down to a raised nostril, a scalloped upper lip
       const snout = poly(color === 'white' ? [[1, -7.4], [12, -6.2], [22, -4.2], [26, -1.8], [27.6, 1.2], [25.6, 4.4], [24, 3], [18, 3.3], [12, 3.7], [6, 3.6], [0, 4.4]] // the upper jaw hooks down over the lower one, like a beak
         : color === 'black' ? [[1, -7.4], [12, -6.6], [23, -4.4], [26, -1.4], [24.6, 2.6], [18, 3.2], [12, 3.6], [6, 3.5], [0, 4.2]]
         : [[1, -7.4], [11, -6.6], [15, -5.2], [21, -3.9], [24, -3.7], [26.4, -1.7], [26.8, 0.7], [25.2, 2.7], [19, 3.1], [12, 3.7], [6, 3.4], [0, 4.4]]); // the snout dips past the brow and tapers to a raised nose
       const skull = (gg) => { gg.ellipse(0, -1, 9.4, 7.6, 0, 0, Math.PI * 2); gg.moveTo(1, -7.4); snout(gg); };
-      vol(g, skull, hdT, 1, oc);
-      bumps(g, skull, -9, -9, 25, 4, Math.max(3, 5 * hp), hp, 0.26, 0.16);
+      face(() => { line(skull); vol(g, skull, hdT, 1); bumps(g, skull, -9, -9, 25, 4, Math.max(3, 5 * hp), hp, hp > 1.2 ? 0.1 : 0.16, 0.12); });
       g.save(); g.beginPath(); skull(g); g.clip(); g.lineWidth = hp; g.lineCap = 'round';
-      g.strokeStyle = DK_A(0.55); g.beginPath(); g.moveTo(-6.5, 4.6); g.quadraticCurveTo(-2, 6.6, 4.4, 4.2); g.stroke(); // under the cheek
       g.strokeStyle = DK_A(0.6); g.beginPath(); g.moveTo(3, -0.4); g.quadraticCurveTo(9, -0.6, 14, -2.4); g.stroke(); // the cheekbone's shadow below the eye
       g.strokeStyle = LT_A(0.35); g.beginPath(); g.moveTo(10, -6.2); g.lineTo(22, -3.9); g.stroke(); // the lit bridge of the snout
       g.restore();
       // brow: an overhanging ridge, lit on top, shadowing the eye socket
-      vol(g, poly([[-1.5, -8.2], [6, -8.4], [12.4, -6.6], [11.6, -4.9], [5, -5.6], [-1, -5.4]]), tones(SH(body, 0.06)), 0.5, oc);
+      { const bm = tones(SH(body, 0.06)); vol(g, poly([[1.5, -8], [6, -8.4], [12.4, -6.6], [11.6, -4.9], [5, -5.6]]), [bm[1], bm[2], bm[2], bm[3]], 0.5); P.p([[3.2, -7], [6, -6.7], [12.8, -4.9], [12.4, -3.9], [6, -5.2], [3, -5.6]], mixC(oc, SH(body, -0.5), 0.35)); P.l(3.6, -7.4, 11.8, -6, hp, SH(body, 0.2)); }
       // upper teeth hanging below the lip, the front fang longest
       for (let i = 0; i < (color === 'white' ? 3 : 5); i++) { const x = 6.2 + i * 3.5, ln = i === 4 ? 3 : i % 2 ? 1.8 : 2.4; vol(g, poly([[x - 0.9, 3.2], [x + 0.9, 3.2], [x + 0.25, 3.4 + ln]]), tones(cl), 0.3); }
-      if (open <= 0.3) P.l(1, 4.6, 22, 4.4, hp, olOf(body)); // the closed mouth's line
+      if (open <= 0.3) P.l(4.6, 4.5, 22, 4.4, hp, olOf(body)); // the closed mouth's line
       if (color === 'black') { // a skeletal head in its own dark scales: a jutting brow ridge and snout plate, a deep sunken socket,
         // a sharp cheekbone over a gaunt hollow, a hollow nasal notch, bared lower teeth. The SHAPE of a skull, not the colour of bone
         const ridge = SH(body, 0.32), hollow = SH(body, -0.55);
@@ -539,93 +582,57 @@
     // ---------- compose: far wing, tail, far legs, body, neck, head, near legs, near wing ----------
     g.save(); g.translate(bx, by); g.rotate(tilt); g.translate(-bx, -by);
     if (hasWings) drawWing(-1);
-    A.part(g, 'tail'); drawTail();
-    const LZ = { z: T === 3 ? 0.76 : 0.84, zs: 0.8 }; // (a lean trunk: the legs stand a little wider on it, so they stay apart from the front)
-    A.part(g, 'legF', { z: -LZ.z, zs: LZ.zs }); drawLeg(bx - 16, by + 6, -sw, true, false); if (frontLegs) drawLeg(bx + 15, by + 6, sw, true, true);
-    A.part(g, 'body', { zs: 0.76 });
-    // torso: a deep keeled chest, the belly line rising from it to a narrow waist, then the loins (the haunches go over them)
-    const TOR = [[bx + 10, by - 0.8, bodyRX * 0.67, bodyRY * 1.08, 0.12], [bx - 9, by - 1.8, bodyRX * 0.6, bodyRY * 0.76, 0.05]];
-    const torso = (gg) => TOR.forEach(([x, y, rx, ry, ro]) => { gg.moveTo(x + rx * Math.cos(ro), y + rx * Math.sin(ro)); gg.ellipse(x, y, rx, ry, ro, 0, Math.PI * 2); });
-    vol(g, torso, bodyT, 3.2, olOf(body));
-    const px = 1 / k, stp = Math.max(3.4, 5.2 * px), sp = Math.max(3.6, 5.6 * px);
-    // the ribcage under the hide: arcs between the shoulder and the haunch, each a crease with a lit ridge beside it
-    g.save(); g.beginPath(); torso(g); g.clip(); g.lineCap = 'round'; g.lineWidth = px;
-    for (let i = 0; i < 4; i++) { const x = bx - 5 + i * 5.6;
-      g.strokeStyle = DK_A(0.42); g.beginPath(); g.moveTo(x - 2, by - bodyRY * 0.5); g.quadraticCurveTo(x + 2.6, by + 1, x - 1, by + bodyRY * 0.75); g.stroke();
-      g.strokeStyle = LT_A(0.26); g.beginPath(); g.moveTo(x - 2 - px * 1.2, by - bodyRY * 0.45); g.quadraticCurveTo(x + 2.6 - px * 1.2, by + 1, x - 1 - px * 1.2, by + bodyRY * 0.6); g.stroke(); }
-    g.restore();
-    bumps(g, torso, bx - bodyRX - 4, by - bodyRY * 1.15, bx + bodyRX + 4, by + bodyRY * 0.4, stp, px);
-    // belly plates: banded scutes along the underside, each seam a dark line with a lit edge
-    g.save(); g.beginPath(); torso(g); g.clip();
-    const bandP = ell(bx + 2, by + bodyRY * 1.07, bodyRX * 1.04, bodyRY * 0.62, 0.2);
-    vol(g, bandP, tones(belly), 0.9, olOf(belly));
-    g.save(); g.beginPath(); bandP(g); g.clip(); g.lineWidth = px;
-    for (let x = bx - bodyRX - 6; x <= bx + bodyRX + 8; x += sp) { g.strokeStyle = DK_A(0.55); g.beginPath(); g.moveTo(x - 1.4, by); g.lineTo(x + 1.4, by + bodyRY * 1.6); g.stroke();
-      g.strokeStyle = LT_A(0.3); g.beginPath(); g.moveTo(x - 1.4 + px, by); g.lineTo(x + 1.4 + px, by + bodyRY * 1.6); g.stroke(); }
-    g.restore(); g.restore();
-    // glowing veins (T2+), like the reference's lightning-veined dragon: branching lines of the dragon's element over the hide,
-    // each with a dim halo and a hot core, clipped to the part they're on so they ride with it
-    function glowVeins(shape, box, seed, n) {
-      const R = RNG(seed), px1 = 1 / k, halo = mixC(SH(pal.glow, -0.45), body, 0.35), core = mixC(pal.glow, '#ffffff', 0.55), lines = [];
-      const walk = (x, y, a, len, depth) => { const pl = [[x, y]]; for (let st = 0; st < len; st++) { x += Math.cos(a) * px1 * 1.6; y += Math.sin(a) * px1 * 1.6; a += (R() - 0.5) * 1.1; pl.push([x, y]); if (depth < 1 && R() < 0.14) walk(x, y, a + (R() < 0.5 ? 1 : -1) * 0.9, len * 0.5, depth + 1); } lines.push(pl); };
-      for (let i = 0; i < n; i++) walk(box[0] + R() * (box[2] - box[0]), box[1] + R() * (box[3] - box[1]), R() * 6.28, 6 + R() * 7, 0);
-      g.save(); g.beginPath(); shape(g); g.clip(); g.lineJoin = 'round'; g.lineCap = 'round';
-      for (const [w, col2] of [[px1 * 2.4, halo], [px1 * 1.05, pal.glow]]) { g.lineWidth = w; g.strokeStyle = col2; g.beginPath(); for (const pl of lines) pl.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
-      g.fillStyle = core; for (const pl of lines) for (let i = 2; i < pl.length; i += 4) g.fillRect(pl[i][0] - px1 * 0.5, pl[i][1] - px1 * 0.5, px1, px1);
-      g.restore();
-    }
-    // glowing veins (T2+) and pale battle scars (T3) are part of the torso: drawn in its own space and clipped to it, before the
-    // neck, near legs and near wing go over it, so they ride on the body in every frame instead of floating on whatever passes by
-    if ((o.veins !== false && T >= 2) || (T >= 3 && o.scars !== false)) {
-      const px1 = 1 / k; g.save(); g.beginPath(); torso(g); g.clip();
-      if (o.veins !== false && T >= 2) {
-        glowVeins(torso, [bx - 26, by - 10, bx + 26, by + 12], 77 + T, T === 3 ? 9 : 4);
-      }
-      if (T >= 3 && o.scars !== false) {
-        const R = RNG(5 + color.length); g.fillStyle = 'rgba(255,235,220,0.85)';
-        for (let i = 0; i < 4; i++) { let x = bx - 16 + R() * 34, y = by - 6 + R() * 14; for (let st = 0; st < 6; st++) { g.fillRect(x, y, px1, px1); x += px1; y += R() < 0.5 ? px1 : 0; } }
-      }
-      g.restore();
-    }
-    // neck (S-curve), belly plates underneath
-    const nx0 = bx + 20, ny0 = by - 6, hx = bx + 20 + 30 * neckL, hy = by - 6 - 34 * neckL + (open ? 3 : 0) + (flying ? 2 : 0);
-    A.part(g, 'neck');
+    // ---- the body, one mass from the tip of the tail to the back of the skull (flesh(), above) ----
+    const nx0 = bx + 20, ny0 = by - 6, hx = bx + 20 + 30 * neckL, hy = by - 6 - 34 * neckL + (open ? 3 : 0) + (flying ? 2 : 0), hs = head * 1.05;
     const neck = curve([nx0, ny0], o.neckCtl ? [nx0 + o.neckCtl[0] * neckL, ny0 + o.neckCtl[1] * neckL] : [nx0 + 18 * neckL, ny0 - 4], [hx - 4, hy + 4], 9); // (o.neckCtl: wyverns arch theirs like a raised cobra)
-    const nk = tube(g, neck, 9.5 * chub, 6.2, body, 1.3, olOf(body));
-    { // the neck's scales, then the throat: a strip of banded plates down its front
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of neck) { x0 = Math.min(x0, x - 10); y0 = Math.min(y0, y - 10); x1 = Math.max(x1, x + 10); y1 = Math.max(y1, y + 10); }
-      bumps(g, nk.shape, x0, y0, x1, y1, stp * 0.9, px); if (veinsOn) glowVeins(nk.shape, [x0 + 4, y0 + 4, x1 - 4, y1 - 4], 91 + T, T === 3 ? 4 : 2);
-      const th = [], nrm = (i) => { const p = neck[Math.max(0, i - 1)], q = neck[Math.min(neck.length - 1, i + 1)], tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1; return [tx / L, ty / L, -ty / L, tx / L]; };
-      for (let i = 0; i < neck.length; i++) { const [, , fx, fy] = nrm(i), r = (9.5 - 3.3 * i / 9) * chub; th.push([neck[i][0] + fx * r * 0.55, neck[i][1] + fy * r * 0.55, r]); }
-      g.save(); g.beginPath(); nk.shape(g); g.clip(); g.lineCap = 'round';
-      for (const [w, col2, dx] of [[0.95, SH(belly, -0.3), 0], [0.62, belly, -0.6]]) for (let i = 0; i < th.length - 1; i++) { g.strokeStyle = col2; g.lineWidth = th[i][2] * w; g.beginPath(); g.moveTo(th[i][0] + dx, th[i][1] + dx); g.lineTo(th[i + 1][0] + dx, th[i + 1][1] + dx); g.stroke(); }
-      g.lineWidth = px; const nL = nk.L, nb = Math.floor(nL / sp);
-      for (let s2 = 1; s2 < nb; s2++) { const d = s2 * sp, p = nk.at(d), q = nk.at(Math.min(nL, d + 0.5)), tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, fx = -ty / L, fy = tx / L, r = (9.5 + (6.2 - 9.5) * d / nL) * chub;
-        g.strokeStyle = DK_A(0.55); g.beginPath(); g.moveTo(p[0] + fx * r * 0.1, p[1] + fy * r * 0.1); g.lineTo(p[0] + fx * r * 1.05, p[1] + fy * r * 1.05); g.stroke();
-        g.strokeStyle = LT_A(0.4); g.beginPath(); g.moveTo(p[0] + fx * r * 0.15 + (tx / L) * px, p[1] + fy * r * 0.15 + (ty / L) * px); g.lineTo(p[0] + fx * r * 0.9 + (tx / L) * px, p[1] + fy * r * 0.9 + (ty / L) * px); g.stroke(); }
-      g.restore();
-    }
-    // the spine: over the top of the torso, then up the top of the neck to the skull. Dorsal spikes (or the green's webbed
-    // fin) are set on it, so they stay on the body in every pose: walking, flying, rearing, biting
-    const topOf = (x) => { let y = 1e9; for (const [cx, cy, rx, ry, ro] of TOR) { const d = x - cx, co = Math.cos(ro), si = Math.sin(ro), a = co * co / rx / rx + si * si / ry / ry, b = 2 * co * si * (1 / rx / rx - 1 / ry / ry) * d, q = si * si / rx / rx + co * co / ry / ry, D = b * b - 4 * q * (a * d * d - 1); if (D > 0) y = Math.min(y, cy + (-b - Math.sqrt(D)) / 2 / q); } return y; };
-    const spine = []; for (let x = bx - 20; x <= nx0 - 1; x += 2) { const y = topOf(x); if (y < 1e8) spine.push([x, y + 1.4]); }
-    for (let i = 1; i < neck.length - 1; i++) { const p = neck[i], q = neck[i + 1], tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, r = (9.5 - 3.3 * i / 9) * chub * 0.8; spine.push([p[0] + (ty / L) * r, p[1] - (tx / L) * r]); }
-    A.part(g, 'spine');
-    if (color === 'green') fin(spine, (q) => (3 + T * 2.2) * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, q * 1.15))), SH(pal.memL, 0.32));
-    else if (color === 'white') iceRidge(spine, (q) => (2.6 + T * 2) * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, q * 1.1))));
-    else if (color === 'black') fin(spine, (q) => (2.6 + T * 2.4) * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, q * 1.1))), pal.memL); // a tattered dorsal sail
-    else {
-      const nSp = o.spikes || [4, 7, 10][T - 1];
-      for (let i = 0; i < nSp; i++) {
-        const t = nSp > 1 ? i / (nSp - 1) : 0.5, j = Math.max(1, Math.min(spine.length - 2, Math.round(t * (spine.length - 1)))), p = spine[j], a = spine[j - 1], b = spine[j + 1];
-        const tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1, ux = tx / L, uy = ty / L, nx = uy, ny = -ux, len = (2.5 + T * 1.7) * (1 - Math.abs(t - 0.4) * 0.6);
-        vol(g, poly([[p[0] - ux * 2.2, p[1] - uy * 2.2], [p[0] + nx * len - ux * len * 0.3, p[1] + ny * len - uy * len * 0.3], [p[0] + ux * 2.2, p[1] + uy * 2.2]]), tones(SH(pal.horn, -0.12)), 0.5, olOf(pal.horn));
-      }
-    }
-    drawHead(hx, hy, head * 1.05);
-    A.part(g, 'legN', LZ); drawLeg(bx - 13, by + 8, sw, false, false); if (frontLegs) drawLeg(bx + 18, by + 8, -sw, false, true);
+    const TK = []; for (let i = TN; i >= 0; i -= 2) TK.push([tailPts[i][0], tailPts[i][1], (9 - 7.4 * i / TN) * chub]); // tail
+    const iHip = TK.length; TK.push([bx - 15, by - 1, bodyRY * 0.7], [bx - 8, by - 1.7, bodyRY * 0.77], [bx + 1, by - 1.3, bodyRY * 0.93], [bx + 9, by - 0.8, bodyRY * 1.07], [bx + 15, by - 1.9, bodyRY * 1.02]); // loins, waist, a deep chest
+    const iNeck = TK.length; for (let i = 1; i <= 9; i++) TK.push([neck[i][0], neck[i][1], (9.5 * chub + (6.2 - 9.5 * chub) * i / 9) * (i < 4 ? 1 + 0.07 * (4 - i) : 1)]); // neck
+    const F = flesh(g, used, k), trunk = F.tube('trunk', TK, { n: 3 }), sAt = (i) => trunk.at[i * 3], sHip = sAt(iHip), sNeck = sAt(iNeck), sEnd = trunk.L;
+    const hdA = open ? -0.12 * open : 0, hdP = (x, y, r) => [hx + (x * Math.cos(hdA) - y * Math.sin(hdA)) * hs, hy + (x * Math.sin(hdA) + y * Math.cos(hdA)) * hs, r * hs];
+    const cobra = color === 'wyvern', jd0 = open * 9, skull = cobra ? null : F.tube('skull', [hdP(-3.4, 0.2, 6.4), hdP(0.4, -0.9, 7.5), hdP(6, -1.4, 5.7)], { k: 4 }), hinge = cobra ? null : F.tube('hinge', [hdP(-3.4, 4.2, 4.6), hdP(1.2, 4.9 + jd0 * 0.18, 4.3), hdP(6.4, 5.7 + jd0 * 0.42, 3.4)], { k: 4 });
+    const LN = [legOf(bx - 13, by + 8, sw, false)]; if (frontLegs) LN.push(legOf(bx + 18, by + 8, -sw, true, av === 'claw'));
+    for (const l of LN) l.f = F.tube('leg', l.pts, { z: 2.4, melt: l.melt, k: 4 });
+    let wingRoot = null; if (hasWings) { const wp = wingPts(1), q = (f) => [wp.s[0] + (wp.e[0] - wp.s[0]) * f, wp.s[1] + (wp.e[1] - wp.s[1]) * f]; // the near wing grows out of a shoulder of its own
+      wingRoot = F.tube('wing', [[wp.s[0] - 1, wp.s[1] + 7, flying ? 4.4 : 5.6], [...q(0), flying ? 3.5 : 4.3], [...q(0.35), 2.9], [...q(0.75), 2.5], [...q(1), 2.1]], { z: -1.2, flat: 0.8, kh: 0.8, melt: [9, 18], k: 4 }); }
+    F.build();
+    const px = 1 / k, vb = (s) => (s < sHip ? 0.2 + 0.2 * sstep(sHip - 26, sHip, s) : s < sNeck ? 0.4 + 0.06 * sstep(sHip, sHip + 14, s) - 0.02 : 0.44 - 0.22 * sstep(sNeck, sNeck + 16, s));
+    F.light({ col: body, belly, vb, seam: 5.6, rings: (s) => 0.9 * (1 - sstep(sHip - 34, sHip - 8, s)), tex: px > 1.9 ? 0.45 : px > 1.2 ? 0.7 : 1.3, keep: px > 1.2 ? 11 : 14, at: [bx, by] }); // (the tail's rings fade out as it swells into the hips)
+    // glowing veins (T2+), like the reference's lightning-veined dragon: branching lines of the dragon's element over the hide, each
+    // with a dim halo and a hot core, running on over every join
+    { const lines = [], vein = (box, seed, n) => { const R = RNG(seed), walk = (x, y, a, len, depth) => { const pl = [[x, y]]; for (let st = 0; st < len; st++) { x += Math.cos(a) * px * 1.6; y += Math.sin(a) * px * 1.6; a += (R() - 0.5) * (T === 3 ? 1.2 : 1.7); pl.push([x, y]); if (depth < 1 && R() < 0.14) walk(x, y, a + (R() < 0.5 ? 1 : -1) * 0.9, len * 0.5, depth + 1); } lines.push(pl); };
+        for (let i = 0; i < n; i++) walk(box[0] + R() * (box[2] - box[0]), box[1] + R() * (box[3] - box[1]), R() * 6.28, T === 3 ? 6 + R() * 7 : 4 + R() * 5, 0); };
+      if (veinsOn) { const t3 = T === 3; vein([bx - 4, by - 9, bx + 26, by + 6], 78 + T, t3 ? (px > 1 ? 2 : 4) : 2); vein([bx - 20, by - 4, bx - 4, by + 18], 53 + T, t3 ? (px > 1 ? 2 : 3) : 1); vein([nx0, hy + 8, hx - 2, by], 91 + T, t3 ? 4 : 2); vein([bx - 56, by + 2, bx - 22, by + 14], 33 + T, t3 ? (px > 1 ? 2 : 4) : 2);
+        const halo = mixC(SH(pal.glow, -0.45), body, 0.35), core = mixC(pal.glow, '#ffffff', 0.55); for (const l of lines) F.line(l, halo, true); for (const l of lines) F.line(l, pal.glow); for (const l of lines) for (let i = 2; i < l.length; i += 4) F.line([l[i], l[i]], core); }
+      if (T >= 3 && o.scars !== false) { const R = RNG(5 + color.length), sc = mixC(body, '#ffebdc', 0.55); for (let i = 0; i < 4; i++) { let x = bx - 16 + R() * 34, y = by - 6 + R() * 14; const l = []; for (let st = 0; st < 6; st++) { l.push([x, y]); x += px; y += R() < 0.5 ? px : 0; } F.line(l, sc); } } } // pale battle scars
+    // which part of the body a pixel is: by how far along the trunk it lies (parts overlap a little, so each is round to its own end)
+    const along = (a, b) => (i) => { if (F.D[i] >= 0) return false; const j = F.idx(trunk, i); return j >= 0 && trunk.sd[j] < 4 * k && trunk.S[j] >= a && trunk.S[j] <= b && !(wingRoot && trunk.sd[j] > 1 && F.inside(wingRoot, i)); }; // (the wing's own root goes with the wing)
+    const inLeg = (l) => (i) => F.inside(l.f, i), ringOf = (l, colr) => (i) => { const j = F.idx(l.f, i); return j >= 0 && l.f.sd[j] >= 0 && l.f.sd[j] < 1.2 && l.f.S[j] > l.melt[1] - 2 ? colr : false; };
+    const c32 = (cc) => { const p = A.hex(cc); return (0xff000000 | (p[2] << 16) | (p[1] << 8) | p[0]) >>> 0; };
+    const stampSkull = () => F.stamp((i) => { if (F.D[i] >= 0) return false; const a = F.idx(skull, i), b = F.idx(hinge, i); return (a >= 0 && skull.sd[a] < 1.5) || (b >= 0 && hinge.sd[b] < 1.5); }, 3);
+    // the spine: over the hips, back and withers, up the top of the neck to the skull. Dorsal spikes (or the green's webbed fin) are
+    // set on it, so they stay on the body in every pose: walking, flying, rearing, biting. Drawn before the hide: they grow out of it
+    A.part(g, 'spine'); tailCrest();
+    { const D3 = spline3(TK, 3), spine = []; let last = -9; for (let i = (iHip - 1) * 3; i < D3.length - 3; i++) { const s = trunk.at[i]; if (s - last < 2.8) continue; last = s; const a = D3[i - 1], b = D3[i + 1], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1, r = D3[i][2] - 1.8; spine.push([D3[i][0] + (ty / L) * r, D3[i][1] - (tx / L) * r]); }
+      if (color === 'green') fin(spine, (q) => (3.6 + T * 2.2) * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, q * 1.15))), SH(pal.memL, 0.32));
+      else if (color === 'white') iceRidge(spine, (q) => (3.2 + T * 2) * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, q * 1.1))));
+      else if (color === 'black') fin(spine, (q) => (3.2 + T * 2.4) * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, q * 1.1))), pal.memL); // a tattered dorsal sail
+      else { const nSp = o.spikes || [4, 7, 10][T - 1];
+        for (let i = 0; i < nSp; i++) {
+          const t = nSp > 1 ? i / (nSp - 1) : 0.5, j = Math.max(1, Math.min(spine.length - 2, Math.round(t * (spine.length - 1)))), p = spine[j], a = spine[j - 1], b = spine[j + 1];
+          const tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1, ux = tx / L, uy = ty / L, nx = uy, ny = -ux, len = (4.2 + T * 1.7 + px * 0.9) * (1 - Math.abs(t - 0.4) * 0.6);
+          vol(g, poly([[p[0] - ux * 2.4, p[1] - uy * 2.4], [p[0] + nx * len - ux * len * 0.3, p[1] + ny * len - uy * len * 0.3], [p[0] + ux * 2.4, p[1] + uy * 2.4]]), tones(SH(pal.horn, -0.12)), 0.5);
+        } } }
+    const LZ = { z: T === 3 ? 0.76 : 0.84, zs: 0.8 }; // (a lean trunk: the legs stand a little wider on it, so they stay apart from the front)
+    A.part(g, 'legF', { z: -LZ.z, zs: LZ.zs });
+    { const LF = [legOf(bx - 16, by + 6, -sw, false)]; if (frontLegs) LF.push(legOf(bx + 15, by + 6, sw, true)); const FF = flesh(g, used, k); for (const l of LF) l.f = FF.tube('leg', l.pts); FF.build().light({ col: farC, tex: px > 1.2 ? 0.4 : 0.8, at: [bx, by] }); FF.stamp((i) => FF.D[i] < 0); for (const l of LF) paws(l, true); }
+    A.part(g, 'tail'); F.stamp(along(-1, sHip + 7)); tailEnd(tailPts, tailBack);
+    A.part(g, 'body', { zs: 0.76 }); F.stamp(along(sHip - 6, sNeck + 6), 1);
+    A.part(g, 'neck'); F.stamp(along(sNeck - 3, sEnd + 1), 2);
+    drawHead(hx, hy, hs);
+    A.part(g, 'legN', LZ); for (const l of LN) { F.stamp(ringOf(l, c32(olOf(body))), 0, 'source-atop'); F.stamp(inLeg(l), 3); paws(l, false); } // (a dark line only where a leg passes in front of something it isn't part of)
     if (o.extra) { A.part(g, 'saddle'); o.extra(g, P, { bx, by, hx, hy, bodyRX, bodyRY, flying, sw, T, head, open }); }
-    if (hasWings) drawWing(1);
+    if (hasWings) { drawWing(1); if (wingRoot) F.stamp((i) => { const j = F.idx(wingRoot, i); return j >= 0 && wingRoot.sd[j] < 0 && wingRoot.S[j] > 4 && wingRoot.S[j] < 7 + wingRoot.L * 0.45; }, 1); }
     g.restore();
     g.setTransform(1, 0, 0, 1, 0, 0);
     A.part(g, null); dfinish(c, used);
@@ -663,7 +670,8 @@
     const toward = (p, f) => [bP[0] + (p[0] - bP[0]) * f, bP[1] + (p[1] - bP[1]) * f];
     const rimPts = [f0, ...tips.flatMap((t, i) => (i ? [mids[i - 1], t] : [t])), fb], hood = poly([...rimPts, fl, fj]);
     const rim = q.rim || SH(belly, -0.22);
-    vol(g, hood, tones(mem), 1.0, olc(mem));
+    g.save(); g.beginPath(); g.rect(-60, -60, 120, 62); g.clip(); g.beginPath(); hood(g); g.lineWidth = 2.2 * px; g.lineJoin = 'round'; g.strokeStyle = olc(mem); g.stroke(); g.restore(); // (its contour stops where it grows out of the neck)
+    vol(g, hood, tones(mem), 1.0);
     g.save(); g.beginPath(); hood(g); g.clip();
     P.p([bP, ...rimPts.map((p) => toward(p, 0.55))], SH(mem, -0.4)); // the deep root of the hood
     g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = rim; g.lineWidth = 2.6 * px; g.beginPath(); rimPts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); // translucent rim
@@ -738,8 +746,8 @@
     const lean = pose.atk === 2 ? 3 : pose.atk === 1 ? -2 : 0, tx = sx + 1 + lean, ty = sy - 12;
     mk('cape', { zs: 3, t: 6.5 * 1.35 * k0 }); if (T >= 2) vol(g, poly([[tx - 7, ty - 4], [tx + 1, ty - 6], [tx - 2, sy + 4], [tx - 12, sy + 6]]), tones(red), 0.6); // cloak
     mk('legN', { z: 0.95, mirror: true }); P.l(sx - 2, sy + 3, sx - 3, sy + 14, 1, '#3a2414'); P.e(sx - 3, sy + 15, 1.6, 1, '#888');
-    tube(g, [[sx - 1, sy - 1], [sx + 5, sy + 5], [sx + 2, sy + 13]], 3.4, 2.6, T >= 3 ? steel : T >= 2 ? '#5a5e66' : leather, 0.5);
-    mk('torso'); vol(g, ell(tx, ty + 2, 6.5, 9), tones(T >= 3 ? steel : T >= 2 ? '#8a8e96' : leather), 1);
+    { const lc = T >= 3 ? steel : T >= 2 ? '#5a5e66' : '#5e3a22'; tube(g, [[sx - 1, sy - 1], [sx + 5, sy + 5], [sx + 2, sy + 13]], 3.4, 2.6, lc, 0.5, olOf(lc)); } // (his leg and coat stand off the drake's smooth hide)
+    mk('torso'); vol(g, ell(tx, ty + 2, 6.5, 9), tones(T >= 3 ? steel : T >= 2 ? '#8a8e96' : '#5e3a22'), 1);
     if (T === 2) { for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) P.px(tx - 3 + j * 3, ty - 2 + i * 3, '#5a5e66'); vol(g, poly([[tx - 3, ty - 2], [tx + 4, ty - 2], [tx + 3, ty + 9], [tx - 2, ty + 9]]), tones(red), 0.4); }
     if (T >= 3) { P.l(tx - 4, ty - 3, tx + 4, ty - 3, 1.2, gold); P.e(tx + 1, ty + 3, 2, 2, gold); vol(g, ell(tx - 3, ty - 5, 4, 3), tones(steel), 0.5); }
     const hdx = tx + 2, hdy = ty - 11; // dragonfolk head, helmet by tier
@@ -771,102 +779,238 @@
     extra: (g, P, at) => drawRiderOn(g, P, at, tier, Object.assign({}, pose, { noRider: true })) })));
 
   // ---------------------------------------------------------------------------------------------
-  // HYDRA (epic): heavy body, n serpent heads (a sprite per head count), scars and crests per tier
+  // HYDRA (epic): heavy body, n serpent heads (a sprite per head count), horns and spines per tier
   // ---------------------------------------------------------------------------------------------
-  const HPAL = { body: '#2f7c6a', belly: '#cfc78e', horn: '#ddd2a8', eye: '#ffcf3a', claw: '#ece2c4' };
-  // (painted in the dragons' style: hue-shifted tones, own-colour contours where parts overlap, shaded scales, banded belly
-  // and throat plates, a ringed tail, then the palette-snapping finish. OX: room on the left so the tail tip isn't cut off)
-  function drawHydra(pose, tier, n) { const t0 = TONES; TONES = tonesHS; try { return drawHydra0(pose, tier, n); } finally { TONES = t0; } }
-  function drawHydra0(pose, tier, n) {
-    const T = tier, k = [0.44, 0.49, 0.54][T - 1] * G.SCALE * G.artScale('hydra', T), OY = 30, OX = 20;
-    const W = Math.ceil((170 + OX) * k), H = Math.ceil((112 + OY) * k), [c, g] = A.canvas(W, H), used = trackColours(g), P = A.pen(g);
-    g.scale(k, k); g.translate(OX, OY);
-    const px = 1 / k, stp = Math.max(3.2, 4.4 * px), sp = Math.max(2.8, 4 * px);
-    const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), body = HPAL.body, belly = HPAL.belly, gy = 98, bx = 62, by = 70, lunge = pose.atk === 2 ? 1 : pose.atk === 1 ? -0.4 : 0;
-    // tail: a long tapering tube, scaled on top, ringed, with a plated underside
-    A.part(g, 'tail');
-    const tailPts = curve([bx - 24, by + 2], [bx - 52, by + 10 + sw * 2], [bx - 76, by + 26 - sw], 14);
-    const tb = tube(g, tailPts, 11, 1.8, body, 1.1, olOf(body)); bumps(g, tb.shape, ...tb.box, stp, px, 0.36);
-    g.save(); g.beginPath(); tb.shape(g); g.clip(); g.lineCap = 'round';
-    for (let i = 0; i < tailPts.length - 1; i++) { const t = i / (tailPts.length - 1), r = 11 + (1.8 - 11) * t, [x, y] = tailPts[i], [x2, y2] = tailPts[i + 1];
-      g.strokeStyle = SH(belly, -0.28); g.lineWidth = r * 0.7; g.beginPath(); g.moveTo(x + 1, y + r * 0.55); g.lineTo(x2 + 1, y2 + r * 0.55); g.stroke(); }
-    g.lineWidth = px; for (let d = sp * 1.4; d < tb.L - 2; d += sp * 1.25) { const p = tb.at(d), q = tb.at(Math.min(tb.L, d + 0.6)), tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, r = 11 + (1.8 - 11) * d / tb.L;
-      g.strokeStyle = DK_A(0.5); g.beginPath(); g.moveTo(p[0] + ty / L * r, p[1] - tx / L * r); g.lineTo(p[0] - ty / L * r, p[1] + tx / L * r); g.stroke(); }
-    g.restore();
-    const leg = (x, far, p) => { const col = far ? mixC(SH(body, -0.3), '#1a0c2c', 0.12) : body, ol = olOf(col);
-      const th = tube(g, [[x, by + 2], [x + 1, by + 8], [x + p * 4, by + 16]], 9.5, 6, col, 1.3, ol); bumps(g, th.shape, ...th.box, stp, px, 0.32); // the thigh's muscle flowing down
-      tube(g, [[x + p * 4, by + 16], [x + p * 5, by + 22], [x + p * 6 + 2, gy - 2]], 5.6, 4.2, col, 0.8, ol);
-      vol(g, ell(x + p * 6 + 4, gy - 1.6, 5, 2.2), tones(col), 0.5, ol); // the foot
-      for (let i = 0; i < 3; i++) vol(g, poly([[x + p * 6 + 4 + i * 2.6, gy - 2.4], [x + p * 6 + 8 + i * 2.6, gy + 0.4], [x + p * 6 + 4.6 + i * 2.6, gy + 0.2]]), tones(HPAL.claw), 0.3, olOf(HPAL.claw)); };
-    A.part(g, 'legF'); leg(bx - 18, true, -sw); leg(bx + 16, true, sw);
-    const heads = [];
-    for (let i = 0; i < n; i++) {
-      const t = n === 1 ? 0.55 : i / (n - 1), a = -1.95 + t * 1.7, len = 36 + (1 - Math.abs(t - 0.55) * 1.6) * 14 + (i % 2) * 5, bxN = bx + 2 + t * 24, byN = by - 12 + t * 6;
-      // attack variants: 'odd' / 'even' = only every other head strikes while the rest rear back (default: all of them at once)
-      const lg = !pose.atkVar ? lunge : (pose.atkVar === 'odd') === (i % 2 === 1) ? lunge * 1.25 : -lunge * 0.35;
-      const wob = Math.sin(ph * 1.6 + i * 1.7) * 3, lx = Math.cos(a) * (len + lg * 8) + wob + lg * 6, ly = Math.sin(a) * (len + lg * 2);
-      heads.push({ i, far: i % 2 === 1, p0: [bxN, byN], p1: [bxN + lx * 0.15 + 10, byN + ly * 0.6], p2: [bxN + lx, byN + ly], a, strike: !pose.atkVar || lg * lunge > 0 });
+  // Painted pixel by pixel instead of with canvas shapes: tail, trunk, legs, necks and skulls are tapering tubes with a height
+  // toward the viewer, melted into each other where they meet, then lit as one skin, so nothing is cut off from the body it
+  // grows from. A dark line goes in only where one part really passes in front of another, along the lips, and round the outside.
+  const HPAL = { body: '#2f7c6a', belly: '#cfc78e', horn: '#ddd2a8', gold: '#e8c45a', eye: '#ffcf3a', claw: '#ece2c4', mouth: '#7a1626', tongue: '#e0566a' };
+  const HY = { NI: 24, IT: 0.125, NW: 16, NA: 13, AT: 0.05, n: 0 }; // idle frames and seconds each · walk frames per 4 steps · attack frames and seconds each
+  // the necks, in the order they grow (the last goes first): z: which side it is on (+ near you, - behind), r: root at the
+  // shoulders, h: the head at rest, a, b: how the neck leaves the root and comes into the skull, g: the skull's tilt, c: head drawn
+  // back to strike, s: struck out, sg: its tilt then, y: how far it fans sideways seen from the front.
+  // (with more heads the fan opens wider)
+  // 0 the middle one, highest · 1 near, low in front · 2 far: behind the middle one and under it · 3 near, held back · 4 far, low · 5, 6 regrown extras
+  const HYN = [
+    { z: 0, r: [83, 57], h: [119, 9], a: [10, -26], b: [-24, -5], g: 0, c: [97, 2], s: [146, 48], sg: 0.55, y: 0.03 },
+    { z: 15, r: [87, 64], h: [131, 64], a: [16, 14], b: [-17, 5], g: -0.05, c: [109, 49], s: [158, 84], sg: 0.14, y: 0.42 },
+    { z: -15, r: [84, 59], h: [135, 36], a: [16, -9], b: [-24, -2], g: 0.03, c: [115, 27], s: [161, 54], sg: 0.34, y: 0.4 },
+    { z: 9, r: [86, 61], h: [111, 45], a: [17, -2], b: [-14, 6], g: 0, c: [97, 29], s: [149, 68], sg: 0.32, y: 0.24 },
+    { z: -21, r: [88, 64], h: [145, 54], a: [18, 3], b: [-23, 5], g: 0.02, c: [124, 45], s: [167, 69], sg: 0.22, y: 0.52 },
+    { z: 21, r: [84, 69], h: [110, 74], a: [12, 12], b: [-11, 4], g: 0.08, c: [99, 62], s: [146, 88], sg: 0.1, y: 0.6 },
+    { z: -10, r: [82, 57], h: [143, 11], a: [12, -22], b: [-26, -4], g: 0, c: [127, 15], s: [156, 40], sg: 0.45, y: 0.22 },
+  ];
+  const hyBuf = (n) => { if (HY.n < n) { HY.n = n; for (const k of ['H', 'X', 'Y', 'U', 'V', 'h', 'x', 'y', 'u', 'v']) HY[k] = new Float32Array(n); for (const k of ['G', 'M', 'g', 'I']) HY[k] = new Uint8Array(n); HY.C = new Uint32Array(n); }
+    HY.H.fill(-1e9, 0, n); HY.G.fill(0, 0, n); HY.I.fill(0, 0, n); };
+  const hyRGB = (c) => { const [r, g, b] = A.hex(c); return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0; };
+  // nine half tones of a colour: 0 deep shadow, 2 dark, 4 itself, 6 lit, 8 the brightest
+  const hyRamp = (c, far) => memoC('HY' + c + (far ? 1 : 0), () => { if (far) c = mixC(SH(c, -0.2), '#1a2440', 0.16); const t = tonesHS(c), q = [t[0], t[1], t[2], t[3], mixC(t[3], '#fff6d0', 0.35)], o = []; for (let i = 0; i < 9; i++) o.push(hyRGB(i % 2 ? mixC(q[i >> 1], q[(i >> 1) + 1], 0.5) : q[i >> 1])); return o; });
+
+  // ---- how it stands: everything that moves, worked out from the pose ----
+  // pose: { walk } the stride (0..4; two steps of each leg) · { idle: 0..NI-1 } standing · { coil: 0..1 } heads drawn back ·
+  // { hit: 0..NA-1, atkVar } the bites: one head after another; 'odd': the outer two, the rest rear and hiss; 'even': the middle
+  // ones; 'all': every head at once (Many Maws) · { grip: 0 | 1 } shaking what it has caught ·
+  // { limp: true } the life gone out of it: the frame its body falls from. { atk: 1 | 2 } stand for a coil and the first bite (still pictures of it)
+  const hyKey = (p) => (p.limp ? 'd' : p.grip != null ? 'g' + p.grip : p.hit != null ? 's' + p.hit + (p.atkVar || '') : p.coil != null ? 'c' + p.coil : p.atk === 2 ? 's2' + (p.atkVar || '') : p.atk === 1 ? 'c1' : p.idle != null ? 'i' + p.idle : p.gait || p.walk ? 'w' + (p.walk || 0) : 'i0');
+  const hyCl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), hyS = (v) => { v = hyCl(v); return v * v * (3 - 2 * v); };
+  function hyPose(p, n) {
+    const TAU = Math.PI * 2, key = hyKey(p), m = key[0], S = { m, gait: m === 'w', necks: [] }, w = p.walk || 0;
+    const ph = m === 'w' ? w / 4 : m === 'i' ? (p.idle || 0) / HY.NI : 0, a = ph * TAU, leg = m === 'w' ? w / 2 : 0;
+    const hit = m === 's' ? (p.hit != null ? p.hit : 2) : -1, tm = hit * HY.AT, coil = m === 'c' ? (p.coil != null ? p.coil : 1) : 0, va = p.atkVar || '';
+    // the trunk: shoulders and hips sink in turn as each foot takes the weight; standing, it only breathes and shifts its weight
+    S.sh = S.gait ? 1.5 * Math.cos(2 * TAU * leg) + 0.7 * Math.sin(TAU * leg) : 0.7 * Math.sin(a + 0.6); S.hp = S.gait ? 1.5 * Math.cos(2 * TAU * (leg - 0.25)) - 0.7 * Math.sin(TAU * leg) : -0.5 * Math.sin(a + 0.6);
+    S.fw = 0; S.br = S.gait ? 0 : 0.7 * Math.sin(a * 2); S.leg = leg; S.a = a;
+    // the attack: when each head goes (seconds), and what it is doing
+    const T0 = []; let ord = 0; for (let i = 0; i < n; i++) { const on = !va || va === 'all' || n < 2 || (va === 'odd') === (i % 3 !== 0); T0.push(!on ? null : va === 'all' ? 0.04 + 0.008 * i : 0.02 + ord++ * (n > 3 ? 0.06 : 0.085)); }
+    let ex0 = 0, cl0 = coil;
+    for (let i = 0; i < n; i++) { const N = HYN[i], fan = n < 4 ? 0 : n === 4 ? 0.5 : 1, q = [0, 2.5, 4.7, 4.1, 1.9, 0.7, 5.5][i]; let cl = coil, ex = 0, op = 0, tg = 0, bl = 0, shk = 0;
+      if (m === 'c') op = 0.15 + 0.4 * coil;
+      else if (m === 's') { const t0 = T0[i];
+        if (t0 == null) { cl = (i === 1 ? 0.25 : 0.75) * (tm < 0.1 ? 1 : 1 - hyS((tm - 0.32) / 0.28)); op = 0.75 * hyS(tm / 0.1) * (1 - hyS((tm - 0.38) / 0.2)); tg = tm > 0.08 && tm < 0.4 ? 1 + (hit % 2) : 0; }
+        else { const t = tm - t0; if (t < 0) { cl = 1; op = 0.5 + 0.4 * hyCl(1 + t / 0.05); } else if (t < 0.085) { const e = 1 - Math.pow(1 - t / 0.085, 2); ex = e; cl = 1 - e; op = 1; } else { const e = hyS((t - 0.17) / 0.2); ex = 1 - e; op = t < 0.1 ? 0.55 : t < 0.2 ? 0 : 0.3 * (1 - hyS((t - 0.2) / 0.16)); shk = t < 0.2 ? Math.sin(t * 60) : 0; cl = 0.16 * Math.sin(Math.PI * e); } }
+      } else { // at rest: now and then a head opens its jaws and hisses, or blinks
+        const N0 = S.gait ? HY.NW : HY.NI, f = Math.round(S.gait ? w * 4 : p.idle || 0), at = [4, 15, 10, 0, 19, 13, 7][i] % N0, d = ((f - at) % N0 + N0) % N0;
+        if (S.gait ? i < 3 && d < 4 : d < 6) { op = (S.gait ? [0.3, 0.6, 0.5, 0.2] : [0.25, 0.6, 0.8, 0.7, 0.5, 0.2])[d]; tg = d > 0 && d < (S.gait ? 3 : 5) ? 1 + (d % 2) : 0; } bl = d === (N0 >> 1) + 1 ? 1 : 0;
+      }
+      if (ex > ex0) ex0 = ex; cl0 = Math.max(cl0, cl);
+      const rest = (1 - 0.85 * ex) * (1 - 0.4 * cl), sx = (S.gait ? 3.6 : 4.4) * Math.sin(a - q) * rest, sy = ((S.gait ? 3 : 3.6) * Math.sin(a - q + 1.9) + 1.1 * Math.sin(2 * a - q)) * rest + (S.gait ? 1.3 * Math.cos(2 * TAU * (leg - 0.09)) : 0);
+      let hx = N.h[0] + (N.c[0] - N.h[0]) * cl + (N.s[0] - N.h[0]) * ex + sx + shk * 1.2, hy = N.h[1] + fan * ([-3, 4, -5, -2, -2, 2, -3][i] * (1 - ex) + [-8, 4, -7, 2, -2, 3, -9][i] * ex) + (N.c[1] - N.h[1]) * cl + (N.s[1] - N.h[1]) * ex + sy + (n === 1 ? 10 * (1 - ex) : 0) + shk * 0.8;
+      if (m === 'd') { [hx, hy] = [[126, 42], [126, 82], [139, 59], [113, 62], [146, 73], [108, 82], [135, 48]][i]; op = 0.3; tg = i % 2 ? 0 : 2; bl = 1; }
+      if (m === 'g' && !i) { hx = 79 + (p.grip ? 2.5 : -1.5); hy = 20 + (p.grip ? 1.5 : -1); cl = 1; op = 0.45; tg = bl = 0; } // (the middle one has something in its jaws, and shakes it)
+      S.necks.push({ i, N, hx, hy, cl, ex, op, tg, bl, q, g: N.g * (1 - ex) + N.sg * ex - 0.3 * cl + rest * (0.13 * Math.sin(a - q + 0.9) + 0.07 * Math.sin(2 * a + q)) - op * 0.05 + (m === 'd' ? 0.45 : 0) });
     }
-    heads.sort((a, b) => (b.far ? 1 : 0) - (a.far ? 1 : 0) || a.p2[1] - b.p2[1]);
-    const drawNeck = (h) => {
-      const col = h.far ? mixC(SH(body, -0.22), '#1a0c2c', 0.08) : body, ol = olOf(col), pts = curve(h.p0, h.p1, h.p2, 10);
-      // seen from the front the necks fan out: the foremost runs down the middle, the rest by turns to either side
-      const back = n - 1 - h.i, sd = h.far ? -1 : 1, fan = back ? 0.2 + 0.24 * Math.ceil(back / 2) : 0.03, z0 = sd * (back ? 0.12 + 0.16 * Math.ceil(back / 2) : 0.02);
-      A.part(g, 'neck', { z: z0, out: fan, root: h.p0 });
-      const nk = tube(g, pts, 7.5, 5, col, 1.1, ol); bumps(g, nk.shape, ...nk.box, stp * 0.85, px, 0.34);
-      // the throat: a strip of banded plates down the front of the neck
-      g.save(); g.beginPath(); nk.shape(g); g.clip(); g.lineCap = 'round';
-      for (const [w, cc, dx] of [[0.9, SH(belly, h.far ? -0.42 : -0.3), 0], [0.55, h.far ? SH(belly, -0.2) : belly, -0.5]]) { g.strokeStyle = cc; g.lineWidth = 7 * w; g.beginPath(); pts.forEach(([x, y], j) => { const r = 7.5 - 2.5 * j / 10; (j ? g.lineTo : g.moveTo).call(g, x + r * 0.55 + dx, y + r * 0.35 + dx); }); g.stroke(); }
-      g.lineWidth = px; for (let d = sp; d < nk.L - 2; d += sp) { const p = nk.at(d), q = nk.at(Math.min(nk.L, d + 0.5)), tx = q[0] - p[0], ty = q[1] - p[1], L = Math.hypot(tx, ty) || 1, r = 7.5 - 2.5 * d / nk.L;
-        g.strokeStyle = DK_A(0.5); g.beginPath(); g.moveTo(p[0] - ty / L * r * 0.1, p[1] + tx / L * r * 0.1); g.lineTo(p[0] - ty / L * r, p[1] + tx / L * r); g.stroke(); }
-      g.restore();
-      const [x, y] = h.p2, open = pose.atk === 2 && h.strike ? 1 : (h.i % 3 === 1 ? 0.35 : 0);
-      g.save(); g.translate(x, y); g.rotate(Math.max(-0.5, Math.min(0.3, h.a + 0.9))); note(g, (g2, P2) => { const m = g2.getTransform(), X = Math.round(m.a * 9 + m.c * -4.2 + m.e), Y = Math.round(m.b * 9 + m.d * -4.2 + m.f), zc = fan * Math.hypot(h.p2[0] - h.p0[0], h.p2[1] - h.p0[1]) * k; g2.setTransform(1, 0, 0, 1, 0, 0); for (const e of [-1, 1]) { A.part(g2, 'eyes', { z: z0, zp: zc + e * Math.max(1.6, 2.6 * k), t: 0.5 }); P2.r(X, Y, 1, 1, e > 0 ? HPAL.eye : '#ffd23f'); } });
-      const hz = { z: z0, zp: fan * Math.hypot(h.p2[0] - h.p0[0], h.p2[1] - h.p0[1]) * k }; A.part(g, 'head', hz);
-      vol(g, poly([[-3, 2], [13, 3 + open * 5], [12, 5 + open * 6], [-2, 6]]), [SH(col, -0.5), SH(col, -0.3)], 0.5, ol); // lower jaw
-      if (open) { P.p([[0, 3], [12, 3.5], [10, 4 + open * 5]], '#6a1420'); P.p([[1, 3.6], [8, 4.2], [6, 5 + open * 3]], '#a8283a'); for (let q = 0; q < 3; q++) P.r(2 + q * 3.5, 3.4, 0.9, 1.6, HPAL.claw); }
-      vol(g, ell(0, -0.5, 6, 5), tones(col), 0.8, ol); vol(g, poly([[1, -4.5], [14, -2], [15, 1], [1, 3]]), tones(col), 0.6, ol); // skull and snout
-      bumps(g, ell(0, -0.5, 6, 5), -6, -6, 6, 4, Math.max(2.6, 3.6 * px), px, 0.26, 0.16);
-      P.l(2, -4.4, 13.5, -2.2, px * 1.1, mixC(col, '#fff0c0', 0.3)); // lit ridge of the snout
-      P.e(4, -1.9, 1.9, 1.4, '#140808'); P.e(4.1, -2, 1.5, 1.1, T >= 3 ? '#fff2a0' : HPAL.eye); P.r(4.2, -3, 0.6, 2, '#140808'); P.px(3.6, -2.6, '#ffffff'); // slit-pupil eye
-      P.l(1.6, -3.8, 6.6, -3.2, px * 1.4, SH(col, -0.45)); // brow
-      P.px(13.6, -1.2, '#140808'); // nostril
-      for (let q = 0; q < 3; q++) P.p([[5 + q * 3, 2.4], [5.7 + q * 3, 4.2], [6.4 + q * 3, 2.4]], HPAL.claw);
-      if (T >= 2) for (let q = 0; q < 2 + T; q++) vol(g, poly([[-4 + q * 2.6, -4], [-6 + q * 2.6, -8 - T], [-2 + q * 2.6, -4.4]]), tones(T >= 3 ? '#e8c860' : HPAL.horn), 0.25, olOf(HPAL.horn));
-      g.restore();
-    };
-    for (const h of heads) if (h.far) drawNeck(h); // the far necks, behind the back
-    A.part(g, 'body');
-    const torso = ell(bx, by, 32, 18);
-    vol(g, torso, tones(body), 2.2, olOf(body));
-    bumps(g, torso, bx - 36, by - 20, bx + 36, by + 8, stp, px);
-    // flank creases over the ribs
-    g.save(); g.beginPath(); torso(g); g.clip(); g.lineWidth = px;
-    for (let i = 0; i < 4; i++) { const x = bx - 12 + i * 8; g.strokeStyle = DK_A(0.4); g.beginPath(); g.moveTo(x - 2, by - 8); g.quadraticCurveTo(x + 2.4, by + 1, x - 1, by + 10); g.stroke();
-      g.strokeStyle = LT_A(0.22); g.beginPath(); g.moveTo(x - 2 - px * 1.2, by - 7); g.quadraticCurveTo(x + 2.4 - px * 1.2, by + 1, x - 1 - px * 1.2, by + 8); g.stroke(); }
-    // belly plates: banded scutes along the underside
-    const bandP = ell(bx + 2, by + 22, 33, 11.5);
-    vol(g, bandP, tones(belly), 0.9, olOf(belly));
-    g.save(); g.beginPath(); bandP(g); g.clip();
-    for (let x = bx - 34; x <= bx + 36; x += sp * 1.1) { g.strokeStyle = DK_A(0.55); g.beginPath(); g.moveTo(x - 1.4, by + 8); g.lineTo(x + 1.4, by + 34); g.stroke();
-      g.strokeStyle = LT_A(0.3); g.beginPath(); g.moveTo(x - 1.4 + px, by + 8); g.lineTo(x + 1.4 + px, by + 34); g.stroke(); }
-    g.restore(); g.restore();
-    // a ridge of small spines along the back
-    A.part(g, 'spine');
-    for (let i = 0; i < 6 + T; i++) { const x = bx - 26 + i * (50 / (6 + T)), y = by - 17 + Math.abs(i - 3) * 0.5; vol(g, poly([[x - 1.8, y + 1.5], [x + 0.4, y - 3.2 - T * 0.4], [x + 2, y + 1.6]]), tones(HPAL.horn), 0.3, olOf(HPAL.horn)); }
-    for (const h of heads) if (!h.far) drawNeck(h);
-    A.part(g, 'legN'); leg(bx - 14, false, sw); leg(bx + 20, false, -sw);
-    g.setTransform(1, 0, 0, 1, 0, 0); A.part(g, null);
-    dfinish(c, used);
-    if (T >= 2) { const g2 = c.getContext('2d'), R = RNG(9 + T); g2.fillStyle = 'rgba(236,222,200,0.9)';
-      for (let i = 0; i < T * 2; i++) { let x = (44 + OX + R() * 36) * k, y = (by - 8 + OY + R() * 14) * k; for (let q = 0; q < 5; q++) { g2.fillRect(x | 0, y | 0, 1, 1); x += 1; y += R() < 0.5 ? 1 : 0; } } }
-    const top = heads.reduce((a, b) => (b.p2[1] < a.p2[1] ? b : a), heads[0]);
-    return frame(c, (bx + OX) * k, (gy + OY) * k, (gy - 20) * k, { x: (top.p2[0] + 6 + OX) * k, y: (top.p2[1] + OY) * k, r: 16 * k });
+    S.fw = m === 'c' ? -3.5 * coil : m === 's' ? -3.5 * hyCl(1 - tm / 0.08) + 5 * hyS(tm / 0.1) * (1 - hyS((tm - 0.3) / 0.3)) : 0; S.up = m === 'c' ? -2.5 * coil : m === 's' ? -2.5 * hyCl(1 - tm / 0.08) + 2 * ex0 : 0;
+    S.tw = m === 'c' ? 0.5 * coil : m === 's' ? 0.5 + 1.6 * hyS(tm / 0.15) * (1 - hyS((tm - 0.35) / 0.25)) : 0; S.tm = Math.max(0, tm);
+    return S;
   }
-  const HYDRA_HEADS = [3, 4, 5];
-  if (G.Turn) G.Turn.set(['hydra', 'hydra_h1', 'hydra_h2', 'hydra_h3', 'hydra_h4', 'hydra_h5', 'hydra_h6', 'hydra_h7'], { max: 80 });
-  for (let n = 1; n <= 7; n++) A.register('hydra_h' + n, (pose, tier) => cached(`h|${n}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.atkVar || ''}`, () => drawHydra(pose, tier, n)), { atkVars: ['odd', 'even'] });
-  A.register('hydra', (pose, tier) => cached(`h|${HYDRA_HEADS[tier - 1]}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.atkVar || ''}`, () => drawHydra(pose, tier, HYDRA_HEADS[tier - 1])), { atkVars: ['odd', 'even'] });
+
+  // lay (the frame's cut): paint every part on a sheet of its own instead and hand those back (whole, hidden halves too: for js/turn.js)
+  function drawHydra(pose, tier, n, lay) {
+    const T = tier, k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), OX = 19, OY = 27, W = Math.ceil((OX + 193) * k), Hh = Math.ceil((OY + 104) * k), N = W * Hh;
+    const S = hyPose(pose, n), gy = 98, bx = 62, TAU = Math.PI * 2, PO = lay ? hyOrder(n) : null; hyBuf(PO ? N * PO.n : N);
+    const { H, X, Y, U, V, G: GR, M, C, h: th, x: tx, y: ty, u: tu, v: tv, g: tg, I } = HY;
+    const BODY = 1, TAIL = 2, LHF = 3, LFF = 4, LHN = 5, LFN = 6, SPN = 7, NK = 10; // groups (a neck: NK + 3i, its skull + 1, its jaw + 2)
+    // ---- a tube through points [x, y, radius, z, group?] (design units), melted (mk px) into what it overlaps at the same height ----
+    // mat: 0 skin with a pale belly beyond v = bv, 1 plain (ramp pal), clip [cos, sin, x, y, from, lim, side]: pixels past the lips left out
+    const tube2 = (P, g, o = {}) => {
+      const q = []; const m = P.length; let L = 0; // sampled along a smooth curve through the points
+      for (let i = 0; i < m - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(m - 1, i + 2)], d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * k, c = Math.max(1, Math.ceil(d / Math.max(0.7, Math.min(p1[2], p2[2]) * k * 0.11)));
+        for (let j = i ? 1 : 0; j <= c; j++) { const t = j / c, t2 = t * t, t3 = t2 * t, f = (a) => (o.raw ? p1[a] + (p2[a] - p1[a]) * t : 0.5 * (2 * p1[a] + (p2[a] - p0[a]) * t + (2 * p0[a] - 5 * p1[a] + 4 * p2[a] - p3[a]) * t2 + (3 * p1[a] - p0[a] - 3 * p2[a] + p3[a]) * t3)); q.push([(f(0) + OX) * k, (f(1) + OY) * k, Math.max(0.55, (p1[2] + (p2[2] - p1[2]) * t) * k), (p1[3] + (p2[3] - p1[3]) * t) * k, p1[4] || g]); } }
+      const o0 = PO ? PO.at[g] * N : 0;
+      let x0 = W, x1 = 0, y0 = Hh, y1 = 0; for (const s of q) { x0 = Math.min(x0, s[0] - s[2]); x1 = Math.max(x1, s[0] + s[2]); y0 = Math.min(y0, s[1] - s[2]); y1 = Math.max(y1, s[1] + s[2]); }
+      x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W - 1, Math.ceil(x1)); y1 = Math.min(Hh - 1, Math.ceil(y1));
+      for (let y = y0; y <= y1; y++) th.fill(-1e9, y * W + x0, y * W + x1 + 1);
+      for (let i = 0; i < q.length; i++) { const [cx, cy, r, z, gg] = q[i], a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; if (i) L += Math.hypot(cx - a[0], cy - a[1]);
+        const r2 = r * r, ya = Math.max(y0, Math.ceil(cy - r - 0.5)), yb = Math.min(y1, Math.floor(cy + r - 0.5));
+        for (let y = ya; y <= yb; y++) { const ey = y + 0.5 - cy, hw = Math.sqrt(Math.max(0, r2 - ey * ey)), xa = Math.max(x0, Math.ceil(cx - hw - 0.5)), xb = Math.min(x1, Math.floor(cx + hw - 0.5));
+          for (let x = xa, j = y * W + xa; x <= xb; x++, j++) { const ex = x + 0.5 - cx, h = z + Math.sqrt(Math.max(0, r2 - ex * ex - ey * ey)); if (h <= th[j]) continue; th[j] = h; tx[j] = ex / r; ty[j] = ey / r; tv[j] = (ey * dx - ex * dy) / r; tu[j] = L; tg[j] = gg; } } }
+      const mk = o.mk == null ? 3 : o.mk, mt = o.mat || 0, bv = o.bv == null ? 9 : o.bv, cp = o.clip;
+      for (let y = y0; y <= y1; y++) for (let x = x0, j = y * W + x0; x <= x1; x++, j++) { const h = th[j]; if (h < -1e8) continue; if (cp) { const a = x + 0.5 - cp[2], b = y + 0.5 - cp[3]; if (a * cp[0] + b * cp[1] > cp[4] && (b * cp[0] - a * cp[1] - cp[5]) * cp[6] > 0) continue; } const w0 = j + o0, h0 = H[w0], mm = mt || (tv[j] > bv ? 1 : 0);
+        if (h0 > -1e8 && mk > 0 && M[w0] < 2) { const d = h - h0; if (d <= -mk) continue; if (d < mk) { const w = 0.5 + 0.5 * d / mk; H[w0] = h0 + d * w + mk * w * (1 - w) * 0.6; X[w0] += (tx[j] - X[w0]) * w; Y[w0] += (ty[j] - Y[w0]) * w; if (w >= 0.5) { GR[w0] = tg[j]; M[w0] = mm; U[w0] = tu[j]; V[w0] = tv[j]; } continue; } }
+        else if (h <= h0) continue;
+        H[w0] = h; X[w0] = tx[j]; Y[w0] = ty[j]; U[w0] = tu[j]; V[w0] = tv[j]; GR[w0] = tg[j]; M[w0] = mm; }
+      return q;
+    };
+    // one painted pixel (an eye, a fang, a claw): on its own part, or in front of whatever lies deeper (own -1: only where nothing is)
+    const dot = (x, y, z, col, g, own) => { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= W || y >= Hh) return; const j = y * W + x + (PO ? PO.at[g] * N : 0); if (H[j] > -1e8 && (own === -1 || !(own && GR[j] >= own && GR[j] <= own + 2) && z <= H[j])) return; if (H[j] < z) H[j] = z; GR[j] = g; M[j] = 9; C[j] = col; };
+    // a row of small spines standing on the back of a tube (its samples q), from one to another: every st px, up to hh px high
+    const spines = (q, n0, n1, st, hh, ramp, g, z) => { let run = st * 0.6; for (let j = Math.max(1, n0); j < n1; j++) { const a = q[j], b = q[j - 1], dx = a[0] - b[0], dy = a[1] - b[1], l = Math.hypot(dx, dy) || 1; run += l; if (run < st) continue; run = 0; const tx1 = dx / l, ty1 = dy / l, ux = ty1, uy = -tx1, hj = hh((j - n0) / (n1 - n0));
+      for (let h = 0; h < hj; h++) for (let w = 0; w < hj + 1 - h; w++) dot(a[0] + ux * (a[2] + 0.2 + h) - tx1 * (w - 0.2 + h * 0.9), a[1] + uy * (a[2] + 0.2 + h) - ty1 * (w - 0.2 + h * 0.9), a[3] + z, ramp[h ? 6 : w ? 3 : 5], g, -1); } };
+    const px2 = (x, y) => [(x + OX) * k, (y + OY) * k];
+    // ---- tail, trunk and chest: one long tapering body ----
+    const wav = (s) => (S.gait ? 5.5 : 4.2) * s * Math.sin(S.a * 1 - 2.6 * s - 0.5) + (S.gait ? 1.5 * s * Math.sin(2 * TAU * S.leg - 2.2 * s) : 0) - 9 * S.tw * s * s * Math.sin(1.2 + S.tm * 9 - s * 1.5);
+    const HX = 40 + S.fw * 0.4, SX = 82 + S.fw, hipY = 65 + S.hp, shY = 63 + S.sh + S.up, TL = [];
+    for (let i = 0; i <= 6; i++) { const s = 1 - i / 6; TL.push([HX - 6 - 43 * s - 2.5 * s * Math.sin(S.a - 2 * s), hipY + 3.5 + 28 * Math.pow(s, 1.25) * (1 - 0.16 * s) + wav(s), 1.5 + 12.2 * Math.pow(1 - s, 1.35), -2 * (1 - s), TAIL]); }
+    const spine = tube2([...TL, [HX + 5, hipY, 15.6, 0, BODY], [61 + S.fw * 0.7, (hipY + shY) / 2 + 2.2, 15.6 + S.br, 0, BODY], [SX - 6, shY + 0.8, 16.6 + S.br * 0.7, 0, BODY], [SX + 5, shY + 0.5, 13.8, 0, BODY], [SX + 10, shY + 2, 9.5, -1, BODY]], BODY, { bv: 0.5 });
+    // ---- legs ----
+    const legs = [[LHF, HX + 11, 0.25, -13, 0], [LFF, SX + 6, 0, -13, 1], [LHN, HX + 2, 0.75, 5, 0], [LFN, SX - 3, 0.5, 5, 1]];
+    for (const [g, hxx, off, z, fore] of legs) { const p = (((S.leg + off) % 1) + 1) % 1, near = z > 0, D = 0.66; let fx, lift = 0;
+      if (S.gait) { if (p < D) fx = 11 - 22 * p / D; else { const u = (p - D) / (1 - D); fx = -11 + 22 * u * u * (3 - 2 * u); lift = 7.5 * Math.sin(Math.PI * u); } } else fx = fore ? 2 : near ? -1 : -3;
+      const top = fore ? shY + 4 : hipY + 4, x0 = hxx, gyy = near ? gy : gy - 2.4, F = [x0 + fx + (fore ? 1 : 0) - S.fw * 0.15, gyy - 3.4 - lift], A1 = [F[0] - 2.4 + (lift ? -1.5 : 0), F[1] - 5.6], K1 = [(x0 + A1[0]) / 2 + (fore ? -2.4 : 3.6) + fx * 0.08, (top + A1[1]) / 2 + 3 - lift * 0.35];
+      const s1 = fore ? 0.94 : 1;
+      tube2([[x0 - (fore ? 1 : 2), top - 3, 12.4 * s1, z - 2.6], [K1[0], K1[1], 8 * s1, z], [A1[0], A1[1], 5.2, z + 1], [F[0] - 0.5, F[1], 4.4, z + 1.5]], g, { mk: near ? 4 : 2 });
+      tube2([[F[0] - 1.5, F[1] + 0.6, 3.6, z + 1.5], [F[0] + 4.6, F[1] + 0.9 + (lift ? 1.2 : 0), 3, z + 2]], g, { mk: 2 });
+      for (let i = 0; i < 3; i++) { const [cx, cy] = px2(F[0] + 4.4 + i * 2.1, F[1] + 2 + (lift ? 1.4 : 0) - i * 0.2); dot(cx, cy, (z + 6) * k, hyRamp(HPAL.claw, !near)[i === 2 ? 5 : 3], g, g); dot(cx + 1, cy + 0.4, (z + 6) * k, hyRamp(HPAL.claw, !near)[5], g, g); } }
+    // ---- necks and heads ----
+    const nS = n < 4 ? 1.06 : n === 4 ? 1 : n === 5 ? 0.95 : 0.88, hs = (n < 4 ? 1.22 : n === 4 ? 1.16 : n === 5 ? 1.12 : 1.05), HD = [];
+    for (const e of S.necks) { const NN = e.N, g = NK + 3 * e.i, R = [NN.r[0] + S.fw, NN.r[1] + S.sh + S.up], zz = NN.z, ex = e.ex, far = zz < -2;
+      const dx = e.hx - R[0], dy = e.hy - R[1], mx = (a, b, t) => a + (b - a) * t; // struck out the neck runs nearly straight; drawn back it folds into a tight S
+      const pA = [R[0] + mx(NN.a[0] * (1 + 0.5 * e.cl), dx * 0.34, ex), R[1] + mx(NN.a[1] * (1 + 0.1 * e.cl), dy * 0.2 - 7, ex)], cg = Math.cos(e.g), sg = Math.sin(e.g), bl = Math.hypot(NN.b[0], NN.b[1]) * (1 + 0.45 * e.cl), bx1 = mx(NN.b[0] * (1 + 0.45 * e.cl), -cg * 22, ex), by1 = mx(NN.b[1] - 5 * e.cl - (S.m === 'd' ? 9 : 0), -sg * 22 - 4, ex), pB = [e.hx + bx1, e.hy + by1];
+      const pts = [], m = 13; for (let j = 0; j <= m; j++) { const t = j / m, u = 1 - t, c0 = u * u * u, c1 = 3 * u * u * t, c2 = 3 * u * t * t, c3 = t * t * t, wv = (S.gait ? 2.4 : 3) * (1 - 0.8 * ex) * Math.sin(Math.PI * Math.pow(t, 0.8)) * Math.sin(TAU * 0.95 * t - S.a + e.q); // a wave running up the neck
+        const x = c0 * R[0] + c1 * pA[0] + c2 * pB[0] + c3 * e.hx, y = c0 * R[1] + c1 * pA[1] + c2 * pB[1] + c3 * e.hy, tx1 = u * u * (pA[0] - R[0]) + 2 * u * t * (pB[0] - pA[0]) + t * t * (e.hx - pB[0]), ty1 = u * u * (pA[1] - R[1]) + 2 * u * t * (pB[1] - pA[1]) + t * t * (e.hy - pB[1]), l = Math.hypot(tx1, ty1) || 1;
+        pts.push([x - ty1 / l * wv, y + tx1 / l * wv, (4.7 + 3.4 * Math.pow(u, 1.4)) * nS + 4.6 * Math.pow(Math.max(0, 1 - t / 0.24), 2), zz * hyS(t / 0.55) + (far ? -4 : 0)]); }
+      const nk = tube2(pts, g, { bv: 0.28 });
+      // small spines down the back of the neck
+      if (!far) spines(nk, Math.round(nk.length * 0.16), nk.length - 6, 6.5, () => (T > 2 && !e.i ? 2 : 1), hyRamp(T > 1 ? HPAL.horn : body0), g, -0.5);
+      // the skull: one tapering form from the neck to the snout, cut flat along the lips; the jaw hinges under it
+      const z = zz + (far ? -4 : 0) + 1, op = e.op, up = e.g - op * 0.24, dn = e.g + op * 0.5, cu = Math.cos(up), su = Math.sin(up), cd = Math.cos(dn), sd = Math.sin(dn), hg = [1, 2.4]; // (hg: the hinge)
+      const at = (x, y, c = cu, s = su) => { const a = (x - hg[0]) * hs, b = (y - hg[1]) * hs; return [e.hx + hg[0] * hs + a * c - b * s, e.hy + hg[1] * hs + a * s + b * c]; }, jw = (x, y) => at(x, y, cd, sd);
+      const hpx = (e.hx + hg[0] * hs + OX) * k, hpy = (e.hy + hg[1] * hs + OY) * k, kh = hs * k; // (the hinge on the canvas)
+      const tb = (l, f, dz = 0) => l.map(([x, y, r, q]) => [...f(x, y), r * hs, z + dz + (q || 0)]);
+      if (op > 0.12) { const gp = op * 0.74; tube2([[...at(4, 2.6), 1.2 * hs, z - 2], [...at(8, 2.6 + gp * 3.2), (0.8 + gp * 2.6) * hs, z - 2], [...at(12.4, 2.6 + gp * 5), (0.6 + gp * 3) * hs, z - 2]], g + 2, { mat: 5, mk: 0 }); }
+      tube2(tb([[0, 2.2, 3.9], [5, 3.2, 2.9], [10, 3.4, 2.3], [14.6, 3.2, 1.7]], jw, -0.5), g + 2, { bv: 0.35, mk: 2, clip: [cd, sd, hpx, hpy, 2 * kh, -0.1 * kh, -1] });
+      tube2(tb([[-2, 0.4, 5.1], [2.5, -0.6, 5.7], [6.5, -0.9, 4.9], [11, 0.2, 3.5], [15, 0.8, 2.8], [17.4, 1.2, 2.2]], at), g + 1, { mk: 2, clip: [cu, su, hpx, hpy, 2.4 * kh, 0.1 * kh, 1] });
+      tube2(tb([[3.4, -4.5, 1.7, 3], [6.5, -4.4, 1.7, 3.4], [9.6, -3, 1.2, 3]], at), g + 1, { mk: 1.5 }); // the brow
+      // horns swept back: two nubs, then longer, then gold
+      const hc = T > 2 ? 3 : 2, hn = (l, dz) => tube2(tb(l, at, dz), g + 1, { mat: hc, mk: 0 });
+      if (T === 1) hn([[0.5, -3.6, 1.9], [-3.4, -5.8, 1.5], [-7, -6.4, 0.6]], 4);
+      else { const L1 = T > 2 ? 1.25 : 1; hn([[2.4, -4.8, 1.6], [-2.6 * L1, -8.6, 1.3], [-7.6 * L1, -9.6 * L1, 0.5]], -3.5); hn([[0.6, -3.4, 2.3], [-4.6 * L1, -6.4, 1.8], [-11 * L1, -6.6 * L1, 0.6]], 4); if (T > 2) hn([[-1.4, 1, 1.7], [-5, 0.8, 1.3], [-8.4, 2, 0.5]], 4.6); }
+      const ep = px2(...at(7.6, -1.9)); HD.push({ e, g, z, far, at, jw, op, up, root: px2(...R), eye: [Math.floor(ep[0]), Math.floor(ep[1])], len: Math.hypot(dx, dy) * k });
+    }
+    for (const { e, g, z, far, at, jw, op } of HD) { const pt = (f, x, y, c, zz2 = 7, ox = 0, oy = 0) => { const [a, b] = px2(...f(x, y)); dot(a + ox, b + oy, (z + zz2) * k, c, g + 1, g); }, dk = hyRGB(far ? '#0a0e18' : '#120a12'), cl = hyRamp(HPAL.claw, far), eye = hyRGB(far ? mixC(T > 2 ? '#ffe066' : HPAL.eye, '#1a2440', 0.22) : T > 2 ? '#ffe066' : HPAL.eye), sk = hyRamp(HPAL.body, far);
+      // lips (shut), nostril, eye under its brow
+      if (op < 0.12) for (let x = 4.5; x < 17.4; x += 0.45 / (hs * k)) pt(at, x, 2.35 - (x > 14 ? (x - 14) * 0.2 : 0) + (x < 6 ? -0.4 : 0), sk[0]);
+      pt(at, 16.2, -0.9, dk); const ey = [7.6, -1.9];
+      if (e.bl) { pt(at, ...ey, sk[1]); pt(at, ...ey, sk[1], 7, 1); } else { pt(at, ...ey, dk, 7, -1); pt(at, ...ey, dk, 7, 0, 1); pt(at, ...ey, dk, 7, 2); pt(at, ...ey, eye, 7); pt(at, ...ey, T > 2 ? hyRGB(far ? '#d8d0a0' : '#fff6c0') : eye, 7, 1); }
+      pt(at, ...ey, sk[1], 7, -1, -1); pt(at, ...ey, sk[1], 7, 0, -1); pt(at, ...ey, sk[2], 7, 1, -1);
+      // fangs: the long front pair show even with the mouth shut
+      const fg = (f, x, y, d) => { pt(f, x, y, cl[6]); if (d) pt(f, x, y, cl[4], 7, 0, d); };
+      fg(at, 15.4, 3, 1); if (op >= 0.12) { fg(at, 12, 3, 0); fg(at, 8.8, 3, 0); fg(jw, 13.6, 1.9, op > 0.5 ? -1 : 0); fg(jw, 10, 2, 0); } else pt(at, 11.4, 3, cl[5]);
+      if (e.tg && op > 0.2) { const tc = hyRGB(far ? mixC(HPAL.tongue, '#1a2440', 0.25) : HPAL.tongue), y0 = 2.6 + op * 2.6, b = e.tg === 1 ? -1.6 : 1.8, L1 = 24; for (let x = 9; x < L1; x += 0.5) { const s = (x - 9) / (L1 - 9); pt(at, x, y0 + b * s * s, tc, 8); } for (const f of [-1, 1]) for (let q = 0; q < 2.8; q += 0.5) pt(at, L1 + q, y0 + b + f * q * 0.8, tc, 8); }
+    }
+    // spines along the back, from the tail to the shoulders
+    spines(spine, Math.round(spine.length * 0.1), Math.round(spine.length * 0.84), T > 2 ? 7.5 : 6.5, (f) => (T === 1 ? 1 : T === 2 ? (f > 0.35 ? 2 : 1) : f > 0.55 ? 3 : f > 0.2 ? 2 : 1), hyRamp(T > 1 ? HPAL.horn : body0), SPN, -1);
+    // ---- light and ink ----
+    const farG = new Uint8Array(NK + 3 * 8); farG[LHF] = farG[LFF] = 1; for (const { g, far } of HD) if (far) farG[g] = farG[g + 1] = farG[g + 2] = 1;
+    const RP = [0, 1].map((f) => [hyRamp(HPAL.body, f), hyRamp(HPAL.belly, f), hyRamp(HPAL.horn, f), hyRamp(HPAL.gold, f), null, hyRamp(HPAL.mouth, f)]);
+    const same = (a, b) => a === b || (a <= TAIL && b <= TAIL) || a === SPN || b === SPN || (a >= NK && b >= NK && ((a - NK) / 3 | 0) === ((b - NK) / 3 | 0)), TH = 3.2;
+    const shade = (j) => { const m = M[j]; if (m === 9) return C[j]; const nx = X[j], ny = Y[j], nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), lum = -0.42 * nx - 0.72 * ny + 0.55 * nz, u = U[j], v = V[j];
+      let t = lum < -0.42 ? 0 : lum < -0.14 ? 1 : lum < 0.1 ? 2 : lum < 0.3 ? 3 : lum < 0.8 ? 4 : lum < 0.92 ? 5 : 6;
+      if (m === 0) { const a = v * (1 + 0.25 * v * v) * (GR[j] < NK ? 9 : 5) / 2.4 + 40, row = a | 0, c = (u + (row & 1) * 1.8) % 3.6, d = a - row; if (c < 1 && d > 0.45 && t > 1) t--; else if (c >= 2 && c < 3 && d < 0.45 && t > 3) t++; } // scales
+      else if (m === 1) { t = Math.max(0, t - (u % 3.4 < 1 ? 2 : 0) + (lum > -0.2 ? 1 : 0)); if (t > 6) t = 6; } // belly plates
+      else if (m === 2 || m === 3) t = Math.min(8, t + (lum > 0.5 ? 1 : 0));
+      else if (m === 5) t = nz > 0.7 ? 4 : 2;
+      return RP[farG[GR[j]]][m][I[j] && t > 1 ? t - 2 : t]; };
+    const SHO = [-W - 1, -2 * W - 1, -2 * W - 2, -2 * W, -3 * W - 2]; // a part lying close behind another is in its shadow
+    for (let j = 3 * W + 2; j < N; j++) { const h = H[j]; if (h < -1e8) continue; const g = GR[j]; for (let i = 0; i < 5; i++) { const q = j + SHO[i]; if (H[q] - h > TH && !same(g, GR[q])) { I[j] = 1; break; } } }
+    if (PO) return hyLayers(PO, N, W, HD, k, shade, lay);
+    const O = new Uint32Array(N);
+    for (let j = 0; j < N; j++) if (H[j] > -1e8) O[j] = shade(j);
+    // (ink: the deeper of two parts takes a dark line of its own colour along the edge of the nearer)
+    const inkOf = (v) => (0xff000000 | (((v >>> 16) & 255) * 0.24 + 9 << 16) | (((v >>> 8) & 255) * 0.22 + 3 << 8) | ((v & 255) * 0.24 + 6)) >>> 0, ink = [];
+    for (let y = 1; y < Hh - 1; y++) for (let x = 1, j = y * W + 1; x < W - 1; x++, j++) { if (H[j] < -1e8 || M[j] === 9) continue; const h = H[j] + TH, g = GR[j]; if ((H[j - 1] > h && !same(g, GR[j - 1])) || (H[j + 1] > h && !same(g, GR[j + 1])) || (H[j - W] > h && !same(g, GR[j - W])) || (H[j + W] > h && !same(g, GR[j + W]))) ink.push(j); }
+    for (const j of ink) O[j] = inkOf(O[j]);
+    hyEdge(O, W, Hh);
+    // cut down to what is painted: every later step (depth, wounds, tints) goes over each pixel of the picture
+    let bx0 = W, bx1 = 0, by0 = Hh, by1 = 0; for (let y = 0, j = 0; y < Hh; y++) for (let x = 0; x < W; x++, j++) if (O[j]) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; by1 = y; }
+    const cut = [bx0 - 1, by0 - 1, bx1 - bx0 + 3, by1 - by0 + 3], [cx0, cy0, cw, ch] = cut, c = document.createElement('canvas'); c.width = cw; c.height = ch; const g2 = c.getContext('2d', { willReadFrequently: true }), im = g2.createImageData(cw, ch), I2 = new Uint32Array(im.data.buffer);
+    for (let y = by0; y <= by1; y++) I2.set(O.subarray(y * W + bx0, y * W + bx1 + 1), (y - cy0) * cw + 1);
+    if (A.recording()) { const L = new ImageData(cw, ch), q = new Uint32Array(L.data.buffer); for (const l of drawHydra(pose, tier, n, cut)) { A.part(g2, l.name, l.o); for (let i = 0; i < l.i.length; i++) q[l.i[i]] = l.v[i] === q[l.i[i]] ? (l.v[i] ^ 0x010000) >>> 0 : l.v[i]; g2.putImageData(L, 0, 0); } A.part(g2, null); } // (asked for again part by part)
+    g2.putImageData(im, 0, 0);
+    const top = S.necks[0], f = frame(c, (bx + OX) * k - cx0, (gy + OY) * k - cy0, (gy - 20) * k, { x: (top.hx + 7 + OX) * k - cx0, y: (top.hy + 5 + OY) * k - cy0, r: 16 * k }); f._cut = cut; f.ragNeck = (94 + OX) * k - cx0; // (its necks and heads fall together)
+    return f;
+  }
+  const body0 = '#2a6656';
+  // the dragons' edges: a warm rim along the top, a darker foot; and one dark outline all round (one colour, so js/turn.js can tell it from the skin, in the gaps between the heads too)
+  function hyEdge(O, w, h) { const src = O.slice(), lift = (v, k, a, b, c) => (0xff000000 | ((((v >>> 16) & 255) * (1 - k) + c * k) << 16) | ((((v >>> 8) & 255) * (1 - k) + b * k) << 8) | ((v & 255) * (1 - k) + a * k)) >>> 0;
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const u = y > 0 ? src[i - w] : 0, d = y < h - 1 ? src[i + w] : 0, l = x > 0 ? src[i - 1] : 0, r = x < w - 1 ? src[i + 1] : 0;
+      if (src[i]) { if (!u || (!l && !(y > 0 && x > 0 && src[i - w - 1]))) O[i] = lift(src[i], 0.24, 255, 240, 200); else if (!d) O[i] = lift(src[i], 0.22, 16, 8, 22); continue; }
+      if (u || d || l || r) O[i] = 0xff1a180e; } }
+  // its parts for the turning system (js/turn.js), from the farthest to the nearest: seen from the front the necks fan out to
+  // either side, the middle one straight ahead. hyOrder: which sheet each group is painted on, and how many there are
+  const hyOrder = (n) => memoC('HYO' + n, () => { const Z = HYN.slice(0, n).map((N, i) => [N.z, i]).sort((a, b) => a[0] - b[0]), L = [], at = new Uint8Array(40), nk = (i) => { at[10 + 3 * i] = L.length; L.push(['neck', i]); at[11 + 3 * i] = at[12 + 3 * i] = L.length; L.push(['head', i]); }, put = (name, ...g) => { for (const q of g) at[q] = L.length; L.push([name, -1]); };
+    for (const [z, i] of Z) if (z < -2) nk(i); put('legF', 3, 4); put('body', 1, 2); put('spine', 7); for (const [z, i] of Z) if (Math.abs(z) <= 2) nk(i); put('legN', 5, 6); for (const [z, i] of Z) if (z > 2) nk(i); return { L, at, n: L.length }; });
+  function hyLayers(PO, N, W, HD, k, shade, [cx, cy, cw]) { const out = [], H = HY.H;
+    PO.L.forEach(([name, i], q) => { let o; if (i >= 0) { const d = HD[i], z = d.e.N.z, sd = z < -2 ? -0.2 : z > 2 ? 0.2 : 0.02, zp = d.e.N.y * d.len; o = name === 'neck' ? { z: sd, out: d.e.N.y, root: [d.root[0] - cx, d.root[1] - cy] } : { z: sd, zp };
+        if (name === 'head' && i < 2) for (const e of [-1, 1]) out.push({ name: 'eyes', o: { z: sd, zp: zp + e * Math.max(1.6, 3 * k), t: 0.5 }, i: Uint32Array.of((d.eye[1] - cy) * cw + d.eye[0] - cx), v: Uint32Array.of(hyRGB(HPAL.eye)) }); }
+      const I = [], V = [], o0 = q * N; for (let j = 0; j < N; j++) if (H[o0 + j] > -1e8) { I.push(((j / W | 0) - cy) * cw + j % W - cx); V.push(shade(o0 + j)); } out.push({ name, o: o || {}, i: Uint32Array.from(I), v: Uint32Array.from(V) }); });
+    return out; }
+  const HYDRA_HEADS = [3, 4, 5], HYDRA_KEYS = ['hydra', 'hydra_h1', 'hydra_h2', 'hydra_h3', 'hydra_h4', 'hydra_h5', 'hydra_h6', 'hydra_h7'];
+  if (G.Turn) G.Turn.set(HYDRA_KEYS, { max: 80 });
+  const hydraFrame = (pose, tier, n) => cached(`h|${n}|${tier}|${hyKey(pose)}`, () => { const f = drawHydra(pose, tier, n); Object.defineProperty(f, '_src', { value: { key: 'hydra_h' + n, tier, pose: Object.assign({ tier }, pose) }, enumerable: false, writable: true });
+    let L, skip = noting() && !A.recording(); Object.defineProperty(f, '_lay', { enumerable: false, configurable: true, set: (v) => { L = v; }, get: () => { if (skip) { skip = false; return null; } return L === undefined ? (L = drawHydra(pose, tier, n, f._cut)) : L; } }); return f; }); // (its layers are made only if it is ever seen turned)
+  // ---- alive: which frame it shows at this moment (G.unitFrame asks, js/fx.js) ----
+  // Standing, its necks weave and its heads hiss, blink and look about on a loop of their own; walking, the stride has sixteen
+  // steps; before a blow lands the heads draw back, then they go in one after another and take their time coming home. Seen
+  // turned (js/turn.js makes each of those pictures from the side view) it moves in half as many steps.
+  function hydraLive(u, time, S) {
+    const s = S.walk[0]._src, n = s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7), m = u._mo;
+    hydraWarm(n, s.tier);
+    const now = u._hyC != null ? u._hyC : time || 0, e = u._hy || (u._hy = { t: now, sw: 0, hit: -1, i0: now - (((u.x * 0.37 + u.y * 0.61) % 3) + 3), all: 0 }), dt = now - e.t; e.t = now; if (dt < 0 || dt > 1) e.i0 += dt; // (another clock)
+    const sw = u.swing || 0, half = m && m.spr === S && G.Turn && (!G.turnMode || G.turnMode() === 'solid') && G.Motion.headOf(u, null)[1] ? 2 : 1;
+    // turned, a frame is shown once its depth has been worked out (some milliseconds, done in an idle moment); till then a plain one stands in
+    const get = (p, by) => { const f = hydraFrame(p, s.tier, n); if (half < 2 || f._sol || !by || f === by || typeof requestIdleCallback !== 'function') return f; if (!f._ask) { f._ask = 1; hyQ.unshift(() => hySolid(f)); hydraPump(); } return by; };
+    if (u.tailWhip > 0 || (m && (m.spinOn || m.twOn || m.rollOn))) { e.hit = -1; e.sw = sw; return S.walk[0]; } // (spun round: the body turns, the pose holds)
+    if (u.grab && !u.grab.carry && u.grab.ph !== 'slam' && u.grab.ph !== 'throw') { e.hit = -1; e.sw = sw; return get({ grip: (now * 9 | 0) % 2 }, S.atk[0]); }
+    if (sw > e.sw + 0.02) { e.hit = 0; e.all = u._hyAll || 0; u._hyAll = 0; } else if (e.hit >= 0) e.hit += Math.max(0, Math.min(0.1, dt)); e.sw = sw;
+    const mv = u.walkVis != null ? u.walkVis : u.moving;
+    if (e.hit >= 0) { const q = Math.floor(e.hit / HY.AT); if (q >= HY.NA || (mv && q > 7 && !(sw > 0))) { e.hit = -1; e.i0 = now; } else return get({ hit: half > 1 && q > 6 ? q - (q & 1) : q, atkVar: e.all ? 'all' : u.atkVar === 'odd' || u.atkVar === 'even' ? u.atkVar : undefined }, q < 2 ? S.atk[0] : q < 6 ? S.atk[1] : S.walk[0]); }
+    const an = m && m.spr === S ? m.ant : 0; if (an > 0.12) return get({ coil: an > 0.8 ? 1 : an > 0.45 ? 0.7 : 0.35 }, S.atk[0]);
+    if (mv) { const w = ((u.anim % 4) + 4) % 4; return get({ walk: half > 1 ? Math.floor(w * 2) / 2 : Math.floor(w * 4) / 4, gait: 1 }, S.walk[w | 0]); }
+    const j = ((Math.floor((now - e.i0) / HY.IT) % HY.NI) + HY.NI) % HY.NI; return get({ idle: j - j % half }, S.walk[0]);
+  }
+  const hydraLimp = (S) => { const s = S.walk[0]._src; return hydraFrame({ limp: true }, s.tier, s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7)); };
+  // its frames are painted ahead in idle moments (from when it is first seen), a few ms at a time, so a fight finds them ready
+  const HYW = new Set(), hyQ = []; let hyOn = false;
+  const hySolid = (f) => { if (!f._sol) { f._sol = 1; if (G.Turn && (!G.turnMode || G.turnMode() === 'solid')) G.Turn.solid(f); } };
+  function hydraPump() { if (hyOn || !hyQ.length) return; hyOn = true;
+    requestIdleCallback((dl) => { hyOn = false; const t1 = performance.now() + Math.min(7, dl.timeRemaining ? dl.timeRemaining() : 4) - 2; do { const q = hyQ.shift(); if (typeof q === 'function') q(); else if (q) hydraFrame(...q); } while (hyQ.length && performance.now() < t1); hydraPump(); }, { timeout: 300 }); }
+  function hydraWarm(n, tier) { const id = n + '|' + tier; if (HYW.has(id) || typeof requestIdleCallback !== 'function') return; HYW.add(id); if (n !== HYDRA_HEADS[tier - 1]) return; // (other head counts as they come)
+    const P = [], R = []; for (let i = 0; i < HY.NI; i++) (i % 2 ? R : P).push({ idle: i }); for (let i = 0; i < 4; i += 0.25) (i * 2 % 1 ? R : P).push({ walk: i, gait: 1 }); for (const c of [0.35, 0.7, 1]) P.push({ coil: c });
+    for (const v of [undefined, 'odd', 'even']) for (let i = 0; i < HY.NA; i++) (v || (i > 6 && i % 2) ? R : P).push({ hit: i, atkVar: v });
+    for (const p of P) hyQ.push([p, tier, n]); for (const p of R) hyQ.push([p, tier, n]); for (const p of P) hyQ.push(() => hySolid(hydraFrame(p, tier, n))); hydraPump(); }
+  for (let n = 1; n <= 7; n++) A.register('hydra_h' + n, (pose, tier) => hydraFrame(pose, tier, n), { atkVars: ['odd', 'even'], live: hydraLive, limp: hydraLimp });
+  A.register('hydra', (pose, tier) => hydraFrame(pose, tier, HYDRA_HEADS[tier - 1]), { atkVars: ['odd', 'even'], live: hydraLive, limp: hydraLimp });
 
   // ---------------------------------------------------------------------------------------------
   // REPTILIAN BIPEDS: kobolds and dragonfolk (digitigrade legs, tail, snout, gear by tier)
@@ -1231,6 +1375,7 @@
       if (u._heads <= 1) u._cut = Math.min(u._cut, per);
     },
     onTick(api, u, dt) {
+      if (!(u.status && u.status.frozen > 0)) u._hyC = (u._hyC != null ? u._hyC : u._hy ? u._hy.t : 0) + dt; // (the clock its necks move by: hydraLive)
       if (u._heads == null) return;
       const seared = u.burn > 0 || !!(u.status && u.status.acid);
       for (let i = u._regrow.length - 1; i >= 0; i--) {
@@ -1252,7 +1397,7 @@
     },
   };
   AB.hydra_frenzy = (api, u, t, tier) => {
-    const n = Math.max(1, u._heads || HYDRA_HEADS0[tier - 1]);
+    const n = Math.max(1, u._heads || HYDRA_HEADS0[tier - 1]); u._hyAll = 1; u.swing = 0.25; // (every head at once: hydraLive)
     const foes = api.enemies(u).filter((v) => !api.flying(v) && api.dist(u, v) < u.range + u.rad + v.rad + 40).sort((a, b) => api.dist(u, a) - api.dist(u, b));
     if (!foes.length && t && t.alive) foes.push(t);
     for (let i = 0; i < n && foes.length; i++) {
@@ -1334,5 +1479,5 @@
     }
   };
 
-  G.DRAGON_ART = { drawDragon, vol, ell, poly, tones, tube, curve, scales, cached, frame };
+  G.DRAGON_ART = { drawDragon, flesh, dfinish, tonesHS, vol, ell, poly, tones, tube, curve, scales, cached, frame };
 })();
