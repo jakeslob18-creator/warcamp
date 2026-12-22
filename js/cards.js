@@ -515,21 +515,39 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     if (same) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lay, bx, by); c.restore(); }
     else { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(lay, -S.ext, -S.ext, BW / KP, BH / KP); c.imageSmoothingEnabled = sm; }
 
-    // ---- crest (gold: crown, platinum: winged crown) and rays ----
+    // ---- crest (gold: a low crown, platinum: a low crown with filigree curls) and rays ----
+    // one solid crown sits behind the cartouche's gem: five points (sharp tips, scalloped hollows between them, a bead on
+    // each tip) on a curved circlet, the middle point only just clearing the gem and the others lower down its shoulders,
+    // so it reads as a crown without standing tall. The platinum one is a little wider, with rubies and a small curl at each
+    // end. Drawn before the gem, which sits over its middle.
     const gems = [], set = { lite: m.lite, mid: m.stops[1], dark: m.dark }, gx0 = w / 2, gy0 = S.gemY;
     if (idx >= 4 && !opt.plain) {
-      const cx = gx0, cy = gy0 - b * 0.5, cr = b * (idx >= 5 ? 2.45 : 2.15);
-      if (idx >= 5) { c.fillStyle = '#0c0709'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(cx + s * cr * 0.6, cy); c.quadraticCurveTo(cx + s * cr * 1.35, cy - cr * 0.8, cx + s * cr * 1.75, cy + cr * 0.1); c.quadraticCurveTo(cx + s * cr * 1.15, cy + cr * 0.05, cx + s * cr * 0.6, cy + cr * 0.45); c.fill(); }
-        for (const s of [-1, 1]) { const wg = c.createLinearGradient(cx, cy - cr, cx + s * cr * 1.6, cy); wg.addColorStop(0, m.lite); wg.addColorStop(1, m.stops[2]); c.fillStyle = wg; c.beginPath(); c.moveTo(cx + s * cr * 0.6, cy + 0.3); c.quadraticCurveTo(cx + s * cr * 1.28, cy - cr * 0.65, cx + s * cr * 1.6, cy + cr * 0.06); c.quadraticCurveTo(cx + s * cr * 1.1, cy + cr * 0.02, cx + s * cr * 0.6, cy + cr * 0.32); c.fill();
-          c.strokeStyle = hexA(m.dark, 0.55); c.lineWidth = Math.max(u, b * 0.05); for (let f = 0; f < 3; f++) { const k2 = 0.75 + f * 0.28; c.beginPath(); c.moveTo(cx + s * cr * (0.62 + f * 0.05), cy + cr * 0.2); c.quadraticCurveTo(cx + s * cr * k2, cy - cr * 0.25, cx + s * cr * (k2 + 0.3), cy + cr * 0.02); c.stroke(); } } } // feathers
-      c.fillStyle = '#0c0709'; c.beginPath(); c.moveTo(cx - cr - 0.6, cy + cr * 0.55); c.lineTo(cx - cr - 0.6, cy - cr * 0.55); c.lineTo(cx - cr * 0.5, cy - cr * 0.15); c.lineTo(cx, cy - cr * 1.05); c.lineTo(cx + cr * 0.5, cy - cr * 0.15); c.lineTo(cx + cr + 0.6, cy - cr * 0.55); c.lineTo(cx + cr + 0.6, cy + cr * 0.55); c.fill();
-      const kg = c.createLinearGradient(cx, cy - cr, cx, cy + cr * 0.5); kg.addColorStop(0, m.lite); kg.addColorStop(0.5, m.stops[1]); kg.addColorStop(1, m.dark);
-      c.fillStyle = kg; c.beginPath(); c.moveTo(cx - cr, cy + cr * 0.45); c.lineTo(cx - cr, cy - cr * 0.4); c.lineTo(cx - cr * 0.5, cy - cr * 0.02); c.lineTo(cx, cy - cr * 0.9); c.lineTo(cx + cr * 0.5, cy - cr * 0.02); c.lineTo(cx + cr, cy - cr * 0.4); c.lineTo(cx + cr, cy + cr * 0.45); c.fill();
-      c.strokeStyle = hexA(m.lite, 0.8); c.lineWidth = Math.max(u, b * 0.06); c.beginPath(); c.moveTo(cx - cr + 0.4, cy - cr * 0.32); c.lineTo(cx - cr * 0.5, cy + cr * 0.06); c.lineTo(cx, cy - cr * 0.8); c.stroke(); // its lit edge
-      c.fillStyle = hexA(m.dark, 0.5); c.fillRect(cx - cr, cy + cr * 0.18, cr * 2, Math.max(u, cr * 0.1)); // the band of the crown
-      for (const s of [-1, 0, 1]) { c.fillStyle = s ? col : '#fff'; c.beginPath(); c.arc(cx + s * cr, cy - cr * (s ? 0.42 : 0.92), Math.max(0.45, b * 0.18), 0, 7); c.fill(); }
+      const my = idx >= 5, cx = gx0, cy = gy0, R = gemsOn ? S.gemR : b * 1.05, ol = Math.max(u * 1.4, b * 0.12);
+      const W = R + b * (my ? 1.05 : 0.85), yb = cy + R * 0.3, lift = my ? 0.08 : 0;
+      // the tips (x, y) and the hollow between each pair (how far the scallop dips toward the gem)
+      const T = [[-W + b * 0.1, cy - R * 0.45 - b * lift], [-R * 0.66, cy - R - b * (0.08 + lift)], [0, cy - R - b * (0.3 + lift)], [R * 0.66, cy - R - b * (0.08 + lift)], [W - b * 0.1, cy - R * 0.45 - b * lift]];
+      const kg = c.createLinearGradient(cx - W, cy - R - b * 0.4, cx + W * 0.5, yb); kg.addColorStop(0, m.lite); kg.addColorStop(0.35, m.stops[1]); kg.addColorStop(1, m.stops[2]);
+      const cr = new Path2D(); cr.moveTo(cx - W - b * 0.55, yb); cr.quadraticCurveTo(cx - W + b * 0.08, yb - b * 0.12, cx + T[0][0], T[0][1]); // (its ends sweep out into the frame)
+      for (let k = 0; k < 4; k++) { const [x0, y0] = T[k], [x1, y1] = T[k + 1], mx = (x0 + x1) / 2, dip = Math.max(y0, y1) + b * 0.34; // a scalloped hollow down to the next tip
+        cr.quadraticCurveTo(cx + mx, dip, cx + x1, y1); }
+      cr.quadraticCurveTo(cx + W - b * 0.08, yb - b * 0.12, cx + W + b * 0.55, yb); cr.closePath();
+      c.strokeStyle = '#0c0709'; c.lineWidth = ol * 2; c.stroke(cr); c.fillStyle = kg; c.fill(cr);
+      // the circlet: a darker groove and a lit rim running round its foot
+      c.save(); c.clip(cr); c.strokeStyle = hexA(m.dark, 0.55); c.lineWidth = Math.max(u, b * 0.09); c.beginPath(); c.moveTo(cx - W, yb - b * 0.42); c.quadraticCurveTo(cx, yb - b * 0.95, cx + W, yb - b * 0.42); c.stroke();
+      c.strokeStyle = hexA(m.lite, 0.55); c.lineWidth = Math.max(u, b * 0.06); c.beginPath(); c.moveTo(cx - W, yb - b * 0.55); c.quadraticCurveTo(cx, yb - b * 1.08, cx + W, yb - b * 0.55); c.stroke(); c.restore();
+      // the lit upper-left edges of the points
+      c.strokeStyle = hexA(m.lite, 0.8); c.lineWidth = Math.max(u, b * 0.07); c.beginPath(); c.moveTo(cx + T[0][0] + b * 0.08, T[0][1] + b * 0.2); c.lineTo(cx + T[0][0] + b * 0.02, T[0][1] + b * 0.05);
+      for (let k = 1; k < 3; k++) { c.moveTo(cx + T[k][0] - b * 0.28, T[k][1] + b * 0.36); c.lineTo(cx + T[k][0], T[k][1] + b * 0.04); } c.stroke();
+      if (my) for (const s of [-1, 1]) { // a small filigree curl at each end, turning down and out
+        const q = new Path2D(), x0 = cx + s * (W - b * 0.1), y0 = yb - b * 0.25; q.moveTo(x0, y0); q.bezierCurveTo(x0 + s * b * 0.55, y0 - b * 0.35, x0 + s * b * 0.95, y0 + b * 0.05, x0 + s * b * 0.62, y0 + b * 0.32);
+        q.bezierCurveTo(x0 + s * b * 0.4, y0 + b * 0.48, x0 + s * b * 0.3, y0 + b * 0.2, x0 + s * b * 0.48, y0 + b * 0.12);
+        c.strokeStyle = '#0c0709'; c.lineWidth = b * 0.22 + ol * 2; c.stroke(q); c.strokeStyle = kg; c.lineWidth = b * 0.22; c.stroke(q); }
+      T.forEach(([x, y], k) => { const mid = k === 2, r = Math.max(0.45, b * (mid ? 0.17 : k % 2 ? 0.15 : 0.12)), X = cx + x, Y = y - r * 0.5; // a bead on each tip: a pearl up top, gems (rubies on platinum) below
+        c.fillStyle = '#0c0709'; c.beginPath(); c.arc(X, Y, r + ol * 0.8, 0, 7); c.fill();
+        c.fillStyle = mid ? '#fff' : my ? m.acc : k % 2 ? col : m.stops[1]; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.8)'; c.beginPath(); c.arc(X - r * 0.3, Y - r * 0.35, Math.max(u * 0.6, r * 0.32), 0, 7); c.fill(); });
     }
-    if (idx >= 5 && !opt.plain) { c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.35; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.beginPath(); c.moveTo(gx0 + Math.cos(a) * b * 1.6, gy0 + Math.sin(a) * b * 1.6); c.lineTo(gx0 + Math.cos(a) * b * 2.6, gy0 + Math.sin(a) * b * 2.6); c.stroke(); } }
+    if (idx >= 5 && !opt.plain) { c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 0.35; const R0 = (gemsOn ? S.gemR : b) + b * 0.25; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + Math.PI / 12; if (Math.sin(a) < -0.5) continue; c.beginPath(); c.moveTo(gx0 + Math.cos(a) * R0, gy0 + Math.sin(a) * R0); c.lineTo(gx0 + Math.cos(a) * (R0 + b * 0.55), gy0 + Math.sin(a) * (R0 + b * 0.55)); c.stroke(); } } // a few short rays, none straight up
     // rubies set in the platinum filigree: cabochons in dark settings
     for (const [x, y, r] of rubies) { const rr = Math.max(0.6, r); c.fillStyle = '#0c0709'; c.beginPath(); c.arc(x, y, rr + Math.max(u, 0.45), 0, 7); c.fill();
       const g2 = c.createRadialGradient(x - rr * 0.35, y - rr * 0.4, rr * 0.05, x, y, rr); g2.addColorStop(0, m.acc2); g2.addColorStop(0.45, m.acc); g2.addColorStop(1, sh(m.acc, -0.55)); c.fillStyle = g2; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill();
@@ -560,6 +578,11 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
   G._buildFrame = buildFrame; G._clearFrames = () => frameCache.clear(); // (for the frame checks in the test sheets)
   // how far the lowest frame (mythic: its bottom tab and gem) hangs below a w-wide card's box at the bottom centre, in
   // logical px, outline included (the shop's price-tag pins hang just under it)
+  // how far a card's frame reaches above its box at the top middle (the cartouche gem, and on legendary / mythic the low
+  // crown and the pearl on its middle point), in logical px, outline included: for laying out lines just above cards
+  G.frameAbove = (w, rarity = 'mythic') => { const idx = (G.RAR[rarity] || G.RAR.common).idx, S = shapeOf(idx, Math.round(w), 100, 'unit', true, null), b = S.b;
+    const gem = S.gemR - S.gemY, crown = idx >= 4 ? S.gemR + b * (0.3 + (idx >= 5 ? 0.08 : 0)) + Math.max(0.45, b * 0.17) * 1.5 + b * 0.12 - S.gemY : 0;
+    return Math.max(gem, crown, S.et + S.e0) + 0.75; };
   G.frameBelow = (w) => { const S = shapeOf(5, Math.round(w), 100, 'unit', true, null); return Math.max(S.eb + S.e0, S.tabG ? (S.eb + S.e0 - S.b) / 2 + S.gemB : 0) + 0.75; };
   G.drawFrame = (c, rarity, x, y, w, h, o = {}) => { w = Math.round(w); h = Math.round(h); const fr = buildFrame(rarity, w, h, 'item', o); blitFrame(c, fr, Math.round(x), Math.round(y)); return fr; };
 
