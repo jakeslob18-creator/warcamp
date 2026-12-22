@@ -578,6 +578,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Treasure screens: an opened chest's prizes (cards, gems, gold) are drawn after every chest and the coins spilled over their feet, so cards from a front chest are no longer half-buried under the trove's gold.
 - The hand strip's gem pouch keeps its place at the right end even with no gems (two dim empty sockets, 'None yet').
 
+## v0.9.19.12
+
+- Boss castles are drawn from the same camera as our camp: the curtain wall runs top to bottom on the enemy palisade's line (its field-facing side and wall-walk receding up the screen), towers sit on that line and join the wall on both sides, the gatehouse is turned about 46° so its gate faces the middle of the field with the wall running into its sides, and the keep and smaller buildings sit behind the wall, cropped by the screen edge. Pieces draw back to front by depth, so nothing cuts through anything. All 22 looks keep their identity (Troll Bridge: a low stone deck and arch; skull-gate looks get ribbed tower crowns so the skull isn't doubled).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
