@@ -639,6 +639,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Stage-clear screen: the Prismatic Gem sits centred below its text.
 - Buttons light up and push in only for a press that is really theirs (core.js G.button, input.topHit): selling a unit over Next Round no longer pushes it, and a quick second tap on Sell doesn't start the next round.
 
+## v0.9.19.23
+
+- A cut booster pack opens like a real foil pouch (cards.js drawPack): the two walls part, the back one showing its silver lining, the card tops sit in the dark between, and the printed front sags in a soft lip with a bare silver cut edge and small creases. The cut strip has the same silver edge. The open pack is held 0.2 s longer (ui.js OPEN) so it can be seen.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

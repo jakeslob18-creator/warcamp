@@ -924,6 +924,37 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     // little, turns over and drops away past the pack's right side, fading as it falls.
     const slash = Math.max(0, Math.min(1, o.slash == null ? (tear > 0 ? 1 : 0) : o.slash)), lc = el ? '235,200,255' : spell ? '190,230,255' : '255,236,180';
     const cutAt = (xx) => by0 + 1.8 - 1.6 * (xx / w); // the cut line, rising a touch to the right (the blade's path)
+    if (tear > 0 && !o.stripOnly) { // the cut pouch: its two foil walls part. The back wall stands behind, showing its plain
+      // silver lining, the tops of the cards sit in the dark between, and the printed front wall sags open in a soft lip
+      const op = Math.min(1, tear * 1.25), rise = w * 0.066 * op, dip = w * 0.046 * op, N = 24, X = (k) => 0.6 + (w - 1.2) * (k / N);
+      const wav = (u, sd) => (Math.sin(u * 9.4 + sd) * 0.5 + Math.sin(u * 21 + sd * 2.3) * 0.3) * op * Math.sin(Math.PI * u); // foil never hangs perfectly even
+      const arc = (u) => Math.pow(Math.sin(Math.PI * u), 0.62);
+      const yB = (u) => cutAt(u * w) - rise * arc(u) + wav(u, 1.7) * 0.8, yF = (u) => cutAt(u * w) + dip * arc(u) + wav(u, 4.1);
+      const run = (f, d = 0, rev) => { for (let k = 0; k <= N; k++) { const q = rev ? N - k : k; c.lineTo(X(q), f(q / N) + d); } };
+      const edge = (f, d, col, lw) => { c.beginPath(); run(f, d); c.strokeStyle = col; c.lineWidth = lw; c.stroke(); };
+      c.save(); c.lineJoin = 'round';
+      c.beginPath(); run(yB); run(yF, 0, true); c.closePath(); c.strokeStyle = '#100a0e'; c.lineWidth = 2; c.stroke();
+      const top = cutAt(w / 2) - rise, bot = cutAt(w / 2) + dip, lin = c.createLinearGradient(0, top, 0, bot + 1); // the lining: bright at the cut, dark down inside
+      lin.addColorStop(0, '#dfe3ea'); lin.addColorStop(0.3, '#9aa0ae'); lin.addColorStop(0.65, '#4a4c5a'); lin.addColorStop(1, '#17141e'); c.fillStyle = lin; c.fill();
+      c.save(); c.clip();
+      for (let k = 0; k < 9; k++) { const u = 0.07 + k * 0.108; c.fillStyle = k % 2 ? 'rgba(255,255,255,0.22)' : 'rgba(20,18,30,0.2)'; c.beginPath(); c.moveTo(u * w - 1.6, top - 2); c.lineTo(u * w + 1.6, top - 2); c.lineTo(w / 2 + (u * w - w / 2) * 0.9, bot + 2); c.fill(); } // creases in the lining
+      const deck = el ? '#5a2aa8' : spell ? '#2c47b4' : '#8a2420'; // the stack of cards, back to front, each a gold-edged card back
+      for (let k = 0; k < 4; k++) { const ix = w * (0.115 - k * 0.008), cy0 = top + (bot - top) * (0.46 + k * 0.13); c.fillStyle = '#100a0e'; c.fillRect(ix - 0.6, cy0 - 0.6, w - ix * 2 + 1.2, h * 0.2); c.fillStyle = k % 2 ? '#c89a3c' : '#e8c468'; c.fillRect(ix, cy0, w - ix * 2, 1); c.fillStyle = sh(deck, -0.45 + k * 0.12); c.fillRect(ix, cy0 + 1, w - ix * 2, h * 0.2); }
+      const shd = c.createLinearGradient(0, bot - 4, 0, bot + 1); shd.addColorStop(0, 'rgba(8,5,12,0)'); shd.addColorStop(1, 'rgba(8,5,12,0.6)'); c.fillStyle = shd; c.fillRect(0, bot - 4, w, 6);
+      const gl = c.createRadialGradient(w / 2, bot, 1, w / 2, bot, w * 0.5); gl.addColorStop(0, `rgba(${lc},${0.38 * op})`); gl.addColorStop(1, `rgba(${lc},0)`); c.fillStyle = gl; c.fillRect(0, top - 3, w, bot - top + 6);
+      c.restore();
+      edge(yB, 0.35, '#ffffff', 0.7); // the back wall's cut edge catches the light
+      // the front wall: soft folds running down from the sagging lip and in from the pinched corners
+      c.save(); c.beginPath(); run(yF); c.lineTo(w - 1, by1); c.lineTo(1, by1); c.closePath(); c.clip();
+      const fold = (x0, y0, x1, y1, ww, a) => { for (const [d, col] of [[0, `rgba(0,0,0,${a * op})`], [ww, `rgba(255,255,255,${a * 0.8 * op})`]]) { c.fillStyle = col; c.beginPath(); c.moveTo(x0 + d, y0); c.lineTo(x0 + d + ww, y0); c.lineTo(x1 + d * 0.4, y1); c.fill(); } };
+      fold(1, by0, w * 0.07, h * 0.36, 2, 0.3); fold(w - 5, by0, w * 0.93, h * 0.33, 2, 0.3);
+      for (const [u, L, q] of [[0.2, 0.045, 1.5], [0.36, 0.035, 1.2], [0.63, 0.035, 1.2], [0.8, 0.045, 1.5]]) fold(u * w, yF(u), (u + (0.5 - u) * -0.12) * w, yF(u) + h * L, q, 0.22);
+      c.restore();
+      edge(yF, 1.5, 'rgba(0,0,0,0.35)', 1); edge(yF, 0.5, '#f4f6fa', 1.1); edge(yF, -0.3, '#100a0e', 0.5); // the front lip: a sliver of bare silver where the blade went through, its thickness shadowed below
+      c.restore();
+      const gr = c.createRadialGradient(w / 2, top, 1, w / 2, top, w * 0.44); gr.addColorStop(0, `rgba(${lc},${0.34 * op})`); gr.addColorStop(1, `rgba(${lc},0)`); // light welling up out of it
+      c.save(); c.beginPath(); run(yB); c.lineTo(w, top - w); c.lineTo(0, top - w); c.closePath(); c.clip(); c.fillStyle = gr; c.fillRect(0, top - w, w, w + rise + 4); c.restore();
+    }
     const pp = Math.max(0, Math.min(1, o.pop == null ? tear : o.pop));
     if (pp < 1 && (tear < 1 || o.pop != null)) {
       const a0 = c.globalAlpha, fo = Math.max(0, Math.min(1, (pp - 0.72) / 0.28));
@@ -934,14 +965,9 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
       c.save(); c.globalAlpha = a0 * (1 - fo * fo);
       c.translate(w * 0.5 + dx, hs * 0.5 - up); c.rotate(spin); c.scale(1 + kick * 0.05, 1 - kick * 0.12); c.translate(-w * 0.5, -hs * 0.5);
       seal(0, true);
-      if (slash >= 1) { c.fillStyle = sh(trim, -0.5); c.beginPath(); c.moveTo(0, by0 - 0.4); c.lineTo(w, by0 - 0.4); c.lineTo(w, cutAt(w) + 0.6); c.lineTo(0, cutAt(0) + 0.6); c.fill(); } // its clean cut edge
+      if (slash >= 1) { c.fillStyle = sh(trim, -0.5); c.beginPath(); c.moveTo(0, by0 - 0.4); c.lineTo(w, by0 - 0.4); c.lineTo(w, cutAt(w) + 0.6); c.lineTo(0, cutAt(0) + 0.6); c.fill();
+        c.strokeStyle = '#f4f6fa'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(0.5, cutAt(0) + 0.6); c.lineTo(w - 0.5, cutAt(w) + 0.6); c.stroke(); } // its clean cut edge, bare silver like the pack's
       c.restore(); }
-    if (tear > 0 && !o.stripOnly) { // a clean cut opening (no ragged rip) with a soft glow welling up from inside
-      c.fillStyle = '#100a0e'; c.beginPath(); c.moveTo(1, cutAt(1)); c.lineTo(w - 1, cutAt(w - 1)); c.lineTo(w - 1, cutAt(w - 1) + 2.4); c.lineTo(1, cutAt(1) + 2.4); c.fill();
-      const gr = c.createRadialGradient(w / 2, by0, 1, w / 2, by0, w * 0.7);
-      gr.addColorStop(0, `rgba(${lc},${0.75 * tear})`); gr.addColorStop(0.35, `rgba(${lc},${0.3 * tear})`); gr.addColorStop(1, `rgba(${lc},0)`);
-      c.save(); c.translate(w / 2, by0); c.scale(1, 0.55); c.translate(-w / 2, -by0); c.fillStyle = gr; c.beginPath(); c.arc(w / 2, by0, w * 0.7, 0, 7); c.fill(); c.restore();
-    }
     if (slash > 0 && tear < 0.7 && !o.stripOnly) { // the blade: a white-hot streak racing across, a swoosh trailing it, a glint at its tip
       const fade = 1 - Math.min(1, tear / 0.7), L = slash * (w + 14) - 7, x0 = -7;
       c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
