@@ -319,64 +319,47 @@
   // IMP: T1 bare little devil · T2 crude spiked harness, bigger horns, a pitchfork · T3 molten-rune obsidian armor, ram horns, flaming trident
   // ======================================================================================
   function imp(pose, tier) {
-    const [c, g, P] = mk(34, 30, 0.66);
-    const ph = pose.walk || 0, wing = pose.wing || (ph % 2 ? 2 : 1), sw = Math.sin(ph * Math.PI / 2);
-    const SK = ['#6a1418', '#b02c2a', '#e06a52'], hornC = tier >= 3 ? '#2a2026' : '#e8d8b0', hornD = tier >= 3 ? '#140c10' : '#a89a70';
+    const [c, g, P] = mk(34, 30, 0.7), B = A.beastKit(P, g);
+    const ph = pose.walk || 0, wing = pose.wing || (ph % 2 ? 2 : 1), sw = Math.sin(ph * Math.PI / 2), atk = pose.atk || 0;
+    const SK = '#c43a30', DK = '#4a0c14', FAR = '#8a2026', hornC = tier >= 3 ? '#4a4048' : '#ecdcb4', hornD = tier >= 3 ? '#1c141a' : '#a89a70', PL = '#2e242c', PLl = '#5e505e';
     const cx = 15, by = 23 - Math.abs(sw) * 0.8;
-    // far wing
-    const W1 = wing === 1 ? [[cx - 1, by - 10], [cx - 9, by - 21], [cx - 14, by - 18], [cx - 11, by - 14], [cx - 15, by - 12], [cx - 6, by - 9]]
-      : [[cx - 1, by - 10], [cx - 12, by - 6], [cx - 15, by - 1], [cx - 10, by - 3], [cx - 9, by + 1], [cx - 4, by - 6]];
-    P.p(W1, '#3a0c12'); for (let i = 1; i < 5; i++) P.l(W1[0][0], W1[0][1], W1[i][0], W1[i][1], 0.7, '#6a2224');
-    const W2 = W1.map(([x, y], i) => i ? [x + 4 + (x - W1[0][0]) * 0.1, y - 1.5] : [x + 2, y - 0.5]); // near wing, still behind the body
-    P.p(W2, '#7a1e22'); for (let i = 1; i < 5; i++) P.l(W2[0][0], W2[0][1], W2[i][0], W2[i][1], 0.9, '#b04a3e');
-    for (let i = 1; i < 5; i += 2) P.p([[W2[i][0] - 0.8, W2[i][1] + 0.6], [W2[i][0], W2[i][1] - 1.6], [W2[i][0] + 0.8, W2[i][1] + 0.6]], '#e8d8b0');
-    // tail with stinger
-    const tw = pose.atk === 1 ? -6 : pose.atk === 2 ? 4 : sw * 1.5;
-    const tp = curve(cx - 2, by - 4, cx - 10, by + 2, cx - 9 + tw * 0.3, by - 9 + tw, 7);
-    tp.forEach(([x, y], i) => P.e(x, y, 1.2 - i * 0.08, 1.2 - i * 0.08, i % 2 ? SK[0] : SK[1]));
-    const [sx, sy] = tp[tp.length - 1];
-    P.p([[sx - 1.6, sy + 0.6], [sx + 0.3, sy - 2.8], [sx + 1.6, sy + 0.6]], '#2e7a22');
-    if (tier >= 2) P.p([[sx - 0.8, sy + 1.6], [sx - 3, sy + 0.4], [sx - 0.6, sy + 0.6]], '#2e7a22');
-    // legs: digitigrade, dangling while hovering
-    P.l(cx - 1.5, by - 3, cx - 2.6 - sw, by, 1.5, SK[0]); P.l(cx - 2.6 - sw, by, cx - 1.6 - sw, by + 2, 1.2, SK[0]);
-    P.l(cx + 1.5, by - 3, cx + 2.6 + sw, by, 1.6, SK[1]); P.l(cx + 2.6 + sw, by, cx + 3.6 + sw, by + 2, 1.3, SK[1]);
-    P.p([[cx + 3 + sw, by + 1.6], [cx + 5.2 + sw, by + 2.6], [cx + 3 + sw, by + 2.8]], hornD);
-    // back arm
-    P.l(cx - 2, by - 9, cx - 4, by - 5, 1.4, SK[0]);
-    // body: pot belly
-    blob(P, cx, by - 6.5, 4.2, 4.6, SK); P.e(cx + 1, by - 5, 2.4, 2.6, '#c8484a');
-    if (tier === 2) { P.l(cx - 3.6, by - 9.6, cx + 3.6, by - 4, 1.2, '#5a3a22'); P.l(cx + 3.4, by - 9.8, cx - 3, by - 4.2, 1.2, '#5a3a22'); for (const [x, y] of [[cx, by - 7], [cx - 2.4, by - 8.4], [cx + 2.2, by - 5.4]]) P.px(x, y, '#c8c8d0'); }
-    if (tier >= 3) { P.e(cx + 0.4, by - 7, 4, 3.8, '#2a2026'); P.e(cx - 0.6, by - 8, 2.6, 2.2, '#3e3440'); P.r(cx - 4.6, by - 10.6, 3, 2, '#2a2026'); P.r(cx + 2, by - 10.6, 3, 2, '#2a2026'); }
-    // head
-    const hx = cx + 3, hy = by - 13.5;
-    if (tier >= 2) { horn(P, hx - 2.2, hy - 3, -0.5, -1, tier >= 3 ? 7 : 5.5, tier >= 3 ? 1.6 : 1.2, hornC, hornD); horn(P, hx + 1.6, hy - 3.2, 0.4, -1, tier >= 3 ? 7 : 5.5, tier >= 3 ? 1.6 : 1.2, hornC, hornD); }
-    else { P.p([[hx - 2.6, hy - 2.4], [hx - 3.6, hy - 6], [hx - 1.2, hy - 3.2]], hornC); P.p([[hx + 1.2, hy - 3.2], [hx + 2.2, hy - 6.6], [hx + 2.8, hy - 2.6]], hornC); }
-    P.p([[hx - 3.4, hy - 0.6], [hx - 7.2, hy - 3.2], [hx - 3, hy + 1.2]], SK[1]); // pointed ear
-    blob(P, hx, hy, 4.2, 3.8, SK);
-    P.e(hx + 2.4, hy + 1.4, 2.6, 1.8, SK[1]); // snout
-    P.p([[hx + 0.4, hy + 1.6], [hx + 4.8, hy + 1.2], [hx + 3, hy + 3.2]], '#2a0808'); // grin
-    for (let i = 0; i < 3; i++) P.px(hx + 1.2 + i * 1.2, hy + 1.6, '#f4ecd0');
-    P.l(hx - 0.6, hy - 1.6, hx + 3.6, hy - 0.8, 0.8, SK[0]); // brow
-    // front arm + weapon
-    const aa = pose.atk === 1 ? -2.2 : pose.atk === 2 ? 0.1 : 0.7 + sw * 0.15;
-    const ex = cx + 3 + Math.cos(aa) * 5, ey = by - 9 + Math.sin(aa) * 5;
-    P.l(cx + 2.5, by - 9, ex, ey, 1.5, SK[1]);
-    if (tier >= 2) { // pitchfork / flaming trident
-      const L = tier >= 3 ? 13 : 11, wx = ex + Math.cos(aa - 0.9) * L, wy = ey + Math.sin(aa - 0.9) * L;
-      P.l(ex - Math.cos(aa - 0.9) * 4, ey - Math.sin(aa - 0.9) * 4, wx, wy, 0.9, tier >= 3 ? '#2a2026' : '#6a4a2e');
-      const nx = -Math.sin(aa - 0.9), ny = Math.cos(aa - 0.9);
-      for (const o of tier >= 3 ? [-1.6, 0, 1.6] : [-1.2, 1.2]) P.l(wx + nx * o, wy + ny * o, wx + nx * o + Math.cos(aa - 0.9) * 3, wy + ny * o + Math.sin(aa - 0.9) * 3, 0.8, tier >= 3 ? '#3a3036' : '#b8bcc4');
-      c._prong = [wx + Math.cos(aa - 0.9) * 3, wy + Math.sin(aa - 0.9) * 3];
-    }
-    for (let i = 0; i < 3; i++) P.l(ex, ey, ex + 1.6, ey - 0.8 + i * 0.8, 0.5, hornD); // claws
-    fin(c, g, 41 + ph + tier * 7);
+    // wings: a dark leathery sail hung from a bony arm and three long fingers, scalloped at the edge
+    const wingAt = (x, y, k, col, bone) => { const F = wing === 1 ? [[-3, -8.6], [-9.6, -11.4], [-13, -6.6], [-10.6, -1.4]] : [[-5.6, -1.6], [-13, 0.6], [-12, 5.6], [-6.4, 6.4]], pt = (q) => [x + q[0] * k, y + q[1] * k], w = pt(F[0]), t = F.slice(1).map(pt), mid = (a, b) => [(a[0] + b[0]) / 2 + (x - (a[0] + b[0]) / 2) * 0.22, (a[1] + b[1]) / 2 + (y - (a[1] + b[1]) / 2) * 0.22];
+      const pts = [[x, y], w, t[0], mid(t[0], t[1]), t[1], mid(t[1], t[2]), t[2], mid(t[2], [x, y + 2])]; P.p(pts, SH(col, -0.35)); P.p(pts.map(([a, b]) => [a + (x - a) * 0.08, b + (y - b) * 0.08 - 0.3]), col);
+      for (const q of t) P.l(w[0], w[1], q[0], q[1], 0.75, bone); P.l(x, y, w[0], w[1], 1.5, SH(bone, -0.3)); P.l(x, y - 0.3, w[0], w[1] - 0.3, 0.8, bone); P.p([[w[0] - 0.7, w[1]], [w[0] + 0.4, w[1] - 2.2], [w[0] + 0.7, w[1]]], '#e8d8b0'); };
+    wingAt(cx - 0.4, by - 11, 0.92, '#4a1018', '#7a2a2a'); 
+    // tail with its stinger
+    const tw = atk === 1 ? -6 : atk === 2 ? 4 : sw * 1.5, tp = curve(cx - 2, by - 4, cx - 10, by + 2, cx - 9 + tw * 0.3, by - 8 + tw, 9);
+    tp.forEach(([x, y], i) => P.e(x, y, 1.35 - i * 0.07, 1.35 - i * 0.07, FAR)); tp.forEach(([x, y], i) => P.e(x - 0.2, y - 0.3, 0.8 - i * 0.04, 0.7 - i * 0.04, SK));
+    const [sx, sy] = tp[tp.length - 1]; P.e(sx, sy - 0.4, 1.5, 1.3, '#2e7a22'); P.p([[sx - 1.3, sy - 0.4], [sx + 0.6, sy - 3.8], [sx + 1.3, sy - 0.4]], '#58b83a'); if (tier >= 2) P.p([[sx - 0.8, sy + 0.8], [sx - 3, sy - 0.6], [sx - 0.6, sy - 0.8]], '#2e7a22');
+    // legs: bent, dangling as it hovers, hooked toes
+    const leg = (x, s, col, near) => { const hp = [cx + x, by - 4], kn = [cx + x + 1.7 + s, by - 1.4], hk = [cx + x + 0.2 + s, by + 0.8], ft = [cx + x + 1.6 + s, by + 2.2]; if (near) { B.cap(hp, kn, 2.1, 1.6, DK); B.cap(kn, hk, 1.6, 1.3, DK); } B.seg(hp, kn, 1.7, 1.2, col, near); B.seg(kn, hk, 1.15, 0.85, col, near); B.seg(hk, ft, 0.85, 0.8, col, false); for (const q of [0.4, 1.4]) P.l(ft[0] + q, ft[1], ft[0] + q + 1.1, ft[1] + 0.7, 0.6, hornC); };
+    leg(-1.6, -sw, FAR, false);
+    { const e = [cx - 4, by - 7.2], d = [cx - 3, by - 4.4]; B.seg([cx - 2.2, by - 10], e, 1.15, 0.95, FAR, false); B.seg(e, d, 0.95, 0.8, FAR, false); P.e(d[0], d[1], 1, 0.9, FAR); }
+    // a round pot belly under narrow shoulders
+    B.er(cx, by - 6.2, 4.7, 4.8, 0, DK); B.vol(cx - 0.4, by - 8.6, 3.5, 3.2, 0, SK, { lo: -0.34, hi: 0.18 }); B.vol(cx + 0.2, by - 5.8, 4.2, 4.1, 0, SK, { lo: -0.34, hi: 0.2 }); B.er(cx + 1.7, by - 5.2, 2.2, 2.9, 0, '#d86a50'); for (let i = 0; i < 3; i++) P.l(cx + 0.4, by - 6.8 + i * 1.5, cx + 3.2, by - 6.9 + i * 1.5, 0.5, '#a83a30'); P.px(cx + 2, by - 4.4, DK);
+    leg(1.5, sw, SK, true);
+    if (tier === 2) { P.l(cx - 3.6, by - 9.8, cx + 3.8, by - 4.2, 1.3, '#5a3a22'); P.l(cx + 3.4, by - 10, cx - 3.4, by - 4.4, 1.3, '#6e4a2c'); for (const [x, y] of [[cx, by - 7], [cx - 2.4, by - 8.6], [cx + 2.4, by - 5.4]]) { P.e(x, y, 0.8, 0.8, '#8a8a94'); P.px(x - 0.2, y - 0.4, '#f0f0f4'); } }
+    if (tier >= 3) { B.vol(cx + 0.2, by - 8, 4.3, 3.5, 0, PL, { lo: -0.4, hi: 0.4 }); P.l(cx - 3.4, by - 5.2, cx + 4, by - 5.4, 0.8, PLl); B.vol(cx - 3.2, by - 10.4, 2, 1.6, -0.3, PL, { lo: -0.4, hi: 0.5 }); }
+    wingAt(cx - 1.6, by - 10.4, 1, '#7e1c24', '#c04a3e'); // near wing, folded off the back
+    // head: big and round on a short neck. horns, a long ear, heavy brow, snub nose and a mouthful of needles
+    const hx = cx + 3, hy = by - 13.4, hl = tier >= 3 ? 1.25 : tier >= 2 ? 1 : 0.7;
+    const hornAt = (x, y, d, col) => { const pts = [[x, y], [x + d * 1.2 * hl, y - 2.6 * hl], [x + d * 0.6 * hl, y - 5.6 * hl]]; B.cap(pts[0], pts[1], 1.35, 0.95, SH(col, -0.35)); B.cap(pts[1], pts[2], 0.95, 0.35, SH(col, -0.35)); B.cap([pts[0][0] - 0.3, pts[0][1]], [pts[1][0] - 0.3, pts[1][1]], 0.8, 0.55, col); P.l(pts[1][0] - 0.2, pts[1][1], pts[2][0], pts[2][1], 0.7, col); };
+    hornAt(hx + 2, hy - 2.8, 1, hornD); B.er(hx + 0.2, hy, 4.9, 4.5, 0, DK); B.vol(hx, hy, 4.4, 4, 0, SK, { lo: -0.34, hi: 0.2 }); B.vol(hx + 2.6, hy + 1.1, 2.6, 1.8, 0.1, SK, { lo: -0.2, hi: 0.18 });
+    P.p([[hx + 0.2, hy + 1.6], [hx + 5, hy + 1.3], [hx + 3.6, hy + 3.6], [hx + 1.4, hy + 3.4]], '#2a0608'); for (let i = 0; i < 4; i++) P.p([[hx + 0.9 + i * 1.05, hy + 1.6], [hx + 1.7 + i * 1.05, hy + 1.6], [hx + 1.3 + i * 1.05, hy + 2.7]], '#fff4d8'); P.e(hx + 5, hy + 0.4, 0.8, 0.65, SH(SK, 0.12));
+    P.p([[hx - 2.4, hy - 1.4], [hx - 8, hy - 3.6], [hx - 5.4, hy - 0.4], [hx - 2.4, hy + 1.6]], SK); P.p([[hx - 2.8, hy - 0.8], [hx - 6.4, hy - 2.7], [hx - 3, hy + 0.6]], '#6a1420');
+    P.p([[hx - 0.4, hy - 2.2], [hx + 2, hy - 1], [hx + 4.4, hy - 1.7], [hx + 4.2, hy - 0.8], [hx + 2, hy - 0.1], [hx - 0.4, hy - 1.2]], SH(SK, -0.45)); hornAt(hx - 1.4, hy - 3, -1, hornC);
+    // near arm and weapon
+    const aa = atk === 1 ? -2.2 : atk === 2 ? 0.1 : 0.7 + sw * 0.15, s0 = [cx + 1.8, by - 9.6], d = [cx + 3 + Math.cos(aa) * 5, by - 9 + Math.sin(aa) * 5], el = B.ik(s0, d, 3.4, 3.2, -1), wa = aa - 0.9, ux = Math.cos(wa), uy = Math.sin(wa);
+    if (tier >= 2) { const L = tier >= 3 ? 13 : 11, w = [d[0] + ux * L, d[1] + uy * L], hf = tier >= 3 ? '#2a2026' : '#6a4a2e'; P.l(d[0] - ux * 4, d[1] - uy * 4, w[0], w[1], 1.3, SH(hf, -0.3)); P.l(d[0] - ux * 4, d[1] - uy * 4 - 0.3, w[0], w[1] - 0.3, 0.6, SH(hf, 0.35));
+      const M = tier >= 3 ? '#6a5e6a' : '#c0c4cc', q = tier >= 3 ? 2 : 1.7; P.l(w[0] + uy * q, w[1] - ux * q, w[0] - uy * q, w[1] + ux * q, 1.1, M); for (const o of tier >= 3 ? [-q, 0, q] : [-q, q]) P.l(w[0] - uy * o, w[1] + ux * o, w[0] - uy * o + ux * 3.4, w[1] + ux * o + uy * 3.4, 0.9, M); c._prong = [w[0] + ux * 3, w[1] + uy * 3]; }
+    B.cap(s0, el, 1.75, 1.5, DK); B.cap(el, d, 1.5, 1.4, DK); B.seg(s0, el, 1.35, 1.1, SK, true); B.seg(el, d, 1.1, 0.9, SK, true); P.e(d[0], d[1], 1.25, 1.15, SK); if (tier >= 3) { B.vol(s0[0], s0[1] - 0.5, 2, 1.6, 0.2, PL, { lo: -0.4, hi: 0.5 }); B.cap(B.ik(s0, d, 3.4, 3.2, -1), [(el[0] + d[0]) / 2, (el[1] + d[1]) / 2], 1.35, 1.2, PLl); }
+    if (tier < 2) for (let i = -1; i < 2; i++) P.l(d[0] + Math.cos(aa) * 0.8, d[1] + Math.sin(aa) * 0.8 + i * 0.7, d[0] + Math.cos(aa) * 2.6, d[1] + Math.sin(aa) * 2.6 + i * 1, 0.6, hornC);
+    fin(c, g, 41 + ph + tier * 7, { noise: 0.06 });
     glow(c, (Q) => {
-      Q.px(hx + 1.4, hy - 0.6, '#ffe040'); Q.px(hx + 3.2, hy - 0.4, '#ffe040');
-      Q.px(sx, sy - 1, '#9aff6a');
-      if (tier >= 3) {
-        for (const [x, y] of [[cx - 1, by - 8], [cx + 1, by - 6], [cx + 2, by - 8], [cx - 2, by - 6]]) Q.px(x, y, '#ff8a1a');
-        if (c._prong) flame(Q, c._prong[0], c._prong[1] + 1, 1.6, ph * 1.7 + 1, true);
-      }
+      for (const ex of [1.2, 3.5]) { Q.e(hx + ex, hy - 0.1, 0.85, 0.7, '#ffe040'); Q.px(hx + ex + 0.3, hy - 0.1, '#5a1a08'); }
+      Q.px(sx + 0.2, sy - 2, '#c8ff9a');
+      if (tier >= 3) { for (const [x, y] of [[cx - 1, by - 8.4], [cx + 1, by - 7], [cx + 2.6, by - 8.4]]) Q.px(x, y, '#ff8a1a'); if (c._prong) flame(Q, c._prong[0], c._prong[1] + 1, 1.6, ph * 1.7 + 1, true); }
     });
     return frame(c, cx, by + 3, 26, hx, hy, 5);
   }
@@ -454,44 +437,42 @@
   // QUASIT: T1 bare skulking imp · T2 leather wraps and a bone dagger · T3 hooded shadow cloak, dual obsidian blades, glowing runes
   // ======================================================================================
   function quasit(pose, tier) {
-    const [c, g, P] = mk(28, 26, 0.8);
-    const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), atk = pose.atk || 0;
-    const S = ['#2e3a24', '#5a7046', '#8ea870'];
-    const cx = 12, by = 22 - Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6;
-    // tail
-    curve(cx - 3, by - 5, cx - 10, by - 3, cx - 9, by - 11, 6).forEach(([x, y], i) => P.e(x, y, 0.9, 0.9, i % 2 ? S[0] : S[1]));
-    if (tier >= 3) { // a tattered shadow cape hung from the shoulders down its back (the far side from its face), fluttering as it walks
-      const fl = sw * 0.8;
-      P.p([[cx + 1.6, by - 12.6], [cx - 2.4, by - 12.4], [cx - 5.2, by - 8], [cx - 6.6 - fl, by - 3.2], [cx - 5.4 - fl, by - 4.4], [cx - 4.4 - fl * 0.6, by - 2.4], [cx - 3.2 - fl * 0.4, by - 4], [cx - 1.8, by - 3], [cx - 0.6, by - 6.4]], '#2c2440');
-      P.l(cx - 2.4, by - 12.4, cx - 5.2, by - 8, 0.7, '#4c3e6a'); P.l(cx - 5.2, by - 8, cx - 6.4 - fl, by - 3.6, 0.7, '#4c3e6a'); } // (its lit outer edge)
-    // legs (crouched)
-    P.l(cx - 1.4, by - 5, cx - 3 - sw * 1.4, by - 2, 1.4, S[0]); P.l(cx - 3 - sw * 1.4, by - 2, cx - 2 - sw * 1.4, by, 1.2, S[0]);
-    P.l(cx + 1.4, by - 5, cx + 3 + sw * 1.4, by - 2, 1.5, S[1]); P.l(cx + 3 + sw * 1.4, by - 2, cx + 4 + sw * 1.4, by, 1.3, S[1]);
-    // hunched body
-    blob(P, cx + 0.4, by - 8, 3.6, 4, S);
-    for (let i = 0; i < 3; i++) P.px(cx - 1.6 + i, by - 11.4 - i * 0.3, S[0]); // spine nubs
-    if (tier === 2) { P.l(cx - 2.6, by - 10, cx + 3, by - 6, 1, '#6a4a2e'); P.l(cx - 3, by - 6.6, cx + 3, by - 6.6, 1, '#6a4a2e'); }
-    // head: big ears
-    const hx = cx + 3, hy = by - 13;
-    P.p([[hx - 2, hy - 1], [hx - 8, hy - 6], [hx - 2.6, hy + 1]], S[1]); P.p([[hx - 2.4, hy - 0.6], [hx - 6, hy - 4], [hx - 2.6, hy + 0.4]], '#a8506a');
-    P.p([[hx + 1, hy - 2], [hx + 3, hy - 8], [hx + 2.6, hy - 1]], S[1]);
-    blob(P, hx, hy, 3.4, 3.2, S);
-    P.e(hx + 2.2, hy + 1.2, 1.8, 1.2, S[1]); P.l(hx + 0.6, hy + 2, hx + 3.4, hy + 1.8, 0.6, '#1a1a12');
-    if (tier >= 3) { P.p([[hx - 3.4, hy - 1], [hx - 1, hy - 4.6], [hx + 3, hy - 3.4], [hx + 2.4, hy - 1.6], [hx + 0.6, hy - 2.4], [hx - 2, hy + 0.4]], '#3a3052'); for (let i = 0; i < 3; i++) P.p([[hx - 2 + i * 2, hy - 4.4], [hx - 1.4 + i * 2, hy - 7.2], [hx - 0.6 + i * 2, hy - 4.6]], '#e8dcc0'); }
-    // arms with long claws / blades
-    const aa = atk === 1 ? -2 : atk === 2 ? 0.15 : 0.9 + sw * 0.2;
-    const bx = cx - 2, b2 = [bx - 2 + Math.cos(aa + 0.5) * 4, by - 9 + Math.sin(aa + 0.5) * 4];
-    P.l(bx, by - 10, b2[0], b2[1], 1.2, S[0]);
-    const ex = cx + 2.6 + Math.cos(aa) * 5.4, ey = by - 10 + Math.sin(aa) * 5.4;
-    P.l(cx + 2, by - 10, ex, ey, 1.3, S[1]);
-    const blade = (x, y, a, L, col) => { P.p([[x - Math.sin(a) * 0.9, y + Math.cos(a) * 0.9], [x + Math.cos(a) * L, y + Math.sin(a) * L], [x + Math.sin(a) * 0.9, y - Math.cos(a) * 0.9]], col); };
-    if (tier === 1) for (let i = 0; i < 3; i++) P.l(ex, ey, ex + Math.cos(aa - 0.6) * 3, ey + Math.sin(aa - 0.6) * 3 + i * 0.7, 0.5, '#e8e0c8');
-    if (tier === 2) blade(ex, ey, aa - 0.5, 6, '#e8dcc0');
-    if (tier >= 3) { blade(ex, ey, aa - 0.5, 7, '#2a2232'); blade(b2[0], b2[1], aa + 0.2, 6, '#2a2232'); }
-    fin(c, g, 67 + ph + tier * 3);
+    const [c, g, P] = mk(28, 26, 0.84), B = A.beastKit(P, g);
+    const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), atk = pose.atk || 0, SK = '#6a8652', FAR = '#40542f', DK = '#1c2616', LT = '#a4be82';
+    const cx = 12, by = 22 - Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6, gy = 22.6;
+    // a long whip of a tail, barbed
+    const tp = curve(cx - 3, by - 5, cx - 10.6, by - 2, cx - 9, by - 11, 10); tp.forEach(([x, y], i) => P.e(x, y, 1.3 - i * 0.05, 1.3 - i * 0.05, FAR)); tp.forEach(([x, y], i) => P.e(x - 0.2, y - 0.3, 0.7, 0.65, i % 2 ? SK : SH(SK, -0.12))); P.p([[cx - 10.4, by - 10.6], [cx - 8.4, by - 14.4], [cx - 7.6, by - 10.8]], '#e0d6b4');
+    if (tier >= 3) { // a tattered shadow cape hung from the shoulders down its back, fluttering as it walks
+      const fl = sw * 0.8; P.p([[cx + 1.6, by - 12.6], [cx - 2.6, by - 12.4], [cx - 5.6, by - 8], [cx - 7 - fl, by - 2.8], [cx - 5.6 - fl, by - 4.2], [cx - 4.6 - fl * 0.6, by - 2], [cx - 3.2 - fl * 0.4, by - 3.8], [cx - 1.8, by - 2.6], [cx - 0.6, by - 6.4]], '#2c2440');
+      P.l(cx - 2.6, by - 12.4, cx - 5.6, by - 8, 0.8, '#5c4c80'); P.l(cx - 5.6, by - 8, cx - 6.8 - fl, by - 3.2, 0.8, '#5c4c80'); P.l(cx - 3.2, by - 9.4, cx - 4.4 - fl * 0.5, by - 3.6, 0.7, '#443866'); }
+    // crouched frog's legs
+    const leg = (x, s, col, near) => { const hp = [cx + x, by - 4.8], kn = [cx + x + 2.7 + s * 0.7, by - 3.6], hk = [cx + x + 0.4 + s, by - 1.2], ft = [cx + x + 1.6 + s, gy - 0.6 - Math.max(0, near ? sw : -sw) * 0]; if (near) { B.cap(hp, kn, 2.3, 1.7, DK); B.cap(kn, hk, 1.7, 1.3, DK); } B.seg(hp, kn, 1.9, 1.3, col, near); B.seg(kn, hk, 1.25, 0.9, col, near); B.seg(hk, ft, 0.9, 0.8, col, false); for (const q of [0.4, 1.3]) P.l(ft[0] + q, ft[1], ft[0] + q + 1.2, ft[1] + 0.5, 0.6, '#e0d6b4'); };
+    leg(-1.8, -sw * 1.4, FAR, false);
+    const aa = atk === 1 ? -2 : atk === 2 ? 0.15 : 0.9 + sw * 0.2, sF = [cx - 2, by - 10.2], b2 = [cx - 4 + Math.cos(aa + 0.5) * 4, by - 9 + Math.sin(aa + 0.5) * 4], eF = B.ik(sF, b2, 2.9, 2.9, -1); B.seg(sF, eF, 1.1, 0.95, FAR, false); B.seg(eF, b2, 0.95, 0.75, FAR, false); P.e(b2[0], b2[1], 0.95, 0.9, FAR);
+    // hunched body, pale belly, a ridge of spines
+    B.er(cx + 0.3, by - 7.6, 4.2, 4.7, 0, DK); B.vol(cx + 0.2, by - 6.2, 3.6, 3.3, 0, SK, { lo: -0.34, hi: 0.14 }); B.vol(cx, by - 9.2, 3.6, 3.2, -0.2, SK, { lo: -0.32, hi: 0.2 }); B.er(cx + 1.9, by - 6.8, 1.6, 2.7, 0.05, LT); for (let i = 0; i < 3; i++) P.l(cx + 1, by - 8 + i * 1.3, cx + 3.1, by - 8.1 + i * 1.3, 0.5, SH(LT, -0.3));
+    for (const [x, y, a] of [[-3.2, -8.2, 3], [-3, -10.4, -2.8], [-1.8, -12, -2.3]]) B.tufts([[cx + x, by + y, a, 2]], '#d8ceaa', 0.7);
+    leg(1.4, sw * 1.4, SK, true);
+    if (tier === 2) { P.l(cx - 2.8, by - 11, cx + 3.4, by - 6, 1.2, '#6a4a2e'); P.l(cx - 3.4, by - 5.4, cx + 3.8, by - 5.4, 1.4, '#7e5a38'); P.e(cx + 1.6, by - 5.4, 0.9, 0.9, '#c8c8d0'); }
+    if (tier >= 3) { P.l(cx - 3, by - 11.8, cx + 2.6, by - 10.2, 1.4, '#4c3e6a'); P.e(cx + 1.8, by - 10.4, 1, 1, '#b070ff'); }
+    // head: wide, with great bat ears, bulging brow, a needle grin
+    const hx = cx + 3, hy = by - 13.2, ear = (pts, inn, col) => { P.p(pts, col); P.p(inn, '#a8506a'); };
+    ear([[hx + 0.6, hy - 2], [hx + 3.6, hy - 8.2], [hx + 3.4, hy - 1.4]], [[hx + 1.6, hy - 2.6], [hx + 3.2, hy - 6.4], [hx + 2.9, hy - 2]], FAR);
+    B.er(hx, hy, 4.5, 4, 0, DK); B.vol(hx, hy, 4, 3.5, 0, SK, { lo: -0.34, hi: 0.2 }); B.vol(hx + 2.3, hy + 1.2, 2.3, 1.7, 0.1, SH(SK, 0.06), { lo: -0.25, hi: 0.18 });
+    P.p([[hx + 0.2, hy + 1.6], [hx + 4.5, hy + 1.3], [hx + 2.8, hy + 3]], '#1a1410'); for (let i = 0; i < 4; i++) P.px(hx + 1 + i * 0.9, hy + 1.7, '#f4ecd0'); P.px(hx + 4.2, hy + 0.5, DK);
+    ear([[hx - 1.4, hy - 1.8], [hx - 8.2, hy - 6.6], [hx - 6.2, hy - 1.4], [hx - 2.2, hy + 1.4]], [[hx - 2.2, hy - 1], [hx - 6.8, hy - 5], [hx - 5.4, hy - 1.4], [hx - 2.6, hy + 0.4]], SK);
+    P.p([[hx - 0.4, hy - 2], [hx + 1.9, hy - 1.1], [hx + 4, hy - 1.6], [hx + 3.8, hy - 0.8], [hx + 1.8, hy - 0.3], [hx - 0.4, hy - 1.1]], SH(SK, -0.45));
+    if (tier >= 3) { P.p([[hx - 3.8, hy - 0.4], [hx - 2.6, hy - 3.6], [hx, hy - 4.5], [hx + 3.2, hy - 3.5], [hx + 3.4, hy - 2.1], [hx + 0.8, hy - 2.7], [hx - 1.8, hy - 1.4]], '#3a3052'); P.l(hx - 2.4, hy - 3.4, hx + 2.6, hy - 3.6, 0.8, '#5c4c80'); for (let i = 0; i < 3; i++) P.p([[hx - 2.4 + i * 2, hy - 4], [hx - 1.6 + i * 2.1, hy - 7.2], [hx - 0.6 + i * 2, hy - 4.2]], '#e8dcc0'); }
+    // near arm: long, bony; claws, then blades
+    const s0 = [cx + 1.8, by - 10.2], ex = cx + 2.6 + Math.cos(aa) * 5.4, ey = by - 10 + Math.sin(aa) * 5.4, el = B.ik(s0, [ex, ey], 3.5, 3.4, -1);
+    const blade = (x, y, a, L, col, lit) => { P.p([[x - Math.sin(a) * 1.1, y + Math.cos(a) * 1.1], [x + Math.cos(a) * L, y + Math.sin(a) * L], [x + Math.sin(a) * 1.1, y - Math.cos(a) * 1.1]], col); P.l(x, y, x + Math.cos(a) * L * 0.8, y + Math.sin(a) * L * 0.8, 0.6, lit); };
+    if (tier === 2) blade(ex, ey, aa - 0.5, 6, '#b8a880', '#f4ead0'); if (tier >= 3) { blade(ex, ey, aa - 0.5, 7, '#3c3050', '#7a5cb0'); blade(b2[0], b2[1], aa + 0.2, 6, '#2a2232', '#54437a'); }
+    B.cap(s0, el, 1.6, 1.4, DK); B.cap(el, [ex, ey], 1.4, 1.3, DK); B.seg(s0, el, 1.25, 1, SK, true); B.seg(el, [ex, ey], 1, 0.8, SK, true); P.e(ex, ey, 1.15, 1.05, SK);
+    if (tier === 1) for (let i = -1; i < 2; i++) P.l(ex, ey + i * 0.5, ex + Math.cos(aa - 0.4 + i * 0.35) * 3.2, ey + Math.sin(aa - 0.4 + i * 0.35) * 3.2, 0.6, '#efe6c8');
+    fin(c, g, 67 + ph + tier * 3, { noise: 0.06 });
     glow(c, (Q) => {
-      Q.px(hx + 1, hy - 0.6, '#d070ff'); Q.px(hx + 2.6, hy - 0.4, '#d070ff');
-      if (tier >= 3) { Q.l(ex, ey, ex + Math.cos(aa - 0.5) * 5, ey + Math.sin(aa - 0.5) * 5, 0.5, '#b070ff'); for (const [x, y] of [[cx - 5, by - 5], [cx - 3, by - 9], [cx - 6, by - 3]]) Q.px(x, y, '#9a5aff'); }
+      for (const x of [1.1, 3.1]) { Q.e(hx + x, hy - 0.1, 0.8, 0.7, '#d070ff'); Q.px(hx + x, hy - 0.1, '#ffd8ff'); }
+      if (tier >= 3) { Q.l(ex, ey, ex + Math.cos(aa - 0.5) * 5, ey + Math.sin(aa - 0.5) * 5, 0.5, '#b070ff'); for (const [x, y] of [[cx - 5.4, by - 5], [cx - 3.4, by - 9]]) Q.px(x, y, '#9a5aff'); }
     });
     return frame(c, cx, by + 1, 20, hx, hy, 4.5);
   }

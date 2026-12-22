@@ -651,6 +651,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - Shop sidebar: your relics sit in a window of their own that ends above the elite merchant's note (or the Reroll button). When there are more than fit, it scrolls up and down (mouse wheel, or drag) with a small gold bar; buying one scrolls to it. Hover / hold still shows details. Test: relscroll/r.js.
 
+## v0.9.19.26
+
+- Fortress: both gate towers stand whole in front of the gatehouse (the inner one used to be half covered by it).
+- Last of the sprite upgrade: skeleton and risen minotaur, hawk riders (the eagle knight and roc share the code), giant scorpion (a proper head), werewolf's human form, spiderling, imp, quasit; the tier 3 minotaur's axes are clear of its muzzle. A horned helm now falls with its head (tier 3 Orc Warchief).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -314,81 +314,64 @@
   // ---------- skeleton minotaur (pixel-precise): T1 bare bones, loin-rag, crude stone axe, chipped horn
   //            T2 rusty chain lashed across the ribs, iron horn-bands & nose ring, rusty pauldron, mail skirt, steel greataxe
   //            T3 black plate pauldrons with bone spikes, gorget, greaves & tassets, iron-capped horns, two runic axes ----------
+  // the skeletal bull: a barrel of ribs on heavy, hoofed legs, a long horned skull slung forward. T1 bare, a loin-rag, a stone axe ·
+  // T2 rusty mail skirt, a chain lashed over the ribs, iron-ringed horns, a great axe · T3 black plate, spiked pauldrons, two runic axes
   function minotaur(pose, tier, minion) {
-    const t2 = tier >= 2, t3 = tier >= 3;
-    const W = 72, H = 68, f = frame(W, H), P = f.P, g = f.g, R = A.rng(19 + tier + (pose.walk || 0) + (minion ? 7 : 0)), Rs = A.rng(19 + tier + (minion ? 7 : 0)), glows = [];
-    const px = (x, y, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
-    const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
-    const pl = (x0, y0, x1, y1, c, w = 1) => { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
-      for (;;) { rect(x0, y0, w, w, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } };
-    const cx = 30, ph = pose.walk || 0, sw = Math.round(Math.sin(ph * Math.PI / 2)), bob = ph % 2 ? 0 : 1, fy = H - 4, B = fy - bob, atk = pose.atk || 0;
-    const bone = minion ? '#d6ccb2' : BONE, boneS = shade(bone, -0.26), boneD = shade(bone, -0.5), hollow = '#120a0e', horn = minion ? '#e4dcc4' : '#efe6cc';
-    const eye = minion ? NECRO : EMBER, rune = minion ? NECRO : EMBER;
-    const hipY = B - 15, ribTop = hipY - 15, ribBot = hipY - 6, lf = atk === 2 ? 1 : 0; // lean forward on the strike
-    // --- back arm (T3: second axe)
-    { const s = [cx - 7, ribTop], e = [cx - 9 - sw, ribTop + 6], h = t3 ? [cx - 10 - sw, ribTop + 10] : [cx - 8 - sw, ribTop + 11];
-      pl(s[0], s[1], e[0], e[1], boneS, 2); pl(e[0], e[1], h[0], h[1], boneS, 2); rect(h[0], h[1], 2, 2, boneD);
-      if (t3 && !pose.unarmed) weapon(P, g, 'axe', h[0] + 1, h[1] + 1, -2.2 - sw * 0.2, 1.55, tier, glows, rune); }
-    // --- digitigrade legs: hip → forward knee → back-set hock → hoof
-    const leg = (o, col, back) => { const hx = cx + o, k = [hx + 3, hipY + 7], hk = [hx - 1, hipY + 11], hf = [hx + 1, fy - 2];
-      pl(hx, hipY + 2, k[0], k[1], col, 2); pl(k[0], k[1], hk[0], hk[1], col, 2); pl(hk[0], hk[1], hf[0], hf[1], col, 2);
-      rect(k[0] + 1, k[1], 1, 1, back ? boneD : boneS); // kneecap
-      rect(hf[0] - 1, fy - 1, 4, 2, back ? '#2a2018' : '#3a3028'); px(hf[0] + 1, fy - 1, '#1a1410'); // split hoof
-      if (t3) { rect(k[0] - 1, k[1] + 1, 3, 3, back ? shade(PLATE, -0.2) : PLATE); px(k[0] - 1, k[1] + 1, PLATEL); } // greave
-      else if (t2 && !back) { rect(hk[0], hk[1] + 1, 3, 1, RUSTD); } }; // rusty ankle band
-    leg(-3 - 2 * sw, boneS, true); leg(2 + 2 * sw, bone, false);
-    // --- pelvis + skirt (T1 loin-rag · T2 rusty mail · T3 black tassets)
-    rect(cx - 3, hipY, 8, 2, bone); px(cx, hipY + 1, hollow); px(cx - 3, hipY + 1, boneS);
-    if (t3) { for (let k = 0; k < 4; k++) { rect(cx - 4 + k * 2.5, hipY + 1, 2, 4 - (k % 2), k % 2 ? PLATE : shade(PLATE, 0.12)); px(cx - 4 + k * 2.5, hipY + 1, PLATEL); } }
-    else if (t2) { for (let y = hipY + 1; y <= hipY + 4; y++) for (let x = cx - 4; x <= cx + 5; x++) if (y < hipY + 4 || x % 2) px(x, y, (x + y) % 2 ? (Rs() < 0.3 ? '#a8784a' : RUST) : RUSTD); rect(cx - 4, hipY, 10, 1, '#3a2618'); px(cx + 2, hipY, '#c8a050'); }
-    else { const rag = minion ? '#3a3a2e' : '#4a2a22'; rect(cx - 3, hipY + 1, 8, 2, rag); px(cx - 2, hipY + 3, rag); px(cx, hipY + 4, rag); px(cx + 1, hipY + 3, rag); px(cx + 3, hipY + 3, rag); px(cx + 4, hipY + 4, rag); }
-    // --- lumbar spine (narrow skeletal waist)
-    for (let y = ribBot + 1; y < hipY; y++) rect(cx - 1, y, 2, 1, y % 2 ? boneD : bone);
-    // --- great ribcage: dark cavity, spine, 4 curling ribs with gaps, sternum
-    const halfW = (r) => 6 - Math.floor(r * 0.3);
-    for (let y = ribTop; y <= ribBot; y++) { const r = y - ribTop, hw = halfW(r); rect(cx + 1 + lf - hw, y, hw * 2, 1, hollow); }
-    for (let y = ribTop; y <= ribBot; y++) rect(cx - 1 + lf, y, 2, 1, y % 2 ? boneS : bone); // thoracic spine
-    for (let k = 0; k < 4; k++) { const y = ribTop + 1 + k * 2, hw = halfW(y - ribTop); rect(cx + 2 + lf - hw, y, hw * 2 - 2, 1, k % 2 ? boneS : bone); px(cx + 1 + lf - hw, y + 1, boneD); px(cx + lf + hw, y + 1, boneS); }
-    rect(cx + lf + halfW(0) - 1, ribTop + 1, 1, 6, boneS); // sternum
-    // --- collarbones + shoulder knobs
-    rect(cx - 7, ribTop - 1, 16, 1, bone); rect(cx - 9, ribTop - 2, 3, 3, boneS); rect(cx + 7 + lf, ribTop - 2, 3, 3, bone); px(cx + 7 + lf, ribTop - 2, '#f8f0dc');
-    if (t2 && !t3) { pl(cx - 6, ribTop, cx + 6, ribBot, RUSTD, 1); for (let k = 0; k < 7; k++) px(cx - 5 + k * 2, ribTop + 1 + k * 1.3, k % 2 ? '#a8784a' : RUST); } // chain lashed across the ribs
-    // --- skull: thick neck vertebrae up to a forward-slung bull skull
-    const hx0 = cx + 4 + lf * 2, hy0 = ribTop - 9 + lf, open = atk === 2 ? 1 : 0;
-    pl(cx + 2, ribTop - 1, hx0 + 1, hy0 + 6, boneS, 2); px(cx + 3, ribTop - 3, bone); px(hx0, hy0 + 5, bone);
-    if (t3) { rect(cx + 1, ribTop - 3, 4, 3, PLATE); px(cx + 1, ribTop - 3, PLATEL); glows.push([cx + 3, ribTop - 2, rune]); } // gorget
-    // horns (back one first)
-    const hornTip = t3 ? '#22242c' : horn;
-    pl(hx0 + 1, hy0, hx0 - 3, hy0 - 2, boneS, 2); pl(hx0 - 3, hy0 - 2, hx0 - 5, hy0 - 5, hornTip, 1); px(hx0 - 5, hy0 - 6, hornTip);
-    pl(hx0 + 5, hy0, hx0 + 8, hy0 - 2, horn, 2); pl(hx0 + 9, hy0 - 2, hx0 + 9, hy0 - (t2 || minion ? 5 : 4), hornTip, 1); if (t2 || minion) px(hx0 + 10, hy0 - 6, hornTip);
-    if (!t2 && !minion) px(hx0 + 10, hy0 - 4, boneD); // chipped tip
-    if (t2) { rect(hx0 - 1, hy0 - 2, 2, 2, t3 ? PLATE : IRON); rect(hx0 + 7, hy0 - 2, 2, 2, t3 ? PLATE : IRON); if (!t3) { px(hx0 - 1, hy0 - 2, '#8a8e94'); px(hx0 + 7, hy0 - 2, '#8a8e94'); } }
-    // cranium + long muzzle
-    rect(hx0 + 1, hy0, 5, 1, bone); rect(hx0, hy0 + 1, 7, 1, bone); rect(hx0, hy0 + 2, 10, 1, bone); rect(hx0, hy0 + 3, 11, 1, bone); rect(hx0 + 1, hy0 + 4, 10, 1, bone); rect(hx0 + 2, hy0 + 5, 9, 1, boneS);
-    rect(hx0 + 2, hy0 + 1, 4, 1, boneS); // heavy brow
-    rect(hx0 + 3, hy0 + 2, 2, 2, hollow); // eye socket
-    rect(hx0 + 6, hy0 + 3, 3, 1, boneD); px(hx0 + 10, hy0 + 4, hollow); px(hx0 + 9, hy0 + 4, boneD); // nasal ridge, nostril
-    rect(hx0 + 4, hy0 + 6, 6, 1, boneS); for (const x of [5, 7, 9]) px(hx0 + x, hy0 + 6, '#f8f0dc'); // upper teeth
-    if (open) rect(hx0 + 4, hy0 + 7, 6, 1, hollow);
-    rect(hx0 + 3, hy0 + 7 + open, 6, 1, boneS); px(hx0 + 5, hy0 + 7 + open, '#f8f0dc'); px(hx0 + 7, hy0 + 7 + open, '#f8f0dc'); // jaw
-    if (t2) { rect(hx0 + 10, hy0 + 5, 2, 3, t3 ? '#6a7282' : IRON); px(hx0 + 10, hy0 + 6, hollow); } // nose ring
-    if (!t2) px(hx0 + 1, hy0 + 3, boneD); // crack
-    // --- pauldrons
-    if (t3) { for (const [sx, d] of [[cx - 10, -1], [cx + 6 + lf, 1]]) { rect(sx, ribTop - 3, 5, 3, d < 0 ? shade(PLATE, -0.15) : PLATE); rect(sx, ribTop - 3, 5, 1, PLATEL);
-        pl(sx + 1, ribTop - 4, sx + 1 - d, ribTop - 6, BONE); pl(sx + 3, ribTop - 4, sx + 3 - d, ribTop - 7, BONE); } glows.push([cx + 8 + lf, ribTop - 2, rune]); }
-    else if (t2) { rect(cx + 6 + lf, ribTop - 3, 5, 3, RUST); rect(cx + 6 + lf, ribTop - 3, 5, 1, shade(RUST, 0.3)); px(cx + 8 + lf, ribTop - 2, '#c8a050'); }
-    // --- front arm + main weapon
-    const a = atk === 1 ? -2.5 : atk === 2 ? 0.55 : -1 + sw * 0.2;
-    const s = [cx + 8 + lf, ribTop], e = [s[0] + Math.cos(a + 1.4) * 5, s[1] + Math.sin(a + 1.4) * 5], h = [e[0] + Math.cos(a + 1.0) * 5, e[1] + Math.sin(a + 1.0) * 5];
-    pl(s[0], s[1], e[0], e[1], bone, 2); pl(e[0], e[1], h[0], h[1], bone, 2); px(e[0] + 1, e[1], boneS);
-    if (t3) rect(e[0] - 1, e[1] - 1, 3, 2, PLATE); // vambrace
-    if (!pose.unarmed) weapon(P, g, t3 ? 'axe' : t2 || minion ? 'greataxe' : 'stoneaxe', h[0] + 1, h[1] + 1, a, t3 ? 1.7 : t2 || minion ? 1.85 : 1.6, minion ? Math.min(2, tier) : tier, glows, rune);
-    rect(h[0], h[1], 2, 2, bone); // knuckles over the haft
-    A.finish(f.c, { seed: 33 + tier + (pose.walk || 0), noise: 0.06, grad: 0.08 });
-    glow(g, hx0 + 3, hy0 + 2, eye, true);
-    for (const [gx, gy, gc] of glows) glow(g, gx, gy, gc, false);
-    if (t3 || minion) motes(g, R, t3 ? 6 : 3, cx - 8, ribTop - 6, 18, 14, eye);
-    return { c: f.c, ax: cx, ay: fy, h: fy - hy0 + 4, face: { x: hx0 + 5, y: hy0 + 3, r: 7 }, grip: [h[0] + 1 - cx, h[1] + 1 - fy] }; // (grip: the front fist, relative to the anchor; js/props.js)
+    const t2 = tier >= 2, t3 = tier >= 3, h = 47, { c, g, cx, fy, P } = stage(h, 2.3, 1.7, 0.46), R = A.rng(19 + tier + (pose.walk || 0) + (minion ? 7 : 0)), glows = [];
+    const ph = (pose.walk || 0) * PI / 2, atk = pose.atk || 0, sw = atk ? 0 : Math.sin(ph), cw = atk ? 0 : Math.cos(ph), lf = atk === 2 ? 2.5 : atk === 1 ? -1 : 0, by = atk ? 0 : -Math.abs(cw) * 0.8;
+    const bone = minion ? '#d6ccb2' : BONE, far = shade(bone, -0.3), dk = '#2a1c18', hollow = '#160c10', hornC = minion ? '#e4dcc4' : '#efe6cc', eye = minion ? NECRO : EMBER, rune = eye;
+    const hip = [0, -17.5 + by], ch = [1 + lf * 0.6, -28.5 + by], shN = [ch[0] + 4.5, ch[1] - 5], shF = [ch[0] - 7, ch[1] - 5.4], hd = [ch[0] + 7.5 + lf * 0.4, ch[1] - 9.5 + (atk === 2 ? 1 : 0)];
+    const at = (s, a, r) => [s[0] + Math.cos(a) * r, s[1] + Math.sin(a) * r], arms = (s, e, d, cc) => { boneAt(P, s, e, 1.9, cc, 0.9); boneAt(P, e, d, 1.7, cc, 0.9); };
+    // far arm (T3: a second axe, carried low behind)
+    { const e = at(shF, 1.95 + sw * 0.3, 7), d = at(e, 1.1 + sw * 0.3, 6.5); arms(shF, e, d, far); if (t3) P.seg(mix2(e, d, 0.15), mix2(e, d, 0.8), 2.2, 1.9, shade(PLATE, -0.1), 0.5);
+      if (t3 && !pose.unarmed) weapon(P, g, 'axe', d[0], d[1], 2.75 - sw * 0.15, 1.5, tier, glows, rune); P.mus(d[0], d[1], 1.9, 1.7, 0, far, 0.5); var haB = d, elB = e; }
+    // legs: up on the hocks. hip, knee thrust forward, hock set back, a split hoof
+    const J = {}, leg = (o, st, near) => { const cc = near ? bone : far, lift = Math.max(0, near ? cw : -cw) * 1.6, hp = [hip[0] + o, hip[1] + 0.5], kn = [o + 3.4 + st * 0.6, -10.8 - lift * 0.6], hk = [o - 1 + st, -5.4 - lift], ft = [o + 0.8 + st, -1.8 - lift];
+      boneAt(P, hp, kn, 2.2, cc, 0.9); boneAt(P, kn, hk, 1.9, cc, 0.9); boneAt(P, hk, ft, 1.6, cc, 0.8);
+      P.p([[ft[0] - 1.8, -2.9 - lift], [ft[0] + 1.7, -2.9 - lift], [ft[0] + 3.2, 0 - lift], [ft[0] - 2, 0 - lift]], near ? '#4a3c32' : '#30261e'); P.l(ft[0] - 1.2, -2.3 - lift, ft[0] + 1.2, -2.3 - lift, 0.9, near ? '#7a6654' : '#4a3c32'); P.px(ft[0] + 1, -1 - lift, '#140e0a'); // the hoof
+      if (t3) { P.seg(mix2(kn, hk, 0.1), mix2(kn, hk, 0.95), 2.4, 1.9, near ? PLATE : shade(PLATE, -0.25), 0.5); P.mus(kn[0] + 0.4, kn[1], 2.3, 2.1, 0, near ? PLATEL : PLATE, 0.5, 0.4); } else if (t2 && near) P.seg(mix2(hk, ft, 0.1), mix2(hk, ft, 0.5), 2, 1.9, RUST, 0.4);
+      J[near ? 'N' : 'F'] = [hp, kn, ft]; };
+    leg(-3 - sw * 0.4, -sw * 3.4, false); leg(2.4 + sw * 0.4, sw * 3.4, true);
+    // pelvis and lumbar spine
+    P.mus(hip[0], hip[1], 5, 2.6, 0, bone, 0.7, 0.3); P.e(hip[0] - 1.6, hip[1] + 0.4, 1.2, 1, hollow); P.e(hip[0] + 2, hip[1] + 0.4, 1.2, 1, hollow);
+    for (let k = 0; k < 4; k++) { const s = mix2([ch[0] - 0.5, ch[1] + 6], [hip[0], hip[1] - 2], k / 3); P.mus(s[0], s[1], 2, 1.3, 0, k % 2 ? bone : shade(bone, -0.12), 0.6, 0.25); }
+    // the great ribcage: a dark barrel, ribs curling round it from the spine to the breastbone, each on its own shadow
+    P.er(ch[0], ch[1], 8.6, 7.4, 0.05, dk); P.er(ch[0], ch[1] + 0.2, 7.8, 6.6, 0.05, hollow); P.er(ch[0] - 1, ch[1] + 0.5, 2.6, 4.6, 0, '#3a1c1c');
+    for (let k = 0; k < 5; k++) { const y = ch[1] - 5.2 + k * 2.5, w = [6.6, 7.6, 7.8, 7, 5.4][k]; P.curve(ch[0] - w, y - 0.4, ch[0] - w * 0.2, y + 3, ch[0] + w * 0.78, y + 0.3, 1.5, k > 2 ? shade(bone, -0.16) : bone); P.curve(ch[0] - w * 0.9, y - 0.9, ch[0] - w * 0.45, y + 0.9, ch[0], y + 1.1, 0.7, shade(bone, 0.3)); P.l(ch[0] + w * 0.78, y + 0.3, ch[0] + w, y + 1.4, 1, shade(bone, -0.32)); }
+    P.seg([ch[0] + 4.7, ch[1] - 5], [ch[0] + 4.3, ch[1] + 2], 1.2, 0.9, bone, 0.4); // breastbone
+    P.seg(shF, [shN[0] + 1, shN[1] - 0.4], 1.3, 1.4, bone, 0.6); P.mus(shF[0], shF[1], 2.5, 2.3, 0, far, 0.6);
+    if (t2 && !t3) for (let k = 0; k < 9; k++) { const s = mix2([ch[0] - 6.5, ch[1] - 5.5], [ch[0] + 5.5, ch[1] + 6], k / 8); P.er(s[0], s[1], k % 2 ? 1 : 1.5, k % 2 ? 1.4 : 0.9, 0.8, k % 2 ? RUSTD : '#a8784a'); } // the chain
+    // the skirt
+    if (t3) { for (let k = 0; k < 4; k++) P.poly([[-5.4 + k * 2.8, hip[1] - 0.6], [-2.8 + k * 2.8, hip[1] - 0.6], [-2.6 + k * 2.9 + sw * 0.4, hip[1] + 5 - (k % 2)], [-5.6 + k * 2.9 + sw * 0.4, hip[1] + 5 - (k % 2)]], k % 2 ? PLATE : shade(PLATE, 0.14), 0.5); P.l(-5.4, hip[1] - 0.8, 5.8, hip[1] - 0.8, 1.6, PLATEL); glows.push([0.5, hip[1] - 0.8, rune]); }
+    else { const cc = t2 ? RUST : minion ? '#3f4032' : '#5a3228'; P.cloth([-5, hip[1] - 1], [5.4, hip[1] - 1], [-5.8 - sw * 0.6, hip[1] + 6], [6 + sw * 0.8, hip[1] + 5.4], cc, { n: 5, rag: t2 ? 1 : 3.4 }); if (t2) { const Rs = A.rng(5); for (let y = 0; y < 5; y++) for (let x = -5; x < 6; x++) if ((x + y) & 1) P.px(x, hip[1] + y, shade(RUST, Rs() < 0.4 ? 0.3 : -0.35)); } P.l(-5.2, hip[1] - 1.1, 5.6, hip[1] - 1.1, 1.5, '#3a2618'); if (t2) P.e(1.4, hip[1] - 1.1, 1.2, 1.1, '#c8a050'); }
+    // neck vertebrae
+    for (let k = 0; k < 4; k++) { const s = mix2([ch[0] + 1, ch[1] - 6], [hd[0] - 2.6, hd[1] + 1.6], k / 3); P.mus(s[0], s[1], 2.1, 1.7, 0.5, k % 2 ? bone : shade(bone, -0.14), 0.7, 0.25); }
+    if (t3) { P.mus(ch[0] + 2.4, ch[1] - 6.6, 4.2, 2.1, -0.25, PLATE, 0.6, 0.45); glows.push([ch[0] + 3, ch[1] - 6.6, rune]); } // gorget
+    // the skull: horns, broad brow, a long tapering muzzle, a hanging jaw
+    const [x, y] = hd, X = (v) => x + v, Y = (v) => y + v, op = atk === 2 ? 2 : 0, tipC = t3 ? '#2a2c36' : hornC, L = t2 || minion ? 1.12 : 1;
+    const horn = (pts, cc) => { for (let i = 0; i < 3; i++) { const r = 1.75 - i * 0.45; P.cap(X(pts[i][0]), Y(pts[i][1]), X(pts[i + 1][0]), Y(pts[i + 1][1]), r + 0.5, r + 0.05, OLC(cc)); } for (let i = 0; i < 3; i++) P.seg([X(pts[i][0]), Y(pts[i][1])], [X(pts[i + 1][0]), Y(pts[i + 1][1])], 1.75 - i * 0.45, 1.3 - i * 0.42, i > 1 ? tipC : cc); if (t2) P.mus(X(mix2(pts[0], pts[1], 0.7)[0]), Y(mix2(pts[0], pts[1], 0.7)[1]), 1.9, 1.5, 0.6, t3 ? PLATE : IRON, 0.3, 0.5); };
+    horn([[2.4, -3], [6 * L, -4.6 * L], [8 * L, -7.4 * L], [7.2 * L, -10.4 * L]], shade(hornC, -0.2));
+    P.poly([[X(1), Y(3 + op * 0.4)], [X(8.6), Y(4.6 + op)], [X(8), Y(6.4 + op)], [X(0.6), Y(5 + op * 0.4)]], shade(bone, -0.2), 0.5); if (op) P.p([[X(2), Y(3)], [X(9), Y(3.4)], [X(8.4), Y(4.8 + op)], [X(2), Y(4 + op * 0.4)]], hollow);
+    for (const v of [3, 5, 7]) P.l(X(v), Y(4.2 + op * 0.9), X(v), Y(3.4 + op * 0.8), 0.9, '#f4ead2');
+    P.poly([[X(0), Y(-3.4)], [X(4), Y(-2.6)], [X(10), Y(0.6)], [X(10.6), Y(2.6)], [X(9.4), Y(4)], [X(2), Y(4)], [X(-1.6), Y(2)]], shade(bone, -0.2), 0.7);
+    P.p([[X(0), Y(-3)], [X(4), Y(-2.3)], [X(9.6), Y(0.8)], [X(9.6), Y(2.2)], [X(3), Y(2.6)], [X(-1), Y(1.4)]], bone); P.mus(X(-0.2), Y(-0.9), 4, 3.3, 0, bone, 0, 0.35); P.l(X(3.4), Y(-2), X(8.8), Y(0.7), 0.9, shade(bone, 0.3));
+    for (const v of [3.2, 5.2, 7.2, 9]) P.l(X(v), Y(3.6), X(v), Y(4.6), 0.9, '#f8f0dc');
+    P.er(X(1.6), Y(-0.3), 1.9, 1.7, 0.3, hollow); P.l(X(-0.6), Y(-2.5), X(3.8), Y(-1.8), 1.2, shade(bone, -0.1)); P.er(X(8.8), Y(1.7), 1, 0.75, 0.4, hollow); P.l(X(4.2), Y(0.9), X(6.8), Y(1.6), 0.8, shade(bone, -0.4)); // socket, brow, nostril, cheek seam
+    if (!t2) { P.l(X(-2.6), Y(-2.6), X(-1.4), Y(-0.6), 0.8, shade(bone, -0.55)); P.l(X(-1.4), Y(-0.6), X(-2.2), Y(0.6), 0.8, shade(bone, -0.55)); } else { g.strokeStyle = t3 ? '#8a94a6' : '#9a9ea6'; g.lineWidth = 0.9; g.beginPath(); g.arc(X(10), Y(4.4), 1.5, -0.8, 3.6); g.stroke(); }
+    horn([[-1.8, -2.6], [-5 * L, -4.6 * L], [-6 * L, -8 * L], [-4 * L, -11 * L]], hornC);
+    // pauldrons, near arm, weapon
+    const a = atk === 1 ? -2.45 : atk === 2 ? 0.5 : -0.5 + sw * 0.08, e = at(shN, atk === 1 ? -0.9 : atk === 2 ? 0.75 : 1.35 - sw * 0.2, 7.5), d = at(e, atk === 1 ? -1.9 : atk === 2 ? 0.25 : -0.05 - sw * 0.15, 7);
+    if (t3) { P.mus(shF[0] - 0.4, shF[1] - 1, 3.4, 2.7, -0.2, shade(PLATE, -0.1), 0.6, 0.4); P.p([[shF[0] - 2, shF[1] - 2.6], [shF[0] - 3.4, shF[1] - 6.6], [shF[0], shF[1] - 3]], BONE); }
+    arms(shN, e, d, bone); if (t3) P.seg(mix2(e, d, 0.15), mix2(e, d, 0.8), 2.3, 2, PLATE, 0.5);
+    P.mus(shN[0], shN[1], 2.7, 2.5, 0, bone, 0.6, 0.35);
+    if (t3) { P.mus(shN[0] + 0.2, shN[1] - 0.8, 3.9, 3.1, 0.15, PLATE, 0.7, 0.5); for (const q of [-1.8, 1.4]) P.p([[shN[0] + q - 1, shN[1] - 3], [shN[0] + q * 1.7, shN[1] - 7], [shN[0] + q + 1.1, shN[1] - 3]], BONE); glows.push([shN[0], shN[1] - 0.4, rune]); } else if (t2) { P.mus(shN[0] + 0.2, shN[1] - 0.7, 3.5, 2.7, 0.1, RUST, 0.6, 0.4); P.px(shN[0], shN[1] - 1, '#e0b860'); }
+    if (!pose.unarmed) weapon(P, g, t3 ? 'axe' : t2 || minion ? 'greataxe' : 'stoneaxe', d[0], d[1], a, t3 ? 1.75 : 1.75, minion ? Math.min(2, tier) : tier, glows, rune);
+    P.mus(d[0], d[1], 2, 1.8, 0, bone, 0.6, 0.35);
+    A.finish(c, { seed: 33 + tier + (pose.walk || 0), noise: 0.05, grad: 0.08 });
+    glow(g, X(1.8), Y(-0.3), eye, true); for (const [gx, gy, gc] of glows) { dot(g, gx, gy, shade(gc, 0.3)); dot(g, gx, gy + 1, shade(gc, -0.35)); }
+    if (t3 || minion) motes(g, R, t3 ? 5 : 3, ch[0] - 9, ch[1] - 10, 18, 14, eye);
+    return { c, ax: cx, ay: fy, h: 45, face: { x: cx + X(3), y: fy + Y(0), r: 7 }, grip: [d[0], d[1]], // (grip: the front fist, relative to the anchor; js/props.js)
+      joints: { headX: [[X(-1), Y(0), X(9), Y(2.4), 3.6], [X(4), Y(-3.4), X(8 * L), Y(-7 * L), 2.2], [X(8 * L), Y(-7 * L), X(7.2 * L), Y(-10.4 * L), 1.8], [X(-3), Y(-3.6), X(-6 * L), Y(-7.6 * L), 2.2], [X(-6 * L), Y(-7.6 * L), X(-4 * L), Y(-11 * L), 1.8]], neck: [ch[0] + 2.5, ch[1] - 6.5], pelvis: hip.slice(), head: hd.slice(), hr: 5.5, tw: 7, aw: 1.9, lw: 2.2, shF: shN, elF: e, haF: d, shB: shF, elB, haB, hipF: J.N[0], knF: J.N[1], ftF: J.N[2], hipB: J.F[0], knB: J.F[1], ftB: J.F[2] } };
   }
 
   // ---------- wraith & spectre (floating, legless) ----------

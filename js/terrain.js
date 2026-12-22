@@ -1057,7 +1057,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     const busy = (y) => Math.abs(y - GB) < 20 || TB.some((b) => y > b - 14 && y < b + 2);
     for (let y = -2, k = 0; y < H + 34; y += 6, k++) if (!busy(y)) castle.push({ k: 'wall', x: WX, y, sd: k % 6 });
     for (const b of TB) castle.push({ k: 'tower', x: WCX, y: b, sd: 1, flag: true });
-    castle.push({ k: 'gate', x: WCX + 3, y: GB, sd: 1 }, { k: 'turret', x: WCX - 16, y: GB + 1, sd: 2 }, { k: 'turret', x: WCX + 22, y: GB - 2, sd: 3, flag: true });
+    castle.push({ k: 'gate', x: WCX + 3, y: GB, sd: 1 }, { k: 'turret', x: WCX - 16, y: GB + 1, sd: 2 }, { k: 'turret', x: WCX + 22, y: GB + 1, sd: 3, flag: true }); // (both gate towers stand in front of the gatehouse, whole)
     if (CAS.torch || CAS.lava) castle.push({ k: 'torch', x: WCX - 10, y: GB + 2 }, { k: 'torch', x: WCX + 16, y: GB + 2 });
     if (CAS.spikes) for (let y = 70; y < H - 20; y += 22) if (Math.abs(y - GB) > 30) castle.push({ k: 'spikes', x: WX - 7, y, sd: 1 });
     for (let y = 26 + ((seed || 1) % 17), k = 0; y < H + 10; y += 64 + ((k * 23) % 20), k++) castle.push({ k: 'house', x: WX + 38 + (k % 2) * 6 + Math.min(DX, 40) * ((k % 3) / 3), y, sd: k % 3 });

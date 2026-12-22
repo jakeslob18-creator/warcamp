@@ -538,7 +538,7 @@
   // ---- weapons
   // minotaur: a studded tree-limb club → a bearded axe → a great labrys with a molten edge
   const axeW = (P, x, y, u, pose, T, back) => {
-    const a = pose.atk === 1 ? -2.3 : pose.atk === 2 ? (T >= 3 ? 0.12 : 0.25) : back ? 0.12 : -0.62, dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx, q = (v) => Math.max(1, v * u); // the chop ends with the blade at the ground, not in it
+    const a = pose.atk === 1 ? -2.3 : pose.atk === 2 ? (T >= 3 ? 0.12 : 0.25) : back ? 2.95 : T >= 3 ? 0.16 : -0.36, dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx, q = (v) => Math.max(1, v * u); // the chop ends with the blade at the ground, not in it
     const L = (T >= 3 ? 11 : T >= 2 ? 9.5 : 8) * u, at = (d, w) => [x + dx * d + nx * w, y + dy * d + ny * w], dim = back ? -0.2 : 0;
     P.l(...at(-1.8 * u, 0), ...at(L, 0), 1.4 * u, '#3a2416'); P.l(...at(-1.6 * u, -0.25 * u), ...at(L - 0.3 * u, -0.25 * u), 0.7 * u, '#7a5232');
     if (T === 1) { for (const [d, r] of [[0.7, 1.2], [0.88, 1.8], [1.02, 1.9]]) P.e(...at(L * d, 0), r * u, r * u, '#4a3020'); for (const [d, r] of [[0.7, 0.8], [0.88, 1.3], [1.02, 1.35]]) P.e(...at(L * d, -0.4 * u), r * u, r * u, '#7a5636'); P.e(...at(L * 0.98, -0.9 * u), 0.6 * u, 0.5 * u, '#a07a50');
@@ -645,64 +645,41 @@
   A.register('beast_yeti', (p, t) => biped(p, t, { art: 'beast_yeti', h: 32, fur: '#dde6ee', chest: '#f4f8fc', seed: 201, lean: 0.8, head: yetiHead, idle: t >= 2 ? [1.3, 0.5] : null, claws: true, gear: icyShoulders, weapon: iceClub, arm: 4.4, shW: 5.2, waist: 3.2, legL: 6, torso: 6.4, furN: 22, noise: 0.1 }));
 
   // ================================================================ HUMANOIDS (werewolf human form)
-  function figure(pose, tier, o) {
-    const T = tier, h = Math.round(o.h * K), u = h / 16;
-    const W = Math.ceil(h * 2.4), H = Math.ceil(h * 1.9);
-    const [c, g] = A.canvas(W, H), P = A.pen(g), R = A.rng(o.seed + T * 7), B = beastKit(P, g);
-    const cx = W / 2, fy = Math.round(h * 1.75), ph = (pose.walk || 0) * Math.PI / 2, sw = Math.sin(ph), bob = Math.abs(Math.cos(ph)) * 0.5 * u;
-    const legL = 5 * u, hipY = fy - legL - bob, tH = 5.5 * u, tW = 4.6 * u, tTop = hipY - tH, hr = 2.3 * u;
-    const hx = cx + 0.6 * u + (o.hunch ? 1 * u : 0), hy = tTop - hr * 0.8 + (o.hunch ? 0.8 * u : 0);
-    if (o.cape) o.cape(P, cx, tTop, fy, tW, u, sw, T);
-    const legC = o.pants, legD = sh(legC, -0.2);
-    const leg = (off, col, near) => { const bt = o.boots || '#33241c', hp = [cx + off * 0.6, hipY + 0.3 * u], kn = [cx + off + 0.4 * u, hipY + legL * 0.5], an = [cx + off, fy - 1.1 * u];
-      B.seg(hp, kn, 1.35 * u, 1.05 * u, col, near); B.seg(kn, an, 1.05 * u, 0.85 * u, col, near); P.r(cx + off - 0.9 * u, fy - 2 * u, 1.9 * u, 1.2 * u, bt); P.r(cx + off - 0.9 * u, fy - 1.1 * u, 2.7 * u, 1.1 * u, sh(bt, -0.25)); if (near) P.r(cx + off - 0.6 * u, fy - 2 * u, 1.3 * u, Math.max(1, 0.35 * u), sh(bt, 0.35)); }; // trousers tucked into boots
-    const shY = tTop + 1.2 * u, armL = 5 * u;
-    { const s0 = [cx - tW * 0.45, shY], h0 = [s0[0] + Math.sin(-sw * 0.6) * armL, shY + Math.cos(-sw * 0.6) * armL], e0 = [(s0[0] + h0[0]) / 2 - 0.4 * u, (s0[1] + h0[1]) / 2]; B.seg(s0, e0, 1.05 * u, 0.9 * u, sh(o.sleeve, -0.28), false); B.seg(e0, h0, 0.9 * u, 0.7 * u, sh(o.sleeve, -0.28), false); P.e(h0[0], h0[1], 0.8 * u, 0.8 * u, sh(o.skin, -0.28)); }
-    leg(-sw * 1.6 * u - 0.8 * u, legD, false); leg(sw * 1.6 * u + 0.8 * u, legC, true);
-    if (o.rags) { P.p([[cx - 1.5 * u + sw * 1.6 * u, hipY + legL * 0.6], [cx + 1.6 * u + sw * 1.6 * u, hipY + legL * 0.6], [cx + 1.2 * u + sw * 1.6 * u, hipY + legL * 0.8], [cx - 0.2 * u + sw * 1.6 * u, hipY + legL * 0.7]], o.skin); } // torn trouser
-    B.vol(cx, tTop + tH * 0.5, tW * 0.62, tH * 0.58, 0, o.shirt, { lo: -0.34, hi: 0.18 }); P.l(cx + tW * 0.3, tTop + tH * 0.45, cx + tW * 0.1, tTop + tH * 0.85, Math.max(1, 0.35 * u), sh(o.shirt, -0.38)); // a fold
-    if (o.coat) o.coat(P, cx, tTop, tH, tW, hipY, u, T);
-    if (o.torso) o.torso(P, cx, tTop, tH, tW, hipY, u, T, R);
-    P.r(cx - tW * 0.55, hipY - u, tW * 1.1, 1.2 * u, o.belt || '#2a1c14');
-    // head
-    P.r(hx - 0.9 * u, hy + hr * 0.6, 1.7 * u, 1.3 * u, sh(o.skin, -0.34)); P.e(hx, hy, hr, hr * 1.02, sh(o.skin, -0.24)); P.e(hx + hr * 0.04, hy - hr * 0.1, hr * 0.9, hr * 0.88, o.skin); P.e(hx + hr * 0.3, hy + hr * 0.02, hr * 0.5, hr * 0.42, sh(o.skin, 0.14)); P.e(hx + hr * 0.95, hy + hr * 0.12, hr * 0.24, hr * 0.22, o.skin); // jaw in shade, a lit cheek, the nose
-    o.headFx(P, hx, hy, hr, u, pose, T);
-    // front arm + weapon
-    const a = pose.atk === 1 ? -2.4 : pose.atk === 2 ? 0.45 : -0.9 + sw * 0.25;
-    const fsx = cx + tW * 0.35, ex = fsx + Math.cos(a + 1.2) * armL * 0.95, ey = shY + Math.sin(a + 1.2) * armL * 0.95;
-    { const e1 = [(fsx + ex) / 2, (shY + ey) / 2 + 0.5 * u]; B.cap([fsx, shY], e1, 1.45 * u, 1.3 * u, sh(o.shirt, -0.55)); B.seg([fsx, shY], e1, 1.15 * u, 0.95 * u, o.sleeve, true); B.seg(e1, [ex, ey], 0.95 * u, 0.7 * u, o.sleeve, true); P.e(ex, ey, 0.95 * u, 0.9 * u, sh(o.skin, -0.2)); P.e(ex - 0.15 * u, ey - 0.2 * u, 0.7 * u, 0.6 * u, o.skin); }
-    if (o.weapon) o.weapon(P, ex, ey, a, u, T, pose);
-    const F = frame(fin(c, o.seed + T * 3 + (pose.walk || 0) + (pose.atk || 0) * 2, 0.11), cx, fy, h, hx + hr * 0.3, hy, hr * 1.2);
-    // the ragdoll's skeleton (canvas px from the feet anchor): neck, hips, both arms bending at their middles, both legs (straight,
-    // the knee half way down), and the weapon traced out from the front hand
-    const rl = (x, y) => [x - cx, y - fy], bsx = cx - tW * 0.45, bhx = bsx + Math.sin(-sw * 0.6) * armL, bhy = shY + Math.cos(-sw * 0.6) * armL;
-    const legJ = (off) => [rl(cx + off, hipY + 0.4 * u), rl(cx + off, hipY + legL * 0.5), rl(cx + off + 0.3 * u, fy - 0.7 * u)];
-    const [hB, kB, fB] = legJ(-sw * 1.6 * u - 0.6 * u), [hF, kF, fF] = legJ(sw * 1.6 * u + 0.6 * u);
-    F.joints = { neck: rl(cx + 0.4 * u, tTop + 0.4 * u), pelvis: rl(cx, hipY), head: rl(hx, hy), hr, tw: tW * 0.6, aw: 0.95 * u, lw: 0.95 * u,
-      shF: rl(fsx, shY), elF: rl((fsx + ex) / 2, (shY + ey) / 2 + 0.3 * u), haF: rl(ex, ey), shB: rl(bsx, shY), elB: rl((bsx + bhx) / 2, (shY + bhy) / 2 + 0.3 * u), haB: rl(bhx, bhy),
-      hipF: hF, knF: kF, ftF: fF, hipB: hB, knB: kB, ftB: fB, wpn: o.weapon ? { at: rl(ex, ey), dir: [Math.cos(a), Math.sin(a)], w: 0.8 * u } : undefined };
-    return F;
-  }
   // werewolf (human form): T1 battered villager → T2 wild, torn → T3 half-turned (fur, claws, yellow eyes)
-  const wereHuman = (pose, T) => figure(pose, T, {
-    h: 16, seed: 221, skin: T >= 3 ? '#c8a088' : '#d8b098', shirt: T >= 2 ? '#7a6a54' : '#8a7a60', sleeve: T >= 2 ? '#c8a088' : '#8a7a60', pants: '#4a4038', rags: T >= 2, hunch: T >= 2,
-    torso: (P, cx, tTop, tH, tW, hipY, u, T2, R) => {
-      P.l(cx - tW * 0.3, tTop + tH * 0.3, cx + tW * 0.1, tTop + tH * 0.5, Math.max(1, 0.4 * u), '#c86a6a'); // claw wound
-      if (T2 >= 2) { P.p([[cx - tW * 0.1, tTop + tH * 0.15], [cx + tW * 0.5, tTop + tH * 0.4], [cx + tW * 0.2, tTop + tH * 0.9]], '#c8a088'); } // torn shirt
-      P.r(cx - tW * 0.5, tTop + tH * 0.65, tW * 0.9, Math.max(1, 0.5 * u), '#e8e0d0'); // bandage
-      if (T2 >= 3) strokes(P, R, cx, tTop + tH * 0.4, tW * 0.5, tH * 0.4, '#5e554c', 8, 0.9 * u, Math.max(1, 0.4 * u));
-    },
-    headFx: (P, hx, hy, hr, u, pose, T2) => {
-      P.e(hx - hr * 0.2, hy - hr * 0.6, hr * 1.1, hr * 0.62, '#2c211a'); P.e(hx - hr * 0.3, hy - hr * 0.75, hr * 0.8, hr * 0.32, '#5a463a'); P.e(hx - hr * 0.85, hy - hr * 0.05, hr * 0.32, hr * 0.7, '#3a2e26'); // shaggy hair
-      for (let i = 0; i < 3; i++) P.p([[hx - hr * 0.9 + i * hr * 0.45, hy - hr * 0.5], [hx - hr * 1.1 + i * hr * 0.5, hy + hr * (0.1 + (i % 2) * 0.3)], [hx - hr * 0.6 + i * hr * 0.5, hy - hr * 0.3]], '#3a2e26');
-      if (T2 >= 2) P.l(hx + hr * 0.1, hy + hr * 0.5, hx + hr * 0.8, hy + hr * 0.6, Math.max(1, 0.4 * u), '#6a4a3a'); // stubble
-      if (T2 >= 3) { P.p([[hx - hr * 0.5, hy - hr * 0.8], [hx - hr * 0.2, hy - hr * 1.7], [hx + hr * 0.2, hy - hr * 0.9]], '#4a423c'); } // ear tufts
-      P.px(hx + hr * 0.5, hy - hr * 0.05, T2 >= 3 ? '#ffd030' : '#1a1414');
-      P.l(hx + hr * 0.4, hy + hr * 0.3, hx + hr * 0.6, hy + hr * 0.15, Math.max(1, 0.35 * u), '#c86a6a'); // cut
-    },
-    weapon: (P, x, y, a, u, T2) => { if (T2 >= 3) { for (let i = 0; i < 3; i++) P.l(x, y + (i - 1) * 0.6 * u, x + Math.cos(a) * 2.2 * u, y + Math.sin(a) * 2.2 * u + (i - 1) * 0.7 * u, Math.max(1, 0.4 * u), BONE); return; }
-      const L = T2 >= 2 ? 4 : 3.2; P.l(x - Math.cos(a) * u, y - Math.sin(a) * u, x + Math.cos(a) * L * u, y + Math.sin(a) * L * u, Math.max(1, 0.8 * u), T2 >= 2 ? '#c8ccd4' : '#8a7a66'); },
-  });
+  const wereHuman = (pose, T) => {
+    const { posed, stage, legOf, armOf, mix2 } = G.Sculpt, t2 = T >= 2, t3 = T >= 3, h = 29, { c, g, cx, fy, P } = stage(h, 2.5, 1.7), R = A.rng(221 + T * 7), z = 0.8; g.scale(z, z); // (drawn large, shown at a man's size)
+    const m = posed(pose, h, { hunch: t3 ? 0.8 : t2 ? 0.5 : 0.15, build: 1.08, headR: 0.15 }), { chest: ch, hipC: hp, head: hd, hr } = m;
+    const skin = t3 ? '#c09478' : '#d8b098', skD = sh(skin, -0.28), shirt = t2 ? '#7e6d54' : '#93835f', pants = '#4e443e', hair = t3 ? '#4a423c' : '#4a352a', fur = '#5e554c', boot = '#3c2a20', r = 0.055 * h;
+    armOf(P, m.shF, m.elF, m.hdF, 0.044 * h, t2 ? skD : sh(shirt, -0.28), skD, 0.4, t2 ? {} : { fore: skD });
+    const leg = (a, b, f, near) => { const pc = near ? pants : sh(pants, -0.26); legOf(P, a, b, f, r, pc, near ? boot : sh(boot, -0.25), near ? 0.6 : 0, t2 ? { shin: near ? (t3 ? sh(fur, 0.1) : skin) : skD } : {});
+      if (t2 && near) { const k = mix2(b, f, 0.3); P.p([[k[0] - 1.8, k[1] - 1.4], [k[0] + 1.9, k[1] - 1.2], [k[0] + 1.6, k[1] + 1], [k[0] + 0.5, k[1] - 0.1], [k[0] - 0.6, k[1] + 1.4], [k[0] - 1.7, k[1] + 0.4]], pants); } }; // torn at the shin
+    leg(m.hipF, m.knF, m.footF, false); leg(m.hipN, m.knN, m.footN, true);
+    // torso: shirt over a broad back, torn open to the skin (and, at the last, to fur)
+    P.mus((ch[0] + hp[0]) / 2, hp[1] - 0.06 * h, 0.115 * h, 0.1 * h, 0, sh(shirt, -0.1), 0.6); P.mus(ch[0], ch[1], 0.15 * h, 0.125 * h, 0.08, shirt, 0.6, 0.24);
+    P.l(ch[0] - 2.6, ch[1] + 1, ch[0] - 1.8, ch[1] + 4, 0.8, sh(shirt, -0.4)); P.l(ch[0] + 0.6, ch[1] + 2.4, ch[0] + 0.2, ch[1] + 5, 0.8, sh(shirt, -0.4)); // folds
+    if (t2) { P.p([[ch[0] - 0.4, ch[1] - 3.4], [ch[0] + 3.4, ch[1] - 2.6], [ch[0] + 3.6, ch[1] + 2], [ch[0] + 1.6, ch[1] + 0.8], [ch[0] + 1.4, ch[1] + 3.6], [ch[0] - 0.4, ch[1] + 0.6]], skD); P.mus(ch[0] + 1.8, ch[1] - 1, 1.7, 1.6, 0, skin, 0, 0.2); }
+    for (const q of [0, 1.7]) P.l(ch[0] - 1.8 + q, ch[1] - 2 + q * 0.3, ch[0] + 0.4 + q, ch[1] + 1.6 + q * 0.2, 0.8, '#b04a4a'); // the claw marks that began it
+    if (t3) for (let i = 0; i < 9; i++) { const x = ch[0] - 3.6 + R() * 6.4, y = ch[1] - 2.6 + R() * 5; P.l(x, y, x - 0.8, y + 1.6, 0.8, i % 3 ? fur : sh(fur, 0.25)); }
+    P.p([[hp[0] - 3.4, hp[1] - 3.3], [hp[0] + 3.4, hp[1] - 3.7], [hp[0] + 3.4, hp[1] - 1.9], [hp[0] - 3.4, hp[1] - 1.6]], '#e8e0d0'); P.l(hp[0] - 3.2, hp[1] - 1.9, hp[0] + 3.2, hp[1] - 2.3, 0.7, '#a89c88'); P.px(hp[0] + 1.4, hp[1] - 2.8, '#b84a44'); // a stained bandage
+    P.l(hp[0] - 3.5, hp[1] - 0.6, hp[0] + 3.6, hp[1] - 0.7, 1.5, '#2a1c14'); P.px(hp[0] + 1.6, hp[1] - 0.7, '#c8a050');
+    if (t3) for (const [x, y, a] of [[-4, -3.4, -2.7], [-4.4, -1.2, 2.9], [-3.2, -4.2, -2.2]]) P.p([[ch[0] + x, ch[1] + y - 0.9], [ch[0] + x + Math.cos(a) * 2.6, ch[1] + y + Math.sin(a) * 2.6], [ch[0] + x, ch[1] + y + 1]], fur); // hackles
+    // head: gaunt, wild-haired
+    const [x, y] = hd; P.seg([ch[0] + 0.5, ch[1] - 0.09 * h], [x - hr * 0.2, y + hr * 0.5], 1.5, 1.4, skD, 0.4);
+    P.mus(x - hr * 0.35, y - hr * 0.1, hr * 1.12, hr * 1.12, 0, hair, 0.5, 0.2); P.mus(x + hr * 0.12, y + hr * 0.1, hr * 0.92, hr * 0.98, 0, skin, 0, 0.2); P.mus(x + hr * 0.3, y + hr * 0.75, hr * 0.62, hr * 0.42, 0, t2 ? sh(skin, -0.2) : skin, 0, 0.05);
+    if (t3) { P.mus(x + hr * 0.85, y + hr * 0.4, hr * 0.62, hr * 0.42, 0.1, sh(skin, -0.08), 0.3, 0.2); P.px(x + hr * 1.4, y + hr * 0.2, '#2a1a16'); P.px(x + hr * 0.95, y + hr * 0.95, '#fff6dc'); } else P.e(x + hr * 1.05, y + hr * 0.25, hr * 0.22, hr * 0.24, skin); // nose, or the start of a muzzle and a fang
+    for (const [dx, dy, a, L] of [[-0.9, -0.5, -2.7, 1.1], [-1, 0.2, 2.9, 1.1], [-0.8, 0.8, 2.3, 1.2], [-0.3, -1, -1.9, 0.8], [0.4, -0.95, -1, 0.7]]) { const px = x + hr * dx, py = y + hr * dy; P.p([[px - Math.sin(a) * 1.2, py + Math.cos(a) * 1.2], [px + Math.cos(a) * hr * L, py + Math.sin(a) * hr * L], [px + Math.sin(a) * 1.2, py - Math.cos(a) * 1.2]], hair); }
+    P.p([[x - hr * 0.9, y - hr * 0.6], [x, y - hr * 1.05], [x + hr * 0.95, y - hr * 0.6], [x + hr * 0.7, y - hr * 0.3], [x + hr * 0.4, y - hr * 0.55], [x + hr * 0.1, y - hr * 0.15], [x - hr * 0.2, y - hr * 0.5], [x - hr * 0.5, y + hr * 0.5]], sh(hair, 0.1)); P.l(x - hr * 0.6, y - hr * 0.75, x + hr * 0.3, y - hr * 0.9, 0.8, sh(hair, 0.4));
+    if (t3) { P.p([[x - hr * 0.75, y - hr * 0.4], [x - hr * 0.95, y - hr * 1.9], [x - hr * 0.05, y - hr * 0.8]], fur); P.l(x - hr * 0.6, y - hr * 0.8, x - hr * 0.75, y - hr * 1.4, 0.8, '#8a5a5a'); } else P.mus(x - hr * 0.32, y + hr * 0.2, 1, 1.2, 0, sh(skin, -0.1), 0.3); // ear
+    P.l(x + hr * 0.3, y + hr * 0.02, x + hr * 0.95, y + hr * 0.02, 0.9, sh(hair, -0.1)); P.px(x + hr * 0.62, y + hr * 0.26, '#f4ece0');
+    if (!t3) P.l(x + hr * 0.45, y + hr * 0.75, x + hr * 0.9, y + hr * 0.72, 0.7, '#8a5a4a');
+    // near arm, then the knife, or claws
+    if (!t3 && !pose.unarmed) { const a = m.wa, d = m.hdN, L = t2 ? 7 : 5.6, q = [Math.cos(a), Math.sin(a)]; P.l(d[0] - q[0], d[1] - q[1], d[0] + q[0] * L, d[1] + q[1] * L, 2, '#59616c'); P.l(d[0] + q[0] * 1.6, d[1] + q[1] * 1.6, d[0] + q[0] * L, d[1] + q[1] * L, 1, t2 ? '#e4eaf0' : '#b0a898'); P.l(d[0] + q[0] * 1.2 - q[1] * 1.4, d[1] + q[1] * 1.2 + q[0] * 1.4, d[0] + q[0] * 1.2 + q[1] * 1.4, d[1] + q[1] * 1.2 - q[0] * 1.4, 1, '#6a4a2e'); }
+    armOf(P, m.shN, m.elN, m.hdN, 0.048 * h, t2 ? skin : shirt, t3 ? sh(skin, -0.12) : skin, 0.6, t2 ? {} : { fore: skin }); if (t2) P.p([[m.shN[0] - 1.8, m.shN[1] - 1.6], [m.shN[0] + 1.7, m.shN[1] - 1.5], [m.shN[0] + 1.9, m.shN[1] + 1.8], [m.shN[0] + 0.6, m.shN[1] + 0.8], [m.shN[0] - 0.4, m.shN[1] + 2.2], [m.shN[0] - 1.8, m.shN[1] + 0.8]], shirt); // the ragged sleeve
+    if (t3) { for (let i = 0; i < 4; i++) { const p = mix2(m.elN, m.hdN, 0.1 + i * 0.22); P.l(p[0], p[1] - 0.4, p[0] - 1.1, p[1] + 1.1, 0.8, fur); } const a = Math.atan2(m.hdN[1] - m.elN[1], m.hdN[0] - m.elN[0]); for (const q of [-0.45, 0, 0.45]) P.l(m.hdN[0] + Math.cos(a + q) * 1.2, m.hdN[1] + Math.sin(a + q) * 1.2, m.hdN[0] + Math.cos(a + q * 0.7) * 3.6, m.hdN[1] + Math.sin(a + q * 0.7) * 3.6, 0.8, BONE); }
+    g.setTransform(1, 0, 0, 1, cx, fy); A.finish(c, { seed: 221 + T * 3 + (pose.walk || 0), noise: 0.05, grad: 0.08 });
+    g.fillStyle = t3 ? '#ffd030' : '#1a1210'; g.fillRect(Math.round((x + hr * 0.62) * z) + (t3 ? 0 : 1), Math.round((y + hr * 0.26) * z), 1, 1);
+    const F = frame(c, cx, fy, h * z, cx + (x + hr * 0.4) * z, fy + y * z, hr * 1.3 * z); F.joints = {}; for (const k in m.joints) { const v = m.joints[k]; F.joints[k] = Array.isArray(v) ? v.map((q) => q * z) : v * z; } return F;
+  };
   A.register('beast_werewolf_h', (p, t) => wereHuman(p, t));
   // (the vampire is drawn with the other undead, js/units/undead.js)
 
@@ -1031,12 +1008,15 @@
     // body: a low tapering abdomen of overlapping plates, each with a lit back and a shadowed seam, the smooth head shield in front
     for (let i = 0; i < 7; i++) { const x = 16.4 + i * 3.5 + ox, r = 3.4 + Math.sin((i + 1.4) / 8 * Math.PI) * 2.8, y = by - 0.6; erB(g, x, y, 3.3, r + 0.5, 0.06, sh(dk, -0.3)); erB(g, x - 0.1, y - 0.3, 2.8, r - 0.1, 0.06, dk); erB(g, x - 0.2, y - 1, 2.5, r - 1.2, 0.06, shell); erB(g, x - 0.5, y - r * 0.62, 1.7, r * 0.22, 0.06, lt); P.l(x - 1.8, y - r + 0.7, x + 1.4, y - r + 0.3, 0.7, edge); if (T >= 2) P.p([[x - 1, y - r + 0.4], [x - 0.6, y - r - 1.6], [x + 0.8, y - r + 0.3]], edge); }
     erB(g, 29 + ox, by + 3.6, 11, 1.3, 0, sh(shell, -0.35)); // the pale-less underside
-    B.vol(42 + ox, by - 1.6, 6.6, 5, 0.1, shell, { lo: -0.45, hi: 0.2 }); erB(g, 40.4 + ox, by - 4.4, 3, 1, 0.1, lt); B.arc(41 + ox, by - 1.6, 4, 3.4, 0, 2.2, 4.4, dk, 0.8); P.l(38 + ox, by - 5.8, 45.6 + ox, by - 5, 0.7, edge);
-    for (const [ex, ey] of [[45, -4.6], [43, -5.4]]) { P.e(ex + ox, by + ey, 1.15, 1.1, '#0c0808'); P.px(ex + ox - 0.3, by + ey - 0.4, T >= 3 ? '#c8ff8a' : T === 2 ? '#ff7a6a' : '#ffe6b0'); } P.px(46.8 + ox, by - 3, '#0c0808'); P.px(47.2 + ox, by - 1.8, '#0c0808');
-    for (const dy of [0.6, 2]) P.p([[46.8 + ox, by - 1 + dy], [50 + ox, by - 0.4 + dy], [47 + ox, by + 0.8 + dy]], dy > 1 ? dk : sh(shell, 0.1)); // mouthparts
+    B.vol(41 + ox, by - 1.4, 5.8, 4.8, 0.1, shell, { lo: -0.45, hi: 0.2 }); P.l(37 + ox, by - 5.6, 43.6 + ox, by - 5.2, 0.7, edge); // the shoulder shield
+    // the head, out in front between the claws: a domed plate, two great eyes under a ridge, a pair of heavy mandibles
+    const head = () => { const hx = 48.4 + ox, hy = by - 2.6, op = pinch ? (atk === 1 ? 1.1 : 0.2) : sting ? 0.6 : 0.25, eyeC = T >= 3 ? '#c8ff8a' : T === 2 ? '#ff6a5a' : '#ffd86a', md = sh(shell, 0.18);
+      erB(g, hx, hy, 5.3, 4.5, 0.1, sh(shell, -0.7)); B.vol(hx, hy, 4.7, 3.9, 0.1, sh(shell, 0.06), { lo: -0.4, hi: 0.24 }); P.l(hx - 3.4, hy - 2.9, hx + 2.6, hy - 2.9, 0.9, edge); if (T >= 2) P.p([[hx - 1.6, hy - 3.2], [hx - 0.6, hy - 5.8], [hx + 0.6, hy - 3.2]], edge);
+      P.e(hx + 3.6, hy + 2, 2, 1.7, '#1a0c0c'); for (const [dy, sg, cc] of [[0.4, -1, sh(md, -0.25)], [2.6, 1, md]]) { const mx = hx + 3.2, my = hy + dy + sg * op * 0.5; B.cap([mx, my], [mx + 3, my + sg * (0.5 + op * 0.7)], 1.7, 1.2, sh(shell, -0.7)); B.seg([mx, my], [mx + 3, my + sg * (0.5 + op * 0.7)], 1.25, 0.8, cc, true); P.l(mx + 3, my + sg * (0.5 + op * 0.7), mx + 4.4, my - sg * (0.5 - op * 0.7), 0.9, '#efe2c4'); } // jaws with pale hooked tips
+      for (const [ex, ey, r] of [[0.2, -0.9, 1.55], [3.1, -1, 1.25]]) { P.e(hx + ex, hy + ey, r, r, '#0c0808'); P.e(hx + ex, hy + ey, r * 0.62, r * 0.62, eyeC); P.px(hx + ex - 0.4, hy + ey - 0.5, '#ffffff'); } P.px(hx - 2.4, hy - 0.4, eyeC); P.px(hx - 2, hy + 1, eyeC); };
     // pincers: a jointed arm forward from the head, a big swollen claw, two fingers that gape on the wind-up and snap shut
     const claw = (dy, col, near) => { const reach = pinch ? (atk === 1 ? -1 : 5) : sw * 0.8, gape = pinch && atk === 1 ? 1 : 0.15;
-      const sh0 = [43 + ox, by + 0.8 + dy], el = near ? [48 + ox + reach * 0.4, by + 3 + dy] : [48.4 + ox + reach * 0.4, by - 8 + dy], wr = near ? [53 + ox + reach, by + 0.6 + dy] : [53 + ox + reach, by - 8.4 + dy]; // the near claw is held low, the far one high, so the face shows between them
+      const sh0 = [43 + ox, by + 0.8 + dy], el = near ? [47 + ox + reach * 0.4, by + 3.6 + dy] : [47.4 + ox + reach * 0.4, by - 9.6 + dy], wr = near ? [52.4 + ox + reach, by + 3 + dy] : [52.6 + ox + reach, by - 10.6 + dy]; // the near claw is held low, the far one high, so the face shows between them
       B.cap(sh0, el, 2.4, 2.2, sh(col, -0.65)); B.cap(el, wr, 2.2, 2.4, sh(col, -0.65)); B.seg(sh0, el, 1.8, 1.6, col, near); B.seg(el, wr, 1.7, 1.9, col, near); B.vol(el[0], el[1], 1.9, 1.8, 0, col, { lo: -0.3, hi: near ? 0.2 : 0 });
       erB(g, wr[0] + 3, wr[1], 5.1, 3.8, -0.15, sh(col, -0.65)); B.vol(wr[0] + 3, wr[1], 4.6, 3.3, -0.15, col, { lo: -0.36, hi: near ? 0.2 : 0.08 }); // the swollen hand of the claw
       if (near) erB(g, wr[0] + 2.2, wr[1] - 1.6, 2.4, 0.9, -0.15, edge);
@@ -1044,10 +1024,10 @@
       P.p([[wr[0] + 5, wr[1] + 0.8], [wr[0] + 8, wr[1] + 0.8 + gape * 2], [wr[0] + 11.4, wr[1] - 0.2 + gape * 3.4], [wr[0] + 8.6, wr[1] + 2.4 + gape * 2.6], [wr[0] + 5, wr[1] + 2.8]], sh(col, -0.22)); // movable finger
       for (let i = 0; i < 3; i++) P.px(wr[0] + 7.4 + i * 1.3, wr[1] - 0.9 - gape * (0.6 + i * 0.5), near ? '#e8dcc0' : sh('#e8dcc0', -0.3)); }; // serrated inner edge
     claw(-1.2, dk, false);
-    legs(shell, true);
+    legs(shell, true); head();
     claw(1, shell, true);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    return frame(fin(c, 361 + T + (pose.walk || 0) + (pose.atk || 0) * 3 + (sting ? 7 : 0)), 30 * k, gy * k, (gy - 6) * k, 46 * k, (by - 2) * k, 7 * k);
+    return frame(fin(c, 361 + T + (pose.walk || 0) + (pose.atk || 0) * 3 + (sting ? 7 : 0)), 30 * k, gy * k, (gy - 6) * k, (49.6 + ox) * k, (by - 2.6) * k, 6 * k);
   }
   A.register('beast_scorpion', (p, t) => scorpion(p, t), { atkVars: ['tail'] });
 

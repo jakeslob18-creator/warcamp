@@ -211,25 +211,28 @@
   // ================================================================ SPIDERLINGS
   // small and quick: a round abdomen with the queen's mark (green-striped and venomous at T2, crimson and gold at T3)
   function spiderling(pose, T) {
-    const k = K * 0.95, [c, g] = A.canvas(Math.ceil(24 * k), Math.ceil(15 * k)), P = A.pen(g); g.scale(k, k);
-    const ph = (pose.walk || 0) * PI / 2, atk = pose.atk || 0, gy = 13.5, by = 8.6 - (atk === 1 ? 1 : 0) - Math.abs(Math.sin(ph)) * 0.4, lx = atk === 2 ? 1.6 : 0;
-    const body = T === 1 ? '#2a2030' : T === 2 ? '#222a24' : '#22182a', dk = sh(body, -0.4), lt = sh(body, 0.35);
-    const mark = T === 1 ? '#c42430' : T === 2 ? '#8aff4a' : '#e4283c', eye = T === 2 ? '#c8ff6a' : '#ff4a4a';
-    const bx = 12 + lx, FOOT = [9.5, 5, -5, -9.5];
-    const leg = (i, near) => { const p = ph + (i % 2) * PI + (near ? 0 : PI), st = Math.sin(p) * 1.6, up = Math.max(0, Math.cos(p)) * 1.3, raise = atk === 1 && i === 0 ? 3 : 0;
-      const hx = bx + 1 - i * 0.8, hy = by, fx = bx + FOOT[i] * (near ? 1 : 0.82) + st, fy = gy - (near ? 0.3 : 1.2) - up - raise, kx = lerp(hx, fx, 0.42), ky = by - 4.8 - (near ? 0 : 0.6) - raise * 0.6;
-      P.l(hx, hy, kx, ky, near ? 0.9 : 0.75, near ? lt : dk); P.l(kx, ky, fx, fy, near ? 0.75 : 0.65, near ? lt : dk); };
+    const k = K * 1.04, [c, g] = A.canvas(Math.ceil(26 * k), Math.ceil(17 * k)), P = A.pen(g), B = A.beastKit(P, g); g.scale(k, k);
+    const ph = (pose.walk || 0) * PI / 2, atk = pose.atk || 0, gy = 15.4, by = 10.2 - (atk === 1 ? 1 : 0) - Math.abs(Math.sin(ph)) * 0.4, lx = atk === 2 ? 1.6 : 0;
+    const body = T === 1 ? '#40324a' : T === 2 ? '#34443a' : '#3a2840', dk = sh(body, -0.45), out = sh(body, -0.72), legN = sh(body, 0.3), legF = sh(body, -0.3);
+    const mark = T === 1 ? '#d42c38' : T === 2 ? '#8aff4a' : '#f0304a', eye = T === 2 ? '#c8ff6a' : '#ff5a4a';
+    const bx = 13 + lx, FOOT = [9.2, 5.2, -4.6, -9.4], KN = [5, 3, -2.8, -5.2];
+    const leg = (i, near) => { const p = ph + (i % 2) * PI + (near ? 0 : PI), st = Math.sin(p) * 1.4, up = Math.max(0, Math.cos(p)) * 1.2, raise = atk === 1 && i === 0 ? 3.4 : 0, f = near ? 1 : 0.84, col = near ? legN : legF;
+      const h0 = [bx + 1.2 - i * 0.7, by - 0.2], kn = [bx + KN[i] * f + st * 0.3 + (near ? 0 : 0.8), by - 5 - (near ? 0 : 0.7) - raise * 0.6], ft = [bx + FOOT[i] * f + st, gy - (near ? 0.3 : 1) - up - raise];
+      if (near) { B.cap(h0, kn, 0.95, 0.9, out); B.cap(kn, ft, 0.9, 0.6, out); } B.cap(h0, kn, near ? 0.55 : 0.5, 0.5, col); B.cap(kn, ft, near ? 0.5 : 0.45, 0.3, sh(col, -0.15)); if (near) P.px(kn[0], kn[1] - 0.3, T === 2 ? mark : sh(col, 0.4)); };
     for (let i = 0; i < 4; i++) leg(i, false);
-    P.e(bx - 4.2, by - 0.8, 3.7, 3, dk); P.e(bx - 4.4, by - 1, 3.2, 2.5, body); P.e(bx - 5, by - 2.4, 1.8, 0.8, lt); // abdomen
-    if (T === 2) { P.l(bx - 7.4, by - 1.6, bx - 2.6, by - 2.2, 0.8, mark); P.l(bx - 7, by + 0.2, bx - 2.4, by - 0.2, 0.7, mark); }
-    else { P.p([[bx - 5.6, by - 2.2], [bx - 4.4, by - 0.8], [bx - 5.6, by + 0.6], [bx - 6.8, by - 0.8]], mark); if (T === 3) P.px(bx - 5.6, by - 0.8, '#f2c44a'); }
-    P.e(bx + 1, by - 0.4, 2.3, 1.9, dk); P.e(bx + 0.9, by - 0.6, 1.9, 1.5, body); P.e(bx + 0.4, by - 1.7, 1.3, 0.6, lt); // carapace + head
-    const fo = atk === 1 ? 0.8 : 0; P.l(bx + 3, by + 0.6, bx + 3.6 + fo, by + 2.2, 0.8, '#e8dcc4'); // fangs
-    for (let i = 0; i < 4; i++) leg(i, true);
+    // the abdomen: a fat glossy bead with the queen's mark
+    const ax = bx - 5, ay = by - 1.2; P.e(ax, ay, 4.7, 4, out); B.vol(ax, ay, 4.2, 3.5, -0.12, body, { lo: -0.42, hi: 0.26 });
+    if (T === 2) for (const [a, b2] of [[-1.2, -1.6], [0.6, 0.2]]) P.l(ax - 2.8, ay + a, ax + 2.4, ay + b2, 0.9, mark); else { P.p([[ax - 0.2, ay - 1.9], [ax + 1.4, ay - 0.1], [ax - 0.2, ay + 1.7], [ax - 1.8, ay - 0.1]], sh(mark, -0.4)); P.p([[ax - 0.2, ay - 1.3], [ax + 0.8, ay - 0.1], [ax - 0.2, ay + 1.1], [ax - 1.2, ay - 0.1]], mark); if (T === 3) P.px(ax - 0.2, ay - 0.1, '#ffd86a'); }
+    B.tufts([[ax - 3.4, ay - 1.6, -2.7, 1.1], [ax - 2, ay - 2.9, -2.2, 1.1], [ax + 0.4, ay - 3.3, -1.7, 1]], dk, 0.4);
+    leg(3, true); leg(2, true); leg(1, true);
+    // a big-eyed head on the hard shield, little fangs under it (drawn before the front leg only)
+    P.e(bx + 1.4, by - 0.4, 3.1, 2.6, out); B.vol(bx + 1.3, by - 0.5, 2.7, 2.2, 0.05, sh(body, 0.08), { lo: -0.4, hi: 0.26 });
+    const fo = atk === 1 ? 0.9 : 0; for (const q of [2, 3.3]) { P.l(bx + q, by + 1, bx + q + 0.4 + fo * 0.5, by + 2.7 + fo * 0.3, 0.95, '#efe4cc'); }
+    leg(0, true);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    fin(c, 911 + T + (pose.walk || 0) + atk * 3, 0.08, 0.08);
-    { const g2 = c.getContext('2d'); g2.fillStyle = eye; g2.fillRect(Math.round((bx + 2.6) * k), Math.round((by - 1.6) * k), Math.max(1, Math.round(k * 0.8)), 1); g2.fillRect(Math.round((bx + 1.8) * k), Math.round((by - 2.1) * k), 1, 1); }
-    return frame(c, bx * k - 1, gy * k, (gy - by + 4) * k, (bx + 2) * k, (by - 1) * k, 2.4 * k);
+    fin(c, 911 + T + (pose.walk || 0) + atk * 3, 0.06, 0.08);
+    { const E = (x, y, w, col) => { g.fillStyle = col; g.fillRect(Math.round((bx + x) * k), Math.round((by + y) * k), w, w); }; E(2.2, -1.1, 2, '#120a10'); E(0.9, -1.2, 2, '#120a10'); E(2.7, -1.1, 1, eye); E(1.4, -1.2, 1, eye); E(1.9, -2.2, 1, eye); }
+    return frame(c, bx * k - 1, gy * k, (gy - by + 5) * k, (bx + 1.6) * k, (by - 0.8) * k, 3 * k);
   }
   A.register('beast_spiderling', (p, t) => spiderling(p, t));
 
