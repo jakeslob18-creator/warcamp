@@ -147,6 +147,7 @@
       c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.35 * open; c.fillStyle = '#ffc860'; c.beginPath(); c.ellipse(cx, y - 3 * S, 11 * S, 4 * S, 0, 0, 7); c.fill(); }
     else { c.drawImage(A.body, x, y, 24 * S, 12 * S); c.drawImage(A.lid, x, y - 7 * S, 24 * S, 8 * S); }
     c.restore(); };
+  G.drawTreasureChest = drawChest; // (the supply cache in ui.js opens the same chest)
   // the trove's heap of coins: a mound (behind the chests) and a spill of loose coins over their feet (front)
   const drawHoard = (c, cx, y, t, front) => {
     if (!front) {

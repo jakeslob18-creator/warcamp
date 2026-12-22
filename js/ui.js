@@ -697,7 +697,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.19', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.19.1', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => { RN.load(); G.resume(); }, { size: 15 });
@@ -707,7 +707,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 96 : row.length > 2 ? 108 : 118, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.19', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.19.1', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -1026,7 +1026,9 @@ G.midBlock = (c, fn, h = 360) => {
 // ---------- treasure event ----------
 G.EventScene = (o = {}) => {
   G.townMusic();
-  const ev = RN.rollEvent(); let open = false, ot = 0, pick = null;
+  const ev = RN.rollEvent(); let open = false, ot = 0, pick = null, taken = false; G.handSel = null;
+  // no room for any of what's on offer (spell slots or the hand full): the hand strip comes up so you can sell one
+  const full = () => open && !taken && (ev.type === 'scroll' || ev.type === 'card') && (ev.type === 'scroll' ? ev.options : [ev.card]).every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd)));
   const mst = o.mimic && G.Mimic ? { open: false, ot: 0 } : null; // the chest is a mimic: js/mimic.js draws it and springs the fight
   const back = () => G.go(G.MapScene());
   return {
@@ -1035,23 +1037,29 @@ G.EventScene = (o = {}) => {
       if (G.envBackdrop) G.envBackdrop(c, t, 'cache:' + RN.s.node); else { const B = G.BIOMES[RN.s.stage]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); } // (the land you're in, dimmed)
       const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 30, 5, G.W / 2, G.H / 2 - 30, 260); gr.addColorStop(0, 'rgba(255,210,120,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
       G.midBlock(c, () => this.body(c, t));
+      if (!mst && full()) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); // your spells (or units) are full: sell one here to make room
     },
     body(c, t) {
       if (mst) return G.Mimic.chestBody(c, t, mst);
       G.txt(c, 'Abandoned Supply Cache', G.W / 2, 26, '#fff', 18, 'center', true, true);
-      const sh = !open ? Math.sin(t * 8) * 1.5 : 0, s = 6;
-      c.drawImage(G.icons.chest, G.W / 2 - 8 * s + sh, 56 - (open ? Math.min(10, ot * 40) : 0), 16 * s, 16 * s);
+      const F = full(), sh = !open ? Math.sin(t * 8) * 0.8 : 0;
+      // the same chest the treasure screens open (js/treasure.js); while the hand strip is up everything sits higher and smaller
+      if (G.drawTreasureChest) G.drawTreasureChest(c, 0, G.W / 2, F ? 96 : 140, F ? 3 : 4, open ? Math.min(1, ot * 3) : 0, sh);
+      else { const s = 6; c.drawImage(G.icons.chest, G.W / 2 - 8 * s + sh, 56 - (open ? Math.min(10, ot * 40) : 0), 16 * s, 16 * s); }
       if (!open) { G.txt(c, 'Tap to open', G.W / 2, 172, '#ffd23a', 14, 'center'); G.hit(G.W / 2 - 60, 50, 120, 120, { click: () => { open = true; G.Sfx.play('pack'); if (ev.type === 'gold') { RN.s.money += ev.amount; G.Sfx.play('coin'); } if (ev.type === 'gem') { RN.s.gems.push(ev.rarity); G.Sfx.play('gem'); } if (ev.extraGold) { RN.s.money += ev.extraGold; G.Sfx.play('cashTotal'); } RN.save(); } }); return; }
       if (ev.extraGold && ev.type !== 'gold') G.txt(c, `Treasure Map: +$${ev.extraGold}`, G.W / 2, 146, '#ffd23a', 12, 'center');
       if (ev.type === 'gold') { G.txt(c, `+$${ev.amount} gold`, G.W / 2, 180, '#ffd23a', 20, 'center', true, true); G.button(c, 'Onward', G.W / 2 - 60, 216, 120, 28, '#3d8b4a', back, { size: 13 }); }
       if (ev.type === 'gem') { const pz = ev.rarity === 'prismatic'; G.drawGem(c, ev.rarity, G.W / 2 - 18, 158, 36, t); G.txt(c, `${G.gemInfo(ev.rarity).name} Gemstone`, G.W / 2, 208, G.gemInfo(ev.rarity).color, 15, 'center', true, true); G.txt(c, pz ? 'A rare find: evolves one unit of any rarity a tier. Tap it in your hand to use.' : 'Evolves one unit of that rarity a tier. Tap it in your hand to use.', G.W / 2, 228, '#e0d8ea', 11, 'center'); G.button(c, 'Onward', G.W / 2 - 60, 246, 120, 28, '#3d8b4a', back, { size: 13 }); }
       if (ev.type === 'scroll' || ev.type === 'card') {
         const opts = ev.type === 'scroll' ? ev.options : [ev.card];
-        G.txt(c, ev.type === 'scroll' ? 'Ancient scrolls: learn one spell' : 'A lone mercenary offers to join', G.W / 2, 168, '#e0d8ea', 12, 'center');
-        opts.forEach((cd, i) => { const x = G.W / 2 - (opts.length * 80) / 2 + i * 80 + 4, y = 182; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd });
+        const ly = F ? 108 : 162, cy = F ? 130 : 188, by = F ? 236 : 300; // (with the hand strip up: above it; the line sits clear of a picked card's lift and crest)
+        if (F) G.txt(c, ev.type === 'scroll' ? 'Spell slots full: sell a spell below, then learn one' : 'Hand full: sell a card below, then take him on', G.W / 2, ly, '#ffb070', 12, 'center');
+        else G.txt(c, ev.type === 'scroll' ? 'Ancient scrolls: learn one spell' : 'A lone mercenary offers to join', G.W / 2, ly, '#e0d8ea', 12, 'center');
+        opts.forEach((cd, i) => { const x = G.W / 2 - (opts.length * 80) / 2 + i * 80 + 4, y = cy; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = cd; G.Sfx.play('cardSelect'); } }); });
-        if (pick) G.button(c, 'Take', G.W / 2 - 55, 300, 110, 26, '#3d8b4a', () => { const r = RN.addCard(pick); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 13 });
-        G.button(c, 'Leave it', G.W - 132, 300, 110, 26, '#7a4a3a', back, { size: 12 });
+        if (pick) G.button(c, 'Take', G.W / 2 - 55, by, 110, 26, '#3d8b4a', () => { const r = RN.addCard(pick); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); return; } taken = true; G.handSel = null; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 13 });
+        if (F) G.button(c, 'Leave it', G.W - 118, 8, 106, 26, '#7a4a3a', back, { size: 12 }); // (the hand strip is up: Leave goes to the top corner)
+        else G.button(c, 'Leave it', G.W - 132, by, 110, 26, '#7a4a3a', back, { size: 12 });
       }
     },
   };

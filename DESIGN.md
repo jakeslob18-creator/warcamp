@@ -530,6 +530,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - BALANCE-3: Brain Crawler, Dire Wolves, Imp and Giant Rats trimmed back into their rarity bands after the rework (tier multipliers only; BALANCE_NOTES.md). Assassin-stacked teams stay fragile (no frontline); run bands within noise.
 - Service worker: game scripts are cached under the exact `?v=` URLs index.html asks for and served cache-first (a versioned URL never changes), so launches after the first make no network round trip for scripts; index.html is still revalidated, so updates arrive as before.
 
+## v0.9.19.1
+
+- Abandoned Supply Cache: opens the same pixel chest as the treasure screens (`G.drawTreasureChest`, lid swinging back) instead of the old map icon. When nothing on offer fits (spell slots full, or the hand full for the mercenary), the hand strip comes up so you can sell a card right there (it was a dead end: Take only said "Spell slots full"); the chest, cards and Take move up above it, the line reads "Spell slots full: sell a spell below, then learn one", and Leave it goes to the top corner. The offer line now sits clear of a picked card's lift.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
