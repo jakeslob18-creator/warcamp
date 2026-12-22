@@ -128,14 +128,17 @@
     army() {
       const mode = G.Treasure && G.Treasure.fightMode ? G.Treasure.fightMode() : null, base = G.Mimic.denArmy();
       if (!mode) return base;
-      const M = G.Mimic, st = G.Run.s.stage, tier = M.tier(st), w = Math.min(2, Math.floor(st / 3)), D = totals(base), body = (id, uid, x, y) => ({ card: { id, kind: 'unit', tier, boss: true, uid }, x, y });
+      const M = G.Mimic, st = G.Run.s.stage, tier = M.tier(st), w = st ? Math.min(3, 1 + Math.floor(st / 3)) : 0, D = totals(base), body = (id, uid, x, y) => ({ card: { id, kind: 'unit', tier, boss: true, uid }, x, y });
       const army = mode === 'lone' ? [body(M.loneId, 'm0', 470, 146)] : ROOM.map((k, i) => body(CHESTS[k], 'm' + i, i === 1 ? 500 : 466, 146 + (i - 1) * 62)); // (the trove's order, from the top of the field down, the gilded one a little behind)
       // so few bodies share the den's whole health; their bites grow only with the root of its damage (one huge bite a second would just overkill)
       const n = army.length, H = (n > 1 ? M.SWARM_H : M.LONE_H)[w] * D.ehp / n, B = (n > 1 ? M.SWARM_A : M.LONE_A)[w] * Math.sqrt(D.dps / n * M.BITE * G.tierStats(G.UNITS.mimic_big, tier).atk);
       for (const e of army) { const t = totals([e]); e.card.alphaHp = H / t.ehp; e.card.alphaAtk = B / t.dps; }
       return army;
     },
-    LONE_H: [0.85, 1, 1.1], LONE_A: [1, 1, 1], SWARM_H: [0.65, 0.95, 1.15], SWARM_A: [0.55, 0.78, 0.8], BITE: 0.92, // per world: how much of the den's health they share, how hard each bites (tuned with work/mimic3/sim.js)
+    // stage 1-1, then the rest of world 1, world 2, world 3: how much of the den's health they share, how hard each bites (tuned with
+    // work/mimic3/simf.js for a team size of 6 + 2 a stage: a typical warband beats the lone one or the three about 5-8 times in 10 in
+    // world 1 and 9 in 10 after it, as before the team size came down)
+    LONE_H: [0.85, 0.68, 0.68, 0.95], LONE_A: [1, 0.78, 0.78, 0.92], SWARM_H: [0.65, 0.55, 0.55, 0.78], SWARM_A: [0.55, 0.52, 0.52, 0.65], BITE: 0.92,
     // the den's strength, with mimics in place of beasts: each card is scaled to a beast the den could have rolled
     denArmy() {
       const RN = G.Run, st = RN.s.stage, rar = G.tameRarity(st), S = G.BEAST_DEN.stages, [tier, n, escT, aHp, aAtk] = S[Math.min(S.length - 1, st)];

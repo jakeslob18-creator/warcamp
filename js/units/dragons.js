@@ -71,7 +71,9 @@
     const seen = new Set(), pr = [], pg = [], pb = []; const addP = (v) => { if (!v) return; const key = (v[0] << 16) | (v[1] << 8) | v[2]; if (seen.has(key)) return; seen.add(key); pr.push(v[0]); pg.push(v[1]); pb.push(v[2]); };
     for (const s2 of used) addP(parseC(s2)); for (const s2 of extra || []) addP(A.hex(s2));
     const np = pr.length; SNAP.fill(-1); const Aa = new Uint8Array(w * h);
+    const keep = used.keep; // (colours set in whole pixels: kept as they are, and out of the palette the rest is snapped to)
     for (let i = 0; i < w * h; i++) { const j = i * 4; if (d[j + 3] <= 110) { d[j + 3] = 0; continue; } Aa[i] = 1; d[j + 3] = 255; if (!np) continue;
+      if (keep) { const e = keep.get((d[j] << 16) | (d[j + 1] << 8) | (d[j + 2] & 252)); if (e) { d[j] = e[0]; d[j + 1] = e[1]; d[j + 2] = e[2]; continue; } }
       const key = ((d[j] >> 3) << 10) | ((d[j + 1] >> 3) << 5) | (d[j + 2] >> 3); let q = SNAP[key];
       if (q < 0) { let best = 1e9; const r0 = (d[j] & 248) + 4, g0 = (d[j + 1] & 248) + 4, b0 = (d[j + 2] & 248) + 4; for (let k2 = 0; k2 < np; k2++) { const dr = pr[k2] - r0, dg = pg[k2] - g0, db = pb[k2] - b0, e = dr * dr * 2 + dg * dg * 4 + db * db * 3; if (e < best) { best = e; q = k2; } } SNAP[key] = q; }
       d[j] = pr[q]; d[j + 1] = pg[q]; d[j + 2] = pb[q]; }
@@ -285,6 +287,7 @@
     blue:  { body: '#2c5cb8', belly: '#d6cc8a', mem: '#9a9058', memL: '#d0c688', horn: '#eceaf2', eye: '#fff06a', glow: '#7ad8ff', claw: '#eceaf2', type: 'lightning', boneIn: '#e6dcae', bone: '#2e58a8', spots: '#6a5e34', tear: 0.15 },
     black: { body: '#2c3034', belly: '#bea450', mem: '#34403c', memL: '#5a6c62', horn: '#cfc4a4', eye: '#a6ff3a', glow: '#8cff2a', claw: '#d8cfb0', type: 'acid', boneIn: '#94845f', bone: '#34383c', tear: 0.9 },
   };
+  const BONE = ['#45483a', '#83846a', '#bdb693', '#e6e0c2']; // the black's bones: aged ivory, grey-green in the shade
   // design-space scale per tier (wyrmling ≈ horse, young ≈ elephant, adult = old Elder Stormscale size)
   const DK = [0.31, 0.56, 1.0];
 
@@ -296,7 +299,7 @@
     // room over the back, and under the feet, for the beating wings (a flyer's canvas only; the anchor moves with it)
     const OY = flying && hasWings ? Math.max(26, Math.ceil(70 * wingS - 34)) : 26, UY = flying && hasWings ? Math.max(0, Math.ceil(54 * wingS - 54)) : 0;
     const W = Math.ceil(170 * k), H = Math.ceil((112 + OY + UY) * k);
-    const [c, g] = A.canvas(W, H), used = trackColours(g), P = A.pen(g); g.scale(k, k); g.translate(0, OY);
+    const [c, g] = A.canvas(W, H), used = trackColours(g), P = A.pen(g); g.scale(k, k); g.translate(0, OY); let rake = null; const M0 = CPR.getTransform.call(g);
     const ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), sw2 = Math.cos(ph * Math.PI / 2), MV = o.move ? o.move(pose, tier) : null, GA = !flying && G.Gait && G.Gait[o.frontLegs === false ? 'two' : 'four'](pose, { k, A: MV ? 11 : 10, up: 6.5, leg: 26, cad: MV ? 1.1 : 0.9, dMax: 0.62, bob: MV ? 3 : 2.4, n: -11, f: -14, hn: -11, hf: -14, fn: 21, ff: 18, L: [16, 18, 20][T - 1], fc: 3, z: 6, kind: 'talon' }); // (GA: walking, js/gait.js)
     if (GA && MV) { MV.legs = [GA.hn, GA.fn, GA.hf, GA.ff].map((F) => F.x / 8); MV.lift = [GA.hn, GA.fn, GA.hf, GA.ff].map((F) => -F.y); MV.by = 1.2 - GA.bob; if (GA.run) MV.pitch = -0.05 * GA.pitch; } // (o.move: a mount's own way of going: { by, hx, hy, pitch, tail, legs, lift })
     // attack variant (ground): 'claw' = the near foreleg rears up then rakes down (a tail smack turns the whole body instead: js/battle.js tailTurn)
@@ -420,7 +423,7 @@
       const ridge = (f) => { const path = []; for (let i = Math.round(N * f); i >= 1; i--) { const [, , nx, ny] = back(i), r = (9 - 7.4 * i / N) * chub * 0.75; path.push([pts[i][0] + nx * r, pts[i][1] + ny * r]); } return path; };
       if (color === 'green') fin(ridge(0.84), (q) => (2 + T * 1.6) * (0.35 + 0.65 * q), SH(pal.memL, 0.32));
       else if (color === 'white') iceRidge(ridge(0.84), (q) => (1.8 + T * 1.3) * (0.4 + 0.6 * q));
-      else { const n = [4, 6, 9][T - 1], f = color === 'drake' ? 0.66 : color === 'black' ? 0.58 : 0.8; // (their last stretch carries the thagomizer)
+      else { const n = [4, 6, 9][T - 1], f = color === 'drake' ? 0.66 : 0.8; // (their last stretch carries the thagomizer)
         for (let i = 0; i < n; i++) { const j = Math.round(2 + i * (N * f - 2) / n), p = pts[j], r = (9 - 7 * j / N) * chub * 0.7, [tx, ty, nx, ny] = back(j), len = 2.5 + (T - 1) + px * 0.8, bx2 = p[0] + nx * r, by2 = p[1] + ny * r;
           P.p([[bx2 - tx * 1.8, by2 - ty * 1.8], [bx2 + nx * len - tx * len * 0.3, by2 + ny * len - ty * len * 0.3], [bx2 + tx * 1.6, by2 + ty * 1.6]], SH(pal.horn, -0.1)); } }
     }
@@ -524,14 +527,14 @@
     const footed = (F0, l, o2) => { l.toes = toesOf(l); l.f = F0.tube('leg', l.toes.length && l.claws === 'foot' ? l.pts.slice(0, -1) : l.pts, o2); for (const t of l.toes) t.f = F0.tube('toe', t.p, { k: 0.8, kh: 0.9, z: (o2 ? 2.4 : 0) + 0.6, n: 3 }); };
     // a hooked claw, set in whole pixels so it stays crisp at any size: it springs up off the knuckle, then bends over to its point
     const claw = (t, ct, ring) => { const m = CPR.getTransform.call(g), [x, y, e] = t.p[t.p.length - 1], n = 14, C = [], w = Math.max(e * 0.92 * k, 0.95), L = t.L * k, tr = Math.atan2(m.b, m.a), up = Math.abs(Math.cos(t.a)) > 0.75 ? e * 0.2 * k : 0; let cx = m.a * (x - Math.cos(t.a) * e * 0.2) + m.c * (y - Math.sin(t.a) * e * 0.2) + m.e, cy = m.b * x + m.d * y + m.f - up;
-      for (let i = 0; i <= n; i++) { const q = i / n, a = t.a + tr - t.h * 0.5 + t.h * 1.1 * q; C.push([cx, cy, w * Math.pow(1 - q, t.pow || 0.6), a]); cx += Math.cos(a) * L / n; cy += Math.sin(a) * L / n; }
+      for (let i = 0; i <= n; i++) { const q = i / n, a = t.a + tr - t.h * 0.5 + t.h * 1.1 * q; C.push([cx, cy, w * Math.pow(1 - q, t.pow || 0.6), a]); cx += Math.cos(a) * L / n; cy += Math.sin(a) * L / n; } t.tip = C[n];
       const xs = C.map((q) => q[0]), ys = C.map((q) => q[1]), x0 = Math.floor(Math.min(...xs) - w - 2), x1 = Math.ceil(Math.max(...xs) + w + 2), y0 = Math.floor(Math.min(...ys) - w - 2), y1 = Math.ceil(Math.max(...ys) + w + 2), put = [], rim = [], Yg = t.floor == null ? 1e9 : Math.round(m.b * x + m.d * t.floor + m.f);
       for (let Y = y0; Y <= Math.min(y1, Yg - 1); Y++) for (let X = x0; X <= x1; X++) { let b = 9, v = 0, q0 = 0; for (let i = 0; i <= n; i++) { const q = C[i], dx = X + 0.5 - q[0], dy = Y + 0.5 - q[1], d = Math.hypot(dx, dy) - Math.max(0.52, q[2]); if (d < b) { b = d; v = (-Math.sin(q[3]) * dx + Math.cos(q[3]) * dy) / Math.max(0.6, q[2]); q0 = i / n; } } if (b <= 0) put.push([X, Y, (t.root && q0 < (t.dark || 0.26) ? t.root : ct)[v * (Math.cos(t.a) < 0 ? -1 : 1) < -0.35 ? 3 : v * (Math.cos(t.a) < 0 ? -1 : 1) > 0.45 && q0 < 0.85 ? 1 : 2]]); else if (b < 1) rim.push([X, Y]); }
       g.save(); CPR.setTransform.call(g, 1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = ring; for (const [X, Y] of rim) g.fillRect(X, Y, 1, 1); g.globalCompositeOperation = 'source-over'; for (const [X, Y, c] of put) { g.fillStyle = c; g.fillRect(X, Y, 1, 1); } g.restore(); };
     // the toes are put on from the far one to the near one, each with a soft crease round it where it lies over the next
     function paws(l, far, F0, bits, LY) { const c0 = color === 'white' ? '#8ba4ba' : pal.claw, cl = far ? SH(c0, -0.4) : c0, ct = tones(cl), px = 1 / k, col = far ? farC : body, crease = c32(tones(col)[px > 1.1 ? 1 : 0]), ring = px > 1.1 ? tones(col)[0] : mixC(olOf(cl), tones(col)[0], 0.45);
       if (l.toes.length) { for (const t of l.toes) { if (LY) A.part(g, LY[0], Object.assign({}, LY[1], { zp: t.z * 2.4 * k })); const at = (i) => F0.idx(t.f, i); F0.stamp((i) => { const j = at(i); return j >= 0 && t.f.sd[j] >= 0 && t.f.sd[j] < 1.1 && t.f.S[j] > 3 ? crease : false; }, 0, 'source-atop'); F0.stamp((i) => { const j = at(i); return j >= 0 && t.f.sd[j] < 0 && t.f.S[j] > 1; }, bits); claw(t, ct, ring); }
-        if (l.claws === 'rake' && pose.atk !== 1) { const [x, y] = l.pts[l.pts.length - 1]; for (let i = 0; i < 3; i++) P.l(x + 12 + i * 2, y - 8 + i * 4, x + 18 + i * 2, y - 3 + i * 4, 0.8, 'rgba(255,255,255,0.55)'); } // the rake's swish
+        if (l.claws === 'rake') { const m = CPR.getTransform.call(g), [x, y] = l.pts[0], X0 = Math.round(M0.a * bx + M0.e), Y0 = Math.round(M0.d * gy0 + M0.f); rake = { k: pose.atk === 1 ? 3 : 5, root: [m.a * x + m.c * y + m.e - X0, m.b * x + m.d * y + m.f - Y0], tips: l.toes.slice(0, 3).map((t) => [t.tip[0] - X0, t.tip[1] - Y0]), w: T }; } // where its three front claws end, px from the feet: js/fx.js drawRake draws their strokes
         return; }
       // a wyrmling's foot is set pixel by pixel: at this size a claw is one or two of them, and they must stay apart
       const gy = gy0 - (l.up || 0), fx = l.fx, toe = SH(col, -0.42), m = CPR.getTransform.call(g), X = (x, y) => Math.round(m.a * x + m.c * y + m.e), Y = (x, y) => Math.round(m.b * x + m.d * y + m.f), st = Math.max(2, Math.round(2.6 * k)) + (T > 1 ? 1 : 0), cw = Math.max(1, Math.round(1.7 * k)) + (T > 1 ? 1 : 0), x0 = X(fx + 7.4, gy) - st * 2 + (T > 1 ? 1 : 0), yb = Y(fx + 6, gy - 0.4), put = (x, y, w, c) => { g.fillStyle = c; g.fillRect(x, y, w, 1); };
@@ -598,6 +601,12 @@
       g.strokeStyle = DK_A(0.6); g.beginPath(); g.moveTo(3, -0.4); g.quadraticCurveTo(9, -0.6, 14, -2.4); g.stroke(); // the cheekbone's shadow below the eye
       g.strokeStyle = LT_A(0.35); g.beginPath(); g.moveTo(10, -6.2); g.lineTo(22, -3.9); g.stroke(); // the lit bridge of the snout
       g.restore();
+      if (color === 'black') { // its horns swell where they settle into the skull: three heavy rings stepping down into the horn, held in a lip of small scales (put on before the brow and the eye, so they never hide them)
+        const w = hw * 1.3, d = Math.hypot(ram[1][0] - ram[0][0], ram[1][1] - ram[0][1]), ux = (ram[1][0] - ram[0][0]) / d, uy = (ram[1][1] - ram[0][1]) / d, t0 = w * 0.5, st = w * 0.8, rr = [1.34, 1.2, 1.08].map((q) => q * w), gr = tones(SH(hc, -0.28)), at = (t, e = 0) => [ram[0][0] + ux * t - uy * e, ram[0][1] + uy * t + ux * e];
+        const swell = (gg) => { for (let i = 0; i < 3; i++) for (let j = 0; j <= 4; j++) { const [x, y] = at(t0 + st * (i + j / 5)); for (let q = 0; q < 12; q++) { const a = (q + 0.5) * Math.PI / 6, X = x + Math.cos(a) * rr[i] * 1.02, Y = y + Math.sin(a) * rr[i] * 1.02; if (q) gg.lineTo(X, Y); else gg.moveTo(X, Y); } gg.closePath(); } }, ring = (i, dt, cc) => { const p = [-1, -0.5, 0, 0.5, 1].map((e) => at(t0 + st * i + dt + rr[i] * Math.sqrt(1 - e * e * 0.9), e * rr[i])); g.beginPath(); p.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = cc; g.lineWidth = 1.15 * hp; g.stroke(); };
+        A.part(g, 'horn', { z: 0.4 }); { const e = t0 + st * 2.6, a = at(e, -60), b = at(e, 60), b2 = at(e - 60, 60), a2 = at(e - 60, -60); g.save(); g.beginPath(); poly([a, b, b2, a2])(g); g.clip(); g.beginPath(); swell(g); g.lineWidth = 2.2 * hp; g.strokeStyle = gr[0]; g.stroke(); g.restore(); } /* (its line stops where it runs on into the horn) */ vol(g, swell, tones(hc), 0.8, null, true);
+        g.save(); g.beginPath(); swell(g); g.clip(); for (let i = 0; i < 3; i++) { if (T < 3 && i === 1) continue; ring(i, -w * 0.62, gr[1]); if (T > 2) ring(i, -w * 0.62 + 1.1 * hp, SH(hc, 0.35)); } g.restore(); A.part(g, 'head');
+        for (const [a, e] of [[-1.05, 0.44], [-0.45, 0.5], [0.15, 0.5], [0.75, 0.46]]) { const b = Math.atan2(-uy, -ux) + a, [x, y] = at(t0); vol(g, ell(x + Math.cos(b) * rr[0] * 0.98, y + Math.sin(b) * rr[0] * 0.98, Math.max(e * w, 0.9 * hp), Math.max(e * w, 0.9 * hp) * 0.86), tones(SH(body, 0.06)), 0.5, oc); } }
       // brow: an overhanging ridge, lit on top, shadowing the eye socket
       { const bm = tones(SH(body, 0.06)); vol(g, poly([[1.5, -8], [6, -8.4], [12.4, -6.6], [11.6, -4.9], [5, -5.6]]), [bm[1], bm[2], bm[2], bm[3]], 0.5); P.p([[3.2, -7], [6, -6.7], [12.8, -4.9], [12.4, -3.9], [6, -5.2], [3, -5.6]], mixC(oc, SH(body, -0.5), 0.35)); P.l(3.6, -7.4, 11.8, -6, hp, SH(body, 0.2)); }
       // upper teeth hanging below the lip, the front fang longest
@@ -644,6 +653,39 @@
       g.restore();
     }
 
+    // ---- the black's bones, grown out through the hide: a row of vertebrae from the nape to the spikes of the tail, each a chunky block
+    // with a spine on it (tallest over the shoulders), and ribs curving down from them over the flanks, thinning away into the scales
+    // before the belly. Set in whole pixels in a picture of their own (B): what lies on the hide is put into the hide's picture, so every
+    // part that is stamped from it carries its own share; the rest, standing clear of the back, is returned as a function that paints it
+    function boneBack(F, trunk, s0, sHip, sNeck, sEnd) {
+      const W1 = c.width, H1 = c.height, B = new Uint32Array(W1 * H1), col = (cc) => { const p = A.hex(cc); (used.keep = used.keep || new Map()).set((p[0] << 16) | (p[1] << 8) | (p[2] & 252), p); return c32(cc); }, BT = BONE.map(col), RIM = col(mixC(olOf(body), '#05060a', 0.4)), sink = [mixC(BONE[1], body, 0.35), mixC(BONE[1], body, 0.7)].map(col);
+      const hideAt = (x, y) => { const X = x - F.x, Y = y - F.y; if (X < 0 || Y < 0 || X >= F.w || Y >= F.h) return -1; const i = Y * F.w + X; return F.D[i] < 0 ? i : -1; };
+      // the trunk's line at s (design units from the tip of the tail): x, y, radius (canvas pixels), toward the head, the way out of the back
+      const pt = trunk.pts, sAtI = trunk.at, at = (s) => { let i = 1; while (i < sAtI.length - 1 && sAtI[i] < s) i++; const a = pt[i - 1], b = pt[i], f = Math.max(0, Math.min(1, (s - sAtI[i - 1]) / (sAtI[i] - sAtI[i - 1] || 1))), a2 = pt[Math.max(0, i - 3)], b2 = pt[Math.min(pt.length - 1, i + 2)], tx = b2[0] - a2[0], ty = b2[1] - a2[1], L = Math.hypot(tx, ty) || 1; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, tx / L, ty / L, ty / L, -tx / L]; };
+      // one bone: every pixel ok(x, y) picks inside a box, lit from the top left, a dark line round it where it lies over hide or another bone
+      const bone = (ok, x0, y0, x1, y1, tone, rim = true) => { x0 = Math.max(1, Math.floor(x0) - 1); y0 = Math.max(1, Math.floor(y0) - 1); x1 = Math.min(W1 - 2, Math.ceil(x1) + 1); y1 = Math.min(H1 - 2, Math.ceil(y1) + 1); const w = x1 - x0 + 1, h = y1 - y0 + 1; if (w < 1 || h < 1) return; const M = new Uint8Array(w * h), m = (x, y) => x >= 0 && y >= 0 && x < w && y < h && M[y * w + x];
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ok(x + x0 + 0.5, y + y0 + 0.5)) M[y * w + x] = 1;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = (y + y0) * W1 + x + x0; if (!m(x, y)) { if (rim && (m(x - 1, y) || m(x + 1, y) || m(x, y - 1) || m(x, y + 1)) && (B[j] || hideAt(x + x0, y + y0) >= 0)) B[j] = RIM; continue; }
+          const l = !m(x - 1, y) || !m(x, y - 1), d = !m(x + 1, y) || !m(x, y + 1); B[j] = tone(l && !d ? 3 : d && !l ? 1 : 2, x + x0, y + y0); } };
+      const area = (pg, tone, rim) => { const xs = pg.map((q) => q[0]), ys = pg.map((q) => q[1]); bone((x, y) => { let r = false; for (let i = 0, j = pg.length - 1; i < pg.length; j = i++) { const [a, b] = pg[i], [e, d] = pg[j]; if ((b > y) !== (d > y) && x < (e - a) * (y - b) / (d - b) + a) r = !r; } return r; }, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), tone, rim); };
+      const plain = (t) => BT[t];
+      // ribs first (the vertebrae sit on their roots): f where on the trunk, then down and back round the flank
+      const nR = [3, 4, 6][T - 1], gap = [10.5, 9.8, 7.6][T - 1], w0 = [1.6, 3.2, 4][T - 1], w1 = [1, 1.6, 1.7][T - 1], sR = sNeck + [2, 5, 7][T - 1];
+      for (let r = nR - 1; r >= 0; r--) { const s = sR - r * gap, len = [0.84, 0.98, 1.06, 1.06, 1, 0.9][r], C = [], n = 26; for (let i = 0; i <= n; i++) { const q = i / n, a = 0.3 + (1.86 * len - 0.3) * q, p = at(s - 5 * Math.sin(q * 2) - 2.5 * q), u = Math.cos(a) * p[2]; C.push([p[0] + p[5] * u, p[1] + p[6] * u, (w0 + (w1 - w0) * Math.pow(q, 0.8)) / 2, q]); }
+        let v = 0; const near = (x, y) => { let b = 1e9; for (let i = 0; i <= n; i++) { const q = C[i], dx = x - q[0], dy = y - q[1], d = Math.sqrt(dx * dx + dy * dy) - q[2]; if (d < b) { b = d; v = q[3]; } } return b; }, xs = C.map((q) => q[0]), ys = C.map((q) => q[1]);
+        bone((x, y) => near(x, y) <= 0, Math.min(...xs) - 2, Math.min(...ys) - 2, Math.max(...xs) + 2, Math.max(...ys) + 2, (t, x, y) => { near(x + 0.5, y + 0.5); const q = v; return q > 0.94 ? sink[1] : q > 0.85 ? sink[t > 1 ? 0 : 1] : q > 0.68 ? BT[t > 2 ? 2 : 1] : BT[t]; }, true); }
+      // the vertebrae, tail to nape
+      const top = [3.2, 7.6, 13][T - 1], sp = [10, 7.4, 6.4][T - 1], sW = sNeck + 1, s1 = sEnd - 6; let e = 0;
+      for (let s = s0; s < s1; e++) { const f = s < sHip ? 0.2 + 0.28 * (s - s0) / (sHip - s0) : s < sW ? 0.48 + 0.52 * sstep(sHip, sW, s) : 1 - 0.68 * Math.pow((s - sW) / (s1 - sW), 0.8), size = 0.62 + 0.38 * Math.min(1, f * 1.5), [x, y, r, tx, ty, nx, ny] = at(s), ex = x + nx * (r - 0.6), ey = y + ny * (r - 0.6), hw = sp * k * 0.36 * size, h = top * f * (T === 3 ? (e % 2 ? 0.8 : 1.06) : 1), X = Math.round(ex), Y = Math.round(ey), Q = (u, v) => [X + tx * u + nx * v, Y + ty * u + ny * v];
+        if (T === 1) { area([Q(-1, -1.1), Q(1, -1.1), Q(1, 1), Q(-1, 1)], plain); if (h > 1.6) area([Q(-1, 0.6), Q(0.2, 0.6), Q(-0.6, h)], plain, false); }
+        else { const b = T === 3 ? 2.6 : 1.8, up = T === 3 ? 1.6 : 1.2; if (h > 2) area([Q(hw * 0.75, up - 1), Q(hw * 0.4 - h * 0.08, h * 0.5), Q(-h * 0.3, h + up), Q(-hw * 0.55 - h * 0.12, h * 0.45), Q(-hw * 0.7, up - 1)], plain); // the spine, laid back
+          area([Q(-hw, -b * 0.7), Q(-hw * 0.6, -b), Q(hw * 0.6, -b), Q(hw, -b * 0.7), Q(hw, up * 0.6), Q(hw * 0.6, up), Q(-hw * 0.6, up), Q(-hw, up * 0.6)], plain); }
+        s += sp * (0.72 + 0.28 * Math.min(1, f * 1.5)); }
+      // on the hide: never over the belly's plates, a leg past its shoulder, or the root of the wing
+      F.repaint((i, x, y) => { const v = B[y * W1 + x]; if (!v || F.base[i]) return 0; const q = F.groups[F.OW[i]]; if (q && q.name !== 'trunk') { const j = F.idx(q, i); if (q.name === 'toe' || (j >= 0 && q.S[j] > (q.name === 'wing' ? 3.5 : 10))) return 0; } return v; });
+      return () => { const [bc, bg] = scratch(W1, H1, 'bone'); bg.putImageData(new ImageData(new Uint8ClampedArray(B.buffer), W1, H1), 0, 0); g.save(); CPR.setTransform.call(g, 1, 0, 0, 1, 0, 0); CPR.drawImage.call(g, bc, 0, 0, W1, H1, 0, 0, W1, H1); g.restore(); };
+    }
+
     // ---------- compose: far wing, tail, far legs, body, neck, head, near legs, near wing ----------
     g.save(); g.translate(bx, by); g.rotate(tilt); g.translate(-bx, -by);
     if (hasWings) drawWing(-1);
@@ -673,17 +715,17 @@
       if (veinsOn) { const t3 = T === 3; vein([bx - 4, by - 9, bx + 26, by + 6], 78 + T, t3 ? (px > 1 ? 2 : 4) : 2); vein([bx - 20, by - 4, bx - 4, by + 18], 53 + T, t3 ? (px > 1 ? 2 : 3) : 1); vein([nx0, hy + 8, hx - 2, by], 91 + T, t3 ? 4 : 2); vein([bx - 56, by + 2, bx - 22, by + 14], 33 + T, t3 ? (px > 1 ? 2 : 4) : 2);
         const halo = mixC(SH(pal.glow, -0.45), body, 0.35), core = mixC(pal.glow, '#ffffff', 0.55); for (const l of lines) F.line(l, halo, true); for (const l of lines) F.line(l, pal.glow); for (const l of lines) for (let i = 2; i < l.length; i += 4) F.line([l[i], l[i]], core); }
       if (T >= 3 && o.scars !== false) { const R = RNG(5 + color.length), sc = mixC(body, '#ffebdc', 0.55); for (let i = 0; i < 4; i++) { let x = bx - 16 + R() * 34, y = by - 6 + R() * 14; const l = []; for (let st = 0; st < 6; st++) { l.push([x, y]); x += px; y += R() < 0.5 ? px : 0; } F.line(l, sc); } } } // pale battle scars
+    const bones = color === 'black' && !o.spine ? boneBack(F, trunk, sAt((TN - Math.round(TN * 0.6)) / 2), sHip, sNeck, sEnd) : null; // (before the parts are stamped: they lie in the hide's own picture)
     // which part of the body a pixel is: by how far along the trunk it lies (parts overlap a little, so each is round to its own end)
     const along = (a, b) => (i) => { if (F.D[i] >= 0) return false; const j = F.idx(trunk, i); return j >= 0 && trunk.sd[j] < 4 * k && trunk.S[j] >= a && trunk.S[j] <= b && !(wingRoot && trunk.sd[j] > 1 && F.inside(wingRoot, i)); }; // (the wing's own root goes with the wing)
     const inLeg = (l) => (i) => F.inside(l.f, i), ringOf = (l, colr) => (i) => { const j = F.idx(l.f, i); return j >= 0 && l.f.sd[j] >= 0 && l.f.sd[j] < 1.2 && l.f.S[j] > l.melt[1] - 2 ? colr : false; };
     const stampSkull = () => F.stamp((i) => { if (F.D[i] >= 0) return false; const a = F.idx(skull, i), b = F.idx(hinge, i); return (a >= 0 && skull.sd[a] < 1.5) || (b >= 0 && hinge.sd[b] < 1.5); }, 3);
     // the spine: over the hips, back and withers, up the top of the neck to the skull. Dorsal spikes (or the green's webbed fin) are
     // set on it, so they stay on the body in every pose: walking, flying, rearing, biting. Drawn before the hide: they grow out of it
-    A.part(g, 'spine'); if (o.spine) o.spine(g, P, hctx); else { tailCrest();
+    A.part(g, 'spine'); if (o.spine) o.spine(g, P, hctx); else if (bones) bones(); else { tailCrest();
     { const D3 = spline3(TK, 3), spine = []; let last = -9; for (let i = (iHip - 1) * 3; i < D3.length - 3; i++) { const s = trunk.at[i]; if (s - last < 2.8) continue; last = s; const a = D3[i - 1], b = D3[i + 1], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1, r = D3[i][2] - 1.8; spine.push([D3[i][0] + (ty / L) * r, D3[i][1] - (tx / L) * r]); }
       if (color === 'green') fin(spine, (q) => (3.6 + T * 2.2) * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, q * 1.15))), SH(pal.memL, 0.32));
       else if (color === 'white') iceRidge(spine, (q) => (3.2 + T * 2) * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, q * 1.1))));
-      else if (color === 'black') fin(spine, (q) => (3.2 + T * 2.4) * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, q * 1.1))), pal.memL); // a tattered dorsal sail
       else { const nSp = o.spikes || [4, 7, 10][T - 1];
         for (let i = 0; i < nSp; i++) {
           const t = nSp > 1 ? i / (nSp - 1) : 0.5, j = Math.max(1, Math.min(spine.length - 2, Math.round(t * (spine.length - 1)))), p = spine[j], a = spine[j - 1], b = spine[j + 1];
@@ -706,7 +748,7 @@
     if (o.postFinish) o.postFinish(c, k, OY);
     // face anchor for card close-ups (head centre in canvas px)
     const fxp = (hx + 8 * head) * k, fyp = (hy - 1 + OY) * k;
-    return frame(c, bx * k, (gy + OY) * k, (gy - 14) * k, { x: fxp, y: fyp, r: 14 * head * k });
+    const fr = frame(c, bx * k, (gy + OY) * k, (gy - 14) * k, { x: fxp, y: fyp, r: 14 * head * k }); if (rake) fr.rake = rake; return fr;
   }
   for (const col of Object.keys(DPAL)) {
     A.register('dragon_' + col, (pose, tier) => cached(`d|${col}|${tier}|${pose.walk || 0}|${pose.atk || 0}|${pose.wing || 0}|${pose.atkVar || ''}`, () => drawDragon(col, pose, tier, { shrink: G.artScale('dragon_' + col, tier) })), { fly: true, atkVars: ['claw'] });
@@ -1301,7 +1343,7 @@
   const HYDRA_HEADS = [3, 4, 5], HYDRA_KEYS = ['hydra', 'hydra_h1', 'hydra_h2', 'hydra_h3', 'hydra_h4', 'hydra_h5', 'hydra_h6', 'hydra_h7'];
   if (G.Turn) G.Turn.set(HYDRA_KEYS, { max: 80 });
   // how far its walk carries it (js/gait.js): each foot goes back 22 while it is down (0.66 of a step), two steps to a cycle of its 16 pictures
-  if (G.Gait) G.Gait.tune(HYDRA_KEYS, { live: (T) => { const k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), feet = []; for (const [x, off, z] of [[51, 0.25, -6], [88, 0, -6], [42, 0.75, 6], [80, 0.5, 6]]) for (const h of [0, 0.5]) feet.push({ c: (((1 - off) % 1) / 2 + h) % 1, x: (x + 11 + 3 - 62) * k, z: z * k, L: 17 * k, kind: 'talon' }); return { cyc: 2 * 22 / 0.66 * k, d: 0.33, feet }; } });
+  if (G.Gait) G.Gait.tune(HYDRA_KEYS, { live: (T) => { const k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), feet = []; for (const [x, off, z] of [[51, 0.25, -6], [88, 0, -6], [42, 0.75, 6], [80, 0.5, 6]]) for (const h of [0, 0.5]) feet.push({ c: (((1 - off) % 1) / 2 + h) % 1, x: (x + 11 + 3 - 62) * k, z: z * k, L: 17 * k, kind: 'talon', flat: 0.7 }); return { cyc: 2 * 22 / 0.66 * k, d: 0.33, feet }; } });
   const hydraFrame = (pose, tier, n) => cached(`h|${n}|${tier}|${hyKey(pose)}`, () => { const f = drawHydra(pose, tier, n); Object.defineProperty(f, '_src', { value: { key: 'hydra_h' + n, tier, pose: Object.assign({ tier }, pose) }, enumerable: false, writable: true });
     let L, skip = noting() && !A.recording(); Object.defineProperty(f, '_lay', { enumerable: false, configurable: true, set: (v) => { L = v; }, get: () => { if (skip) { skip = false; return null; } return L === undefined ? (L = drawHydra(pose, tier, n, f._cut)) : L; } }); return f; }); // (its layers are made only if it is ever seen turned)
   // ---- alive: which frame it shows at this moment (G.unitFrame asks, js/fx.js) ----

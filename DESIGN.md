@@ -757,6 +757,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Encyclopedia: a species' or class's name shows its team bonuses (hover, hold or tap), in the list and on a unit's page.
 - Fishing: rods clear of the body, larger notes, prize boxes that fit; chests and mimics share one chest; the scorpion's far claw lies level with the near one.
 
+## v0.9.31
+- melee reach follows the real length of each strike (weapon, arm, neck, tail): battle.js setReach/reachTick
+- common orcs carry rusty iron axes, better orcs clean ones; goblins and orc grunts use the finer 8-way painter
+- card numbers slimmer; giants' loincloths fit their waists; dragon claw slashes come off the claws; hydra footprints flatter
+- black dragon: a crest of vertebrae and ribs, heavier horn bases
+- Gorgebloom: shorter roots that stay put, no purple rear arm; mimic fights and chest texts retuned
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

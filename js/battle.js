@@ -415,6 +415,7 @@ G.Battle = function (cfg) {
     u.range = d2.range * G.SCALE; u.speed = d2.speed * G.SCALE; u.aspd = d2.aspd;
     u.manaMax = d2.ability ? d2.ability.mana : 0; u.mana = Math.min(u.mana, u.manaMax);
     { const sk = d2.rad != null && G.artScale ? G.artScale(d2.sprite, tier) : 1; u.rad = (d2.rad != null ? tierVal(d2.rad, tier) : Math.max(u.rad, Math.max(3, u.spr.h * 0.28))) * sk; u.wrad = u.rad / sk; }
+    setReach(u);
     u.big = !!d2.big || u.big; u.heavy = !!d2.heavy || u.big; u.resist = d2.resist || u.resist;
     u.ls = Math.max(u.ls, d2.lifesteal || 0); u.regen = Math.max(u.regen, d2.regen || 0);
     if (d2.foot) u.foot = d2.foot; if (d2.hover != null) { u.hover = !!d2.hover; }
@@ -714,12 +715,23 @@ G.Battle = function (cfg) {
   // hybrid fighters (the Solar) shoot while enemies are far and draw the blade once one gets close; rngd() is "fights
   // from range right now", so every ranged-only rule (kiting, shot frames, no blocking...) follows the current mode
   const rngd = (u) => !!u.def.ranged && !u.meleeMode;
+  // Melee reach follows the drawing: a blow lands as far out as the arm, weapon, neck or tail of its strike pictures really goes
+  // (their foremost point, measured once per sprite, dug into the foe a little), never less than the unit's own range. Up or down
+  // the field a body is seen foreshortened, so there it reaches less far (reachTick, each step)
+  const TIPS = new WeakMap(), tipOf = (S) => { let v = TIPS.get(S); if (v != null) return v; v = 0;
+    for (const f of S.atk || []) if (f && f.c) { const w = f.c.width, h = f.c.height, d = new Uint32Array(f.c.getContext('2d').getImageData(0, 0, w, h).data.buffer); for (let x = w - 1; x > f.ax; x--) { let n = 0; for (let y = 0; y < h && n < 2; y++) if ((d[y * w + x] >>> 24) > 140) n++; if (n > 1) { v = Math.max(v, x + 1 - f.ax); break; } } }
+    TIPS.set(S, v); return v; };
+  function setReach(u, base = u.range) { const t = rngd(u) || !u.spr ? 0 : tipOf(u.spr); u.rangeB = base; u.reachX = Math.max(0, t - Math.max(2, Math.min(7, t * 0.1)) - base - u.rad); u.range = base + u.reachX; }
+  // And a long body is met where it begins: a foe in front of a crocodile strikes its jaws, not its middle. (how far ahead of its feet the head of the standing picture is)
+  const FRONT = new WeakMap(), frontOf = (S) => { let v = FRONT.get(S); if (v == null) { const f = S.walk && S.walk[0], a = f && f.face; v = a ? Math.max(0, (a.x - f.ax + (a.r || 4) * 0.7) * 0.92) : 0; FRONT.set(S, v); } return v; };
+  function reachTick(u) { if (u.reachX == null) setReach(u); if (rngd(u)) return; const t = u.tgt; if (!t || !t.spr) { u.range = u.rangeB + u.reachX; return; }
+    const dx = t.x - u.x, d = Math.hypot(dx, t.y - u.y), c = d > 1 ? Math.abs(dx) / d : 1; u.range = u.rangeB + u.reachX * (0.4 + 0.6 * c) + (t.face * dx < 0 && !t.aloft ? Math.max(0, frontOf(t.spr) - t.rad) * c : 0); }
   function hybridMode(u) {
     const h = u.def.hybrid; if (u.rangeR == null) u.rangeR = u.range;
     let nd = 1e9, nv = null;
     for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed && !(h.ground && !reachUp(u, v))) { const dd = dist(u, v) - u.rad - v.rad; if (dd < nd) { nd = dd; nv = v; } } // (h.ground: only foes it can bite count: flyers overhead stay targets for its shots)
-    const enter = (v, why) => { u.meleeMode = true; u._hyWhy = why; u.range = h.range * G.SCALE; u.tgt = v; u.retarget = why === 'near' ? 0.6 : 0.9; u._flee = false; HY.enter[why]++; };
-    const leave = () => { u.meleeMode = false; u._hyWhy = null; u.range = u.rangeR; u.retarget = 0; };
+    const enter = (v, why) => { u.meleeMode = true; u._hyWhy = why; setReach(u, h.range * G.SCALE); u.tgt = v; u.retarget = why === 'near' ? 0.6 : 0.9; u._flee = false; HY.enter[why]++; };
+    const leave = () => { u.meleeMode = false; u._hyWhy = null; u.range = u.rangeB = u.rangeR; u.reachX = 0; u.retarget = 0; };
     if (B.time >= (u._hyNext || 0)) { u._hyNext = B.time + 0.4; u._hyPick = hyChoice(u, h); } // (re-weighed a couple of times a second)
     const pick = u._hyPick;
     if (!u.meleeMode && nv && nd < (h.on || 34)) enter(nv, 'near'); // one is right on top of it: blade out
@@ -1288,6 +1300,7 @@ G.Battle = function (cfg) {
     if (st.jolt > 0) st.jolt -= dt;
     if (u.def.passive) runPassive(u, 'onTick', dt);
     if (!u.alive) return;
+    reachTick(u);
     // physics (launched, knocked down, charging, pouncing)
     if (u.z > 0 || u.vz > 0) {
       if (u.alt < 1) { u.aloft = false; u.sw = u.tk = null; } // (knocked out of the air)

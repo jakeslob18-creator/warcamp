@@ -119,9 +119,13 @@
       const [dx, dy] = ang(a), nx = -dy, ny = dx, L = (T >= 2 ? 6.5 : 6) * u;
       P.l(x - dx * u, y - dy * u, x + dx * L, y + dy * L, 1.7, T >= 3 ? C.leatherD : C.wood);
       const hx = x + dx * (L - 1.6 * u), hy = y + dy * (L - 1.6 * u);
-      if (T === 1) { // flint head lashed on with rope
-        P.p([[hx, hy], [hx + nx * 2.4 * u + dx * 0.8 * u, hy + ny * 2.4 * u + dy * 0.8 * u], [hx + nx * 2.8 * u - dx * 1.2 * u, hy + ny * 2.8 * u - dy * 1.2 * u], [hx - dx * 1.6 * u, hy - dy * 1.6 * u]], '#8a8478');
-        P.l(hx - nx * 0.4 * u, hy - ny * 0.4 * u, hx + nx * 0.8 * u, hy + ny * 0.8 * u, 1.3, C.rope);
+      if (T === 1) { // the grunts' axe: old iron with rust eating in from the haft and one corner, the edge whetted bright; anyone better off keeps his clean
+        const p = (l, n) => [hx + dx * l * u + nx * n * u, hy + dy * l * u + ny * n * u], rusty = !!P.rusty, bl = rusty ? '#85868c' : C.iron;
+        if (rusty) P.l(x - dx * u, y - dy * u, x + dx * L, y + dy * L, 1.7, '#5a3c22');
+        P.p([p(1.1, 0), p(2, 2.7), p(0.7, 3.3), p(-1.8, 3.3), p(-1.2, 0)], bl);
+        if (rusty) { P.p([p(1.2, 0.2), p(1.7, 1.9), p(0.5, 1.5), p(-0.4, 0.2)], '#9c4a22'); P.l(...p(-1.5, 2.2), ...p(-0.9, 2.5), 1.1, '#7a3a1c'); P.px(...p(0.9, 1), '#7a3418'); }
+        P.l(...p(1.7, 2.8), ...p(-1.5, 3), 1.1, rusty ? '#d8d6d4' : C.steel);
+        P.l(hx - nx * 0.4 * u, hy - ny * 0.4 * u, hx + nx * 0.4 * u, hy + ny * 0.4 * u, 1.2, rusty ? '#3c2a1c' : C.rope);
       } else {
         const bl = T >= 3 ? C.steel : C.iron, R2 = T >= 3 ? 3.4 : 2.8;
         P.p([[hx + dx * 1.2 * u, hy + dy * 1.2 * u], [hx + nx * R2 * u + dx * 2 * u, hy + ny * R2 * u + dy * 2 * u], [hx + nx * (R2 + 0.6) * u - dx * 1.6 * u, hy + ny * (R2 + 0.6) * u - dy * 1.6 * u], [hx - dx * 1.2 * u, hy - dy * 1.2 * u]], bl);
@@ -134,10 +138,10 @@
       P.l(x - dx * 2 * u, y - dy * 2 * u, x + dx * L, y + dy * L, 2, T >= 3 ? '#3a2416' : C.wood);
       if (T >= 2) for (let k = 0; k < 3; k++) P.px(x + dx * (1.5 + k * 1.4) * u, y + dy * (1.5 + k * 1.4) * u, C.leatherL); // grip wrap
       const hx = x + dx * (L - 2.6 * u), hy = y + dy * (L - 2.6 * u);
-      if (T === 1) { // crude cleaver slab of rusty iron
-        P.p([[hx - dx * 1.8 * u, hy - dy * 1.8 * u], [hx + nx * 3.4 * u - dx * 2.2 * u, hy + ny * 3.4 * u - dy * 2.2 * u], [hx + nx * 3.6 * u + dx * 2.2 * u, hy + ny * 3.6 * u + dy * 2.2 * u], [hx + dx * 2 * u, hy + dy * 2 * u]], C.rust);
-        P.px(hx + nx * 2 * u, hy + ny * 2 * u, C.rustD); P.px(hx + nx * 2.6 * u + dx * u, hy + ny * 2.6 * u + dy * u, C.rustD);
-        P.l(hx + nx * 3.4 * u - dx * 1.8 * u, hy + ny * 3.4 * u - dy * 1.8 * u, hx + nx * 3.6 * u + dx * 1.8 * u, hy + ny * 3.6 * u + dy * 1.8 * u, 1.1, '#b0a090');
+      if (T === 1) { // a cleaver slab of plain iron
+        P.p([[hx - dx * 1.8 * u, hy - dy * 1.8 * u], [hx + nx * 3.4 * u - dx * 2.2 * u, hy + ny * 3.4 * u - dy * 2.2 * u], [hx + nx * 3.6 * u + dx * 2.2 * u, hy + ny * 3.6 * u + dy * 2.2 * u], [hx + dx * 2 * u, hy + dy * 2 * u]], C.iron);
+        P.px(hx + nx * 2 * u, hy + ny * 2 * u, C.ironD); P.px(hx + nx * 2.6 * u + dx * u, hy + ny * 2.6 * u + dy * u, C.ironD);
+        P.l(hx + nx * 3.4 * u - dx * 1.8 * u, hy + ny * 3.4 * u - dy * 1.8 * u, hx + nx * 3.6 * u + dx * 1.8 * u, hy + ny * 3.6 * u + dy * 1.8 * u, 1.1, C.steel);
         return;
       }
       const bl = T >= 3 ? C.steel : C.iron, r = T >= 3 ? 4.6 : 3.8;
@@ -372,7 +376,7 @@
     const T = pose.tier || 1, atk = pose.atk || 0, thr = pose.throw || 0; // thr: a throw, 1 cocked back, 2 let fly (battle.js throwAct)
     const H = Math.round(sp.H * (sp.upK || (sp.species === 'gob' ? 1.16 : 1.12)) * (1 + (T - 1) * (sp.grow || 0))), u = H / 16, b = (sp.build || 1) * (1 + (T - 1) * (sp.bulk || 0));
     const W = Math.ceil(H * 2.9), HC = Math.ceil(H * 2.15);
-    const S = surf(W, HC), P = S.P;
+    const S = surf(W, HC), P = S.P; P.rusty = !!sp.rusty;
     const cx = Math.round(W * 0.42), fy = Math.round(H * 1.95);
     const ph = pose.walk || 0, sw = thr ? (thr === 2 ? 0.95 : 0.7) : atk ? 0 : Math.sin(ph * Math.PI / 2), bob = atk || thr ? 0 : Math.abs(Math.cos(ph * Math.PI / 2)) * 0.5 * u;
     const legL = 5 * u * (sp.legK || 1), GA = G.Gait && G.Gait.two(pose, { A: 0.74 * legL, up: 1.9 * u, leg: legL, bob: 0.9 * u, n: -0.1 * u, f: 0.5 * u, L: 1.85 * u * b * (sp.legW || 1) * 1.9 + 0.8, fc: 0.85 * u, kind: sp.boot && sp.boot(T) ? 'boot' : 'bare' }), hipY = fy - legL - (GA ? GA.bob - 0.35 * u : bob) + (atk === 2 || thr ? 0.5 * u : 0); // (GA: walking, js/gait.js: feet planted, the knees solved)
@@ -580,7 +584,7 @@
       weapon: () => 'shank', weapon2: (T) => (T >= 2 ? 'shank' : null) },
 
     // ===== ORC GRUNTS: bare chest + flint axe → studded leather, iron axe → steel plate, horned helm, DUAL axes =====
-    orc: { H: 24, headK: 1.0, build: 1.22, species: 'orc', skin: '#5e9038', lean: 0.4, seed: 61, muscles: true, grow: 0.04,
+    orc: { rusty: true, H: 24, headK: 1.0, build: 1.22, species: 'orc', skin: '#5e9038', lean: 0.4, seed: 61, muscles: true, grow: 0.04,
       face: (T) => ({ scar: T >= 2, bigTusks: T >= 3, eye: T >= 3 ? '#ffb030' : '#ff3a24' }),
       legCol: (T) => (T >= 3 ? '#3a3a40' : '#4a3424'), boot: (T) => (T >= 3 ? C.ironD : T >= 2 ? C.leatherD : null),
       torso(G) { const T = G.T; gear.loin(G, T >= 3 ? '#5a2018' : '#6a4a2c');
@@ -730,7 +734,7 @@
       weapon: () => 'bigbomb' },
 
     // ===== ORC AXE-THROWERS: bare chest + one hatchet → studded harness with three axes → chain mail, iron helm, steel axe bandolier =====
-    orc_axe: { H: 23, headK: 1.0, build: 1.15, species: 'orc', skin: '#669a3c', lean: 0.4, seed: 167, muscles: true, throwRelease: true,
+    orc_axe: { rusty: true, H: 23, headK: 1.0, build: 1.15, species: 'orc', skin: '#669a3c', lean: 0.4, seed: 167, muscles: true, throwRelease: true,
       face: (T) => ({ scar: T >= 3, eye: '#ff4a2a', paint: T >= 3 ? '#e0d040' : null }),
       legCol: () => '#4a3424', boot: (T) => (T >= 2 ? C.leatherD : null),
       wa: (atk, sw) => (atk === 1 ? -2.5 : atk === 2 ? 0.1 : -1.0 + sw * 0.2),

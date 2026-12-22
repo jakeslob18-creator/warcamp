@@ -94,7 +94,7 @@
   // the feet that came down as the stride went from a0 to a1: a print where each one stands, as long as it is drawn
   function prints(u, a0, a1, B, T) { const g = of(u.spr); if (!g || a0 === a1) return 0; const v = way(u, B), bw = a1 < a0; let n = 0; const lo = Math.min(a0, a1) / 4, hi = Math.max(a0, a1) / 4;
     for (const f of g.feet) { const c = bw ? f.c + g.d - 0.02 : f.c; if (Math.floor(hi - c) === Math.floor(lo - c)) continue; const x = f.x - (bw ? g.cyc * (g.d - 0.02) : 0) + (g.cyc / g.N) * 0.5; n++; // (walking backward, a foot lands where it would have left)
-      if (T.footstep) T.footstep(u.x + v[0] * x - Math.sin(v[2]) * f.z * (v[0] < 0 ? -1 : 1), u.y + v[1] * x + Math.abs(Math.cos(v[2])) * f.z * EK, v[2], f.L, f.kind, EK); }
+      if (T.footstep) T.footstep(u.x + v[0] * x - Math.sin(v[2]) * f.z * (v[0] < 0 ? -1 : 1), u.y + v[1] * x + Math.abs(Math.cos(v[2])) * f.z * EK, v[2], f.L, f.kind, EK * (f.flat || 1)); } // (flat: a print pressed flatter still: the hydra's broad ones)
     return n; }
   G.Gait = { at, N8, TILT, two, four, many, eight, rock, foot, put, ankle, knee, digi, footAt, frame, prep, steps, of, along, way, prints, tune, plan, NOW, steady, EK };
 })();

@@ -119,9 +119,13 @@
       const [dx, dy] = ang(a), nx = -dy, ny = dx, L = (T >= 2 ? 6.5 : 6) * u;
       P.l(x - dx * u, y - dy * u, x + dx * L, y + dy * L, 1.7, T >= 3 ? C.leatherD : C.wood);
       const hx = x + dx * (L - 1.6 * u), hy = y + dy * (L - 1.6 * u);
-      if (T === 1) { // flint head lashed on with rope
-        P.p([[hx, hy], [hx + nx * 2.4 * u + dx * 0.8 * u, hy + ny * 2.4 * u + dy * 0.8 * u], [hx + nx * 2.8 * u - dx * 1.2 * u, hy + ny * 2.8 * u - dy * 1.2 * u], [hx - dx * 1.6 * u, hy - dy * 1.6 * u]], '#8a8478');
-        P.l(hx - nx * 0.4 * u, hy - ny * 0.4 * u, hx + nx * 0.8 * u, hy + ny * 0.8 * u, 1.3, C.rope);
+      if (T === 1) { // the grunts' axe: old iron with rust eating in from the haft and one corner, the edge whetted bright; anyone better off keeps his clean
+        const p = (l, n) => [hx + dx * l * u + nx * n * u, hy + dy * l * u + ny * n * u], rusty = !!P.rusty, bl = rusty ? '#85868c' : C.iron;
+        if (rusty) P.l(x - dx * u, y - dy * u, x + dx * L, y + dy * L, 1.7, '#5a3c22');
+        P.p([p(1.1, 0), p(2, 2.7), p(0.7, 3.3), p(-1.8, 3.3), p(-1.2, 0)], bl);
+        if (rusty) { P.p([p(1.2, 0.2), p(1.7, 1.9), p(0.5, 1.5), p(-0.4, 0.2)], '#9c4a22'); P.l(...p(-1.5, 2.2), ...p(-0.9, 2.5), 1.1, '#7a3a1c'); P.px(...p(0.9, 1), '#7a3418'); }
+        P.l(...p(1.7, 2.8), ...p(-1.5, 3), 1.1, rusty ? '#d8d6d4' : C.steel);
+        P.l(hx - nx * 0.4 * u, hy - ny * 0.4 * u, hx + nx * 0.4 * u, hy + ny * 0.4 * u, 1.2, rusty ? '#3c2a1c' : C.rope);
       } else {
         const bl = T >= 3 ? C.steel : C.iron, R2 = T >= 3 ? 3.4 : 2.8;
         P.p([[hx + dx * 1.2 * u, hy + dy * 1.2 * u], [hx + nx * R2 * u + dx * 2 * u, hy + ny * R2 * u + dy * 2 * u], [hx + nx * (R2 + 0.6) * u - dx * 1.6 * u, hy + ny * (R2 + 0.6) * u - dy * 1.6 * u], [hx - dx * 1.2 * u, hy - dy * 1.2 * u]], bl);
@@ -134,10 +138,10 @@
       P.l(x - dx * 2 * u, y - dy * 2 * u, x + dx * L, y + dy * L, 2, T >= 3 ? '#3a2416' : C.wood);
       if (T >= 2) for (let k = 0; k < 3; k++) P.px(x + dx * (1.5 + k * 1.4) * u, y + dy * (1.5 + k * 1.4) * u, C.leatherL); // grip wrap
       const hx = x + dx * (L - 2.6 * u), hy = y + dy * (L - 2.6 * u);
-      if (T === 1) { // crude cleaver slab of rusty iron
-        P.p([[hx - dx * 1.8 * u, hy - dy * 1.8 * u], [hx + nx * 3.4 * u - dx * 2.2 * u, hy + ny * 3.4 * u - dy * 2.2 * u], [hx + nx * 3.6 * u + dx * 2.2 * u, hy + ny * 3.6 * u + dy * 2.2 * u], [hx + dx * 2 * u, hy + dy * 2 * u]], C.rust);
-        P.px(hx + nx * 2 * u, hy + ny * 2 * u, C.rustD); P.px(hx + nx * 2.6 * u + dx * u, hy + ny * 2.6 * u + dy * u, C.rustD);
-        P.l(hx + nx * 3.4 * u - dx * 1.8 * u, hy + ny * 3.4 * u - dy * 1.8 * u, hx + nx * 3.6 * u + dx * 1.8 * u, hy + ny * 3.6 * u + dy * 1.8 * u, 1.1, '#b0a090');
+      if (T === 1) { // a cleaver slab of plain iron
+        P.p([[hx - dx * 1.8 * u, hy - dy * 1.8 * u], [hx + nx * 3.4 * u - dx * 2.2 * u, hy + ny * 3.4 * u - dy * 2.2 * u], [hx + nx * 3.6 * u + dx * 2.2 * u, hy + ny * 3.6 * u + dy * 2.2 * u], [hx + dx * 2 * u, hy + dy * 2 * u]], C.iron);
+        P.px(hx + nx * 2 * u, hy + ny * 2 * u, C.ironD); P.px(hx + nx * 2.6 * u + dx * u, hy + ny * 2.6 * u + dy * u, C.ironD);
+        P.l(hx + nx * 3.4 * u - dx * 1.8 * u, hy + ny * 3.4 * u - dy * 1.8 * u, hx + nx * 3.6 * u + dx * 1.8 * u, hy + ny * 3.6 * u + dy * 1.8 * u, 1.1, C.steel);
         return;
       }
       const bl = T >= 3 ? C.steel : C.iron, r = T >= 3 ? 4.6 : 3.8;
@@ -525,10 +529,10 @@
   WEAP.cleaver = (P, x, y, a, u, T) => { // the black orc's slab of a cleaver
     const [dx, dy] = ang(a), nx = -dy, ny = dx, L = (T >= 3 ? 7.2 : 6.6) * u;
     P.l(x - dx * 1.4 * u, y - dy * 1.4 * u, x + dx * 1.6 * u, y + dy * 1.6 * u, 1.8, T >= 3 ? '#2a2026' : C.leatherD);
-    const b0x = x + dx * 1.6 * u, b0y = y + dy * 1.6 * u, wB = (T >= 2 ? 2.7 : 2.4) * u, col = T >= 3 ? '#4a4c56' : T >= 2 ? C.iron : '#6e665e';
+    const b0x = x + dx * 1.6 * u, b0y = y + dy * 1.6 * u, wB = (T >= 2 ? 2.7 : 2.4) * u, col = T >= 3 ? '#4a4c56' : T >= 2 ? C.iron : '#6a6d76';
     P.p([[b0x - nx * 0.6 * u, b0y - ny * 0.6 * u], [b0x + dx * L - nx * 0.6 * u, b0y + dy * L - ny * 0.6 * u], [b0x + dx * (L + 0.8 * u) + nx * wB, b0y + dy * (L + 0.8 * u) + ny * wB], [b0x + nx * wB * 0.9, b0y + ny * wB * 0.9]], col);
-    P.l(b0x + nx * wB * 0.85 + dx * 0.4 * u, b0y + ny * wB * 0.85 + dy * 0.4 * u, b0x + dx * L + nx * wB * 0.95, b0y + dy * L + ny * wB * 0.95, 1.2, T >= 3 ? '#c8ccd6' : T >= 2 ? C.steel : '#b0a090');
-    if (T === 1) { P.px(b0x + dx * L * 0.4 + nx * wB * 0.4, b0y + dy * L * 0.4 + ny * wB * 0.4, C.rustD); P.px(b0x + dx * L * 0.7 + nx * wB * 0.3, b0y + dy * L * 0.7 + ny * wB * 0.3, C.rustD); }
+    P.l(b0x + nx * wB * 0.85 + dx * 0.4 * u, b0y + ny * wB * 0.85 + dy * 0.4 * u, b0x + dx * L + nx * wB * 0.95, b0y + dy * L + ny * wB * 0.95, 1.2, T >= 3 ? '#c8ccd6' : T >= 2 ? C.steel : '#a9b0b8');
+    if (T === 1) { P.px(b0x + dx * L * 0.4 + nx * wB * 0.4, b0y + dy * L * 0.4 + ny * wB * 0.4, C.ironD); P.px(b0x + dx * L * 0.7 + nx * wB * 0.3, b0y + dy * L * 0.7 + ny * wB * 0.3, C.ironD); }
     if (T >= 2) P.e(b0x + dx * 1.4 * u + nx * wB * 0.35, b0y + dy * 1.4 * u + ny * wB * 0.35, 0.7 * u, 0.7 * u, '#1a1418');
     if (T >= 3) for (let k = 0; k < 2; k++) { const px = b0x + dx * (2.2 + k * 2.6) * u - nx * 0.6 * u, py = b0y + dy * (2.2 + k * 2.6) * u - ny * 0.6 * u; P.p([[px, py], [px - nx * 1.2 * u + dx * 0.5 * u, py - ny * 1.2 * u + dy * 0.5 * u], [px + dx * 1 * u, py + dy * 1 * u]], '#4a4c56'); }
   };
@@ -796,7 +800,7 @@
   // humanoid orcs on foot (the shared rig)
   // =====================================================================================================
   const SPECS2 = {
-    // BLACK ORC IRONHIDE (epic tank): T1 scarred bare hide, crude rusty cleaver, white war paint →
+    // BLACK ORC IRONHIDE (epic tank): T1 scarred bare hide, a crude cleaver, white war paint →
     // T2 studded leather harness, iron spiked pauldron, iron headband, iron cleaver, skull belt →
     // T3 black spiked plate with red trim, horned great-helm with a glowing visor slit, twin black cleavers
     black_orc: { masked: (T) => T >= 3, eyeM: (T) => (T >= 3 ? '#ff5020' : null), H: 33, headK: 0.98, build: 1.48, species: 'orc', skin: '#33492a', lean: 0.35, seed: 301, muscles: true, grow: 0.04, bulk: 0.03, armW: 1.1, legW: 1.1,

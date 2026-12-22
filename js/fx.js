@@ -415,6 +415,9 @@ G.woundOf = (() => { const m = new WeakMap(); return (c, mat, lvl, bloodC) => {
       g.globalCompositeOperation = 'source-over';
     }
   }
+  // a rooted thing: the wounds of the ground part it stands on are that part's own, the same in every picture of it (c._on: { B, x, y }, js/units/plants3.js)
+  if (c._on) { const { B, x: X, y: Y } = c._on, b0 = B.of || B, wd = G.woundOf(b0.c, mat, lvl, bloodC), W2 = b0.w, q = new Uint32Array(wd.getContext('2d').getImageData(0, 0, W2, b0.h).data.buffer), src = new Uint32Array(D.buffer, D.byteOffset, W * H), im = g.getImageData(0, 0, W, H), out = new Uint32Array(im.data.buffer);
+    for (let y = 0; y < B.h; y++) for (let x = 0; x < W2; x++) { const i = y * W2 + x, j = (y + Y) * W + x + X; if (B.px[i] && src[j] === B.px[i]) out[j] = q[B.of ? y * W2 + W2 - 1 - x : i]; } g.putImageData(im, 0, 0); }
   e[key] = o; return o;
 }; })();
 G.hurtLvl = (u) => { const f = u.hp / u.maxhp; return f <= 0.2 ? 3 : f <= 0.45 ? 2 : f <= 0.7 ? 1 : 0; };
@@ -490,6 +493,45 @@ G.drawSweeps = (ctx, B) => {
     }
   }
   ctx.globalAlpha = 1;
+};
+// The strokes of a claw blow. A frame that strikes with a paw says where its claws end (f.rake: { tips: [[x, y], ...] and root, the
+// shoulder, in px from the feet; k: how far into the blow it is, 0-3 wound up, 4-5 the blow, 6-8 back; w: how thick a claw is), and
+// from the moment the paw moves each claw leaves a streak along the way it really went: from where it was held to where it is
+// now, side by side as far apart as the claws are. They hang there a moment, wear away from their far end and are gone.
+// at(p): a point of the frame -> px from where the unit stands, as it is drawn (its lean, its lunge); wind(): the rake of the wound-up frame
+G.RAKE = { life: 0.24, hold: 0.07 };
+G.drawRake = (c, u, B, x, y, R, view, at, wind) => {
+  const now = B.time; let s = u._rk;
+  if (R) {
+    if (R.k < 4) { u._rk = { W: R.tips.map(at), root: at(R.root), view, now, age: 0 }; return; } // the paw is up: only remember where
+    if (R.k < 7) {
+      if (!s || s.over || s.view !== view) { const w = wind(); if (w) s = u._rk = { W: w.tips.map(at), root: at(w.root), view, now, age: s && !s.over ? s.age : 0 }; else s = null; }
+      if (s) { s.w = R.w; if (R.k < 6) { s.C = R.tips.map(at); s.root = at(R.root); s.E = null; } else s.E = R.tips.map(at); s.path = null; }
+    } else if (s) s.over = 1;
+  } else if (s) s.over = 1;
+  if (!s) return; if (!(u.hitStop > 0)) s.age += Math.max(0, now - s.now); s.now = now;
+  const T = G.RAKE; if (!(s.C || s.E) || s.age >= T.life || !u.alive) { if (s.over || s.age >= T.life) u._rk = s.over ? null : s; return; }
+  const P = s.path || (s.path = G.rakePath(s)); if (!P) return;
+  const q = s.age / T.life, wear = Math.max(0, (s.age - T.hold) / (T.life - T.hold)), s0 = wear * 0.8, al = wear < 0.35 ? 1 : wear < 0.6 ? 0.8 : wear < 0.8 ? 0.55 : 0.3, px = new Map();
+  for (const L of P) { const n = L.length - 1; for (let i = Math.floor(n * s0); i <= n; i++) { const e = (i / n - s0) / (1 - s0), [lx, ly, nx, ny] = L[i]; // e: 0 at its worn end .. 1 at the claw
+    const w = Math.max(1, s.w * Math.min(1, e * 1.7, (1 - e) * 2.2 + 0.25) * (1 - 0.5 * q)), tone = e < 0.3 ? 1 : e < 0.6 ? 2 : 3;
+    for (let j = 0; j < Math.round(w); j++) { const o = j - (Math.round(w) - 1) / 2, k = Math.floor(lx + nx * o) + ',' + Math.floor(ly + ny * o); if (!(px.get(k) >= tone)) px.set(k, tone); } } }
+  const g0 = c.globalAlpha, dim = u.invis > 0 ? 0.3 : 1, edge = new Set(); for (const [k, t] of px) { if (t < 2) continue; const [i, j] = k.split(',').map(Number); for (const n of [(i - 1) + ',' + j, (i + 1) + ',' + j, i + ',' + (j - 1), i + ',' + (j + 1)]) if (!px.has(n)) edge.add(n); } // a thin dark edge, so they show on snow and on a pale hide too
+  c.fillStyle = '#2a1420'; c.globalAlpha = g0 * al * 0.42 * dim; for (const k of edge) { const [i, j] = k.split(','); c.fillRect(x + +i, y + +j, 1, 1); }
+  for (const [k, t] of px) { const [i, j] = k.split(','); c.globalAlpha = g0 * al * (t === 1 ? 0.6 : 1) * dim; c.fillStyle = t === 3 ? '#fffaf0' : t === 2 ? '#f2e6d2' : '#d8c8ae'; c.fillRect(x + +i, y + +j, 1, 1); } c.globalAlpha = g0;
+};
+// the ways its claws went: one line of [x, y, and which way is across it] for each. The paw swings about the shoulder, so its way is an arc
+G.rakePath = (s) => {
+  const mid = (A) => [A.reduce((a, p) => a + p[0], 0) / A.length, A.reduce((a, p) => a + p[1], 0) / A.length], hyp = Math.hypot, C = s.C || s.E, a = mid(s.W), b = mid(C), ln = hyp(b[0] - a[0], b[1] - a[1]); if (ln < 3) return null;
+  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v = [m[0] - s.root[0], m[1] - s.root[1]], d = hyp(v[0], v[1]), bow = Math.max(0, Math.min(ln * 0.3, (hyp(a[0] - s.root[0], a[1] - s.root[1]) + hyp(b[0] - s.root[0], b[1] - s.root[1])) / 2 - d)), dir = d > 2 ? [v[0] / d, v[1] / d] : [-(b[1] - a[1]) / ln, (b[0] - a[0]) / ln], h = [m[0] + dir[0] * bow * 2, m[1] + dir[1] * bow * 2];
+  const pts = [], n = Math.ceil(ln * 2.2); for (let i = 0; i <= n; i++) { const t = i / n, r = 1 - t; pts.push([a[0] * r * r + 2 * h[0] * r * t + b[0] * t * t, a[1] * r * r + 2 * h[1] * r * t + b[1] * t * t]); }
+  const End = s.C && s.E ? s.E : C; if (End !== C) { const e = mid(End), l = hyp(e[0] - b[0], e[1] - b[1]), k = Math.ceil(l * 2); for (let i = 1; i <= k; i++) pts.push([b[0] + (e[0] - b[0]) * i / k, b[1] + (e[1] - b[1]) * i / k]); }
+  if (End !== C) { const r = Math.ceil(ln * 0.55), sm = pts.map((p, i) => { const k = Math.min(r, i, pts.length - 1 - i); let X = 0, Y = 0; for (let j = i - k; j <= i + k; j++) { X += pts[j][0]; Y += pts[j][1]; } return [X / (2 * k + 1), Y / (2 * k + 1)]; }); pts.splice(0, pts.length, ...sm); } // (pulled round into the follow-through, no corner)
+  const N = pts.length - 1, tan = pts.map((_, i) => { const p = pts[Math.max(0, i - 6)], q = pts[Math.min(N, i + 6)], l = hyp(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; });
+  const e = pts[N], [tx, ty] = tan[N], tip = End.map((p) => ({ on: (p[0] - e[0]) * tx + (p[1] - e[1]) * ty, off: -(p[0] - e[0]) * ty + (p[1] - e[1]) * tx })), row = tip.slice().sort((p, q) => p.off - q.off);
+  let gap = 0; for (let i = 1; i < End.length; i++) gap += hyp(End[i][0] - End[i - 1][0], End[i][1] - End[i - 1][1]) / (End.length - 1); gap = Math.max((s.w || 1) + 1.5, gap * 0.85);
+  const len = N / 2.1, near = Math.min(len * 0.5, gap * 2.5) / len; // over its last stretch each line comes in to its own claw
+  return tip.map((p) => { const lane = (row.indexOf(p) - (row.length - 1) / 2) * gap; return pts.map(([X, Y], i) => { const z = Math.max(0, (i / N - 1 + near) / near), k = z * z * (3 - 2 * z), [ux, uy] = tan[i], o = lane * (1 - k) + p.off * k, f = p.on * k; return [X - uy * o + ux * f, Y + ux * o + uy * f, -uy, ux]; }); });
 };
 // the steady centre of a unit's main body, for things that ride on it (the shield bubble): measured once per sprite set
 // on its standing frame, using the median of its solid pixels (wings, weapons and tails barely move a median), so it
@@ -1130,7 +1172,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const bob = G.hoverBob(u, time), grounded = u.alt < 4 && u.z < 2 && !u.aloft;
     const walkV = u.walkVis != null ? u.walkVis : u.moving; // brief pauses hold the stride (no stand/walk flicker)
     const limp = lvl >= 2 && walkV && grounded && mat !== 'spirit' ? (u.spr._gait ? ((((u.anim + 3) % 4) + 4) % 4 < 2 ? 1 : 0) : (u.anim | 0) % 2 ? 1 : 0) : 0; // (it gives on one leg)
-    const fl = u.flinch > 0 ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
+    const fl = u.flinch > 0 && !u.def.rooted ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
     const y = (Math.round((u.y - u.alt - u.z + bob) * PX.d + PX.f) - PX.f) / PX.d + limp, x = (Math.round(u.x * PX.a + PX.e) - PX.e) / PX.a + fl; u._vx = x - fl; u._vy = y - limp; // (it moves by the screen's own pixels, so it travels evenly; its feet are drawn in enough steps to stay where they stand: js/gait.js)
     const L8 = f.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
@@ -1165,7 +1207,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     else if (mat === 'spirit' && lvl >= 1) c.globalAlpha = lvl === 1 ? 0.86 : lvl === 2 ? 0.5 + 0.42 * Math.abs(Math.sin(time * 9 + u.anim)) : (0.28 + 0.55 * Math.abs(Math.sin(time * 17 + u.anim))) * (((time * 5 + u.anim) % 1) < 0.1 ? 0.35 : 1); // a spirit thins and flickers as it weakens
     if (mat === 'metal' && lvl >= 3 && ((time * 4 + u.anim) % 1) < 0.08) c.translate((jx = ((time * 50) | 0) % 2 ? 1 : -1), 0); // a failing machine judders
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
-    const bf1 = E1 ? E1.f : f, LV = bf1.stk && G.StalkEyes ? G.StalkEyes.live(u, bf1, (E ? E.sx : vf) < 0 ? -1 : 1, time, B, lvl) : null, bf0 = LV || bf1; // (LV: the Watcher's eyestalks, each alive on its own: js/watcher.js)
+    const b8 = E1 ? E1.f : f, bf1 = ((E ? E.sx : vf) < 0 && b8.mir) || b8, /* (mir: a rooted thing's picture for drawing mirrored, the ground it stands on turned over beforehand, so its roots stay as they are: js/units/plants3.js) */ LV = bf1.stk && G.StalkEyes ? G.StalkEyes.live(u, bf1, (E ? E.sx : vf) < 0 ? -1 : 1, time, B, lvl) : null, bf0 = LV || bf1; // (LV: the Watcher's eyestalks, each alive on its own: js/watcher.js)
     const body0 = lvl && !LV ? G.woundOf(bf0.c, mat, lvl, G.bloodOf(u.def)) : bf0.c;
     // seen from its heading (js/turn.js): the turned picture of this very frame, wounds and all; fv: what is drawn, f: its side view
     const q = M ? M.q : 0, wg = u.spr.fly && G.Turn && !E1 ? G.Turn.wing(u.spr, G.wingW(u, time), f, u._fl ? u._fl.wl - u._fl.w : 0, u._fl ? u._fl.leg : 0) : null; // (on the wing, cruising, striking or casting: its wings are spread out from its shoulders and beaten step by step, the tips trailing)
@@ -1190,7 +1232,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       if (M.mirY > 0.02) { c.save(); c.translate(0, -M.hc); c.scale(1, -1); c.translate(0, M.hc); c.globalAlpha = ga * M.mirY; c.drawImage(body, X0, Y0); c.restore(); }
       const k = Math.abs(M.rollS); if (k > 0.05) { c.globalAlpha = ga * k * 0.42; c.drawImage(G.tintOf(f.c, M.rollS > 0 ? '#e6dcb0' : '#26301e'), -Math.round(f.ax), -Math.round(f.ay)); }
       c.globalAlpha = ga; } // mid-turn: the far side shows too
-    const h = f.ay;
+    const h = u.def.rooted ? bf1.ay : f.ay;
     const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; put(LV ? G.StalkEyes.tint(LV, col) : G.tintOf(fv.c, col)); c.globalAlpha = 1; };
     if (u.zombie) tint('#5a8a2a', 0.45);
     if (u.soulT > B.time) tint('#eef8ff', 0.32 * Math.min(1, (u.soulT - B.time) / 0.18)); // its soul being torn out (wraith / spectre): it blanches
@@ -1204,6 +1246,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (sk) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; stuck(c, u, sk, 1); } // and the ones on the side toward you (battle.js stickWeapon)
     c.restore();
     if (sinkPx) c.restore();
+    if (bf1.rake || u._rk) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, ox = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR); // the strokes of its claws: from where they really are, leaned and stretched with the body
+      G.drawRake(c, u, B, x, y + sinkPx, u.swing > 0 && u.alive ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * (ox + a * cs - b * sn), oy + a * sn + b * cs]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
     if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, true); // the near half of the sweep, in front of the body
     if (whipP != null) whipFx(c, u, f, x, y, (u._mo && u._mo.face) || vf, whipP, true); // the tail's lash: the near part, in front of the body
     if (RL) rope(false);

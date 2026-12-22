@@ -34,7 +34,7 @@
   function limp(p) { if (!p.fly) return p; const s = Math.max(-1, Math.min(1, p.W || 0)), D = p.D || 0, c = -D * Math.sqrt(1 - s * s), at = (d) => (D || Math.abs(s) > 0.9 ? c * Math.cos(PI * d) + s * Math.sin(PI * d) : 0.25 * s), H = HANG[p.L || 0], leg = (d) => [H[0] + H[2] * at(1.2 + d), H[1] + H[3] * at(1.55 + d)];
     p.J = { R: leg(0), L: leg(0.22), tl: (g) => at(1.2 + 0.6 * g), hd: at(1.75), droop: p.L === 1 ? 0.9 : p.L === 2 ? 0.45 : 0 }; return p; }
   let area = 0; const AREA = 20e6; // (pixels kept: about 80 MB)
-  // cut a frame down to what is painted on it: less to keep, and faster to draw
+  // cut a frame down to what is painted on it: less to keep, and faster to draw (what a frame gives in px from its feet, like the claw tips in rake, needs no moving)
   function trim(f) { if (!f || !f.c) return f || null; const c = f.c, w = c.width, h = c.height, d = new Uint32Array(c.getContext('2d').getImageData(0, 0, w, h).data.buffer); let a = w, b = -1, t = h, e = -1;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (d[i]) { if (x < a) a = x; if (x > b) b = x; if (y < t) t = y; e = y; }
     if (b < 0 || (b - a + 1) * (e - t + 1) > w * h * 0.8) return f; const [c2, g2] = G.Art.canvas(b - a + 1, e - t + 1); g2.drawImage(c, -a, -t); const mv = (q) => (q ? [q[0] - a, q[1] - t] : q);

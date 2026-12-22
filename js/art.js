@@ -138,7 +138,7 @@ G.Art = (() => {
     for (let p = 0, j = 3; p < n; p++, j += 4) { const a = d[j] > 110 ? 1 : 0; A[p] = a; d[j] = a ? 255 : 0; }
     const out = new Uint8ClampedArray(d);
     const ol = hex(opts.outline || '#140c10'), olOn = opts.outline !== false, nz = opts.noise !== 0, amp = opts.noise || 0.1, grad = opts.grad || 0.12;
-    const X1 = L0 + W0, Y1 = T0 + H0, xe = w - 1, ye = h - 1, still = G.Gait && G.Gait.NOW.key; // (still: a step of a walk, js/gait.js: its grain hangs on the place, so it doesn't crawl from step to step)
+    const X1 = L0 + W0, Y1 = T0 + H0, xe = w - 1, ye = h - 1, at0 = opts.at, still = at0 ? 1 : G.Gait && G.Gait.NOW.key, hx = at0 ? 300 - Math.round(at0[0]) : 71, hy = at0 ? 300 - Math.round(at0[1]) : 13; // (opts.at: where its feet are on the canvas: its grain is counted from there and is the same standing, walking and striking) (still: a step of a walk, js/gait.js: its grain hangs on the place, so it doesn't crawl from step to step)
     for (let y = 0; y < h; y++) {
       const row = y * w, up = row - w, dn = row + w, gy = ((y - T0) / H0) * grad, yIn = y >= T0 && y < Y1;
       for (let x = 0; x < w; x++) {
@@ -147,7 +147,7 @@ G.Art = (() => {
           let f = 0;
           if (y === 0 || x === 0 || !A[up + x - 1] || !A[up + x]) f += 0.22;
           if (y === ye || x === xe || !A[dn + x + 1] || !A[dn + x]) f -= 0.25;
-          if (still) f += (((Math.imul(Math.imul(x + 71, 374761393) ^ Math.imul(y + 13, 668265263), 1274126177) >>> 8) & 1023) / 1023 - 0.5) * amp * (nz ? 1 : 0); else if (nz) f += ((pd ? (yIn && x >= L0 && x < X1 ? R0() : R1()) : R0()) - 0.5) * amp;
+          if (still) f += (((Math.imul(Math.imul(x + hx, 374761393) ^ Math.imul(y + hy, 668265263), 1274126177) >>> 8) & 1023) / 1023 - 0.5) * amp * (nz ? 1 : 0); else if (nz) f += ((pd ? (yIn && x >= L0 && x < X1 ? R0() : R1()) : R0()) - 0.5) * amp;
           f -= gy;
           const i = p * 4; let v;
           if (f > 0) { v = d[i]; out[i] = v + (255 - v) * f; v = d[i + 1]; out[i + 1] = v + (255 - v) * f; v = d[i + 2]; out[i + 2] = v + (255 - v) * f; }
