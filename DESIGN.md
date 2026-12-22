@@ -805,6 +805,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - the shop's background is quieter: the land behind the stall loses strength with distance (js/backs.js veil), one crate and a sack instead of goods in every gap, fewer trees, houses, tufts, teeth of rock and drifting specks; the bookcase holds two things a shelf, one on either side of Snik, in a few quiet leathers, with four or five wares on its rail (js/scenes.js)
 - smooth card borders are the default, pixel ones a choice in the settings (js/pixframe.js)
 
+## v0.9.41
+- the shop's land has no towns or castles any more: open country and the road Snik and his mule came by; the crate and the sack stay (js/backs.js)
+- the mule is at ease in every world: it grazes on the meadow, elsewhere it chews, then dozes with a hind leg cocked (it was uneasy in world 2 and frightened in world 3 before)
+- Snik's purse is an open strongbox: what you pay him in a run (s.snikTill) flies into it and lies in it; rim at about $140, heaped at about $360, then coins on the table beside it (js/scenes.js till; test work/calm/buy.js)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

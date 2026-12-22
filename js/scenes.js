@@ -774,7 +774,7 @@ G.ShopArt = (() => {
   }
   // Snik, in 'art pixels' of s logical px around (ox, oy): his middle on the table's back edge, y < 0 above the table.
   // st: { bob, blink, look -1..1, mouth 0/1, mood idle|happy|smug|sour, rub -1..1, ear, ear2, cold (his winter scarf) }.
-  // part 'body' draws all but his hands (before the table); 'hands' draws his hands and coin purse on the table (after it).
+  // part 'body' draws all but his hands (before the table); 'hands' draws his hands on the table (after it).
   // Snik is painted at 1 canvas px per art pixel into a small offscreen canvas, then blown up crisply (nearest neighbour):
   // painting each art pixel straight onto a fractionally scaled screen left hairline seams between neighbouring rects.
   const SNIK_W = 64, SNIK_H = 72, SNIK_X = 32, SNIK_Y = 64; let snikCv = null;
@@ -796,9 +796,6 @@ G.ShopArt = (() => {
     const O = SK.o, b = st.bob, md = st.mood, gold = '#ffd23a';
     if (part === 'hands') {
       const h = st.rub;
-      // the coin purse beside him, a few coins spilled
-      r(11, -4, 7, 5, O); r(12, -3, 5, 4, '#8a5a2a'); r(12, -3, 5, 1, '#a8743a'); r(13, -5, 3, 2, O); r(13, -6, 3, 1, '#c89a3a'); r(14, -2, 1, 1, gold); r(16, -1, 1, 1, gold);
-      r(19, 0, 2, 1, gold); r(20, -1, 2, 1, '#c89a1a'); r(9, 1, 2, 1, gold);
       // a goblin hand resting on the counter: cuff, the back of the hand with its knuckles, three long bony fingers
       // with pale claw-nails hanging over the edge, and a thumb turned in toward the other hand (d: which way is in)
       const NAIL = '#e8dcc0', hand = (cx, ring, d) => {
@@ -886,7 +883,36 @@ G.ShopArt = (() => {
     else { pg([[-9, hy + 1], [-7, hy - 10], [-2, hy - 12], [5, hy - 11], [9, hy + 1]], O); pg([[-8, hy], [-6, hy - 9], [-2, hy - 11], [5, hy - 10], [8, hy]], P.hat); pg([[2, hy - 10], [5, hy - 10], [8, hy], [3, hy]], P.hatD); r(-8, hy - 3, 16, 2, P.band); }
     el(0, hy, 15, 2, O); el(0, hy, 14, 1, P.hatD); r(-13, hy - 1, 26, 1, P.hat); r(-16, hy + 1, 3, 1, P.hatD); r(14, hy + 1, 3, 1, P.hatD); r(-16, hy + 2, 2, 1, O); r(15, hy + 2, 2, 1, O);
   }
-  return { PAL, LINES, LINES_E, MOOD, backdrop, wagon, shelfAndTable, awning, sign, lantern, glows, priceTag, plaque, note, bubble, snik, toySpot, toy };
+  // ---- his strongbox, open on the table beside him: all the gold you have spent with him this run (s.snikTill) lies in it. Bare at first,
+  // it fills to the rim (about $140), heaps up (about $360), and then the coins spill over and are stacked on the table beside it.
+  // x: its left end, y: the table under it, room: how much table there is to its right (game px; one art pixel each) ----
+  const TILL_COIN = 8, tillCv = new Map();
+  const tillN = (gold) => (gold > 0 ? 1 + Math.floor(gold / TILL_COIN) : 0); // (coins to be seen)
+  function tillArt(n, w, room, el) {
+    const { Pix, ramp } = G.Pix, { IRON, GOLD } = G.ShopBack, W = Math.max(w + 4, room), H = 42, p = new Pix(W, H), by = H - 5, rim = by - 11, x0 = 2, cx = x0 + w / 2, rnd = G.Art.rng(91), O = '#140c10';
+    const R = el ? ramp('#1c0e26', '#2f1a3e', '#4a2a60', '#6a4286', '#9468b0') : ramp('#24140c', '#43281a', '#6b4428', '#92633a', '#bb8a54'), IR = el ? GOLD : IRON;
+    const part = (f) => { const q = new Pix(W, H); f(q); q.outline(O); p.blit(q, 0, 0); };
+    const coin = (q, x, y) => { x = Math.round(x); q.rect(x, y, 4, 1, '#ffd84a'); q.set(x + 1, y, '#fff2a8'); q.set(x + 3, y, '#e8b030'); q.rect(x, y + 1, 4, 1, '#c88a1e'); q.set(x + 3, y + 1, '#8e5c14'); };
+    part((q) => { q.poly([[x0 + 1, rim], [x0 + 3, rim - 11], [x0 + w - 3, rim - 11], [x0 + w - 1, rim]], R[2]); q.poly([[x0 + 4, rim], [x0 + 5, rim - 9], [x0 + w - 5, rim - 9], [x0 + w - 4, rim]], el ? '#241038' : '#4a181a'); q.rect(x0 + 3, rim - 11, w - 6, 1, R[4]); q.rect(x0 + 5, rim - 9, w - 10, 1, el ? '#160822' : '#30100f'); }); // the lid, thrown back
+    p.rect(x0 + 1, rim - 2, w - 2, 3, '#120a0a');
+    // the heap: every coin has its place, and they come in the order a heap grows in, the middle first
+    const L = []; for (let k = 0; k < 11; k++) { const hw = (w / 2 - 2) * (k < 2 ? 1 : 1 - Math.pow((k - 1) / 10, 1.25)), m = Math.floor((hw * 2) / 4); for (let i = 0; i < m; i++) { const x = cx - m * 2 + i * 4 + (k > 1 ? rnd() * 2 - 1 : k & 1 ? 1 : 0), u = (x + 2 - cx) / (w / 2); L.push([k + u * u * 2.6 + rnd() * 0.6, x, rim - 2 - k * 2, k]); } }
+    L.sort((a, b) => a[0] - b[0]); const heap = L.slice(0, n).sort((a, b) => b[3] - a[3]); if (heap.length) part((q) => { for (const [, x, y] of heap) q.rect(x, y + 1, 5, 2, '#8e5c14'); for (const [, x, y] of heap) coin(q, x, y); });
+    part((q) => { q.rect(x0, rim, w, by - rim, R[2]); q.rect(x0, rim, w, 1, R[4]); q.rect(x0, rim + 1, w, 1, R[3]); q.rect(x0, rim + 6, w, 1, R[1]); q.rect(x0, by - 1, w, 1, R[1]); for (const a of [x0 + 3, x0 + w - 6]) { q.rect(a, rim, 3, by - rim, IR[2]); q.rect(a, rim, 1, by - rim, IR[3]); q.set(a + 1, rim + 2, IR[4]); q.set(a + 1, by - 3, IR[4]); }
+      q.rect(cx - 2, rim + 2, 5, 5, GOLD[2]); q.rect(cx - 2, rim + 2, 5, 1, GOLD[4]); q.rect(cx, rim + 4, 1, 2, O); }); // its front, iron bound, with a lock
+    // what no longer fits: a coin or two before the box, then little stacks at its side
+    const st = [w + 6, w + 12, w + 18].filter((x) => x + 5 <= room), high = [6, 8, 4], S2 = [], up = [0, 0, 0], front = [[x0 + 5, by + 1], [x0 + 19, by + 2], [x0 + 12, by + 2]];
+    for (let k = 0, f = 0; S2.length < 24 && k < 40; k++) { if (k % 5 === 1 && f < 3) { S2.push(front[f++]); continue; } const a = [0, 1, 0, 2, 1][k % 5]; if (a < st.length && up[a] < high[a]) S2.push([st[a] + ((up[a] * 7) % 3 === 1 ? 1 : 0), by - 1 - up[a]++ * 2]); }
+    const out = S2.slice(0, Math.max(0, n - L.length)); if (out.length) part((q) => { for (const [x, y] of out.sort((a, b) => b[1] - a[1])) coin(q, x, y); });
+    return p.canvas();
+  }
+  function till(c, x, y, room, gold, el) {
+    const w = Math.max(18, Math.min(30, Math.round(room) - 6)), n = Math.min(120, tillN(gold)), key = [n, w, Math.min(60, Math.round(room)), el ? 1 : 0].join(); let v = tillCv.get(key); if (!v) { if (tillCv.size > 12) tillCv.clear(); tillCv.set(key, (v = tillArt(n, w, Math.min(60, Math.round(room)), el))); }
+    const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; R(c, x + 1, y, w + 3, 1, 'rgba(0,0,0,0.3)'); c.drawImage(v, Math.round(x) - 2, Math.round(y) - v.height + 5); c.imageSmoothingEnabled = sm; return { x: x + w / 2, y: y - 13 };
+  }
+  // a coin tossed to it, turning over in the air (k: how far round it is)
+  function tossed(c, x, y, k) { const w = Math.max(1, Math.round(Math.abs(Math.cos(k)) * 4)); x = Math.round(x - w / 2); y = Math.round(y); R(c, x - 1, y - 1, w + 2, 5, '#3a2008'); R(c, x, y, w, 3, '#ffd84a'); R(c, x, y, w, 1, '#fff2a8'); R(c, x, y + 2, w, 1, '#c88a1e'); }
+  return { till, tossed, PAL, LINES, LINES_E, MOOD, backdrop, wagon, shelfAndTable, awning, sign, lantern, glows, priceTag, plaque, note, bubble, snik, toySpot, toy };
 })();
 
 // ---------- SHOPS ----------
@@ -894,6 +920,7 @@ G.ShopArt = (() => {
 // booster packs on his table, all at one card size with a paper price tag (a green Buy once picked). Snik comments on
 // what you do: buying, selling (G.onSell, from the hand strip's Sell), rerolling, coming up short, leaving.
 // Path merchant (special): the same stall dressed up: elite cards on the shelf, two items on the table, no rerolls; from world 2, two elite packs.
+let TILL_SEEN = -1; // (what Snik's strongbox held before the last purchase)
 G.ShopScene = (opts = {}) => {
   const RN = G.Run, s = RN.s; if (!s.shop) RN.newShop(false);
   s.resumeShop = true; RN.save(); G.townMusic();
@@ -912,6 +939,11 @@ G.ShopScene = (opts = {}) => {
   const say = (cat, o = {}) => { const { raw, text } = line(cat, o.name); if (!text) return; talk = { raw, text, cat, age: -(o.delay || 0), mood: ART.MOOD[cat] || 'idle', jingle: !!o.jingle }; idleT = 14 + Math.random() * 8; };
   const nameOf = (card) => { const d = card && G.cardDef(card); return d ? d.name : ''; };
   const picked = (price, name) => { if (s.money < price) { if (!talk || talk.cat !== 'broke') say('broke'); } else if (!talk && Math.random() < 0.3) say('pick', { name }); };
+  // what you pay goes into his strongbox (s.snikTill, for the whole run): the coins fly over and drop in one after another
+  // (a pack is opened at once, so its coins are tossed when you are back: TILL_SEEN is what the box held when you left)
+  const air = []; let seen = s.snikTill || 0; if (opts.back === 'pack' && TILL_SEEN >= 0 && TILL_SEEN < seen) { const d = seen - TILL_SEEN; seen = TILL_SEEN; toss(d, 0.8); }
+  function toss(n, wait) { const k = Math.max(1, Math.min(9, Math.round(n / 2))); for (let i = 0; i < k; i++) air.push({ at: G.time + wait + i * 0.075, v: n / k, x: 26 + Math.random() * 34, a: Math.random() * 6 }); }
+  const pay = (n, pack) => { s.money -= n; if (!(n > 0)) return; TILL_SEEN = s.snikTill || 0; s.snikTill = TILL_SEEN + n; if (!pack) toss(n, 0.05); };
   const deny = (m, cat) => { G.toast(m, '#ff7a7a'); G.Sfx.play('deny'); if (cat) say(cat); };
   // you sold your last unit that fits the team (allowed only while a fitting unit here is affordable: RN.canLose): until you
   // buy one, everything else waits (leaving, rerolling, other wares), so you never walk out with nobody to field
@@ -921,14 +953,14 @@ G.ShopScene = (opts = {}) => {
     if (!(slot.card && slot.card.kind !== 'spell' && RN.fieldable(slot.card)) && keepOne()) return;
     const vet = RN.has('medal') && slot.card.kind !== 'spell' && (slot.card.tier || 1) < 3 && (G.UNITS[slot.card.id] || {}).rarity !== 'mythic' && RN.canAdd(slot.card) === 'ok' && RN.rnd() < 1 / 5; // the Veteran's Medal
     const r = RN.addCard(vet ? Object.assign({}, slot.card, { tier: (slot.card.tier || 1) + 1 }) : slot.card); if (!r.ok) return deny(r.msg, 'full'); if (vet) G.toast(`A veteran! ${nameOf(slot.card)} arrives at Tier ${(slot.card.tier || 1) + 1}`, '#ffd23a');
-    s.money -= slot.price; slot.sold = true; G.Sfx.play(r.merged ? 'tierup' : 'buy');
+    pay(slot.price); slot.sold = true; G.Sfx.play(r.merged ? 'tierup' : 'buy');
     if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save();
     sold(r.merged ? 'merge' : 'buy', { name: nameOf(slot.card), jingle: true });
   };
-  const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= slot.price; slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save();
+  const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(slot.price); slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save();
     sold(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'horn', { jingle: true });
     if (slot.item.type === 'gem') { const g = slot.item.rarity; G.gemSel = { gi: s.gems.length - 1, rar: g }; G.toast(G.gemTargets(g).length ? 'Tap a glowing card below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
-  const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= cst; sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll');
+  const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(cst); sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll');
     // he only remarks on the 1st, 4th and 8th reroll of a visit. More than ten in a row without buying a thing (s.snikDry, it
     // carries from shop to shop) and he has had enough: he says so, now and then again, and sulks until you buy something
     s.snikDry = (s.snikDry || 0) + 1; const n = sh().rerolls; RN.save();
@@ -982,6 +1014,9 @@ G.ShopScene = (opts = {}) => {
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'body');
       ART.shelfAndTable(c, t, L, P);
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'hands');
+      { const bx = ox + 11 * sc - 2, B = ART.till(c, bx, oy + sc, G.W - 9 - bx, seen, elite); // his strongbox, and the coins on their way to it
+        for (let i = air.length - 1; i >= 0; i--) { const q = air[i], u = (G.time - q.at) / 0.5; if (u < 0) continue; if (u >= 1) { seen += q.v; air.splice(i, 1); if (!air.length) seen = s.snikTill || 0; G.Sfx.play('cashTick'); continue; }
+          const x0 = B.x - q.x, y0 = oy + 26; ART.tossed(c, x0 + (B.x - x0) * u, y0 + (B.y - y0) * u - 30 * 4 * u * (1 - u), q.a + u * 9); } }
       G.hit(ox - 12 * sc, oy - 46 * sc, 24 * sc, 44 * sc, { click: () => { if (!talk || talk.cat !== 'poke') say('poke'); } });
       // shelf card x (elite's 3 cards sit centred); lanterns hang in the gaps between them
       const nC = sh().slots.filter((o) => o.card).length, rx1 = (i) => Math.round(L.x0 + ((L.n - nC) * (cw + L.gap)) / 2 + i * (cw + L.gap));
@@ -1074,7 +1109,7 @@ G.ShopScene = (opts = {}) => {
           if (p.sold) { sold(x, y2); return; }
           const on = pick === p, pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
           shadow(x, y2); packUp(p, x, on, { jumbo: true, elite: true });
-          const buy = () => { if (s.money < p.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= p.price; p.sold = true; s.snikDry = 0; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, true, 'elite'), { jumbo: true, elite: true, after: () => G.go(G.ShopScene({ special: true, back: 'pack' })) })); };
+          const buy = () => { if (s.money < p.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(p.price, true); p.sold = true; s.snikDry = 0; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, true, 'elite'), { jumbo: true, elite: true, after: () => G.go(G.ShopScene({ special: true, back: 'pack' })) })); };
           G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         });
@@ -1087,14 +1122,14 @@ G.ShopScene = (opts = {}) => {
             const r = G.RELICS[rid], on = pick === relicPick, pk = () => { pick = relicPick; G.Sfx.play('cardSelect'); picked(rp, r.name); };
             shadow(x, y2); lay(relicPick, x, on, (c2, X, Y) => { G.drawRelic(c, r, X, Y, cw, ch, t); G.relicName(c, r.name, X, Y, cw, ch); });
             G.hit(x, y2, cw, ch, { info: { relic: rid }, click: toggle(on, pk) });
-            plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; s.money -= rp; s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); sold('relic', { jingle: true }); }, pk);
+            plate(x, y2, rp, on, () => { pick = null; if (s.money < rp) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(rp); s.relics.push(rid); sh().relic = null; if (RN.gotRelic) RN.gotRelic(rid); G.Sfx.play('relic'); sold('relic', { jingle: true }); }, pk);
           } else sold(x, y2); }
         sh().packs.forEach((p, i) => {
           const pn = (p.kind === 'relic' ? G.RELIC_PACK.n : p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (p.jumbo ? 2 : 0), x = Math.round(packX(i));
           if (p.sold) { sold(x, y2); return; }
           const on = pick === p, pk = () => { pick = p; G.Sfx.play('cardSelect'); picked(p.price, ''); };
           shadow(x, y2); packUp(p, x, on, { jumbo: p.jumbo });
-          const buy = () => { if (s.money < p.price) return; if (keepOne()) return; s.money -= p.price; p.sold = true; s.snikDry = 0; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, p.jumbo), { jumbo: p.jumbo, after: () => G.go(G.ShopScene({ back: 'pack' })) })); };
+          const buy = () => { if (s.money < p.price) return; if (keepOne()) return; pay(p.price, true); p.sold = true; s.snikDry = 0; RN.save(); G.onSell = null; G.go(G.PackScene(p.kind, RN.packCards(p.kind, p.jumbo), { jumbo: p.jumbo, after: () => G.go(G.ShopScene({ back: 'pack' })) })); };
           G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         });
