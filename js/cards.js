@@ -469,6 +469,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     const hit = frameCache.get(key); if (hit) return hit;
     if (frameCache.size > 200) frameCache.clear();
     const T0 = performance.now();
+    if (G.CARD_FRAME && G.CARD_FRAME !== 'A' && G.pixFrame) { const fr = G.pixFrame(G.CARD_FRAME, MAT[rarity] ? rarity : 'common', G.RAR[rarity] || XRAR[rarity] || G.RAR.common, w, h, kind, opt, K, frameThick(w)); frameCache.set(key, fr); return fr; } // (pixel borders: js/pixframe.js)
     const m = MAT[rarity] || MAT.common, lit = LIT[m.name], RR = G.RAR[rarity] || XRAR[rarity] || G.RAR.common, idx = RR.idx, col = opt.gem || RR.color, gemsOn = opt.gem !== false;
     const S = shapeOf(idx, w, h, kind, gemsOn, pl), b = S.b, u = 1 / K;
     const pad = Math.max(PAD, Math.ceil(b * 2.6), S.ext + 2);
@@ -602,11 +603,11 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     let w, hgt, cells = [];
     if (kind === 'sword') { // an upright silver broadsword: a wide blade with a fuller (the number sits on it, and it shows a little on both sides), steel crossguard, leather grip, pommel
       const rows = [
-        '.......e.......', '......elm......', '.....elLmd.....', '....elLfmmd....', '...elLLfmmmd...', '...elLLfmmmd...', '...elLLfmmmd...', '...elLLfmmmd...',
-        '...elLLfmmmd...', '...elLLfmmmd...', '...elLLfmmmd...', '.hhhhhhhhhhhhh.', 'gssssssssssssss', 'g.............g', '......tTt......', '......TtT......', '.....pPPpp.....', '......ppp......'];
+        '......e......', '.....elm.....', '....elLmd....', '...elLfmmd...', '...elLfmmd...', '...elLfmmd...', '...elLfmmd...', '...elLfmmd...', '...elLfmmd...',
+        '...elLfmmd...', '...elLfmmd...', '.hhhhhhhhhhh.', 'gsssssssssssg', 'g....tTt....g', '....pPPpp....', '.....ppp.....'];
       const SW = { e: '#f4f7fb', l: '#d6dee8', L: '#bcc7d4', f: '#7f8ca0', m: '#a6b2c2', d: '#717e92', h: '#e4eaf2', s: '#7c899c', g: '#56627a',
         t: '#5a3820', T: '#7a5232', p: '#b8c3d0', P: '#eef2f7' };
-      w = 17; hgt = 20; rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') cells.push([x + 1, y + 1, SW[ch]]); }));
+      w = 15; hgt = 18; rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') cells.push([x + 1, y + 1, SW[ch]]); }));
     } else if (kind === 'heart') {
       const rows = ['..lll.....rrr..', '.lhhll...rrrrr.', 'lhhhlll.rrrrrrr', 'lhhllllrrrrrrrr', 'lhlllrrrrrrrrrd', 'llrrrrrrrrrrrrd', '.rrrrrrrrrrrrd.',
         '..rrrrrrrrrrd..', '...rrrrrrrrd...', '....rrrrrrd....', '.....rrrrd.....', '......rrd......', '.......d.......'];
@@ -657,7 +658,7 @@ G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) 
     // or three-digit stats shrink the numbers a little instead of running them into each other
     const K = Object.assign({ room: aw / 3 - 0.5 }, typeOf(c, w, aw, NUM)); // (one size and cut for every number on every card of this width: js/pixfont.js G.cardType)
     const cy = ay + ah - Math.round(8.5 * k) - 1, s1 = ax + aw / 6, s2 = ax + aw / 2, s3 = ax + aw * 5 / 6;
-    blit(c, 'sword', s1, cy, k); G.pixFig(c, atk, s1, cy - k * 0.5, K); // the number sits on the blade, guard and grip below it
+    blit(c, 'sword', s1, cy + k * 0.4, k); G.pixFig(c, atk, s1, cy - k * 0.5, K); // the number sits on the blade, guard and grip below it
     blit(c, 'shield', s2, cy, k); G.pixFig(c, arm, s2, cy - k * 0.5, K);
     blit(c, 'heart', s3, cy - k * 0.5, k); G.pixFig(c, hp, s3, cy - k * 0.5, K);
     return cy - 8 * k;

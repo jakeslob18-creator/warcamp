@@ -1062,7 +1062,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     return null;
   }
   // background behind the castle: the inner ward to the right of the wall, darker toward the wall (its shadow)
-  const castleBack = FORT ? cached(`kb${STYLE}:${W}x${H}`, () => {
+  const FORTJS = FORT && !!G.FortScenery; // the fortress is built in js/scenery_castle.js, like the bosses' castles (what follows is only the fallback without it)
+  const castleBack = FORT && !FORTJS ? cached(`kb${STYLE}:${W}x${H}`, () => {
     const K = CAS, R2 = A.rng(77 + biomeIdx), x0 = WX + 24, [c, gg] = A.canvas(Math.max(8, W - x0), H), P = A.pen(gg), w = c.width;
     P.r(0, 0, w, H, A.shade(K.dark, -0.1));
     for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? -4 : 0; x < w; x += 9) P.r(x + 1, y + 1, 7, 4, A.shade(K.dark, (R2() - 0.5) * 0.14 + 0.06));
@@ -1076,7 +1077,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     const gr = ctx.createLinearGradient(WX - 16, 0, WX + 2, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.28)'); ctx.fillStyle = gr; ctx.fillRect(WX - 16, 0, 18, H);
     if (CAS.lava) { ctx.globalAlpha = 0.14 + Math.sin(time * 2) * 0.06; ctx.fillStyle = '#ff5a1a'; ctx.fillRect(WX - 3, 0, 2, H); ctx.globalAlpha = 1; }
   }
-  if (FORT) {
+  if (FORT && !FORTJS) {
     const GB = 160 + GY, TB = [52, 246 + DY].concat(H >= 330 ? [GB - 54 - GY * 0.5, GB + 46 + GY * 0.5] : []); // base y of gatehouse and towers
     const busy = (y) => Math.abs(y - GB) < 20 || TB.some((b) => y > b - 14 && y < b + 2);
     for (let y = -2, k = 0; y < H + 34; y += 6, k++) if (!busy(y)) castle.push({ k: 'wall', x: WX, y, sd: k % 6 });
@@ -1252,7 +1253,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         ctx.fillStyle = k % 2 ? '#ff6a1a' : '#ffc040'; ctx.fillRect(fx | 0, fy | 0, 3, 4); }
     }
     ctx.drawImage(shadeCv, 0, 0); // depth: darker toward the top and bottom edges
-    if (FORT) drawCastle(ctx, time);
+    if (FORT && !FORTJS) drawCastle(ctx, time);
     if (SCN && SCN.back) SCN.back(ctx, time); // the enemy's side: trodden ground, a castle's yard (js/scenery.js)
     while (fi < fl.length) flameCell(fl[fi++]); // flames in front of every tree
   };
@@ -1284,7 +1285,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   };
   // camp pieces are y-sorted together with the units
   // the enemy's side of the field (their camp, a beast den, the boss's castle: js/scenery.js), y-sorted with the units like ours
-  const SCN = !FORT && opts.scene && G.EnemyScenery ? G.EnemyScenery(T, { A, STYLE, SNOWY, W, H, DX, DY, seed, biomeIdx, glow, flame, dirt: B.dirt || '#6a4a2e', scene: opts.scene }) : null;
+  const SCE = { A, STYLE, SNOWY, W, H, DX, DY, seed, biomeIdx, glow, flame, dirt: B.dirt || '#6a4a2e', scene: opts.scene };
+  const SCN = FORTJS ? G.FortScenery(T, SCE) : !FORT && opts.scene && G.EnemyScenery ? G.EnemyScenery(T, SCE) : null;
   if (SCN) {
     T.sceneSolids = SCN.solids || null; const cl = SCN.clear; if (SCN.wallX != null) T.wallX = SCN.wallX; T.baseAt = SCN.baseAt ? SCN.baseAt(T) : T.wallX != null ? () => T.wallX : null; // (a den's cliff bounds the field like the fortress wall)
     if (cl) { const inC = (o) => o.x > cl.x0 && o.y > cl.y0 && o.y < cl.y1; T.decor = T.decor.filter((o) => !inC(o)); T.trees = T.trees.filter((t) => !(cl.trees != null ? t.x > cl.trees : inC(t))); }

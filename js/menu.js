@@ -61,6 +61,10 @@
     const af = G.autoFullscreen ? G.autoFullscreen() : false;
     G.button(c, af ? 'On' : 'Off', sx, y - 11, 64, 22, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
     G.txt(c, 'phones, on first tap', sx + 74, y, '#9a90a8', 10, 'left');
+    if (G.CARD_FRAMES) { y += 30; // which card borders to use (js/pixframe.js)
+      G.txt(c, 'Card borders', PX + 46, y, '#f0e4c8', 12, 'left', true);
+      const i = Math.max(0, G.CARD_FRAMES.findIndex((f) => f[0] === G.CARD_FRAME)), go = (k) => () => { G.setCardFrame(G.CARD_FRAMES[(i + k + G.CARD_FRAMES.length) % G.CARD_FRAMES.length][0]); G.Sfx.play('cardHover'); };
+      G.button(c, '<', sx, y - 11, 22, 22, '#5a4a6a', go(-1), { size: 11 }); G.button(c, G.CARD_FRAMES[i][1], sx + 25, y - 11, 84, 22, '#6a4a2a', go(1), { size: 11 }); G.button(c, '>', sx + 112, y - 11, 22, 22, '#5a4a6a', go(1), { size: 11 }); }
     return y + 22;
   }
 
@@ -78,7 +82,7 @@
       back() { if (confirm) confirm = false; else G.overlay = null; },
       draw(c, t) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const PW = 316, PH = confirm ? 150 : 284, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const PW = 316, PH = confirm ? 150 : 314, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
           G.wrap(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept: Continue brings you right back here. If you close the game itself, a battle in progress starts over.', PX + PW / 2, PY + 58, PW - 40, 11, '#e8dcc0', 1.3, 'center');
@@ -106,7 +110,7 @@
       back() { G.overlay = null; },
       draw(c) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const PW = 316, PH = 256, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const PW = 316, PH = 286, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         panelFrame(c, PX, PY, PW, PH, 'Settings');
         const y = settingsRows(c, PX, PY + 60, PW);
         G.button(c, 'Done', PX + PW / 2 - 64, y + 6, 128, 26, '#3d8b4a', () => (G.overlay = null), { size: 13 });

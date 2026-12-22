@@ -740,6 +740,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Cards: letters never grow while a card is lifted; the team-size banner sits further right; the sword behind the attack number is the older, wider sprite. Relic art stands clear of its name, names always fit the frame (codex, shop, packs); greater relics have a red-gold crowned frame. Packs print their edition in two large lines. 'Next Round' and 'Reroll' share one letter size.
 - The Watcher line dies like the others: stalks with a joint at the root and one halfway, small pupils, stalks that keep swaying. Animated armor wears a closed great helm. Snik's sign hangs over Snik; the merchant's wagon has its wheels under its middle.
 
+## v0.9.28
+- The sword behind the attack number is smaller, its blade a little slimmer, its crossguard clear below the number.
+- Card borders in true pixels (js/pixframe.js): Chiselled, Carved, Materials (each rarity its own stuff) and Slim, next to the smooth ones; chosen in the menu under 'Card borders' and remembered on the device. One cell is a whole number of screen pixels; gems, crowns and corner pieces are sprites.
+- Castles and fortresses face the player's camp: every gate opens to the left, its towers stand on the wall's line above and below it, and what lies in front of a unit hides it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
