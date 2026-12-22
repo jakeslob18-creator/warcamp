@@ -559,6 +559,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 - The Rustling Bush opens only with its 'Part the leaves' button; tapping the picture does nothing (and the blinking 'Tap the bush' hint is gone).
 
+## v0.9.19.8
+
+- The higher summonings (Rift Gate, Pact of the Pit, Outer Dark Gate: rare and up) can also answer with an angel of their rarity (Lightwarden, Deva, Planetar; each at twice a fallback's chance, demons and aberrations stay 3×), in a pale gold circle. Their cards say "demon, aberration or angel".
+- Quasits T3: the big dark polygon behind it (a 'shadow cloak' that read as a black blob) is now a tattered cape hung from its shoulders down its back, with a lit edge and a hem that flutters as it walks; its hood is smaller and less black, and its purple sparks sit on the cape.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

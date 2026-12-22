@@ -42,9 +42,12 @@
     let fb = (FALL[rar] || []).map((id) => G.UNITS[id]).filter(ok);
     if (main.length + fb.length < 2) fb = fb.concat(Object.values(G.UNITS).filter((d) => ok(d) && ['Beasts', 'Undead', 'Constructs', 'Dragonkind'].includes(d.race) && !fb.includes(d)));
     const out = []; for (const d of main) out.push(d, d, d); for (const d of fb) out.push(d);
+    // the higher summonings (rare and up) can also answer with an angel of that rarity
+    if (ANGEL_RAR.includes(rar)) for (const d of Object.values(G.UNITS).filter((d) => ok(d) && d.race === 'Angels')) out.push(d, d);
     return out;
   };
-  const CIRCLE = { Demons: ['255,70,40', '#ff5a2a', '#ffd0a0'], Aberrations: ['190,90,255', '#c070ff', '#f0d8ff'], other: ['255,190,70', '#ffb030', '#fff0c0'] };
+  const ANGEL_RAR = ['rare', 'epic', 'legendary'];
+  const CIRCLE = { Demons: ['255,70,40', '#ff5a2a', '#ffd0a0'], Aberrations: ['190,90,255', '#c070ff', '#f0d8ff'], Angels: ['255,236,170', '#ffe680', '#ffffff'], other: ['255,190,70', '#ffb030', '#fff0c0'] };
   // the circle: an outer ring and a counter-turning inner ring inscribe themselves, runes light up between them, a
   // five-point star is drawn in, it pulses, flares as the summons step out, then burns away
   function summonCircle(api, x, y, R, race, spawnAt, onSpawn) {
@@ -106,7 +109,7 @@
       api.text(x, y - 30, G.unitName ? G.unitName(def, T.t) : def.name, '#ffd0a0', 1.1);
     });
   }
-  const sumTxt = (rar) => (T) => `Draws a summoning circle; a random ${rar} demon or aberration steps out at Tier ${T.t} and fights for you this battle (summons at 80% strength).`;
+  const sumTxt = (rar) => (T) => `Draws a summoning circle; a random ${rar} ${ANGEL_RAR.includes(rar) ? 'demon, aberration or angel' : 'demon or aberration'} steps out at Tier ${T.t} and fights for you this battle (summons at 80% strength).`;
 
   // ---------- the spells ----------
   const S = {

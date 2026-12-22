@@ -459,7 +459,10 @@
     const cx = 12, by = 22 - Math.abs(Math.cos(ph * Math.PI / 2)) * 0.6;
     // tail
     curve(cx - 3, by - 5, cx - 10, by - 3, cx - 9, by - 11, 6).forEach(([x, y], i) => P.e(x, y, 0.9, 0.9, i % 2 ? S[0] : S[1]));
-    if (tier >= 3) P.p([[cx - 6, by - 14], [cx + 8, by - 16], [cx + 9, by - 5], [cx + 3, by - 1], [cx - 7, by - 2]], '#1e1a2a'); // shadow cloak
+    if (tier >= 3) { // a tattered shadow cape hung from the shoulders down its back (the far side from its face), fluttering as it walks
+      const fl = sw * 0.8;
+      P.p([[cx + 1.6, by - 12.6], [cx - 2.4, by - 12.4], [cx - 5.2, by - 8], [cx - 6.6 - fl, by - 3.2], [cx - 5.4 - fl, by - 4.4], [cx - 4.4 - fl * 0.6, by - 2.4], [cx - 3.2 - fl * 0.4, by - 4], [cx - 1.8, by - 3], [cx - 0.6, by - 6.4]], '#2c2440');
+      P.l(cx - 2.4, by - 12.4, cx - 5.2, by - 8, 0.7, '#4c3e6a'); P.l(cx - 5.2, by - 8, cx - 6.4 - fl, by - 3.6, 0.7, '#4c3e6a'); } // (its lit outer edge)
     // legs (crouched)
     P.l(cx - 1.4, by - 5, cx - 3 - sw * 1.4, by - 2, 1.4, S[0]); P.l(cx - 3 - sw * 1.4, by - 2, cx - 2 - sw * 1.4, by, 1.2, S[0]);
     P.l(cx + 1.4, by - 5, cx + 3 + sw * 1.4, by - 2, 1.5, S[1]); P.l(cx + 3 + sw * 1.4, by - 2, cx + 4 + sw * 1.4, by, 1.3, S[1]);
@@ -473,7 +476,7 @@
     P.p([[hx + 1, hy - 2], [hx + 3, hy - 8], [hx + 2.6, hy - 1]], S[1]);
     blob(P, hx, hy, 3.4, 3.2, S);
     P.e(hx + 2.2, hy + 1.2, 1.8, 1.2, S[1]); P.l(hx + 0.6, hy + 2, hx + 3.4, hy + 1.8, 0.6, '#1a1a12');
-    if (tier >= 3) { P.p([[hx - 4, hy - 1], [hx - 1, hy - 5.4], [hx + 3.6, hy - 3.6], [hx + 4, hy + 0.4], [hx + 1, hy - 2], [hx - 2.4, hy + 1]], '#2a2438'); for (let i = 0; i < 3; i++) P.p([[hx - 2 + i * 2, hy - 4.4], [hx - 1.4 + i * 2, hy - 7.2], [hx - 0.6 + i * 2, hy - 4.6]], '#e8dcc0'); }
+    if (tier >= 3) { P.p([[hx - 3.4, hy - 1], [hx - 1, hy - 4.6], [hx + 3, hy - 3.4], [hx + 2.4, hy - 1.6], [hx + 0.6, hy - 2.4], [hx - 2, hy + 0.4]], '#3a3052'); for (let i = 0; i < 3; i++) P.p([[hx - 2 + i * 2, hy - 4.4], [hx - 1.4 + i * 2, hy - 7.2], [hx - 0.6 + i * 2, hy - 4.6]], '#e8dcc0'); }
     // arms with long claws / blades
     const aa = atk === 1 ? -2 : atk === 2 ? 0.15 : 0.9 + sw * 0.2;
     const bx = cx - 2, b2 = [bx - 2 + Math.cos(aa + 0.5) * 4, by - 9 + Math.sin(aa + 0.5) * 4];
@@ -487,7 +490,7 @@
     fin(c, g, 67 + ph + tier * 3);
     glow(c, (Q) => {
       Q.px(hx + 1, hy - 0.6, '#d070ff'); Q.px(hx + 2.6, hy - 0.4, '#d070ff');
-      if (tier >= 3) { Q.l(ex, ey, ex + Math.cos(aa - 0.5) * 5, ey + Math.sin(aa - 0.5) * 5, 0.5, '#b070ff'); for (const [x, y] of [[cx - 4, by - 9], [cx + 6, by - 12], [cx + 6, by - 7]]) Q.px(x, y, '#9a5aff'); }
+      if (tier >= 3) { Q.l(ex, ey, ex + Math.cos(aa - 0.5) * 5, ey + Math.sin(aa - 0.5) * 5, 0.5, '#b070ff'); for (const [x, y] of [[cx - 5, by - 5], [cx - 3, by - 9], [cx - 6, by - 3]]) Q.px(x, y, '#9a5aff'); }
     });
     return frame(c, cx, by + 1, 20, hx, hy, 4.5);
   }
