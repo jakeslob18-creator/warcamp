@@ -813,6 +813,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.42
 - the shop's side panel no longer repeats the unit and spell counts (they stand on the hand strip); the relics move up into the room, three full rows without scrolling
 
+## v0.9.43
+- the TEAM SIZE plate shows only the banner, its title and the bar; what your units would take together stands in its tooltip
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

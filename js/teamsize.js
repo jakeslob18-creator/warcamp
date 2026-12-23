@@ -39,14 +39,13 @@
   G.drawTeamPlate = (c, x, y, w, h, o) => {
     const max = o.max, need = o.need, over = need > max, full = need === max; G.panel(c, x, y, w, h, '#16182c', '#0c0a14', '#c9a050');
     const bw = (h - 13) / H, bx = x + 9 + bw / 2; G.drawTeamBanner(c, bx, y + 5.5, bw, max, { col: 'blue', sway: Math.sin((G.time || 0) * 1.8) });
-    const tx = x + 9 + bw + 9, tw = x + w - 9 - tx, fs = Math.max(8.5, Math.min(12, h * 0.3)); G.txt(c, 'TEAM SIZE', tx, y + h * 0.26, '#cfe0ff', fs, 'left', true, true);
-    if (need == null) return; const by = Math.round(y + h * 0.42), bh = Math.max(4, Math.round(h * 0.14)), n = Math.min(max, 40), pw = tw / n;
+    const tx = x + 9 + bw + 9, tw = x + w - 9 - tx, fs = Math.max(8.5, Math.min(12, h * 0.3)); G.txt(c, 'TEAM SIZE', tx, y + h * (need == null ? 0.5 : 0.36), '#cfe0ff', fs, 'left', true, true);
+    if (need == null) return; const by = Math.round(y + h * 0.56), bh = Math.max(5, Math.round(h * 0.17)), n = Math.min(max, 40), pw = tw / n;
     c.fillStyle = '#08060c'; c.fillRect(tx - 1, by - 1, tw + 2, bh + 2);
     for (let i = 0; i < n; i++) { const a = Math.round(tx + i * pw), b = Math.round(tx + (i + 1) * pw) - (pw >= 3 ? 1 : 0), on = i < need; c.fillStyle = on ? (over || full ? '#ffc531' : '#3d8bff') : '#2c2840'; c.fillRect(a, by, Math.max(1, b - a), bh); if (bh > 3) { c.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.07)'; c.fillRect(a, by, Math.max(1, b - a), 1); } }
-    { const line = `Your units total: ${need}`; let f2 = Math.max(8, Math.min(10.5, h * 0.27)); c.font = `700 ${f2}px ${G.FONT}`; const lw = c.measureText(line).width; if (lw > tw + 2) f2 *= (tw + 2) / lw; G.txt(c, line, tx, y + h * 0.72, over || full ? '#ffd98a' : '#b8d0ff', f2, 'left'); }
   };
   // what the plate means, on hover or hold (shown with the banner itself)
-  G.TEAM_TIP = { k: 'team_size', pol: 0, name: 'Team size', col: '#9ac0ff', desc: 'How much you can field in one battle. The banner on a unit card shows how much of it that card takes. It grows with every stage, and what you leave unused pays gold after a win.',
+  G.TEAM_TIP = { k: 'team_size', pol: 0, name: 'Team size', col: '#9ac0ff', get desc() { const n = G.teamNeed(); return `How much you can field in one battle. The banner on a unit card shows how much of it that card takes. It grows with every stage, and what you leave unused pays gold after a win.${n ? ` All your units together would take ${n}.` : ''}`; },
     get icon() { if (!this._i) { const cv = document.createElement('canvas'); cv.width = cv.height = 54; G.drawTeamBanner(cv.getContext('2d'), 27, 4, 36, null); this._i = cv; } return this._i; } };
   // what all the units you own would take together
   G.teamNeed = () => (G.Run.s ? G.Run.s.hand.reduce((a, cd) => a + (cd.kind === 'spell' ? 0 : G.costOf(cd)), 0) : 0);
