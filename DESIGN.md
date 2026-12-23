@@ -924,6 +924,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Militia Archers, Halfling Scrappers and Torchbearers are only met as enemies. Sky Archmage is now Sky Mage / Storm Mage / Thunder Mage. Ironbark Shavings (+6 armor) and Ironbark Salve (+12) as a pair. Trophy Rack $4. Coinheart Golem's team size 2 / 3 / 4. Colossus 70 armor at Tier 3.
 - The grown blue dragon's horn is a battered rhino's horn. Goblin King: smaller shoulders, closer to his old model. A charmed unit that is the last of its new side is attacked by its own again. Snik's roof hangs calmer; his mule's eyes get rounder with its nerves.
 
+## v0.9.60
+- **Deaths by kind** (new js/deaths.js; hooks in js/fx.js `die`, `gibs`, `dyingUpdate`, `drawDying`): angels go up as motes and feathers of light, demons burn to ash and embers, constructs fall apart into their body parts, elementals leave only ash, a puddle, a heap of soil or a ring of dust; ghosts, skeletons, vampires, liches, plants and oozes have their own. Flesh and blood falls as before. Made from the unit's own last picture; own random source, the battle's dice are not touched. G.Deaths.off = true: the old falls.
+- **Colossus:** a greathammer in both hands at every tier, two-handed blow, Titan Slam swings it.
+- **Grabbing with a free hand:** big units with a weapon let one hand go, the weapon hangs at their side, the other hand holds the victim (Colossus, hill, frost, fire and storm giants, ogre, forest troll, minotaurs, black orc).
+- **Final bosses in line with Vexhara:** of 140 strong late armies about 45% beat her for good; Miasmar (was 60%) and Vharzul (was 55%) now 42% and 47%.
+- The kraken that comes at the ship shows one eye, from the side.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -15,7 +15,7 @@
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const EMBER = '#ffb040', MAGMA = '#f0701a', MAGMA_D = '#a8300a', WHITE = '#fff6d8', ASH = '#3a2c28';
   // balance (the js/finalboss.js tests: about 83% of strong late armies beat phase 1 and 50% beat him for good)
-  const TUNE = { budget: 0.32, hp2: 0.52, atk2: 0.55 }; // (v0.9.33, teams of 22 instead of 30: was 0.9 / 0.9) v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts (was 1.1 / 1.05)
+  const TUNE = { budget: 0.36, hp2: 0.52, atk2: 0.55 }; // (v0.9.33, teams of 22 instead of 30: was 0.9 / 0.9) v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts (was 1.1 / 1.05)
   G.ART_SHRINK = G.ART_SHRINK || {};
   G.ART_SHRINK.vharzul = G.ART_SHRINK.vharzul || [0.77, 0.77, 0.77];
   G.ART_SHRINK.vharzul2 = G.ART_SHRINK.vharzul2 || [0.77, 0.77, 0.77];

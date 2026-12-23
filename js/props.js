@@ -42,7 +42,7 @@
   for (const k in POSE) POSE[k] = POSE[k].map(([q, o]) => [q, Object.assign({}, N0, o)]);
   const mixO = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; return o; };
   const tall = (h) => h.k === 'tree' || h.k === 'trunk';
-  H.body = (p) => { const h = p.hold; if (h.n === 'rod') return Object.assign({}, N0, { fR: 0.09, fL: -0.08 }, h.b, { rear: 1 }); /* (a fishing rod: js/sea.js says how it stands) */ let P = POSE[h.n === 'reach' && tall(h) ? 'reachT' : h.n] || POSE.carry; const o = K(h.q, P, mixO); o.rear = 1;
+  H.body = (p) => { const h = p.hold; if (h.n === 'rod') return Object.assign({}, N0, { fR: 0.09, fL: -0.08 }, h.b, { rear: 1 }); /* (a fishing rod: js/sea.js says how it stands) */ let P = POSE[h.n === 'reach' && tall(h) ? 'reachT' : h.n] || POSE.carry; const o = K(h.q, P, mixO); o.rear = 1; if (h.out) return Object.assign(mixO(o, N0, ease(h.out)), { rear: 1 }); // (out: he has let go, and straightens up)
     if (h.n === 'strip') { const e = h.a == null ? 1 : h.a; if (e < 1) return Object.assign(mixO(POSE.pull[3][1], o, e), { rear: 1 }); }
     if ((h.n === 'swing' || h.n === 'sweep') && h.a > 0 && h.q < 0.24) return Object.assign(mixO(o, P[1][1], h.a), { rear: 1 }); return o; };
 
@@ -106,18 +106,28 @@
   H.see = (a, v) => { v = v || a.c || [0, 0, 0]; const S = a.S, V = a.V, d = v[0] * V.s + v[1] * V.c; return [(v[0] * V.c - v[1] * V.s) * S, (-v[2] + d * a.tilt) * S, d * S]; };
 
   // ---------- the moment a unit is in: what p.hold is made from ----------
-  const step = (q, n) => Math.round(clamp(q, 0, 1) * n) / n, spec = (n, q, o, k, x, more) => { const h = Object.assign({ n, q, k, x: Math.round(x / 3) * 3, w: o.w, h: o.h, len: o.len }, more); h.id = n + Math.round(q * 100) + k + h.x + '.' + h.w + '.' + h.h + '.' + h.len + '.' + Math.round((h.a == null ? 1 : h.a) * 10) + (h.up ? 'u' : ''); return h; };
+  const step = (q, n) => Math.round(clamp(q, 0, 1) * n) / n, spec = (n, q, o, k, x, more) => { const h = Object.assign({ n, q, k, x: Math.round(x / 3) * 3, w: o.w, h: o.h, len: o.len }, more); h.id = n + Math.round(q * 100) + k + h.x + '.' + h.w + '.' + h.h + '.' + h.len + '.' + Math.round((h.a == null ? 1 : h.a) * 10) + (h.up ? 'u' : '') + (h.out ? 'o' + Math.round(h.out * 4) : ''); return h; };
   // how big it is: half width, half height, length (px), in steps, so that a rock like the last one finds its pictures ready
   const sizeOf = (kind, im, trunk) => { const e = (v, n) => Math.max(n, Math.round(v / n) * n); return trunk ? { w: 3, h: 3, len: e(trunk.len || trunk.width, 4) } : kind === 'tree' ? { w: 3, h: 3, len: e(im.height, 6) } : kind === 'log' ? { w: 12, h: 4, len: e(im.width, 6) } : { w: e(im.width / 2 - 1, 2), h: e(im.height / 2 - 1, 2), len: 0 }; };
   H.blowAt = (u) => { const s0 = u._lash ? 0.34 : 0.25, hit = u._lash ? 0.2 : 0.1, e = Math.max(0, s0 - u.swing); return e < hit ? 0.5 * e / hit : 0.5 + 0.5 * (e - hit) / (s0 - hit); }; // (the damage lands half way)
   H.AIM = 0.32; H.THROW = 0.26; H.SWIPE = 0.36;
   // who holds what it has seized in a hand: bodies with hands (js/battle.js startGrab says who bites instead)
   H.grabs = (u) => !!(u.grab && !u.grab.jaws && !u.grab.carry && !u.grab.eat && !u.grab.draw);
+  // Whoever fights with both hands on one weapon keeps it in the right one meanwhile, low at its side (js/units/giants.js bones: ASIDE), and when it has let go of him its left hand
+  // finds its way back to the haft: a grab's last picture, h.out 0 .. 1 of the way home. H.TWO: the sprites that do
+  // someone in the left hand: what the right one holds hangs low at his side, its head behind him, clear of the other hand, of him in it and of the face (for the great ones, js/units/giants.js, a spec says aside: 1, wl: how far the weapon reaches from the fist, wr: how thick its head)
+  H.ASIDE = { e: { hR: [-0.12, 0.34, -0.86], wd: [-0.95, 0.16, -0.16] }, se: { hR: [-0.04, 0.44, -0.82], wd: [-0.86, 0.36, -0.16] }, s: { hR: [0.04, 0.52, -0.78], wd: [-0.36, 0.9, -0.2] }, ne: { hR: [0.04, 0.44, -0.82], wd: [-0.93, 0.2, -0.16] }, n: { hR: [0.04, 0.52, -0.78], wd: [-0.3, 0.93, -0.2] } };
+  // ... for painters with bones of their own: h, d: hand and weapon as they carry it, s: the shoulder, A: the arm's length -> { h, d }; back(h): the other weapon is on the back
+  H.asideW = (h) => (!h || h.n !== 'grab' ? 0 : h.out ? 1 - ease(h.out) : ease(clamp(h.q / 0.3, 0, 1))); H.back = (h) => !!h && h.n === 'grab' && (h.out ? h.out < 0.7 : h.q > 0.05);
+  H.aside = (p, n, s, h, d, A) => { const w = H.asideW(p.hold), g = H.ASIDE[n]; if (!w || !g) return { h, d }; const m = [0.2, 0.96, -0.12], u = unit(d); return { h: plus(s, slerp(plus(h, s, -1).map((v) => v / A), g.hR, w), A), d: unit(n === 's' || n === 'n' ? slerp(u, g.wd, w) : w < 0.5 ? slerp(u, m, w * 2) : slerp(m, g.wd, w * 2 - 1)) }; };
+  H.TWO = {}; const OUT_T = 0.3, clock = (u) => (u._mo && u._mo.B ? u._mo.B.time : null);
+  H.loose = (u) => { if (u._gOff == null) return 0; const now = clock(u); if (now == null || u.grab) return 0; const t = (now - u._gOff) / OUT_T; if (t < 0 || t >= 1 || !u.alive || u.lift || u.club || u.throwA || u.swing > 0.14 || u.stun > 0 || (u.status && u.status.frozen > 0)) { u._gOff = null; return 0; } return Math.max(0.25, Math.ceil(t * 4) / 4); };
   // the pictures of a grab, asked for as it begins (js/eight.js ahead)
-  H.ahead = (u) => { if (!G.Eight || !G.Eight.ahead || !H.grabs(u) || typeof document === 'undefined') return; const src = u.spr.walk && u.spr.walk[0] && u.spr.walk[0]._src, L = src && G.Eight.lives(src.key), o = { w: 3, h: 3, len: 0 }, S = (q, a) => { const p = { unarmed: false, hold: spec('grab', q, o, 'prey', 0, { a }), idle: 1 }; if (L) { p.in = L.idle; p.ii = 0; } return p; }; if (u.alt > 6) return;
-    G.Eight.ahead(u, [[0, 0.5], [0.1, 0.5], [0.2, 0.5], [0.3, 0.5], [0.3, 0], [0.3, 1], [0.3 + 0.4 / 3, 0.5], [0.3 + 0.8 / 3, 0.5], [0.7, 0.5], [0.8, 0.5], [0.9, 0.5], [1, 0.5], [0.4, 0.5], [0.5, 0.5], [0.6, 0.5]].map(([q, a]) => S(q, a))); };
+  H.ahead = (u) => { if (!G.Eight || !G.Eight.ahead || !H.grabs(u) || typeof document === 'undefined') return; const src = u.spr.walk && u.spr.walk[0] && u.spr.walk[0]._src, L = src && G.Eight.lives(src.key), o = { w: 3, h: 3, len: 0 }, S = (q, a, e) => { const p = { unarmed: false, hold: spec('grab', q, o, 'prey', 0, e ? { a, out: e } : { a }), idle: 1 }; if (L) { p.in = L.idle; p.ii = 0; } return p; }; if (u.alt > 6) return;
+    G.Eight.ahead(u, [[0, 0.5], [0.1, 0.5], [0.2, 0.5], [0.3, 0.5], [0.3, 0], [0.3, 1], [0.3 + 0.4 / 3, 0.5], [0.3 + 0.8 / 3, 0.5], [0.7, 0.5], [0.8, 0.5], [0.9, 0.5], [1, 0.5], [0.4, 0.5], [0.5, 0.5], [0.6, 0.5]].map(([q, a]) => S(q, a)).concat(H.TWO[u.def.sprite] ? [0.25, 0.5, 0.75, 1].map((e) => S(1, 0.5, e)) : [])); };
   H.spec = (u) => {
-    if (H.grabs(u)) { const g = u.grab, o = { w: 3, h: 3, len: 0 }, q = g.ph === 'lift' ? 0.3 * step(g.t / 0.2, 3) : g.ph === 'hold' ? 0.3 : g.ph === 'raise' ? 0.3 + 0.4 * step(g.t / 0.16, 3) : g.ph === 'slam' ? 0.7 + 0.3 * step(g.t / 0.09, 3) : 0.3 + 0.3 * step(g.t / 0.1, 3); return spec('grab', q, o, 'prey', 0, { a: g.ph === 'hold' ? step(0.5 + 0.5 * Math.sin(g.t * 26), 2) : 0.5 }); }
+    if (H.grabs(u)) { const g = u.grab, o = { w: 3, h: 3, len: 0 }, q = g.ph === 'lift' ? 0.3 * step(g.t / 0.2, 3) : g.ph === 'hold' ? 0.3 : g.ph === 'raise' ? 0.3 + 0.4 * step(g.t / 0.16, 3) : g.ph === 'slam' ? 0.7 + 0.3 * step(g.t / 0.09, 3) : 0.3 + 0.3 * step(g.t / 0.1, 3); if (H.TWO[u.def.sprite]) { u._gOff = clock(u); u._gQ = q; } return spec('grab', q, o, 'prey', 0, { a: g.ph === 'hold' ? step(0.5 + 0.5 * Math.sin(g.t * 26), 2) : 0.5 }); }
+    const lt = H.loose(u); if (lt) return spec('grab', u._gQ > 0.65 ? 1 : 0.6, { w: 3, h: 3, len: 0 }, 'prey', 0, { a: 0.5, out: lt });
     const L = u.lift;
     if (L && L.held && L.phase !== 'go') { const O = L.held, k = L.kind, tr = k === 'tree', im = O.img, x = L.dx0 || 8;
       if (L.phase === 'lift') { const t = clamp(L.t / (L.dur || 0.45), 0, 1), o = sizeOf(k, im); return t < 0.3 ? spec('reach', step(t / 0.28, 4), o, k, x) : spec(tr ? 'pull' : 'up', step((t - 0.3) / 0.7, 9), o, k, x); }

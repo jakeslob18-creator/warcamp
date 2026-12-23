@@ -58,6 +58,7 @@ G.FX = function (B, R) {
     // (at most G.RAG_CAP bodies are simulated at once: a mass death past that, all in the same moment, falls the old animated
     // way, or is just the spray of chunks when blown apart, so a huge blast never stalls the battle)
     gibs(u, power, src) { // one-shot: the body blows apart at its joints (head, arms, torso, legs fly and land) in a spray of chunks and blood
+      if (G.Deaths && G.Deaths.start(B, u, src, null, 1 + power * 0.5)) return; // (light, ash, smoke, water and stone fly apart in their own way: js/deaths.js)
       const S = u.spr, body = G.bodyOf(u.def, S), mat0 = G.matOf(u.def); let rag = null;
       const rb = (u.def.holeFight || u.def.passive === 'tentacle') && G.Ragdoll && G.Ragdoll.ok('wurm') ? 'wurm' : body; // (blown apart, a wurm's root stays in its hole)
       if (G.Ragdoll && G.Ragdoll.ok(rb) && S && S.walk && mat0 !== 'spirit' && ragRoom()) { // the body comes apart at its joints (js/ragdoll.js)
@@ -84,6 +85,7 @@ G.FX = function (B, R) {
     // animated death: topple (bipeds), buckle and slump (quadrupeds), crash from the sky (flyers), crumble (constructs),
     // dissipate (spirits), collapse into bones (skeletons). Ends in a resting corpse decal (or rubble / nothing).
     die(u, src, how) {
+      { const z = G.Deaths && G.Deaths.start(B, u, src, how); if (z) return z; } // what isn't flesh and blood has a death of its own (js/deaths.js)
       const S = u.spr, body = G.bodyOf(u.def, S), mat = G.matOf(u.def), air = u.alt + u.z > 6; how = how || {};
       const dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, big = u.big || u.rad > 17, small = !big && (u.rad < 7 || (u.def.count || 1) >= 3);
       const T0 = { biped: 0.62, quad: 0.72, spider: 0.5, blob: 0.6, serpent: 0.95, bones: 0.38, construct: 0.55, spirit: 0.8 }[body] || 0.6;
@@ -127,6 +129,7 @@ G.FX = function (B, R) {
       const L = B.dying; if (!L || !L.length) return;
       for (let i = L.length - 1; i >= 0; i--) {
         const d = L[i]; d.age = (d.age || 0) + dt;
+        if (d.dz) { if (G.Deaths.step(d, dt)) L.splice(i, 1); continue; } // (js/deaths.js)
         if (d.f && d.f.stk && G.StalkEyes) { const hit = G.StalkEyes.update(d, dt); // the Watcher: a ball that rolls, stalks that swing (js/watcher.js)
           if (hit) { F.dust(d.x, d.y, d.big ? 12 : 5); if (d.big && hit > 90) B.shake = Math.max(B.shake, 5); if (d.stain) { T.bleed(d.x, d.y, d.small ? 0.25 : 0.5, d.stain); T.bleed(d.x + d.dir * 4, d.y + 1, 0.25, d.stain); } }
           if (d.stk.done) { L.splice(i, 1); const r = G.StalkEyes.rest(d); B.decals.push({ k: 'dead', r, x: Math.round(d.x), y: Math.round(d.y), face: r.face }); } continue; }
@@ -1098,6 +1101,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   ctx.restore();
 
   function drawDying(c, d) {
+    if (d.dz) { G.Deaths.draw(c, d); return; } // (js/deaths.js)
     if (d.rag) { const a = d.age || 0; G.Ragdoll.draw(c, d.rag, { white: a < 0.08 ? 0.8 : 0 }); return; }
     if (d.f.stk && G.StalkEyes) { G.StalkEyes.drawDead(c, d); return; } // (the Watcher: its stalks go limp one after another)
     const p = Math.min(1, d.t / d.T), f = d.ff || d.f, ea = (q) => q * q;

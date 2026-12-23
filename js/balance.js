@@ -142,8 +142,9 @@
     coin_baron: { hp: 240, atk: 20, tierMul: [1, 1.6, 2.7] },
     coinheart_golem: { hp: 450, atk: 31, armor: 35, tierMul: [1, 1.6, 2.7] },
     // the final bosses' first forms (v0.9.33, for teams of 22 instead of 30: they were 1500 / 58, Vexhara 1900 / 62)
-    miasmar: { hp: 1300, atk: 42 },
-    vharzul: { hp: 1050, atk: 44 },
+    // (v0.9.60: the final bosses are measured against Vexhara, chain_queen: of strong late armies about 67% win her first phase and 45% beat her for good)
+    miasmar: { hp: 1560, atk: 48 },
+    vharzul: { hp: 1200, atk: 48 },
     chain_queen: { hp: 1350, atk: 46 },
     chain_queen2: { hp: 760, atk: 39 }, // (v0.9.33, teams of 22 instead of 30: was 1230 / 60)
   };

@@ -908,9 +908,9 @@
       hp: 26, atk: 5.5, armor: 5, range: 115, speed: 34, aspd: 1.1, cost: 5, sprite: 'archer', ranged: true, kite: true, proj: 'arrow', foot: [2, 'boot'], passive: 'dismounted',
       fromMount: { sprite: 'war_elephant', unarmed: true, def: 'war_elephant', body: 'quad', rad: 15, off: 4, big: true, crew: [0, 1, 2] } },
     colossus: { name: 'Colossus', tierNames: ['Colossus', 'Bronze-Bound Colossus', 'Gilded Colossus'], race: 'Humans', cls: 'tank', rarity: 'legendary', count: 1, hp: 440, atk: 32, armor: 55,
-      range: 22, speed: 16, aspd: 2.0, cost: 6, sprite: 'colossus', weapon: 'fists', big: true, heavy: true, rad: [13, 14, 15], foot: [8, 'bare'], passive: 'hum_colossus',
+      range: 22, speed: 16, aspd: 2.0, cost: 6, sprite: 'colossus', weapon: 'club', noThrow: true, big: true, heavy: true, rad: [13, 14, 15], foot: [8, 'bare'], passive: 'hum_colossus',
       resist: { poison: 1, fire: 0.4, lightning: 0.3 },
-      ability: { id: 'hum_titanslam', mana: 65, name: 'Titan Slam', desc: 'Smashes the ground, cratering it and stunning everyone nearby. A living statue: it cannot be stunned and shrugs off poison.', up: ['T2: Wider slam and longer stuns.', 'T3: A second shockwave follows, and the statue hardens (+25 armor, 5s).'] } },
+      ability: { id: 'hum_titanslam', mana: 65, name: 'Titan Slam', desc: 'Brings his greathammer down, cratering the ground and stunning everyone nearby. A living statue: it cannot be stunned and shrugs off poison.', up: ['T2: Wider slam and longer stuns.', 'T3: A second shockwave follows, and the statue hardens (+25 armor, 5s).'] } },
     // ===== ELVES =====
     glade_sentinels: { name: 'Glade Sentinels', tierNames: ['Glade Sentinels', 'Barkguard Sentinels', 'Heartwood Wardens'], race: 'Elves', cls: 'tank', rarity: 'common', count: 2, hp: 16, atk: 3, armor: 15,
       range: 16, speed: 30, aspd: 1.1, cost: 1, sprite: 'sentinel', weapon: 'spear', shield: true, foot: [2, 'boot'], biomes: ['forest'],
@@ -1034,8 +1034,8 @@
       api.B.shake = Math.max(api.B.shake || 0, 9); api.FX.dust(x, y, 26); api.FX.ring(x, y, r, '#d8c8a8'); api.S.play('thud');
       if (api.T) { api.T.crater && api.T.crater(x, y, r * 0.35); api.T.knockTreesNear && api.T.knockTreesNear(x, y, r * 0.8); }
     };
-    slam(r, T >= 2 ? 2 : 1.7, T >= 2 ? 1.3 : 0.9);
-    if (T >= 3) { api.buff(u, 'armor', 25, 5); let done = false; api.channel(u, 0.65, (api, u, dt, el) => { if (!done && el >= 0.55) { done = true; slam(66, 1, 0.6); } }); }
+    slam(r, T >= 2 ? 2 : 1.7, T >= 2 ? 1.3 : 0.9); u.swing = Math.max(u.swing || 0, 0.13); // (his hammer lands with it)
+    if (T >= 3) { api.buff(u, 'armor', 25, 5); let done = false; let up = false; api.channel(u, 0.65, (api, u, dt, el) => { if (!up && el >= 0.43) { up = true; u.swing = 0.25; } /* (the hammer comes down again) */ if (!done && el >= 0.55) { done = true; slam(66, 1, 0.6); } }); }
   };
   ABI.elf_verdantguard = (api, u, t, T) => {
     api.buff(u, 'armor', T >= 3 ? 40 : T >= 2 ? 35 : 25, 4); api.buff(u, 'hot', 0.03, 4); api.FX.ring(u.x, u.y, 12, '#5a9a3a'); api.FX.sparkle(u.x, chest(u), '#9adf5a', 5); api.S.play('clank');
