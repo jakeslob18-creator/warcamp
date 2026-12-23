@@ -540,15 +540,16 @@ G.drawVelvet = (c, x, y, w, h) => {
   if (t && Math.abs(t.b) < 1e-4 && Math.abs(t.c) < 1e-4 && Math.abs(t.a - VELVET.K) < 0.01 && Math.abs(t.d - VELVET.K) < 0.01) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cv, Math.round(t.a * x + t.e), Math.round(t.d * y + t.f)); c.restore(); }
   else { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(cv, x, y, w, h); c.imageSmoothingEnabled = sm; }
 };
-G.HAND_W = 50; G.HAND_H = 70; // at card scale 1 (phones); G.CARD_K grows them on bigger screens
+G.HAND_W = 50; G.HAND_H = 70; // at scale 1; the hand's cards are a little larger than that on every screen (they grow upward, the box with them)
+G.handK = () => { const k = G.CARD_K || 1; return k > 1 ? k + 0.06 : 1.1; };
 G.drawHandStrip = (c, t, y, opts = {}) => {
-  const s = RN.s, K = G.CARD_K || 1, nU = s.hand.length, nS = s.spells.length;
+  const s = RN.s, K = G.handK(), nU = s.hand.length, nS = s.spells.length;
   let cw = Math.round(G.HAND_W * K), ch = Math.round(G.HAND_H * K);
   y -= ch - G.HAND_H; // callers give the top of a phone-sized strip; bigger cards grow upward and keep the bottom margin
   // two sections in the box: units from the left, spells against the right end (by the gem pouch), each under its own
   // count plate. Cards keep their size: when the row runs out of room they stack, each partly covering the one before
   // (a fanned hand), and every covered card keeps a sliver a finger can still tap
-  const pouch = !opts.onCard && !opts.noGems, L0 = 8, /* (the gem pouch keeps its place at the right end even when empty) */ R0 = G.W - (pouch ? 92 : 8), GAP = 14;
+  const pouch = !opts.onCard && !opts.noGems, L0 = 8, /* (the gem pouch keeps its place at the right end even when empty) */ R0 = G.W - (pouch ? 98 : 8), GAP = 14;
   const minS = Math.max(10, Math.ceil(16 / Math.max(0.5, (G.S || 1) / (G.dpr || 1)))); // ~16 css px
   const nat = (n) => (n ? n * (cw + 6) - 6 : 0), room = R0 - L0 - (nU && nS ? GAP : 0), kk = Math.max(0, nU - 1) + Math.max(0, nS - 1);
   let step = cw + 6;
@@ -642,7 +643,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
   // gem pouch (right end of the strip): bigger gems, a glow when one can be used now, tap to start evolving
   if (!opts.onCard && !opts.noGems) { // (always there, empty or not: the strip keeps one tidy shape)
     // (kept inside the box's walnut rim and clear of its brass corner cap: 8 px in from the right edge, 7 px up from the bottom)
-    const gw = 76, gx0 = G.W - gw - 8, gy0 = y - 2, gh = Math.min(ch + 4, G.H - 7 - gy0);
+    const gw = 82, gx0 = G.W - gw - 8, gy0 = y - 2, gh = Math.min(ch + 4, G.H - 7 - gy0);
     c.fillStyle = 'rgba(20,12,24,0.85)'; c.fillRect(gx0, gy0, gw, gh); c.strokeStyle = 'rgba(201,160,80,0.55)'; c.strokeRect(gx0 + 0.5, gy0 + 0.5, gw - 1, gh - 1);
     G.txt(c, 'GEMS', gx0 + gw / 2, gy0 + 8, '#ffc531', 9, 'center', true, true);
     // the gems lie in the box in rows, like the relics in their panel. The more there are, the closer they lie: past two rows they
@@ -726,7 +727,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.50', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.51', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -736,7 +737,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.50', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.51', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -881,7 +882,7 @@ G.PackScene = (kind, cards, o = {}) => {
         const tcx = x0 + sel * (cw + gap) + cw / 2, tbw = Math.min(cw, 96), tby = 58 - UP + ch + 6;
         G.button(c, 'Take', Math.round(tcx - tbw / 2), tby, tbw, 24, '#3d8b4a', () => take(cd), { size: 13 });
       } else if (clear) G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? `Tap a ${isR ? 'relic' : 'card'} to choose it · press-and-hold for details` : `Click a ${isR ? 'relic' : 'card'} to choose it · hover or right-click for details`, G.W / 2, 220 + BY, '#a098b0', 11, 'center');
-      const stripY = G.H - 78 - (Math.round(G.HAND_H * (G.CARD_K || 1)) - G.HAND_H), hsOn = !done && G.handSel && G.handSel._hx != null && RN.s.hand.concat(RN.s.spells).includes(G.handSel) ? G.handSel : null;
+      const stripY = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H), hsOn = !done && G.handSel && G.handSel._hx != null && RN.s.hand.concat(RN.s.spells).includes(G.handSel) ? G.handSel : null;
       const rowY = Math.min(248 + BY, stripY - 38); // Skip (and, with a hand card up for sale, Sell) always clear the collection box's rim
       if (!o.free && clear) { // centred below everything; when a hand card is picked to sell, its Sell button takes the spot above that card and Skip steps aside
         let kx = Math.round(G.W / 2 - 50); const hs = hsOn;
@@ -1179,7 +1180,7 @@ G.boot = () => {
   const safe = (c, f) => { try { f(); } catch (e) { lost(e, c); } };
   G.frameSafe = safe;
   const frame = (now) => {
-    requestAnimationFrame(frame);
+    requestAnimationFrame(frame); const w0 = performance.now(), gap = now - last;
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; G.time += dt; G.dt = dt; // (never negative: the first frame's timestamp can predate boot on a busy machine)
     G.refit(); // catches system bars / browser chrome appearing or hiding without a resize event
     const c = G.ctx; c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.imageSmoothingEnabled = false;
@@ -1205,6 +1206,7 @@ G.boot = () => {
       else { c.fillStyle = `rgba(8,4,10,${a})`; c.fillRect(0, 0, G.W, G.H); } }
     if (G.portrait) { c.fillStyle = 'rgba(8,4,10,0.92)'; c.fillRect(0, 0, G.W, G.H); G.txt(c, 'Rotate your device to landscape', G.W / 2, G.H / 2, '#ffd23a', 22, 'center', true, true); }
     safe(c, () => G.drawBleed(c));
+    if (G.tune) G.tune(gap, performance.now() - w0, G.time);
   };
   requestAnimationFrame(frame);
 };

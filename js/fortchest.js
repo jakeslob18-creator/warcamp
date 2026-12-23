@@ -76,10 +76,10 @@
         if (ch.opened && full()) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); // a full hand can sell a card to make room for the recruit
       },
       body(c, t) {
-        const cx = G.W / 2, D = ch.boss ? 20 : 0, by = 116 + D, S = 3, CS = ch.boss ? 3.5 : 3; // (the boss's box stands a little bigger, and all below it a little lower: D)
+        const cx = G.W / 2, D = ch.boss ? 13 : 0, by = 116 + D, S = 3, CS = ch.boss ? 3.5 : 3; // (the boss's box stands a little bigger, and all below it a little lower: D)
         if (!ch.tame) { const W = art().wall, ww = 110 * S, wy = by - 28 * S + 10; c.save(); c.beginPath(); c.rect(0, 54, G.W, G.H); c.clip(); c.imageSmoothingEnabled = false; c.globalAlpha = 0.9; c.drawImage(W, Math.round(cx - ww / 2), wy, ww, 28 * S); c.restore(); } // (kept below the title lines)
-        G.txt(c, ch.tame ? 'Tamed!' : ch.boss ? 'Boss Strongbox' : 'Fortress Strongbox', cx, 24, '#ffd23a', 18, 'center', true, true);
-        G.txt(c, ch.tame ? 'Your new beast waits while you make room in your army' : ch.boss ? 'What the fallen boss was guarding' : 'The fleeing garrison left something behind', cx, 44, '#e8d8b8', 11, 'center');
+        G.txt(c, ch.tame ? 'Tamed!' : ch.boss ? 'Boss Strongbox' : 'Fortress Strongbox', cx, ch.boss ? 20 : 24, '#ffd23a', 18, 'center', true, true);
+        G.txt(c, ch.tame ? 'Your new beast waits while you make room in your army' : ch.boss ? 'What the fallen boss was guarding' : 'The fleeing garrison left something behind', cx, ch.boss ? 38 : 44, '#e8d8b8', 11, 'center');
         if (!ch.opened) {
           G.drawTreasureChest(c, 1, cx, by, CS, 0, Math.sin(t * 9) * 1.2);
           G.txt(c, 'Tap to open', cx, by + 20, '#ffd23a', 13, 'center');
@@ -100,8 +100,8 @@
           G.txt(c, 'Evolves one unit of that rarity a tier. Tap it in your hand to use.', cx, 190 + D, '#e0d8ea', 10, 'center');
           G.button(c, 'Onward', cx - 55, 204 + D, 110, 26, '#3d8b4a', leave, { size: 13 });
         } else {
-          const cd = ch.card, x = Math.round(cx - 36), y = ch.tame ? 92 : 148 + D; // (picked, its lift and crest stay clear of the line)
-          G.txt(c, ch.tame ? 'Sell a card below, then take it along' : 'A prisoner in the cells offers to join you', cx, ch.tame ? 66 : 127 + D, '#e0d8ea', 11, 'center');
+          const cd = ch.card, x = Math.round(cx - 36), y = ch.tame ? 92 : 148 + Math.min(D, 3); // (picked, its lift and crest stay clear of the line)
+          G.txt(c, ch.tame ? 'Sell a card below, then take it along' : 'A prisoner in the cells offers to join you', cx, ch.tame ? 66 : 127 + Math.min(D, 11), '#e0d8ea', 11, 'center');
           G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = !pick; G.Sfx.play('cardSelect'); } });
           const take = () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); leave(); };

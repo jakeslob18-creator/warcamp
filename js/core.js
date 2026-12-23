@@ -8,7 +8,7 @@ G.initScreen = (cv) => {
   G.cv = cv; G.ctx = cv.getContext('2d');
   let last = '', applied = null;
   const fit = (force) => {
-    const dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight, key = vw + 'x' + vh + '@' + dpr;
+    let dpr = window.devicePixelRatio || 1; const vw = window.innerWidth, vh = window.innerHeight, key = vw + 'x' + vh + '@' + dpr + (G.LOW ? 'L' + G.LOW : '');
     if (!force && key === last) return; last = key;
     // Adaptive logical size: the screen is always 360 logical px tall on wide screens (the width grows, up to 720 = 2:1)
     // (up to 720) and 640 wide on squarer screens (the height grows, up to 480). Scenes lay out against G.W / G.H, so phones,
@@ -19,18 +19,32 @@ G.initScreen = (cv) => {
     G.FIELD_H = G.H - 88;
     // cards keep the phone's proportions everywhere; on bigger screens (a PC monitor, a tablet) they are drawn a little larger
     G.CARD_K = Math.min(vw, vh) >= 600 ? 1.1 : 1;
-    const S = Math.min(vw / G.W, vh / G.H) * dpr, cw = Math.round(vw * dpr), ch = Math.round(vh * dpr);
+    let S = Math.min(vw / G.W, vh / G.H) * dpr; if (G.LOW) { const cap = G.LOW > 1 ? 1.5 : 2; if (S > cap) { dpr *= cap / S; S = cap; } } // (light graphics: fewer screen pixels to fill, G.setLow)
+    const cw = Math.round(vw * dpr), ch = Math.round(vh * dpr);
     // a re-measure that finds the very same screen changes nothing: the scene isn't rebuilt (the title skirmish would be
     // generated afresh, a big hitch) and the canvas isn't reallocated. (pageshow / focus re-measure 3 times each at launch)
     const same = applied && applied.W === G.W && applied.H === G.H && applied.S === S && cv.width === cw && cv.height === ch && applied.vw === vw && applied.vh === vh;
     if (same) return;
-    applied = { W: G.W, H: G.H, S, vw, vh };
+    const sameLay = applied && applied.W === G.W && applied.H === G.H && applied.vw === vw && applied.vh === vh; applied = { W: G.W, H: G.H, S, vw, vh }; cv.style.imageRendering = G.LOW ? 'auto' : '';
     cv.width = cw; cv.height = ch;
     cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
     G.S = S; G.dpr = dpr; G.OX = Math.max(0, Math.round((cv.width - G.W * S) / 2)); G.OY = Math.max(0, Math.round((cv.height - G.H * S) / 2));
     G.portrait = vh > vw * 1.05;
-    if (G.scene && G.scene.resize) G.scene.resize();
+    if (G.scene && G.scene.resize && !sameLay) G.scene.resize();
   };
+  // ---- graphics: Auto (full, and lighter only where the device is measured to struggle: G.tune, called by the main loop), Full, Light ----
+  const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* not kept */ } }, robot = typeof navigator !== 'undefined' && navigator.webdriver && !window.WARCAMP_TUNE;
+  G.GFX = get('warcamp_gfx') || 'auto'; let auto = robot ? 0 : Math.max(0, Math.min(2, +get('warcamp_gfx_auto') || 0));
+  const want = () => (G.GFX === 'full' ? 0 : G.GFX === 'light' ? Math.max(1, auto) : auto);
+  G.setLow = (n) => { if (n === G.LOW) return; G.LOW = n; G.Mem.purge(); fit(true); };
+  G.setGfx = (v) => { G.GFX = v; set('warcamp_gfx', v); G.setLow(want()); };
+  G.LOW = want();
+  // the pace, in windows of 90 frames: slow is under 28 frames a second, or under 45 with the game's own work filling the frame. (A phone that saves
+  // power at 30 a second is neither.) Three slow windows in a row lighten the picture a step; a long easy stretch gives a step back, once
+  let gaps = [], busy = [], bad = 0, good = 0, scene = null, wait = 0; const med = (l) => l.slice().sort((a, b) => a - b)[l.length >> 1];
+  G.tune = (gap, ms, time) => { if (robot || G.GFX !== 'auto') return; if (G.scene !== scene) { scene = G.scene; wait = time + 1.5; gaps = []; busy = []; } if (time < 8 || time < wait || document.hidden || gap > 250) { if (gap > 250) { gaps = []; busy = []; } return; }
+    gaps.push(gap); busy.push(ms); if (gaps.length < 90) return; const g = med(gaps), b = med(busy); gaps = []; busy = []; if (g > 36 || (g > 22 && b > 13)) { bad++; good = 0; } else { bad = 0; good = g < 18.5 && b < 5 ? good + 1 : 0; }
+    if (bad >= 3 && auto < 2) { bad = 0; auto++; set('warcamp_gfx_auto', auto); G.setLow(want()); } else if (good >= 14 && auto > 0 && !get('warcamp_gfx_up')) { good = 0; set('warcamp_gfx_up', '1'); auto--; set('warcamp_gfx_auto', auto); G.setLow(want()); } };
   G.refit = fit;
   window.addEventListener('resize', () => fit()); window.addEventListener('orientationchange', () => setTimeout(() => fit(true), 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => fit());

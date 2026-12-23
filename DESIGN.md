@@ -852,6 +852,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Angels: nothing stands beside their heads any more; circlets and helms show from behind. Goblins: a small fanged smirk instead of a dark band that read as a moustache. Owlbear: the older look, the bear's calm idle.
 - Map: clearer trails. Packs: the round pictures stand midway between the name and the strip. Snik's donkey: its eyes grow more stressed world by world.
 
+## v0.9.51
+- Graphics: Auto / Full / Light in Settings (localStorage warcamp_gfx). Auto stays full and only steps down (G.LOW 1, 2) after three slow windows of 90 frames in a row (G.tune in core.js: under 28 frames a second, or under 45 with the game's own work filling the frame): fewer screen pixels (scale at most 2, then 1.5), a third of the idle pictures, tiny leans skipped, no critters at step 2, picture caches at a third. A step is remembered; one step back up is tried once after a long easy stretch. Test browsers never step down by themselves.
+- The hand (units, spells, gems) is a little larger on every screen (G.handK) and its box starts higher; the gem box is larger too.
+- Snik: a level brim with straight ends, the hat pulled down onto his head; his strongbox fills by what an average run spends after the gold cut (TILL_COIN $5: full at about $85, heaped at about $225).
+- The phoenix is made of fire: body, feathers and train are living flame, white-hot at the core, deep red at the edges, hotter by tier; beak and feet are embers (plumage8.js `o.fire`).
+- The boss strongbox screen is laid out a little higher; no coins fly for a beast den.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

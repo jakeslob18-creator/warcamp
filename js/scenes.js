@@ -882,16 +882,16 @@ G.ShopArt = (() => {
       const puff = (t * 0.45) % 1, glow = puff < 0.12 ? '#ffd23a' : '#d0582a'; r(bx, by - 1, 4, 1, '#2a140a'); r(bx + 1, by - 1, 2, 1, glow); // the ember
     }
     // ---- the hat: a floppy brim and a feather (elite: a tall velvet hat with a jewel and a peacock plume) ----
-    const hy = -42 + hb, fsw = Math.sin(t * 2.2) * 1.3;
+    const hy = -40 + hb, fsw = Math.sin(t * 2.2) * 1.3;
     for (let k = 0; k < 12; k++) { const u = k / 11, fx = 4 + u * 10 + fsw * u * u, fy = hy - 4 - u * 13 + u * u * 4; r(Math.round(fx), Math.round(fy), 2, 2, k % 3 ? P.feather : P.featherD); if (k > 2 && k < 11) r(Math.round(fx) + 2, Math.round(fy) + 1, 1, 1, P.featherD); if (elite && k === 11) { r(Math.round(fx), Math.round(fy), 2, 2, '#1a4a8a'); r(Math.round(fx), Math.round(fy), 1, 1, gold); } }
     if (elite) { pg([[-8, hy + 1], [-7, hy - 14], [7, hy - 14], [8, hy + 1]], O); pg([[-7, hy], [-6, hy - 13], [6, hy - 13], [7, hy]], P.hat); r(3, hy - 13, 3, 13, P.hatD); r(-7, hy - 4, 14, 2, P.band); r(-1, hy - 5, 2, 3, '#5ad0ff'); r(-1, hy - 5, 1, 1, '#ffffff'); }
     else { pg([[-9, hy + 1], [-7, hy - 10], [-2, hy - 12], [5, hy - 11], [9, hy + 1]], O); pg([[-8, hy], [-6, hy - 9], [-2, hy - 11], [5, hy - 10], [8, hy]], P.hat); pg([[2, hy - 10], [5, hy - 10], [8, hy], [3, hy]], P.hatD); r(-8, hy - 3, 16, 2, P.band); }
-    el(0, hy, 15, 2, O); el(0, hy, 14, 1, P.hatD); r(-13, hy - 1, 26, 1, P.hat); r(-16, hy + 1, 3, 1, P.hatD); r(14, hy + 1, 3, 1, P.hatD); r(-16, hy + 2, 2, 1, O); r(15, hy + 2, 2, 1, O);
+    r(-16, hy - 2, 33, 4, O); r(-15, hy - 1, 31, 1, P.hat); r(-15, hy, 31, 1, P.hatD); if (elite) r(2, ey - 1, 7, 1, gold); /* (his monocle's rim, in front of it) */ // the brim: level, its ends cut off straight, pulled down onto his head to just above the brows
   }
   // ---- his strongbox, open on the table beside him: all the gold you have spent with him this run (s.snikTill) lies in it. Bare at first,
-  // it fills to the rim (about $140), heaps up (about $360), and then the coins spill over and are stacked on the table beside it.
+  // it fills to the rim (about $85), heaps up (about $225: an average run spends some $300 with him), and then the coins spill over and are stacked on the table beside it.
   // x: its left end, y: the table under it, room: how much table there is to its right (game px; one art pixel each) ----
-  const TILL_COIN = 8, tillCv = new Map();
+  const TILL_COIN = 5, tillCv = new Map();
   const tillN = (gold) => (gold > 0 ? 1 + Math.floor(gold / TILL_COIN) : 0); // (coins to be seen)
   function tillArt(n, w, room, el) {
     const { Pix, ramp } = G.Pix, { IRON, GOLD } = G.ShopBack, W = Math.max(w + 4, room), H = 42, p = new Pix(W, H), by = H - 5, rim = by - 11, x0 = 2, cx = x0 + w / 2, rnd = G.Art.rng(91), O = '#140c10';
@@ -978,7 +978,7 @@ G.ShopScene = (opts = {}) => {
   // the stall's layout: sidebar (left), the stock area, Snik's end (MW wide, right). Two rows of one card size: cards on the
   // shelf (y1), relic / packs / items on the table (y2, standing on its top at TS); each slot has a 24px tag / Buy box below
   const layout = () => {
-    const DH = Math.round(G.HAND_H * (G.CARD_K || 1)) - G.HAND_H, EY = Math.max(0, G.H - 360), RX = 152, n = 4;
+    const DH = Math.round(G.HAND_H * G.handK()) - G.HAND_H, EY = Math.max(0, G.H - 360), RX = 152, n = 4;
     const MW = Math.max(112, Math.min(220, Math.round(G.W * 0.2))), MX = G.W - 6 - MW, IX0 = RX + 6, IX1 = MX - 6;
     const AWB = 26 + Math.round(EY * 0.04), y1 = AWB + 8, bottom = 276 + EY - DH; // bottom: top of the hand strip
     const ch = Math.max(56, Math.min(Math.round(80 * (1 + EY / 270)), Math.floor((bottom - y1 - 70) / 2), Math.floor((IX1 - IX0 - 48) / n / 0.73))), cw = Math.round(ch * 0.73);

@@ -180,7 +180,7 @@
   const threatNear = (C, c, r) => { for (const u of C.B.units) if (u.alive && !u.gone && Math.abs(u.x - c.x) < r + (u.rad || 6) && Math.abs(u.y - c.y) < r + (u.rad || 6)) return u; return null; };
   function step(C, dt) {
     const B = C.B, W = C.W, H = C.H, R = C.R;
-    if (!G.CRITTERS_OFF) { C.spawnT -= dt; if (C.spawnT <= 0) { C.spawnT = 4 + R() * 5; spawn(C, false); } }
+    if (!G.CRITTERS_OFF && !(G.LOW > 1)) { C.spawnT -= dt; if (C.spawnT <= 0) { C.spawnT = 4 + R() * 5; spawn(C, false); } }
     for (let i = C.scares.length - 1; i >= 0; i--) { C.scares[i].t -= dt; if (C.scares[i].t <= 0) C.scares.splice(i, 1); }
     for (const c of C.list) {
       if (c.dead) continue;
@@ -334,7 +334,7 @@
   G.Battle = (cfg) => {
     const B = Battle0(cfg);
     try {
-      if (G.CRITTERS_OFF || !cfg || (cfg.allies || []).some((a) => /^cxp_/.test((a && a.card && a.card.uid) || ''))) return B; // (not in the encyclopedia's preview)
+      if (G.CRITTERS_OFF || G.LOW > 1 || !cfg || (cfg.allies || []).some((a) => /^cxp_/.test((a && a.card && a.card.uid) || ''))) return B; // (not in the encyclopedia's preview)
       const C = make(B, cfg); B.critters = C;
       const up0 = B.update; B.update = (dt) => { up0(dt); try { step(C, dt); } catch (e) { if (!C.warned) { C.warned = true; console.warn('critters', e); } } };
       B.onHit = (t, src, o) => { try { onHit(C, t, src, o); } catch (e) {} };
