@@ -927,7 +927,7 @@ G.ShopScene = (opts = {}) => {
   let flip = 1, pick = null; // tap a slot to select it (Buy appears), hover / hold for details
   const rel = { y: 0, max: 0, n: -1, box: [0, 0, 0, 0] }; // the relic window in the sidebar: how far it is scrolled, and how far it can be
   const relicPick = { relic: true }; // pick === relicPick: the shop's relic is selected
-  let peek = null; // the Map button opens a read-only look at this stage's node map, to plan the route
+  let peek = null; // the Map button opens a look at this stage's node map, to plan the route or to march on from there
   const shop = s.shop, sh = () => shop, elite = shop.special, ART = G.ShopArt, P = ART.PAL[elite ? 'e' : 'n'];
   // ---- Snik's chatter: one line at a time in a speech bubble, typed out (CPS letters a second); never the same line twice running ----
   const CPS = 40; let talk = null, idleT = 16 + Math.random() * 6, toyT = -1; const used = {}; // toyT: when his golden trinket was snatched away (s.snikToy: gone for the run)
@@ -967,8 +967,9 @@ G.ShopScene = (opts = {}) => {
     if (s.snikDry > 10) { if ((s.snikDry - 11) % 5 === 0) say('wasted'); } else if (n === 1 || n === 4 || n === 8) say('reroll'); };
   const mad = () => (s.snikDry || 0) > 10; // fed up with a customer who only looks
   const sold = (cat, o) => { const was = mad(); s.snikDry = 0; RN.save(); say(was ? 'finally' : cat, o); }; // any purchase makes it up to him
-  const next = () => { if (keepOne()) return; G.onSell = null; const bye = line('leave').text; if (bye) G.toast(`Snik: "${bye}"`, '#c8f0a0');
-    s.shop = null; s.resumeShop = false; if (!s.map) RN.genMap(); RN.save(); G.go(G.MapScene()); if (bye && G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', bye); };
+  // on to the map; or (to), from the planning view, straight to the place picked there
+  const next = (to) => { if (keepOne()) { peek = null; return; } G.onSell = null; const bye = line('leave').text; if (bye) G.toast(`Snik: "${bye}"`, '#c8f0a0');
+    s.shop = null; s.resumeShop = false; if (!s.map) RN.genMap(); RN.save(); if (to) to(); else G.go(G.MapScene()); if (bye && G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', bye); };
   // the stall's layout: sidebar (left), the stock area, Snik's end (MW wide, right). Two rows of one card size: cards on the
   // shelf (y1), relic / packs / items on the table (y2, standing on its top at TS); each slot has a 24px tag / Buy box below
   const layout = () => {
@@ -1028,7 +1029,7 @@ G.ShopScene = (opts = {}) => {
       G.panel(c, 6, 6, 140, 272 + EY - DH, '#2a1e30', '#140c10', elite ? '#ffc531' : null);
       G.txt(c, elite ? 'ELITE MERCHANT' : 'MERCHANT', 86, 20, elite ? '#ffc531' : '#fff', 11, 'center', true, true); // (x 86: clear of the menu button, top-left)
       G.txt(c, `Stage ${G.BIOMES[s.stage].stage}`, 16, 36, '#cfc6d8', 11, 'left');
-      G.button(c, 'Map', 96, 27, 42, 17, '#5a4a6a', () => { if (!s.map) RN.genMap(); pick = null; peek = G.MapScene({ peek: true, close: () => { peek = null; say('mapBack'); } }); }, { size: 10 });
+      G.button(c, 'Map', 96, 27, 42, 17, '#5a4a6a', () => { if (!s.map) RN.genMap(); pick = null; peek = G.MapScene({ peek: true, close: () => { peek = null; say('mapBack'); }, march: next }); }, { size: 10 });
       G.panel(c, 12, 46, 128, 28, '#1a1220'); G.drawMoney(c, 22, 60, 15);
       { // the interest you sit at, beside your gold: gold-coloured once it is at its cap
         const it = RN.interest(), cap = RN.interestCap(), top = it >= cap; c.font = `700 17px ${G.FONT}`; const mx = 41 + c.measureText('$' + Math.round(G.moneyShown == null ? s.money : G.moneyShown)).width + 6;

@@ -71,8 +71,13 @@ G.initInput = (cv) => {
   // two-finger pinch: tracked separately; it cancels any press/drag in progress
   const ptrs = new Map(), lp = toL;
   const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; };
+  // forget every finger and what it was doing. A lift can go unreported (a screenshot swipe, a switch to another app): the finger
+  // then counted as still down, and each tap after it as the second one of a pinch, so nothing could be tapped any more
+  const letGo = () => { ptrs.clear(); I.pinch = null; I.consumed = false; I.holdShown = false; I.pressHit = null; I.down = false; if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    if (e.isPrimary) letGo(); // (the first finger down: no other can still be there, whatever was last heard of it)
     ptrs.set(e.pointerId, lp(e));
     G.Sfx.unlock(); if (G.Music) G.Music.unlock();
     if (ptrs.size === 2) { // start pinch
@@ -92,7 +97,7 @@ G.initInput = (cv) => {
         else G.tip.sub = same ? null : chipHit.info;
         G.Sfx && G.Sfx.play('cardSelect'); return; }
       G.tip.sticky = null; G.tip.info = null; G.tip.sub = null; G.tip.subPin = false; return; } // any other tap closes the pinned tip, and does nothing else
-    pos(e); I.down = true; I.sx = I.x; I.sy = I.y; I.moved = false; I.ptype = e.pointerType || 'mouse'; I.downAt = performance.now(); I.holdShown = false;
+    pos(e); I.down = true; I.sx = I.x; I.sy = I.y; I.moved = false; I.ptype = e.pointerType || 'mouse'; I.held = 0; I.holdShown = false;
     const h = find(); I.pressHit = h; if (h && h.down) h.down(I.x, I.y);
   });
   cv.addEventListener('pointermove', (e) => {

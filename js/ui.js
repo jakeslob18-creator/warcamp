@@ -200,7 +200,7 @@ function updateTip(dt) {
       if (lh && !other) { target = G.tip.info; G.tip.sub = lh.info.trait ? lh.info : lh.keepSub ? G.tip.sub : null; }
       else { G.tip.sub = null; if (hv && hv.info) { if (sameTip(hv.info, G.tip.hush)) { /* just clicked: its Buy button is what matters now */ } else { target = hv.info; G.tip.hush = null; G.tip.at = hv; } } else G.tip.hush = null; } }
     else if (mouse && I.down && !I.consumed && I.pressHit && I.pressHit.info && isCardTip(I.pressHit.info)) G.tip.hush = I.pressHit.info; // (a click puts the panel away until the pointer has been elsewhere)
-    else if (!mouse && I.down && !I.moved && I.pressHit && I.pressHit.info && performance.now() - I.downAt > G.HOLD_MS) { // press-and-hold (touch) pins the details
+    else if (!mouse && I.down && !I.moved && I.pressHit && I.pressHit.info && (I.held += dt * 1000) > G.HOLD_MS) { // press-and-hold (touch) pins the details
       target = I.pressHit.info;
       if (!I.holdShown) { I.holdShown = true; G.tip.sticky = target; G.Sfx.play('cardSelect'); if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } }
     }
@@ -262,7 +262,7 @@ function tipOps(c, info, w) {
 }
 function drawTip(c, t) {
   { const I = G.input; // while a press is held still on something with details, a small ring fills round the pointer
-    if (I.down && I.ptype !== 'mouse' && !I.moved && !I.holdShown && I.pressHit && I.pressHit.info && !G.tip.sticky) { const k = (performance.now() - I.downAt - 60) / (G.HOLD_MS - 60);
+    if (I.down && I.ptype !== 'mouse' && !I.moved && !I.holdShown && I.pressHit && I.pressHit.info && !G.tip.sticky) { const k = ((I.held || 0) - 60) / (G.HOLD_MS - 60);
       if (k > 0 && k < 1) { c.save(); c.lineCap = 'round'; c.strokeStyle = 'rgba(20,12,16,0.7)'; c.lineWidth = 4; c.beginPath(); c.arc(I.x, I.y, 10, 0, 7); c.stroke();
         c.strokeStyle = '#ffd23a'; c.lineWidth = 2.2; c.beginPath(); c.arc(I.x, I.y, 10, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); c.restore(); } } }
   const info = G.tip.info; if (!info) { G.tip.lastHits = null; G.tip.pos = null; G.tip.sub = null; return; }
@@ -726,7 +726,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.43', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.44', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -736,7 +736,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.43', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.44', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -895,10 +895,10 @@ G.PackScene = (kind, cards, o = {}) => {
 };
 
 // ---------- map: choose your path left → right ----------
-// o.peek: a read-only planning view (opened from the shop): same map, nothing can be entered, the run and music are left
-// alone; o.close() is called by its Close button or a tap outside the board
+// o.peek: a planning view (opened from the shop): same map, the run and music are left alone; o.close() is called by its Close
+// button or a tap outside the board, o.march(go) when the player picks a place there and marches on: it closes the shop, then go()
 G.MapScene = (o = {}) => {
-  const peek = !!o.peek;
+  const peek = !!o.peek; let sel = null; // (sel: the node picked in the planning view)
   if (!peek) { RN.s.resumeShop = false; RN.save(); G.townMusic(); }
   const B = G.BIOMES[RN.s.stage], nodes = RN.s.map.nodes, next = new Set(RN.nextNodes().map((n) => n.id));
   const skin = !!(G.Skin && G.Skin.mapBackdrop); // (the roomier layout: margins for the war table round the vellum)
@@ -969,7 +969,10 @@ G.MapScene = (o = {}) => {
     const S = G.BEAST_DEN ? G.BEAST_DEN.stages : null, tier = S ? Math.max(1, S[Math.min(S.length - 1, RN.s.stage)][0]) : 1; // you tame it at the tier you fight it
     cd = { id: n.beast, kind: 'unit', tier, uid: 'den_' + n.id, noEv: true }; dens.set(n.id, cd); return cd;
   };
-  const enter = (n) => {
+  const labOf = (n) => { const den = denCard(n); return den ? `${G.RAR[G.UNITS[den.id].rarity].name} Beast` : NAME[n.type]; };
+  // the planning view: a tap picks a place you can reach; a second tap on it, or 'March on', leaves the shop for it (o.march: js/scenes.js)
+  const choose = (n) => { if (sel === n) march(); else { sel = n; G.Sfx.play('cardSelect'); } }, march = () => { const n = sel; if (n && o.march) o.march(() => enter(n)); };
+  const enter = (n) => { if (G.fade && G.fade.next) return; // (already on the way)
     const fight = n.type === 'battle' || n.type === 'elite' || n.type === 'boss' || n.type === 'tame';
     RN.s.node = n.id; if (!RN.s.visited.includes(n.id)) RN.s.visited.push(n.id); RN.s.inBattle = fight ? n.id : null; RN.save(); G.Sfx.play('place');
     if (n.type === 'battle' || n.type === 'elite' || n.type === 'boss' || n.type === 'tame') G.go(G.BattleScene(n.type, n.col));
@@ -990,7 +993,7 @@ G.MapScene = (o = {}) => {
     draw(c, t) {
       lay();
       G.WarMap.draw(c, RN.s.stage, t, MX, MY, MW, MH, mapGeo()); // the war table and the inked vellum on it (js/mapart.js)
-      if (peek) { G.hit(0, 0, G.W, G.H, { click: () => o.close && o.close() }); G.hit(MX - 8, MY - 8, MW + 16, MH + 16, { click: () => {} }); } // a tap outside the board closes the peek
+      if (peek) { G.hit(0, 0, G.W, G.H, { click: () => o.close && o.close() }); G.hit(MX - 8, MY - 8, MW + 16, MH + 16, { click: () => { sel = null; } }); } // a tap outside the board closes the peek
       { // header: the stage on a plaque right of the menu button (x 0-28 stays free for it); money and team on one at the right
         const title = `Stage ${B.stage} · ${B.name}`; c.font = `700 13px ${G.FONT_H}`; const tw = Math.ceil(c.measureText(title).width);
         plaque(c, 32, 3, tw + 26, 32); G.txt(c, title, 45, 19.5, '#ffe9b0', 13, 'left', true, true);
@@ -1019,12 +1022,12 @@ G.MapScene = (o = {}) => {
         c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x + 2, y + r * 0.8, r, r * 0.4, 0, 0, 7); c.fill();
         c.fillStyle = '#140c10'; c.beginPath(); c.arc(x, y, r * pul + 2, 0, 7); c.fill();
         c.fillStyle = cur ? '#ffd23a' : can ? '#fff4dc' : vis ? '#8a7a60' : '#d2bc90'; c.beginPath(); c.arc(x, y, r * pul, 0, 7); c.fill();
-        if (can) { c.strokeStyle = '#ffd23a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r * pul + 4, 0, 7); c.stroke(); }
+        if (can) { const on = sel === n; if (on) { c.strokeStyle = '#140c10'; c.lineWidth = 6; c.beginPath(); c.arc(x, y, r * pul + 5, 0, 7); c.stroke(); } c.strokeStyle = on ? '#7dff8a' : '#ffd23a'; c.lineWidth = on ? 3.5 : 2; c.beginPath(); c.arc(x, y, r * pul + (on ? 5 : 4), 0, 7); c.stroke(); }
         const s = n.type === 'boss' ? 26 : 18; c.globalAlpha = can || cur ? 1 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2, s, s); c.globalAlpha = 1;
         const den = denCard(n); // a beast den: ring in the beast's rarity colour; hover / hold shows the card you can tame
         if (den) { c.strokeStyle = G.RAR[G.UNITS[den.id].rarity].color; c.lineWidth = 1.5; c.globalAlpha = can || cur ? 1 : 0.7; c.beginPath(); c.arc(x, y, r * pul + 1, 0, 7); c.stroke(); c.globalAlpha = 1; }
         const ntip = den ? null : !RN.s.visited.includes(n.id) ? tipOf(n) : null; // (a treasure node's tip)
-        if (can) { const click = peek ? () => {} : () => enter(n); labels.push({ n, x, y, r, click, den, ntip }); G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { click, info: den || ntip || undefined }); }
+        if (can) { const click = peek ? () => choose(n) : () => enter(n); labels.push({ n, x, y, r, click, den, ntip }); G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { click, info: den || ntip || undefined }); }
         else if (den || ntip) G.hit(x - r, y - r, r * 2, r * 2, { info: den || ntip });
         else if (cur && n.type === 'boss' && !next.size && !peek) { // nothing beyond the boss: tapping it fights it (or moves on if it's already beaten)
           const click = () => { if (RN.s.bossCleared) G.go(G.StageClearScene()); else enter(n); };
@@ -1032,16 +1035,17 @@ G.MapScene = (o = {}) => {
           G.hit(x - r - 6, y - r - 6, r * 2 + 12, r * 2 + 12, { click }); }
       }
       // labels last, on top, each where it covers no other node or label (placeTags); a tag can be tapped like its node
-      for (const L of labels) { const den = L.den; L.lab = den ? `${G.RAR[G.UNITS[den.id].rarity].name} Beast` : NAME[L.n.type]; L.lc = den ? G.RAR[G.UNITS[den.id].rarity].color : '#fff'; }
+      for (const L of labels) { const den = L.den; L.lab = labOf(L.n); L.lc = den ? G.RAR[G.UNITS[den.id].rarity].color : '#fff'; }
       for (const P of placeTags(c, labels)) { tag(c, P.nm, P.R.x + 1, P.R.y + 9, P.lc, true, P.fs); G.hit(P.R.x, P.R.y, P.R.w, P.R.h, { click: P.click, info: P.den || P.ntip || undefined }); }
       // footer, clear of the board: a wooden panel at the bottom left (Warband, what you carry, your relics) and the
       // prompt on its own plaque at the bottom right
       const PY = G.H - FOOT, PH = FOOT - 6, BX = 14, TX = BX + 92 + 10;
-      if (peek) { // planning view: just a way back
-        const msg = 'Planning view · plot your route from the shop'; c.font = `700 11px ${G.FONT}`;
-        plaque(c, 6, PY, TX + Math.ceil(c.measureText(msg).width) + 12 - 6, PH); G.WarMap.setGap(TX + Math.ceil(c.measureText(msg).width) + 12, G.W - 6);
+      if (peek) { // planning view: the way back to the shop, and the way on once a node is picked
+        const msg = sel ? `Leave the shop: ${labOf(sel)}` : 'Tap a glowing node to leave the shop and march on'; c.font = `700 11px ${G.FONT}`; const TX2 = TX + (sel ? 102 : 0), end = TX2 + Math.ceil(c.measureText(msg).width) + 12;
+        plaque(c, 6, PY, end - 6, PH); G.WarMap.setGap(end, G.W - 6);
+        if (sel) G.button(c, 'March on', BX + 100, PY + 5, 92, 24, '#3d8b4a', march, { size: 12 });
         G.button(c, 'Close', BX, PY + 5, 92, 24, '#5a4a6a', () => o.close && o.close(), { size: 12 });
-        G.txt(c, msg, TX, PY + PH / 2, '#f0e4c8', 11);
+        G.txt(c, msg, TX2, PY + PH / 2, '#f0e4c8', 11);
         return;
       }
       const msg = next.size ? 'Pick a glowing node to march on' : 'Tap the glowing node to go on';

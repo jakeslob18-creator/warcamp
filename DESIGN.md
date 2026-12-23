@@ -816,6 +816,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.43
 - the TEAM SIZE plate shows only the banner, its title and the bar; what your units would take together stands in its tooltip
 
+## v0.9.44
+- the map opened from the shop (planning view) can be travelled from: a tap picks a glowing node, a second tap or 'March on' leaves the shop for it (o.march)
+- input: a finger whose lift was never reported no longer turns every later tap into a pinch (letGo in js/core.js, on the first finger down and when the page is hidden); press-and-hold is timed by frames shown, so a stutter doesn't turn a tap into a hold
+- tests work/nodes: walk.js (taps every kind of node in every stage), paths.js (after everything that can lie over or before the map), fuzz.js
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
