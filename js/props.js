@@ -130,10 +130,10 @@
   };
   // who lifts: big brutes with hands (a unit file can opt in with liftProps: true, and clubs: true for the tree club)
   const LIFT = { hill_giant: 1, forest_troll: 1, cyclops: 1, frost_giant: 1, fire_giant: 1, storm_giant: 1, stone_golem: 1, ice_golem: 1, lava_golem: 1,
-    steel_construct: 1, earth_elemental: 1, colossus: 1, giant_ape: 1, yeti: 1, goblin_mech: 1, goblin_stomper: 1,
+    steel_construct: 1, earth_elemental: 1, colossus: 1, giant_ape: 1, goblin_mech: 1, goblin_stomper: 1,
     ogre: 1, black_orc: 1, minotaur: 1, skeleton_minotaur: 1, ent: 1 }; // (big bodies with hands; the heavy ones only manage rocks)
   // who fights with a tree: the bare-fisted ones (a lava golem would only set it alight; machines keep their own fists)
-  const CLUB = { cyclops: 1, giant_ape: 1, yeti: 1, colossus: 1, stone_golem: 1, ice_golem: 1, steel_construct: 1, earth_elemental: 1 };
+  const CLUB = { cyclops: 1, giant_ape: 1, colossus: 1, stone_golem: 1, ice_golem: 1, steel_construct: 1, earth_elemental: 1 };
   const NOTREE = { goblin_mech: 1, goblin_stomper: 1 }; // machines grab rocks and logs, they don't strip trees
   P.canLift = (u) => !P.off && !!(LIFT[u.def.id] || u.def.liftProps) && !u.def.fly && !u.def.holeFight;
   // (and big weapon-wielders too: the user asked for it. They lay their own weapon by while they swing the trunk; js/fx.js

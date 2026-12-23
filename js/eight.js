@@ -75,9 +75,9 @@
     if (S.live) return Object.assign({}, src, { live: 1, unarmed: !!src.unarmed });
     const hs = G.Hold && (u.lift || u.club || u.throwA) && !fl && !NOH[src0(f)] ? G.Hold.spec(u) : null; if (hs) { p.hold = hs; p.unarmed = true; } // (something in its hands: js/props.js says how; its legs stand or walk as ever)
     else if (src.throw || u.throwA) { p.throw = 1; p.k = (src.throw ? src.throw === 1 : !u.throwA.done) ? 3 : 5; } // (a hurled rock or tree has no throw frame of its own from the side, but these views do)
-    else if (u.swing > 0 && !u.gulp) { const s0 = u._sw0 = Math.max(u.swing, u._swL > 0 && u.swing <= u._swL + 1e-6 ? u._sw0 || 0.25 : 0.0), t = s0 > 0.14 ? (u.swing > 0.13 ? 0.5 * (s0 - u.swing) / Math.max(0.01, s0 - 0.13) : 0.5 + 0.5 * (0.13 - u.swing) / 0.13) : 0.5 + 0.5 * (s0 - u.swing) / Math.max(0.01, s0); // (the blow lands half way)
+    else if (u.swing > 0 && !u.gulp) { const s0 = u._sw0 = Math.max(u.swing, u._swL > 0 && u.swing <= u._swL + 1e-6 ? u._sw0 || 0.25 : 0.0), br = !!u.channel && !!u._mp && u._brT >= u._mp.t - 0.05, /* (breathing: G.mouthOf was asked since the last picture; it holds the strike, jaws wide) */ t = br ? 0.54 : s0 > 0.14 ? (u.swing > 0.13 ? 0.5 * (s0 - u.swing) / Math.max(0.01, s0 - 0.13) : 0.5 + 0.5 * (0.13 - u.swing) / 0.13) : 0.5 + 0.5 * (s0 - u.swing) / Math.max(0.01, s0); // (the blow lands half way)
       const L = LV[S.key || (S.walk[0]._src && S.walk[0]._src.key)]; if (L) p.s = (Math.max(0, Math.min(L.atk - 1, Math.floor(t * L.atk))) + 0.5) / L.atk;
-      p.k = Math.max(0, Math.min(8, Math.floor((L ? p.s : t) * 9))); p.shot = !!(S.shoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged)); if (u.atkVar) p.var = u.atkVar;
+      p.k = Math.max(0, Math.min(8, Math.floor((L ? p.s : t) * 9))); p.shot = !!(S.shoot && (u.swingKind ? u.swingKind === 'shot' : u.def.ranged)); if (u.atkVar && !br) p.var = u.atkVar;
       if (u._sm && G.Gait && !fl && !u.gulp) { const N = G.Gait.N8(S); p.walk = Math.floor((((u.anim * N) / 4) % N + N) % N) * 4 / N; p.k = p.k < 2 ? 1 : p.k < 4 ? 3 : p.k < 6 ? 5 : 7; if (p.s != null) p.s = [0, 0.17, 0, 0.39, 0, 0.55, 0, 0.8][p.k]; p.go = 1; } } // (go: the blow over walking legs, in four steps)
     u._swL = u.swing || 0;
     if (src.block) p.block = src.block;

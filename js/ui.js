@@ -726,7 +726,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.49', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.50', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -736,7 +736,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.49', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.50', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -1008,9 +1008,9 @@ G.MapScene = (o = {}) => {
         const na = nodes.find((n) => n.id === a), nb = nodes.find((n) => n.id === b), [x1, y1] = pos(na), [x2, y2] = pos(nb);
         const walked = RN.s.visited.includes(a) && RN.s.visited.includes(b), live = a === RN.s.node;
         const d = Math.hypot(x2 - x1, y2 - y1);
-        for (let s = 12; s < d - 12; s += 6) { const px = (x1 + (x2 - x1) * s / d) | 0, py = (y1 + (y2 - y1) * s / d) | 0;
-          c.fillStyle = 'rgba(255,240,210,0.5)'; c.fillRect(px - 1, py - 1, 4, 4);
-          c.fillStyle = walked ? '#9a1e12' : live ? '#3a2010' : 'rgba(60,40,20,0.75)'; c.fillRect(px, py, 2, 2); }
+        // a pale line on the land, and dark steps on it: seen at a glance on every one of the nine maps
+        const n = Math.max(2, Math.round((d - 26) / 6.5)); for (let pass = 0; pass < 2; pass++) for (let i = 0; i <= n; i++) { const q = (13 + (d - 26) * i / n) / d, px = Math.round(x1 + (x2 - x1) * q) - 1, py = Math.round(y1 + (y2 - y1) * q) - 1;
+          if (!pass) { c.fillStyle = live ? 'rgba(255,236,170,0.8)' : 'rgba(255,244,218,0.62)'; c.fillRect(px - 1, py - 1, 5, 5); } else { c.fillStyle = walked ? '#a81c10' : live ? '#2a1608' : '#4a2f18'; c.fillRect(px, py, 3, 3); } }
       }
       const labels = []; G._mapLabels = []; G._mapNodes = [];
       for (const n of nodes) {
@@ -1130,9 +1130,9 @@ G.StageClearScene = () => {
   // everything shown is fixed when the screen opens: 'March on' moves the run to the next stage at once, and this screen
   // keeps drawing through the fade-out (it used to flash the stage after next); one tap only
   const old = RN.teamMax(), st0 = RN.s.stage, last = st0 >= G.BIOMES.length - 1; let marched = false, hof = null; // hof: the Hall of Fame (js/runend.js)
-  // a Prismatic gem: always in the hoard of a boss that ends a world (1-3 and 2-3), 1 in 5 from the others (fixed per run and
+  // a Prismatic gem: always in the hoard of a boss that ends a world (1-3 and 2-3), 1 in 20 from the others (fixed per run and
   // stage, so a reload can't reroll it; given once)
-  const prism = !last && (st0 % 3 === 2 || RN.hashRoll(st0 + 101) < 0.2);
+  const prism = !last && (st0 % 3 === 2 || RN.hashRoll(st0 + 101) < 0.05);
   if (prism && RN.s.stageGem !== st0) { RN.s.stageGem = st0; RN.s.gems.push('prismatic'); RN.save(); setTimeout(() => G.Sfx.play('gem'), 450); }
   G.setMusic(last ? 'town1' : 'town' + G.world());
   return { draw(c, t) {

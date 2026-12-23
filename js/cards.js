@@ -907,7 +907,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
     const ed = rel ? 'RELIC EDITION' : el ? (spell ? 'ELITE MAGIC' : 'ELITE CREATURE') : spell ? 'MAGIC EDITION' : 'CREATURE EDITION';
     const em = c.getTransform(), ea = Math.hypot(em.a, em.b) || 1, eq = G.pixCalm(ea), ep = Math.max(1, Math.floor((w - 7) * eq / (G.pixSlim('CREATURE EDITION') + 1)));
     const eh = Math.max(7, h * 0.085, 10 * ep / ea + 3), ey = by1 - Math.max(7, h * 0.085) * 1.15;
-    const cx = w / 2, cy = h * 0.48, r = Math.min(w * 0.36, h * 0.24);
+    const ts = fit(c, 'WARCAMP', Math.min(20, w * 0.2), w * 0.84, 5, true), nameY = by0 + ts * 0.95, top0 = nameY + ts * 0.42, bot0 = ey - eh / 2; // (the round pictures, magic and relic, stand midway between the name and the strip)
+    const round = rel || spell, cx = w / 2, cy = round ? (top0 + bot0) / 2 : h * 0.48, r = Math.min(w * 0.36, h * 0.24, round ? (bot0 - top0) / 2 - 0.8 : 1e9);
     const glow = c.createRadialGradient(cx, cy, 1, cx, cy, r * 1.6); glow.addColorStop(0, rel ? 'rgba(255,246,190,0.75)' : el ? 'rgba(220,150,255,0.6)' : spell ? 'rgba(150,220,255,0.55)' : 'rgba(255,170,80,0.5)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = glow; c.fillRect(0, 0, w, h);
     if (rel) { // relic packs: a sunburst turning slowly behind the Dragon Eye in a ring of studs
@@ -933,8 +934,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
       c.fillStyle = sg; c.beginPath(); c.moveTo(sx - w * 0.2, h); c.lineTo(sx + w * 0.38, h); c.lineTo(sx + w * 0.8, 0); c.lineTo(sx + w * 0.22, 0); c.fill(); }
     for (let i = 0; i < 6; i++) { const a = (t * 1.7 + i * 1.3) % 1; if (a < 0.5) { c.fillStyle = `rgba(255,255,255,${0.9 - a * 1.8})`; const px = (((i * 37) % 100) / 100) * w, py = by0 + (((i * 61) % 100) / 100) * (by1 - by0); c.fillRect(px - 1.5, py, 3, 0.7); c.fillRect(px, py - 1.5, 0.7, 3); } }
     c.restore();
-    const ts = fit(c, 'WARCAMP', Math.min(20, w * 0.2), w * 0.84, 5, true);
-    G.txt(c, 'WARCAMP', w / 2, by0 + ts * 0.95, trim, ts, 'center', true, true);
+    G.txt(c, 'WARCAMP', w / 2, nameY, trim, ts, 'center', true, true);
     c.fillStyle = 'rgba(10,6,12,0.65)'; c.fillRect(3, ey - eh / 2, w - 6, eh);
     c.fillStyle = trim; c.fillRect(3, ey - eh / 2, w - 6, 0.8); c.fillRect(3, ey + eh / 2 - 0.8, w - 6, 0.8);
     G.pixLine(c, ed, w / 2, ey - 0.4 * ep / ea, '#fff', ep, w - 7);

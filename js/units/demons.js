@@ -122,8 +122,9 @@
       u.face = Math.sign(tgt.x - u.x) || u.face; u.swing = 0.2;
       const base = api.fwdAng ? api.fwdAng(u, u.x, u.y, tgt.x, tgt.y, 1.1) : Math.atan2(tgt.y - u.y, tgt.x - u.x); // (forward of the way it faces)
       const mx0 = u.x + u.face * o.mouth, my0 = u.y, mz0 = (u.alt || 0) + o.mz;
+      const seen = (hi, ang) => { const q = G.mouthOf && G.mouthOf(u, api.B, hi, ang); return q && [q.x, q.y, q.z]; }; // (each mouth as it is drawn)
       o.heads.forEach((h, hi) => {
-        const ang = base + h.off + Math.sin(api.B.time * 4 + h.off * 3) * 0.12, [mx, my, mz] = o.perHead ? mouthAt(api, u, hi, [mx0, my0, mz0]) : [mx0, my0, mz0];
+        const ang = base + h.off + Math.sin(api.B.time * 4 + h.off * 3) * 0.12, [mx, my, mz] = seen(hi, ang) || (o.perHead ? mouthAt(api, u, hi, [mx0, my0, mz0]) : [mx0, my0, mz0]);
         if (h.type === 'fire') for (let i = 0; i < 2; i++) api.FX.flame(mx, my, mz, ang + (api.R() - 0.5) * 0.45, o.len);
         else for (let i = 0; i < 3; i++) part(api, { x: mx, y: my, z: mz, vx: Math.cos(ang + (api.R() - 0.5) * 0.4) * 160, vy: Math.sin(ang + (api.R() - 0.5) * 0.4) * 96, vz: -mz * 1.2, life: o.len / 160, c: h.type === 'poison' ? (api.R() < 0.5 ? '#7dff5a' : '#3a9a2a') : (api.R() < 0.5 ? '#bfe8ff' : '#6a8aff'), s: 2 });
       });

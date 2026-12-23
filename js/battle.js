@@ -702,7 +702,8 @@ G.Battle = function (cfg) {
         u.swing = 0.2; // jaws open only while the flame pours out (climbing, closing in, flying clear, banking: shut)
         const mx = u.x + u.face * 60 * k, my = u.y - u.alt - 30 * k, back = P ? P.back : 0;
         const ang = (P ? P.ang : fwdAng(u, mx, u.y, t.x, t.y, 0.9)) + Math.sin(B.time * 3) * 0.18, ox = mx - Math.cos(ang) * back, oy = u.y - Math.sin(ang) * back;
-        for (let i = 0; i < (T3 ? 4 : 3); i++) FX.flame(mx, my + u.alt, u.alt + 30 * k, ang + (R() - 0.5) * half * 0.9, len);
+        const vm = (G.mouthOf && G.mouthOf(u, B, 0, ang)) || { x: mx, y: u.y, z: u.alt + 30 * k }; // (its mouth as it is drawn)
+        for (let i = 0; i < (T3 ? 4 : 3); i++) FX.flame(vm.x, vm.y, vm.z, ang + (R() - 0.5) * half * 0.9, len);
         if (c.tick <= 0) {
           c.tick = 0.15;
           for (let s = 0.3; s <= 1; s += 0.23) { const fx = mx + Math.cos(ang) * len * s, fy = u.y + Math.sin(ang) * len * s; T.ignite(fx, fy, (10 * k + s * 8) * (T3 ? 1.3 : 1), T3 ? 1 : 0.8); if (T3 && R() < 0.3) T.scorch(fx, fy, 6); }

@@ -53,15 +53,17 @@
         skeletons zombies plague_bearer death_knight skeleton_minotaur necromancer_adept dragonfolk red_dragon black_dragon chimera fire_giant fire_elemental lava_golem warlock`),
       deny: any(race('Angels', 'Elves', 'Goblins', 'Orcs', 'Humans', 'Plants'), not(ICE)), allow: S('warlock pyromancer') },
     // 3-2: the dead crossing the river and the demons who ferry them; what lurks in the black water
-    styx: { home: S(`skeletons zombies skeleton_archers plague_bearer necromancer_adept draugr spectre skeleton_minotaur vampire wraith death_knight necromancer
+    styx: { home: S(`skeletons zombies skeleton_archers plague_bearer necromancer_adept spectre skeleton_minotaur vampire wraith death_knight necromancer
         imp lemure quasit dretch gorehowler hellhound glabrezu stormhoof chain_devil horned_devil gibbering_mouther giant_crocodile giant_rats spider_queen hydra black_dragon
         sporecaps strangler_vine mandrake shambling_mound bramble_lashers flytrap`),
-      deny: any(race('Angels', 'Elves', 'Goblins', 'Orcs', 'Humans', 'Giants'), not(SUNNY)), allow: S('warlock') },
+      deny: any(race('Angels', 'Elves', 'Goblins', 'Orcs', 'Humans', 'Giants'), not(SUNNY), not(ICE)), allow: S('warlock') }, // (nothing out of the ice anywhere in the third world)
     // 3-3: the court before the throne
     throne: { home: S(`imp lemure quasit dretch gorehowler hellhound glabrezu hound_rider stormhoof chain_devil horned_devil cerberus pit_fiend
         death_knight skeletons skeleton_minotaur necromancer dragonfolk red_dragon blue_dragon black_dragon fire_giant warlock`),
       deny: any(race('Angels', 'Elves', 'Goblins', 'Orcs', 'Humans', 'Beasts', 'Aberrations', 'Plants'), not(ICE)), allow: S('warlock') },
   };
+  // beasts of the ice don't den in the lands of fire, nor anywhere in the third world
+  G.coldIn = (bk, id) => ICE.has(id) && /^(volcano|magma|hell|styx|throne)$/.test(bk);
   // hard rule for a unit in a biome (an 'allow' list re-admits a few of a denied race, e.g. the infernal warlock)
   G.themeDenied = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.deny(u) && !(T.allow && T.allow.has(u.id)); };
   G.themeHome = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.home.has(u.id) && !G.themeDenied(bk, u); };
@@ -111,7 +113,7 @@
     [ // 3-2 River Styx
       W('The Bone Tide', ['necromancer', 3], [['death_knight', 2], ['skeletons', 2], ['zombies', 2], ['skeleton_archers', 3]]),
       W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 3], ['wraith', 2], ['spectre', 3]]),
-      W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 3], ['giant_crocodile', 3], ['zombies', 3], ['gibbering_mouther', 3], ['draugr', 3]]),
+      W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 3], ['giant_crocodile', 3], ['zombies', 3], ['gibbering_mouther', 3], ['plague_bearer', 3], ['skeletons', 3]]),
       W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 2], ['sporecaps', 3], ['gourd_guards', 3]]),
     ],
   ];

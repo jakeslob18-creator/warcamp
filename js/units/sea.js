@@ -602,8 +602,8 @@
     u.face = Math.sign(t.x - u.x) || u.face; api.label(u, 'Scalding Steam'); const ang = Math.atan2((t.y - u.y) * 1.6, t.x - u.x), hit = new Set();
     api.channel(u, 1.3, (a, uu, dt, el) => {
       uu.swing = Math.max(uu.swing, 0.12);
-      const mx = uu.x + uu.face * uu.rad * 1.6, my = uu.y, mz = uu.spr.h * 0.42;
-      for (let i = 0; i < 4; i++) { const aa = ang + (Math.random() - 0.5) * half * 1.6, sp = 90 + Math.random() * 60; parts(B, { k: 'p', x: mx, y: my, z: mz, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp * 0.6, vz: -mz / (len / sp) * 0.7 + Math.random() * 12, life: len / sp, c: Math.random() < 0.5 ? '#f4f8ff' : '#c8d8e4', s: 2 + (Math.random() * 2 | 0), g: 0, fade: 1, grow: 1 }); }
+      const mx = uu.x + uu.face * uu.rad * 1.6, my = uu.y, vm = (G.mouthOf && G.mouthOf(uu, B, 0, ang)) || { x: mx, z: uu.spr.h * 0.42 }, mz = vm.z; // (its mouth as it is drawn)
+      for (let i = 0; i < 4; i++) { const aa = ang + (Math.random() - 0.5) * half * 1.6, sp = 90 + Math.random() * 60; parts(B, { k: 'p', x: vm.x, y: my, z: mz, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp * 0.6, vz: -mz / (len / sp) * 0.7 + Math.random() * 12, life: len / sp, c: Math.random() < 0.5 ? '#f4f8ff' : '#c8d8e4', s: 2 + (Math.random() * 2 | 0), g: 0, fade: 1, grow: 1 }); }
       for (const v of api.enemies(uu)) { if (v.gone || api.flying(v)) continue; const dx = v.x - mx, dy = (v.y - my) * 1.6, d = Math.hypot(dx, dy); if (d > len + v.rad) continue;
         let da = Math.atan2(dy, dx) - ang; while (da > PI) da -= 2 * PI; while (da < -PI) da += 2 * PI; if (Math.abs(da) > half) continue;
         api.damage(uu, v, dps * dt, { knock: 0, dot: true, type: 'fire' }); if (Math.random() < dt * 4) api.FX.mote(v.x, v.y, v.spr.h * 0.6, '#ffffff', 0.5);

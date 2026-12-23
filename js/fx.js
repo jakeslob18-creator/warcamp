@@ -455,6 +455,9 @@ G.wingW = (u, time) => (u._fl && u._wp != null ? u._fl.w : Math.sin(Math.PI * G.
 G.BLOCK_T = 0.42; // a block: ~0.07 s raising, shield up, ~0.1 s lowering
 // where a sprite frame's body really is, relative to its anchor (the feet): the centre of its solid pixels, and a radius
 // that wraps them (a thin weapon barely moves the centre). Measured once per frame and kept on it
+// where unit u's mouth i is on the battlefield: { x, y (the ground under it), z (its height) }, as it was last drawn, whichever way it faces; null
+// when it isn't drawn (a fight worked out unseen). ang: the way it breathes. Turned away from you, the breath comes into sight past its head
+G.mouthOf = (u, B, i = 0, ang = null) => { u._brT = B.time; const p = u._mp; if (!p || !(B.time - p.t < 0.2) || B.time < p.t) return null; const q = p.q[Math.min(i, p.q.length - 1)], d = p.back && ang != null ? p.r * 0.9 : 0; return { x: u.x + q[0] + Math.cos(ang || 0) * d, y: u.y, z: Math.max(2, (u.alt || 0) + q[1] - Math.sin(ang || 0) * d * 0.6) }; };
 G.massCenter = (f) => f._mc || (f._mc = (() => { const w = f.c.width, hh = f.c.height; let d = null; try { d = f.c.getContext('2d').getImageData(0, 0, w, hh).data; } catch (e) { /* unreadable */ }
   if (!d) return { cx: 0, cy: -f.ay / 2, r: f.ay / 2 };
   let sx = 0, sy = 0, n = 0; for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 100) { sx += x; sy += y; n++; }
@@ -1238,6 +1241,10 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (sk) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; G.drawStuck(c, u, sk, 1); } // and the ones on the side toward you (battle.js stickWeapon)
     c.restore();
     if (sinkPx) c.restore();
+    if (u.channel) { // where its mouth (each of its mouths) is in this very picture: a breath leaves from there (G.mouthOf). A picture that doesn't say has it at the front of its face
+      const sg = (E ? E.sx : vf) < 0 ? -1 : 1, V = E1 ? E1.V : { c: 1, s: 0 }, ox = M ? (E1 ? Math.round(M.dx * V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR), fc = bf1.face, r = (fc && fc.r) || 5;
+      const L = bf1.mouths || (bf1.mouth ? [bf1.mouth] : fc ? [[fc.x + V.c * r * 0.95, fc.y + r * (0.3 + Math.max(0, V.s) * 0.35)]] : null);
+      u._mp = L ? { t: B.time, r, back: V.s < -0.3, q: L.map(([X, Y]) => { const a = (X - bf1.ax) * pX, b = (Y - bf1.ay) * pY; return [x + sg * (ox + a * cs - b * sn) - u.x, u.y - (y + sinkPx + oy + a * sn + b * cs) - (u.alt || 0)]; }) } : null; }
     if (bf1.rake || u._rk) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, ox = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR); // the strokes of its claws: from where they really are, leaned and stretched with the body
       G.drawRake(c, u, B, x, y + sinkPx, u.swing > 0 && u.alive ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * (ox + a * cs - b * sn), oy + a * sn + b * cs]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
     if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, true); // the near half of the sweep, in front of the body

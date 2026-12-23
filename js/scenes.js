@@ -89,7 +89,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     phase = 'result'; B.over = true; B.endT = 0; B.winner = keep.res.won ? 0 : 1; res = Object.assign({}, keep.res, { shown: keep.res.lines.length, t: 99, totalPlayed: true }); if (res.tame) res.tame.rolled = true;
   } else restore();
   const beast = (kind === 'tame' || kind === 'mimic') && enemies[0] ? G.UNITS[enemies[0].card.id] : null, beastCol = beast ? G.RAR[beast.rarity].color : null; // the den's alpha: what you can tame
-  const title = kind === 'mimic' && beast ? (G.Treasure && G.Treasure.fightTitle && G.Treasure.fightTitle()) || `${beast.name}!` : beast ? `Tame a ${G.RAR[beast.rarity].name} Beast: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name}` : { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: (G.FinalBoss && G.FinalBoss.isFinal(kind, s) && G.FinalBoss.intro(s)) || (G.bossTitle && G.bossTitle(s.stage)) || 'BOSS', tame: 'Wild Beast', ambush: 'Scouts on the Road', mimic: 'Mimic', bush: 'Caught in the Bushes!' }[kind] || (SEAK ? G.Sea.kinds[SEAK].title : kind);
+  const title = kind === 'mimic' && beast ? (G.Treasure && G.Treasure.fightTitle && G.Treasure.fightTitle()) || `${beast.name}!` : beast ? `Tame ${/^[aeiou]/i.test(G.RAR[beast.rarity].name) ? 'an' : 'a'} ${G.RAR[beast.rarity].name} Beast: ${G.unitName ? G.unitName(beast, enemies[0].card.tame || 1) : beast.name}` : { tutorial: 'First Skirmish', battle: 'Battle', elite: 'Fortress Assault', boss: (G.FinalBoss && G.FinalBoss.isFinal(kind, s) && G.FinalBoss.intro(s)) || (G.bossTitle && G.bossTitle(s.stage)) || 'BOSS', tame: 'Wild Beast', ambush: 'Scouts on the Road', mimic: 'Mimic', bush: 'Caught in the Bushes!' }[kind] || (SEAK ? G.Sea.kinds[SEAK].title : kind);
 
   // ---- camera: wheel / pinch to zoom, drag empty ground to pan ----
   const cam = { z: 1, x: 0, y: 0 };
@@ -175,6 +175,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // what a win pays: the territory and the unused slots, the money units (js/units/econ.js), and last the interest on all of it
   // together with the gold you hold. peek: only looking (the plate at the top of the screen), nothing is marked as paid
   function payLines(peek, fake) {
+    if (kind === 'tame') return []; // (a beast's den pays no gold of any kind)
     const lines = RN.reward(Math.max(0, RN.teamMax() - cost()), kind, peek), sum = () => lines.reduce((a, l) => a + l[1], 0);
     if (RN.has('shovel')) { const n = B.units.filter((u) => u.team === 1 && !u.summoned).length, v = Math.min(4, Math.floor(n / 4)); if (v) lines.push(["Gravedigger's Shovel", v]); }
     if (G.Econ && !fake) lines.push(...G.Econ.lines(B, sum()));
@@ -186,7 +187,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   function goldPlate(c, t, x, y, w, h) {
     if (kind === 'tutorial') return; const W = GOLD_WIN, m = '$' + Math.round(G.moneyShown == null ? s.money : G.moneyShown);
     if (!res && (W.b !== B || t - W.at > 0.25 || t < W.at)) { W.b = B; W.at = t; W.lines = payLines(true, false); W.total = W.lines.reduce((a, l) => a + l[1], 0); const l = W.lines[W.lines.length - 1]; W.it = l && l.interest ? l[1] : 0; }
-    const it = res ? '' : `(+${W.it})`; let fs = 14, mw, iw; do { fs -= 0.5; c.font = `700 ${fs}px ${G.FONT}`; mw = c.measureText(m).width; c.font = `700 ${fs * 0.8}px ${G.FONT}`; iw = it ? c.measureText(it).width + 4 : 0; } while (w && fs > 8 && 27 + mw + iw > w);
+    const it = res || kind === 'tame' ? '' : `(+${W.it})`; let fs = 14, mw, iw; do { fs -= 0.5; c.font = `700 ${fs}px ${G.FONT}`; mw = c.measureText(m).width; c.font = `700 ${fs * 0.8}px ${G.FONT}`; iw = it ? c.measureText(it).width + 4 : 0; } while (w && fs > 8 && 27 + mw + iw > w);
     w = w || Math.round(29 + mw + iw); G.panel(c, x, y, w, h, '#1a1220'); const cy = y + h / 2 + 0.5, x0 = x + Math.max(6, (w - (15 + mw + iw)) / 2);
     if (G.icons.coin) c.drawImage(G.icons.coin, x0, cy - 6, 12, 12); G.txt(c, m, x0 + 15, cy, '#ffd23a', fs, 'left', true);
     if (it) { G.txt(c, it, x0 + 19 + mw, cy, W.it >= RN.interestCap() ? '#ffe08a' : W.it ? '#8ee08a' : '#9a90a8', fs * 0.8, 'left', true);
@@ -211,7 +212,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     }
     if (kind === 'tutorial') { s.started = true; delete s.opening; RN.genMap(); }
     if (kind === 'mimic' && !SEAK && G.Treasure) G.Treasure.onFight(won); // a treasure node's mimics (js/treasure.js): won -> its hoard waits; lost -> gone
-    if (won && kind === 'elite' && !fake && !SEAK && G.fortChestRoll && !s.fortChest) s.fortChest = G.fortChestRoll(); // a taken fortress leaves a small strongbox (js/fortchest.js): rolled once, kept in the save
+    if (won && (kind === 'elite' || (kind === 'boss' && s.stage < G.BIOMES.length - 1)) && !fake && !SEAK && G.fortChestRoll && !s.fortChest) s.fortChest = G.fortChestRoll(kind === 'boss'); // a taken fortress leaves a small strongbox (js/fortchest.js): rolled once, kept in the save
     RN.save();
   }
   // where this fight stands, for a player who leaves now: its result screen, or the fight itself (it starts over)
@@ -220,12 +221,15 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const by = (team) => { const m = new Map(); for (const u of B.units) if (u.alive && u.team === team && u.card && !u.summoned && !u.gone) { const e = m.get(u.card.uid) || { card: u.card, x: 0, y: 0, n: 0 }; e.x += u.x; e.y += u.y; e.n++; m.set(u.card.uid, e); } return [...m.values()].map((e) => ({ card: e.card, x: e.x / e.n / FW, y: e.y / e.n / FH, n: e.n })); };
     const { won, lines, total, tame, draw, greed, quip } = res; return { k: 'result', kind, col, st: { res: { won, lines, total, tame, draw, greed, quip }, ours: by(0), foes: by(1) } };
   }
+  let left = false; // (one tap: a second one while the screen fades must not take the beast twice)
   function cont() {
+    if (left) return; left = true;
     if (SEAK) { RN.save(); G.Sea.after(SEAK, res.won); return; } // at sea: plunder (or losses), then landfall at the next level
     if (!res.won) { if (kind === 'tame' || kind === 'mimic' || kind === 'ambush') { G.go(G.MapScene()); return; } /* optional / surprise fights: a loss sends you back to the map */ G.go(G.GameOverScene(res.draw ? 'Every enemy fell, and so did every last one of yours.' : kind === 'bush' && G.BUSH_LOSS ? G.BUSH_LOSS : 'Your army was routed.')); return; }
-    if (res.tame && res.tame.ok) { const r = RN.addCard(res.tame.card); if (!r.ok) G.toast(r.msg + ' — the beast wanders off', '#ff7a7a'); }
+    if (res.tame && res.tame.ok) { const cd = res.tame.card, r = RN.addCard(cd); if (r.ok) { if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); }
+      else if (G.FortChestScene) { s.fortChest = { node: s.node, stage: s.stage, type: 'card', card: cd, opened: true, tame: true }; RN.save(); G.go(G.FortChestScene()); return; } } // (a full hand: it waits while you make room, js/fortchest.js)
     RN.save();
-    if (kind === 'boss') { G.go(G.StageClearScene()); return; }
+    if (kind === 'boss') { G.go(s.fortChest && G.FortChestScene ? G.FortChestScene() : G.StageClearScene()); return; } // (the boss's strongbox first; it goes on to the stage-clear screen)
     if (kind === 'tame') { G.go(G.MapScene()); return; }
     if (kind === 'mimic' && G.MimicLootScene) { G.go(G.MimicLootScene()); return; }
     if (kind === 'elite' && s.fortChest && G.FortChestScene) { G.go(G.FortChestScene()); return; } // the strongbox first; it goes on to the merchant
@@ -241,7 +245,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (phase === 'fight' && B.over && B.endT <= 0) { phase = 'result'; finish(); }
       if (ORC) ORC.update(dt);
       if (res) { res.t += dt; const n = Math.min(res.lines.length, Math.floor(res.t / 0.35)); while (res.shown < n) { res.shown++; G.Sfx.play('cashTick', { i: res.shown }); }
-        if (res.won && res.shown >= res.lines.length && !res.totalPlayed && res.t > res.lines.length * 0.35 + 0.25) { res.totalPlayed = true; G.Sfx.play('cashTotal'); res.coins = Array.from({ length: 26 }, (_, k) => ({ x: G.W / 2 + 120, y: 62 + 52 + res.lines.length * lineStep(), vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 160, r: Math.random() * 6 })); }
+        if (res.won && res.shown >= res.lines.length && !res.totalPlayed && res.t > res.lines.length * 0.35 + 0.25) { res.totalPlayed = true; if (res.total > 0) G.Sfx.play('cashTotal'); if (res.total > 0) res.coins = Array.from({ length: 26 }, (_, k) => ({ x: G.W / 2 + 120, y: 62 + 52 + res.lines.length * lineStep(), vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 160, r: Math.random() * 6 })); }
         if (res.coins) for (const q of res.coins) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt; q.r += dt * 10; } }
     },
     dbg: () => ({ placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; remember(); B.start(); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
@@ -458,8 +462,8 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   function drawResult(c, t) {
     c.fillStyle = 'rgba(8,4,10,0.62)'; c.fillRect(0, 0, G.W, G.H);
     // laid out from the top: the money lines, their total, the taming line, a quip; the box grows so none of them ever meet
-    const n0 = res.won ? res.lines.length : 0, yTot = 62 + n0 * lineStep(), yTame = Math.max(150, yTot + 24), yQuip = Math.max(res.tame ? 171 : 168, res.tame ? yTame + 21 : yTot + 22), noQuip = yQuip + 94 > G.H - 10; // (no room for the quip on a short screen: it goes first)
-    const w = 360, h = res.won ? Math.max(262, (noQuip ? (res.tame ? yTame : yTot) + 16 : yQuip + 14) + 80) : 262, x = Math.round(Math.max(4, Math.min((G.W - w) / 2, G.W - statsPW() * (ST.slide || 0) - 14 - w))), y = Math.round(Math.max(4, (G.H - h) / 2 - 13)); // (tall enough for View battlefield to sit above the continue button)
+    const n0 = res.won ? res.lines.length : 0, yTot = 62 + n0 * lineStep(), yTame = n0 ? Math.max(150, yTot + 24) : 78, yQuip = Math.max(!n0 ? 0 : res.tame ? 171 : 168, res.tame ? yTame + 21 : yTot + 22), noQuip = yQuip + 94 > G.H - 10; // (no room for the quip on a short screen: it goes first)
+    const w = 360, h = res.won ? Math.max(n0 || !res.tame ? 262 : 190, (noQuip ? (res.tame ? yTame : yTot) + 16 : yQuip + 14) + 80) : 262, x = Math.round(Math.max(4, Math.min((G.W - w) / 2, G.W - statsPW() * (ST.slide || 0) - 14 - w))), y = Math.round(Math.max(4, (G.H - h) / 2 - 13)); // (tall enough for View battlefield to sit above the continue button)
     G.panel(c, x, y, w, h, '#211826', '#140c10', res.won ? '#ffd23a' : '#ff4a4a');
     G.hit(x, y, w, h, { click: () => {} });
     // tuck this box away and look over the field: who's left standing, the fallen, the scorch marks (stats: the top-right button)
@@ -476,17 +480,17 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const LS = lineStep(), fs = LS < 17 ? 11 : 12;
     res.lines.slice(0, res.shown).forEach(([l, v], i) => { G.txt(c, l, x + 24, y + 58 + i * LS, '#f0e4c8', fs); G.txt(c, `+$${v}`, x + w - 24, y + 58 + i * LS, '#ffd23a', fs + 1, 'right'); });
     const done = res.shown >= res.lines.length;
-    if (done) G.txt(c, `Total  +$${res.total}`, x + w - 24, y + 62 + res.lines.length * LS, '#fff', 15, 'right');
+    if (done && res.lines.length) G.txt(c, `Total  +$${res.total}`, x + w - 24, y + 62 + res.lines.length * LS, '#fff', 15, 'right');
     if (done && G.quip && !noQuip && !(res.tame && res.t <= res.lines.length * 0.35 + 1.2)) G.flavorText(c, `"${res.quip || (res.quip = G.quip('win'))}"`, x + w / 2, y + yQuip, w - 40, { size: 10.5, col: '#ffcf8a', lines: 1 });
     if (done && res.tame) {
       const ty = y + yTame, rolled = res.t > res.lines.length * 0.35 + 1.2;
       if (!rolled) G.txt(c, `Attempting to tame (${Math.round(res.tame.chance * 100)}%${RN.has('dice') ? ', Loaded Dice' : ''})` + '.'.repeat(1 + ((t * 4) | 0) % 3), (x + w / 2), ty, '#cfe4ff', 13, 'center');
       else { if (!res.tame.rolled) { res.tame.rolled = true; G.Sfx.play(res.tame.ok ? 'tierup' : 'deny'); }
-        { const tl = res.tame.ok ? `Tamed! ${G.unitName ? G.unitName(G.UNITS[res.tame.card.id], res.tame.card.tier || 1) : G.UNITS[res.tame.card.id].name} (${G.RAR[G.UNITS[res.tame.card.id].rarity].name}, Tier ${res.tame.card.tier || 1}) joins your army` : `It broke free and fled (${Math.round(res.tame.chance * 100)}% chance)`; let ts = 13; for (; ts > 9; ts -= 0.5) { c.font = `700 ${ts}px ${G.FONT}`; if (c.measureText(tl).width < w - 40) break; } G.txt(c, tl, (x + w / 2), ty, res.tame.ok ? '#7dff8a' : '#ff9a9a', ts, 'center'); } }
+        { const tl = res.tame.ok ? `Tamed! ${G.unitName ? G.unitName(G.UNITS[res.tame.card.id], res.tame.card.tier || 1) : G.UNITS[res.tame.card.id].name} (${G.RAR[G.UNITS[res.tame.card.id].rarity].name}, Tier ${res.tame.card.tier || 1}) ${RN.canAdd(res.tame.card) === 'ok' ? 'joins your army' : RN.canAdd(res.tame.card) === 'merge' ? 'joins the one you have' : 'is yours: make room next'}` : `It broke free and fled (${Math.round(res.tame.chance * 100)}% chance)`; let ts = 13; for (; ts > 9; ts -= 0.5) { c.font = `700 ${ts}px ${G.FONT}`; if (c.measureText(tl).width < w - 40) break; } G.txt(c, tl, (x + w / 2), ty, res.tame.ok ? '#7dff8a' : '#ff9a9a', ts, 'center'); } }
       if (!rolled) return;
     }
     if (res.coins) for (const q of res.coins) if (q.y < G.H + 10) { const w = Math.abs(Math.cos(q.r)) * 10 + 1; c.drawImage(G.icons.coin, q.x - w / 2, q.y - 5, w, 10); }
-    if (done) G.button(c, ORC ? ORC.label() : SEAK ? 'Claim the plunder' : kind === 'boss' ? 'Claim the stage' : kind === 'tame' ? 'Back to map' : kind === 'mimic' ? 'Claim the hoard' : kind === 'elite' && s.fortChest ? 'Open the strongbox' : 'To the shop', (x + w / 2) - 75, y + h - 42, 150, 30, '#3d8b4a', ORC && ORC.fake() ? () => ORC.tear(x, y, w, h) : cont, { size: 13 });
+    if (done) G.button(c, ORC ? ORC.label() : SEAK ? 'Claim the plunder' : kind === 'boss' && !s.fortChest ? 'Claim the stage' : kind === 'tame' ? 'Back to map' : kind === 'mimic' ? 'Claim the hoard' : s.fortChest ? 'Open the strongbox' : 'To the shop', (x + w / 2) - 75, y + h - 42, 150, 30, '#3d8b4a', ORC && ORC.fake() ? () => ORC.tear(x, y, w, h) : cont, { size: 13 });
   }
 };
 

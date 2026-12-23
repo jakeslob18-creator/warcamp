@@ -1123,8 +1123,8 @@
       me.swing = 0.2; // jaws open only while the flame pours out
       const mx = me.x + me.face * 72 * k, ox = P ? P.ox : mx, oy = P ? P.oy : me.y, bk = P ? P.back : 0;
       const ang = (P ? P.ang : Math.atan2(tg.y - me.y, tg.x - mx)) + Math.sin(el * 3) * 0.2;
-      const Pp = a2.B && a2.B.parts, z0 = (me.alt || 0) + 63 * k;
-      if (Pp) for (let i = 0; i < 3; i++) { const sp = 130 + a2.R() * 60, aa = ang + (a2.R() - 0.5) * wide; Pp.push({ k: 'p', x: mx, y: me.y, z: z0, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp * 0.6, vz: -z0 / (len / sp), life: len / sp, c: a2.R() < 0.5 ? '#8aff6a' : '#3ab82a', s: 3, g: 0, fade: 1, grow: 1 }); }
+      const vm = (G.mouthOf && G.mouthOf(me, a2.B, 0, ang)) || { x: mx, z: (me.alt || 0) + 63 * k }, Pp = a2.B && a2.B.parts, z0 = vm.z; // (its mouth as it is drawn)
+      if (Pp) for (let i = 0; i < 3; i++) { const sp = 130 + a2.R() * 60, aa = ang + (a2.R() - 0.5) * wide; Pp.push({ k: 'p', x: vm.x, y: me.y, z: z0, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp * 0.6, vz: -z0 / (len / sp), life: len / sp, c: a2.R() < 0.5 ? '#8aff6a' : '#3ab82a', s: 3, g: 0, fade: 1, grow: 1 }); }
       tick -= dt; if (tick > 0) return; tick = 0.15;
       const fk = G.breathFocus ? G.breathFocus(me, me.tier || 1) : 1; // the foe it is after takes the heart of the flame (DRAGON-BREATH, balance.js)
       for (const v of a2.enemies(me)) { const a = Math.atan2(v.y - oy, v.x - ox), d = Math.hypot(v.x - ox, v.y - oy);

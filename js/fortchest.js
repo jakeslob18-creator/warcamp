@@ -5,7 +5,9 @@
 // quitting to the menu or reloading neither loses it nor rerolls it. Gold and gems are paid the moment the lid
 // opens (and the save remembers it was opened), so it can't be paid twice. Leaving it goes on to the merchant
 // as any won battle does.
-//   G.fortChestRoll()   -> { node, stage, type: 'gold'|'gem'|'card', amount | rarity | card, opened: false }
+// A boss guards one too, a size bigger and better stocked (roll(true): ch.boss); after it comes the stage-clear screen.
+// A beast tamed with a full hand waits on the same screen until there is room for it (ch.tame, set by js/scenes.js).
+//   G.fortChestRoll(boss)   -> { node, stage, type: 'gold'|'gem'|'card', amount | rarity | card, opened: false }
 //   G.FortChestScene()  the strongbox screen (G.resume sends a Continue here while one is waiting)
 (() => {
   const RN = G.Run;
@@ -14,18 +16,19 @@
     gold: 0.40, gem: 0.35, // the rest: a unit card
     purse: (w, R) => 5 + Math.floor(R() * 6) + 2 * w, // W1 $5-10 · W2 $7-12 · W3 $9-14 (a fortress pays $15 on top of the usual)
     gems: [[['common', 0.55], ['uncommon', 0.45]], [['uncommon', 0.55], ['rare', 0.45]], [['rare', 0.75], ['epic', 0.25]]],
+    boss: { purse: (w, R) => 8 + Math.floor(R() * 7) + 3 * w, // W1 $8-14 · W2 $11-17 · W3 $14-20
+      gems: [[['uncommon', 0.6], ['rare', 0.4]], [['rare', 0.7], ['epic', 0.3]], [['rare', 0.4], ['epic', 0.6]]] }, // (its recruit: the better of two draws, never a common)
   };
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
-  G.fortChestRoll = () => {
-    const s = RN.s, st = s.stage | 0, w = Math.max(0, Math.min(2, Math.floor(st / 3))), T = G.FORT_CHEST;
-    const R = G.Art.rng((((s.seed | 0) >>> 0) ^ Math.imul(st + 1, 7919) ^ hash('fort:' + s.node)) | 0); R(); R();
-    const x = R(), out = { node: s.node, stage: st, opened: false };
+  G.fortChestRoll = (boss) => {
+    const s = RN.s, st = s.stage | 0, w = Math.max(0, Math.min(2, Math.floor(st / 3))), T = boss ? Object.assign({}, G.FORT_CHEST, G.FORT_CHEST.boss) : G.FORT_CHEST;
+    const R = G.Art.rng((((s.seed | 0) >>> 0) ^ Math.imul(st + 1, 7919) ^ hash((boss ? 'boss:' : 'fort:') + s.node)) | 0); R(); R();
+    const x = R(), out = { node: s.node, stage: st, opened: false }; if (boss) out.boss = true;
     if (x < T.gold) return Object.assign(out, { type: 'gold', amount: T.purse(w, R) });
     if (x < T.gold + T.gem) { let y = R(), r = T.gems[w][0][0]; for (const [id, p] of T.gems[w]) { if (y < p) { r = id; break; } y -= p; } return Object.assign(out, { type: 'gem', rarity: r }); }
     // a recruit: rarity at the normal shop odds (the clover counts), then any unit of it the player can own
-    const odds = RN.rarityOdds(), tot = odds.reduce((a, b) => a + b, 0); let y = R() * tot, ri = 0;
-    for (; ri < odds.length - 1; ri++) { if (y < odds[ri]) break; y -= odds[ri]; }
+    const odds = RN.rarityOdds(), tot = odds.reduce((a, b) => a + b, 0), draw = () => { let y = R() * tot, i = 0; for (; i < odds.length - 1; i++) { if (y < odds[i]) break; y -= odds[i]; } return i; }; let ri = draw(); if (boss) ri = Math.max(ri, draw(), 1);
     for (let k = ri; k >= 0; k--) { const pool = Object.values(G.UNITS).filter((d) => d.rarity === G.RARITIES[k].id && !d.hidden && !d.enemyOnly);
       if (pool.length) return Object.assign(out, { type: 'card', card: { id: pool[Math.floor(R() * pool.length)].id, kind: 'unit', tier: 1 } }); }
     return Object.assign(out, { type: 'gold', amount: T.purse(w, R) });
@@ -55,7 +58,7 @@
     if (!ch) return G.MapScene();
     G.townMusic(); G.onSell = null; G.handSel = null;
     let ot = ch.opened ? 9 : 0, pick = false, left = false;
-    const leave = () => { if (left) return; left = true; delete s.fortChest; G.handSel = null; RN.newShop(false); s.afterShop = 'map'; G.go(G.ShopScene()); }; // on to the merchant, as after any won battle
+    const leave = () => { if (left) return; left = true; delete s.fortChest; G.handSel = null; if (ch.tame) { RN.save(); G.go(G.MapScene()); return; } if (ch.boss) { RN.save(); G.go(G.StageClearScene()); return; } RN.newShop(false); s.afterShop = 'map'; G.go(G.ShopScene()); }; // on to the merchant, as after any won battle
     const open = () => {
       if (ch.opened) return; ch.opened = true; ot = 0; G.Sfx.play('pack');
       if (ch.type === 'gold') { s.money += ch.amount; G.Sfx.play('coin'); setTimeout(() => G.Sfx.play('cashTotal'), 260); }
@@ -73,37 +76,37 @@
         if (ch.opened && full()) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); // a full hand can sell a card to make room for the recruit
       },
       body(c, t) {
-        const cx = G.W / 2, by = 116, S = 3;
-        { const W = art().wall, ww = 110 * S, wy = by - 28 * S + 10; c.save(); c.beginPath(); c.rect(0, 54, G.W, G.H); c.clip(); c.imageSmoothingEnabled = false; c.globalAlpha = 0.9; c.drawImage(W, Math.round(cx - ww / 2), wy, ww, 28 * S); c.restore(); } // (kept below the title lines)
-        G.txt(c, 'Fortress Strongbox', cx, 24, '#ffd23a', 18, 'center', true, true);
-        G.txt(c, 'The fleeing garrison left something behind', cx, 44, '#e8d8b8', 11, 'center');
+        const cx = G.W / 2, D = ch.boss ? 20 : 0, by = 116 + D, S = 3, CS = ch.boss ? 3.5 : 3; // (the boss's box stands a little bigger, and all below it a little lower: D)
+        if (!ch.tame) { const W = art().wall, ww = 110 * S, wy = by - 28 * S + 10; c.save(); c.beginPath(); c.rect(0, 54, G.W, G.H); c.clip(); c.imageSmoothingEnabled = false; c.globalAlpha = 0.9; c.drawImage(W, Math.round(cx - ww / 2), wy, ww, 28 * S); c.restore(); } // (kept below the title lines)
+        G.txt(c, ch.tame ? 'Tamed!' : ch.boss ? 'Boss Strongbox' : 'Fortress Strongbox', cx, 24, '#ffd23a', 18, 'center', true, true);
+        G.txt(c, ch.tame ? 'Your new beast waits while you make room in your army' : ch.boss ? 'What the fallen boss was guarding' : 'The fleeing garrison left something behind', cx, 44, '#e8d8b8', 11, 'center');
         if (!ch.opened) {
-          G.drawTreasureChest(c, 1, cx, by, S, 0, Math.sin(t * 9) * 1.2);
-          G.txt(c, 'Tap to open', cx, 136, '#ffd23a', 13, 'center');
-          G.hit(cx - 50, 56, 100, 90, { label: 'Open strongbox', click: open });
+          G.drawTreasureChest(c, 1, cx, by, CS, 0, Math.sin(t * 9) * 1.2);
+          G.txt(c, 'Tap to open', cx, by + 20, '#ffd23a', 13, 'center');
+          G.hit(cx - 60, 52, 120, 96 + D, { label: 'Open strongbox', click: open });
           return;
         }
-        const op = Math.min(1, ot * 3.2); G.drawTreasureChest(c, 1, cx, by, S, op, 0);
+        const op = Math.min(1, ot * 3.2); if (!ch.tame) G.drawTreasureChest(c, 1, cx, by, CS, op, 0);
         if (ot < 1.2) for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i - 4.5) * 0.22, d = ot * 70 * (0.6 + (i % 3) * 0.2); // a puff of glints as it opens
           c.globalAlpha = Math.max(0, 1 - ot / 1.2); c.fillStyle = i % 2 ? '#ffd23a' : '#fff4dc'; c.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(by - 36 + Math.sin(a) * d), 2, 2); c.globalAlpha = 1; }
         if (ch.type === 'gold') {
-          c.drawImage(G.icons.coin, cx - 54, 134, 24, 24);
-          G.txt(c, `+$${ch.amount} gold`, cx - 24, 146, '#ffd23a', 18, 'left', true, true);
-          G.button(c, 'Onward', cx - 55, 172, 110, 26, '#3d8b4a', leave, { size: 13 });
+          c.drawImage(G.icons.coin, cx - 54, 134 + D, 24, 24);
+          G.txt(c, `+$${ch.amount} gold`, cx - 24, 146 + D, '#ffd23a', 18, 'left', true, true);
+          G.button(c, 'Onward', cx - 55, 172 + D, 110, 26, '#3d8b4a', leave, { size: 13 });
         } else if (ch.type === 'gem') {
-          const gi = G.gemInfo(ch.rarity); G.drawGem(c, ch.rarity, cx - 16, 128, 32, t);
-          G.hit(cx - 18, 126, 36, 36, { info: { item: { type: 'gem', rarity: ch.rarity } } });
-          G.txt(c, `${gi.name} Gemstone`, cx, 174, gi.color, 14, 'center', true, true);
-          G.txt(c, 'Evolves one unit of that rarity a tier. Tap it in your hand to use.', cx, 190, '#e0d8ea', 10, 'center');
-          G.button(c, 'Onward', cx - 55, 204, 110, 26, '#3d8b4a', leave, { size: 13 });
+          const gi = G.gemInfo(ch.rarity); G.drawGem(c, ch.rarity, cx - 16, 128 + D, 32, t);
+          G.hit(cx - 18, 126 + D, 36, 36, { info: { item: { type: 'gem', rarity: ch.rarity } } });
+          G.txt(c, `${gi.name} Gemstone`, cx, 174 + D, gi.color, 14, 'center', true, true);
+          G.txt(c, 'Evolves one unit of that rarity a tier. Tap it in your hand to use.', cx, 190 + D, '#e0d8ea', 10, 'center');
+          G.button(c, 'Onward', cx - 55, 204 + D, 110, 26, '#3d8b4a', leave, { size: 13 });
         } else {
-          const cd = ch.card, x = Math.round(cx - 36), y = 148; // (picked, its lift and crest stay clear of the line)
-          G.txt(c, 'A prisoner in the cells offers to join you', cx, 127, '#e0d8ea', 11, 'center');
+          const cd = ch.card, x = Math.round(cx - 36), y = ch.tame ? 92 : 148 + D; // (picked, its lift and crest stay clear of the line)
+          G.txt(c, ch.tame ? 'Sell a card below, then take it along' : 'A prisoner in the cells offers to join you', cx, ch.tame ? 66 : 127 + D, '#e0d8ea', 11, 'center');
           G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = !pick; G.Sfx.play('cardSelect'); } });
           const take = () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); leave(); };
           G.button(c, 'Take', cx + 46, y + 22, 84, 26, '#3d8b4a', take, { size: 13 });
-          G.button(c, 'Leave it', cx + 46, y + 68, 84, 24, '#7a4a3a', leave, { size: 12 }); // (a clear gap under Take)
+          G.button(c, ch.tame ? 'Let it go' : 'Leave it', cx + 46, y + 68, 84, 24, '#7a4a3a', leave, { size: 12 }); // (a clear gap under Take)
         }
       },
     };

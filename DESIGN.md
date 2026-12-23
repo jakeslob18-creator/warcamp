@@ -5,7 +5,7 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 ## Core loop
 1. **Free starter pack.** Pick 1 of 4 unit cards.
 2. **First skirmish** vs 2 goblins. It can't be lost.
-3. **Rewards:** $10 for the territory (fortress $15, boss $20, tame $6), +$1 per **unused team slot** (field a leaner army for more gold: high risk, high reward), plus interest of $1 per $10 held, capped at $5.
+3. **Rewards:** $5 for the territory (fortress $8, boss $10, a beast den nothing), +$1 per **unused team slot** (field a leaner army for more gold: high risk, high reward), plus interest of $1 per $10 held, capped at $5.
 4. **Shop** (Balatro layout): a rerollable card row on top, a relic bottom-left ($20), packs bottom-right ($5 creature / $5 magic). A reroll costs $2, then +1 per reroll, and the cost resets every shop. Each pack has a 22% chance to be a **Jumbo** pack ($7, two extra choices).
 5. **Next Round:** choose a path on a left-to-right map. The nodes are battles, fortresses, treasure, wild tame battles, elite merchants, and the boss.
    - **Elite merchants** (shop nodes on the path) have 5 slots (3 cards + 2 items), no rerolls and no packs. Rare, epic, legendary and mythic odds are roughly tripled (0/10/42/27/18/3). Items: gemstones, relics, and the Muster Horn (+1 team size).
@@ -658,7 +658,7 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 ## v0.9.19.27
 - Enemy bases are walls: `T.baseAt(y)` (terrain.js, scenery.js, scenery_castle.js) gives the front of the palisade, fortress, castle or den, gatehouse included; `maxX` in battle.js keeps whole bodies off it, and armies form up clear of it. Bosses start at `G.BOSS_X` (505), leaders at 520-530, and the shooters part around them (`G.partAround`).
-- Prismatic gem after a boss: always at the end of a world (1-3, 2-3), 1 in 5 otherwise (`RN.hashRoll`).
+- Prismatic gem after a boss: always at the end of a world (1-3, 2-3), 1 in 20 otherwise (`RN.hashRoll`).
 - Dragon and wyvern tail smacks: a half turn that brings the tail round into the foe in front (`tailTurn`, battle.js), not a strike over the back.
 - Constructs redrawn: slimmer limbs and waists, heads in front on a neck. Goblin King's rear leg straight. Minotaur's axe edge faces the foe, pale leather armor. Spectre and wraith faces ghostly again.
 - Hand strip: a tapped card slips back between its neighbours when let go (touch leaves no hover). Pack screen: EVOLVES! sits below the frame.
@@ -841,6 +841,16 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 ## v0.9.49
 - Old devices: buying a relic painted the 'SOLD' sign at a place that is no number (the Buy callback called the painter of the same name instead of the sale's own function), after which an older Safari never repaints the canvas: a frozen picture while game and sound run on. Fixed (`soldOut` / `sold` in scenes.js; Snik comments on relics again), and on browsers without roundRect and on iOS every drawing call with such a place is left out (art.js).
+
+## v0.9.50
+- Gold: the win itself pays half ($5, fortress $8, boss $10; ambush and sea fights $8; mimic and bush $3); beast dens pay no gold at all.
+- Bosses (not the last) leave a strongbox, a little bigger and better than a fortress's (js/fortchest.js, `ch.boss`), before the stage-clear screen. Prismatic gem: always from x-3 bosses, 1 in 20 from the others.
+- Taming: with a full hand the beast waits while you sell a card (`ch.tame`); a higher-tier beast lifts the one you own from its own tier; one tap can't take it twice.
+- No creatures of the ice in the third world. The yeti fights with its bare hands (no club, no trees or rocks).
+- Dragons' breath (and hellhounds', Cerberus's, the chimera's, dragonfolk's, the dragon turtle's, the skeleton dragon's) leaves the mouth as it is drawn, whichever way they face, jaws wide (`G.mouthOf`, frames' `mouth`).
+- Hands: the near hand lies over bombs, staffs, poles and bows, the far one behind them (folk2, folk3, graves, oddities).
+- Angels: nothing stands beside their heads any more; circlets and helms show from behind. Goblins: a small fanged smirk instead of a dark band that read as a moustache. Owlbear: the older look, the bear's calm idle.
+- Map: clearer trails. Packs: the round pictures stand midway between the name and the strip. Snik's donkey: its eyes grow more stressed world by world.
 
 ## Next up / ideas
 - More spells and relics, and more map events

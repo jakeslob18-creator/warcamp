@@ -695,7 +695,7 @@
   A.register('beast_owlbear', (p, t) => owlbear(p, t), { atkVars: ['claw'] });
   A.register('beast_minotaur', (p, t) => biped(p, t, { h: 25, fur: '#6a4430', chest: '#86604a', seed: 161, lean: 0.5, digi: true, hoof: true, legL: 7.2, shW: 4.2, waist: 2.2, torso: 6, arm: 3.9, headX: 1.6, headUp: 0.8, idle: [1.2, 0.35], head: bullHead, abs: true, gear: studded, pauldron: pauld, loin: t >= 3 ? '#7a2c20' : '#a5743e', leather: TAN, tail: bullTail, weapon: axeW, weapon2: axeW, bracer: true, furN: 8, scars: true }));
   A.register('beast_werewolf_b', (p, t) => biped(p, t, { h: 24, grow: 0.14, fur: t >= 3 ? '#5a524c' : '#706860', chest: '#a89e92', seed: 181, lean: 1.8, digi: true, head: wolfHead, claws: true, abs: true, tail: wolfTail, loin: t >= 2 ? '#3a3a5a' : null, scars: true, bracer: true, legL: 7.4, shW: 4, waist: 2, torso: 6, arm: 4.3, headX: 2, headUp: 0.6, furN: 22, strike: [0.45, 0.8] }));
-  A.register('beast_yeti', (p, t) => biped(p, t, { art: 'beast_yeti', h: 32, fur: '#dde6ee', chest: '#f4f8fc', seed: 201, lean: 0.8, head: yetiHead, idle: t >= 2 ? [1.3, 0.5] : null, claws: true, gear: icyShoulders, weapon: iceClub, arm: 4.4, shW: 5.2, waist: 3.2, legL: 6, torso: 6.4, furN: 22, noise: 0.1 }));
+  A.register('beast_yeti', (p, t) => biped(p, t, { art: 'beast_yeti', h: 32, fur: '#dde6ee', chest: '#f4f8fc', seed: 201, lean: 0.8, head: yetiHead, claws: true, gear: icyShoulders, arm: 4.4, shW: 5.2, waist: 3.2, legL: 6, torso: 6.4, furN: 22, noise: 0.1 }));
 
   // ================================================================ HUMANOIDS (werewolf human form)
   // werewolf (human form): T1 battered villager → T2 wild, torn → T3 half-turned (fur, claws, yellow eyes)

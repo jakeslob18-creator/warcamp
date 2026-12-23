@@ -1683,13 +1683,14 @@
       u.swing = 0.2; // jaws open only while the flame pours out
       const m = mouth(u); m0 = m;
       const ang = (P ? P.ang : Math.atan2(tgt.y - u.y, tgt.x - m.x)) + Math.sin(api.B.time * 2.6 + sway) * half * 0.3; lastAng = ang;
-      E.fx(api, u, m, ang, len, half, T);
+      const vm = (G.mouthOf && G.mouthOf(u, api.B, 0, ang)) || m; // (what you see leaves its mouth as it is drawn; whom it burns goes by the run it flies)
+      E.fx(api, u, vm, ang, len, half, T);
       tick -= dt; if (tick > 0) return; tick = 0.15;
       const fk = G.breathFocus ? G.breathFocus(u, T) : 1; // the foe it is after takes the heart of the flame (DRAGON-BREATH, balance.js)
       const ap0 = u.ap; u.ap = ap0 * bk; // (the statuses the breath leaves scale with it too)
       for (const v of inCone(api, u, P ? P.ox : m.x, P ? P.oy : u.y, ang, len + (P ? P.back : 0), half)) {
         api.damage(u, v, u.atk * u.ap * per * (v === tgt ? fk : 1), { type: el, fire: el === 'fire', pierce: true });
-        if (v.alive) E.hit(api, u, v, T, seen, t, m);
+        if (v.alive) E.hit(api, u, v, T, seen, t, vm);
       }
       u.ap = ap0;
       if (E.ground) E.ground(api, u, m, ang, len, T);
@@ -1827,7 +1828,7 @@
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u)); if (!tgt) return;
       u.face = Math.sign(tgt.x - u.x) || u.face; u.swing = 0.2;
       const m = mouth(u, u.spr.atk[1]), a = api.fwdAng ? api.fwdAng(u, m.x, u.y, tgt.x, tgt.y, 1.0) : Math.atan2(tgt.y - u.y, tgt.x - m.x); // (never back over its shoulder at a foe pressed against it)
-      for (let i = 0; i < 2; i++) api.FX.flame(m.x, u.y, m.z, a + (api.R() - 0.5) * 0.7, len);
+      const vm = (G.mouthOf && G.mouthOf(u, api.B, 0, a)) || m; for (let i = 0; i < 2; i++) api.FX.flame(vm.x, u.y, vm.z, a + (api.R() - 0.5) * 0.7, len);
       if ((tk -= dt) > 0) return; tk = 0.15;
       for (const v of inCone(api, u, m.x - Math.cos(a) * 10, u.y - Math.sin(a) * 10, a, len + 10, 0.42)) { api.damage(u, v, u.atk * u.ap * 0.35, { fire: true, type: 'fire' }); if (v.alive) stat(api, v, 'burn', 2.5, u.atk * 0.1, u); }
       if (tier >= 3) api.T.ignite(m.x + Math.cos(a) * len * 0.7, u.y + Math.sin(a) * len * 0.7, 6, 0.8);

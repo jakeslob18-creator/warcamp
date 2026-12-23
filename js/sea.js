@@ -575,9 +575,9 @@
     CHANCE: 0.4, WORLD_CHANCE: 1, TURTLE: 0.1, TUNE, FAR: 0.72, // FAR: how big the pirates look across on their own deck
     EVENTS: [['pirates', 36], ['merfolk', 28], ['fishing', 36]],
     kinds: {
-      pirates: { title: 'Pirate Raid!', won: 'Pirates repelled', reward: 15, lost: 'Overrun by pirates', lostSub: 'They plunder your coffers and sail off; the ship is still yours.' },
-      merfolk: { title: 'Merfolk & the Kraken', won: 'Kraken driven off', reward: 15, lost: 'Driven from the rail', lostSub: 'The kraken batters the hull until it tires; gold goes overboard.' },
-      turtle: { title: 'Dragon Turtle!', won: 'Dragon Turtle slain', reward: 15, lost: 'The turtle slips away', lostSub: 'It drags itself back over the side and dives. You keep your catch.' },
+      pirates: { title: 'Pirate Raid!', won: 'Pirates repelled', reward: 8, lost: 'Overrun by pirates', lostSub: 'They plunder your coffers and sail off; the ship is still yours.' },
+      merfolk: { title: 'Merfolk & the Kraken', won: 'Kraken driven off', reward: 8, lost: 'Driven from the rail', lostSub: 'The kraken batters the hull until it tires; gold goes overboard.' },
+      turtle: { title: 'Dragon Turtle!', won: 'Dragon Turtle slain', reward: 8, lost: 'The turtle slips away', lostSub: 'It drags itself back over the side and dives. You keep your catch.' },
     },
     army(kind) {
       const st = RN().s.stage, rnd = RN().rnd, crewT = st <= 1 ? 1 : st <= 4 ? 2 : 3, out = [];

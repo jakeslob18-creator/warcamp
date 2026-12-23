@@ -11,7 +11,7 @@
   if (!EV) return;
   const { S, AW, art, frame, blitArt, clipArt, say, choices, mkScene, relicIcon, unowned, sky, pines, ground, rect, px, ell, poly } = EV;
   const BUSH = { gob: 0.12, weight: 40 }; // goblins about 1 in 8; on 1-1's '?' stops the bush comes up about 1 time in 4
-  G.WIN_GOLD.bush = 6; // a small fight's purse (like a den or a mimic)
+  G.WIN_GOLD.bush = 3; // a small fight's purse (like a den or a mimic)
 
   // ---------- the two goblins, sans clothing (enemy only, hidden from the codex) ----------
   const U0 = G.UNITS.goblin_stabbers, GOB = G._GOB;
