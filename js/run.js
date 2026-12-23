@@ -34,9 +34,9 @@ G.partAround = (army) => {
 G.gemTargets = (g) => [...RN.s.hand, ...RN.s.spells].filter((cd) => G.gemFits(g, cd));
 G.gemFits = (g, cd) => { const d = cd && (cd.kind === 'spell' ? G.SPELLS : G.UNITS)[cd.id]; return !!d && (cd.tier || 1) < 3 && d.rarity !== 'mythic' && g !== 'mythic' && (g === 'prismatic' || d.rarity === g); };
 // How often an evolve gem turns up, all in one place. They are a find, not the way up: what tiers a warband up are copies, from packs, shops and
-// rerolls (G.KIN: the share of unit cards there that are drawn from those you already own and can still evolve, at the same odds of rarity; never one you have at Tier 3, not even for a second copy).
+// rerolls (G.KIN: the share of cards there, units and spells, that are drawn from those you already own and can still evolve, at the same odds of rarity; never one you have at Tier 3, not even for a second copy).
 // fort, boss: in a strongbox; chest: in a lone treasure chest; trove: one of its three; cache, bush: events; fish: its weight among the catches; shop: an elite merchant's shelf, never two at once
-G.GEMS = { fort: 0.14, boss: 0.14, chest: 0.13, trove: 0.4, cache: 0.09, bush: 0.11, fish: 5, shop: 0.26 }; G.KIN = 0.07;
+G.GEMS = { fort: 0.14, boss: 0.14, chest: 0.13, trove: 0.4, cache: 0.09, bush: 0.11, fish: 5, shop: 0.26 }; G.KIN = 0.07; G.KIN_SPELL = 0.15; // (there are fewer spells than units to a rarity: with this share an owned one gains about as much, some 2 points)
 // which gem it is: the rarer, the less often, everywhere (percent: common, uncommon, rare, epic, legendary, Prismatic). Better places
 // leave the plain ones out, later worlds lean a little to the dear ones; the clovers work on epic and up, as they do for cards
 G.GEM_ODDS = { found: [44, 29, 16, 7, 2.5, 1.5], // caches, bushes, sunken chests, wishing wells
@@ -197,7 +197,7 @@ G.Run = (() => {
       for (let tries = 0; tries < 30; tries++) {
         const rar = RN.rollRarity(mode);
         const pool = Object.values(kind === 'spell' ? G.SPELLS : G.UNITS).filter((d) => d.rarity === rar && (kind === 'spell' || (!d.hidden && !d.enemyOnly)));
-        if (pool.length) { const own = kind === 'unit' && RN.s && rnd() < G.KIN ? pool.filter((d) => { const have = d.rarity === 'mythic' ? [] : RN.s.hand.filter((c) => c.id === d.id); return have.length && have.every((c) => (c.tier || 1) < 3); }) : []; return { id: pick(own.length ? own : pool).id, kind, tier: 1 }; }
+        if (pool.length) { const mine = RN.s && (kind === 'spell' ? RN.s.spells : RN.s.hand), own = mine && rnd() < (kind === 'spell' ? G.KIN_SPELL : G.KIN) ? pool.filter((d) => { const have = d.rarity === 'mythic' ? [] : mine.filter((c) => c.id === d.id); return have.length && have.every((c) => (c.tier || 1) < 3); }) : []; /* (units and spells alike) */ return { id: pick(own.length ? own : pool).id, kind, tier: 1 }; }
       }
       return { id: kind === 'spell' ? 'heal' : 'goblin_stabbers', kind, tier: 1 };
     },

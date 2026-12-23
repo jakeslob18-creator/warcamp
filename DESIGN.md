@@ -959,6 +959,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **Petting (15:56): js/pet.js.** On the "Stage conquered" screen every dog in your warband can be petted by tap, click or rubbing: wolves, worgs, hellhounds, Cerberus (each head), riders' mounts, the werewolf. No effect on the run.
 - **Flavor text (16:01)** always stands beneath the card's picture, in the hold details too. **Traitors (16:02):** nothing tells beforehand that a recruit may turn.
 
+## v0.9.67
+- **Spells you own (23 Dec, 16:25)** come up more often in shops and packs, as units do (`G.KIN_SPELL` = 15% of spell cards are drawn from those you own below Tier 3: about 2 points more, 2.5% -> 4.5% for an uncommon one; units: `G.KIN` = 7%, 1.1% -> 3%).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
