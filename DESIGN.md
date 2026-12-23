@@ -931,6 +931,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **Final bosses in line with Vexhara:** of 140 strong late armies about 45% beat her for good; Miasmar (was 60%) and Vharzul (was 55%) now 42% and 47%.
 - The kraken that comes at the ship shows one eye, from the side.
 
+## v0.9.61
+- **Settings and menu** use the whole panel: the rows share out all the height the screen has, their buttons are a little larger, and nothing is left empty under them (js/menu.js settingsRows step).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

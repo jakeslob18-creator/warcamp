@@ -39,39 +39,41 @@
   }
 
   // ---------- the settings rows, shared by the in-run menu and the title's settings panel ----------
-  function settingsRows(c, PX, y, PW) {
+  // (y: the middle of the first row; step: from one row to the next, as the panel has room. -> the middle of the last one)
+  const ROWS = 7;
+  function settingsRows(c, PX, y, PW, step) {
     const M = G.Music, sx = PX + 142, sw = PW - 142 - 56;
     G.txt(c, 'Music', PX + 46, y, '#f0e4c8', 12, 'left', true);
     muteBtn(c, PX + 16, y - 10, 'music', !(M && M.muted), () => M && M.toggle());
     G.slider(c, sx, y, sw, M ? M.volume / MUSIC_MAX : 0.5, (v) => { if (M) { M.volume = v * MUSIC_MAX; if (M.muted && v > 0) M.toggle(); } }, { id: 'music', off: M && M.muted });
     G.txt(c, M && !M.muted ? pct(M.volume / MUSIC_MAX) : 'Off', sx + sw + 12, y, '#cfc6d8', 11, 'left', true);
-    y += 29;
+    y += step;
     G.txt(c, 'Sound effects', PX + 46, y, '#f0e4c8', 12, 'left', true);
     muteBtn(c, PX + 16, y - 10, 'sfx', !G.Sfx.muted, () => G.Sfx.toggle());
     let lastPing = 0;
     G.slider(c, sx, y, sw, G.Sfx.volume, (v) => { G.Sfx.volume = v; if (G.Sfx.muted && v > 0) G.Sfx.toggle(); const n = performance.now(); if (n - lastPing > 120) { lastPing = n; G.Sfx.play('cardHover'); } }, { id: 'sfx', off: G.Sfx.muted });
     G.txt(c, !G.Sfx.muted ? pct(G.Sfx.volume) : 'Off', sx + sw + 12, y, '#cfc6d8', 11, 'left', true);
-    y += 26;
+    y += step;
     G.txt(c, 'Fullscreen', PX + 46, y, '#f0e4c8', 12, 'left', true);
     const fs = G.isFullscreen();
-    G.button(c, fs ? 'On' : 'Off', sx, y - 11, 64, 22, fs ? '#3d8b4a' : '#5a4a6a', G.toggleFullscreen, { size: 11 });
+    G.button(c, fs ? 'On' : 'Off', sx, y - 12, 64, 24, fs ? '#3d8b4a' : '#5a4a6a', G.toggleFullscreen, { size: 11 });
     if (G.standalone) G.txt(c, 'Installed app', sx + 74, y, '#9a90a8', 10, 'left');
-    y += 25;
+    y += step;
     G.txt(c, 'Auto fullscreen', PX + 46, y, '#f0e4c8', 12, 'left', true);
     const af = G.autoFullscreen ? G.autoFullscreen() : false;
-    G.button(c, af ? 'On' : 'Off', sx, y - 11, 64, 22, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
-    G.txt(c, 'phones, on first tap', sx + 74, y, '#9a90a8', 10, 'left');
-    y += 25; // which card borders to use (js/pixframe.js)
+    G.button(c, af ? 'On' : 'Off', sx, y - 12, 64, 24, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
+    G.txt(c, 'phones only', sx + 74, y, '#9a90a8', 10, 'left');
+    y += step; // which card borders to use (js/pixframe.js)
     G.txt(c, 'Card borders', PX + 46, y, '#f0e4c8', 12, 'left', true);
-    G.CARD_FRAMES.forEach(([id, name], i) => G.button(c, name, sx + i * 74, y - 11, 68, 22, G.CARD_FRAME === id ? '#3d8b4a' : '#5a4a6a', () => { G.setCardFrame(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
-    y += 25; // how much the picture asks of the device (js/core.js)
+    G.CARD_FRAMES.forEach(([id, name], i) => G.button(c, name, sx + i * 74, y - 12, 68, 24, G.CARD_FRAME === id ? '#3d8b4a' : '#5a4a6a', () => { G.setCardFrame(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
+    y += step; // how much the picture asks of the device (js/core.js)
     G.txt(c, 'Graphics', PX + 46, y, '#f0e4c8', 12, 'left', true);
-    [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']].forEach(([id, name], i) => G.button(c, name, sx + i * 50, y - 11, 46, 22, G.GFX === id ? '#3d8b4a' : '#5a4a6a', () => { G.setGfx(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
-    y += 25; // colorblind modes (js/core.js G.setColorblind): each tap goes on to the next, and the whole screen shows it at once
+    [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']].forEach(([id, name], i) => G.button(c, name, sx + [0, 49.5, 98][i], y - 12, [48, 47, 54][i], 24, G.GFX === id ? '#3d8b4a' : '#5a4a6a', () => { G.setGfx(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
+    y += step; // colorblind modes (js/core.js G.setColorblind): each tap goes on to the next, and the whole screen shows it at once
     G.txt(c, 'Colorblind', PX + 46, y, '#f0e4c8', 12, 'left', true);
     { const L = G.COLORBLIND, i = Math.max(0, L.findIndex(([id]) => id === G.CB)), go = (d) => { G.setColorblind(L[(i + d + L.length) % L.length][0]); G.Sfx.play('cardHover'); };
-      G.button(c, '‹', sx, y - 11, 18, 22, '#5a4a6a', () => go(-1), { size: 12 }); G.button(c, L[i][1], sx + 20, y - 11, 108, 22, i ? '#3d8b4a' : '#5a4a6a', () => go(1), { size: 9.5 }); G.button(c, '›', sx + 130, y - 11, 18, 22, '#5a4a6a', () => go(1), { size: 12 }); }
-    return y + 21;
+      G.button(c, '‹', sx, y - 12, 18, 24, '#5a4a6a', () => go(-1), { size: 12 }); G.button(c, L[i][1], sx + 20, y - 12, 108, 24, i ? '#3d8b4a' : '#5a4a6a', () => go(1), { size: 9.5 }); G.button(c, '›', sx + 130, y - 12, 18, 24, '#5a4a6a', () => go(1), { size: 12 }); }
+    return y;
   }
 
   function panelFrame(c, PX, PY, PW, PH, title) {
@@ -88,7 +90,7 @@
       back() { if (confirm) confirm = false; else G.overlay = null; },
       draw(c, t) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const PW = confirm ? 360 : 316, PH = confirm ? 172 : 344, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const locked = G.scene && G.scene.noQuit, foot = locked ? 118 : 106, step = Math.min(34, Math.floor((Math.min(G.H - 10, 380) - 58 - foot) / (ROWS - 1))), PW = confirm ? 360 : 316, PH = confirm ? 172 : 58 + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
           G.prose(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept: Continue brings you right back here. If you close the game itself, a battle in progress starts over.', PX + PW / 2, PY + 56, PW - 40, { align: 'center', h: PH - 100 });
@@ -97,14 +99,13 @@
           return;
         }
         panelFrame(c, PX, PY, PW, PH, 'Menu');
-        const y = settingsRows(c, PX, PY + 60, PW);
-        c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(PX + 20, y - 4, PW - 40, 1);
+        const y = settingsRows(c, PX, PY + 58, PW, step) + 19; // (the rows share out all the room the screen has; under them the three buttons, then the panel ends)
+        c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(PX + 20, y, PW - 40, 1);
         const bw = (PW - 48 - 10) / 2;
-        G.button(c, 'Resume', PX + 24, y + 8, bw, 28, '#3d8b4a', () => (G.overlay = null), { size: 13 });
-        G.button(c, 'Encyclopedia', PX + 34 + bw, y + 8, bw, 28, '#3d6bff', () => G.Menu.codex(() => (G.overlay = menuOverlay())), { size: 12 });
-        const locked = G.scene && G.scene.noQuit;
-        G.button(c, 'Main Menu', PX + 24, y + 44, PW - 48, 26, '#9a3a2a', () => (confirm = true), { size: 12, disabled: locked });
-        if (locked) G.txt(c, 'Finish opening this pack first', PX + PW / 2, y + 80, '#ffb070', 10, 'center');
+        G.button(c, 'Resume', PX + 24, y + 9, bw, 29, '#3d8b4a', () => (G.overlay = null), { size: 13 });
+        G.button(c, 'Encyclopedia', PX + 34 + bw, y + 9, bw, 29, '#3d6bff', () => G.Menu.codex(() => (G.overlay = menuOverlay())), { size: 12 });
+        G.button(c, 'Main Menu', PX + 24, y + 45, PW - 48, 28, '#9a3a2a', () => (confirm = true), { size: 12, disabled: locked });
+        if (locked) G.txt(c, 'Finish opening this pack first', PX + PW / 2, y + 85, '#ffb070', 10, 'center');
       },
     };
     return o;
@@ -116,10 +117,10 @@
       back() { G.overlay = null; },
       draw(c) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const PW = 316, PH = 316, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const foot = 74, step = Math.min(34, Math.floor((G.H - 16 - 58 - foot) / (ROWS - 1))), PW = 316, PH = 58 + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         panelFrame(c, PX, PY, PW, PH, 'Settings');
-        const y = settingsRows(c, PX, PY + 60, PW);
-        G.button(c, 'Done', PX + PW / 2 - 64, y + 6, 128, 26, '#3d8b4a', () => (G.overlay = null), { size: 13 });
+        const y = settingsRows(c, PX, PY + 58, PW, step);
+        G.button(c, 'Done', PX + PW / 2 - 70, y + 27, 140, 31, '#3d8b4a', () => (G.overlay = null), { size: 13 });
       },
     };
   }
