@@ -68,6 +68,10 @@ G.Mem = (() => { const n = typeof navigator === 'undefined' ? {} : navigator, io
         clear() { m.clear(); sum = 0; }, get size() { return m.size; }, get mb() { return sum * 4 / 1048576; } }; all.push(o.clear); return o; } };
   // an old tablet that has run out of room for pictures hands out no drawing surface at all: let go of the kept ones, and ask again
   const P = typeof HTMLCanvasElement !== 'undefined' && HTMLCanvasElement.prototype; if (P && P.getContext) { const get = P.getContext; let at = -1e9; P.getContext = function (...a) { let g = get.apply(this, a); if (!g && a[0] === '2d') { const n = performance.now(); if (n - at > 1500) { at = n; M.short = (M.short || 0) + 1; M.purge(true); g = get.apply(this, a); } } return g; }; }
+  // Older browsers (no roundRect yet: before Safari 16, Chrome 99) can lose the whole picture for good over one shape drawn at a place that is no
+  // number: Safari then never repaints the canvas, while the game and its sound run on. There such a call is left out
+  const C2 = typeof CanvasRenderingContext2D !== 'undefined' && CanvasRenderingContext2D.prototype; if (C2 && (ios || !C2.roundRect)) for (const k of ['fillRect', 'strokeRect', 'clearRect', 'drawImage', 'fillText', 'strokeText', 'translate', 'scale', 'rotate', 'transform', 'setTransform', 'moveTo', 'lineTo', 'rect', 'arc', 'ellipse', 'quadraticCurveTo', 'bezierCurveTo']) { const f = C2[k]; if (!f) continue;
+    const from = k === 'drawImage' || k.endsWith('Text') ? 1 : 0; C2[k] = function (...a) { for (let i = from; i < a.length; i++) { const v = a[i]; if (typeof v === 'boolean' || (typeof v === 'object' && v)) continue; if (!isFinite(v)) return; } return f.apply(this, a); }; }
   return M; })();
 
 G.Art = (() => {

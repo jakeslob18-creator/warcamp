@@ -839,6 +839,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Normal battles bring up to 30 % more troops (ENEMY_CURVE.fight in run.js); fortresses, elites and bosses unchanged.
 - Snik: fuller jaw and chin and a real neck.
 
+## v0.9.49
+- Old devices: buying a relic painted the 'SOLD' sign at a place that is no number (the Buy callback called the painter of the same name instead of the sale's own function), after which an older Safari never repaints the canvas: a frozen picture while game and sound run on. Fixed (`soldOut` / `sold` in scenes.js; Snik comments on relics again), and on browsers without roundRect and on iOS every drawing call with such a place is left out (art.js).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
