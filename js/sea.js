@@ -12,6 +12,250 @@
   const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const CACHE = new Map();
 
+  // <<ART
+  // =========================================================================================================
+  // THE PAINTED SEA (G.Sea.Art): the ships seen from the side, their sails and flags, the swell, foam, clouds, the kraken's arms and head.
+  // Everything in the hydra's manner (js/hyart.js): nine clean tones, light from the top left, one dark line. What does not move is painted once by G.Hy;
+  // what does (sails, flags, an arm) by the small brush below, straight into pixels: a sail set is kept as a loop, an arm is so quick that it is
+  // painted anew as it moves. Pictures are kept by the size they are painted at and made one a frame while the scene opens (Art.more).
+  //   Art.ship(kind) -> { hull, back, set(i), n, ...where things are }     Art.limb(pts, pal, o) -> { c, x, y } an arm from its spine     Art.swell(...)     Art.head(tier)
+  // =========================================================================================================
+  const ART = (() => {
+    const Hy = { sheet: (o) => G.Hy.sheet(o), ramp: (c) => G.Hy.ramp(c), mix: (a, b, t) => G.Hy.mix(a, b, t) }, sh = A.plain, TAU = PI * 2, S0 = Math.sin, C0 = Math.cos, fr = (v) => v - Math.floor(v), ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+    const L0 = -0.42, L1 = -0.72, L2 = 0.55, RAMP = new Map(), ramp = (c) => { let r = RAMP.get(c); if (!r) RAMP.set(c, r = Hy.ramp(c)); return r; }, CI = (c) => ramp(c)[4];
+    const KEEP = new Map(), keep = (k, f) => { let v = KEEP.get(k); if (!v) KEEP.set(k, v = f()); return v; }; if (G.Mem && G.Mem.add) G.Mem.add(() => KEEP.clear());
+    // ---------- the small brush: a sheet of pixels with a depth and a piece number each ----------
+    let CP = 0, PC = null, PZ = null, PI2 = null, PQ = null, PW = null, PR = null, PX = null, PY = null;
+    const room = (n) => { if (n <= CP) return; CP = Math.ceil(n * 1.25); PC = new Uint32Array(CP); PZ = new Float32Array(CP); PI2 = new Uint16Array(CP); PQ = new Float32Array(CP); PW = new Float32Array(CP); PR = new Float32Array(CP); PX = new Float32Array(CP); PY = new Float32Array(CP); };
+    const wipe = (n) => { room(n); PC.fill(0, 0, n); PZ.fill(-1e9, 0, n); PI2.fill(0, 0, n); };
+    // the line round it all, and where a nearer piece passes in front of another; then onto a canvas (into: one to paint again)
+    function finish(W, H, line, into) { const N = W * H, L = CI(line); let c = into, g; if (!c || c.width < W || c.height < H) [c, g] = A.canvas(W, H); else g = c.getContext('2d'); const im = g.createImageData(c.width, c.height), O = new Uint32Array(im.data.buffer), cw = c.width;
+      for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) { const v = PC[j]; if (v) { O[y * cw + x] = v; continue; } if ((x && PC[j - 1]) || (x < W - 1 && PC[j + 1]) || (y && PC[j - W]) || (y < H - 1 && PC[j + W])) O[y * cw + x] = L; }
+      g.putImageData(im, 0, 0); void N; return c; }
+    const tone = (l) => { const t = (4.1 + l * 4.5) | 0; return t < 0 ? 0 : t > 8 ? 8 : t; };
+
+    // ---------- sails ----------
+    const SNT = new Float32Array(4096); for (let i = 0; i < 4096; i++) SNT[i] = Math.sin(i / 4096 * TAU); const SN = (v) => SNT[(v * 651.8986 + 40960) & 4095]; // (a sine out of a table: a sail asks for a dozen at every pixel)
+    const BELLY = new Float32Array(66); for (let i = 0; i < 66; i++) BELLY[i] = Math.sin(PI * Math.pow(Math.min(1, i / 64), 0.75)) * 0.9;
+    // one square sail: q { x: the mast, y: its yard, w0, w1: half its width at the yard and at the foot, h, b: how far it bellies, tilt: how the yard lies, col, ph, id, rag: 0..1 torn, mark(u, v) -> a colour or null, band }
+    function sail(W, H, ox, oy, q, a) { const col = ramp(q.col), dk = ramp(sh(q.col, -0.3)), b = q.b * (1 + 0.1 * S0(a + q.ph)), rg = q.rag || 0, x0 = Math.max(1, Math.floor(ox + q.x - Math.max(q.w0, q.w1) - 4)), x1 = Math.min(W - 2, Math.ceil(ox + q.x + Math.max(q.w0, q.w1) + b + 5)), y0 = Math.max(1, Math.floor(oy + q.y - 4)), y1 = Math.min(H - 2, Math.ceil(oy + q.y + q.h + 7)), arch = q.arch == null ? 5 : q.arch, ar = 0.86 + 0.14 * S0(a + q.ph + 1);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = x + 0.5 - ox - q.x, Y = y + 0.5 - oy - q.y - X * q.tilt; let v = Y / q.h, u = 0; for (let i = 0; i < 3; i++) { const vv = v < 0 ? 0 : v > 1 ? 1 : v, w = q.w0 + (q.w1 - q.w0) * vv; u = (X - b * BELLY[(vv * 64) | 0]) / w; const uu = u * u; v = Y / (q.h - (uu < 1 ? arch * (1 - uu) * ar : 0)); } if (v < 0 || v > 1 || u < -1 || u > 1) continue;
+        // torn: a ragged foot, holes worn through it
+        if (rg) { const e = 1 - rg * (0.05 + 0.13 * hash(Math.floor((u + 1) * 7) + q.id * 31) + 0.05 * hash(Math.floor((u + 1) * 19) + q.id * 17)) - (Math.abs(fr((u + 1) * 3.5) - 0.5) < 0.08 ? rg * 0.12 * hash(q.id * 7 + ((u + 1) * 3.5 | 0)) : 0); if (v > e) continue; if (q.holes) { let no = false; for (const [hu, hv, hr] of q.holes) { const du = (u - hu) * q.w0, dv = (v - hv) * q.h, d = du * du + dv * dv + 6 * S0(du * 1.3 + hu * 40) * S0(dv * 1.1); if (d < hr * hr) { no = true; break; } } if (no) continue; } }
+        // how it bellies: out toward the lee, creased where it hangs from the yard, a slow ripple running down it
+        const rp = SN(u * 4.2 + v * 3.4 - a + q.ph) * 0.14 + SN(u * 2 - v * 6 + a * 2) * 0.05, cr = SN(u * 13) * 0.22 * (1 - v) * (1 - v) + SN(u * 7 + 0.6) * 0.13 * v * v; let nx = 0.1 + u * 0.72 + rp + cr, ny = (v - 0.52) * 1.02 + rp * 0.5; const d = nx * nx + ny * ny; let nz = 0.2; if (d < 0.96) nz = Math.sqrt(1 - d); else { const k = 0.98 / Math.sqrt(d); nx *= k; ny *= k; }
+        let t = 3.35 + (nx * L0 + ny * L1 + nz * L2) * 5.2; const w = q.w0 + (q.w1 - q.w0) * v; if (fr(u * q.w0 / 11 + 0.5) * 11 < 1) t -= 1; if (1 - Math.abs(u) < 1.6 / w || v > 1 - 1.5 / q.h) t -= 1.2; t = t < 0 ? 0 : t > 8 ? 8 : t | 0;
+        if (q.reef && Math.abs(v - q.reef) * q.h < 1.2 && fr(u * q.w0 / 5.5) < 0.26) t = Math.max(0, t - 2);
+        const m = q.mark && q.mark(u * q.w0, (v - 0.5) * q.h, u, v); PC[y * W + x] = m ? ramp(m)[t] : t < 1 ? dk[2] : col[t]; } }
+    // the yard it hangs from: a tapered spar with its lashings
+    function yard(W, H, ox, oy, q, col) { const R = ramp(col), w = q.w0 + 3; for (let x = -w; x <= w; x++) { const y = q.y + x * q.tilt, r = Math.abs(x) > w * 0.6 ? 1 : 2; for (let k = 0; k < r + 1; k++) { const X = Math.round(ox + q.x + x), Y = Math.round(oy + y - 1 + k), j = Y * W + X; if (X < 1 || Y < 1 || X > W - 2 || Y > H - 2) continue; PC[j] = R[k === 0 ? 7 : k === r ? 2 : 4]; if (k === 0 && ((x + 400) | 0) % 7 === 0) PC[j] = ramp('#d8c8a0')[5]; } } }
+    // cloth streaming from a staff, a loop of n: w long, h deep, the picture on it pic(u, v) -> colour; tail: how deep its notch
+    function flag(key, n, w, h, pic, o = {}) { return keep('flag' + key, () => { const out = [], W = w + 8, H = h + 16, amp = o.amp || 2.4; for (let f = 0; f < n; f++) { wipe(W * H); const a = f / n * TAU; for (let x = 0; x < w; x++) { const u = x / w, k = Math.min(1, u * 2.2), wv = S0(u * (o.wave || 6.5) - a), dy = wv * amp * k + u * (o.droop || 1.5), sl = C0(u * (o.wave || 6.5) - a) * k, hh = h * (1 - (o.taper || 0) * u); for (let y = 0; y < hh; y++) { const v = (y + 0.5) / hh; if (o.tail && u > 1 - o.tail * (1 - Math.abs(v * 2 - 1)) ) continue; if (o.rag && u > 0.93 - 0.1 * hash((v * 6 | 0) * 13 + 5)) continue; const c = pic(u, v, x, y); if (!c) continue; const t = Math.max(0, Math.min(8, Math.round(4.3 - sl * 2.4 - (v - 0.5) * 1.2))), Y = Math.round(6 + dy + y + (h - hh) / 2), j = Y * W + x + 3; if (Y > 0 && Y < H - 1) PC[j] = ramp(c)[t]; } } out.push(finish(W, H, o.line || '#1a1014')); } return { f: out, ax: 3, ay: 6, n }; }); }
+
+    // ---------- an arm ----------
+    // its colours by tier (as js/units/sea.js has them); pts: its spine from the root [x, y, r]; o.roll: which way its pale side looks round it (radians from you, + to the right of its way up; a number or fn(i / n)), o.cut: nothing below this y
+    const ARMS = [{ c: '#94365a', u: '#dc8ea2', hi: '#ffd8e4' }, { c: '#84223e', u: '#d08496', hi: '#ffd0d8' }, { c: '#5e2876', u: '#bc8cd2', hi: '#f0d8ff', lum: '#5af0ff' }], PALE = 0.62; // (PALE: how far round its pale side reaches, radians)
+    function limb(pts, tier, o = {}) { const T = ARMS[(tier || 1) - 1] || ARMS[0], n = pts.length; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of pts) { const r = p[2] * 1.3 + 2; if (p[0] - r < x0) x0 = p[0] - r; if (p[0] + r > x1) x1 = p[0] + r; if (p[1] - r < y0) y0 = p[1] - r; if (p[1] + r > y1) y1 = p[1] + r; } x0 = Math.floor(x0); y0 = Math.floor(y0); if (o.cut != null) y1 = Math.min(y1, o.cut); const W = Math.ceil(x1 - x0) + 2, H = Math.ceil(y1 - y0) + 2; if (W < 4 || H < 4 || W * H > 400000) return null; wipe(W * H);
+      const C = ramp(T.c), U = ramp(T.u), HI = ramp(T.hi), SEA = ramp(o.bounce || '#3a6a86'), roll = typeof o.roll === 'function' ? o.roll : () => (o.roll == null ? 0.9 : o.roll); let w = 0; const P = [];
+      for (let i = 0; i < n; i++) { const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; if (i) w += Math.hypot(p[0] - a[0], p[1] - a[1]) / Math.max(1, p[2]); P.push([p[0] - x0, p[1] - y0, p[2], w, dx / l, dy / l, i * 0.35, roll(i / (n - 1))]); }
+      for (let i = 0; i < n - 1; i++) { const a = P[i], b = P[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1e-6, R = Math.max(a[2], b[2]), xa = Math.max(1, Math.floor(Math.min(a[0], b[0]) - R)), xb = Math.min(W - 2, Math.ceil(Math.max(a[0], b[0]) + R)), ya = Math.max(1, Math.floor(Math.min(a[1], b[1]) - R)), yb = Math.min(H - 2, Math.ceil(Math.max(a[1], b[1]) + R));
+        for (let y = ya; y <= yb; y++) for (let x = xa, j = y * W + xa; x <= xb; x++, j++) { const ex0 = x + 0.5 - a[0], ey0 = y + 0.5 - a[1]; let t = (ex0 * dx + ey0 * dy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const r = a[2] + (b[2] - a[2]) * t, ex = ex0 - dx * t, ey = ey0 - dy * t, d2 = ex * ex + ey * ey, r2 = r * r; if (d2 >= r2) continue; const z = a[6] + (b[6] - a[6]) * t + Math.sqrt(r2 - d2); if (z <= PZ[j]) continue; PZ[j] = z; { const tx = a[4] + (b[4] - a[4]) * t, ty = a[5] + (b[5] - a[5]) * t, q = (ex * -ty + ey * tx) / r, e = i > n - 4 ? (ex * tx + ey * ty) / r : 0; PQ[j] = q; PX[j] = -ty * q + tx * e; PY[j] = tx * q + ty * e; } PW[j] = a[3] + (b[3] - a[3]) * t; PR[j] = a[7] + (b[7] - a[7]) * t; PI2[j] = 1 + i; } }
+      // its skin: wet leather, dappled dark along the back, a hard shine down the lit side; the pale side below with a lip along its edge, and a cold light off the water on what is turned away
+      for (let j = 0, N = W * H; j < N; j++) { if (!PI2[j]) continue; const nx = PX[j], ny = PY[j], nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), lum = nx * L0 + ny * L1 + nz * L2, q = PQ[j], th = Math.asin(q > 1 ? 1 : q < -1 ? -1 : q), d = Math.abs(th - PR[j]), wv = PW[j], r = pts[PI2[j] - 1][2];
+        if (d < PALE) { const t = Math.max(1, Math.min(7, (3.2 + lum * 3.6) | 0)); PC[j] = U[d > PALE - 0.13 && r > 2.6 ? Math.max(0, t - 3) : d > PALE - 0.27 && r > 4 ? Math.min(8, t + 1) : t]; continue; }
+        let t = 3 + lum * 3.9; if (d < PALE + 0.2 && r > 2.6) t -= 1.4; else if (r > 2.2) { const u = wv * 1.15, v = th * 1.75 + 20, iu = Math.floor(u), iv = Math.floor(v), h = hash(iu * 57 + iv * 131), a = u - iu - 0.5 + (hash(iu * 7 + iv * 31) - 0.5) * 0.4, b = v - iv - 0.5 + (hash(iu * 11 + iv * 17) - 0.5) * 0.4, s = 0.1 + h * 0.34, e = a * a + b * b; if (h > 0.3 && e < s * s) t -= e < s * s * 0.45 ? 1.5 : 0.9; else if (h < 0.12 && e < 0.03) t += 1; }
+        if (lum > 0.87 && fr(wv * 0.21 + 0.15) < 0.7 && r > 1.6) { PC[j] = HI[lum > 0.95 ? 7 : 5]; continue; } if (lum < -0.46 && lum > -0.7 && r > 2) { PC[j] = SEA[1]; continue; } PC[j] = C[t < 0 ? 0 : t > 6 ? 6 : t | 0]; }
+      // where it passes in front of itself
+      const LN = CI('#1a0814'); for (let y = 1; y < H - 1; y++) for (let x = 1, j = y * W + 1; x < W - 1; x++, j++) { const i = PI2[j]; if (!i) continue; for (const k of [j - 1, j + 1, j - W, j + W]) { const m = PI2[k]; if (m && Math.abs(m - i) > 3 && PZ[k] > PZ[j] + 1) { PC[j] = LN; break; } } }
+      // the suckers, two rows of cups on the pale side, big at the root and fine as beads at the tip: seen full on where it faces you, edge on and standing out where it turns away
+      { let next = 0.3, k = 0; for (let i = 1; i < n; i++) { const a = P[i - 1], b = P[i]; while (next <= b[3]) { const t = (next - a[3]) / Math.max(1e-6, b[3] - a[3]), r = a[2] + (b[2] - a[2]) * t, two = r > 2.4, s = k++ % 2 ? 1 : -1, th = a[7] + (b[7] - a[7]) * t + s * (two ? 0.31 : 0.08); next += two ? 0.4 : 0.8; if (th > 1.72 || th < -1.72 || r < 1) continue;
+              const sr = Math.max(0.8, r * (two ? 0.29 : 0.4)), sn = S0(th), cs = Math.max(0, C0(th)), nxx = -b[5], nyy = b[4], cx = a[0] + (b[0] - a[0]) * t + nxx * sn * r * 0.99, cy = a[1] + (b[1] - a[1]) * t + nyy * sn * r * 0.99, z = a[6] + (b[6] - a[6]) * t + r * cs, ra = sr, rb = sr * (0.42 + 0.58 * cs), off = 0.42 * sr * Math.abs(sn) * Math.sign(sn), X = cx + nxx * off, Y = cy + nyy * off;
+              for (let y = Math.max(1, Math.floor(Y - sr - 1.6)); y <= Math.min(H - 2, Y + sr + 1.6); y++) for (let x = Math.max(1, Math.floor(X - sr - 1.6)); x <= Math.min(W - 2, X + sr + 1.6); x++) { const ex = x + 0.5 - X, ey = y + 0.5 - Y, da = ex * b[4] + ey * b[5], db = ex * nxx + ey * nyy, d = da * da / (ra * ra) + db * db / (rb * rb), j = y * W + x; if (PZ[j] > z + 2.5) continue;
+                if (d > 1) { if (sr > 2 && PI2[j] && ex + ey > 0 && da * da / ((ra + 1) * (ra + 1)) + db * db / ((rb + 1) * (rb + 1)) < 1) PC[j] = U[1]; continue; } // (each throws a little shadow)
+                const lit = (ex * L0 + ey * L1) / sr; PC[j] = d < 0.32 && cs > 0.2 && sr > 1.25 ? U[lit > 0 ? 0 : 2] : U[Math.max(3, Math.min(8, Math.round(6 + lit * 2.6)))]; if (!PI2[j]) { PI2[j] = i; PZ[j] = z; } } } } }
+      if (T.lum) for (let i = 3; i < n - 2; i += 4) { const p = P[i], th = p[7] > 0 ? -0.75 : 0.75, x = Math.round(p[0] - p[5] * S0(th) * p[2]), y = Math.round(p[1] + p[4] * S0(th) * p[2]), j = y * W + x; if (x > 0 && y > 0 && x < W - 1 && y < H - 1 && PC[j]) { const on = S0((o.t || 0) * 3 - i * 0.7) > -0.2; PC[j] = CI(on ? T.lum : '#2a88a8'); if (p[2] > 4 && PC[j + 1]) PC[j + 1] = PC[j]; } }
+      const c = finish(W, H, '#1a0814', o.into); return { c, x: x0, y: y0, w: W, h: H }; }
+
+    // ---------- the ships ----------
+    const line = (g, x0, y0, x1, y1, col, every = 1) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); g.fillStyle = col; for (let i = 0; i <= n; i += every) g.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1); };
+    // the camp's own sign on our mainsail: a tent with its pennant, a fire at its door; the raiders': a shark's jaws round a harpoon
+    const tent = (X, Y) => { const y = Y + 1, a = Math.abs(X); if (y < -8 && y > -14 && X >= -0.5 && X < 1) return '#2e5a86'; if (y < -10 && y > -14 && X >= 1 && X < 7 - (y + 14) * 0.4) return '#c8442e'; if (y > -9 && y < 8) { const w = (y + 9) * 0.82; if (a < w) { if (y > 6) return '#2e5a86'; const dw = (y + 2) * 0.42; if (y > -2 && a < dw) return a < dw * 0.55 && y > 2 ? '#e8902a' : '#24344e'; return a > w - 1.6 ? '#24466c' : fr((X + 20) / 7) < 0.5 ? '#2e5a86' : '#4a7cae'; } } return null; };
+    const jaws = (X, Y, kx = 14, ky = 11.5) => { const hy = Y + X * 0.42, hx = X - Y * 0.42; if (Math.abs(hy) < 1.1 && hx > -kx * 1.55 && hx < kx * 1.45) return '#a8262a'; if (hx >= kx * 1.2 && hx < kx * 1.75 && Math.abs(hy) < (kx * 1.75 - hx) * 0.6) return '#c8343a'; const r = Math.hypot(X / kx, Y / ky), a = Math.atan2(Y / ky, X / kx) / TAU * 11 + 20, k = 1 - Math.abs(fr(a) - 0.5) * 2; if (r > 0.84 && r < 1.1) return '#e4dcc4'; if (r <= 0.84 && r > 0.84 - 0.4 * k) return '#f4eeda'; return null; };
+    const SHIP = {
+      ours: { sh: (x) => -18 - 10.5 * Math.pow(Math.abs(x) / 112, 2.2) * (x < 0 ? 1.2 : 0.95), steps: [[-78, 27], [-42, 15], [54, 5], [999, 14]], L: -121, lk: 0.29, R: 112, rk: 15, wood: '#7e5230', low: '#4e4038', band: '#2f5c84', trim: '#dca63c', up: '#8a5c34', gal: 1,
+        masts: [[60, -134, 2.1, 0], [7, -150, 2.5, 0], [-58, -126, 2, 0]], spar: '#8a5e36', yard: '#6e4a2a',
+        sails: [{ x: 61, y: -71, w0: 25, w1: 27, h: 37, b: 7 }, { x: 61, y: -102, w0: 20, w1: 25, h: 31, b: 6 }, { x: 60, y: -124, w0: 13, w1: 19, h: 22, b: 4.5 }, { x: 8, y: -78, w0: 30, w1: 32, h: 43, b: 8.5, reef: 0.2, mark: tent }, { x: 8, y: -114, w0: 24, w1: 29, h: 36, b: 7, reef: 0.24 }, { x: 8, y: -140, w0: 16, w1: 22, h: 26, b: 5 }, { x: -58, y: -88, w0: 19, w1: 21, h: 33, b: 6 }, { x: -58, y: -114, w0: 14, w1: 18, h: 26, b: 5 }], cloth: '#e8dcc0', line: '#241810' },
+      pirates: { sh: (x) => -15 - 14 * Math.pow(Math.abs(x) / 100, 2.1) * (x < 0 ? 1.25 : 1.15), steps: [[-66, 21], [-36, 11], [52, 4], [999, 9]], L: -110, lk: 0.36, R: 100, rk: 20, wood: '#40343c', low: '#2c3630', band: '#5e1c20', trim: '#8a3a2c', up: '#352a34', black: 1,
+        masts: [[50, -118, 2.1, -4], [-4, -134, 2.5, -6], [-60, -104, 1.9, -6]], spar: '#5a4638', yard: '#3e3028',
+        sails: [{ x: 49, y: -66, w0: 24, w1: 27, h: 38, b: 8, rag: 1, holes: [[-0.5, 0.35, 3]] }, { x: 48, y: -99, w0: 18, w1: 23, h: 33, b: 6, rag: 0.7, holes: [[0.45, 0.62, 2.4]] }, { x: -5, y: -72, w0: 30, w1: 33, h: 45, b: 9, rag: 1, holes: [[0.72, 0.7, 3.2], [-0.74, 0.55, 2.6]], mark: (X, Y) => jaws(X, Y) }, { x: -7, y: -110, w0: 23, w1: 29, h: 37, b: 7, rag: 0.8, holes: [[-0.45, 0.4, 2.8]], mark: (X, Y, u, v) => (v > 0.76 && v < 0.86 ? '#7a2226' : null) }, { x: -61, y: -92, w0: 19, w1: 22, h: 40, b: 6, rag: 1, holes: [[0.3, 0.5, 2.4]] }], cloth: '#3e3746', line: '#0e0a10' },
+    };
+    // ---------- the hands aboard: a few small figures, set down pixel by pixel, a letter a colour ----------
+    const INK = { H: '#d8dee8', h: '#a4aec0', g: '#6c7488', S: '#e8b48c', s: '#cc8c64', d: '#96583e', e: '#1a1014', a: '#4a2c20', b: '#3a2418', y: '#e8c048', w: '#a07a4a', m: '#eef2f8', n: '#98a2b4', p: '#e8dcc0', k: '#241c2a' };
+    const COATS = { blue: ['#5a90c4', '#3a6a9a', '#264a72'], grey: ['#a0a8b8', '#747e90', '#4c5468'], rust: ['#b8664a', '#8e4634', '#642e28'], green: ['#6a9a58', '#48743e', '#2e502e'], plum: ['#8a4452', '#642c3c', '#421c2c'], tan: ['#a89478', '#7e6a54', '#564638'], slate: ['#647a92', '#445870', '#2c3a50'], red: ['#d8544a', '#b0343a', '#7a1e2a'], bone: ['#efe4c8', '#d0c09c', '#988668'] };
+    const FIG = {
+      spear: ['........m.', '..HHh...m.', '.HHhhg..n.', '.Hhhhgg.w.', '.aSsse..w.', '.aSsss..w.', '..kddk..w.', '.CCccK..w.', 'CCccccKss.', 'CccccKKSs.', 'SccccK..w.', '.CcccK..w.', '.bbybb..w.', '.CcccK..w.', '.CcccK..w.'],
+      bow: ['...CC......', '..CCcc.....', '.CCcccc....', '.CaSse.....', '.CaSss...w.', '..Kddk....w', '.TTttU....n', 'TTttttUUUSn', 'TttttUtttsn', 'TttttU....n', '.bbybb....w', '.TtttU...w.', '.TtttU.....'],
+      mate: ['..TTTt.....', '.TTtttU....', '.aSsse.....', '.aSsss.....', '..dddk.....', '.CCccK.....', 'CCccccCCc..', 'CccccKcccSS', 'CcccK......', 'ScccK......', '.bbybb.....', '.CcccK.....', '.CcccK.....'],
+      raider: ['..TTTt.', '.TTTttU', '.UttttU', 'U.Ssse.', '.aSsss.', '.adddd.', '..aad..', '.CCccK.', 'CCccccK', 'CccccKK', 'ScccK..', '.bbybb.', '.CcccK.', '.CcccK.'],
+      hat: ['..kkkkk..', '.kkgkkkk.', 'kkyyyyykk', '.aaSsse..', '.aaSsss..', '..aaaad..', '..CCccK..', '.CCccccK.', '.CccpcKK.', '.SccpcK..', '..bbybb..', '..CcccK..', '..CcccK..'],
+      swing: ['...sS...', '...sS...', '..TTsS..', '.TTttUs.', '.aSsse..', '..Smmmmm', '.CCccK..', 'CCcccK..', '.CccckK.', '..bybkkk', '..kkkkkk', '..kk..kk', '..bb..bb'],
+      haul0: ['.b.......S....S.', 'bb......sS...sS.', 'kkbbCCCCcs..s...', '.kkcccccKKsTTT..', '...cKKKKKSSTttU.', '..........Sse.U.'], haul1: ['...b......SS....', '..bb.....sSsS...', '.kkbCCCCcsss....', '.kkcccccKKsTTT..', '...cKKKKKSSTttU.', '..........Sse.U.'] };
+    // name, its coat, its hood or kerchief; -> a picture with a dark line round it. ax, ay: its middle, its top
+    const fig = (n, coat, trim, line) => keep(['fig', n, coat, trim].join(), () => { const M = FIG[n], W = Math.max(...M.map((q) => q.length)) + 2, H = M.length + 2, [c, g] = A.canvas(W, H), C = COATS[coat], T = COATS[trim] || C, P = Object.assign({ C: C[0], c: C[1], K: C[2], T: T[0], t: T[1], U: T[2] }, INK), at = (x, y) => (M[y] && M[y][x] && M[y][x] !== '.' ? P[M[y][x]] : null); for (let y = -1; y <= M.length; y++) for (let x = -1; x < W - 1; x++) { const q = at(x, y) || (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1) ? line || '#140c12' : null); if (q) { g.fillStyle = q; g.fillRect(x + 1, y + 1, 1, 1); } } return { c, ax: W >> 1, ay: 1 }; });
+    // who stands where along the rail
+    const CREW = { ours: [[-94, 'mate', 'blue', 'red'], [-72, 'spear', 'blue'], [-49, 'bow', 'green', 'tan'], [-29, 'spear', 'grey'], [-12, 'bow', 'rust', 'tan'], [22, 'spear', 'blue'], [38, 'mate', 'rust', 'blue'], [68, 'spear', 'grey'], [84, 'bow', 'green', 'tan']], pirates: [[-86, 'hat', 'plum'], [-71, 'raider', 'tan', 'red'], [-47, 'raider', 'slate', 'bone'], [-26, 'raider', 'plum', 'red'], [-13, 'hat', 'tan'], [14, 'raider', 'tan', 'bone'], [27, 'raider', 'slate', 'red'], [40, 'raider', 'plum', 'bone'], [66, 'raider', 'tan', 'red'], [78, 'hat', 'slate']] };
+    // a cutlass and the arm that shakes it, two ways: [x, y, w, h, colour] from the figure's middle and top
+    const BLADE = [[[3, 5, 2, 2, 's'], [4, 3, 1, 2, 'S'], [4, 1, 2, 2, 'b'], [5, -1, 1, 2, 'm'], [6, -4, 1, 3, 'm'], [6, -1, 1, 1, 'n'], [7, -4, 1, 3, 'n'], [6, -5, 1, 1, 'm']], [[3, 6, 2, 2, 's'], [5, 4, 1, 2, 'S'], [6, 3, 2, 2, 'b'], [8, 1, 1, 2, 'm'], [9, 0, 1, 2, 'm'], [10, -1, 1, 2, 'm'], [11, -2, 1, 1, 'm'], [9, 2, 1, 1, 'n'], [10, 1, 1, 1, 'n'], [11, 0, 1, 1, 'n']]];
+    const BOX = { W: 330, H: 214, x: 146, y: 178 }; // the sheet a ship is painted on, and where she floats on it (amidships, at the waterline)
+    function hull(kind) { return keep('hull' + kind, () => { const D = SHIP[kind], HY = 78, S = Hy.sheet({ w: BOX.W, h: HY + 17, x: BOX.x, y: HY }), step = (x) => { for (const q of D.steps) if (x < q[0]) return q[1]; return 0; }, memo = (f, k0, n) => { const a = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) a[i] = f(i / 2 + k0); return (v) => a[Math.max(0, Math.min(n * 2 - 1, Math.round((v - k0) * 2)))]; }, sheer = memo(D.sh, -170, 340), rail = memo((x) => D.sh(x) - step(x), -170, 340), stern = (y) => D.L + (y + 57) * D.lk + (y > -8 ? (y + 8) * 0.35 : 0), stem = (y) => D.R - D.rk * Math.pow(Math.max(0, (y + 44) / 44), 1.55);
+      const SP = S.mat(D.spar, { tex: 'wood', u: 1.2 });
+      // the bowsprit, a carved head under it
+      S.part('sprit', { z: -6 }); S.tube([[stem(-30) - 20, rail(80) + 5, 2.7], [stem(-34) + 22, rail(96) - 12, 2], [stem(-34) + 52, rail(96) - 24, 1.2]], SP, { raw: 1, mk: 0 });
+      // the rudder
+      S.part('rudder', { z: -4 }); S.poly([[stern(-20) - 6, -20], [stern(-20) + 6, -20], [stern(10) + 3, 13], [stern(10) - 7, 13]], S.mat(D.low, { tex: 'wood' }), { bevel: 1, mk: 0 });
+      // the hull: planks that follow the sheer, wales, a painted band with the gunports; it turns away at the stem and under at the bilge
+      const own = (id, c, fn) => S.mat(c, { id: kind + id, fn }), plank = (dk) => (t, u, v) => { const r = Math.floor(v / 4 + 50), f = v / 4 + 50 - r; let q = t; if (f < 0.26) q -= 2; else if (f > 0.78) q += 0.6; const L = 34, k = (u + 300 + hash(r * 13) * L) / L, e = hash(r * 7 + Math.floor(k) * 31); if (fr(k) < 0.03) q -= 2; q += (e - 0.5) * 1.3 + dk; if (D.black && e > 0.86) q += 1.6; return Math.max(0, Math.min(8, Math.round(q))); };
+      const M = { wood: own('w', D.wood, plank(0)), up: own('u', D.up, plank(0.4)), low: own('l', D.low, (t, u, v) => Math.max(0, Math.min(7, Math.round(plank(-0.4)(t, u, v) - (hash(Math.floor(u / 3) + Math.floor(v / 2) * 57) < 0.16 ? -1.4 : 0))))), band: own('b', D.band, (t) => Math.max(1, Math.min(7, t))), trim: own('t', D.trim, (t, u) => Math.max(2, Math.min(8, t + (Math.floor(u) % 6 ? 0 : -1)))), cap: own('c', D.black ? D.spar : D.trim, (t) => t) }, I = {}; for (const k in M) I[k] = S.raw.mi(M[k]);
+      const sternA = memo(stern, -80, 100), stemA = memo(stem, -80, 100); S.part('hull', { z: 0 }); S.form(0, 10, BOX.W, HY + 16, (x, y, o) => { const X = x - BOX.x, Y = y - HY; if (Y > 14) return false; const tp = rail(X); if (Y < tp) return false; const a = sternA(Y), b = stemA(Y); if (X < a || X > b) return false; const s = Y - sheer(X), bw = clamp((X - (b - 52)) / 52, 0, 1), sn = clamp((a + 15 - X) / 15, 0, 1); let nx = 0.92 * Math.pow(bw, 1.8) - 0.62 * sn * sn, ny; if (s < -6) ny = -0.3 + (Y - tp < 1.7 ? -0.5 : 0); else if (s < -5) ny = -0.75; else if (s < 3) ny = -0.12; else if (s < 4.2) ny = -0.75; else if (s < 7) ny = 0.02; else if (s < 8.2) ny = 0.75; else ny = Math.min(0.78, 0.16 + (s - 8) * 0.03); if (Y - tp < 1.7) ny = -0.7; const l = Math.hypot(nx, ny); if (l > 0.96) { nx *= 0.96 / l; ny *= 0.96 / l; } o[0] = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) * 10 - bw * bw * 8; o[1] = nx; o[2] = ny; o[3] = X; o[4] = s; return true; }, M.wood, { mk: 0, pick: (u, s) => { const Y = s + sheer(u), tp = rail(u); if (Y - tp < 1.7) return I.cap; if (s >= 3 && s < 4.2) return I.trim; if (s >= -6 && s < -5) return I.trim; if (s >= -5 && s < 3) return I.band; if (s < -6) return I.up; if (Y > 3) return I.low; return I.wood; } });
+      // posts along the open rail of the waist, the quarterdeck's panels with their pilasters
+      S.part('trim', { z: 2, kin: 'hull' }); for (let x = -112; x < 104; x += 9) { const st = step(x); if (st > 9 && x > stern(rail(x)) + 3 && x < stem(rail(x)) - 4) S.rect(x, rail(x) + 2, 1.2, st - 9, M.trim, { on: 1, mk: 0 }); }
+      // gunports: lids up, muzzles run out
+      const ports = []; for (let x = -68; x < 78; x += 18) { const y = D.sh(x) - 3.6; ports.push([x, y]); S.rect(x - 4, y - 0.6, 8, 5.6, '#120a0c', { on: 1, mk: 0 }); S.poly([[x - 5, y - 3.6], [x + 5, y - 3.6], [x + 4, y - 0.4], [x - 4, y - 0.4]], M[D.black ? 'band' : 'trim'], { on: 1, mk: 0, n: [0, -0.7] }); S.ball(x + 0.4, y + 2.6, 2.2, 2, 0, S.mat('#50505e', { tex: 'metal' }), { on: 1, mk: 0 }); S.dot(x + 0.5, y + 2.6, '#0c0a10'); }
+      // the stern gallery: lit windows between gilt frames; on the raiders' a red glow behind the bars
+      { const y = rail(-96) + 8.5, wn = D.black ? ['#e0522a', '#8a1c14'] : ['#ffd46a', '#e08a2c']; for (let i = 0; i < 4; i++) { const x = -109 + i * 8; if (x < stern(y) + 3) continue; S.rect(x - 1, y - 1.5, 7, 9, M.trim, { on: 1, mk: 0 }); for (let b = 0; b < 6; b++) for (let a = 0; a < 5; a++) S.dot(x + a, y + b - 0.5, a === 2 || b === 3 ? (D.black ? '#1a0c0c' : '#7a4a1c') : wn[a + b > 5 ? 1 : 0]); } S.rect(stern(y + 9) + 2, y + 8.6, -79 - stern(y + 9) - 2, 1.4, M.trim, { on: 1, mk: 0 }); }
+      // channels where the shrouds come down
+      for (const [x] of D.masts) S.rect(x - 16, D.sh(x) - 7.4, 25, 2, S.mat(D.yard, { tex: 'wood' }), { on: 1, mk: 0, z: 1 });
+      if (D.black) { // a ram shod with iron under the bow, horns along the rail, chains
+        S.part('ram', { z: 3, kin: 'hull' }); S.tube([[stem(-12) - 20, -11, 5], [stem(-11) - 3, -11, 5.4], [stem(-10) + 9, -12, 3], [stem(-10) + 24, -15, 0.7]], S.mat('#5c5c6a', { tex: 'metal' }), { mk: 0 }); for (const d of [-14, -7, 0]) S.rect(stem(-11) + d, -16, 1.6, 10, '#2c2a34', { on: 1, mk: 0 }); for (let x = -102; x < 92; x += 11) { const y = rail(x) + 0.6; if (Math.abs(x - 7) < 5 || x < stern(y) + 3) continue; S.tube([[x, y, 1.5], [x + 1.5, y - 4, 1], [x + 4, y - 7, 0.5]], S.mat('#cfc4ac', { tex: 'bone' }), { mk: 0 }); }
+      } else { S.part('beast', { z: 6 }); const x = stem(-30), y = rail(98) + 2; S.tube([[x - 7, y + 14, 3.6], [x + 1, y + 9, 3.6], [x + 6, y + 2, 3], [x + 12, y, 2.4], [x + 17, y + 2, 1.3]], S.mat(D.trim, { tex: 'metal' }), { mk: 1 }); S.tube([[x + 5, y - 1, 1.5], [x, y - 5, 1], [x - 5, y - 6, 0.6]], S.mat(D.trim, { tex: 'metal' }), { mk: 0 }); S.dot(x + 11, y - 0.4, '#3a1c08'); } // (a gilded drake looks out ahead)
+      // the lantern on the taffrail
+      const lx = D.L + 6, ly = rail(-104) - 7; S.part('lamp', { z: 4 }); S.tube([[lx, ly + 8, 1], [lx, ly + 3, 1]], D.yard, { mk: 0 }); S.rect(lx - 2.5, ly - 3, 5.4, 6, D.black ? '#ff6a3a' : '#ffd66a', { mk: 0, spec: 0 }); S.rect(lx - 3, ly - 4.4, 6.4, 1.6, M.cap, { mk: 0 }); S.rect(lx - 3, ly + 2.4, 6.4, 1.6, M.cap, { mk: 0 }); S.glow(lx, ly, 11, D.black ? '#ff5a30' : '#ffc860', 0.3);
+      const F = S.done({ line: D.line }), [back, b0] = A.canvas(BOX.W, BOX.H), [c, g1] = A.canvas(BOX.W, BOX.H); let g = b0; g.save(); g.translate(BOX.x, BOX.y);
+      // masts stepped behind the bulwark, round and lit from the left; the tops (the crew stands between this sheet and the next)
+      const css = (v) => '#' + [v & 255, (v >> 8) & 255, (v >> 16) & 255].map((n) => n.toString(16).padStart(2, '0')).join(''), RC = Array.from(ramp(D.spar), css), YC = Array.from(ramp(D.yard), css), bar = (x, y, w, h, q) => { g.fillStyle = D.line; g.fillRect(x - 1, y - 1, w + 2, h + 2); g.fillStyle = q[4]; g.fillRect(x, y, w, h); g.fillStyle = q[7]; g.fillRect(x, y, w, 1); g.fillStyle = q[1]; g.fillRect(x, y + h - 1, w, 1); };
+      for (const [mx, top, r, rk] of D.masts) for (let y = Math.round(top); y < -14; y++) { const k = (y + 14) / (top + 14), w = Math.max(2, Math.round((r + 0.5 - r * 0.5 * k) * 2)), x = Math.round(mx + rk * k - w / 2); g.fillStyle = D.line; g.fillRect(x - 1, y, w + 2, 1); for (let a = 0; a < w; a++) { const b = (a + 0.5) / w; g.fillStyle = RC[(b < 0.2 ? 5 : b < 0.5 ? 6 : b < 0.75 ? 4 : 2) - (y % 23 === 0 ? 2 : 0)]; g.fillRect(x + a, y, 1, 1); } if (y === Math.round(top)) { g.fillStyle = D.line; g.fillRect(x, y - 1, w, 1); } }
+      for (const [mx, top, , rk] of D.masts.slice(0, 2)) { const y = Math.round(top * 0.735), X = Math.round(mx + rk * 0.66); bar(X - 5, y, 11, 3, YC); bar(X - 7, y - 3, 15, 2, RC); }
+      g.restore(); g = g1; g.drawImage(F.c, BOX.x - F.ax, BOX.y - F.ay);
+      // the standing rigging: shrouds with their ratlines, stays from mast to mast
+      g.save(); g.translate(BOX.x, BOX.y); const rp = D.black ? '#1c1418' : '#2e2014'; D.masts.forEach(([x, top, , rk], i) => { const ty = top * 0.735, tx = x + rk * 0.66, by = D.sh(x) - 8, W = [[-15, 0], [-9, 0], [-3, 0], [3, 0], [8, 0]]; for (const [dx] of W) line(g, tx + dx * 0.12, ty, x + dx, by, rp); for (let y = by - 5; y > ty + 8; y -= 5) { const k = (y - ty) / (by - ty); line(g, tx + (x - 15 - tx) * k, y, tx + (x + 8 - tx) * k, y, rp); } line(g, x + rk, top + 3, tx - 5, ty, rp); line(g, x + rk, top + 3, tx + 5, ty, rp); if (i) { const p = D.masts[i - 1]; line(g, x + rk + 1, top + 5, p[0] + p[3], p[1] + 12, rp); line(g, tx + 2, ty + 2, p[0] + 2, D.sh(p[0]) - 14, rp); } }); const z = D.masts[2]; line(g, z[0] + z[3], z[1] + 5, D.L + 8, rail(-100) - 1, rp); g.restore();
+      return { c, back, D, rail, stern, stem, ports, lamp: [lx, ly], jack: [D.masts[1][0] + D.masts[1][3], D.masts[1][1]], fore: [D.masts[0][0] + D.masts[0][3], D.masts[0][1]], aft: [D.L + 3, rail(-104) - 4] }; }); }
+    // each sail with its yard, a loop of NS pictures
+    const NS = () => (G.LOW ? 6 : 10);
+    function sailPic(kind, k, i) { const n = NS(), f = ((i % n) + n) % n; return keep('sail' + kind + n + '_' + k + '_' + f, () => { const D = SHIP[kind], q = Object.assign({ tilt: -0.045, col: D.cloth, ph: 0, id: k + 1 }, D.sails[k]), wm = Math.max(q.w0, q.w1), W = Math.ceil(wm * 2 + q.b + 16), H = Math.ceil(q.h + 16), ox = Math.ceil(wm + 7) - q.x, oy = 8 - q.y; wipe(W * H); sail(W, H, ox, oy, q, f / n * TAU); yard(W, H, ox, oy, q, D.yard); return { c: finish(W, H, D.line), x: -ox, y: -oy }; }); }
+    const FLAGS = { ours: () => flag('pen', 10, 46, 9, (u, v) => (Math.abs(v - 0.5) < 0.17 ? '#e8b83c' : '#2f6496'), { tail: 0.28, taper: 0.45, amp: 3.2, wave: 8, line: '#161a2a' }), ens: () => flag('ens', 10, 26, 16, (u, v, x, y) => (tent((x - 12) * 1.25, (y - 8.5) * 1.25) ? '#f0e4c4' : '#2f6496'), { amp: 2.2, line: '#161a2a' }), pirates: () => flag('jaw', 10, 30, 19, (u, v, x, y) => (jaws(x - 14, y - 9, 8, 6.4) || '#2e2834'), { rag: 1, amp: 2.8, line: '#0a080c' }) };
+    const pen = (g, F, i, x, y, k = 1) => { const f = F.f[((i % F.n) + F.n) % F.n]; if (k < 0) { g.save(); g.translate(Math.round(x), 0); g.scale(-1, 1); g.drawImage(f, -F.ax, Math.round(y) - F.ay); g.restore(); } else g.drawImage(f, Math.round(x) - F.ax, Math.round(y) - F.ay); };
+    // her whole picture at a moment, on one sheet kept for her: hull, sails, flags. t: seconds
+    // the crew at her rail: ours lean out and look, the raiders jeer and shake their blades
+    function crew(g, kind, q, f) { CREW[kind].forEach(([x, n, coat, trim], i) => { const p = fig(n, coat, trim, q.D.line), b = kind === 'ours' ? (Math.floor(f / 9 + i * 1.7) % 5 === 0 ? 1 : 0) : Math.floor(f / 2 + i * 1.3) % 2, X = BOX.x + x + (kind === 'ours' && Math.floor(f / 23 + i * 0.6) % 4 === 0 ? 1 : 0), Y = BOX.y + Math.round(q.rail(x)) - (n === 'spear' ? 12 : 11) + b; if (kind !== 'ours' && n === 'raider') { const B = BLADE[Math.floor(f / 2 + i * 1.3) % 2]; g.fillStyle = q.D.line; for (const [a, c, w, h] of B) g.fillRect(X + a - 1, Y + c - 1, w + 2, h + 2); for (const [a, c, w, h, k] of B) { g.fillStyle = INK[k]; g.fillRect(X + a, Y + c, w, h); } } g.drawImage(p.c, X - p.ax, Y - p.ay); }); }
+    const SH = {}; function ship(kind, t, o = {}) { const q = hull(kind), still = !ready(kind), Q = SH[kind] || (SH[kind] = {}); if (!Q.c) [Q.c, Q.g] = A.canvas(BOX.W, BOX.H); const g = Q.g, n = NS(), f = Math.floor(t * (o.fps || 8)); if (Q.f === f && Q.lk === o.look) return Q.c; Q.f = f; Q.lk = o.look; g.clearRect(0, 0, BOX.W, BOX.H); g.drawImage(q.back, 0, 0); crew(g, kind, q, f); g.drawImage(q.c, 0, 0); q.D.sails.forEach((e, k) => { const p = sailPic(kind, k, still ? 0 : Math.floor(f * n / 16) + k * 3); g.drawImage(p.c, BOX.x + p.x, BOX.y + p.y); });
+      const X = BOX.x, Y = BOX.y; if (kind === 'ours') { pen(g, FLAGS.ours(), f, X + q.jack[0], Y + q.jack[1] - 1); line(g, X + q.aft[0], Y + q.aft[1] - 24, X + q.aft[0], Y + q.aft[1] + 4, '#4a3018'); pen(g, FLAGS.ens(), f + 3, X + q.aft[0] + 1, Y + q.aft[1] - 23); } else pen(g, FLAGS.pirates(), f, X + q.jack[0] + 1, Y + q.jack[1] - 5); if (o.tint) o.tint(g, BOX.W, BOX.H); return Q.c; }
+    // what must be painted before her sails move, one sail at a time: more(kinds, ms) paints for about that long, false when all is there
+    const OK = {}; function ready(kind) { const n = NS(), id = kind + n; if (OK[id] && KEEP.has(OK[id])) return true; for (let k = SHIP[kind].sails.length - 1; k >= 0; k--) for (let i = n - 1; i >= 0; i--) if (!KEEP.has('sail' + kind + n + '_' + k + '_' + i)) return false; OK[id] = 'sail' + kind + n + '_0_0'; return true; }
+    function more(kinds, ms = 3) { const n = NS(), t0 = performance.now(); for (const kind of kinds) { if (ready(kind)) continue; if (!KEEP.has('hull' + kind)) { hull(kind); return true; } for (let i = 0; i < n; i++) for (let k = 0; k < SHIP[kind].sails.length; k++) if (!KEEP.has('sail' + kind + n + '_' + k + '_' + i)) { sailPic(kind, k, i); if (performance.now() - t0 > ms) return true; } } return false; }
+
+    // all of that as a list of small jobs, for a scene that opens (js/ui.js making(): they run while the screen is black)
+    const jobs = (kinds) => { const L = []; for (const kind of kinds) { L.push(() => hull(kind), () => crew(A.canvas(BOX.W, BOX.H)[1], kind, hull(kind), 0), () => (kind === 'ours' ? [FLAGS.ours(), FLAGS.ens()] : FLAGS.pirates())); for (let k = 0; k < SHIP[kind].sails.length; k++) L.push(() => { for (let i = 0; i < NS(); i++) sailPic(kind, k, i); }); } return L; };
+
+    // ---------- how she rides: drawn pitched by whole pixels (columns up and down, rows to and fro), so her lines stay clean ----------
+    let TC = null, TG = null; function ride(g, c, ox, oy, x, y, p) { const W = c.width, H = c.height, m = 16; if (!TC || TC.width < W || TC.height < H + m * 2) [TC, TG] = A.canvas(W, H + m * 2); x = Math.round(x); y = Math.round(y); if (Math.abs(p) * W < 1.5) { g.drawImage(c, x - ox, y - oy); return; }
+      TG.clearRect(0, 0, TC.width, TC.height); for (let a = 0; a < W;) { const d = Math.round(-(a - ox) * p); let b = a + 1; while (b < W && Math.round(-(b - ox) * p) === d) b++; TG.drawImage(c, a, 0, b - a, H, a, m + d, b - a, H); a = b; }
+      const HH = H + m * 2; for (let a = 0; a < HH;) { const d = Math.round((a - m - oy) * p); let b = a + 1; while (b < HH && Math.round((b - m - oy) * p) === d) b++; g.drawImage(TC, 0, a, W, b - a, x - ox + d, y - oy - m + a, W, b - a); a = b; } }
+    // her likeness in the water: dark, upside down, broken into rows that slide on the swell
+    function mirror(kind, col) { return keep('mir' + kind + col, () => { const q = hull(kind), h = 78, [c, g] = A.canvas(BOX.W, h); g.imageSmoothingEnabled = false; g.save(); g.scale(1, -0.48); g.drawImage(q.back, 0, -(BOX.y + 2)); g.drawImage(q.c, 0, -(BOX.y + 2)); q.D.sails.forEach((e, k) => { const p = sailPic(kind, k, 0); g.drawImage(p.c, BOX.x + p.x, p.y - 2); }); g.restore(); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, BOX.W, h); g.globalCompositeOperation = 'destination-out'; for (let y = 5; y < h; y++) for (let x = 0; x < BOX.W; x += 5) if (hash(y * 91 + (x >> 2) * 7) < (y - 4) / h * 0.8) g.fillRect(x, y, 5 + (hash(x + y) * 6 | 0), 1); return c; }); }
+    const reflect = (g, kind, x, y, t, col) => { const c = mirror(kind, col); x = Math.round(x) - BOX.x; y = Math.round(y); for (let a = 0; a < c.height; a += 3) g.drawImage(c, 0, a, BOX.W, 3, x + Math.round(S0(a * 0.33 + t * 2.1) * (1 + a * 0.07)), y + a, BOX.W, 3); };
+
+    // ---------- white water: torn sheets of it, three tones, painted a column at a time, never round ----------
+    const puff = (r, cols) => keep('puff' + r + cols[0] + cols[1], () => { const n = r * 2 + 1, [c, g] = A.canvas(n, n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = x - r, b = y - r, d = a * a + b * b; if (d > r * r + r * 0.6) continue; const l = (-a * 0.5 - b * 0.85) / (r || 1); g.fillStyle = cols[l > 0.12 ? 0 : l > -0.45 ? 1 : 2]; g.fillRect(x, y, 1, 1); } return c; });
+    const foam = (g, x, y, r, cols) => { r = Math.max(0, Math.round(r)); const c = puff(r, cols); g.drawImage(c, Math.round(x) - r, Math.round(y) - r); }; // (smoke)
+    // a sheet of it, x0..x1 along the water: top(x) how high it stands there, run: how fast its tears slide along; drawn from the crest down: white, then two bluer tones where it thins out
+    function sheet(g, x0, x1, y, top, run, cols, seed = 0) { const R = [[], [], []]; x0 = Math.round(x0); x1 = Math.round(x1); y = Math.round(y); for (let x = x0; x < x1; x++) { const h0 = top(x); if (h0 <= 0.3) continue; const u = x - run, n = hash(Math.floor(u / 3) + seed * 77) * 0.6 + hash(Math.floor(u / 7) + seed * 31 + 900) * 0.4, h = Math.max(1, Math.round(h0 * (0.62 + n * 0.62))), w = Math.max(1, Math.round(h * (0.34 + hash(Math.floor(u / 2) + 57) * 0.3))), m = Math.max(0, Math.round(h * 0.72) - w); R[0].push(x, y - h, w); if (m > 0) R[1].push(x, y - h + w, m); if (h - w - m > 0 && hash(Math.floor(u / 2) * 7 + 3) < 0.75) R[2].push(x, y - h + w + m, h - w - m); }
+      for (let k = 2; k >= 0; k--) { g.fillStyle = cols[k]; const q = R[k]; for (let i = 0; i < q.length;) { let n = 3; while (i + n < q.length && q[i + n] === q[i + n - 3] + 1 && q[i + n + 1] === q[i + 1] && q[i + n + 2] === q[i + 2]) n += 3; g.fillRect(q[i], q[i + 1], n / 3, q[i + 2]); i += n; } } }
+    // drops thrown from (x, y): n of them, each on its own arc; age s
+    const drop = (g, X, Y, vx, vy, big, cols, i) => { g.fillStyle = cols[i % 3 === 0 ? 1 : 0]; const l = big ? 2 : 1; g.fillRect(Math.round(X), Math.round(Y), l, l); if (big) { g.fillStyle = cols[1]; g.fillRect(Math.round(X - vx * 0.02), Math.round(Y - vy * 0.02), 1, 1); } };
+    // the wave at her stem and the water torn along her side: it stands up white under the bow, curls over and runs aft. hard: how hard she strikes it (0..1.5)
+    function bow(g, x, y, t, len, hard, cols, dir = 1) { hard = Math.max(0.15, hard); const H0 = 6 + hard * 9, at = (X) => { const d = (x - X) * dir; if (d < 0) { const k = 1 + d / 9; return k <= 0 ? 0 : H0 * 0.8 * k * k; } const u = d / len; if (u > 1) return 0; return H0 * Math.exp(-u * 9) + (2.2 + hard * 2.2) * Math.exp(-u * 1.5) * (0.5 + 0.5 * S0(d * 0.12 - t * 5.2)) * (1 - u * u) + (u < 0.92 ? 0.8 : 0); };
+      if (dir > 0) sheet(g, x - len, x + 9, y + 3, at, -t * 46, cols, 1); else sheet(g, x - 9, x + len, y + 3, at, t * 46, cols, 1);
+      const n = hard > 0.7 ? 16 : hard > 0.35 ? 10 : 5; for (let i = 0; i < n; i++) { const T = t * (1.15 + hash(i * 5) * 0.4) + hash(i * 17), p = fr(T), k = Math.floor(T), vx = 8 - hash(i * 19 + k) * 34, vy = -(22 + hash(i * 23 + k * 3) * 26) * (0.55 + hard * 0.55), q = p * 1.05; const Y = y - H0 * 0.6 + vy * q + 52 * q * q; if (Y < y + 2) drop(g, x + dir * (2 + vx * q), Y, dir * vx, vy + 104 * q, i % 4 === 0, cols, i); } }
+    // the water churned white behind her: two lines of it drawing apart, and between them long torn streaks that are left behind
+    function wake(g, x, y, t, len, cols, dir = 1) { for (let i = 0; i < 54; i++) { const T = t * 0.42 + i / 54, p = fr(T), k = Math.floor(T), e = i % 3, s = i % 2 ? 1 : -1, X = x - dir * p * len, Y = y + (e === 2 ? (hash(i * 31 + k * 7) - 0.5) * (3 + p * 12) : s * (1 + p * 9)) + 1, w = Math.max(1, Math.round((7 + hash(i * 11 + k) * 10) * (1 - p * 0.7))); if (hash(i * 5 + k * 3) < p * 0.7) continue; g.fillStyle = cols[p < 0.3 ? 0 : p < 0.62 ? 1 : 2]; g.fillRect(Math.round(X - (dir > 0 ? 0 : w)), Math.round(Y), w, p < 0.12 ? 2 : 1); if (p < 0.45) { g.fillStyle = cols[1]; g.fillRect(Math.round(X - (dir > 0 ? 0 : w)) + 2, Math.round(Y) + (p < 0.12 ? 2 : 1), w >> 1, 1); } }
+      sheet(g, dir > 0 ? x - 26 : x, dir > 0 ? x + 4 : x + 26, y + 3, (X) => 5.5 * Math.pow(Math.max(0, 1 - Math.abs(x - X) / 27), 1.4), -dir * t * 40, cols, 5); }
+    // water parted round something that stands in it, w: half as wide as it is: a white lip that rides up its front, broken and always moving, and a ring that spreads from it
+    function froth(g, x, y, w, t, cols, k = 1) { const W = w + 5; sheet(g, x - W, x + W, y + 1, (X) => { const u = (X - x) / W, e = 1 - u * u; return e <= 0 ? 0 : (1 + 2.4 * k * (0.6 + 0.4 * S0(X * 0.5 + t * 5)) * (0.35 + Math.abs(u))) * Math.min(1, e * 3); }, Math.sin(t * 1.4) * 9, cols, 9);
+      for (let j = 0; j < 2; j++) { const p = fr(t * 0.55 + j / 2), rx = W * (1 + p * 0.8), ry = 1.5 + rx * 0.16; g.fillStyle = cols[p < 0.4 ? 1 : 2]; for (let i = 0; i < 11; i++) { const a = PI * (0.06 + 0.88 * i / 10); if (hash(i * 7 + Math.floor(t * 0.55 + j / 2) * 13) < 0.25 + p * 0.5) continue; const X = x + C0(a) * rx, l = Math.round(2 + S0(a) * 5); g.fillRect(Math.round(X - l / 2), Math.round(y + S0(a) * ry + 1), l, 1); } } }
+    // a splash thrown up at (x, y), age s (seconds): fingers of water that shoot up, lean out, thin and fall as drops
+    function crown(g, x, y, s, size, cols) { if (s < 0 || s > 1.1) return; const n = 13; for (let i = 0; i < n; i++) { const f = (i + 0.5) / n * 2 - 1, v = size * (6.6 + hash(i * 7) * 4.6) * (1 - 0.5 * f * f), vx = f * size * (4.4 + hash(i * 5) * 2.6), G9 = size * 32, at = (q) => [x + f * size * 0.7 + vx * q, y - v * 1.6 * q + G9 * q * q * 0.5 * 1.15], L = Math.max(0, 0.15 * (1 - s * 0.6)), a = Math.max(0, s - L), m = 9, th = size * 0.36 * (1 - s / 0.85); for (let j = 0; j <= m; j++) { const q = a + (s - a) * j / m, p = at(q); if (p[1] > y + 1) continue; const w = Math.max(1, Math.round(th * (0.5 + 0.5 * j / m) * (0.7 + hash(i * 3) * 0.6))); if (th < 0.7 && j < m && (j + i) % 3) continue; g.fillStyle = cols[j > 5 ? 0 : j > 2 ? 1 : 2]; g.fillRect(Math.round(p[0] - w / 2), Math.round(p[1] - w / 2), w, w + (s < 0.35 ? 1 : 0)); }
+          const p = at(s * 1.12 + 0.03); if (p[1] < y) drop(g, p[0], p[1], vx, 0, i % 3 === 0, cols, i); }
+      if (s < 0.6) sheet(g, x - size * (1.2 + s * 1.6), x + size * (1.2 + s * 1.6), y + 2, (X) => { const u = (X - x) / (size * (1.2 + s * 1.6)); return size * 0.7 * (1 - s / 0.6) * Math.max(0, 1 - u * u); }, s * 20, cols, 3); }
+    // drops that fall from something wet: P its spine, y0: the water. wet: how much runs off it
+    function drip(g, P, t, wet, y0, cols, ox = 0, oy = 0) { for (let i = 0, n = Math.round(10 * wet); i < n; i++) { const T = t * (0.9 + hash(i * 3) * 0.5) + hash(i * 13), q = fr(T), k = Math.floor(T), p = P[Math.min(P.length - 1, 4 + Math.floor(hash(i * 29 + k * 11) * (P.length - 4)))], Y = oy + p[1] + p[2] * 0.7 + 92 * q * q; if (Y > y0) continue; g.fillStyle = cols[i % 2]; g.fillRect(Math.round(ox + p[0] + (hash(i * 7 + k) - 0.5) * p[2]), Math.round(Y), 1, q > 0.35 ? 3 : 2); } }
+
+    // ---------- the swell: rows of waves behind one another, each a strip that repeats, painted once ----------
+    const TILE = 512; function strip(i, n, base, top, dark, white, amp, h, seed) { return keep(['strip', i, n, base, top, white, amp.toFixed(1), h].join(), () => { const [c, g] = A.canvas(TILE, h), im = g.createImageData(TILE, h), O = new Uint32Array(im.data.buffer), d = i / Math.max(1, n - 1), B = CI(base), LI = CI(Hy.mix(base, top, 0.4)), L2c = CI(Hy.mix(base, top, 0.75)), DK = CI(Hy.mix(base, dark, 0.55)), F = CI(white), K = [Math.round(3 + (1 - d) * 11) + i % 2, Math.round(5 + (1 - d) * 19), Math.round(11 + (1 - d) * 28)], ph = [0, 1, 2].map((k) => hash(seed + i * 31 + k * 7) * TAU), Y = new Float32Array(TILE + 1);
+      for (let x = 0; x <= TILE; x++) { const a = x / TILE * TAU, s = S0(a * K[0] + ph[0] + 0.5 * S0(a * 2 + ph[2])) * 0.55 + S0(a * K[1] + ph[1]) * 0.3 + S0(a * K[2] + ph[2]) * 0.15, q = Math.pow((s + 1) / 2, 1.9) * (0.72 + 0.28 * S0(a + ph[1]) + 0.12 * S0(a * 3 + ph[0])); Y[x] = amp * 2 * (1 - q) + 1; }
+      // each face takes the light by how it leans: a bright one tapering up to the crest on the left of every wave, a dark hollow tapering down on its right, white only where one breaks
+      const sl = new Float32Array(TILE); let mx = 0.05; for (let x = 0; x < TILE; x++) { sl[x] = Y[(x + TILE - 3) % TILE] - Y[(x + 3) % TILE]; mx = Math.max(mx, Math.abs(sl[x])); }
+      for (let x = 0; x < TILE; x++) { const y0 = Math.round(Y[x]), k = sl[x] / mx, lit = Math.max(0, k), dim = Math.max(0, -k), a = Math.round(lit * (1.2 + amp * 1.5)), b = Math.round(dim * (1.4 + amp * 1.7)), top = Y[x] < 1 + amp * 0.62, br = top && hash(seed + i * 5 + Math.floor(x / 37)) < 0.62;
+        for (let y = y0; y < h; y++) { const e = y - y0; let v = B; if (e === 0) v = br ? F : lit > 0.1 ? L2c : LI; else if (e <= a) v = e <= a * 0.45 ? L2c : LI; else if (e > 0 && e <= b) v = DK; O[y * TILE + x] = v; }
+        if (br && amp > 1.4) for (let e = 1, m = 1 + Math.round(amp * 0.5 * (1 - (Y[x] - 1) / (amp * 0.62))); e <= m; e++) if (hash(x * 3 + e * 57 + i) < 0.75 - e * 0.13) O[(y0 + e) * TILE + x] = F; }
+      // long slack ripples on the backs of the waves: a light one, its shadow under it, each drawn out thin at its ends
+      for (let k = 0, m = Math.round(20 + 22 * (1 - d)); k < m; k++) { const x0 = hash(seed + k * 13 + i * 101) * TILE | 0, l = 5 + (hash(k * 7 + i) * (6 + d * 24) | 0), e = Math.round(amp * 1.6 + 3 + hash(k * 5 + i * 3) * (h - amp * 2)), dk = hash(k * 3 + i * 7) < 0.45; for (let j = 0; j < l; j++) { const X = (x0 + j) % TILE, u = Math.abs(j / l * 2 - 1), y = Math.round(Y[X] * 0.55) + e; if (y >= h - 1) continue; O[y * TILE + X] = dk ? DK : LI; if (d > 0.45 && u < 0.6) O[(y + 1) * TILE + X] = dk ? DK : j / l < 0.5 ? LI : DK; } }
+      g.putImageData(im, 0, 0); return c; }); }
+    // a sea of them for a view W x H with its horizon: -> { rows: [{ y, d, draw(g, t) }] }, far to near
+    function swell(H, hz, mood, k = 1, at = 0) { const n = G.LOW ? 7 : 11, white = (mood.foam || ['#eef8fc'])[0], dark = Hy.mix(mood.sea[1], '#04101a', 0.55), rows = []; let ys = []; for (let i = 0; i <= n; i++) ys.push(hz + (H - hz) * Math.pow(i / n, 1.55)); let ft = -1; if (at) { for (let i = 1; i < n; i++) if (ft < 0 || Math.abs(ys[i] - at) < Math.abs(ys[ft] - at)) ft = i; const e = at - ys[ft]; ys = ys.map((v, i) => (i === 0 || i === n ? v : v + e * (1 - Math.min(1, Math.abs(i - ft) / 3)))); } for (let i = 0; i < n; i++) { const d = i / (n - 1), amp = (0.6 + d * 4.6) * (0.45 + mood.chop * 0.42) * k, y = ys[i], h = Math.ceil((ys[i + 1] || H) - y + amp * 4 + 12), base = Hy.mix(mood.sea[0], mood.sea[1], Math.min(1, d * 1.05)); const c = () => strip(i, n, base, mood.sea[2], dark, white, amp, h, 5);
+        rows.push({ y, d, amp, base, c, draw(g, W, t, dx = 0) { const sp = (6 + d * 46) * (mood.soul ? 0.4 : 1), im = c(), bob = S0(t * 1.15 + i * 0.95) * amp * 0.55; let x = -(((t * sp + i * 97 + dx * (0.2 + d * 0.8)) % TILE) + TILE) % TILE; for (x = Math.round(x); x < W; x += TILE) g.drawImage(im, x, Math.round(y - amp + bob)); } }); } rows.at = ft; return rows; }
+    // ---------- the sky: bands with a dithered edge, clouds of round puffs lit from the top left, the moon or the sun ----------
+    function sky(W, hz, mood) { return keep(['sky', W, hz, mood.sky.join()].join(), () => { const [c, g] = A.canvas(W, hz + 2), im = g.createImageData(W, hz + 2), O = new Uint32Array(im.data.buffer), n = 10, cl = []; for (let i = 0; i < n; i++) cl.push(CI(Hy.mix(mood.sky[0], mood.sky[1], i / (n - 1)))); const st = mood.stars; for (let y = 0; y < hz + 2; y++) { const f = Math.pow(y / hz, 1.15) * n, b = Math.min(n - 1, f | 0), q = f - b; for (let x = 0; x < W; x++) O[y * W + x] = cl[Math.min(n - 1, q > 0.84 && (x + y) % 2 ? b + 1 : q > 0.68 && (x % 4 === 0 && y % 2 === 0) ? b + 1 : b)]; } if (st) for (let k = 0; k < 90; k++) { const x = hash(k * 7 + 3) * W | 0, y = Math.pow(hash(k * 11 + 5), 1.4) * hz * 0.8 | 0; O[y * W + x] = CI(hash(k) < 0.3 ? '#e8ecff' : '#8a90b8'); } g.putImageData(im, 0, 0); return c; }); }
+    // a cloud: many puffs run together into one heaped mass, flat below, lit as one
+    function cloud(s, w, col, lit) { return keep(['cloud', s, w, col, lit].join(), () => { const h = Math.round(w * 0.52), [c, g] = A.canvas(w, h), im = g.createImageData(w, h), O = new Uint32Array(im.data.buffer), P = [], R = (k) => hash(s * 131 + k * 17), n = 4 + (R(1) * 3 | 0);
+      for (let i = 0; i < n; i++) { const u = (i + 0.5) / n + (R(i + 9) - 0.5) * 0.14, e = Math.pow(S0(PI * clamp(u, 0.04, 0.96)), 0.8), r = h * (0.15 + 0.17 * e * (0.5 + R(i + 20) * 0.6)); P.push([w * (0.16 + 0.68 * u), h * 0.93 - r * 0.8 - e * h * (0.08 + 0.24 * R(i + 30)), r]); }
+      for (let i = 0, m = P.length; i < 26; i++) { const p = P[i < 16 ? i % m : m + (i - 16) % 12] || P[0], a = -PI * (0.02 + 0.96 * R(i + 50)), r = p[2] * (0.4 + R(i + 70) * 0.3); if (p[1] + S0(a) * p[2] * 0.85 - r < 1) continue; P.push([clamp(p[0] + C0(a) * p[2] * 0.85, r + 1, w - r - 1), p[1] + S0(a) * p[2] * 0.85, r]); } // (heads of it swelling out of heads)
+      const Z = new Float32Array(w * h), q = 1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0, any = false; for (const p of P) { const dx = x - p[0], dy = y - p[1], d = p[2] * p[2] - dx * dx - dy * dy; if (d > 0) { any = true; v += Math.exp(Math.sqrt(d) / q); } } Z[y * w + x] = any && y < h * 0.93 - (hash((x >> 3) + s * 9) * 2 | 0) ? q * Math.log(v) : -1; }
+      const T = [Hy.mix(col, '#1c1e3a', 0.36), Hy.mix(col, '#2a2c4e', 0.2), col, Hy.mix(col, lit, 0.5), lit].map(CI), z = (x, y, o) => { const v = x < 0 || y < 0 || x >= w || y >= h ? -1 : Z[y * w + x]; return v < 0 ? Math.max(0, o - 2) : v; };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = Z[y * w + x]; if (o < 0) continue; const gx = (z(x - 2, y, o) - z(x + 2, y, o)) / 4, gy = (z(x, y - 2, o) - z(x, y + 2, o)) / 4, l0 = 1 / Math.sqrt(gx * gx + gy * gy + 1), l = (gx * L0 + gy * L1) * l0 + l0 * 0.34 - Math.pow(y / h, 2) * 0.95 + 0.26; O[y * w + x] = T[l > 0.76 ? 4 : l > 0.4 ? 3 : l > -0.02 ? 2 : l > -0.45 ? 1 : 0]; }
+      g.putImageData(im, 0, 0); return c; }); }
+
+    // ---------- the kraken's head: a great wrinkled bag of a mantle thrown back, two eyes on their mounds under heavy brows, and the roots of its arms rolling out into the water ----------
+    const HEADS = { w: 220, h: 126, x: 100, y: 116 }; function head(tier) { return keep('head' + tier, () => { const T = ARMS[tier - 1], q = HEADS, S = Hy.sheet({ w: q.w, h: q.h, x: q.x, y: q.y }), pal = [Hy.mix(sh(T.c, -0.55), '#160a24', 0.3), Hy.mix(sh(T.c, -0.28), '#241440', 0.14), T.c, Hy.mix(sh(T.c, 0.2), T.hi, 0.16), Hy.mix(sh(T.c, 0.36), T.hi, 0.5)];
+      // its hide, dappled as its arms are: patches of darker skin, crowded toward the crown
+      const dap = (t, x, y, n) => { let v = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const a = Math.floor(x / n) + i, b = Math.floor(y / n) + j, h = hash(a * 57 + b * 131), dx = (x / n - a - 0.5 - (hash(a * 7 + b * 31) - 0.5) * 0.7), dy = (y / n - b - 0.5 - (hash(a * 11 + b * 17) - 0.5) * 0.7), r = h > 0.34 ? 0.12 + h * 0.36 : 0; if (dx * dx + dy * dy < r * r) v = Math.max(v, dx * dx + dy * dy < r * r * 0.4 ? 2 : 1); } return t - (t > 5 ? v * 0.5 : v); };
+      const skin = S.mat(T.c, { id: 'krk' + tier, pal, fn: (t, u, v, l, x, y) => Math.max(0, Math.round(dap(Math.min(t, 7), x, y, 9))) }), plain = S.mat(T.c, { id: 'krp' + tier, pal, fn: (t) => Math.min(7, t) }), dark = S.mat(T.c, { id: 'krd' + tier, pal, fn: (t) => Math.max(0, Math.min(3, t - 2)) }), pale = S.mat(T.u, { id: 'kru' + tier, fn: (t) => Math.max(1, t - 1) });
+      // the arms that lie in the water about it, far ones first: rolling out from under it, their cups showing where they turn
+      const root = (z, pts, near) => { S.part('root' + z, { z, far: z < 0 }); S.tube(pts, skin, { mk: 2, belly: near ? [pale, 0.42] : undefined }); if (near) for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < 4; k++) { const u = k / 4, X = mix(pts[i][0], pts[i + 1][0], u), Y = mix(pts[i][1], pts[i + 1][1], u), r = mix(pts[i][2], pts[i + 1][2], u), y = Y + r * 0.6; if (y > 3 || r < 3) continue; S.ball(X, y, r * 0.23, r * 0.2, 0, S.mat(T.u, { id: 'krc', fn: (t) => Math.min(8, t + 2) }), { on: 1, mk: 0, z: 1 }); S.rect(X - 1, y - 0.5, 2, 1.4, Hy.mix(T.u, '#2a0a20', 0.7), { on: 1, mk: 0 }); } };
+      root(-14, [[52, -14, 13], [76, -26, 10], [92, -14, 8], [97, 6, 6]]); root(-12, [[-30, -10, 11], [-60, -24, 9], [-76, -14, 7], [-82, 6, 5.4]]);
+      // the mantle and the head under it
+      S.part('mantle', { z: 0 }); S.ball(30, -52, 50, 43, 0.5, skin); S.ball(52, -74, 33, 27, 0.75, skin, { mk: 14 }); S.ball(-4, -22, 47, 31, -0.08, skin, { mk: 12 }); S.ball(26, -8, 52, 22, 0, skin, { mk: 12 });
+      // furrows that run back from the brow over the mantle: each a crease with a lit lip above it
+      for (const [p0, p1, p2, r] of [[[4, -56], [24, -74], [52, -84], 1.8], [[16, -44], [42, -58], [72, -62], 2], [[30, -30], [54, -40], [77, -40], 1.8], [[40, -16], [58, -22], [74, -20], 1.5]]) { S.tube([[p0[0], p0[1], 0.5], [p1[0], p1[1], r], [p2[0], p2[1], 0.5]], dark, { on: 1, mk: 0 }); S.tube([[p0[0] - 1, p0[1] - 2.4, 0.4], [p1[0] - 1, p1[1] - 3, r * 0.8], [p2[0] - 1, p2[1] - 2.4, 0.4]], plain, { on: 1, mk: 0, z: 0.6 }); }
+      if (tier > 1) for (const [x, y, r] of [[66, -44, 3], [72, -38, 2.2], [63, -36, 2], [44, -92, 2.6], [51, -90, 1.8], [58, -28, 2]]) { S.ball(x, y, r, r * 0.85, 0, S.mat('#d4ccba', { tex: 'bone' }), { on: 1, z: 1, mk: 0, ink: 1 }); S.dot(x, y, '#3a342c'); S.dot(x + 1, y, '#3a342c'); }
+      // the eyes: mounds that stand out of it, a deep socket in each, a thick lid drawn down toward the middle
+      S.part('mound', { z: 7, kin: 'mantle' }); S.ball(-26, -36, 22, 18, -0.2, skin, { on: 1, mk: 6, z: 3 }); S.ball(17, -34, 17, 14.5, 0.2, skin, { on: 1, mk: 6, z: 3 });
+      S.part('socket', { z: 9, kin: 'mound' }); S.ball(-26, -34, 16.5, 12, -0.08, dark, { on: 1, mk: 0 }); S.ball(17, -32, 11.5, 9, 0.08, dark, { on: 1, mk: 0 });
+      S.part('brow', { z: 12, kin: 'mound' }); S.tube([[-50, -38, 2], [-42, -47, 4.6], [-28, -49, 5.4], [-14, -42, 5], [-5, -33, 2.4]], plain, { on: 1, mk: 2, ink: 1 }); S.tube([[2, -32, 2.2], [9, -40, 4.2], [20, -44, 4.4], [31, -38, 3.4], [36, -30, 1.6]], plain, { on: 1, mk: 2, ink: 1 });
+      S.tube([[-44, -26, 1.2], [-32, -20, 2.8], [-18, -21, 2.6], [-9, -28, 1.2]], plain, { on: 1, mk: 1 }); S.tube([[6, -25, 1], [16, -21, 2.2], [27, -24, 1]], plain, { on: 1, mk: 1 }); for (const [x, y] of [[-4, -44], [-3, -50], [1, -39]]) S.tube([[x - 2, y - 3, 0.4], [x, y, 1], [x + 1, y + 4, 0.4]], dark, { on: 1, mk: 0 });
+      // the breathing hole at its side
+      S.part('siphon', { z: 8, kin: 'mantle' }); S.tube([[44, -22, 8], [54, -13, 7], [61, -4, 6]], skin, { on: 1, mk: 3 }); S.ball(62, -3, 4, 5, 0.3, '#1c0a18', { on: 1, mk: 0 });
+      // and the near arms, over its chin
+      root(16, [[-66, 9, 7], [-53, -8, 10], [-30, -14, 12], [-4, -8, 14]], 1); root(18, [[8, -6, 13], [30, -14, 12], [50, -8, 10], [64, 9, 7]], 1);
+      if (T.lum) for (const [x, y] of [[-38, -50], [-26, -53], [-12, -47], [4, -48], [18, -58], [32, -64], [46, -64], [60, -56]]) { S.dot(x, y, T.lum); S.dot(x + 1, y, T.lum); S.dot(x, y + 1, '#2a9ac0'); S.glow(x, y, 4, T.lum, 0.25); }
+      const F = S.done({ line: '#14060e' }); return { c: F.c, ax: F.ax, ay: F.ay, eyes: [[-26, -33, 14, 9.6], [17, -31.5, 9.6, 7]] }; }); }
+    // an eye of it: gold, a level slit like a goat's, wet; open 0..1, look -1..1, angry
+    function eye(rx, ry, open, look, angry) { const o = Math.round(open * 4), l = Math.round(look * 3); return keep(['eye', rx, ry, o, l, angry ? 1 : 0].join(), () => { const W = Math.ceil(rx * 2) + 4, H = Math.ceil(ry * 2) + 4, [c, g] = A.canvas(W, H), R = ramp(angry ? '#ff6a1e' : '#f0b42c'), im = g.createImageData(W, H), O = new Uint32Array(im.data.buffer), cx = W / 2, cy = H / 2, D = CI('#12060c'), px = l * rx * 0.13; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = (x + 0.5 - cx) / rx, b = (y + 0.5 - cy) / ry, d = a * a + b * b; if (d > 1) continue; const lid = -0.72 + (1 - o / 4) * 1.5 + a * 0.3; let v; if (b < lid || b > 0.86 - (1 - o / 4) * 0.3) continue; const ia = (x + 0.5 - cx - px) / (rx * 0.72), ib = (y + 0.5 - cy) / (ry * 0.9), id = ia * ia + ib * ib; if (id > 1) v = CI('#3a1a14'); else { v = R[Math.max(1, Math.min(8, Math.round(4.6 - (a * 0.4 + b * 1.4) * 1.6 + (hash(Math.round(Math.atan2(ib, ia) * 7) + 40) < 0.4 ? 1 : 0) - (id > 0.7 ? 2 : 0))))]; if (Math.abs(ib) < 0.3 - Math.abs(ia) * 0.14 && Math.abs(ia) < 0.66) v = D; } if (b < lid + 0.24) v = D; O[y * W + x] = v; } g.putImageData(im, 0, 0); if (o > 1) { g.fillStyle = '#fffbe8'; g.fillRect(Math.round(cx + px - rx * 0.36), Math.round(cy - ry * 0.42), rx > 10 ? 3 : 2, rx > 10 ? 2 : 1); } return { c, ax: W / 2, ay: H / 2 }; }); }
+    function drawHead(g, x, y, tier, o) { const h = head(tier); x = Math.round(x); y = Math.round(y); const X = x + (o.flip ? 0 : 0); h.eyes.forEach(([ex, ey, rx, ry], i) => { void i; }); g.drawImage(h.c, X - h.ax, y - h.ay); for (const [ex, ey, rx, ry] of h.eyes) { const e = eye(rx, ry, o.open == null ? 1 : o.open, o.look || 0, o.angry); g.drawImage(e.c, Math.round(X + ex - e.ax), Math.round(y + ey - e.ay)); } }
+
+    // ---------- an arm alive ----------
+    // the spine of an arm that stands at (x, y) in the water, L long, R thick at the root, working toward side s (-1 left, 1 right). What it does runs up it from
+    // the root and reaches the tip late, so it bends, whips and settles with its own weight. Q: { up: 0..1 how far it has risen, and by weight: sway, rear, slam, grip }: a function of time
+    const BEND = { sway: (u) => -0.42 + 1.05 * u + 2.7 * u * u * u, rear: (u) => -0.62 - 0.75 * u + 4.6 * Math.pow(u, 3.4), slam: (u) => 0.12 + 2.05 * ease((u - 0.2) / 0.42) + 0.25 * u * u, grip: (u) => 0.1 + 2.0 * ease((u - 0.22) / 0.42) + 2.9 * Math.pow(u, 5) };
+    function spine(x, y, L, R, s, t, ph, Q, o = {}) { const N = 28, P = [], lag = o.lag || 0.5, wv = o.wave == null ? 1 : o.wave; let X = x, Y = y; for (let i = 0; i <= N; i++) { const u = i / N; if (i) { const m = (i - 0.5) / N, w = Q(t - lag * m), idle = w.sway; let a = 0; for (const k in BEND) if (w[k]) a += w[k] * BEND[k](m); a += (1 - w.up) * (2.4 * m * m + 1.2 * m); a += (S0(m * 5.2 - t * 1.9 + ph) * 0.46 * Math.pow(m, 0.6) + S0(m * 9.5 - t * 2.9 + ph * 1.7) * 0.2 * m) * (0.25 + 0.75 * idle) * wv; a += S0(t * 1.05 + ph) * 0.12; if (w.grip) a += S0(t * 6 - m * 5) * 0.09 * w.grip * m; X += S0(a) * s * L / N; Y -= C0(a) * L / N; }
+        P.push([X, Y, Math.max(0.8, R * ((o.tip || 0.1) + (1 - (o.tip || 0.1)) * Math.pow(1 - u, 1.05) + 0.3 * Math.pow(1 - u, 7)))]); } return P; }
+    // what an arm does when: it rises, sways, then again and again rears back, strikes, holds on and lets go; each at its own time
+    function doing(t, t1, P, ph, hold = 1.3) { const up = ease((t - t1) / 1.5); const w = { up, sway: 1, rear: 0, slam: 0, grip: 0 }, q = t - t1 - 1.7 - ph; if (q < 0) return w; const c = q % P, a = ease(c / 0.55), b = ease((c - 0.72) / 0.17), d = ease((c - 0.95) / 0.3), e = ease((c - 0.95 - hold) / 0.9); w.rear = a * (1 - b); w.slam = b * (1 - d); w.grip = d * (1 - e) * (b); w.sway = 1 - a + e * a; const n = w.rear + w.slam + w.grip + w.sway; w.rear /= n; w.slam /= n; w.grip /= n; w.sway /= n; return w; }
+    const struck = (t, t1, P, ph) => { const q = t - t1 - 1.7 - ph; return q < 0 ? -1 : q % P - 0.95; }; // seconds since its last blow landed (under 0: still to come)
+
+    return { spine, doing, struck, ramp, limb, sheet, drip, fig, jobs, ship, hull, sailPic, ready, more, ride, reflect, mirror, foam, bow, wake, froth, crown, strip, TILE, swell, sky, cloud, head, drawHead, flag, FLAGS, pen, line, jaws, BOX, SHIP, ARMS, keep, ease, fr, KEEP }; })();
+  G.Sea.Art = ART;
+  // ART>>
+
   // ---------------------------------------------------------------------------------------------------------
   // the ship: deck, bulwarks, masts and props, with the sea all round it
   // ---------------------------------------------------------------------------------------------------------
@@ -251,6 +495,8 @@
     }
   }
 
+  // one row of the sea round the deck: the crossing's waves, seen from higher up. q: 0 far .. 4 near, v: which of four
+  const deckRow = (M, foam, q, v) => { const amp = 0.9 + M.chop * 0.75; return ART.strip(4 + v, 12, G.Hy.mix(M.sea[0], M.sea[1], q / 4), M.sea[2], G.Hy.mix(M.sea[0], '#04101a', 0.5), foam, amp, Math.ceil(9 + amp * 3 + 4), 40 + v); };
   G.ShipTerrain = function (biomeIdx, seed, opts = {}) {
     const W = opts.w || 640, H = opts.h || 272, kind = opts.ship || 'fishing', SOUL = opts.soul != null ? !!opts.soul : soulCrossing(), M = SOUL ? MOOD.soul : MOOD[kind] || MOOD.fishing, L = layout(W, H);
     const FOAM = SOUL ? SOUL_FOAM : ['#ffffff', '#c8e8f4', '#e8f8ff'];
@@ -311,14 +557,10 @@
     // ---- the sea: rows of crests flowing past toward the stern, foam along the hull ----
     const [sDeep, sMid, sLite] = M.sea, chop = M.chop;
     function sea(ctx, time, y0, y1, xa = 0, xb = W, flat) {
-      if (y1 <= y0 || xb <= xa) return; const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, flat ? sMid : sDeep); gr.addColorStop(1, sMid); ctx.fillStyle = gr; ctx.fillRect(xa, y0, xb - xa, y1 - y0);
-      const clip = xa > 0 || xb < W; if (clip) { ctx.save(); ctx.beginPath(); ctx.rect(xa, y0, xb - xa, y1 - y0); ctx.clip(); }
-      for (let r = 0, y = y0 + 2; y < y1 - 1; r++, y += 4) { const sp = (16 + r * 4) * (SOUL ? 0.4 : 1), n = Math.ceil(W / 22) + 2, off = hash(r * 13 + 5) * 200; // (ectoplasm crawls)
-        for (let i = 0; i < n; i++) { const hi = hash(i * 7 + r * 101), x = ((((i * 22 + off + time * sp * (0.6 + chop * 0.4)) % (n * 22)) + n * 22) % (n * 22)) - 22, len = (3 + hi * 7) * (0.6 + chop * 0.5), dy = Math.sin(time * 1.6 + i + r) * chop;
-          if (x + len < xa || x > xb) continue;
-          ctx.fillStyle = hi < 0.5 ? sLite : sMid; ctx.globalAlpha = 0.35 + hi * 0.4; ctx.fillRect(Math.round(x), Math.round(y + dy), Math.round(len), 1);
-          if (hi > 0.8) { ctx.fillStyle = FOAM[0]; ctx.globalAlpha = 0.6; ctx.fillRect(Math.round(x + len * 0.4), Math.round(y + dy) - 1, 2, 1); } } }
-      ctx.globalAlpha = 1; if (clip) ctx.restore();
+      if (y1 <= y0 || xb <= xa) return; ctx.save(); ctx.beginPath(); ctx.rect(xa, y0, xb - xa, y1 - y0); ctx.clip();
+      // the crossing's waves (ART.strip), seen from higher up: low rows close behind one another
+      const A9 = ART, ST = 9, amp = 0.9 + chop * 0.75; for (let y = y0 - 3, k = 0; y < y1; y += ST, k++) { const q = flat ? 4 : Math.min(4, Math.round((y - y0) / Math.max(1, y1 - y0) * 4)), v = k % 4, im = deckRow(M, FOAM[0], q, v), sp = (18 + k % 5 * 3) * (SOUL ? 0.4 : 0.6 + chop * 0.4); let x = -((((time * sp + k * 151 + y0 * 7) % A9.TILE) + A9.TILE) % A9.TILE); const Y = Math.round(y - amp + Math.sin(time * 1.1 + k * 1.3) * amp * 0.5); for (x = Math.round(x); x < xb; x += A9.TILE) if (x + A9.TILE > xa) ctx.drawImage(im, x, Y); }
+      ctx.restore();
       if (SOUL) soulSea(ctx, time, xa, y0, xb, y1, ((y0 * 31 + xa * 7) | 0) + 11);
       for (let i = 0; i < 10; i++) { const k = Math.floor(time * 2 + i * 0.37), h1 = hash(k * 31 + i), x = xa + h1 * (xb - xa), y = y0 + hash(k * 17 + i) * (y1 - y0); if (((time * 2 + i * 0.37) % 1) < 0.4) { ctx.fillStyle = SOUL ? FOAM[2] : '#ffffff'; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); } } // sun glints
     }
@@ -333,7 +575,7 @@
       ctx.globalAlpha = 1; }
 
     // ---- what lies alongside: the pirate ship, or the kraken ----
-    T.kraken = kind === 'merfolk' ? { x: Math.round(W * 0.64), state: 'lurk', t: 0, blink: 2, angry: 0 } : null;
+    T.kraken = kind === 'merfolk' ? { x: Math.round(W * 0.71), state: 'lurk', t: 0, blink: 2, angry: 0 } : null;
     T.pirate = kind === 'pirates' ? { x0: Math.round(W * 0.34), rail: 26, planks: [Math.round(W * 0.56), Math.round(W * 0.8)], hooks: [Math.round(W * 0.44), Math.round(W * 0.66), Math.round(W * 0.9)], masts: [Math.round(W * (0.34 + 0.66 * 0.42)), Math.round(W * (0.34 + 0.66 * 0.84))], recoil: 0 } : null;
     T.gunY = T.pirate ? T.pirate.rail + 8 : null;
     T.gunX = (ax, i) => { const P = T.pirate; if (!P) return ax - 20; const gx = Math.max(P.x0 + 10, Math.min(W - 10, ax + (i % 2 ? 14 : -14))); return Math.round(gx / 26) * 26 + 6; };
@@ -418,44 +660,21 @@
         ctx.fillStyle = '#c89868'; ctx.fillRect(px - 5, y1 + 1, 1, y2 - y1 - 2); for (let y = y1 + 5; y < y2 - 2; y += 5) { ctx.fillStyle = '#5a3a20'; ctx.fillRect(px - 5 - (y - y1) * 0.06, y, 11 + (y - y1) * 0.12, 1); }
         ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(px - 8, y2, 16, 2); }
     }
+    // the kraken itself, watching over the rail (the crossing's painted head), and its far arms: each comes up out of the water by it, humps over and lies down on our rail's cap,
+    // where the arm on deck goes on from (js/eight/oddities.js). Painted again a dozen times a second, one or two a frame; the bulwark hides what is below
+    const FO3 = SOUL ? ['#e4fff2', '#8af0c4', '#3aa888'] : ['#ffffff', '#cfe8f2', '#86b8cc'], KSL = [];
     function krakenBody(ctx, time) {
-      const K = T.kraken; if (K.state === 'gone') return; const sink = K.state === 'retreat' ? Math.min(1, K.t / 1.6) : 0;
-      const x = K.x, wl = L.RT + 2, rise = (1 - sink) * (1 + Math.sin(time * 0.9) * 0.08), top = wl - 46 * rise, rx = 60;
-      // its arms trail through the water from its body to each arm over the far rail, joining it where it lies on the cap
-      // (as thick as the arm itself there; the bulwark hides their lower half)
-      const ARM = G.Sea.ARM, TC = [['#8a3050', '#e8a0b0', '#5a1a34'], ['#7a1e3a', '#e090a0', '#4a0e22'], ['#4a1e5a', '#c890d8', '#2a0e3a']];
-      for (const tx of K.arms || []) { const u = tx.u, tr = clamp((u && u.card && u.card.tier) || 1, 1, 3), [cc, cu, cs] = TC[tr - 1], fc = (u && u.face) || -1;
-        const w0 = ARM ? ARM.width(tr) : 12, ex = u ? u.x + fc * (ARM ? ARM.backX(tr) : -20) : tx.x, ey = u ? u.y + (ARM ? ARM.capY(tr) : -24) : wl - 4;
-        const sx = x + Math.sign(ex - x) * 26, sy = L.RT + w0 * 0.3, n = Math.max(8, Math.ceil(Math.abs(ex - sx) / 2)), pts = []; // low in the water (mostly behind the bulwark) until it rises to the rail
-        for (let i = 0; i <= n; i++) { const t = i / n, q = Math.max(0, (t - 0.7) / 0.3), px = mix(sx, ex, t), py = mix(sy, ey, q * q * (3 - 2 * q)) + Math.sin(time * 2.6 + i * 0.5) * (1 - q) * 1.4 - Math.sin(t * PI * 3 + time) * (1 - q) * 1.2, r = mix(w0 * 0.62 + 1.5, w0 * 0.5, t) * (1 - sink);
-          if (r > 0.5) pts.push([px, py, r]); }
-        for (const [px, py, r] of pts) { ctx.fillStyle = '#1a0814'; ctx.beginPath(); ctx.arc(px, py, r + 1, 0, 7); ctx.fill(); }
-        for (const [px, py, r] of pts) { ctx.fillStyle = cs; ctx.beginPath(); ctx.arc(px + 0.4, py + 0.5, r, 0, 7); ctx.fill(); }
-        for (const [px, py, r] of pts) { ctx.fillStyle = cc; ctx.beginPath(); ctx.arc(px - 0.2, py - 0.3, r * 0.88, 0, 7); ctx.fill(); }
-        for (const [px, py, r] of pts) { ctx.fillStyle = A.shade(cc, 0.22); ctx.fillRect(Math.round(px), Math.round(py - r * 0.62), 1, Math.max(1, Math.round(r * 0.28))); }
-        pts.forEach(([px, py, r], i) => { if (i % 5 === 2) { ctx.fillStyle = A.shade(cc, -0.3); ctx.fillRect(Math.round(px), Math.round(py - r * 0.8), 1, Math.round(r * 1.1)); } }); // segment rings
-        for (let i = 0; i < pts.length; i += 3) { const [px, py, r] = pts[i]; ctx.fillStyle = SOUL ? 'rgba(150,255,205,0.5)' : 'rgba(200,232,248,0.55)'; ctx.fillRect(Math.round(px - r), Math.round(py + r * 0.15 + Math.sin(time * 3 + i) * 0.6), Math.round(r * 2), 1); } } // the waterline across it
-      if (rise <= 0.02) return;
+      const K = T.kraken; if (K.state === 'gone') return; const sink = K.state === 'retreat' ? Math.min(1, K.t / 1.6) : 0, wl = L.RT + 2, R = G.Sea.Art, ARM = G.Sea.ARM;
+      const u0 = (K.arms || []).map((a) => a.u).find((u) => u && u.card), tier = clamp((u0 && u0.card.tier) || K.tier || 1, 1, 3); K.tier = tier;
+      const x = K.x, hy = wl + 21 + sink * 96 + Math.sin(time * 0.9) * 2 * (1 - sink);
       ctx.save(); ctx.beginPath(); ctx.rect(0, -10, W, wl + 10); ctx.clip();
-      ctx.fillStyle = '#14060e'; ctx.beginPath(); ctx.ellipse(x, wl, rx + 2, wl - top + 2, 0, PI, 0); ctx.fill();
-      const gr = ctx.createLinearGradient(x - rx, top, x + rx, wl); gr.addColorStop(0, '#8a3a5a'); gr.addColorStop(0.5, '#6a2244'); gr.addColorStop(1, '#3a1028'); ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, wl, rx, wl - top, 0, PI, 0); ctx.fill();
-      for (let i = 0; i < 26; i++) { const a = PI + hash(i * 7) * PI, r = hash(i * 11) * 0.85, px = x + Math.cos(a) * rx * r, py = wl + Math.sin(a) * (wl - top) * r; ctx.fillStyle = hash(i * 3) < 0.5 ? '#9a4a6a' : '#3a1028'; ctx.fillRect(Math.round(px), Math.round(py), 2 + (hash(i) * 3 | 0), 2); }
-      ctx.fillStyle = 'rgba(255,220,240,0.25)'; ctx.beginPath(); ctx.ellipse(x - rx * 0.35, top + (wl - top) * 0.35, rx * 0.3, (wl - top) * 0.12, -0.3, 0, 7); ctx.fill();
-      // the eye: huge, gold, a slit pupil that tracks the fight; it blinks
-      const ex = x - 24, ey = wl - (wl - top) * 0.52, bl = K.blink < 0.12 ? 0.15 : 1, angry = K.angry > 0;
-      ctx.fillStyle = '#14060e'; ctx.beginPath(); ctx.ellipse(ex, ey, 10, 7.5 * bl + 1, 0, 0, 7); ctx.fill();
-      if (bl > 0.5) { ctx.fillStyle = angry ? '#ff7a2a' : '#ffd23a'; ctx.beginPath(); ctx.ellipse(ex, ey, 8.5, 6.5, 0, 0, 7); ctx.fill(); ctx.fillStyle = angry ? '#ffd0a0' : '#fff4a0'; ctx.fillRect(ex - 5, ey - 4, 3, 2);
-        ctx.fillStyle = '#0a0206'; ctx.fillRect(Math.round(ex + 1 + Math.sin(time * 0.7) * 2), Math.round(ey - 5), 2, 10); }
-      ctx.fillStyle = '#3a1028'; ctx.fillRect(ex - 11, ey - 9 * bl - 1, 22, 2);
-      // the maw at the waterline: a ring of hooked teeth round a black throat, opening and closing
-      const mo = 0.6 + Math.sin(time * 1.7) * 0.4 + (angry ? 0.3 : 0), mx = x + 22, my = wl - 6;
-      ctx.fillStyle = '#14060e'; ctx.beginPath(); ctx.ellipse(mx, my, 16, 6 + mo * 4, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#4a0a18'; ctx.beginPath(); ctx.ellipse(mx, my + 1, 13, 4 + mo * 3, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#0a0204'; ctx.beginPath(); ctx.ellipse(mx, my + 2, 9, 2 + mo * 2.5, 0, 0, 7); ctx.fill();
-      for (let k = -4; k <= 4; k++) { const tx = mx + k * 3; ctx.fillStyle = '#f0e8d8'; ctx.fillRect(tx, Math.round(my - 4 - mo * 3 + Math.abs(k) * 0.5), 1, 3); ctx.fillRect(tx, Math.round(my + 3 + mo * 2.5 - Math.abs(k) * 0.4), 1, 2); }
+      if (sink < 1) R.drawHead(ctx, x, hy, tier, { open: K.blink < 0.12 ? 0 : 1, look: Math.sin(time * 0.7) * 0.9 - 0.2, angry: K.angry > 0 });
+      (K.arms || []).forEach((tx, i) => { const u = tx.u; if (!u || !u.card) return; const tr = clamp(u.card.tier || 1, 1, 3), fc = u.face || -1, r = ARM.width(tr) * 0.56, ex = u.x + fc * ARM.backX(tr), ey = u.y + ARM.capY(tr) + 1.2, sd = Math.abs(ex - x) < 70 ? (i % 2 ? 1 : -1) : Math.sign(ex - x), bx = ex - sd * (34 + r), S = KSL[i] || (KSL[i] = { f: -1 }), f = Math.floor(time * 12 + i * 0.37);
+        if (S.f !== f || S.ex !== ex) { S.f = f; S.ex = ex; const N = 18, P = [], hump = 13 + r * 0.5 + Math.sin(time * 1.3 + i * 1.9) * 2.5, by = wl + 16; for (let j = 0; j <= N; j++) { const t = j / N, a = 1 - t, px = a * a * a * bx + 3 * a * a * t * (bx + sd * 1) + 3 * a * t * t * (ex - sd * 3) + t * t * t * ex, py = a * a * a * by + 3 * a * a * t * (ey - hump * 1.9) + 3 * a * t * t * (ey - hump * 1.25) + t * t * t * (ey + 3) + sink * 60; P.push([px, py, r * (1.12 - 0.12 * t)]); }
+          S.p = R.limb(P, tr, { roll: sd * 1.5, t: time, into: S.p && S.p.c, bounce: M.sea[0], cut: wl }); } // (its pale side looks down and away)
+        const q = S.p; if (q) ctx.drawImage(q.c, 0, 0, q.w, q.h, q.x, q.y, q.w, q.h); R.froth(ctx, bx, wl - 2, r + 1, time + i, FO3, 0.8); });
+      if (sink < 1) R.sheet(ctx, x - 74, x + 78, wl + 1, (X) => { const u = (X - x - 2) / 76; return (2 + 2 * (0.5 + 0.5 * Math.sin(X * 0.21 + time * 3.1)) + sink * 5) * Math.min(1, (1 - u * u) * 4); }, Math.sin(time * 0.9) * 14, FO3, 21);
       ctx.restore();
-      // a swell of water round its body
-      for (let i = -rx; i <= rx; i += 2) { const n = Math.sin(i * 0.3 + time * 3); ctx.fillStyle = n > 0.3 ? FOAM[0] : FOAM[1]; ctx.globalAlpha = 0.6 * (1 - sink * 0.5); ctx.fillRect(x + i, wl - 1 + (n > 0 ? 0 : 1), 2, 1); }
-      ctx.globalAlpha = 1;
     }
 
     // ---- sails high above (only their feet show, billowing), their shadows on the deck, shrouds to the rail ----
@@ -719,12 +938,11 @@
         else L.lines.push(['The dragon turtle slides back into the deep', '']);
         s.money -= L.lost;
       } else {
-        const tame = G.tameRarity ? G.tameRarity(st) : 'rare', up = (r, k) => G.RARITIES[clamp(G.RAR[r].idx + k, 0, 4)].id;
         L.gold = kind === 'pirates' ? 26 + 5 * st + ((rnd() * 11) | 0) : kind === 'merfolk' ? 22 + 5 * st + ((rnd() * 11) | 0) : 30 + 6 * st + ((rnd() * 13) | 0);
         if (RN().has('treasuremap')) L.gold += 8;
         L.relic = RN().pickRelic();
-        if (!L.relic || kind === 'turtle') L.gem = kind === 'turtle' ? up(tame, 1) : tame;
-        let g = 0; while (L.cards.length < 3 && g++ < 40) { const cd = RN().randomCard('unit', 'special'); if (!L.cards.some((o) => o.id === cd.id)) L.cards.push(cd); }
+        if (!L.relic || kind === 'turtle') L.gem = G.rollGem('hoard', rnd, kind === 'turtle');
+        let g = 0; while (L.cards.length < 3 && g++ < 40) { const cd = RN().foundUnit(rnd, { mode: 'special' }); if (!L.cards.some((o) => o.id === cd.id)) L.cards.push(cd); }
         s.money += L.gold; if (L.relic) { s.relics.push(L.relic); RN().gotRelic(L.relic); } if (L.gem) s.gems.push(L.gem);
         const rec = (v.haul || []).map((h) => h.card).find((cd) => cd); if (rec && !v.fishCardTaken && !L.cards.some((o) => o.id === rec.id)) { L.cards.push(rec); v.fishCardTaken = true; } // the drowned recruit joins the line-up
       }
@@ -736,52 +954,14 @@
   // ---------------------------------------------------------------------------------------------------------
   // scenes
   // ---------------------------------------------------------------------------------------------------------
-  // a side view of the army's ship crossing to the next level (low-res canvas, scaled up crisp)
-  function sideShip(g, x, y, t, o) {
-    const sail = o.black ? ['#2a2428', '#141014', '#3a3438'] : ['#f0e6cc', '#c8bc9c', '#fff8e8'], hull = o.black ? ['#1a0e0c', '#2a1612', '#8a1a14'] : ['#4a2e1a', '#5e3a22', '#c8a050'];
-    const pitch = Math.sin(t * 1.3) * 0.03; g.save(); g.translate(x, y); g.rotate(pitch);
-    // rigging behind
-    g.strokeStyle = '#2a1e12'; g.lineWidth = 1; for (const mx of [-22, 18]) { for (const dx of [-26, -14, 14, 26]) { g.beginPath(); g.moveTo(mx, -66); g.lineTo(mx + dx, -6); g.stroke(); } }
-    g.beginPath(); g.moveTo(-22, -66); g.lineTo(18, -60); g.stroke(); // (no jib, so no stay running from the foremast down past the bow)
-    // hull: a high stern, a sweeping sheer, the bow rising to a bowsprit
-    g.fillStyle = '#140a06'; g.beginPath(); g.moveTo(-64, -18); g.lineTo(-60, -26); g.lineTo(-44, -24); g.quadraticCurveTo(0, -10, 50, -14); g.lineTo(62, -20); g.lineTo(58, 2); g.quadraticCurveTo(0, 14, -58, 4); g.closePath(); g.fill();
-    g.fillStyle = hull[0]; g.beginPath(); g.moveTo(-62, -18); g.lineTo(-59, -24); g.lineTo(-44, -22); g.quadraticCurveTo(0, -8, 50, -12); g.lineTo(60, -18); g.lineTo(56, 1); g.quadraticCurveTo(0, 12, -56, 3); g.closePath(); g.fill();
-    for (let k = 0; k < 5; k++) { g.strokeStyle = k % 2 ? hull[1] : '#2a1a0e'; g.beginPath(); g.moveTo(-58, -12 + k * 3.4); g.quadraticCurveTo(0, -2 + k * 3, 56, -10 + k * 2.6); g.stroke(); }
-    g.strokeStyle = hull[2]; g.lineWidth = 2; g.beginPath(); g.moveTo(-58, -10); g.quadraticCurveTo(0, 0, 55, -8); g.stroke(); g.lineWidth = 1;
-    for (let k = -40; k <= 40; k += 13) { g.fillStyle = '#0a0604'; g.fillRect(k, -6 + Math.abs(k) * 0.02, 4, 3); } // gunports
-    g.fillStyle = '#ffd060'; g.fillRect(-60, -21, 2, 2); g.fillRect(-56, -21, 2, 2); // stern windows
-    g.strokeStyle = '#2a1a0e'; g.lineWidth = 2; g.beginPath(); g.moveTo(58, -16); g.lineTo(84, -30); g.stroke(); g.lineWidth = 1; // bowsprit
-    g.fillStyle = '#c8a050'; g.fillRect(58, -19, 3, 4); // figurehead
-    // masts and sails, bellying with the wind
-    for (const [mx, top] of [[-22, -70], [18, -74]]) { g.fillStyle = '#3a2414'; g.fillRect(mx - 1, top, 3, -top - 10); g.fillStyle = '#8a5a30'; g.fillRect(mx, top, 1, -top - 10);
-      for (const [sy, w2, hh] of [[top + 6, 20, 16], [top + 26, 24, 20]]) { const b = 3 + Math.sin(t * 2 + mx + sy) * 1.2; g.fillStyle = '#2a1e12'; g.fillRect(mx - w2 - 1, sy - 1, w2 * 2 + 3, 2);
-        g.fillStyle = sail[1]; g.beginPath(); g.moveTo(mx - w2, sy); g.lineTo(mx + w2, sy); g.quadraticCurveTo(mx + w2 + b, sy + hh / 2, mx + w2 - 1, sy + hh); g.quadraticCurveTo(mx, sy + hh + b, mx - w2 + 1, sy + hh); g.quadraticCurveTo(mx - w2 + b, sy + hh / 2, mx - w2, sy); g.fill();
-        g.fillStyle = sail[0]; g.beginPath(); g.moveTo(mx - w2 + 3, sy + 1); g.lineTo(mx + w2 - 2, sy + 1); g.quadraticCurveTo(mx + w2 + b - 2, sy + hh / 2, mx + w2 - 3, sy + hh - 2); g.quadraticCurveTo(mx + 2, sy + hh + b - 3, mx - w2 + 4, sy + hh - 2); g.fill();
-        g.fillStyle = sail[2]; g.fillRect(mx + 2, sy + 3, w2 * 0.5, 2);
-        if (o.black && sy > top + 10) { g.fillStyle = '#f0ece0'; g.fillRect(mx - 3, sy + 5, 6, 5); g.fillStyle = '#141014'; g.fillRect(mx - 2, sy + 7, 1, 1); g.fillRect(mx + 1, sy + 7, 1, 1); g.fillStyle = '#f0ece0'; g.fillRect(mx - 5, sy + 12, 10, 1); g.fillRect(mx - 5, sy + 14, 10, 1); } } }
-    // pennant
-    for (let i = 0; i < 14; i++) { g.fillStyle = o.black ? '#141014' : (i < 7 ? '#c83a2a' : '#e0b040'); g.fillRect(18 - i, -76 + Math.sin(t * 6 - i * 0.6) * (0.5 + i * 0.12), 1, o.black ? 6 : 2); }
-    g.restore();
-  }
-  function seaBands(g, w, h, horizon, t, mood) { const fo = mood.foam || ['#ffffff'], spk = mood.soul ? 0.4 : 1;
-    const sk = g.createLinearGradient(0, 0, 0, horizon); sk.addColorStop(0, mood.sky[0]); sk.addColorStop(1, mood.sky[1]); g.fillStyle = sk; g.fillRect(0, 0, w, horizon);
-    for (let i = 0; i < 5; i++) { const cx = ((i * 97 - t * (4 + i)) % (w + 80) + w + 80) % (w + 80) - 40, cy = 14 + i * 9; g.fillStyle = mood.cloud; g.globalAlpha = 0.7; g.fillRect(Math.round(cx), cy, 34, 4); g.fillRect(Math.round(cx) + 6, cy - 3, 20, 3); g.globalAlpha = 1; }
-    if (mood.sun) { g.fillStyle = '#fff4c0'; g.beginPath(); g.arc(w * 0.78, horizon * 0.35, 10, 0, 7); g.fill(); g.fillStyle = 'rgba(255,240,180,0.25)'; g.beginPath(); g.arc(w * 0.78, horizon * 0.35, 18, 0, 7); g.fill(); }
-    const se = g.createLinearGradient(0, horizon, 0, h); se.addColorStop(0, mood.sea[0]); se.addColorStop(1, mood.sea[1]); g.fillStyle = se; g.fillRect(0, horizon, w, h - horizon);
-    for (let r = 0; r < 14; r++) { const y = horizon + 2 + r * r * 0.6 + r * 2, sp = (6 + r * 3) * spk, n = 14; if (y > h) break;
-      for (let i = 0; i < n; i++) { const x = ((i * (w / n) * 1.3 + hash(r * 9 + i) * 60 - t * sp) % (w + 40) + w + 40) % (w + 40) - 20, len = 4 + r * 1.2;
-        g.fillStyle = hash(i + r * 31) < 0.5 ? mood.sea[2] : fo[0]; g.globalAlpha = 0.3 + r * 0.03; g.fillRect(Math.round(x), Math.round(y + Math.sin(t * 2 + i) * mood.chop), Math.round(len), 1); } }
-    g.globalAlpha = 1;
-    if (mood.soul) { soulSea(g, t, 0, horizon + 1, w, h, 91, 0.7); // and a pale-green haze where the slime meets the sky
-      const hz = g.createLinearGradient(0, horizon - 10, 0, horizon + 4); hz.addColorStop(0, 'rgba(90,255,180,0)'); hz.addColorStop(1, 'rgba(90,255,180,0.22)'); g.fillStyle = hz; g.fillRect(0, horizon - 10, w, 14); }
-  }
+  // the crossing: G.Sea.Art's ships on its painted swell, on a sheet of the game's own pixels blown up crisp
   const VOY_MOOD = {
-    pirates: { sky: ['#5a6a7a', '#a8b0a8'], cloud: '#d8dcd8', sea: ['#2a5a78', '#143850', '#7ab0c8'], chop: 1.2, sun: false },
-    merfolk: { sky: ['#2a2a40', '#5a5a70'], cloud: '#4a4a5a', sea: ['#1a3a50', '#0a1a28', '#4a7a98'], chop: 1.8, sun: false },
-    fishing: { sky: ['#5aa0e0', '#bce0f4'], cloud: '#ffffff', sea: ['#2a7aa8', '#185878', '#a8e0f8'], chop: 0.6, sun: true },
+    pirates: { sky: ['#4e6680', '#c2c4b4'], cloud: '#aab4bc', lit: '#f0eee0', sea: ['#3a6c86', '#123048', '#9accdc'], chop: 1.2, sun: false },
+    merfolk: { sky: ['#14142a', '#4e5474'], cloud: '#33364e', lit: '#6a7094', sea: ['#28506a', '#081624', '#6aa4b8'], chop: 1.8, sun: false, moon: true, stars: true },
+    fishing: { sky: ['#4a94dc', '#cdeaf4'], cloud: '#dbe8f2', lit: '#ffffff', sea: ['#3c94bc', '#125474', '#b8ecf8'], chop: 0.6, sun: true },
   };
   // the crossing into the last world: an ember-dark sky over a sea of glowing soul ectoplasm
-  const VOY_SOUL = { sky: ['#12060e', '#40182a'], cloud: '#36182a', sea: ['#2a9a7a', '#0c3a30', '#9affd8'], sun: false, soul: true, foam: SOUL_FOAM };
+  const VOY_SOUL = { sky: ['#12060e', '#4a1a2a'], cloud: '#36182a', lit: '#7a3040', sea: ['#2a9a7a', '#0c3a30', '#9affd8'], sun: false, moon: false, stars: false, soul: true, foam: SOUL_FOAM };
   const EVTXT = {
     pirates: ['A black sail on the horizon!', 'Pirates are coming alongside: prepare to repel boarders.', 'To arms!'],
     merfolk: ['The sea boils around the hull...', 'Merfolk climb the sides, and something vast stirs below them.', 'Defend the ship!'],
@@ -789,32 +969,80 @@
   };
   G.VoyageScene = () => {
     const s = G.Run.s, v = s.voyage || { kind: 'fishing' }, kind = v.kind, base = VOY_MOOD[kind] || VOY_MOOD.fishing, nb = G.BIOMES[s.stage] || G.BIOMES[0];
-    const mood = soulCrossing() ? Object.assign({}, base, VOY_SOUL, { chop: base.chop * 0.5 }) : base, fo = mood.foam || ['#ffffff', '#c8e8f4'];
-    let t0 = 0, revealed = false; const [lc, lg] = A.canvas(360, 240);
+    const mood = soulCrossing() ? Object.assign({}, base, VOY_SOUL, { chop: base.chop * 0.5 }) : base, R = ART, S0 = Math.sin, C0 = Math.cos, pir = kind === 'pirates', mer = kind === 'merfolk';
+    const FO = mood.soul ? ['#e4fff2', '#8af0c4', '#3aa888'] : mer ? ['#dceef6', '#9cc4d6', '#4e7e98'] : ['#ffffff', '#cfe8f2', '#86b8cc'], tier = clamp(s.stage <= 1 ? 1 : s.stage <= 4 ? 2 : 3, 1, 3), low = () => !!G.LOW;
+    let t0 = 0, revealed = false, rows = null, key = '', jolt = 0, joltAt = -9, lastHit = {}; const [lc, lg] = A.canvas(360, 240), SL = []; // SL: a canvas for each arm, painted again and again
     G.setMusic('town' + G.world());
     const go = () => { if (kind === 'fishing') { v.step = 'fish'; G.Run.save(); G.go(G.FishingScene()); } else { v.step = 'fight'; G.Run.save(); G.go(G.BattleScene(kind)); } };
+    // ---- what comes for her ----
+    // the kraken's arms: [x from amidships, y from the waterline, length, thickness, which way it works, when it rises, how often it strikes, its phase, in front of the ship?, how long it holds on]
+    const ARMS = [[-152, -7, 156, 14, 1, 2.35, 5.6, 1.9, 0, 1.6], [-34, -9, 176, 14, 1, 2.75, 6.8, 3.9, 0, 1.2], [120, -7, 162, 14, -1, 2.55, 6.1, 0.7, 0, 1.7], [-104, 30, 126, 16, 1, 3.05, 6.4, 0.9, 1, 1.5], [92, 27, 136, 17, -1, 3.35, 5.9, 2.6, 1, 1.4]];
+    function arm(g, i, x, y, t) { const a = ARMS[i], [dx, dy, L, r, sd, t1, P, ph, , hold] = a; if (t < t1 - 0.4) return; const X = x + dx, Y = y + dy, W = (q) => R.doing(q, t1, P, ph, hold), up = W(t).up, base = Y + (1 - up) * L * 0.55 + 7;
+      if (up > 0.02) { const B = SL[i] || (SL[i] = { f: -1 }), f = Math.floor(t * (low() ? 12 : 20) + i * 0.4); if (B.f !== f) { B.f = f; B.p = R.limb(B.P = R.spine(0, 0, L, r, sd, t, ph * 2.3 + i, W, {}), tier, { roll: (u) => sd * (1.08 - 0.18 * S0(u * 3.1 + t * 0.6 + i)), t, into: B.p && B.p.c, bounce: mood.sea[0], cut: L * 0.6 }); if (B.p) { /* its pixels, where they lie from its root */ } }
+        const q = B.p; if (q) { const cut = Y + 3 - (base + q.y); if (cut > 1) g.drawImage(q.c, 0, 0, q.w, Math.min(q.h, cut), Math.round(X + q.x), Math.round(base + q.y), q.w, Math.min(q.h, cut)); R.drip(g, B.P, t + i * 0.3, up < 1 ? 1.4 : 0.6, Y + 2, FO, X, base); } if (B.ht != null && t - B.ht < 1) { R.crown(g, X + sd * L * 0.5, Y + 1, t - B.ht, r * 0.8, FO); R.crown(g, X + sd * L * 0.34, Y + 1, t - B.ht - 0.06, r * 0.55, FO); } }
+      R.froth(g, X, Y + 2, r * (0.5 + 0.6 * up), t + i, FO, 1.1); const z = t - t1; if (z > 0 && z < 1.1) R.crown(g, X, Y, z, r * 1.05, FO); // the sea thrown up as it breaks out
+      const hit = R.struck(t, t1, P, ph), n = Math.floor((t - t1 - 1.7 - ph) / P); if (hit >= 0 && hit < 0.12 && lastHit[i] !== n) { lastHit[i] = n; if (a[8] && SL[i]) SL[i].ht = t + 0.09; joltAt = t; jolt = -sd * (dx < 0 ? 1 : 1) * 0.014; } }
+    // the merfolk: heads that rise and look, then one after another they leap, trident first, and dive again nearer the ship
+    let MF = null; const SW = [[150, 46, 3.0, 3.4, -1], [212, 62, 3.4, 4.1, -1], [-172, 56, 3.2, 3.8, 1], [-232, 74, 3.7, 4.4, 1], [262, 40, 3.9, 3.7, -1]];
+    function swimmer(g, i, x, y, t) { const [dx, dy, t1, P, d] = SW[i]; if (t < t1) return; const c = (t - t1) % P, lp = 0.95, Y = y + dy, X = x + dx; if (!MF) MF = A.sprite('merfolk_warrior', tier); const put = (f, px, py, cutY, rot) => { g.save(); if (cutY != null) { g.beginPath(); g.rect(px - 60, cutY - 90, 120, 90); g.clip(); } g.translate(Math.round(px), Math.round(py)); if (rot) g.rotate(rot); g.scale(d, 1); g.drawImage(f.c, -Math.round(f.ax), -Math.round(f.ay)); g.restore(); };
+      if (c < P - lp - 0.25) { const k = R.ease(c / 0.5) * (1 - R.ease((c - (P - lp - 0.65)) / 0.4)), f = MF.walk[(Math.floor(t * 3 + i) % MF.walk.length)]; if (k > 0.05) { put(f, X, Y + f.ay * (1 - k * 0.62) + S0(t * 2 + i) * 1.5, Y, 0); R.froth(g, X, Y, 7, t + i, FO, 0.9); } }
+      else { const k = clamp((c - (P - lp)) / lp, 0, 1), f = MF.atk ? MF.atk[k < 0.5 ? 0 : 1] : MF.walk[0]; if (c >= P - lp) { const px = X + d * 58 * k, h = 4 * k * (1 - k) * 46, a = Math.atan2(-(1 - 2 * k) * 184, 58) * 0.5; put(f, px, Y + f.ay * 0.5 - h, Y + 1, d * (a + 0.12)); } const z = c - (P - lp); R.crown(g, X, Y, z, 7, FO); R.crown(g, X + d * 58, Y, z - lp * 0.86, 9, FO); } }
+    // the raiders' grapnels: thrown over in an arc, they bite and the lines draw taut. Then the first of them come across hand over hand
+    function grapnels(g, px, py, x, y, t, pq, oq) { const H = R.hull('pirates'), O = R.hull('ours'), L = [[70, 0.0], [84, 0.35], [52, 0.75]], T = [[-112, 0], [-96, 1], [-84, 2]]; L.forEach(([fx, d], i) => { const z = t - 4.35 - d; if (z < 0) return; const k = Math.min(1, z / 0.55), ax = px + fx, ay = py + H.rail(fx) - fx * pq, tx = x + T[i][0], ty = y + O.rail(T[i][0]) - T[i][0] * oq, bx = mix(ax, tx, k), by = mix(ay, ty, k) - S0(k * PI) * 34 * (1 - i * 0.12), sag = k < 1 ? 10 * (1 - k) : 5 * Math.exp(-(z - 0.55) * 2.4) + 3 + S0(t * 2 + i) * 1; const n = 30; for (let j = 0; j <= n; j++) { const u = j / n, X = Math.round(mix(ax, bx, u)), Y = Math.round(mix(ay, by, u) + S0(u * PI) * sag); g.fillStyle = '#1c1410'; g.fillRect(X, Y, Math.ceil(Math.abs(bx - ax) / n) + 1, 1); g.fillStyle = j % 2 ? '#c8a878' : '#8a6e4a'; g.fillRect(X, Y - 1, Math.ceil(Math.abs(bx - ax) / n) + 1, 1); }
+        g.fillStyle = '#14121a'; g.fillRect(Math.round(bx) - 2, Math.round(by) - 3, 6, 6); g.fillStyle = '#b8bcc8'; g.fillRect(Math.round(bx), Math.round(by) - 2, 1, 4); g.fillRect(Math.round(bx) - 1, Math.round(by) + 1, 1, 1); g.fillRect(Math.round(bx) + 2, Math.round(by) + 1, 1, 1); g.fillRect(Math.round(bx) + 1, Math.round(by) + 2, 1, 1);
+        // hand over hand along the line, legs hooked round it
+        if (z > 1.0) { const u = ((z - 1.0) * 0.34 + i * 0.1) % 1.3; if (u < 1) { const X = Math.round(mix(ax, tx, u)), Y = Math.round(mix(ay, ty, u) + S0(u * PI) * sag), p = R.fig('haul' + (Math.floor(t * 6 + i) % 2), ['tan', 'plum', 'slate'][i], i === 1 ? 'bone' : 'red'); g.drawImage(p.c, X - p.ax, Y - 2); } } }); }
+    // and one after another they swing across on a line from their yard's end, a blade in their teeth, and drop behind our rail; the line swings back
+    function swingers(g, px, py, x, y, t, pq, oq) { const H = R.hull('pirates'), O = R.hull('ours'), z = t - 5.1; if (z < 0) return; const P = 2.9, n = Math.floor(z / P), c = z % P, vx = px + 70, vy = py - 112 - 70 * pq, ax = px + 24, ay = py + H.rail(24) - 24 * pq + 2, lx = x - 97 + (n % 3) * 5, ly = y + O.rail(-96) + 96 * oq - 1, La = Math.hypot(ax - vx, ay - vy), Lb = Math.hypot(lx - vx, ly - vy) - 9, A0 = Math.atan2(ax - vx, ay - vy), A1 = Math.atan2(lx - vx, ly - vy); let a, L, on = c < 1.25;
+      if (on) { const k = c / 1.25, e = 0.5 - 0.5 * C0(PI * k); a = mix(A0, A1, e); L = mix(La, Lb, k) * (1 - 0.17 * S0(PI * k)); } else { const q = c - 1.25; a = mix(A1, A0 * 0.5, 1 - Math.exp(-q * 1.7)) * 1 + S0(q * 3.4) * 0.34 * Math.exp(-q * 1.1); L = mix(Lb, La, Math.min(1, q)); if (n >= 0 && q > P - 1.7) a = mix(a, A0, R.ease((q - (P - 1.7)) / 0.4)); }
+      const hx = vx + S0(a) * L, hy = vy + C0(a) * L; R.line(g, vx, vy, hx, hy + (on ? 0 : 3), '#1c1410'); R.line(g, vx + 1, vy, hx + 1, hy + (on ? 0 : 3), '#b89868', 2);
+      const p = R.fig('swing', ['plum', 'tan', 'slate'][n % 3], n % 2 ? 'bone' : 'red'); if (on) g.drawImage(p.c, Math.round(hx) - p.ax, Math.round(hy) - 2); else if (c < 1.55) { const q = (c - 1.25) / 0.3, Y = Math.round(hy0(ly, q)); const h = Math.min(p.c.height, Math.round(ly + 2 - Y)); if (h > 0) g.drawImage(p.c, 0, 0, p.c.width, h, Math.round(lx) - p.ax, Y, p.c.width, h); } }
+    const hy0 = (ly, q) => ly - 11 + q * q * 14;
+    // far off, a sail: no more than a dark notch on the horizon
+    const speck = (g, x, y, k) => { g.fillStyle = mood.soul ? '#2a1420' : '#3c4a58'; g.fillRect(x - 5 * k, y - 2 * k, 10 * k, 2 * k); g.fillRect(x - 4 * k, y - 3 * k, 2 * k, k); for (const [a, h, w] of [[-3, 6, 2], [0, 8, 3], [3, 6, 2]]) g.fillRect(Math.round(x + a * k - w * k / 2), y - (h + 2) * k, w * k, h * k - 1); };
+    // while she sails, the sea round her deck is painted ahead of time, a row now and then, for the scene that comes next
+    let tick = 0; const warm = []; { const soul = !!mood.soul, M2 = soul ? MOOD.soul : MOOD[kind] || MOOD.fishing; for (let q = 0; q < 5; q++) for (let v = 0; v < 4; v++) warm.push(() => deckRow(M2, soul ? SOUL_FOAM[0] : '#ffffff', q, v)); }
+    // the clouds over her: [which, how wide, its colours], far ones first
+    const CL = [0, 1, 2, 3, 4, 5, 6].map((i) => { const far = i < 3; return [i + (mer ? 20 : 3), far ? 70 + i * 26 : 120 + (i % 3) * 46, far ? G.Hy.mix(mood.cloud, mood.sky[1], 0.5) : mood.cloud, far ? G.Hy.mix(mood.lit, mood.sky[1], 0.4) : mood.lit]; });
+    const sea = (w, h) => { const k9 = w + '|' + h + '|' + G.LOW; if (key !== k9) { if (key) for (const q of [...R.KEEP.keys()]) if (/^(sky|strip)/.test(q)) R.KEEP.delete(q); /* (the window was resized) */ key = k9; rows = R.swell(h, Math.round(h * 0.42), mood, 1, Math.round(h * 0.72) + 3); } return rows; };
     return {
-      update(dt) { t0 += dt; if (t0 > 3.4 && !revealed) { revealed = true; G.Sfx.play(kind === 'fishing' ? 'coin' : 'horn'); } },
+      ready() { // everything the crossing shows, painted while the screen is still black
+        const w = Math.round(G.W), h = Math.round(G.H), touch = (f) => f && f.c; const L = [() => R.sky(w, Math.round(h * 0.42), mood), ...CL.map((q) => () => R.cloud(...q)), ...sea(w, h).map((r) => () => r.c()), ...R.jobs(pir ? ['ours', 'pirates'] : ['ours']), () => R.mirror('ours', G.Hy.mix(rows[rows.at].base, '#04101a', 0.34))];
+        if (mer) L.push(() => R.head(tier), () => { MF = A.sprite('merfolk_warrior', tier); }, ...[0, 1, 2, 3].map((i) => () => touch(MF.walk[i])), ...[0, 1].map((i) => () => MF.atk && touch(MF.atk[i])));
+        if (pir) L.push(() => { for (const [n, co, tr] of [['swing', 'plum', 'red'], ['swing', 'tan', 'bone'], ['swing', 'slate', 'red'], ['swing', 'plum', 'bone'], ['swing', 'tan', 'red'], ['swing', 'slate', 'bone'], ['haul0', 'tan', 'red'], ['haul1', 'tan', 'red'], ['haul0', 'plum', 'bone'], ['haul1', 'plum', 'bone'], ['haul0', 'slate', 'red'], ['haul1', 'slate', 'red']]) R.fig(n, co, tr); });
+        return L; },
+      update(dt) { t0 += dt; if (t0 > 0.8 && warm.length && ++tick % 5 === 0) warm.shift()(); if (t0 > 3.4 && !revealed) { revealed = true; G.Sfx.play(kind === 'fishing' ? 'coin' : 'horn'); } },
       draw(c, t) {
-        const w = Math.round(G.W / 2), h = Math.round(G.H / 2); if (lc.width !== w || lc.height !== h) { lc.width = w; lc.height = h; }
-        const g = lg, horizon = Math.round(h * 0.42); g.imageSmoothingEnabled = false;
-        seaBands(g, w, h, horizon, t0, mood);
-        const sx = w * 0.42 + Math.sin(t0 * 0.4) * 6, sy = h * 0.72 + Math.sin(t0 * 1.3) * 1.5;
-        // the threat, closing in once revealed
-        const rk = clamp((t0 - 2.2) / 2.5, 0, 1);
-        if (kind === 'pirates') { const px = mix(w + 70, sx + 120, rk), py = mix(horizon + 8, sy - 8, rk), sc = mix(0.35, 0.8, rk); g.save(); g.translate(px, py); g.scale(sc, sc); sideShip(g, 0, 0, t0 + 1.7, { black: true }); g.restore(); }
-        // wake and the ship
-        for (let i = 0; i < 16; i++) { const k = ((t0 * 0.9 + i / 16) % 1), x = sx - 60 - k * 90, y = sy + 6 + k * 4; g.fillStyle = fo[0]; g.globalAlpha = (1 - k) * 0.6; g.fillRect(Math.round(x), Math.round(y), 6, 1); }
-        g.globalAlpha = 1;
-        sideShip(g, sx, sy, t0, {});
-        g.fillStyle = mood.sea[1]; g.globalAlpha = mood.soul ? 0.62 : 0.75; for (let x = 0; x < w; x += 3) g.fillRect(x, Math.round(sy + 4 + Math.sin(x * 0.12 + t0 * (mood.soul ? 1.2 : 3)) * 1.5), 3, h); g.globalAlpha = 1;
-        if (mood.soul) soulSea(g, t0 + 3, 0, Math.round(sy + 6), w, h, 57, 0.7); // water over the hull's lower part
-        for (let x = sx - 60; x < sx + 62; x += 2) { const n = Math.sin(x * 0.4 + t0 * 4); if (n > 0) { g.fillStyle = n > 0.6 ? fo[0] : fo[1] || fo[0]; g.fillRect(Math.round(x), Math.round(sy + 3 + n), 2, 1); } }
-        if (kind === 'merfolk' && rk > 0) { for (let i = 0; i < 5; i++) { const tx = sx - 70 + i * 36 + Math.sin(i * 3) * 8, rise = clamp(rk * 1.4 - i * 0.12, 0, 1) * (14 + (i % 2) * 8), bw2 = 3;
-            for (let j = 0; j < rise; j++) { const k = j / 18, xx = tx + Math.sin(t0 * 2 + i + k * 3) * k * 6; g.fillStyle = '#1a0814'; g.fillRect(Math.round(xx - bw2), Math.round(sy + 8 - j), bw2 * 2 + 1, 1); g.fillStyle = j % 3 ? '#7a2a4a' : '#e8a0b0'; g.fillRect(Math.round(xx - bw2 + 1), Math.round(sy + 8 - j), bw2 * 2 - 1, 1); } }
-          for (let i = 0; i < 4; i++) { const hx = sx + 70 + i * 18, hy = sy + 10 + Math.sin(t0 * 2 + i) * 2; g.fillStyle = '#2a5a4a'; g.fillRect(hx, hy - 3, 4, 4); g.fillStyle = '#6aa8a0'; g.fillRect(hx + 1, hy - 2, 3, 2); g.fillStyle = '#ffffff'; g.fillRect(hx + 3, hy - 2, 1, 1); } }
-        for (let i = 0; i < (kind === 'fishing' ? 5 : 3); i++) { const gx = ((i * 71 + t0 * (12 + i * 4)) % (w + 40)) - 20, gy = 18 + i * 10 + Math.sin(t0 * 1.3 + i) * 4, f = Math.sin(t0 * 8 + i) > 0 ? 1 : 0; g.fillStyle = '#f4f4f0'; g.fillRect(Math.round(gx) - 2, Math.round(gy) - f, 2, 1); g.fillRect(Math.round(gx) + 1, Math.round(gy) - f, 2, 1); g.fillRect(Math.round(gx), Math.round(gy), 1, 1); }
-        if (kind === 'merfolk') { g.fillStyle = 'rgba(10,10,30,0.25)'; g.fillRect(0, 0, w, h); if (Math.sin(t0 * 0.7) > 0.985) { g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(0, 0, w, h); } }
+        const w = Math.round(G.W), h = Math.round(G.H); if (lc.width !== w || lc.height !== h) { lc.width = w; lc.height = h; }
+        const g = lg, hz = Math.round(h * 0.42), wl = Math.round(h * 0.72); g.imageSmoothingEnabled = false; sea(w, h);
+        const T = t0, ch = Math.sqrt(mood.chop), rk = clamp((T - 2.2) / 2.5, 0, 1), re = 1 - Math.pow(1 - rk, 2.4);
+        // ---- the sky ----
+        g.drawImage(R.sky(w, hz, mood), 0, 0);
+        if (mood.moon || mood.sun) { const sx = Math.round(w * 0.87), sy = Math.round(hz * (mood.sun ? 0.36 : 0.34)), rr = mood.sun ? 15 : 12, cc = mood.sun ? ['#fff8d8', '#ffe28a', '#ffd060'] : ['#f4f4e4', '#d4d8dc', '#a4acc0']; for (let y = -rr; y <= rr; y++) { const q = Math.round(Math.sqrt(rr * rr - y * y)); g.fillStyle = cc[y < -rr * 0.2 ? 0 : y < rr * 0.5 ? (mood.sun ? 0 : 1) : 1]; g.fillRect(sx - q, sy + y, q * 2 + 1, 1); } if (!mood.sun) { g.fillStyle = cc[2]; for (const [a, b, e, f] of [[-4, -5, 4, 3], [3, 1, 5, 4], [-7, 4, 3, 2], [1, -9, 3, 2]]) g.fillRect(sx + a, sy + b, e, f); } else for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2 + 0.13, l = 20 + (i % 2) * 4 + S0(T * 1.4 + i) * 1.5; R.line(g, sx + C0(a) * 19, sy + S0(a) * 19, sx + C0(a) * l, sy + S0(a) * l, cc[1]); } }
+        const flash = mer && !mood.soul && S0(T * 0.7) > 0.985, bolt = flash && (S0(T * 60) > -0.3); if (bolt) { let x = w * 0.2, y = 0; g.fillStyle = '#f4f0ff'; for (let i = 0; y < hz; i++) { const nx = x + (hash(i * 7 + 3) - 0.42) * 16, ny = y + 6 + hash(i * 3) * 9; R.line(g, x, y, nx, Math.min(hz, ny), '#f4f0ff'); R.line(g, x + 1, y, nx + 1, Math.min(hz, ny), i < 9 ? '#c8c0ff' : '#f4f0ff'); if (i === 4 || i === 8) R.line(g, x, y, x + (i === 4 ? 24 : -20), y + 22, '#c8c0ff'); x = nx; y = ny; } }
+        for (let i = 0; i < 7; i++) { const far = i < 3, cw = CL[i][1], sp = far ? 1.6 + i * 0.5 : 4 + i * 1.3, x = Math.round((((i * 171 + (far ? 60 : [0, 0, 0, 52, 262, 0, 116][i]) - T * sp) % (w + cw * 1.2)) + w + cw * 1.2) % (w + cw * 1.2) - cw), y = far ? hz - Math.round(cw * 0.45) + 1 : 6 + (i * 37) % Math.max(20, hz - 84); g.drawImage(R.cloud(...CL[i]), x, y); }
+        if (flash) { g.fillStyle = 'rgba(214,208,255,0.3)'; g.fillRect(0, 0, w, hz); }
+        // ---- her course: with the raiders closing from astern she lies further ahead ----
+        const sx = Math.round(w * (pir ? mix(0.45, 0.68, R.ease((T - 1.6) / 3)) : mer ? 0.44 : 0.46) + S0(T * 0.4) * 5), je = Math.exp(-(T - joltAt) * 2.6), jp = T - joltAt < 3 ? jolt * je * C0((T - joltAt) * 7) : 0, heave = S0(T * 1.15) * 3.2 * ch + (T - joltAt < 3 ? Math.abs(jolt) * 260 * je * S0((T - joltAt) * 7 + 0.4) : 0), sy = wl + heave, pitch = S0(T * 1.15 - 1.1) * 0.02 * ch + S0(T * 0.67) * 0.006 + jp;
+        const at = rows.at, scr = pir ? (sx - w * 0.45) * 0.8 : 0;
+        for (let i = 0; i < at; i++) { rows[i].draw(g, w, T, -scr); if (i === 0 && pir && T < 2.6) { const x = Math.round(mix(sx - 120, -24, R.ease((T - 0.2) / 2.3))); speck(g, x, hz + 2 + Math.round(S0(T * 2)), T > 1.3 ? 2 : 1); }
+          if (i === at - 1 && (mood.sun || mood.moon)) { const mx = w * 0.87; g.globalAlpha = 0.8; for (let j = 0; j < 34; j++) { const p = j / 34, y = hz + 2 + Math.pow(p, 1.6) * (wl - hz) * 0.95, l = (3 + p * 13) * (0.55 + 0.45 * S0(T * 2.6 + j * 2.1)); if (S0(T * 1.9 + j * 5) < -0.35) continue; g.fillStyle = mood.sun ? (j % 3 ? '#fff4c4' : '#ffe08a') : (j % 3 ? '#b8ccdc' : '#7e9cb4'); g.fillRect(Math.round(mx - l / 2 + S0(j * 7.3 + T * 0.8) * (2 + p * 12)), Math.round(y), Math.max(1, Math.round(l)), 1); } g.globalAlpha = 1; } }
+        if (mood.soul) soulSea(g, T, 0, hz + 1, w, wl, 91, 1);
+        // ---- behind her: the raider, or the kraken ----
+        if (pir && T > 2.0) { const px = Math.round(mix(-230, sx - 246, re)), py = wl - 8 + S0(T * 1.05 + 1.3) * 3, pp = S0(T * 1.05 + 0.4) * 0.022 + (1 - rk) * 0.012, B = R.BOX; R.wake(g, px - 88, py + 2, T + 3, 120, FO); R.ride(g, R.ship('pirates', T + 1.7), B.x, B.y, px, py, pp); R.bow(g, px + 88, Math.max(py, wl - 8) + 2, T + 0.4, 190, 0.75 + (1 - rk) * 0.5 + pp * 10, FO);
+          const gz = T - 3.55; if (gz > 0 && gz < 1.7) { const gx = px + 72, gy = py - 22; if (gz < 0.09) { g.fillStyle = '#fff4b0'; g.fillRect(gx, gy - 3, 13, 7); g.fillStyle = '#ffb040'; g.fillRect(gx + 9, gy - 1, 9, 3); } for (let i = 0; i < 9; i++) { const k = gz / 1.7, r = (2 + hash(i) * 4) * (1 - k) + 1.2; if (hash(i * 3) < k * 0.9) continue; R.foam(g, gx + 6 + (10 + hash(i * 7) * 26) * Math.sqrt(k), gy - k * 12 * hash(i * 5) + (hash(i * 9) - 0.5) * 9, r, ['#f0ece4', '#c4c0bc', '#8a8890']); } } // a shot across her stern
+          R.crown(g, sx - 142, wl + 4, T - 3.95, 10, FO); rows._px = [px, py, pp]; }
+        if (mer && T > 2.4) { const up = R.ease((T - 2.7) / 2.2), hx = sx + (w - sx > 330 ? 236 : 206), hy = wl - 2 + (1 - up) * 92 + S0(T * 0.9) * 2.5, clipY = wl - 1; if (up > 0.02) { const bl = (T * 0.23 + 0.3) % 1; g.save(); g.beginPath(); g.rect(0, 0, w, clipY); g.clip(); R.drawHead(g, hx, hy, tier, { open: up < 0.55 ? 0.25 : bl < 0.03 ? 0 : 1, look: -0.8 + S0(T * 0.6) * 0.25, angry: T > 4.6 }); g.restore(); const hw = 40 + 52 * up; R.sheet(g, hx - hw, hx + hw + 4, clipY + 4, (X) => { const u = (X - hx) / hw; return (2.2 + 2.2 * (0.5 + 0.5 * S0(X * 0.21 + T * 3.1)) + (1 - up) * 5) * Math.min(1, (1 - u * u) * 4); }, S0(T * 0.9) * 14, FO, 21); if (T < 5.4) { R.crown(g, hx - 30, clipY, T - 3.05, 13, FO); R.crown(g, hx + 26, clipY, T - 3.4, 15, FO); R.crown(g, hx - 4, clipY, T - 3.85, 12, FO); } } for (let i = 0; i < 3; i++) arm(g, i, sx, wl, T); }
+        // ---- herself: wake, hull, the water torn along her side ----
+        R.wake(g, sx - 98, sy + 3, T, Math.min(260, sx), FO); const B = R.BOX; R.ride(g, R.ship('ours', T), B.x, B.y, sx, sy, pitch);
+        if (pir && rows._px && T > 4.3) { grapnels(g, rows._px[0], rows._px[1], sx, sy, T, rows._px[2], pitch); swingers(g, rows._px[0], rows._px[1], sx, sy, T, rows._px[2], pitch); }
+        // ---- the water in front: her likeness in it, then row after row ----
+        for (let i = at; i < rows.length; i++) { rows[i].draw(g, w, T, -scr * 1.2); if (i === at) { R.reflect(g, 'ours', sx, wl + 9, T, G.Hy.mix(rows[i].base, '#04101a', 0.34)); R.bow(g, sx + 100, Math.max(sy, wl) + 2, T, 215, 0.45 + mood.chop * 0.25 - pitch * 22, FO); } if (mer && i === at) for (let j = 3; j < 5; j++) arm(g, j, sx, wl, T); if (mer && i === Math.min(rows.length - 1, at + 1)) for (let j = 0; j < SW.length; j++) swimmer(g, j, sx, wl, T); }
+        if (mood.soul) soulSea(g, T + 3, 0, Math.round(wl + 14), w, h, 57, 1);
+        // ---- gulls, or rain ----
+        if (!mer) for (let i = 0; i < (kind === 'fishing' ? 6 : 3); i++) { const gx = Math.round(((i * 142 + T * (24 + i * 8)) % (w + 60)) - 30), gy = Math.round(38 + i * 17 + S0(T * 1.3 + i) * 7), f = Math.floor(T * 5 + i * 1.7) % 4, a = f === 0 ? -3 : f === 2 ? 2 : 0; g.fillStyle = '#39424e'; for (const d of [-1, 1]) { R.line(g, gx, gy + 1, gx + d * 4, gy - 1 + a * 0.4 + 1, '#39424e'); R.line(g, gx + d * 4, gy + a * 0.4, gx + d * 8, gy + a + 1, '#39424e'); R.line(g, gx, gy, gx + d * 4, gy - 1 + a * 0.4, '#f6f6f2'); R.line(g, gx + d * 4, gy - 1 + a * 0.4, gx + d * 8, gy + a, '#c8d0d8'); } g.fillStyle = '#f6f6f2'; g.fillRect(gx - 1, gy, 4, 2); g.fillStyle = '#e8a030'; g.fillRect(gx + 3, gy, 1, 1); }
+        else if (!mood.soul) { g.fillStyle = '#8aa4bc'; for (let i = 0, n = low() ? 40 : 90; i < n; i++) { const q = R.fr(T * (1.7 + hash(i) * 0.6) + hash(i * 7)), x = hash(i * 13 + Math.floor(T * (1.7 + hash(i) * 0.6) + hash(i * 7)) * 5) * (w + 60) - 20 - q * 34, y = q * (h + 20) - 10, l = 4 + (i % 3) * 2; for (let j = 0; j < l; j += 2) g.fillRect(Math.round(x - j * 0.2), Math.round(y + j), 1, 2); } }
+        R.more(pir ? ['ours', 'pirates'] : ['ours'], low() ? 2 : 4);
         c.save(); c.imageSmoothingEnabled = false; c.drawImage(lc, 0, 0, w, h, 0, 0, G.W, G.H); c.restore();
         G.midBlock(c, () => this.body(c, t));
       },
@@ -836,11 +1064,10 @@
     ['kelp', 'Tangle of Kelp', 10, 'Useless, and slimy.'],
     ['fish', 'A Fat Fish', 28, 'Sold at the next port'],
     ['chest', 'Treasure Chest', 12, 'Gold, crusted with barnacles'],
-    ['gem', 'Sunken Gem', 10, 'An evolve gem from the sea floor'],
+    ['gem', 'Sunken Gem', G.GEMS.fish, 'An evolve gem from the sea floor'],
     ['bottle', 'Message in a Bottle', 12, 'A soggy note, and a few coins'],
     ['card', 'Drowned Recruit', 4, 'A soldier fished out of the sea joins up'],
   ];
-  const GEMW = [['common', 40], ['uncommon', 30], ['rare', 18], ['epic', 9], ['legendary', 3]];
   function rollCatch(rnd, st, allowTurtle) {
     const forced = SEA.forceCatch && SEA.forceCatch.length ? SEA.forceCatch.shift() : null; // (test scripts: queue up what bites next)
     if (forced === 'turtle' || (!forced && allowTurtle && rnd() < SEA.TURTLE)) return { id: 'turtle', name: 'DRAGON TURTLE!' };
@@ -852,8 +1079,8 @@
     if (c[0] === 'fish') o.gold = 2 + ((rnd() * 3) | 0) + w;
     if (c[0] === 'chest') o.gold = 10 + ((rnd() * 7) | 0) + 2 * w;
     if (c[0] === 'bottle') o.gold = 5 + ((rnd() * 4) | 0);
-    if (c[0] === 'gem') { let y = rnd() * 100; o.gem = 'common'; for (const [r, k] of GEMW) { y -= k; if (y <= 0) { o.gem = r; break; } } }
-    if (c[0] === 'card') o.card = RN().randomCard('unit');
+    if (c[0] === 'gem') o.gem = G.rollGem('found', rnd);
+    if (c[0] === 'card') o.card = RN().foundUnit(rnd);
     return o;
   }
   SEA._rollCatch = rollCatch; // (test scripts: the catch odds)
@@ -1152,7 +1379,7 @@
     const fit = (str, z, col, yy) => { let q = str; for (;;) { c.font = `700 ${z}px ${G.FONT}`; if (c.measureText(q).width <= tw) break; if (z > 7.5) z -= 0.5; else { str = str.slice(0, -1); q = str.trimEnd() + '\u2026'; if (!str) break; } } G.txt(c, q, tx, yy, col, z, 'left', true); };
     G.panel(c, x, y, w, H, '#1a1220'); if (h.card) G.drawCardFx(c, h.card, ix + Math.round((ih - iw) / 2), y + F + M, iw, ih, { time }); else { c.imageSmoothingEnabled = false; c.drawImage(iconOf(h), ix, y + F + M, ih, ih); }
     const mid = y + H / 2; fit(h.name, 10.5, '#ffffff', mid - 6.5);
-    fit(h.gold ? `+$${h.gold}` : h.gem ? `${G.RAR[h.gem].name} Gem` : h.card ? 'A recruit!' : 'Worthless', 10.5, h.gold ? '#ffd23a' : h.gem ? G.RAR[h.gem].color : h.card ? '#9ad8ff' : '#a098b0', mid + 7.5);
+    fit(h.gold ? `+$${h.gold}` : h.gem ? `${G.gemInfo(h.gem).name} Gem` : h.card ? 'A recruit!' : 'Worthless', 10.5, h.gold ? '#ffd23a' : h.gem ? G.gemInfo(h.gem).color : h.card ? '#9ad8ff' : '#a098b0', mid + 7.5);
     if (h.gold && h.note) { const w0 = c.measureText(`+$${h.gold}`).width + 5; tx += w0; tw -= w0; fit('\u00b7 read it', 10.5, '#ffd23a', mid + 7.5); } // (the sum in the same figures as every other catch)
     G.hit(x, y, w, H, { info: h.card ? h.card : h.gem ? { item: { type: 'gem', rarity: h.gem } } : null, click: h.note ? () => readNote(h.note) : undefined });
   }
@@ -1194,6 +1421,17 @@
       else if (C.phase === 'bite') { const p = Math.abs(Math.sin(C.t * 14)); q = blend(K.wait, K.bite, 0.25 + 0.75 * p); q.bow = l * (0.14 + 0.16 * p); }
       else { const k = G.ease(C.t / 0.5), p = Math.sin(C.t * 17) * (1 - k * 0.6); q = blend(K.bite, K.reel, k); q.a += p * 0.07; q.b += p * 0.1; q.y += p * 0.35; q.hy += p * 0.05; q.hf -= p * 0.03; q.bow = l * 0.28 * (1 - k * 0.55); }
       return q; }
+    // the dragon turtle takes the bait: first a darkness that spreads under the float and a boil of water over it, then its shell and head break the surface beyond the rail,
+    // it gets its claws over and heaves itself aboard, and the deck jumps as it comes down. -> { y: where it stands among the others, draw } and the shake of it all
+    const FW3 = T.soul ? ['#e4fff2', '#8af0c4', '#3aa888'] : ['#ffffff', '#cfe8f2', '#86b8cc'], RISE = 0.5, landX = (C) => clamp(C.bx + 34, FW * 0.42, FW * 0.76), landY = L.MID + 30, POSE = [{ k: 4, s: 0.38 }, { k: 7, s: 0.5 }, { k: 9, s: 0.62 }, { k: 6, s: 0.46 }], idleAt = (i) => ({ idle: 1, in: 24, ii: i % 24 }); let lastF = null;
+    const pic = (p, time) => { const f = G.Eight.frame(G.UNITS.dragon_turtle.sprite, worldOf(st), 'e', p, time || 1); if (f) lastF = f; return f || lastF; }; // (its pictures are painted one now and then while the float still bobs: update())
+    function beast(C, time) { const w0 = 62, wl = L.RT - 1, lx = landX(C), E = ART.ease; if (C.phase === 'bite') { const k = clamp(C.t / 1.5, 0, 1); return { y: -5, draw: (c) => { c.save(); c.beginPath(); c.rect(0, 0, FW, wl); c.clip(); c.fillStyle = T.soul ? '#0a3028' : '#0e3c56'; for (const [q, a] of [[1, 0.35], [0.74, 0.4]]) { c.globalAlpha = a * k; c.beginPath(); c.ellipse(Math.round(C.bx + 6), C.by + 9, (10 + w0 * E(k)) * q, (4 + 15 * E(k)) * q, 0, 0, 7); c.fill(); } c.globalAlpha = 1; if (k > 0.35) ART.froth(c, C.bx + 6, C.by + 10, 8 + 44 * E((k - 0.35) / 0.65), time * 1.6, FW3, 1 + k); c.restore(); } }; }
+      if (C.phase === 'reel') { const t = C.t, up = E(t / RISE), over = clamp((t - RISE * 0.8) / (1.3 - RISE * 0.8), 0, 1), e = over < 1 ? E(over) : 1; let x, y, h; if (over <= 0) { x = C.bx + 6; y = wl + 58 - 50 * up; h = 0; } else { x = mix(C.bx + 6, lx, e); y = mix(wl + 8, landY, Math.pow(e, 1.15)); h = Math.sin(over * PI) * 26; } const f = pic(POSE[over < 0.62 ? 0 : 1], time);
+        return { y: over < 0.3 ? -4 : y, draw: (c) => { if (!f) return; c.save(); if (over < 0.3) { c.beginPath(); c.rect(0, -60, FW, wl + 60 + (over > 0.12 ? 16 : 0)); c.clip(); } else { c.fillStyle = 'rgba(10,6,2,0.3)'; c.beginPath(); c.ellipse(x, y, w0 * 0.62, 9, 0, 0, 7); c.fill(); } c.translate(Math.round(x), Math.round(y - h)); c.scale(-1, 1); c.drawImage(f.c, -Math.round(f.ax), -Math.round(f.ay)); c.restore();
+          ART.drip(c, Array.from({ length: 14 }, (_, i) => [x - 50 + i * 7.6, y - h - 34 + Math.abs(i - 7) * 2, 6]), time * 1.5, 2.6, over < 0.3 ? wl : y + 4, FW3); if (over < 0.45) { c.save(); c.beginPath(); c.rect(0, -60, FW, wl + 60); c.clip(); for (const [dx, d, z] of [[-34, 0, 15], [40, 0.07, 17], [6, 0.16, 20], [-58, 0.24, 10], [66, 0.3, 11]]) ART.crown(c, C.bx + 6 + dx, wl, t - d, z, FW3); ART.froth(c, C.bx + 6, wl - 2, 56, time * 1.5, FW3, 1.8); c.restore(); } } }; }
+      const t = C.t, f = pic(t < 0.16 ? POSE[2] : t < 1.1 ? POSE[3] : idleAt(Math.floor((t - 1.1) * 8)), time); // down on its belly, then it rears and roars
+      return { y: landY, draw: (c) => { if (!f) return; c.fillStyle = 'rgba(20,14,8,0.26)'; c.beginPath(); c.ellipse(lx, landY + 1, 58 + 16 * Math.min(1, t * 2), 12 + 4 * Math.min(1, t * 2), 0, 0, 7); c.fill(); c.save(); c.translate(Math.round(lx), Math.round(landY + (t < 0.16 ? 2 : 0))); c.scale(-1, 1); c.drawImage(f.c, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); for (const [dx, d, z] of [[-60, 0, 9], [-30, 0.02, 7], [34, 0.02, 7], [62, 0, 9]]) ART.crown(c, lx + dx, landY + 3, t - d, z, FW3); ART.drip(c, Array.from({ length: 14 }, (_, i) => [lx - 50 + i * 7.6, landY - 34 + Math.abs(i - 7) * 2, 6]), time, Math.max(0, 1.6 - t * 0.7), landY + 4, FW3); } }; }
+    const quake = (C) => { const t = C && C.res.id === 'turtle' ? (C.phase === 'turtle' ? C.t : C.phase === 'bite' ? 9 : 9) : 9, a = t < 0.5 ? 5 * Math.pow(1 - t / 0.5, 2) : C && C.res.id === 'turtle' && C.phase === 'bite' ? 0.9 * clamp(C.t / 1.5, 0, 1) : 0; return a ? [Math.round(Math.sin(st0 * 61) * a * 0.6), Math.round(Math.cos(st0 * 47) * a)] : [0, 0]; };
     const bobOf = (a) => Math.round(Math.sin(st0 * 1.5 + a.x) * 0.5);
     const rockOf = (a) => Math.round(a.q.x * (a.g.rock || 0));
     function rodTip(a) { const [x, y] = rodEnd(a.g, a.q); return [a.x + rockOf(a) + x, a.y + bobOf(a) + y]; }
@@ -1201,16 +1439,17 @@
       update(dt) { st0 += dt; T.update(dt); for (const a of anglers) a.q = blend(a.q, want(a), 1 - Math.exp(-dt * (cast && cast.a === a ? 34 : 7))); if (last) last.t += dt;
         for (const p of parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; } for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1);
         if (!cast) return; const C = cast; C.t += dt;
+        if (C.res.id === 'turtle' && /cast|wait|bite/.test(C.phase)) { C.n = (C.n || 0) + 1; const i = C.n >> 2; if (C.n % 4 === 0 && i < 29) pic(i < 5 ? POSE[i - 1] : idleAt(i - 5), st0); }
         if (C.phase === 'cast' && C.t > 0.6) { C.phase = 'wait'; C.t = 0; for (let i = 0; i < 6; i++) parts.push({ x: C.bx, y: C.by, vx: (R() - 0.5) * 30, vy: -30 - R() * 30, t: 0.5, c: T.foam[i % 2] }); }
         else if (C.phase === 'wait' && C.t > C.wait) { C.phase = 'bite'; C.t = 0; G.Sfx.play('click'); }
-        else if (C.phase === 'bite' && C.t > (C.res.id === 'turtle' ? 1.6 : 0.7)) { C.phase = 'reel'; C.t = 0; G.Sfx.play('whoosh'); if (C.res.id === 'turtle') { G.Sfx.play('roar'); for (let i = 0; i < 40; i++) parts.push({ x: C.bx + (R() - 0.5) * 30, y: C.by, vx: (R() - 0.5) * 120, vy: -60 - R() * 120, t: 1.2, c: R() < 0.5 ? T.foam[0] : T.soul ? '#5ae8a8' : '#9ad8f0' }); } }
-        else if (C.phase === 'reel' && C.t > (C.res.id === 'turtle' ? 1.3 : 0.9)) { const turtle = C.res.id === 'turtle'; land(); if (turtle) { C.phase = 'turtle'; C.t = 0; G.Sfx.play('boom'); } else cast = null; }
+        else if (C.phase === 'bite' && C.t > (C.res.id === 'turtle' ? 1.6 : 0.7)) { C.phase = 'reel'; C.t = 0; G.Sfx.play('whoosh'); if (C.res.id === 'turtle') G.Sfx.play('roar'); }
+        else if (C.phase === 'reel' && C.t > (C.res.id === 'turtle' ? 1.3 : 0.9)) { const turtle = C.res.id === 'turtle'; land(); if (turtle) { C.phase = 'turtle'; C.t = 0; G.Sfx.play('boom'); for (let i = 0; i < 7; i++) T.wet(landX(C) - 60 + i * 20, landY + (i % 3) * 5 - 4, 14); } else cast = null; }
       },
       draw(c, time) {
         const z = cam(), oy = 0; c.fillStyle = '#0a1a24'; c.fillRect(0, 0, G.W, G.H);
-        c.save(); c.scale(z, z); c.translate(0, oy);
+        c.save(); c.scale(z, z); { const q = quake(cast); c.translate(q[0], oy + q[1]); }
         T.drawGround(c, time);
-        const list = T.drawables(time);
+        const list = T.drawables(time); if (cast && cast.res.id === 'turtle' && /^(bite|reel|turtle)$/.test(cast.phase)) list.push(beast(cast, time));
         for (const a of anglers) list.push({ y: a.y, draw: (cc) => { // each angler leans on the rail, rod up, line in the water
           const [tx, ty] = rodTip(a), C = cast && cast.a === a ? cast : null; cc.save(); cc.translate(a.x + rockOf(a), a.y + bobOf(a)); a.g.time = time || 0.001; drawAngler(cc, a.g, a.q); cc.restore();
           let bx = Math.max(tx + 8, a.x + a.box.side + 3), by = 20; if (C) { if (C.phase === 'cast') { const k = Math.min(1, C.t / 0.6); const q = clamp((k - 0.5) * 2, 0, 1); bx = mix(tx, C.bx, q); by = mix(ty + 3, C.by, q) - Math.sin(q * PI) * 20; } else if (C.phase === 'reel' || C.phase === 'turtle') { bx = tx; by = ty; } else { bx = C.bx; by = C.by + (C.phase === 'bite' ? 2 + Math.sin(C.t * 30) * 1.5 : Math.sin(time * 3) * 0.8); } }
@@ -1224,9 +1463,7 @@
           if (!turtle) { const k = clamp(C.t / 0.9, 0, 1), x = mix(C.bx, C.a.x + 18, k), y = mix(C.by, C.a.y + 8, k) - Math.sin(k * PI) * 40;
             c.strokeStyle = 'rgba(240,240,240,0.7)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(tx, ty); c.lineTo(x, y - 6); c.stroke();
             c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(Math.sin(st0 * 12) * 0.4); const ic = iconOf(C.res.id === 'card' ? { id: 'bottle' } : C.res); if (C.res.id === 'card') { c.fillStyle = '#e8dcc0'; c.fillRect(-6, -8, 12, 16); c.fillStyle = '#8a5a30'; c.fillRect(-5, -7, 10, 14); c.fillStyle = '#ffd23a'; c.fillRect(-1, -2, 2, 2); } else c.drawImage(ic, -8, -8, 16, 16); c.restore(); }
-          else { const k = clamp(C.t / 1.3, 0, 1), S = G.Art.sprite(G.UNITS.dragon_turtle.sprite, worldOf(st)), f = C.phase === 'turtle' ? S.atk[1] : S.atk[0], lx = FW * 0.56, ly = L.MID + 40, x = C.phase === 'turtle' ? lx : mix(C.bx, lx, k), y = C.phase === 'turtle' ? ly : mix(C.by + 20, ly, k) - Math.sin(k * PI) * 70;
-            c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(-1, 1); c.drawImage(f.c, -f.ax, -f.ay); c.restore();
-            if (C.phase === 'turtle' && C.t < 0.4) { c.fillStyle = `rgba(255,255,255,${0.5 - C.t})`; c.fillRect(0, 0, FW, FH); } } }
+        }
         for (const p of parts) { c.fillStyle = p.c; c.globalAlpha = Math.min(1, p.t * 2); c.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); } c.globalAlpha = 1;
         T.drawAmbient(c, time);
         c.restore();
@@ -1285,7 +1522,7 @@
           G.panel(c, x0, y, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, x0 + 8, y + 9, 32, 32); G.txt(c, `+$${L.gold}`, x0 + 50, y + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, kind === 'turtle' ? 'wreck-gold' : 'plundered gold', x0 + 50, y + 37, '#cfc6d8', 9, 'left');
           items.forEach((it, i) => { const x = x0 + bw + 8 + wd.slice(0, i).reduce((a, q) => a + q + 8, 0), w = wd[i]; G.panel(c, x, y, w, 50, '#1a1220');
             if (it.relic) { const R = G.RELICS[it.relic]; c.drawImage(G.icons[R.icon], x + 8, y + 9, 32, 32); G.txt(c, R.name, x + 48, y + 19, '#ffc531', 12, 'left', true); G.txt(c, 'Relic', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, w, 50, { info: { relic: it.relic } }); }
-            else { G.drawGem(c, it.gem, x + 8, y + 9, 32); G.txt(c, `${G.RAR[it.gem].name} Gem`, x + 48, y + 19, G.RAR[it.gem].color, 12, 'left', true); G.txt(c, 'Evolves a card', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
+            else { G.drawGem(c, it.gem, x + 8, y + 9, 32); G.txt(c, `${G.gemInfo(it.gem).name} Gem`, x + 48, y + 19, G.gemInfo(it.gem).color, 12, 'left', true); G.txt(c, 'Evolves a card', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
           if ((v.haul || []).length && kind === 'turtle') G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 60, '#cfe4ff', G.bodyPx('note', 10), 'center');
           if (!took) { G.txt(c, kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, 134, '#e0d8ea', G.bodyPx('body', 12), 'center');
             L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = 150; G.drawCardFx(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });

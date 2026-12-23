@@ -30,7 +30,7 @@
     'The Overgrown Garden': 'grove', 'The Rotting Garden': 'grove', 'The Drowned Wood': 'sunken',
   };
   const STAGE_LOOK = ['goblinfort', 'frosthall', 'forge', 'goblinhall', 'icespire', 'forge', 'hellgate', 'gothic', 'bonekeep'];
-  const FINAL_LOOK = { orcus: 'bonekeep', vharzul: 'obsidian', chain_queen: 'chainpit' };
+  const FINAL_LOOK = { miasmar: 'bonekeep', vharzul: 'obsidian', chain_queen: 'chainpit' };
   G.sceneFor = (kind, enemies, st) => {
     if (kind === 'battle' || kind === 'tutorial') {
       const w = {}; for (const e of enemies || []) { const d = e.card && G.UNITS[e.card.id]; if (!d) continue; w[d.race] = (w[d.race] || 0) + (d.armyCost || d.cost || 1) * (e.card.boss ? 1.5 : 1); }

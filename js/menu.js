@@ -45,29 +45,33 @@
     muteBtn(c, PX + 16, y - 10, 'music', !(M && M.muted), () => M && M.toggle());
     G.slider(c, sx, y, sw, M ? M.volume / MUSIC_MAX : 0.5, (v) => { if (M) { M.volume = v * MUSIC_MAX; if (M.muted && v > 0) M.toggle(); } }, { id: 'music', off: M && M.muted });
     G.txt(c, M && !M.muted ? pct(M.volume / MUSIC_MAX) : 'Off', sx + sw + 12, y, '#cfc6d8', 11, 'left', true);
-    y += 34;
+    y += 29;
     G.txt(c, 'Sound effects', PX + 46, y, '#f0e4c8', 12, 'left', true);
     muteBtn(c, PX + 16, y - 10, 'sfx', !G.Sfx.muted, () => G.Sfx.toggle());
     let lastPing = 0;
     G.slider(c, sx, y, sw, G.Sfx.volume, (v) => { G.Sfx.volume = v; if (G.Sfx.muted && v > 0) G.Sfx.toggle(); const n = performance.now(); if (n - lastPing > 120) { lastPing = n; G.Sfx.play('cardHover'); } }, { id: 'sfx', off: G.Sfx.muted });
     G.txt(c, !G.Sfx.muted ? pct(G.Sfx.volume) : 'Off', sx + sw + 12, y, '#cfc6d8', 11, 'left', true);
-    y += 30;
+    y += 26;
     G.txt(c, 'Fullscreen', PX + 46, y, '#f0e4c8', 12, 'left', true);
     const fs = G.isFullscreen();
     G.button(c, fs ? 'On' : 'Off', sx, y - 11, 64, 22, fs ? '#3d8b4a' : '#5a4a6a', G.toggleFullscreen, { size: 11 });
     if (G.standalone) G.txt(c, 'Installed app', sx + 74, y, '#9a90a8', 10, 'left');
-    y += 30;
+    y += 25;
     G.txt(c, 'Auto fullscreen', PX + 46, y, '#f0e4c8', 12, 'left', true);
     const af = G.autoFullscreen ? G.autoFullscreen() : false;
     G.button(c, af ? 'On' : 'Off', sx, y - 11, 64, 22, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
     G.txt(c, 'phones, on first tap', sx + 74, y, '#9a90a8', 10, 'left');
-    y += 30; // which card borders to use (js/pixframe.js)
+    y += 25; // which card borders to use (js/pixframe.js)
     G.txt(c, 'Card borders', PX + 46, y, '#f0e4c8', 12, 'left', true);
     G.CARD_FRAMES.forEach(([id, name], i) => G.button(c, name, sx + i * 74, y - 11, 68, 22, G.CARD_FRAME === id ? '#3d8b4a' : '#5a4a6a', () => { G.setCardFrame(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
-    y += 30; // how much the picture asks of the device (js/core.js)
+    y += 25; // how much the picture asks of the device (js/core.js)
     G.txt(c, 'Graphics', PX + 46, y, '#f0e4c8', 12, 'left', true);
     [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']].forEach(([id, name], i) => G.button(c, name, sx + i * 50, y - 11, 46, 22, G.GFX === id ? '#3d8b4a' : '#5a4a6a', () => { G.setGfx(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
-    return y + 22;
+    y += 25; // colorblind modes (js/core.js G.setColorblind): each tap goes on to the next, and the whole screen shows it at once
+    G.txt(c, 'Colorblind', PX + 46, y, '#f0e4c8', 12, 'left', true);
+    { const L = G.COLORBLIND, i = Math.max(0, L.findIndex(([id]) => id === G.CB)), go = (d) => { G.setColorblind(L[(i + d + L.length) % L.length][0]); G.Sfx.play('cardHover'); };
+      G.button(c, '‹', sx, y - 11, 18, 22, '#5a4a6a', () => go(-1), { size: 12 }); G.button(c, L[i][1], sx + 20, y - 11, 108, 22, i ? '#3d8b4a' : '#5a4a6a', () => go(1), { size: 9.5 }); G.button(c, '›', sx + 130, y - 11, 18, 22, '#5a4a6a', () => go(1), { size: 12 }); }
+    return y + 21;
   }
 
   function panelFrame(c, PX, PY, PW, PH, title) {
@@ -306,7 +310,7 @@
       // the card, a line of flavor beneath it in italics (js/flavor.js), then the tiers; the card is a little smaller to make room
       const FL = !!G.flavorOf, ccw = FL ? 100 : 128, cch = FL ? 139 : 178, XT = Math.min(30, Math.max(0, G.H - 360)); // (XT: on a taller screen the tiers stand lower, clear of a longer line)
       G.drawCard(c, cd, 90 - ccw / 2, FL ? 54 : 58, ccw, cch, { time: t });
-      if (FL) G.flavorText(c, G.flavorOf(it), 90, 207 + XT * 0.3, 142, { size: 9.5, min: 8, lines: 3, col: '#d8c8a0' });
+      if (FL) G.flavorText(c, G.flavorOf(it), 90, 207 + XT * 0.3, 142, { size: 9.5, min: 8, lines: 3 });
       const ty0 = FL ? 256 + XT : 250, trs = FL ? 19 : 20;
       // tier names under the card (units)
       if (it.spell && G.spellLabel) { for (let i = 1; i <= 3; i++) { const on = st.tier === i, w = 128, x = 26, yy = ty0 + (i - 1) * trs; // spell tiers: what each does
@@ -391,7 +395,7 @@
       const aw = 112, ah = it.kind === 'pack' ? 150 : 112, ax = 90 - aw / 2, ay = it.kind === 'relic' && G.frameAbove ? 46 + Math.ceil(G.frameAbove(aw)) : 56; // (a greater relic's crown stays clear of the panel's rim)
       if (it.kind === 'pack') { if (G.drawPack) G.drawPack(c, it.pack.kind, ax, ay, aw, ah, t, { jumbo: it.pack.jumbo, elite: it.pack.elite }); }
       else if (G.drawItem) G.drawItem(c, it.item, ax, ay, aw, ah, t);
-      if (G.flavorText && G.flavorOf) G.flavorText(c, G.flavorOf(it), 90, ay + ah + 19, 142, { size: 9.5, min: 8, lines: 5, col: '#d8c8a0' });
+      if (G.flavorText && G.flavorOf) G.flavorText(c, G.flavorOf(it), 90, ay + ah + 19, 142, { size: 9.5, min: 8, lines: 5 });
       // the facts
       const tx = 176, tw = G.W - tx - 26; let y = 60;
       G.txt(c, it.d.name, tx, y, col, 17, 'left', true, true); y += 18;

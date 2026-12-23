@@ -5,10 +5,9 @@ G.SCALE = 1.35;
 // v0.9.16: the biggest creatures are drawn a notch smaller so a field of them isn't a wall of sprites. Each family's
 // generator multiplies its own drawing scale by this (art re-rendered at the new size, not shrunk bitmaps), and a unit's
 // footprint (rad, footprints) follows the same factor. Graduated by how big the tier was: ~10% for a hill-giant-plus
-// sized body up to ~23% for an adult dragon, Balor or Orcus; units below about a hill giant are untouched.
+// sized body up to ~23% for an adult dragon, a Balor or a final boss; units below about a hill giant are untouched.
 G.ART_SHRINK = {
-  orcus2: [0.77, 0.77, 0.77],
-  orcus: [0.77, 0.77, 0.77],
+  miasmar: [0.77, 0.77, 0.77], miasmar2: [0.77, 0.77, 0.77],
   dragon_red: [1, 0.87, 0.77],
   dragon_blue: [1, 0.88, 0.77],
   dragon_black: [1, 0.88, 0.78],
@@ -542,7 +541,7 @@ G.Art = (() => {
     if (reg && reg.opts.atkVars) { set.atkV = {}; for (const v of reg.opts.atkVars) set.atkV[v] = [gen({ atk: 1, atkVar: v }), gen({ atk: 2, atkVar: v })]; }
     // (drawn when first asked for: the empty hands and the raised shield below; a walk has its own steps, js/gait.js)
     const lazy = (mk) => { const L = []; for (let w = 0; w < 4; w++) Object.defineProperty(L, w, { enumerable: true, configurable: true, get: () => { const f = mk(w); Object.defineProperty(L, w, { value: f, enumerable: true, writable: true, configurable: true }); return f; } }); return L; };
-    set.unarmed = lazy((w) => gen({ walk: w, unarmed: true }));
+    set.unarmed = lazy((w) => gen({ walk: w, unarmed: true })); set.one = lazy((w) => gen({ walk: w, one: true })); // (one: a dual wielder with one of its weapons left)
     Object.defineProperty(set, '_gen', { value: gen, enumerable: false }); // (kept for frames made on demand: unarmedAtk)
     if (reg ? reg.opts.throwPose : SPEC[key] && SPEC[key].weapon !== 'bow') set.throw = [gen({ throw: 1 }), gen({ throw: 2 })]; // a throw: [cocked back, let fly] (rigs that draw pose.throw; battle.js throwAct)
     if (reg ? reg.opts.fly : DRAGONS[key]) set.fly = [gen({ wing: 1, walk: 0 }), gen({ wing: 2, walk: 0 }), gen({ wing: 1, atk: 1 }), gen({ wing: 2, atk: 1 })]; // [3]: striking / breathing with the wings down, so wings keep beating

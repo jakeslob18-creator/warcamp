@@ -1,21 +1,21 @@
 // ===== WARCAMP — the final boss registry (stage 3-3) =====
-// Every run ends against one of three demon lords, drawn once per run from the run's seed and kept in the save
+// Every run ends against one of three demon lords (Miasmar the Plague, Vharzul, the Chain Queen), drawn once per run from the run's seed and kept in the save
 // (RN.s.finalBoss = the entry's id: js/bosswaves.js RN.finalBoss() picks it, so a reload never changes it). Each one has
 // two forms: beating the first shows the usual victory box, and its "Continue to accolades" button is a trap: the boss's
-// own hand comes for the box in its own way (Orcus: from below, grabs and tears it; the others: see their files) and he
+// own hand comes for the box in its own way (Miasmar: his flies rot it and his crook drags it off; the others: see their files) and he
 // rises again where he fell. Beating the second form is the true victory (the Hall of Fame, js/runend.js).
 //
 // ---------------------------------------------------------------------------------------------------------------------
 // THE INTERFACE: one entry per boss in G.FINAL_BOSSES (G.FinalBoss.register(entry), or push it yourself)
 // ---------------------------------------------------------------------------------------------------------------------
-//   id         'orcus'                 saved in RN.s.finalBoss
-//   name       'Orcus'                 shown in the Hall of Fame line and the tests
-//   unit       'orcus'                 G.UNITS id of the first form (race 'Demons', hidden, enemyOnly)
-//   unit2      'orcus_ascended'        G.UNITS id of the second form
-//   phaseKey   'orcusPhase'            the run-save field that is 2 while the second form is being fought (1 or 0 otherwise)
-//   p1Key      'orcusP1'               the run-save field that keeps phase 1's tallies when the game is reloaded mid-phase-2
-//   fallLine   'Orcus falls. ...'      (optional) the Hall of Fame's first line
-//   intro      'FINAL BOSS · Orcus'    (optional) the battle header's title (default: 'FINAL BOSS · ' + the name up to a comma)
+//   id         'miasmar'               saved in RN.s.finalBoss
+//   name       'Miasmar the Plague'    shown in the Hall of Fame line and the tests
+//   unit       'miasmar'               G.UNITS id of the first form (race 'Demons', hidden, enemyOnly)
+//   unit2      'miasmar_unmasked'      G.UNITS id of the second form
+//   phaseKey   'plaguePhase'           the run-save field that is 2 while the second form is being fought (1 or 0 otherwise)
+//   p1Key      'plagueP1'              the run-save field that keeps phase 1's tallies when the game is reloaded mid-phase-2
+//   fallLine   'Miasmar falls. ...'    (optional) the Hall of Fame's first line
+//   intro      'FINAL BOSS · ...'      (optional) the battle header's title (default: 'FINAL BOSS · ' + the name up to a comma)
 //   army(stage)  -> the whole enemy army for the 3-3 boss node, boss card included, DEMONS ONLY, in RN.enemyArmy's format:
 //                   [{ card: { id, kind: 'unit', tier, boss?, uid }, x?, y? }] (the boss: boss: true, uid: 'boss', x 585, y 146)
 //   army2()      -> the army when the game is reloaded mid-phase-2 (just the second form and a small escort, demons only)
@@ -118,6 +118,7 @@
   //     cin = { t, x, y, w, h, snap } (snap: the box as it was on screen, a canvas, or null); draw paints the whole screen
   //     layer over the battle (the box is no longer drawn by the scene while the cinematic runs)
   //   drawWorld(c, t, ctl, B)    (optional) extra world drawing; return true to replace the husk and column entirely
+  //   fallen(B, s)               (optional) the false victory is in: what the save must keep of phase 1 for his last form
   //   label                      ('Continue to accolades')
   // }
   // ===================================================================================================================
@@ -135,7 +136,7 @@
     ctl.onFinish = (won) => {
       const B = getB();
       if (won && ctl.stage === 1 && B) {
-        s[PK] = 2; s.inBattle = s.node;
+        s[PK] = 2; s.inBattle = s.node; if (spec.fallen) spec.fallen(B, s);
         let rows = []; try { rows = B.statRows ? B.statRows() : []; } catch (e) { rows = []; }
         s[P1K] = { kills: B.units.filter((u) => u.team === 1 && !u.alive).length, lost: B.units.filter((u) => u.team === 0 && !u.summoned && !u.alive).length,
           rows: rows.filter((r) => r.team === 0).map((r) => ({ team: 0, spell: r.spell, dmg: r.dmg || 0, tank: r.tank || 0, heal: r.heal || 0, card: r.card ? { uid: r.card.uid } : null, id: r.id, tier: r.tier, summoned: r.summoned, key: r.key })) };
@@ -253,7 +254,7 @@
   };
 
   // ===================================================================================================================
-  // THE VOLUME RENDERER (as Orcus's): capsules and ellipsoids with a depth and a normal; shade() lights each pixel through
+  // THE VOLUME RENDERER: capsules and ellipsoids with a depth and a normal; shade() lights each pixel through
   // the boss's own material callback, then outlines where one volume passes in front of another.
   //   const V = G.FinalBoss.vol(PW, PH, k);  V.cap(A, B, ra, rb, z0, mat, dark) / V.ell(C, rx, ry, rot, z0, mat, dark, rz)
   //   V.shade(imageData, (i, x, y, b, m) => [r, g, b] | null, { lx, ly, lz, outline: [6, 8, 6], depth: 5 })
@@ -315,4 +316,77 @@
   FB.ease = ease; FB.clamp01 = clamp01; FB.rgba = rgba; FB.rgb = rgb;
 
   G.FinalBoss = FB;
+
+  // ===================================================================================================================
+  // SCULPTED VOLUMES for the bosses' side views: their layers, their light, and small helpers
+  // ===================================================================================================================
+  const A = G.Art;
+  // ---------- the volume bosses' layers for the turning views ----------
+  // Their bodies are lit pixel by pixel in one go, so what a part hides is never painted. This keeps every volume under its
+  // part's name (at) and, only while a frame's layers are being noted, paints the parts one by one: what shows takes the
+  // finished pixel, what is hidden its plain ramp. Drawing the frame itself is untouched.
+  G.volLayers = (g, PW, PH, k) => {
+    const list = [], own = []; let cur = null;
+    const L = {
+      at(name, o) { cur = { name, o: o || {}, calls: [] }; list.push(cur); },
+      wrap: (f, kind) => (...a) => { const p = f(...a); own[p] = list.length - 1; cur.calls.push([kind, a]); return p; }, // kind: 'cap' | 'ell'
+      sheet(part, z, col) { own[part] = list.length - 1; cur.calls.push(['sheet', z, col]); }, // a flat painted shape at depth z; col(i): its colour, or null
+      paint(img, MAT, PART, ramp) { let on = false; A.part(g, null, { get noted() { on = true; return 1; } }); if (!on) return; // (nobody is noting layers)
+        const V = G.FinalBoss.vol(PW, PH, k), N = PW * PH, D = img.data, C = new Array(N), n = Math.hypot(0.48, 0.72, 0.5), lx = -0.48 / n, ly = -0.72 / n, lz = 0.5 / n;
+        list.forEach((q, qi) => { if (!q.calls.length) return; V.DEP.fill(-1e9); V.MAT.fill(0);
+          for (const [kind, a, col] of q.calls) { if (kind !== 'sheet') { V[kind](...a); continue; } for (let i = 0; i < N; i++) { const c = a > V.DEP[i] && col(i); if (c) { V.put(i, a, 0, 0, 1, 0, 0, 255, 0, 0); C[i] = c; } } }
+          const out = new ImageData(PW, PH), O = out.data;
+          for (let i = 0; i < N; i++) { const m = V.MAT[i]; if (!m) continue; const j = i * 4, w = MAT[i] ? own[PART[i]] : D[j + 3] > 60 ? 0 : -1; if (w >= 0 && w < qi) continue; // (what shows here is painted earlier: it must stay on top)
+            const up = q.o.lift || 0, tone = (dk) => ramp(m, Math.max(0, 0.06 + 0.98 * Math.max(0, V.NX[i] * lx + V.NY[i] * ly + V.NZ[i] * lz) - V.DARK[i] * dk)); // (lift: a far limb, dark in the side view, takes some of the light back as he turns)
+            let c = w === qi ? [D[j], D[j + 1], D[j + 2]] : m === 255 ? C[i] : tone(1 - up); if (up && w === qi && m !== 255) { const t = tone(0); c = [c[0] + (t[0] - c[0]) * up, c[1] + (t[1] - c[1]) * up, c[2] + (t[2] - c[2]) * up]; } O[j] = c[0]; O[j + 1] = c[1]; O[j + 2] = c[2]; O[j + 3] = 255; }
+          g.clearRect(0, 0, PW, PH); A.part(g, q.name, q.o); g.putImageData(out, 0, 0); A.part(g, null); });
+        g.clearRect(0, 0, PW, PH); A.part(g, null); } };
+    return L; };
+  // ---------- the bosses' sculpting light ----------
+  // Takes a G.FinalBoss.vol full of volumes and lights it like one carved figure: volumes of one group (o.grp[part]) melt
+  // into each other as muscles do under a hide; hollows darken where something stands beside them; whatever is in front
+  // throws its shadow away from the light (upper left, toward you). fn(i, x, y, b, m) picks a pixel's colour from b (0..1),
+  // with the melted normals in V.NX/NY/NZ and the cast shadow in V.SH; volumes that pass in front get a dark contour.
+  G.volShade = (V, img, fn, o = {}) => {
+    const { PW, PH, N, k, DEP, NX, NY, NZ, MAT, PART, DARK } = V, grp = o.grp || [], D = img.data;
+    const LX = -0.5, LY = -0.68, LZ = 0.54, LL = Math.hypot(LX, LY, LZ), lx = LX / LL, ly = LY / LL, lz = LZ / LL, hl = Math.hypot(lx, ly), dx = lx / hl, dy = ly / hl, rise = lz / hl;
+    // work inside the figure's own box, with each pixel's group at hand
+    const GP = new Uint8Array(N); let X0 = PW, X1 = -1, Y0 = PH, Y1 = -1; for (let i = 0; i < N; i++) if (MAT[i]) { const x = i % PW, y = (i / PW) | 0; if (x < X0) X0 = x; if (x > X1) X1 = x; if (y < Y0) Y0 = y; if (y > Y1) Y1 = y; GP[i] = grp[PART[i]] || 0; }
+    const x0 = Math.max(1, X0), x1 = Math.min(PW - 2, X1), y0 = Math.max(1, Y0), y1 = Math.min(PH - 2, Y1);
+    // melt: the depth evens out inside a group (never across a big step), and the slope of that gives the soft normals
+    const lim = (o.melt || 4) * k; let A0 = DEP.slice(), B0 = DEP.slice();
+    for (let pass = 0; pass < (o.passes || 4); pass++) {
+      for (let y = y0; y <= y1; y++) for (let i = y * PW + x0, e = y * PW + x1; i <= e; i++) { const g = GP[i]; if (!g) continue; const c = A0[i]; let s = c * 2, n = 2, v;
+        if (GP[i - 1] === g && (v = A0[i - 1]) - c < lim && c - v < lim) { s += v; n++; } if (GP[i + 1] === g && (v = A0[i + 1]) - c < lim && c - v < lim) { s += v; n++; }
+        if (GP[i - PW] === g && (v = A0[i - PW]) - c < lim && c - v < lim) { s += v; n++; } if (GP[i + PW] === g && (v = A0[i + PW]) - c < lim && c - v < lim) { s += v; n++; } B0[i] = s / n; }
+      const t = A0; A0 = B0; B0 = t; }
+    const mixW = o.soft == null ? 0.7 : o.soft;
+    for (let y = y0; y <= y1; y++) for (let i = y * PW + x0, e = y * PW + x1; i <= e; i++) { const g = GP[i]; if (!g) continue; const c = A0[i];
+      const near = (j) => GP[j] === g && Math.abs(A0[j] - c) < lim, l = near(i - 1), r = near(i + 1), u = near(i - PW), d = near(i + PW);
+      const gx = l && r ? (A0[i + 1] - A0[i - 1]) / 2 : r ? A0[i + 1] - c : l ? c - A0[i - 1] : 0, gy = u && d ? (A0[i + PW] - A0[i - PW]) / 2 : d ? A0[i + PW] - c : u ? c - A0[i - PW] : 0;
+      const q = Math.sqrt(gx * gx + gy * gy + 1), w = mixW * Math.max(0, Math.min(1, (NZ[i] - 0.12) / 0.4)), ax = NX[i] * (1 - w) - (gx / q) * w, ay = NY[i] * (1 - w) - (gy / q) * w, az = NZ[i] * (1 - w) + w / q, L = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
+      NX[i] = ax / L; NY[i] = ay / L; NZ[i] = az / L; }
+    const SH = (V.SH = new Float32Array(N)), ring = [], ray = []; for (const r of [1.6, 3.6, 6.5]) for (let a = 0; a < 8; a++) ring.push([Math.round(Math.cos(a * 0.7854 + r) * r * k), Math.round(Math.sin(a * 0.7854 + r) * r * k), r * k]);
+    const RN = ring.length, reach = Math.round((o.reach || 20) * k), ao = o.ao == null ? 0.5 : o.ao, shK = o.shadow == null ? 0.55 : o.shadow; for (let s = 2; s <= reach; s++) ray.push([Math.round(dx * s), Math.round(dy * s), s * rise + 1.2 * k]);
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const i = y * PW + x, m = MAT[i]; if (!m) continue; const z = DEP[i];
+      let occ = 0; for (let j = 0; j < RN; j++) { const q = ring[j], X = x + q[0], Y = y + q[1]; if (X < X0 || Y < Y0 || X > X1 || Y > Y1) continue; const v = (DEP[Y * PW + X] - z) / q[2] - 0.35; if (v > 0) occ += v < 1 ? v : 1; } // (nothing there: far behind)
+      let sh = 0; for (let j = 0; j < ray.length && sh < 1; j++) { const q = ray[j], X = x + q[0], Y = y + q[1]; if (X < X0 || Y < Y0) break; const v = (DEP[Y * PW + X] - z - q[2]) / (3.2 * k); if (v > sh) sh = v < 1 ? v : 1; }
+      SH[i] = sh; let b = 0.1 + 0.92 * Math.max(0, NX[i] * lx + NY[i] * ly + NZ[i] * lz) * (1 - shK * sh) - (occ / RN) * ao * 2 - DARK[i];
+      b += (((x + y) & 1) - 0.5) * 0.022;
+      const col = fn(i, x, y, b, m); if (!col) continue; const q = i * 4; D[q] = col[0]; D[q + 1] = col[1]; D[q + 2] = col[2]; D[q + 3] = 255; }
+    const OL = o.outline || [8, 7, 9], dz = (o.depth || 4.5) * k, dg = (o.depthIn || 7) * k;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * PW + x; if (!MAT[i]) continue; const z = DEP[i], p = PART[i], g = GP[i];
+      for (let s = 0; s < 4; s++) { const j = s === 0 ? i - 1 : s === 1 ? i + 1 : s === 2 ? i - PW : i + PW; if (MAT[j] && PART[j] !== p && DEP[j] - z > (g && GP[j] === g ? dg : dz)) { const q = i * 4; for (let c = 0; c < 3; c++) D[q + c] = OL[c] + (D[q + c] - OL[c]) * 0.16; break; } } }
+    return img; };
+  // a tone from a ramp of colours, in half steps between them
+  G.volRamp = (cols, b) => { const n = cols.length - 1, t = Math.round(Math.max(0, Math.min(1, b)) * n * 2) / 2, i = Math.min(n - 1, Math.floor(t)), f = t - i, a = cols[i], c = cols[i + 1]; return f ? [a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f, a[2] + (c[2] - a[2]) * f] : i + f >= n ? c : a; };
+  // volumes strung along a path: pts [x, y], radii, depths (each a list as long as pts)
+  G.volChain = (cap, pts, rad, z, mat, dark) => { for (let i = 0; i < pts.length - 1; i++) cap(pts[i], pts[i + 1], rad[i], rad[i + 1], z[i], mat, dark); };
+  G.volCurve = (a, c, b, n) => { const o = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; o.push([a[0] * u * u + 2 * c[0] * u * t + b[0] * t * t, a[1] * u * u + 2 * c[1] * u * t + b[1] * t * t]); } return o; };
+  // a flat face of something hewn or forged, painted into the volume with one normal: poly in drawing units
+  G.volFacet = (V, LAY, poly, z, n, mat, dark, col) => { const { PW, PH, N, k } = V, [c, g] = A.canvas(PW, PH); g.fillStyle = '#fff'; g.beginPath(); poly.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k))); g.closePath(); g.fill();
+    let x0 = PW, x1 = 0, y0 = PH, y1 = 0; for (const [x, y] of poly) { x0 = Math.min(x0, x * k - 1); x1 = Math.max(x1, x * k + 2); y0 = Math.min(y0, y * k - 1); y1 = Math.max(y1, y * k + 2); } x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(PW, Math.ceil(x1)); y1 = Math.min(PH, Math.ceil(y1)); const w = x1 - x0, h = y1 - y0, part = ++V.n, zz = z * k; if (w < 1 || h < 1) return part;
+    const md = g.getImageData(x0, y0, w, h).data, on = (i) => { const x = (i % PW) - x0, y = Math.floor(i / PW) - y0; return x >= 0 && y >= 0 && x < w && y < h && md[(y * w + x) * 4 + 3] > 110; }, L = Math.hypot(...n) || 1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (md[(y * w + x) * 4 + 3] > 110) { const i = (y + y0) * PW + x + x0; V.put(i, zz, n[0] / L, n[1] / L, n[2] / L, x, y, mat, part, dark || 0); }
+    LAY.sheet(part, zz, (i) => on(i) && col); return part; };
 })();

@@ -14,7 +14,7 @@
   const A = G.Art, K = G.SCALE, FB = G.FinalBoss;
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const EMBER = '#ffb040', MAGMA = '#f0701a', MAGMA_D = '#a8300a', WHITE = '#fff6d8', ASH = '#3a2c28';
-  // balance (the js/finalboss.js tests: about 83% of strong late armies beat phase 1 and 50% beat him for good, as Orcus)
+  // balance (the js/finalboss.js tests: about 83% of strong late armies beat phase 1 and 50% beat him for good)
   const TUNE = { budget: 0.32, hp2: 0.52, atk2: 0.55 }; // (v0.9.33, teams of 22 instead of 30: was 0.9 / 0.9) v0.9.17 (BALANCE-LEAD): phase 2 eased after the legendary/mythic health cuts (was 1.1 / 1.05)
   G.ART_SHRINK = G.ART_SHRINK || {};
   G.ART_SHRINK.vharzul = G.ART_SHRINK.vharzul || [0.77, 0.77, 0.77];
@@ -37,7 +37,7 @@
   const addFlavor = () => { const F = G.FLAVOR && G.FLAVOR.u; if (!F) return;
     if (!F.vharzul) F.vharzul = 'He forged his own throne. Then he forged the mountain to put it on.';
     if (!F.vharzul_reforged) F.vharzul_reforged = 'Every time you break him, the metal comes back harder.'; };
-  const VOICE = { f: 56, rng: 2, cps: 4.5, w: ['sawtooth', 'square'], fm: 0.62, q: 4, rasp: 0.75, growl: 24, verb: 0.45, glide: -2.5, vib: 0.2, vol: 1.4, gap: 0.14, fall: 3 }; // a furnace roar: lower, slower and rougher than Orcus
+  const VOICE = { f: 56, rng: 2, cps: 4.5, w: ['sawtooth', 'square'], fm: 0.62, q: 4, rasp: 0.75, growl: 24, verb: 0.45, glide: -2.5, vib: 0.2, vol: 1.4, gap: 0.14, fall: 3 }; // a furnace roar: low, slow and rough
   const addVoice = () => { if (G.Voice && G.Voice.cast && !G.Voice.cast.vharzul) G.Voice.cast.vharzul = VOICE; };
   if (typeof window !== 'undefined') window.addEventListener('load', () => { addFlavor(); addVoice(); });
 
@@ -75,7 +75,7 @@
     if (!G.UNITS.cerberus || (u._cerb && u._cerb.alive) || u._cerbUsed) return false;
     const x = u.x + u.face * (u.rad + 36), y = u.y + (u.y < (api.T && api.T.H ? api.T.H / 2 : 140) ? 18 : -18);
     const d = api.summon(u, 'cerberus', tier, x, y, {}); if (!d) return false;
-    d.maxhp *= 1.3; d.hp = d.maxhp; // (as strong as Orcus's pit fiend)
+    d.maxhp *= 1.3; d.hp = d.maxhp;
     u._cerb = d; u._cerbUsed = true;
     api.FX.ring(x, y, 46, MAGMA); api.FX.ring(x, y, 30, EMBER); api.FX.dust(x, y, 30); if (api.T && api.T.crater) api.T.crater(x, y, 14);
     embers(api, x, y, 4, 30, MAGMA, 60); api.text(x, y - 70, 'CERBERUS, TO ME!', EMBER, 1.5); api.S.play('roar'); api.B.shake = Math.max(api.B.shake || 0, 9);
@@ -141,7 +141,7 @@
   };
 
   // ======================================================================================
-  // ART: Vharzul (and Reforged). The volume renderer of js/finalboss.js, lit by G.volShade (js/units/orcus.js) from the top
+  // ART: Vharzul (and Reforged). The volume renderer of js/finalboss.js, lit by G.volShade (js/finalboss.js) from the top
   // left, a warm bounce from the magma below. His skin is plates of volcanic glass (cut flat, each tilted its own way) with
   // glowing seams between them; in his second form half the plates are gone and the magma beneath shows, flowing.
   // ======================================================================================

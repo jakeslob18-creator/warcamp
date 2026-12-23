@@ -274,14 +274,17 @@ G.flavorOf = (it) => {
   const spell = it.spell || it.kind === 'spell';
   return (spell ? G.FLAVOR.s[it.id] : G.FLAVOR.u[it.id]) || null;
 };
+// never to be taken for a rule: always in italics, in bronze (what a card does is cream), and, under a description (o.rule), below a small
+// ornamental line of its own
 // draws a flavor line centred at (cx, y), wrapped to maxW (at most `lines` lines), in the size of every other sentence (js/pixfont.js
 // G.bodyPx); it shrinks, but never under what it was (o.min, o.size), before giving up and ellipsizing. o.dry: only measured. -> the y below the text
 G.flavorText = (c, s, cx, y, maxW, o = {}) => {
   if (!s) return y;
-  const lines = o.lines || 2, col = o.col || '#d8c8a0', f = G.proseFit(c, s, maxW, { size: o.z || G.bodyPx('body', o.size || 10), was: o.min || o.size || 8, lines }), size = f.z; let out = f.L;
+  const lines = o.lines || 2, col = o.col || '#d3a56c', f = G.proseFit(c, s, maxW, { size: o.z || G.bodyPx('body', o.size || 10), was: o.min || o.size || 8, lines }), size = f.z; let out = f.L;
   if (out.length > lines) { out = out.slice(0, lines); out[lines - 1] = out[lines - 1].replace(/\s*\S*$/, '') + '\u2026'; }
   c.font = `italic 600 ${size}px ${G.FONT}`; c.textAlign = o.align || 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  const lh = size * 1.2; if (o.dry) return y + out.length * lh;
+  const lh = size * 1.2, RH = o.rule ? 8 : 0; if (o.dry) return y + RH + out.length * lh;
+  if (o.rule) { const rw = Math.min(maxW, 92), x0 = c.textAlign === 'left' ? cx : cx - rw / 2, q = 1 / (G.S || 2), ry = Math.round((y - size * 0.6 + 2) / q) * q, mid = x0 + rw / 2; c.save(); c.fillStyle = '#8a6238'; c.fillRect(x0, ry, rw / 2 - 6, 1); c.fillRect(mid + 6, ry, rw / 2 - 6, 1); c.fillStyle = '#d3a56c'; for (let i = -2; i <= 2; i++) c.fillRect(mid + i - 0.5, ry + 0.5 - (2.5 - Math.abs(i)), 1, 5 - 2 * Math.abs(i)); c.restore(); y += RH; }
   out.forEach((l, i) => { const yy = y + i * lh; c.strokeStyle = '#140c10'; c.lineWidth = Math.max(2, size / 3.5); c.strokeText(l, cx, yy); c.fillStyle = col; c.fillText(l, cx, yy); });
   return y + out.length * lh;
 };

@@ -683,6 +683,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
     elf_eagleknight_foot: { z: 3 },
     wyvern_rider_orc: { z: 2.5 },
     kraken_tentacle: { x: -6, y: -8 },
+    miasmar: { z: 1.5, x: 9, y: 0 }, miasmar2: { z: 1.4, x: 5, y: 2 }, // (the whole beak; the maw with the crown of thorns)
     pl_gorge: { z: 1.25, y: 6 },
     pl_mound: { z: 1.75, y: -2 },
     beast_chimera: { z: 1.6, x: [-13, -13, -14], y: [-9, -10, -10] }, // (all three heads)
@@ -803,7 +804,9 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
     // highlights go down before the frame and follow its silhouette: the frame covers their inner half, so none ever
     // crosses the border (a pulsing rarity halo, a coloured ring, the selected card's white outline)
     if (o.halo) { c.save(); c.globalAlpha *= Math.max(0, 0.45 + Math.sin(G.time * 5) * 0.3); c.shadowColor = o.halo; c.shadowBlur = 6 * (G.S || 2); c.strokeStyle = o.halo; c.lineWidth = 5; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
-    if (o.ring) { c.save(); c.globalAlpha *= o.ringA == null ? 1 : Math.max(0, Math.min(1, o.ringA)); c.strokeStyle = o.ring; c.lineWidth = o.sel ? 10 : 6.5; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
+    // a card that says EVOLVE(S) glows green all round: a soft wide band and a bright one inside it, breathing slowly
+    if (o.evolve || (o.label && /^evolve/i.test(o.label))) { const a = 0.5 + 0.5 * Math.sin(G.time * 3.6), k = o.sel ? 4 : 0; c.save(); c.lineJoin = 'round'; c.strokeStyle = '#35e65c'; const A = c.globalAlpha; c.globalAlpha = A * (0.22 + 0.2 * a); c.lineWidth = 12 + k; c.stroke(fr.sil); c.globalAlpha = A * (0.82 + 0.18 * a); c.strokeStyle = '#5dff7c'; c.lineWidth = 6.5 + k; c.stroke(fr.sil); c.restore(); }
+    else if (o.ring) { c.save(); c.globalAlpha *= o.ringA == null ? 1 : Math.max(0, Math.min(1, o.ringA)); c.strokeStyle = o.ring; c.lineWidth = o.sel ? 10 : 6.5; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
     if (o.sel) { c.save(); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
     // the cached frame on top; the art shows through its openings
     blitFrame(c, o.dim ? dimOf(fr) : fr, 0, 0);

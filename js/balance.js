@@ -80,7 +80,7 @@
     blue_dragon: { hp: 255, atk: 44, armor: 50, tierMul: [1, 1.5, 2.66], tierArmor: [0.52, 0.8, 1], tierHp: [1, 0.95, 1.368] },
     black_dragon: { hp: 255, atk: 47, armor: 50, tierMul: [1, 1.5, 2.884], tierArmor: [0.52, 0.8, 1], tierHp: [1, 0.95, 1.262] },
     goblin_king: { hp: 380, atk: 26.5, armor: 25, tierMul: [1, 1.48, 2.2], tierHp: undefined },
-    colossus: { hp: 424, atk: 30, armor: 55, tierMul: [1, 1.714, 2.7], tierArmor: [1, 1.05, 1.1], tierHp: undefined },
+    colossus: { hp: 424, atk: 30, armor: 55, tierMul: [1, 1.714, 2.7], tierArmor: [1, 1.05, 60 / 55], tierHp: undefined },
     ent: { hp: 420, atk: 32, armor: 35, tierMul: [1, 1.7, 2.75], tierHp: undefined },
     storm_giant: { hp: 413, atk: 27.4, armor: 25, tierMul: [1, 1.777, 2.85], tierHp: undefined },
     planetar: { hp: 369, atk: 12.8, armor: 35, tierMul: [1, 1.588, 2.4], tierHp: undefined },
@@ -141,8 +141,8 @@
     goblin_moneylender: { hp: 72, atk: 11.5, tierMul: [1, 1.6, 2.7] },
     coin_baron: { hp: 240, atk: 20, tierMul: [1, 1.6, 2.7] },
     coinheart_golem: { hp: 450, atk: 31, armor: 35, tierMul: [1, 1.6, 2.7] },
-    // the final bosses' first forms (v0.9.33, for teams of 22 instead of 30: Orcus and Vharzul were 1500 / 58, Vexhara 1900 / 62)
-    orcus: { hp: 1000, atk: 41 },
+    // the final bosses' first forms (v0.9.33, for teams of 22 instead of 30: they were 1500 / 58, Vexhara 1900 / 62)
+    miasmar: { hp: 1300, atk: 42 },
     vharzul: { hp: 1050, atk: 44 },
     chain_queen: { hp: 1350, atk: 46 },
     chain_queen2: { hp: 760, atk: 39 }, // (v0.9.33, teams of 22 instead of 30: was 1230 / 60)

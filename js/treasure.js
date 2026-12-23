@@ -211,32 +211,29 @@
   };
 
   // ---------- what a node holds: rolled once per node ----------
-  const unitPool = (rar) => Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly);
   const rollRar = (R, mode) => { const w = RN.rarityOdds(mode), tot = w.reduce((a, b) => a + b, 0); let y = R() * tot; for (let i = 0; i < w.length; i++) { if (y < w[i]) return G.RARITIES[i].id; y -= w[i]; } return 'common'; };
   const rollUnits = (R, n, mode) => { const out = []; let g = 0;
-    while (out.length < n && g++ < 60) { let r = rollRar(R, mode), k = G.RAR[r].idx, pool = unitPool(r); while (!pool.length && k > 0) pool = unitPool(G.RARITIES[--k].id);
-      const d = pool[Math.floor(R() * pool.length)]; if (d && !out.some((o) => o.id === d.id)) out.push({ id: d.id, kind: 'unit', tier: 1 }); }
+    while (out.length < n && g++ < 60) { const cd = RN.foundUnit(R, { mode }); if (!out.some((o) => o.id === cd.id)) out.push(cd); }
     return out; };
   const rollSpells = (R, n) => { const out = []; let g = 0; while (out.length < n && g++ < 60) { const r = rollRar(R, 'special'), pool = Object.values(G.SPELLS).filter((d) => d.rarity === r), d = pool[Math.floor(R() * pool.length)]; if (d && !out.some((o) => o.id === d.id)) out.push({ id: d.id, kind: 'spell', tier: 1 }); } return out; };
-  const rollGem = (R, best, prism) => { if (R() < prism) return 'prismatic'; let r = rollRar(R); if (best) { const r2 = rollRar(R); if (G.RAR[r2].idx > G.RAR[r].idx) r = r2; } return r === 'mythic' ? 'legendary' : r; };
   function roll(node) {
     const s = RN.s, R = rngFor('treasure:' + node.id), kind = node.type === 'trove' ? 'trove' : R() < T.trove ? 'trove' : 'chest', w = world(), st = s.stage | 0, map = RN.has('treasuremap'); // (older saves may hold a 'trove' node)
     const t = { node: node.id, stage: st, kind, trap: R() < (RN.luck ? RN.luck(T.trap[kind], false) : T.trap[kind]), phase: 'closed', open: [], prizes: [], taken: false, paid: false };
     if (kind === 'chest') { // one modest prize
       const x = R();
       if (x < 0.48) t.prizes.push({ type: 'gold', amount: 8 + Math.floor(R() * 6) + 2 * w + (map ? 6 : 0) });
-      else if (x < 0.48 + G.GEMS.chest) t.prizes.push({ type: 'gem', rarity: rollGem(R, false, 0.06), extra: map ? 4 : 0 });
+      else if (x < 0.48 + G.GEMS.chest) t.prizes.push({ type: 'gem', rarity: G.rollGem('found', R), extra: map ? 4 : 0 });
       else t.prizes.push({ type: 'cards', cards: rollUnits(R, 2), extra: map ? 4 : 0 });
     } else { // a trove: three chests, three prizes
       t.prizes.push({ type: 'gold', amount: 14 + Math.floor(R() * 9) + 3 * w + (map ? 6 : 0) });
-      if (R() < G.GEMS.trove) t.prizes.push({ type: 'gem', rarity: rollGem(R, true, 0.1) }); else t.prizes.push({ type: 'cards', cards: rollSpells(R, 3) }); // (a gem, or more often old scrolls: a spell to learn)
+      if (R() < G.GEMS.trove) t.prizes.push({ type: 'gem', rarity: G.rollGem('trove', R) }); else t.prizes.push({ type: 'cards', cards: rollSpells(R, 3) }); // (a gem, or more often old scrolls: a spell to learn)
       t.prizes.push({ type: 'cards', cards: rollUnits(R, 3, 'special') });
       for (let i = 2; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [t.prizes[i], t.prizes[j]] = [t.prizes[j], t.prizes[i]]; } // which chest holds what
     }
     // the hoard, if it bites: a lone mimic's is the classic mimic hoard; a swarm's is half as much gold again, plus a gem and a 4th card
-    const swarm = kind === 'trove', rid = RN.pickRelic([], R), relics = rid ? [rid] : [], gemR = G.tameRarity ? G.tameRarity(st) : 'rare';
+    const swarm = kind === 'trove', rid = RN.pickRelic([], R), relics = rid ? [rid] : [], gemR = () => G.rollGem('hoard', R);
     t.hoard = { gold: (swarm ? 3 * (12 + Math.floor(R() * 8)) + 4 * st : 2 * (8 + Math.floor(R() * 10)) + 3 * st) + (map ? 8 : 0), // a swarm's purse never comes up short of a lone mimic's relic: relics.length ? relics[Math.floor(R() * relics.length)] : null,
-      gems: swarm ? [gemR, gemR] : [gemR], cards: rollUnits(R, swarm ? 4 : 3, 'special') }; // (the first gem stands in for the relic once you own them all)
+      gems: swarm ? [gemR(), gemR()] : [gemR()], cards: rollUnits(R, swarm ? 4 : 3, 'special') }; // (the first gem stands in for the relic once you own them all)
     return t;
   }
   const here = () => { const s = RN.s, t = s && s.treasure; return t && t.node === s.node && t.stage === s.stage ? t : null; };

@@ -56,7 +56,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   const AMB = kind === 'ambush' && !keep && G.Ambush ? G.Ambush.make({ enemies, FW, FH, ZX }) : null; // ambush: hides the war party, then springs it (js/ambush.js)
   const SEAK = G.Sea && G.Sea.kinds && G.Sea.kinds[kind] ? kind : null; // a fight at sea, on the ship's deck (js/sea.js)
   const SCENE = !SEAK && G.sceneFor ? G.sceneFor(kind, enemies, s.stage) : null; // what stands on the enemy's side: their camp, a beast den, the boss's castle (js/scenery.js)
-  const ORC = G.FinalBoss && !keep ? G.FinalBoss.scene(kind, s, () => B, () => { res = null; phase = 'fight'; view = false; }) : null; // the final boss the run drew and his false victory (js/finalboss.js, js/units/orcus.js and friends)
+  const ORC = G.FinalBoss && !keep ? G.FinalBoss.scene(kind, s, () => B, () => { res = null; phase = 'fight'; view = false; }) : null; // the final boss the run drew and his false victory (js/finalboss.js, js/units/miasmar.js and friends)
   G.setMusic(kind === 'boss' ? (s.stage >= G.BIOMES.length - 1 ? 'final' : 'boss') : 'battle' + G.world());
   let placed = [], B = null, phase = 'deploy', speed = G.battleSpeed(), paused = false, // speed carries over from the last fight (and across sessions)
        spellSel = null, spellDrag = null, used = new Set(), res = null, ghost = null,
@@ -118,7 +118,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     build(); G.Sfx.play('place');
   }
   function startDrag(card, from) { // from: null (hand) or the placed entry being moved
-    G.input.drag = {
+    G.input.drag = { keep: true, // (js/core.js: neither a slow start nor a second finger takes the card away)
       move: (x, y) => { ghost = { card, x, y }; },
       drop: (x, y, moved) => {
         ghost = null;
@@ -134,17 +134,17 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // the battlefield and casts it where it's let go. Let go back over the bar (or off the field) and nothing is spent
   function spellPress(sp) {
     if (used.has(sp.uid) || B.over) return;
-    G.input.drag = {
+    G.input.drag = { keep: true,
       move: (x, y) => { if (!G.input.moved) return; if (!spellDrag) { spellSel = null; G.Sfx.play('cardSelect'); } spellDrag = { sp, x, y }; },
       drop: (x, y, moved) => { const d = spellDrag; spellDrag = null;
         if (!moved || !d) { spellSel = spellSel === sp ? null : sp; G.Sfx.play('cardSelect'); return; } // a tap
-        if (y < BT && !B.over && !used.has(sp.uid)) { const [wx, wy] = toWorld(x, y); B.castSpell(sp.id, wx, wy, sp.tier || 1, B._echo === sp.uid); spent(sp); }
+        if (y < BT && !B.over && !used.has(sp.uid)) { const [wx, wy] = toWorld(x, Math.max(24, y)); /* (over the title: at the field's upper edge) */ B.castSpell(sp.id, wx, wy, sp.tier || 1, B._echo === sp.uid); spent(sp); }
         else G.Sfx.play('card'); }, // dropped back on the bar: cancelled
       cancel: () => { spellDrag = null; },
     };
   }
   // a press that only becomes a drag once the pointer moves; holding still shows details instead
-  function pending(start) { const me = { move: (x, y) => { if (!G.input.moved) return; if (G.input.drag === me) G.input.drag = null; start(); const d = G.input.drag; if (d && d !== me && d.move) d.move(x, y); }, drop: () => {}, cancel: () => {} }; G.input.drag = me; } // (start may find nothing to drag any more: a spell already used, the fight over)
+  function pending(start, tap) { const me = { keep: true, move: (x, y) => { if (!G.input.moved) return; if (G.input.drag === me) G.input.drag = null; start(); const d = G.input.drag; if (d && d !== me && d.move) d.move(x, y); }, drop: (x, y, moved) => { if (!moved && tap) tap(); }, cancel: () => {} }; G.input.drag = me; } // (start may find nothing to drag any more: a spell already used, the fight over)
   // every unit on the field gets its own pressable box sized to its sprite (press-and-hold or hover shows its details)
   function fieldHits() {
     const z = cam.z, list = B.units.filter((u) => u.alive && u.spr && u.gone !== 'lurk').sort((a, b) => a.y - b.y); // front-most units registered last, so they win
@@ -340,7 +340,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
 
     // your units and your spells lie in the box; where the gem pouch is at Snik's stand the controls
     const CW = 172, hand = inHand(); tray(c, t, hand.map((cd) => ({ cd, dim: cost() + RN.costIn(cd) > RN.teamMax(), away: ghost && ghost.card === cd, down: () => pending(() => { G.Sfx.play('cardSelect'); startDrag(cd, null); }) })),
-      s.spells.map((cd) => ({ cd, down: () => pending(() => {}), click: () => { G.Sfx.play('cardSelect'); G.toast('Spells are cast once the fight has begun', '#d8c8ff'); } })), CW, `UNITS ${hand.length}`, `SPELLS ${s.spells.length}`);
+      s.spells.map((cd) => ({ cd, down: () => pending(() => {}, () => { G.Sfx.play('cardSelect'); G.toast('Spells are cast once the fight has begun', '#d8c8ff'); }) })), CW, `UNITS ${hand.length}`, `SPELLS ${s.spells.length}`);
     if (!hand.length) G.txt(c, placed.length ? 'All units deployed' : 'No units! Visit a shop.', 16, TY + TCH / 2, placed.length ? '#f0c0b8' : '#ff9a9a', G.bodyPx('body', 12));
     // team size, payout preview, buttons
     // team size: a framed counter with a banner, TEAM and a big used / max number; gold when the team is full, and it
@@ -697,7 +697,7 @@ G.ShopArt = (() => {
   }
   // ---- the roof of his wagon: one great cloth drawn over bent timbers, gathered and bound at both ends and sagging between them, long soft
   // folds running its length, a braided hem with a fringe. Under its front corner hangs the lantern, over Snik his carved name board. Pixel art
-  // at 1 px per game px (G.Pix, js/backs.js), painted once per size; the wind goes through the cloth as slow ripples. ----
+  // at 1 px per game px (G.Pix, js/backs.js), painted once per size; a breath of wind goes through the cloth. ----
   const RAMPS = { n: { cloth: ['#2c0c10', '#5a171a', '#8c2a26', '#b4463a', '#d87a5c'], cuff: ['#6a4210', '#a06c1e', '#cf9a34', '#efc65c', '#fff0b4'], wood: ['#1e100a', '#3a2216', '#5c3a22', '#805632', '#a87a48'], board: ['#2a180c', '#4a2c18', '#6a4226', '#875832', '#a8743e'], iron: ['#15131a', '#2c2c36', '#4c4e5a', '#7c808e', '#b8bcc8'], glass: ['#a84a10', '#f08a20', '#ffc850', '#fff4c0'], ink: '#ffd86a' },
     e: { cloth: ['#1c0c2c', '#381a52', '#562c7a', '#7848a2', '#a67ad0'], cuff: ['#6a4210', '#a06c1e', '#cf9a34', '#efc65c', '#fff0b4'], wood: ['#180c20', '#2c1838', '#442a54', '#5e3e72', '#8260a0'], board: ['#241030', '#3a1e4c', '#543068', '#6e4486', '#8e62a8'], iron: ['#3a2408', '#6e4810', '#a87820', '#e0b040', '#fff0b0'], glass: ['#6a2a9a', '#b070e8', '#e8b8ff', '#fff0ff'], ink: '#ffd86a' } };
   const roofCv = new Map(), kept = (key, f) => { let v = roofCv.get(key); if (!v) { if (roofCv.size > 16) roofCv.clear(); roofCv.set(key, (v = f())); } return v; };
@@ -724,10 +724,10 @@ G.ShopArt = (() => {
     for (let y = 0; y < h; y++) { const k = Math.max(0, 1 - y / 34), off = Math.round(4 * k * k); for (let i = 0; i < 7; i++) p.set(1 + i + off, y, dith(wd, cl01([0.72, 0.5, 0.3][(i / 7 * 3) | 0] + (i === 0 ? 0.2 : i === 2 || i === 5 ? -0.24 : 0) + (hash(i, y >> 3, 4) - 0.5) * 0.12), i, y, 1)); if (y % 46 > 38 && y > 30) for (let i = 0; i < 9; i++) p.set(i + off, y, y % 2 ? '#d8c494' : '#8a6e40'); }
     p.outline(LINE); return p.canvas(); });
   function awning(c, t, L, P) {
-    const cv = roofArt(L, P), x0 = L.RX - 8, W = cv.width, B = L.AWB, wd = (G.wind && G.wind(t) < 0 ? -1 : 1) * (0.7 + 0.3 * Math.sin(t * 0.53));
+    const cv = roofArt(L, P), x0 = L.RX - 8, W = cv.width, B = L.AWB, K = Math.max(1, G.S || 1);
     const sg = c.createLinearGradient(0, B, 0, B + 34); sg.addColorStop(0, 'rgba(0,0,0,0.4)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = sg; c.fillRect(x0, B, G.W - x0, 34);
-    const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; // the ripples: stretches of it a pixel up or down, none at the bound ends
-    const at = (x) => (x < CUFF || x >= W - CUFR ? 0 : Math.round(1.15 * SWAG((x - CUFF) / (W - CUFF - CUFR)) * Math.sin(x * 0.034 - wd * t * 1.5)));
+    const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; // a light breeze: the heavy cloth lifts and settles by less than a pixel, slowly, in steps as fine as the screen's; the bound ends hold still
+    const at = (x) => (x < CUFF || x >= W - CUFR ? 0 : Math.round(K * 0.62 * SWAG((x - CUFF) / (W - CUFF - CUFR)) * (Math.sin(x * 0.024 - t * 0.5) * 0.75 + Math.sin(x * 0.011 + t * 0.27) * 0.35)) / K);
     let a = 0, d = at(0); for (let x = 2; x <= W; x += 2) { const q = x < W ? at(x) : 99; if (q === d) continue; const w = Math.min(x, W) - a; c.drawImage(cv, a, 0, w, cv.height, x0 + a, d, w, cv.height); if (d > 0) c.drawImage(cv, a, 0, w, d, x0 + a, 0, w, d); a = x; d = q; }
     if (a < W) c.drawImage(cv, a, 0, W - a, cv.height, x0 + a, 0, W - a, cv.height); c.imageSmoothingEnabled = sm;
   }

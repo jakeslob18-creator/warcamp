@@ -934,7 +934,7 @@
   // tier names on the original humans & elves (their gear already changes per tier)
   const TN = { farmhands: ['Pitchfork Farmers', 'Farmer Militia', 'Scythe Reapers'], hobbits: ['Halfling Scrappers', 'Halfling Adventurers', 'Mithral Halflings'],
     militia_archers: ['Militia Archers', 'Longbowmen', 'Royal Archers'], footmen: ['Footmen', 'Men-at-Arms', 'Knights'], pyromancer: ['Pyromancer', 'Flamecaller', 'Inferno Magus'],
-    archmage: ['Sky Archmage', 'Storm Archmage', 'Tempest Archmage'], elf_scouts: ['Elf Scouts', 'Elf Wardens', 'Elf Lords'], elf_rangers: ['Elf Rangers', 'Elf Pathfinders', 'Elf Hawkmasters'],
+    archmage: ['Sky Mage', 'Storm Mage', 'Thunder Mage'], elf_scouts: ['Elf Scouts', 'Elf Wardens', 'Elf Lords'], elf_rangers: ['Elf Rangers', 'Elf Pathfinders', 'Elf Hawkmasters'],
     elf_shadowblade: ['Elf Shadowblade', 'Elf Nightblade', 'Elf Voidblade'] };
   for (const k in TN) if (G.UNITS[k]) G.UNITS[k].tierNames = TN[k];
 

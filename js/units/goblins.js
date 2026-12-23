@@ -1543,8 +1543,8 @@
     orc_shamans: { name: 'Orc Shaman', race: 'Orcs', cls: 'support', rarity: 'rare', count: 1, hp: 70, atk: 7, armor: 10,
       range: 100, speed: 26, aspd: 1.3, cost: 3, sprite: 'orc_shaman', ranged: true, kite: true, proj: 'bolt', projColor: '#7af0e0', weapon: 'staff', foot: [3, 'bare'], passive: 'gob_healer',
       tierNames: ['Orc Shaman', 'Orc Spirit-Talker', 'Orc Spirit-Caller'],
-      ability: { id: 'orc_spirits', mana: 70, name: 'Ancestral Spirits', desc: 'Heals nearby allies 25% HP and sends them into a Bloodlust: +35% attack speed for 4s.',
-        up: ['T2: Spirit Link: heals 35%, and the Bloodlust adds +20% damage and 20% lifesteal.', 'T3: Spirits answer from afar: double the reach, 40% heal, and the link mends 3% HP/s for 5s.'] } },
+      ability: { id: 'orc_spirits', mana: 70, name: 'Ancestral Spirits', desc: 'Heals nearby allies 15% HP and sends them into a Bloodlust: +35% attack speed for 4s.',
+        up: ['T2: Spirit Link: heals 22%, and the Bloodlust adds +20% damage and 20% lifesteal.', 'T3: Spirits answer from afar: double the reach, and the link mends 1% HP/s for 5s.'] } },
     // --- rare ---
     goblin_chieftain: { name: 'Goblin Chieftain', race: 'Goblins', cls: 'support', rarity: 'rare', count: 1, hp: 60, atk: 8, armor: 15,
       range: 12, speed: 30, aspd: 1.0, cost: 3, sprite: 'goblin_chief', weapon: 'staff', foot: [2, 'bare'],
@@ -1693,11 +1693,11 @@
   AB.gob_hex = (api, u, t, T) => { if (!t) return; const r = T >= 3 ? 50 : T >= 2 ? 40 : 30; plague(api, u, t.x, t.y, r, T); api.FX.ring(t.x, t.y, r, '#7dff6a'); api.S.play('zap'); };
 
   AB.orc_spirits = (api, u, t, T) => {
-    const r = T >= 3 ? 180 : T >= 2 ? 110 : 100, pct = T >= 3 ? 0.4 : T >= 2 ? 0.35 : 0.25;
+    const r = T >= 3 ? 200 : 100, pct = T >= 2 ? 0.22 : 0.15; // v0.9.59: was 25 / 35 / 40% and 3% a second (72% of team fights won in his slot, the other supports about 60%)
     for (const v of api.allies(u)) if (!v.gone && api.dist(u, v) < r + v.rad) {
       api.heal(v, v.maxhp * pct); api.buff(v, 'aspd', 1.35, 4);
       if (T >= 2) { api.buff(v, 'atk', 1.2, 4); api.buff(v, 'ls', 0.2, 4); }
-      if (T >= 3) api.buff(v, 'hot', 0.03, 5);
+      if (T >= 3) api.buff(v, 'hot', 0.01, 5);
       if (v !== u) api.FX.beam(u.x, u.y - u.spr.h * 0.8, v.x, v.y - v.spr.h * 0.5, '#7af0e0', 1); }
     api.FX.ring(u.x, u.y, Math.min(r, 120), '#7af0e0'); api.FX.ring(u.x, u.y, Math.min(r, 120) * 0.55, '#ff6a3a');
     api.text(u.x, u.y - u.spr.h - 10, 'BLOODLUST', '#ff8a5a', 0.9); api.S.play('horn'); };

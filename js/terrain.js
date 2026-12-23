@@ -713,6 +713,26 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     return (t.img = cached(`t${STYLE}:${sp}:${t.seed}:${sz}:${t.tint || 0}:${t.burnt ? 1 : 0}`, () => treeSpr(sp, t.seed, sz, t.tint || 0, t.burnt))); };
   const logImg = (t) => t.logImg || (t.logImg = cached(`l${STYLE}:${t.seed}:${t.burnt ? 1 : 0}`, () => prop('log', t.seed, t.burnt)));
   const propImg = (o) => o.img || (o.img = cached(`p${STYLE}:${o.kind}:${o.seed}:${o.burnt ? 1 : 0}`, () => prop(o.kind, o.seed, o.burnt)));
+  // ---------- how a thing stands in the ground ----------
+  // A rock, a spike of ice or a trunk used to end in one straight dark line, as if cut off and set down. Each is now shown with a little of
+  // the ground it grows out of lying against its foot: an uneven lip of the field's own pixels (snow on snow, stone on stone, a cracked slab
+  // on a cracked slab), higher at the sides than in front as round a post, and a few loose crumbs. Made once for the spot it stands on (again
+  // when that spot burns or is blown up); what a giant tears out and carries is the bare thing itself. SX, SB: the room it takes at the sides and below
+  const SX = 4, SB = 2, FEET = new WeakMap(), FLATS = { skull: 1, ember: 1, bones: 1 };
+  const feetOf = (im) => { let e = FEET.get(im); if (e) return e; const w = im.width, h = im.height, n = Math.min(9, h), b = new Int16Array(w).fill(-1); // (for each column: its lowest pixel, if that is near the foot)
+    try { const d = im.getContext('2d').getImageData(0, h - n, w, n).data; for (let x = 0; x < w; x++) for (let y = n - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 40) { b[x] = h - n + y; break; } } catch (e2) { /* unreadable: it stands as it is */ }
+    const runs = []; for (let x = 0; x < w; x++) if (b[x] >= 0) { let x1 = x; while (x1 + 1 < w && b[x1 + 1] >= 0) x1++; runs.push([x, x1]); x = x1; } e = { b, runs }; FEET.set(im, e); return e; };
+  const seat = (o, im) => { const gi0 = Math.max(0, Math.min(N - 1, ((o.y / CS) | 0) * CW + ((o.x / CS) | 0))), ty = type[gi0]; if (o._seat && o._seatOf === im && o._seatTy === ty) return o._seat;
+    const w = im.width, h = im.height, [c, gg] = A.canvas(w + SX * 2, h + SB); gg.drawImage(im, SX, 0); o._seat = c; o._seatOf = im; o._seatTy = ty; if (h < 7 || FLATS[o.kind]) return c;
+    const { b, runs } = feetOf(im), Rs = A.rng(((o.x * 31 + o.y * 977) | 0) + 5), X0 = (o.x | 0) - (w >> 1), Y0 = (o.y | 0) - h, NZ = Array.from({ length: w + 12 }, () => Rs()), tall = h > 26;
+    const px = (cx, cy, k) => { const gx = Math.max(0, Math.min(W - 1, X0 + (o.flip ? w - 1 - cx : cx))), gy = Math.max(0, Math.min(H - 1, Y0 + cy)), q = (gy * W + gx) * 4; gg.fillStyle = `rgb(${Math.min(255, D[q] * k) | 0},${Math.min(255, D[q + 1] * k) | 0},${Math.min(255, D[q + 2] * k) | 0})`; gg.fillRect(cx + SX, cy, 1, 1); };
+    for (const [a, z] of runs) { const L = z - a + 1, lift = Math.min(tall ? 5 : 3, L * 0.16);
+      for (let x = a; x <= z; x++) { const u = L > 1 ? ((x - a) / (L - 1)) * 2 - 1 : 0, n = NZ[x >> 2] * 0.55 + NZ[(x >> 1) + 5] * 0.45, m = Math.max(1, Math.min(L < 4 ? 1 : 9, Math.round((tall ? 1.4 : 0.9) + (1 - Math.sqrt(Math.max(0, 1 - u * u))) * lift + n * (tall ? 2.6 : 1.7)))), by = b[x], top = by - m + 1;
+        gg.fillStyle = 'rgba(8,4,14,0.3)'; if (by - m >= 0) gg.fillRect(x + SX, by - m, 1, 1); // (the shade where it goes in)
+        for (let y = top; y <= by; y++) px(x, y, y === top ? 1.06 : 0.86); }
+      for (const [d, x0] of [[-1, a], [1, z]]) for (let k = 1; k <= 3; k++) if (Rs() < 0.62 - k * 0.14 && x0 + d * k >= -SX && x0 + d * k < w + SX) { const y = b[x0] - (k === 1 && Rs() < 0.5 ? 1 : 0); px(x0 + d * k, y, 1.1); gg.fillStyle = 'rgba(8,4,14,0.28)'; gg.fillRect(x0 + d * k + SX, y + 1, 1, 1); } } // (crumbs)
+    return c; };
+
   // ---------- pickable props: big units tear up rocks, logs, spires and whole trees to hurl or fight with (js/props.js) ----------
   // mass is in the same units as a unit's radius: nobody lifts anything bigger than itself
   const LIFTM = { rock: 6, mossrock: 6, snowrock: 6, lavarock: 6, stalagmite: 7, spikes: 7, log: 9, boulder: 11, spire: 10 };
@@ -1241,14 +1261,14 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       flamesTo(o.y);
       if (!o.sp) {
         const kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time); // (rus: an ambusher pushing through it)
-        if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(o.img, -(o.img.width >> 1), -o.img.height); ctx.restore(); }
-        else ctx.drawImage(o.img, ((o.x - o.img.width / 2) | 0) + jx, (o.y - o.img.height) | 0);
+        if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(seat(o, o.img), -(o.img.width >> 1) - SX, -o.img.height); ctx.restore(); }
+        else ctx.drawImage(seat(o, o.img), ((o.x - o.img.width / 2) | 0) - SX + jx, (o.y - o.img.height) | 0);
         continue;
       }
       const t = o;
       if (t.fallen) { const im = logImg(t); ctx.drawImage(im, (t.x - im.width / 2) | 0, (t.y - im.height + 2) | 0); continue; }
       const im = treeImg(t), kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time); // crowns sway, roots stay put (giant mushrooms stand stiff and stay symmetric)
-      ctx.save(); ctx.translate((t.x | 0) + rusX(t, time), t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(im, -(im.width >> 1), -im.height); ctx.restore();
+      ctx.save(); ctx.translate((t.x | 0) + rusX(t, time), t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(seat(t, im), -(im.width >> 1) - SX, -im.height); ctx.restore();
       if (GLOWSP[t.sp] && !t.burnt) glow(ctx, t.x, t.y - im.height * 0.62, Math.max(10, im.width * 0.5), 0.16 + 0.05 * Math.sin(time * 1.6 + t.x), GLOWSP[t.sp]);
       if (t.burning) for (let k = 0; k < 6; k++) { const fx = t.x - 12 + ((k * 37 + time * 40) % 24), fy = t.y - 20 - ((k * 13 + time * 30) % 26);
         ctx.fillStyle = k % 2 ? '#ff6a1a' : '#ffc040'; ctx.fillRect(fx | 0, fy | 0, 3, 4); }
@@ -1275,13 +1295,13 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     const behind = (x0, x1, y0, y1, by) => actors.some((a) => a.y < by && a.x1 > x0 && a.x0 < x1 && a.y1 > y0 && a.y0 < y1);
     for (const t of T.trees) { if (t.fallen) continue; const im = treeImg(t); if (!im || !im.width) continue;
       const x0 = t.x - im.width / 2 - 4, y0 = t.y - im.height; if (!zone(x0, x0 + im.width + 8) && !behind(x0, x0 + im.width + 8, y0, t.y, t.y)) continue;
-      const kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time), jx = rusX(t, time), sc = shaded(t, im, t.x - (im.width >> 1), y0);
-      out.push({ y: t.y, draw: (ctx) => { ctx.save(); ctx.translate((t.x | 0) + jx, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(sc, -(im.width >> 1), -im.height); ctx.restore(); } }); }
+      const kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time), jx = rusX(t, time), sc = shaded(t, seat(t, im), t.x - (im.width >> 1) - SX, y0);
+      out.push({ y: t.y, draw: (ctx) => { ctx.save(); ctx.translate((t.x | 0) + jx, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(sc, -(im.width >> 1) - SX, -im.height); ctx.restore(); } }); }
     for (const o of T.decor) { if (!o.img) propImg(o); const im = o.img; if (!im || im.height < 5) continue; // (flat bits on the ground never hide anyone)
       const x0 = o.x - im.width / 2, y0 = o.y - im.height; if (!zone(x0, x0 + im.width) && !behind(x0, x0 + im.width, y0, o.y, o.y)) continue;
-      const kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time), sc = shaded(o, im, x0, y0);
-      out.push({ y: o.y, draw: (ctx) => { if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(sc, -(im.width >> 1), -im.height); ctx.restore(); }
-        else ctx.drawImage(sc, ((o.x - im.width / 2) | 0) + jx, (o.y - im.height) | 0); } }); }
+      const kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time), sc = shaded(o, seat(o, im), x0 - SX, y0);
+      out.push({ y: o.y, draw: (ctx) => { if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(sc, -(im.width >> 1) - SX, -im.height); ctx.restore(); }
+        else ctx.drawImage(sc, ((o.x - im.width / 2) | 0) - SX + jx, (o.y - im.height) | 0); } }); }
     return out;
   };
   // camp pieces are y-sorted together with the units

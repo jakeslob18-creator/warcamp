@@ -3,7 +3,9 @@
 // (api, x, y, tier, sp) run by the battle (B.castSpell), a card headline lbl(T) and a description txt(T) built from its
 // tier numbers, so the card, the details panel and the "evolves" preview always agree. A spell that works over time or on a
 // stat says just that on its card (card(): REGEN, POISON, SLOW ...); its numbers are in the details. T = G.spellTier(sp, tier):
-//   T.t tier · T.p power (× 1 / 1.6 / 2.4) · T.r radius (× 1 / 1.1 / 1.2) · T.d duration (× 1 / 1.25 / 1.5)
+//   T.t tier · T.p power (× 1 / 1.6 / 2.4, or the spell's own pm) · T.r radius (× 1 / 1.1 / 1.2, or its own rm) · T.d duration (× 1 / 1.25 / 1.5)
+// A rule for every damage spell: at Tier 3 it does more than any Tier 1 of the next rarity up, as units do (common 53 > 45, uncommon
+// 82-108 > 64, rare 104 > 100, epic 112 and up > 110; tests: work/spellbal/rule.js). Whoever changes a power keeps to it.
 // Summon spells draw a summoning circle on the ground, then random Demons / Aberrations of the spell's rarity step out.
 (() => {
   const PM = [1, 1.6, 2.4], RM = [1, 1.1, 1.2], DM = [1, 1.25, 1.5];
@@ -13,7 +15,7 @@
   let ECHO = 1; G.castEcho = (fn) => { ECHO = 0.5; try { return fn(); } finally { ECHO = 1; } };
   G.spellTier = (sp, tier) => {
     const t = clamp(tier || 1, 1, 3), e = ECHO;
-    return { t, e, p: (sp.power || 0) * (sp.pm || PM)[t - 1] * e, r: sp.radius >= 200 ? sp.radius : (sp.radius || 0) * RM[t - 1], d: (sp.dur || 0) * DM[t - 1], n: sp.n ? sp.n[t - 1] : 0, v: sp.vals ? (sp.left ? 1 - (1 - sp.vals[t - 1]) * e : sp.vals[t - 1] * e) : 0 }; // (left: its value is what is left of a foe's speed)
+    return { t, e, p: (sp.power || 0) * (sp.pm || PM)[t - 1] * e, r: sp.radius >= 200 ? sp.radius : (sp.radius || 0) * (sp.rm || RM)[t - 1], d: (sp.dur || 0) * DM[t - 1], n: sp.n ? sp.n[t - 1] : 0, v: sp.vals ? (sp.left ? 1 - (1 - sp.vals[t - 1]) * e : sp.vals[t - 1] * e) : 0 }; // (left: its value is what is left of a foe's speed)
   };
   G.spellLabel = (sp, tier) => (sp.lbl ? sp.lbl(G.spellTier(sp, tier)) : `DMG ${R0(G.spellTier(sp, tier).p)}`);
   G.spellText = (sp, tier) => (sp.txt ? sp.txt(G.spellTier(sp, tier)) : sp.desc);
@@ -97,13 +99,13 @@
       api.B.shake = Math.max(api.B.shake || 0, def.big ? 4 : 2); api.S.play(def.big ? 'roar' : 'boom');
       for (let i = 0; i < n; i++) {
         const ang = n > 1 ? (i / n) * Math.PI * 2 + 0.4 : 0, rr = n > 1 ? R * 0.45 : 0;
-        const u = api.summon(null, def.id, T.t, x + Math.cos(ang) * rr, y + Math.sin(ang) * rr * 0.5, { team: 0, scale: sp.scale || 0.8 });
+        const u = api.summon(null, def.id, T.t, x + Math.cos(ang) * rr, y + Math.sin(ang) * rr * 0.5, { team: 0, scale: sp.scale || 0.75 });
         if (u) { u.flash = 0.35; u.stun = Math.max(u.stun || 0, 0.35); u.spellSummon = true; for (let k = 0; k < 2; k++) api.FX.smoke(u.x + (rnd() - 0.5) * 10, u.y); api.FX.sparkle(u.x, u.y - 4, (CIRCLE[def.race] || CIRCLE.other)[2], 6); }
       }
       api.text(x, y - 30, G.unitName ? G.unitName(def, T.t) : def.name, '#ffd0a0', 1.1);
     });
   }
-  const sumTxt = (rar) => (T) => `Draws a summoning circle; a random ${rar} ${ANGEL_RAR.includes(rar) ? 'demon, aberration or angel' : 'demon or aberration'} steps out at Tier ${T.t} and fights for you this battle (summons at 80% strength).`;
+  const sumTxt = (rar) => (T) => `Draws a summoning circle; a random ${rar} ${ANGEL_RAR.includes(rar) ? 'demon, aberration or angel' : 'demon or aberration'} steps out at Tier ${T.t} and fights for you this battle (summons at 75% strength).`;
 
   // a blast that isn't fire: the sparks it throws take the spell's colours
   const burstAs = (api, cols, x, y, r, dmg, o) => { const B = api.B, n0 = B.parts.length; api.explode(x, y, r, dmg, null, o); if (G.SpellFx) G.SpellFx.recolor(B, n0, cols, x, y); };
@@ -120,7 +122,7 @@
     drums: { kind: 'buff', bg: '#a8402a', icon: 'drum', radius: 60, vals: [0.4, 0.55, 0.7], card: () => 'ATTACK', lbl: (T) => `+${R0(T.v * 100)}% ATK`, txt: (T) => `Allies in the circle +${R0(T.v * 100)}% attack for ${(6 * DM[T.t - 1]).toFixed(1).replace('.0', '')}s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0).filter((u) => near(u, x, y, T.r)); for (const u of us) { u.buffs.push({ k: 'atk', v: 1 + T.v, t: 6 * DM[T.t - 1] }); api.FX.sparkle(u.x, u.y - 10, '#ff8a3a', 2); }
         look('drums', api, x, y, T, us); const t0 = api.B.time, beats = [0.12, 0.42, 0.72]; tick(api, () => { while (beats.length && api.B.time - t0 >= beats[0]) { beats.shift(); api.S.play('thud'); } return beats.length > 0; }); api.S.play('roar'); } },
-    fireball: { kind: 'dmg', bg: '#d0561a', icon: 'flame', txt: (T) => `A big explosion: ${R0(T.p)} damage and everything in it catches fire.`,
+    fireball: { kind: 'dmg', pm: [1, 1.6, 2.6], bg: '#d0561a', icon: 'flame', txt: (T) => `A big explosion: ${R0(T.p)} damage and everything in it catches fire.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), p = { kind: 'fireball', x: x - 80, y, z: 260, sx: x - 80, sy: y, sz: 260, tx: x, ty: y, tz: 0, t: 0, T: 0.6, arc: 0, aoe: T.r, dmg: T.p, ignite: sp.ignite * T.e, src: null, spin: 0 }; api.B.proj.push(p); look('fireball', api, x, y, T, p); api.S.play('whoosh'); } },
     meteor: { kind: 'dmg', bg: '#8a3a1a', icon: 'meteor', txt: (T) => `A meteor crashes down: ${R0(T.p)} damage, a burning blast and a smoking crater.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), p = { kind: 'meteor', x: x - 80, y, z: 260, sx: x - 80, sy: y, sz: 260, tx: x, ty: y, tz: 0, t: 0, T: 0.9, arc: 0, aoe: T.r, dmg: T.p, ignite: (sp.ignite || 0) * T.e, crater: sp.crater, src: null, spin: 0 }; api.B.proj.push(p); look('meteor', api, x, y, T, p); api.S.play('whoosh'); } },
@@ -172,7 +174,7 @@
         look('blizzard', api, x, y, T);
         tick(api, (dt) => { left -= dt; acc += dt; if (acc >= 0.5) { acc = 0; for (const v of team(api, 1)) if (near(v, x, y, T.r)) { api.damage(null, v, T.p, { type: 'frost' }); } } return left > 0; });
         api.S.play('whoosh'); } },
-    earthquake: { name: 'Earthquake', rarity: 'rare', kind: 'dmg', radius: 60, power: 40, vals: [0.8, 1, 1.2], bg: '#7a5a3a', col: '#e8c890',
+    earthquake: { name: 'Earthquake', rarity: 'rare', kind: 'dmg', radius: 60, power: 40, pm: [1, 1.6, 2.6], vals: [0.8, 1, 1.2], bg: '#7a5a3a', col: '#e8c890',
       txt: (T) => `The ground heaves: ${R0(T.p)} damage to every grounded enemy nearby and a ${T.v}s stun.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); api.B.shake = Math.max(api.B.shake || 0, 7);
         for (const v of team(api, 1)) if (near(v, x, y, T.r) && !api.flying(v)) { api.damage(null, v, T.p, { knock: 25 }); if (v.alive) api.stun(v, T.v); api.FX.dust(v.x, v.y, 6); }
@@ -195,23 +197,23 @@
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), vs = team(api, 1).filter((v) => near(v, x, y, T.r)); for (const v of vs) { v.buffs.push({ k: 'spd', v: T.v, t: T.d }, { k: 'aspd', v: T.v, t: T.d }); api.FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#a0e0ff', 2); }
         look('time_warp', api, x, y, T, vs);
         api.S.play('zap'); } },
-    firestorm: { name: 'Firestorm', rarity: 'epic', kind: 'dmg', radius: 55, power: 28, n: [5, 7, 9], ignite: 0.6, bg: '#c04a1a', lbl: (T) => `DMG ${R0(T.p)} ×${T.n}`, card: (T) => `DMG ${R0(T.p)}`,
+    firestorm: { name: 'Firestorm', rarity: 'epic', kind: 'dmg', radius: 55, power: 25, n: [5, 7, 9], ignite: 0.6, bg: '#c04a1a', lbl: (T) => `DMG ${R0(T.p)} ×${T.n}`, card: (T) => `DMG ${R0(T.p)}`,
       txt: (T) => `${T.n} fireballs rain over the area, each ${R0(T.p)} damage in a small blast, setting the ground alight.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t);
         const balls = []; for (let i = 0; i < T.n; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * T.r, tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d * 0.55, dl = i * 0.16;
           balls.push({ kind: 'fireball', x: tx - 70, y: ty, z: 240, sx: tx - 70, sy: ty, sz: 240, tx, ty, tz: 0, t: -dl, T: 0.55, arc: 0, aoe: 18, dmg: T.p, ignite: sp.ignite * T.e, src: null, spin: 0 }); } api.B.proj.push(...balls); look('firestorm', api, x, y, T, balls); api.S.play('whoosh'); } },
-    vortex: { name: 'Vortex', rarity: 'epic', kind: 'dmg', radius: 70, power: 45, bg: '#4a2a8a', col: '#d8b0ff',
+    vortex: { name: 'Vortex', rarity: 'epic', kind: 'dmg', radius: 70, power: 38, pm: [1, 1.7, 2.95], rm: [1, 1.15, 1.3], blast: [26, 31, 36], bg: '#4a2a8a', col: '#d8b0ff',
       txt: (T) => `A vortex drags every enemy within reach toward its eye for a moment, then implodes for ${R0(T.p)} damage.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); let a = 0; const DUR = 1.2;
         look('vortex', api, x, y, T);
         let done = false;
         tick(api, (dt) => { a += dt; if (a < DUR) { for (const v of team(api, 1)) if (near(v, x, y, T.r) && !v.big) { const dx = x - v.x, dy = y - v.y, d = Math.hypot(dx, dy) || 1, sp2 = Math.min(d, 90 * dt); v.x += dx / d * sp2; v.y += dy / d * sp2; } return true; }
-          if (!done) { done = true; burstAs(api, RIFT, x, y, 26 * RM[T.t - 1], T.p, { knock: 40, type: 'arcane' }); } return false; });
+          if (!done) { done = true; burstAs(api, RIFT, x, y, sp.blast[T.t - 1], T.p, { knock: 40, type: 'arcane' }); } return false; });
         api.S.play('whoosh'); } },
 
     // --- legendary ---
-    far_realm: { name: 'Outer Dark Gate', rarity: 'legendary', kind: 'summon', radius: 36, bg: '#2a0a3a', lbl: (T) => `SUMMON T${T.t}`, card: () => 'SUMMON', txt: (T) => `Draws a great summoning circle; a random legendary creature steps out at Tier ${T.t} and fights for you this battle (summons at 80% strength).`, cast: (api, x, y, t, sp) => summonSpell(api, x, y, G.spellTier(sp, t), sp) },
-    judgment: { name: 'Divine Judgment', rarity: 'legendary', kind: 'dmg', radius: 40, power: 160, bg: '#c8a040', col: '#fff6c0', vals: [1.5, 1.75, 2],
+    far_realm: { name: 'Outer Dark Gate', rarity: 'legendary', kind: 'summon', radius: 36, bg: '#2a0a3a', lbl: (T) => `SUMMON T${T.t}`, card: () => 'SUMMON', txt: (T) => `Draws a great summoning circle; a random legendary creature steps out at Tier ${T.t} and fights for you this battle (summons at 75% strength).`, cast: (api, x, y, t, sp) => summonSpell(api, x, y, G.spellTier(sp, t), sp) },
+    judgment: { name: 'Divine Judgment', rarity: 'legendary', kind: 'dmg', radius: 40, power: 110, pm: [1, 1.75, 2.85], bg: '#c8a040', col: '#fff6c0', vals: [1.5, 1.75, 2],
       txt: (T) => `A pillar of holy light falls: ${R0(T.p)} radiant damage and a ${T.v}s stun to enemies under it; allies under it heal 25%.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; let hit = false; const lit = []; look('judgment', api, x, y, T, lit); api.S.play('heal');
         tick(api, () => { if (hit) return false; if (api.B.time - t0 < 0.6) return true; hit = true; api.B.shake = Math.max(api.B.shake || 0, 6);

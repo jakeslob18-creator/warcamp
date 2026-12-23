@@ -3,7 +3,7 @@
 // must never show up there (no angels in hell, no demons before world 2's magma, no fire beasts on the ice...).
 // G.BOSS_WAVES[stage]: three fixed boss armies per stage 1-1 … 3-2 (1-1, 2-1 and 3-2 have a fourth, the plants'). A run meets one of the three (seeded by the run,
 // so a reload never rerolls it), and that wave is always the same army. 3-3 is the final boss: its army comes from the
-// final boss the run drew (G.FINAL_BOSSES, js/units/orcus.js and friends) and is demons only.
+// final boss the run drew (G.FINAL_BOSSES, js/units/miasmar.js and friends) and is demons only.
 (() => {
   const RN = G.Run;
   const S = (s) => new Set(s.trim().split(/\s+/));
@@ -136,7 +136,7 @@
   };
 
   // ---- the final boss (3-3): one of G.FINAL_BOSSES, drawn once per run; its army is demons only ----
-  const finals = () => (G.FINAL_BOSSES && G.FINAL_BOSSES.length ? G.FINAL_BOSSES : [{ id: 'orcus', unit: 'orcus', name: 'Orcus' }]).filter((f) => G.UNITS[f.unit || f.id]);
+  const finals = () => (G.FINAL_BOSSES && G.FINAL_BOSSES.length ? G.FINAL_BOSSES : [{ id: 'miasmar', unit: 'miasmar', name: 'Miasmar the Plague' }]).filter((f) => G.UNITS[f.unit || f.id]);
   RN.finalBoss = () => {
     const L = finals(); if (!L.length) return null; const s = RN.s || {};
     let f = s.finalBoss && L.find((x) => x.id === s.finalBoss);
@@ -151,7 +151,7 @@
     while (budget > 0.5 && g++ < 40) { const o = pool.filter((u) => u.cost <= budget + 0.5); if (!o.length) break; const u = RN.pick(o); budget -= u.cost;
       army.push({ card: { id: u.id, kind: 'unit', tier: Math.min(3, 1 + (RN.rnd() < d * EC.t2 ? 1 : 0) + (RN.rnd() < (d - EC.t3from) * EC.t3 ? 1 : 0)), uid: 'e' + army.length } }); }
     layout(army);
-    const unit = fb ? fb.unit || fb.id : 'orcus';
+    const unit = fb ? fb.unit || fb.id : 'miasmar';
     if (G.UNITS[unit]) army.push({ card: { id: unit, kind: 'unit', tier: 1, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 });
     return G.partAround(army);
   };

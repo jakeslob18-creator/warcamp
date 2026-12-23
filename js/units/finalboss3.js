@@ -224,10 +224,10 @@
   };
 
   // ======================================================================================
-  // ART: the Chain Queen (and her unchained form), depth-buffered volumes through G.FinalBoss.vol (as Orcus's): every
+  // ART: the Chain Queen (and her unchained form), depth-buffered volumes through G.FinalBoss.vol: every
   // part is a capsule or an ellipsoid with a depth and a normal; the shading pass picks each pixel's tone from the light,
   // the material and a texture in the part's own coordinates; muscles melt together, hollows darken and whatever stands in
-  // front throws its shadow (G.volShade, js/units/orcus.js). Materials: 1 skin, 2 horn, 3 iron, 4 claw, 5 fire webbing
+  // front throws its shadow (G.volShade, js/finalboss.js). Materials: 1 skin, 2 horn, 3 iron, 4 claw, 5 fire webbing
   // (baked), 6 hair, 7 chain, 8 gold, 9 a hole, 10 cloth, 11 lips
   // ======================================================================================
   const hexA = (h) => A.hex(h);
@@ -246,7 +246,7 @@
     const lean = atk === 1 ? -7 : atk === 2 ? 8 : 1.5;
     const T0 = (x, y) => [cx + x + lean * (-y / 100), by + y - bob];
     const [cv, g] = A.canvas(PW, PH); g.imageSmoothingEnabled = false;
-    const V = FB.vol(PW, PH, k), LAY = G.volLayers(g, PW, PH, k), cap0 = LAY.wrap(V.cap, 'cap'), ell0 = LAY.wrap(V.ell, 'ell'), GRP = []; let gr = 0; // (each part under its name, for the turning views: js/units/orcus.js; GRP: what melts together)
+    const V = FB.vol(PW, PH, k), LAY = G.volLayers(g, PW, PH, k), cap0 = LAY.wrap(V.cap, 'cap'), ell0 = LAY.wrap(V.ell, 'ell'), GRP = []; let gr = 0; // (each part under its name, for the turning views: js/finalboss.js; GRP: what melts together)
     const cap = (...a) => { const p = cap0(...a); GRP[p] = gr; return p; }, ell = (...a) => { const p = ell0(...a); GRP[p] = gr; return p; }, chain = (pts, rad, z, mat, dark) => G.volChain(cap, pts, rad, pts.map(() => z), mat, dark);
     const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]), mix3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
     const MC = new Uint8Array(N * 3), BK = new Uint8Array(N); // baked colours (material 5) and what they are (1 cloth, 2 fire webbing)

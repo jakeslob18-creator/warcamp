@@ -203,7 +203,7 @@ function updateTip(dt) {
     else if (mouse && I.down && !I.consumed && I.pressHit && I.pressHit.info && isCardTip(I.pressHit.info)) G.tip.hush = I.pressHit.info; // (a click puts the panel away until the pointer has been elsewhere)
     else if (!mouse && I.down && !I.moved && I.pressHit && I.pressHit.info && (I.held += dt * 1000) > G.HOLD_MS) { // press-and-hold (touch) pins the details
       target = I.pressHit.info;
-      if (!I.holdShown) { I.holdShown = true; G.tip.sticky = target; G.Sfx.play('cardSelect'); if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } }
+      if (!I.holdShown) { I.holdShown = true; G.tip.sticky = target; G.Sfx.play('cardSelect'); if (I.drag) { const d = I.drag; I.drag = null; if (d.keep) I.kept = d; else if (d.cancel) d.cancel(); } } // (kept: a card that is picked up after all if the finger moves on, js/core.js)
     }
   }
   if (!sameTip(target, G.tip.info)) { G.tip.info = target; G.tip.t = 0; G.tip.sub = null; G.tip.subPin = false; } else { G.tip.info = target; G.tip.t += dt; }
@@ -229,7 +229,7 @@ const beside = (r, W, H) => { const right = r.x + r.w + 12, left = r.x - 12 - W,
   return [right + W - G.W < -left ? right : left, my]; };
 // (what every card, relic, pack and gem says about itself in the encyclopedia, js/flavor.js, stands under its description everywhere else too)
 function tipOps(c, info, w) {
-  const q = tipLines(c, info, w), s = G.flavorOf && !info.trait && !info.status && G.flavorOf(info); if (!s) return q; const o = { align: 'left', size: 10, lines: 4 }, y = q.h + 5, h = G.flavorText(c, s, 0, y, w, Object.assign({ dry: 1 }, o)) - y; q.h = y + h; q.flavor = (x, y0, first) => G.flavorText(c, s, x, y0 + y + G.bodyPx('body', 10) * 0.6, w, o); return q; }
+  const q = tipLines(c, info, w), s = G.flavorOf && !info.trait && !info.status && G.flavorOf(info); if (!s) return q; const o = { align: 'left', size: 10, lines: 4, rule: 1 }, y = q.h + 5, h = G.flavorText(c, s, 0, y, w, Object.assign({ dry: 1 }, o)) - y; q.h = y + h; q.flavor = (x, y0, first) => G.flavorText(c, s, x, y0 + y + G.bodyPx('body', 10) * 0.6, w, o); return q; }
 function tipLines(c, info, w) {
   const ops = [], B = G.bodyPx('body'), N = G.bodyPx('note'), HD = G.bodyPx('head'); let y = 0; // (B: what it says, N: the line under its name, HD: the name)
   const T = (s, col, size, head, dx = 0) => { if (head) size = G.fitPx(c, s, w, size, true, 11); if (ops.length) y += size * 0.06; ops.push([s, dx, y, col, size, head]); y += size * 1.22; };
@@ -273,7 +273,7 @@ function drawTip(c, t) {
   const touch = G.input.ptype && G.input.ptype !== 'mouse'; { const now = performance.now(), wait = now - (G.tip.shownAt || -9e9) < 250 ? 0.06 : isCardTip(info) ? 0.38 : 0.22; if (!touch && G.tip.t < wait && !(G.tip.sticky && sameTip(G.tip.sticky, info))) return; G.tip.shownAt = now; } // a held press or a right-click shows at once; moving from one shown card to the next hardly waits
   if (!info.trait && !info.relic && !info.item && !info.pack && !info.status) { // unit or spell card: rich layout
     const chipRects = [], cw = 88, ch = 123, k0 = Math.max(1, G.bodyPx('body', 10.5) / 11), O = { chipHits: true, chipRects }; let tw = Math.round(226 * Math.min(1.22, k0)), L = G.unitInfo(c, info, tw, O); if (L.h > G.H - 26) { tw = Math.round(226 * Math.min(1.5, k0 * 1.16)); L = G.unitInfo(c, info, tw, Object.assign({ fit: G.H - 26 }, O)); } // (as wide as its words are large; a card with a lot to say gets a wider panel)
-    const fl = G.flavorOf ? G.flavorOf(info) : null, FO = { size: 9.5, min: 8, lines: 7 }, fh = fl ? G.flavorText(c, fl, 0, 0, cw + 4, Object.assign({ dry: 1 }, FO)) : 0, under = !!fl && L.h - ch - 12 >= fh, fh2 = fl && !under ? G.flavorText(c, fl, 0, 0, tw, Object.assign({ dry: 1 }, FO)) + 6 : 0, low = fh2 && L.h + fh2 > G.H - 26; // (low: neither fits: the panel grows as far as it may, the line under the picture)
+    const fl = G.flavorOf ? G.flavorOf(info) : null, FO = { size: 9.5, min: 8, lines: 7, rule: 1 }, fh = fl ? G.flavorText(c, fl, 0, 0, cw + 4, Object.assign({ dry: 1 }, FO)) : 0, under = !!fl && L.h - ch - 12 >= fh, fh2 = fl && !under ? G.flavorText(c, fl, 0, 0, tw, Object.assign({ dry: 1 }, FO)) + 6 : 0, low = fh2 && L.h + fh2 > G.H - 26; // (low: neither fits: the panel grows as far as it may, the line under the picture)
     const W = 8 + cw + 10 + tw + 8, H = Math.max(ch + (low ? fh + 8 : 0), L.h + (low ? 0 : fh2)) + 16, I = G.input;
     let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
     if (!touch && G.tip.at) [x, y] = beside(G.tip.at, W, H);
@@ -373,7 +373,7 @@ function drawPopup(c, t) {
   } else { G.drawCard(c, card, PX + 16, PY + 20, 140, 196, { time: t }); tx = PX + 172; }
   const tw = PX + PW - 14 - tx;
   const U = G.unitInfo(c, card, tw, { big: true, evolve: owned, chipHits: true, fit: owned ? PH - 24 : PH - 54 }), low = owned && U.h > PH - 54; U.draw(tx, PY + 14); // (low: it reaches down to where the buttons stand, so they go under the two cards)
-  { const fl = G.flavorOf ? G.flavorOf(card) : null, y0 = PY + (owned ? 34 + 146 + 18 : 20 + 196 + 16), fw = owned ? 104 * 2 + 26 : 156, fx = owned ? PX + 14 + fw / 2 : PX + 16 + 70, room = PY + PH - 40 - y0; if (fl) G.flavorText(c, fl, fx, y0, fw, { size: 10.5, min: 8, lines: Math.max(1, Math.floor(room / (G.bodyPx('body', 10.5) * 1.2))), col: '#d8c8a0' }); }
+  { const fl = G.flavorOf ? G.flavorOf(card) : null, y0 = PY + (owned ? 34 + 146 + 18 : 20 + 196 + 16), fw = owned ? 104 * 2 + 26 : 156, fx = owned ? PX + 14 + fw / 2 : PX + 16 + 70, room = PY + PH - 40 - y0; if (fl) G.flavorText(c, fl, fx, y0, fw, { size: 10.5, min: 8, lines: Math.max(1, Math.floor(room / (G.bodyPx('body', 10.5) * 1.2))) }); }
   if (p.extra) G.txt(c, p.extra, tx, PY + PH - 44, '#ffd23a', 11);
   const bw = 124; p.actions.forEach((a, i) => G.button(c, a.label, low ? PX + 102 + i * (bw + 8) : PX + PW - 14 - (p.actions.length - i) * (bw + 8) + 8, PY + PH - 32, bw, 24, a.col || '#3d8b4a', () => { G.popup = null; a.fn(); }, { disabled: a.disabled, size: 12 }));
   G.button(c, 'Close', PX + 14, PY + PH - 32, 80, 24, '#5a4a6a', () => (G.popup = null), { size: 11 });
@@ -385,7 +385,7 @@ G.showItem = (slot, onBuy) => {
     G.panel(c, 120 + ox, 70 + oy, 400, 210, '#211826', '#140c10', info.col); G.hit(120 + ox, 70 + oy, 400, 210, { click: () => {} });
     G.drawItem(c, it, 140 + ox, 92 + oy, 90, 124, t);
     G.txt(c, info.name, 246 + ox, 100 + oy, info.col, 15, 'left', true, true);
-    { const y2 = G.prose(c, info.desc, 246 + ox, 124 + oy, 256, { h: 84 }), fl = G.flavorOf({ item: it }); if (fl) G.flavorText(c, fl, 246 + ox, Math.min(y2 + 8, 216 + oy), 256, { size: 10, min: 8, lines: 2, align: 'left' }); }
+    { const y2 = G.prose(c, info.desc, 246 + ox, 124 + oy, 256, { h: 84 }), fl = G.flavorOf({ item: it }); if (fl) G.flavorText(c, fl, 246 + ox, Math.min(y2 + 8, 210 + oy), 256, { size: 10, min: 8, lines: 2, align: 'left', rule: 1 }); }
     G.button(c, `Buy $${slot.price}`, 390 + ox, 240 + oy, 110, 26, '#3d8b4a', () => { G.popup = null; onBuy(); }, { disabled: RN.s.money < slot.price, size: 12 });
     G.button(c, 'Close', 140 + ox, 240 + oy, 80, 26, '#5a4a6a', () => (G.popup = null), { size: 11 });
   } };
@@ -613,7 +613,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
     const x = px[i]; card._hx = x;
     const tap = () => { if (opts.onCard) return opts.onCard(card); if (gm) { if (fits(card)) useOn(card); else { G.Sfx.play('deny'); G.toast(gm.rar === 'prismatic' ? 'That card can\'t evolve any further' : `This gem evolves ${G.RAR[gm.rar].name.toLowerCase()} units and spells`, '#ffb070'); } return; } G.handSel = G.handSel === card ? null : card; G.Sfx.play('cardSelect'); };
     // press: a tap selects as before; pressing and dragging sideways picks the card up to move it
-    const down = () => { if (opts.onCard || gm) return; G.input.drag = {
+    const down = () => { if (opts.onCard || gm) return; G.input.drag = { keep: true,
       move: (mx, my) => { if (!G.input.moved) return; if (!G.handDrag) { G.handSel = null; G.Sfx.play('cardSelect'); } G.handDrag = { card, x: mx, y: my, ti: G.handDrag && G.handDrag.ti }; },
       drop: (mx, my, moved) => { const d = G.handDrag; G.handDrag = null; if (!moved || !d) { tap(); return; }
         const L = card.kind === 'spell' ? s.spells : s.hand, from = L.indexOf(card); if (from >= 0 && d.ti != null && d.ti !== from) { L.splice(from, 1); L.splice(d.ti, 0, card); RN.save(); } G.Sfx.play('cardPlace'); },
@@ -738,7 +738,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.58', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.59', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -748,7 +748,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.58', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.59', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -889,9 +889,9 @@ G.PackScene = (kind, cards, o = {}) => {
           if (front && isR) relCard(c, cd, -cw / 2, -ch / 2, cw, ch, t); else if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else G.drawCardBack(c, -cw / 2, -ch / 2, cw, ch, col);
           c.restore();
         } else if (isR) { if (sel === i) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.strokeRect(fx - 2, y - 2, cw + 4, ch + 4); } G.liftFx(c, cd, fx, y, cw, ch, { sel: sel === i, liftPx: HOVER }, null, (c2, X, Y) => relCard(c2, cd, X, Y, cw, ch, t)); }
-        else G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER, halo: front && rar.idx >= 3 ? rar.color : null });
+        else { const evolve = front && !done && RN.canAdd(cd) === 'merge'; G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER, evolve, halo: front && !evolve && rar.idx >= 3 ? rar.color : null }); }
         if (front && settled) {
-          if (!isR && !done && sel !== i && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + G.frameBelow(cw) + 9, '#ffd23a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
+          if (!isR && !done && sel !== i && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + G.frameBelow(cw) + 9, '#7dff8a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
         }
         if (front && !done) G.hit(fx, y, cw, ch, { info: isR ? { relic: cd.id } : cd, click: () => { sel = sel === i ? -1 : i; G.handSel = null; G.Sfx.play('cardSelect'); } }); // (tap the chosen card again to put it down; one choice up at a time: the pick or a hand card to sell)
       });
@@ -911,7 +911,7 @@ G.PackScene = (kind, cards, o = {}) => {
       if (packLine) { // what the chosen card does, between Take and Skip; with more to say than fits there, Skip makes way for it at the right end
         const y0 = 58 - UP + ch + 31, room = o.free ? stripY - 12 - y0 : rowY - 2 - y0; pf = G.proseFit(c, packLine, G.W - 60, { h: room, lh: 1.16 }); if (!o.free) { const h2 = stripY - 12 - y0, p2 = G.proseFit(c, packLine, G.W - 250, { h: h2, lh: 1.16 }); if (pf.h > room + 0.5 || (p2.z > pf.z + 0.01 && p2.h <= h2 + 0.5)) { aside = true; pf = p2; } }
         // what the encyclopedia says of it goes under what it does; short of room, Skip makes way and both use the width beside it (the words a step smaller if need be)
-        const fl = G.flavorOf ? G.flavorOf(isR ? { relic: cards[sel].id } : cards[sel]) : null, z0 = G.bodyPx('body', 10), FO = (z) => ({ size: 10, min: 8, lines: 2, z }), fhOf = (w, z) => G.flavorText(c, fl, 0, 0, w, Object.assign({ dry: 1 }, FO(z))) + 3; let fh = 0, fz = z0, cxT = G.W / 2, wT = aside ? G.W - 250 : G.W - 60;
+        const fl = G.flavorOf ? G.flavorOf(isR ? { relic: cards[sel].id } : cards[sel]) : null, z0 = G.bodyPx('body', 10), FO = (z) => ({ size: 10, min: 8, lines: 2, z, rule: 1 }), fhOf = (w, z) => G.flavorText(c, fl, 0, 0, w, Object.assign({ dry: 1 }, FO(z))) + 3; let fh = 0, fz = z0, cxT = G.W / 2, wT = aside ? G.W - 250 : G.W - 60;
         if (fl) { if (!aside && pf.h + fhOf(wT, z0) <= room) fh = fhOf(wT, z0); else { const w2 = o.free ? G.W - 60 : G.W - 148, R2 = stripY - 10 - y0; for (const was of [11, 8.5]) for (let z = z0; z && z >= 8 && !fh; z = G.bodyDown(z)) { const f2 = fhOf(w2, z), p2 = G.proseFit(c, packLine, w2, { h: R2 - f2, lh: 1.16, was }); if (p2.h + f2 <= R2 + 1) { pf = p2; fh = f2; fz = z; if (!o.free) { aside = true; wT = w2; cxT = 16 + w2 / 2; } } } } }
         const max = Math.max(1, Math.floor(((aside ? stripY - 12 - y0 : room) + 2) / pf.lh)); if (pf.L.length > max) { pf.L = pf.L.slice(0, max); pf.L[max - 1] = pf.L[max - 1].replace(/\s*\S*$/, '') + '\u2026'; pf.h = max * pf.lh; } const top = aside || fh ? Math.max(y0, y0 + ((aside ? stripY - 10 - y0 : room) - pf.h - fh) / 2) : y0 + (room - pf.h) / 2; G.prose(c, '', cxT, top + pf.h / 2, 0, { fit: pf, mid: true, align: 'center', col: packCol }); if (fh) G.flavorText(c, fl, cxT, top + pf.h + 3 + fz * 0.6, wT, FO(fz)); }
       if (!o.free && clear) { // centred below everything; when a hand card is picked to sell, its Sell button takes the spot above that card and Skip steps aside

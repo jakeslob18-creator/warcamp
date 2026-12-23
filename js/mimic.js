@@ -192,8 +192,8 @@
     G.townMusic();
     const gold = keep ? keep.gold : 2 * (8 + ((RN.rnd() * 10) | 0)) + st * 3 + (RN.has('treasuremap') ? 8 : 0);
     const relic = keep ? keep.relic : RN.pickRelic();
-    const gemR = keep ? keep.gemR : G.tameRarity ? G.tameRarity(st) : 'rare';
-    const cards = keep ? keep.cards : []; let g = 0; while (!keep && cards.length < 3 && g++ < 40) { const cd = RN.randomCard('unit', 'special'); if (!cards.some((o) => o.id === cd.id)) cards.push(cd); }
+    const gemR = keep ? keep.gemR : G.rollGem('hoard', Math.random);
+    const cards = keep ? keep.cards : []; let g = 0; while (!keep && cards.length < 3 && g++ < 40) { const cd = RN.foundUnit(Math.random, { mode: 'special' }); if (!cards.some((o) => o.id === cd.id)) cards.push(cd); }
     if (!keep) { s.money += gold; if (relic) { s.relics.push(relic); RN.gotRelic(relic); } else s.gems.push(gemR); RN.save(); }
     let pick = null, t0 = 0;
     const back = () => G.go(G.MapScene());

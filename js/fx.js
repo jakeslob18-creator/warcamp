@@ -93,13 +93,13 @@ G.FX = function (B, R) {
       if (u.def.holeFight && G.WurmFx) d.hole = T.dirtCol ? T.dirtCol() : [110, 80, 55]; // a burrower dies in its burrow: the hole stays (js/units/beasts.js G.WurmFx)
       const rb = (u.def.holeFight || u.def.passive === 'tentacle') && G.Ragdoll && G.Ragdoll.ok('wurm') ? 'wurm' : body; // (rooted in the hole, it slumps over the rim)
       if (G.Ragdoll && G.Ragdoll.ok(rb) && ragRoom()) { // limp physics: the body buckles, topples or is thrown, then settles into a corpse
-        const rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(S, body)) || S.walk[0]; // (upright bodies die from the stride frame: each leg shows whole) even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
+        const Sh = !u.altPose && (u.unarmed || u.oneLeft) && G.hasUnarmed(S) ? G.barePick(S, u.unarmed ? 'unarmed' : 'one') : S, rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(Sh, body)) || Sh.walk[0]; // (its weapon thrown: it falls with empty hands) // (upright bodies die from the stride frame: each leg shows whole) even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
         d.rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat, 3, G.bloodOf(u.def)), body: rb, mat, x: u.x, y: u.y, face: u.face, alt: air && rb !== 'wurm' ? u.alt + u.z : 0,
           kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big });
       }
       if (d.rag) d.rag.stain = G.stainOf(u.def);
       if (d.rag && u.stuckW && G.Ragdoll.stick(d.rag, u)) u.stuckW = null; // the weapons in it stay in the corpse
-      d.stain = G.stainOf(u.def);
+      if (d.rag) u._rag = d.rag; d.stain = G.stainOf(u.def);
       (B.dying || (B.dying = [])).push(d);
       const bc = G.bloodOf(u.def), cx = u.x, top = d.alt + d.h * 0.5;
       if (body === 'construct') { // crumble: chunks in the unit's own colours + a dust cloud
@@ -569,10 +569,19 @@ G.bodyCenter = (spr, f) => { const f0 = (spr && (spr.walk && spr.walk[0] || spr.
 // at = 'wind' asks for the windup frame (the release reads its hand); otherwise: windup → release (arm whipped through,
 // hand empty) → back to normal. Rigs that draw pose.throw get set.throw = [windup, release] (js/art.js); the rest use
 // their raised attack frame for the windup and the empty-handed (or follow-through) frame for the release.
+// (the two pictures are cut to what is painted on them, so they are laid over each other by the feet)
 G.hasUnarmed = (S) => { if (S._hu != null) return S._hu; const a = S.walk[0], b = S.unarmed && S.unarmed[0]; let n = 0;
-  if (a && b && a !== b && a.c.width === b.c.width && a.c.height === b.c.height) { const da = a.c.getContext('2d').getImageData(0, 0, a.c.width, a.c.height).data, db = b.c.getContext('2d').getImageData(0, 0, b.c.width, b.c.height).data;
-    for (let i = 3; i < da.length && n < 12; i += 4) if (Math.abs(da[i] - db[i]) > 40) n++; }
+  if (a && b && a !== b) { const D = (f) => f.c.getContext('2d').getImageData(0, 0, f.c.width, f.c.height).data, da = D(a), db = D(b), at = (f, d, x, y) => { x += f.ax; y += f.ay; return x >= 0 && y >= 0 && x < f.c.width && y < f.c.height ? d[(y * f.c.width + x) * 4 + 3] : 0; };
+    for (const [f, d, g, e] of [[a, da, b, db], [b, db, a, da]]) for (let y = 0; y < f.c.height && n < 12; y++) for (let x = 0; x < f.c.width && n < 12; x++) if (Math.abs(d[(y * f.c.width + x) * 4 + 3] - at(g, e, x - Math.round(f.ax), y - Math.round(f.ay))) > 40) n++; }
   return (S._hu = n >= 8); };
+// ---------- what is in its hands ----------
+// the weapon it holds at its tier, where that isn't the one its def names (null: nothing it could let go of: a rider's lance is part of him, a bomb is no blade)
+const HELD = { beast_minotaur: ['club', 'greataxe', 'greataxe'], goblin_minion: ['club', 'spear', 'sword'], farmer: ['pitchfork', 'pitchfork', 'scythe'], gi_fire_giant: ['greatsword', 'greatsword', 'greatsword'], black_orc: ['cleaver', 'cleaver', 'cleaver'], torch: ['torch', 'torch', 'torch'], goblin_bomber: [], orc_drummer: [], drake_rider: [], elf_eagleknight: [], elf_hawkrider: [], wyvern_rider: [], beast_werewolf_h: ['dagger', 'dagger'], miasmar: [], miasmar2: [], vharzul: [], vharzul2: [], chainqueen: [], chainqueen2: [] };
+// from which tier it has a second one in its left hand
+const TWO = { goblin: 3, goblin_sneak: 2, goblin_cutpurse: 3, orc: 3, orc_bounty: 3, black_orc: 3, wyvern_rider_orc: 3, u_draugr: 3, u_skel_minotaur: 3, beast_minotaur: 3, dm_quasit: 3 };
+const tierOfArt = (u) => Math.max(1, Math.min(3, (u.card && u.card.tier) || u.tier || 1));
+G.weaponOf = (u) => { const h = HELD[u.def.sprite]; return h ? h[tierOfArt(u) - 1] || null : u.def.weapon || null; };
+G.weaponCount = (u) => (TWO[u.def.sprite] <= tierOfArt(u) ? 2 : 1);
 G.throwFrame = (u, at) => {
   const A = u.throwA, S = u.spr; if (!A || !S) return null;
   if (!at && A.done && (u.swing > 0 || u.moving)) return null; // a new blow or a step cuts the follow-through short
@@ -580,7 +589,7 @@ G.throwFrame = (u, at) => {
   if (A.style === 'arm') {
     if (S.throw) return S.throw[ph === 'wind' ? 0 : 1];
     if (ph === 'wind') return S.atk[0];
-    return A.kind === 'weapon' && A.opt.unarm && G.hasUnarmed(S) ? S.unarmed[0] : S.atk[1];
+    return A.kind === 'weapon' && A.opt.unarm && u.unarmed && G.hasUnarmed(S) ? S.unarmed[0] : S.atk[1];
   }
   if (A.style === 'scoop') { if (ph === 'wind') return !at && A.t < A.T1 * 0.4 ? S.walk[0] : S.atk[0]; return S.atk[1]; }
   return ph === 'wind' ? S.walk[0] : S.atk[0]; // 'head': nose down to the rock, then the toss
@@ -599,10 +608,28 @@ G.frontPoint = (f) => { if (f._fp) return f._fp; const w = f.c.width, h = f.c.he
 G.handPt = (f) => (f.handF ? [f.hand[0] - f.ax, f.hand[1] - f.ay] : f.hand);
 G.holdPoint = (u, f, r = 2) => { const S = u.spr, tp = G.topPoint(f), w0 = S && S.walk ? G.topPoint(S.walk[0]) : tp;
   return tp[1] < w0[1] - 2 ? [tp[0] - 1, tp[1] - r * 0.5] : G.frontPoint(f); };
-// the unit's own weapon as a picture (the pixels its armed frame has and its empty-handed frame lacks: the largest
-// connected piece), centred on itself, with the direction of its tip (for spears flying point-first)
-G.weaponImg = (u) => { const S = u.spr; if (!S || S._wimg !== undefined) return S && S._wimg; S._wimg = null;
-  if (!G.hasUnarmed(S)) return null;
+// the unit's own weapon as a picture, just as it carries it: its painter lays down the weapon alone (js/eight.js p.solo), whole, with nothing of
+// the hand over it. { c, cx, cy: its middle, axis: the way its tip points, len, tip: how far the tip lies from the middle, edge: +1 / -1 the side
+// its edge is on (+: to the right of the way it points, as it lies on the picture), px: [a, b, colour] of each pixel, a: from the tip on, b: toward the edge }
+// null: nothing it could throw
+G.weaponImg = (u) => { const S = u.spr; if (!S || S._wimg !== undefined) return S && S._wimg; S._wimg = null; if (G.weaponOf(u) === null || !G.hasUnarmed(S)) return null;
+  const s0 = S.walk[0]._src, L = s0 && G.Eight && G.Eight.lives(s0.key); if (!L || !L.side) return G.weaponImg0(S);
+  for (const [i, p] of [{ k: 5, s: 0.55 }, { idle: 1, ii: 0, in: L.idle }].entries()) { const f = G.Eight.frame(s0.key, s0.tier, 'e', Object.assign({ unarmed: false, one: 1, solo: 1 }, p)); if (!f || f.c.width < 3) continue;
+    const w = f.c.width, h = f.c.height, g0 = f.c.getContext('2d'), im = g0.getImageData(0, 0, w, h), D = im.data, P = []; let mx = 0, my = 0; for (let k = 0; k < w * h; k++) if (D[k * 4 + 3] > 200) { P.push([k % w + 0.5, ((k / w) | 0) + 0.5, new Uint32Array(D.buffer)[k]]); } if (P.length < 8) continue;
+    for (const q of P) { mx += q[0]; my += q[1]; } mx /= P.length; my /= P.length; let sxx = 0, syy = 0, sxy = 0; for (const [x, y] of P) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
+    let ax = 0.5 * Math.atan2(2 * sxy, sxx - syy); if (i ? Math.sin(ax) > 0.05 : Math.cos(ax) < 0) ax += Math.PI; // (struck out ahead its tip lies to the right; held up, it is the upper end)
+    // an axe's head pulls the middle off the haft: the line of the haft is that of its lower half
+    const fit = () => { const c = Math.cos(ax), s = Math.sin(ax), a = P.map(([x, y]) => (x - mx) * c + (y - my) * s), hi = Math.max(...a), lo = Math.min(...a); let n = 0, sa = 0, sb = 0, saa = 0, sab = 0; P.forEach(([x, y], k) => { if (a[k] > lo + (hi - lo) * 0.5) return; const b = -(x - mx) * s + (y - my) * c; n++; sa += a[k]; sb += b; saa += a[k] * a[k]; sab += a[k] * b; }); const d = n * saa - sa * sa; return n > 6 && d > 1 ? [(n * sab - sa * sb) / d, sb / n, sa / n] : null; };
+    const W = G.weaponOf(u) || '', axe = G.EDGED_RE.test(W); if (axe) for (let k = 0; k < 2; k++) { const r = fit(); if (r) ax += Math.max(-0.4, Math.min(0.4, Math.atan(r[0]))); }
+    const c = Math.cos(ax), s = Math.sin(ax), A = P.map(([x, y]) => (x - mx) * c + (y - my) * s), B = P.map(([x, y]) => -(x - mx) * s + (y - my) * c), hi = Math.max(...A), lo = Math.min(...A), r = axe ? fit() : null, b0 = r ? r[1] - r[0] * r[2] : 0; let up = 0, dn = 0; B.forEach((b, k) => { if (A[k] > lo + (hi - lo) * 0.45) { up = Math.max(up, b - b0); dn = Math.max(dn, b0 - b); } });
+    const edge = up >= dn * 0.95 ? 1 : -1; return (S._wimg = { c: f.c, cx: mx, cy: my, axis: ax, len: hi - lo + 1, tip: hi, edge, px: P.map((q, k) => [hi - A[k], (B[k] - b0) * edge, q[2]]) }); }
+  return null; };
+// the set a body falls from when its weapon is gone (or one of its two)
+G.barePick = (S, k) => { const id = '_bp_' + k; return S[id] || (S[id] = Object.create(S, { walk: { value: k === 'one' ? S.one || S.walk : S.unarmed } })); };
+G.EDGED_RE = /axe|cleaver|hatchet|scythe|sickle/; // (those that go in with their edge, the haft standing across; the others with their point)
+// (for a sprite its side rig still draws: the pixels its armed frame has and its empty-handed frame lacks, the largest connected piece)
+G.weaponImg0 = (S) => {
+  if (S.walk[0].c.width !== S.unarmed[0].c.width || S.walk[0].c.height !== S.unarmed[0].c.height) return null;
   const a = S.walk[0], b = S.unarmed[0], w = a.c.width, h = a.c.height, da = a.c.getContext('2d').getImageData(0, 0, w, h).data, db = b.c.getContext('2d').getImageData(0, 0, w, h).data, m = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) { const j = i * 4; if (da[j + 3] > 60 && (Math.abs(da[j + 3] - db[j + 3]) > 40 || Math.abs(da[j] - db[j]) + Math.abs(da[j + 1] - db[j + 1]) + Math.abs(da[j + 2] - db[j + 2]) > 60)) m[i] = 1; }
   let best = null; const seen = new Uint8Array(w * h);
@@ -687,7 +714,12 @@ G.stuckOnto = (p, c, ax, ay) => { const s = solidOf(c), w = c.width, h = c.heigh
   if (on(p.x, p.y)) return p; const dx = p.cx - p.x, dy = p.cy - p.y, n = Math.max(1, Math.ceil(Math.hypot(dx, dy))); for (let i = 1; i <= n; i++) if (on(p.x + dx * i / n, p.y + dy * i / n)) { const k = Math.min(1, (i + 1) / n); p.x += dx * k; p.y += dy * k; return p; }
   for (let i = 1; i < 14; i++) for (const q of [i, -i]) if (on(p.cx, p.cy + q)) { p.x = p.cx; p.y = p.cy + q + Math.sign(q); return p; } return p; };
 // what sticks out of the wound at p, blood and all. L: how long it is; q: how much of it is left (a corpse lying on it snaps it short)
-G.stuckLen = (w, h) => Math.max(11, Math.min(20, w.img && w.img.len ? w.img.len * 1.05 : (h || 20) * 0.45));
+G.stuckLen = (w, h) => (w.img && w.img.px ? w.img.len : Math.max(11, Math.min(20, w.img && w.img.len ? w.img.len * 1.05 : (h || 20) * 0.45)));
+// how the very weapon sticks: each of its pixels as [out, along, colour] from the wound: out of the body, and along its haft (0 for a blade or spear, which goes in point
+// first and stands straight out). What is in the wound is left out. side: how far a pixel lies across a blade
+G.stuckPx = (w) => { const im = w.img, k = w.weapon || ''; if (!im || !im.px) return null; const e = G.EDGED_RE.test(k), id = e ? '_sE' : '_sP'; if (im[id]) return im[id]; const L = [];
+  if (!e) { const cut = Math.min(im.len * 0.3, G.POLE_RE.test(k) ? 7 : 9); for (const [a, b, c] of im.px) if (a >= cut) L.push([a - cut, b, c]); return (im[id] = { e: 0, L, out: im.len - cut }); }
+  let bm = 0, n = 0, s = 0; for (const [, b] of im.px) bm = Math.max(bm, b); for (const [a, b] of im.px) if (b > bm * 0.55) { s += a; n++; } const a0 = n ? s / n : 0, cut = Math.min(bm * 0.45, 5); for (const [a, b, c] of im.px) if (bm - b >= cut) L.push([bm - b - cut, a - a0, c]); return (im[id] = { e: 1, L, out: bm }); };
 // a shaft as [from, to, half-width, colour] along it (0 the wound, 1 its length out), and what stands across it, up and down (an axe's
 // head, a sword's guard), as [at, half-length, half-width, colour]; end: its butt, seen when it points at you, [half-width, colour]
 const STUCK = {
@@ -696,8 +728,11 @@ const STUCK = {
   axe: { shaft: [[0, 0.95, 0.75, '#6b4a2e']], cross: [[0.06, 2.6, 1, '#c8ccd4'], [0.03, 2.6, 0.5, '#eef0f4']], end: [1.3, '#9a7048'] }, // the haft, and the head with its edge bitten in
   sword: { shaft: [[0, 0.44, 0.8, '#c8ccd4'], [0.44, 0.72, 0.85, '#6b4a2e'], [0.7, 0.78, 1.15, '#c8a040']], cross: [[0.43, 2.3, 0.6, '#c8a040']], end: [1.3, '#e8c060'] } }; // blade, guard, grip, pommel
 G.putStuck = (c, w, p, L, blood, q = 1) => { const k = w.weapon || w.wshape || '', D = STUCK[G.POLE_RE.test(k) ? 'pole' : /arrow|bolt/.test(k) ? 'arrow' : /axe|cleaver|hatchet/.test(k) ? 'axe' : 'sword'], s = Math.hypot(p.ux, p.uy), Z = L * Math.max(0.3, Math.min(1, s)), cut = 1.35 * Z * q, o = D.ol || 0.7;
-  const an = Math.atan2(p.uy, p.ux), bn = Math.atan2(p.by, p.bx), X = Math.round(p.x), Y = Math.round(p.y), end = s < 0.62 && p.f > 0 && q === 1;
+  const an = Math.atan2(p.uy, p.ux), bn = Math.atan2(p.by, p.bx), X = Math.round(p.x), Y = Math.round(p.y), W0 = G.stuckPx(w), end = s < 0.62 && p.f > 0 && q === 1;
   if (blood && p.f > -0.1) { c.fillStyle = blood; c.fillRect(X - 1, Y - 1, 3, 3); c.fillRect(X, Y + 2, 1, 2); } // the wound, and a trickle from it
+  if (W0) { // its own picture, turned as it stands there: [out, along] laid along the way out of the wound and, for an axe, down its haft (away from where the body's up is), leaning out a little
+    const ux = Math.cos(an) * Math.max(0.35, Math.min(1, s)), uy = Math.sin(an) * Math.max(0.35, Math.min(1, s)); let vx = -Math.sin(an), vy = Math.cos(an); if (W0.e && vx * -p.bx + vy * -p.by < 0) { vx = -vx; vy = -vy; } if (W0.e) { vx = vx * 0.9 + ux * 0.42; vy = vy * 0.9 + uy * 0.42; } const mo = q < 1 && !W0.e ? W0.out * q : 1e9;
+    for (const [o0, a, col] of W0.L) { if (o0 > mo) continue; c.fillStyle = 'rgb(' + (col & 255) + ',' + (col >>> 8 & 255) + ',' + (col >>> 16 & 255) + ')'; for (const [i, j] of [[-0.25, -0.25], [0.25, 0.25]]) c.fillRect(Math.floor(X + ux * (o0 + i) + vx * (a + j)), Math.floor(Y + uy * (o0 + i) + vy * (a + j)), 1, 1); } return; }
   // each piece twice: a dark outline so it reads against any body, then its colour
   const along = (d) => { for (const [a, b, hw, col] of D.shaft) { const x0 = a ? a * Z : -0.5, x1 = Math.min(cut, Math.max(b * Z, x0 + 1)); if (x1 <= x0) continue; c.fillStyle = d ? '#1a1410' : col; c.fillRect(x0 - d, -hw - d, x1 - x0 + d * 2, hw * 2 + d * 2); } };
   const across = (d) => { for (const [a, hl, hw, col] of D.cross) { if (a * Z > cut) continue; const m = a * Z; c.save(); c.translate(p.ux / s * m || 0, p.uy / s * m || 0); c.rotate(bn); c.fillStyle = d ? '#1a1410' : col; c.fillRect(-hl - d, -hw - d, hl * 2 + d * 2, hw * 2 + d * 2); c.restore(); } };

@@ -11,13 +11,12 @@
 //   G.FortChestScene()  the strongbox screen (G.resume sends a Continue here while one is waiting)
 (() => {
   const RN = G.Run;
-  // the table: 9 in 20 a purse, 1 in 7 a gem (a step better each world; how often: js/run.js G.GEMS), 2 in 5 a recruit at the normal odds
+  // the table: 9 in 20 a purse, 1 in 7 a gem (how often: js/run.js G.GEMS; which: G.GEM_ODDS), 2 in 5 a recruit at the normal odds
   G.FORT_CHEST = {
     gold: 0.45, gem: G.GEMS.fort, // the rest: a unit card
     purse: (w, R) => 5 + Math.floor(R() * 6) + 2 * w, // W1 $5-10 · W2 $7-12 · W3 $9-14 (a fortress pays $15 on top of the usual)
-    gems: [[['common', 0.55], ['uncommon', 0.45]], [['uncommon', 0.55], ['rare', 0.45]], [['rare', 0.75], ['epic', 0.25]]],
-    boss: { gem: G.GEMS.boss, purse: (w, R) => 8 + Math.floor(R() * 7) + 3 * w, // W1 $8-14 · W2 $11-17 · W3 $14-20
-      gems: [[['uncommon', 0.6], ['rare', 0.4]], [['rare', 0.7], ['epic', 0.3]], [['rare', 0.4], ['epic', 0.6]]] }, // (its recruit: the better of two draws, never a common)
+    boss: { gem: G.GEMS.boss, purse: (w, R) => 8 + Math.floor(R() * 7) + 3 * w }, // W1 $8-14 · W2 $11-17 · W3 $14-20; which gem: G.GEM_ODDS
+    // (its recruit: the better of two draws, never a common)
   };
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
@@ -25,15 +24,12 @@
     const s = RN.s, st = s.stage | 0, w = Math.max(0, Math.min(2, Math.floor(st / 3))), T = boss ? Object.assign({}, G.FORT_CHEST, G.FORT_CHEST.boss) : G.FORT_CHEST;
     const R = G.Art.rng((((s.seed | 0) >>> 0) ^ Math.imul(st + 1, 7919) ^ hash((boss ? 'boss:' : 'fort:') + s.node)) | 0); R(); R();
     const x = R(), out = { node: s.node, stage: st, opened: false }; if (boss) out.boss = true;
-    // the boss that ends a world always guards a Prismatic gem, over a purse; one in twenty of the others does too
-    if (boss && st < G.BIOMES.length - 1 && (st % 3 === 2 || (RN.hashRoll && RN.hashRoll(st + 101) < 0.05))) return Object.assign(out, { type: 'gem', rarity: 'prismatic', amount: T.purse(w, R) });
+    // the boss that ends a world always guards a Prismatic gem, over a purse; one in a hundred of the others does too
+    if (boss && st < G.BIOMES.length - 1 && (st % 3 === 2 || (RN.hashRoll && RN.hashRoll(st + 101) < 0.01))) return Object.assign(out, { type: 'gem', rarity: 'prismatic', amount: T.purse(w, R) });
     if (x < T.gold) return Object.assign(out, { type: 'gold', amount: T.purse(w, R) });
-    if (x < T.gold + T.gem) { let y = R(), r = T.gems[w][0][0]; for (const [id, p] of T.gems[w]) { if (y < p) { r = id; break; } y -= p; } return Object.assign(out, { type: 'gem', rarity: r }); }
-    // a recruit: rarity at the normal shop odds (the clover counts), then any unit of it the player can own
-    const odds = RN.rarityOdds(), tot = odds.reduce((a, b) => a + b, 0), draw = () => { let y = R() * tot, i = 0; for (; i < odds.length - 1; i++) { if (y < odds[i]) break; y -= odds[i]; } return i; }; let ri = draw(); if (boss) ri = Math.max(ri, draw(), 1);
-    for (let k = ri; k >= 0; k--) { const pool = Object.values(G.UNITS).filter((d) => d.rarity === G.RARITIES[k].id && !d.hidden && !d.enemyOnly);
-      if (pool.length) return Object.assign(out, { type: 'card', card: { id: pool[Math.floor(R() * pool.length)].id, kind: 'unit', tier: 1 } }); }
-    return Object.assign(out, { type: 'gold', amount: T.purse(w, R) });
+    if (x < T.gold + T.gem) return Object.assign(out, { type: 'gem', rarity: G.rollGem(boss ? 'boss' : 'fort', R) });
+    // a recruit, better the further the run has come (js/run.js G.FOUND; the clover counts); a boss's: the better of two draws, never a common
+    return Object.assign(out, { type: 'card', card: RN.foundUnit(R, boss ? { best: 1, min: 'uncommon' } : {}) });
   };
 
   // the storeroom wall behind the box (the box itself is the iron-bound chest of the treasure screens: js/treasure.js)

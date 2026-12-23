@@ -23,7 +23,7 @@ G.Voice = (() => {
     ferryman: { f: 128, rng: 3, cps: 10, w: ['sawtooth', 'triangle'], fm: 0.92, q: 5, rasp: 0.7, breath: 0.3, glide: 0.5, vib: 1.4, vol: 0.9, gap: 0.28, fall: 3 }, // old, slow and gravelly
     dwarf: { f: 150, rng: 4, cps: 16, w: ['square', 'sawtooth'], fm: 0.9, q: 6, rasp: 0.3, glide: 1, vib: 0.3, vol: 0.76, gap: 0.14, fall: 1 }, // Borin: deep, loud, boisterous
     trader: { f: 230, rng: 4, cps: 14, w: ['triangle', 'sawtooth'], fm: 1.04, q: 8, nasal: 0.5, glide: 2.5, sing: 1.6, vib: 0.7, vol: 0.29, gap: 0.2, fall: 1.5 }, // Mirza: smooth salesman's lilt
-    orcus: { f: 68, rng: 2, cps: 5.5, w: ['sawtooth', 'square'], fm: 0.72, q: 5, rasp: 0.5, growl: 31, verb: 0.55, glide: -1.5, vib: 0.4, vol: 1.37, gap: 0.12, fall: 2 }, // deep, slow, growling, echoing
+    miasmar: { f: 96, rng: 3, cps: 6, w: ['sawtooth', 'triangle'], fm: 0.86, q: 7, nasal: 0.35, rasp: 0.85, breath: 0.45, growl: 17, verb: 0.6, glide: -2, vib: 1.1, vol: 1.25, gap: 0.2, fall: 3 }, // a dry, buzzing rasp behind a mask, echoing
     pirate: { f: 165, rng: 3, cps: 14, w: ['sawtooth', 'square'], fm: 0.96, q: 6, rasp: 0.4, glide: 1, vol: 0.63, gap: 0.12, fall: 1 },
     pirateCaptain: { f: 120, rng: 3, cps: 12, w: ['sawtooth', 'square'], fm: 0.9, q: 6, rasp: 0.5, glide: 1, verb: 0.15, vol: 0.84, gap: 0.1, fall: 1 },
     merfolk: { f: 240, rng: 4, cps: 14, w: ['sine', 'triangle'], fm: 1.1, q: 10, breath: 0.2, glide: 3, sing: 2, vib: 1.6, vol: 0.24, gap: 0.16, fall: 1 }, // burbling
@@ -64,7 +64,7 @@ G.Voice = (() => {
   let line = null, lastKey = '', lastBark = 0, verbIR = null;
   const live = () => (G.Sfx && G.Sfx.ctx) || null;
   const allowed = () => G.Sfx && !G.Sfx.muted && G.Sfx.volume > 0 && !G.Sfx.quiet;
-  function impulse(ctx) { // a 2.2 s dark hall for Orcus
+  function impulse(ctx) { // a 2.2 s dark hall for the final bosses
     const n = Math.floor(ctx.sampleRate * 2.2), b = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; const r = rng(77 + ch); for (let i = 0; i < n; i++) { lp += ((r() * 2 - 1) - lp) * 0.35; d[i] = lp * Math.pow(1 - i / n, 2.6); } }
     return b;

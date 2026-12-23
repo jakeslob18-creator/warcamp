@@ -83,7 +83,7 @@ G.UNITS = {
     ability: { id: 'firebreath', mana: 70, name: 'Fire Breath', desc: 'Climbs high and breathes a cone of fire.' } },
 
   // ---------- EPIC ----------
-  archmage: { name: 'Sky Archmage', race: 'Humans', rarity: 'epic', count: 1, hp: 55, atk: 11, armor: 10,
+  archmage: { name: 'Sky Mage', race: 'Humans', rarity: 'epic', count: 1, hp: 55, atk: 11, armor: 10,
     range: 135, speed: 30, aspd: 1.2, cost: 4, sprite: 'archmage', ranged: true, fly: true, poise: 16, proj: 'arcane',
     ability: { id: 'chain', mana: 60, name: 'Chain Lightning', desc: 'Lightning arcs between up to 5 enemies.' } },
   cyclops: { name: 'Cyclops', race: 'Giants', rarity: 'epic', count: 1, hp: 270, atk: 26, armor: 5,
@@ -110,7 +110,7 @@ G.SPELLS = {
   lightning: { name: 'Lightning Strike',rarity: 'uncommon', radius: 24, power: 45, kind: 'dmg', ignite: 0.4, desc: 'A bolt from above. May ignite grass.' },
   drums:     { name: 'War Drums',       rarity: 'uncommon', radius: 60, power: 0.4, kind: 'buff', desc: 'Allies in the circle +40% attack for 6s.' },
   fireball:  { name: 'Fireball',        rarity: 'rare',     radius: 34, power: 40, kind: 'dmg', ignite: 1, desc: 'Big explosion. Sets everything on fire.' },
-  meteor:    { name: 'Meteor',          rarity: 'epic',     radius: 55, power: 130, kind: 'dmg', ignite: 1, crater: true, desc: 'Leaves a smoking crater.' },
+  meteor:    { name: 'Meteor',          rarity: 'epic',     radius: 55, power: 100, kind: 'dmg', ignite: 1, crater: true, desc: 'Leaves a smoking crater.' },
 };
 for (const k in G.SPELLS) G.SPELLS[k].id = k;
 
@@ -130,7 +130,7 @@ G.RELICS = {
   token:       { name: 'Discount Token', grade: 'lesser', desc: 'Everything the merchants sell costs 10% less, rounded down.', icon: 'x_token' },
   quartermaster: { name: 'Quartermaster', grade: 'greater', from: 'token', desc: 'Everything the merchants sell costs 25% less, rounded down.', icon: 'sack' },
   trophynail:  { name: 'Trophy Nail', grade: 'lesser', desc: '+$2 after every won battle.', icon: 'x_nail' },
-  trophies:    { name: 'Trophy Rack', grade: 'greater', from: 'trophynail', desc: '+$3 after every won battle.', icon: 'r_skull' },
+  trophies:    { name: 'Trophy Rack', grade: 'greater', from: 'trophynail', desc: '+$4 after every won battle.', icon: 'r_skull' },
   shovel:      { name: "Gravedigger's Shovel", desc: '+$1 for every enemy card you defeat in a won battle, up to $4. A whole squad counts as one card.', icon: 'x_shovel' },
   loupe:       { name: "Jeweler's Loupe", grade: 'lesser', desc: 'Your gems sell for the full price a merchant would ask, not half of it.', icon: 'x_loupe' },
   medal:       { name: "Veteran's Medal", desc: '1 in 5 new units you buy at a merchant arrives a tier higher.', icon: 'x_medal' },
@@ -150,7 +150,8 @@ G.RELICS = {
   bandage:     { name: 'Roll of Bandages', grade: 'lesser', desc: 'Your units regenerate 0.9% max HP per second.', icon: 'x_bandage' },
   fieldmedic:  { name: 'Field Medic', grade: 'greater', from: 'bandage', desc: 'Your units regenerate 1.5% max HP per second.', icon: 'medkit' },
   warhorn:     { name: 'War Horn', desc: 'Your units deal +25% damage for the first 8s of each battle.', icon: 'horn' },
-  ironskin:    { name: 'Ironbark Salve', grade: 'lesser', desc: 'All your units +6 armor.', icon: 'salve' },
+  barkchips:   { name: 'Ironbark Shavings', grade: 'lesser', desc: 'All your units +6 armor.', icon: 'x_bark' },
+  ironskin:    { name: 'Ironbark Salve', grade: 'greater', from: 'barkchips', desc: 'All your units +12 armor.', icon: 'salve' },
   chalice:     { name: 'Blood Chalice', desc: 'Your units heal for 7% of the damage they deal.', icon: 'x_chalice' },
   thunderstone:{ name: 'Thunderstone', desc: 'Every 6s in battle a bolt of lightning strikes an enemy. It grows with every stage.', icon: 'x_thunder' },
   feather:     { name: 'Ember Feather', desc: 'Once per battle, your first unit to fall rises again at half health.', icon: 'x_feather' },
@@ -186,10 +187,10 @@ G.armorPct = (a) => { const A = G.ARMOR; a = Math.max(0, a || 0); return a <= A.
 G.armorLabel = (a) => { a = Math.round(a); return a <= G.ARMOR.knee ? a + '%' : `${a} (${Math.round(G.armorPct(a))}%)`; }; // "35%", or "100 (73%)" past the knee
 // what a card takes of your team size: its unit's cost; a legendary takes two more with every tier up (6 / 8 / 10),
 // an epic one more at tier 2 and 7 in all at tier 3, a mythic 10.
-// Money units (def.econ) stay at their own cost, but an epic one (the Coin Baron) takes one more with every tier up (2 / 3 / 4); and an enemy army's budget still counts the plain def.cost (js/run.js)
+// Money units (def.econ) stay at their own cost, but the epic and the legendary one (Coin Baron, Coinheart Golem) take one more with every tier up (2 / 3 / 4); and an enemy army's budget still counts the plain def.cost (js/run.js)
 G.costOf = (card) => { const d = card && G.UNITS[card.id]; return d ? G.costAt(d, card.tier || 1) : 0; };
 G.MYTHIC_TEAM = 10; G.LEGEND_STEP = 2; G.EPIC_T3 = 7;
-G.costAt = (d, tier) => (d.rarity === 'mythic' ? G.MYTHIC_TEAM : (d.cost || 0) + (d.rarity === 'legendary' && !d.econ && !d.enemyOnly ? G.LEGEND_STEP * Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'epic' && !d.enemyOnly && tier >= 2 ? (d.econ ? Math.min(3, tier) - 1 : tier >= 3 ? Math.max(1, G.EPIC_T3 - (d.cost || 0)) : 1) : 0));
+G.costAt = (d, tier) => (d.rarity === 'mythic' ? G.MYTHIC_TEAM : (d.cost || 0) + (d.econ && (d.rarity === 'legendary' || d.rarity === 'epic') ? Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'legendary' && !d.econ && !d.enemyOnly ? G.LEGEND_STEP * Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'epic' && !d.enemyOnly && tier >= 2 ? (tier >= 3 ? Math.max(1, G.EPIC_T3 - (d.cost || 0)) : 1) : 0));
 G.tierStats = (def, tier) => {
   tier = Math.max(1, Math.min(3, tier || 1));
   const m = (def.tierMul && def.tierMul[tier - 1]) || [1, 1.6, 2.5][tier - 1];
@@ -208,8 +209,8 @@ G.unitName = (def, tier) => (def && def.tierNames && def.tierNames[(tier || 1) -
 const CARD_NAMES = Object.fromEntries((
   'Goblin Stabbers=Stabbers|Goblin Slingers=Slingers|Pitchfork Farmers=Farmers|Farmer Militia=Militia|Scythe Reapers=Reapers|Halfling Scrappers=Scrappers|Halfling Adventurers=Adventurers|Mithral Halflings=Halflings|' +
   'Militia Archers=Archers|Royal Archers=Archers|Kobold Spearmen=Kobolds|Goblin Sneaks=Sneaks|Orc Berserker=Berserker|Elf Rangers=Rangers|Elf Pathfinders=Pathfinders|Elf Hawkmasters=Hawkmasters|' +
-  'Inferno Magus=Magus|Elf Shadowblade=Shadowblade|Elf Nightblade=Nightblade|Elf Voidblade=Voidblade|Orc Warchief=Warchief|Forest Troll=Troll|Sky Archmage=Archmage|Storm Archmage=Archmage|' +
-  'Tempest Archmage=Archmage|Goblin Bombers=Bombers|Orc Axe-Throwers=Axe-Throwers|Orc War-Drummers=Drummers|Hobgoblin Legion=Hobgoblins|Goblin Shaman=Shaman|Goblin Hexer=Hexer|Goblin Witch-Doctor=Witch-Doctor|' +
+  'Inferno Magus=Magus|Elf Shadowblade=Shadowblade|Elf Nightblade=Nightblade|Elf Voidblade=Voidblade|Orc Warchief=Warchief|Forest Troll=Troll|' +
+  'Goblin Bombers=Bombers|Orc Axe-Throwers=Axe-Throwers|Orc War-Drummers=Drummers|Hobgoblin Legion=Hobgoblins|Goblin Shaman=Shaman|Goblin Hexer=Hexer|Goblin Witch-Doctor=Witch-Doctor|' +
   'Orc Shaman=Shaman|Orc Spirit-Talker=Spirit-Talker|Orc Spirit-Caller=Spirit-Caller|Goblin Chieftain=Chieftain|Goblin Stomper=Stomper|Goblin Cannon Walker=Cannon Walker|Goblin Gyrocopter=Gyrocopter|Goblin Whirlybird=Whirlybird|' +
   'Goblin Sky-Reaver=Sky-Reaver|Goblin War-Blimp=War-Blimp|Goblin Sky-Barge=Sky-Barge|Goblin Dread-Zeppelin=Zeppelin|Goblin Siege Mech=Siege Mech|Goblin War Colossus=War Colossus|Goblin Doom-Mech=Doom-Mech|Pavise Crossbowmen=Crossbowmen|' +
   'Torchbearers=Torches|Pyre Wardens=Pyre Wardens|Circle Druid=Druid|Hedge Druid=Druid|Coven Mother=Coven Mother|Thornhide Bear=Thornhide|Elder Grove Bear=Grove Bear|Pact Warlock=Warlock|' +

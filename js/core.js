@@ -32,6 +32,17 @@ G.initScreen = (cv) => {
     G.portrait = vh > vw * 1.05;
     if (G.scene && G.scene.resize && !sameLay) G.scene.resize();
   };
+  // ---- colorblind modes: the whole finished picture passes through a colour matrix (the browser's own SVG filter, on the graphics chip; with it
+  // off nothing is filtered at all). (Red-green 1: green-weak eyes, the common kind; 2: red-weak ones.) Each one turns the differences that kind of eye can't see into ones it can: for the two red-green kinds
+  // greens get lighter and yellower, reds darker and more purple; for blue-yellow blues lean to red, greens stay; greys never change. They were
+  // fitted to the game's own colours (health bars, rarities, teams, poison and fire): tests in work/colorblind. Mono: no hue at all, more contrast
+  const CBM = { deutan: [0.696, 0.465, -0.16, -0.985, 2.222, -0.237, 0.162, -0.129, 0.966], protan: [1.061, 0.147, -0.208, -0.798, 1.877, -0.08, 0.04, -0.058, 1.018], tritan: [0.976, -0.3, 0.324, 0.007, 1.09, -0.097, 0.002, -0.017, 1.016], mono: [0.25, 0.92, 0.08, 0.25, 0.92, 0.08, 0.25, 0.92, 0.08] };
+  G.COLORBLIND = [['off', 'Off'], ['deutan', 'Red-green 1'], ['protan', 'Red-green 2'], ['tritan', 'Blue-yellow'], ['mono', 'No color']];
+  G.setColorblind = (id, keep) => { const M = CBM[id]; G.CB = M ? id : 'off'; if (!keep) try { localStorage.setItem('warcamp_colorblind', G.CB); } catch (e) { /* not kept */ }
+    let el = document.getElementById('cbfilters'); if (M && !el) { el = document.createElement('div'); el.id = 'cbfilters'; el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; const row = (m, i) => `${m[i]} ${m[i + 1]} ${m[i + 2]} 0 ${m === CBM.mono ? -0.012 : 0}`;
+      el.innerHTML = `<svg width="0" height="0">${Object.entries(CBM).map(([k, m]) => `<filter id="cb-${k}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="${row(m, 0)} ${row(m, 3)} ${row(m, 6)} 0 0 0 1 0"/></filter>`).join('')}</svg>`; document.body.appendChild(el); }
+    cv.style.filter = M ? `url(#cb-${id})` : ''; };
+  { let v = null; try { v = localStorage.getItem('warcamp_colorblind'); } catch (e) { /* none kept */ } G.setColorblind(v || 'off', true); }
   // ---- graphics: Auto (full, and lighter only where the device is measured to struggle: G.tune, called by the main loop), Full, Light ----
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* not kept */ } }, robot = typeof navigator !== 'undefined' && navigator.webdriver && !window.WARCAMP_TUNE;
   G.GFX = get('warcamp_gfx') || 'auto'; let auto = robot ? 0 : Math.max(0, Math.min(2, +get('warcamp_gfx_auto') || 0));
@@ -88,13 +99,14 @@ G.initInput = (cv) => {
   const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; };
   // forget every finger and what it was doing. A lift can go unreported (a screenshot swipe, a switch to another app): the finger
   // then counted as still down, and each tap after it as the second one of a pinch, so nothing could be tapped any more
-  const letGo = () => { ptrs.clear(); I.pinch = null; I.consumed = false; I.holdShown = false; I.pressHit = null; I.down = false; if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } };
+  const letGo = () => { ptrs.clear(); I.pinch = null; I.consumed = false; I.holdShown = false; I.kept = null; I.pressHit = null; I.down = false; if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } };
   document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     if (e.isPrimary) letGo(); // (the first finger down: no other can still be there, whatever was last heard of it)
     ptrs.set(e.pointerId, lp(e));
     G.Sfx.unlock(); if (G.Music) G.Music.unlock();
+    if (ptrs.size > 1 && I.down && I.drag && I.drag.keep && I.moved) return; // (a card is being carried: another finger, or the palm of the hand, changes nothing)
     if (ptrs.size === 2) { // start pinch
       if (I.drag && I.drag.cancel) I.drag.cancel(); I.drag = null; I.pressHit = null; I.down = false; I.pinch = pinchState(); return;
     }
@@ -112,14 +124,18 @@ G.initInput = (cv) => {
         else G.tip.sub = same ? null : chipHit.info;
         G.Sfx && G.Sfx.play('cardSelect'); return; }
       G.tip.sticky = null; G.tip.info = null; G.tip.sub = null; G.tip.subPin = false; return; } // any other tap closes the pinned tip, and does nothing else
-    pos(e); I.down = true; I.sx = I.x; I.sy = I.y; I.moved = false; I.ptype = e.pointerType || 'mouse'; I.held = 0; I.holdShown = false;
+    pos(e); I.down = true; I.pid = e.pointerId; I.kept = null; I.sx = I.x; I.sy = I.y; I.moved = false; I.ptype = e.pointerType || 'mouse'; I.held = 0; I.holdShown = false;
     const h = find(); I.pressHit = h; if (h && h.down) h.down(I.x, I.y);
   });
   cv.addEventListener('pointermove', (e) => {
     if (!I.down && e.pointerType) I.ptype = e.pointerType;
     if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, lp(e));
     if (I.pinch && ptrs.size === 2) { const p = pinchState(); if (!G.overlay && G.scene && G.scene.pinch) G.scene.pinch(p.d / I.pinch.d, p.mx, p.my, p.mx - I.pinch.mx, p.my - I.pinch.my); I.pinch = p; return; }
-    pos(e); if (I.down && Math.hypot(I.x - I.sx, I.y - I.sy) > (I.ptype === 'mouse' ? 4 : 10)) I.moved = true; if (I.drag && I.drag.move) I.drag.move(I.x, I.y);
+    if (I.down && I.pid !== e.pointerId && !I.consumed) return; // (not the finger that holds the thing)
+    pos(e); if (I.down && Math.hypot(I.x - I.sx, I.y - I.sy) > (I.ptype === 'mouse' ? 4 : 10)) I.moved = true;
+    // a card held long enough to show its details, and then moved: the details go and it is carried off after all (a slow start is still a drag)
+    if (I.holdShown && I.kept && I.moved) { I.drag = I.kept; I.kept = null; I.holdShown = false; if (G.tip) { G.tip.sticky = null; G.tip.info = null; G.tip.sub = null; G.tip.subPin = false; } }
+    if (I.drag && I.drag.move) I.drag.move(I.x, I.y);
   });
   cv.addEventListener('wheel', (e) => { e.preventDefault(); pos(e); const o = G.overlay; if (o) { if (o.wheel) o.wheel(e.deltaY, I.x, I.y); return; } if (G.scene && G.scene.wheel) G.scene.wheel(e.deltaY, I.x, I.y); }, { passive: false });
   // Fullscreen is asked for on a finger lift (that counts as a user gesture on Android). The system drops it now and then
@@ -134,7 +150,9 @@ G.initInput = (cv) => {
     if (e.type === 'pointerup' && e.pointerType === 'touch' && fsWanted() && performance.now() - (G._fsAt || 0) > 500) { G._fsAt = performance.now(); G.toggleFullscreen(true); }
     ptrs.delete(e.pointerId);
     if (I.pinch) { if (ptrs.size < 2) I.pinch = null; return; }
-    pos(e); if (!I.down) return; I.down = false;
+    if (I.down && !I.consumed && I.pid !== e.pointerId) return; // (some other finger)
+    if (e.type === 'pointercancel') { letGo(); return; } // (the system took the finger away, for a swipe of its own: nothing is dropped or tapped)
+    pos(e); if (!I.down) return; I.down = false; I.kept = null;
     if (I.consumed) { I.consumed = false; I.pressHit = null; return; }
     if (I.holdShown) { I.holdShown = false; I.pressHit = null; if (I.drag) { const d = I.drag; I.drag = null; if (d.cancel) d.cancel(); } return; } // press-and-hold showed details: no click
     if (I.drag) { const d = I.drag; I.drag = null; if (d.drop) d.drop(I.x, I.y, I.moved); return; }
@@ -296,6 +314,8 @@ G.Sfx = (() => {
     thud: (V) => { tone(V, 'sine', 115, 36, 0.32, 0.7); noise(V, 0.2, 0.45, 380); noise(V, 0.02, 0.2, 2500, 1, 0, 'highpass'); },
     roar: (V) => { tone(V, 'sawtooth', 125, 78, 0.75, 0.22, 0, { lp: 800, lp1: 400, a: 0.05 }); tone(V, 'sawtooth', 128, 74, 0.7, 0.18, 0, { lp: 700, detune: -30, a: 0.06 }); noise(V, 0.6, 0.3, 450, 2.5, 0, 'bandpass', 250, 0.05); },
     heal: (V) => { [523, 659, 784, 1047].forEach((f, k) => bell(V, f, 0.35, 0.12, k * 0.06)); noise(V, 0.4, 0.06, 7000, 1, 0.05, 'highpass'); },
+    toll: (V) => { [98, 147, 233, 294].forEach((f, k) => bell(V, f, 3.2 - k * 0.6, [0.5, 0.2, 0.14, 0.08][k])); tone(V, 'sine', 49, 48, 2.4, 0.4, 0, { a: 0.01 }); noise(V, 0.03, 0.3, 1800, 1, 0, 'bandpass'); }, // a cracked church bell, far too large
+    flies: (V) => { for (let k = 0; k < 3; k++) tone(V, 'sawtooth', R(150, 210), R(170, 240), R(0.7, 1.1), 0.05, k * 0.08, { lp: 1500, a: 0.15, detune: k * 14 }); noise(V, 0.8, 0.05, 2600, 2, 0, 'bandpass', 2000, 0.2); }, // a cloud of flies going by
     horn: (V) => { tone(V, 'sawtooth', 220, 224, 0.55, 0.16, 0, { lp: 500, lp1: 1800, a: 0.06 }); tone(V, 'sawtooth', 330, 333, 0.55, 0.11, 0.1, { lp: 500, lp1: 1600, a: 0.06 }); tone(V, 'sawtooth', 440, 444, 0.45, 0.07, 0.2, { lp: 700, lp1: 2000, a: 0.05 }); },
     win: (V) => { [392, 494, 587, 784].forEach((f, k) => { tone(V, 'triangle', f, f, 0.22, 0.15, k * 0.1); tone(V, 'square', f, f, 0.16, 0.04, k * 0.1, { lp: 2500 }); }); [784, 988, 1175].forEach((f) => tone(V, 'triangle', f, f, 0.6, 0.08, 0.42)); },
     lose: (V) => [392, 330, 262, 196].forEach((f, k) => tone(V, 'triangle', f, f * 0.97, 0.34, 0.2, k * 0.17, { lp: 1800 })),

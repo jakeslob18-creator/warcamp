@@ -909,6 +909,21 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Every relic's picture hangs in the middle of its ring (js/scenes.js G.iconOff); the encyclopedia leaves room for the crowns
 - Three-Leaf Clover x1.5, Trophy Nail +$2, Snik's Napkin caps rerolls at $7, his IOU at $5
 
+## v0.9.59
+- **Final boss: Miasmar the Plague** in Orcus's place (js/units/miasmar.js, js/eight/miasmar.js): flies claim every troop of yours that falls in the first phase; when his mask breaks they all rise for him at 75% strength (0.85 speed), "INFECTED". Censer clouds, swarms of flies, the bell, the Harvest. Old saves with Orcus go on with him.
+- **The sea** repainted (js/sea.js): ship, crew, waves, clouds, pirates closing in and boarding by rope, the kraken's arms and head, the turtle's leap; kraken arms on deck come over the rail.
+- **Orc Shaman** healing rebalanced (js/units/goblins.js, js/balance.js; numbers in work notes).
+- **One weapon each:** units that throw their weapon have that one; missed, it must be fetched; stuck in a foe, it is gone. Axes, hooks and scythes are held edge down / forward.
+- **Dying, ground, light:** every rock, spike and trunk stands in an uneven lip of the field's own ground (js/terrain.js seat); crystals and slabs of spells stand in a small heap (js/spellfx.js footTex).
+- **Dragging cards:** a press held long enough to show details still becomes a drag when the finger moves on; a second finger or a system gesture no longer drops or casts anything (js/core.js I.kept, I.pid).
+- **Colorblind modes** in the settings (js/core.js G.setColorblind): two red-green, blue-yellow, no color; an SVG colour matrix over the finished picture.
+- **Flavor text** in true pixel italics, bronze, under a small ornamental line (js/pixfont.js putSlant, js/flavor.js).
+- **Cards that evolve** glow green all round, in shops, packs and with a gem in hand (js/cards.js).
+- **Gems by rarity:** one table for every source (js/run.js G.GEM_ODDS): the rarer, the less often. **Found units** get better by degrees with the stage (G.FOUND), Tier 2 at most. A run's first shop never has a relic pack.
+- **Spells:** a damage spell at Tier 3 beats every Tier 1 of the next rarity; Meteor, Divine Judgment, Firestorm and Vortex start lower, the Vortex reaches further with each tier. Summons at 75%.
+- Militia Archers, Halfling Scrappers and Torchbearers are only met as enemies. Sky Archmage is now Sky Mage / Storm Mage / Thunder Mage. Ironbark Shavings (+6 armor) and Ironbark Salve (+12) as a pair. Trophy Rack $4. Coinheart Golem's team size 2 / 3 / 4. Colossus 70 armor at Tier 3.
+- The grown blue dragon's horn is a battered rhino's horn. Goblin King: smaller shoulders, closer to his old model. A charmed unit that is the last of its new side is attacked by its own again. Snik's roof hangs calmer; his mule's eyes get rounder with its nerves.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

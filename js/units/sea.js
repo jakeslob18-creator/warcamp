@@ -310,7 +310,7 @@
   // rail's cap with the waterline 6 px under it; a far arm touches the deck at the foot of the far bulwark, whose cap is
   // 19 px up. Arms are as thick as the kraken's own (TW: base thickness by tier), tapering to a fine curling tip.
   // (RAILS in battlefield px; the sprite is painted in art px, G.SCALE (K) battlefield px each, so they're divided by K)
-  const RAILS = { near: { cap: 11 / K, water: 6 / K }, far: { cap: 19 / K } }, TW = [9, 10.8, 12.6], drapeX = (w0) => -(w0 * 0.75 + 1);
+  const RAILS = { near: { cap: 11 / K, water: 6 / K }, far: { cap: 19 / K } }, TW = [9, 10.8, 12.6], drapeX = (w0) => -(w0 * 0.62 + 9);
   const capYa = (w0) => -RAILS.far.cap - w0 * 0.5 + 1.2 / K, clampT = (t) => Math.max(1, Math.min(3, t || 1));
   // js/sea.js joins the arm the kraken trails through the water to the far end of a far arm's stretch over the cap (battlefield px)
   G.Sea = Object.assign(G.Sea || {}, { ARM: { width: (tier) => TW[clampT(tier) - 1] * K, capY: (tier) => capYa(TW[clampT(tier) - 1]) * K, backX: (tier) => drapeX(TW[clampT(tier) - 1]) * K } });
@@ -327,7 +327,7 @@
     const path = []; // [x, y, width] in local coords (ground point at 0,0)
     let fx0, fy0;
     if (low) { // lying over the cap (its far end runs on out of sight behind the rail), down the bulwark's inner face, a U-turn on the planks, then up
-      const yc = capYa(w0), xd = drapeX(w0), r = -xd / 2; // up from the sea out of sight behind the bulwark: only its back shows, rounded over the cap
+      const yc = capYa(w0), xd = drapeX(w0), r = w0 * 0.45; // up from the sea out of sight behind the bulwark: only its back shows, rounded over the cap
       for (let y = yc; y <= -r; y += 1) path.push([xd + Math.sin((y - yc) * 0.25) * 0.4, y, w0 * (1.02 - (y - yc) / 90)]); // down the inner face
       for (let i = 1; i <= 8; i++) { const a = PI - i / 8 * PI; path.push([xd / 2 + Math.cos(a) * r, -r + Math.sin(a) * r, w0 * 0.97]); } // round the bottom, on the planks
       fx0 = 0; fy0 = -r;
@@ -581,15 +581,14 @@
     if (v.big || v.heavy || (v.card && v.card.boss)) { u.swing = 0.3; slam(); return; }
     const hold = { t: 0, T: 2.2 };
     v.coiled = u; api.stun(v, hold.T + 0.1);
-    fxList(B).push({ y: () => v.y + 0.3, life: () => hold.t < hold.T && v.alive && u.alive, draw: (c, time) => { // coils wrapped round the victim, and the arm reaching to them
-      const tr = clampT(u.card && u.card.tier), C = TCOL[tr - 1], w = TW[tr - 1] * K, bx = u.x, by = u.y - (u.rail === 'near' ? 11 : 6), vx = v.x, vy = v.y - v.z - v.spr.h * 0.45;
-      const qx = (bx + vx) / 2, qy = Math.min(by, vy) - 18, at = (t) => [(1 - t) * (1 - t) * bx + 2 * (1 - t) * t * qx + t * t * vx, (1 - t) * (1 - t) * by + 2 * (1 - t) * t * qy + t * t * vy];
-      c.lineCap = 'round'; // the arm reaching out to its victim, as thick as the arm where it leaves the rail and thinning toward the coils
-      for (const [col, add, dy] of [['#1a0814', 2, 0], [C.c, 0, 0], [C.u, -w * 0.55, w * 0.18]]) for (let i = 0; i < 12; i++) { const [x1, y1] = at(i / 12), [x2, y2] = at((i + 1) / 12);
-        c.strokeStyle = col; c.lineWidth = Math.max(1, w * (0.85 - i / 12 * 0.4) + add); c.beginPath(); c.moveTo(x1, y1 + dy); c.lineTo(x2, y2 + dy); c.stroke(); }
-      c.lineCap = 'butt';
-      const sq = 1 + Math.sin(time * 14) * 0.12, rx = Math.max(5, v.rad * 1.1) * sq;
-      for (let k = 0; k < 3; k++) { const yy = vy - 5 + k * 4; c.fillStyle = '#1a0814'; c.fillRect(Math.round(vx - rx - 1), Math.round(yy - 1), Math.round(rx * 2 + 2), 4); c.fillStyle = C.c; c.fillRect(Math.round(vx - rx), Math.round(yy), Math.round(rx * 2), 2); c.fillStyle = C.u; c.fillRect(Math.round(vx - rx * 0.3), Math.round(yy + 1), 2, 1); } } });
+    // an arm of the crossing's kind (js/sea.js G.Sea.Art.limb) reaches from the rail to its victim and winds round it: the turns behind the body are drawn behind it, the others over it. Painted again 15 times a second
+    const tr = clampT(u.card && u.card.tier), w = TW[tr - 1] * K * 0.46, slots = [], arms = { f: -1, back: [], front: [] };
+    const wind = (time) => { const f = Math.floor(time * 15); if (arms.f === f) return; arms.f = f; arms.back.length = arms.front.length = 0; const R = G.Sea.Art; if (!R) return; const bx = u.x, by = u.y - (u.rail === 'near' ? 4 : 7), vx = v.x, vy = v.y - v.z - v.spr.h * 0.42, sd = bx >= vx ? 1 : -1, sq = 1 + Math.sin(time * 14) * 0.08, rx = Math.max(6, v.rad * 1.15) * sq, in1 = Math.min(1, hold.t / 0.25), ry = rx * 0.34, P = [], ex = vx + sd * rx, ey = vy + 6, qy = Math.min(by, ey) - 24 + Math.sin(time * 5) * 2, turns = 1.95 * in1, dr = sd > 0 ? 1 : -1, a0 = sd > 0 ? 0 : PI;
+      for (let i = 0; i <= 16; i++) { const t = i / 16 * (0.6 + 0.4 * in1), q = 1 - t; P.push([q * q * bx + 2 * q * t * (bx + ex) / 2 + t * t * ex, q * q * by + 2 * q * t * qy + t * t * ey, w * (1 - 0.42 * t), 1]); }
+      const n = Math.round(turns * 16); for (let i = 1; i <= n; i++) { const t = i / n, a = a0 + dr * t * turns * PI * 2, s1 = Math.sin(a); P.push([vx + Math.cos(a) * rx * (1 - t * 0.12), ey - t * 14 + s1 * ry, Math.max(1.3, w * (0.58 - 0.4 * t)), s1 >= 0 ? 1 : 0]); }
+      let run = [P[0]], k = 0; const end = () => { if (run.length > 1) { const p = R.limb(run, tr, { roll: dr * 1.4, t: time, into: slots[k] && slots[k].c }); if (p) { slots[k++] = p; (run[run.length - 1][3] ? arms.front : arms.back).push(p); } } }; for (let i = 1; i < P.length; i++) { if (P[i][3] !== run[run.length - 1][3]) { const j = run[run.length - 1]; end(); run = [[j[0], j[1], j[2], P[i][3]]]; } run.push(P[i]); } end(); };
+    const life = () => hold.t < hold.T && v.alive && u.alive, lay = (L) => (c, time) => { wind(time); for (const p of L) c.drawImage(p.c, 0, 0, p.w, p.h, p.x, p.y, p.w, p.h); };
+    fxList(B).push({ y: () => v.y - 0.3, life, draw: lay(arms.back) }, { y: () => v.y + 0.3, life, draw: lay(arms.front) });
     tick(B, (dt) => { hold.t += dt; if (!u.alive || !v.alive) { v.coiled = null; if (v.alive) v.stun = Math.min(v.stun, 0.2); return false; }
       v.stun = Math.max(v.stun, 0.15); api.damage(u, v, u.atk * (tier >= 2 ? 1.25 : 1.0) * dt, { knock: 0, dot: true });
       if (Math.random() < dt * 6) api.FX.blood(v.x, v.y, v.spr.h * 0.5, 2, 0, v);
