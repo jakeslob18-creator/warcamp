@@ -53,7 +53,7 @@ G.Voice = (() => {
       if (!typed) { if (ch === ',' || ch === ';' || ch === ':') t += 0.12; else if ('.!?'.includes(ch)) t += 0.24; else if (ch === '-') t += 0.05; } // a typed bubble keeps its own pace
     }
     // sentence shape: which syllables end a sentence, and with what mark
-    const words = s.split(/(?<=[.!?])\s+/); let k = 0;
+    const words = s.replace(/([.!?])\s+/g, '$1\n').split('\n'); let k = 0; // (no look-behind: older Safaris can't read it, and would drop this whole file)
     words.forEach((sent, wi) => { const n = (sent.match(/[aeiouy0-9]+/gi) || []).length || 0, mk = (sent.match(/[.!?]+\s*$/) || [''])[0].trim();
       for (let j = 0; j < n && k < out.length; j++, k++) { out[k].pos = n > 1 ? j / (n - 1) : 1; out[k].mark = mk.includes('?') ? '?' : mk.includes('!') ? '!' : ''; out[k].last = j >= n - 2; out[k].sent = wi; } });
     for (; k < out.length; k++) { out[k].pos = 1; out[k].mark = ''; }

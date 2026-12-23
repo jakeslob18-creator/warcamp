@@ -51,6 +51,25 @@ G.artScale = (key, tier) => { const f = G.ART_SHRINK[key]; return f ? f[Math.max
 // face, neck cut, rope points and giant hand points by the same amount, so the unit stands exactly where it did.
 // Measured by /home/claude/work/spritebounds/check.js; filled in below the G.Art block.
 G.SPRITE_PAD = {};
+// ---------- picture memory ----------
+// Pictures are painted once and kept. A page may only hold so much canvas memory in all (on iPhones and iPads a few hundred MB, less on
+// old ones); once it is full the browser hands out no more, and drawing fails. So every cache has a limit here:
+//   G.Mem.k            the share of its full size a cache may use: 1 on a strong device, less on phones and tablets with little memory
+//   G.Mem.cache(mb, n) a cache of at most mb megabytes of pictures (n of them), dropping what was asked for longest ago: get, set, clear
+//   G.Mem.add(f)       f empties a cache; G.Mem.purge() empties them all (js/ui.js calls it when drawing fails: things are painted again as needed)
+// G.LOW: 0 everything · 1, 2 the lighter picture for devices that can't keep up (js/ui.js, 'Graphics' in the settings)
+G.LOW = 0;
+G.Mem = (() => { const n = typeof navigator === 'undefined' ? {} : navigator, ios = /iP(ad|hone|od)/.test(n.userAgent || '') || (n.platform === 'MacIntel' && n.maxTouchPoints > 1), gb = n.deviceMemory || 8, base = Math.min(ios ? 0.55 : 1, gb <= 2 ? 0.35 : gb <= 4 ? 0.6 : 1), all = [];
+  const px = (v) => { if (!v) return 0; if (v.getContext) return v.width * v.height; let a = 0; if (typeof v === 'object') for (const k in v) { const q = v[k]; if (q && q.getContext) a += q.width * q.height; } return a; };
+  const M = { ios, base, get k() { return G.LOW ? Math.min(base, 0.35) : base; }, px, add: (f) => { all.push(f); }, purge() { for (const f of all) { try { f(); } catch (e) { /* the next one */ } } },
+    cache(mb, max = 1e9) { const m = new Map(); let sum = 0; const lim = () => (mb * 1048576 / 4) * M.k, o = {
+        get(k) { const e = m.get(k); if (!e) return undefined; if (sum > lim() * 0.5 || m.size > max * 0.5) { m.delete(k); m.set(k, e); } return e[0]; },
+        set(k, v) { const old = m.get(k); if (old) { sum -= old[1]; m.delete(k); } const a = px(v); m.set(k, [v, a]); sum += a; for (const [q, e] of m) { if ((sum <= lim() && m.size <= max) || q === k) break; m.delete(q); sum -= e[1]; } return v; },
+        clear() { m.clear(); sum = 0; }, get size() { return m.size; }, get mb() { return sum * 4 / 1048576; } }; all.push(o.clear); return o; } };
+  // an old tablet that has run out of room for pictures hands out no drawing surface at all: let go of the kept ones, and ask again
+  const P = typeof HTMLCanvasElement !== 'undefined' && HTMLCanvasElement.prototype; if (P && P.getContext) { const get = P.getContext; let at = -1e9; P.getContext = function (...a) { let g = get.apply(this, a); if (!g && a[0] === '2d') { const n = performance.now(); if (n - at > 1500) { at = n; M.short = (M.short || 0) + 1; M.purge(true); g = get.apply(this, a); } } return g; }; }
+  return M; })();
+
 G.Art = (() => {
   const rng = (seed) => { if (G.Gait && G.Gait.NOW.key) seed = G.Gait.steady(seed); return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }; // (steady: a stride's steps share the standing picture's details, js/gait.js)

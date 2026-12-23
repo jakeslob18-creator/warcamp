@@ -79,7 +79,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
   G.frameThick = frameThick;
   const PAD = 6; // room round the frame so crests, gems and glows can overhang the edge
   const frameK = () => Math.max(1, Math.min(8, Math.round((G.S || 3) * 100) / 100)); // device pixels per logical pixel
-  const frameCache = new Map(), pathCache = new Map(); let cacheK = 0;
+  const frameCache = G.Mem.cache(200, 200), pathCache = new Map(); let cacheK = 0;
   const rrPath = (c, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
   const hexA = (hx, a) => { const n = parseInt(hx.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`; };
   const rgbOf = (hx) => { const n = parseInt(hx.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -470,7 +470,6 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
     const pl = opt.plates || null;
     const key = rarity + '|' + kind + '|' + w + '|' + h + '|' + (opt.gem === undefined ? '' : opt.gem) + (opt.plain ? 'p' : '') + (pl ? '|' + pl.y0 + ',' + pl.y1 : '');
     const hit = frameCache.get(key); if (hit) return hit;
-    if (frameCache.size > 200) frameCache.clear();
     const T0 = performance.now();
     if (G.CARD_FRAME === 'pixel') { const fr = G.pixFrame(MAT[rarity] ? rarity : 'common', G.RAR[rarity] || XRAR[rarity] || G.RAR.common, w, h, kind, opt, K, frameThick(w)); frameCache.set(key, fr); return fr; } // (pixel borders: js/pixframe.js)
     const m = MAT[rarity] || MAT.common, lit = LIT[m.name], RR = G.RAR[rarity] || XRAR[rarity] || G.RAR.common, idx = RR.idx, col = opt.gem || RR.color, gemsOn = opt.gem !== false;
@@ -904,10 +903,11 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
     const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, deep); g.addColorStop(0.25, sh(base, 0.12)); g.addColorStop(0.5, base); g.addColorStop(0.78, sh(base, -0.25)); g.addColorStop(1, deep);
     c.fillStyle = g; c.fill();
     c.save(); body(); c.clip();
-    // what is inside, in two lines at the foot: as large as 'CREATURE' may be on this pack, so every pack's print is the same size
-    const ed = rel ? ['RELIC', 'EDITION'] : el ? ['ELITE', spell ? 'MAGIC' : 'CREATURE'] : [spell ? 'MAGIC' : 'CREATURE', 'EDITION'];
-    const em = c.getTransform(), ea = Math.hypot(em.a, em.b) || 1, eq = G.pixCalm(ea), ep = Math.max(1, Math.min(Math.floor((w - 9) * eq / 48), Math.round(h * 0.225 * eq / 19))), eh = 18 * ep / ea + 2.6, ey = by1 - eh / 2 - 1.2;
-    const cx = w / 2, top0 = by0 + Math.min(20, w * 0.2) * 1.25, cy = (top0 + ey - eh / 2) / 2 + 0.5, r = Math.min(w * 0.36, (ey - eh / 2 - top0) * 0.5);
+    // what is inside, in one slim strip across the foot, its print as large as the longest one ('CREATURE EDITION') may be here; the picture above it is big
+    const ed = rel ? 'RELIC EDITION' : el ? (spell ? 'ELITE MAGIC' : 'ELITE CREATURE') : spell ? 'MAGIC EDITION' : 'CREATURE EDITION';
+    const em = c.getTransform(), ea = Math.hypot(em.a, em.b) || 1, eq = G.pixCalm(ea), ep = Math.max(1, Math.floor((w - 7) * eq / (G.pixSlim('CREATURE EDITION') + 1)));
+    const eh = Math.max(7, h * 0.085, 10 * ep / ea + 3), ey = by1 - Math.max(7, h * 0.085) * 1.15;
+    const cx = w / 2, cy = h * 0.48, r = Math.min(w * 0.36, h * 0.24);
     const glow = c.createRadialGradient(cx, cy, 1, cx, cy, r * 1.6); glow.addColorStop(0, rel ? 'rgba(255,246,190,0.75)' : el ? 'rgba(220,150,255,0.6)' : spell ? 'rgba(150,220,255,0.55)' : 'rgba(255,170,80,0.5)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = glow; c.fillRect(0, 0, w, h);
     if (rel) { // relic packs: a sunburst turning slowly behind the Dragon Eye in a ring of studs
@@ -924,7 +924,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
       if (G.Emblem) G.Emblem.draw(c, cx, cy + r * 0.04, r * 1.45, t, { spell: true, glow: false });
       else { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(cx, cy, Math.max(1, r * 0.12), 0, 7); c.fill(); }
     } else if (G.Emblem) { // the Warcamp campfire emblem
-      G.Emblem.draw(c, cx, cy - r * 0.03, r * 2.2, t, { glow: false });
+      G.Emblem.draw(c, cx, cy + r * 0.05, r * 2.35, t, { glow: false });
     }
     { // foil sheen: a soft diagonal band of light sweeping across
       const sx = ((t * 0.5) % 1.6) * w * 1.6 - w * 0.6, mx = sx + w * 0.3, my = h / 2, L = Math.hypot(h, w * 0.42), nx = h / L, ny = w * 0.42 / L, bw = w * 0.16;
@@ -937,7 +937,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
     G.txt(c, 'WARCAMP', w / 2, by0 + ts * 0.95, trim, ts, 'center', true, true);
     c.fillStyle = 'rgba(10,6,12,0.65)'; c.fillRect(3, ey - eh / 2, w - 6, eh);
     c.fillStyle = trim; c.fillRect(3, ey - eh / 2, w - 6, 0.8); c.fillRect(3, ey + eh / 2 - 0.8, w - 6, 0.8);
-    ed.forEach((q, i) => G.pixLine(c, q, w / 2, ey + (i - 0.5) * 9 * ep / ea, i ? '#fff' : trim, ep, 999));
+    G.pixLine(c, ed, w / 2, ey - 0.4 * ep / ea, '#fff', ep, w - 7);
     }
     const seal = (y0, top) => { // crimped strip with a serrated outer edge
       const sg = c.createLinearGradient(0, y0, 0, y0 + hs); sg.addColorStop(0, sh(trim, top ? 0.2 : -0.25)); sg.addColorStop(1, sh(trim, top ? -0.3 : 0.15));

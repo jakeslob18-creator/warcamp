@@ -365,10 +365,11 @@ G.bonesOf = (() => { const m = new WeakMap(); return (f, big) => {
 }; })();
 
 // wound overlays baked into a copy of the frame (cached per frame / material / level): marks stay inside the silhouette
-G.woundOf = (() => { const m = new WeakMap(); return (c, mat, lvl, bloodC) => {
+G.woundOf = (() => { let m = new WeakMap(), area = 0; G.Mem.add(() => { m = new WeakMap(); area = 0; }); return (c, mat, lvl, bloodC) => {
   if (!lvl || mat === 'spirit') return c;
   let e = m.get(c); if (!e) m.set(c, (e = {})); const key = mat + lvl + (bloodC ? bloodC[1] : ''); if (e[key]) return e[key];
   const bb = G.bboxOf(c), D = bb.D, W = c.width, H = c.height, op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && D[(y * W + x) * 4 + 3] > 120;
+  area += W * H; if (area > 16e6 * G.Mem.k) { m = new WeakMap(); area = W * H; m.set(c, (e = {})); }
   const [o, g] = G.Art.canvas(W, H); g.drawImage(c, 0, 0);
   const R = G.Art.rng(W * 131 + H * 7 + (mat.charCodeAt(0) * 3)), col = bloodC || G.BLOODC[mat] || G.BLOODC.flesh;
   const pick = () => { for (let k = 0; k < 30; k++) { const x = bb.x0 + 1 + ((R() * (bb.w - 2)) | 0), y = bb.y0 + 2 + ((R() * (bb.h - 3)) | 0); if (op(x, y)) return [x, y]; } return null; };
@@ -439,15 +440,18 @@ G.wingW = (u, time) => (u._fl && u._wp != null ? u._fl.w : Math.sin(Math.PI * G.
 // A picture leaned, stretched or squashed a little without mangling its pixels: whole rows and columns are moved, let in or taken
 // out, never resampled (a lean is three shears by whole pixels, so not one pixel is lost). It turns and stretches about (ax, ay),
 // its feet; breath 1: it draws a breath (a row more at the chest, however small it is). -> { c, ax, ay }, kept with the picture
-{ let KEPT = new WeakMap(), area = 0; const AREA = 14e6;
+{ let KEPT = new WeakMap(), area = 0; const AREA = 14e6; G.Mem.add(() => { KEPT = new WeakMap(); area = 0; });
+  // (the steps in between are worked out on two sheets that are used over and over)
+  const SH = [null, null]; let sh = 0; const sheet = (w, h) => { sh ^= 1; let q = SH[sh]; if (!q || q[0].width < w || q[0].height < h) { q = SH[sh] = G.Art.canvas(Math.max(w, q ? q[0].width : 64), Math.max(h, q ? q[0].height : 64)); } else q[1].clearRect(0, 0, w, h); return q; };
   const runs = (n, src) => { const R = []; for (let i = 0, s = 0; i <= n; i++) if (i === n || (i > s && src(i) !== src(i - 1) + 1)) { if (i > s) R.push([s, src(s), i - s]); s = i; } return R; }; // [to, from, how many]
   const shear = (im, w, h, k, ox, oy, across) => { const n = across ? h : w, at = (i) => Math.round(k * (i - (across ? oy : ox) + 0.5)); let m = 0; for (const i of [0, n - 1]) m = Math.max(m, Math.abs(at(i))); if (!m) return [im, w, h, ox, oy]; // rows moved across, or columns up and down
-    const W = across ? w + m * 2 : w, H = across ? h : h + m * 2, [c, g] = G.Art.canvas(W, H); for (let i = 0, s = 0; i <= n; i++) if (i === n || at(i) !== at(s)) { if (across) g.drawImage(im, 0, s, w, i - s, m + at(s), s, w, i - s); else g.drawImage(im, s, 0, i - s, h, s, m + at(s), i - s, h); s = i; } return [c, W, H, across ? ox + m : ox, across ? oy : oy + m]; };
+    const W = across ? w + m * 2 : w, H = across ? h : h + m * 2, [c, g] = sheet(W, H); for (let i = 0, s = 0; i <= n; i++) if (i === n || at(i) !== at(s)) { if (across) g.drawImage(im, 0, s, w, i - s, m + at(s), s, w, i - s); else g.drawImage(im, s, 0, i - s, h, s, m + at(s), i - s, h); s = i; } return [c, W, H, across ? ox + m : ox, across ? oy : oy + m]; };
   G.pixPose = (img, ax, ay, rot, sx, sy, breath) => { const w = img.width, h = img.height, L = Math.max(ay, ax, w - ax, 1), q = Math.round(rot * L), ml = Math.round(ax * (sx - 1)), mr = Math.round((w - ax) * (sx - 1)); let n = Math.round(ay * (sy - 1)); if (!n && breath > 0.4) n = 1;
     if (!q && !n && !ml && !mr) return { c: img, ax, ay }; const key = q + ',' + n + ',' + ml + ',' + mr; let K = KEPT.get(img); if (!K) KEPT.set(img, (K = new Map())); let v = K.get(key); if (v) return v;
-    let im = img, W = w, H = h, X = ax, Y = ay; if (n || ml || mr) { W = w + ml + mr; H = h + n; X = ax + ml; Y = ay + n; const [c, g] = G.Art.canvas(W, H), row = (j) => (j >= Y ? j - n : ay - 1 - Math.floor((Y - 1 - j + 0.5) * ay / Y)), col = (i) => (i < X ? ax - 1 - Math.floor((X - 1 - i + 0.5) * ax / X) : ax + Math.floor((i - X + 0.5) * (w - ax) / Math.max(1, W - X))); const CR = runs(W, col); for (const [ty, fy, nh] of runs(H, row)) for (const [tx, fx, nw] of CR) g.drawImage(img, fx, fy, nw, nh, tx, ty, nw, nh); im = c; }
+    let im = img, W = w, H = h, X = ax, Y = ay; if (n || ml || mr) { W = w + ml + mr; H = h + n; X = ax + ml; Y = ay + n; const [c, g] = sheet(W, H), row = (j) => (j >= Y ? j - n : ay - 1 - Math.floor((Y - 1 - j + 0.5) * ay / Y)), col = (i) => (i < X ? ax - 1 - Math.floor((X - 1 - i + 0.5) * ax / X) : ax + Math.floor((i - X + 0.5) * (w - ax) / Math.max(1, W - X))); const CR = runs(W, col); for (const [ty, fy, nh] of runs(H, row)) for (const [tx, fx, nw] of CR) g.drawImage(img, fx, fy, nw, nh, tx, ty, nw, nh); im = c; }
     if (q) { const a = q / L, t = -Math.tan(a / 2); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); [im, W, H, X, Y] = shear(im, W, H, Math.sin(a), X, Y, false); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); }
-    v = { c: im, ax: X, ay: Y }; area += W * H; if (area > AREA) { KEPT = new WeakMap(); area = W * H; K = new Map(); KEPT.set(img, K); } K.set(key, v); return v; }; }
+    if (im !== img) { const [c, g] = G.Art.canvas(W, H); g.drawImage(im, 0, 0, W, H, 0, 0, W, H); im = c; }
+    v = { c: im, ax: X, ay: Y }; area += W * H; if (area > AREA * G.Mem.k) { KEPT = new WeakMap(); area = W * H; K = new Map(); KEPT.set(img, K); } K.set(key, v); return v; }; }
 G.BLOCK_T = 0.42; // a block: ~0.07 s raising, shield up, ~0.1 s lowering
 // where a sprite frame's body really is, relative to its anchor (the feet): the centre of its solid pixels, and a radius
 // that wraps them (a thin weapon barely moves the centre). Measured once per frame and kept on it

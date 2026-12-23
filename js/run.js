@@ -37,7 +37,7 @@ G.ELITE_PACK_PRICE = { unit: 18, spell: 15 }; // (a plain jumbo is $7; an epic c
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
 // the enemy curve by difficulty d (stage + column / 7): army budget = base + per·d (+1 at a fortress); each enemy is tier 2
 // with chance t2·d and tier 3 with chance t3·(d − t3from); the army's leader is tier 1 + floor(d / leaderStep)
-G.ENEMY_CURVE = { base: 1.8, per: 1.46, t2: 0.22, t3: 0.17, t3from: 4.5, leaderStep: 3.6, rar: 0.6 }; // rar: how fast rarer enemies come in (1 + floor(rar x d): rares from the middle of 1-2, epics from 2-1). v0.9.33: rar 0.9 -> 0.6, t2 0.35 -> 0.22, leaderStep 3 -> 3.6, tier 3 only from the end of 2-2 (t3from 3 -> 4.5, t3 0.13 -> 0.17, about as many as before by 3-3): a tier-2 epic in a regular 1-3 fight was what broke armies of tiered-up commons
+G.ENEMY_CURVE = { base: 1.8, per: 1.46, t2: 0.22, t3: 0.17, t3from: 4.5, leaderStep: 3.6, rar: 0.6, fight: [1.15, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.1] }; // fight: a normal battle's budget, by stage (v0.9.48: they were won too easily; fortresses and bosses as they were). // rar: how fast rarer enemies come in (1 + floor(rar x d): rares from the middle of 1-2, epics from 2-1). v0.9.33: rar 0.9 -> 0.6, t2 0.35 -> 0.22, leaderStep 3 -> 3.6, tier 3 only from the end of 2-2 (t3from 3 -> 4.5, t3 0.13 -> 0.17, about as many as before by 3-3): a tier-2 epic in a regular 1-3 fight was what broke armies of tiered-up commons
 // // v0.9.26: was base 1.5, per 2.1; your team grows by 2 a stage instead of 3, and the enemy's budget keeps the same share of it. v0.9.16 (rarer epics and up for the player): was per 2.4, t3 0.3, leaderStep 2. v0.9.17: t3 0.15 -> 0.13 (legendaries and mythics carry less health now, so late teams are a little lighter)
 // what a unit counts for in an enemy army's budget: its cost, or its armyCost (money units take little of YOUR team, but fight like units of their old cost)
 G.armyCost = (u) => u.armyCost || u.cost;
@@ -63,7 +63,7 @@ G.Run = (() => {
   // (a shop, a pack, an event) another stands in for it
   const GONE = { glassball: 20 };
   const dropGone = (d) => { for (const id in GONE) { if (!JSON.stringify(d).includes(`"${id}"`)) continue; const n = (d.relics || []).length; d.relics = (d.relics || []).filter((r) => r !== id); d.money = (d.money || 0) + GONE[id] * (n - d.relics.length);
-      const L = Object.values(G.RELICS).filter((r) => (r.grade || 'plain') === 'plain' && !r.species && !r.from && !d.relics.includes(r.id)), sub = (L[(d.seed || 0) % (L.length || 1)] || { id: 'warhorn' }).id; d = JSON.parse(JSON.stringify(d).replaceAll(`"${id}"`, `"${sub}"`).replaceAll(`"rl_${id}"`, `"rl_${sub}"`)); } return d; };
+      const L = Object.values(G.RELICS).filter((r) => (r.grade || 'plain') === 'plain' && !r.species && !r.from && !d.relics.includes(r.id)), sub = (L[(d.seed || 0) % (L.length || 1)] || { id: 'warhorn' }).id; d = JSON.parse(JSON.stringify(d).split(`"${id}"`).join(`"${sub}"`).split(`"rl_${id}"`).join(`"rl_${sub}"`)); } return d; };
   const readSave = () => { let raw = null; try { raw = localStorage.getItem(SAVE); } catch (e) {} if (raw == null) raw = MEM; if (!raw) return null; try { return dropGone(JSON.parse(raw)); } catch (e) { return MEM && MEM !== raw ? JSON.parse(MEM) : null; } };
   const saveFail = (e) => { console.error('Warcamp: could not write the save', e); if (warned) return; warned = true;
     if (G.toast) G.toast("This browser isn't letting Warcamp save, so this run only lasts until the page closes", '#ffb070'); };
@@ -314,6 +314,7 @@ G.Run = (() => {
       // themed to the land (js/bosswaves.js): most picks from the biome's own creatures, a few strays from elsewhere, and
       // never one the land forbids (no angels in hell, no demons in the first world...)
       const bk = G.BIOME_KEYS[st] || 'forest', themed = !!(G.BIOME_THEME && G.BIOME_THEME[bk]);
+      if (kind === 'battle' && d >= 0.2) budget *= (EC.fight || [])[st] || 1; // normal battles bring more troops (not rarer ones)
       if (themed && G.THEME_BUDGET && G.THEME_BUDGET[bk]) budget *= G.THEME_BUDGET[bk]; // where the land's own creatures fight below their price, a few more of them (so the theme doesn't move the difficulty)
       const pool = Object.values(G.UNITS).filter((u) => !u.hidden && G.RAR[u.rarity].idx <= Math.min(maxRar, 3) && u.rarity !== 'mythic' && !(themed && G.themeDenied(bk, u)));
       const homePool = themed ? pool.filter((u) => G.themeHome(bk, u)) : pool, strays = themed ? pool.filter((u) => !G.themeHome(bk, u)) : [];

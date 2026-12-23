@@ -102,6 +102,7 @@
   G.pixFig = (c, s, x, y, K) => { s = String(s); if (!has(s, NUMS[0])) return G.txt(c, s, x, y, '#ffffff', 9, 'center', true); let [px, F] = K.fig; const lim = K.room ? K.room * K.a : 1e9; if ((width(s, NUMS[F]) + 1) * px > lim) F = 1; if (/^\d\.\dk$/.test(s) && (width(s, NUMS[F]) + 1) * px > lim * 1.08) s = Math.round(parseFloat(s)) + 'k'; while (px > 1 && (width(s, NUMS[F]) + 1) * px > lim * 1.08) px--; const m = c.getTransform(); putFine(c, fine(s, '#ffffff', '#140c10', NUMS[F], F ? 's' : 'n', px), m, Math.hypot(m.a, m.b) || 1, x, y, width(s, NUMS[F]), px); };
   // a line at just this size (px: screen pixels in one of its own), the slim cut or, where that is too wide, the narrow one; false when neither fits (nothing drawn)
   G.pixCalm = (a) => calm(a);
+  G.pixSlim = (s) => width(norm(s), NR); // (how wide a line is in the narrow cut, in letter pixels)
   G.pixLine = (c, s, cx, cy, col, px, maxW) => { s = norm(s); if (!s || !has(s, SL)) return false; const m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, F = [SL, NR].find((f) => (width(s, f) + 1) * px <= maxW * calm(a)); if (!F) return false; put(c, label(s, col, '#140c10', F, F === NR ? 'w' : 'l'), m, a, cx, cy, width(s, F), px, 'center'); return true; };
 
   // a short name in one line or two, centred on (cx, cy), never wider than maxW: at size px if it fits so, else a step smaller. -> its height

@@ -5,8 +5,8 @@ G.Skin = G.Skin || {};
 (() => {
   const A = G.Art, shade = A.shade, hex = A.hex;
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g]; };
-  const cache = new Map();
-  const memo = (key, fn) => { let v = cache.get(key); if (!v) { if (cache.size > 260) cache.clear(); v = fn(); cache.set(key, v); } return v; };
+  const cache = G.Mem.cache(120, 260);
+  const memo = (key, fn) => { let v = cache.get(key); if (!v) { v = fn(); cache.set(key, v); } return v; };
   const hash = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const mix = (a, b, t) => { const A1 = hex(a), B1 = hex(b); return '#' + A1.map((v, i) => Math.round(v + (B1[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
   const rgba = (col, a) => { const [r, g, b] = hex(col); return `rgba(${r},${g},${b},${a})`; };

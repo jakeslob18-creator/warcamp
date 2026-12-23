@@ -726,7 +726,7 @@ G.TitleScene = () => {
         G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.47', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.48', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -736,7 +736,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.47', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.48', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -1171,7 +1171,15 @@ G.boot = () => {
   const snap = window.claude && window.claude.hot; if (snap && snap.snapshot) snap.snapshot(() => RN.s || {});
   G.scene = G.TitleScene();
   let last = performance.now();
+  // One drawing that goes wrong must never stop the game: what failed is left out of this frame, the rest (the menu too) goes on, and the next
+  // frame tries again. The usual cause is a device out of room for pictures, so the kept ones are let go (at most every 2 s)
+  let lostAt = -1e9; const told = new Set();
+  const lost = (e, c) => { for (let i = 0; i < 80; i++) c.restore(); c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; c.shadowColor = 'rgba(0,0,0,0)'; c.filter = 'none'; if (c.setLineDash) c.setLineDash([]); c.imageSmoothingEnabled = false;
+    const n = performance.now(); if (n - lostAt > 2000) { lostAt = n; G.Mem.purge(true); } const k = String((e && e.message) || e); if (!told.has(k) && told.size < 20) { told.add(k); setTimeout(() => { throw e; }); } };
+  const safe = (c, f) => { try { f(); } catch (e) { lost(e, c); } };
+  G.frameSafe = safe;
   const frame = (now) => {
+    requestAnimationFrame(frame);
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; G.time += dt; G.dt = dt; // (never negative: the first frame's timestamp can predate boot on a busy machine)
     G.refit(); // catches system bars / browser chrome appearing or hiding without a resize event
     const c = G.ctx; c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.imageSmoothingEnabled = false;
@@ -1179,23 +1187,24 @@ G.boot = () => {
     if (G.moneyShown != null && RN.s) { G.moneyShown += (RN.s.money - G.moneyShown) * Math.min(1, dt * 8); if (Math.abs(G.moneyShown - RN.s.money) < 0.5) G.moneyShown = RN.s.money; }
     else if (RN.s) G.moneyShown = RN.s.money;
     if (G.runTrack) G.runTrack(dt); // run time and gold earned, for the end-of-run review (js/runend.js)
-    if (G.scene.update && !G.overlay) G.scene.update(dt);
+    safe(c, () => { if (G.scene.update && !G.overlay) G.scene.update(dt); });
     c.fillStyle = '#0c070e'; c.fillRect(0, 0, G.W, G.H); // clean slate every frame (sizes can change)
-    G.scene.draw(c, G.time);
+    safe(c, () => G.scene.draw(c, G.time));
+    safe(c, () => {
     if (G.popup && !(G.popup.over && G.overlay)) drawPopup(c, G.time);
     if (G.overlay) { G.overlay.draw(c, G.time); if (G.popup && G.popup.over) drawPopup(c, G.time); /* (opened from the overlay: the encyclopedia's team bonuses) */ if (G.overlay && G.overlay.tips) { updateTip(dt); drawTip(c, G.time); } else { G.tip.info = null; G.tip.sticky = null; } } // (an overlay can take part in hover / hold details: the sandbox's unit picker)
     else { updateTip(dt); drawTip(c, G.time); }
+    });
     G.toasts = (G.toasts || []).filter((o) => (o.t -= dt) > 0);
     G.toasts.forEach((o, i) => { c.globalAlpha = Math.min(1, o.t * 3); const ty = 64 + i * 20 - (2 - o.t) * 6; // on a dark pill, so a toast never reads as text piled on the screen under it
       c.font = `700 14px ${G.FONT}`; const tw = c.measureText(o.s).width + 20; c.fillStyle = 'rgba(14,8,16,0.88)'; c.beginPath(); c.roundRect ? c.roundRect(G.W / 2 - tw / 2, ty - 10, tw, 20, 6) : c.rect(G.W / 2 - tw / 2, ty - 10, tw, 20); c.fill();
       G.txt(c, o.s, G.W / 2, ty, o.col, 14, 'center'); c.globalAlpha = 1; });
-    G.Menu.button(c);
+    safe(c, () => G.Menu.button(c));
     if (G.fade) { G.fade.t -= dt; const a = G.fade.t > 0 ? 1 - G.fade.t / 0.25 : 0; if (G.fade.t <= 0 && G.fade.next) { G.scene = G.fade.next; G.popup = null; G.fade = { t: -0.0001, out: 0.25 }; }
       if (G.fade.out != null) { G.fade.out -= dt; c.fillStyle = `rgba(8,4,10,${Math.max(0, G.fade.out / 0.25)})`; c.fillRect(0, 0, G.W, G.H); if (G.fade.out <= 0) G.fade = null; }
       else { c.fillStyle = `rgba(8,4,10,${a})`; c.fillRect(0, 0, G.W, G.H); } }
     if (G.portrait) { c.fillStyle = 'rgba(8,4,10,0.92)'; c.fillRect(0, 0, G.W, G.H); G.txt(c, 'Rotate your device to landscape', G.W / 2, G.H / 2, '#ffd23a', 22, 'center', true, true); }
-    G.drawBleed(c);
-    requestAnimationFrame(frame);
+    safe(c, () => G.drawBleed(c));
   };
   requestAnimationFrame(frame);
 };

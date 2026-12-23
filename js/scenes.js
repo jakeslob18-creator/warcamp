@@ -777,7 +777,8 @@ G.ShopArt = (() => {
   // part 'body' draws all but his hands (before the table); 'hands' draws his hands on the table (after it).
   // Snik is painted at 1 canvas px per art pixel into a small offscreen canvas, then blown up crisply (nearest neighbour):
   // painting each art pixel straight onto a fractionally scaled screen left hairline seams between neighbouring rects.
-  const SNIK_W = 64, SNIK_H = 72, SNIK_X = 32, SNIK_Y = 64; let snikCv = null;
+  const SNIK_W = 64, SNIK_H = 74, SNIK_X = 32, SNIK_Y = 66; let snikCv = null;
+  const JAW = [10, 10, 10, 9, 9, 8, 7, 6, 4]; // half his jaw's width, row by row down to the chin
   function snik(c, t, ox, oy, s, st, P, elite, part) {
     if (!snikCv) snikCv = G.Art.canvas(SNIK_W, SNIK_H);
     const [cv, g] = snikCv; g.clearRect(0, 0, SNIK_W, SNIK_H);
@@ -821,7 +822,7 @@ G.ShopArt = (() => {
     opg([[-14, -10], [-10, -11], [-2 + h, -6], [-3 + h, -4], [-8 + h, -4]], P.vestD); r(-12, -10, 3, 1, P.vest);
     opg([[15, -17 + b], [10, -18 + b], [10, -9], [14, -8]], P.vestD); r(13, -16 + b, 1, 6, P.vest);
     opg([[14, -10], [10, -11], [2 - h, -6], [3 - h, -4], [8 - h, -4]], P.vestD); r(9, -10, 3, 1, P.vest);
-    r(-3, -26 + b, 6, 5, SK.d);
+    r(-5, -26 + b, 11, 5, O); r(-4, -26 + b, 9, 5, SK.d); r(-4, -25 + b, 9, 1, SK.dd); r(-4, -24 + b, 2, 3, SK.s); // the neck, in the shade of his chin
     if (!st.cold) { r(-5, -23 + b, 11, 3, P.scarf); r(-5, -21 + b, 11, 1, P.scarfD); pg([[-2, -21 + b], [3, -21 + b], [1, -16 + b]], P.scarfD); }
     else { // in the cold (the snow, the ice caves) a knitted scarf instead of the neckerchief: once round the neck, snug under the chin,
       // its ends crossed and tucked into the coat, which he has buttoned up over them
@@ -829,7 +830,7 @@ G.ShopArt = (() => {
       r(-4, -18 + b, 9, 20 - b, P.vest); r(0, -10 + b, 1, 12 - b, P.vestD); r(2, -8 + b, 1, 1, P.band); // the coat, closed
       for (let k = 0; k < 8; k++) { const w = 4 - (k >> 1), y = -18 + b + k, f = 2 - k; for (let x = -w; x <= w; x++) r(x, y, 1, 1, x === f ? A[0] : k === 3 || k === 4 ? (x < f ? B : A[1]) : x < f ? A[2] : A[1]); r(-w - 1, y, 1, 1, elite ? P.band : P.vestD); r(w + 1, y, 1, 1, elite ? P.band : P.vestD); } // the ends, one over the other, between the lapels
       [6, 7, 8, 8, 7].forEach((w, i) => { const y = -24 + b + i; r(-w - 1, y, w * 2 + 3, 1, O); for (let x = -w; x <= w; x++) r(x, y, 1, 1, i === 4 || Math.abs(x) === w ? A[0] : (x + 35 + i) % 7 < 2 ? B : i < 3 ? A[2] : A[1]); }); r(-6, -19 + b, 13, 1, O); } // the turn round his neck
-    const hb = b + 2; // the head sits down on his collar (no stalk of neck between the chin and the neckerchief)
+    const hb = b - 1; // the head: its chin just clear of the collar
     { const bx = -18, by = -29 + hb + (st.mouth ? 1 : 0);
       // the clouds: a puff every couple of seconds, each a small round cloud that swells, drifts up and off with the breeze, and fades.
       // They rise behind his ear and hat, so no pale streaks ever cross his face
@@ -845,9 +846,10 @@ G.ShopArt = (() => {
     pg([[10, -37 + hb], [20, -43 + hb + e2], [12, -35 + hb]], '#c87a68'); r(14, -40 + hb, 6, 1, SK.d);
     r(-13, -34 + hb, 1, 3, gold); r(-12, -32 + hb, 1, 1, gold); r(-14, -32 + hb, 1, 1, '#a88a2a');
     // ---- head and jaw ----
-    el(0, -34 + hb, 11, 9, O); el(0, -29 + hb, 10, 5, O); el(0, -34 + hb, 10, 8, SK.s); el(0, -29 + hb, 9, 4, SK.s);
+    el(0, -34 + hb, 11, 8, O); JAW.forEach((w, i) => r(-w - 1, -32 + hb + i, w * 2 + 3, 1, O)); r(-4, -23 + hb, 9, 1, O);
+    el(0, -34 + hb, 10, 7, SK.s); JAW.forEach((w, i) => { r(-w, -32 + hb + i, w * 2 + 1, 1, SK.s); if (i > 2) r(w - 1, -32 + hb + i, 2, 1, SK.d); }); // (the jaw narrows to a chin)
     r(-9, -31 + hb, 2, 3, SK.d); r(8, -31 + hb, 2, 3, SK.d); r(-5, -42 + hb, 6, 1, SK.l); r(-7, -41 + hb, 2, 1, SK.l);
-    r(-8, -33 + hb, 1, 1, SK.dd); r(7, -34 + hb, 1, 1, SK.dd); r(-6, -26 + hb, 12, 1, SK.d);
+    r(-8, -33 + hb, 1, 1, SK.dd); r(7, -34 + hb, 1, 1, SK.dd); r(-4, -26 + hb, 8, 1, SK.d); r(-3, -25 + hb, 4, 1, SK.l); r(-4, -24 + hb, 9, 1, SK.d);
     // ---- brows and eyes (yellow, pupils dart about; squint when pleased, half-lidded when smug) ----
     const by = -40 + hb, ey = -38 + hb;
     if (md === 'sour') { for (const [q, w2, d] of [[-9, 2, -1], [-7, 2, 0], [-5, 3, 1]]) { r(q, by + d, w2, 2, O); r(-q - w2 + 1, by + d, w2, 2, O); } r(-1, by + 1, 1, 2, SK.dd); r(1, by + 1, 1, 2, SK.dd); } // a scowl: heavy brows driven down to the nose, the skin pinched between them
@@ -1134,7 +1136,7 @@ G.ShopScene = (opts = {}) => {
         });
       }
       // ---- Snik's speech bubble over his head ----
-      if (talking) { const dur = talk.text.length / CPS + 2.6; ART.bubble(c, L, talk.text, Math.floor(talk.age * CPS), Math.min(1, (dur - talk.age) / 0.3, talk.age / 0.08), ox - 2 * sc, oy - 55 * sc - 3); }
+      if (talking) { const dur = talk.text.length / CPS + 2.6; ART.bubble(c, L, talk.text, Math.floor(talk.age * CPS), Math.min(1, (dur - talk.age) / 0.3, talk.age / 0.08), ox - 2 * sc, oy - 58 * sc - 3); }
       G.drawHandStrip(c, t, 284 + EY);
     },
   };

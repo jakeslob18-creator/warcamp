@@ -832,6 +832,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - the pay after a win says just 'Interest' (how it is reckoned stands in the shop's gold tooltip)
 - Snik's winter scarf is a snug turn round the neck, its ends tucked into his buttoned coat
 
+## v0.9.48
+- Booster packs: the edition is one slim strip across the foot again and the picture above it is bigger (all five packs); the strip's letters are as large as the strip allows.
+- Old devices: the game could freeze for good when a tablet ran out of memory for pictures (often in the shop). The main loop now survives any drawing error (ui.js `safe` / `lost`), picture caches have real limits (`G.Mem` in art.js, smaller on iPhones, iPads and devices with little memory), field-wide terrain pictures are no longer kept from every fight, and poses are worked out on two reused sheets. Strong devices draw the same pixels.
+- Older Safaris: no look-behind pattern or replaceAll any more.
+- Normal battles bring up to 30 % more troops (ENEMY_CURVE.fight in run.js); fortresses, elites and bosses unchanged.
+- Snik: fuller jaw and chin and a real neck.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

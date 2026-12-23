@@ -68,7 +68,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const shoreCol = ECTO ? hx('#1a2e28') : WTYPE === 'pond' ? (STYLE === 'lush' ? hx('#4a3a22') : hx('#25272e')) : WTYPE === 'ice' ? hx('#f2f8fc') : hx('#241410');
 
   // ---------- per-pixel baked layers (cached per biome+seed: rebuilding the same field is nearly free) ----------
-  const KEY = biomeIdx + ':' + (seed || 1) + (FORT ? ':f' : '') + ':' + W + 'x' + H, CACHE = G._tcache || (G._tcache = new Map()), HIT = CACHE.get(KEY);
+  const KEY = biomeIdx + ':' + (seed || 1) + (FORT ? ':f' : '') + ':' + W + 'x' + H, CACHE = G._tcache || (G._tcache = new Map(), G.Mem.add(() => G._tcache.clear()), G._tcache), HIT = CACHE.get(KEY);
   let wn, gi, gv, di, soil, wm, wi, shore, glowPts, waterPts, wf;
   const pm = new Uint8Array(NP), pd = new Uint8Array(NP); // footprints: flatten amount, heavy imprint (1 inner, 2 rim)
   const pc = new Uint8Array(NP); // craters, per pixel so they stay round: 1 scorched ring, 2 bowl, 3 thrown-up lip
@@ -370,7 +370,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   else {
     for (let i = 0; i < N; i++) paintCell(i);
     CACHE.set(KEY, { wn, gi, gv, di, soil, wm, wi, shore, glowPts, waterPts, wf, img: D.slice(), type: type.slice(), fuel: fuel.slice(), natural: natural.slice(), trees: T.trees.map(clone), decor: T.decor.map(clone) });
-    while (CACHE.size > 4) CACHE.delete(CACHE.keys().next().value);
+    while (CACHE.size > (G.Mem.k < 0.5 ? 1 : 4)) CACHE.delete(CACHE.keys().next().value);
   }
 
   const idx = (x, y) => { const cx = (x / CS) | 0, cy = (y / CS) | 0; return cx < 0 || cy < 0 || cx >= CW || cy >= CH ? -1 : cy * CW + cx; };
@@ -706,8 +706,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     gg.setTransform(1, 0, 0, 1, 0, 0);
     return A.finish(c, { seed: sd, noise: 0.16, grad: 0.1 });
   }
-  const IMG = G._timg || (G._timg = new Map());
+  const IMG = G._timg || (G._timg = new Map(), G.Mem.add(() => G._timg.clear()), G._timg);
   const cached = (k, make) => { let im = IMG.get(k); if (!im) { if (IMG.size > 700) IMG.clear(); im = make(); IMG.set(k, im); } return im; };
+  const BIG = G._tbig || (G._tbig = G.Mem.cache(28, 16)), wide = (k, make) => BIG.get(k) || BIG.set(k, make()); // (as wide as the field: only the last few fields' worth)
   const treeImg = (t) => { if (t.img) return t.img; const sp = t.sp || 'oak', [, bh] = TSZ[sp] || [44, 52], sz = Math.round(Math.min(t.size || 1, (t.maxH || 99) / (bh + 2)) * 10) / 10;
     return (t.img = cached(`t${STYLE}:${sp}:${t.seed}:${sz}:${t.tint || 0}:${t.burnt ? 1 : 0}`, () => treeSpr(sp, t.seed, sz, t.tint || 0, t.burnt))); };
   const logImg = (t) => t.logImg || (t.logImg = cached(`l${STYLE}:${t.seed}:${t.burnt ? 1 : 0}`, () => prop('log', t.seed, t.burnt)));
@@ -782,7 +783,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     } catch (err) { e = null; }
     if (!e || !e.length) e = FLECK0; FLECKS.set(im, e); return e; };
   const RIM = { ash: '#c0461a', magma: '#ff6a1a', hell: '#ff5a1a', throne: '#ff4a10', styx: '#3ac478', ice: '#bfe8ff', cobble: '#4a5060' }[STYLE];
-  const backCv = cached(`fb${STYLE}:${seed}:${W}x${H}`, () => {
+  const backCv = wide(`fb${STYLE}:${seed}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H), Rr = A.rng((seed || 1) + 17), P = A.pen(gg);
     if (STYLE === 'lush') { for (let x = -10; x < W + 10; x += 9 + Rr() * 8) P.e(x, 6 + Rr() * 14, 13 + Rr() * 9, 10 + Rr() * 6, Rr() < 0.5 ? FR[0] : FR[1]);
       for (let x = -10; x < W + 10; x += 14) P.e(x + Rr() * 6, 2 + Rr() * 8, 6, 4, '#2a5a20'); }
@@ -796,7 +797,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
     return c;
   });
-  const shadeCv = cached(`fs${STYLE}:${W}x${H}`, () => {
+  const shadeCv = wide(`fs${STYLE}:${W}x${H}`, () => {
     const [c, gg] = A.canvas(W, H);
     let gr = gg.createLinearGradient(0, 0, 0, 62); gr.addColorStop(0, FR[2] + (CAVE ? 0.7 : 0.55) + ')'); gr.addColorStop(1, FR[2] + '0)'); gg.fillStyle = gr; gg.fillRect(0, 0, W, 62);
     gr = gg.createLinearGradient(0, H - 46, 0, H); gr.addColorStop(0, FR[2] + '0)'); gr.addColorStop(1, FR[2] + (CAVE ? 0.6 : 0.42) + ')'); gg.fillStyle = gr; gg.fillRect(0, H - 46, W, 46);
@@ -1063,7 +1064,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   }
   // background behind the castle: the inner ward to the right of the wall, darker toward the wall (its shadow)
   const FORTJS = FORT && !!G.FortScenery; // the fortress is built in js/scenery_castle.js, like the bosses' castles (what follows is only the fallback without it)
-  const castleBack = FORT && !FORTJS ? cached(`kb${STYLE}:${W}x${H}`, () => {
+  const castleBack = FORT && !FORTJS ? wide(`kb${STYLE}:${W}x${H}`, () => {
     const K = CAS, R2 = A.rng(77 + biomeIdx), x0 = WX + 24, [c, gg] = A.canvas(Math.max(8, W - x0), H), P = A.pen(gg), w = c.width;
     P.r(0, 0, w, H, A.shade(K.dark, -0.1));
     for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? -4 : 0; x < w; x += 9) P.r(x + 1, y + 1, 7, 4, A.shade(K.dark, (R2() - 0.5) * 0.14 + 0.06));
@@ -1109,7 +1110,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // the water's own spots at least r px from any shore
   let midPts = null, glintPts = null; const inner = (r) => { const out = []; for (let k = 0; k < waterPts.length; k += 2) { const x = waterPts[k], y = waterPts[k + 1]; let ok = true; for (let j = 0; j < 12 && ok; j++) { const a = j * Math.PI / 6, xx = Math.round(x + Math.cos(a) * r), yy = Math.round(y + Math.sin(a) * r); ok = xx >= 0 && yy >= 0 && xx < W && yy < H && !!wm[yy * W + xx]; } if (ok) out.push(x, y); } return out; };
   // ---------- living water: reeds, lotus, frogs, dragonflies / floes / lava bubbles / cave fish / soul wisps ----------
-  const wdecoCv = (wf.stones.length || wf.floes.length) ? cached(`w${KEY}`, () => {
+  const wdecoCv = (wf.stones.length || wf.floes.length) ? wide(`w${KEY}`, () => {
     const [c, gg] = A.canvas(W, H), P = A.pen(gg);
     for (const [x, y, r] of wf.stones) { P.e(x, y, r, r * 0.72, STYLE === 'lush' ? '#7a7a72' : '#4a4c56'); P.e(x - r * 0.3, y - r * 0.3, r * 0.5, r * 0.3, STYLE === 'lush' ? '#a8a89e' : '#6a6c78'); }
     for (const [x, y, w, h, q] of wf.floes) { const pts = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; pts.push([x + Math.cos(a) * w * (0.75 + ((q * 97 + i * 31) % 10) / 30), y + Math.sin(a) * h * (0.75 + ((q * 53 + i * 17) % 10) / 30)]); } P.p(pts, '#eef8ff'); P.e(x - w * 0.2, y - h * 0.3, w * 0.4, h * 0.3, '#ffffff'); }
@@ -1297,9 +1298,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // ---------- ambience over everything: light shafts, mist, particles, foreground, vignette ----------
   const AR = A.rng((seed || 1) + 99), NPART = 64, px_ = new Float32Array(NPART), py_ = new Float32Array(NPART), ps_ = new Float32Array(NPART);
   for (let i = 0; i < NPART; i++) { px_[i] = AR(); py_[i] = AR(); ps_[i] = AR(); }
-  const vigCv = cached(`v${STYLE}:${W}x${H}`, () => { const [c, gg] = A.canvas(W, H), gr = gg.createRadialGradient(W / 2, H / 2, 150 * W / 640, W / 2, H / 2, 380 * W / 640);
+  const vigCv = wide(`v${STYLE}:${W}x${H}`, () => { const [c, gg] = A.canvas(W, H), gr = gg.createRadialGradient(W / 2, H / 2, 150 * W / 640, W / 2, H / 2, 380 * W / 640);
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${CAVE ? 0.55 : STYLE === 'lush' ? 0.3 : 0.42})`); gg.fillStyle = gr; gg.fillRect(0, 0, W, H); return c; });
-  const fgCv = cached(`g${STYLE}:${seed}:${W}`, () => { const [c, gg] = A.canvas(W, 16), P = A.pen(gg), Rr = A.rng((seed || 1) + 3);
+  const fgCv = wide(`g${STYLE}:${seed}:${W}`, () => { const [c, gg] = A.canvas(W, 16), P = A.pen(gg), Rr = A.rng((seed || 1) + 3);
     if (STYLE === 'lush') for (let x = 0; x < W; x += 2) { const h = 3 + Rr() * 10; P.l(x, 16, x + (Rr() - 0.5) * 4, 16 - h, 1.4, Rr() < 0.5 ? '#163e12' : '#1e5018'); if (Rr() < 0.1) P.e(x, 16 - h, 1.2, 1, '#2e6a22'); }
     else if (SNOWY) { for (let x = -8; x < W + 8; x += 10 + Rr() * 10) P.e(x, 16, 12 + Rr() * 8, 5 + Rr() * 4, '#dfeaf2'); for (let x = 0; x < W; x += 3) if (Rr() < 0.3) P.px(x, 12 + Rr() * 3, '#ffffff'); }
     else for (let x = -6; x < W + 6; x += 8 + Rr() * 12) P.e(x, 17, 6 + Rr() * 7, 3 + Rr() * 5, FR[0]);
