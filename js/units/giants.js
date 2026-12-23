@@ -755,7 +755,7 @@
   const up = (t2, t3) => ['T2: ' + t2, 'T3: ' + t3];
   const U = {
     // Constructs: common → epic
-    animated_armor: { name: 'Animated Armor', race: 'Constructs', cls: 'tank', rarity: 'common', foot: [2, 'boot'], count: 2, hp: 14, atk: 3, armor: 35,
+    animated_armor: { name: 'Animated Armors', race: 'Constructs', cls: 'tank', rarity: 'common', foot: [2, 'boot'], count: 2, hp: 14, atk: 3, armor: 35,
       range: 12, speed: 24, aspd: 1.2, cost: 1, sprite: 'gi_animated_armor', weapon: 'sword', shield: true, rad: 6, resist: { poison: 1 },
       ability: { id: 'gi_shield_bash', mana: 50, name: 'Shield Bash', desc: 'Slams its shield into the target, stunning it for 1s.', up: up('+40% damage and +15 armor for 4s.', 'Stuns for 1.6s and bashes everyone in front of it.') } },
     clay_golem: { name: 'Clay Golem', race: 'Constructs', cls: 'brawler', rarity: 'uncommon', foot: [4, 'bare'], count: 1, hp: 50, atk: 7, armor: 15,

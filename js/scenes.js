@@ -189,10 +189,9 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // what a win pays: the territory and the unused slots, the money units (js/units/econ.js), and last the interest on all of it
   // together with the gold you hold. peek: only looking (the plate at the top of the screen), nothing is marked as paid
   function payLines(peek, fake) {
-    if (kind === 'tame') return []; // (a beast's den pays no gold of any kind)
-    const lines = RN.reward(Math.max(0, RN.teamMax() - cost()), kind, peek), sum = () => lines.reduce((a, l) => a + l[1], 0);
-    if (RN.has('shovel')) { const v = Math.min(4, new Set(B.units.filter((u) => u.team === 1 && !u.summoned && u.card).map((u) => u.card.uid)).size); /* (cards, not heads: a squad of goblins counts as one, and so does a phoenix) */ if (v) lines.push(["Gravedigger's Shovel", v]); }
-    if (G.Econ && !fake) lines.push(...G.Econ.lines(B, sum()));
+    const den = kind === 'tame', lines = den ? [] : RN.reward(Math.max(0, RN.teamMax() - cost()), kind, peek), sum = () => lines.reduce((a, l) => a + l[1], 0);
+    if (!den && RN.has('shovel')) { const v = Math.min(4, new Set(B.units.filter((u) => u.team === 1 && !u.summoned && u.card).map((u) => u.card.uid)).size); /* (cards, not heads: a squad of goblins counts as one, and so does a phoenix) */ if (v) lines.push(["Gravedigger's Shovel", v]); }
+    if (G.Econ && !fake && !den) lines.push(...G.Econ.lines(B, sum())); // (a beast's den pays nothing for the win itself: only your interest, as every won battle does)
     const it = RN.interest(sum()); if (it) { lines.push(['Interest', it]); lines[lines.length - 1].interest = true; } return lines;
   }
   // your gold and, beside it as in the shop, the interest you would get if you won as things stand (hover or hold: the whole pay,
@@ -201,11 +200,11 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   function goldPlate(c, t, x, y, w, h) {
     if (kind === 'tutorial') return; const W = GOLD_WIN, m = '$' + Math.round(G.moneyShown == null ? s.money : G.moneyShown);
     if (!res && (W.b !== B || t - W.at > 0.25 || t < W.at)) { W.b = B; W.at = t; W.lines = payLines(true, false); W.total = W.lines.reduce((a, l) => a + l[1], 0); const l = W.lines[W.lines.length - 1]; W.it = l && l.interest ? l[1] : 0; }
-    const it = res || kind === 'tame' ? '' : `(+${W.it})`; let fs = 14, mw, iw; do { fs -= 0.5; c.font = `700 ${fs}px ${G.FONT}`; mw = c.measureText(m).width; c.font = `700 ${fs * 0.8}px ${G.FONT}`; iw = it ? c.measureText(it).width + 4 : 0; } while (w && fs > 8 && 27 + mw + iw > w);
+    const it = res ? '' : `(+${W.it})`; let fs = 14, mw, iw; do { fs -= 0.5; c.font = `700 ${fs}px ${G.FONT}`; mw = c.measureText(m).width; c.font = `700 ${fs * 0.8}px ${G.FONT}`; iw = it ? c.measureText(it).width + 4 : 0; } while (w && fs > 8 && 27 + mw + iw > w);
     w = w || Math.round(29 + mw + iw); G.panel(c, x, y, w, h, '#1a1220'); const cy = y + h / 2 + 0.5, x0 = x + Math.max(6, (w - (15 + mw + iw)) / 2);
     if (G.icons.coin) c.drawImage(G.icons.coin, x0, cy - 6, 12, 12); G.txt(c, m, x0 + 15, cy, '#ffd23a', fs, 'left', true);
     if (it) { G.txt(c, it, x0 + 19 + mw, cy, W.it >= RN.interestCap() ? '#ffe08a' : W.it ? '#8ee08a' : '#9a90a8', fs * 0.8, 'left', true);
-      GOLD_TIP.name = `Your gold: ${m}`; GOLD_TIP.desc = `If you win as things stand: ${W.lines.map(([l, v]) => `${l} +$${v}`).join(', ')}. In all +$${W.total}, which leaves you with $${Math.round((s.money || 0) + W.total)}. Interest is counted last, so what unused team slots pay counts toward it.`; G.hit(x, y, w, h, { info: { status: GOLD_TIP } }); }
+      GOLD_TIP.name = `Your gold: ${m}`; GOLD_TIP.desc = !W.lines.length ? 'If you win as things stand, this fight pays no gold.' : `If you win as things stand: ${W.lines.map(([l, v]) => `${l} +$${v}`).join(', ')}. In all +$${W.total}, which leaves you with $${Math.round((s.money || 0) + W.total)}. Interest is counted last, so what unused team slots pay counts toward it.`; G.hit(x, y, w, h, { info: { status: GOLD_TIP } }); }
   }
   function finish() {
     G.DRAW_LINE = G.DRAW_LINE || "Well, all the enemies are dead, but you can't really take territory without any troops. Your camp collapses.";
@@ -363,7 +362,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       // what the unused slots will pay, on the panel's bottom row
       const pay = Math.max(0, tm - cu);
       if (G.icons.coin) c.drawImage(G.icons.coin, inX, py + 32.5, 9, 9);
-      G.txt(c, pay > 0 ? `Unused slots pay +$${pay}` : 'Every slot filled', inX + 12, py + 37.5, pay > 0 ? '#7dff8a' : '#ffd23a', 9, 'left', true); }
+      G.txt(c, pay <= 0 ? 'Every slot filled' : kind === 'tame' ? 'Only interest pays here' : `Unused slots pay +$${pay}`, inX + 12, py + 37.5, pay <= 0 ? '#ffd23a' : kind === 'tame' ? '#b8b0c8' : '#7dff8a', 9, 'left', true); }
     // battle speed, picked before the fight (it sticks for later fights, and the in-fight button starts from it)
     [0.5, 1, 2, 3].forEach((v, k) => { const on = speed === v, bx = mx + 1 + k * 21.5, BY = TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32;
       G.button(c, `${v === 0.5 ? '½' : v}×`, bx, BY, 20, 27, on ? '#b07a1e' : '#4a3e58', () => { speed = v; G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: on ? 12 : 11 });
@@ -469,7 +468,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const qf = res.quip ? G.proseFit(c, `"${res.quip}"`, w - 40, { lines: 2 }) : { h: 0, lh: 0, L: [], z: B }, quipAt = (yy) => G.prose(c, '', x + w / 2, yy, 0, { fit: qf, align: 'center', col: '#ffcf8a' });
     const tl = !res.tame ? '' : res.tame.ok ? `Tamed! ${G.unitName ? G.unitName(G.UNITS[res.tame.card.id], res.tame.card.tier || 1) : G.UNITS[res.tame.card.id].name} (${G.RAR[G.UNITS[res.tame.card.id].rarity].name}, Tier ${res.tame.card.tier || 1}) ${RN.canAdd(res.tame.card) === 'ok' ? 'joins your army' : RN.canAdd(res.tame.card) === 'merge' ? 'joins the one you have' : 'is yours: make room next'}` : `It broke free and fled (${Math.round(res.tame.chance * 100)}% chance)`, tf = tl ? G.proseFit(c, tl, w - 40, { was: 12, lines: 2 }) : { h: 0 };
     const lostSub = res.won ? '' : res.draw ? (soft ? 'Both sides fell together. No reward, but your camp stands.' : 'Both armies fell together. The run is over.') : SEAK ? G.Sea.kinds[SEAK].lostSub : soft ? 'No reward this time, but your camp stands.' : 'Your camp has fallen. The run is over.', sf = res.won ? { h: 0 } : G.proseFit(c, lostSub, w - 40, { was: 12, lines: 2 });
-    const n0 = res.won ? res.lines.length : 0, yTot = 62 + n0 * lineStep(), yTame = n0 ? Math.max(150, yTot + 24) : 74, yQuip = !res.won ? 84 + sf.h + 12 : Math.max(!n0 ? 0 : 162, res.tame ? yTame + tf.h + 8 : yTot + 22), noQuip = res.won && yQuip + qf.h + 80 > G.H - 8; // (no room for the quip on a short screen: it goes first)
+    const n0 = res.won ? res.lines.length : 0, yTot = 62 + n0 * lineStep(), yTame = n0 ? Math.max(n0 > 1 ? 150 : 0, yTot + 24) : 74, yQuip = !res.won ? 84 + sf.h + 12 : Math.max(!n0 ? 0 : 162, res.tame ? yTame + tf.h + 8 : yTot + 22), noQuip = res.won && yQuip + qf.h + 80 > G.H - 8; // (no room for the quip on a short screen: it goes first)
     const h = Math.round(res.won ? Math.max(n0 || !res.tame ? 262 : 190, (noQuip ? (res.tame ? yTame + tf.h : yTot + 12) : yQuip + qf.h) + 80) : Math.max(262, yQuip + qf.h + 80)), x = Math.round(Math.max(4, Math.min((G.W - w) / 2, G.W - statsPW() * (ST.slide || 0) - 14 - w))), y = Math.round(Math.max(4, (G.H - h) / 2 - 13)); // (tall enough for View battlefield to sit above the continue button)
     G.panel(c, x, y, w, h, '#211826', '#140c10', res.won ? '#ffd23a' : '#ff4a4a');
     G.hit(x, y, w, h, { click: () => {} });
@@ -983,14 +982,14 @@ G.ShopScene = (opts = {}) => {
     if (s.money < slot.price) return deny('Not enough gold', 'broke');
     if (!(slot.card && slot.card.kind !== 'spell' && RN.fieldable(slot.card)) && keepOne()) return;
     const vet = RN.has('medal') && slot.card.kind !== 'spell' && (slot.card.tier || 1) < 3 && (G.UNITS[slot.card.id] || {}).rarity !== 'mythic' && RN.canAdd(slot.card) === 'ok' && RN.rnd() < 1 / 5; // the Veteran's Medal
-    const r = RN.addCard(vet ? Object.assign({}, slot.card, { tier: (slot.card.tier || 1) + 1 }) : slot.card); if (!r.ok) return deny(r.msg, 'full'); if (vet) G.toast(`A veteran! ${nameOf(slot.card)} arrives at Tier ${(slot.card.tier || 1) + 1}`, '#ffd23a');
+    const r = RN.addCard(vet ? Object.assign({}, slot.card, { tier: (slot.card.tier || 1) + 1 }) : slot.card); if (!r.ok) return deny(r.msg, 'full'); if (vet) G.toast(`${(G.tierStats(G.UNITS[slot.card.id], (slot.card.tier || 1) + 1).count || 1) > 1 ? `Veterans! ${nameOf(slot.card)} arrive` : `A veteran! ${nameOf(slot.card)} arrives`} at Tier ${(slot.card.tier || 1) + 1}`, '#ffd23a');
     pay(slot.price); slot.sold = true; G.Sfx.play(r.merged ? 'tierup' : 'buy');
     if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save();
     sold(r.merged ? 'merge' : 'buy', { name: nameOf(slot.card) });
   };
   const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(slot.price); slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save();
     sold(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'horn');
-    if (slot.item.type === 'gem') { const g = slot.item.rarity; G.gemSel = { gi: s.gems.length - 1, rar: g }; G.toast(G.gemTargets(g).length ? 'Tap a glowing card below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
+    if (slot.item.type === 'gem') { const g = slot.item.rarity, fits = G.gemTargets(g).length > 0; G.gemSel = fits ? { gi: s.gems.length - 1, rar: g } : null; /* (nothing it could evolve: straight into the pouch, nothing picked up) */ G.toast(fits ? 'Tap a glowing card below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
   const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(cst); sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll');
     // he only remarks on the 1st, 4th and 8th reroll of a visit. More than ten in a row without buying a thing (s.snikDry, it
     // carries from shop to shop) and he has had enough: he says so, now and then again, and sulks until you buy something

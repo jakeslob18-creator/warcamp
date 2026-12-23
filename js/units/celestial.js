@@ -940,7 +940,7 @@
     gibbering_mouther: { name: 'Gibbering Mouther', race: 'Aberrations', cls: 'tank', rarity: 'uncommon', count: 1, hp: 47, atk: 4.6, armor: 10,
       range: 12, speed: 18, aspd: 1.2, cost: 2, sprite: 'cel_mouther', weapon: 'bite', tierMul: [1, 1.5, 2.15], rad: [9, 10, 11], poise: 14, biomes: ['caves', 'styx'],
       ability: { id: 'gibber', mana: 50, name: 'Gibbering', desc: 'Babbles madness: nearby enemies are stunned briefly.', up: ['T2: Longer stun and a wider babble.', 'T3: Also spits acid that poisons everyone it babbles at.'] } },
-    intellect_devourer: { name: 'Brain Crawler', race: 'Aberrations', cls: 'assassin', rarity: 'common', count: 3, hp: 12, atk: 3.2, armor: 10,
+    intellect_devourer: { name: 'Brain Crawlers', race: 'Aberrations', cls: 'assassin', rarity: 'common', count: 3, hp: 12, atk: 3.2, armor: 10,
       range: 10, speed: 44, aspd: 0.8, cost: 1, sprite: 'cel_devourer', weapon: 'bite', tierMul: [1, 1.42, 2.0], biomes: ['caves'],
       ability: { id: 'devour_mind', mana: 50, name: 'Devour Mind', desc: 'Leaps onto the enemy with the most mana, mauls it and drains all its mana.', up: ['T2: Also stuns the victim for 1s.', 'T3: Heals on the bite; a victim it kills becomes a new Brain Crawler.'] } },
     beholder: { name: 'Evil Eye', tierNames: ['Watcher', 'Gazer', 'Evil Eye'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 72, atk: 10, armor: 15,

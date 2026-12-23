@@ -203,27 +203,28 @@ G.tierStats = (def, tier) => {
   };
 };
 
+// (A squad's name is a plural at every tier, on the card's face too: Imps, not Imp. User, 23 Dec)
 // Card / tooltip name for a tier (forms that change by tier: wyrmling → young → adult, watcher → gazer → evil eye)
 G.unitName = (def, tier) => (def && def.tierNames && def.tierNames[(tier || 1) - 1]) || (def ? def.name : '?');
 // The name written on a card's face: short enough to read at a glance (the art says the rest). The full name is in its details
 const CARD_NAMES = Object.fromEntries((
-  'Goblin Stabbers=Stabbers|Goblin Slingers=Slingers|Pitchfork Farmers=Farmers|Farmer Militia=Militia|Scythe Reapers=Reapers|Halfling Scrappers=Scrappers|Halfling Adventurers=Adventurers|Mithral Halflings=Halflings|' +
+  'Goblin Stabbers=Stabbers|Goblin Slingers=Slingers|Pitchfork Farmers=Farmers|Militia Farmers=Farmers|Scythe Reapers=Reapers|Halfling Scrappers=Scrappers|Halfling Adventurers=Adventurers|Mithral Halflings=Halflings|' +
   'Militia Archers=Archers|Royal Archers=Archers|Kobold Spearmen=Kobolds|Goblin Sneaks=Sneaks|Orc Berserker=Berserker|Elf Rangers=Rangers|Elf Pathfinders=Pathfinders|Elf Hawkmasters=Hawkmasters|' +
   'Inferno Magus=Magus|Elf Shadowblade=Shadowblade|Elf Nightblade=Nightblade|Elf Voidblade=Voidblade|Orc Warchief=Warchief|Forest Troll=Troll|' +
-  'Goblin Bombers=Bombers|Orc Axe-Throwers=Axe-Throwers|Orc War-Drummers=Drummers|Hobgoblin Legion=Hobgoblins|Goblin Shaman=Shaman|Goblin Hexer=Hexer|Goblin Witch-Doctor=Witch-Doctor|' +
+  'Goblin Bombers=Bombers|Orc Axe-Throwers=Axe-Throwers|Orc War-Drummers=Drummers|Hobgoblin Legionaries=Hobgoblins|Goblin Shaman=Shaman|Goblin Hexer=Hexer|Goblin Witch-Doctor=Witch-Doctor|' +
   'Orc Shaman=Shaman|Orc Spirit-Talker=Spirit-Talker|Orc Spirit-Caller=Spirit-Caller|Goblin Chieftain=Chieftain|Goblin Stomper=Stomper|Goblin Cannon Walker=Cannon Walker|Goblin Gyrocopter=Gyrocopter|Goblin Whirlybird=Whirlybird|' +
   'Goblin Sky-Reaver=Sky-Reaver|Goblin War-Blimp=War-Blimp|Goblin Sky-Barge=Sky-Barge|Goblin Dread-Zeppelin=Zeppelin|Goblin Siege Mech=Siege Mech|Goblin War Colossus=War Colossus|Goblin Doom-Mech=Doom-Mech|Pavise Crossbowmen=Crossbowmen|' +
   'Torchbearers=Torches|Pyre Wardens=Pyre Wardens|Circle Druid=Druid|Hedge Druid=Druid|Coven Mother=Coven Mother|Thornhide Bear=Thornhide|Elder Grove Bear=Grove Bear|Pact Warlock=Warlock|' +
   'War Elephant=Elephant|Armored War Elephant=War Elephant|Siege Elephant=Siege Elephant|Howdah Archers=Archers|Howdah Bowmen=Bowmen|Tower Marksmen=Marksmen|Bronze-Bound Colossus=Bronze Colossus|Gilded Colossus=Gilded Colossus|' +
-  'Glade Sentinels=Sentinels|Barkguard Sentinels=Barkguard|Heartwood Wardens=Wardens|Elven Spellweaver=Spellweaver|Elven Starweaver=Starweaver|Elven Archweaver=Archweaver|Grove Archdruid=Archdruid|Elven Lifebinder=Lifebinder|' +
+  'Glade Sentinels=Sentinels|Barkguard Sentinels=Barkguards|Heartwood Wardens=Wardens|Elven Spellweaver=Spellweaver|Elven Starweaver=Starweaver|Elven Archweaver=Archweaver|Grove Archdruid=Archdruid|Elven Lifebinder=Lifebinder|' +
   'Grove Lifebinder=Lifebinder|Kobold Slingers=Slingers|Red Dragon Wyrmling=Wyrmling|White Dragon Wyrmling=Wyrmling|Green Dragon Wyrmling=Wyrmling|Blue Dragon Wyrmling=Wyrmling|Black Dragon Wyrmling=Wyrmling|Young Red Dragon=Young Red|' +
   'Young White Dragon=Young White|Young Green Dragon=Young Green|Young Blue Dragon=Young Blue|Young Black Dragon=Young Black|Adult Red Dragon=Red Dragon|Adult White Dragon=White Dragon|Adult Green Dragon=Green Dragon|Adult Blue Dragon=Blue Dragon|' +
   'Adult Black Dragon=Black Dragon|Giant Spiders=Spiders|Battered Villager=Villager|Cursed Wanderer=Wanderer|Half-Turned Hunter=Hunter|Vampire Noble=Vampire|Giant Crocodile=Crocodile|Elder Crocodile=Crocodile|' +
-  'Ancient Ironjaw=Ironjaw|Giant Scorpion=Scorpion|Emperor Scorpion=Emperor|Animated Armor=Armor|Steel Construct=Construct|Fire Elemental=Elemental|Water Elemental=Elemental|Earth Elemental=Elemental|' +
+  'Ancient Ironjaw=Ironjaw|Giant Scorpion=Scorpion|Emperor Scorpion=Emperor|Animated Armors=Armors|Steel Construct=Construct|Fire Elemental=Elemental|Water Elemental=Elemental|Earth Elemental=Elemental|' +
   'Air Elemental=Elemental|Shambling Zombies=Zombies|Skeleton Warriors=Skeletons|Skeleton Archers=Skeletons|Plague Bearer=Plague Bearer|Skeleton Minotaur=Minotaur|King of the Undead=Undead King|Risen Skeleton=Skeleton|' +
   'Risen Minotaur=Minotaur|Skeleton Dragon=Bone Dragon|Hellhound Rider=Hound Rider|Gibbering Mouther=Mouther|Psionic Horror=Horror|Seraph of Mercy=Seraph|Wyvern Warlord=Warlord|Iron Tusk Riders=Iron Tusks|' +
-  'Black Orc Ironhide=Ironhide|Black Orc Warlord=Warlord|Skywatch Riders=Skywatch|Gyrfalcon Riders=Gyrfalcons|High Arch Mage=High Mage|Starborn Arch Mage=Starborn|Merfolk Warrior=Merfolk|Tide Champion=Champion|' +
-  'Merfolk Tidecaller=Tidecaller|Abyssal Tidecaller=Tidecaller|Kraken Tentacle=Tentacle|Elder Kraken Arm=Kraken Arm|Elder Dragon Turtle=Dragon Turtle|Ancient Dragon Turtle=Dragon Turtle|Pirate Deckhand=Deckhand|Pirate Musketeer=Musketeer|' +
+  'Black Orc Ironhide=Ironhide|Black Orc Warlord=Warlord|Skywatch Riders=Skywatchers|Gyrfalcon Riders=Gyrfalcons|High Arch Mage=High Mage|Starborn Arch Mage=Starborn|Merfolk Warriors=Merfolk|Tide Champions=Champions|' +
+  'Merfolk Tidecaller=Tidecaller|Abyssal Tidecaller=Tidecaller|Kraken Tentacle=Tentacle|Elder Kraken Arm=Kraken Arm|Elder Dragon Turtle=Dragon Turtle|Ancient Dragon Turtle=Dragon Turtle|Pirate Deckhands=Deckhands|Pirate Musketeer=Musketeer|' +
   'Pirate Bosun=Bosun|Pirate Captain=Captain|Goblin Pickpockets=Pickpockets|Camp Paymaster=Paymaster|Orc Bounty Taker=Bounty Taker|Goblin Moneylender=Moneylender|Coinheart Golem=Coinheart|Gilded Coinheart=Coinheart|' +
   'Hoardheart Titan=Hoardheart|Thistle Darters=Darters|Thistle Slingers=Slingers|Thistle Snipers=Snipers|Gourd Guards=Gourds|Pumpkin Guards=Pumpkins|Ironrind Guards=Ironrinds|Elder Deathcaps=Deathcaps|' +
   'Sunpetal Healer=Sunpetal|Sunpetal Priestess=Priestess|Sunpetal Oracle=Oracle|Bramble Lashers=Lashers|Thorn Lashers=Lashers|Rosethorn Lashers=Rosethorns|Flytrap Stalker=Flytrap|Flytrap Devourer=Flytrap|Flytrap Tyrant=Flytrap|' +

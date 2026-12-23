@@ -62,7 +62,7 @@ G.ENEMY_CURVE = { base: 1.8, per: 1.46, t2: 0.22, t3: 0.17, t3from: 4.5, leaderS
 G.armyCost = (u) => u.armyCost || u.cost;
 G.START_GOLD = 1; // what a run begins with
 // gold for a win, by kind of fight
-G.WIN_GOLD = { battle: 5, elite: 8, ambush: 8, boss: 10, tame: 0, mimic: 3 }; // (the win itself; a beast's den pays nothing at all: the prize is the beast, see payLines in js/scenes.js)
+G.WIN_GOLD = { battle: 5, elite: 8, ambush: 8, boss: 10, tame: 0, mimic: 3 }; // (the win itself; a beast's den pays only your interest: the prize is the beast, see payLines in js/scenes.js)
 G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by world (1-x, 2-x, 3-x): how strong a mimic or a treasure guard is there (gems: G.GEM_ODDS; dens roll theirs: G.tameOdds)
 // a beast den's rarity is rolled per den: in world 1 a tenth are legendary, a fifth epic, the rest rare; the chance of both goes up by half with each world
 G.TAME_ODDS = { legendary: 0.1, epic: 0.2, up: 1.5 };

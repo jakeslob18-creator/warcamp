@@ -10,7 +10,7 @@
   // UNIT DATA
   // ======================================================================================
   const U = {
-    imp: { name: 'Imp', race: 'Demons', cls: 'assassin', rarity: 'common', count: 3, hp: 5, atk: 1.6, armor: 0,
+    imp: { name: 'Imps', race: 'Demons', cls: 'assassin', rarity: 'common', count: 3, hp: 5, atk: 1.6, armor: 0,
       range: 9, speed: 40, aspd: 0.9, cost: 1, sprite: 'dm_imp', weapon: 'bite', fly: true, hover: true, poise: 4, passive: 'demon_hover',
       dmgType: 'poison', resist: { fire: 0.5 }, biomes: FIRE,
       ability: { id: 'imp_dive', mana: 45, name: 'Venom Dive', desc: 'Dives onto its target, stinging for heavy damage and strong poison.',

@@ -1527,7 +1527,7 @@
       ability: { id: 'orc_drums', mana: 45, name: 'War Drums', desc: 'Nearby allies attack 30% faster for 4s.',
         up: ['T2: The beat also grants +20% damage.', 'T3: The drums carry further and heal allies 10%.'] } },
     // --- uncommon ---
-    hobgoblins: { name: 'Hobgoblin Legion', race: 'Goblins', cls: 'tank', rarity: 'uncommon', count: 2, hp: 26, atk: 5, armor: 30,
+    hobgoblins: { name: 'Hobgoblin Legionaries', race: 'Goblins', cls: 'tank', rarity: 'uncommon', count: 2, hp: 26, atk: 5, armor: 30,
       range: 12, speed: 24, aspd: 1.1, cost: 2, sprite: 'hobgoblin', weapon: 'sword', shield: true, foot: [2, 'boot'],
       ability: { id: 'gob_phalanx', mana: 55, name: 'Shield Lock', desc: '+40 armor, and nearby goblins +15 armor, for 4s.',
         up: ['T2: Also +30% attack while locked in.', 'T3: The whole formation heals 15%.'] } },

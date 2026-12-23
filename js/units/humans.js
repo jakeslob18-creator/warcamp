@@ -932,7 +932,7 @@
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
   // tier names on the original humans & elves (their gear already changes per tier)
-  const TN = { farmhands: ['Pitchfork Farmers', 'Farmer Militia', 'Scythe Reapers'], hobbits: ['Halfling Scrappers', 'Halfling Adventurers', 'Mithral Halflings'],
+  const TN = { farmhands: ['Pitchfork Farmers', 'Militia Farmers', 'Scythe Reapers'], hobbits: ['Halfling Scrappers', 'Halfling Adventurers', 'Mithral Halflings'],
     militia_archers: ['Militia Archers', 'Longbowmen', 'Royal Archers'], footmen: ['Footmen', 'Men-at-Arms', 'Knights'], pyromancer: ['Pyromancer', 'Flamecaller', 'Inferno Magus'],
     archmage: ['Sky Mage', 'Storm Mage', 'Thunder Mage'], elf_scouts: ['Elf Scouts', 'Elf Wardens', 'Elf Lords'], elf_rangers: ['Elf Rangers', 'Elf Pathfinders', 'Elf Hawkmasters'],
     elf_shadowblade: ['Elf Shadowblade', 'Elf Nightblade', 'Elf Voidblade'] };

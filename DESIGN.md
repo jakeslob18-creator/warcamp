@@ -945,6 +945,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.64
 - **Cards you own (23 Dec, 15:28):** `G.KIN` (7% of unit cards in shops and packs are drawn from those you own) leaves out any unit you have at Tier 3, also while you build a second copy of it. Spells were never part of it and stay out (15:29).
 
+## v0.9.65
+- **The ship battlefield, painted anew (23 Dec, 15:31), js/sea.js.** `bakeShip(W, H, seed, mood)`: warm planks with soft seams, red and gilt bulwarks with gun ports, forecastle with balustrade, bell and capstan, figurehead, compass rose, a chalked board game. The block between `// <<RIG` and `// RIG>>`: masts, sails, shrouds, bronze guns, stores, wheel, stern lanterns, flags, gulls, a cat. Moods: bright day (pirates), storm with rain (merfolk), clear morning (turtle), ghost green (the last world). `T.propPic`: what a big fellow tears up on a ship is a cask (it used to throw an error).
+- **Fire on deck** stands among the fighters: `flameRows` puts every row of flames into `T.drawables`, sorted by y with the units; `embers` glow in the planks under them. It used to lie over everybody (T.drawAmbient).
+- **Interest after every won battle (15:39)**, a beast's den too (it still pays nothing else): `payLines` in js/scenes.js. The team box says so there.
+- **A gem that fits nothing (15:43)** goes straight into the pouch when bought; the gem mode opens only if there is a card it can evolve.
+- **Squads have plural names (15:47)** at every tier, on the card's face too: Imps, Brain Crawlers, Animated Armors, Hobgoblin Legionaries, Militia Farmers, Pirate Deckhands / Cutthroats / Corsairs, Merfolk Warriors / Reef Guards / Tide Champions.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
