@@ -214,7 +214,7 @@
         G.panel(c, cx - bw - 8, by, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, cx - bw, by + 9, 32, 32); G.txt(c, `+$${gold}`, cx - bw + 42, by + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, 'gold (twice a cache)', cx - bw + 42, by + 37, '#cfc6d8', 9, 'left');
         G.panel(c, cx + 8, by, bw, 50, '#1a1220');
         if (relic) { const R = G.RELICS[relic]; c.drawImage(G.icons[R.icon], cx + 16, by + 9, 32, 32); G.prizeName(c, R.name, 'Relic', cx + 56, by, bw - 56, '#ffc531', 12); G.hit(cx + 8, by, bw, 50, { info: { relic } }); }
-        else { c.drawImage(G.gemIcon[gemR], cx + 16, by + 9, 32, 32); G.txt(c, `${G.RAR[gemR].name} Gem`, cx + 56, by + 19, G.RAR[gemR].color, 12, 'left', true); G.txt(c, 'Evolves a card', cx + 56, by + 36, '#cfc6d8', 9, 'left'); G.hit(cx + 8, by, bw, 50, { info: { item: { type: 'gem', rarity: gemR } } }); }
+        else { G.drawGem(c, gemR, cx + 16, by + 9, 32); G.txt(c, `${G.RAR[gemR].name} Gem`, cx + 56, by + 19, G.RAR[gemR].color, 12, 'left', true); G.txt(c, 'Evolves a card', cx + 56, by + 36, '#cfc6d8', 9, 'left'); G.hit(cx + 8, by, bw, 50, { info: { item: { type: 'gem', rarity: gemR } } }); }
         G.txt(c, 'Something still squirms in its belly: take one', cx, 119, '#e0d8ea', G.bodyPx('body', 12), 'center');
         cards.forEach((cd, i) => { const x = cx - (cards.length * 84) / 2 + i * 84 + 6, y = 139; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });

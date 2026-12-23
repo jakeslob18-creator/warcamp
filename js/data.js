@@ -121,15 +121,15 @@ G.RELICS = {
   // --- shops and gold ---
   silvercoin:  { name: "Haggler's Silver", grade: 'lesser', desc: 'Rerolls in every shop start at $3 instead of $5.', icon: 'x_silver' },
   haggler:     { name: "Haggler's Gold", grade: 'greater', from: 'silvercoin', desc: 'Rerolls in every shop start at $0: the first one is free.', icon: 'r_coin' },
-  napkin:      { name: "Snik's Napkin", grade: 'lesser', desc: 'Rerolls never cost more than $5. He wrote it down, so it counts.', icon: 'x_napkin' },
-  iou:         { name: "Snik's IOU", grade: 'greater', from: 'napkin', desc: 'Rerolls never cost more than $3.', icon: 'iou' },
-  clover3:     { name: 'Three-Leaf Clover', grade: 'lesser', desc: 'Epic, Legendary and Mythic cards turn up 40% more often.', icon: 'x_clover3' },
+  napkin:      { name: "Snik's Napkin", grade: 'lesser', desc: 'Rerolls never cost more than $7. He wrote it down, so it counts.', icon: 'x_napkin' },
+  iou:         { name: "Snik's IOU", grade: 'greater', from: 'napkin', desc: 'Rerolls never cost more than $5.', icon: 'iou' },
+  clover3:     { name: 'Three-Leaf Clover', grade: 'lesser', desc: 'Epic, Legendary and Mythic cards turn up 50% more often.', icon: 'x_clover3' },
   clover:      { name: 'Four-Leaf Clover', grade: 'greater', from: 'clover3', desc: 'Doubles the chance of Epic, Legendary and Mythic cards (6x at elite merchants).', icon: 'r_clover' },
   strongbox:   { name: 'Small Strongbox', grade: 'lesser', desc: 'Interest pays $1 for every $8 you hold (not $10), up to $7 (not $5).', icon: 'x_box' },
   warchest:    { name: 'War Chest', grade: 'greater', from: 'strongbox', desc: 'Interest pays $1 for every $6 you hold, up to $10.', icon: 'r_chest' },
   token:       { name: 'Discount Token', grade: 'lesser', desc: 'Everything the merchants sell costs 10% less, rounded down.', icon: 'x_token' },
   quartermaster: { name: 'Quartermaster', grade: 'greater', from: 'token', desc: 'Everything the merchants sell costs 25% less, rounded down.', icon: 'sack' },
-  trophynail:  { name: 'Trophy Nail', grade: 'lesser', desc: '+$1 after every won battle.', icon: 'x_nail' },
+  trophynail:  { name: 'Trophy Nail', grade: 'lesser', desc: '+$2 after every won battle.', icon: 'x_nail' },
   trophies:    { name: 'Trophy Rack', grade: 'greater', from: 'trophynail', desc: '+$3 after every won battle.', icon: 'r_skull' },
   shovel:      { name: "Gravedigger's Shovel", desc: '+$1 for every enemy card you defeat in a won battle, up to $4. A whole squad counts as one card.', icon: 'x_shovel' },
   loupe:       { name: "Jeweler's Loupe", grade: 'lesser', desc: 'Your gems sell for the full price a merchant would ask, not half of it.', icon: 'x_loupe' },
@@ -186,10 +186,10 @@ G.armorPct = (a) => { const A = G.ARMOR; a = Math.max(0, a || 0); return a <= A.
 G.armorLabel = (a) => { a = Math.round(a); return a <= G.ARMOR.knee ? a + '%' : `${a} (${Math.round(G.armorPct(a))}%)`; }; // "35%", or "100 (73%)" past the knee
 // what a card takes of your team size: its unit's cost; a legendary takes two more with every tier up (6 / 8 / 10),
 // an epic one more at tier 2 and 7 in all at tier 3, a mythic 10.
-// Money units (def.econ) stay at their own cost, and an enemy army's budget still counts the plain def.cost (js/run.js)
+// Money units (def.econ) stay at their own cost, but an epic one (the Coin Baron) takes one more with every tier up (2 / 3 / 4); and an enemy army's budget still counts the plain def.cost (js/run.js)
 G.costOf = (card) => { const d = card && G.UNITS[card.id]; return d ? G.costAt(d, card.tier || 1) : 0; };
 G.MYTHIC_TEAM = 10; G.LEGEND_STEP = 2; G.EPIC_T3 = 7;
-G.costAt = (d, tier) => (d.rarity === 'mythic' ? G.MYTHIC_TEAM : (d.cost || 0) + (d.rarity === 'legendary' && !d.econ && !d.enemyOnly ? G.LEGEND_STEP * Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'epic' && !d.econ && !d.enemyOnly && tier >= 2 ? (tier >= 3 ? Math.max(1, G.EPIC_T3 - (d.cost || 0)) : 1) : 0));
+G.costAt = (d, tier) => (d.rarity === 'mythic' ? G.MYTHIC_TEAM : (d.cost || 0) + (d.rarity === 'legendary' && !d.econ && !d.enemyOnly ? G.LEGEND_STEP * Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'epic' && !d.enemyOnly && tier >= 2 ? (d.econ ? Math.min(3, tier) - 1 : tier >= 3 ? Math.max(1, G.EPIC_T3 - (d.cost || 0)) : 1) : 0));
 G.tierStats = (def, tier) => {
   tier = Math.max(1, Math.min(3, tier || 1));
   const m = (def.tierMul && def.tierMul[tier - 1]) || [1, 1.6, 2.5][tier - 1];

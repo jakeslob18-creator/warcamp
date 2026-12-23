@@ -115,7 +115,7 @@
   G.relicGrade = (id) => G.RELIC_GRADES[(G.RELICS[id] || {}).grade || 'plain'];
   G.relicCol = (id) => G.relicGrade(id).col;
   // what it does, and how it hangs together with its other half
-  G.relicText = (id) => { const r = G.RELICS[id]; if (!r) return ''; const up = Object.values(G.RELICS).find((q) => q.from === id); return r.desc + (r.from ? ` Takes the place of the ${G.RELICS[r.from].name}.` : up ? ` Own it, and the ${up.name} can turn up.` : ''); };
+  G.relicText = (id) => { const r = G.RELICS[id]; if (!r) return ''; const up = Object.values(G.RELICS).find((q) => q.from === id); const the = (n) => (/^Snik/.test(n) ? n : 'the ' + n); return r.desc + (r.from ? ` Takes the place of ${the(G.RELICS[r.from].name)}.` : up ? ` Own it, and ${the(up.name)} can turn up.` : ''); };
 
   // ---------- the relic pack: a rare yellow booster in the shop after a battle: choose 1 of 3 relics ----------
   G.RELIC_PACK = { price: 15, chance: 0.07, n: 3 }; // (chance per shop)

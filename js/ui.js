@@ -391,81 +391,82 @@ G.showItem = (slot, onBuy) => {
   } };
 };
 // ---- upgrade gems: a cut of its own per rarity, each a little grander than the last, plus the Prismatic gem that evolves
-// a unit of any rarity. Vector shapes on a 32-unit grid drawn at whatever size is asked, so they stay crisp at every
-// scale (no stray pixel stem under the point); lit from the top-left. The twinkle, inner glow, aura, star and rainbow move.
+// a unit of any rarity. Pixel art in the relics' style (the same rim light, foot shadow, faint grain and dark line: G.Art.finish), painted
+// for the size it is shown at: whole screen pixels, some 22 to a gem, about as large as a relic's. The twinkle, inner glow, aura, star
+// and rainbow move in pictures of their own, each painted when first shown and kept.
 G.gemInfo = (g) => (g === 'prismatic' ? { id: 'prismatic', name: 'Prismatic', color: '#e6d6ff' } : G.RAR[g] || G.RAR.common);
-G.drawGem = (c, g, x, y, s, t) => {
-  if (t == null) t = G.time || 0;
-  const sh = G.Art.shade, col = G.gemInfo(g).color, O = '#0c0709', TAU = Math.PI * 2;
-  c.save(); c.translate(x, y); c.scale(s / 32, s / 32); c.lineJoin = 'round'; c.lineCap = 'round';
-  const P = (pts) => { c.beginPath(); pts.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b))); c.closePath(); };
-  const fillP = (pts, f) => { P(pts); c.fillStyle = f; c.fill(); };
-  const outline = (pts, w) => { P(pts); c.strokeStyle = O; c.lineWidth = w || 2.4; c.stroke(); };
-  const ring = (n, r, rot) => Array.from({ length: n }, (_, k) => { const a = (rot || 0) + (k / n) * TAU; return [16 + Math.cos(a) * r, 16 + Math.sin(a) * r]; });
+{
+  const TAU = Math.PI * 2, LOOP = { common: [1, 1], uncommon: [24, 3], rare: [1, 1], epic: [12, 2.4], legendary: [12, 3], mythic: [20, 2.6], prismatic: [36, 5.2] }, kept = new Map(); // (pictures, seconds)
+  const ring = (n, r, rot = 0, cx = 16, cy = 16) => Array.from({ length: n }, (_, k) => { const a = rot + (k / n) * TAU; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
   const litOf = (pts) => { let mx = 0, my = 0; for (const [a, b] of pts) { mx += a; my += b; } mx = mx / pts.length - 16; my = my / pts.length - 16; const L = Math.hypot(mx, my) || 1; return (-mx - my) / (L * 1.4142); }; // +1 faces the light (top-left)
-  const facet = (pts, base, amt, bias) => fillP(pts, sh(base, litOf(pts) * amt + (bias || 0)));
-  const sparkle = (sx, sy, r, a) => { if (a <= 0.02 || r <= 0.2) return; c.save(); c.globalAlpha = Math.min(1, a); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(sx, sy - r);
-    c.quadraticCurveTo(sx, sy, sx + r, sy); c.quadraticCurveTo(sx, sy, sx, sy + r); c.quadraticCurveTo(sx, sy, sx - r, sy); c.quadraticCurveTo(sx, sy, sx, sy - r); c.fill(); c.restore(); };
-  const glint = (gx, gy, rx, ry, a) => { c.fillStyle = `rgba(255,255,255,${a == null ? 0.9 : a})`; c.beginPath(); c.ellipse(gx, gy, rx, ry, -0.75, 0, TAU); c.fill(); };
-  const glow = (r, rgb, a) => { const gr = c.createRadialGradient(16, 16, 1, 16, 16, r); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = gr; c.fillRect(16 - r, 16 - r, r * 2, r * 2); };
-  if (g === 'common') { // a plain step-cut stone (emerald cut): flat table and stepped bevels
-    const Oo = [[11, 6], [21, 6], [26, 11], [26, 21], [21, 26], [11, 26], [6, 21], [6, 11]], Ii = [[13.6, 10.2], [18.4, 10.2], [21.8, 13.6], [21.8, 18.4], [18.4, 21.8], [13.6, 21.8], [10.2, 18.4], [10.2, 13.6]];
-    outline(Oo); for (let k = 0; k < 8; k++) facet([Oo[k], Oo[(k + 1) % 8], Ii[(k + 1) % 8], Ii[k]], col, 0.42);
-    fillP(Ii, sh(col, 0.1)); fillP([Ii[6], Ii[7], Ii[0], Ii[1], [16, 16]], sh(col, 0.26)); glint(13.8, 12.8, 2.1, 0.9, 0.8);
-  } else if (g === 'uncommon') { // a faceted lozenge that twinkles now and then
-    const Oo = [[16, 3.5], [26.5, 16], [16, 28.5], [5.5, 16]], Ii = [[16, 10], [21.2, 16], [16, 22], [10.8, 16]];
-    outline(Oo); for (let k = 0; k < 4; k++) facet([Oo[k], Oo[(k + 1) % 4], Ii[(k + 1) % 4], Ii[k]], col, 0.5);
-    c.strokeStyle = sh(col, -0.45); c.lineWidth = 0.7; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(Ii[k][0], Ii[k][1]); c.lineTo(Oo[k][0], Oo[k][1]); c.stroke(); }
-    fillP(Ii, sh(col, 0.24)); fillP([Ii[3], Ii[0], [16, 16]], sh(col, 0.55)); glint(14, 12.6, 2, 0.95);
-    const tw = Math.max(0, Math.sin(t * 2.1 + 0.6)); sparkle(10.2, 8.6, 4.6 * tw, tw);
-  } else if (g === 'rare') { // a cushion brilliant held in a silver collet by four claws
-    const Ring = ring(8, 13, Math.PI / 8), Rin = ring(8, 11.8, Math.PI / 8), So = ring(8, 9.8, Math.PI / 8), Si = ring(8, 4.8, Math.PI / 8);
-    outline(Ring); fillP(Ring, '#4e586a'); const mg = c.createLinearGradient(5, 5, 27, 27); mg.addColorStop(0, '#f6faff'); mg.addColorStop(0.5, '#a8b2c4'); mg.addColorStop(1, '#4a5466'); fillP(Rin, mg);
-    outline(So, 1.3); for (let k = 0; k < 8; k++) facet([So[k], So[(k + 1) % 8], Si[(k + 1) % 8], Si[k]], col, 0.55, (k % 2) * 0.06);
-    fillP(Si, sh(col, 0.26)); fillP([Si[4], Si[5], Si[6], [16, 16]], sh(col, 0.52)); glint(13.4, 12.4, 2.2, 1);
-    for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, px = 16 + Math.cos(a) * 9.6, py = 16 + Math.sin(a) * 9.6; // the claws
-      c.fillStyle = O; c.beginPath(); c.arc(px, py, 2.6, 0, TAU); c.fill(); c.fillStyle = k === 2 ? '#ffffff' : '#c8d0dc'; c.beginPath(); c.arc(px, py, 1.7, 0, TAU); c.fill(); c.fillStyle = '#6a7486'; c.beginPath(); c.arc(px + 0.6, py + 0.6, 0.8, 0, TAU); c.fill(); }
-  } else if (g === 'epic') { // a round brilliant: kite and star facets round an octagonal table, with a light breathing inside it
-    const G16 = ring(16, 13), M8 = ring(8, 8.6), T8 = ring(8, 5.2, Math.PI / 8);
-    P(G16); c.strokeStyle = O; c.lineWidth = 2.4; c.stroke();
-    for (let j = 0; j < 8; j++) { facet([G16[(2 * j + 15) % 16], G16[2 * j], G16[2 * j + 1], M8[j]], col, 0.5, 0.04); facet([M8[j], G16[2 * j + 1], M8[(j + 1) % 8]], col, 0.5, -0.12);
-      facet([M8[j], T8[j], M8[(j + 1) % 8]], col, 0.45, -0.04); facet([T8[(j + 7) % 8], M8[j], T8[j]], col, 0.45, 0.1); }
-    fillP(T8, sh(col, 0.28)); c.save(); P(G16); c.clip(); glow(10, '255,215,255', 0.32 + Math.sin(t * 2.6) * 0.16); c.restore();
-    fillP([T8[4], T8[5], T8[6], [16, 16]], sh(col, 0.55)); glint(13, 12, 2.3, 1);
-  } else if (g === 'legendary') { // a large ornate cut in gold filigree, with a warm aura round it
-    glow(17, '255,206,90', 0.3 + Math.sin(t * 2) * 0.1);
-    const Oo = [[16, 4.5], [23.5, 9.5], [23.5, 22.5], [16, 27.5], [8.5, 22.5], [8.5, 9.5]], Ii = Oo.map(([a, b]) => [16 + (a - 16) * 0.46, 16 + (b - 16) * 0.46]);
-    const curl = (d) => { c.beginPath(); c.moveTo(16 + d * 7.6, 9.2); c.bezierCurveTo(16 + d * 14.5, 8.5, 16 + d * 15.5, 15.5, 16 + d * 12, 16.2); c.bezierCurveTo(16 + d * 9.8, 16.6, 16 + d * 10.2, 13.6, 16 + d * 12.2, 14); // the side scrolls
-      c.moveTo(16 + d * 7.6, 22.8); c.bezierCurveTo(16 + d * 14.5, 23.5, 16 + d * 15.5, 16.5, 16 + d * 12, 15.8); };
-    for (const [w, st] of [[3.6, O], [2, '#d8a030'], [0.8, '#fff2a8']]) { c.strokeStyle = st; c.lineWidth = w; curl(1); c.stroke(); curl(-1); c.stroke(); }
-    outline(Oo); for (let k = 0; k < 6; k++) facet([Oo[k], Oo[(k + 1) % 6], Ii[(k + 1) % 6], Ii[k]], col, 0.5);
-    fillP(Ii, sh(col, 0.22)); fillP([Ii[4], Ii[5], Ii[0], [16, 16]], sh(col, 0.5)); glint(13.6, 11.8, 2.2, 1);
-    for (const [px, py] of [[16, 3.6], [16, 28.4]]) { c.fillStyle = O; c.beginPath(); c.arc(px, py, 2.4, 0, TAU); c.fill(); c.fillStyle = '#e8b840'; c.beginPath(); c.arc(px, py, 1.5, 0, TAU); c.fill(); c.fillStyle = '#fff4c0'; c.beginPath(); c.arc(px - 0.5, py - 0.5, 0.6, 0, TAU); c.fill(); }
-  } else if (g === 'mythic') { // a star ruby: a domed cabochon in a black-gold bezel whose six-rayed star breathes and drifts
-    glow(17, '255,60,90', 0.22 + Math.sin(t * 2.4) * 0.1);
-    const B = ring(12, 13.2, Math.PI / 12); outline(B); const bg = c.createLinearGradient(4, 4, 28, 28); bg.addColorStop(0, '#f0c860'); bg.addColorStop(0.55, '#8a5a1a'); bg.addColorStop(1, '#3a2208'); fillP(B, bg);
-    for (let k = 0; k < 12; k++) { const a = Math.PI / 12 + k * TAU / 12; c.fillStyle = k % 2 ? '#2a1606' : '#ffe08a'; c.beginPath(); c.arc(16 + Math.cos(a) * 12, 16 + Math.sin(a) * 12, 0.9, 0, TAU); c.fill(); } // beads round the bezel
-    c.fillStyle = O; c.beginPath(); c.arc(16, 16, 10.6, 0, TAU); c.fill();
-    const rg = c.createRadialGradient(13.2, 12.6, 1, 16, 16, 10); rg.addColorStop(0, sh(col, 0.45)); rg.addColorStop(0.45, col); rg.addColorStop(1, sh(col, -0.6)); c.fillStyle = rg; c.beginPath(); c.arc(16, 16, 9.8, 0, TAU); c.fill();
-    const sa = 0.62 + Math.sin(t * 2.4) * 0.26, scx = 15.2 + Math.sin(t * 0.9) * 0.9, scy = 15 + Math.cos(t * 0.7) * 0.6; c.save(); c.beginPath(); c.arc(16, 16, 9.8, 0, TAU); c.clip();
-    for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3 + 0.2, dx = Math.cos(a), dy = Math.sin(a), L = 10; c.fillStyle = `rgba(255,236,240,${sa})`; c.beginPath(); c.moveTo(scx - dx * L, scy - dy * L); c.lineTo(scx - dy * 1.15, scy + dx * 1.15); c.lineTo(scx + dx * L, scy + dy * L); c.lineTo(scx + dy * 1.15, scy - dx * 1.15); c.closePath(); c.fill(); }
-    c.restore(); glint(12.6, 11.4, 2.6, 1.3, 0.75); sparkle(scx, scy, 2.4 + sa * 1.6, 0.6 + sa * 0.5);
-  } else if (g === 'prismatic') { // the Prismatic gem: a hexagonal brilliant whose facets run through the whole rainbow, ringed by a rainbow halo
-    const hue = (t * 70) % 360, hsl = (h, l) => `hsl(${((h % 360) + 360) % 360},90%,${l}%)`;
-    let halo = null; if (c.createConicGradient) { halo = c.createConicGradient(t * 1.2, 16, 16); for (let k = 0; k <= 6; k++) halo.addColorStop(k / 6, hsl(hue + k * 60, 62)); }
-    c.save(); c.globalAlpha = 0.55 + Math.sin(t * 3) * 0.15; c.strokeStyle = halo || hsl(hue, 65); c.lineWidth = 1.6; c.beginPath(); c.arc(16, 16, 14.6, 0, TAU); c.stroke(); c.restore();
-    glow(16, '230,214,255', 0.25);
-    const Oo = ring(6, 13, -Math.PI / 2), Mm = ring(6, 8.2, -Math.PI / 2 + Math.PI / 6), Ti = ring(6, 4.8, -Math.PI / 2);
-    outline(Oo);
-    for (let k = 0; k < 6; k++) { const a = Oo[k], b = Oo[(k + 1) % 6], m = Mm[k], ta = Ti[k], tb = Ti[(k + 1) % 6], h0 = hue + k * 60;
-      for (const [pts, l, dh] of [[[a, b, m], 56, 0], [[a, m, ta], 66, 20], [[b, tb, m], 50, -20], [[ta, m, tb], 72, 10]]) fillP(pts, hsl(h0 + dh, l + litOf(pts) * 12)); }
-    const tg = c.createLinearGradient(12, 12, 20, 20); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, hsl(hue + 180, 82)); fillP(Ti, tg);
-    glint(13.4, 12.2, 2.2, 1); const s1 = Math.max(0, Math.sin(t * 3.1)), s2 = Math.max(0, Math.sin(t * 2.3 + 2)); sparkle(9, 9.5, 4.2 * s1, s1); sparkle(23, 21, 3.4 * s2, s2);
-  } else { const Oo = [[16, 4], [26, 16], [16, 28], [6, 16]]; outline(Oo); fillP(Oo, col); }
-  c.restore();
-};
-G.buildGemIcons = () => { G.gemIcon = G.gemIcon || {}; for (const r of [...G.RARITIES.map((q) => q.id), 'prismatic']) G.lazy(G.gemIcon, r, () => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; G.drawGem(cv.getContext('2d'), r, 0, 0, 32, 0); return cv; }); }; // (each made on first use: G.lazy)
-{ const mk = G.makeIcons; G.makeIcons = () => { mk(); G.buildGemIcons(); }; } // still images for anything that blits G.gemIcon[...] (32 px, 1:1)
+  const hsl = (h, s, l) => { h = (((h % 360) + 360) % 360) / 30; const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+  // N x N cells for the 32 x 32 the cuts are laid out in; ph: how far the loop is (0..1)
+  const paint = (g, N, ph) => {
+    const col = G.gemInfo(g).color, sh = G.Art.shade, mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = N; return [cv, cv.getContext('2d', { willReadFrequently: true })]; }, [body, b] = mk(), [out, o] = mk(), U = 32 / N, after = [];
+    const cell = (x, y) => [Math.floor(x / U), Math.floor(y / U)], px = (c, i, j, f) => { if (i < 0 || j < 0 || i >= N || j >= N) return; c.fillStyle = f; c.fillRect(i, j, 1, 1); };
+    const each = (f) => { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) f((i + 0.5) * U, (j + 0.5) * U, i, j); };
+    const inside = (P, x, y) => { let q = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, ay] = P[i], [bx, by] = P[j]; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) q = !q; } return q; };
+    const fill = (P, f) => { const X = P.map((q) => q[0]), Y = P.map((q) => q[1]), i0 = Math.max(0, Math.floor(Math.min(...X) / U - 0.5)), i1 = Math.min(N - 1, Math.ceil(Math.max(...X) / U)), j0 = Math.max(0, Math.floor(Math.min(...Y) / U - 0.5)), j1 = Math.min(N - 1, Math.ceil(Math.max(...Y) / U)); b.fillStyle = f; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (inside(P, (i + 0.5) * U, (j + 0.5) * U)) b.fillRect(i, j, 1, 1); }, disc = (cx, cy, r, f) => each((x, y, i, j) => { if (Math.hypot(x - cx, y - cy) < r) px(b, i, j, typeof f === 'function' ? f(x, y) : f); });
+    const facet = (P, base, amt, bias = 0) => fill(P, sh(base, litOf(P) * amt + bias));
+    const glint = (x, y, big) => after.push(() => { const [i, j] = cell(x, y); for (const [a, e] of big ? [[0, 0], [1, 0], [0, 1], [2, -1], [-1, 2]] : [[0, 0], [1, 0], [0, 1]]) px(o, i + a, j + e, a + e > 1 || a < 0 ? 'rgba(255,255,255,0.75)' : '#ffffff'); });
+    const spark = (x, y, r) => after.push(() => { const [i, j] = cell(x, y); if (r < 0) return; px(o, i, j, '#ffffff'); for (let k = 1; k <= r; k++) for (const [a, e] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(o, i + a * k, j + e * k, k === r && r > 1 ? 'rgba(255,255,255,0.6)' : '#ffffff'); }); // (a four-armed star of cells, r arms long)
+    const aura = (rgb, a) => each((x, y, i, j) => { const d = Math.hypot(x - 16, y - 16); if (d < 15.8) px(o, i, j, `rgba(${rgb},${d < 13.4 ? a : a * 0.5})`); });
+    if (g === 'common') { // a plain step-cut stone (emerald cut): flat table and stepped bevels
+      const O = [[10, 5], [22, 5], [27, 10], [27, 22], [22, 27], [10, 27], [5, 22], [5, 10]], I = [[13, 10], [19, 10], [22, 13], [22, 19], [19, 22], [13, 22], [10, 19], [10, 13]];
+      for (let k = 0; k < 8; k++) facet([O[k], O[(k + 1) % 8], I[(k + 1) % 8], I[k]], col, 0.42);
+      fill(I, sh(col, 0.12)); each((x, y, i, j) => { if (inside(I, x, y) && x + y < 31) px(b, i, j, sh(col, 0.32)); }); glint(13.2, 12.6);
+    } else if (g === 'uncommon') { // a faceted lozenge that twinkles now and then
+      const O = [[16, 2], [28, 16], [16, 30], [4, 16]], I = [[16, 9.5], [21.6, 16], [16, 22.5], [10.4, 16]];
+      for (let k = 0; k < 4; k++) facet([O[k], O[(k + 1) % 4], I[(k + 1) % 4], I[k]], col, 0.5);
+      fill(I, sh(col, 0.24)); each((x, y, i, j) => { if (inside(I, x, y) && x < 16 && y < 16) px(b, i, j, sh(col, 0.55)); }); glint(13.6, 12.8);
+      const tw = Math.sin(ph * TAU); spark(9, 8, tw < 0.15 ? -1 : tw < 0.5 ? 0 : tw < 0.88 ? 1 : 2);
+    } else if (g === 'rare') { // a cushion brilliant held in a silver collet by four claws
+      const R = ring(8, 14.4, Math.PI / 8), So = ring(8, 10, Math.PI / 8), Si = ring(8, 5, Math.PI / 8), Rd = ring(8, 10 + U * 1.1, Math.PI / 8);
+      for (let k = 0; k < 8; k++) fill([R[k], R[(k + 1) % 8], [16, 16]], sh('#a8b2c4', litOf([R[k], R[(k + 1) % 8]]) * 0.5 + 0.1)); fill(Rd, '#232a3a');
+      for (let k = 0; k < 8; k++) facet([So[k], So[(k + 1) % 8], Si[(k + 1) % 8], Si[k]], col, 0.55, (k % 2) * 0.06);
+      fill(Si, sh(col, 0.26)); each((x, y, i, j) => { if (inside(Si, x, y) && x + y < 32) px(b, i, j, sh(col, 0.52)); }); glint(13, 12.4);
+      for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, [i, j] = [Math.round((16 + Math.cos(a) * 11.6) / U) - 1, Math.round((16 + Math.sin(a) * 11.6) / U) - 1]; for (const [p, q, f] of [[0, 0, '#ffffff'], [1, 0, '#dfe6f0'], [0, 1, '#dfe6f0'], [1, 1, '#8a94a8']]) px(b, i + p, j + q, f); } // the claws
+    } else if (g === 'epic') { // a round brilliant: crown and star facets round an octagonal table, with a light breathing inside it
+      const O = ring(16, 14.2, Math.PI / 16), M = ring(8, 9.6), T = ring(8, 5.6, Math.PI / 8), gl = 0.12 + 0.1 * Math.sin(ph * TAU);
+      for (let k = 0; k < 8; k++) { facet([O[(2 * k + 15) % 16], O[2 * k], M[k]], col, 0.5, 0.1); facet([O[2 * k], O[(2 * k + 1) % 16], M[(k + 1) % 8], M[k]], col, 0.5, -0.1); }
+      for (let k = 0; k < 8; k++) { facet([M[k], M[(k + 1) % 8], T[k]], col, 0.45, -0.02 + gl * 0.5); facet([T[(k + 7) % 8], M[k], T[k]], col, 0.45, 0.14 + gl * 0.5); }
+      fill(T, sh(col, 0.26 + gl)); each((x, y, i, j) => { if (inside(T, x, y) && x + y < 31) px(b, i, j, sh(col, 0.46 + gl)); }); glint(12.8, 11.8);
+    } else if (g === 'legendary') { // a large ornate cut in gold filigree, with a warm aura round it
+      aura('255,206,90', 0.2 + Math.sin(ph * TAU) * 0.07);
+      for (const d of [-1, 1]) each((x, y, i, j) => { const X = (x - 16) * d, q = Math.hypot(X - 9.2, (y - 16) * 0.86); // the side scrolls: a gold bow each, its ends curling in
+        if (X > 6 && q < 6 && q > 6 - U * 2.1) px(b, i, j, q > 6 - U * 1.05 ? sh('#d8a030', (16 - y) * 0.02) : '#ffe07a'); });
+      const O = [[16, 3.5], [24.2, 9], [24.2, 23], [16, 28.5], [7.8, 23], [7.8, 9]], I = O.map(([p, q]) => [16 + (p - 16) * 0.48, 16 + (q - 16) * 0.5]), rim = O.map(([p, q]) => [16 + (p - 16) * 1.16, 16 + (q - 16) * 1.08]);
+      fill(rim, '#140c10'); for (let k = 0; k < 6; k++) facet([O[k], O[(k + 1) % 6], I[(k + 1) % 6], I[k]], col, 0.5);
+      fill(I, sh(col, 0.22)); each((x, y, i, j) => { if (inside(I, x, y) && x + y * 0.8 < 28.6) px(b, i, j, sh(col, 0.55)); }); glint(13.2, 11.6);
+      for (const y of [2.6, 29.4]) { const i = Math.floor(N / 2) - 1, j = Math.max(1, Math.min(N - 3, Math.round(y / U) - 1)); for (const [p, q, f] of [[0, 0, '#fff4c0'], [1, 0, '#f0c040'], [0, 1, '#f0c040'], [1, 1, '#a86c14']]) px(b, i + p, j + q, f); if (N % 2) { px(b, i + 2, j, '#d8a030'); px(b, i + 2, j + 1, '#8a5610'); } } // a gold bead at each point
+    } else if (g === 'mythic') { // a star ruby: a domed cabochon in a black-gold bezel whose six-rayed star breathes and drifts
+      aura('255,60,90', 0.16 + Math.sin(ph * TAU) * 0.07);
+      disc(16, 16, 14, (x, y) => { const k = ((Math.atan2(y - 16, x - 16) / TAU) * 12 + 24.5) % 12, l = (32 - x - y) / 40; return (k | 0) % 2 ? sh('#d8a03c', l + 0.12) : sh('#7a4a14', l); }); disc(16, 16, 11.2, '#1a0a0c'); // beads round the bezel
+      const sa = 0.5 + Math.sin(ph * TAU) * 0.5, sx = 15.4 + Math.sin(ph * TAU) * 0.8, sy = 15.2 + Math.cos(ph * TAU) * 0.5, D = (x, y) => Math.hypot(x - 12.6, y - 12) / 15;
+      disc(16, 16, 10, (x, y) => { const d = D(x, y), v = sh(col, d < 0.24 ? 0.42 : d < 0.48 ? 0.16 : d < 0.74 ? -0.1 : -0.38); // a dome in four tones
+        let ray = 0; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3 + 0.2, u = (x - sx) * Math.cos(a) + (y - sy) * Math.sin(a), w = Math.abs((y - sy) * Math.cos(a) - (x - sx) * Math.sin(a)); if (w < U * 0.55) ray = Math.max(ray, 1 - Math.abs(u) / 11); }
+        return ray > 0 ? sh(v, Math.min(0.92, (0.35 + ray * 0.6) * (0.72 + sa * 0.28))) : v; });
+      spark(sx, sy, sa > 0.6 ? 2 : 1); glint(11.6, 10.4);
+    } else if (g === 'prismatic') { // a hexagonal brilliant whose facets run through the whole rainbow, ringed by a rainbow halo
+      const hue = ph * 360, O = ring(6, 13, -Math.PI / 2), M = ring(6, 8.4, -Math.PI / 3), T = ring(6, 5, -Math.PI / 2);
+      aura('230,214,255', 0.14); each((x, y, i, j) => { const d = Math.hypot(x - 16, y - 16); if (d > 15.6 - U && d < 15.7) px(o, i, j, hsl(hue + ((Math.atan2(y - 16, x - 16) + Math.PI) / TAU) * 360, 0.85, 0.64)); });
+      for (let k = 0; k < 6; k++) { const a = O[k], e = O[(k + 1) % 6], m = M[k], ta = T[k], te = T[(k + 1) % 6], h0 = hue + k * 60;
+        for (const [P, l, dh] of [[[a, e, m], 0.54, 0], [[a, m, ta], 0.66, 20], [[e, te, m], 0.48, -20], [[ta, m, te], 0.74, 10]]) fill(P, hsl(h0 + dh, 0.9, l + litOf(P) * 0.1)); }
+      fill(T, '#eadcff'); each((x, y, i, j) => { if (inside(T, x, y) && x + y < 32) px(b, i, j, '#ffffff'); });
+      const s1 = Math.sin(ph * TAU * 2), s2 = Math.sin(ph * TAU * 2 + 2.4); spark(9, 9, s1 < 0.2 ? -1 : s1 < 0.6 ? 0 : s1 < 0.9 ? 1 : 2); spark(23, 21, s2 < 0.2 ? -1 : s2 < 0.7 ? 0 : 1);
+    } else fill([[16, 4], [26, 16], [16, 28], [6, 16]], col);
+    G.Art.finish(body, { seed: 5, noise: 0.03, grad: 0.05 }); o.drawImage(body, 0, 0); for (const f of after) f(); return out;
+  };
+  G.drawGem = (c, g, x, y, s, t) => {
+    if (t == null) t = G.time || 0; const m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, q = Math.max(1, Math.round((s * a) / 22)), N = Math.max(12, 2 * Math.round((s * a) / q / 2)), L = LOOP[g] || LOOP.common, f = Math.floor(((((t / L[1]) % 1) + 1) % 1) * L[0]), key = g + N + '|' + f; // (q: screen pixels to a cell)
+    let cv = kept.get(key); if (!cv) { if (kept.size > 400) kept.clear(); kept.set(key, (cv = paint(g, N, f / L[0]))); }
+    const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
+    if (Math.abs(m.b) < 1e-4 && Math.abs(m.c) < 1e-4 && m.a > 0 && Math.abs(m.a - m.d) < 1e-3) { const S = N * q, X = Math.round(m.a * (x + s / 2) + m.e - S / 2), Y = Math.round(m.d * (y + s / 2) + m.f - S / 2); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cv, X, Y, S, S); c.restore(); } else c.drawImage(cv, x, y, s, s);
+    c.imageSmoothingEnabled = sm;
+  };
+}
+G.buildGemIcons = () => { G.gemIcon = G.gemIcon || {}; for (const r of [...G.RARITIES.map((q) => q.id), 'prismatic']) G.lazy(G.gemIcon, r, () => { const cv = document.createElement('canvas'); cv.width = cv.height = 22; G.drawGem(cv.getContext('2d'), r, 0, 0, 22, 0); return cv; }); }; // (each made on first use: G.lazy)
+{ const mk = G.makeIcons; G.makeIcons = () => { mk(); G.buildGemIcons(); }; } // still images for anything that blits G.gemIcon[...] (22 cells across)
 // where the middle of a gem's cut lies in its box (0..1), measured from the picture once: some cuts sit higher or lower than others
 const GEM_MID = {};
 G.gemMid = (r) => { if (GEM_MID[r]) return GEM_MID[r]; let m = [0.5, 0.5]; try { const n = 96, pad = 24, cv = document.createElement('canvas'); cv.width = cv.height = n + pad * 2; const g = cv.getContext('2d', { willReadFrequently: true }); G.drawGem(g, r, pad, pad, n, 0.4); const d = g.getImageData(0, 0, n + pad * 2, n + pad * 2).data, W = n + pad * 2; let a = W, b = 0, c = W, e = 0;
@@ -478,7 +479,7 @@ G.drawItem = (c, it, x, y, w, h, t) => {
   if (!G.drawFrame) { c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = col; c.fillRect(x, y, w, h); }
   const gr = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); gr.addColorStop(0, '#3a2c4a'); gr.addColorStop(1, '#140e1a'); c.fillStyle = gr; c.fillRect(x + fb, y + fb, w - fb * 2, h - fb * 2);
   const s = Math.max(2, Math.floor(w / 24)), bob = Math.sin(t * 2.5) * 2;
-  if (it.type === 'gem') { const gs = Math.round(Math.min(w * 0.64, h * 0.5)); const [ox, oy] = G.gemMid(it.rarity); G.drawGem(c, it.rarity, x + w / 2 - gs * ox, y + h / 2 - gs * oy + bob, gs, t); } // vector cut, crisp at any size; it floats about the card's very middle
+  if (it.type === 'gem') { const gs = Math.round(Math.min(w * 0.64, h * 0.5)); const [ox, oy] = G.gemMid(it.rarity); G.drawGem(c, it.rarity, x + w / 2 - gs * ox, y + h * 0.445 - gs * oy + bob, gs, t); } // (it floats midway between the frame's top and the word below)
   else c.drawImage(it.type === 'scroll' ? G.icons.scroll : G.icons.banner, x + w / 2 - 8 * s, y + h / 2 - 8 * s - 6 + bob, 16 * s, 16 * s);
   G.txt(c, it.type === 'gem' ? 'GEM' : it.type === 'scroll' ? 'SCROLL' : 'HORN', x + w / 2, y + h - 12 - Math.max(0, fb - 3), '#fff', Math.max(9, w / 7), 'center', true, true);
   if (G.drawFrame) G.drawFrame(c, it.type === 'gem' ? (it.rarity === 'prismatic' ? 'mythic' : it.rarity) : it.type === 'scroll' ? 'common' : 'rare', x, y, w, h, { gem: false, plain: true }); // the prismatic gem sits in platinum
@@ -737,7 +738,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.57', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.58', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -747,7 +748,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.57', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.58', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -920,7 +921,7 @@ G.PackScene = (kind, cards, o = {}) => {
       if (later && phase === 'reveal' && pt > END + 0.3 && !done && ++later.n % 7 === 0) { if (!later.length) later = null; else { c.save(); later.shift()(c); c.restore(); } } // (under the box, which is drawn over it)
       // your hand: tap a card to sell it while deciding (making room for the pick); no gems here
       if (done) G.drawHandStrip(c, t, G.H - 78, { onCard: () => {} });
-      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellY: rowY }); if (!G.handSel && clear && !aside) G.txt(c, 'Tap a card below to sell it', 16, Math.min(262 + BY, stripY - 22), '#9a90a8', G.bodyPx('note'), 'left'); } // (the hint sits above the UNITS plate)
+      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellY: rowY }); if (!G.handSel && clear && !aside && RN.s.hand.length + RN.s.spells.length) G.txt(c, 'Tap a card below to sell it', 16, Math.min(262 + BY, stripY - 22), '#9a90a8', G.bodyPx('note'), 'left'); } // (the hint sits above the UNITS plate)
     },
   };
 };

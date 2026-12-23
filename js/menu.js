@@ -164,10 +164,10 @@
     const rebuild = () => {
       builtW = G.W; COLS = Math.max(6, Math.floor((G.W - 20 + GAP) / (CW + GAP))); GX = Math.round((G.W - (COLS * CW + (COLS - 1) * GAP)) / 2);
       const src = L[st.tab]; items = st.tab === 'spells' || st.race === 'All' ? src : src.filter((u) => groupOf(u) === st.race);
-      layout = []; let y = 0, col = 0, lastRace = null;
+      const up = Math.ceil(G.frameAbove ? G.frameAbove(CW) : 7) + 1; layout = []; let y = 0, col = 0, lastRace = null; // (up: how far the crown of the grandest frame, or its glow, stands over its card: the first row, and one under a heading, leaves it room)
       items.forEach((it, i) => {
         const group = groupOf(it);
-        if (group !== lastRace && (st.race === 'All' || st.tab === 'spells')) { if (col) { y += CH + GAP; col = 0; } layout.push({ head: group, y, n: items.filter((u) => groupOf(u) === group).length }); y += 18; lastRace = group; }
+        if (group !== lastRace && (st.race === 'All' || st.tab === 'spells')) { if (col) { y += CH + GAP; col = 0; } layout.push({ head: group, y, n: items.filter((u) => groupOf(u) === group).length }); y += 14 + up; lastRace = group; } else if (!i) y = up;
         layout.push({ i, x: GX + col * (CW + GAP), y }); col++; if (col >= COLS) { col = 0; y += CH + GAP; }
       });
       contentH = y + (col ? CH + GAP : 0) + 6; st.scroll = Math.max(0, Math.min(st.scroll, contentH - (G.H - TOP)));
@@ -388,7 +388,7 @@
       const col = itemCol(it);
       G.panel(c, 10, 40, G.W - 20, G.H - 48, '#211826', '#140c10', col);
       // the item, big, with its flavor line beneath
-      const aw = 112, ah = it.kind === 'pack' ? 150 : 112, ax = 90 - aw / 2, ay = 56;
+      const aw = 112, ah = it.kind === 'pack' ? 150 : 112, ax = 90 - aw / 2, ay = it.kind === 'relic' && G.frameAbove ? 46 + Math.ceil(G.frameAbove(aw)) : 56; // (a greater relic's crown stays clear of the panel's rim)
       if (it.kind === 'pack') { if (G.drawPack) G.drawPack(c, it.pack.kind, ax, ay, aw, ah, t, { jumbo: it.pack.jumbo, elite: it.pack.elite }); }
       else if (G.drawItem) G.drawItem(c, it.item, ax, ay, aw, ah, t);
       if (G.flavorText && G.flavorOf) G.flavorText(c, G.flavorOf(it), 90, ay + ah + 19, 142, { size: 9.5, min: 8, lines: 5, col: '#d8c8a0' });

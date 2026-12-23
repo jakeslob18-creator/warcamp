@@ -1169,7 +1169,7 @@ G.ShopScene = (opts = {}) => {
 };
 // a relic's name at the foot of its card: in the size of the unit names beside it, one line or two, always inside the frame
 G.relicFoot = (h) => Math.max(21, h * 0.22); // (what the name takes of the card)
-G.relicName = (c, name, x, y, w, h, col = '#fff2c8') => { const fb = G.frameThick ? G.frameThick(Math.round(w)) : 3, zone = G.relicFoot(h), m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, px = Math.max(1, Math.min(G.cardNamePx(c, Math.round(w)), Math.floor((zone - 1.5) * a / 18 + 0.15))); G.pixBlock(c, name === 'Quartermaster' ? 'Quarter- master' : name, x + w / 2, y + h - fb - zone / 2 - 0.5, col, px, w - fb * 2 - 1); }; // (as large as the unit names; two lines never leave the zone)
+G.relicName = (c, name, x, y, w, h, col = '#fff2c8') => { const fb = G.frameThick ? G.frameThick(Math.round(w)) : 3, zone = G.relicFoot(h), m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, px = Math.max(1, Math.min(G.cardNamePx(c, Math.round(w)), Math.floor((zone - 1.5) * a / 18 + 0.15))); G.pixBlock(c, name === 'Quartermaster' && (G.pixSlim(name) + 1) * px / a > w - fb * 2 - 1 ? 'Quarter- master' : name, x + w / 2, y + h - fb - zone / 2 - 0.5, col, px, w - fb * 2 - 1); }; // (as large as the unit names; two lines never leave the zone)
 // the mark of a relic: a band of eight old runes that turns slowly, q units to a pixel. A lesser relic's is silver and only half its
 // runes are awake, a relic's is gold, a greater one's red with every rune lit, one after another flaring up. (Painted once per grade and size: a band, and the runes; R0: how many pixels from the middle to the runes)
 G.runeRing = (() => {
@@ -1182,6 +1182,11 @@ G.runeRing = (() => {
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + t * 0.12 + 0.2, X = Math.round(Math.cos(a) * R0 - 1.5), Y = Math.round(Math.sin(a) * R0 - 2.5), wake = grade !== 'lesser' || k % 2 === 0; c.globalAlpha = al * (wake ? 1 : 0.4); const flare = S.white && ((t * 1.6) | 0) % 8 === k; c.drawImage((flare ? S.white : wake ? S.lit : S.dim)[k], x + X * q, y + Y * q, 3 * q, 5 * q); }
     c.globalAlpha = al; };
 })();
+// how far a relic's picture sits off the middle of its own square, in sixteenths of it (measured once: between the middle of its outline box
+// and its centre of weight, so neither a loose spark nor a heavy foot pulls it over): it hangs in the very middle of its ring
+G.iconOff = (() => { const kept = {}; return (name) => { if (kept[name]) return kept[name]; let r = [0, 0]; try { const cv = G.icons[name], W = cv.width, H = cv.height, k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0); const d = g.getImageData(0, 0, W, H).data; let a = W, b = -1, e = H, f = -1, sx = 0, sy = 0, n = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (d[(j * W + i) * 4 + 3] > 100) { a = Math.min(a, i); b = Math.max(b, i); e = Math.min(e, j); f = Math.max(f, j); sx += i + 0.5; sy += j + 0.5; n++; }
+  if (n) r = [((a + b + 1) * 0.325 + (sx / n) * 0.35) * 16 / W - 8, ((e + f + 1) * 0.325 + (sy / n) * 0.35) * 16 / H - 8]; } catch (e) { /* a picture that can't be read stays where it is */ } return (kept[name] = r); }; })();
 G.drawRelic = (c, r, x, y, w, h, t) => {
   const fb = G.drawFrame ? G.frameThick(Math.round(w)) : 3; // a carved gold frame (js/cards.js)
   if (!G.drawFrame) { c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = '#c8a040'; c.fillRect(x, y, w, h); }
@@ -1189,8 +1194,9 @@ G.drawRelic = (c, r, x, y, w, h, t) => {
   const gr2 = G.relicGrade ? G.relicGrade(r.id) : { frame: 'legendary', col: '#ffd86a' }, big = r.grade === 'greater'; // silver frame: a lesser relic; gold; red gold with a crown: a greater one
   // what tells a relic: a ring of old runes turns round it (js/scenes.js G.runeRing), centred in what its name leaves free (a square tile has no name)
   const foot = y + h - fb - (h > w * 1.2 ? G.relicFoot(h) : 2), top = y + fb + (big ? 1.5 : 0), m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, snap = (v) => Math.max(1, Math.floor(v * a + 0.02)) / a, sm = c.imageSmoothingEnabled, cx = x + w / 2, cy = (top + foot) / 2; c.imageSmoothingEnabled = false;
-  if (w >= 40) { const free = Math.min(w - fb * 2 - Math.max(5, w * 0.075), foot - top - Math.max(3, w * 0.04)), q = snap(free / 44), R0 = Math.max(14, Math.min(26, Math.floor(free / q / 2) - 4)), s = snap(q * (R0 - 4) * 1.92 / 16), grade = big ? 'greater' : r.grade === 'lesser' ? 'lesser' : 'relic'; G.runeRing(c, cx, cy, q, grade, t || 0, R0); c.drawImage(G.icons[r.icon], cx - 8 * s, cy - 8 * s + Math.sin((t || 0) * 2) * q * 0.7, 16 * s, 16 * s); }
-  else { const s = snap((w - fb * 2) / 16); c.drawImage(G.icons[r.icon], cx - 8 * s, cy - 8 * s + Math.sin((t || 0) * 2), 16 * s, 16 * s); }
+  const io = G.iconOff(r.icon);
+  if (w >= 40) { const free = Math.min(w - fb * 2 - Math.max(5, w * 0.075), foot - top - Math.max(3, w * 0.04)), q = snap(free / 44), R0 = Math.max(14, Math.min(26, Math.floor(free / q / 2) - 4)), s = snap(q * (R0 - 4) * 1.92 / 16), grade = big ? 'greater' : r.grade === 'lesser' ? 'lesser' : 'relic'; G.runeRing(c, cx, cy, q, grade, t || 0, R0); c.drawImage(G.icons[r.icon], cx - (8 + io[0]) * s, cy - (8 + io[1]) * s + Math.sin((t || 0) * 2) * q * 0.7, 16 * s, 16 * s); }
+  else { const s = snap((w - fb * 2) / 16); c.drawImage(G.icons[r.icon], cx - (8 + io[0]) * s, cy - (8 + io[1]) * s + Math.sin((t || 0) * 2), 16 * s, 16 * s); }
   c.imageSmoothingEnabled = sm;
   if (G.drawFrame) G.drawFrame(c, gr2.frame, x, y, w, h, big ? {} : { gem: false, plain: true }); // (a greater relic's: red gold, crowned, with stones)
 };

@@ -132,7 +132,7 @@
         : (b.taken ? `The ${nm} falls in with your army.` : `${/^[AEIOU]/i.test(nm) ? 'An' : 'A'} ${nm} was napping in the bush. "Is the war still on? Can I come?"`);
       L.side = b.out === 'card' ? 66 : 0; L.keep = b.out === 'card' ? 0 : 34; let y = say(c, L, HEAD[b.out], msg, '#9affb0') + 4;
       if (b.out === 'gold') { c.drawImage(G.icons.coin, L.px, y, 26, 26); G.txt(c, `+$${b.amount}`, L.px + 32, y + 13, '#ffd23a', 16, 'left', true, true); }
-      if (b.out === 'gem' && G.gemIcon && G.gemIcon[b.gem]) { c.drawImage(G.gemIcon[b.gem], L.px, y, 30, 30); G.hit(L.px, y, 30, 30, { info: { item: { type: 'gem', rarity: b.gem } } }); }
+      if (b.out === 'gem' && G.gemIcon && G.gemIcon[b.gem]) { G.drawGem(c, b.gem, L.px, y, 30, t); G.hit(L.px, y, 30, 30, { info: { item: { type: 'gem', rarity: b.gem } } }); }
       if (b.out === 'relic') { relicIcon(c, b.relic, L.px, y, 30); G.hit(L.px, y, 30, 30, { info: { relic: b.relic } }); }
       if (b.out === 'card') {
         const yy = L.py + 17; G.drawCardFx(c, b.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: b.card });

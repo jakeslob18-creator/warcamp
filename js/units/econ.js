@@ -7,9 +7,9 @@
 // BattleScene.finish() with the other result lines (so it is saved with the win: no double pay on Continue), grows a
 // little each world, and is capped per unit and per fight (G.ECON.fightCap) so stacking econ units can't break the
 // economy. Team size left unused pays $1 a point (RN.reward), so a unit's real profit is its pay minus its cost: they
-// take 1 (the Baron and the Golem 2, flat at every tier) and always bring home more than that. `armyCost` is what they
-// count for in an ENEMY army's budget (G.armyCost, js/run.js): their old cost, as they fight like units
-// of that size. How the numbers were measured: BALANCE_NOTES.md, ECON-COST.
+// take 1 (the Golem 2, the Baron 2 / 3 / 4 with his tiers) and always bring home more than that. `armyCost` is what they
+// count for in an ENEMY army's budget (G.armyCost, js/run.js), by how they
+// fight (js/balance.js, ECON-LOW). How the numbers were measured: BALANCE_NOTES.md, ECON-COST.
 (() => {
   const A = G.Art, shade = A.shade;
   const GOB = G._GOB, H = G._H, GI = G._GIANTS;

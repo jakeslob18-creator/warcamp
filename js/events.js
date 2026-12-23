@@ -354,7 +354,7 @@
         L.side = cfg.compact && res.card ? 66 : 0; L.keep = L.side ? 0 : res.card ? 82 : res.relic || res.gem ? 34 : 0; let y = say(c, L, res.head, res.msg, res.good ? '#9affb0' : res.bad ? '#ff9a8a' : '#e8dcc0') + 2; if (L.side) y = L.py + 17; // (in a low panel the card stands beside the words)
         if (res.card) { G.drawCardFx(c, res.card, L.px, y, 56, 78, { time: t }); G.hit(L.px, y, 56, 78, { info: res.card }); }
         if (res.relic) relicIcon(c, res.relic, L.px, y, 30);
-        if (res.gem && G.gemIcon[res.gem]) c.drawImage(G.gemIcon[res.gem], L.px + (res.card ? 66 : 0), y, 30, 30);
+        if (res.gem && G.gemIcon[res.gem]) G.drawGem(c, res.gem, L.px + (res.card ? 66 : 0), y, 30, t);
         onward(c, L);
       }
       if (cfg.strip) cfg.strip(c, t, ctx, res, L);
@@ -502,7 +502,7 @@
   const trader = choiceEvent({ key: 'trader', compact: true, title: 'The Gem Trader', col: '#7ad8ff', sky: '#c89a6a', top: '#1a1410', bot: '#080604', who: 'Mirza the Collector',
     init: () => ({ sel: null }),
     text: (x) => `"Fine soldiers! I'll trade you a gemstone one grade finer than any warrior you give me." Tap one of your units below${x.sel ? `: ${nameOf(x.sel)} for ${an(G.RAR[gemUp(G.UNITS[x.sel.id].rarity)].name)} gem` : ''}. (Mythics are not for sale.)`,
-    show: (c, L, y, t, x) => { if (x.sel) { const gem = gemUp(G.UNITS[x.sel.id].rarity); if (G.gemIcon[gem]) c.drawImage(G.gemIcon[gem], L.px, Math.min(y + 2, L.ay + L.ah * S - 74), 28, 28); } },
+    show: (c, L, y, t, x) => { if (x.sel) { const gem = gemUp(G.UNITS[x.sel.id].rarity); if (G.gemIcon[gem]) G.drawGem(c, gem, L.px, Math.min(y + 2, L.ay + L.ah * S - 74), 28, t); } },
     art: (g, t) => { sky(g, AW, 64, ['#c89a6a', '#d8ae7a', '#e8c48e', '#f0d4a0'], 34); ground(g, AW, 64, 40, '#a08050', '#b09060');
       rect(g, 24, 30, 44, 16, '#7a5232'); for (let i = 0; i < 6; i++) rect(g, 22 + i * 8, 20, 8, 6, i % 2 ? '#c83a3a' : '#e8d8b0'); poly(g, [[20, 26], [70, 26], [66, 30], [24, 30]], '#a0302a');
       ell(g, 30, 50, 5, 5, '#4a3020'); ell(g, 62, 50, 5, 5, '#4a3020'); px(g, 30, 50, '#8a6a42'); px(g, 62, 50, '#8a6a42');

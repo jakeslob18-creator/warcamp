@@ -158,12 +158,12 @@ G.Run = (() => {
 
     // ---- random cards with the rarity weights ----
     // the odds of each rarity, in percent. Base 50 / 28 / 15 / 5 / 1.75 / 0.25 for every pack and shop. The special
-    // (elite path) merchants triple the chance of epic, legendary and mythic, the Four-Leaf Clover doubles it, and the
-    // two stack (6x). The extra comes out of the lower rarities in proportion; special merchants still sell no commons.
+    // (elite path) merchants triple the chance of epic, legendary and mythic, the Four-Leaf Clover doubles it (the
+    // Three-Leaf one: half as much again), and the two stack (6x, 4.5x). The extra comes out of the lower rarities in proportion; special merchants still sell no commons.
     rarityOdds(mode) {
       const base = G.RARITIES.map((r) => r.weight), tot = base.reduce((a, b) => a + b, 0), p = base.map((v) => (v / tot) * 100);
       if (mode === 'starter') return p.map((v, i) => (G.RARITIES[i].id === 'legendary' || G.RARITIES[i].id === 'mythic' ? 0 : v)); // the free starter pack: nothing above epic
-      const k = (mode === 'special' || mode === 'elite' ? 3 : 1) * (RN.s && RN.has('clover') ? 2 : RN.s && RN.has('clover3') ? 1.4 : 1), hi = (i) => i >= G.RAR.epic.idx; // 'elite': the elite merchants' booster packs
+      const k = (mode === 'special' || mode === 'elite' ? 3 : 1) * (RN.s && RN.has('clover') ? 2 : RN.s && RN.has('clover3') ? 1.5 : 1), hi = (i) => i >= G.RAR.epic.idx; // 'elite': the elite merchants' booster packs
       const high = p.map((v, i) => (hi(i) ? v * k : 0)), lowOK = p.map((v, i) => (!hi(i) && !(mode === 'special' && i === G.RAR.common.idx) && !(mode === 'elite' && i !== G.RAR.rare.idx) ? v : 0)); // elite packs: rare or better only
       const left = 100 - high.reduce((a, b) => a + b, 0), lowTot = lowOK.reduce((a, b) => a + b, 0);
       return p.map((v, i) => (hi(i) ? high[i] : lowTot > 0 ? (lowOK[i] / lowTot) * left : 0));
@@ -236,7 +236,7 @@ G.Run = (() => {
       if (it.type === 'relic') return { name: G.RELICS[it.id].name, desc: G.relicText(it.id) + ' (Lasts the whole run.)', col: G.relicCol(it.id) };
       return { name: 'Muster Horn', desc: '+1 team size for the rest of the run.', col: '#6aa8ff' };
     },
-    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 5; if (sh.special) return Infinity; const c = (RN.has('haggler') ? 0 : RN.has('silvercoin') ? 3 : 5) + sh.rerolls; return RN.has('iou') ? Math.min(3, c) : RN.has('napkin') ? Math.min(5, c) : c; }, // $5 and a dollar more each time; the Haggler's coins start it lower, Snik's papers cap it
+    rerollCost(shop) { const sh = shop || RN.s.shop; if (!sh) return 5; if (sh.special) return Infinity; const c = (RN.has('haggler') ? 0 : RN.has('silvercoin') ? 3 : 5) + sh.rerolls; return RN.has('iou') ? Math.min(5, c) : RN.has('napkin') ? Math.min(7, c) : c; }, // $5 and a dollar more each time; the Haggler's coins start it lower, Snik's papers cap it
 
     // ---- rewards ----
     // Unused team slots pay out: field a leaner army for more gold (high risk, high reward).
@@ -250,7 +250,7 @@ G.Run = (() => {
       const sea = G.Sea && G.Sea.kinds && G.Sea.kinds[kind]; // a fight at sea (js/sea.js): its own line; the plunder comes after
       lines.push(sea ? [sea.won, sea.reward] : [kind === 'ambush' ? 'Ambush repelled' : kind === 'mimic' ? 'Mimic slain' : 'Territory claimed', G.WIN_GOLD[kind] != null ? G.WIN_GOLD[kind] : G.WIN_GOLD.battle]);
       if (unused > 0) lines.push([`Unused team slots ×${unused}`, unused]);
-      if (RN.has('trophies')) lines.push(['Trophy Rack', 3]); else if (RN.has('trophynail')) lines.push(['Trophy Nail', 1]);
+      if (RN.has('trophies')) lines.push(['Trophy Rack', 3]); else if (RN.has('trophynail')) lines.push(['Trophy Nail', 2]);
       return lines; // (then the money units and, last of all, the interest: payLines in js/scenes.js)
     },
 

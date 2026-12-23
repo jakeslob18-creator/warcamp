@@ -376,4 +376,18 @@
     if (!d.heavy && !((d.speed || 99) <= 22)) continue;
     d.hp = Math.round(d.hp * ((d.speed || 99) <= 20 ? 1.12 : 1.08)); d.atk = Math.round(d.atk * 1.06 * 10) / 10; G.HEAVY_BUFF.push(id);
   }
+  // ===== ECON-LOW ===== (v0.9.58; the last word on the money units' fighting stats, whatever is set above)
+  // A money unit earns; it does not fight like a real one of its rarity, least of all tiered up. Card against card at the same rarity and tier
+  // each now loses nearly always (0-6% won, was 12-35%; the Pickpockets still catch a lone caster at T1: 17%). Health and attack grow about
+  // x1.55 and x2.35 with the tiers instead of up to x3.25. armyCost: what one counts for in an enemy army, brought down with its strength.
+  const ELX = {
+    goblin_pickpockets: { hp: 9, atk: 1.9, tierMul: [1, 1.55, 2.3], armyCost: 1 }, // was 11 / 2.7, x1.6 x2.7
+    camp_paymaster: { hp: 36, atk: 7, tierMul: [1, 1.55, 2.35], armyCost: 1 }, // was 42 / 8.4, x1.65 x2.9
+    orc_bounty_taker: { hp: 92, atk: 10.5, tierMul: [1, 1.55, 2.3], armyCost: 2 }, // was 124 / 12 at T1, 325 / 33 at T3
+    goblin_moneylender: { hp: 54, atk: 7.6, tierMul: [1, 1.55, 2.35], armyCost: 2 }, // was 72 / 11.5, x1.6 x2.7
+    coin_baron: { hp: 160, atk: 16, tierMul: [1, 1.55, 2.35], armyCost: 3 }, // 160 / 248 / 376 health; was 240 / 437 / 780
+    coinheart_golem: { hp: 250, atk: 32, tierMul: [1, 1.6, 2.5], armyCost: 4 }, // 250 / 400 / 625 health; was 315 / 572 / 1018
+  };
+  for (const id in ELX) { const d = G.UNITS[id]; if (d) Object.assign(d, ELX[id]); }
+  // ===== /ECON-LOW =====
 })();
