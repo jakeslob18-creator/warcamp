@@ -927,7 +927,7 @@
       ability: { id: 'elf_antlercharge', mana: 45, name: 'Antler Charge', desc: 'Charges the target, goring it for 2× damage and knocking it back.', up: ['T2: The gore stuns for 0.8s.', 'T3: Gores everyone along the charge.'] } },
     elven_lifebinder: { name: 'Elven Lifebinder', tierNames: ['Elven Lifebinder', 'Grove Lifebinder', 'Bloomwarden'], race: 'Elves', cls: 'support', rarity: 'rare', count: 1, hp: 32, atk: 6, armor: 5,
       range: 105, speed: 30, aspd: 1.3, cost: 3, sprite: 'lifebinder', ranged: true, kite: true, proj: 'bolt', projColor: '#9aff9a', foot: [2, 'boot'], biomes: ['forest'],
-      ability: { id: 'elf_lifebloom', mana: 50, name: 'Lifebloom', desc: 'Blooms on the 3 most wounded allies: heals 8% now, then 5% per second for 5s.', up: ['T2: 4 allies, and the blooms grant +15 armor.', 'T3: 6 allies at 6% per second, cleansing burn and poison.'] } },
+      ability: { id: 'elf_lifebloom', mana: 50, name: 'Lifebloom', desc: 'Blooms on the 3 most wounded allies: heals 6% now, then 3% per second for 5s.', up: ['T2: 4 allies at 3.5% per second, and the blooms grant +15 armor.', 'T3: 6 allies at 4% per second, cleansing burn and poison.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
@@ -1034,8 +1034,8 @@
       api.B.shake = Math.max(api.B.shake || 0, 9); api.FX.dust(x, y, 26); api.FX.ring(x, y, r, '#d8c8a8'); api.S.play('thud');
       if (api.T) { api.T.crater && api.T.crater(x, y, r * 0.35); api.T.knockTreesNear && api.T.knockTreesNear(x, y, r * 0.8); }
     };
-    slam(r, T >= 2 ? 2 : 1.7, T >= 2 ? 1.3 : 0.9); u.swing = Math.max(u.swing || 0, 0.13); // (his hammer lands with it)
-    if (T >= 3) { api.buff(u, 'armor', 25, 5); let done = false; let up = false; api.channel(u, 0.65, (api, u, dt, el) => { if (!up && el >= 0.43) { up = true; u.swing = 0.25; } /* (the hammer comes down again) */ if (!done && el >= 0.55) { done = true; slam(66, 1, 0.6); } }); }
+    slam(r, T >= 2 ? 2 : 1.7, T >= 2 ? 1.3 : 0.9); // (his hammer lands with it: js/battle.js G.AOE.cast)
+    if (T >= 3) { api.buff(u, 'armor', 25, 5); let done = false; let up = false; api.channel(u, 0.65, (api, u, dt, el) => { if (!up && el >= 0.35) { up = true; api.aoe(u, 'slam', 0.55 - el); } /* (up goes the hammer again, and down) */ if (!done && el >= 0.55) { done = true; slam(66, 1, 0.6); } }); }
   };
   ABI.elf_verdantguard = (api, u, t, T) => {
     api.buff(u, 'armor', T >= 3 ? 40 : T >= 2 ? 35 : 25, 4); api.buff(u, 'hot', 0.03, 4); api.FX.ring(u.x, u.y, 12, '#5a9a3a'); api.FX.sparkle(u.x, chest(u), '#9adf5a', 5); api.S.play('clank');
@@ -1076,10 +1076,10 @@
     if (gored) api.S.play('hit');
   };
   ABI.elf_lifebloom = (api, u, t, T) => {
-    const n = T >= 3 ? 6 : T >= 2 ? 4 : 3, rate = (T >= 3 ? 0.06 : 0.05) * u.ap;
+    const n = T >= 3 ? 6 : T >= 2 ? 4 : 3, rate = (T >= 3 ? 0.04 : T >= 2 ? 0.035 : 0.03) * u.ap;
     const list = wounded(api, u, 180).slice(0, n);
     for (const v of list) {
-      api.heal(v, v.maxhp * 0.08 * u.ap); api.buff(v, 'hot', rate, 5); if (T >= 2) api.buff(v, 'armor', 15, 5);
+      api.heal(v, v.maxhp * 0.06 * u.ap); api.buff(v, 'hot', rate, 5); if (T >= 2) api.buff(v, 'armor', 15, 5);
       if (T >= 3 && v.status) { delete v.status.poison; v.burn = 0; v.burnDps = 0; }
       if (api.FX.beam && v !== u) api.FX.beam(u.x + u.face * 5, chest(u) - 4, v.x, chest(v), '#9aff9a', 1);
       api.FX.sparkle(v.x, chest(v), '#ff9ac8', 4); api.FX.sparkle(v.x, chest(v), '#9aff9a', 4); api.FX.ring(v.x, v.y, 10, '#9aff9a');

@@ -474,13 +474,13 @@ G.drawSweeps = (ctx, B) => {
   const now = B.time; B.sweepFx = B.sweepFx.filter((e) => now - e.t0 < e.dur);
   for (const e of B.sweepFx) {
     const q = Math.max(0, Math.min(1, (now - e.t0) / e.dur)), fade = 1 - q, flat = 0.36;
-    const P = (a, r, h) => [e.x + e.face * Math.cos(a) * r, e.y - h + Math.sin(a) * r * flat];
+    const P = (a, r, h) => [e.x + e.face * Math.cos(a) * r, e.y - h + Math.sin(a) * r * flat], W = e.th != null ? (a, r, h) => [e.x + Math.cos(e.th - a * e.sx) * r, e.y - h + Math.sin(e.th - a * e.sx) * r * 0.42] : P; // (W: round the way it is turned, from its weapon hand's side across to the other)
     if (e.k === 'slash' || e.k === 'swipe') { // the arc sweeps in from behind the shoulder to the far side, then fades
-      const lines = e.k === 'swipe' ? [[1, 0], [0.86, -3], [0.72, -6]] : [[1, 0], [0.9, 0], [0.8, 0]], span = Math.min(1, q * 3.2);
+      const lines = e.k === 'swipe' ? [[1, 0], [0.86, -3], [0.72, -6]] : [[1, 0], [0.9, 0], [0.8, 0]], span = e.th != null ? Math.min(1, 0.56 + q * 1.9) : Math.min(1, q * 3.2), tail0 = e.th != null ? Math.max(0, q * 1.5 - 0.25) : 0; // (it has already come round to the front when the blow lands)
       for (const [rk, dh] of lines) { const n = Math.max(12, Math.round(e.r * 1.4));
-        for (let i = 0; i <= n; i++) { const u = i / n; if (u > span) break; const a = -1.75 + 3.5 * u, [px, py] = P(a, e.r * rk, e.h + dh);
-          ctx.globalAlpha = fade * (0.25 + 0.75 * u) * (e.k === 'swipe' ? 0.85 : rk === 1 ? 1 : 0.45);
-          ctx.fillStyle = e.k === 'swipe' ? (u > 0.85 ? '#fff' : '#ffd8d0') : u > 0.88 ? '#ffffff' : '#e4ecf6'; ctx.fillRect(Math.round(px), Math.round(py), e.k === 'swipe' ? 1 : 2, rk === 1 ? 2 : 1); } }
+        for (let i = 0; i <= n; i++) { const u = i / n; if (u > span) break; if (u < tail0) continue; const a = -1.75 + 3.5 * u, [px, py] = W(a, e.r * rk, e.h + dh);
+          ctx.globalAlpha = fade * (e.th != null ? Math.max(0.12, 1 - (span - u) * 1.3) : 0.25 + 0.75 * u) * (e.k === 'swipe' ? 0.85 : rk === 1 ? 1 : 0.45);
+          ctx.fillStyle = e.k === 'swipe' ? (u > (e.th != null ? span - 0.14 : 0.85) ? '#fff' : '#ffd8d0') : u > (e.th != null ? span - 0.12 : 0.88) ? '#ffffff' : '#e4ecf6'; ctx.fillRect(Math.round(px), Math.round(py), e.k === 'swipe' ? 1 : 2, rk === 1 ? 2 : 1); } }
     } else if (e.k === 'tail') { // the tail's sweep along the ground: a curved swoosh racing round the near side, dust kicked out behind it
       const lead = Math.PI * (0.7 - 0.85 * Math.min(1, q * 1.7));
       for (const [rk, al, col, w] of [[1, 0.85, '#f2ead6', 2], [0.88, 0.5, '#d8c49a', 1], [0.76, 0.3, '#b89e70', 1]]) {
@@ -493,8 +493,8 @@ G.drawSweeps = (ctx, B) => {
       const n = 40; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + q * 3; if (i % 3 === 2) continue; const r = e.r * (0.75 + 0.25 * ((i * 7) % 5) / 4) * (0.8 + q * 0.35), [px, py] = P(a, r, 0);
         ctx.globalAlpha = fade * 0.7; ctx.fillStyle = i % 2 ? '#d8c49a' : '#b89e70'; ctx.fillRect(Math.round(px), Math.round(py - q * 3), 3, 1); }
     } else if (e.k === 'slam') { // cracks racing out from the impact
-      const cx = e.x + e.face * e.r * 0.25; for (let j = 0; j < 9; j++) { const a = j * 0.698 + 0.3, L = e.r * (0.45 + 0.35 * ((j * 5) % 3) / 2) * Math.min(1, q * 4);
-        for (let i = 0; i < L; i += 1.5) { const wob = Math.sin(i * 0.7 + j) * 1.2; ctx.globalAlpha = fade * 0.8; ctx.fillStyle = '#3a2a1a'; ctx.fillRect(Math.round(cx + Math.cos(a) * i - Math.sin(a) * wob), Math.round(e.y + (Math.sin(a) * i + Math.cos(a) * wob) * 0.5), 1, 1); } }
+      const cx = e.gx != null ? e.gx : e.x + e.face * e.r * 0.25, cy = e.gy != null ? e.gy : e.y; for (let j = 0; j < 9; j++) { const a = j * 0.698 + 0.3, L = e.r * (0.45 + 0.35 * ((j * 5) % 3) / 2) * Math.min(1, q * 4);
+        for (let i = 0; i < L; i += 1.5) { const wob = Math.sin(i * 0.7 + j) * 1.2; ctx.globalAlpha = fade * 0.8; ctx.fillStyle = '#3a2a1a'; ctx.fillRect(Math.round(cx + Math.cos(a) * i - Math.sin(a) * wob), Math.round(cy + (Math.sin(a) * i + Math.cos(a) * wob) * 0.5), 1, 1); } }
     }
   }
   ctx.globalAlpha = 1;
@@ -1238,7 +1238,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       const [hx, hy] = L8 ? [a.x, a.y] : M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
       G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35), 0, r._cutT === B.time ? r._cut : r.n); } };
     if (RL) rope(true);
-    if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, false); // the far half of the sweep and the swirl, behind the body
+    const spinW = u.aoe === 'spin' ? Math.PI / 2 : 0, spinV = u.aoe === 'spin' && u._mo && u._mo.face ? u._mo.face : vf; // (the weapon is held out to its side while its feet turn, one way round)
+    if (spinA != null) spinFx(c, u, f, x, y, spinV, spinA + spinW, time, false); // the far half of the sweep and the swirl, behind the body
     if (whipP != null) whipFx(c, u, f, x, y, (u._mo && u._mo.face) || vf, whipP, false); // the tail's lash: the far part, behind the body
     // a burrower bursting up out of its hole: it rises from below the ground line (clipped there) over the first moments
     const rise = u.riseT > 0 ? 1 - Math.pow(1 - Math.min(1, 1 - u.riseT / 0.34), 3) : 1, sinkPx = rise < 1 ? Math.round((1 - rise) * f.ay) : 0;
@@ -1297,7 +1298,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       u._mp = L ? { t: B.time, r, back: V.s < -0.3, q: L.map(([X, Y]) => { const a = (X - bf1.ax) * pX, b = (Y - bf1.ay) * pY; return [x + sg * (ox + a * cs - b * sn) - u.x, u.y - (y + sinkPx + oy + a * sn + b * cs) - (u.alt || 0)]; }) } : null; }
     if (bf1.rake || u._rk) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, ox = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR); // the strokes of its claws: from where they really are, leaned and stretched with the body
       G.drawRake(c, u, B, x, y + sinkPx, u.swing > 0 && u.alive ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * (ox + a * cs - b * sn), oy + a * sn + b * cs]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
-    if (spinA != null) spinFx(c, u, f, x, y, vf, spinA, time, true); // the near half of the sweep, in front of the body
+    if (spinA != null) spinFx(c, u, f, x, y, spinV, spinA + spinW, time, true); // the near half of the sweep, in front of the body
     if (whipP != null) whipFx(c, u, f, x, y, (u._mo && u._mo.face) || vf, whipP, true); // the tail's lash: the near part, in front of the body
     if (RL) rope(false);
     if (u.burn > 0) for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#ff6a1a' : '#ffd040'; c.fillRect(x - u.rad + ((k * 7 + time * 50) % (u.rad * 2)), y - h * 0.4 - ((time * 30 + k * 5) % (h * 0.6)), 2, 3); }

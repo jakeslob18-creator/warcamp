@@ -662,6 +662,12 @@ G.Battle = function (cfg) {
   function castU(u) {
     const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0;
     label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : ''));
+    // one that strikes all around: the body draws back for it, and it goes off as the blow lands (a channel of a moment, on its feet)
+    const look = aoeCast(u, ab.id, t); if (look) { if (t && t.alive) faceTo(u, t.x, 1); aoe(u, look, G.AOE.wind); if (look === 'spin') { u.spinFor = G.AOE.turn.spin; u.spinRate = 21; u.spinTrail = 1; }
+      u.channel = { id: 'custom', t: 1, tick: 0, el: 0, foot: true, aoe: look, fn: (api, uu, dt, el) => { if (el < G.AOE.wind - 1e-6) return; uu.channel = null; aoeLand(uu, look); const nt = t && t.alive && !t.gone ? t : uu.tgt && uu.tgt.alive && !uu.tgt.gone ? uu.tgt : enemiesOf(uu).filter((v) => !v.gone).sort((a, b) => dist(uu, a) - dist(uu, b))[0] || t; /* (its target may have died while it drew back) */ castGo(uu, ab, nt, T2, T3, AP); } }; return; }
+    castGo(u, ab, t, T2, T3, AP);
+  }
+  function castGo(u, ab, t, T2, T3, AP) {
     if (G.ABILITIES[ab.id]) { try { G.ABILITIES[ab.id](B.api, u, t, u.tier); } catch (e) { warnOnce('ability:' + ab.id, e); } return; } // abilities registered by unit family files
     switch (ab.id) {
       case 'frenzy': { const d = T2 ? 4 : 3; u.buffs.push({ k: 'aspd', v: 2, t: d }); if (T2) u.buffs.push({ k: 'spd', v: 1.3, t: d }); if (T3) u.buffs.push({ k: 'ls', v: 0.5, t: d }); FX.ring(u.x, u.y, 12, '#ff4a3a'); break; }
@@ -707,7 +713,7 @@ G.Battle = function (cfg) {
     const T2 = u.tier >= 2, T3 = u.tier >= 3;
     if (c.id === 'spin') {
       // a real spin (js/motion.js + FX spinFx): no flipping the facing back and forth; it keeps facing its target
-      u.swing = 0.1; u.spinFor = 0.12; u.spinRate = 17; u.spinTrail = 1; if (u.tgt && u.tgt.alive) faceTo(u, u.tgt.x);
+      aoeHold(u, 'spin'); u.spinFor = 0.12; u.spinRate = 17; u.spinTrail = 1; if (u.tgt && u.tgt.alive) faceTo(u, u.tgt.x);
       if (R() < dt * 18) FX.dust(u.x + (R() - 0.5) * 22, u.y + (R() - 0.5) * 6, 1);
       if (c.tick <= 0) {
         c.tick = 0.3;
@@ -1235,6 +1241,33 @@ G.Battle = function (cfg) {
     v.stun = Math.max(v.stun, G.THROWN_STUN); S.play('swish'); u.swing = 0.12;
     const eff = damage(u, v, g.dmg, { crit: g.crit, type: u.def.dmgType }); onBasicHit(u, v, eff);
   }
+  // ---------- what a blow that hits all around looks like ----------
+  // u.aoe says how the body does it, for as long as it lasts: 'sweep' (a wide flat cut right across the front) | 'swipe' (claws raking across) |
+  // 'slam' (a weapon or both fists brought down on the ground) | 'spin' (once round on the feet, the weapon held out) | 'tail' | 'stomp' (a foot).
+  // u._ao { t, hit, end } is its clock: the blow lands at `hit`, and that is the middle of its 13 pictures (js/eight.js poseOf: p.aoe, p.s 0.5).
+  // A sweep, a cleaving blow and an ability all go through aoe(); the painters have their poses for it (p.aoe; one that doesn't know it draws its usual blow)
+  G.AOE = { wind: 0.18, // (how long an ability draws back before it lands; the sweeps have their own wind-up)
+    after: { sweep: 0.26, swipe: 0.24, slam: 0.32, spin: 0.24, tail: 0.32, stomp: 0.34, burst: 0.42, wave: 0.42 }, // (how long the body takes to follow through and come home)
+    of: { slash: 'sweep', swipe: 'swipe', slam: 'slam', spin: 'spin', tail: 'tail' }, // (the look of each kind of swarm sweep; a def's aoeLook: its own)
+    look: { wyvern_rider_orc: 'sweep' }, // (whose sweep looks otherwise than its kind: an orc on foot has no tail)
+    // abilities that strike everything round one spot at one moment: kind, or (u, t) -> kind or null (this time it is something else)
+    cast: { stomp: 'stomp', hum_titanslam: 'slam', gi_ogre_smash: 'slam', gi_trunk_sweep: 'sweep', gi_frost_nova: 'slam', gi_magma_slam: 'slam', u_miasma: 'spin', u_gravecleave: 'spin',
+      u_dk_doom: (u, t) => (t && (u.meleeMode || dist(u, t) < 32 + (t.rad || 0) + (u.rad || 0)) ? 'spin' : null), pit_inferno: (u, t) => (t && t.alive && (u.meleeMode || dist(u, t) < 44) ? 'slam' : null),
+      solar_wrath: (u) => (enemiesOf(u).some((v) => dist(u, v) < 46 + v.rad) ? 'spin' : null), gob_pistonslam: 'slam', gi_tremor: 'slam', gi_eruption: 'burst',
+      // (burst: arms thrown wide as it goes out on every side; wave: both arms swept forward with the water; the mech's guns go off as its great foot comes down)
+      gi_stone_slam: 'slam', gi_glacial_shell: 'burst', gi_flame_burst: 'burst', gi_tidal_wave: 'wave', econ_coinburst: 'burst', gob_broadside: 'stomp', hum_maul: 'swipe', elf_roots: 'slam' },
+    turn: { spin: 0.3 }, // (how long the feet turn)
+    // passives that carry each blow on to whoever stands by the target: kind, and how far from it (only a blow that will reach somebody else looks like one)
+    pass: { black_orc: ['sweep', 16] } };
+  function aoe(u, k, hit, after) { const end = hit + (after != null ? after : G.AOE.after[k] || 0.26); u.aoe = k; u._ao = { t: 0, hit, end }; u.swing = Math.max(0.03, end); if (u._mo && u._mo.swing >= u.swing) u._mo.swing = 0; if (!u.swingKind || u.swingKind === 'shot') u.swingKind = 'melee'; u.blockT = 0; if (G.Eight && G.Eight.aheadAoe) G.Eight.aheadAoe(u); }
+  // held in it (a whirl that goes on and on: called every step)
+  function aoeHold(u, k) { u.aoe = k; const a = u._ao || (u._ao = {}); a.t = a.hit = 0.1; a.end = 0.3; if (!(u.swing > 0.1)) u.swing = 0.1; }
+  function aoeLand(u, k, after) { if (u.aoe !== k || !u._ao || !(u.swing > 0)) aoe(u, k, 0, after); const a = u._ao; if (a.t < a.hit) a.t = a.hit; u.swing = Math.max(u.swing, a.end - a.t); }
+  function aoeTick(u, dt) { const a = u._ao; if (!a || !(u.swing > 0)) { u.aoe = null; return; } if (u.status.frozen > 0) return; a.t += dt; if (a.t >= a.hit && ((u.pend && u.pend.aoe) || (u.channel && u.channel.aoe))) a.t = a.hit - 1e-4; if (a.t >= a.end) { u.aoe = null; u.swing = 0; } } // (it never gets ahead of the blow itself)
+  const aoeCast = (u, id, t) => { const k = G.AOE.cast[id]; return typeof k === 'function' ? k(u, t) : k || null; };
+  // where the blow comes down: ahead of it, the way it is turned (js/motion.js), d px out
+  const landAt = (u, d) => { const m = u._mo, th = m && m.spr === u.spr && m.th != null ? m.th : u.face < 0 ? Math.PI : 0; return [u.x + Math.cos(th) * d, u.y + Math.sin(th) * d * 0.62, th]; };
+  Object.assign(G.AOE.cast, { gi_thunderstrike: 'call', radiant_smite: 'call', radiant_mend: 'call' }); G.AOE.after.call = 0.42; // ('call': the weapon lifted to the sky, for what comes down out of it)
   // ---------- swarm sweeps: a big melee unit mobbed by several smaller foes trades its single blow for one that hits them all ----------
   // A modest, situational option (dedicated AoE abilities stay far stronger): each sweep deals G.SWEEP.dmg of a normal
   // blow to everything it reaches and the next blow comes G.SWEEP.slow times later. What it looks like depends on the weapon:
@@ -1285,23 +1318,25 @@ G.Battle = function (cfg) {
       if (v) { let best = null, bn = 1; for (const w of enemiesOf(u)) { if (w === v || !w.alive || flying(w)) continue; const n = enemiesOf(u).filter((q) => q !== v && q.alive && !flying(q) && Math.hypot(q.x - w.x, q.y - w.y) < 22).length; if (n > bn) { bn = n; best = w; } }
         if (best) { const near = enemiesOf(u).filter((q) => q !== v && q.alive && !flying(q) && Math.hypot(q.x - best.x, q.y - best.y) < 22), cx = near.reduce((a, q) => a + q.x, 0) / near.length, cy = near.reduce((a, q) => a + q.y, 0) / near.length;
           p.sweep = 'throw'; p.tgt = v; p.at = { x: cx, y: cy }; p.t = 0.08; u.atkT = aspd * G.SWEEP.slow; return true; } } }
-    p.sweep = k; p.knock = k === 'slam' ? 45 : k === 'tail' ? 40 : 28; u.atkT = aspd * G.SWEEP.slow; u.swingKind = 'sweep';
-    if (k === 'spin') { p.t = 0.17; u.spinFor = 0.3; u.spinRate = 21; u.spinTrail = 1; } // a full turn: the polearm sweeps round
-    else if (k === 'tail') { p.t = 0.2; u.tailWhip = 0.52; u.swing = 0; } // coil, then a half turn away so the tail lashes round in front, and back (js/motion.js)
-    else if (k === 'slam') { p.t = 0.2; u.swing = 0.34; } // a heavy wind-up, then down it comes
-    else { p.t = 0.12; u.swing = 0.3; } // a wide slash / swipe
+    p.sweep = k; p.knock = k === 'slam' ? 45 : k === 'tail' ? 40 : 28; u.atkT = aspd * G.SWEEP.slow; u.swingKind = 'sweep'; const look = (p.aoe = G.AOE.look[u.def.id] || u.def.aoeLook || G.AOE.of[k]);
+    if (k === 'spin') { p.t = 0.17; u.spinFor = 0.3; u.spinRate = 21; u.spinTrail = 1; aoe(u, look, p.t, 0.17); } // a full turn: the polearm sweeps round
+    else if (k === 'tail' && look !== 'tail') { p.t = 0.2; aoe(u, look, p.t); } // (its reach and its force are a tail's, its body has none)
+    else if (k === 'tail') { p.aoe = null; p.t = u.spr.live ? 0.2 : 0.25; u.tailWhip = 0.52; u.swing = 0; } // coil, then a half turn away so the tail lashes round in front, and back (js/motion.js)
+    else if (k === 'slam') { p.t = 0.2; aoe(u, look, p.t); } // a heavy wind-up, then down it comes
+    else { p.t = 0.16; aoe(u, look, p.t); if (look === 'spin') { u.spinFor = 0.3; u.spinRate = 21; u.spinTrail = 1; } } // a wide slash / swipe: drawn back on one side, carried through to the other (the whirlwind: once round)
     return true;
   }
   // the sweep lands: everyone it reaches takes a share of the blow (the main target gets the on-hit effects)
   function sweepHit(u, p) {
     const k = p.sweep;
     if (k === 'throw') { const v = p.tgt; if (v.alive && reachDist(u, v) < u.range + u.rad + v.rad + 10 && canGrab(u, v)) { startGrab(u, v, p); if (u.grab) { u.grab.swarm = p.at; u.grab.hold = 0.08; u.grab.spike = false; } return true; } return false; }
-    const vs = sweepVictims(u, k), h = u.spr.h; B.sweeps = (B.sweeps || 0) + 1; B.sweepHits = (B.sweepHits || 0) + vs.length; // (tallies, for tuning)
+    const vs = sweepVictims(u, k), h = u.spr.h, look = p.aoe || k; if (p.aoe) aoeLand(u, p.aoe); B.sweeps = (B.sweeps || 0) + 1; B.sweepHits = (B.sweepHits || 0) + vs.length; // (tallies, for tuning)
     for (const v of vs) { const eff = damage(u, v, p.dmg * G.SWEEP.dmg, { crit: p.crit, knock: swSmall(u, v) ? p.knock : 0, type: u.def.dmgType });
       if (v === p.tgt) onBasicHit(u, v, eff); // (only the main target gets the on-hit effects and statuses: the sweep is a plain blow)
       if (k === 'slam' && v.alive && swSmall(u, v)) stunU(v, 0.3); }
-    (B.sweepFx || (B.sweepFx = [])).push({ k, x: u.x, y: u.y, face: u.face, r: u.range + u.rad + 8, h: Math.min(h * 0.45, 26), t0: B.time, dur: k === 'slam' ? 0.5 : 0.32, big: u.big });
-    if (k === 'slam') { B.shake = Math.max(B.shake, u.big ? 7 : 4); const fx = u.x + u.face * u.rad * 0.6; B.rings.push({ x: fx, y: u.y, r: 3, R: u.range + u.rad + 14, t: 0.35, c: '#e8d6a8' }); FX.dust(fx, u.y, 18); T.crater(fx, u.y, 3 + u.rad * 0.12); T.trample(fx, u.y, u.rad, 1); S.play('thud'); }
+    const [ax, ay, th] = landAt(u, u.rad * 0.6 + u.range * 0.5);
+    (B.sweepFx || (B.sweepFx = [])).push({ k: look === 'sweep' ? 'slash' : look, x: u.x, y: u.y, face: u.face, th, sx: G.Eight && G.Eight.sxOf ? G.Eight.sxOf(u, th) : u.face, gx: ax, gy: ay, r: u.range + u.rad + 8, h: Math.min(h * 0.45, 26), t0: B.time, dur: k === 'slam' ? 0.5 : 0.32, big: u.big });
+    if (k === 'slam') { B.shake = Math.max(B.shake, u.big ? 7 : 4); B.rings.push({ x: ax, y: ay, r: 3, R: u.range + u.rad + 14, t: 0.35, c: '#e8d6a8' }); FX.dust(ax, ay, 18); T.crater(ax, ay, 3 + u.rad * 0.12); T.trample(ax, ay, u.rad, 1); S.play('thud'); } // (it bursts from where the weapon came down)
     else if (k === 'tail') { FX.dust(u.x - u.face * u.rad, u.y, 12); S.play('swish'); B.shake = Math.max(B.shake, 3); }
     else S.play(u.heavy ? 'swish' : 'slash');
     if (p.crit) S.play('crit');
@@ -1338,7 +1373,7 @@ G.Battle = function (cfg) {
     if (u.gulp) { const g = u.gulp; g.t += dt; u.swing = 0; // clamped, lifted, swallowed: the gulp plays out before it does anything else
       if (!g.said && g.t >= G.WurmFx.GULP.swallow) { g.said = true; FX.text(u.x + u.face * 10, u.y - (u.spr.h || 60) - 6, 'GULP!', '#ff8a8a', 1.3); S.play('splat'); }
       if (g.t >= G.WurmFx.GULP.end) u.gulp = null; }
-    u.moving = false; u.flash = Math.max(0, u.flash - dt); if (!(u.status.frozen > 0)) u.swing = Math.max(0, u.swing - dt); /* (frozen in the middle of a blow, it stays there) */ if (u.flinch > 0) u.flinch -= dt; if (u.riseT > 0) u.riseT -= dt;
+    u.moving = false; u.flash = Math.max(0, u.flash - dt); if (!(u.status.frozen > 0)) u.swing = Math.max(0, u.swing - dt); /* (frozen in the middle of a blow, it stays there) */ if (u.aoe) aoeTick(u, dt); if (u.flinch > 0) u.flinch -= dt; if (u.riseT > 0) u.riseT -= dt;
     u.fighting = false; if (u.blockT > 0) u.blockT = Math.max(0, u.blockT - dt); if (u.blockK > 0) u.blockK = Math.max(0, u.blockK - dt / 0.16);
     { const hl = G.hurtLvl(u); if (hl >= 2 ? R() < dt * (hl >= 3 ? 3 : 1.3) : hl === 1 && G.matOf(u.def) !== 'flesh' && R() < dt * 0.45) hurtFx(u); } // (a first leaf, spark or flake already at light damage; flesh stays clean till badly hurt)
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
@@ -1348,7 +1383,7 @@ G.Battle = function (cfg) {
     if (u.team === 0 && MED && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * MED * dt);
     if (u.invis > 0) u.invis -= dt;
     if (u.stalk > 0) u.stalk -= dt;
-    if (u.after > 0) { u.after -= dt; if (u.after <= 0 && u.alt < 4) { label(u, 'Aftershock'); doStomp(u, 0.7, 62); } }
+    if (u.after > 0) { u.after -= dt; if (u.after <= 0.2 && u.after > 0 && u.aoe !== 'stomp' && u.alt < 4 && !u.pend && !u.channel && !u.throwA && !u.grab) aoe(u, 'stomp', u.after); /* (up comes the foot again) */ if (u.after <= 0 && u.alt < 4) { if (u.aoe === 'stomp') aoeLand(u, 'stomp'); label(u, 'Aftershock'); doStomp(u, 0.7, 62); } }
     // fire
     if (u.alt < 4 && u.z < 2 && T.fireAt(u.x, u.y)) u.burn = Math.max(u.burn, 2.5);
     if (u.burn > 0) {
@@ -1401,7 +1436,7 @@ G.Battle = function (cfg) {
     if (u.snatch) { snatchTick(u, dt); finishStep(u, ox, oy, dt); return; }
     if (u.throwA) { throwTick(u, dt); if (u.throwA && !u.throwA.done) { finishStep(u, ox, oy, dt); return; } } // winding up (planted); the follow-through plays while it gets on with things
     // pending melee hit (lands mid-swing)
-    if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.club && G.Props) G.Props.clubHit(B.api, u); if (p.sweep) { if (sweepHit(u, p)) { finishStep(u, ox, oy, dt); return; } } else if (p.tgt.alive && reachDist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
+    if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.aoe && !p.sweep) aoeLand(u, p.aoe); if (p.club && G.Props) G.Props.clubHit(B.api, u); if (p.sweep) { if (sweepHit(u, p)) { finishStep(u, ox, oy, dt); return; } } else if (p.tgt.alive && reachDist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
       if (!p.back && !u.def.holeFight && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12)) { startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; } // (the wurm has its own catch: it swallows)
       // the wurm catches a small victim it can kill outright and swallows it whole (no corpse); anything else it just bites
       const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && (p.tgt.wrad || p.tgt.rad) <= Math.max(8, (u.wrad || u.rad) * 0.55) && !(p.tgt.revives && p.tgt.revives.length);
@@ -1493,7 +1528,8 @@ G.Battle = function (cfg) {
         u.pend = { t: u._lash ? 0.2 : 0.1, tgt: t, dmg: u.atk * wait * (onto ? FLT.kinds[diveKind(t)].meet : 1) * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : u.oneLeft && !u.club ? G.THROW.one : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club };
         if (back) { u.invis = 0; u.backBonus = 0; } u.stalk = 0; u.shotMul = 1; // (its first swing ends a stalk, from behind or not)
         if (back || !sweepTry(u, t, aspd)) { S.play(u.heavy ? 'swish' : 'slash'); // mobbed by small foes: a big unit sweeps them instead
-          if (!(u.sw && u.sw.k === 'pass') && tailTurn(u)) { u.pend.t = 0.2; u.tailWhip = 0.52; u.swing = 0; } } // every so often a tail smack: the same half turn as the sweep, the tail coming round into the foe in front (js/motion.js)
+          { const ps = G.AOE.pass[u.def.passive]; if (ps && !flying(t) && enemiesOf(u).some((v) => v !== t && v.alive && !v.gone && !flying(v) && dist(v, t) < ps[1] + v.rad)) { u.pend.aoe = ps[0]; aoe(u, ps[0], u.pend.t); } } // (its blows cleave: with somebody by the target it cuts right across)
+          if (!(u.sw && u.sw.k === 'pass') && tailTurn(u)) { u.pend.t = u.spr.live ? 0.2 : 0.25; u.tailWhip = 0.52; u.swing = 0; } } // every so often a tail smack: the same half turn as the sweep, the tail coming round into the foe in front (js/motion.js)
       }
     }
     finishStep(u, ox, oy, dt);
@@ -1616,6 +1652,11 @@ G.Battle = function (cfg) {
   // whip come from. At rest it hangs in a slow curve and trails off behind (sp.live: a fire whip never lies still, it writhes and its tail
   // licks up). Just before a blow it is drawn back over the shoulder. The throw: a loop rolls out along the line, above the part that has
   // already unrolled, tighter and faster toward the tip, which cracks on the target as the blow lands. Then it goes slack, drops, drags back.
+  const FLUNG = { spin: 1, sweep: 2, swipe: 2 }, flungOf = (u) => (u.aoe && u._ao && u._mo && u.swing > 0 ? FLUNG[u.aoe] || 0 : 0); // (a blow that hits all around, aoe(): 1 whirled round, 2 swept across)
+  // then a chain, a whip, a censer lies out flat over the ground, the way the arm goes, its tip a little behind the hand: where each stretch of it is to be (r.tx, r.ty)
+  function flungLine(r, u, fl, ax, ay, ground, late) { const n = r.n, s = r.seg, m = u._mo, ao = u._ao, q = ao.t < ao.hit ? 0.5 * ao.t / Math.max(0.01, ao.hit) : 0.5 + 0.5 * (ao.t - ao.hit) / Math.max(0.01, ao.end - ao.hit), mf = m.face < 0 ? -1 : 1, sx = G.Eight ? G.Eight.sxOf(u, m.th) : mf;
+    if (!r.tx) { r.tx = new Float32Array(n + 1); r.ty = new Float32Array(n + 1); } const th = fl === 1 ? (m.spinOn ? m.spinA : 0) + (late ? -HPI : HPI) : m.th + sx * (q < 0.4 ? 1.9 : q < 0.64 ? 1.9 - 3.8 * (q - 0.4) / 0.24 : -1.9), dir = fl === 1 ? mf : 1; let X = ax, Y = ay;
+    for (let i = 1; i <= n; i++) { const e = i / n, a = th - (fl === 1 ? 0.55 : q > 0.4 && q < 0.7 ? -0.5 * sx : 0) * e; X += dir * Math.cos(a) * s * 0.97; Y += Math.sin(a) * s * 0.42 + s * 0.12 * e; r.tx[i] = X; r.ty[i] = Math.min(ground - 2, Y); } }
   const WHT = { cock: 0.26, W: 0.075, R: 0.125, F: 0.09, E: 0.42 }, CP = 26, CX = new Float32Array(CP + 1), CY = new Float32Array(CP + 1), CL = new Float32Array(CP + 1), HPI = Math.PI / 2;
   function whipStep(r, u, ax, ay, ang, vf, ground, dt) {
     const sp = r.s, n = r.n, s = r.seg, len = n * s, x = r.x, y = r.y, live = sp.live || 0, chain = sp.kind === 'chain'; if (!(dt > 0)) return;
@@ -1624,7 +1665,7 @@ G.Battle = function (cfg) {
     r.f += (vf - r.f) * (1 - Math.exp(-dt * 10)); r.mv += ((u.moving ? 1 : 0) - r.mv) * (1 - Math.exp(-dt * 5)); r.w += dt * (live ? 3.1 : chain ? 1 : 1.4) * (1 + r.mv * 0.5); const f = r.f, fs = f < 0 ? -1 : 1;
     // ---- when does it strike? with the unit's own blow, or when an ability asks (u._lashN: a new number, u._lashT: at whom)
     const sw = u.swing || 0, start = (tgt, quick) => { r.lash = { t: -(sp.late || 0), tgt: tgt && tgt.alive ? tgt : null, face: u.face, cracked: false, quick }; };
-    if (sp.lash) { if (sw > (r.lsw || 0) + 0.02 && u.swingKind !== 'shot' && !u.channel && u.pend) start(u.pend.tgt || u.tgt); if (u._lashN !== r.lN) { if (u._lashN) start(u._lashT, true); r.lN = u._lashN; } } r.lsw = sw;
+    if (sp.lash) { if (sw > (r.lsw || 0) + 0.02 && u.swingKind !== 'shot' && !u.channel && u.pend && !FLUNG[u.aoe]) start(u.pend.tgt || u.tgt); if (u._lashN !== r.lN) { if (u._lashN) start(u._lashT, true); r.lN = u._lashN; } } r.lsw = sw;
     let L = r.lash; if (L) { L.t += dt; if (L.t > WHT.W + WHT.R + WHT.F + WHT.E || u.stun > 0) { r.lash = L = null; r.slack = u.stun > 0 ? 0.5 : 0; } } if (r.slack > 0) r.slack -= dt;
     const foe = u.tgt, ready = sp.lash && !L && B.started && foe && foe.alive && !u.channel && !(u.stun > 0) && !rngd(u) && u.atkT > 0 && u.atkT < WHT.cock && dist(u, foe) < u.range + u.rad + foe.rad + 6; r.pre += ((ready ? 1 : 0) - r.pre) * (1 - Math.exp(-dt * (ready ? 13 : 7)));
     // ---- the shape it strives for
@@ -1641,8 +1682,9 @@ G.Battle = function (cfg) {
       const E = (0.1 + 0.9 * Math.pow(q, 1.5)) * len, rho = Math.max(1.6, (len * 0.13) * (1 - 0.8 * q)); let X = 0, Y = 0, b = 0, side = 0, on = false, turned = 0;
       for (let i = 1; i <= n; i++) { const a = i * s; if (a <= E) { const p = at(a); tx[i] = p[0]; ty[i] = p[1]; continue; } let d = s; if (!on) { on = true; const p = at(E); X = p[0]; Y = p[1]; b = Math.atan2(p[3], p[2]); side = p[2] >= 0 ? -1 : 1; d = a - E; } // (side: the loop turns over the top)
         for (let m = 0; m < 3; m++) { const st = d / 3; if (turned < 2.8) { const t2 = Math.min(st / rho, 2.8 - turned); b += side * t2; turned += t2; } else b += side * st * (1.5 / len); X += Math.cos(b) * st; Y += Math.sin(b) * st; } tx[i] = X; ty[i] = Math.min(ground - 1, Y); } };
-    let K = 1, grav = 0, drive = 0; const T1 = L ? L.t : -1;
-    if (L && T1 < WHT.W) { rest(); cocked(1); K = 1.7; } else if (L && T1 < WHT.W + WHT.R) { const q = Math.min(1, (T1 - WHT.W) / WHT.R); thrown(q); drive = 0.62; }
+    let K = 1, grav = 0, drive = 0; const T1 = L ? L.t : -1, fl = flungOf(u);
+    if (fl) { flungLine(r, u, fl, ax, ay, ground, sp.late); drive = 0.5; r.lash = null; }
+    else if (L && T1 < WHT.W) { rest(); cocked(1); K = 1.7; } else if (L && T1 < WHT.W + WHT.R) { const q = Math.min(1, (T1 - WHT.W) / WHT.R); thrown(q); drive = 0.62; }
     else if (L && T1 < WHT.W + WHT.R + WHT.F) { thrown(1); if (!L.cracked) { L.cracked = true; r.forceCrack = true; drive = 0.85; } else drive = 0.34; } // (taut through the blow, wherever the hand goes)
     else { rest(); if (L) { const q = (T1 - WHT.W - WHT.R - WHT.F) / WHT.E; K = 0.3 + 0.7 * q; grav = 380 * (1 - q) * (1 - q); } else if (r.slack > 0) { K = 0.3; grav = 380; } if (r.pre > 0.02) { const k = r.pre * r.pre * (3 - 2 * r.pre); cocked(k); K = 1 + 0.5 * k; } }
     // ---- and how it follows
@@ -1679,6 +1721,7 @@ G.Battle = function (cfg) {
       const act = u.swing > 0 || !!(u.channel && u.channel.t > 0), k = 1 - Math.exp(-dt * (act ? 14 : 8)); // the hand carries the whip's weight: it eases rather than snaps
       if (Math.abs(ax - r.hx) + Math.abs(ay - r.hy) > 80) { r.hx = ax; r.hy = ay; }
       r.hx += (ax - r.hx) * k; r.hy += (ay - r.hy) * k; r.hc += (Math.cos(ang) - r.hc) * k; r.hs += (Math.sin(ang) - r.hs) * k; r.act = act;
+      const fl = i === 0 ? flungOf(u) : 0; if (fl && dt > 0) { flungLine(r, u, fl, ax, ay, ground); r.x[0] = r.px[0] = r.hx = ax; r.y[0] = r.py[0] = r.hy = ay; for (let j = 1; j <= r.n; j++) { r.px[j] = r.x[j]; r.py[j] = r.y[j]; r.x[j] += (r.tx[j] - r.x[j]) * 0.5; r.y[j] += (r.ty[j] - r.y[j]) * 0.5; } ropeParts(r, u, a.s, dt, ground); continue; } // (the censer in its hand; what hangs at its belt hangs on)
       simRope(r, r.hx, r.hy, Math.atan2(r.hs, r.hc), ground, dt, act); ropeParts(r, u, a.s, dt, ground);
     }
   }
@@ -1749,6 +1792,7 @@ G.Battle = function (cfg) {
     throwAct: (u, t, o, opt) => throwAct(u, t, o, opt), // a visible throw: windup → release at the hand (shoot) → follow-through
     B, T, FX, R, S, get units() { return B.units; },
     sweepKindOf: (u) => sweepKind(u), // (which swarm sweep a unit would use: slash / swipe / slam / tail / spin, or null)
+    aoe: (u, k, hit, after) => aoe(u, k, hit, after), aoeLand: (u, k, after) => aoeLand(u, k, after), aoeHold: (u, k) => aoeHold(u, k), // how a blow that hits all around is shown: it lands `hit` seconds from now / now / goes on and on (called every step)
     damage: (src, t, amt, o) => damage(src, t, amt, o || {}),
     heal: (u, amt) => heal(u, amt),
     status: applyStatus,

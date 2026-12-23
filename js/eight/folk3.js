@@ -140,25 +140,35 @@
   // a musket used as a pike: it starts from the way he carries it, both hands on it
   HOLD.bayonet = {}; for (const n of ['e', 'se', 's', 'ne', 'n']) HOLD.bayonet[n] = [HOLD.musket[n][0], ...HOLD.thrust[n].slice(1).map(([r, d]) => { const l = Math.hypot(...d); return [r, d, r.map((v, i) => v + d[i] / l * 2.9)]; })];
   THROW.e = [[[-3, 1.8, 13.4], [-0.72, 0, 0.6], [3.8, -1.4, 10.4]], [[5.6, 2, 10.2], [1, 0, 0], [-1.4, -1.8, 7.4]]];
+  // the blows that hit all around (p.aoe, js/battle.js aoe), once for all views, in body space [ahead, to his right, up]: drawn back, landed, followed through; each: the right hand, the way the
+  // weapon points, the left hand, its weapon. cut: flat across from his right to his left; pound: from high overhead down on the ground; whirl: held out to his right while his feet turn him round
+  const AREA = {
+    cut: [[[-1.8, 5.4, 9.7], [-0.86, 0.48, 0.16], [3.2, -2.2, 8.6], [0.5, -0.6, 0.6]], [[5.4, 2, 9.1], [0.97, 0.1, -0.02], [-0.6, -4.2, 8], [-0.4, -0.9, 0.1]], [[3.2, -3.4, 9.9], [-0.22, -0.97, 0.12], [-2.2, -4.2, 7.6], [-0.95, -0.2, 0.1]]],
+    pound: [[[-1.4, 1.5, 15.4], [-0.6, 0, 0.8], [-0.8, -0.9, 14.6], [-0.6, 0, 0.8]], [[4.9, 1, 7.4], [0.84, 0, -0.54], [4.2, -0.7, 7.4], [0.84, 0, -0.54]], [[4.6, 1, 6.7], [0.8, 0, -0.6], [4, -0.7, 6.8], [0.8, 0, -0.6]]],
+    whirl: [[[3.8, -1.6, 9], [0.42, -0.9, 0.14], [2, -3.6, 8], [0.3, -0.9, 0.2]], [[0.6, 8.4, 9.9], [0.08, 1, 0], [0.2, -8.2, 9.7], [-0.08, -1, 0]], [[2.8, 6.6, 8], [0.55, 0.8, 0.1], [1, -5.6, 7.6], [0.3, -0.9, 0]]],
+    whirlL: [[[3.8, -1.6, 9], [0.42, -0.9, 0.14], [2, -3.6, 8], [0.3, -0.9, 0.2]], [[3, -4.6, 9.8], [0.04, -1, 0.02], [0.2, -8, 9], [-0.08, -1, 0]], [[4.4, -2.4, 8.4], [0.4, -0.9, 0.1], [1, -5.6, 7.6], [0.3, -0.9, 0]]] };
+  const ALOOK = { sweep: 'cut', swipe: 'cut', slam: 'pound', spin: 'whirl' }, AHOLD = {};
+  const areaHold = (k, V) => { const id = k + V.n; return AHOLD[id] || (AHOLD[id] = AREA[k].map((K) => K.map((q) => [q[0] * V.c - q[1] * V.s, q[0] * V.s + q[1] * V.c, q[2]]))); };
   const HK = { staff: 'staff', wand: 'wand', hand: 'wand', mace: 'swing', crossbow: 'cross', heavycrossbow: 'cross', arbalest: 'cross', bow: 'bow', longbow: 'bow', recurve: 'bow', greatbow: 'bow', twin: 'twin', curved: 'twin', musket: 'musket', trident: 'thrust', spear: 'spear', glaive: 'spear', coral: 'staff', hookpole: 'pole', lance: 'lance', claws: 'claws', pitchfork: 'fork', scythe: 'scythe' };
 
   // ---------------------------------------------------------------- the skeleton ----------------------------------------------------------------
   // how far into each key pose of the blow: ready, drawn back, struck, followed through
   function weights(p, B) { if (p.throw) return [0, 0, 0, 0]; if (p.k == null && p.s == null) return [1, 0, 0, 0];
+    if (p.aoe === 'sweep' || p.aoe === 'swipe') { const s = B.s, a = s < 0.22 ? S1(s / 0.22) : s < 0.4 ? 1 : Math.max(0, 1 - (s - 0.4) / 0.1), c = s < 0.4 ? 0 : s < 0.5 ? (s - 0.4) / 0.1 : Math.max(0, 1 - (s - 0.5) / 0.13), e = s < 0.5 ? 0 : s < 0.63 ? (s - 0.5) / 0.13 : 1 - S1((s - 0.8) / 0.2); return [Math.max(0, 1 - a - c - e), a, c, e]; } // (it goes right through)
     const h = B.home, up = S1(h * 2.1), dn = S1(h * 1.75 - 0.75), c = h > 0 ? 1 - up : B.hit, a = Math.min(B.coil, 1 - c), e = h > 0 ? up * (1 - dn) : 0; return [Math.max(0, 1 - a - c - e), a, c, e]; }
   const UL = 3.05; // (half an arm)
   function bones(s, p, V, u, kind, key) {
     const B = Lv.blow(p), [w0, a, c, e] = weights(p, B), thr = p.throw ? (p.k < 4 ? 1 : 2) : 0, struck = (p.k != null || thr) && !p.go, mv = p.walk != null && !p.idle && !struck, I = p.idle ? Lv.idle(p) : null;
-    const W3 = mv && p.st && p.st.feet.length === 2 ? p.st : null, ph = W3 ? W3.ph : mv ? p.walk / 4 : 0, sw = mv ? Math.sin(ph * TAU) : 0, cw = mv ? Math.cos(ph * TAU) : 0, b = s.build || 1, soft = /staff|wand|cross|musket|^bow/.test(kind), hun = s.hunch || 0, melee = soft ? 0 : 1;
+    const W3 = mv && p.st && p.st.feet.length === 2 ? p.st : null, ph = W3 ? W3.ph : mv ? p.walk / 4 : 0, sw = mv ? Math.sin(ph * TAU) : 0, cw = mv ? Math.cos(ph * TAU) : 0, b = s.build || 1, AK = p.aoe && !thr ? ALOOK[p.aoe] : null, soft = !AK && /staff|wand|cross|musket|^bow/.test(kind), hun = s.hunch || 0, melee = soft ? 0 : 1;
     const h = { r: [0, 0, 0], rd: [0, 0, 0], l: [0, 0, 0], ld: [0, 0, 0], look: 0, nod: 0, tip: 0, hz: 0, hf: 0, lean: 0, crouch: 0, fR: 0, fL: 0, up: 0, upR: 0, tw: 0, ear: 0, lit: 0, blink: 0 }; // (what its habit adds: hands and the ways of what they hold in body space [f, z, y]; look: the head's turn)
     if (I) { const br = I.br, sway = Math.sin(I.a); Object.assign(h, { hz: sway * 0.42, hf: Math.sin(I.a + 1.2) * 0.12 - 0.11, up: br * 0.2, look: I.look * 0.5, blink: I.bl }); const hb = HABIT[s.habit || key]; if (hb && !p.hold) hb(I.t, h, I, V, s); }
     const HB = p.hold && G.Hold ? G.Hold.body(p) : null; if (HB) { h.lean = Math.sin(HB.lean) * 8; h.crouch = HB.cr * 16; h.tw = HB.tw; h.nod = -HB.nod; h.fR = 0.5; h.fL = -0.4; }
     const cr = clamp((B.s - 0.24) / 0.18, 0, 1) * a, wb = clamp((B.s - 0.48) / 0.16, 0, 1) * c, ov = (1 - clamp((B.s - 0.48) / 0.08, 0, 1)) * c; // (drawing back still, all through the hold; then past full stretch, and biting down)
     const k1 = (q) => q * (1 + 0.06 * B.sh * (melee ? 1 : 0.4)); // (the shake as it bites)
     const lean = thr ? (thr === 1 ? -0.6 : 1) : -0.8 * a + (soft ? 0.5 : k1(1.7)) * c + (soft ? 0.3 : 0.8) * e + h.lean - 0.35 * cr + (soft ? 0.2 : 0.5) * ov, kick = /cross|musket/.test(kind) ? -1.3 * c : 0;
-    const bob = W3 ? (W3.bob - W3.mid * 0.8) / u : mv ? Math.abs(cw) * 0.4 : 0, crouch = (s.crouch || 0) + (soft ? 0.12 : 0.6) * c + 0.2 * a + 0.2 * e + 0.15 * cr + (soft ? 0.1 : 0.3) * wb + h.crouch + (s.glide ? 0 : 0);
+    const bob = W3 ? (W3.bob - W3.mid * 0.8) / u : mv ? Math.abs(cw) * 0.4 : 0, crouch = (s.crouch || 0) + (soft ? 0.12 : 0.6) * c + 0.2 * a + 0.2 * e + 0.15 * cr + (soft ? 0.1 : 0.3) * wb + (AK === 'pound' ? 1.3 * c + 1.5 * e : AK ? 0.5 * (a + c) : 0) + h.crouch + (s.glide ? 0 : 0);
     const lift = s.glide ? (I ? Math.sin(I.a) * 0.45 + 0.2 : 0.3) : 0, hipY = 6.65 * (s.legs || 1) - crouch + bob + lift, shY = hipY + 3.75 - hun * 0.6 + h.up, hr = 2.42 * (s.head || 1), chf = hun * 1.1 + (lean + kick) * 0.7 + h.hf, hz = h.hz + (mv ? cw * 0 + sw * 0.22 : 0);
-    const neckY = shY + 1.05, headY = neckY + hr * 0.82 - hun * 0.75 - (V.front ? 0.35 : 0.1) * Math.max(0, lean) * 0.7 + h.nod - 0.12 * Math.max(0, h.up), hf = chf + 0.35 + hun * 1.1 + lean * 0.35, tw = (mv ? -sw * 0.2 : 0) + (soft ? 0.25 * (a + c) : 0.5 * a - 0.55 * c - 0.6 * e) + h.tw, sz = 2.75 * b;
+    const neckY = shY + 1.05, headY = neckY + hr * 0.82 - hun * 0.75 - (V.front ? 0.35 : 0.1) * Math.max(0, lean) * 0.7 + h.nod - 0.12 * Math.max(0, h.up), hf = chf + 0.35 + hun * 1.1 + lean * 0.35, tw = (mv ? -sw * 0.2 : 0) + (AK === 'cut' ? 0.95 * a - 0.35 * c - 1.05 * e : AK === 'whirl' ? (p.mir ? -0.9 : 0.35) * c - 0.5 * a : AK === 'pound' ? 0 : soft ? 0.25 * (a + c) : 0.5 * a - 0.55 * c - 0.6 * e) + h.tw, sz = 2.75 * b;
     const s0 = V.side ? 0 : V.c ? (V.front ? -0.6 : 0.6) : 0.3, sd = V.side ? (s.apart || (s.robe ? 1.55 : 1.95)) * Math.min(1.35, s.stance || 1) : 0, stR = struck ? sd * 0.9 + s0 + (soft ? 0.5 : 1.9) * c - 0.3 * a + 0.9 * e : sd + s0 + h.fR, stL = struck ? -sd - s0 - (soft ? 0.7 : 1.7) * c - 0.8 * a - 0.9 * e : -sd - s0 + h.fL, wide = Math.min(1.3, s.stance || 1), sp = (s.robe ? 1.9 : 1.62) * b * wide;
     const f3 = (i, z) => { const F = W3.feet[i]; return { f: F.x / u, z, y: F.h / u, up: F.up / u, t: F.t || 0 }; };
     const ftR = W3 ? f3(0, sp) : mv ? { f: sw * 2.3, z: sp, y: Math.max(0, cw) * 1.35, up: Math.max(0, cw) * 1.35, t: 0 } : { f: stR, z: sp, y: h.upR, up: h.upR, t: h.upR * 0.6 }, ftL = W3 ? f3(1, -sp) : mv ? { f: -sw * 2.3, z: -sp, y: Math.max(0, -cw) * 1.35, up: Math.max(0, -cw) * 1.35, t: 0 } : { f: stL, z: -sp, y: 0, up: 0, t: struck && c > 0.5 && melee ? 0.55 : 0 };
@@ -166,7 +176,7 @@
     const bv = (q) => [q[0] * V.c - q[1] * V.s, q[0] * V.s + q[1] * V.c, q[2]], vb = (q) => [q[0] * V.c + q[1] * V.s, q[1] * V.c - q[0] * V.s, q[2]];
     const tq = tw + (V.side ? 0.3 : 0), shp = (q) => bv([chf - Math.sin(tq) * sz * q, Math.cos(tq) * sz * q + hz, shY + 0.05]), sR = shp(1), sL = shp(-1);
     // the hands: blended from the view's own key poses
-    const bare = p.unarmed && !thr, M = (HOLD[bare ? 'punch' : kind] || HOLD.swing)[V.n], q3 = (f) => { const D = f(0), D1 = f(1), D2 = f(2), D3 = f(3); return [0, 1, 2].map((i) => D[i] * w0 + D1[i] * a + D2[i] * c + D3[i] * e); };
+    const bare = p.unarmed && !thr, M0 = (HOLD[bare ? 'punch' : kind] || HOLD.swing)[V.n], M = AK ? [M0[0], ...areaHold(AK === 'whirl' && p.mir ? 'whirlL' : AK, V)] : M0, q3 = (f) => { const D = f(0), D1 = f(1), D2 = f(2), D3 = f(3); return [0, 1, 2].map((i) => D[i] * w0 + D1[i] * a + D2[i] * c + D3[i] * e); };
     const swing = (z) => { const k = z > 0 ? -sw : sw, f = 0.35 + k * 2.1 + hun * 0.9; return bv([f, z + hz, shY - 4.3 + Math.abs(k) * 0.45]); }, free = swing(-3.3 * b);
     const dy = shY - 10.4, o = bv([chf * 0.7, hz * 0.8, dy]), fix = (q) => [q[0] + o[0], q[1] + o[1], q[2] + o[2]], ad = (q, v) => { const w = bv(v); return [q[0] + w[0], q[1] + w[1], q[2] + w[2]]; };
     let R = fix(q3((i) => M[i][0])), wd = q3((i) => M[i][1]), w2 = M[0][3] ? q3((i) => M[i][3]) : [-wd[0], wd[1], wd[2]], freeL = !M[0][2], L = freeL ? q3((i) => (M[i][2] ? fix(M[i][2]) : free)) : fix(q3((i) => M[i][2]));
@@ -181,7 +191,7 @@
     R = ad(R, h.r); L = ad(L, h.l); wd = N3(ad(wd, h.rd)); w2 = N3(ad(w2, h.ld));
     if (h.string && kind === 'bow') R = m2(R, ad(L, [-1.2 - (h.pull || 0) * 1.7, 0.2, 0.2 + (h.pull || 0) * 0.3]), h.string);
     const reach = (S, q) => { const v = [q[0] - S[0], q[1] - S[1], q[2] - S[2]], g = Math.hypot(...v), m = 6 * (s.arms || 1); return g > m ? [S[0] + v[0] * m / g, S[1] + v[1] * m / g, S[2] + v[2] * m / g] : q; }; R = reach(sR, R); L = reach(sL, L);
-    const grip = s.two || (kind === 'fork' || kind === 'scythe' ? 3.1 : 0); if (grip && !bare && !thr) L = reach(sL, [R[0] + wd[0] * grip, R[1] + wd[1] * grip, R[2] + wd[2] * grip]);
+    const grip = s.two || (kind === 'fork' || kind === 'scythe' ? 3.1 : 0) || (AK === 'pound' && !off && !M0[0][3] ? -1.5 : 0) || (AK && kind === 'pole' ? -2.6 : 0); if (grip && !bare && !thr) L = reach(sL, [R[0] + wd[0] * grip, R[1] + wd[1] * grip, R[2] + wd[2] * grip]);
     if (HB) { const q = G.Hold.hands(p, { R: vb(sR), L: vb(sL), arm: 6 * (s.arms || 1), H: 16, S: u, V, head: [hf, hz, headY], hr }) || {}; if (q.R) R = bv(q.R); if (q.L) L = bv(q.L); } // (something in his hands: js/props.js G.Hold)
     // elbows hang down, out to the side and a little back
     const el = (S, q, side) => { const v = [q[0] - S[0], q[1] - S[1], q[2] - S[2]], D = Math.hypot(...v) || 0.01, d = v.map((x) => x / D), l = UL * (s.arms || 1), n = Math.sqrt(Math.max(0.02, l * l - D * D / 4)), po = bv([-0.45, side * 0.75, q[2] > S[2] + 2 ? 0.1 : -0.8]), t = po[0] * d[0] + po[1] * d[1] + po[2] * d[2], w = N3([po[0] - d[0] * t, po[1] - d[1] * t, po[2] - d[2] * t]); return [(S[0] + q[0]) / 2 + w[0] * n, (S[1] + q[1]) / 2 + w[1] * n, (S[2] + q[2]) / 2 + w[2] * n]; };

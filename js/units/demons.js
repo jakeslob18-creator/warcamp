@@ -168,17 +168,17 @@
   };
 
   AB.chain_whirl = (api, u, t, tier) => {
-    const R = tier >= 2 ? 44 : 36; let tick = 0, ang = 0;
+    const R = tier >= 2 ? 44 : 36; let tick = 0, ang = Math.PI / 2; const vf = u.face < 0 ? -1 : 1; // (his arms are held out to both sides; the chains go on from his fists)
     api.S.play('swish');
     u._ropeHide = api.B.time + 1.65; // the held chains are swapped for the whirling ones
     const spec = Object.assign({}, CD_CHAIN[tier] || CD_CHAIN[1], { len: R, segs: 11, g: 0, damp: 0.9, stiff: 0.22 });
-    for (let k = 0; k < 2; k++) { const off = k * Math.PI; // ground-plane ropes, drawn 12 px up: they sweep round the devil and trail behind the spin
-      api.rope({ s: spec, u, life: 1.6, fade: 0.2, z: 12, ground: null,
-        a: () => [u.x + Math.cos(ang + off) * 3, u.y + Math.sin(ang + off) * 1.6],
-        b: () => [u.x + Math.cos(ang + off - 0.35) * R, u.y + Math.sin(ang + off - 0.35) * R * 0.55], pull: 0.55 }); }
+    for (let k = 0; k < 2; k++) { const off = k * Math.PI; // ground-plane ropes, drawn 20 px up: they sweep round the devil from his fists and trail behind the spin
+      api.rope({ s: spec, u, life: 1.6, fade: 0.2, z: 20, ground: null,
+        a: () => [u.x + vf * Math.cos(ang + off) * 20, u.y + Math.sin(ang + off) * 6.8 - 10],
+        b: () => [u.x + vf * Math.cos(ang + off - 0.35) * R, u.y + Math.sin(ang + off - 0.35) * R * 0.55], pull: 0.55 }); }
     api.channel(u, 1.6, (api, u, dt, el) => {
-      u.swing = 0.12; ang += dt * 14; u.spinFor = 0.12; u.spinRate = 14; u.spinTrail = 0; // the devil turns with its chains (they are the trail)
-      if (api.R() < dt * 20) { const a = ang + (api.R() < 0.5 ? 0 : Math.PI) - 0.45; part(api, { x: u.x + Math.cos(a) * R, y: u.y + Math.sin(a) * R * 0.55, z: 12, life: 0.12, c: '#fff4c0', s: 1, fade: 1 }); } // sparks off the hooks
+      api.aoeHold(u, 'spin'); ang += dt * 14; u.spinFor = 0.12; u.spinRate = 14; u.spinTrail = 0; // the devil turns with its chains (they are the trail)
+      if (api.R() < dt * 20) { const a = ang + (api.R() < 0.5 ? 0 : Math.PI) - 0.45; part(api, { x: u.x + vf * Math.cos(a) * R, y: u.y + Math.sin(a) * R * 0.55, z: 12, life: 0.12, c: '#fff4c0', s: 1, fade: 1 }); } // sparks off the hooks
       tick -= dt; if (tick > 0) return; tick = 0.25;
       api.S.play('swish');
       for (const v of api.enemies(u)) {
@@ -214,7 +214,7 @@
     api.channel(u, 2.6, (api, u, dt, el) => {
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u));
       if (tgt) u.face = Math.sign(tgt.x - u.x) || u.face;
-      u.swing = 0.2;
+      if (el < 2.1) u.swing = 0.2; else if (!u._bSlam) { u._bSlam = 1; api.aoe(u, 'slam', 2.3 - el); } // (at the end it comes down with the sword)
       for (let i = 0; i < 2; i++) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.8, 0, 2);
       // lightning sword: chain lightning
       if (!struck && el > 0.6 && tgt) {
@@ -242,7 +242,7 @@
       }
       // land in an explosion of flame
       if (!landed && el > 2.3) {
-        landed = true; u.hover = false;
+        landed = true; u.hover = false; u._bSlam = 0; api.aoeLand(u, 'slam');
         api.explode(u.x + u.face * 10, u.y, tier >= 3 ? 58 : 44, u.atk * u.ap * 1.2, u, { ignite: 1, crater: true, knock: 60, type: 'fire' });
       }
     });
@@ -1610,12 +1610,12 @@
     const v = es.sort((a, b) => (b.def.ranged ? 60 : 0) + api.dist(u, b) - ((a.def.ranged ? 60 : 0) + api.dist(u, a)))[0]; // the farthest back (the archers and casters first)
     const vz = 135, air = (2 * vz) / 320, dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy) || 1, stop = Math.max(0, d - (u.rad + v.rad) * 0.8);
     u.vx = (dx / d) * stop / air; u.vy = (dy / d) * stop / air; u.z = 1; u.vz = vz; u.tgt = v; u.leapMul = 1.5 * (u.ap || 1); u.face = Math.sign(dx) || u.face;
-    u._goreLand = tier; api.S.play('roar'); api.FX.dust(u.x, u.y, 8);
+    u._goreLand = tier; api.S.play('roar'); api.FX.dust(u.x, u.y, 8); api.aoe(u, 'slam', air); // (both fists up all through the leap, and down as it lands)
   };
   PS.gorehowler = {
     onTick(api, u) {
       if (!u._goreLand || u.z > 0 || u.vz > 0) return;
-      const tier = u._goreLand; u._goreLand = 0;
+      const tier = u._goreLand; u._goreLand = 0; api.aoeLand(u, 'slam');
       api.FX.dust(u.x, u.y, 14); api.FX.ring(u.x, u.y, tier >= 2 ? 34 : 22, '#c8784a'); api.B.shake = Math.max(api.B.shake || 0, 3); api.S.play('thud');
       if (tier >= 2) for (const v of api.enemies(u)) if (!api.flying(v) && api.dist(u, v) < 30 + v.rad) {
         const a = Math.atan2(v.y - u.y, v.x - u.x); v.vx = (v.vx || 0) + Math.cos(a) * 90; v.vy = (v.vy || 0) + Math.sin(a) * 40; api.stun(v, 0.8);
@@ -1629,7 +1629,7 @@
   AB.storm_lash = (api, u, t, tier) => {
     const near = api.enemies(u).filter((v) => !api.flying(v) && api.dist(u, v) < 34 + v.rad);
     if (u.meleeMode || near.length) { // charged tail spin
-      const r = tier >= 2 ? 46 : 36; u.spinFor = 0.5; u.swingKind = 'melee'; u.swing = Math.max(u.swing || 0, 0.3); api.S.play('zap'); api.S.play('whoosh');
+      const r = tier >= 2 ? 46 : 36; u.spinFor = 0.5; u.swingKind = 'melee'; if (api.aoeLand) api.aoeLand(u, 'spin', 0.5); else u.swing = Math.max(u.swing || 0, 0.3); api.S.play('zap'); api.S.play('whoosh'); // (once round and more, the tail held straight out)
       api.FX.ring(u.x, u.y, r, '#9ad8ff'); api.FX.ring(u.x, u.y, r * 0.6, '#e8f8ff');
       for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + Math.random() * 0.5, y0 = midY(u) + 6; api.FX.bolt(u.x, y0, u.x + Math.cos(a) * r, y0 + Math.sin(a) * r * 0.5, i % 2 ? '#9ad8ff' : '#e8f8ff'); }
       for (const v of api.enemies(u)) if (!api.flying(v) && api.dist(u, v) < r + v.rad) {

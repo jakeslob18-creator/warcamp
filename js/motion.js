@@ -38,7 +38,12 @@
     goat:  { W: [-2, -1, -0.06, 1, 1.03], S: [3.5, 0, 0.06, 1.04, 0.97], ps: 0.28 },
     odd:   ST.bite, even: ST.bite,
   };
+  // blows that hit all around (battle.js aoe): W drawn back, S as it lands. Their pictures carry the motion; this is the weight behind it
+  const AST = { sweep: { W: [-1.5, 0, -0.05, 1, 1], S: [2.5, 0, 0.06, 1.03, 0.98] }, swipe: { W: [-1, -1, -0.07, 0.99, 1.02], S: [2.5, 0, 0.07, 1.03, 0.98] }, slam: { W: [-1, -1.5, -0.06, 0.97, 1.05], S: [1.5, 0.5, 0.06, 1.06, 0.92] },
+    spin: { W: [0, 0.5, 0, 1.02, 0.97], S: [0, 0, 0, 1, 1] }, tail: { W: [1, 0, 0.04, 1, 1], S: [-1, 0, -0.05, 1.02, 0.98] }, stomp: { W: [-1, -1, -0.05, 0.98, 1.04], S: [0.5, 0.5, 0.03, 1.05, 0.93] },
+    burst: { W: [-0.5, 0.8, 0, 1.03, 0.95], S: [0, -0.5, 0, 1.03, 1.02] }, wave: { W: [-1.5, 0, -0.05, 1, 1], S: [2.5, 0, 0.06, 1.03, 0.98] } }; // (arms thrown wide, both arms swept forward)
   const CASTV = { gulp: 1, burst: 1 };
+  AST.call = { W: [0, 0.5, 0, 1.02, 0.97], S: [0, -1, -0.03, 0.98, 1.03] }; // (something called down: straight up on its toes)
   const styleOf = (def, body, h, heavy) => {
     const w = def.weapon, cls = def.cls || '';
     if (body === 'spirit') return def.ranged ? 'cast' : 'surge';
@@ -203,7 +208,7 @@
     m.since += dt;
     const bv = bankOf(u, B);
     if (bv && (u.alt > 6 || u.z > 6) && u.spr.fly) { m.face = bv.p < 0.5 ? bv.from : -bv.from; m.turn = 0; m.want = m.face; m.wantT = 0; m.since = 0; } // a breather wheeling round (battle.js breathPass): it draws the turn itself
-    else if (!m.spinOn && !m.twOn && u.face !== m.face) {
+    else if (!m.spinOn && !m.twOn && u.face !== m.face && !(u.aoe && u._ao && u.swing > 0 && u._ao.t > 0.03 && (!u.channel || u.channel.aoe))) {
       if (m.want !== u.face) { m.want = u.face; m.wantT = 0; } else m.wantT += dt;
       const now = u.swing > m.swing + 0.02 || !!u.grab || !!u.channel || u.blockT > 0;
       if (now || (m.wantT >= 0.06 && m.since >= 0.22)) {
@@ -215,7 +220,7 @@
     // attacks: a fresh swing starts when u.swing jumps up
     if (u.swing > m.swing + 0.02) { m.sw0 = u.swing; m.wAt = m.ant; m.slammed = false;
       // big units with alternate attacks: about half their swings use one (bite / claw / tail, smash / sweep...), never the same one three times running
-      const V = u.spr.atkV; if (u.castVar) u.atkVar = u.castVar; else if (V) { const ks = Object.keys(V).filter((k) => !CASTV[k]); /* (castVar: the pose its ability calls for; CASTV: kept for abilities) */ let v = Math.random() < 0.45 ? null : ks[(Math.random() * ks.length) | 0];
+      const V = u.spr.atkV; if (u.aoe) u.atkVar = u.club && u.aoe === 'sweep' ? 'sweep' : null; else if (u.castVar) u.atkVar = u.castVar; else if (V) { const ks = Object.keys(V).filter((k) => !CASTV[k]); /* (castVar: the pose its ability calls for; CASTV: kept for abilities) */ let v = Math.random() < 0.45 ? null : ks[(Math.random() * ks.length) | 0];
         if (v === m.v1 && v === m.v2) v = v ? null : ks[(Math.random() * ks.length) | 0]; m.v2 = m.v1; m.v1 = v; u.atkVar = v; } }
     m.swing = u.swing;
     // anticipation: lean into the wind-up while the next basic attack is about to land
@@ -226,7 +231,7 @@
     }
     m.ant += (want - m.ant) * (1 - Math.exp(-dt * 30));
     // heavy slam lands: shake + dust for big hitters
-    if (u.swing > 0 && m.sw0 > 0 && !m.slammed && (u.atkVar ? (VST[u.atkVar] || {}).slam : P.st.slam)) {
+    if (u.swing > 0 && m.sw0 > 0 && !m.slammed && !u.aoe && (u.atkVar ? (VST[u.atkVar] || {}).slam : P.st.slam)) {
       const p = 1 - u.swing / m.sw0;
       if (p >= P.st.ps) { m.slammed = true; if (P.huge || P.heavy) { if (P.shake) B.shake = Math.max(B.shake || 0, P.shake * 1.5); dust(B, u.x + u.face * (u.rad || 6) * 0.8, u.y, P.huge ? 5 : 3); } }
     }
@@ -263,6 +268,7 @@
     const hm = G.Eight.on(u) ? Math.PI / 2 : 0;
     const lim = u.channel && u.channel.id === 'breath' && !u.bankV ? Math.min(hm, 0.35) : hm; // (breathing, it holds its line so the flame stays at its jaws)
     psi = clamp(psi, -lim, lim);
+    if (u.aoe && u._ao && u.swing > 0 && !m.spinOn && (!u.channel || u.channel.aoe)) { if (m.aoN !== u._ao) { m.aoN = u._ao; m.aoP = psi; } psi = m.aoP; } // (a blow that hits all around goes through the way it began: battle.js aoe)
     m.psiT = m.psiT == null ? psi : m.psiT + (psi - m.psiT) * (1 - Math.exp(-dt * 10)); // (small changes of course ease in)
     if (st.frozen > 0) return;
     const free = u.sw && u.aloft && P.flap && (u.sw.ph === 'round' || u.sw.ph === 'out' || u.sw.k === 'pass') && sp > 10 && hm > 1.5; // (on its passes a flyer points where it flies, all the way round its turns)
@@ -279,7 +285,7 @@
     const m = u._mo; if (!m || m.spr !== u.spr || m.rollOn) { HD[2] = null; HD[0] = m && m.spr === u.spr && m.face ? m.face : u.face; HD[1] = 0; return HD; }
     let th = m.th; const base = m.face < 0 ? Math.PI : 0, bv = bankOf(u, B);
     if (m.spinOn) th = base + m.spinA * (m.face < 0 ? -1 : 1);
-    else if (m.twOn && m.tw0 > 0) { const p = clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1), e = p < TW[0] ? 0 : p < TW[1] ? smooth((p - TW[0]) / (TW[1] - TW[0])) : 1 + smooth((p - TW[1]) / (1 - TW[1])); th = m.th - Math.PI * e * (Math.cos(m.th) < 0 ? -1 : 1); }
+    else if (m.twOn && m.tw0 > 0) { const TW = twOf(u), p = clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1), e = p < TW[0] ? 0 : p < TW[1] ? smooth((p - TW[0]) / (TW[1] - TW[0])) : 1 + smooth((p - TW[1]) / (1 - TW[1])); th = m.th - Math.PI * e * (Math.cos(m.th) < 0 ? -1 : 1); }
     else if (bv && (u.alt > 6 || u.z > 6) && u.spr.fly) { const p = clamp(bv.p, 0, 1), b0 = bv.from < 0 ? Math.PI : 0; th = b0 + smooth(p) * Math.PI * (bv.from < 0 ? -1 : 1); }
     HD[2] = th; const c = Math.cos(th); HD[0] = G.Eight.on(u) ? G.Eight.WAYS[G.Eight.wayOf(u, th)][1] : c >= 0 ? 1 : -1; return HD;
   }
@@ -349,15 +355,16 @@
     if (u.channel) O.rot += 0.04 * P.rk + 0.015 * Math.sin(bt * 40);
     // attack: wind-up while the blow is coming, snap to the strike, ease back
     const S = (u.atkVar && u.swing > 0 && VST[u.atkVar]) || (u.def.hybrid && u.swingKind ? ST[u.swingKind === 'shot' ? 'cast' : 'slash'] : P.st), tk = P.tk, rk = P.rk; // a hybrid moves like whichever attack it just made
-    let w = 0, sk = 0;
-    if (u.swing > 0 && m.sw0 > 0) {
+    let w = 0, sk = 0; const ao = u.swing > 0 && u.aoe && u._ao ? u._ao : null;
+    if (ao) { const h = Math.max(0.01, ao.hit), q = ao.t / h; if (q < 1) { w = Math.max(m.wAt * (1 - q), smooth(clamp(q / 0.45, 0, 1))) * (q > 0.82 ? clamp((1 - q) / 0.18, 0, 1) : 1); sk = q > 0.82 ? clamp((q - 0.82) / 0.18, 0, 1) : 0; } else sk = 1 - smooth(clamp((ao.t - ao.hit) / Math.max(0.01, ao.end - ao.hit), 0, 1)); }
+    else if (u.swing > 0 && m.sw0 > 0) {
       const p = clamp(1 - u.swing / m.sw0, 0, 1);
       if (p < S.ps) { const q = ease(p / S.ps); w = m.wAt * (1 - q); sk = q; }
       else { sk = 1 - smooth((p - S.ps) / (1 - S.ps)); }
       if (S.wob && p > S.ps) O.rot += 0.06 * Math.sin((p - S.ps) / (1 - S.ps) * Math.PI * 3) * rk;
     } else w = m.ant;
     if (w > 0 || sk > 0) {
-      const W = S.W, X = S.S;
+      const AS = ao ? AST[u.aoe] || S : S, W = AS.W, X = AS.S;
       O.dx += (W[0] * w + X[0] * sk) * tk; O.dy += (W[1] * w + X[1] * sk) * tk; O.rot += (W[2] * w + X[2] * sk) * rk;
       O.sx *= 1 + (W[3] - 1) * w + (X[3] - 1) * sk; O.sy *= 1 + (W[4] - 1) * w + (X[4] - 1) * sk;
     }
@@ -378,7 +385,7 @@
     if (m.spinOn) { O.rot += 0.06 * P.rk; O.dy -= Math.abs(Math.sin(m.spinA)); }
     // tail whip: coil down and back (squash), whip round half a turn so the tail lashes past in front (stretch, lean into
     // it), then come back round to face the foe. Never a full flat spin
-    else if (m.twOn && m.tw0 > 0) { const p = clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1);
+    else if (m.twOn && m.tw0 > 0) { const TW = twOf(u), p = clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1);
       if (p < TW[0]) { const e = smooth(p / TW[0]); O.sy *= 1 - 0.09 * e; O.sx *= 1 + 0.07 * e; O.dy += 1.6 * e; O.rot -= 0.08 * e * P.rk; O.dx -= 1.6 * e * P.tk; }
       else if (p < TW[1]) { const e = smooth((p - TW[0]) / (TW[1] - TW[0])), s2 = Math.sin(Math.PI * e);
         O.sx *= 1 + 0.08 * s2; O.sy *= 1 - 0.05 * s2; O.rot += 0.12 * s2 * P.rk; O.dy += 1.2 * (1 - e); }
@@ -422,7 +429,8 @@
   // the facing as DRAWN (it lags the logical facing through a turn and while a twitch settles) and the spin angle (or null)
   function faceOf(u) { const m = u._mo; return m && m.spr === u.spr && m.face ? headOf(u, m.B)[0] : u.face; }
   const spinOf = (u) => { const m = u._mo; return m && m.spinOn && m.spr === u.spr ? m.spinA : null; };
-  const TW = [0.26, 0.62]; // tail whip phases: coil until 26%, the lash until 62%, then the turn back
+  const TW = [0.26, 0.62]; // tail whip phases: coil until 26%, the lash until 62%, then the turn back (the hydra's)
+  const TW1 = [0.15, 0.5], twOf = (u) => (u.spr && u.spr.live ? TW : TW1); // (the others': the tail is round in front, half the turn done, just as it lands: js/battle.js, 0.25 s of 0.52)
   const whipOf = (u) => { const m = u._mo; return m && m.twOn && m.tw0 > 0 && m.spr === u.spr ? clamp(1 - Math.max(0, u.tailWhip) / m.tw0, 0, 1) : null; };
   G.Motion = { step: (u, dt, B) => { step(u, dt, B); if (u._mo) u._mo.B = B; }, pose, xf, hand, animStep, faceOf, spinOf, whipOf, TW, headOf, styleOf: (u) => state(u).P.style };
 })();

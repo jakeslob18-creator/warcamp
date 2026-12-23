@@ -934,6 +934,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.61
 - **Settings and menu** use the whole panel: the rows share out all the height the screen has, their buttons are a little larger, and nothing is left empty under them (js/menu.js settingsRows step).
 
+## v0.9.62
+- **Blows that hit all around look like it (23 Dec, 14:08).** `G.AOE` in js/battle.js: every sweep, cleaving blow and area ability goes through `aoe(u, kind, hit, after)`; the painters get `p.aoe` ('sweep', 'swipe', 'slam', 'spin', 'stomp', 'tail', 'burst', 'wave', 'call') and `p.s`, 0.5 = the moment of the damage. An ability draws back for `G.AOE.wind` = 0.18 s, turned to its target, then lands; a stun only holds it up. Swords and axes sweep, clubs, hammers and fists come down on the ground, polearms and whirls turn the whole body, paws rake across, tails lash round, the elephant rears and stamps. A new area ability belongs in `G.AOE.cast`, a unit whose sweep should look different says `aoeLook`.
+- **Elven Lifebinder** heals 6% now, then 3 / 3.5 / 4% per second for 5 s (was 8%, 5 / 5 / 6%).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

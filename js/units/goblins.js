@@ -1721,7 +1721,7 @@
     for (const v of foes(api, u)) if (!api.flying(v) && api.dist(u, v) < r + v.rad) { api.damage(u, v, AP(u) * mul, {}); if (v.alive) { api.stun && api.stun(v, 0.8); if (power > 1) fling(api, u, v, 0.8); } } };
   AB.gob_pistonslam = (api, u, t, T) => {
     slam(api, u, T >= 2 ? 58 : 48, 1.4, T >= 2 ? 1.2 : 1);
-    if (T >= 3) { api.T.ignite(u.x, u.y, 26, 0.7); let done = false; api.channel(u, 0.75, (api2, uu, dt, el) => { if (!done && el >= 0.6) { done = true; slam(api2, uu, 62, 1.1, 1.2); } }); } };
+    if (T >= 3) { api.T.ignite(u.x, u.y, 26, 0.7); let done = false; api.channel(u, 0.75, (api2, uu, dt, el) => { if (!uu._slam2 && el >= 0.32) { uu._slam2 = 1; if (api2.aoe) api2.aoe(uu, 'slam', 0.6 - el); } if (!done && el >= 0.6) { done = true; uu._slam2 = 0; if (api2.aoeLand) api2.aoeLand(uu, 'slam'); slam(api2, uu, 62, 1.1, 1.2); } }); } };
 
   AB.gob_barrage = (api, u, t, T) => {
     const es = foes(api, u); if (!es.length) return;

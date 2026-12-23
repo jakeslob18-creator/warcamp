@@ -1431,7 +1431,7 @@
     u._bit = false;
   };
   AB.blizzard = (api, u, t, tier) => {
-    const r = tier >= 2 ? 66 : 52; api.FX.ring(u.x, u.y, r, '#cfeeff'); api.S.play('roar'); u.swing = 0.4; api.B.shake = Math.max(api.B.shake, 4);
+    const r = tier >= 2 ? 66 : 52; api.FX.ring(u.x, u.y, r, '#cfeeff'); api.S.play('roar'); if (api.aoeLand) api.aoeLand(u, 'burst', 0.7); else u.swing = 0.4; api.B.shake = Math.max(api.B.shake, 4);
     for (let i = 0; i < 24; i++) { const a = api.R() * 6.283, d = api.R() * r; api.FX.sparkle(u.x + Math.cos(a) * d, u.y + Math.sin(a) * d * 0.5, '#e8f8ff', 1); }
     for (const e of near(api, u, u.x, u.y, r)) {
       api.damage(u, e, u.atk * u.ap * (tier >= 2 ? 1.5 : 1.2), { type: 'frost' });
@@ -1526,9 +1526,9 @@
   AB.ape_pound = (api, u, t, tier) => {
     api.S.play('roar'); api.buff(u, 'atk', 1.3, 5); api.FX.ring(u.x, u.y, 34, '#d8c8a0');
     if (tier >= 2) for (const e of near(api, u, u.x, u.y, 60)) { stun(e, 0.8); api.text(e.x, e.y - e.spr.h - 8, 'terrified', '#d8c8ff', 0.8); }
-    const pound = (c) => {
+    const pound = (c) => { c.castVar = null;
       const r = tier >= 3 ? 58 : 46, x = c.x + c.face * c.rad * 0.6;
-      api.B.shake = Math.max(api.B.shake, tier >= 3 ? 9 : 7); api.S.play('boom'); c.swing = 0.3;
+      api.B.shake = Math.max(api.B.shake, tier >= 3 ? 9 : 7); api.S.play('boom'); if (api.aoeLand) api.aoeLand(c, 'slam', 0.45); else c.swing = 0.3;
       if (api.T.crater) api.T.crater(x, c.y, tier >= 3 ? 14 : 11); api.FX.dust(x, c.y, tier >= 3 ? 30 : 22); api.FX.ring(x, c.y, r, '#d8b070');
       if (api.T.knockTreesNear) api.T.knockTreesNear(x, c.y, r * 0.8);
       for (const e of near(api, c, x, c.y, r)) {
@@ -1537,10 +1537,10 @@
     };
     let beats = 0;
     api.channel(u, 0.62, (a2, c, dt, el) => {
-      if (el > beats * 0.17 && beats < 3) { beats++; c.swing = 0.12; api.FX.ring(c.x + c.face * 4, c.y - c.spr.h * 0.55, 8 + beats * 3, '#e8dcc0'); }
-      if (el >= 0.56 && !c._apeLeap) { c._apeLeap = true;
+      if (el > beats * 0.17 && beats < 3) { beats++; c.castVar = 'beat'; c.swing = 0.13; api.FX.ring(c.x + c.face * 4, c.y - c.spr.h * 0.55, 8 + beats * 3, '#e8dcc0'); }
+      if (el >= 0.56 && !c._apeLeap) { c._apeLeap = true; c.castVar = null;
         const v = t && t.alive && !api.flying(t) && api.dist(c, t) < 150 ? t : near(api, c, c.x, c.y, 150).sort((a, b) => api.dist(c, a) - api.dist(c, b))[0];
-        if (v && api.dist(c, v) > c.rad + v.rad + 6) leapTo(api, c, v, () => pound(c), 110); else pound(c); }
+        if (v && api.dist(c, v) > c.rad + v.rad + 6) { leapTo(api, c, v, () => pound(c), 110); if (api.aoe) api.aoe(c, 'slam', 0.8); } /* (both fists over its head all through the leap) */ else pound(c); }
     });
     u._apeLeap = false;
   };
