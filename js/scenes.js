@@ -178,7 +178,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const lines = RN.reward(Math.max(0, RN.teamMax() - cost()), kind, peek), sum = () => lines.reduce((a, l) => a + l[1], 0);
     if (RN.has('shovel')) { const n = B.units.filter((u) => u.team === 1 && !u.summoned).length, v = Math.min(4, Math.floor(n / 4)); if (v) lines.push(["Gravedigger's Shovel", v]); }
     if (G.Econ && !fake) lines.push(...G.Econ.lines(B, sum()));
-    const it = RN.interest(sum()); if (it) { lines.push([`Interest ($1 per $${RN.interestPer()} of $${Math.round((s.money || 0) + sum())})`, it]); lines[lines.length - 1].interest = true; } return lines;
+    const it = RN.interest(sum()); if (it) { lines.push(['Interest', it]); lines[lines.length - 1].interest = true; } return lines;
   }
   // your gold and, beside it as in the shop, the interest you would get if you won as things stand (hover or hold: the whole pay,
   // line by line). It follows every unit you place or take back, and the purses in the fight. Before the fight it sits right of the
@@ -822,7 +822,13 @@ G.ShopArt = (() => {
     opg([[15, -17 + b], [10, -18 + b], [10, -9], [14, -8]], P.vestD); r(13, -16 + b, 1, 6, P.vest);
     opg([[14, -10], [10, -11], [2 - h, -6], [3 - h, -4], [8 - h, -4]], P.vestD); r(9, -10, 3, 1, P.vest);
     r(-3, -26 + b, 6, 5, SK.d);
-    r(-5, -23 + b, 11, 3, P.scarf); r(-5, -21 + b, 11, 1, P.scarfD); pg([[-2, -21 + b], [3, -21 + b], [1, -16 + b]], P.scarfD);
+    if (!st.cold) { r(-5, -23 + b, 11, 3, P.scarf); r(-5, -21 + b, 11, 1, P.scarfD); pg([[-2, -21 + b], [3, -21 + b], [1, -16 + b]], P.scarfD); }
+    else { // in the cold (the snow, the ice caves) a knitted scarf instead of the neckerchief: once round the neck, snug under the chin,
+      // its ends crossed and tucked into the coat, which he has buttoned up over them
+      const A = elite ? ['#46226e', '#5e3496', '#7a4cb8'] : ['#6e1c16', '#96281e', '#b8443a'], B = elite ? '#c89a3a' : '#cbb894';
+      r(-4, -18 + b, 9, 20 - b, P.vest); r(0, -10 + b, 1, 12 - b, P.vestD); r(2, -8 + b, 1, 1, P.band); // the coat, closed
+      for (let k = 0; k < 8; k++) { const w = 4 - (k >> 1), y = -18 + b + k, f = 2 - k; for (let x = -w; x <= w; x++) r(x, y, 1, 1, x === f ? A[0] : k === 3 || k === 4 ? (x < f ? B : A[1]) : x < f ? A[2] : A[1]); r(-w - 1, y, 1, 1, elite ? P.band : P.vestD); r(w + 1, y, 1, 1, elite ? P.band : P.vestD); } // the ends, one over the other, between the lapels
+      [6, 7, 8, 8, 7].forEach((w, i) => { const y = -24 + b + i; r(-w - 1, y, w * 2 + 3, 1, O); for (let x = -w; x <= w; x++) r(x, y, 1, 1, i === 4 || Math.abs(x) === w ? A[0] : (x + 35 + i) % 7 < 2 ? B : i < 3 ? A[2] : A[1]); }); r(-6, -19 + b, 13, 1, O); } // the turn round his neck
     const hb = b + 2; // the head sits down on his collar (no stalk of neck between the chin and the neckerchief)
     { const bx = -18, by = -29 + hb + (st.mouth ? 1 : 0);
       // the clouds: a puff every couple of seconds, each a small round cloud that swells, drifts up and off with the breeze, and fades.
@@ -862,13 +868,6 @@ G.ShopArt = (() => {
     else if (md === 'smug') { r(-3, my, 10, 2, M); r(-2, my, 8, 1, '#f0ead8'); r(2, my, 1, 1, gold); r(7, my - 1, 1, 1, M); }
     else { r(-7, my - 1, 1, 1, M); r(7, my - 1, 1, 1, M); r(-6, my, 13, 2, M); r(-5, my, 11, 1, '#f0ead8'); for (const k of [-3, 0, 4]) r(k, my, 1, 1, '#c8bca0'); r(2, my, 1, 1, gold); }
     if (Math.sin(t * 0.9) > 0.97 && md !== 'sour') r(2, st.mouth ? my - 1 : my, 1, 1, '#fff2a0'); // (the glint stays on the tooth itself: nothing white on his skin)
-    // ---- in the cold (the tundra) he wraps up: a thick knitted scarf, twice round his neck and up to his chin, one end blowing ----
-    if (st.cold) { const A1 = elite ? '#6a3aa8' : '#b8362c', A2 = elite ? '#8a58cc' : '#d8584a', B1 = elite ? '#e0b040' : '#e8dcc0', B2 = elite ? '#b08020' : '#c0b090', AD = elite ? '#46226e' : '#7e2018', y0 = -23 + b, W = [8, 10, 10, 10, 10, 9, 7];
-      const wind = Math.sin(t * 2.1), tail = (x, y, n, dir) => { for (let k = 0; k < n; k++) { const dx = Math.round(dir * k * 0.16 + wind * (k / n) * 1.6), st2 = (k >> 1) % 3 === 2; r(x + dx - 1, y + k, 7, 1, O); r(x + dx, y + k, 5, 1, st2 ? B1 : A1); r(x + dx + 4, y + k, 1, 1, st2 ? B2 : AD); if (!st2 && k % 2) r(x + dx + 1, y + k, 1, 1, A2); if (k === n - 1) { r(x + dx - 1, y + n, 7, 1, O); for (const f of [0, 2, 4]) { r(x + dx + f, y + n, 1, 2, B1); r(x + dx + f + (f < 4 ? 1 : -1), y + n + 1, 1, 1, O); } } } };
-      tail(3, -17 + b, 9, 1); tail(-3, -17 + b, 12, -1); // the two ends, the longer one in front
-      W.forEach((w, i) => { r(-w - 1, y0 + i, w * 2 + 3, 1, O); }); r(-7, y0 + 7, 15, 1, O);
-      W.forEach((w, i) => { for (let x = -w; x <= w; x++) { const fold = i === 3, st2 = ((x + 40 + i) >> 1) % 6 < 2; r(x, y0 + i, 1, 1, fold ? AD : st2 ? (i < 3 ? B1 : B2) : (x + i) % 3 === 0 ? A2 : i === 6 || Math.abs(x) > w - 1 ? AD : A1); } }); // two rounds of knitting, a fold between them
-      r(-3, y0 + 3, 6, 4, O); r(-2, y0 + 3, 4, 3, A2); r(-2, y0 + 5, 4, 1, A1); } // the knot
     // ---- his pipe: clamped in the corner of his mouth, the bowl glowing, small smoke clouds puffing up from it ----
     { const py = my + (st.mouth ? 1 : 0), bx = -18, by = py - 1, WOOD = elite ? '#3a1a10' : '#5a3418', WL = elite ? '#6a3a22' : '#8a5a2e', ST = '#2a1a12';
       for (const [sx2, sy2] of [[-8, 1], [-10, 1], [-12, 2], [-14, 2]]) { r(sx2, py + sy2 + 1, 2, 1, O); r(sx2, py + sy2, 2, 1, ST); } // the stem, sloping down out of the corner of his mouth

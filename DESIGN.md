@@ -828,6 +828,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - the number on the TEAM SIZE plate's flag is a quarter larger
 - spell cards that work over time or on a stat show one word (REGEN, POISON, FROST, ATTACK, ARMOR, SPEED, WEAKEN, SLOW), no numbers; the details, the encyclopedia's tiers and the evolve preview keep them (card() in js/spells.js)
 
+## v0.9.47
+- the pay after a win says just 'Interest' (how it is reckoned stands in the shop's gold tooltip)
+- Snik's winter scarf is a snug turn round the neck, its ends tucked into his buttoned coat
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
