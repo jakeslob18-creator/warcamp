@@ -151,7 +151,8 @@
     const B = Lv.blow(p), [w0, a, c, e] = weights(p, B), thr = p.throw ? (p.k < 4 ? 1 : 2) : 0, struck = (p.k != null || thr) && !p.go, mv = p.walk != null && !p.idle && !struck, I = p.idle ? Lv.idle(p) : null;
     const W3 = mv && p.st && p.st.feet.length === 2 ? p.st : null, ph = W3 ? W3.ph : mv ? p.walk / 4 : 0, sw = mv ? Math.sin(ph * TAU) : 0, cw = mv ? Math.cos(ph * TAU) : 0, b = s.build || 1, soft = /staff|wand|cross|musket|^bow/.test(kind), hun = s.hunch || 0, melee = soft ? 0 : 1;
     const h = { r: [0, 0, 0], rd: [0, 0, 0], l: [0, 0, 0], ld: [0, 0, 0], look: 0, nod: 0, tip: 0, hz: 0, hf: 0, lean: 0, crouch: 0, fR: 0, fL: 0, up: 0, upR: 0, tw: 0, ear: 0, lit: 0, blink: 0 }; // (what its habit adds: hands and the ways of what they hold in body space [f, z, y]; look: the head's turn)
-    if (I) { const br = I.br, sway = Math.sin(I.a); Object.assign(h, { hz: sway * 0.42, hf: Math.sin(I.a + 1.2) * 0.12 - 0.11, up: br * 0.2, look: I.look * 0.5, blink: I.bl }); const hb = HABIT[s.habit || key]; if (hb) hb(I.t, h, I, V, s); }
+    if (I) { const br = I.br, sway = Math.sin(I.a); Object.assign(h, { hz: sway * 0.42, hf: Math.sin(I.a + 1.2) * 0.12 - 0.11, up: br * 0.2, look: I.look * 0.5, blink: I.bl }); const hb = HABIT[s.habit || key]; if (hb && !p.hold) hb(I.t, h, I, V, s); }
+    const HB = p.hold && G.Hold ? G.Hold.body(p) : null; if (HB) { h.lean = Math.sin(HB.lean) * 8; h.crouch = HB.cr * 16; h.tw = HB.tw; h.nod = -HB.nod; h.fR = 0.5; h.fL = -0.4; }
     const cr = clamp((B.s - 0.24) / 0.18, 0, 1) * a, wb = clamp((B.s - 0.48) / 0.16, 0, 1) * c, ov = (1 - clamp((B.s - 0.48) / 0.08, 0, 1)) * c; // (drawing back still, all through the hold; then past full stretch, and biting down)
     const k1 = (q) => q * (1 + 0.06 * B.sh * (melee ? 1 : 0.4)); // (the shake as it bites)
     const lean = thr ? (thr === 1 ? -0.6 : 1) : -0.8 * a + (soft ? 0.5 : k1(1.7)) * c + (soft ? 0.3 : 0.8) * e + h.lean - 0.35 * cr + (soft ? 0.2 : 0.5) * ov, kick = /cross|musket/.test(kind) ? -1.3 * c : 0;
@@ -181,6 +182,7 @@
     if (h.string && kind === 'bow') R = m2(R, ad(L, [-1.2 - (h.pull || 0) * 1.7, 0.2, 0.2 + (h.pull || 0) * 0.3]), h.string);
     const reach = (S, q) => { const v = [q[0] - S[0], q[1] - S[1], q[2] - S[2]], g = Math.hypot(...v), m = 6 * (s.arms || 1); return g > m ? [S[0] + v[0] * m / g, S[1] + v[1] * m / g, S[2] + v[2] * m / g] : q; }; R = reach(sR, R); L = reach(sL, L);
     const grip = s.two || (kind === 'fork' || kind === 'scythe' ? 3.1 : 0); if (grip && !bare && !thr) L = reach(sL, [R[0] + wd[0] * grip, R[1] + wd[1] * grip, R[2] + wd[2] * grip]);
+    if (HB) { const q = G.Hold.hands(p, { R: vb(sR), L: vb(sL), arm: 6 * (s.arms || 1), H: 16, S: u, V, head: [hf, hz, headY], hr }) || {}; if (q.R) R = bv(q.R); if (q.L) L = bv(q.L); } // (something in his hands: js/props.js G.Hold)
     // elbows hang down, out to the side and a little back
     const el = (S, q, side) => { const v = [q[0] - S[0], q[1] - S[1], q[2] - S[2]], D = Math.hypot(...v) || 0.01, d = v.map((x) => x / D), l = UL * (s.arms || 1), n = Math.sqrt(Math.max(0.02, l * l - D * D / 4)), po = bv([-0.45, side * 0.75, q[2] > S[2] + 2 ? 0.1 : -0.8]), t = po[0] * d[0] + po[1] * d[1] + po[2] * d[2], w = N3([po[0] - d[0] * t, po[1] - d[1] * t, po[2] - d[2] * t]); return [(S[0] + q[0]) / 2 + w[0] * n, (S[1] + q[1]) / 2 + w[1] * n, (S[2] + q[2]) / 2 + w[2] * n]; };
     const hip = (z) => [lean * 0.12, z + hz, hipY - 0.1], ll = 3.0 * (s.legs || 1), leg = (H0, F) => { // the ankle over a foot that may stand on its toes or its heel; the knee bends ahead

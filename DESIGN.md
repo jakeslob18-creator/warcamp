@@ -884,6 +884,15 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Evil Eye line: the eyestalks glide when the ball turns, no more twitching (watcher.js turnAxes).
 - Flavor text under every description, not only in the encyclopedia (ui.js tipOps, drawTip, drawPopup). Bag of Caltrops removed. A pack's name keeps its size when the pack is lifted.
 
+## v0.9.56
+- Snik: a red and gold cloth roof on his wagon (purple and gold for the elite wagon), a level sign, a lantern under the front corner, shelf braces that meet the ends, wider buy buttons; his stash fills quietly (no coin toss, no sound). The roads behind him end where they should: nothing sticks up in the caves any more, and the forest road runs in between two trees
+- Battles: the red velvet box holds your cards in battle too, with the controls where the gem box was
+- Gems are much rarer from fights and shops; shops offer copies of cards you own a little more often (G.KIN); packs cost \$6/\$8, elite packs \$20/\$17; the prismatic gem lies in the boss strongbox; epics cost 1 more team size at tier 2 and 7 at tier 3; the echo crystal copies at half strength
+- 1-1: fortresses and Under the Troll Bridge bring one team size less
+- Fishing: everyone with hands casts with both hands; the elephant uses its trunk; only handless beasts use their mouths
+- Magic packs: new seal; chests, strongboxes and mimics open in the middle of the screen
+- Gravedigger shovel: \$1 per enemy card killed, up to \$4; the undead king is a skeleton at every tier, the death knight wears his mask at tier 1; the war elephant keeps its paint in every frame
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

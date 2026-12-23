@@ -1486,7 +1486,7 @@ G.Battle = function (cfg) {
 
   // ---------- player spells ----------
   // spells with their own cast (js/spells.js) scale with the card's tier; B.tickers run timed spell effects each step
-  B.castSpell = (id, x, y, tier) => withCtx('c', 'spells', () => castSpellU(id, x, y, tier));
+  B.castSpell = (id, x, y, tier, echo) => withCtx('c', 'spells', () => (echo && G.castEcho ? G.castEcho(() => castSpellU(id, x, y, tier)) : castSpellU(id, x, y, tier))); // (echo: the Echo Crystal's second cast, js/spells.js)
   function spellApi() { // the battle api, with every effect credited to the player's spells (timed spells call it later, too)
     if (B._sapi) return B._sapi; const a = Object.create(B.api);
     for (const k of ['damage', 'heal', 'explode', 'status', 'shoot', 'buff']) { const f = B.api[k]; if (typeof f === 'function') a[k] = (...g) => withCtx('c', 'spells', () => f(...g)); }

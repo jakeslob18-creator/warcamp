@@ -32,8 +32,12 @@ G.partAround = (army) => {
 // card already at tier 3, or a mythic (mythics don't evolve). gemTargets: every card you hold that it would evolve
 G.gemTargets = (g) => [...RN.s.hand, ...RN.s.spells].filter((cd) => G.gemFits(g, cd));
 G.gemFits = (g, cd) => { const d = cd && (cd.kind === 'spell' ? G.SPELLS : G.UNITS)[cd.id]; return !!d && (cd.tier || 1) < 3 && d.rarity !== 'mythic' && g !== 'mythic' && (g === 'prismatic' || d.rarity === g); };
+// How often an evolve gem turns up, all in one place. They are a find, not the way up: what tiers a warband up are copies, from packs, shops and
+// rerolls (G.KIN: the share of unit cards there that are drawn from those you already own and can still evolve, at the same odds of rarity).
+// fort, boss: in a strongbox; chest: in a lone treasure chest; trove: one of its three; cache, bush: events; fish: its weight among the catches; shop: an elite merchant's shelf, never two at once
+G.GEMS = { fort: 0.14, boss: 0.14, chest: 0.13, trove: 0.4, cache: 0.09, bush: 0.11, fish: 5, shop: 0.26 }; G.KIN = 0.07;
 G.GEM_PRICE = { common: 6, uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }; G.gemSell = (g) => Math.floor((G.GEM_PRICE[g] || 6) * (G.Run && G.Run.s && G.Run.has('loupe') ? Math.max(0.5, G.Run.discount()) : 0.5) + 1e-6); // (an elite merchant's price for a gem; you get half of it back, like for a card; with the Jeweler's Loupe all of what he asks of you)
-G.ELITE_PACK_PRICE = { unit: 18, spell: 15 }; // (a plain jumbo is $7; an epic card $12, a legendary $18)
+G.ELITE_PACK_PRICE = { unit: 20, spell: 17 }; // (a plain jumbo is $8; an epic card $12, a legendary $18)
 G.tameables = () => { const l = Object.values(G.UNITS).filter((d) => d.tameable && !d.hidden && d.rarity !== 'mythic'); return l.length ? l : ['dire_wolves', 'forest_troll', 'cyclops'].map((k) => G.UNITS[k]).filter(Boolean); };
 // the enemy curve by difficulty d (stage + column / 7): army budget = base + per·d (+1 at a fortress); each enemy is tier 2
 // with chance t2·d and tier 3 with chance t3·(d − t3from); the army's leader is tier 1 + floor(d / leaderStep)
@@ -174,7 +178,7 @@ G.Run = (() => {
       for (let tries = 0; tries < 30; tries++) {
         const rar = RN.rollRarity(mode);
         const pool = Object.values(kind === 'spell' ? G.SPELLS : G.UNITS).filter((d) => d.rarity === rar && (kind === 'spell' || (!d.hidden && !d.enemyOnly)));
-        if (pool.length) return { id: pick(pool).id, kind, tier: 1 };
+        if (pool.length) { const own = kind === 'unit' && RN.s && rnd() < G.KIN ? pool.filter((d) => d.rarity !== 'mythic' && RN.s.hand.some((c) => c.id === d.id && (c.tier || 1) < 3)) : []; return { id: pick(own.length ? own : pool).id, kind, tier: 1 }; }
       }
       return { id: kind === 'spell' ? 'heal' : 'goblin_stabbers', kind, tier: 1 };
     },
@@ -193,7 +197,7 @@ G.Run = (() => {
     // ---- shop ----
     // After-battle shop: rerollable cards + relic + packs. Path merchant (special): 5 elite slots (cards and items), no rerolls; elite packs from world 2.
     newShop(special) {
-      const mk = (kind) => { const jumbo = rnd() < 0.22; return { kind, jumbo, price: RN.price(jumbo ? 7 : 5) }; };
+      const mk = (kind) => { const jumbo = rnd() < 0.22; return { kind, jumbo, price: RN.price(jumbo ? 8 : 6) }; };
       // elite merchants from world 2 on (2-1 … 3-3) also stock one elite Creature and one elite Magic pack: always jumbo, rare or
       // better only, epic and up at the merchant's tripled odds, and dear
       const packs = special ? (RN.s.stage >= 3 ? [{ kind: 'unit', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.unit) }, { kind: 'spell', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.spell) }] : [])
@@ -205,14 +209,14 @@ G.Run = (() => {
     },
     randomItem() {
       const x = rnd(), rel = RN.pickRelic();
-      if (x < 0.55) { const rar = rnd() < 0.12 ? 'prismatic' : pick(['uncommon', 'rare', 'rare', 'epic', 'epic', 'legendary']); return { item: { type: 'gem', rarity: rar }, price: RN.price(G.GEM_PRICE[rar]) }; } // 1 gem in 8 is Prismatic (any rarity): dearer than a Legendary one
-      if (x < 0.8 && rel) return { item: { type: 'relic', id: rel }, price: RN.relicPrice(rel, 0.9) }; // (half price in 1-1)
+      if (x < G.GEMS.shop) { const rar = rnd() < 0.12 ? 'prismatic' : pick(['uncommon', 'rare', 'rare', 'epic', 'epic', 'legendary']); return { item: { type: 'gem', rarity: rar }, price: RN.price(G.GEM_PRICE[rar]) }; } // 1 gem in 8 is Prismatic (any rarity): dearer than a Legendary one
+      if (x < G.GEMS.shop + 0.42 && rel) return { item: { type: 'relic', id: rel }, price: RN.relicPrice(rel, 0.9) }; // (half price in 1-1)
       return { item: { type: 'muster' }, price: RN.price(15) };
     },
     fillSlots() { const sh = RN.s.shop; sh.slots = [];
       if (sh.special) {
         for (let i = 0, nc = RN.has('charter') ? 4 : 3; i < nc; i++) { let c = RN.randomCard(rnd() < 0.8 ? 'unit' : 'spell', 'special'), g = 0; while (g++ < 8 && sh.slots.some((o) => o.card && o.card.id === c.id)) c = RN.randomCard(rnd() < 0.8 ? 'unit' : 'spell', 'special'); sh.slots.push({ card: c, price: RN.price(Math.round(G.cardPrice(c) * 1.25)) }); }
-        for (let i = 0; i < 2; i++) { let it = RN.randomItem(), g = 0; while (g++ < 6 && it.item.type === 'relic' && sh.slots.some((o) => o.item && o.item.id === it.item.id)) it = RN.randomItem(); sh.slots.push(it); }
+        for (let i = 0; i < 2; i++) { let it = RN.randomItem(), g = 0; while (g++ < 12 && sh.slots.some((o) => o.item && o.item.type === it.item.type && (it.item.type !== 'relic' || o.item.id === it.item.id))) it = RN.randomItem(); sh.slots.push(it); }
         return;
       }
       for (let i = 0; i < 4; i++) { const c = RN.randomCard(rnd() < 0.75 ? 'unit' : 'spell', null); sh.slots.push({ card: c, price: RN.price(G.cardPrice(c)) }); } },
@@ -322,7 +326,7 @@ G.Run = (() => {
     },
 
     // ---- enemy armies: an army in front, a bigger "boss" creature behind ----
-    enemyArmy(kind, col) {
+    enemyArmy(kind, col, full) {
       const st = RN.s.stage, d = st + (col || 0) / 7;
       if (kind === 'tutorial') return [{ card: { id: 'goblin_stabbers', kind: 'unit', tier: 1, n: 2, uid: 'e0' }, x: 430, y: 146 }];
       if (kind === 'tame') return RN.beastDen();
@@ -342,6 +346,7 @@ G.Run = (() => {
       const bk = G.BIOME_KEYS[st] || 'forest', themed = !!(G.BIOME_THEME && G.BIOME_THEME[bk]);
       if (kind === 'battle' && d >= 0.2) budget *= (EC.fight || [])[st] || 1; // normal battles bring more troops (not rarer ones)
       if (themed && G.THEME_BUDGET && G.THEME_BUDGET[bk]) budget *= G.THEME_BUDGET[bk]; // where the land's own creatures fight below their price, a few more of them (so the theme doesn't move the difficulty)
+      if (kind === 'elite' && !st && !full) budget -= 1; // 1-1's fortresses: one team size less (v0.9.56: they lost the most of all fights in 1-1). An ambush asks for the full war party (js/ambush.js)
       const pool = Object.values(G.UNITS).filter((u) => !u.hidden && G.RAR[u.rarity].idx <= Math.min(maxRar, 3) && u.rarity !== 'mythic' && !(themed && G.themeDenied(bk, u)));
       const homePool = themed ? pool.filter((u) => G.themeHome(bk, u)) : pool, strays = themed ? pool.filter((u) => !G.themeHome(bk, u)) : [];
       const army = []; let guard = 0;
@@ -375,8 +380,8 @@ G.Run = (() => {
     rollEvent() {
       const x = rnd(), map = RN.has('treasuremap'), extra = map ? 4 : 0;
       if (x < 0.35) return { type: 'gold', amount: 6 + ((rnd() * 10) | 0) + (map ? 6 : 0), extraGold: 0 };
-      if (x < 0.6) { const r = RN.rollRarity(); return { type: 'gem', rarity: rnd() < 0.08 ? 'prismatic' : r === 'mythic' ? 'legendary' : r, extraGold: extra }; } // now and then the cache holds a Prismatic gem
-      if (x < 0.85) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3), extraGold: extra };
+      if (x < 0.35 + G.GEMS.cache) { const r = RN.rollRarity(); return { type: 'gem', rarity: rnd() < 0.08 ? 'prismatic' : r === 'mythic' ? 'legendary' : r, extraGold: extra }; } // now and then the cache holds a Prismatic gem
+      if (x < 0.76) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3), extraGold: extra };
       return { type: 'card', card: RN.randomCard('unit'), extraGold: extra };
     },
     sellGem(i) { const g = RN.s.gems[i]; if (!g) return 0; const p = G.gemSell(g); RN.s.gems.splice(i, 1); RN.s.money += p; return p; },

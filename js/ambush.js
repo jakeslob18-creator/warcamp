@@ -14,7 +14,7 @@
       const mine = pool.filter((u) => home.includes(u.race)), from = mine.length ? mine : pool, first = RN.pick(from);
       const ids = (first.count || 1) >= 2 ? [first.id] : [first.id, RN.pick(from.filter((u) => (u.count || 1) < 2)).id];
       const scouts = ids.map((id, i) => ({ card: { id, kind: 'unit', tier: 1, uid: 'sc' + i }, x: 520 + RN.rnd() * 20, y: 120 + i * 50 + (ids.length < 2 ? 25 : 0) + (RN.rnd() - 0.5) * 16 }));
-      const party = RN.enemyArmy('elite', col).map((e, i) => Object.assign({}, e, { card: Object.assign({}, e.card, { uid: 'amb' + i }), lurk: true }));
+      const party = RN.enemyArmy('elite', col, true).map((e, i) => Object.assign({}, e, { card: Object.assign({}, e.card, { uid: 'amb' + i }), lurk: true }));
       return scouts.concat(party);
     },
     // per battle: hides the war party after every rebuild, springs it from behind the field's own cover, draws the banner

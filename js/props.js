@@ -13,7 +13,7 @@
 // One place says how a body takes hold of a rock, a log, a stone spike or a tree, lifts it, carries it, swings it and lets it fly; every painter
 // follows it (in full: work/holds/CONTRACT.md), and what is held is drawn from where the painter then says the hands are.
 //   p.hold                   (js/eight.js poseOf) the moment: { n: 'reach' stooping for it | 'up' from the ground to over the head | 'over' | 'hurl' | 'pull' a tree out of
-//                            the ground | 'strip' | 'carry' a trunk on the shoulder | 'swing' | 'sweep', q: 0..1 through it, k: what, x, w, h, len: how far off and how big, px }.
+//                            the ground | 'strip' | 'carry' a trunk on the shoulder | 'swing' | 'sweep' | 'rod' a fishing rod, q: 0..1 through it, k: what, x, w, h, len: how far off and how big, px }.
 //                            With it p.unarmed is set and p.k is not; p.idle or p.walk move the legs as always
 //   G.Hold.body(p)           what the trunk of the body does: { lean (rad, tipped ahead from the hips), cr (sinks, x body height), tw (rad, + the right shoulder back), nod, fR, fL
 //                            (feet ahead, x height), open (mouth), rear: 1 (stand upright) }
@@ -41,7 +41,7 @@
   for (const k in POSE) POSE[k] = POSE[k].map(([q, o]) => [q, Object.assign({}, N0, o)]);
   const mixO = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; return o; };
   const tall = (h) => h.k === 'tree' || h.k === 'trunk';
-  H.body = (p) => { const h = p.hold; let P = POSE[h.n === 'reach' && tall(h) ? 'reachT' : h.n] || POSE.carry; const o = K(h.q, P, mixO); o.rear = 1;
+  H.body = (p) => { const h = p.hold; if (h.n === 'rod') return Object.assign({}, N0, { fR: 0.09, fL: -0.08 }, h.b, { rear: 1 }); /* (a fishing rod: js/sea.js says how it stands) */ let P = POSE[h.n === 'reach' && tall(h) ? 'reachT' : h.n] || POSE.carry; const o = K(h.q, P, mixO); o.rear = 1;
     if (h.n === 'strip') { const e = h.a == null ? 1 : h.a; if (e < 1) return Object.assign(mixO(POSE.pull[3][1], o, e), { rear: 1 }); }
     if ((h.n === 'swing' || h.n === 'sweep') && h.a > 0 && h.q < 0.24) return Object.assign(mixO(o, P[1][1], h.a), { rear: 1 }); return o; };
 
@@ -64,7 +64,11 @@
   H.hands = (p, B) => {
     const h = p.hold, A = Math.min(B.arm, 0.72 * (B.H || 1e9)), S = B.S || 1, V = B.V || p.V || { n: 'e', c: 1, s: 0 }, vn = V.n || 'e', sR = B.R, sL = B.L, M = mix(sR, sL, 0.5), sw = Math.abs(sR[1] - sL[1]) / 2, T = B.H || M[2] * 1.3, w = h.w / S, hh = h.h / S, ln = h.len / S, hr = B.hr || 0.3 * A, hd = B.head || [M[0] + 0.2 * A, 0, M[2] + 0.5 * A], top = hd[2] + hr, q = h.q, x0 = Math.max(h.x / S, M[0] * 0.3 + w * 0.6);
     let c, D = null, R, L = null, gR = null, gL = null, tR = 0, two = false, any = false; // (c: the middle of a rock or log, or the grip of a tree or trunk, tR along it from its butt; any: held between open palms)
-    if (h.n === 'carry' || h.n === 'swing' || h.n === 'sweep') { // ---- a trunk as a club, gripped at its lower third
+    if (h.n === 'rod') { // ---- a fishing rod: the near hand on its grip (h.R: from its shoulder, in arm's lengths), the other on its butt behind it (h.one: not)
+      const a = h.an || 0; D = unit([Math.cos(a), -0.1, -Math.sin(a)]); R = plus(sR, h.R, A); gR = D; if (!h.one) { const b = plus(R, D, -0.3 * A), l = len(plus(b, sL, -1)); if (l < 1.02 * A) { L = b; gL = D; two = true; } } if (!L) L = plus(sL, [0.35, 0.05, -0.72], A);
+      if (B.min) for (let i = 0; i < 9 && (len(plus(R, sR, -1)) < B.min || (two && len(plus(L, sL, -1)) < B.min)); i++) { R = plus(R, [0.07, 0, 0.02], A); if (two) L = plus(L, [0.07, 0, 0.02], A); } // (a forearm much longer than the upper arm cannot fold any closer: the ent's)
+      c = R;
+    } else if (h.n === 'carry' || h.n === 'swing' || h.n === 'sweep') { // ---- a trunk as a club, gripped at its lower third
       const CARRY = ln < 1.05 * A ? CARRY1 : CARRY0; let P; if (h.n === 'carry') { const W = blowKeys('swing', vn, CARRY)[1][1]; P = q > 0 ? mixB(CARRY, W, ease(q)) : CARRY; if (p.in && !q) { const a = Math.sin((p.ii || 0) / p.in * 2 * PI) * 0.025; P = { R: [P.R[0], P.R[1], P.R[2] + a], D: [P.D[0] - a, P.D[1], P.D[2]] }; } } else { const ks = blowKeys(h.n, vn, CARRY); P = K(q, ks, mixB); if (h.a > 0 && q < 0.24) P = mixB(P, ks[1][1], h.a); }
       R = plus(sR, P.R, A); D = unit(P.D); tR = ln * 0.3; gR = D; const near = h.n === 'swing' ? 1 : h.n === 'carry' ? 0 : 0; if (near && !(q > 0.86)) { const g = Math.min(ln * 0.21, A * 0.32); L = plus(R, D, -g); gL = D; two = true; if (q < 0.14 && !h.a) { L = null; gL = null; two = false; } }
       if (h.n === 'sweep') { const s = K(q, [[0, [0.1, -0.2, -0.9]], [0.24, [0.5, -0.3, -0.5]], [0.41, [0.1, -0.6, -0.5]], [0.52, [-0.35, -0.55, -0.6]], [0.72, [-0.45, -0.5, -0.65]], [1, [0.1, -0.2, -0.9]]], slerp); L = plus(sL, s, A); }
@@ -86,8 +90,15 @@
     }
     const elb = (s, g, pl) => (g ? plus(mix(s, g, 0.5), unit(pl), 0.28 * A) : null); // (about where the elbows are, to tell what passes in front of what)
     H.asked = { eR: elb(sR, R, poleOf(R || sR, sR, A, 1)), eL: elb(sL, L, poleOf(L || sL, sL, A, -1)), h, S, V: { c: V.c, s: V.s, n: vn }, tilt: B.tilt == null ? TILT : B.tilt, c, D, R, L, tR, two, any, M, ln, w, hh };
+    if (h.n === 'rod') { const po = (g, s, sd) => { const t = clamp(Math.max(((g[2] - s[2]) / A + 0.25) / 0.4, (0.6 - len(plus(g, s, -1)) / A) / 0.25), 0, 1); return [-0.45 + 1.1 * t, sd * 0.3, -0.9]; }; return { R, L, pR: po(R, sR, 1), pL: po(L, sL, -1), gR, gL }; } // (as they go up past the shoulders, or close to them, the elbows come forward)
     return { R, L, pR: R && poleOf(R, sR, A, 1), pL: L && poleOf(L, sL, A, -1), gR, gL };
   };
+  // ... and one arm at a time: sd 1 the right, -1 the left, sh its shoulder, o { arm, mid: the middle of the chest (z), S, head, hr } -> { h: hand, e: elbow } or null
+  H.one = (p, V, sd, sh, o) => { if (!p.hold || p.hold.n !== 'rod') return null; const m = [sh[0], 2 * (o.mid || 0) - sh[1], sh[2]], J = { shR: sd > 0 ? sh : m, shL: sd > 0 ? m : sh }; for (const k of ['R', 'L']) { J['el' + k] = J['sh' + k]; J['hd' + k] = J['sh' + k]; } H.rod(p, J, Object.assign({ S: 1, V }, o)); return sd > 0 ? { h: J.hdR, e: J.elR } : { h: J.hdL, e: J.elL }; };
+  // for painters that hold nothing but this: the arms of a skeleton J { shR, elR, hdR, shL, elL, hdL: [f, z, y] } taken over by a fishing rod. B: { arm, H, S, V, head, hr }
+  H.rod = (p, J, B) => { if (!p.hold || p.hold.n !== 'rod') return null; const d = (a, b) => len(plus(a, b, -1)), arm = B.arm || Math.max(d(J.shR, J.elR) + d(J.elR, J.hdR), d(J.shL, J.elL) + d(J.elL, J.hdL)); const q = H.hands(p, Object.assign({ R: J.shR, L: J.shL, arm, H: 1e9 }, B, { arm }));
+    const el = (s, g, sd) => { const v = plus(g, s, -1), l = Math.max(0.01, len(v)), u = v.map((x) => x / l), n = Math.sqrt(Math.max(0, arm * arm / 4 - l * l / 4)), w = [-0.45, sd * 0.7, g[2] > s[2] + arm * 0.35 ? -0.15 : -0.8], t = w[0] * u[0] + w[1] * u[1] + w[2] * u[2], o = unit(plus(w, u, -t)); return plus(plus(s, v, 0.5), o, n); };
+    if (q.R) { J.hdR = q.R; J.elR = el(J.shR, q.R, 1); } if (q.L) { J.hdL = q.L; J.elL = el(J.shL, q.L, -1); } return q; };
   // a direction (or an offset) of the body in the picture: [x, y, nearness], px (a hand that holds nothing: as the thing itself)
   H.see = (a, v) => { v = v || a.c || [0, 0, 0]; const S = a.S, V = a.V, d = v[0] * V.s + v[1] * V.c; return [(v[0] * V.c - v[1] * V.s) * S, (-v[2] + d * a.tilt) * S, d * S]; };
 

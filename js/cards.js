@@ -789,7 +789,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
       else starMark(); // at its top tier every unit earns the star of its gemstone; a mythic has no tiers and always wears its red one
       // how much of the team it takes: a small war banner hung in the art window's top right corner (js/teamsize.js), clear of its notch
       { const bw = k === 2 ? 24 : Math.max(9, NUM * 1.55), dd = Math.max(0, S.rn * 0.6); G.drawTeamBanner(c, ax + aw - bw / 2 - 0.9 - dd * 0.35, ay + 2 + dd * 0.6, bw, G.costAt(def, tier)); }
-      if (st.count > 1 && !o.noCount) G.txt(c, '×' + st.count, ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, '#fff', NUM, 'left', true);
+      if (st.count > 1 && (o.count != null ? o.count > 0 : !o.noCount)) G.txt(c, '×' + (o.count != null ? o.count : st.count), ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, o.count != null ? '#7dff8a' : '#fff', NUM, 'left', true); // (o.count: how many still stand, in a fight)
     }
     if (o.label) { // a note laid on the card (EVOLVES, why it can't be taken): a dark tab at the foot of the art, fitted inside the opening
       const ls = String(o.label).toUpperCase(), fs = fit(c, ls, 8, aw - 8, 5, true); c.font = `700 ${fs}px ${G.FONT_H}`;
@@ -889,6 +889,24 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
   // the name on a pack keeps its size on the screen when the pack is lifted or chosen (drawn up to a tenth larger then): chosen once, for the pack at rest, as large as it goes.
   // The letters come in whole steps of a pixel: a size too small by a hair would fall a whole step back, so the next step up is taken wherever it still fits the foil
   const packName = (c, w, up) => { c.save(); const m = c.getTransform(), q = Math.hypot(m.a, m.b) / up || 1; c.setTransform(q, 0, 0, q, 0, 0); let z = Math.min(20, w * 0.2); const wide = (v) => { c.font = `700 ${v}px ${G.FONT_H}`; return c.measureText('WARCAMP').width; }; z = Math.min(22, w * 0.26); while (z > 5 && wide(z) > w * 0.9) z -= 0.25; c.restore(); return z / up; };
+  // the picture on a magic pack, d wide round (cx, cy): two rings with runes turning slowly between them, a five-pointed star, and a fireball
+  // bursting up out of it. Pixel art of whole screen pixels at every size: it is painted for the size it is shown at (some 45 to 80 pixels
+  // across), a picture at a time and only when first shown; the circle (24 pictures to a rune's step) and the fire (12 to a loop) by themselves
+  const seals = new Map(), FIRE = ['#5a1010', '#a82414', '#e2501a', '#ff8a24', '#ffc23c', '#ffee9a', '#ffffff'], SEALRUNE = [[[0, -1], [0, 0], [0, 1], [1, 0]], [[-1, -1], [0, 0], [1, 1], [-1, 1]], [[-1, 0], [0, -1], [1, 0], [0, 1]], [[-1, -1], [0, -1], [1, -1], [0, 0], [0, 1]]];
+  const sealOf = (key, f) => { let v = seals.get(key); if (!v) { if (seals.size > 160) seals.clear(); seals.set(key, (v = f())); } return v; };
+  const sealRing = (N, f, el) => { const p = new G.Pix.Pix(N, N), C = N / 2, r = N / 2 - 1, TAU = Math.PI * 2, col = el ? '#f0dcff' : '#d8f0ff', dim = el ? '#a878f4' : '#6aa8f4', put = (a, q, c) => p.set(C + Math.cos(a) * q - 0.5, C + Math.sin(a) * q - 0.5, c), n = N * 7;
+    for (let i = 0; i < n; i++) { const a = i / n * TAU; put(a, r, col); put(a, r - 1, i % 2 ? col : dim); put(a, r * 0.77, dim); }
+    for (let i = 0; i < 12; i++) { const a = (i + f / 24 * 4) / 12 * TAU, x = C + Math.cos(a) * r * 0.885, y = C + Math.sin(a) * r * 0.885; for (const [dx, dy] of SEALRUNE[i % 4]) p.set(x + dx - 0.5, y + dy - 0.5, col); }
+    const P = [0, 1, 2, 3, 4].map((i) => { const a = -Math.PI / 2 + i / 5 * TAU; return [C + Math.cos(a) * r * 0.76 - 0.5, C + Math.sin(a) * r * 0.76 - 0.5]; }); for (let i = 0; i < 5; i++) p.line(...P[i], ...P[(i + 2) % 5], dim);
+    return p.canvas(); };
+  const sealFire = (N, f) => { const p = new G.Pix.Pix(N, N), k = 60 / N, w0 = f / 12 * Math.PI * 2, ca = Math.cos(-0.72), sa = Math.sin(-0.72), L = FIRE.map(G.Pix.C), top = (v) => L[Math.round(v < 1 ? 1 : v > 6 ? 6 : v)];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = x * k - 25, Y = y * k - 35, u = X * ca + Y * sa, v = -X * sa + Y * ca, r = 12.5, q = Math.hypot(X, Y) / r; let val = -1; // (measured on a 60-wide sheet)
+      if (q <= 1) val = 1.6 + (1 - q) * 5.2 + 0.7 * Math.sin(Math.atan2(Y, X) * 3 + q * 5 - w0); // the ball, its fire swirling
+      if (u > 0) { const n = 34 + 3 * Math.sin(v * 0.9 + w0), t = u / n, w = r * (1 - t) * (0.98 - 0.14 * Math.sin(u * 0.55 - w0 * 2)) + 1.5 * Math.sin(u * 0.8 + v - w0) * t; if (t < 1 && Math.abs(v) < w) val = Math.max(val, 1 + (1 - t) * 3.2 * (1 - Math.abs(v) / (w + 0.5)) + 0.6); } // its tail, streaming away
+      if (val >= 0) p.set(x, y, top(val)); }
+    p.outline('#3a0a10'); for (let i = 0; i < 7; i++) { const q = (f / 12 + i / 7) % 1; p.set((32 + i * 3 + q * 8) / k, (28 - i * 2.4 - q * 10 + (i % 3) * 5) / k, q < 0.5 ? '#ffee9a' : '#ff8a24'); } return p.canvas(); };
+  G.magicSeal = (c, cx, cy, d, t, el) => { const S = G.S || 1, dev = d * S, px = Math.max(1, Math.floor(dev / 60 + 0.3)), N = Math.max(24, Math.round(dev / px)), q = N * px / S, f = ((Math.floor(t * 10) % 12) + 12) % 12, g = ((Math.floor(t * 5) % 24) + 24) % 24, sm = c.imageSmoothingEnabled;
+    c.imageSmoothingEnabled = false; c.drawImage(sealOf(`r${N}|${g}|${el ? 1 : 0}`, () => sealRing(N, g, el)), cx - q / 2, cy - q / 2, q, q); c.drawImage(sealOf(`f${N}|${f}`, () => sealFire(N, f)), cx - q / 2, cy - q / 2, q, q); c.imageSmoothingEnabled = sm; };
   G.drawPack = (c, kind, x, y, w, h, t = 0, o = {}) => {
     if (o.sel) { c.save(); c.translate(Math.round(x), Math.round(y)); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(G.packPath(w, h)); c.restore(); }
     const rel = kind === 'relic', spell = kind === 'spell', el = !!o.elite, base = rel ? '#d89a18' : el ? (spell ? '#5a2aa8' : '#7a2290') : spell ? '#2c47b4' : '#b02c26', trim = rel ? '#fff3b4' : el ? (spell ? '#e8d0ff' : '#ffd86a') : spell ? '#bfe4ff' : '#f2c450', deep = sh(base, -0.6); // elite: royal purple
@@ -919,14 +937,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
       c.fillStyle = '#5a3408'; c.beginPath(); c.arc(cx, cy, r * 0.98, 0, 7); c.fill(); c.fillStyle = '#f0b830'; c.beginPath(); c.arc(cx, cy, r * 0.92, 0, 7); c.fill(); c.fillStyle = '#3a1c10'; c.beginPath(); c.arc(cx, cy, r * 0.76, 0, 7); c.fill();
       for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.39, q = Math.max(1, r * 0.09); c.fillStyle = '#fff6c0'; c.fillRect(cx + Math.cos(a) * r * 0.84 - q / 2, cy + Math.sin(a) * r * 0.84 - q / 2, q, q); }
       const ic = G.icons && G.icons.sr_dragoneye; if (ic) { const q = r * 1.3, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(ic, cx - q / 2, cy - q / 2, q, q); c.imageSmoothingEnabled = sm; }
-    } else if (spell) { // glowing rune circle
-      c.strokeStyle = trim; c.lineWidth = Math.max(0.8, r * 0.06);
-      c.beginPath(); c.arc(cx, cy, r, 0, 7); c.stroke(); c.beginPath(); c.arc(cx, cy, r * 0.72, 0, 7); c.stroke();
-      for (const off of [0, Math.PI / 4]) { c.beginPath(); for (let i = 0; i <= 4; i++) { const a = off + i * Math.PI / 2 + t * 0.3; const px = cx + Math.cos(a) * r * 0.72, py = cy + Math.sin(a) * r * 0.72; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); } // eight-point arcane star
-      c.beginPath(); c.arc(cx, cy, r * 0.36, 0, 7); c.stroke();
-      for (let i = 0; i < 10; i++) { const a = i * 0.628 - t * 0.5; c.fillStyle = trim; c.fillRect(cx + Math.cos(a) * r * 0.86 - 0.7, cy + Math.sin(a) * r * 0.86 - 0.7, 1.4, Math.max(1.4, r * 0.1)); }
-      if (G.Emblem) G.Emblem.draw(c, cx, cy + r * 0.04, r * 1.45, t, { spell: true, glow: false });
-      else { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(cx, cy, Math.max(1, r * 0.12), 0, 7); c.fill(); }
+    } else if (spell) { // a magic circle, and a great fireball bursting out of it
+      G.magicSeal(c, cx, cy, r * 2.26, t, el);
     } else if (G.Emblem) { // the Warcamp campfire emblem
       G.Emblem.draw(c, cx, cy + r * 0.05, r * 2.35, t, { glow: false });
     }

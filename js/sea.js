@@ -880,14 +880,26 @@
   //   it rests), at: [x, y] the grip from its feet or the crewman's shoulder, row: how high up its front edge (of its height),
   //   of: the layer whose end it is, armed: fish in its everyday picture, keep: its weapon is part of it,
   //   reach: how far its arm stretches (1: as drawn)
+  // Most creatures are painted anew for it (js/eight.js, p.hold 'rod': js/props.js G.Hold): both hands on the rod, the body going with the cast. What
+  // follows here is for those that have no hands to fish with: their jaws, a tendril, a crewman's own arm.
+  const NOHAND = /^(goblin_gyrocopter|goblin_blimp|goblin_cannon)$/, TRUNK = /^war_elephant$/; // (an elephant holds it in its trunk, flung up and lashed out as in its blow)
+  const CAST = { // hf, hy: the hand from its shoulder (ahead, up), in arm's lengths; an: the rod; ln: how far it leans; tw: turned, the near shoulder back
+    rest: { hf: 0.66, hy: -0.42, an: -0.86, ln: 0.02, tw: 0.12 }, back: { hf: -0.04, hy: 0.52, an: -2.35, ln: -0.13, tw: 0.4 }, fwd: { hf: 0.9, hy: -0.06, an: -0.34, ln: 0.2, tw: -0.12 },
+    wait: { hf: 0.64, hy: -0.38, an: -0.74, ln: 0.05, tw: 0.08 }, bite: { hf: 0.86, hy: -0.44, an: -0.42, ln: 0.15, tw: -0.02 }, reel: { hf: 0.64, hy: -0.2, an: -1.15, ln: -0.14, tw: 0.24 } };
+  // where its fists are in the picture, px from the feet
+  const fistsOf = (f) => { const g = f.grip, J = f.joints, rel = (p) => (p ? [p[0] - f.ax, p[1] - f.ay] : null); if (g && !Array.isArray(g) && g.R) return { R: g.R, L: g.L, r: g.r }; if (J && J.haF) return { R: J.haF, L: J.haB, r: 0 }; if (Array.isArray(g)) return { R: g, L: f.gripF, r: 0 }; if (f.handF) return { R: rel(f.hand), L: rel(f.handF), r: 0 }; return f.hand ? { R: f.hand[1] > 0 ? rel(f.hand) : f.hand, r: 0 } : null; };
+  const poseHold = (R, q) => { const e = (v, n) => Math.round((v || 0) * n) / n, hf = e(q.hf, 25), hy = e(q.hy, 25), an = e(q.an, 8), ln = e(q.ln, 25), tw = e(q.tw, 16); return { n: 'rod', k: 'rod', q: 0, x: 0, w: 1, h: 1, len: 20, one: R.one ? 1 : 0, R: [hf, -0.3 - 0.12 * Math.max(0, hf), hy], an, b: { lean: ln, tw, nod: ln > 0.1 ? 0.06 : 0 }, id: ['r', hf, hy, an, ln, tw].join() }; };
+  function picture(R, q, time) { const L = G.Eight.lives(R.spr), n = L ? L.idle : 24, p = { idle: 1, in: n, ii: L && time ? ((Math.floor((time + R.ph) / L.loop * n) % n) + n) % n : 0, unarmed: !R.trunk }; if (!R.trunk) p.hold = poseHold(R, q); else if (R.sw > 0.02 && R.sw < 0.98) { delete p.idle; delete p.ii; p.s = Math.round(R.sw * 26) / 26; p.k = Math.round(p.s * 8); } const f = G.Eight.frame(R.spr, R.tier, 'e', p, time ? time : undefined); if (f) R.last = f; return R.last; }
+  function ownRig(def, sp) { const spr = def.sprite; if (!spr || !G.Eight || !G.Eight.has(spr) || NOHAND.test(def.id)) return null; const R = { spr, tier: sp.tier || 1, own: 1, by: 'hands', sp, ph: Math.random() * 3, trunk: TRUNK.test(def.id), sw: 0 }; let f; try { f = picture(R, CAST.rest); } catch (e) { return null; } if (!f || !(f.hold || R.trunk) || !fistsOf(f)) return null;
+    R.size = (f.h || sp.h || f.ay) * (f.mount || R.trunk ? 0.6 : 1); R.len = Math.round(clamp(8 + R.size * 0.62, 13, 46)); R.fist = clamp((fistsOf(f).r || R.size * 0.045), 1.5, 5); R.K = {}; for (const k in CAST) R.K[k] = Object.assign({}, CAST[k]); return R; }
   const HOLD = {
     war_elephant: { by: 'trunk', armed: true }, hawk_riders: { by: 'arm', armed: true }, eagle_knight: { by: 'arm', armed: true },
-    goblin_cannon: { by: 'jaws', keep: true, of: 'weaponN' }, goblin_mech: { keep: true }, goblin_stomper: { keep: true }, // (down the cannon's muzzle; in the machine's own fist)
+    goblin_cannon: { by: 'crew', at: [-4, -58], l: 6 }, goblin_mech: { keep: true }, goblin_stomper: { keep: true }, // (the gunner's own arm over the rim; in the machine's own fist)
     goblin_gyrocopter: { by: 'crew', at: [6, -18], l: 5 }, goblin_blimp: { by: 'crew', at: [14, -26], l: 5, len: 20 },
     giant_spiders: { by: 'lash' }, spiderling: { by: 'lash' }, spider_queen: { by: 'lash' }, // spun to the knee of a front leg with their own silk
-    intellect_devourer: { by: 'lash' }, giant_scorpion: { by: 'jaws' }, glabrezu: { by: 'jaws', at: [31, -31] }, wyvern_rider: { by: 'jaws' }, // (the wyvern's jaws: its neck is in its rider's way)
+    intellect_devourer: { by: 'lash' }, giant_scorpion: { by: 'jaws' }, glabrezu: { by: 'jaws', at: [31, -31] },
     gibbering_mouther: { by: 'jaws', row: 0.42 },
-    flytrap: { by: 'jaws' }, strangler_vine: { by: 'jaws' }, prickleback: { by: 'jaws' }, gorgebloom: { by: 'jaws', row: 0.44 }, ent: { by: 'paw' },
+    flytrap: { by: 'jaws' }, strangler_vine: { by: 'jaws' }, gorgebloom: { by: 'jaws', row: 0.44 }, ent: { by: 'paw' },
     plague_bearer: { reach: 1.5 }, // (out past its beak)
   };
   const PUT_BY = /^(weapon|shield)[NF]$|^unseen/; // weapons and shields are put away for the day
@@ -955,7 +967,7 @@
   const RIGS = new Map();
   // everything a creature needs to fish: G.SeaRod.angler(card, sprite set)
   function angler(cd, sp) {
-    const def = (cd && G.UNITS[cd.id]) || {}, key = (def.id || '') + '|' + (def.sprite || '') + '|' + (sp.tier || 1); if (RIGS.has(key) && RIGS.get(key).sp === sp) return RIGS.get(key);
+    const def = (cd && G.UNITS[cd.id]) || {}, key = (def.id || '') + '|' + (def.sprite || '') + '|' + (sp.tier || 1); if (RIGS.has(key) && RIGS.get(key).sp === sp) return RIGS.get(key); { const own = ownRig(def, sp); if (own) { RIGS.set(key, own); return own; } }
     const O = HOLD[def.id] || {}, f = (!O.armed && sp.unarmed && sp.unarmed[0]) || sp.walk[0], size = sp.h || f.ay, ax = Math.round(f.ax), ay = Math.round(f.ay);
     const limb = O.by === 'trunk' ? 'trunk' : !O.by || O.by === 'arm' ? 'armN' : null; let R = lift(f, limb, O.keep), by = O.by, B = null;
     if (by === 'crew') { const [x, y] = O.at, l = O.l, sk = skin(R), dot = (u, v, k) => { const i = (Math.round(v) + ay) * R.w + Math.round(u) + ax; if (i >= 0 && i < R.arm.length) R.arm[i] = sk[k]; }; for (let v = -1; v <= l * 2 + 1; v++) for (let u = -1; u <= (v > l * 2 - 1.5 ? 1 : 0.5); u++) dot(x + u, y + v, u < 0 ? 0 : v > l * 2 - 1.5 ? 0 : 1); B = { J: [[x, y], [x, y + l], [x, y + l * 2]], fist: 1.5 }; }
@@ -999,8 +1011,8 @@
   const skin = (R) => { const cn = new Map(); for (const l of R.L) if (l.name === 'head') for (const v of l.px) if ((v >>> 24) > 110 && lum4(v) > 150) cn.set(v, (cn.get(v) || 0) + 1); const s = [...cn].sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => (e[0] | 0xff000000) >>> 0).sort((a, b) => lum4(b) - lum4(a)); return [s[0] || 0xff4ab06a, s[1] || s[0] || 0xff3a8a4a]; };
   // shoulder, elbow and hand for a pose (arms of more than two bones share out the bend)
   function reach(R, q) { const n = R.len2.length, P = [R.J[0].slice()]; for (let k = 0; k < n; k++) { const a = n < 2 ? q.b : mix(q.a, q.b, k / (n - 1)), p = P[k]; P.push([p[0] + Math.cos(a) * R.len2[k], p[1] + Math.sin(a) * R.len2[k]]); } return P; }
-  const blend = (p, q, k) => { const o = {}; for (const i of ['a', 'b', 'x', 'y', 'an', 'bow']) o[i] = mix(p[i] || 0, q[i] || 0, k); return o; };
-  const gripPt = (R, q) => { if (R.J) { const p = reach(R, q); return p[p.length - 1]; } return [R.at[0] + q.x * R.give, R.at[1] + q.y * R.give]; };
+  const blend = (p, q, k) => { const o = {}; for (const i of ['a', 'b', 'x', 'y', 'an', 'bow', 'hf', 'hy', 'ln', 'tw']) o[i] = mix(p[i] || 0, q[i] || 0, k); return o; };
+  const gripPt = (R, q) => { if (R.own) { const g = fistsOf(picture(R, q, R.time)).R; return [g[0], g[1]]; } if (R.J) { const p = reach(R, q); return p[p.length - 1]; } return [R.at[0] + q.x * R.give, R.at[1] + q.y * R.give]; };
   const rodEnd = (R, q) => { const [x, y] = gripPt(R, q); return [x + Math.cos(q.an) * R.len, y + Math.sin(q.an) * R.len + (q.bow || 0)]; };
   // the head giving with the rod: the picture pushed over near the grip, less and less with distance
   function pushed(R, dx, dy) {
@@ -1016,6 +1028,8 @@
   // an angler with its rod, its feet at (0, 0). Returns the rod's tip
   function drawAngler(c, R, q) {
     const [x, y] = gripPt(R, q);
+    if (R.own) { const f = R.last, r = R.fist, X = Math.round(-f.ax), Y = Math.round(-f.ay); c.drawImage(f.c, X, Y); const tip = drawRod(c, x, y, R.len, q.an, q.bow || 0, r);
+      for (let v = Math.floor(y - r); v <= y + r; v++) { const w = Math.sqrt(Math.max(0, r * r - (v + 0.5 - y) ** 2)), u0 = Math.round(x - w), n = Math.round(x + w) - u0; if (n > 0 && u0 - X >= 0 && v - Y >= 0) c.drawImage(f.c, u0 - X, v - Y, n, 1, u0, v, n, 1); } return tip; } // (its fingers over the grip)
     if (R.J) { c.drawImage(R.c, -R.ax, -R.ay); const k = Math.round(q.a * 50) + ',' + Math.round(q.b * 50); if (R.key !== k) { R.key = k; R.pic = bent(R, reach(R, q)); } const p = R.pic; c.drawImage(p.c, 0, 0, p.w, p.h, p.x, p.y, p.w, p.h);
       const tip = drawRod(c, x, y, R.len, q.an, q.bow || 0, R.fist);
       for (let v = Math.floor(y - R.fist); v <= y + R.fist; v++) for (let u = Math.floor(x - R.fist); u <= x + R.fist; u++) if (Math.hypot(u + 0.5 - x, v + 0.5 - y) <= R.fist) { const a = u - p.x, b = v - p.y, z = a >= 0 && b >= 0 && a < p.w && b < p.h ? p.px[b * p.w + a] : 0; if (z >>> 24) { c.fillStyle = `rgb(${z & 255},${(z >>> 8) & 255},${(z >>> 16) & 255})`; c.fillRect(u, v, 1, 1); } } // (its fingers close over the grip)
@@ -1024,7 +1038,7 @@
     return tip;
   }
   // how much room an angler takes from its feet: left, right (rod and all, in every pose), up, and how far out its tip gets
-  const reachBox = (R) => { let x0 = 0, x1 = 0, top = 0, tip = 0; for (let y = 0, i = 0; y < R.h; y++) for (let x = 0; x < R.w; x++, i++) if (R.solid[i]) { x0 = Math.min(x0, x - R.ax); x1 = Math.max(x1, x - R.ax); top = Math.max(top, R.ay - y); } for (const k in R.K) { const [x, y] = rodEnd(R, R.K[k]); tip = Math.max(tip, x); top = Math.max(top, -y); } return { x0, x1: Math.max(x1, tip), side: x1, top, tip }; };
+  const reachBox = (R) => { let x0 = 0, x1 = 0, top = 0, tip = 0; if (R.own) { const f = picture(R, R.K.rest); x0 = -f.ax * 0.9; x1 = (f.c.width - f.ax) * 0.8; top = f.ay; const side = x1; for (const k in R.K) { const [x, y] = rodEnd(R, R.K[k]); tip = Math.max(tip, x); top = Math.max(top, -y); } picture(R, R.K.rest); return { x0, x1: Math.max(x1, tip), side, top, tip }; } for (let y = 0, i = 0; y < R.h; y++) for (let x = 0; x < R.w; x++, i++) if (R.solid[i]) { x0 = Math.min(x0, x - R.ax); x1 = Math.max(x1, x - R.ax); top = Math.max(top, R.ay - y); } for (const k in R.K) { const [x, y] = rodEnd(R, R.K[k]); tip = Math.max(tip, x); top = Math.max(top, -y); } return { x0, x1: Math.max(x1, tip), side: x1, top, tip }; };
   G.SeaRod = { angler, drawAngler, drawRod, rodEnd, gripPt, blend, POSES, RIGS, HOLD };
   // ---- a message in a bottle: what the note says. All of them are seen before any comes round again ----
   const NOTES = [
@@ -1173,12 +1187,12 @@
     const cam = () => { const z = G.W / FW; return z; };
     // how each angler holds its rod right now (POSES): swung back with the arm drawn up, then whipped forward; a bite plucks
     // hand and tip down; reeling in, the rod is heaved up, bent under the catch, the hand giving with every pull
-    function want(a) { const K = a.g.K, C = cast && cast.a === a ? cast : null, l = a.g.len, sway = Math.sin(st0 * 1.3 + a.x) * 0.04; let q;
+    function want(a) { const K = a.g.K, C = cast && cast.a === a ? cast : null; a.g.sw = !C ? 0 : C.phase === 'cast' ? clamp(C.t / 0.6, 0, 1) * 0.62 : C.phase === 'wait' ? clamp(0.62 + C.t, 0, 1) : 0; const l = a.g.len, sway = Math.sin(st0 * 1.3 + a.x) * 0.04; let q;
       if (!C) { q = blend(K.rest, K.rest, 0); q.an += sway; q.bow = 1; return q; }
       if (C.phase === 'cast') { const k = clamp(C.t / 0.6, 0, 1); if (k < 0.45) { q = blend(K.rest, K.back, Math.sin(k / 0.45 * PI / 2)); q.bow = 2 * k / 0.45; } else { const e = 1 - Math.pow(1 - (k - 0.45) / 0.55, 3); q = blend(K.back, K.fwd, e); q.bow = -4 * (1 - e) - 1; } }
       else if (C.phase === 'wait') { q = blend(K.fwd, K.wait, G.ease(C.t * 1.6)); q.an += sway; q.bow = 1; }
       else if (C.phase === 'bite') { const p = Math.abs(Math.sin(C.t * 14)); q = blend(K.wait, K.bite, 0.25 + 0.75 * p); q.bow = l * (0.14 + 0.16 * p); }
-      else { const k = G.ease(C.t / 0.5), p = Math.sin(C.t * 17) * (1 - k * 0.6); q = blend(K.bite, K.reel, k); q.a += p * 0.07; q.b += p * 0.1; q.y += p * 0.35; q.bow = l * 0.28 * (1 - k * 0.55); }
+      else { const k = G.ease(C.t / 0.5), p = Math.sin(C.t * 17) * (1 - k * 0.6); q = blend(K.bite, K.reel, k); q.a += p * 0.07; q.b += p * 0.1; q.y += p * 0.35; q.hy += p * 0.05; q.hf -= p * 0.03; q.bow = l * 0.28 * (1 - k * 0.55); }
       return q; }
     const bobOf = (a) => Math.round(Math.sin(st0 * 1.5 + a.x) * 0.5);
     const rockOf = (a) => Math.round(a.q.x * (a.g.rock || 0));
@@ -1198,7 +1212,7 @@
         T.drawGround(c, time);
         const list = T.drawables(time);
         for (const a of anglers) list.push({ y: a.y, draw: (cc) => { // each angler leans on the rail, rod up, line in the water
-          const [tx, ty] = rodTip(a), C = cast && cast.a === a ? cast : null; cc.save(); cc.translate(a.x + rockOf(a), a.y + bobOf(a)); drawAngler(cc, a.g, a.q); cc.restore();
+          const [tx, ty] = rodTip(a), C = cast && cast.a === a ? cast : null; cc.save(); cc.translate(a.x + rockOf(a), a.y + bobOf(a)); a.g.time = time || 0.001; drawAngler(cc, a.g, a.q); cc.restore();
           let bx = Math.max(tx + 8, a.x + a.box.side + 3), by = 20; if (C) { if (C.phase === 'cast') { const k = Math.min(1, C.t / 0.6); const q = clamp((k - 0.5) * 2, 0, 1); bx = mix(tx, C.bx, q); by = mix(ty + 3, C.by, q) - Math.sin(q * PI) * 20; } else if (C.phase === 'reel' || C.phase === 'turtle') { bx = tx; by = ty; } else { bx = C.bx; by = C.by + (C.phase === 'bite' ? 2 + Math.sin(C.t * 30) * 1.5 : Math.sin(time * 3) * 0.8); } }
           if (!C || C.phase !== 'turtle') { cc.strokeStyle = 'rgba(240,240,240,0.7)'; cc.lineWidth = 0.6; cc.beginPath(); cc.moveTo(tx, ty); cc.quadraticCurveTo((tx + bx) / 2, Math.max(ty, by) + (C && C.phase === 'bite' ? 0 : 6), bx, by); cc.stroke();
             if (!C || C.phase !== 'reel') { cc.fillStyle = '#e83a2a'; cc.fillRect(Math.round(bx) - 1, Math.round(by) - 2, 3, 2); cc.fillStyle = '#ffffff'; cc.fillRect(Math.round(bx) - 1, Math.round(by), 3, 1); } }

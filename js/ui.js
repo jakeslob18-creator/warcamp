@@ -548,6 +548,16 @@ G.drawVelvet = (c, x, y, w, h) => {
   if (t && Math.abs(t.b) < 1e-4 && Math.abs(t.c) < 1e-4 && Math.abs(t.a - VELVET.K) < 0.01 && Math.abs(t.d - VELVET.K) < 0.01) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cv, Math.round(t.a * x + t.e), Math.round(t.d * y + t.f)); c.restore(); }
   else { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(cv, x, y, w, h); c.imageSmoothingEnabled = sm; }
 };
+// a small engraved brass plate on the box's rail. right: false, x is its left end; true, its right end; 'mid', its middle (never past maxR)
+G.brassPlate = (c, txt, x, py, right, maxR = G.W - 21) => {
+  c.font = `700 7.5px ${G.FONT_H || G.FONT}`; const w = Math.ceil(c.measureText(txt).width) + 13, h = 9; let px0 = right === 'mid' ? Math.min(maxR - w, x - w / 2) : right ? x - w : x; px0 = Math.round(Math.max(21, Math.min(G.W - 21 - w, px0)));
+  if (G._handPlates) G._handPlates.push({ x: px0, y: py, w, h, txt }); c.fillStyle = '#1a0e04'; c.fillRect(px0 - 1, py - 1, w + 2, h + 2);
+  const bg = c.createLinearGradient(0, py, 0, py + h); bg.addColorStop(0, '#fff0b0'); bg.addColorStop(0.4, '#d8a838'); bg.addColorStop(1, '#7a5418'); c.fillStyle = bg; c.fillRect(px0, py, w, h);
+  c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(px0 + 0.5, py + 0.5, w - 1, 0.6);
+  for (const rx of [px0 + 2.5, px0 + w - 2.5]) { c.fillStyle = '#5a3a10'; c.beginPath(); c.arc(rx, py + h / 2, 1.2, 0, 7); c.fill(); c.fillStyle = '#ffe8a0'; c.fillRect(rx - 0.6, py + h / 2 - 0.9, 0.7, 0.7); }
+  G.txt(c, txt, px0 + w / 2, py + h / 2 + 1, 'rgba(255,240,190,0.55)', 7.5, 'center', false, true); // the engraving's lit lower lip
+  G.txt(c, txt, px0 + w / 2, py + h / 2 + 0.5, '#2a1606', 7.5, 'center', false, true);
+};
 G.HAND_W = 50; G.HAND_H = 70; // at scale 1; the hand's cards are a little larger than that on every screen (they grow upward, the box with them)
 G.handK = () => { const k = G.CARD_K || 1; return k > 1 ? k + 0.06 : 1.1; };
 G.drawHandStrip = (c, t, y, opts = {}) => {
@@ -583,18 +593,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
   }
   G.drawVelvet(c, 0, y - 10, G.W, Math.ceil(G.H - y + 10)); // the collection box
   { // a brass plate on the box's top rail over each section: how many of its slots are taken (amber one short of full, red when full)
-    const plate = (txt, n, max, x, right) => {
-      c.font = `700 7.5px ${G.FONT_H || G.FONT}`; const w = Math.ceil(c.measureText(txt).width) + 13, h = 9, py = y - 12.5; // (on the rail: clear of the Sell button above, and of most of the cards' top gems below)
-      let px0 = right === 'mid' ? Math.min(R0 - w, x - w / 2) : right ? x - w : x; px0 = Math.round(Math.max(21, Math.min(G.W - 21 - w, px0))); // ('mid': centred over the section, never past its right end) G._handPlates.push({ x: px0, y: py, w, h, txt });
-      const st = 0; // (the plate stays plain gold however full you are: the count says it)
-      c.fillStyle = '#1a0e04'; c.fillRect(px0 - 1, py - 1, w + 2, h + 2);
-      const bg = c.createLinearGradient(0, py, 0, py + h); bg.addColorStop(0, '#fff0b0'); bg.addColorStop(0.4, '#d8a838'); bg.addColorStop(1, '#7a5418'); c.fillStyle = bg; c.fillRect(px0, py, w, h);
-      if (st) { c.fillStyle = st === 2 ? '#8a1a14' : '#9a5a0a'; c.fillRect(px0 + 5, py + 1.2, w - 10, h - 2.4); } // an enamel inlay when (nearly) full
-      c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(px0 + 0.5, py + 0.5, w - 1, 0.6);
-      for (const rx of [px0 + 2.5, px0 + w - 2.5]) { c.fillStyle = '#5a3a10'; c.beginPath(); c.arc(rx, py + h / 2, 1.2, 0, 7); c.fill(); c.fillStyle = '#ffe8a0'; c.fillRect(rx - 0.6, py + h / 2 - 0.9, 0.7, 0.7); }
-      if (!st) G.txt(c, txt, px0 + w / 2, py + h / 2 + 1, 'rgba(255,240,190,0.55)', 7.5, 'center', false, true); // the engraving's lit lower lip
-      G.txt(c, txt, px0 + w / 2, py + h / 2 + 0.5, st === 2 ? '#ffd8c0' : st === 1 ? '#fff0c8' : '#2a1606', 7.5, 'center', false, true);
-    };
+    const plate = (txt, n, max, x, right) => G.brassPlate(c, txt, x, y - 12.5, right, R0); // (on the rail: clear of the Sell button above, and of most of the cards' top gems below)
     const uMax = RN.unitMax ? RN.unitMax() : 10, sMax = RN.spellMax ? RN.spellMax() : 3; G._handPlates = []; // (kept for layout checks)
     plate(`UNITS ${nU}/${uMax}`, nU, uMax, xU + 13, false);
     plate(`SPELLS ${nS}/${sMax}`, nS, sMax, nS ? xS + wS / 2 : R0 - cw / 2, 'mid'); // (centred over the spells)
@@ -735,7 +734,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.55', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.56', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -745,7 +744,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.55', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.56', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -1093,6 +1092,15 @@ G.midBlock = (c, fn, h = 360) => {
   try { fn(); } finally { c.restore(); G.hit = h0; G.over = o0; G.H = H0; }
 };
 
+// the same, any number of px down (hits and hovers with it)
+G.shiftBlock = (c, dy, fn) => { if (!dy) return fn(); const h0 = G.hit, o0 = G.over; G.hit = (x, y, w, hh, o) => h0(x, y + dy, w, hh, o); G.over = (x, y, w, hh) => o0(x, y + dy, w, hh);
+  c.save(); c.translate(0, dy); try { fn(); } finally { c.restore(); G.hit = h0; G.over = o0; } };
+// where a scene built round a chest stands: DN px down its 360-tall block, so the chest is in the middle of the screen, not at its top. What comes
+// out of it may need the room: low, the lowest thing drawn at no drop (px); strip, the hand is up at the foot. Then it slides up just as far as it must.
+G.sceneDrop = (DN) => { let v = null; return (strip, low) => { const mid = Math.max(0, Math.round((G.H - 360) / 2)), foot = strip ? G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H) - 16 : mid + 352, want = Math.max(0, Math.min(DN, foot - mid - low));
+  v = v == null ? want : v + (want - v) * Math.min(1, (G.dt || 0.016) * 9); if (Math.abs(want - v) < 0.6) v = want; return Math.round(v); }; };
+G.dropTitle = (d) => Math.round(d * 0.35); // (its title comes down a little with it)
+
 // ---------- treasure event ----------
 G.EventScene = (o = {}) => {
   G.townMusic();
@@ -1101,19 +1109,25 @@ G.EventScene = (o = {}) => {
   const full = () => open && !taken && (ev.type === 'scroll' || ev.type === 'card') && (ev.type === 'scroll' ? ev.options : [ev.card]).every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd)));
   const mst = o.mimic && G.Mimic ? { open: false, ot: 0 } : null; // the chest is a mimic: js/mimic.js draws it and springs the fight
   const back = () => G.go(G.MapScene());
+  const drop = G.sceneDrop(56); let D = 0; // (D: how far down the chest stands just now)
   return {
     evState: () => ({ ev, open }),
     update(dt) { if (open) ot += dt; if (mst && mst.open) mst.ot += dt; },
     draw(c, t) {
+      D = drop(!mst && full(), !open || mst ? 262 : ev.type === 'scroll' || ev.type === 'card' ? (full() ? 262 : 330) : 280);
       if (G.envBackdrop) G.envBackdrop(c, t, 'cache:' + RN.s.node); else { const B = G.BIOMES[RN.s.stage]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); } // (the land you're in, dimmed)
-      const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 30, 5, G.W / 2, G.H / 2 - 30, 260); gr.addColorStop(0, 'rgba(255,210,120,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
+      const gy = G.H / 2 - 60 + D, gr = c.createRadialGradient(G.W / 2, gy, 5, G.W / 2, gy, 260); gr.addColorStop(0, 'rgba(255,210,120,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
       G.midBlock(c, () => this.body(c, t));
       if (!mst && full()) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); // your spells (or units) are full: sell one here to make room
     },
     body(c, t) {
-      if (mst) return G.Mimic.chestBody(c, t, mst);
-      G.txt(c, 'Abandoned Supply Cache', G.W / 2, 26, '#fff', 18, 'center', true, true);
-      const F = full(), sh = !open ? Math.sin(t * 8) * 0.8 : 0;
+      if (mst) return G.Mimic.chestBody(c, t, mst, D);
+      G.txt(c, 'Abandoned Supply Cache', G.W / 2, 26 + G.dropTitle(D), '#fff', 18, 'center', true, true);
+      const F = full(); if (open && F && (ev.type === 'scroll' || ev.type === 'card')) G.button(c, 'Leave it', G.W - 118, 8, 106, 26, '#7a4a3a', back, { size: 12 }); // (the hand strip is up: Leave goes to the top corner)
+      G.shiftBlock(c, D, () => this.inside(c, t, F));
+    },
+    inside(c, t, F) {
+      const sh = !open ? Math.sin(t * 8) * 0.8 : 0;
       // the same chest the treasure screens open (js/treasure.js); while the hand strip is up everything sits higher and smaller
       if (G.drawSupplies) G.drawSupplies(c, G.W / 2, F ? 96 : 140, F ? 3 : 4); // (the crates, sacks and barrels it was left with)
       if (G.drawTreasureChest) G.drawTreasureChest(c, 0, G.W / 2, F ? 96 : 140, F ? 3 : 4, open ? Math.min(1, ot * 3) : 0, sh);
@@ -1130,8 +1144,7 @@ G.EventScene = (o = {}) => {
         opts.forEach((cd, i) => { const x = G.W / 2 - (opts.length * 80) / 2 + i * 80 + 4, y = cy; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = cd; G.Sfx.play('cardSelect'); } }); });
         if (pick) G.button(c, 'Take', G.W / 2 - 55, by, 110, 26, '#3d8b4a', () => { const r = RN.addCard(pick); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); return; } taken = true; G.handSel = null; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 13 });
-        if (F) G.button(c, 'Leave it', G.W - 118, 8, 106, 26, '#7a4a3a', back, { size: 12 }); // (the hand strip is up: Leave goes to the top corner)
-        else G.button(c, 'Leave it', G.W - 132, by, 110, 26, '#7a4a3a', back, { size: 12 });
+        if (!F) G.button(c, 'Leave it', G.W - 132, by, 110, 26, '#7a4a3a', back, { size: 12 });
       }
     },
   };
@@ -1142,10 +1155,10 @@ G.StageClearScene = () => {
   // everything shown is fixed when the screen opens: 'March on' moves the run to the next stage at once, and this screen
   // keeps drawing through the fade-out (it used to flash the stage after next); one tap only
   const old = RN.teamMax(), st0 = RN.s.stage, last = st0 >= G.BIOMES.length - 1; let marched = false, hof = null; // hof: the Hall of Fame (js/runend.js)
-  // a Prismatic gem: always in the hoard of a boss that ends a world (1-3 and 2-3), 1 in 20 from the others (fixed per run and
-  // stage, so a reload can't reroll it; given once)
-  const prism = !last && (st0 % 3 === 2 || RN.hashRoll(st0 + 101) < 0.05);
-  if (prism && RN.s.stageGem !== st0) { RN.s.stageGem = st0; RN.s.gems.push('prismatic'); RN.save(); setTimeout(() => G.Sfx.play('gem'), 450); }
+  // the Prismatic gem of a boss that ends a world lies in its strongbox (js/fortchest.js: s.stageGem). Only a run saved between the two
+  // before that was so still gets it here
+  const prism = !last && st0 % 3 === 2 && RN.s.stageGem !== st0;
+  if (prism) { RN.s.stageGem = st0; RN.s.gems.push('prismatic'); RN.save(); setTimeout(() => G.Sfx.play('gem'), 450); }
   G.setMusic(last ? 'town1' : 'town' + G.world());
   const go = () => { if (marched) return; marched = true; RN.s.stage = st0 + 1; RN.s.bossCleared = false; RN.s.inBattle = null; RN.genMap(); RN.newShop(false); RN.s.afterShop = 'map'; RN.save(); if (G.Sea && G.Sea.depart && G.Sea.depart()) return; /* sometimes the way on is by sea (js/sea.js) */ G.go(G.ShopScene()); };
   const page = last ? null : G.stageClearPage({ st0, old, next: old + G.teamSizeForStage(st0 + 1) - G.teamSizeForStage(st0), prism, go });

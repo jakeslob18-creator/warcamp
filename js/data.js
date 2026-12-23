@@ -131,7 +131,7 @@ G.RELICS = {
   quartermaster: { name: 'Quartermaster', grade: 'greater', from: 'token', desc: 'Everything the merchants sell costs 25% less, rounded down.', icon: 'sack' },
   trophynail:  { name: 'Trophy Nail', grade: 'lesser', desc: '+$1 after every won battle.', icon: 'x_nail' },
   trophies:    { name: 'Trophy Rack', grade: 'greater', from: 'trophynail', desc: '+$3 after every won battle.', icon: 'r_skull' },
-  shovel:      { name: "Gravedigger's Shovel", desc: '+$1 for every 4 enemies slain in a won battle (up to $4).', icon: 'x_shovel' },
+  shovel:      { name: "Gravedigger's Shovel", desc: '+$1 for every enemy card you defeat in a won battle, up to $4. A whole squad counts as one card.', icon: 'x_shovel' },
   loupe:       { name: "Jeweler's Loupe", grade: 'lesser', desc: 'Your gems sell for the full price a merchant would ask, not half of it.', icon: 'x_loupe' },
   medal:       { name: "Veteran's Medal", desc: '1 in 5 new units you buy at a merchant arrives a tier higher.', icon: 'x_medal' },
   bigpacks:    { name: 'Overstuffed Packs', desc: 'Packs show one extra card.', icon: 'pack' },
@@ -143,7 +143,7 @@ G.RELICS = {
   pennant:     { name: 'Field Pennant', grade: 'lesser', desc: '+1 team size.', icon: 'x_pennant' },
   banner:      { name: 'War Banner', grade: 'greater', from: 'pennant', desc: '+2 team size.', icon: 'r_banner' },
   bandolier:   { name: 'Bandolier', desc: '+1 spell slot.', icon: 'r_belt' },
-  echo:        { name: 'Echo Crystal', desc: 'The first spell you cast in each battle can be cast a second time.', icon: 'x_echo' },
+  echo:        { name: 'Echo Crystal', desc: 'The first spell you cast in each battle can be cast a second time, with less potency.', icon: 'x_echo' },
   // --- battle ---
   roughstone:  { name: 'Rough Whetstone', grade: 'lesser', desc: 'All your units deal +7% damage.', icon: 'x_rough' },
   whetstone:   { name: 'Whetstone', grade: 'greater', from: 'roughstone', desc: 'All your units deal +15% damage.', icon: 'r_stone' },
@@ -185,11 +185,11 @@ G.ARMOR = { knee: 50, cap: 90, soft: 60 }; // soft: how slowly the curve bends t
 G.armorPct = (a) => { const A = G.ARMOR; a = Math.max(0, a || 0); return a <= A.knee ? a : A.knee + (A.cap - A.knee) * (1 - Math.exp(-(a - A.knee) / A.soft)); };
 G.armorLabel = (a) => { a = Math.round(a); return a <= G.ARMOR.knee ? a + '%' : `${a} (${Math.round(G.armorPct(a))}%)`; }; // "35%", or "100 (73%)" past the knee
 // what a card takes of your team size: its unit's cost; a legendary takes two more with every tier up (6 / 8 / 10),
-// an epic one more at tier 3, a mythic 11.
+// an epic one more at tier 2 and 7 in all at tier 3, a mythic 10.
 // Money units (def.econ) stay at their own cost, and an enemy army's budget still counts the plain def.cost (js/run.js)
 G.costOf = (card) => { const d = card && G.UNITS[card.id]; return d ? G.costAt(d, card.tier || 1) : 0; };
-G.MYTHIC_TEAM = 10; G.LEGEND_STEP = 2;
-G.costAt = (d, tier) => (d.rarity === 'mythic' ? G.MYTHIC_TEAM : (d.cost || 0) + (d.rarity === 'legendary' && !d.econ && !d.enemyOnly ? G.LEGEND_STEP * Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'epic' && !d.econ && !d.enemyOnly && tier >= 3 ? 1 : 0));
+G.MYTHIC_TEAM = 10; G.LEGEND_STEP = 2; G.EPIC_T3 = 7;
+G.costAt = (d, tier) => (d.rarity === 'mythic' ? G.MYTHIC_TEAM : (d.cost || 0) + (d.rarity === 'legendary' && !d.econ && !d.enemyOnly ? G.LEGEND_STEP * Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'epic' && !d.econ && !d.enemyOnly && tier >= 2 ? (tier >= 3 ? Math.max(1, G.EPIC_T3 - (d.cost || 0)) : 1) : 0));
 G.tierStats = (def, tier) => {
   tier = Math.max(1, Math.min(3, tier || 1));
   const m = (def.tierMul && def.tierMul[tier - 1]) || [1, 1.6, 2.5][tier - 1];

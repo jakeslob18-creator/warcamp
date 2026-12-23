@@ -11,12 +11,12 @@
 //   G.FortChestScene()  the strongbox screen (G.resume sends a Continue here while one is waiting)
 (() => {
   const RN = G.Run;
-  // the table: about 4 in 10 a purse, 7 in 20 a gem (a step better each world), 1 in 4 a recruit at the normal odds
+  // the table: 9 in 20 a purse, 1 in 7 a gem (a step better each world; how often: js/run.js G.GEMS), 2 in 5 a recruit at the normal odds
   G.FORT_CHEST = {
-    gold: 0.40, gem: 0.35, // the rest: a unit card
+    gold: 0.45, gem: G.GEMS.fort, // the rest: a unit card
     purse: (w, R) => 5 + Math.floor(R() * 6) + 2 * w, // W1 $5-10 · W2 $7-12 · W3 $9-14 (a fortress pays $15 on top of the usual)
     gems: [[['common', 0.55], ['uncommon', 0.45]], [['uncommon', 0.55], ['rare', 0.45]], [['rare', 0.75], ['epic', 0.25]]],
-    boss: { purse: (w, R) => 8 + Math.floor(R() * 7) + 3 * w, // W1 $8-14 · W2 $11-17 · W3 $14-20
+    boss: { gem: G.GEMS.boss, purse: (w, R) => 8 + Math.floor(R() * 7) + 3 * w, // W1 $8-14 · W2 $11-17 · W3 $14-20
       gems: [[['uncommon', 0.6], ['rare', 0.4]], [['rare', 0.7], ['epic', 0.3]], [['rare', 0.4], ['epic', 0.6]]] }, // (its recruit: the better of two draws, never a common)
   };
   const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -25,6 +25,8 @@
     const s = RN.s, st = s.stage | 0, w = Math.max(0, Math.min(2, Math.floor(st / 3))), T = boss ? Object.assign({}, G.FORT_CHEST, G.FORT_CHEST.boss) : G.FORT_CHEST;
     const R = G.Art.rng((((s.seed | 0) >>> 0) ^ Math.imul(st + 1, 7919) ^ hash((boss ? 'boss:' : 'fort:') + s.node)) | 0); R(); R();
     const x = R(), out = { node: s.node, stage: st, opened: false }; if (boss) out.boss = true;
+    // the boss that ends a world always guards a Prismatic gem, over a purse; one in twenty of the others does too
+    if (boss && st < G.BIOMES.length - 1 && (st % 3 === 2 || (RN.hashRoll && RN.hashRoll(st + 101) < 0.05))) return Object.assign(out, { type: 'gem', rarity: 'prismatic', amount: T.purse(w, R) });
     if (x < T.gold) return Object.assign(out, { type: 'gold', amount: T.purse(w, R) });
     if (x < T.gold + T.gem) { let y = R(), r = T.gems[w][0][0]; for (const [id, p] of T.gems[w]) { if (y < p) { r = id; break; } y -= p; } return Object.assign(out, { type: 'gem', rarity: r }); }
     // a recruit: rarity at the normal shop odds (the clover counts), then any unit of it the player can own
@@ -57,29 +59,34 @@
     const s = RN.s, ch = s.fortChest;
     if (!ch) return G.MapScene();
     G.townMusic(); G.onSell = null; G.handSel = null;
-    let ot = ch.opened ? 9 : 0, pick = false, left = false;
+    let ot = ch.opened ? 9 : 0, pick = false, left = false, D0 = 0; const drop = G.sceneDrop(ch.tame ? 44 : 82); // (D0: how far down the box stands just now)
     const leave = () => { if (left) return; left = true; delete s.fortChest; G.handSel = null; if (ch.tame) { RN.save(); G.go(G.MapScene()); return; } if (ch.boss) { RN.save(); G.go(G.StageClearScene()); return; } RN.newShop(false); s.afterShop = 'map'; G.go(G.ShopScene()); }; // on to the merchant, as after any won battle
     const open = () => {
       if (ch.opened) return; ch.opened = true; ot = 0; G.Sfx.play('pack');
       if (ch.type === 'gold') { s.money += ch.amount; G.Sfx.play('coin'); setTimeout(() => G.Sfx.play('cashTotal'), 260); }
-      if (ch.type === 'gem') { s.gems.push(ch.rarity); setTimeout(() => G.Sfx.play('gem'), 200); }
+      if (ch.type === 'gem') { s.gems.push(ch.rarity); if (ch.rarity === 'prismatic') s.stageGem = ch.stage; if (ch.amount) { s.money += ch.amount; G.Sfx.play('coin'); } setTimeout(() => G.Sfx.play('gem'), 200); }
       RN.save(); // opened and paid in the same save: a reload shows the open box, never pays again
     };
     const full = () => ch.type === 'card' && !['ok', 'merge'].includes(RN.canAdd(ch.card));
     return {
       update(dt) { ot += dt; },
       draw(c, t) {
+        const strip = ch.opened && full(); D0 = drop(strip, !ch.opened ? 170 : ch.type === 'card' ? (ch.tame ? 200 : 256) : ch.boss ? 267 : 254);
         if (G.envBackdrop) G.envBackdrop(c, t, 'fort:' + s.node); else { const B = G.BIOMES[Math.min(G.BIOMES.length - 1, s.stage)]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }
         c.fillStyle = 'rgba(14,8,12,0.25)'; c.fillRect(0, 0, G.W, G.H); // dusk in the taken fort's yard
-        const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 60, 4, G.W / 2, G.H / 2 - 60, 200); gr.addColorStop(0, `rgba(255,200,110,${ch.opened ? 0.34 : 0.2})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
+        const gy = G.H / 2 - 84 + D0, gr = c.createRadialGradient(G.W / 2, gy, 4, G.W / 2, gy, 200); gr.addColorStop(0, `rgba(255,200,110,${ch.opened ? 0.34 : 0.2})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, t));
-        if (ch.opened && full()) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); // a full hand can sell a card to make room for the recruit
+        if (strip) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); // a full hand can sell a card to make room for the recruit
       },
       body(c, t) {
+        const cx = G.W / 2, ty = G.dropTitle(D0);
+        G.txt(c, ch.tame ? 'Tamed!' : ch.boss ? 'Boss Strongbox' : 'Fortress Strongbox', cx, (ch.boss ? 20 : 24) + ty, '#ffd23a', 18, 'center', true, true);
+        G.txt(c, ch.tame ? 'Your new beast waits while you make room in your army' : ch.boss ? 'What the fallen boss was guarding' : 'The fleeing garrison left something behind', cx, (ch.boss ? 39 : 44) + ty, '#e8d8b8', G.bodyPx(), 'center');
+        G.shiftBlock(c, D0, () => this.inside(c, t));
+      },
+      inside(c, t) {
         const cx = G.W / 2, D = ch.boss ? 13 : 0, by = 116 + D, S = 3, CS = ch.boss ? 3.5 : 3; // (the boss's box stands a little bigger, and all below it a little lower: D)
-        if (!ch.tame) { const W = art().wall, ww = 110 * S, wy = by - 28 * S + 10; c.save(); c.beginPath(); c.rect(0, 54, G.W, G.H); c.clip(); c.imageSmoothingEnabled = false; c.globalAlpha = 0.9; c.drawImage(W, Math.round(cx - ww / 2), wy, ww, 28 * S); c.restore(); } // (kept below the title lines)
-        G.txt(c, ch.tame ? 'Tamed!' : ch.boss ? 'Boss Strongbox' : 'Fortress Strongbox', cx, ch.boss ? 20 : 24, '#ffd23a', 18, 'center', true, true);
-        G.txt(c, ch.tame ? 'Your new beast waits while you make room in your army' : ch.boss ? 'What the fallen boss was guarding' : 'The fleeing garrison left something behind', cx, ch.boss ? 39 : 44, '#e8d8b8', G.bodyPx(), 'center');
+        if (!ch.tame) { const W = art().wall, ww = 110 * S, wy = by - 28 * S + 10; c.save(); c.beginPath(); c.rect(0, 30, G.W, G.H); c.clip(); c.imageSmoothingEnabled = false; c.globalAlpha = 0.9; c.drawImage(W, Math.round(cx - ww / 2), wy, ww, 28 * S); c.restore(); } // (kept below the title lines)
         if (!ch.opened) {
           G.drawTreasureChest(c, 1, cx, by, CS, 0, Math.sin(t * 9) * 1.2);
           G.txt(c, 'Tap to open', cx, by + 20, '#ffd23a', 13, 'center');
@@ -94,11 +101,13 @@
           G.txt(c, `+$${ch.amount} gold`, cx - 24, 146 + D, '#ffd23a', 18, 'left', true, true);
           G.button(c, 'Onward', cx - 55, 172 + D, 110, 26, '#3d8b4a', leave, { size: 13 });
         } else if (ch.type === 'gem') {
-          const gi = G.gemInfo(ch.rarity); G.drawGem(c, ch.rarity, cx - 16, 128 + D, 32, t);
-          G.hit(cx - 18, 126 + D, 36, 36, { info: { item: { type: 'gem', rarity: ch.rarity } } });
+          const gi = G.gemInfo(ch.rarity), pz = ch.rarity === 'prismatic', gs = pz ? 40 : 32, pop = Math.min(1, ot * 2.6), gy = Math.round(128 + D - (pz ? 6 : 0) - (1 - pop) * 14 + (pz ? Math.sin(t * 2.4) * 1.5 : 0));
+          if (pz && G.rays) G.rays(c, cx, gy + gs / 2, 46 * pop, t, '220,170,255'); G.drawGem(c, ch.rarity, cx - gs / 2, gy, gs, t);
+          G.hit(cx - 22, 120 + D, 44, 44, { info: { item: { type: 'gem', rarity: ch.rarity } } });
           G.txt(c, `${gi.name} Gemstone`, cx, 174 + D, gi.color, 14, 'center', true, true);
-          G.txt(c, 'Evolves one unit of that rarity a tier. Tap it in your hand to use.', cx, 190 + D, '#e0d8ea', G.bodyPx(), 'center');
-          G.button(c, 'Onward', cx - 55, 206 + D, 110, 26, '#3d8b4a', leave, { size: 13 });
+          G.txt(c, pz ? 'Evolves one unit or spell of any rarity a tier. Tap it in your hand to use.' : 'Evolves one unit or spell of that rarity a tier. Tap it in your hand to use.', cx, 190 + D, '#e0d8ea', G.bodyPx(), 'center');
+          if (ch.amount) { c.font = `700 14px ${G.FONT_H}`; const s2 = `+$${ch.amount} gold`, w2 = c.measureText(s2).width; c.drawImage(G.icons.coin, Math.round(cx - w2 / 2 - 11), 203 + D, 16, 16); G.txt(c, s2, cx + 10, 211 + D, '#ffd23a', 14, 'center', true, true); }
+          G.button(c, 'Onward', cx - 55, (ch.amount ? 228 : 206) + D, 110, 26, '#3d8b4a', leave, { size: 13 });
         } else {
           const cd = ch.card, x = Math.round(cx - 36), y = ch.tame ? 92 : 148 + Math.min(D, 3); // (picked, its lift and crest stay clear of the line)
           G.txt(c, ch.tame ? 'Sell a card below, then take it along' : 'A prisoner in the cells offers to join you', cx, ch.tame ? 66 : 126 + Math.min(D, 11), '#e0d8ea', G.bodyPx(), 'center');

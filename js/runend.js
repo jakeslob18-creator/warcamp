@@ -121,6 +121,7 @@
     c.fillStyle = g2; c.beginPath(); c.arc(0, 0, r * 0.6, 0, 7); c.fill();
     c.restore();
   }
+  G.rays = rays;
   function confetti(c, t, t0, n = 70) {
     const cols = ['#ffd23a', '#ff6a3a', '#3d8bff', '#4cc05a', '#ff7ad8', '#ffffff'], age = t - t0;
     for (let i = 0; i < n; i++) {

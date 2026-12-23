@@ -8,9 +8,12 @@
 (() => {
   const PM = [1, 1.6, 2.4], RM = [1, 1.1, 1.2], DM = [1, 1.25, 1.5];
   const rnd = Math.random, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), R0 = (v) => Math.round(v);
+  // An echo (the Echo Crystal's second cast, G.castEcho) does half of all a spell does: damage, healing, what it adds or takes away, its stuns.
+  // Its reach and how long it lasts stay. A summoning answers with a creature one rarity lower instead (a common one as ever). T.e: 1, or 0.5
+  let ECHO = 1; G.castEcho = (fn) => { ECHO = 0.5; try { return fn(); } finally { ECHO = 1; } };
   G.spellTier = (sp, tier) => {
-    const t = clamp(tier || 1, 1, 3);
-    return { t, p: (sp.power || 0) * (sp.pm || PM)[t - 1], r: sp.radius >= 200 ? sp.radius : (sp.radius || 0) * RM[t - 1], d: (sp.dur || 0) * DM[t - 1], n: sp.n ? sp.n[t - 1] : 0, v: sp.vals ? sp.vals[t - 1] : 0 };
+    const t = clamp(tier || 1, 1, 3), e = ECHO;
+    return { t, e, p: (sp.power || 0) * (sp.pm || PM)[t - 1] * e, r: sp.radius >= 200 ? sp.radius : (sp.radius || 0) * RM[t - 1], d: (sp.dur || 0) * DM[t - 1], n: sp.n ? sp.n[t - 1] : 0, v: sp.vals ? (sp.left ? 1 - (1 - sp.vals[t - 1]) * e : sp.vals[t - 1] * e) : 0 }; // (left: its value is what is left of a foe's speed)
   };
   G.spellLabel = (sp, tier) => (sp.lbl ? sp.lbl(G.spellTier(sp, tier)) : `DMG ${R0(G.spellTier(sp, tier).p)}`);
   G.spellText = (sp, tier) => (sp.txt ? sp.txt(G.spellTier(sp, tier)) : sp.desc);
@@ -85,8 +88,9 @@
     } });
     tick(api, () => { if (spawned) return false; if (api.B.time - t0 >= spawnAt) { spawned = true; onSpawn(); return false; } });
   }
+  const LOWER = { uncommon: 'common', rare: 'uncommon', epic: 'rare', legendary: 'epic' }; // (what an echo of a summoning calls)
   function summonSpell(api, x, y, T, sp) {
-    const pool = G.summonPool(sp.rarity); if (!pool.length) return;
+    const pool = G.summonPool((T.e < 1 && LOWER[sp.rarity]) || sp.rarity); if (!pool.length) return;
     const def = pool[(rnd() * pool.length) | 0], st = G.tierStats(def, T.t), n = Math.max(1, st.count), R = 24 + Math.min(14, n * 4) + (def.big ? 10 : 0);
     { const [, c1, c2] = CIRCLE[def.race] || CIRCLE.other; look('gate', api, x, y, T, { id: sp.id, R, at: 0.75, cols: [c1, c1, c2] }); }
     summonCircle(api, x, y, R, def.race, 0.75, () => {
@@ -109,17 +113,17 @@
   const S = {
     // --- the originals, now tiered ---
     heal: { kind: 'heal', bg: '#2f8a4a', icon: 'heart', lbl: (T) => `HEAL ${R0(T.p)}`, txt: (T) => `Heals allies in the circle for ${R0(T.p)} + ${R0(20 * (1 + 0.25 * (T.t - 1)))}% of their health.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0).filter((u) => near(u, x, y, T.r)); for (const u of us) api.heal(u, T.p + u.maxhp * 0.2 * (1 + 0.25 * (T.t - 1))); look('heal', api, x, y, T, us); api.S.play('heal'); } },
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0).filter((u) => near(u, x, y, T.r)); for (const u of us) api.heal(u, T.p + u.maxhp * 0.2 * T.e * (1 + 0.25 * (T.t - 1))); look('heal', api, x, y, T, us); api.S.play('heal'); } },
     lightning: { kind: 'dmg', bg: '#3a5ad8', icon: 'bolt', txt: (T) => `A bolt from above: ${R0(T.p)} damage in a small area. May set grass alight.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); look('lightning', api, x, y, T); burstAs(api, BOLT, x, y, T.r, T.p, { ignite: sp.ignite, knock: 20, type: 'lightning' }); api.S.play('zap'); } },
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); look('lightning', api, x, y, T); burstAs(api, BOLT, x, y, T.r, T.p, { ignite: sp.ignite * T.e, knock: 20, type: 'lightning' }); api.S.play('zap'); } },
     // War Drums: allies within earshot of the drums (the circle) fight harder; the circle grows with tier like other area spells
     drums: { kind: 'buff', bg: '#a8402a', icon: 'drum', radius: 60, vals: [0.4, 0.55, 0.7], card: () => 'ATTACK', lbl: (T) => `+${R0(T.v * 100)}% ATK`, txt: (T) => `Allies in the circle +${R0(T.v * 100)}% attack for ${(6 * DM[T.t - 1]).toFixed(1).replace('.0', '')}s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0).filter((u) => near(u, x, y, T.r)); for (const u of us) { u.buffs.push({ k: 'atk', v: 1 + T.v, t: 6 * DM[T.t - 1] }); api.FX.sparkle(u.x, u.y - 10, '#ff8a3a', 2); }
         look('drums', api, x, y, T, us); const t0 = api.B.time, beats = [0.12, 0.42, 0.72]; tick(api, () => { while (beats.length && api.B.time - t0 >= beats[0]) { beats.shift(); api.S.play('thud'); } return beats.length > 0; }); api.S.play('roar'); } },
     fireball: { kind: 'dmg', bg: '#d0561a', icon: 'flame', txt: (T) => `A big explosion: ${R0(T.p)} damage and everything in it catches fire.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), p = { kind: 'fireball', x: x - 80, y, z: 260, sx: x - 80, sy: y, sz: 260, tx: x, ty: y, tz: 0, t: 0, T: 0.6, arc: 0, aoe: T.r, dmg: T.p, ignite: sp.ignite, src: null, spin: 0 }; api.B.proj.push(p); look('fireball', api, x, y, T, p); api.S.play('whoosh'); } },
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), p = { kind: 'fireball', x: x - 80, y, z: 260, sx: x - 80, sy: y, sz: 260, tx: x, ty: y, tz: 0, t: 0, T: 0.6, arc: 0, aoe: T.r, dmg: T.p, ignite: sp.ignite * T.e, src: null, spin: 0 }; api.B.proj.push(p); look('fireball', api, x, y, T, p); api.S.play('whoosh'); } },
     meteor: { kind: 'dmg', bg: '#8a3a1a', icon: 'meteor', txt: (T) => `A meteor crashes down: ${R0(T.p)} damage, a burning blast and a smoking crater.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), p = { kind: 'meteor', x: x - 80, y, z: 260, sx: x - 80, sy: y, sz: 260, tx: x, ty: y, tz: 0, t: 0, T: 0.9, arc: 0, aoe: T.r, dmg: T.p, ignite: sp.ignite, crater: sp.crater, src: null, spin: 0 }; api.B.proj.push(p); look('meteor', api, x, y, T, p); api.S.play('whoosh'); } },
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), p = { kind: 'meteor', x: x - 80, y, z: 260, sx: x - 80, sy: y, sz: 260, tx: x, ty: y, tz: 0, t: 0, T: 0.9, arc: 0, aoe: T.r, dmg: T.p, ignite: (sp.ignite || 0) * T.e, crater: sp.crater, src: null, spin: 0 }; api.B.proj.push(p); look('meteor', api, x, y, T, p); api.S.play('whoosh'); } },
 
     // --- common ---
     lesser_summoning: { name: 'Lesser Summoning', rarity: 'common', kind: 'summon', radius: 26, bg: '#7a2a3a', lbl: (T) => `SUMMON T${T.t}`, card: () => 'SUMMON', txt: sumTxt('common'), cast: (api, x, y, t, sp) => summonSpell(api, x, y, G.spellTier(sp, t), sp) },
@@ -129,7 +133,7 @@
         look('stoneskin', api, x, y, T, us); api.S.play('clank'); } },
     haste: { name: 'Haste', rarity: 'common', kind: 'buff', radius: 55, bg: '#2a8a8a', vals: [0.4, 0.55, 0.7], dur: 5, col: '#9affea', card: () => 'SPEED', lbl: (T) => `+${R0(T.v * 100)}% SPEED`,
       txt: (T) => `Allies in the circle attack ${R0(T.v * 100)}% faster and move 25% faster for ${T.d.toFixed(1).replace('.0', '')}s.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0).filter((u) => near(u, x, y, T.r)); for (const u of us) { u.buffs.push({ k: 'aspd', v: 1 + T.v, t: T.d }, { k: 'spd', v: 1.25, t: T.d }); api.FX.sparkle(u.x, u.y - 8, '#9affea', 3); }
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0).filter((u) => near(u, x, y, T.r)); for (const u of us) { u.buffs.push({ k: 'aspd', v: 1 + T.v, t: T.d }, { k: 'spd', v: 1 + 0.25 * T.e, t: T.d }); api.FX.sparkle(u.x, u.y - 8, '#9affea', 3); }
         look('haste', api, x, y, T, us); api.S.play('whoosh'); } },
     ice_shards: { name: 'Ice Shards', rarity: 'common', kind: 'dmg', radius: 26, power: 22, bg: '#3a8ac8', col: '#bfe8ff', txt: (T) => `Shards of ice burst from the ground: ${R0(T.p)} damage and a chill (three chills freeze).`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); look('ice_shards', api, x, y, T); burstAs(api, COLD, x, y, T.r, T.p, { knock: 15, type: 'frost' });
@@ -153,7 +157,7 @@
         api.S.play('sizzle'); } },
     hex: { name: 'Hex of Weakness', rarity: 'uncommon', kind: 'debuff', radius: 45, vals: [0.3, 0.4, 0.5], dur: 6, bg: '#5a2a7a', card: () => 'WEAKEN', lbl: (T) => `-${R0(T.v * 100)}% ATK`,
       txt: (T) => `Enemies in the circle deal ${R0(T.v * 100)}% less damage and move 30% slower for ${T.d.toFixed(1).replace('.0', '')}s.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), vs = team(api, 1).filter((v) => near(v, x, y, T.r)); for (const v of vs) { v.buffs.push({ k: 'atk', v: 1 - T.v, t: T.d }, { k: 'spd', v: 0.7, t: T.d }); api.FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#c080ff', 3); }
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), vs = team(api, 1).filter((v) => near(v, x, y, T.r)); for (const v of vs) { v.buffs.push({ k: 'atk', v: 1 - T.v, t: T.d }, { k: 'spd', v: 1 - 0.3 * T.e, t: T.d }); api.FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#c080ff', 3); }
         look('hex', api, x, y, T, vs); api.S.play('zap'); } },
     regrowth: { name: 'Regrowth', rarity: 'uncommon', kind: 'heal', radius: 50, vals: [0.06, 0.09, 0.13], dur: 5, bg: '#3a9a4a', card: () => 'REGEN', lbl: (T) => `REGEN ${R0(T.v * 100)}%/s`,
       txt: (T) => `Allies in the circle regenerate ${R0(T.v * 100)}% of their health every second for ${(5).toFixed(0)}s.`,
@@ -181,12 +185,12 @@
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0); look('battle_hymn', api, x, y, T, us); for (const u of us) { u.buffs.push({ k: 'atk', v: 1 + T.v, t: 7 }, { k: 'armor', v: R0(T.v * 40), t: 7 }); api.FX.sparkle(u.x, u.y - u.spr.h * 0.7, '#ffd23a', 3); } api.S.play('horn'); } },
     holy_nova: { name: 'Holy Nova', rarity: 'rare', kind: 'heal', radius: 45, power: 30, bg: '#c8a030', col: '#fff0a0', lbl: (T) => `±${R0(T.p)}`, card: (T) => `NOVA ${R0(T.p)}`,
       txt: (T) => `A burst of holy light: allies inside heal ${R0(T.p)} + 10% of their health, enemies inside take ${R0(T.p)} radiant damage.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = api.units.filter((u) => u.alive && !u.gone && near(u, x, y, T.r)); look('holy_nova', api, x, y, T, us); for (const u of us) { if (!u.alive || u.gone) continue; if (u.team === 0) api.heal(u, T.p + u.maxhp * 0.1); else api.damage(null, u, T.p, { type: 'radiant' }); }
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = api.units.filter((u) => u.alive && !u.gone && near(u, x, y, T.r)); look('holy_nova', api, x, y, T, us); for (const u of us) { if (!u.alive || u.gone) continue; if (u.team === 0) api.heal(u, T.p + u.maxhp * 0.1 * T.e); else api.damage(null, u, T.p, { type: 'radiant' }); }
         api.S.play('heal'); } },
 
     // --- epic ---
     pact_pit: { name: 'Pact of the Pit', rarity: 'epic', kind: 'summon', radius: 32, bg: '#6a0a0a', lbl: (T) => `SUMMON T${T.t}`, card: () => 'SUMMON', txt: sumTxt('epic'), cast: (api, x, y, t, sp) => summonSpell(api, x, y, G.spellTier(sp, t), sp) },
-    time_warp: { name: 'Time Warp', rarity: 'epic', kind: 'debuff', radius: 55, vals: [0.5, 0.45, 0.4], dur: 5, bg: '#3a6a8a', col: '#a0e0ff', card: () => 'SLOW', lbl: (T) => `SLOW ${R0((1 - T.v) * 100)}%`,
+    time_warp: { name: 'Time Warp', rarity: 'epic', kind: 'debuff', radius: 55, vals: [0.5, 0.45, 0.4], left: 1, dur: 5, bg: '#3a6a8a', col: '#a0e0ff', card: () => 'SLOW', lbl: (T) => `SLOW ${R0((1 - T.v) * 100)}%`,
       txt: (T) => `Time crawls inside the circle: enemies move and attack ${R0((1 - T.v) * 100)}% slower for ${T.d.toFixed(1).replace('.0', '')}s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), vs = team(api, 1).filter((v) => near(v, x, y, T.r)); for (const v of vs) { v.buffs.push({ k: 'spd', v: T.v, t: T.d }, { k: 'aspd', v: T.v, t: T.d }); api.FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#a0e0ff', 2); }
         look('time_warp', api, x, y, T, vs);
@@ -195,7 +199,7 @@
       txt: (T) => `${T.n} fireballs rain over the area, each ${R0(T.p)} damage in a small blast, setting the ground alight.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t);
         const balls = []; for (let i = 0; i < T.n; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * T.r, tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d * 0.55, dl = i * 0.16;
-          balls.push({ kind: 'fireball', x: tx - 70, y: ty, z: 240, sx: tx - 70, sy: ty, sz: 240, tx, ty, tz: 0, t: -dl, T: 0.55, arc: 0, aoe: 18, dmg: T.p, ignite: sp.ignite, src: null, spin: 0 }); } api.B.proj.push(...balls); look('firestorm', api, x, y, T, balls); api.S.play('whoosh'); } },
+          balls.push({ kind: 'fireball', x: tx - 70, y: ty, z: 240, sx: tx - 70, sy: ty, sz: 240, tx, ty, tz: 0, t: -dl, T: 0.55, arc: 0, aoe: 18, dmg: T.p, ignite: sp.ignite * T.e, src: null, spin: 0 }); } api.B.proj.push(...balls); look('firestorm', api, x, y, T, balls); api.S.play('whoosh'); } },
     vortex: { name: 'Vortex', rarity: 'epic', kind: 'dmg', radius: 70, power: 45, bg: '#4a2a8a', col: '#d8b0ff',
       txt: (T) => `A vortex drags every enemy within reach toward its eye for a moment, then implodes for ${R0(T.p)} damage.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); let a = 0; const DUR = 1.2;
@@ -211,7 +215,7 @@
       txt: (T) => `A pillar of holy light falls: ${R0(T.p)} radiant damage and a ${T.v}s stun to enemies under it; allies under it heal 25%.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; let hit = false; const lit = []; look('judgment', api, x, y, T, lit); api.S.play('heal');
         tick(api, () => { if (hit) return false; if (api.B.time - t0 < 0.6) return true; hit = true; api.B.shake = Math.max(api.B.shake || 0, 6);
-          for (const u of api.units) if (u.alive && !u.gone && near(u, x, y, T.r)) { lit.push(u); if (u.team === 0) api.heal(u, u.maxhp * 0.25); else { api.damage(null, u, T.p, { type: 'radiant', knock: 30 }); if (u.alive) api.stun(u, T.v); } }
+          for (const u of api.units) if (u.alive && !u.gone && near(u, x, y, T.r)) { lit.push(u); if (u.team === 0) api.heal(u, u.maxhp * 0.25 * T.e); else { api.damage(null, u, T.p, { type: 'radiant', knock: 30 }); if (u.alive) api.stun(u, T.v); } }
           for (let i = 0; i < 16; i++) api.FX.sparkle(x + (rnd() - 0.5) * T.r * 2, y + (rnd() - 0.5) * T.r * 0.6, '#fff6c0', 1); api.S.play('boom'); api.S.play('zap'); return false; }); } },
   };
   for (const id in S) { const sp = G.SPELLS[id] || (G.SPELLS[id] = { id }); Object.assign(sp, S[id]); sp.id = id; } // the originals keep name / rarity / power / radius from data.js

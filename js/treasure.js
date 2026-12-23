@@ -63,9 +63,9 @@
       if (d < d1) { d2 = d1; d1 = d; id = hsh(X, Y, s + 2); px = qx; py = qy; } else if (d < d2) d2 = d; }
     return { e: Math.sqrt(d2) - Math.sqrt(d1), id, dx: x - px, dy: y - py }; };
   const ramp = (P, v) => { v = Math.max(0, Math.min(1, v)); const a = v < 0.5 ? P[0] : P[1], b = v < 0.5 ? P[1] : P[2], k = v < 0.5 ? v * 2 : v * 2 - 1; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
-  const BGC = {};
+  const BGC = {}, DN = 56; // (DN: how far down its 360-tall block the chests stand, and the wall and floor behind them with them: js/ui.js G.sceneDrop)
   const buildBG = (kind, st) => {
-    const W = G.W, H = G.H, w = Math.ceil(W / 2) + 1, h = Math.ceil(H / 2) + 1, oy = Math.max(0, Math.round((H - 360) / 2)) / 2; // (half-res; oy: the 360-tall layout's top)
+    const W = G.W, H = G.H, w = Math.ceil(W / 2) + 1, h = Math.ceil(H / 2) + 1, oy = (Math.max(0, Math.round((H - 360) / 2)) + DN) / 2; // (half-res; oy: the 360-tall layout's top, and DN)
     const Lk = LOOKS[st] || LOOKS[0], trove = kind === 'trove', mason = trove && Lk.mason, has = (d) => Lk.dress.includes(d), S0 = 911 + st * 131 + (trove ? 7 : 0);
     const R = G.Art.rng(S0 + w * 3 + h * 7), rr = (a, b) => a + R() * (b - a);
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), img = g.createImageData(w, h), D = img.data;
@@ -180,11 +180,11 @@
     return { cv, oy: oy * 2, torches: trove ? [[cx - pil, oy + 30], [cx + pil, oy + 30]].map(([x, y]) => [x * 2, y * 2]) : [], shaft: trove ? null : [cx * 2, (oy + 78) * 2],
       sparks: has('embers') || has('lava'), light: LC };
   };
-  G.treasureBackdrop = (c, tm, kind) => {
+  G.treasureBackdrop = (c, tm, kind, up = 0) => { // (up: how far it has slid up with its chest, px)
     const st = Math.min(G.BIOMES.length - 1, (RN.s && RN.s.stage) | 0), k = `${kind}:${st}:${G.W}x${G.H}`;
     let B = BGC[k]; if (!B) { for (const kk in BGC) delete BGC[kk]; try { B = BGC[k] = buildBG(kind, st); } catch (e) { B = null; } }
     if (!B) { G.envBackdrop(c, tm, 'treasure'); return; }
-    c.save(); c.imageSmoothingEnabled = false; c.drawImage(B.cv, 0, 0, B.cv.width * 2, B.cv.height * 2);
+    c.save(); c.translate(0, -up); c.imageSmoothingEnabled = false; c.drawImage(B.cv, 0, 0, B.cv.width * 2, B.cv.height * 2);
     const [lr, lg, lb] = B.light;
     for (const [x, y] of B.torches) { const f = 0.85 + Math.sin(tm * 11 + x) * 0.08 + Math.sin(tm * 17.3 + y) * 0.06; // the torch flames, live
       c.globalCompositeOperation = 'lighter'; const gr = c.createRadialGradient(x, y, 2, x, y, 70 * f); gr.addColorStop(0, `rgba(${lr},${lg},${lb},${0.34 * f})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x - 72, y - 72, 144, 144);
@@ -217,18 +217,19 @@
     while (out.length < n && g++ < 60) { let r = rollRar(R, mode), k = G.RAR[r].idx, pool = unitPool(r); while (!pool.length && k > 0) pool = unitPool(G.RARITIES[--k].id);
       const d = pool[Math.floor(R() * pool.length)]; if (d && !out.some((o) => o.id === d.id)) out.push({ id: d.id, kind: 'unit', tier: 1 }); }
     return out; };
+  const rollSpells = (R, n) => { const out = []; let g = 0; while (out.length < n && g++ < 60) { const r = rollRar(R, 'special'), pool = Object.values(G.SPELLS).filter((d) => d.rarity === r), d = pool[Math.floor(R() * pool.length)]; if (d && !out.some((o) => o.id === d.id)) out.push({ id: d.id, kind: 'spell', tier: 1 }); } return out; };
   const rollGem = (R, best, prism) => { if (R() < prism) return 'prismatic'; let r = rollRar(R); if (best) { const r2 = rollRar(R); if (G.RAR[r2].idx > G.RAR[r].idx) r = r2; } return r === 'mythic' ? 'legendary' : r; };
   function roll(node) {
     const s = RN.s, R = rngFor('treasure:' + node.id), kind = node.type === 'trove' ? 'trove' : R() < T.trove ? 'trove' : 'chest', w = world(), st = s.stage | 0, map = RN.has('treasuremap'); // (older saves may hold a 'trove' node)
     const t = { node: node.id, stage: st, kind, trap: R() < (RN.luck ? RN.luck(T.trap[kind], false) : T.trap[kind]), phase: 'closed', open: [], prizes: [], taken: false, paid: false };
     if (kind === 'chest') { // one modest prize
       const x = R();
-      if (x < 0.4) t.prizes.push({ type: 'gold', amount: 8 + Math.floor(R() * 6) + 2 * w + (map ? 6 : 0) });
-      else if (x < 0.72) t.prizes.push({ type: 'gem', rarity: rollGem(R, false, 0.06), extra: map ? 4 : 0 });
+      if (x < 0.48) t.prizes.push({ type: 'gold', amount: 8 + Math.floor(R() * 6) + 2 * w + (map ? 6 : 0) });
+      else if (x < 0.48 + G.GEMS.chest) t.prizes.push({ type: 'gem', rarity: rollGem(R, false, 0.06), extra: map ? 4 : 0 });
       else t.prizes.push({ type: 'cards', cards: rollUnits(R, 2), extra: map ? 4 : 0 });
     } else { // a trove: three chests, three prizes
       t.prizes.push({ type: 'gold', amount: 14 + Math.floor(R() * 9) + 3 * w + (map ? 6 : 0) });
-      t.prizes.push({ type: 'gem', rarity: rollGem(R, true, 0.1) });
+      if (R() < G.GEMS.trove) t.prizes.push({ type: 'gem', rarity: rollGem(R, true, 0.1) }); else t.prizes.push({ type: 'cards', cards: rollSpells(R, 3) }); // (a gem, or more often old scrolls: a spell to learn)
       t.prizes.push({ type: 'cards', cards: rollUnits(R, 3, 'special') });
       for (let i = 2; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [t.prizes[i], t.prizes[j]] = [t.prizes[j], t.prizes[i]]; } // which chest holds what
     }
@@ -470,7 +471,7 @@
     if (t.phase === 'fight') return G.BattleScene('mimic', node.col);
     if (t.phase === 'loot') return hoardScene();
     G.townMusic(); G.onSell = null; G.handSel = null;
-    const trove = t.kind === 'trove', n = trove ? 3 : 1, ot = [], sel = {}; let spring = null, left = false;
+    const trove = t.kind === 'trove', n = trove ? 3 : 1, ot = [], sel = {}; let spring = null, left = false, D = 0; const drop = G.sceneDrop(DN);
     for (let i = 0; i < n; i++) ot[i] = t.open[i] ? 9 : 0;
     const leave = () => { if (left) return; left = true; delete s.treasure; G.handSel = null; RN.save(); G.go(G.MapScene()); };
     const pay = (i) => { // a chest's prize: gold and gems the moment it opens; cards wait to be taken
@@ -491,16 +492,18 @@
     return {
       update(dt) { for (let i = 0; i < n; i++) ot[i] += dt; if (spring) spring.t += dt; },
       draw(c, tm) {
-        G.treasureBackdrop(c, tm, t.kind); // (its own nook / hoard chamber, dressed for the land)
+        const picking = !spring && t.prizes.some((P, i) => t.open[i] && full(P)); D = drop(picking, 264); // a full hand: the strip is up, to sell a card and make room
+        G.treasureBackdrop(c, tm, t.kind, DN - D); // (its own nook / hoard chamber, dressed for the land)
         const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 20, 5, G.W / 2, G.H / 2 - 20, 300); gr.addColorStop(0, `rgba(255,205,110,${trove ? 0.16 : 0.1})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, tm));
-        const picking = t.prizes.find((P, i) => t.open[i] && full(P)); if (picking && !spring) G.drawHandStrip(c, tm, G.H - 78, { noGems: true }); // a full hand can sell a card to make room
+        if (picking) G.drawHandStrip(c, tm, G.H - 78, { noGems: true });
       },
       body(c, tm) {
         const cx = G.W / 2;
         if (spring) return springBody(c, tm, cx);
-        G.txt(c, NAME[t.kind], cx, 24, '#ffd23a', 20, 'center', true, true);
-        G.txt(c, trove ? 'A heap of chests, half-buried in coin. Open them one by one.' : 'A chest, tucked away in a hidden hollow.', cx, 44, '#e8d8b8', G.bodyPx(), 'center');
+        const ty = G.dropTitle(D); G.txt(c, NAME[t.kind], cx, 24 + ty, '#ffd23a', 20, 'center', true, true);
+        G.txt(c, trove ? 'A heap of chests, half-buried in coin. Open them one by one.' : 'A chest, tucked away in a hidden hollow.', cx, 44 + ty, '#e8d8b8', G.bodyPx(), 'center');
+        G.shiftBlock(c, D, () => {
         if (trove) drawHoard(c, cx, 152, tm); // the trove's heap of coin
         for (let i = 0; i < n; i++) {
           const [dx, by] = spots[i], x = cx + dx, S = trove ? 3 : 4, im = trove ? i : 0;
@@ -510,11 +513,12 @@
           if (!o) { G.hit(x - 13 * S, by - 20 * S, 26 * S, 21 * S, { label: trove ? 'Open chest ' + (i + 1) : 'Open chest', click: () => open(i) }); continue; }
         }
         // the prizes go on top of everything: every chest and the coins spilled over their feet (cards were left under the gold)
-        for (let i = 0; i < n; i++) { if (!t.open[i]) continue; const [dx, by] = spots[i]; prizeBody(c, tm, i, cx + dx, by + 16); }
+        for (let i = 0; i < n; i++) { if (!t.open[i]) continue; const [dx, by] = spots[i], two = t.prizes.filter((P) => P.type === 'cards').length > 1 && t.prizes[i].type === 'cards'; prizeBody(c, tm, i, cx + (two ? Math.sign(dx) * 200 : dx), by + 16); } // (two picks of cards at once: further apart, so neither lies over the other)
         if (!t.open.some(Boolean)) G.txt(c, trove ? 'Tap a chest to open it' : 'Tap to open', cx, trove ? 188 : 172, '#ffd23a', 13, 'center');
+        });
         const picking = t.prizes.some((P, i) => t.open[i] && full(P)); // (the hand strip is up: Leave moves to the top corner, out of everyone's way)
         if (picking) G.button(c, allDone() ? 'Onward' : 'Leave', G.W - 118, 8, 106, 26, allDone() ? '#3d8b4a' : '#7a4a3a', leave, { size: 13 });
-        else G.button(c, allDone() ? 'Onward' : 'Leave', cx - 55, 292, 110, 26, allDone() ? '#3d8b4a' : '#7a4a3a', leave, { size: 13 }); // (well clear of a prize's Take button)
+        else G.button(c, allDone() ? 'Onward' : 'Leave', cx - 55, 326, 110, 26, allDone() ? '#3d8b4a' : '#7a4a3a', leave, { size: 13 }); // (well clear of a prize's Take button)
       },
     };
     function prizeBody(c, tm, i, x, y) {
@@ -524,7 +528,7 @@
       if (P.type === 'gem') { const gi = G.gemInfo(P.rarity); G.drawGem(c, P.rarity, x - 13, y - 4, 26, tm); G.hit(x - 14, y - 5, 28, 28, { info: { item: { type: 'gem', rarity: P.rarity } } });
         G.txt(c, gi.name, x, y + 30, gi.color, 11, 'center', true, true); if (P.extra) G.txt(c, `+$${P.extra}`, x, y + 44, '#ffd23a', 10, 'center'); return; }
       // cards: pick one (or leave them)
-      if (P.taken) { G.txt(c, 'Recruited!', x, y + 8, '#7dff8a', 12, 'center', true, true); return; }
+      if (P.taken) { G.txt(c, P.cards[0] && P.cards[0].kind === 'spell' ? 'Learned!' : 'Recruited!', x, y + 8, '#7dff8a', 12, 'center', true, true); return; }
       const cw = 58, chh = 80, gap = 6, x0 = x - (P.cards.length * (cw + gap) - gap) / 2;
       P.cards.forEach((cd, k) => { const cx = x0 + k * (cw + gap), cy = y - 6; G.drawCardFx(c, cd, cx, cy, cw, chh, { time: tm, sel: sel[i] === k });
         G.hit(cx, cy, cw, chh, { info: cd, click: () => { sel[i] = sel[i] === k ? null : k; G.Sfx.play('cardSelect'); } }); });
@@ -535,7 +539,8 @@
     // it was a trap: the chests shudder... and spring to life
     function springBody(c, tm, cx) {
       const r = spring.t, swarm = trove, S = trove ? 3 : 4;
-      if (r < 0.45) G.txt(c, NAME[t.kind], cx, 24, '#fff', 20, 'center', true, true);
+      if (r < 0.45) G.txt(c, NAME[t.kind], cx, 24 + G.dropTitle(D), '#fff', 20, 'center', true, true);
+      G.shiftBlock(c, D, () => {
       // each springs where it stood, as the chest it was (js/mimic.js drawJaws): the one you touched first, its fellows on its heels
       if (trove) drawHoard(c, cx, 152, tm);
       for (let i = 0; i < n; i++) { const [dx, by] = spots[i], q = r - 0.45 - (i === spring.from ? 0 : 0.12 + 0.07 * i), J = G.Mimic.springAt(q, tm + i * 0.7), sh = q < 0 ? 1 : 0, jx = Math.sin(tm * 70 + i) * 3 * sh, y = by + Math.cos(tm * 55 + i) * 1.5 * sh;
@@ -551,6 +556,7 @@
       c.save(); c.translate(cx, 238); c.scale(sc, sc); G.txt(c, swarm ? 'MIMIC SWARM!' : "IT'S A MIMIC!", 0, 0, '#ff4a4a', 26, 'center', true, true); c.restore();
       G.txt(c, swarm ? 'All three chests were mimics. Beat them all to claim the hoard' : 'A big one. Defeat it to claim its hoard', cx, 262, '#ffd8a0', G.bodyPx('body', 12), 'center');
       if (r > 1.75 && !spring.went) { spring.went = true; G.go(G.BattleScene('mimic', node.col)); }
+      });
     }
   };
 

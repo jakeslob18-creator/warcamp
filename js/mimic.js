@@ -155,9 +155,10 @@
       return army;
     },
     // the chest scene when the chest is a mimic: it looks like any other cache until you open it
-    chestBody(c, t, m) {
+    chestBody(c, t, m, D = 0) { // (D: how far down it all stands, js/ui.js G.sceneDrop)
       const cx = G.W / 2, S = 4, by = 140, look = (dx, dy, k) => { if (k) drawJaws(c, 0, cx, by + dy, S, k, dx); else G.drawTreasureChest(c, 0, cx, by + dy, S, 0, dx); }; // (the very chest, spot and size of the honest one: js/ui.js EventScene)
-      if (m.ot < 0.42) G.txt(c, 'Abandoned Supply Cache', cx, 26, '#fff', 18, 'center', true, true); // (then the lid needs the room)
+      if (m.ot < 0.42) G.txt(c, 'Abandoned Supply Cache', cx, 26 + G.dropTitle(D), '#fff', 18, 'center', true, true); // (then the lid needs the room)
+      G.shiftBlock(c, D, () => {
       G.drawSupplies(c, cx, by, S);
       if (!m.open) {
         const twitch = Math.sin(t * 1.3) > 0.985 ? -3 : 0; // the only tell: now and then the lid twitches
@@ -180,6 +181,7 @@
       c.save(); c.translate(cx, 196); c.scale(sc, sc); G.txt(c, "IT'S A MIMIC!", 0, 0, '#ff4a4a', 26, 'center', true, true); c.restore();
       G.txt(c, 'Defeat it to claim its hoard', cx, 224, '#ffd8a0', G.bodyPx('body', 12), 'center');
       if (r > 1.7 && !m.went) { m.went = true; const nd = G.Run.s.map && G.Run.s.map.nodes.find((n) => n.id === G.Run.s.node); G.go(G.BattleScene('mimic', nd ? nd.col : 3)); }
+      });
     },
   };
 

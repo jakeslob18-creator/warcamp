@@ -38,9 +38,9 @@
     const b = { node: s.node, phase: 'closed' };
     if (R() < (RN.luck ? RN.luck(BUSH.gob, false) : BUSH.gob)) { b.out = 'gobs'; return b; } // (Loaded Dice: fewer startled goblins)
     const y = R();
-    if (y < 0.45) { b.out = 'gold'; b.amount = 6 + Math.floor(R() * 7); }
-    else if (y < 0.72) { const r = rr(); b.out = 'gem'; b.gem = r === 'mythic' ? 'legendary' : r; }
-    else if (y < 0.8 && unowned().length) { const l = unowned(); b.out = 'relic'; b.relic = l[Math.floor(R() * l.length)]; }
+    if (y < 0.55) { b.out = 'gold'; b.amount = 6 + Math.floor(R() * 7); }
+    else if (y < 0.55 + G.GEMS.bush) { const r = rr(); b.out = 'gem'; b.gem = r === 'mythic' ? 'legendary' : r; }
+    else if (y < 0.63 + G.GEMS.bush && unowned().length) { const l = unowned(); b.out = 'relic'; b.relic = l[Math.floor(R() * l.length)]; }
     else { const rar = rr(), pool = (r) => Object.values(G.UNITS).filter((d) => d.rarity === r && !d.hidden && !d.enemyOnly && d.rarity !== 'mythic');
       const l = pool(rar).length ? pool(rar) : pool('common'); b.out = 'card'; b.card = { id: l[Math.floor(R() * l.length)].id, kind: 'unit', tier: 1, uid: 'bush' + s.node }; }
     return b;
@@ -152,7 +152,7 @@
     scene: () => { RN.s.bushSeen = true; RN.save(); return bushScene(); } });
   G.BushScene = bushScene;
   // the fight: the opening skirmish's two goblins, minus their clothes
-  { const ea = RN.enemyArmy; RN.enemyArmy = (kind, col) => kind !== 'bush' ? ea.call(RN, kind, col) : [
+  { const ea = RN.enemyArmy; RN.enemyArmy = (kind, col, full) => kind !== 'bush' ? ea.call(RN, kind, col, full) : [
       { card: { id: 'goblin_bare', kind: 'unit', tier: 1, n: 1, uid: 'bz0' }, x: 428, y: 134 }, { card: { id: 'goblin_bare_f', kind: 'unit', tier: 1, n: 1, uid: 'bz1' }, x: 436, y: 160 }]; }
   { const rw = RN.reward; RN.reward = (unused, kind, peek) => { const lines = rw.call(RN, unused, kind, peek); if (kind !== 'bush') return lines;
       if (lines[0]) lines[0][0] = 'Goblins flushed out'; lines.splice(1, 0, ['Caught with their trousers down', 2]); // (they had no trousers)
