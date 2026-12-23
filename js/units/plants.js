@@ -400,7 +400,7 @@
     for (const h of [back, front]) A.finish(h.c, { seed: 3, noise: 0.05, grad: 0.02 }); e = { b: back.c, f: front.c, ox: W / 2, oy: H - Math.ceil(size * 0.6) - 5 }; TANGLE.set(key, e); return e; }
   // Overgrowth (the Plants trait): where one falls, brambles spring up; its enemies wade through them slowed and pricked. At most OG.max
   // patches a field; one that falls in a patch of its own side feeds that one. All numbers here.
-  const OG = G.OVERGROWTH = { dur: 5, max: 12, flat: 0.6, pct: 0.012, cap: 10, tick: 0.5, heal: 0.02 }; // (a second in them costs flat + pct of its health, at most cap; twice that at the second level)
+  const OG = G.OVERGROWTH = { dur: 5, max: 12, flat: 0.6, pct: 0.012, cap: 10, tick: 0.5, heal: 0.02, heal3: 0.04 }; // (a second in them costs flat + pct of its health, at most cap; twice that at the second level)
   G.overgrowth = (api, u) => { const B = api.B, lv = u.overgrowLv || 1, slow = u.overgrow || 0.3, r = Math.round(clamp(11 + (u.rad || 8) * 0.7, 14, 26) / 4) * 4, L = B.brambles || (B.brambles = []);
     const near = L.find((p) => p.team === u.team && p.t > 0 && Math.hypot(p.x - u.x, (p.y - u.y) * 1.6) < p.r * 0.6); if (near) { near.t = OG.dur; near.lv = Math.max(near.lv, lv); near.slow = Math.max(near.slow, slow); near.r = Math.max(near.r, r); return; }
     if (L.filter((p) => p.t > 0).length >= OG.max) { const o = L.filter((p) => p.t > 0.3).sort((a, b) => a.t - b.t)[0]; if (o) o.t = 0.3; }
@@ -409,7 +409,7 @@
     (B.sortFx || (B.sortFx = [])).push({ y: p.y - 3, draw: put(0), done: () => p.t <= 0 }, { y: p.y + p.r * 0.45, draw: put(1), done: () => p.t <= 0 });
     if (!B._ogTick) { B._ogTick = 1; tick(api, (dt) => { for (const q of L) { if (q.t <= 0) continue; q.t -= dt; q.age += dt; if ((q.k -= dt) > 0) continue; q.k += OG.tick;
       for (const v of B.units) { if (!v.alive || v.gone || v.team === q.team || api.flying(v) || Math.hypot(v.x - q.x, (v.y - q.y) * 1.7) > q.r + v.rad * 0.4) continue; api.buff(v, 'spd', 1 - q.slow, OG.tick + 0.12, 'brambles');
-        api.damage(q.src.alive ? q.src : null, v, Math.min(OG.cap, OG.flat + v.maxhp * OG.pct) * OG.tick * (q.lv > 1 ? 2 : 1), { pierce: true, thorns: true }); if (Math.random() < 0.5) api.FX.leaf(v.x, v.y, 3); } }
+        api.damage(q.src.alive ? q.src : null, v, Math.min(OG.cap, OG.flat + v.maxhp * OG.pct) * OG.tick * (q.lv > 2 ? 3 : q.lv > 1 ? 2 : 1), { pierce: true, thorns: true }); if (Math.random() < 0.5) api.FX.leaf(v.x, v.y, 3); } }
       if (L.length > 24) { const keep = L.filter((q) => q.t > 0); L.length = 0; L.push(...keep); } }); } };
   // roots that come up round a foe's feet and hold it: h = how long; it can still fight whatever it can reach
   function hold(api, v, dur, col = '#8a6844') { if (!v || !v.alive || v.stunImm && v.big) return false; const B = api.B; api.buff(v, 'spd', 0.04, dur, 'roots'); v._rootT = Math.max(v._rootT || 0, B.time + dur); if (v._rootFx) return true; v._rootFx = 1; const t0 = B.time, w = clamp((v.rad || 8) * 0.95, 5, 16), key = Math.round(w);

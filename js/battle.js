@@ -123,19 +123,18 @@ G.Battle = function (cfg) {
   // ---------- traits (both teams) ----------
   function traitUnit(u) {
     const v = B.tv[u.team] || {}, lv = B.tlv[u.team] || {}, r = u.def.race, c = u.def.cls;
-    if (r === 'Goblins' && v.Goblins) { u.aspdMul *= 1 + v.Goblins; u.gobFrenzy = lv.Goblins >= 2; }
-    if (r === 'Orcs' && v.Orcs) u.bloodrage = v.Orcs;
-    if (r === 'Humans' && v.Humans) { u.armor += v.Humans; if (lv.Humans >= 3) u.regen = Math.max(u.regen, 0.01); }
-    if (r === 'Elves' && v.Elves) u.dodge = v.Elves;
-    if (r === 'Dragonkind' && v.Dragonkind) { u.fireRes = v.Dragonkind; u.burnHit = lv.Dragonkind >= 2 ? 3 : 1.5; }
-    if (r === 'Giants' && v.Giants) { u.maxhp *= 1 + v.Giants; u.hp = u.maxhp; u.stunImm = lv.Giants >= 2; }
-    if (r === 'Beasts' && v.Beasts) u.ls += v.Beasts;
+    if (r === 'Goblins' && v.Goblins) { u.aspdMul *= 1 + v.Goblins; u.gobFrenzy = lv.Goblins >= 2; u.gobBang = lv.Goblins >= 3; }
+    if (r === 'Orcs' && v.Orcs) { u.bloodrage = v.Orcs; if (lv.Orcs >= 3) { u.rageAt = 0.65; u.bloodFeast = 0.1; } }
+    if (r === 'Humans' && v.Humans) { u.armor += v.Humans; if (lv.Humans >= 3) u.regen = Math.max(u.regen, 0.015); }
+    if (r === 'Elves' && v.Elves) { u.dodge = v.Elves; u.riposte = lv.Elves >= 3; }
+    if (r === 'Giants' && v.Giants) { u.maxhp *= 1 + v.Giants; u.hp = u.maxhp; u.stunImm = lv.Giants >= 2; u.quake = lv.Giants >= 3 ? 0.5 : 0; }
+    if (r === 'Beasts' && v.Beasts) { u.ls += v.Beasts; u.packWild = lv.Beasts >= 3; }
     if (r === 'Plants' && v.Plants) { u.overgrow = v.Plants; u.overgrowLv = lv.Plants; } // (where it falls, brambles spring up: G.overgrowth, js/units/plants.js)
-    if (r === 'Undead' && v.Undead) { u.undeadRise = v.Undead; if (lv.Undead >= 2) u.atk *= 1.15; }
-    if (r === 'Demons' && v.Demons) { u.burnHit = Math.max(u.burnHit, v.Demons); if (lv.Demons >= 2) u.vsBurn = 0.2; }
+    if (r === 'Undead' && v.Undead) { u.undeadRise = v.Undead; if (lv.Undead >= 2) u.atk *= lv.Undead >= 3 ? 1.2 : 1.15; u.raiser = lv.Undead >= 3; }
+    if (r === 'Demons' && v.Demons) { u.burnHit = Math.max(u.burnHit, v.Demons); if (lv.Demons >= 2) u.vsBurn = lv.Demons >= 3 ? 0.3 : 0.2; }
     if (r === 'Angels' && v.Angels) u.angelAura = v.Angels;
-    if (r === 'Aberrations' && v.Aberrations) { u.manaDrain = v.Aberrations; if (lv.Aberrations >= 2) u.apMul2 = 1.2; }
-    if (r === 'Constructs' && v.Constructs) { u.dmgRed = v.Constructs; if (lv.Constructs >= 2) u.poisonImm = true; }
+    if (r === 'Aberrations' && v.Aberrations) { u.manaDrain = v.Aberrations; if (lv.Aberrations >= 2) u.apMul2 = lv.Aberrations >= 3 ? 1.5 : 1.2; u.mindBreak = lv.Aberrations >= 3; }
+    if (r === 'Constructs' && v.Constructs) { u.dmgRed = v.Constructs; if (lv.Constructs >= 2) u.poisonImm = true; if (lv.Constructs >= 3) u.regen = Math.max(u.regen, 0.007); }
     if (r === 'Mythic' && v.Mythic) { u.maxhp *= 1 + v.Mythic; u.hp = u.maxhp; u.atk *= 1 + v.Mythic; }
     if (c === 'tank' && v.tank) u.armor += v.tank;
     if (c === 'brawler' && v.brawler) { u.maxhp *= 1 + v.brawler; u.hp = u.maxhp; }
@@ -155,9 +154,16 @@ G.Battle = function (cfg) {
     for (const t of list) if (t.level) { v[t.id] = t.val; lv[t.id] = t.level; }
     B.tv[team] = v; B.tlv[team] = lv;
     for (const u of B.units) if (u.team === team) traitUnit(u);
+    if (v.Dragonkind) crownElder(team, v.Dragonkind, lv.Dragonkind);
   }
+  // Elder Wyrm (the Dragonkind's bonus; user, 23 Dec): the strongest of them, by rarity, then tier, among equals the first one placed, wears the
+  // crown of horns: it stands taller and has a share (10 / 20 / 30%) of the attack and health of every other Dragonkind on its side
+  function crownElder(team, share, lv) { const L = B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind'); if (L.length < 2) return;
+    const rank = (u) => G.RAR[u.def.rarity].idx * 10 + (u.card.tier || 1); let e = L[0]; for (const u of L) if (rank(u) > rank(e)) e = u; // (L is in the order they were placed)
+    let hp = 0, atk = 0; for (const u of L) if (u !== e) { hp += u.maxhp; atk += u.atk; }
+    const h0 = e.maxhp, a0 = e.atk; e.maxhp += hp * share; e.hp = e.maxhp; e.atk += atk * share; e.hpMul *= e.maxhp / h0; e.atkMul0 *= e.atk / Math.max(0.01, a0); e.elder = lv; e.elderK = [1.1, 1.15, 1.2][lv - 1]; }
   if (G.activeTraits) {
-    B.traits = [G.activeTraits(cfg.allies.map((c) => c.card)), cfg.tutorial ? [] : G.activeTraits(cfg.enemies.map((c) => c.card))];
+    B.traits = [G.activeTraits(cfg.allies.map((c) => c.card)), cfg.tutorial ? [] : G.foeTraits(cfg.enemies.map((c) => c.card))];
     applyTraits(0, B.traits[0]); applyTraits(1, B.traits[1]);
   }
 
@@ -321,13 +327,13 @@ G.Battle = function (cfg) {
   function healQ(u, amt, by) { if (u.alive && amt > 0) { const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt * seared(u)); statHeal(by || CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); } }
   function damage(src, t, amt, o = {}) {
     if (!t || !t.alive || t.gone) return 0;
-    if (t.dodge && src && !o.fire && !o.explode && !o.type && R() < t.dodge) { FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
+    if (t.dodge && src && !o.fire && !o.explode && !o.type && R() < t.dodge) { if (t.riposte) t.sure = true; FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
     if (B.onHit) B.onHit(t, src, o); // (js/critters.js: anything small caught in the blow; reads only)
     const type = o.type ? normType(o.type) : o.fire ? 'burn' : null;
     const arm = G.armorPct(t.armor + buff(t, 'armor')) * (o.pierce ? 0.5 : 1); // pierce halves what the armor blocks
     let eff = amt * (src ? buff(src, 'atk') : 1) * (1 - arm / 100);
     if (src && src.status && src.status.poison) eff *= 1 - poisonWeak(src); // poisoned: its blows land weaker
-    if (src && src.bloodrage && src.hp < src.maxhp * 0.5) eff *= 1 + src.bloodrage;
+    if (src && src.bloodrage && src.hp < src.maxhp * (src.rageAt || 0.5)) eff *= 1 + src.bloodrage;
     if (src && src.team === 0 && REL.has('warhorn') && B.time < 8) eff *= 1.25;
     if (src && src.vsBurn && t.burn > 0) eff *= 1 + src.vsBurn;
     if (t.status.frozen > 0) eff *= 1.5; // frozen solid: frail, every blow hits half again as hard
@@ -356,11 +362,12 @@ G.Battle = function (cfg) {
     if (src && src.alive) {
       const ls = src.ls + buffSum(src, 'ls'); if (ls) healQ(src, eff * ls, src);
       if (src.burnHit && !o.fire && t.alive) applyStatus(t, 'burn', src.burnHit, 0, src);
-      if (src.manaDrain && t.manaMax) t.mana = Math.max(0, t.mana - src.manaDrain);
+      if (src.manaDrain && t.manaMax) { t.mana = Math.max(0, t.mana - src.manaDrain); if (src.mindBreak && t.mana <= 0 && t.hp > 0 && !t.stunImm && !(t._mindT > B.time)) { t._mindT = B.time + 5; stunU(t, 1.5); FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 8, 'MIND BROKEN', '#d08aff', 1); } } // (at most once in 5 s)
       if (src.sr && t !== src) G.SR.hit(B.api, src, t, eff, o);
     }
     runPassive(t, 'onDamaged', src, eff);
-    if (t.bloodrage && !t.raged && t.hp > 0 && t.hp < t.maxhp * 0.5) { t.raged = true; FX.text(t.x, t.y - t.spr.h - 14, 'BLOODRAGE', '#ff4a3a', 1.1); }
+    if (t.bloodrage && !t.raged && t.hp > 0 && t.hp < t.maxhp * (t.rageAt || 0.5)) { t.raged = true; FX.text(t.x, t.y - t.spr.h - 14, 'BLOODRAGE', '#ff4a3a', 1.1); }
+    if (t.overgrowLv >= 3 && !t._ogHalf && t.hp > 0 && t.hp < t.maxhp * 0.5 && G.overgrowth) { t._ogHalf = true; G.overgrowth(B.api, t); } // (Overgrowth 3: at half health, too)
     if (t.alive && t.def.transform && !t.transformed) {
       const tr = t.def.transform, at = (tr.at != null ? tr.at : 0.5) + (t.shiftEarly || 0);
       if (t.hp <= t.maxhp * at) { doTransform(t, tr.into, { heal: (tr.heal != null ? tr.heal : 1) + (t.shiftHeal || 0) }); return eff; }
@@ -400,9 +407,27 @@ G.Battle = function (cfg) {
     if (infects && !gib && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race))
       B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: src.team, uid: (src.card && src.card.uid) || 'z' });
     if (t.overgrow && G.overgrowth && pd !== 'vanish') G.overgrowth(B.api, t); // the Plants' trait: brambles where it fell
+    if (src && src.alive && src.team !== t.team) { // the third level of the species bonuses
+      if (src.bloodFeast) { healQ(src, src.maxhp * src.bloodFeast, src); FX.sparkle(src.x, src.y - src.spr.h * 0.5, '#ff6a5a', 5); }
+      if (src.packWild) { FX.text(src.x, src.y - src.spr.h - 10, 'WILD!', '#ffb060', 1); for (const v of B.units) if (v.alive && v.packWild && v.team === src.team) { const w = v.buffs.find((x) => x.src === 'packWild'); if (w) w.t = 4; else v.buffs.push({ k: 'aspd', v: 1.3, t: 4, src: 'packWild' }); } }
+      if (src.raiser && !infects && !t.summoned && (B._raised || 0) < G.T3.raise && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race)) { B._raised = (B._raised || 0) + 1; B.bones.push({ t: 0.9, x: t.x, y: t.y, tier: t.tier, by: src, team: src.team }); }
+    }
+    if (t.gobBang && !t.summoned) { const q = { t: 0.75, x: t.x + t.face * 3, y: t.y + 1, bomb: t.atk * G.T3.bomb, by: t, team: t.team }; B.bones.push(q);
+      (B.sortFx || (B.sortFx = [])).push({ y: q.y, done: () => q.done, draw: (c) => { const hop = Math.abs(Math.sin(Math.min(1, (0.75 - q.t) / 0.4) * Math.PI)) * 5, x = Math.round(q.x), y = Math.round(q.y - hop), on = q.t < 0.3 && ((q.t * 20) | 0) % 2; // (a small iron ball, its fuse burning down)
+        c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x - 3, Math.round(q.y), 6, 1); c.fillStyle = '#0c0a10'; c.fillRect(x - 3, y - 6, 6, 6); c.fillRect(x - 2, y - 7, 4, 8); c.fillStyle = on ? '#e8502a' : '#34303c'; c.fillRect(x - 2, y - 6, 4, 5); c.fillStyle = on ? '#ffd080' : '#7a7488'; c.fillRect(x - 2, y - 6, 1, 2); c.fillStyle = '#8a6a40'; c.fillRect(x + 1, y - 9, 1, 2); c.fillStyle = ((q.t * 30) | 0) % 2 ? '#fff2a0' : '#ff9a2a'; c.fillRect(x + 1, y - 10, 2, 2); } }); }
+    if (t.burn > 0 && (B.tlv[1 - t.team] || {}).Demons >= 3) B.bones.push({ t: 0.05, x: t.x, y: t.y, burst: Math.min(G.T3.burstCap, 2 + t.maxhp * G.T3.burst), by: src && src.team !== t.team ? src : null, team: 1 - t.team });
     runPassive(src, 'onKill', t);
     if (REL.size && G.SR) G.SR.kill(B.api, t, src, REL);
   }
+  // what the third level of a species bonus leaves behind: a fallen Goblin's bomb, the fire of an enemy that died burning (Demons), a skeleton rising (Undead)
+  B.bones = [];
+  function bonesTick(dt) { for (const q of B.bones) { q.t -= dt; if (q.t > 0 || q.done) continue; q.done = true;
+      if (q.bomb) { FX.explosion(q.x, q.y, 14); S.play('boom'); ringOf(q, 20, (v) => damage(q.by, v, q.bomb, { explode: true, knock: 40 })); }
+      else if (q.burst) { FX.explosion(q.x, q.y, 12); FX.ring(q.x, q.y, 20, '#ff7a2a'); S.play('sizzle'); ringOf(q, 22, (v) => { damage(q.by && q.by.alive ? q.by : null, v, q.burst, { fire: true }); if (v.alive) applyStatus(v, 'burn', 3, 0, q.by); }); }
+      else { const o = q.by && q.by.alive ? q.by : null, z = summon(o, 'skeleton_minion', q.tier, q.x, q.y, { team: q.team }); if (z) FX.text(z.x, z.y - z.spr.h - 8, 'RISES', '#b8d8a0', 1); } }
+    if (B.bones.length > 12) B.bones = B.bones.filter((q) => !q.done); }
+  const ringOf = (q, r, f) => { for (const v of B.units) if (v.alive && !v.gone && v.team !== q.team && !flying(v) && Math.hypot(v.x - q.x, v.y - q.y) < r + v.rad) f(v); };
+  function quakeHit(u, t) { if (flying(t)) return; let n = 0; for (const v of enemiesOf(u)) if (v !== t && !flying(v) && dist(v, t) < G.T3.quakeR + v.rad) { damage(u, v, u.atk * u.quake, { knock: 0 }); n++; } if (n) { FX.ring(t.x, t.y, G.T3.quakeR + 4, '#d8b070'); FX.dust(t.x, t.y, 8); } }
   // badly hurt, by material: blood / ichor drips, a treant's falling leaves and weeping sap, a machine's sparking joints
   // and a smoking vent, stone grit and flakes, bone dust, meltwater, embers, a mimic's dropped coin, a spirit's wisps
   function hurtFx(u) {
@@ -1246,6 +1271,7 @@ G.Battle = function (cfg) {
   // 'slam' (a weapon or both fists brought down on the ground) | 'spin' (once round on the feet, the weapon held out) | 'tail' | 'stomp' (a foot).
   // u._ao { t, hit, end } is its clock: the blow lands at `hit`, and that is the middle of its 13 pictures (js/eight.js poseOf: p.aoe, p.s 0.5).
   // A sweep, a cleaving blow and an ability all go through aoe(); the painters have their poses for it (p.aoe; one that doesn't know it draws its usual blow)
+  G.T3 = { bomb: 3, quakeR: 20, raise: 3, burst: 0.1, burstCap: 40 }; // (numbers of the species bonuses' third level: a Goblin's bomb = its attack x bomb; the Giants' shaken ground; the Undead's risen; the share of its health with which a burning enemy bursts)
   G.AOE = { wind: 0.18, // (how long an ability draws back before it lands; the sweeps have their own wind-up)
     after: { sweep: 0.26, swipe: 0.24, slam: 0.32, spin: 0.24, tail: 0.32, stomp: 0.34, burst: 0.42, wave: 0.42 }, // (how long the body takes to follow through and come home)
     of: { slash: 'sweep', swipe: 'swipe', slam: 'slam', spin: 'spin', tail: 'tail' }, // (the look of each kind of swarm sweep; a def's aoeLook: its own)
@@ -1379,7 +1405,7 @@ G.Battle = function (cfg) {
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
     for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt, b.by || u); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
     if (u.regen) healQ(u, u.regen * u.maxhp * dt, u);
-    if (u.overgrowLv >= 2) { const st = u._ogX != null && Math.abs(u.x - u._ogX) + Math.abs(u.y - u._ogY) < 6 * dt; u._ogT = st ? (u._ogT || 0) + dt : 0; u._ogX = u.x; u._ogY = u.y; if (u._ogT > 0.4) healQ(u, G.OVERGROWTH.heal * u.maxhp * dt, u); } // Overgrowth: a Plant standing still drinks from the ground
+    if (u.overgrowLv >= 2) { const st = u._ogX != null && Math.abs(u.x - u._ogX) + Math.abs(u.y - u._ogY) < 6 * dt; u._ogT = st ? (u._ogT || 0) + dt : 0; u._ogX = u.x; u._ogY = u.y; if (u._ogT > 0.4) healQ(u, (u.overgrowLv >= 3 ? G.OVERGROWTH.heal3 : G.OVERGROWTH.heal) * u.maxhp * dt, u); } // Overgrowth: a Plant standing still drinks from the ground
     if (u.team === 0 && MED && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * MED * dt);
     if (u.invis > 0) u.invis -= dt;
     if (u.stalk > 0) u.stalk -= dt;
@@ -1444,7 +1470,7 @@ G.Battle = function (cfg) {
       const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType, vanish: gulp, back: p.back });
       if (gulp && !p.tgt.alive) { u.gulp = { t: 0, pf: gpf, dx: (gtx - u.x) * u.face, dy: gty - u.y, pface: (gtf || 1) * u.face, said: false };
         u.atkT = Math.max(u.atkT, G.WurmFx.GULP.end + 0.1); u.burrowCd = Math.max(u.burrowCd, G.WurmFx.GULP.end + 0.3); u.swing = 0; S.play('splat'); }
-      onBasicHit(u, p.tgt, eff);
+      onBasicHit(u, p.tgt, eff); if (u.quake && eff > 0) quakeHit(u, p.tgt);
       if (p.back) { FX.text(p.tgt.x, p.tgt.y - 26, 'BACKSTAB!', '#ff4a6a', 1.3); S.play('crit'); } else if (p.crit) S.play('crit'); } } }
     // a weapon of its own is out of its hands: in the air, or lying on the ground to be fetched
     if (u.arms && u.arms.out.length) {
@@ -1516,7 +1542,7 @@ G.Battle = function (cfg) {
       const wait = u.sw && u.aloft ? clamp1(1 - u.atkT / aspd, 1, FLT.catchUp) * FLT.kinds[diveKind(u)].blow : 1; if (u.sw) u.sw.n++; // (atkT runs on below 0 while it wheels round, ready: a blow after a wide turn is worth the wait)
       u.atkT = aspd; u.swing = u._lash && !rngd(u) ? 0.34 : 0.25; faceTo(u, t.x, 1); u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
       if (u.manaMax) gainMana(u, 10 * wait);
-      const critRoll = u.critC && R() < u.critC ? 1.8 : null;
+      const critRoll = (u.critC && R() < u.critC) || u.sure ? 1.8 : null; u.sure = false; // (sure: an Elf who has just dodged)
       const hy = u.def.hybrid;
       if (rngd(u)) {
         u.swingKind = 'shot';
@@ -1528,7 +1554,7 @@ G.Battle = function (cfg) {
         u.pend = { t: u._lash ? 0.2 : 0.1, tgt: t, dmg: u.atk * wait * (onto ? FLT.kinds[diveKind(t)].meet : 1) * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : u.oneLeft && !u.club ? G.THROW.one : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club };
         if (back) { u.invis = 0; u.backBonus = 0; } u.stalk = 0; u.shotMul = 1; // (its first swing ends a stalk, from behind or not)
         if (back || !sweepTry(u, t, aspd)) { S.play(u.heavy ? 'swish' : 'slash'); // mobbed by small foes: a big unit sweeps them instead
-          { const ps = G.AOE.pass[u.def.passive]; if (ps && !flying(t) && enemiesOf(u).some((v) => v !== t && v.alive && !v.gone && !flying(v) && dist(v, t) < ps[1] + v.rad)) { u.pend.aoe = ps[0]; aoe(u, ps[0], u.pend.t); } } // (its blows cleave: with somebody by the target it cuts right across)
+          { const ps = G.AOE.pass[u.def.passive] || (u.quake ? ['slam', G.T3.quakeR] : null); if (ps && !flying(t) && enemiesOf(u).some((v) => v !== t && v.alive && !v.gone && !flying(v) && dist(v, t) < ps[1] + v.rad)) { u.pend.aoe = ps[0]; aoe(u, ps[0], u.pend.t); } } // (its blows cleave: with somebody by the target it cuts right across)
           if (!(u.sw && u.sw.k === 'pass') && tailTurn(u)) { u.pend.t = u.spr.live ? 0.2 : 0.25; u.tailWhip = 0.52; u.swing = 0; } } // every so often a tail smack: the same half turn as the sweep, the tail coming round into the foe in front (js/motion.js)
       }
     }
@@ -1765,6 +1791,7 @@ G.Battle = function (cfg) {
         z.maxhp *= k.hp; z.hp = z.maxhp; z.atk *= k.atk; z.speed *= k.spd; z.infected = !!k.spread; z.zombie = true; z.revives = null; z.summoned = true; clampU(z); B.units.push(z); if (r.up) r.up(z);
         FX.dust(z.x, z.y, 10); FX.text(z.x, z.y - z.spr.h - 8, 'INFECTED', '#9ad060', 1); S.play('die'); } } }
     if (B.rises.length > 20) B.rises = B.rises.filter((r) => !r.done);
+    if (B.bones.length) bonesTick(dt);
     // auras (Angels heal, Support haste)
     B.auraT = (B.auraT || 0) - dt;
     if (B.auraT <= 0) { B.auraT = 0.5;
@@ -1812,6 +1839,6 @@ G.Battle = function (cfg) {
     breathPass: (u, t, dt, o) => breathPass(u, t, dt, o || {}), BP_WAIT, fwdAng: (u, mx, my, tx, ty, m) => fwdAng(u, mx, my, tx, ty, m), // strafing breath runs / a ground breather's forward cone
     moveTo: (u, x, y, mul, dt) => moveTo(u, x, y, mul == null ? 1 : mul, dt), faceTo: (u, x) => faceTo(u, x, 1), reachUp: (u, t) => reachUp(u, t), rngd: (u) => rngd(u), // (js/props.js walks a giant to a rock)
   };
-  B.start = () => { B.started = true; S.play('horn'); if (REL.size && G.SR) G.SR.start(B.api, REL); for (const u of B.units.slice()) runPassive(u, 'onStart'); for (const u of B.units) if (winged(u) && !u.aloft && !u.grounded) u.alt = 0; /* (everything with wings jumps up from where it stood) */ if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)
+  B.start = () => { B.started = true; S.play('horn'); { const e = B.units.find((u) => u.elder && u.team === 0); if (e) { FX.text(e.x, e.y - (e.alt || 0) - e.spr.h * e.elderK - 16, 'ELDER WYRM', '#ffd23a', 1.5); FX.ring(e.x, e.y, e.rad * 2 + 12, '#ffd23a'); S.play('roar'); } } if (REL.size && G.SR) G.SR.start(B.api, REL); for (const u of B.units.slice()) runPassive(u, 'onStart'); for (const u of B.units) if (winged(u) && !u.aloft && !u.grounded) u.alt = 0; /* (everything with wings jumps up from where it stood) */ if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)
   return B;
 };

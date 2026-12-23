@@ -178,10 +178,11 @@
   const plate = (c, x, y, w, h, title, k) => { G.panel(c, x, y, w, h, '#241a30', '#0f0a14', '#c9a050'); const hh = Math.round(22 * k); c.fillStyle = 'rgba(255,210,58,0.13)'; c.fillRect(x + 4, y + 4, w - 8, hh); c.fillStyle = 'rgba(255,210,58,0.45)'; c.fillRect(x + 4, y + 4 + hh, w - 8, 1); G.txt(c, title, x + w / 2, y + 5 + hh / 2, '#ffd23a', G.fitPx(c, title, w - 16, G.bodyPx('head', 14 * k), true), 'center', true, true); return y + 5 + hh; };
   // who stands there: the cards you own, the biggest at the back, each kind once and the many-headed ones as a small group
   function muster(W, H, k, top) {
-    const cards = (RN.s.hand || []).filter((q) => q.kind !== 'spell' && G.UNITS[q.id]).slice(0, 16), F = [];
+    const cards = (RN.s.hand || []).filter((q) => q.kind !== 'spell' && G.UNITS[q.id]).sort(G.Pet ? G.Pet.first : () => 0).slice(0, 16), F = []; // (dogs first: they want to be petted, js/pet.js)
     for (const q of cards) { const D = G.UNITS[q.id], key = D.sprite, T = q.tier || 1; let f = null; try { f = G.Art.sprite(key, T).walk[0]; } catch (e) { continue; } if (!f || !f.c) continue; F.push({ key, T, D, w: f.c.width, h: f.ay || f.c.height, f, n: Math.min(3, (G.tierStats ? G.tierStats(D, T).count : D.count) || 1), ph: F.length * 0.37 % 1 }); }
     F.sort((a, b) => b.h - a.h); const out = [], total = F.reduce((a, q) => a + q.n, 0); let room = Math.max(F.length, Math.min(total, Math.round(W / 34))) - F.length;
-    const side = [[], []]; let sum = [0, 0]; for (const q of F) { const m = 1 + Math.min(room, q.n - 1); room -= m - 1; const s = sum[0] <= sum[1] ? 0 : 1; for (let i = 0; i < m; i++) { side[s].push(Object.assign({}, q, { ph: (q.ph + i * 0.29) % 1 })); sum[s] += Math.min(60, q.w * 0.62); } }
+    if (G.Pet) room = G.Pet.packs(F, room);
+    const side = [[], []]; let sum = [0, 0]; for (const q of F) { const m = q.m || 1 + Math.min(room, q.n - 1); if (!q.m) room -= m - 1; const s = sum[0] <= sum[1] ? 0 : 1; for (let i = 0; i < m; i++) { side[s].push(Object.assign({}, q, { ph: (q.ph + i * 0.29) % 1 })); sum[s] += Math.min(60, q.w * 0.62); } }
     // two wings, one each side of the road: tall ones behind, small ones before, spread over the width there is
     const mid = 104 * k, y0 = H * 0.78, y1 = H * 0.955; for (const s of [0, 1]) { const L = side[s], n = L.length, back = L.slice(0, Math.floor(n / 2)), front = L.slice(Math.floor(n / 2)); [[back, y0, mid * 0.62], [front, y1, mid]].forEach(([R, y, gap], row) => { const wd = W / 2 - gap - 22, m = R.length; R.forEach((q, i) => { const u = (i + 0.5) / m, x = gap + u * wd, z = (i % 2) * 7 * k; out.push(Object.assign(q, { x: W / 2 + (s ? x : -x), y: Math.min(y1, Math.max(y - z - (row ? 0 : (1 - u) * 6), top + Math.min(96 * k, q.h) * 0.94)), sx: s ? -1 : 1, way: 'se' })); }); }); }
     return out.sort((a, b) => a.y - b.y); }
@@ -198,7 +199,7 @@
       if (t0 == null) t0 = t; const W = G.W, H = G.H, cx = Math.round(W / 2), k = Math.max(0.9, Math.min(1.35, W / 720, H / 360)), a = t - t0, ease = (d, l = 0.45) => { const u = Math.max(0, Math.min(1, (a - d) / l)); return 1 - (1 - u) ** 3; };
       const ph = Math.round(118 * k), py = Math.round(Math.max(98 * k, Math.min(H * 0.29, 150)));
       G.ShopBack.vista(c, o.st0 + 1, t, 0.62); c.fillStyle = 'rgba(12,6,18,0.22)'; c.fillRect(0, 0, W, H); if (at !== W + 'x' + H) { at = W + 'x' + H; men = muster(W, H, k, py + ph); }
-      for (const q of men) stand(c, q, t, k);
+      for (const q of men) (G.Pet && G.Pet.stand(c, q, t, k)) || stand(c, q, t, k); if (G.Pet) G.Pet.hits(c, t, men); // (tap a dog to pet it: js/pet.js)
       { const cols = ['#ffd23a', '#ff6a3a', '#3d8bff', '#4cc05a', '#ff7ad8', '#ffffff']; for (let i = 0, n = Math.round(W * H / 5200); i < n; i++) { const y = ((a * (26 + (i * 29) % 34) + (i * 97) % (H + 40)) % (H + 40)) - 20, x = ((i * 137.5) % W) + Math.sin(a * 2 + i) * 12; if (a * 60 < y) continue; c.fillStyle = cols[i % 6]; c.fillRect(x | 0, y | 0, 2 + (i % 2), Math.max(1, Math.round(4 * Math.abs(Math.cos(a * 4 + i))))); } }
       // the banner
       const title = `Stage ${B[o.st0].stage} conquered!`, rw = Math.min(W - 150, 470 * k), rh = Math.round(52 * k), ry = Math.round(12 * k - (1 - ease(0)) * 80); ribbon(c, cx, ry, Math.round(rw), rh, ['#c8443a', '#a83028', '#7e2020', '#5a1518']);
@@ -211,6 +212,7 @@
       if (o.prism) show(0.5, () => { const x = lx + pw + gap, y = plate(c, x, py, mw, ph, "The boss's hoard", k), gs = Math.round(46 * k), gx = x + 12 * k, gy = Math.round((y + py + ph) / 2 - gs / 2 + Math.sin(t * 2.4) * 1.5), tx = gx + gs + 10 * k, tw = x + mw - 10 - tx, nm = 'Prismatic Gem', nz = G.fitPx(c, nm, tw, G.bodyPx('head', 15 * k), true), f = G.proseFit(c, 'It evolves a unit of any rarity.', tw, { size: body, h: ph - 30 * k - nz * 1.5 }), h = nz * 1.45 + f.h, ty = Math.round((y + py + ph) / 2 - h / 2);
         c.save(); c.beginPath(); c.rect(x + 7 * k, y + 1, mw - 14 * k, py + ph - y - 8 * k); c.clip(); rays(c, gx + gs / 2, gy + gs / 2, gs * 0.95, t, '220,170,255'); c.restore(); G.drawGem(c, 'prismatic', gx, gy, gs, t); G.txt(c, nm, tx, ty + nz * 0.55, '#ecdcff', nz, 'left', true, true); G.prose(c, '', tx, ty + nz * 1.45 + f.lh / 2, 0, { fit: f, col: '#f0e8f8' }); G.hit(x, py, mw, ph, { info: { item: { type: 'gem', rarity: 'prismatic' } } }); });
       show(0.7, () => { const y = plate(c, rx, py, pw, ph, 'Next stage', k), m = rx + pw / 2, nz = G.fitPx(c, nb.name, pw - 18, big, true), sz = G.bodyPx('head', 26 * k), sub = newWorld ? `World ${Math.floor((o.st0 + 1) / 3) + 1} begins` : null, h = sz * 1.1 + nz * 1.3 + (sub ? body * 1.2 : 0); let ty = (y + py + ph - 5 * k) / 2 - h / 2; G.txt(c, nb.stage, m, Math.round(ty + sz * 0.55), '#ffffff', sz, 'center', true, true); ty += sz * 1.1; G.txt(c, nb.name, m, Math.round(ty + nz * 0.65), '#8fe0ff', nz, 'center', true, true); ty += nz * 1.3; if (sub) G.txt(c, sub, m, Math.round(ty + body * 0.65), '#ffcf8a', G.fitPx(c, sub, pw - 16, body), 'center'); });
+      if (G.Pet) G.Pet.draw(c, t, men, py + ph);
       const bw = Math.round(190 * k), bh = Math.round(42 * k); G.button(c, 'March on', cx - Math.round(bw / 2), Math.round(H - bh - 14 * k), bw, bh, '#3d8b4a', o.go, { size: 20 * k });
     };
   };
@@ -226,7 +228,8 @@
       ['Enemies slain', st.kills || 0, fmtN],
       ['Units lost', st.lost || 0, fmtN],
       ['Damage dealt', st.dmg || 0, fmtN],
-    ];
+      ...(st.pets > 0 ? [['Dogs petted', st.pets, fmtN]] : []),
+    ], RH = rows.length > 6 ? 20.5 : 24;
     const mvps = G.runMVPs(), quip = G.quip('runWin');
     const fmtK = (v) => { v = Math.round(v || 0); return v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 1000 ? (v / 1000).toFixed(1) + 'k' : String(v); };
     const pool = Object.values(s.mvp || {}).filter((m) => G.UNITS[m.id]).sort((a, b) => b.dmg + b.tank - a.dmg - a.tank).slice(0, 8);
@@ -244,13 +247,13 @@
         if (t > 0.5) G.txt(c, G.FinalBoss ? G.FinalBoss.fallLine(s) : 'The Demon Lord falls. The land is yours.', cx, 70, '#fff', 13, 'center'); // (the final boss the run drew: js/finalboss.js)
         // the review, line by line, numbers ticking up
         const lx = cx - 290, lw = 250;
-        G.panel(c, lx - 10, 88, lw + 20, 30 + rows.length * 24, '#1c1424', '#0c070e', '#6a5a2a');
+        G.panel(c, lx - 10, 88, lw + 20, 30 + rows.length * RH, '#1c1424', '#0c070e', '#6a5a2a');
         G.txt(c, 'THE CAMPAIGN', lx + lw / 2, 102, '#c8a860', 11, 'center', true);
         rows.forEach(([label, v, fmt], i) => {
           const ts = T_ROWS + i * ROW; if (t < ts) return;
           const k = Math.min(1, (t - ts) / (ROW * 0.8)), shown = i === 0 ? v * k : Math.round(v * k);
           if (lastTick !== i && k < 1) { lastTick = i; G.Sfx.play('cashTick', { i }); }
-          const y = 122 + i * 24;
+          const y = 122 + i * RH;
           G.txt(c, label, lx, y, '#e8dcc0', 13, 'left');
           G.txt(c, fmt(shown), lx + lw, y, k >= 1 ? '#ffd23a' : '#fff', 14, 'right', true);
         });

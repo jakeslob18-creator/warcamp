@@ -265,11 +265,12 @@ G.Run = (() => {
     interestCap: () => (RN.has('warchest') ? 10 : RN.has('strongbox') ? 7 : 5),
     interestPer: () => (RN.has('warchest') ? 6 : RN.has('strongbox') ? 8 : 10), // $ held for each $1
     interest: (extra = 0) => Math.max(0, Math.min(RN.interestCap(), Math.floor(((RN.s.money || 0) + extra) / RN.interestPer()))),
-    reward(unused, kind) {
+    reward(unused, kind, peek, spells = 0) { // (spells: how many you own and kept uncast)
       const s = RN.s, lines = [];
       const sea = G.Sea && G.Sea.kinds && G.Sea.kinds[kind]; // a fight at sea (js/sea.js): its own line; the plunder comes after
       lines.push(sea ? [sea.won, sea.reward] : [kind === 'ambush' ? 'Ambush repelled' : kind === 'mimic' ? 'Mimic slain' : 'Territory claimed', G.WIN_GOLD[kind] != null ? G.WIN_GOLD[kind] : G.WIN_GOLD.battle]);
       if (unused > 0) lines.push([`Unused team slots ×${unused}`, unused]);
+      if (spells > 0) lines.push([`Uncast spells ×${spells}`, spells]);
       if (RN.has('trophies')) lines.push(['Trophy Rack', 4]); else if (RN.has('trophynail')) lines.push(['Trophy Nail', 2]);
       return lines; // (then the money units and, last of all, the interest: payLines in js/scenes.js)
     },

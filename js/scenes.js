@@ -103,11 +103,11 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   const clampCam = () => { cam.z = Math.max(Math.max(1, G.W / FW), Math.min(3, cam.z)); cam.x = Math.max(0, Math.min(Math.max(0, FW - G.W / cam.z), cam.x)); cam.y = Math.max(0, Math.min(FH - FH / cam.z, cam.y)); };
   const zoomAt = (f, sx, sy) => { const [wx, wy] = toWorld(sx, sy); cam.z *= f; clampCam(); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); };
 
-  function tryPlace(card, wx, wy) {
+  function tryPlace(card, wx, wy, from) { // (from: it stood here already and was moved: it keeps its place in the order they were set down)
     const minX = (B.T.campX || 6) + 8;
     if (wy > FH - 8 || wx > ZX || wx < minX - 6) return false;
     if (cost() + RN.costIn(card) > RN.teamMax()) { teamFlash = G.time; G.toast(`Not enough team size (${cost()}/${RN.teamMax()})`, '#ff7a7a'); G.Sfx.play('deny'); return false; }
-    placed.push({ card, x: Math.max(minX, Math.min(ZX - 10, wx)), y: Math.max(B.T.Y0 != null ? B.T.Y0 + 2 : 40, Math.min(B.T.Y1 != null ? B.T.Y1 : FH - 14, wy)) }); build(); G.Sfx.play('place'); G.Sfx.play('cardPlace'); return true;
+    placed.splice(from && from.at != null ? from.at : placed.length, 0, { card, x: Math.max(minX, Math.min(ZX - 10, wx)), y: Math.max(B.T.Y0 != null ? B.T.Y0 + 2 : 40, Math.min(B.T.Y1 != null ? B.T.Y1 : FH - 14, wy)) }); build(); G.Sfx.play('place'); G.Sfx.play('cardPlace'); return true;
   }
   function autoDeploy() {
     const cards = inHand().sort((a, b) => G.UNITS[b.id].cost * (b.tier || 1) - G.UNITS[a.id].cost * (a.tier || 1));
@@ -125,9 +125,9 @@ G.BattleScene = (kind, col = 0, keep = null) => {
         ghost = null;
         if (!moved && !from) return;
         const [wx, wy] = toWorld(x, y);
-        if (!(y < BT && tryPlace(card, wx, wy)) && from) { G.Sfx.play('card'); }
+        if (!(y < BT && tryPlace(card, wx, wy, from)) && from) { G.Sfx.play('card'); }
       },
-      cancel: () => { ghost = null; if (from) { placed.push(from); build(); } },
+      cancel: () => { ghost = null; if (from) { placed.splice(from.at != null ? from.at : placed.length, 0, from); build(); } },
     };
     ghost = { card, x: G.input.x, y: G.input.y };
   }
@@ -155,7 +155,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (phase !== 'deploy' && u.card) { if (!liveInfo.has(u)) liveInfo.set(u, Object.assign({ kind: 'unit' }, u.card, own ? {} : { enemy: true }, { live: u, liveB: B })); info = liveInfo.get(u); } // in the fight (and viewing after it): this unit's live stats
       const hgt = u.spr.h + 6, w = Math.max(16, Math.min(hgt * 0.95, u.rad * 2.4 + 10)), top = u.y - (u.alt || 0) - (u.z || 0) - hgt;
       const [sx, sy] = toScreen(u.x - w / 2, top), sh = Math.min(FH - sy, (hgt + 6) * z); if (sh <= 0) continue;
-      const down = phase === 'deploy' && p ? () => pending(() => { placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) : startPan;
+      const down = phase === 'deploy' && p ? () => pending(() => { p.at = placed.indexOf(p); placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) : startPan;
       G.hit(sx, sy, w * z, sh, { info, down });
     }
     // the overhead status / buff icons, registered after the bodies so an icon wins over the unit under it:
@@ -188,8 +188,10 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   function spent(sp) { if (RN.has('echo') && !B._echo) { B._echo = sp.uid; G.toast(`Echo Crystal: ${G.SPELLS[sp.id].name} can be cast once more, with less potency`, '#d0c0ff'); return; } used.add(sp.uid); }
   // what a win pays: the territory and the unused slots, the money units (js/units/econ.js), and last the interest on all of it
   // together with the gold you hold. peek: only looking (the plate at the top of the screen), nothing is marked as paid
+  // spells you own and didn't cast in this fight (each pays $1, wherever unused team slots pay: user, 23 Dec)
+  const kept = () => s.spells.filter((sp) => !used.has(sp.uid) && !(B && B._echo === sp.uid)).length;
   function payLines(peek, fake) {
-    const den = kind === 'tame', lines = den ? [] : RN.reward(Math.max(0, RN.teamMax() - cost()), kind, peek), sum = () => lines.reduce((a, l) => a + l[1], 0);
+    const den = kind === 'tame', lines = den ? [] : RN.reward(Math.max(0, RN.teamMax() - cost()), kind, peek, kept()), sum = () => lines.reduce((a, l) => a + l[1], 0);
     if (!den && RN.has('shovel')) { const v = Math.min(4, new Set(B.units.filter((u) => u.team === 1 && !u.summoned && u.card).map((u) => u.card.uid)).size); /* (cards, not heads: a squad of goblins counts as one, and so does a phoenix) */ if (v) lines.push(["Gravedigger's Shovel", v]); }
     if (G.Econ && !fake && !den) lines.push(...G.Econ.lines(B, sum())); // (a beast's den pays nothing for the win itself: only your interest, as every won battle does)
     const it = RN.interest(sum()); if (it) { lines.push(['Interest', it]); lines[lines.length - 1].interest = true; } return lines;
@@ -270,7 +272,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       const live = !res || view; // the field is interactive (pan, zoom, hover units): before the result, or while viewing it after
       if (live) G.hit(0, 20, G.W, FH - 20, { down: startPan });
       if (!res && phase === 'deploy') for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; // grab area around each placed squad, under the per-unit boxes
-        G.hit(sx - 18 * z, sy - 24 * z, 36 * z, 34 * z, { info: p.card, down: () => pending(() => { placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) }); }
+        G.hit(sx - 18 * z, sy - 24 * z, 36 * z, 34 * z, { info: p.card, down: () => pending(() => { p.at = placed.indexOf(p); placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) }); }
       if (live && !spellSel && !spellDrag) fieldHits();
       c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
       c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
@@ -360,9 +362,9 @@ G.BattleScene = (kind, col = 0, keep = null) => {
         c.fillStyle = col; c.fillRect(x0, by0, Math.max(1, x1 - x0), 8);
         if (x1 - x0 >= 2) { c.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.08)'; c.fillRect(x0, by0, x1 - x0, 1); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x0, by0 + 7, x1 - x0, 1); } }
       // what the unused slots will pay, on the panel's bottom row
-      const pay = Math.max(0, tm - cu);
+      const pay = Math.max(0, tm - cu), sk = kind === 'tame' ? 0 : kept(), says = kind === 'tame' ? 'Only interest pays here' : pay && sk ? `Unused slots +$${pay} · spells +$${sk}` : pay ? `Unused slots pay +$${pay}` : sk ? `Every slot filled · spells +$${sk}` : 'Every slot filled';
       if (G.icons.coin) c.drawImage(G.icons.coin, inX, py + 32.5, 9, 9);
-      G.txt(c, pay <= 0 ? 'Every slot filled' : kind === 'tame' ? 'Only interest pays here' : `Unused slots pay +$${pay}`, inX + 12, py + 37.5, pay <= 0 ? '#ffd23a' : kind === 'tame' ? '#b8b0c8' : '#7dff8a', 9, 'left', true); }
+      G.txt(c, says, inX + 12, py + 37.5, kind === 'tame' ? '#b8b0c8' : pay <= 0 ? '#ffd23a' : '#7dff8a', G.fitPx(c, says, inW - 12, 9), 'left', true); }
     // battle speed, picked before the fight (it sticks for later fights, and the in-fight button starts from it)
     [0.5, 1, 2, 3].forEach((v, k) => { const on = speed === v, bx = mx + 1 + k * 21.5, BY = TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32;
       G.button(c, `${v === 0.5 ? '½' : v}×`, bx, BY, 20, 27, on ? '#b07a1e' : '#4a3e58', () => { speed = v; G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: on ? 12 : 11 });

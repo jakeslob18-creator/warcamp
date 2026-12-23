@@ -275,33 +275,34 @@ for (const k in G.UNITS) { const a = G.UNITS[k].ability; if (a) a.up = G.ABILITY
 // ===== TRAITS (TFT-style). Count = DISTINCT card types fielded with that trait. =====
 // vals[i] is the effect strength at level i+1 (read by battle.js).
 G.TRAITS = {
-  // --- species: unique effects ---
-  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3], vals: [0.15, 0.3], icon: 'coin', color: '#7cc24a',
-    levels: ['Goblins +15% attack speed.', 'Goblins +30% attack speed, and frenzy when an ally falls nearby.'] },
-  Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3], vals: [0.3, 0.6], icon: 'drum', color: '#5e8f3a',
-    levels: ['Bloodrage: Orcs below 50% HP deal +30% damage.', 'Bloodrage: Orcs below 50% HP deal +60% damage.'] },
-  Humans:     { name: 'Humans', kind: 'species', thresholds: [2, 4, 6], vals: [5, 10, 18], icon: 'banner', color: '#d9a066',
-    levels: ['Discipline: Humans +5 armor.', 'Discipline: Humans +10 armor.', 'Discipline: Humans +18 armor and regenerate 1% HP/s.'] },
-  Elves:      { name: 'Elves', kind: 'species', thresholds: [2, 3], vals: [0.15, 0.3], icon: 'clover', color: '#8fd6c8',
-    levels: ['Grace: Elves dodge 15% of attacks.', 'Grace: Elves dodge 30% of attacks.'] },
-  Dragonkind: { name: 'Dragonkind', kind: 'species', thresholds: [2, 3], vals: [0.5, 0.75], icon: 'flame', color: '#6a7bd8',
-    levels: ['Dragon blood: attacks set targets burning; -50% fire damage taken.', 'Dragon blood: longer burns; -75% fire damage taken.'] },
-  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2], vals: [0.2, 0.4], icon: 'stone', color: '#b07a52',
-    levels: ['Colossus: Giants +20% max HP.', 'Colossus: Giants +40% max HP and cannot be stunned.'] },
-  Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4], vals: [0.15, 0.3], icon: 'paw', color: '#a08060',
-    levels: ['Pack hunger: Beasts heal 15% of damage dealt.', 'Pack hunger: Beasts heal 30% of damage dealt.'] },
-  Plants:     { name: 'Plants', kind: 'species', thresholds: [2, 4], vals: [0.3, 0.5], icon: 'leaf', color: '#3fae7a',
-    levels: ['Overgrowth: brambles spring up where a Plant falls. Enemies in them are slowed by 30% and pricked for 5s.', 'Overgrowth: thicker brambles (slow 50%, twice the damage), and Plants heal 2% HP/s while standing still.'] },
-  Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4], vals: [0.25, 0.45], icon: 'skull', color: '#9ab890',
-    levels: ['Undying: each Undead rises once at 25% HP when slain.', 'Undying: Undead rise once at 45% HP and hit 15% harder.'] },
-  Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3], vals: [1.5, 3], icon: 'flame', color: '#d8402a',
-    levels: ['Hellfire: Demon attacks set targets burning (1.5s).', 'Hellfire: longer burns (3s) and +20% damage to burning targets.'] },
+  // --- species: unique effects --- (mine: n: the player's alone from that level on, so that an enemy army of one kind doesn't get it: G.foeTraits)
+  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.3, 0.4], mine: 3, icon: 'coin', color: '#7cc24a',
+    levels: ['Goblins +15% attack speed.', 'Goblins +30% attack speed, and frenzy when an ally falls nearby.', 'Goblins +40% attack speed, frenzy, and every Goblin that falls drops a lit bomb.'] },
+  Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3, 5], vals: [0.3, 0.6, 0.7], mine: 3, icon: 'drum', color: '#5e8f3a',
+    levels: ['Bloodrage: Orcs below 50% HP deal +30% damage.', 'Bloodrage: Orcs below 50% HP deal +60% damage.', 'Bloodrage: Orcs below 65% HP deal +70% damage, and every kill heals them 10% HP.'] },
+  Humans:     { name: 'Humans', kind: 'species', thresholds: [2, 4, 6], vals: [5, 10, 20], icon: 'banner', color: '#d9a066',
+    levels: ['Discipline: Humans +5 armor.', 'Discipline: Humans +10 armor.', 'Discipline: Humans +20 armor and regenerate 1.5% HP/s.'] },
+  Elves:      { name: 'Elves', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.3, 0.4], mine: 3, icon: 'clover', color: '#8fd6c8',
+    levels: ['Grace: Elves dodge 15% of attacks.', 'Grace: Elves dodge 30% of attacks.', 'Grace: Elves dodge 40% of attacks, and the next attack after a dodge is a critical hit (\u00d71.8).'] },
+  Dragonkind: { name: 'Dragonkind', kind: 'species', thresholds: [2, 3, 5], vals: [0.1, 0.2, 0.3], mine: 3, icon: 'crown', color: '#6a7bd8',
+    about: 'Your strongest Dragonkind (by rarity, then tier; among equals the first one you placed) wears the crown of horns.',
+    levels: ['Elder Wyrm: the crowned one gains 10% of the attack and health of all your other Dragonkind.', 'Elder Wyrm: it gains 20% of the attack and health of all the others.', 'Elder Wyrm: it gains 30% of the attack and health of all the others.'] },
+  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2, 4], vals: [0.2, 0.4, 0.6], mine: 3, icon: 'stone', color: '#b07a52',
+    levels: ['Colossus: Giants +20% max HP.', 'Colossus: Giants +40% max HP and cannot be stunned.', 'Colossus: Giants +60% max HP, cannot be stunned, and their blows shake the ground: half the damage to every enemy round the target.'] },
+  Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4, 6], vals: [0.15, 0.3, 0.4], mine: 3, icon: 'paw', color: '#a08060',
+    levels: ['Pack hunger: Beasts heal 15% of damage dealt.', 'Pack hunger: Beasts heal 30% of damage dealt.', 'Pack hunger: Beasts heal 40% of damage dealt, and every kill drives the whole pack wild: +30% attack speed for 4s.'] },
+  Plants:     { name: 'Plants', kind: 'species', thresholds: [2, 4, 6], vals: [0.3, 0.5, 0.65], mine: 3, icon: 'leaf', color: '#3fae7a',
+    levels: ['Overgrowth: brambles spring up where a Plant falls. Enemies in them are slowed by 30% and pricked for 5s.', 'Overgrowth: thicker brambles (slow 50%, twice the damage), and Plants heal 2% HP/s while standing still.', 'Overgrowth: brambles slow by 65%, prick three times as hard and also spring up round a Plant at half health; Plants heal 4% HP/s while standing still.'] },
+  Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4, 6], vals: [0.25, 0.45, 0.55], mine: 3, icon: 'skull', color: '#9ab890',
+    levels: ['Undying: each Undead rises once at 25% HP when slain.', 'Undying: Undead rise once at 45% HP and hit 15% harder.', 'Undying: Undead rise once at 55% HP and hit 20% harder, and the first 3 enemies they slay rise as skeletons on your side.'] },
+  Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3, 5], vals: [1.5, 3, 4.5], mine: 3, icon: 'flame', color: '#d8402a',
+    levels: ['Hellfire: Demon attacks set targets burning (1.5s).', 'Hellfire: longer burns (3s) and +20% damage to burning targets.', 'Hellfire: longer burns (4.5s), +30% damage to burning targets, and enemies that die burning burst and set fire to those around them.'] },
   Angels:     { name: 'Angels', kind: 'species', thresholds: [1, 2, 3], vals: [0.01, 0.02, 0.035], icon: 'heart', color: '#ffe9a0',
     levels: ['Radiance: allies near an Angel regenerate 1% HP/s.', 'Radiance: allies near an Angel regenerate 2% HP/s.', 'Radiance: allies near an Angel regenerate 3.5% HP/s.'] },
-  Aberrations:{ name: 'Aberrations', kind: 'species', thresholds: [1, 2], vals: [12, 25], icon: 'question', color: '#c070ff',
-    levels: ['Mind rot: Aberration hits drain 12 mana from the target.', 'Mind rot: hits drain 25 mana; Aberrations +20% ability power.'] },
-  Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 4], vals: [0.15, 0.3], icon: 'shield', color: '#a8a8b8',
-    levels: ['Plated: Constructs take 15% less damage.', 'Plated: Constructs take 30% less damage and are immune to poison.'] },
+  Aberrations:{ name: 'Aberrations', kind: 'species', thresholds: [1, 2, 3], vals: [12, 25, 40], mine: 3, icon: 'question', color: '#c070ff',
+    levels: ['Mind rot: Aberration hits drain 12 mana from the target.', 'Mind rot: hits drain 25 mana; Aberrations +20% ability power.', 'Mind rot: hits drain 40 mana; Aberrations +50% ability power; a mind drained empty is stunned for 1.5s.'] },
+  Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 4, 6], vals: [0.15, 0.3, 0.35], mine: 3, icon: 'shield', color: '#a8a8b8',
+    levels: ['Plated: Constructs take 15% less damage.', 'Plated: Constructs take 30% less damage and are immune to poison.', 'Plated: Constructs take 35% less damage, are immune to poison and repair 0.7% HP/s.'] },
   Mythic:     { name: 'Mythic', kind: 'species', thresholds: [1], vals: [0.2], icon: 'crown', color: '#ff3d5e',
     levels: ['Mythic might: unaligned Mythics +20% HP and damage.'] },
   // --- classes: simple stat bonuses ---
@@ -358,6 +359,7 @@ G.CLASS_NAMES = { tank: 'Tank', brawler: 'Brawler', ranger: 'Ranger', marksman: 
 
 // cards: array of card objects (spells/unknown ids ignored). Returns traits with count > 0,
 // active first (highest level, then count), then inactive by count.
+G.foeTraits = (cards) => G.activeTraits(cards).map((t) => { const T = G.TRAITS[t.id], m = T.mine; return m && t.level >= m ? Object.assign({}, t, { level: m - 1, val: T.vals[m - 2], desc: T.levels[m - 2], next: null }) : t; });
 G.activeTraits = (cards) => {
   const ids = new Set((cards || []).filter((c) => c && G.UNITS[c.id] && c.kind !== 'spell').map((c) => c.id));
   const counts = {};

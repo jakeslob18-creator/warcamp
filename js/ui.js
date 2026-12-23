@@ -88,6 +88,7 @@ G.unitInfo = (c, card, w, o = {}) => {
   const chips = [[rar.name, rar.color, 'rgba(20,12,20,0.85)']];
   if (spell) chips.push(['Spell', '#c8a8ff', 'rgba(40,20,60,0.85)']);
   else { chips.push([def.race, (G.RACES && G.RACES[def.race]) || '#d8cce0', 'rgba(20,12,20,0.85)', def.race]); if (cls) chips.push([cls, '#b8d0ff', 'rgba(14,20,40,0.85)', def.cls]); chips.push([`Team Size ${G.costAt(def, card.tier || 1)}`, '#9ac0ff', 'rgba(14,20,40,0.85)']); }
+  if (card.live && card.live.elder) chips.push(['Elder Wyrm', '#ffd23a', 'rgba(60,40,0,0.85)', 'Dragonkind']);
   if (card.enemy) chips.push([card.turncoat ? 'Traitor' : card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 'rgba(50,10,10,0.85)']);
   { // chips flow onto a second row when they don't fit (nothing is dropped)
     c.font = `700 ${S(9)}px ${G.FONT}`; const rows = [[]]; let rw = 0;
@@ -274,8 +275,8 @@ function drawTip(c, t) {
   const touch = G.input.ptype && G.input.ptype !== 'mouse'; { const now = performance.now(), wait = now - (G.tip.shownAt || -9e9) < 250 ? 0.06 : isCardTip(info) ? 0.38 : 0.22; if (!touch && G.tip.t < wait && !(G.tip.sticky && sameTip(G.tip.sticky, info))) return; G.tip.shownAt = now; } // a held press or a right-click shows at once; moving from one shown card to the next hardly waits
   if (!info.trait && !info.relic && !info.item && !info.pack && !info.status) { // unit or spell card: rich layout
     const chipRects = [], cw = 88, ch = 123, k0 = Math.max(1, G.bodyPx('body', 10.5) / 11), O = { chipHits: true, chipRects }; let tw = Math.round(226 * Math.min(1.22, k0)), L = G.unitInfo(c, info, tw, O); if (L.h > G.H - 26) { tw = Math.round(226 * Math.min(1.5, k0 * 1.16)); L = G.unitInfo(c, info, tw, Object.assign({ fit: G.H - 26 }, O)); } // (as wide as its words are large; a card with a lot to say gets a wider panel)
-    const fl = G.flavorOf ? G.flavorOf(info) : null, FO = { size: 9.5, min: 8, lines: 7, rule: 1 }, fh = fl ? G.flavorText(c, fl, 0, 0, cw + 4, Object.assign({ dry: 1 }, FO)) : 0, under = !!fl && L.h - ch - 12 >= fh, fh2 = fl && !under ? G.flavorText(c, fl, 0, 0, tw, Object.assign({ dry: 1 }, FO)) + 6 : 0, low = fh2 && L.h + fh2 > G.H - 26; // (low: neither fits: the panel grows as far as it may, the line under the picture)
-    const W = 8 + cw + 10 + tw + 8, H = Math.max(ch + (low ? fh + 8 : 0), L.h + (low ? 0 : fh2)) + 16, I = G.input;
+    const fl = G.flavorOf ? G.flavorOf(info) : null, FO = { size: 9.5, min: 8, lines: 7, rule: 1 }, fh = fl ? G.flavorText(c, fl, 0, 0, cw + 4, Object.assign({ dry: 1 }, FO)) : 0, fb = fl ? fh + 10 : 0; // (the flavor line always stands beneath the card's picture, never among what the card does: user, 23 Dec; the panel grows for it)
+    const W = 8 + cw + 10 + tw + 8, H = Math.max(ch + fb, L.h) + 16, I = G.input;
     let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
     if (!touch && G.tip.at) [x, y] = beside(G.tip.at, W, H);
     if (touch) { x = I.x < G.W / 2 ? Math.min(G.W - W - 6, I.x + 30) : Math.max(6, I.x - 30 - W); y = I.y - H - 24; if (y < 6) y = Math.min(G.H - H - 6, I.y + 28); }
@@ -287,7 +288,7 @@ function drawTip(c, t) {
     const gr = c.createLinearGradient(x, y, x, y + 26); gr.addColorStop(0, 'rgba(255,255,255,0.07)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x + 2, y + 2, W - 4, 24);
     G.drawCard(c, info, x + 8, y + 8, cw, ch, { time: t });
     L.draw(x + 8 + cw + 10, y + 8);
-    if (fl) { const fz = G.bodyPx('body', 9.5) * 0.6; if (under || low) G.flavorText(c, fl, x + 8 + cw / 2, y + 8 + ch + 8 + fz, cw + 4, FO); else G.flavorText(c, fl, x + 8 + cw + 10 + tw / 2, y + 8 + L.h + 2 + fz, tw, FO); }
+    if (fl) G.flavorText(c, fl, x + 8 + cw / 2, y + 8 + ch + 8 + G.bodyPx('body', 9.5) * 0.6, cw + 4, FO);
     if (G.tip.sticky) G.txt(c, touch ? 'tap a trait for its bonuses · tap elsewhere to close' : 'hover a trait for its bonuses · click elsewhere to close', x + W - 8, y + H - 6, '#8a8098', 8, 'right');
     else if (chipRects.length) G.txt(c, 'hover a trait for its bonuses', x + W - 8, y + H - 6, '#8a8098', 8, 'right');
     // the tooltip (with a margin bridging the gap from the card) keeps itself up while the pointer is on it; its trait chips are live
@@ -305,9 +306,9 @@ function drawTip(c, t) {
     return;
   }
   G.tip.lastHits = null; // (only the rich card tooltip has live parts; a stale list kept invisible chips hoverable)
-  const isCard = !info.trait && !info.relic && !info.item && !info.pack && !info.status, cw = isCard ? 78 : info.item ? 64 : info.status ? 27 : 0, chh = isCard ? 109 : info.item ? 88 : info.status ? 27 : 0;
-  const kt = Math.max(1, G.bodyPx('body') / 11), NT = G.bodyPx('note', 8); let tw = Math.round((info.status ? 176 : 206) * kt), { ops, h, flavor } = tipOps(c, info, tw); for (let i = 0; i < 4 && h > G.H - 50; i++) { tw += 50; ({ ops, h, flavor } = tipOps(c, info, tw)); }
-  const W = 24 + (cw ? cw + 10 : 0) + tw, H = Math.max(chh, h + (G.tip.sticky ? NT * 1.1 : 0)) + 20; // (a pinned tip keeps a row of its own for 'tap anywhere to close')
+  const isCard = !info.trait && !info.relic && !info.item && !info.pack && !info.status, IF = info.item && G.flavorOf ? G.flavorOf(info) : null, IO = { size: 9.5, min: 8, lines: 8, rule: 1 }, cw = isCard ? 78 : info.item ? (IF ? 84 : 64) : info.status ? 27 : 0, chh = isCard ? 109 : info.item ? 88 : info.status ? 27 : 0, ifh = IF ? G.flavorText(c, IF, 0, 0, cw, Object.assign({ dry: 1 }, IO)) + 10 : 0, opsOf = IF ? tipLines : tipOps; // (an item's flavor stands beneath its picture, as a card's does)
+  const kt = Math.max(1, G.bodyPx('body') / 11), NT = G.bodyPx('note', 8); let tw = Math.round((info.status ? 176 : 206) * kt), { ops, h, flavor } = opsOf(c, info, tw); for (let i = 0; i < 4 && h > G.H - 50; i++) { tw += 50; ({ ops, h, flavor } = opsOf(c, info, tw)); }
+  const W = 24 + (cw ? cw + 10 : 0) + tw, H = Math.max(chh + ifh, h + (G.tip.sticky ? NT * 1.1 : 0)) + 20; // (a pinned tip keeps a row of its own for 'tap anywhere to close')
   const I = G.input; let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
   if (!touch && G.tip.at && (info.pack || info.relic || info.item) && G.tip.at.w > 40) [x, y] = beside(G.tip.at, W, H);
   if (touch) { x = I.x < G.W / 2 ? Math.min(G.W - W - 6, I.x + 30) : Math.max(6, I.x - 30 - W); y = I.y - H - 24; if (y < 6) y = Math.min(G.H - H - 6, I.y + 28); }
@@ -315,7 +316,7 @@ function drawTip(c, t) {
   if (G.tip.sticky) { if (G.tip.pos && sameTip(G.tip.pos.info, info)) { x = G.tip.pos.x; y = G.tip.pos.y; } else G.tip.pos = { info, x, y }; } // a pinned tip stays put
   c.globalAlpha = 0.97; G.panel(c, x, y, W, H, '#1c1422', '#0c080e', isCard ? G.RAR[G.cardDef(info).rarity].color : '#ffd23a'); c.globalAlpha = 1;
   if (isCard) G.drawCard(c, info, x + 12, y + 10, cw, chh, { time: t });
-  else if (info.item) G.drawItem(c, info.item, x + 12, y + 10, cw, chh, t);
+  else if (info.item) { G.drawItem(c, info.item, x + 12 + (cw - 64) / 2, y + 10, 64, chh, t); if (IF) G.flavorText(c, IF, x + 12 + cw / 2, y + 10 + chh + 8 + G.bodyPx('body', 9.5) * 0.6, cw, IO); }
   else if (info.status) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(info.status.icon || G.statusIcon(info.status.k, info.status.pol), x + 12, y + 11, 27, 27); c.imageSmoothingEnabled = sm; }
   const tx = x + 12 + (cw ? cw + 10 : 0), ty = y + 10 + ops[0][4] / 2;
   for (const [str, dx, oy, col, size, head] of ops) G.txt(c, str, tx + dx, ty + oy, col, size, 'left', true, head); if (flavor) flavor(tx, y + 10);
@@ -739,7 +740,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.65', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.66', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -749,7 +750,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.65', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.66', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -1163,7 +1164,6 @@ G.EventScene = (o = {}) => {
         const ly = F ? 108 : 162, cy = F ? 130 : 188, by = F ? 236 : 300; // (with the hand strip up: above it; the line sits clear of a picked card's lift and crest)
         if (F) G.txt(c, ev.type === 'scroll' ? 'Spell slots full: sell a spell below, then learn one' : 'Hand full: sell a card below, then take him on', G.W / 2, ly - 1, '#ffb070', G.bodyPx('body', 12), 'center');
         else G.txt(c, ev.type === 'scroll' ? 'Ancient scrolls: learn one spell' : 'A lone mercenary offers to join', G.W / 2, ly + 1, '#e0d8ea', G.bodyPx('body', 12), 'center');
-        if (ev.type === 'card') G.Traitor.line(c, G.W / 2 + 52, cy + 50, G.W / 2 - 60);
         opts.forEach((cd, i) => { const x = G.W / 2 - (opts.length * 80) / 2 + i * 80 + 4, y = cy; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = cd; G.Sfx.play('cardSelect'); } }); });
         if (pick) G.button(c, 'Take', G.W / 2 - 55, by, 110, 26, '#3d8b4a', () => { const r = G.Traitor.recruit(pick); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); return; } taken = true; G.handSel = null; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 13 });

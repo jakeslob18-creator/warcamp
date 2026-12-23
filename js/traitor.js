@@ -9,7 +9,6 @@
 (() => {
   const RN = G.Run, T = (G.Traitor = { P: 0.1, KINDS: ['battle', 'elite', 'boss'] });
   T.odds = () => RN.luck(T.P, false); // (Loaded Dice: a quarter less)
-  T.pct = () => `${Math.round(T.odds() * 1000) / 10}%`;
   const top = (n) => Math.min(3, n), now = (o, tier) => { const up = Math.max(0, tier - o.at); return { turn: o.turn, tier: o.rest ? o.tier : tier, rest: o.rest ? top(o.rest + up) : 0, at: tier }; };
   // an event's recruit joins you
   T.recruit = (card) => {
@@ -39,10 +38,8 @@
 
   // ---------- words ----------
   const nameOf = (cd) => (G.unitName ? G.unitName(G.UNITS[cd.id], cd.tier || 1) : G.UNITS[cd.id].name), many = (cd) => (G.tierStats(G.UNITS[cd.id], cd.tier || 1).count || 1) > 1;
-  T.hint = () => `${T.pct()} chance to betray you in the next fight`;
-  T.rule = (cd) => (cd.turncoat ? 'A traitor: it marched with you until today.' : cd.oath || cd.recruit ? `Sworn in on the road: ${T.pct()} chance to go over to the enemy in your next battle, fortress or boss fight. After that it is loyal for good.` : null);
-  // the small line under an event's offer
-  T.line = (c, x, y, w, align = 'left') => { const s = T.hint(); G.txt(c, s, x, y, '#ff9a8a', G.fitPx(c, s, w, G.bodyPx('note')), align); };
+  // (nobody is told beforehand that a recruit may turn: neither the offer nor the card's details say so. User, 23 Dec, 16:02)
+  T.rule = (cd) => (cd.turncoat ? 'A traitor: it marched with you until today.' : null);
   // the moment you find out, over the field before the fight
   T.reveal = (list) => { if (!list || !list.length) return; G.Sfx.play('lose'); const t0 = G.time;
     G.popup = { hold: false, draw(c) {

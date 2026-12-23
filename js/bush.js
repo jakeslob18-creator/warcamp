@@ -135,7 +135,6 @@
       if (b.out === 'card') {
         const yy = L.py + 17; G.drawCardFx(c, b.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: b.card });
         if (!b.taken && full()) G.prose(c, 'Hand full: tap a card below to sell one', L.px + 66, y + 1, L.pw - 66, { col: '#ff9a8a', h: L.ay + L.ah * S - 38 - y });
-        else if (!b.taken) G.Traitor.line(c, L.px + 66, y + 4, L.pw - 66);
         if (!b.taken) { choices(c, L, [{ label: 'Take them in', fn: () => { const r = G.Traitor.recruit(b.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } b.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.UNITS[b.card.id].name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save(); } },
           { label: 'Let them sleep', col: '#7a4a3a', fn: done }]); return; }
       }
@@ -153,7 +152,7 @@
   // the fight: the opening skirmish's two goblins, minus their clothes
   { const ea = RN.enemyArmy; RN.enemyArmy = (kind, col, full) => kind !== 'bush' ? ea.call(RN, kind, col, full) : [
       { card: { id: 'goblin_bare', kind: 'unit', tier: 1, n: 1, uid: 'bz0' }, x: 428, y: 134 }, { card: { id: 'goblin_bare_f', kind: 'unit', tier: 1, n: 1, uid: 'bz1' }, x: 436, y: 160 }]; }
-  { const rw = RN.reward; RN.reward = (unused, kind, peek) => { const lines = rw.call(RN, unused, kind, peek); if (kind !== 'bush') return lines;
+  { const rw = RN.reward; RN.reward = (unused, kind, peek, spells) => { const lines = rw.call(RN, unused, kind, peek, spells); if (kind !== 'bush') return lines;
       if (lines[0]) lines[0][0] = 'Goblins flushed out'; lines.splice(1, 0, ['Caught with their trousers down', 2]); // (they had no trousers)
       const b = RN.s.bush; if (b && !peek) b.phase = 'done'; return lines; }; } // (saved by the battle's finish)
   G.BUSH_LOSS = 'Routed by two naked goblins. The bards will be singing about this one for years.';

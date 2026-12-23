@@ -460,6 +460,13 @@ G.BLOCK_T = 0.42; // a block: ~0.07 s raising, shield up, ~0.1 s lowering
 // that wraps them (a thin weapon barely moves the centre). Measured once per frame and kept on it
 // where unit u's mouth i is on the battlefield: { x, y (the ground under it), z (its height) }, as it was last drawn, whichever way it faces; null
 // when it isn't drawn (a fight worked out unseen). ang: the way it breathes. Turned away from you, the breath comes into sight past its head
+// ---- the Elder Wyrm (battle.js crownElder): a crown of golden horns over its brow, and a ring of gold on the ground round it ----
+const CROWN = [['....w......w....', '...wy......yw...', 'w..wy..ww..yw..w', 'wy.wyy.wy.yyw.yw', '.wyyyyywyyyyyyw.', '..yyYyyyyyyYyy..', '..YrYYbbbbYYrY..', '...OYYYbbYYYO...', '....OOOOOOOO....'], { w: '#fff6d0', y: '#ffd24a', Y: '#d8962a', O: '#8a5414', r: '#d8402a', b: '#5ab0ff' }];
+let crownCv = null; G.elderCrown = (c, u, f, X0, Y0, time) => {
+  if (!crownCv) { const [cv, g] = G.Art.canvas(18, 11); CROWN[0].forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = CROWN[1][ch]; g.fillRect(x + 1, y + 1, 1, 1); } })); G.Art.finish(cv, { seed: 5, noise: 0, grad: 0, outline: '#140c10' }); crownCv = cv; }
+  const F = f.face, r = F ? Math.max(3, F.r || 5) : 6, w = Math.max(8, Math.min(22, r * 2.1)), h = w * crownCv.height / crownCv.width, back = F && F.x > f.ax + 2 ? r * 0.45 : 0, x = F ? X0 + F.x - back : 0, y = F ? Y0 + F.y - r * 0.35 : Y0 + 4; // (on its brow, wherever this picture has it)
+  c.drawImage(crownCv, x - w / 2, y - h, w, h); };
+G.elderRing = (c, u, time) => { const R = u.rad * 1.18 + 4; c.save(); c.lineWidth = 1; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + time * 0.35, k = 0.55 + 0.35 * Math.sin(time * 2 + i * 1.7), x = u.x + Math.cos(a) * R, y = u.y + Math.sin(a) * R * 0.45; c.globalAlpha = k; c.fillStyle = i % 3 ? '#ffc84a' : '#fff2b0'; c.fillRect(Math.round(x) - 1, Math.round(y), i % 3 ? 2 : 3, 1); } c.restore(); };
 G.mouthOf = (u, B, i = 0, ang = null) => { u._brT = B.time; const p = u._mp; if (!p || !(B.time - p.t < 0.2) || B.time < p.t) return null; const q = p.q[Math.min(i, p.q.length - 1)], d = p.back && ang != null ? p.r * 0.9 : 0; return { x: u.x + q[0] + Math.cos(ang || 0) * d, y: u.y, z: Math.max(2, (u.alt || 0) + q[1] - Math.sin(ang || 0) * d * 0.6) }; };
 G.massCenter = (f) => f._mc || (f._mc = (() => { const w = f.c.width, hh = f.c.height; let d = null; try { d = f.c.getContext('2d').getImageData(0, 0, w, hh).data; } catch (e) { /* unreadable */ }
   if (!d) return { cx: 0, cy: -f.ay / 2, r: f.ay / 2 };
@@ -1006,6 +1013,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (!u.def.holeFight) { ctx.fillStyle = `rgba(0,0,0,${0.28 * (0.5 + 0.5 * hk)})`; ctx.beginPath(); ctx.ellipse(u.x + hx, u.y, u.rad * (fly > 4 ? 0.8 : 1) * hk, u.rad * 0.4 * hk, 0, 0, 7); ctx.fill(); } // (a burrow is its own shadow)
     if (u.invis > 0 && u.team === 1) continue;
     ctx.strokeStyle = u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(u.x + hx, u.y, u.rad + 1.5, u.rad * 0.45 + 1, 0, 0, 7); ctx.stroke();
+    if (u.elder) G.elderRing(ctx, u, time);
   }
   // y-sorted world
   const list = T.drawables(time);
@@ -1076,7 +1084,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
   // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
   for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
-    const hb = G.headH(u.spr.walk[0]), large = u.big || hb > 34;
+    const hb = G.headH(u.spr.walk[0]) * (u.elderK || 1) + (u.elder ? 5 : 0), large = u.big || hb > 34;
     const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = skullOf(u);
     const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, mH = u.manaMax ? (large ? 2 : 1) : 0;
     let top = Math.round(u.y - u.alt - u.z - hb - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)
@@ -1246,7 +1254,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (sinkPx) { c.save(); c.beginPath(); c.rect(x - 400, y - 600, 800, 600); c.clip(); }
     // its picture painted for the way it faces (js/eight.js); E.V: that view
     const hd8 = G.Motion ? G.Motion.headOf(u, B)[2] : null, E = hd8 != null ? G.Eight.of(u, f, hd8, time) : null, E1 = E && E.f !== f ? E : null;
-    c.save(); c.translate(x, y + sinkPx); if ((E ? E.sx : vf) < 0) c.scale(-1, 1);
+    c.save(); c.translate(x, y + sinkPx); if ((E ? E.sx : vf) < 0) c.scale(-1, 1); const eK = u.elderK || 1; if (eK !== 1) c.scale(eK, eK); // (the Elder Wyrm stands taller: battle.js crownElder)
     if (M && (M.dx || M.dy)) { if (E1) c.translate(Math.round(M.dx * E.V.c), Math.round(M.dy + M.dx * E.V.s * 0.5)); else c.translate(M.dx, M.dy); }
     // its lean and stretch: the body is posed in whole pixels (G.pixPose, in put() below); what it holds or has stuck in it goes along on the canvas
     let pR = 0, pX = 1, pY = 1, jx = 0; const T0 = c.getTransform(); if (M) { pR = M.rot * (E1 ? E.V.c : 1); pX = M.sx; pY = M.sy; }
@@ -1268,7 +1276,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       HO = { V: E ? E.V : { n: 'e', c: 1, s: 0 }, sg, T0, time: B.time, rot: pR, ox, oy, wx: sg * ox, pt: (px, py) => { const a = px * pX, b = py * pY; return [a * cs - b * sn, a * sn + b * cs]; } }; HD = G.Props.held(u, b8, HO); if (HD) HD(c, 0, null); if (u.grab) { PY = G.Props.prey(u, b8, HO, time); if (PY) PY(c, 0, null); } }
     const pic = G.Wounds && G.Wounds.geo(bf0.c) ? bf0.c : b8.c, sv = u._sv || (u._sv = { c: null, sg: 1 }); sv.c = pic; sv.sg = (E ? E.sx : vf) < 0 ? -1 : 1; // (the picture it is seen in: js/wounds.js)
     const WG = u.stuckW && G.Wounds && G.Wounds.geo(pic), wl = u.stuckW ? (WG ? u.stuckW.filter((w) => !w.at) : u.stuckW) : null, sk = wl && wl.length ? stuckView(u, f, E, E1, LV ? LV.bare : bf0) : null; if (sk) { sk.list = wl; G.drawStuck(c, u, sk, 0); } // weapons stuck in it, on the side turned from you: behind the body, only what sticks out past it shows
-    put(body);
+    put(body); if (u.elder && u.alive) G.elderCrown(c, u, bf1, X0, Y0, time);
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
     if (u.grab && u.grab.jaws && inJaws(u.grab.v)) { if (E1 && E1.f.face) drawPrey(c, u, E1.f, () => put(body), time); else if (f.face) { lean(); drawPrey(c, u, f, () => put(body), time); c.restore(); } }
     if (u.throwA && !HD) { const q = G.heldRock(c, u, b8); if (q && HO) { const w = HO.pt(q[0], q[1]); u._hC = [HO.sg * (w[0] + HO.ox), w[1] + HO.oy]; u._hAt = B.time; } } // a rock in the fist / jaws while winding up
@@ -1295,9 +1303,9 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.channel) { // where its mouth (each of its mouths) is in this very picture: a breath leaves from there (G.mouthOf). A picture that doesn't say has it at the front of its face
       const sg = (E ? E.sx : vf) < 0 ? -1 : 1, V = E1 ? E1.V : { c: 1, s: 0 }, ox = M ? (E1 ? Math.round(M.dx * V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR), fc = bf1.face, r = (fc && fc.r) || 5;
       const L = bf1.mouths || (bf1.mouth ? [bf1.mouth] : fc ? [[fc.x + V.c * r * 0.95, fc.y + r * (0.3 + Math.max(0, V.s) * 0.35)]] : null);
-      u._mp = L ? { t: B.time, r, back: V.s < -0.3, q: L.map(([X, Y]) => { const a = (X - bf1.ax) * pX, b = (Y - bf1.ay) * pY; return [x + sg * (ox + a * cs - b * sn) - u.x, u.y - (y + sinkPx + oy + a * sn + b * cs) - (u.alt || 0)]; }) } : null; }
+      u._mp = L ? { t: B.time, r, back: V.s < -0.3, q: L.map(([X, Y]) => { const a = (X - bf1.ax) * pX, b = (Y - bf1.ay) * pY; return [x + sg * eK * (ox + a * cs - b * sn) - u.x, u.y - (y + sinkPx + eK * (oy + a * sn + b * cs)) - (u.alt || 0)]; }) } : null; }
     if (bf1.rake || u._rk) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, ox = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR); // the strokes of its claws: from where they really are, leaned and stretched with the body
-      G.drawRake(c, u, B, x, y + sinkPx, u.swing > 0 && u.alive ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * (ox + a * cs - b * sn), oy + a * sn + b * cs]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
+      G.drawRake(c, u, B, x, y + sinkPx, u.swing > 0 && u.alive ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * eK * (ox + a * cs - b * sn), eK * (oy + a * sn + b * cs)]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
     if (spinA != null) spinFx(c, u, f, x, y, spinV, spinA + spinW, time, true); // the near half of the sweep, in front of the body
     if (whipP != null) whipFx(c, u, f, x, y, (u._mo && u._mo.face) || vf, whipP, true); // the tail's lash: the near part, in front of the body
     if (RL) rope(false);

@@ -952,6 +952,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **A gem that fits nothing (15:43)** goes straight into the pouch when bought; the gem mode opens only if there is a card it can evolve.
 - **Squads have plural names (15:47)** at every tier, on the card's face too: Imps, Brain Crawlers, Animated Armors, Hobgoblin Legionaries, Militia Farmers, Pirate Deckhands / Cutthroats / Corsairs, Merfolk Warriors / Reef Guards / Tide Champions.
 
+## v0.9.66
+- **A third level for every species bonus (23 Dec, 15:53).** Goblins 5: +40% attack speed, frenzy, each fallen one drops a lit bomb. Orcs 5: bloodrage from 65% HP at +70%, kills heal 10%. Elves 5: dodge 40%, the attack after a dodge is a critical hit. Giants 4: +60% HP, half their blow's damage to everyone round the target. Beasts 6: heal 40%, a kill drives the whole pack wild. Plants 6: brambles at half health, too, slow 65%, heal 4%/s. Undead 6: rise at 55%, hit 20% harder, the first 3 they slay rise as skeletons. Demons 5: burns 4.5 s, +30%, the burning dead burst. Aberrations 3: drain 40, +50% ability power, a mind drained empty is stunned. Constructs 6: 35% less damage, repair 0.7%/s. Humans (6) now +20 armor, 1.5%/s. The new levels are the player's alone (`mine: 3`, `G.foeTraits`). Code: js/battle.js `G.T3`, `B.bones`.
+- **Dragonkind: Elder Wyrm (16:07) instead of fire.** The strongest of them (rarity, then tier, among equals the first one placed; a unit that is moved keeps its place in that order) wears a crown of horns, stands taller and gains 10 / 20 / 30% of the attack and health of all other Dragonkind on its side (`crownElder`, js/battle.js; the crown: `G.elderCrown`, js/fx.js, on `f.face`).
+- **Uncast spells pay (15:59):** $1 for every spell you own and kept, wherever unused team slots pay.
+- **Petting (15:56): js/pet.js.** On the "Stage conquered" screen every dog in your warband can be petted by tap, click or rubbing: wolves, worgs, hellhounds, Cerberus (each head), riders' mounts, the werewolf. No effect on the run.
+- **Flavor text (16:01)** always stands beneath the card's picture, in the hold details too. **Traitors (16:02):** nothing tells beforehand that a recruit may turn.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
