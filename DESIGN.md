@@ -938,6 +938,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **Blows that hit all around look like it (23 Dec, 14:08).** `G.AOE` in js/battle.js: every sweep, cleaving blow and area ability goes through `aoe(u, kind, hit, after)`; the painters get `p.aoe` ('sweep', 'swipe', 'slam', 'spin', 'stomp', 'tail', 'burst', 'wave', 'call') and `p.s`, 0.5 = the moment of the damage. An ability draws back for `G.AOE.wind` = 0.18 s, turned to its target, then lands; a stun only holds it up. Swords and axes sweep, clubs, hammers and fists come down on the ground, polearms and whirls turn the whole body, paws rake across, tails lash round, the elephant rears and stamps. A new area ability belongs in `G.AOE.cast`, a unit whose sweep should look different says `aoeLook`.
 - **Elven Lifebinder** heals 6% now, then 3 / 3.5 / 4% per second for 5 s (was 8%, 5 / 5 / 6%).
 
+## v0.9.63
+- **Traitors (23 Dec, 15:07): js/traitor.js.** A unit an event let you recruit has a 10% chance (`G.Traitor.P`; Loaded Dice: 7.5%) to go over to the enemy in the next battle, fortress or boss fight. Events call `G.Traitor.recruit(card)` instead of `RN.addCard`: the deserter, the lost recruit in the bush, the mercenary at the supply cache, the trickster's prize, everyone at sea. Never: shops, packs, chests, strongboxes, tamed beasts. The die is cast on the spot (`card.oath`, in the save). Only the recruit itself leaves: copies of your own stay at their tier. The last unit you could field never turns. The offer says so in a line, the card's details too; "Betrayed!" shows before you place your units, and the traitor stands in the enemy's front line (`T.place`). After the fight `T.settle`: the traitor is gone, everyone else is loyal for good.
+- **Stage conquered:** both team size standards are the same (standard) size.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

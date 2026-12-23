@@ -88,7 +88,7 @@ G.unitInfo = (c, card, w, o = {}) => {
   const chips = [[rar.name, rar.color, 'rgba(20,12,20,0.85)']];
   if (spell) chips.push(['Spell', '#c8a8ff', 'rgba(40,20,60,0.85)']);
   else { chips.push([def.race, (G.RACES && G.RACES[def.race]) || '#d8cce0', 'rgba(20,12,20,0.85)', def.race]); if (cls) chips.push([cls, '#b8d0ff', 'rgba(14,20,40,0.85)', def.cls]); chips.push([`Team Size ${G.costAt(def, card.tier || 1)}`, '#9ac0ff', 'rgba(14,20,40,0.85)']); }
-  if (card.enemy) chips.push([card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 'rgba(50,10,10,0.85)']);
+  if (card.enemy) chips.push([card.turncoat ? 'Traitor' : card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 'rgba(50,10,10,0.85)']);
   { // chips flow onto a second row when they don't fit (nothing is dropped)
     c.font = `700 ${S(9)}px ${G.FONT}`; const rows = [[]]; let rw = 0;
     const tot = () => chips.reduce((a2, ch) => a2 + Math.ceil(c.measureText(ch[0]).width) + 14, 0), tc = chips.find((ch) => /^Team Size /.test(ch[0]));
@@ -137,6 +137,7 @@ G.unitInfo = (c, card, w, o = {}) => {
     if (G.shieldBlocks && G.shieldBlocks(def, tier)) { const sl = wrapLines(c, `Shield: blocks ${Math.round(G.SHIELD_BLOCK * 100)}% of ranged damage while not attacking.`, w - 4, UZ);
       add(sl.length * UB + S(4), (x, yy) => sl.forEach((l, i) => G.txt(c, l, x + 2, yy + UB * 0.55 + i * UB, '#c8d4ec', UZ, 'left', false))); }
   }
+  { const tl = !spell && G.Traitor.rule(card); if (tl) { const L = wrapLines(c, tl, w - 4, UZ); add(L.length * UB + S(4), (x, yy) => L.forEach((l, i) => G.txt(c, l, x + 2, yy + UB * 0.55 + i * UB, '#ff9a8a', UZ, 'left', false))); } } // (a recruit from the road, still on trial: js/traitor.js)
   // ability / description panel
   const ab = spell ? { name: 'Effect', desc: G.spellText ? G.spellText(def, tier) : def.desc } : def.ability;
   if (ab) {
@@ -261,7 +262,7 @@ function tipLines(c, info, w) {
     T(`ATK ${Math.round(a.atk)}→${Math.round(b.atk)}  ARMOR ${a.armor}→${b.armor}  HP ${a.hp}→${b.hp}  ×${a.count}→${b.count}`, '#7dff8a', 10); { const k0 = G.costAt(d2, t0), k1 = G.costAt(d2, t0 + 1); if (k1 !== k0) T(`Team size ${k0} → ${k1}`, '#9ac0ff', 10); }
     const up = d2.ability && d2.ability.up && d2.ability.up[t0 - 1]; if (up) W(up, '#c8f0ff', 9);
   } else if (def.rarity === 'mythic') T('Mythic: unique, cannot evolve', '#ff7a8a', 9);
-  if (card.enemy) T(card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 10);
+  if (card.enemy) T(card.turncoat ? 'Traitor' : card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 10);
   return { ops, h: y };
 }
 function drawTip(c, t) {
@@ -738,7 +739,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.62', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.63', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -748,7 +749,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.62', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.63', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -1162,9 +1163,10 @@ G.EventScene = (o = {}) => {
         const ly = F ? 108 : 162, cy = F ? 130 : 188, by = F ? 236 : 300; // (with the hand strip up: above it; the line sits clear of a picked card's lift and crest)
         if (F) G.txt(c, ev.type === 'scroll' ? 'Spell slots full: sell a spell below, then learn one' : 'Hand full: sell a card below, then take him on', G.W / 2, ly - 1, '#ffb070', G.bodyPx('body', 12), 'center');
         else G.txt(c, ev.type === 'scroll' ? 'Ancient scrolls: learn one spell' : 'A lone mercenary offers to join', G.W / 2, ly + 1, '#e0d8ea', G.bodyPx('body', 12), 'center');
+        if (ev.type === 'card') G.Traitor.line(c, G.W / 2 + 52, cy + 50, G.W / 2 - 60);
         opts.forEach((cd, i) => { const x = G.W / 2 - (opts.length * 80) / 2 + i * 80 + 4, y = cy; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = cd; G.Sfx.play('cardSelect'); } }); });
-        if (pick) G.button(c, 'Take', G.W / 2 - 55, by, 110, 26, '#3d8b4a', () => { const r = RN.addCard(pick); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); return; } taken = true; G.handSel = null; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 13 });
+        if (pick) G.button(c, 'Take', G.W / 2 - 55, by, 110, 26, '#3d8b4a', () => { const r = G.Traitor.recruit(pick); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); return; } taken = true; G.handSel = null; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 13 });
         if (!F) G.button(c, 'Leave it', G.W - 132, by, 110, 26, '#7a4a3a', back, { size: 12 });
       }
     },

@@ -51,7 +51,8 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   // the battlefield is sized to the screen when the battle starts: wider phones get a wider field, taller tablets a taller one
   const FW = Math.max(640, Math.ceil(G.W)), FH = Math.max(272, G.FIELD_H), ZX = Math.round(G.ZONE_X * FW / 640), EDX = FW - 640, EKY = FH / 272;
   const TK = G.handK(), TCW = Math.round(G.HAND_W * TK), TCH = Math.round(G.HAND_H * TK), TY = FH + 82 - TCH, BT = TY - 10; // the velvet box, as at Snik's (js/ui.js G.drawHandStrip): its cards' size and top edge, and the box's own (its rail stands a little over the field)
-  const enemies = (keep ? keep.foes : RN.enemyArmy(kind, col)).map((e) => (keep ? Object.assign({}, e, { x: e.x * FW - EDX, y: e.y * FH / EKY }) : e)).map((e) => Object.assign({}, e, { x: e.x + EDX, y: Math.round(e.y * EKY) }));
+  const TURN = keep ? [] : G.Traitor.turn(kind); // a recruit from the road who has gone over to them (js/traitor.js)
+  const enemies = (keep ? keep.foes : G.Traitor.place(RN.enemyArmy(kind, col), TURN)).map((e) => (keep ? Object.assign({}, e, { x: e.x * FW - EDX, y: e.y * FH / EKY }) : e)).map((e) => Object.assign({}, e, { x: e.x + EDX, y: Math.round(e.y * EKY) }));
   for (const e of enemies) if (e.card && e.card.boss && e.card.skull == null) e.card.skull = G.skullFor ? G.skullFor(kind) : 'boss'; // the skull by its bar: world boss, miniboss or none (js/fx.js)
   const AMB = kind === 'ambush' && !keep && G.Ambush ? G.Ambush.make({ enemies, FW, FH, ZX }) : null; // ambush: hides the war party, then springs it (js/ambush.js)
   const SEAK = G.Sea && G.Sea.kinds && G.Sea.kinds[kind] ? kind : null; // a fight at sea, on the ship's deck (js/sea.js)
@@ -209,7 +210,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   function finish() {
     G.DRAW_LINE = G.DRAW_LINE || "Well, all the enemies are dead, but you can't really take territory without any troops. Your camp collapses.";
     const won = B.winner === 0, fake = !!(ORC && ORC.fake()); // fake: the final boss's false victory (the box shows; nothing is paid or tallied until he falls for good)
-    s.inBattle = null; if (won && kind === 'boss' && !fake) s.bossCleared = true; // saved below: a reload won't restart a finished fight
+    if (!fake) G.Traitor.settle(kind); s.inBattle = null; if (won && kind === 'boss' && !fake) s.bossCleared = true; // saved below: a reload won't restart a finished fight
     res = { won, lines: [], total: 0, shown: 0, t: 0, tame: null, draw: !won && !!B.draw }; // draw: both armies fell together
     // greed: you lost while holding fieldable units back with team size to spare for them (the loss quips call it out)
     if (!won && kind !== 'tutorial') { const left = RN.teamMax() - cost(), idle = s.hand.filter((cd) => cd.kind !== 'spell' && G.UNITS[cd.id] && (!RN.fieldable || RN.fieldable(cd)) && !placed.some((p) => p.card === cd) && RN.costIn(cd) <= left);
@@ -252,7 +253,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   return {
     noEvolve: true, mark, onBack() { if (phase === 'fight' && !res) paused = true; }, // (back from the main menu: the fight waits, paused)
     update(dt) {
-      if (phase === 'deploy') { B.update(dt); return; }
+      if (phase === 'deploy') { if (TURN.length && !TURN.told) { TURN.told = true; G.Traitor.reveal(TURN); } B.update(dt); return; }
       if (!paused || res) { if (speed < 1) B.update(Math.min(dt, 1 / 30) * speed); else for (let i = 0; i < speed; i++) B.update(Math.min(dt, 1 / 30)); } // ½× runs one slowed step; paused: nothing moves
       if (AMB && phase === 'fight' && (!paused || res)) AMB.tick(B, Math.min(dt, 1 / 30) * speed);
       if (phase === 'fight' && B.over && B.endT <= 0) { phase = 'result'; finish(); }
@@ -261,7 +262,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
         if (res.won && res.shown >= res.lines.length && !res.totalPlayed && res.t > res.lines.length * 0.35 + 0.25) { res.totalPlayed = true; if (res.total > 0) G.Sfx.play('cashTotal'); if (res.total > 0) res.coins = Array.from({ length: 26 }, (_, k) => ({ x: G.W / 2 + 120, y: 62 + 52 + res.lines.length * lineStep(), vx: (Math.random() - 0.5) * 220, vy: -80 - Math.random() * 160, r: Math.random() * 6 })); }
         if (res.coins) for (const q of res.coins) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt; q.r += dt * 10; } }
     },
-    dbg: () => ({ placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; remember(); B.start(); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
+    dbg: () => ({ placed, B, phase, cam, toScreen, speed, paused, view, stats: ST.open, start: () => { phase = 'fight'; remember(); B.start(); if (TURN.length) G.Traitor.shout(B); }, auto: autoDeploy }), // read-only peek for the test scripts (auto: the old Auto button, tests only)
     wheel(dy, x, y) { if (y < FH && (!res || view)) zoomAt(Math.exp(-dy * 0.0018), x, y); },
     pinch(r, mx, my, dx, dy) { if (res && !view) return; zoomAt(r, mx, Math.min(my, FH)); cam.x -= dx / cam.z; cam.y -= dy / cam.z; clampCam(); },
     draw(c, t) {
@@ -367,7 +368,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     [0.5, 1, 2, 3].forEach((v, k) => { const on = speed === v, bx = mx + 1 + k * 21.5, BY = TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32;
       G.button(c, `${v === 0.5 ? '½' : v}×`, bx, BY, 20, 27, on ? '#b07a1e' : '#4a3e58', () => { speed = v; G.battleSpeed(v); G.Sfx.play('cardSelect'); }, { size: on ? 12 : 11 });
       if (on) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(bx - 0.5, BY - 0.5, 21, 29); } });
-    G.button(c, 'FIGHT!', mx + 88, TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32, CW - 95, 27, '#c0402a', () => { phase = 'fight'; remember(); B.start(); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
+    G.button(c, 'FIGHT!', mx + 88, TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32, CW - 95, 27, '#c0402a', () => { phase = 'fight'; remember(); B.start(); if (TURN.length) G.Traitor.shout(B); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
     goldPlate(c, t, G.W - 8 - 96, BT - 25, 96, 22);
     if (kind === 'tutorial' && !placed.length) G.txt(c, 'Drag your card onto the blue zone', 150, BT - 9, '#ffd23a', 13);
     if (cam.z === 1 && kind === 'tutorial') G.txt(c, 'Scroll or pinch to zoom · drag the ground to pan', G.W - 210, BT - 7, '#cfc6d8', 9, 'center');

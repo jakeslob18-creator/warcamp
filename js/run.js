@@ -152,7 +152,7 @@ G.Run = (() => {
     mergedTier: (same, card) => Math.min(3, Math.max(same.tier || 1, card.tier || 1) + 1),
     addCard(card) {
       const r = RN.canAdd(card);
-      if (r === 'merge') { const same = (card.kind === 'spell' ? RN.s.spells : RN.s.hand).find((c) => c.id === card.id && (c.tier || 1) < 3); same.tier = RN.mergedTier(same, card); return { ok: true, merged: same }; }
+      if (r === 'merge') { const same = (card.kind === 'spell' ? RN.s.spells : RN.s.hand).find((c) => c.id === card.id && (c.tier || 1) < 3); if (same.oath) G.Traitor.joined(same, card); same.tier = RN.mergedTier(same, card); return { ok: true, merged: same }; }
       if (r !== 'ok') return { ok: false, msg: r };
       const c = { uid: G.uid(), id: card.id, kind: card.kind, tier: card.tier || 1 };
       RN.insertCard(card.kind === 'spell' ? RN.s.spells : RN.s.hand, c); return { ok: true, card: c };
@@ -401,7 +401,7 @@ G.Run = (() => {
       if (x < 0.35) return { type: 'gold', amount: 6 + ((rnd() * 10) | 0) + (map ? 6 : 0), extraGold: 0 };
       if (x < 0.35 + G.GEMS.cache) return { type: 'gem', rarity: G.rollGem('found', rnd), extraGold: extra }; // (once in a long while a Prismatic one)
       if (x < 0.76) return { type: 'scroll', options: RN.packCards('spell').slice(0, 3), extraGold: extra };
-      return { type: 'card', card: RN.foundUnit(rnd), extraGold: extra };
+      return { type: 'card', card: Object.assign(RN.foundUnit(rnd), { recruit: 1 }), extraGold: extra };
     },
     sellGem(i) { const g = RN.s.gems[i]; if (!g) return 0; const p = G.gemSell(g); RN.s.gems.splice(i, 1); RN.s.money += p; return p; },
     useGem(gemIdx, card) { const g = RN.s.gems[gemIdx]; if (!g || !G.gemFits(g, card)) return false; card.tier = (card.tier || 1) + 1; RN.s.gems.splice(gemIdx, 1); return true; },

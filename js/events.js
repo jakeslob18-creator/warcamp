@@ -217,7 +217,7 @@
       let rar = trickRarity();
       let l = Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly && !used.has(d.id) && !(rar === 'mythic' && RN.s.hand.some((c) => c.id === d.id)));
       if (!l.length) { rar = 'legendary'; l = Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly && !used.has(d.id)); }
-      if (!l.length) continue; const d = pick(l); used.add(d.id); out.push({ id: d.id, kind: 'unit', tier: 1, uid: 'tr_' + d.id });
+      if (!l.length) continue; const d = pick(l); used.add(d.id); out.push({ id: d.id, kind: 'unit', tier: 1, uid: 'tr_' + d.id, recruit: 1 });
     }
     return out;
   };
@@ -271,7 +271,7 @@
         else if (outcome === 'cheat') { G.Voice.line('trickster', '"Oh dear, not that one!"'); G.Voice.laugh('trickster', 'cackle', true); } // "wrong"... with a cackle
         else G.Voice.laugh('trickster', 'giggle'); } // you really were wrong: a titter
     };
-    const takeWin = () => { if (kept || !wonCard) return; const r = RN.addCard(wonCard); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } kept = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); phase = 'done'; };
+    const takeWin = () => { if (kept || !wonCard) return; const r = G.Traitor.recruit(wonCard); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } kept = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); phase = 'done'; };
     const again = () => { if (RN.s.money < 10) return; for (let i = 0; i < 3; i++) slotOf[i] = i; phase = 'pick'; guess = null; outcome = null; revealCard = null; mood = 'grin'; };
     const o = {
       top: '#1e0e26', bot: '#0a060c',
@@ -312,6 +312,7 @@
           B('Play  $10', G.W / 2 - 110, 104, '#3d8b4a', play, !chosen || RN.s.money < 10); B('Leave', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene()));
         } else if (phase === 'flip' || phase === 'shuffle') G.txt(c, '"Round and round she goes..."', G.W / 2, ty, '#d8c0ff', G.bodyPx('body', 12), 'center', true);
         else if (phase === 'guess') G.txt(c, 'Which one is yours? Tap it.', G.W / 2, ty, '#ffd23a', 13, 'center', true, true);
+        if (!full && ((phase === 'pick' && chosen) || (phase === 'reveal' && outcome === 'win'))) G.Traitor.line(c, G.W / 2, ty + (phase === 'pick' && RN.has('dice') ? 68 : 52), G.W - 30, 'center'); // (his prize may turn on you, too)
         if (RN.has('dice') && (phase === 'pick' || phase === 'guess')) G.txt(c, 'Loaded Dice: his sleight of hand slips more often', G.W / 2, ty + (phase === 'pick' ? 52 : 18), '#c8b0ff', G.bodyPx('note'), 'center');
         else if (phase === 'reveal' || phase === 'done') {
           const line0 = outcome === 'win' ? (kept ? `The ${G.cardDef(wonCard).name} joins your army!` : `You found it! The ${G.cardDef(chosen).name} is yours.`)
@@ -418,16 +419,16 @@
   const mute = (d) => ['Beasts', 'Undead', 'Constructs', 'Plants', 'Aberrations'].includes(d.race) || ['hellhound', 'lemure', 'dretch'].includes(d.id);
   const pron = (cd) => (many(cd) ? { They: 'They', their: 'their', them: 'them' } : mute(G.UNITS[cd.id]) ? { They: 'It', their: 'its', them: 'it' } : ['hedge_witch'].includes(cd.id) ? { They: 'She', their: 'her', them: 'her' } : { They: 'He', their: 'his', them: 'him' });
   const deserter = choiceEvent({ key: 'deserter', compact: true, side: 66, title: 'A Deserter on the Road', col: '#e8dcc0', sky: '#d88a5a', top: '#1e1418', bot: '#0a0608', who: (x) => `${many(x.card) ? 'Ragged' : 'A ragged'} ${nameOf(x.card).toLowerCase()}`,
-    init: () => ({ card: Object.assign(RN.foundUnit(rnd, { max: 'rare' }), { uid: 'des' }) }),
+    init: () => ({ card: Object.assign(RN.foundUnit(rnd, { max: 'rare' }), { uid: 'des', recruit: 1 }) }),
     text: (x) => { const d = G.UNITS[x.card.id], m = many(x.card), I = m ? 'us' : 'me', P1 = pron(x.card);
       const says = mute(d) ? { Undead: `${m ? 'They raise their hands' : 'It raises one hand'}, palm out, the way the living do when they have had enough.`, Constructs: `${m ? 'Their orders have' : 'Its last order has'} run out, and so has the oil. ${P1.They} ${m ? 'stand' : 'stands'} in the road and ${m ? 'wait' : 'waits'} for new ones.`, Plants: `Half ${P1.their} leaves are torn off. ${P1.They} ${m ? 'have' : 'has'} taken root right in your path and will not let you by.` }[d.race]
         || `${P1.They} ${m ? 'limp' : 'limps'} out of the ditch, sore and hungry, and ${m ? 'lie' : 'lies'} down at your feet.` : `"Take ${I} in, warlord. ${m ? "We'll" : "I'll"} fight for you... anywhere's better than where ${m ? "we've" : "I've"} been."`;
       return `${says} The ${nameOf(x.card)} ${vb(x.card, 'offers', 'offer')} to join you for free.`; },
-    show: (c, L, y, t, x) => { const yy = L.py + 17, hz = G.bodyPx(); G.drawCardFx(c, x.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: x.card }); if (RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.prose(c, 'Hand full: tap a card below to sell one', L.px + 66, y + 3, L.pw - 66, { col: '#ff9a8a', h: L.ay + L.ah * S - 38 - y }); else if (RN.canAdd(x.card) === 'merge') G.txt(c, 'EVOLVES one of yours!', L.px + 66, y + 4, '#ffd23a', hz, 'left', true); },
+    show: (c, L, y, t, x) => { const yy = L.py + 17, hz = G.bodyPx(); G.drawCardFx(c, x.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: x.card }); if (RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.prose(c, 'Hand full: tap a card below to sell one', L.px + 66, y + 3, L.pw - 66, { col: '#ff9a8a', h: L.ay + L.ah * S - 38 - y }); else { const ev = RN.canAdd(x.card) === 'merge'; if (ev) G.txt(c, 'EVOLVES one of yours!', L.px + 66, y + 4, '#ffd23a', hz, 'left', true); G.Traitor.line(c, L.px + 66, y + 4 + (ev ? hz * 1.25 : 0), L.pw - 66); } },
     art: (g, t, x) => { sky(g, AW, 64, ['#d88a5a', '#e8a46a', '#f0c088', '#f4d4a0'], 36); ell(g, 74, 30, 7, 7, '#fff0c0'); pines(g, AW, 38, '#5a3a3a', 51, 6); ground(g, AW, 64, 39, '#8a6a42', '#9a7a52');
       poly(g, [[0, 64], [30, 39], [42, 39], [30, 64]], '#b09060'); rect(g, 70, 40, 2, 14, '#5a3a22'); rect(g, 62, 41, 12, 4, '#7a5232'); px(g, 63, 42, '#3a2414'); rect(g, 66, 47, 9, 3, '#7a5232');
       G.EventArt.deserter(g, t, x.card); },
-    options: (x) => [{ label: `Take ${pron(x.card).them} in`, act: () => { const r = RN.addCard(x.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return null; } G.Sfx.play(r.merged ? 'tierup' : 'buy');
+    options: (x) => [{ label: `Take ${pron(x.card).them} in`, act: () => { const r = G.Traitor.recruit(x.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return null; } G.Sfx.play(r.merged ? 'tierup' : 'buy');
       return { head: 'A new recruit', msg: r.merged ? `${pron(x.card).They} ${vb(x.card, 'joins', 'join')} ${pron(x.card).their} comrades: your ${G.UNITS[x.card.id].name} ${vb(r.merged, 'evolves', 'evolve')} to Tier ${r.merged.tier}!` : `The ${nameOf(x.card)} ${vb(x.card, 'falls', 'fall')} in with your army.`, good: true, card: r.merged || r.card }; } },
       { label: `Send ${pron(x.card).them} away`, col: '#7a4a3a', act: () => ({ head: 'You move on', msg: `${pron(x.card).They} ${mute(G.UNITS[x.card.id]) ? vb(x.card, 'watches', 'watch') + ' you go for a while, then' : vb(x.card, 'shrugs', 'shrug') + ' and'} ${vb(x.card, 'limps', 'limp')} off down the road.` }) }],
     strip: (c, t, x, res) => { if (!res && RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.drawHandStrip(c, t, G.H - 78, { noGems: true }); } });

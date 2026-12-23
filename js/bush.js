@@ -40,7 +40,7 @@
     if (y < 0.55) { b.out = 'gold'; b.amount = 6 + Math.floor(R() * 7); }
     else if (y < 0.55 + G.GEMS.bush) { b.out = 'gem'; b.gem = G.rollGem('found', R); }
     else if (y < 0.63 + G.GEMS.bush && unowned().length) { const l = unowned(); b.out = 'relic'; b.relic = l[Math.floor(R() * l.length)]; }
-    else { b.out = 'card'; b.card = Object.assign(RN.foundUnit(R), { uid: 'bush' + s.node }); }
+    else { b.out = 'card'; b.card = Object.assign(RN.foundUnit(R), { uid: 'bush' + s.node, recruit: 1 }); }
     return b;
   };
   const here = () => { const b = RN.s && RN.s.bush; return b && b.node === RN.s.node ? b : null; };
@@ -135,7 +135,8 @@
       if (b.out === 'card') {
         const yy = L.py + 17; G.drawCardFx(c, b.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: b.card });
         if (!b.taken && full()) G.prose(c, 'Hand full: tap a card below to sell one', L.px + 66, y + 1, L.pw - 66, { col: '#ff9a8a', h: L.ay + L.ah * S - 38 - y });
-        if (!b.taken) { choices(c, L, [{ label: 'Take them in', fn: () => { const r = RN.addCard(b.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } b.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.UNITS[b.card.id].name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save(); } },
+        else if (!b.taken) G.Traitor.line(c, L.px + 66, y + 4, L.pw - 66);
+        if (!b.taken) { choices(c, L, [{ label: 'Take them in', fn: () => { const r = G.Traitor.recruit(b.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } b.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.UNITS[b.card.id].name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save(); } },
           { label: 'Let them sleep', col: '#7a4a3a', fn: done }]); return; }
       }
       choices(c, L, [{ label: 'Onward', fn: done }]);
