@@ -810,6 +810,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - the mule is at ease in every world: it grazes on the meadow, elsewhere it chews, then dozes with a hind leg cocked (it was uneasy in world 2 and frightened in world 3 before)
 - Snik's purse is an open strongbox: what you pay him in a run (s.snikTill) flies into it and lies in it; rim at about $140, heaped at about $360, then coins on the table beside it (js/scenes.js till; test work/calm/buy.js)
 
+## v0.9.42
+- the shop's side panel no longer repeats the unit and spell counts (they stand on the hand strip); the relics move up into the room, three full rows without scrolling
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

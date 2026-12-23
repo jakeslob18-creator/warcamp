@@ -1035,10 +1035,9 @@ G.ShopScene = (opts = {}) => {
         G.txt(c, `(+${it})`, mx, 60.5, top ? '#ffe08a' : it ? '#8ee08a' : '#9a90a8', mx > 104 ? 10 : 12, 'left', true);
         INTEREST_TIP.desc = `$1 for every $${RN.interestPer()} you hold, up to $${cap}${cap > 7 ? ' (War Chest)' : cap > 5 ? ' (Small Strongbox)' : ''}, paid with every win. You sit at $${it} now${top ? ', the most it can be' : `; $${(it + 1) * RN.interestPer()} makes it $${it + 1}`}. It is counted last, on top of everything else the win pays.`; G.hit(12, 46, 128, 28, { info: { status: INTEREST_TIP } }); }
       G.drawTeamPlate(c, 12, 77, 128, 37, { max: RN.teamMax(), need: G.teamNeed() }); G.hit(12, 77, 128, 37, { info: { status: G.TEAM_TIP } }); // (js/teamsize.js)
-      G.txt(c, `Units ${s.hand.length}/10 · Spells ${s.spells.length}/${RN.spellMax()}`, 76, 122, '#e0d8ea', 10, 'center');
       // your relics: six to a row in a window that ends above what sits below it (the elite merchant's note, or Reroll).
       // More rows than fit scroll: the wheel, or a drag up and down; a half-shown row and the bar say there is more
-      const leaveY = 231 + EY - DH, noteY = leaveY - 53, wy = 131, wh = Math.max(20, (elite ? noteY - 9 : leaveY - 43) - wy), full = Math.ceil(s.relics.length / 6) * 20 - 1;
+      const leaveY = 231 + EY - DH, noteY = leaveY - 53, wy = 121, wh = Math.max(20, (elite ? noteY - 9 : leaveY - 43) - wy), full = Math.ceil(s.relics.length / 6) * 20 - 1;
       rel.max = Math.max(0, full - wh); rel.box = [12, wy, 128, wh];
       if (rel.n !== s.relics.length) { if (rel.n >= 0 && s.relics.length > rel.n) rel.y = rel.max; rel.n = s.relics.length; } // (a new one: scroll to it)
       rel.y = Math.max(0, Math.min(rel.max, rel.y));
