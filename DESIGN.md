@@ -821,6 +821,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - input: a finger whose lift was never reported no longer turns every later tap into a pinch (letGo in js/core.js, on the first finger down and when the page is hidden); press-and-hold is timed by frames shown, so a stutter doesn't turn a tap into a hold
 - tests work/nodes: walk.js (taps every kind of node in every stage), paths.js (after everything that can lie over or before the map), fuzz.js
 
+## v0.9.45
+- the Glass Cannonball relic is gone; a saved run that owned it gets $20 back, one that was offered it is offered another (GONE, js/run.js)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

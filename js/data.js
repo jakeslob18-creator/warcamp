@@ -153,7 +153,6 @@ G.RELICS = {
   ironskin:    { name: 'Ironbark Salve', grade: 'lesser', desc: 'All your units +6 armor.', icon: 'salve' },
   caltrops:    { name: 'Bag of Caltrops', grade: 'lesser', desc: 'Enemies on foot are 40% slower for the first 5s of each battle.', icon: 'x_caltrops' },
   chalice:     { name: 'Blood Chalice', desc: 'Your units heal for 7% of the damage they deal.', icon: 'x_chalice' },
-  glassball:   { name: 'Glass Cannonball', desc: 'Your units deal +30% damage but have 10% less health.', icon: 'x_glass' },
   thunderstone:{ name: 'Thunderstone', desc: 'Every 6s in battle a bolt of lightning strikes an enemy. It grows with every stage.', icon: 'x_thunder' },
   feather:     { name: 'Ember Feather', desc: 'Once per battle, your first unit to fall rises again at half health.', icon: 'x_feather' },
 };

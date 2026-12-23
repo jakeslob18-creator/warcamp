@@ -59,7 +59,12 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
 G.Run = (() => {
   const SAVE = 'warcamp_run_v1';
   let MEM = null, warned = false;
-  const readSave = () => { let raw = null; try { raw = localStorage.getItem(SAVE); } catch (e) {} if (raw == null) raw = MEM; if (!raw) return null; try { return JSON.parse(raw); } catch (e) { return MEM && MEM !== raw ? JSON.parse(MEM) : null; } };
+  // relics that are no longer in the game: a saved run that owned one gets its price back, and wherever one was on offer
+  // (a shop, a pack, an event) another stands in for it
+  const GONE = { glassball: 20 };
+  const dropGone = (d) => { for (const id in GONE) { if (!JSON.stringify(d).includes(`"${id}"`)) continue; const n = (d.relics || []).length; d.relics = (d.relics || []).filter((r) => r !== id); d.money = (d.money || 0) + GONE[id] * (n - d.relics.length);
+      const L = Object.values(G.RELICS).filter((r) => (r.grade || 'plain') === 'plain' && !r.species && !r.from && !d.relics.includes(r.id)), sub = (L[(d.seed || 0) % (L.length || 1)] || { id: 'warhorn' }).id; d = JSON.parse(JSON.stringify(d).replaceAll(`"${id}"`, `"${sub}"`).replaceAll(`"rl_${id}"`, `"rl_${sub}"`)); } return d; };
+  const readSave = () => { let raw = null; try { raw = localStorage.getItem(SAVE); } catch (e) {} if (raw == null) raw = MEM; if (!raw) return null; try { return dropGone(JSON.parse(raw)); } catch (e) { return MEM && MEM !== raw ? JSON.parse(MEM) : null; } };
   const saveFail = (e) => { console.error('Warcamp: could not write the save', e); if (warned) return; warned = true;
     if (G.toast) G.toast("This browser isn't letting Warcamp save, so this run only lasts until the page closes", '#ffb070'); };
   // JSON without reference loops (a loop would make every save fail); shared references are kept
