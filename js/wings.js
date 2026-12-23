@@ -14,5 +14,5 @@
   const lift = (S) => { const p = has(S) && S.walk[0].tr, q = p && S.fly[0].tr; return q ? Math.max(0, Math.round((p[0] + p[1] - q[0] - q[1]) / 2)) : 0; };
   const leg = (S) => (has(S) && S.fly[0].legL) || 0;
   const reach = (S) => (!S.fly ? [] : !has(S) ? S.fly : [1, 0, -1].map((W) => G.Eight.frame(src(S).key, src(S).tier, 'e', { fly: 1, W, D: 0, L: 0, unarmed: false })).filter(Boolean));
-  G.Wings = { has, up, lift, leg, reach };
+  G.Wings = { has, up, lift, leg, reach, UPRIGHT, LEVEL };
 })();

@@ -162,7 +162,7 @@ G.Deaths = (() => {
 
   // ================================================================ ASH: a burning edge eats the body from the top down; a heap stays ================================================================
   KIND.ash = {
-    make(d, s) { const P = (d.pal = PAL[s.pal || 'fire']), cold = !P.up, hot = s.hot || 0, W = cold ? 0.03 : 0.04 + hot * 0.03; d.hot = hot; d.T = pace(d, 0.95, 2.3); d.F = field(d, false, 0.5, cold ? 5 : 6.5); const t1 = 0.08; for (let i = 0; i < d.n; i++) d.F[i] = t1 + d.F[i] * (d.T - t1 - 0.2);
+    make(d, s) { const P = (d.pal = s.palOf ? s.palOf(d.u, hx) : PAL[s.pal || 'fire']), cold = !P.up, hot = s.hot || 0, W = cold ? 0.03 : 0.04 + hot * 0.03; d.hot = hot; d.T = pace(d, 0.95, 2.3); d.F = field(d, false, 0.5, cold ? 5 : 6.5); const t1 = 0.08; for (let i = 0; i < d.n; i++) d.F[i] = t1 + d.F[i] * (d.T - t1 - 0.2);
       d.w1 = W * (0.7 + d.T * 0.5); d.CH = new Float32Array(d.n); for (let i = 0; i < d.n; i++) d.CH[i] = (0.06 + 0.3 * hsh(d.X[i] >> 1, d.Z[i] >> 1)) * (0.6 + d.T * 0.3);
       const hw = clamp(Math.sqrt(d.n) * 0.95, 10, 66), hh = clamp(hw * 0.25, 3, 15); d.HP = heap(hw, hh, P.heap); d.hw = hw; const fk = d.pw > 1 ? 2 : 1, U = P.up, A = P.heap;
       some(d, d.cap * (cold ? 0.85 : 0.52), (i) => { const x = d.X[i]; bit(d, { k: 'flake', t0: d.F[i] + d.w1 * 3 + d.CH[i] * 0.7, x, z: d.Z[i] + d.up, hz: d.Z[i], vx: (-x * rr(0.1, 0.9) + rr(-7, 7)) * fk, vz: rr(-4, 14) * fk, g: cold ? 190 : 130, dr: 1.2, life: 2.5, cs: [A[1 + (R() * 4 | 0)]], s: d.big && R() < 0.35 ? 2 : 1, sw: 1.2 }); });

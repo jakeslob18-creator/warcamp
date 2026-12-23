@@ -962,6 +962,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.67
 - **Spells you own (23 Dec, 16:25)** come up more often in shops and packs, as units do (`G.KIN_SPELL` = 15% of spell cards are drawn from those you own below Tier 3: about 2 points more, 2.5% -> 4.5% for an uncommon one; units: `G.KIN` = 7%, 1.1% -> 3%).
 
+## v0.9.68
+Two new dragons: the Wyrmfiend (epic, throws a different element with every cast) and the Wyrmsworn (rare, a pair that glides over the front line). Shorter Dragonkind text.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

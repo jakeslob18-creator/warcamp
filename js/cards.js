@@ -684,6 +684,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
     wyvern_rider_orc: { z: 2.5 },
     kraken_tentacle: { x: -6, y: -8 },
     miasmar: { z: 1.5, x: 9, y: 0 }, miasmar2: { z: 1.4, x: 5, y: 2 }, // (the whole beak; the maw with the crown of thorns)
+    wyrmfiend: { z: [2.3, 2.15, 2.05], x: -3, y: [3.5, 4, 4] }, // (head and shoulders before its open wings)
     pl_gorge: { z: 1.25, y: 6 },
     pl_mound: { z: 1.75, y: -2 },
     beast_chimera: { z: 1.6, x: [-13, -13, -14], y: [-9, -10, -10] }, // (all three heads)
