@@ -824,6 +824,10 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.45
 - the Glass Cannonball relic is gone; a saved run that owned it gets $20 back, one that was offered it is offered another (GONE, js/run.js)
 
+## v0.9.46
+- the number on the TEAM SIZE plate's flag is a quarter larger
+- spell cards that work over time or on a stat show one word (REGEN, POISON, FROST, ATTACK, ARMOR, SPEED, WEAKEN, SLOW), no numbers; the details, the encyclopedia's tiers and the evolve preview keep them (card() in js/spells.js)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

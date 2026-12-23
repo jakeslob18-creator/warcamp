@@ -2,7 +2,7 @@
 // On a card it hangs from the art window's top right corner (how much of your team the card takes); in the shop, on the map and
 // in the warband it is the big standard on the TEAM SIZE plate (how much your team holds).
 //   G.drawTeamBanner(c, cx, top, w, label, o)   the banner alone: about w wide, G.TEAM_BANNER_H * w tall, hung at (cx, top); label null: blank, with a sword on it
-//                                               o.col 'blue' | 'gold' (team full) | 'red' (doesn't fit) · o.sway -1..1
+//                                               o.col 'blue' | 'gold' (team full) | 'red' (doesn't fit) · o.sway -1..1 · o.big: a larger number (the plate's)
 //   G.drawTeamPlate(c, x, y, w, h, o)           the plate: o.need (what your units would take), o.max
 (() => {
   const INK = '#140c10';
@@ -31,14 +31,15 @@
     const sw = o.sway || 0, cv = sprite(small, o.col || 'blue', sw > 0.45 ? 1 : sw < -0.45 ? -1 : 0, blank), W = cv.width * k, x = Math.round(cx - W / 2), y = Math.round(top - k);
     c.save(); c.imageSmoothingEnabled = k !== Math.round(k); c.drawImage(cv, x, y, W, cv.height * k);
     if (!blank) { // the number on the cloth, written like the other numbers of the card
-      const str = String(label), mx = x + W / 2, my = y + cv.height * k * (small ? 0.5 : 0.49), fs = W * (small ? 0.58 : 0.54); c.font = `700 ${fs}px ${G.FONT}`; { const mw = c.measureText(str).width; if (mw > W * 0.86) c.font = `700 ${fs * W * 0.86 / mw}px ${G.FONT}`; } G.pixNum(c, str, mx, my, '#ffffff', fs, 'center', true); }
+      const str = String(label), mx = x + W / 2, my = y + cv.height * k * (small ? 0.5 : 0.49), fs = W * (small ? 0.58 : 0.54); c.font = `700 ${fs}px ${G.FONT}`; { const mw = c.measureText(str).width; if (mw > W * 0.86) c.font = `700 ${fs * W * 0.86 / mw}px ${G.FONT}`; } const m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, px = Math.round(fs * (G.pixCalm ? G.pixCalm(a) : a) * 0.098 * 1.25);
+      if (o.big && G.pixFig && px > 0) G.pixFig(c, str, mx, my, { fig: [px, 0], room: W * 0.92, a }); else G.pixNum(c, str, mx, my, '#ffffff', fs, 'center', true); }
     c.restore();
   };
   // the plate of the shop, the map and the warband: the standard with your team size, and a bar that shows how much of it
   // your units would take (blue: room left, gold: they fill it, more than fits: you choose who fights)
   G.drawTeamPlate = (c, x, y, w, h, o) => {
     const max = o.max, need = o.need, over = need > max, full = need === max; G.panel(c, x, y, w, h, '#16182c', '#0c0a14', '#c9a050');
-    const bw = (h - 13) / H, bx = x + 9 + bw / 2; G.drawTeamBanner(c, bx, y + 5.5, bw, max, { col: 'blue', sway: Math.sin((G.time || 0) * 1.8) });
+    const bw = (h - 13) / H, bx = x + 9 + bw / 2; G.drawTeamBanner(c, bx, y + 5.5, bw, max, { col: 'blue', big: true, sway: Math.sin((G.time || 0) * 1.8) });
     const tx = x + 9 + bw + 9, tw = x + w - 9 - tx, fs = Math.max(8.5, Math.min(12, h * 0.3)); G.txt(c, 'TEAM SIZE', tx, y + h * (need == null ? 0.5 : 0.36), '#cfe0ff', fs, 'left', true, true);
     if (need == null) return; const by = Math.round(y + h * 0.56), bh = Math.max(5, Math.round(h * 0.17)), n = Math.min(max, 40), pw = tw / n;
     c.fillStyle = '#08060c'; c.fillRect(tx - 1, by - 1, tw + 2, bh + 2);

@@ -1,7 +1,8 @@
 // ===== WARCAMP — spells: tiers, casts, the spell list and its icons =====
 // Spells tier up like units: a second copy of a spell you hold evolves it (Tier 1 → 2 → 3). Every spell has a cast
 // (api, x, y, tier, sp) run by the battle (B.castSpell), a card headline lbl(T) and a description txt(T) built from its
-// tier numbers, so the card, the details panel and the "evolves" preview always agree. T = G.spellTier(sp, tier):
+// tier numbers, so the card, the details panel and the "evolves" preview always agree. A spell that works over time or on a
+// stat says just that on its card (card(): REGEN, POISON, SLOW ...); its numbers are in the details. T = G.spellTier(sp, tier):
 //   T.t tier · T.p power (× 1 / 1.6 / 2.4) · T.r radius (× 1 / 1.1 / 1.2) · T.d duration (× 1 / 1.25 / 1.5)
 // Summon spells draw a summoning circle on the ground, then random Demons / Aberrations of the spell's rarity step out.
 (() => {
@@ -112,7 +113,7 @@
     lightning: { kind: 'dmg', bg: '#3a5ad8', icon: 'bolt', txt: (T) => `A bolt from above: ${R0(T.p)} damage in a small area. May set grass alight.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); look('lightning', api, x, y, T); burstAs(api, BOLT, x, y, T.r, T.p, { ignite: sp.ignite, knock: 20, type: 'lightning' }); api.S.play('zap'); } },
     // War Drums: allies within earshot of the drums (the circle) fight harder; the circle grows with tier like other area spells
-    drums: { kind: 'buff', bg: '#a8402a', icon: 'drum', radius: 60, vals: [0.4, 0.55, 0.7], lbl: (T) => `+${R0(T.v * 100)}% ATK`, txt: (T) => `Allies in the circle +${R0(T.v * 100)}% attack for ${(6 * DM[T.t - 1]).toFixed(1).replace('.0', '')}s.`,
+    drums: { kind: 'buff', bg: '#a8402a', icon: 'drum', radius: 60, vals: [0.4, 0.55, 0.7], card: () => 'ATTACK', lbl: (T) => `+${R0(T.v * 100)}% ATK`, txt: (T) => `Allies in the circle +${R0(T.v * 100)}% attack for ${(6 * DM[T.t - 1]).toFixed(1).replace('.0', '')}s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0).filter((u) => near(u, x, y, T.r)); for (const u of us) { u.buffs.push({ k: 'atk', v: 1 + T.v, t: 6 * DM[T.t - 1] }); api.FX.sparkle(u.x, u.y - 10, '#ff8a3a', 2); }
         look('drums', api, x, y, T, us); const t0 = api.B.time, beats = [0.12, 0.42, 0.72]; tick(api, () => { while (beats.length && api.B.time - t0 >= beats[0]) { beats.shift(); api.S.play('thud'); } return beats.length > 0; }); api.S.play('roar'); } },
     fireball: { kind: 'dmg', bg: '#d0561a', icon: 'flame', txt: (T) => `A big explosion: ${R0(T.p)} damage and everything in it catches fire.`,
@@ -122,11 +123,11 @@
 
     // --- common ---
     lesser_summoning: { name: 'Lesser Summoning', rarity: 'common', kind: 'summon', radius: 26, bg: '#7a2a3a', lbl: (T) => `SUMMON T${T.t}`, card: () => 'SUMMON', txt: sumTxt('common'), cast: (api, x, y, t, sp) => summonSpell(api, x, y, G.spellTier(sp, t), sp) },
-    stoneskin: { name: 'Stoneskin', rarity: 'common', kind: 'buff', radius: 48, bg: '#6a6a7a', vals: [20, 30, 40], dur: 6, col: '#c8d4ec', lbl: (T) => `+${T.v} ARMOR`,
+    stoneskin: { name: 'Stoneskin', rarity: 'common', kind: 'buff', radius: 48, bg: '#6a6a7a', vals: [20, 30, 40], dur: 6, col: '#c8d4ec', card: () => 'ARMOR', lbl: (T) => `+${T.v} ARMOR`,
       txt: (T) => `Allies in the circle grow stone skin: +${T.v} armor for ${T.d.toFixed(1).replace('.0', '')}s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0).filter((u) => near(u, x, y, T.r)); for (const u of us) { u.buffs.push({ k: 'armor', v: T.v, t: T.d }); api.FX.dust(u.x, u.y, 4); api.FX.sparkle(u.x, u.y - u.spr.h * 0.5, '#c8ccd4', 2); }
         look('stoneskin', api, x, y, T, us); api.S.play('clank'); } },
-    haste: { name: 'Haste', rarity: 'common', kind: 'buff', radius: 55, bg: '#2a8a8a', vals: [0.4, 0.55, 0.7], dur: 5, col: '#9affea', lbl: (T) => `+${R0(T.v * 100)}% SPEED`,
+    haste: { name: 'Haste', rarity: 'common', kind: 'buff', radius: 55, bg: '#2a8a8a', vals: [0.4, 0.55, 0.7], dur: 5, col: '#9affea', card: () => 'SPEED', lbl: (T) => `+${R0(T.v * 100)}% SPEED`,
       txt: (T) => `Allies in the circle attack ${R0(T.v * 100)}% faster and move 25% faster for ${T.d.toFixed(1).replace('.0', '')}s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0).filter((u) => near(u, x, y, T.r)); for (const u of us) { u.buffs.push({ k: 'aspd', v: 1 + T.v, t: T.d }, { k: 'spd', v: 1.25, t: T.d }); api.FX.sparkle(u.x, u.y - 8, '#9affea', 3); }
         look('haste', api, x, y, T, us); api.S.play('whoosh'); } },
@@ -144,24 +145,24 @@
         for (let k = 0; k <= T.n && cur; k++) { hit.add(cur); arc(from.x, from.y - (k ? (from.spr ? from.spr.h * 0.5 : 0) : 0), cur.x, cur.y - cur.spr.h * 0.5, '#9ab0ff'); api.damage(null, cur, dmg, { type: 'lightning' });
           from = cur; dmg *= 0.85; cur = foes.filter((v) => v.alive && !hit.has(v) && Math.hypot(v.x - from.x, v.y - from.y) < 70).sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]; }
         look('chain_lightning', api, x, y, T, { hits: [...hit] }); api.S.play('zap'); } },
-    poison_cloud: { name: 'Poison Cloud', rarity: 'uncommon', kind: 'debuff', radius: 34, power: 6, dur: 5, bg: '#4a8a2a', col: '#b8ff8a', lbl: (T) => `POISON ${R0(T.p)}/s`,
+    poison_cloud: { name: 'Poison Cloud', rarity: 'uncommon', kind: 'debuff', radius: 34, power: 6, dur: 5, bg: '#4a8a2a', col: '#b8ff8a', card: () => 'POISON', lbl: (T) => `POISON ${R0(T.p)}/s`,
       txt: (T) => `A choking cloud hangs over the spot for ${T.d.toFixed(1).replace('.0', '')}s, poisoning enemies inside (${R0(T.p)} damage per second, and poisoned foes hit up to 30% weaker).`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); let left = T.d, acc = 0;
         look('poison_cloud', api, x, y, T);
         tick(api, (dt) => { left -= dt; acc += dt; if (acc >= 0.5) { acc = 0; for (const v of team(api, 1)) if (near(v, x, y, T.r)) api.status(v, 'poison', 1.2, T.p, null); } return left > 0; });
         api.S.play('sizzle'); } },
-    hex: { name: 'Hex of Weakness', rarity: 'uncommon', kind: 'debuff', radius: 45, vals: [0.3, 0.4, 0.5], dur: 6, bg: '#5a2a7a', lbl: (T) => `-${R0(T.v * 100)}% ATK`,
+    hex: { name: 'Hex of Weakness', rarity: 'uncommon', kind: 'debuff', radius: 45, vals: [0.3, 0.4, 0.5], dur: 6, bg: '#5a2a7a', card: () => 'WEAKEN', lbl: (T) => `-${R0(T.v * 100)}% ATK`,
       txt: (T) => `Enemies in the circle deal ${R0(T.v * 100)}% less damage and move 30% slower for ${T.d.toFixed(1).replace('.0', '')}s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), vs = team(api, 1).filter((v) => near(v, x, y, T.r)); for (const v of vs) { v.buffs.push({ k: 'atk', v: 1 - T.v, t: T.d }, { k: 'spd', v: 0.7, t: T.d }); api.FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#c080ff', 3); }
         look('hex', api, x, y, T, vs); api.S.play('zap'); } },
-    regrowth: { name: 'Regrowth', rarity: 'uncommon', kind: 'heal', radius: 50, vals: [0.06, 0.09, 0.13], dur: 5, bg: '#3a9a4a', lbl: (T) => `REGEN ${R0(T.v * 100)}%/s`,
+    regrowth: { name: 'Regrowth', rarity: 'uncommon', kind: 'heal', radius: 50, vals: [0.06, 0.09, 0.13], dur: 5, bg: '#3a9a4a', card: () => 'REGEN', lbl: (T) => `REGEN ${R0(T.v * 100)}%/s`,
       txt: (T) => `Allies in the circle regenerate ${R0(T.v * 100)}% of their health every second for ${(5).toFixed(0)}s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0).filter((u) => near(u, x, y, T.r)); for (const u of us) { u.buffs.push({ k: 'hot', v: T.v, t: 5, by: 'spells' }); api.FX.sparkle(u.x, u.y - 8, '#7dff8a', 3); }
         look('regrowth', api, x, y, T, us); api.S.play('heal'); } },
 
     // --- rare ---
     rift_gate: { name: 'Rift Gate', rarity: 'rare', kind: 'summon', radius: 30, bg: '#3a1a5a', lbl: (T) => `SUMMON T${T.t}`, card: () => 'SUMMON', txt: sumTxt('rare'), cast: (api, x, y, t, sp) => summonSpell(api, x, y, G.spellTier(sp, t), sp) },
-    blizzard: { name: 'Blizzard', rarity: 'rare', kind: 'dmg', radius: 45, power: 8, dur: 4, bg: '#6ab0e0', col: '#d8f4ff', lbl: (T) => `${R0(T.p * 2)} DMG/s`,
+    blizzard: { name: 'Blizzard', rarity: 'rare', kind: 'dmg', radius: 45, power: 8, dur: 4, bg: '#6ab0e0', col: '#d8f4ff', card: () => 'FROST', lbl: (T) => `${R0(T.p * 2)} DMG/s`,
       txt: (T) => `A howling storm for ${T.d.toFixed(1).replace('.0', '')}s: ${R0(T.p * 2)} frost damage per second to enemies inside, and they freeze if they stay.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); let left = T.d, acc = 0;
         look('blizzard', api, x, y, T);
@@ -175,7 +176,7 @@
         for (let i = 0; i < 14; i++) { const a = rnd() * 7, d = rnd() * T.r; api.FX.dust(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.5, 2); }
         if (api.T.crater) api.T.crater(x, y, Math.min(16, T.r * 0.25)); api.S.play('boom'); } },
     battle_hymn: { name: 'Battle Hymn', rarity: 'rare', kind: 'buff', radius: 999, vals: [0.25, 0.35, 0.45], bg: '#b08a2a', lbl: (T) => `+${R0(T.v * 100)}% ATK +${R0(T.v * 40)} ARMOR`,
-      card: (T) => `+${R0(T.v * 100)}% ATK`, // the card keeps it short; the description gives the armor, the reach (all allies) and the 7s
+      card: () => 'ATTACK', // the card keeps it short; the description gives the armor, the reach (all allies) and the 7s
       txt: (T) => `A rousing hymn: all allies +${R0(T.v * 100)}% attack and +${R0(T.v * 40)} armor for 7s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0); look('battle_hymn', api, x, y, T, us); for (const u of us) { u.buffs.push({ k: 'atk', v: 1 + T.v, t: 7 }, { k: 'armor', v: R0(T.v * 40), t: 7 }); api.FX.sparkle(u.x, u.y - u.spr.h * 0.7, '#ffd23a', 3); } api.S.play('horn'); } },
     holy_nova: { name: 'Holy Nova', rarity: 'rare', kind: 'heal', radius: 45, power: 30, bg: '#c8a030', col: '#fff0a0', lbl: (T) => `±${R0(T.p)}`, card: (T) => `NOVA ${R0(T.p)}`,
@@ -185,7 +186,7 @@
 
     // --- epic ---
     pact_pit: { name: 'Pact of the Pit', rarity: 'epic', kind: 'summon', radius: 32, bg: '#6a0a0a', lbl: (T) => `SUMMON T${T.t}`, card: () => 'SUMMON', txt: sumTxt('epic'), cast: (api, x, y, t, sp) => summonSpell(api, x, y, G.spellTier(sp, t), sp) },
-    time_warp: { name: 'Time Warp', rarity: 'epic', kind: 'debuff', radius: 55, vals: [0.5, 0.45, 0.4], dur: 5, bg: '#3a6a8a', col: '#a0e0ff', lbl: (T) => `SLOW ${R0((1 - T.v) * 100)}%`,
+    time_warp: { name: 'Time Warp', rarity: 'epic', kind: 'debuff', radius: 55, vals: [0.5, 0.45, 0.4], dur: 5, bg: '#3a6a8a', col: '#a0e0ff', card: () => 'SLOW', lbl: (T) => `SLOW ${R0((1 - T.v) * 100)}%`,
       txt: (T) => `Time crawls inside the circle: enemies move and attack ${R0((1 - T.v) * 100)}% slower for ${T.d.toFixed(1).replace('.0', '')}s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), vs = team(api, 1).filter((v) => near(v, x, y, T.r)); for (const v of vs) { v.buffs.push({ k: 'spd', v: T.v, t: T.d }, { k: 'aspd', v: T.v, t: T.d }); api.FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#a0e0ff', 2); }
         look('time_warp', api, x, y, T, vs);
