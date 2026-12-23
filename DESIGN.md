@@ -869,6 +869,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.53
 - The bush pair: a blurred box over the hips (laid over the finished picture, outline and all), not a round patch.
 
+## v0.9.54
+- The rune ring on relics is a little smaller: it no longer touches the card's frame.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
