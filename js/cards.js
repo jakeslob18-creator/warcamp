@@ -458,11 +458,13 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
   const noteBuilt = (key, a) => { warmList.delete(key); warmList.set(key, a); if (warmList.size > 60) warmList.delete(warmList.keys().next().value);
     if (!warmSave) warmSave = setTimeout(() => { warmSave = 0; try { localStorage.setItem(WARM, JSON.stringify([...warmList.values()])); } catch (e) { /* storage full or off */ } }, 4000); };
   const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(() => fn({ timeRemaining: () => 12 }), 60));
-  G.prewarmFrames = () => { const first = !warmQ; warmQ = [...warmList.values()].reverse(); if (!first) return; const step = (dl) => {
+  G.prewarmFrames = () => { const first = !warmQ; warmQ = [...starter(), ...[...warmList.values()].reverse()]; if (!first) return; const step = (dl) => {
       if (!warmQ || !warmQ.length) { warmQ = null; return; }
       if (dl.timeRemaining() > 5 && G.S) { const [r, w, h, kind, gem, plain, pl] = warmQ.shift(); warming = true; try { buildFrame(r, w, h, kind, Object.assign(gem === null ? {} : { gem }, plain ? { plain } : {}, pl ? { plates: pl } : {})); } catch (e) { warmQ = null; } warming = false; }
       idle(step); };
     idle(step); };
+  // on the title screen the frames a new run opens with come first: the card back and the common to epic borders, as large as the free pack shows them
+  const starter = () => { try { if (!G.scene || !G.scene.isTitle || !G.packCards) return []; const { cw, ch } = G.packCards(4), pl = layoutOf({ kind: 'unit' }, {}, cw, ch, 1).plates; return [['legendary', cw, ch, 'back', false, true, null], ...['common', 'uncommon', 'rare', 'epic'].map((r) => [r, cw, ch, 'unit', null, false, pl])]; } catch (e) { return []; } };
   setTimeout(() => G.prewarmFrames(), 1500);
   G.frameStats = () => ({ builds, ms: Math.round(buildMs), cached: frameCache.size });
   function buildFrame(rarity, w, h, kind = 'unit', opt = {}) {

@@ -69,7 +69,7 @@
     };
     const full = () => ch.type === 'card' && !['ok', 'merge'].includes(RN.canAdd(ch.card));
     return {
-      update(dt) { ot += dt; },
+      band: true, update(dt) { ot += dt; },
       draw(c, t) {
         const strip = ch.opened && full(); D0 = drop(strip, !ch.opened ? 170 : ch.type === 'card' ? (ch.tame ? 200 : 256) : ch.boss ? 267 : 254);
         if (G.envBackdrop) G.envBackdrop(c, t, 'fort:' + s.node); else { const B = G.BIOMES[Math.min(G.BIOMES.length - 1, s.stage)]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }

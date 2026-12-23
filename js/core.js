@@ -59,21 +59,22 @@ G.initScreen = (cv) => {
 // ---------- fullscreen (needs a tap/click; some embedded viewers and iPhone Safari don't allow it) ----------
 G.isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 G.autoFullscreen = (v) => { try { if (v !== undefined) localStorage.setItem('warcamp_autofs', v ? '1' : '0'); return localStorage.getItem('warcamp_autofs') !== '0'; } catch (e) { return true; } };
+let fsAsk = -1e9, fsIn = -1e9; G.fsSettling = () => { const n = performance.now(); return n - fsAsk < 450 || n - fsIn < 130; }; // (asked for, or just come: the screen's size is about to change)
 G.toggleFullscreen = (quiet) => {
-  const blocked = () => { if (quiet !== true) G.fsBlocked(); };
+  const blocked = () => { fsAsk = -1e9; if (quiet !== true) G.fsBlocked(); };
   const d = document, el = d.documentElement;
   try {
     if (G.isFullscreen()) { if (quiet !== true) G._fsUserOff = true; (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; } // switched off by hand: don't win it back on the next tap
     if (quiet !== true) G._fsUserOff = false;
     const req = el.requestFullscreen || el.webkitRequestFullscreen;
     if (!req || d.fullscreenEnabled === false) { blocked(); return; }
-    const p = req.call(el, { navigationUI: 'hide' });
+    const p = req.call(el, { navigationUI: 'hide' }); fsAsk = performance.now();
     const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} };
     if (p && p.then) p.then(lock, blocked); else lock();
   } catch (e) { blocked(); }
 };
 G.fsBlocked = () => G.toast && G.toast('Fullscreen is blocked here. Open the game in its own browser tab, or Add to Home Screen.', '#ffb070');
-['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => window.dispatchEvent(new Event('resize'))));
+['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => { fsAsk = -1e9; fsIn = performance.now(); window.dispatchEvent(new Event('resize')); }));
 
 // ---------- input: one code path for mouse and touch ----------
 G.input = { x: -99, y: -99, down: false, hits: [], drag: null };

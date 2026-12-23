@@ -74,9 +74,9 @@
   const W = (name, boss, army) => ({ name, boss, army });
   G.BOSS_WAVES = [
     [ // 1-1 Whisperwood
-      W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['wolves', 1]]),
+      W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['goblin_stabbers', 1], ['wolves', 1]]), // (v0.9.57: a second pack of stabbers; it was nearly a free win)
       W('Under the Troll Bridge', ['forest_troll', 1], [['wolves', 1], ['wild_boars', 1]]), // (v0.9.56: one wolf pack less; it beat twice as many as the other three)
-      W('The Glade Wardens', ['elf_druid', 1], [['glade_sentinels', 1], ['brown_bear', 1]]),
+      W('The Glade Wardens', ['elf_druid', 1], [['glade_sentinels', 1], ['wolves', 1]]), // (v0.9.57: wolves for the bear, one team size less; the four now beat 4-6% of sensible bots each)
       W('The Overgrown Garden', ['flytrap', 1], [['sproutlings', 1], ['gourd_guards', 1], ['thistle_darts', 1]]),
     ],
     [ // 1-2 Frostfang Tundra

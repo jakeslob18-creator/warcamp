@@ -828,13 +828,45 @@ G.Battle = function (cfg) {
     if (now > 120) { const t = u.tgt; if (t) faceTo(u, t.x); return true; } // safe enough: it waits and watches
     u.pend = null; moveTo(u, u.x + Math.cos(a) * 24, u.y + Math.sin(a) * 24, 1.08, dt); return true;
   }
-  function moveTo(u, px, py, mul, dt) {
+  // ---------- burning ground ----------
+  // Whoever walks looks where it goes: with flames ahead it bends its way round them, the nearer side first, and keeps to that side.
+  // It never costs the fight: blade to blade nobody cares (nor with the last steps to a foe still to go), a foe standing in the flames is
+  // fought there, and one who has been walking round a fire for G.FIREWISE.patience seconds runs through. The fireproof just walk on.
+  G.FIREWISE = G.FIREWISE || { off: false, patience: 2.4, rush: 1.6, near: 14, resist: 0.65 };
+  const hotAt = (x, y) => (T.fireAt(x, y) ? 1 : T.fireAt(x + 5, y) || T.fireAt(x - 5, y) || T.fireAt(x, y + 4) || T.fireAt(x, y - 4) ? 0.35 : 0); // (1: in the flames, 0.35: they lick at its feet)
+  const wary = (u) => !G.FIREWISE.off && T.fireAt && T.burningCount && T.burningCount() > 0 && u.alt < 4 && !(u.z > 1) && !u.channel && !u.def.holeFight && resistOf(u, 'fire') < G.FIREWISE.resist;
+  const BENDS = [0.35, 0.75, 1.15, 1.55, 1.95, 2.4];
+  // the heading to take instead of (ux, uy) toward a place d away: null: straight on, 0: wait a moment, else [x, y]
+  function aroundFire(u, ux, uy, d, dt) {
+    const W = G.FIREWISE, F = u._fz || (u._fz = { off: 0, n: 0, tired: 0, go: 0, runs: 0, side: 0, st: -9 }), t = u.tgt; if (B.time < F.go) return null;
+    if (B.time >= F.n) { F.n = B.time + 0.1; F.wait = false;
+      const foe = t && t.alive && t.team !== u.team, gap = foe && !rngd(u) ? reachDist(u, t) - u.range - u.rad - t.rad : 1e9; if (gap < W.near) { F.off = 0; F.tired = 0; return null; } // (as good as at blows)
+      const L = Math.min(d + 2, Math.max(28, Math.min(52, u.speed * 0.95))), x1 = maxX(u), y0 = yTopOf(u), here = hotAt(u.x, u.y) >= 1;
+      const cost = (a) => { const ca = Math.cos(a), sa = Math.sin(a), hx = ux * ca - uy * sa, hy = ux * sa + uy * ca; let c = 0; for (let q = 4; q <= L; q += 4) { const x = u.x + hx * q, y = u.y + hy * q; if (x < X0 || x > x1 || y < y0 || y > Y1) { c += 0.8; continue; } c += hotAt(x, y) * (1.25 - 0.6 * q / L); } return c; };
+      const c0 = cost(0); if (c0 < 0.5) F.off = 0;
+      else if (d < 44 && hotAt(u.x + ux * d, u.y + uy * d) >= 1 && !here) { if (gap < 60) { F.off = 0; F.tired = 0; return null; } F.off = 0; F.wait = !rngd(u) || !foe; } // (where it wants to be is on fire: to a foe it goes in, for anything else it waits till that burns down)
+      else { let best = c0 * 3, off = 0; const keep = B.time - F.st < 1.2 ? F.side : 0, lim = u._flee ? 1.2 : 9; for (const b of BENDS) { if (b > lim) break; for (const sd of [1, -1]) { const c = cost(b * sd) * 3 + b * 1.1 + (keep && sd !== keep ? 1.6 : 0); if (c < best - 0.05) { best = c; off = b * sd; } } } F.off = off; if (off) { F.side = Math.sign(off); F.st = B.time; } } }
+    if (F.wait || Math.abs(F.off) > 0.5) { F.tired += dt; if (F.tired > W.patience / (1 + F.runs * 0.5)) { F.runs++; F.tired = 0; F.go = B.time + W.rush; F.off = 0; F.wait = false; return null; } } else F.tired = Math.max(0, F.tired - dt * 0.4);
+    if (F.wait) return 0; if (!F.off) return null; const ca = Math.cos(F.off), sa = Math.sin(F.off); return [ux * ca - uy * sa, ux * sa + uy * ca];
+  }
+  // standing in the flames with nobody at its throat: a few steps to the nearest ground that doesn't burn (a shooter keeps shooting as it goes)
+  function leaveFire(u, t, reach, dt) {
+    if (!wary(u) || u.pin) return false; let o = u._fo;
+    if (!T.fireAt(u.x, u.y) && !(o && B.time < o.t)) return false;
+    if (!o || B.time >= o.t) { o = null; const x1 = maxX(u), y0 = yTopOf(u), a0 = t ? Math.atan2(u.y - t.y, u.x - t.x) : 0;
+      for (const q of [9, 15, 22, 30, 40]) { let best = 1e9; for (let k = 0; k < 12; k++) { const a = a0 + (k >> 1) * (k & 1 ? -1 : 1) * Math.PI / 6 + (k === 11 ? Math.PI : 0), x = u.x + Math.cos(a) * q, y = u.y + Math.sin(a) * q; if (x < X0 || x > x1 || y < y0 || y > Y1 || hotAt(x, y)) continue; const far = t ? Math.max(0, Math.hypot(t.x - x, t.y - y) - reach * 0.95) : 0, sc = far * 0.2 + k * 0.05; if (sc < best) { best = sc; o = [x, y]; } } if (o) break; }
+      if (!o) { u._fo = null; return false; } o = u._fo = { x: o[0], y: o[1], t: B.time + 0.6 }; }
+    if (Math.hypot(o.x - u.x, o.y - u.y) < 2.5) { u._fo = null; return false; }
+    moveTo(u, o.x, o.y, rngd(u) ? 0.8 : 1, dt, true); if (t) faceTo(u, t.x); return true;
+  }
+  function moveTo(u, px, py, mul, dt, blind) {
     if (u.pin) { faceTo(u, px); return; } // (rooted where it stands)
-    const dx = px - u.x, dy = py - u.y, d = Math.hypot(dx, dy);
+    let dx = px - u.x, dy = py - u.y; const d = Math.hypot(dx, dy), dx0 = dx;
     if (d < 1) return;
+    if (!blind && d > 3 && wary(u)) { const w = aroundFire(u, dx / d, dy / d, d, dt); if (w === 0) { faceTo(u, px); return; } if (w) { dx = w[0] * d; dy = w[1] * d; } }
     const s = u.speed * mul * buff(u, 'spd') * (u.status.frost ? 0.6 : 1) * (u.status.acid ? STATUS.acidSlow : 1) * (T.isWater(u.x, u.y) && u.alt < 4 ? 0.6 : 1) * (u.alt > 6 && u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1) * (u.tk && u.aloft ? 1.7 : 1) * dt; // (a take-off is a leap forward as well as up); flyers surge with each downstroke
     u.x += (dx / d) * Math.min(s, d); u.y += (dy / d) * Math.min(s, d); u.moving = true;
-    if (Math.abs(dx) > 2) u.face = Math.sign(dx);
+    if (Math.abs(dx0) > 2) u.face = Math.sign(dx0);
   }
 
   // Ranged units hold near the edge of their range and back away from melee that is closing in (still shooting as they go).
@@ -866,6 +898,7 @@ G.Battle = function (cfg) {
     if (!u._back && d < reach * 0.5 && !u.drainDip) u._back = true; // (a draining spirit doesn't give ground: it rises out of reach between swoops instead)
     if (u._back && d >= reach * 0.72) u._back = false;
     if (u._back) { const a = Math.atan2(u.y - t.y, u.x - t.x); moveTo(u, u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20, 0.5 * KITE, dt); faceTo(u, t.x); eyesOn(u); }
+    else if (leaveFire(u, t, reach, dt)) eyesOn(u);
     else if (flying(u) && !u.drainDip) { strafe(u, t, reach * 0.8, 0.65 * KITE, dt); eyesOn(u); } // flyers weave while they shoot (slowed like any ranged unit on the move)
     // (a draining spirit doesn't weave off to the edge of its range between shots: it holds over its prey and rises out of reach instead)
   }
@@ -1072,11 +1105,12 @@ G.Battle = function (cfg) {
       if (Math.sign(w.x - u.x) !== u.grab.face) q -= 0.8; q -= d / far; if (q > bs) { bs = q; best = w; } }
     return best && { x: best.x, y: best.y, u: best }; }
   function startGrab(u, v, p) {
-    const g = { by: u, v, t: 0, ph: 'lift', face: Math.sign(v.x - u.x) || u.face, dmg: p.dmg, crit: p.crit, z0: v.z, x: 0, z: v.z,
-      jaws: G.bodyOf(u.def, u.spr) === 'quad', hold: 0.5 + R() * 0.25 };
+    const g = { by: u, v, t: 0, ph: 'lift', face: Math.sign(v.x - u.x) || u.face, dmg: p.dmg, crit: p.crit, z0: v.z, x: v.x - u.x, z: v.z, x0: v.x - u.x, y0: v.y - u.y,
+      jaws: G.bodyOf(u.def, u.spr) === 'quad' && !(G.Props && G.Props.canLift(u)) && u.def.id !== 'war_elephant', hold: /* (the elephant: in its trunk) */ 0.5 + R() * 0.25 };
     g.spike = grabSpikes(u, v, g.dmg, g.crit);
     u.grab = g; v.held = g; v.pend = null; v.channel = null; v.swing = 0; v.vx = v.vy = v.vz = 0;
-    u.grabCD = G.GRAB_DEBUG ? 1.5 : 6 + R() * 4; u.face = g.face; S.play(g.jaws ? 'roar' : 'hit'); FX.text(v.x, v.y - v.spr.h - 10, g.jaws ? 'SNATCHED!' : 'GRABBED!', '#ffb070', 0.9);
+    if (!g.jaws && G.Hold && G.Hold.ahead) G.Hold.ahead(u);
+    u.grabCD = G.GRAB_DEBUG ? 1.5 : 6 + R() * 4; u.face = g.face; S.play(g.jaws ? 'roar' : 'hit'); FX.text(u.x, u.y - (u.alt || 0) - u.spr.h - 16, g.jaws ? 'SNATCHED!' : 'GRABBED!', '#ffb070', 0.9);
   }
   function dropHeld(v) { const g = v.held; if (!g) return; if (g.by && g.by.grab === g) g.by.grab = null; v.held = null; v.z = Math.max(v.z, 1); v.vz = 30; v.vx = 0; v.stun = Math.max(v.stun, 0.4);
     if (g.carry) { v.status.helpless = 0; if (v.z > 8) { v.vz = 0; v.fall = { by: g.by, h: v.z, mul: (g.carry.mul || 1) * 0.8, splash: false }; v.stun = Math.max(v.stun, 0.8); } } } // a carried victim let go early still falls
@@ -1092,17 +1126,18 @@ G.Battle = function (cfg) {
     const g = u.grab, v = g.v; if (!v.alive || v.held !== g) { u.grab = null; return; }
     if (g.eat) { g.eat(u, g, dt); return; } // (the flytrap: snapped up, tossed back and swallowed, js/units/plants2.js)
     if (g.carry) { carryTick(u, g, dt); return; } // a great bird's snatch: carried up into the sky, then dropped
-    g.t += dt; u.face = g.face; u.atkT = Math.max(u.atkT, 0.35);
-    const H = u.spr.h, jw = g.jaws ? jawsAt(u) : null, bx = g.face * (jw ? jw[0] : u.rad * (g.jaws ? 1.05 : 0.85) + (g.jaws ? 5 : 3)), bz = (u.alt || 0) + (jw ? jw[1] - v.spr.h * 0.5 : H * (g.jaws ? 0.78 : 0.68)); // (in the jaws themselves; js/fx.js drawPrey draws it between the teeth)
-    if (g.ph === 'lift') { const k = Math.min(1, g.t / 0.2); g.x = bx * (0.55 + 0.45 * k); g.z = g.z0 + (bz - g.z0) * k; u.swing = 0.25; if (g.t >= 0.2) { g.ph = 'hold'; g.t = 0; } }
+    g.t += dt; u.face = g.face; u.atkT = Math.max(u.atkT, 0.35); if (!g.jaws && u.def.id === 'balor') u._ropeHide = B.time + 0.2; // (the whip is put by: that is the hand he takes them with)
+    const H = u.spr.h, jw = g.jaws ? jawsAt(u) : null, bx = g.face * (jw ? jw[0] : g.jaws ? u.rad * 1.05 + 5 : H * 0.52), bz = (u.alt || 0) + (jw ? jw[1] - v.spr.h * 0.5 : g.jaws ? H * 0.78 : H * 0.8 - v.spr.h * 0.6), hd = g.jaws ? 0 : 1, up = hd ? H * 0.32 : 12; // (hd: at the end of its arm, in its fist: js/props.js prey draws him there)
+    // (in the jaws themselves; js/fx.js drawPrey draws it between the teeth)
+    if (g.ph === 'lift') { const k = Math.min(1, g.t / 0.2); if (hd) { const e = Math.max(0, k * 1.8 - 0.8); g.x = g.x0 + (bx - g.x0) * e; g.z = g.z0 + (bz - g.z0) * e; } else { g.x = bx * (0.55 + 0.45 * k); g.z = g.z0 + (bz - g.z0) * k; } u.swing = 0.25; if (g.t >= 0.2) { g.ph = 'hold'; g.t = 0; } }
     else if (g.ph === 'hold') { // shake it like a rag doll; a flyer carries it up as it does
       g.x = bx + Math.sin(g.t * 38) * 2; g.z = bz + Math.cos(g.t * 31) * 1.5; u.swing = g.jaws ? 0.1 : 0.2; // (jaws: the bite's own frame, mouth open round the prey)
       if (u.def.fly && u.alt > 3) u.alt += dt * 14;
       if (R() < dt * 6) FX.blood(v.x, v.y, v.z + v.spr.h * 0.4, 2, g.face, v);
       if (g.t >= g.hold) { if (!g.spike && !g.swarm) { g.at = throwTarget(u, v); if (g.at) g.face = u.face = Math.sign(g.at.x - u.x) || g.face; } g.ph = g.spike || !(g.swarm || g.at) ? 'raise' : 'throw'; g.t = 0; }
-    } else if (g.ph === 'raise') { const k = Math.min(1, g.t / 0.16); g.x = bx * (1 - 0.3 * k); g.z = bz + 12 * k; u.swing = g.jaws ? 0.1 : 0.2; if (g.t >= 0.16) { g.ph = 'slam'; g.t = 0; S.play('swish'); } }
-    else if (g.ph === 'slam') { const k = Math.min(1, g.t / 0.09); g.x = bx * (0.7 + 0.55 * k); g.z = (bz + 12) * (1 - k); u.swing = 0.08; if (g.t >= 0.09) grabSlam(u, g); }
-    else if (g.ph === 'throw') grabThrow(u, g);
+    } else if (g.ph === 'raise') { const k = Math.min(1, g.t / 0.16); g.x = bx * (1 - 0.3 * k); g.z = bz + up * k; u.swing = g.jaws ? 0.1 : 0.2; if (g.t >= 0.16) { g.ph = 'slam'; g.t = 0; S.play('swish'); } }
+    else if (g.ph === 'slam') { const k = Math.min(1, g.t / 0.09); g.x = bx * (0.7 + (hd ? 0.35 : 0.55) * k); g.z = (bz + up) * (1 - k); u.swing = 0.08; if (g.t >= 0.09) grabSlam(u, g); }
+    else if (g.ph === 'throw') { if (hd && g.t < 0.1) { const k = g.t / 0.1; g.x = bx * (1 - 0.35 * k); g.z = bz + up * 0.8 * k; u.swing = 0.2; } else grabThrow(u, g); } // (a hand swings him back first)
   }
   function grabSlam(u, g) { // driven into the ground just in front; SPIKED (g.spike), it is blown apart on impact, otherwise it lies there stunned
     const v = g.v, x = u.x + g.x, y = u.y + 1; u.grab = null; v.held = null; v.x = x; v.y = y; v.z = 0; v.alt = 0; clampU(v);
@@ -1276,7 +1311,7 @@ G.Battle = function (cfg) {
     if (u.gulp) { const g = u.gulp; g.t += dt; u.swing = 0; // clamped, lifted, swallowed: the gulp plays out before it does anything else
       if (!g.said && g.t >= G.WurmFx.GULP.swallow) { g.said = true; FX.text(u.x + u.face * 10, u.y - (u.spr.h || 60) - 6, 'GULP!', '#ff8a8a', 1.3); S.play('splat'); }
       if (g.t >= G.WurmFx.GULP.end) u.gulp = null; }
-    u.moving = false; u.flash = Math.max(0, u.flash - dt); u.swing = Math.max(0, u.swing - dt); if (u.flinch > 0) u.flinch -= dt; if (u.riseT > 0) u.riseT -= dt;
+    u.moving = false; u.flash = Math.max(0, u.flash - dt); if (!(u.status.frozen > 0)) u.swing = Math.max(0, u.swing - dt); /* (frozen in the middle of a blow, it stays there) */ if (u.flinch > 0) u.flinch -= dt; if (u.riseT > 0) u.riseT -= dt;
     u.fighting = false; if (u.blockT > 0) u.blockT = Math.max(0, u.blockT - dt); if (u.blockK > 0) u.blockK = Math.max(0, u.blockK - dt / 0.16);
     { const hl = G.hurtLvl(u); if (hl >= 2 ? R() < dt * (hl >= 3 ? 3 : 1.3) : hl === 1 && G.matOf(u.def) !== 'flesh' && R() < dt * 0.45) hurtFx(u); } // (a first leaf, spark or flake already at light damage; flesh stays clean till badly hurt)
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
@@ -1364,7 +1399,7 @@ G.Battle = function (cfg) {
     if (u.def.hybrid) hybridMode(u);
     if (!u.tgt || !u.tgt.alive || u.retarget <= 0 || (u.tgt.invis > 0 && u.tgt.team !== u.team)) { u.tgt = pickTarget(u); u.retarget = 0.5; }
     const t = u.tgt;
-    if (!t) { finishStep(u, ox, oy, dt); return; }
+    if (!t) { leaveFire(u, null, 0, dt); finishStep(u, ox, oy, dt); return; }
     if (u.manaMax && u.mana >= u.manaMax && !u.pend && !(u.def.ability.near && reachDist(u, t) > u.range + u.rad + t.rad + u.def.ability.near)) { cast(u); finishStep(u, ox, oy, dt); return; } // (ability.near: one that only works close up is saved until its mark is within reach, that far past its own)
     if (u.def.passive && runPassive(u, 'onAct', dt) === true) { finishStep(u, ox, oy, dt); return; } // a passive can take the turn (the Lightwarden mends the wounded before it fights)
     const d = reachDist(u, t), reach = u.range + u.rad + t.rad;
@@ -1442,7 +1477,7 @@ G.Battle = function (cfg) {
     if (u.hp <= 0) kill(u, src && src.alive ? src : null, amt, { fire: true });
   }
   function finishStep(u, ox, oy, dt) {
-    clampU(u);
+    clampU(u); if (u.status.frozen > 0) { u.mvx = u.mvy = u._kx = u._ky = 0; return; } // (frozen solid: held in the very step it was taking)
     if (u.blockT > 0 && !(u.swing > 0)) u.face = u.blockDir; // the shield turns toward the shot
     u.mvx = (u.x - ox) / dt; u.mvy = (u.y - oy) / dt;
     // what the legs show: a pause of a few frames (a shove, a step blocked by a neighbour) holds the stride instead of
@@ -1635,7 +1670,7 @@ G.Battle = function (cfg) {
     }
     for (let i = B.ropes.length - 1; i >= 0; i--) if (B.ropes[i].t <= 0) { const fr = B.ropes[i]; B.ropes.splice(i, 1); if (fr.onEnd) try { fr.onEnd(fr); } catch (e) { warnOnce('rope', e); } }
   }
-  B.stepRopes = (dt) => { for (const u of B.units) if (u.alive && !u.gone) { if (G.Motion) G.Motion.step(u, dt, B); unitRopes(u, dt); } if (B.ropes.length) stepFreeRopes(dt); };
+  B.stepRopes = (dt) => { for (const u of B.units) if (u.alive && !u.gone) { if (G.Motion) G.Motion.step(u, dt, B); if (!(u.status.frozen > 0)) unitRopes(u, dt); } if (B.ropes.length) stepFreeRopes(dt); };
 
   // ---------- main update ----------
   B.update = (dt) => {

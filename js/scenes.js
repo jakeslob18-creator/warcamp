@@ -144,7 +144,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     };
   }
   // a press that only becomes a drag once the pointer moves; holding still shows details instead
-  function pending(start) { G.input.drag = { move: (x, y) => { if (!G.input.moved) return; start(); const d = G.input.drag; if (d && d.move) d.move(x, y); }, drop: () => {}, cancel: () => {} }; }
+  function pending(start) { const me = { move: (x, y) => { if (!G.input.moved) return; if (G.input.drag === me) G.input.drag = null; start(); const d = G.input.drag; if (d && d !== me && d.move) d.move(x, y); }, drop: () => {}, cancel: () => {} }; G.input.drag = me; } // (start may find nothing to drag any more: a spell already used, the fight over)
   // every unit on the field gets its own pressable box sized to its sprite (press-and-hold or hover shows its details)
   function fieldHits() {
     const z = cam.z, list = B.units.filter((u) => u.alive && u.spr && u.gone !== 'lurk').sort((a, b) => a.y - b.y); // front-most units registered last, so they win

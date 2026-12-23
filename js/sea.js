@@ -1255,7 +1255,7 @@
     const title = kind === 'fishing' ? 'The Day\'s Catch' : !won ? (kind === 'turtle' ? 'It Got Away' : 'Driven Off') : kind === 'pirates' ? 'Plunder from the Pirates' : kind === 'merfolk' ? 'The Merfolk\'s Tribute' : 'The Dragon Turtle\'s Hoard';
     const sub = kind === 'fishing' ? 'Whatever the sea gave up' : !won ? (L.lines[0] ? L.lines[0][0] : '') : kind === 'merfolk' ? 'The kraken is gone; the merfolk hand over their treasure' : kind === 'pirates' ? 'Their captain\'s strongbox and a hold full of loot' : 'Pearls, wreck-gold and a gem from its gullet';
     return {
-      update(dt) { t0 += dt; },
+      band: true, update(dt) { t0 += dt; },
       draw(c, t) {
         const gr = c.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, '#1e4a6a'); gr.addColorStop(1, '#0a1a28'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         for (let i = 0; i < 30; i++) { const x = ((i * 53 - t * (8 + i % 5)) % (G.W + 20) + G.W + 20) % (G.W + 20) - 10, y = 40 + (i * 37) % (G.H - 60); c.fillStyle = 'rgba(160,220,255,0.18)'; c.fillRect(Math.round(x), y, 6 + i % 7, 1); }

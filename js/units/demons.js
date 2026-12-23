@@ -1084,11 +1084,11 @@
   // ==== DEMONS-A START: Horned Devil (epic) · Glabrezu (rare) · Pit Fiend (legendary) ====
   const UA = {
     horned_devil: { name: 'Horned Devil', race: 'Demons', cls: 'brawler', rarity: 'epic', count: 1, hp: 125, atk: 11, armor: 20, tierMul: [1, 1.72, 2.95],
-      range: 110, speed: 32, aspd: 1.1, cost: 4, sprite: 'dm_horned', weapon: 'spear', ranged: true, proj: 'firebolt', rad: 10, foot: [4, 'claw'], body: 'biped', poise: 28,
-      // hybrid: small bursting fireballs while foes are far, the pitchfork once one closes in (like the Solar)
+      range: 110, speed: 32, aspd: 1.1, cost: 4, sprite: 'dm_horned', weapon: 'spear', ranged: true, proj: 'firebolt', fly: true, hover: true, rad: 10, foot: [4, 'claw'], body: 'biped', poise: 28,
+      // hybrid: on the wing it hurls small bursting fireballs while foes are far, and stoops on them with the pitchfork once one closes in (like the Solar)
       hybrid: { range: 18, on: 30, off: 60, shot: 0.6, melee: 1.2 },
       dmgType: 'fire', resist: { fire: 1 }, passive: 'horned_devil', biomes: HELL,
-      ability: { id: 'hellfork', mana: 55, name: 'Hellfire & Fork', desc: 'Throws small fireballs that burst on whoever they hit, and stabs with its pitchfork up close. Its ability: at range, a big hellfire orb that bursts and sets the ground ablaze; up close, it impales its foe on the fork, hoists it and flings it away burning.',
+      ability: { id: 'hellfork', mana: 55, name: 'Hellfire & Fork', desc: 'Flies on leathery wings, raining small fireballs that burst on whoever they hit, and swoops in to stab with its pitchfork up close. Its ability: at range, a big hellfire orb that bursts and sets the ground ablaze; up close, it impales its foe on the fork, hoists it into the air and flings it away burning.',
         up: ['T2: A bigger orb; the impaled foe is flung into its friends.', 'T3: The orb splits in three; the impaled foe is stunned for 1.5s.'] } },
     glabrezu: { name: 'Glabrezu', race: 'Demons', cls: 'brawler', rarity: 'rare', count: 1, hp: 122, atk: 11, armor: 22, tierMul: [1, 1.75, 3.0],
       range: 16, speed: 30, aspd: 1.3, cost: 3, sprite: 'dm_glabrezu', weapon: 'fists', rad: 11, foot: [5, 'claw'], body: 'biped', poise: 34, resist: { fire: 0.5 }, biomes: HELL,
@@ -1110,21 +1110,26 @@
     api.FX.explosion(x, y, r);
     for (const v of api.enemies(u)) if (v !== t && v.alive && !api.flying(v) && Math.hypot(v.x - x, v.y - y) < r + v.rad) { api.damage(u, v, dmg, { type: 'fire', fire: true, knock: 18 }); if (v.alive) stat(api, v, 'burn', 1.5, 1.5 * u.ap, u); }
   };
-  PS.horned_devil = { onHit(api, u, t) { if (t && u.def.ranged && !u.meleeMode && api.dist(u, t) > 34) fireBurst(api, u, t.x, t.y, 13, u.atk * 0.35, t); } };
+  PS.horned_devil = { onTick(api, u) { if (u._hoist && !u.channel) { u._hoist = u.flyAlt = 0; u.atkVar = null; } }, // (its foe is off the fork)
+    onHit(api, u, t) { if (t && u.def.ranged && !u.meleeMode && api.dist(u, t) > 34) fireBurst(api, u, t.x, t.y, 13, u.atk * 0.35, t); } };
   AB.hellfork = (api, u, t, tier) => {
     if (!t || !t.alive) return;
     if (u.meleeMode || api.dist(u, t) < 40) { // impale: hoist the foe on the fork, then fling it burning
       if (t.stunImm || t.big || (t.rad || 8) > 14) { api.damage(u, t, u.atk * u.ap * 2.6, { type: 'fire', fire: true, knock: 50 }); if (t.alive) stat(api, t, 'burn', 3, 2 * u.ap, u); api.S.play('slash'); return; }
       api.S.play('slash'); api.stun(t, tier >= 3 ? 1.5 : 0.9); api.text(t.x, headY(t) - 6, 'IMPALED', '#ff6a3a', 0.9);
-      let flung = false; u.swing = 0.6;
+      let flung = false; const dx = t.x - u.x, dy = (t.y - u.y) * 1.5, dl = Math.hypot(dx, dy) || 1, ux = Math.abs(dx) < 1 && Math.abs(dy) < 1 ? u.face : dx / dl, uy = Math.abs(dx) < 1 && Math.abs(dy) < 1 ? 0 : dy / dl, hh = (t.spr && t.spr.h || 18) * 0.5;
+      u.swingKind = 'melee'; u.atkVar = 'hoist'; u._hoist = 1; u.flyAlt = api.flying(t) ? Math.max(4, t.alt - 8) : 4; // (on the wing it hangs low on hard beats while the foe is on its fork)
       api.channel(u, 0.7, (api2, u2, dt, el) => {
-        if (!t.alive) return;
-        const lift = Math.min(1, el / 0.35); t.z = Math.max(t.z || 0, 14 * lift); t.vz = 0; t.x = u2.x + u2.face * (u2.rad + t.rad + 4); t.vx = 0; t.vy = 0;
-        if (!flung && el > 0.5) { flung = true;
-          api2.damage(u2, t, u2.atk * u2.ap * 2.4, { type: 'fire', fire: true }); if (t.alive) { stat(api2, t, 'burn', 3, 2 * u2.ap, u2); t.vx = u2.face * 150; t.vz = 70; }
+        // the blow by hand (js/eight/demons.js hoistAt): run through, heaved up, held, tossed
+        const s = el < 0.34 ? 0.5 + el / 0.34 * 0.22 : el < 0.48 ? 0.72 + (el - 0.34) / 0.14 * 0.12 : el < 0.58 ? 0.84 + (el - 0.48) : 0.94 + (el - 0.58) * 0.5; u2.swing = Math.max(0.002, 0.26 * (1 - Math.min(1, s)));
+        if (!t.alive || flung) return;
+        const q = Math.max(0, Math.min(1, (s - 0.5) / 0.22)), up = q * q * (3 - 2 * q), g = (up * 44 - 6) * Math.PI / 180, r = 15 - up * 3.5 + Math.cos(g) * 25, k = Math.min(1, el / 0.08); // (where the tines are: r out from it, and how high)
+        t.z = Math.max(0, Math.min(30, (u2.alt || 0) - (t.alt || 0) + 21 + up * 3.4 + Math.sin(g) * 25 - hh)) * k; t.vz = 0; t.vx = 0; t.vy = 0; t.x += (u2.x + ux * r - t.x) * k; t.y += (u2.y + uy * r * 0.36 + (uy > -0.3 ? 1 : -1) - t.y) * k;
+        if (el > 0.5) { flung = true;
+          api2.damage(u2, t, u2.atk * u2.ap * 2.4, { type: 'fire', fire: true }); if (t.alive) { stat(api2, t, 'burn', 3, 2 * u2.ap, u2); t.vx = u2.face * 190; t.vz = 12; }
           if (tier >= 2) for (const v of api2.enemies(u2)) if (v !== t && v.alive && !api2.flying(v) && Math.hypot(v.x - (t.x + u2.face * 30), v.y - t.y) < 22 + v.rad) { api2.damage(u2, v, u2.atk * u2.ap * 0.8, { knock: 50 }); if (v.alive) api2.stun(v, 0.5); }
           api2.S.play('whoosh'); }
-      });
+      }); if (u.grounded > 0) u.channel.foot = true; // (grounded, it does this standing: js/eight.js, js/fx.js)
       return;
     }
     const n = tier >= 3 ? 3 : 1, aoe = tier >= 2 ? 32 : 26; // the hellfire orb
@@ -1522,7 +1527,7 @@
       wpn: !shoot && !pose.unarmed ? { at: NH, dir: [Math.cos(ma), Math.sin(ma)], w: 2 } : undefined });
   }
   const NOHIDE = { armF: { under: 2 }, weaponF: { under: 1 } }; // (from no heading does the far arm or shoulder lie over the head or the chest)
-  A.register('dm_horned', hornedDevil, { shoot: true });
+  A.register('dm_horned', hornedDevil, { fly: true, shoot: true });
   A.register('dm_glabrezu', glabrezu);
   A.register('dm_pitfiend', pitFiend, { fly: true, shoot: true });
   // ==== DEMONS-A END ====

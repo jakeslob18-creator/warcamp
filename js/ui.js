@@ -488,11 +488,12 @@ G.drawItem = (c, it, x, y, w, h, t) => {
 G.drawMoney = (c, x, y, size = 16) => { const m = G.moneyShown == null ? RN.s.money : G.moneyShown; c.drawImage(G.icons.coin, x, y - size / 2, size, size); G.txt(c, '$' + Math.round(m), x + size + 4, y, '#ffd23a', size + 2); };
 // the collection box the hand lies in: a walnut rim with brass corners round a bed of red velvet. Baked once per size at
 // device resolution (soft nap, not pixel noise) and blitted 1:1 when the canvas transform allows
-const VELVET = { key: '', cv: null, K: 1 };
+const VELVET = new Map(); // (the last few sizes are kept: a pack's box and a shop's are not the same height)
 G.drawVelvet = (c, x, y, w, h) => {
   const K = Math.max(1, Math.min(4, Math.round((G.S || 3) * 100) / 100)), key = `${w}x${h}@${K}`;
-  if (VELVET.key !== key) {
-    const W = Math.ceil(w * K), H = Math.ceil(h * K), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  let cv = VELVET.get(key);
+  if (!cv) {
+    const W = Math.ceil(w * K), H = Math.ceil(h * K); cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
     const RIM = 6;
     // the velvet: deep crimson, lighter where the nap catches the light across the middle, darker into the corners
     g.save(); g.scale(K, K);
@@ -507,10 +508,11 @@ G.drawVelvet = (c, x, y, w, h) => {
     const cw = Math.ceil(W / (14 * K)) + 2, chh = Math.ceil(ih / (10 * K)) + 2, cells = []; let sd = 1234567;
     const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
     for (let i = 0; i < cw * chh; i++) cells.push(rnd());
-    const crush = (px, py) => { const fx = px / (14 * K), fy = py / (10 * K), ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-      const v = (a, b2) => cells[Math.min(chh - 1, b2) * cw + Math.min(cw - 1, a)]; return (v(ix, iy) * (1 - sx) + v(ix + 1, iy) * sx) * (1 - sy) + (v(ix, iy + 1) * (1 - sx) + v(ix + 1, iy + 1) * sx) * sy; };
-    for (let py = 0; py < ih; py++) for (let px = 0; px < W; px++) { const i = (py * W + px) * 4, n = 1 + (rnd() - 0.5) * 0.12 + (crush(px, py) - 0.5) * 0.16;
-      dd[i] = Math.min(255, dd[i] * n); dd[i + 1] = Math.min(255, dd[i + 1] * n); dd[i + 2] = Math.min(255, dd[i + 2] * n); }
+    const ixs = new Int32Array(W), sxs = new Float64Array(W), at = (a, b2) => cells[Math.min(chh - 1, b2) * cw + Math.min(cw - 1, a)], up = new Float64Array(cw + 1), dn = new Float64Array(cw + 1);
+    for (let px = 0; px < W; px++) { const fx = px / (14 * K), ix = fx | 0, tx = fx - ix; ixs[px] = ix; sxs[px] = tx * tx * (3 - 2 * tx); }
+    for (let py = 0, i = 0; py < ih; py++) { const fy = py / (10 * K), iy = fy | 0, ty = fy - iy, sy = ty * ty * (3 - 2 * ty); for (let a = 0; a <= cw; a++) { up[a] = at(a, iy) * (1 - sy); dn[a] = at(a, iy + 1) * sy; }
+      for (let px = 0; px < W; px++, i += 4) { const ix = ixs[px], sx = sxs[px]; sd = (sd * 1103515245 + 12345) & 0x7fffffff; const n = 1 + (sd / 0x7fffffff - 0.5) * 0.12 + ((up[ix] + dn[ix]) * (1 - sx) + (up[ix + 1] + dn[ix + 1]) * sx - 0.5) * 0.16;
+        dd[i] = dd[i] * n; dd[i + 1] = dd[i + 1] * n; dd[i + 2] = dd[i + 2] * n; } }
     g.putImageData(im, 0, Math.ceil(RIM * K));
     g.save(); g.scale(K, K);
     // the box's lip casts a shadow onto the velvet
@@ -542,10 +544,10 @@ G.drawVelvet = (c, x, y, w, h) => {
       g.fillStyle = '#5a3a10'; g.beginPath(); g.arc(5.5, 3.3, 1.6, 0, 7); g.fill(); g.fillStyle = '#ffe8a0'; g.beginPath(); g.arc(5, 2.8, 0.7, 0, 7); g.fill();
       g.restore(); }
     g.restore();
-    VELVET.key = key; VELVET.cv = cv; VELVET.K = K;
+    VELVET.set(key, cv); if (VELVET.size > 4) VELVET.delete(VELVET.keys().next().value);
   }
-  const t = c.getTransform ? c.getTransform() : null, cv = VELVET.cv;
-  if (t && Math.abs(t.b) < 1e-4 && Math.abs(t.c) < 1e-4 && Math.abs(t.a - VELVET.K) < 0.01 && Math.abs(t.d - VELVET.K) < 0.01) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cv, Math.round(t.a * x + t.e), Math.round(t.d * y + t.f)); c.restore(); }
+  const t = c.getTransform ? c.getTransform() : null;
+  if (t && Math.abs(t.b) < 1e-4 && Math.abs(t.c) < 1e-4 && Math.abs(t.a - K) < 0.01 && Math.abs(t.d - K) < 0.01) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cv, Math.round(t.a * x + t.e), Math.round(t.d * y + t.f)); c.restore(); }
   else { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(cv, x, y, w, h); c.imageSmoothingEnabled = sm; }
 };
 // a small engraved brass plate on the box's rail. right: false, x is its left end; true, its right end; 'mid', its middle (never past maxR)
@@ -688,7 +690,8 @@ G.gemPicker = (gi) => {
     G.button(c, 'Close', 460 + ox, 274 + oy, 96, 24, '#5a4a6a', () => (G.popup = null), { size: 11 });
   } };
 };
-G.armyPopup = () => { G.popup = { tips: true, draw(c, t) {
+// look === true: only to look at, in the middle of a choice (no gems spent; the scene behind waits)
+G.armyPopup = (look) => { look = look === true; G.popup = { tips: true, hold: look, draw(c, t) {
   const K = G.CARD_K || 1, CWa = Math.round(58 * K), CHa = Math.round(84 * K), SXa = CWa + 4, SYa = CHa + 8;
   const PW = G.W - 40, PH = G.H - 32, cols = Math.max(1, Math.floor((PW - 32 + 4) / SXa)), ry = 16 + PH - 92;
   G.panel(c, 20, 16, PW, PH, '#211826'); G.hit(20, 16, PW, PH, { click: () => {} });
@@ -699,7 +702,7 @@ G.armyPopup = () => { G.popup = { tips: true, draw(c, t) {
     tile(px + pw + 6, 84, 'UNITS', RN.s.hand.length, RN.unitMax(), '#ffffff'); tile(px + pw + 96, 84, 'SPELLS', RN.s.spells.length, RN.spellMax(), '#c8a8ff'); }
   [...RN.s.hand, ...RN.s.spells].forEach((cd, i) => { const x = 36 + (i % cols) * SXa, y = 68 + ((i / cols) | 0) * SYa; G.drawCard(c, cd, x, y, CWa, CHa, { time: t }); G.hit(x, y, CWa, CHa, { info: cd }); });
   G.txt(c, 'Relics', 36, ry, '#ffc531', 11); RN.s.relics.forEach((r, i) => { const x = 36 + i * 24; c.drawImage(G.icons[G.RELICS[r].icon], x, ry + 10, 20, 20); G.hit(x, ry + 10, 20, 20, { info: { relic: r } }); });
-  G.txt(c, 'Gems', 300, ry, '#cfc6d8', 11); RN.s.gems.forEach((g, i) => { const x = 300 + i * Math.min(22, (20 + PW - 14 - 318) / Math.max(1, RN.s.gems.length - 1)); G.drawGem(c, g, x, ry + 10, 18, t + i * 0.7); G.hit(x, ry + 10, 18, 18, { info: { item: { type: 'gem', rarity: g } }, click: () => G.gemPicker(i) }); });
+  G.txt(c, 'Gems', 300, ry, '#cfc6d8', 11); RN.s.gems.forEach((g, i) => { const x = 300 + i * Math.min(22, (20 + PW - 14 - 318) / Math.max(1, RN.s.gems.length - 1)); G.drawGem(c, g, x, ry + 10, 18, t + i * 0.7); G.hit(x, ry + 10, 18, 18, { info: { item: { type: 'gem', rarity: g } }, click: look ? undefined : () => G.gemPicker(i) }); });
   G.button(c, 'Close', 20 + PW - 110, 16 + PH - 38, 96, 26, '#5a4a6a', () => (G.popup = null), { size: 11 });
 } }; };
 
@@ -734,7 +737,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.56', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.57', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -744,7 +747,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.56', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.57', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -761,14 +764,20 @@ G.resume = () => {
 };
 
 // ---------- booster pack opening ----------
+// the Warband button beside the menu's, on every screen that asks the player to choose something (events, treasure, chests, packs):
+// a scene asks for it with band: true, or band() -> whether it shows just now
+G.bandButton = (c) => { const b = G.scene && G.scene.band; if (!b || G.popup || G.overlay || G.fade || (typeof b === 'function' && !G.scene.band())) return; G.button(c, 'Warband', 31, 3, 84, 22, '#5a4a6a', () => { G.Sfx.play('card'); G.armyPopup(true); }, { size: 12 }); };
+
+G.packCards = (n) => { // how large the n cards of a pack are shown, and the air between them (chB: their height before the big screens' share)
+  const gap = n > 5 ? 8 : 12 + Math.max(0, Math.min(10, (G.W - 640) / 20)), fit = Math.floor((G.W - 24 - (n - 1) * gap) / n), base = 92 + Math.max(0, G.H - 360) * 0.25, K2 = 1 + ((G.CARD_K || 1) - 1) * 0.6;
+  const cwB = Math.min(base, fit), cw = Math.min(Math.round(base * K2), fit); return { gap, cw, ch: Math.round(cw * 1.39), chB: Math.round(cwB * 1.39) }; };
 G.PackScene = (kind, cards, o = {}) => {
   G.townMusic();
   let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false, packPopped = false, popS = -1, burst = false, lastHS = null; // (popS: seconds the cut strip has been flying)
   const n = cards.length; let gap, cw, ch, x0, BY, UP = 0; // layout follows the screen size (BY = space added below the cards on tall screens)
   // big screens (G.CARD_K) draw the cards a little larger, same shape; the growth goes up into the gap under the title
   // first (UP), the rest pushes the text and buttons down, so nothing below moves into the cards
-  const lay = () => { gap = n > 5 ? 8 : 12 + Math.max(0, Math.min(10, (G.W - 640) / 20)); const fit = Math.floor((G.W - 24 - (n - 1) * gap) / n), base = 92 + Math.max(0, G.H - 360) * 0.25, K2 = 1 + ((G.CARD_K || 1) - 1) * 0.6;
-    const cwB = Math.min(base, fit), chB = Math.round(cwB * 1.39); cw = Math.min(Math.round(base * K2), fit); ch = Math.round(cw * 1.39); x0 = (G.W - (n * cw + (n - 1) * gap)) / 2;
+  const lay = () => { let chB; ({ gap, cw, ch, chB } = G.packCards(n)); x0 = (G.W - (n * cw + (n - 1) * gap)) / 2;
     const g = Math.max(0, ch - chB); UP = Math.min(g, 7); BY = G.H - 360 - (chB - 128) + (g - UP); }; lay();
   const isR = kind === 'relic', cdef = (cd) => (isR ? { name: G.RELICS[cd.id].name, desc: G.relicText(cd.id), rarity: 'legendary' } : G.cardDef(cd)), relCard = (c2, cd, X, Y, w, h, t) => { const r = G.RELICS[cd.id]; G.drawRelic(c2, r, X, Y, w, h, t); G.relicName(c2, r.name, X, Y, w, h); }; // (a relic pack: relics instead of cards)
   const col = isR ? '#c8901c' : kind === 'spell' ? '#3d6bff' : '#c0402a', warm = isR ? '255,226,130' : kind === 'spell' ? '150,205,255' : '255,200,120';
@@ -779,6 +788,8 @@ G.PackScene = (kind, cards, o = {}) => {
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
   const back = (v) => { v = Math.max(0, Math.min(1, v)); const k = 1.5; return 1 + (k + 1) * (v - 1) ** 3 + k * (v - 1) ** 2; }; // ease out with a small overshoot
   const lift = cards.map(() => 0), motes = [];
+  // once the row lies still, each card is made ready at the size it has in the hand (and as what it would evolve into): the one taken appears there at once
+  let later = isR ? null : cards.map((cd) => (c) => { const k = G.handK(), ev = G.evolveTarget(cd), w = Math.round(G.HAND_W * k), h = Math.round(G.HAND_H * k); G.drawCard(c, ev ? Object.assign({}, cd, { tier: (ev.tier || 1) + 1 }) : cd, G.W / 2 - w / 2, G.H - h + 4, w, h, { time: 0 }); }); if (later) later.n = 0;
   const pack = () => { const pk = Math.min(1.4, 1 + Math.max(0, G.H - 360) / 240), pw = 116 * pk, ph = 164 * pk, cy = 62 + (G.H - 360) * 0.2 + ph / 2; return { pw, ph, cx: G.W / 2, cy, mouth: cy - ph / 2 + Math.max(5, ph * 0.09) }; };
   const spawnMotes = () => { const P = pack(); for (let i = 0; i < 28; i++) motes.push({ x: P.cx + (Math.random() - 0.5) * P.pw * 0.8, y: P.mouth + Math.random() * 4, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 80, life: 0.7 + Math.random() * 0.8, max: 1.5, s: Math.random() < 0.3 ? 2 : 1 }); };
   const finish = () => { if (done) return; done = true; G.handSel = null; (o.after || (() => G.go(G.ShopScene())))(); };
@@ -798,9 +809,14 @@ G.PackScene = (kind, cards, o = {}) => {
     c.restore();
   };
   return {
-    mark: () => (done || o.free ? null : { k: 'pack', kind, cards, jumbo: !!o.jumbo, elite: !!o.elite }), // left with a bought pack in hand: it is still there (js/resume.js)
-    noQuit: !!o.free,
     resize: lay,
+    mark: () => (done || o.free ? null : { k: 'pack', kind, cards, jumbo: !!o.jumbo, elite: !!o.elite }), // left with a bought pack in hand: it is still there (js/resume.js)
+    noQuit: !!o.free, band: () => phase === 'reveal' && !done,
+    ready() { // everything this opening shows, painted once while the screen is still black (see making() in the main loop)
+      lay(); const P = pack(), at = (f) => (c) => { c.save(); f(c); c.restore(); }, X = P.cx - P.pw / 2, Y = P.cy - P.ph / 2, k = { jumbo: o.jumbo, elite: o.elite, hover: true };
+      return [(c) => G.drawCardBack(c, X, Y, cw, ch, col), ...cards.map((cd, i) => (c) => (isR ? relCard(c, cd, x0 + i * (cw + gap), 58 - UP, cw, ch, 0) : G.drawCard(c, cd, x0 + i * (cw + gap), 58 - UP, cw, ch, { time: 0 }))),
+        (c) => G.drawHandStrip(c, G.time, G.H - 78, { noGems: true }), (c) => { if (G.drawPack) { G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 0, slash: 0 }, k)); G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 1, slash: 1, pop: 0.5, left: n }, k)); } }].map(at);
+    },
     update(dt) {
       pt += dt; if (popS >= 0) popS += dt;
       if (phase === 'pack' && pt > 0.95 && !burst) { burst = true; spawnMotes(); }
@@ -893,11 +909,15 @@ G.PackScene = (kind, cards, o = {}) => {
       const rowY = Math.min(248 + BY, stripY - 38); // Skip (and, with a hand card up for sale, Sell) always clear the collection box's rim
       if (packLine) { // what the chosen card does, between Take and Skip; with more to say than fits there, Skip makes way for it at the right end
         const y0 = 58 - UP + ch + 31, room = o.free ? stripY - 12 - y0 : rowY - 2 - y0; pf = G.proseFit(c, packLine, G.W - 60, { h: room, lh: 1.16 }); if (!o.free) { const h2 = stripY - 12 - y0, p2 = G.proseFit(c, packLine, G.W - 250, { h: h2, lh: 1.16 }); if (pf.h > room + 0.5 || (p2.z > pf.z + 0.01 && p2.h <= h2 + 0.5)) { aside = true; pf = p2; } }
-        const max = Math.max(1, Math.floor(((aside ? stripY - 12 - y0 : room) + 2) / pf.lh)); if (pf.L.length > max) { pf.L = pf.L.slice(0, max); pf.L[max - 1] = pf.L[max - 1].replace(/\s*\S*$/, '') + '\u2026'; pf.h = max * pf.lh; } G.prose(c, '', G.W / 2, y0 + (aside ? pf.h : room) / 2, 0, { fit: pf, mid: true, align: 'center', col: packCol }); }
+        // what the encyclopedia says of it goes under what it does; short of room, Skip makes way and both use the width beside it (the words a step smaller if need be)
+        const fl = G.flavorOf ? G.flavorOf(isR ? { relic: cards[sel].id } : cards[sel]) : null, z0 = G.bodyPx('body', 10), FO = (z) => ({ size: 10, min: 8, lines: 2, z }), fhOf = (w, z) => G.flavorText(c, fl, 0, 0, w, Object.assign({ dry: 1 }, FO(z))) + 3; let fh = 0, fz = z0, cxT = G.W / 2, wT = aside ? G.W - 250 : G.W - 60;
+        if (fl) { if (!aside && pf.h + fhOf(wT, z0) <= room) fh = fhOf(wT, z0); else { const w2 = o.free ? G.W - 60 : G.W - 148, R2 = stripY - 10 - y0; for (const was of [11, 8.5]) for (let z = z0; z && z >= 8 && !fh; z = G.bodyDown(z)) { const f2 = fhOf(w2, z), p2 = G.proseFit(c, packLine, w2, { h: R2 - f2, lh: 1.16, was }); if (p2.h + f2 <= R2 + 1) { pf = p2; fh = f2; fz = z; if (!o.free) { aside = true; wT = w2; cxT = 16 + w2 / 2; } } } } }
+        const max = Math.max(1, Math.floor(((aside ? stripY - 12 - y0 : room) + 2) / pf.lh)); if (pf.L.length > max) { pf.L = pf.L.slice(0, max); pf.L[max - 1] = pf.L[max - 1].replace(/\s*\S*$/, '') + '\u2026'; pf.h = max * pf.lh; } const top = aside || fh ? Math.max(y0, y0 + ((aside ? stripY - 10 - y0 : room) - pf.h - fh) / 2) : y0 + (room - pf.h) / 2; G.prose(c, '', cxT, top + pf.h / 2, 0, { fit: pf, mid: true, align: 'center', col: packCol }); if (fh) G.flavorText(c, fl, cxT, top + pf.h + 3 + fz * 0.6, wT, FO(fz)); }
       if (!o.free && clear) { // centred below everything; when a hand card is picked to sell, its Sell button takes the spot above that card and Skip steps aside
         let kx = aside ? G.W - 112 : Math.round(G.W / 2 - 50); const hs = hsOn;
         if (hs) { const sx = Math.min(G.W - 84, Math.max(4, hs._hx + (G._handCW || G.HAND_W) / 2 - 40)); if (sx < kx + 100 + 6 && sx + 80 > kx - 6) kx = sx + 40 < G.W / 2 ? sx + 80 + 10 : sx - 10 - 100; }
         G.button(c, 'Skip', kx, rowY, 100, hsOn ? 22 : 24, '#7a4a3a', finish, { size: 12 }); }
+      if (later && phase === 'reveal' && pt > END + 0.3 && !done && ++later.n % 7 === 0) { if (!later.length) later = null; else { c.save(); later.shift()(c); c.restore(); } } // (under the box, which is drawn over it)
       // your hand: tap a card to sell it while deciding (making room for the pick); no gems here
       if (done) G.drawHandStrip(c, t, G.H - 78, { onCard: () => {} });
       else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellY: rowY }); if (!G.handSel && clear && !aside) G.txt(c, 'Tap a card below to sell it', 16, Math.min(262 + BY, stripY - 22), '#9a90a8', G.bodyPx('note'), 'left'); } // (the hint sits above the UNITS plate)
@@ -1111,7 +1131,7 @@ G.EventScene = (o = {}) => {
   const back = () => G.go(G.MapScene());
   const drop = G.sceneDrop(56); let D = 0; // (D: how far down the chest stands just now)
   return {
-    evState: () => ({ ev, open }),
+    evState: () => ({ ev, open }), band: true,
     update(dt) { if (open) ot += dt; if (mst && mst.open) mst.ot += dt; },
     draw(c, t) {
       D = drop(!mst && full(), !open || mst ? 262 : ev.type === 'scroll' || ev.type === 'card' ? (full() ? 262 : 330) : 280);
@@ -1198,6 +1218,13 @@ G.boot = () => {
     const n = performance.now(); if (n - lostAt > 2000) { lostAt = n; G.Mem.purge(true); } const k = String((e && e.message) || e); if (!told.has(k) && told.size < 20) { told.add(k); setTimeout(() => { throw e; }); } };
   const safe = (c, f) => { try { f(); } catch (e) { lost(e, c); } };
   G.frameSafe = safe;
+  // A screen may name what it is about to show for the first time (ready(c): a list of jobs that each draw something, or have it made). They run
+  // while the screen is black between two scenes, a few to a frame: a card's frame or a creature's portrait is painted then, not in the middle of
+  // the animation it first appears in. What was made before costs next to nothing, so the black lasts longer only where there is something to make
+  const making = (c) => { const F = G.fade, now = performance.now(); if (!F.jobs) { F.at = now; F.jobs = []; safe(c, () => { F.jobs = F.next.ready ? F.next.ready(c) || [] : []; }); if (!F.jobs.length) return false; }
+    if (G.fsSettling && G.fsSettling() && now - F.at < 600) { F.jobs = F.next.ready(c) || []; return true; } // (the first tap also asks for the whole screen: everything is sized for what comes of that)
+    if (!F.jobs.length || now - F.at > 1500) return false;
+    do { const job = F.jobs.shift(); safe(c, () => job(c)); } while (F.jobs.length && performance.now() - now < 16); return true; };
   const frame = (now) => {
     requestAnimationFrame(frame); const w0 = performance.now(), gap = now - last;
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; G.time += dt; G.dt = dt; // (never negative: the first frame's timestamp can predate boot on a busy machine)
@@ -1206,10 +1233,11 @@ G.boot = () => {
     G.input.topHit = G.findHit ? G.findHit() : null; G.input.hits = []; // (topHit: what the pointer was on as the last frame was drawn)
     if (G.moneyShown != null && RN.s) { G.moneyShown += (RN.s.money - G.moneyShown) * Math.min(1, dt * 8); if (Math.abs(G.moneyShown - RN.s.money) < 0.5) G.moneyShown = RN.s.money; }
     else if (RN.s) G.moneyShown = RN.s.money;
+    if (G.fade && G.fade.next && G.fade.t - dt <= 0 && making(c)) { G.input.hits = []; G.fade.t = 0; c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.fillStyle = 'rgb(8,4,10)'; c.fillRect(0, 0, G.W, G.H); safe(c, () => G.drawBleed(c)); return; }
     if (G.runTrack) G.runTrack(dt); // run time and gold earned, for the end-of-run review (js/runend.js)
-    safe(c, () => { if (G.scene.update && !G.overlay) G.scene.update(dt); });
+    safe(c, () => { if (G.scene.update && !G.overlay && !(G.popup && G.popup.hold)) G.scene.update(dt); });
     c.fillStyle = '#0c070e'; c.fillRect(0, 0, G.W, G.H); // clean slate every frame (sizes can change)
-    safe(c, () => G.scene.draw(c, G.time));
+    safe(c, () => G.scene.draw(c, G.time)); safe(c, () => G.bandButton(c));
     safe(c, () => {
     if (G.popup && !(G.popup.over && G.overlay)) drawPopup(c, G.time);
     if (G.overlay) { G.overlay.draw(c, G.time); if (G.popup && G.popup.over) drawPopup(c, G.time); /* (opened from the overlay: the encyclopedia's team bonuses) */ if (G.overlay && G.overlay.tips) { updateTip(dt); drawTip(c, G.time); } else { G.tip.info = null; G.tip.sticky = null; } } // (an overlay can take part in hover / hold details: the sandbox's unit picker)

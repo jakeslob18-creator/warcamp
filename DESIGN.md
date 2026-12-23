@@ -893,6 +893,16 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - Magic packs: new seal; chests, strongboxes and mimics open in the middle of the screen
 - Gravedigger shovel: \$1 per enemy card killed, up to \$4; the undead king is a skeleton at every tier, the death knight wears his mask at tier 1; the war elephant keeps its paint in every frame
 
+## v0.9.57
+- Warband button beside the menu on every event, treasure, chest and pack screen (js/ui.js G.bandButton, scene.band; look only, the scene waits)
+- 1-1 bosses: the Goblin Warband brings a second pack of stabbers, the Glade Wardens wolves instead of the bear
+- Units walk round burning ground when they are not at blows (js/battle.js G.FIREWISE, aroundFire, leaveFire); after 2.4 s of walking round they run through
+- Grabs: the victim is held in the free hand (js/props.js G.Hold n: 'grab', P.prey), the weapon stays in the other; no hands: jaws; the war elephant: trunk
+- Frozen solid: every animation stops in the very picture (G.clockOf, js/eight.js of)
+- Flavor line under a card tapped in a pack; four hidden units got theirs
+- No first paints in the middle of an opening: a scene may name jobs (ready(c)) that the main loop runs while the screen is black (js/ui.js making()); the pack scene paints its back, cards, box and pack there, and the cards at hand size once the row lies still. The velvet box keeps its last four sizes and paints twice as fast
+- Horned devil: flies. Hovering it hurls fire, then stoops with the fork (js/eight/demons.js airborne(): body tipped into its flight, legs and tail on the late beat p.J; HOF / HFS its hands in the air; legM L.toe: a foot that hangs). Hellfire & Fork up close has a pose of its own (p.var 'hoist', hoistAt) with the foe carried on the tines; channel.foot = done standing on the ground
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

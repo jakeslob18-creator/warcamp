@@ -262,6 +262,7 @@ Object.assign(G.FLAVOR.u, {
   coinheart_golem: 'It really does have a heart of gold. Please stop asking.',
 });
 for (const [k, v] of Object.entries({ dice: 'They always land on six. Do not ask them why.', pack_unit_elite: 'No goblins with sticks. Snik checked.', pack_spell_elite: 'Hold it to your ear. It holds you to its ear.', pack_relic: 'Somewhere, a tomb is missing something.' })) if (!G.FLAVOR.i[k]) G.FLAVOR.i[k] = v;
+for (const [k, v] of Object.entries({ elephant_crew: 'They used to have an elephant.', econ_sellsword: 'Paid by the swing. Swings a lot.', goblin_bare: 'You caught him at a bad moment.', goblin_bare_f: 'She would like you to knock next time.' })) if (!G.FLAVOR.u[k]) G.FLAVOR.u[k] = v; // (who only turns up in a fight)
 // the line for an encyclopedia entry ({ id, spell } / an item { id, kind }) or a card ({ id, kind }); null when it has none
 const ITEM_KINDS = { relic: 1, gem: 1, pack: 1, scroll: 1, muster: 1 };
 G.flavorOf = (it) => {
@@ -277,7 +278,7 @@ G.flavorOf = (it) => {
 // G.bodyPx); it shrinks, but never under what it was (o.min, o.size), before giving up and ellipsizing. o.dry: only measured. -> the y below the text
 G.flavorText = (c, s, cx, y, maxW, o = {}) => {
   if (!s) return y;
-  const lines = o.lines || 2, col = o.col || '#d8c8a0', f = G.proseFit(c, s, maxW, { size: G.bodyPx('body', o.size || 10), was: o.min || o.size || 8, lines }), size = f.z; let out = f.L;
+  const lines = o.lines || 2, col = o.col || '#d8c8a0', f = G.proseFit(c, s, maxW, { size: o.z || G.bodyPx('body', o.size || 10), was: o.min || o.size || 8, lines }), size = f.z; let out = f.L;
   if (out.length > lines) { out = out.slice(0, lines); out[lines - 1] = out[lines - 1].replace(/\s*\S*$/, '') + '\u2026'; }
   c.font = `italic 600 ${size}px ${G.FONT}`; c.textAlign = o.align || 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   const lh = size * 1.2; if (o.dry) return y + out.length * lh;

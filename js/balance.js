@@ -222,7 +222,7 @@
     water_elemental: { tierMul: [1, 1.646, 2.655] },
     giant_ape: { tierMul: [0.879, 1.433, 2.5] },
     frost_giant: { tierMul: [0.859, 1.48, 2.5] },
-    horned_devil: { tierMul: [1, 1.832, 2.95] },
+    horned_devil: { hp: 112, atk: 9.9, tierMul: [0.95, 1.82, 2.95] }, // it flies now (was 125 hp / 11 atk, T1 x1): out of reach of blades between its stoops, so about a tenth weaker for the same win rate
     cerberus: { tierMul: [1, 1.597, 2.5] },
     chimera: { tierMul: [1, 1.66, 2.7] },
     hobbits: { tierMul: [0.964, 1.442, 2.5] },

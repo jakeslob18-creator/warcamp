@@ -198,7 +198,7 @@
     let pick = null, t0 = 0;
     const back = () => G.go(G.MapScene());
     return {
-      mark: () => ({ k: 'loot', gold, relic, gemR, cards }),
+      mark: () => ({ k: 'loot', gold, relic, gemR, cards }), band: true,
       update(dt) { t0 += dt; },
       draw(c, t) {
         if (G.envBackdrop) G.envBackdrop(c, t, 'mimic:' + RN.s.node); else { const B = G.BIOMES[st]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H); }

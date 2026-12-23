@@ -38,6 +38,7 @@
     strip: [[0, { lean: 0, tw: 0.12, open: 0.3 }], [1, { lean: 0.08, tw: -0.22, open: 0.6 }]], carry: [[0, { lean: 0.03, tw: 0.1 }], [1, { lean: -0.12, tw: 0.32, cr: 0.01, fR: -0.04, fL: 0.07, open: 0.5 }]],
     swing: [[0, { lean: 0.03, tw: 0.1 }], [0.24, { lean: -0.14, tw: 0.25, fR: -0.05, fL: 0.08, open: 0.8 }], [0.41, { lean: 0.1, cr: 0.02, tw: 0, fR: 0.07, fL: -0.05, open: 1 }], [0.5, { lean: 0.27, cr: 0.07, tw: -0.14, fR: 0.12, fL: -0.1, open: 1 }], [0.7, { lean: 0.27, cr: 0.08, tw: -0.16, fR: 0.12, fL: -0.1, open: 0.5 }], [1, { lean: 0.03, tw: 0.1 }]],
     sweep: [[0, { lean: 0.03, tw: 0.1 }], [0.24, { lean: 0, tw: 0.75, cr: 0.02, fR: -0.06, fL: 0.07, open: 0.5 }], [0.41, { lean: 0.1, tw: 0.05, cr: 0.03, fR: 0.04, fL: -0.04, open: 1 }], [0.52, { lean: 0.19, tw: -0.45, cr: 0.04, fR: 0.1, fL: -0.09, open: 1 }], [0.72, { lean: 0.15, tw: -0.75, cr: 0.04, fR: 0.1, fL: -0.09, open: 0.5 }], [1, { lean: 0.03, tw: 0.1 }]] };
+  POSE.grab = [[0, { lean: 0.5, cr: 0.1, tw: 0.25, fR: -0.05, fL: 0.08, open: 0.3 }], [0.3, { lean: 0.02, tw: 0.28, fR: -0.04, fL: 0.06, open: 0.7 }], [0.7, { lean: -0.14, tw: 0.12, fR: -0.05, fL: 0.07, nod: -0.05, open: 1 }], [1, { lean: 0.4, cr: 0.08, tw: 0.2, fR: -0.06, fL: 0.1, nod: 0.1, open: 1 }]]; // (someone seized: stooping for him, held out at arm's length, swung up, driven into the ground; the left shoulder comes forward)
   for (const k in POSE) POSE[k] = POSE[k].map(([q, o]) => [q, Object.assign({}, N0, o)]);
   const mixO = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; return o; };
   const tall = (h) => h.k === 'tree' || h.k === 'trunk';
@@ -68,6 +69,8 @@
       const a = h.an || 0; D = unit([Math.cos(a), -0.1, -Math.sin(a)]); R = plus(sR, h.R, A); gR = D; if (!h.one) { const b = plus(R, D, -0.3 * A), l = len(plus(b, sL, -1)); if (l < 1.02 * A) { L = b; gL = D; two = true; } } if (!L) L = plus(sL, [0.35, 0.05, -0.72], A);
       if (B.min) for (let i = 0; i < 9 && (len(plus(R, sR, -1)) < B.min || (two && len(plus(L, sL, -1)) < B.min)); i++) { R = plus(R, [0.07, 0, 0.02], A); if (two) L = plus(L, [0.07, 0, 0.02], A); } // (a forearm much longer than the upper arm cannot fold any closer: the ent's)
       c = R;
+    } else if (h.n === 'grab') { // ---- someone seized by the free hand, the left one: the other keeps its weapon (or hangs)
+      const s = h.a == null ? 0 : h.a - 0.5; L = plus(sL, K(q, [[0, [0.6, 0.14, -0.74]], [0.3, [0.88 + s * 0.05, 0.12, 0.06 + s * 0.14]], [0.7, [0.24, 0.05, 0.9]], [0.86, [0.8, 0.12, 0.3]], [1, [0.78, 0.14, -0.6]]], slerp), A); gL = D = [0.12, 0, 1]; c = L;
     } else if (h.n === 'carry' || h.n === 'swing' || h.n === 'sweep') { // ---- a trunk as a club, gripped at its lower third
       const CARRY = ln < 1.05 * A ? CARRY1 : CARRY0; let P; if (h.n === 'carry') { const W = blowKeys('swing', vn, CARRY)[1][1]; P = q > 0 ? mixB(CARRY, W, ease(q)) : CARRY; if (p.in && !q) { const a = Math.sin((p.ii || 0) / p.in * 2 * PI) * 0.025; P = { R: [P.R[0], P.R[1], P.R[2] + a], D: [P.D[0] - a, P.D[1], P.D[2]] }; } } else { const ks = blowKeys(h.n, vn, CARRY); P = K(q, ks, mixB); if (h.a > 0 && q < 0.24) P = mixB(P, ks[1][1], h.a); }
       R = plus(sR, P.R, A); D = unit(P.D); tR = ln * 0.3; gR = D; const near = h.n === 'swing' ? 1 : h.n === 'carry' ? 0 : 0; if (near && !(q > 0.86)) { const g = Math.min(ln * 0.21, A * 0.32); L = plus(R, D, -g); gL = D; two = true; if (q < 0.14 && !h.a) { L = null; gL = null; two = false; } }
@@ -94,9 +97,9 @@
     return { R, L, pR: R && poleOf(R, sR, A, 1), pL: L && poleOf(L, sL, A, -1), gR, gL };
   };
   // ... and one arm at a time: sd 1 the right, -1 the left, sh its shoulder, o { arm, mid: the middle of the chest (z), S, head, hr } -> { h: hand, e: elbow } or null
-  H.one = (p, V, sd, sh, o) => { if (!p.hold || p.hold.n !== 'rod') return null; const m = [sh[0], 2 * (o.mid || 0) - sh[1], sh[2]], J = { shR: sd > 0 ? sh : m, shL: sd > 0 ? m : sh }; for (const k of ['R', 'L']) { J['el' + k] = J['sh' + k]; J['hd' + k] = J['sh' + k]; } H.rod(p, J, Object.assign({ S: 1, V }, o)); return sd > 0 ? { h: J.hdR, e: J.elR } : { h: J.hdL, e: J.elL }; };
+  H.one = (p, V, sd, sh, o) => { if (!p.hold || (p.hold.n !== 'rod' && !(p.hold.n === 'grab' && sd < 0))) return null; const m = [sh[0], 2 * (o.mid || 0) - sh[1], sh[2]], J = { shR: sd > 0 ? sh : m, shL: sd > 0 ? m : sh }; for (const k of ['R', 'L']) { J['el' + k] = J['sh' + k]; J['hd' + k] = J['sh' + k]; } H.rod(p, J, Object.assign({ S: 1, V }, o)); return sd > 0 ? { h: J.hdR, e: J.elR } : { h: J.hdL, e: J.elL }; };
   // for painters that hold nothing but this: the arms of a skeleton J { shR, elR, hdR, shL, elL, hdL: [f, z, y] } taken over by a fishing rod. B: { arm, H, S, V, head, hr }
-  H.rod = (p, J, B) => { if (!p.hold || p.hold.n !== 'rod') return null; const d = (a, b) => len(plus(a, b, -1)), arm = B.arm || Math.max(d(J.shR, J.elR) + d(J.elR, J.hdR), d(J.shL, J.elL) + d(J.elL, J.hdL)); const q = H.hands(p, Object.assign({ R: J.shR, L: J.shL, arm, H: 1e9 }, B, { arm }));
+  H.rod = (p, J, B) => { if (!p.hold || (p.hold.n !== 'rod' && p.hold.n !== 'grab')) return null; const d = (a, b) => len(plus(a, b, -1)), arm = B.arm || Math.max(d(J.shR, J.elR) + d(J.elR, J.hdR), d(J.shL, J.elL) + d(J.elL, J.hdL)); const q = H.hands(p, Object.assign({ R: J.shR, L: J.shL, arm, H: 1e9 }, B, { arm }));
     const el = (s, g, sd) => { const v = plus(g, s, -1), l = Math.max(0.01, len(v)), u = v.map((x) => x / l), n = Math.sqrt(Math.max(0, arm * arm / 4 - l * l / 4)), w = [-0.45, sd * 0.7, g[2] > s[2] + arm * 0.35 ? -0.15 : -0.8], t = w[0] * u[0] + w[1] * u[1] + w[2] * u[2], o = unit(plus(w, u, -t)); return plus(plus(s, v, 0.5), o, n); };
     if (q.R) { J.hdR = q.R; J.elR = el(J.shR, q.R, 1); } if (q.L) { J.hdL = q.L; J.elL = el(J.shL, q.L, -1); } return q; };
   // a direction (or an offset) of the body in the picture: [x, y, nearness], px (a hand that holds nothing: as the thing itself)
@@ -108,7 +111,13 @@
   const sizeOf = (kind, im, trunk) => { const e = (v, n) => Math.max(n, Math.round(v / n) * n); return trunk ? { w: 3, h: 3, len: e(trunk.len || trunk.width, 4) } : kind === 'tree' ? { w: 3, h: 3, len: e(im.height, 6) } : kind === 'log' ? { w: 12, h: 4, len: e(im.width, 6) } : { w: e(im.width / 2 - 1, 2), h: e(im.height / 2 - 1, 2), len: 0 }; };
   H.blowAt = (u) => { const s0 = u._lash ? 0.34 : 0.25, hit = u._lash ? 0.2 : 0.1, e = Math.max(0, s0 - u.swing); return e < hit ? 0.5 * e / hit : 0.5 + 0.5 * (e - hit) / (s0 - hit); }; // (the damage lands half way)
   H.AIM = 0.32; H.THROW = 0.26; H.SWIPE = 0.36;
+  // who holds what it has seized in a hand: bodies with hands (js/battle.js startGrab says who bites instead)
+  H.grabs = (u) => !!(u.grab && !u.grab.jaws && !u.grab.carry && !u.grab.eat && !u.grab.draw);
+  // the pictures of a grab, asked for as it begins (js/eight.js ahead)
+  H.ahead = (u) => { if (!G.Eight || !G.Eight.ahead || !H.grabs(u) || typeof document === 'undefined') return; const src = u.spr.walk && u.spr.walk[0] && u.spr.walk[0]._src, L = src && G.Eight.lives(src.key), o = { w: 3, h: 3, len: 0 }, S = (q, a) => { const p = { unarmed: false, hold: spec('grab', q, o, 'prey', 0, { a }), idle: 1 }; if (L) { p.in = L.idle; p.ii = 0; } return p; }; if (u.alt > 6) return;
+    G.Eight.ahead(u, [[0, 0.5], [0.1, 0.5], [0.2, 0.5], [0.3, 0.5], [0.3, 0], [0.3, 1], [0.3 + 0.4 / 3, 0.5], [0.3 + 0.8 / 3, 0.5], [0.7, 0.5], [0.8, 0.5], [0.9, 0.5], [1, 0.5], [0.4, 0.5], [0.5, 0.5], [0.6, 0.5]].map(([q, a]) => S(q, a))); };
   H.spec = (u) => {
+    if (H.grabs(u)) { const g = u.grab, o = { w: 3, h: 3, len: 0 }, q = g.ph === 'lift' ? 0.3 * step(g.t / 0.2, 3) : g.ph === 'hold' ? 0.3 : g.ph === 'raise' ? 0.3 + 0.4 * step(g.t / 0.16, 3) : g.ph === 'slam' ? 0.7 + 0.3 * step(g.t / 0.09, 3) : 0.3 + 0.3 * step(g.t / 0.1, 3); return spec('grab', q, o, 'prey', 0, { a: g.ph === 'hold' ? step(0.5 + 0.5 * Math.sin(g.t * 26), 2) : 0.5 }); }
     const L = u.lift;
     if (L && L.held && L.phase !== 'go') { const O = L.held, k = L.kind, tr = k === 'tree', im = O.img, x = L.dx0 || 8;
       if (L.phase === 'lift') { const t = clamp(L.t / (L.dur || 0.45), 0, 1), o = sizeOf(k, im); return t < 0.3 ? spec('reach', step(t / 0.28, 4), o, k, x) : spec(tr ? 'pull' : 'up', step((t - 0.3) / 0.7, 9), o, k, x); }
@@ -459,6 +468,21 @@
     u._hC = [sg * C[0] + o.wx, C[1] + o.oy]; u._hAt = u._mo && u._mo.B ? u._mo.B.time : 0; u._hTop = top + o.oy;
     if (cl && u.lift && u.lift.held && !u.lift.released) parts.length = 0;
     return (c, front, v) => { const t = c.getTransform(); c.setTransform(o.T0); if (sg < 0) c.scale(-1, 1); if (front === 0 && Hd && u.club) slung(c, u, fr, o); for (const [fr2, pic, x, y] of parts) if (fr2 === front) c.drawImage(pic.c, x - pic.ax, y - pic.ay); if (front && v && v.length && caps.length && parts.some((q) => q[0])) { if (sg < 0) c.scale(-1, 1); const ga = c.globalAlpha; for (const w of v) { const q = armsOf(w, caps); c.globalAlpha = w.a; c.drawImage(q.c, (w.jx || 0) - q.ax, -q.ay); } c.globalAlpha = ga; } /* (the body as it was drawn, wounds, tints, flash and all) */ c.setTransform(t); };
+  };
+  // ---------- someone seized ----------
+  // he hangs from the fist that holds him, where that fist is in the very picture drawn (fr.grip.L; a trunk's tip: grip.R with one: 1), by the chest or, small, round
+  // the middle; behind the body when that hand is the far one, else in front of it with the fingers closed over him. o: as for held. -> draw(c, front, v) or null
+  P.preyIn = (v) => { const g = v.held, u = g && g.by; return !!(g && u && u.alive && u.grab === g && G.Hold.grabs(u) && u.spr && (g.ph !== 'lift' || g.t > 0.09)); }; // (from the moment the hand has him)
+  P.prey = (u, fr, o, time) => {
+    const g = u.grab, v = g && g.v; if (!v || !P.preyIn(v)) return null; const gp = gripOf(u, fr), X = gp.one || !gp.L ? 'R' : 'L', h = gp[X]; if (!h) return null;
+    const vf = G.unitFrame(v, time), lv = G.hurtLvl(v), pic = lv ? G.woundOf(vf.c, G.matOf(v.def), lv, G.bloodOf(v.def)) : vf.c, H = vf.h || v.spr.h || vf.ay, quad = G.bodyOf(v.def, v.spr) !== 'biped' && G.bodyOf(v.def, v.spr) !== 'bones', small = H < gp.r * 6.5, up = quad ? 0.72 : H < gp.r * 4.4 ? 0.28 : small ? 0.52 : 0.6, /* (a little one is held by the legs, or the fist would hide all of him) */ gx = quad && vf.face ? (vf.face.x - vf.ax) * 0.42 : 0;
+    const p = o.pt(h[0], h[1]), t = g.t || 0; if (g.ph === 'lift' && g.x0 != null) { const e = clamp((t - 0.09) / 0.09, 0, 1), q = [g.x0 * o.sg - o.ox, (g.y0 || 0) - o.oy - H * up]; p[0] = q[0] + (p[0] - q[0]) * e; p[1] = q[1] + (p[1] - q[1]) * e; } // (off the ground where he stood, into the hand)
+    const sw = g.ph === 'hold' ? Math.sin(t * 26 - 0.9) * 0.24 : g.ph === 'raise' ? 0.5 : g.ph === 'slam' ? -0.9 : 0.12, W = (quad ? 0.85 : 0) + sw, S = fr.hold ? G.Hold.see(fr.hold, fr.hold.L || fr.hold.R)[2] - G.Hold.see(fr.hold, fr.hold.M)[2] : gp[X][2] || 0, front = S >= 0 || g.ph === 'slam' ? 1 : 0;
+    const caps = [[p[0], p[1], p[0], p[1], gp.r + 1.4]];
+    return (c, fr2, vs) => { if (fr2 !== front) return; const T1 = c.getTransform(), ga = c.globalAlpha; c.setTransform(o.T0); c.save(); c.translate(Math.round(p[0]), Math.round(p[1])); c.rotate(Math.round(W * 12) / 12); c.scale(-1, 1); // (he faces the one who has him)
+      const dx = -Math.round(vf.ax + gx), dy = -Math.round(vf.ay - H * up); const sv = v.stuckW ? { a: 0, sg: 1, eight: false, K: G.trunkFor(v.spr, vf), c: null, roll: 1 } : null, wg = sv && G.Wounds && G.Wounds.geo(vf.c), st = (n) => { if (!sv || (wg && !n)) return; c.save(); c.translate(dx + Math.round(vf.ax), dy + Math.round(vf.ay)); if (wg) sv.list = G.Wounds.draw(c, v, vf.c, null) || []; G.drawStuck(c, v, sv, n); c.restore(); }; // (weapons stuck in him go along)
+      st(0); c.drawImage(pic, dx, dy); st(1); if (v.flash > 0) { c.globalAlpha = ga * Math.min(1, v.flash * 8); c.drawImage(G.whiteOf(vf.c), dx, dy); c.globalAlpha = ga; } c.restore();
+      if (front && vs) for (const w of vs) { const q = armsOf(w, caps); c.globalAlpha = w.a; c.drawImage(q.c, (w.jx || 0) - q.ax, -q.ay); } c.globalAlpha = ga; c.setTransform(T1); };
   };
   // a club kept while both hands heave up a rock: slung across the back, its top up behind the shoulder
   const slung = (c, u, f, o) => { const im = u.club.img, lk = im.look; if (!lk) return; const H = f.h || u.spr.h || 40, a = o.V.c < 0.2 && o.V.s > 0 ? -2.0 : -2.2, w = o.sg < 0 ? Math.PI - a : a, pic = trunkPic(lk, w, 1, 0), p = o.pt(H * 0.16, -H * 0.36); c.drawImage(pic.c, Math.round(o.sg * p[0]) - pic.ax, Math.round(p[1]) - pic.ay); };
