@@ -32,17 +32,7 @@ G.initScreen = (cv) => {
     G.portrait = vh > vw * 1.05;
     if (G.scene && G.scene.resize && !sameLay) G.scene.resize();
   };
-  // ---- colorblind modes: the whole finished picture passes through a colour matrix (the browser's own SVG filter, on the graphics chip; with it
-  // off nothing is filtered at all). (Red-green 1: green-weak eyes, the common kind; 2: red-weak ones.) Each one turns the differences that kind of eye can't see into ones it can: for the two red-green kinds
-  // greens get lighter and yellower, reds darker and more purple; for blue-yellow blues lean to red, greens stay; greys never change. They were
-  // fitted to the game's own colours (health bars, rarities, teams, poison and fire): tests in work/colorblind. Mono: no hue at all, more contrast
-  const CBM = { deutan: [0.696, 0.465, -0.16, -0.985, 2.222, -0.237, 0.162, -0.129, 0.966], protan: [1.061, 0.147, -0.208, -0.798, 1.877, -0.08, 0.04, -0.058, 1.018], tritan: [0.976, -0.3, 0.324, 0.007, 1.09, -0.097, 0.002, -0.017, 1.016], mono: [0.25, 0.92, 0.08, 0.25, 0.92, 0.08, 0.25, 0.92, 0.08] };
-  G.COLORBLIND = [['off', 'Off'], ['deutan', 'Red-green 1'], ['protan', 'Red-green 2'], ['tritan', 'Blue-yellow'], ['mono', 'No color']];
-  G.setColorblind = (id, keep) => { const M = CBM[id]; G.CB = M ? id : 'off'; if (!keep) try { localStorage.setItem('warcamp_colorblind', G.CB); } catch (e) { /* not kept */ }
-    let el = document.getElementById('cbfilters'); if (M && !el) { el = document.createElement('div'); el.id = 'cbfilters'; el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; const row = (m, i) => `${m[i]} ${m[i + 1]} ${m[i + 2]} 0 ${m === CBM.mono ? -0.012 : 0}`;
-      el.innerHTML = `<svg width="0" height="0">${Object.entries(CBM).map(([k, m]) => `<filter id="cb-${k}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="${row(m, 0)} ${row(m, 3)} ${row(m, 6)} 0 0 0 1 0"/></filter>`).join('')}</svg>`; document.body.appendChild(el); }
-    cv.style.filter = M ? `url(#cb-${id})` : ''; };
-  { let v = null; try { v = localStorage.getItem('warcamp_colorblind'); } catch (e) { /* none kept */ } G.setColorblind(v || 'off', true); }
+  if (G.loadColorblind) G.loadColorblind(); // (colorblind modes: js/colorsafe.js)
   // ---- graphics: Auto (full, and lighter only where the device is measured to struggle: G.tune, called by the main loop), Full, Light ----
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* not kept */ } }, robot = typeof navigator !== 'undefined' && navigator.webdriver && !window.WARCAMP_TUNE;
   G.GFX = get('warcamp_gfx') || 'auto'; let auto = robot ? 0 : Math.max(0, Math.min(2, +get('warcamp_gfx_auto') || 0));

@@ -9,7 +9,7 @@ G.sellPrice = (card) => Math.max(1, Math.floor(G.cardPrice(card) / 2) * (card.ti
 G.fmtNum = (v) => { v = Math.round(v); return v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(v); };
 
 // the star of the top tier, cut from the gemstone of the card's rarity (a mythic, which has no tiers, always wears its red one): centre, radius
-G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'mythic' ? '#e8243e' : rarity === 'legendary' ? '#f0b41c' : (G.RAR[rarity] || G.RAR.common).color, mx = (q, t) => G.Hy.mix(col, q, t);
+G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR[rarity] || G.RAR.common).color : rarity === 'mythic' ? '#e8243e' : rarity === 'legendary' ? '#f0b41c' : (G.RAR[rarity] || G.RAR.common).color, mx = (q, t) => G.Hy.mix(col, q, t);
   const at = (k, q) => { const a = -Math.PI / 2 + k * Math.PI / 5; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }, star = (r1, r2) => { c.beginPath(); for (let k = 0; k < 10; k++) c.lineTo(...at(k, k % 2 ? r2 : r1)); c.closePath(); };
   c.fillStyle = '#140c10'; star(r + 1.2, R2 + 0.9); c.fill(); c.fillStyle = col; star(r, R2); c.fill();
   c.fillStyle = mx('#1a0c2c', 0.3); for (const k of [1, 3, 5, 7]) { c.beginPath(); c.moveTo(x, y); c.lineTo(...at(k === 7 ? 6 : k + 1, r)); c.lineTo(...at(k, R2)); c.closePath(); c.fill(); } // (the facets turned from the light)
@@ -806,7 +806,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
     // crosses the border (a pulsing rarity halo, a coloured ring, the selected card's white outline)
     if (o.halo) { c.save(); c.globalAlpha *= Math.max(0, 0.45 + Math.sin(G.time * 5) * 0.3); c.shadowColor = o.halo; c.shadowBlur = 6 * (G.S || 2); c.strokeStyle = o.halo; c.lineWidth = 5; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
     // a card that says EVOLVE(S) glows green all round: a soft wide band and a bright one inside it, breathing slowly
-    if (o.evolve || (o.label && /^evolve/i.test(o.label))) { const a = 0.5 + 0.5 * Math.sin(G.time * 3.6), k = o.sel ? 4 : 0; c.save(); c.lineJoin = 'round'; c.strokeStyle = '#35e65c'; const A = c.globalAlpha; c.globalAlpha = A * (0.22 + 0.2 * a); c.lineWidth = 12 + k; c.stroke(fr.sil); c.globalAlpha = A * (0.82 + 0.18 * a); c.strokeStyle = '#5dff7c'; c.lineWidth = 6.5 + k; c.stroke(fr.sil); c.restore(); }
+    if (o.evolve || (o.label && /^evolve/i.test(o.label))) { const a = 0.5 + 0.5 * Math.sin(G.time * 3.6), k = o.sel ? 4 : 0; c.save(); c.lineJoin = 'round'; c.strokeStyle = G.sg('#35e65c'); const A = c.globalAlpha; c.globalAlpha = A * (0.22 + 0.2 * a); c.lineWidth = 12 + k; c.stroke(fr.sil); c.globalAlpha = A * (0.82 + 0.18 * a); c.strokeStyle = G.sg('#5dff7c'); c.lineWidth = 6.5 + k; c.stroke(fr.sil); c.restore(); }
     else if (o.ring) { c.save(); c.globalAlpha *= o.ringA == null ? 1 : Math.max(0, Math.min(1, o.ringA)); c.strokeStyle = o.ring; c.lineWidth = o.sel ? 10 : 6.5; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
     if (o.sel) { c.save(); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(fr.sil); c.restore(); }
     // the cached frame on top; the art shows through its openings

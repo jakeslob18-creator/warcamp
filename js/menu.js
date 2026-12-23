@@ -69,7 +69,7 @@
     y += step; // how much the picture asks of the device (js/core.js)
     G.txt(c, 'Graphics', PX + 46, y, '#f0e4c8', 12, 'left', true);
     [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']].forEach(([id, name], i) => G.button(c, name, sx + [0, 49.5, 98][i], y - 12, [48, 47, 54][i], 24, G.GFX === id ? '#3d8b4a' : '#5a4a6a', () => { G.setGfx(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
-    y += step; // colorblind modes (js/core.js G.setColorblind): each tap goes on to the next, and the whole screen shows it at once
+    y += step; // colorblind modes (js/colorsafe.js): each tap goes on to the next, and the whole screen shows it at once
     G.txt(c, 'Colorblind', PX + 46, y, '#f0e4c8', 12, 'left', true);
     { const L = G.COLORBLIND, i = Math.max(0, L.findIndex(([id]) => id === G.CB)), go = (d) => { G.setColorblind(L[(i + d + L.length) % L.length][0]); G.Sfx.play('cardHover'); };
       G.button(c, '‹', sx, y - 12, 18, 24, '#5a4a6a', () => go(-1), { size: 12 }); G.button(c, L[i][1], sx + 20, y - 12, 108, 24, i ? '#3d8b4a' : '#5a4a6a', () => go(1), { size: 9.5 }); G.button(c, '›', sx + 130, y - 12, 18, 24, '#5a4a6a', () => go(1), { size: 12 }); }

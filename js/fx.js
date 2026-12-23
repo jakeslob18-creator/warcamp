@@ -460,12 +460,29 @@ G.BLOCK_T = 0.42; // a block: ~0.07 s raising, shield up, ~0.1 s lowering
 // that wraps them (a thin weapon barely moves the centre). Measured once per frame and kept on it
 // where unit u's mouth i is on the battlefield: { x, y (the ground under it), z (its height) }, as it was last drawn, whichever way it faces; null
 // when it isn't drawn (a fight worked out unseen). ang: the way it breathes. Turned away from you, the breath comes into sight past its head
-// ---- the Elder Wyrm (battle.js crownElder): a crown of golden horns over its brow, and a ring of gold on the ground round it ----
-const CROWN = [['....w......w....', '...wy......yw...', 'w..wy..ww..yw..w', 'wy.wyy.wy.yyw.yw', '.wyyyyywyyyyyyw.', '..yyYyyyyyyYyy..', '..YrYYbbbbYYrY..', '...OYYYbbYYYO...', '....OOOOOOOO....'], { w: '#fff6d0', y: '#ffd24a', Y: '#d8962a', O: '#8a5414', r: '#d8402a', b: '#5ab0ff' }];
-let crownCv = null; G.elderCrown = (c, u, f, X0, Y0, time) => {
-  if (!crownCv) { const [cv, g] = G.Art.canvas(18, 11); CROWN[0].forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = CROWN[1][ch]; g.fillRect(x + 1, y + 1, 1, 1); } })); G.Art.finish(cv, { seed: 5, noise: 0, grad: 0, outline: '#140c10' }); crownCv = cv; }
-  const F = f.face, r = F ? Math.max(3, F.r || 5) : 6, w = Math.max(8, Math.min(22, r * 2.1)), h = w * crownCv.height / crownCv.width, back = F && F.x > f.ax + 2 ? r * 0.45 : 0, x = F ? X0 + F.x - back : 0, y = F ? Y0 + F.y - r * 0.35 : Y0 + 4; // (on its brow, wherever this picture has it)
-  c.drawImage(crownCv, x - w / 2, y - h, w, h); };
+// ---- the Elder Wyrm (battle.js crownElder): a crown of bones and claws that floats over its head, slowly turning, and a ring of gold on the ground
+// round it. The crown is worked out once per size: a hoop of finger bones, long black claws standing on it with short bone spikes between, and it is
+// turned round its middle; after a fifth of a turn it looks the same again, so ten pictures are the whole loop ----
+{ const N = 5, PICS = 10, BONE = ['#5e4a32', '#98825c', '#ccb890', '#ecdfbc', '#fffaea'], CLAW = ['#1c1216', '#3c2a30', '#644c50', '#a08a80', '#f2e6cc'], kept = new Map();
+  const paint = (w, ph) => { const R = w * 0.33, T = 0.34, H = Math.ceil(w * 0.86) + 4, W = w + 4, [cv, g] = G.Art.canvas(W, H), zb = new Float32Array(W * H).fill(-1e9), col = new Array(W * H).fill(null), cx = W / 2, cy = H - 3 - R * T - w * 0.05;
+    const ball = (x, y, z, r, ramp, dim = 0) => { const X = cx + x, Y = cy - y + z * T, zz = z + y * 0.3; for (let j = Math.floor(Y - r); j <= Y + r; j++) for (let i = Math.floor(X - r); i <= X + r; i++) { if (i < 1 || j < 1 || i >= W - 1 || j >= H - 1) continue; const dx = (i + 0.5 - X) / r, dy = (j + 0.5 - Y) / r, q = dx * dx + dy * dy; if (q > 1) continue; const n = Math.sqrt(1 - q), d = zz + n * r, k = j * W + i; if (d <= zb[k]) continue; zb[k] = d;
+      const l = Math.max(0, (-dx * 0.55 - dy * 0.65 + n * 0.55)) * (1 - dim), t = l > 0.86 ? 4 : l > 0.62 ? 3 : l > 0.38 ? 2 : l > 0.16 ? 1 : 0; col[k] = ramp[t]; } };
+    const at = (a, r, y) => [Math.sin(a) * r, y, Math.cos(a) * r], u = w / 24;
+    for (let i = 0; i < N; i++) { const a0 = (i + ph) / N * Math.PI * 2, a1 = a0 + Math.PI * 2 / N, m = (a0 + a1) / 2, dim = (a) => (Math.cos(a) < 0 ? 0.3 : 0);
+      for (let q = 0; q <= 12; q++) { const s = q / 12, a = a0 + (a1 - a0) * (0.12 + 0.76 * s), knob = Math.abs(s - 0.5) * 2; ball(...at(a, R, 0), Math.max(0.8, u * (1.25 + 0.75 * knob ** 4)), BONE, dim(a)); } // a finger bone of the hoop, knuckled at both ends
+      for (let q = 0; q <= 16; q++) { const s = q / 16, out = R * (1 + 0.42 * Math.sin(s * 2.5)); ball(...at(a0, out, u * (0.5 + s * 14.5)), Math.max(0.62, u * 2.15 * (1 - s) ** 0.8), s < 0.13 ? BONE : CLAW, dim(a0)); } // a claw: out, then in again at its tip
+      for (let q = 0; q <= 7; q++) { const s = q / 7; ball(...at(m, R * (1 + 0.12 * s), u * (0.6 + s * 6)), Math.max(0.55, u * 1.3 * (1 - s * 0.75)), BONE, dim(m)); } } // a short bone spike between two claws
+    for (let k = 0; k < col.length; k++) if (col[k]) { g.fillStyle = col[k]; g.fillRect(k % W, (k / W) | 0, 1, 1); }
+    g.fillStyle = '#140c10'; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (col[k]) continue; if ((i && col[k - 1]) || (i < W - 1 && col[k + 1]) || (j && col[k - W]) || (j < H - 1 && col[k + W])) g.fillRect(i, j, 1, 1); }
+    return { cv, W, H, y0: cy }; };
+  const crown = (w, ph) => { const key = w * 100 + ph; let v = kept.get(key); if (!v) kept.set(key, (v = paint(w, ph / PICS))); return v; };
+  // the top of what this picture has right over the head (its horns), no higher than a tall pair of horns: raised wings behind it don't count
+  const topOf = (f, F, r) => { if (f._crTop != null) return f._crTop; let top = F.y - r; try { const x0 = Math.max(0, Math.round(F.x - r * 1.1)), y0 = Math.max(0, Math.round(F.y - r * 2.6)), W = Math.min(f.c.width - x0, Math.round(r * 2.2)), H = Math.round(F.y) - y0; if (W > 0 && H > 0) { const d = f.c.getContext('2d').getImageData(x0, y0, W, H).data; for (let j = H - 1; j >= 0; j--) { let n = 0; for (let i = 0; i < W; i++) if (d[(j * W + i) * 4 + 3] > 100) n++; if (!n) break; top = Math.min(top, y0 + j); } } } catch (e) { /* unreadable */ } return (f._crTop = top); };
+  G.elderCrown = (c, u, f, X0, Y0, time) => { const F = f.face, r = F ? Math.max(3, F.r || 5) : 6, w = Math.max(14, Math.min(32, Math.round(r * 1.25 + 4) * 2)), P = crown(w, Math.floor(time * 3.2) % PICS);
+    const tx = F ? X0 + F.x : 0, ty = (F ? Y0 + topOf(f, F, r) : Y0) - 3; let q = u._cr; const dt = q ? time - q.t : 1; // it hangs in the air: it follows the head a moment late, and bobs
+    if (!q || dt < 0 || dt > 0.4) q = u._cr = { x: tx, y: ty, t: time, w }; else { const k = 1 - Math.exp(-dt * 10); q.x += (tx - q.x) * k; q.y += (ty - q.y) * k; q.t = time; q.w = w; }
+    const y = q.y + Math.sin(time * 2.1) * 1.2; u._crH = Math.round(-(q.y - P.H - 1)); // (how high its top stands over the feet: the health bar goes above it)
+    c.drawImage(P.cv, Math.round(q.x - P.W / 2), Math.round(y - P.H)); }; }
 G.elderRing = (c, u, time) => { const R = u.rad * 1.18 + 4; c.save(); c.lineWidth = 1; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + time * 0.35, k = 0.55 + 0.35 * Math.sin(time * 2 + i * 1.7), x = u.x + Math.cos(a) * R, y = u.y + Math.sin(a) * R * 0.45; c.globalAlpha = k; c.fillStyle = i % 3 ? '#ffc84a' : '#fff2b0'; c.fillRect(Math.round(x) - 1, Math.round(y), i % 3 ? 2 : 3, 1); } c.restore(); };
 G.mouthOf = (u, B, i = 0, ang = null) => { u._brT = B.time; const p = u._mp; if (!p || !(B.time - p.t < 0.2) || B.time < p.t) return null; const q = p.q[Math.min(i, p.q.length - 1)], d = p.back && ang != null ? p.r * 0.9 : 0; return { x: u.x + q[0] + Math.cos(ang || 0) * d, y: u.y, z: Math.max(2, (u.alt || 0) + q[1] - Math.sin(ang || 0) * d * 0.6) }; };
 G.massCenter = (f) => f._mc || (f._mc = (() => { const w = f.c.width, hh = f.c.height; let d = null; try { d = f.c.getContext('2d').getImageData(0, 0, w, hh).data; } catch (e) { /* unreadable */ }
@@ -861,15 +878,15 @@ const ICON_GLYPH = {
   aura: ['B......', 'BGGGGG.', 'BGlllG.', 'BGGGGG.', 'BGGG...', 'B......', 'B......'], // a little banner: a Support ally's aura
 };
 ICON_COL.q = '#fff6b0';
-const iconCache = new Map();
+const iconCache = new Map(); G._clearStatusIcons = () => iconCache.clear();
 G.statusIcon = (key, pol) => { // pol: 1 buff (green rim, ▲), -1 debuff (red rim, ▼), 0 status (red rim)
   const ck = key + pol; let cv = iconCache.get(ck); if (cv) return cv;
-  const [c, g] = G.Art.canvas(9, 9), rim = pol > 0 ? '#3ee070' : pol < 0 ? '#ff4a5a' : '#b84ad8'; // buff green · stat debuff red · affliction purple
+  const [c, g] = G.Art.canvas(9, 9), rim = G.CBC ? G.CBC.rim[pol > 0 ? 0 : pol < 0 ? 1 : 2] : pol > 0 ? '#3ee070' : pol < 0 ? '#ff4a5a' : '#b84ad8'; // buff green · stat debuff red · affliction purple
   g.fillStyle = '#0a0608'; g.fillRect(0, 0, 9, 9); g.fillStyle = rim; g.fillRect(0, 0, 9, 1); g.fillRect(0, 8, 9, 1); g.fillRect(0, 0, 1, 9); g.fillRect(8, 0, 1, 9);
   g.fillStyle = '#1c1220'; g.fillRect(1, 1, 7, 7);
   (ICON_GLYPH[key] || []).forEach((row, y) => { for (let x = 0; x < 7; x++) { const ch = row[x]; if (ch !== '.' && ICON_COL[ch]) { g.fillStyle = ICON_COL[ch]; g.fillRect(1 + x, 1 + y, 1, 1); } } });
   if (pol && (key === 'sword' || key === 'shield' || key === 'fast' || key === 'boot')) { // ▲ / ▼ in the bottom-right corner
-    g.fillStyle = '#0a0608'; g.fillRect(5, 5, 4, 4); g.fillStyle = pol > 0 ? '#5aff7a' : '#ff5a5a';
+    g.fillStyle = '#0a0608'; g.fillRect(5, 5, 4, 4); g.fillStyle = G.CBC ? G.CBC.rim[pol > 0 ? 0 : 1] : pol > 0 ? '#5aff7a' : '#ff5a5a';
     if (pol > 0) { g.fillRect(7, 6, 1, 1); g.fillRect(6, 7, 3, 1); } else { g.fillRect(6, 6, 3, 1); g.fillRect(7, 7, 1, 1); }
   }
   iconCache.set(ck, c); return c;
@@ -1012,7 +1029,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     let hx = 0, hk = 1; if (u.def.hop && G.Motion) { const M = G.Motion.pose(u, time, B); hx = M.dx * G.Motion.faceOf(u); hk = 1 - Math.min(0.4, Math.max(0, -M.dy) / 28); } // a hopper: under the box as drawn, smaller while it's up
     if (!u.def.holeFight) { ctx.fillStyle = `rgba(0,0,0,${0.28 * (0.5 + 0.5 * hk)})`; ctx.beginPath(); ctx.ellipse(u.x + hx, u.y, u.rad * (fly > 4 ? 0.8 : 1) * hk, u.rad * 0.4 * hk, 0, 0, 7); ctx.fill(); } // (a burrow is its own shadow)
     if (u.invis > 0 && u.team === 1) continue;
-    ctx.strokeStyle = u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(u.x + hx, u.y, u.rad + 1.5, u.rad * 0.45 + 1, 0, 0, 7); ctx.stroke();
+    if (G.CBC) G.CBC.ring(ctx, u, hx); else { ctx.strokeStyle = u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(u.x + hx, u.y, u.rad + 1.5, u.rad * 0.45 + 1, 0, 0, 7); ctx.stroke(); }
     if (u.elder) G.elderRing(ctx, u, time);
   }
   // y-sorted world
@@ -1084,7 +1101,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
   // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
   for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
-    const hb = G.headH(u.spr.walk[0]) * (u.elderK || 1) + (u.elder ? 5 : 0), large = u.big || hb > 34;
+    const hb = u.elder ? Math.max(G.headH(u.spr.walk[0]), u._crH || 0) * u.elderK + 2 : G.headH(u.spr.walk[0]), large = u.big || hb > 34;
     const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = skullOf(u);
     const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, mH = u.manaMax ? (large ? 2 : 1) : 0;
     let top = Math.round(u.y - u.alt - u.z - hb - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)
@@ -1096,7 +1113,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       ctx.fillStyle = u.team ? '#4a1418' : '#123a1c'; ctx.fillRect(x, top, w, hpH); // the lost part stays visible, dark
       ctx.fillStyle = u.team ? '#ff3e50' : '#3ee070'; ctx.fillRect(x, top, fw, hpH);
       ctx.fillStyle = u.team ? '#ff9aa4' : '#a8ffbc'; ctx.fillRect(x, top, fw, 1);
-      if (mH) { const my = top + hpH + 1; ctx.fillStyle = '#16223a'; ctx.fillRect(x, my, w, mH); ctx.fillStyle = '#4aa8ff'; ctx.fillRect(x, my, Math.ceil(w * u.mana / u.manaMax), mH); }
+      if (G.CBC) G.CBC.bar(ctx, u, x, top, w, fw, hpH); // (colorblind modes: js/colorsafe.js)
+      if (mH) { const my = top + hpH + 1; ctx.fillStyle = '#16223a'; ctx.fillRect(x, my, w, mH); ctx.fillStyle = G.CBC ? G.CBC.mana : '#4aa8ff'; ctx.fillRect(x, my, Math.ceil(w * u.mana / u.manaMax), mH); }
     }
     // status and buff icons in rows of up to six above the bar (a boss is marked by the skull on its bar, no crown)
     for (let r = 0; r < rows; r++) {

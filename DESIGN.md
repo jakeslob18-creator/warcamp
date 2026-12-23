@@ -916,7 +916,7 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **One weapon each:** units that throw their weapon have that one; missed, it must be fetched; stuck in a foe, it is gone. Axes, hooks and scythes are held edge down / forward.
 - **Dying, ground, light:** every rock, spike and trunk stands in an uneven lip of the field's own ground (js/terrain.js seat); crystals and slabs of spells stand in a small heap (js/spellfx.js footTex).
 - **Dragging cards:** a press held long enough to show details still becomes a drag when the finger moves on; a second finger or a system gesture no longer drops or casts anything (js/core.js I.kept, I.pid).
-- **Colorblind modes** in the settings (js/core.js G.setColorblind): two red-green, blue-yellow, no color; an SVG colour matrix over the finished picture.
+- **Colorblind modes** in the settings (js/colorsafe.js, v0.9.69): two red-green, blue-yellow, no color. No filter over the picture any more (it was garish and slow): only signal colours change (bars, rings, rarities, good/bad words, buttons, status rims), enemy bars are notched and enemy rings broken. New signal colours go through G.sg(col) or G.txt / G.button / G.panel; add the hex to `set` there.
 - **Flavor text** in true pixel italics, bronze, under a small ornamental line (js/pixfont.js putSlant, js/flavor.js).
 - **Cards that evolve** glow green all round, in shops, packs and with a gem in hand (js/cards.js).
 - **Gems by rarity:** one table for every source (js/run.js G.GEM_ODDS): the rarer, the less often. **Found units** get better by degrees with the stage (G.FOUND), Tier 2 at most. A run's first shop never has a relic pack.
@@ -954,7 +954,7 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 
 ## v0.9.66
 - **A third level for every species bonus (23 Dec, 15:53).** Goblins 5: +40% attack speed, frenzy, each fallen one drops a lit bomb. Orcs 5: bloodrage from 65% HP at +70%, kills heal 10%. Elves 5: dodge 40%, the attack after a dodge is a critical hit. Giants 4: +60% HP, half their blow's damage to everyone round the target. Beasts 6: heal 40%, a kill drives the whole pack wild. Plants 6: brambles at half health, too, slow 65%, heal 4%/s. Undead 6: rise at 55%, hit 20% harder, the first 3 they slay rise as skeletons. Demons 5: burns 4.5 s, +30%, the burning dead burst. Aberrations 3: drain 40, +50% ability power, a mind drained empty is stunned. Constructs 6: 35% less damage, repair 0.7%/s. Humans (6) now +20 armor, 1.5%/s. The new levels are the player's alone (`mine: 3`, `G.foeTraits`). Code: js/battle.js `G.T3`, `B.bones`.
-- **Dragonkind: Elder Wyrm (16:07) instead of fire.** The strongest of them (rarity, then tier, among equals the first one placed; a unit that is moved keeps its place in that order) wears a crown of horns, stands taller and gains 10 / 20 / 30% of the attack and health of all other Dragonkind on its side (`crownElder`, js/battle.js; the crown: `G.elderCrown`, js/fx.js, on `f.face`).
+- **Dragonkind: Elder Wyrm (16:07) instead of fire.** The strongest of them (rarity, then tier, among equals the first one placed; a unit that is moved keeps its place in that order) wears a crown of horns, stands taller and gains 10 / 20 / 30% of the attack and health of all other Dragonkind on its side (`crownElder`, js/battle.js; the crown: `G.elderCrown`, js/fx.js, on `f.face`). (v0.9.69: always a quarter of the others' attack and health, G.ELDER; the levels give all Dragonkind +4 / 8 / 12% instead; the crown, js/fx.js G.elderCrown, is made of finger bones and claws, turns slowly and floats over the head.)
 - **Uncast spells pay (15:59):** $1 for every spell you own and kept, wherever unused team slots pay.
 - **Petting (15:56): js/pet.js.** On the "Stage conquered" screen every dog in your warband can be petted by tap, click or rubbing: wolves, worgs, hellhounds, Cerberus (each head), riders' mounts, the werewolf. No effect on the run.
 - **Flavor text (16:01)** always stands beneath the card's picture, in the hold details too. **Traitors (16:02):** nothing tells beforehand that a recruit may turn.
@@ -965,8 +965,11 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.68
 Two new dragons: the Wyrmfiend (epic, throws a different element with every cast) and the Wyrmsworn (rare, a pair that glides over the front line). Shorter Dragonkind text.
 
+## v0.9.69
+Colorblind modes rebuilt: natural colors, no slowdown, clearer health bars and rarities. Dragonkind: the Elder Wyrm always gains 25%, and all dragons get stronger with each level. The Elder's crown is now bones and claws and floats. Lines between trait levels.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
 - Hand-drawn pixel art to replace the procedural sprites; music
-- Balance pass on enemy budgets and prices
+- Balance pass on enemy budgets and prices Units that earn gold no longer appear in enemy teams (js/run.js enemyArmy, js/ambush.js; js/traitor.js: they never betray you).

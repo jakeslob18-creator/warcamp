@@ -157,11 +157,13 @@ G.Battle = function (cfg) {
     if (v.Dragonkind) crownElder(team, v.Dragonkind, lv.Dragonkind);
   }
   // Elder Wyrm (the Dragonkind's bonus; user, 23 Dec): the strongest of them, by rarity, then tier, among equals the first one placed, wears the
-  // crown of horns: it stands taller and has a share (10 / 20 / 30%) of the attack and health of every other Dragonkind on its side
-  function crownElder(team, share, lv) { const L = B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind'); if (L.length < 2) return;
+  // crown of bones: it stands taller and has a quarter (G.ELDER) of the attack and health of every other Dragonkind on its side, at every level;
+  // the levels raise all of them a little (4 / 8 / 12%)
+  function crownElder(team, all, lv) { const share = G.ELDER; const L = B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind'); if (L.length < 2) return;
     const rank = (u) => G.RAR[u.def.rarity].idx * 10 + (u.card.tier || 1); let e = L[0]; for (const u of L) if (rank(u) > rank(e)) e = u; // (L is in the order they were placed)
     let hp = 0, atk = 0; for (const u of L) if (u !== e) { hp += u.maxhp; atk += u.atk; }
-    const h0 = e.maxhp, a0 = e.atk; e.maxhp += hp * share; e.hp = e.maxhp; e.atk += atk * share; e.hpMul *= e.maxhp / h0; e.atkMul0 *= e.atk / Math.max(0.01, a0); e.elder = lv; e.elderK = [1.1, 1.15, 1.2][lv - 1]; }
+    const h0 = e.maxhp, a0 = e.atk; e.maxhp += hp * share; e.hp = e.maxhp; e.atk += atk * share; e.hpMul *= e.maxhp / h0; e.atkMul0 *= e.atk / Math.max(0.01, a0); e.elder = lv; e.elderK = [1.1, 1.15, 1.2][lv - 1];
+    for (const u of L) { const k = 1 + all; u.maxhp *= k; u.hp = u.maxhp; u.atk *= k; u.hpMul *= k; u.atkMul0 *= k; } }
   if (G.activeTraits) {
     B.traits = [G.activeTraits(cfg.allies.map((c) => c.card)), cfg.tutorial ? [] : G.foeTraits(cfg.enemies.map((c) => c.card))];
     applyTraits(0, B.traits[0]); applyTraits(1, B.traits[1]);
@@ -1271,6 +1273,7 @@ G.Battle = function (cfg) {
   // 'slam' (a weapon or both fists brought down on the ground) | 'spin' (once round on the feet, the weapon held out) | 'tail' | 'stomp' (a foot).
   // u._ao { t, hit, end } is its clock: the blow lands at `hit`, and that is the middle of its 13 pictures (js/eight.js poseOf: p.aoe, p.s 0.5).
   // A sweep, a cleaving blow and an ability all go through aoe(); the painters have their poses for it (p.aoe; one that doesn't know it draws its usual blow)
+G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and health
   G.T3 = { bomb: 3, quakeR: 20, raise: 3, burst: 0.1, burstCap: 40 }; // (numbers of the species bonuses' third level: a Goblin's bomb = its attack x bomb; the Giants' shaken ground; the Undead's risen; the share of its health with which a burning enemy bursts)
   G.AOE = { wind: 0.18, // (how long an ability draws back before it lands; the sweeps have their own wind-up)
     after: { sweep: 0.26, swipe: 0.24, slam: 0.32, spin: 0.24, tail: 0.32, stomp: 0.34, burst: 0.42, wave: 0.42 }, // (how long the body takes to follow through and come home)

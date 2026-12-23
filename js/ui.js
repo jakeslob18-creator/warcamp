@@ -237,7 +237,8 @@ function tipLines(c, info, w) {
   const T = (s, col, size, head, dx = 0) => { if (head) size = G.fitPx(c, s, w, size, true, 11); if (ops.length) y += size * 0.06; ops.push([s, dx, y, col, size, head]); y += size * 1.22; };
   const W = (s, col, size = B) => { c.font = `700 ${size}px ${G.FONT}`; let line = ''; for (const wd of String(s).split(' ')) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > w && line) { T(line, col, size); line = wd; } else line = t; } if (line) T(line, col, size); };
   if (info.trait) { const tr = info.trait, D = G.TRAITS && G.TRAITS[tr.id]; T(tr.name, '#ffd23a', HD, true); T(`${tr.kind === 'species' ? 'Species' : 'Class'} trait · fielded ${tr.count}`, '#b8d0ff', N); if (D && D.about) W(D.about, '#d8cce0');
-    (D ? D.thresholds : tr.thresholds).forEach((th, i) => W(`(${th}) ${D && D.levels ? D.levels[i] : tr.desc}`, tr.level === i + 1 ? '#fff' : '#a098b0')); { const r = G.relicOf && G.relicOf(tr.id); if (r) { y += 3; W(`${r.name}: ${r.desc}`, '#ffd86a'); } } return { ops, h: y }; }
+    const rule = (col) => { y += 3; ops.push([null, 0, y - B * 0.61, col, w]); y += 4; }; // (a fine line above every level; its text stands beside the number)
+    (D ? D.thresholds : tr.thresholds).forEach((th, i) => { rule('rgba(216,204,224,0.2)'); const on = tr.level === i + 1, dx = Math.round(B * 1.9), n0 = ops.length, w0 = w; ops.push([`(${th})`, 0, y, on ? '#ffd23a' : '#8a8098', B]); w -= dx; W(D && D.levels ? D.levels[i] : tr.desc, on ? '#fff' : '#a098b0'); w = w0; for (let q = n0 + 1; q < ops.length; q++) ops[q][1] = dx; }); { const r = G.relicOf && G.relicOf(tr.id); if (r) { rule('rgba(255,210,58,0.35)'); W(`${r.name}: ${r.desc}`, '#ffd86a'); } } return { ops, h: y }; }
   if (info.pack) { const p = info.pack; if (p.elite) { T(`Elite ${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, '#d890ff', HD, true); W(`A jumbo pack: choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}, every one rare or better, with epic and up at the merchant's tripled odds.`, '#e8dcc0'); return { ops, h: y }; }
     if (p.kind === 'relic') { T('Relic Pack', '#ffd23a', HD, true); W(`Open it and choose 1 of ${info.n} relics. A rare find: Snik hardly ever has one.`, '#e8dcc0'); return { ops, h: y }; }
     T(`${p.jumbo ? 'Jumbo ' : ''}${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, p.jumbo ? '#ffc531' : '#fff', HD, true); W(`Open it and choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}.${p.jumbo ? ' Jumbo packs hold 2 extra choices and turn up less often.' : ''}`, '#e8dcc0'); return { ops, h: y }; }
@@ -300,7 +301,7 @@ function drawTip(c, t) {
       let sx = x + W + 6 + sw <= G.W - 4 ? x + W + 6 : x - 6 - sw >= 4 ? x - 6 - sw : Math.max(4, Math.min(G.W - sw - 4, sub.x)), sy = Math.max(4, Math.min(G.H - sh - 4, sub.y - 6));
       if (sx >= x && sx < x + W) sy = sub.y + sub.h + 4 + sh <= G.H - 4 ? sub.y + sub.h + 4 : Math.max(4, sub.y - sh - 4); // (no room at the sides: just under / over the chip)
       c.globalAlpha = 0.98; G.panel(c, sx, sy, sw, sh, '#1c1422', '#0c080e', '#ffd23a'); c.globalAlpha = 1;
-      for (const [str, dx, oy, col, size, head] of so.ops) G.txt(c, str, sx + 12 + dx, sy + 11 + so.ops[0][4] / 2 + oy, col, size, 'left', true, head); if (so.flavor) so.flavor(sx + 12, sy + 11);
+      for (const [str, dx, oy, col, size, head] of so.ops) if (str === null) { c.fillStyle = col; c.fillRect(sx + 12, Math.round(sy + 11 + so.ops[0][4] / 2 + oy), size, 1); } else G.txt(c, str, sx + 12 + dx, sy + 11 + so.ops[0][4] / 2 + oy, col, size, 'left', true, head); if (so.flavor) so.flavor(sx + 12, sy + 11);
       G.tip.lastHits.push({ x: sx - 4, y: sy - 4, w: sw + 8, h: sh + 8, info, keepSub: true }); }
     for (const r of chipRects) G.hit(r.x, r.y, r.w, r.h, { info: r.info, click: r.click });
     return;
@@ -319,7 +320,7 @@ function drawTip(c, t) {
   else if (info.item) { G.drawItem(c, info.item, x + 12 + (cw - 64) / 2, y + 10, 64, chh, t); if (IF) G.flavorText(c, IF, x + 12 + cw / 2, y + 10 + chh + 8 + G.bodyPx('body', 9.5) * 0.6, cw, IO); }
   else if (info.status) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(info.status.icon || G.statusIcon(info.status.k, info.status.pol), x + 12, y + 11, 27, 27); c.imageSmoothingEnabled = sm; }
   const tx = x + 12 + (cw ? cw + 10 : 0), ty = y + 10 + ops[0][4] / 2;
-  for (const [str, dx, oy, col, size, head] of ops) G.txt(c, str, tx + dx, ty + oy, col, size, 'left', true, head); if (flavor) flavor(tx, y + 10);
+  for (const [str, dx, oy, col, size, head] of ops) if (str === null) { c.fillStyle = col; c.fillRect(tx, Math.round(ty + oy), size, 1); } else G.txt(c, str, tx + dx, ty + oy, col, size, 'left', true, head); if (flavor) flavor(tx, y + 10);
   if (G.tip.sticky) G.txt(c, touch ? 'tap anywhere to close' : 'click anywhere to close', x + W - 11, y + H - 7 - NT * 0.45, '#8a8098', NT, 'right');
 }
 
@@ -459,6 +460,7 @@ G.gemInfo = (g) => (g === 'prismatic' ? { id: 'prismatic', name: 'Prismatic', co
     } else fill([[16, 4], [26, 16], [16, 28], [6, 16]], col);
     G.Art.finish(body, { seed: 5, noise: 0.03, grad: 0.05 }); o.drawImage(body, 0, 0); for (const f of after) f(); return out;
   };
+  G._clearGems = () => kept.clear();
   G.drawGem = (c, g, x, y, s, t) => {
     if (t == null) t = G.time || 0; const m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, q = Math.max(1, Math.round((s * a) / 22)), N = Math.max(12, 2 * Math.round((s * a) / q / 2)), L = LOOP[g] || LOOP.common, f = Math.floor(((((t / L[1]) % 1) + 1) % 1) * L[0]), key = g + N + '|' + f; // (q: screen pixels to a cell)
     let cv = kept.get(key); if (!cv) { if (kept.size > 400) kept.clear(); kept.set(key, (cv = paint(g, N, f / L[0]))); }
@@ -740,7 +742,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.68', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.69', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -750,7 +752,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.68', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.69', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -1056,7 +1058,7 @@ G.MapScene = (o = {}) => {
         c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x + 2, y + r * 0.8, r, r * 0.4, 0, 0, 7); c.fill();
         c.fillStyle = '#140c10'; c.beginPath(); c.arc(x, y, r * pul + 2, 0, 7); c.fill();
         c.fillStyle = cur ? '#ffd23a' : can ? '#fff4dc' : vis ? '#8a7a60' : '#d2bc90'; c.beginPath(); c.arc(x, y, r * pul, 0, 7); c.fill();
-        if (can) { const on = sel === n; if (on) { c.strokeStyle = '#140c10'; c.lineWidth = 6; c.beginPath(); c.arc(x, y, r * pul + 5, 0, 7); c.stroke(); } c.strokeStyle = on ? '#7dff8a' : '#ffd23a'; c.lineWidth = on ? 3.5 : 2; c.beginPath(); c.arc(x, y, r * pul + (on ? 5 : 4), 0, 7); c.stroke(); }
+        if (can) { const on = sel === n; if (on) { c.strokeStyle = '#140c10'; c.lineWidth = 6; c.beginPath(); c.arc(x, y, r * pul + 5, 0, 7); c.stroke(); } c.strokeStyle = on ? G.sg('#7dff8a') : '#ffd23a'; c.lineWidth = on ? 3.5 : 2; c.beginPath(); c.arc(x, y, r * pul + (on ? 5 : 4), 0, 7); c.stroke(); }
         const s = n.type === 'boss' ? 26 : 18; c.globalAlpha = can || cur ? 1 : 0.65; c.drawImage(G.icons[ICON[n.type]], x - s / 2, y - s / 2, s, s); c.globalAlpha = 1;
         const den = denCard(n); // a beast den: ring in the beast's rarity colour; hover / hold shows the card you can tame
         if (den) { c.strokeStyle = G.RAR[G.UNITS[den.id].rarity].color; c.lineWidth = 1.5; c.globalAlpha = can || cur ? 1 : 0.7; c.beginPath(); c.arc(x, y, r * pul + 1, 0, 7); c.stroke(); c.globalAlpha = 1; }

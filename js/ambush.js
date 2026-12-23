@@ -10,7 +10,7 @@
     army(col) {
       const st = RN.s.stage, bk = G.BIOME_KEYS[st] || 'forest', home = G.BIOME_RACES[bk] || ['Goblins', 'Orcs'];
       // just a couple of bodies on foot: one pair-card (count 2), or two single units
-      const pool = Object.values(G.UNITS).filter((u) => !u.hidden && u.rarity === 'common' && u.cost <= 1 && !u.ranged && !u.fly && (u.count || 1) <= 2);
+      const pool = Object.values(G.UNITS).filter((u) => !u.hidden && !u.econ && u.rarity === 'common' && u.cost <= 1 && !u.ranged && !u.fly && (u.count || 1) <= 2);
       const mine = pool.filter((u) => home.includes(u.race)), from = mine.length ? mine : pool, first = RN.pick(from);
       const ids = (first.count || 1) >= 2 ? [first.id] : [first.id, RN.pick(from.filter((u) => (u.count || 1) < 2)).id];
       const scouts = ids.map((id, i) => ({ card: { id, kind: 'unit', tier: 1, uid: 'sc' + i }, x: 520 + RN.rnd() * 20, y: 120 + i * 50 + (ids.length < 2 ? 25 : 0) + (RN.rnd() - 0.5) * 16 }));

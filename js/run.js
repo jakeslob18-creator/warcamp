@@ -367,7 +367,7 @@ G.Run = (() => {
       if (kind === 'battle' && d >= 0.2) budget *= (EC.fight || [])[st] || 1; // normal battles bring more troops (not rarer ones)
       if (themed && G.THEME_BUDGET && G.THEME_BUDGET[bk]) budget *= G.THEME_BUDGET[bk]; // where the land's own creatures fight below their price, a few more of them (so the theme doesn't move the difficulty)
       if (kind === 'elite' && !st && !full) budget -= 1; // 1-1's fortresses: one team size less (v0.9.56: they lost the most of all fights in 1-1). An ambush asks for the full war party (js/ambush.js)
-      const pool = Object.values(G.UNITS).filter((u) => !u.hidden && G.RAR[u.rarity].idx <= Math.min(maxRar, 3) && u.rarity !== 'mythic' && !(themed && G.themeDenied(bk, u)));
+      const pool = Object.values(G.UNITS).filter((u) => !u.hidden && !u.econ && G.RAR[u.rarity].idx <= Math.min(maxRar, 3) && u.rarity !== 'mythic' && !(themed && G.themeDenied(bk, u))); // (no money units: they earn nothing over there. User, 23 Dec)
       const homePool = themed ? pool.filter((u) => G.themeHome(bk, u)) : pool, strays = themed ? pool.filter((u) => !G.themeHome(bk, u)) : [];
       const army = []; let guard = 0;
       while (budget > 0.5 && guard++ < 40) {
@@ -388,7 +388,7 @@ G.Run = (() => {
       if (kind === 'boss') { const b = bossPick(); army.push({ card: { id: b.id, kind: 'unit', tier: b.tier, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 }); }
       else if (st > 0 || col >= 5 || kind === 'elite') { // (a leader from 1-1's last stops on; was from its third)
         const lr = Math.min(kind === 'elite' ? 4 : 3, maxRar + (kind === 'elite' ? 1 : 0)), lo = Math.min(kind === 'elite' ? 3 : 2, lr - 1);
-        const bp0 = Object.values(G.UNITS).filter((u) => !u.hidden && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && G.armyCost(u) >= 2 && !(themed && G.themeDenied(bk, u)));
+        const bp0 = Object.values(G.UNITS).filter((u) => !u.hidden && !u.econ && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && G.armyCost(u) >= 2 && !(themed && G.themeDenied(bk, u)));
         const bh = themed ? bp0.filter((u) => G.themeHome(bk, u)) : [], bp = bh.length && rnd() >= G.THEME_OFF / 2 ? bh : bp0; // the leader: one of the land's own, nearly always
         if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / EC.leaderStep)), boss: true, uid: 'b' }, x: kind === 'elite' ? 520 : 530, y: 120 + rnd() * 50 });
       }

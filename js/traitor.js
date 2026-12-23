@@ -15,7 +15,7 @@
     if (!card || card.kind === 'spell' || !G.UNITS[card.id]) return RN.addCard(card);
     const own = RN.canAdd(card) === 'merge' ? RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < 3) : null, t0 = own ? own.tier || 1 : 0, was = own && own.oath ? now(own.oath, t0) : null; if (own) delete own.oath;
     const r = RN.addCard(card); if (!r.ok) return r;
-    const c = r.merged || r.card, bad = RN.rnd() < T.odds() ? 1 : 0, t1 = card.tier || 1; let o = { turn: bad, tier: t1, rest: t0 };
+    const c = r.merged || r.card, bad = RN.rnd() < T.odds() && !G.UNITS[card.id].econ ? 1 : 0, /* (money units never fight for the enemy) */ t1 = card.tier || 1; let o = { turn: bad, tier: t1, rest: t0 };
     if (was && was.turn) o = bad ? { turn: 1, tier: top(Math.max(was.tier, t1) + 1), rest: was.rest } : { turn: 1, tier: was.tier, rest: was.rest ? top(Math.max(was.rest, t1) + 1) : t1 }; // (two recruits in one card before any fight: either may be the one)
     o.at = c.tier || 1; c.oath = o; return r;
   };

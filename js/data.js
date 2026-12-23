@@ -284,9 +284,10 @@ G.TRAITS = {
     levels: ['Discipline: Humans +5 armor.', 'Discipline: Humans +10 armor.', 'Discipline: Humans +20 armor and regenerate 1.5% HP/s.'] },
   Elves:      { name: 'Elves', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.3, 0.4], mine: 3, icon: 'clover', color: '#8fd6c8',
     levels: ['Grace: Elves dodge 15% of attacks.', 'Grace: Elves dodge 30% of attacks.', 'Grace: Elves dodge 40% of attacks, and the next attack after a dodge is a critical hit (\u00d71.8).'] },
-  Dragonkind: { name: 'Dragonkind', kind: 'species', thresholds: [2, 3, 5], vals: [0.1, 0.2, 0.3], mine: 3, icon: 'crown', color: '#6a7bd8',
-    about: 'Your strongest Dragonkind wears the crown of horns.',
-    levels: ['Elder Wyrm: it gains 10% of all the others\' attack and health.', 'Elder Wyrm: 20% of their attack and health.', 'Elder Wyrm: 30% of their attack and health.'] },
+  Dragonkind: { name: 'Dragonkind', kind: 'species', thresholds: [2, 3, 5], vals: [0.04, 0.08, 0.12], // (vals: what all of them gain; the elder's share is G.ELDER, js/battle.js)
+    mine: 3, icon: 'crown', color: '#6a7bd8',
+    about: 'Your strongest Dragonkind wears the crown of bones: it gains 25% of all the others\' attack and health.',
+    levels: ['Dragonkind +4% attack and health.', 'Dragonkind +8% attack and health.', 'Dragonkind +12% attack and health.'] },
   Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2, 4], vals: [0.2, 0.4, 0.6], mine: 3, icon: 'stone', color: '#b07a52',
     levels: ['Colossus: Giants +20% max HP.', 'Colossus: Giants +40% max HP and cannot be stunned.', 'Colossus: Giants +60% max HP, cannot be stunned, and their blows shake the ground: half the damage to every enemy round the target.'] },
   Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4, 6], vals: [0.15, 0.3, 0.4], mine: 3, icon: 'paw', color: '#a08060',
