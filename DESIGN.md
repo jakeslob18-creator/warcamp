@@ -968,6 +968,9 @@ Two new dragons: the Wyrmfiend (epic, throws a different element with every cast
 ## v0.9.69
 Colorblind modes rebuilt: natural colors, no slowdown, clearer health bars and rarities. Dragonkind: the Elder Wyrm always gains 25%, and all dragons get stronger with each level. The Elder's crown is now bones and claws and floats. Lines between trait levels.
 
+## v0.9.70
+19 new spells: every element (fire, frost, lightning, poison, acid) now has a spell of every rarity from common to legendary. A spell's card names its element.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

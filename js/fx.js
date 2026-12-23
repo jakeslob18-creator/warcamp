@@ -1328,6 +1328,6 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (whipP != null) whipFx(c, u, f, x, y, (u._mo && u._mo.face) || vf, whipP, true); // the tail's lash: the near part, in front of the body
     if (RL) rope(false);
     if (u.burn > 0) for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#ff6a1a' : '#ffd040'; c.fillRect(x - u.rad + ((k * 7 + time * 50) % (u.rad * 2)), y - h * 0.4 - ((time * 30 + k * 5) % (h * 0.6)), 2, 3); }
-    const bf = u.buffs.find((b) => b.k === 'armor' && !b.aura); if (bf) { const mc = G.bodyCenter(u.spr, f); G.forceField(c, x + vf * mc.cx, y + mc.cy, Math.max(u.rad + 4, mc.r + 3), time, u.id || 0); } // shielded: a see-through blue bubble, centred on the body itself
+    const bf = u.buffs.find((b) => b.k === 'armor' && b.v > 0 && !b.aura); if (bf) { const mc = G.bodyCenter(u.spr, f); G.forceField(c, x + vf * mc.cx, y + mc.cy, Math.max(u.rad + 4, mc.r + 3), time, u.id || 0); } // shielded: a see-through blue bubble, centred on the body itself
   }
 };

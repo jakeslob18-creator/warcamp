@@ -398,6 +398,7 @@
     ground(api, 'gate', END, (c, a) => { const q = a - AT; if (q > 0) ring(c, x, y, R * (0.6 + 1.2 * outQ(q / 0.45)), c2, 3, 1 - q / 0.45); }); };
   V.lesser_summoning = V.call_abyss = V.rift_gate = V.pact_pit = V.far_realm = (api, x, y, T, S, sp) => V.gate(api, x, y, T, S || { id: sp ? sp.id : 'lesser_summoning', R: 34, at: 0.75, cols: ['#ff5a2a', '#ff5a2a', '#ffd0a0'] });
   V.glow = glow; // (js/spells.js lights its circles with it)
+  V.parts = { tex, pix, glow, swell, puff, dot, line, poly, disc, pool, ray, hoop, ground, air, stand, flat, lay, ring, headOf, midOf, seen, sparks, motes, burst, burnTex, crackTex, raysTex, frostTex, crystalTex, footTex, foot, SNOWF, rock, flame, strike, showBolt, zig, crawl, cloud, blast, mark, trail, shaft, forkTex, hash, seedOf, span, env, ease, outQ, inQ, lerp, clamp, BAYER, rgb, VEIL }; // (js/spells_storm.js paints with these)
 
   // the pictures of the spells you hold are made in idle moments as a fight opens, not at the cast: each effect is played
   // through once, unseen, on a scrap of canvas

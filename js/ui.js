@@ -86,7 +86,7 @@ G.unitInfo = (c, card, w, o = {}) => {
   // chips: rarity, species, class, team size, enemy
   const cls = def.cls ? (G.CLASS_NAMES && G.CLASS_NAMES[def.cls]) || def.cls : '';
   const chips = [[rar.name, rar.color, 'rgba(20,12,20,0.85)']];
-  if (spell) chips.push(['Spell', '#c8a8ff', 'rgba(40,20,60,0.85)']);
+  if (spell) { chips.push(['Spell', '#c8a8ff', 'rgba(40,20,60,0.85)']); if (def.element) { const E = (G.ELEMENT_COL || {})[def.element] || ['#ffffff', 'rgba(20,12,20,0.85)']; chips.push([def.element[0].toUpperCase() + def.element.slice(1), E[0], E[1]]); } }
   else { chips.push([def.race, (G.RACES && G.RACES[def.race]) || '#d8cce0', 'rgba(20,12,20,0.85)', def.race]); if (cls) chips.push([cls, '#b8d0ff', 'rgba(14,20,40,0.85)', def.cls]); chips.push([`Team Size ${G.costAt(def, card.tier || 1)}`, '#9ac0ff', 'rgba(14,20,40,0.85)']); }
   if (card.live && card.live.elder) chips.push(['Elder Wyrm', '#ffd23a', 'rgba(60,40,0,0.85)', 'Dragonkind']);
   if (card.enemy) chips.push([card.turncoat ? 'Traitor' : card.boss ? 'Enemy leader' : 'Enemy', '#ff8a8a', 'rgba(50,10,10,0.85)']);
@@ -110,7 +110,7 @@ G.unitInfo = (c, card, w, o = {}) => {
   if (spell) {
     add(S(30), (x, yy) => { inset(c, x, yy + 2, w, S(25), 'rgba(200,170,255,0.35)');
       const v = G.spellLabel ? G.spellLabel(def, tier) : def.kind === 'heal' ? `Heal ${def.power}` : def.kind === 'buff' ? `+${Math.round(def.power * 100)}% ATK` : `${def.power} damage`, rad = G.spellTier ? G.spellTier(def, tier).r : def.radius;
-      G.txt(c, v, x + 10, yy + 2 + S(12.5), '#ffe0b0', S(13), 'left', true); if (rad && rad < 200) G.txt(c, `radius ${Math.round(rad)}`, x + w - 10, yy + 2 + S(12.5), '#b8b0c8', S(10), 'right'); else if (rad >= 200) G.txt(c, 'whole field', x + w - 10, yy + 2 + S(12.5), '#b8b0c8', S(10), 'right'); });
+      G.txt(c, v, x + 10, yy + 2 + S(12.5), '#ffe0b0', S(13), 'left', true); if (rad && rad < 200) G.txt(c, def.reachTxt ? def.reachTxt(G.spellTier(def, tier)) : `radius ${Math.round(rad)}`, x + w - 10, yy + 2 + S(12.5), '#b8b0c8', S(10), 'right'); else if (rad >= 200) G.txt(c, 'whole field', x + w - 10, yy + 2 + S(12.5), '#b8b0c8', S(10), 'right'); });
   } else {
     const st = G.tierStats(def, tier);
     const swd = G.statSprite ? G.statSprite('sword') : G.icons.sword;
@@ -742,7 +742,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.69', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.70', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -752,7 +752,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.69', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.70', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
