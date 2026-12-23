@@ -19,8 +19,8 @@
   bare('goblin_bare', 'Startled Goblin', 'goblin_bare'); bare('goblin_bare_f', 'Flustered Goblin', 'goblin_bare_f');
   if (GOB && G.Art && G.Art.register) {
     const { SPECS, humanoidGen } = GOB;
-    // a soft green blur below the waist, in the skin's own greens (no blocks, no shape in it)
-    const groin = (Gx) => { const { P, u } = Gx, T = ['#78ba44', '#84c452', '#92cc62', '#a0d674'], rx = Gx.tW * 0.46, ry = 1.55 * u, cy = Gx.hipY + 0.55 * u; for (let y = Math.round(cy - ry); y <= Math.round(cy + ry); y++) for (let x = Math.round(Gx.cx - rx); x <= Math.round(Gx.cx + rx); x++) { const d = Math.abs((x - Gx.cx) / (rx + 0.3)) ** 2.4 + Math.abs((y - cy) / (ry + 0.3)) ** 2.4; if (d <= 1) P.r(x, y, 1, 1, T[Math.max(0, Math.min(3, Math.floor((1 - d) * 4.2)))]); } };
+    // a box of blurred green below the waist (no blocks, no shape in it)
+    const groin = (Gx) => { const { P, u } = Gx, T = ['#5c8a40', '#6c9a4c', '#7eaa5a', '#90ba6a', '#a2ca7c', '#b4d890'], x0 = Math.round(Gx.cx - Gx.tW * 0.6), x1 = Math.round(Gx.cx + Gx.tW * 0.6), y0 = Math.round(Gx.hipY - 0.75 * u), y1 = Math.round(Gx.hipY + 2.15 * u), w = x1 - x0, h = y1 - y0; for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) { const a = (x + 0.5) / (w + 1) * 2 - 1, b = (y + 0.5) / (h + 1); P.r(x0 + x, y0 + y, 1, 1, T[Math.max(0, Math.min(5, Math.round(2.6 + 1.5 * Math.cos((Math.abs(a) - 0.48) * 3.6) - a * 0.7 - b * 1.1)))]); } };
     SPECS.goblin_bare = Object.assign({}, SPECS.goblin, { legCol: () => null, boot: () => null, face: () => ({ eye: '#ffe24a' }),
       torso(Gx) { groin(Gx); }, headGear() {}, armGear() {}, weapon: () => 'shank', weapon2: () => null });
     SPECS.goblin_bare_f = Object.assign({}, SPECS.goblin_bare, { seed: 23, face: () => ({ eye: '#ffe24a', earring: true }),

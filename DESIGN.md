@@ -866,6 +866,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - One text size for descriptions, quips and hints, by the screen (G.bodyPx). Names on cards and the signs are as large in full graphics as in light.
 - Goblins: teeth that jut out below the mouth, the far arm bent. Poison Cloud: the skull in the middle. The bush pair: a soft blur below the waist only. A run starts with $1.
 
+## v0.9.53
+- The bush pair: a blurred box over the hips (laid over the finished picture, outline and all), not a round patch.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
