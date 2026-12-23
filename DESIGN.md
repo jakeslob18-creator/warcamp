@@ -942,6 +942,9 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - **Traitors (23 Dec, 15:07): js/traitor.js.** A unit an event let you recruit has a 10% chance (`G.Traitor.P`; Loaded Dice: 7.5%) to go over to the enemy in the next battle, fortress or boss fight. Events call `G.Traitor.recruit(card)` instead of `RN.addCard`: the deserter, the lost recruit in the bush, the mercenary at the supply cache, the trickster's prize, everyone at sea. Never: shops, packs, chests, strongboxes, tamed beasts. The die is cast on the spot (`card.oath`, in the save). Only the recruit itself leaves: copies of your own stay at their tier. The last unit you could field never turns. The offer says so in a line, the card's details too; "Betrayed!" shows before you place your units, and the traitor stands in the enemy's front line (`T.place`). After the fight `T.settle`: the traitor is gone, everyone else is loyal for good.
 - **Stage conquered:** both team size standards are the same (standard) size.
 
+## v0.9.64
+- **Cards you own (23 Dec, 15:28):** `G.KIN` (7% of unit cards in shops and packs are drawn from those you own) leaves out any unit you have at Tier 3, also while you build a second copy of it. Spells were never part of it and stay out (15:29).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
