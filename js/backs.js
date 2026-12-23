@@ -376,7 +376,7 @@ G.ShopBack = (() => {
     for (let i = 0; i < 48 * (W / 500); i++) { const d = Math.pow(rnd(), 0.7), y = HY + 10 + d * (H - HY - 10), x = rnd() * W, u = P.get(x | 0, y | 0); if (R.gnd.indexOf(u) < 0) continue; const s = 1 + d * 2.4; if (bi === 0 && i % 3 === 0) { const f = C(D.flowers[(rnd() * 4) | 0]); for (let k = 0; k < 3; k++) { const a = x + (rnd() - 0.5) * 9 * d, b = y + (rnd() - 0.5) * 4 * d; if (R.gnd.indexOf(P.get(a | 0, b | 0)) < 0) continue; P.set(a, b, f); if (d > 0.45) { P.set(a + 1, b, mix(f, R.gnd[0], 0.3)); P.set(a, b + 1, R.gnd[0]); } } } else if (i % 4 === 1 && d > 0.2) { P.rect(x, y, s + 1, s * 0.7, R.road[2]); P.rect(x, y, s, 1, R.road[4]); P.rect(x, y + s * 0.7, s + 1, 1, R.gnd[0]); } else for (let k = 0; k < 3; k++) { P.rect(x + k * 1.5, y - s + (k & 1), 1, s, k === 1 ? R.gnd[4] : R.gnd[k ? 1 : 3]); } }
     // ---- Snik's camp: the goods unloaded beside the road ----
     const fy = VB - 3;
-    if (!el) { place(crate(17, 15), GX[0] - 5, fy - 1); place(sack(13, 12, ramp('#5a4426', '#8a6c40', '#b8975e', '#dcc08a')), GX[0] + 9, fy + 1); }
+    if (g.bare) { /* nobody camps here (vista) */ } else if (!el) { place(crate(17, 15), GX[0] - 5, fy - 1); place(sack(13, 12, ramp('#5a4426', '#8a6c40', '#b8975e', '#dcc08a')), GX[0] + 9, fy + 1); }
     else place(chest(20, 15), GX[0] - 2, fy);
     if (bi === 1) for (let x = 0; x < W; x++) { const t = VB + 1 - nz(x * 0.06, 33) * 7; for (let y = Math.round(t); y < H; y++) P.set(x, y, y - t < 1.5 ? R.snow[3] : R.snow[2]); } // a drift along the front
     yield;
@@ -384,7 +384,7 @@ G.ShopBack = (() => {
     if (el) dusk(P.d, D.hot, new Set(D.hot || D.styx ? WR.slice(1) : []), bi === 1 || bi === 4 ? 3.9 : 4.6);
     if (el) {
       const poles = [X0 + 7, GX[1] + 11, X1 - 6], ty = sb + 13; for (const x of poles) { P.rect(x, ty, 2, VB - 6 - ty, '#2a1636'); P.rect(x, ty, 1, VB - 6 - ty, '#6a4a7a'); P.rect(x - 1, ty - 2, 4, 2, GOLD[3]); } for (let i = 0; i < poles.length - 1; i++) { const a = poles[i], b = poles[i + 1], n = b - a, sag = Math.min(13, n * 0.13); for (let x = 0; x <= n; x++) { const u = x / n, y = ty + 1 + Math.sin(u * Math.PI) * sag; P.set(a + x, y, '#1c0e26'); if (x % 16 === 8) { P.rect(a + x - 1, y + 1, 3, 3, '#ffd86a'); P.set(a + x, y + 1, '#ffffff'); S.twk.push([a + x, Math.round(y) + 2, '255,200,100']); } } } }
-    { const mx = el ? GX[1] + 17 : FX + 29 * Math.min(1.2, sc); S.mule = [mx, VB - 3]; S.graze = bi === 0; S.mood = Math.floor(bi / 3); const px = Math.round(mx - 34); P.rect(px, VB - 23, 3, 21, WOOD[2]); P.rect(px, VB - 23, 1, 21, WOOD[4]); P.rect(px + 2, VB - 23, 1, 21, WOOD[1]); P.rect(px - 1, VB - 24, 5, 2, WOOD[3]); S.rope = [px + 3, VB - 18, mx - 25, VB - 31]; }
+    if (!g.bare) { const mx = el ? GX[1] + 17 : FX + 29 * Math.min(1.2, sc); S.mule = [mx, VB - 3]; S.graze = bi === 0; S.mood = Math.floor(bi / 3); const px = Math.round(mx - 34); P.rect(px, VB - 23, 3, 21, WOOD[2]); P.rect(px, VB - 23, 1, 21, WOOD[4]); P.rect(px + 2, VB - 23, 1, 21, WOOD[1]); P.rect(px - 1, VB - 24, 5, 2, WOOD[3]); S.rope = [px + 3, VB - 18, mx - 25, VB - 31]; }
     // ---- grass along the table's edge (it sways: drawn live) ----
     { const gc = el ? mixR(R.gnd, '#2a1440', 0.42) : R.gnd, tip = bi === 1 ? ramp('#8a8a6a', '#b4ae86', '#d8d0a8') : D.hot || cave || D.hell ? mixR(gc, D.styx ? '#6cae76' : R.gnd[4], 0.35) : gc, n = Math.round((X1 - X0) / 14); if (!(bi === 4 || bi === 5 || bi === 8)) for (let i = 0; i < n; i++) { const x = X0 + (i + rnd()) * 14; for (let k = 0; k < 3; k++) S.tufts.push([Math.round(x + k * 1.6), VB + 2 - ((rnd() * 2) | 0), 3 + ((rnd() * 6) | 0), tip[Math.min(tip.length - 1, 1 + ((rnd() * (tip.length - 1)) | 0))], rnd() * 6]); } }
     S.tufts = S.tufts.map((q) => [q[0], q[1], q[2], css(q[3]), q[4]]);
@@ -429,7 +429,7 @@ G.ShopBack = (() => {
     const L5 = bag.slice(0, Math.max(3, Math.min(5, Math.floor(w / 28)))), gap = (w - L5.reduce((a, k) => a + N[k][0], 0)) / (L5.length + 1); let x = gap; for (const k of L5) { const [iw, f] = N[k]; f(Math.round(x + iw / 2)); x += iw + gap; } return p.canvas(); // (a few, well apart)
   }
   const kept = new Map(), jobs = new Map(); let ms = 0;
-  const keyOf = (g, bi, el) => [bi, el ? 1 : 0, g.W, g.H, g.HY, g.FX].join(':');
+  const keyOf = (g, bi, el) => [bi, el ? 1 : 0, g.W, g.H, g.HY, g.FX, g.bare ? 'v' : ''].join(':');
   const step = (key, budget) => { const j = jobs.get(key); if (!j) return; const t0 = performance.now(); let r; do r = (j.sl = j.sl || [], j.t1 = performance.now(), r = j.it.next(), j.sl.push(+(performance.now() - j.t1).toFixed(1)), r); while (!r.done && performance.now() - t0 < budget); j.ms += performance.now() - t0; if (r.done) { jobs.delete(key); r.value.ms = j.ms; r.value.sl = j.sl; while (kept.size > 2) kept.delete(kept.keys().next().value); kept.set(key, r.value); } };
   const start = (g, bi, el) => { const key = keyOf(g, bi, el); if (!kept.has(key) && !jobs.has(key)) jobs.set(key, { it: paint(g, bi, el), ms: 0 }); return key; };
   // paint ahead, a slice at a time, while the scene before this one still fades out
@@ -450,7 +450,7 @@ G.ShopBack = (() => {
     if (S.boat) { const [bx, by] = S.boat, x = Math.round(bx - 24 + Math.sin(t * 0.21) * 14), y = Math.round(by - 30 + Math.sin(t * 1.1) * 1); g.globalAlpha = 0.35; g.fillStyle = '#0a140e'; r(x + 4, y + 32, 40, 2); g.globalAlpha = 1; g.drawImage(boat(), x, y); g.globalCompositeOperation = 'lighter'; g.drawImage(glowOf('150,255,190', 15), x - 2, y + 1); g.globalCompositeOperation = 'source-over'; }
     // Snik's mule, the one that pulled the cart you stand in, takes the stop for what it is: a rest. An ear flicks, the tail swishes.
     // On a meadow it grazes; elsewhere it chews a while, then dozes off with its head low and a hind leg cocked
-    { const M = S.mule, F = el ? 1 : 0, e = t % 5.3, ear = e < 0.14 || (e > 0.3 && e < 0.42) ? 1 : 0, w = t % 3.7, tail = (w < 0.35 || (w > 0.7 && w < 1)) ? 1 : 0, nod = Math.sin(t * 0.9) > 0.35 ? 1 : 0; let q = 0, jaw = 0, doze = 0; const md = S.mood || 0, g8 = t % (md > 1 ? 2.3 : 6.1), look = md > 1 ? (g8 < 0.5 || (g8 > 0.9 && g8 < 1.15) || g8 > 2 ? 1 : 0) : md && g8 > 3.4 && g8 < 4.9 ? 1 : 0; // (past the first world its eye gives it away: no nap, and glances over its shoulder, in the third darting ones)
+    if (S.mule) { const M = S.mule, F = el ? 1 : 0, e = t % 5.3, ear = e < 0.14 || (e > 0.3 && e < 0.42) ? 1 : 0, w = t % 3.7, tail = (w < 0.35 || (w > 0.7 && w < 1)) ? 1 : 0, nod = Math.sin(t * 0.9) > 0.35 ? 1 : 0; let q = 0, jaw = 0, doze = 0; const md = S.mood || 0, g8 = t % (md > 1 ? 2.3 : 6.1), look = md > 1 ? (g8 < 0.5 || (g8 > 0.9 && g8 < 1.15) || g8 > 2 ? 1 : 0) : md && g8 > 3.4 && g8 < 4.9 ? 1 : 0; // (past the first world its eye gives it away: no nap, and glances over its shoulder, in the third darting ones)
       if (S.graze) { const c = t % 15, u = c < 4 ? 0 : c < 4.9 ? (c - 4) / 0.9 : c < 12.6 ? 1 : c < 13.5 ? 1 - (c - 12.6) / 0.9 : 0; q = Math.round(u * 3) / 3; jaw = q === 1 ? ((c * 3.4) | 0) & 1 : c > 13.5 || c < 2.6 ? ((c * 2.6) | 0) & 1 : 0; } // (it tears at the grass, then chews with its head up)
       else if (md) jaw = md < 2 && (t + 6) % 22 < 5.4 ? (((t + 6) % 22 * 2.2) | 0) & 1 : 0;
       else { const c = (t + 6) % 22; doze = c > 7.6 && c < 20 ? 1 : 0; q = c > 8.2 && c < 19.8 ? 1 / 3 : 0; jaw = c < 5.4 ? ((c * 2.2) | 0) & 1 : 0; }
@@ -477,6 +477,13 @@ G.ShopBack = (() => {
     c.fillStyle = css(mix(LANDS[bi].gnd[0], '#0c0810', 0.45)); c.fillRect(0, S.H - 1, G.W, G.H - S.H + 1); c.fillRect(S.W - 1, 0, G.W - S.W + 1, S.H);
     const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(S.cv, 0, 0); c.imageSmoothingEnabled = sm;
   }
+  // the open country of a stage over the whole screen, nobody's camp in it: the page of a cleared stage (js/runend.js) looks out on the next one.
+  // hy: the horizon's height, 0..1. Painted in slices: until it is ready its sky's colour stands in, then it fades up. -> 0..1 how far it is there
+  const wide = {}; function vista(c, stage, t, hy = 0.56) {
+    const bi = Math.max(0, Math.min(LANDS.length - 1, stage | 0)), W = Math.ceil(G.W), H = Math.ceil(G.H), HY = Math.round(H * hy), g = { X0: 0, X1: W, W: W + 1, H: H + 1, y1: 22, VB: H, HY, sb: Math.round((HY - H * 0.47) / 0.53), cols: 4, FX: W >> 1, GX: [Math.round(W * 0.2), Math.round(W * 0.55), Math.round(W * 0.82)], bare: 1 }, key = start(g, bi, false);
+    if (jobs.has(key)) step(key, 9); const S = kept.get(key), sk = LANDS[bi].sky; c.fillStyle = sk[Math.min(sk.length - 1, 1)]; c.fillRect(0, 0, G.W, G.H); if (!S) { wide.k = null; return 0; } if (wide.k !== key) { wide.k = key; wide.t = t; }
+    const now = performance.now(); if (Math.abs(t - S.at) > 1 / 24 || t < S.at) { S.at = t; live(S, t); ms = ms * 0.95 + (performance.now() - now) * 0.05; }
+    const a = Math.max(0, Math.min(1, (t - wide.t) / 0.5)), sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.globalAlpha = a; c.drawImage(S.cv, 0, 0); c.globalAlpha = 1; c.imageSmoothingEnabled = sm; return a; }
   const stats = () => ({ live: +ms.toFixed(3), builds: [...kept].map(([k, v]) => k + ' ' + Math.round(v.ms) + 'ms ' + v.sl.join('/')) });
-  return { draw, prep, stats, hang, peak, fang, css, LANDS, oak, pine, dead, shroom, crystal, rock, house, tower, tent, wall, palisade, wheel, crate, barrel, sack, urn, chest, signpost, mule, WOOD, IRON, GOLD };
+  return { draw, vista, prep, stats, hang, peak, fang, css, LANDS, oak, pine, dead, shroom, crystal, rock, house, tower, tent, wall, palisade, wheel, crate, barrel, sack, urn, chest, signpost, mule, WOOD, IRON, GOLD };
 })();

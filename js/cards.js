@@ -886,6 +886,9 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
   const POP_T = 1.05; G.PACK_POP_T = POP_T; // how long the cut strip flies (s): the pack scene runs o.pop over it
   // a closed pack's outline from its own corner (its shadow on a table, and the white edge of a chosen one: o.sel, like a chosen card's)
   G.packPath = (w, h) => { const hs = Math.max(5, Math.round(h * 0.09)), bow = Math.max(1, w * 0.035), p = new Path2D(); p.moveTo(0, 0); p.lineTo(w, 0); p.lineTo(w, hs); p.quadraticCurveTo(w + bow, h / 2, w, h - hs); p.lineTo(w, h); p.lineTo(0, h); p.lineTo(0, h - hs); p.quadraticCurveTo(-bow, h / 2, 0, hs); p.closePath(); return p; };
+  // the name on a pack keeps its size on the screen when the pack is lifted or chosen (drawn up to a tenth larger then): chosen once, for the pack at rest, as large as it goes.
+  // The letters come in whole steps of a pixel: a size too small by a hair would fall a whole step back, so the next step up is taken wherever it still fits the foil
+  const packName = (c, w, up) => { c.save(); const m = c.getTransform(), q = Math.hypot(m.a, m.b) / up || 1; c.setTransform(q, 0, 0, q, 0, 0); let z = Math.min(20, w * 0.2); const wide = (v) => { c.font = `700 ${v}px ${G.FONT_H}`; return c.measureText('WARCAMP').width; }; z = Math.min(22, w * 0.26); while (z > 5 && wide(z) > w * 0.9) z -= 0.25; c.restore(); return z / up; };
   G.drawPack = (c, kind, x, y, w, h, t = 0, o = {}) => {
     if (o.sel) { c.save(); c.translate(Math.round(x), Math.round(y)); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(G.packPath(w, h)); c.restore(); }
     const rel = kind === 'relic', spell = kind === 'spell', el = !!o.elite, base = rel ? '#d89a18' : el ? (spell ? '#5a2aa8' : '#7a2290') : spell ? '#2c47b4' : '#b02c26', trim = rel ? '#fff3b4' : el ? (spell ? '#e8d0ff' : '#ffd86a') : spell ? '#bfe4ff' : '#f2c450', deep = sh(base, -0.6); // elite: royal purple
@@ -907,7 +910,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
     const ed = rel ? 'RELIC EDITION' : el ? (spell ? 'ELITE MAGIC' : 'ELITE CREATURE') : spell ? 'MAGIC EDITION' : 'CREATURE EDITION';
     const em = c.getTransform(), ea = Math.hypot(em.a, em.b) || 1, eq = G.pixCalm(ea), ep = Math.max(1, Math.floor((w - 7) * eq / (G.pixSlim('CREATURE EDITION') + 1)));
     const eh = Math.max(7, h * 0.085, 10 * ep / ea + 3), ey = by1 - Math.max(7, h * 0.085) * 1.15;
-    const ts = fit(c, 'WARCAMP', Math.min(20, w * 0.2), w * 0.84, 5, true), nameY = by0 + ts * 0.95, top0 = nameY + ts * 0.42, bot0 = ey - eh / 2; // (the round pictures, magic and relic, stand midway between the name and the strip)
+    const ts = packName(c, w, ea / eq), nameY = by0 + ts * 0.95, top0 = nameY + ts * 0.42, bot0 = ey - eh / 2; // (the round pictures, magic and relic, stand midway between the name and the strip)
     const round = rel || spell, cx = w / 2, cy = round ? (top0 + bot0) / 2 : h * 0.48, r = Math.min(w * 0.36, h * 0.24, round ? (bot0 - top0) / 2 - 0.8 : 1e9);
     const glow = c.createRadialGradient(cx, cy, 1, cx, cy, r * 1.6); glow.addColorStop(0, rel ? 'rgba(255,246,190,0.75)' : el ? 'rgba(220,150,255,0.6)' : spell ? 'rgba(150,220,255,0.55)' : 'rgba(255,170,80,0.5)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = glow; c.fillRect(0, 0, w, h);

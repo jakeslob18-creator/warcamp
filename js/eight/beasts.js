@@ -34,6 +34,7 @@
   Object.assign(MET, { dkiron: pal5('dkiron', ['#16171e', '#30343e', '#565c68', '#7a818e', '#bcc4d0']) }); const dim = (c, b = -1) => (typeof c === 'string' ? { c, q: { bias: b } } : { c: c.c, q: Object.assign({}, c.q, { bias: b }) });
   const VN = {}; const vn = (V) => VN[V.n] || (VN[V.n] = (() => { const l = Math.hypot(V.s, V.c, HY.TILT); return [V.s / l, V.c / l, HY.TILT / l]; })());
   function stage(V, k, D) { const ax = Math.abs(V.c), ay = Math.abs(V.s), hw = D.R * ax + D.Z * Math.max(ay, 0.4) + 3, S = HY.stage3(V, k, { l: hw, r: hw + (D.Rf || 0) * ax, up: D.H + D.R * ay * TILT + 2, dn: (D.R + (D.Rf || 0)) * ay * TILT * 0.95 + D.Z * 0.3 + 3, small: D.small, line: D.line }), n = vn(V), o0 = S.at(0, 0); S.k3 = k;
+    if (V.c > 0.1) S.hands((q) => (/^(rarmL|rein$|(arm|claw|thumb|sarm|sh)-1)/.test(q) ? -1 : /^(rarmR|wpn$|tip$|pennon$|(arm|claw|thumb|sarm|sh)1)/.test(q) ? 1 : 0)); // (the near arm and what it holds over the far one: js/hyart.js)
     const p3 = S.p3, P3 = (fr, p) => { const a = fr(p); return p3(a[0], a[1], a[2]); }; S.P3 = P3;
     S.sees = (v) => v[0] * V.s + v[1] * V.c + v[2] * 0.36; S.dr = (v) => [(v[0] * V.c - v[1] * V.s) * k, (-v[2] + (v[0] * V.s + v[1] * V.c) * TILT) * k];
     S.T = (fr, pts, col, q) => S.tube3(pts.map((p) => { const a = fr(p); return [a[0], a[1], a[2], p[3]]; }), col, q);

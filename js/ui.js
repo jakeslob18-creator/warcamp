@@ -227,7 +227,10 @@ const beside = (r, W, H) => { const right = r.x + r.w + 12, left = r.x - 12 - W,
   if (right + W <= G.W - 4) return [right, my]; if (left >= 4) return [left, my];
   if (r.y + r.h + 32 + H <= G.H - 4) return [mx, r.y + r.h + 32]; if (r.y - 10 - H >= 4) return [mx, r.y - 10 - H];
   return [right + W - G.W < -left ? right : left, my]; };
+// (what every card, relic, pack and gem says about itself in the encyclopedia, js/flavor.js, stands under its description everywhere else too)
 function tipOps(c, info, w) {
+  const q = tipLines(c, info, w), s = G.flavorOf && !info.trait && !info.status && G.flavorOf(info); if (!s) return q; const o = { align: 'left', size: 10, lines: 4 }, y = q.h + 5, h = G.flavorText(c, s, 0, y, w, Object.assign({ dry: 1 }, o)) - y; q.h = y + h; q.flavor = (x, y0, first) => G.flavorText(c, s, x, y0 + y + G.bodyPx('body', 10) * 0.6, w, o); return q; }
+function tipLines(c, info, w) {
   const ops = [], B = G.bodyPx('body'), N = G.bodyPx('note'), HD = G.bodyPx('head'); let y = 0; // (B: what it says, N: the line under its name, HD: the name)
   const T = (s, col, size, head, dx = 0) => { if (head) size = G.fitPx(c, s, w, size, true, 11); if (ops.length) y += size * 0.06; ops.push([s, dx, y, col, size, head]); y += size * 1.22; };
   const W = (s, col, size = B) => { c.font = `700 ${size}px ${G.FONT}`; let line = ''; for (const wd of String(s).split(' ')) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > w && line) { T(line, col, size); line = wd; } else line = t; } if (line) T(line, col, size); };
@@ -270,7 +273,8 @@ function drawTip(c, t) {
   const touch = G.input.ptype && G.input.ptype !== 'mouse'; { const now = performance.now(), wait = now - (G.tip.shownAt || -9e9) < 250 ? 0.06 : isCardTip(info) ? 0.38 : 0.22; if (!touch && G.tip.t < wait && !(G.tip.sticky && sameTip(G.tip.sticky, info))) return; G.tip.shownAt = now; } // a held press or a right-click shows at once; moving from one shown card to the next hardly waits
   if (!info.trait && !info.relic && !info.item && !info.pack && !info.status) { // unit or spell card: rich layout
     const chipRects = [], cw = 88, ch = 123, k0 = Math.max(1, G.bodyPx('body', 10.5) / 11), O = { chipHits: true, chipRects }; let tw = Math.round(226 * Math.min(1.22, k0)), L = G.unitInfo(c, info, tw, O); if (L.h > G.H - 26) { tw = Math.round(226 * Math.min(1.5, k0 * 1.16)); L = G.unitInfo(c, info, tw, Object.assign({ fit: G.H - 26 }, O)); } // (as wide as its words are large; a card with a lot to say gets a wider panel)
-    const W = 8 + cw + 10 + tw + 8, H = Math.max(ch, L.h) + 16, I = G.input;
+    const fl = G.flavorOf ? G.flavorOf(info) : null, FO = { size: 9.5, min: 8, lines: 7 }, fh = fl ? G.flavorText(c, fl, 0, 0, cw + 4, Object.assign({ dry: 1 }, FO)) : 0, under = !!fl && L.h - ch - 12 >= fh, fh2 = fl && !under ? G.flavorText(c, fl, 0, 0, tw, Object.assign({ dry: 1 }, FO)) + 6 : 0, low = fh2 && L.h + fh2 > G.H - 26; // (low: neither fits: the panel grows as far as it may, the line under the picture)
+    const W = 8 + cw + 10 + tw + 8, H = Math.max(ch + (low ? fh + 8 : 0), L.h + (low ? 0 : fh2)) + 16, I = G.input;
     let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
     if (!touch && G.tip.at) [x, y] = beside(G.tip.at, W, H);
     if (touch) { x = I.x < G.W / 2 ? Math.min(G.W - W - 6, I.x + 30) : Math.max(6, I.x - 30 - W); y = I.y - H - 24; if (y < 6) y = Math.min(G.H - H - 6, I.y + 28); }
@@ -282,6 +286,7 @@ function drawTip(c, t) {
     const gr = c.createLinearGradient(x, y, x, y + 26); gr.addColorStop(0, 'rgba(255,255,255,0.07)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(x + 2, y + 2, W - 4, 24);
     G.drawCard(c, info, x + 8, y + 8, cw, ch, { time: t });
     L.draw(x + 8 + cw + 10, y + 8);
+    if (fl) { const fz = G.bodyPx('body', 9.5) * 0.6; if (under || low) G.flavorText(c, fl, x + 8 + cw / 2, y + 8 + ch + 8 + fz, cw + 4, FO); else G.flavorText(c, fl, x + 8 + cw + 10 + tw / 2, y + 8 + L.h + 2 + fz, tw, FO); }
     if (G.tip.sticky) G.txt(c, touch ? 'tap a trait for its bonuses · tap elsewhere to close' : 'hover a trait for its bonuses · click elsewhere to close', x + W - 8, y + H - 6, '#8a8098', 8, 'right');
     else if (chipRects.length) G.txt(c, 'hover a trait for its bonuses', x + W - 8, y + H - 6, '#8a8098', 8, 'right');
     // the tooltip (with a margin bridging the gap from the card) keeps itself up while the pointer is on it; its trait chips are live
@@ -293,14 +298,14 @@ function drawTip(c, t) {
       let sx = x + W + 6 + sw <= G.W - 4 ? x + W + 6 : x - 6 - sw >= 4 ? x - 6 - sw : Math.max(4, Math.min(G.W - sw - 4, sub.x)), sy = Math.max(4, Math.min(G.H - sh - 4, sub.y - 6));
       if (sx >= x && sx < x + W) sy = sub.y + sub.h + 4 + sh <= G.H - 4 ? sub.y + sub.h + 4 : Math.max(4, sub.y - sh - 4); // (no room at the sides: just under / over the chip)
       c.globalAlpha = 0.98; G.panel(c, sx, sy, sw, sh, '#1c1422', '#0c080e', '#ffd23a'); c.globalAlpha = 1;
-      for (const [str, dx, oy, col, size, head] of so.ops) G.txt(c, str, sx + 12 + dx, sy + 11 + so.ops[0][4] / 2 + oy, col, size, 'left', true, head);
+      for (const [str, dx, oy, col, size, head] of so.ops) G.txt(c, str, sx + 12 + dx, sy + 11 + so.ops[0][4] / 2 + oy, col, size, 'left', true, head); if (so.flavor) so.flavor(sx + 12, sy + 11);
       G.tip.lastHits.push({ x: sx - 4, y: sy - 4, w: sw + 8, h: sh + 8, info, keepSub: true }); }
     for (const r of chipRects) G.hit(r.x, r.y, r.w, r.h, { info: r.info, click: r.click });
     return;
   }
   G.tip.lastHits = null; // (only the rich card tooltip has live parts; a stale list kept invisible chips hoverable)
   const isCard = !info.trait && !info.relic && !info.item && !info.pack && !info.status, cw = isCard ? 78 : info.item ? 64 : info.status ? 27 : 0, chh = isCard ? 109 : info.item ? 88 : info.status ? 27 : 0;
-  const kt = Math.max(1, G.bodyPx('body') / 11), NT = G.bodyPx('note', 8); let tw = Math.round((info.status ? 176 : 206) * kt), { ops, h } = tipOps(c, info, tw); for (let i = 0; i < 4 && h > G.H - 50; i++) { tw += 50; ({ ops, h } = tipOps(c, info, tw)); }
+  const kt = Math.max(1, G.bodyPx('body') / 11), NT = G.bodyPx('note', 8); let tw = Math.round((info.status ? 176 : 206) * kt), { ops, h, flavor } = tipOps(c, info, tw); for (let i = 0; i < 4 && h > G.H - 50; i++) { tw += 50; ({ ops, h, flavor } = tipOps(c, info, tw)); }
   const W = 24 + (cw ? cw + 10 : 0) + tw, H = Math.max(chh, h + (G.tip.sticky ? NT * 1.1 : 0)) + 20; // (a pinned tip keeps a row of its own for 'tap anywhere to close')
   const I = G.input; let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
   if (!touch && G.tip.at && (info.pack || info.relic || info.item) && G.tip.at.w > 40) [x, y] = beside(G.tip.at, W, H);
@@ -312,7 +317,7 @@ function drawTip(c, t) {
   else if (info.item) G.drawItem(c, info.item, x + 12, y + 10, cw, chh, t);
   else if (info.status) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(info.status.icon || G.statusIcon(info.status.k, info.status.pol), x + 12, y + 11, 27, 27); c.imageSmoothingEnabled = sm; }
   const tx = x + 12 + (cw ? cw + 10 : 0), ty = y + 10 + ops[0][4] / 2;
-  for (const [str, dx, oy, col, size, head] of ops) G.txt(c, str, tx + dx, ty + oy, col, size, 'left', true, head);
+  for (const [str, dx, oy, col, size, head] of ops) G.txt(c, str, tx + dx, ty + oy, col, size, 'left', true, head); if (flavor) flavor(tx, y + 10);
   if (G.tip.sticky) G.txt(c, touch ? 'tap anywhere to close' : 'click anywhere to close', x + W - 11, y + H - 7 - NT * 0.45, '#8a8098', NT, 'right');
 }
 
@@ -368,6 +373,7 @@ function drawPopup(c, t) {
   } else { G.drawCard(c, card, PX + 16, PY + 20, 140, 196, { time: t }); tx = PX + 172; }
   const tw = PX + PW - 14 - tx;
   const U = G.unitInfo(c, card, tw, { big: true, evolve: owned, chipHits: true, fit: owned ? PH - 24 : PH - 54 }), low = owned && U.h > PH - 54; U.draw(tx, PY + 14); // (low: it reaches down to where the buttons stand, so they go under the two cards)
+  { const fl = G.flavorOf ? G.flavorOf(card) : null, y0 = PY + (owned ? 34 + 146 + 18 : 20 + 196 + 16), fw = owned ? 104 * 2 + 26 : 156, fx = owned ? PX + 14 + fw / 2 : PX + 16 + 70, room = PY + PH - 40 - y0; if (fl) G.flavorText(c, fl, fx, y0, fw, { size: 10.5, min: 8, lines: Math.max(1, Math.floor(room / (G.bodyPx('body', 10.5) * 1.2))), col: '#d8c8a0' }); }
   if (p.extra) G.txt(c, p.extra, tx, PY + PH - 44, '#ffd23a', 11);
   const bw = 124; p.actions.forEach((a, i) => G.button(c, a.label, low ? PX + 102 + i * (bw + 8) : PX + PW - 14 - (p.actions.length - i) * (bw + 8) + 8, PY + PH - 32, bw, 24, a.col || '#3d8b4a', () => { G.popup = null; a.fn(); }, { disabled: a.disabled, size: 12 }));
   G.button(c, 'Close', PX + 14, PY + PH - 32, 80, 24, '#5a4a6a', () => (G.popup = null), { size: 11 });
@@ -379,7 +385,7 @@ G.showItem = (slot, onBuy) => {
     G.panel(c, 120 + ox, 70 + oy, 400, 210, '#211826', '#140c10', info.col); G.hit(120 + ox, 70 + oy, 400, 210, { click: () => {} });
     G.drawItem(c, it, 140 + ox, 92 + oy, 90, 124, t);
     G.txt(c, info.name, 246 + ox, 100 + oy, info.col, 15, 'left', true, true);
-    G.prose(c, info.desc, 246 + ox, 124 + oy, 256, { h: 106 });
+    { const y2 = G.prose(c, info.desc, 246 + ox, 124 + oy, 256, { h: 84 }), fl = G.flavorOf({ item: it }); if (fl) G.flavorText(c, fl, 246 + ox, Math.min(y2 + 8, 216 + oy), 256, { size: 10, min: 8, lines: 2, align: 'left' }); }
     G.button(c, `Buy $${slot.price}`, 390 + ox, 240 + oy, 110, 26, '#3d8b4a', () => { G.popup = null; onBuy(); }, { disabled: RN.s.money < slot.price, size: 12 });
     G.button(c, 'Close', 140 + ox, 240 + oy, 80, 26, '#5a4a6a', () => (G.popup = null), { size: 11 });
   } };
@@ -674,7 +680,7 @@ G.gemPicker = (gi) => {
     G.hit(70 + ox, 40 + oy, 500, 270, { click: () => {} });
     G.drawGem(c, rar, 88 + ox, 54 + oy, 28, t);
     G.txt(c, info.name, 124 + ox, 68 + oy, GI.color, 15, 'left', true, true);
-    const cy0 = Math.max(130 + oy, Math.round(G.prose(c, `${info.desc} Tap a card to preview the upgrade.`, 88 + ox, 96 + oy, 464) + 4));
+    const cy0 = Math.max(130 + oy, Math.round((() => { const y2 = G.prose(c, `${info.desc} Tap a card to preview the upgrade.`, 88 + ox, 96 + oy, 464), fl = G.flavorOf({ item: { type: 'gem', rarity: rar } }); return fl ? G.flavorText(c, fl, 88 + ox, y2 + 3, 464, { size: 10, min: 8, lines: 1, align: 'left' }) : y2; })() + 4));
     const ok = G.gemTargets(rar);
     if (!ok.length) G.txt(c, 'Nothing it could evolve yet. Keep it for later.', 88 + ox, cy0 + 16, '#b0a6bc', G.bodyPx());
     ok.forEach((cd, i) => { const x = 88 + ox + i * 66, y = cy0; G.drawCard(c, cd, x, y, 58, 82, { time: t });
@@ -729,7 +735,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.54', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.55', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -739,7 +745,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.54', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.55', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -1141,22 +1147,17 @@ G.StageClearScene = () => {
   const prism = !last && (st0 % 3 === 2 || RN.hashRoll(st0 + 101) < 0.05);
   if (prism && RN.s.stageGem !== st0) { RN.s.stageGem = st0; RN.s.gems.push('prismatic'); RN.save(); setTimeout(() => G.Sfx.play('gem'), 450); }
   G.setMusic(last ? 'town1' : 'town' + G.world());
+  const go = () => { if (marched) return; marched = true; RN.s.stage = st0 + 1; RN.s.bossCleared = false; RN.s.inBattle = null; RN.genMap(); RN.newShop(false); RN.s.afterShop = 'map'; RN.save(); if (G.Sea && G.Sea.depart && G.Sea.depart()) return; /* sometimes the way on is by sea (js/sea.js) */ G.go(G.ShopScene()); };
+  const page = last ? null : G.stageClearPage({ st0, old, next: old + G.teamSizeForStage(st0 + 1) - G.teamSizeForStage(st0), prism, go });
   return { draw(c, t) {
+    if (page) { page(c, t); return; } // (js/runend.js)
     c.fillStyle = '#120a16'; c.fillRect(0, 0, G.W, G.H);
     for (let i = 0; i < 40 + Math.round((G.W * G.H) / 9000) - 25; i++) { c.fillStyle = ['#ffd23a', '#ff6a3a', '#3d8bff', '#4cc05a'][i % 4]; c.fillRect((i * 83 + t * 30 * (1 + i % 3)) % G.W, (i * 47 + t * 60 * (1 + i % 2)) % G.H, 3, 3); }
     G.midBlock(c, () => this.body(c, t));
   }, body(c, t) {
-    if (last && G.hallOfFame) { (hof || (hof = G.hallOfFame())).draw(c, t); return; } // the run is won: the Hall of Fame review
-    if (last) { G.txt(c, 'VICTORY!', G.W / 2, 110, '#ffd23a', 44, 'center', true, true); G.txt(c, 'The Demon Lord falls. The land is yours.', G.W / 2, 154, '#fff', 14, 'center');
-      G.button(c, 'New Run', G.W / 2 - 70, 200, 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 }); return; }
-    const nb = G.BIOMES[st0 + 1];
-    G.txt(c, `Stage ${G.BIOMES[st0].stage} conquered!`, G.W / 2, 96, '#ffd23a', 28, 'center', true, true);
-    G.txt(c, `Team size ${old} → ${old + G.teamSizeForStage(st0 + 1) - G.teamSizeForStage(st0)}`, G.W / 2, 140, '#b8d0ff', 15, 'center');
-    G.txt(c, `Next: ${nb.stage} · ${nb.name}`, G.W / 2, 166, '#fff', 14, 'center');
-    if (prism) { const gs = 32, gy = 284 + Math.sin(t * 2.4) * 1.5; // the words, then the gem centred below them
-      G.txt(c, "In the boss's hoard: a Prismatic Gem!", G.W / 2, 252, '#e6d6ff', 12, 'center', true, true); G.txt(c, 'It evolves a unit of any rarity.', G.W / 2, 268, '#b0a8c0', G.bodyPx('body', 10), 'center');
-      G.drawGem(c, 'prismatic', G.W / 2 - gs / 2, gy, gs, t); G.hit(G.W / 2 - gs / 2 - 4, 280, gs + 8, gs + 8, { info: { item: { type: 'gem', rarity: 'prismatic' } } }); }
-    G.button(c, 'March on', G.W / 2 - 70, 200, 140, 32, '#3d8b4a', () => { if (marched) return; marched = true; RN.s.stage = st0 + 1; RN.s.bossCleared = false; RN.s.inBattle = null; RN.genMap(); RN.newShop(false); RN.s.afterShop = 'map'; RN.save(); if (G.Sea && G.Sea.depart && G.Sea.depart()) return; /* sometimes the way on is by sea (js/sea.js) */ G.go(G.ShopScene()); }, { size: 14 });
+    if (G.hallOfFame) { (hof || (hof = G.hallOfFame())).draw(c, t); return; } // the run is won: the Hall of Fame review
+    G.txt(c, 'VICTORY!', G.W / 2, 110, '#ffd23a', 44, 'center', true, true); G.txt(c, 'The Demon Lord falls. The land is yours.', G.W / 2, 154, '#fff', 14, 'center');
+    G.button(c, 'New Run', G.W / 2 - 70, 200, 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
   } };
 };
 G.GameOverScene = (why, quip) => { G.setMusic('town' + G.world()); return { quip, mark() { return { k: 'over', why, quip: this.quip }; }, draw(c, t) { // (the run is kept until 'Try again', so leaving now comes back here)

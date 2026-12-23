@@ -270,6 +270,7 @@ G.Sfx = (() => {
     clank: (V) => { noise(V, 0.02, 0.4, 5000, 1.5, 0, 'bandpass'); [1120, 1650, 2470].forEach((f, k) => tone(V, 'square', f, f * 0.99, 0.16 - k * 0.03, 0.07, 0, { lp: 5000 })); tone(V, 'sine', 260, 180, 0.06, 0.25); },
     slash: (V) => { noise(V, 0.11, 0.45, 1800, 1.2, 0, 'bandpass', 6500); noise(V, 0.03, 0.25, 4500, 1, 0.06, 'highpass'); },
     swish: (V) => noise(V, 0.2, 0.7, 500, 2.2, 0, 'bandpass', 2400, 0.03),
+    whipcrack: (V) => { noise(V, 0.1, 0.16, 900, 1.6, 0, 'bandpass', 5200, 0.05); noise(V, 0.014, 0.9, 4200, 0.8, 0.02, 'highpass'); noise(V, 0.06, 0.4, 2300, 1.2, 0.024, 'bandpass', 700); }, // the air rushing past, then the crack
     snap: (V) => { noise(V, 0.012, 0.6, 3800, 1, 0, 'highpass'); tone(V, 'sine', 300, 80, 0.09, 0.6); noise(V, 0.07, 0.5, 1300, 2.4, 0.004, 'bandpass', 500); tone(V, 'triangle', 900, 260, 0.04, 0.16, 0.006); }, // a trap's two halves clapping shut
     rustle: (V) => { for (let k = 0; k < 5; k++) noise(V, 0.05, 0.16, R(2600, 5200), 1.3, k * R(0.03, 0.05), 'bandpass', R(1800, 3200), 0.012); }, // leaves dragged over the ground
     creak: (V) => { for (let k = 0; k < 6; k++) tone(V, 'sawtooth', R(120, 190), R(90, 130), 0.035, 0.12, k * R(0.035, 0.055), { lp: 1100 }); noise(V, 0.25, 0.14, 700, 3, 0, 'bandpass', 420, 0.04); }, // a vine drawn tight

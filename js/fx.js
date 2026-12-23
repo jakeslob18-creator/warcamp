@@ -737,6 +737,9 @@ G.ROPE_COLS = { whip: { out: '#1e120c', a: '#7a4a2a', b: '#5a3420' }, chain: { o
 G.drawRope = (c, r, ox = 0, oy = 0, alpha = 1, taper = 0, i0 = 0, i1 = r.n) => { // (i0..i1: only that stretch of it, the tip with the last) taper: the offset fades out along the first part of the rope (the hand moves, the rest follows by physics)
   const sp = r.s, n = r.n, X = r.x, Y = r.y, kind = sp.kind || 'rope', col = sp.colors || G.ROPE_COLS[kind] || G.ROPE_COLS.rope, w0 = sp.width || (kind === 'rope' ? 1 : 2);
   if (alpha < 1) c.globalAlpha = alpha;
+  const whip = kind === 'whip', heat = sp.heat, fl = heat ? Math.floor((r.w || 0) * 4) : 0, fz = (a, b) => { let h = Math.imul(a * 374761393 + b * 668265263, 1274126177); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+  if (r.blur && r.gx) for (let q = 1; q >= 0; q--) { // a line thrown this fast is a smear: where its outer part was a moment ago
+    const A = r.gx[q], D = r.gy[q]; c.globalAlpha = (q ? 0.16 : 0.32) * alpha; c.fillStyle = sp.glow || col.a; for (let i = Math.max(i0, Math.ceil(n * 0.3)); i < i1; i++) { const x1 = A[i], y1 = D[i], dx = A[i + 1] - x1, dy = D[i + 1] - y1, m = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))); for (let k = 0; k < m; k++) c.fillRect(Math.round(x1 + dx * k / m), Math.round(y1 + dy * k / m), 1, 1); } c.globalAlpha = alpha; }
   for (let pass = sp.glow ? -1 : 0; pass < 2; pass++) {
     let step = 0;
     if (pass === -1) c.globalAlpha = 0.22 * alpha;
@@ -744,11 +747,14 @@ G.drawRope = (c, r, ox = 0, oy = 0, alpha = 1, taper = 0, i0 = 0, i1 = r.n) => {
       const f1 = taper ? Math.max(0, 1 - i / taper) : 1, f2 = taper ? Math.max(0, 1 - (i + 1) / taper) : 1, x1 = X[i] + ox * f1, y1 = Y[i] + oy * f1, x2 = X[i + 1] + ox * f2, y2 = Y[i + 1] + oy * f2, m = Math.max(1, Math.ceil(Math.abs(x2 - x1) > Math.abs(y2 - y1) ? Math.abs(x2 - x1) : Math.abs(y2 - y1)));
       for (let k = 0; k < m; k++, step++) {
         const t = k / m, px = Math.round(x1 + (x2 - x1) * t), py = Math.round(y1 + (y2 - y1) * t), along = (i + t) / n;
-        const w = kind === 'whip' ? (along < 0.45 ? w0 : along < 0.8 ? Math.max(1, w0 - 1) : 1) : w0;
+        const w = whip ? (along < 0.34 ? w0 : along < 0.72 ? Math.max(1, w0 - 1) : 1) : w0;
         if (pass === -1) { if (step % 2 === 0) { c.fillStyle = sp.glow; c.fillRect(px - 2, py - 2, w + 4, w + 4); } continue; }
         if (pass === 0) { c.fillStyle = col.out; c.fillRect(px - 1, py - 1, w + 2, w + 2); continue; }
         if (kind === 'chain') { const link = (step >> 1) & 1; c.fillStyle = link ? col.a : col.b; if (Math.abs(x2 - x1) > Math.abs(y2 - y1) ? link : !link) c.fillRect(px, py, w, w > 1 ? w - 1 : 1); else c.fillRect(px, py, w > 1 ? w - 1 : 1, w); }
-        else { c.fillStyle = (step >> 1) & 1 ? col.a : col.b; c.fillRect(px, py, w, w); if (sp.thorn && step % 7 === 3) { const o = step % 14 === 3, h = Math.abs(x2 - x1) > Math.abs(y2 - y1); c.fillStyle = sp.thorn; if (h) c.fillRect(px, o ? py - 2 : py + w, 1, 2); else c.fillRect(o ? px - 2 : px + w, py, 2, 1); } } // (a briar's thorns, first one side, then the other)
+        else if (heat) { // living fire: white-gold at the hand, red at the tip, flickering, with small tongues licking up from it
+          const v = along * 3.1 + (fz(step >> 1, fl) - 0.5) * 1.3, hc = heat[Math.max(0, Math.min(heat.length - 1, Math.round(v)))]; c.fillStyle = hc; c.fillRect(px, py, w, w); if (w > 1) { c.fillStyle = heat[Math.max(0, Math.round(v) - 1)]; c.fillRect(px, py, 1, 1); }
+          if (step % 4 === 1) { const z = fz(step, fl >> 1); if (z > 0.35) { c.fillStyle = heat[Math.min(heat.length - 1, 1 + Math.round(z * 2.4))]; c.fillRect(px + (z > 0.7 ? 1 : 0), py - 1 - (z > 0.62 ? 1 : 0), 1, 1 + (z > 0.62 ? 1 : 0)); } } }
+        else { c.fillStyle = whip ? (step % 4 < 2 ? col.a : col.b) : (step >> 1) & 1 ? col.a : col.b; c.fillRect(px, py, w, w); if (sp.thorn && step % 7 === 3) { const o = step % 14 === 3, h = Math.abs(x2 - x1) > Math.abs(y2 - y1); c.fillStyle = sp.thorn; if (h) c.fillRect(px, o ? py - 2 : py + w, 1, 2); else c.fillRect(o ? px - 2 : px + w, py, 2, 1); } } // (a briar's thorns, first one side, then the other)
       }
     }
     if (pass === -1) c.globalAlpha = alpha;

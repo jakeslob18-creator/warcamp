@@ -1326,7 +1326,7 @@ G.Battle = function (cfg) {
     if (u.stun > 0) { u.stun -= dt; if (u.throwA && !u.throwA.done) u.throwA = null; finishStep(u, ox, oy, dt); return; }
     // altitude
     if (u.grounded > 0) { u.grounded -= dt; if (u.grounded <= 0 && (u.def.fly || u.hover) && u.alive && !u.held) { FX.dust(u.x, u.y, 10); label(u, 'Takes off!'); } } // airborne again
-    let want = u.grounded > 0 ? 0 : u.channel && u.channel.id === 'breath' ? (u.big ? 46 : 30) : u.hover ? 24 : 0, arate = 2.5;
+    let want = u.grounded > 0 ? 0 : u.channel && u.channel.id === 'breath' ? (u.big ? 46 : 30) : u.hover ? u.flyAlt || 24 : 0, arate = u.flyAlt ? 3.6 : 2.5; // (flyAlt: it flies at a height of its own choosing, the Arch Mage)
     if ((u.def.fly || u.hover) && !rngd(u) && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } } // (hovering melee too: the Air Elemental dives to strike like any melee flyer, BALANCE-2)
     else if (u.drainDip && u.grounded <= 0 && !u.channel) { const dw = dipWant(u, dt); if (dw) { want = dw[0]; arate = dw[1]; } }
     if (winged(u)) { if (flightTick(u, want, arate, dt)) { faceTo(u, u.tgt && u.tgt.alive ? u.tgt.x : u.x); u.atkT = Math.max(0, u.atkT - dt); finishStep(u, ox, oy, dt); return; } } // (gathered for the jump)
@@ -1548,54 +1548,59 @@ G.Battle = function (cfg) {
     if (r.cd > 0) r.cd -= dt; if (r.crack > 0) r.crack -= dt;
     return (r.tipV = SQ((x[n] - px[n]) ** 2 + (y[n] - py[n]) ** 2) / h);
   }
-  // A melee swing with a lashing whip or chain (spec.lash) drives the rope instead of letting it trail: drawn back behind
-  // the shoulder in the wind-up, then a loop rolls out along it from the hand to the tip so the lash unrolls FORWARD and
-  // its tip arrives at the target as the blow lands (a crack there), then it recoils and the physics lets it fall with
-  // its weight. Desired shapes are blended in (part of each correction becomes velocity, so it keeps moving naturally).
-  const LASH_W = 0.11, LASH_R = 0.1, LASH_E = 0.16;
-  function lashDrive(r, u, dt, ground) {
-    const sw = u.swing || 0;
-    if (sw > (r.lsw || 0) + 0.02 && u.swingKind !== 'shot') { const t = (u.pend && u.pend.tgt) || u.tgt; r.lash = { t: 0, tgt: t && t.alive ? t : null, face: u.face, cracked: false }; }
-    r.lsw = sw;
-    const L = r.lash; if (!L) return; L.t += dt;
-    if (L.t > LASH_W + LASH_R + LASH_E || (u.stun > 0)) { r.lash = null; return; }
-    const n = r.n, s = r.seg, x = r.x, y = r.y, px = r.px, py = r.py, hx = x[0], hy = y[0], len = n * s, flo = ground - 1;
-    const tg = L.tgt && L.tgt.alive ? L.tgt : null;
-    if (tg) { const tf = tg.spr ? G.unitFrame(tg, B.time) : null, th = Math.max(8, Math.min(44, tf && tf.h ? tf.h : (tg.rad || 8) * 2)); L.tx = tg.x; L.ty = Math.min(flo - 3, tg.y - (tg.alt || 0) - (tg.z || 0) - th * 0.55); } // at its chest
-    else if (L.tx == null) { L.tx = hx + L.face * 40; L.ty = flo - 6; }
-    // the path the lash unrolls along: from the hand through the target, then on beyond it (flatter), down onto the ground
-    let ax = L.tx - hx, ay = L.ty - hy; const D = Math.hypot(ax, ay) || 1; ax /= D; ay /= D;
-    const bx0 = Math.abs(ax) < 0.5 ? L.face : ax, by0 = Math.min(ay, 0.18), bl = Math.hypot(bx0, by0) || 1, bx = bx0 / bl, by = by0 / bl; // past the target it carries on, flatter
-    const path = (a) => { // arc length -> [x, y, tangent x, tangent y]
-      if (a <= D) { const X = hx + ax * a, Y = hy + ay * a; return Y < flo ? [X, Y, ax, ay] : [X, flo, Math.sign(ax) || L.face, 0]; }
-      const e = a - D; let X = L.tx + bx * e, Y = L.ty + by * e;
-      if (Y >= flo) { const eg = by > 0.01 ? (flo - L.ty) / by : e; X = L.tx + bx * eg + (Math.sign(bx) || L.face) * (e - eg); Y = flo; return [X, Y, Math.sign(bx) || L.face, 0]; }
-      return [X, Y, bx, by]; };
-    const t = L.t, rho = Math.max(2.5, Math.min(7, len * 0.05));
-    let w0, p = 1, back = false;
-    if (t < LASH_W) { w0 = 0.16 * (t / LASH_W); back = true; } // the wind-up: pulled back and up off the ground behind the shoulder
-    else if (t < LASH_W + LASH_R) { const q = (t - LASH_W) / LASH_R; p = Math.min(1, q * q * (3 - 2 * q) * 1.04); w0 = 0.55; } // the roll-out
-    else { const q = (t - LASH_W - LASH_R) / LASH_E; w0 = 0.5 * (1 - q); p = 1 - 0.12 * Math.sin(q * Math.PI); } // the recoil, then let go
-    if (!back && p >= 0.98 && !L.cracked) { L.cracked = true; r.forceCrack = true; } // the tip arrives: crack
-    const E = p * len;
-    for (let i = 1; i <= n; i++) {
-      const a = i * s; let dx, dy, w = w0;
-      if (back) { const bkx = -L.face * 0.82, bky = -0.57; dx = hx + bkx * a; dy = Math.min(flo, hy + bky * a + (a * a) / (len * 2.2)); }
-      else if (a <= E) [dx, dy] = path(a);
-      else { // the part still to unroll: a loop at the front of the unrolled part, the rest of the strand doubled back under it
-        const [qx, qy, tx, ty] = path(E); let nx = -ty, ny = tx; if (ny < 0) { nx = -nx; ny = -ny; } const ex = a - E, phi = ex / rho;
-        if (phi <= Math.PI) { dx = qx + nx * rho + (-nx * Math.cos(phi) + tx * Math.sin(phi)) * rho; dy = qy + ny * rho + (-ny * Math.cos(phi) + ty * Math.sin(phi)) * rho; }
-        else { const rest = ex - Math.PI * rho; dx = qx + nx * 2 * rho - tx * rest; dy = qy + ny * 2 * rho - ty * rest; }
-        dy = Math.min(flo, dy); w *= 0.65; }
-      const cx = (dx - x[i]) * w, cy = (dy - y[i]) * w; x[i] += cx; y[i] += cy; px[i] += cx * 0.65; py[i] += cy * 0.65;
-    }
+  // ---------- whips, and chains swung like one (spec.kind 'whip', or spec.lash) ----------
+  // Left to the physics alone such a line hung straight down, folded up on the floor and hardly left the hand in a blow. So every moment
+  // has a shape the line strives for, and each stretch of it follows with a lag of its own, the tip last: that is where its weight and its
+  // whip come from. At rest it hangs in a slow curve and trails off behind (sp.live: a fire whip never lies still, it writhes and its tail
+  // licks up). Just before a blow it is drawn back over the shoulder. The throw: a loop rolls out along the line, above the part that has
+  // already unrolled, tighter and faster toward the tip, which cracks on the target as the blow lands. Then it goes slack, drops, drags back.
+  const WHT = { cock: 0.26, W: 0.075, R: 0.125, F: 0.09, E: 0.42 }, CP = 26, CX = new Float32Array(CP + 1), CY = new Float32Array(CP + 1), CL = new Float32Array(CP + 1), HPI = Math.PI / 2;
+  function whipStep(r, u, ax, ay, ang, vf, ground, dt) {
+    const sp = r.s, n = r.n, s = r.seg, len = n * s, x = r.x, y = r.y, live = sp.live || 0, chain = sp.kind === 'chain'; if (!(dt > 0)) return;
+    if (!r.tx) { r.tx = new Float32Array(n + 1); r.ty = new Float32Array(n + 1); r.vx = new Float32Array(n + 1); r.vy = new Float32Array(n + 1); r.gx = [new Float32Array(n + 1), new Float32Array(n + 1)]; r.gy = [new Float32Array(n + 1), new Float32Array(n + 1)]; r.f = vf; r.pre = 0; r.mv = 0; r.w = (u.anim || 0) * 1.7 + (sp.late ? 2 : 0); r.fresh = true; }
+    const { tx, ty, vx, vy } = r, jx = ax - x[0], jy = ay - y[0]; if (Math.abs(jx) + Math.abs(jy) > 60) for (let i = 0; i <= n; i++) { x[i] += jx; y[i] += jy; } // (a leap or a summons takes the whole line along)
+    r.f += (vf - r.f) * (1 - Math.exp(-dt * 10)); r.mv += ((u.moving ? 1 : 0) - r.mv) * (1 - Math.exp(-dt * 5)); r.w += dt * (live ? 3.1 : chain ? 1 : 1.4) * (1 + r.mv * 0.5); const f = r.f, fs = f < 0 ? -1 : 1;
+    // ---- when does it strike? with the unit's own blow, or when an ability asks (u._lashN: a new number, u._lashT: at whom)
+    const sw = u.swing || 0, start = (tgt, quick) => { r.lash = { t: -(sp.late || 0), tgt: tgt && tgt.alive ? tgt : null, face: u.face, cracked: false, quick }; };
+    if (sp.lash) { if (sw > (r.lsw || 0) + 0.02 && u.swingKind !== 'shot' && !u.channel && u.pend) start(u.pend.tgt || u.tgt); if (u._lashN !== r.lN) { if (u._lashN) start(u._lashT, true); r.lN = u._lashN; } } r.lsw = sw;
+    let L = r.lash; if (L) { L.t += dt; if (L.t > WHT.W + WHT.R + WHT.F + WHT.E || u.stun > 0) { r.lash = L = null; r.slack = u.stun > 0 ? 0.5 : 0; } } if (r.slack > 0) r.slack -= dt;
+    const foe = u.tgt, ready = sp.lash && !L && B.started && foe && foe.alive && !u.channel && !(u.stun > 0) && !rngd(u) && u.atkT > 0 && u.atkT < WHT.cock && dist(u, foe) < u.range + u.rad + foe.rad + 6; r.pre += ((ready ? 1 : 0) - r.pre) * (1 - Math.exp(-dt * (ready ? 13 : 7)));
+    // ---- the shape it strives for
+    const ah = Math.atan2(Math.cos(ang), Math.sin(ang)), gd = -fs, Rb = Math.max(6, Math.min(15, len * 0.2)), kap = Math.min(0.5, (sp.width > 2 ? 0.2 : 0.26) * s), lam = len * (live ? 0.86 : 0.7), amp = live ? 1.02 : chain ? 0.16 : 0.3; // (angles from straight down, + to the right)
+    const rest = () => { let X = ax, Y = ay, a = ah, lie = 0, q0 = -1, gy = 0; for (let i = 1; i <= n; i++) { const q = i * s, h = ground - Y;
+        if (!live && q0 >= 0) { const g = q - q0, rem = Math.max(1, len - q0), ph = (chain ? 0.5 : 0.95) * Math.min(1, g / 7) * Math.sin(g * (chain ? 0.24 : 0.34) - r.w * 0.45 + (sp.late ? 2.4 : 0)) + (chain ? 0 : Math.max(0, g / rem - 0.6) * 5.2 * (sp.late ? -1 : 1)); X += gd * Math.cos(ph) * s; gy += Math.sin(ph) * 0.72 * s; gy = Math.max(-6, Math.min(5, gy)); tx[i] = X; ty[i] = ground + gy; continue; } // (what lies on the ground winds over it in slow bends, the tip of a vine curled up: seen from above, so a bend toward you is a bend down)
+        let w = f * amp * Math.min(1, q / 9) * Math.sin(q * 6.283 / lam - r.w + 1.4) + gd * (0.06 + 0.3 * r.mv) * Math.min(1, q / 14); if (h < Rb) w += (gd * (live && q > len * 0.8 ? 2.35 : HPI) - w) * Math.pow(1 - Math.max(0, h) / Rb, 0.6); else if (live && q > len * 0.86) w += gd * 0.5;
+        a += Math.max(-kap, Math.min(kap, w - a)); X += Math.sin(a) * s; Y += Math.cos(a) * s; if (Y > ground - 0.5) { Y = Math.min(Y, ground); lie = Math.min(1, lie + 0.2); if (q0 < 0 && Y > ground - 0.6) q0 = q; } tx[i] = X; ty[i] = Y + lie * 1.5 * Math.sin(q * 0.42 + r.w * (live ? 0.6 : 0)); } };
+    const cocked = (k) => { let X = ax, Y = ay; for (let i = 1; i <= n; i++) { const q = i / n, a = -fs * (2.6 - 1.75 * Math.pow(q, 0.85)); X += Math.sin(a) * s; Y = Math.min(ground, Y + Math.cos(a) * s); tx[i] += (X - tx[i]) * k; ty[i] += (Y - ty[i]) * k; } };
+    const thrown = (q) => { const tg = L.tgt && L.tgt.alive ? L.tgt : null; if (tg) { const tf = tg.spr ? G.unitFrame(tg, B.time) : null, th = Math.max(8, Math.min(44, tf && tf.h ? tf.h : (tg.rad || 8) * 2)); L.tx = tg.x; L.ty = Math.min(ground - 4, tg.y - (tg.alt || 0) - (tg.z || 0) - th * 0.55); } else if (L.tx == null) { L.tx = ax + L.face * Math.min(44, len * 0.8); L.ty = ground - 7; } // at its chest
+      let dx = L.tx - ax, dy = L.ty - ay; const D = Math.hypot(dx, dy) || 1; dx /= D; dy /= D; if (Math.abs(dx) < 0.35) { dx = 0.35 * (L.face || 1); dy = Math.sign(dy || 1) * 0.937; } const over = Math.max(0, Math.min(12, len - D)), C = Math.min(len, D + over), hh = Math.sqrt(Math.max(0, 0.1875 * (len * len - C * C))) * (1 - 0.5 * q * q); // (a line longer than the way arcs over to it)
+      CX[0] = ax; CY[0] = ay; CL[0] = 0; for (let k = 1; k <= CP; k++) { const v = k / CP; CX[k] = ax + dx * C * v; CY[k] = Math.min(ground - 1, ay + dy * C * v - 4 * hh * v * (1 - v)); CL[k] = CL[k - 1] + Math.hypot(CX[k] - CX[k - 1], CY[k] - CY[k - 1]); }
+      const at = (a) => { let k = 1; while (k < CP && CL[k] < a) k++; const g = CL[k] - CL[k - 1] || 1, v = (a - CL[k - 1]) / g, ux = (CX[k] - CX[k - 1]) / g, uy = (CY[k] - CY[k - 1]) / g; return [CX[k - 1] + ux * g * v, Math.min(ground - 1, CY[k - 1] + uy * g * v), ux, uy]; };
+      const E = (0.1 + 0.9 * Math.pow(q, 1.5)) * len, rho = Math.max(1.6, (len * 0.13) * (1 - 0.8 * q)); let X = 0, Y = 0, b = 0, side = 0, on = false, turned = 0;
+      for (let i = 1; i <= n; i++) { const a = i * s; if (a <= E) { const p = at(a); tx[i] = p[0]; ty[i] = p[1]; continue; } let d = s; if (!on) { on = true; const p = at(E); X = p[0]; Y = p[1]; b = Math.atan2(p[3], p[2]); side = p[2] >= 0 ? -1 : 1; d = a - E; } // (side: the loop turns over the top)
+        for (let m = 0; m < 3; m++) { const st = d / 3; if (turned < 2.8) { const t2 = Math.min(st / rho, 2.8 - turned); b += side * t2; turned += t2; } else b += side * st * (1.5 / len); X += Math.cos(b) * st; Y += Math.sin(b) * st; } tx[i] = X; ty[i] = Math.min(ground - 1, Y); } };
+    let K = 1, grav = 0, drive = 0; const T1 = L ? L.t : -1;
+    if (L && T1 < WHT.W) { rest(); cocked(1); K = 1.7; } else if (L && T1 < WHT.W + WHT.R) { const q = Math.min(1, (T1 - WHT.W) / WHT.R); thrown(q); drive = 0.62; }
+    else if (L && T1 < WHT.W + WHT.R + WHT.F) { thrown(1); if (!L.cracked) { L.cracked = true; r.forceCrack = true; drive = 0.85; } else drive = 0.34; } // (taut through the blow, wherever the hand goes)
+    else { rest(); if (L) { const q = (T1 - WHT.W - WHT.R - WHT.F) / WHT.E; K = 0.3 + 0.7 * q; grav = 380 * (1 - q) * (1 - q); } else if (r.slack > 0) { K = 0.3; grav = 380; } if (r.pre > 0.02) { const k = r.pre * r.pre * (3 - 2 * r.pre); cocked(k); K = 1 + 0.5 * k; } }
+    // ---- and how it follows
+    for (const h of [1, 0]) { const A = h ? r.gx[0] : x, C2 = h ? r.gy[0] : y; r.gx[h].set(A); r.gy[h].set(C2); } // (the last two moments, for the blur of a throw)
+    const m = Math.max(1, Math.min(8, Math.ceil(dt * 120))), h = dt / m, x0 = x[0], y0 = y[0], j2 = Math.abs(ax - x0) + Math.abs(ay - y0) > 60;
+    if (r.fresh) { r.fresh = false; for (let i = 1; i <= n; i++) { x[i] = tx[i]; y[i] = ty[i]; } }
+    for (let k = 1; k <= m; k++) { x[0] = j2 ? ax : x0 + (ax - x0) * k / m; y[0] = j2 ? ay : y0 + (ay - y0) * k / m;
+      for (let i = 1; i <= n; i++) { const e = i / n; if (drive) { const w = drive * (1 - 0.25 * e), px = x[i], py = y[i]; x[i] += (tx[i] - px) * w; y[i] += (ty[i] - py) * w; vx[i] = (x[i] - px) / h * 0.5; vy[i] = (y[i] - py) / h * 0.5; } else { const wn = (32 - 23 * Math.pow(e, 0.6)) * K, dm = 1.5 * wn + 2.4; vx[i] += ((tx[i] - x[i]) * wn * wn - vx[i] * dm) * h; vy[i] += ((ty[i] - y[i]) * wn * wn - vy[i] * dm + grav) * h; }
+        const sv = Math.hypot(vx[i], vy[i]); if (sv > 520) { vx[i] *= 520 / sv; vy[i] *= 520 / sv; } if (!drive) { x[i] += vx[i] * h; y[i] += vy[i] * h; }
+        const dx = x[i] - x[i - 1], dy = y[i] - y[i - 1], d = Math.hypot(dx, dy) || 1e-4, want = d > s ? s : d < s * 0.88 ? s * 0.88 : d; if (want !== d) { const c = want / d - 1; x[i] += dx * c; y[i] += dy * c; if (!drive) { vx[i] += dx * c / h * 0.3; vy[i] += dy * c / h * 0.3; } } // (it doesn't stretch)
+        if (y[i] > ground + (live ? 2 : 6)) { y[i] = ground + (live ? 2 : 6); if (vy[i] > 0) vy[i] = 0; vx[i] *= 0.94; } }
+      if (!drive) for (let i = 1; i < n; i++) { const mx = (x[i - 1] + x[i + 1]) / 2 - x[i], my = (y[i - 1] + y[i + 1]) / 2 - y[i]; x[i] += mx * 0.22; y[i] += my * 0.22; } } // (it bends, it doesn't kink)
+    r.blur = L && T1 > WHT.W && T1 < WHT.W + WHT.R + 0.05 ? 1 : 0; r.act = false; r.tipV = 0; r.ax = ax; r.ay = ay; if (r.cd > 0) r.cd -= dt; if (r.crack > 0) r.crack -= dt;
   }
   const ropeParts = (r, u, sp, dt, ground) => {
     const n = r.n;
     if (r.forceCrack || (sp.kind === 'whip' && r.act && !r.lash && r.tipV > (sp.crackV || 380) && r.cd <= 0)) { // the crack: a flash and sparks at the tip
       r.forceCrack = false; r.cd = 0.32; r.crack = 0.1; const z = ground - r.y[n];
       for (let i = 0; i < 6; i++) { const a = R() * 6.28, v = 40 + R() * 60; B.parts.length < 1400 && B.parts.push({ k: 'p', x: r.x[n], y: ground, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4, vz: Math.sin(a) * v * 0.6, life: 0.18 + R() * 0.12, c: i % 2 ? '#fff6c0' : (sp.embers ? '#ffb040' : '#ffffff'), s: 1, g: 0, fade: 1 }); }
-      S.play('arrowHit', { pitch: 9, vol: 0.35 });
+      S.play(sp.kind === 'chain' ? 'clank' : 'whipcrack', { vol: sp.width > 2 ? 0.6 : 0.4 });
     }
     if (sp.embers && R() < dt * sp.embers) { const k = 2 + ((R() * (n - 2)) | 0); FX.fireBit(r.x[k], ground, ground - r.y[k], 1); }
     if (sp.smoke && R() < dt * sp.smoke) B.parts.length < 1400 && B.parts.push({ k: 'p', x: r.x[n] + (R() - 0.5) * 2, y: ground, z: ground - r.y[n] - 1, vx: (R() - 0.5) * 5, vy: 0, vz: 7 + R() * 6, life: 0.8 + R() * 0.4, c: R() < 0.5 ? (sp.smokeC || '#6a8a4a') : (sp.fumeC || '#9aff6a'), s: 1, g: 0, fade: 1 }); // thin wisps of fume
@@ -1607,11 +1612,12 @@ G.Battle = function (cfg) {
     for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a) continue;
       const [lx, ly] = L8 ? [a.x, a.y] : G.Motion ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, B.time, B) : [a.x - f.ax, a.y - f.ay], la = a.a + (G.Motion && u._mo ? G.Motion.pose(u, B.time, B).rot : 0); // hand follows the motion layer
       const vf = G.Motion ? G.Motion.faceOf(u) : u.face, ax = X + vf * lx, ay = Y + ly, ang = vf > 0 ? la : Math.PI - la; // the drawn facing (eases through a turn)
-      let r = rs[i]; if (!r || r.s !== a.s) { r = rs[i] = newRope(a.s, ax, ay, ang); r.hx = ax; r.hy = ay; r.hc = Math.cos(ang); r.hs = Math.sin(ang); }
+      let r = rs[i]; if (r && r.s !== a.s && (r.s.base || r.s) === (a.s.base || a.s)) r.s = a.s; if (!r || r.s !== a.s) { r = rs[i] = newRope(a.s, ax, ay, ang); r.hx = ax; r.hy = ay; r.hc = Math.cos(ang); r.hs = Math.sin(ang); }
+      if (a.s.lash) u._lash = true; if (a.s.lash || a.s.kind === 'whip') { whipStep(r, u, ax, ay, ang, vf, ground, dt); ropeParts(r, u, a.s, dt, ground); continue; }
       const act = u.swing > 0 || !!(u.channel && u.channel.t > 0), k = 1 - Math.exp(-dt * (act ? 14 : 8)); // the hand carries the whip's weight: it eases rather than snaps
       if (Math.abs(ax - r.hx) + Math.abs(ay - r.hy) > 80) { r.hx = ax; r.hy = ay; }
       r.hx += (ax - r.hx) * k; r.hy += (ay - r.hy) * k; r.hc += (Math.cos(ang) - r.hc) * k; r.hs += (Math.sin(ang) - r.hs) * k; r.act = act;
-      simRope(r, r.hx, r.hy, Math.atan2(r.hs, r.hc), ground, dt, act); if (a.s.lash) { u._lash = true; lashDrive(r, u, dt, ground); } ropeParts(r, u, a.s, dt, ground);
+      simRope(r, r.hx, r.hy, Math.atan2(r.hs, r.hc), ground, dt, act); ropeParts(r, u, a.s, dt, ground);
     }
   }
   // free ropes: { s, a(fr) -> [x, y] start pin, b(fr) -> [x, y] end target (or null), pull (0..1, 1 = pinned), life, ang,

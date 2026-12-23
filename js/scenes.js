@@ -14,8 +14,8 @@ G.drawTraits = (c, cards, x, y, t, activeOnly) => {
     c.fillStyle = 'rgba(12,8,14,0.78)'; c.fillRect(xx, yy, W, H);
     if (on) { c.globalAlpha = 0.28; c.fillStyle = col; c.fillRect(xx, yy, W, H); c.globalAlpha = 1; }
     c.strokeStyle = on ? col : 'rgba(120,110,135,0.55)'; c.lineWidth = 1; c.strokeRect(xx + 0.5, yy + 0.5, W - 1, H - 1);
-    const ic = G.icons[tr.icon || (G.TRAITS[tr.id] || {}).icon];
-    if (ic) { c.globalAlpha = on ? 1 : 0.5; c.drawImage(ic, xx + 2, yy + 2, 10, 10); c.globalAlpha = 1; }
+    const ic = G.traitIcon(tr.id) || G.icons[tr.icon || (G.TRAITS[tr.id] || {}).icon];
+    if (ic) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.globalAlpha = on ? 1 : 0.5; c.drawImage(ic, xx + 1, yy + 1, 12, 12); c.globalAlpha = 1; c.imageSmoothingEnabled = sm; }
     const th = tr.thresholds || [], px = xx + W - 3 - th.length * 4;
     th.forEach((_, k) => { const reached = tr.level > k; c.fillStyle = '#140c10'; c.fillRect(px + k * 4, yy + 4, 3, 6); c.fillStyle = reached ? '#ffd23a' : 'rgba(150,140,165,0.45)'; c.fillRect(px + k * 4 + (reached ? 0 : 1), yy + (reached ? 4 : 5), reached ? 3 : 1, reached ? 6 : 4); });
     { const n = `${tr.count}`; c.font = `700 10px ${G.FONT}`; c.textBaseline = 'middle'; const m = c.measureText(n); // centre the digits' actual ink in the badge (a 'middle' baseline sits digits low)
@@ -36,8 +36,9 @@ G.traitPopup = (tr) => {
       return { L, h: y }; };
     let q = lay(); if (62 + q.h + 34 > G.H - 12) q = lay(G.bodyMin(11)); const PH = Math.max(r ? 252 : 200, Math.round(62 + q.h + 34)), X = Math.round((G.W - PW) / 2), Y = Math.round((G.H - PH) / 2); void lh;
     G.panel(c, X, Y, PW, PH, '#211826', '#140c10', '#ffd23a'); G.hit(X, Y, PW, PH, { click: () => {} });
-    G.txt(c, tr.name, X + 18, Y + 20, '#ffd23a', 16, 'left', true, true);
-    G.txt(c, tr.kind === 'species' ? 'Species trait' : 'Class trait', X + 18, Y + 39, '#b8d0ff', G.bodyPx('note', 11));
+    { const ic = G.traitIcon(tr.id); if (ic) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(ic, X + 14, Y + 11, 36, 36); c.imageSmoothingEnabled = sm; } }
+    G.txt(c, tr.name, X + 58, Y + 20, '#ffd23a', 16, 'left', true, true);
+    G.txt(c, tr.kind === 'species' ? 'Species trait' : 'Class trait', X + 58, Y + 39, '#b8d0ff', G.bodyPx('note', 11));
     G.txt(c, `Fielded: ${tr.count}`, X + PW - 18, Y + 20, '#fff', G.bodyPx('note', 11), 'right');
     for (const [dy, fn] of q.L) fn(X, Y + 62 + dy);
     G.button(c, 'Close', X + PW - 100, Y + PH - 30, 84, 22, '#5a4a6a', () => (G.popup = null), { size: 11 });
@@ -163,11 +164,22 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       inf.status = Object.assign(G.statusInfo(h.u, h.k, h.pol), { uid: sid });
       G.hit(ix, iy, 10 * z, 10 * z, { info: inf, down: startPan }); }
   }
+  // a spell is picked and the finger is on the field: it aims. The ring follows it, the map holds still, and the spell lands where the finger lifts
+  // (let go over the bar, or put a second finger down to zoom, and the spell stays picked, unspent)
+  function aimPress(sp) {
+    spellDrag = { sp, x: G.input.x, y: G.input.y };
+    G.input.drag = {
+      move: (x, y) => { spellDrag = { sp, x, y }; },
+      drop: (x, y) => { spellDrag = null; if (y >= FH || y < 22) { G.Sfx.play('card'); return; } if (B.over || used.has(sp.uid) || spellSel !== sp) return; const [wx, wy] = toWorld(x, y); B.castSpell(sp.id, wx, wy, sp.tier || 1); spellSel = null; spent(sp); },
+      cancel: () => { spellDrag = null; },
+    };
+  }
   function startPan() {
+    if (phase === 'fight' && spellSel) { aimPress(spellSel); return; }
     let lx = G.input.x, ly = G.input.y;
     G.input.drag = {
       move: (x, y) => { cam.x -= (x - lx) / cam.z; cam.y -= (y - ly) / cam.z; lx = x; ly = y; clampCam(); },
-      drop: (x, y, moved) => { if (!moved && phase === 'fight' && spellSel) { const [wx, wy] = toWorld(x, y); B.castSpell(spellSel.id, wx, wy, spellSel.tier || 1); spent(spellSel); spellSel = null; } },
+      drop: () => {},
     };
   }
   // a cast spell is used up; with the Echo Crystal the battle's first one stays, for a second cast
@@ -383,7 +395,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       G.hit(x, fy - 4, cw, ch + 6, { info: sp, down: () => spellPress(sp) }); x += cw + 4; });
     if (spellDrag && spellDrag.x != null) { const gw = cw + 4, gh = ch + 6; G.drawCard(c, spellDrag.sp, Math.round(spellDrag.x - gw / 2), Math.round(spellDrag.y - gh - 8), gw, gh, { time: t, sel: true }); } // the card, carried
     if (spellDrag && spellDrag.x != null) G.txt(c, spellDrag.y < FH ? `Release to cast ${G.SPELLS[spellDrag.sp.id].name}` : 'Drop it on the battlefield to cast (or back here to cancel)', G.W / 2, FH - 12, spellDrag.y < FH ? '#ffd23a' : '#d8c8ff', 12, 'center');
-    else if (spellSel) G.txt(c, `Tap the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, FH - 12, '#ffd23a', 12, 'center');
+    else if (spellSel) G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? `Touch and drag to aim ${G.SPELLS[spellSel.id].name}, let go to cast` : `Click the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, FH - 12, '#ffd23a', 12, 'center');
     // speed: ½× → 1× → 2× → 3×, and pause / resume underneath (paused: nothing moves, but details, stats and the menu still work)
     G.button(c, `${speed === 0.5 ? '½' : speed}× speed`, G.W - 92, FH + 6, 84, 24, '#5a4a6a', () => { speed = { 0.5: 1, 1: 2, 2: 3, 3: 0.5 }[speed] || 1; G.battleSpeed(speed); G.Sfx.play('cardSelect'); }, { size: 12, disabled: !!B.over });
     G.button(c, paused ? 'Resume' : 'Pause', G.W - 92, FH + 34, 84, 22, paused ? '#3d8b4a' : '#4a3e58', () => { paused = !paused; G.Sfx.play('cardSelect'); }, { size: 11, disabled: !!B.over });
@@ -835,7 +847,11 @@ G.ShopArt = (() => {
       const A = elite ? ['#46226e', '#5e3496', '#7a4cb8'] : ['#6e1c16', '#96281e', '#b8443a'], B = elite ? '#c89a3a' : '#cbb894';
       r(-4, -18 + b, 9, 20 - b, P.vest); r(0, -10 + b, 1, 12 - b, P.vestD); r(2, -8 + b, 1, 1, P.band); // the coat, closed
       for (let k = 0; k < 8; k++) { const w = 4 - (k >> 1), y = -18 + b + k, f = 2 - k; for (let x = -w; x <= w; x++) r(x, y, 1, 1, x === f ? A[0] : k === 3 || k === 4 ? (x < f ? B : A[1]) : x < f ? A[2] : A[1]); r(-w - 1, y, 1, 1, elite ? P.band : P.vestD); r(w + 1, y, 1, 1, elite ? P.band : P.vestD); } // the ends, one over the other, between the lapels
-      [6, 7, 8, 8, 7].forEach((w, i) => { const y = -24 + b + i; r(-w - 1, y, w * 2 + 3, 1, O); for (let x = -w; x <= w; x++) r(x, y, 1, 1, i === 4 || Math.abs(x) === w ? A[0] : (x + 35 + i) % 7 < 2 ? B : i < 3 ? A[2] : A[1]); }); r(-6, -19 + b, 13, 1, O); } // the turn round his neck
+      [6, 7, 8, 8, 7].forEach((w, i) => { const y = -24 + b + i; r(-w - 1, y, w * 2 + 3, 1, O); for (let x = -w; x <= w; x++) r(x, y, 1, 1, i === 4 || Math.abs(x) === w ? A[0] : (x + 35 + i) % 7 < 2 ? B : i < 3 ? A[2] : A[1]); }); r(-6, -19 + b, 13, 1, O);
+      // one end hangs out over the coat, left of the buttons: knitted in bands, a fringe at its foot; it sways a little as he moves
+      { const n = 9, sw = Math.sin(t * 1.5) * 1.2 + (st.rub || 0) * 0.4, X = (k) => Math.round(-5 + (k / n) * (k / n) * sw), y0 = -19 + b; for (let k = 0; k < n; k++) { const x = X(k), y = y0 + k; r(x - 1, y, 7, 1, O); for (let q = 0; q < 5; q++) r(x + q, y, 1, 1, k % 5 === 3 || k % 5 === 4 ? (q === 4 ? (elite ? '#9a7228' : '#9c8868') : B) : q === 4 ? A[0] : q < 2 && k > 0 ? A[2] : A[1]); }
+        const x = X(n); r(x - 1, y0 + n, 7, 1, O); for (const q of [0, 2, 4]) { r(x + q - 1, y0 + n, 3, 3, O); r(x + q, y0 + n, 1, 2, B); } r(-7, y0 - 1, 9, 3, O); r(-6, y0 - 1, 7, 2, A[2]); r(-6, y0, 7, 1, A[1]); r(-4, y0 - 1, 2, 2, B); } } // (and the knot it comes out of)
+    // the turn round his neck
     const hb = b - 1; // the head: its chin just clear of the collar
     { const bx = -18, by = -29 + hb + (st.mouth ? 1 : 0);
       // the clouds: a puff every couple of seconds, each a small round cloud that swells, drifts up and off with the breeze, and fades.

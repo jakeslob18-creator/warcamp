@@ -151,7 +151,6 @@ G.RELICS = {
   fieldmedic:  { name: 'Field Medic', grade: 'greater', from: 'bandage', desc: 'Your units regenerate 1.5% max HP per second.', icon: 'medkit' },
   warhorn:     { name: 'War Horn', desc: 'Your units deal +25% damage for the first 8s of each battle.', icon: 'horn' },
   ironskin:    { name: 'Ironbark Salve', grade: 'lesser', desc: 'All your units +6 armor.', icon: 'salve' },
-  caltrops:    { name: 'Bag of Caltrops', grade: 'lesser', desc: 'Enemies on foot are 40% slower for the first 5s of each battle.', icon: 'x_caltrops' },
   chalice:     { name: 'Blood Chalice', desc: 'Your units heal for 7% of the damage they deal.', icon: 'x_chalice' },
   thunderstone:{ name: 'Thunderstone', desc: 'Every 6s in battle a bolt of lightning strikes an enemy. It grows with every stage.', icon: 'x_thunder' },
   feather:     { name: 'Ember Feather', desc: 'Once per battle, your first unit to fall rises again at half health.', icon: 'x_feather' },
@@ -324,6 +323,34 @@ G.TRAITS = {
   support:  { name: 'Support', kind: 'class', thresholds: [1, 2], vals: [0.08, 0.15], icon: 'banner', color: '#7dff8a',
     levels: ['Allies near a Support +8% attack speed.', 'Allies near a Support +15% attack speed and +5 armor.'] },
 };
+// A little picture of its own for every trait: ten by ten, one pixel to a unit where it stands in the fight; the outline is added (G.traitIcon)
+G.TRAIT_ART = {
+  Goblins: ['..........', 'g........g', 'gg.gggg.gg', 'Ggggggggg.', '.GyygglyyG', '..gkggkg..', '..ggllgg..', '..wgllgw..', '...GGGG...', '..........'], // a goblin's head
+  Orcs: ['..ss...nN.', '.sssS..nN.', 'rssssSSnN.', 'rssssssnN.', 'rssssssnN.', 'rssssSSnN.', '.sssS..nN.', '..ss...nN.', '.......nN.', '.......nN.'], // a war axe, red at the edge
+  Humans: ['nbbbbbbbb.', 'nbbbyybbbb', 'nbbyyyybb.', 'nbbbyybbbb', 'nbbbbbbbb.', 'nBBBBBBBBB', 'n.........', 'n.........', 'n.........', 'N.........'], // the banner
+  Elves: ['...ccc....', '..ccs.....', '.ccs....Y.', '.cs....YYY', 'ccs.....Y.', 'ccs.......', '.ccs....c.', '.cccsssc..', '..cccccc..', '....cc....'], // moon and star
+  Dragonkind: ['..........', '..GGGGGG..', '.GooyyooG.', 'GooykkyooG', 'GoyykkyyoG', 'GoyykkyyoG', 'GooykkyooG', '.GooyyooG.', '..GGGGGG..', '..........'], // a dragon's eye
+  Giants: ['..t.tt.t..', '.tttttttt.', 'tttttttttt', 'tNtNtNttTt', 'tttttttttT', 'NtttttttTT', '.tttttttT.', '..ttttTT..', '..tttTTT..', '..SSSSSS..'], // a great fist
+  Beasts: ['..tt..tt..', '..tt..tt..', 'tt......tt', 'tt.tttt.tt', '..tttttt..', '.tttttttt.', '.tttttttT.', '.TttTTttT.', '..TT..TT..', '..........'], // a paw
+  Plants: ['.......gg.', '....gggGl.', '..ggggglG.', '.gggglgGG.', '.ggglggGG.', 'ggglgggG..', 'gglgggGG..', 'glggGGG...', 'nGGG......', 'n.........'], // a leaf
+  Undead: ['..wwwwww..', '.wwwwwwww.', '.wwwwwwwe.', '.wkkwwkke.', '.wkkwwkke.', '.wwwkkwwe.', '..wwwwee..', '..w.ww.e..', '..w.ww.e..', '..........'], // a skull
+  Demons: ['e........e', 'e........e', 'ee.rrrr.ee', '.errrrrre.', '..rrrrrr..', '.rYYrrYYr.', '.RrrrrrrR.', '..RrkkrR..', '...rrrr...', '....RR....'], // horns and burning eyes
+  Angels: ['...yyyy...', '..y....y..', 'w..yyyy..w', 'ww......ww', 'www....www', 'wwww..wwww', 'cwww..wwwc', '.cww..wwc.', '..cw..wc..', '...c..c...'], // two wings under a halo
+  Aberrations: ['...vvvv...', '..vvmmvv..', '..vm..vv..', '..vv..vv..', '...v.vvm..', '....vvm...', '...vvm....', '..vvvm....', '..VvvvmV..', '.VVVVVVVV.'], // a tentacle, curling
+  Constructs: ['...sSSs...', '.s.ssss.S.', '.sssssssS.', 's.ssDDss.S', 'sssD..DssS', 'sssD..DssS', 's.ssDDss.S', '.sssssssS.', '.s.ssSS.S.', '...sSSS...'], // a cog
+  Mythic: ['..........', 'Y...YY...y', 'yy..yy..yy', 'yyy.yy.yyO', 'yyyyyyyyyO', 'yyyyrryyyO', 'yyyyrryyyO', 'yyyyyyyyOO', '.OOOOOOOO.', '..........'], // a crown
+  tank: ['bbbbssbbbB', 'bbbbssbbbB', 'bbbbssbbbB', 'sssssssssS', 'bbbbssbbbB', 'bbbbssbbBB', '.bbbssbbB.', '..bbssbB..', '...bsSB...', '....SB....'], // a shield
+  brawler: ['..........', '.rrr..rrr.', 'rpprrrrrrr', 'rprrrrrrrR', 'rrrrrrrrrR', '.rrrrrrrR.', '..rrrrrR..', '...rrrR...', '....rR....', '..........'], // a heart
+  ranger: ['...nnn....', '...w.nn...', '...w..nn..', 'l..w...n..', 'ttttttttss', 'l..w...n..', '...w..nn..', '...w.nn...', '...nnn....', '..........'], // bow and arrow
+  marksman: ['..rrrrrr..', '.rwwwwwwr.', 'rwwrrrrwwr', 'rwrwwwwrwr', 'rwrwrrwrwr', 'rwrwrrwrwr', 'rwrwwwwrwr', 'rwwrrrrwwr', '.rwwwwwwr.', '..rrrrrr..'], // a target
+  assassin: ['.......sss', '......swsS', '.....swsS.', '....swsS..', '.m.swsS...', '.vvssS....', '..vvS.....', '..Nvvm....', '.NN.v.....', 'NN........'], // a dagger
+  mage: ['.....bbb..', '...bbbbbb.', '...bbbb...', '..bbbbbB..', '..bbYbbB..', '..bYYYbB..', '.bbbYbbBB.', '.yyyyyyyO.', 'bbbbbbbbBB', '.BBBBBBBB.'], // a wizard's hat
+  summoner: ['..vvvvvv..', '.v..mm..v.', 'v..mmmm..v', 'v.mmwwmm.v', 'vmmwYYwmmv', 'vmmwYYwmmv', 'v.mmwwmm.v', 'v..mmmm..v', '.v..mm..v.', '..vvvvvv..'], // a summoning ring
+  shapeshifter: ['N........N', 'Nn......nN', 'nnn.nn.nnn', '.nnnnnnnn.', '.nYknnkYn.', '.nnnnnnnn.', '..nettenn.', '...etttn..', '....kk....', '..........'], // a wolf's head
+  support: ['...llll...', '...lggG...', '...lggG...', 'llllggllll', 'lggggggggG', 'lggggggggG', 'lGGGggGGGG', '...lggG...', '...lggG...', '...GGGG...'], // a green cross
+};
+G.TRAIT_COL = { w: '#f4f0e4', e: '#e8d8a8', s: '#d0d6e4', S: '#8a92a8', D: '#3e445a', y: '#ffd23a', Y: '#fff4b0', O: '#c07c18', r: '#ea3a4a', R: '#8e1a2a', p: '#ffa8b4', g: '#74c84a', G: '#3a7e30', l: '#c4ff8a', b: '#4a88f4', B: '#2448a0', c: '#a4e8f8', v: '#a45cf0', V: '#5c2a9c', m: '#e2b4ff', n: '#9a6a3c', N: '#5a3820', t: '#dcb48c', T: '#a87a54', o: '#ff8a2a', k: '#1a1014' };
+G.traitIcon = (() => { const kept = {}; return (id) => { if (kept[id]) return kept[id]; const A = G.TRAIT_ART[id]; if (!A) return null; const cv = document.createElement('canvas'); cv.width = cv.height = 12; const g = cv.getContext('2d'); if (!g) return null; const px = []; A.forEach((r, y) => { for (let x = 0; x < 10; x++) if (r[x] !== '.' && r[x]) px.push([x + 1, y + 1, G.TRAIT_COL[r[x]]]); }); g.fillStyle = '#140c10'; for (const [x, y] of px) g.fillRect(x - 1, y, 3, 1), g.fillRect(x, y - 1, 1, 3); for (const [x, y, c] of px) { g.fillStyle = c; g.fillRect(x, y, 1, 1); } return (kept[id] = cv); }; })();
 for (const k in G.TRAITS) G.TRAITS[k].id = k;
 G.CLASS_NAMES = { tank: 'Tank', brawler: 'Brawler', ranger: 'Ranger', marksman: 'Marksman', assassin: 'Assassin', mage: 'Mage', summoner: 'Summoner', shapeshifter: 'Shapeshifter', support: 'Support' };
 

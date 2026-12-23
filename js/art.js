@@ -222,7 +222,7 @@ G.Art = (() => {
   const SPEC = {
     goblin:       { h: 12, skin: '#73b23e', cloth: '#6b4a2e', ears: 'gob', eyes: '#ffe04a', head: 1.2, build: 0.9, weapon: 'shank' },
     goblin_sling: { h: 12, skin: '#7cb846', cloth: '#7a5a34', ears: 'gob', eyes: '#ffe04a', head: 1.2, build: 0.9, weapon: 'sling' },
-    goblin_sneak: { h: 12, skin: '#5f9a36', cloth: '#2b2838', ears: 'gob', eyes: '#ff5a3a', head: 1.2, build: 0.85, weapon: 'shank', hood: '#22202e' },
+    goblin_sneak: { h: 12, skin: '#5f9a36', cloth: '#8a7440', ears: 'gob', eyes: '#ffe24a', head: 1.2, build: 0.85, weapon: 'shank', hood: '#a08850' },
     farmer:       { h: 15, skin: '#e3a57c', cloth: '#5a7bb0', pants: '#6b4a2e', hat: 'straw', weapon: 'pitchfork' },
     hobbit:       { h: 11, skin: '#eab48c', cloth: '#3f7a3a', pants: '#7a5a34', hair: '#7a4a20', weapon: 'dagger', head: 1.15 },
     archer:       { h: 15, skin: '#e0a07a', cloth: '#7a5a3a', pants: '#4a3a2a', hood: '#4f6f3a', weapon: 'bow' },

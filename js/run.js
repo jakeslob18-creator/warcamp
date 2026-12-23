@@ -74,7 +74,7 @@ G.Run = (() => {
   let MEM = null, warned = false;
   // relics that are no longer in the game: a saved run that owned one gets its price back, and wherever one was on offer
   // (a shop, a pack, an event) another stands in for it
-  const GONE = { glassball: 20 };
+  const GONE = { glassball: 20, caltrops: 14 };
   const dropGone = (d) => { for (const id in GONE) { if (!JSON.stringify(d).includes(`"${id}"`)) continue; const n = (d.relics || []).length; d.relics = (d.relics || []).filter((r) => r !== id); d.money = (d.money || 0) + GONE[id] * (n - d.relics.length);
       const L = Object.values(G.RELICS).filter((r) => (r.grade || 'plain') === 'plain' && !r.species && !r.from && !d.relics.includes(r.id)), sub = (L[(d.seed || 0) % (L.length || 1)] || { id: 'warhorn' }).id; d = JSON.parse(JSON.stringify(d).split(`"${id}"`).join(`"${sub}"`).split(`"rl_${id}"`).join(`"rl_${sub}"`)); } return d; };
   const readSave = () => { let raw = null; try { raw = localStorage.getItem(SAVE); } catch (e) {} if (raw == null) raw = MEM; if (!raw) return null; try { return dropGone(JSON.parse(raw)); } catch (e) { return MEM && MEM !== raw ? JSON.parse(MEM) : null; } };
@@ -251,7 +251,17 @@ G.Run = (() => {
     },
 
     // ---- map: left to right web of nodes ----
-    genMap() {
+    // No fork without a choice in it: two ways out of one place must differ, in the kind of stop they lead to or in what can be reached from there
+    // (and neither may only be the other with fewer roads on).
+    // -> the forks that don't: [[from, a, b], ...]
+    samePaths(map) {
+      const by = {}, out = {}, sig = {}; for (const n of map.nodes) by[n.id] = n, out[n.id] = []; for (const [a, b] of map.edges) if (!out[a].includes(b)) out[a].push(b);
+      const kind = (id) => by[id].type + (by[id].beast || ''), within = (a, b) => { const B = new Set(out[b].map(S)); return out[a].every((q) => B.has(S(q))); }; // (within: b leads wherever a does and further: nobody would take a)
+      const S = (id) => sig[id] || (sig[id] = kind(id) + '(' + [...new Set(out[id].map(S))].sort().join('|') + ')'), bad = [];
+      for (const n of map.nodes) out[n.id].forEach((a, i) => { for (const b of out[n.id].slice(i + 1)) if (S(a) === S(b) || (kind(a) === kind(b) && (within(a, b) || within(b, a)))) bad.push([n.id, a, b]); }); return bad;
+    },
+    genMap() { let best = null, few = 1e9; for (let i = 0; i < 80 && few; i++) { const m = RN.drawMap(), k = RN.samePaths(m).length; if (k < few) { best = m; few = k; } } RN.s.map = best; RN.s.node = 'start'; RN.s.visited = ['start']; },
+    drawMap() {
       const cols = 8, nodes = [], edges = [];
       nodes.push({ id: 'start', col: 0, y: 0.5, type: 'camp' });
       const typeW = [['battle', 42], ['event', 18], ['tame', 15], ['shop', 14], ['elite', 11]];
@@ -280,7 +290,7 @@ G.Run = (() => {
       for (let pass = 0; pass < 3; pass++) for (const [a, b2] of edges) { const A = byId[a], Bn = byId[b2]; if (A.type === 'shop' && Bn.type === 'shop') { if (!Bn.fixed) Bn.type = notShop(); else if (!A.fixed) A.type = notShop(); else Bn.type = 'event'; } }
       if (G.placeTreasure) G.placeTreasure(nodes, edges); // Treasure Troves and Treasure Chests (js/treasure.js): never on a fixed stop, never two in a row
       for (const nd of nodes) delete nd.fixed;
-      RN.s.map = { nodes, edges }; RN.s.node = 'start'; RN.s.visited = ['start'];
+      return { nodes, edges };
     },
     nextNodes() { return RN.s.map.edges.filter((e) => e[0] === RN.s.node).map((e) => RN.s.map.nodes.find((n) => n.id === e[1])); },
 

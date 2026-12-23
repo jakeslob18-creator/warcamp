@@ -872,6 +872,18 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 ## v0.9.54
 - The rune ring on relics is a little smaller: it no longer touches the card's frame.
 
+## v0.9.55
+- Whips, chains and vines: a real throw (cocked, a loop rolling out, a crack, slack), lying in bends at rest (battle.js whipStep, fx.js drawRope); the Balor's whip no longer restarts with every picture.
+- Arch Mage: a face you can read, and it flies where it likes (eight/folk3.js, units/casters.js soar).
+- Every trait has a picture of its own (data.js G.TRAIT_ART, G.traitIcon): chips in battle and the trait panel.
+- What the near arm holds lies over what the far arm holds, for all units (hyart.js S.hands).
+- Aiming a spell by touch no longer drags the map (scenes.js aimPress).
+- Stage cleared: the next land in full view, your warband on it, a banner and three plates (runend.js stageClearPage, backs.js vista).
+- Goblin sneaks in sackcloth hoods, noses out; orc war paint clear of the eyes; bows with slim limbs and a string that stands clear (eight/folk3.js drawBow, bowString); the troll's tusks in one piece; Snik's winter scarf has an end hanging out.
+- Maps: no fork without a real choice (run.js samePaths, drawMap).
+- Evil Eye line: the eyestalks glide when the ball turns, no more twitching (watcher.js turnAxes).
+- Flavor text under every description, not only in the encyclopedia (ui.js tipOps, drawTip, drawPopup). Bag of Caltrops removed. A pack's name keeps its size when the pack is lifted.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

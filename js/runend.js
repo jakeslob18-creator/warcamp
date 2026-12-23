@@ -166,6 +166,54 @@
     G.button(c, 'Try again', cx - 70, Math.max(286, Math.round(qb + 160)), 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
   };
 
+  // ---------- a stage cleared ----------
+  // Your warband stands at the edge of the next land (js/backs.js), a banner over it says what is won, and three plates what comes of it:
+  // the bigger team, the boss's hoard (only when a Prismatic gem lies in it), the stage ahead. o: { st0, old, next, prism, go }
+  const ribbon = (c, cx, y, w, h, col) => { // a banner of cloth: its ends folded behind and cut to a swallowtail, a gold thread along both edges
+    const [hi, md, lo, dk] = col, X = Math.round(cx - w / 2), T = Math.round(h * 0.78), d = Math.round(h * 0.2), r = (a, b, e, f, k) => { c.fillStyle = k; c.fillRect(Math.round(a), Math.round(b), Math.round(e), Math.round(f)); };
+    for (const s of [-1, 1]) { const x0 = s < 0 ? X - T + 10 : X + w - 10, n = Math.floor(h / 2); for (let i = 0; i < n * 2; i++) { const cut = Math.round((1 - Math.abs(i + 0.5 - n) / n) * h * 0.36), a = s < 0 ? x0 + cut : x0, b = T - cut; r(a - 1, y + d + i, b + 2, 1, '#140a0c'); r(a, y + d + i, b, 1, i < 1 || i > n * 2 - 2 ? '#140a0c' : i === 3 || i === n * 2 - 4 ? '#c8922c' : i < h * 0.3 ? lo : dk); }
+      for (let i = 0; i < d; i++) r(s < 0 ? X + i * (10 / d) : X + w - 10, y + h + i, s < 0 ? 10 - i * (10 / d) : 10 - i * (10 / d), 1, '#1c080a'); }
+    r(X - 1, y - 1, w + 2, h + 2, '#140a0c'); r(X, y, w, h, md); r(X, y, w, Math.max(2, h * 0.16), hi); r(X, y + h * 0.8, w, h * 0.2, lo); r(X, y + 3, w, 1, '#ffd86a'); r(X, y + h - 4, w, 1, '#c8922c'); };
+  const plate = (c, x, y, w, h, title, k) => { G.panel(c, x, y, w, h, '#241a30', '#0f0a14', '#c9a050'); const hh = Math.round(22 * k); c.fillStyle = 'rgba(255,210,58,0.13)'; c.fillRect(x + 4, y + 4, w - 8, hh); c.fillStyle = 'rgba(255,210,58,0.45)'; c.fillRect(x + 4, y + 4 + hh, w - 8, 1); G.txt(c, title, x + w / 2, y + 5 + hh / 2, '#ffd23a', G.fitPx(c, title, w - 16, G.bodyPx('head', 14 * k), true), 'center', true, true); return y + 5 + hh; };
+  // who stands there: the cards you own, the biggest at the back, each kind once and the many-headed ones as a small group
+  function muster(W, H, k, top) {
+    const cards = (RN.s.hand || []).filter((q) => q.kind !== 'spell' && G.UNITS[q.id]).slice(0, 16), F = [];
+    for (const q of cards) { const D = G.UNITS[q.id], key = D.sprite, T = q.tier || 1; let f = null; try { f = G.Art.sprite(key, T).walk[0]; } catch (e) { continue; } if (!f || !f.c) continue; F.push({ key, T, D, w: f.c.width, h: f.ay || f.c.height, f, n: Math.min(3, (G.tierStats ? G.tierStats(D, T).count : D.count) || 1), ph: F.length * 0.37 % 1 }); }
+    F.sort((a, b) => b.h - a.h); const out = [], total = F.reduce((a, q) => a + q.n, 0); let room = Math.max(F.length, Math.min(total, Math.round(W / 34))) - F.length;
+    const side = [[], []]; let sum = [0, 0]; for (const q of F) { const m = 1 + Math.min(room, q.n - 1); room -= m - 1; const s = sum[0] <= sum[1] ? 0 : 1; for (let i = 0; i < m; i++) { side[s].push(Object.assign({}, q, { ph: (q.ph + i * 0.29) % 1 })); sum[s] += Math.min(60, q.w * 0.62); } }
+    // two wings, one each side of the road: tall ones behind, small ones before, spread over the width there is
+    const mid = 104 * k, y0 = H * 0.78, y1 = H * 0.955; for (const s of [0, 1]) { const L = side[s], n = L.length, back = L.slice(0, Math.floor(n / 2)), front = L.slice(Math.floor(n / 2)); [[back, y0, mid * 0.62], [front, y1, mid]].forEach(([R, y, gap], row) => { const wd = W / 2 - gap - 22, m = R.length; R.forEach((q, i) => { const u = (i + 0.5) / m, x = gap + u * wd, z = (i % 2) * 7 * k; out.push(Object.assign(q, { x: W / 2 + (s ? x : -x), y: Math.min(y1, Math.max(y - z - (row ? 0 : (1 - u) * 6), top + Math.min(96 * k, q.h) * 0.94)), sx: s ? -1 : 1, way: 'se' })); }); }); }
+    return out.sort((a, b) => a.y - b.y); }
+  function stand(c, q, t, k) {
+    const E = G.Eight, L = E && E.lives(q.key), fly = q.D.fly && !(L && L.hover), hop = Math.max(0, Math.sin((t * 0.9 + q.ph * 3) * Math.PI)) > 0.55 ? Math.abs(Math.sin(t * 7 + q.ph * 9)) : 0; let e = null;
+    if (E && E.has(q.key)) { const a = t * 1.15 + q.ph, w = Math.round(Math.cos(a * 6.283) * 4) / 4, p = fly ? { fly: 1, W: w, D: Math.abs(w) > 0.9 ? 0 : Math.sin(a * 6.283) > 0 ? 1 : -1, L: 0, unarmed: false } : { idle: 1, ii: Math.floor(((t / ((L && L.loop) || 3) + q.ph) % 1) * ((L && L.idle) || 1)), in: L && L.idle, unarmed: false }; if (!L) p.ii = 0; e = E.frame(q.key, q.T, q.way, p, t || 1); if (e) q.last = e; else e = q.last; }
+    if (!e) { if (E && E.has(q.key)) return; e = q.f; } if (!q.in) q.in = t; const al = Math.min(1, (t - q.in) / 0.35), up = fly ? 16 + Math.sin(t * 2 + q.ph * 6) * 2 : (q.D.structure ? 0 : hop * 5), z = Math.min(1, 96 * k / Math.max(1, q.h)), x = Math.round(q.x), y = Math.round(q.y);
+    c.globalAlpha = 0.34 * al; c.fillStyle = '#0a0610'; const sw = Math.max(5, Math.min(30, q.w * 0.3 * z)); c.beginPath(); c.ellipse(x, y, sw, sw * 0.3, 0, 0, 7); c.fill(); c.globalAlpha = al;
+    c.save(); c.translate(x, y - Math.round(up)); c.scale(q.sx * z, z); const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = z < 1; c.drawImage(e.c, -e.ax, -e.ay); c.imageSmoothingEnabled = sm; c.restore(); c.globalAlpha = 1; }
+  G.stageClearPage = (o) => {
+    const s = RN.s, st = s.stats || {}, B = G.BIOMES, nb = B[o.st0 + 1], newWorld = (o.st0 + 1) % 3 === 0; let t0 = null, men = null, at = '';
+    const facts = [st.wins ? `${st.wins} battle${st.wins === 1 ? '' : 's'} won` : null, st.kills ? `${fmtN(st.kills)} enemies slain` : null, st.time > 59 ? `${fmtT(st.time)} in the field` : null].filter(Boolean).join('  ·  ');
+    return (c, t) => {
+      if (t0 == null) t0 = t; const W = G.W, H = G.H, cx = Math.round(W / 2), k = Math.max(0.9, Math.min(1.35, W / 720, H / 360)), a = t - t0, ease = (d, l = 0.45) => { const u = Math.max(0, Math.min(1, (a - d) / l)); return 1 - (1 - u) ** 3; };
+      const ph = Math.round(118 * k), py = Math.round(Math.max(98 * k, Math.min(H * 0.29, 150)));
+      G.ShopBack.vista(c, o.st0 + 1, t, 0.62); c.fillStyle = 'rgba(12,6,18,0.22)'; c.fillRect(0, 0, W, H); if (at !== W + 'x' + H) { at = W + 'x' + H; men = muster(W, H, k, py + ph); }
+      for (const q of men) stand(c, q, t, k);
+      { const cols = ['#ffd23a', '#ff6a3a', '#3d8bff', '#4cc05a', '#ff7ad8', '#ffffff']; for (let i = 0, n = Math.round(W * H / 5200); i < n; i++) { const y = ((a * (26 + (i * 29) % 34) + (i * 97) % (H + 40)) % (H + 40)) - 20, x = ((i * 137.5) % W) + Math.sin(a * 2 + i) * 12; if (a * 60 < y) continue; c.fillStyle = cols[i % 6]; c.fillRect(x | 0, y | 0, 2 + (i % 2), Math.max(1, Math.round(4 * Math.abs(Math.cos(a * 4 + i))))); } }
+      // the banner
+      const title = `Stage ${B[o.st0].stage} conquered!`, rw = Math.min(W - 150, 470 * k), rh = Math.round(52 * k), ry = Math.round(12 * k - (1 - ease(0)) * 80); ribbon(c, cx, ry, Math.round(rw), rh, ['#c8443a', '#a83028', '#7e2020', '#5a1518']);
+      G.txt(c, title, cx, ry + rh / 2 - 2 * k, '#fff2c0', G.fitPx(c, title, rw - 34, G.bodyPx('head', 32 * k), true, 14), 'center', true, true);
+      const F = G.fitPx(c, facts, W - 60, G.bodyPx('body', 13 * k)); if (facts) { c.globalAlpha = ease(0.25); c.font = `700 ${F}px ${G.FONT}`; const fw = c.measureText(facts).width + 28, fy = Math.round(12 * k) + rh + 10 * k; c.fillStyle = 'rgba(14,8,18,0.72)'; c.fillRect(Math.round(cx - fw / 2), Math.round(fy), Math.round(fw), Math.round(F * 1.5)); G.txt(c, facts, cx, Math.round(fy + F * 0.75), '#ffe9b8', F, 'center'); c.globalAlpha = 1; }
+      // the plates
+      const gap = 12 * k, pw = Math.round(o.prism ? Math.min(190 * k, (W - 28 - gap * 2) / 3.25) : 232 * k), mw = o.prism ? Math.round(pw * 1.25) : 0, full = pw * 2 + gap * (o.prism ? 2 : 6) + mw, lx = Math.round(cx - full / 2), rx = Math.round(cx + full / 2 - pw), big = G.bodyPx('head', 20 * k), body = G.bodyPx('body', 13 * k);
+      const show = (d, fn) => { const e = ease(d); if (e <= 0) return; c.save(); c.globalAlpha = e; c.translate(0, Math.round((1 - e) * 14)); fn(); c.restore(); };
+      show(0.3, () => { const y = plate(c, lx, py, pw, ph, 'Team size', k), my = (y + py + ph) / 2, m = lx + pw / 2, b0 = 31 * k, b1 = 43 * k; G.drawTeamBanner(c, m - pw * 0.27, my - b0 * 0.62, b0, o.old, { col: 'blue', big: true, sway: 0 }); G.drawTeamBanner(c, m + pw * 0.25, my - b1 * 0.66, b1, o.next, { col: 'blue', big: true, sway: Math.sin(t * 1.8) }); G.txt(c, '→', m - pw * 0.03, my + 1, '#ffd23a', G.bodyPx('head', 24 * k), 'center', true); G.hit(lx, py, pw, ph, { info: G.TEAM_TIP ? { status: G.TEAM_TIP } : undefined }); });
+      if (o.prism) show(0.5, () => { const x = lx + pw + gap, y = plate(c, x, py, mw, ph, "The boss's hoard", k), gs = Math.round(46 * k), gx = x + 12 * k, gy = Math.round((y + py + ph) / 2 - gs / 2 + Math.sin(t * 2.4) * 1.5), tx = gx + gs + 10 * k, tw = x + mw - 10 - tx, nm = 'Prismatic Gem', nz = G.fitPx(c, nm, tw, G.bodyPx('head', 15 * k), true), f = G.proseFit(c, 'It evolves a unit of any rarity.', tw, { size: body, h: ph - 30 * k - nz * 1.5 }), h = nz * 1.45 + f.h, ty = Math.round((y + py + ph) / 2 - h / 2);
+        c.save(); c.beginPath(); c.rect(x + 7 * k, y + 1, mw - 14 * k, py + ph - y - 8 * k); c.clip(); rays(c, gx + gs / 2, gy + gs / 2, gs * 0.95, t, '220,170,255'); c.restore(); G.drawGem(c, 'prismatic', gx, gy, gs, t); G.txt(c, nm, tx, ty + nz * 0.55, '#ecdcff', nz, 'left', true, true); G.prose(c, '', tx, ty + nz * 1.45 + f.lh / 2, 0, { fit: f, col: '#f0e8f8' }); G.hit(x, py, mw, ph, { info: { item: { type: 'gem', rarity: 'prismatic' } } }); });
+      show(0.7, () => { const y = plate(c, rx, py, pw, ph, 'Next stage', k), m = rx + pw / 2, nz = G.fitPx(c, nb.name, pw - 18, big, true), sz = G.bodyPx('head', 26 * k), sub = newWorld ? `World ${Math.floor((o.st0 + 1) / 3) + 1} begins` : null, h = sz * 1.1 + nz * 1.3 + (sub ? body * 1.2 : 0); let ty = (y + py + ph - 5 * k) / 2 - h / 2; G.txt(c, nb.stage, m, Math.round(ty + sz * 0.55), '#ffffff', sz, 'center', true, true); ty += sz * 1.1; G.txt(c, nb.name, m, Math.round(ty + nz * 0.65), '#8fe0ff', nz, 'center', true, true); ty += nz * 1.3; if (sub) G.txt(c, sub, m, Math.round(ty + body * 0.65), '#ffcf8a', G.fitPx(c, sub, pw - 16, body), 'center'); });
+      const bw = Math.round(190 * k), bh = Math.round(42 * k); G.button(c, 'March on', cx - Math.round(bw / 2), Math.round(H - bh - 14 * k), bw, bh, '#3d8b4a', o.go, { size: 20 * k });
+    };
+  };
+
   // ---------- the Hall of Fame (a won run) ----------
   // one line after another ticks up, a drumroll while the army's cards shuffle, then the MVP steps out of the light
   G.hallOfFame = () => {

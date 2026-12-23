@@ -333,7 +333,7 @@
   // T1 a half-opened bud, thin and ragged; T2 thicker, an open rose, leaves on its shoulders; T3 a great black-red rose in a crown of thorns, roses grown over shoulders and hip, briars trailing behind it like a cloak.
   // Its habit: the heart in the cage beats, twice and a rest; the rose turns its face about, and its stems creep
   const WHIP = [0, 1, 2, 3].map((t) => t && { kind: 'whip', len: [0, 36, 40, 44][t], segs: 13, width: 2, handle: 1, stiff: 0.3, crackV: 360, lash: true, thorn: ['', '#c8d0a0', '#d8d4a8', '#f0e4b8'][t], tip: t >= 3 ? 'bud' : undefined, tipC: '#d81e3a', colors: { out: '#121a10', a: ['', '#5c9a5a', '#4a8a52', '#3c7a4c'][t], b: ['', '#3a6e42', '#2c5e3c', '#245234'][t] } });
-  const WHIP2 = WHIP.map((w) => w && Object.assign({}, w, { len: Math.round(w.len * 0.78), lash: false, segs: 10, handle: 0, back: true }));
+  const WHIP2 = WHIP.map((w) => w && Object.assign({}, w, { len: Math.round(w.len * 0.78), late: 0.05, segs: 10, back: true }));
   // the roses, set pixel by pixel: petals wound round a dark heart, the big outer ones folded over each other in front, lit from
   // the upper left (h l m d D: light to dark, G g: sepals). They stand up on their stems, so every side shows the same flower. 0: a small one
   const ROSE = [['..llm..', '.lddmd.', 'hlDlmdd', 'lhhlmdd', '.mlhdd.', '.GgmgG.', '...G...'],

@@ -251,10 +251,24 @@ G.FLAVOR.i = {
   scroll: 'Read it twice. The second time, it reads you.',
   muster: 'One blast and someone new shows up for dinner.',
 };
+Object.assign(G.FLAVOR.u, {
+  tempest_mage: 'He asked the sky for a sign. It sent the whole storm.',
+  elf_archmage: 'He stopped touching the ground in his third century.',
+  goblin_pickpockets: 'Your purse got lighter while you read this.',
+  camp_paymaster: 'Counts every coin twice. Pays it once.',
+  orc_bounty_taker: 'Wanted dead or alive. He only reads the first half.',
+  goblin_moneylender: 'Low interest. High interest in your kneecaps.',
+  coin_baron: 'Old money, new blood, same smile.',
+  coinheart_golem: 'It really does have a heart of gold. Please stop asking.',
+});
+for (const [k, v] of Object.entries({ dice: 'They always land on six. Do not ask them why.', pack_unit_elite: 'No goblins with sticks. Snik checked.', pack_spell_elite: 'Hold it to your ear. It holds you to its ear.', pack_relic: 'Somewhere, a tomb is missing something.' })) if (!G.FLAVOR.i[k]) G.FLAVOR.i[k] = v;
 // the line for an encyclopedia entry ({ id, spell } / an item { id, kind }) or a card ({ id, kind }); null when it has none
 const ITEM_KINDS = { relic: 1, gem: 1, pack: 1, scroll: 1, muster: 1 };
 G.flavorOf = (it) => {
-  if (!it || !it.id) return null;
+  if (!it) return null; // (what a tip or a shop shelf hands over: { relic }, { pack }, { item: { type, id | rarity } })
+  if (it.relic) return G.FLAVOR.i[it.relic] || null; if (it.pack) return G.FLAVOR.i['pack_' + it.pack.kind + (it.pack.elite ? '_elite' : it.pack.jumbo ? '_jumbo' : '')] || null;
+  if (it.item) { const q = it.item; return G.FLAVOR.i[q.type === 'gem' ? 'gem_' + q.rarity : q.type === 'relic' ? q.id : q.type] || null; }
+  if (!it.id) return null;
   if (ITEM_KINDS[it.kind]) return G.FLAVOR.i[it.id] || null;
   const spell = it.spell || it.kind === 'spell';
   return (spell ? G.FLAVOR.s[it.id] : G.FLAVOR.u[it.id]) || null;
@@ -265,7 +279,7 @@ G.flavorText = (c, s, cx, y, maxW, o = {}) => {
   if (!s) return y;
   const lines = o.lines || 2, col = o.col || '#d8c8a0', f = G.proseFit(c, s, maxW, { size: G.bodyPx('body', o.size || 10), was: o.min || o.size || 8, lines }), size = f.z; let out = f.L;
   if (out.length > lines) { out = out.slice(0, lines); out[lines - 1] = out[lines - 1].replace(/\s*\S*$/, '') + '\u2026'; }
-  c.font = `italic 600 ${size}px ${G.FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.font = `italic 600 ${size}px ${G.FONT}`; c.textAlign = o.align || 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   const lh = size * 1.2; if (o.dry) return y + out.length * lh;
   out.forEach((l, i) => { const yy = y + i * lh; c.strokeStyle = '#140c10'; c.lineWidth = Math.max(2, size / 3.5); c.strokeText(l, cx, yy); c.fillStyle = col; c.fillText(l, cx, yy); });
   return y + out.length * lh;

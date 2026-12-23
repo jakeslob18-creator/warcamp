@@ -208,9 +208,9 @@
   };
 
   AB.balor_wrath = (api, u, t, tier) => {
-    let tickW = 0, struck = false, landed = false;
+    let tickW = 0, lashT = 0, struck = false, landed = false;
     api.S.play('roar');
-    u.hover = true; u._ropeHide = api.B.time + 2.7; // the held whip is replaced by the lashes
+    u.hover = true;
     api.channel(u, 2.6, (api, u, dt, el) => {
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u));
       if (tgt) u.face = Math.sign(tgt.x - u.x) || u.face;
@@ -229,16 +229,12 @@
         api.S.play('zap'); api.B.shake = Math.max(api.B.shake || 0, 6);
       }
       // fire whip lashes
+      if (el > 0.92 && el < 1.95 && tgt) { lashT -= dt; if (lashT <= 0) { lashT = 0.3; u._lashT = tgt; u._lashN = (u._lashN || 0) + 1; } } // (each crack of it is thrown a little ahead of its blow: js/battle.js whipStep)
       if (el > 1.1 && el < 2.1) {
         tickW -= dt;
         if (tickW <= 0 && tgt) {
           tickW = 0.3; api.S.play('whoosh');
           const ang = Math.atan2(tgt.y - u.y, tgt.x - u.x);
-          { // the fire whip: drawn back over the shoulder, snapped at the target, then let fly
-            const hand = () => (G.Motion ? G.Motion.hand(u, u.x - u.face * 12, u.y - (u.alt || 0) - u.spr.h * 0.66) : [u.x - u.face * 12, u.y - (u.alt || 0) - u.spr.h * 0.66]), tx = tgt.x, ty = tgt.y - 3;
-            api.rope({ s: BALOR_LASH, u, life: 0.5, fade: 0.16, ground: () => u.y + 1, a: hand, pull: 0.42,
-              b: (fr) => { const [hx2, hy2] = hand(); return fr.age < 0.08 ? [hx2 - u.face * 40, hy2 - 34] : fr.age < 0.22 ? [tx, ty] : null; } });
-          }
           const hits = inCone(api, u, u.x, u.y, ang, 80, 0.85);
           for (const v of hits) { api.damage(u, v, u.atk * u.ap * 0.55, { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); } }
           if (tier >= 2) { const far = hits.filter((v) => !api.flying(v) && !v.stunImm).sort((a, b) => api.dist(u, b) - api.dist(u, a))[0]; if (far) { const d = api.dist(u, far) || 1; far.vx = (u.x - far.x) / d * 140; far.vy = (u.y - far.y) / d * 80; } }
@@ -812,9 +808,8 @@
   // Lightning sword in the near hand, the FIRE WHIP in the far hand (far arm behind the torso). The whip itself is a
   // physics rope (battle.js rope section) anchored to the far fist through frame.ropes.
   // ======================================================================================
-  const BALOR_WHIP = { kind: 'whip', len: Math.round(124 * G.artScale('dm_balor', 1)), segs: 20, back: true, width: 3, handle: 1, stiff: 0.34, crackV: 340, embers: 5, lash: true,
-    colors: { out: '#3a0a04', a: '#ffe070', b: '#ff8a20' }, glow: '#ff5a10' };
-  const BALOR_LASH = Object.assign({}, BALOR_WHIP, { len: Math.round(136 * G.artScale('dm_balor', 1)), segs: 20, back: true, handle: 0, crackV: 300, lash: false });
+  const BALOR_WHIP = { kind: 'whip', len: Math.round(124 * G.artScale('dm_balor', 1)), segs: 24, back: true, width: 3, embers: 5, lash: true, live: 1,
+    colors: { out: '#3a0a04', a: '#ffe070', b: '#ff8a20' }, heat: ['#fff4c0', '#ffd450', '#ff9a26', '#f0601a', '#c83410'], glow: '#ff5a10' };
   // ---------------------------------------------------------------------------------------------------------------
   // BALOR (v5, built from scratch): a sculpted magma demon lord. Instead of flat shapes, the body is modelled as lit
   // 3D volumes (capsules and ellipsoids written into a depth / normal buffer), shaded with a top-left key light and a

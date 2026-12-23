@@ -141,13 +141,28 @@
     const ax = from ? u.x - from.x : home, ay = from ? u.y - from.y : 0, d = Math.hypot(ax, ay) || 1, D = 58;
     api.FX.smoke(u.x, u.y - u.alt - 6); api.FX.sparkle(u.x, u.y - u.alt - u.spr.h * 0.5, '#c8a8ff', 8);
     u.x = Math.max(X0, Math.min(X1, u.x + (ax / d) * D * 0.7 + home * D * 0.5)); u.y = Math.max(Y0, Math.min(Y1, u.y + (ay / d) * D * 0.5));
-    u.invis = T >= 3 ? 3.5 : T >= 2 ? 3 : 2.5; u.blinkCD = 10; api.S.play('whoosh');
+    u.invis = T >= 3 ? 3.5 : T >= 2 ? 3 : 2.5; u.blinkCD = 10; api.S.play('whoosh'); if (u._soar) { u._soar.on = false; u._soar.t = 1; }
     for (const v of api.enemies(u)) if (v.tgt === u) { v.tgt = null; v.retarget = 0; }
     api.FX.sparkle(u.x, u.y - u.alt - u.spr.h * 0.5, '#c8a8ff', 8); api.text(u.x, u.y - u.alt - u.spr.h - 8, 'Blink', '#d8c8ff', 0.9);
+  }
+  // ---------- ...and he flies as he pleases: up and across the field in a high curve to a place he likes better (out of the melee's way,
+  // his foes in range), casting all the while, then he sinks and hangs there a moment. Whoever closes in on him sends him off at once ----------
+  function soar(api, u, dt) {
+    const F = u._soar || (u._soar = { t: 0.8 + Math.random() * 0.8, on: false, bob: Math.random() * 6 }), free = !(u.stun > 0) && !u.held && !u.snatch && !(u.grounded > 0) && !(u.z > 3); F.bob += dt;
+    if (!free) { F.on = false; F.t = Math.max(F.t, 0.4); u.flyAlt = 0; return; }
+    const foes = api.enemies(u).filter((v) => v.alive && !v.gone), tg = u.tgt && u.tgt.alive ? u.tgt : foes[0]; if (!tg) { u.flyAlt = 22 + 3 * Math.sin(F.bob * 1.3); return; }
+    const near = foes.filter((v) => !v.def.ranged), risk = (x, y) => { let d = 999; for (const v of near) d = Math.min(d, Math.hypot(v.x - x, v.y - y) - v.rad - v.range); return d; };
+    if (!F.on) { F.t -= dt; u.flyAlt = 21 + 3.5 * Math.sin(F.bob * 1.3); if (F.t > 0.15 && risk(u.x, u.y) < 12) F.t = 0.15; if (F.t > 0 || u.channel) return;
+      const [X0, X1, Y0, Y1] = bounds(api); let best = null; for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, r = 45 + Math.random() * 85, x = Math.max(X0 + 6, Math.min(X1 - 6, u.x + Math.cos(a) * r)), y = Math.max(Y0 + 6, Math.min(Y1 - 4, u.y + Math.sin(a) * r * 0.75)), go = Math.hypot(x - u.x, y - u.y), dt2 = Math.hypot(x - tg.x, y - tg.y), s = Math.min(70, risk(x, y)) * 1.1 - Math.abs(dt2 - u.range * 0.72) * 0.7 - (dt2 > u.range + tg.rad ? 60 : 0) + Math.min(60, go) * 0.35 + Math.random() * 22; if (!best || s > best[0]) best = [s, x, y, go]; }
+      if (best[3] < 24) { F.t = 0.5; return; } const side = Math.random() < 0.5 ? -1 : 1; Object.assign(F, { on: true, p: 0, x0: u.x, y0: u.y, x1: best[1], y1: best[2], D: Math.max(0.5, best[3] / 88), cx: (u.x + best[1]) / 2 - (best[2] - u.y) * 0.32 * side, cy: Math.max(Y0, Math.min(Y1, (u.y + best[2]) / 2 + (best[1] - u.x) * 0.2 * side)) }); api.FX.sparkle(u.x, u.y - u.alt, '#c8a8ff', 5); api.S.play('swish', { vol: 0.35 }); }
+    F.p = Math.min(1, F.p + dt / F.D); const p = F.p, e = p * p * (3 - 2 * p), q = 1 - e, x = q * q * F.x0 + 2 * q * e * F.cx + e * e * F.x1, y = q * q * F.y0 + 2 * q * e * F.cy + e * e * F.y1; u.x = x; u.y = y; u.vx = u.vy = 0; u.flyAlt = 24 + 17 * Math.sin(Math.PI * Math.min(1, p * 1.15)); u.moving = true;
+    if (Math.random() < dt * 26) api.FX.mote(u.x + (Math.random() - 0.5) * 7, u.y, u.alt + Math.random() * 5, Math.random() < 0.6 ? '#c8a8ff' : '#f0e6ff', 0.5 + Math.random() * 0.4);
+    if (p >= 1) { F.on = false; F.t = 1.5 + Math.random() * 1.7; }
   }
   PS.elf_archblink = {
     onStart: (api, u) => { u.blinkCD = 2; },
     onTick: (api, u, dt) => {
+      soar(api, u, dt);
       if (u.blinkCD > 0) { u.blinkCD -= dt; return; }
       if (u.stun > 0 || u.held || u.snatch || u.channel || u.invis > 0) return;
       const thr = api.enemies(u).find((v) => v.alive && !v.gone && !v.def.ranged && api.dist(u, v) < 24 + u.rad + v.rad && (v.tgt === u || api.dist(u, v) < 16 + u.rad + v.rad));

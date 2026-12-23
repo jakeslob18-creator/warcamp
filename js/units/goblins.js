@@ -569,16 +569,13 @@
       armGear(G, side, sx, sy, ex, ey, hx, hy) { if (G.T >= 3) gear.bracer(G, ex, ey, hx, hy, C.leatherD, true); },
       weapon: () => 'sling' },
 
-    // ===== GOBLIN SNEAKS: dark rags + scarf → hood, cloak, twin daggers → black studded leather, skull mask, venom blades =====
+    // ===== GOBLIN SNEAKS: a sack hood and rags -> a leather hood, a torn cloak, twin shanks -> a hood edged with fur, a better cloak, venom blades (js/eight/folk2.js paints them) =====
     goblin_sneak: { H: 18, headK: 1.36, legK: 0.84, build: 0.82, species: 'gob', skin: '#5c9634', lean: 1.2, seed: 47,
-      face: (T) => ({ eye: T >= 3 ? '#c070ff' : '#ff5a3a', droop: 0.3 }),
-      legCol: () => '#2a2632', boot: (T) => (T >= 2 ? '#1c1820' : null), sleeve: (T, side) => (side === 'back' ? '#221e2a' : '#2e2a38'),
-      back(G) { if (G.T >= 2) gear.cape(G, G.T >= 3 ? '#1a1622' : '#2a2434'); },
-      torso(G) { if (G.T === 1) { gear.rags(G, '#2e2a38'); gear.belt(G, '#1c1820'); } else { gear.vest(G, G.T >= 3 ? '#1e1a26' : '#2a2632', G.T >= 3); gear.belt(G, '#141018', G.T >= 3 ? C.steel : null); } },
-      headGear(G) { const { P, hx, hy, hr, u } = G;
-        if (G.T === 1) P.r(hx + hr * 0.05, hy + hr * 0.3, hr * 1.2, hr * 0.5, '#3a3444');
-        else helm.hood(G, G.T >= 3 ? '#16121c' : '#26222e', G.T >= 3 ? null : '#3a3444');
-        if (G.T >= 3) { P.r(hx + hr * 0.1, hy + hr * 0.15, hr * 1.1, hr * 0.7, C.bone); P.px(hx + hr * 0.4, hy + hr * 0.35, C.ink); P.px(hx + hr * 0.8, hy + hr * 0.35, C.ink); } }, // (the eye itself is repainted over the hood after this)
+      face: () => ({ eye: '#ffe24a', droop: 0.3 }),
+      legCol: (T) => (T >= 3 ? '#5a4a2c' : T === 2 ? '#7a6638' : null), boot: (T) => (T >= 3 ? C.leatherD : null), sleeve: (T) => (T >= 3 ? '#7a6a3c' : T === 2 ? '#94804a' : null),
+      back(G) { if (G.T >= 2) gear.cape(G, G.T >= 3 ? '#46602c' : '#66703a'); },
+      torso(G) { if (G.T === 1) { gear.rags(G, '#8a7440'); gear.belt(G, C.rope); } else { gear.vest(G, G.T >= 3 ? '#6e4526' : '#7a5632', false); gear.belt(G, G.T >= 3 ? C.leatherD : C.rope, G.T >= 3 ? C.iron : null); } },
+      headGear(G) { helm.hood(G, ['#a08850', '#7a5230', '#91442a'][G.T - 1], null); },
       after(G) { if (G.T >= 3 && !G.pose.unarmed) { const { P, hand, u } = G; P.px(hand[0] + 2 * u, hand[1] + 1.6 * u, '#7dff6a'); } },
       backHold(G) { if (G.T >= 3 && !G.pose.unarmed) G.P.px(G.bhand[0] + 1.5 * G.u, G.bhand[1] + 1.8 * G.u, '#7dff6a'); },
       weapon: () => 'shank', weapon2: (T) => (T >= 2 ? 'shank' : null) },
