@@ -821,10 +821,10 @@
       body(c) {
         const cx = G.W / 2;
         G.txt(c, `Setting sail for ${nb.stage} · ${nb.name}`, cx, 26, '#fff4d0', 16, 'center', true, true);
-        if (!revealed) { G.txt(c, 'The crossing takes a day and a night...', cx, 46, '#d8e8f0', 11, 'center'); G.hit(0, 0, G.W, G.H, { click: () => { t0 = Math.max(t0, 3.4); } }); return; }
+        if (!revealed) { G.txt(c, 'The crossing takes a day and a night...', cx, 46, '#d8e8f0', G.bodyPx(), 'center'); G.hit(0, 0, G.W, G.H, { click: () => { t0 = Math.max(t0, 3.4); } }); return; }
         const [a, b2, btn] = EVTXT[kind] || EVTXT.fishing, k = clamp((t0 - 3.4) * 3, 0, 1);
         c.save(); c.globalAlpha = k; G.panel(c, cx - 210, 52, 420, 54, 'rgba(20,14,24,0.85)');
-        G.txt(c, a, cx, 72, kind === 'pirates' ? '#ff8a6a' : kind === 'merfolk' ? '#9ad8ff' : '#ffe08a', 18, 'center', true, true); G.txt(c, b2, cx, 94, '#e8e0f0', 11, 'center'); c.restore();
+        G.txt(c, a, cx, 72, kind === 'pirates' ? '#ff8a6a' : kind === 'merfolk' ? '#9ad8ff' : '#ffe08a', 18, 'center', true, true); G.txt(c, b2, cx, 93, '#e8e0f0', G.fitPx(c, b2, 400, G.bodyPx()), 'center'); c.restore();
         if (t0 > 3.8) G.button(c, btn, cx - 70, G.H - 60, 140, 32, kind === 'fishing' ? '#3a7ab0' : '#b0402a', go, { size: 14 });
       },
     };
@@ -1127,7 +1127,7 @@
         const a = clamp((t - 0.42) / 0.3, 0, 1) * (1 - shut) * (1 - shut);
         if (a > 0) { const F = fit(c), lh = F.z * 1.32; c.globalAlpha = a; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${F.z}px ${G.FONT_H}`; F.L.forEach((l, i) => { c.save(); c.translate(cx + Math.sin(i * 2.3 + pid) * 3, cy + (i - (F.L.length - 1) / 2) * lh); c.rotate(Math.sin(i * 1.7 + pid * 2) * 0.011 - 0.006); c.fillStyle = 'rgba(255,240,200,0.5)'; c.fillText(l, 0.5, 1); c.fillStyle = '#3a2216'; c.fillText(l, 0, 0); c.restore(); }); }
         c.restore();
-        if (t > 0.9 && !shut) { c.save(); c.globalAlpha = Math.min(1, (t - 0.9) * 3) * 0.9; G.txt(c, 'Tap to put it away', cx, cy + NH + 26, '#e8e0f0', 11, 'center'); c.restore(); }
+        if (t > 0.9 && !shut) { c.save(); c.globalAlpha = Math.min(1, (t - 0.9) * 3) * 0.9; G.txt(c, 'Tap to put it away', cx, cy + NH + 26, '#e8e0f0', G.bodyPx(), 'center'); c.restore(); }
       } };
     G.overlay = o; G.Sfx.play('leaves'); return o;
   }
@@ -1221,9 +1221,9 @@
         c.fillStyle = '#1a1220'; c.fillRect(0, by - 4, G.W, G.H - by + 4);
         G.txt(c, `Fishing · cast ${Math.min(3, v.casts + (cast ? 1 : 0))} of 3`, 12, by + 10, '#ffe08a', 12, 'left', true, true);
         v.haul.forEach((h, i) => catchBox(c, h, 10 + i * 154, by + 20, 148, 44, time));
-        if (last && last.t < 2.2) { const a = Math.min(1, (2.2 - last.t) * 2), r = last.r; c.save(); c.globalAlpha = a; G.txt(c, r.name + '!', cx, FH * z * 0.42 - last.t * 10, r.id === 'boots' || r.id === 'kelp' ? '#c8c0b0' : '#ffe08a', 18, 'center', true, true); G.txt(c, r.desc || '', cx, FH * z * 0.42 + 18 - last.t * 10, '#e8e0f0', 10, 'center'); c.restore(); }
+        if (last && last.t < 2.2) { const a = Math.min(1, (2.2 - last.t) * 2), r = last.r; c.save(); c.globalAlpha = a; G.txt(c, r.name + '!', cx, FH * z * 0.42 - last.t * 10, r.id === 'boots' || r.id === 'kelp' ? '#c8c0b0' : '#ffe08a', 18, 'center', true, true); G.txt(c, r.desc || '', cx, FH * z * 0.42 + 19 - last.t * 10, '#e8e0f0', G.fitPx(c, r.desc || '', G.W - 24, G.bodyPx('body', 10)), 'center'); c.restore(); }
         if (cast && cast.phase === 'turtle') { const sc = 1 + Math.max(0, 0.3 - cast.t) * 2; c.save(); c.translate(cx, FH * z * 0.3); c.scale(sc, sc); G.txt(c, 'DRAGON TURTLE!', 0, 0, '#ff6a4a', 26, 'center', true, true); c.restore();
-          G.txt(c, 'It hauls itself onto the deck. Fight it!', cx, FH * z * 0.3 + 24, '#ffd8a0', 12, 'center');
+          G.txt(c, 'It hauls itself onto the deck. Fight it!', cx, FH * z * 0.3 + 24, '#ffd8a0', G.bodyPx('body', 12), 'center');
           if (cast.t > 0.8) G.button(c, 'Fight!', G.W - 150, by + 8, 130, 30, '#b0402a', () => { G.go(G.BattleScene('turtle')); }, { size: 14 }); return; }
         if (done) G.button(c, 'Make landfall', G.W - 160, by + 8, 140, 30, '#3d8b4a', () => { v.step = 'loot'; v.fought = 'fishing'; v.won = true; RNr.save(); G.go(G.SeaLootScene()); }, { size: 13 });
         else if (!cast) G.button(c, v.casts ? 'Cast again' : 'Cast a line', G.W - 160, by + 8, 140, 30, '#3a7ab0', begin, { size: 13 });
@@ -1249,19 +1249,19 @@
       },
       body(c, t) {
         const cx = G.W / 2;
-        G.txt(c, title, cx, 24, won ? '#ffd23a' : '#ff9a7a', 20, 'center', true, true); G.txt(c, sub, cx, 44, '#e8d8b8', 11, 'center');
+        G.txt(c, title, cx, 24, won ? '#ffd23a' : '#ff9a7a', 20, 'center', true, true); G.txt(c, sub, cx, 44, '#e8d8b8', G.fitPx(c, sub, G.W - 24, G.bodyPx()), 'center');
         let y = 58;
         if (kind === 'fishing') { // the haul, item by item
           const hl = v.haul || [], tot = hl.reduce((a, h) => a + (h.gold || 0), 0);
           hl.forEach((h, i) => catchBox(c, h, cx - (hl.length * 156 - 6) / 2 + i * 156, y, 150, 46, t));
           if (!hl.length) G.txt(c, 'Not a nibble.', cx, y + 22, '#c8c0d0', 12, 'center');
           y += 56; if (tot) { const s1 = `+$${tot} in all`; c.font = `700 13px ${G.FONT_H}`; const tw = c.measureText(s1).width, x0 = Math.round(cx - (tw + 26) / 2); c.drawImage(G.icons.coin, x0, y, 20, 20); G.txt(c, s1, x0 + 26, y + 11, '#ffd23a', 13, 'left', true, true); y += 30; } // (coin and sum centred together)
-          if (fishCard && !fishTook) { G.txt(c, 'The drowned recruit wants to join you:', cx, y, '#e0d8ea', 11, 'center'); const x = cx - 36; G.drawCardFx(c, fishCard, x, y + 12, 72, 100, { time: t });
+          if (fishCard && !fishTook) { G.txt(c, 'The drowned recruit wants to join you:', cx, y, '#e0d8ea', G.bodyPx(), 'center'); const x = cx - 36; G.drawCardFx(c, fishCard, x, y + 12, 72, 100, { time: t });
             G.hit(x, y + 12, 72, 100, { info: fishCard }); G.button(c, 'Take', x + 6, y + 116, 60, 22, '#3d8b4a', () => { const r = RNr.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 12 }); }
         } else if (!won) {
           G.panel(c, cx - 160, y, 320, 50, '#1a1220'); c.drawImage(G.icons.skull || G.icons.coin, cx - 150, y + 9, 32, 32);
           G.txt(c, L.lost ? `-$${L.lost}` : 'Nothing lost', cx - 108, y + 19, L.lost ? '#ff7a6a' : '#c8c0d0', 18, 'left', true, true); G.txt(c, L.lines[0] ? L.lines[0][0] : '', cx - 108, y + 37, '#cfc6d8', 9, 'left');
-          if ((v.haul || []).length) G.txt(c, `You keep the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''}).`, cx, y + 70, '#e0d8ea', 11, 'center');
+          if ((v.haul || []).length) G.txt(c, `You keep the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''}).`, cx, y + 69, '#e0d8ea', G.bodyPx(), 'center');
           if (fishCard && !fishTook) { const x = cx - 36, yy = y + 84; G.drawCardFx(c, fishCard, x, yy, 72, 100, { time: t }); G.hit(x, yy, 72, 100, { info: fishCard });
             G.button(c, 'Take', x + 6, yy + 106, 60, 22, '#3d8b4a', () => { const r = RNr.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 12 }); }
         } else {
@@ -1272,8 +1272,8 @@
           items.forEach((it, i) => { const x = x0 + bw + 8 + wd.slice(0, i).reduce((a, q) => a + q + 8, 0), w = wd[i]; G.panel(c, x, y, w, 50, '#1a1220');
             if (it.relic) { const R = G.RELICS[it.relic]; c.drawImage(G.icons[R.icon], x + 8, y + 9, 32, 32); G.txt(c, R.name, x + 48, y + 19, '#ffc531', 12, 'left', true); G.txt(c, 'Relic', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, w, 50, { info: { relic: it.relic } }); }
             else { c.drawImage(G.gemIcon[it.gem], x + 8, y + 9, 32, 32); G.txt(c, `${G.RAR[it.gem].name} Gem`, x + 48, y + 19, G.RAR[it.gem].color, 12, 'left', true); G.txt(c, 'Evolves a card', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
-          if ((v.haul || []).length && kind === 'turtle') G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 60, '#cfe4ff', 10, 'center');
-          if (!took) { G.txt(c, kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, 134, '#e0d8ea', 12, 'center');
+          if ((v.haul || []).length && kind === 'turtle') G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 60, '#cfe4ff', G.bodyPx('note', 10), 'center');
+          if (!took) { G.txt(c, kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, 134, '#e0d8ea', G.bodyPx('body', 12), 'center');
             L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = 150; G.drawCardFx(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
               G.hit(x, yy, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
               if (pick === cd) G.button(c, 'Take', x + 6, yy + 106, 60, 22, '#3d8b4a', () => { const r = RNr.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); took = true; L.cards = []; RNr.save(); }, { size: 12 }); }); }

@@ -76,7 +76,7 @@ G.unitRules = (def) => {
 G.unitInfo = (c, card, w, o = {}) => {
   const cmds = []; let y = 0; const add = (h, fn) => { const yy = y; cmds.push((x0, y0) => fn(x0, y0 + yy)); y += h; };
   const def = G.cardDef(card), spell = card.kind === 'spell', rar = G.RAR[def.rarity], tier = card.tier || 1, big = !!o.big;
-  const S = (n) => (big ? Math.round(n * 1.15) : n);
+  const S = (n) => (big ? Math.round(n * 1.15) : n), BZ = o.z || G.bodyPx('body', S(10.5)), LB = BZ * 1.2, UZ = o.z2 || G.bodyPx('body', S(9.5)), UB = UZ * 1.2, NZ = Math.min(BZ, G.bodyPx('note', S(9))); // BZ: the size of all it says (js/pixfont.js G.bodyPx), LB: its line; UZ, UB: its rules and upgrades (smaller only where the room runs out: o.fit); NZ: small print
   const name = !spell && G.unitName ? G.unitName(def, tier) : def.name;
   // header: name + tier pips
   add(S(18), (x, yy) => {
@@ -132,44 +132,45 @@ G.unitInfo = (c, card, w, o = {}) => {
     const tags = [def.hybrid ? 'Melee + Ranged' : def.ranged ? 'Ranged' : 'Melee', def.fly && 'Flies', def.rogue && 'Stealth', def.heavy && 'Heavy', (def.dmgType || def.element) && (def.dmgType || def.element)[0].toUpperCase() + (def.dmgType || def.element).slice(1), def.lifesteal && 'Lifesteal', def.regen && 'Regenerates', def.revive && 'Revives', def.transform && 'Shapeshifts', def.infect && 'Infects', def.druid && 'Druid'].filter(Boolean);
     add(S(16), (x, yy) => G.txt(c, tags.join('  ·  '), x + 2, yy + S(8), '#a8b8d8', S(9.5), 'left', false));
     // special rules a card has beyond its ability (infection, on-hit effects, death bursts): spelled out so the card says it all
-    for (const rl of G.unitRules ? G.unitRules(def, tier) : []) { const rL = wrapLines(c, rl, w - 4, S(9.5));
-      add(rL.length * S(12) + S(4), (x, yy) => rL.forEach((l, i) => G.txt(c, l, x + 2, yy + S(7) + i * S(12), '#b8e0a0', S(9.5), 'left', false))); }
-    if (G.shieldBlocks && G.shieldBlocks(def, tier)) { const sl = wrapLines(c, `Shield: blocks ${Math.round(G.SHIELD_BLOCK * 100)}% of ranged damage while not attacking.`, w - 4, S(9.5));
-      add(sl.length * S(12) + S(4), (x, yy) => sl.forEach((l, i) => G.txt(c, l, x + 2, yy + S(7) + i * S(12), '#c8d4ec', S(9.5), 'left', false))); }
+    for (const rl of G.unitRules ? G.unitRules(def, tier) : []) { const rL = wrapLines(c, rl, w - 4, UZ);
+      add(rL.length * UB + S(4), (x, yy) => rL.forEach((l, i) => G.txt(c, l, x + 2, yy + UB * 0.55 + i * UB, '#b8e0a0', UZ, 'left', false))); }
+    if (G.shieldBlocks && G.shieldBlocks(def, tier)) { const sl = wrapLines(c, `Shield: blocks ${Math.round(G.SHIELD_BLOCK * 100)}% of ranged damage while not attacking.`, w - 4, UZ);
+      add(sl.length * UB + S(4), (x, yy) => sl.forEach((l, i) => G.txt(c, l, x + 2, yy + UB * 0.55 + i * UB, '#c8d4ec', UZ, 'left', false))); }
   }
   // ability / description panel
   const ab = spell ? { name: 'Effect', desc: G.spellText ? G.spellText(def, tier) : def.desc } : def.ability;
   if (ab) {
-    const lines = wrapLines(c, ab.desc, w - 14, S(10.5)), ups = !spell && ab.up ? ab.up.slice(0, tier - 1) : [];
-    const upLines = ups.map((u) => wrapLines(c, u.replace(/^T(\d):\s*/, 'Tier $1: '), w - 22, S(9.5)));
-    const nUp = upLines.reduce((a, l) => a + l.length, 0), hh = S(18) + lines.length * S(13) + nUp * S(12) + (spell ? S(13) : 0) + 6;
+    const lines = wrapLines(c, ab.desc, w - 14, BZ), ups = !spell && ab.up ? ab.up.slice(0, tier - 1) : [];
+    const upLines = ups.map((u) => wrapLines(c, u.replace(/^T(\d):\s*/, 'Tier $1: '), w - 22, UZ)), cast = spell ? wrapLines(c, 'Cast once per battle: tap it, then tap the field.', w - 14, NZ) : [];
+    const nUp = upLines.reduce((a, l) => a + l.length, 0), hh = S(17) + lines.length * LB + nUp * UB + cast.length * NZ * 1.25 + 6;
     add(hh + 4, (x, yy) => { inset(c, x, yy, w, hh, 'rgba(154,208,255,0.35)');
       G.txt(c, ab.name, x + 7, yy + S(10), '#9ad0ff', S(12), 'left', true, true);
       if (tier > 1) chip(c, tier === 3 ? 'III' : 'II', x + w - 26, yy + 3, '#ffd23a', 'rgba(60,40,0,0.85)', S(9));
-      let ly = yy + S(23); for (const l of lines) { G.txt(c, l, x + 7, ly, '#f0e6d6', S(10.5), 'left', true); ly += S(13); }
-      for (const ul of upLines) { c.fillStyle = '#ffd23a'; c.fillRect(x + 8, ly - 2, 3, 3); for (const l of ul) { G.txt(c, l, x + 15, ly, '#bfe3ff', S(9.5), 'left', true); ly += S(12); } }
-      if (spell) G.txt(c, 'Cast once per battle: tap it, then tap the field.', x + 7, ly, '#9a90a8', S(9), 'left', false); });
+      let ly = yy + S(17) + LB * 0.5; for (const l of lines) { G.txt(c, l, x + 7, ly, '#f0e6d6', BZ, 'left', true); ly += LB; }
+      for (const ul of upLines) { c.fillStyle = '#ffd23a'; c.fillRect(x + 8, ly - 2, 3, 3); for (const l of ul) { G.txt(c, l, x + 15, ly, '#bfe3ff', UZ, 'left', true); ly += UB; } }
+      for (const l of cast) { G.txt(c, l, x + 7, ly, '#9a90a8', NZ, 'left', false); ly += NZ * 1.25; } });
   }
   // evolve panel (only when buying/taking would upgrade a copy you own, or a gem preview)
   const ev = o.evolve === undefined ? G.evolveTarget(card) : o.evolve;
   if (ev && spell && G.spellLabel) { // a copy of a spell you hold: what the next tier does
-    const t0 = ev.tier || 1, a0 = G.spellLabel(def, t0), a1 = G.spellLabel(def, t0 + 1), L = wrapLines(c, G.spellText(def, t0 + 1), w - 14, S(9.5)), hh = S(42) + L.length * S(12);
+    const t0 = ev.tier || 1, a0 = G.spellLabel(def, t0), a1 = G.spellLabel(def, t0 + 1), L = wrapLines(c, G.spellText(def, t0 + 1), w - 14, UZ), hh = S(36) + L.length * UB + 4;
     add(hh + 4, (x, yy) => { inset(c, x, yy, w, hh, 'rgba(125,255,138,0.55)');
       G.txt(c, `EVOLVES YOUR COPY · TIER ${t0} → ${t0 + 1}`, x + 7, yy + S(10), '#7dff8a', S(10.5), 'left', true, true);
       c.font = `700 ${S(12)}px ${G.FONT}`; const p0 = `${a0}  →  `, w0 = c.measureText(p0).width; G.txt(c, p0, x + 7, yy + S(26), '#b8b0c8', S(12), 'left', true); G.txt(c, a1, x + 7 + w0, yy + S(26), '#7dff8a', S(12), 'left', true);
-      let ly = yy + S(41); for (const l of L) { G.txt(c, l, x + 7, ly, '#c8f0ff', S(9.5), 'left', true); ly += S(12); } });
+      let ly = yy + S(35) + UB * 0.5; for (const l of L) { G.txt(c, l, x + 7, ly, '#c8f0ff', UZ, 'left', true); ly += UB; } });
   }
   if (ev && !spell) {
     const d2 = G.UNITS[ev.id], t0 = ev.tier || 1, a = G.tierStats(d2, t0), b = G.tierStats(d2, t0 + 1), up = d2.ability && d2.ability.up && d2.ability.up[t0 - 1];
-    const upL = up ? wrapLines(c, '\u2726 ' + (d2.ability.name || 'Ability') + ': ' + up.replace(/^T\d:\s*/, ''), w - 14, S(9.5)) : [], hh = S(46) + (upL.length ? S(6) : 0) + upL.length * S(12);
+    const upL = up ? wrapLines(c, '\u2726 ' + (d2.ability.name || 'Ability') + ': ' + up.replace(/^T\d:\s*/, ''), w - 14, UZ) : [], hh = S(46) + (upL.length ? S(7) : 0) + upL.length * UB;
     add(hh + 4, (x, yy) => { inset(c, x, yy, w, hh, 'rgba(125,255,138,0.55)');
       G.txt(c, `EVOLVES YOUR COPY · TIER ${t0} → ${t0 + 1}`, x + 7, yy + S(10), '#7dff8a', S(10.5), 'left', true, true);
       const rows = [['ATK', Math.round(a.atk), Math.round(b.atk)], ['ARM', a.armor, b.armor], ['HP', a.hp, b.hp], ['×', a.count, b.count]]; { const k0 = G.costAt(d2, t0), k1 = G.costAt(d2, t0 + 1); if (k1 !== k0) rows.push(['TEAM', k0, k1]); } const cw2 = w / rows.length; // (a legendary takes more of the team with each tier)
       rows.forEach(([k, v0, v1], i) => { const cx = x + cw2 * i + cw2 / 2; G.txt(c, k === 'ARM' ? 'ARMOR' : k === '×' ? 'UNITS' : k === 'TEAM' ? 'TEAM SIZE' : k, cx, yy + S(24), '#8a8098', S(8), 'center', false);
         c.font = `700 ${S(12)}px ${G.FONT}`; const a1 = `${v0} → `, w1 = c.measureText(a1).width, w2 = c.measureText(String(v1)).width, sx = cx - (w1 + w2) / 2;
         G.txt(c, a1, sx, yy + S(37), '#b8b0c8', S(12), 'left', true); G.txt(c, String(v1), sx + w1, yy + S(37), k === 'TEAM' ? '#9ac0ff' : v1 > v0 ? '#7dff8a' : '#fff', S(12), 'left', true); });
-      let ly = yy + S(56); if (upL.length) { c.fillStyle = 'rgba(125,255,138,0.25)'; c.fillRect(x + 7, yy + S(46), w - 14, 1); } for (const l of upL) { G.txt(c, l, x + 7, ly, '#c8f0ff', S(9.5), 'left', true); ly += S(12); } });
+      let ly = yy + S(48) + UB * 0.5; if (upL.length) { c.fillStyle = 'rgba(125,255,138,0.25)'; c.fillRect(x + 7, yy + S(46), w - 14, 1); } for (const l of upL) { G.txt(c, l, x + 7, ly, '#c8f0ff', UZ, 'left', true); ly += UB; } });
   } else if (!spell && def.rarity === 'mythic') add(S(14), (x, yy) => G.txt(c, 'Mythic: unique, cannot evolve.', x + 2, yy + S(7), '#ff7a8a', S(9.5), 'left', false));
+  if (o.fit && y > o.fit) { const uz = G.bodyDown(UZ), bz = G.bodyDown(BZ), down = uz > G.bodyMin(S(9.5)) - 0.01 ? { z: BZ, z2: uz } : bz > G.bodyMin(S(9.5)) - 0.01 ? { z: bz, z2: UZ } : null; if (down) return G.unitInfo(c, card, w, Object.assign({}, o, down)); } // (more to say than the room holds: a step smaller, never under what it was)
   return { h: y, draw: (x, y0) => cmds.forEach((f) => f(x, y0)) };
 };
 
@@ -227,22 +228,22 @@ const beside = (r, W, H) => { const right = r.x + r.w + 12, left = r.x - 12 - W,
   if (r.y + r.h + 32 + H <= G.H - 4) return [mx, r.y + r.h + 32]; if (r.y - 10 - H >= 4) return [mx, r.y - 10 - H];
   return [right + W - G.W < -left ? right : left, my]; };
 function tipOps(c, info, w) {
-  const ops = []; let y = 0;
-  const T = (s, col, size, head, dx = 0) => { ops.push([s, dx, y, col, size, head]); y += size * 1.3; };
-  const W = (s, col, size = 10) => { c.font = `700 ${size}px ${G.FONT}`; let line = ''; for (const wd of String(s).split(' ')) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > w && line) { T(line, col, size); line = wd; } else line = t; } if (line) T(line, col, size); };
-  if (info.trait) { const tr = info.trait, D = G.TRAITS && G.TRAITS[tr.id]; T(tr.name, '#ffd23a', 13, true); T(`${tr.kind === 'species' ? 'Species' : 'Class'} trait · fielded ${tr.count}`, '#b8d0ff', 10); if (D && D.about) W(D.about, '#d8cce0');
+  const ops = [], B = G.bodyPx('body'), N = G.bodyPx('note'), HD = G.bodyPx('head'); let y = 0; // (B: what it says, N: the line under its name, HD: the name)
+  const T = (s, col, size, head, dx = 0) => { if (head) size = G.fitPx(c, s, w, size, true, 11); if (ops.length) y += size * 0.06; ops.push([s, dx, y, col, size, head]); y += size * 1.22; };
+  const W = (s, col, size = B) => { c.font = `700 ${size}px ${G.FONT}`; let line = ''; for (const wd of String(s).split(' ')) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > w && line) { T(line, col, size); line = wd; } else line = t; } if (line) T(line, col, size); };
+  if (info.trait) { const tr = info.trait, D = G.TRAITS && G.TRAITS[tr.id]; T(tr.name, '#ffd23a', HD, true); T(`${tr.kind === 'species' ? 'Species' : 'Class'} trait · fielded ${tr.count}`, '#b8d0ff', N); if (D && D.about) W(D.about, '#d8cce0');
     (D ? D.thresholds : tr.thresholds).forEach((th, i) => W(`(${th}) ${D && D.levels ? D.levels[i] : tr.desc}`, tr.level === i + 1 ? '#fff' : '#a098b0')); { const r = G.relicOf && G.relicOf(tr.id); if (r) { y += 3; W(`${r.name}: ${r.desc}`, '#ffd86a'); } } return { ops, h: y }; }
-  if (info.pack) { const p = info.pack; if (p.elite) { T(`Elite ${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, '#d890ff', 13, true); W(`A jumbo pack: choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}, every one rare or better, with epic and up at the merchant's tripled odds.`, '#e8dcc0', 11); return { ops, h: y }; }
-    if (p.kind === 'relic') { T('Relic Pack', '#ffd23a', 13, true); W(`Open it and choose 1 of ${info.n} relics. A rare find: Snik hardly ever has one.`, '#e8dcc0', 11); return { ops, h: y }; }
-    T(`${p.jumbo ? 'Jumbo ' : ''}${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, p.jumbo ? '#ffc531' : '#fff', 13, true); W(`Open it and choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}.${p.jumbo ? ' Jumbo packs hold 2 extra choices and turn up less often.' : ''}`, '#e8dcc0', 11); return { ops, h: y }; }
-  if (info.status) { const s = info.status; T(s.name, s.col, 13, true); W(s.desc, '#e8dcc0', 11); return { ops, h: y }; }
-  if (info.relic) { const r = G.RELICS[info.relic]; T(r.name, G.relicCol(info.relic), 13, true); T(r.species ? `Relic of the ${r.species}` : G.relicGrade(info.relic).name, '#b8a8c8', 9); W(G.relicText(info.relic), '#e8dcc0', 11); return { ops, h: y }; }
-  if (info.item) { const it = info.item.type === 'scroll' ? { name: 'Spell Scroll', desc: 'Unrolls into a choice of 3 spells: learn one of them.', col: '#e8d8a8' } : RN.itemInfo(info.item); T(it.name, it.col, 13, true); W(it.desc, '#e8dcc0', 11); return { ops, h: y }; }
+  if (info.pack) { const p = info.pack; if (p.elite) { T(`Elite ${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, '#d890ff', HD, true); W(`A jumbo pack: choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}, every one rare or better, with epic and up at the merchant's tripled odds.`, '#e8dcc0'); return { ops, h: y }; }
+    if (p.kind === 'relic') { T('Relic Pack', '#ffd23a', HD, true); W(`Open it and choose 1 of ${info.n} relics. A rare find: Snik hardly ever has one.`, '#e8dcc0'); return { ops, h: y }; }
+    T(`${p.jumbo ? 'Jumbo ' : ''}${p.kind === 'spell' ? 'Magic' : 'Creature'} Pack`, p.jumbo ? '#ffc531' : '#fff', HD, true); W(`Open it and choose 1 of ${info.n} ${p.kind === 'spell' ? 'spells' : 'units'}.${p.jumbo ? ' Jumbo packs hold 2 extra choices and turn up less often.' : ''}`, '#e8dcc0'); return { ops, h: y }; }
+  if (info.status) { const s = info.status; T(s.name, s.col, HD, true); W(s.desc, '#e8dcc0'); return { ops, h: y }; }
+  if (info.relic) { const r = G.RELICS[info.relic]; T(r.name, G.relicCol(info.relic), HD, true); T(r.species ? `Relic of the ${r.species}` : G.relicGrade(info.relic).name, '#b8a8c8', N); W(G.relicText(info.relic), '#e8dcc0'); return { ops, h: y }; }
+  if (info.item) { const it = info.item.type === 'scroll' ? { name: 'Spell Scroll', desc: 'Unrolls into a choice of 3 spells: learn one of them.', col: '#e8d8a8' } : RN.itemInfo(info.item); T(it.name, it.col, HD, true); W(it.desc, '#e8dcc0'); return { ops, h: y }; }
   const card = info, def = G.cardDef(card), rar = G.RAR[def.rarity], spell = card.kind === 'spell';
-  T(G.unitName && card.kind !== 'spell' ? G.unitName(def, card.tier || 1) : def.name, '#fff', 13, true);
+  T(G.unitName && card.kind !== 'spell' ? G.unitName(def, card.tier || 1) : def.name, '#fff', HD, true);
   const cls = def.cls ? (G.CLASS_NAMES && G.CLASS_NAMES[def.cls]) || def.cls : '';
   T(`${rar.name}${spell ? ' spell' : ` · ${def.race}${cls ? ' · ' + cls : ''}`}${card.tier > 1 ? ' · Tier ' + card.tier : ''}`, rar.color, 10);
-  if (spell) { const tr = card.tier || 1; W(G.spellText ? `${G.spellLabel(def, tr)} · ${G.spellText(def, tr)}` : def.desc, '#e8dcc0'); W('Cast once per battle: tap it, then tap the field.', '#9a90a8', 9);
+  if (spell) { const tr = card.tier || 1; W(G.spellText ? `${G.spellLabel(def, tr)} · ${G.spellText(def, tr)}` : def.desc, '#e8dcc0'); W('Cast once per battle: tap it, then tap the field.', '#9a90a8', N);
     const sev = card.enemy ? null : G.evolveTarget(card); if (sev && G.spellLabel) { const t0 = sev.tier || 1; y += 3; T(`Evolves yours: Tier ${t0} → ${t0 + 1}`, '#ffd23a', 11, true); T(`${G.spellLabel(def, t0)} → ${G.spellLabel(def, t0 + 1)}`, '#7dff8a', 10); }
     return { ops, h: y }; }
   const st = G.tierStats(def, card.tier || 1);
@@ -268,7 +269,8 @@ function drawTip(c, t) {
   const info = G.tip.info; if (!info) { G.tip.lastHits = null; G.tip.pos = null; G.tip.sub = null; return; }
   const touch = G.input.ptype && G.input.ptype !== 'mouse'; { const now = performance.now(), wait = now - (G.tip.shownAt || -9e9) < 250 ? 0.06 : isCardTip(info) ? 0.38 : 0.22; if (!touch && G.tip.t < wait && !(G.tip.sticky && sameTip(G.tip.sticky, info))) return; G.tip.shownAt = now; } // a held press or a right-click shows at once; moving from one shown card to the next hardly waits
   if (!info.trait && !info.relic && !info.item && !info.pack && !info.status) { // unit or spell card: rich layout
-    const chipRects = [], cw = 88, ch = 123, tw = 226, L = G.unitInfo(c, info, tw, { chipHits: true, chipRects }), W = 8 + cw + 10 + tw + 8, H = Math.max(ch, L.h) + 16, I = G.input;
+    const chipRects = [], cw = 88, ch = 123, k0 = Math.max(1, G.bodyPx('body', 10.5) / 11), O = { chipHits: true, chipRects }; let tw = Math.round(226 * Math.min(1.22, k0)), L = G.unitInfo(c, info, tw, O); if (L.h > G.H - 26) { tw = Math.round(226 * Math.min(1.5, k0 * 1.16)); L = G.unitInfo(c, info, tw, Object.assign({ fit: G.H - 26 }, O)); } // (as wide as its words are large; a card with a lot to say gets a wider panel)
+    const W = 8 + cw + 10 + tw + 8, H = Math.max(ch, L.h) + 16, I = G.input;
     let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
     if (!touch && G.tip.at) [x, y] = beside(G.tip.at, W, H);
     if (touch) { x = I.x < G.W / 2 ? Math.min(G.W - W - 6, I.x + 30) : Math.max(6, I.x - 30 - W); y = I.y - H - 24; if (y < 6) y = Math.min(G.H - H - 6, I.y + 28); }
@@ -287,31 +289,31 @@ function drawTip(c, t) {
     for (const r of chipRects) { if (G.tip.sub && sameTip(G.tip.sub, r.info)) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(r.x - 0.5, r.y - 0.5, r.w + 1, r.h + 1); } }
     // the hovered (or, on touch, tapped) trait's bonuses: a small panel beside the tooltip, level with its chip
     const sub = G.tip.sub && chipRects.find((r) => sameTip(G.tip.sub, r.info));
-    if (sub) { const sw = 196, so = tipOps(c, sub.info, sw - 16), sh = so.h + 20;
+    if (sub) { const sw = Math.round(196 * Math.max(1, G.bodyPx('body') / 11)), so = tipOps(c, sub.info, sw - 24), sh = so.h + 22;
       let sx = x + W + 6 + sw <= G.W - 4 ? x + W + 6 : x - 6 - sw >= 4 ? x - 6 - sw : Math.max(4, Math.min(G.W - sw - 4, sub.x)), sy = Math.max(4, Math.min(G.H - sh - 4, sub.y - 6));
       if (sx >= x && sx < x + W) sy = sub.y + sub.h + 4 + sh <= G.H - 4 ? sub.y + sub.h + 4 : Math.max(4, sub.y - sh - 4); // (no room at the sides: just under / over the chip)
       c.globalAlpha = 0.98; G.panel(c, sx, sy, sw, sh, '#1c1422', '#0c080e', '#ffd23a'); c.globalAlpha = 1;
-      for (const [str, dx, oy, col, size, head] of so.ops) G.txt(c, str, sx + 9 + dx, sy + 10 + 7 + oy, col, size, 'left', true, head);
+      for (const [str, dx, oy, col, size, head] of so.ops) G.txt(c, str, sx + 12 + dx, sy + 11 + so.ops[0][4] / 2 + oy, col, size, 'left', true, head);
       G.tip.lastHits.push({ x: sx - 4, y: sy - 4, w: sw + 8, h: sh + 8, info, keepSub: true }); }
     for (const r of chipRects) G.hit(r.x, r.y, r.w, r.h, { info: r.info, click: r.click });
     return;
   }
   G.tip.lastHits = null; // (only the rich card tooltip has live parts; a stale list kept invisible chips hoverable)
   const isCard = !info.trait && !info.relic && !info.item && !info.pack && !info.status, cw = isCard ? 78 : info.item ? 64 : info.status ? 27 : 0, chh = isCard ? 109 : info.item ? 88 : info.status ? 27 : 0;
-  const tw = info.status ? 170 : 206, { ops, h } = tipOps(c, info, tw);
-  const W = 16 + (cw ? cw + 10 : 0) + tw, H = Math.max(chh, h + (G.tip.sticky ? 9 : 0)) + 16; // (a pinned tip keeps a row of its own for 'tap anywhere to close')
+  const kt = Math.max(1, G.bodyPx('body') / 11), NT = G.bodyPx('note', 8); let tw = Math.round((info.status ? 176 : 206) * kt), { ops, h } = tipOps(c, info, tw); for (let i = 0; i < 4 && h > G.H - 50; i++) { tw += 50; ({ ops, h } = tipOps(c, info, tw)); }
+  const W = 24 + (cw ? cw + 10 : 0) + tw, H = Math.max(chh, h + (G.tip.sticky ? NT * 1.1 : 0)) + 20; // (a pinned tip keeps a row of its own for 'tap anywhere to close')
   const I = G.input; let x = I.x < G.W / 2 ? I.x + 18 : I.x - 18 - W, y = I.y - H / 2;
   if (!touch && G.tip.at && (info.pack || info.relic || info.item) && G.tip.at.w > 40) [x, y] = beside(G.tip.at, W, H);
   if (touch) { x = I.x < G.W / 2 ? Math.min(G.W - W - 6, I.x + 30) : Math.max(6, I.x - 30 - W); y = I.y - H - 24; if (y < 6) y = Math.min(G.H - H - 6, I.y + 28); }
   x = Math.max(4, Math.min(G.W - W - 4, x)); y = Math.max(4, Math.min(G.H - H - 4, y));
   if (G.tip.sticky) { if (G.tip.pos && sameTip(G.tip.pos.info, info)) { x = G.tip.pos.x; y = G.tip.pos.y; } else G.tip.pos = { info, x, y }; } // a pinned tip stays put
   c.globalAlpha = 0.97; G.panel(c, x, y, W, H, '#1c1422', '#0c080e', isCard ? G.RAR[G.cardDef(info).rarity].color : '#ffd23a'); c.globalAlpha = 1;
-  if (isCard) G.drawCard(c, info, x + 8, y + 8, cw, chh, { time: t });
-  else if (info.item) G.drawItem(c, info.item, x + 8, y + 8, cw, chh, t);
-  else if (info.status) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(info.status.icon || G.statusIcon(info.status.k, info.status.pol), x + 8, y + 8, 27, 27); c.imageSmoothingEnabled = sm; }
-  const tx = x + 8 + (cw ? cw + 10 : 0), ty = y + 8 + 7;
+  if (isCard) G.drawCard(c, info, x + 12, y + 10, cw, chh, { time: t });
+  else if (info.item) G.drawItem(c, info.item, x + 12, y + 10, cw, chh, t);
+  else if (info.status) { const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(info.status.icon || G.statusIcon(info.status.k, info.status.pol), x + 12, y + 11, 27, 27); c.imageSmoothingEnabled = sm; }
+  const tx = x + 12 + (cw ? cw + 10 : 0), ty = y + 10 + ops[0][4] / 2;
   for (const [str, dx, oy, col, size, head] of ops) G.txt(c, str, tx + dx, ty + oy, col, size, 'left', true, head);
-  if (G.tip.sticky) G.txt(c, touch ? 'tap anywhere to close' : 'click anywhere to close', x + W - 8, y + H - 7, '#8a8098', 8, 'right');
+  if (G.tip.sticky) G.txt(c, touch ? 'tap anywhere to close' : 'click anywhere to close', x + W - 11, y + H - 7 - NT * 0.45, '#8a8098', NT, 'right');
 }
 
 
@@ -365,9 +367,9 @@ function drawPopup(c, t) {
     tx = PX + 14 + cw * 2 + 40;
   } else { G.drawCard(c, card, PX + 16, PY + 20, 140, 196, { time: t }); tx = PX + 172; }
   const tw = PX + PW - 14 - tx;
-  G.unitInfo(c, card, tw, { big: true, evolve: owned, chipHits: true }).draw(tx, PY + 16);
+  const U = G.unitInfo(c, card, tw, { big: true, evolve: owned, chipHits: true, fit: owned ? PH - 24 : PH - 54 }), low = owned && U.h > PH - 54; U.draw(tx, PY + 14); // (low: it reaches down to where the buttons stand, so they go under the two cards)
   if (p.extra) G.txt(c, p.extra, tx, PY + PH - 44, '#ffd23a', 11);
-  const bw = 124; p.actions.forEach((a, i) => G.button(c, a.label, PX + PW - 14 - (p.actions.length - i) * (bw + 8) + 8, PY + PH - 32, bw, 24, a.col || '#3d8b4a', () => { G.popup = null; a.fn(); }, { disabled: a.disabled, size: 12 }));
+  const bw = 124; p.actions.forEach((a, i) => G.button(c, a.label, low ? PX + 102 + i * (bw + 8) : PX + PW - 14 - (p.actions.length - i) * (bw + 8) + 8, PY + PH - 32, bw, 24, a.col || '#3d8b4a', () => { G.popup = null; a.fn(); }, { disabled: a.disabled, size: 12 }));
   G.button(c, 'Close', PX + 14, PY + PH - 32, 80, 24, '#5a4a6a', () => (G.popup = null), { size: 11 });
 }
 G.showItem = (slot, onBuy) => {
@@ -377,7 +379,7 @@ G.showItem = (slot, onBuy) => {
     G.panel(c, 120 + ox, 70 + oy, 400, 210, '#211826', '#140c10', info.col); G.hit(120 + ox, 70 + oy, 400, 210, { click: () => {} });
     G.drawItem(c, it, 140 + ox, 92 + oy, 90, 124, t);
     G.txt(c, info.name, 246 + ox, 100 + oy, info.col, 15, 'left', true, true);
-    G.wrap(c, info.desc, 246 + ox, 124 + oy, 256, 11);
+    G.prose(c, info.desc, 246 + ox, 124 + oy, 256, { h: 106 });
     G.button(c, `Buy $${slot.price}`, 390 + ox, 240 + oy, 110, 26, '#3d8b4a', () => { G.popup = null; onBuy(); }, { disabled: RN.s.money < slot.price, size: 12 });
     G.button(c, 'Close', 140 + ox, 240 + oy, 80, 26, '#5a4a6a', () => (G.popup = null), { size: 11 });
   } };
@@ -660,7 +662,7 @@ G.drawHandStrip = (c, t, y, opts = {}) => {
         G.hit(gx - 1, gy - 1, gs + 2, gs + 2, { info: { item: { type: 'gem', rarity: g } }, click: () => { G.gemSel = on ? null : { gi: i, rar: g }; G.handSel = null; G.Sfx.play('cardSelect'); } }); } }
     if (!s.gems.length) { // an empty pouch: two dim sockets waiting for gems
       for (const [dx, dy] of [[-13, 0], [13, 6]]) { const ex = gx0 + gw / 2 + dx, ey = gy0 + 30 + dy; c.strokeStyle = 'rgba(160,140,180,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(ex, ey - 8); c.lineTo(ex + 7, ey); c.lineTo(ex, ey + 8); c.lineTo(ex - 7, ey); c.closePath(); c.stroke(); }
-      G.txt(c, 'None yet', gx0 + gw / 2, gy0 + gh - 6, '#6e6680', 8, 'center'); }
+      G.txt(c, 'None yet', gx0 + gw / 2, gy0 + gh - 9, '#6e6680', 8, 'center'); }
     else G.txt(c, gm ? 'Pick a card' : 'Tap a gem', gx0 + gw / 2, gy0 + gh - 6, '#a098b0', 8, 'center');
   }
 };
@@ -672,10 +674,10 @@ G.gemPicker = (gi) => {
     G.hit(70 + ox, 40 + oy, 500, 270, { click: () => {} });
     G.drawGem(c, rar, 88 + ox, 54 + oy, 28, t);
     G.txt(c, info.name, 124 + ox, 68 + oy, GI.color, 15, 'left', true, true);
-    G.wrap(c, `${info.desc} Tap a card to preview the upgrade.`, 88 + ox, 96 + oy, 464, 11);
+    const cy0 = Math.max(130 + oy, Math.round(G.prose(c, `${info.desc} Tap a card to preview the upgrade.`, 88 + ox, 96 + oy, 464) + 4));
     const ok = G.gemTargets(rar);
-    if (!ok.length) G.txt(c, 'Nothing it could evolve yet. Keep it for later.', 88 + ox, 150 + oy, '#9a90a8', 11);
-    ok.forEach((cd, i) => { const x = 88 + ox + i * 66, y = 130 + oy; G.drawCard(c, cd, x, y, 58, 82, { time: t });
+    if (!ok.length) G.txt(c, 'Nothing it could evolve yet. Keep it for later.', 88 + ox, cy0 + 16, '#b0a6bc', G.bodyPx());
+    ok.forEach((cd, i) => { const x = 88 + ox + i * 66, y = cy0; G.drawCard(c, cd, x, y, 58, 82, { time: t });
       G.hit(x, y, 58, 82, { click: () => G.showCard(cd, [{ label: 'Use gem', fn: () => { RN.useGem(gi, cd); G.Sfx.play('gem'); G.Sfx.play('tierup'); G.toast(`${G.cardDef(cd).name} evolved to Tier ${cd.tier}!`, '#ffd23a'); RN.save(); } }], null, { allowOwned: true }) }); });
     G.button(c, `Sell for $${G.gemSell(rar)}`, 352 + ox, 274 + oy, 100, 24, '#b0402a', () => { const pr = RN.sellGem(gi); G.popup = null; if (!pr) return; G.Sfx.play('sell'); RN.save(); G.toast(`${GI.name} gem sold for $${pr}`, '#ffd23a'); }, { size: 11 });
     G.button(c, 'Close', 460 + ox, 274 + oy, 96, 24, '#5a4a6a', () => (G.popup = null), { size: 11 });
@@ -720,14 +722,14 @@ G.TitleScene = () => {
       G.txt(c, 'Claim the land, card by card', G.W / 2, y + (G.TitleLogo ? 50 : 44), '#f0e4c8', 14, 'center');
       const has = RN.hasSave(), startNew = () => { confirmNew = false; RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.BattleScene('tutorial')); } })); }; // saved from the starter pack on: quitting in the opening battle keeps the run
       if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice
-        const info = RN.saveInfo(), PW = 300, PH = 128, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2);
+        const info = RN.saveInfo(), PW = 340, PH = 142, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2);
         c.fillStyle = 'rgba(6,3,8,0.72)'; c.fillRect(0, 0, G.W, G.H); G.hit(0, 0, G.W, G.H, { click: () => {} }); // (eats clicks behind the panel)
         G.panel(c, PX, PY, PW, PH); c.fillStyle = '#c0402a'; c.fillRect(PX + 4, PY + 4, PW - 8, 2);
         G.txt(c, 'Start a new run?', G.W / 2, PY + 22, '#ffd23a', 15, 'center', true, true);
-        G.wrap(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 42, PW - 36, 11, '#f0e4c8');
+        G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.51', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.52', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -737,7 +739,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.51', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.52', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -822,7 +824,7 @@ G.PackScene = (kind, cards, o = {}) => {
       const reach = 58 - UP - HOVER - ch * 0.0225 - 1.5 - crest, subY = Math.max(28, Math.min(40, reach - 7)), titY = Math.max(13, Math.min(22, subY - 15)); // (never pushed off the top of the screen)
       const heads = () => {
       G.txt(c, o.title || (isR ? 'Relic Pack' : `${o.elite ? 'Elite' : o.jumbo ? 'Jumbo' : 'Standard'} ${kind === 'spell' ? 'Magic' : 'Creature'} Pack`), G.W / 2, titY, o.elite ? '#d890ff' : o.jumbo || isR ? '#ffc531' : '#fff', 17, 'center', true, true);
-      if (sel < 0) G.txt(c, isR ? 'Choose 1 relic' : 'Choose 1 card', G.W / 2, subY, '#d8cce0', 11, 'center'); }; // (the chosen card lifts into this line, so it goes while one is up)
+      if (sel < 0) G.txt(c, isR ? 'Choose 1 relic' : 'Choose 1 card', G.W / 2, subY, '#d8cce0', G.bodyPx(), 'center'); }; // (the chosen card lifts into this line, so it goes while one is up)
       const flying = popS >= 0 && popS < (G.PACK_POP_T || 1); if (!flying) heads(); // (while the cut strip flies the titles are drawn over it, after the pack)
       const drawMotes = () => { for (const m of motes) { const a = Math.min(1, m.life / 0.4); c.fillStyle = `rgba(255,${kind === 'spell' ? 235 : 225},${kind === 'spell' ? 255 : 160},${a})`; c.fillRect(m.x - m.s / 2, m.y - m.s / 2, m.s, m.s); } };
       if (phase === 'pack') {
@@ -873,24 +875,27 @@ G.PackScene = (kind, cards, o = {}) => {
       });
       drawMotes();
       if (G.handSel && G.handSel !== lastHS) sel = -1; lastHS = G.handSel; // picking a hand card to sell puts the pack's pick down
-      const clear = pt > GONE; // (the lines and buttons under the row wait until the pack has dropped away)
+      let packLine = null, packCol = '', pf = null, aside = false; const clear = pt > GONE; // (the lines and buttons under the row wait until the pack has dropped away)
       if (sel >= 0 && !done) {
         const cd = cards[sel], def = cdef(cd), ev = isR ? null : G.evolveTarget(cd);
         const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. ${G.input.ptype && G.input.ptype !== 'mouse' ? 'Hold' : 'Right-click'} the card to preview it.` : def.ability ? `${def.ability.name}: ${def.ability.desc}` : def.desc || '';
-        G.wrap(c, line, G.W / 2, 229 + BY, Math.min(G.W - 80, 640), 11, ev ? '#ffd23a' : '#d8ecff', 1.2, 'center');
+        packLine = line; packCol = ev ? '#ffd23a' : '#d8ecff';
         // Take sits right under the chosen card, like Buy in the shop
         const tcx = x0 + sel * (cw + gap) + cw / 2, tbw = Math.min(cw, 96), tby = 58 - UP + ch + 6;
         G.button(c, 'Take', Math.round(tcx - tbw / 2), tby, tbw, 24, '#3d8b4a', () => take(cd), { size: 13 });
-      } else if (clear) G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? `Tap a ${isR ? 'relic' : 'card'} to choose it · press-and-hold for details` : `Click a ${isR ? 'relic' : 'card'} to choose it · hover or right-click for details`, G.W / 2, 220 + BY, '#a098b0', 11, 'center');
+      } else if (clear) G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? `Tap a ${isR ? 'relic' : 'card'} to choose it · press-and-hold for details` : `Click a ${isR ? 'relic' : 'card'} to choose it · hover or right-click for details`, G.W / 2, 220 + BY, '#b0a8c0', G.bodyPx(), 'center');
       const stripY = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H), hsOn = !done && G.handSel && G.handSel._hx != null && RN.s.hand.concat(RN.s.spells).includes(G.handSel) ? G.handSel : null;
       const rowY = Math.min(248 + BY, stripY - 38); // Skip (and, with a hand card up for sale, Sell) always clear the collection box's rim
+      if (packLine) { // what the chosen card does, between Take and Skip; with more to say than fits there, Skip makes way for it at the right end
+        const y0 = 58 - UP + ch + 31, room = o.free ? stripY - 12 - y0 : rowY - 2 - y0; pf = G.proseFit(c, packLine, G.W - 60, { h: room, lh: 1.16 }); if (!o.free) { const h2 = stripY - 12 - y0, p2 = G.proseFit(c, packLine, G.W - 250, { h: h2, lh: 1.16 }); if (pf.h > room + 0.5 || (p2.z > pf.z + 0.01 && p2.h <= h2 + 0.5)) { aside = true; pf = p2; } }
+        const max = Math.max(1, Math.floor(((aside ? stripY - 12 - y0 : room) + 2) / pf.lh)); if (pf.L.length > max) { pf.L = pf.L.slice(0, max); pf.L[max - 1] = pf.L[max - 1].replace(/\s*\S*$/, '') + '\u2026'; pf.h = max * pf.lh; } G.prose(c, '', G.W / 2, y0 + (aside ? pf.h : room) / 2, 0, { fit: pf, mid: true, align: 'center', col: packCol }); }
       if (!o.free && clear) { // centred below everything; when a hand card is picked to sell, its Sell button takes the spot above that card and Skip steps aside
-        let kx = Math.round(G.W / 2 - 50); const hs = hsOn;
+        let kx = aside ? G.W - 112 : Math.round(G.W / 2 - 50); const hs = hsOn;
         if (hs) { const sx = Math.min(G.W - 84, Math.max(4, hs._hx + (G._handCW || G.HAND_W) / 2 - 40)); if (sx < kx + 100 + 6 && sx + 80 > kx - 6) kx = sx + 40 < G.W / 2 ? sx + 80 + 10 : sx - 10 - 100; }
         G.button(c, 'Skip', kx, rowY, 100, hsOn ? 22 : 24, '#7a4a3a', finish, { size: 12 }); }
       // your hand: tap a card to sell it while deciding (making room for the pick); no gems here
       if (done) G.drawHandStrip(c, t, G.H - 78, { onCard: () => {} });
-      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellY: rowY }); if (!G.handSel && clear) G.txt(c, 'Tap a card below to sell it', 16, Math.min(262 + BY, stripY - 22), '#8a8098', 9, 'left'); } // (the hint sits above the UNITS plate)
+      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellY: rowY }); if (!G.handSel && clear && !aside) G.txt(c, 'Tap a card below to sell it', 16, Math.min(262 + BY, stripY - 22), '#9a90a8', G.bodyPx('note'), 'left'); } // (the hint sits above the UNITS plate)
     },
   };
 };
@@ -967,7 +972,7 @@ G.MapScene = (o = {}) => {
   const dens = new Map(), denCard = (n) => {
     if (n.type !== 'tame' || !n.beast || !G.UNITS[n.beast] || RN.s.visited.includes(n.id)) return null;
     let cd = dens.get(n.id); if (cd && cd.id === n.beast) return cd;
-    const S = G.BEAST_DEN ? G.BEAST_DEN.stages : null, tier = S ? Math.max(1, S[Math.min(S.length - 1, RN.s.stage)][0]) : 1; // you tame it at the tier you fight it
+    const tier = G.tameTier ? G.tameTier(RN.s.stage) : 1; // you tame it at the tier you fight it: the world's
     cd = { id: n.beast, kind: 'unit', tier, uid: 'den_' + n.id, noEv: true }; dens.set(n.id, cd); return cd;
   };
   const labOf = (n) => { const den = denCard(n); return den ? `${G.RAR[G.UNITS[den.id].rarity].name} Beast` : NAME[n.type]; };
@@ -1108,14 +1113,14 @@ G.EventScene = (o = {}) => {
       if (G.drawTreasureChest) G.drawTreasureChest(c, 0, G.W / 2, F ? 96 : 140, F ? 3 : 4, open ? Math.min(1, ot * 3) : 0, sh);
       else { const s = 6; c.drawImage(G.icons.chest, G.W / 2 - 8 * s + sh, 56 - (open ? Math.min(10, ot * 40) : 0), 16 * s, 16 * s); }
       if (!open) { G.txt(c, 'Tap to open', G.W / 2, 172, '#ffd23a', 14, 'center'); G.hit(G.W / 2 - 60, 50, 120, 120, { click: () => { open = true; G.Sfx.play('pack'); if (ev.type === 'gold') { RN.s.money += ev.amount; G.Sfx.play('coin'); } if (ev.type === 'gem') { RN.s.gems.push(ev.rarity); G.Sfx.play('gem'); } if (ev.extraGold) { RN.s.money += ev.extraGold; G.Sfx.play('cashTotal'); } RN.save(); } }); return; }
-      if (ev.extraGold && ev.type !== 'gold') G.txt(c, `Treasure Map: +$${ev.extraGold}`, G.W / 2, F ? 119 : 150, '#ffd23a', F ? 10 : 12, 'center'); // (clear of the chest's foot and of the line below)
+      if (ev.extraGold && ev.type !== 'gold') G.txt(c, `Treasure Map: +$${ev.extraGold}`, G.W / 2, F ? 120 : 147, '#ffd23a', G.bodyPx(F ? 'note' : 'body'), 'center'); // (clear of the chest's foot and of the line below)
       if (ev.type === 'gold') { G.txt(c, `+$${ev.amount} gold`, G.W / 2, 180, '#ffd23a', 20, 'center', true, true); G.button(c, 'Onward', G.W / 2 - 60, 216, 120, 28, '#3d8b4a', back, { size: 13 }); }
-      if (ev.type === 'gem') { const pz = ev.rarity === 'prismatic'; G.drawGem(c, ev.rarity, G.W / 2 - 18, 158, 36, t); G.txt(c, `${G.gemInfo(ev.rarity).name} Gemstone`, G.W / 2, 208, G.gemInfo(ev.rarity).color, 15, 'center', true, true); G.txt(c, pz ? 'A rare find: evolves one unit or spell of any rarity a tier. Tap it in your hand to use.' : 'Evolves one unit or spell of that rarity a tier. Tap it in your hand to use.', G.W / 2, 228, '#e0d8ea', 11, 'center'); G.button(c, 'Onward', G.W / 2 - 60, 246, 120, 28, '#3d8b4a', back, { size: 13 }); }
+      if (ev.type === 'gem') { const pz = ev.rarity === 'prismatic'; G.drawGem(c, ev.rarity, G.W / 2 - 18, 158, 36, t); G.txt(c, `${G.gemInfo(ev.rarity).name} Gemstone`, G.W / 2, 208, G.gemInfo(ev.rarity).color, 15, 'center', true, true); G.txt(c, pz ? 'A rare find: evolves one unit or spell of any rarity a tier. Tap it in your hand to use.' : 'Evolves one unit or spell of that rarity a tier. Tap it in your hand to use.', G.W / 2, 228, '#e0d8ea', G.bodyPx(), 'center'); G.button(c, 'Onward', G.W / 2 - 60, 246, 120, 28, '#3d8b4a', back, { size: 13 }); }
       if (ev.type === 'scroll' || ev.type === 'card') {
         const opts = ev.type === 'scroll' ? ev.options : [ev.card];
         const ly = F ? 108 : 162, cy = F ? 130 : 188, by = F ? 236 : 300; // (with the hand strip up: above it; the line sits clear of a picked card's lift and crest)
-        if (F) G.txt(c, ev.type === 'scroll' ? 'Spell slots full: sell a spell below, then learn one' : 'Hand full: sell a card below, then take him on', G.W / 2, ly, '#ffb070', 12, 'center');
-        else G.txt(c, ev.type === 'scroll' ? 'Ancient scrolls: learn one spell' : 'A lone mercenary offers to join', G.W / 2, ly, '#e0d8ea', 12, 'center');
+        if (F) G.txt(c, ev.type === 'scroll' ? 'Spell slots full: sell a spell below, then learn one' : 'Hand full: sell a card below, then take him on', G.W / 2, ly - 1, '#ffb070', G.bodyPx('body', 12), 'center');
+        else G.txt(c, ev.type === 'scroll' ? 'Ancient scrolls: learn one spell' : 'A lone mercenary offers to join', G.W / 2, ly + 1, '#e0d8ea', G.bodyPx('body', 12), 'center');
         opts.forEach((cd, i) => { const x = G.W / 2 - (opts.length * 80) / 2 + i * 80 + 4, y = cy; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = cd; G.Sfx.play('cardSelect'); } }); });
         if (pick) G.button(c, 'Take', G.W / 2 - 55, by, 110, 26, '#3d8b4a', () => { const r = RN.addCard(pick); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); return; } taken = true; G.handSel = null; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 13 });
@@ -1149,7 +1154,7 @@ G.StageClearScene = () => {
     G.txt(c, `Team size ${old} → ${old + G.teamSizeForStage(st0 + 1) - G.teamSizeForStage(st0)}`, G.W / 2, 140, '#b8d0ff', 15, 'center');
     G.txt(c, `Next: ${nb.stage} · ${nb.name}`, G.W / 2, 166, '#fff', 14, 'center');
     if (prism) { const gs = 32, gy = 284 + Math.sin(t * 2.4) * 1.5; // the words, then the gem centred below them
-      G.txt(c, "In the boss's hoard: a Prismatic Gem!", G.W / 2, 252, '#e6d6ff', 12, 'center', true, true); G.txt(c, 'It evolves a unit of any rarity.', G.W / 2, 266, '#a098b0', 10, 'center');
+      G.txt(c, "In the boss's hoard: a Prismatic Gem!", G.W / 2, 252, '#e6d6ff', 12, 'center', true, true); G.txt(c, 'It evolves a unit of any rarity.', G.W / 2, 268, '#b0a8c0', G.bodyPx('body', 10), 'center');
       G.drawGem(c, 'prismatic', G.W / 2 - gs / 2, gy, gs, t); G.hit(G.W / 2 - gs / 2 - 4, 280, gs + 8, gs + 8, { info: { item: { type: 'gem', rarity: 'prismatic' } } }); }
     G.button(c, 'March on', G.W / 2 - 70, 200, 140, 32, '#3d8b4a', () => { if (marched) return; marched = true; RN.s.stage = st0 + 1; RN.s.bossCleared = false; RN.s.inBattle = null; RN.genMap(); RN.newShop(false); RN.s.afterShop = 'map'; RN.save(); if (G.Sea && G.Sea.depart && G.Sea.depart()) return; /* sometimes the way on is by sea (js/sea.js) */ G.go(G.ShopScene()); }, { size: 14 });
   } };

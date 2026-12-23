@@ -129,7 +129,7 @@ G.SandboxScene = () => {
           rclick: () => { st.recent = st.recent.filter((q) => q !== id); if (st.pick === id) st.pick = st.recent[0] || null; if (G.tip) { G.tip.info = null; G.tip.sticky = null; } G.Sfx.play('sell'); } }); }); // right click: take it off the list
       c.restore();
       if (max > 0) for (const [on, x, d] of [[st.rs > 1, rx - 5, 1], [st.rs < max - 1, rx + room + 5, -1]]) if (on) { c.fillStyle = '#ffd23a'; c.beginPath(); c.moveTo(x, y0 + rh / 2 - 6); c.lineTo(x - 6 * d, y0 + rh / 2); c.lineTo(x, y0 + rh / 2 + 6); c.fill(); } } // (there is more that way)
-    if (!n) G.wrap(c, 'Pick a unit, then tap the left half of the field for your side or the right half for enemies. Tap a unit (or drag it down here) to remove it, drag to move it. Right-click a card to take it off your list.', rx, y0 + 10, Math.max(120, room), 10, '#cfc6d8', 1.2);
+    if (!n) G.prose(c, 'Pick a unit, then tap the left half of the field for your side or the right half for enemies. Tap a unit (or drag it down here) to remove it, drag to move it. Right-click a card to take it off your list.', rx, y0 + 6, Math.max(120, room), { was: 10, col: '#cfc6d8', h: G.H - y0 - 8, lh: 1.16 });
     // right: battlefield options and fight
     const bx = G.W - 244;
     G.txt(c, G.BIOMES[st.biome].name, bx + 70, y0 + 8, '#f0e4c8', 10, 'center');

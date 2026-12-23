@@ -500,7 +500,7 @@
         const cx = G.W / 2;
         if (spring) return springBody(c, tm, cx);
         G.txt(c, NAME[t.kind], cx, 24, '#ffd23a', 20, 'center', true, true);
-        G.txt(c, trove ? 'A heap of chests, half-buried in coin. Open them one by one.' : 'A chest, tucked away in a hidden hollow.', cx, 44, '#e8d8b8', 11, 'center');
+        G.txt(c, trove ? 'A heap of chests, half-buried in coin. Open them one by one.' : 'A chest, tucked away in a hidden hollow.', cx, 44, '#e8d8b8', G.bodyPx(), 'center');
         if (trove) drawHoard(c, cx, 152, tm); // the trove's heap of coin
         for (let i = 0; i < n; i++) {
           const [dx, by] = spots[i], x = cx + dx, S = trove ? 3 : 4, im = trove ? i : 0;
@@ -549,7 +549,7 @@
       for (let i = 0; i < (swarm ? 24 : 14); i++) { const a = i * 0.45 + 0.3, d = (r - 0.45) * 160; if (d > 24 && d < 140) { c.fillStyle = i % 3 ? '#ffd23a' : '#c89a3a'; c.fillRect(cx + Math.cos(a) * d - 2, 120 - Math.sin(a) * d * 0.7 + d * d * 0.004, 4, 4); } } // coins scatter
       const sc = 1 + Math.max(0, 0.2 - (r - 0.45)) * 3;
       c.save(); c.translate(cx, 238); c.scale(sc, sc); G.txt(c, swarm ? 'MIMIC SWARM!' : "IT'S A MIMIC!", 0, 0, '#ff4a4a', 26, 'center', true, true); c.restore();
-      G.txt(c, swarm ? 'All three chests were mimics. Beat them all to claim the hoard' : 'A big one. Defeat it to claim its hoard', cx, 262, '#ffd8a0', 12, 'center');
+      G.txt(c, swarm ? 'All three chests were mimics. Beat them all to claim the hoard' : 'A big one. Defeat it to claim its hoard', cx, 262, '#ffd8a0', G.bodyPx('body', 12), 'center');
       if (r > 1.75 && !spring.went) { spring.went = true; G.go(G.BattleScene('mimic', node.col)); }
     }
   };
@@ -576,14 +576,14 @@
       body(c, tm) {
         const cx = G.W / 2;
         G.txt(c, swarm ? "The Swarm's Hoard" : "The Mimic's Hoard", cx, 24, '#ffd23a', 20, 'center', true, true);
-        G.txt(c, swarm ? 'Three mimics, and everything they ever swallowed' : 'Far richer than any supply cache', cx, 44, '#e8d8b8', 11, 'center');
+        G.txt(c, swarm ? 'Three mimics, and everything they ever swallowed' : 'Far richer than any supply cache', cx, 44, '#e8d8b8', G.bodyPx(), 'center');
         const items = [['gold']].concat(relic ? [['relic', relic]] : []).concat(gems.map((g) => ['gem', g])), bw = 132, gap = 8, x0 = cx - (items.length * (bw + gap) - gap) / 2, by = 58;
         items.forEach(([k, v], i) => { const x = x0 + i * (bw + gap); G.panel(c, x, by, bw, 50, '#1a1220');
           if (k === 'gold') { c.drawImage(G.icons.coin, x + 8, by + 9, 32, 32); G.txt(c, `+$${H.gold}`, x + 48, by + 19, '#ffd23a', 17, 'left', true, true); G.txt(c, 'gold', x + 48, by + 37, '#cfc6d8', 9, 'left'); }
           else if (k === 'relic') { const R = G.RELICS[v]; c.drawImage(G.icons[R.icon], x + 8, by + 9, 32, 32); G.prizeName(c, R.name, 'Relic', x + 46, by, bw - 54, '#ffc531', 11); G.hit(x, by, bw, 50, { info: { relic: v } }); }
           else { const gi = G.gemInfo(v); G.drawGem(c, v, x + 10, by + 11, 28, tm); G.txt(c, gi.name, x + 46, by + 19, gi.color, 11, 'left', true); G.txt(c, 'Gemstone', x + 46, by + 36, '#cfc6d8', 9, 'left'); G.hit(x, by, bw, 50, { info: { item: { type: 'gem', rarity: v } } }); } });
         if (!t.taken) {
-          G.txt(c, 'Something still squirms in its belly: take one', cx, 118, '#e0d8ea', 12, 'center');
+          G.txt(c, 'Something still squirms in its belly: take one', cx, 119, '#e0d8ea', G.bodyPx('body', 12), 'center');
           const cw = 72, k = H.cards.length, gx = cx - (k * 84) / 2;
           H.cards.forEach((cd, i) => { const x = gx + i * 84 + 6, y = 139; /* (a picked card's lift and crest stay clear of the line) */ G.drawCardFx(c, cd, x, y, cw, 100, { time: tm, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
             G.hit(x, y, cw, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });

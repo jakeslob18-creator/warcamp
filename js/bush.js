@@ -1,10 +1,10 @@
 // ===== WARCAMP — the Rustling Bush ('?' event, stage 1-1 only, once a run) =====
 // A bush by the road rustles. Tap it (or part the leaves) to see what's inside. Usually something snagged in the
 // branches: a coin pouch, a gem, now and then a relic or a lost recruit napping in there. About 1 time in 8 it's two
-// goblins who were... having fun. All you see is two green shapes behind a big pixel-mosaic censor, bumping away, the
+// goblins who were... having fun. All you see is two green shapes, blurred, bumping away, the
 // bush shaking in time and little hearts floating up — until they notice you ("!!"). Then you fight them: the same two
-// goblins as the opening skirmish, minus every stitch of clothing (mosaic-censored in every frame; nothing is drawn under
-// the censor). The roll is made once per node from the run's seed and kept in the save (RN.s.bush), so a reload or
+// goblins as the opening skirmish, minus every stitch of clothing (blurred below the waist in every frame; nothing is drawn under
+// the blur). The roll is made once per node from the run's seed and kept in the save (RN.s.bush), so a reload or
 // Main Menu -> Continue never rerolls it or pays twice.
 (() => {
   const RN = G.Run, EV = G._EV, EA = G.EventArt;
@@ -19,15 +19,11 @@
   bare('goblin_bare', 'Startled Goblin', 'goblin_bare'); bare('goblin_bare_f', 'Flustered Goblin', 'goblin_bare_f');
   if (GOB && G.Art && G.Art.register) {
     const { SPECS, humanoidGen } = GOB;
-    // a censor block: chunky mosaic cells (twice the sprite's pixel size) in mixed greens, so it reads as "pixelated" at a glance
-    const LIT = ['#f4fae6', '#e2f2c4', '#fbfdf2'], DRK = ['#2c5016', '#3a6020', '#24440f'];
-    const mosaic = (Gx, x0, y0, w, h) => { const { P, u } = Gx, cs = Math.max(2, Math.round(u * 1.6)); // a high-contrast checker of big cells: unmistakably "censored"
-      for (let y = y0, j = 0; y < y0 + h - 0.01; y += cs, j++) for (let x = x0, i = 0; x < x0 + w - 0.01; x += cs, i++) P.r(x, y, Math.min(cs, x0 + w - x), Math.min(cs, y0 + h - y), ((i + j) & 1 ? LIT : DRK)[(i * 7 + j * 3) % 3]); };
-    const groin = (Gx) => mosaic(Gx, Gx.cx - Gx.tW * 0.62, Gx.hipY - 0.9 * Gx.u, Gx.tW * 1.24, 3.6 * Gx.u); // (a touch wider than the hips, so it reads as laid over them)
+    // a soft green blur below the waist, in the skin's own greens (no blocks, no shape in it)
+    const groin = (Gx) => { const { P, u } = Gx, T = ['#78ba44', '#84c452', '#92cc62', '#a0d674'], rx = Gx.tW * 0.46, ry = 1.55 * u, cy = Gx.hipY + 0.55 * u; for (let y = Math.round(cy - ry); y <= Math.round(cy + ry); y++) for (let x = Math.round(Gx.cx - rx); x <= Math.round(Gx.cx + rx); x++) { const d = Math.abs((x - Gx.cx) / (rx + 0.3)) ** 2.4 + Math.abs((y - cy) / (ry + 0.3)) ** 2.4; if (d <= 1) P.r(x, y, 1, 1, T[Math.max(0, Math.min(3, Math.floor((1 - d) * 4.2)))]); } };
     SPECS.goblin_bare = Object.assign({}, SPECS.goblin, { legCol: () => null, boot: () => null, face: () => ({ eye: '#ffe24a' }),
       torso(Gx) { groin(Gx); }, headGear() {}, armGear() {}, weapon: () => 'shank', weapon2: () => null });
     SPECS.goblin_bare_f = Object.assign({}, SPECS.goblin_bare, { seed: 23, face: () => ({ eye: '#ffe24a', earring: true }),
-      torso(Gx) { groin(Gx); mosaic(Gx, Gx.cx - Gx.tW * 0.62, Gx.tTop + 0.8 * Gx.u, Gx.tW * 1.24, 2.2 * Gx.u); }, // and a censor bar across the chest
       headGear(Gx) { const { P, hx, hy, hr, u } = Gx; P.se(hx + hr * 0.15, hy - hr * 1.05, 1.5 * u, 1.2 * u, '#2a3a1a'); P.px(hx - hr * 0.1, hy - hr * 1.25, '#44582a'); } }); // a little topknot
     G.Art.register('goblin_bare', humanoidGen('goblin_bare'), { throwPose: true });
     G.Art.register('goblin_bare_f', humanoidGen('goblin_bare_f'), { throwPose: true });
@@ -74,14 +70,12 @@
     else if (b.out === 'card') { ell(g, cx, by - 3, 5, 3, '#8a7a6a'); ell(g, cx - 3, by - 5, 2, 2, '#d8b088'); px(g, cx - 4, by - 5, '#2a1a10'); for (let i = 0; i < 2; i++) { const ph = (t * 0.6 + i * 0.5) % 1; px(g, cx + 2 + ph * 4, by - 9 - ph * 6, '#e8e8f0'); } } // a recruit, napping ("z")
     if (gl > 0.7) { px(g, cx + 5, by - 11, '#fff8d0'); px(g, cx + 4, by - 12, '#fff8d0'); px(g, cx + 6, by - 12, '#fff8d0'); }
   };
-  // two green shapes, bumping away behind a big mosaic. Nothing but blobs is ever drawn; the mosaic covers them entirely
+  // two green shapes, bumping away, out of focus: nothing but soft blobs is ever drawn, melting into the green of the bush
   const goblins = (g, t, noticed, cx, by) => {
-    const beat = noticed ? 0 : Math.max(0, Math.sin(t * 9)) * 2.2, a = cx - 6 + beat, b = cx + 6 - beat;
-    const MG = ['#6aa83c', '#7cbc4a', '#5a9432', '#8ccc5a'], BG = ['#2e4a22', '#3a5a2a', '#345226'];
-    const inBlob = (x, y) => [[a, by - 9, 5, 8], [b, by - 9, 5, 8], [a, by - 18, 3.5, 3.5], [b, by - 18, 3.5, 3.5]].some(([X, Y, rx, ry]) => ((x - X) / rx) ** 2 + ((y - Y) / ry) ** 2 <= 1);
-    const x0 = cx - 13, y0 = by - 22, sh = Math.floor(t * 6); // the censor: chunky 3px cells over the whole pair, shimmering a little
-    for (let y = y0; y < by; y += 3) for (let x = x0; x < cx + 14; x += 3) { const k = (Math.imul(x + 101, 73856093) ^ Math.imul(y + 37, 19349663) ^ Math.imul(sh, 83492791)) >>> 0; rect(g, x, y, Math.min(3, cx + 14 - x), Math.min(3, by - y), inBlob(x + 1.5, y + 1.5) ? MG[(k >>> 3) % MG.length] : BG[(k >>> 5) % BG.length]); }
-    // the goblins' ears poke out above the censor
+    const beat = noticed ? 0 : Math.max(0, Math.sin(t * 9)) * 2.2, a = cx - 6 + beat, b = cx + 6 - beat, y0 = by - 22;
+    const RB = ['#2e4a22', '#38582a', '#446a2e', '#517e33', '#5f923a', '#6da643', '#7cb84e'], BL = [[a, by - 8.5, 6.4, 8.6, 1], [b, by - 8.5, 6.4, 8.6, 1], [a, by - 18, 5, 4.8, 0.9], [b, by - 18, 5, 4.8, 0.9]];
+    for (let y = y0 - 1; y < by; y++) for (let x = Math.round(cx) - 14; x < cx + 15; x++) { let f = 0; for (const [X, Y, rx, ry, w] of BL) { const q = ((x + 0.5 - X) / rx) ** 2 + ((y + 0.5 - Y) / ry) ** 2; f = Math.max(f, w * Math.exp(-q * 0.95)); } const e = Math.max(Math.abs(x + 0.5 - cx) / 14, (by - y) / 24); if (f < 0.1 && e > 0.9) continue; g.fillStyle = RB[Math.max(0, Math.min(6, Math.round(f * 6.6 + 0.35 * Math.sin(x * 0.7 + y * 0.5 + t * 2))))]; g.fillRect(x, y, 1, 1); } // (the blur, breathing a little)
+    // the goblins' ears poke out above the blur
     poly(g, [[a - 2, y0 + 1], [a - 6, y0 - 3], [a - 1, y0 - 1]], '#72b03c'); poly(g, [[b + 2, y0 + 1], [b + 6, y0 - 3], [b + 1, y0 - 1]], '#72b03c');
     if (!noticed) for (let i = 0; i < 3; i++) { const ph = (t * 0.55 + i / 3) % 1; if (ph < 0.85) heart(g, Math.round(cx - 3 + Math.sin(t * 2 + i * 2) * 5), Math.round(y0 - 6 - ph * 14), ph < 0.5 ? '#ff6a9a' : '#ff9abc'); }
   };
@@ -136,13 +130,13 @@
         : b.out === 'relic' ? `Someone hid the ${G.RELICS[b.relic] ? G.RELICS[b.relic].name : 'relic'} in here and never came back for it.`
         : (G.UNITS[b.card.id].count || 1) > 1 ? (b.taken ? `The ${nm} fall in with your army.` : `A few ${nm} were napping in the bush. "Is the war still on? Can we come?"`)
         : (b.taken ? `The ${nm} falls in with your army.` : `${/^[AEIOU]/i.test(nm) ? 'An' : 'A'} ${nm} was napping in the bush. "Is the war still on? Can I come?"`);
-      let y = say(c, L, HEAD[b.out], msg, '#9affb0') + 4;
+      L.side = b.out === 'card' ? 66 : 0; L.keep = b.out === 'card' ? 0 : 34; let y = say(c, L, HEAD[b.out], msg, '#9affb0') + 4;
       if (b.out === 'gold') { c.drawImage(G.icons.coin, L.px, y, 26, 26); G.txt(c, `+$${b.amount}`, L.px + 32, y + 13, '#ffd23a', 16, 'left', true, true); }
       if (b.out === 'gem' && G.gemIcon && G.gemIcon[b.gem]) { c.drawImage(G.gemIcon[b.gem], L.px, y, 30, 30); G.hit(L.px, y, 30, 30, { info: { item: { type: 'gem', rarity: b.gem } } }); }
       if (b.out === 'relic') { relicIcon(c, b.relic, L.px, y, 30); G.hit(L.px, y, 30, 30, { info: { relic: b.relic } }); }
       if (b.out === 'card') {
-        const yy = Math.min(y, L.ay + L.ah * S - 122); G.drawCardFx(c, b.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: b.card });
-        if (!b.taken && full()) G.txt(c, 'Hand full: tap a card below to sell one', L.px + 64, yy + 40, '#ff9a8a', 10);
+        const yy = L.py + 17; G.drawCardFx(c, b.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: b.card });
+        if (!b.taken && full()) G.prose(c, 'Hand full: tap a card below to sell one', L.px + 66, y + 1, L.pw - 66, { col: '#ff9a8a', h: L.ay + L.ah * S - 38 - y });
         if (!b.taken) { choices(c, L, [{ label: 'Take them in', fn: () => { const r = RN.addCard(b.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } b.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.UNITS[b.card.id].name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save(); } },
           { label: 'Let them sleep', col: '#7a4a3a', fn: done }]); return; }
       }

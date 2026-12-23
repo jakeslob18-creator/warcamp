@@ -144,26 +144,26 @@
     if (!sc.init) { sc.init = true; sc.t0 = t; s.over = true; sc.quip = sc.quip || (G.lastGreed && G.greedQuip ? G.greedQuip(G.lastGreed) : /so did every last one of yours/.test(why || '') && G.DRAW_LINE ? G.DRAW_LINE : G.quip('runLoss')); G.lastGreed = null; sc.mvp = G.runMVP(); G.Sfx.play('lose'); }
     const W = G.W, cx = W / 2;
     G.txt(c, 'YOUR CAMP HAS FALLEN', cx, 44, '#ff4a4a', 28, 'center', true, true);
-    G.txt(c, why || '', cx, 74, '#e8d0d0', 13, 'center');
+    const B = G.bodyPx('body', 12); G.txt(c, why || '', cx, 72, '#e8d0d0', G.fitPx(c, why || '', W - 40, B), 'center');
     const stg = G.BIOMES[s.stage || 0];
-    G.txt(c, `Reached ${stg ? stg.stage : '?'} · ${st.wins || 0} battle${st.wins === 1 ? '' : 's'} won · ${fmtT(st.time)} in the field`, cx, 93, '#fff', 12, 'center');
-    G.flavorText(c, `"${sc.quip}"`, cx, 112, Math.min(560, W - 40), { size: 11, col: '#ffcf8a', lines: 1 });
+    G.txt(c, `Reached ${stg ? stg.stage : '?'} · ${st.wins || 0} battle${st.wins === 1 ? '' : 's'} won · ${fmtT(st.time)} in the field`, cx, 92, '#fff', B, 'center');
+    const qb = G.flavorText(c, `"${sc.quip}"`, cx, 112, W - 60, { size: 11, col: '#ffcf8a', lines: 2 });
     const m = sc.mvp;
     if (m) {
-      const cw = 84, ch = 117, x = cx - 140, y = 132;
+      const cw = 84, ch = 117, x = cx - 150, y = Math.max(132, Math.round(qb + 6));
       const a = Math.min(1, (t - sc.t0 - 0.4) / 0.5); if (a > 0) {
         c.globalAlpha = a; rays(c, x + cw / 2, y + ch / 2, 78, t, '255,140,90');
         G.drawCard(c, mvpCard(m), x, y, cw, ch, { time: t });
         G.hit(x, y, cw, ch, { info: mvpCard(m) });
         G.txt(c, 'MVP OF THE RUN', x + cw + 18, y + 12, '#ffd23a', 14, 'left', true, true);
         fitTxt(c, mvpName(m), x + cw + 18, y + 34, '#fff', 15, W - (x + cw + 18) - 10);
-        G.txt(c, `Damage dealt  ${fmtN(m.dmg)}`, x + cw + 18, y + 58, '#ffb0a0', 12, 'left');
-        G.txt(c, `Damage tanked  ${fmtN(m.tank)}`, x + cw + 18, y + 76, '#a8c8ff', 12, 'left');
-        G.txt(c, `Fought in ${m.n || 0} battle${m.n === 1 ? '' : 's'}`, x + cw + 18, y + 94, '#c8c0d0', 11, 'left');
-        fitTxt(c, 'It fought to the last. The rest of them... less so.', x + cw + 18, y + 111, '#9a90a8', 10, W - (x + cw + 18) - 10, 'left', false);
+        G.txt(c, `Damage dealt  ${fmtN(m.dmg)}`, x + cw + 18, y + 57, '#ffb0a0', B, 'left');
+        G.txt(c, `Damage tanked  ${fmtN(m.tank)}`, x + cw + 18, y + 75, '#a8c8ff', B, 'left');
+        G.txt(c, `Fought in ${m.n || 0} battle${m.n === 1 ? '' : 's'}`, x + cw + 18, y + 93, '#c8c0d0', B, 'left');
+        fitTxt(c, 'It fought to the last. The rest of them... less so.', x + cw + 18, y + 111, '#b0a6bc', B, W - (x + cw + 18) - 10, 'left', false);
         c.globalAlpha = 1; }
-    } else G.txt(c, 'No one stood out. No one stood up, either.', cx, 190, '#9a90a8', 12, 'center');
-    G.button(c, 'Try again', cx - 70, 286, 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
+    } else G.txt(c, 'No one stood out. No one stood up, either.', cx, 190, '#b0a6bc', B, 'center');
+    G.button(c, 'Try again', cx - 70, Math.max(286, Math.round(qb + 160)), 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
   };
 
   // ---------- the Hall of Fame (a won run) ----------
@@ -237,8 +237,8 @@
         }
         if (t >= T_REVEAL) {
           confetti(c, tNow, t0 + T_REVEAL - skip);
-          G.flavorText(c, `"${quip}"`, cx, quipY, Math.min(560, W - 40), { size: 11, col: '#ffcf8a', lines: 1 });
-          if (t > T_REVEAL + 1.4) G.button(c, 'New Run', cx - 70, quipY + 18, 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
+          const qb = G.flavorText(c, `"${quip}"`, cx, quipY, W - 60, { size: 11, col: '#ffcf8a', lines: G.H - quipY > 76 ? 2 : 1 });
+          if (t > T_REVEAL + 1.4) G.button(c, 'New Run', cx - 70, Math.round(qb + 3), 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
         }
       },
       get phase() { const t = (G.time - (t0 || G.time)) + skip; return t < T_DRUM ? 'review' : t < T_REVEAL ? 'drumroll' : 'mvp'; },

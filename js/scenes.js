@@ -27,20 +27,20 @@ G.drawTraits = (c, cards, x, y, t, activeOnly) => {
 G.traitPopup = (tr) => {
   const T = G.TRAITS && G.TRAITS[tr.id];
   G.popup = { over: !!G.overlay, draw(c) {
-    const PH = G.relicOf && G.relicOf(tr.id) ? 252 : 200, X = Math.round((G.W - 360) / 2), Y = Math.round((G.H - PH) / 2);
-    G.panel(c, X, Y, 360, PH, '#211826', '#140c10', '#ffd23a'); G.hit(X, Y, 360, PH, { click: () => {} });
+    // (every sentence in the size of the others, js/pixfont.js; the panel is as wide and as tall as they need)
+    const B = G.bodyPx(), lh = B * 1.22, PW = Math.round(360 * Math.max(1, Math.min(1.25, B / 11))), r = G.relicOf && G.relicOf(tr.id), F = (s, w, z) => G.proseFit(c, s, w, z ? { size: z } : {});
+    const lay = (z) => { const L = [], add = (h, fn) => { L.push([y, fn]); y += h; }; let y = 0; const k = (z || B) * 1.22;
+      if (T && T.about) { const f = F(T.about, PW - 36, z); add(f.h + 6, (x, yy) => G.prose(c, '', x + 18, yy, 0, { fit: f, col: '#d8cce0' })); } // (what every unit of the class does, synergy or not)
+      (T ? T.thresholds : tr.thresholds).forEach((th, i) => { const on = tr.level === i + 1, f = F(T && T.levels ? T.levels[i] : tr.desc, PW - 76, z); add(f.h + 3, (x, yy) => { G.txt(c, `(${th})`, x + 18, yy, on ? '#ffd23a' : '#8a8098', z || B); G.prose(c, '', x + 56, yy, 0, { fit: f, col: on ? '#fff' : '#b0a8c0' }); }); });
+      if (r) { const f = F(r.desc, PW - 76, z); add(7 + k + f.h, (x, yy) => { const ic = G.icons[r.icon]; c.fillStyle = 'rgba(255,210,58,0.35)'; c.fillRect(x + 18, yy - k / 2 + 1, PW - 36, 1); if (ic) c.drawImage(ic, x + 20, yy + 5, 24, 24); G.txt(c, r.name, x + 56, yy + 7, '#ffd23a', z || B, 'left', true); G.prose(c, '', x + 56, yy + 7 + k, 0, { fit: f, col: '#fff2c0' }); }); } // your relic for this species: always on
+      return { L, h: y }; };
+    let q = lay(); if (62 + q.h + 34 > G.H - 12) q = lay(G.bodyMin(11)); const PH = Math.max(r ? 252 : 200, Math.round(62 + q.h + 34)), X = Math.round((G.W - PW) / 2), Y = Math.round((G.H - PH) / 2); void lh;
+    G.panel(c, X, Y, PW, PH, '#211826', '#140c10', '#ffd23a'); G.hit(X, Y, PW, PH, { click: () => {} });
     G.txt(c, tr.name, X + 18, Y + 20, '#ffd23a', 16, 'left', true, true);
-    G.txt(c, tr.kind === 'species' ? 'Species trait' : 'Class trait', X + 18, Y + 38, '#b8d0ff', 11);
-    G.txt(c, `Fielded: ${tr.count}`, X + 342, Y + 20, '#fff', 11, 'right');
-    let y = Y + 58;
-    if (T && T.about) y = G.wrap(c, T.about, X + 18, y, 324, 11, '#d8cce0') + 6; // (what every unit of the class does, synergy or not)
-    (T ? T.thresholds : tr.thresholds).forEach((th, i) => {
-      const on = tr.level === i + 1, desc = T && T.levels ? T.levels[i] : tr.desc;
-      G.txt(c, `(${th})`, X + 18, y, on ? '#ffd23a' : '#8a8098', 11);
-      y = G.wrap(c, desc, X + 50, y, 292, 11, on ? '#fff' : '#a098b0') + 2;
-    });
-    { const r = G.relicOf && G.relicOf(tr.id); if (r) { const ic = G.icons[r.icon]; c.fillStyle = 'rgba(255,210,58,0.35)'; c.fillRect(X + 18, y - 4, 324, 1); if (ic) c.drawImage(ic, X + 18, y + 2, 24, 24); G.txt(c, r.name, X + 50, y + 5, '#ffd23a', 11, 'left', true); y = G.wrap(c, r.desc, X + 50, y + 19, 292, 11, '#fff2c0') + 2; } } // your relic for this species: always on
-    G.button(c, 'Close', X + 260, Y + PH - 30, 84, 22, '#5a4a6a', () => (G.popup = null), { size: 11 });
+    G.txt(c, tr.kind === 'species' ? 'Species trait' : 'Class trait', X + 18, Y + 39, '#b8d0ff', G.bodyPx('note', 11));
+    G.txt(c, `Fielded: ${tr.count}`, X + PW - 18, Y + 20, '#fff', G.bodyPx('note', 11), 'right');
+    for (const [dy, fn] of q.L) fn(X, Y + 62 + dy);
+    G.button(c, 'Close', X + PW - 100, Y + PH - 30, 84, 22, '#5a4a6a', () => (G.popup = null), { size: 11 });
   } };
 };
 
@@ -364,7 +364,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       c.save(); c.globalAlpha = Math.min(1, book.k * 1.4); G.panel(c, px, py, pw, ph, '#1f1530', '#140c10', '#8a6ad0'); G.txt(c, 'YOUR SPELLS', px + pw / 2, py + 13, '#d8c8ff', 11, 'center', true, true);
       if (book.open) G.hit(px, py, pw, ph, { click: () => {} });
       const cx = px + (pw - (n * cw + (n - 1) * gap)) / 2; sp.forEach((cd, i) => { const x = Math.round(cx + i * (cw + gap)), y = py + 25; G.drawCardFx(c, cd, x, y, cw, ch, { time: t, liftPx: 5, hover: book.open ? undefined : false }); if (book.open) G.hit(x, y, cw, ch, { info: cd, click: () => {} }); });
-      G.txt(c, 'Cast them once the fight has begun', px + pw / 2, py + ph - 9, '#a89ac0', 8, 'center'); c.restore(); }
+      G.txt(c, 'Cast them once the fight has begun', px + pw / 2, py + ph - 9, '#a89ac0', G.fitPx(c, 'Cast them once the fight has begun', pw - 12, G.bodyPx('note')), 'center'); c.restore(); }
     G.button(c, `Spells  ${n}`, x0, by, bw, 22, book.open ? '#7a56c8' : '#4e3a86', () => { book.open = !book.open; G.Sfx.play(book.open ? 'card' : 'cardSelect'); }, { size: 11 });
   }
   function drawFight(c, t) {
@@ -454,7 +454,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   function drawView(c, t) {
     const a = Math.max(0, 1 - (G.time - (res.vt || 0)) / 0.25); if (a > 0) { c.fillStyle = `rgba(8,4,10,${(0.62 * a).toFixed(3)})`; c.fillRect(0, 0, G.W, G.H); }
     const touch = G.input.ptype && G.input.ptype !== 'mouse', msg = touch ? 'Hold a unit for its details · drag to pan, pinch to zoom' : 'Hover or right-click a unit for its details · drag to pan, scroll to zoom';
-    c.font = `700 9px ${G.FONT}`; const mw = c.measureText(msg).width + 14; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(Math.round(G.W / 2 - mw / 2), 49, Math.round(mw), 13); G.txt(c, msg, G.W / 2, 55.5, '#e0d8ea', 9, 'center');
+    const nz = G.bodyPx(); c.font = `700 ${nz}px ${G.FONT}`; const mw = c.measureText(msg).width + 16; c.fillStyle = 'rgba(10,6,12,0.6)'; c.fillRect(Math.round(G.W / 2 - mw / 2), 48, Math.round(mw), Math.round(nz + 5)); G.txt(c, msg, G.W / 2, 48 + (nz + 5) / 2, '#e0d8ea', nz, 'center');
     const bw = 150, bx = Math.round(Math.max(6, Math.min(G.W / 2 - bw / 2, G.W - statsPW() * (ST.slide || 0) - bw - 12)));
     G.button(c, res.won ? 'Back to results' : 'Back', bx, FH - 36, bw, 28, '#3d8b4a', () => { view = false; res.back = G.time; G.Sfx.play('cardSelect'); }, { size: 13 });
   }
@@ -462,31 +462,34 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   function drawResult(c, t) {
     c.fillStyle = 'rgba(8,4,10,0.62)'; c.fillRect(0, 0, G.W, G.H);
     // laid out from the top: the money lines, their total, the taming line, a quip; the box grows so none of them ever meet
-    const n0 = res.won ? res.lines.length : 0, yTot = 62 + n0 * lineStep(), yTame = n0 ? Math.max(150, yTot + 24) : 78, yQuip = Math.max(!n0 ? 0 : res.tame ? 171 : 168, res.tame ? yTame + 21 : yTot + 22), noQuip = yQuip + 94 > G.H - 10; // (no room for the quip on a short screen: it goes first)
-    const w = 360, h = res.won ? Math.max(n0 || !res.tame ? 262 : 190, (noQuip ? (res.tame ? yTame : yTot) + 16 : yQuip + 14) + 80) : 262, x = Math.round(Math.max(4, Math.min((G.W - w) / 2, G.W - statsPW() * (ST.slide || 0) - 14 - w))), y = Math.round(Math.max(4, (G.H - h) / 2 - 13)); // (tall enough for View battlefield to sit above the continue button)
+    // (its sentences all in one size, js/pixfont.js G.bodyPx: the quip and the taming line take two lines if they need them)
+    const soft = kind === 'tame' || kind === 'mimic' || kind === 'ambush' || !!SEAK, B = G.bodyPx('body', 12), w = Math.min(G.W - 8, Math.round(360 * Math.max(1, Math.min(1.17, B / 12))));
+    if (G.quip && !res.quip) res.quip = res.won ? G.quip('win') : res.greed && G.greedQuip ? G.greedQuip(res.greed) : res.draw && !soft ? G.DRAW_LINE : G.quip(soft ? 'soft' : 'loss'); // (a draw has its own line: you won the fight and lost the war)
+    const qf = res.quip ? G.proseFit(c, `"${res.quip}"`, w - 40, { lines: 2 }) : { h: 0, lh: 0, L: [], z: B }, quipAt = (yy) => G.prose(c, '', x + w / 2, yy, 0, { fit: qf, align: 'center', col: '#ffcf8a' });
+    const tl = !res.tame ? '' : res.tame.ok ? `Tamed! ${G.unitName ? G.unitName(G.UNITS[res.tame.card.id], res.tame.card.tier || 1) : G.UNITS[res.tame.card.id].name} (${G.RAR[G.UNITS[res.tame.card.id].rarity].name}, Tier ${res.tame.card.tier || 1}) ${RN.canAdd(res.tame.card) === 'ok' ? 'joins your army' : RN.canAdd(res.tame.card) === 'merge' ? 'joins the one you have' : 'is yours: make room next'}` : `It broke free and fled (${Math.round(res.tame.chance * 100)}% chance)`, tf = tl ? G.proseFit(c, tl, w - 40, { was: 12, lines: 2 }) : { h: 0 };
+    const lostSub = res.won ? '' : res.draw ? (soft ? 'Both sides fell together. No reward, but your camp stands.' : 'Both armies fell together. The run is over.') : SEAK ? G.Sea.kinds[SEAK].lostSub : soft ? 'No reward this time, but your camp stands.' : 'Your camp has fallen. The run is over.', sf = res.won ? { h: 0 } : G.proseFit(c, lostSub, w - 40, { was: 12, lines: 2 });
+    const n0 = res.won ? res.lines.length : 0, yTot = 62 + n0 * lineStep(), yTame = n0 ? Math.max(150, yTot + 24) : 74, yQuip = !res.won ? 84 + sf.h + 12 : Math.max(!n0 ? 0 : 162, res.tame ? yTame + tf.h + 8 : yTot + 22), noQuip = res.won && yQuip + qf.h + 80 > G.H - 8; // (no room for the quip on a short screen: it goes first)
+    const h = Math.round(res.won ? Math.max(n0 || !res.tame ? 262 : 190, (noQuip ? (res.tame ? yTame + tf.h : yTot + 12) : yQuip + qf.h) + 80) : Math.max(262, yQuip + qf.h + 80)), x = Math.round(Math.max(4, Math.min((G.W - w) / 2, G.W - statsPW() * (ST.slide || 0) - 14 - w))), y = Math.round(Math.max(4, (G.H - h) / 2 - 13)); // (tall enough for View battlefield to sit above the continue button)
     G.panel(c, x, y, w, h, '#211826', '#140c10', res.won ? '#ffd23a' : '#ff4a4a');
     G.hit(x, y, w, h, { click: () => {} });
     // tuck this box away and look over the field: who's left standing, the fallen, the scorch marks (stats: the top-right button)
     G.button(c, 'View battlefield', (x + w / 2) - 64, y + h - 80, 128, 26, '#4a5a8a', () => { view = true; res.vt = G.time; spellSel = null; G.Sfx.play('cardSelect'); }, { size: 11 });
     if (!res.won) {
-      const soft = kind === 'tame' || kind === 'mimic' || kind === 'ambush' || !!SEAK;
       G.txt(c, SEAK ? G.Sea.kinds[SEAK].lost : kind === 'tame' ? 'The beast escaped' : kind === 'mimic' ? 'The mimic scuttled off' : kind === 'ambush' ? 'You broke out and fled' : 'DEFEAT', (x + w / 2), y + 44, '#ff6a5a', 26, 'center', true, true);
-      G.txt(c, res.draw ? (soft ? 'Both sides fell together. No reward, but your camp stands.' : 'Both armies fell together. The run is over.') : SEAK ? G.Sea.kinds[SEAK].lostSub : soft ? 'No reward this time, but your camp stands.' : 'Your camp has fallen. The run is over.', (x + w / 2), y + 90, '#e8d0d0', 12, 'center');
-      // a draw has its own line: you won the fight and lost the war
-      if (G.quip) G.flavorText(c, `"${res.quip || (res.quip = res.greed && G.greedQuip ? G.greedQuip(res.greed) : res.draw && !soft ? G.DRAW_LINE : G.quip(soft ? 'soft' : 'loss'))}"`, x + w / 2, y + 128, w - 40, { size: 11, col: '#ffcf8a' });
+      G.prose(c, '', x + w / 2, y + 84, 0, { fit: sf, align: 'center', col: '#e8d0d0' }); quipAt(y + yQuip);
       G.button(c, SEAK ? 'Onward' : soft ? 'Back to map' : 'Continue', (x + w / 2) - 70, y + h - 46, 140, 30, '#7a4a3a', cont, { size: 13 }); return;
     }
     G.txt(c, SEAK ? G.Sea.kinds[SEAK].won + '!' : kind === 'tame' ? 'Beast defeated!' : kind === 'mimic' ? 'Mimic slain!' : kind === 'ambush' ? 'Ambush repelled!' : 'Territory claimed!', (x + w / 2), y + 26, '#ffd23a', 19, 'center', true, true);
-    const LS = lineStep(), fs = LS < 17 ? 11 : 12;
-    res.lines.slice(0, res.shown).forEach(([l, v], i) => { G.txt(c, l, x + 24, y + 58 + i * LS, '#f0e4c8', fs); G.txt(c, `+$${v}`, x + w - 24, y + 58 + i * LS, '#ffd23a', fs + 1, 'right'); });
+    const LS = lineStep(), fs = LS < 17 ? Math.min(B, G.bodyMin(11)) : B;
+    res.lines.slice(0, res.shown).forEach(([l, v], i) => { G.txt(c, l, x + 24, y + 58 + i * LS, '#f0e4c8', fs); G.txt(c, `+$${v}`, x + w - 24, y + 58 + i * LS, '#ffd23a', Math.max(fs, G.bodyMin(12)), 'right'); });
     const done = res.shown >= res.lines.length;
     if (done && res.lines.length) G.txt(c, `Total  +$${res.total}`, x + w - 24, y + 62 + res.lines.length * LS, '#fff', 15, 'right');
-    if (done && G.quip && !noQuip && !(res.tame && res.t <= res.lines.length * 0.35 + 1.2)) G.flavorText(c, `"${res.quip || (res.quip = G.quip('win'))}"`, x + w / 2, y + yQuip, w - 40, { size: 10.5, col: '#ffcf8a', lines: 1 });
+    if (done && G.quip && !noQuip && !(res.tame && res.t <= res.lines.length * 0.35 + 1.2)) quipAt(y + yQuip);
     if (done && res.tame) {
       const ty = y + yTame, rolled = res.t > res.lines.length * 0.35 + 1.2;
-      if (!rolled) G.txt(c, `Attempting to tame (${Math.round(res.tame.chance * 100)}%${RN.has('dice') ? ', Loaded Dice' : ''})` + '.'.repeat(1 + ((t * 4) | 0) % 3), (x + w / 2), ty, '#cfe4ff', 13, 'center');
+      if (!rolled) G.txt(c, `Attempting to tame (${Math.round(res.tame.chance * 100)}%${RN.has('dice') ? ', Loaded Dice' : ''})` + '.'.repeat(1 + ((t * 4) | 0) % 3), (x + w / 2), ty, '#cfe4ff', B, 'center');
       else { if (!res.tame.rolled) { res.tame.rolled = true; G.Sfx.play(res.tame.ok ? 'tierup' : 'deny'); }
-        { const tl = res.tame.ok ? `Tamed! ${G.unitName ? G.unitName(G.UNITS[res.tame.card.id], res.tame.card.tier || 1) : G.UNITS[res.tame.card.id].name} (${G.RAR[G.UNITS[res.tame.card.id].rarity].name}, Tier ${res.tame.card.tier || 1}) ${RN.canAdd(res.tame.card) === 'ok' ? 'joins your army' : RN.canAdd(res.tame.card) === 'merge' ? 'joins the one you have' : 'is yours: make room next'}` : `It broke free and fled (${Math.round(res.tame.chance * 100)}% chance)`; let ts = 13; for (; ts > 9; ts -= 0.5) { c.font = `700 ${ts}px ${G.FONT}`; if (c.measureText(tl).width < w - 40) break; } G.txt(c, tl, (x + w / 2), ty, res.tame.ok ? '#7dff8a' : '#ff9a9a', ts, 'center'); } }
+        G.prose(c, '', x + w / 2, ty, 0, { fit: tf, align: 'center', col: res.tame.ok ? '#7dff8a' : '#ff9a9a' }); }
       if (!rolled) return;
     }
     if (res.coins) for (const q of res.coins) if (q.y < G.H + 10) { const w = Math.abs(Math.cos(q.r)) * 10 + 1; c.drawImage(G.icons.coin, q.x - w / 2, q.y - 5, w, 10); }
@@ -753,17 +756,16 @@ G.ShopArt = (() => {
   function note(c, x, y, w, h, txt) {
     R(c, x - 1, y - 1, w + 2, h + 2, '#3a2414'); R(c, x, y, w, h, '#ecdcae'); R(c, x, y + h - 3, w, 3, '#cdb47e');
     R(c, x - 3, y - 3, 4, h + 6, '#3a2414'); R(c, x - 2, y - 2, 2, h + 4, '#d8c494'); R(c, x + w - 1, y - 3, 4, h + 6, '#3a2414'); R(c, x + w, y - 2, 2, h + 4, '#d8c494');
-    let fs = 9; c.font = `700 ${fs}px ${G.FONT}`; while (fs > 6 && wrapLines(c, txt, w - 12).length * (fs + 2) > h - 8) { fs--; c.font = `700 ${fs}px ${G.FONT}`; }
-    const lines = wrapLines(c, txt, w - 12), lh = fs + 2, y0 = y + h / 2 - (lines.length * lh) / 2 + lh / 2;
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#3a2414'; lines.forEach((ln, i) => c.fillText(ln, x + w / 2, y0 + i * lh));
+    const F = G.proseFit(c, txt, w - 12, { was: 6, h: h - 6, lh: 1.15 }), fs = F.z, lines = F.L, lh = F.lh, // (as large as the parchment holds, up to the size of every other sentence)
+      y0 = y + h / 2 - (lines.length * lh) / 2 + lh / 2;
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#3a2414'; c.font = `700 ${fs}px ${G.FONT}`; lines.forEach((ln, i) => c.fillText(ln, x + w / 2, y0 + i * lh));
   }
   function wrapLines(c, s, maxW) { const out = []; let line = ''; for (const w of String(s).split(' ')) { const tt = line ? line + ' ' + w : w; if (c.measureText(tt).width > maxW && line) { out.push(line); line = w; } else line = tt; } if (line) out.push(line); return out; }
   // the speech bubble: text typed out (shown = letters so far), a tail toward Snik; botY: the bubble's bottom edge
   function bubble(c, L, text, shown, alpha, tipX, botY) {
     if (alpha <= 0) return;
-    const top = L.AWB + 21, maxW = L.MW - 22; let fs = 10, lines;
-    for (;;) { c.font = `700 ${fs}px ${G.FONT}`; lines = wrapLines(c, text, maxW); if (lines.length * (fs + 1) + 8 <= botY - top || fs <= 7) break; fs--; }
-    const lh = fs + 1, bw = Math.min(L.MW - 8, Math.ceil(Math.max(...lines.map((l) => c.measureText(l).width))) + 12), bh = lines.length * lh + 8;
+    const top = L.AWB + 21, maxW = L.MW - 22, fit = G.proseFit(c, text, maxW, { was: 7, h: botY - top - 8, lh: 1.12 }), fs = fit.z, lines = fit.L, lh = fit.lh; c.font = `700 ${fs}px ${G.FONT}`;
+    const bw = Math.min(L.MW - 8, Math.ceil(Math.max(...lines.map((l) => c.measureText(l).width))) + 12), bh = lines.length * lh + 8;
     const bx = Math.round(Math.max(L.MX + 2, Math.min(G.W - 10 - bw, tipX - bw / 2))), by = Math.round(botY - bh), O = '#2a1a10', F = '#f6ecd2';
     c.save(); c.globalAlpha = Math.min(1, alpha);
     R(c, bx + 1, by - 1, bw - 2, bh + 2, O); R(c, bx - 1, by + 1, bw + 2, bh - 2, O); R(c, bx, by, bw, bh, O);
@@ -1043,7 +1045,7 @@ G.ShopScene = (opts = {}) => {
       G.drawTeamPlate(c, 12, 77, 128, 37, { max: RN.teamMax(), need: G.teamNeed() }); G.hit(12, 77, 128, 37, { info: { status: G.TEAM_TIP } }); // (js/teamsize.js)
       // your relics: six to a row in a window that ends above what sits below it (the elite merchant's note, or Reroll).
       // More rows than fit scroll: the wheel, or a drag up and down; a half-shown row and the bar say there is more
-      const leaveY = 231 + EY - DH, noteY = leaveY - 53, wy = 121, wh = Math.max(20, (elite ? noteY - 9 : leaveY - 43) - wy), full = Math.ceil(s.relics.length / 6) * 20 - 1;
+      const leaveY = 231 + EY - DH, nfit = elite ? G.proseFit(c, 'Epic and better cards are 3× as likely. No rerolls.', 118, { role: 'note', lh: 1.2 }) : null, noteY = elite ? Math.round(leaveY - 5 - nfit.h + nfit.lh / 2) : 0, wy = 121, wh = Math.max(20, (elite ? noteY - 11 : leaveY - 43) - wy), full = Math.ceil(s.relics.length / 6) * 20 - 1;
       rel.max = Math.max(0, full - wh); rel.box = [12, wy, 128, wh];
       if (rel.n !== s.relics.length) { if (rel.n >= 0 && s.relics.length > rel.n) rel.y = rel.max; rel.n = s.relics.length; } // (a new one: scroll to it)
       rel.y = Math.max(0, Math.min(rel.max, rel.y));
@@ -1055,7 +1057,7 @@ G.ShopScene = (opts = {}) => {
         const y0 = Math.max(wy, ry), y1 = Math.min(wy + wh, ry + 18); if (y1 - y0 > 4) G.hit(rx, y0, 18, y1 - y0, { info: { relic: r }, ...relDrag }); });
       c.restore();
       if (rel.max > 0) { const bh = Math.max(8, (wh * wh) / full), by = wy + ((wh - bh) * rel.y) / rel.max; G.scrollBar(130, wy, 13, wh, bh, () => rel.y / rel.max, (k) => { rel.y = k * rel.max; }); c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(136, wy, 3, wh); c.fillStyle = '#c89a3c'; c.fillRect(136, by, 3, bh); c.fillStyle = '#ffe08a'; c.fillRect(136, by, 1, bh); }
-      if (elite) { G.wrap(c, RN.s.stage >= 3 ? 'Elite stock: epic and better cards are 3× as likely. Elite packs hold rares and up. No rerolls.' : 'Elite stock: epic and better cards are 3× as likely. No rerolls.', 16, noteY, 122, 10, '#d8c8a0'); }
+      if (elite) G.prose(c, '', 16, noteY, 0, { fit: nfit, col: '#d8c8a0' });
       else { const rc = RN.rerollCost(shop), ry = 192 + EY - DH; G.button(c, `Reroll $${rc}`, 16, ry, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); if (s.money < rc) G.hit(16, ry, 120, 32, { click: () => deny('Not enough gold', 'broke') }); }
       G.button(c, elite ? 'Leave' : 'Next Round', 16, 231 + EY - DH, 120, 34, '#c0602a', () => { if (performance.now() - (G.soldAt || -1e9) > 400) next(); /* (a quick second tap on Sell, whose place this takes) */ }, { size: 13 }); // (its words as large as the Reroll button's above it) // (clear of the hand box's UNITS plate below)
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----
@@ -1118,7 +1120,7 @@ G.ShopScene = (opts = {}) => {
           G.hit(x, y2, cw, ch, { info: { pack: p, n: pn }, click: toggle(on, pk) });
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         });
-        const nx = col(Math.min(L.n - 1, Math.max(2, items.length))), nend = np ? pcol(0) - 6 : col(L.n - 1) + cw; if (nx + 40 < nend) ART.note(c, nx + 3, y2 + 8, nend - nx - 6, ch - 12, 'Gemstones evolve a unit without a duplicate. Relics last the whole run. The Muster Horn adds +1 team size.');
+        const nx = col(Math.min(L.n - 1, Math.max(2, items.length))), nend = np ? pcol(0) - 6 : col(L.n - 1) + cw; if (nx + 40 < nend) ART.note(c, nx + 3, y2 + 6, nend - nx - 6, ch - 9, 'Gems evolve a card. Relics last all run. The Horn: +1 team size.');
       } else {
         const n = L.n, np = sh().packs.length, packX = (i) => (np <= n - 1 ? col(n - np + i) : col(1) + i * ((col(n - 1) - col(1)) / Math.max(1, np - 1)));
         if (plq) { ART.plaque(c, col(0) + cw / 2, y2 - 13, 'RELIC'); if (np) ART.plaque(c, (packX(0) + packX(np - 1) + cw) / 2, y2 - 13, 'BOOSTER PACKS'); }
@@ -1147,15 +1149,29 @@ G.ShopScene = (opts = {}) => {
   return me;
 };
 // a relic's name at the foot of its card: in the size of the unit names beside it, one line or two, always inside the frame
-G.relicName = (c, name, x, y, w, h, col = '#fff2c8') => { const fb = G.frameThick ? G.frameThick(Math.round(w)) : 3, zone = Math.max(19, h * 0.2), m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1; G.pixBlock(c, name, x + w / 2, y + h - fb - zone / 2 - 0.5, col, Math.max(1, Math.min(G.cardNamePx(c, Math.round(w)), Math.floor((zone - 3) * a / 18 + 0.15))), w - fb * 2 - 4); }; // (small enough that two lines have room, and the same for every relic)
+G.relicFoot = (h) => Math.max(21, h * 0.22); // (what the name takes of the card)
+G.relicName = (c, name, x, y, w, h, col = '#fff2c8') => { const fb = G.frameThick ? G.frameThick(Math.round(w)) : 3, zone = G.relicFoot(h), m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, px = Math.max(1, Math.min(G.cardNamePx(c, Math.round(w)), Math.floor((zone - 1.5) * a / 18 + 0.15))); G.pixBlock(c, name === 'Quartermaster' ? 'Quarter- master' : name, x + w / 2, y + h - fb - zone / 2 - 0.5, col, px, w - fb * 2 - 1); }; // (as large as the unit names; two lines never leave the zone)
+// the mark of a relic: a band of eight old runes that turns slowly, q units to a pixel. A lesser relic's is silver and only half its
+// runes are awake, a relic's is gold, a greater one's red with every rune lit, one after another flaring up. (Painted once per grade and size: a band, and the runes; R0: how many pixels from the middle to the runes)
+G.runeRing = (() => {
+  const PAL = { lesser: ['#eef4fb', '#b8c6d8', '#3c475c'], relic: ['#fff2b0', '#ffd048', '#6e4410'], greater: ['#ffe2b4', '#ff8a4a', '#6a1420'] }, kept = {};
+  const RUNES = ['101111100100111', '010101010010111', '110011110011110', '101010111010101', '111001010100111', '010111010101101', '100110101110100', '111010010101101'];
+  const cv = (w, h, f) => { const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'); if (g) f(g); return k; };
+  const make = (grade, R0) => { const N = R0 * 2 + 8, [L, M, K] = PAL[grade], band = cv(N, N, (g) => { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = Math.hypot(i + 0.5 - N / 2, j + 0.5 - N / 2); let col = M, al = 0; if (d < R0 - 4) al = 0.1 + 0.14 * (1 - d / (R0 - 4)); else if (d < R0 - 3) al = 0.9; else if (d < R0 + 3) { col = K; al = 0.62; } else if (d < R0 + 4) { col = grade === 'greater' ? L : M; al = 0.9; } if (al) { g.globalAlpha = al; g.fillStyle = col; g.fillRect(i, j, 1, 1); } } });
+    const rune = (col) => RUNES.map((b) => cv(3, 5, (g) => { g.fillStyle = col; [...b].forEach((v, i) => { if (v === '1') g.fillRect(i % 3, (i / 3) | 0, 1, 1); }); })); return { band, lit: rune(L), dim: rune(M), white: grade === 'greater' ? rune('#ffffff') : null }; };
+  return (c, x, y, q, grade, t, R0 = 18) => { const N = R0 * 2 + 8, id = grade + R0, S = kept[id] || (kept[id] = make(grade, R0)), al = c.globalAlpha; c.drawImage(S.band, x - N / 2 * q, y - N / 2 * q, N * q, N * q);
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + t * 0.12 + 0.2, X = Math.round(Math.cos(a) * R0 - 1.5), Y = Math.round(Math.sin(a) * R0 - 2.5), wake = grade !== 'lesser' || k % 2 === 0; c.globalAlpha = al * (wake ? 1 : 0.4); const flare = S.white && ((t * 1.6) | 0) % 8 === k; c.drawImage((flare ? S.white : wake ? S.lit : S.dim)[k], x + X * q, y + Y * q, 3 * q, 5 * q); }
+    c.globalAlpha = al; };
+})();
 G.drawRelic = (c, r, x, y, w, h, t) => {
   const fb = G.drawFrame ? G.frameThick(Math.round(w)) : 3; // a carved gold frame (js/cards.js)
   if (!G.drawFrame) { c.fillStyle = '#140c10'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.fillStyle = '#c8a040'; c.fillRect(x, y, w, h); }
   const gr = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); gr.addColorStop(0, '#4a3a5a'); gr.addColorStop(1, '#1a1220'); c.fillStyle = gr; c.fillRect(x + fb, y + fb, w - fb * 2, h - fb * 2);
   const gr2 = G.relicGrade ? G.relicGrade(r.id) : { frame: 'legendary', col: '#ffd86a' }, big = r.grade === 'greater'; // silver frame: a lesser relic; gold; red gold with a crown: a greater one
-  let head = 2; // (how much of the card its heading takes)
-  if (w >= 40) { const s0 = Math.max(7, Math.min(13, w * 0.15)), hy = y + fb + Math.max(6, h * 0.075) + (big ? 1.5 : 0); let one = 0; if (big) for (let z = s0; z >= 7 && !one; z -= 0.5) { c.font = `700 ${z}px ${G.FONT_H}`; if (c.measureText('GREATER RELIC').width <= w - fb * 2 - 6) one = z; } head = hy - y - fb + (one ? one * 0.5 : big ? s0 * 1.3 : s0 * 0.5) + 1; if (one) G.txt(c, 'GREATER RELIC', x + w / 2, hy, gr2.col, one, 'center', true, true); else if (big) { G.txt(c, 'GREATER', x + w / 2, hy - s0 * 0.12, gr2.col, s0 * 0.72, 'center', true, true); G.txt(c, 'RELIC', x + w / 2, hy + s0 * 0.78, gr2.col, s0, 'center', true, true); } else G.txt(c, 'RELIC', x + w / 2, hy, r.grade === 'lesser' ? '#dfe8f2' : '#ffd86a', s0, 'center', true, true); }
-  // the relic hovers in the middle of what is free between its heading and its name (two lines at the foot of a card; a square tile has none), and never into either
-  { const s = Math.max(2, Math.floor(w / 22)), top = y + fb + head, foot = y + h - fb - (h > w * 1.2 ? Math.max(19, h * 0.2) : 2), free = foot - top - 16 * s, bob = Math.max(0, Math.min(1.6, free / 2)); c.drawImage(G.icons[r.icon], x + w / 2 - 8 * s, top + free / 2 + Math.sin(t * 2) * bob, 16 * s, 16 * s); }
+  // what tells a relic: a ring of old runes turns round it (js/scenes.js G.runeRing), centred in what its name leaves free (a square tile has no name)
+  const foot = y + h - fb - (h > w * 1.2 ? G.relicFoot(h) : 2), top = y + fb + (big ? 1.5 : 0), m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, snap = (v) => Math.max(1, Math.floor(v * a + 0.02)) / a, sm = c.imageSmoothingEnabled, cx = x + w / 2, cy = (top + foot) / 2; c.imageSmoothingEnabled = false;
+  if (w >= 40) { const free = Math.min(w - fb * 2 + 1, foot - top), q = snap(free / 44), R0 = Math.max(14, Math.min(26, Math.floor(free / q / 2) - 4)), s = snap(q * (R0 - 4) * 1.76 / 16), grade = big ? 'greater' : r.grade === 'lesser' ? 'lesser' : 'relic'; G.runeRing(c, cx, cy, q, grade, t || 0, R0); c.drawImage(G.icons[r.icon], cx - 8 * s, cy - 8 * s + Math.sin((t || 0) * 2) * q * 0.7, 16 * s, 16 * s); }
+  else { const s = snap((w - fb * 2) / 16); c.drawImage(G.icons[r.icon], cx - 8 * s, cy - 8 * s + Math.sin((t || 0) * 2), 16 * s, 16 * s); }
+  c.imageSmoothingEnabled = sm;
   if (G.drawFrame) G.drawFrame(c, gr2.frame, x, y, w, h, big ? {} : { gem: false, plain: true }); // (a greater relic's: red gold, crowned, with stones)
 };

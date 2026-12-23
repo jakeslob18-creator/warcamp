@@ -178,7 +178,7 @@
       for (let i = 0; i < 14; i++) { const a = i * 0.45 + 0.3, d = (r - 0.42) * 160; if (d > 24 && d < 130) { c.fillStyle = i % 3 ? '#ffd23a' : '#c89a3a'; c.fillRect(cx + Math.cos(a) * d - 2, 120 - Math.sin(a) * d * 0.7 + d * d * 0.004, 4, 4); } } // coins scatter
       const sc = 1 + Math.max(0, 0.2 - (r - 0.42)) * 3;
       c.save(); c.translate(cx, 196); c.scale(sc, sc); G.txt(c, "IT'S A MIMIC!", 0, 0, '#ff4a4a', 26, 'center', true, true); c.restore();
-      G.txt(c, 'Defeat it to claim its hoard', cx, 224, '#ffd8a0', 12, 'center');
+      G.txt(c, 'Defeat it to claim its hoard', cx, 224, '#ffd8a0', G.bodyPx('body', 12), 'center');
       if (r > 1.7 && !m.went) { m.went = true; const nd = G.Run.s.map && G.Run.s.map.nodes.find((n) => n.id === G.Run.s.node); G.go(G.BattleScene('mimic', nd ? nd.col : 3)); }
     },
   };
@@ -206,14 +206,14 @@
       body(c, t) {
         const cx = G.W / 2;
         G.txt(c, "The Mimic's Hoard", cx, 24, '#ffd23a', 20, 'center', true, true);
-        G.txt(c, 'Far richer than any supply cache', cx, 44, '#e8d8b8', 11, 'center');
+        G.txt(c, 'Far richer than any supply cache', cx, 44, '#e8d8b8', G.bodyPx(), 'center');
         // gold and the relic / gem, side by side
         const by = 58, bw = 150;
         G.panel(c, cx - bw - 8, by, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, cx - bw, by + 9, 32, 32); G.txt(c, `+$${gold}`, cx - bw + 42, by + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, 'gold (twice a cache)', cx - bw + 42, by + 37, '#cfc6d8', 9, 'left');
         G.panel(c, cx + 8, by, bw, 50, '#1a1220');
         if (relic) { const R = G.RELICS[relic]; c.drawImage(G.icons[R.icon], cx + 16, by + 9, 32, 32); G.prizeName(c, R.name, 'Relic', cx + 56, by, bw - 56, '#ffc531', 12); G.hit(cx + 8, by, bw, 50, { info: { relic } }); }
         else { c.drawImage(G.gemIcon[gemR], cx + 16, by + 9, 32, 32); G.txt(c, `${G.RAR[gemR].name} Gem`, cx + 56, by + 19, G.RAR[gemR].color, 12, 'left', true); G.txt(c, 'Evolves a card', cx + 56, by + 36, '#cfc6d8', 9, 'left'); G.hit(cx + 8, by, bw, 50, { info: { item: { type: 'gem', rarity: gemR } } }); }
-        G.txt(c, 'Something still squirms in its belly: take one', cx, 118, '#e0d8ea', 12, 'center');
+        G.txt(c, 'Something still squirms in its belly: take one', cx, 119, '#e0d8ea', G.bodyPx('body', 12), 'center');
         cards.forEach((cd, i) => { const x = cx - (cards.length * 84) / 2 + i * 84 + 6, y = 139; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
           if (pick === cd) G.button(c, 'Take', x + 6, y + 106, 60, 22, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 12 }); });

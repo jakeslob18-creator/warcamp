@@ -761,8 +761,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = rarity === 'my
       fg.addColorStop(0, 'rgba(10,6,12,0)'); fg.addColorStop(0.4, 'rgba(10,6,12,0.42)'); fg.addColorStop(1, 'rgba(10,6,12,0.73)');
       c.fillStyle = fg; c.fillRect(ax, ny - nh, aw, ay + ah - (ny - nh)); }
     const fullName = !spell && G.cardName ? G.cardName(def, tier) : def.name;
-    if (!mini) { const n0 = nameSize(w), nW = aw - 3, nH = nh - 1, TY = typeOf(c, w, aw, NUM), one = (s) => G.pixLine(c, s, w / 2, ny + nh / 2, '#fff', TY.name, aw - 2); // the name, inside its panel, at the size every name has on cards this wide
-      if (!one(fullName) && !one(fullName.split(' ').slice(1).join(' ')) && !one(fullName.split(' ').slice(-1)[0])) {
+    if (!mini) { const n0 = nameSize(w), nW = aw - 3, nH = nh - 1, TY = typeOf(c, w, aw, NUM), one = (s) => !!s && G.pixLine(c, s, w / 2, ny + nh / 2, '#fff', TY.name, aw - 0.9); // the name, inside its panel, at the size every name has on cards this wide
+      if (!one(fullName) && !one(G.CARD_SHORT[fullName]) && !one(fullName.split(' ').slice(1).join(' ')) && !one(fullName.split(' ').slice(-1)[0])) {
       let name = fullName; if (!fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6.5, '#fff', false, true)) name = fullName.split(' ').slice(-1)[0];
       fitLine(c, name, w / 2, ny + nh / 2, nW, nH, n0, 6, '#fff'); } }
     const cy = sy + shh / 2;

@@ -230,6 +230,10 @@ const CARD_NAMES = Object.fromEntries((
   'Strangler Vine=Strangler|Choking Vine=Choking Vine|Gallows Vine=Gallows Vine|Prickle Brute=Prickle Brute|Prickle Colossus=Prickle Colossus|Wailing Mandrake=Mandrake|Shambling Mound=Mound|Rotting Mound=Mound|Mire Mound=Mound|' +
   'Gorgebloom Matriarch=Gorgebloom|Gorgebloom the World-Eater=Gorgebloom'
 ).split('|').map((s) => s.split('=')));
+// ...and where a card is too narrow even for that name at the size all names have: a shorter one still (else only its last word is written)
+G.CARD_SHORT = { 'Axe-Throwers': 'Throwers', 'Cannon Walker': 'Cannon', 'Vampire Count': 'Vampire', 'Vampire Lord': 'Vampire', 'Plague Bearer': 'Plaguer', 'Tempest Mage': 'Tempest', 'Tempest Lord': 'Tempest', 'Prickle Colossus': 'Prickle', 'Prickle Brute': 'Prickle', 'Mandrake King': 'Mandrake',
+  'Men-at-Arms': 'Armsmen', Hawkmasters: 'Hawks', 'Witch-Doctor': 'Doctor', 'Spirit-Talker': 'Talker', 'Spirit-Caller': 'Caller', Crossbowmen: 'Crossbows', Bloomwarden: 'Warden', Deathstalker: 'Stalker', Necromancer: 'Necro', 'Death Knight': 'Knight', 'Bounty Taker': 'Bounty', 'Elder Treant': 'Treant', 'Bronze Colossus': 'Colossus', 'War Colossus': 'Colossus',
+  'Healing Light': 'Healing', 'Lightning Strike': 'Lightning', 'Chain Lightning': 'Chain Bolt', 'Lesser Summoning': 'Summoning', 'Call of the Abyss': 'Abyss Call', 'Hex of Weakness': 'Weakness', 'Pact of the Pit': 'Pit Pact', 'Outer Dark Gate': 'Dark Gate', 'Divine Judgment': 'Judgment' };
 G.cardName = (def, tier) => { const n = G.unitName(def, tier); return (def && def.cardName) || CARD_NAMES[n] || n; };
 
 // ===== CLASSES (sub-category of every unit) =====

@@ -859,6 +859,13 @@ War Horn (+25% damage for the first 8s), Ironbark Salve (+6 armor), Field Medic 
 - The phoenix is made of fire: body, feathers and train are living flame, white-hot at the core, deep red at the edges, hotter by tier; beak and feet are embers (plumage8.js `o.fire`).
 - The boss strongbox screen is laid out a little higher; no coins fly for a beast den.
 
+## v0.9.52
+- Beast dens: the rarity is rolled for each den: world 1 legendary 10 / epic 20 / rare 70 %, the first two 1.5x as likely per world. Tier = the world. A legendary den is about as hard as the stage's boss (3-3: under the final boss); in 1-1 and 1-2 the beast waits alone, just as its card is.
+- Relics: a slow ring of old runes round the relic instead of the word (silver, half its runes awake: lesser; gold; red with every rune lit: greater).
+- Behind Snik's stall the road leads somewhere in every stage: a wood, a mountain pass, up the volcano, a mushroom grove, an ice arch, a lava tunnel, a gorge, a dead wood over the Styx, a giant's skull.
+- One text size for descriptions, quips and hints, by the screen (G.bodyPx). Names on cards and the signs are as large in full graphics as in light.
+- Goblins: teeth that jut out below the mouth, the far arm bent. Poison Cloud: the skull in the middle. The bush pair: a soft blur below the waist only. A run starts with $1.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

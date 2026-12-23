@@ -84,10 +84,10 @@
       back() { if (confirm) confirm = false; else G.overlay = null; },
       draw(c, t) {
         dim(c); G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => (G.overlay = null) });
-        const PW = 316, PH = confirm ? 150 : 344, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
+        const PW = confirm ? 360 : 316, PH = confirm ? 172 : 344, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         if (confirm) {
           panelFrame(c, PX, PY, PW, PH, 'Return to main menu?');
-          G.wrap(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept: Continue brings you right back here. If you close the game itself, a battle in progress starts over.', PX + PW / 2, PY + 58, PW - 40, 11, '#e8dcc0', 1.3, 'center');
+          G.prose(c, G.scene && G.scene.sandbox ? 'Leave the sandbox? Your setup is not saved.' : 'Your run is kept: Continue brings you right back here. If you close the game itself, a battle in progress starts over.', PX + PW / 2, PY + 56, PW - 40, { align: 'center', h: PH - 100 });
           G.button(c, 'Main Menu', PX + 24, PY + PH - 40, 128, 28, '#c0402a', () => { G.overlay = null; G.popup = null; G.handSel = null; if (G.tip) { G.tip.sticky = null; G.tip.info = null; } if (G.park) G.park(); G.go(G.TitleScene()); }, { size: 13 });
           G.button(c, 'Cancel', PX + PW - 24 - 128, PY + PH - 40, 128, 28, '#5a4a6a', () => (confirm = false), { size: 13 });
           return;
@@ -220,7 +220,7 @@
           c.fillStyle = '#140c10'; c.fillRect(x - 1, 37, w + 2, 19); c.fillStyle = on ? '#b08a2a' : hov ? '#4e4060' : '#2e2438'; c.fillRect(x, 38, w, 17);
           G.txt(c, r, x + w / 2, 47, on ? '#fff' : '#d8cce0', 10 * Math.max(0.85, k), 'center', true);
           const tr = st.tab !== 'items' && G.traitFor(r); G.hit(x, 38, w, 17, { info: tr ? { trait: tr } : undefined, click: () => { st.race = r; st.scroll = 0; rebuild(); G.Sfx.play('cardHover'); } }); x += w + 4 * k; });
-      } else G.txt(c, 'Spells are cast once per battle. Tiers II and III make them stronger: pick a tier above.', G.W / 2, 47, '#a098b0', 10, 'center');
+      } else G.txt(c, 'Spells are cast once per battle. Tiers II and III make them stronger: pick a tier above.', G.W / 2, 47, '#a8a0b8', G.fitPx(c, 'Spells are cast once per battle. Tiers II and III make them stronger: pick a tier above.', G.W - 24, G.bodyPx('body', 10)), 'center');
       // cards
       c.save(); c.beginPath(); c.rect(0, TOP - 2, G.W, G.H - TOP + 2); c.clip();
       const oy = TOP - Math.round(st.scroll), t0 = performance.now(); let fresh = false;
@@ -304,10 +304,10 @@
       const cd = card(it), def = it.d;
       G.panel(c, 10, 40, G.W - 20, G.H - 48, '#211826', '#140c10', G.RAR[def.rarity].color);
       // the card, a line of flavor beneath it in italics (js/flavor.js), then the tiers; the card is a little smaller to make room
-      const FL = !!G.flavorOf, ccw = FL ? 110 : 128, cch = FL ? 153 : 178;
-      G.drawCard(c, cd, 90 - ccw / 2, FL ? 57 : 58, ccw, cch, { time: t });
-      if (FL) G.flavorText(c, G.flavorOf(it), 90, 222, 132, { size: 9.5, min: 8, lines: 2, col: '#d8c8a0' });
-      const ty0 = FL ? 254 : 250, trs = FL ? 19 : 20;
+      const FL = !!G.flavorOf, ccw = FL ? 100 : 128, cch = FL ? 139 : 178, XT = Math.min(30, Math.max(0, G.H - 360)); // (XT: on a taller screen the tiers stand lower, clear of a longer line)
+      G.drawCard(c, cd, 90 - ccw / 2, FL ? 54 : 58, ccw, cch, { time: t });
+      if (FL) G.flavorText(c, G.flavorOf(it), 90, 207 + XT * 0.3, 142, { size: 9.5, min: 8, lines: 3, col: '#d8c8a0' });
+      const ty0 = FL ? 256 + XT : 250, trs = FL ? 19 : 20;
       // tier names under the card (units)
       if (it.spell && G.spellLabel) { for (let i = 1; i <= 3; i++) { const on = st.tier === i, w = 128, x = 26, yy = ty0 + (i - 1) * trs; // spell tiers: what each does
           c.fillStyle = on ? 'rgba(255,210,58,0.18)' : 'rgba(0,0,0,0.25)'; c.fillRect(x, yy - 8, w, 17);
@@ -321,13 +321,13 @@
           G.txt(c, `${'I'.repeat(i)}`, x + 6, yy, on ? '#ffd23a' : '#8a80a0', 10, 'left', true); G.txt(c, nm, x + 26, yy, on ? '#fff' : '#a098b0', 10, 'left', true);
           G.hit(x, yy - 8, w, 17, { click: () => { st.tier = i; G.Sfx.play('cardSelect'); } }); }
         if (def.sprite) { const pul = 0.75 + 0.25 * Math.sin(t * 3); c.globalAlpha = pul; // a gentle pulse, so the hint is noticed
-          const hy = FL ? 311 : 306; G.txt(c, '▶ Tap the art to', 90, hy, '#ffd23a', 10, 'center', true, true); G.txt(c, 'watch it fight', 90, hy + 12, '#ffd23a', 10, 'center', true, true); c.globalAlpha = 1; }
-        const ny = FL ? 337 : 334;
+          const hy = FL ? 312 + XT : 306; G.txt(c, '▶ Tap the art to', 90, hy, '#ffd23a', 10, 'center', true, true); G.txt(c, 'watch it fight', 90, hy + 12, '#ffd23a', 10, 'center', true, true); c.globalAlpha = 1; }
+        const ny = FL ? 338 + XT : 334;
         if (def.hidden && !def.enemyOnly) G.txt(c, 'Summoned or transformed in battle', 90, ny, '#9a90a8', 9, 'center');
         if (def.enemyOnly) G.txt(c, 'Only fought as an enemy', 90, ny, '#ff9a8a', 9, 'center');
       }
       const tx = 172, tw = G.W - tx - 24;
-      G.unitInfo(c, cd, tw, { big: true, evolve: null, chipHits: true }).draw(tx, 50);
+      G.unitInfo(c, cd, tw, { big: true, evolve: null, chipHits: true, fit: G.H - 50 - 42 }).draw(tx, 50);
       // browse
       G.button(c, '‹', G.W - 76, G.H - 36, 30, 24, '#4a3e58', () => o.step(-1), { size: 16 });
       G.txt(c, `${st.sel + 1} / ${items.length}`, G.W - 84, G.H - 24, '#a098b0', 10, 'right');
@@ -391,16 +391,17 @@
       const aw = 112, ah = it.kind === 'pack' ? 150 : 112, ax = 90 - aw / 2, ay = 56;
       if (it.kind === 'pack') { if (G.drawPack) G.drawPack(c, it.pack.kind, ax, ay, aw, ah, t, { jumbo: it.pack.jumbo, elite: it.pack.elite }); }
       else if (G.drawItem) G.drawItem(c, it.item, ax, ay, aw, ah, t);
-      if (G.flavorText && G.flavorOf) G.flavorText(c, G.flavorOf(it), 90, ay + ah + 18, 132, { size: 9.5, min: 8, lines: 4, col: '#d8c8a0' });
+      if (G.flavorText && G.flavorOf) G.flavorText(c, G.flavorOf(it), 90, ay + ah + 19, 142, { size: 9.5, min: 8, lines: 5, col: '#d8c8a0' });
       // the facts
       const tx = 176, tw = G.W - tx - 26; let y = 60;
       G.txt(c, it.d.name, tx, y, col, 17, 'left', true, true); y += 18;
       const kindName = { relic: 'Relic', gem: 'Evolve Gem', pack: 'Booster Pack', scroll: 'Scroll', muster: 'Item' }[it.kind];
-      G.txt(c, kindName + (it.kind === 'gem' ? ` · ${it.item.rarity === 'prismatic' ? 'Any rarity' : G.RAR[it.item.rarity].name}` : ''), tx, y, '#a098b0', 10, 'left'); y += 16;
-      for (const [head, body] of itemFacts(it)) {
+      G.txt(c, kindName + (it.kind === 'gem' ? ` · ${it.item.rarity === 'prismatic' ? 'Any rarity' : G.RAR[it.item.rarity].name}` : ''), tx, y, '#a098b0', 10, 'left'); y += 18;
+      const facts = itemFacts(it), low = G.bodyMin(11), tall = (z) => facts.reduce((a, [, b]) => a + z * 1.2 + 6 + (b ? G.proseLines(c, b, tw, z).length * z * 1.22 : 92), y); let z = G.bodyPx(); while (G.bodyDown(z) > low - 0.01 && tall(z) > G.H - 44) z = G.bodyDown(z); // (every page's words in one size; a page with more to say than it holds: a step smaller)
+      for (const [head, body] of facts) {
         if (y > G.H - 60) break;
-        G.txt(c, head, tx, y, '#ffd23a', 11, 'left', true); y += 13;
-        if (body) { y = G.wrap(c, body, tx, y, tw, 11, '#e8dcc0', 1.3) + 6; continue; }
+        G.txt(c, head, tx, y, '#ffd23a', z, 'left', true); y += z * 1.2;
+        if (body) { y = G.prose(c, body, tx, y, tw, { size: z }) + 6; continue; }
         // pack odds: one bar per rarity that has cards of this kind (a roll with none rerolls, so the rest share it)
         const pool = it.pack.kind === 'spell' ? Object.values(G.SPELLS) : Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly);
         const od = G.Run.rarityOdds(it.pack.elite ? 'elite' : null), wOf = (r) => od[r.idx]; // (the Clover is not counted here)
@@ -409,7 +410,7 @@
           G.txt(c, r.name, tx, y + 4, r.color, 10, 'left', true);
           c.fillStyle = '#140c10'; c.fillRect(tx + 72, y, bw, 8); c.fillStyle = r.color; c.fillRect(tx + 73, y + 1, Math.max(1, (bw - 2) * pc / 100), 6);
           G.txt(c, `${pc < 1 ? +pc.toFixed(2) : Math.round(pc * 100) / 100}%`, tx + 78 + bw, y + 4, '#cfc6d8', 10, 'left'); y += 13; }
-        if (G.RELICS && G.RELICS.clover && y < G.H - 50) { G.txt(c, 'The Four-Leaf Clover relic tilts these toward rarer cards.', tx, y + 2, '#a098b0', 9, 'left'); y += 12; }
+        if (G.RELICS && G.RELICS.clover && y < G.H - 50) { G.txt(c, 'The Four-Leaf Clover relic tilts these toward rarer cards.', tx, y + 3, '#a8a0b8', G.bodyPx('note'), 'left'); y += 13; }
         y += 6;
       }
       // browse

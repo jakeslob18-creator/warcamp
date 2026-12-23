@@ -41,11 +41,17 @@ G.ENEMY_CURVE = { base: 1.8, per: 1.46, t2: 0.22, t3: 0.17, t3from: 4.5, leaderS
 // // v0.9.26: was base 1.5, per 2.1; your team grows by 2 a stage instead of 3, and the enemy's budget keeps the same share of it. v0.9.16 (rarer epics and up for the player): was per 2.4, t3 0.3, leaderStep 2. v0.9.17: t3 0.15 -> 0.13 (legendaries and mythics carry less health now, so late teams are a little lighter)
 // what a unit counts for in an enemy army's budget: its cost, or its armyCost (money units take little of YOUR team, but fight like units of their old cost)
 G.armyCost = (u) => u.armyCost || u.cost;
+G.START_GOLD = 1; // what a run begins with
 // gold for a win, by kind of fight
 G.WIN_GOLD = { battle: 5, elite: 8, ambush: 8, boss: 10, tame: 0, mimic: 3 }; // (the win itself; a beast's den pays nothing at all: the prize is the beast, see payLines in js/scenes.js)
-G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by stage (1-x, 2-x, 3-x); any later stage stays legendary
+G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by world (1-x, 2-x, 3-x): what a mimic, a sea prize or a treasure gem is worth there (dens roll theirs: G.tameOdds)
+// a beast den's rarity is rolled per den: in world 1 a tenth are legendary, a fifth epic, the rest rare; the chance of both goes up by half with each world
+G.TAME_ODDS = { legendary: 0.1, epic: 0.2, up: 1.5 };
+G.worldOf = (st) => Math.min(2, Math.floor((st || 0) / 3)); // 0 the overworld, 1 the underdark, 2 hell
+G.tameOdds = (st) => { const O = G.TAME_ODDS, k = Math.pow(O.up, G.worldOf(st)), legendary = O.legendary * k, epic = O.epic * k; return { rare: 1 - legendary - epic, epic, legendary }; };
+G.tameTier = (st) => G.worldOf(st) + 1; // every beast of a den, and the card you tame, is of the world's own tier
 G.tameRarity = (st) => G.TAME_RARITY[Math.min(G.TAME_RARITY.length - 1, Math.floor((st || 0) / 3))];
-// den fights per stage (1-1 ... 3-3): [the alpha's tier (it also gets the boss bonus), how many lesser beasts (one rarity
+// (stages: a mimic's fight takes its measure from these; a beast's den uses fights, below) den fights per stage (1-1 ... 3-3): [the alpha's tier (it also gets the boss bonus), how many lesser beasts (one rarity
 // down) guard it, their tier] (see G.BEAST_DEN below). Tuned so a typical warband for the
 // stage wins a bit over half the time (beasts/sim.js)
 // v0.9.12: [beast tier, escorts, escort tier, pack leader health ×, attack ×]. The rare / epic / legendary beast is tier 1 at
@@ -54,6 +60,13 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
   stages: [[1, 1, 1, 1.2, 1.1], [2, 2, 1, 1.6, 1.25], [2, 5, 2, 2.2, 1.35], [1, 4, 2, 2.0, 1.35], [2, 5, 2, 1.5, 1.35], [2, 5, 2, 2.8, 1.6], [1, 4, 2, 1.8, 1.45], [2, 4, 2, 1.5, 1.4], [2, 4, 2, 1.8, 1.45]], // v0.9.33: lighter leaders, and an escort less at some, from 1-3 on, for teams that grow by 2 a stage
   // was [[1,1,1,1.2,1.1],[2,2,1,1.6,1.25],[2,5,2,2.4,1.4],[1,4,2,2.2,1.4],[2,5,2,1.7,1.45],[2,6,2,3.2,1.75],[1,5,2,2.0,1.55],[2,4,2,1.8,1.5],[2,4,2,2.05,1.55]]
   // was [[1,1,1,1.3,1.1],[2,2,1,1.6,1.25],[2,4,2,2.0,1.35],[1,4,2,2.2,1.4],[2,6,2,2.8,1.6],[2,6,2,3.8,1.8],[1,6,2,4.2,1.9],[2,6,2,3.8,1.9],[2,7,2,3.8,1.9]]
+  // v0.9.52: dens by rarity, per stage: [escorts (one rarity down), pack leader health ×, attack ×]; 0 instead of the
+  // factors: the beast just as its card is, without even the pack leader's bonus. A legendary den is about as hard as the stage's
+  // boss (3-3: as 3-2's, well under the final boss); where the bare beast is already that hard (1-1, 1-2) it waits alone
+  fights: {
+    rare: [[1, 1.2, 1.1], [2, 2, 1.35], [4, 2, 1.35], [3, 2, 1.4], [4, 2.2, 1.5], [5, 2.5, 1.55], [4, 1.8, 1.45], [5, 2.3, 1.55], [5, 2.5, 1.6]],
+    epic: [[0, 0], [1, 0], [2, 1.5, 1.2], [1, 0], [3, 1.2, 1.15], [4, 1.8, 1.4], [2, 0], [3, 1.6, 1.4], [3, 1.8, 1.45]],
+    legendary: [[0, 0], [0, 0], [1, 0], [0, 0], [1, 0], [2, 0], [0, 0], [1, 0], [2, 0]] },
   alpha: { hill_giant: 0.7, forest_troll: 0.8, cyclops: 0.95, giant_ape: 0.95, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.3, spider_queen: 1.15 } };
 // ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
 G.Run = (() => {
@@ -81,7 +94,7 @@ G.Run = (() => {
   const RN = {
     s: null,
     fresh() {
-      RN.s = { stage: 0, money: 0, hand: [], spells: [], relics: [], gems: [], map: null, node: 'start', visited: ['start'], shop: null, stats: { wins: 0, kills: 0 }, seed: (Math.random() * 1e9) | 0, w4: 1, started: false };
+      RN.s = { stage: 0, money: G.START_GOLD, hand: [], spells: [], relics: [], gems: [], map: null, node: 'start', visited: ['start'], shop: null, stats: { wins: 0, kills: 0 }, seed: (Math.random() * 1e9) | 0, w4: 1, started: false };
       R = G.Art.rng(RN.s.seed);
     },
     // the run is written to localStorage after every step. The last good save is also kept in memory, so if the
@@ -271,10 +284,11 @@ G.Run = (() => {
     },
     nextNodes() { return RN.s.map.edges.filter((e) => e[0] === RN.s.node).map((e) => RN.s.map.nodes.find((n) => n.id === e[1])); },
 
-    // ---- beast dens: the wild beast's rarity is set by the stage (G.tameRarity); you fight it as a pack alpha one tier
-    // above the card you tame (with the boss bonus), and lesser beasts of its pack run ahead of it ----
-    pickBeast(st) {
-      const rar = G.tameRarity(st), bk = G.BIOME_KEYS[st] || 'forest', l = G.tameables().filter((d) => d.rarity === rar && !(G.coldIn && G.coldIn(bk, d.id)));
+    // ---- beast dens: the wild beast's rarity is rolled for each den (G.tameOdds), its tier is the world's; you fight it as the
+    // alpha of its pack, and lesser beasts of the pack run ahead of it (G.BEAST_DEN.fights) ----
+    rollTame(st) { const o = G.tameOdds(st), x = rnd(); return x < o.legendary ? 'legendary' : x < o.legendary + o.epic ? 'epic' : 'rare'; },
+    pickBeast(st, r0) {
+      const rar = r0 || RN.rollTame(st), bk = G.BIOME_KEYS[st] || 'forest', l = G.tameables().filter((d) => d.rarity === rar && !(G.coldIn && G.coldIn(bk, d.id)));
       if (!l.length) return pick(G.tameables()).id;
       const fav = l.filter((d) => d.biomes && d.biomes.includes(bk));
       return pick(fav.length && rnd() < 0.5 ? fav : l).id;
@@ -282,18 +296,18 @@ G.Run = (() => {
     // a roll in [0, 1) fixed by the run's seed and a key (a reload never rerolls it)
     hashRoll(key) { let h = (RN.s.seed | 0) ^ Math.imul(key | 0, 0x9e3779b1); h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; },
     denBeast() { // the beast waiting at the current (or given) den node
-      const st = RN.s.stage, rar = G.tameRarity(st), node = RN.s.map && RN.s.map.nodes.find((n) => n.id === RN.s.node);
-      return node && node.beast && G.UNITS[node.beast] && G.UNITS[node.beast].rarity === rar ? node.beast : null;
+      const node = RN.s.map && RN.s.map.nodes.find((n) => n.id === RN.s.node);
+      return node && node.beast && G.UNITS[node.beast] ? node.beast : null;
     },
     beastDen() {
-      const st = RN.s.stage, rar = G.tameRarity(st), S = G.BEAST_DEN.stages, [tier, n, escT, aHp, aAtk] = S[Math.min(S.length - 1, st)];
-      const id = RN.denBeast() || RN.pickBeast(st), tame = tier;
-      const af = (G.BEAST_DEN.alpha && G.BEAST_DEN.alpha[id]) || 1; // per-beast evener: health × af, attack × √af (the hill giant hits far harder than its stats say; the yeti far softer)
-      const army = [{ card: { id, kind: 'unit', tier, boss: true, tame, uid: 'w0', alphaHp: (aHp || 1) * af, alphaAtk: (aAtk || 1) * Math.sqrt(af) }, x: 490, y: 146, wild: true }];
-      const lo = G.RAR[rar].idx - 1, race = G.UNITS[id].race;
+      const st = RN.s.stage, tier = G.tameTier(st), id = RN.denBeast() || RN.pickBeast(st), r1 = G.UNITS[id].rarity, F = G.BEAST_DEN.fights, S = F[r1] || F.rare, [n, hpK, atkK] = S[Math.min(S.length - 1, st)], bare = !hpK;
+      const af = (!bare && G.BEAST_DEN.alpha && G.BEAST_DEN.alpha[id]) || 1, aHp = bare ? 1 / 1.25 : hpK, aAtk = bare ? 1 / 1.15 : atkK; // (bare: takes the leader's bonus of js/battle.js away again)
+      // per-beast evener: health × af, attack × √af (the hill giant hits far harder than its stats say; the yeti far softer)
+      const army = [{ card: { id, kind: 'unit', tier, boss: true, tame: tier, uid: 'w0', alphaHp: aHp * af, alphaAtk: aAtk * Math.sqrt(af) }, x: 490, y: 146, wild: true }];
+      const lo = Math.max(0, G.RAR[r1].idx - 1), race = G.UNITS[id].race;
       const bk = G.BIOME_KEYS[st] || 'forest', pool = G.tameables().filter((d) => G.RAR[d.rarity].idx === lo && d.id !== id && !(G.coldIn && G.coldIn(bk, d.id))), kin = pool.filter((d) => d.race === race);
       for (let i = 0; i < n; i++) { const e = pick(kin.length && rnd() < 0.6 ? kin : pool.length ? pool : [G.UNITS.dire_wolves]);
-        army.push({ card: { id: e.id, kind: 'unit', tier: Math.min(3, escT), uid: 'w' + (i + 1) }, x: 420 + rnd() * 16, y: 146 + (i - (n - 1) / 2) * Math.min(62, 200 / Math.max(1, n)) + (rnd() - 0.5) * 10 }); }
+        army.push({ card: { id: e.id, kind: 'unit', tier, uid: 'w' + (i + 1) }, x: 420 + rnd() * 16, y: 146 + (i - (n - 1) / 2) * Math.min(62, 200 / Math.max(1, n)) + (rnd() - 0.5) * 10 }); }
       return army;
     },
 

@@ -89,7 +89,8 @@
     return { ax, ay, ah, oy: compact ? 0 : OY, px: px0 + 12, pw: pw - 24, py: ay + 12, bx: px0, bw: pw };
   };
   const blitArt = (c, e, L) => { c.save(); c.imageSmoothingEnabled = false; c.drawImage(e.cv, 0, AH - L.ah, AW, L.ah, L.ax, L.ay, AW * S, L.ah * S); c.restore(); };
-  const say = (c, L, who, text, col) => { let y = L.py; if (who) { G.txt(c, who, L.px, y, '#ffd23a', 13, 'left', true, true); y += 20; } return G.wrap(c, text, L.px, y, L.pw, 11, col || '#e8dcc0', 1.3); };
+  // the words of a scene, all in the size of the game's other sentences (js/pixfont.js G.bodyPx). L.side: room kept free on the left for a card; L.keep: room kept free under them
+  const say = (c, L, who, text, col) => { let y = L.py; if (who) { G.txt(c, who, L.px, y, '#ffd23a', G.fitPx(c, who, L.pw, G.bodyPx('head'), true, 11), 'left', true, true); y += 20; } const sd = L.side || 0; return G.prose(c, text, L.px + sd, y, L.pw - sd, { col, h: L.ay + L.ah * S - 40 - y - (L.keep || 0) }); };
   // up to three choices along the bottom of the speech panel
   const choices = (c, L, list) => {
     const n = list.length, gap = 6, bw = Math.floor((L.bw - 24 - gap * (n - 1)) / Math.max(1, n)), y = L.ay + L.ah * S - 34;
@@ -186,7 +187,7 @@
           if (phase === 'result') G.txt(c, side === 'heads' ? 'HEADS' : 'TAILS', x, y - 16, '#ffd23a', 11, 'center', true, true);
         }
         if (phase === 'offer') { if (G.Voice) G.Voice.line('oldGoblin', variant === 'money' ? '"Heh heh... a little wager, warlord? Call the coin."' : '"Coins bore me. Let\'s play for trinkets!"');
-          say(c, L, 'Old Grizzlebeard', (variant === 'money'
+          L.keep = variant === 'relic' ? 30 : 0; say(c, L, 'Old Grizzlebeard', (variant === 'money'
             ? `"Heh heh... a little wager, warlord? Call the coin. Right, and I double your purse (up to $50 more). Wrong, and every coin you carry is mine." You have $${RN.s.money}.`
             : '"Coins bore me. Let\'s play for trinkets! Call it right and you get a relic from my sack. Call it wrong and I keep one of yours."') + (RN.has('dice') ? ' (Your Loaded Dice tip the coin your way.)' : ''));
           if (variant === 'relic') RN.s.relics.forEach((r, i) => relicIcon(c, r, L.px + i * 22, L.ay + L.ah * S - 62, 18));
@@ -196,7 +197,7 @@
           say(c, L, 'Old Grizzlebeard', `You call ${call}. He flicks the coin high over the fire...`);
         } else {
           if (G.Voice) G.Voice.line('oldGoblin', msg);
-          const y = say(c, L, won ? 'You win!' : 'You lose...', msg, won ? '#9affb0' : '#ff9a8a');
+          L.keep = 32; const y = say(c, L, won ? 'You win!' : 'You lose...', msg, won ? '#9affb0' : '#ff9a8a');
           if (wonRelic) relicIcon(c, wonRelic, L.px, y + 4, 28); if (lostRelic) relicIcon(c, lostRelic, L.px, y + 4, 28);
           onward(c, L, 'Leave his camp');
         }
@@ -307,15 +308,15 @@
         const B = (label, x, w, col, fn, dis) => G.button(c, label, Math.round(x), row, w, 26, col, fn, { disabled: dis, size: 12 });
         if (G.Voice) { if (phase === 'pick' && !chosen) G.Voice.line('trickster', '"Pick a card, any card! Follow it through my shuffle and it\'s yours."'); else if (phase === 'flip' || phase === 'shuffle') G.Voice.line('trickster', '"Round and round she goes..."'); }
         if (phase === 'pick') {
-          G.txt(c, chosen ? `Keep your eye on the ${G.cardDef(chosen).name}... one game, $10 (you have $${RN.s.money})` : '"Pick a card, any card! Follow it through my shuffle and it\'s yours."', G.W / 2, ty, '#e8dcc0', 11, 'center');
+          { const l0 = chosen ? `Keep your eye on the ${G.cardDef(chosen).name}... one game, $10 (you have $${RN.s.money})` : '"Pick a card, any card! Follow it through my shuffle and it\'s yours."'; G.txt(c, l0, G.W / 2, ty, '#e8dcc0', G.fitPx(c, l0, G.W - 24, G.bodyPx()), 'center'); }
           B('Play  $10', G.W / 2 - 110, 104, '#3d8b4a', play, !chosen || RN.s.money < 10); B('Leave', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene()));
-        } else if (phase === 'flip' || phase === 'shuffle') G.txt(c, '"Round and round she goes..."', G.W / 2, ty, '#d8c0ff', 12, 'center', true);
+        } else if (phase === 'flip' || phase === 'shuffle') G.txt(c, '"Round and round she goes..."', G.W / 2, ty, '#d8c0ff', G.bodyPx('body', 12), 'center', true);
         else if (phase === 'guess') G.txt(c, 'Which one is yours? Tap it.', G.W / 2, ty, '#ffd23a', 13, 'center', true, true);
-        if (RN.has('dice') && (phase === 'pick' || phase === 'guess')) G.txt(c, 'Loaded Dice: his sleight of hand slips more often', G.W / 2, ty + (phase === 'pick' ? 52 : 18), '#c8b0ff', 9, 'center');
+        if (RN.has('dice') && (phase === 'pick' || phase === 'guess')) G.txt(c, 'Loaded Dice: his sleight of hand slips more often', G.W / 2, ty + (phase === 'pick' ? 52 : 18), '#c8b0ff', G.bodyPx('note'), 'center');
         else if (phase === 'reveal' || phase === 'done') {
           const line0 = outcome === 'win' ? (kept ? `The ${G.cardDef(wonCard).name} joins your army!` : `You found it! The ${G.cardDef(chosen).name} is yours.`)
             : outcome === 'cheat' ? `"Oh dear, not that one!" ...wasn't it under your finger a moment ago?` : `Wrong card! Your ${G.cardDef(chosen).name} was elsewhere.`;
-          G.txt(c, line0, G.W / 2, ty, outcome === 'win' ? '#9affb0' : outcome === 'cheat' ? '#d890ff' : '#ff9a8a', 12, 'center', true);
+          G.txt(c, line0, G.W / 2, ty, outcome === 'win' ? '#9affb0' : outcome === 'cheat' ? '#d890ff' : '#ff9a8a', G.fitPx(c, line0, G.W - 24, G.bodyPx('body', 12)), 'center', true);
           if (outcome === 'win' && !kept) { B('Take it', G.W / 2 - 110, 104, '#3d8b4a', takeWin); B('Leave it', G.W / 2 + 6, 104, '#7a4a3a', () => G.go(G.MapScene())); }
           else if (outcome === 'win') B('Onward', G.W / 2 - 52, 104, '#3d8b4a', () => G.go(G.MapScene()));
           else B('Leave', G.W / 2 - 52, 104, '#7a4a3a', () => G.go(G.MapScene())); // one game a visit: win or lose, you move on
@@ -344,16 +345,16 @@
       const e = art(cfg.key, cfg.sky || '#1c1430'); cfg.art(e.g, t, ctx, res); blitArt(c, e, L);
       if (cfg.light) clipArt(c, L, () => cfg.light(c, L, t, ctx, res));
       if (!res) {
-        const txt = cfg.text(ctx); if (G.Voice) G.Voice.line(VOICE_OF[cfg.key], txt);
+        L.keep = cfg.show && !cfg.side ? 34 : 0; L.side = cfg.side || 0; const txt = cfg.text(ctx); if (G.Voice) G.Voice.line(VOICE_OF[cfg.key], txt);
         const y = say(c, L, typeof cfg.who === 'function' ? cfg.who(ctx) : cfg.who, txt);
         if (cfg.show) cfg.show(c, L, y, t, ctx);
         choices(c, L, cfg.options(ctx).map((o) => ({ label: o.label, col: o.col, disabled: o.disabled, fn: () => { if (res) return; const r = o.act(ctx); if (!r) return; res = r; RN.save(); G.Sfx.play(r.good ? 'win' : r.bad ? 'lose' : 'click'); } })));
       } else {
         if (G.Voice) G.Voice.line(VOICE_OF[cfg.key], res.msg);
-        let y = say(c, L, res.head, res.msg, res.good ? '#9affb0' : res.bad ? '#ff9a8a' : '#e8dcc0') + 4;
+        L.side = cfg.compact && res.card ? 66 : 0; L.keep = L.side ? 0 : res.card ? 82 : res.relic || res.gem ? 34 : 0; let y = say(c, L, res.head, res.msg, res.good ? '#9affb0' : res.bad ? '#ff9a8a' : '#e8dcc0') + 2; if (L.side) y = L.py + 17; // (in a low panel the card stands beside the words)
         if (res.card) { G.drawCardFx(c, res.card, L.px, y, 56, 78, { time: t }); G.hit(L.px, y, 56, 78, { info: res.card }); }
         if (res.relic) relicIcon(c, res.relic, L.px, y, 30);
-        if (res.gem && G.gemIcon[res.gem]) c.drawImage(G.gemIcon[res.gem], L.px + (res.card ? 64 : 0), y, 30, 30);
+        if (res.gem && G.gemIcon[res.gem]) c.drawImage(G.gemIcon[res.gem], L.px + (res.card ? 66 : 0), y, 30, 30);
         onward(c, L);
       }
       if (cfg.strip) cfg.strip(c, t, ctx, res, L);
@@ -416,13 +417,13 @@
   // (who can speak, and what to call them: the talking folk say it themselves, beasts, the dead, machines and plants show it)
   const mute = (d) => ['Beasts', 'Undead', 'Constructs', 'Plants', 'Aberrations'].includes(d.race) || ['hellhound', 'lemure', 'dretch'].includes(d.id);
   const pron = (cd) => (many(cd) ? { They: 'They', their: 'their', them: 'them' } : mute(G.UNITS[cd.id]) ? { They: 'It', their: 'its', them: 'it' } : ['hedge_witch'].includes(cd.id) ? { They: 'She', their: 'her', them: 'her' } : { They: 'He', their: 'his', them: 'him' });
-  const deserter = choiceEvent({ key: 'deserter', compact: true, title: 'A Deserter on the Road', col: '#e8dcc0', sky: '#d88a5a', top: '#1e1418', bot: '#0a0608', who: (x) => `${many(x.card) ? 'Ragged' : 'A ragged'} ${nameOf(x.card).toLowerCase()}`,
+  const deserter = choiceEvent({ key: 'deserter', compact: true, side: 66, title: 'A Deserter on the Road', col: '#e8dcc0', sky: '#d88a5a', top: '#1e1418', bot: '#0a0608', who: (x) => `${many(x.card) ? 'Ragged' : 'A ragged'} ${nameOf(x.card).toLowerCase()}`,
     init: () => { const rar = rnd() < 0.4 ? 'uncommon' : 'common', l = Object.values(G.UNITS).filter((d) => d.rarity === rar && !d.hidden && !d.enemyOnly); return { card: { id: pick(l).id, kind: 'unit', tier: 1, uid: 'des' } }; },
     text: (x) => { const d = G.UNITS[x.card.id], m = many(x.card), I = m ? 'us' : 'me', P1 = pron(x.card);
       const says = mute(d) ? { Undead: `${m ? 'They raise their hands' : 'It raises one hand'}, palm out, the way the living do when they have had enough.`, Constructs: `${m ? 'Their orders have' : 'Its last order has'} run out, and so has the oil. ${P1.They} ${m ? 'stand' : 'stands'} in the road and ${m ? 'wait' : 'waits'} for new ones.`, Plants: `Half ${P1.their} leaves are torn off. ${P1.They} ${m ? 'have' : 'has'} taken root right in your path and will not let you by.` }[d.race]
         || `${P1.They} ${m ? 'limp' : 'limps'} out of the ditch, sore and hungry, and ${m ? 'lie' : 'lies'} down at your feet.` : `"Take ${I} in, warlord. ${m ? "We'll" : "I'll"} fight for you... anywhere's better than where ${m ? "we've" : "I've"} been."`;
       return `${says} The ${nameOf(x.card)} ${vb(x.card, 'offers', 'offer')} to join you for free.`; },
-    show: (c, L, y, t, x) => { const yy = Math.min(y + 2, L.ay + L.ah * S - 122); G.drawCardFx(c, x.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: x.card }); if (RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.txt(c, 'Hand full: tap a card below to sell one', L.px + 64, yy + 40, '#ff9a8a', 10); else if (RN.canAdd(x.card) === 'merge') G.txt(c, 'EVOLVES one of yours!', L.px + 64, yy + 40, '#ffd23a', 11, 'left', true); },
+    show: (c, L, y, t, x) => { const yy = L.py + 17, hz = G.bodyPx(); G.drawCardFx(c, x.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: x.card }); if (RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.prose(c, 'Hand full: tap a card below to sell one', L.px + 66, y + 3, L.pw - 66, { col: '#ff9a8a', h: L.ay + L.ah * S - 38 - y }); else if (RN.canAdd(x.card) === 'merge') G.txt(c, 'EVOLVES one of yours!', L.px + 66, y + 4, '#ffd23a', hz, 'left', true); },
     art: (g, t, x) => { sky(g, AW, 64, ['#d88a5a', '#e8a46a', '#f0c088', '#f4d4a0'], 36); ell(g, 74, 30, 7, 7, '#fff0c0'); pines(g, AW, 38, '#5a3a3a', 51, 6); ground(g, AW, 64, 39, '#8a6a42', '#9a7a52');
       poly(g, [[0, 64], [30, 39], [42, 39], [30, 64]], '#b09060'); rect(g, 70, 40, 2, 14, '#5a3a22'); rect(g, 62, 41, 12, 4, '#7a5232'); px(g, 63, 42, '#3a2414'); rect(g, 66, 47, 9, 3, '#7a5232');
       G.EventArt.deserter(g, t, x.card); },

@@ -259,22 +259,14 @@ G.flavorOf = (it) => {
   const spell = it.spell || it.kind === 'spell';
   return (spell ? G.FLAVOR.s[it.id] : G.FLAVOR.u[it.id]) || null;
 };
-// draws a flavor line centred at (cx, y), italic, wrapped to maxW (at most `lines` lines; shrinks a little before
-// giving up and ellipsizing); returns the y below the text
+// draws a flavor line centred at (cx, y), wrapped to maxW (at most `lines` lines), in the size of every other sentence (js/pixfont.js
+// G.bodyPx); it shrinks, but never under what it was (o.min, o.size), before giving up and ellipsizing. o.dry: only measured. -> the y below the text
 G.flavorText = (c, s, cx, y, maxW, o = {}) => {
   if (!s) return y;
-  const lines = o.lines || 2, col = o.col || '#d8c8a0';
-  let size = o.size || 10, out = null;
-  for (; size >= (o.min || 8); size -= 0.5) {
-    c.font = `italic 600 ${size}px ${G.FONT}`;
-    const words = String(s).split(' '), ls = []; let line = '';
-    for (const w of words) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { ls.push(line); line = w; } else line = t; }
-    if (line) ls.push(line);
-    out = ls; if (ls.length <= lines) break;
-  }
-  if (out.length > lines) { out = out.slice(0, lines); out[lines - 1] = out[lines - 1].replace(/\s*\S*$/, '') + '…'; }
+  const lines = o.lines || 2, col = o.col || '#d8c8a0', f = G.proseFit(c, s, maxW, { size: G.bodyPx('body', o.size || 10), was: o.min || o.size || 8, lines }), size = f.z; let out = f.L;
+  if (out.length > lines) { out = out.slice(0, lines); out[lines - 1] = out[lines - 1].replace(/\s*\S*$/, '') + '\u2026'; }
   c.font = `italic 600 ${size}px ${G.FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  const lh = size * 1.2;
+  const lh = size * 1.2; if (o.dry) return y + out.length * lh;
   out.forEach((l, i) => { const yy = y + i * lh; c.strokeStyle = '#140c10'; c.lineWidth = Math.max(2, size / 3.5); c.strokeText(l, cx, yy); c.fillStyle = col; c.fillText(l, cx, yy); });
   return y + out.length * lh;
 };

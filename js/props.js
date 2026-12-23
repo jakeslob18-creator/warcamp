@@ -88,8 +88,8 @@
     H.asked = { eR: elb(sR, R, poleOf(R || sR, sR, A, 1)), eL: elb(sL, L, poleOf(L || sL, sL, A, -1)), h, S, V: { c: V.c, s: V.s, n: vn }, tilt: B.tilt == null ? TILT : B.tilt, c, D, R, L, tR, two, any, M, ln, w, hh };
     return { R, L, pR: R && poleOf(R, sR, A, 1), pL: L && poleOf(L, sL, A, -1), gR, gL };
   };
-  // a direction (or an offset) of the body in the picture: [x, y, nearness], px
-  H.see = (a, v) => { const S = a.S, V = a.V, d = v[0] * V.s + v[1] * V.c; return [(v[0] * V.c - v[1] * V.s) * S, (-v[2] + d * a.tilt) * S, d * S]; };
+  // a direction (or an offset) of the body in the picture: [x, y, nearness], px (a hand that holds nothing: as the thing itself)
+  H.see = (a, v) => { v = v || a.c || [0, 0, 0]; const S = a.S, V = a.V, d = v[0] * V.s + v[1] * V.c; return [(v[0] * V.c - v[1] * V.s) * S, (-v[2] + d * a.tilt) * S, d * S]; };
 
   // ---------- the moment a unit is in: what p.hold is made from ----------
   const step = (q, n) => Math.round(clamp(q, 0, 1) * n) / n, spec = (n, q, o, k, x, more) => { const h = Object.assign({ n, q, k, x: Math.round(x / 3) * 3, w: o.w, h: o.h, len: o.len }, more); h.id = n + Math.round(q * 100) + k + h.x + '.' + h.w + '.' + h.h + '.' + h.len + '.' + Math.round((h.a == null ? 1 : h.a) * 10) + (h.up ? 'u' : ''); return h; };
