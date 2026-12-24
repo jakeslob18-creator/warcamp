@@ -25,7 +25,7 @@
   T.turn = (kind) => {
     const s = RN.s; if (!s || !T.KINDS.includes(kind)) return []; const at = `${kind}@${s.stage}@${s.node}@${s.visited.length}`; if (s.turned && s.turned.at === at) return s.turned.list;
     const list = []; for (const cd of s.hand.slice()) { if (!cd.oath || !cd.oath.turn) continue; const o = now(cd.oath, cd.tier || 1);
-      if (!o.rest && !s.hand.some((x) => x !== cd && RN.fieldable(x))) { cd.oath.turn = 0; continue; } // (never the last one you could field)
+      if (!o.rest && !RN.canTake(cd)) { cd.oath.turn = 0; continue; } // (never the last one you could field)
       if (o.rest) { cd.tier = Math.min(cd.tier || 1, o.rest); delete cd.oath; } else s.hand.splice(s.hand.indexOf(cd), 1);
       list.push({ card: { id: cd.id, kind: 'unit', tier: o.tier, uid: 'turn' + G.uid(), turncoat: 1 }, stay: o.rest }); }
     s.turned = list.length ? { at, list } : null; if (list.length) RN.save(); return list; };

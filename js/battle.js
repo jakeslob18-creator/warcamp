@@ -189,7 +189,7 @@ G.Battle = function (cfg) {
   // Big brutes would rather heave a boulder off the field (js/props.js: it hits harder) than throw their own weapon.
   // One weapon is one weapon: u.arms = { n: how many it has in its hands (two for a dual wielder, G.weaponCount), max, out: its own ones it has thrown and
   // not lost: { flying: true } while in the air, then the thing lying on the ground }. Only a throw takes one out of a hand, only picking it up puts it back.
-  for (const [k, v] of Object.entries({ one: 0.85, stone: 1.2, stoneChance: 0.55, fist: 0.6, sharp: 1.5, blunt: 1.0, wChance: 0.4, grav: 300, keep: 4, fetchFight: 10, stats: { throws: 0, hits: 0, misses: 0, stuck: 0, bounced: 0, fetched: 0, deflected: 0, boulders: 0, rocks: 0, waitedForProp: 0 } })) if (G.THROW[k] == null) G.THROW[k] = v; // (defaults: tunable from outside)
+  for (const [k, v] of Object.entries({ one: 0.85, stone: 1.2, stoneChance: 0.55, fist: 0.6, sharp: 1.5, blunt: 1.0, wChance: 0.4, grav: 300, keep: 4, fetchFight: 10, stuckT: 0.8, fetchT: 5, stats: { throws: 0, hits: 0, misses: 0, stuck: 0, bounced: 0, fetched: 0, deflected: 0, boulders: 0, rocks: 0, waitedForProp: 0 } })) if (G.THROW[k] == null) G.THROW[k] = v; // (defaults: tunable from outside)
   G.SHARP_RE = /sword|axe|spear|lance|pike|pitchfork|trident|javelin|halberd|glaive|harpoon|shank|dagger|knife|blade|cleaver|sickle|scythe|scimitar|sabre|saber|rapier|katana|hatchet/;
   G.BLUNT_RE = /club|mace|hammer|mallet|staff|torch|maul|flail|cudgel|rod|scepter|sceptre|anchor|oar|pick/;
   G.weaponClass = (w) => (!w ? null : G.SHARP_RE.test(w) ? 'sharp' : G.BLUNT_RE.test(w) ? 'blunt' : null); // (bite, fists, claws, whips, chains, bows, wands: nothing to throw)
@@ -601,18 +601,21 @@ G.Battle = function (cfg) {
     let lx = p.tx + vx * t2, ly = p.ty + vy * t2;
     const k = Math.min(1, ...[[lx, X0, X1, p.tx], [ly, Y0, Y1, p.ty]].map(([v, lo, hi, v0]) => (v < lo ? (v0 - lo) / Math.max(1e-3, v0 - v) : v > hi ? (hi - v0) / Math.max(1e-3, v - v0) : 1)).map((q) => Math.max(0.15, q)));
     if (k < 1) { t2 *= k; lx = p.tx + vx * t2; ly = p.ty + vy * t2; } // (it hits the edge of the field sooner)
+    if (p.own) [lx, ly] = comesDown(p.src, lx, ly);
     const zEnd = Math.max(0, z0 + vz * t2 - g * t2 * t2 / 2); // (cut short by the field's edge it may still be up a little: it drops from there as it lands)
     B.proj.push(Object.assign({}, p, { x: p.tx, y: p.ty, z: z0, sx: p.tx, sy: p.ty, sz: z0, tx: lx, ty: ly, tz: zEnd, t: 0, T: t2, arc: (g * t2 * t2) / 8, tgt: null, cont: true, chance: 0, done: false, braced: true, tOff: (p.tOff || 0) + p.t }));
   }
   // a blunt weapon glancing off: it springs back up and away (back toward the side it came from), tumbling, and lands nearby
   function ricochet(p, t) {
     const dir = Math.sign(p.tx - p.sx) || 1, z0 = Math.max(0, p.tz), up = 46 + R() * 30, g = G.THROW.grav, back = 18 + R() * 22;
-    const T2 = (up + Math.sqrt(up * up + 2 * g * z0)) / g, lx = Math.max(X0, Math.min(X1, p.tx - dir * back)), ly = Math.max(Y0, Math.min(Y1, p.ty + (R() - 0.5) * 16));
+    const T2 = (up + Math.sqrt(up * up + 2 * g * z0)) / g, [lx, ly] = comesDown(p.own ? p.src : null, p.tx - dir * back, p.ty + (R() - 0.5) * 16);
     for (let i = 0; i < 4; i++) FX.mote(p.tx, p.ty, z0, '#fff2c0', 0.18); // a little burst where it struck
     B.proj.push(Object.assign({}, p, { x: p.tx, y: p.ty, z: z0, sx: p.tx, sy: p.ty, sz: z0, tx: lx, ty: ly, tz: 0, t: 0, T: T2, arc: Math.max(4, (up * T2 + z0) / 4), dir: -dir, tgt: null, cont: true, chance: 0, done: false, braced: true, tOff: (p.tOff || 0) + p.t, bounce: true }));
   }
+  // where a thrown weapon comes down: on the field, and where the one who threw it can get to (a tall body stays clear of the top edge, a long one of the wall)
+  const comesDown = (u, x, y) => { x = Math.max(X0, Math.min(X1, x)); y = Math.max(Y0, Math.min(Y1, y)); if (u && u.alive && u.spr && !u.pin) { y = Math.max(y, Math.min(Y1, yTopOf(u))); x = Math.min(x, maxX(u, y)); } return [Math.max(X0, x), y]; };
   function layItem(x, y, p, owner) {
-    const it = { x: Math.max(X0, Math.min(X1, x)), y: Math.max(Y0, Math.min(Y1, y)), owner, kind: p.weapon || p.wshape, img: p.img || null, wshape: p.wshape || null, t: B.time };
+    const at = comesDown(p.own ? p.src : null, x, y), it = { x: at[0], y: at[1], owner, kind: p.weapon || p.wshape, img: p.img || null, wshape: p.wshape || null, t: B.time };
     B.items.push(it); B.items = B.items.filter((q) => (q.keepFor && q.keepFor.alive && q.keepFor.arms && q.keepFor.arms.out.includes(q)) || B.time - q.t < 6); // the owner's own (it is coming for it) stays; the rest fade
     if (p.cont || p.drop) { FX.dust(it.x, it.y, 3); S.play('clank'); }
     return it;
@@ -1160,9 +1163,22 @@ G.Battle = function (cfg) {
   // slammed down just in front of the brute. Thrown or slammed, it lies stunned where it lands (G.THROWN_STUN).
   const GRABBERS = new Set(['ogre', 'hill_giant', 'frost_giant', 'fire_giant', 'storm_giant', 'forest_troll', 'cyclops', 'yeti', 'minotaur', 'skeleton_minotaur', 'balor', 'ent', 'colossus',
     'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king']);
-  const canGrab = (u, v) => !rngd(u) && !u.grab && !(u.grabCD > 0) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct'))
-    && v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss) && v.alt < 8 && v.z < 4
+  const canSeize = (u, v) => !rngd(u) && !u.grab && !(u.grabCD > 0) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct'))
+    && v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss)
     && G.matOf(v.def) !== 'spirit' && ((v.wrad || v.rad) <= (u.wrad || u.rad) * 0.6 || v.spr.h * (v.wrad || v.rad) / v.rad <= u.spr.h * (u.wrad || u.rad) / u.rad * 0.65); // (by weight class: a shrunk giant still grabs what it used to)
+  const canGrab = (u, v) => canSeize(u, v) && v.alt < 8 && v.z < 4;
+  // The great ones reach up and take a small flyer out of the air, if it flies low enough: its middle no higher than the raised hand (G.PLUCK.up x the giant's own height). Nothing the
+  // size of a wyvern, a roc or a phoenix, let alone a dragon. A flyer it is after it walks up to; one that comes by while it fights somebody else it snatches at now and then
+  G.PLUCK = G.PLUCK || { up: 1.1, tall: 40, rad: 12, go: 60, goT: 2.2, by: 0.35, up0: 0.12, down: 0.2, lie: 1.3 };
+  const PLUCKER = new Set(['giant_ape', 'ent', 'colossus', 'yeti', 'fourarm', 'balor']);
+  const plucks = (u) => (u._plk0 != null ? u._plk0 : (u._plk0 = !u.def.ranged && (u.def.race === 'Giants' || PLUCKER.has(u.def.id)) && u.spr.h >= G.PLUCK.tall && !(G.bodyOf(u.def, u.spr) === 'quad' && !(G.Props && G.Props.canLift(u)))));
+  const canPluck = (u, v) => flying(v) && !v.swallowed && !(v.invis > 0) && v.rad < G.PLUCK.rad && v.alt + v.z + v.spr.h * 0.45 <= u.spr.h * G.PLUCK.up && canSeize(u, v);
+  function pluckTick(u, t, aspd, dt) { // true: it is at it
+    const K = G.PLUCK, arm = (v) => u.range + u.rad + v.rad + 2, near = (v) => reachDist(u, v) <= arm(v); let v = canPluck(u, t) ? t : null;
+    if (v && !near(v)) { if (reachDist(u, v) < arm(v) + K.go && (u._plkT = (u._plkT || 0) + dt) < K.goT) { moveTo(u, v.x, v.y, 1, dt); return true; } v = null; } // (after it, but not for ever: then it's back to throwing things)
+    if (!v && !(u._plkW > B.time)) { u._plkW = B.time + aspd; if (R() < (G.GRAB_DEBUG ? 1 : K.by)) v = enemiesOf(u).filter((w) => near(w) && canPluck(u, w)).sort((a, b) => dist(u, a) - dist(u, b))[0]; }
+    if (!v) return false;
+    u._plkT = 0; u.atkT = aspd; u.blockT = 0; if (u.manaMax) gainMana(u, 10); startGrab(u, v, { dmg: u.atk * (u.club && G.Props ? G.Props.dmgMul(u) : 1) }); return true; }
   function grabSpikes(u, v, amt, crit) { // will the slam kill it with a big overkill?
     const arm = G.armorPct(v.armor + buff(v, 'armor')), type = u.def.dmgType ? normType(u.def.dmgType) : null;
     const eff = amt * buff(u, 'atk') * (1 - poisonWeak(u)) * (1 - arm / 100) * (crit || 1) * (type ? 1 - resistOf(v, type) : 1) * (1 - (v.dmgRed || 0));
@@ -1180,6 +1196,7 @@ G.Battle = function (cfg) {
   function startGrab(u, v, p) {
     const g = { by: u, v, t: 0, ph: 'lift', face: Math.sign(v.x - u.x) || u.face, dmg: p.dmg, crit: p.crit, z0: v.z, x: v.x - u.x, z: v.z, x0: v.x - u.x, y0: v.y - u.y,
       jaws: G.bodyOf(u.def, u.spr) === 'quad' && !(G.Props && G.Props.canLift(u)) && u.def.id !== 'war_elephant', hold: /* (the elephant: in its trunk) */ 0.5 + R() * 0.25 };
+    if (v.alt + v.z > 6) { g.air = 1; g.z0 = g.z = v.alt + v.z; v.z = g.z0; v.alt = 0; v.aloft = false; v.sw = v.tk = null; v.grounded = Math.max(v.grounded || 0, G.PLUCK.lie); } // (out of the air: it stays down a moment once let go)
     g.spike = grabSpikes(u, v, g.dmg, g.crit);
     u.grab = g; v.held = g; v.pend = null; v.channel = null; v.swing = 0; v.vx = v.vy = v.vz = 0;
     if (!g.jaws && G.Hold && G.Hold.ahead) G.Hold.ahead(u);
@@ -1190,7 +1207,7 @@ G.Battle = function (cfg) {
   function heldTick(v, dt) { // the victim dangles from the grabber's hand (or jaws), kicking; it drops if the grabber is stopped
     const g = v.held, u = g.by;
     if (!u || !u.alive || u.grab !== g || u.stun > 0 || u.status.frozen > 0 || u.charm || u.swallowed || u.gone || u.grounded > 0 || u.z > 3) { dropHeld(v); return true; }
-    v.x = u.x + g.x; v.y = u.y + 0.6; v.z = Math.max(0, g.z); v.alt = 0; v.vx = v.vy = v.vz = 0; clampU(v);
+    v.x = u.x + g.x; v.y = u.y + 0.6 + (g.air && g.ph === 'lift' && g.t < G.PLUCK.up0 ? g.y0 : 0); v.z = Math.max(0, g.z); v.alt = 0; v.vx = v.vy = v.vz = 0; clampU(v);
     v.moving = true; v.anim += dt * 9; v.face = -g.face; v.swing = 0; v.pend = null;
     return false;
   }
@@ -1202,7 +1219,8 @@ G.Battle = function (cfg) {
     g.t += dt; u.face = g.face; u.atkT = Math.max(u.atkT, 0.35);
     const H = u.spr.h, jw = g.jaws ? jawsAt(u) : null, bx = g.face * (jw ? jw[0] : g.jaws ? u.rad * 1.05 + 5 : H * 0.52), bz = (u.alt || 0) + (jw ? jw[1] - v.spr.h * 0.5 : g.jaws ? H * 0.78 : H * 0.8 - v.spr.h * 0.6), hd = g.jaws ? 0 : 1, up = hd ? H * 0.32 : 12; // (hd: at the end of its arm, in its fist: js/props.js prey draws him there)
     // (in the jaws themselves; js/fx.js drawPrey draws it between the teeth)
-    if (g.ph === 'lift') { const k = Math.min(1, g.t / 0.2); if (hd) { const e = Math.max(0, k * 1.8 - 0.8); g.x = g.x0 + (bx - g.x0) * e; g.z = g.z0 + (bz - g.z0) * e; } else { g.x = bx * (0.55 + 0.45 * k); g.z = g.z0 + (bz - g.z0) * k; } u.swing = 0.25; if (g.t >= 0.2) { g.ph = 'hold'; g.t = 0; } }
+    if (g.ph === 'lift' && g.air) { const K = G.PLUCK, e = Math.max(0, Math.min(1, (g.t - K.up0) / K.down)); if (g.t <= dt) g.top = Math.max(0, Math.min(1, (g.z0 - bz) / up)); g.x = g.x0 + (bx - g.x0) * e; g.z = g.z0 + (bz - g.z0) * e; u.swing = 0.25; if (g.t >= K.up0 + K.down) { g.ph = 'hold'; g.t = 0; } } // (the hand goes up to where it flies, closes, and pulls it down)
+    else if (g.ph === 'lift') { const k = Math.min(1, g.t / 0.2); if (hd) { const e = Math.max(0, k * 1.8 - 0.8); g.x = g.x0 + (bx - g.x0) * e; g.z = g.z0 + (bz - g.z0) * e; } else { g.x = bx * (0.55 + 0.45 * k); g.z = g.z0 + (bz - g.z0) * k; } u.swing = 0.25; if (g.t >= 0.2) { g.ph = 'hold'; g.t = 0; } }
     else if (g.ph === 'hold') { // shake it like a rag doll; a flyer carries it up as it does
       g.x = bx + Math.sin(g.t * 38) * 2; g.z = bz + Math.cos(g.t * 31) * 1.5; u.swing = g.jaws ? 0.1 : 0.2; // (jaws: the bite's own frame, mouth open round the prey)
       if (u.def.fly && u.alt > 3) u.alt += dt * 14;
@@ -1492,12 +1510,17 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.arms && u.arms.out.length) {
       for (const q of u.arms.out.slice()) if (q.flying ? B.time - q.t0 > 6 : !B.items.includes(q)) armLost(u, q); // (never seen again: it's gone)
       const it = u.arms.out.filter((q) => !q.flying).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0], far = it ? Math.hypot(it.x - u.x, it.y - u.y) : 0;
+      // picked up within an arm's length (somebody may be standing on it); one it gets no nearer to for a while (behind the fence, under a crowd, over the edge) or that takes too long is
+      // given up: it fights on with its fists, or picks up stones
+      const near = 4 + u.rad * 0.5; if (!it || u._fIt !== it) { u._fIt = it || null; u._fB = 1e9; u._fT = u._fN = 0; }
       if (!it) u.stoopT = 0;
-      else if (u.stoopT > 0) { u.stoopT -= dt; u.vx *= 0.5; u.vy *= 0.5; if (u.stoopT <= 0 && far < 8) { B.items.splice(B.items.indexOf(it), 1); u.arms.out.splice(u.arms.out.indexOf(it), 1); u.arms.n++; armsSet(u); S.play('pickup'); G.THROW.stats.fetched++; } finishStep(u, ox, oy, dt); return; }
+      else if (u.stoopT > 0) { u.stoopT -= dt; u.vx *= 0.5; u.vy *= 0.5; if (u.stoopT <= 0 && far < near + 4) { B.items.splice(B.items.indexOf(it), 1); u.arms.out.splice(u.arms.out.indexOf(it), 1); u.arms.n++; armsSet(u); S.play('pickup'); G.THROW.stats.fetched++; } finishStep(u, ox, oy, dt); return; }
       else { // it walks over and picks it up, unless a rival is right on top of it: then it fights with its fists (or the one it has left) for now
         const rival = enemiesOf(u).filter((v) => !(v.invis > 0) && !flying(v) && !rngd(v) && reachDist(u, v) < u.range + u.rad + v.rad + G.THROW.fetchFight).sort((a, b) => reachDist(u, a) - reachDist(u, b))[0], T0 = u.tgt;
         if (rival && far > 12) { if (T0 !== rival && !(T0 && T0.alive && !flying(T0) && reachDist(u, T0) < u.range + u.rad + T0.rad)) { u.tgt = rival; u.retarget = 0.5; } }
-        else if (u.unarmed || !T0 || !T0.alive || (far < 90 && flying(T0) && !reachUp(u, T0) && u.atkT > 0.3)) { u.atkT -= dt; moveTo(u, it.x, it.y, 1.15, dt); if (far < 4) { u.stoopT = 0.2; u.swing = 0; FX.dust(it.x, it.y, 2); } finishStep(u, ox, oy, dt); return; } }
+        else if (u.unarmed || !T0 || !T0.alive || (far < 90 && flying(T0) && !reachUp(u, T0) && u.atkT > 0.3)) { u.atkT -= dt; moveTo(u, it.x, it.y, 1.15, dt); if (far < near) { u.stoopT = 0.2; u.swing = 0; FX.dust(it.x, it.y, 2); }
+          else { u._fT += dt; if (far < u._fB - 2) { u._fB = far; u._fN = 0; } else u._fN += dt; if (u._fN > G.THROW.stuckT || u._fT > G.THROW.fetchT) { G.THROW.stats.givenUp = (G.THROW.stats.givenUp || 0) + 1; it.keepFor = null; armLost(u, it); u._fIt = null; } }
+          finishStep(u, ox, oy, dt); return; } }
     }
     u.retarget -= dt; if (u.sw && /in|low|hold/.test(u.sw.ph)) u.retarget = Math.max(u.retarget, 0.05); // (committed to its dive)
     if (u.def.hybrid) hybridMode(u);
@@ -1515,6 +1538,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.def.holeFight) { u.vx = 0; u.vy = 0; }
     if (u.def.burrow && (u.burrowCd -= dt) <= 0 && (u.def.holeFight ? d > reach + 4 && !(u.riseT > 0) : d > 70) && (!flying(t) || (u.def.holeFight && d > 110)) && !u.pend) { burrow(u, t.x, t.y); finishStep(u, ox, oy, dt); return; }
     u.atkT -= dt * (rngd(u) && u._flee ? 0.75 : 1); // shooting while backpedalling is a bit slower too
+    if (plucks(u) && !(u.grabCD > 0) && u.atkT <= 0.1 && !u.pend && !u.lift && !u.throwA && u.alt < 4 && u.z < 2 && pluckTick(u, t, aspd, dt)) { finishStep(u, ox, oy, dt); return; } // out of the air with it
     if (G.Props && G.Props.tick(B.api, u, t, d, reach, dt)) { finishStep(u, ox, oy, dt); return; } // big brutes tear up rocks / logs / trees to hurl or club with (js/props.js)
     if (u.def.econ && saveSelf(u, dt)) { finishStep(u, ox, oy, dt); return; } // money folk look after themselves first
     // melee vs flyer → throw weapon / boulder

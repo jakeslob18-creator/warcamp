@@ -776,8 +776,8 @@ G.TitleScene = () => {
         G.txt(c, 'Start a new run?', G.W / 2, PY + 22, '#ffd23a', 15, 'center', true, true);
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
-        G.button(c, 'Delete & start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.92', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
+        G.txt(c, 'v0.9.93', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -790,7 +790,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.92', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.93', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -819,21 +819,21 @@ G.PackScene = (kind, cards, o = {}) => {
   let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false, packPopped = false, popS = -1, burst = false, lastHS = null; // (popS: seconds the cut strip has been flying)
   // From the top: the title, the row of cards (RY: its top), under the chosen one its Take, then what it does, its flavor line, and Skip at the foot, in the middle, over your hand's box.
   // Nothing of it ever moves: the cards are as large as leaves the words their room (WORDS px)
-  const n = cards.length, TAKE = 22, WORDS = 63; let gap, cw, ch, x0, RY, stripY, skipY;
-  const lay = () => { ({ gap, cw, ch } = G.packCards(n)); stripY = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H); skipY = stripY - 33; const more = Math.max(0, G.H - 360); RY = 42 + Math.min(20, Math.round(more * 0.25)); const room = skipY - 4 - WORDS - (TAKE + 8) - RY; if (ch > room) { ch = Math.max(96, room); cw = Math.round(ch / 1.39); } else RY += Math.round(Math.min(room - ch, more) * 0.3);
+  const n = cards.length, TAKE = 21, WORDS = 62; let gap, cw, ch, x0, RY, stripY, skipY, bw, bh, BACK = null; // (bw, bh: the cards as they stand in the pack, always as wide as it holds them, however many there are; they take their size in the row on the way there)
+  const lay = () => { ({ gap, cw, ch } = G.packCards(n)); stripY = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H); skipY = stripY - 43; const more = Math.max(0, G.H - 360); RY = 42 + Math.min(20, Math.round(more * 0.25)); const room = skipY - 2 - WORDS - (TAKE + 6) - RY; { const P = pack(); bw = Math.round(P.pw * 0.84); bh = Math.round(bw * 1.39); } if (ch > room) { ch = Math.max(96, room); cw = Math.round(ch / 1.39); } else RY += Math.round(Math.min(room - ch, more) * 0.3);
     x0 = (G.W - (n * cw + (n - 1) * gap)) / 2; }; lay();
   const isR = kind === 'relic', cdef = (cd) => (isR ? { name: G.RELICS[cd.id].name, desc: G.relicText(cd.id), rarity: 'legendary' } : G.cardDef(cd)), relCard = (c2, cd, X, Y, w, h, t) => { const r = G.RELICS[cd.id]; G.drawRelic(c2, r, X, Y, w, h, t); G.relicName(c2, r.name, X, Y, w, h); }; // (a relic pack: relics instead of cards)
   const col = isR ? '#c8901c' : kind === 'spell' ? '#3d6bff' : '#c0402a', warm = isR ? '255,226,130' : kind === 'spell' ? '150,205,255' : '255,200,120';
   // the reveal: the open pack glides down (DOWN) until its mouth is under the row, each card slides up out of it, hidden by
   // the pack's front until it clears the lip (RISE), then sails to its place and turns over (FLY); STAG: between cards
-  const OPEN = 1.45, STAG = 0.13, DOWN = 0.3, RISE = 0.3, FLY = 0.42, T0 = (i) => DOWN * 0.8 + i * STAG, OUT = T0(cards.length - 1) + RISE, GONE = OUT + 0.46, END = OUT + FLY + 0.36;
+  const OPEN = 1.45, STAG = n <= 3 ? 0.21 : n <= 4 ? 0.19 : 0.17, DOWN = 0.3, RISE = 0.32, FLY = 0.44, T0 = (i) => DOWN * 0.8 + i * STAG, OUT = T0(cards.length - 1) + RISE, GONE = OUT + 0.46, END = OUT + FLY + 0.36;
   const HOVER = 3; // how far a card rises under the mouse here (it stays clear of the title)
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
   const back = (v) => { v = Math.max(0, Math.min(1, v)); const k = 1.5; return 1 + (k + 1) * (v - 1) ** 3 + k * (v - 1) ** 2; }; // ease out with a small overshoot
   const lift = cards.map(() => 0), motes = [];
   // once the row lies still, each card is made ready at the size it has in the hand (and as what it would evolve into): the one taken appears there at once
   let later = isR ? null : cards.map((cd) => (c) => { const k = G.handK(), ev = G.evolveTarget(cd), w = Math.round(G.HAND_W * k), h = Math.round(G.HAND_H * k); G.drawCard(c, ev ? Object.assign({}, cd, { tier: (ev.tier || 1) + 1 }) : cd, G.W / 2 - w / 2, G.H - h + 4, w, h, { time: 0 }); }); if (later) later.n = 0;
-  const pack = () => { const pk = Math.min(1.4, 1 + Math.max(0, G.H - 360) / 240), pw = 116 * pk, ph = 164 * pk, cy = 62 + (G.H - 360) * 0.2 + ph / 2; return { pw, ph, cx: G.W / 2, cy, mouth: cy - ph / 2 + Math.max(5, ph * 0.09) }; };
+  function pack() { const pk = Math.min(1.4, 1 + Math.max(0, G.H - 360) / 240), pw = 116 * pk, ph = 164 * pk, cy = 62 + (G.H - 360) * 0.2 + ph / 2; return { pw, ph, cx: G.W / 2, cy, mouth: cy - ph / 2 + Math.max(5, ph * 0.09) }; }
   const spawnMotes = () => { const P = pack(); for (let i = 0; i < 28; i++) motes.push({ x: P.cx + (Math.random() - 0.5) * P.pw * 0.8, y: P.mouth + Math.random() * 4, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 80, life: 0.7 + Math.random() * 0.8, max: 1.5, s: Math.random() < 0.3 ? 2 : 1 }); };
   const finish = () => { if (done) return; done = true; G.handSel = null; (o.after || (() => G.go(G.ShopScene())))(); };
   const take = (cd) => {
@@ -843,11 +843,17 @@ G.PackScene = (kind, cards, o = {}) => {
     if (r.merged) { G.Sfx.play('tierup'); G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); } else G.Sfx.play('buy');
     RN.save(); finish();
   };
+  // THE CARDS IN THE PACK. They stand in it one behind the other, their tops showing in its mouth: exactly as many as have not left yet. The front one goes first: it is drawn up out of
+  // the place it stood in, and those behind it move up. backPic: a card's back once painted, for all of them; aside: none stands quite straight behind the other
+  const LIP = 4, TOP = Math.min(2.4, 9.5 / Math.max(1, n - 1)), aside = (i) => (((i * 5) % 3) - 1) * 0.9, gone = (i) => phase !== 'pack' && pt >= T0(i), rankOf = (i) => { let r = i; if (phase !== 'pack') for (let j = 0; j < i; j++) r -= sm((pt - T0(j)) / (RISE * 0.62)); return r; };
+  const backPic = () => { const k = G.S || 1, key = `${bw}|${bh}|${k}`; if (BACK && BACK.key === key) return BACK; const cv = document.createElement('canvas'); cv.width = Math.ceil((bw + 8) * k); cv.height = Math.ceil((bh + 8) * k); const g = cv.getContext('2d'); g.scale(k, k); G.drawCardBack(g, 4, 4, bw, bh, col); return (BACK = { cv, key }); };
+  const drawBack = (c, x, y, w, h, dark) => { const kx = w / bw, ky = h / bh, sm0 = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(backPic().cv, x - 4 * kx, y - 4 * ky, w + 8 * kx, h + 8 * ky); c.imageSmoothingEnabled = sm0; if (dark > 0.01) { c.fillStyle = `rgba(12,6,16,${dark})`; c.fillRect(x + 2, y + 1, w - 4, h - 2); } }; // (dark: the shadow it stands in)
+  const stack = (c, w, h, lip) => { for (let i = n - 1; i >= 0; i--) if (!gone(i)) { const r = rankOf(i); drawBack(c, w / 2 - bw / 2 + aside(i), lip - LIP - r * TOP, bw, bh, 0.26 + 0.1 * Math.min(4, r)); } };
   // the pack, drawn around its centre so it can sway, squash and sink smoothly
   const drawPackAt = (c, t, tear, a, dx, dy, rot, sc, sy, slash, pop) => {
     const P = pack(); if (a <= 0.01) return;
     c.save(); c.globalAlpha = a; c.translate(P.cx + dx, P.cy + dy); c.rotate(rot); c.scale(sc, sc * sy);
-    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, slash, pop, hover: true, jumbo: o.jumbo, elite: o.elite, left: phase === 'pack' ? null : cards.reduce((a, _, i) => a + (pt < T0(i) + RISE * 0.03 ? 1 : 0), 0), deckW: Math.min(1, P.pw * 0.84 / cw) * cw / P.pw }); // (left: the cards that haven't set out yet: as the last one shows its edge, nothing is behind it any more; deckW: they are as wide as the cards that come out)
+    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, slash, pop, hover: true, jumbo: o.jumbo, elite: o.elite, stack: tear > 0 ? stack : null });
     else G.drawCardBack(c, -P.pw / 2, -P.ph / 2, P.pw, P.ph, col, kind === 'spell' ? 'MAGIC' : 'CREATURE');
     c.restore();
   };
@@ -857,8 +863,8 @@ G.PackScene = (kind, cards, o = {}) => {
     noQuit: !!o.free, band: () => phase === 'reveal' && !done,
     ready() { // everything this opening shows, painted once while the screen is still black (see making() in the main loop)
       lay(); const P = pack(), at = (f) => (c) => { c.save(); f(c); c.restore(); }, X = P.cx - P.pw / 2, Y = P.cy - P.ph / 2, k = { jumbo: o.jumbo, elite: o.elite, hover: true };
-      return [(c) => G.drawCardBack(c, X, Y, cw, ch, col), ...cards.map((cd, i) => (c) => (isR ? relCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, 0) : G.drawCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, { time: 0 }))),
-        (c) => G.drawHandStrip(c, G.time, G.H - 78, { noGems: true }), (c) => { if (G.drawPack) { G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 0, slash: 0 }, k)); G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 1, slash: 1, pop: 0.5, left: n }, k)); } }].map(at);
+      return [() => backPic(), ...cards.map((cd, i) => (c) => (isR ? relCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, 0) : G.drawCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, { time: 0 }))),
+        (c) => G.drawHandStrip(c, G.time, G.H - 78, { noGems: true }), (c) => { if (G.drawPack) { G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 0, slash: 0 }, k)); G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 1, slash: 1, pop: 0.5, stack }, k)); } }].map(at);
     },
     update(dt) {
       pt += dt; if (popS >= 0) popS += dt;
@@ -905,13 +911,14 @@ G.PackScene = (kind, cards, o = {}) => {
         const P2 = pack(); c.save(); c.translate(P2.cx, P2.cy - 6);
         G.drawPack(c, kind, -P2.pw / 2, -P2.ph / 2, P2.pw, P2.ph, t, { tear: 1, slash: 1, pop: popS / G.PACK_POP_T, stripOnly: true, jumbo: o.jumbo, elite: o.elite }); c.restore(); }
       if (flying) heads();
-      cards.forEach((cd, i) => {
-        const ts = T0(i), t0 = ts + RISE, ur = Math.min(1, (pt - ts) / RISE), u = Math.max(0, (pt - t0) / FLY); if (ur <= 0) return;
+      const lipS = P.cy + packDY + Math.round(-P.ph / 2) + lipC[12][1], B0 = bw / cw; // (lipS: the front lip's lowest point; B0: how much larger a card is in the pack than in the row)
+      for (let i = n - 1; i >= 0; i--) { const cd = cards[i]; // (from the back: the one that leaves first stood in front of the others)
+        const ts = T0(i), t0 = ts + RISE * 0.94, ur = Math.min(1, (pt - ts) / RISE), u = Math.max(0, (pt - t0) / FLY); if (ur <= 0) continue;
         const e = G.ease(u), tx = x0 + i * (cw + gap) + cw / 2, settle = sm(u);
         const ty = RY + ch / 2 - lift[i] + Math.sin(t * 2 + i) * 1.5 * settle;
-        const s0 = Math.min(1, P.pw * 0.84 / cw), er = 1 - (1 - ur) * (1 - ur), hh = ch * s0 / 2, inY = lipRow + hh + 6, outY = lipRow - hh - 5, sy0 = inY + (outY - inY) * er; // up out of the pack's mouth...
-        const cx = P.cx + (tx - P.cx) * e, cy = sy0 + (ty - sy0) * e - Math.sin(Math.PI * Math.min(1, u)) * 8; // ...and over to its place in the row
-        const sc = s0 + (1 - s0) * back(u), rot = Math.sin(Math.min(1, u) * Math.PI) * (i - (n - 1) / 2) * 0.07 + (1 - e) * (i % 2 ? 0.02 : -0.02) * ur, inside = ur < 1;
+        const er = sm(ur), sy1 = lipRow - bh / 2 - 5, sy0 = lipS - LIP - rankOf(i) * TOP + bh / 2 + (sy1 - lipS + LIP - bh / 2) * er; // up out of the place it stood in...
+        const cx = P.cx + aside(i) * (1 - e) + (tx - P.cx) * e, cy = sy0 + (ty - sy0) * e - Math.sin(Math.PI * Math.min(1, u)) * 8; // ...and over to its place in the row
+        const sc = B0 + (1 - B0) * back(u), rot = Math.sin(Math.min(1, u) * Math.PI) * (i - (n - 1) / 2) * 0.07, inside = ur < 1;
         if (!cd._o) { cd._o = 1; G.Sfx.play('cardHover'); for (let k = 0; k < 5; k++) motes.push({ x: P.cx + (Math.random() - 0.5) * P.pw * 0.7, y: lipRow, vx: (Math.random() - 0.5) * 50, vy: -40 - Math.random() * 60, life: 0.5 + Math.random() * 0.5, max: 1.5, s: 1 }); }
         const fr = (pt - t0 - FLY * 0.62) / 0.34, flip = sm(fr);
         if (fr > 0 && !cd._s) { cd._s = 1; G.Sfx.play('cardPlace', { i }); }
@@ -923,7 +930,7 @@ G.PackScene = (kind, cards, o = {}) => {
           c.fillRect(fx + 4, y + 4, cw - 8, ch - 8); c.restore(); }
         if (!settled) {
           c.save(); if (inside) clipLip(); c.translate(cx, cy); c.rotate(rot); c.scale(sc * sx, sc * sq);
-          if (front && isR) relCard(c, cd, -cw / 2, -ch / 2, cw, ch, t); else if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else G.drawCardBack(c, -cw / 2, -ch / 2, cw, ch, col);
+          if (front && isR) relCard(c, cd, -cw / 2, -ch / 2, cw, ch, t); else if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else drawBack(c, -cw / 2, -ch / 2, cw, ch, 0.26 * (1 - er));
           c.restore();
         } else if (isR) { if (sel === i) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.strokeRect(fx - 2, y - 2, cw + 4, ch + 4); } G.liftFx(c, cd, fx, y, cw, ch, { sel: sel === i, liftPx: HOVER }, null, (c2, X, Y) => relCard(c2, cd, X, Y, cw, ch, t)); }
         else { const evolve = front && !done && RN.canAdd(cd) === 'merge'; G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER, evolve, halo: front && !evolve && rar.idx >= 3 ? rar.color : null }); }
@@ -931,14 +938,14 @@ G.PackScene = (kind, cards, o = {}) => {
           if (!isR && !done && sel !== i && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + G.frameBelow(cw) + 9, '#7dff8a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
         }
         if (front && !done) G.hit(fx, y, cw, ch, { info: isR ? { relic: cd.id } : cd, click: () => { sel = sel === i ? -1 : i; G.handSel = null; G.Sfx.play('cardSelect'); } }); // (tap the chosen card again to put it down; one choice up at a time: the pick or a hand card to sell)
-      });
+      }
       drawMotes();
       if (G.handSel && G.handSel !== lastHS) sel = -1; lastHS = G.handSel; // picking a hand card to sell puts the pack's pick down
-      const clear = pt > GONE, y0 = RY + ch + 4 + TAKE + 3, h = skipY - 4 - y0, w = G.W - 40, touch = G.input.ptype && G.input.ptype !== 'mouse'; // (the lines and buttons under the row wait until the pack has dropped away)
+      const clear = pt > GONE, y0 = RY + ch + 3 + TAKE + 3, h = skipY - 4 - y0, w = G.W - 40, touch = G.input.ptype && G.input.ptype !== 'mouse'; // (the lines and buttons under the row wait until the pack has dropped away)
       if (sel >= 0 && !done) { // what the chosen card does, and under it what the encyclopedia says of it
         const cd = cards[sel], def = cdef(cd), ev = isR ? null : G.evolveTarget(cd), tcx = x0 + sel * (cw + gap) + cw / 2, tbw = Math.min(cw, 96);
         const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. ${touch ? 'Hold' : 'Right-click'} the card to preview it.` : def.ability ? `${def.ability.name}: ${G.abDesc ? G.abDesc(def, cd.tier || 1) : def.ability.desc}` : def.desc || '';
-        G.button(c, 'Take', Math.round(tcx - tbw / 2), RY + ch + 4, tbw, TAKE, '#3d8b4a', () => take(cd), { size: 13 }); // (right under the chosen card, like Buy in the shop)
+        G.button(c, 'Take', Math.round(tcx - tbw / 2), RY + ch + 3, tbw, TAKE, '#3d8b4a', () => take(cd), { size: 13 }); // (right under the chosen card, like Buy in the shop)
         const fl = G.flavorOf ? G.flavorOf(isR ? { relic: cd.id } : cd) : null, z0 = G.bodyPx('body', 10), GAP = 2, flave = (z) => { const m = fl ? G.proseLines(c, fl, w, z).length : 0; return { z, n: m, h: m ? 8 + m * z * 1.2 : 0 }; }; let pf = null, f = null;
         // both at their full size; else the flavor line a step smaller, then both; the very longest a little closer set
         for (const lh of [1.16, 1.02]) for (let z = z0; z && z >= 7.9 && !pf; z = G.bodyDown(z)) for (const zf of [z, G.bodyDown(z)]) { if (!zf || zf < 7.9) continue; const q = flave(zf), a = G.proseFit(c, line, w, { h: h - q.h - GAP, lh, size: z, was: 5 }); if (a.z === z && a.h + q.h + GAP <= h + 1) { f = q; pf = a; break; } }
@@ -1098,7 +1105,7 @@ G.MapScene = (o = {}) => {
       // labels last, on top, each where it covers no other node or label (placeTags); a tag can be tapped like its node
       for (const L of labels) { const den = L.den; L.lab = labOf(L.n); L.lc = den ? G.RAR[G.UNITS[den.id].rarity].color : '#fff'; }
       for (const P of placeTags(c, labels)) { tag(c, P.nm, P.R.x + 1, P.R.y + 9, P.lc, true, P.fs); G.hit(P.R.x, P.R.y, P.R.w, P.R.h, { click: P.click, info: P.den || P.ntip || undefined }); }
-      // footer, clear of the board: a wooden panel at the bottom left (Warband, what you carry, your relics) and the
+      // footer, clear of the board: a wooden panel at the bottom left (Warband, what you carry; your relics are in the Warband) and the
       // prompt on its own plaque at the bottom right
       const PY = G.H - FOOT, PH = FOOT - 6, BX = 14, TX = BX + 92 + 10;
       if (peek) { // planning view: the way back to the shop, and the way on once a node is picked
@@ -1111,14 +1118,12 @@ G.MapScene = (o = {}) => {
       }
       const msg = next.size ? 'Pick a glowing node to march on' : 'Tap the glowing node to go on';
       c.font = `700 12px ${G.FONT}`; const mw = Math.ceil(c.measureText(msg).width) + 36, mx = Math.round(G.W - 6 - mw);
-      const info = `Units ${RN.s.hand.length}/10 · Spells ${RN.s.spells.length}/${RN.spellMax()} · Gems ${RN.s.gems.length}`; c.font = `700 11px ${G.FONT}`;
-      const iw = Math.ceil(c.measureText(info).width), rel = RN.s.relics, rx0 = TX + iw + 10;
-      const step = rel.length ? Math.max(9, Math.min(19, (mx - 12 - rx0 - 4) / rel.length)) : 0, rs = Math.min(16, step - 2);
-      plaque(c, 6, PY, rx0 + (rel.length ? (rel.length - 1) * step + rs + 8 : 0) - 6, PH);
-      G.WarMap.setGap(Math.round(rx0 + (rel.length ? (rel.length - 1) * step + rs + 8 : 0)), mx); // (the dice and coins on the table lie between the panels)
+      const info = `Units ${RN.s.hand.length}/${RN.unitMax ? RN.unitMax() : 10} · Spells ${RN.s.spells.length}/${RN.spellMax()} · Gems ${RN.s.gems.length}`; c.font = `700 11px ${G.FONT}`;
+      const end = TX + Math.ceil(c.measureText(info).width) + 12;
+      plaque(c, 6, PY, end - 6, PH);
+      G.WarMap.setGap(end, mx); // (the dice and coins on the table lie between the panels)
       G.button(c, 'Warband', BX, PY + 5, 92, 24, '#5a4a6a', G.armyPopup, { size: 12 });
       G.txt(c, info, TX, PY + PH / 2, '#f0e4c8', 11);
-      rel.forEach((r, i) => { const x = Math.round(rx0 + i * step), y = Math.round(PY + PH / 2 - rs / 2); c.drawImage(G.icons[G.RELICS[r].icon], x, y, rs, rs); G.hit(x, y, rs, rs, { info: { relic: r } }); });
       plaque(c, mx, PY, mw, PH);
       { const dx = mx + 16, dy = PY + PH / 2, k = 1 + Math.sin(t * 5) * 0.12; // a little glowing node, like the ones to pick
         const gl = c.createRadialGradient(dx, dy, 1, dx, dy, 10); gl.addColorStop(0, `rgba(255,214,80,${0.5 + Math.sin(t * 5) * 0.15})`); gl.addColorStop(1, 'rgba(255,214,80,0)'); c.fillStyle = gl; c.fillRect(dx - 10, dy - 10, 20, 20);
@@ -1180,7 +1185,7 @@ G.EventScene = (o = {}) => {
       const sh = !open ? Math.sin(t * 8) * 0.8 : 0;
       // the same chest the treasure screens open (js/treasure.js); while the hand strip is up everything sits higher and smaller
       if (G.drawSupplies) G.drawSupplies(c, G.W / 2, F ? 96 : 140, F ? 3 : 4); // (the crates, sacks and barrels it was left with)
-      if (G.drawTreasureChest) G.drawTreasureChest(c, 0, G.W / 2, F ? 96 : 140, F ? 3 : 4, open ? Math.min(1, ot * 3) : 0, sh);
+      if (G.drawTreasureChest) G.drawTreasureChest(c, 0, G.W / 2, F ? 96 : 140, F ? 3 : 4, open ? Math.min(1, ot * 3) : 0, sh, ev.type === 'gem' ? ev.rarity : null);
       else { const s = 6; c.drawImage(G.icons.chest, G.W / 2 - 8 * s + sh, 56 - (open ? Math.min(10, ot * 40) : 0), 16 * s, 16 * s); }
       if (!open) { G.txt(c, 'Tap to open', G.W / 2, 172, '#ffd23a', 14, 'center'); G.hit(G.W / 2 - 60, 50, 120, 120, { click: () => { open = true; G.Sfx.play('pack'); if (ev.type === 'gold') { RN.s.money += ev.amount; G.Sfx.play('coin'); } if (ev.type === 'gem') { RN.s.gems.push(ev.rarity); G.Sfx.play('gem'); } if (ev.extraGold) { RN.s.money += ev.extraGold; G.Sfx.play('cashTotal'); } RN.save(); } }); return; }
       if (ev.extraGold && ev.type !== 'gold') G.txt(c, `Treasure Map: +$${ev.extraGold}`, G.W / 2, F ? 120 : 147, '#ffd23a', G.bodyPx(F ? 'note' : 'body'), 'center'); // (clear of the chest's foot and of the line below)

@@ -203,6 +203,8 @@ G.Run = (() => {
       for (const sl of sh.slots || []) if (sl.card && !sl.sold && sl.card.kind !== 'spell' && RN.fieldable(sl.card) && sl.price <= RN.s.money + extra && (!best || sl.price < best.price)) best = sl;
       return best; },
     canLose(card) { if (!card || card.kind === 'spell' || !RN.fieldable(card)) return true; if (RN.s.hand.some((o) => o !== card && RN.fieldable(o))) return true; return !!RN.shopRescue(G.sellPrice(card)); },
+    // may an event (or treason) take it? Never your only unit, nor the last one that could fight for you: what stays has to be able to take the field, and money folk alone don't count
+    canTake(card) { const d = card && G.UNITS[card.id]; return !!d && RN.s.hand.some((o) => o !== card && RN.fieldable(o) && (d.econ || !G.UNITS[o.id].econ)); },
     sell(card) { if (!RN.canLose(card)) return false; const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } return true; },
 
     // ---- random cards with the rarity weights ----
@@ -262,7 +264,7 @@ G.Run = (() => {
       RN.fillSlots();
       if (!special) { s.shop.relic = RN.pickRelic(); s.shop.relicPrice = RN.relicPrice(s.shop.relic); }
       const first = !special && s.nShops === 0; if (!special) s.nShops = (s.nShops || 0) + 1;
-      if (!special && !first && G.RELIC_PACK && rnd() < G.RELIC_PACK.chance && RN.relicPool().length > G.RELIC_PACK.n) packs[rnd() < 0.5 ? 0 : 1] = { kind: 'relic', price: RN.price(G.RELIC_PACK.price) }; // now and then one of the two boosters is a yellow relic pack (never in the first shop of a run: nobody could pay for it yet)
+      if (!special && !first && G.RELIC_PACK && rnd() < G.RELIC_PACK.chance && RN.relicPool().length > G.RELIC_PACK.n) packs[rnd() < 0.5 ? 0 : 1] = { kind: 'relic', price: RN.price(s.stage === 0 ? G.RELIC_PACK.first : G.RELIC_PACK.price) }; // now and then one of the two boosters is a yellow relic pack (never in the first shop of a run: nobody could pay for it yet)
     },
     randomItem() {
       const x = rnd(), rel = RN.pickRelic();

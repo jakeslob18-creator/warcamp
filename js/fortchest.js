@@ -91,7 +91,7 @@
           G.hit(cx - 60, 52, 120, 96 + D, { label: 'Open strongbox', click: open });
           return;
         }
-        const op = Math.min(1, ot * 3.2); if (!ch.tame) G.drawTreasureChest(c, 1, cx, by, CS, op, 0);
+        const op = Math.min(1, ot * 3.2); if (!ch.tame) G.drawTreasureChest(c, 1, cx, by, CS, op, 0, ch.type === 'gem' ? ch.rarity : null);
         if (ot < 1.2) for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i - 4.5) * 0.22, d = ot * 70 * (0.6 + (i % 3) * 0.2); // a puff of glints as it opens
           c.globalAlpha = Math.max(0, 1 - ot / 1.2); c.fillStyle = i % 2 ? '#ffd23a' : '#fff4dc'; c.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(by - 36 + Math.sin(a) * d), 2, 2); c.globalAlpha = 1; }
         if (ch.type === 'gold') {

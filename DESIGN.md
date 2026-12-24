@@ -1076,6 +1076,9 @@ Units' stats with their bonuses before the fight (species, class, relics, Elder'
 ## v0.9.92
 Travel maps drawn for their land: 2-x is a cave system cut into rock, 3-x three hells without ships or serpents, 1-2 pack ice, 1-3 ash; the Thunderstone's own little storm cloud; crossings never bring the same encounter twice in a row; the wolves' howl eased and their bite a little harder
 
+## v0.9.93
+Pack openings: the pack holds exactly the cards you get, large, and each one is pulled out of the stack until it is empty. Skip clear of your cards. A chest shows a gem only when there is one. Big giants can take small flyers out of the air. Nobody runs after a weapon they can't reach any more. Trees in front stay in front. An event never takes your last fighter. Relic packs $15 in 1-1. Short Fuse. Yeti's head steady.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

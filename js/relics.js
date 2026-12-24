@@ -4,7 +4,7 @@
 // made ready, G.SR.hit after a blow has landed and G.SR.kill when somebody falls.
 (() => {
   const S = G.SPECIES_RELICS = {
-    fusebox:    { race: 'Goblins', name: 'Box of Short Fuses', desc: 'Goblins go out with a bang: each one that falls blows up for 2.5x its attack.' },
+    fusebox:    { race: 'Goblins', name: 'Short Fuse', desc: 'Goblins go out with a bang: each one that falls blows up for 2.5x its attack.' },
     bloodtusk:  { race: 'Orcs', name: 'Bloodied Tusk', desc: 'Orcs refuse to die: the first deadly blow leaves an Orc at 1 HP, and nothing can kill it for 1.2s.' },
     realmoath:  { race: 'Humans', name: 'Oath of the Realm', desc: 'Humans +15% health and +15% damage.' },
     moonring:   { race: 'Elves', name: 'Moonstone Ring', desc: 'Elves attack 20% faster, and their bows and spells reach 25% farther.' },
@@ -126,5 +126,5 @@
   G.relicText = (id) => { const r = G.RELICS[id]; if (!r) return ''; const up = Object.values(G.RELICS).find((q) => q.from === id); const the = (n) => (/^Snik/.test(n) ? n : 'the ' + n); return r.desc + (r.from ? ` Takes the place of ${the(G.RELICS[r.from].name)}.` : up ? ` Own it, and ${the(up.name)} can turn up.` : ''); };
 
   // ---------- the relic pack: a rare yellow booster in the shop after a battle: choose 1 of 3 relics ----------
-  G.RELIC_PACK = { price: 20, chance: 0.07, n: 3 }; // (chance per shop)
+  G.RELIC_PACK = { price: 20, first: 15, chance: 0.07, n: 3 }; // (first: its price in 1-1) // (chance per shop)
 })();

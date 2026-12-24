@@ -1285,7 +1285,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // match exactly. actors: [{ x0, x1, y0, y1, y }] in field space (y = its sort y; flyers sort high and stay on top).
   const shadedTrees = new WeakMap();
   const shaded = (o, im, ox, oy) => { const e = shadedTrees.get(o); if (e && e.im === im) return e.c;
-    const [c, g] = A.canvas(im.width, im.height); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.drawImage(shadeCv, Math.round(ox), Math.round(oy), im.width, im.height, 0, 0, im.width, im.height);
+    const [c, g] = A.canvas(im.width, im.height); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; if (o.sp && GLOWSP[o.sp] && !o.burnt) { const w = im.width - 2 * SX; glow(g, im.width / 2, im.height * 0.38, Math.max(10, w * 0.5), 0.16, GLOWSP[o.sp]); g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; } /* (the light it stands in) */ g.drawImage(shadeCv, Math.max(0, Math.min(W - im.width, Math.round(ox))), Math.round(oy), im.width, im.height, 0, 0, im.width, im.height); /* (kept inside the field: the shade is the same all along it, and past its end there is none to take) */
     shadedTrees.set(o, { im, c }); return c; };
   T.occluders = (time, actors) => {
     const out = []; actors = actors || [];
@@ -1294,15 +1294,22 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     const zL = T.camp === false || T.campX == null ? -1e9 : T.campX + 22, zR = T.wallX != null ? T.wallX - 34 : scnPieces.length || castle.length ? W - 90 : 1e9, zone = (x0, x1) => x0 < zL || x1 > zR;
     const wv = T.windAt(time), aw = Math.abs(wv), bend = (amp, ph) => (wv * (0.78 + 0.22 * Math.sin(time * 1.7 + ph)) + Math.sin(time * 1.2 + ph) * 0.5 * Math.max(0.55, aw)) * amp;
     const behind = (x0, x1, y0, y1, by) => actors.some((a) => a.y < by && a.x1 > x0 && a.x0 < x1 && a.y1 > y0 && a.y0 < y1);
-    for (const t of T.trees) { if (t.fallen) continue; const im = treeImg(t); if (!im || !im.width) continue;
-      const x0 = t.x - im.width / 2 - 4, y0 = t.y - im.height; if (!zone(x0, x0 + im.width + 8) && !behind(x0, x0 + im.width + 8, y0, t.y, t.y)) continue;
-      const kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time), jx = rusX(t, time), sc = shaded(t, seat(t, im), t.x - (im.width >> 1) - SX, y0);
+    // from the back to the front, in the order of the ground pass. One that is painted again would lie over whatever stands in FRONT of it as well: each tree and prop
+    // that reaches into it from nearer is painted again too, and so on forward (tops: how far each one's picture goes, leaning as it leans at this moment)
+    const again = [], covers = (x0, x1, y0, y1) => again.some((b) => b[1] > x0 && b[0] < x1 && b[3] > y0 && b[2] < y1);
+    for (const o of T.decor.concat(T.trees).sort((p, q) => p.y - q.y)) {
+      if (!o.sp) { if (!o.img) propImg(o); const im = o.img; if (!im || im.height < 5) continue; // (flat bits on the ground never hide anyone)
+        const x0 = o.x - im.width / 2, y0 = o.y - im.height, kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time), tip = kk * im.height, L = x0 + jx + Math.min(0, tip) - 1, Rt = x0 + im.width + jx + Math.max(0, tip) + 1;
+        if (!zone(x0, x0 + im.width) && !behind(x0, x0 + im.width, y0, o.y, o.y) && !covers(L, Rt, y0, o.y)) continue; again.push([L, Rt, y0, o.y]);
+        const sc = shaded(o, seat(o, im), x0 - SX, y0);
+        out.push({ y: o.y, draw: (ctx) => { if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(sc, -(im.width >> 1) - SX, -im.height); ctx.restore(); }
+          else ctx.drawImage(sc, ((o.x - im.width / 2) | 0) - SX + jx, (o.y - im.height) | 0); } }); continue; }
+      const t = o; if (t.fallen) { const im = logImg(t), x0 = (t.x - im.width / 2) | 0, y0 = (t.y - im.height + 2) | 0; if (covers(x0, x0 + im.width, y0, t.y + 2)) { again.push([x0, x0 + im.width, y0, t.y + 2]); out.push({ y: t.y, draw: (ctx) => ctx.drawImage(im, x0, y0) }); } continue; }
+      const im = treeImg(t); if (!im || !im.width) continue;
+      const x0 = t.x - im.width / 2 - 4, y0 = t.y - im.height, kt = (/^shroom/.test(t.sp) ? 0 : bend(t.burnt ? 0.03 : 0.075, t.x * 0.13)) + rusK(t, time), jx = rusX(t, time), tip = kt * im.height, L = x0 + 3 + jx + Math.min(0, tip), Rt = x0 + im.width + 5 + jx + Math.max(0, tip);
+      if (!zone(x0, x0 + im.width + 8) && !behind(x0, x0 + im.width + 8, y0, t.y, t.y) && !covers(L, Rt, y0, t.y)) continue; again.push([L, Rt, y0, t.y]);
+      const sc = shaded(t, seat(t, im), t.x - (im.width >> 1) - SX, y0);
       out.push({ y: t.y, draw: (ctx) => { ctx.save(); ctx.translate((t.x | 0) + jx, t.y | 0); ctx.transform(1, 0, -kt, 1, 0, 0); if (t.flip) ctx.scale(-1, 1); ctx.drawImage(sc, -(im.width >> 1) - SX, -im.height); ctx.restore(); } }); }
-    for (const o of T.decor) { if (!o.img) propImg(o); const im = o.img; if (!im || im.height < 5) continue; // (flat bits on the ground never hide anyone)
-      const x0 = o.x - im.width / 2, y0 = o.y - im.height; if (!zone(x0, x0 + im.width) && !behind(x0, x0 + im.width, y0, o.y, o.y)) continue;
-      const kk = (!o.burnt && SWAYK[o.kind] ? bend(SWAYK[o.kind], o.x * 0.21) : 0) + rusK(o, time), jx = rusX(o, time), sc = shaded(o, seat(o, im), x0 - SX, y0);
-      out.push({ y: o.y, draw: (ctx) => { if (Math.abs(kk) > 0.004) { ctx.save(); ctx.translate((o.x | 0) + jx, o.y | 0); ctx.transform(1, 0, -kk, 1, 0, 0); ctx.drawImage(sc, -(im.width >> 1) - SX, -im.height); ctx.restore(); }
-        else ctx.drawImage(sc, ((o.x - im.width / 2) | 0) - SX + jx, (o.y - im.height) | 0); } }); }
     return out;
   };
   // camp pieces are y-sorted together with the units

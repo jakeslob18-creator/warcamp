@@ -367,8 +367,8 @@
   };
   const units = () => RN.s.hand.filter((cd) => cd.kind !== 'spell');
   // when an event costs you a unit it's one of your least valuable: the lowest rarity you own, then the lowest tier
-  // (never the last unit that fits your team size: RN.canLose; null when there's nothing it may take)
-  const weakest = (l) => { if (!l.length) return null; const rk = (cd) => G.RAR[G.UNITS[cd.id].rarity].idx * 3 + (cd.tier || 1), lo = Math.min(...l.map(rk)), w = l.filter((cd) => rk(cd) === lo && RN.canLose(cd)); return w.length ? pick(w) : null; }; // (if your weakest is protected, nothing is taken)
+  // (never your only unit, nor the last one that can fight: RN.canTake; null when there's nothing it may take)
+  const weakest = (l) => { if (!l.length) return null; const rk = (cd) => G.RAR[G.UNITS[cd.id].rarity].idx * 3 + (cd.tier || 1), lo = Math.min(...l.map(rk)), w = l.filter((cd) => rk(cd) === lo && RN.canTake(cd)); return w.length ? pick(w) : null; }; // (if your weakest is protected, nothing is taken)
   const nameOf = (cd) => (G.unitName ? G.unitName(G.UNITS[cd.id], cd.tier || 1) : G.UNITS[cd.id].name);
   const many = (cd) => (G.tierStats(G.UNITS[cd.id], cd.tier || 1).count || 1) > 1; // a squad card reads as plural ("your Footmen fall"), a single unit doesn't
   const vb = (cd, one, more) => (many(cd) ? more : one);
@@ -480,7 +480,7 @@
       for (const [bx2, by2] of [[24, 19], [55, 18], [82, 19]]) { px(g, bx2, by2, '#141014'); px(g, bx2 - 1, by2 - 1 + (Math.sin(t * 3 + bx2) > 0.8 ? 0 : 1), '#141014'); px(g, bx2 + 1, by2 - 1, '#141014'); }
       if (G.EventArt) G.EventArt.doctor(g, t); }, // a beaked plague doctor keeps watch at the edge of the village
     light: (c, L, t) => { if (G.EventArtB) return G.EventArtB.plagueLight(c, L, t); glow(c, L.ax + 50 * S, L.ay + (34 + L.oy) * S, 110, 'rgba(150,200,80,A)', 0.15); glow(c, L.ax + 95 * S, L.ay + (48 + L.oy) * S, 34 + Math.sin(t * 6) * 3, 'rgba(140,255,110,A)', 0.3); },
-    options: (x) => [{ label: 'Tend the sick', disabled: (() => { const l = units(); if (!l.length) return true; const rk = (cd) => G.RAR[G.UNITS[cd.id].rarity].idx * 3 + (cd.tier || 1), lo = Math.min(...l.map(rk)); return !l.some((cd) => rk(cd) === lo && RN.canLose(cd)); })(), act: () => { const l = units(); const v = weakest(l); if (!v) return null; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); const i0 = G.RAR[G.UNITS[v.id].rarity].idx, gem = G.RARITIES[Math.min(i0 + 1, G.RAR.legendary.idx)].id; RN.s.gems.push(gem); // a gem one rarity up
+    options: (x) => [{ label: 'Tend the sick', disabled: (() => { const l = units(); if (!l.length) return true; const rk = (cd) => G.RAR[G.UNITS[cd.id].rarity].idx * 3 + (cd.tier || 1), lo = Math.min(...l.map(rk)); return !l.some((cd) => rk(cd) === lo && RN.canTake(cd)); })(), act: () => { const l = units(); const v = weakest(l); if (!v) return null; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); const i0 = G.RAR[G.UNITS[v.id].rarity].idx, gem = G.RARITIES[Math.min(i0 + 1, G.RAR.legendary.idx)].id; RN.s.gems.push(gem); // a gem one rarity up
       return { head: 'The fever takes one', msg: `Your ${nameOf(v)} ${vb(v, 'falls sick and stays', 'fall sick and stay')} behind. The grateful villagers press ${an(G.RAR[gem].name)} gemstone into your hand.`, bad: true, card: v, gem }; } },
       { label: `Go around  -$${x.toll}`, col: '#7a4a3a', act: () => { RN.s.money -= x.toll; return { head: 'Through the marsh', msg: x.toll ? `The detour through the marsh costs you $${x.toll} in spoiled supplies.` : 'You have nothing to lose in the marsh but your boots.', bad: !!x.toll }; } }] });
 
@@ -510,7 +510,7 @@
       ell(g, 30, 50, 5, 5, '#4a3020'); ell(g, 62, 50, 5, 5, '#4a3020'); px(g, 30, 50, '#8a6a42'); px(g, 62, 50, '#8a6a42');
       const cols = ['#4cc05a', '#3d8bff', '#b04dff', '#ffc531', '#ff3d5e']; cols.forEach((col, i) => { rect(g, 28 + i * 7, 33, 4, 3, col); if (Math.sin(t * 3 + i) > 0.7) px(g, 29 + i * 7, 33, '#ffffff'); });
       if (G.EventArt) G.EventArt.trader(g, t); else person(g, 78, 56, { skin: '#c8905a', robe: '#3a5a8a', robeD: '#2a4266', hood: '#e8d8b0', beard: '#2a2018' }); },
-    options: (x) => [{ label: 'Trade', disabled: !x.sel || !RN.canLose(x.sel), act: () => { const v = x.sel; if (!v || !RN.s.hand.includes(v) || !RN.canLose(v)) return null; const gem = gemUp(G.UNITS[v.id].rarity); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); RN.s.gems.push(gem); G.Sfx.play('gem');
+    options: (x) => [{ label: 'Trade', disabled: !x.sel || !RN.canTake(x.sel), act: () => { const v = x.sel; if (!v || !RN.s.hand.includes(v) || !RN.canTake(v)) return null; const gem = gemUp(G.UNITS[v.id].rarity); RN.s.hand.splice(RN.s.hand.indexOf(v), 1); RN.s.gems.push(gem); G.Sfx.play('gem');
       return { head: 'A fair trade?', msg: `Mirza leads your ${nameOf(v)} away and hands you ${an(G.RAR[gem].name)} gemstone. Tap it in your hand to evolve a unit or spell of that rarity.`, gem }; } },
       { label: 'No deal', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: '"Another time, perhaps!"' }) }],
     strip: (c, t, x, res) => { if (res) return; G.drawHandStrip(c, t, G.H - 78, { noGems: true, onCard: (cd) => { if (cd.kind === 'spell' || G.UNITS[cd.id].rarity === 'mythic') { G.Sfx.play('deny'); return; } x.sel = x.sel === cd ? null : cd; G.Sfx.play('cardSelect'); }, dim: (cd) => cd.kind === 'spell' || G.UNITS[cd.id].rarity === 'mythic', selected: x.sel });
