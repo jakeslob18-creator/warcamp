@@ -65,8 +65,8 @@ G.START_GOLD = 1; // what a run begins with
 // gold for a win, by kind of fight
 G.WIN_GOLD = { battle: 5, elite: 8, ambush: 8, boss: 10, tame: 0, mimic: 3 }; // (the win itself; a beast's den pays only your interest: the prize is the beast, see payLines in js/scenes.js)
 G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by world (1-x, 2-x, 3-x): how strong a mimic or a treasure guard is there (gems: G.GEM_ODDS; dens roll theirs: G.tameOdds)
-// a beast den's rarity is rolled per den: in world 1 one in fifty is legendary (v0.9.81; it was a tenth), a fifth epic, the rest rare; the chance of both goes up by half with each world (legendary 2 / 3 / 4.5%)
-G.TAME_ODDS = { legendary: 0.02, epic: 0.2, up: 1.5 };
+// a beast den's rarity is rolled per den: in world 1 three in a hundred are legendary, a fifth epic, the rest rare; the chance of both goes up by half with each world (legendary 3.1 / 4.7 / 7%: about one on all the maps of a run together; user, 23 Dec. It was 10% up to v0.9.80, 2% in v0.9.81)
+G.TAME_ODDS = { legendary: 0.031, epic: 0.2, up: 1.5 };
 G.worldOf = (st) => Math.min(2, Math.floor((st || 0) / 3)); // 0 the overworld, 1 the underdark, 2 hell
 G.tameOdds = (st) => { const O = G.TAME_ODDS, k = Math.pow(O.up, G.worldOf(st)), legendary = O.legendary * k, epic = O.epic * k; return { rare: 1 - legendary - epic, epic, legendary }; };
 G.tameTier = (st, id) => (G.worldOf(st) === 2 && st < 8 && id && G.UNITS[id].rarity === 'legendary' ? 2 : G.worldOf(st) + 1); // every beast of a den, and the card you tame, is of the world's own tier; but a legendary one is Tier 3 only at 3-3, the last stage (3-1, 3-2: Tier 2)

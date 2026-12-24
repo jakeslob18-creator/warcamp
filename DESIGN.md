@@ -1030,6 +1030,10 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - The Deva heals others more (30 -> 40% of their health, Tier 3 18 -> 30%) and itself for half as much.
 - Planetar: Tier 3 a little stronger, Tier 2 a little weaker.
 
+## v0.9.83
+- The "Start a new run?" warning is as it was before the save slots: two buttons (Keep my run, Delete & start new) and the old text. To keep a run and start another, pick another save at the bottom right first.
+- Legendary beast dens: 3.1 / 4.7 / 7% of dens by world (was 2 / 3 / 4.5%), which is about one on all the maps of a run together.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

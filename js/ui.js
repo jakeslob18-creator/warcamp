@@ -736,17 +736,15 @@ G.TitleScene = () => {
       G.txt(c, 'Claim the land, card by card', G.W / 2, y + (G.TitleLogo ? 50 : 44), '#f0e4c8', 14, 'center');
       const drop = () => { const d = RN.peek(); if (d && G.Records) G.Records.close(d, d.at && d.at.k === 'over' ? 'lost' : 'left', RN.slot); }; // (a run given up still counts for the save's records)
       const has = RN.hasSave(), startNew = () => { confirmNew = false; drop(); RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.BattleScene('tutorial')); } })); }; // saved from the starter pack on: quitting in the opening battle keeps the run
-      if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice (an empty save is the easiest)
-        let free = 0; for (let k = 1; k <= RN.slots; k++) if (!free && !RN.hasSave(k)) free = k;
-        const info = RN.saveInfo(), PW = free ? 420 : 340, PH = 142, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2), n = free ? 3 : 2, bw = (PW - 36 - (n - 1) * 10) / n, by = PY + PH - 38;
+      if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice
+        const info = RN.saveInfo(), PW = 340, PH = 142, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2);
         c.fillStyle = 'rgba(6,3,8,0.72)'; c.fillRect(0, 0, G.W, G.H); G.hit(0, 0, G.W, G.H, { click: () => {} }); // (eats clicks behind the panel)
         G.panel(c, PX, PY, PW, PH); c.fillStyle = '#c0402a'; c.fillRect(PX + 4, PY + 4, PW - 8, 2);
         G.txt(c, 'Start a new run?', G.W / 2, PY + 22, '#ffd23a', 15, 'center', true, true);
-        G.prose(c, `Save ${RN.slot} holds a run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''}. ${free ? `Start the new one in Save ${free} to keep both, or delete this run for good.` : "Starting over here deletes it. This can't be undone."}`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
-        G.button(c, 'Keep my run', PX + 18, by, bw, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
-        if (free) G.button(c, `Use Save ${free}`, PX + 28 + bw, by, bw, 26, '#3d8b4a', () => { RN.useSlot(free); startNew(); }, { size: 12 });
-        G.button(c, 'Delete & start new', PX + PW - 18 - bw, by, bw, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.82', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
+        G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
+        G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
+        G.txt(c, 'v0.9.83', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -759,7 +757,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.82', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.83', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
