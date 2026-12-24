@@ -971,6 +971,9 @@ Colorblind modes rebuilt: natural colors, no slowdown, clearer health bars and r
 ## v0.9.70
 19 new spells: every element (fire, frost, lightning, poison, acid) now has a spell of every rarity from common to legendary. A spell's card names its element.
 
+## v0.9.71
+The Sirens: a new meeting at sea. Hold your course past their song: be lured into a fight, or resist and win a relic found nowhere else. And the Scalehulk, an uncommon dragon-brute with a mighty punch.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

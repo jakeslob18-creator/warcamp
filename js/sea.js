@@ -262,6 +262,7 @@
   const MOOD = { // sea colours per event: [deep, mid, light crest]
     pirates: { sea: ['#123a58', '#1e5878', '#7ab8d8'], chop: 1, sky: 0.15 },
     merfolk: { sea: ['#0c2a3e', '#164660', '#5a98b8'], chop: 1.3, sky: 0.3 },
+    sirens: { sea: ['#123c40', '#1f5a5c', '#7cc0b0'], chop: 0.7, sky: 0.3 }, // (js/sirens.js)
     turtle: { sea: ['#145068', '#207088', '#8ad0e8'], chop: 0.7, sky: 0 },
     fishing: { sea: ['#165a74', '#227a94', '#9ad8ee'], chop: 0.45, sky: 0 },
     soul: { sea: ['#0a3a30', '#1c7a62', '#8affd0'], chop: 0.5, sky: 0.3 }, // the crossing into the last world: a sea of soul ectoplasm
@@ -333,6 +334,7 @@
   const DECKLIGHT = {
     pirates: { tint: [1.08, 1, 0.86], to: 0.1, gain: 1.03, sun: 1, wet: 0, lamp: '#ffc85a', lit: 0.5 },
     fishing: { tint: [1.12, 1, 0.8], to: 0.14, gain: 1.05, sun: 1, wet: 0, lamp: '#ffc85a', lit: 0.45 },
+    sirens: { tint: [0.84, 1.02, 1.02], to: 0.24, gain: 0.93, sun: 0.6, wet: 0.4, lamp: '#ffc060', lit: 1, sky: [140, 196, 184] },
     turtle: { tint: [1.02, 1.01, 0.97], to: 0.13, gain: 1.07, sun: 0.9, wet: 0.1, lamp: '#ffd070', lit: 0.45 },
     merfolk: { tint: [0.86, 0.98, 1.14], to: 0.27, gain: 0.93, sun: 0.55, wet: 1, lamp: '#ffb848', lit: 1, sky: [150, 184, 204] },
     soul: { tint: [0.68, 1.05, 1.03], to: 0.34, gain: 0.91, sun: 0.7, wet: 0.35, lamp: '#7dffc0', lit: 1, sky: [130, 240, 190] },
@@ -1006,6 +1008,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       if (kind !== 'fishing') bowWave(ctx, time);
       if (T.pirate) pirateShip(ctx, time);
       if (T.kraken) krakenBody(ctx, time);
+      if (T.beside) T.beside(ctx, time); // (what lies beyond her far rail: js/sirens.js)
       foamLine(ctx, time, 0, -1); foamLine(ctx, time, 0, 1);
       ctx.drawImage(SH.c, 0, 0);
       ctx.drawImage(dc, 0, 0); bowsprit(ctx, time);
@@ -1079,6 +1082,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
         for (const f of near) add('kraken_tentacle', crewT, Math.round(640 * f), 240, { rail: 'near' });
         for (let i = 0, n = 1 + Math.floor(st / 3); i < n; i++) add('merfolk_warrior', crewT, 430 + (i % 2) * 30 + rnd() * 10, 100 + ((i * 61) % 100));
         for (let i = 0, n = st >= 5 ? 2 : 1; i < n; i++) add('merfolk_tidecaller', crewT, 540 + rnd() * 20, 120 + i * 50);
+      } else if (SEA.armies && SEA.armies[kind]) { SEA.armies[kind](add, st, crewT, rnd); // (the sirens: js/sirens.js)
       } else if (kind === 'turtle') {
         add('dragon_turtle', worldOf(st), 520, 150, { boss: true });
       }

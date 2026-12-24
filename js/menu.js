@@ -364,7 +364,7 @@
       if (it.kind === 'relic') {
         const r = G.RELICS[it.item.id];
         f.push(['What it does', G.relicText(r.id)]); f.push(['Lasts', 'The whole run. Relics stack with each other.']);
-        f.push(['Where to find it', `${r.from ? `Only once you own the ${G.RELICS[r.from].name}. ` : ''}One relic waits in every shop after a battle (this one: $${G.relicGrade(r.id).price}, half price in 1-1). Elite merchants sometimes stock one, and a rare Relic Pack shows three. Every mimic's hoard holds one: beat the mimic in a Treasure Chest or the swarm in a Treasure Trove.`]);
+        f.push(['Where to find it', r.where || `${r.from ? `Only once you own the ${G.RELICS[r.from].name}. ` : ''}One relic waits in every shop after a battle (this one: $${G.relicGrade(r.id).price}, half price in 1-1). Elite merchants sometimes stock one, and a rare Relic Pack shows three. Every mimic's hoard holds one: beat the mimic in a Treasure Chest or the swarm in a Treasure Trove.`]);
       } else if (it.kind === 'gem') {
         const pz = it.item.rarity === 'prismatic', nm = G.gemInfo(it.item.rarity).name, price = { uncommon: 10, rare: 15, epic: 22, legendary: 30, prismatic: 38 }[it.item.rarity];
         f.push(['What it does', pz ? 'Evolves any unit or spell one tier, whatever its rarity, no duplicate needed. Tap the gem, then the card.' : `Evolves any ${nm.toLowerCase()} unit or spell one tier, no duplicate needed. Tap the gem, then the card.`]);
