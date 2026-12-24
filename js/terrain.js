@@ -428,8 +428,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       case 'claw': if (ell(u, v, -0.12, 0, 0.22, 0.2)) return true;
         for (const tv of [-0.13, 0, 0.13]) if (seg(u, v, 0.06, tv * 0.6, 0.52, tv * 2) <= tr * 0.8) return true;
         return seg(u, v, -0.3, 0, -0.5, 0) <= tr * 0.7;
-      case 'paw': if (ell(u, v, -0.06, 0, 0.2, 0.22)) return true;
-        for (const [tu, tv] of [[0.3, -0.09], [0.3, 0.09], [0.22, -0.24], [0.22, 0.24]]) if (Math.hypot(u - tu, v - tv) <= Math.max(0.09, tr)) return true; return false;
+      case 'paw': if (ell(u, v, -0.17, 0, 0.32, 0.28)) return true; // (as long as the paw that made it, like every other print)
+        for (const [tu, tv] of [[0.37, -0.12], [0.37, 0.12], [0.2, -0.31], [0.2, 0.31]]) if (Math.hypot(u - tu, v - tv) <= Math.max(0.12, tr)) return true; return false;
       // cloven: two halves side by side; hoof: a horse's round shoe; talon: a dragon's broad pad, spread toes, a claw's point ahead of each and one behind;
       // bird: thin toes from one joint; bone: a skeleton's; pad: an elephant's drum of a foot; fist: knuckles; slab: a golem's or a machine's; web, root, heel, peg, point
       case 'cloven': return (ell(u, v, -0.04, 0.15, 0.46, 0.13) || ell(u, v, -0.04, -0.15, 0.46, 0.13)) && Math.abs(v) > Math.min(0.05, 0.2 / s);
@@ -454,7 +454,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   }
   G.footShape = inFoot; // (js/sea.js stamps the same shapes on a deck)
   // flat: how much of its length a foot pointing up or down the field shows (the ground is seen from a little above); then ang is the way it points on the ground itself
-  T.footstep = (x, y, ang, size, kind = 'boot', flat = 1) => {
+  // drawn: only the picture of it (js/gait.js: what a heavy foot does to the grass is T.tread's)
+  T.footstep = (x, y, ang, size, kind = 'boot', flat = 1, drawn = false) => {
     if (!clampP(x | 0, y | 0) || wm[(y | 0) * W + (x | 0)]) return;
     const s = Math.max(1.6, size), heavy = s >= 6, ca = Math.cos(ang), sa = Math.sin(ang), rr = Math.ceil(s * 0.7) + 2, rim = kind === 'mech' ? 1 + 2 / s : 1.2, cells = new Set();
     for (let py = (y - rr) | 0; py <= y + rr; py++) for (let px = (x - rr) | 0; px <= x + rr; px++) {
@@ -466,7 +467,14 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       if (heavy) pd[p] = pd[p] === 1 ? 1 : m; else pm[p] = Math.min(255, pm[p] + (s < 3 ? 190 : 210));
       const i = idx(px, py); if (i >= 0) cells.add(i);
     }
-    for (const i of cells) { if (heavy && type[i] === GRASS) { fuel[i] = Math.max(0.3, fuel[i] - 0.25); } paintCell(i); }
+    for (const i of cells) { if (heavy && !drawn && type[i] === GRASS) { fuel[i] = Math.max(0.3, fuel[i] - 0.25); } paintCell(i); }
+  };
+  // the grass under a heavy foot, worn down (it burns the worse for it): the cells such a print covers
+  T.tread = (x, y, ang, size, kind = 'boot', flat = 1) => {
+    if (!clampP(x | 0, y | 0) || wm[(y | 0) * W + (x | 0)] || size < 6) return; const s = size, ca = Math.cos(ang), sa = Math.sin(ang), rr = Math.ceil(s * 0.7) + 2, rim = kind === 'mech' ? 1 + 2 / s : 1.2, cells = new Set();
+    for (let py = (y - rr) | 0; py <= y + rr; py++) for (let px = (x - rr) | 0; px <= x + rr; px++) { if (!clampP(px, py) || wm[py * W + px]) continue; const dx = px + 0.5 - x, dy0 = py + 0.5 - y, dy = dy0 / flat, u = (dx * ca + dy * sa) / s, v = (-dx * sa + dy * ca) / s;
+      if (inFoot(u, v, kind, s) || inFoot(u / rim, v / rim, kind, s) || (Math.abs(dx) < 0.6 && Math.abs(dy0) < 0.6)) { const i = idx(px, py); if (i >= 0) cells.add(i); } }
+    for (const i of cells) if (type[i] === GRASS) { fuel[i] = Math.max(0.3, fuel[i] - 0.25); paintCell(i); }
   };
 
   let acc = 0;

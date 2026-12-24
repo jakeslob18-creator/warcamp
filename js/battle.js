@@ -1080,13 +1080,13 @@ G.Battle = function (cfg) {
   // Per kind: mix, the shares of pass, hover and land; blow: what a blow struck on the wing is worth; meet: what a blow landed on it as
   // it sweeps by or hangs low is worth (it runs onto the blade). The last two keep each kind about as strong as it was before it flew this way
   G.FLIGHT = Object.assign({ kinds: { bird: { mix: [0.62, 0.38, 0], blow: 1.06, meet: 1.25 }, lancer: { mix: [0.66, 0.34, 0], blow: 1.04, meet: 1.35 }, wyvern: { mix: [0.5, 0.38, 0.12], blow: 1.1, meet: 1.15 }, dragon: { mix: [0.32, 0.36, 0.32], blow: 1.07, meet: 1.18 },
-      angel: { mix: [0.5, 0.5, 0], blow: 1, meet: 1.05 }, planetar: { mix: [0.52, 0.48, 0], blow: 0.88, meet: 1.2 }, imp: { mix: [0.55, 0.45, 0], blow: 0.95, meet: 1.45 }, fiend: { mix: [0.36, 0.3, 0.34], blow: 1, meet: 1.25 }, beast: { mix: [0.32, 0.36, 0.32], blow: 1.08, meet: 1.12 } },
+      angel: { mix: [0.5, 0.5, 0], blow: 1, meet: 1.05 }, planetar: { mix: [0.52, 0.48, 0], blow: 0.88, meet: 1.2 }, imp: { mix: [0.55, 0.45, 0], blow: 0.95, meet: 1.45 }, sworn: { mix: [0.45, 0.2, 0.35], blow: 1, meet: 1.2 }, fiend: { mix: [0.36, 0.3, 0.34], blow: 1, meet: 1.25 }, beast: { mix: [0.32, 0.36, 0.32], blow: 1.08, meet: 1.12 } },
     dash: 2.15, dashMin: 84, low: [4.4, 8], linger: 0.24, after: 0.7, brace: 0.45, stay: 3, stand: [2.8, 5.2], catchUp: 2, turn: [7, 2.4], crouch: [0.1, 0.15], leap: [0.2, 0.2] }, G.FLIGHT || {});
   const FLT = G.FLIGHT, clamp1 = (v, a, b) => (v < a ? a : v > b ? b : v), ease2 = (q) => q * q * (3 - 2 * q);
   function winged(u) { return !!(u.spr && G.Wings.has(u.spr)); }
   const bulkOf = (u) => clamp1(((u.spr.h || 30) - 20) / 70, 0, 1), fightAlt = (u) => 24 + 5 * bulkOf(u); // bulk: 0 an imp .. 1 a grown dragon
   const doing = (u, k, p) => { const f = u.fm || (u.fm = { k: '', p: 0, at: 0 }); f.k = k; f.p = p; f.at = B.time; };
-  const diveKind = (u) => { const s = u.def.sprite || ''; return s === 'elf_eagleknight' ? 'lancer' : /^(elf_|cel_phoenix)/.test(s) ? 'bird' : /^wyvern/.test(s) ? 'wyvern' : /dragon/.test(s) ? 'dragon' : s === 'cel_planetar' ? 'planetar' : /^cel_/.test(s) ? 'angel' : s === 'dm_imp' ? 'imp' : /^dm_/.test(s) ? 'fiend' : 'beast'; };
+  const diveKind = (u) => { const s = u.def.sprite || ''; return s === 'elf_eagleknight' ? 'lancer' : /^(elf_|cel_phoenix)/.test(s) ? 'bird' : /^wyvern/.test(s) ? 'wyvern' : /dragon/.test(s) ? 'dragon' : s === 'cel_planetar' ? 'planetar' : /^cel_/.test(s) ? 'angel' : s === 'dm_imp' ? 'imp' : s === 'wyrmsworn' ? 'sworn' : /^dm_/.test(s) ? 'fiend' : 'beast'; };
   // altitude of a winged unit, one step: true while it is gathered for the jump
   function flightTick(u, want, rate, dt) {
     if (u.grounded > 0) { u.sw = u.tk = null; u.aloft = false; u.alt = Math.max(0, u.alt - dt * 60); return false; }
@@ -1103,6 +1103,7 @@ G.Battle = function (cfg) {
   }
   function pickDive(u, t) {
     const m = FLT.kinds[diveKind(u)].mix.slice(); let small = 0, near = 0; for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !flying(v) && !(v.invis > 0) && dist(u, v) < u.range + u.rad + v.rad + 22) { near++; if (v.rad < u.rad * 0.62) small++; }
+    if (u.stalk > 0 && u.def.overhead) return R() < 0.6 ? 'hover' : 'land'; // (come up behind its mark: down on it there and then, before it can turn round)
     if (u.big && small >= 3 && m[2]) m[2] += 0.5; // a crowd round it: down among them to sweep
     if (u.hp < u.maxhp * 0.3) { m[0] += 0.35; m[2] *= 0.3; } // badly hurt: it keeps moving
     if (rngd(t) && near < 2) { m[0] *= 0.6; m[1] += 0.2; } else if (t.big || t.heavy) m[0] += 0.15; // an archer alone can be mauled at leisure; a brute is best struck in passing
@@ -1208,7 +1209,7 @@ G.Battle = function (cfg) {
     const g = v.held, u = g.by;
     if (!u || !u.alive || u.grab !== g || u.stun > 0 || u.status.frozen > 0 || u.charm || u.swallowed || u.gone || u.grounded > 0 || u.z > 3) { dropHeld(v); return true; }
     v.x = u.x + g.x; v.y = u.y + 0.6 + (g.air && g.ph === 'lift' && g.t < G.PLUCK.up0 ? g.y0 : 0); v.z = Math.max(0, g.z); v.alt = 0; v.vx = v.vy = v.vz = 0; clampU(v);
-    v.moving = true; v.anim += dt * 9; v.face = -g.face; v.swing = 0; v.pend = null;
+    v.moving = true; v.anim += dt * 9; if (v._anR != null) v._anR += dt * 9; v.face = -g.face; v.swing = 0; v.pend = null;
     return false;
   }
   const jawsAt = (u) => { if (MAWS.has(u.def.id)) return [u.spr.h * 0.42, u.spr.h * 0.97]; /* (the head it holds things with, drawn back: hydraLive grip) */ const f = u.spr.atk && u.spr.atk[1], k = f && f.face; return k ? [k.x - f.ax + (k.r || 5) * 0.78, f.ay - k.y - (k.r || 5) * 0.42] : null; }; // where the bite is, from the sprite: ahead of the feet, up from the ground
@@ -1563,6 +1564,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.def.fly && !rngd(u) && !flying(t) && winged(u) && (u.aloft || u.sw) && (u.sw || !sneaking(u, t)) && swoopTick(u, t, d, reach, dt)) { /* flying its attack */ }
     else if (rngd(u) && !stalking(u)) rangedMove(u, t, d, reach, dt);
     else if (u.def.holeFight) { if (d > reach) faceTo(u, t.x); } // rooted in its burrow: it waits for the tunnel to be ready
+    else if (u.def.overhead && u.aloft && sneaking(u, t)) moveTo(u, t.x + (u.team ? -1 : 1) * (t.rad + u.rad + 10), t.y + (u._lane || 1) * (4 + 14 * Math.min(1, d / 70)), 1.25, dt); // (the Wyrmsworn, on the wing: straight on over all their heads, to come down behind it)
     else if (sneaking(u, t)) { // round to its back: a wide arc past its side while far, then in tight past its shoulder
       if (u._fsT !== t) { u._fsT = t; u._fs = u.y < t.y ? -1 : 1; }
       const rr = t.rad + u.rad, bdir = u.team ? -1 : 1, near = Math.abs(u.x - t.x) < rr + 10;
@@ -1613,11 +1615,11 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     // snapping to the standing pose and back
     if (u.moving) u._mvHold = 0.16; else if (u._mvHold > 0) u._mvHold -= dt;
     u.walkVis = u.moving || u._mvHold > 0;
-    const an0 = u.anim, gt = G.Gait && !u.def.hop ? G.Gait.of(u.spr) : null, wx = u._wx != null && Math.abs(u.x - u._wx) + Math.abs(u.y - u._wy) < 12 ? [u._wx, u._wy] : [ox, oy]; u._wx = u.x; u._wy = u.y; // (gt: its own stride, js/gait.js; wx: where it stood after its last step, so a jostle in the crowd is stepped, too)
-    if (u.moving) { u.anim += G.Motion ? G.Motion.animStep(u, Math.hypot(u.x - ox, u.y - oy), dt, u.x - wx[0] - (u._kx || 0), u.y - wx[1] - (u._ky || 0), B) : dt * Math.max(4, u.speed / 5); if (u.anim < 0) u.anim += 4000; } // legs keep pace with the ground (_kx, _ky: how far a blow threw it, which isn't walking)
+    const an0 = u.anim, gt = G.Gait && !u.def.hop ? G.Gait.of(u.spr) : null, rl = gt && gt.rule, ar0 = rl ? (u._anR == null ? (u._anR = an0) : u._anR) : 0, wx = u._wx != null && Math.abs(u.x - u._wx) + Math.abs(u.y - u._wy) < 12 ? [u._wx, u._wy] : [ox, oy]; u._wx = u.x; u._wy = u.y; // (gt: its own stride, js/gait.js; wx: where it stood after its last step, so a jostle in the crowd is stepped, too)
+    if (u.moving) { const md = Math.hypot(u.x - ox, u.y - oy), mx = u.x - wx[0] - (u._kx || 0), my = u.y - wx[1] - (u._ky || 0); u.anim += G.Motion ? G.Motion.animStep(u, md, dt, mx, my, B) : dt * Math.max(4, u.speed / 5); if (u.anim < 0) u.anim += 4000; if (rl) { u._anR += G.Motion ? G.Motion.animStep(u, md, dt, mx, my, B, rl.cyc) : dt * Math.max(4, u.speed / 5); if (u._anR < 0) u._anR += 4000; } } // legs keep pace with the ground (_kx, _ky: how far a blow threw it, which isn't walking; _anR: where in its stride the battle has it, rl: js/gait.js)
     u._kx = u._ky = 0;
     // footprints: one print per stride, alternating feet (heavy feet crush grass to dirt)
-    if (gt) { if (u.moving && u.alt < 4 && u.z < 1 && !u.aloft && Math.abs(u.anim - an0) < 2) { const n = G.Gait.prints(u, an0, u.anim, B, T); if (n && u.heavy) { FX.dust(u.x, u.y, 2); if (u.big || u.rad >= 12) B.shake = Math.max(B.shake, 1.5); } } } // each foot leaves its print where and when it comes down
+    if (gt) { if (u.moving && u.alt < 4 && u.z < 1 && !u.aloft && Math.abs(rl ? u._anR - ar0 : u.anim - an0) < 2) { if (Math.abs(u.anim - an0) < 2) G.Gait.prints(u, an0, u.anim, B, T); const n = rl ? G.Gait.tread(u, ar0, u._anR, B, T) : G.Gait.tread(u, an0, u.anim, B, T); if (n && u.heavy) { FX.dust(u.x, u.y, 2); if (u.big || u.rad >= 12) B.shake = Math.max(B.shake, 1.5); } } } // each foot leaves its print where and when it comes down
     else if (u.alt < 4 && u.z < 1 && !u.def.hop && !u.aloft) { // (a hopper leaves its print where it lands: js/motion.js)
       const md = Math.hypot(u.x - ox, u.y - oy);
       if (md > 0.01 && md < 20) {
@@ -1883,6 +1885,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     rope: (o) => freeRope(o), // physics rope driven by an ability (see the rope section above)
     breathPass: (u, t, dt, o) => breathPass(u, t, dt, o || {}), BP_WAIT, fwdAng: (u, mx, my, tx, ty, m) => fwdAng(u, mx, my, tx, ty, m), // strafing breath runs / a ground breather's forward cone
     moveTo: (u, x, y, mul, dt) => moveTo(u, x, y, mul == null ? 1 : mul, dt), faceTo: (u, x) => faceTo(u, x, 1), reachUp: (u, t) => reachUp(u, t), rngd: (u) => rngd(u), // (js/props.js walks a giant to a rock)
+    bounds: (u) => [X0, yTopOf(u), maxX(u), Y1], // (how far it can go: left, top, right, bottom)
   };
   B.start = () => { B.started = true; S.play('horn'); { const e = B.units.find((u) => u.elder && u.team === 0); if (e) { FX.text(e.x, e.y - (e.alt || 0) - e.spr.h * e.elderK - 16, 'ELDER WYRM', '#ffd23a', 1.5); FX.ring(e.x, e.y, e.rad * 2 + 12, '#ffd23a'); S.play('roar'); } } if (REL.size && G.SR) G.SR.start(B.api, REL); for (const u of B.units.slice()) runPassive(u, 'onStart'); for (const u of B.units) if (winged(u) && !u.aloft && !u.grounded) u.alt = 0; /* (everything with wings jumps up from where it stood) */ if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)
   return B;

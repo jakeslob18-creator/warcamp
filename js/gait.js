@@ -89,13 +89,22 @@
   const V = [1, 0, 0]; // ([2]: the same way as an angle on the ground itself)
   function way(u, B) { const M = G.Motion, h = M && M.headOf && u._mo ? M.headOf(u, B) : null; if (!h || h[2] == null || !G.Eight || !G.Eight.on(u)) { V[0] = h ? h[0] : u.face || 1; V[1] = 0; V[2] = V[0] < 0 ? PI : 0; return V; }
     const w = G.Eight.WAYS[G.Eight.wayOf(u, h[2])], a = { e: 0, se: PI / 4, s: PI / 2, ne: -PI / 4, n: -PI / 2 }[w[0]]; V[0] = Math.abs(Math.cos(a)) < 1e-6 ? 0 : Math.cos(a) * w[1]; V[1] = Math.sin(a) * EK; V[2] = Math.atan2(Math.sin(a), V[0]); return V; }
+  // the painted foot is longer than the length its painter gave for the print (measured from the pictures: prints/measure.js): this many times
+  const PRINT = { dm_cerberus: 1.14, dm_balor: 1.6, dm_quasit: 1.8, dm_chain: 1.25, dm_rider_foot: 1.3, pl_prickleback: 1.6, pl_mandrake: 1.7, pl_thistle: 1.6, pl_bramble: 1.4, pl_sprout: 1.2, pl_gourd: 1.2, pl_spore: 1.25,
+    omvara: 1.7, omvara2: 1.8, omvara_whelp: 1.8, u_skeleton: 1.3, u_skel_archer: 1.3, u_skel_minion: 1.3, dragon_turtle: 1.3, cel_devourer: 1.5, siren: 1.2, drakebrute: 1.2, beast_owlbear: 1.12, u_zombie: 1.12 };
   const EK = 0.55; // (how long a stride toward or away from you shows on the screen: at() above tells the painters, prints() lays the prints as flat)
   // how far along its own way a move of (dx, dy) on the screen takes it: that many px of stride (- : it is walking backward)
   function along(u, dx, dy, B) { const m = Math.hypot(dx, dy); if (!(m > 0)) return 0; const v = way(u, B), f = (dx * v[0] + dy * v[1]) / (v[0] * v[0] + v[1] * v[1]); const back = f < -0.3 * m; return (back ? -1 : 1) * clamp(Math.abs(f), 0.75 * m, 1.85 * m); }
-  // the feet that came down as the stride went from a0 to a1: a print where each one stands, as long as it is drawn
-  function prints(u, a0, a1, B, T) { const g = of(u.spr); if (!g || a0 === a1) return 0; const v = way(u, B), bw = a1 < a0; let n = 0; const lo = Math.min(a0, a1) / 4, hi = Math.max(a0, a1) / 4;
-    for (const f of g.feet) { const c = bw ? f.c + g.d - 0.02 : f.c; if (Math.floor(hi - c) === Math.floor(lo - c)) continue; const x = f.x - (bw ? g.cyc * (g.d - 0.02) : 0) + (g.cyc / g.N) * 0.5; n++; // (walking backward, a foot lands where it would have left)
-      if (T.footstep) T.footstep(u.x + v[0] * x - Math.sin(v[2]) * f.z * (v[0] < 0 ? -1 : 1), u.y + v[1] * x + Math.abs(Math.cos(v[2])) * f.z * EK, v[2], f.L, f.kind, EK * (f.flat || 1)); } // (flat: a print pressed flatter still: the hydra's broad ones)
-    return n; }
-  G.Gait = { at, N8, TILT, two, four, many, eight, rock, foot, put, ankle, knee, digi, footAt, frame, prep, steps, of, along, way, prints, tune, plan, NOW, steady, EK };
+  // the feet of g that came down as the stride went from a0 to a1: fn(foot, how far ahead of the unit it lands); how many
+  function landed(g, a0, a1, fn) { if (!g || a0 === a1) return 0; const bw = a1 < a0; let n = 0; const lo = Math.min(a0, a1) / 4, hi = Math.max(a0, a1) / 4;
+    for (const f of g.feet) { const c = bw ? f.c + g.d - 0.02 : f.c; if (Math.floor(hi - c) === Math.floor(lo - c)) continue; n++; if (fn) fn(f, f.x - (bw ? g.cyc * (g.d - 0.02) : 0) + (g.cyc / g.N) * 0.5); } return n; } // (walking backward, a foot lands where it would have left)
+  // a print where each of them stands, as long as it is drawn. A foot stands where the painters put it (js/eight.js V.at): its place under the body lies TILT flat on the screen, its step EK flat
+  function prints(u, a0, a1, B, T) { const g = of(u.spr); if (!g || a0 === a1 || !T.footstep) return; const v = way(u, B), s = Math.sin(v[2]), c = Math.abs(Math.cos(v[2])), side = Math.abs(s) < 1e-6, pk = PRINT[(u.spr.walk && u.spr.walk[0] && u.spr.walk[0]._src || {}).key] || 1;
+    landed(g, a0, a1, (f, x) => { const st = f.A == null ? 0 : f.x - f.A, dy = side && f.ze != null ? f.ze : s * (f.A == null ? EK * x : TILT * st + EK * (x - st)) + c * f.z * (f.A == null ? EK : TILT);
+      T.footstep(u.x + v[0] * x - s * f.z * (v[0] < 0 ? -1 : 1), u.y + dy, v[2], f.L * pk, f.kind, EK * (f.flat || 1), !!T.tread); }); } // (flat: a print pressed flatter still: the hydra's broad ones)
+  // what the battle makes of the same steps: how many feet came down (each stirs up dust out of the battle's own dice), and heavy ones wearing down the grass, which burns the worse for it.
+  // It goes by g.rule where there is one, and by each foot's old measure (f.r), so a picture or a print can be put right without another roll of the dice
+  function tread(u, a0, a1, B, T) { const g0 = of(u.spr), g = g0 && (g0.rule || g0); if (!g || a0 === a1) return 0; const v = way(u, B);
+    return landed(g, a0, a1, (f, x) => { const r = f.r || f; if (T.tread && r.L >= 6) T.tread(u.x + v[0] * x - Math.sin(v[2]) * r.z * (v[0] < 0 ? -1 : 1), u.y + v[1] * x + Math.abs(Math.cos(v[2])) * r.z * EK, v[2], r.L, r.kind, EK * (r.flat || 1)); }); }
+  G.Gait = { PRINT, tread, at, N8, TILT, two, four, many, eight, rock, foot, put, ankle, knee, digi, footAt, frame, prep, steps, of, along, way, prints, tune, plan, NOW, steady, EK };
 })();

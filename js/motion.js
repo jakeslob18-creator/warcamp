@@ -37,6 +37,7 @@
     sweep: { W: [-2, 0, -0.06, 1.03, 0.98], S: [3, 0, 0.05, 1.04, 0.97], ps: 0.3 },     // wind back, swing through flat
     goat:  { W: [-2, -1, -0.06, 1, 1.03], S: [3.5, 0, 0.06, 1.04, 0.97], ps: 0.28 },
     odd:   ST.bite, even: ST.bite,
+    jav:   { W: [-0.5, 0, -0.03, 1, 1], S: [-1, 0, 0.02, 1, 1], ps: 0.5 }, // the wyvern's rider throws: the beast under him only feels it
   };
   // blows that hit all around (battle.js aoe): W drawn back, S as it lands. Their pictures carry the motion; this is the weight behind it
   const AST = { sweep: { W: [-1.5, 0, -0.05, 1, 1], S: [2.5, 0, 0.06, 1.03, 0.98] }, swipe: { W: [-1, -1, -0.07, 0.99, 1.02], S: [2.5, 0, 0.07, 1.03, 0.98] }, slam: { W: [-1, -1.5, -0.06, 0.97, 1.05], S: [1.5, 0.5, 0.06, 1.06, 0.92] },
@@ -132,7 +133,7 @@
   function flight(u, m, P, sp, va, dt, B) {
     const L = P.blen, bt = (B && B.time) || 0, F = u._fl || (u._fl = { e: 1, g: 0, v: 0, acc: 0, n: 1 + Math.random(), t: 0, sag: 0, w: 0, wl: 0, y: 0, sx: 0, p: 0, pr: 0, d: 0, up: 0, leg: 0, lt: 0, fs: 0, k: '', sq: 0, vl: 0, sd: Math.random() * 100 });
     if (u._wp == null) u._wp = Math.random() * 2; dt = Math.min(dt, 0.1);
-    const fm = fmOf(u, B), k = fm ? fm.k : '', q = fm ? fm.p : 0, flap = P.flap;
+    const fm = fmOf(u, B), k = fm ? fm.k : '', q = fm ? fm.p : 0, flap = P.flap, hang = k === 'hover' || k === 'back'; // ('back': backing off up there, reared up on hard beats, its face to its foe)
     const air = u.alt > 6 || u.z > 6 || !!u.aloft, ks = (t) => 1 - Math.exp(-dt / t), sz = clamp(L / 60, 0.45, 2.4), Td = clamp(0.1 + 0.1 * sz, 0.13, 0.34); // (Td: how long one hard downstroke takes)
     const v0 = sp; sp /= Math.max(0.6, G.flapSurge ? G.flapSurge(u) : 1); F.v += (sp - F.v) * ks(0.12); F.vs = F.vs == null ? 0 : F.vs + (F.v - F.vs) * ks(0.7); F.acc = clamp((F.v - F.vs) * 2, 0, 1); // (its speed without the surge of each beat; acc: still gathering speed)
     if (!air) F.up = 0; else F.up += dt; // (time since it left the ground)
@@ -140,10 +141,10 @@
       if (k === 'crouch') { F.g = 0; } else if (k === 'leap' || k === 'low') { u._wp = 0.5; F.fs = Td; F.t = 0; F.n = 3; if (k === 'leap' && flap) { wash(u, B, L, 1); F.up = 0; } } // the first downstroke is the hardest: it flings the body up off its legs, or out of the dive
       F.k = k; }
     if (F.down != null && F.down && !air && u.alt < 0.5 && u.z < 1 && flap) { F.sq = 1; dust(B, u.x, u.y, P.huge ? 8 : P.small ? 3 : 5); } F.down = air && u.alt < 9 && u.z < 1; if (F.sq > 0) F.sq = Math.max(0, F.sq - dt / (0.16 + 0.07 * sz)); // touching down: it gives at the knees
-    const breath = u.channel && u.channel.id === 'breath', busy = u.swing > 0 || m.ant > 0.05 || !!u.channel || u.stun > 0 || !!u.grab || !!u.held || k === 'hover' || k === 'low' || k === 'flare' || k === 'leap';
+    const breath = u.channel && u.channel.id === 'breath', busy = u.swing > 0 || m.ant > 0.05 || !!u.channel || u.stun > 0 || !!u.grab || !!u.held || hang || k === 'low' || k === 'flare' || k === 'leap';
     const climb = clamp(va / 30, 0, 1), dive = k === 'in' ? clamp(1.25 - q, 0.25, 1) : k === 'crouch' ? 1 : 0, drop = Math.max(dive, k === 'flare' ? 0 : clamp((-va - 10) / 30, 0, 1)), f0 = clamp(3.7 * Math.pow(24 / L, 0.68), 0.8, 4.2);
     // how hard it is working, and whether it can afford to rest its wings
-    const want = k === 'leap' || k === 'low' || k === 'flare' ? 1.6 : k === 'hover' ? 1.35 : clamp((F.v > 0.45 ? 0.55 : 0.9) + climb * 0.8 + F.acc * 0.6 + (F.up < 1.3 ? 0.7 : 0), 0.4, 1.6); F.e += (want - F.e) * ks(want > F.e ? 0.1 : 0.5);
+    const want = k === 'leap' || k === 'low' || k === 'flare' ? 1.6 : hang ? 1.35 : clamp((F.v > 0.45 ? 0.55 : 0.9) + climb * 0.8 + F.acc * 0.6 + (F.up < 1.3 ? 0.7 : 0), 0.4, 1.6); F.e += (want - F.e) * ks(want > F.e ? 0.1 : 0.5);
     const can = air && !busy && F.v > 0.4 && climb < 0.4 && F.acc < 0.45 && F.up > 0.9 && k !== 'out';
     if (can && F.t > 0) F.t -= dt; else if (F.t > 0) { F.t = 0; F.n = 2; }
     const gl = dive ? 1 : F.t > 0 ? 1 : drop > 0.3 && !busy ? drop : 0; F.g += (gl - F.g) * ks(k === 'crouch' ? 0.05 : gl > F.g ? 0.13 * sz + 0.05 : (k ? 0.03 : 0.09 * sz) + 0.03); if (F.fs > 0) F.g = Math.min(F.g, F.fs / Td * 0.5);
@@ -160,10 +161,10 @@
       F.y = (clamp(L * 0.047, 1.7, 7) * wk * be(1.75) - clamp(L * 0.035, 0.8, 5.5) * F.sag * (dive ? 0 : 1)) * on; F.sx = clamp(L * 0.018, 0.6, 2.6) * wk * be(1.5) * on; F.pr = (P.up ? 0.035 : 0.05) * wk * be(1.1) * on; F.d = 0;
       // the pitch of its path: up into the climb, down into the dive, reared back to brake
       const spd = Math.max(20, u.speed || 20), path = Math.atan2(va, Math.max(45, v0 * spd)) * (P.up ? 0.62 : 0.7), big = clamp(1.15 - 0.12 * sz, 0.85, 1.1);
-      let pt = clamp(-path * (P.up && path > 0 ? 0.45 : 1), -0.5, 0.52) * big; if (k === 'leap') pt = Math.min(pt, (P.up ? -0.12 : -0.42) * (1 - q * 0.6)); else if (k === 'low') pt = Math.min(pt, -0.12); else if (k === 'flare') pt = P.up ? -0.16 : -0.3; else if (k === 'hover') pt = P.up ? 0.04 : -0.13;
+      let pt = clamp(-path * (P.up && path > 0 ? 0.45 : 1), -0.5, 0.52) * big; if (k === 'leap') pt = Math.min(pt, (P.up ? -0.12 : -0.42) * (1 - q * 0.6)); else if (k === 'low') pt = Math.min(pt, -0.12); else if (k === 'flare') pt = P.up ? -0.16 : -0.3; else if (hang) pt = P.up ? 0.04 : -0.13;
       if (u.channel && u.channel.id === 'breath') pt = clamp(pt, -0.12, 0.12); if (!air) pt = 0; F.p += (pt - F.p) * ks(k === 'leap' ? 0.035 : 0.05 + 0.035 * sz);
       // its legs: loose, and a moment late in everything (a turn or a stop swings them forward under it)
-      F.vl += (F.v - F.vl) * ks(0.22); const reach = P.up ? k === 'flare' : k === 'flare' || k === 'low' || (k === 'in' && q > 0.45) || (k === 'hover' && (u.swing > 0 || m.ant > 0.3)) || !!u.snatch || (air && u.swing > 0 && u.alt < 12 && !u.channel && !u.def.ranged), l = reach ? 1 : P.up && (k === 'in' || k === 'low') ? 0 : /* (angels and fiends strike with their arms: their feet stream out behind) */ k === 'leap' || k === 'crouch' || k === 'hover' || F.up < 0.55 || climb > 0.55 || F.vl < 0.38 || !!u.grab ? 2 : 0;
+      F.vl += (F.v - F.vl) * ks(0.22); const reach = P.up ? k === 'flare' : k === 'flare' || k === 'low' || (k === 'in' && q > 0.45) || (k === 'hover' && (u.swing > 0 || m.ant > 0.3)) || !!u.snatch || (air && u.swing > 0 && u.alt < 12 && !u.channel && !u.def.ranged && u.atkVar !== 'jav'), l = reach ? 1 : P.up && (k === 'in' || k === 'low') ? 0 : /* (angels and fiends strike with their arms: their feet stream out behind) */ k === 'leap' || k === 'crouch' || hang || F.up < 0.55 || climb > 0.55 || F.vl < 0.38 || !!u.grab ? 2 : 0;
       if (F.lt > 0) F.lt -= dt; if (l !== F.leg && (F.lt <= 0 || l === 1)) { F.leg = l; F.lt = 0.22; }
     } else { F.y = clamp(L * 0.028, 1, 4.6) * amp * be(1.75) * (1 - F.g) - clamp(L * 0.035, 0.8, 5.5) * F.sag; F.d = clamp(L * 0.034, 1, 5.5) * (-F.wl * (1 - 0.6 * F.g) - 0.25 * climb + 0.2 * F.sag); } // (the goblins' machines rattle along as they always have)
   }
@@ -421,9 +422,9 @@
   }
   // dx, dy: the way it went, when known: a unit with its own measured stride (js/gait.js) steps by just the ground it covers
   // along the way it is drawn facing, backward when it backs off
-  function animStep(u, md, dt, dx, dy, B) {
+  function animStep(u, md, dt, dx, dy, B, cyc) { // (cyc: reckoned for another stride than its pictures': js/gait.js rule)
     if (!(dt > 0) || !(md >= 0)) return 0; // the first frame can carry a negative dt
-    const m = state(u), P = m.P; if (P.gait) { const f = (dx != null ? G.Gait.along(u, dx, dy, B) : md) * 4 / P.cyc; return clamp(f, -dt * 18, dt * 18); }
+    const m = state(u), P = m.P; if (P.gait) { const f = (dx != null ? G.Gait.along(u, dx, dy, B) : md) * 4 / (cyc || P.cyc); return clamp(f, -dt * 18, dt * 18); }
     const fr = (md * 4) / P.cyc; return clamp(fr, dt * 1.5, dt * 14);
   }
 

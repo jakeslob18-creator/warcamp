@@ -874,7 +874,7 @@
     wyvern_rider: { name: 'Wyvern Rider', tierNames: ['Wyvern Rider', 'Wyvern Raider', 'Wyvern Warlord'], race: 'Orcs', cls: 'ranger', rarity: 'legendary', count: 1,
       hp: 310, atk: 23, armor: 25, range: 20, speed: 44, aspd: 1.1, cost: 6, sprite: 'wyvern_rider', tierMul: [0.82, 1.6, 2.6], weapon: 'bite', fly: true, hover: true, poise: 80, rad: [14, 15, 17], foot: [5, 'claw'],
       onHit: { status: 'poison', dur: 3, chance: 0.5 }, resist: { poison: 1 }, passive: 'wyv_rider', transform: { at: 0, into: 'wyvern_rider_orc', heal: 1 }, biomes: ['forest', 'tundra', 'volcano'],
-      ability: { id: 'wyvern_raid', mana: 60, name: 'Sky Raid', desc: 'Always airborne: the rider hurls javelins at range while the wyvern bites and stings. Sky Raid: the wyvern dives on its target for heavy damage and venom. When the wyvern falls, the rider jumps down and fights on.',
+      ability: { id: 'wyvern_raid', mana: 60, name: 'Sky Raid', desc: 'Always airborne: the wyvern bites and stings, and when it is hard pressed it backs off while the rider goes on hurling javelins. Sky Raid: the wyvern dives on its target for heavy damage and venom. When the wyvern falls, the rider jumps down and fights on.',
         up: ['T2: The rider looses javelins at 2 more enemies as it dives.', 'T3: The dive slams the ground, stunning and battering everything nearby.'] } },
     wyvern_rider_orc: { name: 'Dismounted Rider', tierNames: ['Dismounted Rider', 'Dismounted Raider', 'Unhorsed Warlord'], race: 'Orcs', cls: 'brawler', rarity: 'legendary', hidden: true, count: 1,
       hp: 150, atk: 18, armor: 25, range: 105, speed: 30, aspd: 1.0, cost: 6, sprite: 'wyvern_rider_orc', weapon: 'axe', hover: false, foot: [3, 'boot'], passive: 'wyv_dismount',
@@ -900,19 +900,76 @@
   // =====================================================================================================
   const headY = (u) => u.y - (u.alt || 0) - (u.z || 0) - u.spr.h * 0.6;
   const stat = (api, t, type, dur, pw, src) => { if (t && t.alive && !t.gone) api.status(t, type, dur, pw, src); };
-  const javelin = (api, u, t, dmg) => api.shoot(u, t, { kind: 'arrow', dmg, speed: 250, arc: 8 });
+  const javelin = (api, u, t, dmg, hand) => api.shoot(u, t, Object.assign({ kind: 'arrow', dmg, speed: 250, arc: 8 }, hand ? { z: hand, sz: hand } : null));
   const foesIn = (api, u, r) => api.enemies(u).filter((v) => v.alive && !v.gone && !(v.invis > 0) && api.dist(u, v) < r);
 
-  // mounted: the rider throws a javelin every couple of seconds (at something other than what the wyvern is biting, if he can)
+  // ---------- the Wyvern Rider's way of fighting: he gives ground when it pays, and comes in again ----------
+  // Mobbed, battered, or up against something he can't trade blows with, he pulls the wyvern up and away on hard beats and fights from out of their
+  // reach for a few seconds, javelin after javelin, his face to them. Then he comes in again, on whoever is worth it: archers and healers, the
+  // wounded, whoever stands alone. Never for long, and never into a corner: he slips aside, or over their heads. From those who can reach him
+  // up there he doesn't back off: shooters he goes for, other flyers he fights. (who: PS.wyv_rider below, u._kt)
+  const KT = (G.WYV_KITE = Object.assign({ off: false, back: [2.8, 4.4], fight: 2.8, spare: 4.5, near: 22, far: 104, reach: 150, jav: 0.42, mob: 3, big: 1.5, hurt: 0.11, prey: 140, hunt: 190, keep: 3.5 }, G.WYV_KITE || {}));
+  // back: seconds he stays off; fight: at least so long down among them in between; spare: with nobody about who could reach him up there he goes up for a round of javelins after so many seconds of biting;
+  // near: this close to their reach counts as pressed; far: how far off he keeps (just out of a stone's throw: G.THROW, 120), reach: how far he throws; jav: the time between two javelins up there, against that down in the fight; mob: so many of them are a mob;
+  // big: their health times attack against his; hurt: the share of his health lost of late; prey: how far he looks for somebody worth coming in for, hunt: and for the archers who are shooting at him; keep: seconds he stays after one
+  const might = (v) => Math.max(1, v.hp) * v.atk / Math.max(0.35, v.aspd / (v.aspdMul || 1)), seen = (v) => !(v.invis > 0) && !v.held && !v.swallowed;
+  const reaches = (api, v) => api.rngd(v) || v.def.fly || api.flying(v); // (who can get at him while he is up)
+  function lookRound(api, u, k) { k.near = k.press = k.shot = k.free = k.aim = 0; k.gap = 1e9; k.foes = [];
+    for (const v of api.enemies(u)) { if (!seen(v)) continue; const d = api.dist(u, v); if (reaches(api, v)) { k.free++; if (d < (api.rngd(v) ? v.range + 30 : 110)) k.shot += might(v); if (v.tgt === u && api.rngd(v)) k.aim++; continue; }
+      k.foes.push(v); const g = d - v.rad - v.range; if (g < k.gap) k.gap = g; if (g - u.rad < KT.near && !(v.stun > 0.6)) { k.near += v.big || v.heavy ? 1.5 : 1; k.press += might(v); } } }
+  // who is worth coming in for (shooters: only those who are shooting at him): [him, how much]
+  function preyOf(api, u, shooters) { let best = null, bs = -1e9; const mine = might(u);
+    for (const v of api.enemies(u)) { if (!seen(v)) continue; const d = api.dist(u, v), r = api.rngd(v); if (d > (shooters ? KT.hunt : KT.prey) || (shooters && !(r && v.tgt === u))) continue;
+      let q = -d / 90 + (r || v.def.heal ? 2.4 : 0) + (v.hp < v.maxhp * 0.4 ? 1.4 : 0) + (v.hp < u.atk * 4 ? 1 : 0) + (might(v) < mine * 0.5 ? 0.6 : might(v) > mine * KT.big && !r ? -2 : 0), n = 0;
+      for (const w of api.enemies(u)) if (w !== v && !reaches(api, w) && Math.hypot(w.x - v.x, w.y - v.y) < 40 + w.rad) n++; q -= Math.min(4, n) * 0.7; if (q > bs) { bs = q; best = v; } }
+    return best && [best, bs]; }
+  // where he backs off to: far from their blades, in reach of his javelins, away from the edges, rather straight on than about; over their heads if there is nowhere else
+  function wayOut(api, u, k, t) { const [x0, y0, x1, y1] = api.bounds(u); let best = null, bs = -1e9; const tx = t.x - u.x, ty = t.y - u.y, td = Math.hypot(tx, ty) || 1;
+    for (const r of [0, 40, 80, 125]) for (let i = 0; i < (r ? 16 : 1); i++) { const a = i * Math.PI / 8, c = Math.cos(a), s = Math.sin(a) * 0.75, x = u.x + c * r, y = u.y + s * r; if (r && (x < x0 + 8 || x > x1 - 8 || y < y0 + 4 || y > y1 - 4)) continue;
+      let gap = 200; for (const v of k.foes) gap = Math.min(gap, Math.hypot(v.x - x, v.y - y) - v.rad - v.range);
+      const mx = Math.min(x - x0, x1 - x), my = Math.min(y - y0, y1 - y), over = r && (c * tx + s * ty) / td > 0.45 && td < r + 50 ? 1 : 0;
+      const q = Math.min(gap, KT.far) - Math.max(0, Math.hypot(t.x - x, t.y - y) - KT.reach * 0.86) * 0.9 - r * 0.1 - over * 16 - Math.max(0, 40 - mx) * 0.7 - Math.max(0, 18 - my) * 0.7 + (r ? (c * k.hx + s * k.hy) * 9 + c * (u.team ? 3 : -3) : 0); if (q > bs) { bs = q; best = { x, y, over }; } }
+    return best; }
+  function offHeGoes(api, u, k) { k.on = true; k.t = 0; k.dur = KT.back[0] + api.R() * (KT.back[1] - KT.back[0]); k.go = 0; k.hx = k.hy = 0; k.to = null; k.prey = null; u.sw = null; u.javT = Math.min(u.javT || 0, 0.35); }
+  function inHeComes(api, u, k, v) { k.on = false; k.t = 0; k.prey = v || null; k.preyT = KT.keep; if (v) { u.tgt = v; u.retarget = 0.5; } }
+  // his arm goes back and lets fly (the wyvern leaves its jaws shut: u.castVar 'jav', js/eight/drakes.js)
+  function throwJav(u, v, dmg) { u._jav = { v, dmg, t: 0.19 }; u.swing = 0.34; u.castVar = u.atkVar = 'jav'; u.swingKind = 'melee'; }
+  // mounted: the rider throws a javelin every couple of seconds (at something other than what the wyvern is biting, if he can); up out of their reach, one after the other
   PS.wyv_rider = {
-    onStart(api, u) { u.javT = 0.8 + api.R() * 0.6; },
+    onStart(api, u) { u.javT = 0.8 + api.R() * 0.6; u._kt = { on: false, t: 0, look: 0, loss: 0, hp: u.hp, foes: [], near: 0, press: 0, shot: 0, gap: 1e9, hx: 0, hy: 0 }; },
     onTick(api, u, dt) {
+      const k = u._kt; if (k) { k.loss = k.loss * Math.exp(-dt / 2) + Math.max(0, k.hp - u.hp); k.hp = u.hp; if (k.on && (u.grounded > 0 || u.charm)) k.on = false;
+        if (k.on && u.mana >= u.manaMax) { const p = preyOf(api, u); inHeComes(api, u, k, p && p[0]); } } // (Sky Raid is ready: down on the best of them)
+      const J = u._jav; if (J) { J.t -= dt; if (!u.alive || u.stun > 0 || u.channel) { u._jav = null; u.castVar = u.atkVar = null; } else if (J.v && J.t <= 0) { if (J.v.alive && !J.v.gone) javelin(api, u, J.v, J.dmg, u.alt + u.z + u.spr.h * 0.78); J.v = null; } else if (J.t < -0.16) { u._jav = null; u.castVar = u.atkVar = null; } }
       if (!u.alive || u.channel || u.stun > 0) return;
-      if ((u.javT = (u.javT || 0) - dt) > 0) return;
-      const foes = foesIn(api, u, 140); if (!foes.length) { u.javT = 0.4; return; }
-      const other = foes.filter((v) => v !== u.tgt), t = api.nearest(u, other.length ? other : foes);
-      javelin(api, u, t, u.atk * u.ap * [0.6, 0.65, 0.7][u.tier - 1]);
-      u.swing = Math.max(u.swing || 0, 0.25); u.javT = [2.3, 2.0, 1.7][u.tier - 1];
+      if ((u.javT = (u.javT || 0) - dt) > 0 || u._jav) return;
+      const up = k && k.on, foes = foesIn(api, u, KT.reach); if (!foes.length) { u.javT = 0.4; return; }
+      const other = up ? [] : foes.filter((v) => v !== u.tgt), t = up && foes.includes(u.tgt) ? u.tgt : api.nearest(u, other.length ? other : foes), dmg = u.atk * u.ap * [0.6, 0.65, 0.7][u.tier - 1];
+      if (!(u.swing > 0) && !u.pend && (up || u.atkT > 0.36)) throwJav(u, t, dmg); else { javelin(api, u, t, dmg); u.swing = Math.max(u.swing || 0, 0.25); }
+      u.javT = [2.3, 2.0, 1.7][u.tier - 1] * (up ? KT.jav : 1);
+    },
+    onAct(api, u, dt) {
+      const k = u._kt; if (!k || KT.off || u.charm) return false; k.t += dt; const T = api.B.time;
+      if ((k.look -= dt) <= 0) { k.look = 0.16 + api.R() * 0.04; lookRound(api, u, k); k.new = true; } else k.new = false;
+      if (!k.on) {
+        if (k.prey) { if (!k.prey.alive || k.prey.gone || !seen(k.prey) || k.prey.team === u.team || (k.preyT -= dt) <= 0) k.prey = null; else if (u.tgt !== k.prey) { u.tgt = k.prey; u.retarget = 0.5; } else u.retarget = Math.max(u.retarget, 0.3); }
+        if (!k.new || u.pend || u.grounded > 0) return false;
+        if (!k.near || u.mana > u.manaMax * 0.9 || (k.t < KT.fight && !(k.loss > u.maxhp * KT.hurt * 2 && k.t > 1.2))) return false;
+        const hard = k.near >= KT.mob || k.press > might(u) * KT.big || k.loss > u.maxhp * KT.hurt;
+        if (k.shot > k.press * 0.6) { if (hard && k.aim && !k.prey && !api.rngd(u.tgt)) { const p = preyOf(api, u, true); if (p) inHeComes(api, u, k, p[0]); } return false; } // (hard pressed, but shot at as well: backing off from archers is pointless, he goes for them)
+        if (!hard && !(!k.free && k.t > KT.spare)) return false;
+        offHeGoes(api, u, k);
+      }
+      // up and away from them, javelins flying
+      if (k.new) { const p = k.t > 1.3 ? preyOf(api, u) : null; if (k.shot > k.press + might(u) * 0.3 || k.t > k.dur || !k.foes.length || (p && p[1] > 1.6)) { const v = p || preyOf(api, u); inHeComes(api, u, k, v && v[0]); return false; }
+        if (!foesIn(api, u, KT.reach).includes(u.tgt) || reaches(api, u.tgt) === false && k.t < 0.1) { const v = api.nearest(u, k.foes); if (v) u.tgt = v; } }
+      const t = u.tgt; if (!t || !t.alive) return false; u.retarget = Math.max(u.retarget, 0.3); u.atkT = Math.max(0, u.atkT - dt);
+      if ((k.go -= dt) <= 0 || !k.to) { k.go = 0.3; k.to = wayOut(api, u, k, t); }
+      const dx = k.to.x - u.x, dy = k.to.y - u.y, d = Math.hypot(dx, dy) || 1, e = 1 - Math.exp(-dt * 6), m = Math.min(1, d / 16), burst = Math.max(0, 1 - k.t / 0.9), over = k.to.over && d > 14;
+      k.hx += (dx / d * m - k.hx) * e; k.hy += (dy / d * m - k.hy) * e; const h = Math.hypot(k.hx, k.hy);
+      if (h > 0.12) api.moveTo(u, u.x + k.hx / h * 30, u.y + k.hy / h * 30, (over ? 1.7 : 0.85 + burst * 0.75) * h, dt);
+      if (!over) { api.faceTo(u, t.x); u._eyes = T + 0.2; const f = u.fm || (u.fm = { k: '', p: 0, at: 0 }); f.k = k.t < 0.12 ? 'low' : 'back'; f.p = Math.min(1, k.t / 0.12); f.at = T; } // (his face to them; the first beat is the hardest)
+      return true;
     },
   };
   AB.wyvern_raid = (api, u, t, tier) => {

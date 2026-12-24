@@ -1090,6 +1090,11 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 - **The hydra takes small flyers out of the air** with its middle head (battle.js MAWS, G.PLUCK).
 - Cards stand larger in the opened pack and shrink as they fly to their places.
 
+## v0.9.96
+- **Wyvern Rider** (units/orcs.js G.WYV_KITE): when mobbed, badly hurt or outmatched he beats up and away for 3-4 s, facing the enemy and throwing javelins faster, then comes in again (time up, a soft target near, Sky Raid ready). tierMul .92/1.62/3.28.
+- **Wyrmsworn fly**: wingbeat, hover, landing and a 13-step strike from the air in 8 directions (eight/wyrmsworn.js); over the front line, down behind their mark. Health 40, attack 7.4.
+- **Footprints**: a paw print is now as long as the paw (terrain.js), sizes of 24 units corrected (gait.js PRINT, tool work/prints/measure.js), prints lie under the feet in the front and back views, too (gait.js prints/tread).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
