@@ -1053,6 +1053,9 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - The elder dragon crown is sized to its wearer: from 10 px on a kobold to 42 px on a grown dragon, sitting closer on small heads.
 - Relic packs cost $20 (was $15).
 
+## v0.9.88
+- "Start a new run?": both buttons are wider (147 x 38, were 126 x 26), use the space between them, and have bigger words.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
