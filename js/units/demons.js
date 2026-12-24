@@ -208,7 +208,7 @@
   };
 
   AB.balor_wrath = (api, u, t, tier) => {
-    let tickW = 0, lashT = 0, struck = false, landed = false;
+    let tickW = 0, lashT = 0, struck = false, landed = false, called = false; u._bw = 1; const tipOf = () => { const e = u._e8, q = e && e.tip; return q ? [u.x + (u._e8s || 1) * q[0], u.y - (u.alt || 0) + (u._bdy || 0) + q[1]] : [u.x + u.face * 30, u.y - (u.alt || 0) - u.spr.h * 0.75]; }; // (where the point of his sword is, as he is drawn)
     api.S.play('roar');
     u.hover = true;
     api.channel(u, 2.6, (api, u, dt, el) => {
@@ -216,10 +216,11 @@
       if (tgt) u.face = Math.sign(tgt.x - u.x) || u.face;
       if (el < 2.1) u.swing = 0.2; else if (!u._bSlam) { u._bSlam = 1; api.aoe(u, 'slam', 2.3 - el); } // (at the end it comes down with the sword)
       for (let i = 0; i < 2; i++) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.8, 0, 2);
+      if (!called && el > 0.44) { called = true; const q = tipOf(); if (api.B.bolts) api.B.bolts.push({ pts: [[q[0] + u.face * 14, q[1] - 120], [q[0] + u.face * 2, q[1] - 92], [q[0] + u.face * 13, q[1] - 74], [q[0] - u.face * 4, q[1] - 48], [q[0] + u.face * 6, q[1] - 30], [q[0] - u.face * 3, q[1] - 12], q], t: 0.16 }); } // (he calls it down into the lifted blade)
       // lightning sword: chain lightning
       if (!struck && el > 0.6 && tgt) {
         struck = true;
-        let cur = tgt, dmg = u.atk * u.ap * 1.6; const hit = new Set(), pts = [[u.x + u.face * 30, u.y - (u.alt || 0) - u.spr.h * 0.75]];
+        let cur = tgt, dmg = u.atk * u.ap * 1.6; const hit = new Set(), pts = [tipOf()];
         for (let k = 0; k < (tier >= 2 ? 7 : 5) && cur; k++) {
           hit.add(cur); pts.push([cur.x, headY(cur)]);
           api.damage(u, cur, dmg, { type: 'lightning' }); stat(api, cur, 'lightning', 0.4, 1, u);
@@ -252,6 +253,7 @@
   PS.balor = {
     onStart(api, u) { u._auraT = 0; },
     onTick(api, u, dt) {
+      if (G.BalorFight) G.BalorFight.tick(api, u, dt); // (his sword and whip by turns: js/eight/demons.js)
       u._auraT = (u._auraT || 0) - dt;
       if (api.R() < dt * 10) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2.2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.9, 0, 2);
       if (!u.channel) u.hover = !!(u.tgt && u.tgt.alive && api.flying(u.tgt));

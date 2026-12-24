@@ -1249,6 +1249,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const limp = lvl >= 2 && walkV && grounded && mat !== 'spirit' ? (u.spr._gait ? ((((u.anim + 3) % 4) + 4) % 4 < 2 ? 1 : 0) : (u.anim | 0) % 2 ? 1 : 0) : 0; // (it gives on one leg)
     const fl = u.flinch > 0 && !u.def.rooted ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
     const y = (Math.round((u.y - u.alt - u.z + bob) * PX.d + PX.f) - PX.f) / PX.d + limp, x = (Math.round(u.x * PX.a + PX.e) - PX.e) / PX.a + fl; u._vx = x - fl; u._vy = y - limp; // (it moves by the screen's own pixels, so it travels evenly; its feet are drawn in enough steps to stay where they stand: js/gait.js)
+    if (u._bf && f.ropes && G.Eight && G.Motion) { const h8 = G.Motion.headOf(u, B)[2]; if (h8 != null) G.Eight.of(u, f, h8, time, B); } // (his whip hangs from the hand of the picture about to be drawn, not of the last one)
     const L8 = f.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
@@ -1260,8 +1261,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       const st8 = G.Eight && G.Eight.stacksOf ? G.Eight.stacksOf(u) : null; for (const [sx, sy] of st8 || f.stacks) { const [hx, hy] = st8 ? [sx * vf, sy] : M ? G.Motion.xf(u, sx, sy, time, B) : [sx, sy]; if (B.parts.length > 1300) break; // (st8: where the chimneys are in the view drawn, js/eight.js)
         const blk = f.sputter && Math.random() < 0.09; // a rickety engine (the goblin gyrocopter) now and then coughs a fat black puff
         B.parts.push({ k: 'p', x: x + vf * hx + (Math.random() - 0.5), y: u.y, z: u.y - (y + hy), vx: 0, vy: 0, vz: (blk ? 7 : 11) + Math.random() * 6, life: 1.4 + Math.random() * 0.5, c: blk ? (Math.random() < 0.5 ? '#2a2a30' : '#3c3c44') : Math.random() < 0.5 ? '#9a9aa2' : '#b4b4bc', s: (blk ? 2.4 : 1.6) * sc, g: 0, fade: 1, grow: 3.2, max: (blk ? 7 : 5.5) * sc, wind: 16 }); } }
-    const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || (!!a.s.back && !(r.lash && r.lash.t > 0.09)) !== back) continue; // a lashing whip comes round in front of the body
-      const [hx, hy] = L8 ? [a.x, a.y] : M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
+    const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || (!!a.s.back && !(r.lash && r.lash.t > 0.09) && !r.coil) !== back) continue; // a lashing whip comes round in front of the body
+      const [hx, hy] = L8 ? (a.s.live && G.BalorFight ? G.BalorFight.root(u, a, G.Motion.pose(u, time, B)) : [a.x, a.y]) : M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
       G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35), 0, r._cutT === B.time ? r._cut : r.n); } };
     if (RL) rope(true);
     const spinW = u.aoe === 'spin' ? Math.PI / 2 : 0, spinV = u.aoe === 'spin' && u._mo && u._mo.face ? u._mo.face : vf; // (the weapon is held out to its side while its feet turn, one way round)
@@ -1311,7 +1312,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (st.acid) tint('#d8ff3a', 0.25);
     if (st.jolt > 0 && (time * 30 | 0) % 2) tint('#ffffff', 0.5); // the jolt flickers; the longer SHOCKED shows as its icon
     if (u.charm) tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1);
-    if (u.flash > 0) { c.globalAlpha = Math.min(u.def.rooted ? 0.35 : 1, u.flash * 8); /* (a house-high plant doesn't blink white at every scratch) */ put(LV ? G.StalkEyes.tint(LV, '#ffffff') : G.whiteOf(bf0.c)); }
+    if (u.flash > 0) { c.globalAlpha = Math.min(u.def.rooted || u.def.softFlash ? 0.35 : 1, u.flash * 8); /* (a house-high plant doesn't blink white at every scratch) */ put(LV ? G.StalkEyes.tint(LV, '#ffffff') : G.whiteOf(bf0.c)); }
     if (PY) PY(c, 1, PV);
     if (HD) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; HD(c, 1, PV); } // and what is in front of it, with its fingers over it
     if (WG) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; G.Wounds.draw(c, u, pic, G.stuckBlood(u.def)); c.globalAlpha = 1; } // (each in the spot it hit, behind whatever of the body is nearer)

@@ -52,7 +52,7 @@ G.Battle = function (cfg) {
     return A.sprite('footman', tier);
   }
   const tierVal = (v, tier) => (Array.isArray(v) ? (v[tier - 1] != null ? v[tier - 1] : v[v.length - 1]) : v);
-  const yTopOf = (u) => Math.max(Y0, 26 + (u.def && u.def.rooted ? u.spr.h : u.big ? 62 : u.spr.h > 40 ? 30 : 0)); // tall sprites stop short of the top edge (they'd be drawn off the field)
+  const yTopOf = (u) => Math.max(Y0, 26 + (u.def && u.def.rooted ? u.spr.h : u.def.tall ? u.def.tall : u.big ? 62 : u.spr.h > 40 ? 30 : 0)); // tall sprites stop short of the top edge (they'd be drawn off the field)
   // The enemy's base (their palisade, a fortress, the boss's castle, a den's cliff) is a wall: a whole body stays on this side
   // of it, not only its feet. bodyOf: how far the drawn body reaches behind and in front of its feet; maxX: the furthest
   // right a unit can stand at depth y (a long tail or a raised weapon may still brush the stones)
@@ -159,7 +159,7 @@ G.Battle = function (cfg) {
   // Elder Wyrm (the Dragonkind's bonus; user, 23 Dec): the strongest of them, by rarity, then tier, among equals the first one placed, wears the
   // crown of bones: it stands taller and has a quarter (G.ELDER) of the attack and health of every other Dragonkind on its side, at every level;
   // the levels raise all of them a little (4 / 8 / 12%)
-  function crownElder(team, all, lv) { const share = G.ELDER; const L = B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind'); if (L.length < 2) return;
+  function crownElder(team, all, lv) { const share = G.ELDER; const L = B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind' && !u.def.noCrown); const mother = B.units.some((u) => u.team === team && u.def.noCrown); if (L.length < 2 && !mother) return; if (mother) { for (const u of L) { const k = 1 + all; u.maxhp *= k; u.hp = u.maxhp; u.atk *= k; u.hpMul *= k; u.atkMul0 *= k; } return; }
     const rank = (u) => G.RAR[u.def.rarity].idx * 2 + (u.def.rarity === 'mythic' ? 2.5 /* a mythic has only the one tier: its highest */ : [0, 1, 2.5][(u.card.tier || 1) - 1]); /* rarity first, then tier; but a tier 3 outranks a tier 1 of the next rarity up (never one two rarities up) */ let e = L[0]; for (const u of L) if (rank(u) > rank(e)) e = u; // (L is in the order they were placed)
     let hp = 0, atk = 0; for (const u of L) if (u !== e) { hp += u.maxhp; atk += u.atk; }
     const h0 = e.maxhp, a0 = e.atk; e.maxhp += hp * share; e.hp = e.maxhp; e.atk += atk * share; e.hpMul *= e.maxhp / h0; e.atkMul0 *= e.atk / Math.max(0.01, a0); e.elder = lv; e.elderK = [1.1, 1.15, 1.2][lv - 1];
@@ -1188,7 +1188,7 @@ G.Battle = function (cfg) {
     const g = u.grab, v = g.v; if (!v.alive || v.held !== g) { u.grab = null; return; }
     if (g.eat) { g.eat(u, g, dt); return; } // (the flytrap: snapped up, tossed back and swallowed, js/units/plants2.js)
     if (g.carry) { carryTick(u, g, dt); return; } // a great bird's snatch: carried up into the sky, then dropped
-    g.t += dt; u.face = g.face; u.atkT = Math.max(u.atkT, 0.35); if (!g.jaws && u.def.id === 'balor') u._ropeHide = B.time + 0.2; // (the whip is put by: that is the hand he takes them with)
+    g.t += dt; u.face = g.face; u.atkT = Math.max(u.atkT, 0.35);
     const H = u.spr.h, jw = g.jaws ? jawsAt(u) : null, bx = g.face * (jw ? jw[0] : g.jaws ? u.rad * 1.05 + 5 : H * 0.52), bz = (u.alt || 0) + (jw ? jw[1] - v.spr.h * 0.5 : g.jaws ? H * 0.78 : H * 0.8 - v.spr.h * 0.6), hd = g.jaws ? 0 : 1, up = hd ? H * 0.32 : 12; // (hd: at the end of its arm, in its fist: js/props.js prey draws him there)
     // (in the jaws themselves; js/fx.js drawPrey draws it between the teeth)
     if (g.ph === 'lift') { const k = Math.min(1, g.t / 0.2); if (hd) { const e = Math.max(0, k * 1.8 - 0.8); g.x = g.x0 + (bx - g.x0) * e; g.z = g.z0 + (bz - g.z0) * e; } else { g.x = bx * (0.55 + 0.45 * k); g.z = g.z0 + (bz - g.z0) * k; } u.swing = 0.25; if (g.t >= 0.2) { g.ph = 'hold'; g.t = 0; } }
@@ -1696,9 +1696,9 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     r.f += (vf - r.f) * (1 - Math.exp(-dt * 10)); r.mv += ((u.moving ? 1 : 0) - r.mv) * (1 - Math.exp(-dt * 5)); r.w += dt * (live ? 3.1 : chain ? 1 : 1.4) * (1 + r.mv * 0.5); const f = r.f, fs = f < 0 ? -1 : 1;
     // ---- when does it strike? with the unit's own blow, or when an ability asks (u._lashN: a new number, u._lashT: at whom)
     const sw = u.swing || 0, start = (tgt, quick) => { r.lash = { t: -(sp.late || 0), tgt: tgt && tgt.alive ? tgt : null, face: u.face, cracked: false, quick }; };
-    if (sp.lash) { if (sw > (r.lsw || 0) + 0.02 && u.swingKind !== 'shot' && !u.channel && u.pend && !FLUNG[u.aoe]) start(u.pend.tgt || u.tgt); if (u._lashN !== r.lN) { if (u._lashN) start(u._lashT, true); r.lN = u._lashN; } } r.lsw = sw;
+    if (sp.lash) { if (sw > (r.lsw || 0) + 0.02 && u.swingKind !== 'shot' && !u.channel && u.pend && !FLUNG[u.aoe] && !(u._bf && !G.BalorFight.whips(u))) start(u.pend.tgt || u.tgt); if (u._lashN !== r.lN) { if (u._lashN) start(u._lashT, true); r.lN = u._lashN; } } r.lsw = sw;
     let L = r.lash; if (L) { L.t += dt; if (L.t > WHT.W + WHT.R + WHT.F + WHT.E || u.stun > 0) { r.lash = L = null; r.slack = u.stun > 0 ? 0.5 : 0; } } if (r.slack > 0) r.slack -= dt;
-    const foe = u.tgt, ready = sp.lash && !L && B.started && foe && foe.alive && !u.channel && !(u.stun > 0) && !rngd(u) && u.atkT > 0 && u.atkT < WHT.cock && dist(u, foe) < u.range + u.rad + foe.rad + 6; r.pre += ((ready ? 1 : 0) - r.pre) * (1 - Math.exp(-dt * (ready ? 13 : 7)));
+    const foe = u.tgt, ready = sp.lash && !(u._bf && !G.BalorFight.whips(u)) && !L && B.started && foe && foe.alive && !u.channel && !(u.stun > 0) && !rngd(u) && u.atkT > 0 && u.atkT < WHT.cock && dist(u, foe) < u.range + u.rad + foe.rad + 6; r.pre += ((ready ? 1 : 0) - r.pre) * (1 - Math.exp(-dt * (ready ? 13 : 7)));
     // ---- the shape it strives for
     const ah = Math.atan2(Math.cos(ang), Math.sin(ang)), gd = -fs, Rb = Math.max(6, Math.min(15, len * 0.2)), kap = Math.min(0.5, (sp.width > 2 ? 0.2 : 0.26) * s), lam = len * (live ? 0.86 : 0.7), amp = live ? 1.02 : chain ? 0.16 : 0.3; // (angles from straight down, + to the right)
     const rest = () => { let X = ax, Y = ay, a = ah, lie = 0, q0 = -1, gy = 0; for (let i = 1; i <= n; i++) { const q = i * s, h = ground - Y;
@@ -1713,8 +1713,10 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       const E = (0.1 + 0.9 * Math.pow(q, 1.5)) * len, rho = Math.max(1.6, (len * 0.13) * (1 - 0.8 * q)); let X = 0, Y = 0, b = 0, side = 0, on = false, turned = 0;
       for (let i = 1; i <= n; i++) { const a = i * s; if (a <= E) { const p = at(a); tx[i] = p[0]; ty[i] = p[1]; continue; } let d = s; if (!on) { on = true; const p = at(E); X = p[0]; Y = p[1]; b = Math.atan2(p[3], p[2]); side = p[2] >= 0 ? -1 : 1; d = a - E; } // (side: the loop turns over the top)
         for (let m = 0; m < 3; m++) { const st = d / 3; if (turned < 2.8) { const t2 = Math.min(st / rho, 2.8 - turned); b += side * t2; turned += t2; } else b += side * st * (1.5 / len); X += Math.cos(b) * st; Y += Math.sin(b) * st; } tx[i] = X; ty[i] = Math.min(ground - 1, Y); } };
-    let K = 1, grav = 0, drive = 0; const T1 = L ? L.t : -1, fl = flungOf(u);
-    if (fl) { flungLine(r, u, fl, ax, ay, ground, sp.late); drive = 0.5; r.lash = null; }
+    let K = 1, grav = 0, drive = 0; const T1 = L ? L.t : -1, fl = flungOf(u), gb = live && u.grab && !u.grab.jaws ? u.grab.v : null; r.coil = !!gb;
+    // somebody caught in it: taut from the hand to him, and wound round and round him, the end of it lashing loose
+    if (gb) { r.lash = null; const g = u.grab, vh = gb.spr ? gb.spr.h : 16, k0 = g.ph === 'lift' ? Math.max(0, Math.min(1, (g.t - 0.05) / 0.14)) : 1, k = k0 * k0 * (3 - 2 * k0), rx = Math.max(4, Math.min(8, (gb.rad || 6) * 0.8)), gx = gb.x + (ax + fs * 2 - gb.x) * k, y1 = gb.y - (gb.z || 0) - (gb.alt || 0) - vh * 0.72, gy = y1 + (ay - vh * 0.1 - y1) * k, D = Math.hypot(gx - ax, gy - ay) || 1, d0 = Math.max(0, D - rx), a0 = Math.atan2(ay - gy, ax - gx), TN = 1.6 * 6.283, up = vh * 0.62 / TN, wl = Math.hypot(rx * 0.7, up); let X = ax, Y = ay; for (let i = 1; i <= n; i++) { const q = i * s; if (q <= d0) { const v = q / D; X = ax + (gx - ax) * v; Y = ay + (gy - ay) * v + Math.sin(Math.PI * q / d0) * 2; } else { const w = (q - d0) / wl; if (w < TN) { X = gx + Math.cos(a0 + w * fs) * rx; Y = gy + Math.sin(a0 + w * fs) * rx * 0.2 + w * up; } else { const e = (w - TN) * 0.2; X += Math.sin(-fs * 0.35 + Math.sin(r.w * 2.4 + e * 2) * 0.55) * s; Y = Math.min(ground, Y + s * 0.9); } } tx[i] = X; ty[i] = Y; } drive = 0.5; }
+    else if (fl) { flungLine(r, u, fl, ax, ay, ground, sp.late); drive = 0.5; r.lash = null; }
     else if (L && T1 < WHT.W) { rest(); cocked(1); K = 1.7; } else if (L && T1 < WHT.W + WHT.R) { const q = Math.min(1, (T1 - WHT.W) / WHT.R); thrown(q); drive = 0.62; }
     else if (L && T1 < WHT.W + WHT.R + WHT.F) { thrown(1); if (!L.cracked) { L.cracked = true; r.forceCrack = true; drive = 0.85; } else drive = 0.34; } // (taut through the blow, wherever the hand goes)
     else { rest(); if (L) { const q = (T1 - WHT.W - WHT.R - WHT.F) / WHT.E; K = 0.3 + 0.7 * q; grav = 380 * (1 - q) * (1 - q); } else if (r.slack > 0) { K = 0.3; grav = 380; } if (r.pre > 0.02) { const k = r.pre * r.pre * (3 - 2 * r.pre); cocked(k); K = 1 + 0.5 * k; } }
@@ -1745,7 +1747,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     const rs = u._ropes || (u._ropes = []);
     const X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z + G.hoverBob(u, B.time)), ground = u.y + 1;
     for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a) continue;
-      const [lx, ly] = L8 ? [a.x, a.y] : G.Motion ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, B.time, B) : [a.x - f.ax, a.y - f.ay], la = a.a + (G.Motion && u._mo ? G.Motion.pose(u, B.time, B).rot : 0); // hand follows the motion layer
+      const [lx, ly] = L8 ? (a.s.live && G.BalorFight ? G.BalorFight.root(u, a, G.Motion.pose(u, B.time, B)) : [a.x, a.y]) : G.Motion ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, B.time, B) : [a.x - f.ax, a.y - f.ay], la = a.a + (G.Motion && u._mo ? G.Motion.pose(u, B.time, B).rot : 0); // hand follows the motion layer
       const vf = G.Motion ? G.Motion.faceOf(u) : u.face, ax = X + vf * lx, ay = Y + ly, ang = vf > 0 ? la : Math.PI - la; // the drawn facing (eases through a turn)
       let r = rs[i]; if (r && r.s !== a.s && (r.s.base || r.s) === (a.s.base || a.s)) r.s = a.s; if (!r || r.s !== a.s) { r = rs[i] = newRope(a.s, ax, ay, ang); r.hx = ax; r.hy = ay; r.hc = Math.cos(ang); r.hs = Math.sin(ang); }
       if (a.s.lash) u._lash = true; if (a.s.lash || a.s.kind === 'whip') { whipStep(r, u, ax, ay, ang, vf, ground, dt); ropeParts(r, u, a.s, dt, ground); continue; }

@@ -994,6 +994,11 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - Legendary beast dens at 3-1 and 3-2 hold a Tier 2 beast; Tier 3 legendary beasts are met only at 3-3.
 - A mythic dragon has only one tier and counts as its highest for the crown of bones.
 
+## v0.9.77
+- Fourth final boss: Omvara, the First Mother. First form with three heads (fire, venom, storm), Trine, and clutches of eggs that hatch after 7 s; a false victory; then Omvara Unbound with a dive, a long breath, Tempest and her brood. Each of the four final bosses comes in about a quarter of the runs (G.finalPick; the old seeded draw overflowed with four).
+- The Balor fights in one flow: cleave, rising back-hand and whip crack chained, wings and feet with every blow, the whip winds round whom he grabs, Balor's Wrath with a real leap and landing.
+- Every Tier 3 dragon's card says just 'Dragon'.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

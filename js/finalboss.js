@@ -1,5 +1,5 @@
 // ===== WARCAMP — the final boss registry (stage 3-3) =====
-// Every run ends against one of three demon lords (Miasmar the Plague, Vharzul, the Chain Queen), drawn once per run from the run's seed and kept in the save
+// Every run ends against one of four (the demon lords Miasmar the Plague, Vharzul and the Chain Queen, and Omvara, the First Mother of dragons), drawn once per run from the run's seed and kept in the save
 // (RN.s.finalBoss = the entry's id: js/bosswaves.js RN.finalBoss() picks it, so a reload never changes it). Each one has
 // two forms: beating the first shows the usual victory box, and its "Continue to accolades" button is a trap: the boss's
 // own hand comes for the box in its own way (Miasmar: his flies rot it and his crook drags it off; the others: see their files) and he
@@ -15,6 +15,7 @@
 //   phaseKey   'plaguePhase'           the run-save field that is 2 while the second form is being fought (1 or 0 otherwise)
 //   p1Key      'plagueP1'              the run-save field that keeps phase 1's tallies when the game is reloaded mid-phase-2
 //   fallLine   'Miasmar falls. ...'    (optional) the Hall of Fame's first line
+//   race       'Demons'                (optional) the people her or his army is made of
 //   intro      'FINAL BOSS · ...'      (optional) the battle header's title (default: 'FINAL BOSS · ' + the name up to a comma)
 //   army(stage)  -> the whole enemy army for the 3-3 boss node, boss card included, DEMONS ONLY, in RN.enemyArmy's format:
 //                   [{ card: { id, kind: 'unit', tier, boss?, uid }, x?, y? }] (the boss: boss: true, uid: 'boss', x 585, y 146)
@@ -42,6 +43,7 @@
 //   G.FinalBoss.fallLine(s)                 the Hall of Fame's first line
 //   G.FinalBoss.intro(s)                    the battle header's title
 // Helpers for the bosses: controller(getB, s, restart, spec), demonArmy(stage, opts), vol(PW, PH, k) (the volume renderer)
+G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0; return ((h ^ (h >>> 13)) >>> 0) % n; }; // (the run's final boss by its seed: all of them equally often)
 (() => {
   const L = (G.FINAL_BOSSES = G.FINAL_BOSSES || []);
   const get = (fb, k) => (fb ? (fb[k] !== undefined ? fb[k] : fb.api ? fb.api[k] : undefined) : undefined);
@@ -85,7 +87,7 @@
       if (RN && RN.finalBoss && (!s || s === RN.s)) return RN.finalBoss();
       const A = L.filter((f) => G.UNITS[f.unit || f.id]); if (!A.length) return null;
       let f = s && s.finalBoss && A.find((x) => x.id === s.finalBoss);
-      if (!f) { const s0 = ((s && s.seed) | 0) >>> 0; f = A[((s0 * 2654435761) >>> 0) % A.length]; if (s) s.finalBoss = f.id; }
+      if (!f) { f = A[G.finalPick((s && s.seed) | 0, A.length)]; if (s) s.finalBoss = f.id; }
       return f;
     },
     isFinal(kind, s) { return kind === 'boss' && !!s && s.stage >= G.BIOMES.length - 1 && !!FB.current(s); },
@@ -228,12 +230,12 @@
   // ===================================================================================================================
   // A DEMON COURT for the boss node: the stage's budget (the same curve as any battle) spent on the boss's own demons
   // opts = { pool: [ids, repeat an id to weight it], core: [[id, tier], ...] (always in), budget: 1 (multiplier),
-  //          boss: unit id, bossTier: 1, maxCost: 9 }
+  //          boss: unit id, bossTier: 1, maxCost: 9, race: 'Demons' (whose people they are) }
   // ===================================================================================================================
   FB.demonArmy = (st, o = {}) => {
     const RN = G.Run, EC = G.ENEMY_CURVE || { base: 1.5, per: 2.1, t2: 0.35, t3: 0.15, t3from: 3 }, d = st + 1;
     const R = (RN && RN.rnd) || Math.random, pick = (a) => a[Math.floor(R() * a.length)];
-    const isDemon = (id) => G.UNITS[id] && G.UNITS[id].race === 'Demons';
+    const isDemon = (id) => G.UNITS[id] && G.UNITS[id].race === (o.race || 'Demons');
     const tierAt = () => Math.min(3, 1 + (R() < d * EC.t2 ? 1 : 0) + (R() < (d - EC.t3from) * EC.t3 ? 1 : 0));
     let budget = (EC.base + d * EC.per) * (o.budget || 1);
     const army = [];

@@ -34,6 +34,7 @@
     sunken: { stone: '#3e4a44', dark: '#222a26', light: '#5e6a62', roof: '#26302a', trim: '#141a16', win: '120,255,170' },
     obsid: { stone: '#26202a', dark: '#0e0a10', light: '#4e425a', roof: '#140e16', trim: '#08060a', win: '255,110,30' },
     chain: { stone: '#3e1c18', dark: '#1a0806', light: '#5e2c24', roof: '#120404', trim: '#0a0404', win: '255,70,20' },
+    brood: { stone: '#38505a', dark: '#16262e', light: '#6c8c92', roof: '#1c2c34', trim: '#0e1a20', win: '110,240,210' },
   };
   Object.assign(PAL, { // the fortresses, one per land
     f_lush: { stone: '#8a8a92', dark: '#56565f', light: '#b4b4bc', roof: '#7a2a24', trim: '#3a2a22', win: '255,180,80' },
@@ -75,6 +76,7 @@
     bonekeep: { pal: 'bone', out: 30, wall: 'bone', tw: ['bone', 'bone'], gate: 'skull', wisp: '120,255,140', braz: 'g', ban: 'bone', big: 1, keep: 'spire', ward: ['tomb'], yard: 'earth' },
     obsidian: { pal: 'obsid', out: 30, wall: 'obsidian', tw: ['obsidian', 'obsidian'], gate: 'furnace', lava: 1, smoke: 2, big: 1, keep: 'chimney', ward: ['obsidian'], yard: 'rock' },
     chainpit: { pal: 'chain', out: 30, wall: 'stone', tw: ['chain', 'chain'], gate: 'pit', pit: 1, braz: 1, spikes: 1, big: 1, ban: 'chain', keep: 'square', ward: ['chain'], yard: 'flag' },
+    brood: { pal: 'brood', out: 36, wall: 'rock', tw: ['bone', 'crag'], gate: 'cave', wisp: '110,240,210', nest: 1, bones: 1, eggs: 1, big: 1, keep: 'crag', ward: ['rock', 'bone'], yard: 'rock' }, // (Omvara's: a cavern of giant bones, her clutches lying about it)
   };
   // the fortress of an elite battle, by the land's style: a plain, sturdy castle in the land's own stone (no keep, no monster's gate)
   const FORT0 = { wall: 'stone', tw: ['round', 'round'], gate: 'port', fort: 1, gh: 38, ward: ['house'], yard: 'flag' };
@@ -569,6 +571,7 @@
           for (const [u, r] of [[-3, 3], [3, 2], [N - 2, 3], [N + 2, 2]]) { const [x, y] = at(...fp(u, 1, 2)); P.e(x, y, r, r * 0.7, sh(K.stone, 0.08)); }
           if (snow) { const [x, y] = at(Bk[3][0], Bk[3][1], Bk[3][2]); P.p([[x - 9, y + 6], [x - 1, y - 1], [x + 7, y + 7], [x, y + 4]], '#eef6fc'); }
           if (L.bones) { const [x, y] = at(...fp(N - 6, 0, 9)); skull(P, x - 2, y + 3, 1.1); bone(P, x - 13, y + 2, x - 7, y + 4); const [x2, y2] = at(...fp(6, 0, 7)); bone(P, x2 - 5, y2 + 1, x2, y2 - 1); }
+          if (L.eggs) for (const [d, o, r] of [[13, 3, 4.4], [-6, 5, 4], [7, 7, 5], [0, 9, 4.4], [11, 11, 4]]) { const [x, y] = at(...fp(C + d, 0, o)); P.e(x, y + 1, r + 2, 2, '#0e1a20'); P.e(x, y - r * 0.9, r, r * 1.4, '#235c6a'); P.e(x - r * 0.2, y - r * 1.15, r * 0.66, r * 0.9, '#3f8c94'); P.e(x - r * 0.35, y - r * 1.5, r * 0.3, r * 0.36, '#a4dcd0'); P.px(x + 1, y - r * 0.6, '#b8f0dc'); P.px(x + r * 0.5, y - r * 1.2, '#b8f0dc'); P.px(x - r * 0.5, y - r * 0.5, '#b8f0dc'); }
           if (L.hoard) { const [x, y] = at(...fp(C + 5, 0, 1)); P.e(x, y, 7, 2.4, '#c89a20'); P.e(x + 1, y - 1.4, 5, 1.6, '#ffd040'); P.px(x - 3, y - 1, '#fff6c0'); P.px(x + 3, y - 2, '#e84a3a'); }
           if (t === 'web') { const hub = [C + 9, 23], W1 = 'rgba(226,226,236,0.62)', ends2 = [[C - 18, 9], [C - 18, 19], [C - 12, 27], [C - 2, 30], [C + 9, 31], [C + 18, 24], [C + 18, 12]];
             for (const e of ends2) line(P, at, hub, e, 0.7, W1); for (const r of [0.38, 0.74]) for (let k = 0; k < ends2.length - 1; k++) { const m = (e) => [hub[0] + (e[0] - hub[0]) * r, hub[1] + (e[1] - hub[1]) * r]; line(P, at, m(ends2[k]), m(ends2[k + 1]), 0.7, W1); }

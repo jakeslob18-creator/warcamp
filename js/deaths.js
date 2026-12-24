@@ -35,7 +35,7 @@ G.Deaths = (() => {
     // --- aberrations: the one that is all ooze runs out into a puddle; the rest are flesh
     gibbering_mouther: { k: 'pool', of: 'ooze' }, intellect_devourer: 'fall', beholder: 'own', brood_wyrm: 'fall', mind_flayer: 'fall', kraken_tentacle: 'own',
     // --- those with an end of their own
-    phoenix: 'own', miasmar: 'own', miasmar_unmasked: 'own', vharzul: 'own', vharzul_reforged: 'own', chain_queen: 'own', chain_queen2: 'own',
+    phoenix: 'own', miasmar: 'own', miasmar_unmasked: 'own', vharzul: 'own', vharzul_reforged: 'own', chain_queen: 'own', chain_queen2: 'own', omvara: 'own', omvara_unbound: 'own', omvara_egg: 'own',
   };
   // flesh and blood, whole peoples of it: it falls. (A demon, angel or construct that isn't in the list above goes the way of its kind)
   const BY_RACE = { Humans: 'fall', Elves: 'fall', Orcs: 'fall', Goblins: 'fall', Giants: 'fall', Beasts: 'fall', Dragonkind: 'fall', Merfolk: 'fall', Aberrations: 'fall', Undead: 'fall', Angels: { k: 'light' }, Demons: { k: 'ash', hot: 0.3 }, Constructs: { k: 'parts', of: 'stone' }, Plants: { k: 'wither' } };

@@ -3,7 +3,7 @@
 // must never show up there (no angels in hell, no demons before world 2's magma, no fire beasts on the ice...).
 // G.BOSS_WAVES[stage]: three fixed boss armies per stage 1-1 … 3-2 (1-1, 2-1 and 3-2 have a fourth, the plants'). A run meets one of the three (seeded by the run,
 // so a reload never rerolls it), and that wave is always the same army. 3-3 is the final boss: its army comes from the
-// final boss the run drew (G.FINAL_BOSSES, js/units/miasmar.js and friends) and is demons only.
+// final boss the run drew (G.FINAL_BOSSES, js/units/miasmar.js and friends): demons only, but for Omvara, whose brood is Dragonkind.
 (() => {
   const RN = G.Run;
   const S = (s) => new Set(s.trim().split(/\s+/));
@@ -140,11 +140,11 @@
   RN.finalBoss = () => {
     const L = finals(); if (!L.length) return null; const s = RN.s || {};
     let f = s.finalBoss && L.find((x) => x.id === s.finalBoss);
-    if (!f) { const s0 = (s.seed | 0) >>> 0; f = L[((s0 * 2654435761) >>> 0) % L.length]; if (RN.s) RN.s.finalBoss = f.id; }
+    if (!f) { f = L[G.finalPick(s.seed | 0, L.length)]; if (RN.s) RN.s.finalBoss = f.id; }
     return f;
   };
   G.finalBossArmy = (fb, st) => {
-    if (fb && fb.army) { const a = fb.army(st); return a.filter((e) => e.card && G.UNITS[e.card.id] && (e.card.boss || G.UNITS[e.card.id].race === 'Demons')); }
+    if (fb && fb.army) { const a = fb.army(st); return a.filter((e) => e.card && G.UNITS[e.card.id] && (e.card.boss || G.UNITS[e.card.id].race === (fb.race || 'Demons'))); }
     // the default court: demons of the stage's budget, the boss behind them
     const EC = G.ENEMY_CURVE, d = st + 1; let budget = EC.base + d * EC.per; const army = []; let g = 0;
     const pool = Object.values(G.UNITS).filter((u) => !u.hidden && u.race === 'Demons' && u.rarity !== 'mythic' && u.rarity !== 'legendary');
