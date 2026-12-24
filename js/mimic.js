@@ -218,7 +218,7 @@
         G.txt(c, 'Something still squirms in its belly: take one', cx, 119, '#e0d8ea', G.bodyPx('body', 12), 'center');
         cards.forEach((cd, i) => { const x = cx - (cards.length * 84) / 2 + i * 84 + 6, y = 139; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
-          if (pick === cd) G.button(c, 'Take', x + 6, y + 106, 60, 22, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 12 }); });
+          if (pick === cd) G.button(c, 'Take', x - 4, y + 104, 80, 29, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 16 }); });
         G.button(c, 'Onward', cx - 50, 300, 100, 24, '#7a4a3a', back, { size: 12 });
       },
     };

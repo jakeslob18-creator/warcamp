@@ -14,7 +14,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const burning = new Set();
   const T = { W, H, CS, cv, trees: [], decor: [], biome: B, onSpawn: null };
   const FORT = !!opts.fortress;
-  T.campX = 50;                     // our camp occupies x 0..campX (palisade line)
+  T.campX = opts.open ? 0 : 50;     // our camp occupies x 0..campX (palisade line); opts.open: we have none here (an ambush on the road, a beast's lair)
+  if (opts.open) T.camp = false;
   T.wallX = FORT ? 588 + DX : null;      // fortress: front face of the enemy castle wall
   // what a falling body can't pass through at depth y (world x range and height): our palisade (open at its gate) and the
   // castle's curtain wall. Corpses knocked into them slide down their faces; ones landing on top slide off
@@ -197,8 +198,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const nPatch = STYLE === 'lush' ? 5 : STYLE === 'snow' ? 3 : STYLE === 'ash' ? 3 : 0;
   for (let k = 0; k < nPatch; k++) patch(90 + R() * ((FORT ? 440 : 510) + DX), 60 + R() * (150 + DY), 14 + R() * 26, 8 + R() * 12);
   // our camp: trodden ground behind the palisade, and a worn track leading out of its gate
-  for (let y = 0; y < H; y++) for (let x = 0; x < 60; x++) { const p = y * W + x, d = x - 46 + (n2[p] - 0.5) * 12; if (d < 0 || (d < 6 && wn[p] < (6 - d) / 6)) soil[p] = 1; }
-  { let x = 56, y = 148; for (let s = 0; s < 9; s++) { patch(x, y, 5, 3); x += 6; y += (R() - 0.5) * 3; } }
+  if (!opts.open) for (let y = 0; y < H; y++) for (let x = 0; x < 60; x++) { const p = y * W + x, d = x - 46 + (n2[p] - 0.5) * 12; if (d < 0 || (d < 6 && wn[p] < (6 - d) / 6)) soil[p] = 1; }
+  if (!opts.open) { let x = 56, y = 148; for (let s = 0; s < 9; s++) { patch(x, y, 5, 3); x += 6; y += (R() - 0.5) * 3; } }
   if (FORT) for (let y = 0; y < H; y++) for (let x = 560 + DX; x < W; x++) { const p = y * W + x, d = 582 + DX - x + (n2[p] - 0.5) * 10; if (d < 0 || (d < 8 && wn[p] < (8 - d) / 8)) soil[p] = 1; }
   if (STYLE === 'lush') for (let k = 0; k < 2; k++) { let x = R() * W, y = 40 + R() * 190, a = (R() - 0.5) * 0.6; for (let s = 0; s < 40; s++) { patch(x, y, 5, 3); x += Math.cos(a) * 6; y += Math.sin(a) * 4; a += (R() - 0.5) * 0.5; } }
 
@@ -925,7 +926,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     if (CST.torch) camp.push({ k: 'torch', x: cx - 1, y: 132 + DY / 2 }, { k: 'torch', x: cx - 1, y: 166 + DY / 2 });
     if (CST.lamp) camp.push({ k: 'lamp', x: 8, y: 182 + DY, sd: 1 }, { k: 'lamp', x: 36, y: 72, sd: 2 });
     if (CST.skull) camp.push({ k: 'totem', x: 8, y: 184 + DY, sd: 1 });
-    if (opts.noCamp) camp.length = 0; // (a backdrop of open country, e.g. behind the treasure screens)
+    if (opts.noCamp || opts.open) camp.length = 0; // (a backdrop of open country, e.g. behind the treasure screens)
   }
   const flame = (ctx, x, y, s, time, ph) => {
     for (let k = 0; k < 5; k++) { const h = (3 + Math.sin(time * 13 + k * 1.9 + ph) * 1.6 + (k === 2 ? 3 : 0)) * s, fx = x + (k - 2) * 1.6 * s;

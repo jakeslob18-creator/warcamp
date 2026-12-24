@@ -93,9 +93,9 @@ G.SandboxScene = () => {
           G.txt(c, msg, G.W / 2, FH / 2 - 4, won ? '#7dff8a' : B.winner === 1 ? '#ff7a6a' : '#ffd23a', 18, 'center', true, true);
         }
       }
-      G.button(c, '−', G.W - 80, 24, 22, 20, '#4a3e58', () => zoomAt(1 / 1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z <= Math.max(1, G.W / FW) + 0.01 });
-      G.button(c, '+', G.W - 54, 24, 22, 20, '#4a3e58', () => zoomAt(1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z >= 2.99 });
-      if (cam.z > 1.01) G.button(c, '1×', G.W - 28, 24, 24, 20, '#4a3e58', () => { cam.z = 1; clampCam(); }, { size: 10 });
+      G.button(c, '−', G.W - 61, 24, 28, 20, '#4a3e58', () => zoomAt(1 / 1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z <= Math.max(1, G.W / FW) + 0.01 });
+      G.button(c, '+', G.W - 31, 24, 28, 20, '#4a3e58', () => zoomAt(1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z >= 2.99 });
+      if (cam.z > 1.01) G.button(c, '1×', G.W - 88, 24, 25, 20, '#4a3e58', () => { cam.z = 1; clampCam(); }, { size: 10 });
       drawBar(c, t);
     },
   };

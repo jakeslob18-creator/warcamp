@@ -1095,6 +1095,12 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 - **Wyrmsworn fly**: wingbeat, hover, landing and a 13-step strike from the air in 8 directions (eight/wyrmsworn.js); over the front line, down behind their mark. Health 40, attack 7.4.
 - **Footprints**: a paw print is now as long as the paw (terrain.js), sizes of 24 units corrected (gait.js PRINT, tool work/prints/measure.js), prints lie under the feet in the front and back views, too (gait.js prints/tread).
 
+## v0.9.97
+- **Pack screen**: the Take button is larger (all screens where a card is chosen), the cards come out of the pack about a fifth faster; the campfire in the name on packs and card backs stands on the letters' lower line and grows with them at every size (js/title.js drawSmall).
+- **Zoom buttons** in the corner, as wide as the Stats button above them (scenes.js, sandbox.js).
+- **Plague Bearer** speed 19 -> 32: no longer kited to death by common Tier 1 shooters.
+- **No camp of ours in ambushes and at wild beasts** (Terrain opts.open: no palisade, tents, trodden yard; units may stand up to the field's edge). Only the beast has its lair.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

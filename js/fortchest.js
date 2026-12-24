@@ -112,8 +112,8 @@
           G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = !pick; G.Sfx.play('cardSelect'); } });
           const take = () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); leave(); };
-          G.button(c, 'Take', cx + 46, y + 22, 84, 26, '#3d8b4a', take, { size: 13 });
-          G.button(c, ch.tame ? 'Let it go' : 'Leave it', cx + 46, y + 68, 84, 24, '#7a4a3a', leave, { size: 12 }); // (a clear gap under Take)
+          G.button(c, 'Take', cx + 46, y + 16, 100, 34, '#3d8b4a', take, { size: 18 });
+          G.button(c, ch.tame ? 'Let it go' : 'Leave it', cx + 46, y + 68, 100, 24, '#7a4a3a', leave, { size: 12 }); // (a clear gap under Take)
         }
       },
     };

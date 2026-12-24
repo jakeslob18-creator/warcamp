@@ -67,7 +67,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const old = new Map(); for (const u of A.units) old.set(at(u), u); seen.clear();
     for (const u of Bn.units) { const o = old.get(at(u)); if (!o || o.x !== u.x || o.y !== u.y) continue; for (const f of ['_wsd', '_wp', '_ropes']) if (o[f] != null) u[f] = o[f]; } };
   const MUL = () => (RN.has('whetstone') ? 1.15 : RN.has('roughstone') ? 1.07 : 1), boon = !keep && G.nextBoon ? G.nextBoon() : null;
-  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: MUL(), tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE }); if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); if (G.Eight) G.Eight.prewarm(B.units); B.boon = boon; };
+  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: MUL(), tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE, open: kind === 'ambush' || kind === 'tame' }); /* (open: no camp of ours on this field) */ if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); if (G.Eight) G.Eight.prewarm(B.units); B.boon = boon; };
   // a card still in the box before the fight: what it would have beside the units that stand on the field now (their species and class bonuses count it in, your relics,
   // the Elder's crown). One info object per card, so its details stay put; worked out anew only when the team on the field changes
   const plans = { key: '', m: new Map() }, planInfo = new Map();
@@ -304,10 +304,10 @@ G.BattleScene = (kind, col = 0, keep = null) => {
         G.txt(c, `${a}`, G.W / 2 - 9, 36, '#7ab4ff', 12, 'right', true); G.txt(c, 'vs', G.W / 2, 36, '#e0d0b8', 9, 'center'); G.txt(c, `${e}`, G.W / 2 + 9, 36, '#ff7a72', 12, 'left', true); }
       // zoom controls
       if (live) {
-        const zy = phase === 'deploy' ? 6 : 28; // (in the fight the Stats button holds the corner above them)
-        G.button(c, '−', G.W - 80, zy, 22, 20, '#4a3e58', () => zoomAt(1 / 1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z <= Math.max(1, G.W / FW) + 0.01 });
-        G.button(c, '+', G.W - 54, zy, 22, 20, '#4a3e58', () => zoomAt(1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z >= 2.99 });
-        if (cam.z > 1.01) G.button(c, '1×', G.W - 28, zy, 24, 20, '#4a3e58', () => { cam.z = 1; clampCam(); }, { size: 10 });
+        const zy = phase === 'deploy' ? 3 : 25; // (in the corner; in the fight right under the Stats button there, the two of them as wide as it is)
+        G.button(c, '−', G.W - 61, zy, 28, 20, '#4a3e58', () => zoomAt(1 / 1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z <= Math.max(1, G.W / FW) + 0.01 });
+        G.button(c, '+', G.W - 31, zy, 28, 20, '#4a3e58', () => zoomAt(1.35, G.W / 2, FH / 2), { size: 14, disabled: cam.z >= 2.99 });
+        if (cam.z > 1.01) G.button(c, '1×', G.W - 88, zy, 25, 20, '#4a3e58', () => { cam.z = 1; clampCam(); }, { size: 10 });
       }
       if (live) G.drawTraits(c, placed.map((p) => p.card), Math.round(((B.T.campX || 0) - cam.x) * cam.z) + 6 > 4 ? Math.min(150, Math.round(((B.T.campX || 0) - cam.x) * cam.z) + 6) : 4, 31, t, phase !== 'deploy');
       if (phase === 'deploy') drawDeploy(c, t); else drawFight(c, t);
