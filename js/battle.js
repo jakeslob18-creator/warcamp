@@ -1790,7 +1790,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     for (const u of B.units) if (u.alive && u.def.fly && !u.gone) { const hi = Math.max(u.alt || 0, u.z || 0); if (hi > 11) u._up = true; else if (u._up && hi < 0.8) { u._up = false; if (u.rad >= 8 || u.big) FX.landing(u); else FX.dust(u.x, u.y, 4); } } // a flyer touching down: dust rolls away from a big one
     separate();
     B.stepRopes(dt);
-    for (const p of B.proj) { p.t += dt; if (p.hold && p.t < p.hold && p.src && p.src.alive) { const q = G.Cast.pt(p.src, B); if (q.drawn) { p.sx = q.x; p.sy = q.y; p.sz = q.z; } } const s = Math.min(1, p.hold ? Math.max(0, p.t - p.hold) / (p.T - p.hold) : p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
+    for (const p of B.proj) { p.t += dt; if (p.hold && p.t < p.hold + 0.034 && p.src && p.src.alive) { const q = G.Cast.pt(p.src, B); if (q.drawn) { p.sx = q.x; p.sy = q.y; p.sz = q.z; } } const s = Math.min(1, p.hold ? Math.max(0, p.t - p.hold) / (p.T - p.hold) : p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
       if (!p.aoe && !p.braced && p.tgt && p.tgt.blocker && p.T - p.t < 0.15) { p.braced = true; if (canBlock(p.tgt)) raiseShield(p.tgt, p); } // shield comes up as the shot closes in
       if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1);
       else if (FX.PCOL[p.kind] && R() < 0.5) FX.mote(p.x, p.y, p.z, p.color || FX.PCOL[p.kind], 0.25);

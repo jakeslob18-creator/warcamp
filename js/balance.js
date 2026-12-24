@@ -79,7 +79,7 @@
     green_dragon: { hp: 255, atk: 31, armor: 50, tierMul: [1, 1.5, 3.08], tierArmor: [0.52, 0.8, 1], tierHp: [1, 0.95, 1.182] },
     blue_dragon: { hp: 255, atk: 44, armor: 50, tierMul: [1, 1.5, 2.66], tierArmor: [0.52, 0.8, 1], tierHp: [1, 0.95, 1.368] },
     black_dragon: { hp: 255, atk: 47, armor: 50, tierMul: [1, 1.5, 2.884], tierArmor: [0.52, 0.8, 1], tierHp: [1, 0.95, 1.262] },
-    goblin_king: { hp: 380, atk: 26.5, armor: 25, tierMul: [1, 1.48, 2.2], tierHp: undefined },
+    goblin_king: { hp: 352, atk: 23.6, armor: 25, tierMul: [1, 1.48, 2.2], tierHp: undefined },
     colossus: { hp: 424, atk: 30, armor: 55, tierMul: [1, 1.714, 2.7], tierArmor: [1, 1.05, 60 / 55], tierHp: undefined },
     ent: { hp: 420, atk: 32, armor: 35, tierMul: [1, 1.7, 2.75], tierHp: undefined },
     storm_giant: { hp: 413, atk: 27.4, armor: 25, tierMul: [1, 1.777, 2.85], tierHp: undefined },
@@ -350,7 +350,7 @@
     storm_giant: { tierMul: [0.865, 1.51, 2.85] }, // was [1, 1.777, 2.85]: 70 / 78 / 55%
     spider_queen: { tierMul: [0.892, 1.49, 2.7] }, // was 1.567 at T2: 69%
   };
-  RCX.goblin_king = { tierMul: [1.07, 1.5, 2.37] }; // was [1, 1.48, 2.2]: 31% at T1, 28% at T3
+  RCX.goblin_king = { tierMul: [1, 1.5, 2.4] }; // (v0.9.89: 407 / 570 / 901 health and 28 / 40 / 63 attack -> 352 / 528 / 845 and 24 / 35 / 57, under the Storm Giant's) // was [1, 1.48, 2.2]: 31% at T1, 28% at T3
   Object.assign(RCX, { // measured again on the repainted pictures (22 Dec), whose claws, wings and clubs reach further
     goblin_chieftain: { tierMul: [1.07, 1.41, 2.28] }, // was [1.097, 1.706, 2.6]: 63 / 82 / 65%
     hill_giant: { tierMul: [0.76, 1.29, 2.32] }, // was [0.815, 1.442, 2.5]: 66 / 79 / 65%

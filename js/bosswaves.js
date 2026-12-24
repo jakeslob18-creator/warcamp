@@ -144,7 +144,7 @@
     return f;
   };
   G.finalBossArmy = (fb, st) => {
-    if (fb && fb.army) { const a = fb.army(st); return a.filter((e) => e.card && G.UNITS[e.card.id] && (e.card.boss || G.UNITS[e.card.id].race === (fb.race || 'Demons'))); }
+    if (fb && fb.army) { const a = fb.army(st); return G.clearBoss(a.filter((e) => e.card && G.UNITS[e.card.id] && (e.card.boss || G.UNITS[e.card.id].race === (fb.race || 'Demons')))); }
     // the default court: demons of the stage's budget, the boss behind them
     const EC = G.ENEMY_CURVE, d = st + 1; let budget = EC.base + d * EC.per; const army = []; let g = 0;
     const pool = Object.values(G.UNITS).filter((u) => !u.hidden && u.race === 'Demons' && u.rarity !== 'mythic' && u.rarity !== 'legendary');

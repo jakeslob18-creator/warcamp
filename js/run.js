@@ -29,6 +29,29 @@ G.partAround = (army) => {
     if (i < n ? a.y > up : a.y < dn || (n && L[0].y > up)) a.y = Math.round(i < n ? y1 - (m - 1 - k) * Math.min(36, (y1 - y0) / Math.max(1, m - 1)) : y0 + k * Math.min(36, (y1 - y0) / Math.max(1, m - 1))); });
   return army;
 };
+// A final boss is seen whole when the armies line up: nobody of its escort, nor their health bars, stands before, behind or under any part of it.
+// L: how far to the left each boss reaches in every 8 rows of the field from the top (measured: work/dens/bands.js; it stands at G.BOSS_X, y 146); ROOM: the room its
+// escorts take around the spot they are put on [left, right, up, down], a pack all together (work/dens/boxes.js). Each moves as little as it must
+{ const L = {
+    vharzul: [999, 999, 470, 470, 486, 471, 466, 444, 435, 432, 433, 441, 473, 480, 482, 482, 485, 484, 481, 491],
+    vharzul_reforged: [467, 468, 485, 466, 459, 452, 433, 428, 421, 421, 428, 460, 473, 480, 478, 479, 482, 481, 477, 478],
+    chain_queen: [999, 467, 466, 510, 490, 490, 490, 491, 491, 486, 480, 476, 481, 491, 488, 492, 493, 481, 480, 484],
+    chain_queen2: [487, 486, 483, 483, 484, 484, 485, 484, 479, 473, 468, 469, 485, 481, 482, 486, 483, 472, 472, 476],
+    miasmar: [445, 439, 438, 442, 441, 442, 449, 458, 457, 454, 455, 456, 456, 455, 455, 453, 453, 452, 451, 451],
+    miasmar_unmasked: [421, 427, 425, 425, 426, 421, 443, 441, 438, 439, 440, 440, 440, 439, 438, 438, 436, 436, 435, 435],
+    omvara: [448, 434, 433, 426, 405, 400, 402, 372, 368, 372, 388, 414, 396, 378, 381, 451, 441, 435, 436, 435, 458],
+    omvara_unbound: [424, 422, 422, 422, 428, 419, 404, 388, 386, 392, 446, 450, 451, 457, 455, 444, 426, 423, 426, 422, 428, 500] },
+  ROOM = { imp: [-34, 26, -40, 34], lemure: [-29, 28, -43, 34], quasit: [-16, 12, -33, 34], dretch: [-14, 8, -36, 34], hellhound: [-29, 22, -36, 34], gorehowler: [-21, 16, -55, 5], glabrezu: [-40, 13, -67, 6], hound_rider: [-45, 28, -60, 6], stormhoof: [-23, 32, -68, 4], chain_devil: [-17, 18, -61, 6], horned_devil: [-20, 38, -68, 6], cerberus: [-49, 38, -76, 6],
+    kobolds: [-31, 24, -38, 34], kobold_slingers: [-22, 24, -37, 34], dragonfolk: [-19, 18, -38, 34], drakebrute: [-30, 33, -56, 4], wyrmsworn: [-27, 34, -73, 34], drake_rider: [-41, 53, -79, 7], wyvern: [-49, 66, -73, 6] };
+  G.clearBoss = (army) => { const b = army.find((a) => a.card.boss), O = b && L[b.card.id]; if (!O) return army; const BAR = 11, GAP = 6, put = [];
+    const room = (a) => { const d = G.UNITS[a.card.id] || {}, r = d.rad || 8; return ROOM[a.card.id] || [-r * 3.2, r * 3, -Math.max(36, r * 5.5), (d.count || 1) > 1 ? 34 : 6]; }, edge = (y0, y1) => { let m = 999; for (let k = Math.max(0, y0 >> 3); k <= y1 >> 3 && k < O.length; k++) m = Math.min(m, O[k]); return m; };
+    for (const a of army.filter((q) => q !== b).sort((p, q) => { const f = (z) => { const r = room(z); return (r[1] - r[0]) * (r[3] - r[2]); }; return f(q) - f(p); })) { const [l, r, t, d] = room(a); let best = null;
+      const cost = (x, y) => { const over = Math.max(0, x + r + GAP - Math.min(550, edge(y + t - BAR, y + d + 2))), early = Math.max(0, 306 - x - l * 0.8); let c = (x - a.x) ** 2 * 0.5 + (y - a.y) ** 2 + (over ? 4e4 + over * over * 60 : 0) + (early ? 2e4 + early * early * 60 : 0);
+        for (const q of put) { const ox = Math.min(x + r, q.x + q.r[1]) - Math.max(x + l, q.x + q.r[0]), oy = Math.min(y + d, q.y + q.r[3]) - Math.max(y + t, q.y + q.r[2]); if (ox > 0 && oy > 0) c += ox * oy * 1.6; } return c; };
+      const y1 = d > 20 ? 206 : 232; { const y = Math.min(a.y, y1); best = [cost(a.x, y), a.x, y]; }
+      for (let x = 312; x <= 540; x += 6) for (let y = 56; y <= y1; y += 6) { const c = cost(x, y); if (c < best[0]) best = [c, x, y]; }
+      a.x = best[1]; a.y = best[2]; put.push({ x: a.x, y: a.y, r: [l, r, t, d] }); }
+    return army; }; }
 // does gem g evolve this card? A rarity's gem fits units and spells of that rarity; the Prismatic gem fits any of them. Never a
 // card already at tier 3, or a mythic (mythics don't evolve). gemTargets: every card you hold that it would evolve
 G.gemTargets = (g) => [...RN.s.hand, ...RN.s.spells].filter((cd) => G.gemFits(g, cd));

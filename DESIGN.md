@@ -1056,6 +1056,15 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 ## v0.9.88
 - "Start a new run?": both buttons are wider (147 x 38, were 126 x 26), use the space between them, and have bigger words.
 
+## v0.9.89
+- Pack screen: nothing moves when a card is picked. Skip stays in the middle; what the card does stands to its left and its flavor line to its right (above it on tall screens), all of it at every size (a third of the cards used to drop their flavor line). Sell stands beside Skip where the two would meet. The supply cache's Leave it is centred too, with Take under the chosen card.
+- Fishing: a proper float (red cap, white belly, quill), always in open water: clear of the flags, sails, ropes, gulls and other anglers; the bite's mark is drawn over everything; the dragon turtle comes up beyond the rail and the rigging.
+- Final bosses are seen whole at the start: their escort, health bars and all, stands clear of them (G.clearBoss, js/run.js), in both forms.
+- Our ship's bow: both rails run into one stem post with a gilded scroll; the flagpole on its tip and the loose figurehead are gone; the bowsprit is seated between its bitts.
+- Death Knight: the sword goes back on its shoulder, the orb gathers in its open left hand and leaves from there. A held shot is drawn where the hand is, for every caster.
+- The Solar is a Brawler (was a Marksman).
+- Goblin King: 352 / 528 / 845 health and 23.6 / 35.4 / 56.6 attack (was 407 / 570 / 901 and 28.4 / 39.8 / 62.8), under the Storm Giant's at every tier.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

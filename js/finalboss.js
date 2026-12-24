@@ -95,7 +95,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     phase(s) { const f = FB.current(s); return f && s && s[f.phaseKey || 'finalPhase'] === 2 ? 2 : 1; },
     reloadArmy(kind, s) {
       if (!FB.isFinal(kind, s) || FB.phase(s) !== 2) return null;
-      const f = get(FB.current(s), 'army2'); return f ? f() : null;
+      const f = get(FB.current(s), 'army2'); return f ? G.clearBoss(f()) : null;
     },
     scene(kind, s, getB, restart) {
       if (!FB.isFinal(kind, s)) return null;

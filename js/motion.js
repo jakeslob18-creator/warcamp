@@ -50,7 +50,7 @@
     if (def.ranged) {
       if (def.sprite === 'goblin_cannon') return 'cannon';
       if (def.proj === 'weapon' || def.proj === 'pot' || w === 'sling' || /sling/.test(def.sprite)) return 'throw';
-      if (w === 'bow' || cls === 'marksman' || cls === 'ranger') return 'shoot';
+      if (w === 'bow' || cls === 'marksman' || cls === 'ranger' || def.id === 'solar') return 'shoot';
       return 'cast';
     }
     if (body === 'serpent') return 'lunge';

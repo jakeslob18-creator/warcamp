@@ -958,7 +958,7 @@
     planetar: { name: 'Planetar', race: 'Angels', cls: 'brawler', rarity: 'legendary', count: 1, hp: 360, atk: 33, armor: 35,
       range: 18, speed: 28, aspd: 1.3, cost: 6, sprite: 'cel_planetar', weapon: 'sword', fly: true, hover: true, poise: 70, rad: 10, passive: 'angel',
       ability: { id: 'radiant_smite', mana: 60, name: 'Radiant Smite', desc: 'Calls a pillar of holy light onto its target, blasting enemies around it and healing nearby allies.', up: ['T2: The smite also stuns for 1s.', 'T3: Smites three targets at once and heals much more.'] } },
-    solar: { name: 'Solar', race: 'Angels', cls: 'marksman', rarity: 'mythic', count: 1, hp: 1150, atk: 80, armor: 45,
+    solar: { name: 'Solar', race: 'Angels', cls: 'brawler', rarity: 'mythic', count: 1, hp: 1150, atk: 80, armor: 45,
       range: 140, speed: 30, aspd: 1.2, cost: 9, sprite: 'cel_solar', ranged: true, proj: 'radiant', projColor: '#fff2a0', fly: true, hover: true, poise: 110, rad: 11, passive: 'angel',
       // hybrid: holy blasts from its open hand while enemies are far; once one gets close it draws the flaming greatsword
       hybrid: { range: 24, on: 34, off: 64, shot: 0.8, melee: 1.25 },

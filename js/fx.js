@@ -1051,7 +1051,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   if (B.airFx && B.airFx.length) B.airFx = B.airFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell light: pillars, beams, storms over the field
   // projectiles
   for (const p of B.proj) {
-    const x = p.x, y = p.y - p.z;
+    const q0 = p.hold && p.t < p.hold && p.src && p.src.alive && G.Cast ? G.Cast.pt(p.src, B) : null, held = q0 && q0.drawn, x = held ? q0.x : p.x, y = held ? q0.y - q0.z : p.y - p.z; // (still in the hand: just where the hand is drawn)
     if (p.look) { p.look(ctx, p, x, y, B.time); continue; } // a spell's own missile (js/spellfx.js)
     switch (p.kind) {
       case 'arrow': { const a = Math.atan2((p.ty - p.tz) - (p.sy - p.sz), p.tx - p.sx); ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(a) * 6, y - Math.sin(a) * 6); ctx.stroke(); break; }
