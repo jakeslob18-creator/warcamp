@@ -932,7 +932,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     c.save(); body(); c.clip();
     // what is inside, in one slim strip across the foot, its print as large as the longest one ('CREATURE EDITION') may be here; the picture above it is big
     const ed = rel ? 'RELIC EDITION' : el ? (spell ? 'ELITE MAGIC' : 'ELITE CREATURE') : spell ? 'MAGIC EDITION' : 'CREATURE EDITION';
-    const em = c.getTransform(), ea = Math.hypot(em.a, em.b) || 1, eq = G.pixCalm(ea), ep = Math.max(1, Math.floor((w - 7) * eq / (G.pixSlim('CREATURE EDITION') + 1)));
+    const ea = G.pixScale(c), eq = G.pixCalm(ea, c), ep = Math.max(1, Math.floor((w - 7) * eq / (G.pixSlim('CREATURE EDITION') + 1)));
     const eh = Math.max(7, h * 0.085, 10 * ep / ea + 3), ey = by1 - Math.max(7, h * 0.085) * 1.15;
     const ts = packName(c, w, ea / eq), nameY = by0 + ts * 0.95, top0 = nameY + ts * 0.42, bot0 = ey - eh / 2; // (the round pictures, magic and relic, stand midway between the name and the strip)
     const round = rel || spell, cx = w / 2, cy = round ? (top0 + bot0) / 2 : h * 0.48, r = Math.min(w * 0.36, h * 0.24, round ? (bot0 - top0) / 2 - 0.8 : 1e9);

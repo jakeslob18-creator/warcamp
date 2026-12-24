@@ -922,9 +922,9 @@ G.ShopArt = (() => {
     r(-16, hy - 2, 33, 4, O); r(-15, hy - 1, 31, 1, P.hat); r(-15, hy, 31, 1, P.hatD); if (elite) r(2, ey - 1, 7, 1, gold); /* (his monocle's rim, in front of it) */ // the brim: level, its ends cut off straight, pulled down onto his head to just above the brows
   }
   // ---- his strongbox, open on the table beside him: all the gold you have spent with him this run (s.snikTill) lies in it. Bare at first,
-  // it fills to the rim (about $85), heaps up (about $225: an average run spends some $300 with him), and then the coins spill over and are stacked on the table beside it.
+  // it fills to the rim (about $220, a third of the way or so), is heaped at the end of a whole run (about $580), and only a very rich one makes it spill over onto the table beside it. (User, 23 Dec: it filled up much too quickly at $5 a coin)
   // x: its left end, y: the table under it, room: how much table there is to its right (game px; one art pixel each) ----
-  const TILL_COIN = 5, tillCv = new Map();
+  const TILL_COIN = 13, tillCv = new Map();
   const tillN = (gold) => (gold > 0 ? 1 + Math.floor(gold / TILL_COIN) : 0); // (coins to be seen)
   function tillArt(n, w, room, el) {
     const { Pix, ramp } = G.Pix, { IRON, GOLD } = G.ShopBack, W = Math.max(w + 4, room), H = 42, p = new Pix(W, H), by = H - 5, rim = by - 11, x0 = 2, cx = x0 + w / 2, rnd = G.Art.rng(91), O = '#140c10';
@@ -1171,7 +1171,7 @@ G.ShopScene = (opts = {}) => {
 };
 // a relic's name at the foot of its card: in the size of the unit names beside it, one line or two, always inside the frame
 G.relicFoot = (h) => Math.max(21, h * 0.22); // (what the name takes of the card)
-G.relicName = (c, name, x, y, w, h, col = '#fff2c8') => { const fb = G.frameThick ? G.frameThick(Math.round(w)) : 3, zone = G.relicFoot(h), m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, px = Math.max(1, Math.min(G.cardNamePx(c, Math.round(w)), Math.floor((zone - 1.5) * a / 18 + 0.15))); G.pixBlock(c, name === 'Quartermaster' && (G.pixSlim(name) + 1) * px / a > w - fb * 2 - 1 ? 'Quarter- master' : name, x + w / 2, y + h - fb - zone / 2 - 0.5, col, px, w - fb * 2 - 1); }; // (as large as the unit names; two lines never leave the zone)
+G.relicName = (c, name, x, y, w, h, col = '#fff2c8') => { const fb = G.frameThick ? G.frameThick(Math.round(w)) : 3, zone = G.relicFoot(h), a = G.pixScale(c), px = Math.max(1, Math.min(G.cardNamePx(c, Math.round(w)), Math.floor((zone - 1.5) * a / 18 + 0.15))); G.pixBlock(c, name === 'Quartermaster' && (G.pixSlim(name) + 1) * px / a > w - fb * 2 - 1 ? 'Quarter- master' : name, x + w / 2, y + h - fb - zone / 2 - 0.5, col, px, w - fb * 2 - 1); }; // (as large as the unit names; two lines never leave the zone)
 // the mark of a relic: a band of eight old runes that turns slowly, q units to a pixel. A lesser relic's is silver and only half its
 // runes are awake, a relic's is gold, a greater one's red with every rune lit, one after another flaring up. (Painted once per grade and size: a band, and the runes; R0: how many pixels from the middle to the runes)
 G.runeRing = (() => {

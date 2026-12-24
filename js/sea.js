@@ -1051,7 +1051,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
   const dpsOf = (q, def, card, n) => n * q.atk * (card.boss ? 1.15 : 1) * (card.alphaAtk || 1) / Math.max(0.3, def.aspd || 1);
   function power(army) { let e = 0, d = 0; for (const a of army) { const def = G.UNITS[a.card.id]; if (!def) continue; const q = G.tierStats(def, a.card.tier || 1), n = a.card.n || q.count || 1; e += ehpOf(q, a.card, n); d += dpsOf(q, def, a.card, n); } return [e, d]; }
   // [hp, atk, growth per stage] on top of the fortress match (tuned with work/sea/sim.js: later warbands chew through crews faster than through a fortress)
-  const TUNE = { pirates: [1.2, 1.15, 0.1], merfolk: [1.35, 1.3, 0.1], turtle: [2.9, 0.7, 0.1] };
+  const TUNE = { pirates: [1.2, 1.15, 0.1], merfolk: [1.45, 1.35, 0.1], turtle: [2.9, 0.7, 0.1] };
   function reference() { // a fortress assault of this sub-stage, averaged over a few rolls
     let e = 0, d = 0; const n = 6; for (let i = 0; i < n; i++) { const [a, b] = power(RN().enemyArmy('elite', 1)); e += a; d += b; } return [e / n, d / n];
   }
@@ -1109,7 +1109,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     },
     krakenTick(B, dt) {
       const T = B.T, K = T.kraken, S = B.sea; if (!K) return false; K.t += dt; K.blink -= dt; if (K.blink < -0.1) K.blink = 2 + Math.random() * 3;
-      const tent = B.units.filter((u) => u.team === 1 && u.def.id === 'kraken_tentacle');
+      const tent = B.units.filter((u) => u.def.id === 'kraken_tentacle' && u.rail); // (charmed ones too: the arm is still the kraken's)
       K.arms = tent.filter((u) => u.alive && u.rail === 'far').map((u) => ({ x: u.x, u }));
       if (K.angry > 0) K.angry -= dt; if (tent.some((u) => u.alive && u.flash > 0)) K.angry = 0.6;
       if (K.state === 'lurk' && tent.length && tent.every((u) => !u.alive)) { // every arm is cut: the kraken lets go
@@ -1120,7 +1120,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       if (K.state === 'retreat') {
         if (K.t > 1.7) K.state = 'gone';
         if (S.surrenderAt != null && K.t >= S.surrenderAt) { S.surrenderAt = null; // the merfolk throw down their tridents and dive for it
-          const mer = B.units.filter((u) => u.team === 1 && u.alive && u.def.race === 'Merfolk');
+          const mer = B.units.filter((u) => (u.team === 1 || (u.charm && u.charm.team === 1)) && u.alive && !u.held && !u.swallowed && u.def.race === 'Merfolk');
           for (const u of mer) SEA.dive(B, u);
           if (mer.length) B.api.text(T.W * 0.6, T.L.MID - 20, 'The merfolk surrender!', '#ffd23a', 1.6);
         }

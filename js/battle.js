@@ -175,7 +175,7 @@ G.Battle = function (cfg) {
   // turn toward x, with a small dead-zone so a target straight above or below doesn't make the unit twitch about
   const faceTo = (u, x, dz = 3) => { const dx = x - u.x; if (dx > dz) u.face = 1; else if (dx < -dz) u.face = -1; };
   // can this melee unit hit it? Anything on (or swooping down to) the ground, and tall brutes reach a little higher
-  const reachUp = (u, t) => !flying(t) || (t.alt + t.z <= Math.max(10, (u.spr.h || 20) * 0.3) && t.z < 10);
+  const reachUp = (u, t) => !flying(t) || (u.def.swats ? t.alt + t.z <= u.spr.h * u.def.swats : t.alt + t.z <= Math.max(10, (u.spr.h || 20) * 0.3) && t.z < 10); // (swats: a kraken's arm fells what flies within its own height)
   // ---------- a thrown weapon / rock / axe: wind up, let fly from the hand, follow through ----------
   // u.throwA drives the throw poses (G.unitFrame → G.throwFrame, js/motion.js) and the release; style: 'arm' (an overhand
   // throw of what's in the hand), 'scoop' (stoop for a rock, heave it up overhead, hurl it), 'head' (a beast flings it with
@@ -1106,7 +1106,7 @@ G.Battle = function (cfg) {
     if (s.ph === 'round') { // wheeling about at fighting height, till it is ready and has its target ahead of it
       const ready = u.atkT <= T, to = Math.atan2(t.y - u.y, t.x - u.x), R0 = reach * 0.45 + sp * 0.5, need = reach * 0.42 + 9; if (ready && !s.nk) s.nk = pickDive(u, t); let g = d < need && s.nk !== 'hover' && s.nk !== 'land' ? s.th : ready ? to : to + s.turn * (d < R0 ? 1.5 : 0.7); // (too close for a run at it: straight on first)
       let q = Math.atan2(Math.sin(g - s.th), Math.cos(g - s.th)); const w = (FLT.turn[0] - FLT.turn[1] * b) * dt; s.th += clamp1(q, -w, w);
-      const v = Math.max(u.speed * 1.2, sp * 0.62), x0 = u.x, y0 = u.y; u.x += Math.cos(s.th) * v * dt; u.y += Math.sin(s.th) * v * 0.7 * dt; const x1 = u.x, y1 = u.y; clampU(u); if (Math.abs(u.x - x1) > 0.01 || Math.abs(u.y - y1) > 0.01) { s.th = Math.atan2(t.y - y0, t.x - x0); s.turn = -s.turn; } // (the edge of the field turns it)
+      const v = Math.max(u.speed * 1.2, sp * 0.62), x0 = u.x, y0 = u.y; u.x += Math.cos(s.th) * v * dt; u.y += Math.sin(s.th) * v * 0.7 * dt; const x1 = u.x, y1 = u.y; clampU(u); if (Math.abs(u.x - x1) > 0.01 || Math.abs(u.y - y1) > 0.01) { s.th = d < need ? Math.atan2((Y0 + Y1) / 2 - u.y, (Math.abs((X0 + X1) / 2 - u.x) > 40 ? Math.sign(X0 + X1 - 2 * u.x) : s.turn) * 60) : Math.atan2(t.y - y0, t.x - x0); s.turn = -s.turn; } // (the edge of the field turns it; right over a foe that stands at the edge, back into the open for a run at it)
       if (Math.abs(Math.cos(s.th)) > 0.25) u.face = Math.sign(Math.cos(s.th)); u.moving = true; const fa = fightAlt(u); u.alt += (fa - u.alt) * Math.min(1, dt * 3.4); doing(u, 'round', 0);
       if (ready && (s.nk !== 'pass' || (d >= need && (Math.abs(q) < 1 || s.t > 2.4)))) { s.k = s.nk; s.nk = null; s.ph = 'in'; /* (a pass wants a little room and its nose about on the target; down beside it, it can go from anywhere) */ s.t = 0; s.T = Math.max(T, 0.28 + 0.14 * b); s.e = 0; s.a0 = u.alt; s.n = 0; s.N = FLT.stay + (R() < 0.4 ? 1 : 0); s.dir = Math.abs(t.x - u.x) > 3 ? Math.sign(t.x - u.x) : u.face; s.ux = (t.x - u.x) / (d || 1); s.uy = (t.y - u.y) / (d || 1); s.side = u.y < t.y ? -1 : 1; s.low = clamp1((t.spr.h || 20) * 0.16, FLT.low[0], FLT.low[1]); s.open = false; s.hp = u.hp; }
       return true;
@@ -1513,7 +1513,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       const waitProp = G.Props && G.Props.prefer && u.atkT <= 0 && d < 120 && G.Props.prefer(B.api, u, t); // a boulder lies within reach: that hits harder than its own weapon
       if (waitProp) G.THROW.stats.waitedForProp++;
       const waitOwn = u.unarmed && !u.disarmed && !!u.item; // its own weapon is still coming down / lying there to fetch: no rock meanwhile
-      if (d < 120 && u.atkT <= 0 && !waitProp && !waitOwn) {
+      if (d < 120 && u.atkT <= 0 && !waitProp && !waitOwn && !u.def.swats) { // (a kraken's arm has no hand to throw with)
         u.atkT = aspd * 1.6; u.swing = 0; faceTo(u, t.x, 1);
         const W = G.THROW, wk = throwKind(u);
         if (wk && worthThrow(u, t, wk)) throwAct(u, t, { kind: 'weapon', weapon: wk.w, wcls: wk.cls, dmg: u.atk * W[wk.cls], chance: W.wChance, poise: u.atk * (wk.cls === 'blunt' ? 1.4 : 1.2), speed: 170, arc: 8, knock: wk.cls === 'blunt' ? 30 : 0 }, { unarm: true }); // cocks its own weapon back and hurls it (sharp + hit: gone; blunt, or a miss: it fetches it)
@@ -1786,7 +1786,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       else if (FX.PCOL[p.kind] && R() < 0.5) FX.mote(p.x, p.y, p.z, p.color || FX.PCOL[p.kind], 0.25);
       if (s >= 1) { p.done = true; p.aoe && !p.src ? withCtx('c', p.credit || 'spells', () => explode(p.tx, p.ty, p.aoe, p.dmg, null, p)) : resolve(p); } }
     B.proj = B.proj.filter((p) => !p.done);
-    for (const u of B.units) if (u.pin && u.alive) { u.x = u.pin[0]; u.y = u.pin[1]; if (u.def.rooted) { u.z = u.vx = u.vy = u.vz = 0; } } // (whatever tugged at it this step, a rooted body stands where it stood)
+    for (const u of B.units) if (u.pin && u.alive) { u.x = u.pin[0]; u.y = u.pin[1]; if (u.def.rooted || u.def.passive === 'tentacle') { u.z = u.vx = u.vy = u.vz = 0; u.fall = null; } } // (whatever tugged at it this step, a rooted body stands where it stood)
     // plague rises
     if (B.rises.length) for (const r of B.rises) { r.t -= dt; if (r.t <= 0 && !r.done) { r.done = true;
       if (aliveCount() < MAXU && G.UNITS[r.id]) { const z = makeUnit({ id: r.id, tier: r.tier, uid: r.uid + '~z' }, r.team, r.x, r.y);

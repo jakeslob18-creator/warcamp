@@ -77,7 +77,8 @@
     poly(g, [[a - 2, y0 + 1], [a - 6, y0 - 3], [a - 1, y0 - 1]], '#72b03c'); poly(g, [[b + 2, y0 + 1], [b + 6, y0 - 3], [b + 1, y0 - 1]], '#72b03c');
     if (!noticed) for (let i = 0; i < 3; i++) { const ph = (t * 0.55 + i / 3) % 1; if (ph < 0.85) heart(g, Math.round(cx - 3 + Math.sin(t * 2 + i * 2) * 5), Math.round(y0 - 6 - ph * 14), ph < 0.5 ? '#ff6a9a' : '#ff9abc'); }
   };
-  const draw = (g, t, b, openT) => {
+  const landOf = () => { const q = palOf(); return q === PAL.snow ? 'snow' : q === PAL.ash ? 'ash' : 'forest'; };
+  const draw = (g, t, b, openT) => { if (G.EventArtB) return G.EventArtB.bush(g, t, b, openT, { land: landOf(), goblins }); // (the moonlit thicket of js/eventart_b.js)
     const pal = palOf(), snowy = pal === PAL.snow, ash = pal === PAL.ash;
     sky(g, AW, 64, ash ? ['#3a2422', '#5a3028', '#7a4030', '#9a5a3a'] : snowy ? ['#9ab8d0', '#b0c8dc', '#c8d8e4', '#dce6ee'] : ['#8ac0e8', '#a0cce8', '#bcd8e8', '#d0e4e8'], 30);
     pines(g, AW, 32, ash ? '#3a2a26' : snowy ? '#4a6a6a' : '#3e6a4a', 71, 10);
@@ -108,7 +109,7 @@
     const full = () => b.out === 'card' && !b.taken && !['ok', 'merge'].includes(RN.canAdd(b.card));
     const sc = mkScene({ top: '#141e14', bot: '#060a06', tick: (dt) => { openT += dt; }, body(c, t) {
       const L = frame(c, 'The Rustling Bush', '#9ad86a', true);
-      const e = art('bush', '#8ac0e8'); draw(e.g, t, b, openT); blitArt(c, e, L);
+      const e = art('bush', '#8ac0e8'); draw(e.g, t, b, openT); blitArt(c, e, L); if (G.EventArtB) clipArt(c, L, () => G.EventArtB.bushLight(c, L, t, b, openT, landOf()));
       if (b.phase === 'closed') {
         // (opened only with the 'Part the leaves' button: tapping the picture does nothing)
         say(c, L, 'A rustling bush', 'By the roadside, a thick bush rustles... stops... and rustles again. Something is in there.');

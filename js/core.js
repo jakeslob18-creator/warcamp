@@ -19,7 +19,7 @@ G.initScreen = (cv) => {
     G.FIELD_H = G.H - 88;
     // cards keep the phone's proportions everywhere; on bigger screens (a PC monitor, a tablet) they are drawn a little larger
     G.CARD_K = Math.min(vw, vh) >= 600 ? 1.1 : 1;
-    let S = Math.min(vw / G.W, vh / G.H) * dpr; if (G.LOW) { const cap = G.LOW > 1 ? 1.5 : 2; if (S > cap) { dpr *= cap / S; S = cap; } } // (light graphics: fewer screen pixels to fill, G.setLow)
+    let S = Math.min(vw / G.W, vh / G.H) * dpr; G.TXTQ = 1; if (G.LOW) { const cap = G.LOW > 1 ? 1.5 : 2; if (S > cap) { G.TXTQ = S / cap; /* (letters take the room they take in full graphics: js/pixfont.js) */ dpr *= cap / S; S = cap; } } // (light graphics: fewer screen pixels to fill, G.setLow)
     const cw = Math.round(vw * dpr), ch = Math.round(vh * dpr);
     // a re-measure that finds the very same screen changes nothing: the scene isn't rebuilt (the title skirmish would be
     // generated afresh, a big hitch) and the canvas isn't reallocated. (pageshow / focus re-measure 3 times each at launch)
