@@ -1105,6 +1105,9 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 - **Elven Outrider** (new epic, Elves, ranger, 4 supply; js/units/elfhorse.js, art at the end of js/eight/beasts.js): an elf archer on a white horse, speed 60. It never stands still to shoot: it canters round the edge of a fight, gallops off from whoever comes too close and turns in the saddle to shoot ahead, to either side or back over the tail (G.PASSIVES.elf_outrider.onRide, G.RIDE). The horse's wind lasts about 3 s of gallop, then it must walk. **Galloping Volley**: 3 volleys of 4 arrows at a knot of enemies (T2: 5 arrows, slow; T3: 4 volleys of 6 that fly on into a second enemy). When the horse falls the rider jumps clear and fights on foot. The horse's fall is painted (fromMount.fall, G.paintedFall).
 - **Sirens** go with either side at even odds: 50 / 50 (js/sirens.js RESIST 0.5).
 
+## v0.9.99
+- **The title's A** is the same campfire (axe and sword crossed, fire, two logs, coals, stones), now built with the letters' own tools: their wood, steel and gold, their dark line, thickness and drop shadow, on their pixels (js/title.js campBack, campFront, flame; the fire itself asked from js/emblem.js heat / sparks at the letters' pixels). All of the name is drawn from one whole pixel (X, Y), so the A floats with the letters: before, it rounded its own place and was out of step at every move. Packs, card backs and icons keep the emblem unchanged.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

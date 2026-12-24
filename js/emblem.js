@@ -198,29 +198,31 @@ G.Emblem = (() => {
     spell: ['#14104e', '#2a1e96', '#3e44e0', '#4a86ff', '#56c4ff', '#a2ecff', '#e4fbff', '#ffffff'],
   };
   const STEPS = [0.04, 0.14, 0.27, 0.41, 0.55, 0.69, 0.84, 0.95];
-  function fireLayer(fi, spell) {
-    const b = buf(), pal = (spell ? PAL.spell : PAL.fire).map(hexA), ph = fi / FRAMES, P = 6;
-    const H = 50, base = FIRE_Y + 2;
-    for (let y = 6; y < base + 2; y++) for (let x = 14; x < 70; x++) {
-      const h = (base - (y + 0.5)) / H; if (h < -0.06 || h > 1.15) continue;
+  // how hot it is at (x, y) of the grid (whole numbers or not) at the moment ph (0..1) of its loop: a step of the palette, or -1 (no flame)
+  function heat(x, y, ph) { const H = 50, base = FIRE_Y + 2, P = 6;
+      const h = (base - (y + 0.5)) / H; if (h < -0.06 || h > 1.15) return -1;
       const sway = (vnoise(y * 0.09, ph * P, P, 2) - 0.5) * 7 * h + Math.sin(h * 5 + ph * Math.PI * 4) * 1.2 * h;
       const w = 19 * Math.pow(Math.max(0, 1 - h), 0.85) * (0.72 + 0.28 * Math.min(1, (h + 0.06) * 5)) + 0.6;
       const nx = Math.abs(x + 0.5 - CX - sway);
       const n1 = vnoise(x * 0.16, (y * 0.11 + ph * P), P, 7), n2 = vnoise(x * 0.33, (y * 0.24 + ph * P * 2), P * 2, 8);
       let I = 1 - nx / w - h * 0.48 + (n1 - 0.5) * 0.95 + (n2 - 0.5) * 0.45;
       if (h < 0.08) I += (0.08 - h) * 2; // dense at the base
-      if (I < STEPS[0]) continue;
+      if (I < STEPS[0]) return -1;
       let k = 0; while (k < 7 && I > STEPS[k + 1]) k++;
-      b.set(x, y, pal[k]);
-    }
-    // sparks drifting up
+      return k;
+  }
+  // sparks drifting up: fn(x, y, palette step, a long one?)
+  function sparks(ph, fn) { const base = FIRE_Y + 2;
     for (let i = 0; i < 12; i++) {
       const r1 = hash(i, 1, 31), r2 = hash(i, 2, 31), r3 = hash(i, 3, 31), life = (ph * (1 + Math.floor(r2 * 2)) + r1) % 1;
       if (life > 0.92) continue;
-      const x = Math.round(CX + (r3 - 0.5) * 26 + Math.sin(life * 7 + r1 * 6) * 3), y = Math.round(base - 14 - life * 54);
-      const col = life < 0.3 ? pal[6] : life < 0.6 ? pal[5] : pal[3];
-      if (!b.get(x, y)) { b.set(x, y, col); if (r2 > 0.7 && life < 0.4) b.set(x + 1, y, pal[4]); }
+      fn(Math.round(CX + (r3 - 0.5) * 26 + Math.sin(life * 7 + r1 * 6) * 3), Math.round(base - 14 - life * 54), life < 0.3 ? 6 : life < 0.6 ? 5 : 3, r2 > 0.7 && life < 0.4);
     }
+  }
+  function fireLayer(fi, spell) {
+    const b = buf(), pal = (spell ? PAL.spell : PAL.fire).map(hexA), ph = fi / FRAMES;
+    for (let y = 6; y < FIRE_Y + 4; y++) for (let x = 14; x < 70; x++) { const k = heat(x, y, ph); if (k >= 0) b.set(x, y, pal[k]); }
+    sparks(ph, (x, y, k, long) => { if (!b.get(x, y)) { b.set(x, y, pal[k]); if (long) b.set(x + 1, y, pal[4]); } });
     return b.put();
   }
 
@@ -249,5 +251,5 @@ G.Emblem = (() => {
     c.drawImage(fr, Math.round(cx - size / 2), Math.round(cy - size / 2), Math.round(size), Math.round(size));
     c.imageSmoothingEnabled = sm0;
   }
-  return { N, canvas, draw, FPS, FRAMES };
+  return { N, canvas, draw, FPS, FRAMES, heat, sparks, noise: vnoise, FIRE: PAL.fire.map(hexA) }; // (heat .. FIRE: for the title's name, whose A is this emblem built of the letters' own wood and steel: js/title.js)
 })();
