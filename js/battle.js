@@ -565,7 +565,7 @@ G.Battle = function (cfg) {
     o = o || {}; if (o.kind === 'weapon' && !o.img && u.def && G.weaponImg && G.weaponImg(u)) { o = Object.assign({}, o, { img: G.weaponImg(u) }); if (!o.weapon) o.weapon = G.weaponOf(u); } // (thrown axes: the very ones it carries)
     if (!t || !t.spr) { if (!o.aim && t) o.aim = { x: t.x, y: t.y }; if (!o.aim) return; t = { x: o.aim.x, y: o.aim.y, mvx: 0, mvy: 0, alt: 0, z: 0, spr: { h: 0 }, rad: 4, alive: false }; }
     const mz = u._stk && G.StalkEyes ? G.StalkEyes.fire(u, t) : null; if (mz) o.eye = mz.col; // (the Watcher: from the very eye that fires, in its colour: js/watcher.js)
-    let sx = mz ? u.x + mz.dx : u.x + u.face * 4, sy = u.y, sz = u.alt + u.z + (mz ? mz.dz : u.spr.h * 0.6);
+    let sx = mz ? u.x + mz.dx : u.x + (u.saddle ? Math.sign(t.x - u.x) : u.face) * 4, sy = u.y, sz = u.alt + u.z + (mz ? mz.dz : u.spr.h * (u.def.bowH || 0.6));
     const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = Math.max(0.12, d / sp);
     const wa = o.kind === 'weapon' && !o.aim && t.alive && G.Wounds ? G.Wounds.aim(t) : null; if (wa) { o.ox = wa.x * (t._sv.sg < 0 ? -1 : 1); o.ad = wa.d; } // (a thrown weapon goes at some part of it, a wing as well as the chest: js/wounds.js)
     const tx = o.aim ? o.aim.x : t.x + t.mvx * fl + (wa ? o.ox : 0), ty = o.aim ? o.aim.y : t.y + t.mvy * fl;
@@ -1562,7 +1562,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       finishStep(u, ox, oy, dt); return;
     }
     if (u.def.fly && !rngd(u) && !flying(t) && winged(u) && (u.aloft || u.sw) && (u.sw || !sneaking(u, t)) && swoopTick(u, t, d, reach, dt)) { /* flying its attack */ }
-    else if (rngd(u) && !stalking(u)) rangedMove(u, t, d, reach, dt);
+    else if (rngd(u) && !stalking(u)) { if (runPassive(u, 'onRide', dt, reach) !== true) rangedMove(u, t, d, reach, dt); } // (onRide: one on horseback has ways of its own, js/units/elfhorse.js)
     else if (u.def.holeFight) { if (d > reach) faceTo(u, t.x); } // rooted in its burrow: it waits for the tunnel to be ready
     else if (u.def.overhead && u.aloft && sneaking(u, t)) moveTo(u, t.x + (u.team ? -1 : 1) * (t.rad + u.rad + 10), t.y + (u._lane || 1) * (4 + 14 * Math.min(1, d / 70)), 1.25, dt); // (the Wyrmsworn, on the wing: straight on over all their heads, to come down behind it)
     else if (sneaking(u, t)) { // round to its back: a wide arc past its side while far, then in tight past its shoulder
@@ -1582,7 +1582,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       if (u.drainDip) u._dipT = G.DRAIN_DIP.linger; // (it lingers low while the drain lands)
       if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
       const wait = u.sw && u.aloft ? clamp1(1 - u.atkT / aspd, 1, FLT.catchUp) * FLT.kinds[diveKind(u)].blow : 1; if (u.sw) u.sw.n++; // (atkT runs on below 0 while it wheels round, ready: a blow after a wide turn is worth the wait)
-      u.atkT = aspd; u.swing = u._lash && !rngd(u) ? 0.34 : 0.25; faceTo(u, t.x, 1); u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
+      u.atkT = aspd; u.swing = u._lash && !rngd(u) ? 0.34 : 0.25; if (!u.saddle) faceTo(u, t.x, 1); /* (from the saddle he shoots any way he likes, the horse goes on) */ u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
       if (u.manaMax) gainMana(u, 10 * wait);
       const critRoll = (u.critC && R() < u.critC) || u.sure ? 1.8 : null; u.sure = false; // (sure: an Elf who has just dodged)
       const hy = u.def.hybrid;

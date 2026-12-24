@@ -47,8 +47,8 @@ G.Deaths = (() => {
   //  goblin_archer goblin_minion goblin_pickpockets goblin_moneylender goblin_bare goblin_bare_f · farmhands hobbits militia_archers footmen pyromancer archmage crossbowmen
   //  torchbearers hedge_witch human_druid druid_bear human_cleric warlock war_elephant elephant_crew tempest_mage pirate_deckhand pirate_musketeer pirate_bosun pirate_captain
   //  camp_paymaster coin_baron econ_sellsword · orc_grunts orc_berserker orc_warchief orc_axethrowers orc_drummers orc_shamans black_orc boar_riders boar_rider_foot wyvern_rider
-  //  wyvern_rider_orc orc_bounty_taker · elf_scouts elf_rangers elf_shadowblade glade_sentinels elven_spellweaver elf_druid druid_stag elven_lifebinder hawk_riders eagle_knight
-  //  hawk_rider_foot eagle_knight_foot roc elf_archmage · forest_troll cyclops ogre hill_giant frost_giant fire_giant storm_giant · dire_wolves worgs giant_rats wolves wild_boars
+  //  wyvern_rider_orc orc_bounty_taker · elf_scouts elf_rangers elf_shadowblade glade_sentinels elven_spellweaver elf_druid druid_stag elven_lifebinder hawk_riders eagle_knight elf_outrider
+  //  hawk_rider_foot eagle_knight_foot elf_outrider_foot roc elf_archmage · forest_troll cyclops ogre hill_giant frost_giant fire_giant storm_giant · dire_wolves worgs giant_rats wolves wild_boars
   //  giant_spiders brown_bear ice_wolves owlbear minotaur werewolf werewolf_beast yeti chimera purple_wurm giant_crocodile giant_ape giant_scorpion spider_queen spiderling ·
   //  kobolds kobold_slingers dragonfolk drake_rider drake_rider_foot wyvern hydra red_dragon white_dragon green_dragon blue_dragon black_dragon dragon_turtle · merfolk_warrior merfolk_tidecaller)
   const kindOf = (def) => (def ? BY_ID[def.id] || BY_RACE[def.race] || 'fall' : 'fall');

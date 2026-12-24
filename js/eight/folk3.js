@@ -601,7 +601,7 @@
     // his near arm and what it holds lie over the far one and what that one holds (S.hands, js/hyart.js); a shaft or a gun in both hands belongs to neither, a bow to the far one
     if (V.c > 0.1 && key !== 'elf_archmage') { const both = B.two2 || s.two || /cross|musket|bayonet|fork|scythe/.test(B.kind); S.hands((n) => (n === 'armR' || n === 'fistR' ? 1 : /^(armL|fistL|fingL|wpnL|shield|item)$/.test(n) ? -1 : n === 'wpnR' ? (B.kind === 'bow' ? -1 : both ? 0 : 1) : 0)); }
     for (const n of ['trunk', 'head', 'armR', 'armL', 'tail']) S.part(n);
-    if (s.tail) tail(F); else if (s.robe) toes(F); else legs(F);
+    if (s.tail) tail(F); else if (s.robe) toes(F); else if (!p.saddle) legs(F); // (p.saddle: his legs are painted with his horse: js/eight/beasts.js)
     if (s.cape) cape(F); if (s.coat) coat(F); if (s.scarf) scarf(F); trunk(F); if (s.robe) robe(F); if (s.mantle) mantle(F); backs(F); arms(F); head(F);
     // lights that drift about it
     const a0 = B.I ? B.I.a : B.ph * TAU + B.B.s * 5; if (s.orbs) for (let i = 0; i < s.orbs; i++) { const o = s.orbCol || '#8af0ff', a = a0 + i * TAU / s.orbs, f = Math.cos(a), z = Math.sin(a), q = B.bv([f * 6.1, z * 6.1, 8.2 + (i % 2) * 1.4 + Math.sin(a0 * 2 + i * 2) * 0.6]), g = px3(F, q); if (Math.abs(g[0]) < 3.2 * u && q[1] > 0) continue; S.part('orb' + i, { z: q[1] > 0 ? 6 * LAY : -6 * LAY }); S.ball(g[0], g[1], 1.15, 1.15, 0, mat(o, 'plate', { bias: 1 }), {}); dot(F, g[0] - 0.5, g[1] - 0.5, '#ffffff', { z: 3 }); }

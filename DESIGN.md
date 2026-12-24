@@ -1101,6 +1101,10 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 - **Plague Bearer** speed 19 -> 32: no longer kited to death by common Tier 1 shooters.
 - **No camp of ours in ambushes and at wild beasts** (Terrain opts.open: no palisade, tents, trodden yard; units may stand up to the field's edge). Only the beast has its lair.
 
+## v0.9.98
+- **Elven Outrider** (new epic, Elves, ranger, 4 supply; js/units/elfhorse.js, art at the end of js/eight/beasts.js): an elf archer on a white horse, speed 60. It never stands still to shoot: it canters round the edge of a fight, gallops off from whoever comes too close and turns in the saddle to shoot ahead, to either side or back over the tail (G.PASSIVES.elf_outrider.onRide, G.RIDE). The horse's wind lasts about 3 s of gallop, then it must walk. **Galloping Volley**: 3 volleys of 4 arrows at a knot of enemies (T2: 5 arrows, slow; T3: 4 volleys of 6 that fly on into a second enemy). When the horse falls the rider jumps clear and fights on foot. The horse's fall is painted (fromMount.fall, G.paintedFall).
+- **Sirens** go with either side at even odds: 50 / 50 (js/sirens.js RESIST 0.5).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

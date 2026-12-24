@@ -45,6 +45,7 @@ G.FLAVOR = {
     ent: 'Took eleven years to decide to fight. It has decided.',
     hawk_riders: 'Fly first, shoot second, land eventually.',
     eagle_knight: 'Dives from the clouds with a lance and no fear of heights.',
+    elf_outrider: 'Brushes her mane every morning. Has not lost a race, or an arrow, since.',
     roc: 'Lifts cattle for fun. Lifts your soldiers for war.',
     // ---- plants ----
     sproutlings: 'Pulled up by a farmer once. Only once.',
@@ -75,6 +76,7 @@ G.FLAVOR = {
     drake_rider_foot: 'Still holding the lance. Still convinced he is a knight.',
     hound_rider_foot: 'Lost his ride, kept his flaming pointy stick.',
     hawk_rider_foot: 'Grounded, but the arrows still fly.',
+    elf_outrider_foot: 'That was a very good horse. You will hear about it, one arrow at a time.',
     eagle_knight_foot: 'Fell a long way. Landed lance-first. Still fighting.',
     // ---- dragonkind ----
     kobolds: 'Pointy end goes toward the enemy. Usually.',

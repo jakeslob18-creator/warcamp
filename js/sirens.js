@@ -1,6 +1,6 @@
 // ===== WARCAMP — the SIRENS: a crossing between levels (js/sea.js) that leads past their rocks =====
-// Fog, a low moon, black rocks with a wreck on them and three singers. One button, "Hold the course", and the dice are thrown: LURED (60%):
-// the helm turns by itself, they come aboard and it is a fight on deck (gold for winning, no plunder); RESISTED (40%): the song runs off the
+// Fog, a low moon, black rocks with a wreck on them and three singers. One button, "Hold the course", and the dice are thrown: LURED (50%):
+// the helm turns by itself, they come aboard and it is a fight on deck (gold for winning, no plunder); RESISTED (50%): the song runs off the
 // crew and one of them throws her shell after the ship, a relic found nowhere else (gold if you have it already).
 // The throw hangs on the voyage's own seed, and what came of it is written into RN.s.voyage at once (step 'lured' | 'resisted', gave), so a
 // reload neither throws again nor pays twice. The singers: js/units/siren.js, painted in js/eight/siren.js.
@@ -10,7 +10,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, fr = (x) => x - Math.floor(x), ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
   // ---------- the event's place among the others ----------
-  const RELIC = 'sirenshell', RESIST = 0.4, GLOW = ['#8af0dc', '#d0fff4', '#ffd88a'];
+  const RELIC = 'sirenshell', RESIST = 0.5, GLOW = ['#8af0dc', '#d0fff4', '#ffd88a'];
   SEA.EVENTS = [['pirates', 28], ['merfolk', 22], ['sirens', 22], ['fishing', 28]];
   SEA.kinds.sirens = { title: 'The Sirens Come Aboard', won: 'Sirens silenced', get reward() { return SEA.sirenGold(); }, lost: 'Sung to sleep', lostSub: 'You wake adrift. The ship is still yours; the purses are lighter.' };
   SEA.sirenGold = () => 13 + Math.round(2.4 * ((RN.s && RN.s.stage) || 0)); // (all they pay, on the result box: about half of what pirates and merfolk come to)

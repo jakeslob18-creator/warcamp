@@ -1398,7 +1398,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
   function ownRig(def, sp) { const spr = def.sprite; if (!spr || !G.Eight || !G.Eight.has(spr) || NOHAND.test(def.id)) return null; const R = { spr, tier: sp.tier || 1, own: 1, by: 'hands', sp, ph: Math.random() * 3, trunk: TRUNK.test(def.id), sw: 0 }; let f; try { f = picture(R, CAST.rest); } catch (e) { return null; } if (!f || !(f.hold || R.trunk) || !fistsOf(f)) return null;
     R.size = (f.h || sp.h || f.ay) * (f.mount || R.trunk ? 0.6 : 1); R.len = Math.round(clamp(8 + R.size * 0.62, 13, 46)); R.fist = clamp((fistsOf(f).r || R.size * 0.045), 1.5, 5); R.K = {}; for (const k in CAST) R.K[k] = Object.assign({}, CAST[k]); return R; }
   const HOLD = {
-    war_elephant: { by: 'trunk', armed: true }, hawk_riders: { by: 'arm', armed: true }, eagle_knight: { by: 'arm', armed: true },
+    war_elephant: { by: 'trunk', armed: true }, hawk_riders: { by: 'arm', armed: true }, eagle_knight: { by: 'arm', armed: true }, elf_outrider: { by: 'arm', armed: true },
     goblin_cannon: { by: 'crew', at: [-4, -58], l: 6 }, goblin_mech: { keep: true }, goblin_stomper: { keep: true }, // (the gunner's own arm over the rim; in the machine's own fist)
     goblin_gyrocopter: { by: 'crew', at: [6, -18], l: 5 }, goblin_blimp: { by: 'crew', at: [14, -26], l: 5, len: 20 },
     giant_spiders: { by: 'lash' }, spiderling: { by: 'lash' }, spider_queen: { by: 'lash' }, // spun to the knee of a front leg with their own silk

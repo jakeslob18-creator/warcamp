@@ -1008,6 +1008,7 @@
   // the hidden foot def carries passive: 'dismounted' and fromMount: { sprite (the riderless mount), unarmed (use the rider sprite's
   // riderless frames instead), def (a unit id whose body / blood the corpse takes) or race + body, rad, off, big, rage }
   G.mountFall = (api, u, fm) => {
+    if (fm.fall && G.paintedFall) { G.paintedFall(api, { sprite: fm.sprite, tier: u.tier, x: u.x - u.face * (fm.off || 6), y: u.y + 2, face: u.face, sec: fm.fall, def: { id: fm.sprite, sprite: fm.sprite, race: fm.race || 'Beasts', body: fm.body || 'quad' } }); return; } // (one whose painter knows how it falls: js/eight/beasts.js)
     try {
       const S = G.Art.sprite(fm.sprite, u.tier), spr = fm.unarmed ? Object.assign({}, S, { walk: S.unarmed }) : S;
       const md = (fm.def && G.UNITS[fm.def]) || { id: fm.sprite, sprite: fm.sprite, race: fm.race || 'Beasts', body: fm.body || 'quad' };
@@ -1018,7 +1019,7 @@
   PS.dismounted = {
     onStart(api, u) {
       if (u._dismounted || !u.transformed) return;
-      u._dismounted = true; const fm = u.def.fromMount || {};
+      u._dismounted = true; const fm = u.def.fromMount || {}; u.castVar = u.atkVar = u._look = null; u.saddle = false; // (whatever he was doing in the saddle is over)
       G.mountFall(api, u, fm);
       if ((u.alt || 0) > 2) { u.z = Math.max(u.z || 0, u.alt); u.alt = 0; u.vz = Math.min(u.vz || 0, 0); } // thrown from a falling flyer: drops to the ground
       else { u.z = Math.max(u.z || 0, 0.5); u.vz = 55; u.vx = u.face * 22; } // a hop down off the saddle, forward and clear of the carcass (which falls behind)

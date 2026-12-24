@@ -261,7 +261,7 @@ G.bboxOf = (() => { const m = new WeakMap(); return (c) => { let b = m.get(c); i
   b = { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1, D }; m.set(c, b); return b; }; })();
 G.bodyOf = (() => {
   const m = new Map();
-  const QUAD = new Set(['worg_riders', 'hound_rider', 'boar_riders', 'war_elephant', 'cerberus', 'chimera', 'druid_stag', 'druid_bear', 'drake_rider', 'hydra', 'wyvern', 'wyvern_rider', 'phoenix', 'wild_boars', 'wolves', 'dire_wolves', 'ice_wolves', 'worgs', 'brown_bear', 'hellhound', 'giant_rats']);
+  const QUAD = new Set(['worg_riders', 'hound_rider', 'boar_riders', 'war_elephant', 'cerberus', 'chimera', 'druid_stag', 'druid_bear', 'drake_rider', 'hydra', 'wyvern', 'wyvern_rider', 'elf_outrider', 'phoenix', 'wild_boars', 'wolves', 'dire_wolves', 'ice_wolves', 'worgs', 'brown_bear', 'hellhound', 'giant_rats']);
   const BIPED = new Set(['orc_berserker', 'orc_warchief', 'black_orc', 'balor', 'deva', 'planetar', 'solar', 'goblin_minion', 'dragonfolk', 'kobolds', 'farmhands', 'human_cleric']);
   const BLOB = new Set(['gibbering_mouther', 'lemure', 'intellect_devourer', 'beholder']);
   const SPIRIT = new Set(['fire_elemental', 'water_elemental', 'air_elemental', 'wraith', 'spectre']);
@@ -601,7 +601,7 @@ G.hasUnarmed = (S) => { if (S._hu != null) return S._hu; const a = S.walk[0], b 
   return (S._hu = n >= 8); };
 // ---------- what is in its hands ----------
 // the weapon it holds at its tier, where that isn't the one its def names (null: nothing it could let go of: a rider's lance is part of him, a bomb is no blade)
-const HELD = { beast_minotaur: ['club', 'greataxe', 'greataxe'], goblin_minion: ['club', 'spear', 'sword'], farmer: ['pitchfork', 'pitchfork', 'scythe'], gi_fire_giant: ['greatsword', 'greatsword', 'greatsword'], black_orc: ['cleaver', 'cleaver', 'cleaver'], torch: ['torch', 'torch', 'torch'], goblin_bomber: [], orc_drummer: [], drake_rider: [], elf_eagleknight: [], elf_hawkrider: [], wyvern_rider: [], beast_werewolf_h: ['dagger', 'dagger'], miasmar: [], miasmar2: [], vharzul: [], vharzul2: [], chainqueen: [], chainqueen2: [] };
+const HELD = { beast_minotaur: ['club', 'greataxe', 'greataxe'], goblin_minion: ['club', 'spear', 'sword'], farmer: ['pitchfork', 'pitchfork', 'scythe'], gi_fire_giant: ['greatsword', 'greatsword', 'greatsword'], black_orc: ['cleaver', 'cleaver', 'cleaver'], torch: ['torch', 'torch', 'torch'], goblin_bomber: [], orc_drummer: [], drake_rider: [], elf_eagleknight: [], elf_hawkrider: [], elf_horserider: [], wyvern_rider: [], beast_werewolf_h: ['dagger', 'dagger'], miasmar: [], miasmar2: [], vharzul: [], vharzul2: [], chainqueen: [], chainqueen2: [] };
 // from which tier it has a second one in its left hand
 const TWO = { goblin: 3, goblin_sneak: 2, goblin_cutpurse: 3, orc: 3, orc_bounty: 3, black_orc: 3, wyvern_rider_orc: 3, u_draugr: 3, u_skel_minotaur: 3, beast_minotaur: 3, dm_quasit: 3 };
 const tierOfArt = (u) => Math.max(1, Math.min(3, (u.card && u.card.tier) || u.tier || 1));

@@ -17,7 +17,7 @@
     // 1-1: goblin warbands, wild beasts, elves of the glade, trolls under the bridge, country folk
     forest: { home: S(`goblin_stabbers goblin_slingers goblin_bombers goblin_sneaks goblin_shamans hobgoblins goblin_chieftain worg_riders goblin_stomper
         wolves giant_spiders wild_boars brown_bear dire_wolves worgs owlbear giant_crocodile giant_ape werewolf spider_queen
-        elf_scouts glade_sentinels elf_rangers hawk_riders elf_druid elven_lifebinder elven_spellweaver elf_shadowblade eagle_knight roc ent
+        elf_scouts glade_sentinels elf_rangers hawk_riders elf_druid elven_lifebinder elven_spellweaver elf_shadowblade eagle_knight elf_outrider roc ent
         green_dragon hydra wyvern forest_troll hill_giant ogre farmhands hobbits militia_archers hedge_witch human_druid
         orc_grunts boar_riders orc_axethrowers wyvern_rider
         sproutlings thistle_darts gourd_guards sporecaps sunpetal bramble_lashers flytrap strangler_vine prickleback mandrake shambling_mound gorgebloom`),
@@ -25,7 +25,7 @@
     // 1-2: wolf packs, frost giants and ogres, barrow dead, northern militia, ice and storm
     tundra: { home: S(`wolves ice_wolves dire_wolves worgs brown_bear yeti werewolf ogre hill_giant frost_giant cyclops storm_giant
         ice_golem air_elemental draugr spectre death_knight white_dragon wyvern drake_rider tempest_mage footmen crossbowmen militia_archers
-        hawk_riders eagle_knight roc elf_archmage worg_riders wyvern_rider orc_berserker skeletons`),
+        hawk_riders eagle_knight elf_outrider roc elf_archmage worg_riders wyvern_rider orc_berserker skeletons`),
       deny: any(race('Demons', 'Angels', 'Aberrations', 'Plants'), not(FIRE), not(S('giant_crocodile spider_queen'))) },
     // 1-3: kobolds and their dragons, fire giants and elementals, orc clans of the ash slopes
     volcano: { home: S(`kobolds kobold_slingers dragonfolk drake_rider red_dragon wyvern fire_elemental lava_golem clay_golem earth_elemental
