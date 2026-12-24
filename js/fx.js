@@ -1271,7 +1271,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const rise = u.riseT > 0 ? 1 - Math.pow(1 - Math.min(1, 1 - u.riseT / 0.34), 3) : 1, sinkPx = rise < 1 ? Math.round((1 - rise) * f.ay) : 0;
     if (sinkPx) { c.save(); c.beginPath(); c.rect(x - 400, y - 600, 800, 600); c.clip(); }
     // its picture painted for the way it faces (js/eight.js); E.V: that view
-    const hd8 = G.Motion ? G.Motion.headOf(u, B)[2] : null, E = hd8 != null ? G.Eight.of(u, f, hd8, time) : null, E1 = E && E.f !== f ? E : null;
+    const hd8 = G.Motion ? G.Motion.headOf(u, B)[2] : null, E = hd8 != null ? G.Eight.of(u, f, hd8, time, B) : null, E1 = E && E.f !== f ? E : null;
     c.save(); c.translate(x, y + sinkPx); if ((E ? E.sx : vf) < 0) c.scale(-1, 1); const eK = u.elderK || 1; if (eK !== 1) c.scale(eK, eK); // (the Elder Wyrm stands taller: battle.js crownElder)
     if (M && (M.dx || M.dy)) { if (E1) c.translate(Math.round(M.dx * E.V.c), Math.round(M.dy + M.dx * E.V.s * 0.5)); else c.translate(M.dx, M.dy); }
     // its lean and stretch: the body is posed in whole pixels (G.pixPose, in put() below); what it holds or has stuck in it goes along on the canvas

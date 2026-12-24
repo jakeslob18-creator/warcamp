@@ -119,7 +119,7 @@
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < r + v.rad) { api.damage(u, v, u.atk * pw, { type: 'fire', dot: true }); stat(api, v, 'burn', 2, u.atk * 0.05, u); }
   };
   PS.vharzul = {
-    onStart(api, u) { u.stunImm = true; u._vc = 0; },
+    onStart(api, u) { u.stunImm = true; u._vc = 0; u.anim = 1.5; }, // (he sets off with the foot that stands behind him: js/eight.js postW)
     onTick(api, u, dt) { heat(api, u, dt, 40, 0.08, false); },
     onHit(api, u, t) { quake(api, u, t, 20, 0.4); },
     onDeath(api, u) { // he doesn't die: he sinks to one knee, the fire in his seams going out, until...
@@ -130,7 +130,7 @@
     },
   };
   PS.vharzul2 = {
-    onStart(api, u) { u.stunImm = true; u._vc = 0; },
+    onStart(api, u) { u.stunImm = true; u._vc = 0; u.anim = 1.5; },
     onTick(api, u, dt) { heat(api, u, dt, 52, 0.12, true); },
     onHit(api, u, t) { quake(api, u, t, 30, 0.55); },
     onDeath(api, u) { // the true death: he bursts apart in a fountain of magma and black glass

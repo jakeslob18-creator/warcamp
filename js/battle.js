@@ -137,7 +137,7 @@ G.Battle = function (cfg) {
     if (r === 'Constructs' && v.Constructs) { u.dmgRed = v.Constructs; if (lv.Constructs >= 2) u.poisonImm = true; if (lv.Constructs >= 3) u.regen = Math.max(u.regen, 0.007); }
     if (r === 'Mythic' && v.Mythic) { u.maxhp *= 1 + v.Mythic; u.hp = u.maxhp; u.atk *= 1 + v.Mythic; }
     if (c === 'tank' && v.tank) u.armor += v.tank;
-    if (c === 'brawler' && v.brawler) { u.maxhp *= 1 + v.brawler; u.hp = u.maxhp; }
+    if (c === 'brawler' && v.brawler) { u.maxhp *= 1 + v.brawler; u.hp = u.maxhp; u.atk *= 1 + v.brawler; }
     if (c === 'ranger' && v.ranger) u.rangerK = v.ranger;
     if (c === 'marksman' && v.marksman) u.aspdMul *= 1 + v.marksman;
     if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul = 4; }
@@ -147,7 +147,7 @@ G.Battle = function (cfg) {
     if (c === 'support' && v.support) { u.supportAura = v.support; u.supportArmor = lv.support >= 2 ? 5 : 0; }
     if (u.apMul2) u.ap *= u.apMul2;
     if (u.team === 0 && REL.size && G.SR) G.SR.unit(u, REL); // the species relics (js/relics.js)
-    u.hpMul = u.maxhp / Math.max(1, G.tierStats(u.def, u.card.tier || 1).hp);
+    { const st = G.tierStats(u.def, u.card.tier || 1); u.hpMul = u.maxhp / Math.max(1, st.hp); u.atkMul0 = u.atk / Math.max(0.01, st.atk); } // (kept when it changes its shape or loses its mount)
   }
   function applyTraits(team, list) {
     const v = {}, lv = {};

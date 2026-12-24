@@ -35,15 +35,16 @@ G.gemTargets = (g) => [...RN.s.hand, ...RN.s.spells].filter((cd) => G.gemFits(g,
 G.gemFits = (g, cd) => { const d = cd && (cd.kind === 'spell' ? G.SPELLS : G.UNITS)[cd.id]; return !!d && (cd.tier || 1) < 3 && d.rarity !== 'mythic' && g !== 'mythic' && (g === 'prismatic' || d.rarity === g); };
 // How often an evolve gem turns up, all in one place. They are a find, not the way up: what tiers a warband up are copies, from packs, shops and
 // rerolls (G.KIN: the share of cards there, units and spells, that are drawn from those you already own and can still evolve, at the same odds of rarity; never one you have at Tier 3, not even for a second copy).
-// fort, boss: in a strongbox; chest: in a lone treasure chest; trove: one of its three; cache, bush: events; fish: its weight among the catches; shop: an elite merchant's shelf, never two at once
-G.GEMS = { fort: 0.14, boss: 0.14, chest: 0.13, trove: 0.4, cache: 0.09, bush: 0.11, fish: 5, shop: 0.26 }; G.KIN = 0.07; G.KIN_SPELL = 0.15; // (there are fewer spells than units to a rarity: with this share an owned one gains about as much, some 2 points)
+// fort, boss: in a strongbox; world: in that of a boss that ends a world (1-3, 2-3); chest: in a lone treasure chest; trove: one of its three; cache, bush: events; fish: its weight among the catches; shop: an elite merchant's shelf, never two at once
+G.GEMS = { fort: 0.14, boss: 0.14, world: 0.6, chest: 0.13, trove: 0.4, cache: 0.09, bush: 0.11, fish: 5, shop: 0.26 }; G.KIN = 0.07; G.KIN_SPELL = 0.15; // (there are fewer spells than units to a rarity: with this share an owned one gains about as much, some 2 points)
 // which gem it is: the rarer, the less often, everywhere (percent: common, uncommon, rare, epic, legendary, Prismatic). Better places
 // leave the plain ones out, later worlds lean a little to the dear ones; the clovers work on epic and up, as they do for cards
 G.GEM_ODDS = { found: [44, 29, 16, 7, 2.5, 1.5], // caches, bushes, sunken chests, wishing wells
   trove: [0, 48, 31, 13, 5, 3], shop: [0, 45, 30, 14, 7, 4], // a trove's chest; an elite merchant's table
   hoard: [[0, 58, 30, 9, 3, 0], [0, 48, 34, 13, 5, 0], [0, 40, 35, 18, 7, 0]], // by world: what mimics, pirates and merfolk hand over
   giant: [0, 42, 34, 17, 7, 0], // a giant's gullet
-  fort: [[60, 40, 0, 0, 0, 0], [30, 45, 25, 0, 0, 0], [0, 50, 35, 15, 0, 0]], boss: [[0, 65, 35, 0, 0, 0], [0, 50, 36, 14, 0, 0], [0, 40, 35, 19, 6, 0]] }; // strongboxes
+  fort: [[60, 40, 0, 0, 0, 0], [30, 45, 25, 0, 0, 0], [0, 50, 35, 15, 0, 0]], boss: [[0, 65, 35, 0, 0, 0], [0, 50, 36, 14, 0, 0], [0, 40, 35, 19, 6, 0]], // strongboxes
+  world: [[0, 30, 38, 20, 8, 4], [0, 15, 38, 28, 12, 7], [0, 15, 38, 28, 12, 7]] }; // those of the bosses that end a world: a finer gem on average, a Prismatic one now and then (user, 23 Dec: it used to be certain)
 G.rollGem = (kind, R, best) => { // best: a giant's gullet
   const RN = G.Run, s = (RN && RN.s) || {}, T = G.GEM_ODDS[best ? 'giant' : kind] || G.GEM_ODDS.found, w0 = Array.isArray(T[0]) ? T[G.worldOf(s.stage)] : T, k = s.relics && RN.has('clover') ? 2 : s.relics && RN.has('clover3') ? 1.5 : 1, w = w0.map((v, i) => (i >= 3 ? v * k : v)), tot = w.reduce((a, b) => a + b, 0);
   const one = () => { let x = R() * tot, i = 0; while (i < 5 && (x -= w[i]) > 0) i++; while (!w[i]) i--; return i; }, i = one(); return i === 5 ? 'prismatic' : G.RARITIES[i].id; };

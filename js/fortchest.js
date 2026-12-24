@@ -24,8 +24,10 @@
     const s = RN.s, st = s.stage | 0, w = Math.max(0, Math.min(2, Math.floor(st / 3))), T = boss ? Object.assign({}, G.FORT_CHEST, G.FORT_CHEST.boss) : G.FORT_CHEST;
     const R = G.Art.rng((((s.seed | 0) >>> 0) ^ Math.imul(st + 1, 7919) ^ hash((boss ? 'boss:' : 'fort:') + s.node)) | 0); R(); R();
     const x = R(), out = { node: s.node, stage: st, opened: false }; if (boss) out.boss = true;
-    // the boss that ends a world always guards a Prismatic gem, over a purse; one in a hundred of the others does too
-    if (boss && st < G.BIOMES.length - 1 && (st % 3 === 2 || (RN.hashRoll && RN.hashRoll(st + 101) < 0.01))) return Object.assign(out, { type: 'gem', rarity: 'prismatic', amount: T.purse(w, R) });
+    // the boss that ends a world guards a gem far more often than others do (G.GEMS.world), a finer one (G.GEM_ODDS.world) and over a purse, or else a recruit; one in a hundred of the others has a Prismatic gem
+    const end = boss && st % 3 === 2 && st < G.BIOMES.length - 1; if (end && x < G.GEMS.world) return Object.assign(out, { type: 'gem', rarity: G.rollGem('world', R), amount: T.purse(w, R) });
+    if (end) return Object.assign(out, { type: 'card', card: RN.foundUnit(R, { best: 1, min: 'uncommon' }) });
+    if (boss && st < G.BIOMES.length - 1 && RN.hashRoll && RN.hashRoll(st + 101) < 0.01) return Object.assign(out, { type: 'gem', rarity: 'prismatic', amount: T.purse(w, R) });
     if (x < T.gold) return Object.assign(out, { type: 'gold', amount: T.purse(w, R) });
     if (x < T.gold + T.gem) return Object.assign(out, { type: 'gem', rarity: G.rollGem(boss ? 'boss' : 'fort', R) });
     // a recruit, better the further the run has come (js/run.js G.FOUND; the clover counts); a boss's: the better of two draws, never a common

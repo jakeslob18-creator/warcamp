@@ -11,7 +11,7 @@
 //                              shot: the blow is a shot / a spell, throw (k < 4: cocked back, weapon in hand; then let fly: the hand is empty), block: 1|2, unarmed, one: only one of its two weapons left, in its right hand, fly, W: wings +1 up .. -1 down, var,
 //                              D: +1 the wings going down, -1 up, 0 held out; L: legs 0 trailing, 1 thrown forward, 2 dangling;
 //                              st: walking: where each foot is at this moment of the stride (js/gait.js at()), J: from those, what hangs on the beat a moment late (limp(), below) }
-//   G.Eight.of(u, f, B, time)  what to draw for unit u whose side frame is f: { f, sx, V } or null (not in this mode / no art yet)
+//   G.Eight.of(u, f, th, time, B)  what to draw for unit u whose side frame is f: { f, sx, V } or null (not in this mode / no art yet)
 //   (people on two feet: js/eight/folk3.js, G.Folk)
 (() => {
   const PI = Math.PI, TAU = PI * 2;
@@ -32,6 +32,9 @@
   // o.live: alive the way the hydra is (js/hyart.js G.Live), and painted from the side by the same hand as from everywhere else:
   //   { idle: pictures in its standing loop (24), loop: its seconds (3), atk: steps in a blow (13), side: false if the side sprite stays }
   //   p.ii of p.in: where it is in that loop (G.Live.idle(p)); p.s: 0..1 how far a blow has gone (G.Live.blow(p); p.k goes on meaning 0..8)
+  //   post: seconds. A stance of its own before the battle: p.rest is 1 while the armies are being placed and falls to 0 over the battle's first `post` seconds, in eighths, over its first steps
+  //   (postW: where in its stride it is by then, so that these few pictures can be made ahead; its unit sets off at anim 1.5: js/units/finalboss2.js onStart)
+  const postW = (S, L, u, j) => { const N = G.Gait ? G.Gait.N8(S) : 8, g = G.Gait && G.Gait.of(S), a = 1.5 + (g ? j * L.post / 8 * (u.speed || 20) * 4 / g.cyc : 0); return Math.floor((a * N / 4 + 0.001) % N) * 4 / N; };
   const LV = {}, live = (keys, o) => { for (const k of [].concat(keys)) { const l = LV[k] = Object.assign({ idle: 24, loop: 3, atk: 13, side: true }, o === true ? {} : o); if (l.side) G.Art.ownSide(k, sideOf); } };
   const reg = (keys, gen, o) => { for (const k of [].concat(keys)) REG[k] = gen; if (o && o.live) live(keys, o.live); };
   // a side rig's pose (walk, atk, shoot, wing ...) as one of ours: the sprite sets, cards and falls are made of these
@@ -42,7 +45,7 @@
   const LIVE = ['idle', 'walk', 'coil', 'hit', 'atkVar', 'atk', 'grip', 'limp']; // (a sprite that picks its own moments, S.live: the hydra's poses go through as they are)
   const NOH = {}; // (painters that don't know p.hold: js/props.js G.Hold; they keep to their blow poses)
   const SOLO = /^(weapon|weaponN|wpn|wpnR|axe|sword|blade.*|rapier|cleaver|club|spear|fork|mace|pole|tip|pennon|lance|knife)$/; // (what a weapon's parts are called: p.solo paints those alone)
-  const pk = (p) => (p.solo ? 'W' : '') + (p.aoe ? 'A' + p.aoe + (p.mir ? '-' : '') + (p.tw || '') : '') + (p.one ? 'o' : '') + (p.hold ? 'H' + p.hold.id : '') + (p.go ? 'g' : '') + (p.ii ? 'j' + p.ii : '') + (p.s != null ? 'S' + p.s.toFixed(3) : '') + (p.limp ? 'X' : '') + (p.bare ? 'B' : '') + (p.noRider ? 'N' : '') + (p.mv ? 'M' : '') + (p.card ? 'C' : '') + (p.live ? 'L' + LIVE.map((k) => (p[k] == null ? '' : p[k])).join() : (p.walk || 0) + (p.idle ? 'i' : '') + '.' + (p.k == null ? '' : p.k + (p.shot ? 's' : '')) + '.' + (p.throw ? 't' : '') + (p.block || '') + (p.unarmed ? 'u' : '') + (p.fly ? 'f' + p.W + (p.D ? (p.D > 0 ? 'd' : 'u') : '') + (p.L || '') : '') + (p.var || ''));
+  const pk = (p) => (p.solo ? 'W' : '') + (p.aoe ? 'A' + p.aoe + (p.mir ? '-' : '') + (p.tw || '') : '') + (p.one ? 'o' : '') + (p.hold ? 'H' + p.hold.id : '') + (p.go ? 'g' : '') + (p.ii ? 'j' + p.ii : '') + (p.rest ? 'R' + p.rest : '') + (p.s != null ? 'S' + p.s.toFixed(3) : '') + (p.limp ? 'X' : '') + (p.bare ? 'B' : '') + (p.noRider ? 'N' : '') + (p.mv ? 'M' : '') + (p.card ? 'C' : '') + (p.live ? 'L' + LIVE.map((k) => (p[k] == null ? '' : p[k])).join() : (p.walk || 0) + (p.idle ? 'i' : '') + '.' + (p.k == null ? '' : p.k + (p.shot ? 's' : '')) + '.' + (p.throw ? 't' : '') + (p.block || '') + (p.unarmed ? 'u' : '') + (p.fly ? 'f' + p.W + (p.D ? (p.D > 0 ? 'd' : 'u') : '') + (p.L || '') : '') + (p.var || ''));
   // on the wing everything hung on the trunk follows the beat a little late:
   // p.J = { R, L: [thigh, shin], how far each swings from straight down (+ ahead) on the near and far leg, tl(g): the tail g of
   // the way along (+ hanging down), hd: the head against the body's bob, droop: the tail let down (braking, dangling) }
@@ -86,7 +89,7 @@
   function tailPose(u, p, sx, key) { const w = TAILED.test(key) && G.Motion.whipOf(u); if (w == null || w === false) return; p.aoe = 'tail'; p.s = (Math.min(6, Math.floor(w * 7)) + 0.5) / 7; p.k = Math.min(8, Math.floor(p.s * 9)); p.tw = (Math.cos(u._mo.th) < 0 ? -1 : 1) * sx; p.shot = false; for (const q of ['walk', 'idle', 'ii', 'in', 'mv', 'go']) p[q] = undefined; }
   const sxOf = (u, th) => WAYS[wayOf(u, th)][1]; // (is it drawn mirrored, facing that way? -1)
   // what the unit is doing, read off its own clocks rather than its side frame, so each view can move in more steps
-  function poseOf(u, f, time) {
+  function poseOf(u, f, time, B) {
     if (G.clockOf) time = G.clockOf(u, time || 0); // (frozen solid: its loops stand still, js/fx.js)
     const src = (f._src && f._src.pose) || {}, S = u.spr, p = { unarmed: !!src.unarmed }, hv = (LV[S.key || (S.walk[0]._src && S.walk[0]._src.key)] || {}).hover, fl = !hv && S.fly && (u.alt > 6 || u.z > 6 || u.aloft || (u.channel && !u.channel.foot)); // (channel.foot: done standing on the ground) (live: { hover: 1 }: it neither walks nor flaps (a rotor, a gas-bag, a flame): always in its loop by the clock, p.mv when it is under way)
     if (S.live) return Object.assign({}, src, { live: 1, unarmed: !!src.unarmed });
@@ -100,17 +103,18 @@
     u._swL = u.swing || 0;
     if (src.block) p.block = src.block; if (p.throw && u.unarmed) p.unarmed = true; if (u.oneLeft && !p.unarmed && !(p.throw && p.k >= 4)) p.one = 1; // (one of its two weapons thrown: the other in its right hand; both gone: empty hands from the moment it lets go)
     const mv = u.walkVis != null ? u.walkVis : u.moving; if (fl) { p.fly = 1; const st = p.k == null ? 4 : 2; p.W = Math.max(-1, Math.min(1, Math.round((G.wingW ? G.wingW(u, time) : 0) * st) / st)); const F = u._fl; if (F && G.Wings.has(S)) { const l = F.wl - F.w; p.D = p.k != null || Math.abs(p.W) > 0.9 || Math.abs(l) < 0.1 ? 0 : l > 0 ? 1 : -1; p.L = F.leg | 0; } { const L = LV[S.key || (S.walk[0]._src && S.walk[0]._src.key)]; if (L && L.air && p.k == null && !p.D && Math.abs(p.W) < 0.9) { p.in = L.air; p.ii = Math.floor((((time || 0) / L.loop + (u._i0 || 0)) % 1 + 1) % 1 * L.air); } } /* (live: { air: n }: gliding on still wings it goes through a loop of n pictures, p.ii of p.in) */ } else if (p.k == null) { if (mv && !hv) { const N = G.Gait ? G.Gait.N8(S) : 8; p.walk = Math.floor((((u.anim * N) / 4) % N + N) % N) * 4 / N; } else { p.idle = 1; if (mv) p.mv = 1; const L = LV[S.key || (S.walk[0]._src && S.walk[0]._src.key)]; if (L) { p.in = L.idle; const t = (time || 0) + (u._i0 != null ? u._i0 : (u._i0 = ((u.x || 0) * 0.37 + (u.y || 0) * 0.61) % L.loop)); p.ii = ((Math.floor(t / L.loop * L.idle) % L.idle) + L.idle) % L.idle; if (G.LOW) p.ii -= p.ii % 3; } } } // (its place in the stride, by the ground it has covered: js/gait.js)
+    if (B && p.k == null && !hs && !fl) { const L = LV[S.key || (S.walk[0]._src && S.walk[0]._src.key)], q = L && L.post ? (B.started ? B.time / L.post : 0) : 1; if (q < 1) { const j = Math.floor(q * 8); p.rest = 1 - j / 8; if (p.walk != null) p.walk = postW(S, L, u, j); } }
     if (hs && hs.n === 'grab' && p.idle) p.ii = 0; // (with someone in its fist the shaking is all that moves: few pictures, ready in time)
     return p;
   }
   // frozen solid it keeps the very picture it froze in (a flyer changes it once, when it hits the ground)
-  function of(u, f, th, time) {
-    const ice = !!(u.status && u.status.frozen > 0), k = ice && f && f._src ? f._src.key + (u.alt > 6 || u.z > 6 ? 'a' : 'g') : ''; if (!ice) { u._ice = null; return of1(u, f, th, time); }
-    if (u._ice && u._ice.k === k) return u._ice.r; const r = of1(u, f, th, time); if (r && r.f !== f) u._ice = { k, r }; return r; }
-  function of1(u, f, th, time) {
+  function of(u, f, th, time, B) {
+    const ice = !!(u.status && u.status.frozen > 0), k = ice && f && f._src ? f._src.key + (u.alt > 6 || u.z > 6 ? 'a' : 'g') : ''; if (!ice) { u._ice = null; return of1(u, f, th, time, B); }
+    if (u._ice && u._ice.k === k) return u._ice.r; const r = of1(u, f, th, time, B); if (r && r.f !== f) u._ice = { k, r }; return r; }
+  function of1(u, f, th, time, B) {
     if (!f || !f._src || !REG[f._src.key]) return null; const [n, sx] = WAYS[wayOf(u, th)], V = views[n];
-    const L = LV[f._src.key], sd = n === 'e', ls = L && L.side, held = G.Hold && (u.lift || u.club || u.throwA || u.grab || G.Hold.loose(u)) && !NOH[f._src.key], p = !sd || ls || SIDE[f._src.key] || held ? poseOf(u, f, time) : null; if (p && p.aoe === 'spin' && sx * ((u._mo && u._mo.face) || 1) < 0) p.mir = 1; /* (it turns one way round: where the picture is mirrored its weapon is held out on the other side) */ if (u.tailWhip > 0 && p && !p.live && p.k == null && !p.hold) tailPose(u, p, sx, f._src.key); if (sd && !ls && !(p && (p.fly || p.hold))) { u._e8 = null; return { f, sx, V }; } let e = frame(f._src.key, f._src.tier, n, p, sd && !(u._e8 && u._e8n === n) ? 0 : time || 1); /* (from the side its first picture is made at once: the side sprite's own wings never show for a moment in between) */ if (e === undefined && p.go) e = cache.get(f._src.key + '|' + f._src.tier + n + pk(Object.assign({}, p, { go: 0, walk: undefined })));
-    if (e && p.hold && !e.hold) { NOH[f._src.key] = 1; return of1(u, f, th, time); }
+    const L = LV[f._src.key], sd = n === 'e', ls = L && L.side, held = G.Hold && (u.lift || u.club || u.throwA || u.grab || G.Hold.loose(u)) && !NOH[f._src.key], p = !sd || ls || SIDE[f._src.key] || held ? poseOf(u, f, time, B) : null; if (p && p.aoe === 'spin' && sx * ((u._mo && u._mo.face) || 1) < 0) p.mir = 1; /* (it turns one way round: where the picture is mirrored its weapon is held out on the other side) */ if (u.tailWhip > 0 && p && !p.live && p.k == null && !p.hold) tailPose(u, p, sx, f._src.key); if (sd && !ls && !(p && (p.fly || p.hold))) { u._e8 = null; return { f, sx, V }; } let e = frame(f._src.key, f._src.tier, n, p, sd && !(u._e8 && u._e8n === n) ? 0 : time || 1); /* (from the side its first picture is made at once: the side sprite's own wings never show for a moment in between) */ if (e === undefined && p.go) e = cache.get(f._src.key + '|' + f._src.tier + n + pk(Object.assign({}, p, { go: 0, walk: undefined })));
+    if (e && p.hold && !e.hold) { NOH[f._src.key] = 1; return of1(u, f, th, time, B); }
     if (e) { u._e8 = e; u._e8n = n; u._e8s = sx; } else if (e === undefined) { if (p.fly) { const L = p.L; for (const l of [0, 2, 1]) if (l !== L && !e) { p.L = l; e = cache.get(f._src.key + '|' + f._src.tier + n + pk(p)); } p.L = L; } if (e) { u._e8 = e; u._e8n = n; u._e8s = sx; } else e = u._e8 && u._e8n === n ? u._e8 : /* (on the wing: the same beat with its legs carried another way, for a moment) */ cache.get(f._src.key + '|' + f._src.tier + n + pk({ idle: 1, ii: 0, in: L && L.idle })) || null; }
     return e ? { f: e, sx, V } : { f, sx: Math.cos(th) < 0 ? -1 : 1, V: views.e };
   }
@@ -120,7 +124,8 @@
   function prewarm(units) { const a = [], b = [], c = [];
     for (const u of units) { const S = u.spr, src = S && S.walk && S.walk[0] && S.walk[0]._src, key = src && src.key; if (!key || !REG[key]) continue; const id = key + '|' + src.tier; if (seen.has(id)) continue; seen.add(id); if (G.Gait) a.push(['side', S]);
       const air = !!(S.fly && (u.def.fly || u.hover)) && !(LV[key] && LV[key].hover), shot = !!(S.shoot && u.def.ranged);
-      const L = LV[key]; for (const d of (L && L.side) || (air && SIDE[key]) ? ['e', 'se', 'ne', 's', 'n'] : ['se', 'ne', 's', 'n']) { if (!air) { a.push([key, src.tier, d, L ? { idle: 1, ii: 0, in: L.idle } : { idle: 1 }]); if (L) for (let i = 1; i < L.idle; i++) (d === 'e' || d === 'se' ? b : c).push([key, src.tier, d, { idle: 1, ii: i, in: L.idle }]); { const N = G.Gait ? G.Gait.N8(S) : 8; for (let w = 0; w < N; w++) a.push([key, src.tier, d, { walk: w * 4 / N }]); } if (L) for (let i = 0; i < L.atk; i++) { const s = (i + 0.5) / L.atk; b.push([key, src.tier, d, { k: Math.floor(s * 9), s, shot }]); } else for (let k = 0; k < 9; k++) b.push([key, src.tier, d, { k, shot }]); }
+      const L = LV[key]; if (L && L.post && !air) { for (let i = 0; i < L.idle; i++) a.push([key, src.tier, 'e', { idle: 1, ii: i, in: L.idle, rest: 1 }]); for (let j = 0; j < 8; j++) b.push([key, src.tier, 'e', { walk: postW(S, L, u, j), rest: 1 - j / 8 }]); } // (its stance before the battle, and the way out of it)
+      for (const d of (L && L.side) || (air && SIDE[key]) ? ['e', 'se', 'ne', 's', 'n'] : ['se', 'ne', 's', 'n']) { if (!air) { a.push([key, src.tier, d, L ? { idle: 1, ii: 0, in: L.idle } : { idle: 1 }]); if (L) for (let i = 1; i < L.idle; i++) (d === 'e' || d === 'se' ? b : c).push([key, src.tier, d, { idle: 1, ii: i, in: L.idle }]); { const N = G.Gait ? G.Gait.N8(S) : 8; for (let w = 0; w < N; w++) a.push([key, src.tier, d, { walk: w * 4 / N }]); } if (L) for (let i = 0; i < L.atk; i++) { const s = (i + 0.5) / L.atk; b.push([key, src.tier, d, { k: Math.floor(s * 9), s, shot }]); } else for (let k = 0; k < 9; k++) b.push([key, src.tier, d, { k, shot }]); }
         else { for (let W = -1; W <= 1; W += 0.25) for (const D of Math.abs(W) > 0.9 ? [0] : [1, -1]) { a.push([key, src.tier, d, { fly: 1, W, D, L: 0 }]); if (d === 'se' || d === 'ne') b.push([key, src.tier, d, { fly: 1, W, D, L: 2 }]); } } } }
     queue = queue.concat(a, b, c); if (queue.length && !busy) { busy = true; setTimeout(work, 60); } }
   // pictures it will want in a moment go to the head of the queue: poses for the way unit u is drawn just now

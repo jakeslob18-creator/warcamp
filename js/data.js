@@ -309,8 +309,8 @@ G.TRAITS = {
   // --- classes: simple stat bonuses ---
   tank:     { name: 'Tank', kind: 'class', thresholds: [2, 4], vals: [15, 30], icon: 'shield', color: '#6a9aff',
     levels: ['Tanks +15 armor.', 'Tanks +30 armor.'] },
-  brawler:  { name: 'Brawler', kind: 'class', thresholds: [2, 4, 6], vals: [0.2, 0.45, 0.8], icon: 'heart', color: '#e8384a',
-    levels: ['Brawlers +20% max HP.', 'Brawlers +45% max HP.', 'Brawlers +80% max HP.'] },
+  brawler:  { name: 'Brawler', kind: 'class', thresholds: [2, 4, 6], vals: [0.1, 0.22, 0.35], icon: 'heart', color: '#e8384a',
+    levels: ['Brawlers +10% max HP and attack.', 'Brawlers +22% max HP and attack.', 'Brawlers +35% max HP and attack.'] }, // (was health alone, 20 / 45 / 80%: user, 23 Dec)
   ranger:   { name: 'Ranger', kind: 'class', thresholds: [2], vals: [0.6], icon: 'bolt', color: '#4cc05a',
     levels: ['Rangers deal up to +60% damage the farther the target is.'] },
   marksman: { name: 'Marksman', kind: 'class', thresholds: [2], vals: [0.4], icon: 'belt', color: '#e8c860',

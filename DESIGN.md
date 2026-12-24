@@ -977,8 +977,11 @@ The Sirens: a new meeting at sea. Hold your course past their song: be lured int
 ## v0.9.72
 Ten events have new pictures in the style of the old goblin and his coin. The kraken fight: flyers no longer hang about over its arms, its arms can swat them, and nothing can throw a rooted arm into the air. Light graphics: words take the same room as in full. Snik's coin box fills more slowly.
 
+## v0.9.73
+Vharzul holds his hammer in both fists like the Colossus, and rests on it before the battle. The bosses that end a world no longer always guard a Prismatic gem: they hold a gem far more often than others do, and finer ones on average.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
 - Hand-drawn pixel art to replace the procedural sprites; music
-- Balance pass on enemy budgets and prices Units that earn gold no longer appear in enemy teams (js/run.js enemyArmy, js/ambush.js; js/traitor.js: they never betray you).
+- Balance pass on enemy budgets and prices Units that earn gold no longer appear in enemy teams (js/run.js enemyArmy, js/ambush.js; js/traitor.js: they never betray you). The Brawler trait gives +10 / 22 / 35% max HP and attack (was +20 / 45 / 80% max HP alone).
