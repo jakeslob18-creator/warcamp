@@ -1256,7 +1256,7 @@
       ability: { id: 'scurry', mana: 45, name: 'Plague Scurry', desc: 'Darts at the most wounded enemy nearby and bites, poisoning it.', up: ['T2: Stronger, longer poison.', 'T3: The plague spreads to 2 more nearby enemies.'] } },
     wolves: { foot: [2, 'paw'], name: 'Wolves', race: 'Beasts', cls: 'brawler', rarity: 'common', count: 3, hp: 9, atk: 3, armor: 0, range: 10, speed: 46, aspd: 0.85, cost: 1,
       sprite: 'beast_wolf', weapon: 'bite', rad: 5, tameable: true, biomes: ['forest', 'tundra'],
-      ability: { id: 'howl', mana: 50, name: 'Pack Howl', desc: 'Nearby allies attack 40% faster for a few seconds.', up: ['T2: Also +25% move speed and +20% damage.', 'T3: The howl also stuns nearby enemies with fear.'] } },
+      ability: { id: 'howl', mana: 50, name: 'Pack Howl', desc: 'Nearby allies attack 25% faster for 4s.', up: ['T2: Also +25% move speed and +10% damage.', 'T3: The howl also stuns nearby enemies with fear.'] } },
     wild_boars: { foot: [2, 'paw'], name: 'Wild Boars', race: 'Beasts', cls: 'tank', rarity: 'common', count: 2, hp: 16, atk: 3, armor: 15, range: 10, speed: 36, aspd: 1.1, cost: 1,
       sprite: 'beast_boar', weapon: 'bite', rad: 6, tameable: true, biomes: ['forest'],
       ability: { id: 'tusk_charge', mana: 50, name: 'Tusk Charge', desc: 'Charges in a line, goring and knocking back everything in the way.', up: ['T2: The target is stunned.', 'T3: Longer, harder charge with iron tusks (2.5× damage).'] } },
@@ -1342,8 +1342,8 @@
   }
 
   AB.howl = (api, u, t, tier) => {
-    const r = 80 + tier * 10; api.FX.ring(u.x, u.y, r, '#cfc8ff'); api.S.play('roar');
-    for (const v of api.allies(u)) if (api.dist(u, v) < r) { api.buff(v, 'aspd', 1.4, 3 + tier); if (tier >= 2) { api.buff(v, 'spd', 1.25, 4); api.buff(v, 'atk', 1.2, 4); } }
+    const r = 65 + tier * 8; api.FX.ring(u.x, u.y, r, '#cfc8ff'); // (a little less than the War-Drummers give, whose whole trade it is: it was +40% for up to 6 s over 110 px, from a common that also bites) api.S.play('roar');
+    for (const v of api.allies(u)) if (api.dist(u, v) < r) { api.buff(v, 'aspd', 1.25, 4); if (tier >= 2) { api.buff(v, 'spd', 1.25, 4); api.buff(v, 'atk', 1.1, 4); } }
     if (tier >= 3) for (const e of near(api, u, u.x, u.y, 60)) { if (api.fear ? api.fear(u, e, 0.7) : (stun(e, 0.7), true)) api.text(e.x, e.y - e.spr.h - 8, 'feared', '#d8c8ff', 0.8); } // (a fear: shrugged off by much rarer foes)
   };
   AB.scurry = (api, u, t, tier) => {

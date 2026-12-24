@@ -406,6 +406,8 @@
   // ===== v0.9.91: Tier 3 skeletons, warriors and archers, no longer stand out among the Tier 3 commons (user, 24 Dec: traits/commons.js, the same teams with one card swapped: 64 and 70% won,
   // 77 and 81% with another Undead beside them; the commons' average 57) =====
   G.UNITS.skeletons.tierMul = [1, 1.55, 2.1]; G.UNITS.skeleton_archers.tierMul = [1, 1.459, 1.75];
+  // v0.9.92: the Wolves' howl was stronger than the War-Drummers' drums (user, 24 Dec); now it is weaker, and they bite a little harder for it (js/units/beasts.js AB.howl)
+  G.UNITS.wolves.tierMul = [0.95, 1.38, 1.62];
   // ===== v0.9.84: the most a unit of rare rarity or below can heal on ONE body in ONE cast, when its ability heals a share of someone's health (user, 23 Dec: such shares
   // are far too strong on tanks of many hundred health). By tier 1 / 2 / 3; 0: it heals nothing at that tier. v0.9.85 (user, 24 Dec): twice what it was at first, 36 / 60 / 96 for the Goblin Shaman, so that only the really big ones meet it.
   // js/battle.js mend / mendOver hold everyone to it (what mends over time counts in full), and the ability's text says it (G.abDesc). =====

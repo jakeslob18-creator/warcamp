@@ -1073,6 +1073,9 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 ## v0.9.91
 Units' stats with their bonuses before the fight (species, class, relics, Elder's crown, blessings, a Support beside them), on the field and in the hand; Your Warband with a tray each for relics and gems; pack screen: description, flavor line, Skip under it all; packs empty with the last card; the lich and everyone else who is raised gets up properly; staff casters cast with the staff; Pit Fiend holds and swings his mace; small calm hideouts; plants fall tidily, gourds burst; casters always show their mana; Angels' healing no longer adds up; War Drums strengthen everything a unit deals; T3 skeletons eased; shovel at most $3
 
+## v0.9.92
+Travel maps drawn for their land: 2-x is a cave system cut into rock, 3-x three hells without ships or serpents, 1-2 pack ice, 1-3 ash; the Thunderstone's own little storm cloud; crossings never bring the same encounter twice in a row; the wolves' howl eased and their bite a little harder
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -41,9 +41,14 @@
       if (R.has('chalice')) u.ls += 0.07;
     },
     start(api, R) { const B = api.B;
-      if (R.has('thunderstone')) { let at = B.time + 3, n = 0; const st = (G.Run && G.Run.s && G.Run.s.stage) || 0; (B.tickers || (B.tickers = [])).push(() => { if (B.over) return false; if (B.time < at) return true; at = B.time + 6; const es = B.units.filter((u) => u.alive && u.team === 1 && !u.gone); if (!es.length) return true; const v = es[(api.R() * es.length) | 0], z = v.alt + v.z;
-        if (api.FX.beam) { let x = v.x + (n++ % 2 ? 14 : -14), y = v.y - z - 150; for (let k = 0; k < 6; k++) { const q = (k + 1) / 6, x2 = k === 5 ? v.x : v.x + (api.R() - 0.5) * 26 * (1 - q) + (x - v.x) * 0.3, y2 = v.y - z - 150 * (1 - q); api.FX.beam(x, y, x2, y2, '#e8f4ff', 2); x = x2; y = y2; } }
-        api.FX.sparkle(v.x, v.y - z - v.spr.h * 0.5, '#cfe4ff', 10); api.damage(null, v, 14 + st * 9, { type: 'lightning', noFire: true }); api.S.play('zap', { vol: 0.5 }); return true; }); }
+      if (R.has('thunderstone')) { // a little storm cloud of your own hangs over the enemy all fight long: every 6 s its bolt falls on one of them (its look: G.SpellFx.stormlet, js/spells_storm.js)
+        const st = (G.Run && G.Run.s && G.Run.s.stage) || 0, foes = () => B.units.filter((u) => u.alive && u.team === 1 && !u.gone), o = { x: 0, y: 0, charge: 0, hits: [], born: B.time + 0.6, end: 0 }; let at = B.time + 3, v = null, topOf = null, low = false;
+        (B.tickers || (B.tickers = [])).push((dt) => { dt = typeof dt === 'number' && dt > 0 && dt < 0.1 ? dt : 1 / 60; const now = B.time; if (B.over) { if (!o.end) o.end = now; return false; } if (now < o.born) return true;
+          const pick = () => { const es = foes(); return es.length ? es[(api.R() * es.length) | 0] : null; }; if (!v || !v.alive || v.gone || v.team !== 1) v = pick(); if (!v) { o.charge = 0; return true; }
+          if (!topOf) { o.x = v.x + 40; o.y = v.y; topOf = G.SpellFx && G.SpellFx.stormlet ? G.SpellFx.stormlet(api, o) : () => o.y - 92; }
+          const k = 1 - Math.exp(-dt * (at - now < 1.2 ? 4.5 : 1.1)); o.x += (v.x - o.x) * k; o.y += (v.y - o.y) * k; o.charge = Math.max(0, Math.min(1, 1 - (at - now) / 1.1)); if (o.charge > 0 && !low) { low = true; api.S.play('thud', { pitch: -7, vol: 0.35 }); } if (now < at) return true; // (it sails to its next one, faster as it gathers itself; a low rumble)
+          at = now + 6; low = false; const h = (v.alt || 0) + (v.z || 0); o.hits = o.hits.filter((b) => now - b.t < 1); o.hits.push({ t: now, x: v.x, y: v.y, h: h > 4 ? h + v.spr.h * 0.5 : 0, u: v, cx: o.x, top: topOf() });
+          api.damage(null, v, 14 + st * 9, { type: 'lightning', noFire: true }); api.S.play('zap', { vol: 0.6 }); B.shake = Math.max(B.shake || 0, 2); v = null; o.charge = 0; return true; }); }
     },
     hit(api, u, t, eff, o) { // u's blow has landed on t for eff
       if (u.sr === 'quake' && !o.fire && !o.type && !o.explode && !o.sr && melee(u) && api.dist(u, t) < u.range + u.rad + t.rad + 14) {

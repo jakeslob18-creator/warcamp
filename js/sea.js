@@ -1179,14 +1179,20 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     },
 
     // ---- the voyage ----
+    lately(kind) { // the last crossings' encounters, the newest first; with a kind: note it
+      let L = SEA._lately; if (!L) { try { L = JSON.parse(localStorage.getItem('warcamp-sea')); } catch (e) {} if (!Array.isArray(L)) L = ['sirens']; }
+      if (kind) { L = [kind, ...L].slice(0, 4); try { localStorage.setItem('warcamp-sea', JSON.stringify(L)); } catch (e) {} } return (SEA._lately = L); },
     depart() { // called by 'March on' once the run has moved to the next stage: maybe a crossing by sea
       // only when the army crosses into a new world (1-3 → 2-1, 2-3 → 3-1), and then always: two crossings a run, about as
       // many voyages as the old 38% chance at every in-world step gave
       const s = RN().s; if (!s || s.stage <= 0 || s.stage >= G.BIOMES.length || s.stage % 3 !== 0) return false;
       if (!(RN().rnd() < SEA.WORLD_CHANCE)) return false;
-      let x = RN().rnd() * SEA.EVENTS.reduce((a, e) => a + e[1], 0), kind = 'fishing'; for (const [k, w] of SEA.EVENTS) { x -= w; if (x <= 0) { kind = k; break; } }
+      // what befalls them: never the same as on the last crossing, and the one before that comes seldom, over all runs of this device (with only two crossings a run, plain
+      // chance gave some players the sirens again and again; whoever has nothing noted yet gets one of the others)
+      const last = SEA.lately(), E = SEA.EVENTS.map(([k, w]) => [k, w * (k === last[0] ? 0 : k === last[1] ? 0.35 : 1)]);
+      let x = RN().rnd() * E.reduce((a, e) => a + e[1], 0), kind = E.find((e) => e[1] > 0)[0]; for (const [k, w] of E) { x -= w; if (w > 0 && x <= 0) { kind = k; break; } }
       if (SEA.forceEvent) kind = SEA.forceEvent; // (test scripts)
-      s.voyage = { kind, step: 'sail', seed: (RN().rnd() * 1e9) | 0, to: s.stage }; RN().save(); G.go(G.VoyageScene()); return true;
+      SEA.lately(kind); s.voyage = { kind, step: 'sail', seed: (RN().rnd() * 1e9) | 0, to: s.stage }; RN().save(); G.go(G.VoyageScene()); return true;
     },
     resume() { const v = RN().s.voyage; if (!v) { G.go(G.ShopScene()); return; }
       if (v.step === 'fight') G.go(G.BattleScene(v.kind)); else if (v.step === 'turtle') G.go(G.BattleScene('turtle'));
