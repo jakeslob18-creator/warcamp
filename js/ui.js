@@ -733,26 +733,38 @@ G.TitleScene = () => {
       if (G.TitleLogo) G.TitleLogo.draw(c, G.W / 2, y - 6, t);
       else { G.txt(c, 'WARCAMP', G.W / 2 + 3, y + 4, '#140c10', 62, 'center', false, true); G.txt(c, 'WARCAMP', G.W / 2, y, '#ffd23a', 62, 'center', true, true); }
       G.txt(c, 'Claim the land, card by card', G.W / 2, y + (G.TitleLogo ? 50 : 44), '#f0e4c8', 14, 'center');
-      const has = RN.hasSave(), startNew = () => { confirmNew = false; RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.BattleScene('tutorial')); } })); }; // saved from the starter pack on: quitting in the opening battle keeps the run
-      if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice
-        const info = RN.saveInfo(), PW = 340, PH = 142, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2);
+      const drop = () => { const d = RN.peek(); if (d && G.Records) G.Records.close(d, d.at && d.at.k === 'over' ? 'lost' : 'left', RN.slot); }; // (a run given up still counts for the save's records)
+      const has = RN.hasSave(), startNew = () => { confirmNew = false; drop(); RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.BattleScene('tutorial')); } })); }; // saved from the starter pack on: quitting in the opening battle keeps the run
+      if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice (an empty save is the easiest)
+        let free = 0; for (let k = 1; k <= RN.slots; k++) if (!free && !RN.hasSave(k)) free = k;
+        const info = RN.saveInfo(), PW = free ? 420 : 340, PH = 142, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2), n = free ? 3 : 2, bw = (PW - 36 - (n - 1) * 10) / n, by = PY + PH - 38;
         c.fillStyle = 'rgba(6,3,8,0.72)'; c.fillRect(0, 0, G.W, G.H); G.hit(0, 0, G.W, G.H, { click: () => {} }); // (eats clicks behind the panel)
         G.panel(c, PX, PY, PW, PH); c.fillStyle = '#c0402a'; c.fillRect(PX + 4, PY + 4, PW - 8, 2);
         G.txt(c, 'Start a new run?', G.W / 2, PY + 22, '#ffd23a', 15, 'center', true, true);
-        G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
-        G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
-        G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.77', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.prose(c, `Save ${RN.slot} holds a run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''}. ${free ? `Start the new one in Save ${free} to keep both, or delete this run for good.` : "Starting over here deletes it. This can't be undone."}`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
+        G.button(c, 'Keep my run', PX + 18, by, bw, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
+        if (free) G.button(c, `Use Save ${free}`, PX + 28 + bw, by, bw, 26, '#3d8b4a', () => { RN.useSlot(free); startNew(); }, { size: 12 });
+        G.button(c, 'Delete & start new', PX + PW - 18 - bw, by, bw, 26, '#c0402a', startNew, { size: 11 });
+        G.txt(c, 'v0.9.78', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
+      // the three saves: tap one and everything below is about it
+      { const gap = 10, pw = Math.min(204, Math.floor((G.W - 36 - gap * 2) / 3)), ph = 56, x0 = Math.round(G.W / 2 - (pw * 3 + gap * 2) / 2), y0 = 152 + oy;
+        for (let k = 1; k <= RN.slots; k++) { const x = x0 + (k - 1) * (pw + gap), I = RN.saveInfo(k), on = k === RN.slot, hov = G.over(x, y0, pw, ph), rec = G.Records ? G.Records.read(k) : null, tx = x + 45, tw = pw - 53;
+          if (on) { c.fillStyle = `rgba(255,210,58,${0.75 + 0.2 * Math.sin(t * 3)})`; c.fillRect(x - 3, y0 - 3, pw + 6, ph + 6); c.fillStyle = '#140c10'; c.fillRect(x - 1, y0 - 1, pw + 2, ph + 2); }
+          G.panel(c, x, y0, pw, ph, on ? '#4a3016' : '#241a30'); if (!on) { c.fillStyle = hov ? 'rgba(255,240,210,0.08)' : 'rgba(8,4,12,0.35)'; c.fillRect(x + 1, y0 + 1, pw - 2, ph - 2); }
+          G.drawTeamBanner(c, x + 24, y0 + 8, 30, k, { col: on ? 'gold' : I && !I.over ? 'blue' : 'red', big: true, sway: on ? Math.sin(t * 1.8) : 0 });
+          const l1 = `Save ${k}`, l2 = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty', l3 = rec && rec.runs ? `${rec.runs} run${rec.runs === 1 ? '' : 's'} ended · ${rec.won} won` : I ? 'First run' : 'No runs yet', z2 = G.bodyPx('body', 12), z3 = G.bodyPx('note', 10);
+          G.txt(c, l1, tx, y0 + 14, on ? '#ffd23a' : '#d8c8a8', G.bodyPx('head', 13), 'left', true, true); G.txt(c, l2, tx, y0 + 30, I ? '#ffffff' : '#b0a6bc', G.fitPx(c, l2, tw, z2), 'left', !!I); G.txt(c, l3, tx, y0 + 44, '#b8a888', G.fitPx(c, l3, tw, z3), 'left');
+          G.hit(x, y0, pw, ph, { click: () => { if (k === RN.slot) return; RN.useSlot(k); G.Sfx.play('cardSelect'); } }); } }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
-        G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
-        G.button(c, 'New Run', G.W / 2 - 60, 240 + oy, 120, 24, '#8a3a2a', () => { const i = RN.saveInfo(); if (i && i.over) { startNew(); return; } confirmNew = true; G.Sfx.play('cardSelect'); }, { size: 11 }); // (a run already lost needs no asking)
-      } else G.button(c, 'New Run', G.W / 2 - 80, 186 + oy, 160, 34, '#c0402a', startNew, { size: 15 });
-      const fy = (has ? 280 : 232) + oy, row = [['Encyclopedia', '#3d6bff', () => G.Menu.codex()], ['Sandbox', '#8a5a2a', () => G.go(G.SandboxScene())], ['Settings', '#5a4a6a', () => G.Menu.settings()]];
+        const I = RN.saveInfo(); G.button(c, 'Continue', G.W / 2 - 90, 220 + oy, 180, 34, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
+        G.button(c, 'New Run', G.W / 2 - 60, 264 + oy, 120, 23, '#8a3a2a', () => { if (I && I.over) { startNew(); return; } confirmNew = true; G.Sfx.play('cardSelect'); }, { size: 11 }); // (a run already lost needs no asking)
+      } else G.button(c, 'New Run', G.W / 2 - 90, 232 + oy, 180, 36, '#c0402a', startNew, { size: 15 });
+      const fy = 302 + oy, row = [['Records', '#b07a1c', () => G.Menu.records()], ['Encyclopedia', '#3d6bff', () => G.Menu.codex()], ['Sandbox', '#8a5a2a', () => G.go(G.SandboxScene())], ['Settings', '#5a4a6a', () => G.Menu.settings()]];
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
-      const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
+      const bw = row.length > 4 ? 114 : 120, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.77', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.78', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

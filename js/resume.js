@@ -29,9 +29,9 @@
   const resume0 = G.resume; G.resume = () => { const at = RN.s && RN.s.at; if (at) { try { if (back(at)) return; } catch (e) { console.error('Warcamp: could not go back to', at.k, e); } RN.s.at = null; } resume0(); };
 
   // the menu's Main Menu button sets the scene aside; Continue picks it up again (as long as it is still the same run)
-  G.park = () => { const sc = (G.fade && G.fade.next) || G.scene; parked = null; if (!inRun(sc)) return; RN.save(); if (RN.hasSave()) parked = { sc, s: RN.s, track }; };
+  G.park = () => { const sc = (G.fade && G.fade.next) || G.scene; parked = null; if (!inRun(sc)) return; RN.save(); if (RN.hasSave()) parked = { sc, s: RN.s, track, slot: RN.slot }; };
   G.continueRun = () => { const p = parked; parked = null;
-    if (p && p.s === RN.s && RN.hasSave()) { if (p.track) G.setMusic(p.track); if (p.sc.onBack) p.sc.onBack(); if (p.sc.resize) p.sc.resize(); G.go(p.sc); return; }
+    if (p && p.s === RN.s && p.slot === RN.slot && RN.hasSave()) { /* (the save it was left in: another one's run is loaded) */ if (p.track) G.setMusic(p.track); if (p.sc.onBack) p.sc.onBack(); if (p.sc.resize) p.sc.resize(); G.go(p.sc); return; }
     if (RN.load()) G.resume(); };
 
   // the page goes away (another app, a closed tab): note where you are while there is still time

@@ -1,7 +1,8 @@
 // ===== WARCAMP — the end of a run: run-long tallies, the MVP, the Hall of Fame (a won run) and the fallen-camp
 // screen (a lost one), plus the quips on battle result boxes =====
 // RN.s.stats: { wins, kills, time (s), gold (earned), lost (our units killed), dmg (dealt), battles }
-// RN.s.mvp:   { [card uid]: { id, tier, dmg, tank, heal, n } }  (summons' work counts for the card that summoned them)
+// RN.s.mvp:   { [card uid]: { id, tier, dmg, tank, heal, n } }  (summons' work counts for the card that summoned them); mvpW: the same for each world
+// RN.s.mvpSnap: { [world]: its MVP, as the card was when the world was won }
 (() => {
   // ---------- quips ----------
   G.QUIPS = {
@@ -80,8 +81,8 @@
     const m = s.money || 0; if (m > seen.money) st.gold += m - seen.money; seen.money = m;
   };
   // after every battle: each of our cards' damage dealt / taken / healing, summons counting for their summoner
-  G.runTally = (B, won) => {
-    const s = RN.s; if (!s || !B) return; const st = stats(); s.mvp = s.mvp || {};
+  G.runTally = (B, won, kind) => {
+    const s = RN.s; if (!s || !B) return; const st = stats(), d0 = st.dmg; s.mvp = s.mvp || {};
     st.battles++;
     let rows = []; try { rows = B.statRows ? B.statRows() : []; } catch (e) { rows = []; }
     for (const r of rows) {
@@ -101,12 +102,19 @@
       mw.dmg += r.dmg || 0; mw.tank += r.tank || 0; mw.heal += r.heal || 0;
     }
     st.lost += B.units.filter((u) => u.team === 0 && !u.summoned && !u.alive).length;
+    st.big = Math.max(st.big || 0, st.dmg - d0); // the most damage in one battle (js/records.js)
+    if (won && kind === 'boss' && (s.stage || 0) % 3 === 2 && s.stage < 8) freeze(s, Math.floor(s.stage / 3), true); // the world is won: its MVP is settled
   };
   // the run's most valuable card: damage dealt + damage tanked (healing breaks ties)
   const bestOf = (tab) => { let best = null; for (const [uid, m] of Object.entries(tab || {})) { if (!G.UNITS[m.id]) continue; const sc = (m.dmg || 0) + (m.tank || 0) + (m.heal || 0) * 0.01; if (!best || sc > best.score) best = { uid, ...m, score: sc }; } return best; };
-  G.runMVP = () => { const s = RN.s; return s && s.mvp ? bestOf(s.mvp) : null; };
+  G.runMVP = (s = RN.s) => (s && s.mvp ? bestOf(s.mvp) : null);
   // one MVP per world (they can be three different cards, or the same one three times); null for a world with no tally
-  G.runMVPs = () => { const s = RN.s; return [0, 1, 2].map((w) => (s && s.mvpW && s.mvpW[w] ? bestOf(s.mvpW[w]) : null)); };
+  // A world's MVP is a snapshot, taken when the world's last boss falls: the card as it was then, in the tier it had. Evolved later, sold
+  // or merged away, it stays the MVP of that world just so. (now: at that very moment the hand knows its tier best, even if it sat the boss
+  // fight out. A run from before snapshots: the tally of the world, which nothing has touched since.) The world you are in is still open.
+  const freeze = (s, w, now) => { const S = s.mvpSnap || (s.mvpSnap = {}); if (S[w]) return S[w]; const m = s.mvpW && s.mvpW[w] ? bestOf(s.mvpW[w]) : null; if (!m) return null;
+    const own = now && (s.hand || []).find((c) => c.uid === m.uid); if (own && G.UNITS[own.id]) { m.id = own.id; m.tier = own.tier || 1; } return (S[w] = m); };
+  G.runMVPs = (s = RN.s) => [0, 1, 2].map((w) => (!s || !s.mvpW ? null : s.mvpSnap && s.mvpSnap[w] ? s.mvpSnap[w] : w < Math.floor((s.stage || 0) / 3) ? freeze(s, w) : s.mvpW[w] ? bestOf(s.mvpW[w]) : null));
   const fmtN = (v) => Math.round(v).toLocaleString('en-US');
   const fmtT = (sec) => { sec = Math.round(sec || 0); const h = (sec / 3600) | 0, m = ((sec % 3600) / 60) | 0, s2 = sec % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s2).padStart(2, '0')}s`; };
   G.fmtRunTime = fmtT;
@@ -136,35 +144,36 @@
     let sz = size; for (; sz > 8; sz -= 0.5) { c.font = `700 ${sz}px ${G.FONT}`; if (c.measureText(s).width <= maxW) break; }
     G.txt(c, s, x, y, col, sz, align, bold);
   }
+  // what an end screen settles: the run's figures against the save's records (js/records.js), written down once and kept in the run
+  const settle = (s, how) => { if (!G.Records || !s.stats) return null; const had = !!s.closed, cl = G.Records.close(s, how); if (cl && !had) RN.save(); return cl; };
   function mvpCard(m) { return { id: m.id, kind: 'unit', tier: m.tier || 1, uid: 'mvp_' + m.uid }; }
   function mvpName(m) { const d = G.UNITS[m.id]; return d ? (G.unitName ? G.unitName(d, m.tier || 1) : d.name) : '?'; }
 
   // ---------- the fallen camp (a lost run) ----------
   G.drawRunLoss = (c, t, sc, why) => {
     const s = RN.s || {}, st = s.stats || {};
-    if (!sc.init) { sc.init = true; sc.t0 = t; s.over = true; sc.quip = sc.quip || (G.lastGreed && G.greedQuip ? G.greedQuip(G.lastGreed) : /so did every last one of yours/.test(why || '') && G.DRAW_LINE ? G.DRAW_LINE : G.quip('runLoss')); G.lastGreed = null; sc.mvp = G.runMVP(); G.Sfx.play('lose'); }
+    if (!sc.init) { sc.init = true; sc.t0 = t; s.over = true; sc.quip = sc.quip || (G.lastGreed && G.greedQuip ? G.greedQuip(G.lastGreed) : /so did every last one of yours/.test(why || '') && G.DRAW_LINE ? G.DRAW_LINE : G.quip('runLoss')); G.lastGreed = null; sc.mvp = G.runMVP(); sc.worlds = G.runMVPs().slice(0, Math.floor((s.stage || 0) / 3) + 1); sc.rec = settle(s, 'lost'); sc.news = G.Records ? G.Records.news(sc.rec).length : 0; G.Sfx.play('lose'); }
     const W = G.W, cx = W / 2;
     G.txt(c, 'YOUR CAMP HAS FALLEN', cx, 44, '#ff4a4a', 28, 'center', true, true);
     const B = G.bodyPx('body', 12); G.txt(c, why || '', cx, 72, '#e8d0d0', G.fitPx(c, why || '', W - 40, B), 'center');
     const stg = G.BIOMES[s.stage || 0];
     G.txt(c, `Reached ${stg ? stg.stage : '?'} · ${st.wins || 0} battle${st.wins === 1 ? '' : 's'} won · ${fmtT(st.time)} in the field`, cx, 92, '#fff', B, 'center');
     const qb = G.flavorText(c, `"${sc.quip}"`, cx, 112, W - 60, { size: 11, col: '#ffcf8a', lines: 2 });
-    const m = sc.mvp;
-    if (m) {
-      const cw = 84, ch = 117, x = cx - 150, y = Math.max(132, Math.round(qb + 6));
-      const a = Math.min(1, (t - sc.t0 - 0.4) / 0.5); if (a > 0) {
-        c.globalAlpha = a; rays(c, x + cw / 2, y + ch / 2, 78, t, '255,140,90');
-        G.drawCard(c, mvpCard(m), x, y, cw, ch, { time: t });
-        G.hit(x, y, cw, ch, { info: mvpCard(m) });
-        G.txt(c, 'MVP OF THE RUN', x + cw + 18, y + 12, '#ffd23a', 14, 'left', true, true);
-        fitTxt(c, mvpName(m), x + cw + 18, y + 34, '#fff', 15, W - (x + cw + 18) - 10);
-        G.txt(c, `Damage dealt  ${fmtN(m.dmg)}`, x + cw + 18, y + 57, '#ffb0a0', B, 'left');
-        G.txt(c, `Damage tanked  ${fmtN(m.tank)}`, x + cw + 18, y + 75, '#a8c8ff', B, 'left');
-        G.txt(c, `Fought in ${m.n || 0} battle${m.n === 1 ? '' : 's'}`, x + cw + 18, y + 93, '#c8c0d0', B, 'left');
-        fitTxt(c, 'It fought to the last. The rest of them... less so.', x + cw + 18, y + 111, '#b0a6bc', B, W - (x + cw + 18) - 10, 'left', false);
-        c.globalAlpha = 1; }
-    } else G.txt(c, 'No one stood out. No one stood up, either.', cx, 190, '#b0a6bc', B, 'center');
-    G.button(c, 'Try again', cx - 70, Math.max(286, Math.round(qb + 160)), 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
+    // on the left the best of the run (once a world is won: the MVP of each world, as it was then), on the right the figures beside the save's records
+    const m = sc.mvp, R = sc.rec, y = Math.max(136, Math.round(qb + 10)), half = Math.min(340, W / 2 - 12), RX = cx + 8, RW = half - 8, LX = cx - half, LW = half - (R ? 14 : -half), many = sc.worlds.length > 1 && sc.worlds.filter(Boolean).length > 1, a = Math.min(1, (t - sc.t0 - 0.4) / 0.5);
+    if (a > 0) { c.globalAlpha = a;
+      if (many) { const n = sc.worlds.length, col = LW / n, cw = Math.min(70, Math.round(col - 14)), ch = Math.round(cw * 1.39), nt = G.bodyPx('note', 10); sc.worlds.forEach((q, i) => { const x = Math.round(LX + col * i + (col - cw) / 2), mx = x + cw / 2, y1 = y + 12; G.txt(c, i < n - 1 ? `World ${i + 1}` : `World ${i + 1} so far`, mx, y - 3, '#ffd23a', G.fitPx(c, `World ${i + 1} so far`, col - 4, nt), 'center', true);
+          if (!q) { fitTxt(c, 'Nobody stood out', mx, y1 + ch / 2, '#c8c0d0', nt, col - 6, 'center', false); return; } rays(c, mx, y1 + ch / 2, cw * 0.82, t + i, '255,140,90'); G.drawCard(c, mvpCard(q), x, y1, cw, ch, { time: t }); G.hit(x, y1, cw, ch, { info: mvpCard(q) });
+          fitTxt(c, mvpName(q), mx, y1 + ch + 10, '#fff', nt, col - 4, 'center'); fitTxt(c, q.dmg >= q.tank ? `${fmtN(q.dmg)} damage` : `${fmtN(q.tank)} tanked`, mx, y1 + ch + 23, q.dmg >= q.tank ? '#ffb0a0' : '#a8c8ff', nt, col - 4, 'center', false); }); }
+      else if (m) { const cw = 84, ch = 117, x = R ? LX : cx - 150, tx = x + cw + 16, tw = R ? cx - 10 - tx : W - tx - 10; rays(c, x + cw / 2, y + ch / 2, 78, t, '255,140,90'); G.drawCard(c, mvpCard(m), x, y, cw, ch, { time: t }); G.hit(x, y, cw, ch, { info: mvpCard(m) });
+        G.txt(c, 'MVP OF THE RUN', tx, y + 10, '#ffd23a', G.fitPx(c, 'MVP OF THE RUN', tw, 14, true), 'left', true, true); fitTxt(c, mvpName(m), tx, y + 31, '#fff', 15, tw);
+        for (const [i, s2, k2] of [[0, `Damage dealt  ${fmtN(m.dmg)}`, '#ffb0a0'], [1, `Damage tanked  ${fmtN(m.tank)}`, '#a8c8ff'], [2, `Fought in ${m.n || 0} battle${m.n === 1 ? '' : 's'}`, '#c8c0d0']]) G.txt(c, s2, tx, y + 52 + i * 16, k2, G.fitPx(c, s2, tw, B), 'left');
+        G.prose(c, 'It fought to the last. The rest of them... less so.', tx, y + 101, tw, { col: '#b0a6bc', h: 38 }); }
+      else G.txt(c, 'No one stood out. No one stood up, either.', R ? LX + LW / 2 : cx, y + 56, '#b0a6bc', G.fitPx(c, 'No one stood out. No one stood up, either.', LW, B), 'center');
+      if (R) G.Records.lossPanel(c, R, RX, y - 8, RW, 138, t);
+      if (sc.news && !sc.rang && t - sc.t0 > 0.9) { sc.rang = true; G.Sfx.play('tierup'); }
+      c.globalAlpha = 1; }
+    G.button(c, 'Try again', cx - 70, Math.max(288, y + 140), 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
   };
 
   // ---------- a stage cleared ----------
@@ -220,15 +229,15 @@
   // ---------- the Hall of Fame (a won run) ----------
   // one line after another ticks up, a drumroll while the army's cards shuffle, then the MVP steps out of the light
   G.hallOfFame = () => {
-    const s = RN.s || {}, st = s.stats || {}; s.over = true;
+    const s = RN.s || {}, st = s.stats || {}; s.over = true; const REC = settle(s, 'won');
     const rows = [
-      ['Time in the field', st.time || 0, fmtT],
-      ['Battles won', st.wins || 0, fmtN],
-      ['Gold earned', st.gold || 0, (v) => '$' + fmtN(v)],
-      ['Enemies slain', st.kills || 0, fmtN],
+      ['Time in the field', st.time || 0, fmtT, 'fast'],
+      ['Battles won', st.wins || 0, fmtN, 'wins'],
+      ['Gold earned', st.gold || 0, (v) => '$' + fmtN(v), 'gold'],
+      ['Enemies slain', st.kills || 0, fmtN, 'kills'],
       ['Units lost', st.lost || 0, fmtN],
-      ['Damage dealt', st.dmg || 0, fmtN],
-      ...(st.pets > 0 ? [['Dogs petted', st.pets, fmtN]] : []),
+      ['Damage dealt', st.dmg || 0, fmtN, 'dmg'],
+      ...(st.pets > 0 ? [['Dogs petted', st.pets, fmtN, 'pets']] : []),
     ], RH = rows.length > 6 ? 20.5 : 24;
     const mvps = G.runMVPs(), quip = G.quip('runWin');
     const fmtK = (v) => { v = Math.round(v || 0); return v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 1000 ? (v / 1000).toFixed(1) + 'k' : String(v); };
@@ -249,13 +258,14 @@
         const lx = cx - 290, lw = 250;
         G.panel(c, lx - 10, 88, lw + 20, 30 + rows.length * RH, '#1c1424', '#0c070e', '#6a5a2a');
         G.txt(c, 'THE CAMPAIGN', lx + lw / 2, 102, '#c8a860', 11, 'center', true);
-        rows.forEach(([label, v, fmt], i) => {
+        rows.forEach(([label, v, fmt, rk], i) => {
           const ts = T_ROWS + i * ROW; if (t < ts) return;
           const k = Math.min(1, (t - ts) / (ROW * 0.8)), shown = i === 0 ? v * k : Math.round(v * k);
           if (lastTick !== i && k < 1) { lastTick = i; G.Sfx.play('cashTick', { i }); }
           const y = 122 + i * RH;
           G.txt(c, label, lx, y, '#e8dcc0', 13, 'left');
           G.txt(c, fmt(shown), lx + lw, y, k >= 1 ? '#ffd23a' : '#fff', 14, 'right', true);
+          if (k >= 1 && REC && rk) { c.font = `700 14px ${G.FONT}`; const vw = c.measureText(fmt(v)).width; c.font = `700 13px ${G.FONT}`; const lb = c.measureText(label).width; G.Records.note(c, REC, rk, lx + lw - vw - 9, y + 0.5, 10, tNow, lw - vw - lb - 24); }
         });
         // the MVPs: one for each world, revealed left to right after a drumroll
         // (each world has a column of its own, and everything under its card is fitted into it: name in one or two lines, then damage, tanked, healed)

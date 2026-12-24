@@ -999,6 +999,11 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - The Balor fights in one flow: cleave, rising back-hand and whip crack chained, wings and feet with every blow, the whip winds round whom he grabs, Balor's Wrath with a real leap and landing.
 - Every Tier 3 dragon's card says just 'Dragon'.
 
+## v0.9.78
+- Three saves on the title screen, each with a run and personal records of its own (js/run.js slots; Save 1 is the save there always was). New Run over a kept run offers an empty save.
+- Personal records (js/records.js): settled once when a run ends (won, lost or given up). Shown on the fallen-camp screen and in the Hall of Fame (new records, or the best that still stands), and on the new Records page: the best of one run beside the run in progress, and the units that were MVP most often.
+- A world's MVP is a snapshot taken when its last boss falls: evolved, sold or merged later, it stays as it was (runend.js freeze). The fallen-camp screen shows the MVP of each world once a world is won.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -217,7 +217,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     if (!won && kind !== 'tutorial') { const left = RN.teamMax() - cost(), idle = s.hand.filter((cd) => cd.kind !== 'spell' && G.UNITS[cd.id] && (!RN.fieldable || RN.fieldable(cd)) && !placed.some((p) => p.card === cd) && RN.costIn(cd) <= left);
       if (idle.length) { res.greed = idle.map((cd) => G.unitName(G.UNITS[cd.id], cd.tier)); G.lastGreed = res.greed; } else G.lastGreed = null; }
     if (!fake) s.stats.kills += B.units.filter((u) => u.team === 1 && !u.alive).length;
-    if (G.runTally && kind !== 'tutorial' && !fake) G.runTally(B, won); // run-long damage / tanking per card (the MVP), our losses (js/runend.js)
+    if (G.runTally && kind !== 'tutorial' && !fake) G.runTally(B, won, kind); // run-long damage / tanking per card (the MVP), our losses (js/runend.js)
     if (ORC) ORC.onFinish(won);
     if (won) {
       res.lines = payLines(false, fake);

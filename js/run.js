@@ -92,14 +92,17 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
   alpha: { hill_giant: 0.7, forest_troll: 0.72, minotaur: 0.9, cyclops: 0.85, giant_ape: 0.85, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.2, spider_queen: 1.15 } };
 // ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
 G.Run = (() => {
-  const SAVE = 'warcamp_run_v1';
-  let MEM = null, warned = false;
+  // three saves side by side, each with a run of its own (and records of its own, js/records.js). The first keeps the key it always had.
+  // slot: the save chosen on the title screen · runSlot: the save RN.s belongs to, so a run set aside never lands in another's place
+  const SAVE = 'warcamp_run_v1', SLOTS = 3, SLOT = 'warcamp_slot', keyOf = (k) => (k > 1 ? `${SAVE}_${k}` : SAVE), MEM = {}, INFO = {};
+  let warned = false, slot = 1; try { const v = +localStorage.getItem(SLOT); if (v >= 1 && v <= SLOTS) slot = v | 0; } catch (e) { /* the first */ } let runSlot = slot;
   // relics that are no longer in the game: a saved run that owned one gets its price back, and wherever one was on offer
   // (a shop, a pack, an event) another stands in for it
   const GONE = { glassball: 20, caltrops: 14 };
   const dropGone = (d) => { for (const id in GONE) { if (!JSON.stringify(d).includes(`"${id}"`)) continue; const n = (d.relics || []).length; d.relics = (d.relics || []).filter((r) => r !== id); d.money = (d.money || 0) + GONE[id] * (n - d.relics.length);
       const L = Object.values(G.RELICS).filter((r) => (r.grade || 'plain') === 'plain' && !r.species && !r.from && !d.relics.includes(r.id)), sub = (L[(d.seed || 0) % (L.length || 1)] || { id: 'warhorn' }).id; d = JSON.parse(JSON.stringify(d).split(`"${id}"`).join(`"${sub}"`).split(`"rl_${id}"`).join(`"rl_${sub}"`)); } return d; };
-  const readSave = () => { let raw = null; try { raw = localStorage.getItem(SAVE); } catch (e) {} if (raw == null) raw = MEM; if (!raw) return null; try { return dropGone(JSON.parse(raw)); } catch (e) { return MEM && MEM !== raw ? JSON.parse(MEM) : null; } };
+  const rawSave = (k) => { let raw = null; try { raw = localStorage.getItem(keyOf(k)); } catch (e) {} return raw == null ? MEM[k] || null : raw; };
+  const readSave = (k = slot) => { const raw = rawSave(k), M = MEM[k]; if (!raw) return null; try { return dropGone(JSON.parse(raw)); } catch (e) { return M && M !== raw ? JSON.parse(M) : null; } };
   const saveFail = (e) => { console.error('Warcamp: could not write the save', e); if (warned) return; warned = true;
     if (G.toast) G.toast("This browser isn't letting Warcamp save, so this run only lasts until the page closes", '#ffb070'); };
   // JSON without reference loops (a loop would make every save fail); shared references are kept
@@ -115,23 +118,28 @@ G.Run = (() => {
   };
   const RN = {
     s: null,
-    fresh() {
+    slots: SLOTS, get slot() { return slot; }, get runSlot() { return runSlot; },
+    useSlot(k) { if (!(k >= 1 && k <= SLOTS)) return; slot = k; try { localStorage.setItem(SLOT, String(k)); } catch (e) { /* for this visit only */ } },
+    peek: (k = slot) => { try { const d = readSave(k); return d && d.started ? d : null; } catch (e) { return null; } }, // a save's run, to look at (not loaded)
+    fresh() { runSlot = slot;
       RN.s = { stage: 0, money: G.START_GOLD, hand: [], spells: [], relics: [], gems: [], map: null, node: 'start', visited: ['start'], shop: null, nShops: 0, stats: { wins: 0, kills: 0 }, seed: (Math.random() * 1e9) | 0, w4: 1, started: false };
       R = G.Art.rng(RN.s.seed);
     },
     // the run is written to localStorage after every step. The last good save is also kept in memory, so if the
     // browser blocks or loses storage, Main Menu -> Continue still works for this visit; the player is told once.
     save() { if (!RN.s) return; let raw; try { raw = JSON.stringify(RN.s); } catch (e) { raw = safeJSON(RN.s); console.error('Warcamp: the run had a loop in it; saved without it', e); }
-      MEM = raw; try { localStorage.setItem(SAVE, raw); } catch (e) { saveFail(e); } },
+      MEM[runSlot] = raw; try { localStorage.setItem(keyOf(runSlot), raw); } catch (e) { saveFail(e); } },
     // the player orders the hand (drag a card along the strip: units among units, spells among spells). A new card
     // drops in where the sort would put it (rarity, then species) among what's there, without disturbing the rest
     sortHand() { if (!RN.s) return; if (RN.s.hand) RN.s.hand.sort(G.cardOrder); if (RN.s.spells) RN.s.spells.sort(G.cardOrder); },
     insertCard(L, c) { const i = L.findIndex((o) => G.cardOrder(c, o) < 0); if (i < 0) L.push(c); else L.splice(i, 0, c); },
-    load() { try { const d = readSave(); if (d && d.started) { if (d.finalBoss === 'orcus') { d.finalBoss = 'miasmar'; d.plaguePhase = d.orcusPhase; d.plagueP1 = d.orcusP1; delete d.orcusPhase; delete d.orcusP1; } /* (a run from before v0.9.59) */ d.hand = (d.hand || []).filter((c) => G.UNITS[c.id]); d.spells = (d.spells || []).filter((c) => G.SPELLS[c.id]); if (d.shop) d.shop.slots = (d.shop.slots || []).filter((o) => o.item || (o.card && (G.UNITS[o.card.id] || G.SPELLS[o.card.id]))); RN.s = d; R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
-    hasSave() { try { const d = readSave(); return !!(d && d.started); } catch (e) { return false; } },
-    saveInfo() { try { const d = readSave(); if (!d || !d.started) return null; const st = d.stage || 0;
-      return { where: `${Math.floor(st / 3) + 1}-${(st % 3) + 1}`, units: (d.hand || []).filter((c) => c.kind !== 'spell').length, money: d.money || 0, over: !!(d.at && d.at.k === 'over') }; } catch (e) { return null; } },
-    clear() { MEM = null; try { localStorage.removeItem(SAVE); } catch (e) {} },
+    load() { try { const d = readSave(); if (d && d.started) { if (d.finalBoss === 'orcus') { d.finalBoss = 'miasmar'; d.plaguePhase = d.orcusPhase; d.plagueP1 = d.orcusP1; delete d.orcusPhase; delete d.orcusP1; } /* (a run from before v0.9.59) */ d.hand = (d.hand || []).filter((c) => G.UNITS[c.id]); d.spells = (d.spells || []).filter((c) => G.SPELLS[c.id]); if (d.shop) d.shop.slots = (d.shop.slots || []).filter((o) => o.item || (o.card && (G.UNITS[o.card.id] || G.SPELLS[o.card.id]))); RN.s = d; runSlot = slot; R = G.Art.rng(d.seed + d.stats.wins * 7 + d.visited.length); return true; } } catch (e) {} return false; },
+    hasSave(k = slot) { return !!RN.saveInfo(k); },
+    // what the title says about a save's run; null: none (asked every frame, so it is read again only when the save has changed)
+    saveInfo(k = slot) { const raw = rawSave(k), I = INFO[k]; if (!raw) return null; if (I && I.raw === raw) return I.v; let v = null;
+      try { const d = readSave(k), st = (d && d.stage) || 0; if (d && d.started) v = { where: `${Math.floor(st / 3) + 1}-${(st % 3) + 1}`, stage: st, units: (d.hand || []).filter((c) => c.kind !== 'spell').length, money: d.money || 0, time: (d.stats && d.stats.time) || 0, over: !!(d.at && d.at.k === 'over') }; } catch (e) { v = null; }
+      INFO[k] = { raw, v }; return v; },
+    clear() { delete MEM[slot]; try { localStorage.removeItem(keyOf(slot)); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
     // Loaded Dice: a chance-based event leans 25% your way. good: the chance of the outcome you want (x1.25, capped at 95%,
     // never lowered); bad: the chance of the one you don't (x0.75). Contests of skill (the arm wrestle) don't use this.
