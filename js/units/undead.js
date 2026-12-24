@@ -1229,7 +1229,7 @@
       if (u._phyl) return false; u._phyl = true;
       u.hp = u.maxhp * 0.35; u.stun = Math.max(u.stun || 0, 0.7); u.burn = 0; if (u.status) { u.status.poison = null; u.status.acid = null; }
       api.FX.ring(u.x, u.y, 34, '#c47aff'); api.FX.ring(u.x, u.y, 20, '#ffffff'); parts(api, 22, u.x, u.y - 10, '#e0a8ff', 0, 0, 40);
-      api.text(u.x, head(u) - 14, 'PHYLACTERY', '#e0a8ff', 1.3); api.S.play('roar'); return true;
+      api.text(u.x, head(u) - 14, 'PHYLACTERY', '#e0a8ff', 1.3); api.S.play('roar'); if (G.Rising) G.Rising.lich(api.B, u, u.stun); return true; // (seen to fall into its bones and rise from them while it is stunned: js/rising.js)
     } };
   PAS.u_ghostly = { onStart(api, u) { u.hover = true; u.alt = Math.max(u.alt || 0, 10); u.dodge = Math.max(u.dodge || 0, 0.2); if (u.def.ranged) u.drainDip = true; }, // (a ranged ghost must swoop into reach to feed: battle.js dipWant)
     onHit(api, u, t) { if (t && t.alive !== undefined) soulStream(api, u, t, u.def.id === 'spectre' ? { col: VIOLET, core: '#f4eeff' } : {}); } }; // every hit feeds: the victim's soul streams into its maw

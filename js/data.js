@@ -108,7 +108,7 @@ G.TAMEABLE = ['dire_wolves', 'forest_troll', 'young_drake', 'cyclops'];
 G.SPELLS = {
   heal:      { name: 'Healing Light',   rarity: 'common',   radius: 45, power: 25, kind: 'heal', desc: 'Heal allies in an area.' },
   lightning: { name: 'Lightning Strike',rarity: 'uncommon', radius: 24, power: 45, kind: 'dmg', ignite: 0.4, desc: 'A bolt from above. May ignite grass.' },
-  drums:     { name: 'War Drums',       rarity: 'uncommon', radius: 60, power: 0.4, kind: 'buff', desc: 'Allies in the circle +40% attack for 6s.' },
+  drums:     { name: 'War Drums',       rarity: 'uncommon', radius: 60, power: 0.4, kind: 'buff', desc: 'Allies in the circle deal 40% more damage, with blows and abilities alike, for 6s.' },
   fireball:  { name: 'Fireball',        rarity: 'rare',     radius: 34, power: 40, kind: 'dmg', ignite: 1, desc: 'Big explosion. Sets everything on fire.' },
   meteor:    { name: 'Meteor',          rarity: 'epic',     radius: 55, power: 100, kind: 'dmg', ignite: 1, crater: true, desc: 'Leaves a smoking crater.' },
 };
@@ -131,7 +131,7 @@ G.RELICS = {
   quartermaster: { name: 'Quartermaster', grade: 'greater', from: 'token', desc: 'Everything the merchants sell costs 25% less, rounded down.', icon: 'sack' },
   trophynail:  { name: 'Trophy Nail', grade: 'lesser', desc: '+$2 after every won battle.', icon: 'x_nail' },
   trophies:    { name: 'Trophy Rack', grade: 'greater', from: 'trophynail', desc: '+$4 after every won battle.', icon: 'r_skull' },
-  shovel:      { name: "Gravedigger's Shovel", desc: '+$1 for every enemy card you defeat in a won battle, up to $4. A whole squad counts as one card.', icon: 'x_shovel' },
+  shovel:      { name: "Gravedigger's Shovel", desc: '+$1 for every enemy card you defeat in a won battle, up to $3. A whole squad counts as one card.', icon: 'x_shovel' },
   loupe:       { name: "Jeweler's Loupe", grade: 'lesser', desc: 'Your gems sell for the full price a merchant would ask, not half of it.', icon: 'x_loupe' },
   medal:       { name: "Veteran's Medal", desc: '1 in 5 new units you buy at a merchant arrives a tier higher.', icon: 'x_medal' },
   bigpacks:    { name: 'Overstuffed Packs', desc: 'Packs show one extra card.', icon: 'pack' },

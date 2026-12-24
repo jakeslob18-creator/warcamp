@@ -32,6 +32,7 @@ G.SandboxScene = () => {
     st.recent = [it.id].concat(st.recent.filter((r) => r !== it.id)).slice(0, 12); st.rs = 0;
   } });
   const reset = () => { st.phase = 'setup'; st.paused = false; endT = 0; build(); };
+  const liveOf = (u) => { if (!u) return null; let i = liveInfo.get(u); if (!i) liveInfo.set(u, (i = Object.assign({ kind: 'unit' }, u.card, u.team ? { enemy: true } : {}, { live: u, liveB: B }))); return i; }; // (before the fight too: with its side's species and class bonuses)
   const liveInfo = new Map(), statusInfo = new Map(); let sidN = 0; // the details of each fighting unit / status icon (live stats, like a real battle)
   const fight = () => { if (!placed.some((p) => p.side === 0) || !placed.some((p) => p.side === 1)) { G.toast('Put units on both sides first', '#ffb070'); G.Sfx.play('deny'); return; } st.phase = 'fight'; build(); B.start(); G.Sfx.play('whoosh'); };
 
@@ -67,7 +68,7 @@ G.SandboxScene = () => {
       c.restore();
       if (st.phase === 'setup') {
         // placed groups: drag to move, tap to remove; hover/hold for details
-        for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; G.hit(sx - 16 * z, sy - 30 * z, 32 * z, 38 * z, { info: p.card, rclick: () => { placed = placed.filter((q) => q !== p); if (G.tip) G.tip.info = null; G.Sfx.play('sell'); build(); }, down: () => { drag = p; G.input.drag = { move: (mx, my) => { p.rm = my >= FH; const [wx, wy] = toWorld(mx, my), [px, py] = clampPos(wx, wy); p.x = px; p.y = py; p.side = sideOf(px); }, drop: (mx, my, moved) => { drag = null; p.rm = false; if (!moved || my >= FH) { placed = placed.filter((q) => q !== p); if (G.tip) G.tip.info = null; G.Sfx.play('sell'); } build(); } }; } }); } // (tap it, or drag it down off the field onto the cards below, to take it out)
+        for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; G.hit(sx - 16 * z, sy - 30 * z, 32 * z, 38 * z, { info: liveOf(B.units.find((u) => u.card === p.card)) || p.card, rclick: () => { placed = placed.filter((q) => q !== p); if (G.tip) G.tip.info = null; G.Sfx.play('sell'); build(); }, down: () => { drag = p; G.input.drag = { move: (mx, my) => { p.rm = my >= FH; const [wx, wy] = toWorld(mx, my), [px, py] = clampPos(wx, wy); p.x = px; p.y = py; p.side = sideOf(px); }, drop: (mx, my, moved) => { drag = null; p.rm = false; if (!moved || my >= FH) { placed = placed.filter((q) => q !== p); if (G.tip) G.tip.info = null; G.Sfx.play('sell'); } build(); } }; } }); } // (tap it, or drag it down off the field onto the cards below, to take it out)
         if (cam.z < 1.05) { G.txt(c, 'YOUR SIDE', 70, 30, '#9ac0ff', 10); G.txt(c, 'ENEMIES', G.W - 96, 30, '#ff9a9a', 10, 'right'); }
       }
       // header
@@ -76,7 +77,7 @@ G.SandboxScene = () => {
       if (st.phase === 'fight') { // every fighting unit (and its status icons) shows its live details on hover / hold, as in a real battle
         const z = cam.z;
         for (const u of B.units.filter((q) => q.alive && q.spr && q.gone !== 'lurk').sort((a, b) => a.y - b.y)) {
-          if (!u.card) continue; let info = liveInfo.get(u); if (!info) liveInfo.set(u, (info = Object.assign({ kind: 'unit' }, u.card, u.team ? { enemy: true } : {}, { live: u, liveB: B })));
+          if (!u.card) continue; const info = liveOf(u);
           const hgt = u.spr.h + 6, w = Math.max(16, Math.min(hgt * 0.95, u.rad * 2.4 + 10)), top = u.y - (u.alt || 0) - (u.z || 0) - hgt;
           const [sx, sy] = toScreen(u.x - w / 2, top), sh = Math.min(FH - sy, (hgt + 6) * z); if (sh > 0) G.hit(sx, sy, w * z, sh, { info, down: groundDown });
         }

@@ -1070,6 +1070,9 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - Whoever is swallowed (Purple Wurm, flytrap) is gone for good: no Undead trait, plague, Black Candle, relic, Miasmar's flock or First Light brings it back.
 - Voyages pay about a fifth less gold: pirates 21 + 4 a stage (was 26 + 5), merfolk 18 + 4 (22 + 5), dragon turtle 24 + 5 (30 + 6), sirens 13 + 2.4 (16 + 3), and fish, sunken chests and bottles 1-4 less.
 
+## v0.9.91
+Units' stats with their bonuses before the fight (species, class, relics, Elder's crown, blessings, a Support beside them), on the field and in the hand; Your Warband with a tray each for relics and gems; pack screen: description, flavor line, Skip under it all; packs empty with the last card; the lich and everyone else who is raised gets up properly; staff casters cast with the staff; Pit Fiend holds and swings his mace; small calm hideouts; plants fall tidily, gourds burst; casters always show their mana; Angels' healing no longer adds up; War Drums strengthen everything a unit deals; T3 skeletons eased; shovel at most $3
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -136,7 +136,7 @@ G.FX = function (B, R) {
         if (d.rag) {
           const done = G.Ragdoll.step(d.rag, dt, RAGEV); d.alt = d.rag.air;
           if (done) { L.splice(i, 1); const r = G.Ragdoll.bake(d.rag); if (d.hole) B.decals.push({ k: 'hole', part: 'back', x: d.x, y: d.y, col: d.hole });
-            if (r) B.decals.push({ k: 'dead', r, x: Math.round(d.rag.x0), y: Math.round(d.y), face: d.face });
+            if (r) B.decals.push({ k: 'dead', r, x: Math.round(d.rag.x0), y: Math.round(d.y), face: d.face, u: d.u });
             if (d.hole) B.decals.push({ k: 'hole', part: 'front', x: d.x, y: d.y, col: d.hole }); } // (the burrow's near lip over the corpse's root)
           continue;
         }
@@ -156,9 +156,9 @@ G.FX = function (B, R) {
           if (d.stain) { T.bleed(d.x, d.y, d.small ? 0.25 : 0.55, d.stain); T.bleed(hx, d.y + 1, d.small ? 0.15 : 0.35, d.stain); }
         }
         if (p >= 1) { L.splice(i, 1);
-          if (d.body === 'bones') B.decals.push({ k: 'dead', r: G.bonesOf(d.f, d.big), x: d.x, y: d.y, face: d.face });
+          if (d.body === 'bones') B.decals.push({ k: 'dead', r: G.bonesOf(d.f, d.big), x: d.x, y: d.y, face: d.face, u: d.u });
           else if (d.stk) { const r = G.StalkEyes.rest(d); B.decals.push({ k: 'dead', r, x: Math.round(d.x), y: Math.round(d.y), face: r.face }); }
-          else if (d.body !== 'spirit' && d.body !== 'construct') B.decals.push({ k: 'dead', r: G.restOf(d.f, d.body, d.sign, d.mat), x: d.x, y: d.y, face: d.face });
+          else if (d.body !== 'spirit' && d.body !== 'construct') B.decals.push({ k: 'dead', r: G.restOf(d.f, d.body, d.sign, d.mat), x: d.x, y: d.y, face: d.face, u: d.u });
         }
       }
     },
@@ -1101,11 +1101,11 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
     const hb = u.elder ? Math.max(G.headH(u.spr.walk[0]), u._crH || 0) * u.elderK + 2 : G.headH(u.spr.walk[0]), large = u.big || hb > 34;
     const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = skullOf(u);
-    const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, mH = u.manaMax ? (large ? 2 : 1) : 0;
+    const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, caster = u.manaMax > 0 && !u.summoned && /^(mage|summoner|support)$/.test(u.def.cls), mH = u.manaMax ? (large || caster ? 2 : 1) : 0;
     let top = Math.round(u.y - u.alt - u.z - hb - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)
     if (B.viewTop != null) top = Math.max(top, Math.ceil(B.viewTop) + 3 + rows * 10 + (boss === 'boss' ? 11 : boss ? 7 : 0));
     const crest = u.team === 0 && !u.summoned && ((u.card.tier || 1) >= 2 || u.def.rarity === 'mythic') ? 2 : 0; // silver+ bars wear a crest on top
-    if (u.hp < u.maxhp || boss || large) { // (large creatures always show theirs)
+    if (u.hp < u.maxhp || boss || large || caster) { // (large creatures always show theirs, and so do those who live by their mana: a Necromancer at the back is seldom hurt, and his next spell is what you watch for)
       const fw = Math.ceil(w * Math.max(0, u.hp) / u.maxhp);
       barFrame(ctx, u, x, top, w, hpH + (mH ? mH + 1 : 0), boss);
       ctx.fillStyle = u.team ? '#4a1418' : '#123a1c'; ctx.fillRect(x, top, w, hpH); // the lost part stays visible, dark

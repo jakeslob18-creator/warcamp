@@ -8,6 +8,8 @@
 //              (K.T and K.E are only there while it is built: in the returned function use the kit's own live helpers.)
 //   yard(K) -> the border of its forecourt: a surface K.YW x K.H whose RIGHT edge is the field's right edge (field x = K.YX0 + x), drawn before the hideout. What stands is WALL: bodies stop at it.
 //   set     -> how far the whole hideout is set back off the field, px (default 10: that much of its right side is out of sight)
+//   calm    -> how far the finished picture is quieted (quiet() below; default { flat: 0.45, sat: 0.84, land: 0.12 }). A hideout is the background of a fight: ONE idea, low (its top not over about y 85 of 272),
+//              no wall up the whole edge, a short plain border, few props, next to nothing moving. The beast before it is what the eye should go to (measured 24 Dec: about a sixth of the last 200 px).
 //   cw      -> the sprite's width (default 160). K.data is yours: put there in spr what live needs (glint points...).
 // K = the kit below plus { W, H, STYLE, SNOWY, E, T, CW, X0 (= W - CW + set), YW, YX0 (= W - YW), by (the opening's sill), WX (sprite x of the plain wall's edge, W - 52), id, data, S (after spr) }.
 //
@@ -37,6 +39,9 @@
 //            idol, candle, sceptre, pearls, ring, sack, ruby, sapphire, emerald, amethyst, diamond, ruby2, sapphire2 (small), chest, chestopen, coffer
 // LAND     landTops(S, STYLE, { amt }) snow / ash / moss on everything's upper edges (call it on each part before stamping); landFoot(S, STYLE, { x0, x1, y(x), n, seed }) tufts, drifts, shards at the foot
 //          ground(K, (P, x0, g, R) => {}) the default ground layer: the wall's shade, a worn path; then your own marks
+// QUIET    quiet(S, STYLE, { flat, sat, land }) flattens small contrasts, dulls the colours, draws them toward the land's; lay(S, q, o) = S.stamp of a big surface with little on it, much quicker
+//          court(K, { cx, rx, ry, ... }) the line of a small forecourt's border: { far, near (points { x, y, u, nx, ny }), A, B (the gateposts' feet), inside(x, y) > 0 in it }; footShade(g, run, dx) its shade on the ground;
+//          floor(K, g, C, fn) its floor: fn(x, y, d) -> rgb | null, d 0 at the border .. 1 in the middle, ragged at its rim
 // LIVE     each makes a (ctx, time) => {}: glints(pts, { every, col }), embers({ x, y, w, n, rise, cols, seed }), smoke({ x, y, n, rise, w, col, a, seed }), flames([[x, y, size], ...], pal),
 //          drips([[x, y, fall], ...], col), arc([[x0, y0, x1, y1], ...], { col, every }), pulse(x, y, r, 'r,g,b', a, speed) a stepped glow; many(...fns) runs them all
 (() => {
@@ -318,7 +323,21 @@
   const pulse = (x, y, r, col, a = 0.3, sp = 2) => { const im = once('g' + r + col, () => { const [c, g] = G.Art.canvas(r * 2, r * 2), im2 = g.createImageData(r * 2, r * 2), q = col.split(',').map(Number); for (let Y = 0; Y < r * 2; Y++) for (let X = 0; X < r * 2; X++) { const d = Math.hypot(X + 0.5 - r, Y + 0.5 - r) / r, v = d < 0.28 ? 1 : d < 0.52 ? 0.62 : d < 0.76 ? 0.33 : d < 1 ? 0.13 : 0, j = (Y * r * 2 + X) * 4; im2.data[j] = q[0]; im2.data[j + 1] = q[1]; im2.data[j + 2] = q[2]; im2.data[j + 3] = v * 255; } g.putImageData(im2, 0, 0); return c; });
     return (ctx, t) => { const op = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * (0.86 + 0.14 * Math.sin(t * sp * 3 + x)); ctx.drawImage(im, (x - r) | 0, (y - r) | 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = op; }; };
 
-  const kit = { WALL, LOOSE, HOLE, INK, clamp, rng, RGB, mixc, hsh, vn, mat, at, METAL, surf, rockEdge, rockFace, masonry, crack, archShape, arch, hole, tower, band, merlons, buttress, slit, block, rubble, scree, beam, banner, bone, skull, BONE, COINS, coin, stack, stacks, ingots, ITEMS, IPAL, item, hoard, spill, ice, murk, landTops, landFoot, ground, once, many, glints, embers, smoke, flames, drips, arc, pulse };
+  // ---------------------------------------------------------------- quiet: what stands behind a fight must not shout
+  const LANDC = { lush: '#53743e', snow: '#b2c2d2', ash: '#5c4e44', cobble: '#4e5656', ice: '#80a6be', magma: '#50342c', hell: '#663228', styx: '#443850', throne: '#4c2a2a' };
+  function quiet(S, STYLE, o = {}) { const { w, h, d, m } = S, flat = o.flat === undefined ? 0.45 : o.flat, sat = o.sat === undefined ? 0.84 : o.sat, ld = o.land === undefined ? 0.12 : o.land, L = RGB(LANDC[STYLE] || '#5a5650'), src = d.slice(), lu = new Float32Array(w * h); for (let i = 0; i < lu.length; i++) if (m[i]) lu[i] = src[i * 4] * 0.3 + src[i * 4 + 1] * 0.59 + src[i * 4 + 2] * 0.11;
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { if (!m[i]) continue; const l = lu[i], y1 = Math.min(h - 1, y + 2), x1 = Math.min(w - 1, x + 2); let r = 0, g = 0, b = 0, n = 0; for (let Y = Math.max(0, y - 2); Y <= y1; Y++) for (let X = Math.max(0, x - 2), j = Y * w + X; X <= x1; X++, j++) if (m[j] && lu[j] - l < 44 && l - lu[j] < 44) { r += src[j * 4]; g += src[j * 4 + 1]; b += src[j * 4 + 2]; n++; } // (only toward pixels like it: edges stay crisp)
+      const k = i * 4; r = src[k] + (r / n - src[k]) * flat; g = src[k + 1] + (g / n - src[k + 1]) * flat; b = src[k + 2] + (b / n - src[k + 2]) * flat; const v = r * 0.3 + g * 0.59 + b * 0.11; d[k] = (v + (r - v) * sat) * (1 - ld) + L[0] * ld; d[k + 1] = (v + (g - v) * sat) * (1 - ld) + L[1] * ld; d[k + 2] = (v + (b - v) * sat) * (1 - ld) + L[2] * ld; }
+    if (S.sf) quiet(S.sf, STYLE, Object.assign({}, o, { flat: 0 })); return S; }
+  const lay = (S, q, o) => { const w = q.w, m = q.m; let x0 = w, y0 = q.h, x1 = -1, y1 = -1; for (let y = 0, i = 0; y < q.h; y++) for (let x = 0; x < w; x++, i++) if (m[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } if (x1 < 0) return; const c = surf(x1 - x0 + 1, y1 - y0 + 1); for (let y = 0; y < c.h; y++) { const i = (y + y0) * w + x0; c.m.set(m.subarray(i, i + c.w), y * c.w); c.d.set(q.d.subarray(i * 4, (i + c.w) * 4), y * c.w * 4); } c.sf = null; S.stamp(c, x0, y0, o); if (q.sf) S.soft((z) => z.stamp(q.sf, 0, 0, { line: false })); };
+  // the border of a small forecourt (in yard coordinates, field x - K.YX0): an even oval from the set piece's left foot out round the way in and off the field's edge; open at its left end, where the beast comes and goes
+  function court(K, o = {}) { const { by } = K, cx = o.cx || 136, cy = by + (o.cy || 13), rx = o.rx || 74, ry = o.ry || 23, a0 = o.a0 === undefined ? -0.92 : o.a0, a1 = o.a1 || 2.5, g0 = by + 1, g1 = by + 22, far = [], near = []; let u = 0, px = 0, py = 0;
+    for (let i = 0; i <= 420; i++) { const a = a0 + (a1 - a0) * i / 420, x = cx - rx * Math.cos(a), y = cy + ry * Math.sin(a); if (i) u += Math.hypot(x - px, y - py); px = x; py = y; const l = Math.hypot(Math.cos(a) / rx, Math.sin(a) / ry), p = { x, y, u, nx: -Math.cos(a) / rx / l, ny: Math.sin(a) / ry / l }; if (y < g0 && a < 0) far.push(p); else if (y > g1 || a > 1) near.push(p); }
+    return { far, near, A: far[far.length - 1], B: near[0], cx, cy, rx, ry, len: u, inside: (x, y) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry), foot: (x) => cy + ry * Math.sqrt(Math.max(0, 1 - Math.pow((x - cx) / rx, 2))) }; }
+  const footShade = (g, run, dx) => { g.fillStyle = '#000000'; for (const [dy, a] of [[1, 0.26], [2, 0.16], [3, 0.09]]) { g.globalAlpha = a; let lx = -999; for (const p of run) { const X = Math.round(p.x + 1); if (X === lx) continue; lx = X; g.fillRect(X + dx, Math.round(p.y) + dy + 1, 1, 1); } } g.globalAlpha = 1; };
+  const floor = (K, g, C, fn, rag = 0.36) => { const ox = 240 - K.YW, L = RGB(LANDC[K.STYLE] || '#5a5650'); for (let y = Math.floor(C.cy - C.ry - 4); y < Math.min(K.H, C.cy + C.ry + 5); y++) for (let x = Math.floor(C.cx - C.rx - 26); x < K.YW; x++) { const way = x < C.cx - C.rx + 26 ? 0.46 * Math.exp(-Math.pow(Math.max(0, C.cx - C.rx + 12 - x) / 15, 2) - Math.pow((y - K.by - 11) / 7.5, 4)) : 0, b = Math.max(C.inside(x, y), way), d = b + (vn(x / 6, y / 3, 26) - 0.5) * Math.min(rag, 0.1 + b), h = hsh(x, y, 4); if (b < 0.02 || d < 0.05 || (d < 0.14 && h > 0.35)) continue; const c = fn(x, y, d); if (!c) continue; const q = mixc(c, L, 0.2); g.fillStyle = `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0})`; g.fillRect(x + ox, y, 1, 1); } };
+
+  const kit = { quiet, lay, court, footShade, floor, WALL, LOOSE, HOLE, INK, clamp, rng, RGB, mixc, hsh, vn, mat, at, METAL, surf, rockEdge, rockFace, masonry, crack, archShape, arch, hole, tower, band, merlons, buttress, slit, block, rubble, scree, beam, banner, bone, skull, BONE, COINS, coin, stack, stacks, ingots, ITEMS, IPAL, item, hoard, spill, ice, murk, landTops, landFoot, ground, once, many, glints, embers, smoke, flames, drips, arc, pulse };
 
   // ================================================================ the registry
   const REG = {}, DONE = new Map();
@@ -327,18 +346,19 @@
     const p = REG[id], { W, H, STYLE } = E, key = `${id}:${STYLE}:${W}x${H}`; let D = DONE.get(key);
     if (!D) { // painted once per beast, land and field size (the last few are kept)
       const CW = p.cw || 160, set = p.set == null ? 10 : p.set, YW = 190, K = Object.assign(Object.create(kit), { W, H, STYLE, SNOWY: STYLE === 'snow' || STYLE === 'ice', E, T, id, CW, YW, YX0: W - YW, X0: W - CW + set, WX: CW - 52, by: Math.round(146 * H / 272) + 30, data: {} });
-      const s = p.spr(K); let c = s; if (s.bake) { K.S = s; c = s.bake(); }
+      const calm = p.calm || {}, s = p.spr(K); let c = s; if (s.bake) { K.S = s; quiet(s, STYLE, calm); c = s.bake(); }
       const m = s.m, e = (K.edge = new Int16Array(H + 1).fill(CW)); if (m) for (let y = 0; y < H; y++) for (let x = 0; x < CW; x++) if (m[y * CW + x] === WALL) { e[y] = x; break; } e[H] = e[H - 1]; // where bodies stop: the wall's first pixel in each row
-      let yd = null, ye = null; if (p.yard) { const q = p.yard(K); ye = new Int16Array(H + 1).fill(YW); let far = YW; for (let y = 0; y < H; y++) for (let x = 0; x < YW; x++) if (q.m[y * YW + x]) { far = Math.min(far, x); if (q.m[y * YW + x] === WALL) { ye[y] = x; break; } } yd = { c: q.bake(), far }; }
-      const bk = p.back ? p.back(K) : ground(K), live = p.live ? p.live(K) : null; K.T = K.E = K.S = null; D = { c, bk, live, e, CW, by: K.by, X0: K.X0, yd, ye, YX0: K.YX0 };
+      let top = H, low = 0, yd = null, ye = null; if (m) for (let y = 0; y < H; y++) for (let x = 0; x < CW; x++) if (m[y * CW + x]) { top = Math.min(top, y); low = Math.max(low, y); break; }
+       if (p.yard) { const q = p.yard(K); ye = new Int16Array(H + 1).fill(YW); let far = YW; for (let y = 0; y < H; y++) for (let x = 0; x < YW; x++) if (q.m[y * YW + x]) { far = Math.min(far, x); if (q.m[y * YW + x] === WALL) { ye[y] = x; break; } } quiet(q, STYLE, calm); yd = { c: q.bake(), far }; for (let y = 0; y < H; y++) for (let x = 0; x < YW; x++) if (q.m[y * YW + x]) { low = Math.max(low, y); top = Math.min(top, y); break; } }
+      const bk = p.back ? p.back(K) : ground(K), live = p.live ? p.live(K) : null; K.T = K.E = K.S = null; D = { c, bk, live, e, CW, top: m ? top : K.by - 128, low: m ? low : K.by + 56, by: K.by, X0: K.X0, yd, ye, YX0: K.YX0 };
       // where the living stop, at every depth: the wall, the hideout's own front, and the border of its yard with the gate shut (the beast is out; nobody else goes in)
       const b = []; for (let y = 0; y <= H; y++) b.push(Math.min(W - 1, K.X0 + e[y])); if (ye) { let y0 = -1, y1 = -1; for (let y = 0; y <= H; y++) if (ye[y] < K.YW) { if (y0 < 0) y0 = y; y1 = y; } for (let y = y0, a = y0; y0 >= 0 && y <= y1; y++) { if (ye[y] < K.YW) { for (let q = a + 1; q < y; q++) b[q] = Math.min(b[q], K.YX0 + ye[a] + (ye[y] - ye[a]) * (q - a) / (y - a)); a = y; b[y] = Math.min(b[y], K.YX0 + ye[y]); } } }
       D.base = b.map((v, y) => { let m = v; for (let q = Math.max(0, y - 4); q <= Math.min(H, y + 4); q++) m = Math.min(m, b[q]); return m; });
       if (DONE.size > 5) DONE.delete(DONE.keys().next().value); DONE.set(key, D); }
-    const { c, bk, live, e, by, X0, yd, ye, YX0 } = D, far = Math.min(X0, yd ? YX0 + yd.far : W), ex = (y) => { const q = clamp(Math.round(y), 0, H); return Math.min(W - 1, X0 + e[q], ye ? YX0 + ye[q] : W); };
+    const { c, bk, live, e, top, low, X0, yd, ye, YX0 } = D, far = Math.min(X0, yd ? YX0 + yd.far : W), ex = (y) => { const q = clamp(Math.round(y), 0, H); return Math.min(W - 1, X0 + e[q], ye ? YX0 + ye[q] : W); };
     // nothing grows inside the stone, on the hoard or before it
-    const off = (o, pad, tall) => o.x + pad >= ex(o.y) || o.x + pad >= ex(o.y - 6) || (o.x > far - 6 - pad && o.y > by - 128 && o.y < by + (yd ? 56 : 16) + tall);
-    T.decor = T.decor.filter((o) => !off(o, 6, 20)); T.trees = T.trees.filter((t) => !off(t, 12, 40));
+    const off = (o, pad, tall) => o.x + pad >= ex(o.y) || o.x + pad >= ex(o.y - 6) || (o.x > far - 6 - pad && o.y > top - 2 && o.y < low + tall);
+    T.decor = T.decor.filter((o) => !off(o, 6, 20)); T.trees = T.trees.filter((t) => !off(t, 12, 48));
     const solids = []; for (let y = 0; y < H; y += 8) { let x0 = W; for (let q = y; q < y + 8; q += 2) x0 = Math.min(x0, ex(q)); solids.push({ x0, x1: W + 40, h: 400, side: -1, y0: y, y1: y + 8 }); }
     const pieces = [{ y: 0, draw: (ctx) => ctx.drawImage(c, X0, 0) }]; if (live) pieces.push({ y: 1, draw: (ctx, time) => live(ctx, time) }); if (yd) pieces.push({ y: 2, draw: (ctx) => ctx.drawImage(yd.c, YX0, 0) });
     return { pieces, back: (ctx) => ctx.drawImage(bk, W - bk.width, 0), solids, clear: null, wallX: W - 52, baseAt: () => (y) => D.base[clamp(Math.round(y), 0, H)] };
@@ -349,13 +369,12 @@
   G.Lairs = { has, build, register, spot, kit };
 
   // ================================================================ THE RED DRAGON: the great hall of a castle it took
-  // scorched red-brown stone: a round tower half fallen, the hall's gable and great arch broken open to the sky, and in the
-  // dark behind it the hoard, heaped high and pouring out over the sill; burnt rafters, a burnt banner, embers and smoke
-  // its border: a curtain wall swinging out round the forecourt, extruded from its line on the ground (slices from far to near, each a face and a top), burnt and
-  // broken down to its lower courses here and there, iron pikes on it bent and half melted; one way out, between two gateposts
-  const RED = () => { const o = { dk: '#1a0812', lt: '#ffd9a6' }; return { A: mat('#8c4c3a', o), B: mat('#7a4040', o), C: mat('#a0663f', o), D: mat('#623434', o), IRON: mat('#4c4652', { dk: '#0c080e', lt: '#e8dce0' }) }; };
-  const RINGC = 110, RINGX = 88, ringAt = (by, a) => [RINGC - RINGX * Math.cos(a), by + 14 - (a > 0 ? 25 : 35) * Math.sin(a)]; // a: 0 the leftmost point, > 0 the far run back to the tower, < 0 the near run to the wall below the arch
-  const RINGA = [1.03, 0.66, -0.4, -2.03]; // tower, far gatepost, near gatepost, plain wall
+  // scorched red-brown stone: a great arch in what still stands of the hall, the stump of its tower beside it, and in the arch's shade the hoard
+  // its border: a low curtain wall swinging out round the forecourt, extruded from its line on the ground (slices from far to near, each a face and a top), burnt and
+  // broken down to its lower courses; one way out, between two gateposts
+  const RED = () => { const o = { dk: '#1a0812', lt: '#ffd9a6' }; return { A: mat('#8c4c3a', o), B: mat('#7a4040', o), C: mat('#a0663f', o), D: mat('#623434', o) }; };
+  const RINGC = 136, RINGX = 74, ringAt = (by, a) => [RINGC - RINGX * Math.cos(a), by + 13 - 23 * Math.sin(a)]; // a: 0 the leftmost point, > 0 the far run back to the hall, < 0 the near run, off the field's edge
+  const RINGA = [0.95, 0.6, -0.44, -2.45]; // hall, far gatepost, near gatepost, the field's edge
   function ringWall(S, by, M, a0, a1, courses, light) { // courses(s, x) -> how many courses still stand there
     const w = S.w, foot = new Float32Array(w * S.h).fill(-1), dist = new Float32Array(w * S.h).fill(9), CH = 4; let s = 0, px = null; const N = Math.ceil(Math.abs(a1 - a0) * 170);
     for (let i = 0; i <= N; i++) { const [x, y] = ringAt(by, a0 + (a1 - a0) * i / N); if (px) s += Math.hypot(x - px[0], (y - px[1]) * 1.3); px = [x, y];
@@ -365,101 +384,37 @@
       for (let z = 0; z < h; z++) { const c = Math.floor(z / CH), lz = z % CH, [k, lu] = cell(u, c), r = hsh(k, c, 11), m = r < 0.5 ? M.A : r < 0.72 ? M.B : r < 0.88 ? M.C : M.D; let v = 3.5 + l + (hsh(k, c, 12) - 0.5) * 1.5 + (vn(u / 11, z / 9, 5) - 0.6) * 2.2 - Math.max(0, vn(u / 6, z / 14, 23) - 0.52) * 7 - (z < 2 ? 0.9 : 0); if (lz === 0 || lu < 1) v = 1.2 + l * 0.4; else { if (lz === 3) v += 1.1; if (lu < 2) v += 0.6; if (hsh(x, y - z, 6) < 0.07) v -= 1; } S.put(x, y - z, at(m, v), WALL); }
       const [k, lu] = cell(u, n); S.put(x, y - h, at(hsh(k, n, 11) < 0.7 ? M.A : M.C, 6.1 - Math.max(0, vn(u / 6, 1, 23) - 0.6) * 5 + l * 0.6 + (hsh(k, n, 8) - 0.5) * 1.4 - (lu < 1 ? 2.4 : 0) + (hsh(x, y, 9) < 0.1 ? -1 : 0) + (foot[(y - 1) * w + x] < 0 ? 0.8 : 0)), WALL); }
     return foot; }
-  function ironPike(S, M, x, y, h, kind, seed) { // straight | bent over | melted (drooping, its end still hot) | stump
-    const I = M.IRON, hot = [[255, 226, 130], [255, 150, 46], [206, 66, 26]], dir = hsh(seed, 1, 4) < 0.5 ? -1 : 1, P = []; let X = 0, Y = 0, a = kind === 'straight' ? (hsh(seed, 2, 4) - 0.5) * 0.24 : dir * 0.12;
-    const L = kind === 'stump' ? 3 : kind === 'melted' ? h + 5 : h; for (let i = 0; i < L; i++) { P.push([X, Y]); X += Math.sin(a); Y -= Math.cos(a); if (kind === 'bent' && i > h * 0.35) a += dir * 0.17; if (kind === 'melted' && i > h * 0.3) a += dir * 0.32 * (Math.abs(a) < 2.9 ? 1 : 0); }
-    S.on(x - 12, y - h - 5, 25, h + 9, (q) => { const ox = 12, oy = h + 5; P.forEach(([u, v], i) => { const t = L - i, c = kind === 'melted' && t <= 4 ? hot[t <= 1 ? 1 : t <= 3 ? 2 : 2] : null; q.put(ox + u, oy + v, c && t <= 2 ? hot[1] : at(I, 5.6 - (i % 3 === 0 ? 0.6 : 0)), LOOSE); if (Math.abs(a) < 2 || i < L * 0.6) q.put(ox + u + 1, oy + v, c || at(I, 2.4), LOOSE); });
-      const e = P[P.length - 1], ex = ox + e[0], ey = oy + e[1]; if (kind === 'straight') q.map(['.7..', '.75.', '7763', '7653', '.53.'], Math.round(ex) - 1, Math.round(ey) - 5, { 3: at(I, 2.6), 5: at(I, 4.6), 6: at(I, 6), 7: at(I, 7.6) }, false, LOOSE); // its leaf-shaped head
-      if (kind === 'bent') { const ux = Math.sin(a), uy = -Math.cos(a); for (let t = 0; t < 5; t++) { q.put(ex + ux * t, ey + uy * t, at(I, 7), LOOSE); if (t < 3) { q.put(ex + ux * t + uy, ey + uy * t - ux, at(I, 6), LOOSE); q.put(ex + ux * t - uy, ey + uy * t + ux, at(I, 3), LOOSE); } } }
-      if (kind === 'melted') { q.ell(ex + 0.5, ey + 0.5, 1.6, 1.8, (xx, yy) => hot[yy <= ey ? 1 : 0], LOOSE); q.put(ex, ey + 3, hot[2], LOOSE); }
-      if (kind === 'stump') { q.put(ox, oy - 3, hot[1], LOOSE); q.put(ox + 1, oy - 3, hot[2], LOOSE); } }, { line: [18, 9, 14], cast: 0 }); }
-
   register('red_dragon', {
+    calm: { flat: 0.55, sat: 0.74, land: 0.16 },
     spr(K) {
-      const { H, CW, STYLE, by, mat, vn, hsh, at, surf } = K, S = surf(CW, H), o = { dk: '#1a0812', lt: '#ffd9a6' };
-      const A = mat('#8c4c3a', o), B = mat('#7a4040', o), C = mat('#a0663f', o), D = mat('#623434', o), mats = [[A, 0.55], [B, 0.2], [C, 0.13], [D, 0.12]], glow = [[255, 226, 120], [255, 160, 50], [224, 84, 26], [120, 30, 18]];
-      // ---- the castle's outer wall behind, the whole height of the field, its end broken along the joints
-      const far = surf(CW, H), jag = (q) => 107 + (vn(q / 17, 1, 5) - 0.45) * 9 + (hsh(Math.floor(q / 6), 2, 5) - 0.5) * 3;
-      K.masonry(far, { box: [90, 0, CW, H], in: (p, q) => p > jag(q), whole: true, mats: [[B, 0.5], [A, 0.22], [D, 0.28]], ch: [6, 8], bw: [9, 17], seed: 12, chip: 0.4, miss: 0.035, light: (x, y) => -1 - (x > 140 ? 0.5 : 0) - Math.max(0, vn(x / 7, y / 26, 31) - 0.55) * 5 });
-      K.band(far, 100, CW, by - 141, 4, B, () => -0.3);
-      const pt = by + 31; for (let y = by - 4; y < pt; y++) for (let x = 0; x < CW; x++) far.clr(x, y); // the forecourt before the arch, its flags cracked; then the outer wall again, nearer to us, with what is left of its merlons (laid on last)
-      K.masonry(far, { box: [90, by - 4, CW, pt], in: (p, q) => p > jag(q) - 7, whole: true, mats: [[B, 0.45], [D, 0.3], [A, 0.25]], ch: [4, 5], bw: [11, 19], seed: 22, chip: 0.5, light: (x, y) => 0.5 + (y > pt - 5 ? -1.6 : 0) });
-      K.band(far, 100, CW, by + 84, 4, B, () => -0.3);
-      K.slit(far, 137, by - 160, 11, glow); K.slit(far, 134, by + 48, 11, glow);
-      K.crack(far, 121, by + 38, 30, { seed: 8, a: 1.9 }); K.crack(far, 146, by - 150, 26, { seed: 5 });
-      const front = surf(CW, H); for (let y = pt; y < H; y++) for (let x = 0; x < CW; x++) if (far.is(x, y)) { front.put(x, y, far.get(x, y)); far.clr(x, y); }
-      K.band(front, 96, CW, pt, 3, C, (x) => 0.4 - (x > 140 ? 0.6 : 0)); K.merlons(front, { x0: 111, x1: CW + 9, y: pt - 1, w: 12, gap: 8, h: 10, mats: [[A, 0.6], [C, 0.4]], mat: A, gone: [1], seed: 4 }); K.landTops(front, STYLE);
-      K.landTops(far, STYLE); S.stamp(far);
-      // ---- the hall's front: a gable, broken open above the arch
-      const hall = surf(CW, H), arc = K.archShape({ cx: 101, sill: by + 3, hw: 26, spring: by - 42 }), gab = (x) => by - 86 - Math.max(0, 40 - Math.abs(x - 106)) * 0.85, notch = (x, y) => { const c = 113 + (y - (by - 70)) * 0.05, hw = 5 + Math.max(0, by - 72 - y) * 0.34 + (vn(y / 4, 1, 9) - 0.5) * 4; return y < by - 58 && Math.abs(x - c) < hw; };
-      const soot = (x, y) => -clampf(1 - (Math.max(arc.d(x, y), 0) + (y > by - 60 ? 8 : 0) + (vn(x / 6, y / 14, 21) - 0.3) * 16) / 22) * 2.6 + 0.35 - (x > 149 ? 0.7 : 0);
-      K.hole(hall, { box: [70, by - 124, 134, by + 4], in: (x, y) => arc.d(x, y) < 1 || (y < by - 58 && x > 90 && x < 133 && y > gab(x) + 6), cols: [[52, 20, 18], [38, 14, 16], [28, 9, 13], [20, 6, 10], [15, 5, 8]], mat: B, reveal: 5, step: 5, glow: (x, y) => (y > by - 34 ? 1.4 : -0.6) });
-      // inside: two pillars and a far window, dim, lit from below by the hoard
-      for (const [px, w] of [[84, 6], [113, 7]]) for (let y = by - 66; y < by; y++) for (let x = px; x < px + w; x++) if (hall.is(x, y) === 3 && arc.d(x, y) < -5) hall.put(x, y, at(D, (x === px ? 1.9 : x > px + w - 3 ? 0.4 : 1.2) + Math.max(0, (y - by + 44) / 26) + (y % 9 === 0 ? -0.9 : 0)), 3);
-      for (const [x0, y0, x1, y1] of [[92, by - 96, 124, by - 82], [104, by - 108, 121, by - 74]]) for (let i = 0; i <= 40; i++) { const x = Math.round(x0 + (x1 - x0) * i / 40), y = Math.round(y0 + (y1 - y0) * i / 40); if (hall.is(x, y) === 3) { hall.put(x, y, [84, 48, 42], 3); if (hall.is(x, y + 1) === 3) hall.put(x, y + 1, [40, 18, 18], 3); if (hsh(x, y, 4) < 0.16) hall.put(x, y, [255, 130, 40], 3); } } // charred rafters
-      K.masonry(hall, { box: [58, by - 124, CW, by + 4], in: (p, q) => q > gab(p) && arc.d(p, q) > 3 && !notch(p, q), whole: (p, q) => q < by - 48 && Math.abs(p - 112) < 26, clip: (x, y) => arc.d(x, y) >= 0, mats, ch: [6, 7], bw: [8, 15], seed: 3, chip: 0.34, miss: 0.012, light: soot });
-      K.arch(hall, { shape: arc, t: 8, n: 5, gone: [[0, 5], [1, 4], [1, 3]], mat: C, seed: 6, light: (x, y) => soot(x, y) * 0.55 });
-      // coping along the gable's slopes, a round window, a moulding under the eaves
-      for (let x = 58; x < CW; x++) { const y = Math.round(gab(x)); for (let t = 0; t < 4; t++) if (hall.is(x, y + 1) === 1 && !notch(x, y + 3)) hall.put(x, y - 1 + t, at(C, (t === 0 ? 6.4 : t === 3 ? 2 : 4.8) + (x % 8 === 0 ? -2 : 0) - (x > 108 ? 0.8 : 0)), 1); }
-      K.buttress(hall, { x: 136, w: 13, top: by - 80, bot: by + 4, mats: [[A, 0.7], [C, 0.3]], mat: A, light: (x, y) => soot(x, y) * 0.4 });
-      K.crack(hall, 92, by - 92, 20, { seed: 14, a: 2 }); K.crack(hall, 128, by - 78, 26, { seed: 3, a: 1.2 }); K.crack(hall, 140, by - 40, 22, { seed: 17, a: 1.7 });
-      for (const [cx, cy] of [[127, by - 58], [70, by - 66]]) for (let k = 0; k < 3; k++) for (let s = 0; s < 12; s++) { hall.tone(cx + k * 3 + s * 0.45, cy + s + k, -0.6); hall.tone(cx + k * 3 + s * 0.45 + 1, cy + s + k, 0.32); } // claw marks
-      K.landTops(hall, STYLE);
-      for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) { const r = Math.hypot(x, y), X = 82 + x, Y = by - 90 + y, a = Math.floor((Math.atan2(y, x) + Math.PI) / (Math.PI / 4)) % 8; if (r > 8.3) continue; // a rose window, half its panes gone, fire behind it
-        if (r > 5.6) hall.put(X, Y, at(C, 4.7 + (x + y < -3 ? 1.5 : x + y > 3 ? -1.5 : 0) + (a % 2 ? -0.6 : 0.4) - (r > 7.6 ? 2.4 : 0)), 1); else if (x === 0 || y === 0 || Math.abs(x) === Math.abs(y) && r > 2.4 || r < 1.6) hall.put(X, Y, at(C, 3.4 - (y > 0 ? 0.6 : 0)), 3); else hall.put(X, Y, a === 2 || a === 5 || a === 7 ? [22, 8, 12] : glow[clampi(1 + Math.floor((2 - y) / 2.2), 0, 3)], 3); }
-      S.stamp(hall, 0, 0, { cast: 5 });
-      // ---- the tower, its field side fallen in: we look over the broken rim at the far wall's inside
-      const tw = surf(CW, H), tcx = 48, tr = 18, topY = by - 121, brk = (p) => (p > 3 ? topY + (p > 11 && p < 15.5 ? 7 : 0) : topY + 9 + Math.min(36, (4 - p) * 2.7) + (vn(p / 4, 1, 8) - 0.5) * 9);
-      const tl = (x, y) => -Math.max(0, vn(x / 6, y / 20, 17) - 0.5) * 4 - (y > by - 6 ? 0.8 : 0), Tw = K.tower(tw, { cx: tcx, r: tr, foot: by - 1, brk, whole: (p) => p < 3, back: (p) => topY + (p > 0 ? 4 : 6) + (vn(p / 5, 4, 3) - 0.5) * 7 + Math.max(0, -p - 4) * 1.5, backLight: (x, y) => (Math.hypot(x - 57, (y - (by - 102)) * 1.2) < 13 ? 1.6 : 0) - clampf((y - topY - 6) / 30) * 0.9, flare: 4, fh: 18, mats, ch: [6, 7], bw: [7, 12], seed: 9, chip: 0.35, miss: 0.02, light: tl });
-      const ring = (z) => (x) => Tw.at(Math.asin(clampf((x + 0.5 - tcx) / tr, -1, 1)) * tr, by - z)[1], cl = (x) => { const v = Tw.map(x, by - 40); return v ? v[2] : -2; };
-      K.band(tw, tcx - tr, tcx + tr, ring(20), 3, C, cl); K.band(tw, tcx + 4, tcx + tr, ring(106), 3, C, cl); for (let x = tcx + 5; x < tcx + tr; x += 4) for (let t = 0; t < 3; t++) { tw.tone(x, ring(102)(x) + t, -0.6); tw.tone(x + 1, ring(102)(x) + t, 0.2); } // corbels under the parapet
-      K.slit(tw, tcx + 9, by - 91, 9, glow); K.slit(tw, tcx - 9, by - 44, 9, glow); K.crack(tw, tcx - 3, by - 82, 22, { seed: 21, a: 1.4 }); K.crack(tw, tcx - 8, by - 24, 18, { seed: 4, a: 1.9 });
-      K.landTops(tw, STYLE); S.stamp(tw, 0, 0, { cast: 6 });
-      K.beam(S, tcx - 8, by - 91, tcx + 15, by - 101, 4, { char: 1, seed: 3, hot: 0.09 });
-      K.banner(S, tcx - 6, by - 73, 13, 40, { col: '#a01a16', burnt: 0.62, seed: 5, mark: ['...#...', '.#.#.#.', '##.#.##', '#.###.#', '..###..', '.#.#.#.', '#..#..#'] });
-      // ---- the hoard: the heap inside, in the arch's shade, then what has poured out over the sill
-      const inTop = (x) => by - 16 - 34 * Math.exp(-Math.pow((x - 113) / 15, 2)) - 13 * Math.exp(-Math.pow((x - 88) / 9, 2)) + Math.sin(x * 0.7) * 1.2, H1 = K.hoard(S, { x0: 70, x1: 131, top: inTop, foot: () => by + 3, clip: (x, y) => arc.d(x, y) < -0.5, seed: 4, light: (x, y) => -2.2 + clampf((y - (by - 48)) / 34) * 2.2 - (x < 84 ? 0.7 : 0),
-        items: [['chest', 114, by - 38], ['crown', 88, by - 26], ['goblet', 101, by - 28], ['idol', 123, by - 20], ['shield', 109, by - 20]] });
-      const oTop = (x) => by + 7 - 21 * Math.exp(-Math.pow((x - 107) / 20, 2)) - 13 * Math.exp(-Math.pow((x - 76) / 15, 2)) - 5 * Math.exp(-Math.pow((x - 47) / 13, 2)) + Math.sin(x * 0.55) * 1.1, oFoot = (x) => by + 8 + 9 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 90) / 60, 2))) + Math.sin(x * 0.31) * 1.4;
-      K.rubble(S, { x0: 12, x1: 40, y: () => by + 1, dy: 8, n: 9, size: [5, 10], mats: [A, B, C], seed: 6 });
-      const H2 = K.hoard(S, { x0: 30, x1: 149, top: oTop, foot: oFoot, seed: 7, cast: 3, items: [['chestopen', 118, by + 2], ['plate', 97, by - 4], ['sword', 76, by - 1], ['axe', 88, by + 2], ['goblet2', 66, by + 5, { flip: 1 }], ['pearls', 101, by + 9], ['helm', 134, by + 9], ['ruby', 84, by + 8], ['sapphire', 108, by + 13], ['emerald', 56, by + 8], ['kite', 48, by + 9], ['ewer', 142, by + 6], ['ruby2', 73, by + 12]],
-        spill: { n: 34, x0: 6, x1: 156, to: 84, pow: 0.8, y0: (x) => (x < 34 ? by + 6 : by + 16), y1: (x) => (x < 34 ? by + 17 : by + 26) } });
-      S.stamp(front, 0, 0, { cast: 2 });
-      // ---- fallen stones, a rafter, bones of those who came for it
-      K.block(S, 22, by + 11, 13, 9, -0.28, A, 5); K.block(S, 138, by + 31, 9, 6, 0.2, A, 8); K.beam(S, 6, by + 6, 34, by - 7, 4, { char: 1, seed: 9, hot: 0.1 });
-      K.skull(S, 40, by + 19); K.bone(S, 46, by + 20, 53, by + 18); K.scree(S, { x0: 92, x1: 106, y: () => by + 66, dy: 70, n: 12, mat: B, seed: 3 }); K.rubble(S, { x0: 94, x1: 107, y: () => by + 66, dy: 44, n: 7, size: [4, 8], mats: [A, B], seed: 12 });
-      K.landFoot(S, STYLE, { x0: 8, x1: 100, y: (x) => by + 22, n: 6, seed: 5 }); K.landFoot(S, STYLE, { x0: 92, x1: 104, y: (x) => by + 42 + (hsh(Math.round(x * 3), 1, 2) * 52), n: 6, seed: 8 });
-      K.data.gl = H1.glints.concat(H2.glints); return S;
-      function clampf(v, a = 0, b = 1) { return v < a ? a : v > b ? b : v; } function clampi(v, a, b) { return v < a ? a : v > b ? b : v; }
+      const { H, CW, STYLE, by } = K, S = surf(CW, H), { A, B, C, D } = RED(), mats = [[A, 0.55], [B, 0.27], [D, 0.18]], c01 = (v) => clamp(v, 0, 1);
+      // ---- what stands of the hall: a wall broken along its joints, the arch, soot over it
+      const hall = surf(CW, H), arc = K.archShape({ cx: 108, sill: by + 3, hw: 22, spring: by - 25 }), top = (x) => by - 74 + Math.max(0, 108 - x) * 0.55 + (x > 134 ? 12 : 0) + (x > 148 ? 9 : 0) + (vn(x / 8, 1, 9) - 0.5) * 9, soot = (x, y) => -c01(1 - (Math.max(arc.d(x, y), 0) + (vn(x / 7, y / 14, 21) - 0.3) * 12) / 18) * 1.8 + 0.2 - (x > 138 ? 0.5 : 0);
+      K.hole(hall, { box: [84, by - 50, 132, by + 4], in: (x, y) => arc.d(x, y) < 1, cols: [[52, 28, 26], [42, 21, 23], [34, 16, 20], [27, 12, 17]], mat: B, reveal: 4, step: 5, glow: (x, y) => (y > by - 24 ? 0.8 : -0.4) });
+      K.masonry(hall, { box: [66, by - 84, CW, by + 4], in: (p, q) => q > top(p), whole: true, clip: (x, y) => arc.d(x, y) >= 0, mats, ch: [7, 9], bw: [12, 19], seed: 3, chip: 0.28, proud: 0, patch: 0.9, mort: 2.2, light: soot });
+      K.arch(hall, { shape: arc, t: 8, n: 5, gone: [[0, 5], [1, 4]], mat: C, seed: 6, light: (x, y) => soot(x, y) * 0.5 }); K.crack(hall, 90, by - 60, 16, { seed: 14, a: 2 });
+      K.landTops(hall, STYLE, { amt: 0.8 }); lay(S, hall, { cast: 3 });
+      // ---- the tower's stump: we look over the broken rim at the far wall's inside
+      const tw = surf(CW, H), topY = by - 50, brk = (p) => topY + Math.max(0, 6 - p) * 1.1 + (vn(p / 4, 1, 8) - 0.5) * 7;
+      K.tower(tw, { cx: 66, r: 14, foot: by - 1, brk, whole: true, back: (p) => topY - 3 + (vn(p / 5, 4, 3) - 0.5) * 5 + Math.max(0, -p) * 0.6, flare: 3, fh: 14, mats, ch: [7, 8], bw: [9, 13], seed: 9, chip: 0.28, proud: 0, patch: 0.9, mort: 2.2, light: (x, y) => (y > by - 6 ? -0.6 : 0) });
+      K.landTops(tw, STYLE, { amt: 0.8 }); lay(S, tw, { cast: 4 });
+      // ---- the hoard, in the arch's shade, a little of it over the sill
+      const H1 = K.hoard(S, { x0: 88, x1: 129, top: (x) => by - 3 - 21 * Math.exp(-Math.pow((x - 113) / 11, 2)) - 6 * Math.exp(-Math.pow((x - 95) / 7, 2)) + Math.sin(x * 0.7) * 0.8, foot: () => by + 3, clip: (x, y) => arc.d(x, y) < -0.5, seed: 4, mess: 0.5, light: (x, y) => -1.7 + c01((y - by + 26) / 28) * 0.9, items: [['chest', 113, by - 13]] });
+      K.hoard(S, { x0: 84, x1: 136, top: (x) => by + 6 - 8 * Math.exp(-Math.pow((x - 110) / 17, 2)) + Math.sin(x * 0.6) * 0.7, foot: (x) => by + 7 + 4 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 110) / 27, 2))), seed: 7, mess: 0.5, cast: 2, light: () => -1.4 });
+      K.rubble(S, { x0: 48, x1: 74, y: () => by + 5, dy: 4, n: 4, size: [5, 8], mats: [A, B], seed: 6 }); K.landFoot(S, STYLE, { x0: 50, x1: 90, y: () => by + 9, n: 3, seed: 5 });
+      K.data.gl = H1.glints; return S;
     },
     yard(K) {
-      const { by, STYLE } = K, S = surf(K.YW, K.H), M = RED(), [a0, a1, a2, a3] = RINGA;
-      const post = (x, y, w, h, brk, sd) => S.on(x - w / 2 - 3, y - h - 8, w + 7, h + 10, (q) => { const X0 = 3, Y0 = 8; masonry(q, { box: [X0, 0, X0 + w, Y0 + h], in: (p, t) => t > Y0 + (brk ? brk(p - X0) : 0), whole: !!brk, mats: [[M.C, 0.55], [M.A, 0.45]], ch: [4, 5], bw: [5, 8], seed: sd, chip: 0.4, proud: 0, light: (X, Y) => (X === X0 ? 1 : X >= X0 + w - 2 ? -1.5 : 0.2) - (Y > Y0 + h - 5 ? 0.8 : 0) - Math.max(0, vn(X / 3, Y / 7, sd) - 0.55) * 4 });
-        for (let X = X0; X < X0 + w; X++) for (let Y = 0; Y < Y0 + h; Y++) if (q.is(X, Y)) { for (let t = 1; t <= 3; t++) q.put(X, Y - t, at(M.C, 6.5 - t * 0.35 + (hsh(X, t, sd) < 0.15 ? -1.2 : 0)), WALL); break; }
-        if (!brk) for (let X = X0 - 1; X <= X0 + w; X++) for (let t = 0; t < 6; t++) q.put(X, Y0 - 3 + t - 1, at(M.C, (t < 3 ? 6.8 - t * 0.3 : t === 5 ? 2 : 4.8) - (X >= X0 + w - 1 ? 1.4 : 0) + (X === X0 + 4 ? -1.5 : 0)), WALL); landTops(q, STYLE, { amt: 0.9 }); }, { cast: 2 }); // (a capstone where it is whole)
-      // ---- the far run, knocked down where the tower fell on it; the near run, one breach in it (each on a strip of its own, 100 rows, its sill at row 40)
-      const OY = by - 40, far = surf(K.YW, 100), F = ringWall(far, 40, M, a0, a1, (s) => (s < 9 ? 1 : s < 15 ? 2 : hsh(Math.floor(s / 7), 1, 5) < 0.4 ? 4 : 3), (x) => -0.3 - (x > 54 ? 0.4 : 0)); landTops(far, STYLE); S.stamp(far, 0, OY);
-      const near = surf(K.YW, 100), F2 = ringWall(near, 40, M, a2, a3, (s, x) => (x > 78 && x < 90 ? 1 : x > 72 && x < 97 ? 2 : hsh(Math.floor(s / 8), 3, 5) < 0.3 ? 4 : hsh(Math.floor(s / 8), 3, 5) > 0.88 ? 2 : 3), (x) => (x < 60 ? 0.55 : x > 118 ? -0.45 : 0)); landTops(near, STYLE);
-      const pikes = (q, L) => { for (const [x, h, kind] of L) { let y = 0; while (y < q.h && !q.is(x, y)) y++; if (y < q.h) ironPike(S, M, x, y + OY + 2, h, kind, x); } };
-      pikes(far, [[56, 8, 'bent'], [45, 10, 'straight']]);
-      const [fx, fy] = ringAt(by, a1), [nx, ny] = ringAt(by, a2);
-      post(Math.round(fx) - 1, Math.round(fy) + 3, 11, 20, null, 4);
-      S.stamp(near, 0, OY);
-      pikes(near, [[36, 10, 'straight'], [47, 9, 'melted'], [57, 10, 'straight'], [66, 9, 'bent'], [75, 9, 'stump'], [93, 9, 'stump'], [102, 10, 'bent'], [112, 11, 'straight'], [122, 9, 'melted'], [131, 10, 'straight']]);
-      post(Math.round(nx) - 1, Math.round(ny) + 4, 11, 13, (p) => (p < 4 ? -1 : p < 7 ? 3 : 6) - 1, 7);
-      for (const [hx, hy] of [[Math.round(fx) - 4, Math.round(fy) + 1], [Math.round(fx) - 4, Math.round(fy) - 7], [Math.round(nx) - 4, Math.round(ny) + 1]]) { for (let t = 0; t < 7; t++) S.put(hx + t, hy, at(M.IRON, t < 2 ? 6 : 4), WALL); for (let t = 0; t < 7; t++) S.put(hx + t, hy + 1, at(M.IRON, 1), WALL); } // the straps its gate hung on
-      const [ex, ey] = ringAt(by, a3); post(Math.round(ex) - 1, Math.round(ey) + 3, 12, 17, null, 12);
-      rubble(S, { x0: 74, x1: 95, y: (x) => ringAt(by, -Math.acos((RINGC - x) / RINGX))[1] + 5, dy: 4, n: 6, size: [4, 7], mats: [M.A, M.B, M.C], seed: 4 });
-      landFoot(S, STYLE, { x0: 34, x1: 146, y: (x) => ringAt(by, -Math.acos((RINGC - x) / RINGX))[1] + 4, n: 5, seed: 31 });
-      K.data.foot = [F, F2]; return S;
+      const { by, STYLE } = K, S = surf(K.YW, K.H), M = RED(), [a0, a1, a2, a3] = RINGA, OY = by - 40;
+      const post = (x, y, w, h, sd) => S.on(x - w / 2 - 3, y - h - 8, w + 7, h + 10, (q) => { const X0 = 3, Y0 = 8; masonry(q, { box: [X0, 0, X0 + w, Y0 + h], in: (p, t) => t > Y0, mats: [[M.C, 0.55], [M.A, 0.45]], ch: [5, 6], bw: [6, 9], seed: sd, chip: 0.3, proud: 0, light: (X) => (X === X0 ? 0.8 : X >= X0 + w - 2 ? -1.3 : 0.1) });
+        for (let X = X0 - 1; X <= X0 + w; X++) for (let t = 0; t < 5; t++) q.put(X, Y0 - 3 + t, at(M.C, (t < 3 ? 6.4 - t * 0.3 : t === 4 ? 2.2 : 4.6) - (X >= X0 + w - 1 ? 1.2 : 0)), WALL); landTops(q, STYLE, { amt: 0.8 }); }, { cast: 2 });
+      const far = surf(K.YW, 100), F = ringWall(far, 40, M, a0, a1, (s) => (s < 8 ? 1 : 2), () => -0.3); landTops(far, STYLE); S.stamp(far, 0, OY);
+      const near = surf(K.YW, 100), F2 = ringWall(near, 40, M, a2, a3, (s, x) => (x > 104 && x < 122 ? 1 : hsh(Math.floor(s / 14), 3, 5) < 0.3 ? 1 : 2), (x) => (x < 80 ? 0.3 : 0)); landTops(near, STYLE);
+      const [fx, fy] = ringAt(by, a1), [nx, ny] = ringAt(by, a2); post(Math.round(fx), Math.round(fy) + 3, 10, 11, 4); S.stamp(near, 0, OY); post(Math.round(nx), Math.round(ny) + 3, 10, 9, 7);
+      landFoot(S, STYLE, { x0: 74, x1: 180, y: (x) => ringAt(by, -Math.acos((RINGC - x) / RINGX))[1] + 4, n: 5, seed: 31 }); K.data.foot = [F, F2]; return S;
     },
-    back(K) { const { by, X0, hsh } = K; return K.ground(K, (P, x0, g, R) => {
-      // what is left of the forecourt's paving, and the border's shade on the ground
-      const M = RED(), OY = by - 14, q = surf(240, 68), dx = K.YX0 - x0, inR = (x, y) => { const u = (x - dx - RINGC) / RINGX, v = (y - 28) / (y < 28 ? 25 : 35); return u * u + v * v; };
-      masonry(q, { box: [dx + 18, 0, 240, 68], in: (x, y) => { const d = inR(x, y); return d < 0.9 && vn(x / 13, y / 7, 8) + (0.6 - d) * 0.45 > (K.SNOWY ? 0.56 : 0.44); }, whole: true, mats: [[M.B, 0.4], [M.D, 0.35], [M.A, 0.25]], ch: [4, 6], bw: [9, 15], seed: 14, chip: 0.6, miss: 0, proud: 0, mort: 1.6, light: () => -0.9 }); landTops(q, K.STYLE, { amt: 0.5 });
-      g.globalAlpha = 0.86; g.drawImage(q.bake(null), 0, OY); g.globalAlpha = 0.16; for (const f of K.data.foot || []) for (let y = 0; y < 100; y++) for (let x = 0; x < K.YW; x++) if (f[y * K.YW + x] >= 0 && !(f[y * K.YW + x + 1] >= 0 && f[(y + 1) * K.YW + x] >= 0)) P.r(x + dx + 1, y + by - 38, 4, 1, '#0a0408');
-      for (let i = 0; i < 70; i++) { const a = R() * 6.283, d = Math.sqrt(R()), x = X0 + 66 + Math.cos(a) * d * 84 - x0, y = by + 10 + Math.sin(a) * d * 20; g.globalAlpha = 0.16 * (1.15 - d); P.e(x, y, 4 + R() * 7, 2 + R() * 3, '#1a0c0a'); } g.globalAlpha = 0.8; for (let i = 0; i < 16; i++) P.px(X0 - 4 + R() * 110 - x0, by + 14 + R() * 18, R() < 0.5 ? '#ff7a2a' : '#8a2a14'); }); },
-    live(K) { const { X0, by } = K, L = K.data.gl.map(([x, y]) => [x + X0, y]); return K.many(K.pulse(X0 + 104, by - 18, 34, '255,150,50', 0.3, 0.8), K.smoke({ x: X0 + 50, y: by - 104, n: 9, rise: 66, w: 2, a: 0.6, col: '#3e343a', seed: 0.2 }), K.smoke({ x: X0 + 113, y: by - 104, n: 7, rise: 56, w: 2, a: 0.5, col: '#3e343a', seed: 0.6 }),
-      K.flames([[X0 + 57, by - 99, 7], [X0 + 44, by - 94, 5], [X0 + 14, by + 1, 5]]), K.embers({ x: X0 + 104, y: by - 30, w: 40, n: 9, rise: 74, seed: 3 }), K.embers({ x: X0 + 48, y: by - 92, w: 24, n: 6, rise: 44, seed: 8 }), K.glints(L, { every: 6 })); },
+    back(K) { const { by } = K, M = RED(); return K.ground(K, (P, x0, g) => { const dx = K.YX0 - x0; K.floor(K, g, K.court(K), (x, y) => at(M.D, 3.6 + (vn(x / 9, y / 3, 8) - 0.5) * 2.2 + (hsh(x, y, 6) < 0.06 ? 0.9 : 0)));
+      g.globalAlpha = 0.16; for (const f of K.data.foot) for (let y = 0; y < 100; y++) for (let x = 0; x < K.YW; x++) if (f[y * K.YW + x] >= 0 && !(f[y * K.YW + x + 1] >= 0 && f[(y + 1) * K.YW + x] >= 0)) P.r(x + dx + 1, y + by - 38, 3, 1, '#0a0408'); }); },
+    live(K) { const { X0, by } = K; return K.many(K.pulse(X0 + 109, by - 8, 20, '255,140,60', 0.13, 0.4), K.smoke({ x: X0 + 68, y: by - 46, n: 4, rise: 34, w: 1, a: 0.24, speed: 0.07, col: '#4a4046', seed: 0.2 }), K.glints(K.data.gl.map(([x, y]) => [x + X0, y]), { every: 9, max: 2 })); },
   });
 })();

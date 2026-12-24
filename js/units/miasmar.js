@@ -141,7 +141,7 @@
   function riseAll(B, u, first) {
     const L = (B._flock || fallen(B)).slice().sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)); if (!L.length) return 0; const step = Math.min(0.09, 2.4 / L.length);
     L.forEach((v, i) => { v._plagued = true;
-      B.rises.push({ t: first + i * step, x: v.x, y: v.y, id: v.def.id, tier: v.card && v.card.tier || v.tier || 1, team: u.team, uid: (v.card && v.card.uid) || 'z', k: FLOCK, up: (z) => { v._risen = true; z.face = u.face; z.stun = Math.max(z.stun || 0, 0.5); z.flash = 0.3;
+      B.rises.push({ t: first + i * step, x: v.x, y: v.y, id: v.def.id, tier: v.card && v.card.tier || v.tier || 1, team: u.team, uid: (v.card && v.card.uid) || 'z', k: FLOCK, u: v, late: 0.5, up: (z) => { v._risen = true; z.face = u.face; z.stun = Math.max(z.stun || 0, 0.5); z.flash = 0.3;
         for (const K of ['dying', 'decals']) if (B[K]) B[K] = B[K].filter((d) => d.u !== v); // (the body itself gets up)
         B.api.FX.ring(z.x, z.y, 10 + z.rad, ICHOR); motes(B.api, z.x, z.y, 2, 7, ICHOR, 24); } }); });
     return L.length;

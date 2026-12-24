@@ -403,6 +403,9 @@
   for (const id in G.UNITS) { const d = G.UNITS[id]; if (d.econ && !d.enemyOnly) { d.armyCost = d.armyCost || d.cost; d.cost += 1; } }
   // ===== v0.9.81: the final bosses hit a quarter harder, in both forms (everything they do goes by their attack; user, 23 Dec) =====
   G.FINAL_DMG = 1.25; for (const id of ['miasmar', 'miasmar_unmasked', 'vharzul', 'vharzul_reforged', 'chain_queen', 'chain_queen2', 'omvara', 'omvara_unbound']) if (G.UNITS[id]) G.UNITS[id].atk = Math.round(G.UNITS[id].atk * G.FINAL_DMG * 10) / 10;
+  // ===== v0.9.91: Tier 3 skeletons, warriors and archers, no longer stand out among the Tier 3 commons (user, 24 Dec: traits/commons.js, the same teams with one card swapped: 64 and 70% won,
+  // 77 and 81% with another Undead beside them; the commons' average 57) =====
+  G.UNITS.skeletons.tierMul = [1, 1.55, 2.1]; G.UNITS.skeleton_archers.tierMul = [1, 1.459, 1.75];
   // ===== v0.9.84: the most a unit of rare rarity or below can heal on ONE body in ONE cast, when its ability heals a share of someone's health (user, 23 Dec: such shares
   // are far too strong on tanks of many hundred health). By tier 1 / 2 / 3; 0: it heals nothing at that tier. v0.9.85 (user, 24 Dec): twice what it was at first, 36 / 60 / 96 for the Goblin Shaman, so that only the really big ones meet it.
   // js/battle.js mend / mendOver hold everyone to it (what mends over time counts in full), and the ability's text says it (G.abDesc). =====
@@ -411,7 +414,7 @@
     goblin_shamans: [36, 60, 96], human_cleric: [56, 96, 160], sunpetal: [52, 84, 136], human_druid: [24, 40, 64], plague_bearer: [0, 0, 64], hobgoblins: [0, 0, 48], orc_drummers: [0, 0, 36], orc_grunts: [0, 0, 40],
     orc_shamans: [56, 92, 148], goblin_chieftain: [0, 72, 116], elven_lifebinder: [68, 108, 176], water_elemental: [48, 80, 128], lightwarden: [56, 92, 148], orc_warchief: [0, 0, 100], elf_druid: [0, 52, 88], merfolk_tidecaller: [0, 0, 88], siren: [0, 0, 72],
     // those who mend themselves (hobbits and the Clay Golem share at Tier 3)
-    hobbits: [16, 28, 48], skeletons: [12, 22, 40], lemure: [16, 30, 48], imp: [0, 0, 16], sproutlings: [16, 28, 44], glade_sentinels: [10, 18, 30], goblin_sneaks: [0, 12, 20], goblin_pickpockets: [0, 10, 16], brown_bear: [0, 0, 96], druid_bear: [0, 0, 72],
+    hobbits: [16, 28, 48], skeletons: [12, 20, 28], lemure: [16, 30, 48], imp: [0, 0, 16], sproutlings: [16, 28, 44], glade_sentinels: [10, 18, 30], goblin_sneaks: [0, 12, 20], goblin_pickpockets: [0, 10, 16], brown_bear: [0, 0, 96], druid_bear: [0, 0, 72],
     clay_golem: [50, 92, 170], forest_troll: [92, 180, 320], elf_shadowblade: [0, 40, 64],
   };
   const HEALS_MANY = new Set(['goblin_shamans', 'human_druid', 'plague_bearer', 'hobgoblins', 'orc_drummers', 'orc_grunts', 'orc_shamans', 'goblin_chieftain', 'elven_lifebinder', 'water_elemental', 'lightwarden', 'orc_warchief', 'elf_druid', 'merfolk_tidecaller', 'siren']);

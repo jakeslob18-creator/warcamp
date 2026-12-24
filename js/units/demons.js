@@ -1161,6 +1161,7 @@
   PS.pit_fiend = {
     onStart(api, u) { u._pfT = 0; },
     onTick(api, u, dt) {
+      if (G.PitFight) G.PitFight.tick(api, u, dt); // (mace, claw and fire by turns: js/eight/demons.js)
       if (api.R() < dt * 6) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.8, 0, 1);
       u._pfT -= dt; if (u._pfT > 0 || (u.tier || 1) < 3) return; u._pfT = 1;
       for (const v of api.enemies(u)) if (api.dist(u, v) < 46 + v.rad && !v.stunImm) { v.buffs.push({ k: 'atk', v: 0.85, t: 1.1 }); if (api.R() < 0.15) api.text(v.x, headY(v) - 6, 'afraid', '#c070ff', 0.6); }
@@ -1175,9 +1176,9 @@
         onHit: (api2, v) => { if (tier >= 2 && v.alive && !v.stunImm) api2.stun(v, 0.8); } });
       return;
     }
-    const big = tier >= 2 ? 42 : 34; api.S.play('roar');
-    api.shoot(u, t, { kind: 'fireball', dmg: u.atk * u.ap * 2.5, aoe: big, ignite: 1, crater: true, speed: 160, arc: 14, aim: { x: t.x, y: t.y }, type: 'fire' });
-    if (tier >= 3) { let once = false; api.channel(u, 0.5, (api2, u2, dt, el) => { if (once || el < 0.4) return; once = true; const v = t.alive ? t : api2.nearest(u2, api2.enemies(u2)); if (v) api2.shoot(u2, v, { kind: 'fireball', dmg: u2.atk * u2.ap * 2, aoe: 30, ignite: 1, speed: 170, arc: 12, aim: { x: v.x, y: v.y }, type: 'fire' }); }); }
+    const big = tier >= 2 ? 42 : 34, held = (s) => (api.castPt(u).drawn ? { hold: s } : {}); api.S.play('roar'); if (G.PitFight) G.PitFight.call(u, tier); // (held: seen, each ball stays in his hand while he heaves it; it lands when it always did)
+    api.shoot(u, t, { ...held(0.31), kind: 'fireball', dmg: u.atk * u.ap * 2.5, aoe: big, ignite: 1, crater: true, speed: 160, arc: 14, aim: { x: t.x, y: t.y }, type: 'fire' });
+    if (tier >= 3) { let once = false; api.channel(u, 0.5, (api2, u2, dt, el) => { if (once || el < 0.4) return; once = true; const v = t.alive ? t : api2.nearest(u2, api2.enemies(u2)); if (v) api2.shoot(u2, v, { ...held(0.63 - el), kind: 'fireball', dmg: u2.atk * u2.ap * 2, aoe: 30, ignite: 1, speed: 170, arc: 12, aim: { x: v.x, y: v.y }, type: 'fire' }); }); }
   };
 
   // ---- their art ----

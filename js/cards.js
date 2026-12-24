@@ -660,11 +660,11 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     // A (default): sword / shield / heart evenly along the bottom, numbers on top
     // the three numbers share one size that always fits a third of the card (outline included): wide fonts, small screens
     // or three-digit stats shrink the numbers a little instead of running them into each other
-    const K = Object.assign({ room: aw / 3 - 0.5 }, typeOf(c, w, aw, NUM)); // (one size and cut for every number on every card of this width: js/pixfont.js G.cardType)
+    const K = Object.assign({ room: aw / 3 - 0.5 }, typeOf(c, w, aw, NUM)), C = st.col || [], Q = (i) => (C[i] ? Object.assign({ col: C[i] }, K) : K); // (one size and cut for every number on every card of this width: js/pixfont.js G.cardType)
     const cy = ay + ah - Math.round(8.5 * k) - 1, s1 = ax + aw / 6, s2 = ax + aw / 2, s3 = ax + aw * 5 / 6;
-    blit(c, 'sword', s1, cy + k * 0.4, k); G.pixFig(c, atk, s1, cy - k * 0.5, K); // the number sits on the blade, guard and grip below it
-    blit(c, 'shield', s2, cy, k); G.pixFig(c, arm, s2, cy - k * 0.5, K);
-    blit(c, 'heart', s3, cy - k * 0.5, k); G.pixFig(c, hp, s3, cy - k * 0.5, K);
+    blit(c, 'sword', s1, cy + k * 0.4, k); G.pixFig(c, atk, s1, cy - k * 0.5, Q(0)); // the number sits on the blade, guard and grip below it
+    blit(c, 'shield', s2, cy, k); G.pixFig(c, arm, s2, cy - k * 0.5, Q(1));
+    blit(c, 'heart', s3, cy - k * 0.5, k); G.pixFig(c, hp, s3, cy - k * 0.5, Q(2));
     return cy - 8 * k;
   }
 
@@ -747,6 +747,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   // where a card's art window ends (the plate's top): labels laid over a card (EVOLVES, a shop note) sit just above it,
   // inside the card, clear of the border
   G.cardArtBottom = (card, w, h) => { w = Math.round(w); h = Math.round(h); const L = layoutOf(card, G.cardDef(card), w, h, card.tier || 1); return L.plates ? L.py0 : L.ny; };
+  // the numbers of a card whose unit has more (green) or less (red) than its own
+  G.faceNums = (a, b) => { const r = Math.round, up = (x, y) => (r(y) > r(x) ? '#8dff8a' : r(y) < r(x) ? '#ff8a78' : null); return { atk: r(b.atk) === r(a.atk) ? a.atk : r(b.atk), armor: r(b.armor), hp: r(b.maxhp) === r(a.hp) ? a.hp : r(b.maxhp), col: [up(a.atk, b.atk), up(a.armor, b.armor), up(a.hp, b.maxhp)] }; };
   G.drawCard = (c, card, x, y, w, h, o = {}) => {
     const def = G.cardDef(card), rar = G.RAR[def.rarity], spell = card.kind === 'spell', t = o.time || 0, tier = card.tier || 1;
     w = Math.round(w); h = Math.round(h);
@@ -788,7 +790,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
         spLines.forEach((ln, i) => { const last = i === spLines.length - 1, f = last ? Math.max(5.5, fs - 1) : fs; fitLine(c, ln, w / 2, cy + (i - (spLines.length - 1) / 2) * lnH, aw - 5, lnH + 3, f, f, last ? '#e8dcc0' : col); }); }
       if (tier >= 3) starMark(); else pips(Math.max(6, Math.round(w * 0.09)));
     } else {
-      const st = G.tierStats(def, tier);
+      const st0 = G.tierStats(def, tier), st = o.st ? Object.assign({}, st0, G.faceNums(st0, o.st)) : st0; // (o.st: what it has with its team's bonuses, G.liveStats)
       drawStats(c, st, def, w, h, ax, ay, aw, ah, NUM, k, style);
       if (def.rarity !== 'mythic' && tier < 3) pips(Math.max(6, Math.round(w * 0.09)));
       else starMark(); // at its top tier every unit earns the star of its gemstone; a mythic has no tiers and always wears its red one
@@ -989,9 +991,9 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       lin.addColorStop(0, '#dfe3ea'); lin.addColorStop(0.3, '#9aa0ae'); lin.addColorStop(0.65, '#4a4c5a'); lin.addColorStop(1, '#17141e'); c.fillStyle = lin; c.fill();
       c.save(); c.clip();
       for (let k = 0; k < 9; k++) { const u = 0.07 + k * 0.108; c.fillStyle = k % 2 ? 'rgba(255,255,255,0.22)' : 'rgba(20,18,30,0.2)'; c.beginPath(); c.moveTo(u * w - 1.6, top - 2); c.lineTo(u * w + 1.6, top - 2); c.lineTo(w / 2 + (u * w - w / 2) * 0.9, bot + 2); c.fill(); } // creases in the lining
-      const deck = el ? '#5a2aa8' : spell ? '#2c47b4' : '#8a2420'; // the stack of cards, back to front, each a gold-edged card back (o.left: how many are still in there; an emptied pack shows its bare lining)
+      const deck = rel ? '#a87414' : el ? '#5a2aa8' : spell ? '#2c47b4' : '#8a2420', dw = o.deckW ? (1 - o.deckW) / 2 : 0.115; // the stack of cards, back to front, each a gold-edged card back (o.left: how many are still in there; an emptied pack shows its bare lining)
       const inPack = o.left == null ? 4 : Math.min(4, o.left); if (inPack < 1) { const dk = c.createLinearGradient(0, top, 0, bot + 1); dk.addColorStop(0, 'rgba(12,8,18,0.1)'); dk.addColorStop(0.55, 'rgba(12,8,18,0.7)'); dk.addColorStop(1, 'rgba(12,8,18,0.92)'); c.fillStyle = dk; c.fillRect(0, top - 2, w, bot - top + 5); }
-      for (let k = 0; k < inPack; k++) { const ix = w * (0.115 - k * 0.008), cy0 = top + (bot - top) * (0.46 + k * 0.13); c.fillStyle = '#100a0e'; c.fillRect(ix - 0.6, cy0 - 0.6, w - ix * 2 + 1.2, h * 0.2); c.fillStyle = k % 2 ? '#c89a3c' : '#e8c468'; c.fillRect(ix, cy0, w - ix * 2, 1); c.fillStyle = sh(deck, -0.45 + k * 0.12); c.fillRect(ix, cy0 + 1, w - ix * 2, h * 0.2); }
+      for (let k = 0; k < inPack; k++) { const ix = w * (dw + (o.deckW ? (inPack - 1 - k) * 0.012 : -k * 0.008)), cy0 = top + (bot - top) * (0.46 + k * 0.13); c.fillStyle = '#100a0e'; c.fillRect(ix - 0.6, cy0 - 0.6, w - ix * 2 + 1.2, h * 0.2); c.fillStyle = k % 2 ? '#c89a3c' : '#e8c468'; c.fillRect(ix, cy0, w - ix * 2, 1); c.fillStyle = sh(deck, -0.45 + k * 0.12); c.fillRect(ix, cy0 + 1, w - ix * 2, h * 0.2); }
       const shd = c.createLinearGradient(0, bot - 4, 0, bot + 1); shd.addColorStop(0, 'rgba(8,5,12,0)'); shd.addColorStop(1, 'rgba(8,5,12,0.6)'); c.fillStyle = shd; c.fillRect(0, bot - 4, w, 6);
       const gl = c.createRadialGradient(w / 2, bot, 1, w / 2, bot, w * 0.5); gl.addColorStop(0, `rgba(${lc},${0.38 * op})`); gl.addColorStop(1, `rgba(${lc},0)`); c.fillStyle = gl; c.fillRect(0, top - 3, w, bot - top + 6);
       c.restore();

@@ -66,7 +66,16 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   const keepPose = (A, Bn) => { const key = (u, i) => u.team + ':' + (u.card.uid || '') + ':' + u.card.id + ':' + i, seen = new Map(), at = (u) => { const k = u.team + ':' + (u.card.uid || '') + ':' + u.card.id, n = seen.get(k) || 0; seen.set(k, n + 1); return key(u, n); };
     const old = new Map(); for (const u of A.units) old.set(at(u), u); seen.clear();
     for (const u of Bn.units) { const o = old.get(at(u)); if (!o || o.x !== u.x || o.y !== u.y) continue; for (const f of ['_wsd', '_wp', '_ropes']) if (o[f] != null) u[f] = o[f]; } };
-  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: RN.has('whetstone') ? 1.15 : RN.has('roughstone') ? 1.07 : 1, tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE }); if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); if (G.Eight) G.Eight.prewarm(B.units); };
+  const MUL = () => (RN.has('whetstone') ? 1.15 : RN.has('roughstone') ? 1.07 : 1), boon = !keep && G.nextBoon ? G.nextBoon() : null;
+  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: MUL(), tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE }); if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); if (G.Eight) G.Eight.prewarm(B.units); B.boon = boon; };
+  // a card still in the box before the fight: what it would have beside the units that stand on the field now (their species and class bonuses count it in, your relics,
+  // the Elder's crown). One info object per card, so its details stay put; worked out anew only when the team on the field changes
+  const plans = { key: '', m: new Map() }, planInfo = new Map();
+  const planOf = (cd) => { const key = placed.map((p) => p.card.uid + '.' + (p.card.tier || 1)).join() + '|' + s.relics.length; if (key !== plans.key) { plans.key = key; plans.m.clear(); }
+    let q = plans.m.get(cd); if (!q || q.tier !== (cd.tier || 1)) { let b = null; try { b = G.fieldUnits(placed.map((p) => p.card).concat([cd]), { atkMul: MUL() }); b.boon = boon; b.dry = true; } catch (e) { b = null; } plans.m.set(cd, (q = { tier: cd.tier || 1, b, u: b && b.units.find((u) => u.card === cd) })); } return q; };
+  const planned = (cd) => { let i = planInfo.get(cd); if (!i) { i = Object.assign({ kind: 'unit' }, cd); Object.defineProperty(i, 'live', { get: () => planOf(cd).u || null, enumerable: false }); Object.defineProperty(i, 'liveB', { get: () => planOf(cd).b, enumerable: false }); planInfo.set(cd, i); } i.tier = cd.tier; return i; };
+  let faces = null; const faceOf = (cd) => { if (!faces) { faces = new Map(); for (const u of B.units) if (u.team === 0 && !u.summoned && u.card && !faces.has(u.card)) faces.set(u.card, G.liveStats(u, B)); } return faces.get(cd) || null; }; // (in the fight: what each card of yours went in with)
+  const planField = (cd) => { const u = B.units.find((q) => q.card === cd); if (!u) return cd; if (!liveInfo.has(u)) liveInfo.set(u, Object.assign({ kind: 'unit' }, u.card, { live: u, liveB: B })); return liveInfo.get(u); };
   const enemyInfo = new Map(); // stable info objects so hover details don't flicker
   let sidN = 0; const statusInfo = new Map(); // one info object per unit + icon, so a hovered status tip stays put while its numbers tick
   const liveInfo = new Map(); // viewing the field: one info object per unit, carrying the unit itself (its current HP)
@@ -152,7 +161,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     for (const u of list) {
       const own = u.team === 0, p = own ? placed.find((q) => q.card === u.card) : null;
       let info = u.card; if (!own) { if (!enemyInfo.has(u.card.uid)) enemyInfo.set(u.card.uid, Object.assign({ kind: 'unit', enemy: true }, u.card)); info = enemyInfo.get(u.card.uid); }
-      if (phase !== 'deploy' && u.card) { if (!liveInfo.has(u)) liveInfo.set(u, Object.assign({ kind: 'unit' }, u.card, own ? {} : { enemy: true }, { live: u, liveB: B })); info = liveInfo.get(u); } // in the fight (and viewing after it): this unit's live stats
+      if (u.card) { if (!liveInfo.has(u)) liveInfo.set(u, Object.assign({ kind: 'unit' }, u.card, own ? {} : { enemy: true }, { live: u, liveB: B })); info = liveInfo.get(u); } // this unit's stats as they stand: before the fight with its team's bonuses and your relics, in it (and viewing after it) with all that has befallen it
       const hgt = u.spr.h + 6, w = Math.max(16, Math.min(hgt * 0.95, u.rad * 2.4 + 10)), top = u.y - (u.alt || 0) - (u.z || 0) - hgt;
       const [sx, sy] = toScreen(u.x - w / 2, top), sh = Math.min(FH - sy, (hgt + 6) * z); if (sh <= 0) continue;
       const down = phase === 'deploy' && p ? () => pending(() => { p.at = placed.indexOf(p); placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) : startPan;
@@ -192,7 +201,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   const kept = () => s.spells.filter((sp) => !used.has(sp.uid) && !(B && B._echo === sp.uid)).length;
   function payLines(peek, fake) {
     const den = kind === 'tame', lines = den ? [] : RN.reward(Math.max(0, RN.teamMax() - cost()), kind, peek, kept()), sum = () => lines.reduce((a, l) => a + l[1], 0);
-    if (!den && RN.has('shovel')) { const v = Math.min(4, new Set(B.units.filter((u) => u.team === 1 && !u.summoned && u.card).map((u) => u.card.uid)).size); /* (cards, not heads: a squad of goblins counts as one, and so does a phoenix) */ if (v) lines.push(["Gravedigger's Shovel", v]); }
+    if (!den && RN.has('shovel')) { const v = Math.min(3, new Set(B.units.filter((u) => u.team === 1 && !u.summoned && u.card).map((u) => u.card.uid)).size); /* (cards, not heads: a squad of goblins counts as one, and so does a phoenix) */ if (v) lines.push(["Gravedigger's Shovel", v]); }
     if (G.Econ && !fake && !den) lines.push(...G.Econ.lines(B, sum())); // (a beast's den pays nothing for the win itself: only your interest, as every won battle does)
     const it = RN.interest(sum()); if (it) { lines.push(['Interest', it]); lines[lines.length - 1].interest = true; } return lines;
   }
@@ -272,7 +281,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       const live = !res || view; // the field is interactive (pan, zoom, hover units): before the result, or while viewing it after
       if (live) G.hit(0, 20, G.W, FH - 20, { down: startPan });
       if (!res && phase === 'deploy') for (const p of placed) { const [sx, sy] = toScreen(p.x, p.y), z = cam.z; // grab area around each placed squad, under the per-unit boxes
-        G.hit(sx - 18 * z, sy - 24 * z, 36 * z, 34 * z, { info: p.card, down: () => pending(() => { p.at = placed.indexOf(p); placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) }); }
+        G.hit(sx - 18 * z, sy - 24 * z, 36 * z, 34 * z, { info: planField(p.card), down: () => pending(() => { p.at = placed.indexOf(p); placed = placed.filter((q) => q !== p); build(); startDrag(p.card, p); }) }); }
       if (live && !spellSel && !spellDrag) fieldHits();
       c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
       c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
@@ -317,10 +326,10 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const mouse = G.input.ptype === 'mouse' || !G.input.ptype, a = 1 - Math.exp(-(G.dt || 0.016) * 16); let hov = -1;
     all.forEach((q, i) => { q.last = i === nU - 1 || i === all.length - 1; q.px = i < nU ? L0 + i * step : xS + (i - nU) * step; q.w = q.last ? cw : Math.min(cw, step); const o = slid.get(q.cd), x = o && t - o.t < 0.25 && t >= o.t ? o.x + (q.px - o.x) * a : q.px; q.x = Math.abs(x - q.px) < 0.05 ? q.px : x; slid.set(q.cd, { x: q.x, t }); if (mouse && !G.input.drag && G.over(q.px, y, q.w, ch)) hov = i; });
     G._handPlates = []; if (nU || !nS) G.brassPlate(c, lu, L0 + 13, y - 12.5, false, R0); if (nS) G.brassPlate(c, ls, xS + wS / 2, y - 12.5, 'mid', R0);
-    all.forEach((q) => G.hit(q.px, y - 3, q.w, ch + 5, { info: q.cd, down: q.down, click: q.click }));
+    all.forEach((q) => G.hit(q.px, y - 3, q.w, ch + 5, { info: q.info || q.cd, down: q.down, click: q.click }));
     all.map((q, i) => i).sort((p, r) => (p === hov) - (r === hov) || (all[p].sel ? 1 : 0) - (all[r].sel ? 1 : 0)).forEach((i) => { const q = all[i], X = q.x; if (q.away) { c.save(); c.strokeStyle = 'rgba(255,210,58,0.55)'; c.setLineDash([3, 3]); c.strokeRect(X + 0.5, y + 0.5, cw - 1, ch - 1); c.restore(); return; }
       c.fillStyle = 'rgba(18,0,4,0.42)'; c.fillRect(X + 2, y + 3, cw, ch); if (i !== 0 && i !== nU && step < cw + 2) for (let k = 1; k <= 3; k++) { c.fillStyle = `rgba(14,0,4,${0.13 * k})`; c.fillRect(X - 4 + k, y + 2, 4 - k + 0.5, ch - 3); }
-      G.drawCardFx(c, q.cd, X, y, cw, ch, { time: t, dim: q.dim, sel: q.sel, count: q.count, hover: i === hov, liftPx: q.sel ? 6 : 4 });
+      G.drawCardFx(c, q.cd, X, y, cw, ch, { time: t, dim: q.dim, st: q.st, sel: q.sel, count: q.count, hover: i === hov, liftPx: q.sel ? 6 : 4 });
       if (q.dead) { const ks = Math.min(22, Math.round(ch * 0.28)); c.drawImage(G.icons.skull, Math.round(X + cw / 2 - ks / 2), Math.round(y + ch * 0.36 - ks / 2), ks, ks); } }); // (on the art, between the badges and the name plate)
   }
   // the dark tray the controls lie in, like the gem pouch of the shop. -> its height
@@ -341,7 +350,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     { const [zs] = toScreen(ZX, 0), [es] = toScreen(ZX + 40, 0); if (zs > 70) G.txt(c, 'YOUR SIDE', zs - 50, 33, '#9ac0ff', 10); if (es < G.W - 130) G.txt(c, 'ENEMY', G.W - 12, 33, '#ff9a9a', 10, 'right'); }
 
     // your units and your spells lie in the box; where the gem pouch is at Snik's stand the controls
-    const CW = 172, hand = inHand(); tray(c, t, hand.map((cd) => ({ cd, dim: cost() + RN.costIn(cd) > RN.teamMax(), away: ghost && ghost.card === cd, down: () => pending(() => { G.Sfx.play('cardSelect'); startDrag(cd, null); }) })),
+    const CW = 172, hand = inHand(); tray(c, t, hand.map((cd) => ({ cd, info: planned(cd), st: G.liveFace(planned(cd)), dim: cost() + RN.costIn(cd) > RN.teamMax(), away: ghost && ghost.card === cd, down: () => pending(() => { G.Sfx.play('cardSelect'); startDrag(cd, null); }) })),
       s.spells.map((cd) => ({ cd, down: () => pending(() => {}, () => { G.Sfx.play('cardSelect'); G.toast('Spells are cast once the fight has begun', '#d8c8ff'); }) })), CW, `UNITS ${hand.length}`, `SPELLS ${s.spells.length}`);
     if (!hand.length) G.txt(c, placed.length ? 'All units deployed' : 'No units! Visit a shop.', 16, TY + TCH / 2, placed.length ? '#f0c0b8' : '#ff9a9a', G.bodyPx('body', 12));
     // team size, payout preview, buttons
@@ -381,7 +390,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   }
   function drawFight(c, t) {
     const CW = 92, cw = TCW, ch = TCH, up = placed.map((p) => B.units.filter((u) => u.alive && (u.charm ? u.charm.team : u.team) === 0 && u.card === p.card).length); // (how many of each still stand)
-    tray(c, t, placed.map((p, i) => ({ cd: p.card, dim: !up[i], count: up[i], dead: !up[i], tap: true })), s.spells.map((sp) => ({ cd: sp, dim: used.has(sp.uid) || !!B.over, sel: spellSel === sp, away: spellDrag && spellDrag.sp === sp && G.input.moved, down: () => spellPress(sp) })), CW, `UNITS ${up.filter((n) => n).length}/${placed.length}`, `SPELLS ${s.spells.filter((sp) => !used.has(sp.uid)).length}`);
+    tray(c, t, placed.map((p, i) => ({ cd: p.card, st: faceOf(p.card), dim: !up[i], count: up[i], dead: !up[i], tap: true })), s.spells.map((sp) => ({ cd: sp, dim: used.has(sp.uid) || !!B.over, sel: spellSel === sp, away: spellDrag && spellDrag.sp === sp && G.input.moved, down: () => spellPress(sp) })), CW, `UNITS ${up.filter((n) => n).length}/${placed.length}`, `SPELLS ${s.spells.filter((sp) => !used.has(sp.uid)).length}`);
     if (spellDrag && spellDrag.x != null) { const gw = cw + 4, gh = ch + 6; G.drawCard(c, spellDrag.sp, Math.round(spellDrag.x - gw / 2), Math.round(spellDrag.y - gh - 8), gw, gh, { time: t, sel: true }); } // the card, carried
     if (spellDrag && spellDrag.x != null) G.txt(c, spellDrag.y < BT ? `Release to cast ${G.SPELLS[spellDrag.sp.id].name}` : 'Drop it on the battlefield to cast (or back here to cancel)', G.W / 2, BT - 9, spellDrag.y < BT ? '#ffd23a' : '#d8c8ff', 12, 'center');
     else if (spellSel) G.txt(c, G.input.ptype && G.input.ptype !== 'mouse' ? `Touch and drag to aim ${G.SPELLS[spellSel.id].name}, let go to cast` : `Click the battlefield to cast ${G.SPELLS[spellSel.id].name}`, G.W / 2, BT - 9, '#ffd23a', 12, 'center');

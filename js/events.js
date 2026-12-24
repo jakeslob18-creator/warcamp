@@ -27,6 +27,7 @@
   const revive = (o) => { if (!o || typeof o !== 'object') return o; const mine = o.uid != null && RN.s.hand.concat(RN.s.spells).find((c) => c.uid === o.uid && c.id === o.id); if (mine) return mine; const out = Array.isArray(o) ? [] : {}; for (const k in o) out[k] = revive(o[k]); return out; };
 
   // ---------- next-battle boons and curses (consumed by the first battle fought after they were set) ----------
+  G.nextBoon = () => { const nb = RN.s && RN.s.started && RN.s.nextBattle; return nb && (!nb.node || nb.node === (RN.s.inBattle || RN.s.node)) ? nb : null; }; // (the one the coming battle will be fought with: its numbers show before the fight, js/ui.js G.liveStats)
   G.onBattleStart = (B) => {
     const nb = RN.s && RN.s.nextBattle, sc = G.scene; if (!nb || !RN.s.started) return;
     if (!sc || !sc.dbg || sc.dbg().B !== B) return; // only the run's own battle (not the sandbox or a test field)
