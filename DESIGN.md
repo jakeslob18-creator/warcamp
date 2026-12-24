@@ -1004,6 +1004,9 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - Personal records (js/records.js): settled once when a run ends (won, lost or given up). Shown on the fallen-camp screen and in the Hall of Fame (new records, or the best that still stands), and on the new Records page: the best of one run beside the run in progress, and the units that were MVP most often.
 - A world's MVP is a snapshot taken when its last boss falls: evolved, sold or merged later, it stays as it was (runend.js freeze). The fallen-camp screen shows the MVP of each world once a world is won.
 
+## v0.9.79
+- The title screen looks as it did before the saves: they are three small tabs at the bottom right now, like those of the records page, with a line on what the chosen one holds.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
