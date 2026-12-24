@@ -2,10 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Warcamp</title>
+<title>Roguewar</title>
 <meta name="claude:search" content="A playable pixel-art roguelike card auto-battler in the spirit of Balatro and Teamfight Tactics. Open booster packs, drag unit cards onto a forest battlefield, watch armies fight with gore, fire and destructible terrain, then spend gold in a shop and pick a path on a left-to-right map. Works with mouse or touch on PC and phones.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Roguewar">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0c070e">
 <link rel="apple-touch-icon" href="icons/icon-192.png?i=2">
@@ -18,9 +19,9 @@
   canvas { position: fixed; left: 0; top: 0; display: block; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
   #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #ffd23a; font: 700 20px "Cinzel", Georgia, serif; background: #0c070e; }
 </style>
-<div id="boot">Raising the war camp…</div>
+<div id="boot">Lighting the campfire…</div>
 <script>
-window.WARCAMP_BUILD = '0.9.94';
+window.WARCAMP_BUILD = '0.9.95';
 (function () {
   if (location.protocol === 'file:' || /claude\.ai|claudeusercontent|anthropic/.test(location.hostname)) return;
   try {
@@ -40,143 +41,145 @@ window.addEventListener('error', function (e) { var t = e.target; window.WARCAMP
 window.warcampFail = function (why) {
   var b = document.getElementById('boot'); if (!b) return;
   b.style.flexDirection = 'column'; b.style.textAlign = 'center'; b.style.padding = '20px';
-  b.innerHTML = '<div>The war camp could not be raised</div><div style="font:500 14px sans-serif;color:#e8dcc0;margin:12px 0 4px;max-width:520px">Check your internet connection and try again. If it keeps happening, send this to the person who shared the game:</div><div style="font:12px monospace;color:#ff9a8a;max-width:560px;word-break:break-word"></div><button style="margin-top:16px;font:700 16px sans-serif;padding:10px 26px;border-radius:8px;border:2px solid #140c10;background:#c0402a;color:#fff">Reload</button>';
+  b.innerHTML = '<div>The campfire could not be lit</div><div style="font:500 14px sans-serif;color:#e8dcc0;margin:12px 0 4px;max-width:520px">Check your internet connection and try again. If it keeps happening, send this to the person who shared the game:</div><div style="font:12px monospace;color:#ff9a8a;max-width:560px;word-break:break-word"></div><button style="margin-top:16px;font:700 16px sans-serif;padding:10px 26px;border-radius:8px;border:2px solid #140c10;background:#c0402a;color:#fff">Reload</button>';
   b.children[2].textContent = (why || '') + (window.WARCAMP_ERR.length ? ' | ' + window.WARCAMP_ERR.slice(0, 3).join(' | ') : '');
   b.children[3].onclick = function () { location.reload(); };
 };
 setTimeout(function () { if (document.getElementById('boot') && !(window.G && G.boot)) warcampFail('The game files did not finish loading.'); }, 15000);
 </script>
 <canvas id="game"></canvas>
-<script src="js/data.js?v=0.9.94"></script>
-<script src="js/art.js?v=0.9.94"></script>
-<script src="js/terrain.js?v=0.9.94"></script>
-<script src="js/scenery.js?v=0.9.94"></script>
-<script src="js/scenery_castle.js?v=0.9.94"></script>
-<script src="js/lairs.js?v=0.9.94"></script>
-<script src="js/lairs_mire.js?v=0.9.94"></script>
-<script src="js/lairs_sky.js?v=0.9.94"></script>
-<script src="js/lairs_wild.js?v=0.9.94"></script>
-<script src="js/lairs_ruin.js?v=0.9.94"></script>
-<script src="js/fx.js?v=0.9.94"></script>
-<script src="js/ragdoll.js?v=0.9.94"></script>
-<script src="js/deaths.js?v=0.9.94"></script>
-<script src="js/rising.js?v=0.9.94"></script>
-<script src="js/wings.js?v=0.9.94"></script>
-<script src="js/motion.js?v=0.9.94"></script>
-<script src="js/gait.js?v=0.9.94"></script>
-<script src="js/castfx.js?v=0.9.94"></script>
-<script src="js/battle.js?v=0.9.94"></script>
-<script src="js/props.js?v=0.9.94"></script>
-<script src="js/tornado.js?v=0.9.94"></script>
-<script src="js/core.js?v=0.9.94"></script>
-<script src="js/pixfont.js?v=0.9.94"></script>
-<script src="js/teamsize.js?v=0.9.94"></script>
-<script src="js/pixframe.js?v=0.9.94"></script>
-<script src="js/cards.js?v=0.9.94"></script>
-<script src="js/emblem.js?v=0.9.94"></script>
-<script src="js/skin.js?v=0.9.94"></script>
-<script src="js/title.js?v=0.9.94"></script>
-<script src="js/music.js?v=0.9.94"></script>
-<script src="js/backs.js?v=0.9.94"></script>
-<script src="js/mapart_lands.js?v=0.9.94"></script>
-<script src="js/mapart.js?v=0.9.94"></script>
-<script src="js/units/goblins.js?v=0.9.94"></script>
-<script src="js/units/humans.js?v=0.9.94"></script>
-<script src="js/units/dragons.js?v=0.9.94"></script>
-<script src="js/units/beasts.js?v=0.9.94"></script>
-<script src="js/units/giants.js?v=0.9.94"></script>
-<script src="js/units/undead.js?v=0.9.94"></script>
-<script src="js/units/demons.js?v=0.9.94"></script>
-<script src="js/watcher.js?v=0.9.94"></script>
-<script src="js/units/celestial.js?v=0.9.94"></script>
-<script src="js/units/orcs.js?v=0.9.94"></script>
-<script src="js/units/elves2.js?v=0.9.94"></script>
-<script src="js/units/casters.js?v=0.9.94"></script>
-<script src="js/units/sea.js?v=0.9.94"></script>
-<script src="js/units/siren.js?v=0.9.94"></script>
-<script src="js/finalboss.js?v=0.9.94"></script>
-<script src="js/units/miasmar.js?v=0.9.94"></script>
-<script src="js/units/wyrmfiend.js?v=0.9.94"></script>
-<script src="js/units/wyrmsworn.js?v=0.9.94"></script>
-<script src="js/units/dawnwyrm.js?v=0.9.94"></script>
-<script src="js/units/primordial.js?v=0.9.94"></script>
-<script src="js/units/fourarm.js?v=0.9.94"></script>
-<script src="js/units/drakebrute.js?v=0.9.94"></script>
-<script src="js/units/finalboss2.js?v=0.9.94"></script>
-<script src="js/units/finalboss3.js?v=0.9.94"></script>
-<script src="js/units/omvara.js?v=0.9.94"></script>
-<script src="js/units/spiderqueen.js?v=0.9.94"></script>
-<script src="js/units/econ.js?v=0.9.94"></script>
-<script src="js/units/plants.js?v=0.9.94"></script>
-<script src="js/units/plants2.js?v=0.9.94"></script>
-<script src="js/units/plants3.js?v=0.9.94"></script>
-<script src="js/balance.js?v=0.9.94"></script>
-<script src="js/spells.js?v=0.9.94"></script>
-<script src="js/spellfx.js?v=0.9.94"></script>
-<script src="js/spells_venom.js?v=0.9.94"></script>
-<script src="js/spells_storm.js?v=0.9.94"></script>
-<script src="js/run.js?v=0.9.94"></script>
-<script src="js/traitor.js?v=0.9.94"></script>
-<script src="js/bosswaves.js?v=0.9.94"></script>
-<script src="js/ui.js?v=0.9.94"></script>
-<script src="js/voice.js?v=0.9.94"></script>
-<script src="js/flavor.js?v=0.9.94"></script>
-<script src="js/relics.js?v=0.9.94"></script>
-<script src="js/runend.js?v=0.9.94"></script>
-<script src="js/pet.js?v=0.9.94"></script>
-<script src="js/spar.js?v=0.9.94"></script>
-<script src="js/menu.js?v=0.9.94"></script>
-<script src="js/records.js?v=0.9.94"></script>
-<script src="js/sandbox.js?v=0.9.94"></script>
-<script src="js/scenes.js?v=0.9.94"></script>
-<script src="js/eventart.js?v=0.9.94"></script>
-<script src="js/eventart_b.js?v=0.9.94"></script>
-<script src="js/events.js?v=0.9.94"></script>
-<script src="js/eventart_a.js?v=0.9.94"></script>
-<script src="js/bush.js?v=0.9.94"></script>
-<script src="js/mimic.js?v=0.9.94"></script>
-<script src="js/ambush.js?v=0.9.94"></script>
-<script src="js/sea.js?v=0.9.94"></script>
-<script src="js/sirens.js?v=0.9.94"></script>
-<script src="js/fortchest.js?v=0.9.94"></script>
-<script src="js/treasure.js?v=0.9.94"></script>
-<script src="js/critters.js?v=0.9.94"></script>
-<script src="js/resume.js?v=0.9.94"></script>
-<script src="js/hyart.js?v=0.9.94"></script>
-<script src="js/eight.js?v=0.9.94"></script>
-<script src="js/wounds.js?v=0.9.94"></script>
-<script src="js/eight/folk3.js?v=0.9.94"></script>
-<script src="js/eight/folk2.js?v=0.9.94"></script>
-<script src="js/eight/beasts.js?v=0.9.94"></script>
-<script src="js/eight/demons.js?v=0.9.94"></script>
-<script src="js/eight/graves.js?v=0.9.94"></script>
-<script src="js/eight/winged.js?v=0.9.94"></script>
-<script src="js/eight/plumage8.js?v=0.9.94"></script>
-<script src="js/eight/drakes.js?v=0.9.94"></script>
-<script src="js/eight/brutes.js?v=0.9.94"></script>
-<script src="js/eight/constructs.js?v=0.9.94"></script>
-<script src="js/eight/bosses.js?v=0.9.94"></script>
-<script src="js/eight/miasmar.js?v=0.9.94"></script>
-<script src="js/eight/wyrmfiend.js?v=0.9.94"></script>
-<script src="js/eight/wyrmsworn.js?v=0.9.94"></script>
-<script src="js/eight/dawnwyrm.js?v=0.9.94"></script>
-<script src="js/eight/primordial.js?v=0.9.94"></script>
-<script src="js/eight/omvara.js?v=0.9.94"></script>
-<script src="js/eight/fourarm.js?v=0.9.94"></script>
-<script src="js/eight/drakebrute.js?v=0.9.94"></script>
-<script src="js/eight/plants.js?v=0.9.94"></script>
-<script src="js/eight/plants2.js?v=0.9.94"></script>
-<script src="js/eight/plants3.js?v=0.9.94"></script>
-<script src="js/eight/oddities.js?v=0.9.94"></script>
-<script src="js/eight/siren.js?v=0.9.94"></script>
-<script src="js/colorsafe.js?v=0.9.94"></script>
+<script src="js/data.js?v=0.9.95"></script>
+<script src="js/art.js?v=0.9.95"></script>
+<script src="js/terrain.js?v=0.9.95"></script>
+<script src="js/scenery.js?v=0.9.95"></script>
+<script src="js/scenery_castle.js?v=0.9.95"></script>
+<script src="js/lairs.js?v=0.9.95"></script>
+<script src="js/lairs_mire.js?v=0.9.95"></script>
+<script src="js/lairs_sky.js?v=0.9.95"></script>
+<script src="js/lairs_wild.js?v=0.9.95"></script>
+<script src="js/lairs_ruin.js?v=0.9.95"></script>
+<script src="js/fx.js?v=0.9.95"></script>
+<script src="js/ragdoll.js?v=0.9.95"></script>
+<script src="js/deaths.js?v=0.9.95"></script>
+<script src="js/rising.js?v=0.9.95"></script>
+<script src="js/wings.js?v=0.9.95"></script>
+<script src="js/motion.js?v=0.9.95"></script>
+<script src="js/gait.js?v=0.9.95"></script>
+<script src="js/castfx.js?v=0.9.95"></script>
+<script src="js/battle.js?v=0.9.95"></script>
+<script src="js/props.js?v=0.9.95"></script>
+<script src="js/tornado.js?v=0.9.95"></script>
+<script src="js/core.js?v=0.9.95"></script>
+<script src="js/pixfont.js?v=0.9.95"></script>
+<script src="js/teamsize.js?v=0.9.95"></script>
+<script src="js/pixframe.js?v=0.9.95"></script>
+<script src="js/cards.js?v=0.9.95"></script>
+<script src="js/emblem.js?v=0.9.95"></script>
+<script src="js/skin.js?v=0.9.95"></script>
+<script src="js/title.js?v=0.9.95"></script>
+<script src="js/music.js?v=0.9.95"></script>
+<script src="js/backs.js?v=0.9.95"></script>
+<script src="js/titleart.js?v=0.9.95"></script>
+<script src="js/packart.js?v=0.9.95"></script>
+<script src="js/mapart_lands.js?v=0.9.95"></script>
+<script src="js/mapart.js?v=0.9.95"></script>
+<script src="js/units/goblins.js?v=0.9.95"></script>
+<script src="js/units/humans.js?v=0.9.95"></script>
+<script src="js/units/dragons.js?v=0.9.95"></script>
+<script src="js/units/beasts.js?v=0.9.95"></script>
+<script src="js/units/giants.js?v=0.9.95"></script>
+<script src="js/units/undead.js?v=0.9.95"></script>
+<script src="js/units/demons.js?v=0.9.95"></script>
+<script src="js/watcher.js?v=0.9.95"></script>
+<script src="js/units/celestial.js?v=0.9.95"></script>
+<script src="js/units/orcs.js?v=0.9.95"></script>
+<script src="js/units/elves2.js?v=0.9.95"></script>
+<script src="js/units/casters.js?v=0.9.95"></script>
+<script src="js/units/sea.js?v=0.9.95"></script>
+<script src="js/units/siren.js?v=0.9.95"></script>
+<script src="js/finalboss.js?v=0.9.95"></script>
+<script src="js/units/miasmar.js?v=0.9.95"></script>
+<script src="js/units/wyrmfiend.js?v=0.9.95"></script>
+<script src="js/units/wyrmsworn.js?v=0.9.95"></script>
+<script src="js/units/dawnwyrm.js?v=0.9.95"></script>
+<script src="js/units/primordial.js?v=0.9.95"></script>
+<script src="js/units/fourarm.js?v=0.9.95"></script>
+<script src="js/units/drakebrute.js?v=0.9.95"></script>
+<script src="js/units/finalboss2.js?v=0.9.95"></script>
+<script src="js/units/finalboss3.js?v=0.9.95"></script>
+<script src="js/units/omvara.js?v=0.9.95"></script>
+<script src="js/units/spiderqueen.js?v=0.9.95"></script>
+<script src="js/units/econ.js?v=0.9.95"></script>
+<script src="js/units/plants.js?v=0.9.95"></script>
+<script src="js/units/plants2.js?v=0.9.95"></script>
+<script src="js/units/plants3.js?v=0.9.95"></script>
+<script src="js/balance.js?v=0.9.95"></script>
+<script src="js/spells.js?v=0.9.95"></script>
+<script src="js/spellfx.js?v=0.9.95"></script>
+<script src="js/spells_venom.js?v=0.9.95"></script>
+<script src="js/spells_storm.js?v=0.9.95"></script>
+<script src="js/run.js?v=0.9.95"></script>
+<script src="js/traitor.js?v=0.9.95"></script>
+<script src="js/bosswaves.js?v=0.9.95"></script>
+<script src="js/ui.js?v=0.9.95"></script>
+<script src="js/voice.js?v=0.9.95"></script>
+<script src="js/flavor.js?v=0.9.95"></script>
+<script src="js/relics.js?v=0.9.95"></script>
+<script src="js/runend.js?v=0.9.95"></script>
+<script src="js/pet.js?v=0.9.95"></script>
+<script src="js/spar.js?v=0.9.95"></script>
+<script src="js/menu.js?v=0.9.95"></script>
+<script src="js/records.js?v=0.9.95"></script>
+<script src="js/sandbox.js?v=0.9.95"></script>
+<script src="js/scenes.js?v=0.9.95"></script>
+<script src="js/eventart.js?v=0.9.95"></script>
+<script src="js/eventart_b.js?v=0.9.95"></script>
+<script src="js/events.js?v=0.9.95"></script>
+<script src="js/eventart_a.js?v=0.9.95"></script>
+<script src="js/bush.js?v=0.9.95"></script>
+<script src="js/mimic.js?v=0.9.95"></script>
+<script src="js/ambush.js?v=0.9.95"></script>
+<script src="js/sea.js?v=0.9.95"></script>
+<script src="js/sirens.js?v=0.9.95"></script>
+<script src="js/fortchest.js?v=0.9.95"></script>
+<script src="js/treasure.js?v=0.9.95"></script>
+<script src="js/critters.js?v=0.9.95"></script>
+<script src="js/resume.js?v=0.9.95"></script>
+<script src="js/hyart.js?v=0.9.95"></script>
+<script src="js/eight.js?v=0.9.95"></script>
+<script src="js/wounds.js?v=0.9.95"></script>
+<script src="js/eight/folk3.js?v=0.9.95"></script>
+<script src="js/eight/folk2.js?v=0.9.95"></script>
+<script src="js/eight/beasts.js?v=0.9.95"></script>
+<script src="js/eight/demons.js?v=0.9.95"></script>
+<script src="js/eight/graves.js?v=0.9.95"></script>
+<script src="js/eight/winged.js?v=0.9.95"></script>
+<script src="js/eight/plumage8.js?v=0.9.95"></script>
+<script src="js/eight/drakes.js?v=0.9.95"></script>
+<script src="js/eight/brutes.js?v=0.9.95"></script>
+<script src="js/eight/constructs.js?v=0.9.95"></script>
+<script src="js/eight/bosses.js?v=0.9.95"></script>
+<script src="js/eight/miasmar.js?v=0.9.95"></script>
+<script src="js/eight/wyrmfiend.js?v=0.9.95"></script>
+<script src="js/eight/wyrmsworn.js?v=0.9.95"></script>
+<script src="js/eight/dawnwyrm.js?v=0.9.95"></script>
+<script src="js/eight/primordial.js?v=0.9.95"></script>
+<script src="js/eight/omvara.js?v=0.9.95"></script>
+<script src="js/eight/fourarm.js?v=0.9.95"></script>
+<script src="js/eight/drakebrute.js?v=0.9.95"></script>
+<script src="js/eight/plants.js?v=0.9.95"></script>
+<script src="js/eight/plants2.js?v=0.9.95"></script>
+<script src="js/eight/plants3.js?v=0.9.95"></script>
+<script src="js/eight/oddities.js?v=0.9.95"></script>
+<script src="js/eight/siren.js?v=0.9.95"></script>
+<script src="js/colorsafe.js?v=0.9.95"></script>
 <script>
 {
   const start = (data) => {
     // keep a run alive across page updates
     try { if (data && data.started && !localStorage.getItem('warcamp_run_v1')) localStorage.setItem('warcamp_run_v1', JSON.stringify(data)); } catch (e) {}
     if (!(window.G && G.boot)) { warcampFail('Some game files failed to load.'); return; }
-    try { G.boot(); document.getElementById('boot').remove(); } catch (err) { warcampFail(String(err && err.message || err)); }
+    try { G.boot(); const bt = document.getElementById('boot'), t0 = Date.now(), lift = () => { if (!G.TitleArt || G.TitleArt.ready() || Date.now() - t0 > 3500) bt.remove(); else setTimeout(lift, 30); }; lift(); /* (the title's picture is painted behind it) */ } catch (err) { warcampFail(String(err && err.message || err)); }
   };
   const go = () => { const h = window.claude && window.claude.hot; h && h.ready ? h.ready(start) : start((h && h.data) || {}); };
   const fonts = document.fonts && document.fonts.load ? Promise.race([Promise.all([document.fonts.load('700 12px "Alegreya Sans"'), document.fonts.load('700 12px "Cinzel"')]), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
@@ -186,7 +189,7 @@ setTimeout(function () { if (document.getElementById('boot') && !(window.G && G.
     const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.appendChild(l);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); G.installPrompt = e; });
-    window.addEventListener('appinstalled', () => { G.installPrompt = null; G.toast && G.toast('Installed! Open Warcamp from your home screen.', '#7dff8a'); });
+    window.addEventListener('appinstalled', () => { G.installPrompt = null; G.toast && G.toast('Installed! Open Roguewar from your home screen.', '#7dff8a'); });
   }
   G.standalone = (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || navigator.standalone === true;
 }

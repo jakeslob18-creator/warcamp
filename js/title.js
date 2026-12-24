@@ -1,14 +1,15 @@
-// ===== WARCAMP — title logo: hand-built wooden lettering (owned by the title helper) =====
-// G.TitleLogo.draw(c, cx, cy, t) draws "W[emblem]RCAMP": every letter is lashed together from shaded planks, logs and
-// sharpened stakes, with a sword (R), a battle-axe (C) and a spear (P) built into the letterforms. The A of
-// w-A-rcamp is the campfire emblem (G.Emblem.draw), whose firelight flickers over the neighbouring wood.
-// The wooden letters are rasterised once, pixel by pixel, into a cached canvas at native logical resolution;
-// each frame only blits the cache, draws the emblem and a cheap flicker glow.
+// ===== WARCAMP — the name of the game: ROGUEWAR, the A of WAR its campfire =====
+//   G.drawLogo(c, x, y, { w, h, t, cols })   the name centred on (x, y), as large as fits into w by h (the caller's units), always in whole
+//                                             screen pixels, on every screen; the fire flickers with t. -> { w, h } as drawn
+//     Large (the title) it is lettering built of things: ROGUE forged from daggers, a buckler, a sickle, a horseshoe and throwing knives, WAR of
+//     stakes and a sword, and its A is the campfire emblem itself (js/emblem.js G.Emblem), alive. The letters are painted once for their size, and kept.
+//     Small (booster packs, card backs) it is set in letters drawn for each step of size (STEPS), its A the same emblem brought down to that size;
+//     cols: [the colour of ROGUE, the colour of WAR]
+//   G.logoFit(c, w, h)                        the size the small one takes in that room, without drawing it: { w, h, px, step }
 (() => {
-  const CW = 488, CH = 118;            // cache size (logical px)
-  const YT = 30, YB = 92, LH = YB - YT; // cap top / baseline inside the cache: letters are 62 px tall
+  const YT = 34, YB = 96, LH = YB - YT;  // cap top / baseline: letters are 62 units tall
+  const UW = 500, UH = 124;               // the whole drawing, in units
   const MIDY = (YT + YB) / 2;
-  let cache = null, glow = null, slotA = null;
 
   const hx = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const ramp = (...cs) => cs.map(hx);
@@ -20,6 +21,7 @@
     fresh: ramp('#7a5a32', '#a37c48', '#c8a064', '#e2c088', '#f4dcaa'),
     ring: ramp('#8a6438', '#b48a52', '#d8b070', '#ecca8c'),
     steel: ramp('#1c2028', '#353c4a', '#56606f', '#808b9c', '#aab5c4', '#d4dde8', '#f6fbff'),
+    forged: ramp('#1b1a2a', '#312f48', '#4f5270', '#7a82a2', '#a9b4d0', '#d6dff0', '#f8fbff'), // (the first half's steel, a breath of violet in it)
     iron: ramp('#18181e', '#2a2a32', '#3e3e48', '#585864', '#7c7c8a'),
     gold: ramp('#5a3c0c', '#8c6216', '#bf8c26', '#e2b450', '#ffe08a'),
     leather: ramp('#2a160c', '#432414', '#5e361e', '#7a4a2a'),
@@ -29,7 +31,7 @@
   const L = (() => { const x = -0.55, y = -0.83, m = Math.hypot(x, y); return [x / m, y / m]; })(); // light from top-left
 
   // ---------- tiny raster engine over an RGBA buffer ----------
-  let buf, A; // A = opaque mask (1 = letter pixel)
+  let buf, A, CW, CH, K = 1; // A = opaque mask (1 = letter pixel); K: pixels to a unit of the drawing (letters: LH units tall)
   const hash = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + s * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const put = (x, y, col) => { if (x < 0 || y < 0 || x >= CW || y >= CH) return; const i = (y * CW + x) * 4; buf[i] = col[0]; buf[i + 1] = col[1]; buf[i + 2] = col[2]; buf[i + 3] = 255; A[y * CW + x] = 1; };
   const pick = (rp, b) => rp[Math.max(0, Math.min(rp.length - 1, Math.floor(b * rp.length)))];
@@ -37,8 +39,9 @@
   // A beam from (x1,y1) to (x2,y2), thickness w. o: { mat:'oak'|'pine'|'grey', round:log?, capA/capB:'flat'|'point'|'ring',
   // seed, knots, uFrom, uTo (paint only a sub-range), shade(u,v,t,len,side) -> rgb (custom material), depth }
   function beam(x1, y1, x2, y2, w, o = {}) {
+    w *= K; // (the ends come in pixels already: p() below)
     const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-    const hw = w / 2, seed = o.seed || 1, pl = o.pointLen || w * 1.35;
+    const hw = w / 2, seed = o.seed || 1, pl = o.pointLen ? o.pointLen * K : w * 1.35;
     const nl = nx * L[0] + ny * L[1]; // how much the +v side faces the light
     const halfAt = (u) => {
       if (u < 0 || u > len) return -1;
@@ -90,7 +93,7 @@
     }
     // ring ends: the cut face of a log, with growth rings and the pith
     for (const [cap, ex, ey] of [[o.capA, x1, y1], [o.capB, x2, y2]]) if (cap === 'ring') ringEnd(ex, ey, hw + 0.4, seed);
-    return { x1, y1, x2, y2, w, ux, uy, nx, ny, len };
+    return { x1, y1, x2, y2, w, ux, uy, nx, ny, len: len / K }; // (len: in units)
   }
   function ringEnd(cx, cy, r, seed) {
     for (let py = Math.floor(cy - r - 1); py <= cy + r + 1; py++) for (let px = Math.floor(cx - r - 1); px <= cx + r + 1; px++) {
@@ -104,7 +107,7 @@
   }
   // a band wrapped round a beam: rope lashing or an iron strap with rivets
   function band(bm, u0, kind, wid) {
-    const n = kind === 'rope' ? 6 : 4, hw = bm.w / 2 + 1, half = (wid || n) / 2;
+    const n = kind === 'rope' ? 6 : 4, hw = bm.w / 2 + 1, half = (wid || n) * K / 2; u0 *= K;
     // only the pixels the band can cover: a box round its centre on the beam (it used to sweep the whole cache per band)
     const bx = bm.x1 + bm.ux * u0, by = bm.y1 + bm.uy * u0, br = Math.hypot(half, hw) + 2;
     const y0 = Math.max(0, Math.floor(by - br)), y1 = Math.min(CH - 1, Math.ceil(by + br)), x0 = Math.max(0, Math.floor(bx - br)), x1 = Math.min(CW - 1, Math.ceil(bx + br));
@@ -126,7 +129,7 @@
 
   // ---------- steel materials ----------
   const blade = (u, v, t, len, side) => { // sword blade: bevelled edges, a dark fuller down the middle
-    if (Math.abs(t) < 0.18 && u < len - 9) return R.steel[2];
+    if (Math.abs(t) < 0.18 && u < len - 9 * K) return R.steel[2];
     if (Math.abs(t) > 0.72) return side > 0 ? R.steel[6] : R.steel[3];
     return side > 0 ? R.steel[5] : R.steel[3];
   };
@@ -135,155 +138,143 @@
   const gold = (u, v, t, len, side) => pick(R.gold, 0.55 + side * 0.45);
   const shaft = (u, v, t, len, side, px, py) => pick(R.pine, 0.55 + side * 0.32 - t * t * 0.2 + (Math.sin(v * 2 + u * 0.05) > 0.85 ? -0.15 : 0) + (hash(px, py, 9) - 0.5) * 0.08);
 
-  // ---------- letters (local coords: x from the letter's left edge, y in cache space) ----------
-  // each builder gets a transform p(x, y) -> [cx, cy] that adds the letter's offset and a slight tilt
-  function letterW(p) {
-    const a = beam(...p(5, YT - 7), ...p(19, YB), 10, { mat: 'oak', capA: 'point', round: true, seed: 11 });
-    const b = beam(...p(36, YT + 12), ...p(20, YB), 8, { mat: 'grey', capA: 'point', seed: 12 });
-    const c = beam(...p(35, YT + 12), ...p(51, YB), 8, { mat: 'grey', capA: 'point', seed: 13 });
-    const d = beam(...p(68, YT - 7), ...p(52, YB), 10, { mat: 'oak', capA: 'point', round: true, seed: 14 });
-    band(a, a.len - 7, 'iron', 4); band(d, d.len - 7, 'iron', 4);
-    band(b, 9, 'rope'); nail(...p(19, YB - 6)); nail(...p(51, YB - 6));
-    stud(...p(10, YT + 14)); stud(...p(63, YT + 14));
+  // a bent bar: part of a rounded ring round (cx, cy), from angle a0 to a1 (0: right, growing clockwise), w thick
+  function bow(cx, cy, rx, ry, a0, a1, w, o = {}) {
+    w *= K; rx *= K; ry *= K; const hw = w / 2, n = o.n || 2.5, TAU = Math.PI * 2, depth = o.depth == null ? [1, 2] : o.depth, R0 = (rx + ry) / 2;
+    for (let pass = depth ? 0 : 1; pass < 2; pass++) { const ox = pass ? 0 : depth[0], oy = pass ? 0 : depth[1];
+      for (let py = Math.floor(cy - ry - w); py <= cy + ry + w + 2; py++) for (let px = Math.floor(cx - rx - w); px <= cx + rx + w + 2; px++) {
+        const X = (px + 0.5 - ox - cx), Y = (py + 0.5 - oy - cy), a = Math.atan2(Y / ry, X / rx); let q = (a - a0) % TAU; if (q < 0) q += TAU; if (q > a1 - a0 + 1e-6) continue;
+        const r = Math.pow(Math.pow(Math.abs(X / rx), n) + Math.pow(Math.abs(Y / ry), n), 1 / n), loc = Math.hypot(X, Y) / Math.max(0.01, r), v = (r - 1) * loc; let ha = hw;
+        if (o.tip0 && q * R0 < o.tip0 * K) ha = hw * q * R0 / (o.tip0 * K); if (o.tip1 && (a1 - a0 - q) * R0 < o.tip1 * K) ha = hw * (a1 - a0 - q) * R0 / (o.tip1 * K); if (Math.abs(v) > ha) continue;
+        if (!pass) { put(px, py, o.dark || R.forged[0]); continue; }
+        const nl = (X * L[0] + Y * L[1]) / Math.max(1, Math.hypot(X, Y)), t = v / hw; put(px, py, (o.shade || plate)(q * R0, v, t, (a1 - a0) * R0, t * nl, px, py)); } }
   }
-  function letterR(p) {
-    // the stem is a sword planted point-up: pommel, leather grip, gold crossguard, long blade
-    beam(...p(9, YB - 15), ...p(9, YT - 14), 8, { capB: 'point', pointLen: 9, shade: blade, seed: 21 });
-    beam(...p(9, YB + 3), ...p(9, YB - 13), 5, { shade: leather, seed: 22 });
-    beam(...p(-1, YB - 14), ...p(19, YB - 14), 4, { shade: gold, seed: 23, depth: [1, 1] });
-    put(...p(9, YB + 4).map(Math.round), R.gold[3]);
-    beam(...p(7, YB + 3), ...p(11, YB + 3), 4, { shade: gold, seed: 24, depth: [1, 1] });
-    // bowl and leg from planks, lashed to the blade
-    const top = beam(...p(4, YT + 4), ...p(38, YT + 5), 9, { mat: 'pine', capA: 'ring', seed: 25 });
-    const rt = beam(...p(41, YT + 1), ...p(42, YT + 33), 9, { mat: 'oak', seed: 26 });
-    const mid = beam(...p(43, YT + 31), ...p(5, YT + 33), 8, { mat: 'pine', capB: 'ring', seed: 27 });
-    beam(...p(22, YT + 34), ...p(46, YB), 9, { mat: 'oak', round: true, capB: 'ring', seed: 28 });
-    band(top, 6, 'rope', 6); band(mid, mid.len - 6, 'rope', 6);
-    nail(...p(38, YT + 3)); nail(...p(39, YT + 31)); nail(...p(26, YT + 34));
+  // forged iron: a flat face, lighter toward the top, its edges filed off
+  const plate = (u, v, t, len, side, px, py) => { const F = R.forged; if (Math.abs(t) > 0.62) return side > 0.12 ? F[6] : side < -0.12 ? F[2] : F[4]; const h = 0.86 - 0.42 * (py - YT * K) / (LH * K) + (hash(px >> 1, py, 5) - 0.5) * 0.12 + (hash(px, py, 7) > 0.965 ? -0.25 : 0); return h > 0.72 ? F[5] : h > 0.52 ? F[4] : F[3]; };
+  const knife = (u, v, t, len, side) => (Math.abs(t) < 0.14 && u < len - 8 * K ? R.forged[3] : side > 0 ? (Math.abs(t) > 0.66 ? R.forged[6] : R.forged[5]) : Math.abs(t) > 0.66 ? R.forged[2] : R.forged[4]);
+  const FO = (o) => Object.assign({ shade: plate, dark: R.forged[0] }, o), dab = (x, y, w, h, col) => { x = Math.round(x); y = Math.round(y); for (let j = 0; j < Math.max(1, Math.round(h * K)); j++) for (let i = 0; i < Math.max(1, Math.round(w * K)); i++) put(x + i, y + j, col); };
+  const rivet = (x, y) => { x = Math.round(x); y = Math.round(y); put(x - 1, y, R.forged[3]); put(x, y - 1, R.forged[3]); put(x, y, R.forged[6]); put(x + 1, y, R.forged[2]); put(x, y + 1, R.forged[2]); put(x + 1, y + 1, R.forged[1]); };
+  const knob = (x, y, r) => { r *= K; for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) { const dx = i + 0.5 - x, dy = j + 0.5 - y; if (Math.hypot(dx, dy) <= r) put(i, j, pick(R.gold, 0.6 - (dx + dy * 1.3) / r * 0.32)); } };
+
+  // ---------- letters (units from the letter's left edge; p(x, y) -> pixels, with the letter's place and its slight tilt) ----------
+  function rogueR(p) { // its stem a dagger, point down
+    beam(...p(10, YT + 1), ...p(10, YB + 3), 11, { capB: 'point', pointLen: 10, shade: blade, seed: 21 });
+    beam(...p(20, YT + 34), ...p(42, YB), 11, FO({ seed: 28 }));
+    beam(...p(13, YT + 6), ...p(27, YT + 6), 10, FO()); beam(...p(13, YT + 33), ...p(27, YT + 33), 9, FO());
+    bow(...p(26, YT + 19.5), 15, 13.5, -Math.PI / 2 - 0.05, Math.PI / 2 + 0.05, 10, { n: 2.3 });
+    beam(...p(10, YT - 13), ...p(10, YT), 6, { shade: leather, seed: 22 }); knob(...p(10, YT - 14), 3.4);
+    beam(...p(-1, YT + 1), ...p(21, YT + 1), 5, { shade: gold, seed: 23, depth: [1, 1] }); rivet(...p(37, YB - 6)); rivet(...p(36, YT + 18));
   }
-  function letterC(p) {
-    // the top arm is a battle-axe haft: the steel head bites downward at its end
-    const lf = beam(...p(7, YT + 13), ...p(7, YB - 13), 11, { mat: 'oak', round: true, seed: 31 });
-    beam(...p(22, YT + 1), ...p(5, YT + 18), 10, { mat: 'pine', seed: 32 });
-    beam(...p(4, YB - 18), ...p(22, YB - 1), 10, { mat: 'pine', seed: 33 });
-    const bot = beam(...p(18, YB - 5), ...p(44, YB - 8), 9, { mat: 'grey', capB: 'ring', seed: 34 });
-    const haft = beam(...p(16, YT + 6), ...p(47, YT + 2), 6, { shade: shaft, seed: 35 });
-    band(haft, 4, 'rope', 5);
-    // axe head: a bearded crescent hanging below the haft's end
-    const hx0 = p(37, YT + 3), ax = hx0[0], ay = hx0[1];
-    for (let py = -6; py <= 30; py++) for (let px = -8; px <= 20; px++) { // drawn 1.5x so the head reads clearly
-      const X = px / 1.5, Y = py / 1.5; let inside = false, edge = false;
-      // socket around the haft
-      if (X >= -3 && X <= 4 && Y >= -4 && Y <= 4) inside = true;
-      // cheek + beard: widens downward into a curved cutting edge
-      const wdt = 4 + Math.max(0, Y) * 0.55; if (Y > 2 && Y < 18 && X > -2 && X < wdt) inside = true;
-      const cx = X - (wdt - 1), arc = Y > 2 && Y < 18 && Math.abs(cx) < 1.5;
-      if (Y >= 17 && Y <= 19 && X > 0 && X < 13) inside = Math.hypot(X - 9, Y - 13) < 7;
-      if (!inside) continue;
-      edge = arc || (Y > 13 && Math.hypot(X - 9, Y - 13) > 5.5);
-      const lit = X - Y * 0.3 < 2;
-      let col = edge ? R.steel[6] : lit ? R.steel[4] : R.steel[2];
-      if (X >= -3 && X <= 4 && Y >= -4 && Y <= 4) col = (Y < -3.4 || X < -2.4) ? R.iron[4] : R.iron[2];
-      put(Math.round(ax + px), Math.round(ay + py), col);
-    }
-    nail(...p(20, YB - 5)); nail(...p(9, YT + 18)); nail(...p(9, YB - 18));
-    band(lf, lf.len / 2, 'iron', 4); void bot;
+  function rogueO(p) { // a buckler's iron rim
+    bow(...p(27, MIDY), 21, 25.5, -Math.PI, Math.PI, 11.5, { n: 2.4 });
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + Math.PI / 8; rivet(...p(27 + Math.cos(a) * 21.6, MIDY + Math.sin(a) * 26)); }
   }
-  function letterA(p) {
-    // an A-frame of two logs whose sharpened tips cross at the top, palisade style
-    const l = beam(...p(3, YB), ...p(33, YT - 9), 10, { mat: 'oak', round: true, capB: 'point', seed: 41 });
-    const r = beam(...p(56, YB), ...p(24, YT - 9), 10, { mat: 'grey', round: true, capB: 'point', seed: 42 });
-    const bar = beam(...p(9, YB - 21), ...p(51, YB - 21), 8, { mat: 'pine', capA: 'ring', capB: 'ring', seed: 43 });
-    band(l, l.len * 0.68, 'rope', 7); band(bar, 7, 'iron', 3); band(bar, bar.len - 7, 'iron', 3);
-    nail(...p(29, YB - 23));
+  function rogueG(p) { // a sickle: the blade comes round from its point, the hand holds the bar
+    bow(...p(27, MIDY), 21, 25.5, 0.62, Math.PI * 2 - 0.5, 11.5, { n: 2.4, tip1: 13 });
+    beam(...p(46.5, YB - 8), ...p(46.5, MIDY + 1), 11, FO({ seed: 31 }));
+    const g = beam(...p(26, MIDY + 5), ...p(52, MIDY + 5), 8, { shade: leather, seed: 32 }); band(g, 3, 'iron', 4); band(g, g.len - 3, 'iron', 4);
   }
-  function letterM(p) {
-    const s1 = beam(...p(7, YB), ...p(7, YT - 10), 11, { mat: 'oak', round: true, capB: 'point', seed: 51 });
-    const s2 = beam(...p(61, YB), ...p(61, YT - 10), 11, { mat: 'oak', round: true, capB: 'point', seed: 52 });
-    beam(...p(9, YT + 3), ...p(35, YT + 40), 9, { mat: 'pine', seed: 53 });
-    beam(...p(59, YT + 3), ...p(33, YT + 40), 9, { mat: 'grey', seed: 54 });
-    band(s1, 8, 'iron', 4); band(s2, 8, 'iron', 4); band(s1, s1.len - 22, 'rope', 6); band(s2, s2.len - 22, 'rope', 6);
-    stud(...p(7, YT + 26)); stud(...p(61, YT + 26)); nail(...p(33, YT + 37));
+  function rogueU(p) { // a horseshoe
+    beam(...p(9, YT), ...p(9, YB - 24), 11.5, FO()); beam(...p(43, YT), ...p(43, YB - 24), 11.5, FO());
+    bow(...p(26, YB - 25), 17, 19.5, -0.04, Math.PI + 0.04, 11.5, { n: 2.2 });
+    for (const x of [9, 43]) { dab(...p(x - 6.5, YT - 1), 13, 5, R.forged[3]); dab(...p(x - 6.5, YT - 1), 13, 1.4, R.forged[6]); for (const y of [12, 23, 34]) dab(...p(x - 1, YT + y), 2.2, 3.2, R.forged[1]); }
+    for (const a of [0.95, Math.PI - 0.95]) dab(...p(25 + Math.cos(a) * 17, YB - 26.5 + Math.sin(a) * 19.5), 2.4, 2.4, R.forged[1]);
   }
-  function letterP(p) {
-    // the stem is a spear: ash shaft, leather binding and a leaf-shaped steel head as the spike
-    beam(...p(9, YB + 2), ...p(9, YT + 1), 7, { shade: shaft, seed: 61 });
-    beam(...p(9, YT + 2), ...p(9, YT - 16), 9, { capB: 'point', pointLen: 11, capA: 'point', shade: spearhead, seed: 62 });
-    beam(...p(9, YT + 7), ...p(9, YT - 1), 5, { shade: leather, seed: 63, depth: [1, 1] });
-    const top = beam(...p(5, YT + 6), ...p(37, YT + 8), 9, { mat: 'pine', seed: 64 });
-    beam(...p(39, YT + 5), ...p(40, YT + 36), 9, { mat: 'oak', round: true, seed: 65 });
-    const bot = beam(...p(41, YT + 35), ...p(5, YT + 37), 9, { mat: 'grey', capB: 'ring', seed: 66 });
-    band(bot, bot.len - 6, 'rope', 6); band(top, 5, 'rope', 6);
-    nail(...p(36, YT + 7)); nail(...p(37, YT + 35));
+  function rogueE(p) { // three throwing knives in one hand
+    const kn = (y, x1, s) => { beam(...p(12, y), ...p(x1, y), 11.5, { capB: 'point', pointLen: 9, shade: knife, dark: R.forged[0], seed: s }); };
+    kn(YT + 5.5, 45, 41); kn(MIDY, 40, 42); kn(YB - 5.5, 46, 43);
+    const st = beam(...p(8, YT), ...p(8, YB), 11.5, FO({ seed: 44 })); band(st, 17.5, 'rope', 6); band(st, LH - 17.5, 'rope', 6);
+    for (const y of [YT + 5.5, MIDY, YB - 5.5]) { rivet(...p(7, y - 1)); }
+  }
+  function warW(p) { // four sharpened stakes
+    const a = beam(...p(5, YT - 9), ...p(19, YB), 11, { mat: 'oak', capA: 'point', round: true, seed: 11 });
+    const b = beam(...p(36, YT + 11), ...p(20, YB), 9, { mat: 'pine', capA: 'point', seed: 12 });
+    const c = beam(...p(35, YT + 11), ...p(51, YB), 9, { mat: 'pine', capA: 'point', seed: 13 });
+    const d = beam(...p(66, YT - 9), ...p(52, YB), 11, { mat: 'oak', capA: 'point', round: true, seed: 14 });
+    band(a, a.len - 8, 'iron', 5); band(d, d.len - 8, 'iron', 5); band(b, 11, 'rope'); void c;
+    stud(...p(10, YT + 14)); stud(...p(61, YT + 14));
+  }
+  function warR(p) { // its stem a sword, point up
+    beam(...p(9, YB - 15), ...p(9, YT - 16), 9.5, { capB: 'point', pointLen: 10, shade: blade, seed: 21 });
+    beam(...p(9, YB + 3), ...p(9, YB - 13), 6, { shade: leather, seed: 22 });
+    const top = beam(...p(4, YT + 5), ...p(38, YT + 5), 10, { mat: 'pine', capA: 'ring', seed: 25 });
+    beam(...p(41, YT), ...p(42, YT + 34), 10, { mat: 'oak', seed: 26 });
+    const mid = beam(...p(43, YT + 32), ...p(5, YT + 34), 9, { mat: 'pine', capB: 'ring', seed: 27 });
+    beam(...p(23, YT + 35), ...p(45, YB), 10, { mat: 'oak', round: true, capB: 'ring', seed: 28 });
+    beam(...p(-1, YB - 13), ...p(19, YB - 13), 5, { shade: gold, seed: 23, depth: [1, 1] }); knob(...p(9, YB + 4), 3);
+    band(top, 6, 'rope', 6); band(mid, mid.len - 6, 'rope', 6); nail(...p(38, YT + 4)); nail(...p(39, YT + 32)); nail(...p(27, YT + 36));
   }
 
-  // word layout: [builder | 'emblem', width, tilt (rad), dy]
-  const WORD = [[letterW, 72, -0.03, 0], ['emblem', 66, 0, 0], [letterR, 50, 0.025, -1], [letterC, 52, -0.02, 1], [letterA, 60, 0.02, 0], [letterM, 68, -0.025, -1], [letterP, 48, 0.03, 1]];
-  const GAP = 6;
-
-  function build() {
-    const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; const g = cv.getContext('2d');
-    const im = g.createImageData(CW, CH); buf = im.data; A = new Uint8Array(CW * CH);
-    const total = WORD.reduce((s, l) => s + l[1], 0) + GAP * (WORD.length - 1);
-    let x = Math.round((CW - total) / 2);
-    for (const [fn, w, tilt, dy] of WORD) {
-      if (fn === 'emblem') slotA = { x: x + w / 2, y: MIDY + 1, size: w };
-      else {
-        const cx = x + w / 2, cs = Math.cos(tilt), sn = Math.sin(tilt);
-        const p = (lx, ly) => { const X = x + lx - cx, Y = ly - MIDY; return [cx + X * cs - Y * sn, MIDY + dy + X * sn + Y * cs]; };
-        fn(p);
-      }
-      x += w + GAP;
-    }
-    // outline: 1 px dark border around every letter pixel
-    const out = new Uint8ClampedArray(buf), M = new Uint8Array(A);
-    const at = (a, b) => a >= 0 && b >= 0 && a < CW && b < CH && A[b * CW + a];
-    for (let y = 0; y < CH; y++) for (let x2 = 0; x2 < CW; x2++) {
-      if (A[y * CW + x2]) continue;
-      if (at(x2 - 1, y) || at(x2 + 1, y) || at(x2, y - 1) || at(x2, y + 1)) { const i = (y * CW + x2) * 4; out[i] = OUT[0]; out[i + 1] = OUT[1]; out[i + 2] = OUT[2]; out[i + 3] = 255; M[y * CW + x2] = 2; }
-    }
-    // drop shadow: the silhouette pushed down-right, under everything
-    const final = new Uint8ClampedArray(CW * CH * 4);
-    for (let y = 0; y < CH; y++) for (let x2 = 0; x2 < CW; x2++) {
-      const i = (y * CW + x2) * 4;
-      if (M[y * CW + x2]) { final[i] = out[i]; final[i + 1] = out[i + 1]; final[i + 2] = out[i + 2]; final[i + 3] = 255; continue; }
-      const sx = x2 - 3, sy = y - 4;
-      if (sx >= 0 && sy >= 0 && M[sy * CW + sx]) { final[i] = 8; final[i + 1] = 4; final[i + 2] = 10; final[i + 3] = 150; }
-    }
-    im.data.set(final); g.putImageData(im, 0, 0);
-    // firelight: letter pixels tinted orange, fading with distance from the emblem (blitted each frame with a flicker)
-    const gv = document.createElement('canvas'); gv.width = CW; gv.height = CH; const gg = gv.getContext('2d'), gi = gg.createImageData(CW, CH);
-    for (let y = 0; y < CH; y++) for (let x2 = 0; x2 < CW; x2++) {
-      if (M[y * CW + x2] !== 1) continue;
-      const d = Math.hypot(x2 - slotA.x, (y - slotA.y) * 1.3), k = Math.max(0, 1 - d / 120);
-      if (k <= 0) continue;
-      // edges facing the fire catch more light
-      const toward = (x2 < slotA.x ? !A[y * CW + x2 + 1] : !A[y * CW + x2 - 1]) ? 1 : 0.45;
-      const i = (y * CW + x2) * 4; gi.data[i] = 255; gi.data[i + 1] = 140; gi.data[i + 2] = 40; gi.data[i + 3] = Math.round(255 * k * k * toward);
-    }
+  // ---------- the word, large ----------
+  // [painter (null: the emblem), width, tilt, a nudge down, the gap after it]
+  const WORD = [[rogueR, 47, -0.02, 0, 5], [rogueO, 54, 0, 0, 5], [rogueG, 53, 0.012, 0, 6], [rogueU, 52, -0.015, 0, 6], [rogueE, 45, 0.015, 0, 11], [warW, 71, -0.02, 0, 6], [null, 66, 0, 0, 6], [warR, 48, 0.02, 0, 0]];
+  const FIRE_S = 80, FIRE_Y = YB + 3 - FIRE_S / 2; // the emblem: how large, and its middle: a little larger than the letters, its stones on their baseline
+  const blank = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return [cv, cv.getContext('2d')]; };
+  // what fn paints, with a dark line round it: [pixels, mask (1 painted, 2 the line)]
+  function raster(fn, line = 1) { buf = new Uint8ClampedArray(CW * CH * 4); A = new Uint8Array(CW * CH); fn(); const M = new Uint8Array(A), D = buf;
+    for (let r = 0; r < line; r++) { const S = new Uint8Array(M), at = (a, b) => a >= 0 && b >= 0 && a < CW && b < CH && S[b * CW + a]; for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { if (S[y * CW + x]) continue; if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1) || (r === 0 && line > 1 && (at(x - 1, y - 1) || at(x + 1, y - 1) || at(x - 1, y + 1) || at(x + 1, y + 1)))) { const i = (y * CW + x) * 4; D[i] = OUT[0]; D[i + 1] = OUT[1]; D[i + 2] = OUT[2]; D[i + 3] = 255; M[y * CW + x] = 2; } } }
+    buf = A = null; return [D, M]; }
+  function build(k) { // k: pixels to a unit
+    K = k; CW = Math.ceil(UW * K); CH = Math.ceil(UH * K); const total = WORD.reduce((s, l) => s + l[1] + l[4], 0); let x = (UW - total) / 2, ax = 0; const P = [];
+    for (const [fn, w, tilt, dy, gap] of WORD) { const X0 = x, cx = x + w / 2, cs = Math.cos(tilt), sn = Math.sin(tilt); if (!fn) ax = x + w / 2; else P.push([fn, (lx, ly) => { const X = X0 + lx - cx, Y = ly - MIDY; return [(cx + X * cs - Y * sn) * K, (MIDY + dy + X * sn + Y * cs) * K]; }]); x += w + gap; }
+    const line = K >= 0.7 ? 2 : 1, [D, M] = raster(() => { for (const [fn, p] of P) fn(p); }, line), [cv, g] = blank(CW, CH), im = g.createImageData(CW, CH), F = im.data, sx = Math.max(1, Math.round(2 * K)), sy = Math.max(2, Math.round(4 * K));
+    for (let y = 0; y < CH; y++) for (let x2 = 0; x2 < CW; x2++) { const i = (y * CW + x2) * 4; if (M[y * CW + x2]) { F[i] = D[i]; F[i + 1] = D[i + 1]; F[i + 2] = D[i + 2]; F[i + 3] = 255; } else if (x2 >= sx && y >= sy && M[(y - sy) * CW + x2 - sx]) { F[i] = 8; F[i + 1] = 4; F[i + 2] = 12; F[i + 3] = 165; } } // (its shadow, down and to the right)
+    g.putImageData(im, 0, 0);
+    // firelight on the letters beside it, brightest on the edges turned to the fire
+    const fx = ax * K, fy = (YB - 30) * K, [gv, gg] = blank(CW, CH), gi = gg.createImageData(CW, CH), solid = (x2, y) => x2 >= 0 && x2 < CW && M[y * CW + x2] === 1;
+    for (let y = 0; y < CH; y++) for (let x2 = 0; x2 < CW; x2++) { if (M[y * CW + x2] !== 1) continue; const d = Math.hypot(x2 - fx, (y - fy) * 1.15) / K, q = Math.max(0, 1 - d / 128); if (q <= 0) continue; const s = x2 < fx ? 1 : -1, edge = !solid(x2 + s, y) || !solid(x2 + 2 * s, y) ? 1 : 0.42, i = (y * CW + x2) * 4; gi.data[i] = 255; gi.data[i + 1] = 132; gi.data[i + 2] = 40; gi.data[i + 3] = Math.round(255 * Math.min(1, q * q * 1.25) * edge); }
     gg.putImageData(gi, 0, 0);
-    cache = cv; glow = gv; buf = null; A = null;
-  }
+    return { k, cv, gv, ax: ax - UW / 2, total: total * k }; }
+  let big = null; // the large lettering for the size last asked for
+  function drawBig(c, x, y, wide, t) { // wide: how broad the letters stand, in the caller's units
+    const m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, total = WORD.reduce((s, l) => s + l[1] + l[4], 0), px = Math.max(1, Math.round(a)), k = Math.round(wide * a / px / total * 200) / 200; // (a letter pixel is as large as one of the picture behind it)
+    if (!big || big.k !== k) big = build(k); const L = big, fl = 0.5 + 0.18 * Math.sin(t * 9.1) + 0.12 * Math.sin(t * 23.7 + 1.3) + 0.08 * Math.sin(t * 3.3);
+    const X = Math.round(m.a * x + m.e - UW * k * px / 2), Y = Math.round(m.d * y + m.f - MIDY * k * px), at = (cv) => c.drawImage(cv, X, Y, cv.width * px, cv.height * px), al = c.globalAlpha;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; at(L.cv); c.globalCompositeOperation = 'lighter'; c.globalAlpha = al * Math.max(0, Math.min(1, fl * 0.55)); at(L.gv); c.restore();
+    // the campfire: its warm light in the air, and the emblem as it always was
+    const u = k * px / a, s = FIRE_S * u, fx = x + L.ax * u, fy = y + (FIRE_Y - MIDY) * u; c.save(); const hg = c.createRadialGradient(fx, fy, 2, fx, fy, s * 0.9); hg.addColorStop(0, `rgba(255,150,60,${0.28 * fl})`); hg.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = hg; c.fillRect(fx - s, fy - s, s * 2, s * 2); G.Emblem.draw(c, fx, fy, s, t); c.restore();
+    return { w: L.total * px / a, h: LH * k * px / a }; }
 
-  function placeholder(c, x, y, s) { c.fillStyle = '#ff8a2a'; c.beginPath(); c.moveTo(x, y - s / 2); c.lineTo(x + s / 2.4, y + s / 2.4); c.lineTo(x - s / 2.4, y + s / 2.4); c.closePath(); c.fill(); }
-
-  G.TitleLogo = {
-    W: CW, H: LH,
-    draw(c, cx, cy, t = 0) {
-      if (!cache) build();
-      const x0 = Math.round(cx - CW / 2), y0 = Math.round(cy - MIDY);
-      c.save(); c.imageSmoothingEnabled = false;
-      c.drawImage(cache, x0, y0);
-      const fl = 0.5 + 0.18 * Math.sin(t * 9.1) + 0.12 * Math.sin(t * 23.7 + 1.3) + 0.08 * Math.sin(t * 3.3);
-      c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.max(0, Math.min(1, fl * 0.55)); c.drawImage(glow, x0, y0);
-      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-      const s = slotA.size + 14, ax = x0 + slotA.x, ay = y0 + YB + 3 - s / 2; // bigger, logs resting on the baseline
-      // warm halo behind the emblem
-      const hg = c.createRadialGradient(ax, ay, 2, ax, ay, s * 0.9); hg.addColorStop(0, `rgba(255,150,60,${0.28 * fl})`); hg.addColorStop(1, 'rgba(255,120,40,0)');
-      c.fillStyle = hg; c.fillRect(ax - s, ay - s, s * 2, s * 2);
-      if (G.Emblem && G.Emblem.draw) G.Emblem.draw(c, ax, ay, s, t); else placeholder(c, ax, ay, s * 0.8);
-      c.restore();
-    },
-    rebuild() { cache = null; },
-  };
+  // ---------- the word, small ----------
+  // One set of letters for each step of size, whole pixels only: stems s wide, letters w wide, the corners cut by c. The A is the emblem, a little
+  // larger beside them than on the title, so that axe, sword, fire and logs can still be told apart.
+  // [rows, letter width, E, W, the emblem's place, stem, gap, corner, the gap between ROGUE and WAR (more than the others)]
+  const STEPS = [[7, 5, 4, 7, 8, 2, 1, 1, 1], [8, 5, 5, 7, 9, 2, 1, 1, 1], [9, 6, 5, 9, 10, 2, 1, 1, 1], [10, 7, 6, 9, 12, 2, 1, 1, 1], [11, 7, 6, 11, 13, 2, 1, 1, 2], [12, 8, 7, 11, 14, 3, 1, 1, 2], [13, 9, 8, 13, 15, 3, 1, 2, 2], [14, 9, 8, 13, 16, 3, 2, 2, 2], [16, 11, 9, 17, 18, 4, 2, 2, 2], [18, 12, 10, 17, 21, 4, 2, 2, 3], [20, 13, 11, 21, 23, 4, 2, 3, 3], [22, 15, 12, 23, 25, 5, 2, 3, 3], [25, 17, 14, 25, 28, 6, 2, 3, 4], [28, 19, 15, 29, 32, 6, 3, 4, 4]];
+  const wideOf = (S) => S[1] * 5 + S[2] + S[3] + S[4] + S[6] * 7 + S[8]; // R O G U R, E, W, A
+  // a letter as rows of 0 / 1 (h by w), drawn with a stem s and corners cut by c
+  function glyph(ch, S) { const [h, w0, eW, wW, , s, , c] = S, w = ch === 'E' ? eW : ch === 'W' ? wW : w0, b = Math.max(1, s === 2 && h < 9 ? (h < 8 ? 1 : 1) : s - (s > 3 ? 1 : 0)), g = Array.from({ length: h }, () => new Uint8Array(w)), box = (x, y, W, H, v = 1) => { for (let j = Math.max(0, y); j < Math.min(h, y + H); j++) for (let i = Math.max(0, x); i < Math.min(w, x + W); i++) g[j][i] = v; };
+    const cut = (x, y, dx, dy, n) => { for (let j = 0; j < n; j++) for (let i = 0; i < n - j; i++) { const X = x + dx * i, Y = y + dy * j; if (X >= 0 && X < w && Y >= 0 && Y < h) g[Y][X] = 0; } }, fill = (x, y, dx, dy, n) => { for (let j = 0; j < n; j++) for (let i = 0; i < n - j; i++) { const X = x + dx * i, Y = y + dy * j; if (X >= 0 && X < w && Y >= 0 && Y < h) g[Y][X] = 1; } }, ic = c > 1 ? c - 1 : 0;
+    if (ch === 'O' || ch === 'U') { box(0, 0, w, h); box(s, ch === 'O' ? b : 0, w - 2 * s, h - (ch === 'O' ? 2 * b : b), 0); if (ch === 'O') { cut(0, 0, 1, 1, c); cut(w - 1, 0, -1, 1, c); fill(s, b, 1, 1, ic); fill(w - 1 - s, b, -1, 1, ic); } cut(0, h - 1, 1, -1, c); cut(w - 1, h - 1, -1, -1, c); fill(s, h - 1 - b, 1, -1, ic); fill(w - 1 - s, h - 1 - b, -1, -1, ic); }
+    if (ch === 'G') { box(0, 0, w, h); box(s, b, w - 2 * s, h - 2 * b, 0); const m = Math.round(h * 0.5); box(w - s, b + Math.max(1, Math.round(h * 0.1)), s, m - b - Math.max(1, Math.round(h * 0.1)), 0); box(Math.ceil(w / 2), m, w - Math.ceil(w / 2), b); cut(0, 0, 1, 1, c); cut(w - 1, 0, -1, 1, c); cut(0, h - 1, 1, -1, c); cut(w - 1, h - 1, -1, -1, c); fill(s, b, 1, 1, ic); fill(s, h - 1 - b, 1, -1, ic); fill(w - 1 - s, h - 1 - b, -1, -1, ic); }
+    if (ch === 'E') { box(0, 0, s, h); box(0, 0, w, b); box(0, h - b, w, b); box(0, Math.round((h - b) / 2), w - Math.max(1, Math.round(w * 0.15)), b); }
+    if (ch === 'R') { const m = Math.round(h * 0.52) - (b > 1 ? Math.floor(b / 2) : 0); box(0, 0, s, h); box(0, 0, w, m + b); box(s, b, w - 2 * s, m - b, 0); cut(w - 1, 0, -1, 1, c); cut(w - 1, m + b - 1, -1, -1, c); fill(w - 1 - s, b, -1, 1, ic); fill(w - 1 - s, m - 1, -1, -1, ic); const y0 = m + b, n = h - y0; for (let j = 0; j < n; j++) { const x1 = w - Math.round((n - 1 - j) * Math.min(1, (w - 2 * s + 0.5) / Math.max(1, n - 1)) * 0.9); box(x1 - s, y0 + j, s, 1); } }
+    if (ch === 'W' && w === 7) { const T = ['##...##', '##...##', '##.#.##', '##.#.##', '#######', '#######', '.##.##.']; for (let y = 0; y < h; y++) for (let x = 0; x < 7; x++) g[y][x] = T[Math.max(0, y - (h - 7))][x] === '#' ? 1 : 0; return g; } // (too few pixels for slants: set by hand)
+    if (ch === 'W') { const mid = (w - 1) / 2, ns = s > 2 ? s - 1 : s, vx = Math.max((s - 1) / 2 + (w > 8 ? 1 : 0.4), mid / 2 - 0.4), top = Math.round(h * 0.34), row = (y, x, n) => { for (let i = 0; i < n; i++) { const X = Math.round(x - (n - 1) / 2) + i; if (X >= 0 && X <= mid) { g[y][X] = 1; g[y][w - 1 - X] = 1; } } }; // two points at the foot, one between them that reaches two thirds up
+      for (let y = 0; y < h; y++) { const t = y / (h - 1), u = Math.max(0, (t - 0.3) / 0.7); row(y, (s - 1) / 2 + (vx - (s - 1) / 2) * u, s); if (y >= top) { const q = (y - top) / Math.max(1, h - 1 - top); row(y, mid - (mid - vx) * Math.min(1, q * 1.08) + (ns & 1 ? 0 : -0.5) * (1 - q), ns); if (y === top && w > 12) g[y][mid] = 1; } } }
+    return g; }
+  // the emblem n pixels high: every pixel the mean of what it covers of the great one (js/emblem.js, 84 high), its lit things counting more than its dark lines,
+  // brought to flat colours, with a dark line of its own round it; where it is very small the axe's haft is drawn over again, lest it be lost in the red
+  const FLAT = ['#ffffff', '#dfe6f0', '#b0bac8', '#7a8494', '#4a5260', '#fff2ae', '#ffd24c', '#ffa124', '#f86a16', '#d43a10', '#9a1e0c', '#eac07e', '#c0884a', '#93613a', '#6e4526', '#4c2d17', '#2f1b0d', '#a09aa2', '#74707a', '#4a474f', '#e2b450'].map(hx), INK = '#140c10', NF = 12, BIG = 1.45, EMB = new Map();
+  const near = (r, g, b) => { let q = FLAT[0], e = 1e9; for (const f of FLAT) { const dr = r - f[0], dg = g - f[1], db = b - f[2], d = dr * dr * 0.8 + dg * dg * 1.4 + db * db * 0.6; if (d < e) { e = d; q = f; } } return q; };
+  function emblem(n, f) { const key = n + '|' + f; let cv = EMB.get(key); if (cv) return cv; if (EMB.size > 260) EMB.clear(); const N0 = G.Emblem.N, d = G.Emblem.canvas(f * 2 / G.Emblem.FPS).getContext('2d').getImageData(0, 0, N0, N0).data, q = N0 / n, w = n + 2, M = new Uint8Array(w * w), [c, g] = blank(w, w), im = g.createImageData(w, w), D = im.data, put1 = (x, y, r, gg, b) => { const i = y * w + x; D[i * 4] = r; D[i * 4 + 1] = gg; D[i * 4 + 2] = b; D[i * 4 + 3] = 255; };
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let cov = 0, tot = 0, s = 0, r = 0, gg = 0, b = 0; for (let j = Math.floor(y * q); j < Math.min(N0, (y + 1) * q); j++) for (let i = Math.floor(x * q); i < Math.min(N0, (x + 1) * q); i++) { const a = (Math.min(i + 1, (x + 1) * q) - Math.max(i, x * q)) * (Math.min(j + 1, (y + 1) * q) - Math.max(j, y * q)); if (a <= 0) continue; tot += a; const k = (j * N0 + i) * 4; if (!d[k + 3] || (d[k] === 20 && d[k + 1] === 12)) continue; cov += a; const l = Math.max(d[k], d[k + 1], d[k + 2]) / 255, W = a * (0.3 + l * l); s += W; r += d[k] * W; gg += d[k + 1] * W; b += d[k + 2] * W; }
+      if (!s || cov / tot < 0.36) continue; r = Math.min(255, r / s * 1.08); gg = Math.min(255, gg / s * 1.08); b = Math.min(255, b / s * 1.08); M[(y + 1) * w + x + 1] = 1; if (n < 50) put1(x + 1, y + 1, ...near(r, gg, b)); else put1(x + 1, y + 1, r, gg, b); }
+    if (n < 34) for (let y = 0; y < n; y++) { const Y = (y + 0.5) * q; if (Y < 17 || Y > 53) continue; const X = Math.floor((74 - (71 - Y) / 68 * 42) / q); if (!M[(y + 1) * w + X + 1] || D[((y + 1) * w + X + 1) * 4 + 1] < 150) { M[(y + 1) * w + X + 1] = 1; put1(X + 1, y + 1, ...FLAT[Y < 34 ? 12 : 13]); } }
+    const ink = hx(INK); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { if (M[y * w + x]) continue; const at = (a, b) => a >= 0 && b >= 0 && a < w && b < w && M[b * w + a]; if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) put1(x, y, ...ink); } g.putImageData(im, 0, 0); EMB.set(key, c); return c; }
+  const SMALL = new Map(), css = (c) => (typeof c === 'string' ? hx(c) : c), tint = (c, k) => c.map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)));
+  // the whole small word at one pixel to a pixel, with its dark outline: lit from above (three tones to a letter)
+  function small(si, cols) { const key = si + '|' + cols; let v = SMALL.get(key); if (v) return v; if (SMALL.size > 60) SMALL.clear(); const S = STEPS[si], ol = S[5] > 3 ? 2 : 1, W = wideOf(S) + ol * 2, H = S[0] + ol * 2 + 1, px = new Array(W * H).fill(null); let x = ol, ax = 0; const dk = hx(INK);
+    const lay = (g, col, y0) => { const h = g.length, C = css(col), T = [tint(C, 0.55), tint(C, 0.12), C, tint(C, -0.24)]; g.forEach((r, j) => r.forEach((q, i) => { if (!q) return; const top = !j || !g[j - 1][i], k = j / (h - 1); px[(y0 + j) * W + x + i] = top ? T[0] : j === h - 1 || (h > 12 && j === h - 2) ? T[3] : k < 0.45 ? T[1] : T[2]; })); };
+    for (const [ch, col, gap] of [['R', 0, 0], ['O', 0, 0], ['G', 0, 0], ['U', 0, 0], ['E', 0, S[8]], ['W', 1, 0], ['A', 1, 0], ['R', 1, 0]]) { if (ch === 'A') ax = x + S[4] / 2; else lay(glyph(ch, S), cols[col], ol); x += (ch === 'A' ? S[4] : ch === 'E' ? S[2] : ch === 'W' ? S[3] : S[1]) + S[6] + gap; }
+    const [cv, g] = blank(W, H), im = g.createImageData(W, H); for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) { let c = px[y * W + X]; if (!c) { let near = false; for (let j = -ol - 1; j <= ol && !near; j++) for (let i = -ol; i <= ol; i++) { const a = X + i, b = y + j; if (a >= 0 && b >= 0 && a < W && b < H && px[b * W + a] && (ol < 2 || Math.abs(i) + Math.abs(j) < ol * 2)) { near = true; break; } } if (!near) continue; c = dk; } const i = (y * W + X) * 4; im.data[i] = c[0]; im.data[i + 1] = c[1]; im.data[i + 2] = c[2]; im.data[i + 3] = 255; } g.putImageData(im, 0, 0);
+    v = { cv, ol, h: S[0], w: W - 2 * ol, ax }; SMALL.set(key, v); return v; }
+  // the largest step that goes into w by h (screen pixels), each letter pixel px of the screen's: as tall as can be, and of two as tall the bolder pixels
+  function fit(w, h, art) { let best = null; STEPS.forEach((S, si) => { const W = wideOf(S), top = Math.min(Math.floor(w / W), Math.floor(h / S[0])); for (let px = top; px >= 1; px--) { const H = S[0] * px, sc = H - Math.abs(Math.log2(px / art)) * H * 0.16; if (!best || sc > best.sc + 1e-6) best = { px, step: si, sc, w: W * px, h: H }; } }); return best || { px: 1, step: 0, w: wideOf(STEPS[0]), h: 7 }; }
+  G.logoFit = (c, w, h = 1e9, at = 1) => { const m = c.getTransform(), a = (Math.hypot(m.a, m.b) || 1) / at, F = fit(w * a, h * a, Math.max(1, a * 0.72)); return { w: F.w / a / at, h: F.h / a / at, px: F.px, step: F.step }; }; // (at: how much larger than at rest it is drawn just now; its letters keep the size they have at rest)
+  function drawSmall(c, x, y, F, cols, t) { const m = c.getTransform(), a = Math.hypot(m.a, m.b) || 1, f = ((Math.floor(t * 6) % NF) + NF) % NF, L = small(F.step, cols), px = F.px, H = L.h * px, E = Math.round(H * BIG), n = Math.min(G.Emblem.N, E), z = Math.max(1, Math.round(E / n)), em = emblem(n, f), sm0 = c.imageSmoothingEnabled; c.save(); c.imageSmoothingEnabled = false;
+    const dx = -(L.w / 2 + L.ol) * px, dy = -(L.ol + L.h / 2) * px, ex = Math.round(dx + L.ax * px - (n / 2 + 1) * z), ey = Math.round(H / 2 + H * 0.05 - (n + 1) * z), w = em.width * z; // (its stones stand on the letters' baseline)
+    if (Math.abs(m.b) < 1e-3 && Math.abs(m.c) < 1e-3 && m.a > 0) { c.setTransform(1, 0, 0, 1, 0, 0); const X = m.a * x + m.e, Y = m.d * y + m.f; c.drawImage(L.cv, Math.round(X + dx), Math.round(Y + dy), L.cv.width * px, L.cv.height * px); c.drawImage(em, Math.round(X + dx) - Math.round(dx) + ex, Math.round(Y + dy) - Math.round(dy) + ey, w, w); } else { c.drawImage(L.cv, x + dx / a, y + dy / a, L.cv.width * px / a, L.cv.height * px / a); c.drawImage(em, x + ex / a, y + ey / a, w / a, w / a); }
+    c.restore(); c.imageSmoothingEnabled = sm0; }
+  G.drawLogo = (c, x, y, o = {}) => { const t = o.t || 0; if (o.fit || o.cols || (o.w || 480) < 260) { const F = o.fit || G.logoFit(c, o.w || 480, o.h); drawSmall(c, x, y, F, o.cols || ['#e8ecf6', '#f2c450'], t); return F; } return drawBig(c, x, y, o.w || 480, t); };
+  G.Mem.add(() => { big = null; SMALL.clear(); EMB.clear(); });
 })();

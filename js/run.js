@@ -2,7 +2,7 @@
 if (G.RELICS.haggler) Object.assign(G.RELICS.haggler, { desc: 'Rerolls start at $0 (then $1, $2, ...).' });
 if (G.RELICS.quartermaster) Object.assign(G.RELICS.quartermaster, { desc: 'Everything in shops costs 25% less, rounded down.' });
 G.RELICS.wagon = { id: 'wagon', name: "Merchant's Wagon", desc: 'Every shop stocks a third booster pack.', icon: 'wagon' };
-G.BIOME_KEYS = ['forest', 'tundra', 'volcano', 'caves', 'grotto', 'magma', 'hell', 'styx', 'throne'];
+G.BIOME_KEYS = ['forest', 'tundra', 'volcano', 'caves', 'grotto', 'magma', 'styx', 'hell', 'throne'];
 // species that feel at home in each biome (enemy armies lean on these)
 G.BIOME_RACES = { // (ambush scouts; kept inside each biome's hard rules in js/bosswaves.js: no demons in world 1, no angels in world 3)
   forest: ['Goblins', 'Orcs', 'Elves', 'Beasts', 'Humans', 'Plants'], tundra: ['Giants', 'Beasts', 'Constructs', 'Humans'],
@@ -127,7 +127,7 @@ G.Run = (() => {
   const rawSave = (k) => { let raw = null; try { raw = localStorage.getItem(keyOf(k)); } catch (e) {} return raw == null ? MEM[k] || null : raw; };
   const readSave = (k = slot) => { const raw = rawSave(k), M = MEM[k]; if (!raw) return null; try { return dropGone(JSON.parse(raw)); } catch (e) { return M && M !== raw ? JSON.parse(M) : null; } };
   const saveFail = (e) => { console.error('Warcamp: could not write the save', e); if (warned) return; warned = true;
-    if (G.toast) G.toast("This browser isn't letting Warcamp save, so this run only lasts until the page closes", '#ffb070'); };
+    if (G.toast) G.toast("This browser isn't letting Roguewar save, so this run only lasts until the page closes", '#ffb070'); };
   // JSON without reference loops (a loop would make every save fail); shared references are kept
   const safeJSON = (o) => { const stack = []; return JSON.stringify(o, function (k, v) { if (v && typeof v === 'object') { while (stack.length && stack[stack.length - 1] !== this) stack.pop(); if (stack.includes(v)) return undefined; stack.push(v); } return v; }); };
   let R = G.Art.rng(Date.now() & 0xffffff);
@@ -422,14 +422,14 @@ G.Run = (() => {
       ranged.forEach((a, i) => { a.x = (kind === 'elite' ? 480 : 500) + rnd() * 30; a.y = 60 + ((i + 0.5) / ranged.length) * 170; });
       // the boss behind the army
       const bossByStage = [[['forest_troll', 'cyclops'], 1], [['frost_giant', 'yeti', 'cyclops'], 1], [['red_dragon', 'fire_giant', 'cyclops'], 2], [['beholder', 'mind_flayer', 'stone_golem'], 2],
-        [['white_dragon', 'frost_giant', 'ice_golem'], 2], [['lava_golem', 'fire_giant', 'red_dragon'], 3], [['cerberus', 'chain_devil', 'black_dragon'], 3], [['necromancer', 'black_dragon'], 3], [['balor', 'black_dragon'], 1]];
+        [['white_dragon', 'frost_giant', 'ice_golem'], 2], [['lava_golem', 'fire_giant', 'red_dragon'], 3], [['necromancer', 'black_dragon'], 3], [['cerberus', 'chain_devil', 'black_dragon'], 3], [['balor', 'black_dragon'], 1]];
       const bossPick = () => { if (st >= G.BIOMES.length - 1 && G.UNITS.miasmar) return { id: 'miasmar', tier: 1 }; /* the final boss (js/units/miasmar.js) */ const [ids, tier] = bossByStage[st] || bossByStage[0]; const id = ids.find((k) => G.UNITS[k]) || 'forest_troll'; return { id, tier: G.UNITS[id] && G.UNITS[id].rarity === 'mythic' ? 1 : tier }; };
       if (kind === 'boss') { const b = bossPick(); army.push({ card: { id: b.id, kind: 'unit', tier: b.tier, boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 }); }
       else if (st > 0 || col >= 5 || kind === 'elite') { // (a leader from 1-1's last stops on; was from its third)
         const lr = Math.min(kind === 'elite' ? 4 : 3, maxRar + (kind === 'elite' ? 1 : 0)), lo = Math.min(kind === 'elite' ? 3 : 2, lr - 1);
         const bp0 = Object.values(G.UNITS).filter((u) => !u.hidden && !u.econ && u.rarity !== 'mythic' && G.RAR[u.rarity].idx <= lr && G.RAR[u.rarity].idx >= lo && G.armyCost(u) >= 2 && !(themed && G.themeDenied(bk, u)));
         const bh = themed ? bp0.filter((u) => G.themeHome(bk, u)) : [], bp = bh.length && rnd() >= G.THEME_OFF / 2 ? bh : bp0; // the leader: one of the land's own, nearly always
-        if (bp.length) army.push({ card: { id: pick(bp).id, kind: 'unit', tier: Math.min(3, 1 + Math.floor(d / EC.leaderStep)), boss: true, uid: 'b' }, x: kind === 'elite' ? 520 : 530, y: 120 + rnd() * 50 });
+        if (bp.length) { const L = pick(bp); army.push({ card: { id: L.id, kind: 'unit', tier: Math.min(st === 7 && L.rarity === 'legendary' ? 2 : 3, 1 + Math.floor(d / EC.leaderStep)) /* (at 3-2 a legendary leader is Tier 2, like the beasts of its dens: Avernus' dragons and pit fiends) */, boss: true, uid: 'b' }, x: kind === 'elite' ? 520 : 530, y: 120 + rnd() * 50 }); }
       }
       return G.partAround(army);
     },

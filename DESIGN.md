@@ -46,7 +46,7 @@ A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops,
 9 stages, numbered 1-1 to 3-3:
 - **World 1, overworld:** Whisperwood → Frostfang Tundra → Cinderpeak
 - **World 2, underground:** Hollow Caves → Rimeglass Grotto → Magma Veins
-- **World 3, Hell:** Avernus Wastes → River Styx → Throne of Ash (final demon lord, placeholder)
+- **World 3, Hell:** River Styx → Avernus Wastes → Throne of Ash (final demon lord, placeholder)
 
 ## Species and units (v0.5)
 About 107 collectible units across 13 species, each with three tiers that change name, gear and look (e.g. orc T1 bare-chested, T2 studded leather and a better weapon, T3 metal plate and dual weapons).
@@ -1081,6 +1081,14 @@ Pack openings: the pack holds exactly the cards you get, large, and each one is 
 
 ## v0.9.94
 The Sirens' conch turns a random enemy unit to your side for the first 4 seconds, and theirs turns one of yours. The Thunderstone's cloud gathers just before it strikes, jolts those close by, burns the grass and leaves a black mark. Kraken arms hurl cannonballs from the racks. The Stormhoof throws his lightning with one hand. Pack openings look as before, with the exact number of cards. Coin Baron pays $6/$8/$10. Snik keeps his scarf on in the ice grotto.
+
+## v0.9.95
+**The game is now called ROGUEWAR.** New title picture (the camp at night, the warband round the fire; js/titleart.js), new logo with the old campfire emblem as the A (js/title.js G.drawLogo), new pack fronts and card backs (js/packart.js): Standard Creature (giant, small folk, Minotaur looking in), Standard Magic, Elite Creature, Elite Magic (Skybreaker), Relic (design 3). Address, storage keys and cache names keep the old name.
+- **River Styx is 3-1, Avernus Wastes 3-2** (G.landOf(stage): a land's own number, for maps, shops, battlefields, castles, scenery); boss waves re-tuned, fortress leaders at 3-2 at most Tier 2 when legendary. The crossing to World 3 has a violet sky.
+- **Plants wither** when they die: they lose colour, go brown and sag, thorns stay on the ground (js/deaths.js); the Gorgebloom withers rooted where it stands.
+- **War elephant**: the crew are the very archers who dismount, 1/2/3 by tier, in a larger howdah.
+- **The hydra takes small flyers out of the air** with its middle head (battle.js MAWS, G.PLUCK).
+- Cards stand larger in the opened pack and shrink as they fly to their places.
 
 ## Next up / ideas
 - More spells and relics, and more map events

@@ -1357,7 +1357,7 @@
     const sw = u.swing || 0;
     const get = (p) => hydraFrame(p, s.tier, n);
     if (u.tailWhip > 0 || (m && (m.spinOn || m.twOn || m.rollOn))) { e.hit = -1; e.sw = sw; return S.walk[0]; } // (spun round: the body turns, the pose holds)
-    if (u.grab && !u.grab.carry && u.grab.ph !== 'slam' && u.grab.ph !== 'throw') { e.hit = -1; e.sw = sw; return get({ grip: (now * 9 | 0) % 2 }); }
+    if (u.grab && !u.grab.carry && u.grab.ph !== 'slam' && u.grab.ph !== 'throw') { e.hit = -1; e.sw = sw; if (u.grab.air && u.grab.ph === 'lift' && u.grab.t < G.PLUCK.up0 + 0.1) return get({ hit: 3 + Math.min(2, Math.floor(u.grab.t / 0.05)) }); /* (up at a flyer first, then back with it) */ return get({ grip: (now * 9 | 0) % 2 }); }
     if (sw > e.sw + 0.02) { e.hit = 0; e.all = u._hyAll || 0; u._hyAll = 0; } else if (e.hit >= 0) e.hit += Math.max(0, Math.min(0.1, dt)); e.sw = sw;
     const mv = u.walkVis != null ? u.walkVis : u.moving;
     if (e.hit >= 0) { const q = Math.floor(e.hit / HY.AT); if (q >= HY.NA || (mv && q > 7 && !(sw > 0))) { e.hit = -1; e.i0 = now; } else return get({ hit: q, atkVar: e.all ? 'all' : u.atkVar === 'odd' || u.atkVar === 'even' ? u.atkVar : undefined }); }

@@ -44,7 +44,7 @@
       const RN = G.Run, s = RN && RN.s;
       if (s && st >= G.BIOMES.length - 1) { const f = G.FinalBoss && G.FinalBoss.current ? G.FinalBoss.current(s) : RN.finalBoss ? RN.finalBoss() : null; return { kind: 'castle', look: FINAL_LOOK[f && f.id] || 'bonekeep' }; }
       const wv = RN && RN.bossWave ? RN.bossWave(st) : null;
-      return { kind: 'castle', look: (wv && WAVE_LOOK[wv.name]) || STAGE_LOOK[st] || 'hellgate' };
+      return { kind: 'castle', look: (wv && WAVE_LOOK[wv.name]) || STAGE_LOOK[G.landOf(st)] || 'hellgate' };
     }
     return null;
   };

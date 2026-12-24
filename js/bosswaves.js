@@ -1,7 +1,7 @@
 // ===== WARCAMP — themed armies and hand-made boss waves =====
 // G.BIOME_THEME[biomeKey]: the creatures that belong in each land (most enemy picks come from here) and the ones that
 // must never show up there (no angels in hell, no demons before world 2's magma, no fire beasts on the ice...).
-// G.BOSS_WAVES[stage]: three fixed boss armies per stage 1-1 … 3-2 (1-1, 2-1 and 3-2 have a fourth, the plants'). A run meets one of the three (seeded by the run,
+// G.BOSS_WAVES[stage]: three fixed boss armies per stage 1-1 … 3-2 (1-1, 2-1 and 3-1 have a fourth, the plants'). A run meets one of the three (seeded by the run,
 // so a reload never rerolls it), and that wave is always the same army. 3-3 is the final boss: its army comes from the
 // final boss the run drew (G.FINAL_BOSSES, js/units/miasmar.js and friends): demons only, but for Omvara, whose brood is Dragonkind.
 (() => {
@@ -48,11 +48,11 @@
     magma: { home: S(`fire_elemental lava_golem steel_construct clay_golem earth_elemental fire_giant ogre cyclops kobolds kobold_slingers dragonfolk drake_rider red_dragon
         imp hellhound hound_rider cerberus black_orc orc_berserker orc_grunts chimera giant_scorpion minotaur goblin_bombers goblin_stomper goblin_cannon goblin_gyrocopter pyromancer warlock phoenix`),
       deny: any(race('Angels', 'Elves', 'Undead', 'Aberrations', 'Plants'), not(ICE)) }, // (plants burn: none in the fire lands)
-    // 3-1: the hosts of hell, its damned, and the beasts and dragons that serve them
+    // 3-2: the hosts of hell, its damned, and the beasts and dragons that serve them
     hell: { home: S(`imp lemure quasit dretch gorehowler hellhound glabrezu hound_rider stormhoof chain_devil horned_devil cerberus pit_fiend
         skeletons zombies plague_bearer death_knight skeleton_minotaur necromancer_adept dragonfolk red_dragon black_dragon chimera fire_giant fire_elemental lava_golem warlock`),
       deny: any(race('Angels', 'Elves', 'Goblins', 'Orcs', 'Humans', 'Plants'), not(ICE)), allow: S('warlock pyromancer') },
-    // 3-2: the dead crossing the river and the demons who ferry them; what lurks in the black water
+    // 3-1: the dead crossing the river and the demons who ferry them; what lurks in the black water
     styx: { home: S(`skeletons zombies skeleton_archers plague_bearer necromancer_adept spectre skeleton_minotaur vampire wraith death_knight necromancer
         imp lemure quasit dretch gorehowler hellhound glabrezu stormhoof chain_devil horned_devil gibbering_mouther giant_crocodile giant_rats spider_queen hydra black_dragon
         sporecaps strangler_vine mandrake shambling_mound bramble_lashers flytrap`),
@@ -105,20 +105,20 @@
       W('The Foundry Giants', ['fire_giant', 2], [['lava_golem', 2], ['ogre', 2], ['drake_rider', 2], ['kobold_slingers', 2]]),
       W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 2], ['hellhound', 2], ['imp', 3]]), // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
     ],
-    [ // 3-1 Avernus Wastes
-      W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 2], ['lemure', 3], ['glabrezu', 3], ['horned_devil', 2], ['dretch', 3], ['imp', 3]]),
-      W('The Chained Host', ['chain_devil', 3], [['glabrezu', 3], ['lemure', 3], ['chain_devil', 2], ['stormhoof', 3], ['hellhound', 3], ['imp', 3]]),
-      W('Black Wings Over Avernus', ['black_dragon', 2], [['dragonfolk', 3], ['hellhound', 3], ['dragonfolk', 3], ['imp', 3], ['imp', 3], ['fire_elemental', 2]]),
-    ],
-    [ // 3-2 River Styx
-      W('The Bone Tide', ['necromancer', 3], [['death_knight', 2], ['skeletons', 2], ['zombies', 2], ['skeleton_archers', 3]]),
-      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 3], ['wraith', 2], ['spectre', 3]]),
+    [ // 3-1 River Styx (it was 3-2 until 24 Dec: one escort a tier down in all but the Serpent, so 3-1 is as hard as it was)
+      W('The Bone Tide', ['necromancer', 3], [['death_knight', 1], ['skeletons', 2], ['zombies', 2], ['skeleton_archers', 3]]),
+      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 2], ['wraith', 2], ['spectre', 3]]),
       W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 3], ['giant_crocodile', 3], ['zombies', 3], ['gibbering_mouther', 3], ['plague_bearer', 3], ['skeletons', 3]]),
-      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 2], ['sporecaps', 3], ['gourd_guards', 3]]),
+      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 1], ['sporecaps', 3], ['gourd_guards', 3]]),
+    ],
+    [ // 3-2 Avernus Wastes (it was 3-1: one escort a tier up; the Black Wings bring a hellhound more as well)
+      W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 2], ['lemure', 3], ['glabrezu', 3], ['horned_devil', 3], ['dretch', 3], ['imp', 3]]),
+      W('The Chained Host', ['chain_devil', 3], [['glabrezu', 3], ['lemure', 3], ['chain_devil', 3], ['stormhoof', 3], ['hellhound', 3], ['imp', 3]]),
+      W('Black Wings Over Avernus', ['black_dragon', 2], [['dragonfolk', 3], ['hellhound', 3], ['dragonfolk', 3], ['hellhound', 3], ['imp', 3], ['imp', 3], ['fire_elemental', 3]]),
     ],
   ];
   // which of the three waves this run meets at a stage: fixed by the run's seed (a reload never rerolls it)
-  RN.bossWaveIdx = (st) => { const s = (RN.s && RN.s.seed) | 0; let h = (s ^ 0x9e3779b9) + st * 0x85ebca6b; h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); h = (h ^ (h >>> 16)) >>> 0; const L = G.BOSS_WAVES[st]; return L && L.length > 3 && RN.s && RN.s.w4 && ((h >>> 9) & 3) === 3 ? 3 : h % 3; }; // (the fourth, plant-held waves of 1-1, 2-1 and 3-2: only in runs begun since they came, so a run under way keeps its boss)
+  RN.bossWaveIdx = (st) => { const s = (RN.s && RN.s.seed) | 0; let h = (s ^ 0x9e3779b9) + st * 0x85ebca6b; h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); h = (h ^ (h >>> 16)) >>> 0; const L = G.BOSS_WAVES[st]; return L && L.length > 3 && RN.s && RN.s.w4 && ((h >>> 9) & 3) === 3 ? 3 : h % 3; }; // (the fourth, plant-held waves of 1-1, 2-1 and 3-1: only in runs begun since they came, so a run under way keeps its boss)
   RN.bossWave = (st) => { const L = G.BOSS_WAVES[st]; return L ? L[RN.bossWaveIdx(st)] : null; };
   // lay a wave out: melee in two staggered ranks in front, ranged behind, the boss at the back; no randomness
   const layout = (list) => {

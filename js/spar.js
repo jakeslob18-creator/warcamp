@@ -18,7 +18,7 @@ G.Spar = (() => {
     Beasts: ['goblins', 'men', 'orcs'], Undead: ['men', 'elves', 'orcs'], Demons: ['men', 'elves', 'orcs'], Angels: ['fiends', 'dead', 'orcs'], Constructs: ['goblins', 'orcs', 'dead'], Plants: ['orcs', 'goblins', 'fiends'], Aberrations: ['men', 'elves', 'goblins'] };
   // a healer or a drummer is nothing without somebody to look after: it brings a few of its own
   const FRIENDS = { Humans: 'footmen', Elves: 'glade_sentinels', Goblins: 'goblin_stabbers', Orcs: 'orc_grunts', Giants: 'footmen', Dragonkind: 'kobolds', Beasts: 'wolves', Undead: 'skeletons', Demons: 'lemure', Angels: 'footmen', Constructs: 'animated_armor', Plants: 'gourd_guards', Aberrations: 'skeletons' };
-  const BIOME = { forest: 0, tundra: 1, volcano: 2, caves: 3, grotto: 4, magma: 5, hell: 6, styx: 7, throne: 8 };
+  const BIOME = { forest: 0, tundra: 1, volcano: 2, caves: 3, grotto: 4, magma: 5, styx: 6, hell: 7, throne: 8 };
   const ROUND = 24, REST = 1.5, FADE = 0.3; // seconds: the longest round, the look round after it, the change to the next
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sum = (l, f) => l.reduce((a, u) => a + f(u), 0);
   const quiet = (f) => { const q = G.Sfx.quiet; G.Sfx.quiet = true; try { return f(); } finally { G.Sfx.quiet = q; } };

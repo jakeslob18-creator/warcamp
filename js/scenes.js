@@ -611,12 +611,12 @@ G.ShopArt = (() => {
   function toySpot(L) { const G0 = caseGeom(L); if (G0.boards.length < 2 || G0.w < 40) return null; return { x: G0.x0 + 4, y: G0.top + G0.boards[1], w: 18 }; }
   function bookcase(c, t, L, P) {
     const g0 = caseGeom(L); if (g0.w < 30 || g0.boards.length < 1) return;
-    const el = P === PAL.e, key = g0.w + 'x' + g0.h + (el ? 'e' : 'n') + (G.Run.s.stage | 0);
+    const el = P === PAL.e, key = g0.w + 'x' + g0.h + (el ? 'e' : 'n') + G.landOf(G.Run.s.stage);
     let A = caseCv[key];
     if (!A) {
       const cv = document.createElement('canvas'); cv.width = g0.w; cv.height = g0.h; const g = cv.getContext('2d');
       const px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-      let sd = (1337 + (el ? 71 : 0) + (G.Run.s.stage | 0) * 13 + g0.w * 7) >>> 0; const rnd = () => { sd = (sd + 0x6D2B79F5) >>> 0; let q = sd; q = Math.imul(q ^ (q >>> 15), q | 1); q ^= q + Math.imul(q ^ (q >>> 7), q | 61); return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
+      let sd = (1337 + (el ? 71 : 0) + G.landOf(G.Run.s.stage) * 13 + g0.w * 7) >>> 0; const rnd = () => { sd = (sd + 0x6D2B79F5) >>> 0; let q = sd; q = Math.imul(q ^ (q >>> 15), q | 1); q ^= q + Math.imul(q ^ (q >>> 7), q | 61); return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
       const pick = (a) => a[(rnd() * a.length) | 0], W = g0.w, H = g0.h, O = '#140c10';
       const WD = el ? ['#3a2246', '#2a1636', '#4e2e5e', '#1c0e26'] : ['#5a3a22', '#462c18', '#76502e', '#2e1c10']; // case wood: body, back, lit edge, dark
       // the case: back boards, side posts, a cornice
@@ -656,7 +656,7 @@ G.ShopArt = (() => {
         px(2, b, W - 4, 1, WD[2]); px(2, b + 1, W - 4, 2, WD[0]); px(2, b + 3, W - 4, 1, O); px(2, b + 4, W - 4, 2, 'rgba(0,0,0,0.35)');
         // each shelf holds two things, one on either side of him: a short row of books, and across from it a trinket or a small stack.
         // The boards behind him stay bare, and so does the corner behind the spare wheel, so he stands out
-        const mid = W / 2 + 3, wide = Math.max(0, W / 2 - 34), res = r === 1 ? 26 : 6, books = (r + (G.Run.s.stage | 0)) % 2; // (row 1 keeps its left end clear for the golden trinket)
+        const mid = W / 2 + 3, wide = Math.max(0, W / 2 - 34), res = r === 1 ? 26 : 6, books = (r + G.landOf(G.Run.s.stage)) % 2; // (row 1 keeps its left end clear for the golden trinket)
         const row = (x, x1) => { const n = 3 + ((rnd() * 3) | 0); for (let k = 0; k < n; k++) { const bw = 4 + ((rnd() * 2) | 0); if (x + bw > x1) return; book(x, b, bw, Math.round(CASE_RH * (0.46 + rnd() * 0.2)), pick(BOOK)); x += bw; } if (rnd() < 0.5 && x + 11 < x1) lean(x, b, Math.round(CASE_RH * 0.5), pick(BOOK)); };
         const thing = (x) => { if (rnd() < 0.25) { stack(x, b); return; } let k = pick(KINDS), tries = 0; while (used.has(k) && tries++ < 20) k = pick(KINDS); used.add(k); TR[k](x, b); };
         if (res + 14 < wide) { if (books === 0 && r !== 1) row(res, wide); else if (r !== 1) thing(res + ((rnd() * Math.max(1, wide - res - 14)) | 0)); }
@@ -1027,6 +1027,7 @@ G.ShopScene = (opts = {}) => {
   if (G.ShopBack) G.ShopBack.prep(layout(), s.stage, elite); // (painted in slices while the last scene fades)
   G.onSell = onSell; say(mad() ? 'madGreet' : opts.back === 'pack' ? 'packBack' : 'greet', { delay: 0.5 });
   const me = {
+    ready() { const L = layout(); return (sh().packs || []).filter((p) => !p.sold).map((p) => (c) => { c.save(); G.PackArt.rush = true; try { G.drawPack(c, p.kind, 0, 0, L.cw, L.ch, 0, { jumbo: p.jumbo || elite, elite }); } finally { G.PackArt.rush = false; c.restore(); } }); }, // (the packs' faces, painted while the screen is black)
     relWin: () => ({ y: rel.y, max: rel.max, box: rel.box.slice() }),
     wheel(dy, x, y) { if (peek) { if (peek.wheel) peek.wheel(dy, x, y); return; } if (G.over(...rel.box)) rel.y = Math.max(0, Math.min(rel.max, rel.y + dy * 0.25)); },
     talkNow: () => talk && { cat: talk.cat, text: talk.text }, // (read-only, for the test scripts)

@@ -4,7 +4,7 @@
 // so trampling, burning, craters, blood and footprints all repaint per pixel with soft edges.
 G.Terrain = function (biomeIdx, seed, opts = {}) {
   if (opts.ship && G.ShipTerrain) return G.ShipTerrain(biomeIdx, seed, opts); // a ship's deck at sea (js/sea.js)
-  const B = G.BIOMES[biomeIdx] || G.BIOMES[0], A = G.Art, R = A.rng(seed || 1);
+  const B = G.BIOMES[biomeIdx] || G.BIOMES[0], A = G.Art, R = A.rng(seed || 1); biomeIdx = G.landOf(biomeIdx); // (from here on the land's own number)
   // size adapts to the screen (wider phones get a wider field); everything right of centre is laid out from DX
   const W = Math.max(640, Math.round((opts.w || 640) / 4) * 4), H = Math.max(272, Math.round((opts.h || 272) / 4) * 4), DX = W - 640, DY = H - 272, CS = 4, CW = W / CS, CH = H / CS, N = CW * CH, NP = W * H;
   const GRASS = 0, DIRT = 1, BURNT = 2, WATER = 3, CRATER = 4;

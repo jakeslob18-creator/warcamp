@@ -136,7 +136,7 @@ G.FX = function (B, R) {
         if (d.rag) {
           const done = G.Ragdoll.step(d.rag, dt, RAGEV); d.alt = d.rag.air;
           if (done) { L.splice(i, 1); const r = G.Ragdoll.bake(d.rag); if (d.hole) B.decals.push({ k: 'hole', part: 'back', x: d.x, y: d.y, col: d.hole });
-            if (r) B.decals.push({ k: 'dead', r, x: Math.round(d.rag.x0), y: Math.round(d.y), face: d.face, u: d.u });
+            if (r && !(d.u && d.u._felled)) B.decals.push({ k: 'dead', r, x: Math.round(d.rag.x0), y: Math.round(d.y), face: d.face, u: d.u }); // (a treant lies there withered: js/deaths.js)
             if (d.hole) B.decals.push({ k: 'hole', part: 'front', x: d.x, y: d.y, col: d.hole }); } // (the burrow's near lip over the corpse's root)
           continue;
         }
@@ -158,7 +158,7 @@ G.FX = function (B, R) {
         if (p >= 1) { L.splice(i, 1);
           if (d.body === 'bones') B.decals.push({ k: 'dead', r: G.bonesOf(d.f, d.big), x: d.x, y: d.y, face: d.face, u: d.u });
           else if (d.stk) { const r = G.StalkEyes.rest(d); B.decals.push({ k: 'dead', r, x: Math.round(d.x), y: Math.round(d.y), face: r.face }); }
-          else if (d.body !== 'spirit' && d.body !== 'construct') B.decals.push({ k: 'dead', r: G.restOf(d.f, d.body, d.sign, d.mat), x: d.x, y: d.y, face: d.face, u: d.u });
+          else if (d.body !== 'spirit' && d.body !== 'construct' && !(d.u && d.u._felled)) B.decals.push({ k: 'dead', r: G.restOf(d.f, d.body, d.sign, d.mat), x: d.x, y: d.y, face: d.face, u: d.u });
         }
       }
     },
@@ -1125,7 +1125,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   ctx.restore();
 
   function drawDying(c, d) {
-    if (d.dz) { G.Deaths.draw(c, d); return; } // (js/deaths.js)
+    if (d.dz) { G.Deaths.draw(c, d); return; } if (d.u && d.u._felled) return; // (js/deaths.js)
     if (d.rag) { const a = d.age || 0; G.Ragdoll.draw(c, d.rag, { white: a < 0.08 ? 0.8 : 0 }); return; }
     if (d.f.stk && G.StalkEyes) { G.StalkEyes.drawDead(c, d); return; } // (the Watcher: its stalks go limp one after another)
     const p = Math.min(1, d.t / d.T), f = d.ff || d.f, ea = (q) => q * q;
@@ -1232,11 +1232,11 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // it: over its own lower jaw, then its upper jaw (everything of the head above the bite) comes down over it again
   function inJaws(v) { const g = v.held, u = g && g.by; return !!(g && g.jaws && !g.carry && u && u.alive && u.grab === g && (g.ph === 'hold' || g.ph === 'raise' || (g.ph === 'lift' && g.t > 0.12))); };
   function drawPrey(c, u, F, put, time) {
-    const v = u.grab.v, fc = F.face; if (!fc) return; if (u.grab.draw) { u.grab.draw(c, u, F, put, time); return; } /* (its own way of holding it: the flytrap, js/units/plants2.js) */ const vf = G.unitFrame(v, time), lv = G.hurtLvl(v), body = lv ? G.woundOf(vf.c, G.matOf(v.def), lv, G.bloodOf(v.def)) : vf.c, R = fc.r || 5;
-    const mx = fc.x - F.ax + R * 0.78, my = fc.y - F.ay + R * 0.42, g = u.grab, h = vf.ay, wob = Math.sin((g.t || 0) * 38) * 0.14, ga = c.globalAlpha;
+    const v = u.grab.v, fc = F.face; if (!fc) return; if (u.grab.draw) { u.grab.draw(c, u, F, put, time); return; } /* (its own way of holding it: the flytrap, js/units/plants2.js) */ const air = u.grab.air, vf = air ? v.spr.walk[(v.anim | 0) % 4] : G.unitFrame(v, time), /* (a flyer's wings fold in the bite) */ lv = G.hurtLvl(v), body = lv ? G.woundOf(vf.c, G.matOf(v.def), lv, G.bloodOf(v.def)) : vf.c, R = fc.r || 5;
+    const mx = fc.x - F.ax + R * 0.78, my = fc.y - F.ay + R * (air ? -0.12 : 0.42), g = u.grab, h = vf.ay, wob = Math.sin((g.t || 0) * (air ? 28 : 38)) * (air ? 0.2 : 0.14), ga = c.globalAlpha;
     const sv = v.stuckW ? { a: 0, sg: 1, eight: false, K: G.trunkFor(v.spr, vf), c: null, roll: 1 } : null, sw = (n) => { if (!sv) return; const wg = G.Wounds && G.Wounds.geo(vf.c); if (wg && !n) return; c.save(); c.translate(0, Math.round(h * 0.48)); if (wg) { sv.list = G.Wounds.draw(c, v, vf.c, null) || []; } G.drawStuck(c, v, sv, n); c.restore(); }; // (weapons stuck in it go along)
-    c.save(); c.translate(mx, my); c.rotate(1.25 + wob); sw(0); c.drawImage(body, -Math.round(vf.ax), -Math.round(vf.ay) + Math.round(h * 0.48)); sw(1); if (v.flash > 0) { c.globalAlpha = ga * Math.min(1, v.flash * 8); c.drawImage(G.whiteOf(vf.c), -Math.round(vf.ax), -Math.round(vf.ay) + Math.round(h * 0.48)); } c.restore();
-    c.save(); c.beginPath(); c.rect(mx - R * 1.9, my - 400, 800, 400); c.clip(); put(); c.restore(); // the upper jaw and its teeth
+    c.save(); c.translate(mx, my); c.rotate((air ? 0.95 : 1.25) + wob); if (air) c.scale(-1, 1); sw(0); c.drawImage(body, -Math.round(vf.ax), -Math.round(vf.ay) + Math.round(h * 0.48)); sw(1); if (v.flash > 0) { c.globalAlpha = ga * Math.min(1, v.flash * 8); c.drawImage(G.whiteOf(vf.c), -Math.round(vf.ax), -Math.round(vf.ay) + Math.round(h * 0.48)); } c.restore();
+    c.save(); c.beginPath(); if (air) c.rect(mx - R * 2.4, my - R * 1.7, R * 3.4, R * 1.75); else c.rect(mx - R * 1.9, my - 400, 800, 400); c.clip(); put(); c.restore(); // the upper jaw and its teeth
   }
   function drawUnit(c, u, time) {
     if (u.held && u.held.jaws && inJaws(u) && u.held.by.spr) return; // (drawn between the jaws that hold it)

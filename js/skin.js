@@ -425,7 +425,7 @@ G.Skin = G.Skin || {};
   }
   const parts = Array.from({ length: 90 }, (_, i) => ({ x: (i * 131) % 900, y: (i * 71) % 480, s: 0.5 + ((i * 29) % 10) / 10, p: (i * 0.73) % 6.28 }));
   G.Skin.mapBackdrop = (c, bi, t) => {
-    bi = Math.max(0, Math.min(8, bi | 0)); const S = SCENES[bi];
+    bi = G.landOf(Math.max(0, Math.min(8, bi | 0))); const S = SCENES[bi];
     const W = Math.ceil(G.W), H = Math.ceil(G.H), L = mapLayout(W, H);
     c.drawImage(memo('map' + bi + ':' + W + 'x' + H, () => mapTex(bi, W, H)), 0, 0);
     // campfire flicker, glow and smoke

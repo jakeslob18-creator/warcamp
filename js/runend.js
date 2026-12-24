@@ -60,7 +60,7 @@
     'Seven deadly sins, and you went with greed. {u} watched the whole thing from your pocket.',
     'Moses parted the Red Sea. You could not part with {u}.',
     'It is easier for a camel to pass through the eye of a needle than for {u} to see a battlefield under you.',
-    'The Book of Warcamp, chapter 1: and the general kept {u} for himself, and the camp was no more.',
+    'The Book of Roguewar, chapter 1: and the general kept {u} for himself, and the camp was no more.',
     'Even Midas would have spent {u}. Biblical levels of greed, champ.',
     'Forty days and forty nights {u} waited in reserve. The flood came anyway.',
     'Blessed are the generous, for they deploy {u}. You are not blessed.',

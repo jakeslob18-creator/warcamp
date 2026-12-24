@@ -166,10 +166,13 @@ G.BIOMES = [
   { name: 'Hollow Caves',    stage: '2-1', grass: ['#4a4f5c', '#3d4250', '#5a6070'], dirt: '#2e2a2a', burnt: '#1a1818', flam: 0.2, tree: 'shroom', decor: 'crystal', water: '#2f5f8a', sky: '#121418' },
   { name: 'Rimeglass Grotto',stage: '2-2', grass: ['#8fb2c9', '#7598b0', '#acd0e4'], dirt: '#4b5866', burnt: '#2b3440', flam: 0.05, tree: 'icicle', decor: 'crystal', water: '#9fd8f0', sky: '#141e2a' },
   { name: 'Magma Veins',     stage: '2-3', grass: ['#3d2c2a', '#2f2220', '#4d3834'], dirt: '#241a18', burnt: '#120c0b', flam: 0.3, tree: 'dead',  decor: 'ember',   water: '#ff7a1a', sky: '#1d0c08' },
-  { name: 'Avernus Wastes',  stage: '3-1', grass: ['#7a3a2c', '#64301f', '#8f4a36'], dirt: '#4a2216', burnt: '#1c0d08', flam: 0.6, tree: 'dead',  decor: 'bones',   water: '#c2281c', sky: '#2a0806' },
-  { name: 'River Styx',      stage: '3-2', grass: ['#4a3550', '#3b2942', '#5d4566'], dirt: '#2a1e2e', burnt: '#140c16', flam: 0.4, tree: 'dead',  decor: 'bones',   water: '#3b8f5a', sky: '#14081a' },
+  { name: 'River Styx',      stage: '3-1', land: 7, grass: ['#4a3550', '#3b2942', '#5d4566'], dirt: '#2a1e2e', burnt: '#140c16', flam: 0.4, tree: 'dead',  decor: 'bones',   water: '#3b8f5a', sky: '#14081a' },
+  { name: 'Avernus Wastes',  stage: '3-2', land: 6, grass: ['#7a3a2c', '#64301f', '#8f4a36'], dirt: '#4a2216', burnt: '#1c0d08', flam: 0.6, tree: 'dead',  decor: 'bones',   water: '#c2281c', sky: '#2a0806' },
   { name: 'Throne of Ash',   stage: '3-3', grass: ['#5a2420', '#481c18', '#6d2e28'], dirt: '#2e1210', burnt: '#100605', flam: 0.7, tree: 'dead',  decor: 'bones',   water: '#ff4a10', sky: '#1a0303' },
 ];
+// a land's own number, the same wherever in a run it lies: the painters know the lands by it (js/terrain.js, js/backs.js, js/mapart.js, js/treasure.js, js/critters.js ...).
+// Given: a stage, 0..8 (the place in G.BIOMES). Only where a land lies out of its old order does it say so itself (land: 7 = the Styx, 6 = Avernus)
+G.landOf = (i) => { const B = G.BIOMES[i]; return B && B.land != null ? B.land : i | 0; };
 
 // Team size starts at 5 and grows each stage
 G.teamSizeForStage = (i) => 6 + i * 2; // starts at 6, +2 per stage (6 ... 22; was +3 until v0.9.25)
@@ -293,7 +296,7 @@ G.TRAITS = {
   Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4, 6], vals: [0.15, 0.3, 0.4], mine: 3, icon: 'paw', color: '#a08060',
     levels: ['Pack hunger: Beasts heal 15% of damage dealt.', 'Pack hunger: Beasts heal 30% of damage dealt.', 'Pack hunger: Beasts heal 40% of damage dealt, and every kill drives the whole pack wild: +30% attack speed for 4s.'] },
   Plants:     { name: 'Plants', kind: 'species', thresholds: [2, 4, 6], vals: [0.3, 0.5, 0.65], mine: 3, icon: 'leaf', color: '#3fae7a',
-    levels: ['Overgrowth: brambles spring up where a Plant falls. Enemies in them are slowed by 30% and pricked for 5s.', 'Overgrowth: thicker brambles (slow 50%, twice the damage), and Plants heal 2% HP/s while standing still.', 'Overgrowth: brambles slow by 65%, prick three times as hard and also spring up round a Plant at half health; Plants heal 4% HP/s while standing still.'] },
+    levels: ['Overgrowth: a withered Plant litters the ground with thorns. Enemies in them are slowed by 30% and pricked for 5s.', 'Overgrowth: thicker thorns (slow 50%, twice the damage), and Plants heal 2% HP/s while standing still.', 'Overgrowth: thorns slow by 65%, prick three times as hard and also fall round a Plant at half health; Plants heal 4% HP/s while standing still.'] },
   Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4, 6], vals: [0.25, 0.45, 0.55], mine: 3, icon: 'skull', color: '#9ab890',
     levels: ['Undying: each Undead rises once at 25% HP when slain.', 'Undying: Undead rise once at 45% HP and hit 15% harder.', 'Undying: Undead rise once at 55% HP and hit 20% harder, and the first 3 enemies they slay rise as skeletons on your side.'] },
   Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3, 5], vals: [1.5, 3, 4.5], mine: 3, icon: 'flame', color: '#d8402a',

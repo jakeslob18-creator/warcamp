@@ -826,7 +826,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     c.restore();
   };
 
-  // ---------- card back: ornate, MTG-style, with the WARCAMP title ----------
+  // ---------- card back: ornate, with the game's name ----------
   function crest(c, cx, cy, r, gold, part = 0, q = 0) { // crossed swords over a campfire inside a ring (part 1: the ring alone, no line of it thinner than q; 2: what is in it)
     if (part === 2) { c.save(); G.Emblem.draw(c, cx, cy - r * 0.04, r * 1.4, 0.4, { glow: false }); c.restore(); return; }
     c.save();
@@ -882,8 +882,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
         const ground = G.pixSnap(mk(1), [-0.82, -0.7, -0.58, -0.46, -0.34, -0.22, -0.1].map((k) => G.Art.shade(col, k)), 3), top = G.pixSnap(mk(2), ['#140c10', '#5a1212', '#8a1c1c', '#b03a34', '#8a5a16', gold, '#fff0b0', hexOf(sh(col, 0.2)), '#a0441a', '#5a2410'], 0); f = document.createElement('canvas'); f.width = W; f.height = H; const g = f.getContext('2d'); g.drawImage(ground, 0, 0); g.fillStyle = 'rgba(255,255,255,0.055)'; { const n = Math.max(6, Math.round(6 / q)); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if ((i + j) % n === 0 || (i - j + 999 * n) % n === 0) g.fillRect(i, j, 1, 1); } /* a fine lattice, cell by cell */ g.drawImage(top, 0, 0); if (backs.size > 24) backs.clear(); backs.set(key, f); }
       const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.save(); c.beginPath(); c.rect(b - fr.cell * 0.6, b - fr.cell * 0.6, w - b * 2 + fr.cell * 1.2, h - b * 2 + fr.cell * 1.2); c.clip(); c.drawImage(f, 0, 0, f.width * fr.cell, f.height * fr.cell); c.restore(); blitFrame(c, fr, 0, 0); crest(c, w / 2, h * 0.4, r, gold, 2); c.imageSmoothingEnabled = sm;
     } else { backFace(c, w, h, col, b, fr.S.rn, G0, 1); blitFrame(c, fr, 0, 0); backFace(c, w, h, col, b, fr.S.rn, G0, 2); } // the carved gold frame (the same work as a legendary card's, without its gems and crown)
-    const ts = fit(c, 'WARCAMP', Math.min(18, rh * 0.95), rw - 8, 5, true);
-    G.txt(c, 'WARCAMP', w / 2, ry + 0.5, gold, ts, 'center', true, true);
+    G.drawLogo(c, w / 2, ry + 0.5, { w: rw - 8, h: rh * 0.92, cols: ['#f6ead0', '#f2c450'], t: 0.4 });
     if (label) { const ls = fit(c, label, Math.max(7, Math.min(11, w * 0.11)), w - b * 3, 5); G.txt(c, label, w / 2, Math.min(h - b * 2 - ls / 2, ry + rh / 2 + ls * 0.9 + 1), '#f0e0c0', ls, 'center', true); }
     c.restore();
   };
@@ -896,11 +895,11 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   const POP_T = 1.05; G.PACK_POP_T = POP_T; // how long the cut strip flies (s): the pack scene runs o.pop over it
   // a closed pack's outline from its own corner (its shadow on a table, and the white edge of a chosen one: o.sel, like a chosen card's)
   G.packPath = (w, h) => { const hs = Math.max(5, Math.round(h * 0.09)), bow = Math.max(1, w * 0.035), p = new Path2D(); p.moveTo(0, 0); p.lineTo(w, 0); p.lineTo(w, hs); p.quadraticCurveTo(w + bow, h / 2, w, h - hs); p.lineTo(w, h); p.lineTo(0, h); p.lineTo(0, h - hs); p.quadraticCurveTo(-bow, h / 2, 0, hs); p.closePath(); return p; };
-  // the name on a pack keeps its size on the screen when the pack is lifted or chosen (drawn up to a tenth larger then): chosen once, for the pack at rest, as large as it goes.
-  // The letters come in whole steps of a pixel: a size too small by a hair would fall a whole step back, so the next step up is taken wherever it still fits the foil
-  const packName = (c, w, up) => { c.save(); const m = c.getTransform(), q = Math.hypot(m.a, m.b) / up || 1; c.setTransform(q, 0, 0, q, 0, 0); let z = Math.min(20, w * 0.2); const wide = (v) => { c.font = `700 ${v}px ${G.FONT_H}`; return c.measureText('WARCAMP').width; }; z = Math.min(22, w * 0.26); while (z > 5 && wide(z) > w * 0.9) z -= 0.25; c.restore(); return z / up; };
+  // the name on a pack (js/title.js G.drawLogo) keeps its size on the screen when the pack is lifted or chosen (drawn up to a tenth larger then): chosen once,
+  // for the pack at rest, as large as it goes in whole screen pixels, its outline clear of the foil's edges
+  const packName = (c, w, h, up) => G.logoFit(c, w * 0.94, h * 0.2, up);
   // the picture on a magic pack, d wide round (cx, cy): two rings with runes turning slowly between them, a five-pointed star, and a fireball
-  // bursting up out of it. Pixel art of whole screen pixels at every size: it is painted for the size it is shown at (some 45 to 80 pixels
+  // bursting up out of it (on the elite ones Skybreaker, the bolt that splits the sky). Pixel art of whole screen pixels at every size: it is painted for the size it is shown at (some 45 to 80 pixels
   // across), a picture at a time and only when first shown; the circle (24 pictures to a rune's step) and the fire (12 to a loop) by themselves
   const seals = new Map(), FIRE = ['#5a1010', '#a82414', '#e2501a', '#ff8a24', '#ffc23c', '#ffee9a', '#ffffff'], SEALRUNE = [[[0, -1], [0, 0], [0, 1], [1, 0]], [[-1, -1], [0, 0], [1, 1], [-1, 1]], [[-1, 0], [0, -1], [1, 0], [0, 1]], [[-1, -1], [0, -1], [1, -1], [0, 0], [0, 1]]];
   const sealOf = (key, f) => { let v = seals.get(key); if (!v) { if (seals.size > 160) seals.clear(); seals.set(key, (v = f())); } return v; };
@@ -915,11 +914,20 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       if (u > 0) { const n = 34 + 3 * Math.sin(v * 0.9 + w0), t = u / n, w = r * (1 - t) * (0.98 - 0.14 * Math.sin(u * 0.55 - w0 * 2)) + 1.5 * Math.sin(u * 0.8 + v - w0) * t; if (t < 1 && Math.abs(v) < w) val = Math.max(val, 1 + (1 - t) * 3.2 * (1 - Math.abs(v) / (w + 0.5)) + 0.6); } // its tail, streaming away
       if (val >= 0) p.set(x, y, top(val)); }
     p.outline('#3a0a10'); for (let i = 0; i < 7; i++) { const q = (f / 12 + i / 7) % 1; p.set((32 + i * 3 + q * 8) / k, (28 - i * 2.4 - q * 10 + (i % 3) * 5) / k, q < 0.5 ? '#ffee9a' : '#ff8a24'); } return p.canvas(); };
+  // the elite ones' picture, on the same 60-wide sheet: Skybreaker. Clouds wheel about a bright hole in the sky, and the great bolt falls through it, forked, never twice quite alike
+  const CLOUDS = ['#150a34', '#271858', '#3f2a80', '#6044ac', '#8a6cd4', '#c4a8f6', '#fbeeff'], BOLT = [[30, 12], [23.5, 25], [32.5, 27.5], [26, 39], [34, 41.5], [28.5, 55]], FORKS = [[[23.5, 25], [15, 30.5], [18, 34.5], [10.5, 42]], [[32.5, 27.5], [42.5, 33], [39.5, 37.5], [48.5, 45]], [[34, 41.5], [41, 47], [39.5, 50], [44, 54]]];
+  const sealBolt = (N, f) => { const p = new G.Pix.Pix(N, N), k = 60 / N, C = CLOUDS.map(G.Pix.C), hs = G.Pix.hash, a0 = f / 12 * Math.PI * 2, v = Math.floor(f / 3), pulse = 0.5 + 0.5 * Math.cos(f / 3 * Math.PI * 2), J = (P, s) => P.map(([x, y], i) => (i ? [x + (hs(i, v, s) - 0.5) * 2.4, y + (hs(i, v, s + 1) - 0.5) * 1.4] : [x, y])), near = (P, x, y) => { let e = 1e9; const n = P.length - 1; for (let i = 0; i < n; i++) { const [ax, ay] = P[i], [bx, by] = P[i + 1], dx = bx - ax, dy = by - ay, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))), q = Math.hypot(x - ax - dx * u, y - ay - dy * u) - (1 - (i + u) / n * 0.62) * P.w; if (q < e) e = q; } return e; };
+    const M = J(BOLT, 5); M.w = 3.1 + pulse * 0.5; const L = [M, ...FORKS.filter((_, i) => (i + v) % 4 !== 0).map((q, i) => { const r = J(q, 9 + i); r.w = 1.7; return r; })], puffs = []; for (let i = 0; i < 11; i++) { const a = (i + f / 12) / 11 * Math.PI * 2; puffs.push([30 + Math.cos(a) * 19, 12.5 + Math.sin(a) * 6.6, 5.6 + 1.2 * Math.sin(a * 2 + 0.6), Math.sin(a)]); } puffs.sort((q, r) => q[3] - r[3]);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = (x + 0.5) * k, Y = (y + 0.5) * k; let c = 0; for (const [px, py, r] of puffs) { const dx = (X - px) / r, dy = (Y - py) / (r * 0.82), q = dx * dx + dy * dy; if (q > 1) continue; const hx = X - 30, hy = (Y - 13) * 2, hr = Math.hypot(hx, hy), s = 0.3 - dy * 0.3 - dx * 0.14 + 0.85 * Math.pow(Math.max(0, 1 - hr / 22), 1.3) + 0.12 * Math.sin(Math.atan2(hy, hx) * 3 + hr * 0.45 - a0) + pulse * 0.06; c = G.Pix.dith(C, s, x, y, 3); }
+      const h = Math.hypot((X - 30) / 9.5, (Y - 13) / 3.9); if (h < 1) c = G.Pix.C(h < 0.62 + pulse * 0.12 ? '#ffffff' : h < 0.86 ? '#fff2b0' : '#ffd05a'); // (the hole the light comes through)
+      const e = Math.min(...L.map((q) => near(q, X, Y))); if (e < -1.35) c = G.Pix.C('#ffffff'); else if (e < -0.45) c = G.Pix.C('#fff0a4'); else if (e < 0.35) c = G.Pix.C('#ffc83c'); else if (e < 1.5 && Y > 14) c = G.Pix.C(e < 0.95 ? '#b476ff' : '#7a3ce0');
+      const g = Math.hypot((X - M[5][0]) / 1.9, Y - M[5][1]); if (g < 2.2 + pulse) c = G.Pix.C(g < 1.5 ? '#ffffff' : '#ffe27a'); if (c) p.set(x, y, c); }
+    p.outline('#160830'); for (let i = 0; i < 8; i++) { const q = (f / 12 + i / 8) % 1, a = i * 2.4; p.set((M[5][0] + Math.cos(a) * (5 + q * 11)) / k, (M[5][1] - 2 - Math.abs(Math.sin(a)) * q * 14 + q * q * 6) / k, q < 0.5 ? '#fff2b0' : '#c090ff'); } return p.canvas(); };
   G.magicSeal = (c, cx, cy, d, t, el) => { const S = G.S || 1, dev = d * S, px = Math.max(1, Math.floor(dev / 60 + 0.3)), N = Math.max(24, Math.round(dev / px)), q = N * px / S, f = ((Math.floor(t * 10) % 12) + 12) % 12, g = ((Math.floor(t * 5) % 24) + 24) % 24, sm = c.imageSmoothingEnabled;
-    c.imageSmoothingEnabled = false; c.drawImage(sealOf(`r${N}|${g}|${el ? 1 : 0}`, () => sealRing(N, g, el)), cx - q / 2, cy - q / 2, q, q); c.drawImage(sealOf(`f${N}|${f}`, () => sealFire(N, f)), cx - q / 2, cy - q / 2, q, q); c.imageSmoothingEnabled = sm; };
+    c.imageSmoothingEnabled = false; c.drawImage(sealOf(`r${N}|${g}|${el ? 1 : 0}`, () => sealRing(N, g, el)), cx - q / 2, cy - q / 2, q, q); c.drawImage(sealOf(`${el ? 'b' : 'f'}${N}|${f}`, () => (el ? sealBolt : sealFire)(N, f)), cx - q / 2, cy - q / 2, q, q); c.imageSmoothingEnabled = sm; };
   G.drawPack = (c, kind, x, y, w, h, t = 0, o = {}) => {
     if (o.sel) { c.save(); c.translate(Math.round(x), Math.round(y)); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(G.packPath(w, h)); c.restore(); }
-    const rel = kind === 'relic', spell = kind === 'spell', el = !!o.elite, base = rel ? '#d89a18' : el ? (spell ? '#5a2aa8' : '#7a2290') : spell ? '#2c47b4' : '#b02c26', trim = rel ? '#fff3b4' : el ? (spell ? '#e8d0ff' : '#ffd86a') : spell ? '#bfe4ff' : '#f2c450', deep = sh(base, -0.6); // elite: royal purple
+    const rel = kind === 'relic', spell = kind === 'spell', el = !!o.elite, LK = G.PackArt.look(kind, el), trim = LK.trim; // (elite: royal purple. The colours and the printed face: js/packart.js)
     const tear = Math.max(0, Math.min(1, o.tear || 0));
     c.save(); c.translate(Math.round(x), Math.round(y));
     const hs = Math.max(5, Math.round(h * 0.09)), by0 = hs, by1 = h - hs, bow = Math.max(1, w * 0.035);
@@ -931,26 +939,17 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     const tL = tear > 0 ? lipAt(0) : by0, tR = tear > 0 ? lipAt(w) : by0; // cut open: the sides end exactly at the lip's corners, nothing of the old edge above them
     const body = () => { c.beginPath(); c.moveTo(1, tL); c.lineTo(w - 1, tR); c.quadraticCurveTo(w + bow, h / 2, w - 1, by1); c.lineTo(1, by1); c.quadraticCurveTo(-bow, h / 2, 1, tL); c.closePath(); };
     body(); c.lineWidth = 2; c.strokeStyle = '#100a0e'; c.lineJoin = tear > 0 ? 'round' : 'miter'; c.stroke(); c.lineJoin = 'miter';
-    const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, deep); g.addColorStop(0.25, sh(base, 0.12)); g.addColorStop(0.5, base); g.addColorStop(0.78, sh(base, -0.25)); g.addColorStop(1, deep);
-    c.fillStyle = g; c.fill();
+    c.fillStyle = LK.deep; c.fill();
     c.save(); body(); c.clip();
-    // what is inside, in one slim strip across the foot, its print as large as the longest one ('CREATURE EDITION') may be here; the picture above it is big
-    const ed = rel ? 'RELIC EDITION' : el ? (spell ? 'ELITE MAGIC' : 'ELITE CREATURE') : spell ? 'MAGIC EDITION' : 'CREATURE EDITION';
-    const ea = G.pixScale(c), eq = G.pixCalm(ea, c), ep = Math.max(1, Math.floor((w - 7) * eq / (G.pixSlim('CREATURE EDITION') + 1)));
+    // what is inside, in one slim strip across the foot, its print as large as the longest one (STANDARD CREATURE) may be here, and in the same narrow cut on every pack
+    const ed = rel ? 'RELIC EDITION' : `${el ? 'ELITE' : 'STANDARD'} ${spell ? 'MAGIC' : 'CREATURE'}`;
+    const ea = G.pixScale(c), eq = G.pixCalm(ea, c), ep = Math.max(1, Math.floor((w - 7) * eq / (G.pixSlim('STANDARD CREATURE') + 1)));
     const eh = Math.max(7, h * 0.085, 10 * ep / ea + 3), ey = by1 - Math.max(7, h * 0.085) * 1.15;
-    const ts = packName(c, w, ea / eq), nameY = by0 + ts * 0.95, top0 = nameY + ts * 0.42, bot0 = ey - eh / 2; // (the round pictures, magic and relic, stand midway between the name and the strip)
-    const round = rel || spell, cx = w / 2, cy = round ? (top0 + bot0) / 2 : h * 0.48, r = Math.min(w * 0.36, h * 0.24, round ? (bot0 - top0) / 2 - 0.8 : 1e9);
-    const glow = c.createRadialGradient(cx, cy, 1, cx, cy, r * 1.6); glow.addColorStop(0, rel ? 'rgba(255,246,190,0.75)' : el ? 'rgba(220,150,255,0.6)' : spell ? 'rgba(150,220,255,0.55)' : 'rgba(255,170,80,0.5)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = glow; c.fillRect(0, 0, w, h);
-    if (rel) { // relic packs: a sunburst turning slowly behind the Dragon Eye in a ring of studs
-      c.fillStyle = 'rgba(255,248,200,0.3)'; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + t * 0.18; c.beginPath(); c.moveTo(cx + Math.cos(a - 0.09) * r * 0.5, cy + Math.sin(a - 0.09) * r * 0.5); c.lineTo(cx + Math.cos(a - 0.13) * r * 1.75, cy + Math.sin(a - 0.13) * r * 1.75); c.lineTo(cx + Math.cos(a + 0.13) * r * 1.75, cy + Math.sin(a + 0.13) * r * 1.75); c.lineTo(cx + Math.cos(a + 0.09) * r * 0.5, cy + Math.sin(a + 0.09) * r * 0.5); c.fill(); }
-      c.fillStyle = '#5a3408'; c.beginPath(); c.arc(cx, cy, r * 0.98, 0, 7); c.fill(); c.fillStyle = '#f0b830'; c.beginPath(); c.arc(cx, cy, r * 0.92, 0, 7); c.fill(); c.fillStyle = '#3a1c10'; c.beginPath(); c.arc(cx, cy, r * 0.76, 0, 7); c.fill();
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.39, q = Math.max(1, r * 0.09); c.fillStyle = '#fff6c0'; c.fillRect(cx + Math.cos(a) * r * 0.84 - q / 2, cy + Math.sin(a) * r * 0.84 - q / 2, q, q); }
-      const ic = G.icons && G.icons.sr_dragoneye; if (ic) { const q = r * 1.3, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(ic, cx - q / 2, cy - q / 2, q, q); c.imageSmoothingEnabled = sm; }
-    } else if (spell) { // a magic circle, and a great fireball bursting out of it
+    const F = packName(c, w, h, ea / eq), nameY = by0 + F.h * 0.93 + h * 0.018, top0 = nameY + F.h * 0.62, bot0 = ey - eh / 2; // (the campfire in it stands a little over the word)
+    const cx = w / 2, cy = (top0 + bot0) / 2, r = Math.min(w * 0.37, ((bot0 - top0) / 2 - 1.2) / 1.13); // (the picture stands midway between the name and the strip)
+    { const fc = G.PackArt.face(kind, el, w, h, eq, { top: by0, bot: by1, y0: top0, y1: bot0 }), sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; if (fc) c.drawImage(fc.cv, w / 2 - fc.w / 2, 0, fc.w, h); else { c.fillStyle = LK.base; c.fillRect(w * 0.12, 0, w * 0.6, h); } c.imageSmoothingEnabled = sm; }
+    if (spell) { // a magic circle, and a great fireball bursting out of it
       G.magicSeal(c, cx, cy, r * 2.26, t, el);
-    } else if (G.Emblem) { // the Warcamp campfire emblem
-      G.Emblem.draw(c, cx, cy + r * 0.05, r * 2.35, t, { glow: false });
     }
     { // foil sheen: a soft diagonal band of light sweeping across
       const sx = ((t * 0.5) % 1.6) * w * 1.6 - w * 0.6, mx = sx + w * 0.3, my = h / 2, L = Math.hypot(h, w * 0.42), nx = h / L, ny = w * 0.42 / L, bw = w * 0.16;
@@ -959,10 +958,10 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       c.fillStyle = sg; c.beginPath(); c.moveTo(sx - w * 0.2, h); c.lineTo(sx + w * 0.38, h); c.lineTo(sx + w * 0.8, 0); c.lineTo(sx + w * 0.22, 0); c.fill(); }
     for (let i = 0; i < 6; i++) { const a = (t * 1.7 + i * 1.3) % 1; if (a < 0.5) { c.fillStyle = `rgba(255,255,255,${0.9 - a * 1.8})`; const px = (((i * 37) % 100) / 100) * w, py = by0 + (((i * 61) % 100) / 100) * (by1 - by0); c.fillRect(px - 1.5, py, 3, 0.7); c.fillRect(px, py - 1.5, 0.7, 3); } }
     c.restore();
-    G.txt(c, 'WARCAMP', w / 2, nameY, trim, ts, 'center', true, true);
+    G.drawLogo(c, w / 2, nameY, { fit: F, cols: LK.name, t });
     c.fillStyle = 'rgba(10,6,12,0.65)'; c.fillRect(3, ey - eh / 2, w - 6, eh);
     c.fillStyle = trim; c.fillRect(3, ey - eh / 2, w - 6, 0.8); c.fillRect(3, ey + eh / 2 - 0.8, w - 6, 0.8);
-    G.pixLine(c, ed, w / 2, ey - 0.4 * ep / ea, '#fff', ep, w - 7);
+    G.pixLine(c, ed, w / 2, ey - 0.4 * ep / ea, '#fff', ep, (G.pixSlim(ed) + 1.01) * ep / eq);
     }
     const seal = (y0, top) => { // crimped strip with a serrated outer edge
       const sg = c.createLinearGradient(0, y0, 0, y0 + hs); sg.addColorStop(0, sh(trim, top ? 0.2 : -0.25)); sg.addColorStop(1, sh(trim, top ? -0.3 : 0.15));

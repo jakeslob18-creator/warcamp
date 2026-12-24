@@ -794,7 +794,7 @@
   const STYLES = ['lush', 'snow', 'ash', 'cobble', 'ice', 'magma', 'hell', 'styx', 'throne'];
   const rIC = (typeof requestIdleCallback === 'function') ? (f) => requestIdleCallback(f, { timeout: 700 }) : (f) => setTimeout(() => f({ timeRemaining: () => 12, didTimeout: false }), 40);
   const upcoming = (all) => { const RN = G.Run, s = RN && RN.s; if (!s || !s.started || s.inBattle || (G.scene && G.scene.dbg) || !G.sceneFor) return null;
-    const st = s.stage | 0, sc = G.sceneFor('boss', null, st), style = STYLES[st] || 'lush';
+    const st = s.stage | 0, sc = G.sceneFor('boss', null, st), style = STYLES[G.landOf(st)] || 'lush';
     const W = Math.max(640, Math.round(Math.max(640, Math.ceil(G.W)) / 4) * 4), H = Math.max(272, Math.round(Math.max(272, G.FIELD_H || 272) / 4) * 4);
     const job = (look) => ({ look, W, H, k: ckey(look, style, W, H), yk: ykey(look, style, W, H) }), boss = sc && sc.kind === 'castle' && LOOKS[sc.look] ? job(sc.look) : null;
     return all ? [job('fort:' + style)].concat(boss || []) : boss; }; // (the stage's fortress first: it is met before the boss)

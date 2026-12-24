@@ -29,7 +29,7 @@
   let ENV = null;
   G.envBackdrop = (c, tm, key) => {
     const st = Math.min(G.BIOMES.length - 1, (RN.s && RN.s.stage) | 0), k = `${st}:${G.W}x${G.H}:${key || ''}`;
-    if (!ENV || ENV.k !== k) { let T = null; try { T = G.Terrain(st, 7919 + ((RN.s && RN.s.seed) | 0) * 13 + String(key || '').length * 101 + st * 17, { w: G.W, h: G.H, noCamp: true }); } catch (e) { T = null; } ENV = { k, T }; }
+    if (!ENV || ENV.k !== k) { let T = null; try { T = G.Terrain(st, 7919 + ((RN.s && RN.s.seed) | 0) * 13 + String(key || '').length * 101 + G.landOf(st) * 17, { w: G.W, h: G.H, noCamp: true }); } catch (e) { T = null; } ENV = { k, T }; }
     const B = G.BIOMES[st]; c.fillStyle = B.sky; c.fillRect(0, 0, G.W, G.H);
     if (ENV.T) { try { ENV.T.drawGround(c, tm); for (const d of ENV.T.drawables(tm).sort((a, b) => a.y - b.y)) d.draw(c); } catch (e) {} }
     c.fillStyle = 'rgba(12,9,16,0.58)'; c.fillRect(0, 0, G.W, G.H); // dimmed: the scenery sits back, the treasure is the subject
@@ -181,7 +181,7 @@
       sparks: has('embers') || has('lava'), light: LC };
   };
   G.treasureBackdrop = (c, tm, kind, up = 0) => { // (up: how far it has slid up with its chest, px)
-    const st = Math.min(G.BIOMES.length - 1, (RN.s && RN.s.stage) | 0), k = `${kind}:${st}:${G.W}x${G.H}`;
+    const st = G.landOf(Math.min(G.BIOMES.length - 1, (RN.s && RN.s.stage) | 0)), k = `${kind}:${st}:${G.W}x${G.H}`;
     let B = BGC[k]; if (!B) { for (const kk in BGC) delete BGC[kk]; try { B = BGC[k] = buildBG(kind, st); } catch (e) { B = null; } }
     if (!B) { G.envBackdrop(c, tm, 'treasure'); return; }
     c.save(); c.translate(0, -up); c.imageSmoothingEnabled = false; c.drawImage(B.cv, 0, 0, B.cv.width * 2, B.cv.height * 2);

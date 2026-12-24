@@ -128,7 +128,7 @@
   const rng = (seed) => { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
   let LAST = null; // the deploy screen rebuilds its preview battle on every change: the same field keeps its critters
   const make = (B, cfg) => {
-    const T = B.T, W = T.W || cfg.w || 640, H = T.H || cfg.h || 272, bi = Math.max(0, Math.min(BIOME.length - 1, cfg.biome | 0));
+    const T = B.T, W = T.W || cfg.w || 640, H = T.H || cfg.h || 272, bi = G.landOf(Math.max(0, Math.min(BIOME.length - 1, cfg.biome | 0)));
     const key = `${bi}:${cfg.seed}:${!!cfg.ship}:${W}x${H}`;
     const now = Date.now();
     if (LAST && LAST.key === key && now - LAST.at < 4000 && !LAST.B.started) { const C = LAST.C; C.B = B; C.T = T; LAST = { key, C, at: now, B }; return C; }

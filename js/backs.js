@@ -407,7 +407,7 @@ G.ShopBack = (() => {
     return { X0: L.RX + 4, X1: L.MX - 3, W: L.MX, H: VB + 3, y1: L.y1, sb, VB, HY, cols: L.n, FX: Math.round(L.col(1) + L.cw / 2), GX: [gx(0), gx(1), gx(2)] };
   }
   // ================= the goods hung from a rail in the open top of Snik's bookcase (w x h; el: the elite stall's finery) =================
-  function hang(w, h, el, stage) {
+  function hang(w, h, el, stage) { stage = G.landOf(stage);
     const p = new Pix(w, h), rnd = G.Art.rng(77 + stage * 19 + (el ? 5 : 0) + w), O = '#140c10', CU = ramp('#4a1e10', '#8a3e1e', '#c46a34', '#f0a868'), GR = ramp('#1e2e14', '#3a5424', '#5c7c34', '#8aa850'), CR = ramp('#8a7a5a', '#c0ae88', '#ece0c0', '#ffffff'), PU = ramp('#2a1040', '#552a7c', '#8a50b8', '#c496e4');
     p.rect(1, 1, w - 2, 1, GOLD[3]); p.rect(1, 2, w - 2, 1, GOLD[1]); p.rect(0, 0, 2, 4, GOLD[2]); p.rect(w - 2, 0, 2, 4, GOLD[2]);
     const hook = (x, n) => { p.rect(x, 2, 1, n, IRON[3]); return 2 + n; }, own = (f, W2, H2, x, y) => { const q = new Pix(W2 + 2, H2 + 2); f(q); q.outline(O); p.blit(q, Math.round(x - W2 / 2 - 1), y); };
@@ -435,7 +435,7 @@ G.ShopBack = (() => {
   const step = (key, budget) => { const j = jobs.get(key); if (!j) return; const t0 = performance.now(); let r; do r = (j.sl = j.sl || [], j.t1 = performance.now(), r = j.it.next(), j.sl.push(+(performance.now() - j.t1).toFixed(1)), r); while (!r.done && performance.now() - t0 < budget); j.ms += performance.now() - t0; if (r.done) { jobs.delete(key); r.value.ms = j.ms; r.value.sl = j.sl; while (kept.size > 2) kept.delete(kept.keys().next().value); kept.set(key, r.value); } };
   const start = (g, bi, el) => { const key = keyOf(g, bi, el); if (!kept.has(key) && !jobs.has(key)) jobs.set(key, { it: paint(g, bi, el), ms: 0 }); return key; };
   // paint ahead, a slice at a time, while the scene before this one still fades out
-  function prep(L, bi, el) { const key = start(geo(L), bi, el), go = () => { if (jobs.has(key)) { step(key, 9); setTimeout(go, 6); } }; setTimeout(go, 0); }
+  function prep(L, stage, el) { const key = start(geo(L), G.landOf(stage | 0), el), go = () => { if (jobs.has(key)) { step(key, 9); setTimeout(go, 6); } }; setTimeout(go, 0); }
   const glows = new Map(), glowOf = (rgb, r) => { const k = rgb + r; let c = glows.get(k); if (!c) { c = document.createElement('canvas'); c.width = c.height = r * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, `rgba(${rgb},0.55)`); gr.addColorStop(0.35, `rgba(${rgb},0.2)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); glows.set(k, c); } return c; };
   const mules = {}, muleOf = (ear, tail, nod, fancy, q, jaw, doze, rest, mood = 0, look = 0) => { const k = [ear, tail, nod, fancy, Math.round(q * 3), jaw, doze, rest, mood, look].join(''); let v = mules[k]; if (!v) { const m = mule({ ear, tail, nod, fancy, q, jaw, doze, rest, mood, look }); v = mules[k] = { c: m.p.canvas(), rope: m.rope }; } return v; };
   let boatCv = null; const boat = () => { if (boatCv) return boatCv; const p = new Pix(48, 38), W2 = ramp('#140e14', '#2c2028', '#4a3840', '#6e565a'); p.vol([[3, 25], [43, 25], [47, 20], [40, 32], [9, 32], [0, 21]], W2, 'v'); p.rect(4, 25, 38, 1, W2[3]); p.poly([[25, 26], [23, 14], [26, 9], [30, 9], [33, 14], [32, 26]], (x, y) => (x < 27 ? C('#3e3452') : x < 30 ? C('#2a2238') : C('#1a1426'))); p.rect(26, 11, 4, 4, '#0c0812'); p.set(27, 12, '#b8ffcc'); p.set(29, 12, '#b8ffcc'); p.line(36, 3, 33, 34, W2[3]); p.line(8, 12, 8, 26, W2[2]); p.line(8, 12, 12, 12, W2[2]); p.rect(11, 14, 4, 5, '#c8ffd8'); p.rect(11, 13, 4, 1, W2[1]); p.rect(11, 19, 4, 1, W2[1]); p.outline('#0c0810'); return (boatCv = p.canvas()); };
@@ -474,7 +474,7 @@ G.ShopBack = (() => {
   }
   // the whole view; it is put together anew 24 times a second at most, and drawn from the finished picture in between
   function draw(c, L, stage, el, t) {
-    const bi = Math.max(0, Math.min(LANDS.length - 1, stage | 0)), g = geo(L), key = start(g, bi, el); if (jobs.has(key)) step(key, 1e9); const S = kept.get(key); if (!S) return;
+    const bi = G.landOf(Math.max(0, Math.min(LANDS.length - 1, stage | 0))), g = geo(L), key = start(g, bi, el); if (jobs.has(key)) step(key, 1e9); const S = kept.get(key); if (!S) return;
     const now = performance.now(); if (Math.abs(t - S.at) > 1 / 24 || t < S.at) { S.at = t; live(S, t); ms = ms * 0.95 + (performance.now() - now) * 0.05; }
     c.fillStyle = css(mix(LANDS[bi].gnd[0], '#0c0810', 0.45)); c.fillRect(0, S.H - 1, G.W, G.H - S.H + 1); c.fillRect(S.W - 1, 0, G.W - S.W + 1, S.H);
     const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(S.cv, 0, 0); c.imageSmoothingEnabled = sm;
@@ -482,7 +482,7 @@ G.ShopBack = (() => {
   // the open country of a stage over the whole screen, nobody's camp in it: the page of a cleared stage (js/runend.js) looks out on the next one.
   // hy: the horizon's height, 0..1. Painted in slices: until it is ready its sky's colour stands in, then it fades up. -> 0..1 how far it is there
   const wide = {}; function vista(c, stage, t, hy = 0.56) {
-    const bi = Math.max(0, Math.min(LANDS.length - 1, stage | 0)), W = Math.ceil(G.W), H = Math.ceil(G.H), HY = Math.round(H * hy), g = { X0: 0, X1: W, W: W + 1, H: H + 1, y1: 22, VB: H, HY, sb: Math.round((HY - H * 0.47) / 0.53), cols: 4, FX: W >> 1, GX: [Math.round(W * 0.2), Math.round(W * 0.55), Math.round(W * 0.82)], bare: 1 }, key = start(g, bi, false);
+    const bi = G.landOf(Math.max(0, Math.min(LANDS.length - 1, stage | 0))), W = Math.ceil(G.W), H = Math.ceil(G.H), HY = Math.round(H * hy), g = { X0: 0, X1: W, W: W + 1, H: H + 1, y1: 22, VB: H, HY, sb: Math.round((HY - H * 0.47) / 0.53), cols: 4, FX: W >> 1, GX: [Math.round(W * 0.2), Math.round(W * 0.55), Math.round(W * 0.82)], bare: 1 }, key = start(g, bi, false);
     if (jobs.has(key)) step(key, 9); const S = kept.get(key), sk = LANDS[bi].sky; c.fillStyle = sk[Math.min(sk.length - 1, 1)]; c.fillRect(0, 0, G.W, G.H); if (!S) { wide.k = null; return 0; } if (wide.k !== key) { wide.k = key; wide.t = t; }
     const now = performance.now(); if (Math.abs(t - S.at) > 1 / 24 || t < S.at) { S.at = t; live(S, t); ms = ms * 0.95 + (performance.now() - now) * 0.05; }
     const a = Math.max(0, Math.min(1, (t - wide.t) / 0.5)), sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.globalAlpha = a; c.drawImage(S.cv, 0, 0); c.globalAlpha = 1; c.imageSmoothingEnabled = sm; return a; }

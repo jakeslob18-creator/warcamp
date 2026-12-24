@@ -745,28 +745,17 @@ G.armyPopup = (look) => { look = look === true; G.popup = { tips: true, hold: lo
   cards.forEach((cd, i) => { const x = X0 + (i % cols) * (cw + 4), y = Math.round(top + ((i / cols) | 0) * (ch + gy)); G.drawCard(c, cd, x, y, cw, ch, { time: t }); G.hit(x, y, cw, ch, { info: cd }); });
 } }; };
 
-// ---------- title (a live skirmish plays behind the logo) ----------
+// ---------- title: its picture (js/titleart.js), the name (js/title.js) and the buttons ----------
 G.TitleScene = () => {
   G.setMusic('town1');
-  // the skirmish behind the logo is generated at the screen's own size, so it fills any screen edge to edge
-  const mk = () => { const W = Math.ceil(G.W), H = Math.ceil(G.H), ky = H / 360, ex = W - 640;
-    return G.Battle({ biome: 0, seed: (Math.random() * 1e6) | 0, w: W, h: H,
-      allies: [{ card: { id: 'farmhands', tier: 2, uid: 'a' }, x: 200, y: 120 * ky }, { card: { id: 'militia_archers', tier: 1, uid: 'b' }, x: 140, y: 180 * ky }, { card: { id: 'pyromancer', tier: 1, uid: 'c' }, x: 120, y: 110 * ky }],
-      enemies: [{ card: { id: 'goblin_stabbers', tier: 2, uid: 'd' }, x: 440 + ex, y: 130 * ky }, { card: { id: 'orc_grunts', tier: 1, uid: 'e' }, x: 460 + ex, y: 200 * ky }, { card: { id: 'goblin_sneaks', tier: 1, uid: 'f' }, x: 500 + ex, y: 90 * ky }] }); };
-  let B = mk(); B.start(), confirmNew = false;
+  let confirmNew = false;
   return {
     isTitle: true,
-    resize() { B = mk(); B.start(); },
-    update(dt) { G.Sfx.quiet = true; B.update(dt); G.Sfx.quiet = false; if (B.over && B.endT < -1.5) { B = mk(); B.start(); } },
     draw(c, t) {
-      { const TW = B.T.W || 640, TH = B.T.H || G.FIELD_H; // cover the screen: unscaled when the field matches it, scaled up otherwise
-        if (TW >= G.W - 0.5 && TH >= G.H - 0.5) G.drawBattle(c, B, t);
-        else { const k = Math.max(G.W / TW, G.H / TH); c.save(); c.translate(G.W / 2, G.H / 2); c.scale(k, k); c.translate(-TW / 2, -TH / 2); G.drawBattle(c, B, t); c.restore(); } }
-      c.fillStyle = 'rgba(10,6,14,0.5)'; c.fillRect(0, 0, G.W, G.H);
+      G.TitleArt.draw(c, t);
       const oy = Math.round((G.H - 360) / 2), y = 88 + oy * 0.8 + Math.sin(t * 1.5) * 3;
-      if (G.TitleLogo) G.TitleLogo.draw(c, G.W / 2, y - 6, t);
-      else { G.txt(c, 'WARCAMP', G.W / 2 + 3, y + 4, '#140c10', 62, 'center', false, true); G.txt(c, 'WARCAMP', G.W / 2, y, '#ffd23a', 62, 'center', true, true); }
-      G.txt(c, 'Claim the land, card by card', G.W / 2, y + (G.TitleLogo ? 50 : 44), '#f0e4c8', 14, 'center');
+      G.drawLogo(c, G.W / 2, y - 6, { w: 484, t });
+      G.txt(c, 'Claim the land, card by card', G.W / 2, y + 50, '#f0e4c8', 14, 'center');
       const drop = () => { const d = RN.peek(); if (d && G.Records) G.Records.close(d, d.at && d.at.k === 'over' ? 'lost' : 'left', RN.slot); }; // (a run given up still counts for the save's records)
       const has = RN.hasSave(), startNew = () => { confirmNew = false; drop(); RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.BattleScene('tutorial')); } })); }; // saved from the starter pack on: quitting in the opening battle keeps the run
       if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice
@@ -777,7 +766,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.94', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.95', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -790,7 +779,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.94', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.95', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -820,7 +809,7 @@ G.PackScene = (kind, cards, o = {}) => {
   // From the top: the title, the row of cards (RY: its top), under the chosen one its Take, then what it does, its flavor line, and Skip at the foot, in the middle, over your hand's box.
   // Nothing of it ever moves: the cards are as large as leaves the words their room (WORDS px)
   const n = cards.length, TAKE = 21, WORDS = 62; let gap, cw, ch, x0, RY, stripY, skipY, bw, bh, BACK = null; // (bw, bh: the cards as they stand in the pack, always as wide as it holds them, however many there are; they take their size in the row on the way there)
-  const lay = () => { ({ gap, cw, ch } = G.packCards(n)); stripY = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H); skipY = stripY - 43; const more = Math.max(0, G.H - 360); RY = 42 + Math.min(20, Math.round(more * 0.25)); const room = skipY - 2 - WORDS - (TAKE + 6) - RY; { const P = pack(); bw = Math.round(P.pw * 0.84); if (n <= 4) bw = Math.min(bw, Math.round(Math.max(96, Math.min(ch, room)) / 1.39)); bh = Math.round(bw * 1.39); } if (ch > room) { ch = Math.max(96, room); cw = Math.round(ch / 1.39); } else RY += Math.round(Math.min(room - ch, more) * 0.3);
+  const lay = () => { ({ gap, cw, ch } = G.packCards(n)); stripY = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H); skipY = stripY - 43; const more = Math.max(0, G.H - 360); RY = 42 + Math.min(20, Math.round(more * 0.25)); const room = skipY - 2 - WORDS - (TAKE + 6) - RY; { const P = pack(); bw = Math.round(P.pw * 0.91); bh = Math.round(bw * 1.39); } if (ch > room) { ch = Math.max(96, room); cw = Math.round(ch / 1.39); } else RY += Math.round(Math.min(room - ch, more) * 0.3);
     x0 = (G.W - (n * cw + (n - 1) * gap)) / 2; }; lay();
   const isR = kind === 'relic', cdef = (cd) => (isR ? { name: G.RELICS[cd.id].name, desc: G.relicText(cd.id), rarity: 'legendary' } : G.cardDef(cd)), relCard = (c2, cd, X, Y, w, h, t) => { const r = G.RELICS[cd.id]; G.drawRelic(c2, r, X, Y, w, h, t); G.relicName(c2, r.name, X, Y, w, h); }; // (a relic pack: relics instead of cards)
   const col = isR ? '#c8901c' : kind === 'spell' ? '#3d6bff' : '#c0402a', warm = isR ? '255,226,130' : kind === 'spell' ? '150,205,255' : '255,200,120';

@@ -1238,8 +1238,8 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     merfolk: { sky: ['#14142a', '#4e5474'], cloud: '#33364e', lit: '#6a7094', sea: ['#28506a', '#081624', '#6aa4b8'], chop: 1.8, sun: false, moon: true, stars: true },
     fishing: { sky: ['#4a94dc', '#cdeaf4'], cloud: '#dbe8f2', lit: '#ffffff', sea: ['#3c94bc', '#125474', '#b8ecf8'], chop: 0.6, sun: true },
   };
-  // the crossing into the last world: an ember-dark sky over a sea of glowing soul ectoplasm
-  const VOY_SOUL = { sky: ['#12060e', '#4a1a2a'], cloud: '#36182a', lit: '#7a3040', sea: ['#2a9a7a', '#0c3a30', '#9affd8'], sun: false, moon: false, stars: false, soul: true, foam: SOUL_FOAM };
+  // the crossing into the last world: the violet dusk of the Styx over a sea of glowing soul ectoplasm
+  const VOY_SOUL = { sky: ['#0e0a1e', '#3a2658'], cloud: '#2a1e44', lit: '#5e4688', sea: ['#2a9a7a', '#0c3a30', '#9affd8'], sun: false, moon: false, stars: false, soul: true, foam: SOUL_FOAM };
   const EVTXT = {
     pirates: ['A black sail on the horizon!', 'Pirates are coming alongside: prepare to repel boarders.', 'To arms!'],
     merfolk: ['The sea boils around the hull...', 'Merfolk climb the sides, and something vast stirs below them.', 'Defend the ship!'],
@@ -1782,7 +1782,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
   // ---- the spoils (or the losses) of a voyage, then landfall at the new level's shop ----
   G.SeaLootScene = () => {
     const RNr = RN(), s = RNr.s, v = s.voyage || { kind: 'fishing', won: true, fought: 'fishing', step: 'loot' }; if (!s.voyage) s.voyage = v;
-    const L = SEA.loot(), kind = v.fought || v.kind, won = v.won !== false;
+    const L = SEA.loot(), kind = v.fought || v.kind, won = v.won !== false, soul = soulCrossing(); // (soul: off the shore of the Styx, its green water)
     let pick = null, took = !L.cards.length, t0 = 0;
     const fishCard = (v.haul || []).map((h) => h.card).find((cd) => cd) || null; let fishTook = !fishCard || v.fishCardTaken;
     G.townMusic();
@@ -1791,8 +1791,8 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     return {
       band: true, update(dt) { t0 += dt; },
       draw(c, t) {
-        const gr = c.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, '#1e4a6a'); gr.addColorStop(1, '#0a1a28'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
-        for (let i = 0; i < 30; i++) { const x = ((i * 53 - t * (8 + i % 5)) % (G.W + 20) + G.W + 20) % (G.W + 20) - 10, y = 40 + (i * 37) % (G.H - 60); c.fillStyle = 'rgba(160,220,255,0.18)'; c.fillRect(Math.round(x), y, 6 + i % 7, 1); }
+        const gr = c.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, soul ? '#1c5a4a' : '#1e4a6a'); gr.addColorStop(1, soul ? '#0c1218' : '#0a1a28'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
+        for (let i = 0; i < 30; i++) { const x = ((i * 53 - t * (8 + i % 5)) % (G.W + 20) + G.W + 20) % (G.W + 20) - 10, y = 40 + (i * 37) % (G.H - 60); c.fillStyle = soul ? 'rgba(154,255,216,0.18)' : 'rgba(160,220,255,0.18)'; c.fillRect(Math.round(x), y, 6 + i % 7, 1); }
         G.midBlock(c, () => this.body(c, t));
       },
       body(c, t) {
