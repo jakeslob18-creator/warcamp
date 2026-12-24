@@ -185,12 +185,12 @@
     },
   };
 
-  // ---------- the hoard: twice a chest's gold, a relic (or a gem if you own them all) and a pick of three fine cards ----------
+  // ---------- the hoard: the gold of a trove (js/treasure.js), a relic (or a gem if you own them all) and a pick of three fine cards ----------
   G.MimicLootScene = (keep) => {
     if (G.Treasure && G.Treasure.hoardWaiting && G.Treasure.hoardWaiting()) return G.Treasure.hoardScene(); /* keep: back to a hoard already paid out (js/resume.js) */ // a Treasure Trove's or Treasure Chest's mimic (js/treasure.js)
     const RN = G.Run, s = RN.s, st = s.stage;
     G.townMusic();
-    const gold = keep ? keep.gold : 2 * (8 + ((RN.rnd() * 10) | 0)) + st * 3 + (RN.has('treasuremap') ? 8 : 0);
+    const gold = keep ? keep.gold : 14 + ((RN.rnd() * 9) | 0) + st * 2 + (RN.has('treasuremap') ? 8 : 0);
     const relic = keep ? keep.relic : RN.pickRelic();
     const gemR = keep ? keep.gemR : G.rollGem('hoard', Math.random);
     const cards = keep ? keep.cards : []; let g = 0; while (!keep && cards.length < 3 && g++ < 40) { const cd = RN.foundUnit(Math.random, { mode: 'special' }); if (!cards.some((o) => o.id === cd.id)) cards.push(cd); }
@@ -211,7 +211,7 @@
         G.txt(c, 'Far richer than any supply cache', cx, 44, '#e8d8b8', G.bodyPx(), 'center');
         // gold and the relic / gem, side by side
         const by = 58, bw = 150;
-        G.panel(c, cx - bw - 8, by, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, cx - bw, by + 9, 32, 32); G.txt(c, `+$${gold}`, cx - bw + 42, by + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, 'gold (twice a cache)', cx - bw + 42, by + 37, '#cfc6d8', 9, 'left');
+        G.panel(c, cx - bw - 8, by, bw, 50, '#1a1220'); c.drawImage(G.icons.coin, cx - bw, by + 9, 32, 32); G.txt(c, `+$${gold}`, cx - bw + 42, by + 19, '#ffd23a', 18, 'left', true, true); G.txt(c, 'gold', cx - bw + 42, by + 37, '#cfc6d8', 9, 'left');
         G.panel(c, cx + 8, by, bw, 50, '#1a1220');
         if (relic) { const R = G.RELICS[relic]; c.drawImage(G.icons[R.icon], cx + 16, by + 9, 32, 32); G.prizeName(c, R.name, 'Relic', cx + 56, by, bw - 56, '#ffc531', 12); G.hit(cx + 8, by, bw, 50, { info: { relic } }); }
         else { G.drawGem(c, gemR, cx + 16, by + 9, 32); G.txt(c, `${G.RAR[gemR].name} Gem`, cx + 56, by + 19, G.RAR[gemR].color, 12, 'left', true); G.txt(c, 'Evolves a card', cx + 56, by + 36, '#cfc6d8', 9, 'left'); G.hit(cx + 8, by, bw, 50, { info: { item: { type: 'gem', rarity: gemR } } }); }

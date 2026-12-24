@@ -1007,6 +1007,11 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 ## v0.9.79
 - The title screen looks as it did before the saves: they are three small tabs at the bottom right now, like those of the records page, with a line on what the chosen one holds.
 
+## v0.9.80
+- Fixed: the Purple Wurm vanished for good (and its battle could not end) when it dived into its burrow; broken since v0.9.77. (`yTopOf` asked a spot, not a unit, for its height.)
+- The Primordial's eyes: burning, moving flames on the magma side, ice and cold mist on the river side.
+- Swarm hoards of mimics pay about what a good treasure trove pays (28 to 36 gold + 3 per stage); a lone mimic 14 to 22 + 2 per stage.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

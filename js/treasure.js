@@ -230,9 +230,9 @@
       t.prizes.push({ type: 'cards', cards: rollUnits(R, 3, 'special') });
       for (let i = 2; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [t.prizes[i], t.prizes[j]] = [t.prizes[j], t.prizes[i]]; } // which chest holds what
     }
-    // the hoard, if it bites: a lone mimic's is the classic mimic hoard; a swarm's is half as much gold again, plus a gem and a 4th card
+    // the hoard, if it bites: a lone mimic's holds about the gold of a trove's chest (above), a swarm's some two thirds more, plus a gem and a 4th card (v0.9.80: both about 30% less than before)
     const swarm = kind === 'trove', rid = RN.pickRelic([], R), relics = rid ? [rid] : [], gemR = () => G.rollGem('hoard', R);
-    t.hoard = { gold: (swarm ? 3 * (12 + Math.floor(R() * 8)) + 4 * st : 2 * (8 + Math.floor(R() * 10)) + 3 * st) + (map ? 8 : 0), // a swarm's purse never comes up short of a lone mimic's relic: relics.length ? relics[Math.floor(R() * relics.length)] : null,
+    t.hoard = { gold: (swarm ? 28 + Math.floor(R() * 9) + 3 * st : 14 + Math.floor(R() * 9) + 2 * st) + (map ? 8 : 0), // a swarm's purse never comes up short of a lone mimic's relic: relics.length ? relics[Math.floor(R() * relics.length)] : null,
       gems: swarm ? [gemR(), gemR()] : [gemR()], cards: rollUnits(R, swarm ? 4 : 3, 'special') }; // (the first gem stands in for the relic once you own them all)
     return t;
   }

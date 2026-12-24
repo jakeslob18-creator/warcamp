@@ -52,7 +52,7 @@ G.Battle = function (cfg) {
     return A.sprite('footman', tier);
   }
   const tierVal = (v, tier) => (Array.isArray(v) ? (v[tier - 1] != null ? v[tier - 1] : v[v.length - 1]) : v);
-  const yTopOf = (u) => Math.max(Y0, 26 + (u.def && u.def.rooted ? u.spr.h : u.def.tall ? u.def.tall : u.big ? 62 : u.spr.h > 40 ? 30 : 0)); // tall sprites stop short of the top edge (they'd be drawn off the field)
+  const yTopOf = (u) => Math.max(Y0, 26 + (u.def && u.def.rooted ? u.spr.h : u.def && u.def.tall ? u.def.tall : u.big ? 62 : u.spr.h > 40 ? 30 : 0)); // tall sprites stop short of the top edge (they'd be drawn off the field)
   // The enemy's base (their palisade, a fortress, the boss's castle, a den's cliff) is a wall: a whole body stays on this side
   // of it, not only its feet. bodyOf: how far the drawn body reaches behind and in front of its feet; maxX: the furthest
   // right a unit can stand at depth y (a long tail or a raised weapon may still brush the stones)
@@ -524,12 +524,12 @@ G.Battle = function (cfg) {
   }
   function burrow(u, x, y) {
     if (!u || !u.alive || u.gone) return;
-    u.gone = 'burrow'; u.burrowTo = { x, y, big: u.big, spr: u.spr }; clampU(u.burrowTo); u.burrowT = 0; u.channel = null; u.pend = null; u.alt = 0; // (clamped like the unit itself, or a big burrower could never reach a spot near the top edge)
+    u.gone = 'burrow'; u.burrowTo = { x, y, big: u.big, spr: u.spr, def: u.def, rad: u.rad }; clampU(u.burrowTo); u.burrowT = 0; u.channel = null; u.pend = null; u.alt = 0; // (clamped like the unit itself, or a big burrower could never reach a spot near the top edge)
     FX.dust(u.x, u.y, 16); T.crater(u.x, u.y, Math.max(6, u.rad * 0.6)); S.play('thud');
     if (u.def.holeFight && G.WurmFx && G.WurmFx.arch) { // it arcs over and dives HEADFIRST into a new hole a little way toward its prey,
       // the body pouring over after it (the tail whipping out of the old hole last); a ridge of earth then follows it underground
       const col = T.dirtCol ? T.dirtCol() : [110, 80, 55], dx = u.burrowTo.x - u.x, dy = u.burrowTo.y - u.y, d = Math.hypot(dx, dy) || 1;
-      const gap = Math.min(d * 0.75, 48 * G.SCALE), p1 = { x: u.x + dx / d * gap, y: u.y + dy / d * gap, big: u.big, spr: u.spr }; clampU(p1);
+      const gap = Math.min(d * 0.75, 48 * G.SCALE), p1 = { x: u.x + dx / d * gap, y: u.y + dy / d * gap, big: u.big, spr: u.spr, def: u.def, rad: u.rad }; clampU(p1);
       const dv = u.dive = { x0: u.x, y0: u.y, x1: p1.x, y1: p1.y, t0: B.time, dur: 0.8, H: 52 * G.SCALE, Lb: 175 * G.SCALE, col, inNew: false, outOld: false };
       u.face = Math.sign(dx) || u.face;
       (B.sortFx || (B.sortFx = [])).push({ y: Math.max(dv.y0, dv.y1) + 0.5, done: (bt) => bt - dv.t0 > dv.dur || !u.alive, draw(c, bt) { G.WurmFx.arch(c, dv, bt); } }); // (killed mid-dive: its corpse takes over) // (drawn in the field's depth order: js/fx.js)
