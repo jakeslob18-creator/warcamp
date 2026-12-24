@@ -7,10 +7,10 @@ G.PASSIVES = G.PASSIVES || {};   // id -> { onStart, onTick, onHit, onKill, onDe
 G.RARITIES = [
   { id: 'common',    name: 'Common',    color: '#9aa0a6', weight: 50, price: 3 },
   { id: 'uncommon',  name: 'Uncommon',  color: '#4cc05a', weight: 28, price: 5 },
-  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 15.25, price: 8 },
+  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 15.3, price: 8 },
   { id: 'epic',      name: 'Epic',      color: '#b04dff', weight: 5,  price: 12 },
   { id: 'legendary', name: 'Legendary', color: '#ffc531', weight: 1.5, price: 18 },
-  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 0.25, price: 30 }, // odds: 50 / 28 / 15.25 / 5 / 1.5 / 0.25 (v0.9.24: legendaries 1.75 -> 1.5, the difference went to the rares)
+  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 0.2, price: 30 }, // odds: 50 / 28 / 15.3 / 5 / 1.5 / 0.2 (v0.9.24: legendaries 1.75 -> 1.5, v0.9.75: mythics 0.25 -> 0.2; the difference went to the rares)
 ];
 G.RAR = Object.fromEntries(G.RARITIES.map((r, i) => [r.id, Object.assign(r, { idx: i })]));
 

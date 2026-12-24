@@ -87,7 +87,9 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
     rare: [[1, 1.2, 1.1], [2, 2, 1.35], [4, 2, 1.35], [3, 2, 1.4], [4, 2.2, 1.5], [5, 2.5, 1.55], [4, 1.8, 1.45], [5, 2.3, 1.55], [5, 2.5, 1.6]],
     epic: [[0, 0], [1, 0], [2, 1.5, 1.2], [1, 0], [3, 1.2, 1.15], [4, 1.8, 1.4], [2, 0], [3, 1.6, 1.4], [3, 1.8, 1.45]],
     legendary: [[0, 0], [0, 0], [1, 0], [0, 0], [1, 0], [2, 0], [0, 0], [1, 0], [2, 0]] },
-  alpha: { hill_giant: 0.7, forest_troll: 0.8, cyclops: 0.95, giant_ape: 0.95, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.3, spider_queen: 1.15 } };
+  // the very first dens (1-1), by map column: a young warband has won only a fight or two. [the beast's health ×, attack ×, escorts fewer]
+  young: { 2: [0.72, 0.85, 1], 3: [0.88, 0.94, 0] },
+  alpha: { hill_giant: 0.7, forest_troll: 0.72, minotaur: 0.9, cyclops: 0.85, giant_ape: 0.85, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.2, spider_queen: 1.15 } };
 // ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
 G.Run = (() => {
   const SAVE = 'warcamp_run_v1';
@@ -173,7 +175,7 @@ G.Run = (() => {
     sell(card) { if (!RN.canLose(card)) return false; const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } return true; },
 
     // ---- random cards with the rarity weights ----
-    // the odds of each rarity, in percent. Base 50 / 28 / 15 / 5 / 1.75 / 0.25 for every pack and shop. The special
+    // the odds of each rarity, in percent. Base 50 / 28 / 15.3 / 5 / 1.5 / 0.2 for every pack and shop. The special
     // (elite path) merchants triple the chance of epic, legendary and mythic, the Four-Leaf Clover doubles it (the
     // Three-Leaf one: half as much again), and the two stack (6x, 4.5x). The extra comes out of the lower rarities in proportion; special merchants still sell no commons.
     rarityOdds(mode) {
@@ -335,11 +337,11 @@ G.Run = (() => {
       const node = RN.s.map && RN.s.map.nodes.find((n) => n.id === RN.s.node);
       return node && node.beast && G.UNITS[node.beast] ? node.beast : null;
     },
-    beastDen() {
-      const st = RN.s.stage, tier = G.tameTier(st), id = RN.denBeast() || RN.pickBeast(st), r1 = G.UNITS[id].rarity, F = G.BEAST_DEN.fights, S = F[r1] || F.rare, [n, hpK, atkK] = S[Math.min(S.length - 1, st)], bare = !hpK;
-      const af = (!bare && G.BEAST_DEN.alpha && G.BEAST_DEN.alpha[id]) || 1, aHp = bare ? 1 / 1.25 : hpK, aAtk = bare ? 1 / 1.15 : atkK; // (bare: takes the leader's bonus of js/battle.js away again)
+    beastDen(col) {
+      const st = RN.s.stage, tier = G.tameTier(st), id = RN.denBeast() || RN.pickBeast(st), r1 = G.UNITS[id].rarity, F = G.BEAST_DEN.fights, S = F[r1] || F.rare, [n0, hpK, atkK] = S[Math.min(S.length - 1, st)], bare = !hpK, Y = (st === 0 && G.BEAST_DEN.young[col]) || [1, 1, 0], n = Math.max(0, n0 - Y[2]);
+      const a0 = (G.BEAST_DEN.alpha && G.BEAST_DEN.alpha[id]) || 1, af = !bare ? a0 : r1 === 'epic' ? Math.min(1, a0) : 1 /* bare: as its card is; an epic that hits above its card is only ever made softer */, aHp = bare ? 1 / 1.25 : hpK, aAtk = bare ? 1 / 1.15 : atkK; // (bare: takes the leader's bonus of js/battle.js away again)
       // per-beast evener: health × af, attack × √af (the hill giant hits far harder than its stats say; the yeti far softer)
-      const army = [{ card: { id, kind: 'unit', tier, boss: true, tame: tier, uid: 'w0', alphaHp: aHp * af, alphaAtk: aAtk * Math.sqrt(af) }, x: 490, y: 146, wild: true }];
+      const army = [{ card: { id, kind: 'unit', tier, boss: true, tame: tier, uid: 'w0', alphaHp: aHp * af * Y[0], alphaAtk: aAtk * Math.sqrt(af) * Y[1] }, x: 490, y: 146, wild: true }];
       const lo = Math.max(0, G.RAR[r1].idx - 1), race = G.UNITS[id].race;
       const bk = G.BIOME_KEYS[st] || 'forest', pool = G.tameables().filter((d) => G.RAR[d.rarity].idx === lo && d.id !== id && !(G.coldIn && G.coldIn(bk, d.id))), kin = pool.filter((d) => d.race === race);
       for (let i = 0; i < n; i++) { const e = pick(kin.length && rnd() < 0.6 ? kin : pool.length ? pool : [G.UNITS.dire_wolves]);
@@ -351,7 +353,7 @@ G.Run = (() => {
     enemyArmy(kind, col, full) {
       const st = RN.s.stage, d = st + (col || 0) / 7;
       if (kind === 'tutorial') return [{ card: { id: 'goblin_stabbers', kind: 'unit', tier: 1, n: 2, uid: 'e0' }, x: 430, y: 146 }];
-      if (kind === 'tame') return RN.beastDen();
+      if (kind === 'tame') return RN.beastDen(col);
       if (kind === 'mimic' && G.Mimic) return G.Mimic.army(); // a chest that bit back: a beast den's strength (js/mimic.js)
       if (kind === 'ambush' && G.Ambush) return G.Ambush.army(col); // two scouts + a hidden fortress-sized war party (js/ambush.js)
       if (G.Sea && G.Sea.kinds && G.Sea.kinds[kind]) return G.Sea.army(kind); // pirates, merfolk + kraken, a dragon turtle: fortress strength (js/sea.js)

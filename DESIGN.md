@@ -983,6 +983,11 @@ Vharzul holds his hammer in both fists like the Colossus, and rests on it before
 ## v0.9.74
 Two new legendaries: the Primordial, an elemental as big as the Colossus that wields fire, water, earth and air, and the Fourfist, a four-armed giant ape that hurls rocks and logs from every hand at once.
 
+## v0.9.75
+- The crown of bones: rarity decides first, then tier, but a Tier 3 Dragonkind now outranks a Tier 1 of the next rarity up (never one two rarities up).
+- Pack and shop odds: mythic 0.25% -> 0.2%, rare 15.25% -> 15.3%.
+- Beast dens in 1-1 grow with the road: in the first two columns the beast has less health and attack (and no escort in the very first); forest troll, minotaur, cyclops, giant ape and yeti dens softened to match the others of their rarity.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
