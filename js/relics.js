@@ -121,5 +121,5 @@
   G.relicText = (id) => { const r = G.RELICS[id]; if (!r) return ''; const up = Object.values(G.RELICS).find((q) => q.from === id); const the = (n) => (/^Snik/.test(n) ? n : 'the ' + n); return r.desc + (r.from ? ` Takes the place of ${the(G.RELICS[r.from].name)}.` : up ? ` Own it, and ${the(up.name)} can turn up.` : ''); };
 
   // ---------- the relic pack: a rare yellow booster in the shop after a battle: choose 1 of 3 relics ----------
-  G.RELIC_PACK = { price: 15, chance: 0.07, n: 3 }; // (chance per shop)
+  G.RELIC_PACK = { price: 20, chance: 0.07, n: 3 }; // (chance per shop)
 })();

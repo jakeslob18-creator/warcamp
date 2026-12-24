@@ -352,11 +352,11 @@ G.Run = (() => {
       const st = RN.s.stage, id = RN.denBeast() || RN.pickBeast(st), tier = G.tameTier(st, id), pack = G.tameTier(st) /* its escorts: always the world's tier */, r1 = G.UNITS[id].rarity, F = G.BEAST_DEN.fights, S = F[r1] || F.rare, [n0, hpK, atkK] = S[Math.min(S.length - 1, st)], bare = !hpK, Y = (st === 0 && G.BEAST_DEN.young[col]) || [1, 1, 0], n = Math.max(0, n0 - Y[2]);
       const a0 = (G.BEAST_DEN.alpha && G.BEAST_DEN.alpha[id]) || 1, af = !bare ? a0 : r1 === 'epic' ? Math.min(1, a0) : 1 /* bare: as its card is; an epic that hits above its card is only ever made softer */, aHp = bare ? 1 / 1.25 : hpK, aAtk = bare ? 1 / 1.15 : atkK; // (bare: takes the leader's bonus of js/battle.js away again)
       // per-beast evener: health × af, attack × √af (the hill giant hits far harder than its stats say; the yeti far softer)
-      const army = [{ card: { id, kind: 'unit', tier, boss: true, tame: tier, uid: 'w0', alphaHp: aHp * af * Y[0], alphaAtk: aAtk * Math.sqrt(af) * Y[1] }, x: 490, y: 146, wild: true }];
+      const army = [{ card: { id, kind: 'unit', tier, boss: true, tame: tier, uid: 'w0', alphaHp: aHp * af * Y[0], alphaAtk: aAtk * Math.sqrt(af) * Y[1] }, x: 490, y: 146, wild: true }], lair = r1 === 'legendary' && G.Lairs && G.Lairs.has(id); if (lair) army[0].x = G.Lairs.spot(id, tier); // (before its hideout, not in it)
       const lo = Math.max(0, G.RAR[r1].idx - 1), race = G.UNITS[id].race;
       const bk = G.BIOME_KEYS[st] || 'forest', pool = G.tameables().filter((d) => G.RAR[d.rarity].idx === lo && d.id !== id && !(G.coldIn && G.coldIn(bk, d.id))), kin = pool.filter((d) => d.race === race);
       for (let i = 0; i < n; i++) { const e = pick(kin.length && rnd() < 0.6 ? kin : pool.length ? pool : [G.UNITS.dire_wolves]);
-        army.push({ card: { id: e.id, kind: 'unit', tier: pack, uid: 'w' + (i + 1) }, x: 420 + rnd() * 16, y: 146 + (i - (n - 1) / 2) * Math.min(62, 200 / Math.max(1, n)) + (rnd() - 0.5) * 10 }); }
+        army.push(lair ? { card: { id: e.id, kind: 'unit', tier: pack, uid: 'w' + (i + 1) }, x: Math.max(355, Math.min(404, army[0].x - 14) - (i >> 1) * 26 - rnd() * 10), y: Math.max(58, Math.min(226, 146 + (i % 2 ? -1 : 1) * (70 + (i >> 1) * 22) + (rnd() - 0.5) * 8)) } /* on both sides of it */ : { card: { id: e.id, kind: 'unit', tier: pack, uid: 'w' + (i + 1) }, x: 420 + rnd() * 16, y: 146 + (i - (n - 1) / 2) * Math.min(62, 200 / Math.max(1, n)) + (rnd() - 0.5) * 10 }); }
       return army;
     },
 

@@ -7,6 +7,8 @@
 
   // ================================================================ ICE AND SNOW
   const ICE = ['#0a1740', '#122c6c', '#1c4c9c', '#2f78c6', '#56a6e4', '#8ccdf4', '#bbe6fb', '#e2f6ff', '#ffffff'].map(RGB), SNOW = ['#ffffff', '#eaf4fd', '#c6dbf0', '#94b4da', '#6486ba'].map(RGB);
+  // S.stamp of a big surface with little on it: only the box that holds something (the same picture, far less work)
+  const lay = (S, q, o) => { const w = q.w, h = q.h, m = q.m; let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) if (m[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } if (x1 < 0) return; const bw = x1 - x0 + 1, bh = y1 - y0 + 1, b = surf(bw, bh); for (let y = 0; y < bh; y++) { const k = (y + y0) * w + x0; b.d.set(q.d.subarray(k * 4, (k + bw) * 4), y * bw * 4); b.m.set(m.subarray(k, k + bw), y * bw); } S.stamp(b, x0, y0, o); };
   const it = (v) => at(ICE, v), keep = (S, x, y, k) => S.is(x, y) || k;
   function icicle(S, x, y, n, w = 2) { for (let t = 0; t < n; t++) { const q = Math.max(1, Math.round(w * (1 - t / n) + 0.25)); for (let i = 0; i < q; i++) { const X = x + i - (q >> 1); S.put(X, y + t, it((i === 0 ? 7.6 : i === q - 1 ? 3.6 : 5.6) - t / n * (q === 1 ? 1.6 : 0.8)), keep(S, X, y + t, LOOSE)); } } }
   function icicles(S, x0, x1, y, o = {}) { const R = rng(o.seed || 3), a = o.min || 3, b = o.max || 12; for (let x = x0; x < x1; x += 2 + R() * (o.gap || 3)) { const u = R(), n = Math.round(a + u * u * (b - a)), X = Math.round(x), Y = Math.round(typeof y === 'function' ? y(X) : y); if (S.is(X, Y - 1)) icicle(S, X, Y, n, n > 10 ? 4 : n > 6 ? 3 : n > 3 ? 2 : 1); } }
@@ -40,6 +42,25 @@
   ];
   const knight = (S, i, x, y, flip, dm = 0) => { const m = KNIGHTS[i], w = m[0].length, C = [null, [6, 12, 38], [16, 30, 74], [30, 52, 108], [178, 220, 248], [112, 44, 92]]; for (let j = 0; j < m.length; j++) for (let k = 0; k < w; k++) { const c = +m[j][flip ? w - 1 - k : k]; if (!c) continue; const X = Math.round(x - w / 2 + k), Y = y - m.length + 1 + j; if (!S.is(X, Y)) continue; const lit = c === 3 && (!(+m[j][(flip ? w - 1 - k : k) + (flip ? 1 : -1)]) || !j || !(+m[j - 1][flip ? w - 1 - k : k])); S.mix(X, Y, lit ? [78, 122, 184] : C[c], 0.92 - dm); } };
 
+
+  // ================================================================ THE FORECOURT'S BORDER
+  // its line: half an even oval from the set piece's left foot out round the court and back to the plain wall, open where the beast goes out.
+  // points about half a pixel apart: { x, y (its foot), u (px along), nx, ny (outward) }; far: before the gap, near: after it; A, B: the gateposts' feet
+  function course(K, o = {}) { const { by } = K, cx = o.cx || 101, cy = by + (o.cy || 19), rx = o.rx || 72, ry = o.ry || 30, a0 = o.a0 || -1.04, a1 = o.a1 || 2.12, g0 = by - 1, g1 = by + 27, far = [], near = []; let u = 0, px = 0, py = 0, A = null, B = null;
+    for (let i = 0; i <= 460; i++) { const a = a0 + (a1 - a0) * i / 460, x = cx - rx * Math.cos(a), y = cy + ry * Math.sin(a); if (i) u += Math.hypot(x - px, y - py); px = x; py = y; const l = Math.hypot(Math.cos(a) / rx, Math.sin(a) / ry), p = { x, y, u, nx: -Math.cos(a) / rx / l, ny: Math.sin(a) / ry / l }; if (y < g0 && a < 0) { far.push(p); A = p; } else if (y > g1 || a > 1) { if (!B) B = p; near.push(p); } }
+    return { far, near, A, B, cx, cy, rx, ry, len: u, inside: (x, y) => 1 - Math.hypot((x - cx) / rx, (y - cy) / ry) }; }
+  // a low wall along it, `t` thick: every upright of it from the farthest to the nearest, so that what is nearer hides what is behind: its face(p, z up, height), its top(p, across)
+  function lowWall(q, L, o) { const C = [], t = o.t || 5; for (const p of L) for (let v = -t / 2; v <= t / 2 + 0.01; v += 0.72) C.push([p.x + p.nx * v, p.y + p.ny * v * 0.62, p, v]); C.sort((a, b) => a[1] - b[1]); let lx = -1, ly = -1;
+    for (const [x, y, p, v] of C) { const X = Math.round(x), Y = Math.round(y), h = Math.round(o.h(p)); if (X === lx && Y === ly) continue; lx = X; ly = Y; for (let z = 0; z < h; z++) { const c = o.face(p, z, h, X, Y - z); if (c) q.put(X, Y - z, c); } q.put(X, Y - h, o.top(p, v, X, Y - h)); } }
+  // (what of the far run lies behind the set piece is left out)
+  const behind = (K, q, pad = 1) => { const S = K.S, dx = K.X0 - K.YX0; q.each((x, y) => { for (let j = -pad; j <= pad; j++) for (let i = -pad; i <= pad; i++) if (S.is(x - dx + i, y + j)) { q.clr(x, y); return; } }); return q; };
+  const PW = 44, PH = 58, post = (Y, P, fn, o) => { const ox = Math.round(P.x) - 21, oy = Math.round(P.y) - 47; Y.stamp(fn({ x: P.x - ox, y: P.y - oy, sd: ox }), ox, oy, o); }; // (each on a small surface of its own)
+  const footShade = (g, L, x0, n = 3) => { g.fillStyle = '#000000'; for (const [dy, a] of [[1, 0.3], [2, 0.2], [3, 0.12]]) { if (dy > n) break; g.globalAlpha = a; let lx = -999; for (const p of L) { const X = Math.round(p.x + 1); if (X === lx) continue; lx = X; g.fillRect(X + x0, Math.round(p.y) + dy + 1, 1, 1); } } g.globalAlpha = 1; };
+
+  const SPEAR = (q, x, y, n, lean, o = {}) => { const st = G.Lairs.kit.METAL.silver, X = (t) => Math.round(x + lean * t / n), sn = o.snap; for (let t = 0; t < n; t++) { const c = hsh(t, x, 3); q.put(X(t), y - t, c < 0.3 ? [216, 234, 250] : [176, 134, 108], LOOSE); q.put(X(t) + 1, y - t, [98, 70, 78], LOOSE); }
+    if (sn) { q.put(X(n), y - n, [214, 190, 160], LOOSE); return; } const m = ['.7.', '.6.', '775', '764', '753', '.5.', '654']; for (let j = 0; j < m.length; j++) for (let i = 0; i < 3; i++) if (m[j][i] !== '.') q.put(X(n) - 1 + i, y - n - m.length + 1 + j, at(st, +m[j][i] - (i === 2 ? 2.4 : j ? 1.6 : 0.6)), LOOSE);
+    if (o.rag) { const P = mat('#a03454', { dk: '#1c0a28', lt: '#ffc8d8' }), w = o.rag, X0 = X(n - 2) + 2, Y0 = y - n + 1; for (let i = 0; i < w; i++) { const h0 = 8 - Math.abs(i - w * 0.4) * 0.5 - (i % 3 === 2 ? 2 : 0) - (i === w - 1 ? 2 : 0), dy = Math.round(i * 0.35); for (let j = 0; j < h0; j++) q.put(X0 + i, Y0 + dy + j, j ? at(P, 4.6 + Math.cos(i * 1.1) * 1.2 - (j > h0 - 2 ? 1.4 : 0)) : SNOW[0], LOOSE); if (i === 1 || i === w - 2) icicle(q, X0 + i, Y0 + dy + Math.ceil(h0), 3, 1); } } };
+
   G.Lairs.register('white_dragon', {
     spr(K) {
       const { H, CW, STYLE, by } = K, S = surf(CW, H), o = { dk: '#0b1030', lt: '#f2faff' };
@@ -52,7 +73,7 @@
       rime(far, (x, y) => 0.36 + (x < 113 ? 0.14 : 0), 8);
       fall(far, { x0: 130, x1: 156, top: () => -6, bot: (x) => by - 92 - Math.abs(x - 143) * 1.2, seed: 4, rag: 20 });
       icicles(far, 101, 130, by - 146, { seed: 6, min: 2, max: 11 });
-      snowcap(far, { h: 3 }); S.stamp(far);
+      snowcap(far, { h: 3 }); lay(S, far);
 
       // ---- the gatehouse wall and its pointed gate
       const gate = surf(CW, H), arc = K.archShape({ cx: 97, sill: by + 3, hw: 27, spring: by - 40, pt: 16 }), gt = by - 90;
@@ -66,18 +87,18 @@
       rime(gate, (x, y) => 0.3 + (y < gt + 22 ? 0.12 : 0) + (x < 80 ? 0.1 : 0), 14);
       icicles(gate, 66, 128, gt + 9, { seed: 11, min: 3, max: 10, gap: 4 }); for (const [x, n] of [[72, 17], [86, 23], [104, 26], [119, 19]]) icicle(gate, x, gt + 9, n, 4);
       K.merlons(gate, { x0: 70, x1: CW + 9, y: gt, w: 13, gap: 7, h: 9, mats, mat: A, seed: 7 });
-      snowcap(gate, { h: 3 }); S.stamp(gate, 0, 0, { cast: 5 });
+      snowcap(gate, { h: 3 }); lay(S, gate, { cast: 5 });
 
       // ---- the two drum towers (the pennon counts as wall, so that no tree is set before it): the nearer with its pointed roof under snow, the farther open, its merlons capped
       const drum = (cx, r, top, sd, l) => { const q = surf(CW, H), T = K.tower(q, { cx, r, foot: by, brk: () => top, mats, ch: [6, 7], bw: [7, 12], flare: 4, fh: 20, seed: sd, chip: 0.25, light: () => l }), ring = (z) => (x) => T.at(Math.asin(clamp((x + 0.5 - cx) / r, -1, 1)) * r, z)[1], cl = (x) => { const v = T.map(x, by - 40); return v ? v[2] + l : -2; }; return { q, T, ring, cl }; };
       const R2 = drum(143, 15, by - 66, 23, -0.6); K.band(R2.q, 128, 158, R2.ring(by - 66), 4, C, R2.cl); K.slit(R2.q, 140, by - 46, 10, glow);
       for (let i = 0; i < 4; i++) { const x = 129 + i * 8; K.merlons(R2.q, { x0: x, x1: x + 7, y: Math.round(R2.ring(by - 66)(x + 3)), w: 6, gap: 3, h: 8, mats, mat: A, seed: 3 + i, light: () => R2.cl(x + 3) * 0.7 }); }
-      rime(R2.q, () => 0.34, 6); icicles(R2.q, 129, 158, (x) => R2.ring(by - 62)(x), { seed: 8, min: 3, max: 14 }); glaze(R2.q, (x) => by - 16 - vn(x / 3, 1, 9) * 22, 5); snowcap(R2.q, { h: 2 }); S.stamp(R2.q, 0, 0, { cast: 4 });
+      rime(R2.q, () => 0.34, 6); icicles(R2.q, 129, 158, (x) => R2.ring(by - 62)(x), { seed: 8, min: 3, max: 14 }); glaze(R2.q, (x) => by - 16 - vn(x / 3, 1, 9) * 22, 5); snowcap(R2.q, { h: 2 }); lay(S, R2.q, { cast: 4 });
       const T1 = drum(50, 16, by - 84, 12, 0); K.band(T1.q, 33, 67, T1.ring(by - 40), 3, C, T1.cl); K.slit(T1.q, 46, by - 68, 11, glow); K.slit(T1.q, 55, by - 32, 9, glow);
       rime(T1.q, (x) => 0.3 + (x < 42 ? 0.2 : 0), 16); glaze(T1.q, (x) => by - 10 - vn(x / 3, 4, 19) * 30, 15);
       const rf = cone(T1.q, { cx: 50, r: 19, tip: by - 134, eave: by - 82, M: RF, seed: 6, flare: 3 }); for (let x = 28; x < 73; x++) { const y = rf.eave(x); if (T1.q.is(x, y)) for (let t = 1; t < 5; t++) if (T1.q.is(x, y + t) === WALL) T1.q.tone(x, y + t, -0.5 + t * 0.08); }
       icicles(T1.q, 30, 71, (x) => rf.eave(x), { seed: 17, min: 3, max: 15, gap: 3 });
-      T1.q.line(50, by - 151, 50, by - 131, [54, 62, 100]); T1.q.put(50, by - 152, [226, 240, 255]); const PN = mat('#8c2c4c', { dk: '#1c0a28', lt: '#ffc8d8' }); for (let i = 0; i < 17; i++) { const y0 = Math.round(by - 151 + Math.sin(i * 0.55) * 1.4 + i * 0.12), hh = Math.round(8 - i * 0.28 - (i > 12 ? Math.abs(((i * 5) % 7) - 3) : 0)); for (let j = 0; j < hh; j++) T1.q.put(51 + i, y0 + j, at(PN, 4.4 + Math.cos(i * 0.55) * 1.5 - (j === hh - 1 ? 1.4 : 0))); T1.q.put(51 + i, y0, i % 5 === 4 ? SNOW[1] : SNOW[0]); if (i % 4 === 1) icicle(T1.q, 51 + i, y0 + hh, 3 + (i * 7) % 5, 1); } S.stamp(T1.q, 0, 0, { cast: 6 });
+      T1.q.line(50, by - 151, 50, by - 131, [54, 62, 100]); T1.q.put(50, by - 152, [226, 240, 255]); const PN = mat('#8c2c4c', { dk: '#1c0a28', lt: '#ffc8d8' }); for (let i = 0; i < 17; i++) { const y0 = Math.round(by - 151 + Math.sin(i * 0.55) * 1.4 + i * 0.12), hh = Math.round(8 - i * 0.28 - (i > 12 ? Math.abs(((i * 5) % 7) - 3) : 0)); for (let j = 0; j < hh; j++) T1.q.put(51 + i, y0 + j, at(PN, 4.4 + Math.cos(i * 0.55) * 1.5 - (j === hh - 1 ? 1.4 : 0))); T1.q.put(51 + i, y0, i % 5 === 4 ? SNOW[1] : SNOW[0]); if (i % 4 === 1) icicle(T1.q, 51 + i, y0 + hh, 3 + (i * 7) % 5, 1); } lay(S, T1.q, { cast: 6 });
 
       // ---- the ice: a great clear block swelling out of the gate, gold and men inside: the back of it under the arch, then its front
       const inn = [[69, 5], [70, -27], [77, -40], [83, -42], [90, -57], [102, -53], [108, -59], [118, -44], [125, -36], [126, 5]], out = [[42, 12], [46, -8], [57, -26], [72, -27], [80, -20], [95, -35], [113, -33], [122, -25], [135, -27], [148, -8], [153, 10], [140, 15], [118, 18], [92, 20], [64, 18]];
@@ -92,21 +113,36 @@
           if (k && !m) { const c = au.get(x, y), L = (c[0] * 0.4 + c[1] * 0.45 + c[2] * 0.15) / 255; let w = L < 0.27 ? mixc(ICE[0], ICE[3], L / 0.27) : L < 0.4 && c[0] - c[2] > 50 ? mixc(c, [104, 60, 84], 0.2) : c; if (o.deep) w = mixc(w, [40, 30, 80], 0.16); w = t > 0 ? mixc(w, [255, 250, 236], Math.min(0.26, t * 0.2)) : mixc(w, [70, 40, 70], Math.min(0.3, -t * 0.22)); if (gp < 0.75) w = mixc(w, t > t2 ? [255, 255, 255] : [150, 200, 240], 0.55); q.put(x, y, w, LOOSE); } // (the hoard's shadows go blue, its lights stay gold)
           else q.put(x, y, it(v), LOOSE); });
         return q; };
-      const Q1 = block(inn, [[74, -10], [80, -33], [92, -44], [101, -34], [110, -46], [119, -32], [90, -20], [112, -14]], { seed: 3, deep: 0.8, clip: (x, y) => arc.d(x, y) < -0.5 }); snowcap(Q1, { h: 2, seed: 9 }); S.stamp(Q1, 0, 0, { cast: 2, line: [10, 20, 56] });
+      const Q1 = block(inn, [[74, -10], [80, -33], [92, -44], [101, -34], [110, -46], [119, -32], [90, -20], [112, -14]], { seed: 3, deep: 0.8, clip: (x, y) => arc.d(x, y) < -0.5 }); snowcap(Q1, { h: 2, seed: 9 }); lay(S, Q1, { cast: 2, line: [10, 20, 56] });
       const lit = (cx, r) => (x, y) => Math.max(0, 1 - Math.hypot((x - cx) / r, (y - by + 4) / 17)) * 5.2, c1 = lit(60, 13), c2 = lit(137, 12), Q2 = block(out, [[52, 2], [58, -14], [68, -4], [74, 12], [82, -16], [90, 2], [98, -18], [106, 10], [112, -8], [120, -22], [126, 8], [132, -10], [143, 2]], { seed: 6, cloud: (x, y) => c1(x, y) + c2(x, y) });
       knight(Q2, 0, 61, by + 12, true); knight(Q2, 1, 138, by + 11, false);
       for (const [x, y, n, w] of [[72, -18, 20, 3], [77, -17, 18, 1], [57, -14, 12, 2], [120, -27, 24, 3], [126, -26, 20, 1], [98, -24, 12, 1]]) for (let s = 0; s < n; s++) for (let i = 0; i < w; i++) { const c = Q2.get(Math.round(x - s * 0.55 + i), by + y + s); if (c[2] > c[0]) Q2.mix(x - s * 0.55 + i, by + y + s, [255, 255, 255], 0.5); } // light sliding down it
-      snowcap(Q2, { h: 2, seed: 9 }); S.stamp(Q2, 0, 0, { cast: 4, line: [10, 20, 56] });
+      snowcap(Q2, { h: 2, seed: 9 }); lay(S, Q2, { cast: 4, line: [10, 20, 56] });
       for (const [x, y, n, w, a] of [[40, 12, 25, 7, -0.62], [33, 15, 17, 6, -0.95], [48, 15, 16, 6, -0.25], [149, 13, 22, 7, 0.3], [22, 17, 9, 4, -1.05], [156, 16, 13, 5, 0.6]]) shard(S, x, by + y, n, w, a);
 
       // ---- the wall again, nearer to us, buried under ice
       const fr = surf(CW, H), pt = by + 40; K.masonry(fr, { box: [90, pt, CW, H], in: (p, q) => p > jag(q) - 4, whole: true, mats: [[A, 0.5], [B, 0.5]], ch: [6, 8], bw: [9, 16], seed: 33, light: () => -0.5 }); K.band(fr, 96, CW, pt, 4, C, () => 0); K.merlons(fr, { x0: 108, x1: CW + 9, y: pt, w: 14, gap: 8, h: 9, mats, mat: A, seed: 14 });
-      rime(fr, () => 0.36, 4); fall(fr, { x0: 116, x1: 158, top: (x) => pt + 4 + Math.abs(x - 140) * 0.1, bot: (x) => H + 10 - Math.max(0, 128 - x) * 3, seed: 9 }); icicles(fr, 100, 118, pt + 4, { seed: 13, min: 4, max: 16 }); snowcap(fr, { h: 3 }); S.stamp(fr, 0, 0, { cast: 2 });
+      rime(fr, () => 0.36, 4); fall(fr, { x0: 116, x1: 158, top: (x) => pt + 4 + Math.abs(x - 140) * 0.1, bot: (x) => H + 10 - Math.max(0, 128 - x) * 3, seed: 9 }); icicles(fr, 100, 118, pt + 4, { seed: 13, min: 4, max: 16 }); snowcap(fr, { h: 3 }); lay(S, fr, { cast: 2 });
       K.landFoot(S, 'snow', { x0: 24, x1: 150, y: (x) => by + 19 - Math.pow((x - 92) / 60, 2) * 5, n: 13, seed: 15 }); K.landFoot(S, STYLE, { x0: 4, x1: 96, y: () => by + 27, n: 6, seed: 5 });
       K.data.gl = hg.glints.filter(([x, y]) => (Q2.is(x, y) || Q1.is(x, y)) && au.is(x, y)); return S;
     },
+    // a low wall of ice blocks heaved up round the court, snow on it, the spears of those who came still standing in it
+    yard(K) {
+      const { by, STYLE } = K, Y = surf(K.YW, K.H), c = course(K); K.data.c = c; const bl = [], R = rng(77); for (let u = -2; u < c.len + 20;) { const w = 7 + R() * 8; bl.push([u, w, 9 + R() * 4, (R() - 0.5) * 2, R()]); u += w; } const bk = (u) => { let i = 0; while (i < bl.length - 1 && bl[i + 1][0] <= u) i++; return bl[i]; }, H = (p) => { const [u, w, h, , r] = bk(p.u), f = (p.u - u) / w; return h + (r < 0.5 ? f : 1 - f) * 2.4 + (vn(p.u / 2, 3, 6) - 0.5) * 1.4; };
+      const wall = (L) => { const q = surf(K.YW, K.H); lowWall(q, L, { t: 6, h: H, face: (p, z, h) => { const [u, w, , tn, r] = bk(p.u), f = (p.u - u) / w, sn = 1.2 + vn(p.u / 2.6, 9, 4) * 2.2; if (z >= h - sn) return SNOW[z >= h - 1 ? 0 : z >= h - sn + 1 ? 1 : 3];
+          let v = 4 + tn * 0.6 - p.nx * 0.9 + (z / h - 0.4) * 1.6 + (z < 2 ? 1.4 : 0); if (f * w < 1) v += 2.6; else if ((1 - f) * w < 1.1) v -= 2.2; else { const e = r < 0.5 ? f * 1.3 + z / h * 0.7 : (1 - f) * 1.2 + z / h * 0.8; if (Math.abs(e - 0.95) < 0.07) v += 2; else if (e < 0.95) v -= 1; } return it(v); },
+        top: (p, v) => SNOW[v > 1.6 ? 1 : v < -2 ? 2 : 0] }); return q; };
+      const pillar = (i) => (P) => { const q = surf(PW, PH), x = Math.round(P.x), y = Math.round(P.y) + (i ? 4 : 2), d = i ? 7 : 0; shard(q, i ? x + 6 : x - 5, y, i ? 11 : 14, 7, i ? 0.4 : -0.45, { cast: 0 }); q.poly([[x - 7, y], [x - 6, y - 21 + d], [x - 3, y - 26 + d], [x + 2, y - 28 + d], [x + 6, y - 22 + d], [x + 7, y]], (X, Z) => it(3 + (X < x - 3 ? 2.6 : X > x + 3 ? -0.9 : 0.6) + (vn(X / 3, Z / 5, 5) - 0.5) * 1.2 + (Z > y - 4 ? 1.4 : 0) + ((X - x) * 0.4 + (Z - y) - d > -21 ? 0 : 2.4)), WALL);
+        K.item(q, i ? 'helm' : 'kite', x + 1, y - (i ? 3 : 7), { cast: 0, line: [14, 30, 78] }); for (let Z = y - 21 + d; Z < y - 3; Z++) for (let X = x - 5; X <= x + 6; X++) q.mix(X, Z, ICE[(X - x) * 0.8 + (Z - y) * 0.7 > -10 && (X - x) * 0.8 + (Z - y) * 0.7 < -7 ? 8 : 4], 0.4); q.line(x - 4, y - 2, x - 3, y - 24, ICE[8], 1, WALL); snowcap(q, { h: 3 }); return q; };
+      lay(Y, behind(K, wall(c.far))); Y.on(0, 0, K.YW, K.H, (q) => { SPEAR(q, 53, by - 9, 21, 2, { rag: 7 }); behind(K, q); }); post(Y, c.A, pillar(0), { cast: 2 });
+      const sp = (x, n, l, o) => { let p = c.near[0]; for (const e of c.near) if (Math.abs(e.x - x) < Math.abs(p.x - x)) p = e; post(Y, { x, y: Math.round(p.y) - 7 }, (P) => { const q = surf(PW, PH); SPEAR(q, P.x, P.y, n, l, o); return q; }); }; sp(66, 23, 2, { rag: 8 }); sp(86, 12, -4, { snap: 1 }); sp(91, 21, 5, {}); sp(118, 23, -2, { rag: 7 });
+      lay(Y, wall(c.near), { cast: 2 }); post(Y, c.B, pillar(1), { cast: 2 });
+      const sh = (x, dy, n, w, a) => { let p = c.near[0]; for (const e of c.near) if (Math.abs(e.x - x) < Math.abs(p.x - x)) p = e; shard(Y, x, p.y + dy, n, w, a); }; for (const v of [[37, 5, 17, 8, -0.75], [78, 5, 14, 8, -0.3], [106, 5, 15, 8, 0.35]]) sh(...v);
+      const fy = (x) => c.cy + c.ry * Math.sqrt(Math.max(0, 1 - Math.pow((x - c.cx) / c.rx, 2))) + 4; K.landFoot(Y, 'snow', { x0: 30, x1: 144, y: fy, n: 9, seed: 31 }); K.landFoot(Y, STYLE, { x0: 24, x1: 140, y: (x) => fy(x) + 3, n: 6, seed: 12 });
+      return Y;
+    },
     // its cold creeps out over whatever land it lies in
-    back(K) { const { by, X0, W, H } = K; return K.ground(K, (P, x0, g) => { for (let y = by - 6; y < Math.min(H, by + 50); y++) for (let x = X0 + 2; x < W; x++) { const a = (x - X0 - 92) / 84, b = (y - by - 18) / 25, d = 1 - Math.sqrt(a * a + b * b) + (vn(x / 6, y / 3, 6) - 0.5) * 0.55, h = hsh(x, y, 4); if (d < 0.04 || (d < 0.2 && h > 0.16) || (d < 0.3 && h > 0.6)) continue; g.fillStyle = vn(x / 7, y / 2.4, 9) > 0.6 ? '#b4cce6' : d < 0.42 ? '#d3e3f3' : h < 0.05 ? '#ffffff' : '#e8f2fb'; g.fillRect(x - x0, y, 1, 1); } }); },
+    back(K) { const { by, YX0, H } = K, c = K.data.c; return K.ground(K, (P, x0, g) => { const ox = YX0 - x0; for (let y = by - 12; y < Math.min(H, by + 62); y++) for (let x = 6; x < K.YW; x++) { const d = c.inside(x, y) + 0.1 + (vn(x / 6, y / 3, 6) - 0.5) * 0.34 + 0.42 * Math.exp(-Math.pow((x - 22) / 15, 2) - Math.pow((y - by - 11) / 8, 2)), h = hsh(x, y, 4); if (d < 0.02 || (d < 0.12 && h > 0.2) || (d < 0.18 && h > 0.6)) continue; g.fillStyle = vn(x / 7, y / 2.4, 9) > 0.6 ? '#b4cce6' : d < 0.24 ? '#d3e3f3' : h < 0.05 ? '#ffffff' : '#e8f2fb'; g.fillRect(x + ox, y, 1, 1); } for (const [x, y] of [[14, 9], [25, 15], [37, 9], [48, 16], [60, 12]]) { g.fillStyle = '#7f9cc4'; for (const [a, b, w] of [[1, 0, 3], [0, 1, 4], [-2, -1, 2], [-3, 1, 2], [-2, 3, 2]]) g.fillRect(x + a + ox, by + y + b, w, 1); } footShade(g, c.near, ox); footShade(g, c.far, ox); }); }, // (and its own tracks, going out)
     live(K) { const { X0, by } = K; return K.many(K.smoke({ x: X0 + 74, y: by - 30, n: 5, rise: 22, w: 2, a: 0.26, col: '#cfe4f4', seed: 0.3 }), K.embers({ x: X0 + 96, y: by - 158, w: 130, n: 14, rise: -168, cols: ['#ffffff', '#f2f8fd', '#e2eefa', '#cfe0f2'], seed: 5 }), K.glints(K.data.gl.map(([x, y]) => [x + X0, y]), { every: 5 }), K.glints([[86, -44], [57, -12], [128, -16], [36, -2], [52, -20], [111, -56]].map(([x, y]) => [x + X0, y + by]), { every: 3.4, col2: '#aee6ff' })); },
   });
 
@@ -121,6 +157,7 @@
   const SCALES = ['..........7..........', '.........675.........', '..66666665555544443..', '....6.....5.....3....', '...6.5....5....4.3...', '...6.5....5....4.3...', '..6...5...5...4...3..', '..6.7.5...5...4vBb3..', '.6576655..5..5vBBbb4.', '.6555554..5..5444443.', '..45543...5...43332..', '..........5..........', '..........5..........', '.........654.........', '.........654.........', '.......6665443.......', '......566555443......', '......433333222......'], GEM = ['....vvv....', '..vvZvBBB..', '.vZZvBBBBb.', 'vvZvvBBBbbb', 'BvvvBBBBbbb', 'BBvBBBBbbbb', '.BBBBBBbbb.', '..BBBBbbb..', '...BBbbb...', '....Bbb....', '.....b.....'];
 
   G.Lairs.register('blue_dragon', {
+    set: 7, // (its chest stays whole)
     spr(K) {
       const { H, CW, STYLE, by } = K, S = surf(CW, H), o = { dk: '#261034', lt: '#fff0cc' };
       const A = mat('#c48a5e', o), B = mat('#b07650', o), C = mat('#dfb68c', o), D = mat('#985e42', o), E = mat('#8a5650', o), mats = [[A, 0.52], [B, 0.24], [C, 0.14], [D, 0.1]], glow = [[232, 252, 255], [130, 206, 255], [64, 118, 236], [34, 48, 130]], pal = Object.assign({}, K.IPAL); for (let i = 0; i < 8; i++) pal[i] = K.METAL.gold[i];
@@ -129,7 +166,7 @@
       const far = surf(CW, H), jag = (q) => 107 + (vn(q / 23, 1, 45) - 0.45) * 7 + (hsh(Math.floor(q / 7), 2, 45) - 0.5) * 3;
       K.masonry(far, { box: [90, 0, CW, by + 20], in: (p, q) => p > jag(q), whole: true, mats: [[E, 0.5], [D, 0.28], [B, 0.22]], ch: [6, 7], bw: [9, 16], seed: 41, chip: 0.4, miss: 0.02, light: (x, y) => -1.2 - (x > 142 ? 0.4 : 0) - Math.max(0, vn(x / 9, y / 20, 7) - 0.55) * 3 }); far.each((x, y) => { if (x < 116 && !far.is(116, y)) far.clr(x, y); });
       const rk = K.rockEdge({ H, wall: 107, seed: 77 }), rs = surf(CW, H); K.rockFace(rs, { edge: rk, y0: by + 14, mat: B, seed: 21, tilt: 0.03, sx: 34, sy: 9, light: (x, y) => (y < by + 22 ? 0.8 : -0.3) });
-      vein((x, y, c, a) => { if (rs.is(Math.round(x), Math.round(y))) rs.mix(x, y, c, a); }, 126, by + 14, 118, H - 6, 3.2, 12, { j: 14 }); K.landTops(rs, STYLE); S.stamp(far); S.stamp(rs, 0, 0, { cast: 2 });
+      vein((x, y, c, a) => { if (rs.is(Math.round(x), Math.round(y))) rs.mix(x, y, c, a); }, 126, by + 14, 118, H - 6, 3.2, 12, { j: 14 }); K.landTops(rs, STYLE); lay(S, far); lay(S, rs, { cast: 2 });
 
       // ---- the spiral tower: tiers one within the other, the ramp climbing round them from left to right
       const tw = surf(CW, H), cx = 100, bow = 0.17, TI = [[51, 48, 64, 0], [42, 39, 91, 64], [33, 30, 116, 91], [24, 21.5, 137, 116], [14, 13.5, 147, 137]]; // [foot radius, rim radius, rim height, foot height]
@@ -141,9 +178,9 @@
         q.each((x, y, kd) => { if (kd !== WALL) return; const v = map(x, y); if (!v) return; const z = Math.floor(v[1] - yT), h = k > 3 ? 3 : 4; if (z < 2) q.put(x, y, at(C, 5.6 + v[2] - z * 2.6)); else if (z >= 3 && z < 3 + h) tile(q, x, y, v[0], z - 3, h, v[2]); else if (z === 3 + h) q.tone(x, y, -0.45); });
         return q; };
       const para = (k) => { const q = surf(CW, H), r = TI[k][1]; for (let x = Math.ceil(cx - r); x < cx + r; x++) { const y = Math.round(rimY(k, x)), l = lt(N(x, r)), j = (Math.round(Math.asin(N(x, r)) * r) + 200) % 9; for (let t = 0; t < 3; t++) q.put(x, y - t, at(C, 4.2 + l + (t === 2 ? 2 : 0) - (j === 0 ? 1.6 : 0))); } return q; }; // the low wall along the ramp's edge
-      for (let k = 0; k < 5; k++) { const q = tier(k); if (k === 1) K.slit(q, 72, by - 76, 9, glow); if (k === 2) K.slit(q, 117, by - 104, 8, glow); if (k === 0) { K.slit(q, 58, by - 40, 10, glow); K.crack(q, 142, by - 50, 30, { seed: 6 }); } tw.stamp(q, 0, 0, { cast: k ? 3 : 0 }); if (k) tw.stamp(para(k - 1), 0, 0, { line: [58, 26, 40] }); }
+      for (let k = 0; k < 5; k++) { const q = tier(k); if (k === 1) K.slit(q, 72, by - 76, 9, glow); if (k === 2) K.slit(q, 117, by - 104, 8, glow); if (k === 0) { K.slit(q, 58, by - 40, 10, glow); K.crack(q, 142, by - 50, 30, { seed: 6 }); } lay(tw, q, { cast: k ? 3 : 0 }); if (k) lay(tw, para(k - 1), { line: [58, 26, 40] }); }
       // the crown: a copper dome, streaked with green
-      const dm = surf(CW, H); for (let y = 0; y < 16; y++) for (let x = -16; x <= 16; x++) { const w = y > 13 ? 16 : 15.5 * Math.sqrt(1 - Math.pow((14.5 - y) / 14.5, 2)); if (Math.abs(x + 0.5) > w) continue; const n = clamp((x + 0.5) / 16, -0.99, 0.99), u = Math.asin(clamp((x + 0.5) / w, -1, 1)) * 2.6 + 20, rb = u % 1 < 0.22, gr = vn(x / 2, y / 8, 4) > 0.62 - y * 0.018; dm.put(cx + x, by - 162 + y, y > 13 ? at(COP, (y === 14 ? 6 : 3) + lt(n)) : gr ? at(TURQ, 2.3 + lt(n) * 0.5 - (rb ? 0.9 : 0)) : at(COP, 4.3 + lt(n) - (rb ? 1.5 : 0) + (y < 2 ? 1 : 0))); } tw.stamp(dm);
+      const dm = surf(CW, H); for (let y = 0; y < 16; y++) for (let x = -16; x <= 16; x++) { const w = y > 13 ? 16 : 15.5 * Math.sqrt(1 - Math.pow((14.5 - y) / 14.5, 2)); if (Math.abs(x + 0.5) > w) continue; const n = clamp((x + 0.5) / 16, -0.99, 0.99), u = Math.asin(clamp((x + 0.5) / w, -1, 1)) * 2.6 + 20, rb = u % 1 < 0.22, gr = vn(x / 2, y / 8, 4) > 0.62 - y * 0.018; dm.put(cx + x, by - 162 + y, y > 13 ? at(COP, (y === 14 ? 6 : 3) + lt(n)) : gr ? at(TURQ, 2.3 + lt(n) * 0.5 - (rb ? 0.9 : 0)) : at(COP, 4.3 + lt(n) - (rb ? 1.5 : 0) + (y < 2 ? 1 : 0))); } lay(tw, dm);
       rod(tw, 106, by - 160, 9, { r: 1, rings: [[3, 1]] });
 
       // ---- the stroke that split it: a cleft from the crown down, its lips run to glass, the halves sprung apart
@@ -153,7 +190,7 @@
       for (let y = 4; y < yE + 2; y++) { let L = -1, Rr = -1; const m = Math.round(zc(y) - off(y) / 2); for (let i = 0; i < 12; i++) { if (L < 0 && sp.is(m - i, y) === WALL) L = m - i; if (Rr < 0 && sp.is(m + i, y) === WALL) Rr = m + i; } if (L === m || Rr === m) continue; const g = vn(y / 3, 2, 8) > 0.3; if (L >= 0) { sp.put(L, y, GLASS[g ? 3 : 2]); if (g) sp.mix(L - 1, y, GLASS[4], 0.75); sp.mix(L - 2, y, [120, 180, 240], 0.35); sp.mix(L - 3, y, [120, 180, 240], 0.18); } if (Rr >= 0) { sp.put(Rr, y, GLASS[g ? 6 : 5]); if (g) sp.mix(Rr + 1, y, GLASS[4], 0.8); sp.mix(Rr + 2, y, [120, 190, 250], 0.38); sp.mix(Rr + 3, y, [120, 190, 250], 0.2); } }
       const gv = (x, y, c, a) => { if (sp.is(Math.round(x), Math.round(y)) === WALL) sp.mix(x, y, c, a); }; vein(gv, 87, by - 70, 60, by - 2, 3.4, 5, { j: 12 }); vein(gv, 88, by - 92, 68, by - 84, 1.9, 9, { br: 0 }); vein(gv, 101, by - 101, 124, by - 92, 1.9, 13, { br: 0 }); vein(gv, 104, by - 126, 115, by - 120, 1.4, 15);
       for (const [x, k, n] of [[57, 0, 17], [66, 1, 15], [75, 2, 13], [142, 0, 16], [133, 1, 14], [124, 2, 13]]) rod(sp, x - off(by - TI[k][2]), Math.round(rimY(k, x)) - 2, n, { r: 1, rings: [[3, 1]] });
-      K.landTops(sp, STYLE, { amt: 0.8 }); S.stamp(sp, 0, 0, { cast: 6 });
+      K.landTops(sp, STYLE, { amt: 0.8 }); lay(S, sp, { cast: 6 });
 
       // ---- the portal: a tall frame of pale stone and blue tiles, a horseshoe arch of striped stones
       const pt = surf(CW, H), X0 = 69, X1 = 131, Y0 = by - 72, ay = by - 36, ar = 20, jw = 17, inA = (x, y) => { const dx = x + 0.5 - cx, dy = y + 0.5 - ay; return Math.hypot(dx, dy) < ar || (dy > 0 && Math.abs(dx) < jw && y < by + 4); };
@@ -164,28 +201,47 @@
       K.hole(pt, { box: [X0, ay - ar - 2, X1, by + 4], in: inA, cols: [[58, 38, 84], [40, 28, 68], [28, 22, 56], [20, 16, 44], [14, 12, 34]], mat: B, reveal: 4, step: 4 });
       for (const x of [cx - jw - 5, cx + jw]) for (let y = ay + 11; y < by + 4; y++) { const h = by + 3 - y, cap = y < ay + 15 || h < 3; for (let i = cap ? -1 : 0; i < (cap ? 6 : 5); i++) pt.put(x + i, y, at(cap ? COP : C, (i <= 0 ? 6 : i === 1 ? 7 : i === 2 ? 5 : i === 3 ? 3.4 : 1.8) - (y === ay + 14 || h === 0 ? 2.4 : 0) - (x > cx ? 0.6 : 0))); } // slim columns, copper caps
       for (let x = X0 + 1; x + 9 <= X1; x += 13) for (let j = 0; j < 9; j++) { const w = j < 3 ? 3 : j < 6 ? 6 : 9; for (let i = 0; i < w; i++) pt.put(x + ((9 - w) >> 1) + i, Y0 - 9 + j, at(C, 5 + (j % 3 === 0 ? 1.4 : 0) + (i === 0 ? 0.8 : i === w - 1 ? -1.8 : 0) - (x > 112 ? 0.6 : 0))); } // stepped merlons
-      K.landTops(pt, STYLE, { amt: 0.7 }); S.stamp(pt, 0, 0, { cast: 5 });
+      K.landTops(pt, STYLE, { amt: 0.7 }); lay(S, pt, { cast: 5 });
 
       // ---- the hoard, counted and in its place
-      const back = surf(CW, H); K.stacks(back, { x0: 86, x1: 113, y: by - 9, rows: 4, hi: (x, r) => 13 - Math.abs(x - 100) * 0.34 - r * 2.6, mess: 0, seed: 3, light: (x, y) => 0.7 + (y - by + 9) * 0.04 }); S.stamp(back, 0, 0, { line: false });
+      const back = surf(CW, H); K.stacks(back, { x0: 86, x1: 113, y: by - 9, rows: 4, hi: (x, r) => 13 - Math.abs(x - 100) * 0.34 - r * 2.6, mess: 0, seed: 3, light: (x, y) => 0.7 + (y - by + 9) * 0.04 }); lay(S, back, { line: false });
       S.on(cx - 7, by - 58, 14, 14, (q) => q.map(GEM, 1, 1, pal, false, LOOSE), { line: [20, 14, 48] });
-      const st = surf(CW, H); for (const [y, x0, x1, h] of [[by + 3, 46, 156, 6], [by + 9, 38, CW, 7]]) K.masonry(st, { box: [x0, y, x1, y + h], mats: [[C, 0.8], [A, 0.2]], ch: [h + 1, h + 1], q: [y - 1, y + h + 1], bw: [13, 21], seed: 80 + h, chip: 0.25, light: (x, Y) => (Y < y + 2 ? 1.8 : -0.8) }); S.stamp(st, 0, 0, { cast: 3 });
+      const st = surf(CW, H); for (const [y, x0, x1, h] of [[by + 3, 46, 156, 6], [by + 9, 38, CW, 7]]) K.masonry(st, { box: [x0, y, x1, y + h], mats: [[C, 0.8], [A, 0.2]], ch: [h + 1, h + 1], q: [y - 1, y + h + 1], bw: [13, 21], seed: 80 + h, chip: 0.25, light: (x, Y) => (Y < y + 2 ? 1.8 : -0.8) }); lay(S, st, { cast: 3 });
       K.ingots(S, 67, by + 8, 3, 3); K.ingots(S, 141, by + 8, 4, 4);
       K.stacks(S, { x0: 82, x1: 118, y: by + 6, rows: 2, hi: (x, r) => 5 - r * 2, mess: 0, seed: 9, light: () => 0.5 }); for (let i = 0; i < 7; i++) K.item(S, 'sapphire', 79 + i * 7, by + 15);
       K.item(S, 'chest', 141, by + 16); S.on(34, by - 3, 23, 20, (q) => q.map(SCALES, 1, 1, pal, false, LOOSE), { cast: 2, line: [40, 16, 8] });
 
       // ---- the pillar before the gate, with the rod that calls the storm
       const ob = surf(CW, H); for (let y = by - 58; y < by + 10; y++) { const u = (y - by + 58) / 68, w = Math.round(3 + u * 2.6), foot = y > by + 3; for (let x = -w - (foot ? 2 : 0); x <= w + (foot ? 2 : 0); x++) ob.put(29 + x, y, at(x > w * 0.35 ? B : C, (x === -w ? 6.4 : x > w * 0.35 ? 2.6 : 5) + (hsh(x, y, 6) < 0.08 ? -1 : 0) - (foot && y === by + 4 ? -1 : 0) - ((y - by) % 11 === 0 ? 1.6 : 0))); } for (let j = 0; j < 6; j++) for (let x = -(j >> 1) - 1; x <= (j >> 1) + 1; x++) ob.put(29 + x, by - 64 + j, at(COP, 5.6 - x * 1.1 + (j === 5 ? -1 : 0))); for (let y = by - 50; y < by - 44; y++) for (let x = -3; x <= 3; x++) tile(ob, 29 + x, y, x + 4, (y - by + 50) % 4, 4, x > 1 ? -1.4 : 0.6);
-      rod(ob, 29, by - 64, 13, { r: 2, rings: [[3, 2], [7, 1]] }); K.landTops(ob, STYLE, { amt: 0.6 }); S.stamp(ob, 0, 0, { cast: 4 });
+      rod(ob, 29, by - 64, 13, { r: 2, rings: [[3, 2], [7, 1]] }); K.landTops(ob, STYLE, { amt: 0.6 }); lay(S, ob, { cast: 4 });
       K.block(S, 16, by + 11, 11, 7, -0.3, A, 4); K.block(S, 9, by + 14, 6, 5, 0.4, C, 6); K.scree(S, { x0: 6, x1: 110, y: () => by + 23, dy: 8, n: 11, mat: A, seed: 5 });
       K.landFoot(S, STYLE, { x0: 14, x1: 104, y: () => by + 24, n: 7, seed: 7 });
       return S;
     },
+    // a balustrade of sandstone, tiled in blue, a copper finial on every pier, all at one distance: but where a stroke came down it has run to glass
+    yard(K) {
+      const { by, STYLE } = K, o = { dk: '#261034', lt: '#fff0cc' }, C = mat('#dfb68c', o), A = mat('#c48a5e', o), Y = surf(K.YW, K.H), c = course(K, { a1: 2.33 }); K.data.c = c; const u0 = c.B.u, n = Math.round((c.len - u0) / 27), st = (c.len - u0 - 3) / n, hu = u0 + st * 3 - 5, hot = (u) => clamp(1 - Math.abs(u - hu) / 17, 0, 1), GL = (v) => at(GLASS, v);
+      const rail = (L) => { const q = surf(K.YW, K.H); lowWall(q, L, { t: 5, h: (p) => 11 - (hot(p.u) > 0 ? 1 + hot(p.u) * 4 + vn(p.u / 2, 2, 5) * 2 : 0), face: (p, z, h) => { const u = Math.floor(p.u), l = -p.nx * 0.9 - 0.2, g = hot(p.u); if (g > 0.05) return GL(2.6 + vn(p.u / 2.4, z / 4, 7) * 3.4 + (z === h - 1 ? 1.4 : 0) - (z < 2 ? 1.4 : 0));
+          if (z < 2) return at(C, (z ? 5.4 : 3.2) + l - (u % 11 === 0 ? 1.6 : 0)); if (z < 7) { const m = u % 4; return m < 2 ? at(C, (m ? 3.6 : 5.8) + l + (z === 4 ? 0.8 : 0)) : [58, 32, 54]; } if (z === 7) return at(C, 2.4 + l); if (z < 10) return at(((u >> 1) + z) % 3 ? TILE : TURQ, (z === 9 ? 2.9 : 1.9) + l * 0.4); return at(C, 6 + l); },
+        top: (p, v) => (hot(p.u) > 0.05 ? GL(v > 0 ? 5 : 6) : at(C, v > 1.4 ? 5 : 6.3)) }); return q; };
+      const pier = (h, o2 = {}) => (P) => { const q = surf(PW, PH), gate = o2.gate, w = gate ? 11 : 7, x = Math.round(P.x - w / 2), y = Math.round(P.y) + 2, g = o2.glass; for (let z = 0; z < h; z++) { const wd = z > h - 3 || z < 2 ? 1 : 0; for (let i = -wd; i < w + wd; i++) { let v = (i <= 0 - wd ? 6.2 : i >= w - 2 + wd ? 2.4 : 4.6) + (z === h - 1 ? 1.4 : z === h - 3 ? -1.8 : z === 1 ? 0.8 : 0) + (hsh(i, z, 9) < 0.08 ? -1 : 0) + (z === 2 ? -1.6 : 0);
+          if (g) { if (z <= h - 3 - vn(i / 1.7, 1, 6) * 6) q.put(x + i, y - z, GL(v - 1.4 + (vn(i / 2, z / 5, 4) - 0.5) * 3)); continue; } if (gate && !wd && z > h - 7 && z < h - 3) { q.put(x + i, y - z, at(((i + z) >> 1) % 2 ? TILE : TURQ, 2.2 + (z === h - 4 ? 0.9 : 0) - (i > w - 3 ? 1.2 : 0))); continue; } if (gate && !wd && z > 3 && z < h - 8 && i > 1 && i < w - 2) v += i === 2 || z === h - 9 ? -2 : i === w - 3 || z === 4 ? 1.2 : -0.5; q.put(x + i, y - z, at(C, v)); } } // (the gate's piers: a sunk panel under a band of tiles)
+        if (g) return q; for (let i = -1; i <= w; i++) for (let t = 0; t < 2; t++) q.put(x + i, y - h - t, at(C, 6.4 - t * 0.5 - (i > w - 3 ? 1.2 : 0)));
+        const m = x + (w >> 1), ty = y - (gate ? 7 : h >> 1); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) + Math.abs(j) < 3) q.put(m + i, ty + j, at(TILE, 3 - (i + j) * 0.55)); // a tile set in its face
+        rod(q, m - 1, y - h - 1, gate ? 6 : 3, { r: gate ? 2 : 1, rings: gate ? [[1, 2], [4, 1]] : [[1, 1]] }); K.landTops(q, STYLE, { amt: 0.7, seed: 11 + P.sd }); return q; };
+      const at_ = (L, u) => { let p = L[0]; for (const e of L) if (Math.abs(e.u - u) < Math.abs(p.u - u)) p = e; return p; }, run = (L, us, f) => { const r = rail(L); K.landTops(r, STYLE, { amt: 0.5 }); f(r); }, PS = [];
+      run(c.far, 0, (r) => lay(Y, behind(K, r))); post(Y, c.A, pier(18, { gate: 1 }), { cast: 2 });
+      run(c.near, 0, (r) => lay(Y, r, { cast: 2 })); post(Y, c.B, pier(15, { gate: 1 }), { cast: 2 }); for (let i = 1; i <= n; i++) { const p = at_(c.near, u0 + i * st), g = hot(p.u) > 0.3; if (!g) PS.push([p.x, p.y]); post(Y, p, pier(15, { glass: g }), { cast: 2 }); }
+      K.data.gate = [Math.round(c.A.x), Math.round(c.A.y) - 28, Math.round(c.B.x), Math.round(c.B.y) - 25]; K.data.ps = PS;
+      const fy = (x) => c.cy + c.ry * Math.sqrt(Math.max(0, 1 - Math.pow((x - c.cx) / c.rx, 2))) + 4; K.scree(Y, { x0: 30, x1: 140, y: (x) => fy(x) + 1, dy: 3, n: 7, mat: A, seed: 15 }); K.landFoot(Y, STYLE, { x0: 26, x1: 140, y: (x) => fy(x) + 2, n: 8, seed: 21 });
+      return Y;
+    },
     // the strokes that missed: glass in the ground, scorched round about, and the sand they came down on
-    back(K) { const { by, X0, W, H } = K; return K.ground(K, (P, x0, g, R) => { for (let y = by - 2; y < Math.min(H, by + 46); y++) for (let x = X0 - 6; x < W; x++) { const a = (x - X0 - 90) / 92, b = (y - by - 16) / 22, d = 1 - Math.sqrt(a * a + b * b) + (vn(x / 8, y / 3, 26) - 0.5) * 0.6, h = hsh(x, y, 4); if (d < 0.04 || (d < 0.22 && h > 0.14) || (d < 0.32 && h > 0.55)) continue; g.fillStyle = vn(x / 8 + y / 3, y / 1.7, 9) > 0.6 ? '#b48050' : h < 0.05 ? '#f0cc94' : d < 0.42 ? '#c29262' : '#d2a26e'; g.fillRect(x - x0, y, 1, 1); }
+    back(K) { const { by, X0, YX0, H } = K, c = K.data.c; return K.ground(K, (P, x0, g, R) => { const ox = YX0 - x0, FL = ['#c99c6e', '#bb8c60', '#d6ae82', '#ad7c54']; for (let y = by - 10; y < Math.min(H, by + 60); y++) for (let x = 2; x < K.YW; x++) { const path = 0.5 * Math.exp(-Math.pow(Math.max(0, 26 - x) / 17, 2) - Math.pow((y - by - 11) / 7, 4)) * (x < 40 ? 1 : 0), d = Math.max(c.inside(x, y), path) + (vn(x / 6, y / 3, 26) - 0.5) * (x < 22 ? 0.8 : 0.26), h = hsh(x, y, 4); if (d < 0.06 || (d < 0.12 && h > 0.5) || (path < 0.12 && c.inside(x, y) < 0)) continue; // paved with flags, some gone, sand blown over them
+          const r = Math.floor((y + 400) / 5), fx = x + (r % 2) * 7 + hsh(r, 1, 3) * 5, f = Math.floor(fx / 13), lx = fx - f * 13, ly = (y + 400) % 5, k = hsh(f, r, 8); const sand = k < 0.13 || vn(x / 11, y / 5, 31) > 0.7; g.fillStyle = sand ? (h < 0.06 ? '#f0cc94' : h > 0.9 ? '#b48050' : '#cda06c') : ly === 0 || lx < 1 ? '#7a5240' : ly === 1 ? '#e2bf94' : h < 0.05 ? '#9c6e4c' : FL[(k * 4) | 0]; g.fillRect(x + ox, y, 1, 1); }
       const V = [[60, 15, 14, 30, 2.4, 3], [88, 17, 66, 38, 2, 8]]; for (const v of V) for (let s = 0; s < 60; s++) { const u = R(), x = X0 + v[0] + (v[2] - v[0]) * u - x0, y = by + v[1] + (v[3] - v[1]) * u; g.globalAlpha = 0.2; P.r((x + (R() - 0.5) * 12) | 0, (y + (R() - 0.5) * 8) | 0, 2 + ((R() * 3) | 0), 1, '#1c1020'); } g.globalAlpha = 1;
-      for (const [a, b, c, d, w, sd] of V) vein((x, y, q, al) => { g.globalAlpha = al; g.fillStyle = `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0})`; g.fillRect(Math.round(x), Math.round(y), 1, 1); }, X0 + a - x0, by + b, X0 + c - x0, by + d, w, sd, { j: 9, br: 0.4 }); g.globalAlpha = 1; }); },
+      for (const [a, b, c, d, w, sd] of V) vein((x, y, q, al) => { g.globalAlpha = al; g.fillStyle = `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0})`; g.fillRect(Math.round(x), Math.round(y), 1, 1); }, X0 + a - x0, by + b, X0 + c - x0, by + d, w, sd, { j: 9, br: 0.4 }); g.globalAlpha = 1; footShade(g, c.near, ox); footShade(g, c.far, ox); }); },
     live(K) { const { X0, by } = K, p = (L) => L.map(([a, b, c, d]) => (c === undefined ? [a + X0, b + by] : [a + X0, b + by, c + X0, d + by])); return K.many(K.pulse(X0 + 97, by - 104, 26, '90,150,255', 0.3, 1.1), K.pulse(X0 + 100, by - 52, 14, '90,150,255', 0.35, 0.7), K.embers({ x: X0 + 96, y: by - 96, w: 16, n: 6, rise: 46, cols: ['#ffffff', '#bfe8ff', '#6aa8ff', '#3a5ad0'], seed: 4 }),
-      K.arc(p([[30, -81, 57, -84], [93, -160, 106, -172], [57, -84, 66, -108], [142, -84, 133, -109], [93, -134, 102, -112], [98, -106, 87, -82], [66, -108, 75, -130]]), { every: 1.9 }), K.glints(p([[100, -52], [93, -30], [107, -30], [60, -8], [141, -8], [79, 11], [100, 11], [121, 11], [86, 0], [110, 0], [48, 2]]), { every: 4.4 })); },
+      K.arc([[K.YX0 + K.data.gate[0], K.data.gate[1], K.YX0 + K.data.gate[2], K.data.gate[3]]].concat(K.data.ps.length > 1 ? [[K.YX0 + K.data.ps[0][0], K.data.ps[0][1] - 20, K.YX0 + K.data.ps[1][0], K.data.ps[1][1] - 20]] : []), { every: 2.3 }), K.arc(p([[30, -81, 57, -84], [93, -160, 106, -172], [57, -84, 66, -108], [142, -84, 133, -109], [93, -134, 102, -112], [98, -106, 87, -82], [66, -108, 75, -130]]), { every: 1.9 }), K.glints(p([[100, -52], [93, -30], [107, -30], [60, -8], [141, -8], [79, 11], [100, 11], [121, 11], [86, 0], [110, 0], [48, 2]]), { every: 4.4 })); },
   });
 })();

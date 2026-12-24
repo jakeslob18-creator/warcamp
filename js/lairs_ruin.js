@@ -9,6 +9,8 @@
   const LT = [-0.58, -0.81]; // toward the light
 
   // ---------------------------------------------------------------- what the kit has not
+  // stamps a big part that fills only a piece of its surface: that piece alone (much quicker)
+  const lay = (S, q, o) => { const w = q.w, m = q.m; let x0 = w, y0 = q.h, x1 = -1, y1 = -1; for (let y = 0, i = 0; y < q.h; y++) for (let x = 0; x < w; x++, i++) if (m[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } if (x1 < 0) return; const c = surf(x1 - x0 + 1, y1 - y0 + 1); for (let y = 0; y < c.h; y++) { const i = (y + y0) * w + x0; c.m.set(m.subarray(i, i + c.w), y * c.w); c.d.set(q.d.subarray(i * 4, (i + c.w) * 4), y * c.w * 4); } S.stamp(c, x0, y0, o); };
   // fitted stone: many-sided blocks ground to fit one another without mortar, each a little pillowed. whole stones: in(x, y) asks for a block's middle
   function fitted(S, o) {
     const { seed = 1, sx = 17, sy = 12, mats, light } = o, [X0, Y0, X1, Y1] = o.box, nx = Math.ceil((X1 - X0) / sx) + 4, ny = Math.ceil((Y1 - Y0) / sy) + 4, P = [], R = rng(seed * 13 + 5);
@@ -47,16 +49,16 @@
     if (brk) for (let x = Math.floor(cx - r); x < cx + r; x++) for (let y = Math.floor(y0 - 3); y < y1; y++) if (S.is(x, y)) { const d = bw(x) * 1.8 * (1 - 0.3 * hsh(x >> 1, 9, seed)); for (let t = 1; t <= d; t++) S.put(x, y - t, at(M, 6.4 - t * 0.35 + (hsh(x >> 1, t, seed) - 0.5) * 2.4 - (x > cx + r * 0.4 ? 1 : 0)), S.is(x, y)); break; } // its broken face, seen a little from above
   }
   // a drum of a pillar lying on its side, one end toward us: (x, y) the middle of that end, its axis runs off at angle a
-  function drum(S, x, y, r, len, a, M, seed = 1) {
+  function drum(S, x, y, r, len, a, M, seed = 1, land) {
     const c = C0(a), s = S0(a), pad = Math.ceil(len + r * 2) + 4; S.on(x - pad, y - pad, pad * 2, pad * 2, (q) => { for (let j = 0; j < pad * 2; j++) for (let i = 0; i < pad * 2; i++) { const X = i - pad + 0.5, Y = j - pad + 0.5, u = X * c + Y * s, v = -X * s + Y * c, k = 1 - (v / r) * (v / r); if (k <= 0) continue; const ex = Math.sqrt(k) * r * 0.55, end = u > -ex && u < ex; if (u < -ex || u > len + ex * (0.6 + hsh(Math.floor(v / 2), 1, seed) * 0.5)) continue; let t; const g = hsh(i, j, seed);
       if (end) { const d = Math.hypot(u / 0.55, v) / r; t = 5.4 + (d > 0.86 ? 1.3 : d > 0.74 ? -1.4 : d < 0.2 ? -4 : d < 0.32 ? 0.9 : 0) - v / r * 0.7 + (u > ex - 1.3 ? -3.4 : 0) + (vn(i / 3, j / 3, seed) - 0.5) * 2; } else { const an = Math.asin(clamp(v / r, -1, 1)), f = (an + 1.571) * 2.55 % 1; t = 4.1 - v / r * 2.4 + (f < 0.3 ? -1.9 : f < 0.58 ? 1 : 0) + (u > len - 1 ? 1 : 0); }
-      q.put(i, j, at(M, t + (g < 0.07 ? -1 : g > 0.95 ? 0.8 : 0)), LOOSE); } }, { cast: 3 }); }
+      q.put(i, j, at(M, t + (g < 0.07 ? -1 : g > 0.95 ? 0.8 : 0)), LOOSE); } if (land) K0.landTops(q, land, { seed: seed + 3 }); }, { cast: 3 }); }
   // a raw boulder: a many-cornered lump in broad flat faces, each lit by the way it looks
   function boulder(S, cx, cy, rx, ry, M, seed, o = {}) {
     const R = rng(seed * 91 + 7), n = 7 + (seed % 3), pts = [], F = []; for (let i = 0; i < n; i++) { const a = (i + R() * 0.7) / n * 6.283, k = (0.9 + R() * 0.14) / Math.pow(Math.pow(Math.abs(C0(a)), 3) + Math.pow(Math.abs(S0(a)), 3), 0.3333); pts.push([cx + C0(a) * rx * k, cy + S0(a) * ry * k * (S0(a) > 0 ? 0.94 : 1)]); }
     const nf = o.faces || 7; for (let i = 0; i < nf; i++) { const a = i / nf * 6.283 + R() * 0.7, d = i === 0 ? 0.1 : 0.42 + R() * 0.38, X = C0(a) * d, Y = S0(a) * d; F.push([cx + X * rx, cy + Y * ry, 3.9 + (X * LT[0] + Y * LT[1]) * 5 + (R() - 0.5) * 1.6]); }
     const ox = Math.floor(cx - rx * 1.3 - 2), oy = Math.floor(cy - ry * 1.3 - 2); S.on(ox, oy, Math.ceil(rx * 2.6 + 5), Math.ceil(ry * 2.6 + 5), (q) => { q.poly(pts.map(([x, y]) => [x - ox, y - oy]), (X, y) => { const x = X + ox, Y = y + oy, wx = x + (vn(x / 4, Y / 4, seed) - 0.5) * 3, wy = Y + (vn(x / 4 + 30, Y / 4, seed) - 0.5) * 3; let a = 0, da = 1e9, b = 0, db = 1e9; for (let i = 0; i < nf; i++) { const d = Math.pow((wx - F[i][0]) / rx, 2) + Math.pow((wy - F[i][1]) / ry, 2); if (d < da) { db = da; b = a; da = d; a = i; } else if (d < db) { db = d; b = i; } }
-      const g = hsh(x, Y, seed); let v = F[a][2] + (g < 0.08 ? -1 : g > 0.94 ? 0.9 : 0) + (vn(x / 3, Y / 2.2, seed + 4) - 0.5) * 1.1; if (Math.sqrt(db) - Math.sqrt(da) < 0.09) v += F[a][2] > F[b][2] ? 1.1 : -0.9; if (o.light) v += o.light(x, Y); return at(M, v); }, o.k || LOOSE); q.rim(0.26, 0.3); }, { cast: o.cast === undefined ? 3 : o.cast });
+      const g = hsh(x, Y, seed); let v = F[a][2] + (g < 0.08 ? -1 : g > 0.94 ? 0.9 : 0) + (vn(x / 3, Y / 2.2, seed + 4) - 0.5) * 1.1; if (Math.sqrt(db) - Math.sqrt(da) < 0.09) v += F[a][2] > F[b][2] ? 1.1 : -0.9; if (o.light) v += o.light(x, Y); return at(M, v); }, o.k || LOOSE); q.rim(0.26, 0.3); if (o.land) K0.landTops(q, o.land, { seed: seed + 3 }); }, { cast: o.cast === undefined ? 3 : o.cast });
   }
   // a long slab from (x0, y0) to (x1, y1) (its upper edge), h thick; its ends jl, jr px ragged; pic(u, v) -> [material, step] | null: what is carved on it
   function slab(S, x0, y0, x1, y1, h, M, o = {}) {
@@ -102,33 +104,37 @@
   // the mountains carved along the lintel, laid with jade; much of it is lost
   const HILL = ['.....##.....', '....####....', '...##..##...', '..##.##.##..', '.##.####.##.', '##.######.##'];
 
+  const hills = (sd, lost = 0.76) => { const { A, B, J2, V } = tints(); return (u, v) => { const r = Math.floor(v - 4); if (r < 0 || r >= 7) return v < 4 ? [A, 3.2] : [A, 5.4]; if (r === 6) return vn(u / 7, 3, sd + 2) > 0.7 ? [A, 2.6] : [V, 4.6]; const c = HILL[r][((Math.floor(u) % 12) + 12) % 12] === '#'; return c ? (vn(u / 8, v / 9, sd) > lost ? [B, 2] : [J2, 5.4 - r * 0.4]) : [B, 2.6]; }; };
+  // its stones: the temple's pale ones, the court wall's grey ones, jade, faded red, raw mountain rock
+  let TN = null; const tints = () => { if (TN) return TN; const o = { dk: '#1b1730', lt: '#fff4d2' }, A = mat('#b0a282', o), B = mat('#9e967e', o), D = mat('#c2ae84', o), E = mat('#8a867c', o); return (TN = { A, B, D, E, W1: mat('#85827c', o), W2: mat('#74727a', o), J: mat('#4a9a86', { dk: '#0e2430', lt: '#dcfff0' }), J2: mat('#3aa88e', { dk: '#0e2430', lt: '#dcfff0' }), V: mat('#a4523e', o), ROCK: mat('#667690', { dk: '#110f20', lt: '#e4eef6' }), ROC2: mat('#737088', { dk: '#14101e', lt: '#ece6ee' }), mats: [[A, 0.5], [B, 0.26], [D, 0.14], [E, 0.1]] }); };
+
   G.Lairs.register('fourarm', {
     spr(K) {
-      const { H, CW, STYLE, by } = K, S = surf(CW, H), o = { dk: '#1b1730', lt: '#fff4d2' }, C = leafOf(STYLE), fl = { flc: [[255, 214, 236], [232, 92, 150], [150, 40, 96]], fl: C === LEAF.dry ? 0 : 0.14 };
-      const A = mat('#b0a282', o), B = mat('#9e967e', o), D = mat('#c2ae84', o), E = mat('#8a867c', o), W1 = mat('#85827c', o), W2 = mat('#74727a', o), J = mat('#4a9a86', { dk: '#0e2430', lt: '#dcfff0' }), J2 = mat('#3aa88e', { dk: '#0e2430', lt: '#dcfff0' }), V = mat('#a4523e', o), ROCK = mat('#667690', { dk: '#110f20', lt: '#e4eef6' }), ROC2 = mat('#737088', { dk: '#14101e', lt: '#ece6ee' }), mats = [[A, 0.5], [B, 0.26], [D, 0.14], [E, 0.1]];
+      const { H, CW, STYLE, by } = K, S = surf(CW, H), C = leafOf(STYLE), fl = { flc: [[255, 214, 236], [232, 92, 150], [150, 40, 96]], fl: C === LEAF.dry ? 0 : 0.14 };
+      const { A, B, D, E, W1, W2, J, J2, V, ROCK, ROC2, mats } = tints();
       const lichen = (q, sd, amt = 1) => q.each((x, y, k) => { if (k !== WALL) return; const n = vn(x / 6, y / 5, sd); if (n > 0.8 - amt * 0.06 && hsh(x, y, sd) < 0.55) q.mix(x, y, C === LEAF.dry ? [150, 110, 66] : [118, 132, 74], 0.42); else if (vn(x / 5, y / 8, sd + 7) > 0.84 && hsh(x, y, sd + 1) < 0.4) q.mix(x, y, [206, 170, 92], 0.4); });
       // ---- the court's outer wall, of great fitted stones, the whole height of the field; the court's flags; the nearer wall below
       const far = surf(CW, H), jag = (y) => 113 + (vn(y / 24, 1, 5) - 0.5) * 9, pt = by + 30;
-      fitted(far, { box: [92, 0, CW, by + 2], in: (x, y) => x > jag(y), mats: [[W1, 0.5], [W2, 0.4], [B, 0.1]], seed: 7, light: (x, y) => -1.1 - Math.max(0, vn(x / 6, y / 24, 31) - 0.55) * 4 });
+      fitted(far, { box: [92, 0, CW, by - 78], in: (x, y) => x > jag(y), mats: [[W1, 0.5], [W2, 0.4], [B, 0.1]], seed: 7, light: (x, y) => -1.1 - Math.max(0, vn(x / 6, y / 24, 31) - 0.55) * 4 });
       K.masonry(far, { box: [92, by + 2, CW, pt + 1], in: (p, q) => p > jag(q) - 11, whole: true, mats: [[A, 0.5], [B, 0.5]], ch: [5, 6], bw: [13, 22], seed: 22, chip: 0.6, light: (x, y) => 0.4 + (y > pt - 5 ? -1.6 : 0) });
-      [[126, -166], [148, -163], [128, -145], [150, -142]].forEach(([x, y], i) => fist(far, x, by + y, 13, W1, { seed: 3 + i, cracks: 5, flip: i & 1 }));
-      lichen(far, 3); K.landTops(far, STYLE); S.stamp(far);
+      [[121, -165], [142, -162], [123, -145], [143, -142]].forEach(([x, y], i) => fist(far, x, by + y, 12, W1, { seed: 3 + i, cracks: 5, flip: i & 1 }));
+      lichen(far, 3); K.landTops(far, STYLE); lay(S, far);
       const near = surf(CW, H); fitted(near, { box: [92, pt, CW, H], in: (x, y) => x > jag(y) - 2, mats: [[W1, 0.55], [W2, 0.3], [B, 0.15]], seed: 9, light: (x, y) => -0.7 - Math.max(0, vn(x / 6, y / 24, 33) - 0.55) * 4 });
-      [[126, 53], [148, 50], [127, 73], [149, 71]].forEach(([x, y], i) => fist(near, x, by + y, 14, W1, { seed: 13 + i, cracks: 5, flip: i & 1 }));
+      [[123, 56], [143, 53], [122, 76], [143, 74]].forEach(([x, y], i) => fist(near, x, by + y, 12, W1, { seed: 13 + i, cracks: 3, reach: 0.7, flip: i & 1 }));
       lichen(near, 4);
       // ---- the temple front: steps, the dark behind the gate, two pillars, the split lintel, the stepped storeys above
       const T = surf(CW, H), top = by - 72, x0 = 56, x1 = 143;
       K.hole(T, { box: [x0, top - 4, x1, by + 1], in: () => true, cols: [[46, 42, 58], [36, 32, 50], [28, 24, 42], [21, 17, 34], [16, 12, 27]], mat: E, reveal: 4, step: 5 });
       const DIM = mat('#332e48', { dk: '#0e0b1a', lt: '#8a84a4' }); fitted(T, { box: [x0, top, x1 - 4, by + 1], in: () => true, mats: [[DIM, 1]], seed: 15, sx: 15, sy: 11, k: HOLE, light: (x, y) => -2.1 + clamp((y - by + 50) / 40, 0, 1) * 0.9 });
-      K.masonry(T, { box: [x1, top - 4, CW, by + 1], mats, ch: [8, 10], bw: [14, 20], seed: 5, light: (x) => (x < x1 + 1 ? 1.2 : -0.4) });
-      S.stamp(T, 0, 0, { cast: 4 });
+      K.masonry(T, { box: [x1, top - 4, CW, by + 3], mats, ch: [8, 10], bw: [14, 20], seed: 5, light: (x) => (x < x1 + 1 ? 1.2 : -0.4) });
+      lay(S, T, { cast: 4 });
       throne(S);
       // light through the split roof, down across the throne
       for (const [q, c, f] of [[[[89, top - 6], [98, top - 6], [130, by + 1], [96, by + 1]], [236, 196, 120], 0.15], [[[92, top - 6], [96, top - 6], [120, by + 1], [103, by + 1]], [255, 226, 150], 0.17]]) { S.poly(q, (x, y) => { if (x > x0 && x < x1 - 3) S.mix(x, y, c, S.is(x, y) === HOLE ? f * 1.5 : f * 0.45); return null; }); }
       const paint = (z, a) => (z > 21 && z < 30 && hsh(Math.floor(a * 3), Math.floor(z / 2), 4) < 0.8 ? ((Math.floor(a * 3.2 + 9) + Math.floor(z / 4.5)) % 2 ? V : J) : z > 46 && z < 49 ? V : null);
       const pl = surf(CW, H), hb = (x) => top + 18 + (vn(x / 6, 3, 4) - 0.5) * 12 + (hsh(x >> 1, 3, 4) - 0.5) * 2; pillar(pl, { cx: 134, r: 9, y0: top - 1, y1: top + 40, mat: A, seed: 9, cap: 4 }); for (let x = 118; x < 150; x++) for (let y = Math.round(hb(x)); y < top + 46; y++) pl.clr(x, y); // the right one: its head still hangs from the lintel, its foot stands
       pillar(pl, { cx: 134, r: 9, y0: by - 30, y1: by + 3, mat: A, seed: 6, base: 3, brk: 8, paint }); pillar(pl, { cx: 47, r: 9, y0: top - 1, y1: by + 3, mat: A, seed: 3, base: 3, cap: 4, paint });
-      K.crack(pl, 44, by - 52, 26, { seed: 4, a: 1.4 }); fist(pl, 49, by - 38, 10, A, { seed: 8, cracks: 3 }); K.landTops(pl, STYLE); S.stamp(pl, 0, 0, { cast: 5 });
+      K.crack(pl, 44, by - 52, 26, { seed: 4, a: 1.4 }); fist(pl, 49, by - 38, 10, A, { seed: 8, cracks: 3 }); K.landTops(pl, STYLE); lay(S, pl, { cast: 5 });
       // the storeys: each a course of cut stone under a jutting cornice
       const at0 = surf(CW, H), tiers = [[by - 100, by - 86, 42, 153], [by - 112, by - 99, 56, 141], [by - 125, by - 111, 70, 128]], split = (y) => 99 + S0(y / 5) * 1.6 + (hsh(y >> 1, 1, 3) - 0.5) * 2;
       const lost = (x, y) => (x > 115 && y < by - 116) || (x > 122 && y < by - 111) || (x < 63 && y < by - 105) || (x > 146 && y < by - 92), gone = (x, y) => Math.abs(x - split(y)) < 1 + Math.max(0, by - 116 - y) * 0.45;
@@ -136,10 +142,10 @@
       for (const [a, , l, r] of tiers) for (let x = l - 1; x <= r + 1; x++) for (let t = -1; t < 5; t++) { const y = a + t, pn = t > 0 && t < 3 && vn(x / 6, a / 3, 8) < 0.62; if (gone(x, y) || lost(x, a + 2) || (hsh(Math.floor((x - l) / 13), a, 6) < 0.2 && t < 2)) continue; at0.put(x, y, at(pn ? V : D, (t < 0 ? 7.2 : t < 1 ? 6 : t < 3 ? 4.6 : 1.4) + ((x - l) % 13 === 0 ? -2.4 : 0) + (x === l - 1 ? 1 : x > r - 1 ? -1.8 : 0) + (hsh(x >> 1, y, 5) - 0.5) * 1.2), WALL); if (t === 4) { at0.tone(x, y + 1, -0.4); } }
       const F4 = [[87, by - 114], [111, by - 115], [86, by - 96], [112, by - 97]]; F4.forEach(([x, y], i) => fist(at0, x, y, 13.5, A, { seed: 31 + i, flip: i & 1, cracks: 6 }));
       for (let y = by - 125; y < by - 84; y++) { const x = Math.round(split(y)); for (let k = -1; k < 2; k++) if (at0.is(x + k, y)) at0.put(x + k, y, k === 0 ? [20, 14, 28] : k < 0 ? [44, 36, 50] : at(A, 6), WALL); }
-      lichen(at0, 6); K.landTops(at0, STYLE); S.stamp(at0, 0, 0, { cast: 4 });
-      const li = surf(CW, H), hill = (sd) => (u, v) => { const r = Math.floor(v - 4); if (r < 0 || r >= 7) return v < 4 ? [A, 3.2] : [A, 5.4]; if (r === 6) return vn(u / 7, 3, sd + 2) > 0.7 ? [A, 2.6] : [V, 4.6]; const c = HILL[r][((Math.floor(u) % 12) + 12) % 12] === '#'; return c ? (vn(u / 8, v / 9, sd) > 0.76 ? [B, 2] : [J2, 5.4 - r * 0.4]) : [B, 2.6]; };
-      slab(li, 34, by - 88, 98, by - 82, 15, D, { seed: 4, jr: 6, pic: hill(5) }); slab(li, 97, by - 82, CW + 3, by - 88, 15, D, { seed: 6, jl: 6, pic: hill(6) });
-      K.crack(li, 70, by - 85, 13, { seed: 9 }); K.crack(li, 122, by - 84, 12, { seed: 2, a: 1.9 }); K.landTops(li, STYLE, { amt: 0.8 }); S.stamp(li, 0, 0, { cast: 5 });
+      lichen(at0, 6); K.landTops(at0, STYLE); lay(S, at0, { cast: 4 });
+      const li = surf(CW, H);
+      slab(li, 34, by - 88, 98, by - 82, 15, D, { seed: 4, jr: 6, pic: hills(5) }); slab(li, 97, by - 82, CW + 3, by - 88, 15, D, { seed: 6, jl: 6, pic: hills(6) });
+      K.crack(li, 70, by - 85, 13, { seed: 9 }); K.crack(li, 122, by - 84, 12, { seed: 2, a: 1.9 }); K.landTops(li, STYLE, { amt: 0.8 }); lay(S, li, { cast: 5 });
       for (let x = 86; x < 110; x++) { const y = Math.round(x < 98 ? by - 88 + 6 * (x - 34) / 64 : by - 82 - 6 * (x - 97) / 66); for (let t = -4; t < 3; t++) if (y + t > by - 86) S.put(x, y + t, t < 0 ? [24, 18, 32] : at(D, 6.4 - t * 0.8 + (hsh(x >> 1, t, 5) - 0.5)), WALL); }
       for (let y = by - 90; y < by - 67; y++) { const w = y < by - 78 ? 1 : 1 + (y - by + 78) * 0.32, m = 97.5 + S0(y / 3) * 1.2 + (hsh(y >> 1, 3, 9) - 0.5) * 1.6; for (let x = Math.round(m - w); x <= m + w; x++) if (S.is(x, y)) S.put(x, y, x > m + w - 1 && y < by - 76 ? [74, 64, 74] : [22, 16, 30], S.is(x, y)); }
       // ---- vines over all of it
@@ -148,9 +154,9 @@
       // ---- the steps, and what lies on them and before them
       steps(S);
       K.rubble(S, { x0: 94, x1: 106, y: () => by + 66, n: 7, dy: 50, size: [5, 9], mats: [A, B], seed: 12 });
-      K.band(near, 92, CW, pt, 4, D, () => 0.2); K.landTops(near, STYLE); S.stamp(near, 0, 0, { cast: 2 }); mat0(S, 118, pt + 2, 9, 4, C, 21); vine(S, 114, pt + 3, 30, C, 22, fl); vine(S, 121, pt + 3, 17, C, 23, fl); vine(S, 156, pt + 3, 26, C, 25, fl);
+      K.band(near, 92, CW, pt, 4, D, () => 0.2); K.landTops(near, STYLE); lay(S, near, { cast: 2 }); mat0(S, 118, pt + 2, 9, 4, C, 21); vine(S, 114, pt + 3, 30, C, 22, fl); vine(S, 121, pt + 3, 17, C, 23, fl); vine(S, 156, pt + 3, 26, C, 25, fl);
       offerings(S);
-      K.landFoot(S, STYLE, { x0: 0, x1: 46, y: () => by + 19, n: 4, seed: 5 }); K.landFoot(S, STYLE, { x0: 94, x1: 106, y: (x) => by + 42 + hsh(Math.round(x * 3), 1, 2) * 52, n: 6, seed: 8 });
+      K.landFoot(S, STYLE, { x0: 8, x1: 34, y: () => by + 12, n: 3, seed: 5 }); K.landFoot(S, STYLE, { x0: 94, x1: 106, y: (x) => by + 42 + hsh(Math.round(x * 3), 1, 2) * 52, n: 6, seed: 8 });
       return S;
 
       function throne(S) { const cx = 91, sh = (x, y) => -0.5 - Math.max(0, (by - 40 - y) / 34) + (Math.abs(x - 101 + (by - y) * 0.16) < 9 ? 1 : 0);
@@ -167,20 +173,41 @@
       function pelt(S, cx, y0) { // its own shed fur, matted on the seat, a few long locks of it hanging over the edge
         const F = mat('#5e3c2a', { dk: '#140a08', lt: '#c08a58' }), T1 = [[176, 98, 38], [232, 172, 88]]; S.on(cx - 14, y0 - 5, 30, 26, (q) => { q.ell(13, 5, 9, 3, (x, y) => at(F, (y < 4 ? 6 : 4) + (hsh(x >> 1, y, 2) - 0.5) * 3), LOOSE);
           for (const [x0, yy, ln, w, b] of [[13, 5, 9, 5, 0.1], [4, 5, 12, 5, -0.12], [17, 5, 8, 4, 0.22], [8, 6, 14, 5, 0.02]]) for (let j = 0; j < ln; j++) { const ww = Math.max(1, w * (1 - Math.pow(j / ln, 1.8))), X = x0 + b * j + S0(j / 3) * 0.5; for (let k = 0; k < ww; k++) q.put(X + k, yy + j, j > ln - 4 && k < 1.5 ? T1[j > ln - 3 ? 1 : 0] : at(F, k < 1 ? 6.6 : k > ww - 1.4 ? 1.4 : 4 - j * 0.1), LOOSE); q.put(X + ww, yy + j, F[0], LOOSE); } }, { cast: 2 }); }
-      function steps(S) { const q = surf(CW, H); slab(q, 33, by - 1, 150, by - 1, 6, D, { seed: 12, jl: 3, k: LOOSE, light: (x) => (x % 23 === 0 ? -2.4 : x % 23 === 1 ? 0.8 : 0) }); slab(q, 27, by + 5, 156, by + 5, 6, A, { seed: 14, jl: 5, k: LOOSE, light: (x) => (x % 27 === 9 ? -2.4 : x % 27 === 10 ? 0.8 : 0) }); K.crack(q, 78, by - 1, 12, { seed: 4, a: 1.3 }); K.crack(q, 118, by, 11, { seed: 7, a: 1.9 }); S.stamp(q, 0, 0, { cast: 3 }); }
+      function steps(S) { const q = surf(CW, H); slab(q, 33, by - 1, 150, by - 1, 6, D, { seed: 12, jl: 3, k: LOOSE, light: (x) => (x % 23 === 0 ? -2.4 : x % 23 === 1 ? 0.8 : 0) }); slab(q, 27, by + 5, 156, by + 5, 6, A, { seed: 14, jl: 5, k: LOOSE, light: (x) => (x % 27 === 9 ? -2.4 : x % 27 === 10 ? 0.8 : 0) }); K.crack(q, 78, by - 1, 12, { seed: 4, a: 1.3 }); K.crack(q, 118, by, 11, { seed: 7, a: 1.9 }); lay(S, q, { cast: 3 }); }
       function offerings(S) {
-        drum(S, 11, by + 4, 11, 17, -0.2, A, 3); mat0(S, 27, by - 6, 6, 3, C, 31); K.block(S, 33, by + 17, 10, 7, 0.24, D, 5); K.block(S, 22, by + 19, 7, 5, -0.3, B, 7); K.scree(S, { x0: 0, x1: 46, y: () => by + 20, dy: 7, n: 8, mat: A, seed: 6 });
+        drum(S, 11, by, 11, 17, -0.2, A, 3, STYLE); mat0(S, 27, by - 10, 6, 3, C, 31); K.scree(S, { x0: 10, x1: 46, y: () => by + 24, dy: 9, n: 5, mat: A, seed: 6 });
         heap(S, { x0: 55, x1: 80, top: (x) => by + 5 - 13 * Math.exp(-Math.pow((x - 64) / 8, 2)), foot: (x) => by + 9, seed: 3 }); heap(S, { x0: 106, x1: 131, top: (x) => by + 6 - 11 * Math.exp(-Math.pow((x - 120) / 8, 2)), foot: () => by + 10, seed: 8 });
         garland(S, 104, by - 42, 121, by - 41, 6, 3); garland(S, 125, by - 24, 142, by - 23, 5, 5); garland(S, 39, by - 22, 55, by - 22, 5, 7); pic(S, 'bowl', 43, by + 5);
         heap(S, { x0: 50, x1: 90, top: (x) => by + 17 - 9 * Math.exp(-Math.pow((x - 68) / 13, 2)), foot: () => by + 18, seed: 12, warm: 1 }); heap(S, { x0: 96, x1: 134, top: (x) => by + 16 - 8 * Math.exp(-Math.pow((x - 116) / 12, 2)), foot: () => by + 17, seed: 15, warm: 1 });
         pic(S, 'basket', 65, by + 6); pic(S, 'basket', 119, by + 7, { flip: 1 }); pic(S, 'urn', 54, by + 6); pic(S, 'urn', 140, by + 6); pic(S, 'jar', 131, by + 9);
         for (const [x, y, n] of (K.data.cand = [[79, 6, 6], [83, 8, 4], [101, 8, 5], [105, 6, 7]])) candle(S, x, by + y, n); pic(S, 'doll', 92, by + 9); pic(S, 'pine', 80, by + 14); pic(S, 'banana', 70, by + 13); pic(S, 'melon', 110, by + 14); pic(S, 'tipped', 55, by + 18); pic(S, 'orange', 45, by + 20); pic(S, 'apple', 39, by + 26); pic(S, 'fig', 48, by + 26);
-        pic(S, 'slice', 90, by + 17); pic(S, 'grape', 100, by + 17); pic(S, 'apple', 120, by + 16); pic(S, 'orange', 72, by + 20); pic(S, 'coco', 128, by + 18); pic(S, 'bitten', 63, by + 27); pic(S, 'core', 77, by + 25); pic(S, 'peel', 90, by + 27); pic(S, 'cococut', 107, by + 24); pic(S, 'core', 29, by + 28); pic(S, 'shards', 136, by + 17);
-        K.skull(S, 146, by + 20); K.bone(S, 120, by + 26, 129, by + 23); K.bone(S, 50, by + 31, 58, by + 29); K.bone(S, 16, by + 24, 23, by + 27); }
+        pic(S, 'slice', 90, by + 17); pic(S, 'grape', 100, by + 17); pic(S, 'apple', 120, by + 16); pic(S, 'orange', 72, by + 20); pic(S, 'coco', 128, by + 18); pic(S, 'bitten', 63, by + 27); pic(S, 'core', 77, by + 25); pic(S, 'peel', 90, by + 27); pic(S, 'cococut', 107, by + 24); pic(S, 'core', 29, by + 28); pic(S, 'shards', 138, by + 14);
+        K.skull(S, 142, by + 23); K.bone(S, 120, by + 26, 129, by + 23); K.bone(S, 50, by + 31, 58, by + 29); K.bone(S, 16, by + 24, 23, by + 27); }
       function candle(S, x, y, n) { S.on(x - 2, y - n - 1, 6, n + 3, (q) => { for (let j = 0; j < n; j++) { q.put(1, 1 + j, j < 2 ? [255, 232, 170] : Q.C, LOOSE); q.put(2, 1 + j, j < 2 ? [240, 190, 110] : Q.c, LOOSE); } q.put(0, n, Q.c, LOOSE); q.put(3, n, Q.d, LOOSE); }, { cast: 1 }); }
       function heap(S, h) { const R = rng(h.seed * 41 + 3), N = h.warm ? ['orange', 'banana', 'apple', 'mango', 'orange', 'banana', 'mango', 'apple', 'pine', 'fig', 'slice', 'mango'] : ['apple', 'orange', 'pear', 'fig', 'apple', 'orange', 'grape', 'coco', 'banana', 'melon', 'pine', 'orange', 'pear']; let ya = 1e9; for (let x = h.x0; x < h.x1; x++) ya = Math.min(ya, h.top(x)); for (let y = Math.floor(ya) + 4, r = 0; y <= h.foot(h.x0) + 1; y += 3.4, r++) for (let x = h.x0 + (r % 2) * 2.6; x < h.x1; x += 5.2) { const X = x + (R() - 0.5) * 2, n = N[(R() * N.length) | 0]; if (y - 3 < h.top(X)) continue; pic(S, n, X, y + (R() - 0.5) * 1.6, { cast: 1, flip: R() < 0.5 }); } }
     },
-    back(K) { const { by, X0 } = K; return K.ground(K, (P, x0, g, R) => { g.globalAlpha = 0.5; for (let i = 0; i < 26; i++) { const x = X0 - 14 + R() * 116 - x0, y = by + 10 + R() * 26, w = 5 + R() * 8, h = 3 + R() * 3; g.globalAlpha = 0.34; P.r(x, y, w, h, '#8f8873'); g.globalAlpha = 0.4; P.r(x, y + h, w, 1, '#241c2a'); P.r(x + w, y, 1, h, '#241c2a'); g.globalAlpha = 0.3; P.r(x, y, w, 1, '#d8ccaa'); } }); },
+    // the border of its court: what it tore out of the temple and the mountain, heaved into a rough ring; a gap between two stumps of pillars is its way out
+    yard(K) {
+      const { H, YW, STYLE, by } = K, S = surf(YW, H), { A, B, D, ROCK, ROC2 } = tints(), C = leafOf(STYLE), L = STYLE, foot = [];
+      const lump = (x, f, rx, ry, M, sd, o) => [f, x, rx, () => boulder(S, x, by + f - ry, rx, ry, M, sd, Object.assign({ land: L }, o))], stump = (x, f, r, h, M, sd, o) => [f, x, r, () => { S.on(x - r - 5, by + f - h - 8, r * 2 + 10, h + 14, (q) => { pillar(q, Object.assign({ cx: r + 5, r, y0: 8, y1: h + 9, mat: M, seed: sd, brk: 3, dh: 8 }, o)); K.landTops(q, L, { seed: sd }); }, { cast: 3 }); }];
+      const P = [
+        stump(38, 2, 7, 17, A, 5), lump(47, 1, 6, 6, ROC2, 12), // the farther post, and what closes the way to the fallen drum
+        stump(30, 30, 7, 15, D, 8, { brk: 2, dh: 7 }), // the nearer post
+        lump(36, 40, 8, 6.5, ROCK, 2), lump(45, 47, 9, 8, ROC2, 6), lump(62, 46, 8, 7, ROC2, 9), [50, 57, 13, () => drum(S, 51, by + 42, 8, 17, 0.05, A, 9, L)], lump(78, 51, 10, 9, ROCK, 5), lump(69, 52, 4.5, 4, B, 4),
+        [51, 99, 15, () => S.on(79, by + 32, 42, 24, (q) => { slab(q, 6, 6, 35, 3, 14, D, { seed: 7, jl: 5, jr: 5, pic: hills(5, 0.8) }); K.landTops(q, L, { seed: 6 }); }, { cast: 3 })],
+        lump(92, 42, 7, 5, ROCK, 11), lump(118, 52, 7.5, 8, ROC2, 3), stump(130, 51, 8, 17, A, 14, { brk: 5 }), lump(142, 50, 9, 9.5, ROCK, 7), lump(152, 52, 7, 7, ROC2, 8), lump(136, 53, 4, 3.5, D, 13)];
+      P.sort((a, b) => a[0] - b[0]); for (const [f, x, r, fn] of P) { fn(); foot.push([x, by + f, r]); }
+      // only where a stone stands does it stop a body, not where it rises before what is behind it
+      const base = new Int16Array(YW).fill(-1), W0 = []; for (const [f, x, r] of P) for (let i = Math.round(x - r); i <= x + r; i++) W0.push([i, by + f]); S.each((x, y) => { S.m[y * YW + x] = LOOSE; }); for (const [x, y] of W0) for (let t = 0; t < 7; t++) if (S.is(x, y - t)) S.m[(y - t) * YW + x] = WALL;
+      pic(S, 'horned', 38, by - 12); garland(S, 32, by - 7, 43, by - 7, 3, 2); garland(S, 24, by + 21, 35, by + 21, 3, 4); garland(S, 55, by + 36, 78, by + 37, 6, 6); garland(S, 121, by + 41, 138, by + 38, 5, 9);
+      mat0(S, 110, by + 37, 5, 2.6, C, 41); mat0(S, 148, by + 37, 5, 3, C, 43); vine(S, 107, by + 38, 11, C, 44);
+      K.scree(S, { x0: 24, x1: 150, y: (x) => by + (x < 40 ? 30 + (x - 24) : 52), dy: 5, n: 12, mat: B, seed: 16 });
+      K.landFoot(S, L, { x0: 36, x1: 150, y: (x) => by + (x < 48 ? 47 : 53), n: 11, seed: 9, clip: (x) => x < 82 || x > 116 }); K.landFoot(S, L, { x0: 26, x1: 32, y: () => by + 33, n: 1, seed: 4 });
+      K.data.foot = foot; return S;
+    },
+    back(K) { const { by, X0, YX0 } = K; return K.ground(K, (P, x0, g, R) => {
+      for (let i = 0; i < 40; i++) { const x = YX0 + 30 + R() * 118 - x0, y = by + 8 + R() * 34, w = 5 + R() * 8, h = 3 + R() * 3; if (x + x0 < YX0 + 44 && y > by + 28) continue; g.globalAlpha = 0.34; P.r(x, y, w, h, '#8f8873'); g.globalAlpha = 0.4; P.r(x, y + h, w, 1, '#241c2a'); P.r(x + w, y, 1, h, '#241c2a'); g.globalAlpha = 0.3; P.r(x, y, w, 1, '#d8ccaa'); } // the court's flags, half sunk in the land
+      for (const [x, y, r] of K.data.foot || []) { g.globalAlpha = 0.2; P.e(YX0 + x + 3 - x0, y, r + 4, 3.4, '#000000'); g.globalAlpha = 0.22; P.e(YX0 + x + 1 - x0, y, r + 1, 2.4, '#000000'); } }); },
     live(K) {
       const { X0, by, STYLE } = K, C = leafOf(STYLE).map((c) => `rgb(${c.map((v) => v | 0).join()})`), R = rng(9), V = [[62, by - 74, 27, 0], [115, by - 73, 13, 2]].map(([x, y, n, p]) => { const L = []; for (let t = 2; t < n; t += 2 + R() * 2) L.push([t | 0, (t | 0) % 2 ? 1 : -2, R() < 0.3 ? 2 : 3]); return [X0 + x, y, n, p, L]; });
       const vines = (ctx, t) => { for (const [x, y, n, p, L] of V) { const at1 = (k) => (x + S0(t * 0.9 + p + k * 0.09) * k * 0.09 + S0(k / 5 + p) * 1.2) | 0; ctx.fillStyle = C[1]; for (let k = 0; k < n; k += 2) ctx.fillRect(at1(k), y + k, 1, 2); for (const [k, s, c] of L) { const X = at1(k) + s; ctx.fillStyle = C[0]; ctx.fillRect(X, y + k + 1, 3, 1); ctx.fillStyle = C[c]; ctx.fillRect(X, y + k, 2, 1); ctx.fillStyle = C[4]; ctx.fillRect(X + (s > 0 ? 1 : 0), y + k - 1, 1, 1); } } };

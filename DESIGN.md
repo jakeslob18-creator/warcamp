@@ -1047,6 +1047,12 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - Every legendary beast has a hideout of its own in its tame fight (js/lairs*.js): the Red Dragon the burnt-out great hall of a castle, the Black Dragon a drowned keep with acid and tarnished gold, the Green Dragon a castle an oak has swallowed, the White Dragon an ice-bound castle with its hoard and two knights frozen in clear ice, the Blue Dragon a lightning-split desert tower with neatly stacked coins, the Phoenix a sun altar with its burning nest, the Spider Queen a web-choked cleft, Fourfist a smashed mountain temple with a boulder throne. Rare and epic beasts keep the cave.
 - Dawnwyrm: First Light heals and shields its allies for 15% of their health (was 10%) but no longer itself; 1290 health and 82 attack (was 1050 / 78); fire resistance 30% (was 50%), no lightning resistance. It loses to every Tier 3 dragon alone, and is worth about a Tier 3 legendary in late teams.
 
+## v0.9.87
+- Legendary beasts' hideouts stand a little further back, each behind a border of its own (js/lairs*.js `yard`): the Red Dragon a scorched curtain wall with bent pikes, the Black Dragon a mossy dyke of ribs and skulls, the Green Dragon a hedge of roots and briars, the White Dragon a rampart of ice, the Blue Dragon a tiled sandstone parapet, the Phoenix a ring of sun stones and braziers, the Brood Empress a webbed bone fence, the Elder Fourfist broken temple walls. Living units stop at the border (`baseAt` per row) and no pool lies in the yard.
+- The beast starts out in front of its hideout and border and covers neither, at any tier; its escorts stand above and below it.
+- The elder dragon crown is sized to its wearer: from 10 px on a kobold to 42 px on a grown dragon, sitting closer on small heads.
+- Relic packs cost $20 (was $15).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

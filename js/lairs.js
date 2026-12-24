@@ -6,8 +6,10 @@
 //   back(K) -> optional: a canvas drawn on the ground under everyone, its right edge on the field's (default: K.ground(K)).
 //   live(K) -> optional: returns (ctx, time) => {}, called every frame, in FIELD coordinates (K.X0 + sprite x). Make all lists in live(K), none per frame.
 //              (K.T and K.E are only there while it is built: in the returned function use the kit's own live helpers.)
+//   yard(K) -> the border of its forecourt: a surface K.YW x K.H whose RIGHT edge is the field's right edge (field x = K.YX0 + x), drawn before the hideout. What stands is WALL: bodies stop at it.
+//   set     -> how far the whole hideout is set back off the field, px (default 10: that much of its right side is out of sight)
 //   cw      -> the sprite's width (default 160). K.data is yours: put there in spr what live needs (glint points...).
-// K = the kit below plus { W, H, STYLE, SNOWY, E, T, CW, X0 (= W - CW), by (the opening's sill), WX (sprite x of the plain wall's edge, W - 52), id, data, S (after spr) }.
+// K = the kit below plus { W, H, STYLE, SNOWY, E, T, CW, X0 (= W - CW + set), YW, YX0 (= W - YW), by (the opening's sill), WX (sprite x of the plain wall's edge, W - 52), id, data, S (after spr) }.
 //
 // COLOURS  RGB('#hex') -> [r, g, b]; mixc(a, b, t); mat(base, { dk, lt, kd, kl }) -> 9 tones, 0 darkest, 4 the base, 8 lightest (hue-shifted);
 //          METAL.gold / pale / tarnish / copper / silver: 8 tones; at(M, v) -> the tone nearest v. All light is counted in tones ("steps").
@@ -324,23 +326,54 @@
   function build(T, E, id) {
     const p = REG[id], { W, H, STYLE } = E, key = `${id}:${STYLE}:${W}x${H}`; let D = DONE.get(key);
     if (!D) { // painted once per beast, land and field size (the last few are kept)
-      const CW = p.cw || 160, K = Object.assign(Object.create(kit), { W, H, STYLE, SNOWY: STYLE === 'snow' || STYLE === 'ice', E, T, id, CW, X0: W - CW, WX: CW - 52, by: Math.round(146 * H / 272) + 30, data: {} });
+      const CW = p.cw || 160, set = p.set == null ? 10 : p.set, YW = 190, K = Object.assign(Object.create(kit), { W, H, STYLE, SNOWY: STYLE === 'snow' || STYLE === 'ice', E, T, id, CW, YW, YX0: W - YW, X0: W - CW + set, WX: CW - 52, by: Math.round(146 * H / 272) + 30, data: {} });
       const s = p.spr(K); let c = s; if (s.bake) { K.S = s; c = s.bake(); }
       const m = s.m, e = (K.edge = new Int16Array(H + 1).fill(CW)); if (m) for (let y = 0; y < H; y++) for (let x = 0; x < CW; x++) if (m[y * CW + x] === WALL) { e[y] = x; break; } e[H] = e[H - 1]; // where bodies stop: the wall's first pixel in each row
-      const bk = p.back ? p.back(K) : ground(K), live = p.live ? p.live(K) : null; K.T = K.E = K.S = null; D = { c, bk, live, e, CW, by: K.by }; if (DONE.size > 5) DONE.delete(DONE.keys().next().value); DONE.set(key, D); }
-    const { c, bk, live, e, CW, by } = D, X0 = W - CW, ex = (y) => X0 + e[clamp(Math.round(y), 0, H)];
+      let yd = null, ye = null; if (p.yard) { const q = p.yard(K); ye = new Int16Array(H + 1).fill(YW); let far = YW; for (let y = 0; y < H; y++) for (let x = 0; x < YW; x++) if (q.m[y * YW + x]) { far = Math.min(far, x); if (q.m[y * YW + x] === WALL) { ye[y] = x; break; } } yd = { c: q.bake(), far }; }
+      const bk = p.back ? p.back(K) : ground(K), live = p.live ? p.live(K) : null; K.T = K.E = K.S = null; D = { c, bk, live, e, CW, by: K.by, X0: K.X0, yd, ye, YX0: K.YX0 };
+      // where the living stop, at every depth: the wall, the hideout's own front, and the border of its yard with the gate shut (the beast is out; nobody else goes in)
+      const b = []; for (let y = 0; y <= H; y++) b.push(Math.min(W - 1, K.X0 + e[y])); if (ye) { let y0 = -1, y1 = -1; for (let y = 0; y <= H; y++) if (ye[y] < K.YW) { if (y0 < 0) y0 = y; y1 = y; } for (let y = y0, a = y0; y0 >= 0 && y <= y1; y++) { if (ye[y] < K.YW) { for (let q = a + 1; q < y; q++) b[q] = Math.min(b[q], K.YX0 + ye[a] + (ye[y] - ye[a]) * (q - a) / (y - a)); a = y; b[y] = Math.min(b[y], K.YX0 + ye[y]); } } }
+      D.base = b.map((v, y) => { let m = v; for (let q = Math.max(0, y - 4); q <= Math.min(H, y + 4); q++) m = Math.min(m, b[q]); return m; });
+      if (DONE.size > 5) DONE.delete(DONE.keys().next().value); DONE.set(key, D); }
+    const { c, bk, live, e, by, X0, yd, ye, YX0 } = D, far = Math.min(X0, yd ? YX0 + yd.far : W), ex = (y) => { const q = clamp(Math.round(y), 0, H); return Math.min(W - 1, X0 + e[q], ye ? YX0 + ye[q] : W); };
     // nothing grows inside the stone, on the hoard or before it
-    const off = (o, pad, tall) => o.x + pad >= ex(o.y) || o.x + pad >= ex(o.y - 6) || (o.x > X0 - 6 - pad && o.y > by - 128 && o.y < by + 16 + tall);
+    const off = (o, pad, tall) => o.x + pad >= ex(o.y) || o.x + pad >= ex(o.y - 6) || (o.x > far - 6 - pad && o.y > by - 128 && o.y < by + (yd ? 56 : 16) + tall);
     T.decor = T.decor.filter((o) => !off(o, 6, 20)); T.trees = T.trees.filter((t) => !off(t, 12, 40));
     const solids = []; for (let y = 0; y < H; y += 8) { let x0 = W; for (let q = y; q < y + 8; q += 2) x0 = Math.min(x0, ex(q)); solids.push({ x0, x1: W + 40, h: 400, side: -1, y0: y, y1: y + 8 }); }
-    const pieces = [{ y: 0, draw: (ctx) => ctx.drawImage(c, X0, 0) }]; if (live) pieces.push({ y: 1, draw: (ctx, time) => live(ctx, time) });
-    return { pieces, back: (ctx) => ctx.drawImage(bk, W - bk.width, 0), solids, clear: null, wallX: W - 52 };
+    const pieces = [{ y: 0, draw: (ctx) => ctx.drawImage(c, X0, 0) }]; if (live) pieces.push({ y: 1, draw: (ctx, time) => live(ctx, time) }); if (yd) pieces.push({ y: 2, draw: (ctx) => ctx.drawImage(yd.c, YX0, 0) });
+    return { pieces, back: (ctx) => ctx.drawImage(bk, W - bk.width, 0), solids, clear: null, wallX: W - 52, baseAt: () => (y) => D.base[clamp(Math.round(y), 0, H)] };
   }
-  G.Lairs = { has, build, register, kit };
+  // where the beast waits: out in front of its hideout, tail, wings and legs clear of the stones (lairs/reach.js: how far each reaches behind itself at tier 1 / 2 / 3)
+  const REACH = { red_dragon: [43, 64, 97], black_dragon: [42, 63, 96], green_dragon: [45, 67, 102], white_dragon: [43, 65, 98], blue_dragon: [43, 65, 98], phoenix: [47, 58, 68], spider_queen: [58, 61, 64], fourarm: [39, 41, 44] };
+  const spot = (id, tier) => (REG[id] && REACH[id] ? Math.min(446, (REG[id].front || 484) - REACH[id][(tier || 1) - 1]) : 490);
+  G.Lairs = { has, build, register, spot, kit };
 
   // ================================================================ THE RED DRAGON: the great hall of a castle it took
   // scorched red-brown stone: a round tower half fallen, the hall's gable and great arch broken open to the sky, and in the
   // dark behind it the hoard, heaped high and pouring out over the sill; burnt rafters, a burnt banner, embers and smoke
+  // its border: a curtain wall swinging out round the forecourt, extruded from its line on the ground (slices from far to near, each a face and a top), burnt and
+  // broken down to its lower courses here and there, iron pikes on it bent and half melted; one way out, between two gateposts
+  const RED = () => { const o = { dk: '#1a0812', lt: '#ffd9a6' }; return { A: mat('#8c4c3a', o), B: mat('#7a4040', o), C: mat('#a0663f', o), D: mat('#623434', o), IRON: mat('#4c4652', { dk: '#0c080e', lt: '#e8dce0' }) }; };
+  const RINGC = 110, RINGX = 88, ringAt = (by, a) => [RINGC - RINGX * Math.cos(a), by + 14 - (a > 0 ? 25 : 35) * Math.sin(a)]; // a: 0 the leftmost point, > 0 the far run back to the tower, < 0 the near run to the wall below the arch
+  const RINGA = [1.03, 0.66, -0.4, -2.03]; // tower, far gatepost, near gatepost, plain wall
+  function ringWall(S, by, M, a0, a1, courses, light) { // courses(s, x) -> how many courses still stand there
+    const w = S.w, foot = new Float32Array(w * S.h).fill(-1), dist = new Float32Array(w * S.h).fill(9), CH = 4; let s = 0, px = null; const N = Math.ceil(Math.abs(a1 - a0) * 170);
+    for (let i = 0; i <= N; i++) { const [x, y] = ringAt(by, a0 + (a1 - a0) * i / N); if (px) s += Math.hypot(x - px[0], (y - px[1]) * 1.3); px = [x, y];
+      for (let Y = Math.floor(y - 3); Y <= y + 3; Y++) for (let X = Math.floor(x - 4); X <= x + 4; X++) { if (X < 0 || X >= w || Y < 0 || Y >= S.h) continue; const d = Math.hypot((X + 0.5 - x) / 3.7, (Y + 0.5 - y) / 2.5); if (d <= 1 && d < dist[Y * w + X]) { dist[Y * w + X] = d; foot[Y * w + X] = s; } } }
+    const cell = (u, c) => { const q = u + (c % 2) * 4.5 + 90, k = Math.floor(q / 9), j = hsh(k, c, 3) * 3; return q - k * 9 < j ? [k - 1, q - k * 9 + 9 - hsh(k - 1, c, 3) * 3] : [k, q - k * 9 - j]; };
+    for (let y = 0; y < S.h; y++) for (let x = 0; x < w; x++) { const u = foot[y * w + x]; if (u < 0) continue; const n = courses(u, x), h = Math.max(1, n * CH - (n > 0 && hsh(Math.floor(u / 4), 7, 3) < 0.25 ? 1 : 0)), l = light(x, y);
+      for (let z = 0; z < h; z++) { const c = Math.floor(z / CH), lz = z % CH, [k, lu] = cell(u, c), r = hsh(k, c, 11), m = r < 0.5 ? M.A : r < 0.72 ? M.B : r < 0.88 ? M.C : M.D; let v = 3.5 + l + (hsh(k, c, 12) - 0.5) * 1.5 + (vn(u / 11, z / 9, 5) - 0.6) * 2.2 - Math.max(0, vn(u / 6, z / 14, 23) - 0.52) * 7 - (z < 2 ? 0.9 : 0); if (lz === 0 || lu < 1) v = 1.2 + l * 0.4; else { if (lz === 3) v += 1.1; if (lu < 2) v += 0.6; if (hsh(x, y - z, 6) < 0.07) v -= 1; } S.put(x, y - z, at(m, v), WALL); }
+      const [k, lu] = cell(u, n); S.put(x, y - h, at(hsh(k, n, 11) < 0.7 ? M.A : M.C, 6.1 - Math.max(0, vn(u / 6, 1, 23) - 0.6) * 5 + l * 0.6 + (hsh(k, n, 8) - 0.5) * 1.4 - (lu < 1 ? 2.4 : 0) + (hsh(x, y, 9) < 0.1 ? -1 : 0) + (foot[(y - 1) * w + x] < 0 ? 0.8 : 0)), WALL); }
+    return foot; }
+  function ironPike(S, M, x, y, h, kind, seed) { // straight | bent over | melted (drooping, its end still hot) | stump
+    const I = M.IRON, hot = [[255, 226, 130], [255, 150, 46], [206, 66, 26]], dir = hsh(seed, 1, 4) < 0.5 ? -1 : 1, P = []; let X = 0, Y = 0, a = kind === 'straight' ? (hsh(seed, 2, 4) - 0.5) * 0.24 : dir * 0.12;
+    const L = kind === 'stump' ? 3 : kind === 'melted' ? h + 5 : h; for (let i = 0; i < L; i++) { P.push([X, Y]); X += Math.sin(a); Y -= Math.cos(a); if (kind === 'bent' && i > h * 0.35) a += dir * 0.17; if (kind === 'melted' && i > h * 0.3) a += dir * 0.32 * (Math.abs(a) < 2.9 ? 1 : 0); }
+    S.on(x - 12, y - h - 5, 25, h + 9, (q) => { const ox = 12, oy = h + 5; P.forEach(([u, v], i) => { const t = L - i, c = kind === 'melted' && t <= 4 ? hot[t <= 1 ? 1 : t <= 3 ? 2 : 2] : null; q.put(ox + u, oy + v, c && t <= 2 ? hot[1] : at(I, 5.6 - (i % 3 === 0 ? 0.6 : 0)), LOOSE); if (Math.abs(a) < 2 || i < L * 0.6) q.put(ox + u + 1, oy + v, c || at(I, 2.4), LOOSE); });
+      const e = P[P.length - 1], ex = ox + e[0], ey = oy + e[1]; if (kind === 'straight') q.map(['.7..', '.75.', '7763', '7653', '.53.'], Math.round(ex) - 1, Math.round(ey) - 5, { 3: at(I, 2.6), 5: at(I, 4.6), 6: at(I, 6), 7: at(I, 7.6) }, false, LOOSE); // its leaf-shaped head
+      if (kind === 'bent') { const ux = Math.sin(a), uy = -Math.cos(a); for (let t = 0; t < 5; t++) { q.put(ex + ux * t, ey + uy * t, at(I, 7), LOOSE); if (t < 3) { q.put(ex + ux * t + uy, ey + uy * t - ux, at(I, 6), LOOSE); q.put(ex + ux * t - uy, ey + uy * t + ux, at(I, 3), LOOSE); } } }
+      if (kind === 'melted') { q.ell(ex + 0.5, ey + 0.5, 1.6, 1.8, (xx, yy) => hot[yy <= ey ? 1 : 0], LOOSE); q.put(ex, ey + 3, hot[2], LOOSE); }
+      if (kind === 'stump') { q.put(ox, oy - 3, hot[1], LOOSE); q.put(ox + 1, oy - 3, hot[2], LOOSE); } }, { line: [18, 9, 14], cast: 0 }); }
+
   register('red_dragon', {
     spr(K) {
       const { H, CW, STYLE, by, mat, vn, hsh, at, surf } = K, S = surf(CW, H), o = { dk: '#1a0812', lt: '#ffd9a6' };
@@ -399,7 +432,33 @@
       K.data.gl = H1.glints.concat(H2.glints); return S;
       function clampf(v, a = 0, b = 1) { return v < a ? a : v > b ? b : v; } function clampi(v, a, b) { return v < a ? a : v > b ? b : v; }
     },
-    back(K) { const { by, X0, hsh } = K; return K.ground(K, (P, x0, g, R) => { for (let i = 0; i < 70; i++) { const a = R() * 6.283, d = Math.sqrt(R()), x = X0 + 66 + Math.cos(a) * d * 84 - x0, y = by + 10 + Math.sin(a) * d * 20; g.globalAlpha = 0.16 * (1.15 - d); P.e(x, y, 4 + R() * 7, 2 + R() * 3, '#1a0c0a'); } g.globalAlpha = 0.8; for (let i = 0; i < 16; i++) P.px(X0 - 4 + R() * 110 - x0, by + 14 + R() * 18, R() < 0.5 ? '#ff7a2a' : '#8a2a14'); }); },
+    yard(K) {
+      const { by, STYLE } = K, S = surf(K.YW, K.H), M = RED(), [a0, a1, a2, a3] = RINGA;
+      const post = (x, y, w, h, brk, sd) => S.on(x - w / 2 - 3, y - h - 8, w + 7, h + 10, (q) => { const X0 = 3, Y0 = 8; masonry(q, { box: [X0, 0, X0 + w, Y0 + h], in: (p, t) => t > Y0 + (brk ? brk(p - X0) : 0), whole: !!brk, mats: [[M.C, 0.55], [M.A, 0.45]], ch: [4, 5], bw: [5, 8], seed: sd, chip: 0.4, proud: 0, light: (X, Y) => (X === X0 ? 1 : X >= X0 + w - 2 ? -1.5 : 0.2) - (Y > Y0 + h - 5 ? 0.8 : 0) - Math.max(0, vn(X / 3, Y / 7, sd) - 0.55) * 4 });
+        for (let X = X0; X < X0 + w; X++) for (let Y = 0; Y < Y0 + h; Y++) if (q.is(X, Y)) { for (let t = 1; t <= 3; t++) q.put(X, Y - t, at(M.C, 6.5 - t * 0.35 + (hsh(X, t, sd) < 0.15 ? -1.2 : 0)), WALL); break; }
+        if (!brk) for (let X = X0 - 1; X <= X0 + w; X++) for (let t = 0; t < 6; t++) q.put(X, Y0 - 3 + t - 1, at(M.C, (t < 3 ? 6.8 - t * 0.3 : t === 5 ? 2 : 4.8) - (X >= X0 + w - 1 ? 1.4 : 0) + (X === X0 + 4 ? -1.5 : 0)), WALL); landTops(q, STYLE, { amt: 0.9 }); }, { cast: 2 }); // (a capstone where it is whole)
+      // ---- the far run, knocked down where the tower fell on it; the near run, one breach in it (each on a strip of its own, 100 rows, its sill at row 40)
+      const OY = by - 40, far = surf(K.YW, 100), F = ringWall(far, 40, M, a0, a1, (s) => (s < 9 ? 1 : s < 15 ? 2 : hsh(Math.floor(s / 7), 1, 5) < 0.4 ? 4 : 3), (x) => -0.3 - (x > 54 ? 0.4 : 0)); landTops(far, STYLE); S.stamp(far, 0, OY);
+      const near = surf(K.YW, 100), F2 = ringWall(near, 40, M, a2, a3, (s, x) => (x > 78 && x < 90 ? 1 : x > 72 && x < 97 ? 2 : hsh(Math.floor(s / 8), 3, 5) < 0.3 ? 4 : hsh(Math.floor(s / 8), 3, 5) > 0.88 ? 2 : 3), (x) => (x < 60 ? 0.55 : x > 118 ? -0.45 : 0)); landTops(near, STYLE);
+      const pikes = (q, L) => { for (const [x, h, kind] of L) { let y = 0; while (y < q.h && !q.is(x, y)) y++; if (y < q.h) ironPike(S, M, x, y + OY + 2, h, kind, x); } };
+      pikes(far, [[56, 8, 'bent'], [45, 10, 'straight']]);
+      const [fx, fy] = ringAt(by, a1), [nx, ny] = ringAt(by, a2);
+      post(Math.round(fx) - 1, Math.round(fy) + 3, 11, 20, null, 4);
+      S.stamp(near, 0, OY);
+      pikes(near, [[36, 10, 'straight'], [47, 9, 'melted'], [57, 10, 'straight'], [66, 9, 'bent'], [75, 9, 'stump'], [93, 9, 'stump'], [102, 10, 'bent'], [112, 11, 'straight'], [122, 9, 'melted'], [131, 10, 'straight']]);
+      post(Math.round(nx) - 1, Math.round(ny) + 4, 11, 13, (p) => (p < 4 ? -1 : p < 7 ? 3 : 6) - 1, 7);
+      for (const [hx, hy] of [[Math.round(fx) - 4, Math.round(fy) + 1], [Math.round(fx) - 4, Math.round(fy) - 7], [Math.round(nx) - 4, Math.round(ny) + 1]]) { for (let t = 0; t < 7; t++) S.put(hx + t, hy, at(M.IRON, t < 2 ? 6 : 4), WALL); for (let t = 0; t < 7; t++) S.put(hx + t, hy + 1, at(M.IRON, 1), WALL); } // the straps its gate hung on
+      const [ex, ey] = ringAt(by, a3); post(Math.round(ex) - 1, Math.round(ey) + 3, 12, 17, null, 12);
+      rubble(S, { x0: 74, x1: 95, y: (x) => ringAt(by, -Math.acos((RINGC - x) / RINGX))[1] + 5, dy: 4, n: 6, size: [4, 7], mats: [M.A, M.B, M.C], seed: 4 });
+      landFoot(S, STYLE, { x0: 34, x1: 146, y: (x) => ringAt(by, -Math.acos((RINGC - x) / RINGX))[1] + 4, n: 5, seed: 31 });
+      K.data.foot = [F, F2]; return S;
+    },
+    back(K) { const { by, X0, hsh } = K; return K.ground(K, (P, x0, g, R) => {
+      // what is left of the forecourt's paving, and the border's shade on the ground
+      const M = RED(), OY = by - 14, q = surf(240, 68), dx = K.YX0 - x0, inR = (x, y) => { const u = (x - dx - RINGC) / RINGX, v = (y - 28) / (y < 28 ? 25 : 35); return u * u + v * v; };
+      masonry(q, { box: [dx + 18, 0, 240, 68], in: (x, y) => { const d = inR(x, y); return d < 0.9 && vn(x / 13, y / 7, 8) + (0.6 - d) * 0.45 > (K.SNOWY ? 0.56 : 0.44); }, whole: true, mats: [[M.B, 0.4], [M.D, 0.35], [M.A, 0.25]], ch: [4, 6], bw: [9, 15], seed: 14, chip: 0.6, miss: 0, proud: 0, mort: 1.6, light: () => -0.9 }); landTops(q, K.STYLE, { amt: 0.5 });
+      g.globalAlpha = 0.86; g.drawImage(q.bake(null), 0, OY); g.globalAlpha = 0.16; for (const f of K.data.foot || []) for (let y = 0; y < 100; y++) for (let x = 0; x < K.YW; x++) if (f[y * K.YW + x] >= 0 && !(f[y * K.YW + x + 1] >= 0 && f[(y + 1) * K.YW + x] >= 0)) P.r(x + dx + 1, y + by - 38, 4, 1, '#0a0408');
+      for (let i = 0; i < 70; i++) { const a = R() * 6.283, d = Math.sqrt(R()), x = X0 + 66 + Math.cos(a) * d * 84 - x0, y = by + 10 + Math.sin(a) * d * 20; g.globalAlpha = 0.16 * (1.15 - d); P.e(x, y, 4 + R() * 7, 2 + R() * 3, '#1a0c0a'); } g.globalAlpha = 0.8; for (let i = 0; i < 16; i++) P.px(X0 - 4 + R() * 110 - x0, by + 14 + R() * 18, R() < 0.5 ? '#ff7a2a' : '#8a2a14'); }); },
     live(K) { const { X0, by } = K, L = K.data.gl.map(([x, y]) => [x + X0, y]); return K.many(K.pulse(X0 + 104, by - 18, 34, '255,150,50', 0.3, 0.8), K.smoke({ x: X0 + 50, y: by - 104, n: 9, rise: 66, w: 2, a: 0.6, col: '#3e343a', seed: 0.2 }), K.smoke({ x: X0 + 113, y: by - 104, n: 7, rise: 56, w: 2, a: 0.5, col: '#3e343a', seed: 0.6 }),
       K.flames([[X0 + 57, by - 99, 7], [X0 + 44, by - 94, 5], [X0 + 14, by + 1, 5]]), K.embers({ x: X0 + 104, y: by - 30, w: 40, n: 9, rise: 74, seed: 3 }), K.embers({ x: X0 + 48, y: by - 92, w: 24, n: 6, rise: 44, seed: 8 }), K.glints(L, { every: 6 })); },
   });

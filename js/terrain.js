@@ -211,8 +211,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   };
   const pools = STYLE === 'lush' ? [[1, 58, 30]] : STYLE === 'snow' ? [[1, 52, 26]] : STYLE === 'cobble' ? [[3, 17, 9]] : STYLE === 'ice' ? [[2, 27, 15]] : STYLE === 'styx' ? [[1, 56, 26]] : [[2, 24, 14]];
   for (const [n, rx, ry] of pools) for (let k = 0; k < n; k++) {
-    const side = n > 1 ? k % 2 === 0 : R() < 0.5, cx = side ? 112 + R() * (96 + DX * 0.3) : 418 + DX * 0.6 + R() * ((FORT ? 70 : 130) + DX * 0.3), cy = (n > 1 ? k % 2 === 0 : R() < 0.5) ? 92 + R() * 10 : 176 + DY + R() * 10;
+    let cx; const side = n > 1 ? k % 2 === 0 : R() < 0.5; cx = side ? 112 + R() * (96 + DX * 0.3) : 418 + DX * 0.6 + R() * ((FORT ? 70 : 130) + DX * 0.3); const cy = (n > 1 ? k % 2 === 0 : R() < 0.5) ? 92 + R() * 10 : 176 + DY + R() * 10;
     const prx = rx * (0.88 + R() * 0.24), pry = ry * (0.88 + R() * 0.24);
+    if (opts.scene && opts.scene.kind === 'lair') cx = Math.min(cx, W - 182 - prx * 1.25); // (no pool in the yard of a beast's hideout: js/lairs.js)
     pool(cx, cy, prx, pry); wf.pools.push([cx, cy, prx, pry]);
   }
   // water detail + shoreline

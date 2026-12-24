@@ -478,8 +478,9 @@ G.BLOCK_T = 0.42; // a block: ~0.07 s raising, shield up, ~0.1 s lowering
   const crown = (w, ph) => { const key = w * 100 + ph; let v = kept.get(key); if (!v) kept.set(key, (v = paint(w, ph / PICS))); return v; };
   // the top of what this picture has right over the head (its horns), no higher than a tall pair of horns: raised wings behind it don't count
   const topOf = (f, F, r) => { if (f._crTop != null) return f._crTop; let top = F.y - r; try { const x0 = Math.max(0, Math.round(F.x - r * 1.1)), y0 = Math.max(0, Math.round(F.y - r * 2.6)), W = Math.min(f.c.width - x0, Math.round(r * 2.2)), H = Math.round(F.y) - y0; if (W > 0 && H > 0) { const d = f.c.getContext('2d').getImageData(x0, y0, W, H).data; for (let j = H - 1; j >= 0; j--) { let n = 0; for (let i = 0; i < W; i++) if (d[(j * W + i) * 4 + 3] > 100) n++; if (!n) break; top = Math.min(top, y0 + j); } } } catch (e) { /* unreadable */ } return (f._crTop = top); };
-  G.elderCrown = (c, u, f, X0, Y0, time) => { const F = f.face, r = F ? Math.max(3, F.r || 5) : 6, w = Math.max(14, Math.min(32, Math.round(r * 1.25 + 4) * 2)), P = crown(w, Math.floor(time * 3.2) % PICS);
-    const tx = F ? X0 + F.x : 0, ty = (F ? Y0 + topOf(f, F, r) : Y0) - 3; let q = u._cr; const dt = q ? time - q.t : 1; // it hangs in the air: it follows the head a moment late, and bobs
+  // as wide as its wearer's head: a kobold's is 10 px, a grown dragon's 40 (by the body's radius, which grows with the tier)
+  G.elderCrown = (c, u, f, X0, Y0, time) => { const F = f.face, r = F ? Math.max(3, F.r || 5) : 6, w = Math.max(10, Math.min(42, Math.round(1.9 + Math.pow(u.rad || 8, 1.2) * 0.36) * 2)), P = crown(w, Math.floor(time * 3.2) % PICS);
+    const tx = F ? X0 + F.x : 0, ty = (F ? Y0 + topOf(f, F, r) : Y0) - (w < 18 ? 1 : w < 30 ? 2 : 3); let q = u._cr; const dt = q ? time - q.t : 1; // it hangs in the air: it follows the head a moment late, and bobs
     if (!q || dt < 0 || dt > 0.4) q = u._cr = { x: tx, y: ty, t: time, w }; else { const k = 1 - Math.exp(-dt * 10); q.x += (tx - q.x) * k; q.y += (ty - q.y) * k; q.t = time; q.w = w; }
     const y = q.y + Math.sin(time * 2.1) * 1.2; u._crH = Math.round(-(q.y - P.H - 1)); // (how high its top stands over the feet: the health bar goes above it)
     c.drawImage(P.cv, Math.round(q.x - P.W / 2), Math.round(y - P.H)); }; }
