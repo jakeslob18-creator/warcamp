@@ -673,8 +673,8 @@ G.Ragdoll = (() => {
     return (e[key] = finishRig(f, new Int16Array(B.own), roles, layers, [], null, { size: B.size, horiz: B.horiz, broken: true, split: true, skel: 'pieces' }));
   }
   // the frame a body dies from: for upright bodies the walk frame with the legs furthest apart (each leg then shows whole)
-  function pick(S, body) {
-    if (!S || !S.walk) return null; if (S.limp) return S.limp(S); if (body !== 'biped') return S.walk[0]; // (limp: the hydra's necks go slack)
+  function pick(S, body, u) { // (u: whose body it is, for those that look different one by one: a hydra's stumps)
+    if (!S || !S.walk) return null; if (S.limp) return S.limp(S, u); if (body !== 'biped') return S.walk[0]; // (limp: the hydra's necks go slack)
     let r = picks.get(S); if (r) return r;
     let best = S.walk[0], bs = -1;
     for (const f of S.walk) {

@@ -1108,6 +1108,9 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 ## v0.9.99
 - **The title's A** is the same campfire (axe and sword crossed, fire, two logs, coals, stones), now built with the letters' own tools: their wood, steel and gold, their dark line, thickness and drop shadow, on their pixels (js/title.js campBack, campFront, flame; the fire itself asked from js/emblem.js heat / sparks at the letters' pixels). All of the name is drawn from one whole pixel (X, Y), so the A floats with the letters: before, it rounded its own place and was out of step at every move. Packs, card backs and icons keep the emblem unchanged.
 
+## v0.9.100
+- **Hydra**: a smoother walk (40 pictures for two strides instead of 8 a stride, about 22 a second; feet stay where they stand; G.HydraWalk in js/units/dragons.js, both painters). **A severed head** tumbles off in front of her, bleeds and stays lying there; the neck ends in a raw stump that never bites or breathes (only living heads attack). **Two heads grow** out of the stump, pink and blind at first, before they open their eyes and join the fight; a scorched stump stays shut. Rules and numbers unchanged. hysum is now 865ae13ad0cb9fd33c774b40584273fe (its walk pictures).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

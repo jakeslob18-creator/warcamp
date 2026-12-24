@@ -1147,7 +1147,7 @@
   // toward the viewer, melted into each other where they meet, then lit as one skin, so nothing is cut off from the body it
   // grows from. A dark line goes in only where one part really passes in front of another, along the lips, and round the outside.
   const HPAL = { body: '#2f7c6a', belly: '#cfc78e', horn: '#ddd2a8', gold: '#e8c45a', eye: '#ffcf3a', claw: '#ece2c4', mouth: '#7a1626', tongue: '#e0566a' };
-  const HY = { NI: 24, IT: 0.125, NW: 16, NA: 13, AT: 0.05, n: 0 }; // idle frames and seconds each · walk frames per 4 steps · attack frames and seconds each
+  const HY = { NI: 24, IT: 0.125, NA: 13, AT: 0.05, n: 0 }; // idle frames and seconds each · attack frames and seconds each
   // the necks, in the order they grow (the last goes first): z: which side it is on (+ near you, - behind), r: root at the
   // shoulders, h: the head at rest, a, b: how the neck leaves the root and comes into the skull, g: the skull's tilt, c: head drawn
   // back to strike, s: struck out, sg: its tilt then, y: how far it fans sideways seen from the front.
@@ -1168,41 +1168,77 @@
   // nine half tones of a colour: 0 deep shadow, 2 dark, 4 itself, 6 lit, 8 the brightest
   const hyRamp = (c, far) => memoC('HY' + c + (far ? 1 : 0), () => { if (far) c = mixC(A.plain(c, -0.2), '#1a2440', 0.16); const t = tonesHS(c), q = [t[0], t[1], t[2], t[3], mixC(t[3], '#fff6d0', 0.35)], o = []; for (let i = 0; i < 9; i++) o.push(hyRGB(i % 2 ? mixC(q[i >> 1], q[(i >> 1) + 1], 0.5) : q[i >> 1])); return o; });
 
+  // ---- how it walks (both painters go by it, this one and js/eight/winged.js): two strides to a loop of N pictures, all of it in curves that run on without a break ----
+  // l: strides gone (0..2), a: where in the loop it is, as an angle. Units: the painters'. A: how far ahead a foot lands, D: the share of a stride it stands, UP: how high it is lifted
+  //   foot(l, off) -> { x ahead of its leg, up, u 0..1 lifted, t: how it tips (+ heel up) }: it stands where it came down while the body goes over it (js/gait.js footAt), is lifted heel first, carried and set down softly
+  //   sh(l), hp(l): shoulders and hips sink as the weight comes on a foot and rise over it, each in its own time; sway(l): over to the foot that stands; nod(i, l): how a head follows the shoulders, a little late, one after another
+  //   tail(s, l, a): s 0 root .. 1 tip, always a moment behind the hips; hiss(i, a): { op, tg, tl (how far the tongue is out), bl }
+  const HW = G.HydraWalk = (() => { const TAU = Math.PI * 2, A = 13.5, D = 0.62, UP = 7.5, AT = [4, 15, 10, 0, 19, 13, 7], m1 = (v) => ((v % 1) + 1) % 1;
+    return { N: 40, cost: 4, last: 0, A, D, UP, steps: () => (G.LOW ? 20 : 40),
+      foot(l, off) { const p = m1(l + off), F = G.Gait.footAt(p, D, false); if (F.down) return { x: A * F.x, up: 0, u: 0, t: F.tilt * 0.62 }; const u = Math.pow(Math.sin(Math.PI * Math.pow(F.s, 0.9)), 1.15); return { x: A * F.x, up: UP * u, u, t: F.tilt * 0.62 }; },
+      sh: (l) => 1.6 * Math.cos(2 * TAU * (l - 0.05)) + 0.7 * Math.sin(TAU * l), hp: (l) => 1.6 * Math.cos(2 * TAU * (l - 0.3)) - 0.7 * Math.sin(TAU * l), sway: (l) => 1.9 * Math.sin(TAU * (l - 0.03)),
+      nod: (i, l) => 1.5 * Math.cos(2 * TAU * (l - 0.15 - 0.025 * i)), tail: (s, l, a) => s * (4.6 * Math.sin(TAU * l - 2.6 * s - 0.9) + 2 * Math.sin(a - 1.9 * s - 0.5) + 1.2 * Math.sin(2 * TAU * l - 2.4 * s)),
+      hiss(i, a) { const d = m1(a / TAU - AT[i] / 16) * 16, k = i < 3 && d < 4.6 ? Math.pow(Math.sin(Math.PI * d / 4.6), 2) : 0; return { op: 0.62 * k, tg: k > 0.3 ? 1 + (Math.floor(d * 2) % 2) : 0, tl: Math.min(1, 0.35 + k * 0.75), bl: d >= 9 && d < 10 ? 1 : 0 }; } }; })();
+  // ---- a head cut off, and the two that grow back ----
+  // pose.nk says what stands on each of its necks' places, in the order of HYN, with dots between (none: every head is there and alive):
+  //   L a living one · f1, f2 the stump in the first moments after the cut, flung back · r a raw stump, hanging, bleeding · b one burnt shut, black ·
+  //   gK the stump growing a new head, step K of GN · nK_j a second new head at a place of its own that splits off from the stump at place j (j its own place: out of the shoulder)
+  // Both painters go by it. grow(K): bulge of the stump, len how far the neck is out (0..1), th its thickness, hd the head's size, pale how much of its new pink skin shows, skin how far up the neck the scales have come, eye open, rear: drawn up for its first hiss, op, tg
+  const HH = G.HydraHeads = (() => { const seen = new Map(), steps = [], S1 = (v) => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); }, GN = 26;
+    const at7 = (L, n) => { const i = Math.max(1, Math.min(7, Math.floor(n))), a = L[i - 1], b = L[Math.min(6, i)]; return a + (b - a) * (n - i); };
+    return { GN, GT: 1.55, PRE: 0.3, SL: 25,
+      parse(s) { if (!s) return null; let r = seen.get(s); if (!r) { r = s.split('.').map((q) => ({ c: q[0], k: parseInt(q.slice(1), 10) || 0, j: q.includes('_') ? +q.split('_')[1] : -1 })); let nf = r.length; for (const q of r) if (q.c === 'n') nf -= 1 - S1((q.k / GN - 0.16) / 0.6); r.nf = nf; r.live = r.filter((q) => q.c === 'L').length; if (seen.size > 600) seen.clear(); seen.set(s, r); } return r; },
+      grow(K) { let r = steps[K]; if (!r) { const g = K / GN; r = steps[K] = { g, bulge: S1(g / 0.2), split: S1((g - 0.19) / 0.24), len: 0.4 + 0.6 * S1((g - 0.2) / 0.5), th: 0.56 + 0.44 * S1((g - 0.34) / 0.5), hd: 0.3 + 0.7 * S1((g - 0.26) / 0.52), pale: 0.92 * (1 - S1((g - 0.78) / 0.16)), skin: 9 + 80 * S1((g - 0.5) / 0.42), horn: S1((g - 0.6) / 0.34), eye: g > 0.72 ? 1 : 0, rear: S1((g - 0.6) / 0.16) * (1 - S1((g - 0.88) / 0.12)) }; r.op = 0.95 * S1((g - 0.7) / 0.08) * (1 - S1((g - 0.9) / 0.09)); r.tg = r.op > 0.5 ? 1 + (K % 2) : 0; } return r; },
+      // which heads go in when it strikes: those it has; if none of the ones this blow belongs to is left, all it has
+      strikes: (SL, n, on) => { if (!SL) return on; const a = SL.map((q, i) => q.c === 'L' && on[i]); return a.some((v) => v) ? a : SL.map((q) => q.c === 'L'); },
+      // sizes for so many heads (a neck, a skull), also between two numbers while one more comes in
+      nS: (n) => at7([1.06, 1.06, 1.06, 1, 0.95, 0.88, 0.88], n), hs: (n) => at7([1.22, 1.22, 1.22, 1.16, 1.12, 1.05, 1.05], n), fan: (n) => at7([0, 0, 0, 0.5, 1, 1, 1], n), wide: (n) => at7([0.8, 0.8, 1, 1.06, 1.06, 1.06, 1.06], n), mid: (n) => at7([0, 0, 0, 0, 0, 9, 9], n),
+      // how a stump is held, as an angle from the way its neck leaves the body (+ hanging down; a low neck's is held up a little, clear of the legs): it hangs, sways after the living necks, twitches now and then, is thrown back by the cut and jerked about by the blows of the others
+      hang(q, c, K, m, a, coil, ex) { const t = Math.sin(a - q), tw = Math.sin(a * 5 + q * 3) > 0.93 ? 0.3 : Math.sin(a * 3 + q) > 0.97 ? -0.22 : 0; return (c === 'f' ? (K === 1 ? -0.75 : -0.35) : 0.1) + 0.13 * t + (c === 'b' ? 0 : tw) - 0.3 * coil + 0.35 * ex; },
+      // the cut face, pixel by pixel: b -1..1 across the neck, a -1..1 the short way over it -> a colour, or 0. c: 'b' burnt
+      face(a, b, c, pale) { const r = a * a + b * b; if (r > 1) return 0; if (c === 'b') return r > 0.66 ? '#0d0a0a' : (a + b * 0.7) < -0.35 ? '#4a3c36' : Math.abs(a) < 0.3 && Math.abs(b) < 0.25 ? '#5e544c' : '#241c1a'; if (pale > 0.5) return r > 0.6 ? '#c07a78' : '#e8b8ac'; if (r > 0.7) return '#5c0c16'; if (Math.abs(a) < 0.42 && b > -0.34 && b < 0.1) return a < 0 && b < -0.1 ? '#fff4dc' : '#dcc9a4'; if (Math.abs(a) < 0.4 && b > 0.32 && b < 0.68) return '#2c0408'; return a + b * 0.6 < -0.3 ? '#e2505a' : '#b01e2c'; },
+      PALE: { body: '#d49c94', belly: '#ecc8b8' }, CHAR: '#1a1414', BLOOD: ['#c01c28', '#8a0e18'] }; })();
   // ---- how it stands: everything that moves, worked out from the pose ----
   // pose: { walk } the stride (0..4; two steps of each leg) · { idle: 0..NI-1 } standing · { coil: 0..1 } heads drawn back ·
   // { hit: 0..NA-1, atkVar } the bites: one head after another; 'odd': the outer two, the rest rear and hiss; 'even': the middle
   // ones; 'all': every head at once (Many Maws) · { grip: 0 | 1 } shaking what it has caught ·
   // { limp: true } the life gone out of it: the frame its body falls from. { atk: 1 | 2 } stand for a coil and the first bite (still pictures of it)
-  const hyKey = (p) => (p.limp ? 'd' : p.grip != null ? 'g' + p.grip : p.hit != null ? 's' + p.hit + (p.atkVar || '') : p.coil != null ? 'c' + p.coil : p.atk === 2 ? 's2' + (p.atkVar || '') : p.atk === 1 ? 'c1' : p.idle != null ? 'i' + p.idle : p.gait || p.walk ? 'w' + (p.walk || 0) : 'i0');
+  const hyKey = (p) => (p.limp ? 'd' : p.grip != null ? 'g' + p.grip : p.hit != null ? 's' + p.hit + (p.atkVar || '') : p.coil != null ? 'c' + p.coil : p.atk === 2 ? 's2' + (p.atkVar || '') : p.atk === 1 ? 'c1' : p.idle != null ? 'i' + p.idle : p.gait || p.walk ? 'w' + (p.walk || 0) : 'i0'), hyKey2 = (p) => hyKey(p) + (p.nk ? '~' + p.nk : '') + (p.pc ? '^' + p.pc : '');
   const hyCl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), hyS = (v) => { v = hyCl(v); return v * v * (3 - 2 * v); };
   function hyPose(p, n) {
     const TAU = Math.PI * 2, key = hyKey(p), m = key[0], S = { m, gait: m === 'w', necks: [] }, w = p.walk || 0;
     const ph = m === 'w' ? w / 4 : m === 'i' ? (p.idle || 0) / HY.NI : 0, a = ph * TAU, leg = m === 'w' ? w / 2 : 0;
     const hit = m === 's' ? (p.hit != null ? p.hit : 2) : -1, tm = hit * HY.AT, coil = m === 'c' ? (p.coil != null ? p.coil : 1) : 0, va = p.atkVar || '';
     // the trunk: shoulders and hips sink in turn as each foot takes the weight; standing, it only breathes and shifts its weight
-    S.sh = S.gait ? 1.5 * Math.cos(2 * TAU * leg) + 0.7 * Math.sin(TAU * leg) : 0.7 * Math.sin(a + 0.6); S.hp = S.gait ? 1.5 * Math.cos(2 * TAU * (leg - 0.25)) - 0.7 * Math.sin(TAU * leg) : -0.5 * Math.sin(a + 0.6);
+    S.sh = S.gait ? HW.sh(leg) : 0.7 * Math.sin(a + 0.6); S.hp = S.gait ? HW.hp(leg) : -0.5 * Math.sin(a + 0.6);
     S.fw = 0; S.br = S.gait ? 0 : 0.7 * Math.sin(a * 2); S.leg = leg; S.a = a;
     // the attack: when each head goes (seconds), and what it is doing
-    const T0 = []; let ord = 0; for (let i = 0; i < n; i++) { const on = !va || va === 'all' || n < 2 || (va === 'odd') === (i % 3 !== 0); T0.push(!on ? null : va === 'all' ? 0.04 + 0.008 * i : 0.02 + ord++ * (n > 3 ? 0.06 : 0.085)); }
-    let ex0 = 0, cl0 = coil;
-    for (let i = 0; i < n; i++) { const N = HYN[i], fan = n < 4 ? 0 : n === 4 ? 0.5 : 1, q = [0, 2.5, 4.7, 4.1, 1.9, 0.7, 5.5][i]; let cl = coil, ex = 0, op = 0, tg = 0, bl = 0, shk = 0;
-      if (m === 'c') op = 0.15 + 0.4 * coil;
+    const SL = HH.parse(p.nk), nf = SL ? SL.nf : n, ON = HH.strikes(SL, n, Array.from({ length: n }, (_, i) => !va || va === 'all' || n < 2 || (va === 'odd') === (i % 3 !== 0)));
+    const T0 = []; let ord = 0; for (let i = 0; i < n; i++) T0.push(!ON[i] ? null : va === 'all' ? 0.04 + 0.008 * i : 0.02 + ord++ * (n > 3 ? 0.06 : 0.085));
+    let ex0 = 0, cl0 = coil; S.nf = nf;
+    if (p.pc) { S.piece = 1; S.up = S.tw = S.tm = 0; const [i, th, bd, op, , air] = p.pc.split(',').map(Number); S.necks.push({ i, N: HYN[i], pc: 1, bd, air: air !== 0 ? 1 : 0.1, hx: 95, hy: 52, cl: 0, ex: 0, op, tg: 3, tl: 0.62, bl: 1, q: 0, g: th }); return S; } // (the head that fell: only itself)
+    for (let i = 0; i < n; i++) { const N = HYN[i], fan = HH.fan(nf), q = [0, 2.5, 4.7, 4.1, 1.9, 0.7, 5.5][i], sl = SL && SL[i].c !== 'L' ? SL[i] : null, gr = sl && (sl.c === 'g' || sl.c === 'n') ? HH.grow(sl.k) : null;
+      if (sl && !(gr && gr.split > 0)) { S.necks.push({ i, N, q, st: sl.c, sk: sl.k, gr, cl: 0, ex: 0, op: 0, hang: 0 }); continue; } // (a stump: how it hangs is worked out below, when it is known what the others do)
+      let cl = coil, ex = 0, op = 0, tg = 0, tl = 1, bl = 0, shk = 0;
+      if (gr) { cl = 0.4 * coil; op = gr.op; tg = gr.tg; tl = gr.op; bl = gr.eye ? 0 : 1; } // (still growing: it takes no part in a blow)
+      else if (m === 'c') op = 0.15 + 0.4 * coil;
       else if (m === 's') { const t0 = T0[i];
         if (t0 == null) { cl = (i === 1 ? 0.25 : 0.75) * (tm < 0.1 ? 1 : 1 - hyS((tm - 0.32) / 0.28)); op = 0.75 * hyS(tm / 0.1) * (1 - hyS((tm - 0.38) / 0.2)); tg = tm > 0.08 && tm < 0.4 ? 1 + (hit % 2) : 0; }
         else { const t = tm - t0; if (t < 0) { cl = 1; op = 0.5 + 0.4 * hyCl(1 + t / 0.05); } else if (t < 0.085) { const e = 1 - Math.pow(1 - t / 0.085, 2); ex = e; cl = 1 - e; op = 1; } else { const e = hyS((t - 0.17) / 0.2); ex = 1 - e; op = t < 0.1 ? 0.55 : t < 0.2 ? 0 : 0.3 * (1 - hyS((t - 0.2) / 0.16)); shk = t < 0.2 ? Math.sin(t * 60) : 0; cl = 0.16 * Math.sin(Math.PI * e); } }
       } else { // at rest: now and then a head opens its jaws and hisses, or blinks
-        const N0 = S.gait ? HY.NW : HY.NI, f = Math.round(S.gait ? w * 4 : p.idle || 0), at = [4, 15, 10, 0, 19, 13, 7][i] % N0, d = ((f - at) % N0 + N0) % N0;
-        if (S.gait ? i < 3 && d < 4 : d < 6) { op = (S.gait ? [0.3, 0.6, 0.5, 0.2] : [0.25, 0.6, 0.8, 0.7, 0.5, 0.2])[d]; tg = d > 0 && d < (S.gait ? 3 : 5) ? 1 + (d % 2) : 0; } bl = d === (N0 >> 1) + 1 ? 1 : 0;
+        const N0 = HY.NI, f = Math.round(p.idle || 0), at = [4, 15, 10, 0, 19, 13, 7][i] % N0, d = ((f - at) % N0 + N0) % N0;
+        if (S.gait) ({ op, tg, tl, bl } = HW.hiss(i, a)); else { if (d < 6) { op = [0.25, 0.6, 0.8, 0.7, 0.5, 0.2][d]; tg = d > 0 && d < 5 ? 1 + (d % 2) : 0; } bl = d === (N0 >> 1) + 1 ? 1 : 0; }
       }
       if (ex > ex0) ex0 = ex; cl0 = Math.max(cl0, cl);
-      const rest = (1 - 0.85 * ex) * (1 - 0.4 * cl), sx = (S.gait ? 3.6 : 4.4) * Math.sin(a - q) * rest, sy = ((S.gait ? 3 : 3.6) * Math.sin(a - q + 1.9) + 1.1 * Math.sin(2 * a - q)) * rest + (S.gait ? 1.3 * Math.cos(2 * TAU * (leg - 0.09)) : 0);
+      const rest = (1 - 0.85 * ex) * (1 - 0.4 * cl), sx = (S.gait ? 3.6 : 4.4) * Math.sin(a - q) * rest, sy = ((S.gait ? 3 : 3.6) * Math.sin(a - q + 1.9) + 1.1 * Math.sin(2 * a - q)) * rest + (S.gait ? HW.nod(i, leg) : 0);
       let hx = N.h[0] + (N.c[0] - N.h[0]) * cl + (N.s[0] - N.h[0]) * ex + sx + shk * 1.2, hy = N.h[1] + fan * ([-3, 4, -5, -2, -2, 2, -3][i] * (1 - ex) + [-8, 4, -7, 2, -2, 3, -9][i] * ex) + (N.c[1] - N.h[1]) * cl + (N.s[1] - N.h[1]) * ex + sy + (n === 1 ? 10 * (1 - ex) : 0) + shk * 0.8;
       if (m === 'd') { [hx, hy] = [[126, 42], [126, 82], [139, 59], [113, 62], [146, 73], [108, 82], [135, 48]][i]; op = 0.3; tg = i % 2 ? 0 : 2; bl = 1; }
       if (m === 'g' && !i) { hx = 79 + (p.grip ? 2.5 : -1.5); hy = 20 + (p.grip ? 1.5 : -1); cl = 1; op = 0.45; tg = bl = 0; } // (the middle one has something in its jaws, and shakes it)
-      S.necks.push({ i, N, hx, hy, cl, ex, op, tg, bl, q, g: N.g * (1 - ex) + N.sg * ex - 0.3 * cl + rest * (0.13 * Math.sin(a - q + 0.9) + 0.07 * Math.sin(2 * a + q)) - op * 0.05 + (m === 'd' ? 0.45 : 0) });
+      S.necks.push({ i, N, hx, hy, cl, ex, op, tg, tl, bl, q, gr, sl, g: N.g * (1 - ex) + N.sg * ex - 0.3 * cl + rest * (0.13 * Math.sin(a - q + 0.9) + 0.07 * Math.sin(2 * a + q)) - op * 0.05 + (m === 'd' ? 0.45 : 0) });
     }
     S.fw = m === 'c' ? -3.5 * coil : m === 's' ? -3.5 * hyCl(1 - tm / 0.08) + 5 * hyS(tm / 0.1) * (1 - hyS((tm - 0.3) / 0.3)) : 0; S.up = m === 'c' ? -2.5 * coil : m === 's' ? -2.5 * hyCl(1 - tm / 0.08) + 2 * ex0 : 0;
     S.tw = m === 'c' ? 0.5 * coil : m === 's' ? 0.5 + 1.6 * hyS(tm / 0.15) * (1 - hyS((tm - 0.35) / 0.25)) : 0; S.tm = Math.max(0, tm);
+    if (SL) for (const e of S.necks) if (e.st) e.hang = HH.hang(e.q, e.st, e.sk, m, a, coil, ex0) + (m === 'd' ? 0.5 : 0);
     return S;
   }
 
@@ -1241,33 +1277,49 @@
       for (let h = 0; h < hj; h++) for (let w = 0; w < hj + 1 - h; w++) dot(a[0] + ux * (a[2] + 0.2 + h) - tx1 * (w - 0.2 + h * 0.9), a[1] + uy * (a[2] + 0.2 + h) - ty1 * (w - 0.2 + h * 0.9), a[3] + z, ramp[h ? 6 : w ? 3 : 5], g, -1); } };
     const px2 = (x, y) => [(x + OX) * k, (y + OY) * k];
     // ---- tail, trunk and chest: one long tapering body ----
-    const wav = (s) => (S.gait ? 5.5 : 4.2) * s * Math.sin(S.a * 1 - 2.6 * s - 0.5) + (S.gait ? 1.5 * s * Math.sin(2 * TAU * S.leg - 2.2 * s) : 0) - 9 * S.tw * s * s * Math.sin(1.2 + S.tm * 9 - s * 1.5);
+    const wav = (s) => (S.gait ? HW.tail(s, S.leg, S.a) : 4.2 * s * Math.sin(S.a * 1 - 2.6 * s - 0.5)) - 9 * S.tw * s * s * Math.sin(1.2 + S.tm * 9 - s * 1.5);
     const HX = 40 + S.fw * 0.4, SX = 82 + S.fw, hipY = 65 + S.hp, shY = 63 + S.sh + S.up, TL = [];
     for (let i = 0; i <= 6; i++) { const s = 1 - i / 6; TL.push([HX - 6 - 43 * s - 2.5 * s * Math.sin(S.a - 2 * s), hipY + 3.5 + 28 * Math.pow(s, 1.25) * (1 - 0.16 * s) + wav(s), 1.5 + 12.2 * Math.pow(1 - s, 1.35), -2 * (1 - s), TAIL]); }
-    const spine = tube2([...TL, [HX + 5, hipY, 15.6, 0, BODY], [61 + S.fw * 0.7, (hipY + shY) / 2 + 2.2, 15.6 + S.br, 0, BODY], [SX - 6, shY + 0.8, 16.6 + S.br * 0.7, 0, BODY], [SX + 5, shY + 0.5, 13.8, 0, BODY], [SX + 10, shY + 2, 9.5, -1, BODY]], BODY, { bv: 0.5 });
+    const spine = S.piece ? null : tube2([...TL, [HX + 5, hipY, 15.6, 0, BODY], [61 + S.fw * 0.7, (hipY + shY) / 2 + 2.2, 15.6 + S.br, 0, BODY], [SX - 6, shY + 0.8, 16.6 + S.br * 0.7, 0, BODY], [SX + 5, shY + 0.5, 13.8, 0, BODY], [SX + 10, shY + 2, 9.5, -1, BODY]], BODY, { bv: 0.5 });
     // (the pale belly thins out toward the front leg and ends at it, as it does at the hind leg: no stripe across the shoulder)
-    { const o0 = PO ? PO.at[BODY] * N : 0, xa = (SX - 21 + OX) * k, xb = (SX - 13 + OX) * k; for (let y = 0, j = 0; y < Hh; y++) for (let x = 0; x < W; x++, j++) if (x > xa && M[j + o0] === 1 && H[j + o0] > -1e8 && V[j + o0] < 0.5 + 0.55 * (x - xa) / (xb - xa)) M[j + o0] = 0; }
+    if (spine) { const o0 = PO ? PO.at[BODY] * N : 0, xa = (SX - 21 + OX) * k, xb = (SX - 13 + OX) * k; for (let y = 0, j = 0; y < Hh; y++) for (let x = 0; x < W; x++, j++) if (x > xa && M[j + o0] === 1 && H[j + o0] > -1e8 && V[j + o0] < 0.5 + 0.55 * (x - xa) / (xb - xa)) M[j + o0] = 0; }
     // ---- legs ----
     const legs = [[LHF, HX + 11, 0.25, -13, 0], [LFF, SX + 6, 0, -13, 1], [LHN, HX + 2, 0.75, 5, 0], [LFN, SX - 3, 0.5, 5, 1]];
-    for (const [g, hxx, off, z, fore] of legs) { const p = (((S.leg + off) % 1) + 1) % 1, near = z > 0, D = 0.66; let fx, lift = 0;
-      if (S.gait) { if (p < D) fx = 11 - 22 * p / D; else { const u = (p - D) / (1 - D); fx = -11 + 22 * u * u * (3 - 2 * u); lift = 7.5 * Math.sin(Math.PI * u); } } else fx = fore ? 2 : near ? -1 : -3;
-      const top = fore ? shY + 4 : hipY + 4, x0 = hxx, gyy = near ? gy : gy - 2.4, F = [x0 + fx + (fore ? 1 : 0) - S.fw * 0.15, gyy - 3.4 - lift], A1 = [F[0] - 2.4 + (lift ? -1.5 : 0), F[1] - 5.6], K1 = [(x0 + A1[0]) / 2 + (fore ? -2.4 : 3.6) + fx * 0.08, (top + A1[1]) / 2 + 3 - lift * 0.35];
-      const s1 = fore ? 0.94 : 1;
+    if (spine) for (const [g, hxx, off, z, fore] of legs) { const near = z > 0, q = S.gait ? HW.foot(S.leg, off) : null, u = q ? q.u : 0, fx = q ? q.x : fore ? 2 : near ? -1 : -3; // (q: its step)
+      const x0 = hxx + (q ? q.x * 0.08 : 0), top = (fore ? shY + 4 : hipY + 4) + (q ? 0.8 * u : 0), gyy = near ? gy : gy - 2.4, X0 = hxx + fx + (fore ? 1 : 0) - S.fw * 0.15, by = gyy - (q ? q.up : 0), tip = (x, y) => (q && q.t ? G.Gait.ankle({ tilt: q.t }, X0 + x, by + y, X0 + 7.5, X0 - 3, by) : [X0 + x, by + y]); // (tip: a point of the foot, x ahead of its middle and y down from the sole, tipped as it is in its step)
+      const F = tip(0, -3.4), A1 = tip(-2.4, -9), K1 = [(x0 + A1[0]) / 2 + (fore ? -2.4 - 1.2 * u : 3.6 + 2 * u) + fx * 0.08, (top + A1[1]) / 2 + 3 - 2.6 * u];
+      const s1 = fore ? 0.94 : 1, F1 = tip(-1.5, -2.8), F2 = tip(4.6, -2.5);
       tube2([[x0 - (fore ? 1 : 2), top - (fore && near ? 5 : 3), fore && near ? 12.6 : 12.4 * s1, z - (fore && near ? 0.8 : 2.6)], [K1[0], K1[1], fore && near ? 8.6 : 8 * s1, z], [A1[0], A1[1], 5.2, z + 1], [F[0] - 0.5, F[1], 4.4, z + 1.5]], g, { mk: near ? (fore ? 6 : 4) : 2 });
-      tube2([[F[0] - 1.5, F[1] + 0.6, 3.6, z + 1.5], [F[0] + 4.6, F[1] + 0.9 + (lift ? 1.2 : 0), 3, z + 2]], g, { mk: 2 });
-      for (let i = 0; i < 3; i++) { const [cx, cy] = px2(F[0] + 4.4 + i * 2.1, F[1] + 2 + (lift ? 1.4 : 0) - i * 0.2); dot(cx, cy, (z + 6) * k, hyRamp(HPAL.claw, !near)[i === 2 ? 5 : 3], g, g); dot(cx + 1, cy + 0.4, (z + 6) * k, hyRamp(HPAL.claw, !near)[5], g, g); } }
+      tube2([[F1[0], F1[1], 3.6, z + 1.5], [F2[0], F2[1], 3, z + 2]], g, { mk: 2 });
+      for (let i = 0; i < 3; i++) { const [cx, cy] = px2(...tip(4.4 + i * 2.1, -1.4 - i * 0.2)); dot(cx, cy, (z + 6) * k, hyRamp(HPAL.claw, !near)[i === 2 ? 5 : 3], g, g); dot(cx + 1, cy + 0.4, (z + 6) * k, hyRamp(HPAL.claw, !near)[5], g, g); } }
     // ---- necks and heads ----
-    const nS = n < 4 ? 1.06 : n === 4 ? 1 : n === 5 ? 0.95 : 0.88, hs = (n < 4 ? 1.22 : n === 4 ? 1.16 : n === 5 ? 1.12 : 1.05), HD = [];
-    for (const e of S.necks) { const NN = e.N, g = NK + 3 * e.i, R = [NN.r[0] + S.fw, NN.r[1] + S.sh + S.up], zz = NN.z, ex = e.ex, far = zz < -2;
+    const nS = HH.nS(S.nf), hs0 = HH.hs(S.nf), HD = [], PF = new Float32Array(NK + 24), PU = new Float32Array(NK + 24), DROP = []; // (PF: how much of a neck is new, pale skin, or (under 0) charred; PU: how far from its root that begins)
+    const rootOf = (NN) => [NN.r[0] + S.fw, NN.r[1] + S.sh + S.up];
+    // where a cut neck ends and the way it points; and the stump itself: what is left of the neck, cut off square, the raw face of it toward you
+    const stumpAt = (e, R) => { const NN = e.N, t0 = Math.atan2(NN.a[1], NN.a[0]), th = t0 > 0 ? t0 * 0.3 : t0, h = th + e.hang * 0.45, d = th + e.hang * 1.25 + 0.12, L = HH.SL * (e.gr ? 1 + 0.12 * e.gr.bulge : 1); return { p1: [R[0] + Math.cos(h) * L * 0.58, R[1] + Math.sin(h) * L * 0.58], e: [R[0] + Math.cos(h) * L * 0.58 + Math.cos(d) * L * 0.42, R[1] + Math.sin(h) * L * 0.58 + Math.sin(d) * L * 0.42], d }; };
+    const cutFace = (x, y, d, re, z, g, c, pale, sq = 0.44) => { const cd = Math.cos(d), sd = Math.sin(d), rr = re * k, cx = (x + OX) * k, cy = (y + OY) * k, m = Math.ceil(rr) + 1; for (let yy = Math.floor(cy) - m; yy <= cy + m; yy++) for (let xx = Math.floor(cx) - m; xx <= cx + m; xx++) { const a = xx + 0.5 - cx, b = yy + 0.5 - cy, q = HH.face((a * cd + b * sd) / Math.max(1.1, rr * sq), (b * cd - a * sd) / (rr * 0.96), c, pale); if (q) dot(xx, yy, z * k + 3, hyRGB(q), g, g); } };
+    const stump = (e, R, zz, far, g) => { const s = stumpAt(e, R), bu = e.gr ? e.gr.bulge : 0, re = 6.5 * nS * (1 + 0.34 * bu), z1 = zz * 0.55 + (far ? -4 : 0), cd = Math.cos(s.d), sd = Math.sin(s.d);
+      tube2([[R[0], R[1], 8.1 * nS + 4.6, far ? -4 : 0], [(R[0] + s.p1[0]) / 2, (R[1] + s.p1[1]) / 2, 7.9 * nS + 1, zz * 0.2 + (far ? -4 : 0)], [...s.p1, 6.7 * nS * (1 + 0.16 * bu), z1], [...s.e, re, z1 + 1]], g, { bv: 0.28, clip: [cd, sd, (s.e[0] + OX) * k, (s.e[1] + OY) * k, re * k * (0.12 + bu), -1e9, 1] });
+      if (e.st === 'b') PF[g] = -1; else if (bu) { PF[g] = 0.92; PU[g] = 36 - 25 * bu; } if (bu < 0.5) cutFace(s.e[0] + cd * re * (0.12 + bu), s.e[1] + sd * re * (0.12 + bu), s.d, re, z1 + re + 2, g, e.st === 'b' ? 'b' : 'r', bu);
+      if (e.st !== 'b' && bu < 0.5) for (const [o, w] of [[0, 1], [0.5, 0.6]]) { const f = ((S.a / TAU * 3 + e.q * 0.37 + o) % 1 + 1) % 1; DROP.push([s.e[0] + cd * re * 0.3 + (o ? 1.6 : -0.6), s.e[1] + sd * re * 0.3 + re * 0.8 + 22 * f * f, f < 0.8 ? w : 0]); } // (blood runs from it)
+      HD.push({ e, g, z: z1, far, stump: 1, root: px2(...R), eye: [0, 0], len: HH.SL * k, end: s.e }); };
+    for (const e of S.necks) { const NN = e.N, g = NK + 3 * e.i, gr = e.gr, sp = gr && gr.split; let R = rootOf(NN), zz = NN.z; const ex = e.ex, far = zz < -2 && !e.pc, lay0 = far ? -4 : 0;
+      if (e.st) { if (e.st === 'n') { HD.push({ e, g, z: zz, far, stump: 1, root: px2(...R), eye: [0, 0], len: 1, end: R }); continue; } stump(e, R, zz, far, g); continue; }
+      if (gr) { // it grows out of the stump: first the stump's own end, then further and further along the way to where a head is held; the second one leaves the same stump and moves over to a root of its own
+        const J = e.sl.c === 'n' ? HYN[e.sl.j] : NN, own = J === NN, sR = rootOf(J), t = hyS((gr.g - 0.3) / 0.45); if (!own) { R = [sR[0] + (R[0] - sR[0]) * t, sR[1] + (R[1] - sR[1]) * t]; zz = J.z + (NN.z - J.z) * t + (1 - t) * 1.5; }
+        const s = stumpAt({ N: J, hang: 0.3, gr: { bulge: 1 } }, sR), sd2 = e.sl.c === 'n' ? 3.4 : -3.4, c = [s.e[0] - Math.sin(s.d) * sd2, s.e[1] + Math.cos(s.d) * sd2], T1 = [R[0] + (e.hx - R[0]) * gr.len, R[1] + (e.hy - R[1]) * gr.len - 9 * gr.rear]; e.hx = c[0] + (T1[0] - c[0]) * sp - 5 * gr.rear; e.hy = c[1] + (T1[1] - c[1]) * sp; e.g += (s.d * 0.7 - e.g) * (1 - sp) - 0.35 * gr.rear; PF[g] = 0.92; PU[g] = gr.skin; PF[g + 1] = PF[g + 2] = gr.pale; }
+      const LN = gr ? gr.len : 1, hs = gr ? hs0 * gr.hd : hs0, rf = gr ? gr.th : 1;
       const dx = e.hx - R[0], dy = e.hy - R[1], mx = (a, b, t) => a + (b - a) * t; // struck out the neck runs nearly straight; drawn back it folds into a tight S
-      const pA = [R[0] + mx(NN.a[0] * (1 + 0.5 * e.cl), dx * 0.34, ex), R[1] + mx(NN.a[1] * (1 + 0.1 * e.cl), dy * 0.2 - 7, ex)], cg = Math.cos(e.g), sg = Math.sin(e.g), bl = Math.hypot(NN.b[0], NN.b[1]) * (1 + 0.45 * e.cl), bx1 = mx(NN.b[0] * (1 + 0.45 * e.cl), -cg * 22, ex), by1 = mx(NN.b[1] - 5 * e.cl - (S.m === 'd' ? 9 : 0), -sg * 22 - 4, ex), pB = [e.hx + bx1, e.hy + by1];
+      const pA = [R[0] + mx(NN.a[0] * (1 + 0.5 * e.cl) * LN, dx * 0.34, ex), R[1] + mx(NN.a[1] * (1 + 0.1 * e.cl) * LN, dy * 0.2 - 7, ex)], cg = Math.cos(e.g), sg = Math.sin(e.g), bl = Math.hypot(NN.b[0], NN.b[1]) * (1 + 0.45 * e.cl), bx1 = mx(NN.b[0] * (1 + 0.45 * e.cl), -cg * 22, ex) * LN, by1 = mx(NN.b[1] - 5 * e.cl - (S.m === 'd' ? 9 : 0), -sg * 22 - 4, ex) * LN, pB = [e.hx + bx1, e.hy + by1];
       const pts = [], m = 13; for (let j = 0; j <= m; j++) { const t = j / m, u = 1 - t, c0 = u * u * u, c1 = 3 * u * u * t, c2 = 3 * u * t * t, c3 = t * t * t, wv = (S.gait ? 2.4 : 3) * (1 - 0.8 * ex) * Math.sin(Math.PI * Math.pow(t, 0.8)) * Math.sin(TAU * 0.95 * t - S.a + e.q); // a wave running up the neck
         const x = c0 * R[0] + c1 * pA[0] + c2 * pB[0] + c3 * e.hx, y = c0 * R[1] + c1 * pA[1] + c2 * pB[1] + c3 * e.hy, tx1 = u * u * (pA[0] - R[0]) + 2 * u * t * (pB[0] - pA[0]) + t * t * (e.hx - pB[0]), ty1 = u * u * (pA[1] - R[1]) + 2 * u * t * (pB[1] - pA[1]) + t * t * (e.hy - pB[1]), l = Math.hypot(tx1, ty1) || 1;
-        pts.push([x - ty1 / l * wv, y + tx1 / l * wv, (4.7 + 3.4 * Math.pow(u, 1.4)) * nS + 4.6 * Math.pow(Math.max(0, 1 - t / 0.24), 2), zz * hyS(t / 0.55) + (far ? -4 : 0)]); }
-      const nk = tube2(pts, g, { bv: 0.28 });
-      if (zz > 2 && NN.r[1] > 62) { const o0 = PO ? PO.at[g] * N : 0, u1 = 13 * k; for (let j = o0; j < o0 + N; j++) if (GR[j] === g && M[j] === 1 && H[j] > -1e8 && U[j] < u1 && V[j] < 1.1 - 0.82 * hyS(U[j] / u1)) M[j] = 0; } // (a low neck's pale throat begins past the shoulder, not across the leg)
+        const r0 = (4.7 + 3.4 * Math.pow(u, 1.4)) * nS; pts.push([x - ty1 / l * wv * LN, y + tx1 / l * wv * LN, (gr ? r0 * (rf + (1 - rf) * u * u * u) : r0) + 4.6 * Math.pow(Math.max(0, 1 - t / 0.24), 2), zz * hyS(t / 0.55) + lay0]); }
+      let clp; if (e.pc) { // the head that fell: a stretch of neck behind the skull, limp, cut off square at its other end
+        pts.length = 0; const L0 = 27; let x = e.hx, y = e.hy, a = e.g; for (let j = 0; j <= 9; j++) { const t = j / 9; pts.unshift([x, y, (4.7 + 3.4 * Math.pow(t * 0.62, 1.4)) * nS, lay0]); a += e.bd * (0.3 + t); x -= Math.cos(a) * L0 / 9; y -= Math.sin(a) * L0 / 9; } const [b, c] = pts, d = Math.atan2(b[1] - c[1], b[0] - c[0]); e.cut = [b[0], b[1], d, b[2]]; clp = [Math.cos(d), Math.sin(d), (b[0] + OX) * k, (b[1] + OY) * k, b[2] * k * 0.12, -1e9, 1]; }
+      const nk = tube2(pts, g, clp ? { bv: 0.28, clip: clp } : { bv: 0.28 }); if (e.pc) cutFace(e.cut[0] + Math.cos(e.cut[2]) * e.cut[3] * 0.12, e.cut[1] + Math.sin(e.cut[2]) * e.cut[3] * 0.12, e.cut[2], e.cut[3], lay0 + e.cut[3] + 2, g, 'r', 0);
+      if (!e.pc && zz > 2 && NN.r[1] > 62) { const o0 = PO ? PO.at[g] * N : 0, u1 = 13 * k; for (let j = o0; j < o0 + N; j++) if (GR[j] === g && M[j] === 1 && H[j] > -1e8 && U[j] < u1 && V[j] < 1.1 - 0.82 * hyS(U[j] / u1)) M[j] = 0; } // (a low neck's pale throat begins past the shoulder, not across the leg)
       // small spines down the back of the neck
-      if (!far) spines(nk, Math.round(nk.length * 0.16), nk.length - 6, 6.5, () => (T > 2 && !e.i ? 2 : 1), hyRamp(T > 1 ? HPAL.horn : body0), g, -0.5);
+      if (!far && !(gr && gr.g < 0.86)) spines(nk, Math.round(nk.length * 0.16), nk.length - 6, 6.5, () => (T > 2 && !e.i ? 2 : 1), hyRamp(T > 1 ? HPAL.horn : body0), g, -0.5);
       // the skull: one tapering form from the neck to the snout, cut flat along the lips; the jaw hinges under it
       const z = zz + (far ? -4 : 0) + 1, op = e.op, up = e.g - op * 0.24, dn = e.g + op * 0.5, cu = Math.cos(up), su = Math.sin(up), cd = Math.cos(dn), sd = Math.sin(dn), hg = [1, 2.4]; // (hg: the hinge)
       const at = (x, y, c = cu, s = su) => { const a = (x - hg[0]) * hs, b = (y - hg[1]) * hs; return [e.hx + hg[0] * hs + a * c - b * s, e.hy + hg[1] * hs + a * s + b * c]; }, jw = (x, y) => at(x, y, cd, sd);
@@ -1279,12 +1331,13 @@
       tube2(tb([[-2, 0.4, 5.1], [2.5, -0.6, 5.7], [6.5, -0.9, 4.9], [11, 0.2, 3.5], [15, 0.8, 2.8], [17.4, 1.2, 2.2]], at), g + 1, { mk: 2, clip: [cu, su, hpx, hpy, 2.4 * kh, 0.1 * kh, 1] });
       tube2(tb([[3.4, -4.5, 1.7, 3], [6.5, -4.4, 1.7, 3.4], [9.6, -3, 1.2, 3]], at), g + 1, { mk: 1.5 }); // the brow
       // horns swept back: two nubs, then longer, then gold
-      const hc = T > 2 ? 3 : 2, hn = (l, dz) => tube2(tb(l, at, dz), g + 1, { mat: hc, mk: 0 });
-      if (T === 1) hn([[0.5, -3.6, 1.9], [-3.4, -5.8, 1.5], [-7, -6.4, 0.6]], 4);
+      const hc = T > 2 ? 3 : 2, hk = gr ? gr.horn : 1, hn = (l, dz) => tube2(tb(hk < 1 ? l.map(([x, y, r]) => [l[0][0] + (x - l[0][0]) * hk, l[0][1] + (y - l[0][1]) * hk, r * (0.4 + 0.6 * hk)]) : l, at, dz), g + 1, { mat: hc, mk: 0 });
+      if (!hk) { /* (no horns yet) */ } else if (T === 1) hn([[0.5, -3.6, 1.9], [-3.4, -5.8, 1.5], [-7, -6.4, 0.6]], 4);
       else { const L1 = T > 2 ? 1.25 : 1; hn([[2.4, -4.8, 1.6], [-2.6 * L1, -8.6, 1.3], [-7.6 * L1, -9.6 * L1, 0.5]], -3.5); hn([[0.6, -3.4, 2.3], [-4.6 * L1, -6.4, 1.8], [-11 * L1, -6.6 * L1, 0.6]], 4); if (T > 2) hn([[-1.4, 1, 1.7], [-5, 0.8, 1.3], [-8.4, 2, 0.5]], 4.6); }
       const ep = px2(...at(7.6, -1.9)); HD.push({ e, g, z, far, at, jw, op, up, root: px2(...R), eye: [Math.floor(ep[0]), Math.floor(ep[1])], len: Math.hypot(dx, dy) * k });
     }
-    for (const { e, g, z, far, at, jw, op } of HD) { const pt = (f, x, y, c, zz2 = 7, ox = 0, oy = 0) => { const [a, b] = px2(...f(x, y)); dot(a + ox, b + oy, (z + zz2) * k, c, g + 1, g); }, dk = hyRGB(far ? '#0a0e18' : '#120a12'), cl = hyRamp(HPAL.claw, far), eye = hyRGB(far ? mixC(T > 2 ? '#ffe066' : HPAL.eye, '#1a2440', 0.22) : T > 2 ? '#ffe066' : HPAL.eye), sk = hyRamp(HPAL.body, far);
+    for (const { e, g, z, far, at, jw, op, stump: cut0 } of HD) { if (cut0) continue; const hs = e.gr ? hs0 * e.gr.hd : hs0, pt = (f, x, y, c, zz2 = 7, ox = 0, oy = 0) => { const [a, b] = px2(...f(x, y)); dot(a + ox, b + oy, (z + zz2) * k, c, g + 1, g); }, dk = hyRGB(far ? '#0a0e18' : '#120a12'), cl = hyRamp(HPAL.claw, far), eye = hyRGB(far ? mixC(T > 2 ? '#ffe066' : HPAL.eye, '#1a2440', 0.22) : T > 2 ? '#ffe066' : HPAL.eye), sk = hyRamp(HPAL.body, far);
+      if (e.gr && e.gr.hd < 0.8) { if (e.gr.hd > 0.45) for (const o of [-1, 0, 1]) pt(at, 7.6, -1.6, hyRGB('#9a5a5c'), 7, o, 0); continue; } // (a small blind head: the seam of a lid, no more)
       // lips (shut), nostril, eye under its brow
       if (op < 0.12) for (let x = 4.5; x < 17.4; x += 0.45 / (hs * k)) pt(at, x, 2.35 - (x > 14 ? (x - 14) * 0.2 : 0) + (x < 6 ? -0.4 : 0), sk[0]);
       pt(at, 16.2, -0.9, dk); const ey = [7.6, -1.9];
@@ -1293,13 +1346,15 @@
       // fangs: the long front pair show even with the mouth shut
       const fg = (f, x, y, d) => { pt(f, x, y, cl[6]); if (d) pt(f, x, y, cl[4], 7, 0, d); };
       fg(at, 15.4, 3, 1); if (op >= 0.12) { fg(at, 12, 3, 0); fg(at, 8.8, 3, 0); fg(jw, 13.6, 1.9, op > 0.5 ? -1 : 0); fg(jw, 10, 2, 0); } else pt(at, 11.4, 3, cl[5]);
-      if (e.tg && op > 0.2) { const tc = hyRGB(far ? mixC(HPAL.tongue, '#1a2440', 0.25) : HPAL.tongue), y0 = 2.6 + op * 2.6, b = e.tg === 1 ? -1.6 : 1.8, L1 = 24; for (let x = 9; x < L1; x += 0.5) { const s = (x - 9) / (L1 - 9); pt(at, x, y0 + b * s * s, tc, 8); } for (const f of [-1, 1]) for (let q = 0; q < 2.8; q += 0.5) pt(at, L1 + q, y0 + b + f * q * 0.8, tc, 8); }
+      if (e.tg === 3) { const tc = hyRGB(HPAL.tongue), tk = hyRGB('#a83848'); for (let q = 0; q < 9; q += 0.4) { const [a, b] = px2(...jw(11 + q * 0.55, 2)), dn = q * q * 0.16 * k * e.air; dot(a, b + dn, (z + 8) * k, q > 6 ? tk : tc, g + 1, g); dot(a, b + dn + 1, (z + 8) * k, tk, g + 1, g); } } // (lolling out of dead jaws)
+      else if (e.tg && op > 0.2) { const tc = hyRGB(far ? mixC(HPAL.tongue, '#1a2440', 0.25) : HPAL.tongue), y0 = 2.6 + op * 2.6, b = e.tg === 1 ? -1.6 : 1.8, L1 = 9 + 15 * (e.tl == null ? 1 : e.tl); for (let x = 9; x < L1; x += 0.5) { const s = (x - 9) / (L1 - 9); pt(at, x, y0 + b * s * s, tc, 8); } for (const f of [-1, 1]) for (let q = 0; q < 2.8; q += 0.5) pt(at, L1 + q, y0 + b + f * q * 0.8, tc, 8); }
     }
     // spines along the back, from the tail to the shoulders
-    spines(spine, Math.round(spine.length * 0.1), Math.round(spine.length * 0.84), T > 2 ? 7.5 : 6.5, (f) => (T === 1 ? 1 : T === 2 ? (f > 0.35 ? 2 : 1) : f > 0.55 ? 3 : f > 0.2 ? 2 : 1), hyRamp(T > 1 ? HPAL.horn : body0), SPN, -1);
+    if (spine) spines(spine, Math.round(spine.length * 0.1), Math.round(spine.length * 0.84), T > 2 ? 7.5 : 6.5, (f) => (T === 1 ? 1 : T === 2 ? (f > 0.35 ? 2 : 1) : f > 0.55 ? 3 : f > 0.2 ? 2 : 1), hyRamp(T > 1 ? HPAL.horn : body0), SPN, -1);
     // ---- light and ink ----
     const farG = new Uint8Array(NK + 3 * 8); farG[LHF] = farG[LFF] = 1; for (const { g, far } of HD) if (far) farG[g] = farG[g + 1] = farG[g + 2] = 1;
     const RP = [0, 1].map((f) => [hyRamp(HPAL.body, f), hyRamp(HPAL.belly, f), hyRamp(HPAL.horn, f), hyRamp(HPAL.gold, f), null, hyRamp(HPAL.mouth, f)]);
+    const RPL = [0, 1].map((f) => [hyRamp(HH.PALE.body, f), hyRamp(HH.PALE.belly, f)]), CHR = hyRGB(HH.CHAR), mixU = (a, b, t) => (0xff000000 | (Math.round((a >>> 16 & 255) + ((b >>> 16 & 255) - (a >>> 16 & 255)) * t) << 16) | (Math.round((a >>> 8 & 255) + ((b >>> 8 & 255) - (a >>> 8 & 255)) * t) << 8) | Math.round((a & 255) + ((b & 255) - (a & 255)) * t)) >>> 0;
     const same = (a, b) => a === b || (a <= TAIL && b <= TAIL) || a === SPN || b === SPN || (a >= NK && b >= NK && ((a - NK) / 3 | 0) === ((b - NK) / 3 | 0)), TH = 3.2;
     const shade = (j) => { const m = M[j]; if (m === 9) return C[j]; const nx = X[j], ny = Y[j], nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), lum = -0.42 * nx - 0.72 * ny + 0.55 * nz, u = U[j], v = V[j];
       let t = lum < -0.42 ? 0 : lum < -0.14 ? 1 : lum < 0.1 ? 2 : lum < 0.3 ? 3 : lum < 0.8 ? 4 : lum < 0.92 ? 5 : 6;
@@ -1307,6 +1362,7 @@
       else if (m === 1) { t = Math.max(0, t - (u % 3.4 < 1 ? 2 : 0) + (lum > -0.2 ? 1 : 0)); if (t > 6) t = 6; } // belly plates
       else if (m === 2 || m === 3) t = Math.min(8, t + (lum > 0.5 ? 1 : 0));
       else if (m === 5) t = nz > 0.7 ? 4 : 2;
+      const pf = PF[GR[j]]; if (pf && m < 2) { const u0 = (GR[j] - NK) % 3 ? 1 : hyCl((u / k - (pf < 0 ? 17 : PU[GR[j]])) / 8), fg = farG[GR[j]]; if (pf < 0) return mixU(RP[fg][m][I[j] && t > 1 ? t - 2 : t], CHR, 0.82 * u0); return mixU(RP[fg][m][I[j] && t > 1 ? t - 2 : t], RPL[fg][m][I[j] && t > 1 ? t - 2 : t], pf * u0); }
       return RP[farG[GR[j]]][m][I[j] && t > 1 ? t - 2 : t]; };
     const SHO = [-W - 1, -2 * W - 1, -2 * W - 2, -2 * W, -3 * W - 2]; // a part lying close behind another is in its shadow
     for (let j = 3 * W + 2; j < N; j++) { const h = H[j]; if (h < -1e8) continue; const g = GR[j]; for (let i = 0; i < 5; i++) { const q = j + SHO[i]; if (H[q] - h > TH && !same(g, GR[q])) { I[j] = 1; break; } } }
@@ -1318,13 +1374,16 @@
     for (let y = 1; y < Hh - 1; y++) for (let x = 1, j = y * W + 1; x < W - 1; x++, j++) { if (H[j] < -1e8 || M[j] === 9) continue; const h = H[j] + TH, g = GR[j]; if ((H[j - 1] > h && !same(g, GR[j - 1])) || (H[j + 1] > h && !same(g, GR[j + 1])) || (H[j - W] > h && !same(g, GR[j - W])) || (H[j + W] > h && !same(g, GR[j + W]))) ink.push(j); }
     for (const j of ink) O[j] = inkOf(O[j]);
     hyEdge(O, W, Hh);
+    for (const [x, y, w] of DROP) { const a = Math.floor((x + OX) * k), b = Math.floor((y + OY) * k); if (w && a > 0 && a < W && b > 1 && b < Hh - 1 && b < (gy + OY) * k) { O[b * W + a] = hyRGB(HH.BLOOD[0]); if (w > 0.8) O[(b - 1) * W + a] = hyRGB(HH.BLOOD[1]); } }
     // cut down to what is painted: every later step (depth, wounds, tints) goes over each pixel of the picture
     let bx0 = W, bx1 = 0, by0 = Hh, by1 = 0; for (let y = 0, j = 0; y < Hh; y++) for (let x = 0; x < W; x++, j++) if (O[j]) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; by1 = y; }
     const cut = [bx0 - 1, by0 - 1, bx1 - bx0 + 3, by1 - by0 + 3], [cx0, cy0, cw, ch] = cut, c = document.createElement('canvas'); c.width = cw; c.height = ch; const g2 = c.getContext('2d', { willReadFrequently: true }), im = g2.createImageData(cw, ch), I2 = new Uint32Array(im.data.buffer);
     for (let y = by0; y <= by1; y++) I2.set(O.subarray(y * W + bx0, y * W + bx1 + 1), (y - cy0) * cw + 1);
     if (A.recording()) { const L = new ImageData(cw, ch), q = new Uint32Array(L.data.buffer); for (const l of drawHydra(pose, tier, n, cut)) { A.part(g2, l.name, l.o); for (let i = 0; i < l.i.length; i++) q[l.i[i]] = l.v[i] === q[l.i[i]] ? (l.v[i] ^ 0x010000) >>> 0 : l.v[i]; g2.putImageData(L, 0, 0); } A.part(g2, null); } // (asked for again part by part)
     g2.putImageData(im, 0, 0); if (G.Hy) G.Hy.keep(c, { c: 1, s: 0, T: 0 }, H, W, cx0, cy0, cw, ch, (bx + OX) * k, (gy + OY) * k, FORMS);
+    if (S.piece) { const e = S.necks[0]; return { c, ax: (e.hx + OX) * k - cx0, ay: (e.hy + OY) * k - cy0, h: ch, end: [(e.cut[0] - e.hx) * k, (e.cut[1] - e.hy) * k] }; }
     const top = S.necks[0], f = frame(c, (bx + OX) * k - cx0, (gy + OY) * k - cy0, (gy - 20) * k, { x: (top.hx + 7 + OX) * k - cx0, y: (top.hy + 5 + OY) * k - cy0, r: 16 * k }); f._cut = cut; f.ragNeck = (94 + OX) * k - cx0; // (its necks and heads fall together)
+    f.hd = HD.map((h) => (h.stump ? [(h.end[0] - bx) * k, (h.end[1] - gy) * k, 0] : [(h.e.hx - bx) * k, (h.e.hy - gy) * k, h.e.g])); // (where each head is, or the end of its stump: px from the feet, and how it is tilted)
     return f;
   }
   const body0 = '#2a6656';
@@ -1339,39 +1398,95 @@
     for (const [z, i] of Z) if (z < -2) nk(i); put('legF', 3, 4); put('body', 1, 2); put('spine', 7); for (const [z, i] of Z) if (Math.abs(z) <= 2) nk(i); put('legN', 5, 6); for (const [z, i] of Z) if (z > 2) nk(i); return { L, at, n: L.length }; });
   function hyLayers(PO, N, W, HD, k, shade, [cx, cy, cw]) { const out = [], H = HY.H;
     PO.L.forEach(([name, i], q) => { let o; if (i >= 0) { const d = HD[i], z = d.e.N.z, sd = z < -2 ? -0.2 : z > 2 ? 0.2 : 0.02, zp = d.e.N.y * d.len; o = name === 'neck' ? { z: sd, out: d.e.N.y, root: [d.root[0] - cx, d.root[1] - cy] } : { z: sd, zp };
-        if (name === 'head' && i < 2) for (const e of [-1, 1]) out.push({ name: 'eyes', o: { z: sd, zp: zp + e * Math.max(1.6, 3 * k), t: 0.5 }, i: Uint32Array.of((d.eye[1] - cy) * cw + d.eye[0] - cx), v: Uint32Array.of(hyRGB(HPAL.eye)) }); }
+        if (name === 'head' && i < 2 && !d.stump) for (const e of [-1, 1]) out.push({ name: 'eyes', o: { z: sd, zp: zp + e * Math.max(1.6, 3 * k), t: 0.5 }, i: Uint32Array.of((d.eye[1] - cy) * cw + d.eye[0] - cx), v: Uint32Array.of(hyRGB(HPAL.eye)) }); }
       const I = [], V = [], o0 = q * N; for (let j = 0; j < N; j++) if (H[o0 + j] > -1e8) { I.push(((j / W | 0) - cy) * cw + j % W - cx); V.push(shade(o0 + j)); } out.push({ name, o: o || {}, i: Uint32Array.from(I), v: Uint32Array.from(V) }); });
     return out; }
   const HYDRA_HEADS = [3, 4, 5], HYDRA_KEYS = ['hydra', 'hydra_h1', 'hydra_h2', 'hydra_h3', 'hydra_h4', 'hydra_h5', 'hydra_h6', 'hydra_h7'];
-  // how far its walk carries it (js/gait.js): each foot goes back 22 while it is down (0.66 of a step), two steps to a cycle of its 16 pictures
-  if (G.Gait) G.Gait.tune(HYDRA_KEYS, { live: (T) => { const k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), feet = []; for (const [x, off, z] of [[51, 0.25, -6], [88, 0, -6], [42, 0.75, 6], [80, 0.5, 6]]) for (const h of [0, 0.5]) feet.push({ c: (((1 - off) % 1) / 2 + h) % 1, x: (x + 11 + 3 - 62) * k, z: z * k, L: 17 * k, kind: 'talon', flat: 0.7 }); return { cyc: 2 * 22 / 0.66 * k, d: 0.33, feet }; } });
-  const hydraFrame = (pose, tier, n) => cached(`h|${n}|${tier}|${hyKey(pose)}`, () => { const f = drawHydra(pose, tier, n); Object.defineProperty(f, '_src', { value: { key: 'hydra_h' + n, tier, pose: Object.assign({ tier }, pose) }, enumerable: false, writable: true });
+  // how far its walk carries it (js/gait.js): each foot goes back 2 A while it is down (D of a stride), two strides to a loop of its pictures (HW above). Its feet: hind and fore, far and near:
+  // where a sole's middle lies on the ground as it comes down (the side painter sets the far feet some way ahead of the near ones, the other views don't: a place between the two; ze: from the side, where the painter sets the far feet a little higher), and how long a foot is with its claws
+  // rule: the stride the battle reckons with (its dust and the grass under it are part of the battle's own dice): it stays what it always was, however its legs are drawn
+  if (G.Gait) G.Gait.tune(HYDRA_KEYS, { live: (T) => { const k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), feet = [], old = []; for (const [x, off, z, xs, zw, ze] of [[51, 0.25, -6, 49, 14.5, -2.6], [88, 0, -6, 86.6, 13.5, -2.6], [42, 0.75, 6, 43, 14.5, -0.2], [80, 0.5, 6, 80.8, 13.5, -0.2]]) for (const h of [0, 0.5]) { const c = (((1 - off) % 1) / 2 + h) % 1; old.push({ c, x: (x + 11 + 3 - 62) * k, z: z * k, L: 17 * k, kind: 'talon', flat: 0.7 }); feet.push({ c, x: (xs + HW.A + 0.5 - 62) * k, A: HW.A * k, z: Math.sign(z) * zw * k, ze: ze * k, L: 17 * k, kind: 'talon', flat: 0.7 }); }
+    return { cyc: 2 * 2 * HW.A / HW.D * k, d: HW.D / 2, N: HW.N, feet, rule: { cyc: 2 * 22 / 0.66 * k, d: 0.33, N: 16, feet: old } }; } });
+  // (a hydra with all its heads: kept for good, as ever; stumps, new heads and fallen ones: only as much as there is room for)
+  const HYC = G.Mem.cache(40), hyId = (pose, tier, n) => `h|${n}|${tier}|${hyKey2(pose)}`, hyHas = (pose, tier, n) => (pose.nk || pose.pc ? HYC.get(hyId(pose, tier, n)) : memo.get(hyId(pose, tier, n))), hyKeep = (pose, key, fn) => { if (!pose.nk && !pose.pc) return cached(key, fn); if (A.recording()) return fn(); return HYC.get(key) || HYC.set(key, fn()); };
+  const hydraFrame = (pose, tier, n) => hyKeep(pose, hyId(pose, tier, n), () => { const t0 = performance.now(), f = drawHydra(pose, tier, n); HW.cost += (Math.min(60, performance.now() - t0) - HW.cost) * 0.15; Object.defineProperty(f, '_src', { value: { key: 'hydra_h' + n, tier, pose: Object.assign({ tier }, pose) }, enumerable: false, writable: true });
     let L, skip = noting() && !A.recording(); Object.defineProperty(f, '_lay', { enumerable: false, configurable: true, set: (v) => { L = v; }, get: () => { if (skip) { skip = false; return null; } return L === undefined ? (L = drawHydra(pose, tier, n, f._cut)) : L; } }); return f; }); // (its layers are made only if it is ever seen turned)
   // ---- alive: which frame it shows at this moment (G.unitFrame asks, js/fx.js) ----
-  // Standing, its necks weave and its heads hiss, blink and look about on a loop of their own; walking, the stride has sixteen
-  // steps; before a blow lands the heads draw back, then they go in one after another and take their time coming home.
+  // Standing, its necks weave and its heads hiss, blink and look about on a loop of their own; walking, it goes
+  // through two strides of twenty pictures (HW); before a blow lands the heads draw back, then they go in one after another and take their time coming home.
   function hydraLive(u, time, S) {
-    const s = S.walk[0]._src, n = s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7), m = u._mo;
-    hydraWarm(n, s.tier);
+    const s = S.walk[0]._src, q = hyNecks(u), n = q ? q.n : s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7), nk = q && q.nk, m = u._mo;
+    hydraWarm(n, s.tier); if (q) hydraAhead(u, q);
     const now = u._hyC != null ? u._hyC : time || 0, e = u._hy || (u._hy = { t: now, sw: 0, hit: -1, i0: now - (((u.x * 0.37 + u.y * 0.61) % 3) + 3), all: 0 }), dt = now - e.t; e.t = now; if (dt < 0 || dt > 1) e.i0 += dt; // (another clock)
     const sw = u.swing || 0;
-    const get = (p) => hydraFrame(p, s.tier, n);
-    if (u.tailWhip > 0 || (m && (m.spinOn || m.twOn || m.rollOn))) { e.hit = -1; e.sw = sw; return S.walk[0]; } // (spun round: the body turns, the pose holds)
-    if (u.grab && !u.grab.carry && u.grab.ph !== 'slam' && u.grab.ph !== 'throw') { e.hit = -1; e.sw = sw; if (u.grab.air && u.grab.ph === 'lift' && u.grab.t < G.PLUCK.up0 + 0.1) return get({ hit: 3 + Math.min(2, Math.floor(u.grab.t / 0.05)) }); /* (up at a flyer first, then back with it) */ return get({ grip: (now * 9 | 0) % 2 }); }
+    // (turned another way it is painted by js/eight.js: the side picture is only made if someone asks for it)
+    // A picture that isn't ready is painted at once, but never so often that painting takes more than about a sixth of the time: until then the last one stands (HW.cost: ms for one, on this machine)
+    const get = (p, now) => { if (nk) p.nk = nk; const w8 = u._e8 && u._e8n, o = u._hyS; if (!now && o && o.f && o.p !== p) { const r = performance.now(); if (!(w8 ? G.Eight.ready('hydra_h' + n, s.tier, w8, Object.assign({ live: 1, unarmed: false }, p)) : hyHas(p, s.tier, n))) { if (r - HW.last < Math.max(24, Math.min(140, HW.cost * 6)) && o.w === (w8 || 'e')) return o.f; HW.last = r; } } const f = get1(p, now); u._hyS.f = f; return f; };
+    const get1 = (p, now) => { u._hyS = { p, n, w: u._e8 ? u._e8n || 'e' : 'e', sx: u._e8 ? u._e8s || 1 : 0 }; return !now && u._e8 && !hyHas(p, s.tier, n) ? hydraLazy(p, s.tier, n) : hydraFrame(p, s.tier, n); };
+    if (u.tailWhip > 0 || (m && (m.spinOn || m.twOn || m.rollOn))) { e.hit = -1; e.sw = sw; return nk ? get({ idle: 0 }) : S.walk[0]; } // (spun round: the body turns, the pose holds)
+    if (u.grab && !u.grab.carry && u.grab.ph !== 'slam' && u.grab.ph !== 'throw') { e.hit = -1; e.sw = sw; if (u.grab.air && u.grab.ph === 'lift' && u.grab.t < G.PLUCK.up0 + 0.1) return get({ hit: 3 + Math.min(2, Math.floor(u.grab.t / 0.05)) }, 1); /* (up at a flyer first, then back with it) */ return get({ grip: (now * 9 | 0) % 2 }, 1); }
     if (sw > e.sw + 0.02) { e.hit = 0; e.all = u._hyAll || 0; u._hyAll = 0; } else if (e.hit >= 0) e.hit += Math.max(0, Math.min(0.1, dt)); e.sw = sw;
-    const mv = u.walkVis != null ? u.walkVis : u.moving;
+    const mv = u.walkVis != null ? u.walkVis : u.moving; if (mv !== e.mv) { // (setting off and stopping, its necks go on swaying from where they are)
+      const w = ((u.anim % 4) + 4) % 4; if (mv && e.mv === false && e.at === 'i' && u.anim != null) u.anim += (((Math.floor((now - e.i0) / HY.IT) % HY.NI) + HY.NI) % HY.NI) / HY.NI * 4 - w; else if (!mv && e.at === 'w') e.i0 = now - w / 4 * HY.NI * HY.IT; e.mv = mv; }
     if (e.hit >= 0) { const q = Math.floor(e.hit / HY.AT); if (q >= HY.NA || (mv && q > 7 && !(sw > 0))) { e.hit = -1; e.i0 = now; } else return get({ hit: q, atkVar: e.all ? 'all' : u.atkVar === 'odd' || u.atkVar === 'even' ? u.atkVar : undefined }); }
     const an = m && m.spr === S ? m.ant : 0; if (an > 0.12) return get({ coil: an > 0.8 ? 1 : an > 0.45 ? 0.7 : 0.35 });
-    if (mv) { const w = ((u.anim % 4) + 4) % 4; return get({ walk: Math.floor(w * 4) / 4, gait: 1 }); }
+    if (mv) { const w = ((u.anim % 4) + 4) % 4, N = HW.steps(); e.at = 'w'; return get({ walk: Math.floor(w * N / 4 + 1e-6) % N * 4 / N, gait: 1 }); } e.at = 'i';
     const j = ((Math.floor((now - e.i0) / HY.IT) % HY.NI) + HY.NI) % HY.NI; return get({ idle: j });
   }
-  const hydraLimp = (S) => { const s = S.walk[0]._src; return hydraFrame({ limp: true }, s.tier, s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7)); };
+  hydraLive.ahead = (S) => { const s = S.walk[0]._src, k = 'hydra_h' + (s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7)), L = [], N = HW.steps(); for (let i = 0; i < N; i++) L.push([k, { walk: i * 4 / N, gait: 1 }]); for (let i = 0; i < HY.NI; i++) L.push([k, { idle: i }]); for (const c of [0.35, 0.7, 1]) L.push([k, { coil: c }]); for (let i = 0; i < HY.NA; i++) L.push([k, { hit: i }]); return L; }; // (js/eight.js prewarm: its pictures from the other sides)
+  const hydraLimp = (S, u) => { const s = S.walk[0]._src, q = u && hyNecks(u); return q ? hydraFrame({ limp: true, nk: q.nk || undefined }, s.tier, q.n) : hydraFrame({ limp: true }, s.tier, s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7)); }; // (with its stumps, if it has any)
+  const hydraLazy = (p, tier, n) => { const o = {}; let r = null; const R = () => r || (r = hydraFrame(p, tier, n)); for (const k of ['c', 'ax', 'h', 'face', 'hd', 'ragNeck']) Object.defineProperty(o, k, { enumerable: true, get: () => R()[k] }); Object.defineProperty(o, 'ay', { enumerable: true, get: () => (r || G.Art.sprite('hydra_h' + n, tier).walk[0]).ay }); // (how tall it stands, for its health bar: as in its first picture, until this one is really there)
+    Object.defineProperty(o, '_src', { value: { key: 'hydra_h' + n, tier, pose: Object.assign({ tier }, p) }, enumerable: false, writable: true }); return o; };
+  // ---- what has become of each of a unit's necks, to look at. The rules count heads and nothing else (PS.hydra, below, which tells this what happens); nothing here ever rolls the battle's dice ----
+  // u._hs: { sl: a neck each, { c: 'L' alive, 'r' cut, 'b' burnt shut, 'g' growing back, 'n' growing at a new place, t0: since when, due: when it will grow back, j: the stump it splits off from }, cuts }, by the clock u._hyT (seconds of battle)
+  // A cut takes the side heads first and never the middle one, which holds what it has caught (the last head is never cut: the rules).
+  const hySlots = (u) => u._hs && u._hs.sl, hyT = (u) => u._hyT || 0, hyNext = (H) => { const L = []; H.sl.forEach((s, i) => { if (i && s.c === 'L') L.push(i); }); if (!L.length) H.sl.forEach((s, i) => { if (i && (s.c === 'g' || s.c === 'n')) L.push(i); }); return L.length ? L[(H.cuts * 2) % L.length] : -1; };
+  function hyNecks(u) { // -> { n: places, nk: what stands on them (pose.nk), or null when all of them are heads } or null: not in a battle
+    const H = u._hs; if (!H) return null; const t = hyT(u), GN = HH.GN, low = G.LOW ? 1 : 0; let all = true, out = ''; H.sl.forEach((s, i) => { let c = 'L';
+      if (s.c === 'g' || s.c === 'n') { let k = Math.floor((t - s.t0) / HH.GT * GN); if (k >= GN) s.c = 'L'; else { k = Math.max(0, low ? k - k % 2 : k); c = s.c + k + (s.c === 'n' ? '_' + s.j : ''); } }
+      else if (s.c === 'r') { const a = t - s.t0, k = s.due != null ? Math.floor((HH.PRE - (s.due - t)) / HH.GT * GN) : 0; c = a < 0.07 ? 'f1' : a < 0.17 ? 'f2' : k > 0 ? 'g' + (low ? k - k % 2 : Math.min(k, 5)) : 'r'; } // (just before the rules give the heads back the stump begins to swell)
+      else if (s.c === 'b') c = 'b';
+      if (c !== 'L') all = false; out += (i ? '.' : '') + c; });
+    return { n: H.sl.length, nk: all ? null : out }; }
+  const HV = {
+    start(u, n) { u._hyT = 0; u._hs = { sl: Array.from({ length: n }, () => ({ c: 'L' })), cuts: 0 }; },
+    cut(api, u) { const H = u._hs; if (!H) return; const i = hyNext(H); if (i < 0) return; const s = H.sl[i], grown = s.c === 'L' || hyT(u) - s.t0 > HH.GT * 0.6; H.cuts++; if (grown && u._hy && u._hyS) { try { hyFall(api.B, u, i); } catch (e) { /* (only a picture) */ } } H.sl[i] = { c: 'r', t0: hyT(u), due: hyT(u) + 2.6 }; },
+    sear(u) { for (const s of hySlots(u) || []) if (s.c === 'r' && s.due != null) { s.c = 'b'; s.t0 = hyT(u); } },
+    // g heads come back: the stump that has waited longest grows the first; the second splits off from it to a place of its own, as long as there is one (seven necks at most), else another stump grows it. call: the heads are called up out of turn (Many Maws): a new place first
+    grow(u, g, call) { const H = u._hs; if (!H) return; const t = hyT(u), sl = H.sl, stumps = () => sl.map((s, i) => [s, i]).filter(([s]) => s.c === 'r' || s.c === 'b').sort((a, b) => (a[0].c === 'b') - (b[0].c === 'b') || a[0].t0 - b[0].t0), up = (j, t0) => { if (sl.length < 7) sl.push({ c: 'n', t0, j: j < 0 ? sl.length : j }); else { const q = stumps()[0]; if (q) { q[0].c = 'g'; q[0].t0 = t0; } } };
+      if (call) { const raw = stumps(); if (sl.length < Math.min(7, u._hmax || 7)) up(-1, t); else if (raw[0]) { raw[0][0].c = 'g'; raw[0][0].t0 = t; } return; }
+      const q = stumps()[0]; let t0 = t, j = -1; if (q) { const [s, i] = q; t0 = t - (s.c === 'r' ? HH.PRE : 0); s.c = 'g'; s.t0 = t0; j = i; } else up(-1, t0); for (let i = 1; i < g; i++) up(j, t0); },
+  };
+  // ---- the head that was cut off: the very one, painted by the same hand as the beast it was on, tumbles down, bounces once and lies there, jaws slack and eyes shut, in its blood; after a while it fades ----
+  // dice of its own; drawn among the units (B.sortFx), before or behind the body as it was
+  const hyRnd = (a, b) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const hyDead = (w, T, n, a) => { const pc = a.join(); return w === 'e' ? hydraFrame({ pc }, T, n) : G.Eight.frame('hydra_h' + n, T, 'e', { live: 1, unarmed: false, pc }); };
+  function hyFall(B, u, i) { const L = u._hyS, T = u.tier > 3 ? 3 : u.spr.walk[0]._src.tier, t0 = B.time, x0 = u.x, y0 = u.y, up0 = (u.alt || 0) + (u.z || 0), sd = Math.floor(x0 * 7 + t0 * 60) + i * 31, R = (k) => hyRnd(sd, k), V = G.Eight.views[L.w] || G.Eight.views.e, N = HYN[i], LIE = 12, OUT = 2.2, BL = HH.BLOOD; let M = null, s0 = L.sx < 0 ? -1 : 1, sx = s0;
+    const plan = () => { let f = null; if (!L.sx) s0 = sx = (G.Motion && u._mo ? G.Motion.faceOf(u) : u.face) < 0 ? -1 : 1; // (asked here, not while the battle is reckoned: it settles which way the unit is seen)
+      try { f = L.w === 'e' ? hydraFrame(L.p, T, L.n) : G.Eight.frame('hydra_h' + L.n, T, L.w, Object.assign({ live: 1, unarmed: false }, L.p)); } catch (e) { f = null; } const h = (f && f.hd && f.hd[i]) || [24, -20, 0, 0], side = L.w === 'e';
+      const gy = Math.round(y0 + (side ? N.z * 0.28 : V.s * 9 + N.z * V.c * 0.28)), hh = Math.max(4, gy - (y0 - up0 + h[1])), v0 = 58 + 18 * R(1), t1 = (v0 + Math.sqrt(v0 * v0 + 860 * Math.max(0, hh - 6))) / 430, v1 = Math.min(66, (v0 + 430 * (t1 - v0 / 430)) * 0.27), t2 = 2 * v1 / 430, out = 26 + 16 * R(2);
+      const g0 = Math.round((h[2] || 0) * 5) / 5, wide = Math.abs(V.c) < 0.1; if (wide) sx = h[0] * s0 < 0 ? -1 : 1; const yaw = side ? 0 : Math.round((V.a + (h[3] || 0) * sx * s0) * 4) / 4; // (yaw: which way it looked, on the ground. From the front or behind it falls out to its own side)
+      M = { x: x0 + h[0] * s0, vx: (wide ? 0.8 : V.c) * out * sx, gy, hh, v0, t1, t2, v1, g0, yaw, th: Math.PI * 2 + 0.05, neck: [x0 + h[0] * s0 * 0.6, gy - hh * 0.9] }; M.water = !!(B.T && B.T.isWater && B.T.isWater(M.x + M.vx * (t1 + t2 * 0.45), gy));
+      M.drops = Array.from({ length: G.LOW ? 9 : 18 }, (_, k) => ({ t: k < 7 ? k * 0.012 : 0.03 + (k - 7) * 0.045, s: k < 7 ? 0 : 1, vx: (R(k + 10) - 0.35) * 46 * sx, vz: 26 + R(k + 40) * (k < 7 ? 70 : 34), dy: (R(k + 70) - 0.5) * 5, w: R(k + 90) < 0.35 ? 2 : 1 })); };
+    const at = (t) => { const { t1, t2, v0, v1, hh, vx } = M, fl = Math.min(t, t1), b = Math.max(0, Math.min(t2, t - t1)); return { x: M.x + vx * fl + vx * 0.45 * b, z: t < t1 ? hh + v0 * t - 215 * t * t : t < t1 + t2 ? v1 * b - 215 * b * b : 0, p: t < t1 ? 0.84 * t / t1 : 0.84 + 0.16 * (1 - Math.pow(1 - Math.min(1, b / t2), 2)) }; };
+    const pic = (t) => { const fps = G.LOW || HW.cost > 9 ? 13 : 24, T9 = M.t1 + M.t2, tq = t >= T9 + 0.12 ? T9 + 0.12 : Math.floor(t * fps) / fps, a = at(tq), rest = tq >= T9, lm = rest ? 0 : 1; return hyDead(L.w, T, L.n, [1, (M.g0 + (M.th - M.g0) * a.p).toFixed(2), (rest ? 0.02 : 0.05 * Math.sin(tq * 11 + 0.6) * Math.exp(-1.6 * tq)).toFixed(3), rest ? 0.36 : 0.52, (M.yaw * (1 - Math.min(1, a.p * 1.1))).toFixed(2), lm]); };
+    (B.sortFx || (B.sortFx = [])).push({ get y() { return M ? M.gy + 0.2 : y0 + (N.z < -2 ? -2 : 2); }, done: (now) => now - t0 > LIE + OUT || (M && M.water && now - t0 > M.t1 + 0.5), draw(c, now) { if (!M) plan(); const t = Math.max(0, now - t0), T9 = M.t1 + M.t2, f = pic(t); if (!f) return; const a = at(t), sink = M.water && t > M.t1 ? (t - M.t1) * 34 : 0, fade = t > LIE ? Math.max(0, 1 - (t - LIE) / OUT) : 1, X = Math.round(a.x), hgt = f.c.height - Math.round(f.ay); let Y = Math.round(M.gy - a.z); if (Y + hgt > M.gy + 2) Y = M.gy + 2 - hgt; c.save(); c.globalAlpha *= fade;
+      const px = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); }, end = [X + f.end[0] * sx, Y + f.end[1]];
+      if (!M.water) { const r = Math.max(3, 9 - a.z * 0.12); c.globalAlpha = fade * 0.24; for (const [dy, w] of [[-1, 0.7], [0, 1], [1, 0.7]]) px(X - (4 * sx) - r * w, M.gy + dy, Math.round(r * 2 * w), 1, '#000'); c.globalAlpha = fade; // its shadow
+        if (t > M.t1) { const q = Math.min(1, (t - M.t1) / 1.6), rx = (3 + 8 * q) * (T > 1 ? 1.15 : 1), ex = at(T9).x + f.end[0] * sx; for (let j = -2; j <= 2; j++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j / 2.7) ** 2)) * (0.82 + 0.3 * R(200 + j))); px(ex - w + Math.round((R(210 + j) - 0.5) * 3), M.gy + j, w * 2, 1, j < 0 ? '#5a0a12' : '#7a0e18'); } if (q > 0.5) px(ex - rx * 0.4, M.gy - 1, 3, 1, '#b83040'); } } // the blood that runs out of it
+      for (const d of M.drops) { const s = t - d.t; if (s < 0) continue; let q = d.q; if (!q) { if (d.s) { const g = at(d.t); q = d.q = [g.x + f.end[0] * sx, Math.max(0, g.z - f.end[1])]; } else q = d.q = [M.neck[0], M.gy - M.neck[1]]; } const z = q[1] + d.vz * s - 190 * s * s, tl = (d.vz + Math.sqrt(d.vz * d.vz + 760 * q[1])) / 380; if (s < tl) px(q[0] + d.vx * s, M.gy + d.dy - z, d.w, s < 0.12 && d.w > 1 ? 2 : 1, BL[d.w > 1 ? 0 : 1]); else if (!M.water) px(q[0] + d.vx * tl - (d.w > 1 ? 1 : 0), M.gy + d.dy, d.w + 1, 1, '#6a0c16'); }
+      if (sink) { c.beginPath(); c.rect(X - 60, M.gy - 90, 120, 91); c.clip(); if (!M.ring && B.rings) { M.ring = 1; B.rings.push({ x: X, y: M.gy, r: 3, R: 16, t: 0.5, c: '#cfe8f4' }); } Y += Math.round(sink); }
+      c.translate(X, Y); if (sx < 0) c.scale(-1, 1); c.drawImage(f.c, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); } }); }
   // its frames are painted ahead in idle moments (from when it is first seen), a few ms at a time, so a fight finds them ready
-  const HYW = new Set(), hyQ = []; let hyOn = false;
+  const HYW = new Set(), hyQ = []; let hyOn = false, hyOnce = false; // (hyOnce: in the middle of a fight, one picture at a time with a pause after it)
   function hydraPump() { if (hyOn || !hyQ.length) return; hyOn = true;
-    requestIdleCallback((dl) => { hyOn = false; const t1 = performance.now() + Math.min(7, dl.timeRemaining ? dl.timeRemaining() : 4) - 2; do { const q = hyQ.shift(); if (typeof q === 'function') q(); else if (q) hydraFrame(...q); } while (hyQ.length && performance.now() < t1); hydraPump(); }, { timeout: 300 }); }
+    requestIdleCallback((dl) => { hyOn = false; const t1 = performance.now() + Math.min(7, dl.timeRemaining ? dl.timeRemaining() : 4) - 2; do { const q = hyQ.shift(); if (typeof q === 'function') q(); else if (q) hydraFrame(...q); } while (hyQ.length && performance.now() < t1 && !hyOnce); if (hyOnce && hyQ.length) { hyOn = true; setTimeout(() => { hyOn = false; hydraPump(); }, Math.max(16, HW.cost * 3)); } else hydraPump(); }, { timeout: 300 }); }
+  // the head it will lose next is painted off before it goes: when half the hurt that costs a head is done, the pictures with that stump (the ones it needs first, in the way it is drawn just now); and while a stump waits, the full set it will have
+  function hydraAhead(u, q) { const H = u._hs, T = u.spr.walk[0]._src.tier, w = u._e8 ? u._e8n || 'e' : 'e', near = u.maxhp && u._cut > u.maxhp * 0.06 && u._heads > 1, want = (n, nk) => { const id = n + nk + T + w; if (H.ahead === id || typeof requestIdleCallback !== 'function') return; H.ahead = id; hyOnce = true; const L = [], cp = nk ? { nk } : {}; for (let i = 0; i < HY.NA; i += 1) L.push({ hit: i }); for (let i = 0; i < HY.NI; i += 1) L.push({ idle: i }); { const N = HW.steps(); for (let i = 0; i < N; i++) L.push({ walk: i * 4 / N, gait: 1 }); } for (const c of [0.35, 0.7, 1]) L.push({ coil: c });
+      if (w === 'e') hyQ.unshift(...L.map((p) => [Object.assign(p, cp), T, n])); else for (const p of L) hyQ.push(((p2) => () => G.Eight.frame('hydra_h' + n, T, w, p2))(Object.assign({ live: 1, unarmed: false }, p, cp))); hydraPump(); };
+    const sl = H.sl; if (near && !sl.some((s) => s.c === 'g' || s.c === 'n')) { const i = hyNext(H); if (i > 0 && sl[i].c === 'L') want(q.n, sl.map((s, j) => (j === i || s.c === 'r' ? 'r' : s.c)).join('.')); } }
   function hydraWarm(n, tier) { const id = n + '|' + tier; if (HYW.has(id) || typeof requestIdleCallback !== 'function') return; HYW.add(id); if (n !== HYDRA_HEADS[tier - 1]) return; // (other head counts as they come)
-    const P = [], R = []; for (let i = 0; i < HY.NI; i++) (i % 2 ? R : P).push({ idle: i }); for (let i = 0; i < 4; i += 0.25) (i * 2 % 1 ? R : P).push({ walk: i, gait: 1 }); for (const c of [0.35, 0.7, 1]) P.push({ coil: c });
+    const P = [], R = [], N = HW.steps(); for (let i = 0; i < N; i++) P.push({ walk: i * 4 / N, gait: 1 }); for (let i = 0; i < HY.NI; i++) (i % 2 ? R : P).push({ idle: i }); for (const c of [0.35, 0.7, 1]) P.push({ coil: c });
     for (const v of [undefined, 'odd', 'even']) for (let i = 0; i < HY.NA; i++) (v || (i > 6 && i % 2) ? R : P).push({ hit: i, atkVar: v });
     for (const p of P) hyQ.push([p, tier, n]); for (const p of R) hyQ.push([p, tier, n]); hydraPump(); }
   for (let n = 1; n <= 7; n++) A.register('hydra_h' + n, (pose, tier) => hydraFrame(pose, tier, n), { atkVars: ['odd', 'even'], live: hydraLive, limp: hydraLimp });
@@ -1727,16 +1842,16 @@
   const hydraSpr = (u) => { const n = Math.max(1, Math.min(7, u._heads | 0)); if (u._sprN === n) return; u._sprN = n; try { u.spr = G.Art.sprite('hydra_h' + n, u.tier); } catch (e) { /* keep the old frames */ } };
   const growHead = (api, u, n, txt) => {
     const g = Math.min(n, u._hmax - u._heads); if (g <= 0) return 0;
-    u._heads += g; hydraSpr(u); if (txt) api.text(u.x, headY(u) - 14, txt, '#8aff8a', 1.1);
+    u._heads += g; hydraSpr(u); HV.grow(u, g, n === 1); if (txt) api.text(u.x, headY(u) - 14, txt, '#8aff8a', 1.1);
     api.FX.sparkle(u.x + u.face * u.rad * 0.6, headY(u), '#8aff8a', 6); return g;
   };
   PS.hydra = {
-    onStart(api, u) { u._heads = HYDRA_HEADS0[u.tier - 1]; u._hmax = u._heads + 2; u._cut = 0; u._regrow = []; u._sprN = 0; hydraSpr(u); },
+    onStart(api, u) { u._heads = HYDRA_HEADS0[u.tier - 1]; u._hmax = u._heads + 2; u._cut = 0; u._regrow = []; u._sprN = 0; hydraSpr(u); HV.start(u, u._heads); },
     onDamaged(api, u, src, dmg) {
       if (!u.alive || u._heads == null) return;
       u._cut += dmg; const per = u.maxhp * 0.15;
       while (u._cut >= per && u._heads > 1) {
-        u._cut -= per; u._heads--; hydraSpr(u); u._regrow.push(2.6);
+        u._cut -= per; u._heads--; HV.cut(api, u); hydraSpr(u); u._regrow.push(2.6);
         api.text(u.x, headY(u) - 10, 'HEAD SEVERED', '#ff7a6a', 1);
         api.FX.blood(u.x + u.face * u.rad * 0.7, u.y, u.spr.h * 0.8, 14, u.face, u); api.S.play('splat');
       }
@@ -1744,10 +1859,10 @@
     },
     onTick(api, u, dt) {
       if (!(u.status && u.status.frozen > 0)) u._hyC = (u._hyC != null ? u._hyC : u._hy ? u._hy.t : 0) + dt; // (the clock its necks move by: hydraLive)
-      if (u._heads == null) return;
+      if (u._heads == null) return; u._hyT = (u._hyT || 0) + dt;
       const seared = u.burn > 0 || !!(u.status && u.status.acid);
       for (let i = u._regrow.length - 1; i >= 0; i--) {
-        if (seared) { u._regrow.splice(i, 1); api.text(u.x, headY(u) - 10, 'CAUTERIZED', '#ffb04a', 1); continue; } // a seared stump never regrows
+        if (seared) { HV.sear(u); u._regrow.splice(i, 1); api.text(u.x, headY(u) - 10, 'CAUTERIZED', '#ffb04a', 1); continue; } // a seared stump never regrows
         if ((u._regrow[i] -= dt) > 0) continue;
         u._regrow.splice(i, 1);
         if (growHead(api, u, 2, 'TWO GROW BACK')) api.heal(u, u.maxhp * 0.05);

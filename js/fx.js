@@ -62,7 +62,7 @@ G.FX = function (B, R) {
       const S = u.spr, body = G.bodyOf(u.def, S), mat0 = G.matOf(u.def); let rag = null;
       const rb = (u.def.holeFight || u.def.passive === 'tentacle') && G.Ragdoll && G.Ragdoll.ok('wurm') ? 'wurm' : body; // (blown apart, a wurm's root stays in its hole)
       if (G.Ragdoll && G.Ragdoll.ok(rb) && S && S.walk && mat0 !== 'spirit' && ragRoom()) { // the body comes apart at its joints (js/ragdoll.js)
-        const rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(S, body)) || S.walk[0], dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, air = u.alt + u.z > 6;
+        const rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(S, body, u)) || S.walk[0], dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, air = u.alt + u.z > 6;
         rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat0, 3, G.bloodOf(u.def)), body: rb, mat: mat0, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
           kd: dir * u.face, explode: power, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big: u.big || u.rad > 17 });
         if (rag) rag.stain = G.stainOf(u.def);
@@ -95,7 +95,7 @@ G.FX = function (B, R) {
       if (u.def.holeFight && G.WurmFx) d.hole = T.dirtCol ? T.dirtCol() : [110, 80, 55]; // a burrower dies in its burrow: the hole stays (js/units/beasts.js G.WurmFx)
       const rb = (u.def.holeFight || u.def.passive === 'tentacle') && G.Ragdoll && G.Ragdoll.ok('wurm') ? 'wurm' : body; // (rooted in the hole, it slumps over the rim)
       if (G.Ragdoll && G.Ragdoll.ok(rb) && ragRoom()) { // limp physics: the body buckles, topples or is thrown, then settles into a corpse
-        const Sh = !u.altPose && (u.unarmed || u.oneLeft) && G.hasUnarmed(S) ? G.barePick(S, u.unarmed ? 'unarmed' : 'one') : S, rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(Sh, body)) || Sh.walk[0]; // (its weapon thrown: it falls with empty hands) // (upright bodies die from the stride frame: each leg shows whole) even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
+        const Sh = !u.altPose && (u.unarmed || u.oneLeft) && G.hasUnarmed(S) ? G.barePick(S, u.unarmed ? 'unarmed' : 'one') : S, rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(Sh, body, u)) || Sh.walk[0]; // (its weapon thrown: it falls with empty hands) // (upright bodies die from the stride frame: each leg shows whole) even a flyer killed in the air goes limp: wings fold, legs dangle, and it tumbles down
         d.rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat, 3, G.bloodOf(u.def)), body: rb, mat, x: u.x, y: u.y, face: u.face, alt: air && rb !== 'wurm' ? u.alt + u.z : 0,
           kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big });
       }
