@@ -7,7 +7,8 @@
 //   smoke, braziers, banners
 // Every piece is a cached sprite y-sorted with the units (T.drawables), plus one ground layer drawn under everyone; all of
 // it stands behind the enemy's deployment (x > ~590 on a 640-wide field), so the army always reads in front of it.
-//   G.sceneFor(kind, enemies, stage)  -> { kind: 'camp'|'den'|'castle', look } | null   (js/scenes.js, once per battle)
+//   (a legendary beast's hideout, in place of the cave: js/lairs.js)
+//   G.sceneFor(kind, enemies, stage)  -> { kind: 'camp'|'den'|'lair'|'castle', look } | null   (js/scenes.js, once per battle)
 //   G.EnemyScenery(T, E)              -> { pieces, back(ctx, time), solids, clear }   (js/terrain.js hook)
 (() => {
   const IMG = new Map();
@@ -37,7 +38,8 @@
       let best = null; for (const r in w) if (!best || w[r] > w[best]) best = r;
       return { kind: 'camp', look: RACE_CAMP[best] || 'raider' };
     }
-    if (kind === 'tame') return { kind: 'den', look: 'den' };
+    if (kind === 'tame') { const al = enemies && (enemies.find((e) => e.card && e.card.boss) || enemies[0]), id = al && al.card && al.card.id, d = id && G.UNITS[id]; // a legendary beast has a hideout of its own (js/lairs.js), the others a cave
+      return d && d.rarity === 'legendary' && G.Lairs && G.Lairs.has(id) ? { kind: 'lair', look: id } : { kind: 'den', look: 'den' }; }
     if (kind === 'boss') {
       const RN = G.Run, s = RN && RN.s;
       if (s && st >= G.BIOMES.length - 1) { const f = G.FinalBoss && G.FinalBoss.current ? G.FinalBoss.current(s) : RN.finalBoss ? RN.finalBoss() : null; return { kind: 'castle', look: FINAL_LOOK[f && f.id] || 'bonekeep' }; }
@@ -432,7 +434,7 @@
   // the enemy's leader / boss spawns right at their gate, and must never be hidden by a stake, a tent or a tower.
   G.EnemyScenery = (T, E) => {
     const sc = E.scene; if (!sc) return null;
-    const S = sc.kind === 'camp' ? buildCamp(T, E, CAMP[sc.look] ? sc.look : 'raider') : sc.kind === 'den' ? buildDen(T, E) : sc.kind === 'castle' && G.SceneryCastle ? G.SceneryCastle(T, E, sc.look) : null;
+    const S = sc.kind === 'camp' ? buildCamp(T, E, CAMP[sc.look] ? sc.look : 'raider') : sc.kind === 'den' ? buildDen(T, E) : sc.kind === 'lair' ? (G.Lairs && G.Lairs.has(sc.look) ? G.Lairs.build(T, E, sc.look) : buildDen(T, E)) : sc.kind === 'castle' && G.SceneryCastle ? G.SceneryCastle(T, E, sc.look) : null;
     if (S && S.pieces) for (const p of S.pieces) p.y -= 100000;
     return S;
   };

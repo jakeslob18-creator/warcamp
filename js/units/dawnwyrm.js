@@ -7,14 +7,14 @@
 // what does the shell of light take.
 (() => {
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
-  // numbers (work/BALANCE_NOTES.md). First Light: dmg x its attack; blind: seconds (great: for bosses and mythics); heal, ward: share of an ally's health; wardT: seconds the shell lasts;
+  // numbers (work/BALANCE_NOTES.md). First Light: dmg x its attack; blind: seconds (great: for bosses and mythics); heal, ward: share of an ally's health (itself it gets neither: v0.9.86, a support that loses to the other great dragons alone); wardT: seconds the shell lasts;
   // rise: how many stand up, with what share of their health, how long ago they may have fallen. ray: x its attack in all, seconds between two, how long and wide
-  const N = { dmg: 0.5, blind: 2, great: 1, heal: 0.1, ward: 0.1, wardT: 7, rise: 3, riseHp: 0.3, since: 9, ray: 1.2, rayEvery: 6.5, rayLen: 170, rayHalf: 8 };
+  const N = { dmg: 0.5, blind: 2, great: 1, heal: 0.15, ward: 0.15, wardT: 7, rise: 3, riseHp: 0.3, since: 9, ray: 1.2, rayEvery: 6.5, rayLen: 170, rayHalf: 8 };
   const WIND = 0.95, AFTER = 0.85, SPEED = 460, SQ = 0.62; // (seconds till the light breaks loose; how long it holds its wings wide; how fast the light rolls, px a second)
 
-  G.UNITS.dawnwyrm = { id: 'dawnwyrm', name: 'Dawnwyrm', tierNames: ['Dawnwyrm', 'Dawnwyrm', 'Dawnwyrm'], race: 'Dragonkind', cls: 'support', rarity: 'mythic', count: 1, hp: 1050, atk: 78, armor: 50,
-    range: 30, speed: 26, aspd: 1.5, cost: 9, sprite: 'dragon_dawn', weapon: 'bite', fly: true, big: true, body: 'quad', poise: 130, rad: 36, foot: [9, 'claw'], resist: { fire: 0.5, frost: 0.25, lightning: 0.25, poison: 0.25, acid: 0.25 }, passive: 'dawnwyrm', biomes: ['forest', 'tundra', 'throne'],
-    ability: { id: 'first_light', mana: 100, name: 'First Light', desc: 'The sun rises on its side and a wave of light rolls over the whole field: enemies are burned and blinded (their blows miss for 2s), allies heal 10% and get a shield of light. Once a battle, up to 3 allies who just fell stand up again. Also breathes rays of light.',
+  G.UNITS.dawnwyrm = { id: 'dawnwyrm', name: 'Dawnwyrm', tierNames: ['Dawnwyrm', 'Dawnwyrm', 'Dawnwyrm'], race: 'Dragonkind', cls: 'support', rarity: 'mythic', count: 1, hp: 1290, atk: 82, armor: 50,
+    range: 30, speed: 26, aspd: 1.5, cost: 9, sprite: 'dragon_dawn', weapon: 'bite', fly: true, big: true, body: 'quad', poise: 130, rad: 36, foot: [9, 'claw'], resist: { fire: 0.3, frost: 0.25, poison: 0.25, acid: 0.25 }, passive: 'dawnwyrm', biomes: ['forest', 'tundra', 'throne'],
+    ability: { id: 'first_light', mana: 100, name: 'First Light', desc: 'The sun rises on its side and a wave of light rolls over the whole field: enemies are burned and blinded (their blows miss for 2s), its allies (not itself) heal 15% and get a shield of light. Once a battle, up to 3 allies who just fell stand up again. Also breathes rays of light.',
       up: ['Mythic: always fights at full strength.', 'Mythic: cannot evolve.'] } };
 
   const rr = (a, b) => a + Math.random() * (b - a), ez = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)), hgt = (v) => (v.alt || 0) + (v.z || 0), here = (v) => v && v.alive && !v.gone && !v.swallowed, seen = (v) => here(v) && !(v.invis > 0) && !v.held;
@@ -92,7 +92,7 @@
   // the light reaches one of them
   function meet(api, u, v, rise, dir) { const B = api.B; if (rise) { standUp(api, u, v); return; } if (!here(v)) return; const m = u.atk * (u.ap || 1), z = hgt(v) + v.spr.h * 0.5;
     if (v.team !== u.team) { for (let i = 0; i < 8; i++) part(B, v.x, v.y + 1, z, dir * rr(20, 110), 0, rr(-40, 60), rr(0.2, 0.45), HOT[i % 4], i % 3 ? 1 : 2, 0); blind(api, v, boss(v) ? N.great : N.blind); api.damage(u, v, m * N.dmg, { pierce: true, knock: 26 }); return; }
-    if (v.hp < v.maxhp) api.heal(v, v.maxhp * N.heal); const w = v.maxhp * N.ward; if (!(v.wardEnd > B.time) || v.ward < w) { v.ward = v.wardMax = w; } v.wardEnd = B.time + N.wardT; v.wardHit = B.time; if (!v._wdOn) { v._wdOn = 1; tick(B, () => { if (v.alive && v.ward > 0 && v.wardEnd > B.time) return true; v._wdOn = 0; v.ward = 0; return false; }); } for (let i = 0; i < 5; i++) part(B, v.x + rr(-1, 1) * v.rad, v.y + 1, hgt(v) + rr(0.1, 0.9) * v.spr.h, 0, 0, rr(10, 30), rr(0.4, 0.7), HOT[i % 4], 1, -6); }
+    if (v === u) return; /* (it gives its light away) */ if (v.hp < v.maxhp) api.heal(v, v.maxhp * N.heal); const w = v.maxhp * N.ward; if (!(v.wardEnd > B.time) || v.ward < w) { v.ward = v.wardMax = w; } v.wardEnd = B.time + N.wardT; v.wardHit = B.time; if (!v._wdOn) { v._wdOn = 1; tick(B, () => { if (v.alive && v.ward > 0 && v.wardEnd > B.time) return true; v._wdOn = 0; v.ward = 0; return false; }); } for (let i = 0; i < 5; i++) part(B, v.x + rr(-1, 1) * v.rad, v.y + 1, hgt(v) + rr(0.1, 0.9) * v.spr.h, 0, 0, rr(10, 30), rr(0.4, 0.7), HOT[i % 4], 1, -6); }
 
   // ======================================================================================
   // THE RAY: its breath, a straight line of white light through everyone in the way
