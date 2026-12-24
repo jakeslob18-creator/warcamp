@@ -60,7 +60,7 @@
   // ======================================================================================
   const bounds = (B) => { const T = B.T || {}, W = T.W || 640, H = T.H || 272; return [0, W, H]; };
   function rises(api, u, dir) { // those of its side who fell not long ago, the strongest first
-    const B = api.B; if (u._dwRose) return []; const L = B.units.filter((v) => !v.alive && v.team === u.team && v !== u && !v.summoned && !v.zombie && !v.swallowed && !v.charm && v.def && !v.def.rooted && !(v.card && v.card.boss) && v._dwFell != null && B.time - v._dwFell < N.since);
+    const B = api.B; if (u._dwRose) return []; const L = B.units.filter((v) => !v.alive && v.team === u.team && v !== u && !v.summoned && !v.zombie && !v.swallowed && !v.eaten && !v.charm && v.def && !v.def.rooted && !(v.card && v.card.boss) && v._dwFell != null && B.time - v._dwFell < N.since);
     const worth = (v) => (G.RAR[v.def.rarity] ? G.RAR[v.def.rarity].idx : 0) * 10 + (v.tier || 1); return L.sort((a, b) => worth(b) - worth(a) || b._dwFell - a._dwFell).slice(0, N.rise); }
   function standUp(api, u, v) { const B = api.B; if (v.alive) return; // it lies there no more
     if (B.dying) B.dying = B.dying.filter((d) => d.u !== v && !(d.def === v.def && Math.hypot(d.x - v.x, d.y - v.y) < 8)); if (B.decals) { let bi = -1, bd = 18; B.decals.forEach((d, i) => { if (d.k !== 'dead') return; const q = d.u === v ? 0 : Math.hypot(d.x - v.x, d.y - v.y); if (q < bd) { bd = q; bi = i; } }); if (bi >= 0) B.decals.splice(bi, 1); }

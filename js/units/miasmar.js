@@ -128,7 +128,7 @@
 
   // ---- the dead of the first phase ----
   // every troop of yours that lies on the field: the player's own (no summons, nobody already raised by a plague)
-  const mine = (v) => !v.alive && !v.summoned && !v.zombie && v.def && !v.def.hidden && (v.charm ? v.charm.team : v.team) === 0;
+  const mine = (v) => !v.alive && !v.eaten && !v.summoned && !v.zombie && v.def && !v.def.hidden && (v.charm ? v.charm.team : v.team) === 0;
   const fallen = (B) => B.units.filter(mine);
   // his flies settle on them, so that nobody can say they weren't warned
   function claim(B, v) { v._plagued = true; const t0 = B.time, x = v.x, y = v.y, k = Math.min(2.2, 0.8 + v.rad / 12), sd = (x * 13 + y * 7) % 97, api = B.api; if (api) api.FX.text(x, y - 14, 'CLAIMED', ICHOR, 0.75);

@@ -13,7 +13,7 @@
   const RELIC = 'sirenshell', RESIST = 0.4, GLOW = ['#8af0dc', '#d0fff4', '#ffd88a'];
   SEA.EVENTS = [['pirates', 28], ['merfolk', 22], ['sirens', 22], ['fishing', 28]];
   SEA.kinds.sirens = { title: 'The Sirens Come Aboard', won: 'Sirens silenced', get reward() { return SEA.sirenGold(); }, lost: 'Sung to sleep', lostSub: 'You wake adrift. The ship is still yours; the purses are lighter.' };
-  SEA.sirenGold = () => 16 + 3 * ((RN.s && RN.s.stage) || 0); // (all they pay, on the result box: about half of what pirates and merfolk come to)
+  SEA.sirenGold = () => 13 + Math.round(2.4 * ((RN.s && RN.s.stage) || 0)); // (all they pay, on the result box: about half of what pirates and merfolk come to)
   SEA.sirenOdds = () => Math.round((RN.luck ? RN.luck(RESIST) : RESIST) * 100) / 100; // (Loaded Dice lean here too)
   SEA.TUNE.sirens = [1.0, 0.88, 0.05];
   SEA.armies = Object.assign(SEA.armies || {}, { sirens(add, st, T, rnd) { // the singers in the back, the reef's merfolk before them
@@ -104,7 +104,7 @@
     const has = () => s.relics.includes(RELIC);
     // the throw: the voyage's own seed decides, whenever and however often the button is pressed
     const hold = () => { if (out) return; const lucky = SEA.forceSong ? SEA.forceSong === 'resisted' : hash((v.seed | 0) ^ 0x51e5) < p; out = v.step = lucky ? 'resisted' : 'lured';
-      if (lucky) { if (has()) { v.gave = { gold: 20 + 3 * s.stage }; s.money += v.gave.gold; } else { v.gave = { relic: RELIC }; s.relics.push(RELIC); if (RN.gotRelic) RN.gotRelic(RELIC); } }
+      if (lucky) { if (has()) { v.gave = { gold: 16 + Math.round(2.4 * s.stage) }; s.money += v.gave.gold; } else { v.gave = { relic: RELIC }; s.relics.push(RELIC); if (RN.gotRelic) RN.gotRelic(RELIC); } }
       RN.save(); ot = 0; if (lucky) { Song.stop(0.25); G.Sfx.play('snap'); } else { Song.stop(2.6); G.Sfx.play('creak'); } };
     const on = () => { if (busy) return; busy = true; if (out === 'lured') { v.step = 'fight'; RN.save(); G.go(G.BattleScene('sirens')); } else SEA.arrive(); };
     const CL = [0, 1, 2, 3, 4].map((i) => { const f = i < 3; return [i + 40, f ? 80 + i * 30 : 150 + (i % 3) * 40, f ? G.Hy.mix(mood.cloud, mood.sky[1], 0.45) : mood.cloud, f ? G.Hy.mix(mood.lit, mood.sky[1], 0.4) : mood.lit]; });

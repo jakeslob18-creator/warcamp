@@ -1065,6 +1065,11 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - The Solar is a Brawler (was a Marksman).
 - Goblin King: 352 / 528 / 845 health and 23.6 / 35.4 / 56.6 attack (was 407 / 570 / 901 and 28.4 / 39.8 / 62.8), under the Storm Giant's at every tier.
 
+## v0.9.90
+- Damage marks stay put: every cut, slash, crack, chip, hole, soot smudge and missing leaf is fixed to one spot of the body, all round it (js/wounds.js `marks`), so it moves with the limb it is on, turns out of sight when that side turns away, and only more are added as the unit is hurt worse. Bodies whose pictures keep few parts (golems) have a row of spots for each side they are seen from. (They used to be dealt out anew for every picture.) Small bodies get a few less.
+- Whoever is swallowed (Purple Wurm, flytrap) is gone for good: no Undead trait, plague, Black Candle, relic, Miasmar's flock or First Light brings it back.
+- Voyages pay about a fifth less gold: pirates 21 + 4 a stage (was 26 + 5), merfolk 18 + 4 (22 + 5), dragon turtle 24 + 5 (30 + 6), sirens 13 + 2.4 (16 + 3), and fish, sunken chests and bottles 1-4 less.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -367,54 +367,49 @@ G.bonesOf = (() => { const m = new WeakMap(); return (f, big) => {
   const o = { c, ox: -Math.round(c.width / 2), oy: -c.height + 2 }; m.set(f.c, o); return o;
 }; })();
 
-// wound overlays baked into a copy of the frame (cached per frame / material / level): marks stay inside the silhouette
-G.woundOf = (() => { let m = new WeakMap(), area = 0; G.Mem.add(() => { m = new WeakMap(); area = 0; }); return (c, mat, lvl, bloodC) => {
+// the marks of battle, baked into a copy of the picture (cached per picture / material / level), always inside its outline. Each is fixed to one spot of the body
+// (js/wounds.js marks): in any other picture of it, from any side and in any pose, it is where it was, or out of sight; the worse it is hurt the more there are.
+// (the few whose pictures don't keep what they are made of: at the same place of their outline)
+G.woundOf = (() => { let m = new WeakMap(), area = 0; G.Mem.add(() => { m = new WeakMap(); area = 0; }); const loose = new Map(); return (c, mat, lvl, bloodC) => {
   if (!lvl || mat === 'spirit') return c;
   let e = m.get(c); if (!e) m.set(c, (e = {})); const key = mat + lvl + (bloodC ? bloodC[1] : ''); if (e[key]) return e[key];
   const bb = G.bboxOf(c), D = bb.D, W = c.width, H = c.height, op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && D[(y * W + x) * 4 + 3] > 120;
   area += W * H; if (area > 16e6 * G.Mem.k) { m = new WeakMap(); area = W * H; m.set(c, (e = {})); }
   const [o, g] = G.Art.canvas(W, H); g.drawImage(c, 0, 0);
-  const R = G.Art.rng(W * 131 + H * 7 + (mat.charCodeAt(0) * 3)), col = bloodC || G.BLOODC[mat] || G.BLOODC.flesh;
-  const pick = () => { for (let k = 0; k < 30; k++) { const x = bb.x0 + 1 + ((R() * (bb.w - 2)) | 0), y = bb.y0 + 2 + ((R() * (bb.h - 3)) | 0); if (op(x, y)) return [x, y]; } return null; };
-  const dot = (x, y, cc) => { if (op(x, y)) { g.fillStyle = cc; g.fillRect(x, y, 1, 1); } };
-  const n = [0, 3, 6, 10][lvl] + Math.round(bb.w * bb.h / 900) * lvl;
+  const col = bloodC || G.BLOODC[mat] || G.BLOODC.flesh, geo = G.Wounds && G.Wounds.geo(c), who = (geo && geo.who) || mat, wide = geo && geo.who ? (geo.size || (geo.size = G.woundOf.size(who, bb))) : bb.w * bb.h;
+  const n = Math.max(lvl + 1, Math.round([0, 3, 6, 10][lvl] * Math.max(0.5, Math.min(1, wide / 800)))) + Math.round(wide / 900) * lvl, SIDES = 2.1; // (all round the body: about half of them show from any one side)
+  // the row of spots is dealt out by turns, sixteen to a round: k 0 cuts and cracks, 1 slashes and splits, 2 chips, holes and dents, 3 what else its stuff shows. NO: which one of its kind the i-th is
+  const DEAL = G.woundOf.DEAL, NO = (i) => Math.floor(i / 16) * DEAL.per[DEAL.k[i % 16]] + DEAL.no[i % 16], most = Math.ceil(n * SIDES / (mat === 'wood' ? 3 : mat === 'stone' || mat === 'metal' || mat === 'ice' || mat === 'bone' || mat === 'chest' ? 5 : 8)) * 16;
+  let L = G.Wounds ? G.Wounds.marks(c, most) : null; if (!L) { let R = loose.get(who); if (!R) { const r = G.Art.rng(mat.charCodeAt(0) * 77 + 5); R = Array.from({ length: 400 }, () => [r(), r(), [r(), r(), r()], r() * 6.283]); loose.set(who, R); } L = []; const n1 = Math.min(400, most); for (let i = 0; i < n1; i++) { const q = R[i]; let x = Math.round(bb.x0 + 1 + q[0] * (bb.w - 3)), y = Math.round(bb.y0 + 2 + q[1] * (bb.h - 4)); const mx = (bb.x0 + bb.x1) / 2, my = (bb.y0 + bb.y1) / 2; for (let k = 0; k < 40 && !op(x, y); k++) { x += Math.sign(mx - x) * (k % 2); y += Math.sign(my - y) * ((k + 1) % 2); } if (op(x, y)) L.push({ x, y, i, r: q[2], dx: Math.cos(q[3]), dy: Math.sin(q[3]) }); } }
+  const of = (k, m) => L.filter((q) => DEAL.k[q.i % 16] === k && NO(q.i) < m * SIDES), dot = (x, y, cc) => { if (op(x, y)) { g.fillStyle = cc; g.fillRect(x, y, 1, 1); } };
+  const edge = (x, y) => op(x, y) && (!op(x - 1, y) || !op(x + 1, y) || !op(x, y - 1)), cut = (fn) => { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; fn(); g.globalCompositeOperation = 'source-over'; };
+  // a line along the skin, l px long, with a kink in it now and then (its own, always the same): fn(x, y, step)
+  const run = (q, l, fn) => { const s = Math.abs(q.dy) > Math.abs(q.dx) ? 1 : 0, u = s ? q.dx / (Math.abs(q.dy) || 1) : q.dy / (Math.abs(q.dx) || 1), sg = s ? 1 : q.dx < 0 ? -1 : 1; for (let k = 0; k < l; k++) { const w = Math.round(k * u * 0.8 + ((k * 7 + Math.floor(q.r[2] * 9)) % 5 === 0 ? 0.6 : 0)); fn(s ? q.x + w : q.x + sg * k, s ? q.y + k : q.y + w, k); } };
   if (mat === 'flesh' || mat === 'undead' || mat === 'infernal' || mat === 'ichor' || mat === 'plant') { // cuts that bleed in the body's own colour
-    for (let i = 0; i < n; i++) { const p = pick(); if (!p) continue; const [x, y] = p;
-      dot(x, y, col[0]); dot(x + 1, y, col[0]); if (R() < 0.6) dot(x, y - 1, col[0]); dot(x, y + 1, col[1]); if (R() < 0.5) dot(x + 1, y + 1, col[2]); if (R() < 0.4) dot(x, y + 2, col[1]); }
-    if (lvl >= 2) for (let i = 0; i < lvl; i++) { const p = pick(); if (!p) continue; let [x, y] = p; const dx = R() < 0.5 ? 1 : -1; // a slash
-      for (let k = 0; k < 4 + lvl; k++) { dot(x, y, col[0]); dot(x, y + 1, col[2]); x += dx; y += R() < 0.6 ? 1 : 0; } }
-    if (mat === 'undead') { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < n / 2; i++) { const p = pick(); if (p) g.fillRect(p[0], p[1], R() < 0.5 ? 2 : 1, 1); } g.globalCompositeOperation = 'source-over'; }
-    if (mat === 'infernal' && lvl >= 2) for (let i = 0; i < lvl * 2; i++) { const p = pick(); if (p) { dot(p[0], p[1], '#ff7a2a'); if (R() < 0.5) dot(p[0], p[1] - 1, '#ffd060'); } } // embers glowing in the wounds
+    for (const { x, y, r } of of(0, n)) { dot(x, y, col[0]); dot(x + 1, y, col[0]); if (r[0] < 0.6) dot(x, y - 1, col[0]); dot(x, y + 1, col[1]); if (r[1] < 0.5) dot(x + 1, y + 1, col[2]); if (r[2] < 0.4) dot(x, y + 2, col[1]); }
+    if (lvl >= 2) for (const q of of(1, lvl)) run(q, 4 + lvl, (x, y) => { dot(x, y, col[0]); dot(x, y + 1, col[2]); }); // a slash
+    if (mat === 'undead') cut(() => { for (const q of of(2, n / 2)) g.fillRect(q.x, q.y, q.r[0] < 0.5 ? 2 : 1, 1); });
+    if (mat === 'infernal' && lvl >= 2) for (const { x, y, r } of of(3, lvl * 2)) { dot(x, y, '#ff7a2a'); if (r[0] < 0.5) dot(x, y - 1, '#ffd060'); } // embers glowing in the wounds
     if (lvl >= 3) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = mat === 'flesh' ? 'rgba(60,0,0,0.14)' : mat === 'ichor' || mat === 'plant' ? 'rgba(10,30,0,0.14)' : 'rgba(0,0,0,0.16)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
   } else if (mat === 'wood' || mat === 'chest') { // the bark (or the chest's boards) split along the grain: a dark rift with pale heartwood beside it
-    const tough = mat === 'chest';
-    for (let i = 0; i < Math.ceil(n * 0.55); i++) { const p = pick(); if (!p) continue; let [x, y] = p; const L = 3 + lvl * 2 + ((R() * 3) | 0);
-      for (let k = 0; k < L; k++) { dot(x, y, '#1a1008'); if (R() < 0.6) dot(x + 1, y, tough ? '#c89a5a' : '#d8b878'); x += R() < 0.22 ? (R() < 0.5 ? 1 : -1) : 0; y += tough && R() < 0.5 ? 0 : 1; if (tough) x += R() < 0.5 ? 1 : 0; } }
+    const tough = mat === 'chest', leafy = (x, y) => { if (!op(x, y)) return false; const i = (y * W + x) * 4; return D[i + 1] > D[i] + 14 && D[i + 1] > D[i + 2] + 6; };
+    for (const q of of(0, Math.ceil(n * 0.55))) run(tough ? q : { x: q.x, y: q.y, r: q.r, dx: q.dx * 0.25, dy: 1 }, 3 + lvl * 2 + ((q.r[0] * 3) | 0), (x, y, k) => { dot(x, y, '#1a1008'); if ((k * 5 + Math.floor(q.r[1] * 7)) % 5 < 3) dot(x + 1, y, tough ? '#c89a5a' : '#d8b878'); });
     if (!tough) { // sap weeping from the splits, and the leaves thinning out as it weakens
-      const fr = [0, 0.14, 0.32, 0.52][lvl], leafy = (x, y) => { const i = (y * W + x) * 4; return D[i + 3] > 120 && D[i + 1] > D[i] + 14 && D[i + 1] > D[i + 2] + 6; };
-      for (let i = 0; i < lvl * 2 + 1; i++) { let p = null; for (let k = 0; k < 6 && (!p || leafy(p[0], p[1])); k++) p = pick(); if (!p || leafy(p[0], p[1])) continue; dot(p[0], p[1], col[2]); dot(p[0], p[1] + 1, col[1]); if (lvl >= 2) dot(p[0], p[1] + 2, col[0]); } // sap weeps from the bark, not the leaves
-      g.globalCompositeOperation = 'destination-out';
-      for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) if (leafy(x, y) && ((x * 7 + y * 13) % 5 === 0 ? R() < fr * 1.6 : R() < fr * 0.35)) g.fillRect(x, y, R() < fr ? 2 : 1, 1); // whole tufts and single leaves gone
-      g.globalCompositeOperation = 'source-over';
+      for (const { x, y } of of(1, lvl * 2 + 1)) { if (leafy(x, y)) continue; dot(x, y, col[2]); dot(x, y + 1, col[1]); if (lvl >= 2) dot(x, y + 2, col[0]); } // sap weeps from the bark, not the leaves
+      cut(() => { for (const { x, y, r } of [...of(2, n * 2), ...of(3, n * 2)]) for (let k = 0; k < 5 + lvl * 3; k++) { const a = Math.floor(r[k % 3] * 97 + k * 31), X = x + (a % 7) - 3, Y = y + (Math.floor(a / 7) % 6) - 3; if (leafy(X, Y)) g.fillRect(X, Y, (a >> 2) % 3 === 0 ? 2 : 1, 1); } }); // whole tufts and single leaves gone, always the same ones
     } else { // a mimic: dents knocked out of its edges, and a glint of the coins inside showing through the cracks
-      g.globalCompositeOperation = 'destination-out';
-      for (let i = 0; i < n; i++) for (let k = 0; k < 25; k++) { const x = bb.x0 + ((R() * bb.w) | 0), y = bb.y0 + ((R() * bb.h) | 0); if (op(x, y) && (!op(x - 1, y) || !op(x + 1, y) || !op(x, y - 1))) { g.fillRect(x, y, lvl > 1 ? 2 : 1, 1); break; } }
-      g.globalCompositeOperation = 'source-over';
-      if (lvl >= 2) for (let i = 0; i < lvl; i++) { const p = pick(); if (p) { dot(p[0], p[1], '#ffd23a'); dot(p[0] + 1, p[1], '#a87010'); } }
+      cut(() => { for (const { x, y } of of(2, n)) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, -1]]) if (edge(x + a, y + b)) { g.fillRect(x + a, y + b, lvl > 1 ? 2 : 1, 1); break; } });
+      if (lvl >= 2) for (const { x, y } of of(3, lvl)) { dot(x, y, '#ffd23a'); dot(x + 1, y, '#a87010'); }
     }
   } else { // stone / metal / ice / magma: cracks (glowing for magma), chipped edges
     const crackC = mat === 'magma' ? ['#ff6a14', '#ffd060'] : mat === 'metal' ? ['#1a1820', '#e8ecf4'] : mat === 'ice' ? ['#2a5a80', '#ffffff'] : mat === 'bone' ? ['#2a241c', '#efe6d0'] : ['#16120e', '#8a8278'];
-    for (let i = 0; i < Math.ceil(n * 0.6); i++) { const p = pick(); if (!p) continue; let [x, y] = p; const L = 4 + ((R() * (3 + lvl * 2)) | 0);
-      for (let k = 0; k < L; k++) { dot(x, y, crackC[0]); if (mat !== 'stone' && R() < 0.45) dot(x + 1, y, crackC[1]); x += R() < 0.5 ? 1 : -1; y += R() < 0.7 ? 1 : 0; } }
-    if (mat !== 'magma') { g.globalCompositeOperation = 'destination-out';
-      for (let i = 0; i < n; i++) { for (let k = 0; k < 25; k++) { const x = bb.x0 + ((R() * bb.w) | 0), y = bb.y0 + ((R() * bb.h) | 0); if (op(x, y) && (!op(x - 1, y) || !op(x + 1, y) || !op(x, y - 1))) { g.fillRect(x, y, lvl > 1 ? 2 : 1, lvl > 2 ? 2 : 1); break; } } }
-      g.globalCompositeOperation = 'source-over'; }
+    for (const q of of(0, Math.ceil(n * 0.6))) { let zig = 0; run(q, 4 + ((q.r[0] * (3 + 6)) | 0) - (3 - lvl), (x, y, k) => { zig = (k + Math.floor(q.r[1] * 4)) % 4 < 2 ? 0 : 1; const s = Math.abs(q.dy) > Math.abs(q.dx), X = x + (s ? zig : 0), Y = y + (s ? 0 : zig); dot(X, Y, crackC[0]); if (mat !== 'stone' && (k * 3 + Math.floor(q.r[2] * 5)) % 5 < 2) dot(X + 1, Y, crackC[1]); }); }
+    if (mat !== 'magma') { const chips = of(2, n), dark = []; cut(() => { for (const { x, y, r } of chips) { let hit = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, -1], [2, 0], [-2, 0]]) if (edge(x + a, y + b)) { g.fillRect(x + a, y + b, lvl > 1 ? 2 : 1, lvl > 2 ? 2 : 1); hit = 1; break; } if (!hit && r[0] < 0.6) dark.push([x, y]); } }); for (const [x, y] of dark) { dot(x, y, crackC[0]); dot(x + 1, y, crackC[0]); dot(x, y + 1, crackC[1]); } } // (a chip out of its edge; seen from the front, a notch)
     else if (lvl >= 3) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,110,30,0.12)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
     if (mat === 'metal' && lvl >= 2) { // a machine: scorched soot smudges, and a plate or two knocked loose (sagging a pixel, a dark gap above it)
       g.globalCompositeOperation = 'source-atop';
-      for (let i = 0; i < lvl * 2; i++) { const p = pick(); if (p) { g.fillStyle = 'rgba(16,12,10,0.38)'; g.fillRect(p[0] - 1, p[1], 3 + ((R() * 2) | 0), 2); } }
-      for (let i = 0; i < lvl - 1 + Math.round(bb.w / 40); i++) { const p = pick(); if (!p) continue; const w = 3 + ((R() * 3) | 0), h = 2 + ((R() * 2) | 0), x = p[0] - 1, y = p[1];
-        g.drawImage(c, x, y, w, h, x + (R() < 0.5 ? 1 : 0), y + 1, w, h); g.fillStyle = '#0c0a0e'; g.fillRect(x, y, w, 1); }
+      for (const { x, y, r } of of(1, lvl * 2)) { g.fillStyle = 'rgba(16,12,10,0.38)'; g.fillRect(x - 1, y, 3 + ((r[0] * 2) | 0), 2); }
+      for (const { x, y, r } of of(3, lvl - 1 + Math.round(Math.sqrt(wide) / 40))) { const w = 3 + ((r[0] * 3) | 0), h = 2 + ((r[1] * 2) | 0); g.drawImage(c, x - 1, y, w, h, x - 1 + (r[2] < 0.5 ? 1 : 0), y + 1, w, h); g.fillStyle = '#0c0a0e'; g.fillRect(x - 1, y, w, 1); }
       g.globalCompositeOperation = 'source-over';
     }
   }
@@ -423,6 +418,8 @@ G.woundOf = (() => { let m = new WeakMap(), area = 0; G.Mem.add(() => { m = new 
     for (let y = 0; y < B.h; y++) for (let x = 0; x < W2; x++) { const i = y * W2 + x, j = (y + Y) * W + x + X; if (B.px[i] && src[j] === B.px[i]) out[j] = q[B.of ? y * W2 + W2 - 1 - x : i]; } g.putImageData(im, 0, 0); }
   e[key] = o; return o;
 }; })();
+{ const k = [0, 2, 0, 1, 0, 2, 3, 0, 2, 0, 1, 2, 0, 3, 2, 0], per = [0, 0, 0, 0], no = k.map((v) => per[v]++); G.woundOf.DEAL = { k, per, no }; }
+{ const Z = new Map(); G.woundOf.size = (who, bb) => { let v = Z.get(who); if (!v) Z.set(who, (v = bb.w * bb.h)); return v; }; } // (how large this kind is: by the first picture of it that was hurt, so the number of its marks doesn't change with its pose)
 G.hurtLvl = (u) => { const f = u.hp / u.maxhp; return f <= 0.2 ? 3 : f <= 0.45 ? 2 : f <= 0.7 ? 1 : 0; };
 
 // ---------- which sprite frame a unit shows right now (shared by the renderer and the rope physics) ----------

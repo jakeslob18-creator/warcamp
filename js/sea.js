@@ -1208,7 +1208,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
         else L.lines.push(['The dragon turtle slides back into the deep', '']);
         s.money -= L.lost;
       } else {
-        L.gold = kind === 'pirates' ? 26 + 5 * st + ((rnd() * 11) | 0) : kind === 'merfolk' ? 22 + 5 * st + ((rnd() * 11) | 0) : 30 + 6 * st + ((rnd() * 13) | 0);
+        L.gold = kind === 'pirates' ? 21 + 4 * st + ((rnd() * 9) | 0) : kind === 'merfolk' ? 18 + 4 * st + ((rnd() * 9) | 0) : 24 + 5 * st + ((rnd() * 10) | 0); // (v0.9.90: about a fifth less than before)
         if (RN().has('treasuremap')) L.gold += 8;
         L.relic = RN().pickRelic();
         if (!L.relic || kind === 'turtle') L.gem = G.rollGem('hoard', rnd, kind === 'turtle');
@@ -1346,9 +1346,9 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     let x = rnd() * CATCH.reduce((a, e) => a + wt(e), 0), c = CATCH[0]; for (const e of CATCH) { x -= wt(e); if (x <= 0) { c = e; break; } }
     if (forced) c = CATCH.find((e) => e[0] === forced) || c;
     const w = worldOf(st), o = { id: c[0], name: c[1], desc: c[3], gold: 0 };
-    if (c[0] === 'fish') o.gold = 2 + ((rnd() * 3) | 0) + w;
-    if (c[0] === 'chest') o.gold = 10 + ((rnd() * 7) | 0) + 2 * w;
-    if (c[0] === 'bottle') o.gold = 5 + ((rnd() * 4) | 0);
+    if (c[0] === 'fish') o.gold = 1 + ((rnd() * 3) | 0) + w;
+    if (c[0] === 'chest') o.gold = 8 + ((rnd() * 5) | 0) + 2 * w;
+    if (c[0] === 'bottle') o.gold = 4 + ((rnd() * 3) | 0);
     if (c[0] === 'gem') o.gem = G.rollGem('found', rnd);
     if (c[0] === 'card') o.card = Object.assign(RN().foundUnit(rnd), { recruit: 1 });
     return o;

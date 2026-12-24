@@ -381,9 +381,9 @@ G.Battle = function (cfg) {
     return eff;
   }
   function kill(t, src, eff, o) {
-    o = o || {}; let pd = null;
-    if (t.team === 0 && REL.size && !t.swallowed && G.SR && G.SR.deny(B.api, t, REL)) return;
-    if (!t.swallowed) {
+    o = o || {}; let pd = null; const eaten = !!(t.swallowed || o.vanish); // (whoever is swallowed is gone for good: nothing brings it back)
+    if (t.team === 0 && REL.size && !eaten && G.SR && G.SR.deny(B.api, t, REL)) return;
+    if (!eaten) {
       pd = runPassive(t, 'onDeath', src); // true: it cheated death. 'vanish': it dies, but the passive plays its own exit (no corpse)
       if (pd && pd !== 'vanish') { if (t.hp <= 0) t.hp = 1; return; }
       if (t.revives && t.revives.length) { // Phoenix-style rebirth
@@ -398,9 +398,9 @@ G.Battle = function (cfg) {
         return;
       }
     }
-    t.alive = false; t.hp = 0;
+    t.alive = false; t.hp = 0; t.eaten = eaten;
     if (t.swallowed) { if (t.stuckW) dropStuck(t); const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
-    const infects = !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
+    const infects = !eaten && !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
     if (pd === 'vanish' || o.vanish) { /* e.g. a severed kraken arm slithering back into the sea; prey swallowed whole by the wurm */ }
     else if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
     else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
@@ -414,7 +414,7 @@ G.Battle = function (cfg) {
     if (src && src.alive && src.team !== t.team) { // the third level of the species bonuses
       if (src.bloodFeast) { healQ(src, src.maxhp * src.bloodFeast, src); FX.sparkle(src.x, src.y - src.spr.h * 0.5, '#ff6a5a', 5); }
       if (src.packWild) { FX.text(src.x, src.y - src.spr.h - 10, 'WILD!', '#ffb060', 1); for (const v of B.units) if (v.alive && v.packWild && v.team === src.team) { const w = v.buffs.find((x) => x.src === 'packWild'); if (w) w.t = 4; else v.buffs.push({ k: 'aspd', v: 1.3, t: 4, src: 'packWild' }); } }
-      if (src.raiser && !infects && !t.summoned && (B._raised || 0) < G.T3.raise && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race)) { B._raised = (B._raised || 0) + 1; B.bones.push({ t: 0.9, x: t.x, y: t.y, tier: t.tier, by: src, team: src.team }); }
+      if (src.raiser && !infects && !eaten && !t.summoned && (B._raised || 0) < G.T3.raise && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race)) { B._raised = (B._raised || 0) + 1; B.bones.push({ t: 0.9, x: t.x, y: t.y, tier: t.tier, by: src, team: src.team }); }
     }
     if (t.gobBang && !t.summoned) { const q = { t: 0.75, x: t.x + t.face * 3, y: t.y + 1, bomb: t.atk * G.T3.bomb, by: t, team: t.team }; B.bones.push(q);
       (B.sortFx || (B.sortFx = [])).push({ y: q.y, done: () => q.done, draw: (c) => { const hop = Math.abs(Math.sin(Math.min(1, (0.75 - q.t) / 0.4) * Math.PI)) * 5, x = Math.round(q.x), y = Math.round(q.y - hop), on = q.t < 0.3 && ((q.t * 20) | 0) % 2; // (a small iron ball, its fuse burning down)
@@ -1476,7 +1476,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.aoe && !p.sweep) aoeLand(u, p.aoe); if (p.club && G.Props) G.Props.clubHit(B.api, u); if (p.sweep) { if (sweepHit(u, p)) { finishStep(u, ox, oy, dt); return; } } else if (p.tgt.alive && reachDist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
       if (!p.back && !u.def.holeFight && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12)) { startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; } // (the wurm has its own catch: it swallows)
       // the wurm catches a small victim it can kill outright and swallows it whole (no corpse); anything else it just bites
-      const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && (p.tgt.wrad || p.tgt.rad) <= Math.max(8, (u.wrad || u.rad) * 0.55) && !(p.tgt.revives && p.tgt.revives.length);
+      const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && (p.tgt.wrad || p.tgt.rad) <= Math.max(8, (u.wrad || u.rad) * 0.55);
       const gpf = gulp ? G.unitFrame(p.tgt, B.time) : null, gtx = p.tgt.x, gty = p.tgt.y, gtf = p.tgt.face;
       const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType, vanish: gulp, back: p.back });
       if (gulp && !p.tgt.alive) { u.gulp = { t: 0, pf: gpf, dx: (gtx - u.x) * u.face, dy: gty - u.y, pface: (gtf || 1) * u.face, said: false };
