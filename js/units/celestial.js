@@ -954,7 +954,7 @@
       ability: { id: 'mind_blast', mana: 55, name: 'Mind Blast', desc: 'Psionic cone that damages and stuns. Grapples and extracts the brain of a nearly dead enemy, healing itself.', up: ['T2: Every other cast is Dominate Monster: charms the strongest enemy for 5s.', 'T3: Longer stuns, 8s domination, and brains are extracted below 35% health.'] } },
     deva: { name: 'Deva', race: 'Angels', cls: 'support', rarity: 'epic', count: 1, hp: 130, atk: 13, armor: 25,
       range: 14, speed: 32, aspd: 1.1, cost: 4, sprite: 'cel_deva', weapon: 'club', fly: true, hover: true, poise: 26, passive: 'angel',
-      ability: { id: 'radiant_mend', mana: 55, name: 'Radiant Mend', desc: 'Heals the most wounded ally for 30% of its health and smites a nearby foe with radiant light.', up: ['T2: Heals the two most wounded allies.', 'T3: Heals every ally nearby and burns away their ailments.'] } },
+      ability: { id: 'radiant_mend', mana: 55, name: 'Radiant Mend', desc: 'Heals the most wounded ally for 40% of its health (itself for 20%) and smites a nearby foe with radiant light.', up: ['T2: Heals the two most wounded allies.', 'T3: Heals every ally nearby for 30% and burns away their ailments.'] } },
     planetar: { name: 'Planetar', race: 'Angels', cls: 'brawler', rarity: 'legendary', count: 1, hp: 360, atk: 33, armor: 35,
       range: 18, speed: 28, aspd: 1.3, cost: 6, sprite: 'cel_planetar', weapon: 'sword', fly: true, hover: true, poise: 70, rad: 10, passive: 'angel',
       ability: { id: 'radiant_smite', mana: 60, name: 'Radiant Smite', desc: 'Calls a pillar of holy light onto its target, blasting enemies around it and healing nearby allies.', up: ['T2: The smite also stuns for 1s.', 'T3: Smites three targets at once and heals much more.'] } },
@@ -1184,7 +1184,7 @@
   ABI.radiant_mend = (api, u, t, tier) => {
     const al = api.allies(u).filter((a) => a.hp < a.maxhp).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp);
     const list = tier >= 3 ? api.allies(u).filter((a) => api.dist(u, a) < 90) : al.slice(0, tier >= 2 ? 2 : 1);
-    const cp = api.castPt(u); api.castFlash(u, '#fff2a0', 8); for (const a of list) { if (a !== u) C.beam(api, cp.x, cp.y, cp.z, a.x, a.y, a.spr.h * 0.6, '#fff2a0', 2, u); C.heal(api, a, a.maxhp * (tier >= 3 ? 0.18 : 0.3) * (u.ap || 1));
+    const cp = api.castPt(u); api.castFlash(u, '#fff2a0', 8); for (const a of list) { if (a !== u) C.beam(api, cp.x, cp.y, cp.z, a.x, a.y, a.spr.h * 0.6, '#fff2a0', 2, u); C.heal(api, a, a.maxhp * (tier >= 3 ? 0.3 : 0.4) * (a === u ? 0.5 : 1) * (u.ap || 1)); // (half as much on itself: a healer is there for the others)
       if (tier >= 3) { a.burn = 0; if (a.status) for (const k in a.status) if (k !== 'buff') a.status[k] = 0; } }
     const foe = api.nearest(u, api.enemies(u).filter((v) => api.dist(u, v) < 90));
     if (foe) { C.beam(api, foe.x, foe.y, 90, foe.x, foe.y, 0, '#fff6c0', 3); api.damage(u, foe, C.ap(u) * 1.2, { type: 'radiant' }); }

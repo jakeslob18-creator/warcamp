@@ -1025,6 +1025,11 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - Encyclopedia: units you can never own (met only as foes, like the Hobbits and Militia Archers) moved from Units to Summons.
 - Unit descriptions: the sword, shield and heart always stand to the left of their numbers, and long numbers get more room.
 
+## v0.9.82
+- Units that heal others with their ability win a little less one against one than others of their rarity: the Deva (was 81 / 67 / 67% of its duels at Tier 1 / 2 / 3, now 35 to 45%), the Goblin Shaman (T2, T3), Plague Bearer (T2, T3), Human Druid (T3) and Goblin Chieftain (T1, T3) have less health and attack; what they heal is unchanged. The weaker healers were already below that and stay.
+- The Deva heals others more (30 -> 40% of their health, Tier 3 18 -> 30%) and itself for half as much.
+- Planetar: Tier 3 a little stronger, Tier 2 a little weaker.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

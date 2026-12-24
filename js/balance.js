@@ -396,6 +396,9 @@
   // ===== v0.9.81: duels of every unit against its whole rarity, with the trait each switches on by itself (traits/solo.js): two that won too many =====
   if (G.UNITS.wyrmsworn) Object.assign(G.UNITS.wyrmsworn, { hp: 52, atk: 7.6 }); // 100% (a pair of 60 / 8.3 against single bodies of about 100)
   G.UNITS.ogre.tierMul = [0.71, 1.28, 2.14]; // (Giants' own +20% health: 77% at Tier 1)
+  // ===== v0.9.82: whoever heals others with its ability is worth two and should lose a little more than it wins one against one (about 40 to 45% inside its rarity;
+  // traits/healers.js; user, 23 Dec). What they heal is as it was, only their own health and attack came down; the Deva heals others more (30 -> 40%, T3 18 -> 30%) and itself less (half) =====
+  { const TM = { deva: [0.85, 1.45, 2.55], goblin_shamans: [1, 1.34, 1.7], plague_bearer: [1, 1.66, 2.36], human_druid: [0.733, 1.2, 1.62], goblin_chieftain: [1.03, 1.43, 2.04], planetar: [1, 1.8, 2.5] }; for (const id in TM) if (G.UNITS[id]) G.UNITS[id].tierMul = TM[id]; }
   // ===== v0.9.81: every money unit takes one more of the team (user, 23 Dec); what an enemy army pays for one stays =====
   for (const id in G.UNITS) { const d = G.UNITS[id]; if (d.econ && !d.enemyOnly) { d.armyCost = d.armyCost || d.cost; d.cost += 1; } }
   // ===== v0.9.81: the final bosses hit a quarter harder, in both forms (everything they do goes by their attack; user, 23 Dec) =====
