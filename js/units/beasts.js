@@ -1378,7 +1378,7 @@
   AB.ferocious_roar = (api, u, t, tier) => {
     api.buff(u, 'armor', 25, 4); api.buff(u, 'atk', 1.4, 4); api.FX.ring(u.x, u.y, 26, '#ff9a4a'); api.S.play('roar'); u.swing = 0.4;
     if (tier >= 2) for (const e of near(api, u, u.x, u.y, 24)) stun(e, 0.9);
-    if (tier >= 3) api.heal(u, u.maxhp * 0.25);
+    if (tier >= 3) api.mend(u, u, 0.25);
   };
   AB.maul = (api, u, t, tier) => {
     if (!t) return;

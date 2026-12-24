@@ -568,7 +568,7 @@
       for (const v of api.enemies(u)) if (!w.hit.has(v) && !v.gone && !api.flying(v) && Math.abs(v.x - w.x) < 10 && Math.abs(v.y - w.y) < wid / 2 + v.rad) {
         w.hit.add(v); api.damage(u, v, u.atk * 1.6 * (tier >= 2 ? 1.15 : 1), { knock: 0, type: 'frost' }); api.buff(v, 'spd', 0.55, 3);
         if (!v.big && !v.heavy && v.z < 1) { v.z = 1; v.vz = 50; v.vx = dir * 110; v.vy = 0; } }
-      if (tier >= 3) for (const v of api.allies(u)) if (!w.hit.has(v) && Math.abs(v.x - w.x) < 10 && Math.abs(v.y - w.y) < wid / 2 + v.rad) { w.hit.add(v); api.heal(v, v.maxhp * 0.15); }
+      if (tier >= 3) for (const v of api.allies(u)) if (!w.hit.has(v) && Math.abs(v.x - w.x) < 10 && Math.abs(v.y - w.y) < wid / 2 + v.rad) { w.hit.add(v); api.mend(u, v, 0.15); }
       return w.t < len / 140; });
   };
 

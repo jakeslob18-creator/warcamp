@@ -961,7 +961,7 @@
   ABI.hum_barkskin = (api, u, t, T) => {
     const n = T >= 3 ? 4 : T >= 2 ? 3 : 2, arm = T >= 3 ? 30 : T >= 2 ? 25 : 20;
     const list = [u].concat(wounded(api, u, 110).filter((v) => v !== u).slice(0, n));
-    api.castFlash(u, '#9adf5a', 7); for (const v of list) { if (v !== u) api.castTo(u, v.x, chest(v), '#9adf5a', { flash: 0 }); api.buff(v, 'armor', arm, 4); api.buff(v, 'hot', 0.03 * u.ap, 4); api.FX.ring(v.x, v.y, 12, '#8a6a3a'); api.FX.sparkle(v.x, chest(v), '#9adf5a', 5); }
+    api.castFlash(u, '#9adf5a', 7); for (const v of list) { if (v !== u) api.castTo(u, v.x, chest(v), '#9adf5a', { flash: 0 }); api.buff(v, 'armor', arm, 4); api.mendOver(u, v, 0.03 * u.ap, 4); api.FX.ring(v.x, v.y, 12, '#8a6a3a'); api.FX.sparkle(v.x, chest(v), '#9adf5a', 5); }
     if (T >= 3 && t && t.alive && !api.flying(t)) { api.stun(t, 1.2); api.FX.splinters(t.x, t.y); api.text(t.x, chest(t) - 10, 'ROOTED', '#9adf5a', 0.8); }
     api.S.play('heal');
   };
@@ -971,16 +971,16 @@
     api.damage(u, v, u.atk * u.ap * 2.2, { knock: 50, crit: 1 }); if (v.alive) api.stun(v, 0.8);
     api.FX.blood(v.x, v.y, 8, 6, u.face, v); api.S.play('roar');
     if (T >= 2) for (const w of api.enemies(u)) if (api.dist(u, w) < 55) { api.buff(w, 'atk', 0.75, 3); api.FX.ring(u.x, u.y, 30, '#c09060'); }
-    if (T >= 3) api.heal(u, u.maxhp * 0.2);
+    if (T >= 3) api.mend(u, u, 0.2);
   };
   ABI.hum_mend = (api, u, t, T) => {
     const list = wounded(api, u, 170), heal = (T >= 3 ? 0.55 : T >= 2 ? 0.45 : 0.35) * u.ap;
     const picks = list.slice(0, T >= 3 ? 2 : 1); if (!picks.length) picks.push(u);
     for (const v of picks) {
-      api.heal(v, v.maxhp * heal * (v === u ? 0.5 : 1)); cleanse(v); if (v !== u) api.castTo(u, v.x, chest(v), '#ffe9a0', { r: 8 }); else api.castFlash(u, '#ffe9a0', 8); holyBeam(api, v, '#ffe9a0'); // a cleric mends others first; self-heals are halved
+      api.mend(u, v, heal * (v === u ? 0.5 : 1)); cleanse(v); if (v !== u) api.castTo(u, v.x, chest(v), '#ffe9a0', { r: 8 }); else api.castFlash(u, '#ffe9a0', 8); holyBeam(api, v, '#ffe9a0'); // a cleric mends others first; self-heals are halved
       if (T >= 2) { api.buff(v, 'armor', 30, 4); api.FX.ring(v.x, v.y, 18, '#fff4c0'); }
     }
-    if (T >= 3) { for (const v of api.allies(u)) if (api.dist(u, v) < 60) api.heal(v, v.maxhp * 0.1); api.FX.ring(u.x, u.y, 60, '#ffe27a'); }
+    if (T >= 3) { for (const v of api.allies(u)) if (api.dist(u, v) < 60) api.mend(u, v, 0.1); api.FX.ring(u.x, u.y, 60, '#ffe27a'); }
     api.S.play('heal');
   };
   ABI.hum_souldrain = (api, u, t, T) => {
@@ -1038,7 +1038,7 @@
     if (T >= 3) { api.buff(u, 'armor', 25, 5); let done = false; let up = false; api.channel(u, 0.65, (api, u, dt, el) => { if (!up && el >= 0.35) { up = true; api.aoe(u, 'slam', 0.55 - el); } /* (up goes the hammer again, and down) */ if (!done && el >= 0.55) { done = true; slam(66, 1, 0.6); } }); }
   };
   ABI.elf_verdantguard = (api, u, t, T) => {
-    api.buff(u, 'armor', T >= 3 ? 40 : T >= 2 ? 35 : 25, 4); api.buff(u, 'hot', 0.03, 4); api.FX.ring(u.x, u.y, 12, '#5a9a3a'); api.FX.sparkle(u.x, chest(u), '#9adf5a', 5); api.S.play('clank');
+    api.buff(u, 'armor', T >= 3 ? 40 : T >= 2 ? 35 : 25, 4); api.mendOver(u, u, 0.03, 4); api.FX.ring(u.x, u.y, 12, '#5a9a3a'); api.FX.sparkle(u.x, chest(u), '#9adf5a', 5); api.S.play('clank');
     if (T >= 3) for (const v of api.enemies(u)) if (!api.flying(v) && api.dist(u, v) < 28 + v.rad) { api.stun(v, 1); api.FX.splinters(v.x, v.y); }
   };
   ABI.elf_prismatic = (api, u, t, T) => {
@@ -1058,7 +1058,7 @@
       if (api.FX.beam) { api.FX.beam(x, y - 150, x, y, '#cfe8ff', 6); api.FX.beam(x, y - 150, x, y, '#ffffff', 2); }
       api.FX.ring(x, y, r, '#cfe8ff'); api.FX.sparkle(x, y - 6, '#e8f4ff', 10);
       for (const w of api.enemies(u)) if (Math.hypot(w.x - x, w.y - y) < r + w.rad) api.damage(u, w, u.atk * u.ap * 2.2, { knock: 20 });
-      if (T >= 2) for (const a of api.allies(u)) if (Math.hypot(a.x - x, a.y - y) < r * 2.2) api.heal(a, a.maxhp * 0.12);
+      if (T >= 2) for (const a of api.allies(u)) if (Math.hypot(a.x - x, a.y - y) < r * 2.2) api.mend(u, a, 0.12);
     }
     api.S.play('zap');
   };
@@ -1079,7 +1079,7 @@
     const n = T >= 3 ? 6 : T >= 2 ? 4 : 3, rate = (T >= 3 ? 0.04 : T >= 2 ? 0.035 : 0.03) * u.ap;
     const list = wounded(api, u, 180).slice(0, n);
     for (const v of list) {
-      api.heal(v, v.maxhp * 0.06 * u.ap); api.buff(v, 'hot', rate, 5); if (T >= 2) api.buff(v, 'armor', 15, 5);
+      api.mend(u, v, 0.06 * u.ap); api.mendOver(u, v, rate, 5); if (T >= 2) api.buff(v, 'armor', 15, 5);
       if (T >= 3 && v.status) { delete v.status.poison; v.burn = 0; v.burnDps = 0; }
       if (v !== u) api.castBeam(u, v.x, chest(v), '#9aff9a', 1);
       api.FX.sparkle(v.x, chest(v), '#ff9ac8', 4); api.FX.sparkle(v.x, chest(v), '#9aff9a', 4); api.FX.ring(v.x, v.y, 10, '#9aff9a');

@@ -81,12 +81,12 @@
       const o = api.nearest(t, api.enemies(u).filter((v) => v !== t && api.dist(v, t) < 42));
       if (o) { stat(api, o, 'poison', 3, 1.6 * u.ap, u); sparks(api, o.x, headY(o), '#7dff5a', 5); }
     }
-    if (tier >= 3) api.heal(u, u.maxhp * 0.3);
+    if (tier >= 3) api.mend(u, u, 0.3);
     api.S.play('slash');
   };
 
   AB.lemure_reform = (api, u, t, tier) => {
-    api.heal(u, u.maxhp * (tier >= 2 ? 0.5 : 0.4));
+    api.mend(u, u, tier >= 2 ? 0.5 : 0.4);
     sparks(api, u.x, u.y - 8, '#ff7a5a', 6); api.FX.ring(u.x, u.y, 9, '#c04a5e');
     if (tier >= 2) api.buff(u, 'armor', 20, 4);
     if (tier >= 3 && api.summon) { const s = api.summon(u, 'lemure', 1, u.x - u.face * 8, u.y + 6, { life: 20 }); if (s) api.FX.smoke(s.x, s.y - 4); }

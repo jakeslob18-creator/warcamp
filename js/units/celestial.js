@@ -1175,7 +1175,7 @@
     api.castTo(u, cx, cy - 130, '#fff2a0', { r: 10, lift: 8 }); C.beam(api, cx, cy, 160, cx, cy, 0, '#fff6c0', 5); api.FX.ring(cx, cy, r, '#ffe680'); C.burst(api, cx, cy, 6, '#fff2a0', 18, 70);
     api.text(cx, cy - 40, 'Sanctuary', '#fff2a0', 1.0); api.S.play('heal');
     for (const a of api.allies(u)) if (Math.hypot(a.x - cx, a.y - cy) < r + a.rad) {
-      const h0 = a.hp; C.heal(api, a, a.maxhp * pct * (u.ap || 1)); const got = Math.round(a.hp - Math.max(0, h0)); if (got > 0) api.text(a.x, a.y - lwChest(a) - 10, '+' + got, '#9aff8a', 0.95);
+      const h0 = a.hp; if (a.alive) api.mend(u, a, pct * (u.ap || 1)); const got = Math.round(a.hp - Math.max(0, h0)); if (got > 0) api.text(a.x, a.y - lwChest(a) - 10, '+' + got, '#9aff8a', 0.95);
       if (tier >= 2) api.buff(a, 'armor', LW.bless[tier - 1], LW.blessT[tier - 1], 'lw_sanctuary');
       if (tier >= 3) { a.burn = 0; a.burnDps = 0; const st = a.status; if (st) { st.poison = null; st.acid = null; st.frost = null; if (st.frozen > 0) { st.frozen = 0; a.stun = 0; } } }
       api.FX.sparkle(a.x, a.y - lwChest(a), '#ffe680', 6);

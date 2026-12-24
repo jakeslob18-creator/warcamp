@@ -179,7 +179,7 @@
     const v = api.nearest(u, foes(api, u));
     if (v) EC.pocket(api.B, u, 1, v.x, v.y, top(v));
     u.invis = T >= 3 ? 4 : 3; u.tgt = null; u.retarget = 0; api.FX.smoke(u.x, u.y - 6); api.FX.smoke(u.x + 3, u.y - 4);
-    if (T >= 2) api.heal(u, u.maxhp * 0.15);
+    if (T >= 2) api.mend(u, u, 0.15);
   };
   AB.econ_bonuspay = (api, u, t, T) => {
     const k = T >= 2 ? 1.35 : 1.25, d = T >= 2 ? 5 : 4;

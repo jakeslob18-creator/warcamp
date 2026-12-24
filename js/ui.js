@@ -143,7 +143,7 @@ G.unitInfo = (c, card, w, o = {}) => {
   // ability / description panel
   const ab = spell ? { name: 'Effect', desc: G.spellText ? G.spellText(def, tier) : def.desc } : def.ability;
   if (ab) {
-    const lines = wrapLines(c, ab.desc, w - 14, BZ), ups = !spell && ab.up ? ab.up.slice(0, tier - 1) : [];
+    const lines = wrapLines(c, spell || !G.abDesc ? ab.desc : G.abDesc(def, tier), w - 14, BZ), ups = !spell && ab.up ? ab.up.slice(0, tier - 1) : [];
     const upLines = ups.map((u) => wrapLines(c, u.replace(/^T(\d):\s*/, 'Tier $1: '), w - 22, UZ)), cast = spell ? wrapLines(c, 'Cast once per battle: tap it, then tap the field.', w - 14, NZ) : [];
     const nUp = upLines.reduce((a, l) => a + l.length, 0), hh = S(17) + lines.length * LB + nUp * UB + cast.length * NZ * 1.25 + 6;
     add(hh + 4, (x, yy) => { inset(c, x, yy, w, hh, 'rgba(154,208,255,0.35)');
@@ -256,7 +256,7 @@ function tipLines(c, info, w) {
   const st = G.tierStats(def, card.tier || 1);
   T(`ATK ${Math.round(st.atk)} · ARMOR ${G.armorLabel(st.armor)} · HP ${st.hp} · ×${st.count}`, '#ffe0b0', 10);
   T(`Team size ${G.costAt(def, card.tier || 1)} · ${def.hybrid ? 'Melee + Ranged' : def.ranged ? 'Ranged' : 'Melee'}${def.fly ? ' · Flies' : ''}${def.rogue ? ' · Stealth' : def.cls === 'assassin' ? ' · Backstab' : ''}${def.heavy ? ' · Heavy' : ''}`, '#b8d0ff', 9);
-  if (def.ability) { T(def.ability.name + ((card.tier || 1) > 1 ? ' ' + 'I'.repeat(card.tier) : ''), '#9ad0ff', 11); W(def.ability.desc, '#e8dcc0');
+  if (def.ability) { T(def.ability.name + ((card.tier || 1) > 1 ? ' ' + 'I'.repeat(card.tier) : ''), '#9ad0ff', 11); W(G.abDesc ? G.abDesc(def, card.tier || 1) : def.ability.desc, '#e8dcc0');
     if (def.ability.up) for (let k = 0; k < (card.tier || 1) - 1; k++) W(def.ability.up[k], '#9ad0ff', 9); }
   const ev = card.enemy ? null : G.evolveTarget(card);
   if (ev) {
@@ -744,7 +744,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.83', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.84', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -757,7 +757,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.83', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.84', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -909,7 +909,7 @@ G.PackScene = (kind, cards, o = {}) => {
       let packLine = null, packCol = '', pf = null, aside = false; const clear = pt > GONE; // (the lines and buttons under the row wait until the pack has dropped away)
       if (sel >= 0 && !done) {
         const cd = cards[sel], def = cdef(cd), ev = isR ? null : G.evolveTarget(cd);
-        const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. ${G.input.ptype && G.input.ptype !== 'mouse' ? 'Hold' : 'Right-click'} the card to preview it.` : def.ability ? `${def.ability.name}: ${def.ability.desc}` : def.desc || '';
+        const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. ${G.input.ptype && G.input.ptype !== 'mouse' ? 'Hold' : 'Right-click'} the card to preview it.` : def.ability ? `${def.ability.name}: ${G.abDesc ? G.abDesc(def, cd.tier || 1) : def.ability.desc}` : def.desc || '';
         packLine = line; packCol = ev ? '#ffd23a' : '#d8ecff';
         // Take sits right under the chosen card, like Buy in the shop
         const tcx = x0 + sel * (cw + gap) + cw / 2, tbw = Math.min(cw, 96), tby = 58 - UP + ch + 6;

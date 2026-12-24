@@ -1538,8 +1538,8 @@
     goblin_shamans: { name: 'Goblin Shamans', race: 'Goblins', cls: 'support', rarity: 'uncommon', count: 1, hp: 20, atk: 4, armor: 0,
       range: 105, speed: 28, aspd: 1.4, cost: 2, sprite: 'goblin_shaman', ranged: true, kite: true, proj: 'poison', dmgType: 'poison', projColor: '#7dff6a', weapon: 'staff', foot: [2, 'bare'], passive: 'gob_healer',
       tierNames: ['Goblin Shaman', 'Goblin Hexer', 'Goblin Witch-Doctor'],
-      ability: { id: 'gob_mend', mana: 45, name: 'Swamp Mend', desc: 'Brews a healing fog over the most wounded allies: heals 30% HP and cleanses poison, burns and acid.',
-        up: ['T2: Heals 40%, and the fog curses nearby enemies with poison.', 'T3: Heals 50%, then keeps mending 4% HP/s for 4s; the curse becomes a lingering plague.'] } },
+      ability: { id: 'gob_mend', mana: 45, name: 'Swamp Mend', desc: 'Brews a healing fog over the most wounded allies: heals 25% HP and cleanses poison, burns and acid.',
+        up: ['T2: Heals 32%, and the fog curses nearby enemies with poison.', 'T3: Heals 40%, then keeps mending 2% HP/s for 4s; the curse becomes a lingering plague.'] } },
     orc_shamans: { name: 'Orc Shaman', race: 'Orcs', cls: 'support', rarity: 'rare', count: 1, hp: 70, atk: 7, armor: 10,
       range: 100, speed: 26, aspd: 1.3, cost: 3, sprite: 'orc_shaman', ranged: true, kite: true, proj: 'bolt', projColor: '#7af0e0', weapon: 'staff', foot: [3, 'bare'], passive: 'gob_healer',
       tierNames: ['Orc Shaman', 'Orc Spirit-Talker', 'Orc Spirit-Caller'],
@@ -1649,13 +1649,13 @@
     for (let i = 0; i < n; i++) { const v = es[i % es.length]; api.shoot(u, v, { kind: 'weapon', dmg: AP(u) * 1.3, speed: 200 + i * 14, arc: 10, stun: T >= 2 ? 0.3 : 0, pierceLine: T >= 3 }); } };
 
   AB.orc_drums = (api, u, t, T) => { const r = T >= 3 ? 115 : 80;
-    for (const v of api.allies(u)) if (api.dist(u, v) < r) { api.buff(v, 'aspd', 1.3, 4); if (T >= 2) api.buff(v, 'atk', 1.2, 4); if (T >= 3) api.heal(v, v.maxhp * 0.1); }
+    for (const v of api.allies(u)) if (api.dist(u, v) < r) { api.buff(v, 'aspd', 1.3, 4); if (T >= 2) api.buff(v, 'atk', 1.2, 4); if (T >= 3) api.mend(u, v, 0.1); }
     api.FX.ring(u.x, u.y, r, '#e0c040'); api.FX.ring(u.x, u.y, r * 0.6, '#ff8a3a'); api.S.play('horn'); };
 
   AB.gob_phalanx = (api, u, t, T) => {
     api.buff(u, 'armor', 40, 4); if (T >= 2) api.buff(u, 'atk', 1.3, 4);
-    for (const v of api.allies(u)) if (v !== u && api.dist(u, v) < 52 && v.def.race === 'Goblins') { api.buff(v, 'armor', 15, 4); if (T >= 3) api.heal(v, v.maxhp * 0.15); }
-    if (T >= 3) api.heal(u, u.maxhp * 0.15);
+    for (const v of api.allies(u)) if (v !== u && api.dist(u, v) < 52 && v.def.race === 'Goblins') { api.buff(v, 'armor', 15, 4); if (T >= 3) api.mend(u, v, 0.15); }
+    if (T >= 3) api.mend(u, u, 0.15);
     api.FX.ring(u.x, u.y, 52, '#e0b040'); api.S.play('clank'); };
 
   AB.gob_maul = (api, u, t, T) => {
@@ -1683,10 +1683,10 @@
       if (u._hT <= 0) { u._hT = 0.5; let miss = 0, n = 0; for (const v of api.allies(u)) if (!v.gone && api.dist(u, v) < 150) { miss += hurt(v); n++; } u._hNeed = n ? miss / n : 0; }
       u.mana = Math.min(u.manaMax, u.mana + dt * (1 + 6 * (u._hNeed || 0))); } };
   AB.gob_mend = (api, u, t, T) => {
-    const r = T >= 3 ? 58 : T >= 2 ? 50 : 42, pct = T >= 3 ? 0.5 : T >= 2 ? 0.4 : 0.3, sp = healSpot(api, u, 150, r);
+    const r = T >= 3 ? 58 : T >= 2 ? 50 : 42, pct = T >= 3 ? 0.4 : T >= 2 ? 0.32 : 0.25, sp = healSpot(api, u, 150, r);
     api.castTo(u, sp.x, sp.y - 6, '#7dff6a', { r: 8 }); api.FX.ring(sp.x, sp.y, r, '#7dff6a'); api.FX.ring(sp.x, sp.y, r * 0.55, '#c8ffb0'); api.S.play('heal');
     for (let k = 0; k < 6; k++) api.FX.smoke(sp.x + (api.R() - 0.5) * r, sp.y + (api.R() - 0.5) * r * 0.5);
-    for (const v of api.allies(u)) if (!v.gone && Math.hypot(v.x - sp.x, v.y - sp.y) < r + v.rad) { api.heal(v, v.maxhp * pct); cleanse(v); if (T >= 3) api.buff(v, 'hot', 0.04, 4); }
+    for (const v of api.allies(u)) if (!v.gone && Math.hypot(v.x - sp.x, v.y - sp.y) < r + v.rad) { api.mend(u, v, pct); cleanse(v); if (T >= 3) api.mendOver(u, v, 0.02, 4); }
     if (T >= 2) { const e = foes(api, u).filter((v) => api.dist(u, v) < 170).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0];
       if (e) { plague(api, u, e.x, e.y, T >= 3 ? 46 : 34, T); api.FX.ring(e.x, e.y, T >= 3 ? 46 : 34, '#5ac83a'); } } };
   // the old Plague Hex stays registered for any saved card or enemy that still points at it
@@ -1695,15 +1695,15 @@
   AB.orc_spirits = (api, u, t, T) => {
     const r = T >= 3 ? 200 : 100, pct = T >= 2 ? 0.22 : 0.15; // v0.9.59: was 25 / 35 / 40% and 3% a second (72% of team fights won in his slot, the other supports about 60%)
     for (const v of api.allies(u)) if (!v.gone && api.dist(u, v) < r + v.rad) {
-      api.heal(v, v.maxhp * pct); api.buff(v, 'aspd', 1.35, 4);
+      api.mend(u, v, pct); api.buff(v, 'aspd', 1.35, 4);
       if (T >= 2) { api.buff(v, 'atk', 1.2, 4); api.buff(v, 'ls', 0.2, 4); }
-      if (T >= 3) api.buff(v, 'hot', 0.01, 5);
+      if (T >= 3) api.mendOver(u, v, 0.01, 5);
       if (v !== u) api.castBeam(u, v.x, v.y - v.spr.h * 0.5, '#7af0e0', 1); } api.castFlash(u, '#7af0e0', 10);
     api.FX.ring(u.x, u.y, Math.min(r, 120), '#7af0e0'); api.FX.ring(u.x, u.y, Math.min(r, 120) * 0.55, '#ff6a3a');
     api.text(u.x, u.y - u.spr.h - 10, 'BLOODLUST', '#ff8a5a', 0.9); api.S.play('horn'); };
 
   AB.gob_rally = (api, u, t, T) => {
-    for (const v of api.allies(u)) if (v.def.race === 'Goblins') { api.buff(v, 'aspd', 1.4, 5); api.buff(v, 'atk', 1.25, 5); if (T >= 2) api.heal(v, v.maxhp * 0.2); }
+    for (const v of api.allies(u)) if (v.def.race === 'Goblins') { api.buff(v, 'aspd', 1.4, 5); api.buff(v, 'atk', 1.25, 5); if (T >= 2) api.mend(u, v, 0.2); }
     api.castFlash(u, '#7dff6a', 10); api.FX.ring(u.x, u.y, 90, '#7dff6a'); api.S.play('roar');
     if (T >= 3) summonAround(api, u, 'goblin_minion', 2, 2); };
 

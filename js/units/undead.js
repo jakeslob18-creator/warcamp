@@ -1034,7 +1034,7 @@
     api.FX.blood(t.x, t.y, t.spr.h * 0.5, 8, Math.sign(t.x - u.x) || 1, t); api.S.play('splat');
   };
   AB.u_reassemble = (api, u, t, tier) => {
-    api.heal(u, u.maxhp * (tier >= 3 ? 0.6 : tier >= 2 ? 0.45 : 0.35));
+    api.mend(u, u, tier >= 3 ? 0.6 : tier >= 2 ? 0.45 : 0.35);
     if (tier >= 2) api.buff(u, 'armor', 20, 4);
     if (tier >= 3) api.buff(u, 'atk', 1.3, 4);
     parts(api, 10, u.x, u.y - u.spr.h * 0.5, BONE); api.S.play('clank');
@@ -1048,7 +1048,7 @@
   AB.u_miasma = (api, u, t, tier) => {
     const r = tier >= 2 ? 54 : 42, dur = tier >= 2 ? 5 : 4;
     for (const v of near(api, u, api.enemies(u), r)) { st(api, v, 'poison', dur, u.atk * (tier >= 2 ? 0.7 : 0.55) * (u.ap || 1), u); dmg(api, u, v, u.atk * 0.6, { type: 'poison', pierce: true }); }
-    if (tier >= 3) for (const v of near(api, u, api.allies(u), r)) if (v.def.race === 'Undead') api.heal(v, v.maxhp * 0.15);
+    if (tier >= 3) for (const v of near(api, u, api.allies(u), r)) if (v.def.race === 'Undead') api.mend(u, v, 0.15);
     api.FX.ring(u.x, u.y, r, '#7aff5a'); for (let i = 0; i < 6; i++) api.FX.smoke(u.x + (api.R() - 0.5) * r, u.y + (api.R() - 0.5) * r * 0.5);
     parts(api, 18, u.x, u.y, '#7aff5a', 0, 0, r * 1.6); api.S.play('sizzle');
   };

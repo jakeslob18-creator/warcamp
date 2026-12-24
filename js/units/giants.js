@@ -826,9 +826,9 @@
     if (tier >= 2) api.buff(u, 'armor', 15, 4); api.S.play('clank'); api.FX.ring(t.x, t.y, 10, '#cfd4dc');
   };
   AB.gi_reform = (api, u, t, tier) => {
-    api.heal(u, u.maxhp * (tier >= 3 ? 0.5 : tier >= 2 ? 0.4 : 0.3));
+    api.mend(u, u, tier >= 3 ? 0.5 : tier >= 2 ? 0.4 : 0.3);
     if (tier >= 2) api.buff(u, 'armor', 20, 4);
-    if (tier >= 3) for (const v of api.allies(u)) if (v !== u && api.dist(u, v) < 50) api.heal(v, v.maxhp * 0.15);
+    if (tier >= 3) for (const v of api.allies(u)) if (v !== u && api.dist(u, v) < 50) api.mend(u, v, 0.15);
     api.FX.ring(u.x, u.y, 18, '#c07a4a'); api.S.play('heal');
   };
   AB.gi_stone_slam = (api, u, t, tier) => {
@@ -868,7 +868,7 @@
     if (!t) return; const L = tier >= 2 ? 150 : 120, a = Math.atan2(t.y - u.y, t.x - u.x), ca = Math.cos(a), sa = Math.sin(a); api.castTo(u, u.x + ca * L * 0.8, u.y + sa * L * 0.8, '#9ad8ff', { r: 10, w: 5, lift: 10 }); // (flung out of its hand)
     const inLine = (v) => { const dx = v.x - u.x, dy = v.y - u.y, along = dx * ca + dy * sa, across = Math.abs(-dx * sa + dy * ca); return along > -6 && along < L && across < 20 + (v.rad || 4); };
     for (const v of api.enemies(u)) if (!api.flying(v) && inLine(v)) { api.damage(u, v, u.atk * u.ap * 1.2, { knock: 80 }); if (v.alive) { v.vx = (v.vx || 0) + ca * 90; v.vy = (v.vy || 0) + sa * 60; } if (tier >= 3) { st(api, v, 'frost', 3, 1, u); st(api, v, 'frost', 3, 1, u); } }
-    for (const v of api.allies(u)) if (inLine(v) || v === u) { api.heal(v, v.maxhp * (tier >= 2 ? 0.15 : 0.1)); v.burn = 0; }
+    for (const v of api.allies(u)) if (inLine(v) || v === u) { api.mend(u, v, tier >= 2 ? 0.15 : 0.1); v.burn = 0; }
     for (let s = 0; s < L; s += 14) api.FX.sparkle(u.x + ca * s, u.y + sa * s, '#9ad8ff', 3);
     api.S.play('swish');
   };

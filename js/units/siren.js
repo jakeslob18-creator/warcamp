@@ -22,7 +22,7 @@
         api.FX.ring(v.x, v.y, 30, '#8af0dc');
         if (B._waxed && v.team === 0) api.charm(v, 1, u); else if (idx(v) >= 4 || (v.card && v.card.boss) || v._deaf > B.time || own < 2) { api.text(v.x, top, 'RESISTED', '#e0d8f0', 0.9); if (!(idx(v) >= 4)) { api.buff(v, 'aspd', 0.75, 2.5); api.buff(v, 'spd', 0.6, 2.5); } }
         else { v._deaf = B.time + DEAF; api.charm(v, tier >= 2 ? 2.5 : 2, u); }
-        if (tier >= 3) for (const q of api.allies(u)) if (q.alive && q.def.id === 'siren' && api.dist(u, q) < 110) { api.heal(q, q.maxhp * 0.12); api.FX.sparkle(q.x, q.y - q.spr.h * 0.6, '#8af0dc', 5); } }
+        if (tier >= 3) for (const q of api.allies(u)) if (q.alive && q.def.id === 'siren' && api.dist(u, q) < 110) { api.mend(u, q, 0.12); api.FX.sparkle(q.x, q.y - q.spr.h * 0.6, '#8af0dc', 5); } }
       return fl.t < 1.2; });
   };
   if (typeof window !== 'undefined') window.addEventListener('load', () => { const F = G.FLAVOR && G.FLAVOR.u; if (F && !F.siren) F.siren = 'Lovely voice. Terrible navigation advice.'; });

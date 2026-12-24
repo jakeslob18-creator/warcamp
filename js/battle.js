@@ -447,6 +447,10 @@ G.Battle = function (cfg) {
     else if (mat === 'bone') FX.mote(x, u.y, z, R() < 0.5 ? '#d8d0bc' : '#a8a090', 0.5);
     else FX.drip(x, u.y, z, mat === 'ice' ? '#d8f0ff' : '#9a9288'); // meltwater, grit
   }
+  // healing by a share of someone's health, by a unit's ability: never more than G.HEAL_MAX (js/balance.js) on one body in one cast, so a huge tank is not mended by the hundred
+  const mendRoom = (u, v) => { const c = G.HEAL_MAX && G.HEAL_MAX[u.def.id]; if (!c || !(c[u.tier - 1] > 0)) return Infinity; return Math.max(0, c[u.tier - 1] * (u.ap || 1) - ((u._hm && u._hm.get(v)) || 0)); };
+  const mended = (u, v, a) => { if (!u._hm) u._hm = new Map(); u._hm.set(v, (u._hm.get(v) || 0) + a); return a; };
+  const mend = (u, v, pct) => heal(v, mended(u, v, Math.min(v.maxhp * pct, mendRoom(u, v)))), mendOver = (u, v, rate, t) => { const a = mended(u, v, Math.min(v.maxhp * rate * t, mendRoom(u, v))); if (a > 0.01) addBuff(v, { k: 'hot', v: a / t / v.maxhp, t, by: u }, 'ab:' + u.def.ability.id); }; // (over t seconds; what the cast has left)
   function heal(u, amt) { if (!u.alive) return; amt *= seared(u); const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt); statHeal(CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); if (u.hp > u.maxhp * 0.5) u.wounds.length = Math.min(u.wounds.length, 2); FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 6); }
   function knockDown(t) {
     t.poiseD = 0; t.grounded = 2.5; t.z = t.alt; t.alt = 0; t.vz = -20; t.channel = null; t.stun = 0.6; // down for a short while, then it takes off again
@@ -692,7 +696,7 @@ G.Battle = function (cfg) {
   function cast(u) { withCtx('a', u, () => castU(u)); }
   function castU(u) {
     const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0;
-    label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : '')); u._castV = B.time; // (a caster thrusts its staff or its hand out with it: js/eight.js poseOf)
+    label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : '')); u._castV = B.time; u._hm = null; // (a caster thrusts its staff or its hand out with it: js/eight.js poseOf)
     // one that strikes all around: the body draws back for it, and it goes off as the blow lands (a channel of a moment, on its feet)
     const look = aoeCast(u, ab.id, t); if (look) { if (t && t.alive) faceTo(u, t.x, 1); aoe(u, look, G.AOE.wind); if (look === 'spin') { u.spinFor = G.AOE.turn.spin; u.spinRate = 21; u.spinTrail = 1; }
       u.channel = { id: 'custom', t: 1, tick: 0, el: 0, foot: true, aoe: look, fn: (api, uu, dt, el) => { if (el < G.AOE.wind - 1e-6) return; uu.channel = null; aoeLand(uu, look); const nt = t && t.alive && !t.gone ? t : uu.tgt && uu.tgt.alive && !uu.tgt.gone ? uu.tgt : enemiesOf(uu).filter((v) => !v.gone).sort((a, b) => dist(uu, a) - dist(uu, b))[0] || t; /* (its target may have died while it drew back) */ castGo(uu, ab, nt, T2, T3, AP); } }; return; }
@@ -709,9 +713,9 @@ G.Battle = function (cfg) {
         if (T3) { for (const v of onLine(u, u.x, u.y, t.x, t.y, 40, 6)) if (v !== t) damage(u, v, AP * 1.5, { knock: 40 }); FX.dust(u.x, u.y, 6); }
         break;
       }
-      case 'snack': heal(u, u.maxhp * (T2 ? 0.6 : 0.5)); if (T2) u.burn = 0; FX.text(u.x, u.y - 22, 'nom', '#e8c860', 0.8);
-        if (T3) for (const v of alliesOf(u)) if (v !== u && dist(u, v) < 45) heal(v, v.maxhp * 0.3); break;
-      case 'warcry': for (const v of alliesOf(u)) if (dist(u, v) < 70) { addBuff(v, { k: 'atk', v: 1.5, t: 4 }, 'warcry'); if (T2) addBuff(v, { k: 'armor', v: 15, t: 4 }, 'warcry'); if (T3) heal(v, v.maxhp * 0.15); }
+      case 'snack': mend(u, u, T2 ? 0.6 : 0.5); if (T2) u.burn = 0; FX.text(u.x, u.y - 22, 'nom', '#e8c860', 0.8);
+        if (T3) for (const v of alliesOf(u)) if (v !== u && dist(u, v) < 45) mend(u, v, 0.3); break;
+      case 'warcry': for (const v of alliesOf(u)) if (dist(u, v) < 70) { addBuff(v, { k: 'atk', v: 1.5, t: 4 }, 'warcry'); if (T2) addBuff(v, { k: 'armor', v: 15, t: 4 }, 'warcry'); if (T3) mend(u, v, 0.15); }
         FX.ring(u.x, u.y, 70, '#ff6a3a'); S.play('roar'); break;
       case 'shieldwall': addBuff(u, { k: 'armor', v: T2 ? 45 : 35, t: T2 ? 5 : 4 }, 'shieldwall'); FX.ring(u.x, u.y, 10, '#6ab0ff'); S.play('clank');
         if (T3) { for (const v of alliesOf(u)) if (v !== u && dist(u, v) < 45) addBuff(v, { k: 'armor', v: 25, t: 4 }, 'shieldwall'); FX.ring(u.x, u.y, 45, '#6ab0ff'); } break;
@@ -719,12 +723,12 @@ G.Battle = function (cfg) {
       case 'volley': { const es = enemiesOf(u).filter((v) => dist(v, t) < 70 && !(v.invis > 0)), n = T3 ? 9 : T2 ? 6 : 4;
         for (let i = 0; i < n; i++) { const v = es[(R() * es.length) | 0] || t; shoot(u, v, { kind: 'arrow', dmg: AP, speed: 240 + (i % 4) * 20 }); } break; }
       case 'vanish': u.invis = T2 ? 4 : 3; u.tgt = null; u.retarget = 0; FX.smoke(u.x, u.y - 6); FX.smoke(u.x + 3, u.y - 4);
-        if (T2) heal(u, u.maxhp * 0.2); if (T3) u.backBonus = 1; break;
+        if (T2) mend(u, u, 0.2); if (T3) u.backBonus = 1; break;
       case 'whirlwind': u.channel = { id: 'spin', t: T2 ? 1.6 : 1.2, tick: 0 }; break;
       case 'pounce': { const es = enemiesOf(u).filter((v) => dist(u, v) < 140 && !flying(v) && !(v.invis > 0)).sort((a, b) => a.hp - b.hp); const v = es[0] || t;
         if (!flying(v)) { leap(u, v, (T2 ? 2.5 : 2) * u.ap); u.pounceChain = T3 ? 1 : 0; } break; }
       case 'fireball': shoot(u, t, { kind: 'fireball', dmg: AP * (T2 ? 3.5 : 3), aoe: T2 ? 34 : 26, ignite: 1, split: T3, speed: 170, aim: { x: t.x, y: t.y }, arc: 10 }); break;
-      case 'regen': heal(u, u.maxhp * (T2 ? 0.45 : 0.35)); u.wounds.length = 0; if (T3) u.buffs.push({ k: 'hot', v: 0.05, t: 5 }); break;
+      case 'regen': mend(u, u, T2 && !T3 ? 0.45 : 0.35); u.wounds.length = 0; if (T3) mendOver(u, u, 0.05, 5); break;
       case 'firebreath': u.channel = { id: 'breath', t: T3 ? 4 : 3.2, tick: 0 }; u.grounded = 0; S.play('roar'); S.play('whoosh'); break;
       case 'chain': {
         const c0 = G.Cast.pt(u, B); let cur = t, hit = new Set(), pts = [[c0.x, c0.y - c0.z]], dmg = AP * 2.2; const n = T3 ? 9 : T2 ? 7 : 5;
@@ -1831,7 +1835,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     sweepKindOf: (u) => sweepKind(u), // (which swarm sweep a unit would use: slash / swipe / slam / tail / spin, or null)
     aoe: (u, k, hit, after) => aoe(u, k, hit, after), aoeLand: (u, k, after) => aoeLand(u, k, after), aoeHold: (u, k) => aoeHold(u, k), // how a blow that hits all around is shown: it lands `hit` seconds from now / now / goes on and on (called every step)
     damage: (src, t, amt, o) => damage(src, t, amt, o || {}),
-    heal: (u, amt) => heal(u, amt),
+    heal: (u, amt) => heal(u, amt), mend, mendOver, mendRoom, // (mend(healer, who, share): capped by G.HEAL_MAX)
     status: applyStatus,
     shoot: (u, t, o) => shoot(u, t, Object.assign({ kind: 'bolt', dmg: u ? u.atk : 5 }, o || {})),
     explode: (x, y, r, dmg, src, o) => explode(x, y, r, dmg, src, o || {}),

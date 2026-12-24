@@ -1034,6 +1034,11 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - The "Start a new run?" warning is as it was before the save slots: two buttons (Keep my run, Delete & start new) and the old text. To keep a run and start another, pick another save at the bottom right first.
 - Legendary beast dens: 3.1 / 4.7 / 7% of dens by world (was 2 / 3 / 4.5%), which is about one on all the maps of a run together.
 
+## v0.9.84
+- Healing by a share of health has a ceiling: a unit of rare rarity or below whose ability heals a percentage can heal only so much on one body per cast (G.HEAL_MAX in js/balance.js, by tier; what mends over time counts in full). The ability's text says the number. Bodies of its own rarity still get about the whole share; a huge legendary no longer gets hundreds.
+- Goblin Shaman: heals 25 / 32 / 40% (was 30 / 40 / 50%), Tier 3 then 2% a second for 4s (was 4%), at most 18 / 30 / 48 health each.
+- Forest Troll Tier 3 heals 35% at once as its text says (it healed 45%), then 5% a second.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
