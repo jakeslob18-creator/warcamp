@@ -1039,6 +1039,10 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - Goblin Shaman: heals 25 / 32 / 40% (was 30 / 40 / 50%), Tier 3 then 2% a second for 4s (was 4%), at most 18 / 30 / 48 health each.
 - Forest Troll Tier 3 heals 35% at once as its text says (it healed 45%), then 5% a second.
 
+## v0.9.85
+- The ceilings on percentage healing are twice as high (Goblin Shaman 36 / 60 / 96 health each per cast, Cleric 56 / 96 / 160, Orc Shaman 56 / 92 / 148, Lifebinder 68 / 108 / 176 and so on): ordinary units get their whole share, only huge ones meet the ceiling.
+- A unit that mends only itself mentions its ceiling only where it could ever reach it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

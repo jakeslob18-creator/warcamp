@@ -404,16 +404,17 @@
   // ===== v0.9.81: the final bosses hit a quarter harder, in both forms (everything they do goes by their attack; user, 23 Dec) =====
   G.FINAL_DMG = 1.25; for (const id of ['miasmar', 'miasmar_unmasked', 'vharzul', 'vharzul_reforged', 'chain_queen', 'chain_queen2', 'omvara', 'omvara_unbound']) if (G.UNITS[id]) G.UNITS[id].atk = Math.round(G.UNITS[id].atk * G.FINAL_DMG * 10) / 10;
   // ===== v0.9.84: the most a unit of rare rarity or below can heal on ONE body in ONE cast, when its ability heals a share of someone's health (user, 23 Dec: such shares
-  // are far too strong on tanks of many hundred health). By tier 1 / 2 / 3; 0: it heals nothing at that tier. A body of its own rarity still gets nearly the whole share.
+  // are far too strong on tanks of many hundred health). By tier 1 / 2 / 3; 0: it heals nothing at that tier. v0.9.85 (user, 24 Dec): twice what it was at first, 36 / 60 / 96 for the Goblin Shaman, so that only the really big ones meet it.
   // js/battle.js mend / mendOver hold everyone to it (what mends over time counts in full), and the ability's text says it (G.abDesc). =====
   G.HEAL_MAX = {
     // healers of others
-    goblin_shamans: [18, 30, 48], human_cleric: [28, 48, 80], sunpetal: [26, 42, 68], human_druid: [12, 20, 32], plague_bearer: [0, 0, 32], hobgoblins: [0, 0, 24], orc_drummers: [0, 0, 18], orc_grunts: [0, 0, 20],
-    orc_shamans: [28, 46, 74], goblin_chieftain: [0, 36, 58], elven_lifebinder: [34, 54, 88], water_elemental: [24, 40, 64], lightwarden: [28, 46, 74], orc_warchief: [0, 0, 50], elf_druid: [0, 26, 44], merfolk_tidecaller: [0, 0, 44], siren: [0, 0, 36],
+    goblin_shamans: [36, 60, 96], human_cleric: [56, 96, 160], sunpetal: [52, 84, 136], human_druid: [24, 40, 64], plague_bearer: [0, 0, 64], hobgoblins: [0, 0, 48], orc_drummers: [0, 0, 36], orc_grunts: [0, 0, 40],
+    orc_shamans: [56, 92, 148], goblin_chieftain: [0, 72, 116], elven_lifebinder: [68, 108, 176], water_elemental: [48, 80, 128], lightwarden: [56, 92, 148], orc_warchief: [0, 0, 100], elf_druid: [0, 52, 88], merfolk_tidecaller: [0, 0, 88], siren: [0, 0, 72],
     // those who mend themselves (hobbits and the Clay Golem share at Tier 3)
-    hobbits: [8, 14, 24], skeletons: [6, 11, 20], lemure: [8, 15, 24], imp: [0, 0, 8], sproutlings: [8, 14, 22], glade_sentinels: [5, 9, 15], goblin_sneaks: [0, 6, 10], goblin_pickpockets: [0, 5, 8], brown_bear: [0, 0, 48], druid_bear: [0, 0, 36],
-    clay_golem: [25, 46, 85], forest_troll: [46, 90, 160], elf_shadowblade: [0, 20, 32],
+    hobbits: [16, 28, 48], skeletons: [12, 22, 40], lemure: [16, 30, 48], imp: [0, 0, 16], sproutlings: [16, 28, 44], glade_sentinels: [10, 18, 30], goblin_sneaks: [0, 12, 20], goblin_pickpockets: [0, 10, 16], brown_bear: [0, 0, 96], druid_bear: [0, 0, 72],
+    clay_golem: [50, 92, 170], forest_troll: [92, 180, 320], elf_shadowblade: [0, 40, 64],
   };
   const HEALS_MANY = new Set(['goblin_shamans', 'human_druid', 'plague_bearer', 'hobgoblins', 'orc_drummers', 'orc_grunts', 'orc_shamans', 'goblin_chieftain', 'elven_lifebinder', 'water_elemental', 'lightwarden', 'orc_warchief', 'elf_druid', 'merfolk_tidecaller', 'siren']);
-  G.abDesc = (def, tier = 1) => { const m = G.HEAL_MAX[def.id], v = m && m[tier - 1], many = HEALS_MANY.has(def.id) || (tier >= 3 && (def.id === 'human_cleric' || def.id === 'hobbits' || def.id === 'clay_golem')) || (tier >= 2 && def.id === 'sunpetal'); return def.ability.desc + (v ? ` Heals at most ${v} health${many ? ' each' : ''} per cast.` : ''); };
+  // (one that heals only itself and could never reach its ceiling does not mention it)
+  G.abDesc = (def, tier = 1) => { const m = G.HEAL_MAX[def.id], v = m && m[tier - 1], many = HEALS_MANY.has(def.id) || (tier >= 3 && (def.id === 'human_cleric' || def.id === 'hobbits' || def.id === 'clay_golem')) || (tier >= 2 && def.id === 'sunpetal'); return def.ability.desc + (v && (many || v < G.tierStats(def, tier).hp) ? ` Heals at most ${v} health${many ? ' each' : ''} per cast.` : ''); };
 })();
