@@ -980,6 +980,9 @@ Ten events have new pictures in the style of the old goblin and his coin. The kr
 ## v0.9.73
 Vharzul holds his hammer in both fists like the Colossus, and rests on it before the battle. The bosses that end a world no longer always guard a Prismatic gem: they hold a gem far more often than others do, and finer ones on average.
 
+## v0.9.74
+Two new legendaries: the Primordial, an elemental as big as the Colossus that wields fire, water, earth and air, and the Fourfist, a four-armed giant ape that hurls rocks and logs from every hand at once.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
