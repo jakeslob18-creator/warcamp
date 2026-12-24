@@ -622,9 +622,20 @@
       parts(B, { k: 'p', x: mx + u.face * 2, y: u.y, z: mz, vx: 0, vy: 0, vz: 0, life: 0.08, c: '#fff0a0', s: 3, g: 0, fade: 1 });
       api.S.play('boom'); }
     u._pa = u.atkT; } };
+  // With nobody in its reach an arm feels for the cannonballs in the rack beside it, takes one in its tip and hurls it at whoever is out there; a rack holds what it holds
+  G.KRAKEN_SHOT = { wait: 1, reach: 84, range: 360, take: 0.14, aim: 0.55, every: 4.2, dmg: 0.9, chance: 0.65 };
   // a tentacle stays rooted where it rose over the rail, swaying and coiling while it waits
   G.PASSIVES.tentacle = {
     onTick: (api, u, dt) => { u.anim = (u.anim || 0) + dt * 2.4; u._mvHold = 0.2; u.vx = 0; u.vy = 0; },
+    onAct: (api, u, dt) => { const B = api.B, T = B.T, K = G.KRAKEN_SHOT, S = u._shot; if (!T || !T.racks || !u.rail) return false; u._shotCd = Math.max(0, (u._shotCd == null ? api.R() * 1.6 : u._shotCd) - dt);
+      const foes = api.enemies(u).filter((v) => v.alive && !v.gone && !v.held && !v.swallowed && !(v.invis > 0));
+      if (!S) { if (u.throwA || u.pend || u.channel || foes.some((v) => api.dist(u, v) < u.range + u.rad + v.rad + 6 && api.reachUp(u, v))) { u._far = 0; return false; }
+        if ((u._far = (u._far || 0) + dt) < K.wait || u._shotCd > 0 || !foes.length) return false; const r = T.racks.filter((q) => q.left > 0 && q.rail === u.rail && Math.abs(q.x - u.x) < K.reach).sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x))[0]; if (!r) return false;
+        u._shot = { t: 0, r }; u.face = Math.sign(r.x - u.x) || -1; u.swing = 0.25; u.swingKind = 'melee'; return true; } // (it comes down on the rack)
+      S.t += dt; if (S.t < K.aim * 0.7) u.face = Math.sign(S.r.x - u.x) || u.face; if (!S.got && S.t >= K.take) { S.got = true; if (S.r.left < 1) { u._shot = null; return false; } S.r.left--; u._tipBall = T.ball; api.S.play('clank'); // (drawn in the arm's own tip: js/fx.js heldRock)
+        }
+      if (S.t < K.aim) return true; u._shot = null; u._shotCd = K.every; const near = foes.sort((a, b) => api.dist(u, a) - api.dist(u, b)).slice(0, 3), v = near[(api.R() * near.length) | 0]; if (!v) { u._tipBall = null; return false; }
+      api.throwAct(u, v, { kind: 'boulder', img: T.ball, dmg: u.atk * K.dmg, chance: K.chance, poise: u.atk * 1.4, speed: 210, arc: 22, knock: 40 }, { style: 'head', any: true, range: K.range, onRelease: () => { u._tipBall = null; } }); return true; },
     // a severed arm doesn't lie on the deck: it spasms, spurts ink and slithers back over the rail into the sea
     onDeath: (api, u) => {
       const B = api.B, T = B.T, f = u.spr.atk[0], x = u.x, y = u.y, far = u.rail !== 'near', d = { t: 0, T: 0.9 }, face = u.face || -1;

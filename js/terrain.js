@@ -388,12 +388,13 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // the ground plane (the same squash as the blast rings), so they read as circles, not 4px blocks. A ring of scorch
   // and a lip of thrown-up soil surround the bowl. Cells are only retyped where the mark covers them completely.
   const CRATER_Y = 0.6, RANK = [0, 1, 3, 2];
-  T.crater = (x, y, r) => {
+  // char: only a black mark, burnt into the ground with a ragged edge (where lightning has struck): no bowl, no soil thrown up, nothing uprooted
+  T.crater = (x, y, r, char) => {
     const ry = r * CRATER_Y, x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(W - 1, Math.ceil(x + r)), y0 = Math.max(0, Math.floor(y - ry)), y1 = Math.min(H - 1, Math.ceil(y + ry)), hit = new Set();
     for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
-      const dx = (px + 0.5 - x) / r, dy = (py + 0.5 - y) / ry, d = Math.sqrt(dx * dx + dy * dy); if (d > 1) continue;
+      const dx = (px + 0.5 - x) / r, dy = (py + 0.5 - y) / ry, d = Math.sqrt(dx * dx + dy * dy); if (d > (char ? 0.72 + 0.28 * Math.abs(Math.sin(Math.atan2(dy, dx) * 3.5 + x * 1.7) * Math.cos(Math.atan2(dy, dx) * 2 + y)) : 1)) continue;
       const i = idx(px, py); if (i < 0 || type[i] === WATER) continue;
-      const p = py * W + px, v = d < 0.7 ? 2 : d < 0.82 ? 3 : 1; if (RANK[v] > RANK[pc[p]]) pc[p] = v; hit.add(i);
+      const p = py * W + px, v = char ? 1 : d < 0.7 ? 2 : d < 0.82 ? 3 : 1; if (RANK[v] > RANK[pc[p]]) pc[p] = v; hit.add(i);
     }
     for (const i of hit) {
       if (fire[i]) { fire[i] = 0; burning.delete(i); }
@@ -402,7 +403,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       if (all) { type[i] = bowl ? CRATER : BURNT; fuel[i] = 0; } // fully inside: the cell itself is spent ground
       paintCell(i);
     }
-    T.decor = T.decor.filter((o) => Math.hypot(o.x - x, o.y - y) > r);
+    if (char) return; T.decor = T.decor.filter((o) => Math.hypot(o.x - x, o.y - y) > r);
     for (const t of T.trees) if (!t.fallen && Math.hypot(t.x - x, t.y - y) < r + 6) knockTree(t);
   };
   T.scorch = (x, y, r) => each(x, y, r, (i, d) => { if (d < 0.8 && type[i] !== WATER) { type[i] = BURNT; fuel[i] = 0; paintCell(i); } });

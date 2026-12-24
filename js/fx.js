@@ -671,7 +671,7 @@ G.weaponImg0 = (S) => {
   return (S._wimg = { c: cv, cx: mx - x0, cy: my - y0, axis: ax, len: Math.max(cw, ch) }); };
 G.POLE_RE = /spear|lance|pike|pitchfork|trident|javelin|halberd|glaive|harpoon/;
 // a rock held in the hand / jaws while winding up (drawn in the unit's own transformed space, facing right)
-G.heldRock = (c, u, f) => { const A = u.throwA; if (!A || A.done || A.style === 'arm') return;
+G.heldRock = (c, u, f) => { const A = u.throwA; if (u._tipBall && f.face) { const x = f.face.x - f.ax, y = f.face.y - f.ay, im = u._tipBall; c.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height / 2)); return [x, y]; } /* (curled up in the very tip of a kraken's arm: js/units/sea.js) */ if (!A || A.done || A.style === 'arm') return;
   const lump = (u.heavy || u.big) && G.Hold ? G.Hold.lump(u) : null, r = lump ? lump.height / 2 : Math.max(2, Math.min(3.6, (u.rad || 6) * 0.3)); let x, y;
   if (A.t < A.T1 * 0.4 && (A.style === 'scoop' || lump)) { x = (u.rad || 6) * 0.7 + (A.style === 'head' && f.face ? Math.max(0, f.face.x - f.ax - (u.rad || 6) * 0.4) : 0); y = -r; if (A.t < A.T1 * 0.15) return; } // on the ground in front, then up it comes
   else if (f.grip && f.grip.R) [x, y] = f.grip.R; // (where it says its hand, jaws or trunk have it: js/props.js)
@@ -1075,7 +1075,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2);
         if (p.kind === 'frost') { ctx.fillStyle = '#e8f8ff'; ctx.fillRect(x - r - 1, y, 1, 1); ctx.fillRect(x + r, y - 1, 1, 1); }
         break; }
-      case 'lightning': { const col = p.color || '#9ad0ff'; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 5, y - 2); ctx.lineTo(x - 1, y + 1); ctx.lineTo(x + 1, y - 2); ctx.lineTo(x + 5, y + 1); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2); break; }
+      case 'lightning': { if (p.src && p.src._sf && G.StormThrow) { G.StormThrow.dart(ctx, p, x, y, B.time, held); break; } const col = p.color || '#9ad0ff'; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 5, y - 2); ctx.lineTo(x - 1, y + 1); ctx.lineTo(x + 1, y - 2); ctx.lineTo(x + 5, y + 1); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2); break; }
       case 'chain': { const col = p.color || '#b0b0b8', sx = p.src ? p.src.x : p.sx, sy = p.src ? p.src.y - (p.src.alt || 0) - p.src.spr.h * 0.6 : p.sy - p.sz; ctx.strokeStyle = '#3a3036'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(x, y); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([2, 1]); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = col; ctx.fillRect(x - 2, y - 2, 4, 4); break; }
       default: { const s = p.kind === 'meteor' ? 9 : p.kind === 'fireball' ? 5 : 2; ctx.fillStyle = '#ff5a14'; ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe080'; ctx.beginPath(); ctx.arc(x, y, s * 0.5, 0, 7); ctx.fill(); }
     }
@@ -1094,7 +1094,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = b.col; ctx.lineWidth = b.w * 2.4; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
     ctx.globalAlpha = k; ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, b.w * 0.35); ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.globalAlpha = 1; }
-  for (const b of B.bolts) { if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) b.pts[0] = [q.x, q.y - q.z]; } for (const [w, c] of [[3, b.col || '#6a8aff'], [1, '#fff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); b.pts.forEach(([x, y], i) => { const jx = i && i < b.pts.length - 1 ? (Math.random() - 0.5) * 6 : 0; i ? ctx.lineTo(x + jx, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
+  for (const b of B.bolts) { if (b.hid && B.time < b.hid) continue; /* (another way of drawing it: a thrown bolt, js/eight/beasts.js G.StormThrow) */ if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) b.pts[0] = [q.x, q.y - q.z]; } for (const [w, c] of [[3, b.col || '#6a8aff'], [1, '#fff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); b.pts.forEach(([x, y], i) => { const jx = i && i < b.pts.length - 1 ? (Math.random() - 0.5) * 6 : 0; i ? ctx.lineTo(x + jx, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
   // bars
   // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
   // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
@@ -1289,14 +1289,14 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const lean = E1 ? () => { const V = E1.V; c.save(); c.transform(Math.max(0.25, V.c), 0.5 * V.s, 0, 1, 0, 0); } : () => c.save();
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'back'); // its catch, in (behind) the jaws
     // what it has in its hands (js/props.js): in whole pixels, where the hands of this very picture are; first what lies behind the body
-    let HD = null, HO = null, PY = null; if ((u.lift || u.club || u.throwA || u.grab) && G.Props) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, dx = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, dy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, ox = sg * (x - u.x) + dx, cs = Math.cos(pR), sn = Math.sin(pR), oy = y + sinkPx - u.y + dy;
+    let HD = null, HO = null, PY = null; if ((u.lift || u.club || u.throwA || u.grab || u._tipBall) && G.Props) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, dx = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, dy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, ox = sg * (x - u.x) + dx, cs = Math.cos(pR), sn = Math.sin(pR), oy = y + sinkPx - u.y + dy;
       HO = { V: E ? E.V : { n: 'e', c: 1, s: 0 }, sg, T0, time: B.time, rot: pR, ox, oy, wx: sg * ox, pt: (px, py) => { const a = px * pX, b = py * pY; return [a * cs - b * sn, a * sn + b * cs]; } }; HD = G.Props.held(u, b8, HO); if (HD) HD(c, 0, null); if (u.grab) { PY = G.Props.prey(u, b8, HO, time); if (PY) PY(c, 0, null); } }
     const pic = G.Wounds && G.Wounds.geo(bf0.c) ? bf0.c : b8.c, sv = u._sv || (u._sv = { c: null, sg: 1 }); sv.c = pic; sv.sg = (E ? E.sx : vf) < 0 ? -1 : 1; // (the picture it is seen in: js/wounds.js)
     const WG = u.stuckW && G.Wounds && G.Wounds.geo(pic), wl = u.stuckW ? (WG ? u.stuckW.filter((w) => !w.at) : u.stuckW) : null, sk = wl && wl.length ? stuckView(u, f, E, E1, LV ? LV.bare : bf0) : null; if (sk) { sk.list = wl; G.drawStuck(c, u, sk, 0); } // weapons stuck in it, on the side turned from you: behind the body, only what sticks out past it shows
     put(body); if (u.elder && u.alive) G.elderCrown(c, u, bf1, X0, Y0, time);
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
     if (u.grab && u.grab.jaws && inJaws(u.grab.v)) { if (E1 && E1.f.face) drawPrey(c, u, E1.f, () => put(body), time); else if (f.face) { lean(); drawPrey(c, u, f, () => put(body), time); c.restore(); } }
-    if (u.throwA && !HD) { const q = G.heldRock(c, u, b8); if (q && HO) { const w = HO.pt(q[0], q[1]); u._hC = [HO.sg * (w[0] + HO.ox), w[1] + HO.oy]; u._hAt = B.time; } } // a rock in the fist / jaws while winding up
+    if ((u.throwA || u._tipBall) && !HD) { const q = G.heldRock(c, u, b8); if (q && HO) { const w = HO.pt(q[0], q[1]); u._hC = [HO.sg * (w[0] + HO.ox), w[1] + HO.oy]; u._hAt = B.time; } } // a rock in the fist / jaws while winding up
     if (M && M.rollS != null) { const ga = c.globalAlpha; // a death roll (js/motion.js): a faint flipped twin fills the squashed body; the pale belly / dark back show at the quarter turns
       if (M.mirY > 0.02) { c.save(); c.translate(0, -M.hc); c.scale(1, -1); c.translate(0, M.hc); c.globalAlpha = ga * M.mirY; c.drawImage(body, X0, Y0); c.restore(); }
       const k = Math.abs(M.rollS); if (k > 0.05) { c.globalAlpha = ga * k * 0.42; c.drawImage(G.tintOf(f.c, M.rollS > 0 ? '#e6dcb0' : '#26301e'), -Math.round(f.ax), -Math.round(f.ay)); }

@@ -1079,6 +1079,9 @@ Travel maps drawn for their land: 2-x is a cave system cut into rock, 3-x three 
 ## v0.9.93
 Pack openings: the pack holds exactly the cards you get, large, and each one is pulled out of the stack until it is empty. Skip clear of your cards. A chest shows a gem only when there is one. Big giants can take small flyers out of the air. Nobody runs after a weapon they can't reach any more. Trees in front stay in front. An event never takes your last fighter. Relic packs $15 in 1-1. Short Fuse. Yeti's head steady.
 
+## v0.9.94
+The Sirens' conch turns a random enemy unit to your side for the first 4 seconds, and theirs turns one of yours. The Thunderstone's cloud gathers just before it strikes, jolts those close by, burns the grass and leaves a black mark. Kraken arms hurl cannonballs from the racks. The Stormhoof throws his lightning with one hand. Pack openings look as before, with the exact number of cards. Coin Baron pays $6/$8/$10. Snik keeps his scarf on in the ice grotto.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

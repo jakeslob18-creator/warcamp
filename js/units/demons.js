@@ -1628,7 +1628,7 @@
   };
 
   // --- Stormhoof: sparks that shock; a straight bolt at range, a charged tail spin up close ---
-  PS.stormhoof = { onHit(api, u, t) { if (!u.meleeMode && Math.random() < 0.3) stat(api, t, 'shock', 0.4, 0, u); } }; // its thrown sparks can shock (its tail just cuts)
+  PS.stormhoof = { onTick(api, u, dt) { if (G.StormThrow) G.StormThrow.tick(api, u, dt); }, /* (for the eye only: js/eight/beasts.js) */ onHit(api, u, t) { if (!u.meleeMode && Math.random() < 0.3) stat(api, t, 'shock', 0.4, 0, u); } }; // its thrown sparks can shock (its tail just cuts)
   AB.storm_lash = (api, u, t, tier) => {
     const near = api.enemies(u).filter((v) => !api.flying(v) && api.dist(u, v) < 34 + v.rad);
     if (u.meleeMode || near.length) { // charged tail spin
@@ -1645,14 +1645,13 @@
     const L = 210, ang = Math.atan2(tg.y - u.y, tg.x - u.x), ex = u.x + Math.cos(ang) * L, ey = u.y + Math.sin(ang) * L, hx = u.x + u.face * 8, hy = midY(u) - 4;
     const ux = Math.cos(ang), uy = Math.sin(ang), hit = [];
     for (const v of api.enemies(u)) { if (v.invis > 0 && v !== tg) continue; const px = v.x - u.x, py = v.y - u.y, s = px * ux + py * uy; if (s < 0 || s > L) continue; if (Math.abs(px * uy - py * ux) < 9 + v.rad) hit.push(v); }
-    // the bolt: a long jagged line along the ground at chest height, thick and bright
-    const segs = 5, end = [ex, ey - (u.spr ? u.spr.h * 0.45 : 10)];
-    for (let k = 0; k < 2; k++) api.FX.bolt(hx, hy, end[0], end[1], k ? '#e8f8ff' : '#9ad8ff'); void segs;
-    api.FX.beam(hx, hy, end[0], end[1], '#9ad8ff', 2); api.S.play('zap');
-    for (const v of hit) { api.damage(u, v, AP(u) * (tier >= 2 ? 1.05 : 0.8), { type: 'lightning', noStatus: true }); stat(api, v, 'shock', 0.4, 0, u); api.FX.ring(v.x, v.y, 10, '#9ad8ff'); }
+    // the bolt: hurled out of his hand and gone through them all in less than a tenth of a second (js/eight/beasts.js G.StormThrow draws it; the arc along its way only scorches the ground)
+    const end = [ex, ey - (u.spr ? u.spr.h * 0.45 : 10)], B = api.B, n0 = B.bolts.length, thr = G.StormThrow && G.StormThrow.hurl(api, u, end, tg, hit, [ux, uy, L], tier);
+    for (let k = 0; k < 2; k++) api.FX.bolt(hx, hy, end[0], end[1], k ? '#e8f8ff' : '#9ad8ff'); if (thr) for (const b of B.bolts.slice(n0)) b.hid = 1e9; api.S.play('zap');
+    for (const v of hit) { api.damage(u, v, AP(u) * (tier >= 2 ? 1.05 : 0.8), { type: 'lightning', noStatus: true }); stat(api, v, 'shock', 0.4, 0, u); }
     if (tier >= 3) { // it forks
       const from = hit.length ? hit[hit.length - 1] : tg, others = api.enemies(u).filter((v) => !hit.includes(v) && v.alive && !(v.invis > 0)).sort((a, b) => api.dist(from, a) - api.dist(from, b)).slice(0, 2);
-      for (const v of others) { api.FX.bolt(from.x, midY(from), v.x, midY(v), '#c8ecff'); api.damage(u, v, AP(u) * 1.1, { type: 'lightning', noStatus: true }); stat(api, v, 'shock', 0.4, 0, u); }
+      for (const v of others) { const n1 = B.bolts.length; api.FX.bolt(from.x, midY(from), v.x, midY(v), '#c8ecff'); if (thr) for (const b of B.bolts.slice(n1)) b.hid = thr(from, v); api.damage(u, v, AP(u) * 1.1, { type: 'lightning', noStatus: true }); stat(api, v, 'shock', 0.4, 0, u); }
     }
   };
 

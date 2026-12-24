@@ -153,7 +153,7 @@ G.RELICS = {
   barkchips:   { name: 'Ironbark Shavings', grade: 'lesser', desc: 'All your units +6 armor.', icon: 'x_bark' },
   ironskin:    { name: 'Ironbark Salve', grade: 'greater', from: 'barkchips', desc: 'All your units +12 armor.', icon: 'salve' },
   chalice:     { name: 'Blood Chalice', desc: 'Your units heal for 7% of the damage they deal.', icon: 'x_chalice' },
-  thunderstone:{ name: 'Thunderstone', desc: 'A small storm cloud hangs over your enemies and strikes one of them every 6s. Its lightning grows with every stage.', icon: 'x_thunder' },
+  thunderstone:{ name: 'Thunderstone', desc: 'Every 6s a small storm gathers over an enemy and strikes: lightning for it, a lighter jolt for those close by, and fire on dry ground. It grows with every stage.', icon: 'x_thunder' },
   feather:     { name: 'Ember Feather', desc: 'Once per battle, your first unit to fall rises again at half health.', icon: 'x_feather' },
 };
 for (const k in G.RELICS) G.RELICS[k].id = k;

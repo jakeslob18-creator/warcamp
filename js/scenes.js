@@ -1053,7 +1053,7 @@ G.ShopScene = (opts = {}) => {
       const sc = L.MW >= 170 && L.TS - L.AWB - 100 >= 57 * 3 ? 3 : 2, ox = Math.round(L.MX + L.MW / 2), oy = L.TS - 6;
       const look = t % 2.3 < 0.5 ? [-1, 1, 0, 1, -1, 0, 1][Math.floor(t / 2.3) % 7] : Math.max(-1, Math.min(1, Math.round(((G.input.x || 0) - ox) / 70))); // darting eyes, else he eyes the pointer
       const st = { bob: Math.sin(t * 2.4) > 0.35 ? -1 : 0, blink: t % 3.9 < 0.13, look, mouth: typing ? ((t * 11) | 0) % 2 : 0, mood,
-        rub: mood === 'happy' || (t % 4.6 < 1.7 && !mad()) ? (((t * 9) | 0) % 2 ? 1 : -1) : 0, ear: mad() ? 4 : t % 5.3 < 0.18 ? -1 : 0, ear2: mad() ? 4 : t % 6.7 < 0.15 ? -1 : 0, cold: G.BIOME_KEYS[s.stage] === 'tundra' }; // (sulking, his ears hang)
+        rub: mood === 'happy' || (t % 4.6 < 1.7 && !mad()) ? (((t * 9) | 0) % 2 ? 1 : -1) : 0, ear: mad() ? 4 : t % 5.3 < 0.18 ? -1 : 0, ear2: mad() ? 4 : t % 6.7 < 0.15 ? -1 : 0, cold: /^(tundra|grotto)$/.test(G.BIOME_KEYS[s.stage]) }; // (sulking, his ears hang)
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'body');
       ART.shelfAndTable(c, t, L, P);
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'hands');

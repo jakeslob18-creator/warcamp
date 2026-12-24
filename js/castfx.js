@@ -9,7 +9,7 @@
 (() => {
   const C = (G.Cast = {}), MAGIC = new Set(['arcane', 'bolt', 'poison', 'frost', 'acid', 'radiant', 'firebolt', 'fireball', 'lightning']), CLS = new Set(['mage', 'support', 'summoner', 'shapeshifter']);
   // those whose shots have a place of their own: an eye, a throat, a flower, an orb it carries
-  const OWN = new Set(['beholder', 'wyrmfiend', 'mandrake', 'spider_queen', 'sunpetal', 'sporecaps', 'goblin_blimp', 'primordial', 'dawnwyrm', 'stormhoof', 'gorebloom']);
+  const OWN = new Set(['beholder', 'wyrmfiend', 'mandrake', 'spider_queen', 'sunpetal', 'sporecaps', 'goblin_blimp', 'primordial', 'dawnwyrm', 'gorebloom']);
   C.is = (d) => { if (d._cst == null) d._cst = !OWN.has(d.id) && !d.finalBoss && ((d.ranged && MAGIC.has(d.proj || '')) || (CLS.has(d.cls) && !!d.ability && !(d.ranged && !MAGIC.has(d.proj || '')))); return d._cst; };
   C.of = (f) => { if (f._cst !== undefined) return f._cst; let p = f.cast || (f.hand ? G.handPt(f) : null) || (f.grip && f.grip.R) || (f.joints && f.joints.haF) || (f.mouth ? [f.mouth[0] - f.ax, f.mouth[1] - f.ay] : null); if (p && !(isFinite(p[0]) && isFinite(p[1]))) p = null; return (f._cst = p || null); };
   C.pt = (u, B) => { const p = u._cp; if (p && B.time >= p.t && B.time - p.t < 0.3) return { x: u.x + p.x, y: u.y, z: Math.max(1, (u.alt || 0) + (u.z || 0) + p.z), drawn: true };

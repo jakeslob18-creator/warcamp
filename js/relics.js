@@ -41,14 +41,17 @@
       if (R.has('chalice')) u.ls += 0.07;
     },
     start(api, R) { const B = api.B;
-      if (R.has('thunderstone')) { // a little storm cloud of your own hangs over the enemy all fight long: every 6 s its bolt falls on one of them (its look: G.SpellFx.stormlet, js/spells_storm.js)
-        const st = (G.Run && G.Run.s && G.Run.s.stage) || 0, foes = () => B.units.filter((u) => u.alive && u.team === 1 && !u.gone), o = { x: 0, y: 0, charge: 0, hits: [], born: B.time + 0.6, end: 0 }; let at = B.time + 3, v = null, topOf = null, low = false;
-        (B.tickers || (B.tickers = [])).push((dt) => { dt = typeof dt === 'number' && dt > 0 && dt < 0.1 ? dt : 1 / 60; const now = B.time; if (B.over) { if (!o.end) o.end = now; return false; } if (now < o.born) return true;
-          const pick = () => { const es = foes(); return es.length ? es[(api.R() * es.length) | 0] : null; }; if (!v || !v.alive || v.gone || v.team !== 1) v = pick(); if (!v) { o.charge = 0; return true; }
-          if (!topOf) { o.x = v.x + 40; o.y = v.y; topOf = G.SpellFx && G.SpellFx.stormlet ? G.SpellFx.stormlet(api, o) : () => o.y - 92; }
-          const k = 1 - Math.exp(-dt * (at - now < 1.2 ? 4.5 : 1.1)); o.x += (v.x - o.x) * k; o.y += (v.y - o.y) * k; o.charge = Math.max(0, Math.min(1, 1 - (at - now) / 1.1)); if (o.charge > 0 && !low) { low = true; api.S.play('thud', { pitch: -7, vol: 0.35 }); } if (now < at) return true; // (it sails to its next one, faster as it gathers itself; a low rumble)
-          at = now + 6; low = false; const h = (v.alt || 0) + (v.z || 0); o.hits = o.hits.filter((b) => now - b.t < 1); o.hits.push({ t: now, x: v.x, y: v.y, h: h > 4 ? h + v.spr.h * 0.5 : 0, u: v, cx: o.x, top: topOf() });
-          api.damage(null, v, 14 + st * 9, { type: 'lightning', noFire: true }); api.S.play('zap', { vol: 0.6 }); B.shake = Math.max(B.shake || 0, 2); v = null; o.charge = 0; return true; }); }
+      if (R.has('thunderstone')) { // every 6 s a little storm gathers over one of the enemy, only just before its bolt falls, and is gone again (its look: G.SpellFx.stormlet, js/spells_storm.js).
+        // The bolt is as real as the spell's: who stands close gets a share of it (G.THUNDER.near), dry ground catches fire, and a black mark stays where it struck
+        const K = G.THUNDER, st = (G.Run && G.Run.s && G.Run.s.stage) || 0, foes = () => B.units.filter((u) => u.alive && u.team === 1 && !u.gone); let at = B.time + K.first, v = null, o = null, topOf = null;
+        (B.tickers || (B.tickers = [])).push((dt) => { dt = typeof dt === 'number' && dt > 0 && dt < 0.1 ? dt : 1 / 60; const now = B.time; if (B.over) { if (o && !o.end) o.end = now; return false; } if (now < at - K.gather) return true;
+          if (!v || !v.alive || v.gone || v.team !== 1) { const es = foes(); v = es.length ? es[(api.R() * es.length) | 0] : null; } if (!v) { at = Math.max(at, now + 0.3); return true; }
+          if (!o) { o = { x: v.x, y: v.y, charge: 0, hits: [], born: now, end: 0 }; topOf = G.SpellFx && G.SpellFx.stormlet ? G.SpellFx.stormlet(api, o) : () => o.y - 92; api.S.play('thud', { pitch: -7, vol: 0.35 }); } // (a low rumble, and there it is)
+          const k = 1 - Math.exp(-dt * 7); o.x += (v.x - o.x) * k; o.y += (v.y - o.y) * k; o.charge = Math.max(0, Math.min(1, 1 - (at - now) / K.gather)); if (now < at) return true;
+          const h = (v.alt || 0) + (v.z || 0), x = v.x, y = v.y, dmg = K.base + st * K.per, T = B.T; o.hits.push({ t: now, x, y, h: h > 4 ? h + v.spr.h * 0.5 : 0, u: v, cx: o.x, top: topOf() });
+          api.damage(null, v, dmg, { type: 'lightning', noFire: true }); for (const w of foes()) if (w !== v && Math.hypot(w.x - x, (w.y - y) / 0.7) < K.r + w.rad && Math.abs((w.alt || 0) + (w.z || 0) - h) < 26) api.damage(null, w, dmg * K.near, { type: 'lightning', noFire: true, noStatus: true });
+          if (T && T.crater && h < 12) { T.crater(x, y + 1, 9, true); if (T.ignite) T.ignite(x, y, 13, 0.6); }
+          api.S.play('zap', { vol: 0.6 }); B.shake = Math.max(B.shake || 0, 2); o.end = now + 0.12; o.charge = 0; o = v = null; at = now + K.every; return true; }); }
     },
     hit(api, u, t, eff, o) { // u's blow has landed on t for eff
       if (u.sr === 'quake' && !o.fire && !o.type && !o.explode && !o.sr && melee(u) && api.dist(u, t) < u.range + u.rad + t.rad + 14) {
@@ -126,5 +129,6 @@
   G.relicText = (id) => { const r = G.RELICS[id]; if (!r) return ''; const up = Object.values(G.RELICS).find((q) => q.from === id); const the = (n) => (/^Snik/.test(n) ? n : 'the ' + n); return r.desc + (r.from ? ` Takes the place of ${the(G.RELICS[r.from].name)}.` : up ? ` Own it, and ${the(up.name)} can turn up.` : ''); };
 
   // ---------- the relic pack: a rare yellow booster in the shop after a battle: choose 1 of 3 relics ----------
+  G.THUNDER = { first: 3, every: 6, gather: 0.9, base: 14, per: 9, r: 22, near: 0.4 }; // the Thunderstone: its first bolt, and then one every so often; how long the cloud is there before; damage, more with every stage; how far round it strikes, and how much of it
   G.RELIC_PACK = { price: 20, first: 15, chance: 0.07, n: 3 }; // (first: its price in 1-1) // (chance per shop)
 })();

@@ -578,7 +578,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     const anchor = (X, Y) => (Math.abs(X) < 0.6 && Y > -3 && Y < 3) || (Math.abs(Y + 1.5) < 0.6 && Math.abs(X) < 2) || (Math.abs(Y - (3 - X * X * 0.22)) < 0.7 && Math.abs(X) < 3.4);
     const BALL = ['.mm.', 'mhmd', 'mmdd', '.dd.'], BPAL = { h: [IRON, 8], m: [IRON, 5], d: [IRON, 2] }, ball = () => keep('ball', () => map(BALL, BPAL, 2, 3, '#101016'));
     // cannonballs on their rack: rows of them, one on another
-    const shot = (n, rows) => { const w = n * 5 + 3, b = ball(), h = rows * 4 + 5, [c, g] = A.canvas(w + 2, h); g.fillStyle = LINE; g.fillRect(0, h - 5, w + 2, 5); g.fillStyle = css(OAK, 5); g.fillRect(1, h - 4, w, 1); g.fillStyle = css(OAK, 3); g.fillRect(1, h - 3, w, 2); for (let r = 0; r < rows; r++) for (let i = 0; i < n - r; i++) put(g, b, 5 + i * 5 + r * 2.5, h - 3 - r * 4); return { c, ax: (w >> 1) + 1, ay: h - 2 }; };
+    const shot = (n, rows, left = 99) => { const w = n * 5 + 3, b = ball(), h = rows * 4 + 5, [c, g] = A.canvas(w + 2, h); g.fillStyle = LINE; g.fillRect(0, h - 5, w + 2, 5); g.fillStyle = css(OAK, 5); g.fillRect(1, h - 4, w, 1); g.fillStyle = css(OAK, 3); g.fillRect(1, h - 3, w, 2); for (let r = 0; r < rows; r++) for (let i = 0; i < n - r; i++) if (left-- > 0) put(g, b, 5 + i * 5 + r * 2.5, h - 3 - r * 4); return { c, ax: (w >> 1) + 1, ay: h - 2 }; };
     const sack = (S, x, y, r, c) => { S.part('s' + x, { z: y }); S.ball(x, y - r * 0.72, r, r * 0.8, 0, S.mat(c, { tex: 'cloth' })); S.ball(x - 0.5, y - r * 1.55, r * 0.34, r * 0.4, 0, S.mat(c, { tex: 'cloth' })); S.line(x - r * 0.4, y - r * 1.28, x + r * 0.4, y - r * 1.28, 1, '#7a4a2a', { on: 1 }); };
 
     // ---------- guns ----------
@@ -727,6 +727,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     // hens behind their slats
     function coop(f) { const HEN = map(['.r..', 'rww.', 'wewo', '.wr.', '.ww.', 'wwww'], { r: [RED, 5], w: ['#f0e6d0', 5], e: ['#1a1010', 3], o: [GOLD, 6] }, 1, 5, '#2a1a10'), W = 27, p = boxed(W, 12, 7, (k, x, y, w) => (k === 'top' ? R(PALE, 6 - (y % 3 === 2 ? 2 : 0) - (x === 0 || x === w - 1 ? 1 : 0)) : y < 2 || y > 9 || x < 2 || x > w - 3 ? R(OAK, y === 0 || x === 0 ? 6 : y === 1 || y === 11 ? 2 : 4) : R('#2a1c14', 3))), g = p.g; g.save(); g.translate(p.ax - 13, p.ay - 11);
       g.drawImage(HEN.c, f ? 4 : 5, f ? 2 : 3); g.save(); g.translate(24, 0); g.scale(-1, 1); g.drawImage(HEN.c, 1, f ? 3 : 2); g.restore(); for (let x = 4; x < W - 3; x += 4) { g.fillStyle = css(OAK, 1); g.fillRect(x + 1, 2, 1, 8); g.fillStyle = css(PALE, 5); g.fillRect(x, 2, 1, 8); } g.restore(); return p; }
+    for (let i = 0; i < 9; i++) { PICS['shot_' + i] = () => shot(4, 3, i); if (i < 5) PICS['shotS_' + i] = () => shot(3, 2, i); } // (a rack somebody has helped himself from: G.KRAKEN_SHOT, js/units/sea.js)
     const get = (k) => keep(k, PICS[k]);
     // the same picture in another light (a storm's cold blue, the last world's green), kept beside it
     const DYE = { storm: 'rgba(16,40,76,0.24)', soul: 'rgba(8,70,66,0.36)' }, dyed = (k, p, m) => (m ? keep(m + ':' + k, () => { const [c, g] = A.canvas(p.c.width, p.c.height); g.drawImage(p.c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = DYE[m]; g.fillRect(0, 0, c.width, c.height); return { c, g, ax: p.ax, ay: p.ay }; }) : p);
@@ -750,6 +751,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       // lanterns: at the forecastle's corners, on her stern, on the masts; where each one's fire burns
       const st = cols(L, L.TIP - 3), LAMPS = []; for (const [x, y, k, h] of [[L.FB - 2, L.DK - L.E + 3, 'lampP', 19], [L.FB - 2, L.NR - L.E - 1, 'lampP', 19], [L.TIP - 3, Math.round(st[0]) + 7, 'lampS', 15], [L.TIP - 3, Math.round(st[2]) + 2, 'lampS', 15]]) { add(x, y, k + gh); LAMPS.push([x, y - h, x, y]); } for (const m of MX) LAMPS.push([m + 9, L.MID - 47, m + 14, L.MID + 6]); LAMPS.push([HX - 26, HY - 20, HX - 26, HY + 2]);
       for (const p of P) if (!p.pic) p.at = () => p.k; else p.at = p.pic;
+      T.ball = ball().c; T.racks = P.filter((p) => p.k === 'shot' || p.k === 'shotS').map((p) => { p.full = p.left = p.k === 'shot' ? 9 : 5; p.rail = p.k === 'shot' ? 'far' : 'near'; p.at = () => (p.left >= p.full ? p.k : p.k + '_' + p.left); return p; });
 
       // ---------- jobs: every picture this ship will show, a few milliseconds each ----------
       const names = () => { const s = new Set(); for (const p of P) if (p.k === 'coop') s.add('coop0').add('coop1'); else if (p.k === 'helm') for (let i = 0; i < 5; i++) s.add('helm' + i); else if (p.k === 'bell') for (let i = 0; i < 3; i++) s.add('bell' + i); else s.add(p.k); for (const k of ['hung' + gh, 'cat0', 'cat1', 'cat2', 'cat3', 'sit0', 'sit1', 'sit2']) s.add(k); return [...s]; };

@@ -85,7 +85,7 @@ G.Deaths = (() => {
 
   // ---------------------------------------------------------------- the body: its own last picture, read once ----------------------------------------------------------------
   function look(u, B) { // the picture it was just drawn in, and which way round
-    if (u._e8 && u._e8.c) return { f: u._e8, sx: u._e8s || 1 }; let f = null, sx = u.face < 0 ? -1 : 1;
+    if (u._e8 && u._e8.c) return { f: (u._e8.dead && u._e8.dead()) || u._e8, sx: u._e8s || 1 }; /* (dead: without the lightning it held: js/eight/beasts.js) */ let f = null, sx = u.face < 0 ? -1 : 1;
     if (u.card) { try { f = G.unitFrame(u, B.time); } catch (e) { f = null; } if (G.Motion && u._mo) sx = G.Motion.faceOf(u) < 0 ? -1 : 1; } return { f: f && f.c ? f : u.spr.walk[0], sx }; }
   function read(d, u) {
     const f = d.f, sx = d.sx, mat = G.matOf(u.def); let src = f.c; if (mat !== 'spirit' && G.woundOf) src = G.woundOf(f.c, mat, 3, G.bloodOf(u.def));

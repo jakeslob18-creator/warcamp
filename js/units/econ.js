@@ -23,7 +23,7 @@
     wages: [3, 4, 6], //                                               Camp Paymaster, if he survives
     bountyCap: [3, 4, 6], //                                            Orc Bounty Taker: $1 a kill, $2 for a big one or a boss
     lendCap: [5, 5, 5], lendPer: [10, 8, 6], //                         Goblin Moneylender: +$1 per this many dollars you hold, up to $5
-    dividend: [7, 10, 14], //                                           Coin Baron, if he survives
+    dividend: [6, 8, 10], //                                           Coin Baron, if he survives
     golemCap: [8, 12, 18], golemEvery: [2, 2, 1], //                    Coinheart Golem: a coin every Nth blow it takes
     perWorld: 1, perWorldBig: 2, //                                     + this per world (0, 1, 2) on the scaled payouts
     fightCap: [18, 20, 24], //                                          all econ income from one fight, by world
@@ -135,8 +135,8 @@
         up: ['T2: Pays $3, plus $1 for every $8 you hold (still up to $5). 1.5s stun.', 'T3: Pays $4, plus $1 for every $6 you hold. The purse bursts, pelting everything near the target.'] } },
     coin_baron: { name: 'Coin Baron', race: 'Humans', cls: 'summoner', rarity: 'epic', count: 1, hp: 120, atk: 10, armor: 10,
       range: 12, speed: 24, aspd: 1.3, cost: 2, armyCost: 4, sprite: 'hu_baron', weapon: 'sword', foot: [3, 'boot'], econ: 'dividend',
-      ability: { id: 'econ_hire', mana: 60, name: 'Hire Sellswords', desc: 'A merchant lord who would rather pay others to fight. Dividend: if he is alive when you win, he pays $7 (+$2 per world). Hire Sellswords: two sellswords join the fight on his coin.',
-        up: ['T2: Dividend $10, and better-armed sellswords.', 'T3: Dividend $14, and three veteran sellswords.'] } },
+      ability: { id: 'econ_hire', mana: 60, name: 'Hire Sellswords', desc: 'A merchant lord who would rather pay others to fight. Dividend: if he is alive when you win, he pays $6 (+$2 per world). Hire Sellswords: two sellswords join the fight on his coin.',
+        up: ['T2: Dividend $8, and better-armed sellswords.', 'T3: Dividend $10, and three veteran sellswords.'] } },
     coinheart_golem: { name: 'Coinheart Golem', tierNames: ['Coinheart Golem', 'Gilded Coinheart', 'Hoardheart Titan'], race: 'Constructs', cls: 'tank', rarity: 'legendary', count: 1, hp: 300, atk: 16, armor: 30,
       range: 16, speed: 15, aspd: 1.8, cost: 2, armyCost: 5, sprite: 'econ_golem', weapon: 'fists', heavy: true, rad: 13, poise: 120, foot: [7, 'bare'], resist: { poison: 1 }, econ: 'golem', passive: 'econ_golem',
       ability: { id: 'econ_coinburst', mana: 70, name: 'Coin Burst', desc: 'A slow golem of minted gold around a ruby heart. If it is standing when you win, it pays $3. On top, every 2nd blow it takes knocks a coin loose: up to $8 a fight (+$2 per world; usually $3–6), gathered if it survives. Coin Burst: blasts coins outward, hurting and throwing back nearby enemies.',

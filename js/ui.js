@@ -777,7 +777,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.93', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.94', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -790,7 +790,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.93', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.94', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -820,13 +820,13 @@ G.PackScene = (kind, cards, o = {}) => {
   // From the top: the title, the row of cards (RY: its top), under the chosen one its Take, then what it does, its flavor line, and Skip at the foot, in the middle, over your hand's box.
   // Nothing of it ever moves: the cards are as large as leaves the words their room (WORDS px)
   const n = cards.length, TAKE = 21, WORDS = 62; let gap, cw, ch, x0, RY, stripY, skipY, bw, bh, BACK = null; // (bw, bh: the cards as they stand in the pack, always as wide as it holds them, however many there are; they take their size in the row on the way there)
-  const lay = () => { ({ gap, cw, ch } = G.packCards(n)); stripY = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H); skipY = stripY - 43; const more = Math.max(0, G.H - 360); RY = 42 + Math.min(20, Math.round(more * 0.25)); const room = skipY - 2 - WORDS - (TAKE + 6) - RY; { const P = pack(); bw = Math.round(P.pw * 0.84); bh = Math.round(bw * 1.39); } if (ch > room) { ch = Math.max(96, room); cw = Math.round(ch / 1.39); } else RY += Math.round(Math.min(room - ch, more) * 0.3);
+  const lay = () => { ({ gap, cw, ch } = G.packCards(n)); stripY = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H); skipY = stripY - 43; const more = Math.max(0, G.H - 360); RY = 42 + Math.min(20, Math.round(more * 0.25)); const room = skipY - 2 - WORDS - (TAKE + 6) - RY; { const P = pack(); bw = Math.round(P.pw * 0.84); if (n <= 4) bw = Math.min(bw, Math.round(Math.max(96, Math.min(ch, room)) / 1.39)); bh = Math.round(bw * 1.39); } if (ch > room) { ch = Math.max(96, room); cw = Math.round(ch / 1.39); } else RY += Math.round(Math.min(room - ch, more) * 0.3);
     x0 = (G.W - (n * cw + (n - 1) * gap)) / 2; }; lay();
   const isR = kind === 'relic', cdef = (cd) => (isR ? { name: G.RELICS[cd.id].name, desc: G.relicText(cd.id), rarity: 'legendary' } : G.cardDef(cd)), relCard = (c2, cd, X, Y, w, h, t) => { const r = G.RELICS[cd.id]; G.drawRelic(c2, r, X, Y, w, h, t); G.relicName(c2, r.name, X, Y, w, h); }; // (a relic pack: relics instead of cards)
   const col = isR ? '#c8901c' : kind === 'spell' ? '#3d6bff' : '#c0402a', warm = isR ? '255,226,130' : kind === 'spell' ? '150,205,255' : '255,200,120';
   // the reveal: the open pack glides down (DOWN) until its mouth is under the row, each card slides up out of it, hidden by
   // the pack's front until it clears the lip (RISE), then sails to its place and turns over (FLY); STAG: between cards
-  const OPEN = 1.45, STAG = n <= 3 ? 0.21 : n <= 4 ? 0.19 : 0.17, DOWN = 0.3, RISE = 0.32, FLY = 0.44, T0 = (i) => DOWN * 0.8 + i * STAG, OUT = T0(cards.length - 1) + RISE, GONE = OUT + 0.46, END = OUT + FLY + 0.36;
+  const OPEN = 1.45, STAG = n <= 3 ? 0.2 : n <= 4 ? 0.18 : 0.16, DOWN = 0.3, RISE = 0.32, FLY = 0.44, T0 = (i) => DOWN * 0.8 + i * STAG, OUT = T0(cards.length - 1) + RISE, GONE = OUT + 0.46, END = OUT + FLY + 0.36;
   const HOVER = 3; // how far a card rises under the mouse here (it stays clear of the title)
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
   const back = (v) => { v = Math.max(0, Math.min(1, v)); const k = 1.5; return 1 + (k + 1) * (v - 1) ** 3 + k * (v - 1) ** 2; }; // ease out with a small overshoot
@@ -843,17 +843,16 @@ G.PackScene = (kind, cards, o = {}) => {
     if (r.merged) { G.Sfx.play('tierup'); G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); } else G.Sfx.play('buy');
     RN.save(); finish();
   };
-  // THE CARDS IN THE PACK. They stand in it one behind the other, their tops showing in its mouth: exactly as many as have not left yet. The front one goes first: it is drawn up out of
-  // the place it stood in, and those behind it move up. backPic: a card's back once painted, for all of them; aside: none stands quite straight behind the other
-  const LIP = 4, TOP = Math.min(2.4, 9.5 / Math.max(1, n - 1)), aside = (i) => (((i * 5) % 3) - 1) * 0.9, gone = (i) => phase !== 'pack' && pt >= T0(i), rankOf = (i) => { let r = i; if (phase !== 'pack') for (let j = 0; j < i; j++) r -= sm((pt - T0(j)) / (RISE * 0.62)); return r; };
+  // THE CARDS IN THE PACK stand in it one behind the other, only their edges showing in its mouth (js/cards.js drawPack): exactly as many as have not left yet. The front one goes first.
+  // backPic: a card's back once painted, for all of them
+  const gone = (i) => phase !== 'pack' && pt >= T0(i) + RISE * 0.03, leftIn = () => cards.reduce((a, _, i) => a + (gone(i) ? 0 : 1), 0);
   const backPic = () => { const k = G.S || 1, key = `${bw}|${bh}|${k}`; if (BACK && BACK.key === key) return BACK; const cv = document.createElement('canvas'); cv.width = Math.ceil((bw + 8) * k); cv.height = Math.ceil((bh + 8) * k); const g = cv.getContext('2d'); g.scale(k, k); G.drawCardBack(g, 4, 4, bw, bh, col); return (BACK = { cv, key }); };
-  const drawBack = (c, x, y, w, h, dark) => { const kx = w / bw, ky = h / bh, sm0 = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(backPic().cv, x - 4 * kx, y - 4 * ky, w + 8 * kx, h + 8 * ky); c.imageSmoothingEnabled = sm0; if (dark > 0.01) { c.fillStyle = `rgba(12,6,16,${dark})`; c.fillRect(x + 2, y + 1, w - 4, h - 2); } }; // (dark: the shadow it stands in)
-  const stack = (c, w, h, lip) => { for (let i = n - 1; i >= 0; i--) if (!gone(i)) { const r = rankOf(i); drawBack(c, w / 2 - bw / 2 + aside(i), lip - LIP - r * TOP, bw, bh, 0.26 + 0.1 * Math.min(4, r)); } };
+  const drawBack = (c, x, y, w, h) => { const kx = w / bw, ky = h / bh, sm0 = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(backPic().cv, x - 4 * kx, y - 4 * ky, w + 8 * kx, h + 8 * ky); c.imageSmoothingEnabled = sm0; };
   // the pack, drawn around its centre so it can sway, squash and sink smoothly
   const drawPackAt = (c, t, tear, a, dx, dy, rot, sc, sy, slash, pop) => {
     const P = pack(); if (a <= 0.01) return;
     c.save(); c.globalAlpha = a; c.translate(P.cx + dx, P.cy + dy); c.rotate(rot); c.scale(sc, sc * sy);
-    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, slash, pop, hover: true, jumbo: o.jumbo, elite: o.elite, stack: tear > 0 ? stack : null });
+    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, slash, pop, hover: true, jumbo: o.jumbo, elite: o.elite, n, left: leftIn(), deckW: bw / P.pw });
     else G.drawCardBack(c, -P.pw / 2, -P.ph / 2, P.pw, P.ph, col, kind === 'spell' ? 'MAGIC' : 'CREATURE');
     c.restore();
   };
@@ -864,7 +863,7 @@ G.PackScene = (kind, cards, o = {}) => {
     ready() { // everything this opening shows, painted once while the screen is still black (see making() in the main loop)
       lay(); const P = pack(), at = (f) => (c) => { c.save(); f(c); c.restore(); }, X = P.cx - P.pw / 2, Y = P.cy - P.ph / 2, k = { jumbo: o.jumbo, elite: o.elite, hover: true };
       return [() => backPic(), ...cards.map((cd, i) => (c) => (isR ? relCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, 0) : G.drawCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, { time: 0 }))),
-        (c) => G.drawHandStrip(c, G.time, G.H - 78, { noGems: true }), (c) => { if (G.drawPack) { G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 0, slash: 0 }, k)); G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 1, slash: 1, pop: 0.5, stack }, k)); } }].map(at);
+        (c) => G.drawHandStrip(c, G.time, G.H - 78, { noGems: true }), (c) => { if (G.drawPack) { G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 0, slash: 0 }, k)); G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 1, slash: 1, pop: 0.5, n, left: n, deckW: bw / P.pw }, k)); } }].map(at);
     },
     update(dt) {
       pt += dt; if (popS >= 0) popS += dt;
@@ -916,9 +915,9 @@ G.PackScene = (kind, cards, o = {}) => {
         const ts = T0(i), t0 = ts + RISE * 0.94, ur = Math.min(1, (pt - ts) / RISE), u = Math.max(0, (pt - t0) / FLY); if (ur <= 0) continue;
         const e = G.ease(u), tx = x0 + i * (cw + gap) + cw / 2, settle = sm(u);
         const ty = RY + ch / 2 - lift[i] + Math.sin(t * 2 + i) * 1.5 * settle;
-        const er = sm(ur), sy1 = lipRow - bh / 2 - 5, sy0 = lipS - LIP - rankOf(i) * TOP + bh / 2 + (sy1 - lipS + LIP - bh / 2) * er; // up out of the place it stood in...
-        const cx = P.cx + aside(i) * (1 - e) + (tx - P.cx) * e, cy = sy0 + (ty - sy0) * e - Math.sin(Math.PI * Math.min(1, u)) * 8; // ...and over to its place in the row
-        const sc = B0 + (1 - B0) * back(u), rot = Math.sin(Math.min(1, u) * Math.PI) * (i - (n - 1) / 2) * 0.07, inside = ur < 1;
+        const er = 1 - (1 - ur) * (1 - ur), in0 = lipS - P.pw * 0.112 * (1 - G.packSlice(n - 1 - i, n)), sy1 = lipRow - bh / 2 - 5, sy0 = in0 + bh / 2 + (sy1 - in0 - bh / 2) * er; // up out of the pack's mouth, from where its edge showed...
+        const cx = P.cx + (tx - P.cx) * e, cy = sy0 + (ty - sy0) * e - Math.sin(Math.PI * Math.min(1, u)) * 8; // ...and over to its place in the row
+        const sc = B0 + (1 - B0) * back(u), rot = Math.sin(Math.min(1, u) * Math.PI) * (i - (n - 1) / 2) * 0.07 + (1 - e) * (i % 2 ? 0.02 : -0.02) * ur, inside = ur < 1;
         if (!cd._o) { cd._o = 1; G.Sfx.play('cardHover'); for (let k = 0; k < 5; k++) motes.push({ x: P.cx + (Math.random() - 0.5) * P.pw * 0.7, y: lipRow, vx: (Math.random() - 0.5) * 50, vy: -40 - Math.random() * 60, life: 0.5 + Math.random() * 0.5, max: 1.5, s: 1 }); }
         const fr = (pt - t0 - FLY * 0.62) / 0.34, flip = sm(fr);
         if (fr > 0 && !cd._s) { cd._s = 1; G.Sfx.play('cardPlace', { i }); }
@@ -930,7 +929,7 @@ G.PackScene = (kind, cards, o = {}) => {
           c.fillRect(fx + 4, y + 4, cw - 8, ch - 8); c.restore(); }
         if (!settled) {
           c.save(); if (inside) clipLip(); c.translate(cx, cy); c.rotate(rot); c.scale(sc * sx, sc * sq);
-          if (front && isR) relCard(c, cd, -cw / 2, -ch / 2, cw, ch, t); else if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else drawBack(c, -cw / 2, -ch / 2, cw, ch, 0.26 * (1 - er));
+          if (front && isR) relCard(c, cd, -cw / 2, -ch / 2, cw, ch, t); else if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else drawBack(c, -cw / 2, -ch / 2, cw, ch);
           c.restore();
         } else if (isR) { if (sel === i) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.strokeRect(fx - 2, y - 2, cw + 4, ch + 4); } G.liftFx(c, cd, fx, y, cw, ch, { sel: sel === i, liftPx: HOVER }, null, (c2, X, Y) => relCard(c2, cd, X, Y, cw, ch, t)); }
         else { const evolve = front && !done && RN.canAdd(cd) === 'merge'; G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER, evolve, halo: front && !evolve && rar.idx >= 3 ? rar.color : null }); }

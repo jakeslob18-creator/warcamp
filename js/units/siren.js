@@ -20,7 +20,7 @@
     (B.tickers || (B.tickers = [])).push((dt) => { fl.t += dt; if (v.alive) { fl.x = v.x; fl.y = v.y - (v.alt || 0) - v.z; } if (fl.t < 0.6) { if (!u.alive) fl.t = 9; return u.alive; } if (!fl.hit) { fl.hit = 1; if (!v.alive || v.gone || !u.alive) return true;
         const top = v.y - (v.alt || 0) - v.z - v.spr.h - 8; for (const q of api.enemies(u)) if (q !== v && q.alive && Math.hypot(q.x - v.x, q.y - v.y) < 34 + q.rad) { api.buff(q, 'aspd', 0.75, 2.5); api.buff(q, 'spd', 0.6, 2.5); }
         api.FX.ring(v.x, v.y, 30, '#8af0dc');
-        if (B._waxed && v.team === 0) api.charm(v, 1, u); else if (idx(v) >= 4 || (v.card && v.card.boss) || v._deaf > B.time || own < 2) { api.text(v.x, top, 'RESISTED', '#e0d8f0', 0.9); if (!(idx(v) >= 4)) { api.buff(v, 'aspd', 0.75, 2.5); api.buff(v, 'spd', 0.6, 2.5); } }
+        if (idx(v) >= 4 || (v.card && v.card.boss) || v._deaf > B.time || own < 2) { api.text(v.x, top, 'RESISTED', '#e0d8f0', 0.9); if (!(idx(v) >= 4)) { api.buff(v, 'aspd', 0.75, 2.5); api.buff(v, 'spd', 0.6, 2.5); } }
         else { v._deaf = B.time + DEAF; api.charm(v, tier >= 2 ? 2.5 : 2, u); }
         if (tier >= 3) for (const q of api.allies(u)) if (q.alive && q.def.id === 'siren' && api.dist(u, q) < 110) { api.mend(u, q, 0.12); api.FX.sparkle(q.x, q.y - q.spr.h * 0.6, '#8af0dc', 5); } }
       return fl.t < 1.2; });
