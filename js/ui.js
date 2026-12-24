@@ -742,7 +742,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 38, 126, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 144, PY + PH - 38, 126, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.75', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.76', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -752,7 +752,7 @@ G.TitleScene = () => {
       if (G.installPrompt) row.push(['Install app', '#3d8b4a', () => { const p = G.installPrompt; G.installPrompt = null; try { p.prompt(); } catch (e) {} }]);
       const bw = row.length > 3 ? 118 : row.length > 2 ? 124 : 124, gx = G.W / 2 - (row.length * bw + (row.length - 1) * 8) / 2;
       row.forEach(([lab, col, fn], i) => G.button(c, lab, gx + i * (bw + 8), fy, bw, 26, col, fn, { size: 11 }));
-      G.txt(c, 'v0.9.75', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.76', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -1002,7 +1002,7 @@ G.MapScene = (o = {}) => {
   const dens = new Map(), denCard = (n) => {
     if (n.type !== 'tame' || !n.beast || !G.UNITS[n.beast] || RN.s.visited.includes(n.id)) return null;
     let cd = dens.get(n.id); if (cd && cd.id === n.beast) return cd;
-    const tier = G.tameTier ? G.tameTier(RN.s.stage) : 1; // you tame it at the tier you fight it: the world's
+    const tier = G.tameTier ? G.tameTier(RN.s.stage, n.beast) : 1; // you tame it at the tier you fight it
     cd = { id: n.beast, kind: 'unit', tier, uid: 'den_' + n.id, noEv: true }; dens.set(n.id, cd); return cd;
   };
   const labOf = (n) => { const den = denCard(n); return den ? `${G.RAR[G.UNITS[den.id].rarity].name} Beast` : NAME[n.type]; };

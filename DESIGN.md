@@ -988,6 +988,12 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - Pack and shop odds: mythic 0.25% -> 0.2%, rare 15.25% -> 15.3%.
 - Beast dens in 1-1 grow with the road: in the first two columns the beast has less health and attack (and no escort in the very first); forest troll, minotaur, cyclops, giant ape and yeti dens softened to match the others of their rarity.
 
+## v0.9.76
+- New mythic: the Dawnwyrm (platinum dragon, Dragonkind, support, one tier, team size 10). First Light: one wave of sunlight over the whole field: enemies burned and blinded, allies healed and shielded, the fallen stand up again once a battle. Ray of Light through everyone in a line.
+- The Fourfist repainted: a shaggy, hunched brute with slate hide, a bone brow and a wide fanged maw, standing on all four fists.
+- Legendary beast dens at 3-1 and 3-2 hold a Tier 2 beast; Tier 3 legendary beasts are met only at 3-3.
+- A mythic dragon has only one tier and counts as its highest for the crown of bones.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

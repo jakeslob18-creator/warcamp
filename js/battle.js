@@ -160,7 +160,7 @@ G.Battle = function (cfg) {
   // crown of bones: it stands taller and has a quarter (G.ELDER) of the attack and health of every other Dragonkind on its side, at every level;
   // the levels raise all of them a little (4 / 8 / 12%)
   function crownElder(team, all, lv) { const share = G.ELDER; const L = B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind'); if (L.length < 2) return;
-    const rank = (u) => G.RAR[u.def.rarity].idx * 2 + [0, 1, 2.5][(u.card.tier || 1) - 1]; /* rarity first, then tier; but a tier 3 outranks a tier 1 of the next rarity up (never one two rarities up) */ let e = L[0]; for (const u of L) if (rank(u) > rank(e)) e = u; // (L is in the order they were placed)
+    const rank = (u) => G.RAR[u.def.rarity].idx * 2 + (u.def.rarity === 'mythic' ? 2.5 /* a mythic has only the one tier: its highest */ : [0, 1, 2.5][(u.card.tier || 1) - 1]); /* rarity first, then tier; but a tier 3 outranks a tier 1 of the next rarity up (never one two rarities up) */ let e = L[0]; for (const u of L) if (rank(u) > rank(e)) e = u; // (L is in the order they were placed)
     let hp = 0, atk = 0; for (const u of L) if (u !== e) { hp += u.maxhp; atk += u.atk; }
     const h0 = e.maxhp, a0 = e.atk; e.maxhp += hp * share; e.hp = e.maxhp; e.atk += atk * share; e.hpMul *= e.maxhp / h0; e.atkMul0 *= e.atk / Math.max(0.01, a0); e.elder = lv; e.elderK = [1.1, 1.15, 1.2][lv - 1];
     for (const u of L) { const k = 1 + all; u.maxhp *= k; u.hp = u.maxhp; u.atk *= k; u.hpMul *= k; u.atkMul0 *= k; } }
@@ -330,6 +330,7 @@ G.Battle = function (cfg) {
   function damage(src, t, amt, o = {}) {
     if (!t || !t.alive || t.gone) return 0;
     if (t.dodge && src && !o.fire && !o.explode && !o.type && R() < t.dodge) { if (t.riposte) t.sure = true; FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
+    if (src && src.dazzled > B.time && G.Dawnlight && G.Dawnlight.miss(B, src, t, o)) return 0; // (blinded by the Dawnwyrm's light: js/units/dawnwyrm.js)
     if (B.onHit) B.onHit(t, src, o); // (js/critters.js: anything small caught in the blow; reads only)
     const type = o.type ? normType(o.type) : o.fire ? 'burn' : null;
     const arm = G.armorPct(t.armor + buff(t, 'armor')) * (o.pierce ? 0.5 : 1); // pierce halves what the armor blocks
@@ -348,6 +349,7 @@ G.Battle = function (cfg) {
     if (type === 'lightning' && t.alt < 4 && t.z < 3 && !o.noFire) T.ignite(t.x, t.y, 4, 0.45); // a lightning strike sets the grass alight
     if (t.dmgRed) eff *= 1 - t.dmgRed;
     if (eff <= 0) return 0;
+    if (t.ward > 0 && G.Dawnlight && (eff = G.Dawnlight.take(B, t, eff)) <= 0) return 0; // (its shield of light takes the blow)
     { const hp0 = Math.max(0, t.hp), raw = eff / Math.max(0.1, 1 - arm / 100) / ((type ? 1 - resistOf(t, type) : 1) || 1) / ((t.dmgRed ? 1 - t.dmgRed : 1) || 1) / (o.blocked ? 1 - (G.SHIELD_BLOCK || 0.75) : 1);
       statHit(src || CREDIT || ACTOR, t, Math.min(eff, hp0), eff > hp0 ? raw * hp0 / eff : raw); }
     t.hp -= eff; if (!o.blocked) { t.flash = 0.12; t.flinch = 0.1; } t.flinchDir = src ? (Math.sign(t.x - src.x) || -t.face) : -t.face;

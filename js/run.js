@@ -69,7 +69,7 @@ G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by world (1-x, 2-x, 3-x): how 
 G.TAME_ODDS = { legendary: 0.1, epic: 0.2, up: 1.5 };
 G.worldOf = (st) => Math.min(2, Math.floor((st || 0) / 3)); // 0 the overworld, 1 the underdark, 2 hell
 G.tameOdds = (st) => { const O = G.TAME_ODDS, k = Math.pow(O.up, G.worldOf(st)), legendary = O.legendary * k, epic = O.epic * k; return { rare: 1 - legendary - epic, epic, legendary }; };
-G.tameTier = (st) => G.worldOf(st) + 1; // every beast of a den, and the card you tame, is of the world's own tier
+G.tameTier = (st, id) => (G.worldOf(st) === 2 && st < 8 && id && G.UNITS[id].rarity === 'legendary' ? 2 : G.worldOf(st) + 1); // every beast of a den, and the card you tame, is of the world's own tier; but a legendary one is Tier 3 only at 3-3, the last stage (3-1, 3-2: Tier 2)
 G.tameRarity = (st) => G.TAME_RARITY[Math.min(G.TAME_RARITY.length - 1, Math.floor((st || 0) / 3))];
 // (stages: a mimic's fight takes its measure from these; a beast's den uses fights, below) den fights per stage (1-1 ... 3-3): [the alpha's tier (it also gets the boss bonus), how many lesser beasts (one rarity
 // down) guard it, their tier] (see G.BEAST_DEN below). Tuned so a typical warband for the
@@ -86,7 +86,7 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
   fights: {
     rare: [[1, 1.2, 1.1], [2, 2, 1.35], [4, 2, 1.35], [3, 2, 1.4], [4, 2.2, 1.5], [5, 2.5, 1.55], [4, 1.8, 1.45], [5, 2.3, 1.55], [5, 2.5, 1.6]],
     epic: [[0, 0], [1, 0], [2, 1.5, 1.2], [1, 0], [3, 1.2, 1.15], [4, 1.8, 1.4], [2, 0], [3, 1.6, 1.4], [3, 1.8, 1.45]],
-    legendary: [[0, 0], [0, 0], [1, 0], [0, 0], [1, 0], [2, 0], [0, 0], [1, 0], [2, 0]] },
+    legendary: [[0, 0], [0, 0], [1, 0], [0, 0], [1, 0], [2, 0], [2, 1, 1], [2, 1.35, 1.15], [2, 0]] /* (3-1, 3-2: a Tier 2 beast at the head of Tier 3 escorts, as hard as the stage's boss) */ },
   // the very first dens (1-1), by map column: a young warband has won only a fight or two. [the beast's health ×, attack ×, escorts fewer]
   young: { 2: [0.72, 0.85, 1], 3: [0.88, 0.94, 0] },
   alpha: { hill_giant: 0.7, forest_troll: 0.72, minotaur: 0.9, cyclops: 0.85, giant_ape: 0.85, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.2, spider_queen: 1.15 } };
@@ -338,14 +338,14 @@ G.Run = (() => {
       return node && node.beast && G.UNITS[node.beast] ? node.beast : null;
     },
     beastDen(col) {
-      const st = RN.s.stage, tier = G.tameTier(st), id = RN.denBeast() || RN.pickBeast(st), r1 = G.UNITS[id].rarity, F = G.BEAST_DEN.fights, S = F[r1] || F.rare, [n0, hpK, atkK] = S[Math.min(S.length - 1, st)], bare = !hpK, Y = (st === 0 && G.BEAST_DEN.young[col]) || [1, 1, 0], n = Math.max(0, n0 - Y[2]);
+      const st = RN.s.stage, id = RN.denBeast() || RN.pickBeast(st), tier = G.tameTier(st, id), pack = G.tameTier(st) /* its escorts: always the world's tier */, r1 = G.UNITS[id].rarity, F = G.BEAST_DEN.fights, S = F[r1] || F.rare, [n0, hpK, atkK] = S[Math.min(S.length - 1, st)], bare = !hpK, Y = (st === 0 && G.BEAST_DEN.young[col]) || [1, 1, 0], n = Math.max(0, n0 - Y[2]);
       const a0 = (G.BEAST_DEN.alpha && G.BEAST_DEN.alpha[id]) || 1, af = !bare ? a0 : r1 === 'epic' ? Math.min(1, a0) : 1 /* bare: as its card is; an epic that hits above its card is only ever made softer */, aHp = bare ? 1 / 1.25 : hpK, aAtk = bare ? 1 / 1.15 : atkK; // (bare: takes the leader's bonus of js/battle.js away again)
       // per-beast evener: health × af, attack × √af (the hill giant hits far harder than its stats say; the yeti far softer)
       const army = [{ card: { id, kind: 'unit', tier, boss: true, tame: tier, uid: 'w0', alphaHp: aHp * af * Y[0], alphaAtk: aAtk * Math.sqrt(af) * Y[1] }, x: 490, y: 146, wild: true }];
       const lo = Math.max(0, G.RAR[r1].idx - 1), race = G.UNITS[id].race;
       const bk = G.BIOME_KEYS[st] || 'forest', pool = G.tameables().filter((d) => G.RAR[d.rarity].idx === lo && d.id !== id && !(G.coldIn && G.coldIn(bk, d.id))), kin = pool.filter((d) => d.race === race);
       for (let i = 0; i < n; i++) { const e = pick(kin.length && rnd() < 0.6 ? kin : pool.length ? pool : [G.UNITS.dire_wolves]);
-        army.push({ card: { id: e.id, kind: 'unit', tier, uid: 'w' + (i + 1) }, x: 420 + rnd() * 16, y: 146 + (i - (n - 1) / 2) * Math.min(62, 200 / Math.max(1, n)) + (rnd() - 0.5) * 10 }); }
+        army.push({ card: { id: e.id, kind: 'unit', tier: pack, uid: 'w' + (i + 1) }, x: 420 + rnd() * 16, y: 146 + (i - (n - 1) / 2) * Math.min(62, 200 / Math.max(1, n)) + (rnd() - 0.5) * 10 }); }
       return army;
     },
 

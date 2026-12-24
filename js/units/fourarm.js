@@ -1,5 +1,5 @@
 // ===== WARCAMP — FOURFIST: a giant ape with two pairs of arms (Beasts, legendary, brawler) =====
-// It walks on the knuckles of the great upper pair and keeps the lower one busy. From afar it heaves boulders as a cyclops does; mobbed, it brings all four
+// It goes on the knuckles of all four, the great pair before the slimmer one. From afar it heaves boulders as a cyclops does; mobbed, it brings all four
 // fists down at once; and when it has worked itself up it stoops, tears four lumps out of the land and hurls them all in one go (Stone Rain).
 // Everything it needs is registered here (biomes, flavor, taming); it and what it throws are painted in js/eight/fourarm.js.
 (() => {
