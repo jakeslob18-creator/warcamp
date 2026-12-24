@@ -7,10 +7,10 @@ G.PASSIVES = G.PASSIVES || {};   // id -> { onStart, onTick, onHit, onKill, onDe
 G.RARITIES = [
   { id: 'common',    name: 'Common',    color: '#9aa0a6', weight: 50, price: 3 },
   { id: 'uncommon',  name: 'Uncommon',  color: '#4cc05a', weight: 28, price: 5 },
-  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 15.3, price: 8 },
+  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 15.6, price: 8 },
   { id: 'epic',      name: 'Epic',      color: '#b04dff', weight: 5,  price: 12 },
-  { id: 'legendary', name: 'Legendary', color: '#ffc531', weight: 1.5, price: 18 },
-  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 0.2, price: 30 }, // odds: 50 / 28 / 15.3 / 5 / 1.5 / 0.2 (v0.9.24: legendaries 1.75 -> 1.5, v0.9.75: mythics 0.25 -> 0.2; the difference went to the rares)
+  { id: 'legendary', name: 'Legendary', color: '#ffc531', weight: 1.25, price: 18 },
+  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 0.15, price: 30 }, // odds: 50 / 28 / 15.6 / 5 / 1.25 / 0.15 (legendaries v0.9.24: 1.75 -> 1.5, v0.9.81: -> 1.25; mythics v0.9.75: 0.25 -> 0.2, v0.9.81: -> 0.15; the difference went to the rares)
 ];
 G.RAR = Object.fromEntries(G.RARITIES.map((r, i) => [r.id, Object.assign(r, { idx: i })]));
 
@@ -187,7 +187,7 @@ G.armorPct = (a) => { const A = G.ARMOR; a = Math.max(0, a || 0); return a <= A.
 G.armorLabel = (a) => { a = Math.round(a); return a <= G.ARMOR.knee ? a + '%' : `${a} (${Math.round(G.armorPct(a))}%)`; }; // "35%", or "100 (73%)" past the knee
 // what a card takes of your team size: its unit's cost; a legendary takes two more with every tier up (6 / 8 / 10),
 // an epic one more at tier 2 and 7 in all at tier 3, a mythic 10.
-// Money units (def.econ) stay at their own cost, but the epic and the legendary one (Coin Baron, Coinheart Golem) take one more with every tier up (2 / 3 / 4); and an enemy army's budget still counts the plain def.cost (js/run.js)
+// Money units (def.econ) stay at their own cost (2), but the epic and the legendary one (Coin Baron, Coinheart Golem: 3) take one more with every tier up (3 / 4 / 5); and an enemy army's budget still counts the plain def.cost (js/run.js)
 G.costOf = (card) => { const d = card && G.UNITS[card.id]; return d ? G.costAt(d, card.tier || 1) : 0; };
 G.MYTHIC_TEAM = 10; G.LEGEND_STEP = 2; G.EPIC_T3 = 7;
 G.costAt = (d, tier) => (d.rarity === 'mythic' ? G.MYTHIC_TEAM : (d.cost || 0) + (d.econ && (d.rarity === 'legendary' || d.rarity === 'epic') ? Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'legendary' && !d.econ && !d.enemyOnly ? G.LEGEND_STEP * Math.max(0, Math.min(3, tier) - 1) : d.rarity === 'epic' && !d.enemyOnly && tier >= 2 ? (tier >= 3 ? Math.max(1, G.EPIC_T3 - (d.cost || 0)) : 1) : 0));

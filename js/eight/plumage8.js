@@ -195,7 +195,7 @@
     if (heal && c + e > 0) glows.push([chp[0], chp[1], 0.5 * h, '#fff6c0', 0.14]); if (t3 || o.bright) for (const t of tips) glows.push([t[0], t[1], 3, '#ffe8a0', 0.18]); for (const g of glows) S.glow(...g);
     const f = S.done(), on = (v) => S.on(v[0], v[1]), F = on([hd[0], hd[1]]); f.h = old.h; f.face = { x: F[0], y: F[1], r: (old.face && old.face.r) || hr * 2 }; f.tr = [top, wy]; f.legL = Math.round(J.hipY * 0.9);
     if (prof) { const j = (v) => { const w = P3(...v); return [w[0], w[1]]; }; f.joints = { neck: j(J.neck), pelvis: j(J.hip), head: j(J.head), hr: hr * 1.1, tw: 0.12 * h * b, aw: 0.045 * h, lw: 0.05 * h, shF: j(J.shR), elF: j(J.elR), haF: j(J.hdR), shB: j(J.shL), elB: j(J.elL), haB: j(J.hdL), hipF: j(J.hpR), knF: j(J.knR), ftF: j(add(J.ftR, [0, 0, 0.02 * h])), hipB: j(J.hpL), knB: j(J.knL), ftB: j(add(J.ftL, [0, 0, 0.02 * h])) }; if (o.robe) f.joints.robe = true; }
-    if (glows.tip) f.tip = glows.tip; return f; }
+    if (glows.tip) f.tip = f.cast = glows.tip; else if (J.hdL) { const v = P3(...add(J.hdL, [0.05 * h, 0, 0])); f.cast = [v[0], v[1]]; } /* (light leaves its open hand: js/castfx.js) */ return f; }
 
   // ---------- what the angels carry. w: { P(l): the point l body-heights along it from the fist, T, h, Q, glows } ----------
   const rod = (S, a, b, r, m, q) => S.tube([[a[0], a[1], r, a[2]], [b[0], b[1], r, b[2]]], m, q), along = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return { l, u: l < 0.3 ? [0, -1] : [dx / l, dy / l], n: l < 0.3 ? [1, 0] : [-dy / l, dx / l] }; };
@@ -288,7 +288,7 @@
     const glows = []; if (o.rider && (!p.unarmed || p.hold) && !p.noRider) o.rider(S, { seat: B(-0.4, 0, 3.6), p, Q, T, fly, a, c, e, blow, W, back, front, n, V, k, I, L, mv, ph, prof, wide, side }, glows);
     if (o.after) o.after(S, { hp, by, T, B, tips, k, tm, Q, I, glows, P3, R }); for (const g of glows) S.glow(...g);
     if (fire) fire.seams(); const f = S.done(fire ? { rim: 0 } : {}), v = P3(...hp), F = S.on(v[0], v[1]), fc = o.rider && (!p.unarmed || p.hold) && S.face ? mix3([...S.on(S.face[0], S.face[1]), 0], [...F, 0], 0.5) : F, /* (rider and bird together) */ off = o.rider && S.face ? S.face[2] : (old.face && old.face.r) || 4.4 * k; if (S.fists) f.grip = S.fists; f.h = old.h; f.face = { x: fc[0], y: fc[1], r: (old.face && old.face.r) || off }; f.mount = { x: F[0], y: F[1], r: 3.2 * k }; if (prof) { const q = P3(...mix3(n0, n1, 0.3)); f.ragNeck = S.on(q[0], q[1])[0]; } // (its own head, and where its neck begins: js/ragdoll.js)
-    f.tr = [P3(...B(0, 0, 4))[1], P3(...B(0, 0, -4))[1]]; f.legL = Math.round((o.legLen || 6.4) * k); if (fly) { const m = mix3(feet[0], feet[1], 0.5), q = P3(...m); f.claw = [q[0], q[1] - f.legL * 0.2]; } const mo = P3(...R(4, 0, -1)); f.mouth = [mo[0], mo[1]]; return f; }
+    f.tr = [P3(...B(0, 0, 4))[1], P3(...B(0, 0, -4))[1]]; f.legL = Math.round((o.legLen || 6.4) * k); if (fly) { const m = mix3(feet[0], feet[1], 0.5), q = P3(...m); f.claw = [q[0], q[1] - f.legL * 0.2]; } const mo = P3(...R(4, 0, -1)); f.mouth = [mo[0], mo[1]]; f.cast = [mo[0], mo[1]]; return f; }
 
   // the crest: long feathers laid back over the nape, lifted when it is roused; the phoenix's are tongues of fire
   function crest(S, x) { const { o, pal, T, R, dir, hs, k, M, H, blow, a, c, e, tm, I, L, fly, hz, back } = x, N = o.crest, up = (H.crest || 0) + (blow ? Math.max(a, c, e) * 0.35 : 0), cols = [].concat(pal.crest);

@@ -1012,6 +1012,19 @@ Two new legendaries: the Primordial, an elemental as big as the Colossus that wi
 - The Primordial's eyes: burning, moving flames on the magma side, ice and cold mist on the river side.
 - Swarm hoards of mimics pay about what a good treasure trove pays (28 to 36 gold + 3 per stage); a lone mimic 14 to 22 + 2 per stage.
 
+## v0.9.81
+- Casters: every shot, beam and spell of a mage, support or summoner now starts at the head of its staff, or at its hand if it has none (lantern, crystal, lyre, beak likewise), and they thrust it out as they cast. For the eye only: damage and flight times are as before.
+- Final bosses hit 25% harder in both forms. Omvara was too easy and is tougher (escort, second form's health and attack).
+- Phoenix, Pit Fiend and Planetar are stronger at every tier; the Spider Queen and the Gilded Colossus at Tier 2 and 3.
+- Wyrmsworn a little weaker (they won every duel against other rares); the Ogre a little weaker at Tier 1, where the Giants' own trait carried it.
+- Legendary beast dens are five times rarer (2 / 3 / 4.5% of dens by world, was 10 / 15 / 22.5%).
+- Packs and shops: legendary 1.5 -> 1.25%, mythic 0.2 -> 0.15%, rare 15.3 -> 15.6%.
+- Money units take one more team size at every tier (Pickpockets, Paymaster, Bounty Taker, Moneylender 2; Coin Baron and Coinheart Golem 3 / 4 / 5).
+- The two ranged money units (Camp Paymaster, Goblin Moneylender) have half the health and attack they had.
+- Cards for sale are units or spells as often as there are units and spells in the game (149 : 44 now, 77 / 23%); it follows by itself as cards are added.
+- Encyclopedia: units you can never own (met only as foes, like the Hobbits and Militia Archers) moved from Units to Summons.
+- Unit descriptions: the sword, shield and heart always stand to the left of their numbers, and long numbers get more room.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

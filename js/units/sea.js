@@ -558,7 +558,7 @@
   // tidal surge: a curling wave rolls across the deck from the caller
   G.ABILITIES.tide_wave = (api, u, t, tier) => {
     const B = api.B; if (!t) return; const dir = Math.sign(t.x - u.x) || u.face, wid = tier >= 2 ? 34 : 26, len = 150, y0 = t.y;
-    const w = { x: u.x + dir * 8, y: y0, t: 0, hit: new Set() }; u.swing = 0.35; api.label(u, 'Tidal Surge');
+    const w = { x: u.x + dir * 8, y: y0, t: 0, hit: new Set() }; u.swing = 0.35; api.label(u, 'Tidal Surge'); api.castTo(u, u.x + dir * 30, y0 - 4, '#9ad8ff', { r: 10, w: 4 }); // (called up with the staff)
     fxList(B).push({ y: () => w.y + wid / 2, life: () => w.t < len / 140 + 0.2, draw: (c, time) => { const a = Math.max(0, Math.min(1, (len / 140 + 0.2 - w.t) * 3));
       c.globalAlpha = 0.85 * a; for (let i = -wid / 2; i <= wid / 2; i += 2) { const x = w.x + Math.sin(i * 0.4 + time * 9) * 2, hgt = 7 + Math.sin(i * 0.7 + time * 6) * 2;
         c.fillStyle = '#2a7ac8'; c.fillRect(Math.round(x - dir * 6), Math.round(w.y + i - hgt), 7, hgt); c.fillStyle = '#5ac8ff'; c.fillRect(Math.round(x - dir * 3), Math.round(w.y + i - hgt), 4, hgt - 2); c.fillStyle = '#e8ffff'; c.fillRect(Math.round(x), Math.round(w.y + i - hgt - 1), 2, 2); }

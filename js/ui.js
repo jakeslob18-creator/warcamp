@@ -113,19 +113,20 @@ G.unitInfo = (c, card, w, o = {}) => {
       G.txt(c, v, x + 10, yy + 2 + S(12.5), '#ffe0b0', S(13), 'left', true); if (rad && rad < 200) G.txt(c, def.reachTxt ? def.reachTxt(G.spellTier(def, tier)) : `radius ${Math.round(rad)}`, x + w - 10, yy + 2 + S(12.5), '#b8b0c8', S(10), 'right'); else if (rad >= 200) G.txt(c, 'whole field', x + w - 10, yy + 2 + S(12.5), '#b8b0c8', S(10), 'right'); });
   } else {
     const st = G.tierStats(def, tier);
-    const swd = G.statSprite ? G.statSprite('sword') : G.icons.sword;
+    const stI = (k) => (G.statSprite ? G.statSprite(k) : G.icons[k]), swd = stI('sword'); // (the very emblems of the card)
     // live: what this unit has right now (traits, relics, buffs and auras, afflictions), next to the card's own number
     const lvc = (base, now, sfx = '') => { const b0 = Math.round(base), n0 = Math.round(now); return n0 === b0 ? [b0 + sfx, null] : [`${b0}→${n0}${sfx}`, n0 > b0 ? '#7dff8a' : '#ff7a6a']; };
     const ca = lv ? lvc(st.atk, lv.atk) : [Math.round(st.atk), null], cr = lv ? (Math.round(lv.armor) === Math.round(st.armor) ? [G.armorLabel(st.armor), null] : [`${Math.round(st.armor)}→${G.armorLabel(lv.armor)}`, lv.armor > st.armor ? '#7dff8a' : '#ff7a6a']) : [G.armorLabel(st.armor), null], chp = lv ? lvc(st.hp, lv.maxhp) : [G.fmtNum ? G.fmtNum(st.hp) : st.hp, null];
-    const cells = [[swd, ca[0], 'ATK', ca[1] || '#ffb0a0'], [G.icons.shield, cr[0], 'ARMOR', cr[1] || '#b8d0ff'], [G.icons.heart, chp[0], lv ? 'MAX HP' : 'HP', chp[1] || '#ff8a9a'], [null, lv ? `${lv.alive}/${st.count}` : '×' + st.count, lv ? 'ALIVE' : 'UNITS', '#e8dcc0']];
-    add(S(32), (x, yy) => { inset(c, x, yy + 2, w, S(27), 'rgba(255,255,255,0.12)'); const cw2 = w / 4;
-      cells.forEach(([ic, v, lab, col], i) => { const cx = x + cw2 * i + cw2 / 2;
-        let fs = S(13); c.font = `700 ${fs}px ${G.FONT}`; while (fs > S(8) && c.measureText(String(v)).width > cw2 - (ic ? S(18) : 4)) { fs -= 1; c.font = `700 ${fs}px ${G.FONT}`; } // "14→25" shrinks to fit its cell
-        const arrow = /→| \(/.test(String(v)), tx = cx + (ic ? (arrow ? S(5) : S(3)) : 0); // long values ("14→25", "60 (56%)") push the icon out to their left
-        if (ic) { const ih = ic === swd ? S(16) : S(12), iw = ic === swd ? ih * ic.width / ic.height : S(12), tw2 = c.measureText(String(v)).width;
-          const ix = arrow ? tx - tw2 / 2 - iw - 1 : cx - S(11) - iw / 2; c.drawImage(ic, Math.round(ix), Math.round(yy + 2 + S(10) - ih / 2), Math.round(iw), Math.round(ih)); } // (a "14→25" pushes its icon out to its left)
-        G.txt(c, String(v), tx, yy + 2 + S(10), col, fs, 'center', true);
-        G.txt(c, lab, cx, yy + 2 + S(22), '#8a8098', S(7.5), 'center', false); if (i) { c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(x + cw2 * i, yy + 6, 1, S(19)); } }); });
+    const cells = [[swd, ca[0], 'ATK', ca[1] || '#ffb0a0'], [stI('shield'), cr[0], 'ARMOR', cr[1] || '#b8d0ff'], [stI('heart'), chp[0], lv ? 'MAX HP' : 'HP', chp[1] || '#ff8a9a'], [null, lv ? `${lv.alive}/${st.count}` : '×' + st.count, lv ? 'ALIVE' : 'UNITS', '#e8dcc0']];
+    add(S(32), (x, yy) => { inset(c, x, yy + 2, w, S(27), 'rgba(255,255,255,0.12)');
+      const icH = (ic) => (!ic ? 0 : ic === swd ? S(16) : S(13)); c.font = `700 ${S(13)}px ${G.FONT}`; const need = cells.map(([ic, v]) => (ic ? icH(ic) * ic.width / ic.height + S(3) : 0) + c.measureText(String(v)).width + S(6)), sum = need.reduce((p, q) => p + q, 0); // four even cells; when a number needs more than its share, each cell is as wide as what is in it
+      const cws = Math.max(...need) <= w / 4 ? need.map(() => w / 4) : sum <= w ? need.map((n) => n + (w - sum) / 4) : need.map((n) => n * w / sum); let xc = x;
+      cells.forEach(([ic, v, lab, col], i) => { const cw2 = cws[i], cl = xc, cx = cl + cw2 / 2; xc += cw2;
+        // the icon always stands to the left of its number, never behind it: both are centred in the cell as one, and a long number ("14→25", "60 (56%)") shrinks until they fit
+        const ih = icH(ic), iw = ic ? ih * ic.width / ic.height : 0, gap = ic ? S(3) : 0; let fs = S(13), tw2; do { c.font = `700 ${fs}px ${G.FONT}`; tw2 = c.measureText(String(v)).width; } while (iw + gap + tw2 > cw2 - S(4) && (fs -= 0.5) > S(7.5));
+        const x0 = cx - (iw + gap + tw2) / 2; if (ic) c.drawImage(ic, Math.round(x0), Math.round(yy + 2 + S(10) - ih / 2), Math.round(iw), Math.round(ih));
+        G.txt(c, String(v), x0 + iw + gap, yy + 2 + S(10), col, fs, 'left', true);
+        G.txt(c, lab, cx, yy + 2 + S(22), '#8a8098', S(7.5), 'center', false); if (i) { c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(Math.round(cl), yy + 6, 1, S(19)); } }); });
     if (lv && (Math.abs(lv.aspd - 1) > 0.02 || Math.abs(lv.spd - 1) > 0.02)) add(S(14), (x, yy) => { // attack and move speed, when something has changed them
       const pc = (m) => `${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`, parts = [];
       if (Math.abs(lv.aspd - 1) > 0.02) parts.push([`Attack speed ${pc(lv.aspd)}`, lv.aspd > 1 ? '#7dff8a' : '#ff7a6a']); if (Math.abs(lv.spd - 1) > 0.02) parts.push([`Move ${pc(lv.spd)}`, lv.spd > 1 ? '#7dff8a' : '#ff7a6a']);
@@ -745,7 +746,7 @@ G.TitleScene = () => {
         G.button(c, 'Keep my run', PX + 18, by, bw, 26, '#3d6bff', () => { confirmNew = false; }, { size: 12 });
         if (free) G.button(c, `Use Save ${free}`, PX + 28 + bw, by, bw, 26, '#3d8b4a', () => { RN.useSlot(free); startNew(); }, { size: 12 });
         G.button(c, 'Delete & start new', PX + PW - 18 - bw, by, bw, 26, '#c0402a', startNew, { size: 11 });
-        G.txt(c, 'v0.9.80', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.81', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -758,7 +759,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.80', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.81', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };

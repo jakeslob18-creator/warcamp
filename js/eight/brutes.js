@@ -317,7 +317,7 @@
     goblin_king: { size: (T) => [0, 50, 52.5, 55][T], dnE: 0.34, dn: 0.66, build: 1, hands: 1.14, armL: 1.26, legs: 1.06, hip: 27, legL: 0.5, trunk: 28.6, hunch: 0, shZ: 21, shY: 4.4, hipZ: 13, footZ: 14.6, waist: [20, 22], wt: 0.02, head: { r: 13.8, f: 19.4, y: 25.4, pitch: 0, turn: 0.26 }, w0: 2.9, w: 3.9, up0: 1.75, up: 2.35, blow: 'king', bare: 'hook', weapon: 1, look: 0.28,
       rest: { hR: [0.1, 0.34, -0.88], hL: [-0.12, -0.36, -0.8] }, carry: { e: { hR: [0.85, -0.38, -0.27], wd: [0.1, 0, 1], ax: 1.08 }, s: { hR: [0.46, 0.3, -0.36], wd: [0.03, 0, 1] }, se: { hR: [0.8, -0.56, -0.2], wd: [0.1, -0.04, 1], ax: 1.14 }, ne: { hR: [0.67, 0.12, -0.36], wd: [0.03, 0, 1] }, n: { hR: [0.35, 0.36, -0.36], wd: [0.03, 0, 1] } },
       live(q, { I, mv }) { if (q.wd) q.wd = plus(q.wd, [I ? 0.03 * I.late(0.1) : 0, I ? 0.03 * I.sw : 0, 0]); if (!I) return; const w = win(I.t, 0.16, 0.46, 0.06); q.nod = (q.nod || 0) - 0.12 * w; q.lean -= 1.2 * w; }, // (he laughs, and his belly laughs with him)
-      paint: king, more(R, J, o, cv) { if (!J.top || !J.armed) return; const r = kingRope(J.T), a = cv(plus(J.top, J.wd, -9.6)); if (r.s) o.ropes = [{ x: a[0], y: a[1], a: PI / 2, s: r.s }]; } },
+      paint: king, more(R, J, o, cv) { if (!J.top || !J.armed) return; { const q = cv(J.top); o.cast = [q[0] - o.ax, q[1] - o.ay]; } const r = kingRope(J.T), a = cv(plus(J.top, J.wd, -9.6)); if (r.s) o.ropes = [{ x: a[0], y: a[1], a: PI / 2, s: r.s }]; } },
     beast_ape: { size: (T) => 135 * (1 + (T - 1) * 0.1), build: 1, bones: apeBones, w0: 0.72, w: 1.0, up0: 0.5, up: 0.72, head: { r: 6.3 }, footZ: 9, paint: ape },
   };
 

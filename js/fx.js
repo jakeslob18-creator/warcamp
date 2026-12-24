@@ -1092,11 +1092,11 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   if (T.drawAmbient) T.drawAmbient(ctx, time);
   if (B.sweepFx && B.sweepFx.length) G.drawSweeps(ctx, B); // big units' swarm sweeps: slash arcs, claw swipes, tail dust, slam cracks
   for (const r of B.rings) { ctx.globalAlpha = Math.min(1, r.t * 3); if (r.fill) { ctx.fillStyle = r.c; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.55, 0, 0, 7); ctx.fill(); } else { ctx.strokeStyle = r.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.5, 0, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1; }
-  if (B.beams) for (const b of B.beams) { const k = Math.max(0, b.t / b.T);
+  if (B.beams) for (const b of B.beams) { const k = Math.max(0, b.t / b.T); if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) { b.x1 = q.x; b.y1 = q.y - q.z; } } // (it stays on the staff it comes from)
     ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = b.col; ctx.lineWidth = b.w * 2.4; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
     ctx.globalAlpha = k; ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, b.w * 0.35); ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.globalAlpha = 1; }
-  for (const b of B.bolts) { for (const [w, c] of [[3, b.col || '#6a8aff'], [1, '#fff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); b.pts.forEach(([x, y], i) => { const jx = i && i < b.pts.length - 1 ? (Math.random() - 0.5) * 6 : 0; i ? ctx.lineTo(x + jx, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
+  for (const b of B.bolts) { if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) b.pts[0] = [q.x, q.y - q.z]; } for (const [w, c] of [[3, b.col || '#6a8aff'], [1, '#fff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); b.pts.forEach(([x, y], i) => { const jx = i && i < b.pts.length - 1 ? (Math.random() - 0.5) * 6 : 0; i ? ctx.lineTo(x + jx, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
   // bars
   // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
   // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
@@ -1323,6 +1323,9 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       const sg = (E ? E.sx : vf) < 0 ? -1 : 1, V = E1 ? E1.V : { c: 1, s: 0 }, ox = M ? (E1 ? Math.round(M.dx * V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR), fc = bf1.face, r = (fc && fc.r) || 5;
       const L = bf1.mouths || (bf1.mouth ? [bf1.mouth] : fc ? [[fc.x + V.c * r * 0.95, fc.y + r * (0.3 + Math.max(0, V.s) * 0.35)]] : null);
       u._mp = L ? { t: B.time, r, back: V.s < -0.3, q: L.map(([X, Y]) => { const a = (X - bf1.ax) * pX, b = (Y - bf1.ay) * pY; return [x + sg * eK * (ox + a * cs - b * sn) - u.x, u.y - (y + sinkPx + eK * (oy + a * sn + b * cs)) - (u.alt || 0)]; }) } : null; }
+    if (G.Cast.is(u.def)) { // where its magic leaves it in this very picture (js/castfx.js)
+      const P = G.Cast.of(bf1); if (P) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, V = E1 ? E1.V : { c: 1, s: 0 }, ox = M ? (E1 ? Math.round(M.dx * V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR), a = P[0] * pX, b = P[1] * pY;
+        u._cp = { t: B.time, x: x + sg * eK * (ox + a * cs - b * sn) - u.x, z: u.y - (y + sinkPx + eK * (oy + a * sn + b * cs)) - (u.alt || 0) - (u.z || 0) }; } }
     if (bf1.rake || u._rk) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, ox = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR); // the strokes of its claws: from where they really are, leaned and stretched with the body
       G.drawRake(c, u, B, x, y + sinkPx, u.swing > 0 && u.alive ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * eK * (ox + a * cs - b * sn), eK * (oy + a * sn + b * cs)]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
     if (spinA != null) spinFx(c, u, f, x, y, spinV, spinA + spinW, time, true); // the near half of the sweep, in front of the body

@@ -956,12 +956,12 @@
       if (i && api.FX.bolt) api.FX.bolt(list[i - 1].x, chest(list[i - 1]), v.x, chest(v), '#9aff6a');
       api.FX.sparkle(v.x, chest(v), '#9aff6a', 6); api.FX.smoke(v.x, v.y - 4); api.text(v.x, chest(v) - 10, 'HEXED', '#9aff6a', 0.8);
     });
-    if (api.FX.beam) api.FX.beam(u.x + u.face * 6, chest(u) - 4, first.x, chest(first), '#7ad850', 2);
+    api.castFlash(u, '#9aff6a', 7); api.castBeam(u, first.x, chest(first), '#7ad850', 2);
   };
   ABI.hum_barkskin = (api, u, t, T) => {
     const n = T >= 3 ? 4 : T >= 2 ? 3 : 2, arm = T >= 3 ? 30 : T >= 2 ? 25 : 20;
     const list = [u].concat(wounded(api, u, 110).filter((v) => v !== u).slice(0, n));
-    for (const v of list) { api.buff(v, 'armor', arm, 4); api.buff(v, 'hot', 0.03 * u.ap, 4); api.FX.ring(v.x, v.y, 12, '#8a6a3a'); api.FX.sparkle(v.x, chest(v), '#9adf5a', 5); }
+    api.castFlash(u, '#9adf5a', 7); for (const v of list) { if (v !== u) api.castTo(u, v.x, chest(v), '#9adf5a', { flash: 0 }); api.buff(v, 'armor', arm, 4); api.buff(v, 'hot', 0.03 * u.ap, 4); api.FX.ring(v.x, v.y, 12, '#8a6a3a'); api.FX.sparkle(v.x, chest(v), '#9adf5a', 5); }
     if (T >= 3 && t && t.alive && !api.flying(t)) { api.stun(t, 1.2); api.FX.splinters(t.x, t.y); api.text(t.x, chest(t) - 10, 'ROOTED', '#9adf5a', 0.8); }
     api.S.play('heal');
   };
@@ -977,7 +977,7 @@
     const list = wounded(api, u, 170), heal = (T >= 3 ? 0.55 : T >= 2 ? 0.45 : 0.35) * u.ap;
     const picks = list.slice(0, T >= 3 ? 2 : 1); if (!picks.length) picks.push(u);
     for (const v of picks) {
-      api.heal(v, v.maxhp * heal * (v === u ? 0.5 : 1)); cleanse(v); holyBeam(api, v, '#ffe9a0'); // a cleric mends others first; self-heals are halved
+      api.heal(v, v.maxhp * heal * (v === u ? 0.5 : 1)); cleanse(v); if (v !== u) api.castTo(u, v.x, chest(v), '#ffe9a0', { r: 8 }); else api.castFlash(u, '#ffe9a0', 8); holyBeam(api, v, '#ffe9a0'); // a cleric mends others first; self-heals are halved
       if (T >= 2) { api.buff(v, 'armor', 30, 4); api.FX.ring(v.x, v.y, 18, '#fff4c0'); }
     }
     if (T >= 3) { for (const v of api.allies(u)) if (api.dist(u, v) < 60) api.heal(v, v.maxhp * 0.1); api.FX.ring(u.x, u.y, 60, '#ffe27a'); }
@@ -994,7 +994,7 @@
       for (let i = 0; i < tg.length; i++) {
         let v = tg[i];
         if (!v || !v.alive || api.dist(u, v) > u.range * 1.4) { v = tg[i] = pickNew(tg); if (!v) continue; }
-        if (api.FX.beam && Math.random() < 0.6) api.FX.beam(u.x + u.face * 5, chest(u) - 3, v.x, chest(v), i ? '#d080ff' : '#b04dff', 2);
+        if (Math.random() < 0.6) api.castBeam(u, v.x, chest(v), i ? '#d080ff' : '#b04dff', 2);
         if (tick <= 0) {
           u.face = Math.sign(v.x - u.x) || u.face;
           const eff = api.damage(u, v, u.atk * u.ap * 0.42, { pierce: true }) || u.atk * 0.3;
@@ -1047,14 +1047,14 @@
     const EL = [['firebolt', 'fire', '#ff7a2a'], ['frost', 'frost', '#9ae4ff'], ['lightning', 'lightning', '#cfe4ff']];
     const n = T >= 3 ? 7 : T >= 2 ? 5 : 3, mul = T >= 3 ? 1.35 : 1.15;
     for (let i = 0; i < n; i++) { const [kind, type, color] = EL[i % 3]; api.shoot(u, foes[i % foes.length], { kind, type, color, dmg: u.atk * u.ap * mul, speed: 200 + i * 12, arc: 8 + (i % 3) * 10 }); }
-    api.FX.sparkle(u.x, chest(u) - 4, '#9affff', 10); api.FX.ring(u.x, u.y, 14, '#9affff');
+    api.FX.sparkle(u.x, chest(u) - 4, '#9affff', 10); api.castFlash(u, '#9affff', 10); api.FX.ring(u.x, u.y, 14, '#9affff');
   };
   ABI.elf_moonfire = (api, u, t, T) => {
     const foes = byNear(api, u, api.enemies(u)); if (!foes.length) return;
     const tg = [t && t.alive ? t : foes[0]]; if (T >= 3) { const b = foes.find((v) => v !== tg[0] && api.dist(v, tg[0]) > 30) || foes.find((v) => v !== tg[0]); if (b) tg.push(b); }
     const r = T >= 2 ? 24 : 20;
     for (const v of tg) {
-      const x = v.x, y = v.y;
+      const x = v.x, y = v.y; api.castTo(u, x, y - 112, '#cfe8ff', { r: 8, lift: 6 }); // (up from the staff to the moon, and down it comes)
       if (api.FX.beam) { api.FX.beam(x, y - 150, x, y, '#cfe8ff', 6); api.FX.beam(x, y - 150, x, y, '#ffffff', 2); }
       api.FX.ring(x, y, r, '#cfe8ff'); api.FX.sparkle(x, y - 6, '#e8f4ff', 10);
       for (const w of api.enemies(u)) if (Math.hypot(w.x - x, w.y - y) < r + w.rad) api.damage(u, w, u.atk * u.ap * 2.2, { knock: 20 });
@@ -1081,9 +1081,10 @@
     for (const v of list) {
       api.heal(v, v.maxhp * 0.06 * u.ap); api.buff(v, 'hot', rate, 5); if (T >= 2) api.buff(v, 'armor', 15, 5);
       if (T >= 3 && v.status) { delete v.status.poison; v.burn = 0; v.burnDps = 0; }
-      if (api.FX.beam && v !== u) api.FX.beam(u.x + u.face * 5, chest(u) - 4, v.x, chest(v), '#9aff9a', 1);
+      if (v !== u) api.castBeam(u, v.x, chest(v), '#9aff9a', 1);
       api.FX.sparkle(v.x, chest(v), '#ff9ac8', 4); api.FX.sparkle(v.x, chest(v), '#9aff9a', 4); api.FX.ring(v.x, v.y, 10, '#9aff9a');
     }
+    api.castFlash(u, '#ffb8d8', 8);
     api.S.play('heal');
   };
   // ===== passives =====

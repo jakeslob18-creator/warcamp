@@ -65,8 +65,8 @@ G.START_GOLD = 1; // what a run begins with
 // gold for a win, by kind of fight
 G.WIN_GOLD = { battle: 5, elite: 8, ambush: 8, boss: 10, tame: 0, mimic: 3 }; // (the win itself; a beast's den pays only your interest: the prize is the beast, see payLines in js/scenes.js)
 G.TAME_RARITY = ['rare', 'epic', 'legendary']; // by world (1-x, 2-x, 3-x): how strong a mimic or a treasure guard is there (gems: G.GEM_ODDS; dens roll theirs: G.tameOdds)
-// a beast den's rarity is rolled per den: in world 1 a tenth are legendary, a fifth epic, the rest rare; the chance of both goes up by half with each world
-G.TAME_ODDS = { legendary: 0.1, epic: 0.2, up: 1.5 };
+// a beast den's rarity is rolled per den: in world 1 one in fifty is legendary (v0.9.81; it was a tenth), a fifth epic, the rest rare; the chance of both goes up by half with each world (legendary 2 / 3 / 4.5%)
+G.TAME_ODDS = { legendary: 0.02, epic: 0.2, up: 1.5 };
 G.worldOf = (st) => Math.min(2, Math.floor((st || 0) / 3)); // 0 the overworld, 1 the underdark, 2 hell
 G.tameOdds = (st) => { const O = G.TAME_ODDS, k = Math.pow(O.up, G.worldOf(st)), legendary = O.legendary * k, epic = O.epic * k; return { rare: 1 - legendary - epic, epic, legendary }; };
 G.tameTier = (st, id) => (G.worldOf(st) === 2 && st < 8 && id && G.UNITS[id].rarity === 'legendary' ? 2 : G.worldOf(st) + 1); // every beast of a den, and the card you tame, is of the world's own tier; but a legendary one is Tier 3 only at 3-3, the last stage (3-1, 3-2: Tier 2)
@@ -183,7 +183,7 @@ G.Run = (() => {
     sell(card) { if (!RN.canLose(card)) return false; const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } return true; },
 
     // ---- random cards with the rarity weights ----
-    // the odds of each rarity, in percent. Base 50 / 28 / 15.3 / 5 / 1.5 / 0.2 for every pack and shop. The special
+    // the odds of each rarity, in percent. Base 50 / 28 / 15.6 / 5 / 1.25 / 0.15 for every pack and shop. The special
     // (elite path) merchants triple the chance of epic, legendary and mythic, the Four-Leaf Clover doubles it (the
     // Three-Leaf one: half as much again), and the two stack (6x, 4.5x). The extra comes out of the lower rarities in proportion; special merchants still sell no commons.
     rarityOdds(mode) {
@@ -204,6 +204,9 @@ G.Run = (() => {
     // o: { mode (as for rarityOdds), min / max: the least and the highest rarity, best: the better of two draws }
     foundUnit(R, o = {}) { const st = (RN.s && RN.s.stage) || 0, lo = o.min ? G.RAR[o.min].idx : 0, hi = o.max ? G.RAR[o.max].idx : 5, w = RN.foundOdds(o.mode).map((v, i) => ((i < lo && !o.best) || i > hi ? 0 : v)), tot = w.reduce((a, b) => a + b, 0), draw = () => { let x = R() * tot; for (let i = 0; i < w.length; i++) { x -= w[i]; if (w[i] && x <= 0) return i; } return lo; };
       let r = draw(); if (o.best) r = Math.max(r, draw(), lo); let L = []; for (let k = r; k >= 0 && !L.length; k--) { L = Object.values(G.UNITS).filter((d) => d.rarity === G.RARITIES[k].id && !d.hidden && !d.enemyOnly); r = k; } return { id: L[Math.floor(R() * L.length)].id, kind: 'unit', tier: R() < G.FOUND.t2[r] * st ? 2 : 1 }; },
+    // a card for sale is a unit or a spell as often as there are units and spells in the game (149 : 44 in v0.9.81, so 77 / 23%; it follows whatever is added; user, 23 Dec)
+    unitShare() { const u = Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly).length, s = Object.values(G.SPELLS).filter((d) => !d.hidden).length; return u / Math.max(1, u + s); },
+    rollKind() { return rnd() < RN.unitShare() ? 'unit' : 'spell'; },
     randomCard(kind, mode) {
       for (let tries = 0; tries < 30; tries++) {
         const rar = RN.rollRarity(mode);
@@ -231,7 +234,7 @@ G.Run = (() => {
       // elite merchants from world 2 on (2-1 … 3-3) also stock one elite Creature and one elite Magic pack: always jumbo, rare or
       // better only, epic and up at the merchant's tripled odds, and dear
       const packs = special ? (RN.s.stage >= 3 ? [{ kind: 'unit', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.unit) }, { kind: 'spell', jumbo: true, elite: true, price: RN.price(G.ELITE_PACK_PRICE.spell) }] : [])
-        : [mk('unit'), mk('spell')]; if (!special && RN.has('wagon')) packs.push(mk(rnd() < 0.6 ? 'unit' : 'spell'));
+        : [mk('unit'), mk('spell')]; if (!special && RN.has('wagon')) packs.push(mk(RN.rollKind()));
       const s = RN.s; s.shop = { special: !!special, rerolls: 0, slots: [], packs, relic: null, relicPrice: 0, disc: RN.discount() };
       RN.fillSlots();
       if (!special) { s.shop.relic = RN.pickRelic(); s.shop.relicPrice = RN.relicPrice(s.shop.relic); }
@@ -246,11 +249,11 @@ G.Run = (() => {
     },
     fillSlots() { const sh = RN.s.shop; sh.slots = [];
       if (sh.special) {
-        for (let i = 0, nc = RN.has('charter') ? 4 : 3; i < nc; i++) { let c = RN.randomCard(rnd() < 0.8 ? 'unit' : 'spell', 'special'), g = 0; while (g++ < 8 && sh.slots.some((o) => o.card && o.card.id === c.id)) c = RN.randomCard(rnd() < 0.8 ? 'unit' : 'spell', 'special'); sh.slots.push({ card: c, price: RN.price(Math.round(G.cardPrice(c) * 1.25)) }); }
+        for (let i = 0, nc = RN.has('charter') ? 4 : 3; i < nc; i++) { let c = RN.randomCard(RN.rollKind(), 'special'), g = 0; while (g++ < 8 && sh.slots.some((o) => o.card && o.card.id === c.id)) c = RN.randomCard(RN.rollKind(), 'special'); sh.slots.push({ card: c, price: RN.price(Math.round(G.cardPrice(c) * 1.25)) }); }
         for (let i = 0; i < 2; i++) { let it = RN.randomItem(), g = 0; while (g++ < 12 && sh.slots.some((o) => o.item && o.item.type === it.item.type && (it.item.type !== 'relic' || o.item.id === it.item.id))) it = RN.randomItem(); sh.slots.push(it); }
         return;
       }
-      for (let i = 0; i < 4; i++) { const c = RN.randomCard(rnd() < 0.75 ? 'unit' : 'spell', null); sh.slots.push({ card: c, price: RN.price(G.cardPrice(c)) }); } },
+      for (let i = 0; i < 4; i++) { const c = RN.randomCard(RN.rollKind(), null); sh.slots.push({ card: c, price: RN.price(G.cardPrice(c)) }); } },
     discount: () => (RN.has('quartermaster') ? 0.75 : RN.has('token') ? 0.9 : 1),
     price: (p) => { const k = RN.discount(); return k < 1 ? Math.max(1, Math.floor(p * k + 1e-6)) : p; } /* (rounded down: 10% off a $3 or $5 card has to be worth something) */,
     buyItem(it) { const s = RN.s; if (it.type === 'gem') s.gems.push(it.rarity); else if (it.type === 'relic') { s.relics.push(it.id); RN.gotRelic(it.id); } else if (it.type === 'muster') s.bonusTeam = (s.bonusTeam || 0) + 1; },

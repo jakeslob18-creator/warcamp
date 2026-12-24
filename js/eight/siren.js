@@ -121,7 +121,7 @@
         const Jr = out([0, 0, 0]), el = out(el0), wr = out(w0), tp = out(tip0); C.g = id; C.chain([Jr, el, wr, tp], [4, 3.3, 2.8, 1.6], 1); C.g = 0; WX.push([z, Jr, el, wr, out(add(tip0, norm(l3([-0.35, -0.05, -0.95], [-0.06, 0.95, 0.3], e)), 26))]); } C.far = 0; }
 
     if (p.solo) C = CG; const f = C.hy(MAT[T], { line: '#0b0e16', dim: -0.06, con: 1.06, ao: 0.7, shadow: 0.38, reach: 9, ink: 2, bounce: ['#5ab0a8', 0.8, 0.5, 0.35] }), Jx = (q) => { const P1 = C.at(q); return [P1[0], P1[1]]; }; if (!f) return null; const hp = C.pt(Hp(3, 0));
-    f.h = 98 * k; f.face = { x: hp[0], y: hp[1], r: 10 * k }; if (ls) f.tip = Jx(at(0, 9 * ls)); if (grip) f.grip = fists(C, p, hR, hL, k);
+    f.h = 98 * k; f.face = { x: hp[0], y: hp[1], r: 10 * k }; if (ls) { f.tip = Jx(at(0, 9 * ls)); const q = C.pt(at(0, 9 * ls)); f.cast = [q[0] - f.ax, q[1] - f.ay]; } /* (her shots leave its strings: js/castfx.js) */ if (grip) f.grip = fists(C, p, hR, hL, k);
     if (side) f.joints = { neck: Jx(U(1, 0, 76)), pelvis: Jx(L(0, 0, 42)), head: Jx(HD), hr: 8 * k, tw: 10 * k, aw: 2.8 * k, lw: 4 * k, shF: Jx(SH[1]), elF: Jx(ARM[1][1]), haF: Jx(hR), shB: Jx(SH[-1]), elB: Jx(ARM[-1][1]), haB: Jx(hL), hipF: Jx(J[1].H), knF: Jx(J[1].kn), ftF: Jx(J[1].b), hipB: Jx(J[-1].H), knB: Jx(J[-1].kn), ftB: Jx(J[-1].b), wpn: ls ? [...Jx(at(0, -4)), ...Jx(at(0, 18)), 7 * k] : undefined, headX: [[...Jx(Hp(-4, 2)), ...Jx(U(-9, 0, 62)), 5 * k]], wings: [{ at: Jx(L(-6, 0, 42)), near: 0, segs: [[...Jx(L(-6, 0, 42)), ...Jx(L(-28, 0, 26)), 6 * k]] }].concat(WX.map(([z, a, e, q, t]) => ({ at: Jx(a), near: z > 0 ? 1 : 0, segs: [[...Jx(a), ...Jx(e), 5 * k], [...Jx(e), ...Jx(q), 5 * k], [...Jx(q), ...Jx(t), 7 * k]] }))) };
     return f; };
 

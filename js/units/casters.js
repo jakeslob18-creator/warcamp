@@ -86,10 +86,10 @@
     for (let i = 0; i < n; i++) {
       const ox = i ? (Math.random() - 0.5) * 50 : 0, oy = i ? (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 14) : 0;
       // it touches down a little short of them and wanders in
-      const x = tg.x + (u.x < tg.x ? -16 : 16) + ox, y = tg.y + oy;
+      const x = tg.x + (u.x < tg.x ? -16 : 16) + ox, y = tg.y + oy; api.castTo(u, x, y - 10, '#e6f6ff', { r: 9, w: 4 });
       G.Tornado.spawn(api, u, x, y, { r: big ? 16 : 13, H: big ? 48 : 40, life: big ? 4.4 : 3.6, dps: AP * (n > 1 ? 0.95 : big ? 1.2 : 1.05), liftMax: big ? 10 : 9, speed: 30 }); // (two at T3, each a little weaker)
     }
-    api.FX.sparkle(u.x, u.y - u.spr.h * 0.9, '#e6f6ff', 6);
+    { const q = api.castPt(u); api.FX.sparkle(q.x, q.y - q.z, '#e6f6ff', 6); }
   };
 
   // ---------- Arch Mage: Spellweave ----------
@@ -97,22 +97,22 @@
     fireball: (api, u, pw, foes) => { const [c] = cluster(foes, 28); const tg = c || foes[0]; if (!tg) return false;
       api.shoot(u, tg, { kind: 'fireball', dmg: u.atk * ap(u) * 2.4 * pw, aoe: pw > 1 ? 30 : 26, ignite: 1, speed: 175, aim: { x: tg.x, y: tg.y }, arc: 10 }); api.text(u.x, u.y - u.alt - u.spr.h - 6, 'Fireball', '#ffb070', 0.9); return true; },
     chain: (api, u, pw, foes) => { const near0 = foes.slice().sort((a, b) => api.dist(u, a) - api.dist(u, b))[0]; if (!near0) return false;
-      let cur = near0, dmg = u.atk * ap(u) * 2.0 * pw; const hit = new Set(), pts = [[u.x, u.y - u.alt - u.spr.h * 0.75]], n = pw > 1 ? 7 : 5;
+      let cur = near0, dmg = u.atk * ap(u) * 2.0 * pw; const c0 = api.castPt(u), hit = new Set(), pts = [[c0.x, c0.y - c0.z]], n = pw > 1 ? 7 : 5;
       for (let k = 0; k < n && cur; k++) {
         hit.add(cur); pts.push([cur.x, cur.y - (cur.alt || 0) - (cur.z || 0) - cur.spr.h * 0.5]);
         api.damage(u, cur, dmg, { type: 'lightning' }); if (cur.alive) api.status(cur, 'lightning', 2.5, 0, u);
         dmg *= 0.86; const c0 = cur; cur = foes.filter((v) => !hit.has(v) && v.alive && Math.hypot(v.x - c0.x, v.y - c0.y) < 78).sort((a, b) => Math.hypot(a.x - c0.x, a.y - c0.y) - Math.hypot(b.x - c0.x, b.y - c0.y))[0];
       }
-      (api.B.bolts || (api.B.bolts = [])).push({ pts, t: 0.3 }); api.S.play('zap'); api.text(u.x, u.y - u.alt - u.spr.h - 6, 'Chain Lightning', '#cfe4ff', 0.9); return true; },
+      (api.B.bolts || (api.B.bolts = [])).push({ pts, t: 0.3, u }); api.S.play('zap'); api.text(u.x, u.y - u.alt - u.spr.h - 6, 'Chain Lightning', '#cfe4ff', 0.9); return true; },
     tornado: (api, u, pw, foes) => { const ground = foes.filter((v) => !api.flying(v)); const [c] = cluster(ground.length ? ground : foes, 30); const tg = c || foes[0]; if (!tg) return false;
-      G.Tornado.spawn(api, u, tg.x + (u.x < tg.x ? -14 : 14), tg.y, { r: pw > 1 ? 16 : 14, H: pw > 1 ? 50 : 44, life: pw > 1 ? 4.2 : 3.6, dps: u.atk * ap(u) * 0.75 * pw, liftMax: 9, speed: 32 });
+      api.castTo(u, tg.x + (u.x < tg.x ? -14 : 14), tg.y - 10, '#e6f6ff', { flash: 0, w: 4 }); G.Tornado.spawn(api, u, tg.x + (u.x < tg.x ? -14 : 14), tg.y, { r: pw > 1 ? 16 : 14, H: pw > 1 ? 50 : 44, life: pw > 1 ? 4.2 : 3.6, dps: u.atk * ap(u) * 0.75 * pw, liftMax: 9, speed: 32 });
       api.text(u.x, u.y - u.alt - u.spr.h - 6, 'Tornado', '#e6f6ff', 0.9); return true; },
     frost: (api, u, pw, foes) => { const near0 = foes.slice().sort((a, b) => api.dist(u, a) - api.dist(u, b))[0]; if (!near0) return false;
       const ang = Math.atan2(near0.y - u.y, near0.x - u.x), L = 78, half = 0.5, dmg = u.atk * ap(u) * 1.5 * pw; u.face = Math.cos(ang) >= 0 ? 1 : -1;
       for (const v of foes) { const dx = v.x - u.x, dy = v.y - u.y, d = Math.hypot(dx, dy); if (d > L + v.rad) continue; let da = Math.atan2(dy, dx) - ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > half + (v.rad / Math.max(8, d))) continue;
         api.damage(u, v, dmg, { type: 'frost' }); for (let s = 0; s < (pw > 1 ? 3 : 2); s++) if (v.alive) api.status(v, 'frost', 2.5, 0, u); }
-      const z0 = u.alt + u.spr.h * 0.55;
-      for (let i = 0; i < 46; i++) { const r = Math.random() * L, a = ang + (Math.random() - 0.5) * half * 2, x = u.x + Math.cos(a) * r, y = u.y + Math.sin(a) * r;
+      const cp = api.castPt(u), z0 = cp.z, ox0 = cp.x - u.x; // (the cone opens from the head of his staff)
+      for (let i = 0; i < 46; i++) { const r = Math.random() * L, a = ang + (Math.random() - 0.5) * half * 2, x = u.x + ox0 * (1 - r / L) + Math.cos(a) * r, y = u.y + Math.sin(a) * r;
         api.FX.mote(x, y, Math.max(1, z0 * (1 - r / L) + Math.random() * 4), i % 3 ? '#cfeeff' : '#ffffff', 0.5 + Math.random() * 0.4); }
       api.S.play('swish'); api.text(u.x, u.y - u.alt - u.spr.h - 6, 'Frost Cone', '#9ae4ff', 0.9); return true; },
   };
@@ -130,7 +130,7 @@
     const n = T >= 3 ? 3 : T >= 2 ? 2 : 1, pw = T >= 3 ? 1.2 : 1, used = [];
     const castOne = () => { const foes = visibleFoes(api, u); if (!foes.length) return; let s = pickSpell(api, u, foes, used);
       while (s && !SPELLS[s](api, u, pw, foes)) { used.push(s); s = pickSpell(api, u, foes, used); }
-      if (s) used.push(s); api.FX.sparkle(u.x, u.y - u.alt - u.spr.h * 0.8, '#e8d8ff', 5); u.swing = 0.2; };
+      if (s) used.push(s); { const q = api.castPt(u); api.FX.sparkle(q.x, q.y - q.z, '#e8d8ff', 5); } api.castFlash(u, '#d8c0ff', 9); u.swing = 0.2; };
     castOne();
     if (n > 1) { let k = 1; api.channel(u, 0.5 * (n - 1) + 0.05, (api, u, dt, el) => { u.swing = Math.max(u.swing || 0, 0.12); if (k < n && el >= 0.5 * k) { k++; castOne(); } }); }
   };

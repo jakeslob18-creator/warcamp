@@ -383,12 +383,21 @@
   // x1.55 and x2.35 with the tiers instead of up to x3.25. armyCost: what one counts for in an enemy army, brought down with its strength.
   const ELX = {
     goblin_pickpockets: { hp: 9, atk: 1.9, tierMul: [1, 1.55, 2.3], armyCost: 1 }, // was 11 / 2.7, x1.6 x2.7
-    camp_paymaster: { hp: 36, atk: 7, tierMul: [1, 1.55, 2.35], armyCost: 1 }, // was 42 / 8.4, x1.65 x2.9
+    camp_paymaster: { hp: 18, atk: 3, tierMul: [1, 1.5, 2.2], armyCost: 1 }, // (v0.9.81, user: the ranged ones much weaker; was 36 / 7) was 42 / 8.4, x1.65 x2.9
     orc_bounty_taker: { hp: 92, atk: 10.5, tierMul: [1, 1.55, 2.3], armyCost: 2 }, // was 124 / 12 at T1, 325 / 33 at T3
-    goblin_moneylender: { hp: 54, atk: 7.6, tierMul: [1, 1.55, 2.35], armyCost: 2 }, // was 72 / 11.5, x1.6 x2.7
+    goblin_moneylender: { hp: 26, atk: 3.4, tierMul: [1, 1.5, 2.2], armyCost: 2 }, // (v0.9.81: was 54 / 7.6) was 72 / 11.5, x1.6 x2.7
     coin_baron: { hp: 160, atk: 16, tierMul: [1, 1.55, 2.35], armyCost: 3 }, // 160 / 248 / 376 health; was 240 / 437 / 780
     coinheart_golem: { hp: 250, atk: 32, tierMul: [1, 1.6, 2.5], armyCost: 4 }, // 250 / 400 / 625 health; was 315 / 572 / 1018
   };
   for (const id in ELX) { const d = G.UNITS[id]; if (d) Object.assign(d, ELX[id]); }
   // ===== /ECON-LOW =====
+  // ===== v0.9.81: the three legendaries that fell behind (in 26 even armies x 2 sides they won 24 to 33% at Tier 1), and two weak Tier 3s =====
+  { Object.assign(G.UNITS.phoenix, { hp: 145, atk: 10.5 }); /* (was 102 / 10: it burned out before its flames had told) */ const TM = { phoenix: [1.08, 1.95, 3.4], pit_fiend: [1.2, 2.15, 4.2], planetar: [1, 1.9, 2.45], spider_queen: [0.94, 1.64, 3.15], colossus: [1.02, 1.85, 3.35] }; for (const id in TM) if (G.UNITS[id]) G.UNITS[id].tierMul = TM[id]; }
+  // ===== v0.9.81: duels of every unit against its whole rarity, with the trait each switches on by itself (traits/solo.js): two that won too many =====
+  if (G.UNITS.wyrmsworn) Object.assign(G.UNITS.wyrmsworn, { hp: 52, atk: 7.6 }); // 100% (a pair of 60 / 8.3 against single bodies of about 100)
+  G.UNITS.ogre.tierMul = [0.71, 1.28, 2.14]; // (Giants' own +20% health: 77% at Tier 1)
+  // ===== v0.9.81: every money unit takes one more of the team (user, 23 Dec); what an enemy army pays for one stays =====
+  for (const id in G.UNITS) { const d = G.UNITS[id]; if (d.econ && !d.enemyOnly) { d.armyCost = d.armyCost || d.cost; d.cost += 1; } }
+  // ===== v0.9.81: the final bosses hit a quarter harder, in both forms (everything they do goes by their attack; user, 23 Dec) =====
+  G.FINAL_DMG = 1.25; for (const id of ['miasmar', 'miasmar_unmasked', 'vharzul', 'vharzul_reforged', 'chain_queen', 'chain_queen2', 'omvara', 'omvara_unbound']) if (G.UNITS[id]) G.UNITS[id].atk = Math.round(G.UNITS[id].atk * G.FINAL_DMG * 10) / 10;
 })();

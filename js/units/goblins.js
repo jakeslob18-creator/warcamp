@@ -1684,7 +1684,7 @@
       u.mana = Math.min(u.manaMax, u.mana + dt * (1 + 6 * (u._hNeed || 0))); } };
   AB.gob_mend = (api, u, t, T) => {
     const r = T >= 3 ? 58 : T >= 2 ? 50 : 42, pct = T >= 3 ? 0.5 : T >= 2 ? 0.4 : 0.3, sp = healSpot(api, u, 150, r);
-    api.FX.ring(sp.x, sp.y, r, '#7dff6a'); api.FX.ring(sp.x, sp.y, r * 0.55, '#c8ffb0'); api.S.play('heal');
+    api.castTo(u, sp.x, sp.y - 6, '#7dff6a', { r: 8 }); api.FX.ring(sp.x, sp.y, r, '#7dff6a'); api.FX.ring(sp.x, sp.y, r * 0.55, '#c8ffb0'); api.S.play('heal');
     for (let k = 0; k < 6; k++) api.FX.smoke(sp.x + (api.R() - 0.5) * r, sp.y + (api.R() - 0.5) * r * 0.5);
     for (const v of api.allies(u)) if (!v.gone && Math.hypot(v.x - sp.x, v.y - sp.y) < r + v.rad) { api.heal(v, v.maxhp * pct); cleanse(v); if (T >= 3) api.buff(v, 'hot', 0.04, 4); }
     if (T >= 2) { const e = foes(api, u).filter((v) => api.dist(u, v) < 170).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0];
@@ -1698,13 +1698,13 @@
       api.heal(v, v.maxhp * pct); api.buff(v, 'aspd', 1.35, 4);
       if (T >= 2) { api.buff(v, 'atk', 1.2, 4); api.buff(v, 'ls', 0.2, 4); }
       if (T >= 3) api.buff(v, 'hot', 0.01, 5);
-      if (v !== u) api.FX.beam(u.x, u.y - u.spr.h * 0.8, v.x, v.y - v.spr.h * 0.5, '#7af0e0', 1); }
+      if (v !== u) api.castBeam(u, v.x, v.y - v.spr.h * 0.5, '#7af0e0', 1); } api.castFlash(u, '#7af0e0', 10);
     api.FX.ring(u.x, u.y, Math.min(r, 120), '#7af0e0'); api.FX.ring(u.x, u.y, Math.min(r, 120) * 0.55, '#ff6a3a');
     api.text(u.x, u.y - u.spr.h - 10, 'BLOODLUST', '#ff8a5a', 0.9); api.S.play('horn'); };
 
   AB.gob_rally = (api, u, t, T) => {
     for (const v of api.allies(u)) if (v.def.race === 'Goblins') { api.buff(v, 'aspd', 1.4, 5); api.buff(v, 'atk', 1.25, 5); if (T >= 2) api.heal(v, v.maxhp * 0.2); }
-    api.FX.ring(u.x, u.y, 90, '#7dff6a'); api.S.play('roar');
+    api.castFlash(u, '#7dff6a', 10); api.FX.ring(u.x, u.y, 90, '#7dff6a'); api.S.play('roar');
     if (T >= 3) summonAround(api, u, 'goblin_minion', 2, 2); };
 
   AB.gob_ridedown = (api, u, t, T) => { if (!t) return;
@@ -1741,5 +1741,5 @@
       if (G.UNITS.hobgoblins) for (const m of rank(api, u, 'hobgoblins', 3, 1, 30)) vet(m);
       for (const m of rank(api, u, 'goblin_archer', T, 3, -16)) vet(m);
     } else { royal(api, u, T >= 2 ? 4 : 3); if (T >= 2) for (const m of summonAround(api, u, 'goblin_archer', T, 1)) api.buff(m, 'atk', 1.25, 999); }
-    api.FX.ring(u.x, u.y, 40, '#f2c23a'); api.S.play('horn'); };
+    api.castFlash(u, '#ffd860', 13); api.FX.ring(u.x, u.y, 40, '#f2c23a'); api.S.play('horn'); };
 })();

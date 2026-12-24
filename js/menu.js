@@ -132,7 +132,7 @@
   function lists() {
     const U = Object.entries(G.UNITS).filter(([, d]) => !d.noCodex).map(([id, d]) => ({ id, d })); // (noCodex: e.g. the bush's goblins, js/bush.js)
     const sortU = (a, b) => rIdx(a.d.race) - rIdx(b.d.race) || rarIdx(a.d.rarity) - rarIdx(b.d.rarity) || (a.d.cost || 0) - (b.d.cost || 0) || a.d.name.localeCompare(b.d.name);
-    const units = U.filter((u) => !u.d.hidden).sort(sortU), summons = U.filter((u) => u.d.hidden).sort(sortU);
+    const own = (u) => !u.d.hidden && !u.d.enemyOnly, units = U.filter(own).sort(sortU), summons = U.filter((u) => !own(u)).sort(sortU); // (Units: what can be yours. Everything else, summoned in battle or met only as a foe, is under Summons: user, 23 Dec)
     const spells = Object.entries(G.SPELLS).map(([id, d]) => ({ id, d, spell: true })).sort((a, b) => rarIdx(a.d.rarity) - rarIdx(b.d.rarity) || a.d.name.localeCompare(b.d.name));
     return { units, summons, spells, items: itemList() };
   }

@@ -611,7 +611,7 @@
     const joints = { neck: nk, pelvis: pv, head: [F.hx, F.hy], hr: F.hr, tw: 2.4 * u * B.b, aw: 0.95 * u, lw: 1.1 * u * B.b, robe: s.robe || s.tail ? true : undefined, shB: rl(B.sL), elB: rl(B.eL), haB: rl(B.hL), shF: rl(B.sR), elF: rl(B.eR), haF: rl(B.hR), hipF: R[0], knF: R[1], ftF: R[2], hipB: L[0], knB: L[1], ftB: L[2] };
     if (s.tail) for (const k of ['hipF', 'knF', 'ftF', 'hipB', 'knB', 'ftB']) delete joints[k]; if (s.weapon && !B.bare && kind0 !== 'bow' && wk !== 'hand' && B.thr !== 2) { const d = N3([B.wd[0], -B.wd[2] + B.wd[1] * TILT, 0]); joints.wpn = { at: rl(B.hR), dir: [d[0], d[1]], w: 0.75 * u }; }
     const hd = rl(kind0 === 'bow' ? B.hL : B.hR); if (HT[key + T] == null) { try { HT[key + T] = A.measure(key, T).walk[0].h; } catch (e) { HT[key + T] = 16 * u; } }
-    return { c: f.c, ax: f.ax, ay: f.ay, h: HT[key + T], hand: hd, face: { x: f.ax + F.hx + V.c * 0.5 * u, y: f.ay + F.hy, r: F.hr * 1.12 }, joints };
+    return { c: f.c, ax: f.ax, ay: f.ay, h: HT[key + T], hand: hd, cast: F.tip && /^(staff|wand|swing)$/.test(kind0) ? [F.tip[0], F.tip[1]] : undefined, face: { x: f.ax + F.hx + V.c * 0.5 * u, y: f.ay + F.hy, r: F.hr * 1.12 }, joints };
   }
   const HT = {}, ORIG = {}; // (heights as their old side rigs give them; specs as they come, one per key and tier)
   const reg = (key, spec, more) => E.reg(key, (V, p, T) => { const id = key + T; let s = ORIG[id]; if (!s) { s = Object.assign({}, spec(T)); if (more) Object.assign(s, typeof more === 'function' ? more(T, s) : more); ORIG[id] = s; } return paint(s, V, p, T, key); }, { live: { idle: 24, loop: LOOP[key] || 3, atk: 13 } });

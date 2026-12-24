@@ -983,8 +983,8 @@
     status(api, t, type, dur, pow, src) { if (t && t.alive && api.status) api.status(t, type, dur, pow, src); },
     charm(api, t, dur, src) { if (!t || !t.alive) return; if (api.charm) api.charm(t, dur, src); else C.stun(api, t, Math.min(3, dur)); },
     // coloured beam made of short-lived particles (works with the existing renderer)
-    beam(api, x1, y1, z1, x2, y2, z2, col, thick = 2) {
-      if (api.FX && api.FX.beam) api.FX.beam(x1, y1 - z1, x2, y2 - z2, col, thick); // crisp core line (screen space)
+    beam(api, x1, y1, z1, x2, y2, z2, col, thick = 2, from = null) { // (from: the caster it stays with while it glows)
+      if (api.FX && api.FX.beam) { if (from && api.castBeam) api.castBeam(from, x2, y2 - z2, col, thick); else api.FX.beam(x1, y1 - z1, x2, y2 - z2, col, thick); } // crisp core line (screen space)
       const Pp = api.B.parts, n = Math.max(4, Math.ceil(Math.hypot(x2 - x1, y2 - y1 + (z1 - z2)) / 3));
       for (let i = 0; i <= n && Pp.length < 1400; i++) { const s = i / n; Pp.push({ k: 'p', x: x1 + (x2 - x1) * s, y: y1 + (y2 - y1) * s, z: z1 + (z2 - z1) * s, vx: 0, vy: 0, vz: (Math.random() - 0.5) * 6, life: 0.2 + Math.random() * 0.14, c: i % 3 ? col : '#ffffff', s: i % 4 ? thick : thick + 1, g: 0, fade: 1 }); }
     },
@@ -1098,11 +1098,11 @@
     const low = brainTarget(api, u, tier); if (low) return extractBrain(api, u, low, tier);
     if (tier >= 2 && u._casts % 2 === 0) { // Dominate Monster
       const v = api.enemies(u).filter((e) => e.def.rarity !== 'mythic' && !(e.invis > 0) && api.dist(u, e) < 160).sort((a, b) => b.maxhp * b.atk - a.maxhp * a.atk)[0];
-      if (v) { C.beam(api, u.x, u.y, C.eyeZ(u), v.x, v.y, v.spr.h * 0.7, '#c070ff', 2); api.FX.ring(v.x, v.y, 16, '#c070ff'); C.charm(api, v, tier >= 3 ? 8 : 5, u); api.text(v.x, v.y - 20, 'DOMINATED', '#e0a0ff', 1.1); api.S.play('zap'); return; }
+      if (v) { const q = api.castPt(u); api.castFlash(u, '#c070ff', 9); C.beam(api, q.x, q.y, q.z, v.x, v.y, v.spr.h * 0.7, '#c070ff', 2, u); api.FX.ring(v.x, v.y, 16, '#c070ff'); C.charm(api, v, tier >= 3 ? 8 : 5, u); api.text(v.x, v.y - 20, 'DOMINATED', '#e0a0ff', 1.1); api.S.play('zap'); return; }
     }
     const tgt = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tgt) return;
     const dir = Math.atan2(tgt.y - u.y, tgt.x - u.x), r = tier >= 3 ? 105 : 85, d = [1.2, 1.6, 2.2][tier - 1];
-    for (let i = 0; i < 26 && api.B.parts.length < 1400; i++) { const a = dir + (Math.random() - 0.5) * 1.1, v = 140 + Math.random() * 60; api.B.parts.push({ k: 'p', x: u.x, y: u.y, z: C.eyeZ(u), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 0, life: r / v, c: i % 3 ? '#b070ff' : '#f0d0ff', s: 2, g: 0, fade: 1 }); }
+    const cp = api.castPt(u); api.castFlash(u, '#c070ff', 10); for (let i = 0; i < 26 && api.B.parts.length < 1400; i++) { const a = dir + (Math.random() - 0.5) * 1.1, v = 140 + Math.random() * 60; api.B.parts.push({ k: 'p', x: cp.x, y: cp.y, z: cp.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 0, life: r / v, c: i % 3 ? '#b070ff' : '#f0d0ff', s: 2, g: 0, fade: 1 }); }
     api.S.play('zap');
     for (const v of api.enemies(u)) if (C.inCone(u, v, r, 0.6, dir)) { api.damage(u, v, C.ap(u) * 1.1, {}); C.stun(api, v, d); if (v.manaMax) v.mana *= 0.5; }
   };
@@ -1140,8 +1140,8 @@
     return best;
   }
   function lwMend(api, u, v) {
-    const [lx, ly, lz] = lwTip(u), amt = C.ap(u) * LW.heal, h0 = v.hp;
-    C.beam(api, lx, ly, lz, v.x, v.y, lwChest(v), '#fff2a0', 2);
+    const cp = api.castPt(u), [lx, ly, lz] = cp.drawn ? [cp.x, cp.y, cp.z] : lwTip(u), amt = C.ap(u) * LW.heal, h0 = v.hp; // (her lantern, as it is drawn)
+    C.beam(api, lx, ly, lz, v.x, v.y, lwChest(v), '#fff2a0', 2, u);
     api.heal(v, amt);
     const got = Math.round(v.hp - Math.max(0, h0));
     if (got > 0) api.text(v.x, v.y - lwChest(v) - 10, '+' + got, '#9aff8a', 0.95);
@@ -1172,7 +1172,7 @@
   ABI.lw_sanctuary = (api, u, t, tier) => {
     // centred on the most wounded ally nearby (or on itself): a pillar of light, healing and (T2+) blessing everyone in it
     const v = lwPatient(api, u), cx = v ? v.x : u.x, cy = v ? v.y : u.y, r = [70, 82, 95][tier - 1], pct = LW.sanct[tier - 1];
-    C.beam(api, cx, cy, 160, cx, cy, 0, '#fff6c0', 5); api.FX.ring(cx, cy, r, '#ffe680'); C.burst(api, cx, cy, 6, '#fff2a0', 18, 70);
+    api.castTo(u, cx, cy - 130, '#fff2a0', { r: 10, lift: 8 }); C.beam(api, cx, cy, 160, cx, cy, 0, '#fff6c0', 5); api.FX.ring(cx, cy, r, '#ffe680'); C.burst(api, cx, cy, 6, '#fff2a0', 18, 70);
     api.text(cx, cy - 40, 'Sanctuary', '#fff2a0', 1.0); api.S.play('heal');
     for (const a of api.allies(u)) if (Math.hypot(a.x - cx, a.y - cy) < r + a.rad) {
       const h0 = a.hp; C.heal(api, a, a.maxhp * pct * (u.ap || 1)); const got = Math.round(a.hp - Math.max(0, h0)); if (got > 0) api.text(a.x, a.y - lwChest(a) - 10, '+' + got, '#9aff8a', 0.95);
@@ -1184,7 +1184,7 @@
   ABI.radiant_mend = (api, u, t, tier) => {
     const al = api.allies(u).filter((a) => a.hp < a.maxhp).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp);
     const list = tier >= 3 ? api.allies(u).filter((a) => api.dist(u, a) < 90) : al.slice(0, tier >= 2 ? 2 : 1);
-    for (const a of list) { C.beam(api, u.x, u.y, C.eyeZ(u), a.x, a.y, a.spr.h * 0.6, '#fff2a0', 2); C.heal(api, a, a.maxhp * (tier >= 3 ? 0.18 : 0.3) * (u.ap || 1));
+    const cp = api.castPt(u); api.castFlash(u, '#fff2a0', 8); for (const a of list) { if (a !== u) C.beam(api, cp.x, cp.y, cp.z, a.x, a.y, a.spr.h * 0.6, '#fff2a0', 2, u); C.heal(api, a, a.maxhp * (tier >= 3 ? 0.18 : 0.3) * (u.ap || 1));
       if (tier >= 3) { a.burn = 0; if (a.status) for (const k in a.status) if (k !== 'buff') a.status[k] = 0; } }
     const foe = api.nearest(u, api.enemies(u).filter((v) => api.dist(u, v) < 90));
     if (foe) { C.beam(api, foe.x, foe.y, 90, foe.x, foe.y, 0, '#fff6c0', 3); api.damage(u, foe, C.ap(u) * 1.2, { type: 'radiant' }); }
@@ -1210,7 +1210,7 @@
     }
     const v = api.enemies(u).filter((e) => !(e.invis > 0)).sort((a, b) => b.maxhp - a.maxhp)[0]; if (!v) return; // Slaying Ray from the open hand at the greatest threat
     u.swingKind = 'shot'; u.swing = Math.max(u.swing || 0, 0.3);
-    C.beam(api, u.x + u.face * 12, u.y, C.eyeZ(u) * 0.8, v.x, v.y, v.spr.h * 0.5, '#fff6c0', 3); api.FX.ring(v.x, v.y, 14, '#fff2a0'); api.S.play('zap');
+    { const q = api.castPt(u); api.castFlash(u, '#fff2a0', 11); C.beam(api, q.x, q.y, q.z, v.x, v.y, v.spr.h * 0.5, '#fff6c0', 3, u); } api.FX.ring(v.x, v.y, 14, '#fff2a0'); api.S.play('zap');
     api.damage(u, v, C.ap(u) * 3.5, { pierce: true, crit: 1 });
     if (v.alive && v.hp < v.maxhp * 0.3) { api.damage(u, v, v.hp * 20 + 9999, { pierce: true, explode: true }); api.text(v.x, v.y - 22, 'SLAIN', '#ffe680', 1.3); }
   };

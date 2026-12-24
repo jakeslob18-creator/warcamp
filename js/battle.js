@@ -529,7 +529,7 @@ G.Battle = function (cfg) {
     if (u.def.holeFight && G.WurmFx && G.WurmFx.arch) { // it arcs over and dives HEADFIRST into a new hole a little way toward its prey,
       // the body pouring over after it (the tail whipping out of the old hole last); a ridge of earth then follows it underground
       const col = T.dirtCol ? T.dirtCol() : [110, 80, 55], dx = u.burrowTo.x - u.x, dy = u.burrowTo.y - u.y, d = Math.hypot(dx, dy) || 1;
-      const gap = Math.min(d * 0.75, 48 * G.SCALE), p1 = { x: u.x + dx / d * gap, y: u.y + dy / d * gap, big: u.big, spr: u.spr, def: u.def, rad: u.rad }; clampU(p1);
+      const gap = Math.min(d * 0.75, 48 * G.SCALE), p1 = { x: u.x + dx / d * gap, y: u.y + dy / d * gap, big: u.big, spr: u.spr }; clampU(p1);
       const dv = u.dive = { x0: u.x, y0: u.y, x1: p1.x, y1: p1.y, t0: B.time, dur: 0.8, H: 52 * G.SCALE, Lb: 175 * G.SCALE, col, inNew: false, outOld: false };
       u.face = Math.sign(dx) || u.face;
       (B.sortFx || (B.sortFx = [])).push({ y: Math.max(dv.y0, dv.y1) + 0.5, done: (bt) => bt - dv.t0 > dv.dur || !u.alive, draw(c, bt) { G.WurmFx.arch(c, dv, bt); } }); // (killed mid-dive: its corpse takes over) // (drawn in the field's depth order: js/fx.js)
@@ -556,13 +556,15 @@ G.Battle = function (cfg) {
     o = o || {}; if (o.kind === 'weapon' && !o.img && u.def && G.weaponImg && G.weaponImg(u)) { o = Object.assign({}, o, { img: G.weaponImg(u) }); if (!o.weapon) o.weapon = G.weaponOf(u); } // (thrown axes: the very ones it carries)
     if (!t || !t.spr) { if (!o.aim && t) o.aim = { x: t.x, y: t.y }; if (!o.aim) return; t = { x: o.aim.x, y: o.aim.y, mvx: 0, mvy: 0, alt: 0, z: 0, spr: { h: 0 }, rad: 4, alive: false }; }
     const mz = u._stk && G.StalkEyes ? G.StalkEyes.fire(u, t) : null; if (mz) o.eye = mz.col; // (the Watcher: from the very eye that fires, in its colour: js/watcher.js)
-    const sx = mz ? u.x + mz.dx : u.x + u.face * 4, sy = u.y, sz = u.alt + u.z + (mz ? mz.dz : u.spr.h * 0.6);
+    let sx = mz ? u.x + mz.dx : u.x + u.face * 4, sy = u.y, sz = u.alt + u.z + (mz ? mz.dz : u.spr.h * 0.6);
     const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = Math.max(0.12, d / sp);
     const wa = o.kind === 'weapon' && !o.aim && t.alive && G.Wounds ? G.Wounds.aim(t) : null; if (wa) { o.ox = wa.x * (t._sv.sg < 0 ? -1 : 1); o.ad = wa.d; } // (a thrown weapon goes at some part of it, a wing as well as the chest: js/wounds.js)
     const tx = o.aim ? o.aim.x : t.x + t.mvx * fl + (wa ? o.ox : 0), ty = o.aim ? o.aim.y : t.y + t.mvy * fl;
     const tz = o.aim ? 0 : wa ? Math.max(2, t.alt + t.z - wa.y) : t.alt + t.z + t.spr.h * 0.5;
+    // a caster's magic leaves the head of its staff, or its hand (js/castfx.js): it gathers there while the arm comes forward, then flies, and lands at the very moment it always did
+    let hold = 0; if (!mz && u._cp && o.kind !== 'weapon' && G.Cast.is(u.def)) { const q = G.Cast.pt(u, B); if (q.drawn) { sx = q.x; sz = q.z; hold = Math.min(o.basic ? 0.145 : 0.1, fl * 0.5); } }
     if (u.rangerK && o.dmg && !o.aoe) o.dmg *= 1 + u.rangerK * Math.min(1, d / Math.max(1, u.range));
-    B.proj.push(Object.assign({ x: sx, y: sy, z: sz, sx, sy, sz, tx, ty, tz, t: 0, T: fl, arc: o.arc != null ? o.arc : d * 0.12, src: u, tgt: t, spin: 0 }, o));
+    B.proj.push(Object.assign({ x: sx, y: sy, z: sz, sx, sy, sz, tx, ty, tz, t: 0, T: fl, arc: o.arc != null ? o.arc : d * 0.12, src: u, tgt: t, spin: 0, hold }, o));
     S.play(o.kind === 'arrow' ? 'bow' : o.kind === 'needle' ? 'thwip' : o.kind === 'spore' ? 'puff' : ['arcane', 'firebolt', 'fireball', 'bolt', 'frost', 'lightning', 'eye', 'radiant', 'acid', 'poison', 'sunray'].includes(o.kind) ? 'zap' : 'throw');
   }
   // ---------- thrown weapons: where they end up ----------
@@ -690,7 +692,7 @@ G.Battle = function (cfg) {
   function cast(u) { withCtx('a', u, () => castU(u)); }
   function castU(u) {
     const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0;
-    label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : ''));
+    label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : '')); u._castV = B.time; // (a caster thrusts its staff or its hand out with it: js/eight.js poseOf)
     // one that strikes all around: the body draws back for it, and it goes off as the blow lands (a channel of a moment, on its feet)
     const look = aoeCast(u, ab.id, t); if (look) { if (t && t.alive) faceTo(u, t.x, 1); aoe(u, look, G.AOE.wind); if (look === 'spin') { u.spinFor = G.AOE.turn.spin; u.spinRate = 21; u.spinTrail = 1; }
       u.channel = { id: 'custom', t: 1, tick: 0, el: 0, foot: true, aoe: look, fn: (api, uu, dt, el) => { if (el < G.AOE.wind - 1e-6) return; uu.channel = null; aoeLand(uu, look); const nt = t && t.alive && !t.gone ? t : uu.tgt && uu.tgt.alive && !uu.tgt.gone ? uu.tgt : enemiesOf(uu).filter((v) => !v.gone).sort((a, b) => dist(uu, a) - dist(uu, b))[0] || t; /* (its target may have died while it drew back) */ castGo(uu, ab, nt, T2, T3, AP); } }; return; }
@@ -725,12 +727,12 @@ G.Battle = function (cfg) {
       case 'regen': heal(u, u.maxhp * (T2 ? 0.45 : 0.35)); u.wounds.length = 0; if (T3) u.buffs.push({ k: 'hot', v: 0.05, t: 5 }); break;
       case 'firebreath': u.channel = { id: 'breath', t: T3 ? 4 : 3.2, tick: 0 }; u.grounded = 0; S.play('roar'); S.play('whoosh'); break;
       case 'chain': {
-        let cur = t, hit = new Set(), pts = [[u.x, u.y - u.alt - u.spr.h * 0.7]], dmg = AP * 2.2; const n = T3 ? 9 : T2 ? 7 : 5;
+        const c0 = G.Cast.pt(u, B); let cur = t, hit = new Set(), pts = [[c0.x, c0.y - c0.z]], dmg = AP * 2.2; const n = T3 ? 9 : T2 ? 7 : 5;
         for (let k = 0; k < n && cur; k++) {
           hit.add(cur); pts.push([cur.x, cur.y - cur.alt - cur.z - cur.spr.h * 0.5]); damage(u, cur, dmg, {}); if (T3 && cur.alive) stunU(cur, 0.8); if (R() < 0.3) T.ignite(cur.x, cur.y, 5, 0.6);
           dmg *= 0.85; cur = enemiesOf(u).filter((v) => !hit.has(v) && dist(v, cur) < 75).sort((a, b) => dist(a, cur) - dist(b, cur))[0];
         }
-        B.bolts.push({ pts, t: 0.3 }); S.play('zap'); break;
+        B.bolts.push({ pts, t: 0.3, u }); G.Cast.flash(B, u, '#9ad0ff', 8); S.play('zap'); break;
       }
       case 'stomp': doStomp(u, 1, T2 ? 74 : 62); /* (wider than its swarm slam: the stomp is the real quake) */ if (T3) u.after = 0.8; break;
     }
@@ -1784,7 +1786,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     for (const u of B.units) if (u.alive && u.def.fly && !u.gone) { const hi = Math.max(u.alt || 0, u.z || 0); if (hi > 11) u._up = true; else if (u._up && hi < 0.8) { u._up = false; if (u.rad >= 8 || u.big) FX.landing(u); else FX.dust(u.x, u.y, 4); } } // a flyer touching down: dust rolls away from a big one
     separate();
     B.stepRopes(dt);
-    for (const p of B.proj) { p.t += dt; const s = Math.min(1, p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
+    for (const p of B.proj) { p.t += dt; if (p.hold && p.t < p.hold && p.src && p.src.alive) { const q = G.Cast.pt(p.src, B); if (q.drawn) { p.sx = q.x; p.sy = q.y; p.sz = q.z; } } const s = Math.min(1, p.hold ? Math.max(0, p.t - p.hold) / (p.T - p.hold) : p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
       if (!p.aoe && !p.braced && p.tgt && p.tgt.blocker && p.T - p.t < 0.15) { p.braced = true; if (canBlock(p.tgt)) raiseShield(p.tgt, p); } // shield comes up as the shot closes in
       if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1);
       else if (FX.PCOL[p.kind] && R() < 0.5) FX.mote(p.x, p.y, p.z, p.color || FX.PCOL[p.kind], 0.25);
@@ -1825,6 +1827,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
   B.api = {
     throwAct: (u, t, o, opt) => throwAct(u, t, o, opt), // a visible throw: windup → release at the hand (shoot) → follow-through
     B, T, FX, R, S, get units() { return B.units; },
+    castPt: (u) => G.Cast.pt(u, B), castBeam: (u, x, y, col, w) => G.Cast.beam(B, u, x, y, col, w), castTo: (u, x, y, col, o) => G.Cast.to(B, u, x, y, col, o), castFlash: (u, col, r) => G.Cast.flash(B, u, col, r), // (from the head of its staff, or its hand: js/castfx.js)
     sweepKindOf: (u) => sweepKind(u), // (which swarm sweep a unit would use: slash / swipe / slam / tail / spin, or null)
     aoe: (u, k, hit, after) => aoe(u, k, hit, after), aoeLand: (u, k, after) => aoeLand(u, k, after), aoeHold: (u, k) => aoeHold(u, k), // how a blow that hits all around is shown: it lands `hit` seconds from now / now / goes on and on (called every step)
     damage: (src, t, amt, o) => damage(src, t, amt, o || {}),

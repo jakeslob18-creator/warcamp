@@ -1098,7 +1098,7 @@
     list.forEach(([id, tr], i) => {
       const x = dragon ? u.x + u.face * 30 : u.x + u.face * (14 + (i % 2) * 10), y = dragon ? u.y : u.y + (i - (list.length - 1) / 2) * 14;
       const m = fn(api, 'summon') ? api.summon(u, id, tr, x, y, {}) : null;
-      api.FX.ring(x, y, dragon ? 34 : 12, NECRO); api.FX.dust(x, y, dragon ? 22 : 6); if (api.T && api.T.crater) api.T.crater(x, y, dragon ? 10 : 4);
+      api.castTo(u, x, y, NECRO, { flash: i ? 0 : 1, r: 9, wait: i * 0.04 }); api.FX.ring(x, y, dragon ? 34 : 12, NECRO); api.FX.dust(x, y, dragon ? 22 : 6); if (api.T && api.T.crater) api.T.crater(x, y, dragon ? 10 : 4);
       parts(api, dragon ? 26 : 8, x, y, NECRO, 0, 0, 24);
       if (m) { made++; u._minions.push(m); if (dragon) { u._dragonUnit = m; u._dragonUsed = true; } }
     });
@@ -1137,7 +1137,7 @@
     for (let i = 0; i < n; i++) {
       const x = u.x + u.face * (13 + (i % 2) * 8), y = u.y + (i - (n - 1) / 2) * 13;
       const m = fn(api, 'summon') ? api.summon(u, 'skeleton_minion', tier >= 3 ? 2 : 1, x, y, {}) : null;
-      api.FX.ring(x, y, 11, NECRO); api.FX.dust(x, y, 5); parts(api, 7, x, y, NECRO, 0, 0, 18);
+      api.castTo(u, x, y, NECRO, { flash: i ? 0 : 1, r: 7, wait: i * 0.04 }); api.FX.ring(x, y, 11, NECRO); api.FX.dust(x, y, 5); parts(api, 7, x, y, NECRO, 0, 0, 18);
       if (m) { made++; u._minions.push(m); }
     }
     if (made) { api.text(u.x, head(u) - 10, 'RISE!', '#8aff6a', 1); api.S.play('thud'); }
@@ -1171,8 +1171,8 @@
     if (!vic) vic = tg;
     dmg(api, u, vic, u.atk * (tier >= 3 ? 3.8 : tier >= 2 ? 3.2 : 2.6) * (u.ap || 1), { pierce: true, type: 'frost', knock: 30 }); st(api, vic, 'frost', tier >= 3 ? 3.5 : 2, 1, u);
     const ex = vic.x, ey = vic.y - (vic.alt || 0) - (vic.z || 0) - (vic.spr ? vic.spr.h * 0.45 : 8);
-    const t0 = B.time; (B.airFx || (B.airFx = [])).push({ draw(c, bt) { const e = bt - t0; if (e < 0) return true; if (e > 0.55) return false; const a = 1 - e / 0.55; c.save();
-      { const x1 = ex, y1 = ey; // from the Lich's hands to the victim's chest
+    api.castFlash(u, ICEC, 11); const t0 = B.time; (B.airFx || (B.airFx = [])).push({ draw(c, bt) { const e = bt - t0; if (e < 0) return true; if (e > 0.55) return false; const a = 1 - e / 0.55, cp = api.castPt(u), x0 = cp.x, y0 = cp.y, z0 = cp.z; c.save();
+      { const x1 = ex, y1 = ey; // from the crystal of the Lich's staff to the victim's chest
         c.globalAlpha = a * 0.3; c.strokeStyle = ICEC; c.lineWidth = w * 1.4; c.beginPath(); c.moveTo(x0, y0 - z0); c.lineTo(x1, y1); c.stroke();
         c.globalAlpha = a * 0.75; c.lineWidth = Math.max(2, w * 0.45); c.beginPath(); c.moveTo(x0, y0 - z0); c.lineTo(x1, y1); c.stroke();
         c.globalAlpha = a; c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0, y0 - z0); c.lineTo(x1, y1); c.stroke();
@@ -1185,7 +1185,7 @@
     const B = api.B, es = api.enemies(u); if (!B || !es.length) return;
     let best = tg && tg.alive ? tg : es[0], bn = -1; // centred on the thickest crowd within its reach
     for (const v of es) { if (api.dist(u, v) > u.range + 70) continue; const n = es.filter((q) => Math.hypot(q.x - v.x, q.y - v.y) < 42).length; if (n > bn) { bn = n; best = v; } }
-    const X = best.x, Y = best.y, r = tier >= 3 ? 54 : tier >= 2 ? 48 : 42, dur = tier >= 2 ? 3.6 : 3; let tick = 0;
+    const X = best.x, Y = best.y; api.castTo(u, X, Y - 52, ICEC, { r: 11, w: 4 }); const r = tier >= 3 ? 54 : tier >= 2 ? 48 : 42, dur = tier >= 2 ? 3.6 : 3; let tick = 0;
     api.channel(u, dur, (a2, me, dt) => { me.swing = Math.max(me.swing || 0, 0.15); me.swingKind = 'shot'; tick -= dt; if (tick > 0) return; tick = 0.3;
       for (const v of a2.enemies(me)) if (Math.hypot(v.x - X, v.y - Y) < r + (v.rad || 0)) { dmg(a2, me, v, me.atk * 0.32 * (me.ap || 1), { type: 'frost', pierce: true, noStatus: true }); st(a2, v, 'frost', 1.6, 1, me); } });
     const t0 = B.time; (B.airFx || (B.airFx = [])).push({ draw(c, bt) { const e = bt - t0; if (e < 0) return true; if (e > dur + 0.4) return false;
@@ -1204,7 +1204,7 @@
     const room = Math.max(0, 7 - u._minions.length), list = plan.slice(0, room); let made = 0;
     list.forEach(([id, tr], i) => { const x = u.x + u.face * (16 + (i % 2) * 12), y = u.y + (i - (list.length - 1) / 2) * 15;
       const m = fn(api, 'summon') ? api.summon(u, id, tr, x, y, {}) : null;
-      api.FX.ring(x, y, id === 'skeleton_minion' ? 12 : 18, '#c47aff'); api.FX.dust(x, y, 7); parts(api, 9, x, y, '#c47aff', 0, 0, 22); if (api.T && api.T.crater) api.T.crater(x, y, 4);
+      api.castTo(u, x, y, '#c47aff', { flash: i ? 0 : 1, r: 10, wait: i * 0.04 }); api.FX.ring(x, y, id === 'skeleton_minion' ? 12 : 18, '#c47aff'); api.FX.dust(x, y, 7); parts(api, 9, x, y, '#c47aff', 0, 0, 22); if (api.T && api.T.crater) api.T.crater(x, y, 4);
       if (m) { made++; u._minions.push(m); } });
     if (made) { api.text(u.x, head(u) - 12, 'RISE!', '#d8a0ff', 1.2); api.S.play('thud'); }
     else lichRay(api, u, tg, tier); // the field is full of its dead already: another ray instead

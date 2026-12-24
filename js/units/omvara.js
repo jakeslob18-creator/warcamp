@@ -11,7 +11,7 @@
   const A = G.Art, AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   const ID = 'omvara', ID2 = 'omvara_unbound', PK = 'omPhase', P1K = 'omP1', SQ = 0.62, TAU = Math.PI * 2; // (SQ: how flat the ground lies)
   // balance (work/BALANCE_NOTES.md). budget: her brood; hp2 / atk2: the second form's share of its card
-  const TUNE = { budget: 0.45, hp2: 0.45, atk2: 1.46 };
+  const TUNE = { budget: 0.52, hp2: 0.68, atk2: 1.8 }; // (v0.9.81: was 0.45 / 0.45 / 1.46: she was beaten for good 81% of the time, the other three 58 to 68%)
   // the numbers of her moves: px, seconds, x her attack
   const N = {
     every: [4.4, 3.4], // (first form: seconds between two heads; the second number at the end of her health)

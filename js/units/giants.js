@@ -865,7 +865,7 @@
     if (tier >= 3) api.buff(u, 'aspd', 1.5, 4);
   };
   AB.gi_tidal_wave = (api, u, t, tier) => {
-    if (!t) return; const L = tier >= 2 ? 150 : 120, a = Math.atan2(t.y - u.y, t.x - u.x), ca = Math.cos(a), sa = Math.sin(a);
+    if (!t) return; const L = tier >= 2 ? 150 : 120, a = Math.atan2(t.y - u.y, t.x - u.x), ca = Math.cos(a), sa = Math.sin(a); api.castTo(u, u.x + ca * L * 0.8, u.y + sa * L * 0.8, '#9ad8ff', { r: 10, w: 5, lift: 10 }); // (flung out of its hand)
     const inLine = (v) => { const dx = v.x - u.x, dy = v.y - u.y, along = dx * ca + dy * sa, across = Math.abs(-dx * sa + dy * ca); return along > -6 && along < L && across < 20 + (v.rad || 4); };
     for (const v of api.enemies(u)) if (!api.flying(v) && inLine(v)) { api.damage(u, v, u.atk * u.ap * 1.2, { knock: 80 }); if (v.alive) { v.vx = (v.vx || 0) + ca * 90; v.vy = (v.vy || 0) + sa * 60; } if (tier >= 3) { st(api, v, 'frost', 3, 1, u); st(api, v, 'frost', 3, 1, u); } }
     for (const v of api.allies(u)) if (inLine(v) || v === u) { api.heal(v, v.maxhp * (tier >= 2 ? 0.15 : 0.1)); v.burn = 0; }
@@ -915,7 +915,7 @@
     api.explode(t.x, t.y, r, dmg, u, { ignite: 1, type: 'fire' });
     if (tier >= 3) { const n = Math.max(2, Math.floor(api.dist(u, t) / 18)); for (let i = 1; i < n; i++) { const x = u.x + (t.x - u.x) * i / n, y = u.y + (t.y - u.y) * i / n; api.T.ignite(x, y, 8, 1); api.T.scorch(x, y, 6); for (const v of near(api, u, x, y, 10)) { api.damage(u, v, dmg * 0.4, { type: 'fire' }); st(api, v, 'burn', 3, 3, u); } api.FX.fireBit(x, y, 0, 3); } }
   };
-  AB.gi_thunderstrike = (api, u, t, tier) => {
+  AB.gi_thunderstrike = (api, u, t, tier) => { if (t) api.castTo(u, u.x + u.face * 14, u.y - 150, '#cfe8ff', { r: 12, w: 4, lift: 0 }); // (thrown up into the clouds from its hand)
     const n = tier >= 3 ? 8 : tier >= 2 ? 5 : 3, R = api.R, es = api.enemies(u).sort(() => R() - 0.5).slice(0, n);
     for (const v of es) {
       const pts = [[v.x + (R() - 0.5) * 30, -10], [v.x + (R() - 0.5) * 16, v.y * 0.35], [v.x + (R() - 0.5) * 10, v.y * 0.7], [v.x, v.y - (v.alt || 0)]];
