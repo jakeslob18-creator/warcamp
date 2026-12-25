@@ -446,7 +446,7 @@
   P.held = (u, fr, o) => {
     const L = u.lift, Hd = L && L.held && !L.released && L.phase !== 'go' ? L.held : null, cl = !Hd && u.club ? u.club : null, th = !Hd && !cl && u.throwA && !u.throwA.done && u.throwA.style === 'scoop' && (u.heavy || u.big) ? G.Hold.lump(u) : null; if (!Hd && !cl && !th) { if (!u.club || !L) return null; }
     if (cl && u.grab) return (c, front) => { if (front) return; const t = c.getTransform(); c.setTransform(o.T0); if (o.sg < 0) c.scale(-1, 1); slung(c, u, fr, o); c.setTransform(t); }; // (it has someone in its hands: the trunk is on its back meanwhile)
-    const live = G.Hold.spec(u); if (!live) return null; let a = fr.hold; const kd = (k) => (k === 'trunk' || k === 'tree' ? 1 : 2); if (!a || kd(a.h.k) !== kd(live.k) || (a.h.n === 'carry') !== (live.n === 'carry') && (live.n === 'reach' || a.h.n === 'reach')) a = plan0(u, fr, o.V, live);
+    const live = G.Hold.spec(u); if (!live || live.n === 'grab') return null; let a = fr.hold; const kd = (k) => (k === 'trunk' || k === 'tree' ? 1 : 2); if (!a || a.h.n === 'grab' /* (still the picture of a grab just over: only its left hand is planned) */ || kd(a.h.k) !== kd(live.k) || (a.h.n === 'carry') !== (live.n === 'carry') && (live.n === 'reach' || a.h.n === 'reach')) a = plan0(u, fr, o.V, live);
     const h = a.h, S = G.Hold.see, g = gripOf(u, fr), sg = o.sg, see = (v) => S(a, v), sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]], dm = a.old ? 0 : see(a.M)[2];
     const im = Hd ? Hd.img : cl ? null : th, trunk = Hd ? Hd.trunk && Hd.stripped && h.k !== 'tree' && Hd.trunk : cl && cl.img, now = o.time;
     // the ground it is taken from, seen from the feet of the picture
@@ -482,9 +482,9 @@
   // ---------- someone seized ----------
   // he hangs from the fist that holds him, where that fist is in the very picture drawn (fr.grip.L; a trunk's tip: grip.R with one: 1), by the chest or, small, round
   // the middle; behind the body when that hand is the far one, else in front of it with the fingers closed over him. o: as for held. -> draw(c, front, v) or null
-  P.preyIn = (v) => { const g = v.held, u = g && g.by; return !!(g && u && u.alive && u.grab === g && G.Hold.grabs(u) && u.spr && (g.ph !== 'lift' || g.t > (g.air ? G.PLUCK.up0 : 0.09))); }; // (from the moment the hand has him)
+  P.preyIn = (v) => { const g = v.held, u = g && g.by; if (g && g.many) return g.many.shown(g); /* (one of several: js/units/fourarm.js) */ return !!(g && u && u.alive && u.grab === g && G.Hold.grabs(u) && u.spr && (g.ph !== 'lift' || g.t > (g.air ? G.PLUCK.up0 : 0.09))); }; // (from the moment the hand has him)
   P.prey = (u, fr, o, time) => {
-    const g = u.grab, v = g && g.v; if (!v || !P.preyIn(v)) return null; const gp = gripOf(u, fr), X = gp.one || !gp.L ? 'R' : 'L', h = gp[X]; if (!h) return null;
+    const g = u.grab, v = g && g.v; if (g && g.many) return g.hang(u, fr, o, time); if (!v || !P.preyIn(v)) return null; const gp = gripOf(u, fr), X = gp.one || !gp.L ? 'R' : 'L', h = gp[X]; if (!h) return null;
     const vf = G.unitFrame(v, time), lv = G.hurtLvl(v), pic = lv ? G.woundOf(vf.c, G.matOf(v.def), lv, G.bloodOf(v.def)) : vf.c, H = vf.h || v.spr.h || vf.ay, quad = G.bodyOf(v.def, v.spr) !== 'biped' && G.bodyOf(v.def, v.spr) !== 'bones', small = H < gp.r * 6.5, up = quad ? 0.72 : H < gp.r * 4.4 ? 0.28 : small ? 0.52 : 0.6, /* (a little one is held by the legs, or the fist would hide all of him) */ gx = quad && vf.face ? (vf.face.x - vf.ax) * 0.42 : 0;
     const p = o.pt(h[0], h[1]), t = g.t || 0; if (g.ph === 'lift' && g.x0 != null) { const e = clamp((t - (g.air ? G.PLUCK.up0 : 0.09)) / 0.09, 0, 1), q = [g.x0 * o.sg - o.ox, (g.y0 || 0) - o.oy - H * up - (g.air ? g.z0 : 0)]; p[0] = q[0] + (p[0] - q[0]) * e; p[1] = q[1] + (p[1] - q[1]) * e; } // (off the ground where he stood, into the hand)
     const sw = g.ph === 'hold' ? Math.sin(t * 26 - 0.9) * 0.24 : g.ph === 'raise' ? 0.5 : g.ph === 'slam' ? -0.9 : 0.12, W = (quad ? 0.85 : 0) + sw, S = fr.hold ? G.Hold.see(fr.hold, fr.hold.L || fr.hold.R)[2] - G.Hold.see(fr.hold, fr.hold.M)[2] : gp[X][2] || 0, front = S >= 0 || g.ph === 'slam' ? 1 : 0;

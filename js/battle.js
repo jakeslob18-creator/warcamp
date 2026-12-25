@@ -160,7 +160,7 @@ G.Battle = function (cfg) {
   // Elder Wyrm (the Dragonkind's bonus; user, 23 Dec): the strongest of them, by rarity, then tier, among equals the first one placed, wears the
   // crown of bones: it stands taller and has a quarter (G.ELDER) of the attack and health of every other Dragonkind on its side, at every level;
   // the levels raise all of them a little (4 / 8 / 12%)
-  function crownElder(team, all, lv) { const share = G.ELDER; const L = B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind' && !u.def.noCrown); const mother = B.units.some((u) => u.team === team && u.def.noCrown); if (L.length < 2 && !mother) return; if (mother) { for (const u of L) { const k = 1 + all; u.maxhp *= k; u.hp = u.maxhp; u.atk *= k; u.hpMul *= k; u.atkMul0 *= k; } return; }
+  function crownElder(team, all, lv) { const share = G.ELDER != null ? G.ELDER : 0.25; /* (it is set further down: not yet there in the first battle of a session) */ const L = B.units.filter((u) => u.team === team && u.alive && !u.summoned && u.def.race === 'Dragonkind' && !u.def.noCrown); const mother = B.units.some((u) => u.team === team && u.def.noCrown); if (L.length < 2 && !mother) return; if (mother) { for (const u of L) { const k = 1 + all; u.maxhp *= k; u.hp = u.maxhp; u.atk *= k; u.hpMul *= k; u.atkMul0 *= k; } return; }
     const rank = (u) => G.RAR[u.def.rarity].idx * 2 + (u.def.rarity === 'mythic' ? 2.5 /* a mythic has only the one tier: its highest */ : [0, 1, 2.5][(u.card.tier || 1) - 1]); /* rarity first, then tier; but a tier 3 outranks a tier 1 of the next rarity up (never one two rarities up) */ let e = L[0]; for (const u of L) if (rank(u) > rank(e)) e = u; // (L is in the order they were placed)
     let hp = 0, atk = 0; for (const u of L) if (u !== e) { hp += u.maxhp; atk += u.atk; }
     const h0 = e.maxhp, a0 = e.atk; e.maxhp += hp * share; e.hp = e.maxhp; e.atk += atk * share; e.hpMul *= e.maxhp / h0; e.atkMul0 *= e.atk / Math.max(0.01, a0); e.elder = lv; e.elderK = [1.1, 1.15, 1.2][lv - 1];
@@ -1164,10 +1164,10 @@ G.Battle = function (cfg) {
   // slammed down just in front of the brute. Thrown or slammed, it lies stunned where it lands (G.THROWN_STUN).
   const GRABBERS = new Set(['ogre', 'hill_giant', 'frost_giant', 'fire_giant', 'storm_giant', 'forest_troll', 'cyclops', 'yeti', 'minotaur', 'skeleton_minotaur', 'balor', 'ent', 'colossus',
     'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king']);
-  const canSeize = (u, v) => !rngd(u) && !u.grab && !(u.grabCD > 0) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct') || (MAWS.has(u.def.id) && flying(v)))
-    && v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss)
+  const canSeize = (u, v) => !rngd(u) && !u.grab && !(u.grabCD > 0) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct') || (MAWS.has(u.def.id) && flying(v))) && fits(u, v);
+  const fits = (u, v) => v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss)
     && G.matOf(v.def) !== 'spirit' && ((v.wrad || v.rad) <= (u.wrad || u.rad) * 0.6 || v.spr.h * (v.wrad || v.rad) / v.rad <= u.spr.h * (u.wrad || u.rad) / u.rad * 0.65); // (by weight class: a shrunk giant still grabs what it used to)
-  const canGrab = (u, v) => canSeize(u, v) && v.alt < 8 && v.z < 4;
+  const canGrab = (u, v) => canSeize(u, v) && v.alt < 8 && v.z < 4; const preyFor = (u, v) => fits(u, v) && v.alt < 8 && v.z < 4; // (preyFor: small and light enough, whatever it is busy with: js/units/fourarm.js)
   // The great ones reach up and take a small flyer out of the air, if it flies low enough: its middle no higher than the raised hand (G.PLUCK.up x the giant's own height). Nothing the
   // size of a wyvern, a roc or a phoenix, let alone a dragon. A flyer it is after it walks up to; one that comes by while it fights somebody else it snatches at now and then
   G.PLUCK = G.PLUCK || { up: 1.1, tall: 40, rad: 12, go: 60, goT: 2.2, by: 0.35, up0: 0.12, down: 0.2, lie: 1.3 };
@@ -1201,20 +1201,20 @@ G.Battle = function (cfg) {
     g.spike = grabSpikes(u, v, g.dmg, g.crit);
     u.grab = g; v.held = g; v.pend = null; v.channel = null; v.swing = 0; v.vx = v.vy = v.vz = 0;
     if (!g.jaws && G.Hold && G.Hold.ahead) G.Hold.ahead(u);
-    u.grabCD = G.GRAB_DEBUG ? 1.5 : 6 + R() * 4; u.face = g.face; S.play(g.jaws ? 'roar' : 'hit'); FX.text(u.x, u.y - (u.alt || 0) - u.spr.h - 16, g.jaws ? 'SNATCHED!' : 'GRABBED!', '#ffb070', 0.9);
+    u.grabCD = G.GRAB_DEBUG ? 1.5 : (u.def.grabCd || 6) + R() * 4; u.face = g.face; S.play(g.jaws ? 'roar' : 'hit'); FX.text(u.x, u.y - (u.alt || 0) - u.spr.h - 16, g.jaws ? 'SNATCHED!' : 'GRABBED!', '#ffb070', 0.9);
   }
-  function dropHeld(v) { const g = v.held; if (!g) return; if (g.by && g.by.grab === g) g.by.grab = null; v.held = null; v.z = Math.max(v.z, 1); v.vz = 30; v.vx = 0; v.stun = Math.max(v.stun, 0.4);
+  function dropHeld(v) { const g = v.held; if (!g) return; if (g.many) g.many.lose(g); else if (g.by && g.by.grab === g) g.by.grab = null; v.held = null; v.z = Math.max(v.z, 1); v.vz = 30; v.vx = 0; v.stun = Math.max(v.stun, 0.4);
     if (g.carry) { v.status.helpless = 0; if (v.z > 8) { v.vz = 0; v.fall = { by: g.by, h: v.z, mul: (g.carry.mul || 1) * 0.8, splash: false }; v.stun = Math.max(v.stun, 0.8); } } } // a carried victim let go early still falls
   function heldTick(v, dt) { // the victim dangles from the grabber's hand (or jaws), kicking; it drops if the grabber is stopped
     const g = v.held, u = g.by;
-    if (!u || !u.alive || u.grab !== g || u.stun > 0 || u.status.frozen > 0 || u.charm || u.swallowed || u.gone || u.grounded > 0 || u.z > 3) { dropHeld(v); return true; }
-    v.x = u.x + g.x; v.y = u.y + 0.6 + (g.air && g.ph === 'lift' && g.t < G.PLUCK.up0 ? g.y0 : 0); v.z = Math.max(0, g.z); v.alt = 0; v.vx = v.vy = v.vz = 0; clampU(v);
+    if (!u || !u.alive || u.grab !== (g.many || g) || u.stun > 0 || u.status.frozen > 0 || u.charm || u.swallowed || u.gone || u.grounded > 0 || u.z > 3) { dropHeld(v); return true; }
+    if (g.many) g.many.at(g); /* (one of several: js/units/fourarm.js) */ v.x = u.x + g.x; v.y = u.y + 0.6 + (g.air && g.ph === 'lift' && g.t < G.PLUCK.up0 ? g.y0 : 0); v.z = Math.max(0, g.z); v.alt = 0; v.vx = v.vy = v.vz = 0; clampU(v);
     v.moving = true; v.anim += dt * 9; if (v._anR != null) v._anR += dt * 9; v.face = -g.face; v.swing = 0; v.pend = null;
     return false;
   }
   const jawsAt = (u) => { if (MAWS.has(u.def.id)) return [u.spr.h * 0.42, u.spr.h * 0.97]; /* (the head it holds things with, drawn back: hydraLive grip) */ const f = u.spr.atk && u.spr.atk[1], k = f && f.face; return k ? [k.x - f.ax + (k.r || 5) * 0.78, f.ay - k.y - (k.r || 5) * 0.42] : null; }; // where the bite is, from the sprite: ahead of the feet, up from the ground
   function grabTick(u, dt) {
-    const g = u.grab, v = g.v; if (!v.alive || v.held !== g) { u.grab = null; return; }
+    const g = u.grab, v = g.v; if (g.many) { g.tick(u, g, dt); return; } if (!v.alive || v.held !== g) { u.grab = null; return; }
     if (g.eat) { g.eat(u, g, dt); return; } // (the flytrap: snapped up, tossed back and swallowed, js/units/plants2.js)
     if (g.carry) { carryTick(u, g, dt); return; } // a great bird's snatch: carried up into the sky, then dropped
     g.t += dt; u.face = g.face; u.atkT = Math.max(u.atkT, 0.35);
@@ -1498,7 +1498,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.throwA) { throwTick(u, dt); if (u.throwA && !u.throwA.done) { finishStep(u, ox, oy, dt); return; } } // winding up (planted); the follow-through plays while it gets on with things
     // pending melee hit (lands mid-swing)
     if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.aoe && !p.sweep) aoeLand(u, p.aoe); if (p.club && G.Props) G.Props.clubHit(B.api, u); if (p.sweep) { if (sweepHit(u, p)) { finishStep(u, ox, oy, dt); return; } } else if (p.tgt.alive && reachDist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
-      if (!p.back && !u.def.holeFight && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12)) { startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; } // (the wurm has its own catch: it swallows)
+      if (!p.back && !u.def.holeFight && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : u.def.grabP || (G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12))) { startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; } // (the wurm has its own catch: it swallows)
       // the wurm catches a small victim it can kill outright and swallows it whole (no corpse); anything else it just bites
       const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && (p.tgt.wrad || p.tgt.rad) <= Math.max(8, (u.wrad || u.rad) * 0.55);
       const gpf = gulp ? G.unitFrame(p.tgt, B.time) : null, gtx = p.tgt.x, gty = p.tgt.y, gtf = p.tgt.face;
@@ -1881,6 +1881,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     nearest: (u, list) => (list || []).reduce((b, v) => (!b || dist(u, v) < dist(u, b) ? v : b), null),
     text: (x, y, s, c, z) => FX.text(x, y, s, c || '#fff', z || 1),
     label: (u, s) => label(u, s), stun: (u, s) => stunU(u, s), resist: resistOf,
+    preyFor: (u, v) => !!preyFor(u, v), // (small enough for its fist)
     canSnatch: (u, v, medium) => canSnatch(u, v, medium), snatch: (u, v, o) => { if (!canSnatch(u, v, o && o.medium)) return false; u.snatch = { v, o: o || {}, t: 0 }; return true; }, // the Roc's Sky Snatch
     rope: (o) => freeRope(o), // physics rope driven by an ability (see the rope section above)
     breathPass: (u, t, dt, o) => breathPass(u, t, dt, o || {}), BP_WAIT, fwdAng: (u, mx, my, tx, ty, m) => fwdAng(u, mx, my, tx, ty, m), // strafing breath runs / a ground breather's forward cone

@@ -1115,6 +1115,11 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 - **The new campfire is the mark of the game**: app icons (icons/, painted by work/icon3/gen.js from the game's own emblem), browser tab icon, packs, card backs. js/emblem.js holds the fire and its use, js/title.js paints the rest (campBack, campFront, G.Emblem.paint), so the title's A, the packs and the icon are one drawing. The old layers are gone.
 - The game's name is officially **Roguewar**. (Site address, repository, storage keys and the cache name keep "warcamp": renaming them would cut installed apps and saves off.)
 
+## v0.9.102
+- **Fourfist**: holds 2 / 3 / 4 small enemies at once (about every 3 s) and hurls them one by one, knocks them together or drives them all into the ground; an area slam with all four fists in every fight (every 8 / 7.5 / 7 s, sooner when mobbed); leaps like the giant ape over the front line onto shooters and knots of enemies, landing in a slam. Armies won 62 / 60 / 65 % (before 51 / 55 / 78). u.grab.many in js/units/fourarm.js.
+- **Fixed**: in the first battle after the page was opened the Dragonkind's elder had no numbers (NaN) for health and attack (G.ELDER was read before it was set).
+- **Fixed**: a giant that threw something right after a grab could stop the drawing of that frame (js/props.js held).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
