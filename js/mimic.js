@@ -180,7 +180,7 @@
       const sc = 1 + Math.max(0, 0.2 - (r - 0.42)) * 3;
       c.save(); c.translate(cx, 196); c.scale(sc, sc); G.txt(c, "IT'S A MIMIC!", 0, 0, '#ff4a4a', 26, 'center', true, true); c.restore();
       G.txt(c, 'Defeat it to claim its hoard', cx, 224, '#ffd8a0', G.bodyPx('body', 12), 'center');
-      if (r > 1.7 && !m.went) { m.went = true; const nd = G.Run.s.map && G.Run.s.map.nodes.find((n) => n.id === G.Run.s.node); G.go(G.BattleScene('mimic', nd ? nd.col : 3)); }
+      if (r > 1.7 && !m.went) { m.went = true; const nd = G.Run.s.map && G.Run.s.map.nodes.find((n) => n.id === G.Run.s.node); G.go(G.fight('mimic', nd ? nd.col : 3)); }
       });
     },
   };

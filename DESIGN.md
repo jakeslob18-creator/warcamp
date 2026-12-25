@@ -1126,6 +1126,15 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 - **Take** in packs is a little smaller and stands clear of the card's frame (also mimic, hoard, sea, cache).
 - **The final bosses speak** (js/voice.js: a small speech synthesizer of words, made ahead in a Worker): Miasmar, Vharzul, Vexhara, Omvara, each with a voice, a laugh, a signature sound and lines of their own (js/finalboss.js say).
 
+## v0.9.104
+**Lag, part two.** The art now paints itself on a second thread while you read, shop or fight, so it no longer stalls the screen.
+- **js/easel.js, the painter:** a Worker with its own copy of the drawing code (the script list comes from the page, so a new unit file is included by itself). Standing loops, strides, blows, riders on foot, falls and card art are painted ahead there and arrive as plain numbers; canvases are made from them in idle time. Every picture is byte for byte what the page paints itself (6,142 + 1,944 compared). No Worker (file://, 2 GB devices, an error, silence) = the page paints as before.
+- **Fewer new canvases:** `G.Art.spare` hands used ones out again; `pixPose` works in one pass; wounds and tints are set in numbers.
+- **The encyclopedia** covers the scene behind it (which is no longer drawn), keeps its card faces (`face()` in cards.js) and shows pages the moment they are ready.
+- **Load screens** (`G.making`, `G.dark`, `G.fight`): a tap on a battle answers at once; the campfire and its bar show while the field is built where the last build took more than 0.4 s (`warcamp_fight_ms`) or on a slow device; a unit's page shows the same if its pictures aren't there yet.
+- **Lava:** the rings of popping bubbles are kept pictures. One drawn ring a frame cost the graphics chip as much as three full screens. (A converter that turned every outline into single lines was tried and dropped: it helped only here and made the encyclopedia dearer.)
+- Measured, page time per frame in a large fight: 9.6 → 5.8 ms and 13.6 → 8.7 ms; scrolling the encyclopedia: longest freeze 512 → 67 ms; entering a large battle: longest freeze 1,552 → 797 ms, the first answer to the tap 1,665 → 40 ms. Graphics chip: lava lands less than half, the encyclopedia about a third.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

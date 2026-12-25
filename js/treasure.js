@@ -553,7 +553,7 @@
       const sc = 1 + Math.max(0, 0.2 - (r - 0.45)) * 3;
       c.save(); c.translate(cx, 238); c.scale(sc, sc); G.txt(c, swarm ? 'MIMIC SWARM!' : "IT'S A MIMIC!", 0, 0, '#ff4a4a', 26, 'center', true, true); c.restore();
       G.txt(c, swarm ? 'All three chests were mimics. Beat them all to claim the hoard' : 'A big one. Defeat it to claim its hoard', cx, 262, '#ffd8a0', G.bodyPx('body', 12), 'center');
-      if (r > 1.75 && !spring.went) { spring.went = true; G.go(G.BattleScene('mimic', node.col)); }
+      if (r > 1.75 && !spring.went) { spring.went = true; G.go(G.fight('mimic', node.col)); }
       });
     }
   };

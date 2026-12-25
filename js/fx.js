@@ -370,12 +370,17 @@ G.bonesOf = (() => { const m = new WeakMap(); return (f, big) => {
 // the marks of battle, baked into a copy of the picture (cached per picture / material / level), always inside its outline. Each is fixed to one spot of the body
 // (js/wounds.js marks): in any other picture of it, from any side and in any pose, it is where it was, or out of sight; the worse it is hurt the more there are.
 // (the few whose pictures don't keep what they are made of: at the same place of their outline)
+// (the dots are set in plain numbers and laid on a canvas once at the end; only a see-through layer, or a piece moved, is drawn on the canvas itself, and all that follows it)
+const INKS = new Map(), inkOf = (s) => { let v = INKS.get(s); if (v === undefined) { const g = G.Art.canvas(1, 1)[1]; g.fillStyle = s; const q = g.fillStyle; v = q[0] === '#' ? (0xff000000 | parseInt(q.slice(5, 7), 16) << 16 | parseInt(q.slice(3, 5), 16) << 8 | parseInt(q.slice(1, 3), 16)) >>> 0 : 0; INKS.set(s, v); } return v; }; // ('#rrggbb' as one number; 0: not a full colour)
+const penOn = (D, W, H) => { const P = new Uint32Array(W * H); P.set(new Uint32Array(D.buffer, D.byteOffset, W * H)); let cv = null, r = null; const real = () => { if (!r) { [cv, r] = G.Art.canvas(W, H); const im = new ImageData(new Uint8ClampedArray(P.buffer), W, H); r.putImageData(im, 0, 0); } return r; };
+  return { fillStyle: '#000', globalCompositeOperation: 'source-over', real, canvas() { real(); return cv; }, fillRect(x, y, w, h) { const o = this.globalCompositeOperation, k = r ? 0 : inkOf(this.fillStyle), out = o === 'destination-out'; if (!r && k && (out || o === 'source-over') && Number.isInteger(x + y + w + h)) { const x1 = Math.min(W, x + w), y1 = Math.min(H, y + h), v = out ? 0 : k; for (let j = Math.max(0, y); j < y1; j++) for (let i = Math.max(0, x); i < x1; i++) P[j * W + i] = v; return; }
+      const g = real(); g.globalCompositeOperation = o; g.fillStyle = this.fillStyle; g.fillRect(x, y, w, h); }, drawImage(...a) { const g = real(); g.globalCompositeOperation = this.globalCompositeOperation; g.drawImage(...a); }, getImageData(...a) { return real().getImageData(...a); }, putImageData(...a) { real().putImageData(...a); } }; };
 G.woundOf = (() => { let m = new WeakMap(), area = 0; G.Mem.add(() => { m = new WeakMap(); area = 0; }); const loose = new Map(); return (c, mat, lvl, bloodC) => {
   if (!lvl || mat === 'spirit') return c;
   let e = m.get(c); if (!e) m.set(c, (e = {})); const key = mat + lvl + (bloodC ? bloodC[1] : ''); if (e[key]) return e[key];
   const bb = G.bboxOf(c), D = bb.D, W = c.width, H = c.height, op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && D[(y * W + x) * 4 + 3] > 120;
   area += W * H; if (area > 16e6 * G.Mem.k) { m = new WeakMap(); area = W * H; m.set(c, (e = {})); }
-  const [o, g] = G.Art.canvas(W, H); g.drawImage(c, 0, 0);
+  const g = penOn(D, W, H);
   const col = bloodC || G.BLOODC[mat] || G.BLOODC.flesh, geo = G.Wounds && G.Wounds.geo(c), who = (geo && geo.who) || mat, wide = geo && geo.who ? (geo.size || (geo.size = G.woundOf.size(who, bb))) : bb.w * bb.h;
   const n = Math.max(lvl + 1, Math.round([0, 3, 6, 10][lvl] * Math.max(0.5, Math.min(1, wide / 800)))) + Math.round(wide / 900) * lvl, SIDES = 2.1; // (all round the body: about half of them show from any one side)
   // the row of spots is dealt out by turns, sixteen to a round: k 0 cuts and cracks, 1 slashes and splits, 2 chips, holes and dents, 3 what else its stuff shows. NO: which one of its kind the i-th is
@@ -416,7 +421,7 @@ G.woundOf = (() => { let m = new WeakMap(), area = 0; G.Mem.add(() => { m = new 
   // a rooted thing: the wounds of the ground part it stands on are that part's own, the same in every picture of it (c._on: { B, x, y }, js/units/plants3.js)
   if (c._on) { const { B, x: X, y: Y } = c._on, b0 = B.of || B, wd = G.woundOf(b0.c, mat, lvl, bloodC), W2 = b0.w, q = new Uint32Array(wd.getContext('2d').getImageData(0, 0, W2, b0.h).data.buffer), src = new Uint32Array(D.buffer, D.byteOffset, W * H), im = g.getImageData(0, 0, W, H), out = new Uint32Array(im.data.buffer);
     for (let y = 0; y < B.h; y++) for (let x = 0; x < W2; x++) { const i = y * W2 + x, j = (y + Y) * W + x + X; if (B.px[i] && src[j] === B.px[i]) out[j] = q[B.of ? y * W2 + W2 - 1 - x : i]; } g.putImageData(im, 0, 0); }
-  e[key] = o; return o;
+  return (e[key] = g.canvas());
 }; })();
 { const k = [0, 2, 0, 1, 0, 2, 3, 0, 2, 0, 1, 2, 0, 3, 2, 0], per = [0, 0, 0, 0], no = k.map((v) => per[v]++); G.woundOf.DEAL = { k, per, no }; }
 { const Z = new Map(); G.woundOf.size = (who, bb) => { let v = Z.get(who); if (!v) Z.set(who, (v = bb.w * bb.h)); return v; }; } // (how large this kind is: by the first picture of it that was hurt, so the number of its marks doesn't change with its pose)
@@ -440,18 +445,39 @@ G.wingW = (u, time) => (u._fl && u._wp != null ? u._fl.w : Math.sin(Math.PI * G.
 // A picture leaned, stretched or squashed a little without mangling its pixels: whole rows and columns are moved, let in or taken
 // out, never resampled (a lean is three shears by whole pixels, so not one pixel is lost). It turns and stretches about (ax, ay),
 // its feet; breath 1: it draws a breath (a row more at the chest, however small it is). -> { c, ax, ay }, kept with the picture
-{ let KEPT = new WeakMap(), area = 0; const AREA = 14e6; G.Mem.add(() => { KEPT = new WeakMap(); area = 0; });
+{ let KEPT = new WeakMap(), area = 0; const LOT = 2.5e6; G.Mem.add(() => { KEPT = new WeakMap(); OLDK = new WeakMap(); NOW = []; OLD = []; area = 0; });
   // (the steps in between are worked out on two sheets that are used over and over)
   const SH = [null, null]; let sh = 0; const sheet = (w, h) => { sh ^= 1; let q = SH[sh]; if (!q || q[0].width < w || q[0].height < h) { q = SH[sh] = G.Art.canvas(Math.max(w, q ? q[0].width : 64), Math.max(h, q ? q[0].height : 64)); } else q[1].clearRect(0, 0, w, h); return q; };
   const runs = (n, src) => { const R = []; for (let i = 0, s = 0; i <= n; i++) if (i === n || (i > s && src(i) !== src(i - 1) + 1)) { if (i > s) R.push([s, src(s), i - s]); s = i; } return R; }; // [to, from, how many]
   const shear = (im, w, h, k, ox, oy, across) => { const n = across ? h : w, at = (i) => Math.round(k * (i - (across ? oy : ox) + 0.5)); let m = 0; for (const i of [0, n - 1]) m = Math.max(m, Math.abs(at(i))); if (!m) return [im, w, h, ox, oy]; // rows moved across, or columns up and down
     const W = across ? w + m * 2 : w, H = across ? h : h + m * 2, [c, g] = sheet(W, H); for (let i = 0, s = 0; i <= n; i++) if (i === n || at(i) !== at(s)) { if (across) g.drawImage(im, 0, s, w, i - s, m + at(s), s, w, i - s); else g.drawImage(im, s, 0, i - s, h, s, m + at(s), i - s, h); s = i; } return [c, W, H, across ? ox + m : ox, across ? oy : oy + m]; };
-  G.pixPose = (img, ax, ay, rot, sx, sy, breath) => { const w = img.width, h = img.height, L = Math.max(ay, ax, w - ax, 1); let q = Math.round(rot * L), ml = Math.round(ax * (sx - 1)), mr = Math.round((w - ax) * (sx - 1)), n = Math.round(ay * (sy - 1)); if (!n && breath > 0.4) n = 1; if (G.LOW) { if (Math.abs(n) < 2) n = 0; if (Math.abs(q) < 2) q = 0; if (Math.abs(ml) + Math.abs(mr) < 3) ml = mr = 0; }
-    if (!q && !n && !ml && !mr) return { c: img, ax, ay }; const key = q + ',' + n + ',' + ml + ',' + mr; let K = KEPT.get(img); if (!K) KEPT.set(img, (K = new Map())); let v = K.get(key); if (v) return v;
+  // The same moves on plain numbers, for a picture kept in plain memory (all of js/art.js's are): for every pixel of the new picture it is worked out where it comes from (the three shears, then the rows and columns
+  // let in or taken out, undone one after the other), and it is written on a used canvas in one go, instead of a hundred strips drawn from sheet to sheet
+  let SC = null, SD = null, SW = 0; const O1 = new Int32Array(4096), O2 = new Int32Array(4096), O3 = new Int32Array(4096), CL = new Int32Array(4096), RW = new Int32Array(4096);
+  const readable = (img) => { const g = img.getContext && img.getContext('2d'); return !!(g && g.getContextAttributes && (g.getContextAttributes() || {}).willReadFrequently) && g; };
+  function quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink) { let S = K.px; if (!S) { const g = readable(img); if (!g) return null; S = K.px = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer); }
+    const W0 = w + ml + mr, H0 = h + n; let X = ax + ml, Y = ay + n, W1 = W0, H1 = H0, W2, m1 = 0, m2 = 0, m3 = 0; if (W0 < 1 || H0 < 1) return null;
+    const offs = (O, k, N, mid) => { let m = 0; if (k) for (const i of [0, N - 1]) m = Math.max(m, Math.abs(Math.round(k * (i - mid + 0.5)))); if (m) for (let i = 0; i < N; i++) O[i] = m + Math.round(k * (i - mid + 0.5)); else O.fill(0, 0, N); return m; };
+    const a = q / L, t = q ? -Math.tan(a / 2) : 0; if (Math.max(W0, H0) + Math.abs(q) * 8 > 3000) return null;
+    m1 = offs(O1, t, H0, Y); W1 = W0 + m1 * 2; X += m1; m2 = offs(O2, q ? Math.sin(a) : 0, W1, X); H1 = H0 + m2 * 2; Y += m2; m3 = offs(O3, t, H1, Y); W2 = W1 + m3 * 2; X += m3;
+    if (n || ml || mr) { const x0 = ax + ml, y0 = ay + n; for (let i = 0; i < W0; i++) { const c = i < x0 ? ax - 1 - Math.floor((x0 - 1 - i + 0.5) * ax / x0) : ax + Math.floor((i - x0 + 0.5) * (w - ax) / Math.max(1, W0 - x0)); CL[i] = c >= 0 && c < w ? c : -1; } for (let j = 0; j < H0; j++) { const r = j >= y0 ? j - n : ay - 1 - Math.floor((y0 - 1 - j + 0.5) * ay / y0); RW[j] = r >= 0 && r < h ? r * w : -1; } }
+    else { for (let i = 0; i < w; i++) CL[i] = i; for (let j = 0; j < h; j++) RW[j] = j * w; }
+    const [c, g] = G.Art.spare.take(W2, H1), CW = c.width, CH = c.height; if (!SC || CW > SW || CH > SC.height) { SW = Math.max(256, CW, SW); SC = new ImageData(SW, Math.max(256, CH, SC ? SC.height : 0)); SD = new Uint32Array(SC.data.buffer); } const D = SD;
+    for (let y = 0; y < CH; y++) { const o = y * SW; D.fill(0, o, o + CW); if (y >= H1) continue; const o3 = o + O3[y]; for (let x = 0; x < W1; x++) { const y1 = y - O2[x]; if (y1 < 0 || y1 >= H0) continue; const x0 = x - O1[y1]; if (x0 < 0 || x0 >= W0) continue; const r = RW[y1], k = CL[x0]; if (r >= 0 && k >= 0) { const v = S[r + k]; D[o3 + x] = ink && v ? (v & 0xff000000) | ink : v; } } }
+    g.putImageData(SC, 0, 0, 0, 0, CW, CH); return { c, ax: X, ay: Y, w: W2, h: H1, own: 1 }; }
+  const inked = (img, ink) => (ink === '#ffffff' ? G.whiteOf(img) : G.tintOf(img, ink));
+  // (kept in two lots: what the older one still holds when the newer is full is let go, and its canvases are used again; what was looked at since has gone over into the newer)
+  let NOW = [], OLD = [], OLDK = new WeakMap(), lot = 1; const store = (K, key, v) => { v.lot = lot; NOW.push(v); K.m.set(key, v); area += v.c.width * v.c.height; };
+  const turnOver = () => { for (const v of OLD) if (v.own && v.lot < lot && !v.c._keyed) { v.lot = 1e9; G.Art.spare.give(v.c); } OLD = NOW; OLDK = KEPT; NOW = []; KEPT = new WeakMap(); lot++; area = 0; };
+  // (ink: '#rrggbb', only its shape, all in that colour: what G.whiteOf and G.tintOf make of it, without a picture in between)
+  G.putPose = (c, v, x, y) => { if (v.own) c.drawImage(v.c, 0, 0, v.w, v.h, x, y, v.w, v.h); else c.drawImage(v.c, x, y); }; // (a used canvas may be larger than what is on it)
+  G.pixPose = (img, ax, ay, rot, sx, sy, breath, ink) => { const w = img.width, h = img.height, L = Math.max(ay, ax, w - ax, 1); let q = Math.round(rot * L), ml = Math.round(ax * (sx - 1)), mr = Math.round((w - ax) * (sx - 1)), n = Math.round(ay * (sy - 1)); if (!n && breath > 0.4) n = 1; if (G.LOW) { if (Math.abs(n) < 2) n = 0; if (Math.abs(q) < 2) q = 0; if (Math.abs(ml) + Math.abs(mr) < 3) ml = mr = 0; }
+    if (!q && !n && !ml && !mr) return { c: ink ? inked(img, ink) : img, ax, ay }; const key = q + ',' + n + ',' + ml + ',' + mr + (ink || ''); if (area > LOT * G.Mem.k) turnOver(); let K = KEPT.get(img), v = K && K.m.get(key); if (v) return v; const K0 = OLDK.get(img); if (!K) KEPT.set(img, (K = { px: K0 ? K0.px : null, m: new Map() })); v = K0 && K0.m.get(key); if (v && v.lot === lot - 1) { store(K, key, v); return v; }
+    v = quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink ? inkOf(ink) & 0xffffff : 0); if (v) { store(K, key, v); return v; } if (ink) img = inked(img, ink);
     let im = img, W = w, H = h, X = ax, Y = ay; if (n || ml || mr) { W = w + ml + mr; H = h + n; X = ax + ml; Y = ay + n; const [c, g] = sheet(W, H), row = (j) => (j >= Y ? j - n : ay - 1 - Math.floor((Y - 1 - j + 0.5) * ay / Y)), col = (i) => (i < X ? ax - 1 - Math.floor((X - 1 - i + 0.5) * ax / X) : ax + Math.floor((i - X + 0.5) * (w - ax) / Math.max(1, W - X))); const CR = runs(W, col); for (const [ty, fy, nh] of runs(H, row)) for (const [tx, fx, nw] of CR) g.drawImage(img, fx, fy, nw, nh, tx, ty, nw, nh); im = c; }
     if (q) { const a = q / L, t = -Math.tan(a / 2); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); [im, W, H, X, Y] = shear(im, W, H, Math.sin(a), X, Y, false); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); }
     if (im !== img) { const [c, g] = G.Art.canvas(W, H); g.drawImage(im, 0, 0, W, H, 0, 0, W, H); im = c; }
-    v = { c: im, ax: X, ay: Y }; area += W * H; if (area > AREA * G.Mem.k) { KEPT = new WeakMap(); area = W * H; K = new Map(); KEPT.set(img, K); } K.set(key, v); return v; }; }
+    v = { c: im, ax: X, ay: Y }; store(K, key, v); return v; }; }
 G.BLOCK_T = 0.42; // a block: ~0.07 s raising, shield up, ~0.1 s lowering
 // where a sprite frame's body really is, relative to its anchor (the feet): the centre of its solid pixels, and a radius
 // that wraps them (a thin weapon barely moves the centre). Measured once per frame and kept on it
@@ -1285,7 +1311,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
     const b8 = E1 ? E1.f : f, bf1 = ((E ? E.sx : vf) < 0 && b8.mir) || b8, /* (mir: a rooted thing's picture for drawing mirrored, the ground it stands on turned over beforehand, so its roots stay as they are: js/units/plants3.js) */ LV = bf1.stk && G.StalkEyes ? G.StalkEyes.live(u, bf1, (E ? E.sx : vf) < 0 ? -1 : 1, time, B, lvl) : null, bf0 = LV || bf1; // (LV: the Watcher's eyestalks, each alive on its own: js/watcher.js)
     const body0 = lvl && !LV ? G.woundOf(bf0.c, mat, lvl, G.bloodOf(u.def)) : bf0.c;
-    const body = body0, X0 = -Math.round(bf0.ax), Y0 = -Math.round(bf0.ay), PV = [], put = (img) => { if (!whole) { c.drawImage(img, X0, Y0); return; } const v = G.pixPose(img, -X0, -Y0, pR, pX, pY, M ? M.br : 0), t1 = c.getTransform(); c.setTransform(T0); c.drawImage(v.c, jx - v.ax, -v.ay); c.setTransform(t1); PV.push({ c: v.c, ax: v.ax, ay: v.ay, jx, a: c.globalAlpha }); };
+    const body = body0, X0 = -Math.round(bf0.ax), Y0 = -Math.round(bf0.ay), PV = [], put = (img, ink) => { if (!whole) { c.drawImage(!ink ? img : ink === '#ffffff' ? G.whiteOf(img) : G.tintOf(img, ink), X0, Y0); return; } const v = G.pixPose(img, -X0, -Y0, pR, pX, pY, M ? M.br : 0, ink), t1 = c.getTransform(); c.setTransform(T0); G.putPose(c, v, jx - v.ax, -v.ay); c.setTransform(t1); PV.push({ c: v.c, w: v.w, h: v.h, own: v.own, ax: v.ax, ay: v.ay, jx, a: c.globalAlpha }); };
     // things held are drawn in its side view's space: lean that space round with the body
     const lean = E1 ? () => { const V = E1.V; c.save(); c.transform(Math.max(0.25, V.c), 0.5 * V.s, 0, 1, 0, 0); } : () => c.save();
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'back'); // its catch, in (behind) the jaws
@@ -1302,8 +1328,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       if (M.mirY > 0.02) { c.save(); c.translate(0, -M.hc); c.scale(1, -1); c.translate(0, M.hc); c.globalAlpha = ga * M.mirY; c.drawImage(body, X0, Y0); c.restore(); }
       const k = Math.abs(M.rollS); if (k > 0.05) { c.globalAlpha = ga * k * 0.42; c.drawImage(G.tintOf(f.c, M.rollS > 0 ? '#e6dcb0' : '#26301e'), -Math.round(f.ax), -Math.round(f.ay)); }
       c.globalAlpha = ga; }
-    const h = u.def.rooted ? bf1.ay : f.ay;
-    const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; put(LV ? G.StalkEyes.tint(LV, col) : G.tintOf(bf0.c, col)); c.globalAlpha = 1; };
+    const h = u.def.rooted ? bf1.ay : !(u.burn > 0) ? 0 : f._id && f._src.pose.gait ? u.spr.walk[0].ay : f.ay; // (for the flames on it, below)
+    const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; if (LV) put(G.StalkEyes.tint(LV, col)); else put(bf0.c, col); c.globalAlpha = 1; };
     if (u.zombie) tint('#5a8a2a', 0.45);
     if (u.soulT > B.time) tint('#eef8ff', 0.32 * Math.min(1, (u.soulT - B.time) / 0.18)); // its soul being torn out (wraith / spectre): it blanches
     if (st.frozen > 0) tint('#9ae4ff', 0.6); else if (st.frost) tint('#bfefff', 0.25);
@@ -1311,7 +1337,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (st.acid) tint('#d8ff3a', 0.25);
     if (st.jolt > 0 && (time * 30 | 0) % 2) tint('#ffffff', 0.5); // the jolt flickers; the longer SHOCKED shows as its icon
     if (u.charm) tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1);
-    if (u.flash > 0) { c.globalAlpha = Math.min(u.def.rooted || u.def.softFlash ? 0.35 : 1, u.flash * 8); /* (a house-high plant doesn't blink white at every scratch) */ put(LV ? G.StalkEyes.tint(LV, '#ffffff') : G.whiteOf(bf0.c)); }
+    if (u.flash > 0) { c.globalAlpha = Math.min(u.def.rooted || u.def.softFlash ? 0.35 : 1, u.flash * 8); /* (a house-high plant doesn't blink white at every scratch) */ if (LV) put(G.StalkEyes.tint(LV, '#ffffff')); else put(bf0.c, '#ffffff'); }
     if (PY) PY(c, 1, PV);
     if (HD) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; HD(c, 1, PV); } // and what is in front of it, with its fingers over it
     if (WG) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; G.Wounds.draw(c, u, pic, G.stuckBlood(u.def)); c.globalAlpha = 1; } // (each in the spot it hit, behind whatever of the body is nearer)

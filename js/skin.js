@@ -15,12 +15,16 @@ G.Skin = G.Skin || {};
   // wood: grain runs along the plank; `plank` = plank width across the grain (0 = one board)
   function woodTex(w, h, base, seed, vertical, plank = 0) {
     const [c, g] = mk(w, h), im = g.createImageData(c.width, c.height), d = im.data, [br, bg, bb] = hex(base);
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-      const u = vertical ? x : y, v = vertical ? y : x, k = plank ? Math.floor(u / plank) : 0, pu = plank ? u % plank : 1;
-      let f = 1 + Math.sin((u + k * 13.7) * 1.7 + Math.sin(v * 0.05 + k * 3.1 + seed) * 2.4) * 0.07 + Math.sin(v * 0.013 + k * 1.9 + seed) * 0.05 + (hash(x, y, seed) - 0.5) * 0.07;
-      if (hash(k, Math.floor(v / 3), seed + 7) < 0.012) f -= 0.16; // dark grain fleck
+    // (what changes only along the grain, or only across it, is worked out once a line: sin(a + b) = sin a cos b + cos a sin b)
+    const CW = c.width, CH = c.height, nu = vertical ? CW : CH, nv = vertical ? CH : CW, KN = plank ? Math.floor((nu - 1) / plank) + 1 : 1, SA = new Float64Array(nu), CA = new Float64Array(nu), SB = new Float64Array(nv * KN), CB = new Float64Array(nv * KN), LV = new Float64Array(nv * KN), FL = new Uint8Array(nv * KN);
+    for (let u = 0; u < nu; u++) { const a = (u + (plank ? Math.floor(u / plank) : 0) * 13.7) * 1.7; SA[u] = Math.sin(a); CA[u] = Math.cos(a); }
+    for (let k = 0; k < KN; k++) for (let v = 0; v < nv; v++) { const q = k * nv + v, b = Math.sin(v * 0.05 + k * 3.1 + seed) * 2.4; SB[q] = Math.sin(b); CB[q] = Math.cos(b); LV[q] = Math.sin(v * 0.013 + k * 1.9 + seed) * 0.05; FL[q] = hash(k, Math.floor(v / 3), seed + 7) < 0.012 ? 1 : 0; }
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+      const u = vertical ? x : y, v = vertical ? y : x, k = plank ? (u / plank) | 0 : 0, pu = plank ? u % plank : 1, q = k * nv + v;
+      let f = 1 + (SA[u] * CB[q] + CA[u] * SB[q]) * 0.07 + LV[q] + (hash(x, y, seed) - 0.5) * 0.07;
+      if (FL[q]) f -= 0.16; // dark grain fleck
       if (plank) { if (pu === 0) f = 0.5; else if (pu === 1) f += 0.1; else if (pu === plank - 1) f -= 0.08; }
-      const o = (y * c.width + x) * 4; d[o] = br * f; d[o + 1] = bg * f; d[o + 2] = bb * f; d[o + 3] = 255;
+      const o = (y * CW + x) * 4; d[o] = br * f; d[o + 1] = bg * f; d[o + 2] = bb * f; d[o + 3] = 255;
     }
     g.putImageData(im, 0, 0);
     // a few knots
@@ -47,6 +51,9 @@ G.Skin = G.Skin || {};
   function panelTex(w, h, col, lite) {
     const W = Math.round(w) + 2, H = Math.round(h) + 2, [c, g] = mk(W, H);
     const small = h < 26 || w < 44, f = small ? 2 : Math.min(w, h) < 70 ? 4 : 6, seed = (W * 7 + H * 13) % 997;
+    if (lite) { // (a coloured rim: the plain panel, the rim on it, and the brass over its corners again)
+      g.drawImage(panelOf(w, h, col), 0, 0); const ix = 1 + f, iy = 1 + f, iw = W - 2 - 2 * f, ih = H - 2 - 2 * f, s = f + 2; if (iw > 0 && ih > 0) { g.fillStyle = rgba(lite, 0.85); g.fillRect(ix, iy, iw, 1); g.fillRect(ix, iy + ih - 1, iw, 1); g.fillRect(ix, iy, 1, ih); g.fillRect(ix + iw - 1, iy, 1, ih); }
+      if (!small) { brassCap(g, 1, 1, s); brassCap(g, W - 1 - s, 1, s); brassCap(g, 1, H - 1 - s, s); brassCap(g, W - 1 - s, H - 1 - s, s); } return c; }
     g.fillStyle = '#120a06'; g.fillRect(0, 0, W, H);
     // frame boards: horizontal grain on top/bottom, vertical on the sides (mitred corners)
     const hz = woodTex(W - 2, f, WOOD, seed, false), vt = woodTex(f, H - 2, WOOD, seed + 5, true);
@@ -69,7 +76,6 @@ G.Skin = G.Skin || {};
       g.fillStyle = 'rgba(255,220,170,0.07)'; g.fillRect(ix, iy + ih - 1, iw, 1);
       g.fillStyle = '#1a0e06'; g.fillRect(ix - 1, iy - 1, iw + 2, 1); g.fillRect(ix - 1, iy - 1, 1, ih + 2);
       g.fillStyle = '#9a6a3c'; g.fillRect(ix - 1, iy + ih, iw + 2, 1); g.fillRect(ix + iw, iy - 1, 1, ih + 2);
-      if (lite) { g.fillStyle = rgba(lite, 0.85); g.fillRect(ix, iy, iw, 1); g.fillRect(ix, iy + ih - 1, iw, 1); g.fillRect(ix, iy, 1, ih); g.fillRect(ix + iw - 1, iy, 1, ih); }
     }
     // brass corner caps + nails along the long edges
     if (!small) {
@@ -80,9 +86,10 @@ G.Skin = G.Skin || {};
     } else { g.fillStyle = '#c8962e'; g.fillRect(1, 1, 2, 2); g.fillRect(W - 3, 1, 2, 2); g.fillRect(1, H - 3, 2, 2); g.fillRect(W - 3, H - 3, 2, 2); }
     return c;
   }
+  const panelOf = (w, h, col, lite) => memo(`p|${Math.round(w)}|${Math.round(h)}|${col}|${lite || ''}`, () => panelTex(w, h, col, lite));
   G.panel = (c, x, y, w, h, col = '#2a2030', edge = '#140c10', lite) => {
     if (w < 4 || h < 4) return;
-    const tex = memo(`p|${Math.round(w)}|${Math.round(h)}|${col}|${lite || ''}`, () => panelTex(w, h, col, lite));
+    const tex = panelOf(w, h, col, lite);
     c.drawImage(tex, Math.round(x) - 1, Math.round(y) - 1);
   };
 

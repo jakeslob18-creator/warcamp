@@ -181,7 +181,12 @@
     const maxScroll = () => Math.max(0, contentH - (G.H - TOP));
     const setTab = (tab) => { st.tab = tab; st.race = 'All'; st.scroll = 0; st.sel = -1; rebuild(); G.Sfx.play('cardHover'); };
     const races = (tab) => (tab === 'items' ? ['All', 'Relics', 'Gems', 'Packs', 'Other'].filter((g) => g === 'All' || L.items.some((u) => u.grp === g)) : ['All'].concat(RACE_ORDER.filter((r) => L[tab].some((u) => u.d.race === r))));
+    // the figures on the cards of this list that will be wanted next: the rows about to come into sight first (the way the list is moving), then all the rest of it (js/easel.js)
+    let askedAt = null; const ahead = () => { if (!G.Easel || st.tab === 'spells' || st.tab === 'items') return; const all = st.tab + st.race + st.tier, row = Math.floor(st.scroll / (CH + GAP) / 2) + all; if (row === askedAt) return; const first = !askedAt || !askedAt.endsWith(all), dir = vel || (askedAt ? st.scroll - lastS : 1); lastS = st.scroll; askedAt = row;
+      const job = (L2) => [items[L2.i].d.sprite, st.tier], VH = G.H - TOP, a = dir < 0 ? st.scroll - VH * 1.6 : st.scroll, b = dir < 0 ? st.scroll + VH : st.scroll + VH * 2.6, near = layout.filter((L2) => !L2.head && L2.y + CH > a && L2.y < b); if (dir < 0) near.reverse();
+      if (first) G.Easel.faces(layout.filter((L2) => !L2.head).map(job)); G.Easel.faces(near.map(job), true); }; let lastS = 0;
     const o = {
+      covers: true, // (js/ui.js: the scene behind needn't be drawn)
       back() { if (prev) prev = null; else if (st.sel >= 0) st.sel = -1; else onBack(); },
       wheel(dy) { if (prev) return; if (st.sel < 0) { st.scroll = Math.max(0, Math.min(maxScroll(), st.scroll + dy * 0.5)); vel = 0; } else if (dy) o.step(dy > 0 ? 1 : -1); },
       get tips() { return !!opts.pick || st.sel < 0 || !(prev || (items[st.sel] || {}).kind); }, // picking a unit, browsing items, or a species' or class's name: hover / hold for the full details
@@ -196,7 +201,7 @@
         if (G.Skin && G.Skin.shopBackdrop && (bdWarm || nFrame > 0)) { if (!bdWarm) { bdWarm = true; bdT = t; }
           c.save(); c.globalAlpha = 0.18 * (bdT == null ? 1 : Math.max(0, Math.min(1, (t - bdT) / 0.25))); G.Skin.shopBackdrop(c, t, true); c.restore(); }
         nFrame++;
-        block();
+        block(); ahead();
         if (st.sel >= 0) drawDetail(c, t); else drawGrid(c, t);
         drawHeader(c, t);
         if (prev && st.sel >= 0) drawPreview(c, t); else prev = null;
@@ -228,18 +233,18 @@
       } else G.txt(c, 'Spells are cast once per battle. Tiers II and III make them stronger: pick a tier above.', G.W / 2, 47, '#a8a0b8', G.fitPx(c, 'Spells are cast once per battle. Tiers II and III make them stronger: pick a tier above.', G.W - 24, G.bodyPx('body', 10)), 'center');
       // cards
       c.save(); c.beginPath(); c.rect(0, TOP - 2, G.W, G.H - TOP + 2); c.clip();
-      const oy = TOP - Math.round(st.scroll), t0 = performance.now(); let fresh = false;
+      const oy = TOP - Math.round(st.scroll), t0 = performance.now(); let fresh = false; if (G.Easel) G.Easel.strokes(Math.abs(vel) > 0.5 || G.input.drag ? 4 : 8); // (where no second painter is at work: a few ms of portraits a frame)
       for (const L2 of layout) {
         const y = oy + L2.y;
         if (L2.head) { if (y > TOP - 20 && y < G.H) { G.txt(c, `${L2.head}`, GX, y + 8, '#ffd23a', 12, 'left', true, true); c.font = `700 12px ${G.FONT_H}`; const hw = c.measureText(L2.head).width; G.txt(c, `${L2.n}`, GX + hw + 8, y + 8, '#a098b0', 10, 'left'); let lx = GX + hw + 24; if (st.tab !== 'spells' && st.tab !== 'items' && G.traitFor(L2.head)) { const hov = G.over(GX - 4, Math.max(TOP, y - 2), hw + 96, 20) && !G.input.drag; G.txt(c, 'Team bonus', lx, y + 8, hov ? '#ffffff' : '#8fb4e8', 9, 'left'); lx += c.measureText('Team bonus').width + 8; } c.fillStyle = 'rgba(201,160,80,0.3)'; c.fillRect(lx, y + 8, G.W - GX - lx, 1); } continue; }
         if (y + CH < TOP - 2 || y > G.H) continue;
         const it = items[L2.i], sk = it.kind ? 'i:' + it.id : it.id + '|' + st.tier;
         if (!codexSeen.has(sk)) { // (its frame and art may still have to be built: see codexSeen)
-          if (fresh && performance.now() - t0 > 10) { c.fillStyle = 'rgba(40,28,48,0.55)'; c.fillRect(L2.x + 2, y + 2, CW - 4, CH - 4); continue; }
+          if (fresh && performance.now() - t0 > 7) { c.fillStyle = 'rgba(40,28,48,0.55)'; c.fillRect(L2.x + 2, y + 2, CW - 4, CH - 4); continue; }
           codexSeen.add(sk); fresh = true; }
         const hov = G.over(L2.x, y, CW, CH) && y + CH > TOP && !G.input.drag;
         if (hov && it.kind) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(L2.x - 3.5, y - 5.5, CW + 7, CH + 7); } // the hover outline goes down first: a tile's frame sits over it, never under it
-        if (it.kind) drawItemTile(c, it, L2.x, y - (hov ? 2 : 0), CW, CH, t); else G.drawCard(c, card(it), L2.x, y - (hov ? 2 : 0), CW, CH, { time: t, ring: hov ? '#ffd23a' : null }); // (a card's ring follows its frame, under it)
+        if (it.kind) drawItemTile(c, it, L2.x, y - (hov ? 2 : 0), CW, CH, t); else G.drawCard(c, card(it), L2.x, y - (hov ? 2 : 0), CW, CH, { time: t, ring: hov ? '#ffd23a' : null, soft: true }); // (a card's ring follows its frame, under it; soft: its figure may come a moment later)
       }
       c.restore();
       // scroll bar
@@ -266,18 +271,20 @@
     let prev = null;
     function openPreview(it) {
       if (!it || it.spell || !it.d.sprite) return;
-      prev = { it, tier: it.d.rarity === 'mythic' ? 1 : st.tier, wait: true }; G.Sfx.play('card'); // (its field is built on the frame after the tap: drawPreview)
+      prev = { it, tier: it.d.rarity === 'mythic' ? 1 : st.tier }; G.Sfx.play('card'); // (its field is built on the frame after the tap: drawPreview)
     }
     // the panel, and in it the window on the field
     const previewBox = () => { const PW = Math.round(Math.min(G.W - 24, 680)), PH = Math.round(Math.min(G.H - 16, 344)), PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2); return { PW, PH, PX, PY, VX: PX + 10, VY: PY + 28, VW: PW - 20, VH: PH - 66 }; };
     function drawPreview(c, t) {
       if (!prev) return;
       const q = previewBox(), { PW, PH, PX, PY, VX, VY, VW, VH } = q, def = prev.it.d;
-      if (!prev.spar || prev.vw !== VW || prev.vh !== VH) { // the field (ground, trees) can take a moment to build: the panel shows
-        // first, on the frame after the tap, and the field is built on the next one, instead of the tap freezing the screen
-        if (prev.wait) { prev.wait = false; previewShell(c); return; }
-        try { prev.spar = G.Spar(prev.it.id, prev.tier, VW, VH); } catch (e) { console.warn('preview', e); prev = null; return; }
-        prev.vw = VW; prev.vh = VH; prev.lt = t; }
+      // the field (ground, trees), the two bands and their first pictures take a moment: the panel shows at once, on the frame after the tap, and all that is made one step
+      // to a frame with the campfire burning in the window, if it takes longer than a blink (js/ui.js G.loadView)
+      if (!prev.spar || prev.vw !== VW || prev.vh !== VH) { prev.vw = VW; prev.vh = VH; prev.spar = 1; prev.step = 0; prev.at = performance.now(); prev.lit = null; }
+      if (prev.step != null) { const now = performance.now(), n = prev.step++; let k = Math.min(1, n / 5);
+        try { if (n === 1) prev.made = G.Spar(prev.it.id, prev.tier, VW, VH); else if (n === 2) prev.made.step(0); else if (n === 3) { prev.made.draw(c, VX, VY, VW, VH, t); if (G.Eight && G.Eight.prewarm) { G.Eight.prewarm(prev.made.B.units); prev.jobs = G.Easel && G.Easel.on ? [() => G.Eight.pressing() > 0 && performance.now() - now < 700] : G.Eight.load(700); } }
+          else if (n > 3) { const job = (prev.jobs || [])[0]; if (job && job() === true) { prev.step = n; k = 0.6 + 0.4 * (job.k != null ? job.k : Math.min(1, (now - prev.at) / 900)); } else if (prev.lit == null || now - prev.lit > 420) { prev.spar = prev.made; prev.step = null; prev.jobs = null; prev.lt = t; } else k = 1; } } catch (e) { console.warn('preview', e); prev = null; return; }
+        if (prev.step != null) { previewShell(c); if (prev.lit == null && now - prev.at > 200) prev.lit = now; if (prev.lit != null) { c.globalAlpha = Math.min(1, (now - prev.lit) / 140); G.loadView(c, VX + VW / 2, VY + VH / 2, k, t, 'Marking out the ground'); c.globalAlpha = 1; } return; } }
       const dt = Math.max(0, Math.min(0.05, t - prev.lt)); prev.lt = t;
       try { prev.spar.step(dt); } catch (e) { console.warn('preview', e); prev = null; return; }
       c.fillStyle = 'rgba(8,4,10,0.72)'; c.fillRect(-400, -400, G.W + 800, G.H + 800);
@@ -295,10 +302,10 @@
       for (let i = 1; i <= 3; i++) { const dis = mythic && i > 1; G.button(c, 'I'.repeat(i), VX + 30 + (i - 1) * 42, ty, 38, 22, prev.tier === i ? '#c0402a' : '#4a3e58', () => { if (dis || prev.tier === i) return; prev.tier = i; prev.spar = null; G.Sfx.play('cardSelect'); }, { size: 12, disabled: dis }); }
       if (prev) G.button(c, 'Close', PX + PW - 92, ty, 82, 22, '#5a4a6a', () => { prev = null; G.Sfx.play('cardHover'); }, { size: 11 });
     }
-    function previewShell(c) { // the preview's panel with its window still empty (one frame, while the field is built)
+    function previewShell(c) { // the preview's panel with its window still empty, while the field is built
       const def = prev.it.d, { PW, PH, PX, PY, VX, VY, VW, VH } = previewBox();
       c.fillStyle = 'rgba(8,4,10,0.72)'; c.fillRect(-400, -400, G.W + 800, G.H + 800);
-      G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => {} });
+      G.hit(-400, -400, G.W + 800, G.H + 800, { click: () => { prev = null; G.Sfx.play('cardHover'); } }); // (a tap closes it, as ever)
       G.panel(c, PX, PY, PW, PH, '#211826', '#140c10', G.RAR[def.rarity].color);
       G.txt(c, `${G.unitName(def, prev.tier)}`, PX + 12, PY + 15, G.RAR[def.rarity].color, 14, 'left', true, true);
       c.fillStyle = '#0c080e'; c.fillRect(VX - 2, VY - 2, VW + 4, VH + 4); c.strokeStyle = '#5a4a3a'; c.lineWidth = 1; c.strokeRect(VX - 1.5, VY - 1.5, VW + 3, VH + 3);
@@ -310,7 +317,7 @@
       G.panel(c, 10, 40, G.W - 20, G.H - 48, '#211826', '#140c10', G.RAR[def.rarity].color);
       // the card, a line of flavor beneath it in italics (js/flavor.js), then the tiers; the card is a little smaller to make room
       const FL = !!G.flavorOf, ccw = FL ? 100 : 128, cch = FL ? 139 : 178, XT = Math.min(30, Math.max(0, G.H - 360)); // (XT: on a taller screen the tiers stand lower, clear of a longer line)
-      G.drawCard(c, cd, 90 - ccw / 2, FL ? 54 : 58, ccw, cch, { time: t });
+      if (G.Easel) G.Easel.strokes(8); G.drawCard(c, cd, 90 - ccw / 2, FL ? 54 : 58, ccw, cch, { time: t, soft: true });
       if (FL) G.flavorText(c, G.flavorOf(it), 90, 207 + XT * 0.3, 142, { size: 9.5, min: 8, lines: 3 });
       const ty0 = FL ? 256 + XT : 250, trs = FL ? 19 : 20;
       // tier names under the card (units)

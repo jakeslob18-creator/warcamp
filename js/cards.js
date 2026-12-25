@@ -458,13 +458,14 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   const noteBuilt = (key, a) => { warmList.delete(key); warmList.set(key, a); if (warmList.size > 60) warmList.delete(warmList.keys().next().value);
     if (!warmSave) warmSave = setTimeout(() => { warmSave = 0; try { localStorage.setItem(WARM, JSON.stringify([...warmList.values()])); } catch (e) { /* storage full or off */ } }, 4000); };
   const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(() => fn({ timeRemaining: () => 12 }), 60));
-  G.prewarmFrames = () => { const first = !warmQ; warmQ = [...starter(), ...[...warmList.values()].reverse()]; if (!first) return; const step = (dl) => {
+  G.prewarmFrames = () => { const first = !warmQ; warmQ = [...starter(), ...[...warmList.values()].reverse(), ...codexFrames()]; if (!first) return; const step = (dl) => {
       if (!warmQ || !warmQ.length) { warmQ = null; return; }
       if (dl.timeRemaining() > 5 && G.S) { const [r, w, h, kind, gem, plain, pl] = warmQ.shift(); warming = true; try { buildFrame(r, w, h, kind, Object.assign(gem === null ? {} : { gem }, plain ? { plain } : {}, pl ? { plates: pl } : {})); } catch (e) { warmQ = null; } warming = false; }
       idle(step); };
     idle(step); };
   // on the title screen the frames a new run opens with come first: the card back and the common to epic borders, as large as the free pack shows them
   const starter = () => { try { if (!G.scene || !G.scene.isTitle || !G.packCards) return []; const { cw, ch } = G.packCards(4), pl = layoutOf({ kind: 'unit' }, {}, cw, ch, 1).plates; return [['legendary', cw, ch, 'back', false, true, null], ...['common', 'uncommon', 'rare', 'epic'].map((r) => [r, cw, ch, 'unit', null, false, pl])]; } catch (e) { return []; } };
+  const codexFrames = () => { try { const out = []; for (const [w, h] of [[58, 80], [100, 139]]) for (const kind of ['unit', 'spell']) { const pl = layoutOf({ kind }, kind === 'spell' ? Object.values(G.SPELLS)[0] : {}, w, h, 1).plates; for (const r of ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']) out.push([r, w, h, kind, null, false, pl]); } return out; } catch (e) { return []; } }; // (last of all, the borders of the encyclopedia's lists and pages)
   setTimeout(() => G.prewarmFrames(), 1500);
   G.frameStats = () => ({ builds, ms: Math.round(buildMs), cached: frameCache.size });
   function buildFrame(rarity, w, h, kind = 'unit', opt = {}) {
@@ -691,12 +692,13 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     pl_mound: { z: 1.75, y: -2 },
     beast_chimera: { z: 1.6, x: [-13, -13, -14], y: [-9, -10, -10] }, // (all three heads)
   };
-  function drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0 = aw) { // aw0: the window the art is sized for (a thicker frame doesn't shrink it)
+  function drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0 = aw, soft) { // aw0: the window the art is sized for (a thicker frame doesn't shrink it)
     const tier = card.tier || 1;
     const base = G.RACES[def.race] || '#555';
     const gr = c.createLinearGradient(0, ay, 0, ay + ah);
     gr.addColorStop(0, sh(base, -0.05)); gr.addColorStop(0.55, sh(base, -0.5)); gr.addColorStop(1, sh(base, -0.78));
     c.fillStyle = gr; c.fillRect(ax, ay, aw, ah);
+    if (soft && !faceReady(def, tier)) return; // (o.soft: a list flying by doesn't wait for a portrait: the card stands there without its figure for a frame or two)
     let f = null; try { f = G.Art.portrait ? G.Art.portrait(def.sprite, tier) : G.Art.sprite(def.sprite, tier).walk[0]; } catch (e) { f = null; } // (just the one frame it shows)
     if (!f || !f.c) return;
     const face = f.face && f.face.r ? f.face : { x: f.ax, y: f.ay * 0.3, r: Math.max(3, (f.h || f.c.height) * 0.15) };
@@ -750,6 +752,31 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   G.cardArtBottom = (card, w, h) => { w = Math.round(w); h = Math.round(h); const L = layoutOf(card, G.cardDef(card), w, h, card.tier || 1); return L.plates ? L.py0 : L.ny; };
   // the numbers of a card whose unit has more (green) or less (red) than its own
   G.faceNums = (a, b) => { const r = Math.round, up = (x, y) => (r(y) > r(x) ? '#8dff8a' : r(y) < r(x) ? '#ff8a78' : null); return { atk: r(b.atk) === r(a.atk) ? a.atk : r(b.atk), armor: r(b.armor), hp: r(b.maxhp) === r(a.hp) ? a.hp : r(b.maxhp), col: [up(a.atk, b.atk), up(a.armor, b.armor), up(a.hp, b.maxhp)] }; };
+  const faceReady = (def, tier) => !def.sprite || !G.Easel || G.Easel.face(def.sprite, tier);
+  // ---------- the still part of a card's face, kept as a picture ----------
+  // A face is some forty things drawn one over the other (gradients, the figure, the name, three numbers with their emblems, diamonds, a banner), sixty times a second
+  // for every card in sight. All but the sweeping light, a spell's motes and the gems' twinkle stays the same: it is drawn once at the screen's own pixels and laid down
+  // whole. While a card moves its picture moves with it by whole screen pixels; where it comes to rest it is drawn afresh for that very place (at most a few a frame).
+  // Not for a card that is tilted, enlarged or half see-through just now: that one is drawn as ever. Pictures no longer needed are painted over, not thrown away
+  const FACES = new Map(); let facePx = 0, faceAt = -1, faceN = 0; const FACE_MB = 56, spare = []; G.Mem.add(() => { FACES.clear(); spare.length = 0; facePx = 0; });
+  const faceCv = (W, H) => { let q = null; for (let i = 0; i < spare.length; i++) if (spare[i].cv.width === W && spare[i].cv.height === H) { q = spare.splice(i, 1)[0]; break; } if (!q) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; q = { cv, x: cv.getContext('2d') }; } else { q.x.setTransform(1, 0, 0, 1, 0, 0); q.x.clearRect(0, 0, W, H); } q.x.imageSmoothingEnabled = false; return q; };
+  function face(c, card, def, o, w, h, tier, ax, ay, aw, ah, spell, two, art, sweep, over) {
+    if (w < 24 || c !== G.ctx || c.globalAlpha !== 1 || G.FACES_OFF) return false; const m = c.getTransform(), S = G.S; if (Math.abs(m.b) > 1e-5 || Math.abs(m.c) > 1e-5 || Math.abs(m.a - S) > S * 3e-4 || Math.abs(m.d - S) > S * 3e-4) return false;
+    if (!spell && o.soft && !faceReady(def, tier)) return false;
+    const st = spell ? null : G.tierStats(def, tier), q = st && o.st ? G.faceNums(st, o.st) : null, key = card.id + '|' + tier + '|' + w + 'x' + h + (spell ? 's' : '') + '|' + S + '|' + G.CB + G.CARD_FRAME + G.CARD_STAT_STYLE + G.TXTQ + '|' + (st ? [st.atk, st.armor, st.hp, st.count, G.costAt(def, tier)] : '') + (q ? [q.atk, q.armor, q.hp, q.col] : '') + '|' + (o.count == null ? '' : 'c' + o.count) + (o.noCount ? 'n' : '') + (o.dim ? 'd' : '') + (o.label ? o.label + (o.labelCol || '') + (o.labelBg || '') : '');
+    const X = m.e, Y = m.f; let F = FACES.get(key), i = 0; if (faceAt !== G.frameNo) { faceAt = G.frameNo; faceN = 0; }
+    if (F) { // the same card may lie on the screen twice: each keeps its own place
+      const near = F.find((f) => f.at === G.frameNo ? false : Math.abs(f.X - X) < 0.01 && Math.abs(f.Y - Y) < 0.01) || F.find((f) => f.at !== G.frameNo) || (F.length < 3 ? null : F[0]); i = near ? F.indexOf(near) : F.length; }
+    else FACES.set(key, (F = [])); let f = F[i]; const fx = X - Math.floor(X), fy = Y - Math.floor(Y), exact = f && Math.abs(f.fx - fx) < 0.004 && Math.abs(f.fy - fy) < 0.004, still = f && Math.abs(f.X - X) < 0.01 && Math.abs(f.Y - Y) < 0.01;
+    if (!f && !o.soft && faceN > 1) { if (!F.length) FACES.delete(key); return false; } // (five new cards at once, a reroll: two kept a frame, the others are drawn as ever meanwhile)
+    if (!f || (!exact && still && faceN < 4)) { faceN++; const x0 = Math.floor(ax * S + fx) - 1, y0 = Math.floor(ay * S + fy) - 1, W = Math.ceil((ax + aw) * S + fx) + 1 - x0, H = Math.ceil((ay + ah) * S + fy) + 1 - y0; if (!f) { f = F[i] = { L: [] }; facePx += W * H * (two ? 2 : 1); } else for (const l of f.L) spare.push(l);
+      const lay = (fns) => { const l = faceCv(W, H), g = l.x; g.save(); g.setTransform(S, 0, 0, S, fx - x0, fy - y0); g.beginPath(); g.rect(ax, ay, aw, ah); g.clip(); for (const fn of fns) fn(g); g.restore(); return l; };
+      f.L = spell ? [lay([over])] : two ? [lay([art]), lay([over])] : [lay([art, over])]; f.fx = fx; f.fy = fy; f.x0 = x0; f.y0 = y0; }
+    f.X = X; f.Y = Y; f.at = G.frameNo; const px = Math.round(X - f.fx) + f.x0, py = Math.round(Y - f.fy) + f.y0, put = (l) => { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.drawImage(l.cv, px, py); c.restore(); };
+    if (spell) { art(c); sweep(); put(f.L[0]); } else { put(f.L[0]); if (two) { sweep(); put(f.L[1]); } }
+    FACES.delete(key); FACES.set(key, F); // (the ones longest out of sight make room)
+    const lim = FACE_MB * 262144 * G.Mem.k; if (facePx > lim) for (const [k, V] of FACES) { if (facePx <= lim * 0.9 || k === key) break; FACES.delete(k); for (const v of V) for (const l of v.L) { facePx -= l.cv.width * l.cv.height; if (spare.length < 40) spare.push(l); } }
+    return true; }
   G.drawCard = (c, card, x, y, w, h, o = {}) => {
     const def = G.cardDef(card), rar = G.RAR[def.rarity], spell = card.kind === 'spell', t = o.time || 0, tier = card.tier || 1;
     w = Math.round(w); h = Math.round(h);
@@ -759,8 +786,10 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     c.save(); c.translate(Math.round(x), Math.round(y));
     c.save(); c.beginPath(); c.rect(ax, ay, aw, ah); c.clip();
     const aw0 = w - Math.max(3, Math.round(w * 0.06)) * 2; // the art keeps the size it had before the frames grew thicker
-    if (spell) drawSpellArt(c, card, def, ax, ay, aw, ah, t, aw0); else drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0);
-    if (rar.idx >= 4) { const gx = ax - aw + ((t * 0.6) % 2) * aw * 1.6, yb = plates ? py0 : ay + ah; c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(gx, yb); c.lineTo(gx + aw * 0.25, yb); c.lineTo(gx + aw * 0.75, ay); c.lineTo(gx + aw * 0.5, ay); c.fill(); }
+    // the still parts of a face are kept as pictures (face(), below): the art, and what is written over it; between them goes the light that sweeps over the finest cards
+    const art = (c) => { if (spell) drawSpellArt(c, card, def, ax, ay, aw, ah, t, aw0); else drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0, o.soft); };
+    const sweep = () => { if (rar.idx >= 4) { const gx = ax - aw + ((t * 0.6) % 2) * aw * 1.6, yb = plates ? py0 : ay + ah; c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(gx, yb); c.lineTo(gx + aw * 0.25, yb); c.lineTo(gx + aw * 0.75, ay); c.lineTo(gx + aw * 0.5, ay); c.fill(); } };
+    const over = (c) => {
     if (plates) { // the recessed panel under the plate: dark, with the art showing dimly through it
       const pg = c.createLinearGradient(0, ny, 0, ay + ah); pg.addColorStop(0, 'rgba(16,9,18,0.62)'); pg.addColorStop(1, 'rgba(10,6,12,0.76)');
       c.fillStyle = pg; c.fillRect(ax, ny, aw, ay + ah - ny);
@@ -805,6 +834,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       if (o.labelBg) { c.fillStyle = '#140c10'; c.fillRect(Math.round(w / 2 - tw / 2) - 1, ty - 1, tw + 2, th + 2); } c.fillStyle = o.labelBg || 'rgba(14,8,16,0.92)'; c.fillRect(Math.round(w / 2 - tw / 2), ty, tw, th);
       const sx = Math.min(1, (tw - 2) / Math.max(1, c.measureText(ls).width)), my = ty + th / 2; c.save(); c.translate(w / 2, my); c.scale(sx, 1); G.txt(c, ls, 0, 0, o.labelCol || '#7dff8a', fs, 'center', false, true); c.restore(); }
     if (o.dim) { c.fillStyle = 'rgba(10,6,12,0.58)'; c.fillRect(ax, ay, aw, ah); } // dimmed: the art and its panel darken; the frame has its own darker copy
+    };
+    if (!face(c, card, def, o, w, h, tier, ax, ay, aw, ah, spell, rar.idx >= 4, art, sweep, over)) { art(c); sweep(); over(c); }
     c.restore();
     // highlights go down before the frame and follow its silhouette: the frame covers their inner half, so none ever
     // crosses the border (a pulsing rarity halo, a coloured ring, the selected card's white outline)

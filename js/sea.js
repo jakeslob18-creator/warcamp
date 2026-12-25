@@ -1197,7 +1197,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       SEA.lately(kind); s.voyage = { kind, step: 'sail', seed: (RN().rnd() * 1e9) | 0, to: s.stage }; RN().save(); G.go(G.VoyageScene()); return true;
     },
     resume() { const v = RN().s.voyage; if (!v) { G.go(G.ShopScene()); return; }
-      if (v.step === 'fight') G.go(G.BattleScene(v.kind)); else if (v.step === 'turtle') G.go(G.BattleScene('turtle'));
+      if (v.step === 'fight') G.go(G.fight(v.kind)); else if (v.step === 'turtle') G.go(G.fight('turtle'));
       else if (v.step === 'fish') G.go(G.FishingScene()); else if (v.step === 'loot') G.go(G.SeaLootScene()); else G.go(G.VoyageScene()); },
     arrive() { const s = RN().s; s.voyage = null; RN().save(); G.go(G.ShopScene()); }, // on to the new level's shop, as 'March on' would have
     after(kind, won) { // the battle is over (BattleScene.cont)
@@ -1251,7 +1251,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     const FO = mood.soul ? ['#e4fff2', '#8af0c4', '#3aa888'] : mer ? ['#dceef6', '#9cc4d6', '#4e7e98'] : ['#ffffff', '#cfe8f2', '#86b8cc'], tier = clamp(s.stage <= 1 ? 1 : s.stage <= 4 ? 2 : 3, 1, 3), low = () => !!G.LOW;
     let t0 = 0, revealed = false, rows = null, key = '', jolt = 0, joltAt = -9, lastHit = {}; const [lc, lg] = A.canvas(360, 240), SL = []; // SL: a canvas for each arm, painted again and again
     G.setMusic('town' + G.world());
-    const go = () => { if (kind === 'fishing') { v.step = 'fish'; G.Run.save(); G.go(G.FishingScene()); } else { v.step = 'fight'; G.Run.save(); G.go(G.BattleScene(kind)); } };
+    const go = () => { if (kind === 'fishing') { v.step = 'fish'; G.Run.save(); G.go(G.FishingScene()); } else { v.step = 'fight'; G.Run.save(); G.go(G.fight(kind)); } };
     // ---- what comes for her ----
     // the kraken's arms: [x from amidships, y from the waterline, length, thickness, which way it works, when it rises, how often it strikes, its phase, in front of the ship?, how long it holds on]
     const ARMS = [[-152, -7, 156, 14, 1, 2.35, 5.6, 1.9, 0, 1.6], [-34, -9, 176, 14, 1, 2.75, 6.8, 3.9, 0, 1.2], [120, -7, 162, 14, -1, 2.55, 6.1, 0.7, 0, 1.7], [-104, 30, 126, 16, 1, 3.05, 6.4, 0.9, 1, 1.5], [92, 27, 136, 17, -1, 3.35, 5.9, 2.6, 1, 1.4]];
@@ -1772,7 +1772,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
         if (last && last.t < 2.2) { const a = Math.min(1, (2.2 - last.t) * 2), r = last.r; c.save(); c.globalAlpha = a; G.txt(c, r.name + '!', cx, FH * z * 0.42 - last.t * 10, r.id === 'boots' || r.id === 'kelp' ? '#c8c0b0' : '#ffe08a', 18, 'center', true, true); G.txt(c, r.desc || '', cx, FH * z * 0.42 + 19 - last.t * 10, '#e8e0f0', G.fitPx(c, r.desc || '', G.W - 24, G.bodyPx('body', 10)), 'center'); c.restore(); }
         if (cast && cast.phase === 'turtle') { const sc = 1 + Math.max(0, 0.3 - cast.t) * 2; c.save(); c.translate(cx, FH * z * 0.3); c.scale(sc, sc); G.txt(c, 'DRAGON TURTLE!', 0, 0, '#ff6a4a', 26, 'center', true, true); c.restore();
           G.txt(c, 'It hauls itself onto the deck. Fight it!', cx, FH * z * 0.3 + 24, '#ffd8a0', G.bodyPx('body', 12), 'center');
-          if (cast.t > 0.8) G.button(c, 'Fight!', G.W - 150, by + 8, 130, 30, '#b0402a', () => { G.go(G.BattleScene('turtle')); }, { size: 14 }); return; }
+          if (cast.t > 0.8) G.button(c, 'Fight!', G.W - 150, by + 8, 130, 30, '#b0402a', () => { G.go(G.fight('turtle')); }, { size: 14 }); return; }
         if (done) G.button(c, 'Make landfall', G.W - 160, by + 8, 140, 30, '#3d8b4a', () => { v.step = 'loot'; v.fought = 'fishing'; v.won = true; RNr.save(); G.go(G.SeaLootScene()); }, { size: 13 });
         else if (!cast) G.button(c, v.casts ? 'Cast again' : 'Cast a line', G.W - 160, by + 8, 140, 30, '#3a7ab0', begin, { size: 13 });
       },

@@ -1202,7 +1202,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       const np = waterPts.length >> 1, dp = midPts || (midPts = inner(6)), nd = dp.length >> 1;
       if (nd) for (let k = 0; k < 14; k++) { const q = ((k * 977) % nd) * 2, bx = dp[q], by = dp[q + 1], ph = (time * 0.55 + k * 0.37) % 1;
         if (ph < 0.8) { const r = 0.6 + ph / 0.8 * 1.8; ctx.fillStyle = '#ff9a2a'; ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe080'; ctx.fillRect(bx - 1, (by - r) | 0, 1, 1); }
-        else { ctx.globalAlpha = (1 - ph) * 5; ctx.strokeStyle = '#ffe080'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(bx, by, 1 + (ph - 0.8) * 14, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
+        else { const r = 1 + (ph - 0.8) * 14; G.Kept.oval(ctx, bx, by, r, r, '#ffe080', (1 - ph) * 5, 1); } }
       for (let k = 0; k < 18; k++) { const q = ((k * 613) % np) * 2, ph = (time * 0.4 + k * 0.29) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = k % 2 ? '#ffcf60' : '#ff7a2a';
         ctx.fillRect((waterPts[q] + Math.sin(time * 2 + k) * 2) | 0, (waterPts[q + 1] - ph * 28) | 0, 1, 1); }
       ctx.globalAlpha = 1;

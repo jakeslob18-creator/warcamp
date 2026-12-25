@@ -2,6 +2,17 @@
 const RN = G.Run;
 G.time = 0;
 G.go = (scene) => { G.fade = { t: 0.25, next: scene }; };
+// a scene that takes a while to set up (a battlefield): it is built once the screen is black, not under the finger. mark: where the run stands meanwhile (js/resume.js)
+// (where the last one took long, G.fightMs, kept for the next visit, the campfire is lit before the work begins)
+G.later = (make, mark, loading) => ({ later: make, mark: () => mark || null, loading }); G.fight = (kind, col) => G.later(() => G.BattleScene(kind, col), { k: 'fight', kind, col }, 'The armies take the field');
+G.sluggish = () => { const t = performance.now(); let x = 0; for (let i = 0; i < 3e6; i++) x += Math.sqrt(i); return performance.now() - t > 16 && x > 0; }; // (the very first fight on a device: a few ms of sums tell a slow one)
+G.fightMs = (() => { let v = null; try { v = localStorage.getItem('warcamp_fight_ms'); } catch (e) { /* not kept */ } return v == null ? null : +v || 0; })();
+// the campfire with a bar under it, while something is got ready: k 0..1, centred on (x, y)
+G.loadView = (c, x, y, k, t, words, size = 76) => {
+  if (G.Emblem) G.Emblem.draw(c, x, y - size * 0.32, size, t); const w = Math.round(size * 1.7), h = 6, X = Math.round(x - w / 2), Y = Math.round(y + size * 0.3), f = Math.round((w - 2) * Math.max(0, Math.min(1, k)));
+  c.fillStyle = '#140c10'; c.fillRect(X - 2, Y - 2, w + 4, h + 4); c.fillStyle = '#7a5214'; c.fillRect(X - 1, Y - 1, w + 2, h + 2); c.fillStyle = '#1e1216'; c.fillRect(X, Y, w, h);
+  if (f > 0) { c.fillStyle = '#c8461a'; c.fillRect(X + 1, Y + 1, f, h - 2); c.fillStyle = '#ff9a30'; c.fillRect(X + 1, Y + 1, f, 2); c.fillStyle = '#fff0a8'; c.fillRect(X + Math.max(1, f), Y + 1, 1, h - 2); }
+  if (words) G.txt(c, words, x, Y + h + 11, '#e8c98a', 11, 'center', true); };
 G.toast = (s, col = '#fff') => { G.toasts = (G.toasts || []).concat([{ s, col, t: 2 }]); };
 G.world = () => Math.min(3, Math.floor(((RN.s && RN.s.stage) || 0) / 3) + 1);
 G.setMusic = (name) => { try { G.Music && G.Music.setTrack(name); } catch (e) {} };
@@ -757,7 +768,7 @@ G.TitleScene = () => {
       G.drawLogo(c, G.W / 2, y - 6, { w: 484, t });
       G.txt(c, 'Claim the land, card by card', G.W / 2, y + 50, '#f0e4c8', 14, 'center');
       const drop = () => { const d = RN.peek(); if (d && G.Records) G.Records.close(d, d.at && d.at.k === 'over' ? 'lost' : 'left', RN.slot); }; // (a run given up still counts for the save's records)
-      const has = RN.hasSave(), startNew = () => { confirmNew = false; drop(); RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.BattleScene('tutorial')); } })); }; // saved from the starter pack on: quitting in the opening battle keeps the run
+      const has = RN.hasSave(), startNew = () => { confirmNew = false; drop(); RN.fresh(); RN.clear(); G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.fight('tutorial')); } })); }; // saved from the starter pack on: quitting in the opening battle keeps the run
       if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice
         const info = RN.saveInfo(), PW = 340, PH = 142, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2);
         c.fillStyle = 'rgba(6,3,8,0.72)'; c.fillRect(0, 0, G.W, G.H); G.hit(0, 0, G.W, G.H, { click: () => {} }); // (eats clicks behind the panel)
@@ -766,7 +777,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.103', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.104', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -779,18 +790,18 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.103', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.104', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
 G.resume = () => {
   if (RN.s.voyage && G.Sea && G.Sea.resume) { G.Sea.resume(); return; } // mid-crossing between levels (js/sea.js)
   const s = RN.s, n = s.map && s.map.nodes ? s.map.nodes.find((q) => q.id === s.node) : null;
-  if (s.opening || !s.map) { G.go(G.BattleScene('tutorial')); return; } // quit during the opening battle: fight it again
-  if (n && s.inBattle === n.id) { G.go(G.BattleScene(n.type, n.col)); return; } // a battle in progress starts over
+  if (s.opening || !s.map) { G.go(G.fight('tutorial')); return; } // quit during the opening battle: fight it again
+  if (n && s.inBattle === n.id) { G.go(G.fight(n.type, n.col)); return; } // a battle in progress starts over
   if (n && n.type === 'boss') { // standing on the boss node: it was either beaten (go on to stage clear) or never finished (fight it)
     if (s.bossCleared) { G.go(G.StageClearScene()); return; }
-    if (!RN.nextNodes().length) { G.go(G.BattleScene('boss', n.col)); return; }
+    if (!RN.nextNodes().length) { G.go(G.fight('boss', n.col)); return; }
   }
   if (s.resumeShop && s.shop) G.go(G.ShopScene()); else G.go(G.MapScene());
 };
@@ -804,7 +815,7 @@ G.packCards = (n) => { // how large the n cards of a pack are shown, and the air
   const gap = n > 5 ? 8 : 12 + Math.max(0, Math.min(10, (G.W - 640) / 20)), fit = Math.floor((G.W - 24 - (n - 1) * gap) / n), base = 92 + Math.max(0, G.H - 360) * 0.25, K2 = 1 + ((G.CARD_K || 1) - 1) * 0.6;
   const cwB = Math.min(base, fit), cw = Math.min(Math.round(base * K2), fit); return { gap, cw, ch: Math.round(cw * 1.39), chB: Math.round(cwB * 1.39) }; };
 G.PackScene = (kind, cards, o = {}) => {
-  G.townMusic();
+  G.townMusic(); if (kind === 'unit' && G.Easel) G.Easel.cards(cards.concat(RN.s ? RN.s.hand : [])); // (their figures: js/easel.js)
   let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false, packPopped = false, popS = -1, burst = false, lastHS = null; // (popS: seconds the cut strip has been flying)
   // From the top: the title, the row of cards (RY: its top), under the chosen one its Take, then what it does, its flavor line, and Skip at the foot, in the middle, over your hand's box.
   // Nothing of it ever moves: the cards are as large as leaves the words their room (WORDS px)
@@ -959,6 +970,7 @@ G.PackScene = (kind, cards, o = {}) => {
 G.MapScene = (o = {}) => {
   const peek = !!o.peek; let sel = null; // (sel: the node picked in the planning view)
   if (!peek) { RN.s.resumeShop = false; RN.save(); G.townMusic(); }
+  if (!peek && G.Easel && G.Easel.on) G.Eight.cards(RN.s.hand); // (your units' pictures for the next fight: the second painter has the time now)
   const B = G.BIOMES[RN.s.stage], nodes = RN.s.map.nodes, next = new Set(RN.nextNodes().map((n) => n.id));
   const skin = !!(G.Skin && G.Skin.mapBackdrop); // (the roomier layout: margins for the war table round the vellum)
   // the board grows with the screen (66 px of scenery each side). Above it a row of wooden plaques (stage, money/team;
@@ -1034,7 +1046,7 @@ G.MapScene = (o = {}) => {
   const enter = (n) => { if (G.fade && G.fade.next) return; // (already on the way)
     const fight = n.type === 'battle' || n.type === 'elite' || n.type === 'boss' || n.type === 'tame';
     RN.s.node = n.id; if (!RN.s.visited.includes(n.id)) RN.s.visited.push(n.id); RN.s.inBattle = fight ? n.id : null; RN.save(); G.Sfx.play('place');
-    if (n.type === 'battle' || n.type === 'elite' || n.type === 'boss' || n.type === 'tame') G.go(G.BattleScene(n.type, n.col));
+    if (n.type === 'battle' || n.type === 'elite' || n.type === 'boss' || n.type === 'tame') G.go(G.fight(n.type, n.col));
     else if ((n.type === 'trove' || n.type === 'chest') && G.TreasureScene) G.go(G.TreasureScene(n)); // js/treasure.js
     else if (n.type === 'shop' || n.type === 'special') { RN.newShop(true); RN.s.afterShop = 'map'; G.go(G.ShopScene()); }
     else if (G.startEvent) G.startEvent(); else G.go(G.EventScene()); // '?': a registered event (js/events.js), incl. ambushes and mimic chests (js/ambush.js)
@@ -1244,23 +1256,29 @@ G.boot = () => {
   // A screen may name what it is about to show for the first time (ready(c): a list of jobs that each draw something, or have it made). They run
   // while the screen is black between two scenes, a few to a frame: a card's frame or a creature's portrait is painted then, not in the middle of
   // the animation it first appears in. What was made before costs next to nothing, so the black lasts longer only where there is something to make
-  const making = (c) => { const F = G.fade, now = performance.now(); if (!F.jobs) { F.at = now; F.jobs = []; safe(c, () => { F.jobs = F.next.ready ? F.next.ready(c) || [] : []; }); if (!F.jobs.length) return false; }
-    if (G.fsSettling && G.fsSettling() && now - F.at < 600) { F.jobs = F.next.ready(c) || []; return true; } // (the first tap also asks for the whole screen: everything is sized for what comes of that)
-    if (!F.jobs.length || now - F.at > 1500) return false;
-    do { const job = F.jobs.shift(); safe(c, () => job(c)); } while (F.jobs.length && performance.now() - now < 16); return true; };
+  // A job with a weight (job.w) that returns true is not done yet and goes on in the next frame (job.k: how far it is, 0..1; job.w: how much of the bar it is, else 1). Where all this takes longer than a third of a second
+  // the campfire is lit in the dark with a bar under it, and once it burns it stays for a moment: it never just flashes by
+  const LIT = 330, STAY = 400; const making = (c) => { const F = G.fade, now = performance.now(); if (F.at == null) { F.at = F.t0 = now; F.k = F.full = 0; if (F.next.later) { F.k0 = 0.3; if (G.fightMs == null ? G.LOW || G.sluggish() : G.fightMs > 400) F.lit = now; return true; } } // (the black is on the screen first)
+    if (F.next.later) { if (F.lit != null && now - F.lit < 130) return true; let sc = null; try { sc = F.next.later(); } catch (e) { G.fade = null; setTimeout(() => { throw e; }); return false; } if (G.fade !== F) return true; F.next = sc; F.at = performance.now(); G.fightMs = Math.max(F.at - now, (G.fightMs || 0) * 0.6); try { localStorage.setItem('warcamp_fight_ms', Math.round(G.fightMs)); } catch (e) { /* not kept */ } if (G.arrived) G.arrived(sc); if (F.lit == null && F.at - now > 500) F.lit = F.at; /* (slower than thought: the first look at the field will take its time as well) */ return true; }
+    if (!F.jobs) { F.jobs = []; safe(c, () => { F.jobs = F.next.ready ? F.next.ready(c) || [] : []; }); F.all = F.jobs.reduce((a, j) => a + (j.w || 1), 0); if (!F.jobs.length) return false; }
+    if (G.fsSettling && G.fsSettling() && now - F.at < 600) { F.jobs = F.next.ready(c) || []; F.all = F.jobs.reduce((a, j) => a + (j.w || 1), 0); return true; } // (the first tap also asks for the whole screen: everything is sized for what comes of that)
+    if (!F.jobs.length || now - F.at > 2500) { F.jobs = []; return F.lit != null && (now - F.lit < STAY || !F.full++); } // (never longer than that; the bar is seen full before it goes)
+    do { const job = F.jobs[0]; let more = false; safe(c, () => { more = job(c) === true && !!job.w; }); if (more) break; F.jobs.shift(); } while (F.jobs.length && performance.now() - now < 16);
+    const left = F.jobs.reduce((a, j, i) => a + (j.w || 1) * (i ? 1 : 1 - (j.k || 0)), 0), done = F.all - left, e = performance.now() - F.at; F.k = Math.max(F.k, F.all ? done / F.all : 1); if (F.lit == null && performance.now() - F.t0 > LIT * 0.6 && left > 0 && (e / Math.max(0.3, done)) * left > LIT * 0.6) F.lit = performance.now(); return true; };
+  const dark = (c) => { c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.fillStyle = 'rgb(8,4,10)'; c.fillRect(0, 0, G.W, G.H); const F = G.fade; if (F && F.lit != null) { const a = Math.min(1, (performance.now() - F.lit) / 110); c.globalAlpha = a; const k0 = F.k0 || 0; G.loadView(c, G.W / 2, G.H / 2, F.jobs ? k0 + (1 - k0) * (F.jobs.length ? F.k : 1) : k0 * a * 0.5, G.time, F.next && F.next.loading); c.globalAlpha = 1; } safe(c, () => G.drawBleed(c)); };
   const frame = (now) => {
     requestAnimationFrame(frame); const w0 = performance.now(), gap = now - last;
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; G.time += dt; G.dt = dt; // (never negative: the first frame's timestamp can predate boot on a busy machine)
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; G.time += dt; G.dt = dt; G.frameNo = (G.frameNo | 0) + 1; // (never negative: the first frame's timestamp can predate boot on a busy machine)
     G.refit(); // catches system bars / browser chrome appearing or hiding without a resize event
     const c = G.ctx; c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.imageSmoothingEnabled = false;
     G.input.topHit = G.findHit ? G.findHit() : null; G.input.hits = []; // (topHit: what the pointer was on as the last frame was drawn)
     if (G.moneyShown != null && RN.s) { G.moneyShown += (RN.s.money - G.moneyShown) * Math.min(1, dt * 8); if (Math.abs(G.moneyShown - RN.s.money) < 0.5) G.moneyShown = RN.s.money; }
     else if (RN.s) G.moneyShown = RN.s.money;
-    if (G.fade && G.fade.next && G.fade.t - dt <= 0 && making(c)) { G.input.hits = []; G.fade.t = 0; c.setTransform(G.S, 0, 0, G.S, G.OX || 0, G.OY || 0); c.fillStyle = 'rgb(8,4,10)'; c.fillRect(0, 0, G.W, G.H); safe(c, () => G.drawBleed(c)); return; }
+    if (G.fade && G.fade.next && G.fade.t - dt <= 0 && making(c)) { G.input.hits = []; if (G.fade) G.fade.t = 0; dark(c); return; }
     if (G.runTrack) G.runTrack(dt); // run time and gold earned, for the end-of-run review (js/runend.js)
     safe(c, () => { if (G.scene.update && !G.overlay && !(G.popup && G.popup.hold)) G.scene.update(dt); });
     c.fillStyle = '#0c070e'; c.fillRect(0, 0, G.W, G.H); // clean slate every frame (sizes can change)
-    safe(c, () => G.scene.draw(c, G.time)); safe(c, () => G.bandButton(c));
+    if (!(G.overlay && G.overlay.covers)) safe(c, () => G.scene.draw(c, G.time)); safe(c, () => G.bandButton(c)); // (covers: it fills the whole screen, the encyclopedia: nobody sees the scene behind it, so it isn't drawn)
     safe(c, () => {
     if (G.popup && !(G.popup.over && G.overlay)) drawPopup(c, G.time);
     if (G.overlay) { G.overlay.draw(c, G.time); if (G.popup && G.popup.over) drawPopup(c, G.time); /* (opened from the overlay: the encyclopedia's team bonuses) */ if (G.overlay && G.overlay.tips) { updateTip(dt); drawTip(c, G.time); } else { G.tip.info = null; G.tip.sticky = null; } } // (an overlay can take part in hover / hold details: the sandbox's unit picker)

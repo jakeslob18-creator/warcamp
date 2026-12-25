@@ -65,7 +65,7 @@
   function page(onBack) {
     let bd = 0, at = 0, run = null; const cards = new Map(), cardOf = (u, tag) => { const k = tag + u.id + u.tier; if (!cards.has(k)) cards.set(k, { id: u.id, kind: 'unit', tier: u.tier, uid: 'rec_' + k }); return cards.get(k); };
     const o = { tips: true, back() { onBack(); },
-      draw(c, t) {
+      covers: true, draw(c, t) {
         const W = G.W, H = G.H, k = Math.max(0.94, Math.min(1.45, Math.min(W / 720, H / 360))), b = R.read(), now = (at !== RN.slot && (at = RN.slot, run = RN.peek())), live = run && !run.closed && run.stats && run.stats.battles ? run : null;
         c.fillStyle = '#18111c'; c.fillRect(-400, -400, W + 800, H + 800); if (G.Skin && G.Skin.shopBackdrop && bd++ > 0) { c.save(); c.globalAlpha = 0.18; G.Skin.shopBackdrop(c, t, true); c.restore(); }
         G.hit(-400, -400, W + 800, H + 800, { click: () => {} });

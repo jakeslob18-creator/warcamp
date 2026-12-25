@@ -105,7 +105,7 @@
       else if (b.out === 'relic') { s.relics.push(b.relic); if (RN.gotRelic) RN.gotRelic(b.relic); G.Sfx.play('relic'); } };
     const openIt = () => { if (b.phase !== 'closed') return; b.phase = 'open'; openT = 0; if (b.out !== 'gobs' && b.out !== 'card') pay(); RN.save(); G.Sfx.play(b.out === 'gobs' ? 'squeak' : 'pack'); };
     const done = () => { b.phase = 'done'; RN.save(); G.go(G.MapScene()); };
-    const fight = () => { b.phase = 'fight'; RN.save(); G.Sfx.play('roar'); G.go(G.BattleScene('bush', colOf())); };
+    const fight = () => { b.phase = 'fight'; RN.save(); G.Sfx.play('roar'); G.go(G.fight('bush', colOf())); };
     const full = () => b.out === 'card' && !b.taken && !['ok', 'merge'].includes(RN.canAdd(b.card));
     const sc = mkScene({ top: '#141e14', bot: '#060a06', tick: (dt) => { openT += dt; }, body(c, t) {
       const L = frame(c, 'The Rustling Bush', '#9ad86a', true);
@@ -159,7 +159,7 @@
   G.BUSH_LOSS = 'Routed by two naked goblins. The bards will be singing about this one for years.';
   // Main Menu -> Continue: back to the bush (opened or not), or back into the fight
   { const resume0 = G.resume; G.resume = () => { const s = RN.s, b = s && !s.voyage ? here() : null;
-      if (b && b.phase === 'fight') { G.go(G.BattleScene('bush', colOf())); return; }
+      if (b && b.phase === 'fight') { G.go(G.fight('bush', colOf())); return; }
       if (b && (b.phase === 'closed' || b.phase === 'open')) { G.go(bushScene()); return; }
       resume0(); }; }
 })();

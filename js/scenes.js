@@ -67,7 +67,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     const old = new Map(); for (const u of A.units) old.set(at(u), u); seen.clear();
     for (const u of Bn.units) { const o = old.get(at(u)); if (!o || o.x !== u.x || o.y !== u.y) continue; for (const f of ['_wsd', '_wp', '_ropes']) if (o[f] != null) u[f] = o[f]; } };
   const MUL = () => (RN.has('whetstone') ? 1.15 : RN.has('roughstone') ? 1.07 : 1), boon = !keep && G.nextBoon ? G.nextBoon() : null;
-  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: MUL(), tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE, open: kind === 'ambush' || kind === 'tame' }); /* (open: no camp of ours on this field) */ if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); if (G.Eight) G.Eight.prewarm(B.units); B.boon = boon; };
+  const build = () => { const prev = B; B = G.Battle({ biome: s.stage, seed, allies: placed, enemies, atkMul: MUL(), tutorial: kind === 'tutorial', fortress: kind === 'elite', w: FW, h: FH, ship: SEAK, scene: SCENE, open: kind === 'ambush' || kind === 'tame' }); /* (open: no camp of ours on this field) */ if (AMB) AMB.hide(B); if (SEAK) G.Sea.setup(B, SEAK); if (prev) keepPose(prev, B); else if (G.Eight) G.Eight.fresh(); if (G.Eight) { G.Eight.prewarm(B.units); if (!prev && phase === 'deploy') G.Eight.cards(s.hand); } B.boon = boon; };
   // a card still in the box before the fight: what it would have beside the units that stand on the field now (their species and class bonuses count it in, your relics,
   // the Elder's crown). One info object per card, so its details stay put; worked out anew only when the team on the field changes
   const plans = { key: '', m: new Map() }, planInfo = new Map();
@@ -80,6 +80,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   let sidN = 0; const statusInfo = new Map(); // one info object per unit + icon, so a hovered status tip stays put while its numbers tick
   const liveInfo = new Map(); // viewing the field: one info object per unit, carrying the unit itself (its current HP)
   build();
+  const figs = G.Easel ? G.Easel.cards(s.hand) : null; // (js/easel.js)
   const cost = () => placed.reduce((a, p) => a + RN.costIn(p.card), 0);
   const slid = new WeakMap(); // (where each card of the box was last drawn: they slide together when one leaves)
   const inHand = () => s.hand.filter((c) => !placed.some((p) => p.card === c));
@@ -262,6 +263,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
 
   return {
     noEvolve: true, mark, onBack() { if (phase === 'fight' && !res) paused = true; }, // (back from the main menu: the fight waits, paused)
+    loading: 'The armies take the field', ready() { return (figs ? figs() : []).concat((c) => { this.draw(c, G.time); }).concat(G.Eight && G.Eight.load ? G.Eight.load(1200) : []); }, // (all that is made as it is first drawn, and the first pictures of both armies, while the screen is still black: js/ui.js making())
     update(dt) {
       if (phase === 'deploy') { if (TURN.length && !TURN.told) { TURN.told = true; G.Traitor.reveal(TURN); } B.update(dt); return; }
       if (!paused || res) { if (speed < 1) B.update(Math.min(dt, 1 / 30) * speed); else for (let i = 0; i < speed; i++) B.update(Math.min(dt, 1 / 30)); } // ½× runs one slowed step; paused: nothing moves
@@ -1026,8 +1028,9 @@ G.ShopScene = (opts = {}) => {
   const onSell = (card) => { if (G.scene !== me || peek) return; say('sell', { name: nameOf(card) }); }; // from the hand strip's Sell (ui.js)
   if (G.ShopBack) G.ShopBack.prep(layout(), s.stage, elite); // (painted in slices while the last scene fades)
   G.onSell = onSell; say(mad() ? 'madGreet' : opts.back === 'pack' ? 'packBack' : 'greet', { delay: 0.5 });
+  const figs = G.Easel ? G.Easel.cards(shop.slots.map((o) => !o.sold && o.card).concat(s.hand)) : null;
   const me = {
-    ready() { const L = layout(); return (sh().packs || []).filter((p) => !p.sold).map((p) => (c) => { c.save(); G.PackArt.rush = true; try { G.drawPack(c, p.kind, 0, 0, L.cw, L.ch, 0, { jumbo: p.jumbo || elite, elite }); } finally { G.PackArt.rush = false; c.restore(); } }); }, // (the packs' faces, painted while the screen is black)
+    ready() { const L = layout(); return (figs ? figs() : []).concat((sh().packs || []).filter((p) => !p.sold).map((p) => (c) => { c.save(); G.PackArt.rush = true; try { G.drawPack(c, p.kind, 0, 0, L.cw, L.ch, 0, { jumbo: p.jumbo || elite, elite }); } finally { G.PackArt.rush = false; c.restore(); } }), (c) => { if (!peek) this.draw(c, G.time); }); }, // (the figures on the cards, the packs' faces, and all that is made as it is first drawn, painted while the screen is black: js/ui.js making())
     relWin: () => ({ y: rel.y, max: rel.max, box: rel.box.slice() }),
     wheel(dy, x, y) { if (peek) { if (peek.wheel) peek.wheel(dy, x, y); return; } if (G.over(...rel.box)) rel.y = Math.max(0, Math.min(rel.max, rel.y + dy * 0.25)); },
     talkNow: () => talk && { cat: talk.cat, text: talk.text }, // (read-only, for the test scripts)

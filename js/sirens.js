@@ -110,7 +110,7 @@
     const hold = () => { if (out) return; const lucky = SEA.forceSong ? SEA.forceSong === 'resisted' : hash((v.seed | 0) ^ 0x51e5) < p; out = v.step = lucky ? 'resisted' : 'lured';
       if (lucky) { if (has()) { v.gave = { gold: 16 + Math.round(2.4 * s.stage) }; s.money += v.gave.gold; } else { v.gave = { relic: RELIC }; s.relics.push(RELIC); if (RN.gotRelic) RN.gotRelic(RELIC); } }
       RN.save(); ot = 0; if (lucky) { Song.stop(0.25); G.Sfx.play('snap'); } else { Song.stop(2.6); G.Sfx.play('creak'); } };
-    const on = () => { if (busy) return; busy = true; if (out === 'lured') { v.step = 'fight'; RN.save(); G.go(G.BattleScene('sirens')); } else SEA.arrive(); };
+    const on = () => { if (busy) return; busy = true; if (out === 'lured') { v.step = 'fight'; RN.save(); G.go(G.fight('sirens')); } else SEA.arrive(); };
     const CL = [0, 1, 2, 3, 4].map((i) => { const f = i < 3; return [i + 40, f ? 80 + i * 30 : 150 + (i % 3) * 40, f ? G.Hy.mix(mood.cloud, mood.sky[1], 0.45) : mood.cloud, f ? G.Hy.mix(mood.lit, mood.sky[1], 0.4) : mood.lit]; });
     const sea = (w, h) => { const k9 = w + '|' + h + '|' + G.LOW; if (key !== k9) { if (key) for (const q of [...R.KEEP.keys()]) if (/^(sky|strip)/.test(q)) R.KEEP.delete(q); key = k9; rows = R.swell(h, Math.round(h * 0.42), mood, 1, Math.round(h * 0.72) + 3); } return rows; };
     const rocks = () => crags('rocks', RW, RH, STAND, pal, mos), near = () => crags('near', 150, 46, [[36, 30, 24, 0.7, 0.8, 0], [78, 30, 44, 0.2, 0.4, 0.06], [116, 30, 28, 0.8, 0.9, 0]], pal, mos);

@@ -44,7 +44,7 @@ G.Spar = (() => {
       const allies = [{ card: card(id, tier, 'cxp_' + id), x: cx - gap / 2, y: cy }], friend = def.cls === 'support' ? FRIENDS[def.race] || 'footmen' : null;
       if (friend && friend !== id) allies.push({ card: card(friend, 1, 'cxp_f'), x: cx - gap / 2 + 24, y: cy + 14 });
       const enemies = band.map((i, k) => ({ card: card(i, k === 2 ? 1 : ft, 'spar' + k), x: cx + gap / 2 + (k === 1 ? 34 : k === 2 ? 22 : 0), y: cy + (k === 1 ? -14 : k === 2 ? 16 : 4) }));
-      B = G.Battle({ biome, seed: 7 + round, allies, enemies, relics: [], spar: true, terrain: T, w: FW, h: FH });
+      B = G.Battle({ biome, seed: 7 + round, allies, enemies, relics: [], spar: true, terrain: T, w: FW, h: FH }); if (G.Easel && G.Easel.on) G.Eight.prewarm(B.units); // (this round's rivals: painted ahead by the second painter)
       own = B.units.filter((u) => u.team === 0 && u.card.id === id); const foes = B.units.filter((u) => u.team === 1), pals = B.units.filter((u) => u.team === 0 && !own.includes(u));
       const hits = Math.max(0.8, sum(own, (u) => u.atk / u.aspd) + sum(pals, (u) => u.atk / u.aspd)), stands = sum(own, (u) => u.hp) + sum(pals, (u) => u.hp);
       const kh = clamp(hits * (own.length > 2 ? 5 : 6.5) / Math.max(1, sum(foes, (u) => u.hp)), 0.5, 14), ka = clamp(stands * 0.05 / Math.max(0.1, sum(foes, (u) => u.atk / u.aspd)), 0.15, 6);

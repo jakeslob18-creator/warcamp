@@ -525,8 +525,14 @@ G.Art = (() => {
     const pad = padOf(key, tier);
     return !pad ? (pose) => keep(unitDo(() => gen0(pose)), pose) : (pose) => { const prev = PADNOW; PADNOW = { p: pad, w: -1, h: -1 }; let f; try { f = unitDo(() => gen0(pose)); } finally { PADNOW = prev; } return keep(padShift(f), pose); };
   }
+  // A picture that is painted the first time anything of it is looked at; what it is a picture of (_src) is known at once. Units js/eight.js paints from the side as well
+  // hardly ever show the pictures of their set or of their side rig's stride: painting them all as the unit came onto the field froze the game for a moment.
+  // (_id: which of js/eight.js's pictures it would be; base: the standing picture: what hangs from it, ropes and chimneys, hangs from all of them or from none)
+  function later(key, tier, pose, make, id, base) { const t = {}; let done = false; Object.defineProperty(t, '_src', { value: { key, tier, pose: Object.assign({}, pose) }, enumerable: false, writable: true, configurable: true }); if (id) Object.defineProperty(t, '_id', { value: id, enumerable: false, configurable: true });
+    const fill = () => { done = true; const f = make(); if (!f) return; for (const k of Reflect.ownKeys(f)) if (k !== '_src' && !Object.prototype.hasOwnProperty.call(t, k)) Object.defineProperty(t, k, Object.assign(Object.getOwnPropertyDescriptor(f, k), { configurable: true })); };
+    return new Proxy(t, { get(q, k) { if (!done && !(k in q) && typeof k === 'string') { if ((k === 'ropes' || k === 'stacks') && base && !base()[k]) return undefined; fill(); } return q[k]; }, has(q, k) { if (!done && !(k in q)) fill(); return k in q; }, ownKeys(q) { if (!done) fill(); return Reflect.ownKeys(q); }, getOwnPropertyDescriptor(q, k) { if (!done && !Object.prototype.hasOwnProperty.call(q, k)) fill(); return Object.getOwnPropertyDescriptor(q, k); } }); }
   const pcache = {};
-  const meas = {}; function measure(key, tier) { const ck = key + '|' + tier; if (meas[ck]) return meas[ck]; const g = makeGen(key, tier, true), s = meas[ck] = { tier }; Object.defineProperty(s, '_gen', { value: g, enumerable: false }); s.walk = [g({ walk: 0 })]; return s; }
+  const meas = {}; function measure(key, tier) { const ck = key + '|' + tier; if (meas[ck]) return meas[ck]; const g = makeGen(key, tier, true), s = meas[ck] = { tier }; Object.defineProperty(s, '_gen', { value: g, enumerable: false }); s.walk = [OWN[key] ? later(key, tier, { walk: 0 }, () => g({ walk: 0 })) : g({ walk: 0 })]; return s; }
   const ownSide = (key, fn) => { OWN[key] = fn; for (const C of [cache, pcache]) for (const k in C) if (k.startsWith(key + '|')) delete C[k]; };
   function sprite(key, tier = 1) {
     tier = Math.max(1, Math.min(3, tier | 0 || 1));
@@ -534,8 +540,8 @@ G.Art = (() => {
     if (cache[ck]) return cache[ck];
     const set = { tier };
     const reg = REG[key]; if (reg && (reg.opts.live || reg.opts.limp)) { set.live = reg.opts.live; set.limp = reg.opts.limp; } // live(u, time, set): a unit that picks its own frame moment by moment (the hydra; G.unitFrame); limp(set): the frame its body falls from (js/ragdoll.js pick)
-    const gen0 = makeGen(key, tier), gen = (pose) => withLayers(() => gen0(pose));
-    set.walk = [0, 1, 2, 3].map((w) => gen({ walk: w }));
+    const gen0 = makeGen(key, tier), now = (pose) => withLayers(() => gen0(pose)), idOf = OWN[key] && OWN[key].id, gen = idOf ? (pose) => later(key, tier, pose, () => now(pose), idOf(pose, tier, key), () => set.walk[0]) : now;
+    set.walk = [0, 1, 2, 3].map((w) => (w ? gen : now)({ walk: w }));
     set.atk = [gen({ atk: 1 }), gen({ atk: 2 })];
     // extra attack animations (e.g. a dragon's claw swipe and tail lash): opts.atkVars names them, the generator reads pose.atkVar
     if (reg && reg.opts.atkVars) { set.atkV = {}; for (const v of reg.opts.atkVars) set.atkV[v] = [gen({ atk: 1, atkVar: v }), gen({ atk: 2, atkVar: v })]; }
@@ -931,6 +937,8 @@ G.Art = (() => {
     if (cache[ck]) return cache[ck].walk[0];
     return pcache[ck] || (pcache[ck] = makeGen(key, tier)({ walk: 0 }));
   }
+  // (js/easel.js: is that portrait there, and here is one painted elsewhere)
+  const hasPortrait = (key, tier) => { const ck = key + '|' + tier; return !!(pcache[ck] || (cache[ck] && !(REG[key] && REG[key].opts.portrait))); }, givePortrait = (key, tier, f) => { pcache[key + '|' + tier] = f; };
   const flush = () => { for (const k in cache) delete cache[k]; for (const k in pcache) delete pcache[k]; }; // drop every built set (tests: after changing G.SPRITE_PAD)
   // the empty-handed swing (a unit whose thrown weapon is stuck in someone fights on with its fists), made the first time
   // it's needed; null if this rig draws its weapon whatever the pose says (then its armed swing is used)
@@ -939,7 +947,12 @@ G.Art = (() => {
     let r = null; try { if (set._gen) { const a = [set._gen({ atk: 1, unarmed: true }), set._gen({ atk: 2, unarmed: true })]; if (a[0] && a[1] && a[0] !== set.atk[0]) r = a; } } catch (e) { r = null; }
     Object.defineProperty(set, '_ua', { value: r, writable: true, enumerable: false }); return r;
   }
-  return { sprite, portrait, register, unitDo, plain: shade0, measure, ownSide, owns: (key) => !!OWN[key], REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC, flush, unarmedAtk, part, partsFrom, record, recording: () => !!(REC && REC.force) };
+  // Canvases used over again. A new one costs fifteen times what writing on an old one does (its memory has to be found, and sooner or later cleared away), and a large fight wanted some fifteen a frame.
+  // take(w, h): one at least that large (in steps of 16), with whatever was on it last; give(c): nobody needs this one any more
+  // stock(w, h): have one more of that size ready, as long as there are not many
+  const SPARE = new Map(), DOT = typeof ImageData === 'undefined' ? null : new ImageData(1, 1); let spareArea = 0; const spare = { stock(w, h) { if (spareArea > 2.5e6 * G.Mem.k) return; const [c, g] = canvas(Math.ceil(w / 16) * 16, Math.ceil(h / 16) * 16); g.putImageData(DOT, 0, 0); spare.give(c); }, made: 0, again: 0, take(w, h) { const W = Math.ceil(w / 16) * 16, H = Math.ceil(h / 16) * 16, L = SPARE.get(W * 8192 + H); if (L && L.length) { spareArea -= W * H; spare.again++; return L.pop(); } spare.made++; return canvas(W, H); },
+    give(c) { const W = c.width, H = c.height, k = W * 8192 + H; if (W % 16 || H % 16 || spareArea + W * H > 5e6 * G.Mem.k) return; spareArea += W * H; let L = SPARE.get(k); if (!L) SPARE.set(k, (L = [])); L.push([c, c.getContext('2d')]); } }; G.Mem.add(() => { SPARE.clear(); spareArea = 0; });
+  return { spare, sprite, portrait, hasPortrait, givePortrait, register, unitDo, plain: shade0, measure, ownSide, owns: (key) => !!OWN[key], REG, tree, decor, icon, shade, hex, rng, finish, canvas, pen, veins, SPEC, flush, unarmedAtk, part, partsFrom, record, recording: () => !!(REC && REC.force) };
 })();
 // canvas padding per sprite key, [left, top, right, bottom] in sprite pixels, or one entry per tier (null: none). Each is the
 // most any frame of that set (walk, attack, throw, fly, every variant) reaches past its old canvas, plus a pixel for the

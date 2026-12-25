@@ -1015,15 +1015,15 @@ G.Ragdoll = (() => {
     const x0 = Math.floor(b[0]) - 4, y0 = Math.floor(b[1]) - 4, w = Math.ceil(b[2]) - x0 + 5, h = Math.ceil(b[3]) - y0 + 5;
     if (!(w > 0 && h > 0) || w > 2000 || h > 2000 || (!keep && w * h > 160000)) return null; // pieces flung far apart: drawn directly
     let cv = keep ? null : R._oc;
-    if (!cv || cv.width < w || cv.height < h) { cv = document.createElement('canvas'); cv.width = keep ? w : Math.max(w, R._oc ? R._oc.width : 0); cv.height = keep ? h : Math.max(h, R._oc ? R._oc.height : 0); if (!keep) R._oc = cv; }
+    if (!cv || cv.width < w || cv.height < h) { if (keep) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; } else { const o = R._oc; cv = R._oc = G.Art.spare.take(Math.max(w, o ? o.width : 0), Math.max(h, o ? o.height : 0))[0]; if (o) G.Art.spare.give(o); } } // (a used one)
     const g = cv.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.imageSmoothingEnabled = false; g.translate(-x0, -y0);
     drawStuck(g, R, 0); drawParts(g, R, R.src);
     if (o && o.darken > 0) { const tc = R.mat === 'flesh' ? '#280606' : '#0a080c'; g.globalAlpha = o.darken; drawParts(g, R, G.tintOf(R.src, tc)); g.globalAlpha = 1; }
     if (o && o.white > 0) { g.globalAlpha = o.white; drawParts(g, R, G.whiteOf(R.f.c)); g.globalAlpha = 1; }
     drawStuck(g, R, 1);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const im = g.getImageData(0, 0, w, h), d = im.data; let soft = false;
-    for (let i = 3; i < d.length; i += 4) { const a = d[i]; if (a > 0 && a < 255) { d[i] = a >= 96 ? 255 : 0; soft = true; } }
+    const im = g.getImageData(0, 0, w, h), d = new Uint32Array(im.data.buffer); let soft = false;
+    for (let i = 0; i < d.length; i++) { const a = d[i] >>> 24; if (a > 0 && a < 255) { d[i] = a >= 96 ? d[i] | 0xff000000 : d[i] & 0xffffff; soft = true; } }
     if (soft) g.putImageData(im, 0, 0);
     return { c: cv, ox: x0, oy: y0, w, h };
   }
@@ -1039,7 +1039,7 @@ G.Ragdoll = (() => {
     c.restore();
   }
   // the final pose, baked into a ground decal { c, ox, oy } (local space, facing right; the decal layer mirrors it)
-  function bake(R) { const k = compose(R, null, true); R._oc = R._ok = null; return k ? { c: k.c, ox: k.ox, oy: k.oy } : null; }
+  function bake(R) { const k = compose(R, null, true); if (R._oc) G.Art.spare.give(R._oc); R._oc = R._ok = null; return k ? { c: k.c, ox: k.ox, oy: k.oy } : null; }
   // for tests: every contact point in body space, and how far each joint is bent from its rest pose
   function points(R) { const out = []; R.rig.parts.forEach((p, k) => { if (!p.n) return; const c = Math.cos(R.A[k]), s = Math.sin(R.A[k]); for (let i = 0; i < p.hull.length; i += 2) out.push([R.X[k] + p.hull[i] * c - p.hull[i + 1] * s, R.Z[k] + p.hull[i] * s + p.hull[i + 1] * c, k]); }); return out; }
   function bends(R) { return R.J.map((j) => ({ role: j.role, rel: R.A[j.b] - R.A[j.a], lo: j.lo, hi: j.hi })); }

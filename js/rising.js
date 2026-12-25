@@ -54,9 +54,9 @@ G.Rising = (() => {
   const queue = (B, fn) => { if (!busy(B)) timed(() => fn(0)); else (B._rzQ || (B._rzQ = [])).push([fn, B.time]); };
   const seenKit = new Set(); if (G.Mem && G.Mem.add) G.Mem.add(() => seenKit.clear());
   function ahead(B) { for (const u of B.units) { if (!u.alive || !u.undeadRise || u.risen || !u._e8s || u.def.id === 'lich') continue; const src = u.spr.walk[0]._src, key = src && src.key + src.tier + (u._e8n || 'e'); if (!key || seenKit.has(key)) continue; seenKit.add(key); const bd = kindOf(u.def) === 'parts' ? 'biped' : G.bodyOf(u.def, u.spr); if (bd !== 'biped') continue; try { const f = plain(u, { f: null }); if (f) G.Ragdoll.rig(f, 'biped'); } catch (e) { oops('ahead', e); } return; } } // (the Undead's trait: they will fall. One kind, one way, now and then)
-  const copy = (c) => { const [d, g] = G.Art.canvas(c.width, c.height); g.drawImage(c, 0, 0); return d; };
+  const copy = (c, v) => { const [d, g] = G.Art.canvas(v && v.own ? v.w : c.width, v && v.own ? v.h : c.height); g.drawImage(c, 0, 0); return d; };
   // standing, but bowed: bent forward by k (0..1), its head still hanging. Whole rows only (js/fx.js G.pixPose)
-  function bowed(f, src, k) { const v = G.pixPose(src, Math.round(f.ax), Math.round(f.ay), 0.2 * k, 1 + 0.05 * k, 1 - 0.13 * k, 0); return { c: v.c === src ? copy(src) : copy(v.c), ox: -v.ax, oy: -v.ay }; }
+  function bowed(f, src, k) { const v = G.pixPose(src, Math.round(f.ax), Math.round(f.ay), 0.2 * k, 1 + 0.05 * k, 1 - 0.13 * k, 0); return { c: v.c === src ? copy(src) : copy(v.c, v), ox: -v.ax, oy: -v.ay }; }
 
   // =====================================================================================================================
   // A BODY WITH JOINTS: js/ragdoll.js laid it down; from how it lies every joint is walked back to how it stood

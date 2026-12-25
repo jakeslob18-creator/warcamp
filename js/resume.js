@@ -17,6 +17,7 @@
 
   const save0 = RN.save; RN.save = () => { const sc = G.scene; if (inRun(sc) && sc.mark && !(G.fade && G.fade.next)) RN.s.at = markOf(sc); save0(); };
   const go0 = G.go; G.go = (sc) => { if (inRun(sc)) { RN.s.at = markOf(sc); save0(); } return go0(sc); };
+  G.arrived = (sc) => { if (inRun(sc)) { RN.s.at = markOf(sc); save0(); } }; // (a scene that was built only once the screen was black: js/ui.js G.later)
 
   // back to a marked place after the game was closed; null: nothing to go back to (the usual rules decide)
   const back = (at) => { const s = RN.s;
