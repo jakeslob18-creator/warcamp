@@ -1,4 +1,4 @@
-# WARCAMP (working title) — design notes
+# ROGUEWAR — design notes
 
 A 2D pixel-art roguelike card auto-battler. Its roots are Balatro (cards, shops, satisfying sounds) and TFT (team comps, rarities, merging units).
 
@@ -1110,6 +1110,10 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 
 ## v0.9.100
 - **Hydra**: a smoother walk (40 pictures for two strides instead of 8 a stride, about 22 a second; feet stay where they stand; G.HydraWalk in js/units/dragons.js, both painters). **A severed head** tumbles off in front of her, bleeds and stays lying there; the neck ends in a raw stump that never bites or breathes (only living heads attack). **Two heads grow** out of the stump, pink and blind at first, before they open their eyes and join the fight; a scorched stump stays shut. Rules and numbers unchanged. hysum is now 865ae13ad0cb9fd33c774b40584273fe (its walk pictures).
+
+## v0.9.101
+- **The new campfire is the mark of the game**: app icons (icons/, painted by work/icon3/gen.js from the game's own emblem), browser tab icon, packs, card backs. js/emblem.js holds the fire and its use, js/title.js paints the rest (campBack, campFront, G.Emblem.paint), so the title's A, the packs and the icon are one drawing. The old layers are gone.
+- The game's name is officially **Roguewar**. (Site address, repository, storage keys and the cache name keep "warcamp": renaming them would cut installed apps and saves off.)
 
 ## Next up / ideas
 - More spells and relics, and more map events
