@@ -1101,7 +1101,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   { const m = ctx.getTransform(), a = m.a || 1, d = m.d || 1; PX.a = a; PX.d = d; PX.e = m.e; PX.f = m.f; } // (units glide by the screen's own pixels, not by the field's: drawUnit)
   const T = B.T; B.iconHits = []; // where each overhead icon was drawn this frame (world space), for hover / hold
   ctx.save();
-  if (B.shake > 0) { const sx = Math.round((Math.random() - 0.5) * B.shake), sy = Math.round((Math.random() - 0.5) * B.shake); ctx.translate(sx, sy); }
+  // (it shakes as long as the battle goes on: with its time standing still, paused, nothing moves. A screen may be drawn twice between two steps of the battle)
+  if (B.shake > 0) { if (B._shT !== B.time) { B._shT = B.time; B._shN = 0; B._shX = Math.round((Math.random() - 0.5) * B.shake); B._shY = Math.round((Math.random() - 0.5) * B.shake); } else B._shN++; if (B._shN < 4) ctx.translate(B._shX, B._shY); }
   G.Kept.begin(ctx);
   G.sure(ctx, () => { T.drawGround(ctx, time);
   // decals

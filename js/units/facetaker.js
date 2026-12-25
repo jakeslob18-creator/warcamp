@@ -6,7 +6,7 @@
   const NEAR = 150, REACH = 0.4, CHANGE = 0.55;
   G.UNITS.facetaker = { id: 'facetaker', name: 'Facetaker', tierNames: ['Facetaker', 'Facetaker of Many', 'Crown of Faces'], race: 'Aberrations', cls: 'shapeshifter', rarity: 'legendary', count: 1,
     hp: 350, atk: 28, armor: 20, tierMul: [1, 2.1, 3.4], range: 18, speed: 30, aspd: 1.15, cost: 6, sprite: 'facetaker', weapon: 'claws', body: 'biped', rad: 8, foot: [4, 'bare'], poise: 60, biomes: ['caves', 'styx'],
-    ability: { id: 'take_face', mana: 30, name: 'Take Face', desc: 'Becomes a grey copy of the strongest enemy near it, at full health, with 70% of its health and damage and all it can do. Copies anything, even a final boss (in its first form). A copy is never weaker than the Facetaker itself.',
+    ability: { id: 'take_face', mana: 30, name: 'Take Face', desc: 'Becomes a grey copy of the strongest enemy near it, at full health, with 70% of its health and damage and all it can do.' /* (what it can copy, a final boss too, and that a copy is never weaker than itself: the player's to find out. User, 25 Dec) */,
       up: ['T2: The copy has 80% of the original\u2019s health and damage.', 'T3: 90%.'] } };
   const pick = (api, u) => { const R = NEAR + 14 * (api.B.time || 0) + u.rad; let best = null, bw = 0; for (const v of api.enemies(u)) { if (!api.copyable(v) || Math.hypot(v.x - u.x, v.y - u.y) - v.rad > R) continue; const w = api.faceWorth(v); if (w > bw) { bw = w; best = v; } } return best; };
   G.ABILITIES.take_face = (api, u, t, tier) => {

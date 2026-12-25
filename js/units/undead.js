@@ -283,7 +283,7 @@
   const PLAGUE_CENSER = { 1: { kind: 'rope', len: 6, segs: 3, width: 1, tip: 'censer', potC: '#6a5a3a', fumeC: '#c8e070', smoke: 5, smokeC: '#8aa04a' },
     2: { kind: 'chain', len: 7, segs: 3, width: 1, tip: 'censer', potC: '#4a4a3a', potH: '#8a8a72', fumeC: '#9aff6a', smoke: 7, smokeC: '#6ac83a' },
     3: { kind: 'chain', len: 8, segs: 4, width: 1, tip: 'censer', potC: '#5a5440', potH: '#a89a6a', fumeC: '#b8ff7a', smoke: 9, smokeC: '#6ac83a' } };
-  const PLAGUE_BELT = { kind: 'chain', len: 5, segs: 3, width: 1, tip: 'censer', back: true, potC: '#3a3a2e', fumeC: '#9aff6a', smoke: 4, smokeC: '#5aa83a' };
+  const PLAGUE_LEFT = { kind: 'chain', len: 6, segs: 3, width: 1, tip: 'censer', potC: '#5a5440', potH: '#a89a6a', fumeC: '#b8ff7a', smoke: 5, smokeC: '#6ac83a' }; // (T3: one in each fist; it used to hang from the belt, across legs and cloak. User, 25 Dec)
   const WRAITH_LANTERN = { kind: 'chain', len: 7, segs: 3, width: 1, tip: 'lantern', lampC: '#5af0d0', damp: 0.97 };
   const WRAITH_CHAIN = { kind: 'chain', len: 6, segs: 3, width: 1, back: true };
   const SKD_CHAIN = { kind: 'chain', len: 14, segs: 5, width: 2, colors: { out: '#1a120c', a: '#b0703c', b: '#6a3a1c' }, damp: 0.975 }; // skeleton dragon's broken collar chain (rusty)
@@ -317,7 +317,7 @@
     A.finish(c, { seed: 51 + tier + (pose.walk || 0), noise: 0.07 });
     for (const [gx, gy, gc] of glows) glow(g, gx, gy, gc, false);
     const eye = t2 ? '#9aff6a' : '#f0ffb0'; if (t2) { glow(g, x + hr * 0.42, y, eye, false); } else { eyeN(g, hr); dot(g, x + hr * 0.3, y + hr * 0.08, eye); eyeF(g, hr); dot(g, x + hr * 0.82, y + hr * 0.08, eye); } A.part(g, null);
-    const a = Math.atan2(hdN[1] - elN[1], hdN[0] - elN[0]), ropes = [{ x: cx + hdN[0], y: fy + hdN[1], a, s: PLAGUE_CENSER[tier] || PLAGUE_CENSER[1] }]; if (t3) ropes.push({ x: cx + hp[0] - 0.16 * h, y: fy + hp[1] + 0.03 * h, a: 1.6, s: PLAGUE_BELT });
+    const a = Math.atan2(hdN[1] - elN[1], hdN[0] - elN[0]), ropes = [{ x: cx + hdN[0], y: fy + hdN[1], a, s: PLAGUE_CENSER[tier] || PLAGUE_CENSER[1] }]; if (t3) ropes.push({ x: cx + hdF[0], y: fy + hdF[1], a: 1.6, s: PLAGUE_LEFT });
     return { c, ax: cx, ay: fy, h, face: { x: cx + x + hr * 0.4, y: fy + y, r: hr * 1.5 }, ropes, joints: m.joints };
   }
 
@@ -929,7 +929,7 @@
       ability: { id: 'u_blackarrow', mana: 55, name: 'Cursed Arrow', desc: 'A black arrow for 2.5× damage that poisons the target.',
         up: ['T2: 3× damage and a longer poison.', 'T3: Looses three cursed arrows at different enemies.'] } },
     plague_bearer: { name: 'Plague Bearer', race: 'Undead', cls: 'support', rarity: 'uncommon', count: 1, hp: 42, atk: 4, armor: 5,
-      range: 13, speed: 32, aspd: 1.3, cost: 2, sprite: 'u_plague', weapon: 'club', infect: true, foot: [3, 'bare'], dmgType: 'poison', onHit: { status: 'poison', dur: 3, power: 1.5, chance: 0.5 },
+      range: 13, speed: 32, aspd: 1.3, cost: 2, sprite: 'u_plague', weapon: 'club', infect: true, infectK: { hp: 0.75, atk: 0.75, own: true }, /* (own: of what the slain one really had, its people's bonuses and a leader's strength too) */ foot: [3, 'bare'], dmgType: 'poison', onHit: { status: 'poison', dur: 3, power: 1.5, chance: 0.5 },
       resist: { poison: 1 }, passive: 'u_plaguedeath', passiveDesc: 'Plague burst: when it dies it bursts into a poison cloud, poisoning every enemy close by.', biomes: ['caves', 'styx', 'throne'],
       ability: { id: 'u_miasma', mana: 55, name: 'Miasma', desc: 'Swings the censer, poisoning every enemy nearby.',
         up: ['T2: Bigger, longer-lasting cloud.', 'T3: The cloud also heals nearby undead allies.'] } },

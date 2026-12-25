@@ -1683,7 +1683,7 @@
       ability: { id: 'wyvern_sting', mana: 55, name: 'Tail Sting', desc: 'Always airborne. Drives its stinger into its target for heavy damage and a deadly dose of venom.',
         up: ['T2: The venom splashes onto 2 nearby enemies.', 'T3: Paralysing venom: the target is stunned for 1.5s.'] } },
     hydra: { name: 'Hydra', race: 'Dragonkind', cls: 'brawler', rarity: 'epic', count: 1, hp: 210, atk: 12, armor: 22,
-      range: 18, speed: 24, aspd: 1.25, cost: 5, sprite: 'hydra', weapon: 'bite', heavy: true, rad: [15, 16, 17.5], foot: [6, 'claw'], passive: 'hydra',
+      range: 18, speed: 24, aspd: 1.25, cost: 5, sprite: 'hydra', weapon: 'bite', swats: 0.9, grabCd: 3, /* (what flies it snatches with a mouth, and bites at in between, its necks are long enough: it never stops to throw boulders. User, 25 Dec) */ heavy: true, rad: [15, 16, 17.5], foot: [6, 'claw'], passive: 'hydra',
       resist: { poison: 0.5 }, biomes: ['styx', 'forest', 'grotto'],
       ability: { id: 'hydra_frenzy', mana: 60, name: 'Many Maws', desc: 'Every head lunges at once. Heads (3/4/5) bite with each attack; a severed head grows back as two and heals it, unless burned, acid-seared or killed fast.',
         up: ['T2: Venomous bites poison every victim.', 'T3: Instantly regrows a head and heals 12%.'] } },

@@ -1178,6 +1178,9 @@ A new legendary beast: the Basilisk, a giant serpent whose gaze turns whole rank
 ## v0.9.115
 Elementals are one piece of their element: the fire elemental's head is a flame of its own fire with a face burnt into it, water, air and ice run through from head to foot, earth and lava show cracks and glowing seams instead of black lines between their parts. The two goblins from the bush walk as smoothly as any other, and their blurred box goes with them, in the fall and on the ground too. The G of the title is one smooth sickle. The club of the battle nodes has its studs spread evenly.
 
+## v0.9.116
+Plague Bearer: his lanterns hang from his fists, at Tier 3 one from each, and cross neither belly nor legs nor cloak any more; those he and his risen slay come back with 75% of their health and attack. All hand-held chains (the Wraith's lantern too) go with a walker instead of trailing behind. Basilisk: its trail lies under its body without a gap when it coils up; where only one enemy is in reach its gaze rests on it and the stone lasts 80 / 100 / 150% longer. The Hydra snatches flyers with a mouth and bites up at them instead of stopping to throw boulders. The single mimic of a Treasure Chest is a little weaker in world 1. A paused battle no longer shakes. The Facetaker keeps its secrets.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

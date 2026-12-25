@@ -1,5 +1,6 @@
 // ===== WARCAMP — combat simulation =====
 // A picture from the second painter (js/easel.js) brings a copy of what hangs from it: whips, chains, censers. The same contents are the same line, or it would be made anew with every such picture and never swing
+G.INFECT = { hp: 0.4, atk: 0.5, spd: 0.8, spread: true }; // how strong the infected come back; whom a Plague Bearer or his risen slay: his def's infectK, 75% of what they were (user, 25 Dec)
 G.ropeSpec = (() => { const seen = new WeakMap(), by = new Map(); return (s) => { let q = seen.get(s); if (!q) { const k = JSON.stringify(s); q = by.get(k); if (!q) by.set(k, (q = s)); seen.set(s, q); } return q; }; })();
 // cfg: { biome, seed, allies:[{card,x,y}], enemies:[{card,x,y}], atkMul, tutorial }
 G.Battle = function (cfg) {
@@ -422,7 +423,7 @@ G.Battle = function (cfg) {
     for (const v of B.units) if (v.alive && v.gobFrenzy && v.team === t.team && dist(v, t) < 70) { const fz = v.buffs.find((x) => x.src === 'gobFrenzy'); if (fz) fz.t = 3; else v.buffs.push({ k: 'aspd', v: 1.5, t: 3, src: 'gobFrenzy' }); /* refreshed, never stacked: a swarm losing ten goblins doesn't go 50x faster */ if (R() < 0.3) FX.text(v.x, v.y - v.spr.h - 6, 'grr!', '#a0e060', 0.8); }
     // plague: victims of infected units rise as weakened zombies on the infector's team
     if (infects && !gib && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race))
-      B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: src.team, uid: (src.card && src.card.uid) || 'z', u: t });
+      B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: src.team, uid: (src.card && src.card.uid) || 'z', u: t, k: src.def.infect ? src.def.infectK && Object.assign({}, G.INFECT, src.def.infectK) : src.infK });
     if (t.overgrow && G.overgrowth && pd !== 'vanish') G.overgrowth(B.api, t); // the Plants' trait: brambles where it fell
     if (src && src.alive && src.team !== t.team) { // the third level of the species bonuses
       if (src.bloodFeast) { healQ(src, src.maxhp * src.bloodFeast, src); FX.sparkle(src.x, src.y - src.spr.h * 0.5, '#ff6a5a', 5); }
@@ -1218,7 +1219,7 @@ G.Battle = function (cfg) {
     'red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon', 'wyvern', 'wyvern_rider', 'chimera', 'owlbear', 'werewolf_beast', 'black_orc', 'war_elephant', 'goblin_king']);
   const canSeize = (u, v) => !rngd(u) && !u.grab && !(u.grabCD > 0) && !u.charm && (GRABBERS.has(u.def.id) || (u.big && G.bodyOf(u.def, u.spr) !== 'construct') || (MAWS.has(u.def.id) && flying(v))) && fits(u, v);
   const fits = (u, v) => v && v.alive && !v.gone && !v.held && !v.grab && !v.swallowed && !v.stunImm && !v.big && !v.heavy && !(v.card && v.card.boss)
-    && G.matOf(v.def) !== 'spirit' && ((v.wrad || v.rad) <= (u.wrad || u.rad) * 0.6 || v.spr.h * (v.wrad || v.rad) / v.rad <= u.spr.h * (u.wrad || u.rad) / u.rad * 0.65); // (by weight class: a shrunk giant still grabs what it used to)
+    && G.matOf(v.def) !== 'spirit' && ((v.wrad || v.rad) <= (u.wrad || u.rad) * (MAWS.has(u.def.id) && flying(v) ? 0.7 : 0.6) || v.spr.h * (v.wrad || v.rad) / v.rad <= u.spr.h * (u.wrad || u.rad) / u.rad * 0.65); // (by weight class: a shrunk giant still grabs what it used to)
   const canGrab = (u, v) => canSeize(u, v) && v.alt < 8 && v.z < 4; const preyFor = (u, v) => fits(u, v) && v.alt < 8 && v.z < 4; // (preyFor: small and light enough, whatever it is busy with: js/units/fourarm.js)
   // The great ones reach up and take a small flyer out of the air, if it flies low enough: its middle no higher than the raised hand (G.PLUCK.up x the giant's own height). Nothing the
   // size of a wyvern, a roc or a phoenix, let alone a dragon. A flyer it is after it walks up to; one that comes by while it fights somebody else it snatches at now and then
@@ -1868,6 +1869,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       let r = rs[i]; if (r && r.s !== as && G.ropeSpec(r.s.base || r.s) === G.ropeSpec(as.base || as)) r.s = as; if (!r || r.s !== as) { r = rs[i] = newRope(as, ax, ay, ang); r.hx = ax; r.hy = ay; r.hc = Math.cos(ang); r.hs = Math.sin(ang); }
       if (a.s.lash) u._lash = true; if (a.s.lash || a.s.kind === 'whip') { whipStep(r, u, ax, ay, ang, vf, ground, dt); ropeParts(r, u, a.s, dt, ground); continue; }
       const act = u.swing > 0 || !!(u.channel && u.channel.t > 0), k = 1 - Math.exp(-dt * (act ? 14 : 8)); // the hand carries the whip's weight: it eases rather than snaps
+      if (r.bx != null) { r.hx += X - r.bx; r.hy += Y - r.by; } r.bx = X; r.by = Y; { const vw = L8 && u._e8n ? u._e8n + (u._e8s < 0 ? '-' : '+') + (vf < 0 ? '-' : '+') : null; if (vw && r.vw && r.vw !== vw) { const dx = ax - r.hx, dy = ay - r.hy; for (let j = 0; j <= r.n; j++) { r.x[j] += dx; r.px[j] += dx; r.y[j] += dy; r.py[j] += dy; } r.hx = ax; r.hy = ay; r.ax += dx; r.ay += dy; } if (vw) r.vw = vw; } /* (turned to another side: the hand is elsewhere at once, and what hangs from it with it) */ // (it goes along with the body: what lags is the arm, or a walker's chain trails its fist by half a body and lies across his belly)
       if (Math.abs(ax - r.hx) + Math.abs(ay - r.hy) > 80) { r.hx = ax; r.hy = ay; }
       r.hx += (ax - r.hx) * k; r.hy += (ay - r.hy) * k; r.hc += (Math.cos(ang) - r.hc) * k; r.hs += (Math.sin(ang) - r.hs) * k; r.act = act;
       const fl = i === 0 ? flungOf(u) : 0; if (fl && dt > 0) { flungLine(r, u, fl, ax, ay, ground); r.x[0] = r.px[0] = r.hx = ax; r.y[0] = r.py[0] = r.hy = ay; for (let j = 1; j <= r.n; j++) { r.px[j] = r.x[j]; r.py[j] = r.y[j]; r.x[j] += (r.tx[j] - r.x[j]) * 0.5; r.y[j] += (r.ty[j] - r.y[j]) * 0.5; } ropeParts(r, u, a.s, dt, ground); continue; } // (the censer in its hand; what hangs at its belt hangs on)
@@ -1916,8 +1918,8 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     // plague rises
     if (B.rises.length) for (const r of B.rises) { r.t -= dt; if (r.t <= 0 && !r.done) { r.done = true;
       if (aliveCount() < MAXU && G.UNITS[r.id]) { const z = makeUnit({ id: r.id, tier: r.tier, uid: r.uid + '~z' }, r.team, r.x, r.y);
-        const k = r.k || { hp: 0.4, atk: 0.5, spd: 0.8, spread: true }; // (r.k: how strong it comes back, and whether those it kills rise too: Miasmar's flock, js/units/miasmar.js)
-        z.maxhp *= k.hp; z.hp = z.maxhp; z.atk *= k.atk; z.speed *= k.spd; z.infected = !!k.spread; z.zombie = true; z.revives = null; z.summoned = true; clampU(z); B.units.push(z); r.z = z; if (r.up) r.up(z);
+        const k = r.k || G.INFECT; // (r.k: how strong it comes back, and whether those it kills rise too: Miasmar's flock, js/units/miasmar.js)
+        if (k.own && r.u && r.u.maxhp > 0) { z.maxhp = r.u.maxhp; z.atk = r.u.atk; } z.maxhp *= k.hp; z.hp = z.maxhp; z.atk *= k.atk; z.speed *= k.spd; z.infected = !!k.spread; if (k.spread) z.infK = r.k; z.zombie = true; z.revives = null; z.summoned = true; clampU(z); B.units.push(z); r.z = z; if (r.up) r.up(z);
         FX.dust(z.x, z.y, 10); FX.text(z.x, z.y - z.spr.h - 8, 'INFECTED', '#9ad060', 1); S.play('die'); } } }
     if (G.Rising) G.Rising.step(B, dt); // (seen to get up, before their time: js/rising.js)
     if (B.rises.length > 20) B.rises = B.rises.filter((r) => !r.done);

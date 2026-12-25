@@ -139,7 +139,7 @@
     // stage 1-1, then the rest of world 1, world 2, world 3: how much of the den's health they share, how hard each bites (tuned with
     // work/mimic3/simf.js for a team size of 6 + 2 a stage: a typical warband beats the lone one or the three about 5-8 times in 10 in
     // world 1 and 9 in 10 after it, as before the team size came down)
-    LONE_H: [0.85, 0.68, 0.68, 0.95], LONE_A: [1, 0.78, 0.78, 0.92], SWARM_H: [0.65, 0.55, 0.55, 0.78], SWARM_A: [0.55, 0.52, 0.52, 0.65], BITE: 0.92,
+    LONE_H: [0.74, 0.58, 0.68, 0.95], LONE_A: [0.88, 0.68, 0.78, 0.92] /* (world 1's a touch weaker since 25 Dec, the user's wish: it was harder than a trove's three) */, SWARM_H: [0.65, 0.55, 0.55, 0.78], SWARM_A: [0.55, 0.52, 0.52, 0.65], BITE: 0.92,
     // the den's strength, with mimics in place of beasts: each card is scaled to a beast the den could have rolled
     denArmy() {
       const RN = G.Run, st = RN.s.stage, rar = G.tameRarity(st), S = G.BEAST_DEN.stages, [tier, n, escT, aHp, aAtk] = S[Math.min(S.length - 1, st)];
