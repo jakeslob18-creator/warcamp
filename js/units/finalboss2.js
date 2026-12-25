@@ -5,9 +5,9 @@
 // Anvil of Ruin (a forge hammer with an anvil for a head) and fights with fire: he hurls globs of magma, calls the
 // hounds of his forge up out of the cracks, and once a form summons Cerberus. His court is the Forge-host: hellhounds,
 // their riders, gorehowlers, horned devils and imps.
-// When his army falls the usual victory box appears; "Continue to accolades" is a trap: the box glows from behind, cracks,
-// and his molten claw PUNCHES THROUGH it, then rakes down, splitting it into burning strips that fall away into the lava
-// rising from below ("INTO THE FORGE."). He climbs back out of the ground as Vharzul Reforged: the glass shell shattered, the
+// When his army falls the usual victory box appears; "Accolades" is a trap: three blows of his hammer
+// from behind, the box burns through from the middle, and his hands take the hole by its edges and rip it apart into the fire
+// rising from below ("INTO THE FORGE.": js/winscenes.js). He climbs back out of the ground as Vharzul Reforged: the glass shell shattered, the
 // magma underneath laid bare and roaring, the hammer white-hot. Beating him again is the true victory.
 // His entry in G.FINAL_BOSSES: id 'vharzul', units vharzul / vharzul_reforged, save keys vzPhase / vzP1 (js/finalboss.js).
 (() => {
@@ -336,98 +336,6 @@
   A.register('vharzul2', (pose, tier) => vharzulArt(pose, tier, true));
 
   // ======================================================================================
-  // THE CLAW (for the false-victory cinematic): obsidian talons over a palm of magma, seen from the front as it bursts
-  // out through the box. open: fingers spread toward you; rake: fingers hooked down, talons first
-  // ======================================================================================
-  const handCache = {};
-  function handSprite(closed) {
-    const key = closed ? 'rake' : 'open'; if (handCache[key]) return handCache[key];
-    const W = 124, H = 136, [c, g] = A.canvas(W, H), P = A.pen(g);
-    const OBS = ['#0a0606', '#140c0a', '#1e1410', '#2a1c16', '#3a2820', '#4c362a', '#62463a'], MG = ['#5a1404', '#a8300a', '#e8641a', '#ffa83a', '#ffe08a', '#fff8e0'];
-    // the wrist, going back into the dark of the hole
-    P.p([[42, H], [44, 118], [84, 118], [86, H]], OBS[1]); P.p([[48, H], [50, 120], [62, 120], [60, H]], OBS[2]);
-    // the palm: a broad slab, its plates fitted like a gauntlet's, lit from the top left
-    const palm = [[28, 70], [50, 63], [74, 62], [96, 68], [100, 92], [92, 114], [70, 124], [46, 122], [30, 108], [24, 88]];
-    P.p(palm, OBS[0]); P.p(palm.map(([x, y]) => [62 + (x - 62) * 0.94, 92 + (y - 92) * 0.94]), OBS[2]);
-    P.p([[34, 74], [60, 66], [62, 86], [40, 98], [30, 90]], OBS[3]); P.p([[38, 76], [56, 70], [56, 80], [42, 88]], OBS[4]);
-    P.p([[64, 66], [90, 70], [94, 90], [70, 92]], OBS[3]);
-    const finger = (bx, byy, segs, w, a0, curl, claw) => {
-      let x = bx, y = byy, a = a0, ww = w;
-      for (let i = 0; i < segs.length; i++) { const L = segs[i], nx2 = x + Math.cos(a) * L, ny2 = y + Math.sin(a) * L;
-        P.l(x, y, nx2, ny2, ww, OBS[0]); P.l(x - 0.9, y - 0.6, nx2 - 0.9, ny2 - 0.6, ww * 0.7, OBS[2]); P.l(x - 1.8, y - 1.2, nx2 - 1.8, ny2 - 1.2, ww * 0.26, OBS[5]);
-        P.e(x, y, ww * 0.62, ww * 0.52, OBS[3]); P.e(x - 1, y - 1, ww * 0.3, ww * 0.24, OBS[5]);                 // the knuckle plate
-        const mx = (x + nx2) / 2, my = (y + ny2) / 2, px = -Math.sin(a), py = Math.cos(a);
-        P.l(mx - px * ww * 0.34, my - py * ww * 0.34, mx + px * ww * 0.34, my + py * ww * 0.34, 1.2, MG[2]);  // a seam of fire across each joint
-        x = nx2; y = ny2; a += curl; ww *= 0.84; }
-      const ca = a + curl * 0.5, tx = x + Math.cos(ca) * claw, ty = y + Math.sin(ca) * claw, px = -Math.sin(ca), py = Math.cos(ca), bend = curl > 0.5 ? 0.5 : 0.18;
-      const mx = x + (tx - x) * 0.55 + px * claw * bend * 0.4, my = y + (ty - y) * 0.55 + py * claw * bend * 0.4; // a hooked talon
-      P.p([[x + px * ww * 0.62, y + py * ww * 0.62], [mx + px * ww * 0.3, my + py * ww * 0.3], [tx, ty], [mx - px * ww * 0.1, my - py * ww * 0.1], [x - px * ww * 0.62, y - py * ww * 0.62]], '#050203');
-      P.l(x - px * ww * 0.3, y - py * ww * 0.3, mx - px * ww * 0.05, my - py * ww * 0.05, 1, MG[2]); P.l(mx, my, tx, ty, 0.7, MG[1]); // its red-hot edge
-    };
-    if (!closed) { // spread wide, talons out at you
-      finger(34, 70, [19, 14, 10], 12, -2.05, 0.08, 15);
-      finger(51, 63, [22, 16, 11], 13, -1.74, 0.05, 16);
-      finger(69, 62, [22, 16, 11], 13, -1.46, 0.03, 16);
-      finger(87, 67, [19, 14, 10], 11.5, -1.18, 0.0, 15);
-      finger(98, 100, [16, 12], 11, -0.4, -0.18, 13);                                       // the thumb
-    } else { // hooked: the fingers bent toward you and down, talons first
-      finger(34, 70, [17, 11, 8], 12, -1.85, 1.25, 15);
-      finger(51, 63, [19, 12, 8], 13, -1.62, 1.3, 16);
-      finger(69, 62, [19, 12, 8], 13, -1.42, 1.32, 16);
-      finger(86, 67, [17, 11, 8], 11.5, -1.22, 1.36, 15);
-      finger(98, 98, [14, 10], 11, -0.95, -0.9, 13);
-    }
-    // the creases of the palm, glowing: three cracks of fire
-    g.lineCap = 'round';
-    for (const [w2, col] of [[3.4, MG[0]], [1.8, MG[2]], [0.8, MG[4]]]) { g.strokeStyle = col; g.lineWidth = w2;
-      g.beginPath(); g.moveTo(30, 84); g.quadraticCurveTo(52, 72, 78, 74); g.stroke();       // heart line
-      g.beginPath(); g.moveTo(88, 84); g.quadraticCurveTo(62, 86, 40, 100); g.stroke();      // head line
-      g.beginPath(); g.moveTo(90, 80); g.quadraticCurveTo(66, 94, 76, 120); g.stroke(); }    // life line, round the thumb
-    A.finish(c, { seed: closed ? 61 : 23, noise: 0.05, grad: 0.08 });
-    { // the furnace in the palm, over the finish so it stays bright
-      const gr = g.createRadialGradient(60, 94, 1, 60, 94, 16); gr.addColorStop(0, 'rgba(255,240,200,0.75)'); gr.addColorStop(0.4, 'rgba(255,168,58,0.4)'); gr.addColorStop(1, 'rgba(232,100,26,0)');
-      g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(40, 74, 40, 40); g.globalCompositeOperation = 'source-over'; }
-    return (handCache[key] = c);
-  }
-
-  // HIS ARM: from the claw's wrist down off the bottom of the screen. An obsidian forearm in fitted plates with magma
-  // burning in the seams, a spiked elbow, then the upper arm (armTile) repeating, cracked through with fire. The tile and
-  // the piece above it share a 40px rhythm, so they join without a seam.
-  function armSprites() {
-    if (handCache.arm) return handCache.arm;
-    const W = 124, H = 160, TH = 40, OBS = ['#0a0606', '#140c0a', '#1e1410', '#2a1c16', '#3a2820', '#4c362a', '#62463a'], MG = ['#5a1404', '#a8300a', '#e8641a', '#ffa83a', '#ffe08a', '#fff8e0'];
-    const prof = (y) => { if (y <= 56) { const q = Math.max(0, y) / 56; return [42 - 6 * q, 86 + 6 * q]; }
-      if (y <= 100) { const q = (y - 56) / 44, b = Math.sin(Math.PI * q); return [36 - 4 * b + 2 * q * q, 92 + 6 * b + 6 * q * q]; } return [38, 98]; };
-    const limb = (P, y0, y1, off = 0) => {
-      const L = [], R = []; for (let y = y0; y <= y1; y += 2) { const [l, r] = prof(y + off); L.push([l, y]); R.push([r, y]); } P.p(L.concat(R.slice().reverse()), OBS[2]);
-      const band = (f, a0, a1, col) => { const pts = []; for (let y = y0; y <= y1; y += 2) pts.push([f(prof(y + off), a0), y]); for (let y = y1; y >= y0; y -= 2) pts.push([f(prof(y + off), a1), y]); P.p(pts, col); };
-      const Lf = ([l], a) => l + a, Rf = ([, r], a) => r - a;
-      band(Lf, 6, 18, OBS[3]); band(Lf, 8, 11, OBS[4]); band(Rf, 2, 14, OBS[1]); };
-    const seam = (g, y, l, r, bow) => { // a plate's lower edge: dark lip, then fire in the gap below it
-      g.lineCap = 'round'; for (const [w2, col, dy] of [[3, OBS[0], -1.5], [2.2, MG[1], 0.6], [1, MG[3], 0.6]]) { g.strokeStyle = col; g.lineWidth = w2; g.beginPath(); g.moveTo(l + 2, y + dy); g.quadraticCurveTo((l + r) / 2, y + dy + bow, r - 2, y + dy); g.stroke(); } };
-    const crack = (g, pts) => { for (const [w2, col] of [[2.4, MG[0]], [1.2, MG[2]], [0.5, MG[4]]]) { g.strokeStyle = col; g.lineWidth = w2; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); } };
-    const C1 = [[70, -8], [70, 4], [74, 14], [71, 26], [76, 38]], C2 = [[56, 118], [53, 132], [57, 146], [54, 160], [54, 168]], C3 = [[86, 110], [88, 128], [85, 144], [88, 160], [88, 168]];
-    const start = G.FinalBoss.armCanvas(W, H, (P, g, PAD) => {
-      limb(P, -PAD, H + PAD);
-      // the elbow: a spiked obsidian couter, red-hot along its edge
-      P.e(38, 78, 10, 14, OBS[3]); P.e(36, 74, 5, 7, OBS[5]);
-      P.p([[33, 66], [10, 86], [34, 84]], '#050203'); P.p([[34, 84], [18, 100], [37, 95]], '#050203');
-      P.e(98, 80, 6, 10, OBS[1]);
-    }, { seed: 29, noise: 0.05, dark: (y) => 0.9 - 0.08 * Math.max(0, Math.min(1, y / H)),
-      after: (g) => {
-        for (const y of [16, 34, 52]) { const [l, r] = prof(y); seam(g, y, l, r, 3); } // forearm plates
-        { const [l, r] = prof(104); seam(g, 104, l, r, 2); } { const [l, r] = prof(140); seam(g, 140, l, r, 2); }
-        crack(g, C1); crack(g, C2); crack(g, C3);
-        g.strokeStyle = MG[2]; g.lineWidth = 1; g.beginPath(); g.moveTo(33, 66); g.lineTo(10, 86); g.stroke(); g.beginPath(); g.moveTo(34, 84); g.lineTo(18, 100); g.stroke(); // the spikes' hot edges
-        const eg = g.createRadialGradient(40, 80, 1, 40, 80, 14); eg.addColorStop(0, 'rgba(255,168,58,0.55)'); eg.addColorStop(1, 'rgba(232,100,26,0)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = eg; g.fillRect(24, 64, 32, 32); g.globalCompositeOperation = 'source-over'; } });
-    const TT = 80, T1 = [[54, -8], [54, 0], [60, 14], [51, 30], [57, 46], [50, 62], [54, 80], [54, 88]], T2 = [[88, -8], [88, 0], [83, 16], [90, 34], [85, 52], [91, 68], [88, 80], [88, 88]];
-    const tile = G.FinalBoss.armCanvas(W, TT, (P, g, PAD) => { limb(P, -PAD, TT + PAD, 1000); P.e(70, 42, 9, 14, OBS[3]); }, // (an 80px tile: plates and cracks that don't line up into a ladder)
-      { seed: 31, noise: 0.05, dark: () => 0.82, after: (g) => { const [l, r] = prof(1000); seam(g, 30, l, r, 3);
-        crack(g, T1); crack(g, T2); crack(g, [[57, 46], [66, 54], [70, 66]]); crack(g, [[85, 52], [76, 60]]); crack(g, [[51, 30], [44, 38]]); } });
-    return (handCache.arm = { start, tile });
-  }
-
-  // ======================================================================================
   // THE SECOND PHASE: he climbs back out of the ground where he fell, reforged
   // ======================================================================================
   function revive(B, o = {}) {
@@ -448,140 +356,11 @@
     return u;
   }
 
-  // ======================================================================================
-  // THE CINEMATIC: the box glows from behind, cracks, the claw punches through it, rakes down and the box falls apart in
-  // burning strips into the lava rising up the screen
-  // timeline: heat (0-0.62) · PUNCH (0.62) · out at you (0.62-0.85) · hold, then hook (0.85-1.15) · rake (1.15-1.5) ·
-  // the cuts race to the top (1.45-1.55) · the strips fall burning (1.55-2.5) · the rising (2.6, js/finalboss.js)
-  // ======================================================================================
-  const ease = FB.ease, clamp01 = FB.clamp01;
-  const PUNCH = 0.62, RAKE0 = 1.15, RAKE1 = 1.5, SPLIT = 1.55;
-  const cine = {
-    start(c2, ctl, B) {
-      const R = Math.random, bw = c2.w, bh = c2.h, ccx = c2.x + bw / 2, ccy = c2.y + bh * 0.46, hr = Math.min(bw, bh) * 0.17;
-      // the cracks that spread from the glowing spot (box coordinates), the hole's ragged rim, and the four talon cuts
-      const cracks = []; for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + R() * 0.4, L = Math.min(bw, bh) * (0.32 + R() * 0.3), pts = [[ccx, ccy]];
-        let x = ccx, y = ccy, aa = a; for (let s = 0; s < 6; s++) { aa += (R() - 0.5) * 0.7; x += Math.cos(aa) * L / 6; y += Math.sin(aa) * L / 6; pts.push([x, y]); } cracks.push(pts); }
-      const rim = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; rim.push([Math.cos(a), Math.sin(a) * 0.9, 0.78 + R() * 0.36]); }
-      const sp = hr * 0.62, cutX = [-1.5, -0.5, 0.5, 1.5].map((m) => ccx + m * sp);
-      const cuts = cutX.map((x) => { const pts = []; for (let i = 0; i <= 14; i++) pts.push([x + (i === 0 || i === 14 ? 0 : (R() - 0.5) * 6), c2.y - 6 + ((bh + 12) * i) / 14]); return pts; });
-      Object.assign(c2, { ccx, ccy, hr, cracks, rim, cuts, cutX, shards: [], embers: [], flames: [], punched: false, raked: false, split: false, spoke: false, roared: false });
-      G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 3);
-    },
-    update(c2, dt, ctl, B) {
-      const T = c2.t, R = Math.random;
-      if (!c2.punched && T > PUNCH) { c2.punched = true; G.Sfx.play('boom'); G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 16);
-        for (let i = 0; i < 30; i++) { const a = R() * 6.283, v = 120 + R() * 280; c2.shards.push({ x: c2.ccx + Math.cos(a) * c2.hr * 0.5, y: c2.ccy + Math.sin(a) * c2.hr * 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, r: R() * 6, vr: (R() - 0.5) * 14, s: 3 + R() * 6, life: 1.2 + R() * 0.5, hot: R() < 0.45 }); } }
-      if (!c2.roared && T > 0.72) { c2.roared = true; G.Sfx.play('roar'); }
-      if (!c2.spoke && T > 0.82) { c2.spoke = true; if (G.Voice) G.Voice.say('vharzul', 'INTO THE FORGE.'); }
-      if (!c2.raked && T > RAKE0 + 0.05) { c2.raked = true; G.Sfx.play('packTear'); if (B) B.shake = Math.max(B.shake || 0, 10); }
-      if (!c2.split && T > SPLIT) { c2.split = true; G.Sfx.play('boom'); if (B) B.shake = Math.max(B.shake || 0, 12); }
-      // fire and embers: a lava glow rising up the screen, sparks streaming up off the burning strips
-      if (T > 0.2 && T < 3.3) for (let i = 0; i < (T > PUNCH ? 5 : 1); i++) c2.flames.push({ x: R() * G.W, y: G.H + 4, vx: (R() - 0.5) * 24, vy: -(70 + R() * 170) * (T > PUNCH ? 1.3 : 0.6), life: 0.6 + R() * 0.9, s: 3 + R() * 5 });
-      if (T > SPLIT && T < 2.6) for (let i = 0; i < 4; i++) c2.embers.push({ x: c2.x + R() * c2.w, y: c2.y + c2.h * (0.3 + R() * 0.7) + (T - SPLIT) * 200, vx: (R() - 0.5) * 40, vy: -(40 + R() * 120), life: 0.5 + R() * 0.6 });
-      for (const p of c2.flames) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
-      for (const p of c2.embers) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
-      for (const p of c2.shards) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.r += p.vr * dt; p.life -= dt; }
-      c2.flames = c2.flames.filter((p) => p.life > 0); c2.embers = c2.embers.filter((p) => p.life > 0); c2.shards = c2.shards.filter((p) => p.life > 0 && p.y < G.H + 20);
-    },
-    draw(c, c2, ctl, B, t) {
-      const T = c2.t, bx = c2.x, byy = c2.y, bw = c2.w, bh = c2.h, ccx = c2.ccx, ccy = c2.ccy, hr = c2.hr;
-      // the dark, and the lava light climbing the screen from below
-      const dim = 0.62 * (1 - 0.3 * clamp01(T / 1.2)) * (1 - clamp01((T - 1.9) / 1.1));
-      if (dim > 0) { c.fillStyle = `rgba(10,4,2,${dim})`; c.fillRect(0, 0, G.W, G.H); }
-      const lava = clamp01((T - 0.15) / 0.6) * (1 - clamp01((T - 2.5) / 0.6)), lh = 30 + 50 * ease((T - PUNCH) / 1.2);
-      if (lava > 0) { const gr = c.createLinearGradient(0, G.H - lh, 0, G.H); gr.addColorStop(0, 'rgba(240,112,26,0)'); gr.addColorStop(0.6, `rgba(240,112,26,${0.4 * lava})`); gr.addColorStop(1, `rgba(255,200,90,${0.7 * lava})`); c.fillStyle = gr; c.fillRect(0, G.H - lh, G.W, lh); }
-      const sh = (B && B.shake ? Math.min(7, B.shake) : 0) * (T < 2.6 ? 1 : 0), ox = (Math.random() - 0.5) * sh, oy = (Math.random() - 0.5) * sh;
-      c.save(); c.translate(ox, oy);
-      const glow = clamp01(T / PUNCH), hole = T < PUNCH ? 0 : ease((T - PUNCH) / 0.12), crackL = clamp01((T - 0.18) / 0.44);
-      const cutDown = clamp01((T - RAKE0) / (RAKE1 - RAKE0)), cutUp = clamp01((T - 1.45) / 0.1);
-      // everything stuck to the box (the picture, its glow, cracks, hole and cuts) is drawn inside each strip, so it all
-      // falls with the strips
-      const boxStuff = () => {
-        const bulge = T < PUNCH ? 1 + 0.012 * glow * Math.sin(T * 60) : 1;
-        c.translate(ccx, ccy); c.scale(bulge, bulge); c.translate(-ccx, -ccy);
-        if (c2.snap) c.drawImage(c2.snap, bx, byy, bw, bh); else G.panel(c, bx, byy, bw, bh, '#211826', '#140c10', '#ffd23a');
-        // the heat behind it: a red spot that brightens, then everything near the hole scorched
-        const gr = c.createRadialGradient(ccx, ccy, 2, ccx, ccy, hr * (1.6 + glow * 1.6));
-        gr.addColorStop(0, `rgba(255,220,140,${0.85 * glow})`); gr.addColorStop(0.35, `rgba(240,112,26,${0.6 * glow})`); gr.addColorStop(1, 'rgba(120,20,4,0)');
-        c.fillStyle = gr; c.fillRect(bx, byy, bw, bh);
-        if (T > PUNCH) { c.fillStyle = `rgba(16,6,2,${0.4 * clamp01((T - PUNCH) / 0.8)})`; c.fillRect(bx, byy, bw, bh); } // charring
-        // the cracks, glowing, running out from the spot
-        c.lineCap = 'round';
-        for (const [w2, col] of [[3.2, 'rgba(122,26,4,0.9)'], [1.6, 'rgba(255,176,64,0.95)'], [0.6, 'rgba(255,246,216,1)']]) {
-          c.strokeStyle = col; c.lineWidth = w2;
-          for (const pts of c2.cracks) { const n = Math.max(1, Math.floor(crackL * (pts.length - 1))); c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i <= n; i++) c.lineTo(pts[i][0], pts[i][1]); c.stroke(); }
-        }
-        // the hole the claw came through: the dark of the Abyss inside, a burning rim
-        if (hole > 0) {
-          const rp = c2.rim.map(([dx, dy, r]) => [ccx + dx * hr * r * hole, ccy + dy * hr * r * hole]);
-          c.fillStyle = '#120402'; c.beginPath(); rp.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill();
-          const ig = c.createRadialGradient(ccx, ccy + hr * 0.3, 1, ccx, ccy, hr); ig.addColorStop(0, 'rgba(240,112,26,0.7)'); ig.addColorStop(1, 'rgba(60,10,2,0)'); c.fillStyle = ig; c.fill();
-          c.strokeStyle = 'rgba(240,112,26,0.95)'; c.lineWidth = 4; c.stroke(); c.strokeStyle = 'rgba(255,226,138,0.95)'; c.lineWidth = 1.5; c.stroke();
-        }
-        // the four talon cuts: torn down from the hole by the rake, then racing up to the top
-        if (cutDown > 0) for (const pts of c2.cuts) {
-          const yb = ccy + (byy + bh + 6 - ccy) * cutDown, yt = ccy - (ccy - byy + 6) * cutUp;
-          for (const [w2, col] of [[4, 'rgba(122,26,4,0.95)'], [2, 'rgba(255,150,50,1)'], [0.8, 'rgba(255,246,216,1)']]) {
-            c.strokeStyle = col; c.lineWidth = w2; c.beginPath(); let first = true;
-            for (const [x, y] of pts) { if (y < yt || y > yb) continue; first ? c.moveTo(x, y) : c.lineTo(x, y); first = false; } c.stroke(); }
-        }
-      };
-      if (T < 2.6) {
-        if (T < SPLIT) { c.save(); boxStuff(); c.restore(); }
-        else { // five strips, cut along the talon lines, falling one after another from the middle out, burning
-          const xs = [bx - 6, ...c2.cutX, bx + bw + 6], mid = 2, ts = T - SPLIT;
-          for (let j = 0; j < 5; j++) {
-            const delay = Math.abs(j - mid) * 0.07, tf = Math.max(0, ts - delay), fall = 0.5 * 980 * tf * tf, rot = (j - mid) * 0.18 * tf + (j === mid ? 0.05 * tf : 0), drift = (j - mid) * 26 * tf;
-            const L = c2.cuts[j - 1], Rc = c2.cuts[j], cxs = (xs[j] + xs[j + 1]) / 2;
-            c.save();
-            c.translate(cxs + drift, ccy + fall); c.rotate(rot); c.translate(-cxs, -ccy);
-            const stripPath = () => { c.beginPath();
-              if (L) L.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); else { c.moveTo(xs[j], byy - 8); c.lineTo(xs[j], byy + bh + 8); }
-              if (Rc) for (let i = Rc.length - 1; i >= 0; i--) c.lineTo(Rc[i][0], Rc[i][1]); else { c.lineTo(xs[j + 1], byy + bh + 8); c.lineTo(xs[j + 1], byy - 8); }
-              c.closePath(); };
-            stripPath(); c.save(); c.clip(); boxStuff();
-            c.fillStyle = `rgba(20,6,2,${0.55 * clamp01(tf / 0.7)})`; c.fillRect(bx - 10, byy - 10, bw + 20, bh + 20); // charring as it falls
-            c.restore();
-            // its burning edges (the path again: the box's own drawing used the path)
-            stripPath(); c.strokeStyle = 'rgba(255,150,50,0.95)'; c.lineWidth = 2.5; c.stroke(); c.strokeStyle = 'rgba(255,240,190,0.9)'; c.lineWidth = 0.9; c.stroke();
-            c.restore();
-          }
-        }
-      }
-      // the claw: out of the hole at you (scaling up), a beat, then hooked and raking down, dragging the strips with it
-      if (T > PUNCH - 0.02 && T < 2.3) {
-        const HS = Math.max(1.8, Math.min(2.6, bh / 92)), hw = 124 * HS, hh = 136 * HS;
-        const out = ease((T - PUNCH + 0.02) / 0.2), hook = T > 1.02;
-        let sc = 0.25 + 0.75 * out, hx = ccx, hy = ccy - hh * 0.1;
-        if (T > 0.85 && T < RAKE0) { sc *= 1 + 0.03 * Math.sin(T * 70); }                    // straining
-        if (T >= RAKE0) { const r = ease((T - RAKE0) / (RAKE1 - RAKE0)), d2 = ease((T - RAKE1) / 0.8); hy = ccy - hh * 0.1 + (byy + bh - ccy) * r + d2 * (G.H + hh); } // rake, then dragged down with the strips
-        const im = handSprite(hook); c.imageSmoothingEnabled = false;
-        const w2 = hw * sc, h2 = hh * sc;
-        // its heat: a halo round the claw
-        const hg = c.createRadialGradient(hx, hy + h2 * 0.1, 4, hx, hy + h2 * 0.1, w2 * 0.7); hg.addColorStop(0, 'rgba(255,150,50,0.35)'); hg.addColorStop(1, 'rgba(255,100,20,0)');
-        c.fillStyle = hg; c.fillRect(hx - w2, hy - h2, w2 * 2, h2 * 2);
-        const X = Math.round(hx - w2 / 2), Y = Math.round(hy - h2 * 0.5), H2 = Math.round(h2), AR = armSprites();
-        c.drawImage(im, X, Y, Math.round(w2), H2);
-        FB.armRun(c, AR.start, AR.tile, X, Y + H2 - Math.max(1, Math.round(H2 / 136)), Math.round(w2), H2 / 136, 1); // his arm, from the wrist down off the bottom of the screen
-      }
-      // shards of the box blown out by the punch
-      for (const p of c2.shards) { c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.globalAlpha = Math.min(1, p.life); c.fillStyle = p.hot ? '#f0701a' : (p.s | 0) % 2 ? '#3a2a34' : '#d8b060';
-        c.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); if (p.hot) { c.fillStyle = '#ffe28a'; c.fillRect(-p.s / 4, -p.s / 6, p.s / 2, p.s / 3); } c.restore(); }
-      // fire and sparks
-      for (const p of c2.flames) { const a = clamp01(p.life * 1.4); c.globalAlpha = a; c.fillStyle = p.life > 0.65 ? '#3a0a02' : p.life > 0.35 ? '#f0701a' : '#ffe28a'; c.fillRect(p.x | 0, p.y | 0, p.s, p.s * 1.6); }
-      for (const p of c2.embers) { c.globalAlpha = clamp01(p.life * 2); c.fillStyle = p.life > 0.4 ? '#ffb040' : '#c23a08'; c.fillRect(p.x | 0, p.y | 0, 2, 2); }
-      c.globalAlpha = 1;
-      // the word that comes with the claw
-      if (T > 0.82 && T < 2.9) { const a = clamp01((T - 0.82) / 0.25) * (1 - clamp01((T - 2.5) / 0.4)); c.globalAlpha = a;
-        G.txt(c, '"INTO THE FORGE."', G.W / 2, Math.max(40, byy - 18), '#ffb040', 26, 'center', true, true); c.globalAlpha = 1; }
-      c.restore();
-    },
-  };
   function scene(getB, s, restart) {
     addFlavor();
     return FB.controller(getB, s, restart, {
-      phaseKey: 'vzPhase', p1Key: 'vzP1', revive: (B) => revive(B), sprite2: 'vharzul2', riseAt: 2.6, spawnAt: 2.2, cine,
+      phaseKey: 'vzPhase', p1Key: 'vzP1', revive: (B) => revive(B), sprite2: 'vharzul2', riseAt: 3.9, spawnAt: 2.2, cine: G.WinScenes.vharzul, // (how he takes the win screen: js/winscenes.js)
+     
       col: { husk: '#2a1a14', a: '#f0701a', b: '#ffb040', core: '#fff6d8', ring: '#ffb040', tint: MAGMA },
       riseFx: (api, f, dt) => { if (Math.random() < dt * 40) embers(api, f.x + (Math.random() - 0.5) * 50, f.y + (Math.random() - 0.5) * 10, 2, 1, Math.random() < 0.3 ? EMBER : MAGMA, 30); },
     });
@@ -600,7 +379,8 @@
   }
   function isFinal(kind, s) { return FB.is('vharzul', kind, s); }
 
-  G.Vharzul = { isFinal, army, army2, scene, revive, handSprite, armSprites };
+  const handSprite = (closed) => G.WinScenes.vharzul.art[closed ? 'right' : 'left']().c;
+  G.Vharzul = { isFinal, army, army2, scene, revive, handSprite };
   FB.register({ id: 'vharzul', name: 'Vharzul, the Cinder Tyrant', unit: 'vharzul', unit2: 'vharzul_reforged', phaseKey: 'vzPhase', p1Key: 'vzP1',
     fallLine: 'Vharzul falls. The forge goes cold. The land is yours.', voice: 'vharzul', isFinal, army, army2, scene, revive, handSprite,
     tune: TUNE, setBudget: (b) => { TUNE.budget = b; } });

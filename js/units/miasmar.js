@@ -2,15 +2,15 @@
 // One of the three final bosses (js/finalboss.js draws one per run). The Shepherd of the Dead: gaunt, robed and hooded behind a
 // beaked mask of bone, he walks with a tall crook from whose curl a censer-bell swings. The censer leaves clouds of plague where
 // it passes, he sends swarms of flies, and he calls the damned to him. All through this first fight his flies settle on every one
-// of your troops that falls: they are his. When the last of his court is down the usual victory box appears; its "Continue to
-// accolades" button is a trap: his flies rot the box away and his crook drags off what is left. His mask breaks, and he rises as
+// of your troops that falls: they are his. When the last of his court is down the usual victory box appears; its
+// "Accolades" button is a trap: his flies rot the box and his crook tears it apart (js/winscenes.js). His mask breaks, and he rises as
 // Miasmar Unmasked, and with him rise ALL of your troops that fell in the first phase, where they fell, at 75% of their strength,
 // to fight for him (as a Plague Bearer's victims do). Beating him a second time is the true victory (js/runend.js).
 //
 // His pictures are painted in js/eight/miasmar.js. His entry in G.FINAL_BOSSES (the interface: js/finalboss.js):
 //   army(stage)             his court for the 3-3 boss node (demons only), Miasmar at the back
 //   army2()                 phase 2 after a reload (s.plaguePhase === 2): the unmasked one with the risen dead kept in s.plagueDead
-//   scene(getB, s, restart) the controller, with the flies and the crook
+//   scene(getB, s, restart) the controller (how he tears the win screen down: js/winscenes.js)
 //   revive(B, o)            Miasmar Unmasked where he fell, and the dead with him (also used by the tests)
 (() => {
   const A = G.Art;
@@ -185,83 +185,36 @@
   }
 
   // ======================================================================================
-  // SCENE CONTROLLER (js/finalboss.js): the flies come for the box, it rots, and his crook drags away what is left
+  // SCENE CONTROLLER (js/finalboss.js; what happens in it: js/winscenes.js) and the two things he brings along
   // ======================================================================================
-  const ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)), clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
-  const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  // his crook, laid on its side as it reaches in from the right (the curl at the left end, his hand far along it), and the bell under it; painted once
+  // his crook, laid on its side as it reaches in from the right (the curl at the left end, open to the right; his hand and sleeve far along it), and the bell that
+  // hangs from its end; painted once. grab: the inside of the curl, tip: where the bell hangs, tile: how much of its right end can be laid on again and again
   const art = {};
   const crookArt = () => art.crook || (art.crook = (() => {
-    const S = G.Hy.sheet({ w: 250, h: 96, x: 0, y: 0 }), W = '#3c2c2a', W2 = '#4e3a34';
-    S.part('haft', { z: 0 }); S.tube([[62, 62, 5.2], [100, 64.5, 4.8], [150, 63, 5.2], [200, 65, 5], [262, 64, 5.4]], S.mat(W, { tex: 'wood' }), {});
-    S.part('curl', { z: 4, kin: ['haft'] }); S.tube([[74, 62, 5.4], [50, 60, 5.8], [27, 50, 5.6], [18, 33, 5.2], [27, 17, 4.6], [44, 14, 4], [54, 24, 3.4], [50, 34, 2.6], [43, 34, 1.4]], S.mat(W, { tex: 'wood' }), {});
-    S.part('thorns', { z: 6 }); for (const [x, y, a, l] of [[22, 46, 2.6, 10], [16, 30, 3.3, 9], [28, 13, 4.2, 9], [92, 60, -1.9, 8], [168, 59, -1.4, 9], [214, 61, -1.8, 8]]) S.tube([[x, y, 2.4], [x + Math.cos(a) * l * 0.6, y + Math.sin(a) * l * 0.6, 1.4], [x + Math.cos(a) * l, y + Math.sin(a) * l, 0.4]], S.mat(W2, { tex: 'horn' }), {});
-    S.part('moss', { z: 7 }); for (const [x, y, r] of [[36, 56, 3.4], [41, 58, 2.6], [112, 60, 3], [117, 61, 2.4], [186, 60, 3]]) S.ball(x, y, r, r * 0.7, 0, S.mat('#7a8a2e', { tex: 'fur' }), {});
-    // the bandaged arm along the haft, thin black fingers closed round it
-    S.part('arm', { z: 9 }); S.tube([[262, 40, 13], [216, 46, 9.6], [178, 55, 7.2], [162, 58, 6.6]], S.mat('#b8a888', { tex: 'cloth' }), {}); for (let i = 0; i < 8; i++) { const x = 172 + i * 11, q = 56 - i * 1.7, r = 7.2 + i * 0.7; S.line(x - 2, q - r + 1, x + 4, q + r - 1, 1, '#7c6c52', { on: 1 }); }
-    S.tube([[196, 58, 3], [204, 74, 2], [208, 84, 0.6]], S.mat('#a89878', { tex: 'cloth' }), {}); // (a loose end)
-    S.part('hand', { z: 13 }); S.ball(156, 60, 8.4, 6.4, 0.1, S.mat('#2a2426', { tex: 'hide' }), {}); for (let i = 0; i < 4; i++) S.tube([[150 + i * 4.6, 54, 2.7], [147 + i * 4.8, 64, 2.6], [150 + i * 4.8, 72, 1.9], [154 + i * 4.8, 76, 0.5]], S.mat('#2a2426', { tex: 'hide' }), {});
-    return S.done({ line: '#0e0a0c' }); })());
+    const S = G.Hy.sheet({ w: 336, h: 132, x: 0, y: 0 }), W = S.mat('#6b5242', { tex: 'wood' }), D = '#2a1c18', IR = S.mat('#aab0bc', { tex: 'metal' }), TH = S.mat('#a08464', { tex: 'horn' }), P = [[338, 44, 6.6], [290, 43, 6.6], [240, 45, 6.8], [190, 42, 6.6], [140, 44, 7], [100, 42, 7.2], [64, 36, 7.4], [34, 46, 7.2], [20, 70, 6.8], [30, 95, 6.2], [54, 106, 5.6], [78, 102, 5], [92, 88, 4.4], [104, 84, 2.6]];
+    S.part('haft', { z: 0 }); S.tube(P, W, {}); for (let x = 116; x < 336; x += 11) S.line(x + 3, 36 + (x % 3), x - 3, 50 - (x % 2), 1, D, { on: 1 }); for (const [x, y, u, v] of [[84, 32, 78, 46], [56, 30, 58, 44], [34, 38, 44, 50], [16, 58, 28, 64], [14, 80, 26, 78], [28, 100, 34, 88], [50, 112, 52, 100], [72, 108, 70, 98]]) S.line(x, y, u, v, 1, D, { on: 1 }); // (grown twisted: a crease every hand's breadth)
+    S.part('thorns', { z: 4 }); for (const [x, y, dx, dy] of [[60, 31, -5, -16], [27, 47, -16, -8], [14, 74, -14, 3], [28, 99, -10, 12], [150, 38, 5, -13], [226, 39, -5, -12], [112, 48, -4, 12]]) S.tube([[x, y, 3.2], [x + dx * 0.5, y + dy * 0.6, 2.2], [x + dx, y + dy, 0.5]], TH, {});
+    S.part('bands', { z: 8 }); for (const x of [128, 135]) S.tube([[x, 36, 2], [x + 1, 44, 2.6], [x, 52, 2]], IR, {});
+    S.part('moss', { z: 9 }); for (const [x, y, r] of [[44, 34, 5], [51, 32, 3.6], [174, 37, 4.6], [181, 38, 3.4], [23, 88, 4.4], [66, 110, 3.6]]) S.ball(x, y, r, r * 0.75, 0, S.mat('#6a7537', { tex: 'fur' }), {});
+    // the bandaged arm out of its wide sleeve, and his fingers closed round the wood
+    S.part('arm', { z: 36 }); S.tube([[262, 32, 9], [246, 37, 8.4], [230, 41, 7.4], [218, 43, 7]], S.mat('#cdbd9c', { tex: 'cloth' }), {}); for (let i = 0; i < 5; i++) { const x = 222 + i * 7.4, y = 43 - i * 2.1, r = 7 + i * 0.6; S.line(x - 2, y - r + 1, x + 3, y + r - 1, 1, '#7c6c52', { on: 1 }); }
+    S.part('sleeve', { z: 15 }); S.tube([[340, 22, 24], [312, 23, 24], [284, 28, 21], [270, 31, 19]], S.mat('#4b3a4d', { tex: 'cloth' }), {}); S.part('hem', { z: 17, kin: ['sleeve'] }); S.ball(262, 32, 5, 17, 0.1, '#1c2210', { on: 1 }); S.tube(Array.from({ length: 13 }, (_, i) => [263 + Math.cos(i / 12 * 6.283) * 6, 32 + Math.sin(i / 12 * 6.283) * 18.5, 3]), S.mat('#6a7537', { tex: 'fur' }), { on: 1 }); for (let i = 0; i < 6; i++) S.poly([[262 + i * 5, 46 + i * 0.6], [268 + i * 5, 46 + i * 0.6], [264 + i * 5 + (i % 2) * 2, 58 + ((i * 7) % 9)]], S.mat(i % 2 ? '#434c1a' : '#372939', { tex: 'cloth' }), {});
+    const F = S.mat('#8d899b', { tex: 'bone' }); S.part('hand', { z: 13 }); S.ball(213, 42, 9, 8, 0.1, F, {}); for (let i = 0; i < 4; i++) { S.part('f' + i, { z: 14 + i * 0.2 }); S.tube([[205 + i * 6, 35, 3.5], [201 + i * 6.2, 45, 3.4], [203 + i * 6.2, 54, 2.6], [208 + i * 6.2, 58, 2]], F, {}); S.line(199 + i * 6.2, 45, 205 + i * 6.2, 45, 1, '#393642', { on: 1 }); S.tube([[208 + i * 6.2, 57, 1.8], [213 + i * 6.2, 57, 0.4]], S.mat('#2a2630', { tex: 'horn' }), {}); }
+    const f = S.done({ line: '#0e0a0c' }); return Object.assign({}, f, { grab: [50 + f.ax, 71 + f.ay], tip: [100 + f.ax, 88 + f.ay], tile: 22 }); })());
   const bellArt = () => art.bell || (art.bell = (() => {
-    const S = G.Hy.sheet({ w: 46, h: 58, x: 0, y: 0 }), I = S.mat('#5c5c66', { tex: 'metal' });
-    S.part('ring', { z: 0 }); S.tube([[23, 3, 1.6], [28, 7, 1.6], [23, 12, 1.6], [18, 7, 1.6], [23, 3, 1.6]], I, {});
-    S.part('bell', { z: 4 }); S.tube([[23, 12, 5], [23, 18, 10], [23, 30, 12.4], [23, 40, 15.5], [23, 43, 17]], I, { raw: 1 }); S.ball(23, 43, 18, 4, 0, I, {});
-    for (const [x, y] of [[14, 26], [23, 27], [32, 26], [17, 35], [29, 35]]) { S.ball(x, y, 2.4, 3.2, 0, S.mat('#c8f04a', { tex: 'glow' }), { on: 1, ink: 1 }); }
-    S.part('clapper', { z: 2 }); S.ball(23, 50, 4, 4.4, 0, S.mat('#3a3a42', { tex: 'metal' }), {});
+    const S = G.Hy.sheet({ w: 60, h: 88, x: 30, y: 2 }), I = S.mat('#6b6b77', { tex: 'metal' }), L = S.mat('#9a9aa8', { tex: 'metal' }), G1 = S.mat('#c8f04a', { tex: 'glow' });
+    S.part('chain', { z: 0 }); for (let i = 0; i < 3; i++) { if (i % 2) S.tube([[0, i * 8, 1.7], [0, i * 8 + 9, 1.7]], L, {}); else S.tube([[-3, i * 8 + 1, 1.3], [-3, i * 8 + 7, 1.3], [0, i * 8 + 9, 1.3], [3, i * 8 + 7, 1.3], [3, i * 8 + 1, 1.3], [0, i * 8 - 1, 1.3], [-3, i * 8 + 1, 1.3]], L, {}); }
+    S.part('crown', { z: 3 }); S.ball(0, 29, 7, 5, 0, I, {}); S.part('clapper', { z: 2 }); S.tube([[0, 60, 2], [0, 74, 2]], I, {}); S.ball(0, 76, 5.4, 5.6, 0, I, {});
+    S.part('bell', { z: 5 }); S.poly([[-7, 30], [7, 30], [12, 35], [14, 44], [16, 54], [20, 61], [25, 66], [-25, 66], [-20, 61], [-16, 54], [-14, 44], [-12, 35]], I, { round: 1, h: 12, bevel: 0 }); S.ball(0, 66, 25.5, 5, 0, L, { on: 1 }); S.ball(0, 67.4, 21, 3, 0, '#0a0a0e', { on: 1 }); S.tube([[-13, 41, 1.6], [0, 44, 1.8], [13, 41, 1.6]], L, { on: 1 });
+    for (const [x, y, r] of [[-9, 51, 2.3], [0, 53, 2.6], [9, 51, 2.3]]) S.ball(x, y, r, r * 2, 0, G1, { on: 1, ink: 1 }); S.path([[-16, 62], [-11, 58], [-12, 55]], 1, '#c8f04a', { on: 1 }); S.path([[17, 61], [14, 56], [15, 48], [12, 45]], 1, '#c8f04a', { on: 1 }); S.glow(0, 53, 17, '#c8f04a', 0.25);
     return S.done({ line: '#0c0a0e' }); })());
-  const CELL = 5; // (the box rots away in cells this large)
-  const cine = {
-    start(c2, ctl, B) { Object.assign(c2, { flies: [], dust: [], gone: new Set(), bell: { a: 0.35, v: 0 } });
-      for (let i = 0; i < 150; i++) { const side = i % 4, x = side === 0 ? -20 : side === 1 ? G.W + 20 : Math.random() * G.W, y = side === 2 ? -20 : side === 3 ? G.H + 20 : Math.random() * G.H; c2.flies.push({ x, y, tx: c2.x + Math.random() * c2.w, ty: c2.y + Math.random() * c2.h, d: Math.random() * 0.5, p: Math.random() * 9, s: Math.random() < 0.3 ? 2 : 1 }); }
-      G.Sfx.play('flies'); if (B) B.shake = Math.max(B.shake || 0, 3); },
-    update(c2, dt, ctl, B) {
-      const T = c2.t;
-      if (!c2.buzz && T > 0.5) { c2.buzz = true; G.Sfx.play('flies'); }
-      if (!c2.spoke && T > 0.9) { c2.spoke = true; if (G.Voice) G.Voice.say('miasmar', 'YOUR DEAD ARE MINE.'); }
-      if (!c2.tolled && T > 1.45) { c2.tolled = true; G.Sfx.play('toll'); if (B) B.shake = Math.max(B.shake || 0, 7); }
-      if (!c2.pulled && T > 1.72) { c2.pulled = true; G.Sfx.play('packTear'); G.Sfx.play('creak'); if (B) B.shake = Math.max(B.shake || 0, 12); }
-      // the flies settle on the box and crawl over it, then follow the crook away
-      const off = pull(T); for (const f of c2.flies) { const k = clamp01((T - f.d) / 0.7); if (T > 2.1 && Math.random() < dt * 2) { f.tx = Math.random() * G.W; f.ty = -30; } else if (k >= 1 && Math.random() < dt * 3) { f.tx = c2.x + Math.random() * c2.w; f.ty = c2.y + Math.random() * c2.h; }
-        const X = f.tx + (T < 2.1 ? off : 0), q = Math.min(1, dt * (T < 0.9 ? 5 : 3.2)); if (T > f.d) { f.x += (X - f.x) * q + Math.sin(T * 21 + f.p) * 1.2; f.y += (f.ty - f.y) * q + Math.cos(T * 17 + f.p * 2) * 1.2; } }
-      for (const p of c2.dust) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.l -= dt; } c2.dust = c2.dust.filter((p) => p.l > 0);
-      // the bell swings on its chain as the crook moves
-      const x = crookX(c2, T), ax = (x - (c2.cx == null ? x : c2.cx)) / Math.max(0.001, dt); const acc = (ax - (c2.cv || 0)) / Math.max(0.001, dt); c2.cx = x; c2.cv = ax; const b = c2.bell; b.v += (-30 * Math.sin(b.a) - Math.max(-16, Math.min(16, acc * 0.0045)) * Math.cos(b.a) - b.v * 1.9) * dt; b.a = Math.max(-0.75, Math.min(0.75, b.a + b.v * dt));
-    },
-    draw(c, c2, ctl, B, t) {
-      const T = c2.t, sh = (B && B.shake ? Math.min(6, B.shake) : 0) * (T < 2.6 ? 1 : 0);
-      const dim = 0.62 * (1 - 0.3 * clamp01(T / 1.2)) * (1 - clamp01((T - 1.9) / 1.1)); if (dim > 0) { c.fillStyle = `rgba(8,10,4,${dim})`; c.fillRect(0, 0, G.W, G.H); }
-      const fog = 0.5 * clamp01(T / 0.8) * (1 - clamp01((T - 2.3) / 0.7)); if (fog > 0) { const g = c.createLinearGradient(0, G.H * 0.45, 0, G.H); g.addColorStop(0, 'rgba(122,154,30,0)'); g.addColorStop(1, `rgba(122,154,30,${fog})`); c.fillStyle = g; c.fillRect(0, G.H * 0.45, G.W, G.H * 0.55); }
-      c.save(); c.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh); const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
-      const off = pull(T), bx = c2.x + off, by = c2.y, W = c2.w, H = c2.h, k = Math.max(1.5, Math.min(2.6, H / 82)), cx = crookX(c2, T), cy = by + H * 0.3;
-      // the box, as it was when the button was pressed: a stain spreads in from its edges, and what is rotten through falls out as dust
-      if (T < 2.6) { const nx = Math.ceil(W / CELL), ny = Math.ceil(H / CELL), S0 = c2.snap, sx = S0 ? S0.width / W : 1, sy = S0 ? S0.height / H : 1, front = (T - 0.35) / 1.5, tilt = clamp01((T - 1.72) / 0.5) * 0.1;
-        c.save(); c.translate(bx + W, by + H / 2); c.rotate(tilt); c.translate(-bx - W, -by - H / 2);
-        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const e = Math.min(i / nx, 1 - i / nx, (j / ny) * 0.9, (1 - j / ny) * 0.9) * 2, need = e * 0.62 + hash(i, j) * 0.42 + hash(i >> 2, (j >> 2) + 50) * 0.3, r = front * 1.35 - need; if (r > 0.42) { const id = j * nx + i; if (!c2.gone.has(id)) { c2.gone.add(id); if (c2.dust.length < 260 && hash(i + 9, j) < 0.55) c2.dust.push({ x: bx + i * CELL, y: by + j * CELL, vx: (hash(i, j + 3) - 0.5) * 30 + off * 0.2, vy: 10 + hash(j, i) * 20, l: 0.7 + hash(i + 1, j + 7) * 0.7, c: hash(i, j + 11) < 0.4 ? '#4a5418' : hash(i, j + 11) < 0.7 ? '#2a2414' : '#8a9a34' }); } continue; }
-          const x = bx + i * CELL, y = by + j * CELL, w = Math.min(CELL, W - i * CELL), h = Math.min(CELL, H - j * CELL), drip = r > 0.2 ? (r - 0.2) * 10 : 0;
-          if (S0) c.drawImage(S0, i * CELL * sx, j * CELL * sy, w * sx, h * sy, x, y + drip, w + 0.4, h + 0.4); else { c.fillStyle = '#211826'; c.fillRect(x, y + drip, w + 0.4, h + 0.4); }
-          if (r > 0) { c.fillStyle = r > 0.24 ? `rgba(24,22,8,${Math.min(0.9, r * 2)})` : `rgba(86,100,24,${Math.min(0.72, 0.25 + r * 2.4)})`; c.fillRect(x, y + drip, w + 0.4, h + 0.4); } }
-        c.restore(); }
-      for (const p of c2.dust) { c.globalAlpha = Math.min(1, p.l * 2); c.fillStyle = p.c; c.fillRect(p.x | 0, p.y | 0, 3, 3); } c.globalAlpha = 1;
-      // the crook: in from the right, over the box, round what is left of it, and away with it
-      if (T > 0.85 && cx < G.W + 40) { const a = crookArt(), b = bellArt(), X = Math.round(cx), Y = Math.round(cy + Math.sin(T * 5) * 2); c.drawImage(a.c, X - Math.round(a.ax * k), Y - Math.round((a.ay + 40) * k), Math.round(a.c.width * k), Math.round(a.c.height * k));
-        if (X + 250 * k < G.W) for (let x = X + 236 * k; x < G.W + 20; x += 40 * k) c.drawImage(a.c, a.c.width - 60, 0, 40, a.c.height, x, Y - Math.round((a.ay + 40) * k), Math.ceil(40 * k), Math.round(a.c.height * k));
-        const hx = X + 44 * k, hy = Y - 6 * k; c.save(); c.translate(hx, hy); c.rotate(c2.bell.a); for (let i = 0; i < 3; i++) { c.fillStyle = '#0c0a0e'; c.fillRect(-2 * k, i * 5 * k, 4 * k, 5 * k); c.fillStyle = i % 2 ? '#8a8a96' : '#5c5c66'; c.fillRect(-1 * k, i * 5 * k + k, 2 * k, 3 * k); } c.drawImage(b.c, -Math.round(b.c.width * k / 2), Math.round(13 * k), Math.round(b.c.width * k), Math.round(b.c.height * k)); c.restore();
-        const s = Math.sin(c2.bell.a), Bx = hx - s * 50 * k, By = hy + Math.cos(c2.bell.a) * 50 * k; for (let i = 0; i < 9; i++) { const q = (T * 0.9 + i / 9) % 1; c.globalAlpha = 0.34 * (1 - q); c.fillStyle = i % 3 ? '#9ab83a' : ICHOR; const r = (2 + q * 9) * k * 0.6; c.fillRect(Math.round(Bx + Math.sin(i * 2.3 + T * 2) * 10 * q * k - r / 2), Math.round(By - q * 34 * k), r, r); } c.globalAlpha = 1; }
-      for (const f of c2.flies) if (c2.t > f.d) { c.fillStyle = f.p > 8.2 ? ICHOR_D : FLY; c.fillRect(f.x | 0, f.y | 0, f.s + 1, f.s); c.fillStyle = 'rgba(210,220,170,0.5)'; if (((T * 30 + f.p * 9) | 0) & 1) c.fillRect((f.x | 0) - 1, (f.y | 0) - 1, f.s + 2, 1); }
-      c.imageSmoothingEnabled = sm;
-      if (T > 0.9 && T < 3) { c.globalAlpha = clamp01((T - 0.9) / 0.3) * (1 - clamp01((T - 2.6) / 0.4)); G.txt(c, '"YOUR DEAD ARE MINE."', G.W / 2, Math.max(40, c2.y - 18), ICHOR, 26, 'center', true, true); c.globalAlpha = 1; }
-      c.restore();
-    },
-  };
-  function pull(T) { const q = Math.max(0, T - 1.72); return q ? ease(q / 0.75) * (G.W * 0.95) : 0; }
-  function crookX(c2, T) { const home = c2.x + c2.w * 0.5 - 46; return T < 1.5 ? G.W + 40 + (home - G.W - 40) * ease((T - 0.85) / 0.65) : home + pull(T) * 1.02; } // (the left end of the curl)
 
   // what the save keeps of the first phase for a reload in the second: the dead, card by card
   const dead = (B) => { const M = new Map(); for (const v of B._flock || fallen(B)) { const uid = (v.card && v.card.uid) || v.def.id, k = uid + '|' + v.def.id, o = M.get(k); if (o) o.n++; else M.set(k, { id: v.def.id, tier: (v.card && v.card.tier) || 1, n: 1 }); } return [...M.values()]; };
   function scene(getB, s, restart) {
     addFlavor();
     return G.FinalBoss.controller(getB, s, restart, {
-      phaseKey: 'plaguePhase', p1Key: 'plagueP1', revive: (B) => revive(B), sprite2: 'miasmar2', riseAt: 2.6, spawnAt: 2.2, cine, fallen: (B, s2) => { s2.plagueDead = dead(B); },
+      phaseKey: 'plaguePhase', p1Key: 'plagueP1', revive: (B) => revive(B), sprite2: 'miasmar2', riseAt: 3.9, spawnAt: 2.2, cine: G.WinScenes.miasmar, fallen: (B, s2) => { s2.plagueDead = dead(B); },
       col: { husk: '#2c2c1e', a: '#9ac02a', b: '#6a3a6a', core: '#f8ffe0', ring: ICHOR, tint: ICHOR },
       riseFx: (api, f, dt) => { if (Math.random() < dt * 40) motes(api, f.x + (Math.random() - 0.5) * 50, f.y + (Math.random() - 0.5) * 10, 2, 1, Math.random() < 0.5 ? FLY : ICHOR, 34); },
     });

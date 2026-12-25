@@ -1,7 +1,7 @@
 // ===== WARCAMP — the final boss registry (stage 3-3) =====
 // Every run ends against one of four (the demon lords Miasmar the Plague, Vharzul and the Chain Queen, and Omvara, the First Mother of dragons), drawn once per run from the run's seed and kept in the save
 // (RN.s.finalBoss = the entry's id: js/bosswaves.js RN.finalBoss() picks it, so a reload never changes it). Each one has
-// two forms: beating the first shows the usual victory box, and its "Continue to accolades" button is a trap: the boss's
+// two forms: beating the first shows the usual victory box, and its "Accolades" button is a trap: the boss's
 // own hand comes for the box in its own way (Miasmar: his flies rot it and his crook drags it off; the others: see their files) and he
 // rises again where he fell. Beating the second form is the true victory (the Hall of Fame, js/runend.js).
 //
@@ -25,7 +25,7 @@
 //                   builds one; or write your own with the same methods:
 //                     fake()         true while the box on screen is the false victory (phase 1 won)
 //                     onFinish(won)  the battle's result is in (phase 1 win: keep the fight going in the save)
-//                     tear(x,y,w,h)  "Continue to accolades" was pressed on the false victory: start the hand
+//                     tear(x,y,w,h)  "Accolades" was pressed on the false victory: the boss comes for the box
 //                     update(dt)     drawWorld(c, t) (inside the camera)   drawScreen(c, t) -> true while it draws
 //                     label()        the button's text            active()  the cinematic is running
 //   revive(B, o) -> spawn the second form where the first fell and resume the battle (B.over = false...); o.quiet: no music
@@ -55,31 +55,6 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
 
   const FB = {
     list: L, get,
-    // ---- a hand's ARM, so a hand never ends in a cut-off wrist ----
-    // armCanvas(W, H, draw, fin): an arm piece W x H in a hand sprite's own pixels. draw(P, g, PAD) paints it, overrunning
-    // the top and bottom by PAD (so the outline only runs down its sides: the piece joins the hand above / below and its
-    // own tile seamlessly); fin = A.finish options, plus dark(y) -> a brightness factor per row (to match the hand's
-    // shading where they meet) and after(g, PAD) for glows painted over the finish.
-    armCanvas(W, H, draw, fin = {}) {
-      const A = G.Art, PAD = 8, [c0, g0] = A.canvas(W, H + PAD * 2), P = A.pen(g0);
-      g0.save(); g0.translate(0, PAD); draw(P, g0, PAD); g0.restore();
-      A.finish(c0, Object.assign({}, fin, { grad: 0 }));
-      if (fin.dark) { const im = g0.getImageData(0, 0, W, H + PAD * 2), d = im.data; for (let y = 0; y < H + PAD * 2; y++) { const f = fin.dark(y - PAD); for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (!d[i + 3]) continue; d[i] *= f; d[i + 1] *= f; d[i + 2] *= f; } } g0.putImageData(im, 0, 0); }
-      if (fin.mottle) fin.mottle(c0, g0, W, H + PAD * 2);
-      if (fin.after) { g0.save(); g0.translate(0, PAD); fin.after(g0, PAD); g0.restore(); }
-      const [c, g] = A.canvas(W, H); g.drawImage(c0, 0, PAD, W, H, 0, 0, W, H); return c;
-    },
-    // armRun: the arm from a hand's wrist edge (y) to past the edge of the screen it comes from. start: the piece next to
-    // the wrist (forearm, elbow, upper arm), then tile repeated. dir +1: downward (a hand from below: start's top meets the
-    // wrist); -1: upward (a hand from above: start's bottom meets the wrist). k: the hand's scale (its drawn height / its
-    // sprite height), x/w: where the hand is drawn. Drawn in chunky pixels; each piece overlaps the next by a pixel.
-    armRun(c, start, tile, x, y, w, k, dir) {
-      const W = Math.round(w), X = Math.round(x), sh = Math.max(1, Math.round(start.height * k)), th = Math.max(1, Math.round(tile.height * k)), sm = c.imageSmoothingEnabled;
-      c.imageSmoothingEnabled = false; y = Math.round(y);
-      if (dir > 0) { c.drawImage(start, X, y - 1, W, sh + 1); for (let yy = y + sh - 1, n = 0; yy < G.H + 4 && n < 60; yy += th, n++) c.drawImage(tile, X, yy - 1, W, th + 1); }
-      else { c.drawImage(start, X, y - sh, W, sh + 1); for (let yy = y - sh - th, n = 0; yy > -th - 4 && n < 60; yy -= th, n++) c.drawImage(tile, X, yy, W, th + 1); }
-      c.imageSmoothingEnabled = sm;
-    },
     register(e) { FB.speaks(e); const i = L.findIndex((x) => x.id === e.id); if (i >= 0) L[i] = e; else L.push(e); return e; },
     // he can speak (js/voice.js): say(api, u, which of his lines) at a great blow; whoever he kills himself he may have a word for
     say(api, u, k) { if (G.Voice && G.Voice.fight) G.Voice.fight.boss(api, u, k); },
@@ -116,24 +91,26 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
   //   phaseKey, p1Key            (as in the entry)
   //   revive(B)                  spawn the second form (called 'spawnAt' seconds into the rising)
   //   sprite2                    the second form's sprite key (it climbs out of the ground)
-  //   riseAt (2.6)               seconds into the hand's cinematic when the rising starts
+  //   riseAt (3.9)               seconds into the hand's cinematic when the rising starts
   //   spawnAt (2.2)              seconds into the rising when the second form is spawned and the battle restarts
   //   col: { husk, a, b, core, ring, tint }   the husk's tint and the rising column's colours (hex strings)
   //   riseFx(api, f, dt)         (optional) particles while he rises
-  //   cine: { start(cin, ctl, B), update(cin, dt, ctl, B), draw(c, cin, ctl, B, t) }
-  //     cin = { t, x, y, w, h, snap } (snap: the box as it was on screen, a canvas, or null); draw paints the whole screen
-  //     layer over the battle (the box is no longer drawn by the scene while the cinematic runs)
+  //   cine: { art, box(ctl, W), start(cin, ctl, B), update(cin, dt, ctl, B), draw(c, cin, ctl, B, t) }   (js/winscenes.js has all four)
+  //     art: { name: () => a picture }: the hands, the giant..., painted while the screen is black before the fight (ctl.pic(name) asks for one)
+  //     W: the box as a board that can be stamped on and torn (js/winbreak.js); box(ctl, W): what is to be painted for a box of this size, a little a
+  //     frame, while the false victory stands there. cin = { t, x, y, w, h, coins }; draw paints the whole screen layer over the battle (the box is
+  //     no longer drawn by the scene while the cinematic runs)
   //   drawWorld(c, t, ctl, B)    (optional) extra world drawing; return true to replace the husk and column entirely
   //   fallen(B, s)               (optional) the false victory is in: what the save must keep of phase 1 for his last form
-  //   label                      ('Continue to accolades')
+  //   label                      ('Accolades')
   // }
   // ===================================================================================================================
   FB.controller = (getB, s, restart, spec) => {
     const PK = spec.phaseKey || 'finalPhase', P1K = spec.p1Key || 'finalP1', col = Object.assign({ husk: '#2a2a2a', a: '#ff8a2a', b: '#ff3a1a', core: '#fff4e0', ring: '#ffb04a' }, spec.col || {});
-    const RISE_AT = spec.riseAt || 2.6, SPAWN_AT = spec.spawnAt || 2.2;
+    const RISE_AT = spec.riseAt || 3.9, SPAWN_AT = spec.spawnAt || 2.2;
     const ctl = { stage: s[PK] === 2 ? 2 : 1, cin: null, rise: null, spec }, voice = (FB.current(s) || {}).voice, VF = voice && G.Voice && G.Voice.fight; if (VF) VF.begin(voice, ctl.stage);
     ctl.fake = () => { const B = getB(); return ctl.stage === 1 && !!B && B.over && B.winner === 0; };
-    ctl.label = () => spec.label || 'Continue to accolades';
+    ctl.label = () => spec.label || 'Accolades';
     ctl.active = () => !!(ctl.cin || ctl.rise);
     // the battle's result is in (from finish()): a false victory keeps the fight going in the save; the true one closes it
     // (the false victory pays and tallies nothing: the true end tallies the whole battle, both phases, from the same field.
@@ -143,6 +120,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
       const B = getB();
       if (won && ctl.stage === 1 && B) {
         if (VF) VF.ready(2); s[PK] = 2; s.inBattle = s.node; if (spec.fallen) spec.fallen(B, s);
+        { const f = FB.current(s), E = G.Eight; if (spec.sprite2 && f && E && E.prewarm && E.lives(spec.sprite2)) E.prewarm([{ spr: G.Art.sprite(spec.sprite2, 1), def: G.UNITS[f.unit2] }]); } // (while the box stands there, his last form is painted from every side, a little at a time)
         let rows = []; try { rows = B.statRows ? B.statRows() : []; } catch (e) { rows = []; }
         s[P1K] = { kills: B.units.filter((u) => u.team === 1 && !u.alive).length, lost: B.units.filter((u) => u.team === 0 && !u.summoned && !u.alive).length,
           rows: rows.filter((r) => r.team === 0).map((r) => ({ team: 0, spell: r.spell, dmg: r.dmg || 0, tank: r.tank || 0, heal: r.heal || 0, card: r.card ? { uid: r.card.uid } : null, id: r.id, tier: r.tier, summoned: r.summoned, key: r.key })) };
@@ -158,22 +136,26 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
       if (ctl.stage === 2) s[P1K] = null;
       if (won) s[PK] = 0; // (a loss keeps it: the run ends on Continue, and a retry could only ever be his last form)
     };
-    // the trap is sprung: grab what's on screen of the box, and the hand comes for it
-    ctl.tear = (x, y, w, h) => {
-      if (ctl.cin) return;
-      let snap = null;
-      try { const cvs = G.ctx.canvas, S2 = G.S, sx = Math.round(x * S2 + (G.OX || 0)), sy = Math.round(y * S2 + (G.OY || 0)), sw = Math.round(w * S2), shh = Math.round(h * S2);
-        const [sc, sg] = G.Art.canvas(sw, shh); sg.drawImage(cvs, sx, sy, sw, shh, 0, 0, sw, shh); snap = sc; } catch (e) { snap = null; }
-      ctl.cin = { t: 0, x, y, w, h, snap };
-      const B = getB();
-      if (spec.cine && spec.cine.start) spec.cine.start(ctl.cin, ctl, B); else { G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 4); }
+    // the pictures of his scene: painted while the screen is black before the fight (js/ui.js making()), or in the quiet of the false victory
+    const cine = spec.cine || {}, art = {}, W = (ctl.W = G.WinBreak.board());
+    ctl.pic = (k) => { if (art[k] === undefined) { art[k] = null; art[k] = cine.art[k](ctl); } return art[k]; };
+    ctl.ready = () => (ctl.stage !== 1 ? [] : [() => { if (spec.sprite2) G.Art.sprite(spec.sprite2, 1); }].concat(Object.keys(cine.art || {}).filter((k) => art[k] === undefined).map((k) => () => { ctl.pic(k); }))); // (his last form first: it is the largest of them, and used to be painted the moment he climbs out of the ground)
+    // js/scenes.js drawResult has just drawn the box of the false victory (o: what is on it, js/winbreak.js W.fit): get ready for it, or take it as it is once the button was pressed
+    ctl.box = (c, o) => {
+      if (!ctl.fake()) return; const c2 = ctl.cin; if (W.fit(o)) { if (cine.box) cine.box(ctl, W); for (const f of ctl.ready()) W.job(f); }
+      if (!c2) { W.work(G.LOW ? 2 : 3); return; } if (!c2.wait) return;
+      W.take(c, o); c2.wait = false; c2.coins = o.coins; const B = getB(); if (cine.start) cine.start(c2, ctl, B); else { G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 4); }
     };
+    // the trap is sprung: the box is drawn once more, and from then on it is his
+    ctl.tear = (x, y, w, h) => { if (!ctl.cin) ctl.cin = { t: 0, x, y, w, h, wait: true, coins: null }; };
+    // where the face of his husk is on the screen: { x, y, k: how large a pixel of the field is there }
+    ctl.face = () => { const B = getB(), f = B && B.finalFall, m = ctl.M; if (!f || !m || !f.fr) return null; const fr = f.fr, q = fr.face || { x: fr.ax, y: fr.ay * 0.3 }, d = (f.face || -1) < 0 ? -1 : 1; return { x: (m.a * (f.x + (q.x - fr.ax) * d) + m.e - (G.OX || 0)) / G.S, y: (m.d * (f.y + q.y - fr.ay) + m.f - (G.OY || 0)) / G.S, k: m.a / G.S }; };
     ctl.update = (dt) => {
       const B = getB();
       if (B && B.finalFall) B.finalFall.t += dt;
-      const c2 = ctl.cin;
+      const c2 = ctl.cin; if (c2 && c2.wait) return false;
       if (c2) {
-        c2.t += dt;
+        c2.t += dt; if (W.jobs.length) W.work(6);
         if (spec.cine && spec.cine.update) spec.cine.update(c2, dt, ctl, B);
         if (c2.t > RISE_AT && !ctl.rise) { ctl.rise = { t: 0, spawned: false }; G.Sfx.play('roar'); }
       }
@@ -184,17 +166,17 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
         if (B && r.t > 0.2 && !r.cr) { r.cr = true; if (B.T && B.T.crater && f) B.T.crater(f.x, f.y, 14); B.shake = Math.max(B.shake || 0, 8); G.Sfx.play('boom'); }
         if (f && r.t < SPAWN_AT && B.api && spec.riseFx) spec.riseFx(B.api, f, dt);
         if (!r.spawned && r.t > SPAWN_AT) { r.spawned = true; if (B) spec.revive(B); ctl.stage = 2; s[PK] = 2; s.inBattle = s.node; G.Run.save(); restart(); }
-        if (r.t > 3) { ctl.rise = null; ctl.cin = null; }
+        if (r.t > 3) { ctl.rise = null; ctl.cin = null; W.free(); for (const k in art) delete art[k]; }
       }
       return false;
     };
     // in the world (inside the camera): his fallen husk, then the rising
     ctl.drawWorld = (c, t) => {
-      const B = getB(); if (!B) return; if (VF) VF.tick(voice, B, ctl.stage); // (every frame, before the fight too)
+      const B = getB(); if (!B) return; ctl.M = c.getTransform(); if (VF) VF.tick(voice, B, ctl.stage); // (every frame, before the fight too)
       if (spec.drawWorld && spec.drawWorld(c, t, ctl, B) === true) return;
       const f = B.finalFall, r = ctl.rise;
       if (f && f.spr && (!r || r.t < 1.2)) { // the husk: on his knees, slumped, dark and smoking
-        const src = f.spr.walk[0]._src, sink = ease(f.t / 1.1), fr = (src && G.Eight && G.Eight.lives(src.key) && G.Eight.frame(src.key, src.tier, 'e', { limp: 1, s: Math.round(sink * 12) / 12 })) || f.spr.walk[0], cl = Math.min(1, f.t / 0.8), fade = r ? 1 - clamp01((r.t - 0.4) / 0.8) : 1;
+        const src = f.spr.walk[0]._src, sink = ease(f.t / 1.1), fr = (src && G.Eight && G.Eight.lives(src.key) && G.Eight.frame(src.key, src.tier, 'e', { limp: 1, s: Math.round(sink * 12) / 12 })) || f.spr.walk[0], cl = Math.min(1, f.t / 0.8), fade = r ? 1 - clamp01((r.t - 0.4) / 0.8) : 1; f.fr = fr;
         c.save(); c.translate(Math.round(f.x), Math.round(f.y)); if ((f.face || -1) < 0) c.scale(-1, 1);
         c.globalAlpha = fade; if (fr === f.spr.walk[0]) { c.scale(1, 1 - 0.32 * sink); c.rotate(0.12 * sink); } // (painted sinking to his knees, js/eight/bosses.js: never a squashed picture)
         c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
@@ -224,7 +206,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     };
     // on screen: the hand's own cinematic (the box is drawn by it, as it was when the button was pressed)
     ctl.drawScreen = (c, t) => {
-      const c2 = ctl.cin; if (!c2) return false;
+      const c2 = ctl.cin; if (!c2 || c2.wait) return false;
       if (spec.cine && spec.cine.draw) spec.cine.draw(c, c2, ctl, getB(), t);
       return true;
     };

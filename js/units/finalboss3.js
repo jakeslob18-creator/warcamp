@@ -3,7 +3,7 @@
 // corset and spiked pauldrons seamed with molten light, a skirt of hanging chains over armoured greaves, chains wound round
 // her forearms and a barbed chain whip in her hand; more chains trail from her to the ground, ending in hooks. She hooks
 // the far enemy and drags it to her feet, lashes the front rank, and calls up her bound (chain devils and lemures).
-// When her army falls the victory box appears, and its "Continue to accolades" button is a trap: a rift of hellfire tears
+// When her army falls the victory box appears, and its "Accolades" button is a trap: a rift of hellfire tears
 // open across the top of the screen, two barbed chains whip down and hook the box's corners, her clawed hand comes down
 // on its chained arm, clamps the box and crushes it like paper in her fist, then slams it down through the floor into a
 // chasm of fire. She rises where she fell, breaking the chains that bound her: Vexhara Unchained (bigger, molten-cracked,
@@ -11,7 +11,7 @@
 //
 // Registered with G.FinalBoss (js/finalboss.js): the shared controller does the bookkeeping (phase keys cqPhase / cqP1,
 // the box snapshot, the rise and spawn timing); this file brings her own hand cinematic, her husk and her rising.
-//   G.FinalBoss3 = { id, isFinal, army, army2, scene, revive, handSprite, armTile }
+//   G.FinalBoss3 = { id, isFinal, army, army2, scene, revive, handSprite }
 (() => {
   const A = G.Art, K = G.SCALE;
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
@@ -411,109 +411,6 @@
   A.register('chainqueen2', (pose, tier) => queenArt(pose, tier, true));
 
   // ======================================================================================
-  // THE HAND (for the false-victory cinematic): her crimson clawed hand coming down from above on a chained arm,
-  // open as it reaches, clenched as it crushes. armTile() is the forearm, tiled up to the rift it reaches out of.
-  // ======================================================================================
-  const HSK = ['#1a0406', '#2c070a', '#420b10', '#5a1016', '#74161e', '#8e2228', '#a8343a'];
-  const handCache = {};
-  // her forearm between x 34 and 78 (straight, so it tiles), with a burning chain wound round it
-  const drawArm = (P, g, y0, y1) => {
-    P.p([[34, y0], [78, y0], [78, y1], [34, y1]], HSK[2]); P.p([[40, y0], [52, y0], [52, y1], [40, y1]], HSK[3]); P.p([[43, y0], [47, y0], [47, y1], [43, y1]], HSK[4]); P.p([[70, y0], [78, y0], [78, y1], [70, y1]], HSK[1]); };
-  const wrapBand = (P, g, y, tilt) => { // one turn of chain round the arm: links alternating side-on and face-on, burning along its lower edge
-    for (let x = 34, i = 0; x < 78; x += 4.4, i++) { const yy = y + ((x - 34) / 44) * tilt;
-      P.l(x, yy, x + 4.6, yy + tilt / 10, 4.2, '#0e0608');
-      if (i % 2) { P.e(x + 2.2, yy + 0.2, 2.2, 1.6, '#6a6470'); P.e(x + 2.2, yy + 0.2, 1, 0.6, '#1a1014'); }
-      else { P.l(x + 0.4, yy, x + 4, yy + tilt / 12, 1.6, '#c4c8d4'); } }
-    g.strokeStyle = 'rgba(255,122,26,0.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(34, y + 2.8); g.lineTo(78, y + 2.8 + tilt); g.stroke(); };
-  function armTile() {
-    if (handCache.tile) return handCache.tile;
-    const W = 112, H = 40, PADY = 10, [c0, g0] = A.canvas(W, H + PADY * 2), P = A.pen(g0);
-    drawArm(P, g0, 0, H + PADY * 2); wrapBand(P, g0, PADY + 16, 7);
-    A.finish(c0, { seed: 63, noise: 0.06, grad: 0 });
-    const [c, g] = A.canvas(W, H); g.drawImage(c0, 0, PADY, W, H, 0, 0, W, H); // the middle rows: no outline across the top and bottom
-    return (handCache.tile = c);
-  }
-  // HER ARM above the hand: a length of chained forearm, the elbow in a spiked iron cuff with a shackle hanging from it,
-  // then the thicker upper arm (its own tile, a chain wound round it) repeating up into the rift. Bottom edge = the wrist.
-  function armSprites() {
-    if (handCache.arm) return handCache.arm;
-    const FB = G.FinalBoss, W = 112, H = 120, TH = 40;
-    const prof = (d) => { if (d <= 44) return [34, 78]; if (d <= 84) { const q = (d - 44) / 40, b = Math.sin(Math.PI * q); return [34 - 5 * b - 4 * q, 78 + 4 * b + 6 * q]; } return [30, 84]; };
-    const limb = (P, y0, y1, dOf) => { const L = [], R = []; for (let y = y0; y <= y1; y += 2) { const [l, r] = prof(dOf(y)); L.push([l, y]); R.push([r, y]); } P.p(L.concat(R.slice().reverse()), HSK[2]);
-      const band = (f, a0, a1, col) => { const pts = []; for (let y = y0; y <= y1; y += 2) pts.push([f(prof(dOf(y)), a0), y]); for (let y = y1; y >= y0; y -= 2) pts.push([f(prof(dOf(y)), a1), y]); P.p(pts, col); };
-      band(([l], a) => l + a, 6, 18, HSK[3]); band(([l], a) => l + a, 9, 13, HSK[4]); band(([, r], a) => r - a, 0, 8, HSK[1]); };
-    const wrapW = (P, g, y, tilt, x0, x1) => { // one turn of burning chain round the wider upper arm
-      const w = x1 - x0; for (let x = x0, i = 0; x < x1; x += 4.4, i++) { const yy = y + ((x - x0) / w) * tilt;
-        P.l(x, yy, x + 4.6, yy + tilt / 10, 4.2, '#0e0608');
-        if (i % 2) { P.e(x + 2.2, yy + 0.2, 2.2, 1.6, '#6a6470'); P.e(x + 2.2, yy + 0.2, 1, 0.6, '#1a1014'); } else P.l(x + 0.4, yy, x + 4, yy + tilt / 12, 1.6, '#c4c8d4'); }
-      g.strokeStyle = 'rgba(255,122,26,0.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, y + 2.8); g.lineTo(x1, y + 2.8 + tilt); g.stroke(); };
-    const embers = (g, y, tilt, x0, x1) => { g.fillStyle = 'rgba(255,170,60,0.9)'; for (let x = x0 + 2; x < x1; x += 7) g.fillRect(x, y + 3 + Math.round(((x - x0) / (x1 - x0)) * tilt), 2, 1); };
-    const start = FB.armCanvas(W, H, (P, g, PAD) => {
-      limb(P, -PAD, H + PAD, (y) => H - y);
-      wrapBand(P, g, H - 26, 6);                                                     // a last turn of chain on the forearm
-      g.strokeStyle = '#ff6a1a'; g.lineWidth = 1; g.beginPath(); g.moveTo(46, H + PAD); g.quadraticCurveTo(44, H - 14, 47, H - 40); g.stroke(); // molten veins running on up from the hand
-      g.beginPath(); g.moveTo(64, H + PAD); g.quadraticCurveTo(66, H - 12, 62, H - 40); g.stroke();
-      // the elbow's iron cuff: a dark band of plate round the joint, riveted, a spike jutting out, a shackle hanging
-      const cy = H - 64; P.p([[26, cy - 9], [92, cy - 6], [93, cy + 9], [25, cy + 7]], '#2a2630'); P.p([[27, cy - 7], [90, cy - 4], [90, cy - 1], [27, cy - 3]], '#4a4650');
-      for (let x = 31; x < 90; x += 9) { P.e(x, cy + 2 + (x - 26) * 0.03, 1.2, 1.2, '#8a8690'); }
-      P.p([[26, cy - 6], [4, cy - 16], [26, cy + 4]], '#121016'); P.l(25, cy - 4, 7, cy - 14, 0.8, '#6a6470');   // the spike
-      P.e(92, cy + 12, 4, 4, '#0e0608'); P.e(92, cy + 12, 2.6, 2.6, '#6a6470'); P.e(92, cy + 12, 1.2, 1.2, '#0e0608'); // the shackle ring...
-      for (let i = 0; i < 3; i++) P.e(92 + (i % 2) * 0.6, cy + 18 + i * 4.4, i % 2 ? 1.1 : 2, i % 2 ? 2 : 1.4, i % 2 ? '#c4c8d4' : '#6a6470'); // ...and a broken length hanging off it
-      wrapW(P, g, 12, 7, 30, 84);                                                    // a chain wound round the upper arm
-    }, { seed: 71, noise: 0.06, after: (g) => { embers(g, H - 26, 6, 34, 78); embers(g, 12, 7, 30, 84);
-      g.fillStyle = 'rgba(255,220,140,0.85)'; for (let y = H - 38; y < H; y += 6) { g.fillRect(46 + Math.round(Math.sin(y * 0.3)), y, 1, 2); g.fillRect(63 + Math.round(Math.cos(y * 0.3)), y + 3, 1, 2); }
-      const cy = H - 64, eg = g.createLinearGradient(0, cy + 6, 0, cy + 12); eg.addColorStop(0, 'rgba(255,122,26,0.7)'); eg.addColorStop(1, 'rgba(255,122,26,0)'); g.fillStyle = eg; g.fillRect(26, cy + 6, 66, 6); } }); // the cuff's lower edge glowing from the heat
-    const tile = FB.armCanvas(W, TH, (P, g, PAD) => { limb(P, -PAD, TH + PAD, () => 1000); wrapW(P, g, 16, 7, 30, 84); },
-      { seed: 73, noise: 0.06, after: (g) => embers(g, 16, 7, 30, 84) });
-    return (handCache.arm = { start, tile });
-  }
-  function handSprite(closed) {
-    const key = closed ? 'c' : 'o'; if (handCache[key]) return handCache[key];
-    const W = 112, H = 160, PADY = 10, [c0, g] = A.canvas(W, H + PADY), P = A.pen(g);
-    g.translate(0, PADY);
-    drawArm(P, g, -PADY, 64);
-    // the back of the hand: knuckles toward the fingers, lit from the upper left
-    P.e(56, 80, 25, 19, HSK[2]); P.e(50, 76, 18, 13, HSK[3]); P.e(45, 72, 9, 6, HSK[4]);
-    const finger = (bx, byy, segs, w, a0, curl, claw) => { // segments from the knuckle, pointing down; curl bends each joint further
-      let x = bx, y = byy, a = a0, ww = w;
-      for (let i = 0; i < segs.length; i++) { const L = segs[i], nx2 = x + Math.cos(a) * L, ny2 = y + Math.sin(a) * L;
-        P.l(x, y, nx2, ny2, ww, HSK[1]); P.l(x - 1, y - 0.3, nx2 - 1, ny2 - 0.3, ww * 0.6, HSK[3]); P.l(x - 1.6, y - 0.6, nx2 - 1.6, ny2 - 0.6, ww * 0.22, HSK[5]);
-        P.e(x, y, ww * 0.62, ww * 0.55, HSK[2]); x = nx2; y = ny2; a += curl; ww *= 0.82; }
-      // the talon: long, black, hooked inward, with a hot glint
-      const ca = a + curl * 0.9, tx = x + Math.cos(ca) * claw, ty = y + Math.sin(ca) * claw, px = -Math.sin(ca), py = Math.cos(ca);
-      P.p([[x + px * ww * 0.55, y + py * ww * 0.55], [tx, ty], [x - px * ww * 0.55, y - py * ww * 0.55]], '#0a0608');
-      P.l(x + px * ww * 0.2, y + py * ww * 0.2, x + (tx - x) * 0.7, y + (ty - y) * 0.7, 0.8, '#5a4a50'); };
-    if (!closed) { // reaching down: fingers spread wide, talons out
-      finger(33, 90, [16, 13, 10], 7, 1.98, -0.06, 15); finger(46, 96, [19, 15, 10], 7.4, 1.74, -0.05, 16);
-      finger(60, 97, [19, 15, 10], 7.4, 1.5, -0.03, 16); finger(73, 92, [17, 13, 9], 6.8, 1.26, -0.02, 14);
-      finger(80, 72, [14, 11], 6.8, 0.55, 0.32, 13);                      // thumb, out to the side
-    } else { // clenched: fingers crooked in round what it crushes, talons hooked under
-      finger(34, 88, [14, 10, 7], 7.2, 1.85, -0.55, 12); finger(46, 94, [15, 11, 7], 7.6, 1.68, -0.42, 13);
-      finger(60, 95, [15, 11, 7], 7.6, 1.48, 0.42, 13); finger(72, 90, [14, 10, 7], 7, 1.3, 0.55, 12);
-      finger(80, 74, [12, 10], 6.8, 1.1, 0.7, 11);
-    }
-    // burning chains wound round her wrist, one broken end hanging with its hook
-    wrapBand(P, g, 22, 7); wrapBand(P, g, 38, 6); wrapBand(P, g, 52, 5);
-    for (let i = 0; i < 4; i++) P.e(80 + (i % 2) * 0.6, 60 + i * 4.4, i % 2 ? 1.1 : 2, i % 2 ? 2 : 1.4, i % 2 ? '#c4c8d4' : '#6a6470');
-    g.strokeStyle = '#c4c8d4'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(81, 77); g.lineTo(81, 82); g.arc(78.4, 82, 2.6, 0, Math.PI * 0.9); g.stroke();
-    // molten veins over the back of the hand
-    g.strokeStyle = '#ff6a1a'; g.lineWidth = 1; g.beginPath(); g.moveTo(47, 62); g.quadraticCurveTo(44, 72, 48, 84); g.stroke(); g.beginPath(); g.moveTo(64, 62); g.quadraticCurveTo(66, 74, 61, 86); g.stroke();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    A.finish(c0, { seed: closed ? 191 : 137, noise: 0.06, grad: 0.1 });
-    { // her mottled crimson skin: soft blotches lighter and darker (not the glowing bits)
-      const im = g.getImageData(0, 0, W, H + PADY), d = im.data, hsh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7 + (closed ? 5 : 1)) * 43758.5453; return v - Math.floor(v); };
-      const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, a = hsh(ix, iy), b2 = hsh(ix + 1, iy), c2 = hsh(ix, iy + 1), e = hsh(ix + 1, iy + 1), sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return (a * (1 - sx) + b2 * sx) * (1 - sy) + (c2 * (1 - sx) + e * sx) * sy; };
-      for (let y = 0; y < H + PADY; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3] < 10 || d[i + 1] > 90) continue;
-        const m = 1 + (vn(x * 0.16, y * 0.16) - 0.5) * 0.4; d[i] = Math.min(255, d[i] * m); d[i + 1] = Math.min(255, d[i + 1] * m); d[i + 2] = Math.min(255, d[i + 2] * m); }
-      g.putImageData(im, 0, 0); }
-    // glow over the chains and veins (after the finish so it stays bright)
-    g.fillStyle = 'rgba(255,170,60,0.9)'; for (const [yy, tl] of [[22, 7], [38, 6], [52, 5]]) for (let x = 36; x < 78; x += 7) g.fillRect(x, PADY + yy + 3 + Math.round(((x - 34) / 44) * tl), 2, 1);
-    g.fillStyle = 'rgba(255,220,140,0.85)'; for (let y = 64; y < 86; y += 6) { g.fillRect(46 + Math.round(Math.sin(y * 0.3)), PADY + y, 1, 2); g.fillRect(63 + Math.round(Math.cos(y * 0.3)), PADY + y + 3, 1, 2); }
-    const [c, g2] = A.canvas(W, H); g2.drawImage(c0, 0, PADY, W, H, 0, 0, W, H); // drop the outline across the top, where the tiled arm joins
-    return (handCache[key] = c);
-  }
-
-  // ======================================================================================
   // THE SECOND PHASE: she rises where she fell, breaking the chains of the pit
   // ======================================================================================
   function revive(B, o = {}) {
@@ -535,183 +432,8 @@
   }
 
   // ======================================================================================
-  // THE CINEMATIC: rift, chains, hand, crush, slam (screen space), then her husk breaking its chains (world space)
+  // HER HUSK, breaking its chains (world space; how she takes the win screen: js/winscenes.js)
   // ======================================================================================
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  // a chain on screen: links alternating side-on and face-on along a sagging curve; heat 0..1 turns the iron to fire
-  function screenChain(c, x1, y1, x2, y2, sag, w, heat, alpha) {
-    if (alpha <= 0) return;
-    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 + sag, L = Math.hypot(x2 - x1, y2 - y1) + Math.abs(sag), n = Math.max(2, Math.ceil(L / (w * 2.1)));
-    const at = (t) => [(1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * mx + t * t * x2, (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * my + t * t * y2];
-    c.save(); c.globalAlpha = alpha; c.lineCap = 'round';
-    const path = () => { c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(mx, my, x2, y2); };
-    if (heat > 0) { path(); c.strokeStyle = `rgba(255,90,16,${0.35 * heat})`; c.lineWidth = w * 3; c.stroke(); }
-    path(); c.strokeStyle = '#0c0608'; c.lineWidth = w * 1.7; c.stroke();
-    const lit = heat > 0.5 ? '#ffe070' : '#c4c8d4', mid = heat > 0.5 ? '#ff7a1a' : '#6a6470';
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, [x, y] = at(t), [xa, ya] = at(Math.max(0, t - 0.02)), [xb, yb] = at(Math.min(1, t + 0.02)), a = Math.atan2(yb - ya, xb - xa);
-      c.save(); c.translate(x, y); c.rotate(a);
-      if (i % 2) { c.strokeStyle = mid; c.lineWidth = Math.max(1, w * 0.45); c.beginPath(); c.ellipse(0, 0, w * 1.05, w * 0.62, 0, 0, 7); c.stroke(); }
-      else { c.fillStyle = lit; c.fillRect(-w * 0.9, -w * 0.22, w * 1.8, Math.max(1, w * 0.44)); }
-      c.restore(); }
-    c.restore();
-  }
-  // a barbed hook at the end of a chain, pointing along a
-  function screenHook(c, x, y, a, s, heat) {
-    c.save(); c.translate(x, y); c.rotate(a - Math.PI / 2); c.lineCap = 'round';
-    const draw = (col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, s * 1.3); c.arc(-s * 0.6, s * 1.3, s * 0.6, 0, Math.PI * 1.05); c.stroke(); };
-    draw('#0c0608', s * 0.55); draw(heat > 0.5 ? '#ffd070' : '#d0d4de', s * 0.28);
-    c.fillStyle = heat > 0.5 ? '#ffd070' : '#d0d4de'; c.beginPath(); c.moveTo(-s * 1.2, s * 1.25); c.lineTo(-s * 1.35, s * 0.55); c.lineTo(-s * 0.95, s * 1.0); c.fill(); // the barb
-    c.restore();
-  }
-  // a jagged burning gash: along the top of the screen (the rift) or up from the bottom (the chasm)
-  function gash(c, x0, x1, h, top, seed, t) {
-    if (h < 0.5) return;
-    const pts = [], n = Math.max(6, Math.round((x1 - x0) / 14));
-    for (let i = 0; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, lens = top ? 0.75 + 0.25 * Math.sin(u * 9 + seed) : Math.max(0.05, 1 - Math.pow(2 * u - 1, 2)), jag = (i % 2 ? 1 : 0.55) * (0.8 + 0.2 * Math.sin(t * 9 + i * 1.7 + seed));
-      pts.push([x, h * lens * jag]); }
-    const Y = (d) => (top ? d : G.H - d);
-    const glow = c.createLinearGradient(0, Y(0), 0, Y(h + 60)); glow.addColorStop(0, 'rgba(255,90,16,0.42)'); glow.addColorStop(1, 'rgba(255,90,16,0)');
-    c.fillStyle = glow; c.fillRect(x0 - 30, Math.min(Y(0), Y(h + 60)), x1 - x0 + 60, h + 60);
-    const gr = c.createLinearGradient(0, Y(0), 0, Y(h)); gr.addColorStop(0, '#fff0b0'); gr.addColorStop(0.35, '#ffa030'); gr.addColorStop(0.72, '#e0400c'); gr.addColorStop(1, '#5a0a04');
-    c.fillStyle = gr; c.beginPath(); c.moveTo(x0, Y(0)); for (const [x, d] of pts) c.lineTo(x, Y(d)); c.lineTo(x1, Y(0)); c.closePath(); c.fill();
-    c.strokeStyle = '#1a0404'; c.lineWidth = 2; c.beginPath(); pts.forEach(([x, d], i) => (i ? c.lineTo(x, Y(d)) : c.moveTo(x, Y(d)))); c.stroke();
-    c.fillStyle = '#fff6c8'; for (let i = 1; i < pts.length - 1; i += 2) if (Math.sin(t * 13 + i * 2.3 + seed) > 0.3) c.fillRect(pts[i][0] | 0, Y(pts[i][1] * 0.55) | 0, 2, 2);
-  }
-  // the box as a mesh of triangles, each mapped from the snapshot: it crumples by moving the mesh
-  const MX = 7, MY = 5;
-  function buildMesh(cin) {
-    const v = [];
-    for (let j = 0; j < MY; j++) for (let i = 0; i < MX; i++) v.push({ i, j, u: i / (MX - 1), v: j / (MY - 1), jx: rnd(-1, 1), jy: rnd(-1, 1), jh: (i + j) % 2 ? rnd(0.3, 1) : -rnd(0.3, 1), x: 0, y: 0, h: 0 });
-    return v;
-  }
-  function triTex(c, img, sw, sh, s0, s1, s2, d0, d1, d2) { // draw img's triangle s* (0..1 coords) onto the screen triangle d*
-    const ux = (s1[0] - s0[0]) * sw, uy = (s1[1] - s0[1]) * sh, vx = (s2[0] - s0[0]) * sw, vy = (s2[1] - s0[1]) * sh, det = ux * vy - vx * uy; if (Math.abs(det) < 1e-6) return;
-    const Ux = d1[0] - d0[0], Uy = d1[1] - d0[1], Vx = d2[0] - d0[0], Vy = d2[1] - d0[1];
-    const a = (Ux * vy - Vx * uy) / det, cc = (Vx * ux - Ux * vx) / det, b = (Uy * vy - Vy * uy) / det, d = (Vy * ux - Uy * vx) / det;
-    const x0 = s0[0] * sw, y0 = s0[1] * sh, e = d0[0] - (a * x0 + cc * y0), f = d0[1] - (b * x0 + d * y0);
-    const gx = (d0[0] + d1[0] + d2[0]) / 3, gy = (d0[1] + d1[1] + d2[1]) / 3, grow = (p) => { const dx = p[0] - gx, dy = p[1] - gy, l = Math.hypot(dx, dy) || 1; return [p[0] + (dx / l) * 0.7, p[1] + (dy / l) * 0.7]; };
-    const [p0, p1, p2] = [grow(d0), grow(d1), grow(d2)];
-    c.save(); c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.lineTo(p2[0], p2[1]); c.closePath(); c.clip();
-    c.transform(a, b, cc, d, e, f); c.drawImage(img, 0, 0); c.restore();
-  }
-  const LV = (() => { const l = Math.hypot(-0.4, -0.6, 0.7); return [-0.4 / l, -0.6 / l, 0.7 / l]; })();
-  function drawMesh(c, cin, q, burn) {
-    const M = cin.mesh, img = cin.snap, sw = img.width, sh = img.height;
-    const at = (i, j) => M[j * MX + i];
-    for (let j = 0; j < MY - 1; j++) for (let i = 0; i < MX - 1; i++) {
-      for (const tri of [[at(i, j), at(i + 1, j), at(i + 1, j + 1)], [at(i, j), at(i + 1, j + 1), at(i, j + 1)]]) {
-        const [A0, A1, A2] = tri, d0 = [A0.x, A0.y], d1 = [A1.x, A1.y], d2 = [A2.x, A2.y];
-        const area = (d1[0] - d0[0]) * (d2[1] - d0[1]) - (d2[0] - d0[0]) * (d1[1] - d0[1]);
-        if (area <= 0.5) { // folded over: the back of the paper shows
-          c.fillStyle = '#2a1a1e'; c.beginPath(); c.moveTo(d0[0], d0[1]); c.lineTo(d1[0], d1[1]); c.lineTo(d2[0], d2[1]); c.closePath(); c.fill(); continue; }
-        triTex(c, img, sw, sh, [A0.u, A0.v], [A1.u, A1.v], [A2.u, A2.v], d0, d1, d2);
-        // a facet's light from its tilt: the crumple's creases catch the light or fall into shadow
-        const e1 = [d1[0] - d0[0], d1[1] - d0[1], (A1.h - A0.h) * 0.9], e2 = [d2[0] - d0[0], d2[1] - d0[1], (A2.h - A0.h) * 0.9];
-        let nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0]; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-        const sh2 = nx * LV[0] + ny * LV[1] + nz * LV[2] - LV[2];
-        c.beginPath(); c.moveTo(d0[0], d0[1]); c.lineTo(d1[0], d1[1]); c.lineTo(d2[0], d2[1]); c.closePath();
-        if (sh2 < 0) { c.fillStyle = `rgba(16,4,4,${Math.min(0.75, -sh2 * 1.6)})`; c.fill(); } else if (sh2 > 0) { c.fillStyle = `rgba(255,236,210,${Math.min(0.35, sh2 * 0.9)})`; c.fill(); }
-        if (q > 0.02) { c.strokeStyle = `rgba(20,6,6,${0.4 * Math.min(1, q * 2)})`; c.lineWidth = 0.7; c.stroke(); }
-        if (burn > 0) { c.fillStyle = `rgba(255,${Math.round(120 - 100 * burn)},20,${0.5 * burn})`; c.fill(); }
-      }
-    }
-  }
-
-  const cine = {
-    start(cin, ctl, B) {
-      if (!cin.snap) { const [sc, sg] = A.canvas(Math.max(8, Math.round(cin.w)), Math.max(8, Math.round(cin.h))); try { G.panel(sg, 0, 0, cin.w, cin.h, '#211826', '#140c10', '#ffd23a'); } catch (e) { sg.fillStyle = '#211826'; sg.fillRect(0, 0, cin.w, cin.h); } cin.snap = sc; }
-      cin.mesh = buildMesh(cin); cin.ev = {}; cin.fx = { embers: [], flames: [], sparks: [], bits: [] };
-      G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 4);
-    },
-    update(cin, dt, ctl, B) {
-      const T = cin.t, E = cin.ev, F = cin.fx, shake = (v) => { if (B) B.shake = Math.max(B.shake || 0, v); };
-      const once = (k, t, fn) => { if (!E[k] && T >= t) { E[k] = true; fn(); } };
-      const geo = cin.geo;
-      once('rift', 0.1, () => { G.Sfx.play('sizzle'); G.Sfx.play('whoosh'); shake(5); });
-      once('chA', 0.32, () => G.Sfx.play('whoosh'));
-      once('chB', 0.44, () => G.Sfx.play('whoosh'));
-      const bite = (x, y) => { G.Sfx.play('clank'); for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, v = rnd(60, 220); F.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.15, 0.35) }); } };
-      once('biteA', 0.56, () => { if (geo) bite(geo.cA[0], geo.cA[1]); shake(6); });
-      once('biteB', 0.68, () => { if (geo) bite(geo.cB[0], geo.cB[1]); shake(7); });
-      once('say', 1.05, () => { if (G.Voice) G.Voice.say('chainqueen', 'KNEEL.'); });
-      once('clamp', 1.12, () => { G.Sfx.play('boom'); G.Sfx.play('thud'); G.Sfx.play('roar'); shake(12); if (geo) for (let i = 0; i < 20; i++) { const a = Math.random() * 6.283, v = rnd(80, 260); F.sparks.push({ x: geo.ccx + rnd(-geo.hw * 0.35, geo.hw * 0.35), y: geo.tipY + rnd(-10, 10), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.15, 0.4) }); } });
-      once('cr1', 1.22, () => G.Sfx.play('packTear')); once('cr2', 1.45, () => G.Sfx.play('packTear')); once('cr3', 1.7, () => G.Sfx.play('packTear'));
-      once('chasm', 1.9, () => { G.Sfx.play('sizzle'); G.Sfx.play('boom'); shake(8); });
-      once('slam', 2.0, () => G.Sfx.play('whoosh'));
-      once('hit', 2.28, () => { G.Sfx.play('boom'); G.Sfx.play('boom'); G.Sfx.play('sizzle'); shake(18);
-        const cx = geo ? geo.ccx : G.W / 2;
-        for (let i = 0; i < 70; i++) F.flames.push({ x: cx + rnd(-90, 90), y: G.H + 2, vx: rnd(-40, 40), vy: -rnd(120, 420), life: rnd(0.5, 1.2), s: rnd(3, 7) });
-        for (let i = 0; i < 22; i++) F.bits.push({ x: cx + rnd(-40, 40), y: G.H - 10, vx: rnd(-160, 160), vy: -rnd(150, 360), r: rnd(0, 6), vr: rnd(-12, 12), s: rnd(3, 7), life: rnd(0.8, 1.5) }); });
-      once('back', 2.36, () => G.Sfx.play('whoosh'));
-      // embers drift down out of the rift while it is open; fire boils up out of the chasm once it opens
-      if (T > 0.15 && T < 2.9) for (let i = 0; i < 2; i++) F.embers.push({ x: Math.random() * G.W, y: rnd(4, 18), vx: rnd(-14, 14), vy: rnd(30, 90), life: rnd(0.6, 1.4), s: Math.random() < 0.3 ? 2 : 1 });
-      if (T > 1.9 && T < 3.1) for (let i = 0; i < (T < 2.3 ? 2 : 4); i++) F.flames.push({ x: (geo ? geo.ccx : G.W / 2) + rnd(-1, 1) * (geo ? geo.chW : 140), y: G.H + 4, vx: rnd(-10, 10), vy: -rnd(50, 170), life: rnd(0.4, 0.9), s: rnd(2, 5) });
-      for (const L of [F.embers, F.flames, F.sparks]) for (const p of L) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
-      for (const p of F.bits) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.r += p.vr * dt; p.life -= dt; }
-      for (const k2 of ['embers', 'flames', 'sparks', 'bits']) F[k2] = F[k2].filter((p) => p.life > 0 && p.y < G.H + 30 && p.y > -40);
-    },
-    draw(c, cin, ctl, B, t) {
-      const T = cin.t, F = cin.fx, bx = cin.x, byy = cin.y, bw = cin.w, bh = cin.h, ccx = bx + bw / 2;
-      // the dark: everything dims, red-black, and the field shows through again for the rising
-      const dim = 0.62 * (1 - 0.3 * clamp01(T / 1.2)) * (1 - clamp01((T - 1.9) / 1.2));
-      if (dim > 0) { c.fillStyle = `rgba(12,2,2,${dim})`; c.fillRect(0, 0, G.W, G.H); }
-      const sh = (B && B.shake ? Math.min(6, B.shake) : 0) * (T < 2.6 ? 1 : 0);
-      c.save(); c.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
-      // ---- the geometry of the moment ----
-      const HS = Math.max(1.5, Math.min(2.4, bw / 140)), hw = 112 * HS, hh = 160 * HS;
-      const riftH = 26 * ease((T - 0.1) / 0.3) * (1 - ease((T - 2.75) / 0.3)), riftY = Math.max(2, riftH * 0.5);
-      const hoist = 12 * ease((T - 0.68) / 0.25), swing = 0.035 * Math.sin((T - 0.68) * 13) * Math.exp(-Math.max(0, T - 0.68) * 3) * (T > 0.68 ? 1 : 0), jolt = T > 1.12 ? 4 * Math.exp(-(T - 1.12) * 8) : 0;
-      const gripY = byy + bh * 0.42 - hoist + jolt, clampTop = gripY - hh * 0.5; // her palm comes down over the middle of the box
-      const down = ease((T - 0.8) / 0.32), downO = 1 - Math.pow(1 - clamp01((T - 0.8) / 0.32), 3);
-      const slamQ = clamp01((T - 2.0) / 0.28), slam = slamQ * slamQ * (G.H - gripY + hh * 0.55);
-      const backQ = clamp01((T - 2.36) / 0.42), back = backQ * backQ;
-      let handTop = -hh - 10 + (clampTop + hh + 10) * downO + slam; if (T > 2.36) handTop = (clampTop + slam) + (-hh - 30 - (clampTop + slam)) * back;
-      const closed = T > 1.12 && T < 2.36;
-      const chW = Math.min(G.W * 0.42, bw * 0.75), chH = 30 * ease((T - 1.9) / 0.18) * (1 - ease((T - 2.9) / 0.4));
-      cin.geo = { ccx, gripY, tipY: clampTop + hh * 0.72, hw, chW, cA: [bx + 6, byy - hoist + 6], cB: [bx + bw - 6, byy - hoist + 6] };
-      // ---- the box: hoisted on the chains, clamped, crumpled to a ball in her fist, slammed down ----
-      const q = ease((T - 1.22) / 0.7), G0 = [ccx, clampTop + hh * 0.84], maxD = Math.hypot(bw / 2, bh) || 1, cell = bw / (MX - 1); // crushed into a ball at her fingertips
-      const cs = Math.cos(swing), sn = Math.sin(swing);
-      for (const v of cin.mesh) {
-        const rx = bx + v.u * bw - ccx, ry = byy + v.v * bh - byy; // the box's own point, about its top centre
-        let x = ccx + rx * cs - ry * sn, y = byy - hoist + jolt + rx * sn + ry * cs;
-        const dn = Math.hypot(x - G0[0], y - G0[1]) / maxD, qv = clamp01(q * 1.3 - dn * 0.3), s = 1 - 0.7 * ease(qv), amp = cell * (0.36 * Math.sin(Math.PI * qv) + 0.16 * qv);
-        x = G0[0] + (x - G0[0]) * s + v.jx * amp; y = G0[1] + (y - G0[1]) * s + v.jy * amp * 0.8 + slam; v.x = x; v.y = y; v.h = v.jh * amp;
-      }
-      const gone = T > 2.3;
-      if (!gone) drawMesh(c, cin, q, clamp01((T - 2.02) / 0.25));
-      // ---- the rift across the top, and the chains out of it hooked into the box's corners ----
-      gash(c, -10, G.W + 10, riftH, true, 1.3, t);
-      const corner = (i) => { const v = cin.mesh[i]; return [v.x, v.y]; }, A1 = [bx + bw * 0.1, riftY], A2 = [bx + bw * 0.9, riftY];
-      const chainTo = (anc, t0, i, flip) => {
-        const q2 = clamp01((T - t0) / 0.24); if (q2 <= 0) return;
-        const end = corner(i), retract = clamp01((T - 2.3) / 0.25), tip = [anc[0] + (end[0] - anc[0]) * q2 * (1 - retract), anc[1] + (end[1] - anc[1]) * q2 * (1 - retract)];
-        const taut = clamp01((T - 0.68) / 0.15), sag = (1 - q2) * 30 + (1 - taut) * 14 * q2;
-        screenChain(c, anc[0], anc[1], tip[0], tip[1], sag, Math.max(2.2, HS * 1.3), 0.4 + 0.6 * clamp01((T - 1.1) / 0.6), 1 - clamp01((T - 2.45) / 0.2));
-        if (retract < 1) screenHook(c, tip[0], tip[1], Math.atan2(tip[1] - anc[1], tip[0] - anc[0]) + (flip ? 0.3 : -0.3), Math.max(3, HS * 2.2), T > 1.1 ? 1 : 0);
-      };
-      chainTo(A1, 0.32, 0, false); chainTo(A2, 0.44, MX - 1, true);
-      // ---- the hand, and her arm tiled up to the rift ----
-      if (T > 0.78 && T < 2.85 && handTop < G.H + 10) {
-        const hx = Math.round(ccx - hw / 2), top = Math.round(handTop), AR = armSprites(), H2 = Math.round(hh);
-        G.FinalBoss.armRun(c, AR.start, AR.tile, hx, top + 1, Math.round(hw), H2 / 160, -1); // her arm, from the wrist up into the rift (forearm, cuffed elbow, upper arm)
-        c.imageSmoothingEnabled = false; c.drawImage(handSprite(closed), hx, top, Math.round(hw), H2);
-        gash(c, -10, G.W + 10, riftH, true, 1.3, t); // the rift's lip over the arm, so it reaches out of it
-      }
-      // ---- the chasm along the bottom, the fire out of it, sparks and burning scraps ----
-      gash(c, ccx - chW, ccx + chW, chH, false, 4.1, t);
-      for (const p of F.flames) { const a = clamp01(p.life * 1.5); c.globalAlpha = a; c.fillStyle = p.life > 0.7 ? '#fff0b0' : p.life > 0.4 ? '#ffa030' : p.life > 0.2 ? '#e0400c' : '#3a0804'; c.fillRect(p.x | 0, p.y | 0, p.s, p.s * 1.6); }
-      for (const p of F.embers) { c.globalAlpha = clamp01(p.life * 1.4); c.fillStyle = p.s > 1 ? '#ffd070' : '#ff7a1a'; c.fillRect(p.x | 0, p.y | 0, p.s, p.s); }
-      for (const p of F.sparks) { c.globalAlpha = clamp01(p.life * 4); c.fillStyle = '#fff6c0'; c.fillRect(p.x | 0, p.y | 0, 2, 2); }
-      for (const p of F.bits) { c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.globalAlpha = clamp01(p.life); c.fillStyle = (p.s | 0) % 2 ? '#3a1a14' : '#ff8a30'; c.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); c.restore(); }
-      c.globalAlpha = 1;
-      // the word that comes with the hand
-      if (T > 1.15 && T < 2.9) { const a = clamp01((T - 1.15) / 0.25) * (1 - clamp01((T - 2.5) / 0.4)); c.globalAlpha = a;
-        G.txt(c, '"KNEEL."', G.W / 2, Math.max(44, riftH + 30), '#ffb04a', 26, 'center', true, true); c.globalAlpha = 1; }
-      c.restore();
-    },
-  };
-
   // ---- the husk (bound to the ground by chains of the pit) and the rising (the chains glow, burst, and she climbs out) ----
   const BOUND = { kind: 'chain', segs: 10, tip: 'spike', width: 2, colors: { out: '#100a0c', a: '#9a9ca8', b: '#4a4650' } };
   const BOUND_W = Object.assign({}, BOUND, { colors: { out: '#2a0806', a: '#ffb060', b: '#c4401a' } });
@@ -724,7 +446,7 @@
     const f = B.finalFall, r = ctl.rise; if (!f) return true;
     const fh = f.spr ? f.spr.walk[0].h : 100;
     if (f.spr && (!r || r.t < 1.3)) { // the husk: on her knees, slumped, the fire in her gone dark
-      const src = f.spr.walk[0]._src, sink = ease(f.t / 1.1), fr = (src && G.Eight && G.Eight.lives(src.key) && G.Eight.frame(src.key, src.tier, 'e', { limp: 1, s: Math.round(sink * 12) / 12 })) || f.spr.walk[0], cl = Math.min(1, f.t / 0.8), fade = r ? 1 - clamp01((r.t - 0.5) / 0.8) : 1;
+      const src = f.spr.walk[0]._src, sink = ease(f.t / 1.1), fr = (src && G.Eight && G.Eight.lives(src.key) && G.Eight.frame(src.key, src.tier, 'e', { limp: 1, s: Math.round(sink * 12) / 12 })) || f.spr.walk[0], cl = Math.min(1, f.t / 0.8), fade = r ? 1 - clamp01((r.t - 0.5) / 0.8) : 1; f.fr = fr;
       c.save(); c.translate(Math.round(f.x), Math.round(f.y)); if ((f.face || -1) < 0) c.scale(-1, 1);
       c.globalAlpha = fade; if (fr === f.spr.walk[0]) { c.scale(1, 1 - 0.3 * sink); c.rotate(0.1 * sink); } // (painted sinking to her knees, js/eight/bosses.js)
       c.drawImage(fr.c, -Math.round(fr.ax), -Math.round(fr.ay));
@@ -790,12 +512,13 @@
   function scene(getB, s, restart) {
     addFlavor();
     const FB = FBm(); if (!FB || !FB.controller) return null;
-    const ctl = FB.controller(getB, s, restart, { phaseKey: PK, p1Key: P1K, revive, sprite2: 'chainqueen2', riseAt: 2.6, spawnAt: 2.2,
-      col: { husk: '#1a0808', a: '#ff7a1a', b: '#c4280a', core: '#fff0b0', ring: '#ffa030', tint: '#ff9a3a' }, riseFx, cine, drawWorld });
+    const ctl = FB.controller(getB, s, restart, { phaseKey: PK, p1Key: P1K, revive, sprite2: 'chainqueen2', riseAt: 3.9, spawnAt: 2.2,
+      col: { husk: '#1a0808', a: '#ff7a1a', b: '#c4280a', core: '#fff0b0', ring: '#ffa030', tint: '#ff9a3a' }, riseFx, cine: G.WinScenes.chain_queen, drawWorld });
     API._ctl = ctl; // (a peek for the test scripts: the cinematic's clock)
     return ctl;
   }
-  const API = { id: ID, isFinal, army, army2, scene, revive, handSprite, armTile, armSprites, _ctl: null };
+  const handSprite = (closed) => G.WinScenes.chain_queen.art[closed ? 'shut' : 'open'](); // (her hand out of the rift: js/winscenes.js)
+  const API = { id: ID, isFinal, army, army2, scene, revive, handSprite, _ctl: null };
   const entry = { id: ID, name: 'Vexhara, the Chain Queen', unit: ID, unit2: ID2, phaseKey: PK, p1Key: P1K, voice: 'chainqueen', fallLine: 'Vexhara falls, and her chains go slack. The land is yours.', army, army2, scene, revive, handSprite, isFinal, api: API };
   if (G.FinalBoss && G.FinalBoss.register) G.FinalBoss.register(entry); else { const L = (G.FINAL_BOSSES = G.FINAL_BOSSES || []); const i = L.findIndex((x) => x.id === ID); if (i >= 0) L[i] = entry; else L.push(entry); }
   G.FinalBoss3 = API;

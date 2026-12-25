@@ -263,7 +263,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
 
   return {
     noEvolve: true, mark, onBack() { if (phase === 'fight' && !res) paused = true; }, // (back from the main menu: the fight waits, paused)
-    loading: 'The armies take the field', ready() { return (figs ? figs() : []).concat((c) => { this.draw(c, G.time); }).concat(G.Eight && G.Eight.load ? G.Eight.load(1200) : []); }, // (all that is made as it is first drawn, and the first pictures of both armies, while the screen is still black: js/ui.js making())
+    loading: 'The armies take the field', ready() { return (figs ? figs() : []).concat((c) => { this.draw(c, G.time); }).concat(ORC && ORC.ready ? ORC.ready() : []).concat(G.Eight && G.Eight.load ? G.Eight.load(1200) : []); }, // (all that is made as it is first drawn, and the first pictures of both armies, while the screen is still black: js/ui.js making())
     update(dt) {
       if (phase === 'deploy') { if (TURN.length && !TURN.told) { TURN.told = true; G.Traitor.reveal(TURN); } B.update(dt); return; }
       if (!paused || res) { if (speed < 1) B.update(Math.min(dt, 1 / 30) * speed); else for (let i = 0; i < speed; i++) B.update(Math.min(dt, 1 / 30)); } // ½× runs one slowed step; paused: nothing moves
@@ -313,7 +313,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       }
       if (live) G.drawTraits(c, placed.map((p) => p.card), Math.round(((B.T.campX || 0) - cam.x) * cam.z) + 6 > 4 ? Math.min(150, Math.round(((B.T.campX || 0) - cam.x) * cam.z) + 6) : 4, 31, t, phase !== 'deploy');
       if (phase === 'deploy') drawDeploy(c, t); else drawFight(c, t);
-      if (ORC && ORC.drawScreen(c, t)) { /* the boss's hand takes the box down (js/finalboss.js) */ } else if (res && !view) { c.save(); c.globalAlpha = Math.min(1, Math.max(0.05, (G.time - (res.back || -9)) / 0.18)); drawResult(c, t); c.restore(); } else if (res) drawView(c, t); // (the box fades back in)
+      if (ORC && ORC.drawScreen(c, t)) { /* the boss's hand takes the box down (js/finalboss.js) */ } else if (res && !view) { c.save(); c.globalAlpha = ORC && ORC.active() ? 1 : Math.min(1, Math.max(0.05, (G.time - (res.back || -9)) / 0.18)); drawResult(c, t); c.restore(); } else if (res) drawView(c, t); // (the box fades back in)
       if (phase !== 'deploy') drawStats(c, t);
     },
   };
@@ -505,8 +505,9 @@ G.BattleScene = (kind, col = 0, keep = null) => {
         G.prose(c, '', x + w / 2, ty, 0, { fit: tf, align: 'center', col: res.tame.ok ? '#7dff8a' : '#ff9a9a' }); }
       if (!rolled) return;
     }
+    if (done) G.button(c, ORC ? ORC.label() : SEAK ? 'Claim the plunder' : kind === 'boss' && !s.fortChest ? 'Claim the stage' : kind === 'tame' ? 'Back to map' : kind === 'mimic' ? 'Claim the hoard' : s.fortChest ? 'Open the strongbox' : 'To the shop', (x + w / 2) - 75, y + h - 42, 150, 30, '#3d8b4a', ORC && ORC.fake() ? () => ORC.tear(x, y, w, h) : cont, { size: ORC ? 20 : 13 });
+    if (done && ORC && ORC.fake()) ORC.box(c, { x, y, w, h, coins: res.coins, title: ['Territory claimed!', x + w / 2, y + 26, 19], btns: [['View battlefield', x + w / 2 - 64, y + h - 80, 128, 26, '#4a5a8a', 11], [ORC.label(), x + w / 2 - 75, y + h - 42, 150, 30, '#3d8b4a', 20]] }); // (the boss's own business with this box: js/finalboss.js, js/winbreak.js)
     if (res.coins) for (const q of res.coins) if (q.y < G.H + 10) { const w = Math.abs(Math.cos(q.r)) * 10 + 1; c.drawImage(G.icons.coin, q.x - w / 2, q.y - 5, w, 10); }
-    if (done) G.button(c, ORC ? ORC.label() : SEAK ? 'Claim the plunder' : kind === 'boss' && !s.fortChest ? 'Claim the stage' : kind === 'tame' ? 'Back to map' : kind === 'mimic' ? 'Claim the hoard' : s.fortChest ? 'Open the strongbox' : 'To the shop', (x + w / 2) - 75, y + h - 42, 150, 30, '#3d8b4a', ORC && ORC.fake() ? () => ORC.tear(x, y, w, h) : cont, { size: 13 });
   }
 };
 

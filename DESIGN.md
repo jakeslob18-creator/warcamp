@@ -1135,6 +1135,15 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 - **Lava:** the rings of popping bubbles are kept pictures. One drawn ring a frame cost the graphics chip as much as three full screens. (A converter that turned every outline into single lines was tried and dropped: it helped only here and made the encyclopedia dearer.)
 - Measured, page time per frame in a large fight: 9.6 → 5.8 ms and 13.6 → 8.7 ms; scrolling the encyclopedia: longest freeze 512 → 67 ms; entering a large battle: longest freeze 1,552 → 797 ms, the first answer to the tap 1,665 → 40 ms. Graphics chip: lava lands less than half, the encyclopedia about a third.
 
+## v0.9.105
+**The final bosses tear down the win screen, each in his own way** (3.9 s before he rises, was 2.6 s). js/winbreak.js is the breakable board (the real box, painted once, with its letters and buttons loose; stamps, burns, splits, pieces); js/winscenes.js holds the four scenes (`SC.<boss>`: art / box / start / update / draw).
+- **Miasmar:** mould and flies eat the board, the letters drop off, bony fingers come over the top, his crook hooks it and the bell tolls; it tears like wet wood.
+- **Vharzul:** three hammer blows from behind, it burns through from the middle and the letters melt; two clawed hands rip the hole apart. His own hands on the hammer stay in the dark (`dusk()`) until the two that did the tearing are gone.
+- **Vexhara:** four hooks bite the corners, the chains glow, her hand crushes the middle and slams it into the pit; she rises between burning chains.
+- **Omvara:** eyes in the dark, a bolt through the letters, venom through the wood, two heads tear the board between them; her unbound form stands behind.
+- Afterwards the giant crumbles and streams into the husk on the field, whose eyes open, and the boss rises as before. The scenes' pictures and the last form are painted while the fight loads (`ORC.ready()`, joined to the battle's own `ready()`): no new canvas and no pixel read back while it runs.
+- The button after the true win reads just **Accolades**, in letters as large as the button holds.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
