@@ -960,8 +960,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     }
     const im = cimg(pc.k, pc.sd || 1); if (!im) return;
     if (pc.k === 'spike') { const fx = (pc.x - im.width / 2 + 5) | 0, fy = pc.y - 2; // a stake's shadow runs along the ground from its foot
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.moveTo(fx, fy - 1); ctx.lineTo(fx + im.width * 0.75, fy + 1.5); ctx.lineTo(fx + im.width * 0.7, fy + 3); ctx.lineTo(fx - 1, fy + 2); ctx.closePath(); ctx.fill(); }
-    else { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(pc.x + 2, pc.y - 1, im.width * 0.4, 2.2, 0, 0, 7); ctx.fill(); }
+      const iw = im.width; G.Kept.shape(ctx, 'spike' + iw, fx, fy, [-1, -1, iw * 0.75, 3], 'rgba(0,0,0,0.2)', (g2) => { g2.moveTo(0, -1); g2.lineTo(iw * 0.75, 1.5); g2.lineTo(iw * 0.7, 3); g2.lineTo(-1, 2); g2.closePath(); }); }
+    else G.Kept.oval(ctx, pc.x + 2, pc.y - 1, im.width * 0.4, 2.2, 'rgba(0,0,0,0.22)');
     ctx.drawImage(im, (pc.x - im.width / 2) | 0, (pc.y - im.height) | 0);
     if (pc.k === 'lamp') glow(ctx, pc.x, pc.y - 7, 16, 0.22 + Math.sin(time * 2 + pc.x) * 0.06, '90,170,255');
   }
@@ -1170,11 +1170,11 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     if (croak) { ctx.fillStyle = '#e8f0a0'; ctx.beginPath(); ctx.arc(fx + f * 2.5, fy - 0.5, 1.8, 0, 7); ctx.fill(); }
   }
   function drawWater(ctx, time) {
-    if (wdecoCv) ctx.drawImage(wdecoCv, 0, 0);
+    if (wdecoCv) G.Kept.layer(ctx, wdecoCv);
     for (const [x, y, h, cat, ph] of wf.reeds) { // swaying reeds / cattails
       if (ECTO && ph > 3.1) continue;
-      const sw = Math.sin(time * 1.4 + ph) * 1.3; ctx.lineWidth = 1;
-      for (let k = 0; k < 3; k++) { ctx.strokeStyle = reedCol[k]; ctx.beginPath(); ctx.moveTo(x + k - 1, y); ctx.lineTo(x + (k - 1) * 1.6 + sw * (0.6 + k * 0.2), y - h * (0.62 + k * 0.17)); ctx.stroke(); }
+      const sw = Math.sin(time * 1.4 + ph) * 1.3, sq = Math.round(sw * 7) / 7, hq = Math.round(h); // (its stalks: a kept picture for each lean, a seventh of a pixel apart)
+      G.Kept.pic(ctx, 'reed' + hq + 'l' + Math.round(sw * 7) + reedCol[0], x, y, [-5, -hq - 1, 5, 1], (g2) => { g2.lineWidth = 1; for (let k = 0; k < 3; k++) { g2.strokeStyle = reedCol[k]; g2.beginPath(); g2.moveTo(k - 1, 0); g2.lineTo((k - 1) * 1.6 + sq * (0.6 + k * 0.2), -hq * (0.62 + k * 0.17)); g2.stroke(); } });
       if (ECTO) { // bone reeds (half as many as rushes): knuckled stalks topped with a knob of bone
         for (let j = 3; j < h * 0.8; j += 3) { ctx.fillStyle = '#8a8068'; ctx.fillRect(Math.round(x - 1 + sw * j / h), Math.round(y - j), 3, 1); }
         if (cat) { ctx.fillStyle = '#efe8d4'; ctx.fillRect(Math.round(x + sw - 1), Math.round(y - h - 2), 3, 3); ctx.fillStyle = '#6a6250'; ctx.fillRect(Math.round(x + sw), Math.round(y - h - 1), 1, 1); }
@@ -1227,9 +1227,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   }
 
   // ---------- ground pass ----------
-  const NOFIRE = [];
-  T.drawGround = (ctx, time) => {
-    if (dirty) { g.putImageData(img, 0, 0); dirty = false; }
+  const NOFIRE = []; let putAt = -1;
+  T.drawGround = (ctx, time) => { G.Kept.begin(ctx);
+    if (dirty && !(time - putAt < 0.03 && time >= putAt)) { g.putImageData(img, 0, 0); dirty = false; putAt = time; } // (some thirty times a second at most: the whole of it goes to the graphics chip again each time)
     ctx.drawImage(cv, 0, 0);
     // glowing cracks breathe
     if (glowPts.length) {
@@ -1251,13 +1251,12 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       ctx.globalAlpha = 1;
     }
     drawWater(ctx, time);
-    ctx.drawImage(backCv, 0, 0); // far silhouettes behind the tree line
+    G.Kept.layer(ctx, backCv); // far silhouettes behind the tree line
     // props and tree lines together, back to front by base y, so a trunk never paints over a bush standing in front of it
     const items = T.decor.concat(T.trees).sort((p, q) => p.y - q.y);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
     for (const o of items) {
-      if (o.sp) { if (o.fallen) continue; const w = o.burnt ? 7 : Math.max(8, (treeImg(o).width || 30) * 0.34); ctx.beginPath(); ctx.ellipse(o.x + 5, o.y - 1, w, o.burnt ? 2.5 : 4.5, 0, 0, 7); ctx.fill(); }
-      else { propImg(o); ctx.beginPath(); ctx.ellipse(o.x + 2, o.y - 0.5, o.img.width * 0.42, 2, 0, 0, 7); ctx.fill(); }
+      if (o.sp) { if (o.fallen) continue; const w = o.burnt ? 7 : Math.max(8, (treeImg(o).width || 30) * 0.34); G.Kept.oval(ctx, o.x + 5, o.y - 1, w, o.burnt ? 2.5 : 4.5, 'rgba(0,0,0,0.22)'); }
+      else { propImg(o); G.Kept.oval(ctx, o.x + 2, o.y - 0.5, o.img.width * 0.42, 2, 'rgba(0,0,0,0.22)'); }
     }
     // burning ground cells are merged into the same back-to-front pass, so flames behind a tree stay behind it
     const fl = burning.size ? Array.from(burning).sort((p, q) => p - q) : NOFIRE; let fi = 0;
@@ -1284,7 +1283,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
       if (t.burning) for (let k = 0; k < 6; k++) { const fx = t.x - 12 + ((k * 37 + time * 40) % 24), fy = t.y - 20 - ((k * 13 + time * 30) % 26);
         ctx.fillStyle = k % 2 ? '#ff6a1a' : '#ffc040'; ctx.fillRect(fx | 0, fy | 0, 3, 4); }
     }
-    ctx.drawImage(shadeCv, 0, 0); // depth: darker toward the top and bottom edges
+    G.Kept.layer(ctx, shadeCv); // depth: darker toward the top and bottom edges
     if (FORT && !FORTJS) drawCastle(ctx, time);
     if (SCN && SCN.back) SCN.back(ctx, time); // the enemy's side: trodden ground, a castle's yard (js/scenery.js)
     while (fi < fl.length) flameCell(fl[fi++]); // flames in front of every tree
@@ -1343,17 +1342,15 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     else if (SNOWY) { for (let x = -8; x < W + 8; x += 10 + Rr() * 10) P.e(x, 16, 12 + Rr() * 8, 5 + Rr() * 4, '#dfeaf2'); for (let x = 0; x < W; x += 3) if (Rr() < 0.3) P.px(x, 12 + Rr() * 3, '#ffffff'); }
     else for (let x = -6; x < W + 6; x += 8 + Rr() * 12) P.e(x, 17, 6 + Rr() * 7, 3 + Rr() * 5, FR[0]);
     return c; });
-  T.drawAmbient = (ctx, time) => {
+  T.drawAmbient = (ctx, time) => { G.Kept.begin(ctx);
     if (STYLE === 'lush') { // god rays through the canopy
       for (let k = 0; k < 3; k++) { const x0 = 110 + k * 200 + Math.sin(time * 0.15 + k * 2) * 14, w = 22 + k * 6;
-        ctx.globalAlpha = 0.05 + 0.02 * Math.sin(time * 0.6 + k); ctx.fillStyle = '#fff2b0';
-        ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0 + w, 0); ctx.lineTo(x0 + w + 70, H); ctx.lineTo(x0 + 70, H); ctx.fill(); }
+        ctx.globalAlpha = 0.05 + 0.02 * Math.sin(time * 0.6 + k); G.Kept.shape(ctx, 'ray' + w + 'h' + H, x0, 0, [0, 0, w + 70, H], '#fff2b0', (g2) => { g2.moveTo(0, 0); g2.lineTo(w, 0); g2.lineTo(w + 70, H); g2.lineTo(70, H); g2.closePath(); }); }
       ctx.globalAlpha = 1;
     }
     if (STYLE === 'styx' || STYLE === 'cobble' || SNOWY) { // drifting mist banks
-      ctx.fillStyle = STYLE === 'styx' ? '#9affc8' : '#e8f0f8';
       for (let k = 0; k < 3; k++) { ctx.globalAlpha = STYLE === 'styx' ? 0.06 : 0.045; const x = ((time * (6 + k * 3) + k * 260) % (W + 300)) - 150;
-        ctx.beginPath(); ctx.ellipse(x, 70 + k * 70, 150, 18, 0, 0, 7); ctx.fill(); }
+        G.Kept.oval(ctx, x, 70 + k * 70, 150, 18, STYLE === 'styx' ? '#9affc8' : '#e8f0f8'); }
       ctx.globalAlpha = 1;
     }
     const wdx = T.windDrift(time), wnow = T.windAt(time), wrap = (v) => ((v % W) + W) % W;
@@ -1397,7 +1394,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     if (STYLE === 'hell' || STYLE === 'throne' || STYLE === 'magma' || STYLE === 'ash') { ctx.fillStyle = 'rgba(255,70,20,0.045)'; ctx.fillRect(0, 0, W, H); }
     if (STYLE === 'lush') { const kg = (wnow * 0.9 + Math.sin(time * 1.3) * 0.15 * Math.abs(wnow)) * 0.12; ctx.save(); ctx.translate(0, H); ctx.transform(1, 0, -kg, 1, 0, 0); ctx.drawImage(fgCv, 0, -16); ctx.restore(); }
     else ctx.drawImage(fgCv, 0, H - 16);
-    ctx.drawImage(vigCv, 0, 0);
+    G.Kept.layer(ctx, vigCv);
   };
   return T;
 };

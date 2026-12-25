@@ -37,9 +37,7 @@
   const addFlavor = () => { const F = G.FLAVOR && G.FLAVOR.u; if (!F) return;
     if (!F.vharzul) F.vharzul = 'He forged his own throne. Then he forged the mountain to put it on.';
     if (!F.vharzul_reforged) F.vharzul_reforged = 'Every time you break him, the metal comes back harder.'; };
-  const VOICE = { f: 56, rng: 2, cps: 4.5, w: ['sawtooth', 'square'], fm: 0.62, q: 4, rasp: 0.75, growl: 24, verb: 0.45, glide: -2.5, vib: 0.2, vol: 1.4, gap: 0.14, fall: 3 }; // a furnace roar: low, slow and rough
-  const addVoice = () => { if (G.Voice && G.Voice.cast && !G.Voice.cast.vharzul) G.Voice.cast.vharzul = VOICE; };
-  if (typeof window !== 'undefined') window.addEventListener('load', () => { addFlavor(); addVoice(); });
+  if (typeof window !== 'undefined') window.addEventListener('load', addFlavor);
 
   // ======================================================================================
   // ABILITIES AND PASSIVES
@@ -58,7 +56,7 @@
         speed: 165, arc: 46, type: 'fire', ignite: 1, aim: { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d * 0.6 },
         onHit: (a2, v) => { stat(a2, v, 'burn', 4, u.atk * 0.12, u); } });
     }
-    api.text(u.x, headY(u) - 18, n > 1 ? 'MAGMA HURL ×3' : 'MAGMA HURL', EMBER, 1.1);
+    FB.say(api, u, 'magma'); api.text(u.x, headY(u) - 18, n > 1 ? 'MAGMA HURL ×3' : 'MAGMA HURL', EMBER, 1.1);
     embers(api, u.x + u.face * 30, u.y, u.spr.h * 0.7, 12, MAGMA, 44);
   }
   // Hounds of the Forge: hellhounds claw their way up out of glowing cracks around him (fewer if his court still stands)
@@ -67,7 +65,7 @@
     const mine = api.allies ? api.allies(u).length : 0, k = n + (mine <= 2 ? 2 : 0);
     for (let i = 0; i < k; i++) { const a = (i / Math.max(1, k)) * 6.283 + api.R(), x = u.x + Math.cos(a) * (u.rad + 22), y = u.y + Math.sin(a) * 20;
       const m = api.summon(u, 'hellhound', tier, x, y, {}); if (m) { api.FX.ring(x, y, 12, MAGMA); api.FX.dust(x, y, 5); embers(api, x, y, 2, 6, MAGMA, 24); if (api.T && api.T.crater) api.T.crater(x, y, 5); } }
-    api.text(u.x, headY(u) - 20, 'HOUNDS OF THE FORGE!', EMBER, 1.25); api.S.play('roar');
+    FB.say(api, u, 'hounds'); api.text(u.x, headY(u) - 20, 'HOUNDS OF THE FORGE!', EMBER, 1.25); api.S.play('roar');
     api.FX.ring(u.x, u.y, 80, MAGMA_D);
   }
   // Cerberus: once per form, while none of his is still standing (it bursts up out of a fiery pit beside him)
@@ -78,7 +76,7 @@
     d.maxhp *= 1.3; d.hp = d.maxhp;
     u._cerb = d; u._cerbUsed = true;
     api.FX.ring(x, y, 46, MAGMA); api.FX.ring(x, y, 30, EMBER); api.FX.dust(x, y, 30); if (api.T && api.T.crater) api.T.crater(x, y, 14);
-    embers(api, x, y, 4, 30, MAGMA, 60); api.text(x, y - 70, 'CERBERUS, TO ME!', EMBER, 1.5); api.S.play('roar'); api.B.shake = Math.max(api.B.shake || 0, 9);
+    embers(api, x, y, 4, 30, MAGMA, 60); FB.say(api, u, 'cerberus'); api.text(x, y - 70, 'CERBERUS, TO ME!', EMBER, 1.5); api.S.play('roar'); api.B.shake = Math.max(api.B.shake || 0, 9);
     return true;
   }
   // Cinder Nova (Reforged): a ring of fire bursts out of him; it hurls the close away and the weak freeze in terror
@@ -89,7 +87,7 @@
       api.damage(u, v, u.atk * u.ap * 1.1, { type: 'fire', knock: 60 }); stat(api, v, 'burn', 4, u.atk * 0.1, u);
       const rv = v.def && G.RAR[v.def.rarity] ? G.RAR[v.def.rarity].idx : 0;
       if (v.alive && api.fear && rv <= 2) api.fear(u, v, 1.2); }
-    api.text(u.x, headY(u) - 22, 'CINDER NOVA', EMBER, 1.3); api.S.play('boom'); api.B.shake = Math.max(api.B.shake || 0, 8);
+    FB.say(api, u, 'nova'); api.text(u.x, headY(u) - 22, 'CINDER NOVA', EMBER, 1.3); api.S.play('boom'); api.B.shake = Math.max(api.B.shake || 0, 8);
   }
   // Vharzul: hurl → hounds → Cerberus (a hurl instead once it has been called)
   AB.vharzul_forge = (api, u, t, tier) => {
@@ -460,7 +458,6 @@
   const PUNCH = 0.62, RAKE0 = 1.15, RAKE1 = 1.5, SPLIT = 1.55;
   const cine = {
     start(c2, ctl, B) {
-      addVoice();
       const R = Math.random, bw = c2.w, bh = c2.h, ccx = c2.x + bw / 2, ccy = c2.y + bh * 0.46, hr = Math.min(bw, bh) * 0.17;
       // the cracks that spread from the glowing spot (box coordinates), the hole's ragged rim, and the four talon cuts
       const cracks = []; for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + R() * 0.4, L = Math.min(bw, bh) * (0.32 + R() * 0.3), pts = [[ccx, ccy]];
@@ -582,7 +579,7 @@
     },
   };
   function scene(getB, s, restart) {
-    addFlavor(); addVoice();
+    addFlavor();
     return FB.controller(getB, s, restart, {
       phaseKey: 'vzPhase', p1Key: 'vzP1', revive: (B) => revive(B), sprite2: 'vharzul2', riseAt: 2.6, spawnAt: 2.2, cine,
       col: { husk: '#2a1a14', a: '#f0701a', b: '#ffb040', core: '#fff6d8', ring: '#ffb040', tint: MAGMA },

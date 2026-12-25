@@ -586,15 +586,15 @@
           if (k === 'gold') { c.drawImage(G.icons.coin, x + 8, by + 9, 32, 32); G.txt(c, `+$${H.gold}`, x + 48, by + 19, '#ffd23a', 17, 'left', true, true); G.txt(c, 'gold', x + 48, by + 37, '#cfc6d8', 9, 'left'); }
           else if (k === 'relic') { const R = G.RELICS[v]; c.drawImage(G.icons[R.icon], x + 8, by + 9, 32, 32); G.prizeName(c, R.name, 'Relic', x + 46, by, bw - 54, '#ffc531', 11); G.hit(x, by, bw, 50, { info: { relic: v } }); }
           else { const gi = G.gemInfo(v); G.drawGem(c, v, x + 10, by + 11, 28, tm); G.txt(c, gi.name, x + 46, by + 19, gi.color, 11, 'left', true); G.txt(c, 'Gemstone', x + 46, by + 36, '#cfc6d8', 9, 'left'); G.hit(x, by, bw, 50, { info: { item: { type: 'gem', rarity: v } } }); } });
+        const strip = !t.taken && H.cards.every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd))); // (the hand strip is up: Onward goes beside the cards)
         if (!t.taken) {
           G.txt(c, 'Something still squirms in its belly: take one', cx, 119, '#e0d8ea', G.bodyPx('body', 12), 'center');
           const cw = 72, k = H.cards.length, gx = cx - (k * 84) / 2;
           H.cards.forEach((cd, i) => { const x = gx + i * 84 + 6, y = 139; /* (a picked card's lift and crest stay clear of the line) */ G.drawCardFx(c, cd, x, y, cw, 100, { time: tm, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
             G.hit(x, y, cw, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
-            if (pick === cd) G.button(c, 'Take', x - 4, y + 104, 80, 29, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
+            if (pick === cd) G.button(c, 'Take', x - 4, y + (strip ? 104 : 109), 80, 27, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
               t.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 16 }); });
         }
-        const strip = !t.taken && H.cards.every((cd) => !['ok', 'merge'].includes(RN.canAdd(cd))); // (the hand strip is up: Onward goes beside the cards)
         if (strip) G.button(c, 'Onward', cx + (H.cards.length * 84) / 2 + 12, 176, 92, 24, '#7a4a3a', back, { size: 12 }); else G.button(c, 'Onward', cx - 50, 294, 100, 26, '#7a4a3a', back, { size: 12 }); // (well below the Take button)
       },
     };

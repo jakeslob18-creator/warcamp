@@ -38,10 +38,7 @@
   const addFlavor = () => { const F = G.FLAVOR && G.FLAVOR.u; if (!F) return;
     if (!F.chain_queen) F.chain_queen = 'She keeps every champion who ever knelt to her. On a chain. Around her waist.';
     if (!F.chain_queen2) F.chain_queen2 = 'The chains were never holding her down. They were holding her back.'; };
-  // her voice: low and slow for a queen, a growl under it and a breath of smoke over it, echoing
-  const addVoice = () => { const V = G.Voice; if (V && V.cast && !V.cast.chainqueen)
-    V.cast.chainqueen = { f: 138, rng: 2.5, cps: 6, w: ['sawtooth', 'triangle'], fm: 1.02, q: 6, rasp: 0.32, growl: 19, breath: 0.22, verb: 0.55, glide: -2, vib: 0.35, vol: 1.1, gap: 0.14, fall: 2.5 }; };
-  if (typeof window !== 'undefined') window.addEventListener('load', () => { addFlavor(); addVoice(); });
+  if (typeof window !== 'undefined') window.addEventListener('load', addFlavor);
 
   // ---- her chains (physics ropes, js/battle.js): the whip in her hand, the hooks she throws, the chains trailing from her ----
   const IRON_C = { out: '#140a0c', a: '#c4c8d4', b: '#5e5458' }, HOT_C = { out: '#3a0a04', a: '#ffe070', b: '#ff7a1a' };
@@ -107,7 +104,7 @@
       }
       if (api.R() < dt * 30) sparks(api, u.x + f * Math.cos(a) * R, u.y + Math.sin(a) * R * 0.55, 12, 1);
     });
-    api.S.play('swish'); api.text(u.x, headY(u) - 18, 'CHAIN LASH', HOT, 1.05);
+    api.S.play('swish'); FBm().say(api, u, 'lash'); api.text(u.x, headY(u) - 18, 'CHAIN LASH', HOT, 1.05);
   }
   // her bound: a chain devil the first time (once per form), lemures (hellhounds when unchained) after
   function legion(api, u, P2) {
@@ -123,7 +120,7 @@
       const m = api.summon(u, id, tier, x, y, {}); if (!m) return;
       api.FX.ring(x, y, 14, FIRE); api.FX.dust(x, y, 6); embers(api, x, y, 2, 8, 30); if (api.T && api.T.crater) api.T.crater(x, y, 4);
     });
-    api.text(u.x, headY(u) - 20, 'TO ME, MY BOUND!', HOT, 1.25); api.S.play('roar'); api.FX.ring(u.x, u.y, 70, BRAND);
+    FBm().say(api, u, 'bound'); api.text(u.x, headY(u) - 20, 'TO ME, MY BOUND!', HOT, 1.25); api.S.play('roar'); api.FX.ring(u.x, u.y, 70, BRAND);
     return true;
   }
   // Chain Storm (Unchained): burning chains burst out all round her, then haul everyone they caught back in
@@ -140,7 +137,7 @@
       if (!v.big && !v.stunImm) { const dd = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = ((u.x - v.x) / dd) * 90; v.vy = ((u.y - v.y) / dd) * 40; }
     }
     api.FX.ring(u.x, u.y, R, BRAND); api.FX.ring(u.x, u.y, R * 0.6, HOT); embers(api, u.x, u.y, 6, 24, 90);
-    api.text(u.x, headY(u) - 22, 'CHAIN STORM', HOT, 1.3); api.S.play('boom'); api.S.play('swish'); api.B.shake = Math.max(api.B.shake || 0, 7);
+    FBm().say(api, u, 'storm'); api.text(u.x, headY(u) - 22, 'CHAIN STORM', HOT, 1.3); api.S.play('boom'); api.S.play('swish'); api.B.shake = Math.max(api.B.shake || 0, 7);
   }
   // Hellfire Brand (Unchained): a burning sigil opens under the thickest crowd of her foes, then erupts
   function brand(api, u) {
@@ -148,7 +145,7 @@
     let best = foes[0], bn = -1;
     for (const v of foes) { const n = foes.filter((w) => Math.hypot(w.x - v.x, w.y - v.y) < 44).length; if (n > bn) { bn = n; best = v; } }
     const x = best.x, y = best.y, r = 46, B = api.B; let t = 0, done = false;
-    api.FX.ring(x, y, r, BRAND); api.text(x, y - 34, 'HELLFIRE BRAND', HOT, 1.2); api.S.play('sizzle');
+    FBm().say(api, u, 'brand'); api.FX.ring(x, y, r, BRAND); api.text(x, y - 34, 'HELLFIRE BRAND', HOT, 1.2); api.S.play('sizzle');
     (B.tickers || (B.tickers = [])).push((dt) => {
       t += dt;
       if (t < 0.6) { if (api.R() < dt * 10) api.FX.ring(x, y, r * (0.45 + t * 0.9), api.R() < 0.5 ? BRAND : HOT); if (api.R() < dt * 40) { const a = api.R() * 6.283, rr = r * Math.sqrt(api.R()); api.FX.fireBit(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.5, 1, 1); } return true; }
@@ -165,14 +162,14 @@
     const L = farFoes(api, u, 3, 260); if (!L.length) return false;
     const B = api.B; let t = 0, i = 0;
     (B.tickers || (B.tickers = [])).push((dt) => { t += dt; while (i < L.length && t >= i * 0.14) { if (u.alive) hookDrag(api, u, L[i], { mul: 1.3, stun: 0.8, hot: true }); i++; } return i < L.length; });
-    api.text(u.x, headY(u) - 22, 'KNEEL!', HOT, 1.3);
+    FBm().say(api, u, 'kneel'); api.text(u.x, headY(u) - 22, 'KNEEL!', HOT, 1.3);
     return true;
   }
   // Vexhara: hook & drag → chain lash → her bound (a lash instead while enough of them stand)
   AB.chain_queen_will = (api, u, t) => {
     const step = (u._wc = ((u._wc || 0) + 1) % 3);
     u.swing = 0.5;
-    if (step === 1) { const v = farFoes(api, u, 1)[0]; if (v && hookDrag(api, u, v, { mul: 1.8, stun: 1.1 })) api.text(u.x, headY(u) - 20, 'COME HERE.', HOT, 1.1); else chainLash(api, u, { r: 78, mul: 1.35, arc: 1.1 }); }
+    if (step === 1) { const v = farFoes(api, u, 1)[0]; if (v && hookDrag(api, u, v, { mul: 1.8, stun: 1.1 })) { FBm().say(api, u, 'hook'); api.text(u.x, headY(u) - 20, 'COME HERE.', HOT, 1.1); } else chainLash(api, u, { r: 78, mul: 1.35, arc: 1.1 }); }
     else if (step === 2) chainLash(api, u, { r: 78, mul: 1.35, arc: 1.1 });
     else if (!legion(api, u, false)) chainLash(api, u, { r: 78, mul: 1.35, arc: 1.1 });
   };
@@ -624,7 +621,7 @@
     start(cin, ctl, B) {
       if (!cin.snap) { const [sc, sg] = A.canvas(Math.max(8, Math.round(cin.w)), Math.max(8, Math.round(cin.h))); try { G.panel(sg, 0, 0, cin.w, cin.h, '#211826', '#140c10', '#ffd23a'); } catch (e) { sg.fillStyle = '#211826'; sg.fillRect(0, 0, cin.w, cin.h); } cin.snap = sc; }
       cin.mesh = buildMesh(cin); cin.ev = {}; cin.fx = { embers: [], flames: [], sparks: [], bits: [] };
-      addVoice(); G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 4);
+      G.Sfx.play('thud'); if (B) B.shake = Math.max(B.shake || 0, 4);
     },
     update(cin, dt, ctl, B) {
       const T = cin.t, E = cin.ev, F = cin.fx, shake = (v) => { if (B) B.shake = Math.max(B.shake || 0, v); };
@@ -791,7 +788,7 @@
   }
   function isFinal(kind, s) { const FB = FBm(); return !!FB && !!G.UNITS[ID] && FB.is(ID, kind, s); }
   function scene(getB, s, restart) {
-    addFlavor(); addVoice();
+    addFlavor();
     const FB = FBm(); if (!FB || !FB.controller) return null;
     const ctl = FB.controller(getB, s, restart, { phaseKey: PK, p1Key: P1K, revive, sprite2: 'chainqueen2', riseAt: 2.6, spawnAt: 2.2,
       col: { husk: '#1a0808', a: '#ff7a1a', b: '#c4280a', core: '#fff0b0', ring: '#ffa030', tint: '#ff9a3a' }, riseFx, cine, drawWorld });
@@ -799,7 +796,7 @@
     return ctl;
   }
   const API = { id: ID, isFinal, army, army2, scene, revive, handSprite, armTile, armSprites, _ctl: null };
-  const entry = { id: ID, name: 'Vexhara, the Chain Queen', unit: ID, unit2: ID2, phaseKey: PK, p1Key: P1K, fallLine: 'Vexhara falls, and her chains go slack. The land is yours.', army, army2, scene, revive, handSprite, isFinal, api: API };
+  const entry = { id: ID, name: 'Vexhara, the Chain Queen', unit: ID, unit2: ID2, phaseKey: PK, p1Key: P1K, voice: 'chainqueen', fallLine: 'Vexhara falls, and her chains go slack. The land is yours.', army, army2, scene, revive, handSprite, isFinal, api: API };
   if (G.FinalBoss && G.FinalBoss.register) G.FinalBoss.register(entry); else { const L = (G.FINAL_BOSSES = G.FINAL_BOSSES || []); const i = L.findIndex((x) => x.id === ID); if (i >= 0) L[i] = entry; else L.push(entry); }
   G.FinalBoss3 = API;
 })();

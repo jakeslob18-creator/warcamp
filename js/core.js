@@ -57,6 +57,39 @@ G.initScreen = (cv) => {
   fit(true);
 };
 
+// ---------- drawn once, shown often: what keeps the screen's side of the work small (above all on phones) ----------
+// G.Kept.begin(c)                               each time the field is set on the screen, before the others
+//   .oval(c, x, y, rx, ry, col, alpha, line)    a soft-edged ellipse (line: only its outline, so thick): traced once for its size, then a small picture put
+//   .shape(c, key, x, y, box, col, trace)       the same for any still outline: trace(g) round the origin, box [left, top, right, bottom] of it
+//   .pic(c, key, x, y, box, paint)             the same for anything still: paint(g) as it is to look round the origin
+//   .layer(c, cv)                               a picture as large as the field: only the parts of it that hold something
+// (a curve costs the graphics chip many times what a picture costs, and an empty layer as much as a full one. While the view zooms, all is traced as ever)
+G.Kept = (() => {
+  const M = new Map(), LY = new WeakMap(); let A = 0, E = 0, F = 0, was = 0, still = 0, made = 0, tick = 0;
+  const begin = (c) => { const m = c.getTransform(), n = performance.now(); if (n - tick > 6) { tick = n; made = 0; } if (Math.abs(m.a - was) > 1e-6) { was = m.a; still = 0; } else still++; A = still > 5 && !m.b && !m.c && m.a === m.d && m.a > 0 ? m.a : 0; E = m.e; F = m.f; };
+  // it stands on half pixels of the screen: a quarter of one off at most
+  const shape = (c, key, x, y, b, col, trace, line = 0) => pic(c, key, x, y, b, (g) => { g.beginPath(); trace(g); if (line) { g.strokeStyle = col; g.lineWidth = line; g.stroke(); } else { g.fillStyle = col; g.fill(); } });
+  const straight = (c, x, y, paint) => { c.save(); c.translate(x, y); paint(c); c.restore(); };
+  function pic(c, key, x, y, b, paint) {
+    if (!A) return straight(c, x, y, paint);
+    const X = Math.round((x * A + E) * 2) / 2, Y = Math.round((y * A + F) * 2) / 2, ix = Math.floor(X), iy = Math.floor(Y), k = key + (X > ix ? 'x' : '') + (Y > iy ? 'y' : '') + A; let s = M.get(k);
+    if (!s) { if (made++ > 24) return straight(c, x, y, paint); /* (a few to a frame: the rest are traced once more) */ if (M.size > 900) M.clear(); const ox = Math.ceil(-b[0] * A) + 2, oy = Math.ceil(-b[1] * A) + 2, cv = document.createElement('canvas'); cv.width = ox + Math.ceil(b[2] * A) + 3; cv.height = oy + Math.ceil(b[3] * A) + 3; const g = cv.getContext('2d'); g.setTransform(A, 0, 0, A, ox + X - ix, oy + Y - iy); paint(g); M.set(k, s = { cv, ox, oy, w: cv.width / A, h: cv.height / A }); }
+    c.drawImage(s.cv, (ix - s.ox - E) / A, (iy - s.oy - F) / A, s.w, s.h);
+  }
+  const Q = (v) => Math.round(v * 10) / 10;
+  function oval(c, x, y, rx, ry, col, alpha = 1, line = 0) { rx = Q(rx); ry = Q(ry); const a0 = c.globalAlpha; if (alpha !== 1) c.globalAlpha = a0 * alpha; const l = line / 2; shape(c, rx + 'o' + ry + col + line, x, y, [-rx - l, -ry - l, rx + l, ry + l], col, (g) => g.ellipse(0, 0, rx, ry, 0, 0, 7), line); if (alpha !== 1) c.globalAlpha = a0; }
+  // the parts of a layer: whatever hangs together (in squares of 16), each in a box of its own whose rim is empty, so that no seam can show
+  function parts(cv) { let R = LY.get(cv); if (R) return R; const W = cv.width, H = cv.height, T = 16, w = Math.ceil(W / T), h = Math.ceil(H / T), on = new Uint8Array(w * h); let D; try { D = new Uint32Array(cv.getContext('2d').getImageData(0, 0, W, H).data.buffer); } catch (e) { R = null; }
+    if (D) { for (let y = 0; y < H; y++) { const o = ((y / T) | 0) * w, r = y * W; for (let x = 0; x < W; x++) if (D[r + x] >>> 24) { on[o + ((x / T) | 0)] = 1; x |= T - 1; } } R = [];
+      for (let i = 0; i < on.length; i++) { if (on[i] !== 1) continue; const st = [i]; on[i] = 2; let x0 = w, y0 = h, x1 = 0, y1 = 0; while (st.length) { const q = st.pop(), qx = q % w, qy = (q / w) | 0; x0 = Math.min(x0, qx); x1 = Math.max(x1, qx); y0 = Math.min(y0, qy); y1 = Math.max(y1, qy); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const nx = qx + u, ny = qy + v; if (nx < 0 || ny < 0 || nx >= w || ny >= h || on[ny * w + nx] !== 1) continue; on[ny * w + nx] = 2; st.push(ny * w + nx); } } R.push([x0, y0, x1 + 1, y1 + 1]); }
+      for (let go = true; go;) { go = false; for (let i = 0; i < R.length && !go; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i], b = R[j]; if (a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]) { R[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; R.splice(j, 1); go = true; break; } } }
+      let sum = 0; R = R.map((b) => { const x = Math.max(0, b[0] * T - 1), y = Math.max(0, b[1] * T - 1), q = [x, y, Math.min(W, b[2] * T + 1) - x, Math.min(H, b[3] * T + 1) - y]; sum += q[2] * q[3]; return q; }); if (sum > W * H * 0.92 || R.length > 24) R = null; }
+    LY.set(cv, R = R || [[0, 0, W, H]]); return R; }
+  const layer = (c, cv) => { for (const [x, y, w, h] of parts(cv)) c.drawImage(cv, x, y, w, h, x, y, w, h); };
+  if (G.Mem) G.Mem.add(() => M.clear());
+  return { begin, oval, shape, pic, layer, parts, get size() { return M.size; } };
+})();
+
 // ---------- fullscreen (needs a tap/click; some embedded viewers and iPhone Safari don't allow it) ----------
 G.isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 G.autoFullscreen = (v) => { try { if (v !== undefined) localStorage.setItem('warcamp_autofs', v ? '1' : '0'); return localStorage.getItem('warcamp_autofs') !== '0'; } catch (e) { return true; } };

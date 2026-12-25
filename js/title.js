@@ -228,21 +228,27 @@
     beam(g[0] - nx * 8.6, g[1] - ny * 8.6, g[0] + nx * 8.6, g[1] + ny * 8.6, 4.8, { shade: gold, seed: 55, depth: [1, 1] });
     dab(g[0] - 1.3 * K, g[1] - 1.3 * K, 2.8, 2.8, RUBY[1]); dab(g[0] - 1.3 * K, g[1] - 1.3 * K, 1.2, 1.2, RUBY[2]);
   }
+  // the bed of coals: rx by ry (units) round (42, 70) of the emblem's grid, looked for from (x0, y0) to (x1, y1)
+  function coals(x0, y0, x1, y1, rx, ry, back, glow) { const noise = G.Emblem.noise; for (let py = Math.floor(y0); py < y1; py++) for (let px = Math.floor(x0); px < x1; px++) { const [x, y] = back(px, py), ex = (x - 42) / rx, ey = (y - 70) / ry, e = ex * ex + ey * ey + (noise(x * 0.5, y * 0.5, 1e9, 61) - 0.5) * 0.18; if (e > 1) continue; const n = noise(x * 0.24, y * 0.4, 1e9, 62), up = noise(x * 0.24, (y - 1.2) * 0.4, 1e9, 62), hot = 1 - Math.hypot(ex * 1.3, (y - 64) / 15);
+    put(px, py, hot > 0.12 && ((Math.abs(n - 0.5) < 0.05 && noise(x * 0.4, y * 0.6, 1e9, 63) > 0.42) || hash(px, py, 64) > 0.965) ? glow(px, py, hash(px, py, 66)) : pick(COAL, (n > 0.62 ? 0.55 : n > 0.4 ? 0.32 : 0.12) + ((n - 0.5) * (up - 0.5) < 0 ? 0.25 : 0) + Math.max(0, hot) * 0.12)); } }
+  // one stone of the ring: a lump rx by ry, lit from above left like everything else here, a dark line round it; fire: [x, y] of a fire that warms the side turned to it
+  function stone(cx, cy, rx, ry, i, fire) { const fd = fire ? Math.hypot(fire[0] - cx, fire[1] - cy) : 1; for (let py = Math.floor(cy - ry - 2); py <= cy + ry + 2; py++) for (let px = Math.floor(cx - rx - 2); px <= cx + rx + 2; px++) { const dx = (px + 0.5 - cx) / rx, dy = (py + 0.5 - cy) / ry, w = (hash(px >> 1, py >> 1, 70 + i) - 0.5) * 0.12, e = Math.pow(Math.abs(dx), 2.4) + Math.pow(Math.abs(dy), 2.4) + w; if (e > 1) { if (Math.hypot(dx * rx, dy * ry) < Math.max(rx, ry) + 0.9 && Math.pow(Math.abs(dx) * rx / (rx + 1), 2.4) + Math.pow(Math.abs(dy) * ry / (ry + 1), 2.4) < 1) put(px, py, OUT); continue; }
+      const l = dx * L[0] + dy * L[1], q = pick(STONE, 0.5 + l * 0.42 + (hash(px, py, 71) > 0.93 ? -0.2 : 0) + (dy < -0.5 && l > 0 ? 0.08 : 0)), w2 = fire ? (dx * (fire[0] - cx) + dy * (fire[1] - cy)) / fd : 0; put(px, py, w2 > 0.35 ? mix2(q, [255, 140, 60], w2 > 0.7 ? 0.5 : 0.25) : q); } }
+  // a round log from its cut foot A0 up to B0 in the fire (w thick), charred and cracked up there; back(px, py) -> [x, y] on the emblem's grid, where the fire's heart is at (42, 60); edge: a dark line round it, over the one below
+  function log(A0, B0, w, seed, back, glow, edge) { const noise = G.Emblem.noise; if (edge) beam(...A0, ...B0, w + 2.8, { shade: () => OUT, dark: OUT, depth: null });
+    const bm = beam(...A0, ...B0, w, { mat: 'oak', round: true, seed, knots: 1 });
+    over(bm, (s, t, side, px, py) => { const [x, y] = back(px, py), up = -t * Math.sign(bm.ny || 1), ch = (s - 0.42) / 0.2 + up * 0.2 + 0.5 + (noise(x * 0.34, y * 0.34, 1e9, seed + 40) - 0.5) * 1.0; if (ch < 0.35) { const w = Math.max(0, 1 - Math.hypot(x - 42, (y - 60) * 1.4) / 32) * Math.max(0, up + 0.35) * 0.5; if (w < 0.06) return null; const j = (py * CW + px) * 4; return mix2([buf[j], buf[j + 1], buf[j + 2]], [255, 150, 70], w); } if (ch < 0.62) return pick(R.bark, 0.42 + side * 0.4 + (hash(px, py, seed) - 0.5) * 0.2);
+      const vv = t * 5; if (Math.abs(t) < 0.84 && ch > 0.75 && ((Math.abs(noise(s * 9, vv * 0.8, 1e9, seed + 50) - 0.5) < 0.07 && noise(s * 13, vv * 0.5, 1e9, seed + 51) > 0.5) || hash(px, py, seed + 52) > 0.955)) return glow(px, py, s * 3 + hash(px, py, 53) * 0.3); // (short cracks along the grain, sparks between)
+      return up > 0.72 ? mix2(COAL[4], EMBER, 0.35) : pick(COAL, 0.4 + side * 0.42 + (hash(px, py, seed) - 0.5) * 0.18); });
+    ringEnd(...A0, w / 2 * K + 0.6, seed); }
   function campFront(p, emb) { // emb: the glowing cracks [x, y, seed], in pixels
-    const noise = G.Emblem.noise, q = FIRE_S / 84, back = (px, py) => { const [x0, y0] = p(0, 0); return [(px + 0.5 - x0) / (q * K), (py + 0.5 - y0) / (q * K)]; }, glow = (px, py, sd) => { emb.push([px, py, sd]); return EMBER; };
+    const q = FIRE_S / 84, back = (px, py) => { const [x0, y0] = p(0, 0); return [(px + 0.5 - x0) / (q * K), (py + 0.5 - y0) / (q * K)]; }, glow = (px, py, sd) => { emb.push([px, py, sd]); return EMBER; };
     // the bed of coals between the logs and the stones
-    { const [x0, y0] = p(13, 57), [x1, y1] = p(71, 82); for (let py = Math.floor(y0); py < y1; py++) for (let px = Math.floor(x0); px < x1; px++) { const [x, y] = back(px, py), ex = (x - 42) / 25, ey = (y - 70) / 9.4, e = ex * ex + ey * ey + (noise(x * 0.5, y * 0.5, 1e9, 61) - 0.5) * 0.18; if (e > 1) continue; const n = noise(x * 0.24, y * 0.4, 1e9, 62), up = noise(x * 0.24, (y - 1.2) * 0.4, 1e9, 62), hot = 1 - Math.hypot(ex * 1.3, (y - 64) / 15);
-      put(px, py, hot > 0.12 && ((Math.abs(n - 0.5) < 0.05 && noise(x * 0.4, y * 0.6, 1e9, 63) > 0.42) || hash(px, py, 64) > 0.965) ? glow(px, py, hash(px, py, 66)) : pick(COAL, (n > 0.62 ? 0.55 : n > 0.4 ? 0.32 : 0.12) + ((n - 0.5) * (up - 0.5) < 0 ? 0.25 : 0) + Math.max(0, hot) * 0.12)); } }
-    // the ring of stones before it, each a lump lit from above left like everything else here
-    [[18.6, 77, 4], [65.4, 77, 4], [26, 78.8, 4.4], [58, 78.8, 4.4], [34, 79.8, 4.5], [50, 79.8, 4.5], [42, 80.2, 4.6]].forEach(([x, y, r], i) => { const [cx, cy] = p(x, y), rx = r * 1.1 * q * K, ry = r * 0.92 * q * K; for (let py = Math.floor(cy - ry - 2); py <= cy + ry + 2; py++) for (let px = Math.floor(cx - rx - 2); px <= cx + rx + 2; px++) { const dx = (px + 0.5 - cx) / rx, dy = (py + 0.5 - cy) / ry, w = (hash(px >> 1, py >> 1, 70 + i) - 0.5) * 0.12, e = Math.pow(Math.abs(dx), 2.4) + Math.pow(Math.abs(dy), 2.4) + w; if (e > 1) { if (Math.hypot(dx * rx, dy * ry) < Math.max(rx, ry) + 0.9 && Math.pow(Math.abs(dx) * rx / (rx + 1), 2.4) + Math.pow(Math.abs(dy) * ry / (ry + 1), 2.4) < 1) put(px, py, OUT); continue; }
-      const l = dx * L[0] + dy * L[1]; put(px, py, pick(STONE, 0.5 + l * 0.42 + (hash(px, py, 71) > 0.93 ? -0.2 : 0) + (dy < -0.5 && l > 0 ? 0.08 : 0))); } });
+    coals(...p(13, 57), ...p(71, 82), 25, 9.4, back, glow);
+    // the ring of stones before it
+    [[18.6, 77, 4], [65.4, 77, 4], [26, 78.8, 4.4], [58, 78.8, 4.4], [34, 79.8, 4.5], [50, 79.8, 4.5], [42, 80.2, 4.6]].forEach(([x, y, r], i) => stone(...p(x, y), r * 1.1 * q * K, r * 0.92 * q * K, i));
     // the two logs, the left one over the right one; charred where they meet in the fire, glowing in the cracks
-    [[71.6, 69.4, 28, 54.6, 5], [12.4, 69.4, 56, 54.6, 3]].forEach(([x0, y0, x1, y1, seed], i) => { const A0 = p(x0, y0), B0 = p(x1, y1), dark = () => OUT; if (i) beam(...A0, ...B0, 12.8, { shade: dark, dark: OUT, depth: null });
-      const bm = beam(...A0, ...B0, 10, { mat: 'oak', round: true, seed, knots: 1 });
-      over(bm, (s, t, side, px, py) => { const [x, y] = back(px, py), up = -t * Math.sign(bm.ny || 1), ch = (s - 0.42) / 0.2 + up * 0.2 + 0.5 + (noise(x * 0.34, y * 0.34, 1e9, seed + 40) - 0.5) * 1.0; if (ch < 0.35) { const w = Math.max(0, 1 - Math.hypot(x - 42, (y - 60) * 1.4) / 32) * Math.max(0, up + 0.35) * 0.5; if (w < 0.06) return null; const j = (py * CW + px) * 4; return mix2([buf[j], buf[j + 1], buf[j + 2]], [255, 150, 70], w); } if (ch < 0.62) return pick(R.bark, 0.42 + side * 0.4 + (hash(px, py, seed) - 0.5) * 0.2);
-        const vv = t * 5; if (Math.abs(t) < 0.84 && ch > 0.75 && ((Math.abs(noise(s * 9, vv * 0.8, 1e9, seed + 50) - 0.5) < 0.07 && noise(s * 13, vv * 0.5, 1e9, seed + 51) > 0.5) || hash(px, py, seed + 52) > 0.955)) return glow(px, py, s * 3 + hash(px, py, 53) * 0.3); // (short cracks along the grain, sparks between)
-        return up > 0.72 ? mix2(COAL[4], EMBER, 0.35) : pick(COAL, 0.4 + side * 0.42 + (hash(px, py, seed) - 0.5) * 0.18); });
-      ringEnd(...A0, 5 * K + 0.6, seed); });
+    log(p(71.6, 69.4), p(28, 54.6), 10, 5, back, glow); log(p(12.4, 69.4), p(56, 54.6), 10, 3, back, glow, true);
     // (a crack that something was painted over later glows no more)
     for (let i = emb.length - 1; i >= 0; i--) { const j = (emb[i][1] * CW + emb[i][0]) * 4; if (buf[j] !== EMBER[0] || buf[j + 1] !== EMBER[1]) emb.splice(i, 1); }
   }
@@ -251,6 +257,18 @@
   G.Emblem.paint = (i) => { const N = G.Emblem.N, q = FIRE_S / 84; if (!MARK) { const was = [K, CW, CH], ox = N / 2 - 42, oy = 4.5, p = (ex, ey) => [ex + ox, ey + oy], emb = []; K = 1 / q; CW = CH = N; const [D, M] = raster(() => campBack(p), 2), [D2, M2] = raster(() => campFront(p, emb), 2), [cv, g] = blank(N, N), im = g.createImageData(N, N), B = new Uint32Array(im.data.buffer), S = new Uint32Array(D.buffer), S2 = new Uint32Array(D2.buffer), top = new Uint32Array(N * N); [K, CW, CH] = was;
       for (let j = 0; j < N * N; j++) { if (M[j]) B[j] = S[j]; if (M2[j]) top[j] = S2[j]; } g.putImageData(im, 0, 0); MARK = { cv, o: { x0: 0, y0: 0, w: N, h: N, top, F: [], emb, gx: ox, gy: oy, z: 1 } }; }
     const [c, g] = blank(N, N, true); g.drawImage(MARK.cv, 0, 0); g.drawImage(flame(MARK.o, i), 0, 0); return c; };
+  // the same campfire grown to a bonfire (the title's picture, js/titleart.js): lower and broader, seen a little from above, in a full ring of stones, on the scene's own pixels
+  // -> { ax, ay: the middle of its ring in the picture, pic(i): step i of its loop, painted once and kept }
+  G.Emblem.bonfire = () => { const was = [K, CW, CH], W = 104, H = 92, X = 52, Y = 74, RX = 43, RY = 10.5, emb = [], back = (px, py) => [px + 0.5 - X + 42, py + 0.5 - Y + 70], glow = (px, py, sd) => { emb.push([px, py, sd]); return EMBER; }; K = 1; CW = W; CH = H;
+    const ring = Array.from({ length: 17 }, (_, k) => { const a = (k + 0.5) / 17 * Math.PI * 2 + Math.PI / 2, r = (4.1 + hash(k, 3, 90) * 0.8) * (1 + 0.1 * Math.sin(a)); return [X + Math.cos(a) * RX, Y + Math.sin(a) * RY, r, k]; }).sort((a, b) => a[1] - b[1]), stones = (front) => { for (const [x, y, r, k] of ring) if (y > Y - 1 === front) stone(x, y, r * 1.12, r * 0.92, k, [X, Y - 10]); };
+    // behind the flames: the far stones, the bed of coals, two logs leaning in from behind
+    const [D, M] = raster(() => { stones(false); coals(X - 42, Y - 12, X + 42, Y + 13, 38, 9.4, back, glow); log([X - 25, Y - 7], [X + 4, Y - 32], 7, 7, back, glow); log([X + 26, Y - 7], [X - 5, Y - 30], 7, 9, back, glow, true); });
+    // before them: the two great logs crossed as on the emblem, their feet between the near stones
+    const [D2, M2] = raster(() => { log([X + 32, Y - 1.5], [X - 15, Y - 13], 11, 5, back, glow); log([X - 32.5, Y - 1.5], [X + 15, Y - 13], 11, 3, back, glow, true); stones(true); });
+    [K, CW, CH] = was; const S = new Uint32Array(D.buffer), S2 = new Uint32Array(D2.buffer), under = new Uint32Array(W * H), top = new Uint32Array(W * H); for (let j = 0; j < W * H; j++) { if (M[j]) under[j] = S[j]; if (M2[j]) top[j] = S2[j]; }
+    // the emblem's flames: a broad one in the middle and a smaller one at each side, each at its own moment
+    const FL = [[0, 1.5, 1.02, 0], [-15, 0.9, 0.7, 0.37], [16, 0.86, 0.76, 0.71]], heat = (x, y, ph) => { let k = -1; for (const [dx, zx, zy, d] of FL) { const u = (x + 0.5 - X - dx) / zx; if (Math.abs(u) < 27) k = Math.max(k, G.Emblem.heat(42 + u - 0.5, 63 + (y + 0.5 - Y + 5) / zy - 0.5, ph + d)); } return k; };
+    const o = { x0: 0, y0: 0, w: W, h: H, top, under, heat, F: [], emb: emb.filter(([x, y]) => (top[y * W + x] || under[y * W + x]) === rgba(EMBER)), gx: X - 42 * 1.1, gy: Y - 63 * 1.1, z: 1.1 }; return { ax: X, ay: Y, n: G.Emblem.FRAMES, pic: (i) => flame(o, i) }; };
   const mix2 = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 
   // ---------- the word, large ----------
@@ -279,9 +297,9 @@
   // the fire at step i of its loop with the logs and stones before it: painted once, kept
   const rgba = (c) => ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
   function flame(o, i) { if (o.F[i]) return o.F[i]; const E = G.Emblem, { x0, y0, w, h, top } = o, [cv, g] = blank(w, h), im = g.createImageData(w, h), B = new Uint32Array(im.data.buffer), ph = i / E.FRAMES, pal = E.FIRE.map(rgba);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = y * w + x; if (top[j]) { B[j] = top[j]; continue; } const k = E.heat((x + x0 + 0.5 - o.gx) / o.z - 0.5, (y + y0 + 0.5 - o.gy) / o.z - 0.5, ph); if (k >= 0) B[j] = pal[k]; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = y * w + x; if (top[j]) { B[j] = top[j]; continue; } const k = o.heat ? o.heat(x, y, ph) : E.heat((x + x0 + 0.5 - o.gx) / o.z - 0.5, (y + y0 + 0.5 - o.gy) / o.z - 0.5, ph); if (k >= 0) B[j] = pal[k]; else if (o.under) B[j] = o.under[j]; }
     E.sparks(ph, (ex, ey, k, long) => { const x = Math.round((ex + 0.5) * o.z + o.gx - x0 - 0.5), y = Math.round((ey + 0.5) * o.z + o.gy - y0 - 0.5), at = (X, c) => { if (X >= 0 && X < w && y >= 0 && y < h && !B[y * w + X]) B[y * w + X] = c; }; at(x, pal[k]); if (long) at(x + 1, pal[4]); });
-    const P2 = ['#e0601c', '#ff9a30', '#8a2410'].map((c) => rgba(hx(c))); for (const [x, y, sd] of o.emb) { const v = (Math.sin(ph * Math.PI * 4 + sd * 20) + 1) / 2; B[y * w + x] = v > 0.75 ? P2[1] : v > 0.3 ? P2[0] : P2[2]; }
+    const P2 = ['#e0601c', '#ff9a30', '#8a2410'].map((c) => rgba(hx(c))); for (const [x, y, sd] of o.emb) { if (o.under && !top[y * w + x] && B[y * w + x] !== o.under[y * w + x]) continue; const v = (Math.sin(ph * Math.PI * 4 + sd * 20) + 1) / 2; B[y * w + x] = v > 0.75 ? P2[1] : v > 0.3 ? P2[0] : P2[2]; }
     g.putImageData(im, 0, 0); return (o.F[i] = cv); }
   let big = null; // the large lettering for the size last asked for
   function drawBig(c, x, y, wide, t) { // wide: how broad the letters stand, in the caller's units

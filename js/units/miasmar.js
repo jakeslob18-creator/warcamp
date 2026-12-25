@@ -61,7 +61,7 @@
     (api.B.tickers || (api.B.tickers = [])).push((dt) => { left -= dt; acc += dt;
       if (acc >= 0.5) { acc -= 0.5; for (const w of api.B.units) if (w.alive && !w.gone && w.team !== u.team && Math.hypot(w.x - x, (w.y - y) * 1.6) < r + w.rad * 0.5) stat(api, w, 'poison', 1.4, p, u.alive ? u : null); }
       return left > 0 && !api.B.over; });
-    api.text(u.x, headY(u) - 18, 'MIASMA', ICHOR, 1.1); api.S.play('puff'); const b = bell(u); motes(api, b.x, b.y, b.z, 14, ICHOR, 36); return true;
+    G.FinalBoss.say(api, u, 'cloud'); api.text(u.x, headY(u) - 18, 'MIASMA', ICHOR, 1.1); api.S.play('puff'); const b = bell(u); motes(api, b.x, b.y, b.z, 14, ICHOR, 36); return true;
   }
   // a knot of flies on the wing: black specks tumbling round each other in a sickly glow
   const swarmLook = (n, k) => (c, p, x, y, t) => { c.save(); c.globalAlpha = 0.28; c.fillStyle = ICHOR_D; c.beginPath(); c.ellipse(x, y, 7 * k, 5 * k, 0, 0, 7); c.fill(); c.globalAlpha = 1;
@@ -72,20 +72,20 @@
     L.sort((a, b) => ((a.status && a.status.poison) ? 1 : 0) - ((b.status && b.status.poison) ? 1 : 0) || Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)); // (the healthy first)
     const pick = []; if (t && t.alive) pick.push(t); for (const v of L) if (pick.length < n && !pick.includes(v)) pick.push(v);
     const b = bell(u); pick.forEach((v, i) => { const p = api.shoot(u, v, { ...b, kind: 'poison', color: ICHOR, size: 4, dmg: u.atk * u.ap * mul, aoe: 16, speed: 150 + (i % 3) * 16, arc: 14 + (i % 2) * 12, type: 'poison', onHit: (a2, w) => { stat(a2, w, 'poison', 4, u.atk * 0.12, u); } }); if (p) p.look = swarmLook(18, 1); });
-    api.text(u.x, headY(u) - 18, n > 3 ? 'THE SWARM' : 'FLIES', ICHOR, 1.1); api.S.play('flies'); motes(api, b.x, b.y, b.z, 10, FLY, 50); return true;
+    G.FinalBoss.say(api, u, 'swarm'); api.text(u.x, headY(u) - 18, n > 3 ? 'THE SWARM' : 'FLIES', ICHOR, 1.1); api.S.play('flies'); motes(api, b.x, b.y, b.z, 10, FLY, 50); return true;
   }
   // the damned come to his bell (more when few of his court still stand)
   function flockCall(api, u, n, tier) {
     const mine = api.allies ? api.allies(u).length : 0, k = n + (mine <= 2 ? 2 : 0), kinds = ['lemure', 'dretch'].filter((id) => G.UNITS[id]); if (!kinds.length) return false;
     for (let i = 0; i < k; i++) { const a = (i / Math.max(1, k)) * TAU + api.R(), x = u.x + Math.cos(a) * (u.rad + 20), y = u.y + Math.sin(a) * 19, m = api.summon(u, kinds[i % kinds.length], tier, x, y, {});
       if (m) { api.FX.ring(x, y, 12, ICHOR); api.FX.dust(x, y, 5); motes(api, x, y, 2, 6, ICHOR, 20); if (api.T && api.T.crater) api.T.crater(x, y, 4); } }
-    api.text(u.x, headY(u) - 20, 'COME, MY LAMBS', ICHOR, 1.25); api.S.play('toll'); api.FX.ring(u.x, u.y, 80, ICHOR_D); { const b = bell(u); motes(api, b.x, b.y, b.z, 8, ICHOR, 60); } return true;
+    G.FinalBoss.say(api, u, 'flock'); api.text(u.x, headY(u) - 20, 'COME, MY LAMBS', ICHOR, 1.25); api.S.play('toll'); api.FX.ring(u.x, u.y, 80, ICHOR_D); { const b = bell(u); motes(api, b.x, b.y, b.z, 8, ICHOR, 60); } return true;
   }
   // a great devil answers the bell, once in each form
   function herald(api, u, tier) {
     if (!G.UNITS.glabrezu || u._herald) return false; const x = u.x + u.face * (u.rad + 34), y = u.y + (u.y < (api.T && api.T.H ? api.T.H / 2 : 140) ? 18 : -18), d = api.summon(u, 'glabrezu', tier, x, y, {}); if (!d) return false;
     u._herald = d; d.maxhp *= 1.5; d.hp = d.maxhp; api.FX.ring(x, y, 40, ICHOR); api.FX.dust(x, y, 24); if (api.T && api.T.crater) api.T.crater(x, y, 11); motes(api, x, y, 4, 22, ICHOR, 50);
-    api.text(u.x, headY(u) - 20, 'THE BELL IS ANSWERED', ICHOR, 1.3); api.S.play('toll'); api.B.shake = Math.max(api.B.shake || 0, 7); return true;
+    G.FinalBoss.say(api, u, 'herald'); api.text(u.x, headY(u) - 20, 'THE BELL IS ANSWERED', ICHOR, 1.3); api.S.play('toll'); api.B.shake = Math.max(api.B.shake || 0, 7); return true;
   }
   // the Last Toll: the bell shakes the ground; whoever stands near sickens, and the weak freeze in terror
   function lastToll(api, u) {
@@ -93,14 +93,14 @@
     for (const v of api.enemies(u)) { if (Math.hypot(v.x - u.x, v.y - u.y) > r + v.rad) continue;
       api.damage(u, v, u.atk * u.ap * 1.05, { type: 'poison', knock: 40 }); stat(api, v, 'poison', 4, u.atk * 0.1, u);
       if (v.alive && api.fear && (v.def && G.RAR[v.def.rarity] ? G.RAR[v.def.rarity].idx : 0) <= 2) api.fear(u, v, 1.2); }
-    api.text(u.x, headY(u) - 22, 'THE LAST TOLL', ICHOR, 1.3); api.S.play('toll'); api.S.play('boom'); api.B.shake = Math.max(api.B.shake || 0, 7); return true;
+    G.FinalBoss.say(api, u, 'toll'); api.text(u.x, headY(u) - 22, 'THE LAST TOLL', ICHOR, 1.3); api.S.play('toll'); api.S.play('boom'); api.B.shake = Math.max(api.B.shake || 0, 7); return true;
   }
   // the Harvest: he drinks the sickness out of every poisoned foe
   function harvest(api, u) {
     const L = api.enemies(u).filter((v) => v.status && v.status.poison && Math.hypot(v.x - u.x, v.y - u.y) < 220); if (!L.length) return false; let n = 0;
     for (const v of L) { api.damage(u, v, u.atk * u.ap * 0.7, { type: 'poison' }); if (n++ < 6) api.heal(u, u.maxhp * 0.012);
       const x0 = v.x, y0 = v.y - v.spr.h * 0.5, B = api.B, t0 = B.time, dur = 0.55; (B.airFx || (B.airFx = [])).push({ draw(c, now) { const a = (now - t0) / dur; if (a > 1) return false; for (let i = 0; i < 9; i++) { const q = a * 1.5 - i * 0.055; if (q < 0 || q > 1) continue; const e = q * q * (3 - 2 * q), X = x0 + (u.x - x0) * e, Y = y0 + (u.y - (u.alt || 0) - u.spr.h * 0.55 - y0) * e - Math.sin(q * Math.PI) * 14; c.fillStyle = i % 3 ? ICHOR : PALE; c.fillRect(X | 0, Y | 0, i < 3 ? 2 : 1, i < 3 ? 2 : 1); } return true; } }); }
-    api.text(u.x, headY(u) - 22, 'THE HARVEST', PALE, 1.35); api.S.play('flies'); api.FX.ring(u.x, u.y, 40, ICHOR); return true;
+    G.FinalBoss.say(api, u, 'harvest'); api.text(u.x, headY(u) - 22, 'THE HARVEST', PALE, 1.35); api.S.play('flies'); api.FX.ring(u.x, u.y, 40, ICHOR); return true;
   }
   AB.miasmar_censer = (api, u, t) => {
     const step = (u._mc = ((u._mc || 0) + 1) % 3); u.swing = 0.6; t = t || api.nearest(u, api.enemies(u));
@@ -179,7 +179,7 @@
     const api = B.api; api.FX.ring(u.x, u.y, 96, ICHOR); api.FX.ring(u.x, u.y, 64, BRUISE); motes(api, u.x, u.y, 4, 60, ICHOR, 120); motes(api, u.x, u.y, 40, 30, FLY, 120);
     if (api.T && api.T.crater) api.T.crater(u.x, u.y, 18); api.S.play('roar'); api.S.play('toll'); B.shake = Math.max(B.shake || 0, 16);
     for (const v of api.enemies(u)) if (v.alive && Math.hypot(v.x - u.x, v.y - u.y) < 70 + v.rad && !v.big) { const d = Math.hypot(v.x - u.x, v.y - u.y) || 1; v.vx = (v.x - u.x) / d * 160; v.vy = (v.y - u.y) / d * 60; v.vz = 40; } // the blast shoves back whoever stood over his body
-    const n = riseAll(B, u, 0.55); api.text(u.x, u.y - u.spr.h - 30, n ? 'RISE, MY FLOCK' : 'THE MASK IS BROKEN', ICHOR, 1.8);
+    const n = riseAll(B, u, 0.55); G.FinalBoss.say(api, u, n ? 'rise' : 'alone'); api.text(u.x, u.y - u.spr.h - 30, n ? 'RISE, MY FLOCK' : 'THE MASK IS BROKEN', ICHOR, 1.8);
     if (!o.quiet && G.setMusic) G.setMusic('final');
     return u;
   }

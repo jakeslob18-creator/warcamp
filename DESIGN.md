@@ -1120,6 +1120,12 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 - **Fixed**: in the first battle after the page was opened the Dragonkind's elder had no numbers (NaN) for health and attack (G.ELDER was read before it was set).
 - **Fixed**: a giant that threw something right after a grab could stop the drawing of that frame (js/props.js held).
 
+## v0.9.103
+- **Far less work for the graphics chip on every frame** (measured in a browser with an emulated chip, work/lagm/gpu.js, split.js, micro.js: battle 681 -> about 170, title 429 -> about 100 above an empty screen). The blurred margins (js/menu.js drawBleed) cost as much as fourteen full-screen layers: a full-screen clip, four full-screen fills and a copy of the screen every second frame; now only the margins are painted, their shade is baked into the small picture, the screen is copied eight times a second and let in softly. The forest's sunbeams (three huge soft polygons) and every soft ellipse, stake shadow and reed are kept pictures (js/core.js G.Kept: oval, shape, pic); layers draw only the parts that hold something (G.Kept.layer); the ground goes to the chip at most thirty times a second. Never batch many thin strokes into one path: it is dearer than single strokes.
+- **Title**: the blue camp and its folk on the left, the red one on the right; the flags rise from behind the tents; the bonfire is painted like the emblem.
+- **Take** in packs is a little smaller and stands clear of the card's frame (also mimic, hoard, sea, cache).
+- **The final bosses speak** (js/voice.js: a small speech synthesizer of words, made ahead in a Worker): Miasmar, Vharzul, Vexhara, Omvara, each with a voice, a laugh, a signature sound and lines of their own (js/finalboss.js say).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

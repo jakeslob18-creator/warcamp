@@ -3,6 +3,7 @@
 // Its wood, steel, gold and stones are painted by js/title.js (campBack, campFront) with the tools the name's letters are built with; here are its fire and its use.
 //   G.Emblem.draw(c, cx, cy, size, t, { glow })  - size = drawn width/height in the caller's units (whole pixels, never smoothed)
 //   G.Emblem.canvas(t)                           - the raw N x N frame (transparent background, its lowest line of stones on the last row)
+//   G.Emblem.bonfire()                           - the same fire grown to the one the title's folk stand round (js/title.js paints it, js/titleart.js shows it)
 G.Emblem = (() => {
   const N = 92, CX = 42, FIRE_Y = 61, FRAMES = 24, FPS = 12; // (CX, FIRE_Y: places on the drawing's own grid, 84 by 84, as js/title.js has them)
   const hexA = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -21,7 +22,7 @@ G.Emblem = (() => {
       const h = (base - (y + 0.5)) / H; if (h < -0.06 || h > 1.15) return -1;
       const sway = (vnoise(y * 0.09, ph * P, P, 2) - 0.5) * 7 * h + Math.sin(h * 5 + ph * Math.PI * 4) * 1.2 * h;
       const w = 19 * Math.pow(Math.max(0, 1 - h), 0.85) * (0.72 + 0.28 * Math.min(1, (h + 0.06) * 5)) + 0.6;
-      const nx = Math.abs(x + 0.5 - CX - sway);
+      const nx = Math.abs(x + 0.5 - CX - sway); if (nx > w * 2) return -1; // (no flame reaches so far out)
       const n1 = vnoise(x * 0.16, (y * 0.11 + ph * P), P, 7), n2 = vnoise(x * 0.33, (y * 0.24 + ph * P * 2), P * 2, 8);
       let I = 1 - nx / w - h * 0.48 + (n1 - 0.5) * 0.95 + (n2 - 0.5) * 0.45;
       if (h < 0.08) I += (0.08 - h) * 2; // dense at the base

@@ -447,23 +447,22 @@
   };
 
   // ---------- full-screen margins: a blurred, mirrored, darkened continuation of the scene ----------
-  let AMB = null, AG = null, frameN = 0;
+  // Only the margins themselves are painted. What they show is taken from the screen some eight times a second (each time the whole screen has to be copied) and
+  // let in softly, so it still flows; a new scene is there at once
+  let AMB = null, AG = null, NEW = null, NG = null, OUTC = null, OG2 = null, SHD = null, took = -1e9, of = null, shOf = '';
+  // how dark the margins are, painted on the small picture itself (it is soft enough): a tint, and darker toward the screen's corners
+  function shade(W, H, ox, oy, sw, sh) { const c = document.createElement('canvas'); c.width = 96; c.height = 54; const g = c.getContext('2d'), im = g.createImageData(96, 54), r0 = Math.min(sw, sh) * 0.55, r1 = Math.hypot(W, H) * 0.55;
+    for (let v = 0; v < 54; v++) for (let u = 0; u < 96; u++) { const px = (u + 0.5) / 96 * sw, py = (v + 0.5) / 54 * sh, X = ox < 1 ? ox + px : u < 48 ? ox - px : ox + 2 * sw - px, Y = oy < 1 ? oy + py : v < 27 ? oy - py : oy + 2 * sh - py, k = Math.max(0, Math.min(1, (Math.hypot(X - W / 2, Y - H / 2) - r0) / (r1 - r0))) * 0.45, a = 0.3 + k * 0.7, i = (v * 96 + u) * 4, q = k / a; im.data[i] = 10 + (6 - 10) * q; im.data[i + 1] = 6 + (3 - 6) * q; im.data[i + 2] = 12 + (8 - 12) * q; im.data[i + 3] = a * 255; }
+    g.putImageData(im, 0, 0); return c; }
   G.drawBleed = (c) => {
     const ox = G.OX || 0, oy = G.OY || 0; if (ox < 1 && oy < 1) return;
-    const cv = G.cv, W = cv.width, H = cv.height, sw = Math.round(G.W * G.S), sh = Math.round(G.H * G.S);
-    if (!AMB) { AMB = document.createElement('canvas'); AMB.width = 96; AMB.height = 54; AG = AMB.getContext('2d'); }
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
-    if (frameN++ % 2 === 0) { AG.imageSmoothingEnabled = true; AG.imageSmoothingQuality = 'high'; AG.drawImage(cv, ox, oy, sw, sh, 0, 0, 96, 54); }
-    c.beginPath(); c.rect(0, 0, W, H); c.rect(ox, oy, sw, sh); c.clip('evenodd');
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-    for (let fy = -1; fy <= 1; fy++) for (let fx = -1; fx <= 1; fx++) {
-      if (!fx && !fy) continue; if (fx && ox < 1) continue; if (fy && oy < 1) continue;
-      c.save(); c.translate(fx === -1 ? ox : fx === 1 ? ox + 2 * sw : ox, fy === -1 ? oy : fy === 1 ? oy + 2 * sh : oy); c.scale(fx ? -1 : 1, fy ? -1 : 1);
-      c.drawImage(AMB, 0, 0, sw, sh); c.restore();
-    }
-    c.fillStyle = 'rgba(10,6,12,0.3)'; c.fillRect(0, 0, W, H);
-    const vg = c.createRadialGradient(W / 2, H / 2, Math.min(sw, sh) * 0.55, W / 2, H / 2, Math.hypot(W, H) * 0.55);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,3,8,0.45)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);
+    const cv = G.cv, W = cv.width, H = cv.height, sw = Math.round(G.W * G.S), sh = Math.round(G.H * G.S), now = performance.now();
+    if (!AMB) { const mk = () => { const a = document.createElement('canvas'); a.width = 96; a.height = 54; const g = a.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; return [a, g]; }; [AMB, AG] = mk(); [NEW, NG] = mk(); [OUTC, OG2] = mk(); }
+    const cut = of !== G.scene || !!G.fade; if (cut || now - took > 125) { took = now; of = G.scene; NG.drawImage(cv, ox, oy, sw, sh, 0, 0, 96, 54); }
+    AG.globalAlpha = cut ? 1 : Math.min(1, (G.dt || 0.016) * 10); AG.drawImage(NEW, 0, 0); if (shOf !== [W, H, ox, oy, sw, sh].join()) { shOf = [W, H, ox, oy, sw, sh].join(); SHD = shade(W, H, ox, oy, sw, sh); } OG2.drawImage(AMB, 0, 0); OG2.drawImage(SHD, 0, 0);
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; const xs = [[0, ox, -1], [ox, sw, 0], [ox + sw, W - ox - sw, 1]], ys = [[0, oy, -1], [oy, sh, 0], [oy + sh, H - oy - sh, 1]];
+    for (const [y, h, fy] of ys) for (const [x, w, fx] of xs) { if ((!fx && !fy) || w < 1 || h < 1) continue; const u = w / sw * 96, v = h / sh * 54; // (mirrored at the edge of the scene)
+      c.save(); c.translate(fx ? x + w : x, fy ? y + h : y); c.scale(fx ? -1 : 1, fy ? -1 : 1); c.drawImage(OUTC, fx > 0 ? 96 - u : 0, fy > 0 ? 54 - v : 0, fx ? u : 96, fy ? v : 54, 0, 0, w, h); c.restore(); }
     c.restore();
   };
 })();

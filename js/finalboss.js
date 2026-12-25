@@ -16,6 +16,7 @@
 //   p1Key      'plagueP1'              the run-save field that keeps phase 1's tallies when the game is reloaded mid-phase-2
 //   fallLine   'Miasmar falls. ...'    (optional) the Hall of Fame's first line
 //   race       'Demons'                (optional) the people her or his army is made of
+//   voice      'miasmar'               whose voice he speaks with (js/voice.js: THE FINAL BOSSES, his lines there too)
 //   intro      'FINAL BOSS · ...'      (optional) the battle header's title (default: 'FINAL BOSS · ' + the name up to a comma)
 //   army(stage)  -> the whole enemy army for the 3-3 boss node, boss card included, DEMONS ONLY, in RN.enemyArmy's format:
 //                   [{ card: { id, kind: 'unit', tier, boss?, uid }, x?, y? }] (the boss: boss: true, uid: 'boss', x 585, y 146)
@@ -79,7 +80,10 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
       else { c.drawImage(start, X, y - sh, W, sh + 1); for (let yy = y - sh - th, n = 0; yy > -th - 4 && n < 60; yy -= th, n++) c.drawImage(tile, X, yy, W, th + 1); }
       c.imageSmoothingEnabled = sm;
     },
-    register(e) { const i = L.findIndex((x) => x.id === e.id); if (i >= 0) L[i] = e; else L.push(e); return e; },
+    register(e) { FB.speaks(e); const i = L.findIndex((x) => x.id === e.id); if (i >= 0) L[i] = e; else L.push(e); return e; },
+    // he can speak (js/voice.js): say(api, u, which of his lines) at a great blow; whoever he kills himself he may have a word for
+    say(api, u, k) { if (G.Voice && G.Voice.fight) G.Voice.fight.boss(api, u, k); },
+    speaks(e) { for (const id of [e.unit, e.unit2]) { const d = G.UNITS[id], P = d && G.PASSIVES && G.PASSIVES[d.passive]; if (!P || !e.voice) continue; d.finalVoice = e.voice; if (!P.onKill) P.onKill = (api, u, t) => { if (t && t.def && !t.summoned && (t.big || (G.RAR[t.def.rarity] ? G.RAR[t.def.rarity].idx : 0) >= 2)) FB.say(api, u, 'kill'); }; } }, // (not for every goblin)
     byId(id) { return L.find((x) => x.id === id) || null; },
     // the run's final boss: js/bosswaves.js (RN.finalBoss) picks and saves it; the same pick here if that isn't loaded
     current(s) {
@@ -127,7 +131,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
   FB.controller = (getB, s, restart, spec) => {
     const PK = spec.phaseKey || 'finalPhase', P1K = spec.p1Key || 'finalP1', col = Object.assign({ husk: '#2a2a2a', a: '#ff8a2a', b: '#ff3a1a', core: '#fff4e0', ring: '#ffb04a' }, spec.col || {});
     const RISE_AT = spec.riseAt || 2.6, SPAWN_AT = spec.spawnAt || 2.2;
-    const ctl = { stage: s[PK] === 2 ? 2 : 1, cin: null, rise: null, spec };
+    const ctl = { stage: s[PK] === 2 ? 2 : 1, cin: null, rise: null, spec }, voice = (FB.current(s) || {}).voice, VF = voice && G.Voice && G.Voice.fight; if (VF) VF.begin(voice, ctl.stage);
     ctl.fake = () => { const B = getB(); return ctl.stage === 1 && !!B && B.over && B.winner === 0; };
     ctl.label = () => spec.label || 'Continue to accolades';
     ctl.active = () => !!(ctl.cin || ctl.rise);
@@ -138,7 +142,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     ctl.onFinish = (won) => {
       const B = getB();
       if (won && ctl.stage === 1 && B) {
-        s[PK] = 2; s.inBattle = s.node; if (spec.fallen) spec.fallen(B, s);
+        if (VF) VF.ready(2); s[PK] = 2; s.inBattle = s.node; if (spec.fallen) spec.fallen(B, s);
         let rows = []; try { rows = B.statRows ? B.statRows() : []; } catch (e) { rows = []; }
         s[P1K] = { kills: B.units.filter((u) => u.team === 1 && !u.alive).length, lost: B.units.filter((u) => u.team === 0 && !u.summoned && !u.alive).length,
           rows: rows.filter((r) => r.team === 0).map((r) => ({ team: 0, spell: r.spell, dmg: r.dmg || 0, tank: r.tank || 0, heal: r.heal || 0, card: r.card ? { uid: r.card.uid } : null, id: r.id, tier: r.tier, summoned: r.summoned, key: r.key })) };
@@ -186,7 +190,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     };
     // in the world (inside the camera): his fallen husk, then the rising
     ctl.drawWorld = (c, t) => {
-      const B = getB(); if (!B) return;
+      const B = getB(); if (!B) return; if (VF) VF.tick(voice, B, ctl.stage); // (every frame, before the fight too)
       if (spec.drawWorld && spec.drawWorld(c, t, ctl, B) === true) return;
       const f = B.finalFall, r = ctl.rise;
       if (f && f.spr && (!r || r.t < 1.2)) { // the husk: on his knees, slumped, dark and smoking

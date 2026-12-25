@@ -992,7 +992,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   { const m = ctx.getTransform(), a = m.a || 1, d = m.d || 1; PX.a = a; PX.d = d; PX.e = m.e; PX.f = m.f; } // (units glide by the screen's own pixels, not by the field's: drawUnit)
   const T = B.T; B.iconHits = []; // where each overhead icon was drawn this frame (world space), for hover / hold
   ctx.save();
-  if (B.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * B.shake), Math.round((Math.random() - 0.5) * B.shake));
+  if (B.shake > 0) { const sx = Math.round((Math.random() - 0.5) * B.shake), sy = Math.round((Math.random() - 0.5) * B.shake); ctx.translate(sx, sy); }
+  G.Kept.begin(ctx);
   T.drawGround(ctx, time);
   // decals
   for (const d of B.decals) {
@@ -1025,9 +1026,9 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.def.holeFight && G.WurmFx) { G.WurmFx.hole(ctx, u.x, u.y, 'back', T.dirtCol ? T.dirtCol() : [110, 80, 55]); } // its burrow (the near lip is drawn over it, below)
     const fly = u.alt + u.z;
     let hx = 0, hk = 1; if (u.def.hop && G.Motion) { const M = G.Motion.pose(u, time, B); hx = M.dx * G.Motion.faceOf(u); hk = 1 - Math.min(0.4, Math.max(0, -M.dy) / 28); } // a hopper: under the box as drawn, smaller while it's up
-    if (!u.def.holeFight) { ctx.fillStyle = `rgba(0,0,0,${0.28 * (0.5 + 0.5 * hk)})`; ctx.beginPath(); ctx.ellipse(u.x + hx, u.y, u.rad * (fly > 4 ? 0.8 : 1) * hk, u.rad * 0.4 * hk, 0, 0, 7); ctx.fill(); } // (a burrow is its own shadow)
+    if (!u.def.holeFight) G.Kept.oval(ctx, u.x + hx, u.y, u.rad * (fly > 4 ? 0.8 : 1) * hk, u.rad * 0.4 * hk, '#000', 0.28 * (0.5 + 0.5 * hk)); // (a burrow is its own shadow)
     if (u.invis > 0 && u.team === 1) continue;
-    if (G.CBC) G.CBC.ring(ctx, u, hx); else { ctx.strokeStyle = u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(u.x + hx, u.y, u.rad + 1.5, u.rad * 0.45 + 1, 0, 0, 7); ctx.stroke(); }
+    if (G.CBC) G.CBC.ring(ctx, u, hx); else G.Kept.oval(ctx, u.x + hx, u.y, u.rad + 1.5, u.rad * 0.45 + 1, u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)', 1, 1);
     if (u.elder) G.elderRing(ctx, u, time);
   }
   // y-sorted world
