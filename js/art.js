@@ -58,9 +58,9 @@ G.SPRITE_PAD = {};
 //   G.Mem.add(f)       f empties a cache; G.Mem.purge() empties them all (js/ui.js calls it when drawing fails: things are painted again as needed)
 // G.LOW: 0 everything · 1, 2 the lighter picture for devices that can't keep up (js/ui.js, 'Graphics' in the settings)
 G.LOW = 0;
-G.Mem = (() => { const n = typeof navigator === 'undefined' ? {} : navigator, ios = /iP(ad|hone|od)/.test(n.userAgent || '') || (n.platform === 'MacIntel' && n.maxTouchPoints > 1), gb = n.deviceMemory || 8, base = Math.min(ios ? 0.55 : 1, gb <= 2 ? 0.35 : gb <= 4 ? 0.6 : 1), all = [];
+G.Mem = (() => { const n = typeof navigator === 'undefined' ? {} : navigator, ios = /iP(ad|hone|od)/.test(n.userAgent || '') || (n.platform === 'MacIntel' && n.maxTouchPoints > 1), gb = n.deviceMemory || 8, base = Math.min(ios ? 0.55 : 1, gb <= 2 ? 0.35 : gb <= 4 ? 0.6 : 1), all = [], gone = [];
   const px = (v) => { if (!v) return 0; if (v.getContext) return v.width * v.height; let a = 0; if (typeof v === 'object') for (const k in v) { const q = v[k]; if (q && q.getContext) a += q.width * q.height; } return a; };
-  const M = { ios, base, get k() { return G.LOW ? Math.min(base, 0.35) : base; }, px, add: (f) => { all.push(f); }, purge() { for (const f of all) { try { f(); } catch (e) { /* the next one */ } } },
+  const M = { ios, base, get k() { return G.LOW ? Math.min(base, 0.35) : base; }, px, add: (f) => { all.push(f); }, addGone: (f) => { gone.push(f); }, gone() { M.purge(); for (const f of gone) { try { f(); } catch (e) { /* the next one */ } } }, /* (gone: every kept picture has turned blank, js/core.js: also those that are never let go for want of room) */ purge() { for (const f of all) { try { f(); } catch (e) { /* the next one */ } } },
     cache(mb, max = 1e9) { const m = new Map(); let sum = 0; const lim = () => (mb * 1048576 / 4) * M.k, o = {
         get(k) { const e = m.get(k); if (!e) return undefined; if (sum > lim() * 0.5 || m.size > max * 0.5) { m.delete(k); m.set(k, e); } return e[0]; },
         set(k, v) { const old = m.get(k); if (old) { sum -= old[1]; m.delete(k); } const a = px(v); m.set(k, [v, a]); sum += a; for (const [q, e] of m) { if ((sum <= lim() && m.size <= max) || q === k) break; m.delete(q); sum -= e[1]; } return v; },

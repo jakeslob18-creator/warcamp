@@ -525,7 +525,7 @@ G.drawItem = (c, it, x, y, w, h, t) => {
 G.drawMoney = (c, x, y, size = 16) => { const m = G.moneyShown == null ? RN.s.money : G.moneyShown; c.drawImage(G.icons.coin, x, y - size / 2, size, size); G.txt(c, '$' + Math.round(m), x + size + 4, y, '#ffd23a', size + 2); };
 // the collection box the hand lies in: a walnut rim with brass corners round a bed of red velvet. Baked once per size at
 // device resolution (soft nap, not pixel noise) and blitted 1:1 when the canvas transform allows
-const VELVET = new Map(); // (the last few sizes are kept: a pack's box and a shop's are not the same height)
+const VELVET = new Map(); G.Mem.addGone(() => VELVET.clear()); // (the last few sizes are kept: a pack's box and a shop's are not the same height)
 G.drawVelvet = (c, x, y, w, h) => {
   const K = Math.max(1, Math.min(4, Math.round((G.S || 3) * 100) / 100)), key = `${w}x${h}@${K}`;
   let cv = VELVET.get(key);
@@ -777,7 +777,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.105', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.106', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -790,7 +790,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.105', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.106', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -811,16 +811,20 @@ G.resume = () => {
 // a scene asks for it with band: true, or band() -> whether it shows just now
 G.bandButton = (c) => { const b = G.scene && G.scene.band; if (!b || G.popup || G.overlay || G.fade || (typeof b === 'function' && !G.scene.band())) return; G.button(c, 'Warband', 31, 3, 84, 22, '#5a4a6a', () => { G.Sfx.play('card'); G.armyPopup(true); }, { size: 12 }); };
 
-G.packCards = (n) => { // how large the n cards of a pack are shown, and the air between them (chB: their height before the big screens' share)
+G.packCards = (n, full) => { // how large the n cards of a pack are shown, and the air between them (full: how wide they are in the pack; chB: their height before the big screens' share)
   const gap = n > 5 ? 8 : 12 + Math.max(0, Math.min(10, (G.W - 640) / 20)), fit = Math.floor((G.W - 24 - (n - 1) * gap) / n), base = 92 + Math.max(0, G.H - 360) * 0.25, K2 = 1 + ((G.CARD_K || 1) - 1) * 0.6;
-  const cwB = Math.min(base, fit), cw = Math.min(Math.round(base * K2), fit); return { gap, cw, ch: Math.round(cw * 1.39), chB: Math.round(cwB * 1.39) }; };
+  const cwB = Math.min(base, fit), cw = Math.min(full || Math.round(base * K2), fit); return { gap, cw, ch: Math.round(cw * 1.39), chB: Math.round(cwB * 1.39) }; };
 G.PackScene = (kind, cards, o = {}) => {
   G.townMusic(); if (kind === 'unit' && G.Easel) G.Easel.cards(cards.concat(RN.s ? RN.s.hand : [])); // (their figures: js/easel.js)
   let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false, packPopped = false, popS = -1, burst = false, lastHS = null; // (popS: seconds the cut strip has been flying)
-  // From the top: the title, the row of cards (RY: its top), under the chosen one its Take, then what it does, its flavor line, and Skip at the foot, in the middle, over your hand's box.
-  // Nothing of it ever moves: the cards are as large as leaves the words their room (WORDS px)
-  const n = cards.length, TAKE = 27, WORDS = 62, LIFT = 9.5; let gap, cw, ch, x0, RY, stripY, skipY, bw, bh, BACK = null, FB = []; // (bw, bh: the cards as they stand in the pack, always as wide as it holds them, however many there are; they take their size in the row on the way there)
-  const lay = () => { ({ gap, cw, ch } = G.packCards(n)); stripY = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H); skipY = stripY - 40; const more = Math.max(0, G.H - 360); RY = 42 + Math.min(20, Math.round(more * 0.25)); const room = skipY - 2 - WORDS - (TAKE + 5) - RY; { const P = pack(); bw = Math.round(P.pw * 0.91); bh = Math.round(bw * 1.39); } if (ch > room) { ch = Math.max(92, room); cw = Math.round(ch / 1.39); } else RY += Math.round(Math.min(room - ch, more) * 0.3);
+  // From the top: the title, the row of cards (RY: its top), under the chosen one its Take, then what it does, over your hand's box. On a screen high enough for it (foot) its flavor line follows, and Skip stands at the foot, in the middle;
+  // on a low one Skip stands at the top right, across from Warband, and the flavor line up there between them, in the title's place while a card is chosen. Nothing of it ever moves
+  const n = cards.length, TAKE = 27; let gap, cw, ch, x0, RY, stripY, skipY, endY, foot, LIFT = 9.5, bw, bh, BACK = null, FB = []; // (bw, bh: the cards as they stand in the pack, as wide as it holds them, however many there are. They stay as large in the row, unless it has no room for them all side by side; endY: how far down the words may go)
+  const lay = () => { stripY = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H); skipY = stripY - 40; { const P = pack(); bw = Math.round(P.pw * 0.91); bh = Math.round(bw * 1.39); }
+    ({ gap, cw, ch } = G.packCards(n, bw)); foot = 42 + bh + 36 + 62 <= skipY - 4; if (!foot) gap = Math.min(gap, 14); endY = foot ? skipY - 4 : stripY - 13; // (stripY - 13: the plates of the box)
+    const z = G.bodyPx('body', 10), wide = (G.W - (n * cw + (n - 1) * gap)) / 2 < 127, words = foot ? 65 : (G.bodyDown(z) || z) * 3 * 1.02 + 0.5; LIFT = foot ? (wide ? 6 : 9.5) : wide ? 1 : 4; RY = wide ? 41 + LIFT : foot ? 42 : 38; // (wide: the row reaches under the buttons in the corners, glow and all. 13.5 px over the row stands the glow of a chosen card that evolves)
+    const under = (h) => RY + h * 1.02 - LIFT + 12.5 + TAKE + 2, over = under(ch) + words - endY; if (over > 0) { ch = Math.max(92, Math.floor(ch - over / 1.02)); cw = Math.round(ch / 1.39); } else if (foot) RY += Math.round(Math.min(26, -over * 0.3));
+    if (cw < bw && cw > bw * 0.95) { bw = cw; bh = ch; } // (so little less: they stand in the pack that size already)
     x0 = (G.W - (n * cw + (n - 1) * gap)) / 2; }; lay();
   // where Take stands: two px and a bit under the lowest line of the chosen card, lifted and grown as liftFx has it (FB: how far its frame hangs below its box, shine: how far what shines round it goes beyond that)
   const takeY = (shine) => { if (FB[0] !== cw || FB[1] !== G.CARD_FRAME) FB = [cw, G.CARD_FRAME, G.frameBelow(cw)]; return Math.ceil(RY + ch * 1.02 - LIFT - 2.7 + (FB[2] + shine) * 1.04 + 3); };
@@ -829,13 +833,13 @@ G.PackScene = (kind, cards, o = {}) => {
   // the reveal: the open pack glides down (DOWN) until its mouth is under the row, each card slides up out of it, hidden by
   // the pack's front until it clears the lip (RISE), then sails to its place and turns over (FLY); STAG: between cards
   const OPEN = 1.45, STAG = n <= 3 ? 0.155 : n <= 4 ? 0.14 : 0.125, DOWN = 0.24, RISE = 0.25, FLY = 0.36, T0 = (i) => DOWN * 0.8 + i * STAG, OUT = T0(cards.length - 1) + RISE, GONE = OUT + 0.42, END = OUT + FLY + 0.32;
-  const HOVER = 3; // how far a card rises under the mouse here (it stays clear of the title)
+  const HOVER = () => (foot ? 3 : 1.5); // how far a card rises under the mouse here (it stays clear of the title)
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
   const back = (v) => { v = Math.max(0, Math.min(1, v)); const k = 1.5; return 1 + (k + 1) * (v - 1) ** 3 + k * (v - 1) ** 2; }; // ease out with a small overshoot
   const lift = cards.map(() => 0), motes = [];
   // once the row lies still, each card is made ready at the size it has in the hand (and as what it would evolve into): the one taken appears there at once
   let later = isR ? null : cards.map((cd) => (c) => { const k = G.handK(), ev = G.evolveTarget(cd), w = Math.round(G.HAND_W * k), h = Math.round(G.HAND_H * k); G.drawCard(c, ev ? Object.assign({}, cd, { tier: (ev.tier || 1) + 1 }) : cd, G.W / 2 - w / 2, G.H - h + 4, w, h, { time: 0 }); }); if (later) later.n = 0;
-  function pack() { const pk = Math.min(1.4, 1 + Math.max(0, G.H - 360) / 240), pw = 116 * pk, ph = 164 * pk, cy = 62 + (G.H - 360) * 0.2 + ph / 2; return { pw, ph, cx: G.W / 2, cy, mouth: cy - ph / 2 + Math.max(5, ph * 0.09) }; }
+  function pack() { const pk = Math.min(1.4, 1 + Math.max(0, G.H - 360) / 240), pw = 116 * pk, ph = 164 * pk, cy = G.H / 2 - 8; return { pw, ph, cx: G.W / 2, cy, mouth: cy - ph / 2 + Math.max(5, ph * 0.09) }; }
   const spawnMotes = () => { const P = pack(); for (let i = 0; i < 28; i++) motes.push({ x: P.cx + (Math.random() - 0.5) * P.pw * 0.8, y: P.mouth + Math.random() * 4, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 80, life: 0.7 + Math.random() * 0.8, max: 1.5, s: Math.random() < 0.3 ? 2 : 1 }); };
   const finish = () => { if (done) return; done = true; G.handSel = null; (o.after || (() => G.go(G.ShopScene())))(); };
   const take = (cd) => {
@@ -889,8 +893,8 @@ G.PackScene = (kind, cards, o = {}) => {
           bl.addColorStop(0, `rgba(${warm},${0.32 * b})`); bl.addColorStop(0.45, `rgba(${warm},${0.1 * b})`); bl.addColorStop(1, `rgba(${warm},0)`);
           c.fillStyle = bl; c.fillRect(P.cx - R, mouthY - R, R * 2, R * 2); }
       }
-      const titY = 11 + Math.round((RY - 42) * 0.5);
-      const heads = () => G.txt(c, o.title || (isR ? 'Relic Pack' : `${o.elite ? 'Elite' : o.jumbo ? 'Jumbo' : 'Standard'} ${kind === 'spell' ? 'Magic' : 'Creature'} Pack`), G.W / 2, titY, o.elite ? '#d890ff' : o.jumbo || isR ? '#ffc531' : '#fff', 17, 'center', true, true);
+      const titY = 11 + (foot ? Math.round((RY - 42) * 0.5) : 0), quote = !foot && sel >= 0 && !done && phase === 'reveal'; // (quote: the title makes room for the chosen card's flavor line)
+      const heads = () => quote || G.txt(c, o.title || (isR ? 'Relic Pack' : `${o.elite ? 'Elite' : o.jumbo ? 'Jumbo' : 'Standard'} ${kind === 'spell' ? 'Magic' : 'Creature'} Pack`), G.W / 2, titY, o.elite ? '#d890ff' : o.jumbo || isR ? '#ffc531' : '#fff', 17, 'center', true, true);
       const flying = popS >= 0 && popS < (G.PACK_POP_T || 1); if (!flying) heads(); // (while the cut strip flies the titles are drawn over it, after the pack)
       const drawMotes = () => { for (const m of motes) { const a = Math.min(1, m.life / 0.4); c.fillStyle = `rgba(255,${kind === 'spell' ? 235 : 225},${kind === 'spell' ? 255 : 160},${a})`; c.fillRect(m.x - m.s / 2, m.y - m.s / 2, m.s, m.s); } };
       if (phase === 'pack') {
@@ -933,8 +937,8 @@ G.PackScene = (kind, cards, o = {}) => {
           c.save(); if (inside) clipLip(); c.translate(cx, cy); c.rotate(rot); c.scale(sc * sx, sc * sq);
           if (front && isR) relCard(c, cd, -cw / 2, -ch / 2, cw, ch, t); else if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else drawBack(c, -cw / 2, -ch / 2, cw, ch);
           c.restore();
-        } else if (isR) { if (sel === i) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.strokeRect(fx - 2, y - 2, cw + 4, ch + 4); } G.liftFx(c, cd, fx, y, cw, ch, { sel: sel === i, liftPx: HOVER }, null, (c2, X, Y) => relCard(c2, cd, X, Y, cw, ch, t)); }
-        else { const evolve = front && !done && RN.canAdd(cd) === 'merge'; G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER, evolve, halo: front && !evolve && rar.idx >= 3 ? rar.color : null }); }
+        } else if (isR) { if (sel === i) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.strokeRect(fx - 2, y - 2, cw + 4, ch + 4); } G.liftFx(c, cd, fx, y, cw, ch, { sel: sel === i, liftPx: HOVER() }, null, (c2, X, Y) => relCard(c2, cd, X, Y, cw, ch, t)); }
+        else { const evolve = front && !done && RN.canAdd(cd) === 'merge'; G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER(), evolve, halo: front && !evolve && rar.idx >= 3 ? rar.color : null }); }
         if (front && settled) {
           if (!isR && !done && sel !== i && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + G.frameBelow(cw) + 9, '#7dff8a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
         }
@@ -942,24 +946,26 @@ G.PackScene = (kind, cards, o = {}) => {
       }
       drawMotes();
       if (G.handSel && G.handSel !== lastHS) sel = -1; lastHS = G.handSel; // picking a hand card to sell puts the pack's pick down
-      const clear = pt > GONE, y0 = takeY(5.8) + TAKE + 3, h = skipY - 4 - y0, w = G.W - 40, touch = G.input.ptype && G.input.ptype !== 'mouse'; // (the lines and buttons under the row wait until the pack has dropped away)
+      const clear = pt > GONE, y0 = takeY(5.8) + TAKE + 2, h = endY - y0, yc = foot ? y0 + h * 0.36 : y0 - 7, w = G.W - 40, touch = G.input.ptype && G.input.ptype !== 'mouse'; // (the lines and buttons under the row wait until the pack has dropped away)
       if (sel >= 0 && !done) { // what the chosen card does, and under it what the encyclopedia says of it
         const cd = cards[sel], def = cdef(cd), ev = isR ? null : G.evolveTarget(cd), tcx = x0 + sel * (cw + gap) + cw / 2, tbw = Math.min(cw + 10, 108);
         const line = ev ? `Evolves your ${def.name} to Tier ${(ev.tier || 1) + 1}. ${touch ? 'Hold' : 'Right-click'} the card to preview it.` : def.ability ? `${def.ability.name}: ${G.abDesc ? G.abDesc(def, cd.tier || 1) : def.ability.desc}` : def.desc || '';
         // right under the chosen card, like Buy in the shop, clear of all that shines round it: its white edge, the glow of its rarity, the green one of a card that evolves (drawCard)
         if (lift[sel] > LIFT * 0.7) G.button(c, 'Take', Math.round(tcx - tbw / 2), takeY(ev ? 8 : !isR && G.RAR[def.rarity].idx >= 3 ? 5.8 : 3), tbw, TAKE, '#3d8b4a', () => take(cd), { size: 17 });
-        const fl = G.flavorOf ? G.flavorOf(isR ? { relic: cd.id } : cd) : null, z0 = G.bodyPx('body', 10), GAP = 2, flave = (z) => { const m = fl ? G.proseLines(c, fl, w, z).length : 0; return { z, n: m, h: m ? 8 + m * z * 1.2 : 0 }; }; let pf = null, f = null;
+        const fl0 = G.flavorOf ? G.flavorOf(isR ? { relic: cd.id } : cd) : null, fl = foot ? fl0 : null, z0 = G.bodyPx('body', 10), GAP = foot ? 2 : 0, flave = (z) => { const m = fl ? G.proseLines(c, fl, w, z).length : 0; return { z, n: m, h: m ? 8 + m * z * 1.2 : 0 }; }; let pf = null, f = null;
         // both at their full size; else the flavor line a step smaller, then both; the very longest a little closer set
-        for (const lh of [1.16, 1.02]) for (let z = z0; z && z >= 7.9 && !pf; z = G.bodyDown(z)) for (const zf of [z, G.bodyDown(z)]) { if (!zf || zf < 7.9) continue; const q = flave(zf), a = G.proseFit(c, line, w, { h: h - q.h - GAP, lh, size: z, was: 5 }); if (a.z === z && a.h + q.h + GAP <= h + 1) { f = q; pf = a; break; } }
+        const fits = []; for (const lh of [1.16, 1.02]) for (let z = z0; z && z >= 7.9; z = G.bodyDown(z)) fits.push([z, lh]); if (!foot) fits.sort((a, b) => b[0] - a[0] || b[1] - a[1]); // (on a low screen: closer set before smaller)
+        for (const [z, lh] of fits) for (const zf of [z, G.bodyDown(z)]) { if (pf || !zf || zf < 7.9) continue; const q = flave(zf), a = G.proseFit(c, line, w, { h: h - q.h - GAP, lh, size: z, was: 5 }); if (a.z === z && a.h + q.h + GAP <= h + 1) { f = q; pf = a; break; } }
         if (!pf) { pf = G.proseFit(c, line, w, { h, lh: 1.02, was: 8.5 }); const max = Math.max(1, Math.floor((h + 2) / pf.lh)); if (pf.L.length > max) { pf.L = pf.L.slice(0, max); pf.L[max - 1] = pf.L[max - 1].replace(/\s*\S*$/, '') + '\u2026'; pf.h = max * pf.lh; } }
         const top = y0 + (h - pf.h - (f && f.n ? f.h + GAP : 0)) / 2; G.prose(c, '', G.W / 2, top + pf.h / 2, 0, { fit: pf, mid: true, align: 'center', col: ev ? '#ffd23a' : '#d8ecff' }); if (f && f.n) G.flavorText(c, fl, G.W / 2, top + pf.h + GAP + f.z * 0.6, w, { size: 10, min: f.z, z: f.z, lines: f.n, rule: 1 });
-      } else if (clear) { G.txt(c, isR ? 'Choose 1 relic' : 'Choose 1 card', G.W / 2, y0 + h * 0.36, '#e6dcee', G.bodyPx('body', 12), 'center'); G.txt(c, touch ? 'Tap to pick it up · press and hold for details' : 'Click to pick it up · hover or right-click for details', G.W / 2, y0 + h * 0.36 + G.bodyPx('body', 12) * 0.5 + G.bodyPx() * 0.5 + 5, '#b0a8c0', G.bodyPx(), 'center'); }
-      const kx = Math.round(G.W / 2 - 50); if (!o.free && clear) G.button(c, 'Skip', kx, skipY, 100, 23, '#7a4a3a', finish, { size: 12 });
+        if (!foot && fl0) { const wq = G.W - 242, z = [z0, G.bodyDown(z0)].find((v) => v && G.proseLines(c, fl0, wq, v).length === 1) || G.bodyDown(z0) || z0, m = G.proseLines(c, fl0, wq, z).length; G.flavorText(c, fl0, G.W / 2, m > 1 ? 12 - z * 0.6 : 13, wq, { size: 10, min: z, z, lines: m }); }
+      } else if (clear) { G.txt(c, isR ? 'Choose 1 relic' : 'Choose 1 card', G.W / 2, yc, '#e6dcee', G.bodyPx('body', 12), 'center'); if (!G.handSel) G.txt(c, touch ? 'Tap to pick it up · press and hold for details' : 'Click to pick it up · hover or right-click for details', G.W / 2, yc + G.bodyPx('body', 12) * 0.5 + G.bodyPx() * 0.5 + 5, '#b0a8c0', G.bodyPx(), 'center'); }
+      const kx = Math.round(G.W / 2 - 50); if (!o.free && clear) { if (foot) G.button(c, 'Skip', kx, skipY, 100, 23, '#7a4a3a', finish, { size: 12 }); else G.button(c, 'Skip', G.W - 88, 3, 84, 22, '#7a4a3a', finish, { size: 12 }); }
       if (later && phase === 'reveal' && pt > END + 0.3 && !done && ++later.n % 7 === 0) { if (!later.length) later = null; else { c.save(); later.shift()(c); c.restore(); } } // (under the box, which is drawn over it)
-      // your hand: tap a card to sell it while deciding (making room for the pick); no gems here. Its Sell button stands above that card, beside Skip where they would meet
-      const sellAt = (cd) => { const mx = cd._hx + (G._handCW || G.HAND_W) / 2; let x = Math.min(G.W - 84, Math.max(4, mx - 40)); if (!o.free && x < kx + 106 && x + 80 > kx - 6) x = mx < G.W / 2 ? kx - 90 : kx + 110; return [x, stripY - 38]; };
+      // your hand: tap a card to sell it while deciding (making room for the pick); no gems here. Its Sell button always stands right above that card, over Skip where they meet
+      const sellAt = (cd) => [Math.min(G.W - 84, Math.max(4, cd._hx + (G._handCW || G.HAND_W) / 2 - 40)), stripY - 38];
       if (done) G.drawHandStrip(c, t, G.H - 78, { onCard: () => {} });
-      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellAt }); if (!G.handSel && clear && RN.s.hand.length + RN.s.spells.length) G.txt(c, 'Tap a card below to sell it', 16, stripY - 21, '#9a90a8', G.bodyPx('note'), 'left'); } // (the hint sits above the UNITS plate)
+      else { G.drawHandStrip(c, t, G.H - 78, { noGems: true, sellAt }); if (!G.handSel && sel < 0 && clear && RN.s.hand.length + RN.s.spells.length) G.txt(c, 'Tap a card below to sell it', 16, stripY - 21, '#9a90a8', G.bodyPx('note'), 'left'); } // (the hint sits above the UNITS plate)
     },
   };
 };
@@ -1296,5 +1302,5 @@ G.boot = () => {
     safe(c, () => G.drawBleed(c));
     if (G.tune) G.tune(gap, performance.now() - w0, G.time);
   };
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); G.cameBack();
 };

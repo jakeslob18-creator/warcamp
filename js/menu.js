@@ -456,7 +456,7 @@
   // ---------- full-screen margins: a blurred, mirrored, darkened continuation of the scene ----------
   // Only the margins themselves are painted. What they show is taken from the screen some eight times a second (each time the whole screen has to be copied) and
   // let in softly, so it still flows; a new scene is there at once
-  let AMB = null, AG = null, NEW = null, NG = null, OUTC = null, OG2 = null, SHD = null, took = -1e9, of = null, shOf = '';
+  let AMB = null, AG = null, NEW = null, NG = null, OUTC = null, OG2 = null, SHD = null, took = -1e9, of = null, shOf = ''; G.Mem.addGone(() => { AMB = null; shOf = ''; took = -1e9; });
   // how dark the margins are, painted on the small picture itself (it is soft enough): a tint, and darker toward the screen's corners
   function shade(W, H, ox, oy, sw, sh) { const c = document.createElement('canvas'); c.width = 96; c.height = 54; const g = c.getContext('2d'), im = g.createImageData(96, 54), r0 = Math.min(sw, sh) * 0.55, r1 = Math.hypot(W, H) * 0.55;
     for (let v = 0; v < 54; v++) for (let u = 0; u < 96; u++) { const px = (u + 0.5) / 96 * sw, py = (v + 0.5) / 54 * sh, X = ox < 1 ? ox + px : u < 48 ? ox - px : ox + 2 * sw - px, Y = oy < 1 ? oy + py : v < 27 ? oy - py : oy + 2 * sh - py, k = Math.max(0, Math.min(1, (Math.hypot(X - W / 2, Y - H / 2) - r0) / (r1 - r0))) * 0.45, a = 0.3 + k * 0.7, i = (v * 96 + u) * 4, q = k / a; im.data[i] = 10 + (6 - 10) * q; im.data[i + 1] = 6 + (3 - 6) * q; im.data[i + 2] = 12 + (8 - 12) * q; im.data[i + 3] = a * 255; }

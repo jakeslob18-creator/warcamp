@@ -173,7 +173,7 @@
     u._ropeHide = api.B.time + 1.65; // the held chains are swapped for the whirling ones
     const spec = Object.assign({}, CD_CHAIN[tier] || CD_CHAIN[1], { len: R, segs: 11, g: 0, damp: 0.9, stiff: 0.22 });
     for (let k = 0; k < 2; k++) { const off = k * Math.PI; // ground-plane ropes, drawn 20 px up: they sweep round the devil from his fists and trail behind the spin
-      api.rope({ s: spec, u, life: 1.6, fade: 0.2, z: 20, ground: null,
+      api.rope({ s: spec, u, life: 1.6, fade: 0.2, z: 20, ground: null, R, whirl: () => ang + off,
         a: () => [u.x + vf * Math.cos(ang + off) * 20, u.y + Math.sin(ang + off) * 6.8 - 10],
         b: () => [u.x + vf * Math.cos(ang + off - 0.35) * R, u.y + Math.sin(ang + off - 0.35) * R * 0.55], pull: 0.55 }); }
     api.channel(u, 1.6, (api, u, dt, el) => {
@@ -661,7 +661,7 @@
   // the chain devil's chains (physics ropes): a swung hook-chain in the near hand, a shorter one dangling from the far hand
   const CD_CHAIN = { 1: { kind: 'chain', len: 30, segs: 10, tip: 'hook', width: 2, lash: true }, 2: { kind: 'chain', len: 32, segs: 10, tip: 'hook', width: 2, tipScale: 1.15, lash: true },
     3: { kind: 'chain', len: 34, segs: 11, tip: 'hook', width: 2, tipScale: 1.4, colors: { out: '#18161c', a: '#d0d4de', b: '#6a4844' }, hookC: '#f0f2f6', lash: true } };
-  const CD_CHAIN_BACK = { kind: 'chain', len: 15, segs: 6, tip: 'hook', width: 1, back: true };
+  const CD_CHAIN_BACK = { kind: 'chain', len: 15, segs: 6, tip: 'hook', width: 1, back: true, falls: 1 }; for (const t in CD_CHAIN) CD_CHAIN[t].falls = 1;
   // ======================================================================================
   // CHAIN DEVIL (kyton): T1 two hooked arm chains · T2 chains bound round the body, extra hooks, spiked pauldron · T3 a cloak of chains, bladed hooks, iron mask, molten runes
   // ======================================================================================

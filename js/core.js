@@ -47,6 +47,16 @@ G.initScreen = (cv) => {
     gaps.push(gap); busy.push(ms); if (gaps.length < 90) return; const g = med(gaps), b = med(busy); gaps = []; busy = []; if (g > 36 || (g > 22 && b > 13)) { bad++; good = 0; } else { bad = 0; good = g < 18.5 && b < 5 ? good + 1 : 0; }
     if (bad >= 3 && auto < 2) { bad = 0; auto++; set('warcamp_gfx_auto', auto); G.setLow(want()); } else if (good >= 14 && auto > 0 && !get('warcamp_gfx_up')) { good = 0; set('warcamp_gfx_up', '1'); auto--; set('warcamp_gfx_auto', auto); G.setLow(want()); } };
   G.refit = fit;
+  // A phone may take the graphics chip away for a moment (an app put aside and opened again, a chip short of room) and give it back empty: every kept picture is blank then, and
+  // nothing says so: buttons, borders and backdrops are missing until each is painted anew. In a fight all kept ones are let go and it goes on where it was; anywhere else the page
+  // starts over into the very same place (js/resume.js keeps it in the save), or, if that has just been done, does as in a fight
+  const canary = document.createElement('canvas'); canary.width = canary.height = 300; canary.getContext('2d').fillRect(0, 0, 9, 9); let backAt = -1e9, hope = 0;
+  const comeBack = () => { clearTimeout(hope); hope = 0; const n = performance.now(); if (n - backAt < 400) return; backAt = n; const sc = G.scene, RN = G.Run; G.Mem.gone();
+    if (!sc || (sc.dbg && !sc.isTitle) || sc.sandbox || /claude\.ai|claudeusercontent|anthropic/.test(location.hostname) || (sc.noQuit === true)) return;
+    try { const L = JSON.parse(sessionStorage.getItem('warcamp_lost') || '[]').filter((t) => Date.now() - t < 120000); if (L.length > 1) return; L.push(Date.now()); sessionStorage.setItem('warcamp_lost', JSON.stringify(L));
+      const run = !sc.isTitle && RN && RN.s && RN.s.started; if (run) RN.save(); sessionStorage.setItem('warcamp_back', (run ? 'run' : 'title') + (G.overlay && G.overlay.covers ? ' codex' : '')); location.reload(); } catch (e) { /* no place to note it: the kept pictures are let go, that must do */ } };
+  for (const q of [cv, canary]) { q.addEventListener('contextrestored', comeBack); q.addEventListener('contextlost', () => { if (!hope) hope = setTimeout(comeBack, 4000); }); } // (never given back: 4 s later all the same)
+  G.cameBack = () => { let w = null; try { w = sessionStorage.getItem('warcamp_back'); sessionStorage.removeItem('warcamp_back'); } catch (e) { /* no matter */ } if (!w) return; if (/run/.test(w) && G.Run.load()) G.resume(); if (/codex/.test(w)) G.Menu.codex(); }; // (called once the title stands: js/ui.js G.boot)
   window.addEventListener('resize', () => fit()); window.addEventListener('orientationchange', () => setTimeout(() => fit(true), 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => fit());
   // phones report the new size late after waking, returning to the app or leaving/entering fullscreen: measure again a few times

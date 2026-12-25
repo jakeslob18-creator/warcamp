@@ -94,7 +94,7 @@
     })[n](); } catch (e) { /* no sound */ } }
 
   // ---------- small pictures ----------
-  const MAPS = {}, PAL = { k: '#140c10', r: '#e8405a', R: '#b02444', p: '#ff96a4', w: '#fff0f0', o: '#ff7a1a', O: '#d0420e', y: '#ffd84a', Y: '#fff6b0', c: '#fbeecb', C: '#d8b98a' };
+  const MAPS = {}; if (G.Mem) G.Mem.addGone(() => { for (const k in MAPS) delete MAPS[k]; }); const PAL = { k: '#140c10', r: '#e8405a', R: '#b02444', p: '#ff96a4', w: '#fff0f0', o: '#ff7a1a', O: '#d0420e', y: '#ffd84a', Y: '#fff6b0', c: '#fbeecb', C: '#d8b98a' };
   const map = (id, rows, pal) => { let m = MAPS[id]; if (m) return m; m = document.createElement('canvas'); m.width = rows[0].length; m.height = rows.length; const g = m.getContext('2d'); rows.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] !== '.') { g.fillStyle = (pal || PAL)[l[x]]; g.fillRect(x, y, 1, 1); } }); return (MAPS[id] = m); };
   const HEART = [['.kk.kk.', 'kwpkrrk', 'kprrrRk', 'krrrrRk', '.krrRk.', '..kRk..', '...k...'], ['..kk.kk..', '.kwpkprk.', 'kwpprrrRk', 'kpprrrrRk', 'kprrrrrRk', '.krrrrRk.', '..krrRk..', '...kRk...', '....k....']];
   const FLAME = [['...y...', '..yo...', '..oYo..', '.kkykk.', 'kYokook', 'kYoooOk', 'kyooOOk', '.koOOk.', '..kOk..', '...k...'], ['....y....', '...yo....', '...oYy...', '..oyYo...', '.kkoYokk.', 'kYyokoook', 'kYyooooOk', 'kyooooOOk', '.koooOOk.', '..koOOk..', '...kOk...', '....k....']]; // (a heart with a flame on it)

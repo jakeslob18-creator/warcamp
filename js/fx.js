@@ -601,7 +601,7 @@ G.bodyCenter = (spr, f) => { const f0 = (spr && (spr.walk && spr.walk[0] || spr.
 // edge), a bright rim, a glossy highlight and a slow shimmer band sweeping round it
 // Drawn in the game's own pixels: a hard two-tone rim lit from the upper left, bands of blue that thin toward the middle in a dither,
 // a stepped highlight, and a gleam that runs round the rim (16 frames for each size, made when first needed).
-{ const FIELD = new Map(), N = 16, TAU = Math.PI * 2;
+{ const FIELD = new Map(), N = 16, TAU = Math.PI * 2; G.Mem.addGone(() => FIELD.clear());
   const bubble = (R, k) => { const key = R * 32 + k; let cv = FIELD.get(key); if (cv) return cv;
     const S = R * 2 + 1; cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), im = g.createImageData(S, S), D = im.data, ga = (k / N) * TAU;
     const inside = (x, y) => x * x + y * y <= (R + 0.3) * (R + 0.3);
@@ -823,12 +823,40 @@ G.unitFrame = (u, time) => {
 
 // ---------- ropes, chains and whips: pixel-crisp, drawn 1 px at a time along the simulated points ----------
 G.ROPE_COLS = { whip: { out: '#1e120c', a: '#7a4a2a', b: '#5a3420' }, chain: { out: '#18161c', a: '#c4c8d4', b: '#6a6e78' }, rope: { out: '#2a1e12', a: '#b8986a', b: '#8a6a44' } };
+// (turning round on its feet: where its picture is mirrored, its left hand is the right one)
+G.whirlSwap = (u, B, f) => u._whT > B.time && u._whA == null && f * (u._mo && u._mo.face < 0 ? -1 : 1) < 0;
+// a briar for a whip (sp.vine): a living cane, light above and dark below, thorns by turns on either side, a few leaves that flutter, its end young and green (or a rosebud, sp.tip). Everything on it keeps to its own place along it.
+// Plain rectangles only, one colour after the other, and neighbouring pixels in a row are one rectangle
+const VX = new Int16Array(400), VY = new Int16Array(400), VL = new Uint8Array(400), VW = new Uint8Array(400), VH = new Uint8Array(400), VI = new Int16Array(400), VO = new Uint8Array(400), VT = new Int16Array(160); // runs: place, length, thickness, lying (1) or upright, how far along, only laid over an edge; VT: thorns, then leaves
+function drawVine(c, r, ox, oy, alpha, taper, i0, i1) {
+  if (i1 <= i0) return; const sp = r.s, n = r.n, X = r.x, Y = r.y, col = sp.colors, wa = sp.width > 2 ? 0.36 : 0.17, L = n * r.seg, plain = !!G.LOW; let N = 0, T = 0, F = 100, lt = -1, lf = -1;
+  if (r.blur && r.gx) for (let q = plain ? 0 : 1; q >= 0; q--) { const A = r.gx[q], D = r.gy[q]; c.globalAlpha = (q ? 0.15 : 0.32) * alpha; c.fillStyle = col.h; for (let i = Math.max(i0, Math.ceil(n * 0.25)); i < i1; i++) { const x1 = A[i], y1 = D[i], dx = A[i + 1] - x1, dy = D[i + 1] - y1, m = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))), w = i < n * 0.7 ? 2 : 1; for (let k = 0; k < m; k += w) c.fillRect(Math.round(x1 + dx * k / m), Math.round(y1 + dy * k / m), w, w); } } // (thrown this fast it is a smear: where it was a moment ago)
+  const j0 = Math.max(0, i0 - 1), j1 = Math.min(n, i1 < n ? i1 + 1 : i1);
+  for (let i = j0; i < j1; i++) { const f1 = taper ? Math.max(0, 1 - i / taper) : 1, f2 = taper ? Math.max(0, 1 - (i + 1) / taper) : 1, x1 = X[i] + ox * f1, y1 = Y[i] + oy * f1, dx = X[i + 1] + ox * f2 - x1, dy = Y[i + 1] + oy * f2 - y1, h = Math.abs(dx) > Math.abs(dy) ? 1 : 0, m = Math.max(1, Math.ceil(h ? Math.abs(dx) : Math.abs(dy))), o = i < i0 || i >= i1 ? 1 : 0; // (drawn in stretches, each lies a little over the next, so that no edge shows between them)
+    for (let k = i < i0 ? Math.max(0, m - 2) : 0; k < (i >= i1 ? Math.min(m, 2) : m) && N < 399; k++) { const e = (i + k / m) / n, x = Math.round(x1 + dx * k / m), y = Math.round(y1 + dy * k / m), w = e < wa ? 3 : e < 0.68 ? 2 : 1, a = Math.round(e * L), l = N - 1;
+      if (l >= 0 && VW[l] === w && VO[l] === o && VH[l] === h && VI[l] + 6 > a) { if (h ? VY[l] === y && x >= VX[l] - 1 && x <= VX[l] + VL[l] : VX[l] === x && y >= VY[l] - 1 && y <= VY[l] + VL[l]) { const at = h ? x : y, s0 = h ? VX[l] : VY[l]; if (at < s0) { VL[l]++; if (h) VX[l] = x; else VY[l] = y; } else if (at === s0 + VL[l]) VL[l]++; } else { VX[N] = x; VY[N] = y; VL[N] = 1; VW[N] = w; VH[N] = h; VI[N] = a; VO[N++] = o; } }
+      else { VX[N] = x; VY[N] = y; VL[N] = 1; VW[N] = w; VH[N] = h; VI[N] = a; VO[N++] = o; }
+      if (o) continue; if (a % 6 === 3 && a !== lt && a < L - 2 && T < 96) { lt = a; const s = a % 12 === 3; VT[T++] = h ? x : s ? x - 2 : x + w; VT[T++] = h ? (s ? y - 2 : y + w) : y; VT[T++] = h; }
+      if (!plain) { const g = Math.round(e * 20); if ((g === 5 || g === 10 || g === 14) && g !== lf && F < 155) { lf = g; const s = g === 10 ? 1 : -1; VT[F++] = h ? x : s < 0 ? x - 2 : x + w + 1; VT[F++] = h ? (s < 0 ? y - 2 : y + w + 1) : y; VT[F++] = h ? 1 : s; VT[F++] = h ? s : -1; } } } }
+  c.globalAlpha = alpha; const thin = L * 0.8, put = (j, a, w) => { if (VH[j]) c.fillRect(VX[j], VY[j] + a, VL[j], w); else c.fillRect(VX[j] + a, VY[j], w, VL[j]); };
+  c.fillStyle = col.out; for (let j = 0; j < N; j++) { if (VO[j]) continue; const w = VW[j], h = VH[j], l = VL[j]; if (w > 1) c.fillRect(VX[j] - 1, VY[j] - 1, h ? l + 2 : w + 2, h ? w + 2 : l + 2); else { const u = VI[j] < thin ? 1 : 0; c.fillRect(VX[j], VY[j] - u, h ? l + 1 : 2, (h ? 1 : l) + 1 + u); } } // (its end is fine)
+  c.fillStyle = col.b; for (let j = 0; j < N; j++) if (VW[j] > 1) put(j, VW[j] - 1, 1);
+  c.fillStyle = col.a; for (let j = 0; j < N; j++) if (VW[j] > 1) put(j, 0, VW[j] - 1); else if (VI[j] <= L * 0.84) put(j, 0, 1);
+  if (!plain) { c.fillStyle = col.h; for (let j = 0; j < N; j++) if (VW[j] > 1 && VI[j] % 6 < 3) c.fillRect(VX[j], VY[j], VH[j] ? Math.min(3, VL[j]) : 1, VH[j] ? 1 : Math.min(3, VL[j])); }
+  c.fillStyle = sp.tipG; for (let j = 0; j < N; j++) if (VW[j] === 1 && VI[j] > L * 0.84) put(j, 0, 1);
+  c.fillStyle = sp.thorn; for (let j = 0; j < T; j += 3) c.fillRect(VT[j], VT[j + 1], VT[j + 2] ? 1 : 2, VT[j + 2] ? 2 : 1);
+  if (F > 100) { const fw = Math.sin((r.w || 0) * 1.7) > 0 ? 1 : 0; for (let q = 1; q >= 0; q--) { c.fillStyle = sp.leaf[q]; for (let j = 100; j < F; j += 4) { const x = VT[j], y = VT[j + 1], g = VT[j + 2], v = VT[j + 3]; if (q) { c.fillRect(g > 0 ? x : x - 1, y, 2, 1); c.fillRect(x + g * 2, y + v * (1 - fw), 1, 1); } else { c.fillRect(g > 0 ? x : x - 1, y + v, 2, 1); c.fillRect(x + g * (2 - fw), y + v * 2, 1, 1); } } } } // (leaves)
+  if (i1 >= n) { const tx = Math.round(X[n] + (taper ? 0 : ox)), ty = Math.round(Y[n] + (taper ? 0 : oy)); if (sp.tip === 'bud') { c.fillStyle = '#2a0610'; c.fillRect(tx - 2, ty - 1, 5, 4); c.fillRect(tx - 1, ty - 2, 3, 6); c.fillStyle = sp.tipC; c.fillRect(tx - 1, ty - 1, 3, 4); c.fillStyle = '#ff8a9a'; c.fillRect(tx - 1, ty - 1, 1, 2); c.fillStyle = '#8a0e22'; c.fillRect(tx + 1, ty + 1, 1, 2); } else { const ux = Math.sign(Math.round((X[n] - X[n - 1]) * 0.5)), uy = Math.sign(Math.round((Y[n] - Y[n - 1]) * 0.5)); c.fillStyle = col.out; c.fillRect(tx, ty, 2, 2); c.fillRect(tx + ux, ty + uy, 2, 2); c.fillStyle = sp.thorn; c.fillRect(tx, ty, 1, 1); c.fillRect(tx + ux, ty + uy, 1, 1); } // (a long thorn at the very end)
+    if (r.crack > 0) { const k = r.crack > 0.05 ? 1 : 0; c.fillStyle = '#ffffff'; c.fillRect(tx - 3 + (1 - k), ty, 5 + 2 * k, 1); c.fillRect(tx, ty - 3 + (1 - k), 1, 5 + 2 * k); if (k) { c.fillRect(tx - 1, ty - 1, 3, 3); c.fillStyle = sp.leaf[0]; for (const [a, b] of VSTAR) c.fillRect(tx + a, ty + b, 1, 1); } } } // (the crack)
+  c.globalAlpha = 1; }
+const VSTAR = [[-3, -3], [3, -3], [-3, 3], [3, 3]];
 G.drawRope = (c, r, ox = 0, oy = 0, alpha = 1, taper = 0, i0 = 0, i1 = r.n) => { // (i0..i1: only that stretch of it, the tip with the last) taper: the offset fades out along the first part of the rope (the hand moves, the rest follows by physics)
+  if (r.s.vine) return drawVine(c, r, ox, oy, alpha, taper, i0, i1);
   const sp = r.s, n = r.n, X = r.x, Y = r.y, kind = sp.kind || 'rope', col = sp.colors || G.ROPE_COLS[kind] || G.ROPE_COLS.rope, w0 = sp.width || (kind === 'rope' ? 1 : 2);
   if (alpha < 1) c.globalAlpha = alpha;
   const whip = kind === 'whip', heat = sp.heat, fl = heat ? Math.floor((r.w || 0) * 4) : 0, fz = (a, b) => { let h = Math.imul(a * 374761393 + b * 668265263, 1274126177); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
   if (r.blur && r.gx) for (let q = 1; q >= 0; q--) { // a line thrown this fast is a smear: where its outer part was a moment ago
-    const A = r.gx[q], D = r.gy[q]; c.globalAlpha = (q ? 0.16 : 0.32) * alpha; c.fillStyle = sp.glow || col.a; for (let i = Math.max(i0, Math.ceil(n * 0.3)); i < i1; i++) { const x1 = A[i], y1 = D[i], dx = A[i + 1] - x1, dy = D[i + 1] - y1, m = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))); for (let k = 0; k < m; k++) c.fillRect(Math.round(x1 + dx * k / m), Math.round(y1 + dy * k / m), 1, 1); } c.globalAlpha = alpha; }
+    const A = r.gx[q], D = r.gy[q]; c.globalAlpha = (q ? 0.16 : 0.32) * alpha; c.fillStyle = sp.glow || col.a; for (let i = Math.max(i0, Math.ceil(n * 0.3)); i < i1; i++) { const x1 = A[i], y1 = D[i], dx = A[i + 1] - x1, dy = D[i + 1] - y1, m = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))); for (let k = 0; k < m; k++) c.fillRect(Math.round(x1 + dx * k / m), Math.round(y1 + dy * k / m) + (taper ? 0 : oy), 1, 1); } c.globalAlpha = alpha; }
   for (let pass = sp.glow ? -1 : 0; pass < 2; pass++) {
     let step = 0;
     if (pass === -1) c.globalAlpha = 0.22 * alpha;
@@ -850,7 +878,7 @@ G.drawRope = (c, r, ox = 0, oy = 0, alpha = 1, taper = 0, i0 = 0, i1 = r.n) => {
   }
   if (i1 < n) { c.globalAlpha = 1; return; }
   // tip item
-  const tx = Math.round(X[n] + ox), ty = Math.round(Y[n] + oy), dx = X[n] - X[n - 1], dy = Y[n] - Y[n - 1], dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl, tk = sp.tipScale || 1;
+  const tq = taper ? Math.max(0, 1 - n / taper) : 1, tx = Math.round(X[n] + ox * tq), ty = Math.round(Y[n] + oy * tq), dx = X[n] - X[n - 1], dy = Y[n] - Y[n - 1], dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl, tk = sp.tipScale || 1;
   const px = (x, y, w, h, cc) => { c.fillStyle = cc; c.fillRect(Math.round(x), Math.round(y), w, h); };
   switch (sp.tip) {
     case 'hook': { // a barbed hook continuing the chain, curling back
@@ -1248,11 +1276,14 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     return { a: h[0], sg: h[1], eight: !!E1, K: G.trunkFor(u.spr, f), c: fv.c, ax: fv.ax, ay: fv.ay, roll: m && m.rollOn ? Math.cos(m.rollA) : 1 }; }
   // Ropes that reach out over the field don't lie on top of it: a thrown chain, a whirling one or the far part of a lash is cut
   // into short stretches, each drawn at its own depth between the hand that holds it and the one it reaches
+  // [where its hands are in the picture about to be drawn, the way that is mirrored, its place]; a chain whirled round on its own is taken along to the nearest of them
+  function handsOf(u) { const th = G.Motion.headOf(u, B)[2]; if (th != null) G.Eight.of(u, G.unitFrame(u, B.time), th, B.time, B); return [G.Eight.ropesOf(u), G.Motion.faceOf(u), Math.round(u.x), Math.round(u.y - u.alt - u.z + G.hoverBob(u, B.time))]; }
+  function toHand(fr) { const [L, f, x, y] = handsOf(fr.u), r = fr.r; if (!L) return; let bd = 34, ox = 0, oy = 0; for (const h of L) { if (!h) continue; const X = x + f * h.x - r.x[0], Y = y + h.y + (fr.z || 0) - r.y[0], d = Math.abs(X) + Math.abs(Y); if (d < bd) { bd = d; ox = X; oy = Y; } } const n = Math.max(2, r.n * 0.35); for (let i = 0; i < n; i++) { r.x[i] += ox * (1 - i / n); r.y[i] += oy * (1 - i / n); } }
   function ropeSlices(list) {
-    const cut = (r, from, dep, oy, al) => { for (let i = from; i < r.n; i += 2) { const j = Math.min(r.n, i + 2); list.push({ y: dep((i + j) / 2), draw: (c) => G.drawRope(c, r, 0, oy, al, 0, i, j) }); } };
-    for (const fr of B.ropes || []) { const r = fr.r, u = fr.u, y0 = u ? u.y + (fr.s.back ? -0.4 : 0.4) : r.y[0], g = typeof fr.ground === 'function' ? fr.ground(fr) - 1 : null, al = (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * (u && u.invis > 0 ? 0.25 : 1);
+    const cut = (r, from, dep, oy, al, ox = 0, tp = 0) => { for (let i = from; i < r.n; i += 2) { const j = Math.min(r.n, i + 2); list.push({ y: dep((i + j) / 2), draw: (c) => G.drawRope(c, r, ox, oy, al, tp, i, j) }); } };
+    for (const fr of B.ropes || []) { if (fr.hide) continue; if (fr.whirl && fr.u) toHand(fr); const r = fr.r, u = fr.u, y0 = u ? u.y + (fr.s.back ? -0.4 : 0.4) : fr.dep != null ? fr.dep : r.y[0], g = typeof fr.ground === 'function' ? fr.ground(fr) - 1 : null, al = (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * (u && u.invis > 0 ? 0.25 : 1);
       cut(r, 0, fr.z ? (i) => { const k = Math.floor(i); return r.y[k] + (r.y[Math.min(r.n, k + 1)] - r.y[k]) * (i - k) + 0.2; } : (i) => (g == null ? y0 : y0 + (g + 0.4 - y0) * i / r.n), -(fr.z || 0), al); } // (z: its points lie on the ground plane, drawn that much higher)
-    for (const u of B.units) if (u._lash && u._ropes && u.alive && !u.gone && !(u._ropeHide > B.time)) for (const r of u._ropes) { const v = r && r.lash && r.lash.tgt; if (!v) continue;
+    for (const u of B.units) if (u._lash && u._ropes && u.alive && !u.gone && !(u._ropeHide > B.time)) for (let q = 0, h8 = null; q < u._ropes.length; q++) { const r = u._ropes[q]; if (r && r.wh && r.dep) { r._cut = 0; r._cutT = B.time; if (!h8) h8 = handsOf(u); const a = h8[0] && h8[0][r.s.vine && G.whirlSwap(u, B, h8[1]) ? 1 - q : q], ox = a ? h8[2] + h8[1] * a.x - r.x[0] : 0, oy = a ? h8[3] + a.y - r.y[0] : 0; cut(r, 0, (i) => r.dep[Math.min(r.n, Math.round(i))] + 0.2, oy, u.invis > 0 ? 0.25 : 1, ox, Math.max(2, r.n * 0.35)); continue; } /* (whirled round it: before it and behind it by turns) */ const v = r && r.lash && r.lash.tgt; if (!v || r.hid > B.time) continue;
       let i0 = Math.ceil(Math.max(2, r.n * 0.35)); while (i0 < r.n && Math.abs(r.x[i0] - u.x) < u.rad + 3) i0++; if (i0 >= r.n) continue; r._cut = i0; r._cutT = B.time; const y0 = u.y + 0.2, y1 = v.y + 0.3; cut(r, i0, (i) => y0 + (y1 - y0) * Math.min(1, (i - i0) / Math.max(1, r.n - i0)), 0, u.invis > 0 ? 0.25 : 1); }
   }
   // Prey in the jaws: held crosswise at the bite, its middle between the teeth, limbs hanging out on both sides. The grabber draws
@@ -1274,7 +1305,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const limp = lvl >= 2 && walkV && grounded && mat !== 'spirit' ? (u.spr._gait ? ((((u.anim + 3) % 4) + 4) % 4 < 2 ? 1 : 0) : (u.anim | 0) % 2 ? 1 : 0) : 0; // (it gives on one leg)
     const fl = u.flinch > 0 && !u.def.rooted ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
     const y = (Math.round((u.y - u.alt - u.z + bob) * PX.d + PX.f) - PX.f) / PX.d + limp, x = (Math.round(u.x * PX.a + PX.e) - PX.e) / PX.a + fl; u._vx = x - fl; u._vy = y - limp; // (it moves by the screen's own pixels, so it travels evenly; its feet are drawn in enough steps to stay where they stand: js/gait.js)
-    if (u._bf && f.ropes && G.Eight && G.Motion) { const h8 = G.Motion.headOf(u, B)[2]; if (h8 != null) G.Eight.of(u, f, h8, time, B); } // (his whip hangs from the hand of the picture about to be drawn, not of the last one)
+    if ((u._bf || u._lash) && f.ropes && G.Eight && G.Motion) { const h8 = G.Motion.headOf(u, B)[2]; if (h8 != null) G.Eight.of(u, f, h8, time, B); } // (his whip hangs from the hand of the picture about to be drawn, not of the last one)
     const L8 = f.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
@@ -1286,7 +1317,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       const st8 = G.Eight && G.Eight.stacksOf ? G.Eight.stacksOf(u) : null; for (const [sx, sy] of st8 || f.stacks) { const [hx, hy] = st8 ? [sx * vf, sy] : M ? G.Motion.xf(u, sx, sy, time, B) : [sx, sy]; if (B.parts.length > 1300) break; // (st8: where the chimneys are in the view drawn, js/eight.js)
         const blk = f.sputter && Math.random() < 0.09; // a rickety engine (the goblin gyrocopter) now and then coughs a fat black puff
         B.parts.push({ k: 'p', x: x + vf * hx + (Math.random() - 0.5), y: u.y, z: u.y - (y + hy), vx: 0, vy: 0, vz: (blk ? 7 : 11) + Math.random() * 6, life: 1.4 + Math.random() * 0.5, c: blk ? (Math.random() < 0.5 ? '#2a2a30' : '#3c3c44') : Math.random() < 0.5 ? '#9a9aa2' : '#b4b4bc', s: (blk ? 2.4 : 1.6) * sc, g: 0, fade: 1, grow: 3.2, max: (blk ? 7 : 5.5) * sc, wind: 16 }); } }
-    const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || (!!a.s.back && !(r.lash && r.lash.t > 0.09) && !r.coil) !== back) continue; // a lashing whip comes round in front of the body
+    const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || r.hid > B.time || (!!a.s.back && !(r.lash && r.lash.t > 0.09) && !r.coil) !== back) continue; // a lashing whip comes round in front of the body
       const [hx, hy] = L8 ? (a.s.live && G.BalorFight ? G.BalorFight.root(u, a, G.Motion.pose(u, time, B)) : [a.x, a.y]) : M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
       G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35), 0, r._cutT === B.time ? r._cut : r.n); } };
     if (RL) rope(true);

@@ -17,7 +17,7 @@
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
   // ---------- pictures, made once ----------
-  const TEX = new Map();
+  const TEX = new Map(); if (G.Mem) G.Mem.addGone(() => TEX.clear());
   const tex = (key, w, h, fn) => { let c = TEX.get(key); if (c) return c; c = document.createElement('canvas'); c.width = w = Math.max(1, Math.round(w)); c.height = h = Math.max(1, Math.round(h)); fn(c.getContext('2d'), w, h); TEX.set(key, c); return c; };
   // per-pixel picture: f(x, y) returns null or [r, g, b, a 0..1]
   const pix = (key, w, h, f) => tex(key, w, h, (g, W, H) => { const im = g.createImageData(W, H), d = im.data; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = f(x, y, W, H); if (!c) continue; const i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = c[3] == null ? 255 : c[3] * 255; } g.putImageData(im, 0, 0); });

@@ -1144,6 +1144,13 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 - Afterwards the giant crumbles and streams into the husk on the field, whose eyes open, and the boss rises as before. The scenes' pictures and the last form are painted while the fight loads (`ORC.ready()`, joined to the battle's own `ready()`): no new canvas and no pixel read back while it runs.
 - The button after the true win reads just **Accolades**, in letters as large as the button holds.
 
+## v0.9.106
+**Blank pictures after the phone takes the graphics chip away.** An app put aside and opened again (or a chip short of room) gets its chip back empty: every kept picture is blank and nothing says so. In the encyclopedia only the ground and freshly drawn words were left.
+- js/core.js listens for it (`contextrestored` on the screen and on a small spare canvas). In a fight every kept picture is let go (`G.Mem.gone()`: the caches of `G.Mem.add` plus those of `G.Mem.addGone`) and it goes on where it was. Anywhere else the run is saved and the page starts over into the same place (`G.cameBack()`, sessionStorage `warcamp_back`), at most twice in two minutes; not on claude.ai. A new cache of accelerated canvases needs `G.Mem.addGone`.
+**Packs.** The cards stay as large in the row as they were in the pack; they shrink only where the row has no room for them side by side (seven on a phone; six or more on a 640 px wide screen). To make that room on low screens Skip stands at the top right across from Warband, and a chosen card's flavor line takes the title's place there; its ability has the band under Take to itself. Rows that reach the corner buttons sit a little lower. High screens keep Skip at the foot. The pack is cut open in the middle of the screen (it hung high). STANDARD CREATURE and its like are printed taller (`G.pixTall`). A hand card's Sell button always stands right above that card.
+**Whips** (js/battle.js whipStep, js/eight.js, js/fx.js). The Bramble Lasher's two vines, the Chain Devil's and the Chain Queen's chains draw back, are thrown, reach the foe the moment the blow lands and drop; Lash About and Chain Whirl swing them round from the hands. The Balor's whip shows again (the second painter of v0.9.104 left it out of the throw). Damage, timing and seeded fights are unchanged.
+**Coin Baron:** 160 → 70 health, 16 → 7 attack, x1.5 / x2.2 with the tiers; his gold and his sellswords as before.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

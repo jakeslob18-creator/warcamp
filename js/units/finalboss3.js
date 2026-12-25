@@ -58,7 +58,7 @@
     for (let i = 0; i < n && Pp.length < 1400; i++) { const a = api.R() * 6.283; Pp.push({ k: 'p', x: x + Math.cos(a) * 4, y: y + Math.sin(a) * 2, z: z + api.R() * 6, vx: Math.cos(a) * sp * api.R(), vy: Math.sin(a) * sp * 0.4 * api.R(), vz: 10 + api.R() * 34, life: 0.5 + api.R() * 0.6, c: api.R() < 0.3 ? EMBER : api.R() < 0.6 ? HOT : FIRE, s: api.R() < 0.3 ? 2 : 1, g: 0, fade: 1 }); } };
   const sparks = (api, x, y, z, n) => { const Pp = api.B && api.B.parts; if (!Pp) return;
     for (let i = 0; i < n && Pp.length < 1400; i++) { const a = api.R() * 6.283, v = 40 + api.R() * 70; Pp.push({ k: 'p', x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4, vz: Math.sin(a) * v * 0.6 + 20, life: 0.16 + api.R() * 0.14, c: i % 2 ? '#fff6c0' : HOT, s: 1, g: 0, fade: 1 }); } };
-  const handAt = (u) => { const x = u.x + u.face * 10, y = u.y - (u.alt || 0) - (u.spr ? u.spr.h : 60) * 0.56; return G.Motion && G.Motion.hand ? G.Motion.hand(u, x, y) : [x, y]; };
+  const handAt = (u) => { const L = G.Eight && u._e8 ? G.Eight.ropesOf(u) : null, h = L && L[0]; if (h) return [u.x + G.Motion.faceOf(u) * h.x, u.y - (u.alt || 0) - (u.z || 0) + h.y]; /* (the hand that holds her whip) */ const x = u.x + u.face * 10, y = u.y - (u.alt || 0) - (u.spr ? u.spr.h : 60) * 0.56; return G.Motion && G.Motion.hand ? G.Motion.hand(u, x, y) : [x, y]; };
   const hookable = (api, v) => v && v.alive && !v.gone && !(v.invis > 0) && !v.swallowed && !v.held;
   // the farthest enemies in reach (the back line first: archers and casters count as farther)
   const farFoes = (api, u, n, maxD = 240) => api.enemies(u).filter((v) => hookable(api, v) && api.dist(u, v) < maxD && api.dist(u, v) > u.rad + (v.rad || 6) + 18)
@@ -75,7 +75,7 @@
       if (v.alive && o.hot) stat(api, v, 'burn', 2.5, u.atk * 0.08, u);
       const [tx, ty] = tgtP(); sparks(api, tx, v.y, v.y - ty, 8);
       api.text(v.x, headY(v) - 6, heavy ? 'HOOKED!' : 'DRAGGED!', '#ff9a6a', 1); api.S.play('clank'); };
-    let bit = false;
+    let bit = false; if (u._ropes && u._ropes[0]) u._ropes[0].hid = api.B.time + 0.72; // (it is her whip that flies out: it isn't seen in her hand meanwhile, js/fx.js)
     api.rope({ s: Object.assign({}, spec, { len: api.dist(u, v) * 1.1 + 12, segs: 18 }), u, life: 0.8, fade: 0.14, shrink: 0,
       ground: () => (v.alive ? v.y : y0) + 1, a: () => handAt(u),
       b: (fr) => { const t2 = fr.age;
@@ -90,11 +90,12 @@
   function chainLash(api, u, o) {
     const R = o.r, f = u.face || 1, spec = Object.assign({}, o.hot ? HOOK2 : HOOK1, { len: R, segs: 14, g: 0, damp: 0.9 });
     const angAt = (el) => -o.arc + Math.min(1, el / 0.3) * 2 * o.arc;
-    api.rope({ s: spec, u, life: 0.44, fade: 0.12, z: 14, ground: null, pull: 0.6,
-      a: () => [u.x + f * 6, u.y], b: (fr) => { const a = angAt(fr.age); return [u.x + f * Math.cos(a) * R, u.y + Math.sin(a) * R * 0.55]; } });
+    u._whR = R; const own = u._ropes && u._ropes[0], swing = (el) => { const k = Math.min(1, el / 0.1), a = k < 1 ? -2.7 + (angAt(0.1) + 2.7) * k : angAt(el); u._whT = api.B.time + 0.06; u._whA = f > 0 ? a : Math.PI - a; }; if (own) swing(0); // (her own whip does it, js/battle.js lineWhirl, brought round from behind her: this one is not seen, only its sparks)
+    const fr1 = api.rope({ s: spec, u, life: 0.44, fade: 0.12, z: 14, ground: null, pull: 0.6, hide: !!own,
+      a: () => [u.x + f * 6, u.y], b: (fr) => { const a = angAt(fr.age); return [u.x + f * Math.cos(a) * R, u.y + Math.sin(a) * R * 0.55]; } }); if (own && fr1) fr1.r.at = own;
     const hit = new Set();
     api.channel(u, 0.34, (api2, u2, dt, el) => {
-      u.swing = 0.12; const a = angAt(el);
+      u.swing = 0.12; const a = angAt(el); if (own) swing(el);
       for (const v of api.enemies(u)) {
         if (hit.has(v) || !v.alive || api.flying(v)) continue;
         const dx = (v.x - u.x) * f, dy = (v.y - u.y) / 0.55, d = Math.hypot(dx, dy); if (d > R + (v.rad || 6)) continue;

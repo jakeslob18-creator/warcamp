@@ -54,7 +54,7 @@
     $: '..#. .### #... .##. ...# ###. .#..', k: '#... #... #..# #.#. ##.. #.#. #..#', '+': '... ... .#. ### .#. ... ...', '-': '... ... ... ### ... ... ...', '−': '... ... ... ### ... ... ...', '×': '... ... ... #.# .#. #.# ...', x: '... ... ... #.# .#. #.# ...', '/': '..# ..# .#. .#. .#. #.. #..', '%': '##..# ##.#. ..#.. ..#.. .#... .#.## #..##', '(': '.# #. #. #. #. #. .#', ')': '#. .# .# .# .# .# #.', '.': '. . . . . . #', ',': '. . . . . . # #', ':': '. . # . . # .', '→': '..... ..#.. ...#. ##### ...#. ..#.. .....', s: '.... .... .### #... .##. ...# ###.', M: '#...# ##.## #.#.# #...# #...# #...# #...#', ' ': '.. .. .. .. .. .. ..' })];
   for (const ch in SL) if (!GL[ch]) GL[ch] = SL[ch];
   const has = (s, F = GL) => { for (const ch of s) if (!F[ch]) return false; return true; }, width = (s, F = GL) => { let w = 0; for (const ch of s) w += F[ch][0].length + 1; return w - 1; };
-  const CACHE = new Map();
+  const CACHE = new Map(); if (G.Mem) G.Mem.addGone(() => CACHE.clear());
   // the scale a size is chosen by: a card that is lifted, picked or hovered is drawn a few percent larger, but its lettering keeps the size (and the cut) it has at rest
   const calm = (a) => { const S = G.S * QN; return S && Math.abs(a / S - 1) < 0.12 ? S : a; };
   // Light graphics draw the game with fewer screen pixels. The letters are chosen there as if it still had all of them (QN times as many: G.TXTQ, js/core.js),
@@ -118,6 +118,10 @@
   G.pixScale = (c) => scaleOf(c, c.getTransform()); G.pixCalm = (a, c) => { QN = c ? QN : 1; return calm(a); }; // (pixScale: the scale letters are chosen by on this canvas; hand that on to pixCalm(a, c))
   G.pixSlim = (s) => width(norm(s), NR); // (how wide a line is in the narrow cut, in letter pixels)
   G.pixLine = (c, s, cx, cy, col, px, maxW) => { s = norm(s); if (!s || !has(s, SL)) return false; const m = c.getTransform(), a = scaleOf(c, m), F = [SL, NR].find((f) => (width(s, f) + 1) * px <= maxW * calm(a)); if (!F) return false; put(c, label(s, col, '#140c10', F, F === NR ? 'w' : 'l'), m, a, cx, cy, width(s, F), px, 'center'); return true; };
+
+  // a line in the narrow cut with taller letters than wide ones: each of its pixels px by py on the screen (print on a pack that has no more room to the side)
+  G.pixTall = (c, s, cx, cy, col, px, py) => { s = norm(s); if (!s || !has(s, SL)) return false; const m = c.getTransform(), a = scaleOf(c, m), cv = label(s, col, '#140c10', NR, 'w'), w = width(s, NR), sm = c.imageSmoothingEnabled, q = calm(a), X = cx - (w / 2 + 1) * px / q, Y = cy - 4.5 * py / q; c.save(); c.imageSmoothingEnabled = false;
+    if (Math.abs(m.b) < 1e-3 && Math.abs(m.c) < 1e-3 && m.a > 0 && Math.abs(m.a / (a / QN) - 1) < 0.02 && QN === 1) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cv, Math.round(m.a * X + m.e), Math.round(m.d * Y + m.f), cv.width * px, cv.height * py); } else { c.imageSmoothingEnabled = true; c.drawImage(cv, X, Y, cv.width * px / q, cv.height * py / q); } c.restore(); c.imageSmoothingEnabled = sm; return true; };
 
   // a short name in one line or two, centred on (cx, cy), never wider than maxW: at size px if it fits so, else a step smaller. -> its height
   G.pixBlock = (c, s, cx, cy, col, px, maxW) => { s = norm(s); const m = c.getTransform(), a = calm(scaleOf(c, m)), W = s.split(' '), fits = (q, p) => (width(q, NR) + 1) * p <= maxW * a; if (!has(s, SL)) { G.txt(c, s, cx, cy, col, 7, 'center'); return 9; }

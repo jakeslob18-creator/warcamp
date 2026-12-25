@@ -976,7 +976,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     // what is inside, in one slim strip across the foot, its print as large as the longest one (STANDARD CREATURE) may be here, and in the same narrow cut on every pack
     const ed = rel ? 'RELIC EDITION' : `${el ? 'ELITE' : 'STANDARD'} ${spell ? 'MAGIC' : 'CREATURE'}`;
     const ea = G.pixScale(c), eq = G.pixCalm(ea, c), ep = Math.max(1, Math.floor((w - 7) * eq / (G.pixSlim('STANDARD CREATURE') + 1)));
-    const eh = Math.max(7, h * 0.085, 10 * ep / ea + 3), ey = by1 - Math.max(7, h * 0.085) * 1.15;
+    const et = ep + Math.max(1, Math.round(ep * 0.34)), eh = Math.max(7, h * 0.085, 9 * et / ea + 3.4), ey = by1 - 1.4 - eh / 2; // (et: a letter's pixels are a step higher than wide: the line is as wide as the pack allows)
     const F = packName(c, w, h, ea / eq), nameY = by0 + F.h * 0.93 + h * 0.018, top0 = nameY + F.h * 0.62, bot0 = ey - eh / 2; // (the campfire in it stands a little over the word)
     const cx = w / 2, cy = (top0 + bot0) / 2, r = Math.min(w * 0.37, ((bot0 - top0) / 2 - 1.2) / 1.13); // (the picture stands midway between the name and the strip)
     { const fc = G.PackArt.face(kind, el, w, h, eq, { top: by0, bot: by1, y0: top0, y1: bot0 }), sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; if (fc) c.drawImage(fc.cv, w / 2 - fc.w / 2, 0, fc.w, h); else { c.fillStyle = LK.base; c.fillRect(w * 0.12, 0, w * 0.6, h); } c.imageSmoothingEnabled = sm; }
@@ -992,8 +992,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     c.restore();
     G.drawLogo(c, w / 2, nameY, { fit: F, cols: LK.name, t });
     c.fillStyle = 'rgba(10,6,12,0.65)'; c.fillRect(3, ey - eh / 2, w - 6, eh);
+    if (!G.pixTall(c, ed, w / 2, ey, '#fff', ep, et)) G.pixLine(c, ed, w / 2, ey - 0.4 * ep / ea, '#fff', ep, (G.pixSlim(ed) + 1.01) * ep / eq);
     c.fillStyle = trim; c.fillRect(3, ey - eh / 2, w - 6, 0.8); c.fillRect(3, ey + eh / 2 - 0.8, w - 6, 0.8);
-    G.pixLine(c, ed, w / 2, ey - 0.4 * ep / ea, '#fff', ep, (G.pixSlim(ed) + 1.01) * ep / eq);
     }
     const seal = (y0, top) => { // crimped strip with a serrated outer edge
       const sg = c.createLinearGradient(0, y0, 0, y0 + hs); sg.addColorStop(0, sh(trim, top ? 0.2 : -0.25)); sg.addColorStop(1, sh(trim, top ? -0.3 : 0.15));

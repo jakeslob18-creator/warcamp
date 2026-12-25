@@ -386,7 +386,7 @@
     camp_paymaster: { hp: 18, atk: 3, tierMul: [1, 1.5, 2.2], armyCost: 1 }, // (v0.9.81, user: the ranged ones much weaker; was 36 / 7) was 42 / 8.4, x1.65 x2.9
     orc_bounty_taker: { hp: 92, atk: 10.5, tierMul: [1, 1.55, 2.3], armyCost: 2 }, // was 124 / 12 at T1, 325 / 33 at T3
     goblin_moneylender: { hp: 26, atk: 3.4, tierMul: [1, 1.5, 2.2], armyCost: 2 }, // (v0.9.81: was 54 / 7.6) was 72 / 11.5, x1.6 x2.7
-    coin_baron: { hp: 160, atk: 16, tierMul: [1, 1.55, 2.35], armyCost: 3 }, // 160 / 248 / 376 health; was 240 / 437 / 780
+    coin_baron: { hp: 70, atk: 7, tierMul: [1, 1.5, 2.2], armyCost: 2 }, // (v0.9.106, user: far too strong for one who earns) 70 / 105 / 154 health; was 160 / 248 / 376, 16 attack
     coinheart_golem: { hp: 250, atk: 32, tierMul: [1, 1.6, 2.5], armyCost: 4 }, // 250 / 400 / 625 health; was 315 / 572 / 1018
   };
   for (const id in ELX) { const d = G.UNITS[id]; if (d) Object.assign(d, ELX[id]); }

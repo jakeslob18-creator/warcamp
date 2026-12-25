@@ -117,6 +117,7 @@
   const MAT = { fur: null, feather: null, chitin: null, scale: null, dust: null, wisp: null }; // (puff colours come from each species' palette)
 
   const SPR = {}; // species id (+ palette variant) → { frame: canvas }
+  if (G.Mem) G.Mem.addGone(() => { for (const k in SPR) delete SPR[k]; });
   const sprOf = (id, v) => {
     const key = id + ':' + (v || 0); if (SPR[key]) return SPR[key];
     const sp = SPECIES[id], pal = v && sp.palAlt ? Object.assign({}, sp.pal, sp.palAlt[v - 1]) : sp.pal, out = {};
