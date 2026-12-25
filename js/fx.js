@@ -255,9 +255,9 @@ G.FX = function (B, R1) {
 
 // ---------- sprite caches ----------
 // coloured silhouette (status tints: frozen, poison, acid, zombie, charm)
-G.tintOf = (() => { const m = new Map(); return (c, col) => { let w = m.get(col); if (!w) m.set(col, (w = new G.OnMap())); if (w.has(c)) return w.get(c);
+G.tintOf = (() => { const m = new Map(); return (c, col) => { let w = m.get(col); if (!w) m.set(col, (w = new G.OnMap(true))); if (w.has(c)) return w.get(c);
   const [t, g] = G.Art.canvas(c.width, c.height); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); w.set(c, t); return t; }; })();
-G.whiteOf = (() => { const m = new G.OnMap(); return (c) => { if (m.has(c)) return m.get(c); const [w, g] = G.Art.canvas(c.width, c.height); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); m.set(c, w); return w; }; })();
+G.whiteOf = (() => { const m = new G.OnMap(true); return (c) => { if (m.has(c)) return m.get(c); const [w, g] = G.Art.canvas(c.width, c.height); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); m.set(c, w); return w; }; })();
 G.corpseOf = (() => { const m = new Map(); return (spr) => { if (m.has(spr)) return m.get(spr); const f = spr.walk[0], c = f.c; const [w, g] = G.Art.canvas(c.height, c.width);
   g.translate(c.height, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(60,0,0,0.38)'; g.fillRect(0, 0, w.width, w.height);
   const o = { c: w, ax: c.height - f.ay, ay: f.ax }; m.set(spr, o);

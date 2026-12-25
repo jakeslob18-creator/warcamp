@@ -729,12 +729,12 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // the ground it grows out of lying against its foot: an uneven lip of the field's own pixels (snow on snow, stone on stone, a cracked slab
   // on a cracked slab), higher at the sides than in front as round a post, and a few loose crumbs. Made once for the spot it stands on (again
   // when that spot burns or is blown up); what a giant tears out and carries is the bare thing itself. SX, SB: the room it takes at the sides and below
-  const SX = 4, SB = 2, FEET = new WeakMap(), FLATS = { skull: 1, ember: 1, bones: 1 };
+  const SX = 4, SB = 2, FEET = new WeakMap(), stood = new Set(), FLATS = { skull: 1, ember: 1, bones: 1 };
   const feetOf = (im) => { let e = FEET.get(im); if (e) return e; const w = im.width, h = im.height, n = Math.min(9, h), b = new Int16Array(w).fill(-1); // (for each column: its lowest pixel, if that is near the foot)
     try { const d = im.getContext('2d').getImageData(0, h - n, w, n).data; for (let x = 0; x < w; x++) for (let y = n - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 40) { b[x] = h - n + y; break; } } catch (e2) { /* unreadable: it stands as it is */ }
     const runs = []; for (let x = 0; x < w; x++) if (b[x] >= 0) { let x1 = x; while (x1 + 1 < w && b[x1 + 1] >= 0) x1++; runs.push([x, x1]); x = x1; } e = { b, runs }; FEET.set(im, e); return e; };
   const seat = (o, im) => { const gi0 = Math.max(0, Math.min(N - 1, ((o.y / CS) | 0) * CW + ((o.x / CS) | 0))), ty = type[gi0]; if (o._seat && o._seatOf === im && o._seatTy === ty) return o._seat;
-    const w = im.width, h = im.height, [c, gg] = A.canvas(w + SX * 2, h + SB); gg.drawImage(im, SX, 0); o._seat = c; o._seatOf = im; o._seatTy = ty; if (h < 7 || FLATS[o.kind]) return c;
+    const w = im.width, h = im.height, [c, gg] = A.canvas(w + SX * 2, h + SB); gg.drawImage(im, SX, 0); o._seat = c; o._seatOf = im; o._seatTy = ty; stood.add(o); if (h < 7 || FLATS[o.kind]) return c;
     const { b, runs } = feetOf(im), Rs = A.rng(((o.x * 31 + o.y * 977) | 0) + 5), X0 = (o.x | 0) - (w >> 1), Y0 = (o.y | 0) - h, NZ = Array.from({ length: w + 12 }, () => Rs()), tall = h > 26;
     const px = (cx, cy, k) => { const gx = Math.max(0, Math.min(W - 1, X0 + (o.flip ? w - 1 - cx : cx))), gy = Math.max(0, Math.min(H - 1, Y0 + cy)), q = (gy * W + gx) * 4; gg.fillStyle = `rgb(${Math.min(255, D[q] * k) | 0},${Math.min(255, D[q + 1] * k) | 0},${Math.min(255, D[q + 2] * k) | 0})`; gg.fillRect(cx + SX, cy, 1, 1); };
     for (const [a, z] of runs) { const L = z - a + 1, lift = Math.min(tall ? 5 : 3, L * 0.16);
@@ -1228,7 +1228,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
 
   // ---------- ground pass ----------
   const NOFIRE = []; let putAt = -1;
-  T.drawGround = (ctx, time) => { G.Kept.begin(ctx);
+  T.drawGround = (ctx, time) => { { const e = G.fields.get(T); if (e) { e[0] = performance.now(); e[1] = G.scene; } else G.fields.set(T, [performance.now(), G.scene]); } G.Kept.begin(ctx);
     if (dirty && !(time - putAt < 0.03 && time >= putAt)) { g.putImageData(img, 0, 0); dirty = false; putAt = time; } // (some thirty times a second at most: the whole of it goes to the graphics chip again each time)
     ctx.drawImage(cv, 0, 0);
     // glowing cracks breathe
@@ -1295,7 +1295,9 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const shadedTrees = new WeakMap();
   const shaded = (o, im, ox, oy) => { const e = shadedTrees.get(o); if (e && e.im === im) return e.c;
     const [c, g] = A.canvas(im.width, im.height); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; if (o.sp && GLOWSP[o.sp] && !o.burnt) { const w = im.width - 2 * SX; glow(g, im.width / 2, im.height * 0.38, Math.max(10, w * 0.5), 0.16, GLOWSP[o.sp]); g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; } /* (the light it stands in) */ g.drawImage(shadeCv, Math.max(0, Math.min(W - im.width, Math.round(ox))), Math.round(oy), im.width, im.height, 0, 0, im.width, im.height); /* (kept inside the field: the shade is the same all along it, and past its end there is none to take) */
-    shadedTrees.set(o, { im, c }); return c; };
+    shadedTrees.set(o, { im, c }); stood.add(o); return c; };
+  // (a field that has been left: the pictures of what stands on it are emptied a few at a time, not all at once in the middle of the next battle. Should it be shown again they are made anew)
+  T.rest = () => { for (const o of stood) { if (o._seat) { G.letGoSoon(o._seat); o._seat = o._seatOf = null; } const e = shadedTrees.get(o); if (e) { G.letGoSoon(e.c); shadedTrees.delete(o); } } stood.clear(); };
   T.occluders = (time, actors) => {
     const out = []; actors = actors || [];
     // where fences, walls and buildings stand (both edges of the field), every tree and prop is sorted in with them: one growing in

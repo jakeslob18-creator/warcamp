@@ -1163,6 +1163,9 @@ The final bosses' win screens end with the crush: no more close-up afterwards; V
 ## v0.9.110
 Freezes in fights: a round of causes removed. Pictures are no longer painted by the game itself in the middle of a frame when a unit turns or a creature is called (a painter thread does it a moment ahead, also for creatures that only appear during the fight); caches renew themselves half by half instead of emptying at once; many deaths at the same time no longer hold up the screen. Pictures are used again or emptied a few at a time instead of being thrown away by the thousand, so the browser's own tidying takes 25 to 80 ms where it took up to 400 after several fights in one visit. A tap on the version number on the title screen shows a list of slow frames with their cause. The dead fall as whole limbs joined at elbow and knee, topple and lie down; wings drape. Whoever is killed by a disintegrating ray turns to dust: a heap by its size and stuff. The Evil Eye line is painted anew: small eyes look about and shoot, the great eye casts, and each tier has a face of its own.
 
+## v0.9.111
+Shorter tidying pauses still: a battlefield that has been left gives the pictures of its trees and stones back a few at a time, the coloured copies of a picture (white when hit, darkened when dead) go with the picture, and battle pictures that had to make room are emptied after the battle. Full canvases left for the browser to clear away in one go: 500 to 870 a time before, 100 to 200 now.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
