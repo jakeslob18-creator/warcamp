@@ -359,7 +359,7 @@
   function scene(getB, s, restart) {
     addFlavor();
     return FB.controller(getB, s, restart, {
-      phaseKey: 'vzPhase', p1Key: 'vzP1', revive: (B) => revive(B), sprite2: 'vharzul2', riseAt: 3.9, spawnAt: 2.2, cine: G.WinScenes.vharzul, // (how he takes the win screen: js/winscenes.js)
+      phaseKey: 'vzPhase', p1Key: 'vzP1', revive: (B) => revive(B), sprite2: 'vharzul2', riseAt: 3.25, spawnAt: 2.2, cine: G.WinScenes.vharzul, // (how he takes the win screen: js/winscenes.js)
      
       col: { husk: '#2a1a14', a: '#f0701a', b: '#ffb040', core: '#fff6d8', ring: '#ffb040', tint: MAGMA },
       riseFx: (api, f, dt) => { if (Math.random() < dt * 40) embers(api, f.x + (Math.random() - 0.5) * 50, f.y + (Math.random() - 0.5) * 10, 2, 1, Math.random() < 0.3 ? EMBER : MAGMA, 30); },

@@ -1278,7 +1278,7 @@
     werewolf: { foot: [2, 'bare'], name: 'Werewolf', race: 'Beasts', cls: 'shapeshifter', rarity: 'rare', count: 1, hp: 34, atk: 7, armor: 5, range: 11, speed: 34, aspd: 0.9, cost: 3,
       sprite: 'beast_werewolf_h', weapon: 'dagger', rad: 5, transform: { at: 0.5, into: 'werewolf_beast', heal: 1 },
       tierNames: ['Battered Villager', 'Cursed Wanderer', 'Half-Turned Hunter'],
-      ability: { id: 'desperate_flurry', mana: 45, name: 'Desperate Flurry', desc: 'Lashes out with a flurry of quick slashes. At half health the curse takes hold: it becomes a werewolf with full health.', up: ['T2: 4 slashes.', 'T3: 5 clawed slashes that make the target bleed.'] } },
+      ability: { id: 'desperate_flurry', mana: 45, name: 'Desperate Flurry', desc: 'Lashes out with a flurry of quick slashes. At two thirds of its health the curse takes hold: it becomes a werewolf with full health.', up: ['T2: 4 slashes.', 'T3: 5 clawed slashes that make the target bleed.'] } },
     werewolf_beast: { foot: [3, 'claw'], name: 'Werewolf', race: 'Beasts', cls: 'shapeshifter', rarity: 'rare', count: 1, hp: 72, atk: 13, armor: 10, range: 13, speed: 46, aspd: 0.8, cost: 3,
       sprite: 'beast_werewolf_b', weapon: 'fists', rad: 8, hidden: true, lifesteal: 0.1,
       ability: { id: 'feral_rend', mana: 40, name: 'Feral Rend', desc: 'Leaps on its prey and tears it apart.', up: ['T2: 3× damage and the victim bleeds.', 'T3: 3.5× damage, then howls, buffing allies and terrifying enemies.'] } },

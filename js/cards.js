@@ -457,7 +457,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   try { for (const a of JSON.parse(localStorage.getItem(WARM) || '[]')) if (Array.isArray(a) && a.length === 7) warmList.set(a.join('|'), a); } catch (e) { /* none yet */ }
   const noteBuilt = (key, a) => { warmList.delete(key); warmList.set(key, a); if (warmList.size > 60) warmList.delete(warmList.keys().next().value);
     if (!warmSave) warmSave = setTimeout(() => { warmSave = 0; try { localStorage.setItem(WARM, JSON.stringify([...warmList.values()])); } catch (e) { /* storage full or off */ } }, 4000); };
-  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(() => fn({ timeRemaining: () => 12 }), 60));
+  const idle = (fn) => G.quietly(fn, 2500); // (js/core.js: never in a battle; one of them takes longer than a frame)
   G.prewarmFrames = () => { const first = !warmQ; warmQ = [...starter(), ...[...warmList.values()].reverse(), ...codexFrames()]; if (!first) return; const step = (dl) => {
       if (!warmQ || !warmQ.length) { warmQ = null; return; }
       if (dl.timeRemaining() > 5 && G.S) { const [r, w, h, kind, gem, plain, pl] = warmQ.shift(); warming = true; try { buildFrame(r, w, h, kind, Object.assign(gem === null ? {} : { gem }, plain ? { plain } : {}, pl ? { plates: pl } : {})); } catch (e) { warmQ = null; } warming = false; }
@@ -957,7 +957,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       const g = Math.hypot((X - M[5][0]) / 1.9, Y - M[5][1]); if (g < 2.2 + pulse) c = G.Pix.C(g < 1.5 ? '#ffffff' : '#ffe27a'); if (c) p.set(x, y, c); }
     p.outline('#160830'); for (let i = 0; i < 8; i++) { const q = (f / 12 + i / 8) % 1, a = i * 2.4; p.set((M[5][0] + Math.cos(a) * (5 + q * 11)) / k, (M[5][1] - 2 - Math.abs(Math.sin(a)) * q * 14 + q * q * 6) / k, q < 0.5 ? '#fff2b0' : '#c090ff'); } return p.canvas(); };
   G.magicSeal = (c, cx, cy, d, t, el) => { const S = G.S || 1, dev = d * S, px = Math.max(1, Math.floor(dev / 60 + 0.3)), N = Math.max(24, Math.round(dev / px)), q = N * px / S, f = ((Math.floor(t * 10) % 12) + 12) % 12, g = ((Math.floor(t * 5) % 24) + 24) % 24, sm = c.imageSmoothingEnabled;
-    c.imageSmoothingEnabled = false; c.drawImage(sealOf(`r${N}|${g}|${el ? 1 : 0}`, () => sealRing(N, g, el)), cx - q / 2, cy - q / 2, q, q); c.drawImage(sealOf(`${el ? 'b' : 'f'}${N}|${f}`, () => (el ? sealBolt : sealFire)(N, f)), cx - q / 2, cy - q / 2, q, q); c.imageSmoothingEnabled = sm; };
+    c.imageSmoothingEnabled = false; c.drawImage(sealOf(`r${N}|${g}|${el ? 1 : 0}`, () => sealRing(N, g, el)), cx - q / 2, cy - q / 2, q, q); { const n = el ? Math.round(N * 0.76) : N, w = n * px / S; c.drawImage(sealOf(`${el ? 'b' : 'f'}${n}|${f}`, () => (el ? sealBolt : sealFire)(n, f)), cx - w / 2, cy - w / 2, w, w); } // (the bolt fills its sheet from top to bottom, the fireball two thirds of it: so both are as large in their circle)
+    c.imageSmoothingEnabled = sm; };
   G.drawPack = (c, kind, x, y, w, h, t = 0, o = {}) => {
     if (o.sel) { c.save(); c.translate(Math.round(x), Math.round(y)); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.stroke(G.packPath(w, h)); c.restore(); }
     const rel = kind === 'relic', spell = kind === 'spell', el = !!o.elite, LK = G.PackArt.look(kind, el), trim = LK.trim; // (elite: royal purple. The colours and the printed face: js/packart.js)
@@ -978,7 +979,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     const words = rel ? ['RELIC', 'EDITION'] : [el ? 'ELITE' : 'STANDARD', spell ? 'MAGIC' : 'CREATURE'];
     const ea = G.pixScale(c), eq = o.at ? ea / o.at : G.pixCalm(ea, c), pr = G.pixStack(c, [[words[0], '#ffffff'], [words[1], LK.name[1]]], 'STANDARD', w * 0.86, h * PACK_TXT, ea / eq, !!o.at), /* (o.at: it is drawn that much larger than at rest just now, growing into its place: all that is printed on it is chosen once, for the size it will have, and grows with it) */ eh = pr.h + Math.max(4.6, h * 0.058), ey = by1 - 1.4 - eh / 2;
     const F = packName(c, w, h, ea / eq, !!o.at), nameY = by0 + F.h * 0.93 + h * 0.018, top0 = nameY + F.h * 0.62, bot0 = ey - eh / 2; // (the campfire in it stands a little over the word)
-    const cx = w / 2, cy = (top0 + bot0) / 2, r = Math.min(w * 0.37, ((bot0 - top0) / 2 - 1.2) / 0.98); // (the picture stands midway between the name and the box, its rim going a little behind both)
+    const cx = w / 2, cy = (top0 + bot0) / 2, r = Math.min(w * 0.4, ((bot0 - top0) / 2 - 1.2) / 0.84); // (the picture stands midway between the name and the box, its rim going behind both: it shows through the box)
     { const fc = G.PackArt.face(kind, el, w, h, eq, { top: by0, bot: by1, y0: top0, y1: bot0 }), sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; if (fc) c.drawImage(fc.cv, w / 2 - fc.w / 2, 0, fc.w, h); else { c.fillStyle = LK.base; c.fillRect(w * 0.12, 0, w * 0.6, h); } c.imageSmoothingEnabled = sm; }
     if (spell) { // a magic circle, and a great fireball bursting out of it
       G.magicSeal(c, cx, cy, r * 2.26, t, el);
@@ -991,7 +992,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     for (let i = 0; i < 6; i++) { const a = (t * 1.7 + i * 1.3) % 1; if (a < 0.5) { c.fillStyle = `rgba(255,255,255,${0.9 - a * 1.8})`; const px = (((i * 37) % 100) / 100) * w, py = by0 + (((i * 61) % 100) / 100) * (by1 - by0); c.fillRect(px - 1.5, py, 3, 0.7); c.fillRect(px, py - 1.5, 0.7, 3); } }
     c.restore();
     G.drawLogo(c, w / 2, nameY, { fit: F, cols: LK.name, t });
-    c.fillStyle = 'rgba(10,6,12,0.8)'; c.fillRect(3, ey - eh / 2, w - 6, eh);
+    c.fillStyle = 'rgba(10,6,12,0.42)'; c.fillRect(3, ey - eh / 2, w - 6, eh); // (see-through: the letters have a dark edge of their own)
     pr.put(w / 2, ey);
     c.fillStyle = trim; c.fillRect(3, ey - eh / 2, w - 6, 0.8); c.fillRect(3, ey + eh / 2 - 0.8, w - 6, 0.8);
     }

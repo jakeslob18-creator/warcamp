@@ -956,8 +956,8 @@
       range: 14, speed: 32, aspd: 1.1, cost: 4, sprite: 'cel_deva', weapon: 'club', fly: true, hover: true, poise: 26, passive: 'angel',
       ability: { id: 'radiant_mend', mana: 55, name: 'Radiant Mend', desc: 'Heals the most wounded ally for 40% of its health (itself for 20%) and smites a nearby foe with radiant light.', up: ['T2: Heals the two most wounded allies.', 'T3: Heals every ally nearby for 30% and burns away their ailments.'] } },
     planetar: { name: 'Planetar', race: 'Angels', cls: 'brawler', rarity: 'legendary', count: 1, hp: 360, atk: 33, armor: 35,
-      range: 18, speed: 28, aspd: 1.3, cost: 6, sprite: 'cel_planetar', weapon: 'sword', fly: true, hover: true, poise: 70, rad: 10, passive: 'angel',
-      ability: { id: 'radiant_smite', mana: 60, name: 'Radiant Smite', desc: 'Calls a pillar of holy light onto its target, blasting enemies around it and healing nearby allies.', up: ['T2: The smite also stuns for 1s.', 'T3: Smites three targets at once and heals much more.'] } },
+      range: 18, speed: 28, aspd: 1.3, cost: 6, sprite: 'cel_planetar', weapon: 'sword', fly: true, hover: true, poise: 70, rad: 10, passive: 'angel', sweep: 'slash', sweepAs: { min: 2, dmg: 0.75, slow: 1.15, any: true }, // (two foes before it, of any size: the greatsword goes through both, js/battle.js sweepTry)
+      ability: { id: 'radiant_smite', mana: 60, name: 'Radiant Smite', desc: 'Calls a pillar of holy light onto its target, blasting enemies around it and healing nearby allies a little. Its greatsword cuts through all foes before it when there are two or more.', up: ['T2: The smite also stuns for 1s.', 'T3: Smites three targets at once and heals more.'] } },
     solar: { name: 'Solar', race: 'Angels', cls: 'brawler', rarity: 'mythic', count: 1, hp: 1150, atk: 80, armor: 45,
       range: 140, speed: 30, aspd: 1.2, cost: 9, sprite: 'cel_solar', ranged: true, proj: 'radiant', projColor: '#fff2a0', fly: true, hover: true, poise: 110, rad: 11, passive: 'angel',
       // hybrid: holy blasts from its open hand while enemies are far; once one gets close it draws the flaming greatsword
@@ -1190,14 +1190,15 @@
     if (foe) { C.beam(api, foe.x, foe.y, 90, foe.x, foe.y, 0, '#fff6c0', 3); api.damage(u, foe, C.ap(u) * 1.2, { type: 'radiant' }); }
     api.FX.ring(u.x, u.y, tier >= 3 ? 90 : 20, '#fff2a0'); api.S.play('heal');
   };
+  const PLA = G.PLANETAR = G.PLANETAR || { smite: 1.8, heal: [0.07, 0.07, 0.11], self: 0.5 }; // (tunable: the smite's share of its attack, what it mends of an ally's health, how much of that on itself)
   ABI.radiant_smite = (api, u, t, tier) => {
     const first = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!first) return;
     const tg = [first]; if (tier >= 3) tg.push(...api.enemies(u).filter((v) => v !== first).sort((a, b) => api.dist(first, a) - api.dist(first, b)).slice(0, 2));
     for (const v of tg) {
       C.beam(api, v.x, v.y, 150, v.x, v.y, 0, '#fff6c0', 4); api.FX.ring(v.x, v.y, 28, '#ffe680'); C.burst(api, v.x, v.y, 4, '#fff2a0', 14, 60);
-      for (const e of api.enemies(u)) if (api.dist(v, e) < 28 + e.rad) { api.damage(u, e, C.ap(u) * 2.4, { type: 'radiant', knock: 30 }); if (tier >= 2) C.stun(api, e, 1); }
+      for (const e of api.enemies(u)) if (api.dist(v, e) < 28 + e.rad) { api.damage(u, e, C.ap(u) * PLA.smite, { type: 'radiant', knock: 30 }); if (tier >= 2) C.stun(api, e, 1); }
     }
-    for (const a of api.allies(u)) if (api.dist(u, a) < 60) C.heal(api, a, a.maxhp * (tier >= 3 ? 0.2 : 0.12));
+    for (const a of api.allies(u)) if (api.dist(u, a) < 60) C.heal(api, a, a.maxhp * PLA.heal[tier - 1] * (a === u ? PLA.self : 1));
     api.S.play('boom');
   };
   ABI.solar_wrath = (api, u, t, tier) => {

@@ -513,7 +513,7 @@
   function scene(getB, s, restart) {
     addFlavor();
     const FB = FBm(); if (!FB || !FB.controller) return null;
-    const ctl = FB.controller(getB, s, restart, { phaseKey: PK, p1Key: P1K, revive, sprite2: 'chainqueen2', riseAt: 3.9, spawnAt: 2.2,
+    const ctl = FB.controller(getB, s, restart, { phaseKey: PK, p1Key: P1K, revive, sprite2: 'chainqueen2', riseAt: 3.4, spawnAt: 2.2,
       col: { husk: '#1a0808', a: '#ff7a1a', b: '#c4280a', core: '#fff0b0', ring: '#ffa030', tint: '#ff9a3a' }, riseFx, cine: G.WinScenes.chain_queen, drawWorld });
     API._ctl = ctl; // (a peek for the test scripts: the cinematic's clock)
     return ctl;

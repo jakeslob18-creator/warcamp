@@ -1,9 +1,9 @@
 // ===== ROGUEWAR — how each final boss tears the win screen down (js/finalboss.js runs it, js/winbreak.js is what they do it with) =====
-// Four scenes of the same length: something is wrong with the screen; he comes for it; it comes apart; there he is behind it, a giant, his eyes first;
-// and what is left of the giant goes over to his husk on the field, whose eyes open (3.9 s: he rises, js/finalboss.js).
+// Four scenes: something is wrong with the screen; he comes for it; it comes apart; and with the last of it gone there is the field again, where what did it goes
+// into his husk, whose eyes open (js/units: riseAt, a moment later: he rises, js/finalboss.js). Nobody poses in between.
 //   miasmar      flies, mould and rot; the letters drop; his fingers over the upper edge; his crook hooks it, the bell tolls, and it tears like wet wood
 //   vharzul      three blows of a hammer from behind; it burns through from the middle; two hands take the hole by its edges and rip it apart, molten
-//   chain_queen  four hooks out of the dark, one to a corner; the chains draw tight; her hand comes down on it; the corners go with the chains, the middle into the pit
+//   chain_queen  four hooks out of the dark, one to a corner; the chains draw tight; her hand comes down on it; the corners go with the chains, the middle crumples in her fist and is pressed down into the fire
 //   omvara       steps; eyes in the dark; the young one's bolt runs through the letters, the elder's venom through the wood, and she and the elder tear it between them
 //   G.WinScenes[id] = { art, box(ctl, W), start(k, ctl, B), update(k, dt, ctl, B), draw(c, k, ctl, B, t) } (js/finalboss.js: spec.cine); k.t: seconds since the press
 (() => {
@@ -15,19 +15,11 @@
   const say = (c, k, s, col, z, t0, t1) => { const T = k.t; if (T < t0 || T > t1) return; const a = Math.min(lin(T, t0, t0 + 0.2), 1 - lin(T, t1 - 0.35, t1)); c.globalAlpha = a; G.txt(c, s, G.W / 2, G.H - 34 - (z > 20 ? 8 : 0), col, z, 'center', true, true); c.globalAlpha = 1; }; // (under his face, over the cards)
   const coins = (c, k) => { if (k.coins) for (const q of k.coins) if (q.y < G.H + 10) { const w = Math.abs(Math.cos(q.r)) * 10 + 1; c.drawImage(G.icons.coin, q.x - w / 2, q.y - 5, w, 10); } };
   const spill = (k, x, y, n, vx = 120) => { if (!k.coins) k.coins = []; for (let i = 0; i < n && k.coins.length < 60; i++) k.coins.push({ x: x + rr(-8, 8), y: y + rr(-5, 5), vx: rr(-vx, vx), vy: rr(-190, -40), r: rr(0, 6) }); };
-  // the giant, painted from the front: as he is, and as a shape in the dark; his lower half goes away into it. face: his face on the picture
-  const giant = (key, k, o) => { const f = K.giant(key, k, o.pose); if (!f) return null; const h = Math.min(f.c.height, Math.round(f.face.y + o.down)), w = f.c.width, cut = (veil) => { const [c, g] = mk(w, h); g.drawImage(f.c, 0, 0); if (veil) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = o.dim; g.fillStyle = o.dark; g.fillRect(0, 0, w, h); g.globalAlpha = 1; } g.globalCompositeOperation = 'destination-out'; g.drawImage(paint(4, h, (x, y) => (lin(y, h - 90, h) > bay(x, y) ? '#000000' : null)), 0, 0); const m = paint(w, 90, (x, y) => ((y + 1) / 90 > bay(x, y) ? '#000000' : null)); g.drawImage(m, 0, h - 90); return c; };
-    return { lit: cut(false), dark: cut(true), w, h, fx: f.face.x, fy: f.face.y, k }; };
-  // ...drawn with his face at (x, y), s large; lit 0..1
-  const loom = (c, q, x, y, s, lit, a = 1) => { if (!q || a <= 0) return; const X = Math.round(x - q.fx * s), Y = Math.round(y - q.fy * s), w = Math.round(q.w * s), h = Math.round(q.h * s); c.globalAlpha = a; if (lit < 1) c.drawImage(q.dark, X, Y, w, h); if (lit > 0) { c.globalAlpha = a * lit; c.drawImage(q.lit, X, Y, w, h); } c.globalAlpha = 1; };
   // two eyes: [[x, y] from his face, at size 1], im: an eye; a light round each
   const eyes = (c, q, x, y, s, at, a, halo, im) => { if (a <= 0 || !q) return; const r = halo.width / 2, w = im.width, h = Math.max(1, Math.round(w * Math.min(1, a))); for (const [u, v] of at) { const X = Math.round(x + u * q.k * s), Y = Math.round(y + v * q.k * s); c.globalAlpha = Math.min(1, a) * (0.8 + 0.2 * S0(G.time * 23 + u)); c.drawImage(halo, X - r, Y - r); c.globalAlpha = 1; c.drawImage(im, X - (w >> 1), Y - (h >> 1), w, h); } };
-  // the eyes of the husk on the field open: the giant is gone into it
+  // the eyes of the husk on the field open
   const wake = (c, ctl, a, halo, cols) => { const f = a > 0 && ctl.face(); if (!f) return; const r = Math.round(halo.width / 2 * 0.7), s = Math.max(1, Math.round(f.k * 1.4)); c.globalAlpha = a; c.drawImage(halo, Math.round(f.x - r), Math.round(f.y - r), r * 2, r * 2); c.globalAlpha = 1; c.fillStyle = cols[0]; c.fillRect(Math.round(f.x) - s, Math.round(f.y) - s, s * 3, s * 2); c.fillStyle = cols[1]; c.fillRect(Math.round(f.x), Math.round(f.y) - s, s, s); };
-  // the giant comes apart: pictures of what is gone, one more every tenth of a second (painted ahead, punched out of a copy of him)
-  const crumble = (ctl, seed) => { const q = ctl.pic('giant'); if (!q) return null; const n = 6, L = []; for (let i = 0; i < n; i++) L.push(paint(q.w, q.h, (x, y) => { const v = (noise(x * 0.09, y * 0.09, seed) * 0.75 + hash(x >> 1, y >> 1, seed + 3) * 0.25) * n * 1.05; return v >= i && (v < i + 1 || i === n - 1) ? '#000000' : null; })); const [c, g] = mk(q.w, q.h); return { L, c, g, at: -2 }; };
-  const gone = (c, D, q, x, y, s, t) => { if (!D || !q) return; const n = Math.min(5, Math.floor(t / 0.09)); if (D.at === -2) { D.g.globalCompositeOperation = 'source-over'; D.g.clearRect(0, 0, q.w, q.h); D.g.drawImage(q.lit, 0, 0); D.at = -1; } while (D.at < n) { D.at++; D.g.globalCompositeOperation = 'destination-out'; D.g.drawImage(D.L[D.at], 0, 0); } if (D.at < 5) c.drawImage(D.c, Math.round(x - q.fx * s), Math.round(y - q.fy * s), Math.round(q.w * s), Math.round(q.h * s)); };
-  // crumbs of him on their way to the husk
+  // sparks and crumbs of it on their way to the husk
   const stream = (k, ctl, x, y, w, h, n, cols) => { const f = ctl.face(), X = f ? f.x : G.W * 0.8, Y = f ? f.y : G.H * 0.4; for (let i = 0; i < n; i++) { const a = x + rr(-w, w), b = y + rr(-h, h), t = rr(0.35, 0.6), g = rr(-260, 260); k.bits.add(a, b, (X - a) / t, (Y - b) / t - g * t / 2, t, cols, 2 + (i % 2), g); } };
   // something soft drawn out between two torn edges: thick at its ends, thin and hanging in the middle; cols [edge, body, light]
   const strand = (c, xa, ya, xb, yb, sag, w0, w1, cols) => { const n = cl(Math.round(Math.abs(xb - xa) / 2), 6, 48), st = (xb - xa) / n; for (let j = 0; j < cols.length; j++) { c.fillStyle = cols[j]; for (let i = 0; i <= n; i++) { const u = i / n, e = Math.abs(u - 0.5) * 2, w = Math.round(w1 + (w0 - w1) * e * e * e - j * 2); if (w < 1) continue; const x = Math.round(xa + st * i), y = Math.round(ya + (yb - ya) * u + 4 * u * (1 - u) * sag - w / 2 + (j ? -0.5 : 0)); c.fillRect(x, y, Math.ceil(Math.abs(st)) + 1, w); } } };
@@ -37,7 +29,7 @@
   // MIASMAR: what he touches rots
   // ==================================================================================================================
   {
-    const ICH = '#c8f04a', ROT = ['#c8f04a', '#7a9c28', '#4a5418', '#2a2414'], MUD = ['#8a9a34', '#4a5418', '#2a2414'], EYES = [[-6.5, -0.9], [6.9, -0.9]], RIP = 2.02, END = 3.2;
+    const ICH = '#c8f04a', ROT = ['#c8f04a', '#7a9c28', '#4a5418', '#2a2414'], MUD = ['#8a9a34', '#4a5418', '#2a2414'], EYES = [[-6.5, -0.9], [6.9, -0.9]], RIP = 2.02, END = 2.55, Q = { k: 2.4 };
     const HAND = { id: 'mfing', pal: ['#121016', '#393642', '#6e6a7c', '#a19cb0', '#dcd8e6'], tex: 'bone' };
     // one of his fingers, bent over an edge at y = 20: the knuckle above it, the rest hanging down before it, thin and jointed, with a long nail; and the back of his hand, that stands behind the edge
     const finger = (i) => { const S = G.Hy.sheet({ w: 60, h: 100, x: 30, y: 26 }), M = S.mat('#6e6a7c', HAND), l = [0.92, 1.12, 1.04, 0.84][i], q = [-7, -3, 2, 8][i], J = [[0, -9], [q * 0.25, 13 * l], [q * 0.8, 31 * l], [q * 1.1, 43 * l], [q * 1.05, 62 * l]];
@@ -48,10 +40,8 @@
     const drip = (i) => { const l = 60, w = 7 + (i % 2) * 2, m = w / 2; return paint(w, l, (x, y) => { const r = y > l - 9 ? m - 0.4 - Math.max(0, Math.abs(y - (l - 5)) - 2) * 0.8 : Math.max(1, m * 0.45 + (1 - y / 14) * m * 0.5), d = Math.abs(x + 0.5 - m); if (d >= r) return null; return d > r - 1 ? '#2c3a10' : x < m - 0.6 && d > r - 2.4 ? '#ecffa4' : y > l - 7 ? '#a8cc3c' : '#7a9c28'; }); };
     SC.miasmar = {
       art: {
-        giant: () => giant('miasmar', 2.4, { down: 190, dim: 0.86, dark: '#0b0f06', pose: { unarmed: true } }),
         crook: () => G.Miasmar.crookArt(), bell: () => G.Miasmar.bellArt(), f0: () => finger(0), f1: () => finger(1), f2: () => finger(2), f3: () => finger(3), palm,
         small: () => ({ fly: [fly(0), fly(1)], drip: [drip(0), drip(1), drip(2)], eye: [K.eye(3, ICH, '#f8ffe0'), K.eye(5, ICH, '#f8ffe0')], halo: K.halo(26, ['#55731a', '#8fb82a', '#c8f04a'], 0.55), fog: K.band(Math.ceil(G.W) + 16, 130, ['#2c3a10', '#55731a', '#7a9c28'], 0.5), ring: K.halo(8, ['#c8f04a'], 0.8) }),
-gone: (ctl) => crumble(ctl, 5),
       },
       box(ctl, W) {
         // the mould comes in from the edges and from a dozen spots of its own; the frame holds out longest
@@ -75,9 +65,9 @@ gone: (ctl) => crumble(ctl, 5),
         on('b0', 1.0, () => W.unhook(1)); on('b0b', 1.32, () => { const b = W.btns[1]; if (b) { Object.assign(b, { vx: -14, vy: 20, va: 1.6, g: 760, t: 9 }); play('snap', { vol: 0.6 }); } }); on('b1', 1.5, () => { const b = W.unhook(0); if (b) Object.assign(b, { vx: 18, vy: 0, va: -1.3, g: 760, t: 9 }); });
         on('toll', 1.72, () => { play('toll'); shake(B, 8); k.ring = 0; if (W.pr2) W.stamp(W.pr2, 0, bh * 0.2); for (let j = 0; j < 14; j++) dust(W.x + rr(0, bw), W.y + rr(0, bh), 2, MUD); spill(k, W.x + bw - 40, W.y + 60, 7); });
         if (T > RIP - 0.13 && !k.pc) k.pc = []; if (k.pc && k.pc.length < 6 && T < RIP) k.pc.push(W.piece(k.pc.length));
-        on('rip', RIP, () => { while (k.pc.length < 6) k.pc.push(W.piece(k.pc.length)); play('packTear'); play('creak'); play('splat'); shake(B, 13); const [a, b2, d] = k.pc, [e, f, g] = k.pc.slice(3); flyOut(b2, -46, 30, -0.7, 640); flyOut(d, -20, 60, 0.6, 760); flyOut(g, 40, 50, -0.8, 760); flyOut(e, 10, 0, 0.2, 0); flyOut(f, 0, 10, 0.4, 0);
+        on('rip', RIP, () => { while (k.pc.length < 6) k.pc.push(W.piece(k.pc.length)); play('packTear'); play('creak'); play('splat'); shake(B, 13); const [a, b2, d] = k.pc, [e, f, g] = k.pc.slice(3); flyOut(b2, -46, 40, -0.7, 980); flyOut(d, -20, 70, 0.6, 1080); flyOut(g, 40, 60, -0.8, 1080); flyOut(e, 10, 0, 0.2, 0); flyOut(f, 0, 10, 0.4, 0);
           for (let i = 0; i < 5; i++) k.str.push({ y: 0.12 + i * 0.19, l: rr(0.28, 0.5) }); for (let i = 0; i < 26; i++) { const y = W.y + rr(0, bh); k.bits.add(W.x + bw / 2 + rr(-14, 14), y, rr(-90, 90), rr(-120, 10), rr(0.6, 1.2), i % 3 ? MUD : K.chips()[i % 9], rr(2, 4), 420, rr(-9, 9)); } });
-        on('a', RIP + 0.26, () => { flyOut(k.pc[0], -26, 10, -0.6, 700); play('rustle'); }); on('toll2', 2.62, () => { play('toll', { pitch: -5 }); shake(B, 5); }); on('gone', END, () => { play('flies'); play('whoosh'); });
+        on('a', RIP + 0.2, () => { flyOut(k.pc[0], -26, 40, -0.6, 1100); play('rustle'); }); on('toll2', 2.7, () => { play('toll', { pitch: -5 }); shake(B, 5); }); on('gone', END, () => { play('flies'); play('whoosh'); });
         // what the crook has hold of goes with it
         if (T > RIP && k.pc) { const x = crookX(k, W, T), dx = x - (k.cx == null ? x : k.cx); for (const i of [3, 4]) { const p = k.pc[i]; if (p) { p.x += dx; p.vy = i === 4 ? p.vy : 0; } } }
         for (const p of k.pc || []) if (p && p.free) { K.fly(p, dt); if (Math.random() < dt * 26 && p.y < G.H) dust(W.x + p.x + rr(-p.w, p.w) * 0.4, W.y + p.y + rr(-p.h, p.h) * 0.4, 1); }
@@ -90,14 +80,12 @@ gone: (ctl) => crumble(ctl, 5),
         k.bits.step(dt);
       },
       draw(c, k, ctl, B, t) {
-        const T = k.t, W = ctl.W, P = ctl.pic('small'), bw = W.w, bh = W.h, out = lin(T, 3.25, 3.9), cx = W.x + bw / 2;
+        const T = k.t, W = ctl.W, P = ctl.pic('small'), bw = W.w, bh = W.h, out = lin(T, 2.6, 3.1), cx = W.x + bw / 2;
         const flick = (T > 0.08 && T < 0.15) || (T > 0.33 && T < 0.38) || (T > 0.86 && T < 0.92) ? 0.2 : 0, dim = 0.62 + 0.16 * ez(T / 1.4) + flick; c.fillStyle = `rgba(6,9,3,${(dim * (1 - out)).toFixed(3)})`; c.fillRect(0, 0, G.W, G.H);
         c.save(); quake(c, B, k); const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
         c.globalAlpha = lin(T, 0.1, 0.9) * (1 - out); c.drawImage(P.fog, -8, G.H - 122 + Math.round(S0(T * 2) * 3)); c.globalAlpha = 1;
-        // he stands behind it: first the two lights in the holes, then all of him
-        const q = ctl.pic('giant'), near = ez((T - 1.9) / 1.1), gs = 1.3 + 0.16 * near + 0.05 * ez((T - 2.6) / 0.25), gx = cx, gy = W.y + 93 + 6 * near + Math.round(S0(T * 2.2) * 2), lit = lin(T, RIP, RIP + 0.4), ey = lin(T, 1.12, 1.4);
-        if (T > 1.0 && T < 3.86) { if (T < END) loom(c, q, gx, gy, gs, lit * 0.92, lin(T, 1.0, 1.5)); else gone(c, ctl.pic('gone'), q, gx, gy, gs, T - END);
-          eyes(c, q, gx, gy, gs, EYES, ey * (1 - lin(T, 3.3, 3.5)), P.halo, P.eye[T > 2.6 ? 1 : 0]); }
+        // two lights in the holes: he is looking through them
+        eyes(c, Q, cx, W.y + 93 + Math.round(S0(T * 2.2) * 2), 1.3, EYES, lin(T, 1.12, 1.4) * (1 - lin(T, RIP - 0.06, RIP + 0.06)), P.halo, P.eye[0]);
         // the board, and the slime that runs down it
         const jit = T > 1.35 && T < RIP ? Math.round(S0(T * 55)) : 0, sag = ez((T - 1.72) / 0.3) * 3; if (T > 0.84 && T < 2.9) { const f = ctl.pic('palm'), [x, y] = hand(k, W, T, jit, sag), u = Math.round(26 * (1 - ez((T - 0.84) / 0.16))); if (u < 26) c.drawImage(f.c, Math.round(x - f.ax), Math.round(y - f.ay + 4 + u)); }
         if (T < RIP) W.draw(c, jit, sag); else if (k.pc) for (const i of [2, 5, 4, 3, 1, 0]) { const p = k.pc[i]; if (p) K.put(c, p, W.x, W.y + sag); }
@@ -114,8 +102,8 @@ gone: (ctl) => crumble(ctl, 5),
           const hx = x + (a.tip[0] - a.grab[0]) * kk, hy = Y + (a.tip[1] - a.grab[1]) * kk; c.save(); c.translate(Math.round(hx), Math.round(hy)); c.rotate(k.bell.a + (T > 1.72 ? S0((T - 1.72) * 13) * 0.3 * Math.exp(-(T - 1.72) * 2.6) : 0)); c.drawImage(b.c, -Math.round(b.ax * kk), 0, Math.round(b.c.width * kk), Math.round(b.c.height * kk)); c.restore();
           if (k.ring != null && k.ring < 0.5) { const r = 20 + k.ring * 420; c.strokeStyle = `rgba(200,240,74,${(0.7 * (1 - k.ring / 0.5)).toFixed(2)})`; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy + 50 * kk, r, 0, TAU); c.stroke(); } }
         for (const f of k.fl) if (T > f.d) { const w = P.fly[((T * 28 + f.p * 9) | 0) & 1]; if (f.big) c.drawImage(w, Math.round(f.x) - 4, Math.round(f.y) - 3); else c.drawImage(w, 2, 1, 5, 5, Math.round(f.x) - 2, Math.round(f.y) - 2, 4, 4); }
-        k.bits.draw(c); wake(c, ctl, lin(T, 3.45, 3.8), P.halo, ['#c8f04a', '#f8ffe0']);
-        c.imageSmoothingEnabled = sm; say(c, k, '"YOUR DEAD ARE MINE."', ICH, 26, 1.1, 3.6); c.restore();
+        k.bits.draw(c); wake(c, ctl, lin(T, 2.86, 3.14), P.halo, ['#c8f04a', '#f8ffe0']);
+        c.imageSmoothingEnabled = sm; say(c, k, '"YOUR DEAD ARE MINE."', ICH, 26, 1.1, 2.95); c.restore();
       },
     };
     const hand = (k, W, T, jit, sag) => { const off = T > RIP + 0.26 ? ez((T - RIP - 0.26) / 0.4) * 150 : 0; return [W.x + W.w * 0.22 + (T > RIP ? (T - RIP) * -34 : 0) + jit, W.y + sag + 4 - off + (T > RIP - 0.14 && T < RIP + 0.26 ? 5 : 0)]; }; // (where he has it, the middle of his hand on the edge)
@@ -127,7 +115,7 @@ gone: (ctl) => crumble(ctl, 5),
   // VHARZUL: he has always wanted to get at what is behind a thing by going through it
   // ==================================================================================================================
   {
-    const HOT = ['#fff6d8', '#ffb040', '#e8641a', '#7a1a04'], COAL = ['#ffb040', '#e8641a', '#5a1404', '#1c100c'], GOLD = ['#fff6d8', '#ffd23a', '#c8862a', '#7a3a10'], EYES = [[-4.4, -2.1], [4.3, -2.1]], BLOW = [0.12, 0.4, 0.68], RIP = 1.98, END = 3.22;
+    const HOT = ['#fff6d8', '#ffb040', '#e8641a', '#7a1a04'], COAL = ['#ffb040', '#e8641a', '#5a1404', '#1c100c'], GOLD = ['#fff6d8', '#ffd23a', '#c8862a', '#7a3a10'], EYES = [[-4.4, -2.1], [4.3, -2.1]], BLOW = [0.12, 0.4, 0.68], RIP = 1.98, END = 2.62, Q = { k: 2.4 };
     // his hand, reaching out of a hole and bent back over its left edge (x = 0): knuckles in the hole, plated fingers on the front with their claws in the wood. fire in every seam. back: the forearm by itself, that goes down behind the board to where he stands
     const claw = (flip, back) => { const S = G.Hy.sheet({ w: 190, h: 170, x: flip ? 118 : 72, y: 74 }), D = S.mat('#4a4660', { tex: 'metal' }), E = S.mat('#39354a', { tex: 'plate' }), N = S.mat('#1c1820', { tex: 'horn' }), F = '#ffb040', G1 = '#e8641a', m = flip ? -1 : 1, X = (L) => L.map((p) => [p[0] * m, ...p.slice(1)]);
       if (back) { S.part('arm', { z: 0 }); S.tube(X([[34, 4, 16], [32, 26, 19], [16, 52, 22], [-14, 82, 25], [-44, 104, 26]]), E, {}); for (const [i, L] of [[[8, 32, 6], [30, 36, 9], [54, 34, 6]], [[-4, 50, 6], [18, 60, 9], [40, 62, 6]], [[-26, 68, 6], [-6, 82, 9], [14, 90, 6]]].entries()) { S.part('cuff' + i, { z: 14 }); S.tube(X(L), D, {}); } S.part('sp', { z: 22 }); S.tube(X([[40, 48, 7], [56, 44, 4], [74, 34, 0.5]]), N, {}); S.tube(X([[18, 78, 7], [34, 80, 4], [52, 74, 0.5]]), N, {}); S.path(X([[36, 22], [28, 40], [34, 52], [16, 66]]), 2, G1, { on: 1 }); S.path(X([[36, 22], [28, 40], [34, 52], [16, 66]]), 1, '#ffe08a', { on: 1 }); return S.done({ line: '#0a0608' }); }
@@ -138,9 +126,8 @@ gone: (ctl) => crumble(ctl, 5),
     const glowDent = (r) => paint(r * 2, Math.round(r * 1.7), (x, y) => { const d = Math.hypot(x - r + 0.5, (y - r * 0.85 + 0.5) / 0.85) / r, v = (1 - d) * 6 + bay(x, y) - 0.5; return d >= 1 || v < 0 ? null : [['#5a1404', '#7a1a04', '#c23a08', '#f0701a', '#ffb040', '#fff0b0'][Math.min(5, Math.floor(v))], v < 1 ? 0.6 : 1]; });
     SC.vharzul = {
       art: {
-        giant: () => giant('vharzul', 2.4, { down: 180, dim: 0.84, dark: '#120604' }), left: () => claw(false), right: () => claw(true), armL: () => claw(false, true), armR: () => claw(true, true),
+        left: () => claw(false), right: () => claw(true), armL: () => claw(false, true), armR: () => claw(true, true),
         small: () => ({ halo: K.halo(24, ['#7a1a04', '#e8641a', '#ffb040'], 0.6), maw: K.halo(44, ['#5a1404', '#a8300a', '#f0701a', '#ffb040'], 0.5), eye: [K.eye(2, '#ffb040', '#fff6d8'), K.eye(3, '#ffb040', '#fff6d8')], lava: K.band(Math.ceil(G.W) + 16, 120, ['#5a1404', '#a8300a', '#e8641a', '#ffb040'], 0.75), dent: [glowDent(22), glowDent(36), glowDent(52)], drop: paint(5, 9, (x, y) => { const r = y < 5 ? 0.6 + y * 0.35 : 2.4, d = Math.abs(x - 2); return d > r ? null : d > r - 0.9 ? '#e8641a' : y > 3 && x < 3 ? '#fff6d8' : '#ffd23a'; }) }),
-        gone: (ctl) => crumble(ctl, 9),
       },
       box(ctl, W) {
         const w = W.w, h = W.h, x0 = w / 2, y0 = h * 0.47; W.hot = [x0, y0]; W.job(K.cracks(w, h, x0, y0, 7, 46, 31, { hot: '#ffb040', lit: '#a8300a', to: (c) => { W.c1 = c; } })); W.job(K.cracks(w, h, x0, y0, 11, 120, 32, { hot: '#ffb040', lit: '#7a1a04', to: (c) => { W.c2 = c; } })); W.job(() => { W.pr = K.dent(9, 7, { lit: '#ffb040', dark: '#2a0a04' }); });
@@ -168,11 +155,11 @@ gone: (ctl) => crumble(ctl, 5),
         if (T > END && T < END + 0.42) stream(k, ctl, W.x + bw / 2, W.y + 135, 110, 110, G.LOW ? 2 : 4, HOT); k.bits.step(dt);
       },
       draw(c, k, ctl, B, t) {
-        const T = k.t, W = ctl.W, P = ctl.pic('small'), bw = W.w, bh = W.h, out = lin(T, 3.25, 3.9), [x0, y0] = W.hot, cx = W.x + x0, cy = W.y + y0;
+        const T = k.t, W = ctl.W, P = ctl.pic('small'), bw = W.w, bh = W.h, out = lin(T, 2.72, 3.2), [x0, y0] = W.hot, cx = W.x + x0, cy = W.y + y0;
         c.fillStyle = `rgba(12,4,2,${((0.62 + 0.14 * ez(T / 1.4)) * (1 - out)).toFixed(3)})`; c.fillRect(0, 0, G.W, G.H); c.save(); quake(c, B, k); const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
         { const up = ez((T - 0.3) / 1.6), hi = Math.round(112 * up * (1 - out)); if (hi > 2) c.drawImage(P.lava, -8, G.H - hi + Math.round(S0(T * 3) * 2) + 4); }
-        const q = ctl.pic('giant'), near = ez((T - 1.9) / 1.0), gs = 1.42 + 0.2 * near + 0.06 * ez((T - 2.7) / 0.16), gx = W.x + bw / 2, gy = W.y + 83 + 30 * ez((T - RIP) / 0.7) + Math.round(S0(T * 2.4) * 2), hot = lin(T, RIP, RIP + 0.3), glow = lin(T, 0.8, 1.1) * (1 - lin(T, END, END + 0.2));
-        if (T > 0.76) { if (T < END) { if (hot > 0 && T < 2.86) dusk(c, q, gx, gy, gs, hot, ez((T - 2.44) / 0.4)); else loom(c, q, gx, gy, gs, 0.12 + 0.88 * hot, lin(T, 0.76, 1.3)); } else gone(c, ctl.pic('gone'), q, gx, gy, gs, T - END); if (glow > 0 && q) { const r = P.maw.width / 2; c.globalAlpha = glow * (0.6 + 0.3 * S0(T * 11)); c.drawImage(P.maw, Math.round(gx - r), Math.round(gy + 6 * q.k * gs - r)); c.globalAlpha = 1; } eyes(c, q, gx, gy, gs, EYES, glow, P.halo, P.eye[T > 2.1 ? 1 : 0]); }
+        // the forge behind it, seen through the hole, and two eyes against the glow
+        { const gx = W.x + bw / 2, gy = W.y + 83 + Math.round(S0(T * 2.4) * 2), glow = lin(T, 0.8, 1.1) * (1 - lin(T, RIP, RIP + 0.16)); if (glow > 0) { const r = P.maw.width / 2; for (const [u, v, z] of [[0, 6, 1], [-20, 20, 0.8], [22, 18, 0.8]]) { c.globalAlpha = glow * z * (0.6 + 0.3 * S0(T * 11 + u)); c.drawImage(P.maw, Math.round(gx + u - r), Math.round(gy + v * 3.4 - r)); } c.globalAlpha = 1; eyes(c, Q, gx, gy, 1.42, EYES, glow, P.halo, P.eye[0]); } }
         const j = k.jolt > 0 ? k.jolt / 0.16 : 0, pr = T > 1.3 && T < RIP ? ez((T - 1.3) / 0.68) : 0, jit = pr ? Math.round(S0(T * 70) * (1 + pr)) : 0, open = pr * pr * 15; hands(c, k, ctl, W, true, open, jit, pr);
         // the board: it leaps at every blow, bends apart under his hands
         if (T < RIP) { if (!pr) { if (j) { const s = 1 + 0.035 * j; c.drawImage(W.pic, W.x - bw * (s - 1) / 2, W.y - bh * (s - 1) / 2 - 3 * j, bw * s, bh * s); } else W.draw(c); if (W.at >= 0 && W.glow[W.at]) { c.globalAlpha = 0.55 + 0.45 * S0(T * 19); c.drawImage(W.glow[W.at], W.x, W.y); c.globalAlpha = 1; } }
@@ -184,12 +171,10 @@ gone: (ctl) => crumble(ctl, 5),
         // the letters run
         if (W.loose) for (const l of k.letters) { if (l.off) { K.put(c, l, W.x, W.y); continue; } const m = l.m, hh = l.h * (1 + m * 0.75), hop = j * 5 * S0(l.x * 0.7); c.drawImage(l.im, W.x + l.x - l.w / 2 * (1 - m * 0.12) + jit, W.y + l.y - l.h / 2 - hop, l.w * (1 - m * 0.12), hh); } for (const p of W.btns) if (p.t) K.put(c, p, W.x, W.y); coins(c, k);
         hands(c, k, ctl, W, false, open, jit, pr);
-        k.bits.draw(c); wake(c, ctl, lin(T, 3.45, 3.8), P.halo, ['#ffb040', '#fff6d8']);
-        c.imageSmoothingEnabled = sm; say(c, k, '"INTO THE FORGE."', '#ffb040', 26, 1.12, 3.6); c.restore();
+        k.bits.draw(c); wake(c, ctl, lin(T, 2.98, 3.25), P.halo, ['#ffb040', '#fff6d8']);
+        c.imageSmoothingEnabled = sm; say(c, k, '"INTO THE FORGE."', '#ffb040', 26, 1.12, 3.0); c.restore();
       },
     };
-    // he comes into the light from the horns down: his own hands and the hammer stay in the dark till the two that did the tearing are gone (z 0..1: how far down the light has come)
-    const dusk = (c, q, x, y, s, hot, z) => { if (!q) return; loom(c, q, x, y, s, 0.12); const X = Math.round(x - q.fx * s), Y = Math.round(y - q.fy * s), w = Math.round(q.w * s), n = 8, b = 4, e = Math.round(y + (3 + 52 * z) * q.k * s) - Y, k = q.lit.height / Math.round(q.h * s), cut = (y0, y1, a) => { y1 = Math.min(y1, Math.round(q.h * s)); if (y1 <= y0 || a <= 0) return; c.globalAlpha = a; c.drawImage(q.lit, 0, y0 * k, q.lit.width, (y1 - y0) * k, X, Y + y0, w, y1 - y0); }; cut(0, e, 0.12 + 0.88 * hot); for (let i = 0; i < n; i++) cut(e + i * b, e + i * b + b, (0.12 + 0.88 * hot) * (1 - (i + 1) / (n + 1))); c.globalAlpha = 1; };
     // his two hands (or the arms behind the board): out of the hole, back over its edges, and when it gives, flung wide
     const hands = (c, k, ctl, W, arm, open, jit, pr) => { const T = k.t; for (const i of [0, 1]) { const a = T - 1.0 - i * 0.14, d = i ? 1 : -1, z = (T - RIP) / 0.62; if (a < 0 || z > 1) continue; const f = ctl.pic(arm ? (i ? 'armR' : 'armL') : i ? 'right' : 'left'), [ex, ey] = grip(W, i, open), r = ez(a / 0.14), s = 1 + 0.16 * S0(Math.min(1, a / 0.2) * Math.PI), cx = W.x + W.w / 2, cy = W.y + W.h * 0.55;
       const x = z > 0 ? ex + d * ez(z * 0.75) * 250 : cx + (ex - cx) * r + jit, y = z > 0 ? ey - S0(Math.min(1, z * 1.3) * Math.PI) * 46 + z * z * 330 : cy + 60 + (ey - cy - 60) * r; c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(d * (z > 0 ? 0.1 + ez(z) * 0.7 : pr * 0.1 - (1 - r) * 0.6)); c.scale(s, s); c.drawImage(f.c, -Math.round(f.ax), -Math.round(f.ay)); c.restore(); } };
@@ -200,7 +185,7 @@ gone: (ctl) => crumble(ctl, 5),
   // VEXHARA: nothing is hers until there is a chain on it
   // ==================================================================================================================
   {
-    const FIRE = ['#fff0b0', '#ffa030', '#e0400c', '#5a0a04'], SPARK = ['#fff6c0', '#ffd070', '#ff7a1a'], EYES = [[-1.9, -0.5], [2.4, -0.5]], HOOKS = [0.26, 0.39, 0.52, 0.65], CLAMP = 1.12, RIP = 1.64, HIT = 2.26, END = 3.3;
+    const FIRE = ['#fff0b0', '#ffa030', '#e0400c', '#5a0a04'], SPARK = ['#fff6c0', '#ffd070', '#ff7a1a'], LAVA = 64, HOOKS = [0.26, 0.39, 0.52, 0.65], CLAMP = 1.12, RIP = 1.64, HIT = 2.17, DEEP = 2.5, LET = 2.62, END = 2.96; // (HIT: what she holds touches the lava; DEEP: it is under; LET: her hand comes out, empty)
     // a length of her chain, link by link, and the hook at its end (its point at the end of the chain, pointing along it): cold iron, or red hot
     const chain = (hot) => { const C = hot ? { id: 'vchh', pal: ['#5a0a04', '#a8300a', '#e8641a', '#ffa838', '#fff0b0'], tex: 'glow' } : { tex: 'metal' }, S = G.Hy.sheet({ w: 22, h: 15, x: 0, y: 7, small: true }), M = S.mat(hot ? '#ff8a2a' : '#8a8694', C); S.part('a', { z: 0 }); S.tube([[-4, 0, 2.1], [6, 0, 2.1]], M, {}); S.tube([[17, 0, 2.1], [26, 0, 2.1]], M, {}); S.part('b', { z: 4 }); S.tube([[4, 0, 1.7], [6, -4, 1.7], [12, -4.6, 1.7], [18, -4, 1.7], [19.6, 0, 1.7], [18, 4, 1.7], [12, 4.6, 1.7], [6, 4, 1.7], [4, 0, 1.7]], M, {}); const f = S.done({ line: hot ? '#3a0804' : '#0c0608', crop: false }), [c, g] = mk(22 * 34, 15); for (let i = 0; i < 34; i++) g.drawImage(f.c, 0, Math.max(0, 7 - f.ay), 22, 15, i * 22, 0, 22, 15); return c; };
     const hook = (hot) => { const S = G.Hy.sheet({ w: 70, h: 56, x: 16, y: 20 }), M = S.mat(hot ? '#ff8a2a' : '#a8a4b4', hot ? { id: 'vchh', pal: ['#5a0a04', '#a8300a', '#e8641a', '#ffa838', '#fff0b0'], tex: 'glow' } : { tex: 'metal' }); S.part('eye', { z: 4 }); S.tube(Array.from({ length: 9 }, (_, i) => [-6 + Math.cos(i / 4 * Math.PI) * 5, S0(i / 4 * Math.PI) * 5, 1.9]), M, {}); S.part('h', { z: 0 }); S.tube([[-2, 0, 3], [14, -3, 3.4], [30, 0, 3.8], [40, 10, 3.6], [36, 22, 3], [24, 25, 2.2], [15, 20, 0.5]], M, {}); S.part('barb', { z: 3 }); S.tube([[27, 25, 2], [22, 17, 1.4], [20, 12, 0.4]], M, {}); return S.done({ line: hot ? '#3a0804' : '#0c0608' }); };
@@ -217,14 +202,13 @@ gone: (ctl) => crumble(ctl, 5),
     const rent = (w, h, seed, lens) => paint(w, h, (x, y) => { const u = x / w, i = Math.floor(x / 9), f = x / 9 - i, j = hash(i, seed) * (1 - f) + hash(i + 1, seed) * f, d = h * (0.5 + 0.48 * j) * (lens ? Math.pow(Math.max(0, 1 - (2 * u - 1) * (2 * u - 1)), 0.6) : 0.82 + 0.18 * S0(u * 9 + 1.3)), q = y / Math.max(1, d) + (bay(x, y) - 0.5) * 0.14; if (y > d) return null; return y > d - 1.6 ? '#1a0404' : q < 0.26 ? '#fff0b0' : q < 0.5 ? '#ffb040' : q < 0.72 ? '#f0701a' : q < 0.9 ? '#b82c0a' : '#5a0a04'; });
     SC.chain_queen = {
       art: {
-        giant: () => giant('chainqueen', 3.2, { down: 200, dim: 0.88, dark: '#160406' }), open: () => palm(false), shut: () => palm(true), arm,
-        iron: () => ({ chain: [chain(false), chain(true)], hook: [hook(false), hook(true)] }), rift: () => [0, 1, 2].map((i) => rent(Math.ceil(G.W) + 16, 34, i * 40 + 3, false)), pit: () => [0, 1, 2].map((i) => rent(320, 46, i * 40 + 9, true)),
+        open: () => palm(false), shut: () => palm(true), arm,
+        iron: () => ({ chain: [chain(false), chain(true)], hook: [hook(false), hook(true)] }), rift: () => [0, 1, 2].map((i) => rent(Math.ceil(G.W) + 16, 34, i * 40 + 3, false)), pit: () => [0, 1, 2].map((i) => rent(360, 92, i * 40 + 9, true)),
         small: () => ({ halo: K.halo(14, ['#5a0a04', '#e0400c', '#ffa030'], 0.6), eye: [K.eye(2, '#ffa030', '#fff6c8'), K.eye(2, '#ffd070', '#ffffff')], band: K.band(Math.ceil(G.W) + 16, 110, ['#3a0804', '#7a1a04', '#e0400c'], 0.55) }),
-        gone: (ctl) => crumble(ctl, 13),
       },
       box(ctl, W) {
         const w = W.w, h = W.h; W.cr = []; for (let i = 0; i < 4; i++) W.job(K.cracks(150, 124, i % 2 ? 140 : 10, i > 1 ? 114 : 10, 9, 92, 51 + i, { lit: '#a8784c', to: (c) => { W.cr[i] = c; } })); W.job(K.cracks(w, h, w / 2, h * 0.52, 12, 130, 57, { lit: '#a8784c', to: (c) => { W.c0 = c; } })); W.job(() => { W.dn = [K.dent(44, 34), K.dent(8, 10), K.dent(7, 7)]; W.cap = mk(11, 11)[0]; W.cap.getContext('2d').drawImage(W.bare, 0, 0, 11, 11, 0, 0, 11, 11); });
-        W.split(5, (x, y) => { const q = Math.hypot((x - w / 2) / (w * 0.2), (y - h * 0.5) / (h * 0.27)) + (hash(Math.floor(y / 3), x > w / 2 ? 1 : 2, 58) - 0.5) * 0.34 + (noise(x * 0.05, y * 0.05, 59) - 0.5) * 0.3; return q < 1 ? 0 : 1 + (x < w / 2 + K.over(y, 60, 0.7) ? 0 : 1) + (y < h / 2 + K.along(x, 61, 1.4) ? 0 : 2); });
+        W.split(5, (x, y) => { const q = Math.hypot((x - w / 2) / (w * 0.37), (y - h * 0.55) / (y > h * 0.55 ? h * 0.47 : h * 0.37)) + (hash(Math.floor(y / 3), x > w / 2 ? 1 : 2, 58) - 0.5) * 0.34 + (noise(x * 0.05, y * 0.05, 59) - 0.5) * 0.22; return q < 1 ? 0 : 1 + (x < w / 2 + K.over(y, 60, 0.7) ? 0 : 1) + (y < h / 2 + K.along(x, 61, 1.4) ? 0 : 2); });
       },
       start(k, ctl, B) { const W = ctl.W; k.ev = {}; k.bits = K.bits(190); k.caps = []; k.kick = [0, 0]; k.letters = W.letters; k.at = [[-24, -20], [G.W + 24, -20], [-24, G.H + 20], [G.W + 24, G.H + 20]]; k.c0 = [[8, 8], [W.w - 8, 8], [8, W.h - 8], [W.w - 8, W.h - 8]]; play('clank', { pitch: -8, vol: 0.6 }); shake(B, 3); },
       update(k, dt, ctl, B) {
@@ -233,42 +217,50 @@ gone: (ctl) => crumble(ctl, 5),
         HOOKS.forEach((t, i) => { on('fly' + i, t - 0.16, () => play('whoosh', { pitch: i * 2, vol: 0.6 })); on('bite' + i, t, () => { play('clank', { pitch: -2 - i }); play('snap'); shake(B, 6 + i); const q = k.c0[i], x = W.x + q[0], y = W.y + q[1]; sparks(x, y, 14, 230); chips(x, y, 5, 150); if (W.cr[i]) W.stamp(W.cr[i], i % 2 ? bw - 150 : 0, i > 1 ? bh - 124 : 0); if (W.dn) W.stamp(W.dn[2], q[0] - 9, q[1] - 9); k.caps.push({ im: W.cap, x, y, w: 11, h: 11, a: 0, vx: i % 2 ? rr(60, 150) : rr(-150, -60), vy: rr(-240, -120), va: rr(-14, 14), g: 760 }); k.kick = [i % 2 ? 6 : -6, i > 1 ? 4 : -5]; for (const l of k.letters) l.hop = rr(2, 5); if (i === 1) spill(k, W.x + bw - 36, W.y + 58, 7); }); });
         on('taut', 0.82, () => { play('creak'); play('clank', { pitch: -9 }); shake(B, 6); }); on('drop', 0.92, () => play('whoosh', { pitch: -5 })); on('say', 1.15, () => { if (G.Voice) G.Voice.say('chainqueen', 'KNEEL.'); });
         on('clamp', CLAMP, () => { play('boom'); play('thud'); shake(B, 13); if (W.c0) W.stamp(W.c0); if (W.dn) { W.stamp(W.dn[0], bw / 2 - 48, bh * 0.42 - 38); [[-46, 0.66], [-20, 0.78], [12, 0.78], [40, 0.68]].forEach(([x, y]) => W.stamp(W.dn[1], bw / 2 + x - 10, bh * y - 12)); } chips(cx, W.y + bh * 0.6, 14, 190); sparks(cx, W.y + bh * 0.6, 18, 260); spill(k, cx, W.y + bh * 0.4, 10, 200);
-          k.letters.forEach((q) => { q.off = 1; q.vx = rr(-90, 90); q.vy = rr(-190, -60); q.va = rr(-7, 7); q.g = 760; }); const b = W.unhook(1); if (b) Object.assign(b, { t: 1, vx: -46, vy: -110, va: -1.9, g: 820 }); });
-        on('b2', CLAMP + 0.04, () => { const b = W.unhook(0); if (b) Object.assign(b, { t: 1, vx: 60, vy: -150, va: 2.6, g: 820 }); }); on('cr', 1.4, () => { play('packTear', { vol: 0.6 }); play('creak'); shake(B, 5); });
+          k.letters.forEach((q) => { q.off = 1; q.vx = rr(-90, 90); q.vy = rr(-190, -60); q.va = rr(-7, 7); q.g = 760; }); }); // (the buttons stay on the board, and go where it goes)
+        on('cr', 1.4, () => { play('packTear', { vol: 0.6 }); play('creak'); shake(B, 5); });
         if (T > 1.18 && !k.pc) k.pc = []; if (k.pc && k.pc.length < 5) do k.pc.push(W.piece(k.pc.length)); while (T > 1.36 && k.pc.length < 5);
         on('rip', RIP, () => { play('packTear'); play('boom'); play('whipcrack'); play('roar'); shake(B, 16); for (let i = 0; i < 4; i++) chips(cx + (i % 2 ? 70 : -70), W.y + bh * (i > 1 ? 0.75 : 0.25), 9, 260); spill(k, cx, W.y + bh * 0.4, 12, 220); k.pc.forEach((p) => { if (p) { p.x0 = p.x; p.y0 = p.y; } }); });
-        on('cr2', 1.8, () => { play('packTear'); chips(cx, W.y + bh * 0.6, 8, 160); }); on('pit', 1.92, () => { play('sizzle'); play('boom', { pitch: -4 }); shake(B, 7); }); on('slam', 2.0, () => play('whoosh'));
-        on('hit', HIT, () => { play('boom'); play('sizzle'); play('thud'); shake(B, 18); for (let i = 0; i < 60; i++) k.bits.add(cx + rr(-90, 90), G.H + 2, rr(-70, 70), rr(-430, -110), rr(0.5, 1.2), FIRE, 2 + (i % 4), 420); chips(cx, G.H - 12, 14, 330); }); on('back', 2.34, () => play('whoosh')); on('chains', 2.55, () => play('clank', { pitch: -5 })); on('out', END, () => { play('sizzle'); play('whoosh'); });
+        if (T > RIP && k.pc[0] && !k.dk) { k.dk = K.veil(k.pc[0].im, '#0a0406'); k.ht = K.veil(k.pc[0].im, '#ff7a1a'); }
+        on('cr2', 1.8, () => { play('packTear'); play('creak', { pitch: -3 }); shake(B, 5); chips(cx, W.y + bh * 0.6, 18, 220); }); on('cr3', 1.94, () => { play('packTear', { pitch: -3 }); shake(B, 4); chips(cx, W.y + bh * 0.6, 12, 200); }); on('pit', 1.86, () => { play('sizzle'); play('boom', { pitch: -4 }); shake(B, 7); }); on('slam', 2.02, () => play('whoosh'));
+        // into the fire: it goes up round her fist as it touches, and again as it closes over what she holds
+        const splash = (n, v) => { for (let i = 0; i < n; i++) { const e = rr(-1, 1); k.bits.add(cx + e * bw * 0.4, G.H - LAVA * 0.8, e * rr(40, 190), -rr(120, v), rr(0.5, 1.2), FIRE, 2 + (i % 4), 560); } };
+        on('hit', HIT, () => { play('boom'); play('sizzle'); play('thud'); shake(B, 16); splash(56, 420); chips(cx, G.H - LAVA, 18, 330); }); on('press', HIT + 0.16, () => { play('creak', { pitch: -5 }); play('sizzle', { pitch: -3 }); shake(B, 8); splash(22, 260); }); on('deep', DEEP, () => { play('boom', { pitch: -3 }); play('sizzle', { pitch: 2 }); shake(B, 11); splash(44, 360); });
+        on('back', LET, () => { play('whoosh', { pitch: -2 }); splash(14, 240); }); on('out', END, () => { play('sizzle'); play('whoosh'); });
         // the corners go with their chains
         if (T > RIP && k.pc) for (let i = 1; i < 5; i++) { const p = k.pc[i]; if (!p) continue; const q = Math.pow(lin(T, RIP, RIP + 0.5), 1.7), a = k.at[i - 1], s = i % 2 ? -1 : 1; p.x = p.x0 + (a[0] - W.x - p.x0) * q * 1.35; p.y = p.y0 + (a[1] - W.y - p.y0) * q * 1.35; p.a = s * (i > 2 ? -1 : 1) * ez(q * 1.2) * 1.1 + S0((T - RIP) * 30) * 0.1 * (1 - q); }
         k.kick[0] *= Math.exp(-dt * 13); k.kick[1] *= Math.exp(-dt * 13); for (const q of k.letters) { if (q.off) K.fly(q, dt); else if (q.hop) q.hop = Math.max(0, q.hop - dt * 26); } for (const q of k.caps) K.fly(q, dt); for (const b of W.btns) if (b.t) K.fly(b, dt);
         if (T > 0.15 && T < 3.2 && Math.random() < dt * 60) k.bits.add(rr(0, G.W), rr(4, 16), rr(-14, 14), rr(24, 80), rr(0.6, 1.4), SPARK, 1 + (Math.random() < 0.3 ? 1 : 0), 20);
-        if (T > 1.95 && T < 3.3) for (let i = 0; i < 2; i++) if (Math.random() < dt * 75) k.bits.add(cx + rr(-130, 130), G.H + 3, rr(-12, 12), rr(-210, -60), rr(0.4, 1), FIRE, 2 + (Math.random() < 0.5 ? 2 : 0), -20);
-        if (T > END && T < END + 0.42) stream(k, ctl, cx, W.y + 145, 90, 110, G.LOW ? 2 : 4, FIRE); k.bits.step(dt);
+        if (T > 1.92 && T < 3.05) for (let i = 0; i < (T > HIT && T < LET + 0.1 ? 4 : 2); i++) if (Math.random() < dt * 75) k.bits.add(cx + rr(-0.42, 0.42) * bw, G.H - LAVA * rr(0.5, 0.9), rr(-12, 12), rr(-210, -60), rr(0.4, 1), FIRE, 2 + (Math.random() < 0.5 ? 2 : 0), -20);
+        if (T > END && T < END + 0.42) stream(k, ctl, cx, G.H - 24, 120, 16, G.LOW ? 2 : 4, FIRE); k.bits.step(dt);
       },
       draw(c, k, ctl, B, t) {
-        const T = k.t, W = ctl.W, P = ctl.pic('small'), I = ctl.pic('iron'), bw = W.w, bh = W.h, out = lin(T, 3.3, 3.9), cx = W.x + bw / 2, fr = ((T * 11) | 0) % 3;
+        const T = k.t, W = ctl.W, P = ctl.pic('small'), I = ctl.pic('iron'), bw = W.w, bh = W.h, out = lin(T, 2.94, 3.4), cx = W.x + bw / 2, fr = ((T * 11) | 0) % 3;
         c.fillStyle = `rgba(12,2,3,${((0.62 + 0.15 * ez(T / 1.4)) * (1 - out)).toFixed(3)})`; c.fillRect(0, 0, G.W, G.H); c.save(); quake(c, B, k); const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
-        // the fire of the pit below, once it is open; she comes up in it, her chains drawn tight behind her
-        const pit = ez((T - 1.92) / 0.2) * (1 - out), rift = ez((T - 0.1) / 0.28) * (1 - ez((T - 2.85) / 0.3)); if (pit > 0) { const h = Math.round(104 * pit); c.drawImage(P.band, -8, G.H - h); } if (rift > 0) { c.save(); c.scale(1, -1); c.globalAlpha = rift; c.drawImage(P.band, -8, -Math.round(100 * rift)); c.restore(); }
-        const q = ctl.pic('giant'), up = ez((T - 2.44) / 0.4), near = ez((T - 2.7) / 0.5), gs = 1.25 + 0.14 * near, gy = W.y + 87 + (1 - up) * 90 + Math.round(S0(T * 2.4) * 2), lit = lin(T, 2.66, 2.9);
-        if (T > 2.44) { const r = ez((T - 2.55) / 0.16) * (1 - ez((T - END) / 0.3)); if (r > 0) [[0, W.y - 35, -30, 112], [G.W, W.y - 35, 30, 112], [0, W.y + 188, -40, 176], [G.W, W.y + 188, 40, 176]].forEach(([x, y, a, b], i) => link(c, I.chain[1], x, y, x + (cx + a - x) * r, y + (gy - 118 + b + S0(T * 9 + i * 2) * 2 - y) * r, 0, 1.3)); if (T < END) loom(c, q, cx, gy, gs, lit, lin(T, 2.44, 2.6)); else gone(c, ctl.pic('gone'), q, cx, gy, gs, T - END); eyes(c, q, cx, gy, gs, EYES, lin(T, 2.48, 2.6) * (1 - lin(T, END, END + 0.2)), P.halo, P.eye[T > 2.8 ? 1 : 0]); }
+        // the fire of the pit below, once it is open
+        const pit = ez((T - 1.86) / 0.18) * (1 - ez((T - 2.98) / 0.3)), rift = ez((T - 0.1) / 0.28) * (1 - ez((T - 2.94) / 0.24)); if (pit > 0) { const h = Math.round(104 * pit); c.drawImage(P.band, -8, G.H - h); } if (rift > 0) { c.save(); c.scale(1, -1); c.globalAlpha = rift; c.drawImage(P.band, -8, -Math.round(100 * rift)); c.restore(); }
         // the board: hung on its chains, dragged about by every hook, stretched until it goes
         const hoist = -9 * ez((T - 0.82) / 0.18) + (T > CLAMP ? 9 * Math.exp(-(T - CLAMP) * 9) : 0), taut = T > 0.82 && T < RIP ? S0(T * 64) * (0.6 + 1.2 * lin(T, 1.2, RIP)) : 0, dx = Math.round(k.kick[0] + taut), dy = Math.round(k.kick[1] + hoist), wide = T < RIP ? Math.pow(lin(T, 1.36, RIP), 2) * 9 : 9;
-        const HS = cl(bw / 250, 1, 1.6), hw = Math.round(150 * HS), hh = Math.round(220 * HS), grip = W.y + bh * 0.42 + dy, top0 = grip - hh * 0.5, down = K.back(lin(T, 0.9, CLAMP)), sl = lin(T, 2.0, HIT), slam = sl * sl * (G.H - top0 - hh * 0.62), bk = lin(T, 2.34, 2.64), hand = -hh - 12 + (top0 + hh + 12) * down + slam - bk * bk * (top0 + slam + hh + 30), shut = T > 1.36;
+        const HS = cl(bw / 250, 1, 1.6), hw = Math.round(150 * HS), hh = Math.round(220 * HS), grip = W.y + bh * 0.42 + dy, top0 = grip - hh * 0.5, down = K.back(lin(T, 0.9, CLAMP)), ph = (k.pc && k.pc[0] ? k.pc[0].h : bh * 0.84) * 0.9, sl = lin(T, 2.03, HIT), up = top0 - 74 * ez((T - RIP - 0.02) / 0.28), under = G.H - LAVA - hh * 0.7 + ph * 0.4, touch = Math.max(up + 20, G.H - LAVA - hh * 0.7 - ph * 0.3), y1 = T < HIT ? up + (touch - up) * sl * sl : touch + (under - touch) * (0.45 * ez((T - HIT) / 0.12) + 0.55 * ez((T - HIT - 0.14) / (DEEP - HIT - 0.14))), bk = lin(T, LET, LET + 0.32), // (up: she lifts it out first; touch, under: her hand as what it holds meets the fire, and as that has gone down in it)
+          hand = -hh - 12 + (top0 + hh + 12) * down + (y1 - top0) - bk * bk * (under + hh + 30), shut = T > 1.36;
         if (!k.pc || k.pc.length < 5) W.draw(c, dx, dy); else { for (let i = 1; i < 5; i++) { const p = k.pc[i]; if (p && T < RIP + 0.6) K.put(c, p, W.x + dx + (T < RIP ? (i % 2 ? -wide : wide) : 0), W.y + dy + (T < RIP ? (i > 2 ? wide * 0.7 : -wide * 0.7) : 0)); }
-          const p = k.pc[0], z = ez((T - RIP) / 0.32); if (p && T < HIT) { p.s = 1 - 0.46 * z - (T > 1.8 ? 0.12 * ez((T - 1.8) / 0.1) : 0); p.a = z * 0.3 + (T > 1.8 ? 0.35 : 0); const y = p.y; p.y = y + (hand + hh * 0.76 - (W.y + y + dy)) * z; K.put(c, p, W.x + dx, W.y + dy); p.y = y; } }
+          // the middle of it stays in her fist: its sides fold in under her fingers, once, and once more, and then it goes where her hand goes
+          const p = k.pc[0]; if (p && T < RIP) K.put(c, p, W.x + dx, W.y + dy); else if (p && T < DEEP + 0.04) { const z = ez((T - RIP) / 0.2), f = 0.14 * ez((T - RIP) / 0.14) + 0.12 * ez((T - 1.8) / 0.08) + 0.1 * ez((T - 1.94) / 0.07), x = cx + dx, y = (W.y + p.y + dy) * (1 - z) + (hand + hh * 0.7) * z, hot = lin(T, HIT, DEEP); fold(c, p, k.dk, k.ht, x, y, 1 - 0.1 * z, f, S0(T * 47) * 0.02 * (1 - lin(T, 1.94, 2.02)) - 0.05 * z, hot); } }
         // the hooks in its corners, the chains out of the dark behind them
         for (let i = 0; i < 4; i++) { const a = k.at[i], n = lin(T, HOOKS[i] - 0.16, HOOKS[i]); if (n <= 0 || T > RIP + 0.5) continue; const p = k.pc && k.pc[i + 1]; let x = W.x + k.c0[i][0] + dx, y = W.y + k.c0[i][1] + dy; if (T > RIP && p) { const ox = k.c0[i][0] - p.x0, oy = k.c0[i][1] - p.y0, co = Math.cos(p.a), si = S0(p.a); x = W.x + p.x + ox * co - oy * si; y = W.y + p.y + ox * si + oy * co; } else if (p) { x += i % 2 ? wide : -wide; y += i > 1 ? wide * 0.7 : -wide * 0.7; }
           const X = a[0] + (x - a[0]) * n, Y = a[1] + (y - a[1]) * n, g = (1 - n) * 34 + (T > HOOKS[i] ? 22 * (1 - ez((T - 0.76) / 0.1)) : 0), ang = Math.atan2(y - a[1], x - a[0]), hot = T > CLAMP ? 1 : 0, hk = I.hook[hot]; link(c, I.chain[hot], a[0], a[1], X - Math.cos(ang) * 24, Y - S0(ang) * 24, g, 1.15); c.save(); c.translate(Math.round(X), Math.round(Y)); c.rotate(ang + (n < 1 ? (1 - n) * 3 : 0)); if (i % 2 !== (i > 1 ? 1 : 0)) c.scale(1, -1); c.drawImage(hk.c, -Math.round(hk.ax) - 30, -Math.round(hk.ay) - 8); c.restore(); }
         if (W.loose) for (const l of k.letters) K.put(c, l, W.x + (l.off ? 0 : dx), W.y + (l.off ? 0 : dy - (l.hop || 0) * Math.abs(S0(T * 40 + l.x)))); for (const p of W.btns) if (p.t) K.put(c, p, W.x, W.y); for (const p of k.caps) K.put(c, p); coins(c, k);
         // her hand out of the rift, and the arm it hangs on
-        if (T > 0.88 && T < 2.7) { const x = Math.round(cx + dx - hw / 2), y = Math.round(hand), R = ctl.pic('arm'), th = Math.round(72 * HS); for (let e = y - th + 1; e > -th - 2; e -= th - 1) c.drawImage(R, x, e, hw, th); c.drawImage(ctl.pic(shut ? 'shut' : 'open'), x, y, hw, hh); }
-        if (rift > 0) { const f = ctl.pic('rift')[fr]; c.drawImage(f, -8, -1, f.width, Math.max(2, Math.round(f.height * rift * 0.9))); } if (pit > 0) { const f = ctl.pic('pit')[fr], w = Math.min(G.W * 0.9, bw * 1.15), h = Math.round(f.height * pit * 0.85); c.save(); c.translate(0, G.H + 1); c.scale(1, -1); c.drawImage(f, Math.round(cx - w / 2), 0, Math.round(w), Math.max(1, h)); c.restore(); }
-        k.bits.draw(c); wake(c, ctl, lin(T, 3.5, 3.85), P.halo, ['#ffa030', '#fff6c8']);
-        c.imageSmoothingEnabled = sm; say(c, k, '"KNEEL."', '#ffb04a', 26, 1.15, 3.6); c.restore();
+        if (T > 0.88 && T < LET + 0.4) { const x = Math.round(cx + dx - hw / 2), y = Math.round(hand), R = ctl.pic('arm'), th = Math.round(72 * HS); for (let e = y - th + 1; e > -th - 2; e -= th - 1) c.drawImage(R, x, e, hw, th); c.drawImage(ctl.pic(shut ? 'shut' : 'open'), x, y, hw, hh); }
+        if (rift > 0) { const f = ctl.pic('rift')[fr]; c.drawImage(f, -8, -1, f.width, Math.max(2, Math.round(f.height * rift * 0.9))); } if (pit > 0) { const f = ctl.pic('pit')[fr], w = Math.min(G.W * 0.9, bw * 1.15), h = Math.round(LAVA * 1.1 * pit * (1 + 0.1 * Math.exp(-Math.max(0, T - HIT) * 7) * (T > HIT ? 1 : 0))); c.save(); c.translate(0, G.H + 1); c.scale(1, -1); c.drawImage(f, Math.round(cx - w / 2), 0, Math.round(w), Math.max(1, h)); c.restore(); }
+        k.bits.draw(c); wake(c, ctl, lin(T, 3.12, 3.42), P.halo, ['#ffa030', '#fff6c8']);
+        c.imageSmoothingEnabled = sm; say(c, k, '"KNEEL."', '#ffb04a', 26, 1.15, 3.1); c.restore();
       },
     };
+    // a torn sheet of the board folded in upon itself: its middle third stays, the outer ones turn in on their edges and go dark; f 0 .. 0.4: how far; hot: how much of it is burning
+    const fold = (c, p, dark, fire, x, y, s, f, a, hot) => { const w = p.w * s, h = p.h * s, t = w / 3, k = p.im.width / 3, H = p.im.height, sh = Math.min(1, f * 1.8); c.save(); c.translate(x, y); c.rotate(a);
+      for (const d of [-1, 1]) { c.save(); c.translate(d * t / 2, 0); c.transform(1 - f, d * f * 0.42 * (d > 0 ? 1 : -0.7), 0, 1 - f * 0.16, 0, 0); const sx = d < 0 ? 0 : k * 2, X = d < 0 ? -t : 0; c.drawImage(p.im, sx, 0, k, H, X, -h / 2, t + 0.6, h); c.globalAlpha = 0.6 * sh; c.drawImage(dark, sx, 0, k, H, X, -h / 2, t + 0.6, h); if (hot > 0) { c.globalAlpha = 0.75 * hot; c.drawImage(fire, sx, 0, k, H, X, -h / 2, t + 0.6, h); } c.globalAlpha = 1; c.restore(); }
+      c.scale(1, 1 - f * 0.1); c.drawImage(p.im, k, 0, k, H, -t / 2 - 0.4, -h / 2, t + 0.8, h); c.globalAlpha = 0.12 * sh; c.drawImage(dark, k, 0, k, H, -t / 2 - 0.4, -h / 2, t + 0.8, h); if (hot > 0) { c.globalAlpha = 0.7 * hot; c.drawImage(fire, k, 0, k, H, -t / 2 - 0.4, -h / 2, t + 0.8, h); } c.globalAlpha = 1; c.restore(); };
     // a chain between two points, hanging through by g: cut from the strip, a straight piece at a time
     const link = (c, im, xa, ya, xb, yb, g, s) => { const n = g > 2 ? 6 : 1; let px = xa, py = ya, L = 0; for (let i = 1; i <= n; i++) { const u = i / n, x = xa + (xb - xa) * u, y = ya + (yb - ya) * u + 4 * u * (1 - u) * g, l = Math.hypot(x - px, y - py), o = (L / s) % 22; if (l > 0.5) { c.save(); c.translate(px, py); c.rotate(Math.atan2(y - py, x - px)); const w = Math.min(im.width - o, l / s); c.drawImage(im, o, 0, w, 15, 0, -7.5 * s, w * s + 0.6, 15 * s); c.restore(); } L += l; px = x; py = y; } };
   }
@@ -277,16 +269,14 @@ gone: (ctl) => crumble(ctl, 5),
   // OMVARA: three heads, and for once they agree
   // ==================================================================================================================
   {
-    const VEN = ['#d8f4a0', '#7cc86a', '#38905a', '#14322c'], STO = ['#ffffff', '#c4dcff', '#78a4ff', '#3c5ac8'], PALE = ['#ffffff', '#b8f0dc', '#58c4b8', '#1f7a80'], EYES = [[-6.6, 1], [6.6, 1]], STEPS = [0.05, 0.4, 0.74], ZAP = 1.24, BITE = 1.7, RIP = 2.34, END = 3.32;
+    const VEN = ['#d8f4a0', '#7cc86a', '#38905a', '#14322c'], STO = ['#ffffff', '#c4dcff', '#78a4ff', '#3c5ac8'], PALE = ['#ffffff', '#b8f0dc', '#58c4b8', '#1f7a80'], EYES = [[-6.6, 1], [6.6, 1]], STEPS = [0.05, 0.4, 0.74], ZAP = 1.24, BITE = 1.7, RIP = 2.34, END = 2.86;
     // an eye in the dark, a slit in it; o: how far open (1 .. 3)
     const lid = (col, hi, o) => paint(27, 17, (x, y) => { const u = (x - 13) / 13, h = [0, 1.6, 4.2, 7][o] * Math.sqrt(Math.max(0, 1 - u * u)) * (0.8 + 0.2 * u), v = y - 8; if (Math.abs(u) > 1 || Math.abs(v) > h) return null; if (Math.abs(x - 13) < (o === 3 ? 2.2 : 1.4) * (1 - Math.abs(v) / 9)) return '#0a0406'; return Math.abs(v) > h - 1.2 ? G.Hy.mix(col, '#0a0406', 0.45) : v < -h * 0.2 && u < -0.1 && u > -0.5 ? '#ffffff' : bay(x, y) < 0.6 - Math.abs(u) * 0.5 ? hi : col; });
     const bites = () => paint(74, 92, (x, y) => { for (let i = 0; i < 5; i++) for (const r of [0, 1]) { const a = 9 + i * 14, b = (r ? 70 - i * 3 : 20 + i * 3), d = Math.hypot((x - a) / 4.6, (y - b) / 6.6); if (d < 1) return d > 0.72 ? (y > b ? '#c08c54' : '#120a08') : '#050304'; if (d < 1.3 && y > b) return ['#8a6a4c', 0.6]; } return null; });
     SC.omvara = {
       art: {
         m0: () => G.Omvara.jaw(0), m1: () => G.Omvara.jaw(1), m5: () => G.Omvara.jaw(0.5), e1: () => G.Omvara.jaw(1, { kind: 1 }), e0: () => G.Omvara.jaw(0, { kind: 1 }), y1: () => G.Omvara.jaw(1, { kind: 2 }),
-        giant: () => giant('omvara2', 1.75, { down: 170, dim: 0.8, dark: '#04161c' }),
         small: () => ({ eye: [['#ffb030', '#fff2a8'], ['#a8d83c', '#f0ffb0'], ['#8ccaff', '#ffffff']].map(([a, b]) => [1, 2, 3].map((o) => lid(a, b, o))), halo: [['#7a3a08', '#ff9a30'], ['#2c5a14', '#a8e040'], ['#1c3c7a', '#80c0ff'], ['#1f7a80', '#58c4b8', '#b8f0dc']].map((q) => K.halo(28, q, 0.5)), mist: K.band(Math.ceil(G.W) + 16, 110, ['#0c2c34', '#1f5a62', '#3a8a88'], 0.5), white: K.eye(3, '#9af4ea', '#ffffff'), bites: bites() }),
-        gone: (ctl) => crumble(ctl, 17),
       },
       box(ctl, W) {
         const w = W.w, h = W.h; W.job(K.cracks(w, h, w / 2, 30, 12, 130, 81, { hot: '#c4dcff', lit: '#3c5ac8', to: (c) => { W.c1 = c; } })); W.job(K.cracks(w, h, w * 0.47, h * 0.5, 9, 130, 82, { lit: '#a8784c', to: (c) => { W.c2 = c; } })); W.job(() => { for (const l of W.letters) l.lit = K.veil(l.im, '#dcecff'); });
@@ -307,15 +297,13 @@ gone: (ctl) => crumble(ctl, 5),
         on('bite2', BITE + 0.08, () => { play('snap', { pitch: 3 }); shake(B, 9); W.stamp(ctl.pic('small').bites, bw * 0.16, bh * 0.5 - 46); chips(W.x + bw * 0.25, W.y + bh * 0.5, 9, 200); const b = W.unhook(0); if (b) Object.assign(b, { t: 1, vx: 20, vy: -60, va: 1.7, g: 820 }); });
         if (T > BITE + 0.1 && !k.pc) k.pc = []; if (k.pc && k.pc.length < 6) do k.pc.push(W.piece(k.pc.length)); while (T > BITE + 0.26 && k.pc.length < 6);
         [1.94, 2.08, 2.22].forEach((s, i) => on('tug' + i, s, () => { play(i === 1 ? 'packTear' : 'creak', { pitch: -i * 2 }); shake(B, 6 + i * 2); chips(W.x + bw * 0.47, W.y + bh * rr(0.2, 0.8), 6, 150); }));
-        on('rip', RIP, () => { play('packTear'); play('boom'); play('snap'); shake(B, 16); const V = [[-70, -150, -1.9], 0, [-40, 30, 1.2], [90, -170, 2.1], 0, [50, 20, -1.4]]; k.pc.forEach((p, i) => { if (p) { p.x0 = p.x; p.y0 = p.y; if (V[i]) flyOut(p, ...V[i], 900); } }); chips(W.x + bw * 0.47, W.y + bh * 0.5, 26, 300); }); on('off', RIP + 0.2, () => play('whoosh')); on('out', END, () => play('whoosh', { pitch: 4 }));
+        on('rip', RIP, () => { play('packTear'); play('boom'); play('snap'); shake(B, 16); const V = [[-70, -110, -1.9], 0, [-40, 60, 1.2], [90, -120, 2.1], 0, [50, 50, -1.4]]; k.pc.forEach((p, i) => { if (p) { p.x0 = p.x; p.y0 = p.y; if (V[i]) flyOut(p, ...V[i], 1500); } }); chips(W.x + bw * 0.47, W.y + bh * 0.5, 26, 300); }); on('off', RIP + 0.2, () => play('whoosh')); on('out', END, () => play('whoosh', { pitch: 4 }));
         for (const p of k.pc || []) if (p && p.free) K.fly(p, dt); for (const q of k.letters) if (q.off) { K.fly(q, dt); q.hot = Math.max(0, q.hot - dt); } for (const b of W.btns) if (b.t) K.fly(b, dt); k.hop = Math.max(0, k.hop - dt * 4.5);
         if (T > END && T < END + 0.42) stream(k, ctl, W.x + bw / 2, W.y + 145, 130, 90, G.LOW ? 2 : 4, PALE); k.bits.step(dt);
       },
       draw(c, k, ctl, B, t) {
-        const T = k.t, W = ctl.W, P = ctl.pic('small'), bw = W.w, bh = W.h, out = lin(T, 3.3, 3.9), cx = W.x + bw / 2;
+        const T = k.t, W = ctl.W, P = ctl.pic('small'), bw = W.w, bh = W.h, out = lin(T, 2.92, 3.4);
         c.fillStyle = `rgba(2,9,13,${((0.62 + 0.18 * ez(T / 0.9)) * (1 - out)).toFixed(3)})`; c.fillRect(0, 0, G.W, G.H); c.save(); quake(c, B, k); const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.globalAlpha = lin(T, 0.1, 0.8) * (1 - out); c.drawImage(P.mist, -8, G.H - 104 + Math.round(S0(T * 1.7) * 3)); c.globalAlpha = 1;
-        // what she really is, behind the two that pull
-        const q = ctl.pic('giant'), near = ez((T - 2.6) / 0.6), gs = 1.3 + 0.16 * near, gy = W.y + 115 + Math.round(S0(T * 2.2) * 2), lit = lin(T, 2.62, 2.95); if (T > 2.3) { if (T < END) loom(c, q, cx, gy, gs, lit, lin(T, 2.3, 2.6)); else gone(c, ctl.pic('gone'), q, cx, gy, gs, T - END); eyes(c, q, cx, gy, gs, EYES, lin(T, 2.42, 2.6) * (1 - lin(T, END, END + 0.2)), P.halo[3], P.white); }
         // eyes in the dark, one after another, before there is a head to them
         [[0, G.W - 34, W.y + bh * 0.46, 0.18, 0.86], [1, 34, W.y + bh * 0.58, 0.36, 0.95], [2, W.x + bw * 0.93, W.y - 22, 0.56, 1.02]].forEach(([i, x, y, a, b]) => { if (T < a || T > b) return; const o = Math.min(2, Math.floor((T - a) / 0.05)), bl = T > a + 0.3 && T < a + 0.36 ? 0 : o, h = P.halo[i]; c.globalAlpha = 0.5 + o * 0.25; c.drawImage(h, Math.round(x - 28), Math.round(y - 28)); c.globalAlpha = 1; c.drawImage(P.eye[i][bl], Math.round(x - 13), Math.round(y - 8)); });
         // the board, jumping at every step of hers; then in two mouths
@@ -326,8 +314,8 @@ gone: (ctl) => crumble(ctl, 5),
         if (T > 0.8 && T < 3.3) head(c, ctl.pic(T > 1.24 && T < BITE + 0.08 ? 'e1' : 'e0'), E[0] + W.x, E[1] + W.y, 1.05, false, E[2]);
         if (T > 0.72 && T < 3.3) head(c, ctl.pic(T < 1.34 || T > BITE ? 'm0' : T < 1.42 || T > BITE - 0.05 ? 'm5' : 'm1'), M[0] + W.x, M[1] + W.y, 1.34, true, M[2]);
         if (T > 0.96 && T < 2.0) { const a = K.back(lin(T, 0.96, 1.2)) - ez((T - 1.62) / 0.3) * 1.3, x = W.x + bw * 0.86 + (1 - a) * 170, y = W.y + 34 - (1 - a) * 200; head(c, ctl.pic('y1'), x, y, 0.95, true, -0.72); if (T > ZAP && T < ZAP + 0.34 && k.spot) { zig(c, x - 8, y + 6, k.spot[0], k.spot[1]); zig(c, k.spot[0], k.spot[1], k.spot[0] + rr(-60, 60), W.y + rr(50, 120)); } }
-        k.bits.draw(c); wake(c, ctl, lin(T, 3.45, 3.85), P.halo[3], ['#9af4ea', '#ffffff']);
-        c.imageSmoothingEnabled = sm; say(c, k, '"How sweet. You thought that was me."', '#b8f0dc', 17, 0.95, 3.5); c.restore();
+        k.bits.draw(c); wake(c, ctl, lin(T, 3.16, 3.45), P.halo[3], ['#9af4ea', '#ffffff']);
+        c.imageSmoothingEnabled = sm; say(c, k, '"How sweet. You thought that was me."', '#b8f0dc', 17, 0.95, 3.15); c.restore();
       },
     };
     // where the mother has it between her teeth: [x, y, turn, and the same at the moment it tore] on the board; and the elder

@@ -1157,6 +1157,9 @@ The Evil Eye line moves again: it was often stuck on an old picture while it flo
 ## v0.9.108
 Booster packs name themselves in two lines, as large as the names on the cards. Archers no longer show a second, painted arrow beside the bow as they shoot; the real one has a dark edge, so it can be seen on snow, and leaves when the string is let go. The same for the gyrocopter's bolts and the blimp's bombs. A curse or a blessing from the road now touches only the next battle of that run, and is not used up in the sandbox. Thrown rocks that miss come down, knock a hole in the ground, break to pieces and vanish. Opening a pack is quicker, its cut is heard when it is seen, and the lettering on the pack no longer changes size as it opens.
 
+## v0.9.109
+The final bosses' win screens end with the crush: no more close-up afterwards; Vexhara tears the board out, lifts it and rams it into the lava. The giants' hands are simpler and look the same from every side. All four final bosses are about equally hard now. The Shapeshifter bonus needs two of them; each one alone is as strong as before. The Shambling Mound feeds on lightning less with every bolt, then it is overcharged and gets hurt. The Planetar strikes harder, mends less, and its greatsword cuts through every foe before it. Magic packs show a larger circle, and the box behind a pack's name is see-through; elite packs are laid out like the standard ones. The Buy button no longer touches the box of your cards. A cause of short freezes in fights is gone: card frames and icons were made ahead in the middle of a battle.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

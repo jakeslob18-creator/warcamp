@@ -263,7 +263,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
 
   return {
     noEvolve: true, mark, onBack() { if (phase === 'fight' && !res) paused = true; }, // (back from the main menu: the fight waits, paused)
-    loading: 'The armies take the field', ready() { return (figs ? figs() : []).concat((c) => { this.draw(c, G.time); }).concat(ORC && ORC.ready ? ORC.ready() : []).concat(G.Eight && G.Eight.load ? G.Eight.load(1200) : []); }, // (all that is made as it is first drawn, and the first pictures of both armies, while the screen is still black: js/ui.js making())
+    loading: 'The armies take the field', ready() { return (figs ? figs() : []).concat((c) => { this.draw(c, G.time); }).concat(ORC && ORC.ready ? ORC.ready() : []).concat(B.ahead || []).concat(G.Eight && G.Eight.load ? G.Eight.load(1200) : []); }, // (all that is made as it is first drawn, and the first pictures of both armies, while the screen is still black: js/ui.js making())
     update(dt) {
       if (phase === 'deploy') { if (TURN.length && !TURN.told) { TURN.told = true; G.Traitor.reveal(TURN); } B.update(dt); return; }
       if (!paused || res) { if (speed < 1) B.update(Math.min(dt, 1 / 30) * speed); else for (let i = 0; i < speed; i++) B.update(Math.min(dt, 1 / 30)); } // ½× runs one slowed step; paused: nothing moves
@@ -1098,7 +1098,7 @@ G.ShopScene = (opts = {}) => {
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----
       const small = cw < 74, plateY = (yy) => yy + ch + 4;
       const plate = (x, yy, price, on, buyFn, pickFn) => {
-        if (on) { const bw = cw + Math.max(0, Math.min(26, L.gap - 6)), bx = Math.round(x + cw / 2 - bw / 2); /* (wider than the card, into the gaps beside it, so its words can be large) */ G.button(c, `Buy $${price}`, bx, plateY(yy) - 1, bw, 26, '#3d8b4a', buyFn, { disabled: s.money < price, size: small ? 16 : 18 }); if (s.money < price) G.hit(bx, plateY(yy) - 1, bw, 26, { click: () => deny('Not enough gold', 'broke') }); }
+        if (on) { const bw = cw + Math.max(0, Math.min(26, L.gap - 6)), bx = Math.round(x + cw / 2 - bw / 2), by = plateY(yy) - (yy === L.y2 ? 6 : 3); /* (wider than the card, into the gaps beside it, so its words can be large; close under the lifted thing, clear of the box of your cards below) */ G.button(c, `Buy $${price}`, bx, by, bw, 25, '#3d8b4a', buyFn, { disabled: s.money < price, size: small ? 16 : 18 }); if (s.money < price) G.hit(bx, by, bw, 25, { click: () => deny('Not enough gold', 'broke') }); }
         else { ART.priceTag(c, x, plateY(yy), cw, price, s.money >= price, yy + ch); G.hit(x, plateY(yy), cw, 24, { click: pickFn }); }
       };
       // a label laid over an item tile's top: inside its frame's opening, narrowed (and its type shrunk) to fit, never over the border

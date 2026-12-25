@@ -100,12 +100,13 @@
     goblin_minion: { hp: 24, atk: 5, armor: 10 }, // the King's and Chieftain's summons
     // v0.9.9: druids were too strong (top of their rarity in 1v1s). Their beast forms are a little weaker than the real animal
     // (the Brown Bear is 50 hp, 7.4 attack, 15 armor, 1.2s swings after the solo bonus), and turning heals 35% of the form's
-    // health instead of 50% (the Shapeshifter bonus adds only +10% / +20% for druids)
+    // health instead of 50% (v0.9.109: the Shapeshifter bonus needs two of them now; what a single one had from it is its own: every one of them turns 15% sooner, and a druid heals 45%)
     druid_bear: { hp: 48, atk: 7, armor: 14, aspd: 1.25 },
     druid_stag: { hp: 76, atk: 10.5, armor: 14 }, // no plain stag unit: about 5% off its old numbers
   };
   G.BALANCE = B;
-  for (const id of ['human_druid', 'elf_druid']) { const d = G.UNITS[id]; if (d && d.transform) d.transform = Object.assign({}, d.transform, { heal: 0.35 }); } // was 50%
+  for (const id of ['human_druid', 'elf_druid']) { const d = G.UNITS[id]; if (d && d.transform) d.transform = Object.assign({}, d.transform, { heal: 0.45, at: 0.5 }); } // (at 35% of its health, healing 50%, once)
+  if (G.UNITS.werewolf) G.UNITS.werewolf.transform = Object.assign({}, G.UNITS.werewolf.transform, { at: 0.65 }); // (was half)
   for (const id in B) { const d = G.UNITS[id]; if (d) Object.assign(d, B[id]); }
   // ===== BALANCE-LEAD cross-tier pass =====
   // v0.9.17: a T3 card should almost always beat a T1 card of the next rarity up. These tier curves trim the T1s that
@@ -398,12 +399,15 @@
   G.UNITS.ogre.tierMul = [0.71, 1.28, 2.14]; // (Giants' own +20% health: 77% at Tier 1)
   // ===== v0.9.82: whoever heals others with its ability is worth two and should lose a little more than it wins one against one (about 40 to 45% inside its rarity;
   // traits/healers.js; user, 23 Dec). What they heal is as it was, only their own health and attack came down; the Deva heals others more (30 -> 40%, T3 18 -> 30%) and itself less (half) =====
-  { const TM = { deva: [0.85, 1.45, 2.55], goblin_shamans: [1, 1.34, 1.7], plague_bearer: [1, 1.66, 2.36], human_druid: [0.733, 1.2, 1.62], goblin_chieftain: [1.03, 1.43, 2.04], planetar: [1, 1.8, 2.5] }; for (const id in TM) if (G.UNITS[id]) G.UNITS[id].tierMul = TM[id]; }
+  { const TM = { deva: [0.85, 1.45, 2.55], goblin_shamans: [1, 1.34, 1.7], plague_bearer: [1, 1.66, 2.36], human_druid: [0.733, 1.2, 1.62], goblin_chieftain: [1.03, 1.43, 2.04], planetar: [1, 1.74, 2.36] }; for (const id in TM) if (G.UNITS[id]) G.UNITS[id].tierMul = TM[id]; }
+  // the Planetar strikes harder and mends less (js/units/celestial.js G.PLANETAR, sweepAs): was hp 369, atk 12.8, armor 35, smite x2.4, heals 12 / 12 / 20%
+  if (G.UNITS.planetar) Object.assign(G.UNITS.planetar, { hp: 325, atk: 21, armor: 30 });
   // ===== v0.9.81: every money unit takes one more of the team (user, 23 Dec); what an enemy army pays for one stays =====
   for (const id in G.UNITS) { const d = G.UNITS[id]; if (d.econ && !d.enemyOnly) { d.armyCost = d.armyCost || d.cost; d.cost += 1; } }
   // ===== v0.9.81: the final bosses hit a quarter harder, in both forms (everything they do goes by their attack; user, 23 Dec) =====
   G.FINAL_DMG = 1.25; for (const id of ['miasmar', 'miasmar_unmasked', 'vharzul', 'vharzul_reforged', 'chain_queen', 'chain_queen2', 'omvara', 'omvara_unbound']) if (G.UNITS[id]) G.UNITS[id].atk = Math.round(G.UNITS[id].atk * G.FINAL_DMG * 10) / 10;
-  G.FINAL2_HP = 1.15; for (const id of ['miasmar_unmasked', 'vharzul_reforged', 'chain_queen2', 'omvara_unbound']) if (G.UNITS[id]) G.UNITS[id].hp = Math.round(G.UNITS[id].hp * G.FINAL2_HP); // (v0.9.107, user: about 15% more health in their second form)
+  // (the final bosses' second form: v0.9.107, user: about 15% more health; v0.9.109, user: every one of them beaten in about 45 of 100 tries. [health, attack])
+  G.FINAL2 = { miasmar_unmasked: [1.15, 1], vharzul_reforged: [1.15, 1], chain_queen2: [1.2, 1], omvara_unbound: [1.28, 1.1] }; for (const id in G.FINAL2) if (G.UNITS[id]) { G.UNITS[id].hp = Math.round(G.UNITS[id].hp * G.FINAL2[id][0]); G.UNITS[id].atk *= G.FINAL2[id][1]; }
   // ===== v0.9.91: Tier 3 skeletons, warriors and archers, no longer stand out among the Tier 3 commons (user, 24 Dec: traits/commons.js, the same teams with one card swapped: 64 and 70% won,
   // 77 and 81% with another Undead beside them; the commons' average 57) =====
   G.UNITS.skeletons.tierMul = [1, 1.55, 2.1]; G.UNITS.skeleton_archers.tierMul = [1, 1.459, 1.75];

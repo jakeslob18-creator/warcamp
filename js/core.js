@@ -265,11 +265,15 @@ G.makeIcons = () => {
   G.gemIcon = {}; for (const r of G.RARITIES) G.lazy(G.gemIcon, r.id, () => G.Art.icon('gem', r.color));
   setTimeout(() => G.prewarmIcons(), 2500); // (by then the title is up and every wrapper above has added its own)
 };
+// Work done ahead in idle moments (card frames, icons) is never done while a battle stands or is fought: one piece of it can take longer than a frame lasts, and "idle" only says that this very moment is free.
+// G.quietly(fn): fn in the next idle moment outside a battle; it is asked for again every second or so till then
+G.busy = () => !!(G.scene && G.scene.loading) || !!G.fade;
+G.quietly = (fn, timeout) => { const go = () => { if (G.busy()) { setTimeout(go, 1200); return; } if (window.requestIdleCallback) requestIdleCallback((dl) => (G.busy() ? go() : fn(dl)), { timeout }); else setTimeout(() => (G.busy() ? go() : fn({ timeRemaining: () => 8 })), 80); }; go(); };
 // after launch, the icons nothing has asked for yet are made a few at a time in idle moments, so the first map or shop
 // doesn't stop to make them
 G.prewarmIcons = () => {
   const todo = []; for (const o of [G.icons, G.gemIcon]) for (const k of Object.keys(o || {})) { const d = Object.getOwnPropertyDescriptor(o, k); if (d && d.get) todo.push([o, k]); }
-  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(() => fn({ timeRemaining: () => 8 }), 80));
+  const idle = (fn) => G.quietly(fn, 500);
   const step = (dl) => { const t0 = performance.now(); while (todo.length && (dl.timeRemaining() > 3 || (dl.didTimeout && performance.now() - t0 < 4))) { const [o, k] = todo.shift(), d = Object.getOwnPropertyDescriptor(o, k); if (d && d.get) void o[k]; } if (todo.length) idle(step); }; // (a busy screen that never idles still gets 4 ms per wait)
   if (todo.length) idle(step);
 };

@@ -96,7 +96,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
   //   col: { husk, a, b, core, ring, tint }   the husk's tint and the rising column's colours (hex strings)
   //   riseFx(api, f, dt)         (optional) particles while he rises
   //   cine: { art, box(ctl, W), start(cin, ctl, B), update(cin, dt, ctl, B), draw(c, cin, ctl, B, t) }   (js/winscenes.js has all four)
-  //     art: { name: () => a picture }: the hands, the giant..., painted while the screen is black before the fight (ctl.pic(name) asks for one)
+  //     art: { name: () => a picture }: the hands, the claws..., painted while the screen is black before the fight (ctl.pic(name) asks for one)
   //     W: the box as a board that can be stamped on and torn (js/winbreak.js); box(ctl, W): what is to be painted for a box of this size, a little a
   //     frame, while the false victory stands there. cin = { t, x, y, w, h, coins }; draw paints the whole screen layer over the battle (the box is
   //     no longer drawn by the scene while the cinematic runs)

@@ -146,7 +146,7 @@ G.Battle = function (cfg) {
     if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul = 4; }
     if (c === 'mage' && v.mage) { u.ap = 1 + v.mage; u.mana = u.manaMax * (lv.mage >= 2 ? 0.5 : 0.3); }
     if (c === 'summoner' && lv.summoner >= 2) u.mana = Math.max(u.mana, u.manaMax * 0.3);
-    if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; u.shiftHeal = (lv.shapeshifter >= 2 ? 0.5 : 0.25) * (u.def.druid ? 0.4 : 1); } // druids: +10% / +20%
+    if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; u.shiftHeal = (lv.shapeshifter >= 2 ? 0.4 : 0.25) * (u.def.druid ? 0.4 : 1); } // druids: +10% / +16%
     if (c === 'support' && v.support) { u.supportAura = v.support; u.supportArmor = lv.support >= 2 ? 5 : 0; }
     if (u.apMul2) u.ap *= u.apMul2;
     if (u.team === 0 && REL.size && G.SR) G.SR.unit(u, REL); // the species relics (js/relics.js)
@@ -279,6 +279,7 @@ G.Battle = function (cfg) {
   }
   if (G.PLANT_FIRE == null) G.PLANT_FIRE = 0.25;
   G.RESIST_FADE = G.RESIST_FADE || { from: 25, over: 90, max: 0.6 }; // tunable
+  G.ABSORB = G.ABSORB || { heal: 0.6, hurt: 0.5, full: 1.1 }; // (js/battle.js damage(): heal, hurt: shares of a blow; full: how much of it, in its own healths, turns the one wholly into the other)
   function clearStatus(u) { u.status = {}; u.burn = 0; u.burnDps = 0; }
   function applyStatus(u, type, dur, power, src) {
     if (!u || !u.alive || u.gone) return;
@@ -346,8 +347,12 @@ G.Battle = function (cfg) {
     if (src && src.vsBurn && t.burn > 0) eff *= 1 + src.vsBurn;
     if (t.status.frozen > 0) eff *= 1.5; // frozen solid: frail, every blow hits half again as hard
     if (o.crit) eff *= o.crit;
-    if (type && t.def.absorb === type) { const h0 = t.hp; healQ(t, eff * 0.6, t); if (t.hp > h0) FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, '+' + Math.max(1, Math.round(t.hp - h0)), '#7dffa0', 1); FX.sparkle(t.x, t.y - t.spr.h * 0.5, '#cfe4ff', 5); return 0; } // (what would burn it feeds it: the Shambling Mound and lightning)
-    if (type) { const rs = resistOf(t, type); eff *= 1 - rs;
+    // what would burn it feeds it (the Shambling Mound and lightning): 60% of it as health, less with every bolt (and, like all immunities, as the fight drags on). After about 60% of its own health of it, it is full;
+    // from then on it hurts, more and more, up to half of what it would do to anyone else
+    let fed = false; if (type && t.def.absorb === type) { const A = G.ABSORB, k = B.time > G.RESIST_FADE.from ? Math.min(G.RESIST_FADE.max, (B.time - G.RESIST_FADE.from) / G.RESIST_FADE.over) : 0, w = Math.min(1, (t._fed || 0) / A.full + k), f = A.heal - (A.heal + A.hurt) * w; t._fed = (t._fed || 0) + eff / Math.max(1, t.maxhp);
+      if (f <= 0) { fed = true; eff *= -f; if (!t._full) { t._full = true; FX.text(t.x, t.y - (t.alt || 0) - (t.z || 0) - t.spr.h - 14, 'OVERCHARGED', '#cfe4ff', 0.9); } if (eff <= 0) return 0; }
+      else { const h0 = t.hp; healQ(t, eff * f, t); if (t.hp > h0) FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, '+' + Math.max(1, Math.round(t.hp - h0)), '#7dffa0', 1); FX.sparkle(t.x, t.y - t.spr.h * 0.5, '#cfe4ff', 5); return 0; } }
+    if (type && !fed) { const rs = resistOf(t, type); eff *= 1 - rs;
       if (rs >= 1) { // fully immune to this damage type: a muted IMMUNE instead of a number (at most twice a second per unit)
         if (!(t._immT > B.time)) { t._immT = B.time + 0.5; B.texts.push({ x: t.x, y: t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.5 - 6, s: 'IMMUNE', c: '#7a7484', sz: 1, t: 0.9, vy: -22 }); }
         return 0; } }
@@ -477,7 +482,7 @@ G.Battle = function (cfg) {
     u.ls = Math.max(u.ls, d2.lifesteal || 0); u.regen = Math.max(u.regen, d2.regen || 0);
     if (d2.foot) u.foot = d2.foot; if (d2.hover != null) { u.hover = !!d2.hover; }
     if (d2.revive) u.revives = d2.revive.slice();
-    u.hp = Math.min(u.maxhp, Math.max(0, u.hp) + (o.heal || 0) * u.maxhp); if (u.hp <= 0) u.hp = 1;
+    { const full = Math.max(0, u.hp) + (o.heal || 0) * u.maxhp; if (u.shiftHeal && full > u.maxhp) u.maxhp = Math.min(full, u.maxhp * (1 + u.shiftHeal)); /* (the Shapeshifter bonus heals past full health, by no more than its own share: a werewolf is whole again without it) */ u.hp = Math.min(u.maxhp, full); } if (u.hp <= 0) u.hp = 1;
     clearStatus(u); u.stun = 0; u.channel = null; u.pend = null; u.wounds.length = 0;
     if (d2.fromMount) S.play('thud'); // a rider thrown from its fallen mount: no magic about it (its 'dismounted' passive plays the fall)
     else { FX.smoke(u.x, u.y - 6); FX.smoke(u.x + 4, u.y - 10); FX.dust(u.x, u.y, 14); FX.ring(u.x, u.y, 26, '#ffd060');
@@ -1115,6 +1120,7 @@ G.Battle = function (cfg) {
     const m = FLT.kinds[diveKind(u)].mix.slice(); let small = 0, near = 0; for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !flying(v) && !(v.invis > 0) && dist(u, v) < u.range + u.rad + v.rad + 22) { near++; if (v.rad < u.rad * 0.62) small++; }
     if (u.stalk > 0 && u.def.overhead) return R() < 0.6 ? 'hover' : 'land'; // (come up behind its mark: down on it there and then, before it can turn round)
     if (u.big && small >= 3 && m[2]) m[2] += 0.5; // a crowd round it: down among them to sweep
+    if (u.def.sweepAs && near >= u.def.sweepAs.min) m[1] += 0.7; // (or hanging low before them, for one whose blade goes through them all)
     if (u.hp < u.maxhp * 0.3) { m[0] += 0.35; m[2] *= 0.3; } // badly hurt: it keeps moving
     if (rngd(t) && near < 2) { m[0] *= 0.6; m[1] += 0.2; } else if (t.big || t.heavy) m[0] += 0.15; // an archer alone can be mauled at leisure; a brute is best struck in passing
     let r = R() * (m[0] + m[1] + m[2]); return (r -= m[0]) < 0 ? 'pass' : (r -= m[1]) < 0 ? 'hover' : 'land';
@@ -1351,7 +1357,8 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
   function sweepKind(u) {
     if (u._swD === u.def) return u._swK; u._swD = u.def; const d = u.def, w = String(d.weapon || ''), sp = String(d.sprite || '');
     let k = null;
-    if (d.noSweep || d.holeFight || d.rogue || d.passive === 'black_orc' || (d.count || 1) > 1 || !(u.big || u.heavy || (u.wrad || u.rad) >= 8 * G.SCALE)) k = null; // (the black orc already cleaves; swarms and rogues don't)
+    if (d.sweepAs) k = d.sweep;
+    else if (d.noSweep || d.holeFight || d.rogue || d.passive === 'black_orc' || (d.count || 1) > 1 || !(u.big || u.heavy || (u.wrad || u.rad) >= 8 * G.SCALE)) k = null; // (the black orc already cleaves; swarms and rogues don't)
     else if (d.sweep || SW_ID[d.id]) k = d.sweep || SW_ID[d.id]; // (a def can name its own: the Solar's greatsword slashes, the storm-centaur whips its tail)
     else if (SW_TAIL.test(sp)) k = 'tail';
     else if (SW_POLE.test(w)) k = 'spin';
@@ -1372,24 +1379,25 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       out.push(v); }
     return out;
   }
+  const swAs = (u) => u.def.sweepAs || G.SWEEP; // (a def's own terms for it, js/units/celestial.js planetar: { dmg, slow, min, any: foes of every size count })
   const swSmall = (u, v) => !v.big && (v.wrad || v.rad) <= (u.wrad || u.rad) * G.SWEEP.smaller;
   // at the moment of a melee swing: mobbed? then sweep (or throw one of them into the rest). Returns true if it took over.
   function sweepTry(u, t, aspd) {
-    if (G.SWEEP.off || rngd(u) || (u.alt >= 6 && !(u.sw && u.sw.k === 'hover')) || u.charm || (u.sw && u.sw.k === 'pass')) return false; const k = sweepKind(u); if (!k) return false;
-    const vs = sweepVictims(u, k), small = vs.filter((v) => swSmall(u, v)); if (small.length < G.SWEEP.min) return false;
+    if (G.SWEEP.off || rngd(u) || (u.alt >= 6 && !(u.sw && (u.def.sweepAs || u.sw.k === 'hover'))) || u.charm || (u.sw && u.sw.k === 'pass' && !u.def.sweepAs)) return false; const k = sweepKind(u); if (!k) return false;
+    const Q = swAs(u), vs = sweepVictims(u, k), small = vs.filter((v) => swSmall(u, v)); if ((Q.any ? vs : small).length < Q.min || (Q.any && !vs.includes(t))) return false;
     const p = u.pend; if (!p) return false;
     // worth it? Weigh what the sweep would take off the crowd (slower, so per second) against one full blow on the target.
     // Spreading damage that kills nothing is worse than felling them one at a time, so kills count extra
     const arm = (v) => 1 - G.armorPct(v.armor + buff(v, 'armor')) / 100;
     const worth = (v, d) => { const e = d * arm(v); return Math.min(v.hp, e) + (e >= v.hp ? p.dmg * 0.6 : 0); };
-    let sw = 0; for (const v of vs) sw += worth(v, p.dmg * G.SWEEP.dmg);
-    if (sw / G.SWEEP.slow < worth(t, p.dmg) * 1.15) return false;
+    let sw = 0; for (const v of vs) sw += worth(v, p.dmg * Q.dmg);
+    if (sw / Q.slow < worth(t, p.dmg) * 1.15) return false;
     // a grabber can pluck the nearest small one and hurl it into the thickest part of the crowd
-    if (R() < G.SWEEP.throwP) { const v = small.filter((w) => canGrab(u, w)).sort((a, b) => dist(u, a) - dist(u, b))[0];
+    if (!Q.any && R() < G.SWEEP.throwP) { const v = small.filter((w) => canGrab(u, w)).sort((a, b) => dist(u, a) - dist(u, b))[0];
       if (v) { let best = null, bn = 1; for (const w of enemiesOf(u)) { if (w === v || !w.alive || flying(w)) continue; const n = enemiesOf(u).filter((q) => q !== v && q.alive && !flying(q) && Math.hypot(q.x - w.x, q.y - w.y) < 22).length; if (n > bn) { bn = n; best = w; } }
         if (best) { const near = enemiesOf(u).filter((q) => q !== v && q.alive && !flying(q) && Math.hypot(q.x - best.x, q.y - best.y) < 22), cx = near.reduce((a, q) => a + q.x, 0) / near.length, cy = near.reduce((a, q) => a + q.y, 0) / near.length;
           p.sweep = 'throw'; p.tgt = v; p.at = { x: cx, y: cy }; p.t = 0.08; u.atkT = aspd * G.SWEEP.slow; return true; } } }
-    p.sweep = k; p.knock = k === 'slam' ? 45 : k === 'tail' ? 40 : 28; u.atkT = aspd * G.SWEEP.slow; u.swingKind = 'sweep'; const look = (p.aoe = G.AOE.look[u.def.id] || u.def.aoeLook || G.AOE.of[k]);
+    p.sweep = k; p.knock = k === 'slam' ? 45 : k === 'tail' ? 40 : 28; u.atkT = aspd * Q.slow; u.swingKind = 'sweep'; const look = (p.aoe = G.AOE.look[u.def.id] || u.def.aoeLook || G.AOE.of[k]);
     if (k === 'spin') { p.t = 0.17; u.spinFor = 0.3; u.spinRate = 21; u.spinTrail = 1; aoe(u, look, p.t, 0.17); } // a full turn: the polearm sweeps round
     else if (k === 'tail' && look !== 'tail') { p.t = 0.2; aoe(u, look, p.t); } // (its reach and its force are a tail's, its body has none)
     else if (k === 'tail') { p.aoe = null; p.t = u.spr.live ? 0.2 : 0.25; u.tailWhip = 0.52; u.swing = 0; } // coil, then a half turn away so the tail lashes round in front, and back (js/motion.js)
@@ -1402,7 +1410,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     const k = p.sweep;
     if (k === 'throw') { const v = p.tgt; if (v.alive && reachDist(u, v) < u.range + u.rad + v.rad + 10 && canGrab(u, v)) { startGrab(u, v, p); if (u.grab) { u.grab.swarm = p.at; u.grab.hold = 0.08; u.grab.spike = false; } return true; } return false; }
     const vs = sweepVictims(u, k), h = u.spr.h, look = p.aoe || k; if (p.aoe) aoeLand(u, p.aoe); B.sweeps = (B.sweeps || 0) + 1; B.sweepHits = (B.sweepHits || 0) + vs.length; // (tallies, for tuning)
-    for (const v of vs) { const eff = damage(u, v, p.dmg * G.SWEEP.dmg, { crit: p.crit, knock: swSmall(u, v) ? p.knock : 0, type: u.def.dmgType });
+    for (const v of vs) { const eff = damage(u, v, p.dmg * swAs(u).dmg, { crit: p.crit, knock: swSmall(u, v) ? p.knock : 0, type: u.def.dmgType });
       if (v === p.tgt) onBasicHit(u, v, eff); // (only the main target gets the on-hit effects and statuses: the sweep is a plain blow)
       if (k === 'slam' && v.alive && swSmall(u, v)) stunU(v, 0.3); }
     const [ax, ay, th] = landAt(u, u.rad * 0.6 + u.range * 0.5);

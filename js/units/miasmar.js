@@ -214,7 +214,7 @@
   function scene(getB, s, restart) {
     addFlavor();
     return G.FinalBoss.controller(getB, s, restart, {
-      phaseKey: 'plaguePhase', p1Key: 'plagueP1', revive: (B) => revive(B), sprite2: 'miasmar2', riseAt: 3.9, spawnAt: 2.2, cine: G.WinScenes.miasmar, fallen: (B, s2) => { s2.plagueDead = dead(B); },
+      phaseKey: 'plaguePhase', p1Key: 'plagueP1', revive: (B) => revive(B), sprite2: 'miasmar2', riseAt: 3.1, spawnAt: 2.2, cine: G.WinScenes.miasmar, fallen: (B, s2) => { s2.plagueDead = dead(B); },
       col: { husk: '#2c2c1e', a: '#9ac02a', b: '#6a3a6a', core: '#f8ffe0', ring: ICHOR, tint: ICHOR },
       riseFx: (api, f, dt) => { if (Math.random() < dt * 40) motes(api, f.x + (Math.random() - 0.5) * 50, f.y + (Math.random() - 0.5) * 10, 2, 1, Math.random() < 0.5 ? FLY : ICHOR, 34); },
     });
