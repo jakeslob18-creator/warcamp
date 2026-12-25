@@ -8,26 +8,26 @@
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   // numbers. burst: the fire he turns in (x his attack, how far); wave: what the fire of his flight does to each it passes (x attack), burn: a second, x attack;
   // half: how far to either side of his way it reaches; crash: the landing (x attack, how far)
-  const N = { burst: [0.8, 34], wave: [1.7, 1.8, 1.7], burn: 0.12, half: [21, 26, 28], crash: [1, 30], first: 0.65, cough: [1.3, 1.4, 1.5], coughR: 40 };
+  const N = { burst: [1.4, 46], wave: [2.5, 3, 2.6], burn: 0.18, strip: 0.35, half: [31, 37, 37], crash: [1.6, 44], first: 0.65, cough: [1.7, 1.8, 1.9], coughR: 52 };
   const WIND = 0.62, SETTLE = 0.6; // (seconds: he gathers himself before he leaves the ground; he gets up again after he has come down)
 
   G.UNITS.dragon_hermit = { id: 'dragon_hermit', name: 'Dragon Hermit', cardName: 'Dragon Hermit', tierNames: ['Dragon Hermit', 'Hermit of the Peak', 'Hermit of the First Fire'], race: 'Dragonkind', cls: 'shapeshifter', rarity: 'epic', count: 1,
-    hp: 74, atk: 8, armor: 10, tierMul: [1, 1.6, 2.6], range: 17, speed: 25, aspd: 1.3, cost: 5, sprite: 'hermit', weapon: 'staff', body: 'biped', rad: 5, foot: [2, 'claw'], poise: 16,
+    hp: 74, atk: 8, armor: 10, tierMul: [1, 1.6, 2.6], range: 17, speed: 25, aspd: 1.3, blow: [0.2, 0.3], cost: 5, sprite: 'hermit', weapon: 'staff', body: 'biped', rad: 5, foot: [2, 'claw'], poise: 16,
     resist: { fire: 0.5 }, transform: { at: 0.6, into: 'hermit_dragon', heal: 1 }, biomes: ['volcano', 'forest', 'tundra', 'magma', 'caves'],
-    ability: { id: 'hermit_cough', mana: 45, name: 'Smoldering Cough', desc: 'Coughs embers over the enemies before him: 1.3× damage, and they burn. At 60% of his health he becomes what he really is, an ancient dragonkin with full health, in a burst of fire.', up: ['T2: The embers do 1.4× damage and burn longer.', 'T3: 1.5× damage, and they set the ground alight.'] } };
+    ability: { id: 'hermit_cough', mana: 45, name: 'Smoldering Cough', desc: 'Coughs embers over the enemies before him: 1.7× damage, and they burn. At 60% of his health he becomes what he really is, an ancient dragonkin with full health, in a burst of fire.', up: ['T2: The embers do 1.8× damage and burn longer.', 'T3: 1.9× damage, and they set the ground alight.'] } };
   G.UNITS.hermit_dragon = { id: 'hermit_dragon', name: 'Dragon Hermit', cardName: 'Dragon Hermit', tierNames: ['Ancient Dragonkin', 'Elder Dragonkin', 'First of the Dragonkin'], race: 'Dragonkind', cls: 'shapeshifter', rarity: 'epic', count: 1,
-    hp: 205, atk: 18, armor: 22, tierMul: [1, 1.66, 2.75], range: 22, speed: 21, aspd: 1.65, cost: 5, sprite: 'hermit_dk', weapon: 'club', body: 'biped', rad: 15, big: true, heavy: true, hidden: true, foot: [6, 'claw'], poise: 60, sweep: 'slam',
+    hp: 188, atk: 14, armor: 22, tierMul: [1, 1.61, 2.52], range: 22, speed: 21, aspd: 1.65, blow: [0.2, 0.32], cost: 5, sprite: 'hermit_dk', weapon: 'club', body: 'biped', rad: 15, big: true, heavy: true, hidden: true, foot: [6, 'claw'], poise: 60, sweep: 'slam',
     resist: { fire: 1 }, passive: 'hermit_dragon', liftProps: true,
-    ability: { id: 'last_flight', mana: 80, name: 'Last Flight', desc: 'His ragged wings carry him once more: he flies over the thickest crowd with fire pouring down, 1.7× damage to everyone below, who burn for 3s, and lands with a crash for 1×.', up: ['T2: A wider wave for 1.8×. The ground he flew over goes on burning.', 'T3: Turns in the air and flies a second pass, 1.7× each.'] } };
+    ability: { id: 'last_flight', mana: 80, name: 'Last Flight', desc: 'His ragged wings carry him once more: he flies over the thickest crowd with fire pouring down, 2.5× damage to everyone below, who burn for 3s, and lands with a crash for 1.6×.', up: ['T2: A wider wave for 3×. The ground he flew over goes on burning.', 'T3: Turns in the air and flies a second pass, 2.6× each.'] } };
 
   const here = (v) => v && v.alive && !v.gone && !v.held && !v.swallowed, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ez = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 
   // ---------- the old man: Smoldering Cough ----------
   AB.hermit_cough = (api, u, t, tier) => {
     const T = tier - 1, es = api.enemies(u).filter((v) => here(v) && !(v.invis > 0)), v0 = here(t) ? t : api.nearest(u, es); if (!v0) return; api.faceTo(u, v0.x); const a = Math.atan2(v0.y - u.y, v0.x - u.x), R1 = N.coughR + T * 5, x0 = u.x + u.face * 3, B = api.B;
-    api.S.play('sizzle'); api.S.play('whoosh', { pitch: 4, vol: 0.5 }); for (let i = 0; i < 9 + T * 3; i++) api.FX.flame(x0, u.y, 15, a + (api.R() - 0.5) * 0.9, R1 * (0.6 + api.R() * 0.4));
+    api.S.play('sizzle'); api.S.play('whoosh', { pitch: 4, vol: 0.5 }); api.aoe(u, 'cough', 0.05, 0.55); for (let i = 0; i < 9 + T * 3; i++) api.FX.flame(x0, u.y, 15, a + (api.R() - 0.5) * 0.9, R1 * (0.6 + api.R() * 0.4));
     if (B.parts && B.parts.length < 1300) for (let i = 0; i < 6; i++) B.parts.push({ k: 'p', x: x0, y: u.y, z: 16, vx: Math.cos(a) * (14 + i * 5), vy: Math.sin(a) * 10, vz: 10 + (i % 3) * 7, life: 0.7 + (i % 3) * 0.15, c: ['#6a625c', '#8c847c', '#4c4642'][i % 3], s: 2, g: -10, fade: 1 });
-    for (const v of es) { if (api.flying(v)) continue; const d = api.dist(u, v); if (d > R1 + v.rad) continue; const q = Math.atan2(v.y - u.y, v.x - u.x) - a; if (v !== v0 && Math.abs(Math.atan2(Math.sin(q), Math.cos(q))) > 0.62) continue; api.damage(u, v, u.atk * u.ap * N.cough[T], { type: 'fire', fire: true }); if (v.alive) api.status(v, 'burn', tier > 1 ? 4 : 3, u.atk * u.ap * N.burn, u); }
+    for (const v of es) { if (api.flying(v)) continue; const d = api.dist(u, v); if (d > R1 + v.rad) continue; const q = Math.atan2(v.y - u.y, v.x - u.x) - a; if (v !== v0 && Math.abs(Math.atan2(Math.sin(q), Math.cos(q))) > 0.8) continue; api.damage(u, v, u.atk * u.ap * N.cough[T], { type: 'fire', fire: true }); if (v.alive) api.status(v, 'burn', tier > 1 ? 4 : 3, u.atk * u.ap * N.burn, u); }
     api.T.ignite(u.x + Math.cos(a) * R1 * 0.6, u.y + Math.sin(a) * R1 * 0.5, tier > 2 ? 18 : 8, tier > 2 ? 1 : 0.4); };
 
   // ---------- the old dragon: Last Flight ----------
@@ -65,7 +65,7 @@
   // Tier 2: where he flew the ground goes on burning for a while
   function burnOn(api, u, L, half) { if (L.length) (api.B.zonesH || (api.B.zonesH = [])).push({ L, half, t: 3.2, tk: 0, tm: u.team, a: u.atk * u.ap, u }); }
   const zones = (api, dt) => { const B = api.B, Zs = B.zonesH; if (!Zs || !Zs.length || B._zhT === B.time) return; B._zhT = B.time; for (const z of Zs) { z.t -= dt; z.tk -= dt; const [x, y] = z.L[Math.floor(api.R() * z.L.length)]; if (B.parts && B.parts.length < 1200 && api.R() < dt * 40) B.parts.push({ k: 'p', x: x + (api.R() - 0.5) * z.half * 1.5, y: y + (api.R() - 0.5) * z.half * 1.1, z: 1, vx: 0, vy: 0, vz: 18 + api.R() * 16, life: 0.4 + api.R() * 0.2, c: ['#ffd060', '#ff8a24', '#e0481a'][Math.floor(api.R() * 3)], s: 2, g: -14, fade: 1 });
-      if (z.tk <= 0) { z.tk = 0.5; for (const v of api.units) if (v.alive && !v.gone && v.team !== z.tm && !v.held && !api.flying(v) && z.L.some(([x, y]) => Math.hypot(v.x - x, (v.y - y) * 1.2) < z.half * 0.8 + v.rad * 0.5)) api.status(v, 'burn', 1.2, z.a * N.burn, z.u); } } B.zonesH = Zs.filter((z) => z.t > 0); };
+      if (z.tk <= 0) { z.tk = 0.5; for (const v of api.units) if (v.alive && !v.gone && v.team !== z.tm && !v.held && !api.flying(v) && z.L.some(([x, y]) => Math.hypot(v.x - x, (v.y - y) * 1.2) < z.half * 0.8 + v.rad * 0.5)) api.status(v, 'burn', 1.2, z.a * N.strip, z.u); } } B.zonesH = Zs.filter((z) => z.t > 0); };
 
   // the pictures of his flight are painted while he fights on foot and, at the latest, while he gathers himself
   let done = {}; if (G.Mem) G.Mem.add(() => { done = {}; });

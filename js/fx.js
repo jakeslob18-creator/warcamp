@@ -1033,7 +1033,7 @@ G.statusInfo = (u, k, pol) => {
   const prod = (key) => bs.filter((b) => b.k === key && !b.aura).reduce((m, b) => m * b.v, 1), prod2 = (key) => bs.filter((b) => b.k === key && b.aura).reduce((m, b) => m * b.v, 1), sum = (key) => bs.filter((b) => b.k === key).reduce((m, b) => m + b.v, 0);
   const secs = (t) => (t > 0 ? ` (${t.toFixed(1)}s left)` : '');
   const left = (key) => { const ts = bs.filter((b) => b.k === key).map((b) => b.t || 0); return ts.length ? secs(Math.max(...ts)) : ''; };
-  const troll = /troll/.test((u.def && u.def.id) || ''), R = G.STATUS_RULES || {}, plant = u.def && u.def.race === 'Plants', fireRes = Math.max(0, Math.min(1, (u.resist && u.resist.fire) || u.fireRes || 0)) || (plant ? -(G.PLANT_FIRE || 0) : 0);
+  const troll = /troll/.test((u.def && u.def.id) || ''), R = G.STATUS_RULES || {}, plant = u.def && u.def.race === 'Plants', fireRes0 = Math.max(0, Math.min(1, (u.resist && u.resist.fire) || u.fireRes || 0)), fireRes = (fireRes0 >= 1 && G.immuneLeft && G.immuneLeft(u) <= 0 ? 0 : fireRes0) || (plant ? -(G.PLANT_FIRE || 0) : 0);
   const I = {
     'sword1': ['Attack up', `Deals ${pct(prod('atk'))}% more damage${left('atk')}.`],
     'sword-1': ['Attack down', `Deals ${pct(prod('atk'))}% less damage${left('atk')}.`],

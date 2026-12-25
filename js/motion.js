@@ -364,7 +364,7 @@
       else { sk = 1 - smooth((p - S.ps) / (1 - S.ps)); }
       if (S.wob && p > S.ps) O.rot += 0.06 * Math.sin((p - S.ps) / (1 - S.ps) * Math.PI * 3) * rk;
     } else w = m.ant;
-    if ((w > 0 || sk > 0) && !u._own) { // (_own: its pictures carry all of the blow, over feet that stay where they are: the Balor)
+    if ((w > 0 || sk > 0) && !u._own && !u.def.blow) { // (_own: its pictures carry all of the blow, over feet that stay where they are: the Balor; and whoever's def says how long his blow takes)
       const AS = ao ? AST[u.aoe] || S : S, W = AS.W, X = AS.S;
       O.dx += (W[0] * w + X[0] * sk) * tk; O.dy += (W[1] * w + X[1] * sk) * tk; O.rot += (W[2] * w + X[2] * sk) * rk;
       O.sx *= 1 + (W[3] - 1) * w + (X[3] - 1) * sk; O.sy *= 1 + (W[4] - 1) * w + (X[4] - 1) * sk;

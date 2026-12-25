@@ -319,6 +319,7 @@ G.TRAITS = {
   Aberrations:{ name: 'Aberrations', kind: 'species', thresholds: [1, 2, 3], vals: [12, 25, 40], mine: 3, icon: 'question', color: '#c070ff',
     levels: ['Mind rot: Aberration hits drain 12 mana from the target.', 'Mind rot: hits drain 25 mana; Aberrations +20% ability power.', 'Mind rot: hits drain 40 mana; Aberrations +50% ability power; a mind drained empty is stunned for 1.5s.'] },
   Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 4, 6], vals: [0.15, 0.3, 0.35], mine: 3, icon: 'shield', color: '#a8a8b8',
+    about: 'Any unit\'s immunity (poison, fire and so on) holds until it has shrugged off 75% of the unit\'s max HP.',
     levels: ['Plated: Constructs take 15% less damage.', 'Plated: Constructs take 30% less damage and are immune to poison.', 'Plated: Constructs take 35% less damage, are immune to poison and repair 0.7% HP/s.'] },
   Mythic:     { name: 'Mythic', kind: 'species', thresholds: [1], vals: [0.2], icon: 'crown', color: '#ff3d5e',
     levels: ['Mythic might: unaligned Mythics +20% HP and damage.'] },

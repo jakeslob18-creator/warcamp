@@ -278,7 +278,7 @@ G.Battle = function (cfg) {
     let r = (u.resist && u.resist[ty]) || 0;
     if (ty === 'fire' && u.fireRes) r = Math.max(r, u.fireRes);
     if (ty === 'poison' && u.poisonImm) r = 1;
-    r = Math.max(0, Math.min(1, r));
+    r = Math.max(0, Math.min(1, r)); if (r >= 1 && (u._imm || 0) >= G.IMMUNE.share * u.maxhp) return 0; // (its immunity is used up: soak(), below)
     if (ty === 'fire' && r <= 0 && u.def.race === 'Plants') return -G.PLANT_FIRE; // plants burn: fire (and burning) hurts them 25% more
     // no stalemates: as a fight drags on, resistances and immunities wear thin (from 25 s on, down to 40% of themselves by
     // about 80 s), so two armies immune to each other's damage still grind each other down before sudden death
@@ -286,6 +286,18 @@ G.Battle = function (cfg) {
       if (!u._fadeShown && k > 0.15 && r < 0.9) { u._fadeShown = true; FX.text(u.x, u.y - (u.z || 0) - u.spr.h - 14, 'RESIST FADING', '#c8b0ff', 0.9); } }
     return r;
   }
+  // IMMUNITY LASTS ONLY SO LONG (user, 25 Dec): who is proof against a kind of damage shrugs off as much of it as this share of its max health, all its immunities together; from then on it takes such damage in
+  // full. u._imm: how much it has shrugged off. (Long fights wear it thin besides, as every resistance: above)
+  G.IMMUNE = G.IMMUNE || { share: 0.75 };
+  const immuneTo = (u, type) => { const ty = type === 'burn' ? 'fire' : type; return !!(u.resist && u.resist[ty] >= 1) || (ty === 'fire' && u.fireRes >= 1) || (ty === 'poison' && !!u.poisonImm); };
+  // amt that its immunity stops, from src (null: the ground, a trap; its own side's costs it nothing) -> what is more than it could still stop
+  function shrug(u, amt, src) { if (src && src.team === u.team) return 0; const most = G.IMMUNE.share * u.maxhp, was = u._imm || 0; if (was >= most) return amt; u._imm = was + amt; if (u._imm < most) return 0; FX.text(u.x, u.y - (u.alt || 0) - (u.z || 0) - u.spr.h - 14, 'IMMUNITY BROKEN', '#c8b0ff', 1); return u._imm - most; }
+  G.immuneLeft = (u) => Math.max(0, 1 - (u._imm || 0) / (G.IMMUNE.share * u.maxhp)); G.immunities = (u) => ['fire', 'frost', 'lightning', 'poison', 'acid'].filter((k) => immuneTo(u, k) && u.def.absorb !== k); // (js/ui.js liveExtras)
+  // of amt of this kind, what gets through to it
+  const soak = (u, type, amt, src) => { const rs = resistOf(u, type, src), out = amt * (1 - rs); return rs > 0 && immuneTo(u, type) ? out + shrug(u, amt * rs, src) : out; };
+  // poison, acid or fire that finds no hold on it uses its immunity up like the harm it would have done: until when each kind would have lasted (t), in how many doses (n)
+  function shrugStatus(u, type, dur, power, src) { if (type !== 'poison' && type !== 'acid' && type !== 'burn') return; const L = u._immS || (u._immS = {}), q = L[type] || (L[type] = { t: 0, n: 0 }), now = B.time; q.n = q.t > now && type === 'poison' ? Math.min(3, q.n + 1) : 1; const till = now + (dur || 2), more = till - Math.max(now, q.t); if (more <= 0) return; q.t = till;
+    shrug(u, (type === 'burn' ? STATUS.burnFlat + u.maxhp * STATUS.burnPct + (power || 0) : power || 1) * q.n * more, src); }
   if (G.PLANT_FIRE == null) G.PLANT_FIRE = 0.25;
   G.RESIST_FADE = G.RESIST_FADE || { from: 25, over: 90, max: 0.6 }; // tunable
   G.ABSORB = G.ABSORB || { heal: 0.6, hurt: 0.5, full: 1.1 }; // (js/battle.js damage(): heal, hurt: shares of a blow; full: how much of it, in its own healths, turns the one wholly into the other)
@@ -293,7 +305,7 @@ G.Battle = function (cfg) {
   function applyStatus(u, type, dur, power, src) {
     if (!u || !u.alive || u.gone) return;
     type = normType(type);
-    const r = resistOf(u, type, src); if (r >= 1) return;
+    const r = resistOf(u, type, src); if (r >= 1) { shrugStatus(u, type, dur, power, src || CREDIT || ACTOR || null); return; }
     dur = (dur || 2) * (1 - r * 0.5); power = (power || 0) * (1 - r);
     const st = u.status;
     src = src || CREDIT || ACTOR || null;
@@ -361,8 +373,8 @@ G.Battle = function (cfg) {
     let fed = false; if (type && t.def.absorb === type) { const A = G.ABSORB, k = B.time > G.RESIST_FADE.from ? Math.min(G.RESIST_FADE.max, (B.time - G.RESIST_FADE.from) / G.RESIST_FADE.over) : 0, w = Math.min(1, (t._fed || 0) / A.full + k), f = A.heal - (A.heal + A.hurt) * w; t._fed = (t._fed || 0) + eff / Math.max(1, t.maxhp);
       if (f <= 0) { fed = true; eff *= -f; if (!t._full) { t._full = true; FX.text(t.x, t.y - (t.alt || 0) - (t.z || 0) - t.spr.h - 14, 'OVERCHARGED', '#cfe4ff', 0.9); } if (eff <= 0) return 0; }
       else { const h0 = t.hp; healQ(t, eff * f, t); if (t.hp > h0) FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, '+' + Math.max(1, Math.round(t.hp - h0)), '#7dffa0', 1); FX.sparkle(t.x, t.y - t.spr.h * 0.5, '#cfe4ff', 5); return 0; } }
-    if (type && !fed) { const rs = resistOf(t, type, src); eff *= 1 - rs;
-      if (rs >= 1) { // fully immune to this damage type: a muted IMMUNE instead of a number (at most twice a second per unit)
+    if (type && !fed) { const dr = (t.dmgRed ? 1 - t.dmgRed : 1) || 1, had = eff > 0; eff = soak(t, type, eff * dr, src || CREDIT || ACTOR || null) / dr;
+      if (had && eff <= 0) { // its immunity stops all of it: a muted IMMUNE instead of a number (at most twice a second per unit)
         if (!(t._immT > B.time)) { t._immT = B.time + 0.5; B.texts.push({ x: t.x, y: t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.5 - 6, s: 'IMMUNE', c: '#7a7484', sz: 1, t: 0.9, vy: -22 }); }
         return 0; } }
     if (type === 'lightning' && t.alt < 4 && t.z < 3 && !o.noFire) T.ignite(t.x, t.y, 4, 0.45); // a lightning strike sets the grass alight
@@ -1511,15 +1523,15 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     // fire
     if (u.alt < 4 && u.z < 2 && T.fireAt(u.x, u.y)) u.burn = Math.max(u.burn, 2.5);
     if (u.burn > 0) {
-      u.burn -= dt; damageTick(u, (STATUS.burnFlat + u.maxhp * STATUS.burnPct + (u.burnDps || 0)) * dt * (1 - resistOf(u, 'fire', u.burnSrc)), u.burnSrc); if (u.burn <= 0) u.burnDps = 0; // burning: the fiercest damage over time
+      u.burn -= dt; damageTick(u, soak(u, 'fire', (STATUS.burnFlat + u.maxhp * STATUS.burnPct + (u.burnDps || 0)) * dt, u.burnSrc), u.burnSrc); if (u.burn <= 0) u.burnDps = 0; // burning: the fiercest damage over time
       if (R() < dt * 14) FX.fireBit(u.x + (R() - 0.5) * u.rad * 2, u.y - u.alt - R() * u.spr.h, u.z);
       if (u.alt < 4 && R() < dt * 2) T.ignite(u.x, u.y, 3, 0.5);
       if (!u.alive) return;
     }
     // other statuses
     const st = u.status;
-    if (st.poison) { const p = st.poison; p.t -= dt; damageTick(u, p.dps * p.n * dt * (1 - resistOf(u, 'poison', p.src)), p.src); if (R() < dt * 5) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.3 + R() * 0.5), '#7aff5a'); if (p.t <= 0) st.poison = null; if (!u.alive) return; }
-    if (st.acid) { const a = st.acid; a.t -= dt; damageTick(u, a.dps * dt * (1 - resistOf(u, 'acid')), a.src); if (R() < dt * 6) FX.drip(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.2 + R() * 0.6), '#c8ff3a'); if (a.t <= 0) st.acid = null; if (!u.alive) return; }
+    if (st.poison) { const p = st.poison; p.t -= dt; damageTick(u, soak(u, 'poison', p.dps * p.n * dt, p.src), p.src); if (R() < dt * 5) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.3 + R() * 0.5), '#7aff5a'); if (p.t <= 0) st.poison = null; if (!u.alive) return; }
+    if (st.acid) { const a = st.acid; a.t -= dt; damageTick(u, soak(u, 'acid', a.dps * dt, a.src), a.src); if (R() < dt * 6) FX.drip(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.2 + R() * 0.6), '#c8ff3a'); if (a.t <= 0) st.acid = null; if (!u.alive) return; }
     if (st.frost) { st.frost.t -= dt; if (R() < dt * 3) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * R(), '#e8f8ff'); if (st.frost.t <= 0) st.frost = null; }
     if (st.frozen > 0) st.frozen -= dt; if (st.stone > 0 && G.Stone) G.Stone.tick(B.api, u, dt);
     if (st.shock > 0) st.shock -= dt;
@@ -1645,7 +1657,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       if (u.drainDip) u._dipT = G.DRAIN_DIP.linger; // (it lingers low while the drain lands)
       if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
       const late = u.sw && u.aloft ? 1 - u.atkT / aspd : 1, wait = u.sw && u.aloft ? clamp1(late, 1, FLT.catchUp) * FLT.kinds[diveKind(u)].blow : 1; if (u.sw) u.sw.n++; // (atkT runs on below 0 while it wheels round, ready: a blow after a wide turn is worth the wait)
-      u.atkT = aspd * (1 - Math.min(0.5, Math.max(0, late - FLT.catchUp))); /* (what it waited beyond that makes the next one come sooner: no single blow out of nowhere that does three times the harm. User, 25 Dec: a Tier 1 white dragon did over 90, 33 x 2.14 for the swoop x 1.5 on a frozen one) */ u.swing = u._lash && !rngd(u) ? 0.34 : 0.25; if (!u.saddle) faceTo(u, t.x, 1); /* (from the saddle he shoots any way he likes, the horse goes on) */ u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
+      u.atkT = aspd * (1 - Math.min(0.5, Math.max(0, late - FLT.catchUp))); /* (what it waited beyond that makes the next one come sooner: no single blow out of nowhere that does three times the harm. User, 25 Dec: a Tier 1 white dragon did over 90, 33 x 2.14 for the swoop x 1.5 on a frozen one) */ u.swing = u._lash && !rngd(u) ? 0.34 : u.def.blow && !rngd(u) ? u.def.blow[0] + u.def.blow[1] : 0.25; /* (def.blow: [seconds till it lands, seconds of following through]: a fighter whose blows are drawn out: the old Dragon Hermit's staff) */ if (!u.saddle) faceTo(u, t.x, 1); /* (from the saddle he shoots any way he likes, the horse goes on) */ u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
       if (u.manaMax) gainMana(u, 10 * wait);
       const critRoll = (u.critC && R() < u.critC) || u.sure ? 1.8 : null; u.sure = false; // (sure: an Elf who has just dodged)
       const hy = u.def.hybrid;
@@ -1656,7 +1668,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {
         const back = stalking(u) && (behindOf(u, t) || !sneakRoom(u, t)); u.swingKind = 'melee';
-        u.pend = { t: u._lash ? 0.2 : 0.1, tgt: t, dmg: u.atk * wait * (onto ? FLT.kinds[diveKind(t)].meet : 1) * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : u.oneLeft && !u.club ? G.THROW.one : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club, saved: wait > 1.12 };
+        u.pend = { t: u._lash ? 0.2 : u.def.blow ? u.def.blow[0] : 0.1, tgt: t, dmg: u.atk * wait * (onto ? FLT.kinds[diveKind(t)].meet : 1) * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : u.oneLeft && !u.club ? G.THROW.one : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club, saved: wait > 1.12 };
         if (back) { u.invis = 0; u.backBonus = 0; } u.stalk = 0; u.shotMul = 1; // (its first swing ends a stalk, from behind or not)
         if (back || !sweepTry(u, t, aspd)) { S.play(u.heavy ? 'swish' : 'slash'); // mobbed by small foes: a big unit sweeps them instead
           { const ps = G.AOE.pass[u.def.passive] || (u.quake ? ['slam', G.T3.quakeR] : null); if (ps && !flying(t) && enemiesOf(u).some((v) => v !== t && v.alive && !v.gone && !flying(v) && dist(v, t) < ps[1] + v.rad)) { u.pend.aoe = ps[0]; aoe(u, ps[0], u.pend.t); } } // (its blows cleave: with somebody by the target it cuts right across)

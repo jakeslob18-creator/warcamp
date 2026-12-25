@@ -83,7 +83,7 @@ G.liveExtras = (u, B) => {
   const d = u.def, pc = (v) => `${+(v * 100).toFixed(1)}%`, out = [], K = G.SCALE || 1, pre = B && !B.started && !B.over, nb = pre && u.team === 0 && B.boon;
   if (u.critC) out.push(`Critical hits ${pc(u.critC)}`); if (u.backMul > 3) out.push(`Backstab ×${u.backMul}`); if (u.dodge && !d.dodge) out.push(`Dodge ${pc(u.dodge)}`);
   if ((u.ls || 0) > (d.lifesteal || 0) + 0.001) out.push(`Lifesteal ${pc(u.ls)}`); if ((u.regen || 0) > (d.regen || 0) + 0.0001) out.push(`Heals ${pc(u.regen)} HP/s`);
-  if (u.dmgRed) out.push(`Takes ${pc(u.dmgRed)} less damage`); if (u.poisonImm) out.push('Immune to poison'); if (u.stunImm && pre) out.push("Can't be stunned");
+  if (u.dmgRed) out.push(`Takes ${pc(u.dmgRed)} less damage`); { const im = G.immunities ? G.immunities(u) : [], left = im.length ? G.immuneLeft(u) : 0; if (im.length) out.push(left > 0 ? `Immune to ${im.length > 1 ? im.slice(0, -1).join(', ') + ' and ' + im[im.length - 1] : im[0]}${pre ? `, up to ${pc(G.IMMUNE.share)} of its max HP` : `: ${Math.max(1, Math.round(left * 100))}% of it left`}` : `Its immunity to ${im.join(', ')} is broken`); } if (u.stunImm && pre) out.push("Can't be stunned");
   if (Math.abs((u.ap || 1) - 1) > 0.01) out.push(`Ability power +${pc(u.ap - 1)}`); if (pre && u.manaMax && u.mana > 0.5) out.push(`Starts with ${Math.round(100 * Math.min(1, u.mana / u.manaMax))}% mana`);
   if (u.bloodrage) out.push(`+${pc(u.bloodrage)} damage below ${Math.round((u.rageAt || 0.5) * 100)}% HP`); if (u.undeadRise && !u.risen) out.push(`Rises once at ${pc(u.undeadRise)} HP`);
   if (u.burnHit) out.push(`Hits burn for ${u.burnHit}s`); if (u.vsBurn) out.push(`+${pc(u.vsBurn)} damage to the burning`); if (u.manaDrain) out.push(`Hits drain ${u.manaDrain} mana`); if (u.quake) out.push('Blows shake the ground');
@@ -781,7 +781,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.117', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.118', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -794,7 +794,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.117', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.118', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };

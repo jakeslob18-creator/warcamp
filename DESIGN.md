@@ -1184,6 +1184,9 @@ Plague Bearer: his lanterns hang from his fists, at Tier 3 one from each, and cr
 ## v0.9.117
 The second painter (js/easel.js) now also paints card borders and the velvet box round a hand: G.Easel.frames(list, now), one at a time, never in a battle; js/cards.js G.frameMake (there) / G.frameTake (here; paths redrawn from numbers, js/pixframe.js geo), G.warmFrames, G.cardFrames; js/ui.js G.warmPacks(packs) asks for all that opening a shop's packs will show, G.packDims(kind, n) how large its cards lie. The light behind a landing card is painted once. Large units take room: js/battle.js G.GIRTH, girth, separate(dt). Saved-up blows at most x1.6 (FLT catchUp), the rest carried over. Watcher line T2 / T3 eased (js/balance.js).
 
+## v0.9.118
+Immunity to a kind of damage ends once it has shrugged off 75% of the unit's max health (js/battle.js G.IMMUNE, soak, shrug, shrugStatus; u._imm; G.immuneLeft / G.immunities for js/ui.js liveExtras). The old Dragon Hermit fights with his staff: opt-in moves of a folk3 fighter (s.moves), def.blow [seconds to the hit, after it]; numbers retuned. The Caustic Tide swells up already rolling and runs out slowly: X, rise and seen in js/spells_venom.js.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
