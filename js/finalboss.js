@@ -57,7 +57,7 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     list: L, get,
     register(e) { FB.speaks(e); const i = L.findIndex((x) => x.id === e.id); if (i >= 0) L[i] = e; else L.push(e); return e; },
     // he can speak (js/voice.js): say(api, u, which of his lines) at a great blow; whoever he kills himself he may have a word for
-    say(api, u, k) { if (G.Voice && G.Voice.fight) G.Voice.fight.boss(api, u, k); },
+    say(api, u, k) { if (u && u.copy) return; if (G.Voice && G.Voice.fight) G.Voice.fight.boss(api, u, k); },
     speaks(e) { for (const id of [e.unit, e.unit2]) { const d = G.UNITS[id], P = d && G.PASSIVES && G.PASSIVES[d.passive]; if (!P || !e.voice) continue; d.finalVoice = e.voice; if (!P.onKill) P.onKill = (api, u, t) => { if (t && t.def && !t.summoned && (t.big || (G.RAR[t.def.rarity] ? G.RAR[t.def.rarity].idx : 0) >= 2)) FB.say(api, u, 'kill'); }; } }, // (not for every goblin)
     byId(id) { return L.find((x) => x.id === id) || null; },
     // the run's final boss: js/bosswaves.js (RN.finalBoss) picks and saves it; the same pick here if that isn't loaded

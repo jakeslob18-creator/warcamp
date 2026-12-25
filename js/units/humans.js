@@ -540,7 +540,6 @@
     archmage: (T) => P(T, { wide: 0.95, hunch: 0.4, beardLen: 1.9 }, { wide: 1.05, hunch: 0.4, beardLen: 2.3 }, { wide: 1.2, hunch: 0.4, mantle: '#2a2a86', mantleSpots: GOLD }),
     witch: (T) => P(T, { top: '#6b5880', mantle: '#8a7850', hunch: 0.8, wide: 0.7 }, { top: '#66527c', mantle: '#4a7038', hunch: 0.75, wide: 0.8 }, { top: '#56407a', mantle: '#33244a', mantleSpots: '#7ad850', hunch: 0.75, wide: 1 }),
     hdruid: (T) => P(T, { top: '#867148', build: 1.12, hair: '#4e2f1a', mantle: '#a08258', wide: 0.5 }, { top: '#7c6a42', build: 1.14, hair: '#4e2f1a', beard: '#c49a68', beardLen: 1.7, mantle: '#8c6c46', wide: 0.6 }, { top: '#76663e', build: 1.16, hair: '#8a7258', beard: '#ddd0b8', beardLen: 2.1, mantle: '#6a9a48', mantleSpots: '#ffb0d8', wide: 0.7 }),
-    warlock: (T) => P(T, { top: '#443752', hood: '#2c2238', wide: 0.9, hunch: 0.45, sash: '#7a3aa0', mantle: '#2c2238' }, { top: '#40324f', hood: '#2a2036', wide: 1, hunch: 0.45, mantle: '#4c2a5e' }, { top: '#382a4a', hood: '#241a32', wide: 1.2, hunch: 0.45, mantle: '#5a2a78', mantleSpots: '#d080ff' }),
     elf: (T) => P(T, { legs: 1.06, hairStyle: 'braid', skirt: '#3a7f52', pants: '#c8b48a', boots: '#6a4a2c', top: '#4a9c68' }, { legs: 1.06, hairStyle: 'long', skirt: '#33785a', pants: '#bca880', boots: '#5e4228' }, { legs: 1.06, skirt: '#2f7560', pants: '#d8d0b4', boots: '#7a5a38' }),
     elf_ranger: (T) => P(T, { legs: 1.06, hood: '#33604a', mantle: '#33604a', armorCol: '#6e5a3a', pants: '#4d5a3c', boots: '#54402a', skirt: '#386a50', stance: 1.1 }, { legs: 1.06, hood: '#33604a', mantle: '#33604a', armorCol: '#5e4c30', pants: '#4a5638', boots: '#4c3924', skirt: '#32624a', stance: 1.15 }, { legs: 1.06, hood: '#2f5a44', mantle: '#46703a', mantleSpots: '#a8d870', pants: '#455236', boots: '#473420', skirt: '#2f5a40', stance: 1.2 }),
     shadowblade: (T) => P(T, { top: '#443a66', hood: '#2c2546', pants: '#332c4c', boots: '#221c30', hunch: 0.75, crouch: 0.9, stance: 1.35, scarf: '#6e3a94', bracer: '#5a4a70' }, { top: '#443a66', hood: '#2a2342', pants: '#312a4a', boots: '#201a2e', armorCol: '#4a3c60', hunch: 0.8, crouch: 1, stance: 1.4, scarf: '#7a3aa6' }, { top: '#3c3260', hood: '#251e3c', pants: '#2c2544', boots: '#1e182c', armorCol: '#43325e', hunch: 0.8, crouch: 1.1, stance: 1.45, scarf: '#9a48d0' }),
@@ -620,10 +619,6 @@
       T === 1 ? { collar: '#c8b090', weapon: { kind: 'staff', head: 'leaf' } }
       : T === 2 ? { collar: '#c8b090', headgear: 'antlers', robeTrim: '#5a8a3a', sash: '#7a9a4a', weapon: { kind: 'staff', head: 'leaf', shaft: '#6a5a2a' } }
       : { headgear: 'antlers', antlerCol: '#e8dcc0', cape: '#4a7a3a', capeTatter: true, robeTrim: '#7ab050', weapon: { kind: 'staff', head: 'bloom', shaft: '#5a4a2a' }, orbs: 2, orbCol: '#bfff7a', circlet: '#ff9ac8' }),
-    warlock: (T) => Object.assign({ h: 16, skin: '#c8b8b0', hair: '#1a1420', robe: true, top: '#2a2230', hood: '#1a1420', seed: 15 },
-      T === 1 ? { weapon: { kind: 'hand', glow: '#b04dff' } }
-      : T === 2 ? { headgear: 'hornhood', robeTrim: '#5a2a6a', weapon: { kind: 'wand', glow: '#c070ff' }, offhand: { kind: 'book', col: '#4a1a3a', glyph: '#c070ff' } }
-      : { headgear: 'hornhood', robeTrim: '#8a3aa0', runes: 8, runeCol: '#c070ff', cape: '#1a0a2a', capeTatter: true, capeTrim: '#8a3aa0', weapon: { kind: 'staff', head: 'eye', shaft: '#2a1a2a' }, glowEyes: '#d080ff', orbs: 3, orbCol: '#8a2ab0' }),
     weaver: (T) => Object.assign({ h: 16, build: 0.85, skin: '#f4dcc0', hair: '#e8f0ff', hairStyle: 'long', ears: 'elf', robe: true, top: '#d8e8f0', robeTrim: '#5ab0c0', seed: 16 },
       T === 1 ? { weapon: { kind: 'wand', glow: '#9affff', col: '#e8e0c8' } }
       : T === 2 ? { weapon: { kind: 'staff', head: 'crystal', gemCol: '#9affff', shaft: '#e8e0c8' }, runes: 5, runeCol: '#5ad8e8', circlet: '#d8e0e8' }
@@ -896,9 +891,6 @@
     human_cleric: { name: 'Human Cleric', tierNames: ['Acolyte', 'Cleric', 'High Cleric'], race: 'Humans', cls: 'support', rarity: 'uncommon', count: 1, hp: 28, atk: 4, armor: 15,
       range: 90, speed: 26, aspd: 1.3, cost: 2, sprite: 'cleric', ranged: true, kite: true, proj: 'radiant', projColor: '#fff0a0', foot: [2, 'boot'],
       ability: { id: 'hum_mend', mana: 40, name: 'Divine Mend', desc: 'Heals the most wounded ally for 35% HP and cleanses burn, poison, frost and acid.', up: ['T2: Heals 45% and wraps them in a Radiant Shield (+30 armor, 4s).', 'T3: Heals 55% on two allies, and a holy pulse heals everyone nearby 10%.'] } },
-    warlock: { name: 'Human Warlock', tierNames: ['Warlock', 'Pact Warlock', 'Archwarlock'], race: 'Humans', cls: 'mage', rarity: 'rare', count: 1, hp: 34, atk: 9, armor: 5,
-      range: 105, speed: 26, aspd: 1.3, cost: 3, sprite: 'warlock', ranged: true, kite: true, proj: 'bolt', projColor: '#b04dff', foot: [2, 'boot'],
-      ability: { id: 'hum_souldrain', mana: 60, name: 'Soul Drain', desc: 'Channels a draining beam for 2s, dealing heavy damage and healing for most of it.', up: ['T2: Drains a second enemy at the same time.', 'T3: Victims burst into soulfire, and each soul empowers the warlock (+20% attack).'] } },
     war_elephant: { name: 'War Elephant', tierNames: ['War Elephant', 'Armored War Elephant', 'Siege Elephant'], race: 'Humans', cls: 'tank', rarity: 'epic', count: 1, hp: 250, atk: 18, armor: 30,
       range: 22, speed: 22, aspd: 1.6, cost: 5, sprite: 'war_elephant', weapon: 'fists', big: true, heavy: true, rad: [14, 15, 16], foot: [7, 'bare'], passive: 'hum_howdah',
       transform: { at: 0, into: 'elephant_crew', heal: 1 },
@@ -982,32 +974,6 @@
     }
     if (T >= 3) { for (const v of api.allies(u)) if (api.dist(u, v) < 60) api.mend(u, v, 0.1); api.FX.ring(u.x, u.y, 60, '#ffe27a'); }
     api.S.play('heal');
-  };
-  ABI.hum_souldrain = (api, u, t, T) => {
-    const pickNew = (ex) => byNear(api, u, api.enemies(u).filter((v) => !ex.includes(v) && api.dist(u, v) < u.range * 1.25))[0];
-    const tg = [t && t.alive && api.dist(u, t) < u.range * 1.25 ? t : pickNew([])]; if (!tg[0]) return;
-    if (T >= 2) { const b = pickNew(tg); if (b) tg.push(b); }
-    let tick = 0;
-    api.S.play('zap');
-    api.channel(u, 2, (api, u, dt, el) => {
-      tick -= dt;
-      for (let i = 0; i < tg.length; i++) {
-        let v = tg[i];
-        if (!v || !v.alive || api.dist(u, v) > u.range * 1.4) { v = tg[i] = pickNew(tg); if (!v) continue; }
-        if (Math.random() < 0.6) api.castBeam(u, v.x, chest(v), i ? '#d080ff' : '#b04dff', 2);
-        if (tick <= 0) {
-          u.face = Math.sign(v.x - u.x) || u.face;
-          const eff = api.damage(u, v, u.atk * u.ap * 0.42, { pierce: true }) || u.atk * 0.3;
-          api.heal(u, eff * 0.6);
-          if (!v.alive && T >= 3) {
-            api.explode(v.x, v.y, 26, u.atk * u.ap * 1.2, u, { knock: 30 }); api.buff(u, 'atk', 1.2, 6);
-            api.text(v.x, chest(v) - 8, 'SOUL', '#d080ff', 0.9);
-          }
-        }
-      }
-      if (tick <= 0) tick = 0.25;
-      if (!tg.some((v) => v && v.alive)) u.channel = null;
-    });
   };
   ABI.hum_trample = (api, u, t, T) => {
     const tg = t && t.alive && !api.flying(t) ? t : api.nearest(u, ground(api, api.enemies(u))); if (!tg) return;

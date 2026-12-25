@@ -7,7 +7,7 @@
 //   G.Wings.reach(S)  pictures of it at the top, middle and bottom of a beat, side on (how much room it takes)
 (() => {
   const LEVEL = new Set(['dragon', 'dragon_red', 'dragon_white', 'dragon_green', 'dragon_blue', 'dragon_black', 'wyvern', 'wyvern_rider', 'wyvern_rider_mount', 'u_skel_dragon', 'beast_chimera', 'elf_roc', 'elf_eagleknight', 'elf_hawkrider', 'cel_phoenix']);
-  const UPRIGHT = new Set(['cel_deva', 'cel_planetar', 'cel_solar', 'cel_lightwarden', 'dm_imp', 'dm_horned', 'dm_pitfiend', 'dm_balor', 'wyrmsworn']);
+  const UPRIGHT = new Set(['cel_deva', 'cel_planetar', 'cel_solar', 'cel_lightwarden', 'dm_imp', 'dm_horned', 'dm_pitfiend', 'dm_balor', 'wyrmsworn', 'hermit_dk']);
   const src = (S) => { const f = S && S.fly && S.fly[0], q = f && f._src; return q && q.pose.wing ? q : null; };
   const has = (S) => { const q = src(S); return !!q && (LEVEL.has(q.key) || UPRIGHT.has(q.key)); }, up = (S) => { const q = src(S); return !!q && UPRIGHT.has(q.key); };
   // (the painter says where the trunk is: tr: [top, foot] px from the feet, legL: its legs)

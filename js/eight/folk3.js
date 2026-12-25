@@ -619,7 +619,7 @@
 
   // ---------------------------------------------------------------- what each of them does while it stands ----------------------------------------------------------------
   // h: r, l (the hands), rd, ld (the ways of what they hold), all in body space [f ahead, z to its right, y up]; look, nod, lean, crouch, up … (bones())
-  const LOOP = { farmer: 3.6, footman: 3, archer: 3.2, hobbit: 2.5, crossbow: 3.3, torch: 2.7, witch: 3, hdruid: 3.8, cleric: 3.6, warlock: 3.2, pyro: 2.8, archmage: 3.9, tempest_mage: 3, hu_paymaster: 3.1, hu_baron: 3.7, hu_sellsword: 3.1, pirate_deckhand: 2.8, pirate_musketeer: 3.4, pirate_bosun: 3.5, pirate_captain: 3.6, merfolk_warrior: 3.2, merfolk_tidecaller: 3.5, beast_werewolf_h: 2.4, elf: 3.3, elf_ranger: 3.5, shadowblade: 2.6, sentinel: 3.7, weaver: 3.4, edruid: 3.8, lifebinder: 3.4, elf_archmage: 3.6, elf_hawkrider_foot: 3, elf_eagleknight_foot: 3.3 };
+  const LOOP = { farmer: 3.6, footman: 3, archer: 3.2, hobbit: 2.5, crossbow: 3.3, torch: 2.7, witch: 3, hdruid: 3.8, cleric: 3.6, pyro: 2.8, archmage: 3.9, tempest_mage: 3, hu_paymaster: 3.1, hu_baron: 3.7, hu_sellsword: 3.1, pirate_deckhand: 2.8, pirate_musketeer: 3.4, pirate_bosun: 3.5, pirate_captain: 3.6, merfolk_warrior: 3.2, merfolk_tidecaller: 3.5, beast_werewolf_h: 2.4, elf: 3.3, elf_ranger: 3.5, shadowblade: 2.6, sentinel: 3.7, weaver: 3.4, edruid: 3.8, lifebinder: 3.4, elf_archmage: 3.6, elf_hawkrider_foot: 3, elf_eagleknight_foot: 3.3 };
   const bump = (t, a, b) => (t <= a || t >= b ? 0 : Math.sin((t - a) / (b - a) * PI)), twice = (t, a, b) => Math.abs(Math.sin(clamp((t - a) / (b - a), 0, 1) * TAU));
   const HABIT = {
     // sets the butt of the fork down, leans on it, looks out over the field, and picks it up again
@@ -641,7 +641,6 @@
     // raises the sun of his order, eyes to the sky, then bows his head
     cleric(t, h) { const k = win(t, 0.14, 0.28, 0.5, 0.64), b = win(t, 0.68, 0.74, 0.86, 0.94); h.l = [0.5 * k, 0.5 * k, 2 * k - 0.3 * b]; h.nod = 0.22 * k - 0.32 * b; h.look = -0.25 * k; h.shut = b > 0.6 ? 1 : 0; h.r = [0, 0, -0.35 * k]; },
     // the fire in his hand breathes; his fingers go round it
-    warlock(t, h, I) { h.r = [0.4 * Math.sin(I.a * 2), 0.3 * (Math.cos(I.a * 2) - 1), 0.4 * Math.sin(I.a)]; h.hz = 0.5 * Math.sin(I.a); h.lean = 0.35 * bump(t, 0.4, 0.8); h.look = 0.6 * win(t, 0.14, 0.24, 0.36, 0.46) - 0.45 * win(t, 0.66, 0.74, 0.84, 0.94); h.l = [0.2 * Math.sin(I.a), 0, 0.4 * bump(t, 0.3, 0.7)]; },
     // shakes his staff so the fire flares, and grins at it
     pyro(t, h) { const k = win(t, 0.3, 0.38, 0.56, 0.66); h.r = [0.2 * k, 0, 0.9 * k + 0.25 * k * Math.sin(t * 50)]; h.rd = [0.1 * k * Math.sin(t * 50), 0, 0]; h.lean = 0.4 * k; h.look = -0.3 * k + 0.45 * win(t, 0.74, 0.8, 0.88, 0.96); h.lit = k; h.talk = k > 0.6 ? 1 : 0; h.l = [0.9 * k, 0, 1.3 * k]; },
     // strokes his beard (or turns a leaf of his book)
@@ -699,7 +698,7 @@
   const own = (key) => (T) => H.look(key, T, H.SP[key](T)), kit = (o) => (T, s) => { const q = typeof o === 'function' ? o(T) : Object.assign({}, o); return q; };
   for (const [key, more] of Object.entries({
     farmer: null, footman: null, archer: { burst: 'dart' },
-    hobbit: null, pyro: { burst: 'fire' }, archmage: { burst: 'spark', glide: true, hair: '#dcdce2', hairStyle: 'nape' }, crossbow: { burst: 'dart' }, torch: { burst: 'fire' }, witch: { burst: 'venom' }, hdruid: { burst: 'leaf' }, cleric: { burst: 'holy' }, warlock: { burst: 'hex' },
+    hobbit: null, pyro: { burst: 'fire' }, archmage: { burst: 'spark', glide: true, hair: '#dcdce2', hairStyle: 'nape' }, crossbow: { burst: 'dart' }, torch: { burst: 'fire' }, witch: { burst: 'venom' }, hdruid: { burst: 'leaf' }, cleric: { burst: 'holy' },
     elf: { burst: 'dart' }, elf_ranger: { burst: 'dart' }, shadowblade: null, sentinel: null, weaver: { burst: 'ice', after: ring }, edruid: { burst: 'leaf', after: mote('#f4ffd0', '#8ad85a') }, lifebinder: (T) => ({ burst: T > 1 ? 'petal' : 'leaf', after: T > 1 ? mote('#ffffff', '#ff9ac8') : mote('#f4ffd0', '#8ad85a') }), tempest_mage: { burst: 'gust', after: windy }, elf_archmage: (T) => Object.assign({ burst: 'arcane', glide: true, after: sigil, sweep: true, head: 1.16, hair: '#a9b8ee', brow: '#5a62a8' }, T > 2 ? { crown: null, circlet: GOLD, circletGem: '#9af0ff', glowEyes: '#3fc4ff' } : null), // (an elf's face first of all: hair swept back behind long ears, a thin circlet high on the brow)
   })) reg(key, own(key), more && kit(more));
 

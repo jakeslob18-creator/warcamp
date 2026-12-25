@@ -39,7 +39,6 @@
     forest_troll: { hp: 110, tierMul: [0.95, 1.6, 2.5] }, // v0.9.15: rare T1 64% once it could lift logs
     hill_giant: { tierMul: [0.94, 1.6, 2.5] }, // v0.9.15: rare T1 66-69%
     pyromancer: { hp: 40, atk: 8 },
-    warlock: { hp: 48, atk: 11 },
     elf_shadowblade: { hp: 45, atk: 13 },
     elven_lifebinder: { hp: 65, atk: 9, tierMul: [1.25, 1.75, 3.3] }, // armor curve (v0.9.16): its T2+ armor blooms no longer stack allies to 90%; T3 45% → 23%, so stronger heals at T3 → 48%
     lightwarden: { tierMul: [1, 1.5, 2.8] }, // armor curve (v0.9.16): same story for its Sanctuary blessing; T3 49% → 13% at 1.72, 47% at 2.8
@@ -98,6 +97,7 @@
     lich: { hp: 540, atk: 35, armor: 25, tierMul: [1, 1.7, 2.75], tierHp: undefined },
     // ===== /BALANCE-LEAD =====
     goblin_minion: { hp: 24, atk: 5, armor: 10 }, // the King's and Chieftain's summons
+    warlock: { hp: 210, atk: 16, armor: 25, tierMul: [1.05, 1.7, 2.8] }, // (25 Dec: an epic orc now, up close: about even with the other epics one against one)
     // v0.9.9: druids were too strong (top of their rarity in 1v1s). Their beast forms are a little weaker than the real animal
     // (the Brown Bear is 50 hp, 7.4 attack, 15 armor, 1.2s swings after the solo bonus), and turning heals 35% of the form's
     // health instead of 50% (v0.9.109: the Shapeshifter bonus needs two of them now; what a single one had from it is its own: every one of them turns 15% sooner, and a druid heals 45%)
@@ -124,7 +124,6 @@
     fire_elemental: { tierMul: [0.9, 1.6, 2.5] },
     tempest_mage: { tierMul: [0.9, 1.65, 2.95] },
     lightwarden: { tierMul: [1, 1.6, 3.2] },
-    warlock: { tierMul: [1, 1.65, 2.9] },
     pyromancer: { tierMul: [1, 1.65, 2.9] },
     stormhoof: { tierMul: [1, 1.65, 2.9] },
     orc_warchief: { tierMul: [1, 1.65, 2.85] },

@@ -1169,6 +1169,9 @@ Shorter tidying pauses still: a battlefield that has been left gives the picture
 ## v0.9.112
 Safeguard: every part of the picture of a battle (ground, shadows, each creature, each fallen one, shots, effects, bars, words) is drawn by itself. If one fails, only that one is missing for that moment; before, everything drawn after it was missing too, the cards and buttons included. The list behind the version number on the title screen now also names errors, the graphics chip being taken away by the device, and changes to lighter graphics; errors stand first. After more than half an hour in the background the game makes its pictures anew by itself when you come back (map, shop and title start over in the same place), as the device may have cleared them without a word.
 
+## v0.9.113
+New: FACETAKER (Aberrations, legendary, Shapeshifter): becomes a grey clay copy of the strongest enemy near it, with 70 / 80 / 90% of its health and damage and all it can do, any creature of the game, a final boss in its first form too; never weaker than itself; the one it copied hurts it in full; slain it runs back into clay. New: DRAGON HERMIT (Dragonkind, epic, Shapeshifter): an old man who at 60% health becomes a ragged giant of a dragonkin on foot; Last Flight carries him over the thickest crowd with a wave of fire; he plucks flyers out of the air like other giants. The WARLOCK is an epic Orc now and fights up close: every second blow is a claw of soulfire that heals him, Soul Drain holds one to three souls and draws more the lower his own health. The werewolf belongs to the Humans. Shapeshifters have a third level at four: 30% earlier, 50% more healing, and slain in its second shape each falls back into its first once with 40% health. Trait armor (Humans, Tanks) stays when a unit changes its shape or loses its mount.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

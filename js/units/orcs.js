@@ -800,6 +800,8 @@
   // humanoid orcs on foot (the shared rig)
   // =====================================================================================================
   const SPECS2 = {
+    // the Orc Warlock (epic): his measures, and a plain side view (the full picture from all sides: js/eight/folk2.js)
+    orc_warlock: { H: 30, headK: 1.0, build: 1.36, species: 'orc', skin: '#4e6a3a', lean: 0.4, seed: 419, muscles: true, grow: 0.035, bulk: 0.02, armW: 1.06, legW: 1.05, face: () => ({ scar: true, bigTusks: true, eye: '#ff86c0' }), legCol: () => '#34242e', boot: (T) => (T >= 2 ? '#3e2c26' : null), torso(G) { gear.loin(G, '#3c2646'); gear.belt(G, C.leatherD); }, weapon: () => 'axe' },
     // BLACK ORC IRONHIDE (epic tank): T1 scarred bare hide, a crude cleaver, white war paint →
     // T2 studded leather harness, iron spiked pauldron, iron headband, iron cleaver, skull belt →
     // T3 black spiked plate with red trim, horned great-helm with a glowing visor slit, twin black cleavers
@@ -865,6 +867,7 @@
   A.register('boar_rider_orc', humanoidGen2('boar_rider_orc'), { throwPose: true });
   A.register('boar_rider_mount', boarMountGen, {});
   A.register('black_orc', humanoidGen2('black_orc'), { throwPose: true });
+  A.register('orc_warlock', humanoidGen2('orc_warlock'), { throwPose: true });
   A.register('boar_rider', boarRiderGen, {});
 
   // =====================================================================================================
@@ -892,6 +895,11 @@
       hp: 255, atk: 18, armor: 40, range: 14, speed: 24, aspd: 1.3, cost: 5, sprite: 'black_orc', weapon: 'greataxe', heavy: true, rad: 9, foot: [4, 'boot'], passive: 'black_orc', biomes: ['volcano', 'magma', 'caves'],
       ability: { id: 'iron_wall', mana: 70, name: 'Iron Wall', desc: 'Its swings cleave nearby enemies. Iron Wall: bellows a challenge that forces nearby enemies to attack it, and hardens its armour.',
         up: ['T2: Also heals 12% HP.', 'T3: A wider challenge, and it smashes the nearest enemy, stunning it.'] } },
+    // (until 25 Dec he was a human who drained from afar; the id stayed, so old warbands keep their card)
+    warlock: { name: 'Orc Warlock', tierNames: ['Orc Warlock', 'Horned Warlock', 'Soul Devourer'], race: 'Orcs', cls: 'mage', rarity: 'epic', count: 1,
+      hp: 210, atk: 16, armor: 25, range: 18, speed: 28, aspd: 1.2, cost: 4, sprite: 'orc_warlock', weapon: 'sickle', rad: 8, foot: [4, 'bare'], poise: 45, noSweep: true, passive: 'orc_warlock', biomes: ['volcano', 'magma', 'caves', 'swamp'],
+      ability: { id: 'orc_souldrain', mana: 60, name: 'Soul Drain', desc: 'Every second blow is a claw of soulfire: 40% extra damage, and it heals him. Soul Drain: grips the soul of an enemy close by for 1.6s, dealing 300% damage and healing for 70% of it. The more hurt he is, the more he draws, up to twice as much.',
+        up: ['T2: Grips 2 enemies at once.', 'T3: Grips 3. A soul that dies bursts in soulfire and gives him 20% more damage for 6s.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
@@ -1013,7 +1021,7 @@
     try {
       const S = G.Art.sprite(fm.sprite, u.tier), spr = fm.unarmed ? Object.assign({}, S, { walk: S.unarmed }) : S;
       const md = (fm.def && G.UNITS[fm.def]) || { id: fm.sprite, sprite: fm.sprite, race: fm.race || 'Beasts', body: fm.body || 'quad' };
-      const fall = () => api.FX.dieAt({ spr, def: md, x: u.x - u.face * (fm.off || 6), y: u.y + 2, face: u.face, alt: (u.alt || 0) + (u.z || 0), body: fm.body || 'quad', rad: (fm.rad || 10) * G.artScale(fm.sprite === 'drake_mount' ? 'drake_rider' : fm.sprite === 'wyvern_rider_mount' ? 'wyvern_rider' : fm.sprite, u.tier), big: !!fm.big, dir: -u.face }); if (dz) { api.FX.quiet(fall); G.Deaths.begin(dz); } else if (api.FX.dieAt) fall(); // (a shrunk mount's corpse is shrunk too)
+      const fall = () => api.FX.dieAt({ spr, def: md, x: u.x - u.face * (fm.off || 6), y: u.y + 2, face: u.face, alt: (u.alt || 0) + (u.z || 0), body: fm.body || 'quad', rad: (fm.rad || 10) * G.artScale(fm.sprite === 'drake_mount' ? 'drake_rider' : fm.sprite === 'wyvern_rider_mount' ? 'wyvern_rider' : fm.sprite, u.tier), big: !!fm.big, dir: -u.face, copy: !!u.grey }); if (dz) { api.FX.quiet(fall); G.Deaths.begin(dz); } else if (api.FX.dieAt) fall(); // (a shrunk mount's corpse is shrunk too)
     } catch (e) { /* the rider still gets down */ }
     api.FX.dust(u.x, u.y, 12);
   };
@@ -1096,5 +1104,43 @@
     api.FX.ring(u.x, u.y, R, '#ff5020'); api.text(u.x, headY(u) - 12, 'IRON WALL', '#ffb030', 1.1); api.S.play('clank'); u.swing = 0.3;
     if (tier >= 2) api.heal(u, u.maxhp * 0.12);
     if (tier >= 3) { const near = api.nearest(u, foesIn(api, u, 40)); if (near) { api.damage(u, near, u.atk * u.ap * 1.6, { knock: 70, crit: 1 }); if (near.alive && !near.big) api.stun(near, 1.2); } }
+  };
+
+  // ---------- the Orc Warlock ----------
+  // SOUL: what he burns. CLAW: every second blow (more: on top of the blow; heal: of all of it). GRIP: how near, how the grip goes (wind, hold, end), its bites, what each deals, what it heals, how much more it draws when he is all but dead
+  const SOUL = ['#8a24b4', '#ee2f6e', '#ff86b4', '#ffe4ee'], CLAW = { more: 0.4, heal: 0.4 }, GRIP = { r: 62, wind: 0.36, hold: 1.6, end: 0.24, bites: 6, dmg: 0.5, heal: 0.7, need: 1 };
+  const airOf = (B) => B.airFx || (B.airFx = []), mid = (v) => [v.x, v.y - (v.alt || 0) - (v.z || 0) - (v.spr ? v.spr.h * 0.52 : 12)], palm = (B, u) => { const p = G.Cast.pt(u, B); return [p.x, p.y - p.z]; };
+  // a soul on its way: a small pale face with a tail of soulfire (whole pixels; a, b: where it was, where it goes)
+  function soul(c, x, y, bx, by, big, al) { const L = Math.hypot(bx, by) || 1, dx = bx / L, dy = by / L, q = Math.round, r = big ? 5 : 4, a0 = c.globalAlpha; for (let i = 4; i >= 1; i--) { c.globalAlpha = a0 * al * (0.85 - i * 0.14); c.fillStyle = SOUL[i > 2 ? 0 : 1]; const w = Math.max(1, r - i); c.fillRect(q(x + dx * i * 2.6 - w / 2), q(y + dy * i * 2.6 - w / 2), w, w); } c.globalAlpha = a0 * al; c.fillStyle = SOUL[2]; c.fillRect(q(x - r / 2), q(y - r / 2), r, r); c.fillStyle = SOUL[3]; c.fillRect(q(x - r / 2), q(y - r / 2), r - 1, r - 1); c.fillStyle = '#4a0f3a'; c.fillRect(q(x - r / 2) + (big ? 1 : 0), q(y - r / 2) + 1, 1, big ? 2 : 1); c.fillRect(q(x - r / 2) + (big ? 3 : 2), q(y - r / 2) + 1, 1, big ? 2 : 1); c.globalAlpha = a0; }
+  // drawn off v to his burning hand, once
+  function wisp(api, u, v) { const B = api.B, L = airOf(B); if (L.length > 80) return; const t0 = B.time, [x0, y0] = mid(v), T = 0.34, up = 7; L.push({ draw(c, bt) { const q = (bt - t0) / T; if (q < 0) return true; if (q >= 1 || !u.alive) return false; const [x1, y1] = palm(B, u), e = q * q * (3 - 2 * q), x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e - Math.sin(Math.PI * e) * up; soul(c, x, y, x0 - x1, y0 - y1, false, Math.min(1, 3 * (1 - q))); return true; } }); }
+  // three weals of soulfire across whoever the claw goes through
+  function weals(api, u, v) { const B = api.B, L = airOf(B); if (L.length > 80) return; const t0 = B.time, [x, y] = mid(v), s = u.face < 0 ? -1 : 1, h = Math.max(8, Math.min(16, v.spr.h * 0.42)); L.push({ draw(c, bt) { const q = (bt - t0) / 0.26; if (q < 0) return true; if (q >= 1) return false; const a0 = c.globalAlpha; for (let k = -1; k <= 1; k++) for (let i = 0; i < h; i++) { const f = i / h; if (f > q * 3.4 || f < q * 1.7 - 0.7) continue; c.globalAlpha = a0 * (1 - q * 0.6); c.fillStyle = SOUL[k === 0 && f > 0.2 && f < 0.8 ? 3 : f < 0.15 || f > 0.85 ? 0 : 1]; c.fillRect(Math.round(x + s * (k * 4 - 3 + f * 6 - f * f * 3)), Math.round(y - h / 2 + i), 2, 1); } c.globalAlpha = a0; return true; } }); }
+  // the grip: a thread of soulfire from everyone he holds to his fist, and their souls going down it
+  function threads(api, u, go) { const B = api.B, t0 = B.time; airOf(B).push({ draw(c, bt) { const e = bt - t0 - GRIP.wind; if (go.off || !u.alive || e > GRIP.hold + 0.12) return false; if (e < 0) return true; const [hx, hy] = palm(B, u), k = Math.min(1, e / 0.16), a0 = c.globalAlpha, end = Math.max(0, (e - GRIP.hold) / 0.12);
+      if (k >= 1 && !end) { const [ux, uy] = mid(u); for (let i = 0; i < 5; i++) { const f = (e * 2.2 + i / 5) % 1; c.globalAlpha = a0 * Math.min(1, (1 - f) * 3); c.fillStyle = SOUL[i % 2 ? 1 : 3]; c.fillRect(Math.round(hx + (ux - hx) * f + Math.sin(f * 7 + i) * 2), Math.round(hy + (uy - hy) * f - Math.sin(Math.PI * f) * 5), i % 2 ? 1 : 2, i % 2 ? 1 : 2); } c.globalAlpha = a0; } // (and from the fist into his breast)
+      go.tg.forEach((v, j) => { if (!v || !v.spr || v.gone) return; const [vx, vy] = mid(v), dx = hx - vx, dy = hy - vy, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, wv = (f) => Math.sin(f * 8 - bt * 13 + j * 2.1) * 2.6 * Math.sin(Math.PI * f) - Math.sin(Math.PI * f) * (3 + L * 0.06) * (dx < 0 ? -1 : 1), n = Math.ceil(L / 3.2), beat = Math.floor(bt * 24);
+        for (let i = 0; i <= n; i++) { const f = i / n; if (f > k || f < end) continue; const w = wv(f), x = vx + dx * f + nx * w, y = vy + dy * f + ny * w, m = (i * 3 + j + beat * 2) % 7; c.globalAlpha = a0 * 0.5; c.fillStyle = SOUL[0]; c.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); c.globalAlpha = a0 * 0.95; c.fillStyle = SOUL[m < 2 ? 3 : m < 4 ? 2 : 1]; c.fillRect(Math.round(x), Math.round(y), m < 2 ? 2 : 1, m < 2 ? 2 : 1); } c.globalAlpha = a0;
+        if (k >= 1 && !end) for (let i = 0; i < 2; i++) { const f = (e * 1.35 + i * 0.5 + j * 0.2) % 1, w = wv(f); soul(c, vx + dx * f + nx * w, vy + dy * f + ny * w, -dx, -dy, f < 0.7, Math.min(1, f * 6, (1 - f) * 5)); }
+        const r = Math.max(5, v.rad * 0.9), hh = v.spr.h * 0.5; for (let i = 0; i < 6; i++) { const f = (bt * 1.7 + i / 6) % 1, a = i * 2.4 + j; c.globalAlpha = a0 * (1 - f) * k; c.fillStyle = SOUL[i % 3 ? 1 : 3]; c.fillRect(Math.round(vx + Math.cos(a) * r * (1 - f * 0.5)), Math.round(vy + Math.sin(a) * hh * 0.7 - f * 6), i % 3 ? 1 : 2, 1); } c.globalAlpha = a0; }); return true; } }); }
+  PS.orc_warlock = {
+    // (which blow comes next is settled as the last one lands: js/motion.js takes the pose from u.castVar as he swings)
+    onTick(api, u) { if (u._hadB && !u.pend) u._claw = !u._claw; u._hadB = !!u.pend; const c = u._claw && !u.club && !u.lift && !u.grab ? 'claw' : null; if (u.castVar !== c) { u.castVar = c; if (!c && !(u.swing > 0)) u.atkVar = null; } else if (!c && u.atkVar === 'claw' && !(u.swing > 0)) u.atkVar = null; },
+    onHit(api, u, t, eff) { if (!u._claw || u.club || !t) return; const more = t.alive ? api.damage(u, t, u.atk * (u.ap || 1) * CLAW.more, { pierce: true }) || 0 : 0; api.heal(u, (eff + more) * CLAW.heal); weals(api, u, t); wisp(api, u, t); api.S.play('sizzle'); },
+  };
+  AB.orc_souldrain = (api, u, t, tier) => {
+    const near = (ex) => api.enemies(u).filter((v) => v.alive && !v.gone && !ex.includes(v) && api.dist(u, v) - v.rad < GRIP.r).sort((a, b) => api.dist(u, a) - api.dist(u, b)), first = t && t.alive && !t.gone && api.dist(u, t) - t.rad < GRIP.r ? t : near([])[0];
+    if (!first) { u.mana = u.manaMax * 0.85; return; } // (nobody near enough: he keeps it for the next)
+    const go = { tg: [first], n: Math.max(1, Math.min(3, tier)), bite: 0 }, B = api.B, T = GRIP.wind + GRIP.hold + GRIP.end; for (const v of near(go.tg)) if (go.tg.length < go.n) go.tg.push(v);
+    u.pend = null; u.tgt = first; api.faceTo(u, first.x); api.aoe(u, 'drain', GRIP.wind, GRIP.hold + GRIP.end); api.S.play('roar'); threads(api, u, go);
+    api.channel(u, T, (api, u, dt, el) => {
+      if (go.over) { if (el >= go.over) u.channel = null; return; }
+      if (el < GRIP.wind + go.bite * GRIP.hold / GRIP.bites || go.bite >= GRIP.bites) return; if (!go.bite) api.S.play('zap'); go.bite++;
+      for (let i = 0; i < go.n; i++) { let v = go.tg[i]; if (!v || !v.alive || v.gone || api.dist(u, v) - v.rad > GRIP.r * 1.45) { const w = near(go.tg.filter((q) => q && q.alive))[0]; if (!w) { go.tg[i] = null; continue; } v = go.tg[i] = w; }
+        const k = 1 + GRIP.need * (1 - u.hp / u.maxhp), eff = api.damage(u, v, u.atk * (u.ap || 1) * GRIP.dmg * k, { pierce: true }) || 0; if (u.alive && eff > 0) api.heal(u, eff * GRIP.heal);
+        if (!v.alive && tier >= 3) { const [x, y] = mid(v); api.explode(v.x, v.y, 28, u.atk * (u.ap || 1) * 1.2, u, { knock: 30 }); api.buff(u, 'atk', 1.2, 6); api.text(x, y - 8, 'SOUL', '#ff86b4', 0.9); } }
+      const v = go.tg.find((q) => q && q.alive); if (v) { u.tgt = v; api.faceTo(u, v.x); } else { go.over = el + GRIP.end; if (u._ao && u.aoe === 'drain') { u._ao.t = Math.max(u._ao.t, u._ao.end - GRIP.end); u.swing = Math.max(0.03, u._ao.end - u._ao.t); } } // (nobody left to hold: he draws his fist in at once)
+      if (go.over || go.bite >= GRIP.bites) { api.S.play('whoosh'); u.atkT = Math.max(u.atkT || 0, 0.35); }
+    }); const ch = u.channel; if (ch) { ch.foot = true; ch.aoe = 'drain'; const fn = ch.fn; ch.fn = (api, u, dt, el) => { go.t = B.time; fn(api, u, dt, el); }; } airOf(B).push({ draw: () => { if (u.channel !== ch) { go.off = 1; return false; } return u.alive; } }); // (struck out of it, the thread breaks)
   };
 })();

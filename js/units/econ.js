@@ -29,7 +29,7 @@
     fightCap: [18, 20, 24], //                                          all econ income from one fight, by world
   };
   const world = () => Math.max(0, Math.min(2, Math.floor(((((G.Run && G.Run.s) || {}).stage) || 0) / 3)));
-  const tierOf = (u) => Math.max(1, Math.min(3, (u.card && u.card.tier) || u.tier || 1));
+  const tierOf = (u) => Math.max(1, Math.min(3, u.asT || (u.card && u.card.tier) || u.tier || 1));
   const cardKey = (u) => (u.card ? (u.card.uid != null ? 'u' + u.card.uid : 'c' + u.card.id) : 'd' + u.def.id);
   const top = (u) => ((u.spr && u.spr.h) || 20) * 0.7 + (u.alt || 0) + (u.z || 0);
   const capOf = (u) => { const T = tierOf(u), w = world(), e = u.def.econ;

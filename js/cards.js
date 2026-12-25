@@ -680,6 +680,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     mimic_gold: { z: 1.5 },
     mimic_big: { z: 1.15 },
     cel_mouther: { z: 1.5 },
+    facetaker: { z: [1.75, 1.65, 1.5], x: 1, y: [6, 6, 5] }, // (head, shoulders and the first of its masks)
     cel_beholder: { z: [1.55, 1.3, 1.02], y: [-5, -8, -11] }, // (tier by tier: room above for its eyestalks, below for its grin)
     elf_hawkrider_foot: { z: 3 },
     elf_eagleknight_foot: { z: 3 },
@@ -687,6 +688,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     kraken_tentacle: { x: -6, y: -8 },
     miasmar: { z: 1.5, x: 9, y: 0 }, miasmar2: { z: 1.4, x: 5, y: 2 }, // (the whole beak; the maw with the crown of thorns)
     wyrmfiend: { z: [2.3, 2.15, 2.05], x: -3, y: [3.5, 4, 4] }, // (head and shoulders before its open wings)
+    hermit_dk: { z: 1.6 }, // (head, horns, beard and beads)
+    orc_warlock: { z: [0, 1.8, 1.7], x: [0, 1, 1], y: [0, -3, -7] }, // (the burning hand, and the whole of the horns)
     dragon_dawn: { z: 1.35, x: -8, y: -1 }, // (all the rays of its horns, and the sunrise in its wings)
     pl_gorge: { z: 1.25, y: 6 },
     pl_mound: { z: 1.75, y: -2 },

@@ -38,7 +38,7 @@ G.Deaths = (() => {
     prickleback: { k: 'slump', petal: '#e07ab0', w: { len: 0.42, lean: 0.4, cave: 0.1, wid: 0.8, ribs: 7 } }, shambling_mound: { k: 'slump', w: { len: 0.44, cave: 0.1, feet: 0.12, wid: 0.92 } },
     mandrake: { k: 'wither', w: { lean: 1.15, nod: 0.8, at: 0.4 } }, ent: { k: 'wither', tree: 1, over: 'parts', of: 'wood', keep: 0.62, cut: 12, w: { lean: 1, nod: 0.4, at: 0.4, len: 0.6, wid: 0.72, head: 0.75, sag: 0.12, root: 0.5, lift: 0.35, flat: 0.68, b0: 0.04, b1: 0.6 } }, flytrap: 'own', strangler_vine: 'own', gorgebloom: 'own', // (a treant sheds its leaves, its bark splits and it goes down as dead wood; overkilled it breaks up into its own limbs)
     // --- aberrations: the one that is all ooze runs out into a puddle; the rest are flesh
-    gibbering_mouther: { k: 'pool', of: 'ooze' }, intellect_devourer: 'fall', beholder: 'own', brood_wyrm: 'fall', mind_flayer: 'fall', kraken_tentacle: 'own',
+    gibbering_mouther: { k: 'pool', of: 'ooze' }, intellect_devourer: 'fall', beholder: 'own', brood_wyrm: 'fall', mind_flayer: 'fall', facetaker: 'fall', kraken_tentacle: 'own',
     // --- those with an end of their own
     phoenix: 'own', miasmar: 'own', miasmar_unmasked: 'own', vharzul: 'own', vharzul_reforged: 'own', chain_queen: 'own', chain_queen2: 'own', omvara: 'own', omvara_unbound: 'own', omvara_egg: 'own',
   };
@@ -46,8 +46,8 @@ G.Deaths = (() => {
   const BY_RACE = { Humans: 'fall', Elves: 'fall', Orcs: 'fall', Goblins: 'fall', Giants: 'fall', Beasts: 'fall', Dragonkind: 'fall', Merfolk: 'fall', Aberrations: 'fall', Undead: 'fall', Angels: { k: 'light' }, Demons: { k: 'ash', hot: 0.3 }, Constructs: { k: 'parts', of: 'stone' }, Plants: { k: 'wither' } };
   // (whose flesh falls, by name: goblin_stabbers goblin_slingers goblin_sneaks goblin_bombers hobgoblins goblin_shamans goblin_chieftain worg_riders worg_rider_foot goblin_king
   //  goblin_archer goblin_minion goblin_pickpockets goblin_moneylender goblin_bare goblin_bare_f · farmhands hobbits militia_archers footmen pyromancer archmage crossbowmen
-  //  torchbearers hedge_witch human_druid druid_bear human_cleric warlock war_elephant elephant_crew tempest_mage pirate_deckhand pirate_musketeer pirate_bosun pirate_captain
-  //  camp_paymaster coin_baron econ_sellsword · orc_grunts orc_berserker orc_warchief orc_axethrowers orc_drummers orc_shamans black_orc boar_riders boar_rider_foot wyvern_rider
+  //  torchbearers hedge_witch human_druid druid_bear human_cleric war_elephant elephant_crew tempest_mage pirate_deckhand pirate_musketeer pirate_bosun pirate_captain
+  //  camp_paymaster coin_baron econ_sellsword · orc_grunts orc_berserker orc_warchief orc_axethrowers orc_drummers orc_shamans black_orc warlock boar_riders boar_rider_foot wyvern_rider
   //  wyvern_rider_orc orc_bounty_taker · elf_scouts elf_rangers elf_shadowblade glade_sentinels elven_spellweaver elf_druid druid_stag elven_lifebinder hawk_riders eagle_knight elf_outrider
   //  hawk_rider_foot eagle_knight_foot elf_outrider_foot roc elf_archmage · forest_troll cyclops ogre hill_giant frost_giant fire_giant storm_giant · dire_wolves worgs giant_rats wolves wild_boars
   //  giant_spiders brown_bear ice_wolves owlbear minotaur werewolf werewolf_beast yeti chimera purple_wurm giant_crocodile giant_ape giant_scorpion spider_queen spiderling ·
@@ -93,7 +93,7 @@ G.Deaths = (() => {
     if (u._e8 && u._e8.c) return { f: (u._e8.dead && G.Eight.frame(...u._e8.dead)) || u._e8, sx: u._e8s || 1 }; /* (dead: without the lightning it held: js/eight/beasts.js) */ let f = null, sx = u.face < 0 ? -1 : 1;
     if (u.card) { try { f = G.unitFrame(u, B.time); } catch (e) { f = null; } if (G.Motion && u._mo) sx = G.Motion.faceOf(u) < 0 ? -1 : 1; } return { f: f && f.c ? f : u.spr.walk[0], sx }; }
   function read(d, u) {
-    const f = d.f, sx = d.sx, mat = G.matOf(u.def), lv = d.lvl == null ? 3 : d.lvl; let src = f.c; if (lv && mat !== 'spirit' && G.woundOf) src = G.woundOf(f.c, mat, lv, G.bloodOf(u.def));
+    const f = d.f, sx = d.sx, mat = G.matOf(u.def), lv = d.lvl == null ? 3 : d.lvl; let src = f.c; if (lv && mat !== 'spirit' && G.woundOf && !d.s.clay) src = G.woundOf(f.c, mat, lv, G.bloodOf(u.def));
     const bb = G.bboxOf(src), D32 = new Uint32Array(bb.D.buffer, bb.D.byteOffset, src.width * src.height), W = src.width, ax = Math.round(f.ax), ay = Math.round(f.ay); let n = 0;
     for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) if (D32[y * W + x] >>> 24 > 60) n++;
     const X = new Int16Array(n), Z = new Int16Array(n), C = new Uint32Array(n), I = new Int32Array(n), tint = d.tint; let i = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -291,7 +291,7 @@ G.Deaths = (() => {
 
   // ================================================================ POOL: it loses its shape and runs out into a puddle ================================================================
   KIND.pool = {
-    make(d, s) { const oz = s.of === 'ooze'; d.oz = oz; d.T = pace(d, oz ? 1.1 : 0.62, oz ? 1.8 : 0.95); d.g0 = grid(d, d.C); d.c5 = shades(d, 5, oz ? 0 : 20); const rx = Math.round(clamp(Math.sqrt(d.n) * (oz ? 0.72 : 0.8), 8, 48)); d.rx = rx; d.sd = R() * 90 | 0; { const jm = Math.ceil(rx * 0.36) + 1, im = rx + 2, w = im * 2 + 1; d.NE = new Float32Array(w * (jm * 2 + 1)); d.nj = jm; d.ni = im; for (let j = -jm; j <= jm; j++) for (let i = -im; i <= im; i++) { const a = Math.atan2(j * 2.7, i); d.NE[(j + jm) * w + i + im] = (vn(Math.cos(a) * 2.2 + d.sd, Math.sin(a) * 2.2 + 7) - 0.5) * 0.32; } }
+    make(d, s) { const oz = s.of === 'ooze'; d.oz = oz; d.T = pace(d, oz ? 1.1 : 0.62, oz ? 1.8 : 0.95); d.g0 = grid(d, d.C); d.c5 = s.clay ? L(['#4a4046', '#857a78', '#aea29a', '#cabdb2', '#efe6dc']) : shades(d, 5, oz ? 0 : 20); const rx = Math.round(clamp(Math.sqrt(d.n) * (oz ? 0.72 : 0.8), 8, 48)); d.rx = rx; d.sd = R() * 90 | 0; { const jm = Math.ceil(rx * 0.36) + 1, im = rx + 2, w = im * 2 + 1; d.NE = new Float32Array(w * (jm * 2 + 1)); d.nj = jm; d.ni = im; for (let j = -jm; j <= jm; j++) for (let i = -im; i <= im; i++) { const a = Math.atan2(j * 2.7, i); d.NE[(j + jm) * w + i + im] = (vn(Math.cos(a) * 2.2 + d.sd, Math.sin(a) * 2.2 + 7) - 0.5) * 0.32; } }
       const dp = (n, a, b) => { for (let i = 0; i < n; i++) { const j = R() * d.n | 0; bit(d, { k: 'chip', t0: rr(a, b), x: d.X[j] * 0.8, z: (d.Z[j] - d.z0) * 0.5 + d.up, vx: rr(-70, 70) * (oz ? 0.5 : 1) * (d.pw > 1 ? 1.7 : 1), vz: rr(20, 90) * (oz ? 0.6 : 1) * (d.pw > 1 ? 1.5 : 1), g: 380, stay: 1, y: Math.round(rr(-rx * 0.3, rx * 0.2)), cs: [d.c5[1 + (R() * 4 | 0)]], s: R() < 0.25 ? 2 : 1 }); } };
       dp(d.cap * 0.2, 0.02, d.T * 0.5); dp(d.cap * 0.3, d.T * 0.7, d.T * 1.05); d.end = d.T + (oz ? 1.6 : 1.5); stage(d, -Math.max(-d.x0, rx) - 34, Math.max(d.x1, rx) + 34, d.H * 1.1 + d.up + 26, rx * 0.4 + 10); d.snd = ['splat', oz ? 0.35 : 0.3, oz ? -5 : 7]; },
     step(d, dt) { if (d.t > 0.12) fallDown(d, dt); bits(d, dt); },
@@ -450,7 +450,7 @@ G.Deaths = (() => {
   }, STEEL = L(['#26262a', '#404147', '#62646c', '#868a92', '#aeb2ba', '#d8dbe2']);
   // one hard thing it leaves lying on top of the heap: the helmet it really wore (by tier: bare heads leave none), a crown, a cog, a few coins
   const HARD = { hat: [['..###..', '.#####.', '#######']], cap: [['.###.', '#####', '#####']], helm: [['.###.', '#####', '##ooo', '#####', '###..']], horns: [['#.....#', '#.###.#', '.#####.', '.#####.', '.#ooo#.'], ['#.......#', '##.###.##', '.#######.', '..#####..', '..#ooo#..', '..#####..']], crown: [['#.#.#', '#####', '#o#o#']], cog: [COGS[0], COGS[1]] };
-  const WORN = { footmen: ['hat', 'cap', 'helm'], hobgoblins: [0, 'cap', 0], black_orc: [0, 0, 'horns'], orc_warchief: [0, 'horns', 'horns'], draugr: [0, 'horns', 'horns'], death_knight: ['helm', 'horns', 'horns'], animated_armor: ['helm', 'helm', 'helm'] }, LEFT = { goblin_king: 'crown', coin_baron: 'crown', lich: 'crown', goblin_stomper: 'cog', goblin_cannon: 'cog', goblin_gyrocopter: 'cog', goblin_mech: 'cog', goblin_blimp: 'cog', steel_construct: 'cog', mimic_r: 'coins', mimic_big: 'coins', mimic_e: 'coins', mimic_l: 'coins', coinheart_golem: 'coins' };
+  const WORN = { footmen: ['hat', 'cap', 'helm'], hobgoblins: [0, 'cap', 0], black_orc: [0, 0, 'horns'], orc_warchief: [0, 'horns', 'horns'], warlock: [0, 'horns', 'horns'], draugr: [0, 'horns', 'horns'], death_knight: ['helm', 'horns', 'horns'], animated_armor: ['helm', 'helm', 'helm'] }, LEFT = { goblin_king: 'crown', coin_baron: 'crown', lich: 'crown', goblin_stomper: 'cog', goblin_cannon: 'cog', goblin_gyrocopter: 'cog', goblin_mech: 'cog', goblin_blimp: 'cog', steel_construct: 'cog', mimic_r: 'coins', mimic_big: 'coins', mimic_e: 'coins', mimic_l: 'coins', coinheart_golem: 'coins' };
   // which ground it is that carries it off: water, or lava (on ice it lies as on any other)
   const wetOf = (T, x, y) => (!T.isWater || !T.isWater(x, y) || /snow|ice/.test(T.style) ? '' : /ash|magma|hell|throne/.test(T.style) ? 'lava' : 'water');
   KIND.dust = {
@@ -497,11 +497,12 @@ G.Deaths = (() => {
   // what js/fx.js calls
   // =====================================================================================================================
   STUFF.wood = { cool: 1, dry: 1, e: 0.16, dust: L(['#7a6248', '#5a4634']), chips: 0.45 };
+  const CLAY = { k: 'pool', of: 'ooze', clay: 1 }; // (a Facetaker in the body of somebody else: it runs back into what it is)
   function start(B, u, src, how, power) {
-    const s = spec(u.def); if (api.off || !u.spr || !u.spr.walk) return null;
+    const s = u.copy ? CLAY : spec(u.def); if (api.off || !u.spr || !u.spr.walk) return null;
     if (!s) return null; if (s.tree) fallLeaves(B, u); if (B.FX && B.FX.hush) return s.tree && !power ? null : {}; // (only reckoned: it goes to dust, below)
     try { const T = B.T, d = { dz: (power && s.over) || s.k, B, u, def: u.def, x: Math.round(u.x), y: Math.round(u.y), face: 1, t: 0, age: 0, alt: 0, rad: u.rad || 8, big: !!(u.big || u.rad > 17), up: Math.max(0, Math.round((u.alt || 0) + (u.z || 0))), dir: src ? Math.sign(u.x - src.x) || -u.face : -u.face, pw: power || 1, P: [], pt: -1 };
-      if (d.up < 3) d.up = 0; const q = look(u, B); d.f = q.f; d.sx = q.sx; d.s = s; d.tint = u.zombie ? [hx('#5a8a2a'), 0.45] : u.status && u.status.frozen > 0 ? [hx('#9ae4ff'), 0.5] : null; d.load = 0; for (const o of B.dying || []) if (o.dz) d.load++; d.hot = u.burn > 0; (B.dying || (B.dying = [])).push(d); if (s.tree && !power) { u._felled = 1; return null; } return d; // (a treant's body falls as ever, js/ragdoll.js, for the ground it shakes and the dust it throws up; but what you see is it withering: js/fx.js doesn't draw that body)
+      if (d.up < 3) d.up = 0; const q = look(u, B); d.f = u.copy ? Object.assign({}, q.f, { c: G.clayOf(q.f.c) }) : q.f; d.sx = q.sx; d.s = s; d.tint = u.zombie ? [hx('#5a8a2a'), 0.45] : u.status && u.status.frozen > 0 ? [hx('#9ae4ff'), 0.5] : null; d.load = 0; for (const o of B.dying || []) if (o.dz) d.load++; d.hot = u.burn > 0; (B.dying || (B.dying = [])).push(d); if (s.tree && !power) { u._felled = 1; return null; } return d; // (a treant's body falls as ever, js/ragdoll.js, for the ground it shakes and the dust it throws up; but what you see is it withering: js/fx.js doesn't draw that body)
     } catch (e) { oops(u.def, e); return null; } }
   const oops = (def, e) => { if (!api.err) { api.err = String(e && e.stack || e); console.warn('[warcamp] death', def && def.id, e && e.stack); } };
   function make(d) { const B = d.B, u = d.u, s = d.s, load = d.load, T = B.T; try { if (!read(d, u)) return false; d.cap = Math.round(clamp(d.n / 5, 40, 220) * (G.LOW ? 0.5 : 1) * (load > 30 ? 0.4 : load > 14 ? 0.65 : 1)); 

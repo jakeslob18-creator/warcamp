@@ -29,14 +29,14 @@
       deny: any(race('Demons', 'Angels', 'Aberrations', 'Plants'), not(FIRE), not(S('giant_crocodile spider_queen'))) },
     // 1-3: kobolds and their dragons, fire giants and elementals, orc clans of the ash slopes
     volcano: { home: S(`kobolds kobold_slingers dragonfolk drake_rider red_dragon wyvern fire_elemental lava_golem clay_golem earth_elemental
-        fire_giant ogre hill_giant cyclops orc_grunts orc_berserker boar_riders orc_axethrowers orc_drummers orc_shamans orc_warchief black_orc
+        fire_giant ogre hill_giant cyclops orc_grunts orc_berserker boar_riders orc_axethrowers orc_drummers orc_shamans orc_warchief black_orc warlock
         wyvern_rider chimera giant_scorpion minotaur pyromancer torchbearers phoenix goblin_bombers goblin_cannon`),
       deny: any(race('Demons', 'Angels', 'Undead', 'Elves', 'Aberrations', 'Plants'), not(ICE)) },
     // 2-1: goblin tunnels, kobold mines, the things in the dark, the restless dead, spiders
     caves: { home: S(`goblin_stabbers goblin_slingers goblin_bombers goblin_sneaks goblin_shamans hobgoblins goblin_chieftain goblin_stomper goblin_cannon goblin_gyrocopter goblin_king
         kobolds kobold_slingers intellect_devourer gibbering_mouther beholder mind_flayer brood_wyrm giant_spiders giant_rats giant_ape minotaur giant_scorpion spider_queen
         skeletons zombies skeleton_archers vampire wraith necromancer_adept plague_bearer skeleton_minotaur necromancer
-        stone_golem earth_elemental clay_golem animated_armor blue_dragon green_dragon black_orc ogre forest_troll
+        stone_golem earth_elemental clay_golem animated_armor blue_dragon green_dragon black_orc warlock ogre forest_troll
         sproutlings gourd_guards sporecaps strangler_vine mandrake shambling_mound flytrap`),
       deny: any(race('Angels', 'Demons', 'Elves', 'Humans'), not(SUNNY), not(S('fire_giant lava_golem fire_elemental red_dragon phoenix chimera'))) },
     // 2-2: ice and crystal: golems and elementals, frost giants, the frozen dead, things from the deep water
@@ -56,15 +56,15 @@
     styx: { home: S(`skeletons zombies skeleton_archers plague_bearer necromancer_adept spectre skeleton_minotaur vampire wraith death_knight necromancer
         imp lemure quasit dretch gorehowler hellhound glabrezu stormhoof chain_devil horned_devil gibbering_mouther giant_crocodile giant_rats spider_queen hydra black_dragon
         sporecaps strangler_vine mandrake shambling_mound bramble_lashers flytrap`),
-      deny: any(race('Angels', 'Elves', 'Goblins', 'Orcs', 'Humans', 'Giants'), not(SUNNY), not(ICE)), allow: S('warlock') }, // (nothing out of the ice anywhere in the third world)
+      deny: any(race('Angels', 'Elves', 'Goblins', 'Orcs', 'Humans', 'Giants'), not(SUNNY), not(ICE)) }, // (nothing out of the ice anywhere in the third world)
     // 3-3: the court before the throne
     throne: { home: S(`imp lemure quasit dretch gorehowler hellhound glabrezu hound_rider stormhoof chain_devil horned_devil cerberus pit_fiend
-        death_knight skeletons skeleton_minotaur necromancer dragonfolk red_dragon blue_dragon black_dragon fire_giant warlock`),
-      deny: any(race('Angels', 'Elves', 'Goblins', 'Orcs', 'Humans', 'Beasts', 'Aberrations', 'Plants'), not(ICE)), allow: S('warlock') },
+        death_knight skeletons skeleton_minotaur necromancer dragonfolk red_dragon blue_dragon black_dragon fire_giant`),
+      deny: any(race('Angels', 'Elves', 'Goblins', 'Orcs', 'Humans', 'Beasts', 'Aberrations', 'Plants'), not(ICE)) },
   };
   // beasts of the ice don't den in the lands of fire, nor anywhere in the third world
   G.coldIn = (bk, id) => ICE.has(id) && /^(volcano|magma|hell|styx|throne)$/.test(bk);
-  // hard rule for a unit in a biome (an 'allow' list re-admits a few of a denied race, e.g. the infernal warlock)
+  // hard rule for a unit in a biome (an 'allow' list re-admits a few of a denied race: the Orc Warlock, who burns souls, goes down into hell for them)
   G.themeDenied = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.deny(u) && !(T.allow && T.allow.has(u.id)); };
   G.themeHome = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.home.has(u.id) && !G.themeDenied(bk, u); };
   G.THEME_BUDGET = { forest: 0.82, tundra: 0.76, volcano: 0.8, caves: 0.74, grotto: 0.7, magma: 0.7, hell: 0.88, styx: 0.88, throne: 1 }; // (BALANCE-2: world 2 eased ~8%: trimming the stat outliers the bot drafted cost its armies about 5 points of world-2 wins) // per-land budget factor for regular armies, calibrated in real battles (runbal bot). v0.9.17 (BALANCE-LEAD): world 1 a little tougher (its strongest T1 rares and epics were trimmed), worlds 2 and 3 a little easier (young dragons and mythics are weaker now)

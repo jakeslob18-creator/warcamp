@@ -124,7 +124,7 @@ G.FX = function (B, R1) {
     },
     // death for something that isn't a unit (e.g. a rider's mount): { spr, x, y, face, alt, body, def, dir }
     dieAt(o) {
-      const fake = { spr: o.spr, def: o.def || { id: o.id || 'mount', sprite: o.id || 'mount', race: o.race || 'Beasts', body: o.body || 'quad' }, x: o.x, y: o.y, face: o.face || 1, alt: o.alt || 0, z: 0, big: !!o.big, rad: o.rad || 12 };
+      const fake = { spr: o.spr, def: o.def || { id: o.id || 'mount', sprite: o.id || 'mount', race: o.race || 'Beasts', body: o.body || 'quad' }, x: o.x, y: o.y, face: o.face || 1, alt: o.alt || 0, z: 0, big: !!o.big, rad: o.rad || 12, copy: o.copy }; // (copy: the mount of a Facetaker's copy, clay like the rest of it)
       return F.die(fake, o.dir ? { x: o.x - o.dir } : null);
     },
     // what has to be reckoned, for its dice are the battle's own, but isn't to be seen or heard: a body that a ray turns to dust dies its old death in here (js/deaths.js dust).
@@ -258,6 +258,9 @@ G.FX = function (B, R1) {
 G.tintOf = (() => { const m = new Map(); return (c, col) => { let w = m.get(col); if (!w) m.set(col, (w = new G.OnMap(true))); if (w.has(c)) return w.get(c);
   const [t, g] = G.Art.canvas(c.width, c.height); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); w.set(c, t); return t; }; })();
 G.whiteOf = (() => { const m = new G.OnMap(true); return (c) => { if (m.has(c)) return m.get(c); const [w, g] = G.Art.canvas(c.width, c.height); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); m.set(c, w); return w; }; })();
+// a picture in the colours of wet clay: what a Facetaker makes of whomever it copies (js/units/facetaker.js). Once for each picture, and gone with it
+G.clayOf = (() => { const m = new G.OnMap(true), R = [[18, 15, 22], [58, 52, 58], [104, 96, 98], [150, 142, 138], [196, 188, 180], [236, 230, 222]], L = new Uint32Array(256); for (let i = 0; i < 256; i++) { const q = Math.pow(i / 255, 0.86) * 5, a = Math.min(4, q | 0), t = q - a, z = (k) => Math.round(R[a][k] + (R[a + 1][k] - R[a][k]) * t); L[i] = z(0) | (z(1) << 8) | (z(2) << 16); }
+  return (c) => { if (!c || !c.getContext) return c; let w = m.get(c); if (w) return w; const W = c.width, H = c.height, im = c.getContext('2d').getImageData(0, 0, W, H), D = new Uint32Array(im.data.buffer); for (let i = 0; i < D.length; i++) { const v = D[i]; if (v >>> 24) D[i] = ((v & 0xff000000) | L[((v & 255) * 77 + ((v >>> 8) & 255) * 150 + ((v >>> 16) & 255) * 29) >> 8]) >>> 0; } const [n, g] = G.Art.canvas(W, H); g.putImageData(im, 0, 0); m.set(c, n); return n; }; })();
 G.corpseOf = (() => { const m = new Map(); return (spr) => { if (m.has(spr)) return m.get(spr); const f = spr.walk[0], c = f.c; const [w, g] = G.Art.canvas(c.height, c.width);
   g.translate(c.height, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(60,0,0,0.38)'; g.fillRect(0, 0, w.width, w.height);
   const o = { c: w, ax: c.height - f.ay, ay: f.ax }; m.set(spr, o);
@@ -649,7 +652,7 @@ G.hasUnarmed = (S) => { if (S._hu != null) return S._hu; const a = S.walk[0], b 
 const HELD = { beast_minotaur: ['club', 'greataxe', 'greataxe'], goblin_minion: ['club', 'spear', 'sword'], farmer: ['pitchfork', 'pitchfork', 'scythe'], gi_fire_giant: ['greatsword', 'greatsword', 'greatsword'], black_orc: ['cleaver', 'cleaver', 'cleaver'], torch: ['torch', 'torch', 'torch'], goblin_bomber: [], orc_drummer: [], drake_rider: [], elf_eagleknight: [], elf_hawkrider: [], elf_horserider: [], wyvern_rider: [], beast_werewolf_h: ['dagger', 'dagger'], miasmar: [], miasmar2: [], vharzul: [], vharzul2: [], chainqueen: [], chainqueen2: [] };
 // from which tier it has a second one in its left hand
 const TWO = { goblin: 3, goblin_sneak: 2, goblin_cutpurse: 3, orc: 3, orc_bounty: 3, black_orc: 3, wyvern_rider_orc: 3, u_draugr: 3, u_skel_minotaur: 3, beast_minotaur: 3, dm_quasit: 3 };
-const tierOfArt = (u) => Math.max(1, Math.min(3, (u.card && u.card.tier) || u.tier || 1));
+const tierOfArt = (u) => Math.max(1, Math.min(3, u.asT || (u.card && u.card.tier) || u.tier || 1));
 G.weaponOf = (u) => { const h = HELD[u.def.sprite]; return h ? h[tierOfArt(u) - 1] || null : u.def.weapon || null; };
 G.weaponCount = (u) => (TWO[u.def.sprite] <= tierOfArt(u) ? 2 : 1);
 G.throwFrame = (u, at) => {
@@ -996,7 +999,7 @@ G.headH = (f) => {
   return (f._hd = Math.max(6, (f.ay || c.height) - top));
 };
 // some carry wings, antlers or a crest far over their heads: their bar hangs over the head itself (measured in its own columns), not up there at the tips
-{ const HIGH = new Set(['balor', 'pit_fiend', 'horned_devil', 'red_dragon', 'omvara', 'omvara_unbound', 'chain_queen2', 'solar', 'planetar', 'roc', 'wyrmsworn', 'wyrmfiend', 'chimera']);
+{ const HIGH = new Set(['balor', 'pit_fiend', 'horned_devil', 'red_dragon', 'omvara', 'omvara_unbound', 'chain_queen2', 'solar', 'planetar', 'roc', 'wyrmsworn', 'wyrmfiend', 'chimera', 'hermit_dragon']);
   G.barH = (u) => { const f = u.spr.walk[0], all = G.headH(f), id = u.def.id, F = f && f.face; if (!F || !HIGH.has(id)) return all; if (f._hc != null) return f._hc;
     let top = -1; try { const c = f.c, w = c.width, h = c.height, r = Math.max(4, F.r || 4) * 1.25, x0 = Math.max(0, Math.floor(F.x - r)), n = Math.min(w, Math.ceil(F.x + r) + 1) - x0, d = c.getContext('2d').getImageData(x0, 0, n, h).data;
       out: for (let y = 0; y < h; y++) { let q = 0; for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 60 && ++q >= 3) { top = y; break out; } } } catch (e) { top = -1; }
@@ -1388,7 +1391,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
     const b8 = E1 ? E1.f : f, bf1 = ((E ? E.sx : vf) < 0 && b8.mir) || b8, /* (mir: a rooted thing's picture for drawing mirrored, the ground it stands on turned over beforehand, so its roots stay as they are: js/units/plants3.js) */ LV = bf1.stk && G.StalkEyes ? G.StalkEyes.live(u, bf1, (E ? E.sx : vf) < 0 ? -1 : 1, time, B, lvl) : null, bf0 = LV || bf1; // (LV: the Watcher's eyestalks, each alive on its own: js/watcher.js)
     const body0 = lvl && !LV ? G.woundOf(bf0.c, mat, lvl, G.bloodOf(u.def)) : bf0.c;
-    const body = body0, X0 = -Math.round(bf0.ax), Y0 = -Math.round(bf0.ay), PV = [], put = (img, ink) => { if (!whole) { c.drawImage(!ink ? img : ink === '#ffffff' ? G.whiteOf(img) : G.tintOf(img, ink), X0, Y0); return; } const v = G.pixPose(img, -X0, -Y0, pR, pX, pY, M ? M.br : 0, ink), t1 = c.getTransform(); c.setTransform(T0); G.putPose(c, v, jx - v.ax, -v.ay); c.setTransform(t1); PV.push({ c: v.c, w: v.w, h: v.h, own: v.own, ax: v.ax, ay: v.ay, jx, a: c.globalAlpha }); };
+    const body = u.grey && !LV ? G.clayOf(body0) : body0, X0 = -Math.round(bf0.ax), Y0 = -Math.round(bf0.ay), PV = [], put = (img, ink) => { if (!whole) { c.drawImage(!ink ? img : ink === '#ffffff' ? G.whiteOf(img) : G.tintOf(img, ink), X0, Y0); return; } const v = G.pixPose(img, -X0, -Y0, pR, pX, pY, M ? M.br : 0, ink), t1 = c.getTransform(); c.setTransform(T0); G.putPose(c, v, jx - v.ax, -v.ay); c.setTransform(t1); PV.push({ c: v.c, w: v.w, h: v.h, own: v.own, ax: v.ax, ay: v.ay, jx, a: c.globalAlpha }); };
     // things held are drawn in its side view's space: lean that space round with the body
     const lean = E1 ? () => { const V = E1.V; c.save(); c.transform(Math.max(0.25, V.c), 0.5 * V.s, 0, 1, 0, 0); } : () => c.save();
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'back'); // its catch, in (behind) the jaws
@@ -1408,7 +1411,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       c.globalAlpha = ga; }
     const h = u.def.rooted ? bf1.ay : !(u.burn > 0) ? 0 : f._id && (f._src.pose.gait || fr !== f) ? u.spr.walk[0].ay : f.ay; // (for the flames on it, below)
     const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; if (LV) put(G.StalkEyes.tint(LV, col)); else put(bf0.c, col); c.globalAlpha = 1; };
-    if (u.zombie) tint('#5a8a2a', 0.45);
+    if (u.grey && LV) tint('#a8a0a0', 0.75); if (u.zombie) tint('#5a8a2a', 0.45);
     if (u.soulT > B.time) tint('#eef8ff', 0.32 * Math.min(1, (u.soulT - B.time) / 0.18)); // its soul being torn out (wraith / spectre): it blanches
     if (st.frozen > 0) tint('#9ae4ff', 0.6); else if (st.frost) tint('#bfefff', 0.25);
     if (st.poison) tint('#6aff4a', 0.2 + 0.05 * st.poison.n);
