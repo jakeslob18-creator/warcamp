@@ -736,7 +736,7 @@
     P.p([[ex - er * 1.25, ey - er * 0.4], [ex + er * 1.25, ey - er * 0.6], [ex + er * 1.2, ey - er * 1.05], [ex - er * 1.2, ey - er * 1.0]], sh(hide, -0.05)); // brow lid
     A.finish(c, { seed: 300 + T * 11 + ph + atk * 7, noise: 0.1, outline: '#1a0a10' });
     glow(c, ex + er * 0.3, ey, er * (atk ? 2.6 : 1.6), T === 3 ? '#ff5a5a' : iris, atk ? 0.45 : 0.25);
-    const f = { c, ax: cx * K, ay: fy * K, h: (fy - cy + R * 1.9) * K, face: { x: ex * K, y: ey * K, r: er * 1.6 * K } }, geo = G.StalkEyes.geo(0, (cy - fy) * K, R * K, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 1, 0); geo.eye = [(ex - cx) * K, (ey - fy) * K, er * 1.15 * K, er * 1.02 * K];
+    const f = { c, ax: cx * K, ay: fy * K, h: (fy - cy + R * 1.9) * K, face: { x: ex * K, y: ey * K, r: er * 1.6 * K } }, geo = G.StalkEyes.geo(0, (cy - fy) * K, R * K, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 1, 0);
     return G.StalkEyes.dress(f, T, geo, ph, atk === 2 ? 0.6 : 0);
   }
 
@@ -1050,10 +1050,10 @@
   const RAYS = { disintegrate: '#7dff5a', frost: '#9ae8ff', sleep: '#c8b0ff', poison: '#a8d040', charm: '#ff7ad8' };
   function fireRay(api, u, v, kind, tier) {
     if (!v || !v.alive) return;
-    const m = G.StalkEyes ? G.StalkEyes.fire(u, v, kind) : null; // (the eye that has this ray lunges and fires: js/watcher.js)
-    C.beam(api, m ? u.x + m.dx : u.x + u.face * u.rad * 0.6, u.y, m ? (u.alt || 0) + (u.z || 0) + m.dz : C.eyeZ(u), v.x, v.y, (v.alt || 0) + (v.z || 0) + v.spr.h * 0.5, RAYS[kind], kind === 'disintegrate' ? 3 : 2);
+    const a = [u.x + u.face * u.rad * 0.6, u.y, C.eyeZ(u)], b = [v.x, v.y, (v.alt || 0) + (v.z || 0) + v.spr.h * 0.5], w = kind === 'disintegrate' ? 3 : 2;
+    if (!G.StalkEyes || !G.StalkEyes.ray(api, u, a, b, RAYS[kind], w)) C.beam(api, ...a, ...b, RAYS[kind], w); // (seen, it leaves the very pupil of the great eye: js/watcher.js)
     const P = C.ap(u);
-    if (kind === 'disintegrate') { api.damage(u, v, P * (tier >= 3 ? 3.2 : 2.3), { pierce: true, explode: true, type: 'acid' }); if (!v.alive) api.text(v.x, v.y - 18, 'DISINTEGRATED', '#9aff7a', 1.1); }
+    if (kind === 'disintegrate') { api.damage(u, v, P * (tier >= 3 ? 3.2 : 2.3), { pierce: true, explode: true, type: 'acid', dust: RAYS.disintegrate }); if (!v.alive) api.text(v.x, v.y - 18, 'DISINTEGRATED', '#9aff7a', 1.1); }
     else if (kind === 'frost') { api.damage(u, v, P * 0.7, { type: 'frost' }); C.status(api, v, 'frost', 3, 1, u); C.status(api, v, 'frost', 3, 1, u); }
     else if (kind === 'sleep') { C.stun(api, v, tier >= 3 ? 3 : 2.2); api.text(v.x, v.y - 16, 'Zzz', '#d8c8ff', 0.9); }
     else if (kind === 'poison') { api.damage(u, v, P * 0.4, { type: 'poison' }); C.status(api, v, 'poison', 5, P * 0.3, u); }
@@ -1064,7 +1064,7 @@
     const es = api.enemies(u).filter((v) => !(v.invis > 0)).sort((a, b) => api.dist(u, a) - api.dist(u, b)).slice(0, Math.max(n + 2, 4));
     if (!es.length) return;
     const shots = []; for (let i = 0; i < n; i++) shots.push([es[i % es.length], kinds[(Math.random() * kinds.length) | 0]]);
-    let fired = 0; api.S.play('zap'); if (G.StalkEyes) G.StalkEyes.aim(u, shots);
+    let fired = 0; api.S.play('zap'); if (G.StalkEyes) G.StalkEyes.cast(u, shots);
     api.channel(u, 0.14 * n + 0.1, (api, u, dt, el) => { while (fired < n && el >= fired * 0.14) { const [v, k] = shots[fired++]; fireRay(api, u, v, k, tier); } });
   };
   PAS.beholder = {
@@ -1187,7 +1187,7 @@
     const cp = api.castPt(u); api.castFlash(u, '#fff2a0', 8); for (const a of list) { if (a !== u) C.beam(api, cp.x, cp.y, cp.z, a.x, a.y, a.spr.h * 0.6, '#fff2a0', 2, u); C.heal(api, a, a.maxhp * (tier >= 3 ? 0.3 : 0.4) * (a === u ? 0.5 : 1) * (u.ap || 1)); // (half as much on itself: a healer is there for the others)
       if (tier >= 3) { a.burn = 0; if (a.status) for (const k in a.status) if (k !== 'buff') a.status[k] = 0; } }
     const foe = api.nearest(u, api.enemies(u).filter((v) => api.dist(u, v) < 90));
-    if (foe) { C.beam(api, foe.x, foe.y, 90, foe.x, foe.y, 0, '#fff6c0', 3); api.damage(u, foe, C.ap(u) * 1.2, { type: 'radiant' }); }
+    if (foe) { C.beam(api, foe.x, foe.y, 90, foe.x, foe.y, 0, '#fff6c0', 3); api.damage(u, foe, C.ap(u) * 1.2, { type: 'radiant', dust: '#ffe680', sky: 1 }); }
     api.FX.ring(u.x, u.y, tier >= 3 ? 90 : 20, '#fff2a0'); api.S.play('heal');
   };
   const PLA = G.PLANETAR = G.PLANETAR || { smite: 1.8, heal: [0.07, 0.07, 0.11], self: 0.5 }; // (tunable: the smite's share of its attack, what it mends of an ally's health, how much of that on itself)
@@ -1196,7 +1196,7 @@
     const tg = [first]; if (tier >= 3) tg.push(...api.enemies(u).filter((v) => v !== first).sort((a, b) => api.dist(first, a) - api.dist(first, b)).slice(0, 2));
     for (const v of tg) {
       C.beam(api, v.x, v.y, 150, v.x, v.y, 0, '#fff6c0', 4); api.FX.ring(v.x, v.y, 28, '#ffe680'); C.burst(api, v.x, v.y, 4, '#fff2a0', 14, 60);
-      for (const e of api.enemies(u)) if (api.dist(v, e) < 28 + e.rad) { api.damage(u, e, C.ap(u) * PLA.smite, { type: 'radiant', knock: 30 }); if (tier >= 2) C.stun(api, e, 1); }
+      for (const e of api.enemies(u)) if (api.dist(v, e) < 28 + e.rad) { api.damage(u, e, C.ap(u) * PLA.smite, { type: 'radiant', knock: 30, dust: '#ffe680', sky: 1 }); if (tier >= 2) C.stun(api, e, 1); }
     }
     for (const a of api.allies(u)) if (api.dist(u, a) < 60) C.heal(api, a, a.maxhp * PLA.heal[tier - 1] * (a === u ? PLA.self : 1));
     api.S.play('boom');
@@ -1212,8 +1212,8 @@
     const v = api.enemies(u).filter((e) => !(e.invis > 0)).sort((a, b) => b.maxhp - a.maxhp)[0]; if (!v) return; // Slaying Ray from the open hand at the greatest threat
     u.swingKind = 'shot'; u.swing = Math.max(u.swing || 0, 0.3);
     { const q = api.castPt(u); api.castFlash(u, '#fff2a0', 11); C.beam(api, q.x, q.y, q.z, v.x, v.y, v.spr.h * 0.5, '#fff6c0', 3, u); } api.FX.ring(v.x, v.y, 14, '#fff2a0'); api.S.play('zap');
-    api.damage(u, v, C.ap(u) * 3.5, { pierce: true, crit: 1 });
-    if (v.alive && v.hp < v.maxhp * 0.3) { api.damage(u, v, v.hp * 20 + 9999, { pierce: true, explode: true }); api.text(v.x, v.y - 22, 'SLAIN', '#ffe680', 1.3); }
+    api.damage(u, v, C.ap(u) * 3.5, { pierce: true, crit: 1, dust: '#ffe680' });
+    if (v.alive && v.hp < v.maxhp * 0.3) { api.damage(u, v, v.hp * 20 + 9999, { pierce: true, explode: true, dust: '#ffe680' }); api.text(v.x, v.y - 22, 'SLAIN', '#ffe680', 1.3); }
   };
   // --- Phoenix ---
   ABI.phoenix_flare = (api, u, t, tier) => {

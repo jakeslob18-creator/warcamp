@@ -320,10 +320,15 @@ G.Ragdoll = (() => {
       return { n: q.n, sx: q.x0, sy: q.y0, sw: q.x1 - q.x0 + 1, sh: q.y1 - q.y0 + 1, cx, cz, m: q.n, I, hull, rad };
     });
   }
+  // the same for a part with pixels of its own (rig.px): it weighs, and touches the ground with, its own; its round ends lie inside its neighbours
+  function geoPx(f, p) { const W = f.c.width, ax = f.ax, ay = f.ay, m = p.i.length; if (!p.n) return { n: 0, sx: 0, sy: 0, sw: 0, sh: 0, cx: 0, cz: 0, m: 1, I: 1, hull: new Float64Array(0), rad: 0 };
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, sx = 0, sy = 0, sq = 0; const rows = []; for (let q = 0; q < m; q++) { const x = p.i[q] % W, y = (p.i[q] / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (q >= p.n) continue; sx += x + 0.5; sy += y + 0.5; sq += (x + 0.5) ** 2 + (y + 0.5) ** 2; if (p.bear && !p.bear(x + 0.5, y + 0.5)) continue; const r = rows[y]; if (!r) rows[y] = [x, x]; else { if (x < r[0]) r[0] = x; if (x > r[1]) r[1] = x; } }
+    const n = p.n, mx = sx / n, my = sy / n, cx = mx - ax, cz = ay - my, hl = hullOf(rows), hull = new Float64Array(hl.length * 2); let rad = 0; hl.forEach(([x, y], i) => { const dx = x - ax - cx, dz = ay - y - cz; hull[i * 2] = dx; hull[i * 2 + 1] = dz; rad = Math.max(rad, Math.hypot(dx, dz)); });
+    return { n, sx: x0, sy: y0, sw: x1 - x0 + 1, sh: y1 - y0 + 1, cx, cz, m: n, I: Math.max(0.2, sq - n * (mx * mx + my * my) + n / 6), hull, rad }; }
   // finish a rig: geometry, joint offsets, draw order (low layers first; each seam fill just before the first of its two
   // parts to be drawn, so it only ever shows in the wedge a bend opens), the joint tree for drawing, size
   function finishRig(f, own, roles, layers, joints, ext, o) {
-    const n = roles.length, geo = mkParts(f, own, n, ext), parts = geo.map((g, k) => Object.assign(g, { role: roles[k], layer: layers[k] }));
+    const n = roles.length, geo = o.px ? o.px.map((p) => geoPx(f, p)) : mkParts(f, own, n, ext), parts = geo.map((g, k) => Object.assign(g, { role: roles[k], layer: layers[k] }));
     // a part that came out empty (an arm hidden whole behind the body): whatever hung from it hangs from its parent
     for (let pass = 0; pass < 3; pass++) for (const j of joints) if (!parts[j.a].n) { const up = joints.find((q) => q.b === j.a); if (up) j.a = up.a; }
     joints = joints.filter((j) => parts[j.a].n && parts[j.b].n && j.a !== j.b);
@@ -343,7 +348,7 @@ G.Ragdoll = (() => {
       for (const p of parts) { if (!p.n || !FR[p.role]) continue; const g2 = Math.min(p.I / p.m, (p.rad * 0.6) ** 2 + 0.5); p.pm = M * FR[p.role]; p.pI = p.pm * g2; } }
     else for (const [u, v] of tree) { const p = parts[v], q = parts[u], cap = q.pm * 2.5; if (p.pm > cap) { p.pI *= cap / p.pm; p.pm = cap; } }
     let top = 1, bot = 1e9; for (const p of parts) for (let i = 1; i < p.hull.length; i += 2) { top = Math.max(top, p.cz + p.hull[i]); bot = Math.min(bot, p.cz + p.hull[i]); }
-    return Object.assign({ parts, joints, own, ext, order, fillAt, tree, root, seen, top, bot, ax: f.ax, ay: f.ay, W: f.c.width, bb: G.bboxOf(f.c) }, o);
+    return Object.assign({ parts, joints, own, ext, order, fillAt, tree, root, seen, top, bot, ax: f.ax, ay: f.ay, W: f.c.width, fc: f.c, bb: G.bboxOf(f.c) }, o);
   }
 
   // ---------- upright bodies: head, torso, upper arms, forearms, thighs, shins ----------
@@ -572,7 +577,7 @@ G.Ragdoll = (() => {
       const rh = run(robe.hipY + 1), rk = run(robe.kY);
       const ph = [rh ? (rh[0] + rh[1]) / 2 : pel[0], robe.hipY + 1.2], pk = [rk ? rk[0] + 1 : pel[0], robe.kY + 1]; // (the knee fold at the back of the robe: folding about its middle, the back hem would dig in and prop the body up)
       J2(T, robe.u, ph, -0.3, 1.1, rh ? (rh[1] - rh[0]) / 2 + 1 : 3, 'hip'); J2(robe.u, robe.l, pk, -1.3, 0.05, rk ? (rk[1] - rk[0]) / 2 + 1 : 3, 'knee'); }
-    return finishRig(f, own, roles, layers, jl, ext, { size: tall, horiz: false, broken: false, skel: J.guessed ? 'silhouette' : 'rig' });
+    return finishRig(f, own, roles, layers, jl, ext, { size: tall, horiz: false, broken: false, skel: J.guessed ? 'silhouette' : 'rig', up0: aT });
   }
 
   // ---------- the old band cut (four-legged bodies, serpents, spiders, skeletons, tiny or unreadable sprites) ----------
@@ -652,12 +657,252 @@ G.Ragdoll = (() => {
     const b0 = rig.parts[0]; if (!b0.n) return null; b0.pm = 1e9; b0.pI = 1e12; // the root never moves
     return rig;
   }
+  // =====================================================================================================================
+  // WHOLE LIMBS: every part of a dead body a thing of its own, with nothing missing and nothing of its neighbour on it
+  // =====================================================================================================================
+  // A picture knows which of its parts each pixel belongs to (js/hyart.js GEO: ids, names). Head, trunk, each arm with what it holds, each leg, tail, neck
+  // and wing are painted once more by themselves in the very pose the body dies in (js/eight.js p.only: G.Eight.alone), so an arm hidden behind the back is a
+  // whole arm too. Where such a picture isn't there yet (it is asked for as the battle begins, js/eight.js 'rig'), it is made up here from the forms the part was
+  // laid down from (GEO forms) in the part's own colours. A limb is then cut at its joints, each piece keeping a round end that reaches over the joint, so that
+  // bent it shows no gap: an upper arm is an upper arm, a forearm a forearm, joined at the elbow. (rig.px: [{ i: where, c: the colours, n: how many are its own (the rest: its round ends) }])
+  const SIDE = { '-1': 0, 0: 0, L: 0, F: 0, 1: 1, R: 1, N: 1 };
+  const KN = [['arm', /^(?:arm|fist|hand|ua|fa|fi|eb|gt|sc|je|fore|cap|pad|padarm|toparm|sarm|claw|thumb|small)(-1|[10LRFN])/], ['leg', /^(?:leg|boot|ft|th|sh|kn|jk|kc|ro|clleg)(-1|[10LRFN])/], ['wing', /^wing(-1|[1FN])/],
+    ['held', /^(?:weapon|wpn|axe|sword|blade|rapier|cleaver|club|spear|fork|mace|pole|tip|pennon|pennant|lance|knife|wand|tome|shield|bow|item|gem|staff|jav|fists?$)([LRN])?/], ['head', /^(?:head|jaw|hat|hair|beard|horn|ram|ear|helm|hood|face|crest|crown|cowl|braid|lock|brow|feather|plume|knot|ten\d|tO\d|eyes?|nose|lip|tusk|veil|beak|frill|bull|ant-?1)/], ['maybe', /^(?:mane|gear|skull|tuft)/]];
+  const kindOf = (n) => { for (const [k, re] of KN) { const m = re.exec(n); if (m) return [k, m[1] != null ? SIDE[m[1]] : -1]; } return ['', -1]; };
+  const segD = (x, y, a, b) => { const vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1e-9, t = clamp(((x - a[0]) * vx + (y - a[1]) * vy) / L2, 0, 1); return Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t); };
+  const lumOf = (c) => (c & 255) * 0.3 + (c >>> 8 & 255) * 0.59 + (c >>> 16 & 255) * 0.11, INK = 0xff160f13;
+  // the hydra's painter notes only its forms: whose each pixel is, is told by the form that lies foremost there
+  function claim(f, g) { const names = [''], no = new Map(), w = g.w, h = g.h, Z = new Float32Array(w * h).fill(-1e9), ids = new Uint16Array(w * h), dx = f.ax + (g.ox || 0), dy = f.ay + (g.oy || 0); for (const m of g.forms) { if (m.kind !== 't') continue; let v = no.get(m.name); if (v == null) { no.set(m.name, (v = names.length)); names.push(m.name); } const q = m.q; for (let k = 0; k + 4 < q.length; k += 4) { const a = [q[k] / 16 + dx, q[k + 1] / 16 + dy, q[k + 2] / 16 + 0.6, q[k + 3] / 16], b = [q[k + 4] / 16 + dx, q[k + 5] / 16 + dy, q[k + 6] / 16 + 0.6, q[k + 7] / 16], r = Math.max(a[2], b[2]), ux = b[0] - a[0], uy = b[1] - a[1], l2 = ux * ux + uy * uy || 1e-9;
+        for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1]) - r)); y <= Math.min(h - 1, Math.max(a[1], b[1]) + r); y++) for (let x = Math.max(0, Math.floor(Math.min(a[0], b[0]) - r)); x <= Math.min(w - 1, Math.max(a[0], b[0]) + r); x++) { const t = clamp(((x + 0.5 - a[0]) * ux + (y + 0.5 - a[1]) * uy) / l2, 0, 1), rr = a[2] + (b[2] - a[2]) * t, ex = x + 0.5 - a[0] - ux * t, ey = y + 0.5 - a[1] - uy * t, d = rr * rr - ex * ex - ey * ey; if (d <= 0) continue; const z = a[3] + (b[3] - a[3]) * t + Math.sqrt(d), i = y * w + x; if (z > Z[i]) { Z[i] = z; ids[i] = v; } } } }
+    // (what stands out beyond the forms, a horn, a tongue: the nearest part's)
+    for (let s = 0; s < 6; s++) { const add = []; for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) if (!ids[i] && g.d[i]) { const v = ids[i - 1] || ids[i + 1] || ids[i - w] || ids[i + w]; if (v) add.push(i, v); } if (!add.length) break; for (let k = 0; k < add.length; k += 2) ids[add[k]] = add[k + 1]; } g.ids = ids; g.names = names; }
+  // what is known of a picture: its size, colours, which part each pixel is, and the points each part's forms run through (picture pixels)
+  function read(f) {
+    const g = G.Hy && G.Hy.geo.get(f.c); if (!g || !g.forms.length) return null; if (!g.ids) { if (!/^g\d+$/.test(g.forms[0].name)) return null; claim(f, g); }
+    const W = f.c.width, H = f.c.height, N = W * H, bb = G.bboxOf(f.c), C = new Uint32Array(bb.D.buffer, bb.D.byteOffset, N), id = new Uint16Array(N), z = new Float32Array(N).fill(-1e9), ox = g.ox || 0, oy = g.oy || 0, cnt = new Float64Array(g.names.length), cx = new Float64Array(g.names.length), cy = new Float64Array(g.names.length);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = x + ox, Y = y + oy; if (X >= g.w || Y >= g.h) continue; const i = y * W + x, j = Y * g.w + X, v = g.ids[j]; if (g.d[j]) z[i] = g.z0 + g.zs * g.d[j]; if (v && C[i] >>> 24 > 40) { id[i] = v; cnt[v]++; cx[v] += x + 0.5; cy[v] += y + 0.5; } }
+    const F = new Map(); for (const m of g.forms) { const k = m.own || m.name; let l = F.get(k); if (!l) F.set(k, (l = [])); l.push(m); }
+    return { f, g, W, H, N, C, id, z, names: g.names, cnt, at: (v) => (cnt[v] ? [cx[v] / cnt[v], cy[v] / cnt[v]] : null), forms: F };
+  }
+  const ptsOf = (R, n) => { const out = []; for (const m of R.forms.get(n) || []) { const q = m.q; if (m.kind === 't') for (let i = 0; i < q.length; i += 4) out.push([q[i] / 16 + R.f.ax, q[i + 1] / 16 + R.f.ay, q[i + 2] / 16, q[i + 3] / 16]); else if (m.kind === 'b') out.push([q[0] / 16 + R.f.ax, q[1] / 16 + R.f.ay, Math.min(q[3], q[4]) / 16, q[2] / 16]); else if (m.kind === 'e') out.push([q[0] / 16 + R.f.ax, q[1] / 16 + R.f.ay, Math.min(Math.hypot(q[3], q[4]), Math.hypot(q[6], q[7]), Math.hypot(q[9], q[10])) / 16 + 0.5, q[2] / 16]); else if (m.kind === 'w') { const Q = q.q, ni = q.ni - 1, nj = q.nj - 1; for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) { const j = (Math.round(u * ni) * q.nj + Math.round(v * nj)) * 3; out.push([Q[j] / 16 + R.f.ax, Q[j + 1] / 16 + R.f.ay, 0.6, Q[j + 2] / 16]); } } } return out; };
+  // a plate: one group of parts by itself on the body's own picture grid. c: colours, s: 2 its own skin, 1 the dark line round it, z: how near, id: which part
+  const plate = (R) => ({ c: new Uint32Array(R.N), s: new Uint8Array(R.N), z: new Float32Array(R.N).fill(-1e9), id: new Uint16Array(R.N), n: 0 });
+  function fromSolo(R, S, out = plate(R)) {
+    const g = G.Hy.geo.get(S.c); if (!g || !g.ids) return null; const w = S.c.width, h = S.c.height, D = new Uint32Array(S.c.getContext('2d').getImageData(0, 0, w, h).data.buffer), dx = Math.round(R.f.ax - S.ax), dy = Math.round(R.f.ay - S.ay), ox = g.ox || 0, oy = g.oy || 0, no = g.names.map((n) => Math.max(0, R.names.indexOf(n)));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = D[y * w + x], X = x + dx, Y = y + dy; if (v >>> 24 < 200 || X < 0 || Y < 0 || X >= R.W || Y >= R.H) continue; const i = Y * R.W + X, xx = x + ox, yy = y + oy, d = xx < g.w && yy < g.h ? g.d[yy * g.w + xx] : 0; out.c[i] = v; out.s[i] = d ? 2 : 1; if (d) { out.z[i] = g.z0 + g.zs * d; out.id[i] = no[g.ids[yy * g.w + xx]]; out.n++; } }
+    return out;
+  }
+  // made up: its forms laid down once more, lit as js/hyart.js lights them, in the colours that are seen of it (of its twin on the other side where nothing is); what is seen of it is taken as it is
+  function mime(R, has) {
+    const P = plate(R), { W, H, N, C, id, names } = R, nx = new Float32Array(N), ny = new Float32Array(N), nz = new Float32Array(N), ax = R.f.ax, ay = R.f.ay, RP = [];
+    // (the colour of a hidden pixel: that of the nearest one of its part that is seen, as it is in the light)
+    const from = new Int32Array(N).fill(-1), hexOf = (c) => '#' + [c & 255, c >>> 8 & 255, c >>> 16 & 255].map((q) => q.toString(16).padStart(2, '0')).join('');
+    if (!R.mean) { const n = names.length, a = new Float64Array(n), c = new Float64Array(n); R.lum = new Float32Array(N); for (let i = 0; i < N; i++) { if (!id[i]) continue; const l = (R.lum[i] = lumOf(C[i])); if (l > 46) { a[id[i]] += l; c[id[i]]++; } } R.mean = a.map((v, k) => (c[k] ? v / c[k] : 60)); }
+    const LU = R.lum, nearLum = (v, m, hue) => { let b = 1e9, bc = 0; const t = hue && [(hue & 255) / (lumOf(hue) || 1), (hue >>> 16 & 255) / (lumOf(hue) || 1)]; for (let i = 0; i < N; i++) { if (id[i] !== v || LU[i] < 46 || (t && LU[i] < m)) continue; const l = LU[i], d = t ? Math.abs((C[i] & 255) / l - t[0]) + Math.abs((C[i] >>> 16 & 255) / l - t[1]) : Math.abs(l - m); if (d < b) { b = d; bc = C[i]; } } return bc; };
+    const LIT = R.lit || (R.lit = new Map()), lit = (i) => { let r = LIT.get(i); if (r) return r; const x = i % W, y = (i / W) | 0, v = id[i], x0 = Math.max(0, x - 3), x1 = Math.min(W - 1, x + 3), y0 = Math.max(0, y - 3), y1 = Math.min(H - 1, y + 3); let s = 0, n = 0, c = C[i]; for (let b = y0; b <= y1; b++) for (let a = x0, j = b * W + a; a <= x1; a++, j++) if (id[j] === v) { s += LU[j]; n++; } const w = s / n * 1.12; let bd = 1e9; for (let b = y0; b <= y1; b++) for (let a = x0, j = b * W + a; a <= x1; a++, j++) if (id[j] === v) { const d = Math.abs(LU[j] - w); if (d < bd) { bd = d; c = C[j]; } }
+      const m = R.mean[v] * 0.85; if (lumOf(c) < m) c = nearLum(v, m, c) || c; /* (seen only in the shade there: the lit pixel of that part most like it in hue) */ LIT.set(i, (r = G.Hy.ramp(hexOf(c)))); return r; };
+    const ramp = (v) => { if (RP[v]) return RP[v]; let h = 0, far = 0; const n = names[v], bare = (q) => q.replace(/(-1|[1LRFN])/, ''), tw = names.findIndex((m, q) => q !== v && R.cnt[q] > 2 && m.length > 2 && bare(m) === bare(n)); if (tw >= 0) { h = nearLum(tw, R.mean[tw]); far = 1; } if (!h) for (let q = 1; q < names.length && !h; q++) if (has(q) && R.cnt[q] > 2) h = nearLum(q, R.mean[q]); if (!h) { let b = 0; for (let q = 1; q < names.length; q++) if (R.cnt[q] > R.cnt[b]) b = q; h = nearLum(b, R.mean[b]); } return (RP[v] = G.Hy.ramp(h ? hexOf(h) : '#806050', far)); };
+    const lay = (i, z, a, b, c, v) => { if (z <= P.z[i]) return; P.z[i] = z; nx[i] = a; ny[i] = b; nz[i] = c; P.id[i] = v; P.s[i] = 2; }, box = (a, b, c, d, fn) => { for (let y = Math.max(0, Math.floor(b)); y <= Math.min(H - 1, Math.ceil(d)); y++) for (let x = Math.max(0, Math.floor(a)); x <= Math.min(W - 1, Math.ceil(c)); x++) fn(x + 0.5, y + 0.5, y * W + x); };
+    for (let v = 1; v < names.length; v++) { if (!has(v)) continue; for (const m of R.forms.get(names[v]) || []) { const q = m.q; if (m.on && m.kind !== 't') continue;
+      if (m.kind === 't') for (let k = 0; k + 4 < q.length || k === 0; k += 4) { const o = k + 4 < q.length ? k + 4 : k, a = [q[k] / 16 + ax, q[k + 1] / 16 + ay, q[k + 2] / 16, q[k + 3] / 16], b = [q[o] / 16 + ax, q[o + 1] / 16 + ay, q[o + 2] / 16, q[o + 3] / 16], r = Math.max(a[2], b[2]), dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1e-9; box(Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r, (x, y, i) => { const t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l2, 0, 1), rr = a[2] + (b[2] - a[2]) * t, ex = x - a[0] - dx * t, ey = y - a[1] - dy * t, d2 = ex * ex + ey * ey; if (d2 < rr * rr) { const e = Math.sqrt(rr * rr - d2); lay(i, a[3] + (b[3] - a[3]) * t + e, ex / rr, ey / rr, e / rr, v); } }); if (o === k) break; }
+      else if (m.kind === 'b') { const x0 = q[0] / 16 + ax, y0 = q[1] / 16 + ay, z0 = q[2] / 16, A = q[3] / 16, B = q[4] / 16, c = Math.cos(q[5] / 4096), s = Math.sin(q[5] / 4096), rz = q[6] / 16, r = Math.max(A, B); box(x0 - r, y0 - r, x0 + r, y0 + r, (x, y, i) => { const p = ((x - x0) * c + (y - y0) * s) / A, u = (-(x - x0) * s + (y - y0) * c) / B, e = 1 - p * p - u * u; if (e > 0) { const n = Math.sqrt(e); lay(i, z0 + n * rz, p * c - u * s, p * s + u * c, n, v); } }); }
+      else if (m.kind === 'e') { const x0 = q[0] / 16 + ax, y0 = q[1] / 16 + ay, z0 = q[2] / 16, hx = Math.hypot(q[3], q[6], q[9]) / 16 || 1, hy = Math.hypot(q[4], q[7], q[10]) / 16 || 1, xy = (q[3] * q[4] + q[6] * q[7] + q[9] * q[10]) / 256, dt = hx * hx * hy * hy - xy * xy || 1e-6, hz = Math.hypot(q[5], q[8], q[11]) / 16; box(x0 - hx, y0 - hy, x0 + hx, y0 + hy, (x, y, i) => { const a = x - x0, b = y - y0, e = 1 - (a * a * hy * hy - 2 * a * b * xy + b * b * hx * hx) / dt; if (e > 0) { const n = Math.sqrt(e); lay(i, z0 + n * hz, a / hx, b / hy, n, v); } }); }
+      else if (m.kind === 'w') { const Q = m.q.q, ni = m.q.ni, nj = m.q.nj, pt = (i, j) => [Q[(i * nj + j) * 3] / 16 + ax, Q[(i * nj + j) * 3 + 1] / 16 + ay, Q[(i * nj + j) * 3 + 2] / 16], tri = (a, b, c) => { const ar = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(ar) < 1e-3) return; box(Math.min(a[0], b[0], c[0]) - 0.5, Math.min(a[1], b[1], c[1]) - 0.5, Math.max(a[0], b[0], c[0]), Math.max(a[1], b[1], c[1]), (x, y, i) => { const u = ((x - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / ar, w = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / ar; if (u >= -0.01 && w >= -0.01 && u + w <= 1.01) lay(i, a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * w, 0, -0.2, 0.9, v); }); }; for (let i = 0; i + 1 < ni; i++) for (let j = 0; j + 1 < nj; j++) { tri(pt(i, j), pt(i + 1, j), pt(i + 1, j + 1)); tri(pt(i, j), pt(i + 1, j + 1), pt(i, j + 1)); } } } }
+    { let Q = []; for (let i = 0; i < N; i++) if (id[i] && has(id[i]) && R.cnt[id[i]] > 5) { from[i] = i; if (P.s[i - 1] === 2 && !id[i - 1] || id[i - 1] !== id[i] || id[i + 1] !== id[i] || id[i - W] !== id[i] || id[i + W] !== id[i]) Q.push(i); } while (Q.length) { const q = []; for (const i of Q) for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < N && from[j] < 0 && P.s[j] === 2 && P.id[j] === id[from[i]]) { from[j] = from[i]; q.push(j); } Q = q; } }
+    for (let i = 0; i < N; i++) { if (id[i] && has(id[i])) { P.s[i] = 2; P.c[i] = C[i]; P.id[i] = id[i]; P.z[i] = Math.max(P.z[i], R.z[i]); } else if (P.s[i]) { const l = -0.42 * nx[i] - 0.72 * ny[i] + 0.55 * nz[i]; P.c[i] = (from[i] >= 0 ? lit(from[i]) : ramp(P.id[i]))[l < -0.42 ? 0 : l < -0.14 ? 1 : l < 0.1 ? 2 : l < 0.3 ? 3 : l < 0.8 ? 4 : 5]; } if (P.s[i]) P.n++; }
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (!P.s[i] && ((x && P.s[i - 1] === 2) || (x < W - 1 && P.s[i + 1] === 2) || (y && P.s[i - W] === 2) || (y < H - 1 && P.s[i + W] === 2))) { P.s[i] = 1; P.c[i] = INK; }
+    return P;
+  }
+  // the dark line round a plate goes with the skin it runs along
+  function rim(R, P, at, own) { const { W, N } = R; for (let i = 0; i < N; i++) if (P.s[i] === 1) for (const j of [i - W, i + W, i - 1, i + 1, i - W - 1, i - W + 1, i + W - 1, i + W + 1]) if (j >= 0 && j < N && P.s[j] === 2) { at[i] = at[j]; own[at[j]].push(i); break; } }
+  // each piece is one piece: a scrap of it lying apart from the rest goes to the piece it touches
+  function tidy(R, P, at, own, more) { const { W, N } = R, seen = new Uint8Array(N); own.forEach((L, k) => { const C = []; for (const i0 of L) { if (seen[i0]) continue; const q = [i0], t = new Map(); seen[i0] = 1; for (let h = 0; h < q.length; h++) { const i = q[h]; for (const j of [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]) { if (j < 0 || j >= N || P.s[j] !== 2) continue; if (at[j] === k) { if (!seen[j]) { seen[j] = 1; q.push(j); } } else if (at[j] >= 0) t.set(at[j], (t.get(at[j]) || 0) + 1); } } C.push([q, t]); }
+      if (C.length < 2) return; C.sort((a, b) => b[0].length - a[0].length); const gone = new Set(); for (const [q, t] of C.slice(1)) { let to = -1, m = 0; for (const [o, c] of t) if (c > m) { m = c; to = o; } if (to < 0) continue; for (const i of q) { at[i] = to; own[to].push(i); gone.add(i); } } if (gone.size) { own[k] = own[k].filter((i) => !gone.has(i)); more[k] = more[k].filter((i) => !gone.has(i)); } }); }
+  // cut a plate along a chain of bones: pts: its joints, first the root; J[k]: how far piece k reaches round the joint at its end (px; null: as thick as the limb is there).
+  // whole(v): the piece all of a named part goes to (what a hand holds: the last), or -1: by the nearest bone -> the pieces' pixels; at: which piece each pixel is; mid, rad: the middle of the limb at each joint, half its thickness
+  function cut(R, P, pts, wide, whole, rd) {
+    const { W, H, N } = R, n = pts.length - 1, at = new Int8Array(N).fill(-1), mid = pts.map((p) => p.slice(0, 2)), wd = (k) => (wide.length ? wide[k] : wide), rad = pts.map((p, k) => wd(k)), on = (x, y) => { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= W || y >= H) return false; const i = y * W + x; return P.s[i] === 2 && !(whole && whole(P.id[i]) >= 0); };
+    const un = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, D = []; for (let k = 0; k < n; k++) D.push(un(pts[k], pts[k + 1]));
+    const bis = []; for (let k = 1; k < n; k++) { let d = [D[k - 1][0] + D[k][0], D[k - 1][1] + D[k][1]]; if (Math.hypot(d[0], d[1]) < 0.35) d = [-D[k - 1][1], D[k - 1][0]]; const l = Math.hypot(d[0], d[1]); d = [d[0] / l, d[1] / l]; bis[k] = d; if (rd && rd[k] != null) { rad[k] = rd[k]; continue; }
+      if (!on(mid[k][0], mid[k][1])) continue; const m = [-d[1], d[0]], go = (s) => { let t = 0; while (t < wd(k) * 2.4 + 2 && on(mid[k][0] + m[0] * s * (t + 0.5), mid[k][1] + m[1] * s * (t + 0.5))) t += 0.5; return t; }, a = go(1), b = go(-1); if (a + b > 1) { const lim = wd(k) * 1.7 + 1, q = Math.min(lim, (a + b) / 2); if ((a + b) / 2 <= lim) mid[k] = [mid[k][0] + m[0] * (a - b) / 2, mid[k][1] + m[1] * (a - b) / 2]; rad[k] = Math.max(0.9, q); } }
+    const own = Array.from({ length: n }, () => []), more = Array.from({ length: n }, () => []);
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { if (P.s[i] !== 2) continue; const px = x + 0.5, py = y + 0.5, wh = whole && P.id[i] ? whole(P.id[i]) : -1; let b = 0, bd = 1e9;
+      if (wh >= 0) b = Math.min(n - 1, wh); else for (let k = 0; k < n; k++) { const d = segD(px, py, mid[k], mid[k + 1]); if (d < bd - 1e-6) { bd = d; b = k; } else if (d < bd + 1e-6 && k > b && bis[k] && (px - mid[k][0]) * bis[k][0] + (py - mid[k][1]) * bis[k][1] > 0) b = k; }
+      at[i] = b; own[b].push(i); if (wh >= 0) continue; if (b < n - 1 && Math.hypot(px - mid[b + 1][0], py - mid[b + 1][1]) <= rad[b + 1]) more[b + 1].push(i); if (b > 0 && Math.hypot(px - mid[b][0], py - mid[b][1]) <= rad[b]) more[b - 1].push(i); }
+    if (n > 1) { tidy(R, P, at, own, more); more.forEach((L, k) => { if (!L.length) return; const left = new Set(L), q = []; for (const i of L) if ([i - 1, i + 1, i - W, i + W].some((j) => at[j] === k)) { q.push(i); left.delete(i); } for (let h = 0; h < q.length; h++) for (const j of [q[h] - 1, q[h] + 1, q[h] - W, q[h] + W]) if (left.delete(j)) q.push(j); if (left.size) more[k] = q; }); }
+    rim(R, P, at, own);
+    return { own, more, at, mid, rad };
+  }
+  // a stretch of a bone that lies hidden in its own plate (a forearm folded over the upper arm, a shaft before it): filled along the bone from what is seen of it
+  function mend(R, P, L, a, b, r, k) { const { W, H } = R, has = new Set(L), vx = b[0] - a[0], vy = b[1] - a[1], l = Math.hypot(vx, vy) || 1, ux = vx / l, uy = vy / l, out = []; for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1]) - r)); y <= Math.min(H - 1, Math.max(a[1], b[1]) + r); y++) for (let x = Math.max(0, Math.floor(Math.min(a[0], b[0]) - r)); x <= Math.min(W - 1, Math.max(a[0], b[0]) + r); x++) { const i = y * W + x; if (has.has(i) || P.s[i] !== 2) continue; const t = (x + 0.5 - a[0]) * ux + (y + 0.5 - a[1]) * uy, s = -(x + 0.5 - a[0]) * uy + (y + 0.5 - a[1]) * ux; if (t < -r * 0.3 || t > l + r * 0.3 || Math.abs(s) > r) continue;
+      let src = -1; for (let d = 1; d < l + r && src < 0; d++) for (const g of [1, -1]) { const X = Math.floor(a[0] + ux * (t + g * d) - uy * s), Y = Math.floor(a[1] + uy * (t + g * d) + ux * s), j = Y * W + X; if (X >= 0 && Y >= 0 && X < W && Y < H && has.has(j) && P.s[j] === 2) { src = j; break; } } if (src >= 0) out.push(i, src); } return out; }
+  // the bones of a limb that no skeleton tells of: from its forms, the end nearest the body, the far end, and where it bends most
+  function boneOf(R, names, root) {
+    const T = []; for (const n of names) for (const m of R.forms.get(n) || []) if (m.kind === 't') for (let i = 0; i < m.q.length; i += 4) T.push([m.q[i] / 16 + R.f.ax, m.q[i + 1] / 16 + R.f.ay, m.q[i + 2] / 16]); if (T.length < 2) return null;
+    let a = T[0], bd = 1e9; for (const p of T) { const d = Math.hypot(p[0] - root[0], p[1] - root[1]) - p[2] * 0.5; if (d < bd) { bd = d; a = p; } } let e = a, fd = 0; for (const p of T) { const d = Math.hypot(p[0] - a[0], p[1] - a[1]); if (d > fd) { fd = d; e = p; } } if (fd < 2) return null;
+    const ux = (e[0] - a[0]) / fd, uy = (e[1] - a[1]) / fd; let b = null, bb = -1; for (const p of T) { const t = (p[0] - a[0]) * ux + (p[1] - a[1]) * uy, s = Math.abs((p[1] - a[1]) * ux - (p[0] - a[0]) * uy); if (t < fd * 0.22 || t > fd * 0.8) continue; const v = s + fd * 0.12 * (1 - Math.abs(t / fd - 0.5) * 2); if (v > bb) { bb = v; b = p; } } if (!b) b = [(a[0] + e[0]) / 2, (a[1] + e[1]) / 2, (a[2] + e[2]) / 2]; return { a, b, e, r: Math.max(0.8, b[2]) }; }
+  // who is who: the parts of an upright body by their names (or, where a sculptor numbered them, by which bone they lie along): -> { armF, armB, legF, legB: { n: names, h: what the hand holds }, head, wing: [[names]], rest }
+  function sort2(R, J) {
+    const ax = R.f.ax, ay = R.f.ay, at = (v) => [ax + v[0], ay + v[1]], line = (k) => (J[k[0]] && J[k[1]] && J[k[2]] ? k.map((q) => at(J[q])) : null), LN = { armF: line(['shF', 'elF', 'haF']), armB: line(['shB', 'elB', 'haB']), legF: line(['hipF', 'knF', 'ftF']), legB: line(['hipB', 'knB', 'ftB']) };
+    const far = (p, L) => Math.min(segD(p[0], p[1], L[0], L[1]), segD(p[0], p[1], L[1], L[2])), hc = at(J.head), neck = at(J.neck), pel = at(J.pelvis), Q = { lost: [], armF: [], armB: [], legF: [], legB: [], heldF: [], heldB: [], head: [], wing: (J.wings || []).map(() => []), rest: [] }, S = { arm: [[], []], leg: [[], []] }, late = [], P = R.names.map((n, v) => (n ? ptsOf(R, n) : null)), mean = (v, fn) => { const p = P[v].length ? P[v] : R.at(v) ? [R.at(v)] : []; if (!p.length) return 1e9; let s = 0; for (const q of p) s += fn(q); return s / p.length; };
+    const held = (n, v) => { let f = 1e9, b = 1e9; const pt = P[v].length ? P[v] : R.at(v) ? [R.at(v)] : []; for (const p of pt) { if (LN.armF) f = Math.min(f, Math.hypot(p[0] - LN.armF[2][0], p[1] - LN.armF[2][1]) - (p[2] || 0)); if (LN.armB) b = Math.min(b, Math.hypot(p[0] - LN.armB[2][0], p[1] - LN.armB[2][1]) - (p[2] || 0)); } if (f > 1e8 && b > 1e8) Q.rest.push(n); else if (b < f - 1) Q.heldB.push(n); else Q.heldF.push(n); };
+    R.names.forEach((n, v) => { if (!n) return; if (/^\d+\|/.test(n)) { late.push(v); return; } const [k, s] = kindOf(n);
+      if ((k === 'arm' || k === 'leg') && s >= 0) S[k][s].push(n); else if (k === 'held') late.push(v); else if (k === 'head') Q.head.push(n); else if (k === 'wing' && Q.wing.length) { let b = 0, bd = 1e9; J.wings.forEach((w, i) => { const d = mean(v, (p) => Math.min(...w.segs.map((h) => segD(p[0], p[1], at([h[0], h[1]]), at([h[2], h[3]]))))); if (d < bd) { bd = d; b = i; } }); Q.wing[b].push(n); }
+      else if (k === 'maybe') late.push(v); else Q.rest.push(n); });
+    // which of the two is the near one: by which of the skeleton's limbs its forms run along
+    const pair = {}; for (const k of ['arm', 'leg']) { const c = (s, L) => { if (!L || !S[k][s].length) return 0; let t = 0, m = 0; for (const n of S[k][s]) { const v = R.names.indexOf(n), d = mean(v, (p) => far(p, L)); if (d < 1e8) { t += d; m++; } } return m ? t / m : 0; }, F = LN[k + 'F'], B = LN[k + 'B'], sw = F && B ? c(0, F) + c(1, B) < c(0, B) + c(1, F) - 1e-6 : !B && S[k][0].length && (!S[k][1].length || c(0, F) < c(1, F)); pair[k] = sw ? [k + 'F', k + 'B'] : [k + 'B', k + 'F']; for (const s of [0, 1]) Q[pair[k][s]].push(...S[k][s]); }
+    for (const v of late) { const n = R.names[v], [k, s] = kindOf(n);
+      if (k === 'held') { const a = s >= 0 && pair.arm[s]; if (a && Q[a].length && LN[a]) Q[a === 'armF' ? 'heldF' : 'heldB'].push(n); else held(n, v); continue; }
+      const c = mean(v, (p) => Math.hypot(p[0] - hc[0], p[1] - hc[1])); if (k === 'maybe') { if (n === 'skull' && Q.heldF.length + Q.heldB.length) { Q[Q.heldF.length ? 'heldF' : 'heldB'].push(n); continue; } if (c < J.hr * 1.7 + 1 && mean(v, (p) => p[1]) < neck[1] + J.hr * 0.4) Q.head.push(n); else if (LN.armF && mean(v, (p) => Math.hypot(p[0] - LN.armF[2][0], p[1] - LN.armF[2][1])) < mean(v, (p) => segD(p[0], p[1], neck, pel)) * 0.8) held(n, v); else Q.rest.push(n); continue; }
+      // (numbered: along which bone: the one whose flesh it lies in, or nearest to)
+      const cand = [], aw = Math.max(1, (J.aw || J.tw * 0.38) * 1.4), lw = Math.max(1, (J.lw || J.tw * 0.42) * 1.4), by = (q, r, fn) => { let m = 0; const d = mean(v, (p) => { const e = fn(p), s = Math.max(0, e - r) * 0.6 + e / r * 0.5; if (s > m) m = s; return s; }), t = (d + m) / 2; if (d < 1e8) cand.push([q, q === 'rest' ? Math.min(5, t) : t]); }, seg = (h) => (p) => segD(p[0], p[1], at([h[0], h[1]]), at([h[2], h[3]]));
+      by('rest', Math.max(1, J.tw * 1.05), (p) => segD(p[0], p[1], neck, pel)); by('head', Math.max(1, J.hr * 1.1), (p) => Math.hypot(p[0] - hc[0], p[1] - hc[1])); for (const q of ['armF', 'armB']) if (LN[q]) by(q, aw, (p) => far(p, LN[q])); for (const q of ['legF', 'legB']) if (LN[q]) by(q, lw, (p) => far(p, LN[q]));
+      for (const h of J.headX || []) by('head', Math.max(1, h[4] || 1), seg(h)); for (const h of J.bodyX || []) by('rest', Math.max(1, h[4] || 1), seg(h)); (J.wings || []).forEach((w, i) => { for (const h of w.segs) by(i, Math.max(1, h[4] || 1), seg(h)); }); for (const [q, w] of [['heldF', J.wpn], ['heldB', J.wpnB]]) if (Array.isArray(w)) by(q, Math.max(1, (w[4] || 1) * 1.4), seg(w));
+      const g = +n.split('|')[0], pr = { 1: 'rest', 2: 'head' }[g]; for (const q of cand) if (q[0] === pr) q[1] *= 0.5; cand.sort((a, b) => a[1] - b[1]); const w = cand[0]; if (!w) Q.lost.push(n); /* (nowhere to be seen, and too small to have been noted) */ else if (typeof w[0] === 'number') Q.wing[w[0]].push(n); else Q[w[0]].push(n); }
+    return { Q, LN }; }
+  // a skeleton read off the forms, for a body with arms and legs whose painter tells of none
+  function apeJ(R) { const f = R.f, by = (k, s) => R.names.filter((n) => { if (!n) return false; const q = kindOf(n); return q[0] === k && (s == null || q[1] === s); }), tr = R.names.filter((n) => /^(torso|body|trunk|chest)(~|$)/.test(n)), hd = by('head'); if (!tr.length || !hd.length) return null; const C = (L) => { let x = 0, y = 0, w = 0, r = 0; for (const n of L) for (const p of ptsOf(R, n)) { const q = p[2] * p[2]; x += p[0] * q; y += p[1] * q; w += q; if (p[2] > r) r = p[2]; } return w ? [x / w, y / w, r] : null; }, c = C(tr), h = C(hd); if (!c || !h) return null; const B = [['arm', 1], ['arm', 0], ['leg', 1], ['leg', 0]].map(([k, s]) => boneOf(R, by(k, s), c)); if (B.some((b) => !b)) return null;
+    const rl = (p) => [p[0] - f.ax, p[1] - f.ay], pel = [(B[2].a[0] + B[3].a[0]) / 2, (B[2].a[1] + B[3].a[1]) / 2], sh = [(B[0].a[0] + B[1].a[0]) / 2, (B[0].a[1] + B[1].a[1]) / 2], J = { neck: rl([(h[0] * 0.55 + sh[0] * 0.45), (h[1] * 0.55 + sh[1] * 0.45)]), pelvis: rl(pel), head: rl(h), hr: h[2] * 1.5, tw: c[2], aw: B[0].r, lw: B[2].r }; [['F', 0], ['B', 1]].forEach(([s, i]) => { J['sh' + s] = rl(B[i].a); J['el' + s] = rl(B[i].b); J['ha' + s] = rl(B[i].e); J['hip' + s] = rl(B[i + 2].a); J['kn' + s] = rl(B[i + 2].b); J['ft' + s] = rl(B[i + 2].e); }); return J; }
+  const listed = (L) => L.join(',');
+  // the pictures wanted for a frame: what to ask js/eight.js for (p.only), so that they are there when it dies
+  function wants(f, body) { const o = recipe(f, body); return o ? o.map((g) => g.ask) : []; }
+  // the groups a body is painted in: [{ id, n: names, ask }]; the last is all that is left (the trunk and what hangs on it)
+  function recipe(f, body) {
+    const e = f._rx || (f._rx = {}); if (e[body] !== undefined) return e[body]; e[body] = null; const R = read(f); if (!R) return null; let g = null; f._rd = R;
+    if (body === 'quad' && ['torso', 'armN', 'armF', 'legN', 'legF', 'head'].every((n) => R.names.includes(n))) { g = recipe(f, 'biped'); if (g) g.up = 1; return (e[body] = g); } // (an ape goes on its knuckles, but it falls like a man)
+    if (body === 'biped') { const J = validJ(f, f.joints) || apeJ(R); if (!J) return null; const { Q, LN } = sort2(R, J); g = []; const fish = Q.rest.filter((n) => /^(tail|fluke|hipfin)/.test(n)); if (J.robe && fish.length && pathOf(R, ['tail'], [f.ax + J.pelvis[0], f.ay + J.pelvis[1]])) { Q.fish = fish; Q.rest = Q.rest.filter((n) => !fish.includes(n)); } if (!J.robe && Q.legF.concat(Q.legB).every((n) => /^boot/.test(n)) && Q.rest.some((n) => /^robe/.test(n))) { J.robe = true; Q.rest.push(...Q.legF, ...Q.legB); Q.legF = []; Q.legB = []; } // (a long robe: only its boots show)
+      const put = (id, n) => { if (n.length) g.push({ id, n, ask: listed(n) }); };
+      for (const s of ['F', 'B']) if (LN['arm' + s] && Q['arm' + s].length) put('arm' + s, Q['arm' + s].concat(Q['held' + s])); if (!J.robe) for (const s of ['F', 'B']) if (LN['leg' + s] && Q['leg' + s].length) put('leg' + s, Q['leg' + s]); if (Q.fish) put('fish', Q.fish); put('head', Q.head); Q.wing.forEach((n, i) => put('wing' + i, n)); if (!g.length) return null;
+      const all = g.flatMap((q) => q.n); g.push({ id: 'rest', n: R.names.filter((n) => n && !all.includes(n)), ask: '!' + listed(all.concat(Q.lost)) }); g.Q = Q; g.J = J; }
+    else if (body === 'quad' || body === 'spider') g = recipe4(f, R, body);
+    return (e[body] = g); }
+  // -> the plates of a recipe: painted by themselves where those pictures are there, else made up
+  function plates(f, R, g) { const out = {}; let mimed = 0; for (const q of g) { const S = COOK ? COOK.get(q.ask) : !G.LOW && G.Eight && G.Eight.alone && f._src ? G.Eight.alone(f, q.ask) : null; let P = S && fromSolo(R, S); if (!P || P.n < 1) { const set = new Uint8Array(R.names.length); for (const n of q.n) set[R.names.indexOf(n)] = 1; P = mime(R, (v) => set[v]); if (!S) mimed++; } out[q.id] = P; } out.mimed = mimed; return out; }
+  // limbs: [{ P, at (which of its pieces each pixel is), first (the number of its first piece), n, has: Uint8Array over the names }], pieces: [{ role, base (layer), own, more, fill }] -> the rig
+  function assemble(f, R, limbs, pieces, jl, o) {
+    const { W, H, N, C, id } = R, n = pieces.length, over = new Float64Array(n * n), owner = new Int16Array(N).fill(-1), seen = new Int16Array(N).fill(-1), lim = [], of = new Int8Array(R.names.length).fill(-1); limbs.forEach((L, k) => { for (let v = 1; v < R.names.length; v++) if (L.has[v]) of[v] = k; for (let q = 0; q < L.n; q++) lim[L.first + q] = k; });
+    // a drop, a spark or a flake that hangs in the air beside it (what a dragon drools) isn't of the body: it doesn't go down with it
+    for (const p of pieces) { if (p.own.length < 40) continue; const S = new Set(p.own); if (p.more) for (const i of p.more) S.add(i); const C = []; for (const i0 of p.own) { if (!S.has(i0)) continue; S.delete(i0); const q = [i0]; for (let h = 0; h < q.length; h++) for (let y = -2 * W; y <= 2 * W; y += W) for (let x = -2; x < 3; x++) { const j = q[h] + x + y; if (S.has(j)) { S.delete(j); q.push(j); } } C.push(q); }
+      if (C.length < 2) continue; const bad = new Set(), m = Math.max(...C.map((q) => q.length)); for (const q of C) if (q.length < 30 && q.length < m * 0.2) for (const i of q) bad.add(i); if (bad.size) { p.own = p.own.filter((i) => !bad.has(i)); if (p.more) p.more = p.more.filter((i) => !bad.has(i)); } }
+    // which piece lies over which: what is seen says so, pixel by pixel; where neither is seen, what is nearer
+    const here = new Int16Array(limbs.length), hz = new Float64Array(limbs.length); for (let i = 0; i < N; i++) { const v = id[i], k0 = v ? of[v] : -1; let vis = -1; if (k0 >= 0 && limbs[k0].at[i] >= 0) seen[i] = vis = limbs[k0].first + limbs[k0].at[i]; let m = 0; for (const L of limbs) if (L.P.s[i] === 2) { hz[m] = L.P.z[i]; here[m++] = L.first + L.at[i]; } if (m < 2) continue;
+      for (let a = 0; a < m; a++) for (let b = a + 1; b < m; b++) { const p = here[a], q = here[b]; if (vis === p) over[p * n + q]++; else if (vis === q) over[q * n + p]++; else if (hz[a] > -1e8 && hz[b] > -1e8) { if (hz[a] > hz[b]) over[p * n + q] += 0.3; else over[q * n + p] += 0.3; } } }
+    for (const L of limbs) for (let k = 1; k < L.n; k++) { const a = L.first + k - 1, b = L.first + k, z = (l) => { let s = 0, c = 0; for (const i of l) if (L.P.z[i] > -1e8) { s += L.P.z[i]; c++; } return c ? s / c : 0; }, up = L.trunk != null ? b > L.first + L.trunk : z(pieces[b].own) < z(pieces[a].own) - 1.5; over[(up ? a : b) * n + (up ? b : a)] += 1e4; }
+    for (const [a, b] of o.force || []) over[a * n + b] += 1e4; // (a near wing lies over the trunk, a far one behind it, wherever they fall)
+    const left = pieces.map((p, k) => k), order = []; while (left.length) { let b = 0, bv = 1e18; left.forEach((k, j) => { let v = pieces[k].base * 0.01; for (const q of left) if (q !== k) v += Math.max(0, over[k * n + q] - over[q * n + k]); if (v < bv) { bv = v; b = j; } }); order.push(left.splice(b, 1)[0]); }
+    const pos = []; order.forEach((k, i) => { pos[k] = i; pieces[k].layer = i; });
+    // the dark line round a piece is left off where the living body shows none: there it grows out of what is under it (a shoulder out of the chest)
+    const drop = (k, P, i) => P.s[i] === 1 && C[i] >>> 24 > 200 && seen[i] >= 0 && lim[seen[i]] !== lim[k] && pos[seen[i]] < pos[k] && lumOf(C[i]) > 62;
+    for (let i = 0; i < N; i++) if (C[i] >>> 24 > 40) { if (seen[i] >= 0) { owner[i] = seen[i]; continue; } let b = -1; for (const L of limbs) if (L.at[i] >= 0) { const k = L.first + L.at[i]; if (b < 0 || pos[k] > b) b = pos[k]; } if (b >= 0) owner[i] = order[b]; }
+    for (let step = 0; step < 3; step++) for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) if (owner[i] < 0 && C[i] >>> 24 > 200) { const q = Math.max(owner[i - 1], owner[i + 1], owner[i - W], owner[i + W]); if (q >= 0) owner[i] = q; }
+    const px = pieces.map((p, k) => { const P = limbs[lim[k]].P, I = [], K = [], got = new Set(); for (const i of p.own) if (!drop(k, P, i)) { I.push(i); K.push(P.c[i]); got.add(i); } for (let q = 0; q < (p.fill || []).length; q += 2) if (!got.has(p.fill[q])) { I.push(p.fill[q]); K.push(P.c[p.fill[q + 1]]); got.add(p.fill[q]); } const m = I.length; for (const i of p.more) if (!got.has(i)) { I.push(i); K.push(P.c[i]); got.add(i); } return { i: Int32Array.from(I), c: Uint32Array.from(K), n: m, bear: p.bear }; });
+    const rig = finishRig(f, owner, pieces.map((p) => p.role), pieces.map((p) => p.layer), jl, null, Object.assign({ px, whole: true, mime: !!o.mime }, o)); for (const p of px) delete p.bear; return rig;
+  }
+  const flags = (R, L) => { const a = new Uint8Array(R.names.length); for (const n of L) { const v = R.names.indexOf(n); if (v > 0) a[v] = 1; } return a; };
+  // head, trunk, arms and legs of an upright body, each whole
+  function wholeBiped(f) {
+    const g = recipe(f, 'biped'); if (!g) return null; const R = f._rd || read(f), J = g.J, Q = g.Q, PL = plates(f, R, g), ax = f.ax, ay = f.ay, at = (v) => [ax + v[0], ay + v[1]], ang = (p, q) => Math.atan2(p[1] - q[1], q[0] - p[0]), W = R.W, bb = G.bboxOf(f.c);
+    const limbs = [], pieces = [], jl = [], force = [], neck = at(J.neck), pel = at(J.pelvis), hc = at(J.head), aT = ang(pel, neck), aw = Math.max(0.7, J.aw || J.tw * 0.38) + 0.35, lw = Math.max(0.8, J.lw || J.tw * 0.42) + 0.35, tall = ay - bb.y0;
+    const add = (names, P, C, roles, base, trunk) => { const L = { P, at: C.at, first: pieces.length, n: roles.length, has: flags(R, names), trunk }; limbs.push(L); roles.forEach((role, k) => pieces.push({ role, base, own: C.own[k], more: C.more[k], fill: null })); return L.first; }, one = (P) => { const c = { own: [[]], more: [[]], at: new Int8Array(R.N).fill(-1) }; for (let i = 0; i < R.N; i++) if (P.s[i]) { c.own[0].push(i); c.at[i] = 0; } return c; };
+    const J2 = (a, b, p, lo, hi, role) => jl.push({ a, b, px: p[0] - ax, pz: ay - p[1], lo: Math.min(lo, -0.03), hi: Math.max(hi, 0.03), fr: 0, role });
+    // the trunk; under a robe or a skirt no legs show: the cloth folds at the hip and the knee, as two bands of it
+    const rest = g[g.length - 1], B = PL.rest; let T = 0, robe = null; if (!B || !B.n) return null;
+    { let bot = -1; for (let i = R.N - 1; i >= 0 && bot < 0; i--) if (B.s[i] === 2) bot = (i / W) | 0; const hipY = pel[1] + 1.2;
+      if (J.robe && !Q.fish && bot - hipY >= 5) { const kY = hipY + (bot - hipY) * 0.5, run = (y) => { let a = 1e9, b = -1; for (let x = 0, i = Math.round(y) * W; x < W; x++, i++) if (B.s[i] === 2 && !hang(B.id[i])) { if (x < a) a = x; if (x > b) b = x; } return b < 0 ? null : [a, b + 1]; }, loose = R.names.map((n) => /^(cape|cloak|mantle|pack|quiver|scarf|bird|train|tail|wing)/.test(n)), hang = (v) => loose[v], rh = run(hipY), rk = run(kY), mid = (r) => (r ? (r[0] + r[1]) / 2 : pel[0]);
+        const ph = [mid(rh), hipY]; // (cut level: it is cloth)
+        const lev = { own: [[], [], []], more: [[], [], []], at: new Int8Array(R.N).fill(-1) }, r1 = rh ? (rh[1] - rh[0]) / 2 + 0.6 : 3, bk = [rk ? rk[0] + 1 : pel[0], kY], r2 = rk ? rk[1] - rk[0] - 0.5 : 3;
+        for (let i = 0; i < R.N; i++) { if (B.s[i] !== 2) continue; const x = i % W + 0.5, y = ((i / W) | 0) + 0.5, k = hang(B.id[i]) || y < hipY ? 0 : y < kY ? 1 : 2; lev.own[k].push(i); lev.at[i] = k; if (hang(B.id[i])) continue; if (Math.hypot(x - ph[0], y - ph[1]) <= r1) { if (k === 0) lev.more[1].push(i); else if (k === 1) lev.more[0].push(i); } if (Math.hypot(x - bk[0], y - bk[1]) <= r2) { if (k === 1) lev.more[2].push(i); else if (k === 2) lev.more[1].push(i); } }
+        rim(R, B, lev.at, lev.own); T = add(rest.n, B, lev, ['torso', 'thigh', 'shin'], 3, 0); robe = { ph, pk: bk }; }
+      else T = add(rest.n, B, one(B), ['torso'], 3); }
+    { const r = J.tw * 0.85 + 0.6; pieces[T].bear = (x, y) => segD(x, y, neck, pel) <= r; } // (what it lies and sits on is the body in the clothes: no skirt or cape holds it up)
+    let HD = -1; if (Q.head.length && PL.head && PL.head.n) { HD = add(Q.head, PL.head, one(PL.head), ['head'], 4); }
+    if (HD >= 0) { const o = wrap(ang(neck, hc) - aT); J2(T, HD, neck, -1.0 - o, 0.55 - o, 'neck'); } // (the head tips forward (chin down) further than back)
+    const hand = {}; for (const s of ['B', 'F']) { const id = 'arm' + s, P = PL[id]; if (!P || !P.n) continue; const a = at(J['sh' + s]), b = at(J['el' + s]), e = at(J['ha' + s]), H0 = flags(R, Q['held' + s]), cap = R.names.map((n) => /^(cap|pad|padarm|toparm|sc)(-1|[10LRFN])/.test(n)), C = cut(R, P, [a, b, e], aw, (v) => (H0[v] ? 1 : cap[v] ? 0 : -1)); let loose = s === 'F' ? J.loose && J.wpn : J.looseB && J.wpnB;
+      if (loose && !Q['held' + s].length) loose = false; const k = add(Q[id].concat(Q['held' + s]), P, C, loose ? ['uarm', 'farm', 'prop'] : ['uarm', 'farm'], s === 'F' ? 5 : 0); if (loose) { const l = C.own[1]; C.own[2] = []; pieces[k + 1].own = l.filter((i) => !H0[P.id[i]]); pieces[k + 2].own = l.filter((i) => H0[P.id[i]]); pieces[k + 2].more = []; for (const i of pieces[k + 2].own) C.at[i] = 2; }
+      if (!loose && C.own[1].length < 6) { const l = pieces[k + 1].own; pieces[k].own = pieces[k].own.concat(l); for (const i of l) C.at[i] = 0; pieces[k + 1].own = []; pieces[k + 1].more = []; } // (a crumb of a forearm: the arm is one piece)
+      pieces[k].fill = mend(R, P, C.own[0], a, C.mid[1], Math.min(aw, C.rad[1])); if (Q['held' + s].length) pieces[k + 1].fill = null;
+      const el = C.mid[1], o1 = wrap(ang(a, el) - aT - Math.PI), o2 = wrap(ang(el, e) - ang(a, el)); J2(T, k, a, -0.9 - o1, 2.9 - o1, 'shoulder'); J2(k, k + 1, el, -0.05 - o2, 2.5 - o2, 'elbow'); if (loose) { J2(k + 1, k + 2, e, -3, 3, 'grip'); jl[jl.length - 1].tt = 0; } hand[s] = k + 1; } // (the forearm folds forward)
+    if (Q.fish && PL.fish.n) { const P = pathOf(R, ['tail'], pel), C = cut(R, PL.fish, [P[0], along(P, P.len * 0.5), P[P.length - 1]], [P[0][2], P[P.length >> 1][2], 1]), k = add(Q.fish, PL.fish, C, ['thigh', 'shin'], 2); J2(T, k, P[0], -0.8, 0.8, 'hip'); J2(k, k + 1, C.mid[1], -0.8, 0.8, 'knee'); } // (a tail to swim with)
+    else if (robe) { J2(T, T + 1, robe.ph, -0.3, 1.1, 'hip'); J2(T + 1, T + 2, robe.pk, -1.3, 0.05, 'knee'); }
+    else { const LG = ['B', 'F'].filter((s) => PL['leg' + s] && PL['leg' + s].n), hp = LG.map((s) => at(J['hip' + s])), hip = hp.length === 2 ? [(hp[0][0] + hp[1][0]) / 2, Math.max(hp[0][1], hp[1][1])] : null; // (both hips turn about one axis: two a stride apart would make the legs and the pelvis a frame that can stand on its own)
+      for (const s of LG) { const id = 'leg' + s, P = PL[id], a = at(J['hip' + s]), b = at(J['kn' + s]), e = at(J['ft' + s]), C = cut(R, P, [a, b, e], lw), k = add(Q[id], P, C, ['thigh', 'shin'], s === 'F' ? 2 : 1), kn = C.mid[1], o1 = wrap(ang(a, kn) - aT - Math.PI), o2 = wrap(ang(kn, e) - ang(a, kn)); pieces[k].fill = mend(R, P, C.own[0], a, kn, Math.min(lw, C.rad[1])); J2(T, k, hip || a, -0.55 - o1, 2.0 - o1, 'hip'); J2(k, k + 1, kn, -2.3 - o2, 0.05 - o2, 'knee'); } } // (the shin folds back)
+    (J.wings || []).forEach((w, i) => { const P = PL['wing' + i]; if (!P || !P.n) return; const k = add(Q.wing[i], P, one(P), ['wing'], (w.near ? 3.5 : -0.3) + (w.over || 0) * 0.01); J2(T, k, at(w.at), -1.9, 1.9, 'wing'); force.push(w.near ? [k, T] : [T, k]); }); // (a wing swings about its root on the back, folding or flaring; dead, it can fold flat along the body)
+    return assemble(f, R, limbs, pieces, jl, { size: tall, horiz: false, broken: false, skel: 'rig', mime: PL.mimed > 0, up0: aT, force });
+  }
+  // ---------- bodies on four legs, dragons, birds, spiders ----------
+  // the longest tube among some parts, as a path [x, y, r] from its end nearest `from` outwards
+  function pathOf(R, names, from) { let b = null, bl = 0; for (const n of names) for (const m of R.forms.get(n) || []) { if (m.kind !== 't') continue; const q = m.q, P = []; let l = 0; for (let i = 0; i < q.length; i += 4) { P.push([q[i] / 16 + R.f.ax, q[i + 1] / 16 + R.f.ay, q[i + 2] / 16, q[i + 3] / 16]); if (i) l += Math.hypot(P[P.length - 1][0] - P[P.length - 2][0], P[P.length - 1][1] - P[P.length - 2][1]); } if (l > bl) { bl = l; b = P; } }
+    if (!b || bl < 2) return null; if (from) { const a = b[0], e = b[b.length - 1]; if (Math.hypot(e[0] - from[0], e[1] - from[1]) < Math.hypot(a[0] - from[0], a[1] - from[1])) b.reverse(); } b.len = bl; return b; }
+  // the same from pixels alone (px: their numbers), for limbs too thin to have been noted: [nearest the body, where it bends, the far end]
+  function trail(px, W, from) { if (px.length < 4) return null; const at = (i) => [i % W + 0.5, ((i / W) | 0) + 0.5]; let a = null, e = null, b = null, v = 1e9; for (const i of px) { const p = at(i), d = Math.hypot(p[0] - from[0], p[1] - from[1]); if (d < v) { v = d; a = p; } } v = -1; for (const i of px) { const p = at(i), d = Math.hypot(p[0] - a[0], p[1] - a[1]); if (d > v) { v = d; e = p; } } const l = v; if (l < 4) return null; const ux = (e[0] - a[0]) / l, uy = (e[1] - a[1]) / l; v = l * 0.12; for (const i of px) { const p = at(i), d = Math.abs((p[1] - a[1]) * ux - (p[0] - a[0]) * uy); if (d > v) { v = d; b = p; } } if (!b) b = [(a[0] + e[0]) / 2, (a[1] + e[1]) / 2]; const P = [a, b, e].map((p) => [p[0], p[1], 1, 0]); P.len = Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(e[0] - b[0], e[1] - b[1]); return P; }
+  // where a limb's path bends most (the knee, the hock, the elbow), or its middle
+  function bendOf(P) { const a = P[0], e = P[P.length - 1], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, ux = (e[0] - a[0]) / l, uy = (e[1] - a[1]) / l; let s = 0, b = null, bb = -1; for (let i = 1; i < P.length - 1; i++) { s += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); const t = s / P.len; if (t < 0.22 || t > 0.75) continue; const v = Math.abs((P[i][1] - a[1]) * ux - (P[i][0] - a[0]) * uy) + P.len * 0.14 * (1 - Math.abs(t - 0.48) * 2); if (v > bb) { bb = v; b = P[i]; } } return b || [(a[0] + e[0]) / 2, (a[1] + e[1]) / 2, (a[2] + e[2]) / 2, (a[3] + e[3]) / 2]; }
+  // the point `t` px along a path
+  const along = (P, t) => { for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (t <= l || i === P.length - 1) { const q = l ? clamp(t / l, 0, 1) : 0; return P[i].map((v, k) => P[i - 1][k] + (v - P[i - 1][k]) * q); } t -= l; } return P[0]; };
+  const RIDER = /^(r_|r(leg|boot|body|arm|neck|head|horn)|man\d?$|box$|saddle|seat|cloth|strap|girth|rein|wpn|tip$|paint|trim)/, HEAD4 = /^(head|jaw|beak|ear|horn|ram|bull|frill|nose|ant-?1|tusk|trunk|face|eyes?|brow|crest|lip|disc|hood|lock|mand|lion|lear|mane\d|throat)/, GOAT = /^(gneck|goat|ghorn|gear)/, TAIL = /^(tail|train|stail|snake|shorn|sridge|tsp|fin|bulb|sting)/;
+  // which part belongs to what: legs by name, wings, tail, neck, head; the rest is the trunk
+  function recipe4(f, R, body) {
+    const has = (n) => R.names.includes(n), g = [], legs = new Map(), Q = { head: [], neck: [], tail: [], goat: [], wing: { '-1': [], 1: [] }, rest: [] }, necks = [], clay = R.names.some((n) => /^\d+\|/.test(n)); if (clay && body === 'quad' && !R.names.some((n) => /^1[0-3]\|/.test(n))) return null; const hyd = /^g\d+$/.test(R.names[1] || ''), chim = has('lion'), onNeck = (n) => { const a = pathOf(R, ['neck']), b = pathOf(R, ['body']), c = R.at(R.names.indexOf(n)); if (!a || !b || !c) return true; const d = (P) => Math.min(...P.slice(1).map((p, i) => segD(c[0], c[1], P[i], p) - p[2])); return d(a) < d(b); };
+    for (const n of R.names) { if (!n) continue; let m; if (hyd) { const v = +n.slice(1); if (v > 2 && v < 7) legs.set(n, [n]); else if (v >= 10) { const k = (v - 10) / 3 | 0; necks[k] = (necks[k] || []).concat(n).sort(); } else Q.rest.push(n); continue; }
+      if (clay) { const v = +n.split('|')[0]; if (body === 'spider' ? v >= 20 && v < 28 : v >= 10 && v < 14) { const k = 'c' + v; if (!legs.has(k)) legs.set(k, []); legs.get(k).push(n); } else if (body === 'spider' && v === 1) Q.tail.push(n); else if (body === 'quad' && v === 2) Q.head.push(n); else Q.rest.push(n); continue; }
+      if (RIDER.test(n) && !(n === 'tip' && has('ridge'))) Q.rest.push(n); else if ((m = /^([hf])(-1|1)$/.exec(n)) || (m = /^(?:cl)?(leg)(\d?-?\d+|[FN])$/.exec(n)) || (m = /^(arm|claw|thumb)(-1|1|[FN])$/.exec(n))) { const k = (/^(claw|thumb)$/.test(m[1]) ? 'arm' : m[1]) + m[2]; if (!legs.has(k)) legs.set(k, []); legs.get(k).push(n); } else if ((m = /^wing(-1|1)/.exec(n))) Q.wing[m[1]].push(n); else if (GOAT.test(n) && chim) Q.goat.push(n); else if (TAIL.test(n)) Q.tail.push(n); else if (/^(neck|hackle)/.test(n) || (n === 'mane' && has('neck') && onNeck(n))) Q.neck.push(n); else if (HEAD4.test(n)) Q.head.push(n); else Q.rest.push(n); }
+    if (!Q.rest.length || !legs.size) return null; const put = (id, n, o) => { if (n.length) g.push(Object.assign({ id, n, ask: listed(n) }, o)); };
+    const trunk = Q.rest.find((n) => /^(body|torso|thorax|g1)$/.test(n)) || (clay && Q.rest.find((n) => (body === 'spider' ? /^2\|/ : /^1\|/).test(n) && R.forms.get(n))) || Q.rest[0], tc = ((trunk === 'thorax' || clay) && ptsOf(R, trunk)[0]) || R.at(R.names.indexOf(trunk)) || [f.ax, f.ay - 10]; g.tc = tc; g.trunk = trunk;
+    for (const [k, n] of legs) { let P = pathOf(R, n, tc); if (body === 'spider' && /^(leg|c)/.test(k)) { const v = flags(R, n), px = []; for (let i = 0; i < R.N; i++) if (v[R.id[i]]) px.push(i); const t = trail(px, R.W, tc); if (t) { t.forEach((p) => { p[3] = P ? P[0][3] : /-1$/.test(k) ? -1 : 1; }); P = t; } else P = null; } if (!P) { Q.rest.push(...n); continue; } if (P[0][1] > P[P.length - 1][1] && body === 'quad') P.reverse(); put('leg:' + k, n, { path: P }); }
+    if (!g.length) return null; const P0 = pathOf(R, ['body', 'torso', 'g1'].filter(has)); necks.forEach((n, k) => { if (n && pathOf(R, n)) put('neck' + k, n, { neck: 1 }); }); if (Q.tail.length && (!pathOf(R, Q.tail) || !Q.tail.some((n) => /^(s?tail|train)/.test(n)))) { Q.rest.push(...Q.tail); Q.tail = []; } if (Q.neck.length && !pathOf(R, Q.neck)) { Q.rest.push(...Q.neck); Q.neck = []; } if (body === 'spider') { Q.rest.push(...Q.head); Q.head = []; } /* (a spider's or scorpion's head is one with its thorax) */
+    for (const s of ['-1', '1']) put('wing' + s, Q.wing[s]); put('tail', Q.tail); put('goat', Q.goat); put('neck', Q.neck); put('head', Q.head); const all = g.flatMap((q) => q.n); g.push({ id: 'rest', n: R.names.filter((n) => n && !all.includes(n)), ask: '!' + listed(all) }); g.spine = P0; return g; }
+  // a beast: its trunk; neck, head and tail that swing from it (a dragon's neck and tail, one with its trunk, are cut from it as links); legs with knees; wings on its back
+  function whole4(f, body) {
+    const g = recipe(f, body); if (!g) return null; const R = f._rd || read(f), PL = plates(f, R, g), ax = f.ax, ay = f.ay, W = R.W, bb = G.bboxOf(f.c), limbs = [], pieces = [], jl = [], by = {}, force = []; for (const q of g) by[q.id] = q; const B = PL.rest; if (!B || !B.n) return null;
+    const add = (names, P, C, roles, base, trunk) => { const L = { P, at: C.at, first: pieces.length, n: roles.length, has: flags(R, names), trunk }; limbs.push(L); roles.forEach((role, k) => pieces.push({ role, base, own: C.own[k], more: C.more[k], fill: null })); return L.first; }, one = (P) => { const c = { own: [[]], more: [[]], at: new Int8Array(R.N).fill(-1) }; for (let i = 0; i < R.N; i++) if (P.s[i]) { c.own[0].push(i); c.at[i] = 0; } return c; };
+    const J2 = (a, b, p, lo, hi, role, o) => { jl.push(Object.assign({ a, b, px: p[0] - ax, pz: ay - p[1], lo, hi, fr: 0, role }, o)); }, legs = g.filter((q) => q.path), hx = legs.map((q) => q.path[0][0]), x0 = Math.min(...hx), x1 = Math.max(...hx), mid = (x0 + x1) / 2, big = Math.max(bb.w, bb.h);
+    // the trunk, and the links before and behind it that are of one piece with it
+    let T = 0, NK = -1, end = null; const S = g.spine && g.spine.slice(), rm = S ? Math.max(...S.map((p) => p[2])) : 0; if (S) { S.len = g.spine.len; const hc = PL.head && by.head ? R.at(R.names.indexOf(by.head.n[0])) : null; if (S[0][0] > S[S.length - 1][0] === !(hc && hc[0] < g.tc[0])) S.reverse(); }
+    const links = (l, r) => clamp(Math.round(l / Math.max(8, r * 3.4)), 1, 3);
+    if (S && body === 'quad') { const L = [0]; for (let i = 1; i < S.length; i++) L.push(L[i - 1] + Math.hypot(S[i][0] - S[i - 1][0], S[i][1] - S[i - 1][1])); const tot = L[L.length - 1]; let a = 0, b = S.length - 1; const back = legs.length > 2 || x1 - x0 > big * 0.15 ? x0 : mid, fore = legs.length > 2 || x1 - x0 > big * 0.15 ? x1 : mid;
+      while (a < S.length - 1 && (S[a][0] < back - S[a][2] * 0.6 && S[a][2] < rm * 0.86)) a++; while (b > a && (S[b][0] > fore + S[b][2] * 0.4 && S[b][2] < rm * 0.8)) b--; let tl = by.tail ? 0 : L[a], nl = by.neck ? 0 : tot - L[b]; if (tl < Math.max(6, rm * 1.1)) tl = 0; if (nl < Math.max(4, rm * 0.8)) nl = 0;
+      const nt = tl ? links(tl, rm * 0.6) : 0, nn = nl ? Math.min(2, links(nl, rm * 0.7)) : 0, pts = []; for (let k = 0; k <= nt; k++) if (k < nt || nt) pts.push(along(S, tl * k / Math.max(1, nt))); if (!nt) pts.push(S[0]); for (let k = nn; k >= 0; k--) if (k < nn || nn || k === 0) pts.push(along(S, tot - nl * k / Math.max(1, nn))); if (!nn) { pts.pop(); pts.push(S[S.length - 1]); }
+      const rid = R.names.map((n) => RIDER.test(n) && n !== 'tip'), C = cut(R, B, pts, pts.map((p) => Math.max(1, p[2])), (v) => (rid[v] ? nt : -1)); T = add(by.rest.n, B, C, Array(nt + 1 + nn).fill('band'), 3, nt) + nt; end = pts[pts.length - 1];
+      for (let k = nt; k > 0; k--) J2(T - (nt - k), T - (nt - k) - 1, C.mid[k], k === nt ? -0.9 : -0.6, k === nt ? 0.9 : 0.6, 'band', { tail: 1 }); for (let k = 1; k <= nn; k++) J2(T + k - 1, T + k, C.mid[nt + k], k === 1 ? -1.15 : -0.8, k === 1 ? 0.3 : 0.25, 'band', { nk: 1 }); NK = T + nn; }
+    else { T = add(by.rest.n, B, one(B), ['band'], 3); NK = T; }
+    const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (by.neck && PL.neck.n) { const P = pathOf(R, by.neck.n, end || g.tc), k = add(by.neck.n, PL.neck, one(PL.neck), ['band'], 3.5); J2(NK, k, P[0], -1.1, 0.3, 'band', { nk: 1 }); NK = k; end = P[P.length - 1]; }
+    if (by.head && PL.head.n) { let p = end; if (!p) { let bd = 1e9; for (const n of by.head.n) for (const q of ptsOf(R, n)) { const d = near(q, g.tc); if (d < bd) { bd = d; p = q; } } } if (!p) p = g.tc; const k = add(by.head.n, PL.head, one(PL.head), ['band'], 4); const own = NK !== T; J2(NK, k, p, body === 'spider' ? -0.25 : own ? -0.45 : -1.1, body === 'spider' ? 0.25 : own ? 0.9 : 0.35, 'band', { nk: body === 'spider' || own ? 0 : 1 }); /* (at the end of a neck that has gone down it lies along the ground: it isn't tucked under the chest) */ pieces[k].head = 1; }
+    for (const q of g) if (q.neck && PL[q.id].n) { const P = pathOf(R, [q.n[0]], g.tc), h = flags(R, q.n.slice(1)), C = cut(R, PL[q.id], [P[0], along(P, P.len * 0.5), P[P.length - 1]], [P[0][2], P[P.length >> 1][2], 1], (v) => (h[v] ? 1 : -1)), k = add(q.n, PL[q.id], C, ['band', 'band'], P[0][3] < 0 ? 0.5 : 3.6, 0); J2(T, k, P[0], -1.2, 0.4, 'band', { nk: 1 }); J2(k, k + 1, C.mid[1], -0.9, 0.6, 'band', { nk: 1 }); } // (many necks, each with its head)
+    if (by.goat && PL.goat.n) { const P = pathOf(R, by.goat.n, g.tc), k = add(by.goat.n, PL.goat, one(PL.goat), ['band'], 3.2); J2(T, k, P[0], -0.9, 0.9, 'band'); }
+    if (by.tail && PL.tail.n) { const n0 = by.tail.n.filter((n) => /^s?tail/.test(n)), P = pathOf(R, n0.length ? n0 : by.tail.n, S ? S[0] : g.tc), r = P[0][2], n = links(P.len, r * 0.8), pts = []; for (let k = 0; k <= n; k++) pts.push(along(P, P.len * k / n)); const C = cut(R, PL.tail, pts, pts.map((p) => Math.max(1, p[2]))), k0 = add(by.tail.n, PL.tail, C, Array(n).fill('band'), 1, 0); J2(T, k0, P[0], -1.0, 1.0, 'band', { tail: 1 }); for (let k = 1; k < n; k++) J2(k0 + k - 1, k0 + k, C.mid[k], -0.7, 0.7, 'band', { tail: 1 }); }
+    const sp = body === 'spider', long = big > (sp ? 34 : 0);
+    for (const q of legs) { const P = PL[q.id]; let p = q.path; if (!P || !P.n) continue; if (sp && /^leg:(leg|c)/.test(q.id)) { const px = []; for (let i = 0; i < R.N; i++) if (P.s[i] === 2) px.push(i); const t = trail(px, W, g.tc); if (t) { t.forEach((v) => { v[3] = p[0][3]; }); p = t; } } const front = p[0][0] > mid || /^leg:(f|arm)/.test(q.id), far = P.z ? (p[0][3] < 0 ? 0 : 2) : 1, tt = 1.3 - 0.75 * clamp((p[0][0] - bb.x0) / Math.max(1, bb.w), 0, 1), kn = bendOf(p), C = long ? cut(R, P, [p[0], kn, p[p.length - 1]], [p[0][2], Math.max(1, kn[2]), 1]) : one(P), k = add(q.n, P, C, long ? ['thigh', 'shin'] : ['thigh'], front ? far + 0.1 : far); if (long) pieces[k].fill = mend(R, P, C.own[0], p[0], C.mid[1], Math.max(1, Math.min(p[0][2], kn[2])));
+      J2(T, k, p[0], sp ? -1.2 : -1.0, sp ? 1.2 : 1.0, 'hip', { tt, front }); if (long) { const el = C.mid[1], a1 = Math.atan2(p[0][1] - el[1], el[0] - p[0][0]), a2 = Math.atan2(el[1] - p[p.length - 1][1], p[p.length - 1][0] - el[0]), o = wrap(a2 - a1); /* (which way it bends already: it folds on that way, and straightens no further than straight) */ const s = Math.abs(o) > 0.12 ? Math.sign(o) : front ? -1 : 1, lo = sp ? -1 : s > 0 ? -Math.abs(o) - 0.05 : -1.7, hi = sp ? 1 : s > 0 ? 1.7 : Math.abs(o) + 0.05; J2(k, k + 1, el, lo, hi, 'knee', { tt, front }); } }
+    for (const s of ['-1', '1']) { const q = by['wing' + s], P = PL['wing' + s]; if (!q || !P.n) continue; const w = pathOf(R, q.n, g.tc); let p = w ? w[0] : null; if (!p) { let bd = 1e9; const tr = S ? along(S, S.len * 0.62) : g.tc; for (const m of R.forms.get(q.n[0]) || []) if (m.kind === 'w') for (let i = 0; i < m.q.q.length; i += 3) { const x = m.q.q[i] / 16 + ax, y = m.q.q[i + 1] / 16 + ay, d = Math.hypot(x - tr[0], y - tr[1]); if (d < bd) { bd = d; p = [x, y]; } } } if (!p) p = g.tc; const k = add(q.n, P, one(P), ['wing'], s === '1' ? 3.8 : -0.4); J2(T, k, p, -1.5, 1.5, 'wing', { tt: 0.6 }); force.push(s === '1' ? [k, T] : [T, k]); }
+    const rig = assemble(f, R, limbs, pieces, jl, { size: Math.max(ay - bb.y0, bb.w * 0.6), horiz: true, broken: false, skel: 'bands', mime: PL.mimed > 0, trunk: T, force }); return rig;
+  }
+  // a worm: links along its length
+  function wholeWorm(f) { const R = read(f); if (!R) return null; const S = pathOf(R, R.names.filter((n) => /^(worm|body|torso)$/.test(n))); if (!S || S.len < 20) return null; if (S[0][0] > S[S.length - 1][0]) S.reverse(); const P = mime(R, () => 1), rm = Math.max(...S.map((p) => p[2])), n = clamp(Math.round(S.len / (rm * 2)), 4, 7), pts = []; for (let k = 0; k <= n; k++) pts.push(along(S, S.len * k / n)); const C = cut(R, P, pts, pts.map((p) => Math.max(1, p[2]))), T = n >> 1, jl = [];
+    for (let k = 1; k < n; k++) jl.push({ a: k - 1, b: k, px: C.mid[k][0] - f.ax, pz: f.ay - C.mid[k][1], lo: -0.55, hi: 0.55, fr: 0, role: 'band' }); const bb = G.bboxOf(f.c); return assemble(f, R, [{ P, at: C.at, first: 0, n, has: flags(R, R.names.filter(Boolean)), trunk: T }], Array.from({ length: n }, (_, k) => ({ role: 'band', base: 1, own: C.own[k], more: C.more[k] })), jl, { size: Math.max(f.ay - bb.y0, bb.w * 0.6), horiz: true, broken: false, skel: 'bands' }); }
+  function whole(f, body) { const g = body === 'quad' && recipe(f, body); return body === 'biped' || (g && g.up) ? wholeBiped(f) : body === 'quad' || body === 'spider' ? whole4(f, body) : body === 'serpent' ? wholeWorm(f) : null; }
+  // ---------- made ready ahead: a death must not hold up a frame ----------
+  // The rig of each kind that will fight is worked out as the battle begins (js/eight.js 'rig'), in the second painter's thread where there is one (js/easel.js), else a few ms at a time:
+  // cook(key, tier, body, bare): one step of it, a picture or the cutting; undefined: call again; else { id, rig } as plain data (or null). give(r): here it is. idOf: which picture of which kind it is for
+  let COOK = null; const pots = new Map(), given = new Map(); G.Mem.add(() => given.clear());
+  const idOf = (f, body) => (f._src && G.Eight && G.Eight.sideId && G.Art.owns(f._src.key) ? G.Eight.sideId(f._src.pose, f._src.tier, f._src.key) + '|' + body : null);
+  function cook(key, T, body, bare) {
+    const k = key + '|' + T + body + (bare || ''); let p = pots.get(k); try {
+      if (!p) { let S = G.Art.sprite(key, T); if (bare) { if (!G.hasUnarmed(S)) return null; S = G.barePick(S, bare); } if (!S || !S.walk || S.limp) return null; pots.set(k, (p = { S, i: 0, got: new Map() })); }
+      if (body === 'biped' && p.i < p.S.walk.length) { void p.S.walk[p.i++].joints; return undefined; }
+      if (!p.f) { p.f = pick(p.S, body, null); p.L = wants(p.f, body).filter(Boolean); if (!p.L.length && body !== 'serpent') { pots.delete(k); return null; } return undefined; }
+      if (p.got.size < p.L.length) { const a = p.L[p.got.size]; p.got.set(a, G.Eight.alone(p.f, a, true)); return undefined; }
+      pots.delete(k); COOK = p.got; let r = null; try { r = whole(p.f, body); } finally { COOK = null; p.f._rd = null; } if (!r) return null; r = Object.assign({}, r, { mime: false }); delete r.fc; delete r.bb; return { id: idOf(p.f, body), rig: r };
+    } catch (e) { pots.delete(k); COOK = null; console.warn('[warcamp] ragdoll ahead', key, e && e.stack); return null; } }
+  const warm = (f, body, img) => { const r = rigFor(f, body); if (r.px) pixFor(r, img); };
+  const give = (r) => { if (r && r.id && r.rig) given.set(r.id, r.rig); };
   function rigFor(f, body, noLegs) {
     let e = rigs.get(f.c); if (!e) rigs.set(f.c, (e = {}));
-    const key = body + (noLegs ? 0 : 1); if (e[key]) return e[key];
-    let rig = null;
+    const key = body + (noLegs ? 0 : 1); if (e[key] && !(e[key].mime && given.size)) return e[key];
+    let rig = null; if (given.size && !noLegs) { const g = given.get(idOf(f, body)); if (g && g.W === f.c.width && g.own.length === f.c.width * f.c.height && g.ax === f.ax) { g.fc = f.c; g.bb = G.bboxOf(f.c); return (e[key] = g); } } if (e[key]) return e[key];
     if (body === 'wurm') { rig = buildWurm(f); if (!rig) body = 'serpent'; }
-    if (body === 'biped') { const old = plan(f, 'biped', false), J = validJ(f, f.joints) || guessJ(f, old); if (J) rig = buildBiped(f, J, old); }
+    if (!rig) try { rig = whole(f, body); f._rd = null; } catch (e) { console.warn('[warcamp] ragdoll', f._src && f._src.key, e && e.stack); rig = null; }
+    if (!rig && body === 'biped') { const old = plan(f, 'biped', false), J = validJ(f, f.joints) || guessJ(f, old); if (J) rig = buildBiped(f, J, old); }
     if (!rig) rig = fromBands(f, plan(f, body, noLegs), body);
     return (e[key] = rig);
   }
@@ -687,23 +932,21 @@ G.Ragdoll = (() => {
     picks.set(S, best); return best;
   }
 
-  // the pixels a part owns (and the hidden stretch it fills in), cut out of whichever picture is being drawn (wounded
-  // frame, white flash ...), cached per picture
-  const partCache = new WeakMap();
-  function partsFor(rig, img) {
-    let m = partCache.get(img); if (!m) partCache.set(img, (m = new Map()));
-    let arr = m.get(rig); if (arr) return arr;
-    const W = img.width, Hh = img.height, ok = W === rig.W, sd = img.getContext('2d').getImageData(0, 0, W, Hh).data;
+  // the pixels of each part, as whichever picture is being drawn has them (wounded frame ...): one small sheet a part, kept per picture. A part with pixels of its own (rig.px)
+  // takes over the marks that lie on what is seen of it (cuts, holes, the blood that dulls the whole of it), the rest of it keeps its own colours
+  const partCache = new WeakMap(), DULL = [[60, 0, 0, 0.14], [10, 30, 0, 0.14], [0, 0, 0, 0.16]]; // (js/fx.js woundOf: what a badly hurt body is dulled with)
+  const mixT = (c, t) => { const [r, g, b, a] = t; return ((c & 0xff000000) | Math.round((c >>> 16 & 255) * (1 - a) + b * a) << 16 | Math.round((c >>> 8 & 255) * (1 - a) + g * a) << 8 | Math.round((c & 255) * (1 - a) + r * a)) >>> 0; };
+  const unlike = (a, b, e) => Math.abs((a & 255) - (b & 255)) > e || Math.abs((a >>> 8 & 255) - (b >>> 8 & 255)) > e || Math.abs((a >>> 16 & 255) - (b >>> 16 & 255)) > e;
+  function pixFor(rig, img) {
+    let m = partCache.get(img); if (!m) partCache.set(img, (m = new Map())); let arr = m.get(rig); if (arr) return arr;
+    const W = img.width, Hh = img.height, ok = W === rig.W, D = ok ? new Uint32Array(img.getContext('2d').getImageData(0, 0, W, Hh).data.buffer) : null;
+    let dull = null, F = null; if (rig.px && ok && img !== rig.fc) { const bb = G.bboxOf(rig.fc); F = new Uint32Array(bb.D.buffer, bb.D.byteOffset, W * Hh); let best = 0; const at = []; for (let i = 0; i < F.length && at.length < 240; i += 7) if (F[i] >>> 24 > 200) at.push(i); for (const t of [null, ...DULL]) { let n = 0; for (const i of at) if (D[i] >>> 24 && !unlike(D[i], t ? mixT(F[i], t) : F[i], 2)) n++; if (n > best) { best = n; dull = t; } } }
     arr = rig.parts.map((p, id) => {
-      if (!p.sw) return null; const [cv, g] = G.Art.canvas(p.sw, p.sh), im = g.createImageData(p.sw, p.sh), d = im.data;
-      if (ok) {
-        for (let y = 0; y < p.sh; y++) for (let x = 0; x < p.sw; x++) { const X0 = p.sx + x, Y0 = p.sy + y; if (rig.own[Y0 * W + X0] !== id) continue;
-          const i = (Y0 * W + X0) * 4, j = (y * p.sw + x) * 4; d[j] = sd[i]; d[j + 1] = sd[i + 1]; d[j + 2] = sd[i + 2]; d[j + 3] = sd[i + 3]; }
-        const L = rig.ext && rig.ext[id]; if (L) for (let q = 0; q < L.length; q += 2) { const dx = L[q] % W - p.sx, dy = ((L[q] / W) | 0) - p.sy, i = L[q + 1] * 4, j = (dy * p.sw + dx) * 4;
-          if (dx < 0 || dy < 0 || dx >= p.sw || dy >= p.sh) continue; d[j] = sd[i]; d[j + 1] = sd[i + 1]; d[j + 2] = sd[i + 2]; d[j + 3] = sd[i + 3]; }
-      }
-      g.putImageData(im, 0, 0); return cv;
-    });
+      if (!p.sw) return null; const d = new Uint32Array(p.sw * p.sh); if (!ok) return d;
+      if (rig.px) { const { i: I, c: K } = rig.px[id]; for (let q = 0; q < I.length; q++) { const i = I[q], x = i % W - p.sx, y = ((i / W) | 0) - p.sy; let c = dull ? mixT(K[q], dull) : K[q]; if (F && rig.own[i] === id && F[i] >>> 24 > 200) { if (!(D[i] >>> 24)) c = 0; else if (unlike(D[i], dull ? mixT(F[i], dull) : F[i], 8)) c = D[i]; } d[y * p.sw + x] = c; } return d; }
+      for (let y = 0; y < p.sh; y++) for (let x = 0; x < p.sw; x++) { const i = (p.sy + y) * W + p.sx + x; if (rig.own[i] === id) d[y * p.sw + x] = D[i]; }
+      const L = rig.ext && rig.ext[id]; if (L) for (let q = 0; q < L.length; q += 2) { const dx = L[q] % W - p.sx, dy = ((L[q] / W) | 0) - p.sy; if (dx >= 0 && dy >= 0 && dx < p.sw && dy < p.sh) d[dy * p.sw + dx] = D[L[q + 1]]; }
+      return d; });
     m.set(rig, arr); return arr;
   }
 
@@ -727,7 +970,7 @@ G.Ragdoll = (() => {
     let cx = 0, cz = 0, M = 0, xMax = -1e9, xMin = 1e9;
     PT.forEach((p) => { if (!p.n) return; cx += p.cx * p.m; cz += p.cz * p.m; M += p.m; xMax = Math.max(xMax, p.cx); xMin = Math.min(xMin, p.cx); }); cx /= M || 1; cz /= M || 1;
     const rnd = () => Math.random() - 0.5, sgn = Math.random() < 0.5 ? -1 : 1;
-    const spin = o.body === 'spider' ? -o.kd * 8.5 : air ? sgn * (1.8 + Math.random() * 1.6) / Math.sqrt(sq) : 0;
+    const spin = o.body === 'spider' ? -o.kd * 8.5 / Math.pow(Math.max(1, m), 1.3) : air ? sgn * (1.8 + Math.random() * 1.6) / Math.sqrt(sq) : 0;
     // upright bodies die one of three ways: thrown back by the blow, lurching forward onto the face, or crumpling at the knees
     let kd = o.kd, style = 'back';
     if (!rig.horiz && !rig.broken && !air && !o.heavy) { const q = Math.random(); if (q < 0.28) { style = 'crumple'; V *= 0.15; U = 0; } else if (q < 0.5) { style = 'fwd'; kd = -kd; V *= 0.75; } }
@@ -746,7 +989,7 @@ G.Ragdoll = (() => {
         if (!rig.horiz) va = -kd * V * 0.9 / zTop; // the blow topples the whole body
         if (style === 'crumple') { if (p.role === 'thigh' || p.role === 'shin' || p.role === 'legs') vx += 26 * sgn / sq; if (p.role === 'torso' || p.role === 'head' || p.role === 'uarm' || p.role === 'farm') vx -= 22 * sgn / sq; }
         if (style === 'fwd' && (p.role === 'torso' || p.role === 'thigh')) vx += kd * 7 / sq;
-        if (o.body === 'spider') vz += 70;
+        if (o.body === 'spider') vz += 70 / Math.sqrt(Math.max(1, m));
         if (o.body === 'quad' && !air && xMax > cx && (p.role === 'band')) { const fq = clamp((p.cx - cx) / (xMax - cx), 0, 1); vz += fq * (o.big ? 58 : 26) / Math.sqrt(sq); } // a last rear-up of the head and shoulders before the crash
         if (o.body === 'serpent') { vz += Math.sin(k * 1.3 + 2.1) * 55; vx += Math.cos(k * 1.3 + 2.1) * 14; } // death throes
         vx += -spin * (p.cz - cz); vz += spin * (p.cx - cx); va += spin;
@@ -758,7 +1001,7 @@ G.Ragdoll = (() => {
     const toneT = air ? 0.05 : o.body === 'spider' ? 0.1 : rig.horiz ? 0.28 + 0.07 * (m - 0.7) : 0.16 + 0.05 * (m - 0.7), x0 = o.x;
     const SL = { knee: -160, hip: 90, neck: -40 }, crum = style === 'crumple' ? 2 : 1; // (angular push, rad/s², in each joint's folding direction)
     const J = rig.joints.map((j) => Object.assign({}, j, { tt: j.tt * toneT * (style === 'crumple' && (j.role === 'knee' || j.role === 'hip') ? 0.05 : 1),
-      sl: rig.broken ? 0 : rig.horiz ? (o.body === 'quad' && j.front != null ? (j.role === 'hip' ? (j.front ? 70 : -70) : j.role === 'knee' ? (j.front ? -90 : 90) : 0) : 0) // a four-legged body: the legs splay and buckle under it
+      sl: rig.broken ? 0 : j.nk ? -55 : rig.horiz ? (o.body === 'quad' && j.front != null ? (j.role === 'hip' ? (j.front ? 70 : -70) : j.role === 'knee' ? (j.front ? -90 : 90) : 0) : 0) // a four-legged body: the legs splay and buckle under it
         : (SL[j.role] || 0) * crum }));
     const lo = face > 0 ? o.wl - x0 : x0 - o.wr, hi = face > 0 ? o.wr - x0 : x0 - o.wl;
     // solid things in this body's plane (a palisade, a castle wall), in local space: { a..b along x, up to height h }
@@ -772,7 +1015,7 @@ G.Ragdoll = (() => {
       if (pen > 0) { const sh = (left ? -1 : 1) * (pen + 0.5); for (let k = 0; k < n; k++) { X[k] += sh; PX[k] += sh; } } }
     let Mt = 0; for (const p of PT) if (p.n) Mt += p.pm;
     if (rig.anchor) { const k = 0; PX[k] = X[k]; PZ[k] = Z[k]; PA[k] = 0; im[k] = 0; iI[k] = 0; }
-    return { fixed: rig.anchor ? 0 : -1, rig, P: rig, n, X, Z, A, wt: Mt * GRAV * rig.size, PX, PZ, PA, im, iI, J, face, x0, y: o.y, src: o.src, f: o.f, mat: o.mat, big: !!o.big, m, toneT, age: 0, still: 0, acc: 0, lo, hi, walls, hits: 0, hitCD: new Float64Array(n), vz0: new Float64Array(n), wallT: -9, touch: new Uint8Array(n), air: lift,
+    return { fixed: rig.anchor ? 0 : -1, rig, P: rig, n, X, Z, A, wt: Mt * GRAV * rig.size, PX, PZ, PA, im, iI, J, face, x0, y: o.y, src: o.src, f: o.f, mat: o.mat, big: !!o.big, m, toneT, kd0: kd, sunk: rig.whole && !rig.broken ? PT.map((p) => (rig.horiz ? (o.body === 'quad' && /^(thigh|shin|wing)$/.test(p.role) ? -rig.size * (p.role === 'wing' ? 0.05 : 0.1) : 0) : /^(uarm|farm|prop)$/.test(p.role) ? -rig.size * 0.1 : /^(thigh|shin)$/.test(p.role) ? -rig.size * 0.05 : 0)) : null, legs: rig.horiz ? null : PT.map((p) => (/^(thigh|shin)$/.test(p.role) ? 1 : 0)), /* (limbs slide out from under a dead body, and lie a little nearer to you than its trunk: they never hold it up) */ age: 0, still: 0, acc: 0, lo, hi, walls, hits: 0, hitCD: new Float64Array(n), vz0: new Float64Array(n), wallT: -9, touch: new Uint8Array(n), air: lift,
       upT: rig.horiz || rig.broken || o.explode ? -1 : PT.findIndex((p) => p.role === 'torso'), upZ: 0 };
   }
 
@@ -828,9 +1071,9 @@ G.Ragdoll = (() => {
   function contacts(R, first, ev) {
     const { X, Z, A, PX, PZ, PA, n } = R, PT = R.rig.parts;
     for (let k = 0; k < n; k++) {
-      const p = PT[k], h = p.hull; if (!p.n || k === R.fixed) continue;
+      const p = PT[k], h = p.hull; if (!p.n || k === R.fixed) continue; const G1 = !R.sunk ? 0 : R.slip && R.slip[k] > R.age ? -R.rig.size * R.dip : R.legs && R.legs[k] ? R.sunk[k] * clamp((R.age - R.toneT - 0.35) * 2, 0, 1) : R.sunk[k], ld = R.ldip && R.limb[k] ? -R.rig.size * (R.limb[k] > 1 ? R.adip : R.ldip) : 0, G0 = Math.min(G1, ld), mu = ld && R.lgo ? 0.06 : R.rig.trunk != null && R.age - R.tipT < 0.05 ? 0.06 : G0 ? 0.28 : MU; // (G0: how far under the line of its feet it may lie: nearer to you than the trunk)
       // nothing to touch: well clear of the ground, the field's edges and any wall
-      if (Z[k] - p.rad > 0.5 && X[k] - p.rad > R.lo && X[k] + p.rad < R.hi && !R.walls.some((w) => X[k] + p.rad > w.a && X[k] - p.rad < w.b && Z[k] - p.rad < w.h)) continue;
+      if (Z[k] - p.rad > 0.5 + G0 && X[k] - p.rad > R.lo && X[k] + p.rad < R.hi && !R.walls.some((w) => X[k] + p.rad > w.a && X[k] - p.rad < w.b && Z[k] - p.rad < w.h)) continue;
       let c = Math.cos(A[k]), s = Math.sin(A[k]), a0 = A[k];
       for (let i = 0; i < h.length; i += 2) {
         if (A[k] !== a0) { a0 = A[k]; c = Math.cos(a0); s = Math.sin(a0); }
@@ -854,18 +1097,21 @@ G.Ragdoll = (() => {
           else push(R, k, rx, rz, dl < dr ? -1 : 1, 0, dl < dr ? dl : dr);
         }
         if (A[k] !== a0) { a0 = A[k]; c = Math.cos(a0); s = Math.sin(a0); }
-        const gz = Z[k] + h[i] * s + h[i + 1] * c;
+        const gz = Z[k] + h[i] * s + h[i + 1] * c - G0;
         if (gz < 0) {
           const cp = Math.cos(PA[k]), sp = Math.sin(PA[k]);
-          if (first) { const vz = (gz - (PZ[k] + h[i] * sp + h[i + 1] * cp)) / H; if (vz < -70 && R.hitCD[k] <= 0) { R.hitCD[k] = 0.25; ev.impact(R.x0 + R.face * (X[k] + rx), -vz, R); R.hits++; } }
+          if (first) { const vz = (gz + G0 - (PZ[k] + h[i] * sp + h[i + 1] * cp)) / H; if (vz < -70 && R.hitCD[k] <= 0) { R.hitCD[k] = 0.25; ev.impact(R.x0 + R.face * (X[k] + rx), -vz, R); R.hits++; } }
           push(R, k, rx, rz, 0, 1, -gz);
           // friction: what the contact point slid this step is taken back, up to what the ground's push allows
-          const c2 = Math.cos(A[k]), s2 = Math.sin(A[k]), gx = X[k] + h[i] * c2 - h[i + 1] * s2, slid = gx - (PX[k] + h[i] * cp - h[i + 1] * sp), lim = MU * -gz;
+          const c2 = Math.cos(A[k]), s2 = Math.sin(A[k]), gx = X[k] + h[i] * c2 - h[i + 1] * s2, slid = gx - (PX[k] + h[i] * cp - h[i + 1] * sp), lim = mu * -gz;
           push(R, k, rx, rz, 1, 0, clamp(-slid, -lim, lim)); R.touch[k] = 1;
         }
       }
     }
   }
+  // the whole body turned as one about its middle (a push on the trunk alone is lost in a long neck and big wings)
+  function roll(R, d) { const { X, Z, PX, PZ, PA, n } = R, P = R.rig.parts; let m = 0, x = 0, z = 0; for (let k = 0; k < n; k++) if (P[k].n) { m += P[k].pm; x += P[k].pm * X[k]; z += P[k].pm * Z[k]; } x /= m; z /= m;
+    for (let k = 0; k < n; k++) if (P[k].n) { PX[k] += (Z[k] - z) * d; PZ[k] -= (X[k] - x) * d; PA[k] -= d; } }
   // ev: { impact(worldX, speed, R) } — dust, blood, shake and thuds are the battle's business
   function substep(R, ev) {
     const { X, Z, A, PX, PZ, PA, n } = R, PT = R.rig.parts;
@@ -877,7 +1123,7 @@ G.Ragdoll = (() => {
     const up = R.upT >= 0 && R.age < 4 && Z[R.upT] > R.upZ * 0.55 && Math.abs(A[R.upT] - R.upA) < 0.9, t0 = R.upT >= 0 ? R.settleAt || 0 : 0; // (upright: the trunk still high and near vertical)
     if (R.upT >= 0 && up) R.settleAt = Math.max(0, R.age - 1.1); // (the clock to rest starts once it is down)
     const late = !up && R.age - t0 > 1.1 && R.air < 2, frz = late && R.age - t0 > 1.7, dl = frz ? 0.9 : late ? 0.986 : 0.999, da = frz ? 0.88 : late ? 0.975 : 0.997, dz = frz ? 0.97 : late ? 0.995 : 0.999;
-    for (let k = 0; k < n; k++) { if (k === R.fixed || !PT[k].n) continue; const vx = (X[k] - PX[k]) * dl, vz = (Z[k] - PZ[k]) * dz, va = (A[k] - PA[k]) * da; PX[k] = X[k]; PZ[k] = Z[k]; PA[k] = A[k]; R.vz0[k] = vz; X[k] += vx; Z[k] += vz - GRAV * H * H; A[k] += va; }
+    let z0 = 0, w0 = 0, u0 = 0, xs = 0; for (let k = 0; k < n; k++) { if (k === R.fixed || !PT[k].n) continue; const vx = (X[k] - PX[k]) * dl, vz = (Z[k] - PZ[k]) * dz, va = (A[k] - PA[k]) * da; PX[k] = X[k]; PZ[k] = Z[k]; PA[k] = A[k]; R.vz0[k] = vz; z0 += PT[k].pm * PZ[k]; w0 += PT[k].pm * vz; u0 += PT[k].pm * vx; xs += PT[k].pm * PX[k]; X[k] += vx; Z[k] += vz - GRAV * H * H; A[k] += va; }
     // joints are a little stiff with friction: the two parts' spin evens out a touch each step (their total spin kept)
     const jf = R.age > R.toneT ? 0.08 : 0.04;
     for (const j of R.J) { const a = j.a, bb = j.b, wa = A[a] - PA[a], wb = A[bb] - PA[bb], Ia = PT[a].pI, Ib = PT[bb].pI, dd = (wb - wa) * jf;
@@ -887,9 +1133,22 @@ G.Ragdoll = (() => {
     // (the push dies away 0.6s after the tone is gone: the body has folded by then, and legs driven on for ever would paddle it along the ground)
     // (a tall upright body folds more slowly than a man-sized one: its push lasts longer, by the square root of its size)
     const slT = R.upT >= 0 ? 0.6 * Math.sqrt(Math.max(1, R.m)) : 0.6;
-    for (const j of R.J) { if (!j.sl) continue; const tone = Math.max(0, 1 - R.age / j.tt), env = (1 - tone) * clamp(1 - (R.age - j.tt) / slT, 0, 1); if (env <= 0) continue;
+    for (const j of R.J) { if (!j.sl) continue; const tone = Math.max(0, 1 - R.age / j.tt), env = (1 - tone) * (j.front != null && R.rig.trunk != null && !R.touch[R.rig.trunk] && R.age < 2.4 ? 1 : clamp(1 - (R.age - j.tt) / slT, 0, 1)); if (env <= 0) continue;
       const rel = A[j.b] - A[j.a]; if ((j.sl < 0 && rel <= j.lo) || (j.sl > 0 && rel >= j.hi)) continue;
       turn(R, j, j.sl * env * H * H); }
+    // nobody dies sitting up: a trunk that has come down on its seat, or is held up on its own arms, goes on over, the way it leans (legs out before it: onto its back; on its knees: onto its face)
+    if (R.upT >= 0 && R.rig.up0 != null && R.age > R.toneT + 0.12 && !((R.fallT || 0) > 2.6)) { const T = R.upT, le = wrap(A[T] + R.rig.up0 - Math.PI / 2); let low = false; for (let k = 0; k < n; k++) if (R.touch[k] && /^(torso|thigh|farm|uarm|prop|head)$/.test(PT[k].role)) { low = true; break; } if (!low && Z[T] < R.upZ * 0.62) low = R.touch.some((v) => v);
+      if (low && R.fallD > 0) for (const j of R.J) if (j.role === 'shoulder') { const q = A[j.b] - A[j.a] - 0.9 - j.lo; /* (from hanging straight down along the body) */ if (q < -0.15) { turn(R, j, Math.min(1, 0.3 - q) * 60 * H * H); const S = R.slip || (R.slip = new Float64Array(n)); R.dip = Math.abs(le) > 1.05 ? Math.max(0.13, (R.dip || 0.4) - 0.6 * H) : 0.4; S[j.b] = R.age + 0.06; for (const e of R.J) if (e.a === j.b) S[e.b] = S[j.b]; } } // (its arms slide round beside it: they don't stand behind it like props)
+      if (low && (Math.abs(le) > 2 || Math.abs(le) < 1.3)) R.fallT = (R.fallT || 0) + H; if (low && Math.abs(le) > 2) { const d = -Math.sign(le); if ((A[T] - PA[T]) / H * d < 2.6 / Math.sqrt(R.m)) PA[T] -= d * (13 / Math.sqrt(R.m)) * H * H; R.tipT = R.age; } // (nor on its head)
+      else if (low && Math.abs(le) < 1.3) { if (!R.fallD) { let h = 0, c = 0; for (const j of R.J) if (j.role === 'hip') { h += A[j.b] - A[j.a] - 0.55 - j.lo; c++; } R.fallD = Math.abs(le) > 0.3 ? Math.sign(le) : c && Math.abs(h / c) > 0.25 ? Math.sign(h) : R.kd0 > 0 ? -1 : 1; }
+        const d = R.fallD, w = (A[T] - PA[T]) / H * d; if (w < 0.12 && !R.turned && Math.abs(le) < 0.8 && (R.fallS = (R.fallS || 0) + H) > 0.4) { R.turned = 1; R.fallD = -d; } /* (it can't go that way, its own legs are before it: the other way, then) */ if (w < 2.6 / Math.sqrt(R.m)) { PA[T] -= d * (10 / Math.sqrt(R.m)) * H * H; roll(R, d * (30 / R.m) * H * H); } R.tipT = R.age; } }
+    // (and once it lies, the limbs under it don't hold it up: they slide out nearer to you until its trunk is on the ground)
+    if (R.upT >= 0 && R.rig.up0 != null && R.age > R.toneT + 0.12) { const T = R.upT; if (!R.limb) { const h = PT[T].hull; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < h.length; i += 2) { a = Math.min(a, h[i]); b = Math.max(b, h[i]); c = Math.min(c, h[i + 1]); d = Math.max(d, h[i + 1]); } R.thick = Math.min(b - a, d - c) / 2; R.limb = PT.map((p) => (/^[uf]arm$/.test(p.role) ? 2 : /^(prop|thigh|shin)$/.test(p.role) ? 1 : 0)); }
+      const le = Math.abs(wrap(A[T] + R.rig.up0 - Math.PI / 2)), ux = Math.cos(A[T] + R.rig.up0); let st = false;
+      if (le > 1.05 && (R.fallL || 0) < 1.5) for (const j of R.J) { if (j.a !== T || (j.role !== 'shoulder' && j.role !== 'hip')) continue; const b = j.b, cb = Math.cos(A[b]), sb = Math.sin(A[b]), qx = X[b] + j.rbx * cb - j.rbz * sb, qz = Z[b] + j.rbx * sb + j.rbz * cb, e = R.J.find((q) => q.a === b), c = e && PT[e.b].n ? e.b : b, vx = X[c] - qx, vz = Z[c] - qz;
+        if (vz > -0.55 * Math.hypot(vx, vz) || !(R.touch[b] || R.touch[c])) continue; /* (an arm or a leg standing like a post under it: it goes down flat, the leg out behind, the arm the way it leans) */ let s = j.role === 'hip' || Math.abs(vx) < 1 ? -Math.sign(ux) : Math.sign(vx); const rel = A[b] - A[T], no = (s) => (s > 0 ? rel > j.hi - 0.12 : rel < j.lo + 0.12); if (no(s)) { if (j.role === 'hip' || no(-s)) continue; s = -s; } turn(R, j, s * (30 / R.m) * H * H); st = true; }
+      const go = (le > 1.05 ? Z[T] > R.thick * 1.2 : R.fallT > 0.45) && (R.fallL || 0) < 1.8; if (go) R.ldip = R.adip = Math.min(0.26, (R.ldip || 0) + 0.4 * H); else if (R.adip > 0.09) R.adip -= 0.13 * H; /* (and the arms lie flat beside it, once it is down) */ R.lgo = go || st || R.adip > 0.09; if (R.lgo) { if (le > 1.05) R.fallL = (R.fallL || 0) + H; R.tipT = R.age; } }
+    if (R.rig.trunk != null && !R.rig.broken && R.age > 0.5 && !((R.fallT || 0) > 1.6 * Math.sqrt(Math.max(1, R.m)))) { const T = R.rig.trunk, le = wrap(A[T]), al = Math.abs(le); if (al > 0.32 && al < 2.8 && R.touch.some((v) => v)) { R.fallT = (R.fallT || 0) + H; const d = al < Math.PI / 2 ? -Math.sign(le) : Math.sign(le); if ((A[T] - PA[T]) / H * d < 2.4 / Math.sqrt(R.m)) roll(R, d * (5 / Math.sqrt(R.m)) * H * H); R.tipT = R.age; } } // (nor does a beast stay standing on end: it comes down on its belly, or on over onto its back)
     R.touch.fill(0);
     for (let it = 0; it < ITER; it++) {
       for (const j of R.J) pin(R, j);
@@ -906,6 +1165,11 @@ G.Ragdoll = (() => {
     // limit by more than a hair (elbows and knees never fold the wrong way, the head never turns round on the neck)
     limits(R);
     contacts(R, false, ev); // (then the ground and walls have the last word)
+    // a dead body never climbs, nor does it run: limbs propped against the ground and joints at their limits may lift its middle a little once (over its own
+    // hip or wing), and give it no speed along the ground (a big beast coming down on its neck would else be wound up like a spring, and thrown off the field)
+    if (R.rig.whole && !R.rig.broken && !R.rig.anchor && R.age - R.wallT > 0.15) { let m = 0, z = 0, u = 0, x1 = 0, xe = 0; for (let k = 0; k < n; k++) if (PT[k].n) { const q = PT[k].pm; m += q; z += q * Z[k]; u += q * (Z[k] - PZ[k]); x1 += q * (X[k] - PX[k]); xe += q * X[k]; }
+      const g = GRAV * H * H, y = (z - z0) / m - Math.max(0, w0 / m - g), up = (R.climb || 0) < Math.max(4, R.rig.size * 0.05) ? g * 1.12 : 0, x = y - up, uz = u / m - Math.max(0, w0 / m - g) - up, vx = x1 / m, dn = R.age > 1.3 && R.air < 2, vm = Math.max(dn ? 0 : Math.abs(u0 / m), R.rig.size * 1.2 * H * (dn ? clamp(2.3 - R.age, 0.1, 1) : 1)), /* (what still slides when it has long been down comes to a stop) */ sx = (xe - xs) / m, dx = sx - clamp(sx, -vm, vm), px = dx + clamp(vx, -vm, vm) - vx; if (y > 0) R.climb = (R.climb || 0) + Math.min(y, y - x);
+      if (x > 0 || uz > 0 || dx || px) { const h = Math.max(0, x), f = h - Math.max(0, uz); for (let k = 0; k < n; k++) { Z[k] -= h; PZ[k] -= f; X[k] -= dx; PX[k] -= px; } } }
     // a body wedged at a wall (a robe or a limb jammed between a fence and the ground) is never thrown up by it: while it
     // touches one, no part leaves this step rising much faster than it came in (the fix is kept; the kick it would give is not)
     if (R.age - R.wallT < 0.15) for (let k = 0; k < n; k++) { if (k === R.fixed || !PT[k].n) continue; const lim = Math.max(0, R.vz0[k]) + 0.3; if (Z[k] - PZ[k] > lim) PZ[k] = Z[k] - lim; } // (0.3px a step: enough to lift a part off the wall's top, far short of a hop)
@@ -915,12 +1179,13 @@ G.Ragdoll = (() => {
     // up on a body that is down)
     if (R.age > 0.4) { if (!R.jp) { R.jp = new Uint8Array(n); for (const j of R.J) { R.jp[j.a] = 1; R.jp[j.b] = 1; } }
       for (let k = 0; k < n; k++) { const p = PT[k]; if (!p.n || k === R.fixed || !(p.role === 'prop' || p.role === 'wing' || !R.jp[k])) continue;
-        if (!R.touch[k] && (up || R.age < 1.2 || !R.jp[k])) continue;
+        if ((R.jp[k] && R.rig.whole) || (!R.touch[k] && (up || R.age < 1.2 || !R.jp[k]))) continue; // (a wing on its own hinge lies as it fell)
         if (Math.abs(X[k] - PX[k]) + Math.abs(Z[k] - PZ[k]) > 0.6) continue; // (still moving: let it be)
         const c = Math.cos(A[k]), s = Math.sin(A[k]), h = p.hull; let z0 = 1e9, z1 = -1e9, b0 = 1e9, b1 = -1e9;
         for (let i = 0; i < h.length; i += 2) { const z = h[i] * s + h[i + 1] * c; if (z < z0) z0 = z; if (z > z1) z1 = z; }
         for (let i = 0; i < h.length; i += 2) { const z = h[i] * s + h[i + 1] * c; if (z < z0 + 1.5) { const x = h[i] * c - h[i + 1] * s; b0 = Math.min(b0, x); b1 = Math.max(b1, x); } }
         if (z1 - z0 < 6 || -z0 < 4 || -z0 < 0.8 * Math.max(2, b1 - b0)) continue; // (its middle well above a narrow footing, or a single point)
+        if (!R.tp) R.tp = new Float64Array(n); if ((R.tp[k] += H) > 0.9) continue; // (it leans on something: let it lean)
         const sg = (b0 + b1) / 2 < 0 ? -1 : 1; if (R.jp[k]) { if (p.role === 'wing') { A[k] += sg * 0.006; R.tipT = R.age; } continue; } // (a wing still on the back: a gentle turn its joint can follow; a staff still in the hand is left to the hand)
         const qx = sg < 0 ? b1 : b0, th = sg * 0.02, ct = Math.cos(th), st = Math.sin(th);
         const dx = qx - (qx * ct - z0 * st), dz = z0 - (qx * st + z0 * ct); // (turned about that edge, which stays put)
@@ -987,44 +1252,48 @@ G.Ragdoll = (() => {
       if (bounds) { const r = s.L * 1.4 + 3; bounds[0] = Math.min(bounds[0], SQ.x - r); bounds[1] = Math.min(bounds[1], SQ.y - r); bounds[2] = Math.max(bounds[2], SQ.x + r); bounds[3] = Math.max(bounds[3], SQ.y + r); continue; }
       G.putStuck(c, s.w, SQ, s.L, front ? R.blood : null, q); }
   }
-  function drawParts(c, R, img, bounds) {
-    const rig = R.rig, PT = rig.parts, A = R.A, [DX, DZ] = drawPos(R), parts = img ? partsFor(rig, img) : null;
-    const put = (k, px, pz, ang) => { // part k with its centre at (px, pz), turned by ang
-      const p = PT[k]; if (!p.sw) return; const dx = p.sx - (rig.ax + p.cx), dy = p.sy - (rig.ay - p.cz);
-      if (bounds) { const co = Math.cos(-ang), si = Math.sin(-ang); for (const [qx, qy] of [[dx, dy], [dx + p.sw, dy], [dx, dy + p.sh], [dx + p.sw, dy + p.sh]]) { const wx = px + qx * co - qy * si, wy = -pz + qx * si + qy * co; if (wx < bounds[0]) bounds[0] = wx; if (wy < bounds[1]) bounds[1] = wy; if (wx > bounds[2]) bounds[2] = wx; if (wy > bounds[3]) bounds[3] = wy; } return; }
-      const cv = parts && parts[k]; if (!cv) return; c.save(); c.translate(px, -pz); if (Math.abs(ang) > 0.002) c.rotate(-ang); c.drawImage(cv, dx, dy); c.restore();
-    };
+  // The body is put together in plain memory: each part's sheet turned and laid into one buffer pixel by pixel (whole pixels only: nothing soft to clean up after), and
+  // that buffer goes to the canvas in one stroke; nothing is ever read back from one, which is what a mass death used to pay for.
+  let SC = null, SD = null, RA = new Int32Array(0), RB = RA; // (the buffer, used by every body in turn; RA, RB: from where to where each of its rows is painted)
+  // part sheet d (sw x sh, its corner at dx, dy from its centre) with its centre at (px, py), turned by ang. (cr: only inside that circle)
+  function blit(w, h, d, sw, sh, dx, dy, px, py, ang, cx, cy, cr) {
+    const S = SC.width, co = Math.cos(ang), si = Math.sin(ang); let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (let k = 0; k < 4; k++) { const u = dx + (k & 1 ? sw : 0), v = dy + (k & 2 ? sh : 0), X = px + u * co + v * si, Y = py - u * si + v * co; if (X < a) a = X; if (X > c) c = X; if (Y < b) b = Y; if (Y > e) e = Y; }
+    if (cr) { a = Math.max(a, cx - cr); b = Math.max(b, cy - cr); c = Math.min(c, cx + cr); e = Math.min(e, cy + cr); } const xa = Math.max(0, Math.floor(a)), xb = Math.min(w - 1, Math.ceil(c)), ya = Math.max(0, Math.floor(b)), yb = Math.min(h - 1, Math.ceil(e)), r2 = cr ? cr * cr : 0;
+    for (let y = ya; y <= yb; y++) { const V = y + 0.5 - py; let l = xa, r = xb, u0 = -V * si - dx - px * co, v0 = V * co - dy - px * si; // (u = u0 + co * (x + 0.5), v = v0 + si * (x + 0.5))
+      if (co > 1e-9 || co < -1e-9) { const p = -u0 / co - 0.5, q = (sw - u0) / co - 0.5; l = Math.max(l, Math.ceil((co > 0 ? p : q) - 1e-6)); r = Math.min(r, Math.floor((co > 0 ? q : p) + 1e-6)); } else if (u0 < 0 || u0 >= sw) continue;
+      if (si > 1e-9 || si < -1e-9) { const p = -v0 / si - 0.5, q = (sh - v0) / si - 0.5; l = Math.max(l, Math.ceil((si > 0 ? p : q) - 1e-6)); r = Math.min(r, Math.floor((si > 0 ? q : p) + 1e-6)); } else if (v0 < 0 || v0 >= sh) continue;
+      if (l > r) continue; let n0 = -1, n1 = -1; for (let x = l, i = y * S + l; x <= r; x++, i++) { const u = Math.floor(u0 + co * (x + 0.5)), v = Math.floor(v0 + si * (x + 0.5)); if (u < 0 || v < 0 || u >= sw || v >= sh) continue; if (cr) { const ex = x + 0.5 - cx, ey = y + 0.5 - cy; if (ex * ex + ey * ey > r2) continue; } const q = d[v * sw + u]; if (q >>> 24 < 96) continue; SD[i] = q | 0xff000000; if (n0 < 0) n0 = x; n1 = x; }
+      if (n0 >= 0) { if (n0 < RA[y]) RA[y] = n0; if (n1 > RB[y]) RB[y] = n1; } } }
+  // the box all parts lie in: [x0, y0, x1, y1]
+  function boxOf(R) { const rig = R.rig, [DX, DZ] = drawPos(R), b = [1e9, 1e9, -1e9, -1e9]; for (const k of rig.order) { const p = rig.parts[k]; if (!p.sw) continue; const dx = p.sx - (rig.ax + p.cx), dy = p.sy - (rig.ay - p.cz), co = Math.cos(R.A[k]), si = Math.sin(R.A[k]); for (let q = 0; q < 4; q++) { const u = dx + (q & 1 ? p.sw : 0), v = dy + (q & 2 ? p.sh : 0), X = DX[k] + u * co + v * si, Y = -DZ[k] - u * si + v * co; if (X < b[0]) b[0] = X; if (X > b[2]) b[2] = X; if (Y < b[1]) b[1] = Y; if (Y > b[3]) b[3] = Y; } } return b; }
+  function layParts(R, img, x0, y0, w, h) {
+    const rig = R.rig, PT = rig.parts, A = R.A, [DX, DZ] = drawPos(R), pix = pixFor(rig, img), put = (k, px, pz, ang, cx, cy, cr) => { const p = PT[k], d = pix[k]; if (d) blit(w, h, d, p.sw, p.sh, p.sx - (rig.ax + p.cx), p.sy - (rig.ay - p.cz), px - x0, -pz - y0, ang, cx, cy, cr); };
     for (const k of rig.order) {
-      if (parts && !bounds) for (const ji of rig.fillAt[k]) { // the wedge a bend opens at a joint, filled with the two parts' own pixels
+      for (const ji of rig.fillAt[k]) { // the wedge a bend opens at a joint, filled with the two parts' own pixels
         // inside a disc round the pivot: the child drawn as if the joint were straight (carrying on from the parent) and
         // the parent drawn bent along with the child. Drawn before either part, so it only shows where they leave a gap
         const j = rig.joints[ji], a = j.a, b = j.b, bend = wrap(A[b] - A[a]); if (Math.abs(bend) < 0.03) continue;
         const ca = Math.cos(A[a]), sa = Math.sin(A[a]), cb = Math.cos(A[b]), sb = Math.sin(A[b]), qx = DX[a] + j.rax * ca - j.raz * sa, qz = DZ[a] + j.rax * sa + j.raz * ca;
-        c.save(); c.beginPath(); c.arc(qx, -qz, j.fr, 0, 2 * Math.PI); c.clip();
-        put(b, qx - (j.rbx * ca - j.rbz * sa), qz - (j.rbx * sa + j.rbz * ca), A[a]);
-        put(a, qx - (j.rax * cb - j.raz * sb), qz - (j.rax * sb + j.raz * cb), A[b]);
-        c.restore();
-      }
-      put(k, DX[k], DZ[k], A[k]);
-    }
+        put(b, qx - (j.rbx * ca - j.rbz * sa), qz - (j.rbx * sa + j.rbz * ca), A[a], qx - x0, -qz - y0, j.fr);
+        put(a, qx - (j.rax * cb - j.raz * sb), qz - (j.rax * sb + j.raz * cb), A[b], qx - x0, -qz - y0, j.fr); }
+      put(k, DX[k], DZ[k], A[k]); }
   }
-  // the body is composed in its own pixel buffer, then every soft edge is snapped to solid or clear: the turned parts
-  // and the joint fills meet without a hairline of ground showing through, and the outline stays crisp pixel art
   function compose(R, o, keep) {
-    const b = [1e9, 1e9, -1e9, -1e9]; drawParts(null, R, null, b); drawStuck(null, R, 0, b);
+    const b = boxOf(R); drawStuck(null, R, 0, b);
     const x0 = Math.floor(b[0]) - 4, y0 = Math.floor(b[1]) - 4, w = Math.ceil(b[2]) - x0 + 5, h = Math.ceil(b[3]) - y0 + 5;
-    if (!(w > 0 && h > 0) || w > 2000 || h > 2000 || (!keep && w * h > 160000)) return null; // pieces flung far apart: drawn directly
+    if (!(w > 0 && h > 0) || w > 2000 || h > 2000) return null;
+    if (!SC || SC.width < w || SC.height < h) { SC = new ImageData(Math.max(SC ? SC.width : 0, Math.ceil(w / 64) * 64), Math.max(SC ? SC.height : 0, Math.ceil(h / 64) * 64)); SD = new Uint32Array(SC.data.buffer); RA = new Int32Array(SC.height); RB = new Int32Array(SC.height); }
+    const S = SC.width; for (let y = 0; y < h; y++) SD.fill(0, y * S, y * S + w); RA.fill(1e9, 0, h); RB.fill(-1, 0, h); layParts(R, R.src, x0, y0, w, h);
+    // the line round the outside, whole again: where a turned part's edge lost a pixel of it, or a bent joint shows skin that lay inside
+    if (R.rig.whole) { for (let y = 1; y < h - 1; y++) { let a = Math.min(RA[y], RA[y - 1], RA[y + 1]) - 1, e = Math.max(RB[y], RB[y - 1], RB[y + 1]) + 1; if (e < 0) continue; if (a < 1) a = 1; if (e > w - 2) e = w - 2; for (let x = a, i = y * S + a; x <= e; x++, i++) { if (SD[i]) continue; const l = SD[i - 1], r = SD[i + 1], u = SD[i - S], d = SD[i + S]; if ((l && l !== INK && lumOf(l) > 52) || (r && lumOf(r) > 52) || (u && u !== INK && lumOf(u) > 52) || (d && lumOf(d) > 52)) SD[i] = INK; } } }
+    for (const [k, r, g, bl] of [[o && o.darken || 0, ...(R.mat === 'flesh' ? [40, 6, 6] : [10, 8, 12])], [o && o.white || 0, 255, 255, 255]]) if (k > 0) for (let y = 0; y < h; y++) for (let x = Math.max(0, RA[y] - 1), i = y * S + x, e = Math.min(w - 1, RB[y] + 1); x <= e; x++, i++) { const c = SD[i]; if (c) SD[i] = mixT(c, [r, g, bl, k]); }
     let cv = keep ? null : R._oc;
     if (!cv || cv.width < w || cv.height < h) { if (keep) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; } else { const o = R._oc; cv = R._oc = G.Art.spare.take(Math.max(w, o ? o.width : 0), Math.max(h, o ? o.height : 0))[0]; if (o) G.Art.spare.give(o); } } // (a used one)
-    const g = cv.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.imageSmoothingEnabled = false; g.translate(-x0, -y0);
-    drawStuck(g, R, 0); drawParts(g, R, R.src);
-    if (o && o.darken > 0) { const tc = R.mat === 'flesh' ? '#280606' : '#0a080c'; g.globalAlpha = o.darken; drawParts(g, R, G.tintOf(R.src, tc)); g.globalAlpha = 1; }
-    if (o && o.white > 0) { g.globalAlpha = o.white; drawParts(g, R, G.whiteOf(R.f.c)); g.globalAlpha = 1; }
-    drawStuck(g, R, 1);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    const im = g.getImageData(0, 0, w, h), d = new Uint32Array(im.data.buffer); let soft = false;
-    for (let i = 0; i < d.length; i++) { const a = d[i] >>> 24; if (a > 0 && a < 255) { d[i] = a >= 96 ? d[i] | 0xff000000 : d[i] & 0xffffff; soft = true; } }
-    if (soft) g.putImageData(im, 0, 0);
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    if (!R.stuck) { g.putImageData(SC, 0, 0, 0, 0, w, h); return { c: cv, ox: x0, oy: y0, w, h }; }
+    // with weapons in it: some of them behind the body, some before it; their soft edges snapped to solid or clear
+    const [t, q] = G.Art.spare.take(w, h); q.putImageData(SC, 0, 0, 0, 0, w, h); g.clearRect(0, 0, w, h); g.imageSmoothingEnabled = false; g.translate(-x0, -y0); drawStuck(g, R, 0); g.drawImage(t, 0, 0, w, h, x0, y0, w, h); drawStuck(g, R, 1); g.setTransform(1, 0, 0, 1, 0, 0); G.Art.spare.give(t);
+    const im = g.getImageData(0, 0, w, h), d = new Uint32Array(im.data.buffer); let soft = false; for (let i = 0; i < d.length; i++) { const a = d[i] >>> 24; if (a > 0 && a < 255) { d[i] = a >= 96 ? d[i] | 0xff000000 : d[i] & 0xffffff; soft = true; } } if (soft) g.putImageData(im, 0, 0);
     return { c: cv, ox: x0, oy: y0, w, h };
   }
   function draw(c, R, o) { // o: { darken, white }
@@ -1033,9 +1302,6 @@ G.Ragdoll = (() => {
     let key = (o && o.darken || 0) * 7 + (o && o.white || 0) * 13 + (R.stuck && R.psi ? Math.round(R.psi * 20) * 0.37 : 0); for (let i = 0; i < R.n; i++) key += Math.round(R.X[i] * 4) * (i + 1) + Math.round(R.Z[i] * 4) * (i + 31) + Math.round(R.A[i] * 300) * (i + 57);
     const k = R._ok && R._okey === key ? R._ok : (R._ok = compose(R, o)); R._okey = key; // a body that hasn't moved keeps last frame's picture
     if (k) c.drawImage(k.c, 0, 0, k.w, k.h, k.ox, k.oy, k.w, k.h);
-    else { drawStuck(c, R, 0); drawParts(c, R, R.src);
-      if (o && o.darken > 0) { c.globalAlpha = o.darken; drawParts(c, R, G.tintOf(R.src, R.mat === 'flesh' ? '#280606' : '#0a080c')); c.globalAlpha = 1; }
-      if (o && o.white > 0) { c.globalAlpha = o.white; drawParts(c, R, G.whiteOf(R.f.c)); c.globalAlpha = 1; } drawStuck(c, R, 1); }
     c.restore();
   }
   // the final pose, baked into a ground decal { c, ox, oy } (local space, facing right; the decal layer mirrors it)
@@ -1045,5 +1311,5 @@ G.Ragdoll = (() => {
   function bends(R) { return R.J.map((j) => ({ role: j.role, rel: R.A[j.b] - R.A[j.a], lo: j.lo, hi: j.hi })); }
   function gap(R) { let g = 0; for (const j of R.J) { const ca = Math.cos(R.A[j.a]), sa = Math.sin(R.A[j.a]), cb = Math.cos(R.A[j.b]), sb = Math.sin(R.A[j.b]);
     g = Math.max(g, Math.hypot(R.X[j.a] + j.rax * ca - j.raz * sa - R.X[j.b] - (j.rbx * cb - j.rbz * sb), R.Z[j.a] + j.rax * sa + j.raz * ca - R.Z[j.b] - (j.rbx * sb + j.rbz * cb))); } return g; }
-  return { ok: (body) => !!KIND[body], plan, rig: rigFor, pick, make, stick, step, draw, bake, points, bends, gap };
+  return { ok: (body) => !!KIND[body], plan, rig: rigFor, wants, recipe, cook, give, warm, idOf, pick, make, stick, step, draw, bake, points, bends, gap };
 })();

@@ -59,7 +59,7 @@ G.Battle = function (cfg) {
   // The enemy's base (their palisade, a fortress, the boss's castle, a den's cliff) is a wall: a whole body stays on this side
   // of it, not only its feet. bodyOf: how far the drawn body reaches behind and in front of its feet; maxX: the furthest
   // right a unit can stand at depth y (a long tail or a raised weapon may still brush the stones)
-  const bodyOf = (u) => { if (u._bxS === u.spr) return u._bx; let r = [u.rad || 6, u.rad || 6]; try { const f = u.spr.walk[0], b = G.bboxOf(f.c); r = [f.ax - b.x0, b.x1 - f.ax]; } catch (e) { warnOnce('body', e); } u._bxS = u.spr; return (u._bx = r); }; // (a shape-changer is measured again)
+  const bodyOf = (u) => { if (u._bxS === u.spr) return u._bx; let r = [u.rad || 6, u.rad || 6]; try { const f = u.spr.walk[0]; if (f.box) r = f.box.slice(0, 2); /* (its painter says how big it is) */ else { const b = G.bboxOf(f.c); r = [f.ax - b.x0, b.x1 - f.ax]; } } catch (e) { warnOnce('body', e); } u._bxS = u.spr; return (u._bx = r); }; // (a shape-changer is measured again)
   const maxX = (u, y) => (T.baseAt ? Math.min(X1, T.baseAt(y == null ? u.y : y) - 3 - Math.max(4, Math.min(46, ...bodyOf(u)))) : X1);
   const clampU = (u) => { if (u.pin) { u.x = u.pin[0]; u.y = u.pin[1]; return; } u.x = Math.max(X0, Math.min(maxX(u), u.x)); u.y = Math.max(yTopOf(u), Math.min(Y1, u.y)); }; // pin: rooted in place (a kraken's tentacle over the rail)
   // distance for reaching a target: a big unit held back from the top edge still reaches what stands in the strip above it
@@ -88,7 +88,7 @@ G.Battle = function (cfg) {
     const armorAdd = team !== 0 ? 0 : REL.has('ironskin') ? 12 : REL.has('barkchips') ? 6 : 0;
     const fs0 = def.foot || FOOT[def.sprite] || [Math.max(2, Math.min(9, Math.round(rad / 3))), big ? 'claw' : 'boot'];
     // prints grow with the body: the set sizes fit the tier-1 sprite, so scale by how much taller this tier's sprite is
-    let fk = 1; try { const t1 = (card.tier || 1) > 1 && spr.walk ? A.sprite(def.sprite, 1) : null; if (t1 && t1.walk) fk = G.bboxOf(spr.walk[0].c).h / Math.max(1, G.bboxOf(t1.walk[0].c).h); } catch (e) { fk = 1; }
+    let fk = 1; try { const t1 = (card.tier || 1) > 1 && spr.walk ? A.sprite(def.sprite, 1) : null; if (t1 && t1.walk) fk = (spr.walk[0].box ? spr.walk[0].box[2] : G.bboxOf(spr.walk[0].c).h) / Math.max(1, t1.walk[0].box ? t1.walk[0].box[2] : G.bboxOf(t1.walk[0].c).h); } catch (e) { fk = 1; }
     const fs = [Math.max(1.6, Math.min(20, fs0[0] * Math.max(1, fk) * (G.artScale ? G.artScale(def.sprite, 1) : 1))), fs0[1]]; // (fk is measured on the shrunk sprites; the set size fits the old tier-1 art)
     return {
       def, card, team, x, y, z: 0, vx: 0, vy: 0, vz: 0, mvx: 0, mvy: 0,
@@ -367,7 +367,7 @@ G.Battle = function (cfg) {
     const z = t.alt + t.z + t.spr.h * 0.5, frac = eff / t.maxhp;
     const tcol = o.blocked ? '#a8b4c8' : o.crit ? '#ffd23a' : type === 'burn' ? '#ff8a2a' : type === 'poison' ? '#8aff6a' : type === 'frost' ? '#9ae4ff' : type === 'lightning' ? '#cfe4ff' : type === 'acid' ? '#d8ff4a' : '#fff';
     if (eff >= 0.3) FX.text(t.x, t.y - z - 6, Math.max(1, Math.round(eff)).toString(), tcol, o.crit ? 1.6 : 1);
-    if (!o.blocked && (!o.fire || R() < 0.2)) FX.blood(t.x, t.y, z, Math.min(14, 2 + frac * 30), src ? Math.sign(t.x - src.x) || 1 : 0, t); // a shield block draws sparks, not blood
+    if (!o.blocked && (!o.fire || R() < 0.2)) { const f = () => FX.blood(t.x, t.y, z, Math.min(14, 2 + frac * 30), src ? Math.sign(t.x - src.x) || 1 : 0, t); if (o.dust && t.hp <= 0) FX.quiet(f); else f(); } // a shield block draws sparks, not blood (nor does a ray that turns it to dust)
     if (!o.blocked && frac > 0.07 && t.wounds.length < 7) t.wounds.push({ fx: 0.25 + R() * 0.5, fy: 0.2 + R() * 0.6, big: frac > 0.25 });
     if (o.knock && (t.wrad || t.rad) < 10 && !flying(t) && !t.stunImm) { const dx = Math.sign(t.x - (src ? src.x : t.x - 1)) || 1; t.vx += dx * o.knock; t.vz = Math.max(t.vz, o.knock * 0.8); t.z = Math.max(t.z, 0.5); }
     if (!o.knock && !o.blocked && frac > 0.15 && t.hp > 0 && (t.wrad || t.rad) < 10 && !t.big && !flying(t) && !t.stunImm) t.vx += t.flinchDir * Math.min(45, frac * 140); // heavy hits shove you back
@@ -379,12 +379,12 @@ G.Battle = function (cfg) {
       if (src.manaDrain && t.manaMax) { t.mana = Math.max(0, t.mana - src.manaDrain); if (src.mindBreak && t.mana <= 0 && t.hp > 0 && !t.stunImm && !(t._mindT > B.time)) { t._mindT = B.time + 5; stunU(t, 1.5); FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 8, 'MIND BROKEN', '#d08aff', 1); } } // (at most once in 5 s)
       if (src.sr && t !== src) G.SR.hit(B.api, src, t, eff, o);
     }
-    runPassive(t, 'onDamaged', src, eff);
+    { const f = () => runPassive(t, 'onDamaged', src, eff); if (o.dust && t.hp <= 0 && t._heads && G.Deaths) { o = Object.assign({}, o, { dz: G.Deaths.dust(B, t, src, o, t.hp + eff) }); FX.quiet(f); } else f(); } // (a hydra goes to dust with all the heads it had)
     if (t.bloodrage && !t.raged && t.hp > 0 && t.hp < t.maxhp * (t.rageAt || 0.5)) { t.raged = true; FX.text(t.x, t.y - t.spr.h - 14, 'BLOODRAGE', '#ff4a3a', 1.1); }
     if (t.overgrowLv >= 3 && !t._ogHalf && t.hp > 0 && t.hp < t.maxhp * 0.5 && G.overgrowth) { t._ogHalf = true; G.overgrowth(B.api, t); } // (Overgrowth 3: at half health, too)
     if (t.alive && t.def.transform && !t.transformed) {
       const tr = t.def.transform, at = (tr.at != null ? tr.at : 0.5) + (t.shiftEarly || 0);
-      if (t.hp <= t.maxhp * at) { doTransform(t, tr.into, { heal: (tr.heal != null ? tr.heal : 1) + (t.shiftHeal || 0) }); return eff; }
+      if (t.hp <= t.maxhp * at) { B.ray = o.dust ? o : null; doTransform(t, tr.into, { heal: (tr.heal != null ? tr.heal : 1) + (t.shiftHeal || 0) }); B.ray = null; return eff; } // (ray: his mount goes to dust under him, js/units/orcs.js mountFall)
     }
     if (t.hp <= 0) kill(t, src, eff, o);
     else if (!o.blocked) S.play(type === 'burn' ? 'sizzle' : t.armor > 30 ? 'clank' : 'hit');
@@ -393,8 +393,9 @@ G.Battle = function (cfg) {
   function kill(t, src, eff, o) {
     o = o || {}; let pd = null; const eaten = !!(t.swallowed || o.vanish); // (whoever is swallowed is gone for good: nothing brings it back)
     if (t.team === 0 && REL.size && !eaten && G.SR && G.SR.deny(B.api, t, REL)) return;
+    const dz = o.dust && !eaten && G.Deaths ? o.dz || G.Deaths.dust(B, t, src, o, t.hp + eff) : null; // (a ray that leaves nothing but dust: js/deaths.js. Null in a fight that nobody sees)
     if (!eaten) {
-      pd = runPassive(t, 'onDeath', src); // true: it cheated death. 'vanish': it dies, but the passive plays its own exit (no corpse)
+      const last = () => runPassive(t, 'onDeath', src); pd = dz ? G.Deaths.wilt(dz, last) : last(); // true: it cheated death. 'vanish': it dies, but the passive plays its own exit (no corpse)
       if (pd && pd !== 'vanish') { if (t.hp <= 0) t.hp = 1; return; }
       if (t.revives && t.revives.length) { // Phoenix-style rebirth
         const f = t.revives.shift(); clearStatus(t); t.hp = t.maxhp * f; t.stun = 0;
@@ -411,9 +412,9 @@ G.Battle = function (cfg) {
     t.alive = false; t.hp = 0; t.eaten = eaten;
     if (t.swallowed) { if (t.stuckW) dropStuck(t); const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
     const infects = !eaten && !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
-    if (pd === 'vanish' || o.vanish) { /* e.g. a severed kraken arm slithering back into the sea; prey swallowed whole by the wurm */ }
+    const fall = () => { if (pd === 'vanish' || o.vanish) { /* e.g. a severed kraken arm slithering back into the sea; prey swallowed whole by the wurm */ }
     else if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
-    else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } // animated fall / slump / crumble; the big-body thud lands on impact
+    else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } }; if (dz) { FX.quiet(fall); G.Deaths.begin(dz, pd); } else fall(); // animated fall / slump / crumble; the big-body thud lands on impact
     if (G.Rising && pd !== 'vanish') G.Rising.fell(B, t); // (how it lies: js/rising.js)
     if (t.stuckW) dropStuck(t); // the corpse keeps the weapons stuck in it (js/fx.js die); from a body blown apart, crumbling or gone they fall to the ground
     if (src && src.alive && src.manaMax) gainMana(src, 8);
@@ -571,8 +572,8 @@ G.Battle = function (cfg) {
   function shoot(u, t, o) {
     o = o || {}; if (o.kind === 'weapon' && !o.img && u.def && G.weaponImg && G.weaponImg(u)) { o = Object.assign({}, o, { img: G.weaponImg(u) }); if (!o.weapon) o.weapon = G.weaponOf(u); } // (thrown axes: the very ones it carries)
     if (!t || !t.spr) { if (!o.aim && t) o.aim = { x: t.x, y: t.y }; if (!o.aim) return; t = { x: o.aim.x, y: o.aim.y, mvx: 0, mvy: 0, alt: 0, z: 0, spr: { h: 0 }, rad: 4, alive: false }; }
-    const mz = u._stk && G.StalkEyes ? G.StalkEyes.fire(u, t) : null; if (mz) o.eye = mz.col; // (the Watcher: from the very eye that fires, in its colour: js/watcher.js)
-    let sx = mz ? u.x + mz.dx : u.x + (u.saddle ? Math.sign(t.x - u.x) : u.face) * 4, sy = u.y, sz = u.alt + u.z + (mz ? mz.dz : u.spr.h * (u.def.bowH || 0.6));
+    const mz = u._stk && G.StalkEyes ? G.StalkEyes.fire(u, t) : null; if (mz) { o.eye = mz.col; o.ei = mz.i; } // (the Watcher: seen to leave the very eye that fires, in its colour: js/watcher.js bolt; the shot itself goes as it would unseen)
+    let sx = u.x + (u.saddle ? Math.sign(t.x - u.x) : u.face) * 4, sy = u.y, sz = u.alt + u.z + u.spr.h * (u.def.bowH || 0.6);
     const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = Math.max(0.12, d / sp);
     const wa = o.kind === 'weapon' && !o.aim && t.alive && G.Wounds ? G.Wounds.aim(t) : null; if (wa) { o.ox = wa.x * (t._sv.sg < 0 ? -1 : 1); o.ad = wa.d; } // (a thrown weapon goes at some part of it, a wing as well as the chest: js/wounds.js)
     const tx = o.aim ? o.aim.x : t.x + t.mvx * fl + (wa ? o.ox : 0), ty = o.aim ? o.aim.y : t.y + t.mvy * fl;
@@ -1754,7 +1755,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
   // drawn back over the shoulder: up from the hand, over, and down behind (k: how much of it)
   function lineBack(r, u, ax, ay, ground, f, k) { const n = r.n, s = r.seg * r.k, m = u._mo, c = m && m.th != null ? Math.cos(m.th) : f, h0 = -c + (1 - Math.abs(c)) * (ax < u.x ? -0.75 : 0.75), h = Math.abs(h0) < 0.5 ? (h0 < 0 ? -0.5 : 0.5) : h0, a0 = r.s.late ? 2.95 : 2.6, a1 = r.s.late ? 1.5 : 1.95; let X = ax, Y = ay; for (let i = 1; i <= n; i++) { const a = a0 - a1 * Math.pow(i / n, 0.85); X += Math.sin(a) * h * s; Y = Math.min(ground, Y + Math.cos(a) * s); r.tx[i] += (X - r.tx[i]) * k; r.ty[i] += (Y - r.ty[i]) * k; } }
   // where it is to strike: the near side of its chest; the second of a pair a little lower
-  function lineAim(L, u, sp, ax, ay, ground, len) { const tg = L.tgt && L.tgt.alive ? L.tgt : null; if (tg) { const tf = tg.spr ? G.unitFrame(tg, B.time) : null, th = Math.max(8, Math.min(44, tf && tf.h ? tf.h : (tg.rad || 8) * 2)), dx = tg.x - ax, d = Math.abs(dx) || 1; L.tx = tg.x - dx / d * Math.min(d * 0.5, (tg.rad || 6) * 0.45); L.ty = Math.min(ground + Math.max(-60, tg.y - u.y) - 4, tg.y - (tg.alt || 0) - (tg.z || 0) - th * (sp.late ? 0.32 : sp.vine ? 0.62 : 0.55)); } else if (L.tx == null) { L.tx = ax + L.face * Math.min(44, len * 0.8); L.ty = ground - 7; } }
+  function lineAim(L, u, sp, ax, ay, ground, len) { const tg = L.tgt && L.tgt.alive ? L.tgt : null; if (tg) { const tf0 = tg.spr ? G.unitFrame(tg, B.time) : null, tf = tf0 && G.Eight && !G.Eight.have(tf0) ? (tg.spr.walk && tg.spr.walk[0]) || tf0 : tf0, th = Math.max(8, Math.min(44, tf && tf.h ? tf.h : (tg.rad || 8) * 2)), dx = tg.x - ax, d = Math.abs(dx) || 1; L.tx = tg.x - dx / d * Math.min(d * 0.5, (tg.rad || 6) * 0.45); L.ty = Math.min(ground + Math.max(-60, tg.y - u.y) - 4, tg.y - (tg.alt || 0) - (tg.z || 0) - th * (sp.late ? 0.32 : sp.vine ? 0.62 : 0.55)); } else if (L.tx == null) { L.tx = ax + L.face * Math.min(44, len * 0.8); L.ty = ground - 7; } }
   // the throw, q 0..1: what has unrolled lies along the way to him; from there it turns back over the top in an open loop that runs out along it, smaller and faster, and the rest streams behind
   function lineThrow(r, L, ax, ay, ground, q) { const n = r.n, s = r.seg * r.k, len = n * s; let dx = L.tx - ax, dy = L.ty - ay; const D = Math.hypot(dx, dy) || 1, C = Math.min(len, D + Math.max(0, Math.min(5, len - D))); dx /= D; dy /= D; const sag = Math.sqrt(Math.max(0, 0.1875 * (len * len - C * C))) * (1 - 0.35 * q), up = Math.max(0.25, Math.abs(dx)), gl = Math.max(ground - 1, L.ty + 3);
     const E = (0.08 + 0.92 * Math.pow(q, 1.35)) * len, rho = Math.max(2.6, len * (0.17 - 0.11 * q)), sd = dx >= 0 ? -1 : 1; let X = 0, Y = 0, b = 0, on = false, turned = 0; const put = (a, i) => { const v = a / len, h = 4 * sag * v * (1 - v) + Math.sin(v * 9 - q * 7) * 1.6 * v * (1 - q); X = ax + dx * C * v; Y = ay + dy * C * v - h * up; if (i) { r.tx[i] = X; r.ty[i] = Math.min(gl, Y); } };
@@ -1780,7 +1781,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
         let w = f * amp * Math.min(1, q / 9) * Math.sin(q * 6.283 / lam - r.w + 1.4) + gd * (0.06 + 0.3 * r.mv) * Math.min(1, q / 14); if (h < Rb) w += (gd * (live && q > len * 0.8 ? 2.35 : HPI) - w) * Math.pow(1 - Math.max(0, h) / Rb, 0.6); else if (live && q > len * 0.86) w += gd * 0.5;
         a += Math.max(-kap, Math.min(kap, w - a)); X += Math.sin(a) * s; Y += Math.cos(a) * s; if (Y > ground - 0.5) { Y = Math.min(Y, ground); lie = Math.min(1, lie + 0.2); if (q0 < 0 && Y > ground - 0.6) q0 = q; } tx[i] = X; ty[i] = Y + lie * 1.5 * Math.sin(q * 0.42 + r.w * (live ? 0.6 : 0)); } };
     const cocked = (k) => { let X = ax, Y = ay; for (let i = 1; i <= n; i++) { const q = i / n, a = -fs * (2.6 - 1.75 * Math.pow(q, 0.85)); X += Math.sin(a) * s; Y = Math.min(ground, Y + Math.cos(a) * s); tx[i] += (X - tx[i]) * k; ty[i] += (Y - ty[i]) * k; } };
-    const thrown = (q) => { const tg = L.tgt && L.tgt.alive ? L.tgt : null; if (tg) { const tf = tg.spr ? G.unitFrame(tg, B.time) : null, th = Math.max(8, Math.min(44, tf && tf.h ? tf.h : (tg.rad || 8) * 2)); L.tx = tg.x; L.ty = Math.min(ground - 4, tg.y - (tg.alt || 0) - (tg.z || 0) - th * 0.55); } else if (L.tx == null) { L.tx = ax + L.face * Math.min(44, len * 0.8); L.ty = ground - 7; } // at its chest
+    const thrown = (q) => { const tg = L.tgt && L.tgt.alive ? L.tgt : null; if (tg) { const tf0 = tg.spr ? G.unitFrame(tg, B.time) : null, tf = tf0 && G.Eight && !G.Eight.have(tf0) ? (tg.spr.walk && tg.spr.walk[0]) || tf0 : tf0, th = Math.max(8, Math.min(44, tf && tf.h ? tf.h : (tg.rad || 8) * 2)); L.tx = tg.x; L.ty = Math.min(ground - 4, tg.y - (tg.alt || 0) - (tg.z || 0) - th * 0.55); } else if (L.tx == null) { L.tx = ax + L.face * Math.min(44, len * 0.8); L.ty = ground - 7; } // at its chest
       let dx = L.tx - ax, dy = L.ty - ay; const D = Math.hypot(dx, dy) || 1; dx /= D; dy /= D; if (Math.abs(dx) < 0.35) { dx = 0.35 * (L.face || 1); dy = Math.sign(dy || 1) * 0.937; } const over = Math.max(0, Math.min(12, len - D)), C = Math.min(len, D + over), hh = Math.sqrt(Math.max(0, 0.1875 * (len * len - C * C))) * (1 - 0.5 * q * q); // (a line longer than the way arcs over to it)
       CX[0] = ax; CY[0] = ay; CL[0] = 0; for (let k = 1; k <= CP; k++) { const v = k / CP; CX[k] = ax + dx * C * v; CY[k] = Math.min(ground - 1, ay + dy * C * v - 4 * hh * v * (1 - v)); CL[k] = CL[k - 1] + Math.hypot(CX[k] - CX[k - 1], CY[k] - CY[k - 1]); }
       const at = (a) => { let k = 1; while (k < CP && CL[k] < a) k++; const g = CL[k] - CL[k - 1] || 1, v = (a - CL[k - 1]) / g, ux = (CX[k] - CX[k - 1]) / g, uy = (CY[k] - CY[k - 1]) / g; return [CX[k - 1] + ux * g * v, Math.min(ground - 1, CY[k - 1] + uy * g * v), ux, uy]; };
@@ -1823,7 +1824,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (sp.smoke && R() < dt * sp.smoke) B.parts.length < 1400 && B.parts.push({ k: 'p', x: r.x[n] + (R() - 0.5) * 2, y: ground, z: ground - r.y[n] - 1, vx: (R() - 0.5) * 5, vy: 0, vz: 7 + R() * 6, life: 0.8 + R() * 0.4, c: R() < 0.5 ? (sp.smokeC || '#6a8a4a') : (sp.fumeC || '#9aff6a'), s: 1, g: 0, fade: 1 }); // thin wisps of fume
   };
   function unitRopes(u, dt) {
-    const f = G.unitFrame(u, B.time), L8 = f.ropes && G.Eight && G.Eight.ropesOf(u), L = L8 || f.ropes; if (!L) return; // (L8: where they hang in the view drawn for the way it faces, from its feet: js/eight.js)
+    let f = G.unitFrame(u, B.time); if (G.Eight && f._id) { if (G.Eight.have(f)) u._rpF = f; else f = u._rpF || (u.spr.walk && u.spr.walk[0]) || f; } /* (still being painted: they hang where they hung) */ const L8 = f.ropes && G.Eight && G.Eight.ropesOf(u), L = L8 || f.ropes; if (!L) return; // (L8: where they hang in the view drawn for the way it faces, from its feet: js/eight.js)
     const rs = u._ropes || (u._ropes = []);
     const X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z + G.hoverBob(u, B.time)), ground = u.y + 1, vf0 = G.Motion ? G.Motion.faceOf(u) : u.face;
     for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a) continue;

@@ -11,8 +11,8 @@
 //   G.sceneFor(kind, enemies, stage)  -> { kind: 'camp'|'den'|'lair'|'castle', look } | null   (js/scenes.js, once per battle)
 //   G.EnemyScenery(T, E)              -> { pieces, back(ctx, time), solids, clear }   (js/terrain.js hook)
 (() => {
-  const IMG = new Map();
-  const memo = (k, f) => { let v = IMG.get(k); if (!v) { if (IMG.size > 700) IMG.clear(); v = f(); IMG.set(k, v); } return v; };
+  const IMG = new G.TwoGen(400);
+  const memo = (k, f) => { let v = IMG.get(k); if (!v) { v = f(); IMG.set(k, v); } return v; };
   const sh = (c, f) => G.Art.shade(c, f);
   const mk = (w, h, draw, fin) => { const Ar = G.Art, [c, g] = Ar.canvas(w, h), P = Ar.pen(g); draw(P, g, c); return fin === null ? c : Ar.finish(c, Object.assign({ seed: 7, noise: 0.06, grad: 0.08 }, fin || {})); };
 

@@ -285,7 +285,7 @@
     onStart: (api, u) => { u._broodT = SQ.first; },
     onTick: (api, u, dt) => {
       // webs leave from the spinnerets (tucked forward under her) rather than her middle
-      for (const p of api.B.proj) if (p.src === u && p.kind === 'web' && !p._sq) { p._sq = true; const f = u.spr.shoot || u.spr.walk[0], sp = f.spin || { x: 20, y: -18 };
+      for (const p of api.B.proj) if (p.src === u && p.kind === 'web' && !p._sq) { p._sq = true; const f = u.spr.shoot && (!G.Eight || G.Eight.have(u.spr.shoot)) ? u.spr.shoot : u.spr.walk[0], sp = f.spin || { x: 20, y: -18 };
         p.sx = u.x + u.face * sp.x; p.sz = (u.alt || 0) + (u.z || 0) - sp.y; p.x = p.sx; p.z = p.sz; }
       if (u.stun > 0 || u.held || u.swallowed || u.gone) return;
       if ((u._broodT -= dt) > 0) return;

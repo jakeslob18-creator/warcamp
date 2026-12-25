@@ -181,7 +181,7 @@
     frostbirch: ['#ffffff', '#bfe8ff', '#d8d4cc'], fir: ['#22543a', '#2f6e4a', '#5aa070'], snowfir: ['#24504a', '#33665c', '#f0f6fa'], willow: ['#3f7a28', '#5a9a34', '#9ad064'],
     charred: ['#3a2a22', '#5a4a42', '#c0461a'], embertree: ['#ff8a2a', '#ff6a1a', '#3a2a22'], shroomA: ['#b8302a', '#e04a3a', '#fff4e8'], shroomC: ['#6a3aa8', '#9060d0', '#d8c0ff'],
     shroomB: ['#2a4ab0', '#4a7ae0', '#bfe8ff'], thorn: ['#6a2418', '#4a1612', '#2a0e0a'], weeper: ['#4a3e52', '#3a2e42', '#7affb0'], bonetree: ['#e8dcc0', '#c8b898', '#9a8a6c'] };
-  const IMG = new Map();
+  const IMG = new G.TwoGen(500);
   // when the raised arm gives way to the blow, for a body that has only its old attack frames to swing a trunk with (js/fx.js unitFrame)
   P.upT = (u) => (u.club && u.atkVar === 'sweep' ? 9 : u.club && !u._lash ? 0.16 : u._lash ? 0.23 : 0.13);
 
@@ -405,7 +405,7 @@
     try { const w = im.width, h = im.height, d = im.getContext('2d').getImageData(0, 0, w, h).data, get = (x0, x1, y0, y1) => { const q = []; for (let y = y0 | 0; y < y1; y++) for (let x = x0 | 0; x < x1; x++) { const i = (y * w + x) * 4, l = d[i] + d[i + 1] + d[i + 2]; if (d[i + 3] > 200 && l > 90) q.push([l, d[i], d[i + 1], d[i + 2]]); } return q.sort((a, b) => a[0] - b[0]); }, hx = (c) => '#' + c.slice(1).map((v) => v.toString(16).padStart(2, '0')).join(''), at = (q, k) => hx(q[Math.min(q.length - 1, (q.length * k) | 0)]);
       const b = get(w / 2 - 3, w / 2 + 3, h * 0.78, h * 0.94), l = get(0, w, 0, h * 0.55); if (b.length > 8) o.bark = at(b, 0.6); if (l.length > 20) o.leaf = [at(l, 0.2), at(l, 0.55), at(l, 0.93)]; } catch (e) { /* unreadable: the usual colours */ }
     LOOK.set(im, o); return o; };
-  const cachePic = (key, make) => { let c = IMG.get(key); if (c === undefined) { if (IMG.size > 900) IMG.clear(); c = make(); IMG.set(key, c); } return c; };
+  const cachePic = (key, make) => { let c = IMG.get(key); if (c === undefined) { c = make(); IMG.set(key, c); } return c; };
   // the stripped trunk from its butt (0, 0; torn roots) to its broken top, seen at angle a (72 steps round), shortened to fs of its length; tow > 0: its top points at you, < 0: its butt
   const trunkLen = (mass) => Math.round(13 + mass * 1.75), trunkR = (mass) => 1.7 + mass * 0.135;
   const trunkPic = (lk, a, fs = 1, tow = 0) => { const n = ((Math.round(a / PI2 * 72) % 72) + 72) % 72, f = clamp(Math.round(fs * 10) / 10, 0.2, 1), t3 = f > 0.88 ? 0 : tow > 0 ? 1 : -1;
@@ -486,7 +486,7 @@
   P.preyIn = (v) => { const g = v.held, u = g && g.by; if (g && g.many) return g.many.shown(g); /* (one of several: js/units/fourarm.js) */ return !!(g && u && u.alive && u.grab === g && G.Hold.grabs(u) && u.spr && (g.ph !== 'lift' || g.t > (g.air ? G.PLUCK.up0 : 0.09))); }; // (from the moment the hand has him)
   P.prey = (u, fr, o, time) => {
     const g = u.grab, v = g && g.v; if (g && g.many) return g.hang(u, fr, o, time); if (!v || !P.preyIn(v)) return null; const gp = gripOf(u, fr), X = gp.one || !gp.L ? 'R' : 'L', h = gp[X]; if (!h) return null;
-    const vf = G.unitFrame(v, time), lv = G.hurtLvl(v), pic = lv ? G.woundOf(vf.c, G.matOf(v.def), lv, G.bloodOf(v.def)) : vf.c, H = vf.h || v.spr.h || vf.ay, quad = G.bodyOf(v.def, v.spr) !== 'biped' && G.bodyOf(v.def, v.spr) !== 'bones', small = H < gp.r * 6.5, up = quad ? 0.72 : H < gp.r * 4.4 ? 0.28 : small ? 0.52 : 0.6, /* (a little one is held by the legs, or the fist would hide all of him) */ gx = quad && vf.face ? (vf.face.x - vf.ax) * 0.42 : 0;
+    const vf0 = G.unitFrame(v, time), vf = G.Eight && !G.Eight.have(vf0) ? v._pyF || (v.spr.walk && v.spr.walk[0]) || vf0 : (v._pyF = vf0), lv = G.hurtLvl(v), pic = lv ? G.woundOf(vf.c, G.matOf(v.def), lv, G.bloodOf(v.def)) : vf.c, H = vf.h || v.spr.h || vf.ay, quad = G.bodyOf(v.def, v.spr) !== 'biped' && G.bodyOf(v.def, v.spr) !== 'bones', small = H < gp.r * 6.5, up = quad ? 0.72 : H < gp.r * 4.4 ? 0.28 : small ? 0.52 : 0.6, /* (a little one is held by the legs, or the fist would hide all of him) */ gx = quad && vf.face ? (vf.face.x - vf.ax) * 0.42 : 0;
     const p = o.pt(h[0], h[1]), t = g.t || 0; if (g.ph === 'lift' && g.x0 != null) { const e = clamp((t - (g.air ? G.PLUCK.up0 : 0.09)) / 0.09, 0, 1), q = [g.x0 * o.sg - o.ox, (g.y0 || 0) - o.oy - H * up - (g.air ? g.z0 : 0)]; p[0] = q[0] + (p[0] - q[0]) * e; p[1] = q[1] + (p[1] - q[1]) * e; } // (off the ground where he stood, into the hand)
     const sw = g.ph === 'hold' ? Math.sin(t * 26 - 0.9) * 0.24 : g.ph === 'raise' ? 0.5 : g.ph === 'slam' ? -0.9 : 0.12, W = (quad ? 0.85 : 0) + sw, S = fr.hold ? G.Hold.see(fr.hold, fr.hold.L || fr.hold.R)[2] - G.Hold.see(fr.hold, fr.hold.M)[2] : gp[X][2] || 0, front = S >= 0 || g.ph === 'slam' ? 1 : 0;
     const caps = [[p[0], p[1], p[0], p[1], gp.r + 1.4]];

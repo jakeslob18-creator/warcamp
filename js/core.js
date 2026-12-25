@@ -45,7 +45,7 @@ G.initScreen = (cv) => {
   let gaps = [], busy = [], bad = 0, good = 0, scene = null, wait = 0; const med = (l) => l.slice().sort((a, b) => a - b)[l.length >> 1];
   G.tune = (gap, ms, time) => { if (robot || G.GFX !== 'auto') return; if (G.scene !== scene) { scene = G.scene; wait = time + 1.5; gaps = []; busy = []; } if (time < 8 || time < wait || document.hidden || gap > 250) { if (gap > 250) { gaps = []; busy = []; } return; }
     gaps.push(gap); busy.push(ms); if (gaps.length < 90) return; const g = med(gaps), b = med(busy); gaps = []; busy = []; if (g > 36 || (g > 22 && b > 13)) { bad++; good = 0; } else { bad = 0; good = g < 18.5 && b < 5 ? good + 1 : 0; }
-    if (bad >= 3 && auto < 2) { bad = 0; auto++; set('warcamp_gfx_auto', auto); G.setLow(want()); } else if (good >= 14 && auto > 0 && !get('warcamp_gfx_up')) { good = 0; set('warcamp_gfx_up', '1'); auto--; set('warcamp_gfx_auto', auto); G.setLow(want()); } };
+    if (bad >= 3 && auto < 2) { bad = 0; auto++; set('warcamp_gfx_auto', auto); G.setLow(want()); } else if (good >= 14 && auto > 0 && !(G.scene && G.scene.loading) /* (not in the middle of a fight: all is painted anew) */ && !get('warcamp_gfx_up')) { good = 0; set('warcamp_gfx_up', '1'); auto--; set('warcamp_gfx_auto', auto); G.setLow(want()); } };
   G.refit = fit;
   // A phone may take the graphics chip away for a moment (an app put aside and opened again, a chip short of room) and give it back empty: every kept picture is blank then, and
   // nothing says so: buttons, borders and backdrops are missing until each is painted anew. In a fight all kept ones are let go and it goes on where it was; anywhere else the page
@@ -75,7 +75,7 @@ G.initScreen = (cv) => {
 //   .layer(c, cv)                               a picture as large as the field: only the parts of it that hold something
 // (a curve costs the graphics chip many times what a picture costs, and an empty layer as much as a full one. While the view zooms, all is traced as ever)
 G.Kept = (() => {
-  const M = new Map(), LY = new WeakMap(); let A = 0, E = 0, F = 0, was = 0, still = 0, made = 0, tick = 0;
+  const M = new G.TwoGen(500, (s) => s.cv), LY = new WeakMap(); let A = 0, E = 0, F = 0, was = 0, still = 0, made = 0, tick = 0;
   const begin = (c) => { const m = c.getTransform(), n = performance.now(); if (n - tick > 6) { tick = n; made = 0; } if (Math.abs(m.a - was) > 1e-6) { was = m.a; still = 0; } else still++; A = still > 5 && !m.b && !m.c && m.a === m.d && m.a > 0 ? m.a : 0; E = m.e; F = m.f; };
   // it stands on half pixels of the screen: a quarter of one off at most
   const shape = (c, key, x, y, b, col, trace, line = 0) => pic(c, key, x, y, b, (g) => { g.beginPath(); trace(g); if (line) { g.strokeStyle = col; g.lineWidth = line; g.stroke(); } else { g.fillStyle = col; g.fill(); } });
@@ -83,7 +83,7 @@ G.Kept = (() => {
   function pic(c, key, x, y, b, paint) {
     if (!A) return straight(c, x, y, paint);
     const X = Math.round((x * A + E) * 2) / 2, Y = Math.round((y * A + F) * 2) / 2, ix = Math.floor(X), iy = Math.floor(Y), k = key + (X > ix ? 'x' : '') + (Y > iy ? 'y' : '') + A; let s = M.get(k);
-    if (!s) { if (made++ > 24) return straight(c, x, y, paint); /* (a few to a frame: the rest are traced once more) */ if (M.size > 900) M.clear(); const ox = Math.ceil(-b[0] * A) + 2, oy = Math.ceil(-b[1] * A) + 2, cv = document.createElement('canvas'); cv.width = ox + Math.ceil(b[2] * A) + 3; cv.height = oy + Math.ceil(b[3] * A) + 3; const g = cv.getContext('2d'); g.setTransform(A, 0, 0, A, ox + X - ix, oy + Y - iy); paint(g); M.set(k, s = { cv, ox, oy, w: cv.width / A, h: cv.height / A }); }
+    if (!s) { if (made++ > 24) return straight(c, x, y, paint); /* (a few to a frame: the rest are traced once more) */ const ox = Math.ceil(-b[0] * A) + 2, oy = Math.ceil(-b[1] * A) + 2, cv = document.createElement('canvas'); cv.width = ox + Math.ceil(b[2] * A) + 3; cv.height = oy + Math.ceil(b[3] * A) + 3; const g = cv.getContext('2d'); g.setTransform(A, 0, 0, A, ox + X - ix, oy + Y - iy); paint(g); M.set(k, s = { cv, ox, oy, w: cv.width / A, h: cv.height / A }); }
     c.drawImage(s.cv, (ix - s.ox - E) / A, (iy - s.oy - F) / A, s.w, s.h);
   }
   const Q = (v) => Math.round(v * 10) / 10;
@@ -348,6 +348,7 @@ G.Sfx = (() => {
     die: (V) => { tone(V, 'sawtooth', 230, 85, 0.24, 0.2, 0, { lp: 900, lp1: 400 }); noise(V, 0.12, 0.3, 700); tone(V, 'sine', 120, 50, 0.18, 0.25, 0.03); },
     crit: (V) => { SND.hit(V); tone(V, 'square', 1400, 2600, 0.05, 0.12, 0, { lp: 7000 }); bell(V, 2600, 0.2, 0.12, 0.015); noise(V, 0.06, 0.4, 2600, 1, 0, 'bandpass'); },
     sizzle: (V) => { noise(V, 0.16, 0.35, 6500, 0.7, 0, 'highpass'); noise(V, 0.08, 0.1, 3000, 4, 0.03, 'bandpass'); },
+    dust: (V) => { noise(V, 0.42, 0.2, 4200, 0.7, 0, 'highpass', 7600, 0.05); noise(V, 0.3, 0.12, 2100, 1.2, 0.12, 'bandpass', 900, 0.08); for (let k = 0; k < 6; k++) noise(V, 0.035, 0.09, R(3000, 6200), 1.6, 0.2 + k * R(0.05, 0.09), 'bandpass'); }, // a body running down into dry grit
     thud: (V) => { tone(V, 'sine', 115, 36, 0.32, 0.7); noise(V, 0.2, 0.45, 380); noise(V, 0.02, 0.2, 2500, 1, 0, 'highpass'); },
     roar: (V) => { tone(V, 'sawtooth', 125, 78, 0.75, 0.22, 0, { lp: 800, lp1: 400, a: 0.05 }); tone(V, 'sawtooth', 128, 74, 0.7, 0.18, 0, { lp: 700, detune: -30, a: 0.06 }); noise(V, 0.6, 0.3, 450, 2.5, 0, 'bandpass', 250, 0.05); },
     heal: (V) => { [523, 659, 784, 1047].forEach((f, k) => bell(V, f, 0.35, 0.12, k * 0.06)); noise(V, 0.4, 0.06, 7000, 1, 0.05, 'highpass'); },

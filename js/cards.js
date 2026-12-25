@@ -680,7 +680,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     mimic_gold: { z: 1.5 },
     mimic_big: { z: 1.15 },
     cel_mouther: { z: 1.5 },
-    cel_beholder: { z: [1.6, 1.4, 1.15], y: [-6, -8, -11] }, // (tier by tier: room above for its eyestalks)
+    cel_beholder: { z: [1.55, 1.3, 1.02], y: [-5, -8, -11] }, // (tier by tier: room above for its eyestalks, below for its grin)
     elf_hawkrider_foot: { z: 3 },
     elf_eagleknight_foot: { z: 3 },
     wyvern_rider_orc: { z: 2.5 },

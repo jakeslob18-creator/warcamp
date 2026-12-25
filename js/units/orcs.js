@@ -1008,11 +1008,12 @@
   // the hidden foot def carries passive: 'dismounted' and fromMount: { sprite (the riderless mount), unarmed (use the rider sprite's
   // riderless frames instead), def (a unit id whose body / blood the corpse takes) or race + body, rad, off, big, rage }
   G.mountFall = (api, u, fm) => {
-    if (fm.fall && G.paintedFall) { G.paintedFall(api, { sprite: fm.sprite, tier: u.tier, x: u.x - u.face * (fm.off || 6), y: u.y + 2, face: u.face, sec: fm.fall, def: { id: fm.sprite, sprite: fm.sprite, race: fm.race || 'Beasts', body: fm.body || 'quad' } }); return; } // (one whose painter knows how it falls: js/eight/beasts.js)
+    const dz = api.B.ray && G.Deaths ? G.Deaths.mount(api.B, u, fm.sprite, fm) : null; // (a ray that leaves only dust: the mount runs down into a heap of it under him, js/deaths.js; its fall is still reckoned, unseen)
+    if (fm.fall && G.paintedFall) { if (dz) G.Deaths.begin(dz); G.paintedFall(api, { hs: !!dz, sprite: fm.sprite, tier: u.tier, x: u.x - u.face * (fm.off || 6), y: u.y + 2, face: u.face, sec: fm.fall, def: { id: fm.sprite, sprite: fm.sprite, race: fm.race || 'Beasts', body: fm.body || 'quad' } }); return; } // (one whose painter knows how it falls: js/eight/beasts.js)
     try {
       const S = G.Art.sprite(fm.sprite, u.tier), spr = fm.unarmed ? Object.assign({}, S, { walk: S.unarmed }) : S;
       const md = (fm.def && G.UNITS[fm.def]) || { id: fm.sprite, sprite: fm.sprite, race: fm.race || 'Beasts', body: fm.body || 'quad' };
-      if (api.FX.dieAt) api.FX.dieAt({ spr, def: md, x: u.x - u.face * (fm.off || 6), y: u.y + 2, face: u.face, alt: (u.alt || 0) + (u.z || 0), body: fm.body || 'quad', rad: (fm.rad || 10) * G.artScale(fm.sprite === 'drake_mount' ? 'drake_rider' : fm.sprite === 'wyvern_rider_mount' ? 'wyvern_rider' : fm.sprite, u.tier), big: !!fm.big, dir: -u.face }); // (a shrunk mount's corpse is shrunk too)
+      const fall = () => api.FX.dieAt({ spr, def: md, x: u.x - u.face * (fm.off || 6), y: u.y + 2, face: u.face, alt: (u.alt || 0) + (u.z || 0), body: fm.body || 'quad', rad: (fm.rad || 10) * G.artScale(fm.sprite === 'drake_mount' ? 'drake_rider' : fm.sprite === 'wyvern_rider_mount' ? 'wyvern_rider' : fm.sprite, u.tier), big: !!fm.big, dir: -u.face }); if (dz) { api.FX.quiet(fall); G.Deaths.begin(dz); } else if (api.FX.dieAt) fall(); // (a shrunk mount's corpse is shrunk too)
     } catch (e) { /* the rider still gets down */ }
     api.FX.dust(u.x, u.y, 12);
   };
@@ -1038,7 +1039,8 @@
       if (u._dismounted || !u.transformed) return;
       u._dismounted = true;
       try { const ms = G.Art.sprite('wyvern_rider_mount', u.tier); // the wyvern drops out of the sky and slumps on its side (engine death animation)
-        if (api.FX.dieAt) api.FX.dieAt({ spr: ms, x: u.x - u.face * 10, y: u.y + 3, face: u.face, alt: Math.max(16, u.alt || 0), body: 'quad', id: 'wyvern_mount', race: 'Dragonkind', rad: 18, big: u.tier >= 2, dir: -u.face });
+        const dz = api.B.ray && G.Deaths ? G.Deaths.mount(api.B, u, 'wyvern_rider_mount', { off: 10, big: u.tier >= 2, rad: 18, race: 'Dragonkind', body: 'quad', alt: 16 }) : null, fall = () => api.FX.dieAt({ spr: ms, x: u.x - u.face * 10, y: u.y + 3, face: u.face, alt: Math.max(16, u.alt || 0), body: 'quad', id: 'wyvern_mount', race: 'Dragonkind', rad: 18, big: u.tier >= 2, dir: -u.face });
+        if (dz) { api.FX.quiet(fall); G.Deaths.begin(dz); } else if (api.FX.dieAt) fall();
         else api.FX.corpse({ spr: deadWyvern(u.tier), x: u.x - u.face * 10, y: u.y + 3, face: u.face }); } catch (e) {}
       api.FX.dust(u.x, u.y, 20); api.FX.dust(u.x - u.face * 10, u.y, 14); api.B.shake = Math.max(api.B.shake || 0, 6); api.S.play('thud');
       api.buff(u, 'atk', 1.3, 6); api.buff(u, 'aspd', 1.25, 6);

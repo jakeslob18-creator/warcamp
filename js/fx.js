@@ -1,17 +1,19 @@
 // ===== WARCAMP — particles, gore and battle rendering =====
-G.FX = function (B, R) {
+G.FX = function (B, R1) {
+  let idle = 0; const R = () => (idle ? Math.random() : R1()); // (idle: what a falling body stirs up is rolled with other dice than the battle's: how it lands never changes how the fight goes on)
   const P = B.parts, T = B.T;
   const add = (o) => { if (P.length < 1400) P.push(o); };
   const palCache = G._pal || (G._pal = new Map());
   function palette(u) {
     const key = u.def.sprite; if (palCache.has(key)) return palCache.get(key);
-    const c = u.spr.walk[0].c, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, out = [];
+    const c = u.spr.walk[0].c, sk = u.spr.walk[0].skin, out = []; if (sk) { const [w, h, m, ...cols] = sk, b = atob(m); for (let i = 0; i < 400 && out.length < 14; i++) { const p = (R() * w * h) | 0; if (b.charCodeAt(p >> 3) >> (p & 7) & 1) out.push(cols[out.length % cols.length]); } palCache.set(key, out); return out; } // (its painter names the colours: js/eight/oddities.js)
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     for (let i = 0; i < 400 && out.length < 14; i++) { const p = ((R() * c.width * c.height) | 0) * 4; if (d[p + 3] && d[p] + d[p + 1] + d[p + 2] > 90) out.push(`rgb(${d[p]},${d[p + 1]},${d[p + 2]})`); }
     if (!out.length) out.push('#888'); palCache.set(key, out); return out;
   }
-  const RAGEV = { impact(x, sp, R) {
+  const RAGEV = { impact(x, sp, R) { idle = 1; try { this.lands(x, sp, R); } finally { idle = 0; } }, lands(x, sp, R) {
     const big = R.big, first = R.hits === 0; F.dust(x, R.y, Math.max(1, Math.min(big ? 22 : 7, Math.round(sp / (big ? 16 : 45)))));
-    if (first) { if (big) { B.shake = Math.max(B.shake, Math.min(9, 3 + sp / 60)); T.trample(x, R.y, R.P.size * 0.4, 1); if (G.Sfx) G.Sfx.play('thud'); } if (R.stain) T.bleed(x, R.y, big ? 0.5 : 0.3, R.stain); }
+    if (first) { if (big) { B.shake = Math.max(B.shake, Math.min(9, 3 + sp / 60)); T.trample(x, R.y, R.P.size * 0.4, 1); if (G.Sfx && !F.hush) G.Sfx.play('thud'); } if (R.stain) T.bleed(x, R.y, big ? 0.5 : 0.3, R.stain); }
   } };
   G.RAG_CAP = G.RAG_CAP || 24; const ragRoom = () => { let n = 0; for (const d of B.dying || []) if (d.rag && ++n >= G.RAG_CAP) return false; return true; }; // how many bodies are being simulated at once
   const F = {
@@ -125,25 +127,31 @@ G.FX = function (B, R) {
       const fake = { spr: o.spr, def: o.def || { id: o.id || 'mount', sprite: o.id || 'mount', race: o.race || 'Beasts', body: o.body || 'quad' }, x: o.x, y: o.y, face: o.face || 1, alt: o.alt || 0, z: 0, big: !!o.big, rad: o.rad || 12 };
       return F.die(fake, o.dir ? { x: o.x - o.dir } : null);
     },
+    // what has to be reckoned, for its dice are the battle's own, but isn't to be seen or heard: a body that a ray turns to dust dies its old death in here (js/deaths.js dust).
+    // Whatever that throws up is marked (hs: a body, gh: a particle) and never drawn, stains nothing, leaves nothing lying and no trampled patch to be seen; the hole it lived in stays
+    quiet(fn) { const L = B.dying || (B.dying = []), n0 = L.length, n1 = P.length, n2 = B.decals.length, n3 = B.sortFx ? B.sortFx.length : 0, sk = B.shake, bl = T.bleed, tr = T.trample, S = G.Sfx, q = S && S.quiet, h = F.hush; F.hush = 1; T.bleed = () => {}; T.trample = (x, y, r, a) => tr(x, y, r, a, true); if (S) S.quiet = true;
+      try { return fn(); } finally { F.hush = h; T.bleed = bl; T.trample = tr; if (S) S.quiet = q; B.shake = sk; for (let i = n0; i < L.length; i++) L[i].hs = 1; for (let i = n1; i < P.length; i++) P[i].gh = 1; for (let i = B.decals.length - 1; i >= n2; i--) if (B.decals[i].k !== 'hole') B.decals.splice(i, 1); if (B.sortFx && B.sortFx.length > n3) B.sortFx.length = n3; } },
     dyingUpdate(dt) {
       const L = B.dying; if (!L || !L.length) return;
-      for (let i = L.length - 1; i >= 0; i--) {
-        const d = L[i]; d.age = (d.age || 0) + dt;
-        if (d.dz) { if (G.Deaths.step(d, dt)) L.splice(i, 1); continue; } // (js/deaths.js)
+      for (let i = L.length - 1; i >= 0; i--) { const d = L[i]; if (d.hs) F.quiet(() => F.dying1(L, d, i, dt)); else F.dying1(L, d, i, dt); }
+    },
+    dying1(L, d, i, dt) {
+      { d.age = (d.age || 0) + dt;
+        if (d.dz) { if (G.Deaths.step(d, dt)) L.splice(i, 1); return; } // (js/deaths.js)
         if (d.f && d.f.stk && G.StalkEyes) { const hit = G.StalkEyes.update(d, dt); // the Watcher: a ball that rolls, stalks that swing (js/watcher.js)
           if (hit) { F.dust(d.x, d.y, d.big ? 12 : 5); if (d.big && hit > 90) B.shake = Math.max(B.shake, 5); if (d.stain) { T.bleed(d.x, d.y, d.small ? 0.25 : 0.5, d.stain); T.bleed(d.x + d.dir * 4, d.y + 1, 0.25, d.stain); } }
-          if (d.stk.done) { L.splice(i, 1); const r = G.StalkEyes.rest(d); B.decals.push({ k: 'dead', r, x: Math.round(d.x), y: Math.round(d.y), face: r.face }); } continue; }
+          if (d.stk.done) { L.splice(i, 1); const r = G.StalkEyes.rest(d); B.decals.push({ k: 'dead', r, x: Math.round(d.x), y: Math.round(d.y), face: r.face }); } return; }
         if (d.rag) {
           const done = G.Ragdoll.step(d.rag, dt, RAGEV); d.alt = d.rag.air;
           if (done) { L.splice(i, 1); const r = G.Ragdoll.bake(d.rag); if (d.hole) B.decals.push({ k: 'hole', part: 'back', x: d.x, y: d.y, col: d.hole });
             if (r && !(d.u && d.u._felled)) B.decals.push({ k: 'dead', r, x: Math.round(d.rag.x0), y: Math.round(d.y), face: d.face, u: d.u }); // (a treant lies there withered: js/deaths.js)
             if (d.hole) B.decals.push({ k: 'hole', part: 'front', x: d.x, y: d.y, col: d.hole }); } // (the burrow's near lip over the corpse's root)
-          continue;
+          return;
         }
         if (d.alt > 0) { // falling out of the sky: gravity and a little spin, then a crash
           d.vz += 420 * dt; d.alt -= d.vz * dt; d.spin = Math.min(0.7, d.spin + dt * (d.big ? 0.8 : 1.6)); d.x += d.dir * 10 * dt;
           if (d.alt <= 0) { d.alt = 0; d.ff = null; d.spin = 0; F.dust(d.x, d.y, d.big ? 30 : 10); B.shake = Math.max(B.shake, d.big ? 9 : 2); if (d.big) { T.trample(d.x, d.y, d.rad * 0.9, 1); T.crater(d.x, d.y, d.rad * 0.4); } d.t = d.T * 0.55; }
-          continue;
+          return;
         }
         d.t += dt; const p = d.t / d.T, imp = { biped: 0.72, quad: 0.82, spider: 0.6, blob: 0.7, serpent: 0.75, bones: 0.7 }[d.body];
         if (d.body !== 'spirit' && d.body !== 'construct' && p < (imp || 0.7)) d.x += d.dir * (d.small ? 16 : d.big ? 5 : 10) * dt * (1 - p);
@@ -224,10 +232,10 @@ G.FX = function (B, R) {
         if (p.wind) { const w = T.windAt ? T.windAt(B.time) * p.wind : 0; p.vx += (w - p.vx) * Math.min(1, dt * 1.6); p.vz *= 1 - Math.min(0.6, dt * 0.5); } // steam and smoke roll away downwind
         if (p.g && p.z <= 0) {
           p.z = 0;
-          if (p.k === 'b') { if (!p.dry) T.bleed(p.x, p.y, 0.12, p.st); p.life = 0; }
+          if (p.k === 'b') { if (!p.dry && !p.gh) T.bleed(p.x, p.y, 0.12, p.st); p.life = 0; }
           else if (p.k === 'gib') {
-            if (p.bounce && p.vz < -40) { p.vz = -p.vz * 0.3; p.vx *= 0.5; p.vy *= 0.5; p.bounce = 0; if (!p.dry) T.bleed(p.x, p.y, 0.2, p.st); }
-            else { p.life = 0; if (!p.small || R() < 0.35) B.decals.push({ k: 'chunk', x: p.x, y: p.y, c: p.c, w: p.w, h: p.h }); if (!p.dry && R() < 0.6) T.bleed(p.x, p.y, 0.25, p.st); }
+            if (p.bounce && p.vz < -40) { p.vz = -p.vz * 0.3; p.vx *= 0.5; p.vy *= 0.5; p.bounce = 0; if (!p.dry && !p.gh) T.bleed(p.x, p.y, 0.2, p.st); }
+            else { p.life = 0; if ((!p.small || R() < 0.35) && !p.gh) B.decals.push({ k: 'chunk', x: p.x, y: p.y, c: p.c, w: p.w, h: p.h }); if (!p.dry && R() < 0.6 && !p.gh) T.bleed(p.x, p.y, 0.25, p.st); }
           } else if (p.k === 'shard') { if (p.hop > 0 && p.vz < -30) { p.vz *= -0.34; p.vx *= 0.55; p.vy *= 0.55; p.sp *= 0.5; p.hop--; } else { p.vz = 0; p.vx *= 0.7; p.vy *= 0.7; p.sp = 0; } }
           else { p.vz = 0; p.vx *= 0.8; p.vy *= 0.8; }
         }
@@ -247,9 +255,9 @@ G.FX = function (B, R) {
 
 // ---------- sprite caches ----------
 // coloured silhouette (status tints: frozen, poison, acid, zombie, charm)
-G.tintOf = (() => { const m = new Map(); return (c, col) => { let w = m.get(col); if (!w) m.set(col, (w = new WeakMap())); if (w.has(c)) return w.get(c);
+G.tintOf = (() => { const m = new Map(); return (c, col) => { let w = m.get(col); if (!w) m.set(col, (w = new G.OnMap())); if (w.has(c)) return w.get(c);
   const [t, g] = G.Art.canvas(c.width, c.height); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); w.set(c, t); return t; }; })();
-G.whiteOf = (() => { const m = new WeakMap(); return (c) => { if (m.has(c)) return m.get(c); const [w, g] = G.Art.canvas(c.width, c.height); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); m.set(c, w); return w; }; })();
+G.whiteOf = (() => { const m = new G.OnMap(); return (c) => { if (m.has(c)) return m.get(c); const [w, g] = G.Art.canvas(c.width, c.height); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); m.set(c, w); return w; }; })();
 G.corpseOf = (() => { const m = new Map(); return (spr) => { if (m.has(spr)) return m.get(spr); const f = spr.walk[0], c = f.c; const [w, g] = G.Art.canvas(c.height, c.width);
   g.translate(c.height, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(60,0,0,0.38)'; g.fillRect(0, 0, w.width, w.height);
   const o = { c: w, ax: c.height - f.ay, ay: f.ax }; m.set(spr, o);
@@ -259,7 +267,7 @@ G.corpseOf = (() => { const m = new Map(); return (spr) => { if (m.has(spr)) ret
 // ---------- bodies & materials: how a unit dies and how its wounds look ----------
 // body: biped | quad | spider | blob | serpent | bones | construct | spirit   (def.body overrides the guess)
 // mat:  flesh | undead | bone | infernal | ichor | wood | metal | stone | ice | magma | chest | spirit   (def.material / G.MAT_IDS override the guess)
-G.bboxOf = (() => { const m = new WeakMap(); return (c) => { let b = m.get(c); if (b) return b;
+G.bboxOf = (() => { const m = new G.OnMap(); return (c) => { let b = m.get(c); if (b) return b;
   const D = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (D[(y * c.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) { x0 = 0; y0 = 0; x1 = c.width - 1; y1 = c.height - 1; }
@@ -380,11 +388,13 @@ const INKS = new Map(), inkOf = (s) => { let v = INKS.get(s); if (v === undefine
 const penOn = (D, W, H) => { const P = new Uint32Array(W * H); P.set(new Uint32Array(D.buffer, D.byteOffset, W * H)); let cv = null, r = null; const real = () => { if (!r) { [cv, r] = G.Art.canvas(W, H); const im = new ImageData(new Uint8ClampedArray(P.buffer), W, H); r.putImageData(im, 0, 0); } return r; };
   return { fillStyle: '#000', globalCompositeOperation: 'source-over', real, canvas() { real(); return cv; }, fillRect(x, y, w, h) { const o = this.globalCompositeOperation, k = r ? 0 : inkOf(this.fillStyle), out = o === 'destination-out'; if (!r && k && (out || o === 'source-over') && Number.isInteger(x + y + w + h)) { const x1 = Math.min(W, x + w), y1 = Math.min(H, y + h), v = out ? 0 : k; for (let j = Math.max(0, y); j < y1; j++) for (let i = Math.max(0, x); i < x1; i++) P[j * W + i] = v; return; }
       const g = real(); g.globalCompositeOperation = o; g.fillStyle = this.fillStyle; g.fillRect(x, y, w, h); }, drawImage(...a) { const g = real(); g.globalCompositeOperation = this.globalCompositeOperation; g.drawImage(...a); }, getImageData(...a) { return real().getImageData(...a); }, putImageData(...a) { real().putImageData(...a); } }; };
-G.woundOf = (() => { let m = new WeakMap(), area = 0; G.Mem.add(() => { m = new WeakMap(); area = 0; }); const loose = new Map(); return (c, mat, lvl, bloodC) => {
+G.woundOf = (() => { let m = new WeakMap(), m0 = new WeakMap(), area = 0; G.Mem.add(() => { m = new WeakMap(); m0 = new WeakMap(); area = 0; }); /* (two lots, as G.TwoGen: when the newer is full the older goes, and what is on the field is in the newer again by then) */
+  // (after a battle nobody needs them any more: they are let go, a few at a time)
+  let made = [], waiting = false; const own = (cv) => { made.push(cv); if (!waiting && G.quietly) { waiting = true; const go = () => G.quietly(() => { const t0 = performance.now(); if (!go.on) { go.on = made; made = []; m = new WeakMap(); m0 = new WeakMap(); area = 0; } while (go.on.length && performance.now() - t0 < 2) G.letGo(go.on.pop()); if (go.on.length) go(); else { go.on = null; waiting = false; } }, 900); go(); } return cv; }; const loose = new Map(); return (c, mat, lvl, bloodC) => {
   if (!lvl || mat === 'spirit') return c;
-  let e = m.get(c); if (!e) m.set(c, (e = {})); const key = mat + lvl + (bloodC ? bloodC[1] : ''); if (e[key]) return e[key];
+  let e = m.get(c); if (!e) { e = m0.get(c); if (e) area += c.width * c.height; else e = {}; m.set(c, e); } const key = mat + lvl + (bloodC ? bloodC[1] : ''); if (e[key]) return e[key];
   const bb = G.bboxOf(c), D = bb.D, W = c.width, H = c.height, op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && D[(y * W + x) * 4 + 3] > 120;
-  area += W * H; if (area > 16e6 * G.Mem.k) { m = new WeakMap(); area = W * H; m.set(c, (e = {})); }
+  area += W * H; if (area > 9e6 * G.Mem.k) { m0 = m; m = new WeakMap(); area = W * H; m.set(c, e); }
   const g = penOn(D, W, H);
   const col = bloodC || G.BLOODC[mat] || G.BLOODC.flesh, geo = G.Wounds && G.Wounds.geo(c), who = (geo && geo.who) || mat, wide = geo && geo.who ? (geo.size || (geo.size = G.woundOf.size(who, bb))) : bb.w * bb.h;
   const n = Math.max(lvl + 1, Math.round([0, 3, 6, 10][lvl] * Math.max(0.5, Math.min(1, wide / 800)))) + Math.round(wide / 900) * lvl, SIDES = 2.1; // (all round the body: about half of them show from any one side)
@@ -426,7 +436,7 @@ G.woundOf = (() => { let m = new WeakMap(), area = 0; G.Mem.add(() => { m = new 
   // a rooted thing: the wounds of the ground part it stands on are that part's own, the same in every picture of it (c._on: { B, x, y }, js/units/plants3.js)
   if (c._on) { const { B, x: X, y: Y } = c._on, b0 = B.of || B, wd = G.woundOf(b0.c, mat, lvl, bloodC), W2 = b0.w, q = new Uint32Array(wd.getContext('2d').getImageData(0, 0, W2, b0.h).data.buffer), src = new Uint32Array(D.buffer, D.byteOffset, W * H), im = g.getImageData(0, 0, W, H), out = new Uint32Array(im.data.buffer);
     for (let y = 0; y < B.h; y++) for (let x = 0; x < W2; x++) { const i = y * W2 + x, j = (y + Y) * W + x + X; if (B.px[i] && src[j] === B.px[i]) out[j] = q[B.of ? y * W2 + W2 - 1 - x : i]; } g.putImageData(im, 0, 0); }
-  return (e[key] = g.canvas());
+  return (e[key] = own(g.canvas()));
 }; })();
 { const k = [0, 2, 0, 1, 0, 2, 3, 0, 2, 0, 1, 2, 0, 3, 2, 0], per = [0, 0, 0, 0], no = k.map((v) => per[v]++); G.woundOf.DEAL = { k, per, no }; }
 { const Z = new Map(); G.woundOf.size = (who, bb) => { let v = Z.get(who); if (!v) Z.set(who, (v = bb.w * bb.h)); return v; }; } // (how large this kind is: by the first picture of it that was hurt, so the number of its marks doesn't change with its pose)
@@ -450,7 +460,7 @@ G.wingW = (u, time) => (u._fl && u._wp != null ? u._fl.w : Math.sin(Math.PI * G.
 // A picture leaned, stretched or squashed a little without mangling its pixels: whole rows and columns are moved, let in or taken
 // out, never resampled (a lean is three shears by whole pixels, so not one pixel is lost). It turns and stretches about (ax, ay),
 // its feet; breath 1: it draws a breath (a row more at the chest, however small it is). -> { c, ax, ay }, kept with the picture
-{ let KEPT = new WeakMap(), area = 0; const LOT = 2.5e6; G.Mem.add(() => { KEPT = new WeakMap(); OLDK = new WeakMap(); NOW = []; OLD = []; area = 0; });
+{ let area = 0; const LOT = 2.5e6; G.Mem.add(() => { for (const K of KNOW.concat(KOLD)) if (K.img[KS] === K) K.img[KS] = undefined; KNOW = []; KOLD = []; NOW = []; OLD = []; area = 0; });
   // (the steps in between are worked out on two sheets that are used over and over)
   const SH = [null, null]; let sh = 0; const sheet = (w, h) => { sh ^= 1; let q = SH[sh]; if (!q || q[0].width < w || q[0].height < h) { q = SH[sh] = G.Art.canvas(Math.max(w, q ? q[0].width : 64), Math.max(h, q ? q[0].height : 64)); } else q[1].clearRect(0, 0, w, h); return q; };
   const runs = (n, src) => { const R = []; for (let i = 0, s = 0; i <= n; i++) if (i === n || (i > s && src(i) !== src(i - 1) + 1)) { if (i > s) R.push([s, src(s), i - s]); s = i; } return R; }; // [to, from, how many]
@@ -472,15 +482,16 @@ G.wingW = (u, time) => (u._fl && u._wp != null ? u._fl.w : Math.sin(Math.PI * G.
     g.putImageData(SC, 0, 0, 0, 0, CW, CH); return { c, ax: X, ay: Y, w: W2, h: H1, own: 1 }; }
   const inked = (img, ink) => (ink === '#ffffff' ? G.whiteOf(img) : G.tintOf(img, ink));
   // (kept in two lots: what the older one still holds when the newer is full is let go, and its canvases are used again; what was looked at since has gone over into the newer)
-  let NOW = [], OLD = [], OLDK = new WeakMap(), lot = 1; const store = (K, key, v) => { v.lot = lot; NOW.push(v); K.m.set(key, v); area += v.c.width * v.c.height; };
-  const turnOver = () => { for (const v of OLD) if (v.own && v.lot < lot && !v.c._keyed) { v.lot = 1e9; G.Art.spare.give(v.c); } OLD = NOW; OLDK = KEPT; NOW = []; KEPT = new WeakMap(); lot++; area = 0; };
+  // (KS: a picture's own poses hang on the picture itself: { px, m: pose -> picture, lot, prev: the same from the lot before }; KNOW, KOLD: those of this lot and the last)
+  let NOW = [], OLD = [], KNOW = [], KOLD = [], lot = 1; const KS = Symbol('poses'), store = (K, key, v) => { v.lot = lot; NOW.push(v); K.m.set(key, v); area += v.c.width * v.c.height; };
+  const turnOver = () => { for (const v of OLD) if (v.own && v.lot < lot && !v.c._keyed) { v.lot = 1e9; G.Art.spare.give(v.c); } for (const K of KOLD) if (K.img[KS] === K) K.img[KS] = undefined; for (const K of KNOW) K.prev = null; OLD = NOW; KOLD = KNOW; NOW = []; KNOW = []; lot++; area = 0; };
   // (ink: '#rrggbb', only its shape, all in that colour: what G.whiteOf and G.tintOf make of it, without a picture in between)
   // (a picture painted anew every frame on the one canvas it has, js/watcher.js: _live says which painting is on it now. Nothing of an earlier one may be shown again: its poses are kept for as long as that painting stands, and their canvases go straight back)
-  const LIVE = new WeakMap(), moving = (img, w, h, ax, ay, q, n, ml, mr, L, key, ink) => { let K = LIVE.get(img); if (!K) LIVE.set(img, (K = { px: null, at: 0, m: new Map() })); if (K.at !== img._live) { for (const v of K.m.values()) if (v.own && !v.c._keyed) G.Art.spare.give(v.c); K.m.clear(); K.px = null; K.at = img._live; }
+  const LIVE = new G.OnMap(), moving = (img, w, h, ax, ay, q, n, ml, mr, L, key, ink) => { let K = LIVE.get(img); if (!K) LIVE.set(img, (K = { px: null, at: 0, m: new Map() })); if (K.at !== img._live) { for (const v of K.m.values()) if (v.own && !v.c._keyed) G.Art.spare.give(v.c); K.m.clear(); K.px = null; K.at = img._live; }
     let v = K.m.get(key); if (!v) { v = quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink ? inkOf(ink) & 0xffffff : 0) || { c: img, ax, ay }; K.m.set(key, v); } return v; };
   G.putPose = (c, v, x, y) => { if (v.own) c.drawImage(v.c, 0, 0, v.w, v.h, x, y, v.w, v.h); else c.drawImage(v.c, x, y); }; // (a used canvas may be larger than what is on it)
   G.pixPose = (img, ax, ay, rot, sx, sy, breath, ink) => { const w = img.width, h = img.height, L = Math.max(ay, ax, w - ax, 1); let q = Math.round(rot * L), ml = Math.round(ax * (sx - 1)), mr = Math.round((w - ax) * (sx - 1)), n = Math.round(ay * (sy - 1)); if (!n && breath > 0.4) n = 1; if (G.LOW) { if (Math.abs(n) < 2) n = 0; if (Math.abs(q) < 2) q = 0; if (Math.abs(ml) + Math.abs(mr) < 3) ml = mr = 0; }
-    if (!q && !n && !ml && !mr) return { c: ink ? inked(img, ink) : img, ax, ay }; const key = q + ',' + n + ',' + ml + ',' + mr + (ink || ''); if (img._live) return moving(img, w, h, ax, ay, q, n, ml, mr, L, key, ink); if (area > LOT * G.Mem.k) turnOver(); let K = KEPT.get(img), v = K && K.m.get(key); if (v) return v; const K0 = OLDK.get(img); if (!K) KEPT.set(img, (K = { px: K0 ? K0.px : null, m: new Map() })); v = K0 && K0.m.get(key); if (v && v.lot === lot - 1) { store(K, key, v); return v; }
+    if (!q && !n && !ml && !mr) return { c: ink ? inked(img, ink) : img, ax, ay }; const key = q + ',' + n + ',' + ml + ',' + mr + (ink || ''); if (img._live) return moving(img, w, h, ax, ay, q, n, ml, mr, L, key, ink); if (area > LOT * G.Mem.k) turnOver(); let K = img[KS], v = null, K0 = null; if (K && K.lot === lot) { v = K.m.get(key); if (v) return v; K0 = K.prev; } else { K0 = K && K.lot === lot - 1 ? K : null; K = img[KS] = { img, px: K0 ? K0.px : null, m: new Map(), lot, prev: K0 }; KNOW.push(K); } v = K0 && K0.m.get(key); if (v && v.lot === lot - 1) { store(K, key, v); return v; }
     v = quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink ? inkOf(ink) & 0xffffff : 0); if (v) { store(K, key, v); return v; } if (ink) img = inked(img, ink);
     let im = img, W = w, H = h, X = ax, Y = ay; if (n || ml || mr) { W = w + ml + mr; H = h + n; X = ax + ml; Y = ay + n; const [c, g] = sheet(W, H), row = (j) => (j >= Y ? j - n : ay - 1 - Math.floor((Y - 1 - j + 0.5) * ay / Y)), col = (i) => (i < X ? ax - 1 - Math.floor((X - 1 - i + 0.5) * ax / X) : ax + Math.floor((i - X + 0.5) * (w - ax) / Math.max(1, W - X))); const CR = runs(W, col); for (const [ty, fy, nh] of runs(H, row)) for (const [tx, fx, nw] of CR) g.drawImage(img, fx, fy, nw, nh, tx, ty, nw, nh); im = c; }
     if (q) { const a = q / L, t = -Math.tan(a / 2); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); [im, W, H, X, Y] = shear(im, W, H, Math.sin(a), X, Y, false); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); }
@@ -629,7 +640,7 @@ G.bodyCenter = (spr, f) => { const f0 = (spr && (spr.walk && spr.walk[0] || spr.
 // hand empty) → back to normal. Rigs that draw pose.throw get set.throw = [windup, release] (js/art.js); the rest use
 // their raised attack frame for the windup and the empty-handed (or follow-through) frame for the release.
 // (the two pictures are cut to what is painted on them, so they are laid over each other by the feet)
-G.hasUnarmed = (S) => { if (S._hu != null) return S._hu; const a = S.walk[0], b = S.unarmed && S.unarmed[0]; let n = 0;
+G.hasUnarmed = (S) => { if (S._hu != null) return S._hu; const a = S.walk[0], b = S.unarmed && S.unarmed[0]; let n = 0; if (b && G.Eight && !G.Eight.have(b)) return true; // (not painted yet: most do have them)
   if (a && b && a !== b) { const D = (f) => f.c.getContext('2d').getImageData(0, 0, f.c.width, f.c.height).data, da = D(a), db = D(b), at = (f, d, x, y) => { x += f.ax; y += f.ay; return x >= 0 && y >= 0 && x < f.c.width && y < f.c.height ? d[(y * f.c.width + x) * 4 + 3] : 0; };
     for (const [f, d, g, e] of [[a, da, b, db], [b, db, a, da]]) for (let y = 0; y < f.c.height && n < 12; y++) for (let x = 0; x < f.c.width && n < 12; x++) if (Math.abs(d[(y * f.c.width + x) * 4 + 3] - at(g, e, x - Math.round(f.ax), y - Math.round(f.ay))) > 40) n++; }
   return (S._hu = n >= 8); };
@@ -778,7 +789,7 @@ G.stuckAt = (w, K, a, sg, eight) => { const n = K.l.length, i = Math.max(0, Math
   SP.bx = -Math.sin(w.e) * Math.cos(ph); SP.by = -ce;
   SP.f = (D * cb * sn + A * sb * cs) / Math.hypot(D * cb, A * sb); return SP; };
 // the solid pixels of a picture (kept with it): a wound that would come out beside the drawn body is brought in onto it
-const SOLID = new WeakMap(), solidOf = (c) => { let s = SOLID.get(c); if (!s) { const n = c.width * c.height, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; s = new Uint8Array(n); for (let i = 0; i < n; i++) s[i] = d[i * 4 + 3] > 100 ? 1 : 0; SOLID.set(c, s); } return s; };
+const SOLID = new G.OnMap(), solidOf = (c) => { let s = SOLID.get(c); if (!s) { const n = c.width * c.height, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; s = new Uint8Array(n); for (let i = 0; i < n; i++) s[i] = d[i * 4 + 3] > 100 ? 1 : 0; SOLID.set(c, s); } return s; };
 G.stuckOnto = (p, c, ax, ay) => { const s = solidOf(c), w = c.width, h = c.height, on = (x, y) => { x = Math.floor(x + ax); y = Math.floor(y + ay); return x >= 0 && y >= 0 && x < w && y < h && s[y * w + x]; };
   if (on(p.x, p.y)) return p; const dx = p.cx - p.x, dy = p.cy - p.y, n = Math.max(1, Math.ceil(Math.hypot(dx, dy))); for (let i = 1; i <= n; i++) if (on(p.x + dx * i / n, p.y + dy * i / n)) { const k = Math.min(1, (i + 1) / n); p.x += dx * k; p.y += dy * k; return p; }
   for (let i = 1; i < 14; i++) for (const q of [i, -i]) if (on(p.cx, p.cy + q)) { p.x = p.cx; p.y = p.cy + q + Math.sign(q); return p; } return p; };
@@ -1111,6 +1122,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   }
   // y-sorted world
   const list = T.drawables(time);
+  if (B.beams) for (const b of B.beams) if (b.ge && G.StalkEyes.away(b.ge)) list.push({ y: b.ge.y - 0.2, draw: (c) => G.StalkEyes.beam(c, b) }); // (the Watcher's great eye looks away from you: its ray starts behind it)
   for (const u of B.units) if (u.alive && !u.gone) list.push({ y: u.y, draw: (c) => drawUnit(c, u, time) }); // whoever stands (or flies over ground) lower on the field is in front, always
   for (const u of B.units) if (u.alive && !u.gone && u.def.holeFight && G.WurmFx) list.push({ y: u.y + 0.5, draw: (c) => G.WurmFx.hole(c, u.x, u.y, 'front', T.dirtCol ? T.dirtCol() : [110, 80, 55]) }); // the burrow's near lip, over the wurm's base
   if (B.dying && G.WurmFx) for (const d of B.dying) if (d.hole) { G.WurmFx.hole(ctx, d.x, d.y, 'back', d.hole); list.push({ y: d.y + 0.5, draw: (c) => G.WurmFx.hole(c, d.x, d.y, 'front', d.hole) }); } // a dying wurm keeps its burrow
@@ -1150,7 +1162,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       case 'rock': G.drawPebble(ctx, x, y, p.size || Math.max(2, Math.min(3.6, ((p.src && p.src.rad) || 6) * 0.3)) * (p.crit ? 1.3 : 1), p.t * 12 * (p.dir || 1)); break; // a tumbling stone
       case 'pot': if (p.src && p.src.def.passive === 'gob_blimp') { const X = Math.round(x), Y = Math.round(y); for (let j = -4; j <= 4; j++) { const w = [2, 3, 4, 4, 4, 4, 4, 3, 2][j + 4]; ctx.fillStyle = '#14121a'; ctx.fillRect(X - w, Y + j, w * 2 + 1, 1); if (Math.abs(j) < 4) { ctx.fillStyle = j < 0 ? '#4a4a56' : '#34343e'; ctx.fillRect(X - w + 1, Y + j, w * 2 - 1, 1); } } ctx.fillStyle = '#8a8a98'; ctx.fillRect(X - 2, Y - 2, 2, 1); ctx.fillStyle = '#c0a070'; ctx.fillRect(X + 1, Y - 5, 1, 1); ctx.fillRect(X + 2, Y - 6, 1, 1); ctx.fillStyle = Math.sin(p.t * 60) > 0 ? '#fff2a0' : '#ffb040'; ctx.fillRect(X + 3, Y - 7, 1, 1); break; } // (the blimp's bomb, as it hung on the winch)
         ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#ffb040'; ctx.fillRect(x - 1, y - 3, 1, 1); break;
-      case 'arcane': ctx.fillStyle = p.eye || '#8af0ff'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2); break;
+      case 'arcane': if (p.eye && G.StalkEyes) { G.StalkEyes.bolt(ctx, p); break; } ctx.fillStyle = '#8af0ff'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2); break;
       case 'bolt': case 'poison': case 'frost': case 'acid': case 'eye': case 'radiant': {
         const col = p.color || B.FX.PCOL[p.kind], r = p.size || (p.aoe ? 4 : 3);
         ctx.globalAlpha = 0.35; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r + 2, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
@@ -1165,7 +1177,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   }
   // particles
   for (const p of B.parts) {
-    if (p.fade) ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
+    if (p.gh) continue; if (p.fade) ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
     if (p.k === 'shard') { G.drawShard(ctx, p); continue; }
     ctx.fillStyle = p.c; if (p.k === 'gib') ctx.fillRect(p.x | 0, (p.y - p.z) | 0, p.w, p.h); else ctx.fillRect((p.x - p.s / 2) | 0, (p.y - p.z - p.s / 2) | 0, p.s, p.s);
     ctx.globalAlpha = 1;
@@ -1173,7 +1185,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   if (T.drawAmbient) T.drawAmbient(ctx, time);
   if (B.sweepFx && B.sweepFx.length) G.drawSweeps(ctx, B); // big units' swarm sweeps: slash arcs, claw swipes, tail dust, slam cracks
   for (const r of B.rings) { ctx.globalAlpha = Math.min(1, r.t * 3); if (r.fill) { ctx.fillStyle = r.c; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.55, 0, 0, 7); ctx.fill(); } else { ctx.strokeStyle = r.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.5, 0, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1; }
-  if (B.beams) for (const b of B.beams) { const k = Math.max(0, b.t / b.T); if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) { b.x1 = q.x; b.y1 = q.y - q.z; } } // (it stays on the staff it comes from)
+  if (B.beams) for (const b of B.beams) { if (b.ge) { if (!G.StalkEyes.away(b.ge)) G.StalkEyes.beam(ctx, b); continue; } const k = Math.max(0, b.t / b.T); if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) { b.x1 = q.x; b.y1 = q.y - q.z; } } // (it stays on the staff it comes from)
     ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = b.col; ctx.lineWidth = b.w * 2.4; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
     ctx.globalAlpha = k; ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, b.w * 0.35); ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.globalAlpha = 1; }
@@ -1208,7 +1220,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   ctx.restore();
 
   function drawDying(c, d) {
-    if (d.dz) { G.Deaths.draw(c, d); return; } if (d.u && d.u._felled) return; // (js/deaths.js)
+    if (d.dz) { G.Deaths.draw(c, d); return; } if (d.hs || (d.u && d.u._felled)) return; // (js/deaths.js)
     if (d.rag) { const a = d.age || 0; G.Ragdoll.draw(c, d.rag, { white: a < 0.08 ? 0.8 : 0 }); return; }
     if (d.f.stk && G.StalkEyes) { G.StalkEyes.drawDead(c, d); return; } // (the Watcher: its stalks go limp one after another)
     const p = Math.min(1, d.t / d.T), f = d.ff || d.f, ea = (q) => q * q;
@@ -1333,27 +1345,28 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const limp = lvl >= 2 && walkV && grounded && mat !== 'spirit' ? (u.spr._gait ? ((((u.anim + 3) % 4) + 4) % 4 < 2 ? 1 : 0) : (u.anim | 0) % 2 ? 1 : 0) : 0; // (it gives on one leg)
     const fl = u.flinch > 0 && !u.def.rooted ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
     const y = (Math.round((u.y - u.alt - u.z + bob) * PX.d + PX.f) - PX.f) / PX.d + limp, x = (Math.round(u.x * PX.a + PX.e) - PX.e) / PX.a + fl; u._vx = x - fl; u._vy = y - limp; // (it moves by the screen's own pixels, so it travels evenly; its feet are drawn in enough steps to stay where they stand: js/gait.js)
-    if ((u._bf || u._lash) && f.ropes && G.Eight && G.Motion) { const h8 = G.Motion.headOf(u, B)[2]; if (h8 != null) G.Eight.of(u, f, h8, time, B); } // (his whip hangs from the hand of the picture about to be drawn, not of the last one)
-    const L8 = f.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = f.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || f.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
+    const fr = f._id && G.Eight && !G.Eight.have(f) ? (u.spr.walk && u.spr.walk[0]) || f : f; // (still being painted: what hangs from it is asked of a picture that is there)
+    if ((u._bf || u._lash) && fr.ropes && G.Eight && G.Motion) { const h8 = G.Motion.headOf(u, B)[2]; if (h8 != null) G.Eight.of(u, f, h8, time, B); } // (his whip hangs from the hand of the picture about to be drawn, not of the last one)
+    const L8 = fr.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = fr.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || fr.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
     const vf = G.Motion ? G.Motion.faceOf(u) : u.face, spinA = G.Motion ? G.Motion.spinOf(u) : null; // the facing as drawn (eases through turns), spin angle
     const whipP = G.Motion && G.Motion.whipOf ? G.Motion.whipOf(u) : null; // a tail whip in progress (0..1)
     if (u.drawHook && u.drawHook(c, u, f, x, y, vf, time) === true) return; // a unit drawing itself for a moment (the phoenix as ash: units/celestial.js)
-    if (f.stacks && u.alive && B.time >= (u._smT || 0) && !(u.status && u.status.frozen > 0)) { // steam-walker smokestacks: puffs that rise, swell and roll with the wind, like the leaves
-      u._smT = B.time + (u.moving ? 0.12 : 0.2); const sc = Math.max(1, f.c.width / 60);
-      const st8 = G.Eight && G.Eight.stacksOf ? G.Eight.stacksOf(u) : null; for (const [sx, sy] of st8 || f.stacks) { const [hx, hy] = st8 ? [sx * vf, sy] : M ? G.Motion.xf(u, sx, sy, time, B) : [sx, sy]; if (B.parts.length > 1300) break; // (st8: where the chimneys are in the view drawn, js/eight.js)
+    if (fr.stacks && u.alive && B.time >= (u._smT || 0) && !(u.status && u.status.frozen > 0)) { // steam-walker smokestacks: puffs that rise, swell and roll with the wind, like the leaves
+      u._smT = B.time + (u.moving ? 0.12 : 0.2); const sc = Math.max(1, fr.c.width / 60);
+      const st8 = G.Eight && G.Eight.stacksOf ? G.Eight.stacksOf(u) : null; for (const [sx, sy] of st8 || fr.stacks) { const [hx, hy] = st8 ? [sx * vf, sy] : M ? G.Motion.xf(u, sx, sy, time, B) : [sx, sy]; if (B.parts.length > 1300) break; // (st8: where the chimneys are in the view drawn, js/eight.js)
         const blk = f.sputter && Math.random() < 0.09; // a rickety engine (the goblin gyrocopter) now and then coughs a fat black puff
         B.parts.push({ k: 'p', x: x + vf * hx + (Math.random() - 0.5), y: u.y, z: u.y - (y + hy), vx: 0, vy: 0, vz: (blk ? 7 : 11) + Math.random() * 6, life: 1.4 + Math.random() * 0.5, c: blk ? (Math.random() < 0.5 ? '#2a2a30' : '#3c3c44') : Math.random() < 0.5 ? '#9a9aa2' : '#b4b4bc', s: (blk ? 2.4 : 1.6) * sc, g: 0, fade: 1, grow: 3.2, max: (blk ? 7 : 5.5) * sc, wind: 16 }); } }
     const rope = (back) => { for (let i = 0; i < RL.length; i++) { const a = RL[i], r = u._ropes[i]; if (!a || !r || r.hid > B.time || (!!a.s.back && !(r.lash && r.lash.t > 0.09) && !r.coil) !== back) continue; // a lashing whip comes round in front of the body
-      const [hx, hy] = L8 ? (a.s.live && G.BalorFight ? G.BalorFight.root(u, a, G.Motion.pose(u, time, B)) : [a.x, a.y]) : M ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, time, B) : [a.x - f.ax, a.y - f.ay];
+      const [hx, hy] = L8 ? (a.s.live && G.BalorFight ? G.BalorFight.root(u, a, G.Motion.pose(u, time, B)) : [a.x, a.y]) : M ? G.Motion.xf(u, a.x - fr.ax, a.y - fr.ay, time, B) : [a.x - fr.ax, a.y - fr.ay];
       G.drawRope(c, r, x + vf * hx - r.x[0], y + hy - r.y[0], ra, Math.max(2, r.n * 0.35), 0, r._cutT === B.time ? r._cut : r.n); } };
     if (RL) rope(true);
     const spinW = u.aoe === 'spin' ? Math.PI / 2 : 0, spinV = u.aoe === 'spin' && u._mo && u._mo.face ? u._mo.face : vf; // (the weapon is held out to its side while its feet turn, one way round)
-    if (spinA != null) spinFx(c, u, f, x, y, spinV, spinA + spinW, time, false); // the far half of the sweep and the swirl, behind the body
-    if (whipP != null) whipFx(c, u, f, x, y, (u._mo && u._mo.face) || vf, whipP, false); // the tail's lash: the far part, behind the body
+    if (spinA != null) spinFx(c, u, fr, x, y, spinV, spinA + spinW, time, false); // the far half of the sweep and the swirl, behind the body
+    if (whipP != null) whipFx(c, u, fr, x, y, (u._mo && u._mo.face) || vf, whipP, false); // the tail's lash: the far part, behind the body
     // a burrower bursting up out of its hole: it rises from below the ground line (clipped there) over the first moments
-    const rise = u.riseT > 0 ? 1 - Math.pow(1 - Math.min(1, 1 - u.riseT / 0.34), 3) : 1, sinkPx = rise < 1 ? Math.round((1 - rise) * f.ay) : 0;
+    const rise = u.riseT > 0 ? 1 - Math.pow(1 - Math.min(1, 1 - u.riseT / 0.34), 3) : 1, sinkPx = rise < 1 ? Math.round((1 - rise) * fr.ay) : 0;
     if (sinkPx) { c.save(); c.beginPath(); c.rect(x - 400, y - 600, 800, 600); c.clip(); }
     // its picture painted for the way it faces (js/eight.js); E.V: that view
     const hd8 = G.Motion ? G.Motion.headOf(u, B)[2] : null, E = hd8 != null ? G.Eight.of(u, f, hd8, time, B) : null, E1 = E && E.f !== f ? E : null;
@@ -1379,15 +1392,16 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       HO = { V: E ? E.V : { n: 'e', c: 1, s: 0 }, sg, pose: (im) => (whole ? G.pixPose(im, -X0, -Y0, pR, pX, pY, M ? M.br : 0) : { c: im, ax: -X0, ay: -Y0 }), T0, time: B.time, rot: pR, ox, oy, wx: sg * ox, pt: (px, py) => { const a = px * pX, b = py * pY; return [a * cs - b * sn, a * sn + b * cs]; } }; HD = G.Props.held(u, b8, HO); if (HD) HD(c, 0, null); if (u.grab) { PY = G.Props.prey(u, b8, HO, time); if (PY) PY(c, 0, null); } }
     const pic = G.Wounds && G.Wounds.geo(bf0.c) ? bf0.c : b8.c, sv = u._sv || (u._sv = { c: null, sg: 1 }); sv.c = pic; sv.sg = (E ? E.sx : vf) < 0 ? -1 : 1; // (the picture it is seen in: js/wounds.js)
     const WG = u.stuckW && G.Wounds && G.Wounds.geo(pic), wl = u.stuckW ? (WG ? u.stuckW.filter((w) => !w.at) : u.stuckW) : null, sk = wl && wl.length ? stuckView(u, f, E, E1, LV ? LV.bare : bf0) : null; if (sk) { sk.list = wl; G.drawStuck(c, u, sk, 0); } // weapons stuck in it, on the side turned from you: behind the body, only what sticks out past it shows
+    if (LV) G.StalkEyes.at(u, B, x, y + sinkPx, (E ? E.sx : vf) < 0 ? -1 : 1, eK, M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, pR, pX, pY, M && M.br > 0.4 && !Math.round(-Y0 * (pY - 1)) ? 1 : 0); // (where its eyes are, for what they let fly)
     put(body); if (u.elder && u.alive) G.elderCrown(c, u, bf1, X0, Y0, time);
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
     if (u.grab && u.grab.jaws && inJaws(u.grab.v)) { if (E1 && E1.f.face) drawPrey(c, u, E1.f, () => put(body), time); else if (f.face) { lean(); drawPrey(c, u, f, () => put(body), time); c.restore(); } }
     if ((u.throwA || u._tipBall) && !HD) { const q = G.heldRock(c, u, b8); if (q && HO) { const w = HO.pt(q[0], q[1]); u._hC = [HO.sg * (w[0] + HO.ox), w[1] + HO.oy]; u._hAt = B.time; } } // a rock in the fist / jaws while winding up
     if (M && M.rollS != null) { const ga = c.globalAlpha; // a death roll (js/motion.js): a faint flipped twin fills the squashed body; the pale belly / dark back show at the quarter turns
       if (M.mirY > 0.02) { c.save(); c.translate(0, -M.hc); c.scale(1, -1); c.translate(0, M.hc); c.globalAlpha = ga * M.mirY; c.drawImage(body, X0, Y0); c.restore(); }
-      const k = Math.abs(M.rollS); if (k > 0.05) { c.globalAlpha = ga * k * 0.42; c.drawImage(G.tintOf(f.c, M.rollS > 0 ? '#e6dcb0' : '#26301e'), -Math.round(f.ax), -Math.round(f.ay)); }
+      const k = Math.abs(M.rollS); if (k > 0.05) { c.globalAlpha = ga * k * 0.42; c.drawImage(G.tintOf(fr.c, M.rollS > 0 ? '#e6dcb0' : '#26301e'), -Math.round(fr.ax), -Math.round(fr.ay)); }
       c.globalAlpha = ga; }
-    const h = u.def.rooted ? bf1.ay : !(u.burn > 0) ? 0 : f._id && f._src.pose.gait ? u.spr.walk[0].ay : f.ay; // (for the flames on it, below)
+    const h = u.def.rooted ? bf1.ay : !(u.burn > 0) ? 0 : f._id && (f._src.pose.gait || fr !== f) ? u.spr.walk[0].ay : f.ay; // (for the flames on it, below)
     const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; if (LV) put(G.StalkEyes.tint(LV, col)); else put(bf0.c, col); c.globalAlpha = 1; };
     if (u.zombie) tint('#5a8a2a', 0.45);
     if (u.soulT > B.time) tint('#eef8ff', 0.32 * Math.min(1, (u.soulT - B.time) / 0.18)); // its soul being torn out (wraith / spectre): it blanches
@@ -1412,8 +1426,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
         u._cp = { t: B.time, x: x + sg * eK * (ox + a * cs - b * sn) - u.x, z: u.y - (y + sinkPx + eK * (oy + a * sn + b * cs)) - (u.alt || 0) - (u.z || 0) }; } }
     if (bf1.rake || u._rk) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, ox = M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, oy = M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, cs = Math.cos(pR), sn = Math.sin(pR); // the strokes of its claws: from where they really are, leaned and stretched with the body
       G.drawRake(c, u, B, x, y + sinkPx, u.swing > 0 && u.alive ? bf1.rake : null, (E1 ? E1.V.n : 'side') + sg, ([lx, ly]) => { const a = lx * pX, b = ly * pY; return [sg * eK * (ox + a * cs - b * sn), eK * (oy + a * sn + b * cs)]; }, () => { const src = f._src, w = E1 ? src && G.Eight.frame(src.key, src.tier, E1.V.n, Object.assign({}, G.Eight.poseOf(u, f, time), { k: 3 }), time) : u.spr.atkV && u.spr.atkV[u.atkVar] && u.spr.atkV[u.atkVar][0]; return w && w.rake; }); }
-    if (spinA != null) spinFx(c, u, f, x, y, spinV, spinA + spinW, time, true); // the near half of the sweep, in front of the body
-    if (whipP != null) whipFx(c, u, f, x, y, (u._mo && u._mo.face) || vf, whipP, true); // the tail's lash: the near part, in front of the body
+    if (spinA != null) spinFx(c, u, fr, x, y, spinV, spinA + spinW, time, true); // the near half of the sweep, in front of the body
+    if (whipP != null) whipFx(c, u, fr, x, y, (u._mo && u._mo.face) || vf, whipP, true); // the tail's lash: the near part, in front of the body
     if (RL) rope(false);
     if (u.burn > 0) for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#ff6a1a' : '#ffd040'; c.fillRect(x - u.rad + ((k * 7 + time * 50) % (u.rad * 2)), y - h * 0.4 - ((time * 30 + k * 5) % (h * 0.6)), 2, 3); }
     const bf = u.buffs.find((b) => b.k === 'armor' && b.v > 0 && !b.aura); if (bf) { const mc = G.bodyCenter(u.spr, f); G.forceField(c, x + vf * mc.cx, y + mc.cy, Math.max(u.rad + 4, mc.r + 3), time, u.id || 0); } // shielded: a see-through blue bubble, centred on the body itself

@@ -1169,7 +1169,7 @@
     for (const v of api.enemies(u)) { const dx = v.x - x0, dy = v.y - y0, along = dx * Math.cos(a0) + dy * Math.sin(a0), off = Math.abs(-dx * Math.sin(a0) + dy * Math.cos(a0));
       if (along > 0 && along < len && off < w * 0.5 + (v.rad || 0) && along < best) { best = along; vic = v; } }
     if (!vic) vic = tg;
-    dmg(api, u, vic, u.atk * (tier >= 3 ? 3.8 : tier >= 2 ? 3.2 : 2.6) * (u.ap || 1), { pierce: true, type: 'frost', knock: 30 }); st(api, vic, 'frost', tier >= 3 ? 3.5 : 2, 1, u);
+    dmg(api, u, vic, u.atk * (tier >= 3 ? 3.8 : tier >= 2 ? 3.2 : 2.6) * (u.ap || 1), { pierce: true, type: 'frost', knock: 30, dust: ICEC }); st(api, vic, 'frost', tier >= 3 ? 3.5 : 2, 1, u);
     const ex = vic.x, ey = vic.y - (vic.alt || 0) - (vic.z || 0) - (vic.spr ? vic.spr.h * 0.45 : 8);
     api.castFlash(u, ICEC, 11); const t0 = B.time; (B.airFx || (B.airFx = [])).push({ draw(c, bt) { const e = bt - t0; if (e < 0) return true; if (e > 0.55) return false; const a = 1 - e / 0.55, cp = api.castPt(u), x0 = cp.x, y0 = cp.y, z0 = cp.z; c.save();
       { const x1 = ex, y1 = ey; // from the crystal of the Lich's staff to the victim's chest

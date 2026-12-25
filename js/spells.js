@@ -217,7 +217,7 @@
       txt: (T) => `A pillar of holy light falls: ${R0(T.p)} radiant damage and a ${T.v}s stun to enemies under it; allies under it heal 25%.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; let hit = false; const lit = []; look('judgment', api, x, y, T, lit); api.S.play('heal');
         tick(api, () => { if (hit) return false; if (api.B.time - t0 < 0.6) return true; hit = true; api.B.shake = Math.max(api.B.shake || 0, 6);
-          for (const u of api.units) if (u.alive && !u.gone && near(u, x, y, T.r)) { lit.push(u); if (u.team === 0) api.heal(u, u.maxhp * 0.25 * T.e); else { api.damage(null, u, T.p, { type: 'radiant', knock: 30 }); if (u.alive) api.stun(u, T.v); } }
+          for (const u of api.units) if (u.alive && !u.gone && near(u, x, y, T.r)) { lit.push(u); if (u.team === 0) api.heal(u, u.maxhp * 0.25 * T.e); else { api.damage(null, u, T.p, { type: 'radiant', knock: 30, dust: '#ffe680', sky: 1 }); if (u.alive) api.stun(u, T.v); } }
           for (let i = 0; i < 16; i++) api.FX.sparkle(x + (rnd() - 0.5) * T.r * 2, y + (rnd() - 0.5) * T.r * 0.6, '#fff6c0', 1); api.S.play('boom'); api.S.play('zap'); return false; }); } },
   };
   for (const id in S) { const sp = G.SPELLS[id] || (G.SPELLS[id] = { id }); Object.assign(sp, S[id]); sp.id = id; } // the originals keep name / rarity / power / radius from data.js

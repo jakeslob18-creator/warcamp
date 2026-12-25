@@ -379,7 +379,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   const each = (x, y, r, fn) => { const r2 = r * r; for (let yy = y - r; yy <= y + r; yy += CS) for (let xx = x - r; xx <= x + r; xx += CS) { const dx = xx - x, dy = yy - y; if (dx * dx + dy * dy <= r2) { const i = idx(xx, yy); if (i >= 0) fn(i, Math.sqrt(dx * dx + dy * dy) / Math.max(1, r)); } } };
 
   // ---------- interactions ----------
-  T.trample = (x, y, r, amt) => each(x, y, r, (i) => { if (type[i] === GRASS) { fuel[i] -= amt; if (fuel[i] <= 0.05) { type[i] = DIRT; fuel[i] = 0; } paintCell(i); } });
+  T.trample = (x, y, r, amt, unseen) => each(x, y, r, (i) => { if (type[i] === GRASS) { fuel[i] -= amt; if (fuel[i] <= 0.05) { type[i] = DIRT; fuel[i] = 0; } if (!unseen) paintCell(i); } }); // (unseen: reckoned only, js/fx.js quiet)
   // a stain: col undefined / 'red' = blood; [r,g,b,mix] = a body's own (ichor, sap, oil, meltwater, grit, bone dust, ash)
   T.bleed = (x, y, amt, col) => { const i = idx(x, y); if (i < 0) return; let k = 0;
     if (col && col !== 'red') { const key = col.join(','); k = SKEY.get(key); if (k == null) { k = SPAL.length < 250 ? SPAL.length : 1; if (k === SPAL.length) { SPAL.push(col); SKEY.set(key, k); } } }
@@ -717,8 +717,8 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
     gg.setTransform(1, 0, 0, 1, 0, 0);
     return A.finish(c, { seed: sd, noise: 0.16, grad: 0.1 });
   }
-  const IMG = G._timg || (G._timg = new Map(), G.Mem.add(() => G._timg.clear()), G._timg);
-  const cached = (k, make) => { let im = IMG.get(k); if (!im) { if (IMG.size > 700) IMG.clear(); im = make(); IMG.set(k, im); } return im; };
+  const IMG = G._timg || (G._timg = new G.TwoGen(400), G.Mem.add(() => G._timg.clear()), G._timg);
+  const cached = (k, make) => { let im = IMG.get(k); if (!im) { im = make(); IMG.set(k, im); } return im; };
   const BIG = G._tbig || (G._tbig = G.Mem.cache(28, 16)), wide = (k, make) => BIG.get(k) || BIG.set(k, make()); // (as wide as the field: only the last few fields' worth)
   const treeImg = (t) => { if (t.img) return t.img; const sp = t.sp || 'oak', [, bh] = TSZ[sp] || [44, 52], sz = Math.round(Math.min(t.size || 1, (t.maxH || 99) / (bh + 2)) * 10) / 10;
     return (t.img = cached(`t${STYLE}:${sp}:${t.seed}:${sz}:${t.tint || 0}:${t.burnt ? 1 : 0}`, () => treeSpr(sp, t.seed, sz, t.tint || 0, t.burnt))); };

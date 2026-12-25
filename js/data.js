@@ -1,6 +1,17 @@
 // ===== WARCAMP — game data =====
 // Stats scale: standard unit ~10 HP, adult dragon ~500 HP. Armor 0-90 = % damage reduction.
 window.G = window.G || {};
+// A cache for things looked at again and again (a Map to whoever uses it): at most n new ones, and the n before them. When it is full the old half goes, never all at once: whatever is still
+// on the screen has been carried over into the new half by then. (A cache that simply emptied itself at its limit made everything in sight be painted anew in one frame: the picture stood still, once in a few fights)
+// What belongs to a picture hangs on the picture itself, under a name nobody else can meet (nobody copies the properties of a canvas): like a WeakMap's it goes when the picture goes, but the browser need not follow table after
+// table of such pairs with the whole page standing still when it tidies its memory. For canvases only
+G.OnMap = class { constructor() { this.k = Symbol('kept'); } get(o) { return o[this.k]; } has(o) { return o[this.k] !== undefined; } set(o, v) { o[this.k] = v; return this; } delete(o) { if (o[this.k] === undefined) return false; o[this.k] = undefined; return true; } };
+// A canvas nobody needs any more: its memory is given back now, a few hundredths of a millisecond; left to the browser, thousands of them are disposed of in one go and everything stands still meanwhile. (one pixel, not none: drawing it by mistake is no error)
+G.letGo = (c) => { if (c && c.getContext) { c.width = 1; c.height = 1; } };
+// (many at a time: they wait here, and a handful goes with every frame: js/ui.js)
+G.letGoSoon = (c) => { G.letGoSoon.list.push(c); }; G.letGoSoon.list = []; G.letGoSoon.some = () => { const L = G.letGoSoon.list; for (let i = 0; i < 10 && L.length; i++) G.letGo(L.pop()); };
+G.TwoGen = class { constructor(n, free) { this.n = n; this.free = free; /* (value -> its canvas, if nobody else holds it) */ this.a = new Map(); this.b = new Map(); } get(k) { let v = this.a.get(k); if (v === undefined && this.b.size && (v = this.b.get(k)) !== undefined) { this.b.delete(k); this.set(k, v); } return v; } has(k) { return this.a.has(k) || this.b.has(k); }
+  set(k, v) { if (this.a.size >= this.n && !this.a.has(k)) { if (this.free) for (const o of this.b.values()) G.letGoSoon(this.free(o)); this.b = this.a; this.a = new Map(); } this.a.set(k, v); return this; } clear() { this.a.clear(); this.b.clear(); } get size() { return this.a.size + this.b.size; } };
 G.ABILITIES = G.ABILITIES || {}; // id -> (api, unit, target, tier) => {}  (see CONTRACT.md)
 G.PASSIVES = G.PASSIVES || {};   // id -> { onStart, onTick, onHit, onKill, onDeath }
 

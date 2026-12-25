@@ -1057,7 +1057,7 @@
       const x = v.x, y = v.y; api.castTo(u, x, y - 112, '#cfe8ff', { r: 8, lift: 6 }); // (up from the staff to the moon, and down it comes)
       if (api.FX.beam) { api.FX.beam(x, y - 150, x, y, '#cfe8ff', 6); api.FX.beam(x, y - 150, x, y, '#ffffff', 2); }
       api.FX.ring(x, y, r, '#cfe8ff'); api.FX.sparkle(x, y - 6, '#e8f4ff', 10);
-      for (const w of api.enemies(u)) if (Math.hypot(w.x - x, w.y - y) < r + w.rad) api.damage(u, w, u.atk * u.ap * 2.2, { knock: 20 });
+      for (const w of api.enemies(u)) if (Math.hypot(w.x - x, w.y - y) < r + w.rad) api.damage(u, w, u.atk * u.ap * 2.2, { knock: 20, dust: '#cfe8ff', sky: 1 });
       if (T >= 2) for (const a of api.allies(u)) if (Math.hypot(a.x - x, a.y - y) < r * 2.2) api.mend(u, a, 0.12);
     }
     api.S.play('zap');
