@@ -74,6 +74,7 @@ G.Spar = (() => {
     o.draw = (c, x, y, w, h, t) => quiet(() => {
       if (!B) next(); const k = w / W, vx = clamp(cam[0] - W / 2, 30, FW - W - 30), vy = clamp(cam[1] - H / 2, 0, FH - H);
       c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); c.scale(k, k); c.translate(-Math.round(vx * k) / k, -Math.round(vy * k) / k); const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false;
+      B.viewTop = vy; // (no bar leaves the window at the top)
       try { G.drawBattle(c, B, t); } finally { c.imageSmoothingEnabled = sm; c.restore(); }
       const out = clamp((end - (B.over ? REST : 0)) / FADE, 0, 1), into = clamp(1 - clock / FADE, 0, 1), d = Math.max(out, into); // one round fades into the next
       if (d > 0) { c.fillStyle = `rgba(12,8,14,${d})`; c.fillRect(x, y, w, h); }

@@ -372,7 +372,7 @@
   const HOST = ['hellhound', 'hellhound', 'hellhound', 'hound_rider', 'hound_rider', 'gorehowler', 'gorehowler', 'horned_devil', 'horned_devil', 'imp', 'imp', 'cerberus', 'stormhoof'];
   function army(stage) { return FB.demonArmy(stage, { pool: HOST, budget: TUNE.budget, boss: 'vharzul' }); }
   function army2() {
-    const a = [{ card: { id: 'vharzul_reforged', kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: G.BOSS_X, y: 146 }];
+    const a = [{ card: { id: 'vharzul_reforged', kind: 'unit', tier: 1, boss: true, uid: 'boss2', alphaHp: TUNE.hp2 / 1.25, alphaAtk: TUNE.atk2 / 1.15 }, x: G.BOSS_X, y: 146 }]; // (as strong as when he rises in the fight: revive())
     if (G.UNITS.hound_rider) a.push({ card: { id: 'hound_rider', kind: 'unit', tier: 2, uid: 'e0' }, x: 470, y: 96 }, { card: { id: 'hound_rider', kind: 'unit', tier: 2, uid: 'e1' }, x: 470, y: 196 });
     if (G.UNITS.hellhound) a.push({ card: { id: 'hellhound', kind: 'unit', tier: 3, uid: 'e2' }, x: 430, y: 146 });
     return a;

@@ -54,6 +54,7 @@ G.SandboxScene = () => {
       G.hit(0, 20, G.W, FH - 20, { down: groundDown });
       c.save(); c.beginPath(); c.rect(0, 0, G.W, FH); c.clip();
       c.translate(-cam.x * cam.z, -cam.y * cam.z); c.scale(cam.z, cam.z);
+      B.viewTop = cam.y + 22 / cam.z; // (health bars stay below the bar at the top)
       G.drawBattle(c, B, t);
       if (st.phase === 'setup') {
         // the two halves

@@ -1151,6 +1151,9 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 **Whips** (js/battle.js whipStep, js/eight.js, js/fx.js). The Bramble Lasher's two vines, the Chain Devil's and the Chain Queen's chains draw back, are thrown, reach the foe the moment the blow lands and drop; Lash About and Chain Whirl swing them round from the hands. The Balor's whip shows again (the second painter of v0.9.104 left it out of the throw). Damage, timing and seeded fights are unchanged.
 **Coin Baron:** 160 → 70 health, 16 → 7 attack, x1.5 / x2.2 with the tiers; his gold and his sellswords as before.
 
+## v0.9.107
+The Evil Eye line moves again: it was often stuck on an old picture while it floated or leaned (in the set-up and in the fight). Creature packs show the same picture in the shop, when opened and in the encyclopedia. The Balor's health bar and those of other winged or horned units sit closer to their heads and stay on the screen. The final bosses have 15% more health in their second form; Miasmar's and Vharzul's second form has its right health again after a reload. The wolf on the title screen can be petted. Range gained from size is no longer listed in the unit info. Wider, lower lettering on the packs.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

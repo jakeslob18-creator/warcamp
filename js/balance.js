@@ -403,6 +403,7 @@
   for (const id in G.UNITS) { const d = G.UNITS[id]; if (d.econ && !d.enemyOnly) { d.armyCost = d.armyCost || d.cost; d.cost += 1; } }
   // ===== v0.9.81: the final bosses hit a quarter harder, in both forms (everything they do goes by their attack; user, 23 Dec) =====
   G.FINAL_DMG = 1.25; for (const id of ['miasmar', 'miasmar_unmasked', 'vharzul', 'vharzul_reforged', 'chain_queen', 'chain_queen2', 'omvara', 'omvara_unbound']) if (G.UNITS[id]) G.UNITS[id].atk = Math.round(G.UNITS[id].atk * G.FINAL_DMG * 10) / 10;
+  G.FINAL2_HP = 1.15; for (const id of ['miasmar_unmasked', 'vharzul_reforged', 'chain_queen2', 'omvara_unbound']) if (G.UNITS[id]) G.UNITS[id].hp = Math.round(G.UNITS[id].hp * G.FINAL2_HP); // (v0.9.107, user: about 15% more health in their second form)
   // ===== v0.9.91: Tier 3 skeletons, warriors and archers, no longer stand out among the Tier 3 commons (user, 24 Dec: traits/commons.js, the same teams with one card swapped: 64 and 70% won,
   // 77 and 81% with another Undead beside them; the commons' average 57) =====
   G.UNITS.skeletons.tierMul = [1, 1.55, 2.1]; G.UNITS.skeleton_archers.tierMul = [1, 1.459, 1.75];

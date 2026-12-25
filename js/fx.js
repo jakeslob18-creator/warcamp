@@ -470,9 +470,12 @@ G.wingW = (u, time) => (u._fl && u._wp != null ? u._fl.w : Math.sin(Math.PI * G.
   let NOW = [], OLD = [], OLDK = new WeakMap(), lot = 1; const store = (K, key, v) => { v.lot = lot; NOW.push(v); K.m.set(key, v); area += v.c.width * v.c.height; };
   const turnOver = () => { for (const v of OLD) if (v.own && v.lot < lot && !v.c._keyed) { v.lot = 1e9; G.Art.spare.give(v.c); } OLD = NOW; OLDK = KEPT; NOW = []; KEPT = new WeakMap(); lot++; area = 0; };
   // (ink: '#rrggbb', only its shape, all in that colour: what G.whiteOf and G.tintOf make of it, without a picture in between)
+  // (a picture painted anew every frame on the one canvas it has, js/watcher.js: _live says which painting is on it now. Nothing of an earlier one may be shown again: its poses are kept for as long as that painting stands, and their canvases go straight back)
+  const LIVE = new WeakMap(), moving = (img, w, h, ax, ay, q, n, ml, mr, L, key, ink) => { let K = LIVE.get(img); if (!K) LIVE.set(img, (K = { px: null, at: 0, m: new Map() })); if (K.at !== img._live) { for (const v of K.m.values()) if (v.own && !v.c._keyed) G.Art.spare.give(v.c); K.m.clear(); K.px = null; K.at = img._live; }
+    let v = K.m.get(key); if (!v) { v = quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink ? inkOf(ink) & 0xffffff : 0) || { c: img, ax, ay }; K.m.set(key, v); } return v; };
   G.putPose = (c, v, x, y) => { if (v.own) c.drawImage(v.c, 0, 0, v.w, v.h, x, y, v.w, v.h); else c.drawImage(v.c, x, y); }; // (a used canvas may be larger than what is on it)
   G.pixPose = (img, ax, ay, rot, sx, sy, breath, ink) => { const w = img.width, h = img.height, L = Math.max(ay, ax, w - ax, 1); let q = Math.round(rot * L), ml = Math.round(ax * (sx - 1)), mr = Math.round((w - ax) * (sx - 1)), n = Math.round(ay * (sy - 1)); if (!n && breath > 0.4) n = 1; if (G.LOW) { if (Math.abs(n) < 2) n = 0; if (Math.abs(q) < 2) q = 0; if (Math.abs(ml) + Math.abs(mr) < 3) ml = mr = 0; }
-    if (!q && !n && !ml && !mr) return { c: ink ? inked(img, ink) : img, ax, ay }; const key = q + ',' + n + ',' + ml + ',' + mr + (ink || ''); if (area > LOT * G.Mem.k) turnOver(); let K = KEPT.get(img), v = K && K.m.get(key); if (v) return v; const K0 = OLDK.get(img); if (!K) KEPT.set(img, (K = { px: K0 ? K0.px : null, m: new Map() })); v = K0 && K0.m.get(key); if (v && v.lot === lot - 1) { store(K, key, v); return v; }
+    if (!q && !n && !ml && !mr) return { c: ink ? inked(img, ink) : img, ax, ay }; const key = q + ',' + n + ',' + ml + ',' + mr + (ink || ''); if (img._live) return moving(img, w, h, ax, ay, q, n, ml, mr, L, key, ink); if (area > LOT * G.Mem.k) turnOver(); let K = KEPT.get(img), v = K && K.m.get(key); if (v) return v; const K0 = OLDK.get(img); if (!K) KEPT.set(img, (K = { px: K0 ? K0.px : null, m: new Map() })); v = K0 && K0.m.get(key); if (v && v.lot === lot - 1) { store(K, key, v); return v; }
     v = quick(K, img, w, h, ax, ay, q, n, ml, mr, L, ink ? inkOf(ink) & 0xffffff : 0); if (v) { store(K, key, v); return v; } if (ink) img = inked(img, ink);
     let im = img, W = w, H = h, X = ax, Y = ay; if (n || ml || mr) { W = w + ml + mr; H = h + n; X = ax + ml; Y = ay + n; const [c, g] = sheet(W, H), row = (j) => (j >= Y ? j - n : ay - 1 - Math.floor((Y - 1 - j + 0.5) * ay / Y)), col = (i) => (i < X ? ax - 1 - Math.floor((X - 1 - i + 0.5) * ax / X) : ax + Math.floor((i - X + 0.5) * (w - ax) / Math.max(1, W - X))); const CR = runs(W, col); for (const [ty, fy, nh] of runs(H, row)) for (const [tx, fx, nw] of CR) g.drawImage(img, fx, fy, nw, nh, tx, ty, nw, nh); im = c; }
     if (q) { const a = q / L, t = -Math.tan(a / 2); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); [im, W, H, X, Y] = shear(im, W, H, Math.sin(a), X, Y, false); [im, W, H, X, Y] = shear(im, W, H, t, X, Y, true); }
@@ -966,6 +969,12 @@ G.headH = (f) => {
     out: for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 60 && ++n >= 3) { top = y; break out; } } } catch (e) { top = 0; }
   return (f._hd = Math.max(6, (f.ay || c.height) - top));
 };
+// some carry wings, antlers or a crest far over their heads: their bar hangs over the head itself (measured in its own columns), not up there at the tips
+{ const HIGH = new Set(['balor', 'pit_fiend', 'horned_devil', 'red_dragon', 'omvara', 'omvara_unbound', 'chain_queen2', 'solar', 'planetar', 'roc', 'wyrmsworn', 'wyrmfiend', 'chimera']);
+  G.barH = (u) => { const f = u.spr.walk[0], all = G.headH(f), id = u.def.id, F = f && f.face; if (!F || !HIGH.has(id)) return all; if (f._hc != null) return f._hc;
+    let top = -1; try { const c = f.c, w = c.width, h = c.height, r = Math.max(4, F.r || 4) * 1.25, x0 = Math.max(0, Math.floor(F.x - r)), n = Math.min(w, Math.ceil(F.x + r) + 1) - x0, d = c.getContext('2d').getImageData(x0, 0, n, h).data;
+      out: for (let y = 0; y < h; y++) { let q = 0; for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 60 && ++q >= 3) { top = y; break out; } } } catch (e) { top = -1; }
+    return (f._hc = top < 0 ? all : Math.max(6, Math.min(all, f.ay - top + 4))); }; }
 // where a frame's feet touch the ground: the solid runs along its bottom few rows, as x offsets from the anchor (facing
 // right). A biped gives two, a beast up to four; a robe or a coiled tail gives one. Measured once per frame
 G.footXs = (f) => {
@@ -1154,7 +1163,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
   // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
   for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
-    const hb = u.elder ? Math.max(G.headH(u.spr.walk[0]), u._crH || 0) * u.elderK + 2 : G.headH(u.spr.walk[0]), large = u.big || hb > 34;
+    const hb = u.elder ? Math.max(G.barH(u), u._crH || 0) * u.elderK + 2 : G.barH(u), large = u.big || hb > 34;
     const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = skullOf(u);
     const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, caster = u.manaMax > 0 && !u.summoned && /^(mage|summoner|support)$/.test(u.def.cls), mH = u.manaMax ? (large || caster ? 2 : 1) : 0;
     let top = Math.round(u.y - u.alt - u.z - hb - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)

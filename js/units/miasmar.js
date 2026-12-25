@@ -221,7 +221,7 @@
   }
   // phase 2 after a reload: the fight restarts in his last form, with the same dead beside him (js/battle.js: card.plague)
   function army2() {
-    const s = (G.Run && G.Run.s) || {}, a = [{ card: { id: 'miasmar_unmasked', kind: 'unit', tier: 1, boss: true, uid: 'boss2' }, x: G.BOSS_X, y: 146 }], L = (s.plagueDead || []).filter((d) => G.UNITS[d.id]);
+    const s = (G.Run && G.Run.s) || {}, a = [{ card: { id: 'miasmar_unmasked', kind: 'unit', tier: 1, boss: true, uid: 'boss2', alphaHp: TUNE.hp2 / 1.25, alphaAtk: TUNE.atk2 / 1.15 }, x: G.BOSS_X, y: 146 }], L = (s.plagueDead || []).filter((d) => G.UNITS[d.id]);
     L.forEach((d, i) => { const far = G.UNITS[d.id].ranged, m = Math.min(5, L.length); a.push({ card: { id: d.id, kind: 'unit', tier: d.tier, n: d.n, uid: 'z' + i, plague: FLOCK }, x: (far ? 500 : 400) + Math.floor(i / m) * 26, y: 50 + (((i % m) + 0.5) / m) * 190 }); });
     if (L.length < 2 && G.UNITS.lemure) a.push({ card: { id: 'lemure', kind: 'unit', tier: 3, uid: 'e2' }, x: 430, y: 146 });
     return a;

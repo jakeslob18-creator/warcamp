@@ -3,7 +3,7 @@
 // and the warlord's hand comes down and strokes its head; rubbing with the finger goes on for as long as you like, until it rolls over or hops for joy.
 // It changes nothing in the run (a silent tally in stats.pets, shown at the very end). Where there is no dog nothing of this runs.
 //   G.Pet.first(a, b)              sorts dogs to the front (muster: they are never left out)      G.Pet.packs(F, room) -> room left: packs show several
-//   G.Pet.stand(c, q, t, k)        draws dog q in its petted pose -> true (false: draw it as always)
+//   G.Pet.stand(c, q, t, k)        draws dog q in its petted pose -> true (false: draw it as always)      G.Pet.look(q, t) -> the picture alone (the title's wolf: js/titleart.js)
 //   G.Pet.hits(c, t, men)          clocks and hit areas (behind plates and buttons)      G.Pet.draw(c, t, men, top)  hands, hearts, words (in front)
 //   G.Pet.pose(M, p)  G.Pet.headOf(M2, at, i, M, C, sc)      how it holds itself: called by the painters (js/eight/beasts.js) for a pose with
 //                              p.pet = { m: 'pat' | 'look' | 'joy' | 'lick' | 'roll' | 'hop', u: 0..1 where in its loop, a: 0..1 how far into it, h: which head, d: heads that had their turn }
@@ -114,7 +114,7 @@
   function spot(q, h = 0, what = 'top') { const { e, z, x, y } = geo(q); let p = null; if (what === 'belly') p = e.belly; else if (e.pets && (e.pets[h] || e.pets[0])) p = (e.pets[h] || e.pets[0])[what]; if (!p) { const f = (e.mount || e.face); if (q.key === 'dm_cerberus' && e.mouths) p = [e.mouths[h][0] - e.ax - 9, e.mouths[h][1] - e.ay - 9]; else p = f ? [f.x - e.ax + (what === 'mouth' ? f.r : -1), f.y - e.ay - (what === 'top' ? f.r * 0.8 : 0)] : [q.w * 0.2, -q.h * 0.8]; } return [x + q.sx * z * p[0], y + z * p[1]]; }
   const bit = (k, x, y, o) => { if (bits.length < 90) bits.push(Object.assign({ k, x, y, vx: 0, vy: 0, g: 0, t0: now, life: 1, s: 0 }, o)); };
   const heart = (q, big) => { const P = q.P; if (!big && now - (P.ht || 0) < 0.26 || now - (P.ht || 0) < 0.1 && bits.length > 14) return; P.ht = now; const [x, y] = spot(q, q.P.h, q.P.act && q.P.act.m === 'roll' ? 'belly' : 'top'); bit(q.dog.way === 'hot' ? 'flame' : 'heart', x + (Math.random() < 0.5 ? -1 : 1) * rnd(7, 13), y - rnd(1, 7), { vx: rnd(-5, 5), vy: -rnd(17, 25), life: rnd(1.1, 1.5), s: big || (q.dog.way === 'hot' && Math.random() < 0.6) ? 1 : 0, w: rnd(0, 6) }); };
-  const say = (q, l, own) => { if (!l || !l.length || words.length) return; let s = pick(l); for (let i = 0; i < 6 && spoken.has(s); i++) s = pick(l); if (spoken.has(s) && Math.random() < 0.6) return; spoken.add(s); words.push({ s, q, own, t0: now, d: 1.5 + s.length * 0.035 }); };
+  const say = (q, l, own) => { if (!l || !l.length || words.length || q.hush) return; let s = pick(l); for (let i = 0; i < 6 && spoken.has(s); i++) s = pick(l); if (spoken.has(s) && Math.random() < 0.6) return; spoken.add(s); words.push({ s, q, own, t0: now, d: 1.5 + s.length * 0.035 }); };
 
   function sync(men, t) { // (the page places everybody anew when the screen changes its size: whoever is being petted goes on being petted)
     if (men === cur) return; const old = dogs, size = G.W + 'x' + G.H, fresh = !old.length || t - now > 0.6 || t < now || size === sized; sized = size; cur = men; dogs = (men || []).filter((q) => isDog(q.key)); if (fresh) { bits = []; words = []; spoken = new Set(); sceneAt = t; nextInv = t + rnd(1.6, 2.6); }
@@ -157,6 +157,8 @@
     if (P.joyT > now) return H({ m: 'joy', u: loop(6, 0.66), a: 1 }); if (P.look > now) return H({ m: 'look', u: loop(4, 1.5), a: 1 }); return null; }
   const frameOf = (q, pet, t) => { const L = G.Eight.lives(q.key); return G.Eight.frame(q.key, q.T, q.way, { idle: 1, ii: 0, in: L && L.idle, unarmed: false, pet, pk: q.key, var: 'pet' + pet.m + pet.u.toFixed(2) + pet.a + (pet.h == null ? '' : 'h' + pet.h + 'd' + pet.d) }, t); };
 
+  // for a painter that sets it down itself (the title, in the light of its fire: js/titleart.js): { e: the picture, up: how far off the ground }, null: it stands as always
+  function look(q, t) { const P = q.P; if (!P || !P.on) return null; const pet = poseNow(q); if (!pet) { P.e = null; P.up = 0; return null; } P.z = 1; const e = frameOf(q, pet, t || 1) || P.e; if (!e) return null; P.e = e; P.up = 0; if (pet.m === 'hop') { const u = (now - P.act.t0) / 0.36 % 1; P.up = Math.round(Math.sin(u * Math.PI) * Math.min(11, q.h * 0.26)); } return { e, up: P.up }; }
   function stand(c, q, t, k) { const P = q.P; if (!P || !P.on) return false; if (q.in && t - q.in < 0.36) return false; const z = P.z = Math.min(1, 96 * k / Math.max(1, q.h)), were = q.dog.way === 'were'; let e = null, pet = poseNow(q), up = 0, dx = 0, sy = 1;
     if (!pet) { P.e = null; P.up = 0; return false; }
     if (were) { const L = G.Eight.lives(q.key), pat = pet.m === 'pat'; e = G.Eight.frame(q.key, q.T, q.way, { idle: 1, ii: pat ? 1 : 3, in: L && L.idle, unarmed: false }, t || 1) || q.last; if (pat) { sy = P.ph < 0.6 ? 0.95 : 1; dx = Math.round(Math.sin(now * 46) * 0.45); } }
@@ -206,5 +208,5 @@
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#3a2414'; c.fillText(w.s, bx + bw / 2, by + bh / 2 + 0.5); c.globalAlpha = 1; return; }
     let y = hy - 34; const under = y - z < top + 2; if (under) y = q.y + z * 0.9; const k = Math.max(0.9, Math.min(1.35, W / 720, H / 360)); if (y > H - 64 * k) { if (left) hi = Math.min(hi, W / 2 - 100 * k); else lo = Math.max(lo, W / 2 + 100 * k); } y = Math.min(y, H - z * 0.6); c.globalAlpha = a; G.txt(c, w.s, Math.round(clamp(q.x, lo + tw / 2, hi - tw / 2)), Math.round(y - (under ? 0 : Math.min(1, u / 0.5) * 4)), '#fff2c0', z, 'center'); c.globalAlpha = 1; }
 
-  G.Pet = { DOGS, isDog, first, packs, pose, headOf, stand, hits, draw, hand, dbg: () => ({ play, dogs, bits, words, press, spot, warm, now }) };
+  G.Pet = { DOGS, isDog, first, packs, pose, headOf, stand, look, hits, draw, hand, dbg: () => ({ play, dogs, bits, words, press, spot, warm, now }) };
 })();

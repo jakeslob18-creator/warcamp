@@ -196,10 +196,11 @@
     if (S.fresh === undefined) { S.fresh = 1; for (let i = 0; i < 24; i++) step(S, u, g, sx, 0.04, B); } else if (dt > 0) step(S, u, g, sx, dt, B); // (it comes on already looking about)
     const b = lvl && G.woundOf ? wounded(u, bare, lvl) : bare, Q = paint(T, S.E, g, sx, b, 0); return show(S, Q, bare); }
   const wounded = (u, bare, lvl) => { const c = G.woundOf(bare.c, G.matOf(u.def), lvl, G.bloodOf(u.def)); return c === bare.c ? bare : { c, ax: bare.ax, ay: bare.ay }; };
+  let turn = 0; // (_live on its canvases: which painting stands on them now, so that js/fx.js pixPose never shows an earlier one again)
   function show(S, Q, bare) { if (!S.c || S.c.width !== Q.W || S.c.height !== Q.H) { const [c, x] = mk(Q.W, Q.H); S.c = c; S.x = x; S.im = new ImageData(new Uint8ClampedArray(Q.out.buffer), Q.W, Q.H); S.Q = Q; } else if (S.Q !== Q) { S.im = new ImageData(new Uint8ClampedArray(Q.out.buffer), Q.W, Q.H); S.Q = Q; }
-    S.x.putImageData(S.im, 0, 0); const r = S.r || (S.r = {}); r.c = S.c; r.ax = Q.AX; r.ay = Q.AY; r.bare = bare; r.S = S; return r; }
+    S.x.putImageData(S.im, 0, 0); S.c._live = ++turn; const r = S.r || (S.r = {}); r.c = S.c; r.ax = Q.AX; r.ay = Q.AY; r.bare = bare; r.S = S; return r; }
   // its silhouette in one colour (js/fx.js tintOf keeps a picture's; this one is new every frame)
-  function tint(r, col) { const S = r.S; if (!S.tc || S.tc.width !== S.c.width || S.tc.height !== S.c.height) [S.tc, S.tx] = mk(S.c.width, S.c.height); const x = S.tx; x.globalCompositeOperation = 'copy'; x.drawImage(S.c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, S.tc.width, S.tc.height); return S.tc; }
+  function tint(r, col) { const S = r.S; if (!S.tc || S.tc.width !== S.c.width || S.tc.height !== S.c.height) [S.tc, S.tx] = mk(S.c.width, S.c.height); const x = S.tx; x.globalCompositeOperation = 'copy'; x.drawImage(S.c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, S.tc.width, S.tc.height); S.tc._live = ++turn; return S.tc; }
 
   // ================================================== dying ==================================================
   // The ball is knocked away by the blow, falls, bounces and rolls to a stop; every stalk is a limb of two bones, with a joint where it
