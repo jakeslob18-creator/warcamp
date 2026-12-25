@@ -1181,6 +1181,7 @@ G.ShopScene = (opts = {}) => {
       G.drawHandStrip(c, t, 284 + EY);
     },
   };
+  { let n = 0; const warm = () => { if (G.scene !== me || G.fade) { if (n++ < 40) setTimeout(warm, 700); return; } if (G.warmPacks) G.warmPacks(sh().packs.filter((p) => !p.sold).map((p) => ({ kind: p.kind, jumbo: p.jumbo || elite, elite }))); }; setTimeout(warm, 900); } // (what opening one of these packs will show is painted meanwhile, js/ui.js)
   return me;
 };
 // a relic's name at the foot of its card: in the size of the unit names beside it, one line or two, always inside the frame

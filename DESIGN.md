@@ -1181,6 +1181,9 @@ Elementals are one piece of their element: the fire elemental's head is a flame 
 ## v0.9.116
 Plague Bearer: his lanterns hang from his fists, at Tier 3 one from each, and cross neither belly nor legs nor cloak any more; those he and his risen slay come back with 75% of their health and attack. All hand-held chains (the Wraith's lantern too) go with a walker instead of trailing behind. Basilisk: its trail lies under its body without a gap when it coils up; where only one enemy is in reach its gaze rests on it and the stone lasts 80 / 100 / 150% longer. The Hydra snatches flyers with a mouth and bites up at them instead of stopping to throw boulders. The single mimic of a Treasure Chest is a little weaker in world 1. A paused battle no longer shakes. The Facetaker keeps its secrets.
 
+## v0.9.117
+The second painter (js/easel.js) now also paints card borders and the velvet box round a hand: G.Easel.frames(list, now), one at a time, never in a battle; js/cards.js G.frameMake (there) / G.frameTake (here; paths redrawn from numbers, js/pixframe.js geo), G.warmFrames, G.cardFrames; js/ui.js G.warmPacks(packs) asks for all that opening a shop's packs will show, G.packDims(kind, n) how large its cards lie. The light behind a landing card is painted once. Large units take room: js/battle.js G.GIRTH, girth, separate(dt). Saved-up blows at most x1.6 (FLT catchUp), the rest carried over. Watcher line T2 / T3 eased (js/balance.js).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

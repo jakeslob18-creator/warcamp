@@ -127,7 +127,7 @@
     pyromancer: { tierMul: [1, 1.65, 2.9] },
     stormhoof: { tierMul: [1, 1.65, 2.9] },
     orc_warchief: { tierMul: [1, 1.65, 2.85] },
-    beholder: { tierMul: [0.95, 1.65, 2.0] },
+    beholder: { tierMul: [0.98, 1.42, 1.6] }, // (v0.9.117, user 25 Dec: not too powerful. Was .95 / 1.65 / 2: duels among the epics 46 / 67 / 84%)
     cyclops: { tierMul: [0.8, 1.55, 2.8] },
     brood_wyrm: { tierMul: [0.82, 1.55, 2.7] },
     mind_flayer: { tierMul: [1.25, 1.8, 3.0] },

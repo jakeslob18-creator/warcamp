@@ -137,11 +137,11 @@
     const lo = document.createElement('canvas'); lo.width = W; lo.height = H; lo.getContext('2d').putImageData(new ImageData(buf, W, H), 0, 0);
     const cv = document.createElement('canvas'); cv.width = Math.ceil((w + pad * 2) * K); cv.height = Math.ceil((h + pad * 2) * K);
     const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(lo, Math.round(pad * K) + FX.o - MG * d, Math.round(pad * K) + FY.o - MG * d, W * d, H * d);
-    const lx = (v) => (FX.o + v * d) / K, ly = (v) => (FY.o + v * d) / K, rect = (x0, y0, x1, y1) => { const p = new Path2D(); p.rect(lx(x0), ly(y0), lx(x1) - lx(x0), ly(y1) - ly(y0)); return p; };
-    const sil = new Path2D(), pts = []; for (let p = 0; p < NX; p++) pts.push([p, off(0, p)], [p + 1, off(0, p)]); for (let p = 0; p < NY; p++) pts.push([NX - off(1, p), p], [NX - off(1, p), p + 1]); for (let p = NX - 1; p >= 0; p--) pts.push([p + 1, NY - off(2, p)], [p, NY - off(2, p)]); for (let p = NY - 1; p >= 0; p--) pts.push([off(3, p), p + 1], [off(3, p), p]);
-    pts.forEach(([x, y], i) => (i ? sil.lineTo(lx(x), ly(y)) : sil.moveTo(lx(x), ly(y)))); sil.closePath();
-    const holes = pl ? [rect(t, t, NX - t, r0), rect(t, r1, NX - t, NY - t)] : [rect(t, t, NX - t, NY - t)], mat = new Path2D(); mat.addPath(sil); holes.forEach((q) => mat.addPath(q));
+    const lx = (v) => (FX.o + v * d) / K, ly = (v) => (FY.o + v * d) / K, rect = (x0, y0, x1, y1) => [lx(x0), ly(y0), lx(x1) - lx(x0), ly(y1) - ly(y0)];
+    const pts = []; for (let p = 0; p < NX; p++) pts.push([p, off(0, p)], [p + 1, off(0, p)]); for (let p = 0; p < NY; p++) pts.push([NX - off(1, p), p], [NX - off(1, p), p + 1]); for (let p = NX - 1; p >= 0; p--) pts.push([p + 1, NY - off(2, p)], [p, NY - off(2, p)]); for (let p = NY - 1; p >= 0; p--) pts.push([off(3, p), p + 1], [off(3, p), p]);
+    const geo = { sil: pts.map(([x, y]) => [lx(x), ly(y)]), holes: pl ? [rect(t, t, NX - t, r0), rect(t, r1, NX - t, NY - t)] : [rect(t, t, NX - t, NY - t)] }; // (plain numbers: a frame may be made in the other thread, js/easel.js)
     let y0 = 0, y1 = H - 1; const row = (y) => { for (let x = MG + (NX >> 1) - 6; x < MG + (NX >> 1) + 6; x++) if (FR[y * W + x]) return true; return false; }; while (!row(y0)) y0++; while (!row(y1)) y1--; // (how far the head piece and the foot's gem stick out, at the middle)
-    return { cv, cell: d / K, b, R: 1.5, gems, pad, K, sil, mat, holes, S: { rn: 1.6, b }, dim: null, above: (MG - y0) * d / K - FY.o / K, below: (y1 + 1 - MG - NY) * d / K + (FY.o + NY * d) / K - h };
+    return Object.assign({ cv, cell: d / K, b, R: 1.5, gems, pad, K, geo, S: { rn: 1.6, b }, dim: null, above: (MG - y0) * d / K - FY.o / K, below: (y1 + 1 - MG - NY) * d / K + (FY.o + NY * d) / K - h }, G.pixPaths(geo));
   };
+  G.pixPaths = (geo) => { const sil = new Path2D(), holes = geo.holes.map((r) => { const p = new Path2D(); p.rect(...r); return p; }), mat = new Path2D(); geo.sil.forEach(([x, y], i) => (i ? sil.lineTo(x, y) : sil.moveTo(x, y))); sil.closePath(); mat.addPath(sil); holes.forEach((q) => mat.addPath(q)); return { sil, mat, holes }; };
 })();

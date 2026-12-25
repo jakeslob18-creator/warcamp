@@ -526,8 +526,11 @@ G.drawMoney = (c, x, y, size = 16) => { const m = G.moneyShown == null ? RN.s.mo
 // the collection box the hand lies in: a walnut rim with brass corners round a bed of red velvet. Baked once per size at
 // device resolution (soft nap, not pixel noise) and blitted 1:1 when the canvas transform allows
 const VELVET = new Map(); G.Mem.addGone(() => VELVET.clear()); // (the last few sizes are kept: a pack's box and a shop's are not the same height)
+// (it can be painted in the other thread, js/easel.js: G.velvetId the box's name, G.velvetMake there, G.velvetTake back here, a canvas)
+const velvetK = () => Math.max(1, Math.min(4, Math.round((G.S || 3) * 100) / 100)); G.velvetId = (w, h) => `${w}x${h}@${velvetK()}`; G.velvetHere = (w, h) => VELVET.has(G.velvetId(w, h)); G.velvetMake = (S, w, h) => { G.S = S; const d = document.createElement('canvas').getContext('2d'); G.drawVelvet(d, 0, 0, w, h); const cv = VELVET.get(G.velvetId(w, h)); VELVET.clear(); return cv; }; G.velvetTake = (S, w, h, cv) => { if (S === G.S && !G.velvetHere(w, h)) { VELVET.set(G.velvetId(w, h), cv); if (VELVET.size > 4) VELVET.delete(VELVET.keys().next().value); } };
+G.stripBox = (y) => { y -= Math.round(G.HAND_H * G.handK()) - G.HAND_H; return [G.W, Math.ceil(G.H - y + 10)]; }; // (the box round a hand whose strip starts at y, as drawHandStrip has it)
 G.drawVelvet = (c, x, y, w, h) => {
-  const K = Math.max(1, Math.min(4, Math.round((G.S || 3) * 100) / 100)), key = `${w}x${h}@${K}`;
+  const K = velvetK(), key = G.velvetId(w, h);
   let cv = VELVET.get(key);
   if (!cv) {
     const W = Math.ceil(w * K), H = Math.ceil(h * K); cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
@@ -545,10 +548,10 @@ G.drawVelvet = (c, x, y, w, h) => {
     const cw = Math.ceil(W / (14 * K)) + 2, chh = Math.ceil(ih / (10 * K)) + 2, cells = []; let sd = 1234567;
     const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
     for (let i = 0; i < cw * chh; i++) cells.push(rnd());
-    const ixs = new Int32Array(W), sxs = new Float64Array(W), at = (a, b2) => cells[Math.min(chh - 1, b2) * cw + Math.min(cw - 1, a)], up = new Float64Array(cw + 1), dn = new Float64Array(cw + 1);
+    const ixs = new Int32Array(W), sxs = new Float64Array(W), at = (a, b2) => cells[Math.min(chh - 1, b2) * cw + Math.min(cw - 1, a)], up = new Float64Array(cw + 1), dn = new Float64Array(cw + 1); sd |= 0; const KN = 1 / 0x7fffff; // (KN: whole numbers all the way, many times faster: this box is as wide as the screen)
     for (let px = 0; px < W; px++) { const fx = px / (14 * K), ix = fx | 0, tx = fx - ix; ixs[px] = ix; sxs[px] = tx * tx * (3 - 2 * tx); }
     for (let py = 0, i = 0; py < ih; py++) { const fy = py / (10 * K), iy = fy | 0, ty = fy - iy, sy = ty * ty * (3 - 2 * ty); for (let a = 0; a <= cw; a++) { up[a] = at(a, iy) * (1 - sy); dn[a] = at(a, iy + 1) * sy; }
-      for (let px = 0; px < W; px++, i += 4) { const ix = ixs[px], sx = sxs[px]; sd = (sd * 1103515245 + 12345) & 0x7fffffff; const n = 1 + (sd / 0x7fffffff - 0.5) * 0.12 + ((up[ix] + dn[ix]) * (1 - sx) + (up[ix + 1] + dn[ix + 1]) * sx - 0.5) * 0.16;
+      for (let px = 0; px < W; px++, i += 4) { const ix = ixs[px], sx = sxs[px]; sd = (Math.imul(sd, 1103515245) + 12345) & 0x7fffffff; const n = 1 + ((sd >> 8) * KN - 0.5) * 0.12 + ((up[ix] + dn[ix]) * (1 - sx) + (up[ix + 1] + dn[ix + 1]) * sx - 0.5) * 0.16;
         dd[i] = dd[i] * n; dd[i + 1] = dd[i + 1] * n; dd[i + 2] = dd[i + 2] * n; } }
     g.putImageData(im, 0, Math.ceil(RIM * K));
     g.save(); g.scale(K, K);
@@ -778,7 +781,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.116', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.117', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -791,7 +794,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.116', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.117', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -815,8 +818,16 @@ G.bandButton = (c) => { const b = G.scene && G.scene.band; if (!b || G.popup || 
 G.packCards = (n, full) => { // how large the n cards of a pack are shown, and the air between them (full: how wide they are in the pack; chB: their height before the big screens' share)
   const gap = n > 5 ? 8 : 12 + Math.max(0, Math.min(10, (G.W - 640) / 20)), fit = Math.floor((G.W - 24 - (n - 1) * gap) / n), base = 92 + Math.max(0, G.H - 360) * 0.25, K2 = 1 + ((G.CARD_K || 1) - 1) * 0.6;
   const cwB = Math.min(base, fit), cw = Math.min(full || Math.round(base * K2), fit); return { gap, cw, ch: Math.round(cw * 1.39), chB: Math.round(cwB * 1.39) }; };
+// Packs that may be opened soon (the shop's, js/scenes.js): all that their opening shows and that takes longer than a frame to paint is asked of the second painter now (js/easel.js): the borders of the
+// cards at the size they lie in the row, by how likely they are, the pack's card back, and the borders the hand will want
+G.warmPacks = (packs) => { if (!G.warmFrames) return; const L = [], hand = []; for (const p of packs) { const n = (p.kind === 'relic' ? G.RELIC_PACK.n : p.kind === 'spell' ? 3 : 4) + (RN.has('bigpacks') ? 1 : 0) + (p.jumbo ? 2 : 0), d = G.packDims(p.kind, n), k = G.handK();
+    if (p.kind === 'relic') L.push(...['legendary', 'uncommon'].map((r) => [r, d.cw, d.ch, 'item', false, true, null]), ['greater', d.cw, d.ch, 'item', null, false, null]); else { L.push(...G.cardFrames(p.kind, d.cw, d.ch, p.elite ? ['rare', 'epic', 'legendary', 'mythic'] : ['common', 'uncommon', 'rare', 'epic', 'legendary'])); hand.push(...G.cardFrames(p.kind, G.HAND_W * k, G.HAND_H * k, ['common', 'uncommon', 'rare', 'epic', 'legendary'])); }
+    L.push(['legendary', d.bw, d.bh, 'back', false, true, null]); if (G.CARD_FRAME === 'pixel') L.push(['mythic', d.cw, 100, 'unit', null, false, null]); /* (G.frameBelow) */ }
+  { const [w, h] = G.stripBox(G.H - 78); if (!G.velvetHere(w, h) && G.Easel && G.Easel.on) L.unshift({ velvet: [w, h] }); } // (the box the hand lies in there is of another height)
+  G.warmFrames(L.concat(hand)); };
+G.packDims = (kind, n) => G.PackScene(kind, Array.from({ length: n }, () => ({ kind })), { dry: true }).dims();
 G.PackScene = (kind, cards, o = {}) => {
-  G.townMusic(); if (kind === 'unit' && G.Easel) G.Easel.cards(cards.concat(RN.s ? RN.s.hand : [])); // (their figures: js/easel.js)
+  if (!o.dry) { G.townMusic(); if (kind === 'unit' && G.Easel) G.Easel.cards(cards.concat(RN.s ? RN.s.hand : [])); } // (their figures: js/easel.js; dry: only asked how large its cards will be, G.warmPacks below)
   let phase = 'pack', pt = 0, sel = -1, done = false, packPopped = false, popS = -1, burst = false, lastHS = null; // (popS: seconds the cut strip has been flying)
   // From the top: the title, the row of cards (RY: its top), under the chosen one its Take, then what it does, over your hand's box. On a screen high enough for it (foot) its flavor line follows, and Skip stands at the foot, in the middle;
   // on a low one Skip stands at the top right, across from Warband, and the flavor line up there between them, in the title's place while a card is chosen. Nothing of it ever moves
@@ -841,8 +852,13 @@ G.PackScene = (kind, cards, o = {}) => {
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
   const back = (v) => { v = Math.max(0, Math.min(1, v)); const k = 1.5; return 1 + (k + 1) * (v - 1) ** 3 + k * (v - 1) ** 2; }; // ease out with a small overshoot
   const lift = cards.map(() => 0), motes = [];
-  // once the row lies still, each card is made ready at the size it has in the hand (and as what it would evolve into): the one taken appears there at once
+  // once the row lies still, each card is made ready at the size it has in the hand (and as what it would evolve into): the one taken appears there at once. What it takes is asked of the second painter (js/easel.js) before
   let later = isR ? null : cards.map((cd) => (c) => { const k = G.handK(), ev = G.evolveTarget(cd), w = Math.round(G.HAND_W * k), h = Math.round(G.HAND_H * k); G.drawCard(c, ev ? Object.assign({}, cd, { tier: (ev.tier || 1) + 1 }) : cd, G.W / 2 - w / 2, G.H - h + 4, w, h, { time: 0 }); }); if (later) later.n = 0;
+  if (later && !o.dry && G.warmFrames) { const k = G.handK(), as = cards.map((cd) => { const ev = G.evolveTarget(cd); return ev ? Object.assign({}, cd, { tier: (ev.tier || 1) + 1 }) : cd; }), F = (cd, w, h) => G.cardFrames(kind, w, h, [G.cardDef(cd).rarity])[0]; later.fr = as.map((cd) => F(cd, G.HAND_W * k, G.HAND_H * k)); later.as = as; const d = (lay(), { cw, ch });
+    G.warmFrames(cards.map((cd) => F(cd, d.cw, d.ch)).concat(later.fr)); } // (nearly always there already: G.warmPacks)
+  const laterOk = () => { const i = later.as.length - later.length, cd = later.as[i], def = G.UNITS[cd.id]; if (pt > END + 5 || !G.Easel || !G.Easel.on) return true; const a = !def || kind === 'spell' || !def.sprite || G.Easel.face(def.sprite, cd.tier || 1); return G.frameHere(later.fr[i]) && a; };
+  // the soft light of a rarity's colour behind a card that lands: painted once at the screen's own pixels (a shadow that wide, drawn afresh sixty times a second, is dear)
+  const glows = new Map(), glow = (col2) => { const S = G.S || 1, key = `${col2}|${cw}|${ch}|${S}`; let g = glows.get(key); if (!g) { const m = Math.ceil(26 / S), cv = document.createElement('canvas'); cv.width = Math.ceil((cw + m * 2) * S); cv.height = Math.ceil((ch + m * 2) * S); const x = cv.getContext('2d'); x.setTransform(S, 0, 0, S, 0, 0); x.shadowColor = x.fillStyle = col2; x.shadowBlur = 22; x.fillRect(m + 4, m + 4, cw - 8, ch - 8); glows.set(key, (g = { cv, m, w: cv.width / S, h: cv.height / S })); } return g; };
   function pack() { const pk = Math.min(1.4, 1 + Math.max(0, G.H - 360) / 240), pw = 116 * pk, ph = 164 * pk, cy = G.H / 2 - 8; return { pw, ph, cx: G.W / 2, cy, mouth: cy - ph / 2 + Math.max(5, ph * 0.09) }; }
   const spawnMotes = () => { const P = pack(); for (let i = 0; i < 28; i++) motes.push({ x: P.cx + (Math.random() - 0.5) * P.pw * 0.8, y: P.mouth + Math.random() * 4, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 80, life: 0.7 + Math.random() * 0.8, max: 1.5, s: Math.random() < 0.3 ? 2 : 1 }); };
   const finish = () => { if (done) return; done = true; G.handSel = null; (o.after || (() => G.go(G.ShopScene())))(); };
@@ -867,13 +883,14 @@ G.PackScene = (kind, cards, o = {}) => {
     c.restore();
   };
   return {
-    resize: lay,
+    resize: lay, dims: () => (lay(), { cw, ch, bw, bh }),
     mark: () => (done || o.free ? null : { k: 'pack', kind, cards, jumbo: !!o.jumbo, elite: !!o.elite }), // left with a bought pack in hand: it is still there (js/resume.js)
     noQuit: !!o.free, band: () => phase === 'reveal' && !done,
     ready() { // everything this opening shows, painted once while the screen is still black (see making() in the main loop)
       lay(); const P = pack(), at = (f) => (c) => { c.save(); f(c); c.restore(); }, X = P.cx - P.pw / 2, Y = P.cy - P.ph / 2, k = { jumbo: o.jumbo, elite: o.elite, hover: true };
       return [() => backPic(), ...cards.map((cd, i) => (c) => (isR ? relCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, 0) : G.drawCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, { time: 0 }))),
-        (c) => G.drawHandStrip(c, G.time, G.H - 78, { noGems: true }), (c) => { if (G.drawPack) { G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 0, slash: 0 }, k)); G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 1, slash: 1, pop: 0.5, n, left: n, deckW: bw / P.pw }, k)); } }].map(at);
+        (c) => G.drawHandStrip(c, G.time, G.H - 78, { noGems: true }), (c) => { if (G.drawPack) { G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 0, slash: 0 }, k)); G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 1, slash: 1, pop: 0.5, n, left: n, deckW: bw / P.pw }, k)); } },
+        () => { for (const cd of cards) glow(G.RAR[cdef(cd).rarity].color); takeY(0); }, ...Array.from({ length: G.LOGO_STEPS || 0 }, (_, f) => () => G.logoStep(f))].map(at);
     },
     update(dt) {
       pt += dt; if (popS >= 0) popS += dt;
@@ -935,8 +952,7 @@ G.PackScene = (kind, cards, o = {}) => {
         const fx = tx - cw / 2, y = ty - ch / 2, settled = flip >= 1 && u >= 1, rar = G.RAR[cdef(cd).rarity];
         const rp = (pt - t0 - FLY * 0.62 - 0.17) / 0.6; // a soft glow of the card's rarity colour blooms behind it as it lands face-up
         if (rp > 0 && rp < 1) { const k = Math.sin(Math.PI * Math.min(1, rp * 1.6)) * (rp < 0.62 ? 1 : 1 - (rp - 0.62) / 0.38);
-          c.save(); c.globalAlpha = Math.max(0, k) * (rar.idx >= 2 ? 0.9 : 0.55); c.shadowColor = rar.color; c.shadowBlur = 22; c.fillStyle = rar.color;
-          c.fillRect(fx + 4, y + 4, cw - 8, ch - 8); c.restore(); }
+          const g = glow(rar.color); c.save(); c.globalAlpha = Math.max(0, k) * (rar.idx >= 2 ? 0.9 : 0.55); c.imageSmoothingEnabled = true; c.drawImage(g.cv, fx - g.m, y - g.m, g.w, g.h); c.restore(); }
         if (!settled) {
           c.save(); if (inside) clipLip(); c.translate(cx, cy); c.rotate(rot); c.scale(sc * sx, sc * sq);
           if (front && isR) relCard(c, cd, -cw / 2, -ch / 2, cw, ch, t); else if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else drawBack(c, -cw / 2, -ch / 2, cw, ch);
@@ -965,7 +981,7 @@ G.PackScene = (kind, cards, o = {}) => {
         if (!foot && fl0) { const wq = G.W - 242, z = [z0, G.bodyDown(z0)].find((v) => v && G.proseLines(c, fl0, wq, v).length === 1) || G.bodyDown(z0) || z0, m = G.proseLines(c, fl0, wq, z).length; G.flavorText(c, fl0, G.W / 2, m > 1 ? 12 - z * 0.6 : 13, wq, { size: 10, min: z, z, lines: m }); }
       } else if (clear) { G.txt(c, isR ? 'Choose 1 relic' : 'Choose 1 card', G.W / 2, yc, '#e6dcee', G.bodyPx('body', 12), 'center'); if (!G.handSel) G.txt(c, touch ? 'Tap to pick it up · press and hold for details' : 'Click to pick it up · hover or right-click for details', G.W / 2, yc + G.bodyPx('body', 12) * 0.5 + G.bodyPx() * 0.5 + 5, '#b0a8c0', G.bodyPx(), 'center'); }
       const kx = Math.round(G.W / 2 - 50); if (!o.free && clear) { if (foot) G.button(c, 'Skip', kx, skipY, 100, 23, '#7a4a3a', finish, { size: 12 }); else G.button(c, 'Skip', G.W - 88, 3, 84, 22, '#7a4a3a', finish, { size: 12 }); }
-      if (later && phase === 'reveal' && pt > END + 0.3 && !done && ++later.n % 7 === 0) { if (!later.length) later = null; else { c.save(); later.shift()(c); c.restore(); } } // (under the box, which is drawn over it)
+      if (later && phase === 'reveal' && pt > END + 0.3 && !done && ++later.n % 7 === 0) { if (!later.length) later = null; else if (laterOk()) { c.save(); later.shift()(c); c.restore(); } } // (under the box, which is drawn over it)
       // your hand: tap a card to sell it while deciding (making room for the pick); no gems here. Its Sell button always stands right above that card, over Skip where they meet
       const sellAt = (cd) => [Math.min(G.W - 84, Math.max(4, cd._hx + (G._handCW || G.HAND_W) / 2 - 40)), stripY - 38];
       if (done) G.drawHandStrip(c, t, G.H - 78, { onCard: () => {} });

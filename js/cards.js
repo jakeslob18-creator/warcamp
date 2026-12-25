@@ -458,31 +458,40 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   const noteBuilt = (key, a) => { warmList.delete(key); warmList.set(key, a); if (warmList.size > 60) warmList.delete(warmList.keys().next().value);
     if (!warmSave) warmSave = setTimeout(() => { warmSave = 0; try { localStorage.setItem(WARM, JSON.stringify([...warmList.values()])); } catch (e) { /* storage full or off */ } }, 4000); };
   const idle = (fn) => G.quietly(fn, 2500); // (js/core.js: never in a battle; one of them takes longer than a frame)
-  G.prewarmFrames = () => { const first = !warmQ; warmQ = [...starter(), ...[...warmList.values()].reverse(), ...codexFrames()]; if (!first) return; const step = (dl) => {
+  G.prewarmFrames = (now) => { const first = !warmQ; warmQ = now || [...starter(), ...[...warmList.values()].reverse(), ...codexFrames()]; if (!first) return; const step = (dl) => {
       if (!warmQ || !warmQ.length) { warmQ = null; return; }
+      if (G.Easel && G.Easel.on) { const L = warmQ; warmQ = null; G.Easel.frames(L); return; } // (the second painter makes them: js/easel.js)
       if (dl.timeRemaining() > 5 && G.S) { const [r, w, h, kind, gem, plain, pl] = warmQ.shift(); warming = true; try { buildFrame(r, w, h, kind, Object.assign(gem === null ? {} : { gem }, plain ? { plain } : {}, pl ? { plates: pl } : {})); } catch (e) { warmQ = null; } warming = false; }
       idle(step); };
     idle(step); };
   // on the title screen the frames a new run opens with come first: the card back and the common to epic borders, as large as the free pack shows them
-  const starter = () => { try { if (!G.scene || !G.scene.isTitle || !G.packCards) return []; const { cw, ch } = G.packCards(4), pl = layoutOf({ kind: 'unit' }, {}, cw, ch, 1).plates; return [['legendary', cw, ch, 'back', false, true, null], ...['common', 'uncommon', 'rare', 'epic'].map((r) => [r, cw, ch, 'unit', null, false, pl])]; } catch (e) { return []; } };
+  const starter = () => { try { if (!G.scene || !G.scene.isTitle || !G.packCards) return []; const { cw, ch, bw, bh } = G.packDims('unit', 4), pl = layoutOf({ kind: 'unit' }, {}, cw, ch, 1).plates; return [['legendary', bw, bh, 'back', false, true, null], ...['common', 'uncommon', 'rare', 'epic'].map((r) => [r, cw, ch, 'unit', null, false, pl])]; } catch (e) { return []; } };
   const codexFrames = () => { try { const out = []; for (const [w, h] of [[58, 80], [100, 139]]) for (const kind of ['unit', 'spell']) { const pl = layoutOf({ kind }, kind === 'spell' ? Object.values(G.SPELLS)[0] : {}, w, h, 1).plates; for (const r of ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']) out.push([r, w, h, kind, null, false, pl]); } return out; } catch (e) { return []; } }; // (last of all, the borders of the encyclopedia's lists and pages)
   setTimeout(() => G.prewarmFrames(), 1500);
+  // A FRAME MADE ELSEWHERE (js/easel.js): what it is told by ([rarity, w, h, kind, gem, plain, plates]); G.frameHere(a): it is there; G.frameMake(S, style, a): in the other thread, the frame as plain data;
+  // G.frameTake(S, style, a, fr): back on the page, its paths drawn again from their numbers. G.warmFrames(list): these are about to be wanted, before all others
+  const frameArgs = (r, w, h, kind, o) => [r, w, h, kind, o.gem === undefined ? null : o.gem, !!o.plain, o.plates || null], frameOpt = ([, , , , gem, plain, pl]) => Object.assign(gem === null ? {} : { gem }, plain ? { plain } : {}, pl ? { plates: pl } : {}), frameKey = (r, w, h, kind, o) => r + '|' + kind + '|' + w + '|' + h + '|' + (o.gem === undefined ? '' : o.gem) + (o.plain ? 'p' : '') + (o.plates ? '|' + o.plates.y0 + ',' + o.plates.y1 : '');
+  G.frameId = (a) => frameKey(a[0], a[1], a[2], a[3], frameOpt(a)) + '|' + frameK() + G.CARD_FRAME; G.frameHere = (a) => cacheK === frameK() && !!frameCache.get(frameKey(a[0], a[1], a[2], a[3], frameOpt(a)));
+  G.frameMake = (S, style, a) => { G.S = S; G.CARD_FRAME = style; warming = true; const fr = Object.assign({}, buildFrame(a[0], a[1], a[2], a[3], frameOpt(a))); frameCache.clear(); warming = false; delete fr.sil; delete fr.mat; delete fr.holes; return fr; };
+  G.frameTake = (S, style, a, fr) => { if (S !== G.S || style !== G.CARD_FRAME || G.frameHere(a)) return; const K = frameK(); if (K !== cacheK) { if (cacheK) return; cacheK = K; } Object.assign(fr, fr.geo ? G.pixPaths(fr.geo) : framePaths(fr.S)); frameCache.set(frameKey(a[0], a[1], a[2], a[3], frameOpt(a)), fr); builds++; };
+  const framePaths = (S) => { const sil = pathFrom(silPts(S)), holes = [pathFrom(winPts(S))], mat = new Path2D(); if (S.plates) holes.push(insetPath(S)); mat.addPath(sil); holes.forEach((hp) => mat.addPath(hp)); return { sil, holes, mat }; };
+  G.warmFrames = (L) => { L = L.filter((a) => a.velvet || !G.frameHere(a)); if (!L.length) return; if (G.Easel && G.Easel.on) { G.Easel.frames(L, true); return; } if (warmQ) warmQ = L.concat(warmQ); else G.prewarmFrames(L); };
+  // the frames of cards of these rarities at a size, as drawCard asks for them
+  G.cardFrames = (kind, w, h, rars) => { w = Math.round(w); h = Math.round(h); const pl = layoutOf({ kind }, kind === 'spell' ? Object.values(G.SPELLS)[0] : {}, w, h, 1).plates; return rars.map((r) => [r, w, h, kind, null, false, pl]); };
   G.frameStats = () => ({ builds, ms: Math.round(buildMs), cached: frameCache.size });
   function buildFrame(rarity, w, h, kind = 'unit', opt = {}) {
     const K = frameK(); if (K !== cacheK) { const had = cacheK; frameCache.clear(); cacheK = K; if (had) G.prewarmFrames(); }
-    const pl = opt.plates || null;
-    const key = rarity + '|' + kind + '|' + w + '|' + h + '|' + (opt.gem === undefined ? '' : opt.gem) + (opt.plain ? 'p' : '') + (pl ? '|' + pl.y0 + ',' + pl.y1 : '');
+    const pl = opt.plates || null, key = frameKey(rarity, w, h, kind, opt);
     const hit = frameCache.get(key); if (hit) return hit;
     const T0 = performance.now();
-    if (G.CARD_FRAME === 'pixel') { const fr = G.pixFrame(MAT[rarity] ? rarity : 'common', G.RAR[rarity] || XRAR[rarity] || G.RAR.common, w, h, kind, opt, K, frameThick(w)); frameCache.set(key, fr); return fr; } // (pixel borders: js/pixframe.js)
+    if (G.CARD_FRAME === 'pixel') { const fr = G.pixFrame(MAT[rarity] ? rarity : 'common', G.RAR[rarity] || XRAR[rarity] || G.RAR.common, w, h, kind, opt, K, frameThick(w)); frameCache.set(key, fr); buildMs += performance.now() - T0; builds++; if (!warming) noteBuilt(key, frameArgs(rarity, w, h, kind, opt)); return fr; } // (pixel borders: js/pixframe.js)
     const m = MAT[rarity] || MAT.common, lit = LIT[m.name], RR = G.RAR[rarity] || XRAR[rarity] || G.RAR.common, idx = RR.idx, col = opt.gem || RR.color, gemsOn = opt.gem !== false;
     const S = shapeOf(idx, w, h, kind, gemsOn, pl), b = S.b, u = 1 / K;
     const pad = Math.max(PAD, Math.ceil(b * 2.6), S.ext + 2);
     const cv = document.createElement('canvas'); cv.width = Math.ceil((w + pad * 2) * K); cv.height = Math.ceil((h + pad * 2) * K);
     const c = cv.getContext('2d'); c.setTransform(K, 0, 0, K, pad * K, pad * K); c.lineJoin = 'round'; c.lineCap = 'round';
     const Rn = G.Art.rng(idx * 97 + w * 13 + h + (kind === 'spell' ? 7 : kind === 'item' ? 3 : kind === 'back' ? 5 : 0));
-    const sil = pathFrom(silPts(S)), holes = [pathFrom(winPts(S))]; if (pl) holes.push(insetPath(S));
-    const mat = new Path2D(); mat.addPath(sil); holes.forEach((hp) => mat.addPath(hp));
+    const { sil, holes, mat } = framePaths(S);
     const plate = pl ? platePath(S) : null;
     const LV = S.fh0 * 2 * K < 3.2 ? 0 : S.fh0 * 2 * K < 6.5 ? 1 : 2; // how much carving the field can hold
 
@@ -571,7 +580,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     }
     const fr = { cv, b, R: S.rL, gems, pad, K, sil, mat, holes, S, dim: null };
     if (G.FRAME_DEBUG) { const cp = (cv0) => { const d = document.createElement('canvas'); d.width = cv0.width; d.height = cv0.height; d.getContext('2d').drawImage(cv0, 0, 0); return d; }; fr.dbg = { mask: cp(mx.canvas), carve: cp(kx.canvas), alb: cp(ax.canvas), lay: cp(lay), LV }; }
-    frameCache.set(key, fr); buildMs += performance.now() - T0; builds++; if (!warming) noteBuilt(key, [rarity, w, h, kind, opt.gem === undefined ? null : opt.gem, !!opt.plain, pl]); return fr;
+    frameCache.set(key, fr); buildMs += performance.now() - T0; builds++; if (!warming) noteBuilt(key, frameArgs(rarity, w, h, kind, opt)); return fr;
   }
   const dimOf = (fr) => { if (!fr.dim) { const d = document.createElement('canvas'); d.width = fr.cv.width; d.height = fr.cv.height; const x = d.getContext('2d'); x.drawImage(fr.cv, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(10,6,12,0.58)'; x.fillRect(0, 0, d.width, d.height); fr.dim = { cv: d, pad: fr.pad, K: fr.K }; } return fr.dim; };
   // draw a cached frame with its top-left at (x, y): copied 1:1 onto whole device pixels when the context isn't tilted or
