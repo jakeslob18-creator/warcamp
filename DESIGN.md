@@ -1166,6 +1166,9 @@ Freezes in fights: a round of causes removed. Pictures are no longer painted by 
 ## v0.9.111
 Shorter tidying pauses still: a battlefield that has been left gives the pictures of its trees and stones back a few at a time, the coloured copies of a picture (white when hit, darkened when dead) go with the picture, and battle pictures that had to make room are emptied after the battle. Full canvases left for the browser to clear away in one go: 500 to 870 a time before, 100 to 200 now.
 
+## v0.9.112
+Safeguard: every part of the picture of a battle (ground, shadows, each creature, each fallen one, shots, effects, bars, words) is drawn by itself. If one fails, only that one is missing for that moment; before, everything drawn after it was missing too, the cards and buttons included. The list behind the version number on the title screen now also names errors, the graphics chip being taken away by the device, and changes to lighter graphics; errors stand first. After more than half an hour in the background the game makes its pictures anew by itself when you come back (map, shop and title start over in the same place), as the device may have cleared them without a word.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

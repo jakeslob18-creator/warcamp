@@ -37,7 +37,7 @@ G.initScreen = (cv) => {
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* not kept */ } }, robot = typeof navigator !== 'undefined' && navigator.webdriver && !window.WARCAMP_TUNE;
   G.GFX = get('warcamp_gfx') || 'auto'; let auto = robot ? 0 : Math.max(0, Math.min(2, +get('warcamp_gfx_auto') || 0));
   const want = () => (G.GFX === 'full' ? 0 : G.GFX === 'light' ? Math.max(1, auto) : auto);
-  G.setLow = (n) => { if (n === G.LOW) return; G.LOW = n; G.Mem.purge(); fit(true); };
+  G.setLow = (n) => { if (n === G.LOW) return; if (G.note) G.note(n > (G.LOW || 0) ? 'Graphics made lighter (' + n + ')' : 'Graphics back up (' + n + ')'); G.LOW = n; G.Mem.purge(); fit(true); };
   G.setGfx = (v) => { G.GFX = v; set('warcamp_gfx', v); G.setLow(want()); };
   G.LOW = want();
   // the pace, in windows of 90 frames: slow is under 28 frames a second, or under 45 with the game's own work filling the frame. (A phone that saves
@@ -55,7 +55,9 @@ G.initScreen = (cv) => {
     if (!sc || (sc.dbg && !sc.isTitle) || sc.sandbox || /claude\.ai|claudeusercontent|anthropic/.test(location.hostname) || (sc.noQuit === true)) return;
     try { const L = JSON.parse(sessionStorage.getItem('warcamp_lost') || '[]').filter((t) => Date.now() - t < 120000); if (L.length > 1) return; L.push(Date.now()); sessionStorage.setItem('warcamp_lost', JSON.stringify(L));
       const run = !sc.isTitle && RN && RN.s && RN.s.started; if (run) RN.save(); sessionStorage.setItem('warcamp_back', (run ? 'run' : 'title') + (G.overlay && G.overlay.covers ? ' codex' : '')); location.reload(); } catch (e) { /* no place to note it: the kept pictures are let go, that must do */ } };
-  for (const q of [cv, canary]) { q.addEventListener('contextrestored', comeBack); q.addEventListener('contextlost', () => { if (!hope) hope = setTimeout(comeBack, 4000); }); } // (never given back: 4 s later all the same)
+  for (const q of [cv, canary]) { q.addEventListener('contextrestored', () => { if (G.note && q === cv) G.note('Graphics chip given back'); comeBack(); }); q.addEventListener('contextlost', () => { if (G.note && q === cv) G.note('Graphics chip taken away by the device'); if (!hope) hope = setTimeout(comeBack, 4000); }); } // (never given back: 4 s later all the same)
+  // Put aside for a long while (a night in the phone's pocket), the kept pictures may be gone without any word of it: on coming back the game does the same by itself, before anything can flicker
+  let aside = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { aside = Date.now(); return; } const m = aside ? Math.round((Date.now() - aside) / 6e4) : 0; aside = 0; if (m >= 30) { if (G.note) G.note('Back after ' + (m < 120 ? m + ' minutes' : Math.round(m / 60) + ' hours') + ': pictures made anew'); comeBack(); } });
   G.cameBack = () => { let w = null; try { w = sessionStorage.getItem('warcamp_back'); sessionStorage.removeItem('warcamp_back'); } catch (e) { /* no matter */ } if (!w) return; if (/run/.test(w) && G.Run.load()) G.resume(); if (/codex/.test(w)) G.Menu.codex(); }; // (called once the title stands: js/ui.js G.boot)
   window.addEventListener('resize', () => fit()); window.addEventListener('orientationchange', () => setTimeout(() => fit(true), 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => fit());

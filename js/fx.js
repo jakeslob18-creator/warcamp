@@ -1077,13 +1077,18 @@ function barFrame(ctx, u, x, y, w, h, boss) { // a one-pixel band round the bar 
 G.skullFor = (kind) => kind === 'boss' ? 'boss' : kind === 'elite' || kind === 'tame' ? 'mini' : 'none';
 const skullOf = (u) => !u.card.boss || u.team === 0 ? null : u.card.skull ? (u.card.skull === 'none' ? null : u.card.skull) : 'boss'; // (unmarked: a final boss's second form, the sandbox)
 const PX = { a: 1, d: 1, e: 0, f: 0 }; // how the field lies on the screen while a battle is drawn: scale and offset
+// One thing on the field that can't be drawn must not take the others with it, nor the screen's own things that are drawn after the field: what fails is left out, the canvas is brought back to
+// where it was (each part of the picture is drawn in a state of its own, known by a mark that nothing else sets), and it is noted down (G.fault, js/slowlog.js).  sure: one part; sureAll: each of a list by itself
+{ let lv = 0; const back = (c, m0) => { for (let i = 0; i < 90 && c.miterLimit !== m0; i++) c.restore(); };
+  G.sure = (c, f, who) => { const m0 = c.miterLimit; c.save(); c.miterLimit = 11 + ++lv; try { f(); } catch (e) { G.fault(e, who); } lv--; back(c, m0); };
+  G.sureAll = (c, L, f, who) => { const m0 = c.miterLimit, m = 11 + ++lv; c.save(); c.miterLimit = m; for (const o of L) try { f(o); } catch (e) { G.fault(e, o.who || who); back(c, m0); c.save(); c.miterLimit = m; } lv--; back(c, m0); }; }
 G.drawBattle = (ctx, B, time, opts = {}) => {
   { const m = ctx.getTransform(), a = m.a || 1, d = m.d || 1; PX.a = a; PX.d = d; PX.e = m.e; PX.f = m.f; } // (units glide by the screen's own pixels, not by the field's: drawUnit)
   const T = B.T; B.iconHits = []; // where each overhead icon was drawn this frame (world space), for hover / hold
   ctx.save();
   if (B.shake > 0) { const sx = Math.round((Math.random() - 0.5) * B.shake), sy = Math.round((Math.random() - 0.5) * B.shake); ctx.translate(sx, sy); }
   G.Kept.begin(ctx);
-  T.drawGround(ctx, time);
+  G.sure(ctx, () => { T.drawGround(ctx, time);
   // decals
   for (const d of B.decals) {
     if (d.k === 'chunk') { ctx.fillStyle = d.c; ctx.fillRect(d.x | 0, d.y | 0, d.w, d.h); }
@@ -1098,7 +1103,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (im) { ctx.save(); ctx.translate(Math.round(it.x), Math.round(it.y - 1)); if ((it.x * 7 | 0) % 2) ctx.scale(-1, 1); ctx.rotate(-im.axis + 0.12); ctx.drawImage(im.c, -Math.round(im.cx), -Math.round(im.cy)); ctx.restore(); }
     else { ctx.strokeStyle = '#c8ccd4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(it.x - 3, it.y); ctx.lineTo(it.x + 3, it.y - 1); ctx.stroke(); }
     if (age < 1.2 && (time * 4 | 0) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(it.x | 0, (it.y - 3) | 0, 1, 1); } ctx.globalAlpha = 1; }
-  // team rings + flyer shadows
+  }, 'ground'); G.sure(ctx, () => { // team rings + flyer shadows
   for (const u of B.units) if (u.alive) {
     if (u.gone === 'burrow') { // moving dirt mound
       if (u.def.holeFight) { // the wurm's bulge: a heaving hump of earth at the head of its tunnel, clods tumbling off it
@@ -1119,14 +1124,14 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.invis > 0 && u.team === 1) continue;
     if (G.CBC) G.CBC.ring(ctx, u, hx); else G.Kept.oval(ctx, u.x + hx, u.y, u.rad + 1.5, u.rad * 0.45 + 1, u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)', 1, 1);
     if (u.elder) G.elderRing(ctx, u, time);
-  }
+  } }, 'shadows'); G.sure(ctx, () => {
   // y-sorted world
   const list = T.drawables(time);
   if (B.beams) for (const b of B.beams) if (b.ge && G.StalkEyes.away(b.ge)) list.push({ y: b.ge.y - 0.2, draw: (c) => G.StalkEyes.beam(c, b) }); // (the Watcher's great eye looks away from you: its ray starts behind it)
-  for (const u of B.units) if (u.alive && !u.gone) list.push({ y: u.y, draw: (c) => drawUnit(c, u, time) }); // whoever stands (or flies over ground) lower on the field is in front, always
+  for (const u of B.units) if (u.alive && !u.gone) list.push({ y: u.y, who: u.def.id, draw: (c) => drawUnit(c, u, time) }); // whoever stands (or flies over ground) lower on the field is in front, always
   for (const u of B.units) if (u.alive && !u.gone && u.def.holeFight && G.WurmFx) list.push({ y: u.y + 0.5, draw: (c) => G.WurmFx.hole(c, u.x, u.y, 'front', T.dirtCol ? T.dirtCol() : [110, 80, 55]) }); // the burrow's near lip, over the wurm's base
   if (B.dying && G.WurmFx) for (const d of B.dying) if (d.hole) { G.WurmFx.hole(ctx, d.x, d.y, 'back', d.hole); list.push({ y: d.y + 0.5, draw: (c) => G.WurmFx.hole(c, d.x, d.y, 'front', d.hole) }); } // a dying wurm keeps its burrow
-  if (B.dying) for (const d of B.dying) list.push({ y: d.y - 0.5, draw: (c) => drawDying(c, d) });
+  if (B.dying) for (const d of B.dying) list.push({ y: d.y - 0.5, who: 'fallen', draw: (c) => drawDying(c, d) });
   if (B.sortFx && B.sortFx.length) { B.sortFx = B.sortFx.filter((o) => !(o.done && o.done(B.time))); for (const o of B.sortFx) list.push({ y: o.y, draw: (c) => o.draw(c, B.time, time) }); } // standing effects sorted into the field (the wurm's dive)
   ropeSlices(list); // chains and whips in the air: each stretch in its own depth, behind whoever stands in front of it
   if (T.occluders) { // trees / props with something standing behind them are drawn again in depth order (see T.occluders)
@@ -1135,7 +1140,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (B.dying) for (const d of B.dying) act.push({ x0: d.x - 16, x1: d.x + 16, y0: d.y - 30, y1: d.y + 2, y: d.y - 0.5 });
     if (B.critters && B.critters.list) for (const c of B.critters.list) if (!c.dead && !c.gone) { const up = c.alt || 0; act.push({ x0: c.x - 6, x1: c.x + 6, y0: c.y - up - 10, y1: c.y - up + 1, y: c.y - 0.3 }); }
     for (const o of T.occluders(time, act)) list.push(o); }
-  list.sort((a, b) => a.y - b.y).forEach((o) => o.draw(ctx));
+  G.sureAll(ctx, list.sort((a, b) => a.y - b.y), (o) => o.draw(ctx), 'field'); }, 'field'); G.sure(ctx, () => {
   if (B.airFx && B.airFx.length) B.airFx = B.airFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell light: pillars, beams, storms over the field
   // projectiles
   for (const p of B.proj) {
@@ -1175,7 +1180,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     }
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p.x - 1, p.y, 3, 1);
   }
-  // particles
+  }, 'shots'); G.sure(ctx, () => { // particles
   for (const p of B.parts) {
     if (p.gh) continue; if (p.fade) ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
     if (p.k === 'shard') { G.drawShard(ctx, p); continue; }
@@ -1190,7 +1195,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     ctx.globalAlpha = k; ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, b.w * 0.35); ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.globalAlpha = 1; }
   for (const b of B.bolts) { if (b.hid && B.time < b.hid) continue; /* (another way of drawing it: a thrown bolt, js/eight/beasts.js G.StormThrow) */ if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) b.pts[0] = [q.x, q.y - q.z]; } for (const [w, c] of [[3, b.col || '#6a8aff'], [1, '#fff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); b.pts.forEach(([x, y], i) => { const jx = i && i < b.pts.length - 1 ? (Math.random() - 0.5) * 6 : 0; i ? ctx.lineTo(x + jx, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
-  // bars
+  }, 'effects'); G.sure(ctx, () => { // bars
   // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
   // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
   for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
@@ -1215,8 +1220,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       row.forEach(([k, pol], i) => { ctx.drawImage(G.statusIcon(k, pol), sx + i * 10, iy); B.iconHits.push({ x: sx + i * 10, y: iy, k, pol, u }); });
     }
   }
-  ctx.textAlign = 'center';
-  for (const t of B.texts) { ctx.globalAlpha = Math.min(1, t.t * 3); G.txt(ctx, t.s, t.x, t.y, t.c, 7 * t.sz, 'center'); ctx.globalAlpha = 1; }
+  }, 'bars'); G.sure(ctx, () => { ctx.textAlign = 'center';
+  for (const t of B.texts) { ctx.globalAlpha = Math.min(1, t.t * 3); G.txt(ctx, t.s, t.x, t.y, t.c, 7 * t.sz, 'center'); ctx.globalAlpha = 1; } }, 'words');
   ctx.restore();
 
   function drawDying(c, d) {
