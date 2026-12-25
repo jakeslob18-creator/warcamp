@@ -15,7 +15,7 @@
 
   // ---------- the two goblins, sans clothing (enemy only, hidden from the codex) ----------
   const U0 = G.UNITS.goblin_stabbers, GOB = G._GOB;
-  const bare = (id, name, sprite) => { G.UNITS[id] = Object.assign({}, U0, { id, name, count: 1, sprite, hidden: true, enemyOnly: true, noCodex: true }); };
+  const bare = (id, name, sprite) => { G.UNITS[id] = Object.assign({}, U0, { id, name, count: 1, sprite, hidden: true, enemyOnly: true, noCodex: true, veil: 1 }); }; // (veil: the blurred box stays on its hips when it falls, too: js/ragdoll.js)
   bare('goblin_bare', 'Startled Goblin', 'goblin_bare'); bare('goblin_bare_f', 'Flustered Goblin', 'goblin_bare_f');
   if (GOB && G.Art && G.Art.register) {
     const { SPECS, humanoidGen } = GOB;

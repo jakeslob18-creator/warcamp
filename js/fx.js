@@ -67,7 +67,7 @@ G.FX = function (B, R1) {
         const rf = rb === 'wurm' ? S.walk[0] : (G.Ragdoll.pick && G.Ragdoll.pick(S, body, u)) || S.walk[0], dir = src ? (Math.sign(u.x - src.x) || -u.face) : -u.face, air = u.alt + u.z > 6;
         rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat0, 3, G.bloodOf(u.def)), body: rb, mat: mat0, x: u.x, y: u.y, face: u.face, alt: air ? u.alt + u.z : 0,
           kd: dir * u.face, explode: power, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big: u.big || u.rad > 17 });
-        if (rag) rag.stain = G.stainOf(u.def);
+        if (rag) { rag.stain = G.stainOf(u.def); rag.veil = u.def.veil; }
         if (rag) (B.dying || (B.dying = [])).push({ u, rag, x: u.x, y: u.y, face: u.face, body, mat: mat0, def: u.def, age: 0.1, alt: 0, rad: u.rad });
       }
       if (u.def.holeFight && G.WurmFx) { const hc = T.dirtCol ? T.dirtCol() : [110, 80, 55]; B.decals.push({ k: 'hole', part: 'back', x: u.x, y: u.y, col: hc }, { k: 'hole', part: 'front', x: u.x, y: u.y, col: hc }); } // its burrow stays
@@ -101,7 +101,7 @@ G.FX = function (B, R1) {
         d.rag = G.Ragdoll.make({ f: rf, src: G.woundOf(rf.c, mat, 3, G.bloodOf(u.def)), body: rb, mat, x: u.x, y: u.y, face: u.face, alt: air && rb !== 'wurm' ? u.alt + u.z : 0,
           kd: dir * u.face, over: how.over || 0, heavy: !!how.heavy, ranged: !!how.ranged, mvx: u.mvx || 0, wl: 4, wr: (T.W || 640) - 4, walls: T.solidsAt ? T.solidsAt(u.y) : null, big });
       }
-      if (d.rag) d.rag.stain = G.stainOf(u.def);
+      if (d.rag) { d.rag.stain = G.stainOf(u.def); d.rag.veil = u.def.veil; }
       if (d.rag && u.stuckW && G.Ragdoll.stick(d.rag, u)) u.stuckW = null; // the weapons in it stay in the corpse
       if (d.rag) u._rag = d.rag; d.stain = G.stainOf(u.def);
       (B.dying || (B.dying = [])).push(d);

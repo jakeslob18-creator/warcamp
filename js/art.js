@@ -879,7 +879,7 @@ G.Art = (() => {
         P.e(13.1, 6.1, 1.3, 1.4, O);
         for (const [x, y, r] of [[7.3, 8.4, 1.1], [8.5, 7.2, 1.4], [9.8, 5.9, 1.7], [11, 4.6, 1.9], [11.8, 3.8, 1.6]]) P.e(x, y, r, r, M);
         P.l(7.7, 7.9, 10.6, 5.0, 0.9, L); P.px(11, 2, L);
-        for (const [x, y] of [[13, 4], [9, 5], [9, 7]]) { P.px(x, y, '#eef0f4'); P.px(x + 1, y + 1, '#4e4e58'); }
+        for (const [x, y] of [[13, 4], [10, 3], [9, 7]]) { P.px(x, y, '#eef0f4'); P.px(x + 1, y + 1, '#4e4e58'); }
         break; }
       case 'shop': { // merchants: a travelling peddler's wagon, side on. A striped canopy with a gold finial and trim, a painted body with a gilt crest, a lantern on its corner, gilt wheels and a hitch pole
         const K = { r: '#8a1c26', R: '#d23444', C: '#f8ecc8', G: '#d9a02c', Y: '#ffe07a', k: '#3a2012', W: '#2f8a80', w: '#1f625e', P: '#a860e0', L: '#8a5a22', H: '#8a5a2e' };

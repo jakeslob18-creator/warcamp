@@ -170,9 +170,8 @@
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + Math.PI / 8; rivet(...p(27 + Math.cos(a) * 21.6, MIDY + Math.sin(a) * 26)); }
   }
   function rogueG(p) { // a sickle: the blade comes round from its point, the hand holds the bar
-    bow(...p(27, MIDY), 21, 25.5, 0.62, Math.PI * 2 - 0.5, 11.5, { n: 2.4, tip1: 13 });
-    beam(...p(46.5, YB - 8), ...p(46.5, MIDY + 1), 11, FO({ seed: 31 }));
-    const g = beam(...p(26, MIDY + 5), ...p(52, MIDY + 5), 8, { shade: leather, seed: 32 }); band(g, 3, 'iron', 4); band(g, g.len - 3, 'iron', 4);
+    bow(...p(27, MIDY), 21, 25.5, 0.17, Math.PI * 2 - 0.5, 11.5, { n: 2.4, tip1: 13 }); // (one curve from the point right round and up into the handle: no upright block under it. User, 25 Dec)
+    const g = beam(...p(26, MIDY + 5), ...p(54.4, MIDY + 5), 8, { shade: leather, seed: 32 }); band(g, 3, 'iron', 4); band(g, g.len - 3, 'iron', 4);
   }
   function rogueU(p) { // a horseshoe
     beam(...p(9, YT), ...p(9, YB - 24), 11.5, FO()); beam(...p(43, YT), ...p(43, YB - 24), 11.5, FO());

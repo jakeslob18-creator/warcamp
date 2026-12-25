@@ -1280,8 +1280,15 @@ G.Ragdoll = (() => {
         put(a, qx - (j.rax * cb - j.raz * sb), qz - (j.rax * sb + j.raz * cb), A[b], qx - x0, -qz - y0, j.fr); }
       put(k, DX[k], DZ[k], A[k]); }
   }
+  // the box of blur on the hips of the two from the bush goes down with them and lies on the body (R.veil: js/fx.js, from the unit's def): it sits on the trunk at the pelvis, a little toward the knees
+  const VEIL = ['#3f632b', '#507736', '#648e43', '#79a452', '#8eb964', '#a2cb79'].map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+  function veilOn(R, x0, y0, w, h) { const J = R.f.joints, PT = R.rig.parts, S = SC.width; if (!J || !J.pelvis) return; const [DX, DZ] = drawPos(R), put = (k, p) => { const c = Math.cos(R.A[k]), s = Math.sin(R.A[k]), a = p[0] - PT[k].cx, b = -p[1] - PT[k].cz; return [DX[k] + a * c - b * s, -(DZ[k] + a * s + b * c)]; };
+    const t = PT.findIndex((p) => p.n && p.role === 'torso'); if (t < 0) return; const L = J.ftF ? Math.max(3, J.ftF[1] - J.pelvis[1]) : 6, p = put(t, J.pelvis), q = put(t, [J.pelvis[0], J.pelvis[1] + L * 0.2]), hw = J.tw + 1.4, hh = Math.max(1.6, L * 0.27), cx = q[0] * 0.8 + p[0] * 0.2 - x0, cy = q[1] * 0.8 + p[1] * 0.2 - y0, xa = Math.round(cx - hw), xb = Math.round(cx + hw), ya = Math.round(cy - hh), yb = Math.round(cy + hh);
+    for (let y = Math.max(0, ya); y <= yb && y < h; y++) for (let x = Math.max(0, xa); x <= xb && x < w; x++) { const X = Math.abs(x - cx) / hw, b = (y - ya) / Math.max(1, yb - ya), rim = Math.min(x - xa, xb - x, y - ya, yb - y), v = Math.max(0, Math.min(5, Math.round(4.3 - 1.7 * X * X - 1.5 * b * b))), c = VEIL[v], i = y * S + x, o = SD[i], a = rim < 1 ? 0.7 : 1; SD[i] = o ? mixT(o, [c[0], c[1], c[2], a]) | 0xff000000 : (Math.round(a * 255) << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0; }
+    for (let y = Math.max(0, ya); y <= yb && y < h; y++) { if (xa < RA[y]) RA[y] = Math.max(0, xa); if (xb > RB[y]) RB[y] = Math.min(w - 1, xb); } }
   function compose(R, o, keep) {
     const b = boxOf(R); drawStuck(null, R, 0, b);
+    if (R.veil) { b[0] -= 3; b[1] -= 3; b[2] += 3; b[3] += 3; }
     const x0 = Math.floor(b[0]) - 4, y0 = Math.floor(b[1]) - 4, w = Math.ceil(b[2]) - x0 + 5, h = Math.ceil(b[3]) - y0 + 5;
     if (!(w > 0 && h > 0) || w > 2000 || h > 2000) return null;
     if (!SC || SC.width < w || SC.height < h) { SC = new ImageData(Math.max(SC ? SC.width : 0, Math.ceil(w / 64) * 64), Math.max(SC ? SC.height : 0, Math.ceil(h / 64) * 64)); SD = new Uint32Array(SC.data.buffer); RA = new Int32Array(SC.height); RB = new Int32Array(SC.height); }
@@ -1289,6 +1296,7 @@ G.Ragdoll = (() => {
     // the line round the outside, whole again: where a turned part's edge lost a pixel of it, or a bent joint shows skin that lay inside
     if (R.rig.whole) { for (let y = 1; y < h - 1; y++) { let a = Math.min(RA[y], RA[y - 1], RA[y + 1]) - 1, e = Math.max(RB[y], RB[y - 1], RB[y + 1]) + 1; if (e < 0) continue; if (a < 1) a = 1; if (e > w - 2) e = w - 2; for (let x = a, i = y * S + a; x <= e; x++, i++) { if (SD[i]) continue; const l = SD[i - 1], r = SD[i + 1], u = SD[i - S], d = SD[i + S]; if ((l && l !== INK && lumOf(l) > 52) || (r && lumOf(r) > 52) || (u && u !== INK && lumOf(u) > 52) || (d && lumOf(d) > 52)) SD[i] = INK; } } }
     for (const [k, r, g, bl] of [[o && o.darken || 0, ...(R.mat === 'flesh' ? [40, 6, 6] : [10, 8, 12])], [o && o.white || 0, 255, 255, 255]]) if (k > 0) for (let y = 0; y < h; y++) for (let x = Math.max(0, RA[y] - 1), i = y * S + x, e = Math.min(w - 1, RB[y] + 1); x <= e; x++, i++) { const c = SD[i]; if (c) SD[i] = mixT(c, [r, g, bl, k]); }
+    if (R.veil) veilOn(R, x0, y0, w, h);
     let cv = keep ? null : R._oc;
     if (!cv || cv.width < w || cv.height < h) { if (keep) { cv = document.createElement('canvas'); cv.width = w; cv.height = h; } else { const o = R._oc; cv = R._oc = G.Art.spare.take(Math.max(w, o ? o.width : 0), Math.max(h, o ? o.height : 0))[0]; if (o) G.Art.spare.give(o); } } // (a used one)
     const g = cv.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;

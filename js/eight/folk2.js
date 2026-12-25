@@ -504,11 +504,11 @@
   // the startled ones: caught without their clothes, shivering. A blurred box floats over them, below the waist and nowhere else: laid over the finished
   // picture, outline and all, a bit wider than the hips; what it hides is smeared to soft greens, and its rim lets the ground through
   const BLUR = ['#3f632b', '#507736', '#648e43', '#79a452', '#8eb964', '#a2cb79'];
-  const blurBox = (G, px) => { const { xh, yh, wt, u, sd } = G, hw = wt + 2.4, x0 = R(xh - hw), x1 = R(xh + hw), y0 = R(yh - 0.85 * u), y1 = R(yh + 2.3 * u);
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = Math.abs(x - xh), b = (y - y0) / (y1 - y0), rim = Math.min(x - x0, x1 - x, y - y0, y1 - y), v = 4.5 - 2.6 * Math.exp(-(((X - wt - 0.4) / 1.5) ** 2)) - (sd ? 0 : 1.7 * Math.exp(-((X / 1.5) ** 2)) * (0.35 + 0.65 * b)) - (x - xh) / wt * 0.6 - 1.5 * b * b;
+  const blurBox = (G, px) => { const { xh, yh, wt, u } = G, hw = wt + 1.5, x0 = R(xh - hw), x1 = R(xh + hw), y0 = R(yh - 0.7 * u), y1 = R(yh + 1.35 * u); // (no lower than the thighs: the legs stride below it as any goblin's do. User, 25 Dec)
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = Math.abs(x - xh), b = (y - y0) / (y1 - y0), rim = Math.min(x - x0, x1 - x, y - y0, y1 - y), v = 4.5 - 2.6 * Math.exp(-(((X - wt - 0.4) / 1.5) ** 2)) - (x - xh) / wt * 0.6 - 1.5 * b * b;
       px(x, y, BLUR[clamp(R(v), 0, 5)], 1, 1, rim < 1 ? 0.62 : X > wt + 1 ? 0.85 : 1, 1); } };
   const BARE = (o) => GOB(Object.assign({ m: { H: 18, headK: 1.38, legK: 0.82, build: 0.88, lean: 0.5, seed: 21 }, sleek: false, skin: '#72b03c', kind: () => 'stab', carry: () => 'dagger', weapon: () => 'shank',
-    habit(M, t) { const c = pulse(t, 0.1, 0.16, 0.42, 0.48) + pulse(t, 0.6, 0.66, 0.86, 0.92); M.lean = 0.16 * c * shiver(t); M.up = -0.2 * c; M.hx = 0.2 * c * shiver(t); M.look = pulse(t, 0.46, 0.5, 0.56, 0.6) - pulse(t, 0.9, 0.93, 0.95, 0.99); M.foot = pulse(t, 0.44, 0.48, 0.5, 0.54) - pulse(t, 0.88, 0.92, 0.94, 0.98); M.earR = M.earL = -0.9 * c; },
+    habit(M, t) { const c = pulse(t, 0.06, 0.18, 0.4, 0.52) + pulse(t, 0.56, 0.68, 0.84, 0.96); M.lean = 0.13 * c * sway(t, 5); M.up = -0.2 * c; M.hx = 0.16 * c * sway(t, 5, 0.9); /* (a shudder that swings, not one that flips between two poses) */ M.look = pulse(t, 0.46, 0.5, 0.56, 0.6) - pulse(t, 0.9, 0.93, 0.95, 0.99); M.foot = pulse(t, 0.44, 0.48, 0.5, 0.54) - pulse(t, 0.88, 0.92, 0.94, 0.98); M.earR = M.earL = -0.9 * c; },
     torso() {}, veil: true, glows: blurBox }, o));
   reg('goblin_bare', BARE({})); reg('goblin_bare_f', BARE({ f: 1, earring: () => true, hat(G, add) { const { P, hd, hr: r, u, n } = G, x = hd.x + (n === 'se' ? -0.1 : n === 'ne' ? -0.25 : 0) * r, c = fur('#33461f'), w = G.swy(0.15) * 0.3; add(() => { P.m(x + w, hd.y - r * 1.12, 1.6 * u, 1.25 * u, 0, c); P.px(x - 1 + w, hd.y - r * 1.35, '#54693a'); if (!G.front) P.b(x, hd.y - r * 0.6, 1.9 * u, 1.3 * u, c); }); } }));
 

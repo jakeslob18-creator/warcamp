@@ -1175,6 +1175,9 @@ New: FACETAKER (Aberrations, legendary, Shapeshifter): becomes a grey clay copy 
 ## v0.9.114
 A new legendary beast: the Basilisk, a giant serpent whose gaze turns whole ranks to stone; it can be tamed in its lair. Every kind of legendary beast is now equally likely to be found, all dragons together counting as one kind. Bosses build their teams around species bonuses and have every level of them, the third too; the final bosses and their courts as well (their second forms were set anew to match). Only the deserter on the road can still betray you, now 1 time in 5, and better recruits wait there in later worlds. The Balor's lightning sword is reforged. Calmer epic borders on pixel cards.
 
+## v0.9.115
+Elementals are one piece of their element: the fire elemental's head is a flame of its own fire with a face burnt into it, water, air and ice run through from head to foot, earth and lava show cracks and glowing seams instead of black lines between their parts. The two goblins from the bush walk as smoothly as any other, and their blurred box goes with them, in the fall and on the ground too. The G of the title is one smooth sickle. The club of the battle nodes has its studs spread evenly.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
