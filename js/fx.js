@@ -23,8 +23,8 @@ G.FX = function (B, R1) {
     // sparks and shards and leak oil; stone and bone chip; ice shatters and drips; magma spits embers; a mimic splinters and
     // spills coins; spirits only shed motes. Wet drops stain the ground in their own colour where they land
     blood(x, y, z, n, dir, u) {
-      const def = u && u.def, mat = def ? G.matOf(def) : 'flesh', bc = def ? G.bloodOf(def) : G.BLOODC.flesh, st = def ? G.stainOf(def) : 'red';
-      const pal = u && u.spr && u.def && u.def.sprite ? palette(u) : null, own = () => (pal && R() < 0.55 ? pal[(R() * pal.length) | 0] : bc[(R() * 3) | 0]);
+      const def = u && u.def, sto = !!(u && u.status && u.status.stone > 0), mat = sto ? 'stone' : def ? G.matOf(def) : 'flesh', bc = sto ? ['#6f6c66', '#8f8b82', '#b4afa4'] : def ? G.bloodOf(def) : G.BLOODC.flesh, st = sto ? null : def ? G.stainOf(def) : 'red'; // (sto: turned to stone, js/units/basilisk.js)
+      const pal = !sto && u && u.spr && u.def && u.def.sprite ? palette(u) : null, own = () => (pal && R() < 0.55 ? pal[(R() * pal.length) | 0] : bc[(R() * 3) | 0]);
       const drop = (c, sz, stain) => add({ k: 'b', x, y, z, vx: (R() - 0.5) * 50 + dir * R() * 50, vy: (R() - 0.5) * 24, vz: 30 + R() * 70, life: 2, c, s: sz || (R() < 0.2 ? 2 : 1), g: 320, dry: !stain, st: stain });
       const chip = (c, w, h, sp) => add({ k: 'gib', x, y, z, vx: ((R() - 0.5) * 60 + dir * R() * 55) * (sp || 1), vy: (R() - 0.5) * 26, vz: (40 + R() * 70) * (sp || 1), life: 2.5, c, w: w || 1, h: h || 1, g: 360, bounce: 1, dry: true, small: 1 });
       const spark = (c, k) => add({ k: 'p', x, y, z, vx: ((R() - 0.5) * 120 + dir * R() * 70) * (k || 1), vy: (R() - 0.5) * 40, vz: (20 + R() * 90) * (k || 1), life: 0.12 + R() * 0.22, c, s: 1, g: 300, fade: 1 });
@@ -261,6 +261,16 @@ G.whiteOf = (() => { const m = new G.OnMap(true); return (c) => { if (m.has(c)) 
 // a picture in the colours of wet clay: what a Facetaker makes of whomever it copies (js/units/facetaker.js). Once for each picture, and gone with it
 G.clayOf = (() => { const m = new G.OnMap(true), R = [[18, 15, 22], [58, 52, 58], [104, 96, 98], [150, 142, 138], [196, 188, 180], [236, 230, 222]], L = new Uint32Array(256); for (let i = 0; i < 256; i++) { const q = Math.pow(i / 255, 0.86) * 5, a = Math.min(4, q | 0), t = q - a, z = (k) => Math.round(R[a][k] + (R[a + 1][k] - R[a][k]) * t); L[i] = z(0) | (z(1) << 8) | (z(2) << 16); }
   return (c) => { if (!c || !c.getContext) return c; let w = m.get(c); if (w) return w; const W = c.width, H = c.height, im = c.getContext('2d').getImageData(0, 0, W, H), D = new Uint32Array(im.data.buffer); for (let i = 0; i < D.length; i++) { const v = D[i]; if (v >>> 24) D[i] = ((v & 0xff000000) | L[((v & 255) * 77 + ((v >>> 8) & 255) * 150 + ((v >>> 16) & 255) * 29) >> 8]) >>> 0; } const [n, g] = G.Art.canvas(W, H); g.putImageData(im, 0, 0); m.set(c, n); return n; }; })();
+// a picture turned to stone (js/units/basilisk.js). st: 'a0' 'a1' 'a2' the stone creeping up it from the ground; 0 stone, 1 cracked, 2 about to break. Each made once a picture
+G.stoneOf = (() => { const M = {}, R = [[24, 23, 24], [62, 60, 58], [98, 95, 90], [136, 132, 124], [174, 170, 160], [214, 210, 200]], L = []; for (let i = 0; i < 256; i++) { const q = Math.pow(i / 255, 0.8) * 5, a = Math.min(4, q | 0), t = q - a; L.push([0, 1, 2].map((k) => R[a][k] + (R[a + 1][k] - R[a][k]) * t)); }
+  const hs = (a, b, c) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  return (c, st) => { if (!c || !c.getContext) return c; const m = M[st] || (M[st] = new G.OnMap(true)); let w = m.get(c); if (w) return w; const W = c.width, H = c.height, im = c.getContext('2d').getImageData(0, 0, W, H), D = new Uint32Array(im.data.buffer), S = D.slice(), cr = st === 1 ? 0.34 : st === 2 ? 0.8 : 0, up = typeof st === 'string' ? [0.28, 0.58, 0.86][+st[1]] : 2, Q = 8;
+    let y0 = H, y1 = 0; if (up < 1) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (S[y * W + x] >>> 24) { if (y < y0) y0 = y; y1 = y; break; }
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { const v = S[i]; if (!(v >>> 24)) continue; if (up < 1) { const e = (y1 - y) / Math.max(1, y1 - y0) - up - (hs(x >> 1, 3, 1) - 0.5) * 0.12; if (e > 0) { if (e < 0.05) D[i] = ((v & 0xff000000) | (0x8a << 16) | (0xe8 << 8) | 0xf4) >>> 0; continue; } }
+      const l = L[((v & 255) * 77 + ((v >>> 8) & 255) * 150 + ((v >>> 16) & 255) * 29) >> 8], n = hs(x >> 1, y >> 1, 7); let k = n > 0.86 ? 1.13 : n < 0.13 ? 0.84 : 1; // (grain, two pixels wide)
+      if (cr) { let f1 = 99, f2 = 99, i1 = 0, i2 = 0; const gx = Math.floor(x / Q), gy = Math.floor(y / Q); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = gx + a, Y = gy + b, dx = x / Q - X - hs(X, Y, 1), dy = y / Q - Y - hs(X, Y, 2), d = dx * dx + dy * dy, id = X * 131 + Y; if (d < f1) { f2 = f1; i2 = i1; f1 = d; i1 = id; } else if (d < f2) { f2 = d; i2 = id; } } const e = Math.sqrt(f2) - Math.sqrt(f1); if (hs(Math.min(i1, i2), Math.max(i1, i2), 5) < cr) { if (e < 0.13) k = 0.3; else if (e < 0.26) k *= 1.2; } }
+      const z = (q) => { const o = l[q] * k; return o > 255 ? 255 : o | 0; }; D[i] = ((v & 0xff000000) | z(0) | (z(1) << 8) | (z(2) << 16)) >>> 0; }
+    const [n, g] = G.Art.canvas(W, H); g.putImageData(im, 0, 0); m.set(c, n); return n; }; })();
 G.corpseOf = (() => { const m = new Map(); return (spr) => { if (m.has(spr)) return m.get(spr); const f = spr.walk[0], c = f.c; const [w, g] = G.Art.canvas(c.height, c.width);
   g.translate(c.height, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(60,0,0,0.38)'; g.fillRect(0, 0, w.width, w.height);
   const o = { c: w, ax: c.height - f.ay, ay: f.ax }; m.set(spr, o);
@@ -953,6 +963,7 @@ const ICON_GLYPH = {
   poison: ['...l...', '..lll..', '.lllll.', '.lCGll.', 'lGGGGGl', '.GGGGG.', '..GGG..'],
   snow: ['...c...', '.c.c.c.', '..ccc..', 'cccCccc', '..ccc..', '.c.c.c.', '...c...'],
   ice: ['ccccccc', 'cCCcccc', 'cCccctc', 'cccccct', 'ccctcct', 'ctccctt', 'ccccccc'],
+  stone: ['..sss..', '.sSSsz.', '.SkSkz.', '.sSssz.', '..szz..', '.sSSsz.', 'sSsszzz'], // a grey bust
   bolt: ['....y..', '...yy..', '..yy...', '.yyyyy.', '...yy..', '..yy...', '..y....'],
   acid: ['..a....', '.aaa.a.', '.aaa...', 'aaaaa..', 'aaaaa.a', '.aaa...', '.......'],
   stun: ['.y...y.', 'yYy.yYy', '.y...y.', '...y...', '..yYy..', '...y...', '.......'],
@@ -961,7 +972,7 @@ const ICON_GLYPH = {
   bleed: ['...r...', '..rRr..', '..rrr..', '.rRrrr.', '.rrrrr.', '.rrrrr.', '..rrr..'],
   aura: ['B......', 'BGGGGG.', 'BGlllG.', 'BGGGGG.', 'BGGG...', 'B......', 'B......'], // a little banner: a Support ally's aura
 };
-ICON_COL.q = '#fff6b0';
+ICON_COL.q = '#fff6b0'; if (!ICON_COL.z) ICON_COL.z = '#5e6678';
 const iconCache = new Map(); G._clearStatusIcons = () => iconCache.clear();
 G.statusIcon = (key, pol) => { // pol: 1 buff (green rim, ▲), -1 debuff (red rim, ▼), 0 status (red rim)
   const ck = key + pol; let cv = iconCache.get(ck); if (cv) return cv;
@@ -983,7 +994,7 @@ G.unitIcons = (u) => {
   if (atk > 1.01) out.push(['sword', 1]); if (arm > 0) out.push(['shield', 1]); if (aspd > 1.01) out.push(['fast', 1]); if (spd > 1.01) out.push(['boot', 1]);
   if (hot) out.push(['regen', 1]); if (ls) out.push(['fang', 1]); if (aura) out.push(['aura', 1]);
   if (atk < 0.99) out.push(['sword', -1]); if (arm < 0) out.push(['shield', -1]); if (aspd < 0.99) out.push(['fast', -1]); if (spd < 0.99) out.push(['boot', -1]);
-  if (u.burn > 0) out.push(['flame', 0]); if (st.poison) out.push(['poison', 0]); if (st.frozen > 0) out.push(['ice', 0]); else if (st.frost) out.push(['snow', 0]);
+  if (u.burn > 0) out.push(['flame', 0]); if (st.poison) out.push(['poison', 0]); if (st.stone > 0) out.push(['stone', 0]); else if (st.frozen > 0) out.push(['ice', 0]); else if (st.frost) out.push(['snow', 0]);
   if (st.shock > 0) out.push(['bolt', 0]); if (st.acid) out.push(['acid', 0]); if (u.stun > 0 && !(st.frozen > 0) && !(st.jolt > 0)) out.push(['stun', 0]);
   if (u._bleed) out.push(['bleed', 0]); if (u.charm) out.push(['charm', 0]); if (u.zombie) out.push(['skull', 0]);
   if ((u.held || u.fall) && !(u.stun > 0)) out.push(['stun', 0]); // grabbed / carried / dropped: helpless
@@ -999,7 +1010,7 @@ G.headH = (f) => {
   return (f._hd = Math.max(6, (f.ay || c.height) - top));
 };
 // some carry wings, antlers or a crest far over their heads: their bar hangs over the head itself (measured in its own columns), not up there at the tips
-{ const HIGH = new Set(['balor', 'pit_fiend', 'horned_devil', 'red_dragon', 'omvara', 'omvara_unbound', 'chain_queen2', 'solar', 'planetar', 'roc', 'wyrmsworn', 'wyrmfiend', 'chimera', 'hermit_dragon']);
+{ const HIGH = new Set(['balor', 'pit_fiend', 'horned_devil', 'red_dragon', 'omvara', 'omvara_unbound', 'chain_queen2', 'solar', 'planetar', 'roc', 'wyrmsworn', 'wyrmfiend', 'chimera', 'hermit_dragon', 'basilisk']);
   G.barH = (u) => { const f = u.spr.walk[0], all = G.headH(f), id = u.def.id, F = f && f.face; if (!F || !HIGH.has(id)) return all; if (f._hc != null) return f._hc;
     let top = -1; try { const c = f.c, w = c.width, h = c.height, r = Math.max(4, F.r || 4) * 1.25, x0 = Math.max(0, Math.floor(F.x - r)), n = Math.min(w, Math.ceil(F.x + r) + 1) - x0, d = c.getContext('2d').getImageData(x0, 0, n, h).data;
       out: for (let y = 0; y < h; y++) { let q = 0; for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 60 && ++q >= 3) { top = y; break out; } } } catch (e) { top = -1; }
@@ -1038,6 +1049,7 @@ G.statusInfo = (u, k, pol) => {
     'poison0': ['Poisoned', st.poison ? `Takes ${(st.poison.dps * st.poison.n).toFixed(1)} poison damage a second and its attacks are ${Math.round((R.poisonWeak ? R.poisonWeak[Math.min(3, st.poison.n || 1)] : 0.2) * 100)}% weaker${st.poison.n > 1 ? ` (${st.poison.n} doses)` : ''}${secs(st.poison.t)}.` : 'Takes poison damage over time and its attacks are weaker.'],
     'snow0': ['Chilled', `Frost slows it: moves and attacks 40% slower${st.frost ? secs(st.frost.t) : ''}.`],
     'ice0': ['Frozen', `Frozen solid: can't move or attack, and takes 50% more damage while frail. Fliers drop to the ground${secs(st.frozen)}.`],
+    'stone0': ['Turned to stone', `A statue: can't move or attack. Blows do ${Math.round((1 - G.Stone.K.soft) * 100)}% less to it, but those of large creatures and explosions ${Math.round((G.Stone.K.hard - 1) * 100)}% more. Killed like this it shatters, and the splinters hurt its comrades beside it${secs(st.stone)}.`],
     'bolt0': ['Shocked', `Jolted by lightning (a brief stun), then it builds mana at half the usual rate${secs(st.shock)}.`],
     'acid0': ['Acid', `Eaten by acid: takes ${st.acid ? st.acid.dps.toFixed(1) + ' acid damage a second' : 'acid damage over time'} and moves ${Math.round((1 - (R.acidSlow || 0.7)) * 100)}% slower${st.acid ? secs(st.acid.t) : ''}.${troll ? ' An acid-burned troll heals 50% less.' : ''}`],
     'stun0': (u.held || u.fall) && !(u.stun > 0) ? ['Helpless', 'Grabbed or dropped from the sky: can\'t act until it lands.'] : ['Stunned', `Can't move or attack${secs(u.stun)}.`],
@@ -1391,7 +1403,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
     const b8 = E1 ? E1.f : f, bf1 = ((E ? E.sx : vf) < 0 && b8.mir) || b8, /* (mir: a rooted thing's picture for drawing mirrored, the ground it stands on turned over beforehand, so its roots stay as they are: js/units/plants3.js) */ LV = bf1.stk && G.StalkEyes ? G.StalkEyes.live(u, bf1, (E ? E.sx : vf) < 0 ? -1 : 1, time, B, lvl) : null, bf0 = LV || bf1; // (LV: the Watcher's eyestalks, each alive on its own: js/watcher.js)
     const body0 = lvl && !LV ? G.woundOf(bf0.c, mat, lvl, G.bloodOf(u.def)) : bf0.c;
-    const body = u.grey && !LV ? G.clayOf(body0) : body0, X0 = -Math.round(bf0.ax), Y0 = -Math.round(bf0.ay), PV = [], put = (img, ink) => { if (!whole) { c.drawImage(!ink ? img : ink === '#ffffff' ? G.whiteOf(img) : G.tintOf(img, ink), X0, Y0); return; } const v = G.pixPose(img, -X0, -Y0, pR, pX, pY, M ? M.br : 0, ink), t1 = c.getTransform(); c.setTransform(T0); G.putPose(c, v, jx - v.ax, -v.ay); c.setTransform(t1); PV.push({ c: v.c, w: v.w, h: v.h, own: v.own, ax: v.ax, ay: v.ay, jx, a: c.globalAlpha }); };
+    const sto = u.status && u.status.stone > 0 ? G.Stone.look(u, B) : null; /* ([how far it has come over it / how cracked it is, a tremble of a pixel]: js/units/basilisk.js) */ const body = sto && !LV ? G.stoneOf(body0, sto[0]) : u.grey && !LV ? G.clayOf(body0) : body0, X0 = -Math.round(bf0.ax) + (sto ? sto[1] : 0), Y0 = -Math.round(bf0.ay), PV = [], put = (img, ink) => { if (!whole) { c.drawImage(!ink ? img : ink === '#ffffff' ? G.whiteOf(img) : G.tintOf(img, ink), X0, Y0); return; } const v = G.pixPose(img, -X0, -Y0, pR, pX, pY, M ? M.br : 0, ink), t1 = c.getTransform(); c.setTransform(T0); G.putPose(c, v, jx - v.ax, -v.ay); c.setTransform(t1); PV.push({ c: v.c, w: v.w, h: v.h, own: v.own, ax: v.ax, ay: v.ay, jx, a: c.globalAlpha }); };
     // things held are drawn in its side view's space: lean that space round with the body
     const lean = E1 ? () => { const V = E1.V; c.save(); c.transform(Math.max(0.25, V.c), 0.5 * V.s, 0, 1, 0, 0); } : () => c.save();
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'back'); // its catch, in (behind) the jaws
@@ -1411,11 +1423,11 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       c.globalAlpha = ga; }
     const h = u.def.rooted ? bf1.ay : !(u.burn > 0) ? 0 : f._id && (f._src.pose.gait || fr !== f) ? u.spr.walk[0].ay : f.ay; // (for the flames on it, below)
     const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; if (LV) put(G.StalkEyes.tint(LV, col)); else put(bf0.c, col); c.globalAlpha = 1; };
-    if (u.grey && LV) tint('#a8a0a0', 0.75); if (u.zombie) tint('#5a8a2a', 0.45);
+    if (sto && LV) tint('#96918a', 0.85); else if (u.grey && LV) tint('#a8a0a0', 0.75); if (u.zombie) tint('#5a8a2a', 0.45);
     if (u.soulT > B.time) tint('#eef8ff', 0.32 * Math.min(1, (u.soulT - B.time) / 0.18)); // its soul being torn out (wraith / spectre): it blanches
-    if (st.frozen > 0) tint('#9ae4ff', 0.6); else if (st.frost) tint('#bfefff', 0.25);
-    if (st.poison) tint('#6aff4a', 0.2 + 0.05 * st.poison.n);
-    if (st.acid) tint('#d8ff3a', 0.25);
+    if (st.frozen > 0 && !sto) tint('#9ae4ff', 0.6); else if (st.frost && !sto) tint('#bfefff', 0.25);
+    if (st.poison && !sto) tint('#6aff4a', 0.2 + 0.05 * st.poison.n);
+    if (st.acid && !sto) tint('#d8ff3a', 0.25);
     if (st.jolt > 0 && (time * 30 | 0) % 2) tint('#ffffff', 0.5); // the jolt flickers; the longer SHOCKED shows as its icon
     if (u.charm) tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1);
     if (u.flash > 0) { c.globalAlpha = Math.min(u.def.rooted || u.def.softFlash ? 0.35 : 1, u.flash * 8); /* (a house-high plant doesn't blink white at every scratch) */ if (LV) put(G.StalkEyes.tint(LV, '#ffffff')); else put(bf0.c, '#ffffff'); }

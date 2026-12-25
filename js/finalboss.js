@@ -227,10 +227,12 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     const army = [];
     for (const [id, tier] of o.core || []) if (isDemon(id)) { army.push({ card: { id, kind: 'unit', tier: tier || tierAt(), uid: 'e' + army.length } }); budget -= G.UNITS[id].cost || 1; }
     const pool = (o.pool || ['imp', 'lemure', 'quasit', 'dretch', 'hellhound', 'gorehowler', 'glabrezu', 'hound_rider', 'stormhoof', 'chain_devil', 'horned_devil', 'cerberus']).filter(isDemon);
-    let guard = 0;
+    const TR = G.TRAITS && G.TRAITS[o.race || 'Demons'], full = TR ? TR.thresholds[TR.thresholds.length - 1] - (o.boss ? 1 : 0) : 0, low = Math.min(...pool.map((id) => G.UNITS[id].cost || 1)); let guard = 0;
     while (budget > 0.5 && guard++ < 60) {
-      const opts = pool.filter((id) => (G.UNITS[id].cost || 1) <= Math.min(o.maxCost || 9, budget + 0.5)); if (!opts.length) break;
-      const id = pick(opts); budget -= G.UNITS[id].cost || 1;
+      // (as many different ones as its people's bonus asks for at its highest level, the boss counted in; then whatever comes)
+      const have = new Set(army.map((e) => e.card.id)), miss = Math.max(0, full - have.size), left = miss > 1 ? (miss - 1) * low : 0;
+      const opts = pool.filter((id) => (G.UNITS[id].cost || 1) <= Math.min(o.maxCost || 9, budget + 0.5 - left)), fresh = miss ? (opts.length ? opts : pool.filter((id) => (G.UNITS[id].cost || 1) <= budget + 0.5)).filter((id) => !have.has(id)) : []; if (!opts.length && !fresh.length) break;
+      const id = pick(fresh.length ? fresh : opts); budget -= G.UNITS[id].cost || 1;
       army.push({ card: { id, kind: 'unit', tier: tierAt(), uid: 'e' + army.length } });
     }
     // place: melee in front, ranged behind (as the ordinary armies)

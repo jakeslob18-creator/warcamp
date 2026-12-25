@@ -272,7 +272,7 @@
         else if (outcome === 'cheat') { G.Voice.line('trickster', '"Oh dear, not that one!"'); G.Voice.laugh('trickster', 'cackle', true); } // "wrong"... with a cackle
         else G.Voice.laugh('trickster', 'giggle'); } // you really were wrong: a titter
     };
-    const takeWin = () => { if (kept || !wonCard) return; const r = G.Traitor.recruit(wonCard); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } kept = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); phase = 'done'; };
+    const takeWin = () => { if (kept || !wonCard) return; const r = RN.addCard(wonCard); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } kept = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); phase = 'done'; };
     const again = () => { if (RN.s.money < 10) return; for (let i = 0; i < 3; i++) slotOf[i] = i; phase = 'pick'; guess = null; outcome = null; revealCard = null; mood = 'grin'; };
     const o = {
       top: '#1e0e26', bot: '#0a060c',
@@ -414,12 +414,12 @@
       return { head: 'It is yours...', msg: `You take the ${G.RELICS[x.relic].name}. A chill runs through your army: they start the next battle at 80% health.`, relic: x.relic }; } },
       { label: 'Leave it', col: '#7a4a3a', act: () => ({ head: 'Wise, perhaps', msg: 'You leave the shrine and its relic to the dark.' }) }] });
 
-  // ---- a deserter (good): a free soldier, rare at best (js/run.js G.FOUND) ----
+  // ---- a deserter (good): a free soldier, a better one in every world, who may be a traitor (js/traitor.js) ----
   // (who can speak, and what to call them: the talking folk say it themselves, beasts, the dead, machines and plants show it)
   const mute = (d) => ['Beasts', 'Undead', 'Constructs', 'Plants', 'Aberrations'].includes(d.race) || ['hellhound', 'lemure', 'dretch'].includes(d.id);
   const pron = (cd) => (many(cd) ? { They: 'They', their: 'their', them: 'them' } : mute(G.UNITS[cd.id]) ? { They: 'It', their: 'its', them: 'it' } : ['hedge_witch'].includes(cd.id) ? { They: 'She', their: 'her', them: 'her' } : { They: 'He', their: 'his', them: 'him' });
   const deserter = choiceEvent({ key: 'deserter', compact: true, side: 66, title: 'A Deserter on the Road', col: '#e8dcc0', sky: '#d88a5a', top: '#1e1418', bot: '#0a0608', who: (x) => `${many(x.card) ? 'Ragged' : 'A ragged'} ${nameOf(x.card).toLowerCase()}`,
-    init: () => ({ card: Object.assign(RN.foundUnit(rnd, { max: 'rare' }), { uid: 'des', recruit: 1 }) }),
+    init: () => ({ card: Object.assign(G.Traitor.onRoad(rnd), { uid: 'des', recruit: 1 }) }),
     text: (x) => { const d = G.UNITS[x.card.id], m = many(x.card), I = m ? 'us' : 'me', P1 = pron(x.card);
       const says = mute(d) ? { Undead: `${m ? 'They raise their hands' : 'It raises one hand'}, palm out, the way the living do when they have had enough.`, Constructs: `${m ? 'Their orders have' : 'Its last order has'} run out, and so has the oil. ${P1.They} ${m ? 'stand' : 'stands'} in the road and ${m ? 'wait' : 'waits'} for new ones.`, Plants: `Half ${P1.their} leaves are torn off. ${P1.They} ${m ? 'have' : 'has'} taken root right in your path and will not let you by.` }[d.race]
         || `${P1.They} ${m ? 'limp' : 'limps'} out of the ditch, sore and hungry, and ${m ? 'lie' : 'lies'} down at your feet.` : `"Take ${I} in, warlord. ${m ? "We'll" : "I'll"} fight for you... anywhere's better than where ${m ? "we've" : "I've"} been."`;

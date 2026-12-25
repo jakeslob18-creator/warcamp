@@ -364,7 +364,7 @@
     return { pieces, back: (ctx) => ctx.drawImage(bk, W - bk.width, 0), solids, clear: null, wallX: W - 52, baseAt: () => (y) => D.base[clamp(Math.round(y), 0, H)] };
   }
   // where the beast waits: out in front of its hideout, tail, wings and legs clear of the stones (lairs/reach.js: how far each reaches behind itself at tier 1 / 2 / 3)
-  const REACH = { red_dragon: [43, 64, 97], black_dragon: [42, 63, 96], green_dragon: [45, 67, 102], white_dragon: [43, 65, 98], blue_dragon: [43, 65, 98], phoenix: [47, 58, 68], spider_queen: [58, 61, 64], fourarm: [39, 41, 44] };
+  const REACH = { red_dragon: [43, 64, 97], black_dragon: [42, 63, 96], green_dragon: [45, 67, 102], white_dragon: [43, 65, 98], blue_dragon: [43, 65, 98], phoenix: [47, 58, 68], spider_queen: [58, 61, 64], fourarm: [39, 41, 44], basilisk: [34, 40, 48] };
   const spot = (id, tier) => (REG[id] && REACH[id] ? Math.min(446, (REG[id].front || 484) - REACH[id][(tier || 1) - 1]) : 490);
   G.Lairs = { has, build, register, spot, kit };
 

@@ -680,6 +680,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     mimic_gold: { z: 1.5 },
     mimic_big: { z: 1.15 },
     cel_mouther: { z: 1.5 },
+    basilisk: { z: [1.55, 1.4, 1.22], x: [0, 0, 1], y: [3, 1, -2] }, // (the whole of its head, with crown and frill)
     facetaker: { z: [1.75, 1.65, 1.5], x: 1, y: [6, 6, 5] }, // (head, shoulders and the first of its masks)
     cel_beholder: { z: [1.55, 1.3, 1.02], y: [-5, -8, -11] }, // (tier by tier: room above for its eyestalks, below for its grin)
     elf_hawkrider_foot: { z: 3 },

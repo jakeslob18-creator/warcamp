@@ -1805,13 +1805,13 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
           if (!hl.length) G.txt(c, 'Not a nibble.', cx, y + 22, '#c8c0d0', 12, 'center');
           y += 56; if (tot) { const s1 = `+$${tot} in all`; c.font = `700 13px ${G.FONT_H}`; const tw = c.measureText(s1).width, x0 = Math.round(cx - (tw + 26) / 2); c.drawImage(G.icons.coin, x0, y, 20, 20); G.txt(c, s1, x0 + 26, y + 11, '#ffd23a', 13, 'left', true, true); y += 30; } // (coin and sum centred together)
           if (fishCard && !fishTook) { G.txt(c, 'The drowned recruit wants to join you:', cx, y, '#e0d8ea', G.bodyPx(), 'center'); const x = cx - 36; G.drawCardFx(c, fishCard, x, y + 12, 72, 100, { time: t });
-            G.hit(x, y + 12, 72, 100, { info: fishCard }); G.button(c, 'Take', x - 4, y + 120, 80, 27, '#3d8b4a', () => { const r = G.Traitor.recruit(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
+            G.hit(x, y + 12, 72, 100, { info: fishCard }); G.button(c, 'Take', x - 4, y + 120, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
         } else if (!won) {
           G.panel(c, cx - 160, y, 320, 50, '#1a1220'); c.drawImage(G.icons.skull || G.icons.coin, cx - 150, y + 9, 32, 32);
           G.txt(c, L.lost ? `-$${L.lost}` : 'Nothing lost', cx - 108, y + 19, L.lost ? '#ff7a6a' : '#c8c0d0', 18, 'left', true, true); G.txt(c, L.lines[0] ? L.lines[0][0] : '', cx - 108, y + 37, '#cfc6d8', 9, 'left');
           if ((v.haul || []).length) G.txt(c, `You keep the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''}).`, cx, y + 69, '#e0d8ea', G.bodyPx(), 'center');
           if (fishCard && !fishTook) { const x = cx - 36, yy = y + 84; G.drawCardFx(c, fishCard, x, yy, 72, 100, { time: t }); G.hit(x, yy, 72, 100, { info: fishCard });
-            G.button(c, 'Take', x - 4, yy + 108, 80, 27, '#3d8b4a', () => { const r = G.Traitor.recruit(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
+            G.button(c, 'Take', x - 4, yy + 108, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
         } else {
           const bw = 150, items = []; if (L.relic) items.push({ relic: L.relic }); if (L.gem) items.push({ gem: L.gem });
           const n = items.length + 1, wd = items.map((it) => { if (!it.relic) return bw; c.font = `700 12px ${G.FONT}`; return Math.max(bw, Math.ceil(c.measureText(G.RELICS[it.relic].name).width) + 48 + 12); }); // (a box as wide as its relic's name asks for)
@@ -1824,7 +1824,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
           if (!took) { G.txt(c, kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, 134, '#e0d8ea', G.bodyPx('body', 12), 'center');
             L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = 150; G.drawCardFx(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
               G.hit(x, yy, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
-              if (pick === cd) G.button(c, 'Take', x - 4, yy + 109, 80, 27, '#3d8b4a', () => { const r = G.Traitor.recruit(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); took = true; L.cards = []; RNr.save(); }, { size: 16 }); }); }
+              if (pick === cd) G.button(c, 'Take', x - 4, yy + 109, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); took = true; L.cards = []; RNr.save(); }, { size: 16 }); }); }
         }
         G.button(c, 'Make landfall', cx - 64, 300, 128, 26, '#3d8b4a', () => SEA.arrive(), { size: 12 });
       },

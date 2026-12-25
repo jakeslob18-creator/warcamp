@@ -376,7 +376,9 @@ G.CLASS_NAMES = { tank: 'Tank', brawler: 'Brawler', ranger: 'Ranger', marksman: 
 
 // cards: array of card objects (spells/unknown ids ignored). Returns traits with count > 0,
 // active first (highest level, then count), then inactive by count.
-G.foeTraits = (cards) => G.activeTraits(cards).map((t) => { const T = G.TRAITS[t.id], m = T.mine; return m && t.level >= m ? Object.assign({}, t, { level: m - 1, val: T.vals[m - 2], desc: T.levels[m - 2], next: null }) : t; });
+// (a boss and its team have all of them, the third too: user, 25 Dec. A final boss in its last form, the fight taken up again there, still has what its people gave it: the highest level)
+G.foeTraits = (cards) => { const boss = (cards || []).find((c) => c && c.boss && /^boss2?$/.test(c.uid || '')); if (!boss) return G.foeTraits0(cards); const L = G.activeTraits(cards); if (boss.uid === 'boss2' && G.UNITS[boss.id]) { const r = G.UNITS[boss.id].race, T = G.TRAITS[r], n = T ? T.thresholds.length : 0; if (n) { const t = { id: r, name: T.name, kind: T.kind, count: T.thresholds[n - 1], thresholds: T.thresholds, level: n, desc: T.levels[n - 1], next: null, icon: T.icon, color: T.color, val: T.vals[n - 1] }, i = L.findIndex((q) => q.id === r); if (i >= 0) L[i] = t; else L.unshift(t); } } return L; };
+G.foeTraits0 = (cards) => G.activeTraits(cards).map((t) => { const T = G.TRAITS[t.id], m = T.mine; return m && t.level >= m ? Object.assign({}, t, { level: m - 1, val: T.vals[m - 2], desc: T.levels[m - 2], next: null }) : t; });
 G.activeTraits = (cards) => {
   const ids = new Set((cards || []).filter((c) => c && G.UNITS[c.id] && c.kind !== 'spell').map((c) => c.id));
   const counts = {};

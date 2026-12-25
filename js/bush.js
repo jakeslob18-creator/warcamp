@@ -136,7 +136,7 @@
       if (b.out === 'card') {
         const yy = L.py + 17; G.drawCardFx(c, b.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: b.card });
         if (!b.taken && full()) G.prose(c, 'Hand full: tap a card below to sell one', L.px + 66, y + 1, L.pw - 66, { col: '#ff9a8a', h: L.ay + L.ah * S - 38 - y });
-        if (!b.taken) { choices(c, L, [{ label: 'Take them in', fn: () => { const r = G.Traitor.recruit(b.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } b.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.UNITS[b.card.id].name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save(); } },
+        if (!b.taken) { choices(c, L, [{ label: 'Take them in', fn: () => { const r = G.Run.addCard(b.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } b.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.UNITS[b.card.id].name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save(); } },
           { label: 'Let them sleep', col: '#7a4a3a', fn: done }]); return; }
       }
       choices(c, L, [{ label: 'Onward', fn: done }]);

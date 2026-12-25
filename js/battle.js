@@ -345,7 +345,7 @@ G.Battle = function (cfg) {
     if (src && src.bloodrage && src.hp < src.maxhp * (src.rageAt || 0.5)) eff *= 1 + src.bloodrage;
     if (src && src.team === 0 && REL.has('warhorn') && B.time < 8) eff *= 1.25;
     if (src && src.vsBurn && t.burn > 0) eff *= 1 + src.vsBurn;
-    if (t.status.frozen > 0) eff *= 1.5; // frozen solid: frail, every blow hits half again as hard
+    if (t.status.frozen > 0) eff *= t.status.stone > 0 && G.Stone ? G.Stone.hurt(src, o) : 1.5; // frozen solid: frail, every blow hits half again as hard (turned to stone: js/units/basilisk.js)
     if (o.crit) eff *= o.crit;
     // what would burn it feeds it (the Shambling Mound and lightning): 60% of it as health, less with every bolt (and, like all immunities, as the fight drags on). After about 60% of its own health of it, it is full;
     // from then on it hurts, more and more, up to half of what it would do to anyone else
@@ -387,11 +387,11 @@ G.Battle = function (cfg) {
       if (t.hp <= t.maxhp * at) { B.ray = o.dust ? o : null; doTransform(t, tr.into, { heal: (tr.heal != null ? tr.heal : 1) + (t.shiftHeal || 0) }); B.ray = null; return eff; } // (ray: his mount goes to dust under him, js/units/orcs.js mountFall)
     }
     if (t.hp <= 0) kill(t, src, eff, o);
-    else if (!o.blocked) S.play(type === 'burn' ? 'sizzle' : t.armor > 30 ? 'clank' : 'hit');
+    else if (!o.blocked) S.play(type === 'burn' ? 'sizzle' : t.armor > 30 || t.status.stone > 0 ? 'clank' : 'hit');
     return eff;
   }
   function kill(t, src, eff, o) {
-    o = o || {}; let pd = null; const eaten = !!(t.swallowed || o.vanish); // (whoever is swallowed is gone for good: nothing brings it back)
+    o = o || {}; let pd = null; const sto = t.status && t.status.stone > 0 && G.Stone ? t.status.stoneBy || {} : null; /* (killed while it is of stone) */ const eaten = !!(t.swallowed || o.vanish); // (whoever is swallowed is gone for good: nothing brings it back)
     if (t.team === 0 && REL.size && !eaten && G.SR && G.SR.deny(B.api, t, REL)) return;
     const dz = o.dust && !eaten && G.Deaths ? o.dz || G.Deaths.dust(B, t, src, o, t.hp + eff) : null; // (a ray that leaves nothing but dust: js/deaths.js. Null in a fight that nobody sees)
     if (!eaten) {
@@ -413,9 +413,9 @@ G.Battle = function (cfg) {
     t.alive = false; t.hp = 0; t.eaten = eaten; if (t.swallowed) unmask(t);
     if (t.swallowed) { if (t.stuckW) dropStuck(t); const by = t.swallowed.by; if (by && by.alive) { by.belly = Math.max(0, (by.belly || 1) - 1); heal(by, by.maxhp * 0.05); } runPassive(src, 'onKill', t); return; }
     const infects = !eaten && !!(src && (src.def.infect || src.infected)), overkill = eff / t.maxhp, gib = o.explode || (overkill >= 0.9 && !infects);
-    const fall = () => { if (t.copy && !(pd === 'vanish' && t.gone) && !o.vanish) { FX.die(t, src, { over: 0 }); S.play('splat'); } /* (a copy: all of it runs back into clay, js/deaths.js) */ else if (pd === 'vanish' || o.vanish) { /* e.g. a severed kraken arm slithering back into the sea; prey swallowed whole by the wurm */ }
+    const fall = () => { if (sto && pd !== 'vanish' && !o.vanish) { FX.gibs(t, 1, src); S.play('shatter', { pitch: t.big ? -3 : 1 }); } else if (t.copy && !(pd === 'vanish' && t.gone) && !o.vanish) { FX.die(t, src, { over: 0 }); S.play('splat'); } /* (a copy: all of it runs back into clay, js/deaths.js) */ else if (pd === 'vanish' || o.vanish) { /* e.g. a severed kraken arm slithering back into the sea; prey swallowed whole by the wurm */ }
     else if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
-    else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } }; if (dz) { FX.quiet(fall); G.Deaths.begin(dz, pd); } else fall(); // animated fall / slump / crumble; the big-body thud lands on impact
+    else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } }; if (dz) { FX.quiet(fall); G.Deaths.begin(dz, pd); } else { fall(); if (sto && pd !== 'vanish') G.Stone.shatter(B.api, t, sto); } // animated fall / slump / crumble; the big-body thud lands on impact
     unmask(t); if (G.Rising && pd !== 'vanish') G.Rising.fell(B, t); // (how it lies: js/rising.js)
     if (t.stuckW) dropStuck(t); // the corpse keeps the weapons stuck in it (js/fx.js die); from a body blown apart, crumbling or gone they fall to the ground
     if (src && src.alive && src.manaMax) gainMana(src, 8);
@@ -427,7 +427,7 @@ G.Battle = function (cfg) {
     if (src && src.alive && src.team !== t.team) { // the third level of the species bonuses
       if (src.bloodFeast) { healQ(src, src.maxhp * src.bloodFeast, src); FX.sparkle(src.x, src.y - src.spr.h * 0.5, '#ff6a5a', 5); }
       if (src.packWild) { FX.text(src.x, src.y - src.spr.h - 10, 'WILD!', '#ffb060', 1); for (const v of B.units) if (v.alive && v.packWild && v.team === src.team) { const w = v.buffs.find((x) => x.src === 'packWild'); if (w) w.t = 4; else v.buffs.push({ k: 'aspd', v: 1.3, t: 4, src: 'packWild' }); } }
-      if (src.raiser && !infects && !eaten && !t.summoned && (B._raised || 0) < G.T3.raise && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race)) { B._raised = (B._raised || 0) + 1; B.bones.push({ t: 0.9, x: t.x, y: t.y, tier: t.tier, by: src, team: src.team }); }
+      if (src.raiser && !infects && !eaten && !t.summoned && ((B._raised || (B._raised = [0, 0]))[src.team] || 0) < G.T3.raise && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race)) { B._raised[src.team] = (B._raised[src.team] || 0) + 1; B.bones.push({ t: 0.9, x: t.x, y: t.y, tier: t.tier, by: src, team: src.team }); }
     }
     if (t.gobBang && !t.summoned) { const q = { t: 0.75, x: t.x + t.face * 3, y: t.y + 1, bomb: t.atk * G.T3.bomb, by: t, team: t.team }; B.bones.push(q);
       (B.sortFx || (B.sortFx = [])).push({ y: q.y, done: () => q.done, draw: (c) => { const hop = Math.abs(Math.sin(Math.min(1, (0.75 - q.t) / 0.4) * Math.PI)) * 5, x = Math.round(q.x), y = Math.round(q.y - hop), on = q.t < 0.3 && ((q.t * 20) | 0) % 2; // (a small iron ball, its fuse burning down)
@@ -448,7 +448,7 @@ G.Battle = function (cfg) {
   // badly hurt, by material: blood / ichor drips, a treant's falling leaves and weeping sap, a machine's sparking joints
   // and a smoking vent, stone grit and flakes, bone dust, meltwater, embers, a mimic's dropped coin, a spirit's wisps
   function hurtFx(u) {
-    const mat = G.matOf(u.def), x = u.x + (R() - 0.5) * u.rad * 1.2, z = u.alt + u.z + u.spr.h * (0.25 + R() * 0.5), hl = G.hurtLvl(u), top = u.alt + u.z + u.spr.h * 0.85;
+    const mat = u.status.stone > 0 ? 'stone' : G.matOf(u.def), x = u.x + (R() - 0.5) * u.rad * 1.2, z = u.alt + u.z + u.spr.h * (0.25 + R() * 0.5), hl = G.hurtLvl(u), top = u.alt + u.z + u.spr.h * 0.85;
     if (mat === 'plant' && R() < 0.4) FX.leaf(x, u.y, u.alt + u.z + u.spr.h * (0.4 + R() * 0.5));
     else if (mat === 'flesh' || mat === 'undead' || mat === 'ichor' || mat === 'plant') FX.drip(x, u.y, z, G.bloodOf(u.def)[1]);
     else if (mat === 'infernal') { if (R() < 0.5) FX.drip(x, u.y, z, G.bloodOf(u.def)[1]); else FX.fireBit(x, u.y, z); }
@@ -1512,7 +1512,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (st.poison) { const p = st.poison; p.t -= dt; damageTick(u, p.dps * p.n * dt * (1 - resistOf(u, 'poison', p.src)), p.src); if (R() < dt * 5) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.3 + R() * 0.5), '#7aff5a'); if (p.t <= 0) st.poison = null; if (!u.alive) return; }
     if (st.acid) { const a = st.acid; a.t -= dt; damageTick(u, a.dps * dt * (1 - resistOf(u, 'acid')), a.src); if (R() < dt * 6) FX.drip(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * (0.2 + R() * 0.6), '#c8ff3a'); if (a.t <= 0) st.acid = null; if (!u.alive) return; }
     if (st.frost) { st.frost.t -= dt; if (R() < dt * 3) FX.mote(u.x + (R() - 0.5) * u.rad * 2, u.y, u.spr.h * R(), '#e8f8ff'); if (st.frost.t <= 0) st.frost = null; }
-    if (st.frozen > 0) st.frozen -= dt;
+    if (st.frozen > 0) st.frozen -= dt; if (st.stone > 0 && G.Stone) G.Stone.tick(B.api, u, dt);
     if (st.shock > 0) st.shock -= dt;
     if (st.jolt > 0) st.jolt -= dt;
     if (u.def.passive) runPassive(u, 'onTick', dt);

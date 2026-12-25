@@ -1,30 +1,38 @@
 // ===== WARCAMP — traitors: a unit an event let you recruit may go over to the enemy =====
-// "any event that has you recruiting a unit gives the unit a 10% chance to betray you, leaving your army and joining the enemy's side in the
-// next battle, fortress or boss" (user, 23 Dec). Recruits come by G.Traitor.recruit(card) instead of G.Run.addCard: the deserter, the lost
-// recruit in the bush, the mercenary at the supply cache, the trickster's prize, the drowned recruit and the prisoners at sea. (Shops, packs,
-// chests and tamed beasts never turn.) The die is cast on the spot and kept in the save, unseen: card.oath =
+// First "any event that has you recruiting a unit gives the unit a 10% chance to betray you, leaving your army and joining the enemy's side in the
+// next battle, fortress or boss" (user, 23 Dec); since 25 Dec only the one on the road who asks to be let in (js/events.js, 'deserter'), and he does it
+// 20% of the time: "Ensure that betrayal can only occur from the recruit event where you decide to let them join you or not. Not things like the card
+// shuffle." He joins by G.Traitor.recruit(card), everybody else by G.Run.addCard. The die is cast on the spot and kept in the save, unseen: card.oath =
 //   { turn: 1 | 0, tier: the recruit's own tier, rest: the tier your own copies stay at when it walks out (0: the card is the recruit alone),
-//     at: the card's tier when this was written (what gems have added since goes to whoever they were used on) }
+//     ev: 1 (sworn on the road; what other events' recruits had until v0.9.113 no longer counts), at: the card's tier when this was written (what gems have added since goes to whoever they were used on) }
 // The next fight of KINDS settles it (js/scenes.js BattleScene): a traitor leaves the hand and stands with the enemy, the loyal are never doubted again.
 (() => {
-  const RN = G.Run, T = (G.Traitor = { P: 0.1, KINDS: ['battle', 'elite', 'boss'] });
+  const RN = G.Run, T = (G.Traitor = { P: 0.2, KINDS: ['battle', 'elite', 'boss'] });
   T.odds = () => RN.luck(T.P, false); // (Loaded Dice: a quarter less)
-  const top = (n) => Math.min(3, n), now = (o, tier) => { const up = Math.max(0, tier - o.at); return { turn: o.turn, tier: o.rest ? o.tier : tier, rest: o.rest ? top(o.rest + up) : 0, at: tier }; };
-  // an event's recruit joins you
+  const top = (n) => Math.min(3, n), now = (o, tier) => { const up = Math.max(0, tier - o.at); return { turn: o.turn, tier: o.rest ? o.tier : tier, rest: o.rest ? top(o.rest + up) : 0, at: tier, ev: o.ev }; };
+  // who stands on the road: better ones in every world (rarity, tier: how often), but never as strong as the beasts you can tame there (the weakest of them, rare
+  // ones of the world's own tier, is the measure: at most CAP of its strength). "the tier / rarity of the unit can scale with the world, but never being as strong
+  // as a beast would be at that respective level" (user, 25 Dec)
+  T.ROAD = [[['common', 1, 45], ['uncommon', 1, 55]], [['common', 2, 20], ['uncommon', 2, 45], ['rare', 1, 35]], [['uncommon', 3, 30], ['rare', 2, 50], ['epic', 1, 20]]]; T.CAP = 0.9;
+  T.might = (id, tier) => { const d = G.UNITS[id], q = G.tierStats(d, tier), n = q.count || 1; return n * Math.sqrt((q.hp / (1 - Math.min(0.85, Math.max(0, d.armor || 0) / 100)) * q.atk) / Math.max(0.4, d.aspd || 1)); };
+  T.ceiling = (st) => T.CAP * Math.min(...G.tameables().filter((d) => d.rarity === 'rare').map((d) => T.might(d.id, G.tameTier(st, d.id))));
+  T.onRoad = (R) => { const st = RN.s.stage, L = T.ROAD[Math.min(2, G.worldOf(st))], top0 = T.ceiling(st), all = Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly), fits = L.map(([r, t]) => all.filter((d) => d.rarity === r && T.might(d.id, t) <= top0)); let x = R() * L.reduce((a, l, i) => a + (fits[i].length ? l[2] : 0), 0), k = 0;
+    for (let i = 0; i < L.length; i++) { if (!fits[i].length) continue; k = i; x -= L[i][2]; if (x <= 0) break; } return { id: fits[k][Math.floor(R() * fits[k].length)].id, kind: 'unit', tier: L[k][1] }; };
+  // the one from the road joins you
   T.recruit = (card) => {
     if (!card || card.kind === 'spell' || !G.UNITS[card.id]) return RN.addCard(card);
     const own = RN.canAdd(card) === 'merge' ? RN.s.hand.find((c) => c.id === card.id && (c.tier || 1) < 3) : null, t0 = own ? own.tier || 1 : 0, was = own && own.oath ? now(own.oath, t0) : null; if (own) delete own.oath;
     const r = RN.addCard(card); if (!r.ok) return r;
     const c = r.merged || r.card, bad = RN.rnd() < T.odds() && !G.UNITS[card.id].econ ? 1 : 0, /* (money units never fight for the enemy) */ t1 = card.tier || 1; let o = { turn: bad, tier: t1, rest: t0 };
     if (was && was.turn) o = bad ? { turn: 1, tier: top(Math.max(was.tier, t1) + 1), rest: was.rest } : { turn: 1, tier: was.tier, rest: was.rest ? top(Math.max(was.rest, t1) + 1) : t1 }; // (two recruits in one card before any fight: either may be the one)
-    o.at = c.tier || 1; c.oath = o; return r;
+    o.at = c.tier || 1; o.ev = 1; c.oath = o; return r;
   };
   // a copy of your own (a shop, a pack...) falls in with a recruit still on trial: it stays if the recruit goes. Called by RN.addCard before the tier goes up
   T.joined = (same, card) => { const o = now(same.oath, same.tier || 1), t = card.tier || 1; o.rest = o.rest ? top(Math.max(o.rest, t) + 1) : t; o.at = RN.mergedTier(same, card); same.oath = o; };
   // a fight begins: who goes over? [{ card, stay }] (stay: the tier of your own copies that remain, 0: none). The same fight started again finds the same traitors
   T.turn = (kind) => {
     const s = RN.s; if (!s || !T.KINDS.includes(kind)) return []; const at = `${kind}@${s.stage}@${s.node}@${s.visited.length}`; if (s.turned && s.turned.at === at) return s.turned.list;
-    const list = []; for (const cd of s.hand.slice()) { if (!cd.oath || !cd.oath.turn) continue; const o = now(cd.oath, cd.tier || 1);
+    const list = []; for (const cd of s.hand.slice()) { if (cd.oath && !cd.oath.ev) delete cd.oath; if (!cd.oath || !cd.oath.turn) continue; const o = now(cd.oath, cd.tier || 1);
       if (!o.rest && !RN.canTake(cd)) { cd.oath.turn = 0; continue; } // (never the last one you could field)
       if (o.rest) { cd.tier = Math.min(cd.tier || 1, o.rest); delete cd.oath; } else s.hand.splice(s.hand.indexOf(cd), 1);
       list.push({ card: { id: cd.id, kind: 'unit', tier: o.tier, uid: 'turn' + G.uid(), turncoat: 1 }, stay: o.rest }); }

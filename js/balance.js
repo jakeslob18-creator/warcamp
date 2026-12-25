@@ -405,8 +405,8 @@
   for (const id in G.UNITS) { const d = G.UNITS[id]; if (d.econ && !d.enemyOnly) { d.armyCost = d.armyCost || d.cost; d.cost += 1; } }
   // ===== v0.9.81: the final bosses hit a quarter harder, in both forms (everything they do goes by their attack; user, 23 Dec) =====
   G.FINAL_DMG = 1.25; for (const id of ['miasmar', 'miasmar_unmasked', 'vharzul', 'vharzul_reforged', 'chain_queen', 'chain_queen2', 'omvara', 'omvara_unbound']) if (G.UNITS[id]) G.UNITS[id].atk = Math.round(G.UNITS[id].atk * G.FINAL_DMG * 10) / 10;
-  // (the final bosses' second form: v0.9.107, user: about 15% more health; v0.9.109, user: every one of them beaten in about 45 of 100 tries. [health, attack])
-  G.FINAL2 = { miasmar_unmasked: [1.15, 1], vharzul_reforged: [1.15, 1], chain_queen2: [1.2, 1], omvara_unbound: [1.28, 1.1] }; for (const id in G.FINAL2) if (G.UNITS[id]) { G.UNITS[id].hp = Math.round(G.UNITS[id].hp * G.FINAL2[id][0]); G.UNITS[id].atk *= G.FINAL2[id][1]; }
+  // (the final bosses' second form: v0.9.107, user: about 15% more health; v0.9.109, user: every one of them beaten in about 45 of 100 tries; v0.9.114: set anew to that, now that their court gives them the highest bonuses. [health, attack])
+  G.FINAL2 = { miasmar_unmasked: [0.713, 0.72], vharzul_reforged: [0.828, 0.8], chain_queen2: [0.91, 0.84], omvara_unbound: [1.215, 1.045] }; for (const id in G.FINAL2) if (G.UNITS[id]) { G.UNITS[id].hp = Math.round(G.UNITS[id].hp * G.FINAL2[id][0]); G.UNITS[id].atk *= G.FINAL2[id][1]; }
   // ===== v0.9.91: Tier 3 skeletons, warriors and archers, no longer stand out among the Tier 3 commons (user, 24 Dec: traits/commons.js, the same teams with one card swapped: 64 and 70% won,
   // 77 and 81% with another Undead beside them; the commons' average 57) =====
   G.UNITS.skeletons.tierMul = [1, 1.55, 2.1]; G.UNITS.skeleton_archers.tierMul = [1, 1.459, 1.75];

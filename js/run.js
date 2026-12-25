@@ -365,6 +365,8 @@ G.Run = (() => {
       const rar = r0 || RN.rollTame(st), bk = G.BIOME_KEYS[st] || 'forest', l = G.tameables().filter((d) => d.rarity === rar && !(G.coldIn && G.coldIn(bk, d.id)));
       if (!l.length) return pick(G.tameables()).id;
       const fav = l.filter((d) => d.biomes && d.biomes.includes(bk));
+      // legendary: every kind has the same chance, and the great dragons, five of them, are one kind; only then is it drawn which dragon it is (the land's own one half of the time). User, 25 Dec
+      if (rar === 'legendary') { const isD = (d) => /_dragon$/.test(d.id), D = l.filter(isD), O = l.filter((d) => !isD(d)), q = Math.floor(rnd() * (O.length + (D.length ? 1 : 0))); if (q < O.length) return O[q].id; const own = fav.filter(isD); return pick(own.length && rnd() < 0.5 ? own : D).id; }
       return pick(fav.length && rnd() < 0.5 ? fav : l).id;
     },
     // a roll in [0, 1) fixed by the run's seed and a key (a reload never rerolls it)

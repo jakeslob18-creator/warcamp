@@ -19,7 +19,7 @@
   // the risen: 75% of the health and the bite they had, a little slower (they shamble)
   const FLOCK = { hp: 0.75, atk: 0.75, spd: 0.85 };
   // balance (work/miasmar/bal.js): budget: his court; hp2 / atk2: his second form's share of its card
-  const TUNE = { budget: 0.44, hp2: 0.47, atk2: 0.45 };
+  const TUNE = { budget: 0.4, hp2: 0.47, atk2: 0.45 };
 
   // ======================================================================================
   // UNIT DATA (hidden from shops and packs: only ever fought as the final boss)

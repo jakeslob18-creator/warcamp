@@ -369,7 +369,7 @@
   // ======================================================================================
   // ARMIES: the Forge-host (demons only). Phase 2 after a reload: Reforged, two hound riders and a pack of hellhounds
   // ======================================================================================
-  const HOST = ['hellhound', 'hellhound', 'hellhound', 'hound_rider', 'hound_rider', 'gorehowler', 'gorehowler', 'horned_devil', 'horned_devil', 'imp', 'imp', 'cerberus', 'stormhoof'];
+  const HOST = ['hellhound', 'hellhound', 'hellhound', 'hound_rider', 'hound_rider', 'gorehowler', 'gorehowler', 'horned_devil', 'horned_devil', 'imp', 'imp', 'cerberus', 'stormhoof', 'lemure', 'quasit']; // (the small ones: five different demons, himself counted in, for the Demons' highest bonus)
   function army(stage) { return FB.demonArmy(stage, { pool: HOST, budget: TUNE.budget, boss: 'vharzul' }); }
   function army2() {
     const a = [{ card: { id: 'vharzul_reforged', kind: 'unit', tier: 1, boss: true, uid: 'boss2', alphaHp: TUNE.hp2 / 1.25, alphaAtk: TUNE.atk2 / 1.15 }, x: G.BOSS_X, y: 146 }]; // (as strong as when he rises in the fight: revive())
