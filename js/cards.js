@@ -929,7 +929,8 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   G.packPath = (w, h) => { const hs = Math.max(5, Math.round(h * 0.09)), bow = Math.max(1, w * 0.035), p = new Path2D(); p.moveTo(0, 0); p.lineTo(w, 0); p.lineTo(w, hs); p.quadraticCurveTo(w + bow, h / 2, w, h - hs); p.lineTo(w, h); p.lineTo(0, h); p.lineTo(0, h - hs); p.quadraticCurveTo(-bow, h / 2, 0, hs); p.closePath(); return p; };
   // the name on a pack (js/title.js G.drawLogo) keeps its size on the screen when the pack is lifted or chosen (drawn up to a tenth larger then): chosen once,
   // for the pack at rest, as large as it goes in whole screen pixels, its outline clear of the foil's edges
-  const packName = (c, w, h, up) => G.logoFit(c, w * 0.94, h * 0.2, up);
+  const PACK_TXT = 0.25; // (how much of a pack's height its two lines may have)
+  const packName = (c, w, h, up, grow) => G.logoFit(c, w * 0.94, h * 0.2, up, grow);
   // the picture on a magic pack, d wide round (cx, cy): two rings with runes turning slowly between them, a five-pointed star, and a fireball
   // bursting up out of it (on the elite ones Skybreaker, the bolt that splits the sky). Pixel art of whole screen pixels at every size: it is painted for the size it is shown at (some 45 to 80 pixels
   // across), a picture at a time and only when first shown; the circle (24 pictures to a rune's step) and the fire (12 to a loop) by themselves
@@ -973,11 +974,11 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     body(); c.lineWidth = 2; c.strokeStyle = '#100a0e'; c.lineJoin = tear > 0 ? 'round' : 'miter'; c.stroke(); c.lineJoin = 'miter';
     c.fillStyle = LK.deep; c.fill();
     c.save(); body(); c.clip();
-    // what is inside, in one slim strip across the foot, its print as large as the longest one (STANDARD CREATURE) may be here, and in the same narrow cut on every pack
-    const ed = rel ? 'RELIC EDITION' : `${el ? 'ELITE' : 'STANDARD'} ${spell ? 'MAGIC' : 'CREATURE'}`;
-    const ea = G.pixScale(c), eq = G.pixCalm(ea, c), pr = G.pixPrint(c, ed, 'STANDARD CREATURE', w - 9, '#fff'), eh = Math.max(7, h * 0.085, pr.h + Math.max(3.4, h * 0.045)), ey = by1 - 1.4 - eh / 2;
-    const F = packName(c, w, h, ea / eq), nameY = by0 + F.h * 0.93 + h * 0.018, top0 = nameY + F.h * 0.62, bot0 = ey - eh / 2; // (the campfire in it stands a little over the word)
-    const cx = w / 2, cy = (top0 + bot0) / 2, r = Math.min(w * 0.37, ((bot0 - top0) / 2 - 1.2) / 1.13); // (the picture stands midway between the name and the strip)
+    // what is inside, in a box across the foot: two lines one under the other, in the letters the names on the cards have, so that they can be read as easily
+    const words = rel ? ['RELIC', 'EDITION'] : [el ? 'ELITE' : 'STANDARD', spell ? 'MAGIC' : 'CREATURE'];
+    const ea = G.pixScale(c), eq = o.at ? ea / o.at : G.pixCalm(ea, c), pr = G.pixStack(c, [[words[0], '#ffffff'], [words[1], LK.name[1]]], 'STANDARD', w * 0.86, h * PACK_TXT, ea / eq, !!o.at), /* (o.at: it is drawn that much larger than at rest just now, growing into its place: all that is printed on it is chosen once, for the size it will have, and grows with it) */ eh = pr.h + Math.max(4.6, h * 0.058), ey = by1 - 1.4 - eh / 2;
+    const F = packName(c, w, h, ea / eq, !!o.at), nameY = by0 + F.h * 0.93 + h * 0.018, top0 = nameY + F.h * 0.62, bot0 = ey - eh / 2; // (the campfire in it stands a little over the word)
+    const cx = w / 2, cy = (top0 + bot0) / 2, r = Math.min(w * 0.37, ((bot0 - top0) / 2 - 1.2) / 0.98); // (the picture stands midway between the name and the box, its rim going a little behind both)
     { const fc = G.PackArt.face(kind, el, w, h, eq, { top: by0, bot: by1, y0: top0, y1: bot0 }), sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; if (fc) c.drawImage(fc.cv, w / 2 - fc.w / 2, 0, fc.w, h); else { c.fillStyle = LK.base; c.fillRect(w * 0.12, 0, w * 0.6, h); } c.imageSmoothingEnabled = sm; }
     if (spell) { // a magic circle, and a great fireball bursting out of it
       G.magicSeal(c, cx, cy, r * 2.26, t, el);
@@ -990,7 +991,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     for (let i = 0; i < 6; i++) { const a = (t * 1.7 + i * 1.3) % 1; if (a < 0.5) { c.fillStyle = `rgba(255,255,255,${0.9 - a * 1.8})`; const px = (((i * 37) % 100) / 100) * w, py = by0 + (((i * 61) % 100) / 100) * (by1 - by0); c.fillRect(px - 1.5, py, 3, 0.7); c.fillRect(px, py - 1.5, 0.7, 3); } }
     c.restore();
     G.drawLogo(c, w / 2, nameY, { fit: F, cols: LK.name, t });
-    c.fillStyle = 'rgba(10,6,12,0.65)'; c.fillRect(3, ey - eh / 2, w - 6, eh);
+    c.fillStyle = 'rgba(10,6,12,0.8)'; c.fillRect(3, ey - eh / 2, w - 6, eh);
     pr.put(w / 2, ey);
     c.fillStyle = trim; c.fillRect(3, ey - eh / 2, w - 6, 0.8); c.fillRect(3, ey + eh / 2 - 0.8, w - 6, 0.8);
     }

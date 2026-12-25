@@ -672,7 +672,7 @@ G.Battle = function (cfg) {
       if (p.onHit) { try { p.onHit(B.api, t); } catch (e) { warnOnce('proj.onHit', e); } }
     }
     else if ((p.kind === 'arrow' || p.kind === 'needle') && !p.pierceLine && !p.onLand) B.decals.push({ k: 'arrow', needle: p.kind === 'needle', x: p.tx + (R() - 0.5) * 6, y: p.ty + (R() - 0.5) * 4, a: Math.atan2(p.ty - p.sy, p.tx - p.sx) });
-    else if (p.kind === 'boulder') { T.crater(p.tx, p.ty, 6); FX.dust(p.tx, p.ty, 8); S.play('thud'); }
+    else if ((p.kind === 'boulder' || p.kind === 'rock') && !p.look && !p.onLand) rockMiss(p);
     if (p.pierceLine && p.src) { // the shot keeps going through the line
       for (const v of onLine(p.src, p.sx, p.sy, p.tx, p.ty, 90, 5)) if (v !== t) damage(p.src, v, p.dmg * 0.8, { crit: 1 });
       const a = Math.atan2(p.ty - p.sy, p.tx - p.sx); B.decals.push({ k: 'arrow', x: p.tx + Math.cos(a) * 90, y: p.ty + Math.sin(a) * 90, a });
@@ -681,6 +681,14 @@ G.Battle = function (cfg) {
     if (p.kind === 'weapon') weaponLands(p, t, hit, blocked); // stuck in it, splintered, glanced off a shield, or flying on past
     if (p.onLand) { try { p.onLand(B.api, p, hit); } catch (e) { warnOnce('proj.onLand', e); } } // hit or miss, it comes down somewhere (thrown props, js/props.js)
   }
+  // a stone that hit nobody: it keeps going along its arc, comes down further on, knocks a hole in the ground and breaks to pieces, which lie there a moment and are gone
+  const rockSize = (p) => p.size || (p.kind === 'boulder' ? Math.max(4, Math.min(9, ((p.src && p.src.rad) || 8) * 0.42)) : Math.max(2, Math.min(3.6, ((p.src && p.src.rad) || 6) * 0.3))); // (as large as js/fx.js draws it)
+  function rockMiss(p) {
+    if (p.tz > 5) { const T0 = Math.max(0.05, p.T), vx = (p.tx - p.sx) / T0, vy = (p.ty - p.sy) / T0, vz = Math.min(40, ((p.tz - p.sz) - 4 * p.arc) / T0), g = G.THROW.grav, t2 = Math.max(0.12, (vz + Math.sqrt(vz * vz + 2 * g * p.tz)) / g), far = Math.min(1, 90 / Math.max(1, Math.hypot(vx, vy) * t2)), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+      B.proj.push(Object.assign({}, p, { x: p.tx, y: p.ty, z: p.tz, sx: p.tx, sy: p.ty, sz: p.tz, tx: cl(p.tx + vx * t2 * far, X0, X1), ty: cl(p.ty + vy * t2 * far, Y0, Y1), tz: 0, t: 0, T: t2, arc: g * t2 * t2 / 8, dmg: 0, chance: 0, tgt: null, size: rockSize(p), rot0: (p.rot0 || 0) + p.t * (p.spinR || 6) * (p.dir || 1), done: false, hold: 0, pierceLine: false })); return; }
+    rockBreaks(p.tx, p.ty, rockSize(p), p.img, p.kind === 'boulder' ? Math.max(5, rockSize(p) * 0.85) : p.basic ? 0 : 3); }
+  function rockBreaks(x, y, size, img, hole) { if (T.isWater && T.isWater(x, y)) { B.rings.push({ x, y, r: 2, R: 5 + size, t: 0.4, c: '#cfe8f4' }); FX.dust(x, y, 3); if (size > 3) S.play('thud'); return; } // (into the water: a splash, and gone)
+    if (hole) T.crater(x, y, hole); FX.rockBreak(x, y, size, img); if (size > 3 || hole) S.play('thud'); }
   function explode(x, y, r, dmg, src, o = {}) {
     FX.explosion(x, y, r); B.shake = Math.max(B.shake, r / 4); S.play('boom');
     if (o.ignite) { T.ignite(x, y, r * 0.9, o.ignite); T.scorch(x, y, r * 0.45); }
@@ -1918,7 +1926,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     canSnatch: (u, v, medium) => canSnatch(u, v, medium), snatch: (u, v, o) => { if (!canSnatch(u, v, o && o.medium)) return false; u.snatch = { v, o: o || {}, t: 0 }; return true; }, // the Roc's Sky Snatch
     rope: (o) => freeRope(o), // physics rope driven by an ability (see the rope section above)
     breathPass: (u, t, dt, o) => breathPass(u, t, dt, o || {}), BP_WAIT, fwdAng: (u, mx, my, tx, ty, m) => fwdAng(u, mx, my, tx, ty, m), // strafing breath runs / a ground breather's forward cone
-    moveTo: (u, x, y, mul, dt) => moveTo(u, x, y, mul == null ? 1 : mul, dt), faceTo: (u, x) => faceTo(u, x, 1), reachUp: (u, t) => reachUp(u, t), rngd: (u) => rngd(u), // (js/props.js walks a giant to a rock)
+    moveTo: (u, x, y, mul, dt) => moveTo(u, x, y, mul == null ? 1 : mul, dt), faceTo: (u, x) => faceTo(u, x, 1), rockBreaks, reachUp: (u, t) => reachUp(u, t), rngd: (u) => rngd(u), // (js/props.js walks a giant to a rock)
     bounds: (u) => [X0, yTopOf(u), maxX(u), Y1], // (how far it can go: left, top, right, bottom)
   };
   B.start = () => { B.started = true; S.play('horn'); { const e = B.units.find((u) => u.elder && u.team === 0); if (e) { FX.text(e.x, e.y - (e.alt || 0) - e.spr.h * e.elderK - 16, 'ELDER WYRM', '#ffd23a', 1.5); FX.ring(e.x, e.y, e.rad * 2 + 12, '#ffd23a'); S.play('roar'); } } if (REL.size && G.SR) G.SR.start(B.api, REL); for (const u of B.units.slice()) runPassive(u, 'onStart'); for (const u of B.units) if (winged(u) && !u.aloft && !u.grounded) u.alt = 0; /* (everything with wings jumps up from where it stood) */ if (G.onBattleStart) G.onBattleStart(B); }; // (events.js: next-battle boons)

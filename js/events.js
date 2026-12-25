@@ -29,8 +29,8 @@
   // ---------- next-battle boons and curses (consumed by the first battle fought after they were set) ----------
   G.nextBoon = () => { const nb = RN.s && RN.s.started && RN.s.nextBattle; return nb && (!nb.node || nb.node === (RN.s.inBattle || RN.s.node)) ? nb : null; }; // (the one the coming battle will be fought with: its numbers show before the fight, js/ui.js G.liveStats)
   G.onBattleStart = (B) => {
-    const nb = RN.s && RN.s.nextBattle, sc = G.scene; if (!nb || !RN.s.started) return;
-    if (!sc || !sc.dbg || sc.dbg().B !== B) return; // only the run's own battle (not the sandbox or a test field)
+    const nb = RN.s && RN.s.nextBattle; if (!nb || !RN.s.started) return;
+    if (!B.ofRun) return; // only a battle of the run itself (js/scenes.js marks it): never the sandbox, the encyclopedia's sparring or a test field, and those don't use it up either
     const here = RN.s.inBattle || RN.s.node;
     if (nb.node && nb.node !== here) { RN.s.nextBattle = null; RN.save(); return; } // it was used up by an earlier battle
     nb.node = here; RN.save();

@@ -276,7 +276,7 @@ G.prewarmIcons = () => {
 G.SPELL_ICON = { heal: 'heart', lightning: 'bolt', drums: 'drum', fireball: 'flame', meteor: 'meteor' };
 
 // ---------- sound: tiny WebAudio synth for punchy, satisfying effects ----------
-// play(name, { pitch (semitones), vol (0..1), i (index, e.g. cash-out line) })
+// play(name, { pitch (semitones), vol (0..1), i (index, e.g. cash-out line), wait (s: it starts that much later) })
 G.Sfx = (() => {
   let ac = null, master = null, muted = false; const last = {}, ends = [];
   let vol = 0.5; try { muted = localStorage.getItem('warcamp_mute') === '1'; const v = parseFloat(localStorage.getItem('warcamp_sfx_vol')); if (v >= 0 && v <= 1) vol = v; } catch (e) {}
@@ -392,10 +392,10 @@ G.Sfx = (() => {
   // UI sounds vary only a little; combat sounds vary more so repeats don't sound robotic
   const UI = new Set(['coin', 'cashTick', 'cashTotal', 'buy', 'sell', 'relic', 'gem', 'tierup', 'card', 'cardHover', 'cardSelect', 'cardPlace', 'pack', 'packTear', 'packSlice', 'packPop', 'pickup', 'click', 'deny', 'win', 'lose', 'heal', 'horn']);
   const FAST = { cashTick: 15, cardHover: 25, coin: 20, hit: 30 };
-  const voice = (ctx, out, n, o) => ({ ctx, out, t: ctx.currentTime + 0.004, i: o.i || 0, v: o.vol == null ? 1 : Math.max(0, Math.min(1, o.vol)),
+  const voice = (ctx, out, n, o) => ({ ctx, out, t: ctx.currentTime + 0.004 + (o.wait || 0), i: o.i || 0, v: o.vol == null ? 1 : Math.max(0, Math.min(1, o.vol)),
     p: st(o.pitch || 0) * (1 + (Math.random() - 0.5) * (UI.has(n) ? 0.015 : 0.09)) });
   return {
-    unlock, get muted() { return muted; }, get ctx() { return ac; }, get out() { return master; }, // (ctx / out: the bus js/voice.js speaks into)
+    unlock, get muted() { return muted; }, get ctx() { return ac; }, get lag() { const l = ac && !muted ? ac.outputLatency || ac.baseLatency || 0 : 0; return Math.max(0, Math.min(0.25, l)); }, /* (lag: seconds from a sound's start until it is heard: long on phones, longer over the air) */ get out() { return master; }, // (ctx / out: the bus js/voice.js speaks into)
     toggle() { muted = !muted; try { localStorage.setItem('warcamp_mute', muted ? '1' : '0'); } catch (e) {} },
     get volume() { return vol; },
     set volume(v) { vol = Math.max(0, Math.min(1, v)); if (master) master.gain.value = 0.9 * vol; try { localStorage.setItem('warcamp_sfx_vol', String(vol)); } catch (e) {} },

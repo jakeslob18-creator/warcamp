@@ -1154,6 +1154,9 @@ The Sirens' conch turns a random enemy unit to your side for the first 4 seconds
 ## v0.9.107
 The Evil Eye line moves again: it was often stuck on an old picture while it floated or leaned (in the set-up and in the fight). Creature packs show the same picture in the shop, when opened and in the encyclopedia. The Balor's health bar and those of other winged or horned units sit closer to their heads and stay on the screen. The final bosses have 15% more health in their second form; Miasmar's and Vharzul's second form has its right health again after a reload. The wolf on the title screen can be petted. Range gained from size is no longer listed in the unit info. Wider, lower lettering on the packs.
 
+## v0.9.108
+Booster packs name themselves in two lines, as large as the names on the cards. Archers no longer show a second, painted arrow beside the bow as they shoot; the real one has a dark edge, so it can be seen on snow, and leaves when the string is let go. The same for the gyrocopter's bolts and the blimp's bombs. A curse or a blessing from the road now touches only the next battle of that run, and is not used up in the sandbox. Thrown rocks that miss come down, knock a hole in the ground, break to pieces and vanish. Opening a pack is quicker, its cut is heard when it is seen, and the lettering on the pack no longer changes size as it opens.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

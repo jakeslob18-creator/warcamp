@@ -1573,7 +1573,7 @@
         up: ['T2: 8 bolts that set their targets alight.', 'T3: Twin repeaters: 10 bolts, and the rotor wash throws nearby enemies back.'] } },
     // --- legendary ---
     goblin_blimp: { name: 'Goblin War-Blimp', tierNames: ['Goblin War-Blimp', 'Goblin Sky-Barge', 'Goblin Dread-Zeppelin'], race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 480, atk: 26, armor: 30,
-      range: 34, speed: 16, aspd: 2.1, cost: 6, sprite: 'goblin_blimp', tierMul: [1, 1.75, 2.95], ranged: true, proj: 'pot', weapon: 'fists', fly: true, hover: true, poise: 160, rad: 17, big: true, body: 'construct', material: 'metal', passive: 'gob_blimp',
+      range: 34, speed: 16, aspd: 2.1, cost: 6, sprite: 'goblin_blimp', tierMul: [1, 1.75, 2.95], ranged: true, proj: 'pot', bowH: 0.1, weapon: 'fists', fly: true, hover: true, poise: 160, rad: 17, big: true, body: 'construct', material: 'metal', passive: 'gob_blimp',
       ability: { id: 'gob_paradrop', mana: 60, name: 'Para-Drop', desc: 'A slow, tough airship that drifts over the enemy dropping bombs that burst on everyone below. Para-Drop: tips 2 goblin warriors over the rail onto the enemy line.',
         up: ['T2: 3 goblins drop, one of them a bomber, and the bombs burst wider.', 'T3: 4 goblins (two bombers) and a cluster of fire bombs.'] } },
     goblin_king: { name: 'Goblin King', race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 330, atk: 24, armor: 25,

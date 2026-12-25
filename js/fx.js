@@ -209,6 +209,10 @@ G.FX = function (B, R) {
         if (kind === 'arrow') add({ k: 'gib', x, y, z, vx: dir * (10 + R() * 25), vy: (R() - 0.5) * 16, vz: 40 + R() * 40, life: 3, c: '#9aa0a8', w: 1, h: 1, g: 360, bounce: 1, dry: true });
       } else if (col) for (let i = 0; i < 8; i++) add({ k: 'p', x, y, z: z + (R() - 0.5) * 4, vx: dir * R() * 40 + (R() - 0.5) * 40, vy: (R() - 0.5) * 16, vz: (R() - 0.3) * 50, life: 0.3 + R() * 0.25, c: col, s: 1, g: 0, fade: 1 }); // magic splashes off
     },
+    // a stone breaks where it comes down: pieces of its own picture (js/props.js) or, without one, of a grey lump as large as it was, hop off, lie still a moment and crumble; grit and dust with them
+    rockBreak(x, y, size, img) { const lo = G.LOW ? 0.6 : 1, S = G.rockShards(img, size), n = Math.max(2, Math.round(S.length * lo)); for (let i = 0; i < n; i++) { const s = S[i], a = R() * 6.283, v = 24 + R() * 38 + size * 3; add({ k: 'shard', im: s, x: x + s.dx * 0.6, y: y + (R() - 0.5) * 3, z: 1 + R() * size * 0.8, vx: Math.cos(a) * v + s.dx * 4, vy: Math.sin(a) * v * 0.4, vz: 32 + R() * 45 + size * 2, life: 1.3 + R() * 0.5, g: 340, hop: 2, q: (R() * 4) | 0, sp: (R() - 0.5) * 22 }); }
+      for (let i = 0; i < (5 + size * 1.6) * lo; i++) add({ k: 'p', x: x + (R() - 0.5) * size, y: y + (R() - 0.5) * 3, z: 2 + R() * 4, vx: (R() - 0.5) * 100, vy: (R() - 0.5) * 34, vz: 35 + R() * 75, life: 0.5 + R() * 0.5, c: S.cols[(R() * S.cols.length) | 0], s: 1, g: 340, fade: 1 });
+      F.dust(x, y, Math.round((3 + size) * lo)); },
     sparkle(x, y, c, n) { for (let i = 0; i < n; i++) add({ k: 'p', x: x + (R() - 0.5) * 12, y, z: R() * 6, vx: 0, vy: 0, vz: 16 + R() * 16, life: 0.8, c, s: 1, g: 0, fade: 1 }); },
     update(dt) {
       F.dyingUpdate(dt);
@@ -224,7 +228,8 @@ G.FX = function (B, R) {
           else if (p.k === 'gib') {
             if (p.bounce && p.vz < -40) { p.vz = -p.vz * 0.3; p.vx *= 0.5; p.vy *= 0.5; p.bounce = 0; if (!p.dry) T.bleed(p.x, p.y, 0.2, p.st); }
             else { p.life = 0; if (!p.small || R() < 0.35) B.decals.push({ k: 'chunk', x: p.x, y: p.y, c: p.c, w: p.w, h: p.h }); if (!p.dry && R() < 0.6) T.bleed(p.x, p.y, 0.25, p.st); }
-          } else { p.vz = 0; p.vx *= 0.8; p.vy *= 0.8; }
+          } else if (p.k === 'shard') { if (p.hop > 0 && p.vz < -30) { p.vz *= -0.34; p.vx *= 0.55; p.vy *= 0.55; p.sp *= 0.5; p.hop--; } else { p.vz = 0; p.vx *= 0.7; p.vy *= 0.7; p.sp = 0; } }
+          else { p.vz = 0; p.vx *= 0.8; p.vy *= 0.8; }
         }
       }
       for (let i = P.length - 1; i >= 0; i--) if (P[i].life <= 0) P.splice(i, 1);
@@ -706,6 +711,16 @@ G.heldRock = (c, u, f) => { const A = u.throwA; if (u._tipBall && f.face) { cons
   else if (f.grip && f.grip.R) [x, y] = f.grip.R; // (where it says its hand, jaws or trunk have it: js/props.js)
   else if (f.hand) [x, y] = G.handPt(f); else if (A.style === 'head' && f.face) { x = f.face.x - f.ax + f.face.r * 0.8; y = f.face.y - f.ay + f.face.r * 0.4; } else [x, y] = G.holdPoint(u, f, r);
   if (lump) c.drawImage(lump, Math.round(x - lump.width / 2), Math.round(y - r)); else G.drawPebble(c, x, y, r, A.t * 3); return [x, y]; };
+// a stone in pieces: its picture cut along a few cracks -> [canvas, with dx: how far from the middle it was], .cols: colours of its grit. Without a picture: of a lump size across. The last few are kept
+G.rockShards = (() => { const kept = new Map(), lump = (r) => { const w = Math.ceil(r * 2) + 2, [c, g] = G.Art.canvas(w, w), m = w / 2, im = g.createImageData(w, w), D = new Uint32Array(im.data.buffer); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const X = x + 0.5 - m, Y = y + 0.5 - m, a = Math.atan2(Y, X), d = Math.hypot(X, Y) / (r * (0.86 + 0.12 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7))); if (d > 1) continue; const s = d > 0.84 ? 0 : -X * 0.5 - Y > r * 0.42 ? 3 : -X * 0.5 - Y > -r * 0.25 ? 2 : 1; D[y * w + x] = [0xff30363e, 0xff4a545e, 0xff646e78, 0xff808a94][s]; } g.putImageData(im, 0, 0); return c; };
+  return (img, size) => { const key = img || Math.round(size), v = kept.get(key); if (v) return v; if (kept.size > 12) kept.delete(kept.keys().next().value); let c = img || lump(Math.max(2, Math.round(size))); const w = c.width, h = c.height; let px; try { px = new Uint32Array(c.getContext('2d').getImageData(0, 0, w, h).data.buffer); } catch (e) { return G.rockShards(null, size); }
+    const on = []; for (let i = 0; i < px.length; i++) if ((px[i] >>> 24) > 120) on.push(i); const out = [], n = Math.max(2, Math.min(7, Math.round(Math.sqrt(on.length) * 0.42))), R = G.Art.rng(on.length * 7 + w), seeds = []; if (!on.length) { out.cols = ['#8a8078']; return out; }
+    for (let k = 0; k < n; k++) { let best = on[0], bd = -1; for (let q = 0; q < 6; q++) { const i = on[(R() * on.length) | 0], x = i % w, y = (i / w) | 0; let d = 1e9; for (const s of seeds) d = Math.min(d, (s[0] - x) ** 2 + (s[1] - y) ** 2); if (d > bd) { bd = d; best = i; } } seeds.push([best % w, (best / w) | 0]); }
+    const L = seeds.map(() => []); for (const i of on) { const x = i % w, y = (i / w) | 0; let b = 0, bd = 1e9; seeds.forEach((s, k) => { const d = (s[0] - x) ** 2 + (s[1] - y) ** 2; if (d < bd) { bd = d; b = k; } }); L[b].push(i); }
+    for (const P of L) { if (P.length < 2) continue; let x0 = w, x1 = 0, y0 = h, y1 = 0; for (const i of P) { const x = i % w, y = (i / w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } const W = x1 - x0 + 1, H = y1 - y0 + 1, [q, g] = G.Art.canvas(W, H), im = g.createImageData(W, H), D = new Uint32Array(im.data.buffer), S = new Set(P); for (const i of P) { const x = i % w - x0, y = ((i / w) | 0) - y0, v = px[i], rim = P.length > 9 && (!S.has(i + w) || !S.has(i + 1)); D[y * W + x] = rim ? (0xff000000 | (((v >> 16) & 255) * 0.55) << 16 | (((v >> 8) & 255) * 0.55) << 8 | ((v & 255) * 0.55)) >>> 0 : (v | 0xff000000) >>> 0; } g.putImageData(im, 0, 0); q.dx = x0 + W / 2 - w / 2; out.push(q); } // (its broken side in shade)
+    out.cols = [0.2, 0.4, 0.6, 0.8].map((k) => { const v = px[on[(on.length * k) | 0]]; return `rgb(${v & 255},${(v >> 8) & 255},${(v >> 16) & 255})`; }); kept.set(key, out); return out; }; })();
+// one of them: turned by quarters, so its pixels stay square; at the end it crumbles away, dot by dot
+G.drawShard = (c, p) => { const im = p.im, w = im.width, h = im.height, q = (((p.q + Math.round(p.life * (p.sp || 0))) % 4) + 4) % 4, x = Math.round(p.x), y = Math.round(p.y - p.z) - (h >> 1), k = p.life < 0.4 ? p.life / 0.4 : 1; if (k < 1) c.globalAlpha = Math.max(0, Math.round(k * 5) / 5); if (p.z > 1.5 && k === 1) { c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x - (w >> 1), Math.round(p.y), w, 1); } if (!q) c.drawImage(im, x - (w >> 1), y); else { c.save(); c.translate(x, y + (h >> 1)); c.rotate(q * Math.PI / 2); c.drawImage(im, -(w >> 1), -(h >> 1)); c.restore(); } c.globalAlpha = 1; };
 G.drawPebble = (c, x, y, r, a) => { c.save(); c.translate(Math.round(x), Math.round(y)); c.rotate(a || 0);
   c.fillStyle = '#2e2a28'; c.beginPath(); for (let i = 0; i < 6; i++) { const t = i / 6 * 6.283, k = r * (0.85 + ((i * 7) % 3) * 0.1) + 0.8; c.lineTo(Math.cos(t) * k, Math.sin(t) * k * 0.85); } c.fill();
   c.fillStyle = '#7a7470'; c.beginPath(); for (let i = 0; i < 6; i++) { const t = i / 6 * 6.283, k = r * (0.85 + ((i * 7) % 3) * 0.1); c.lineTo(Math.cos(t) * k, Math.sin(t) * k * 0.85); } c.fill();
@@ -1112,10 +1127,12 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   if (B.airFx && B.airFx.length) B.airFx = B.airFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell light: pillars, beams, storms over the field
   // projectiles
   for (const p of B.proj) {
-    const q0 = p.hold && p.t < p.hold && p.src && p.src.alive && G.Cast ? G.Cast.pt(p.src, B) : null, held = q0 && q0.drawn, x = held ? q0.x : p.x, y = held ? q0.y - q0.z : p.y - p.z; // (still in the hand: just where the hand is drawn)
+    const q0 = p.hold && p.t < p.hold && p.src && p.src.alive && G.Cast ? G.Cast.pt(p.src, B) : null, held = q0 && q0.drawn; let x = held ? q0.x : p.x, y = held ? q0.y - q0.z : p.y - p.z; // (still in the hand: just where the hand is drawn)
+    if (p.kind === 'arrow' && p.basic && !p.hold && p.src && p.src.alive && !p.look) { const l = Math.min(0.12, p.T * 0.42); if (p.t < l) continue; const s = Math.min(1, (p.t - l) / (p.T - l)); x = p.sx + (p.tx - p.sx) * s; y = p.sy + (p.ty - p.sy) * s - (p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s)); } // (seen from the moment the string is let go: until then it is the one on the bow, in the archer's own picture. It strikes when it always did)
     if (p.look) { p.look(ctx, p, x, y, B.time); continue; } // a spell's own missile (js/spellfx.js)
     switch (p.kind) {
-      case 'arrow': { const a = Math.atan2((p.ty - p.tz) - (p.sy - p.sz), p.tx - p.sx); ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(a) * 6, y - Math.sin(a) * 6); ctx.stroke(); break; }
+      case 'arrow': { const a = Math.atan2((p.ty - p.tz) - (p.sy - p.sz), p.tx - p.sx); const cs = Math.cos(a), sn = Math.sin(a), ln = (d0, d1, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x - cs * d0, y - sn * d0); ctx.lineTo(x - cs * d1, y - sn * d1); ctx.stroke(); };
+        ln(-1.8, 0, 1, '#2a1a12'); ln(0, 8.6, 1.9, '#2a1a12'); ln(-0.4, 1.6, 0.8, '#ffffff'); ln(1.6, 6.4, 0.8, '#c89a66'); ln(6.4, 8, 1.1, '#f0eade'); break; } // (a dark edge, or it is lost on snow: steel tip, shaft, feathers)
       case 'weapon': G.drawThrownWeapon(ctx, p, x, y); break; // the thrower's own weapon, tumbling (spears point-first)
       case 'boulder': if (p.img && G.Props) { G.Props.drawProj(ctx, p, x, y); break; } { // scales with the thrower; a jagged, spinning rock with shading and dirt crumbs
         const r = p.size || Math.max(4, Math.min(9, ((p.src && p.src.rad) || 8) * 0.42)), sp = (p.t || 0) * 7;
@@ -1131,7 +1148,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       case 'web': if (G.SpiderQueen) G.SpiderQueen.drawWeb(ctx, p, x, y); break; // the Spider Queen's web shot (js/units/spiderqueen.js)
       case 'prop': if (G.Props) G.Props.drawProj(ctx, p, x, y); break; // a rock / log / trunk hurled by a giant (js/props.js)
       case 'rock': G.drawPebble(ctx, x, y, p.size || Math.max(2, Math.min(3.6, ((p.src && p.src.rad) || 6) * 0.3)) * (p.crit ? 1.3 : 1), p.t * 12 * (p.dir || 1)); break; // a tumbling stone
-      case 'pot': ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#ffb040'; ctx.fillRect(x - 1, y - 3, 1, 1); break;
+      case 'pot': if (p.src && p.src.def.passive === 'gob_blimp') { const X = Math.round(x), Y = Math.round(y); for (let j = -4; j <= 4; j++) { const w = [2, 3, 4, 4, 4, 4, 4, 3, 2][j + 4]; ctx.fillStyle = '#14121a'; ctx.fillRect(X - w, Y + j, w * 2 + 1, 1); if (Math.abs(j) < 4) { ctx.fillStyle = j < 0 ? '#4a4a56' : '#34343e'; ctx.fillRect(X - w + 1, Y + j, w * 2 - 1, 1); } } ctx.fillStyle = '#8a8a98'; ctx.fillRect(X - 2, Y - 2, 2, 1); ctx.fillStyle = '#c0a070'; ctx.fillRect(X + 1, Y - 5, 1, 1); ctx.fillRect(X + 2, Y - 6, 1, 1); ctx.fillStyle = Math.sin(p.t * 60) > 0 ? '#fff2a0' : '#ffb040'; ctx.fillRect(X + 3, Y - 7, 1, 1); break; } // (the blimp's bomb, as it hung on the winch)
+        ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#ffb040'; ctx.fillRect(x - 1, y - 3, 1, 1); break;
       case 'arcane': ctx.fillStyle = p.eye || '#8af0ff'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 1, 2, 2); break;
       case 'bolt': case 'poison': case 'frost': case 'acid': case 'eye': case 'radiant': {
         const col = p.color || B.FX.PCOL[p.kind], r = p.size || (p.aoe ? 4 : 3);
@@ -1148,6 +1166,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // particles
   for (const p of B.parts) {
     if (p.fade) ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
+    if (p.k === 'shard') { G.drawShard(ctx, p); continue; }
     ctx.fillStyle = p.c; if (p.k === 'gib') ctx.fillRect(p.x | 0, (p.y - p.z) | 0, p.w, p.h); else ctx.fillRect((p.x - p.s / 2) | 0, (p.y - p.z - p.s / 2) | 0, p.s, p.s);
     ctx.globalAlpha = 1;
   }

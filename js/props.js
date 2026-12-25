@@ -374,12 +374,12 @@
         if (Math.hypot(v.x - p.tx, (v.y - p.ty) * 1.25) > R + v.rad * 0.5 || Math.abs(vz - p.tz) > 28) continue;
         api.damage(p.src, v, p.dmg * 0.4, { knock: api.flying(v) ? 0 : 24 + p.mass * 2, poise: p.poise * 0.5 }); } }
     if (hit && p.tgt && p.tgt.alive && p.tgt.grounded > 2.3) api.text(p.tgt.x, p.tgt.y - p.tgt.spr.h - 10, 'Downed!', '#ffd23a', 0.9);
-    if (p.tz <= 4) { land(api, p); return; }
+    if (p.tz <= 4) { p.missed = !hit; land(api, p); return; }
     // it drops out of the sky (glancing off whatever it hit)
     const dir = p.dir || 1, Bd = bounds(T), R = api.R, rot = (p.rot0 || 0) + p.t * (p.spinR || 6) * dir;
     B.proj.push({ kind: 'prop', x: p.tx, y: p.ty, z: p.tz, sx: p.tx, sy: p.ty, sz: p.tz, tx: clamp(p.tx + dir * (hit ? -4 - R() * 8 : 8 + R() * 14), Bd.x0, Bd.x1), ty: clamp(p.ty + (R() - 0.5) * 8, Bd.y0, Bd.y1), tz: 0,
       t: 0, T: clamp(Math.sqrt(p.tz) * 0.075, 0.16, 0.62), arc: hit ? 6 : 2, src: p.src, tgt: null, spin: 0, img: p.img, mass: p.mass, pkind: p.pkind, held: p.held,
-      dir: hit ? -dir : dir, spinR: (p.spinR || 6) * 0.7, rot0: rot, falling: true, onLand: P.onLand });
+      dir: hit ? -dir : dir, spinR: (p.spinR || 6) * 0.7, rot0: rot, falling: true, missed: !hit, onLand: P.onLand });
   };
   function land(api, p) {
     const B = api.B, T = api.T, FX = api.FX, m = p.mass, x = p.tx, y = p.ty, H = p.held || {};
@@ -387,6 +387,7 @@
     FX.dust(x, y, 6 + (m | 0)); api.S.play('thud');
     if (m >= 9) { if (FX.clods) FX.clods(x, y, 4 + (m * 0.6 | 0), T.dirtCol ? T.dirtCol() : null); B.shake = Math.max(B.shake || 0, m >= 12 ? 4 : 2); }
     if (p.set && T.dropProp) { T.dropProp(p.pkind === 'log' ? 'log' : H.decor || 'rock', x, y, H.seed || 1); return; } // (let go of, not thrown: it lies there whole)
+    if (p.missed && (p.pkind === 'rock' || p.pkind === 'spire') && api.rockBreaks) { api.rockBreaks(x, y, 2.5 + m * 0.55, p.img, 3.5 + m * 0.35); return; } // (it hit nobody: a hole in the ground, the stone in pieces, and they are gone in a moment)
     if (p.pkind === 'rock') {
       if (m >= 10) { if (T.crater) T.crater(x, y, 4); if (T.dropProp) T.dropProp(H.decor && H.decor !== 'boulder' ? H.decor : rubble(T), x, y + 1, H.seed); } // a boulder leaves a rock behind
       else shards(api, x, y, m, '#8a8a90');

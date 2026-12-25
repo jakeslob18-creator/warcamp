@@ -778,7 +778,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.107', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.108', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -791,7 +791,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.107', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
+      G.txt(c, 'v0.9.108', G.W / 2, G.H - 12, '#a098b0', 10, 'center');
     },
   };
 };
@@ -817,7 +817,7 @@ G.packCards = (n, full) => { // how large the n cards of a pack are shown, and t
   const cwB = Math.min(base, fit), cw = Math.min(full || Math.round(base * K2), fit); return { gap, cw, ch: Math.round(cw * 1.39), chB: Math.round(cwB * 1.39) }; };
 G.PackScene = (kind, cards, o = {}) => {
   G.townMusic(); if (kind === 'unit' && G.Easel) G.Easel.cards(cards.concat(RN.s ? RN.s.hand : [])); // (their figures: js/easel.js)
-  let phase = 'pack', pt = 0, sel = -1, done = false, packTorn = false, packPopped = false, popS = -1, burst = false, lastHS = null; // (popS: seconds the cut strip has been flying)
+  let phase = 'pack', pt = 0, sel = -1, done = false, packPopped = false, popS = -1, burst = false, lastHS = null; // (popS: seconds the cut strip has been flying)
   // From the top: the title, the row of cards (RY: its top), under the chosen one its Take, then what it does, over your hand's box. On a screen high enough for it (foot) its flavor line follows, and Skip stands at the foot, in the middle;
   // on a low one Skip stands at the top right, across from Warband, and the flavor line up there between them, in the title's place while a card is chosen. Nothing of it ever moves
   const n = cards.length, TAKE = 27; let gap, cw, ch, x0, RY, stripY, skipY, endY, foot, LIFT = 9.5, bw, bh, BACK = null, FB = []; // (bw, bh: the cards as they stand in the pack, as wide as it holds them, however many there are. They stay as large in the row, unless it has no room for them all side by side; endY: how far down the words may go)
@@ -833,7 +833,10 @@ G.PackScene = (kind, cards, o = {}) => {
   const col = isR ? '#c8901c' : kind === 'spell' ? '#3d6bff' : '#c0402a', warm = isR ? '255,226,130' : kind === 'spell' ? '150,205,255' : '255,200,120';
   // the reveal: the open pack glides down (DOWN) until its mouth is under the row, each card slides up out of it, hidden by
   // the pack's front until it clears the lip (RISE), then sails to its place and turns over (FLY); STAG: between cards
-  const OPEN = 1.45, STAG = n <= 3 ? 0.155 : n <= 4 ? 0.14 : 0.125, DOWN = 0.24, RISE = 0.25, FLY = 0.36, T0 = (i) => DOWN * 0.8 + i * STAG, OUT = T0(cards.length - 1) + RISE, GONE = OUT + 0.42, END = OUT + FLY + 0.32;
+  // the opening, s: it grows into its place, the blade goes through it from CUT on for SLASH, the strip springs off at POP and the mouth gapes for GAPE; at OPEN the cards come. Each sound is asked for a little ahead of its moment
+  // (cue), so that it is heard when it is seen: a phone needs a tenth of a second and more to let one be heard, the screen some 20 ms to show a picture. The slice's bite comes 66 ms into its sound: as the blade is halfway
+  const CUT = 0.42, SLASH = 0.085, POP = 0.52, GAPE = 0.34, OPEN = 1.14, cued = {}, cue = (name, at) => { const s = at - G.Sfx.lag + 0.02; if (cued[name] || pt + 0.02 < s) return; cued[name] = 1; if (pt < at + 0.12 || name === 'pack') G.Sfx.play(name, { wait: Math.max(0, s - pt) }); };
+  const STAG = n <= 3 ? 0.155 : n <= 4 ? 0.14 : 0.125, DOWN = 0.24, RISE = 0.25, FLY = 0.36, T0 = (i) => DOWN * 0.8 + i * STAG, OUT = T0(cards.length - 1) + RISE, GONE = OUT + 0.42, END = OUT + FLY + 0.32;
   const HOVER = () => (foot ? 3 : 1.5); // how far a card rises under the mouse here (it stays clear of the title)
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
   const back = (v) => { v = Math.max(0, Math.min(1, v)); const k = 1.5; return 1 + (k + 1) * (v - 1) ** 3 + k * (v - 1) ** 2; }; // ease out with a small overshoot
@@ -859,7 +862,7 @@ G.PackScene = (kind, cards, o = {}) => {
   const drawPackAt = (c, t, tear, a, dx, dy, rot, sc, sy, slash, pop) => {
     const P = pack(); if (a <= 0.01) return;
     c.save(); c.globalAlpha = a; c.translate(P.cx + dx, P.cy + dy); c.rotate(rot); c.scale(sc, sc * sy);
-    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, slash, pop, hover: true, jumbo: o.jumbo, elite: o.elite, n, left: leftIn(), deckW: bw / P.pw });
+    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, slash, pop, hover: true, jumbo: o.jumbo, elite: o.elite, n, left: leftIn(), deckW: bw / P.pw, at: sc });
     else G.drawCardBack(c, -P.pw / 2, -P.ph / 2, P.pw, P.ph, col, kind === 'spell' ? 'MAGIC' : 'CREATURE');
     c.restore();
   };
@@ -874,8 +877,9 @@ G.PackScene = (kind, cards, o = {}) => {
     },
     update(dt) {
       pt += dt; if (popS >= 0) popS += dt;
-      if (phase === 'pack' && pt > 0.95 && !burst) { burst = true; spawnMotes(); }
-      if (phase === 'pack' && pt > OPEN) { phase = 'reveal'; pt = 0; G.Sfx.play('pack'); }
+      if (phase === 'pack') { cue('packSlice', CUT - 0.024); cue('packPop', POP); cue('pack', OPEN); }
+      if (phase === 'pack' && pt > POP + 0.25 && !burst) { burst = true; spawnMotes(); }
+      if (phase === 'pack' && pt > OPEN) { phase = 'reveal'; pt = 0; }
       for (const m of motes) { m.x += m.vx * dt; m.y += m.vy * dt; m.vx *= 1 - dt * 1.5; m.vy = m.vy * (1 - dt * 1.2) + 10 * dt; m.life -= dt; }
       for (let i = motes.length - 1; i >= 0; i--) if (motes[i].life <= 0) motes.splice(i, 1);
       cards.forEach((_, i) => { lift[i] += ((sel === i ? LIFT : 0) - lift[i]) * Math.min(1, dt * 14); });
@@ -889,7 +893,7 @@ G.PackScene = (kind, cards, o = {}) => {
       const lipRow = RY + ch + 10, bump = phase === 'pack' ? 0 : cards.reduce((a, _, i) => { const q = (pt - T0(i)) / RISE; return a + (q > 0 && q < 1 ? Math.sin(q * Math.PI) * 2.5 : 0); }, 0); // (the pack gives a little as each card leaves)
       const packDY = phase === 'pack' ? 0 : -6 + (lipRow - P.mouth + 6) * e0 + bump + sink * (G.H + 40 - lipRow), mouthY = P.mouth + packDY;
       { // a warm bloom that swells as the pack opens and settles once the cards are out
-        const b = phase === 'pack' ? sm((pt - 0.7) / 0.4) : 1 - 0.65 * sm(pt / 1.1);
+        const b = phase === 'pack' ? sm((pt - POP - 0.03) / 0.34) : 1 - 0.65 * sm(pt / 1.1);
         if (b > 0.01) { const R = 200 * Math.max(1, G.H / 360), bl = c.createRadialGradient(P.cx, mouthY, 4, P.cx, mouthY, R);
           bl.addColorStop(0, `rgba(${warm},${0.32 * b})`); bl.addColorStop(0.45, `rgba(${warm},${0.1 * b})`); bl.addColorStop(1, `rgba(${warm},0)`);
           c.fillStyle = bl; c.fillRect(P.cx - R, mouthY - R, R * 2, R * 2); }
@@ -899,14 +903,13 @@ G.PackScene = (kind, cards, o = {}) => {
       const flying = popS >= 0 && popS < (G.PACK_POP_T || 1); if (!flying) heads(); // (while the cut strip flies the titles are drawn over it, after the pack)
       const drawMotes = () => { for (const m of motes) { const a = Math.min(1, m.life / 0.4); c.fillStyle = `rgba(255,${kind === 'spell' ? 235 : 225},${kind === 'spell' ? 255 : 160},${a})`; c.fillRect(m.x - m.s / 2, m.y - m.s / 2, m.s, m.s); } };
       if (phase === 'pack') {
-        const intro = sm(pt / 0.35), grow = back(pt / 0.45);
-        const sway = Math.sin(Math.max(0, pt - 0.25) * 17) * 0.055 * sm((pt - 0.25) / 0.25) * (1 - sm((pt - 0.6) / 0.3)); // a gentle rocking that builds, then settles as it tears
-        const sl = (pt - 0.5) / 0.13, slash = Math.max(0, Math.min(1, sl)), tr = (pt - 0.66) / 0.42, tear = sm(tr); // a quick slice across the top, then the strip slides off
-        if (sl > 0 && !packTorn) { packTorn = true; G.Sfx.play('packSlice'); }
-        if (tr > 0 && !packPopped) { packPopped = true; popS = 0; G.Sfx.play('packPop'); }
+        const intro = sm(pt / 0.28), grow = back(pt / 0.36);
+        const sway = Math.sin(Math.max(0, pt - 0.2) * 20) * 0.05 * sm((pt - 0.2) / 0.2) * (1 - sm((pt - CUT - 0.08) / 0.22)); // a gentle rocking that builds, then settles as it tears
+        const sl = (pt - CUT) / SLASH, slash = Math.max(0, Math.min(1, sl)), tr = (pt - POP) / GAPE, tear = sm(tr); // a quick slice across the top, then the strip slides off
+        if (tr > 0 && !packPopped) { packPopped = true; popS = Math.min(0.03, pt - POP); }
         const pop = popS >= 0 ? Math.min(1, popS / (G.PACK_POP_T || 1)) : null; // the cut strip pops off and flies (on into the reveal: below)
         const squash = 1 - 0.045 * Math.sin(Math.PI * Math.max(0, Math.min(1, tr))), jolt = sl > 0 && sl < 1.6 ? Math.sin(Math.min(1.6, sl) / 1.6 * Math.PI) * 2 : 0; // the pack jolts with the cut
-        drawPackAt(c, t, tear, intro, jolt, (1 - intro) * 36 - 6 * sm((pt - 0.6) / 0.6), sway, 0.86 + 0.14 * grow, squash, slash, pop);
+        drawPackAt(c, t, tear, intro, jolt, (1 - intro) * 36 - 6 * sm((pt - CUT - 0.08) / 0.48), sway, 0.86 + 0.14 * grow, squash, slash, pop);
         drawMotes(); if (flying) heads();
         G.hit(0, 0, G.W, G.H, { click: () => { if (pt < OPEN) { pt = OPEN; if (!burst) { burst = true; spawnMotes(); } } } });
         return;
