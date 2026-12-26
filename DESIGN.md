@@ -1231,6 +1231,9 @@ The reroll turns the cards over as fast as the old flip (a third of a second); t
 ## v0.9.132
 The Solar flies in with its greatsword where that does more (a crowd to cleave, more damage, or no choice); Elves step out of the way when they dodge
 
+## v0.9.133
+The Skull Hermits wear real skulls: hollow sockets, a nose, cheekbones and teeth; the crab's own eyes come out from under them
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
