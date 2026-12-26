@@ -147,6 +147,7 @@ G.FLAVOR = {
     hellhound: 'Good doggo. Breathes fire. Still a good doggo.',
     hound_rider: 'Rides a hellhound. Never pets it without gloves.',
     chain_devil: 'Bring your own bolt cutters.',
+    soulmonger: 'Always read what you sign. Nobody does.',
     cerberus: 'Three heads, one appetite.',
     balor: 'When the sky turns red and the whip cracks, run.',
     // ---- aberrations ----

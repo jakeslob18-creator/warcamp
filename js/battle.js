@@ -412,7 +412,7 @@ G.Battle = function (cfg) {
     return eff;
   }
   function kill(t, src, eff, o) {
-    o = o || {}; let pd = null; const sto = t.status && t.status.stone > 0 && G.Stone ? t.status.stoneBy || {} : null; /* (killed while it is of stone) */ const eaten = !!(t.swallowed || o.vanish); // (whoever is swallowed is gone for good: nothing brings it back)
+    o = o || {}; if (t.soulOf) o = Object.assign({}, o, { vanish: 1, dust: null }); /* (a soul the Soulmonger keeps: it only goes out, js/units/soulmonger.js) */ let pd = null; const sto = t.status && t.status.stone > 0 && G.Stone ? t.status.stoneBy || {} : null; /* (killed while it is of stone) */ const eaten = !!(t.swallowed || o.vanish); // (whoever is swallowed is gone for good: nothing brings it back)
     if (t.team === 0 && REL.size && !eaten && G.SR && G.SR.deny(B.api, t, REL)) return;
     const dz = o.dust && !eaten && G.Deaths ? o.dz || G.Deaths.dust(B, t, src, o, t.hp + eff) : null; // (a ray that leaves nothing but dust: js/deaths.js. Null in a fight that nobody sees)
     if (!eaten) {
@@ -437,6 +437,7 @@ G.Battle = function (cfg) {
     const fall = () => { if (sto && pd !== 'vanish' && !o.vanish) { FX.gibs(t, 1, src); S.play('shatter', { pitch: t.big ? -3 : 1 }); } else if (t.copy && !(pd === 'vanish' && t.gone) && !o.vanish) { FX.die(t, src, { over: 0 }); S.play('splat'); } /* (a copy: all of it runs back into clay, js/deaths.js) */ else if (pd === 'vanish' || o.vanish) { /* e.g. a severed kraken arm slithering back into the sea; prey swallowed whole by the wurm */ }
     else if (gib) { FX.gibs(t, 1 + Math.min(2.5, overkill), src); S.play('splat'); B.shake = Math.max(B.shake, t.big ? 8 : 2); if (t.big) { B.shake = 10; FX.dust(t.x, t.y, 30); T.trample(t.x, t.y, 22, 1); } }
     else { FX.die(t, src, { over: Math.min(1, overkill), heavy: !!(src && (src.heavy || src.big)), ranged: !!(src && src.def && rngd(src)) }); S.play(G.bodyOf(t.def, t.spr) === 'construct' ? 'clank' : 'die'); } }; if (dz) { FX.quiet(fall); G.Deaths.begin(dz, pd); } else { fall(); if (sto && pd !== 'vanish') G.Stone.shatter(B.api, t, sto); } // animated fall / slump / crumble; the big-body thud lands on impact
+    if (G.Souls) { if (t.soulOf) G.Souls.fade(B.api, t); else if (t._brg) G.Souls.take(B.api, t); } // (it goes free; or it had made a bargain)
     unmask(t); if (G.Rising && pd !== 'vanish') G.Rising.fell(B, t); // (how it lies: js/rising.js)
     if (t.stuckW) dropStuck(t); // the corpse keeps the weapons stuck in it (js/fx.js die); from a body blown apart, crumbling or gone they fall to the ground
     if (src && src.alive && src.manaMax) gainMana(src, 8);
@@ -469,14 +470,14 @@ G.Battle = function (cfg) {
   // badly hurt, by material: blood / ichor drips, a treant's falling leaves and weeping sap, a machine's sparking joints
   // and a smoking vent, stone grit and flakes, bone dust, meltwater, embers, a mimic's dropped coin, a spirit's wisps
   function hurtFx(u) {
-    const mat = u.status.stone > 0 ? 'stone' : G.matOf(u.def), x = u.x + (R() - 0.5) * u.rad * 1.2, z = u.alt + u.z + u.spr.h * (0.25 + R() * 0.5), hl = G.hurtLvl(u), top = u.alt + u.z + u.spr.h * 0.85;
+    const mat = u.status.stone > 0 ? 'stone' : u.soulOf ? 'spirit' : G.matOf(u.def), x = u.x + (R() - 0.5) * u.rad * 1.2, z = u.alt + u.z + u.spr.h * (0.25 + R() * 0.5), hl = G.hurtLvl(u), top = u.alt + u.z + u.spr.h * 0.85;
     if (mat === 'plant' && R() < 0.4) FX.leaf(x, u.y, u.alt + u.z + u.spr.h * (0.4 + R() * 0.5));
     else if (mat === 'flesh' || mat === 'undead' || mat === 'ichor' || mat === 'plant') FX.drip(x, u.y, z, G.bloodOf(u.def)[1]);
     else if (mat === 'infernal') { if (R() < 0.5) FX.drip(x, u.y, z, G.bloodOf(u.def)[1]); else FX.fireBit(x, u.y, z); }
     else if (mat === 'magma') FX.fireBit(x, u.y, z);
     else if (mat === 'wood') { if (R() < 0.6) FX.leaf(x, u.y, u.alt + u.z + u.spr.h * (0.55 + R() * 0.4)); else FX.drip(x, u.y, z, G.bloodOf(u.def)[1]); }
     else if (mat === 'metal') { FX.sparks(x, u.y, z, hl >= 3 ? 4 : 2); if (hl >= 3 && R() < 0.45) FX.smoke(u.x + (R() - 0.5) * u.rad * 0.6, u.y, top); else if (R() < 0.2) FX.drip(x, u.y, z, '#141218'); }
-    else if (mat === 'spirit') FX.mote(x, u.y, z, G.elemColOf(u.def), 0.5);
+    else if (mat === 'spirit') FX.mote(x, u.y, z, u.soulOf ? '#8fd0fa' : G.elemColOf(u.def), 0.5);
     else if (mat === 'chest') { if (R() < 0.35) FX.coin(x, u.y, z); else FX.drip(x, u.y, z, '#6a4a2a'); }
     else if (mat === 'bone') FX.mote(x, u.y, z, R() < 0.5 ? '#d8d0bc' : '#a8a090', 0.5);
     else FX.drip(x, u.y, z, mat === 'ice' ? '#d8f0ff' : '#9a9288'); // meltwater, grit
@@ -553,7 +554,7 @@ G.Battle = function (cfg) {
     if (aliveCount() >= MAXU) return null;
     const team = owner ? owner.team : (o.team != null ? o.team : 1);
     const u = makeUnit({ id, tier: tier || 1, uid: ((owner && owner.card && owner.card.uid) || 'sum') + '~' }, team, x, y);
-    u.summoned = true; u.owner = owner || null; if (o.life) u.life = o.life;
+    u.summoned = true; u.owner = owner || null; if (o.life) u.life = o.life; if (owner && owner.soulOf) { u.soulOf = owner.soulOf; u.soul2 = 1; } /* (whom a soul calls is one as well) */
     traitUnit(u);
     const sm = (B.tv[team] && B.tv[team].summoner) || 0, sc = (o.scale || 1) * (1 + sm);
     if (sc !== 1) { u.maxhp *= sc; u.hp = u.maxhp; u.atk *= sc; }
@@ -1925,6 +1926,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (!B.started) { T.update(dt); FX.update(dt); B.stepRopes(dt); return; }
     B.time += dt; T.update(dt);
     if (B.tickers && B.tickers.length) B.tickers = B.tickers.filter((k) => { try { return k(dt) !== false; } catch (e) { warnOnce('ticker', e); return false; } }); // timed spell effects
+    if (B.soulQ) G.Souls.step(B.api); // (js/units/soulmonger.js)
     for (const u of B.units) if (u.alive) step(u, dt);
     for (const u of B.units) if (u.alive && u.def.fly && !u.gone) { const hi = Math.max(u.alt || 0, u.z || 0); if (hi > 11) u._up = true; else if (u._up && hi < 0.8) { u._up = false; if (u.rad >= 8 || u.big) FX.landing(u); else FX.dust(u.x, u.y, 4); } } // a flyer touching down: dust rolls away from a big one
     separate(dt);
@@ -1980,6 +1982,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     status: applyStatus,
     shoot: (u, t, o) => shoot(u, t, Object.assign({ kind: 'bolt', dmg: u ? u.atk : 5 }, o || {})),
     explode: (x, y, r, dmg, src, o) => explode(x, y, r, dmg, src, o || {}),
+    release: (t) => { if (t && t.alive) kill(t, null, 0, { vanish: 1 }); }, // (it is gone, and leaves nothing)
     summon, transform: (u, id, o) => doTransform(u, id, o || {}), mimic, copyable, faceWorth, finalOne: (id) => ENDS.has(id), copyOf: (v) => [FIRST[v.def.id] || v.def.id, Math.max(1, Math.min(3, v.asT || (v.card && v.card.tier) || v.tier || 1))],
     channel: (u, dur, fn) => { u.channel = { id: 'custom', t: dur, tick: 0, fn, el: 0 }; },
     buff: (u, k, v, t, src) => addBuff(u, k === 'hot' ? { k, v, t, by: CREDIT || ACTOR || undefined } : { k, v, t }, src === undefined ? abilSrc() : src), // heal-over-time remembers its healer (stats); the same ability's buff refreshes rather than stacks

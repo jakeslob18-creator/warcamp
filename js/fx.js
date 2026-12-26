@@ -23,13 +23,13 @@ G.FX = function (B, R1) {
     // sparks and shards and leak oil; stone and bone chip; ice shatters and drips; magma spits embers; a mimic splinters and
     // spills coins; spirits only shed motes. Wet drops stain the ground in their own colour where they land
     blood(x, y, z, n, dir, u) {
-      const def = u && u.def, sto = !!(u && u.status && u.status.stone > 0), mat = sto ? 'stone' : def ? G.matOf(def) : 'flesh', bc = sto ? ['#6f6c66', '#8f8b82', '#b4afa4'] : def ? G.bloodOf(def) : G.BLOODC.flesh, st = sto ? null : def ? G.stainOf(def) : 'red'; // (sto: turned to stone, js/units/basilisk.js)
+      const def = u && u.def, sto = !!(u && u.status && u.status.stone > 0), mat = sto ? 'stone' : u && u.soulOf ? 'spirit' : def ? G.matOf(def) : 'flesh', bc = sto ? ['#6f6c66', '#8f8b82', '#b4afa4'] : def ? G.bloodOf(def) : G.BLOODC.flesh, st = sto ? null : def ? G.stainOf(def) : 'red'; // (sto: turned to stone, js/units/basilisk.js)
       const pal = !sto && u && u.spr && u.def && u.def.sprite ? palette(u) : null, own = () => (pal && R() < 0.55 ? pal[(R() * pal.length) | 0] : bc[(R() * 3) | 0]);
       const drop = (c, sz, stain) => add({ k: 'b', x, y, z, vx: (R() - 0.5) * 50 + dir * R() * 50, vy: (R() - 0.5) * 24, vz: 30 + R() * 70, life: 2, c, s: sz || (R() < 0.2 ? 2 : 1), g: 320, dry: !stain, st: stain });
       const chip = (c, w, h, sp) => add({ k: 'gib', x, y, z, vx: ((R() - 0.5) * 60 + dir * R() * 55) * (sp || 1), vy: (R() - 0.5) * 26, vz: (40 + R() * 70) * (sp || 1), life: 2.5, c, w: w || 1, h: h || 1, g: 360, bounce: 1, dry: true, small: 1 });
       const spark = (c, k) => add({ k: 'p', x, y, z, vx: ((R() - 0.5) * 120 + dir * R() * 70) * (k || 1), vy: (R() - 0.5) * 40, vz: (20 + R() * 90) * (k || 1), life: 0.12 + R() * 0.22, c, s: 1, g: 300, fade: 1 });
       const dust = (c, m) => { for (let i = 0; i < m; i++) add({ k: 'p', x: x + (R() - 0.5) * 5, y, z: z + (R() - 0.5) * 4, vx: (R() - 0.5) * 24 + dir * 10, vy: (R() - 0.5) * 8, vz: 4 + R() * 14, life: 0.35 + R() * 0.35, c, s: 2, g: 0, fade: 1 }); };
-      if (mat === 'spirit') { for (let i = 0; i < Math.ceil(n / 3); i++) F.mote(x + (R() - 0.5) * 6, y, z + (R() - 0.5) * 6, R() < 0.3 ? '#ffffff' : G.elemColOf(def || {}), 0.4); return; }
+      if (mat === 'spirit') { for (let i = 0; i < Math.ceil(n / 3); i++) F.mote(x + (R() - 0.5) * 6, y, z + (R() - 0.5) * 6, R() < 0.3 ? '#ffffff' : u && u.soulOf ? '#8fd0fa' : G.elemColOf(def || {}), 0.4); return; }
       for (let i = 0; i < n; i++) {
         const q = R();
         switch (mat) {
@@ -314,7 +314,7 @@ G.bodyOf = (() => {
 // infernal (demons: dark ichor and embers), ichor (insects / spiders: green), wood (treants: bark, sap, leaves),
 // metal (machines: sparks, shards, oil, steam), stone (grit and chips), ice, magma, chest (mimics: splinters and coins), spirit
 G.MAT_IDS = {
-  ent: 'wood',
+  ent: 'wood', moonstag: 'spirit',
   giant_spiders: 'ichor', spiderling: 'ichor', spider_queen: 'ichor', giant_scorpion: 'ichor',
   mimic_r: 'chest', mimic_big: 'chest', mimic_e: 'chest', mimic_l: 'chest', mimicling: 'chest',
   animated_armor: 'metal', steel_construct: 'metal', goblin_stomper: 'metal', goblin_cannon: 'metal', goblin_gyrocopter: 'metal', goblin_mech: 'metal', goblin_blimp: 'metal', coinheart_golem: 'metal',
@@ -324,6 +324,7 @@ G.MAT_IDS = {
 };
 // per-unit colours for chips / shards / splinters (else the material's own, mixed with the unit's sprite colours)
 G.MATC = {
+  moonstag: ['#3a56b0', '#9cc4ff', '#ffffff'],
   mimic_r: ['#4a2e16', '#8a5a2a', '#b07a3a'], mimic_big: ['#4a2e16', '#8a5a2a', '#b07a3a'], mimicling: ['#4a2e16', '#8a5a2a', '#b07a3a'], mimic_e: ['#2e3038', '#6a6e78', '#a8acb6'], mimic_l: ['#7a5410', '#d8a020', '#ffe070'],
   coinheart_golem: ['#6a4a10', '#c89a30', '#ffe070'], clay_golem: ['#4a2a18', '#8a5a3a', '#b07a52'],
 };
@@ -350,7 +351,7 @@ G.stainOf = (() => { const m = new Map(), S = { undead: [52, 46, 30, 0.85], infe
     let r = mat === 'flesh' ? (def.race === 'Aberrations' ? [70, 16, 92, 1] : def.race === 'Angels' ? [168, 128, 34, 0.9] : 'red') : S[mat];
     if (def.id === 'clay_golem') r = [120, 76, 46, 0.5]; else if (def.id === 'coinheart_golem') r = undefined;
     m.set(k, r); return r; }; })();
-G.elemColOf = (def) => ({ fire_elemental: '#ff8a2a', water_elemental: '#5ab0ff', air_elemental: '#e8f4ff', wraith: '#8affd0', spectre: '#b8c0ff', phoenix: '#ffb040' })[def.id] || (def.element === 'fire' ? '#ff8a2a' : '#c8d0e0');
+G.elemColOf = (def) => ({ fire_elemental: '#ff8a2a', water_elemental: '#5ab0ff', air_elemental: '#e8f4ff', wraith: '#8affd0', spectre: '#b8c0ff', phoenix: '#ffb040', moonstag: '#cfe0ff' })[def.id] || (def.element === 'fire' ? '#ff8a2a' : '#c8d0e0');
 
 // resting pose for a dead body, baked once per frame canvas: { c, ox, oy } relative to the ground point, unit facing right.
 // sign: +1 fell forward, -1 fell backward (bipeds); quads/blobs ignore it.
@@ -1010,7 +1011,7 @@ G.headH = (f) => {
   return (f._hd = Math.max(6, (f.ay || c.height) - top));
 };
 // some carry wings, antlers or a crest far over their heads: their bar hangs over the head itself (measured in its own columns), not up there at the tips
-{ const HIGH = new Set(['balor', 'pit_fiend', 'horned_devil', 'red_dragon', 'omvara', 'omvara_unbound', 'chain_queen2', 'solar', 'planetar', 'roc', 'wyrmsworn', 'wyrmfiend', 'chimera', 'hermit_dragon', 'basilisk', 'undefeated']);
+{ const HIGH = new Set(['balor', 'pit_fiend', 'horned_devil', 'red_dragon', 'omvara', 'omvara_unbound', 'chain_queen2', 'solar', 'planetar', 'roc', 'wyrmsworn', 'wyrmfiend', 'chimera', 'hermit_dragon', 'basilisk', 'undefeated', 'soulmonger']);
   G.barH = (u) => { const f = u.spr.walk[0], all = G.headH(f), id = u.def.id, F = f && f.face; if (!F || !HIGH.has(id)) return all; if (f._hc != null) return f._hc;
     let top = -1; try { const c = f.c, w = c.width, h = c.height, r = Math.max(4, F.r || 4) * 1.25, x0 = Math.max(0, Math.floor(F.x - r)), n = Math.min(w, Math.ceil(F.x + r) + 1) - x0, d = c.getContext('2d').getImageData(x0, 0, n, h).data;
       out: for (let y = 0; y < h; y++) { let q = 0; for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 60 && ++q >= 3) { top = y; break out; } } } catch (e) { top = -1; }
@@ -1369,7 +1370,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const y = (Math.round((u.y - u.alt - u.z + bob) * PX.d + PX.f) - PX.f) / PX.d + limp, x = (Math.round(u.x * PX.a + PX.e) - PX.e) / PX.a + fl; u._vx = x - fl; u._vy = y - limp; // (it moves by the screen's own pixels, so it travels evenly; its feet are drawn in enough steps to stay where they stand: js/gait.js)
     const fr = f._id && G.Eight && !G.Eight.have(f) ? (u.spr.walk && u.spr.walk[0]) || f : f; // (still being painted: what hangs from it is asked of a picture that is there)
     if ((u._bf || u._lash) && fr.ropes && G.Eight && G.Motion) { const h8 = G.Motion.headOf(u, B)[2]; if (h8 != null) G.Eight.of(u, f, h8, time, B); } // (his whip hangs from the hand of the picture about to be drawn, not of the last one)
-    const L8 = fr.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = fr.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || fr.ropes : null, ra = u.invis > 0 ? 0.25 : 1;
+    const L8 = fr.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = fr.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || fr.ropes : null, ra = u.invis > 0 ? 0.25 : u.soulOf ? 0.6 : 1;
     // a rope is drawn shifted so its first point sits exactly on the hand of the frame being drawn
     const M = G.Motion ? G.Motion.pose(u, time, B) : null; // motion layer: gait bob, lean, wind-ups, turns (js/motion.js)
     const vf = G.Motion ? G.Motion.faceOf(u) : u.face, spinA = G.Motion ? G.Motion.spinOf(u) : null; // the facing as drawn (eases through turns), spin angle
@@ -1400,12 +1401,13 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); pX *= 1 - 0.05 * k; pY *= 1 + 0.04 * k; }
     if (pR) c.rotate(pR); if (pX !== 1 || pY !== 1) c.scale(pX, pY); const whole = Math.abs(pR) < 0.7 && pX > 0.7 && pX < 1.4 && pY > 0.7 && pY < 1.4 && !(M && M.rollS != null);
     if (u.invis > 0) c.globalAlpha = u.def.creeps ? 0.62 + Math.sin(time * 5) * 0.08 : 0.25 + Math.sin(time * 20) * 0.08; // (creeps: it hides by lying flat, it isn't see-through: the strangler vine)
-    else if (mat === 'spirit' && lvl >= 1) c.globalAlpha = lvl === 1 ? 0.86 : lvl === 2 ? 0.5 + 0.42 * Math.abs(Math.sin(time * 9 + u.anim)) : (0.28 + 0.55 * Math.abs(Math.sin(time * 17 + u.anim))) * (((time * 5 + u.anim) % 1) < 0.1 ? 0.35 : 1); // a spirit thins and flickers as it weakens
+    else if (u.soulOf && G.Souls) c.globalAlpha = G.Souls.alpha(u, time, B); // (js/units/soulmonger.js)
+    else if (mat === 'spirit' && lvl >= 1) c.globalAlpha = u.def.calmSpirit ? [1, 1, 0.92, 0.82 + 0.08 * Math.sin(time * 3)][lvl] /* (so large a one only thins a little: js/units/moonstag.js) */ : lvl === 1 ? 0.86 : lvl === 2 ? 0.5 + 0.42 * Math.abs(Math.sin(time * 9 + u.anim)) : (0.28 + 0.55 * Math.abs(Math.sin(time * 17 + u.anim))) * (((time * 5 + u.anim) % 1) < 0.1 ? 0.35 : 1); // a spirit thins and flickers as it weakens
     if (mat === 'metal' && lvl >= 3 && ((time * 4 + u.anim) % 1) < 0.08) c.translate((jx = ((time * 50) | 0) % 2 ? 1 : -1), 0); // a failing machine judders
     // wounds are baked into a copy of the frame (blood, slashes, cracks, chips) and deepen at 70% / 45% / 20% HP
     const b8 = E1 ? E1.f : f, bf1 = ((E ? E.sx : vf) < 0 && b8.mir) || b8, /* (mir: a rooted thing's picture for drawing mirrored, the ground it stands on turned over beforehand, so its roots stay as they are: js/units/plants3.js) */ LV = bf1.stk && G.StalkEyes ? G.StalkEyes.live(u, bf1, (E ? E.sx : vf) < 0 ? -1 : 1, time, B, lvl) : null, bf0 = LV || bf1; // (LV: the Watcher's eyestalks, each alive on its own: js/watcher.js)
     const body0 = lvl && !LV ? G.woundOf(bf0.c, mat, lvl, G.bloodOf(u.def)) : bf0.c;
-    const sto = u.status && u.status.stone > 0 ? G.Stone.look(u, B) : null; /* ([how far it has come over it / how cracked it is, a tremble of a pixel]: js/units/basilisk.js) */ const body = sto && !LV ? G.stoneOf(body0, sto[0]) : u.grey && !LV ? G.clayOf(body0) : body0, X0 = -Math.round(bf0.ax) + (sto ? sto[1] : 0), Y0 = -Math.round(bf0.ay), PV = [], put = (img, ink) => { if (!whole) { c.drawImage(!ink ? img : ink === '#ffffff' ? G.whiteOf(img) : G.tintOf(img, ink), X0, Y0); return; } const v = G.pixPose(img, -X0, -Y0, pR, pX, pY, M ? M.br : 0, ink), t1 = c.getTransform(); c.setTransform(T0); G.putPose(c, v, jx - v.ax, -v.ay); c.setTransform(t1); PV.push({ c: v.c, w: v.w, h: v.h, own: v.own, ax: v.ax, ay: v.ay, jx, a: c.globalAlpha }); };
+    const sto = u.status && u.status.stone > 0 ? G.Stone.look(u, B) : null; /* ([how far it has come over it / how cracked it is, a tremble of a pixel]: js/units/basilisk.js) */ const body = sto && !LV ? G.stoneOf(body0, sto[0]) : u.soulOf && !LV ? G.ghostOf(body0) : u.grey && !LV ? G.clayOf(body0) : body0, X0 = -Math.round(bf0.ax) + (sto ? sto[1] : 0), Y0 = -Math.round(bf0.ay), PV = [], put = (img, ink) => { if (!whole) { c.drawImage(!ink ? img : ink === '#ffffff' ? G.whiteOf(img) : G.tintOf(img, ink), X0, Y0); return; } const v = G.pixPose(img, -X0, -Y0, pR, pX, pY, M ? M.br : 0, ink), t1 = c.getTransform(); c.setTransform(T0); G.putPose(c, v, jx - v.ax, -v.ay); c.setTransform(t1); PV.push({ c: v.c, w: v.w, h: v.h, own: v.own, ax: v.ax, ay: v.ay, jx, a: c.globalAlpha }); };
     // things held are drawn in its side view's space: lean that space round with the body
     const lean = E1 ? () => { const V = E1.V; c.save(); c.transform(Math.max(0.25, V.c), 0.5 * V.s, 0, 1, 0, 0); } : () => c.save();
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'back'); // its catch, in (behind) the jaws
@@ -1426,7 +1428,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
       c.globalAlpha = ga; }
     const h = u.def.rooted ? bf1.ay : !(u.burn > 0) ? 0 : f._id && (f._src.pose.gait || fr !== f) ? u.spr.walk[0].ay : f.ay; // (for the flames on it, below)
     const st = u.status || {}, tint = (col, a) => { c.globalAlpha = a; if (LV) put(G.StalkEyes.tint(LV, col)); else put(bf0.c, col); c.globalAlpha = 1; };
-    if (sto && LV) tint('#96918a', 0.85); else if (u.grey && LV) tint('#a8a0a0', 0.75); if (u.zombie) tint('#5a8a2a', 0.45);
+    if (sto && LV) tint('#96918a', 0.85); else if (u.soulOf && LV) tint('#8fd0fa', 0.7); else if (u.grey && LV) tint('#a8a0a0', 0.75); if (u.zombie) tint('#5a8a2a', 0.45);
     if (u.soulT > B.time) tint('#eef8ff', 0.32 * Math.min(1, (u.soulT - B.time) / 0.18)); // its soul being torn out (wraith / spectre): it blanches
     if (st.frozen > 0 && !sto) tint('#9ae4ff', 0.6); else if (st.frost && !sto) tint('#bfefff', 0.25);
     if (st.poison && !sto) tint('#6aff4a', 0.2 + 0.05 * st.poison.n);

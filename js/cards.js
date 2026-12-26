@@ -695,7 +695,9 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     cel_mouther: { z: 1.5 },
     basilisk: { z: [1.55, 1.4, 1.22], x: [0, 0, 1], y: [3, 1, -2] }, // (the whole of its head, with crown and frill)
     bone_colossus: { z: [1.2, 1.2, 1.12], x: 0, y: [2, 2, 1] }, // (the crown of teeth, the horns, those on its shoulders)
+    moonstag: { z: [1.2, 1.06, 0.95], x: [-4, -4, -4], y: [-11, -14, -17] }, // (its head and all of its antlers, the moon between them)
     facetaker: { z: [1.75, 1.65, 1.5], x: 1, y: [6, 6, 5] }, // (head, shoulders and the first of its masks)
+    soulmonger: { z: [1.6, 1.5, 1.4], x: 0, y: [2, 2, 1] }, // (the lock, the lamps and the hand held out)
     cel_beholder: { z: [1.55, 1.3, 1.02], y: [-5, -8, -11] }, // (tier by tier: room above for its eyestalks, below for its grin)
     elf_hawkrider_foot: { z: 3 },
     elf_eagleknight_foot: { z: 3 },
