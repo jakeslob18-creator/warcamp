@@ -1202,6 +1202,9 @@ The Dragon Hermit's second shape moves anew (js/eight/hermit.js, js/units/hermit
 ## v0.9.123
 Legendary plant: the Thorn Mother (js/units/thornmother.js, js/eight/thornmother.js): rooted, vines, thorn spears, low walls of thorns, flowers that swallow small prey, Crown of Thorns; withers standing. When a legendary comes up in a pack or shop, 7 in 100 are drawn from those of a species or class you have three units of (G.KIN_LEG, RN.kinLegends in js/run.js); legendaries come no more often for it.
 
+## v0.9.124
+Balance: the Master of Bargains is weaker one against one: his chain heals him 30 / 20 / 10 percent, tier 3 x3.5 instead of 3.85, his souls have 110 percent instead of 125, and every soul he wins at tier 3 heals him by half. The Quarry King line hits large enemies harder with its second pair of fists (100 / 120 / 130 percent of a blow), tiers 2 and 3 stronger (x1.36, x2.5). The Facetaker's copy takes over the wounds of the one it copied, and alone with a legend it copied it loses (js/battle.js faceOff, G.FACE.duel).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

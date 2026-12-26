@@ -354,6 +354,10 @@ G.Battle = function (cfg) {
   // (its HP is already multiplied up, and %-of-max regen on top of that made a T2 troll at 1-2 all but unkillable)
   const seared = (u) => (/troll/.test(u.def.id || '') && (u.burn > 0 || (u.status && u.status.acid)) ? 0.5 : 1) * (u.card && u.card.alphaHp > 1 ? (G.BEAST_DEN && G.BEAST_DEN.alphaHeal != null ? G.BEAST_DEN.alphaHeal : 1) : 1);
   function healQ(u, amt, by) { if (u.alive && amt > 0) { const h0 = u.hp; u.hp = Math.min(u.maxhp, u.hp + amt * seared(u)); statHeal(by || CREDIT || ACTOR, u, u.hp - Math.max(0, h0)); } }
+  const noneBut = (a, b) => !B.units.some((w) => w.alive && w !== a && w !== b && !w.summoned && !w.soulOf);
+  // a Facetaker left alone with the very legend it copied: a copy is no match for its original (user, 25 Dec: one against one it should always lose). Whoever they have called counts with them, not as company
+  function faceOff(s, t) { const c = t.copy ? t : t.owner && t.owner.copy ? t.owner : s && s.copy ? s : s && s.owner && s.owner.copy ? s.owner : null, v = c && c.copy.v; if (!v || !v.alive || !c.alive || (G.RAR[v.def.rarity] || {}).idx < G.RAR.legendary.idx) return 1;
+    const F = B.faces; if (!(F.t > B.time)) { F.t = B.time + 0.2; F.duel = noneBut(c, v); } return F.duel ? G.FACE.duel[t === c || t.owner === c ? 0 : 1] : 1; }
   function damage(src, t, amt, o = {}) {
     if (!t || !t.alive || t.gone) return 0;
     if (t.dodge && src && !o.fire && !o.explode && !o.type && R() < t.dodge) { if (t.riposte) t.sure = true; FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
@@ -368,6 +372,7 @@ G.Battle = function (cfg) {
     if (src && src.vsBurn && t.burn > 0) eff *= 1 + src.vsBurn;
     if (t.status.frozen > 0) eff *= t.status.stone > 0 && G.Stone ? G.Stone.hurt(src, o) : o.saved ? 1.2 : 1.5; // frozen solid: frail, every blow hits half again as hard (one saved up on the wing: a fifth) (turned to stone: js/units/basilisk.js)
     if (o.crit) eff *= o.crit;
+    if (B.faces) eff *= faceOff(src || CREDIT || ACTOR, t);
     // what would burn it feeds it (the Shambling Mound and lightning): 60% of it as health, less with every bolt (and, like all immunities, as the fight drags on). After about 60% of its own health of it, it is full;
     // from then on it hurts, more and more, up to half of what it would do to anyone else
     let fed = false; if (type && t.def.absorb === type) { const A = G.ABSORB, k = B.time > G.RESIST_FADE.from ? Math.min(G.RESIST_FADE.max, (B.time - G.RESIST_FADE.from) / G.RESIST_FADE.over) : 0, w = Math.min(1, (t._fed || 0) / A.full + k), f = A.heal - (A.heal + A.hurt) * w; t._fed = (t._fed || 0) + eff / Math.max(1, t.maxhp);
@@ -530,11 +535,11 @@ G.Battle = function (cfg) {
     u.speed = n.speed; u.alt = n.alt; u.z = Math.max(0, u.z); u.aloft = false; u.tk = u.sw = u.fm = null; u.grounded = 0; u.poiseD = 0; u.blockT = u.blockK = 0; u.invis = 0; u.stalk = 0; u.meleeMode = false; u.shotMul = 1; u.leapMul = 0; u.after = 0; u.aoe = null; u.fighting = false; }
   function mimic(u, v, k) {
     const id = FIRST[v.def.id] || v.def.id, d = G.UNITS[id]; if (!d || !u.alive) return false; const T1 = Math.max(1, Math.min(3, v.asT || (v.card && v.card.tier) || v.tier || 1)), st = G.tierStats(d, T1);
-    const own = { hp: u.maxhp, dps: u.atk / u.aspd }, hp0 = v.maxhp, atk0 = v.atk * d.aspd / v.def.aspd, ar = Math.min(st.armor, 90) + Math.max(0, v.armor - (v.armorAdd || 0) - G.tierStats(v.def, T1).armor); // (of a boss in its last form: the look and the gifts of the first, the numbers of what stands there)
+    const less = (G.RAR[v.def.rarity] || {}).idx >= G.RAR.legendary.idx && noneBut(u, v) ? 0 : 1, own = { hp: u.maxhp * less, now: u.hp * less, dps: u.atk / u.aspd * less }, /* (less: one against one with a legend: js/battle.js faceOff) */ whole = Math.max(0.05, Math.min(1, v.hp / v.maxhp)), hp0 = v.maxhp, atk0 = v.atk * d.aspd / v.def.aspd, ar = Math.min(st.armor, 90) + Math.max(0, v.armor - (v.armorAdd || 0) - G.tierStats(v.def, T1).armor); // (of a boss in its last form: the look and the gifts of the first, the numbers of what stands there)
     // (never weaker than the Facetaker itself: a copy of a goblin is a very hard goblin)
     const hp = Math.max(hp0 * k * (u.hpMul || 1), own.hp), atk = Math.max(atk0 * k * (u.atkMul0 || 1), own.dps * d.aspd);
     const old = { def: u.def, spr: u.spr, hpMul: u.hpMul, atkMul0: u.atkMul0 }; reshape(u, id, T1);
-    u.asT = T1; u.copy = { of: id, by: old, k }; u.transformed = !!v.transformed; u.maxhp = hp * (1 + (u.shiftHeal || 0)); u.hp = u.maxhp; u.atk = atk; u.armor = ar + (u.armorAdd || 0); u.hpMul = u.maxhp / Math.max(1, st.hp); u.atkMul0 = atk / Math.max(0.01, st.atk);
+    u.asT = T1; u.copy = { of: id, by: old, k, v }; B.faces = B.faces || { t: 0 }; u.transformed = !!v.transformed; u.maxhp = hp * (1 + (u.shiftHeal || 0)); u.hp = Math.min(u.maxhp, Math.max(own.now, u.maxhp * whole)); /* (wounds and all; but it loses none of its own health by it) */ u.atk = atk; u.armor = ar + (u.armorAdd || 0); u.hpMul = u.maxhp / Math.max(1, st.hp); u.atkMul0 = atk / Math.max(0.01, st.atk);
     u.ls = Math.max(u.ls || 0, d.lifesteal || 0); u.regen = Math.max(u.regen || 0, d.regen || 0); u.mana = 0; u.channel = null; u.pend = null; u.swing = 0; u.atkT = 0.5; u.stunImm = u.stunImm || !!v.stunImm; u.grey = 1; u.shape0 = { id: old.def.id, hpMul: old.hpMul, atkMul0: old.atkMul0, face: 1 };
     setReach(u); clearStatus(u); u.stun = 0; u.wounds.length = 0; clampU(u); runPassive(u, 'onStart'); return true;
   }
