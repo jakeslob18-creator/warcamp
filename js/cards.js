@@ -642,9 +642,13 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     return (PIX[kind] = cv);
   }
   G.statSprite = pixSprite; // the card stat emblems (sword / shield / heart), also used by the details panel
-  const blit = (c, kind, cx, cy, k) => { const cv = pixSprite(kind); c.imageSmoothingEnabled = false; c.drawImage(cv, Math.round(cx - (cv.width * k) / 2), Math.round(cy - (cv.height * k) / 2), cv.width * k, cv.height * k); return cv; };
+  const blit = (c, kind, cx, cy, k) => { const cv = pixSprite(kind), q = k % 1 ? G.S || 1 : 1; c.imageSmoothingEnabled = false; c.drawImage(cv, Math.round((cx - (cv.width * k) / 2) * q) / q, Math.round((cy - (cv.height * k) / 2) * q) / q, cv.width * k, cv.height * k); return cv; }; // (on whole pixels of the screen)
   // one number size per card width (smaller than before); every number on a card uses it
-  const statLayout = (c, w) => ({ NUM: Math.max(9, Math.min(12.5, Math.round(w * 0.25) / 2)), k: w >= 104 ? 2 : 1 });
+  // how large the three emblems stand (k: logical px to one of their own pixels): 1 on small cards; on large ones (a pack's, the encyclopedia's page) as large as goes into a third of the card with a little air to the
+  // next one, in whole pixels of the screen where that costs little, never more than 2. (It was 1 up to a card 103 wide and 2 from 104 on: a pack's cards are just that wide, so that the emblems doubled when the
+  // game went full screen, and touched. User, 25 Dec)
+  const emblemK = (w) => { if (w <= 62) return 1; const S = G.S || 1, fit = Math.max(1, Math.min(2, ((w - frameThick(w) * 2) / 3 - 1) / 16)), k = w >= 78 ? fit : 1 + (fit - 1) * (w - 62) / 16, u = Math.floor(k * S + 0.15); return u / (k * S) >= 0.86 ? Math.max(1, u / S) : k; };
+  const statLayout = (c, w) => ({ NUM: Math.max(9, Math.min(12.5, Math.round(w * 0.25) / 2)), k: emblemK(w) });
   const nameSize = (w) => Math.min(w >= 90 ? 13 : 9, Math.max(8, w * 0.16)), typeOf = (c, w, aw, NUM) => G.cardType(c, w, aw / 3 - 0.5, aw - 2, NUM, nameSize(w));
   G.cardNamePx = (c, w) => typeOf(c, w, w - frameThick(w) * 2, statLayout(null, w).NUM).name; // (the size names have on cards this wide: relics use it, too)
   function drawStats(c, st, def, w, h, ax, ay, aw, ah, NUM, k, style) {
@@ -755,7 +759,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     // and tooltips spell out the whole effect); def.cardLbl still allows a few lines; the strip grows to hold them
     const spLines = spell ? String(def.cardLbl && G.spellTier ? def.cardLbl(G.spellTier(def, tier)) : def.card && G.spellTier ? def.card(G.spellTier(def, tier)) : G.spellLabel ? G.spellLabel(def, tier) : def.kind === 'heal' ? `HEAL ${def.power}` : def.kind === 'buff' ? `+${Math.round(def.power * 100)}% ATK` : `DMG ${def.power}`).split('\n') : null;
     const lnH = spLines && spLines.length > 1 ? Math.max(7, Math.round(NUM * 0.95)) : 0;
-    const shh = spell ? Math.max(14, Math.round(NUM * 1.75)) + lnH * (spLines.length - 1) : style === 'B' ? Math.round(NUM * 1.6) : 17 * k + 2, sy = ay + ah - shh;
+    const shh = spell ? Math.max(14, Math.round(NUM * 1.75)) + lnH * (spLines.length - 1) : style === 'B' ? Math.round(NUM * 1.6) : Math.round(17 * k) + 2, sy = ay + ah - shh;
     const nh = Math.max(10, Math.round(h * 0.115)), ny = sy - nh, py0 = ny - clampN(Math.round(b * 0.3), 1, 3);
     const plates = w >= 40 && py0 - ay >= ah * 0.38 ? { y0: py0, y1: ny } : null; // too small a card keeps one window
     return { b, ax, ay, aw, ah, NUM, k, style, spLines, lnH, shh, sy, nh, ny, py0, plates };
@@ -838,7 +842,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       if (def.rarity !== 'mythic' && tier < 3) pips(Math.max(6, Math.round(w * 0.09)));
       else starMark(); // at its top tier every unit earns the star of its gemstone; a mythic has no tiers and always wears its red one
       // how much of the team it takes: a small war banner hung in the art window's top right corner (js/teamsize.js), clear of its notch
-      { const bw = k === 2 ? 24 : Math.max(9, NUM * 1.55), dd = Math.max(0, S.rn * 0.6); G.drawTeamBanner(c, ax + aw - bw / 2 - 0.9 - dd * 0.35, ay + 2 + dd * 0.6, bw, G.costAt(def, tier)); }
+      { const bw = Math.min(24, Math.max(9, NUM * 1.55, (w - 60) * 0.545)), dd = Math.max(0, S.rn * 0.6); G.drawTeamBanner(c, ax + aw - bw / 2 - 0.9 - dd * 0.35, ay + 2 + dd * 0.6, bw, G.costAt(def, tier)); }
       if (st.count > 1 && (o.count != null ? o.count > 0 : !o.noCount)) G.txt(c, '×' + (o.count != null ? o.count : st.count), ax + 3, ay + Math.max(6, Math.round(w * 0.1)) + 3 + NUM / 2 + 1, o.count != null ? '#7dff8a' : '#fff', NUM, 'left', true); // (o.count: how many still stand, in a fight)
     }
     if (o.label) { // a note laid on the card (EVOLVES, why it can't be taken): a dark tab at the foot of the art, fitted inside the opening

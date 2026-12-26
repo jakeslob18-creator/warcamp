@@ -1187,6 +1187,9 @@ The second painter (js/easel.js) now also paints card borders and the velvet box
 ## v0.9.118
 Immunity to a kind of damage ends once it has shrugged off 75% of the unit's max health (js/battle.js G.IMMUNE, soak, shrug, shrugStatus; u._imm; G.immuneLeft / G.immunities for js/ui.js liveExtras). The old Dragon Hermit fights with his staff: opt-in moves of a folk3 fighter (s.moves), def.blow [seconds to the hit, after it]; numbers retuned. The Caustic Tide swells up already rolling and runs out slowly: X, rise and seen in js/spells_venom.js.
 
+## v0.9.119
+Card emblems (sword, shield, heart) on large cards are fitted into a third of the card in whole screen pixels (js/cards.js emblemK) instead of jumping from 1 to 2 at 104 px of width; the team banner grows evenly, too.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
