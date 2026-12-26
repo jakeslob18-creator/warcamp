@@ -1117,6 +1117,9 @@ const PX = { a: 1, d: 1, e: 0, f: 0 }; // how the field lies on the screen while
 { let lv = 0; const back = (c, m0) => { for (let i = 0; i < 90 && c.miterLimit !== m0; i++) c.restore(); };
   G.sure = (c, f, who) => { const m0 = c.miterLimit; c.save(); c.miterLimit = 11 + ++lv; try { f(); } catch (e) { G.fault(e, who); } lv--; back(c, m0); };
   G.sureAll = (c, L, f, who) => { const m0 = c.miterLimit, m = 11 + ++lv; c.save(); c.miterLimit = m; for (const o of L) try { f(o); } catch (e) { G.fault(e, o.who || who); back(c, m0); c.save(); c.miterLimit = m; } lv--; back(c, m0); }; }
+// where an Elf stepping aside is drawn: [x, y from where it stands, how far it leans, how much of the breath behind it is left, seconds since]; js/battle.js stepAside
+G.sidestep = (u, B) => { const d = u._dg, t = B.time - d.t0; if (t < 0 || t > 0.46 || !u.alive) { u._dg = null; return null; } if (d.at === B.time) return d.r; d.at = B.time; const s3 = (v) => v * v * (3 - 2 * v), o = 1 - Math.min(1, t / 0.1), q = t < 0.1 ? 1 - o * o : t < 0.19 ? 1 : 1 - s3((t - 0.19) / 0.27), k = Math.max(0.8, Math.min(1.7, ((u.spr && u.spr.h) || 26) / 27)), a = d.shot ? 2 : 5.5, b = (d.shot ? 5.5 : 2.5) * d.sd;
+  return (d.r = [(d.ax * a - d.ay * b) * k * q, (d.ay * a + d.ax * b) * k * q * 0.72 - (t < 0.19 ? 1.2 * Math.sin(t / 0.19 * Math.PI) : 0), d.ax * (d.shot ? 0.09 : 0.17) * q, Math.max(0, 1 - t / 0.3), t]); };
 G.drawBattle = (ctx, B, time, opts = {}) => {
   { const m = ctx.getTransform(), a = m.a || 1, d = m.d || 1; PX.a = a; PX.d = d; PX.e = m.e; PX.f = m.f; } // (units glide by the screen's own pixels, not by the field's: drawUnit)
   const T = B.T; B.iconHits = []; // where each overhead icon was drawn this frame (world space), for hover / hold
@@ -1156,10 +1159,10 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.def.holeFight && G.WurmFx) { G.WurmFx.hole(ctx, u.x, u.y, 'back', T.dirtCol ? T.dirtCol() : [110, 80, 55]); } // its burrow (the near lip is drawn over it, below)
     const fly = u.alt + u.z;
     let hx = 0, hk = 1; if (u.def.hop && G.Motion) { const M = G.Motion.pose(u, time, B); hx = M.dx * G.Motion.faceOf(u); hk = 1 - Math.min(0.4, Math.max(0, -M.dy) / 28); } // a hopper: under the box as drawn, smaller while it's up
-    if (u.pullA || u._lg) { const g = G.lungeOf(u, B); if (g) hx += g[0]; }
-    if (!u.def.holeFight) G.Kept.oval(ctx, u.x + hx, u.y, u.rad * (fly > 4 ? 0.8 : 1) * hk, u.rad * 0.4 * hk, '#000', 0.28 * (0.5 + 0.5 * hk)); // (a burrow is its own shadow)
+    if (u.pullA || u._lg) { const g = G.lungeOf(u, B); if (g) hx += g[0]; } let hy = 0; if (u._dg) { const g = G.sidestep(u, B); if (g) { hx += g[0]; hy = g[1]; if (!G.LOW && g[4] < 0.42) { const q = g[4] / 0.42, d = u._dg, col = ['#a8d890', '#dceca8', '#c0ecd4']; for (let i = 0; i < 3; i++) { const s = i - 1; ctx.globalAlpha = 0.75 * (1 - q) * (i === 1 ? 1 : 0.8); ctx.fillStyle = col[i]; ctx.fillRect(Math.round(u.x + s * 4 - d.ax * 5 * q + Math.sin(q * 5 + i * 2) * 2), Math.round(u.y - fly - 3 - i * 3 - 5 * Math.sin(q * 2.6) + s), 2, 1); } ctx.globalAlpha = 1; } } } // (a few leaves stirred up where it stood)
+    if (!u.def.holeFight) G.Kept.oval(ctx, u.x + hx, u.y + hy, u.rad * (fly > 4 ? 0.8 : 1) * hk, u.rad * 0.4 * hk, '#000', 0.28 * (0.5 + 0.5 * hk)); // (a burrow is its own shadow)
     if (u.invis > 0 && u.team === 1) continue;
-    if (G.CBC) G.CBC.ring(ctx, u, hx); else G.Kept.oval(ctx, u.x + hx, u.y, u.rad + 1.5, u.rad * 0.45 + 1, u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)', 1, 1);
+    if (G.CBC) { if (hy) ctx.translate(0, hy); G.CBC.ring(ctx, u, hx); if (hy) ctx.translate(0, -hy); } else G.Kept.oval(ctx, u.x + hx, u.y + hy, u.rad + 1.5, u.rad * 0.45 + 1, u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)', 1, 1);
     if (u.elder) G.elderRing(ctx, u, time);
   } }, 'shadows'); G.sure(ctx, () => {
   // y-sorted world
@@ -1399,7 +1402,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const limp = lvl >= 2 && walkV && grounded && mat !== 'spirit' ? (u.spr._gait ? ((((u.anim + 3) % 4) + 4) % 4 < 2 ? 1 : 0) : (u.anim | 0) % 2 ? 1 : 0) : 0; // (it gives on one leg)
     const fl = u.flinch > 0 && !u.def.rooted ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
     const lg = u.pullA || u._lg ? G.lungeOf(u, B) : null; // (in to the hilt of its weapon, and out again)
-    const hp = u._hop && G.SkullHermits ? G.SkullHermits.at(u, B) : null; /* (a Skull Hermit on somebody's head: js/eight/skullhermits.js) */ const OF = u._frO && G.Farrier ? G.Farrier.off(u, B.time) : null, /* (just let go: from the tongs to where it is) */ y = (Math.round((u.y - u.alt - u.z + bob - (hp ? hp.up : 0)) * PX.d + PX.f) - PX.f) / PX.d + limp + (OF ? OF[1] : 0) + (lg ? lg[1] : 0), x = (Math.round((u.x + (hp ? hp.x : 0)) * PX.a + PX.e) - PX.e) / PX.a + fl + (OF ? OF[0] : 0) + (lg ? lg[0] : 0); u._vx = x - fl; u._vy = y - limp; // (it moves by the screen's own pixels, so it travels evenly; its feet are drawn in enough steps to stay where they stand: js/gait.js)
+    const DG = u._dg ? G.sidestep(u, B) : null; // (an Elf stepping out of the way)
+    const hp = u._hop && G.SkullHermits ? G.SkullHermits.at(u, B) : null; /* (a Skull Hermit on somebody's head: js/eight/skullhermits.js) */ const OF = u._frO && G.Farrier ? G.Farrier.off(u, B.time) : null, /* (just let go: from the tongs to where it is) */ y = (Math.round((u.y - u.alt - u.z + bob - (hp ? hp.up : 0) + (DG ? DG[1] : 0)) * PX.d + PX.f) - PX.f) / PX.d + limp + (OF ? OF[1] : 0) + (lg ? lg[1] : 0), x = (Math.round((u.x + (hp ? hp.x : 0) + (DG ? DG[0] : 0)) * PX.a + PX.e) - PX.e) / PX.a + fl + (OF ? OF[0] : 0) + (lg ? lg[0] : 0); u._vx = x - fl; u._vy = y - limp; // (it moves by the screen's own pixels, so it travels evenly; its feet are drawn in enough steps to stay where they stand: js/gait.js)
     const fr = f._id && G.Eight && !G.Eight.have(f) ? (u.spr.walk && u.spr.walk[0]) || f : f; // (still being painted: what hangs from it is asked of a picture that is there)
     if ((u._bf || u._lash) && fr.ropes && G.Eight && G.Motion) { const h8 = G.Motion.headOf(u, B)[2]; if (h8 != null) G.Eight.of(u, f, h8, time, B); } // (his whip hangs from the hand of the picture about to be drawn, not of the last one)
     const L8 = fr.ropes && G.Eight ? G.Eight.ropesOf(u) : null, RL = fr.ropes && u._ropes && !(u._ropeHide > B.time) ? L8 || fr.ropes : null, ra = u.invis > 0 ? 0.25 : u.soulOf ? 0.6 : 1;
@@ -1430,6 +1434,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (M && (M.dx || M.dy)) { if (E1) c.translate(Math.round(M.dx * E.V.c), Math.round(M.dy + M.dx * E.V.s * 0.5)); else c.translate(M.dx, M.dy); }
     // its lean and stretch: the body is posed in whole pixels (G.pixPose, in put() below); what it holds or has stuck in it goes along on the canvas
     let pR = 0, pX = 1, pY = 1, jx = 0; const T0 = c.getTransform(); if (M) { pR = M.rot * (E1 ? E.V.c : 1); pX = M.sx; pY = M.sy; }
+    if (DG) pR += DG[2] * ((E ? E.sx : vf) < 0 ? -1 : 1) * (E1 ? Math.abs(E.V.c) : 1); // (leaning away from it)
     if (lvl >= 2 && walkV && grounded && !u.big) pR += lvl >= 3 ? 0.07 : 0.04; // hunched forward when badly hurt
     if (u.flinch > 0 && !u.big) { const k = Math.min(1, u.flinch / 0.1); pX *= 1 - 0.05 * k; pY *= 1 + 0.04 * k; }
     if (pR) c.rotate(pR); if (pX !== 1 || pY !== 1) c.scale(pX, pY); const whole = Math.abs(pR) < 0.7 && pX > 0.7 && pX < 1.4 && pY > 0.7 && pY < 1.4 && !(M && M.rollS != null);
@@ -1451,6 +1456,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const WG = u.stuckW && G.Wounds && G.Wounds.geo(pic), wl = u.stuckW ? (WG ? u.stuckW.filter((w) => !w.at) : u.stuckW) : null, sk = wl && wl.length ? stuckView(u, f, E, E1, LV ? LV.bare : bf0) : null; if (sk) { sk.list = wl; G.drawStuck(c, u, sk, 0); } // weapons stuck in it, on the side turned from you: behind the body, only what sticks out past it shows
     if (LV) G.StalkEyes.at(u, B, x, y + sinkPx, (E ? E.sx : vf) < 0 ? -1 : 1, eK, M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, pR, pX, pY, M && M.br > 0.4 && !Math.round(-Y0 * (pY - 1)) ? 1 : 0); // (where its eyes are, for what they let fly)
     if (u.lit && u.alive) { const [col, al] = u.lit, a0 = c.globalAlpha, v = whole ? G.pixPose(bf0.c, -X0, -Y0, pR, pX, pY, M ? M.br : 0, col) : null, t1 = c.getTransform(); c.globalAlpha = a0 * al; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { if (v) { c.setTransform(T0); c.translate(dx, dy); G.putPose(c, v, jx - v.ax, -v.ay); } else c.drawImage(G.tintOf(bf0.c, col), X0 + dx, Y0 + dy); } c.setTransform(t1); c.globalAlpha = a0; } // (lit: a rim of light round it)
+    if (DG && DG[3] > 0 && whole && !G.LOW && !LV) { const sg = (E ? E.sx : vf) < 0 ? -1 : 1, a0 = c.globalAlpha, t1 = c.getTransform(), v = G.pixPose(bf0.c, -X0, -Y0, pR, pX, pY, M ? M.br : 0, '#dcf6e6'); for (const [k, al] of [[1, 0.2], [0.5, 0.3]]) { c.setTransform(T0); c.translate(Math.round(-DG[0] * k * sg), Math.round(-DG[1] * k)); c.globalAlpha = a0 * al * DG[3]; G.putPose(c, v, jx - v.ax, -v.ay); } c.setTransform(t1); c.globalAlpha = a0; } // (a breath of itself where it stood a moment ago)
     put(body); if (u.scars && u.alive) { const L = G.Wounds.scars(c, u, pic, G.scarLook(u), whole ? { T0, cs: Math.cos(pR), sn: Math.sin(pR), kx: pX, ky: pY, jx } : null); if (L) { const V = stuckView(u, f, E, E1, LV ? LV.bare : bf0); G.drawScars(c, u, V, L); } } if (u.elder && u.alive) G.elderCrown(c, u, bf1, X0, Y0, time);
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
     if (u.grab && u.grab.jaws && inJaws(u.grab.v)) { if (E1 && E1.f.face) drawPrey(c, u, E1.f, () => put(body), time); else if (f.face) { lean(); drawPrey(c, u, f, () => put(body), time); c.restore(); } }

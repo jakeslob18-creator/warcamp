@@ -1228,6 +1228,9 @@ Late mimics have far less health than any final boss; the Hellfarrier really thr
 ## v0.9.131
 The reroll turns the cards over as fast as the old flip (a third of a second); the Pallbearer walks in and fights with his sword; heavy new units' blows take as long as their weapons need; the Mindspinner's thread hooks its target
 
+## v0.9.132
+The Solar flies in with its greatsword where that does more (a crowd to cleave, more damage, or no choice); Elves step out of the way when they dodge
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

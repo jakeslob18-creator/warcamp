@@ -457,4 +457,6 @@
   const BLOWS = { death_knight: [0.3, 0.38], glabrezu: [0.27, 0.34], brood_wyrm: [0.26, 0.34], undefeated: [0.24, 0.32], fourarm: [0.24, 0.32], bone_colossus: [0.32, 0.4], primordial: [0.32, 0.4], drakebrute: [0.22, 0.3], basilisk: [0.24, 0.32], wyrmsworn: [0.17, 0.26], facetaker: [0.19, 0.26], intellect_devourer: [0.15, 0.21] },
     SHOTS = { death_knight: [0.22, 0.3], mind_flayer: [0.24, 0.36], wyrmfiend: [0.2, 0.28], siren: [0.2, 0.3], spectre: [0.18, 0.26] };
   for (const id in BLOWS) if (G.UNITS[id] && !G.UNITS[id].blow) G.UNITS[id].blow = BLOWS[id].concat(1); for (const id in SHOTS) if (G.UNITS[id]) G.UNITS[id].shotBlow = SHOTS[id].concat(1);
+  // ===== v0.9.132: the Solar goes in with its greatsword where that does more (js/battle.js hyWeigh; user, 26 Dec), and cleaves: that made it win more, so it is a little lighter for it (duels 79 -> 88, armies 66 -> 76 before this) =====
+  if (G.UNITS.solar) { G.UNITS.solar.hp = Math.round(G.UNITS.solar.hp * 0.95); G.UNITS.solar.atk = Math.round(G.UNITS.solar.atk * 0.93 * 10) / 10; }
 })();

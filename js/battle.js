@@ -361,9 +361,13 @@ G.Battle = function (cfg) {
   // a Facetaker left alone with the very legend it copied: a copy is no match for its original (user, 25 Dec: one against one it should always lose). Whoever they have called counts with them, not as company
   function faceOff(s, t) { const c = t.copy ? t : t.owner && t.owner.copy ? t.owner : s && s.copy ? s : s && s.owner && s.owner.copy ? s.owner : null, v = c && c.copy.v; if (!v || !v.alive || !c.alive || (G.RAR[v.def.rarity] || {}).idx < G.RAR.legendary.idx) return 1;
     const F = B.faces; if (!(F.t > B.time)) { F.t = B.time + 0.2; F.duel = noneBut(c, v); } return F.duel ? G.FACE.duel[t === c || t.owner === c ? 0 : 1] : 1; }
+  // AN ELF DODGES (user, 26 Dec: "a soft movement effect that makes sense to them when they dodge something, as if theyre actually moving out of the way"): whether it does is settled a tenth of a second before the shot or the blow gets there
+  // (dodges: 1 yes, 2 no; at the same odds as ever), so that it is already on its way when that comes: a step out of the line of a shot, back from a blade (G.sidestep, js/fx.js). Seen only: where it stands stays the same
+  const dodges = (t, src, fx, fy, shot) => { if (R() >= t.dodge) return 2; stepAside(t, fx, fy, shot); return 1; };
+  function stepAside(t, fx, fy, shot) { if (t.def.race !== 'Elves' || t.stun > 0 || t.held || t.grab || t.def.rooted || (t.status && t.status.frozen > 0) || (t._dg && B.time - t._dg.t0 < 0.3)) return; const dx = t.x - fx, dy = t.y - fy, l = Math.hypot(dx, dy) || 1; t._dgN = -(t._dgN || (t.id % 2 ? 1 : -1)); t._dg = { t0: B.time, ax: dx / l, ay: dy / l, sd: t._dgN, shot: !!shot }; }
   function damage(src, t, amt, o = {}) {
     if (!t || !t.alive || t.gone) return 0;
-    if (t.dodge && src && !o.fire && !o.explode && !o.type && R() < t.dodge) { if (t.riposte) t.sure = true; FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
+    if (t.dodge && src && !o.fire && !o.explode && !o.type && (o.dr || dodges(t, src, src.x, src.y, false)) === 1) { if (t.riposte) t.sure = true; FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
     if (src && src.dazzled > B.time && G.Dawnlight && G.Dawnlight.miss(B, src, t, o)) return 0; // (blinded by the Dawnwyrm's light: js/units/dawnwyrm.js)
     if (B.onHit) B.onHit(t, src, o); // (js/critters.js: anything small caught in the blow; reads only)
     const type = o.type ? normType(o.type) : o.fire ? 'burn' : null;
@@ -766,7 +770,8 @@ G.Battle = function (cfg) {
       if (!(B.time < (t.blockTxt || 0))) { t.blockTxt = B.time + 0.6; FX.text(t.x, t.y - fz - 14, 'block', '#c8d4ec', 0.85); } S.play('clank'); // one label per volley
     }
     if (hit) {
-      const eff = damage(p.src, t, p.dmg * keep, { poise: p.poise && p.poise * keep, knock: blocked ? 0 : p.knock, crit: p.crit, type: p.type, blocked });
+      const eff = damage(p.src, t, p.dmg * keep, { poise: p.poise && p.poise * keep, knock: blocked ? 0 : p.knock, crit: p.crit, type: p.type, blocked, dr: p._dr });
+      if (p._dr === 1 && (p.kind === 'arrow' || p.kind === 'needle')) { const l = Math.hypot(p.tx - p.sx, p.ty - p.sy) || 1, w = 13 + R() * 9; B.decals.push({ k: 'arrow', needle: p.kind === 'needle', x: p.tx + (p.tx - p.sx) / l * w, y: p.ty + (p.ty - p.sy) / l * w + (R() - 0.5) * 4, a: Math.atan2(p.ty - p.sy, p.tx - p.sx) }); } // (it went past the Elf)
       if (p.kind === 'firebolt' && !blocked) applyStatus(t, 'burn', 1.5, 0, p.src);
       if (p.type && !p.basic && p.status !== false) hitStatus(p.src, t, p.type, p.dmg * keep);
       if (p.stun && t.alive && !blocked) { stunU(t, p.stun); FX.text(t.x, t.y - t.spr.h - 14, 'STUNNED', '#ffd23a', 0.9); }
@@ -925,12 +930,13 @@ G.Battle = function (cfg) {
     for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed && !(h.ground && !reachUp(u, v))) { const dd = dist(u, v) - u.rad - v.rad; if (dd < nd) { nd = dd; nv = v; } } // (h.ground: only foes it can bite count: flyers overhead stay targets for its shots)
     const enter = (v, why) => { u.meleeMode = true; u._hyWhy = why; setReach(u, h.range * G.SCALE); u.tgt = v; u.retarget = why === 'near' ? 0.6 : 0.9; u._flee = false; HY.enter[why]++; };
     const leave = () => { u.meleeMode = false; u._hyWhy = null; u.range = u.rangeB = u.rangeR; u.reachX = 0; u.retarget = 0; };
-    if (B.time >= (u._hyNext || 0)) { u._hyNext = B.time + 0.4; u._hyPick = hyChoice(u, h); } // (re-weighed a couple of times a second)
+    if (B.time >= (u._hyNext || 0)) { u._hyNext = B.time + 0.4; u._hyPick = h.weigh ? hyWeigh(u, h) : hyChoice(u, h); } // (re-weighed a couple of times a second)
     const pick = u._hyPick;
     if (!u.meleeMode && nv && nd < (h.on || 34)) enter(nv, 'near'); // one is right on top of it: blade out
     else if (!u.meleeMode && pick && pick.melee) enter(pick.t, 'choice'); // worth walking in for: its blade hits far harder than its shots
     else if (u.meleeMode && u._hyWhy === 'near' && (!nv || nd > (h.off || 64))) { if (pick && pick.melee) u._hyWhy = 'choice'; else leave(); }
     else if (u.meleeMode && u._hyWhy === 'choice' && !(pick && pick.melee) && !(nv && nd < (h.on || 34))) leave();
+    if (h.weigh && u.meleeMode && pick && pick.melee && pick.t !== u.tgt && pick.t.alive && !u.pend && u._hyTo !== pick) { u._hyTo = pick; u.tgt = pick.t; u.retarget = 0.9; } // (on to where the blade does the most)
     if (u.meleeMode) HY.tMelee += 1; else HY.tRanged += 1;
   }
   // a hybrid weighs its two ways of fighting the foe it's after: the damage its shots would do from here over the rest of
@@ -953,6 +959,21 @@ G.Battle = function (cfg) {
     const k = u.meleeMode && u._hyWhy === 'choice' ? HY.stayK : HY.enterK;
     return { t, melee: mS > rS * k, mS, rS };
   }
+  // h.weigh (the Solar; user, 26 Dec: "Solar should fight up close if it has to / would benefit (for aoe or dps)"): it looks at every foe it could go for, and at who stands about him: what would the blade do a second there, with
+  // all it goes through (def.sweepAs) and the wrath it swings round itself, against its shots from here? Blows are counted for no more than their victims have left. It costs the way there, and what waits there: the foes that could strike it
+  // are set against its health. One that is on top of it anyway (hybridMode 'near') is met with the blade, whatever this says
+  const WEIGH = G.HYBRID_WEIGH = { time: 6, wrath: 5, gain: 1.15, stay: 0.85, keep: 1.15 }; // (time: how far ahead it thinks, s; wrath: a cast to so many blows; gain: how much better the blade must be to go in, stay: to stay; keep: the one it is at counts for more)
+  function hyWeigh(u, h) {
+    const es = []; for (const v of B.units) if (v.alive && !v.gone && v.team !== u.team && !(v.invis > 0) && !v.swallowed) es.push(v); if (!es.length || u.charm) return null;
+    const W = WEIGH, SA = u.def.sweepAs, arm = (v) => 1 - G.armorPct(v.armor + buff(v, 'armor')) / 100, aspd = Math.max(0.2, u.aspd), atk = u.atk * buff(u, 'atk'), ap = u.atk * (u.ap || 1), t0 = u.tgt && u.tgt.alive && u.tgt.team !== u.team ? u.tgt : es[0], got = (v, d) => { const e = d * arm(v); return Math.min(v.hp, e) + (e >= v.hp ? v.maxhp * 0.12 : 0); };
+    let big = es[0]; for (const v of es) if (v.maxhp > big.maxhp) big = v; const slay = (v) => { const e = 3.5 * ap; return e >= v.hp || v.hp - e < v.maxhp * 0.3 ? v.hp : e; };
+    const rS = got(t0, atk * (h.shot || 1) * 0.92) * (t0.blocker && !t0.fighting ? 1 - (G.SHIELD_BLOCK || 0.75) * 0.7 : 1) / aspd + slay(big) / (W.wrath * aspd); // (from here: blast upon blast, and now and then the ray at the greatest)
+    const spd = Math.max(1, u.speed * buff(u, 'spd')) * (flying(u) ? 1.5 : 1), out = h.range * G.SCALE + u.rad + Math.max(0, u.reachX || 0); let best = null, bs = 0;
+    for (const t of es) { if (flying(t) && !flying(u) && !reachUp(u, t)) continue; const dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1, reach = out + t.rad, k = Math.max(0, d - reach * 0.8) / d, px = u.x + dx * k, py = u.y + dy * k, f = Math.sign(dx) || 1;
+      let all = 0, n = 0, wr = 0, harm = 0; for (const v of es) { const q = Math.hypot(v.x - px, v.y - py); if (!flying(v) && q <= out + v.rad + 3 && (v.x - px) * f > -u.rad * 0.35) { n++; if (SA) all += got(v, atk * (h.melee || 1) * SA.dmg); } if (q < 50 + v.rad + u.rad) wr += got(v, 2.2 * ap); if (rngd(v) ? !flying(v) && q < 40 : q < 60 + v.rad) harm += v.atk / Math.max(0.3, v.aspd); }
+      const one = got(t, atk * (h.melee || 1)) / aspd, cut = SA && n >= SA.min ? all / (SA.slow * aspd) : 0, way = d * k / spd * (rngd(t) && !t.def.hybrid ? 1.25 : 1); harm *= 1 - G.armorPct(u.armor) / 100;
+      const last = u.hp / Math.max(1, harm), safe = last < 3 ? 0.5 : last < 6 ? 0.75 : 1; const s = (Math.max(one, cut) + wr / (W.wrath * aspd)) * Math.max(0, 1 - way / W.time) * safe * (u.meleeMode && t === u.tgt ? W.keep : 1); if (s > bs) { bs = s; best = t; } }
+    return best ? { t: best, melee: bs > rS * (u.meleeMode ? W.stay : W.gain), mS: bs, rS } : { t: t0, melee: false }; }
   // Assassins (class 'assassin', js/data.js) open every fight the same way: they slip round the enemy line to its back
   // rank and their first blow from behind is a BACKSTAB (×3, ×4 with 3 assassins). A rogue does it unseen (invis); any
   // other assassin stalks in the open for up to 8s (u.stalk). Either way it circles round to its mark's back before it
@@ -1616,12 +1637,13 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     if (u.snatch) { snatchTick(u, dt); finishStep(u, ox, oy, dt); return; }
     if (u.throwA) { throwTick(u, dt); if (u.throwA && !u.throwA.done) { finishStep(u, ox, oy, dt); return; } } // winding up (planted); the follow-through plays while it gets on with things
     // pending melee hit (lands mid-swing)
-    if (u.pend) { u.pend.t -= dt; if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.aoe && !p.sweep) aoeLand(u, p.aoe); if (p.club && G.Props) G.Props.clubHit(B.api, u); if (p.land) p.land(p); /* (what its own move does: G.Blows) */ else if (p.sweep) { if (sweepHit(u, p)) { finishStep(u, ox, oy, dt); return; } } else if (p.tgt.alive && reachDist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
-      if (!p.back && !u.def.holeFight && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : u.def.grabP || (G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12))) { startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; } // (the wurm has its own catch: it swallows)
+    if (u.pend) { u.pend.t -= dt; { const p = u.pend, t = p.tgt; if (!p._dr && p.t < 0.09 && t && t.dodge && t.alive && !p.sweep && !p.land && !u.def.dmgType && reachDist(u, t) < u.range + u.rad + t.rad + 8) p._dr = dodges(t, u, u.x, u.y, false); }
+     if (u.pend.t <= 0) { const p = u.pend; u.pend = null; if (p.aoe && !p.sweep) aoeLand(u, p.aoe); if (p.club && G.Props) G.Props.clubHit(B.api, u); if (p.land) p.land(p); /* (what its own move does: G.Blows) */ else if (p.sweep) { if (sweepHit(u, p)) { finishStep(u, ox, oy, dt); return; } } else if (p.tgt.alive && reachDist(u, p.tgt) < u.range + u.rad + p.tgt.rad + 8) {
+      if (!p.back && p._dr !== 1 && !u.def.holeFight && canGrab(u, p.tgt) && R() < (G.GRAB_DEBUG ? 1 : u.def.grabP || (G.GRAB_CHANCE != null ? G.GRAB_CHANCE : 0.12))) { startGrab(u, p.tgt, p); finishStep(u, ox, oy, dt); return; } // (the wurm has its own catch: it swallows)
       // the wurm catches a small victim it can kill outright and swallows it whole (no corpse); anything else it just bites
       const gulp = u.def.holeFight && G.WurmFx && G.WurmFx.drawGulp && !p.back && !p.tgt.big && !flying(p.tgt) && !p.tgt.held && (p.tgt.wrad || p.tgt.rad) <= Math.max(8, (u.wrad || u.rad) * 0.55);
       const gpf = gulp ? G.unitFrame(p.tgt, B.time) : null, gtx = p.tgt.x, gty = p.tgt.y, gtf = p.tgt.face;
-      const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType, vanish: gulp, back: p.back, saved: p.saved });
+      const eff = damage(u, p.tgt, p.dmg, { crit: p.crit, knock: p.knock, type: u.def.dmgType, vanish: gulp, back: p.back, saved: p.saved, dr: p._dr });
       if (gulp && !p.tgt.alive) { u.gulp = { t: 0, pf: gpf, dx: (gtx - u.x) * u.face, dy: gty - u.y, pface: (gtf || 1) * u.face, said: false };
         u.atkT = Math.max(u.atkT, G.WurmFx.GULP.end + 0.1); u.burrowCd = Math.max(u.burrowCd, G.WurmFx.GULP.end + 0.3); u.swing = 0; S.play('splat'); }
       onBasicHit(u, p.tgt, eff); if (u.quake && eff > 0) quakeHit(u, p.tgt);
@@ -1982,6 +2004,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     B.stepRopes(dt);
     for (const p of B.proj) { p.t += dt; if (p.hold && p.t < p.hold + 0.034 && p.src && p.src.alive) { const q = G.Cast.pt(p.src, B); if (q.drawn) { p.sx = q.x; p.sy = q.y; p.sz = q.z; } } const s = Math.min(1, p.hold ? Math.max(0, p.t - p.hold) / (p.T - p.hold) : p.t / p.T); p.x = p.sx + (p.tx - p.sx) * s; p.y = p.sy + (p.ty - p.sy) * s; p.z = p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s); p.spin += dt * 20;
       if (!p.aoe && !p.braced && p.tgt && p.tgt.blocker && p.T - p.t < 0.15) { p.braced = true; if (canBlock(p.tgt)) raiseShield(p.tgt, p); } // shield comes up as the shot closes in
+      if (!p._dr && p.tgt && p.tgt.dodge && p.src && !p.aoe && !p.type && !p.fire && !p.explode && p.T - p.t < 0.11 && p.tgt.alive) p._dr = dodges(p.tgt, p.src, p.sx, p.sy, true);
       if (p.kind === 'fireball' || p.kind === 'meteor' || p.kind === 'firebolt') FX.fireBit(p.x, p.y - p.z, 0, p.kind === 'meteor' ? 3 : 1);
       else if (FX.PCOL[p.kind] && R() < 0.5) FX.mote(p.x, p.y, p.z, p.color || FX.PCOL[p.kind], 0.25);
       if (s >= 1) { p.done = true; p.aoe && !p.src ? withCtx('c', p.credit || 'spells', () => explode(p.tx, p.ty, p.aoe, p.dmg, null, p)) : resolve(p); } }
