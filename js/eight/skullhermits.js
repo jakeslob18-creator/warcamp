@@ -120,7 +120,7 @@
   // ---------- where it is drawn while it flies at somebody's head and rides there ----------
   // the crown of v's head, from its feet: [to the right, up], in the picture it shows
   const crownOf = (v) => { const f = v._e8 || (v.spr && v.spr.walk && v.spr.walk[0]), e = v.elderK || 1, h = v.spr ? v.spr.h : 20; if (!f || !f.face) return [0, h * e]; const F = f.face, s = (v._e8 ? v._e8s : v.face) < 0 ? -1 : 1; return [(F.x - f.ax) * s * e, Math.max(4, f.ay - F.y + (F.r || 5) * 0.75) * e]; };
-  // The leap has a clock of its own, the channel's (ch.el): it stands still while the unit is off the ground (u.z), so the skull comes bouncing over the field like a ball, and with the last bounce it is up there.
+  // The leap goes by the channel's clock (ch.el), which stands still while a unit is off the ground (u.z): so the unit stays on it, and the arc is the picture's own. (Until v0.9.130 the ability lifted the unit as well, and the leap took ten times as long.)
   // (Should that clock ever run without a stop, slow is false and it flies there in one arc of its own.)
   const X = (G.SkullHermits = {
     hop(B, u, v) { if (B.FX && B.FX.hush) return; u._hop = { t0: B.time, v, ch: u.channel, at: null, on: false, tl: null, off: null, gx: u.x, gy: u.y, q: 0, x: 0, up: 0, y: u.y }; E.ahead(u, all('leap', NLEAP).concat(all('sip', NSIP))); },

@@ -112,7 +112,7 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
     legendary: [[0, 0], [0, 0], [1, 0], [0, 0], [1, 0], [2, 0], [2, 1, 1], [2, 1.35, 1.15], [2, 0]] /* (3-1, 3-2: a Tier 2 beast at the head of Tier 3 escorts, as hard as the stage's boss) */ },
   // the very first dens (1-1), by map column: a young warband has won only a fight or two. [the beast's health ×, attack ×, escorts fewer]
   young: { 2: [0.72, 0.85, 1], 3: [0.88, 0.94, 0] },
-  alpha: { hill_giant: 0.7, forest_troll: 0.72, minotaur: 0.9, cyclops: 0.85, giant_ape: 0.85, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.2, spider_queen: 1.15 } };
+  alpha: { hill_giant: 0.7, forest_troll: 0.72, minotaur: 0.9, cyclops: 0.76, giant_ape: 0.85, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.2, spider_queen: 1.15 } };
 // ===== WARCAMP — run state: collection, economy, map, enemy armies, saving =====
 G.Run = (() => {
   // three saves side by side, each with a run of its own (and records of its own, js/records.js). The first keeps the key it always had.

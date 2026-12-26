@@ -1089,8 +1089,8 @@
         up: ['T2: A bigger orb; the impaled foe is flung into its friends.', 'T3: The orb splits in three; the impaled foe is stunned for 1.5s.'] } },
     glabrezu: { name: 'Hellfarrier', tierNames: ['Hellfarrier', 'Brandsmith', 'Anvil Lord'], race: 'Demons', cls: 'brawler', rarity: 'rare', count: 1, hp: 122, atk: 11, armor: 22, tierMul: [1, 1.75, 3.0],
       range: 16, speed: 30, aspd: 1.3, cost: 3, sprite: 'dm_glabrezu', weapon: 'fists', rad: 11, foot: [5, 'hoof'], body: 'biped', poise: 34, resist: { fire: 0.5 }, biomes: HELL,
-      ability: { id: 'pincer_crush', mana: 55, name: 'Red-Hot Shoeing', desc: 'Seizes its target in red-hot tongs, lays it across its own head, which is an anvil, strikes it for 2.2× damage and drops it at its feet. Whoever is too big to lift just gets the hammer.',
-        up: ['T2: Strikes for 2.8× damage, then swings the victim into its friends (0.9× damage, 0.5s stun).', 'T3: Tongs on both hands: a second enemy goes on the anvil at the same time.'] } },
+      ability: { id: 'pincer_crush', mana: 55, name: 'Red-Hot Shoeing', desc: 'Seizes its target in red-hot tongs, lays it across its own head, which is an anvil, strikes it for 2.2× damage and hurls it into its friends. Whoever is too big to lift just gets the hammer.',
+        up: ['T2: Strikes for 2.8× damage and throws farther.', 'T3: Tongs on both hands: a second enemy goes on the anvil at the same time.'] } },
     pit_fiend: { name: 'Pit Fiend', race: 'Demons', cls: 'mage', rarity: 'legendary', count: 1, hp: 215, atk: 19, armor: 30,
       tierMul: [0.92, 2.0, 4.35], // a lord of the Hells grows into its power: weak-ish as it arrives, a match for an adult dragon at T3
       range: 120, speed: 30, aspd: 1.3, cost: 6, sprite: 'dm_pitfiend', weapon: 'club', ranged: true, proj: 'firebolt', fly: true, hover: true, poise: 80, rad: 13, big: true, foot: [6, 'claw'], body: 'biped',
@@ -1143,12 +1143,15 @@
     api.S.play('roar'); for (const v of held) { api.stun(v, 1.3); api.text(v.x, headY(v) - 6, 'SEIZED', '#ff9a6a', 0.9); }
     let crushed = false, thrown = false; u.swing = 0.8; u._pinch = 1; const SH = G.Farrier; if (SH) SH.begin(api.B, u, held); // (how it looks: js/eight/hellfarrier.js)
     api.channel(u, 1.1, (api2, u2, dt, el) => { if (SH) SH.tick(api2.B, u2, el);
-      held.forEach((v, i) => { if (!v.alive) return; const up = Math.min(1, el / 0.4); v.z = Math.max(v.z || 0, (16 + i * 4) * up); v.vz = 0; v.vx = 0; v.vy = 0; v.x = u2.x + u2.face * (u2.rad + v.rad * 0.5 + 2 - i * 6); v.y = u2.y + (i ? -3 : 2); });
+      if (!thrown) held.forEach((v, i) => { if (!v.alive) return; const up = Math.min(1, el / 0.4); // (thrown, they are out of his hands: this held them fast to the end, and nobody ever flew, until v0.9.130)
+        v.z = Math.max(v.z || 0, (16 + i * 4) * up); v.vz = 0; v.vx = 0; v.vy = 0; v.x = u2.x + u2.face * (u2.rad + v.rad * 0.5 + 2 - i * 6); v.y = u2.y + (i ? -3 : 2); });
       if (!crushed && el > 0.55) { crushed = true; api2.S.play('thud');
         for (const v of held) if (v.alive) { api2.damage(u2, v, u2.atk * u2.ap * (tier >= 2 ? 2.8 : 2.2), { poise: 60 }); api2.FX.blood && api2.FX.blood(v.x, v.y - (v.z || 0) - 4, 6); } }
-      if (!thrown && el > 0.85) { thrown = true; u2._pinch = 0; api2.S.play('whoosh');
-        held.forEach((v, i) => { if (!v.alive) return; v.vx = u2.face * (tier >= 2 ? 170 : 120) * (i ? 0.7 : 1); v.vy = (i ? -1 : 1) * 30; v.vz = 60;
-          if (tier >= 2) for (const w of api2.enemies(u2)) if (w !== v && w.alive && !api2.flying(w) && Math.hypot(w.x - (v.x + u2.face * 36), w.y - v.y) < 20 + w.rad) { api2.damage(u2, w, u2.atk * u2.ap * 0.9, { knock: 60 }); if (w.alive) api2.stun(w, 0.5); } }); }
+      if (!thrown && el > 0.87) { thrown = true; u2._pinch = 0; api2.S.play('whoosh'); if (SH) SH.loose(api2.B, u2);
+        held.forEach((v, i) => { if (!v.alive) return; v.stun = Math.max(v.stun || 0, 0.7);
+          // into the thickest of its friends ahead of him, or just far away
+          let aim = null, best = -1; const T0 = 0.62; for (const w of api2.enemies(u2)) { const dx = (w.x - v.x) * u2.face; if (w === v || !w.alive || held.includes(w) || api2.flying(w) || dx < 24 || dx > (tier >= 2 ? 130 : 90) || Math.abs(w.y - v.y) > 60) continue; let n = 0; for (const q of api2.enemies(u2)) if (q !== v && q.alive && Math.hypot(q.x - w.x, q.y - w.y) < 24) n++; if (n > best) { best = n; aim = w; } }
+          const vx = aim ? (aim.x - v.x) / T0 : u2.face * (tier >= 2 ? 150 : 110) * (i ? 0.75 : 1), vy = aim ? (aim.y - v.y) / T0 : (i ? -1 : 1) * 24; api2.toss(u2, v, vx, vy, 75); }); }
     });
   };
 

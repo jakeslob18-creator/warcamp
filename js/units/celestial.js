@@ -898,7 +898,7 @@
       ability: { id: 'gibber', mana: 50, name: 'Gibbering', desc: 'Babbles madness: nearby enemies are stunned briefly.', up: ['T2: Longer stun and a wider babble.', 'T3: Also spits acid that poisons everyone it babbles at.'] } },
     intellect_devourer: { name: 'Skull Hermits', tierNames: ['Skull Hermits', 'Horned Hermits', 'Crowned Hermits'], race: 'Aberrations', cls: 'assassin', rarity: 'common', count: 3, hp: 12, atk: 3.2, armor: 10,
       range: 10, speed: 44, aspd: 0.8, cost: 1, sprite: 'cel_devourer', weapon: 'bite', tierMul: [1, 1.42, 2.0], biomes: ['caves'],
-      ability: { id: 'devour_mind', mana: 50, name: 'Penny for Your Thoughts', desc: 'Tucks in and flies skull first at the enemy with the most mana, lands on its head and sips up all its mana.', up: ['T2: The skull hits so hard that the victim is stunned for 1s.', 'T3: The sip heals it for 30% of its health. If the hit kills, one more Skull Hermit crawls out.'] } },
+      ability: { id: 'devour_mind', mana: 60, name: 'Penny for Your Thoughts', desc: 'Tucks in and flies skull first at the enemy with the most mana, lands on its head and sips up all its mana.', up: ['T2: The skull hits so hard that the victim is stunned for 1s.', 'T3: The sip heals it for 30% of its health. If the hit kills, one more Skull Hermit crawls out.'] } },
     beholder: { name: 'Gallows Squid', tierNames: ['Gibbet Squid', 'Gallows Squid', 'Hanging Judge'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 72, atk: 10, armor: 15,
       range: 115, speed: 18, aspd: 1.35, cost: 4, sprite: 'cel_beholder', ranged: true, proj: 'arcane', projColor: '#b8ff8a', hover: true, poise: 22, tierMul: [1, 1.75, 3.1], rad: [8, 10, 13], passive: 'beholder', biomes: ['caves', 'grotto'],
       ability: { id: 'eye_rays', mana: 72, name: 'Eye Rays', desc: 'One eye fires a disintegration beam at its target that cuts through half of any armor, another a ray of frost, sleep or poison at someone else. Its great eye drains enemy mana in a cone.', up: ['T2 (Gallows Squid): the beam and 2 rays, adds Charm, stronger mana drain.', 'T3 (Hanging Judge): a deadlier beam and 3 rays, and its draining cone also slows spellcasting.'] } },
@@ -1006,9 +1006,9 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
     const v = es.filter((e) => api.dist(u, e) < 170).sort((a, b) => (b.manaMax ? b.mana + 20 : 0) - (a.manaMax ? a.mana + 20 : 0))[0] || t; if (!v) return;
     const sx = u.x, sy = u.y, SK = G.SkullHermits; let done = false;
     api.channel(u, 0.42, (api, u, dt, el) => {
-      const s = Math.min(1, el / 0.32); u.x = sx + (v.x - 6 * Math.sign(v.x - sx || 1) - sx) * s; u.y = sy + (v.y - sy) * s; u.z = Math.sin(s * Math.PI) * 14;
-      if (!done && el >= 0.32) { done = true; u.z = 0; if (!v.alive) return;
-        const before = v.alive; api.damage(u, v, C.ap(u) * 2.2, { crit: 1 }); if (v.manaMax) v.mana = 0; C.burst(api, v.x, v.y, v.spr.h * 0.7, '#7ad8ff', 8);
+      const s = Math.min(1, el / 0.32); u.x = sx + (v.x - 6 * Math.sign(v.x - sx || 1) - sx) * s; u.y = sy + (v.y - sy) * s; // (no u.z: off the ground a channel's clock stands still, and the leap took 4 to 5 s; the arc is the picture's own, js/eight/skullhermits.js)
+      if (!done && el >= 0.32) { done = true; if (!v.alive) return;
+        const before = v.alive; api.damage(u, v, C.ap(u) * 1.8, { crit: 1 }); if (v.manaMax) v.mana = 0; C.burst(api, v.x, v.y, v.spr.h * 0.7, '#7ad8ff', 8);
         if (tier >= 2) C.stun(api, v, 1); if (tier >= 3) C.heal(api, u, u.maxhp * 0.3);
         if (tier >= 3 && before && !v.alive && api.summon) { const w = api.summon(u, 'intellect_devourer', 1, v.x, v.y, {}); if (SK && w) SK.born(api.B, w); }
         api.S.play('splat'); }

@@ -132,12 +132,16 @@
       const army = mode === 'lone' ? [body(M.loneId, 'm0', 470, 146)] : ROOM.map((k, i) => body(CHESTS[k], 'm' + i, i === 1 ? 500 : 466, 146 + (i - 1) * 62)); // (the trove's order, from the top of the field down, the gilded one a little behind)
       // so few bodies share the den's whole health; their bites grow only with the root of its damage (one huge bite a second would just overkill)
       const n = army.length, H = (n > 1 ? M.SWARM_H : M.LONE_H)[w] * D.ehp / n, B = (n > 1 ? M.SWARM_A : M.LONE_A)[w] * Math.sqrt(D.dps / n * M.BITE * G.tierStats(G.UNITS.mimic_big, tier).atk);
-      for (const e of army) { const t = totals([e]); e.card.alphaHp = H / t.ehp; e.card.alphaAtk = B / t.dps; }
+      const top = M.cap(st) * (n > 1 ? 1.3 : 1) / n;
+      for (const e of army) { const t = totals([e]); e.card.alphaHp = Math.min(H / t.ehp, top / (G.tierStats(G.UNITS[e.card.id], tier).hp * 1.25)); e.card.alphaAtk = B / t.dps; }
       return army;
     },
     // stage 1-1, then the rest of world 1, world 2, world 3: how much of the den's health they share, how hard each bites (tuned with
     // work/mimic3/simf.js for a team size of 6 + 2 a stage: a typical warband beats the lone one or the three about 5-8 times in 10 in
     // world 1 and 9 in 10 after it, as before the team size came down)
+    // v0.9.130 (user, 26 Dec: "Ensure mimics cannot have more hp than final bosses, as late game ones were stupid tanky. Mimics being easier later is fine"): the dens it was measured by grow far past what one body should have
+    // (2,700 to 4,100 health in world 3, a final boss has 1,450 to 1,800). From world 2 on its health goes by the weakest final boss's: at 3-3 a little less than the least of their second forms; a trove's three share 1.3 times that
+    CAP: [1, 1, 1, 0.44, 0.5, 0.55, 0.59, 0.64, 0.68], cap: (st) => G.Mimic.CAP[Math.min(8, st)] * Math.min(...(G.FINAL_BOSSES || []).map((f) => G.UNITS[f.unit || f.id]).filter(Boolean).map((d) => G.tierStats(d, 1).hp * 1.25), 1800),
     LONE_H: [0.74, 0.58, 0.68, 0.95], LONE_A: [0.88, 0.68, 0.78, 0.92] /* (world 1's a touch weaker since 25 Dec, the user's wish: it was harder than a trove's three) */, SWARM_H: [0.65, 0.55, 0.55, 0.78], SWARM_A: [0.55, 0.52, 0.52, 0.65], BITE: 0.92,
     // the den's strength, with mimics in place of beasts: each card is scaled to a beast the den could have rolled
     denArmy() {

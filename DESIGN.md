@@ -1222,6 +1222,9 @@ Abilities round oneself reach long bodies again (api.gap: the Undefeated's Storm
 ## v0.9.129
 Balance, last round of the big update: about 85 units at all tiers measured in mixed armies, one to one and species against species; species now win 43 to 57 percent against each other (28 to 70 before). The Goblin King is as strong as before with ordinary goblins: his call spurs every goblin on his side for 6 s, and each of his goblins that falls brings the next call nearer.
 
+## v0.9.130
+Late mimics have far less health than any final boss; the Hellfarrier really throws whoever he grabs; the Skull Hermits' leap takes half a second again; a Cyclops's den is easier; the Gallows Squid costs less to draw
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
