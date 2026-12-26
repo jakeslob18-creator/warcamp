@@ -1199,6 +1199,9 @@ Two more legendaries: the Soulmonger (Demons; js/units/soulmonger.js, js/eight/s
 ## v0.9.122
 The Dragon Hermit's second shape moves anew (js/eight/hermit.js, js/units/hermit.js): five blows by turns (overhead, flat, from below, tail, bite), a standing loop with breath and smoke, the club on his shoulder as he walks, the change in 13 pictures, a heavier Last Flight. No numbers changed.
 
+## v0.9.123
+Legendary plant: the Thorn Mother (js/units/thornmother.js, js/eight/thornmother.js): rooted, vines, thorn spears, low walls of thorns, flowers that swallow small prey, Crown of Thorns; withers standing. When a legendary comes up in a pack or shop, 7 in 100 are drawn from those of a species or class you have three units of (G.KIN_LEG, RN.kinLegends in js/run.js); legendaries come no more often for it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

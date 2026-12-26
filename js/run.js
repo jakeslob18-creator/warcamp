@@ -59,7 +59,7 @@ G.gemFits = (g, cd) => { const d = cd && (cd.kind === 'spell' ? G.SPELLS : G.UNI
 // How often an evolve gem turns up, all in one place. They are a find, not the way up: what tiers a warband up are copies, from packs, shops and
 // rerolls (G.KIN: the share of cards there, units and spells, that are drawn from those you already own and can still evolve, at the same odds of rarity; never one you have at Tier 3, not even for a second copy).
 // fort, boss: in a strongbox; world: in that of a boss that ends a world (1-3, 2-3); chest: in a lone treasure chest; trove: one of its three; cache, bush: events; fish: its weight among the catches; shop: an elite merchant's shelf, never two at once
-G.GEMS = { fort: 0.14, boss: 0.14, world: 0.6, chest: 0.13, trove: 0.4, cache: 0.09, bush: 0.11, fish: 5, shop: 0.26 }; G.KIN = 0.07; G.KIN_SPELL = 0.15; // (there are fewer spells than units to a rarity: with this share an owned one gains about as much, some 2 points)
+G.GEMS = { fort: 0.14, boss: 0.14, world: 0.6, chest: 0.13, trove: 0.4, cache: 0.09, bush: 0.11, fish: 5, shop: 0.26 }; G.KIN = 0.07; G.KIN_SPELL = 0.15; G.KIN_LEG = { n: 3, share: 0.07 }; /* (when a legendary comes up, 7 in 100 are drawn from those of a species or class you have three units of: RN.kinLegends; legendaries come no more often for it) */ // (there are fewer spells than units to a rarity: with this share an owned one gains about as much, some 2 points)
 // which gem it is: the rarer, the less often, everywhere (percent: common, uncommon, rare, epic, legendary, Prismatic). Better places
 // leave the plain ones out, later worlds lean a little to the dear ones; the clovers work on epic and up, as they do for cards
 G.GEM_ODDS = { found: [44, 29, 16, 7, 2.5, 1.5], // caches, bushes, sunken chests, wishing wells
@@ -232,11 +232,13 @@ G.Run = (() => {
     // a card for sale is a unit or a spell as often as there are units and spells in the game (149 : 44 in v0.9.81, so 77 / 23%; it follows whatever is added; user, 23 Dec)
     unitShare() { const u = Object.values(G.UNITS).filter((d) => !d.hidden && !d.enemyOnly).length, s = Object.values(G.SPELLS).filter((d) => !d.hidden).length; return u / Math.max(1, u + s); },
     rollKind() { return rnd() < RN.unitShare() ? 'unit' : 'spell'; },
+    // of these legendaries, the ones whose species or class you have at least three units of, on the field or in reserve (user, 25 Dec); none you hold at Tier 3
+    kinLegends(pool) { const n = {}, h = (RN.s && RN.s.hand) || []; for (const c of h) { const d = G.UNITS[c.id]; if (!d) continue; for (const k of [d.race, d.cls]) if (k) n[k] = (n[k] || 0) + 1; } return pool.filter((d) => (n[d.race] >= G.KIN_LEG.n || n[d.cls] >= G.KIN_LEG.n) && !h.some((c) => c.id === d.id && (c.tier || 1) >= 3)); },
     randomCard(kind, mode) {
       for (let tries = 0; tries < 30; tries++) {
         const rar = RN.rollRarity(mode);
         const pool = Object.values(kind === 'spell' ? G.SPELLS : G.UNITS).filter((d) => d.rarity === rar && (kind === 'spell' || (!d.hidden && !d.enemyOnly)));
-        if (pool.length) { const mine = RN.s && (kind === 'spell' ? RN.s.spells : RN.s.hand), own = mine && rnd() < (kind === 'spell' ? G.KIN_SPELL : G.KIN) ? pool.filter((d) => { const have = d.rarity === 'mythic' ? [] : mine.filter((c) => c.id === d.id); return have.length && have.every((c) => (c.tier || 1) < 3); }) : []; /* (units and spells alike) */ return { id: pick(own.length ? own : pool).id, kind, tier: 1 }; }
+        if (pool.length) { const mine = RN.s && (kind === 'spell' ? RN.s.spells : RN.s.hand), own = mine && rnd() < (kind === 'spell' ? G.KIN_SPELL : G.KIN) ? pool.filter((d) => { const have = d.rarity === 'mythic' ? [] : mine.filter((c) => c.id === d.id); return have.length && have.every((c) => (c.tier || 1) < 3); }) : []; /* (units and spells alike) */ const kin = kind !== 'spell' && rar === 'legendary' && !own.length && rnd() < G.KIN_LEG.share ? RN.kinLegends(pool) : []; return { id: pick(own.length ? own : kin.length ? kin : pool).id, kind, tier: 1 }; }
       }
       return { id: kind === 'spell' ? 'heal' : 'goblin_stabbers', kind, tier: 1 };
     },
