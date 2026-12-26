@@ -134,7 +134,7 @@
       if (b.out === 'gem' && G.gemIcon && G.gemIcon[b.gem]) { G.drawGem(c, b.gem, L.px, y, 30, t); G.hit(L.px, y, 30, 30, { info: { item: { type: 'gem', rarity: b.gem } } }); }
       if (b.out === 'relic') { relicIcon(c, b.relic, L.px, y, 30); G.hit(L.px, y, 30, 30, { info: { relic: b.relic } }); }
       if (b.out === 'card') {
-        const yy = L.py + 17; G.drawCardFx(c, b.card, L.px, yy, 56, 78, { time: t }); G.hit(L.px, yy, 56, 78, { info: b.card });
+        const yy = L.py + 17; G.drawOffer(c, b.card, L.px, yy, 56, 78, { time: t, taken: b.taken }); G.hit(L.px, yy, 56, 78, { info: b.card });
         if (!b.taken && full()) G.prose(c, 'Hand full: tap a card below to sell one', L.px + 66, y + 1, L.pw - 66, { col: '#ff9a8a', h: L.ay + L.ah * S - 38 - y });
         if (!b.taken) { choices(c, L, [{ label: 'Take them in', fn: () => { const r = G.Run.addCard(b.card); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } b.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.UNITS[b.card.id].name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save(); } },
           { label: 'Let them sleep', col: '#7a4a3a', fn: done }]); return; }

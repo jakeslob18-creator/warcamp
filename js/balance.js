@@ -415,6 +415,9 @@
   // ===== the Wyvern Rider gives ground and comes in again, the Wyrmsworn fly (user, 24 Dec): both back to where they were before, in duels and in even armies (work/flight/bal.sh) =====
   if (G.UNITS.wyvern_rider) Object.assign(G.UNITS.wyvern_rider, { tierMul: [0.92, 1.62, 3.28], tierHp: [1, 0.84, 1] }); // was [0.93, 1.61, 3.4]
   if (G.UNITS.wyrmsworn) Object.assign(G.UNITS.wyrmsworn, { hp: 40, atk: 7.4, tierMul: [1, 1.8, 3.03] }); // was 52 / 7.6, x3.25 at Tier 3 (they hit about as hard as before: what the wings are worth is paid in health)
+  // ===== v0.9.126: the Giant Ape a touch weaker at every tier (user, 26 Dec: he seems strong). In the fights of a run he is, with Cerberus, the best of the epics tried (slot/slot.js: +41, others +25 to +33); in even mixed
+  // armies he is average (species/evalmix.py: -5), so no more than 3% =====
+  if (G.UNITS.giant_ape) G.UNITS.giant_ape.tierMul = [0.853, 1.39, 2.425]; // was [0.879, 1.433, 2.5]
   // ===== v0.9.84: the most a unit of rare rarity or below can heal on ONE body in ONE cast, when its ability heals a share of someone's health (user, 23 Dec: such shares
   // are far too strong on tanks of many hundred health). By tier 1 / 2 / 3; 0: it heals nothing at that tier. v0.9.85 (user, 24 Dec): twice what it was at first, 36 / 60 / 96 for the Goblin Shaman, so that only the really big ones meet it.
   // js/battle.js mend / mendOver hold everyone to it (what mends over time counts in full), and the ability's text says it (G.abDesc). =====

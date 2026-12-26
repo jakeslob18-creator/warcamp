@@ -185,7 +185,7 @@
       card: () => 'ATTACK', // the card keeps it short; the description gives the armor, the reach (all allies) and the 7s
       txt: (T) => `A rousing hymn: all allies +${R0(T.v * 100)}% attack and +${R0(T.v * 40)} armor for 7s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0); look('battle_hymn', api, x, y, T, us); for (const u of us) { u.buffs.push({ k: 'atk', v: 1 + T.v, t: 7, sp: 1 }, { k: 'armor', v: R0(T.v * 40), t: 7 }); api.FX.sparkle(u.x, u.y - u.spr.h * 0.7, '#ffd23a', 3); } api.S.play('horn'); } },
-    holy_nova: { name: 'Holy Nova', rarity: 'rare', kind: 'heal', radius: 45, power: 30, bg: '#c8a030', col: '#fff0a0', lbl: (T) => `±${R0(T.p)}`, card: (T) => `NOVA ${R0(T.p)}`,
+    holy_nova: { name: 'Dawnburst', rarity: 'rare', kind: 'heal', radius: 45, power: 30, bg: '#c8a030', col: '#fff0a0', lbl: (T) => `±${R0(T.p)}`, card: (T) => `NOVA ${R0(T.p)}`,
       txt: (T) => `A burst of holy light: allies inside heal ${R0(T.p)} + 10% of their health, enemies inside take ${R0(T.p)} radiant damage.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = api.units.filter((u) => u.alive && !u.gone && near(u, x, y, T.r)); look('holy_nova', api, x, y, T, us); for (const u of us) { if (!u.alive || u.gone) continue; if (u.team === 0) api.heal(u, T.p + u.maxhp * 0.1 * T.e); else api.damage(null, u, T.p, { type: 'radiant' }); }
         api.S.play('heal'); } },

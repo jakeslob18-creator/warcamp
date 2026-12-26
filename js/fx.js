@@ -201,7 +201,7 @@ G.FX = function (B, R1) {
       for (let i = 0; i < r * 1.5; i++) { const a = R() * 6.28, s = R() * r * 3; add({ k: 'p', x, y, z: 3, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.5, vz: 20 + R() * 60, life: 0.4 + R() * 0.4, c: R() < 0.5 ? '#ff7a1a' : '#ffd040', s: 2 + (R() * 2 | 0), g: 0, fade: 1, flame: 1 }); }
       for (let i = 0; i < r / 3; i++) F.smoke(x + (R() - 0.5) * r, y + (R() - 0.5) * r * 0.5);
     },
-    ring: (x, y, r, c) => B.rings.push({ x, y, r: 2, R: r, t: 0.45, c }),
+    ring: (x, y, r, c, z) => B.rings.push({ x, y, z: z || 0, r: 2, R: r, t: 0.45, c }), // (z: how high over the ground it hangs)
     // jagged coloured bolt between two points (lightning, chain arcs)
     bolt(x1, y1, x2, y2, col = '#9ad0ff') { const pts = [[x1, y1]], n = 5; for (let i = 1; i < n; i++) { const k = i / n; pts.push([x1 + (x2 - x1) * k + (R() - 0.5) * 8, y1 + (y2 - y1) * k + (R() - 0.5) * 8]); } pts.push([x2, y2]); B.bolts.push({ pts, t: 0.25, col }); },
     // straight glowing beam (eye rays, radiant lances, disintegrate)
@@ -1150,7 +1150,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   if (B.dying && G.WurmFx) for (const d of B.dying) if (d.hole) { G.WurmFx.hole(ctx, d.x, d.y, 'back', d.hole); list.push({ y: d.y + 0.5, draw: (c) => G.WurmFx.hole(c, d.x, d.y, 'front', d.hole) }); } // a dying wurm keeps its burrow
   if (B.dying) for (const d of B.dying) list.push({ y: d.y - 0.5, who: 'fallen', draw: (c) => drawDying(c, d) });
   if (B.sortFx && B.sortFx.length) { B.sortFx = B.sortFx.filter((o) => !(o.done && o.done(B.time))); for (const o of B.sortFx) list.push({ y: o.y, draw: (c) => o.draw(c, B.time, time) }); } // standing effects sorted into the field (the wurm's dive)
-  ropeSlices(list); // chains and whips in the air: each stretch in its own depth, behind whoever stands in front of it
+  ringSlices(list); ropeSlices(list); // rings and flung dust: each stretch of a ring in its own depth, the back of it behind whoever it goes round, the front before him; chains and whips in the air: each stretch in its own depth, behind whoever stands in front of it
   if (T.occluders) { // trees / props with something standing behind them are drawn again in depth order (see T.occluders)
     const act = [];
     for (const u of B.units) if (u.alive && !u.gone && u.spr) { const h = u.spr.h || 30, w = Math.max(8, u.rad * 1.3), up = (u.alt || 0) + (u.z || 0); act.push({ x0: u.x - w, x1: u.x + w, y0: u.y - up - h, y1: u.y - up + 2, y: u.y }); }
@@ -1199,14 +1199,14 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   }
   }, 'shots'); G.sure(ctx, () => { // particles
   for (const p of B.parts) {
-    if (p.gh) continue; if (p.fade) ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
+    if (p.gh || p.flat) continue; if (p.fade) ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
     if (p.k === 'shard') { G.drawShard(ctx, p); continue; }
     ctx.fillStyle = p.c; if (p.k === 'gib') ctx.fillRect(p.x | 0, (p.y - p.z) | 0, p.w, p.h); else ctx.fillRect((p.x - p.s / 2) | 0, (p.y - p.z - p.s / 2) | 0, p.s, p.s);
     ctx.globalAlpha = 1;
   }
   if (T.drawAmbient) T.drawAmbient(ctx, time);
   if (B.sweepFx && B.sweepFx.length) G.drawSweeps(ctx, B); // big units' swarm sweeps: slash arcs, claw swipes, tail dust, slam cracks
-  for (const r of B.rings) { ctx.globalAlpha = Math.min(1, r.t * 3); if (r.fill) { ctx.fillStyle = r.c; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.55, 0, 0, 7); ctx.fill(); } else { ctx.strokeStyle = r.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.5, 0, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1; }
+  for (const r of B.rings) if (r.fill) { ctx.globalAlpha = Math.min(1, r.t * 3); ctx.fillStyle = r.c; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.55, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } // (the others lie on the ground among the units: ringSlices)
   if (B.beams) for (const b of B.beams) { if (b.ge) { if (!G.StalkEyes.away(b.ge)) G.StalkEyes.beam(ctx, b); continue; } const k = Math.max(0, b.t / b.T); if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) { b.x1 = q.x; b.y1 = q.y - q.z; } } // (it stays on the staff it comes from)
     ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = b.col; ctx.lineWidth = b.w * 2.4; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
     ctx.globalAlpha = k; ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
@@ -1342,6 +1342,13 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // [where its hands are in the picture about to be drawn, the way that is mirrored, its place]; a chain whirled round on its own is taken along to the nearest of them
   function handsOf(u) { const th = G.Motion.headOf(u, B)[2]; if (th != null) G.Eight.of(u, G.unitFrame(u, B.time), th, B.time, B); return [G.Eight.ropesOf(u), G.Motion.faceOf(u), Math.round(u.x), Math.round(u.y - u.alt - u.z + G.hoverBob(u, B.time))]; }
   function toHand(fr) { const [L, f, x, y] = handsOf(fr.u), r = fr.r; if (!L) return; let bd = 34, ox = 0, oy = 0; for (const h of L) { if (!h) continue; const X = x + f * h.x - r.x[0], Y = y + h.y + (fr.z || 0) - r.y[0], d = Math.abs(X) + Math.abs(Y); if (d < bd) { bd = d; ox = X; oy = Y; } } const n = Math.max(2, r.n * 0.35); for (let i = 0; i < n; i++) { r.x[i] += ox * (1 - i / n); r.y[i] += oy * (1 - i / n); } }
+  // what lies flat on the ground, a ring rolling outward or dust flung out in one, belongs among the units: every stretch of it is drawn at its own depth (user, 26 Dec: the back of a take-off's ring lay over the creature)
+  function ringSlices(list) { const RING_CUTS = 5;
+    for (const r of B.rings) { if (r.fill || r.r < 0.5) continue; const z = r.z || 0;
+      for (let i = 0; i < RING_CUTS * 2; i++) { const back = i >= RING_CUTS, k = i % RING_CUTS, a0 = Math.PI * (k / RING_CUTS + (back ? 1 : 0)), a1 = a0 + Math.PI / RING_CUTS; // (the back half first cut on the left, clockwise)
+        list.push({ y: r.y + Math.sin((a0 + a1) / 2) * r.r * 0.5, draw: (c) => { c.globalAlpha = Math.min(1, r.t * 3); c.strokeStyle = r.c; c.lineWidth = 2; c.beginPath(); c.ellipse(r.x, r.y - z, r.r, r.r * 0.5, 0, a0, a1 + 0.004); c.stroke(); c.globalAlpha = 1; } }); } }
+    let n = 0; for (const p of B.parts) if (p.flat && !p.gh) { if (++n > 400) break; list.push({ y: p.y, draw: (c) => { if (p.fade) c.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5)); c.fillStyle = p.c; c.fillRect((p.x - p.s / 2) | 0, (p.y - p.z - p.s / 2) | 0, p.s, p.s); c.globalAlpha = 1; } }); }
+  }
   function ropeSlices(list) {
     const cut = (r, from, dep, oy, al, ox = 0, tp = 0) => { for (let i = from; i < r.n; i += 2) { const j = Math.min(r.n, i + 2); list.push({ y: dep((i + j) / 2), draw: (c) => G.drawRope(c, r, ox, oy, al, tp, i, j) }); } };
     for (const fr of B.ropes || []) { if (fr.hide) continue; if (fr.whirl && fr.u) toHand(fr); const r = fr.r, u = fr.u, y0 = u ? u.y + (fr.s.back ? -0.4 : 0.4) : fr.dep != null ? fr.dep : r.y[0], g = typeof fr.ground === 'function' ? fr.ground(fr) - 1 : null, al = (fr.fade ? Math.max(0, Math.min(1, fr.t / fr.fade)) : 1) * (u && u.invis > 0 ? 0.25 : 1);

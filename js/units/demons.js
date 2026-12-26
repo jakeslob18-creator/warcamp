@@ -34,7 +34,7 @@
       dmgType: 'fire', resist: { fire: 0.75 }, biomes: FIRE, transform: { at: 0, into: 'hound_rider_foot', heal: 1 },
       ability: { id: 'infernal_charge', mana: 55, name: 'Infernal Charge', desc: 'Charges through the enemy line, goring and burning everything in its path. When the hound falls, its rider steps off and fights on with his burning polearm.',
         up: ['T2: Hits much harder and knocks enemies aside.', 'T3: Leaves a trail of fire behind the charge.'] } },
-    hound_rider_foot: { name: 'Houndless Rider', tierNames: ['Houndless Rider', 'Houndless Reaver', 'Houndless Hellknight'], race: 'Demons', cls: 'brawler', rarity: 'rare', hidden: true, count: 1,
+    hound_rider_foot: { name: 'Houndless Rider', tierNames: ['Houndless Rider', 'Houndless Reaver', 'Houndless Warlord'], race: 'Demons', cls: 'brawler', rarity: 'rare', hidden: true, count: 1,
       hp: 14, atk: 4.6, armor: 25, range: 16, speed: 32, aspd: 1.05, cost: 3, tierMul: [0.85, 1.8, 3.1], sprite: 'dm_rider_foot', weapon: 'spear', foot: [2, 'boot'], dmgType: 'fire', resist: { fire: 0.75 }, passive: 'dismounted',
       fromMount: { sprite: 'dm_rider_mount', def: 'hellhound', body: 'quad', rad: 11, off: 7 } },
     chain_devil: { name: 'Chain Devil', race: 'Demons', cls: 'tank', rarity: 'epic', count: 1, hp: 180, atk: 14, armor: 25,

@@ -965,7 +965,7 @@
       range: 105, speed: 27, aspd: 1.2, cost: 5, sprite: 'u_deathknight', ranged: true, proj: 'bolt', projColor: NECRO, weapon: 'greatsword', heavy: true, rad: 9, poise: 40, foot: [3, 'boot'],
       // hybrid, like the Solar: necrotic bolts while enemies are far, the runic greatsword once one closes in
       hybrid: { range: 15, on: 32, off: 62, shot: 0.75, melee: 1.3 }, passive: 'u_deathknight', resist: { poison: 1, frost: 0.5 }, biomes: ['styx', 'throne', 'tundra'],
-      ability: { id: 'u_dk_doom', mana: 60, name: 'Death and Decay', desc: 'At range, hurls a death coil that bursts on its target, poisoning everything around it. Up close, cleaves all around itself with the runeblade and heals for 40% of the damage.',
+      ability: { id: 'u_dk_doom', mana: 60, name: 'Grave Toll', desc: 'At range, hurls a bolt of grave light that bursts on its target, poisoning everything around it. Up close, cleaves all around itself with its cursed blade and heals for 40% of the damage.',
         up: ['T2: A wider burst, and a harder cleave that chills.', 'T3: Whatever the Death Knight slays rises as a skeleton warrior on its side.'] } },
     lich: { name: 'Lich', race: 'Undead', cls: 'mage', rarity: 'mythic', count: 1, hp: 930, atk: 66, armor: 30,
       range: 150, speed: 28, aspd: 1.3, cost: 9, sprite: 'u_lich', ranged: true, kite: true, proj: 'frost', projColor: '#8ae8ff', fly: true, hover: true, poise: 90, rad: 10, onHit: { status: 'frost', dur: 2, power: 1, chance: 0.5 }, // (frost on every bolt froze everything solid)

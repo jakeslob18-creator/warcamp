@@ -126,9 +126,9 @@ G.Voice = (() => {
   }
 
   // ===================================================================================================================
-  // THE FINAL BOSSES: they don't babble, they speak
+  // THE FINAL BOSSES: a tongue of their own (made-up words like everybody else's, user 26 Dec; until then they spoke English), in their own voices
   // ===================================================================================================================
-  // A small speech synthesizer of their own: every line is spelled out in sounds (WORDS below), the sounds become a score of
+  // A small speech synthesizer of their own: every word of a line becomes one of its owner's tongue (gib below), as many syllables long and always the same, its sounds become a score of
   // moving mouth shapes (formants), and one or more THROATS sing that score: an uneven glottal pulse and breath through six
   // resonances, consonants as bursts and hisses in front. Over it whatever makes the voice its owner's (P): a swarm that hums
   // the words, an anvil under each stressed one, chains that ring along, a child half a beat late... then a hall.
@@ -147,13 +147,10 @@ G.Voice = (() => {
       p: [260, 850, 2200, 72, 'p', [900, 0.8, 0.5]], t: [260, 1750, 2650, 66, 'p', [4300, 1, 0.5]], k: [260, 1900, 2350, 72, 'p', [1900, 1.4, 0.6]], b: [230, 850, 2200, 60, 'b', [700, 0.8, 0.3]], d: [230, 1750, 2650, 52, 'b', [3600, 1, 0.3]], g: [230, 1900, 2350, 60, 'b', [1700, 1.3, 0.35]],
       h: [0, 0, 0, 85, 'h'],
     };
-    // their words in those sounds (' before the stressed one). c = ch, j = the g of forge: a stop and its hiss
-    const WORDS = {}; `a @|agree @gr'i|all 'Ol|am am|another @n'^D3|answered 'ans3d|are Ar|ash 'aS|at at|bell b'El|bound b'Wnd|break br'ek|breathe br'iD|broken br'ok@n|burn b'3n|cannot k'anAt|cerberus s'3b@r@s|chain c'en|chains c'enz|champion c'ampi@n|child c'Yld|children c'Ildr@n
-closer kl'os3|coals k'olz|cold k'old|come k'^m|count k'Wnt|dance d'ans|dare d'Er|dead d'Ed|deep d'ip|egg 'Eg|every 'Evri|fed f'Ed|fire f'Y3|flock fl'Ak|for fOr|forge f'Orj|full f'Ul|give g'Iv|goes goz|good g'Ud|hah h'A|harder h'Ard3|have hav|hear h'Ir|heh h'E|here h'Ir|hm hm'm|holds h'oldz|hounds h'Wndz|how h'W|huh h'^|hungry h'^Ngri|hush h'^S
-i 'Y|into Intu|is Iz|it It|kill k'Il|kneel n'il|knees n'iz|lamb l'am|lambs l'amz|last l'ast|leaves l'ivz|let l'Et|little l'It@l|look l'Uk|make m'ek|mark m'Ark|mask m'ask|me m'i|meet m'it|mine m'Yn|more m'Or|mother m'^D3|mountain m'Wnt@n|mountains m'Wnt@nz|my mY|no n'o|not n'At|nothing n'^TIN|now n'W|of @v|on An|one w'^n|ones w'^nz|only 'onli|out 'Wt|outlived Wtl'Ivd
-quiet kw'Y@t|remember r@m'Emb3|ring r'IN|rise r'Yz|shepherd S'Ep3d|sickness s'Ikn@s|sky sk'Y|sleep sl'ip|small sm'Ol|so s'o|soft s'Oft|strike str'Yk|sweet sw'it|taste t'est|that D'at|the D@|their DEr|them DEm|they De|thought T'Ot|to tu|too t'u|two t'u|us ^s|wake w'ek|warm w'Orm|was w@z|we wi|wear w'Er|well w'El|who h'u|will wIl|with wID|you yu|your yOr|yours y'Orz`.split(/[|\n]/).forEach((q) => { const [w, s] = q.split(' '); WORDS[w] = s; });
-    // a word nobody spelled out: by its letters, near enough
-    const spell = (w) => { let s = w.replace(/[^a-z]/g, '').replace(/e$/, '').replace(/ee|ea/g, 'i').replace(/oo/g, 'u').replace(/ou|ow/g, 'W').replace(/ai|ay/g, 'e').replace(/tch|ch/g, 'c').replace(/sh/g, 'S').replace(/th/g, 'T').replace(/ng/g, 'N').replace(/ck|q/g, 'k').replace(/ph/g, 'f').replace(/x/g, 'ks').replace(/y$/, 'i'); return s.replace(/[aeiouyWeI]/, (v) => "'" + v) || '@'; };
+    // a word of theirs (c = ch, j = the g of forge; ' before the stressed vowel): as many syllables as the word in the bubble has, made of the sounds its owner likes (gib: beginnings, vowels, what may close a syllable). The same word is always the same. Laughter is laughter in any tongue
+    const LAUGH = { hah: "h'A", heh: "h'E", huh: "h'^", hm: "hm'm" };
+    const gib = (w, L) => { if (LAUGH[w]) return LAUGH[w]; const [on, vow, end] = L.map((q) => q.split(' ')), R = rng(hash(L[0] + w)), of = (q) => q[(R() * q.length) | 0], n = Math.max(1, (w.replace(/([^aeiouy])e$/, '$1').match(/[aeiouy]+/g) || []).length), small = n === 1 && w.length < 4, at = n > 2 && R() < 0.5 ? 1 : 0; let s = '';
+      for (let i = 0; i < n; i++) s += of(on) + (i === at && !small ? "'" : '') + of(vow) + (small ? '' : i === n - 1 ? of(end) : R() < 0.3 ? of(end)[0] : ''); return s; };
 
     // a line -> its score: segments { t, d, f: [F1, F2, F3], av voice, ah breath, af hiss (fc, fq), nas, semi pitch, hit: a stressed vowel begins }
     function score(text, P, R) {
@@ -163,7 +160,7 @@ quiet kw'Y@t|remember r@m'Emb3|ring r'IN|rise r'Yz|shepherd S'Ep3d|sickness s'Ik
       gasp(P.gasp || 0, 0.5);
       const sent = String(text).toLowerCase().match(/[^.!?,]+[.!?,]*/g) || [];
       sent.forEach((q, si) => {
-        const W = q.match(/[a-z']+/g); if (!W) return; const comma = /,$/.test(q.trim()), dots = /\.\.\./.test(q), ask = /\?/.test(q), snd = W.map((w) => WORDS[w] || spell(w)), nV = snd.join('').replace(/[^iIEaAOUu^@3eYWo]/g, '').length + (laugh ? W.length : 0); let k = 0;
+        const W = q.match(/[a-z']+/g); if (!W) return; const comma = /,$/.test(q.trim()), dots = /\.\.\./.test(q), ask = /\?/.test(q), snd = W.map((w) => gib(w, P.gib)), nV = snd.join('').replace(/[^iIEaAOUu^@3eYWo]/g, '').length + (laugh ? W.length : 0); let k = 0;
         const base = laugh ? 1.5 - si * 1.2 : -(P.fall || 2) * 0.35 * si; // (each phrase begins a little lower than the last)
         snd.forEach((w, wi) => { words.push({ t, w: W[wi] }); let st = 0; const L = [...w];
           L.forEach((c, i) => { if (c === "'") { st = 1; return; } const nx = L.slice(i + 1).find((x) => x !== "'"), nv = PH[nx] && PH[nx][0] ? PH[nx] : null;
@@ -269,33 +266,33 @@ quiet kw'Y@t|remember r@m'Emb3|ring r'IN|rise r'Yz|shepherd S'Ep3d|sickness s'Ik
     }
     // who they are. f pitch (Hz), fm size of the mouth and throat (1 = a man, less = larger), vd / cd length of vowels / consonants, rise, fall, acc, drop, rng: the tune of a line in semitones
     // (where it starts, how far it sinks, what a stressed syllable adds, how the last vowel falls away, chance), gap pauses, gasp the breath before, sigh the breath after;
-    // throats: see throat(); drive: how hard it is overdriven; dust, swell, tube, modes, echo, hall: see speak(). bare: what changes in the second form
+    // gib: the sounds of their tongue; throats: see throat(); drive: how hard it is overdriven; dust, swell, tube, modes, echo, hall: see speak(). bare: what changes in the second form
     const BOSS = {
       // Miasmar: thin and hollow, a sermon wheezed through a beak of bone; the flies on him hum the words along with him
-      miasmar: { f: 101, fm: 0.96, vd: 1.2, cd: 1.3, hiss: 1.5, rise: 2.2, fall: 2.6, acc: 2.4, drop: 2.6, rng: 1.3, gap: 0.42, gasp: 0.42, sigh: 0.3, br: 1.3, oq: 0.78, tilt: 1500, jit: 0.045, shim: 0.4, sub: 0.12, growl: 0.35, tail: 1.3,
+      miasmar: { gib: ['s v S h fl sw m z vr Sl', 'i I E U u @', 's S z m f v'], f: 101, fm: 0.96, vd: 1.1, cd: 1.2, hiss: 1.5, rise: 2.2, fall: 2.6, acc: 2.4, drop: 2.6, rng: 1.3, gap: 0.42, gasp: 0.42, sigh: 0.3, br: 1.3, oq: 0.78, tilt: 1500, jit: 0.045, shim: 0.4, sub: 0.12, growl: 0.35, tail: 1.3,
         throats: [{ g: 1 }, { src: 'swarm', g: 0.6, pan: -0.7, lag: 0.03, sway: 0.03, fm: 1.08, hum: 0.09 }, { src: 'swarm', g: 0.5, pan: 0.7, lag: 0.07, sway: 0.04, fm: 1.2, hum: 0.07 }, { src: 'whisper', g: 0.45, lag: 0.015 }],
         tube: { f: 350, fb: 0.5, g: 0.8, mix: 0.75 }, dust: { rate: 34, bed: 0.05, f: 900, q: 3, g: 0.16 }, hall: { d: 1.5, wet: 0.3, damp: 2600, size: 0.8 },
         bare: { f: 112, br: 0.8, tilt: 2400, growl: 0.55, shim: 0.5, sub: 0.3, drive: 1.6, tube: null, lift: 0.6, cut: 0.3, hall: { d: 1.9, wet: 0.34, damp: 3200, size: 1 },
           throats: [{ g: 1 }, { src: 'swarm', g: 0.75, pan: -0.8, lag: 0.03, sway: 0.03, fm: 1.05, hum: 0.16 }, { src: 'swarm', g: 0.65, pan: 0.8, lag: 0.06, sway: 0.04, fm: 1.22, hum: 0.14 }, { p: 0.5, g: 0.5, fm: 0.8, lag: 0.02 }] } },
       // Vharzul: a landslide that has learned to talk; each stressed word falls like his hammer, coals spit under it
-      vharzul: { f: 45, fm: 0.7, vd: 1.75, cd: 1.45, rise: 1.4, fall: 2.2, acc: 1.6, drop: 3, rng: 0.4, gap: 0.5, gasp: 0, sigh: 0.4, br: 0.25, oq: 0.5, tilt: 3000, jit: 0.07, shim: 0.4, sub: 0.4, growl: 0.55, bw: 1.15, drive: 2.6, lift: 1.6, cut: 0.6, hiss: 0.5, tail: 1.2,
+      vharzul: { gib: ['g k gr kr d dr b r g T', 'A O U o ^ A', 'k g rk T m N rd'], f: 45, fm: 0.7, vd: 1.5, cd: 1.3, rise: 1.4, fall: 2.2, acc: 1.6, drop: 3, rng: 0.4, gap: 0.5, gasp: 0, sigh: 0.4, br: 0.25, oq: 0.5, tilt: 3000, jit: 0.07, shim: 0.4, sub: 0.4, growl: 0.55, bw: 1.15, drive: 2.6, lift: 1.6, cut: 0.6, hiss: 0.5, tail: 1.2,
         throats: [{ g: 1 }, { p: 1.5, g: 0.5, lag: 0.012, jit: 0.1 }, { src: 'whisper', g: 0.4 }],
         modes: { f: [83, 139, 222, 367, 611, 977, 1523], d: [0.7, 0.5, 0.42, 0.34, 0.26, 0.2, 0.14], g: [1, 0.8, 0.7, 0.55, 0.4, 0.3, 0.2], hit: 0.6 }, dust: { rate: 16, bed: 0.35, f: 2300, q: 2, g: 0.22 }, swell: { f: 45, k: 1.013, g: 0.36, c: 0.05, air: 0.5 }, hall: { d: 1.1, wet: 0.2, damp: 1500, size: 1.1 },
-        bare: { f: 52, drive: 3.6, growl: 0.65, vd: 1.55, throats: [{ g: 1 }, { p: 1.5, g: 0.6, lag: 0.012, jit: 0.1 }, { src: 'whisper', g: 0.7 }], dust: { rate: 34, bed: 0.4, f: 2600, q: 2, g: 0.24 } } },
+        bare: { f: 52, drive: 3.6, growl: 0.65, vd: 1.35, throats: [{ g: 1 }, { p: 1.5, g: 0.6, lag: 0.012, jit: 0.1 }, { src: 'whisper', g: 0.7 }], dust: { rate: 34, bed: 0.4, f: 2600, q: 2, g: 0.24 } } },
       // Vexhara: low, slow and quite calm, every vowel drawn out and let fall; something an octave below says it with her, and her chains ring with the words
-      chainqueen: { f: 166, fm: 1.12, vd: 1.5, cd: 1, rise: 3, fall: 4, acc: 2.4, drop: 5.5, rng: 0.5, gap: 0.38, gasp: 0, sigh: 0, br: 0.42, oq: 0.64, tilt: 2400, jit: 0.007, shim: 0.07, vib: 0.35, slide: 0.11, slur: 0.034, tail: 1.9,
+      chainqueen: { gib: ['v z l s n kl S v y dz', 'a e i Y E A', 'l n z s r S n'], f: 166, fm: 1.12, vd: 1.35, cd: 1, rise: 3, fall: 4, acc: 2.4, drop: 5.5, rng: 0.5, gap: 0.38, gasp: 0, sigh: 0, br: 0.42, oq: 0.64, tilt: 2400, jit: 0.007, shim: 0.07, vib: 0.35, slide: 0.11, slur: 0.034, tail: 1.9,
         throats: [{ g: 1 }, { p: 0.5, g: 0.34, fm: 0.8, lag: 0.03, growl: 0.45, jit: 0.04, sub: 0.2 }, { src: 'whisper', g: 0.26, lag: 0.05, pan: 0.5 }],
         modes: { f: [743, 1117, 1651, 2473, 3307, 4210], d: [0.5, 0.42, 0.36, 0.28, 0.22, 0.16], g: [0.4, 0.8, 1, 0.9, 0.7, 0.6], v: 0.016, links: 0.075 }, echo: { t: 0.29, fb: 0.34, g: 0.3 }, hall: { d: 2, wet: 0.2, damp: 4500, size: 1.2 },
-        bare: { f: 172, drive: 2.2, vd: 1.35, throats: [{ g: 1 }, { p: 0.5, g: 0.75, fm: 0.8, lag: 0.02, growl: 0.65, jit: 0.05, sub: 0.35 }, { src: 'whisper', g: 0.4, lag: 0.04, pan: 0.5 }], dust: { rate: 22, bed: 0.3, f: 2900, q: 2, g: 0.12 } } },
+        bare: { f: 172, drive: 2.2, vd: 1.22, throats: [{ g: 1 }, { p: 0.5, g: 0.75, fm: 0.8, lag: 0.02, growl: 0.65, jit: 0.05, sub: 0.35 }, { src: 'whisper', g: 0.4, lag: 0.04, pan: 0.5 }], dust: { rate: 22, bed: 0.3, f: 2900, q: 2, g: 0.12 } } },
       // Omvara: three heads of three ages say it together and never quite at once: the Mother, the Elder's cracked whisper, the Young one's child voice, who has the last word again alone
-      omvara: { f: 66, fm: 0.74, vd: 1.55, cd: 1.15, rise: 0.8, fall: 1.4, acc: 2, drop: 1.6, rng: 0.9, gap: 0.5, gasp: 0.4, sigh: 0, br: 0.6, oq: 0.7, tilt: 1700, jit: 0.015, shim: 0.12, sub: 0.2, growl: 0.12, slide: 0.12, slur: 0.034, lift: 1.2, cut: 0.45, tail: 2.6,
+      omvara: { gib: ['m w n h y l b m nw', 'u o O W ^ e', 'm n N l m r'], f: 66, fm: 0.74, vd: 1.4, cd: 1.1, rise: 0.8, fall: 1.4, acc: 2, drop: 1.6, rng: 0.9, gap: 0.5, gasp: 0.4, sigh: 0, br: 0.6, oq: 0.7, tilt: 1700, jit: 0.015, shim: 0.12, sub: 0.2, growl: 0.12, slide: 0.12, slur: 0.034, lift: 1.2, cut: 0.45, tail: 2.6,
         throats: [{ g: 1 }, { p: 1.62, fm: 1.22, g: 0.42, lag: 0.12, sway: 0.04, pan: -0.75, jit: 0.1, shim: 0.6, br: 3, sub: 0.3, growl: 0.3 }, { p: 4.35, fm: 1.85, bw: 1.9, g: 0.3, lag: 0.05, sway: 0.05, pan: 0.75, jit: 0.012, br: 1.2, flat: 0.3, sub: 0, growl: 0, vib: 0.3 },
           { src: 'whisper', g: 0.32, lag: 0.21, sway: 0.05, pan: -0.95, fm: 1.4 }, { src: 'whisper', g: 0.28, lag: 0.3, sway: 0.06, pan: 0.95, fm: 1.1 }, { p: 4.35, fm: 1.85, bw: 1.9, g: 0.3, echo: 0.35, pan: 0.6, br: 1.6, sub: 0, growl: 0, jit: 0.012 }],
         swell: { f: 66, k: 1.5, g: 0.35, c: 0.045, air: 0 }, hall: { d: 3, wet: 0.42, damp: 2200, size: 1.5 },
         bare: { f: 60, drive: 1.5, lift: 1.9, cut: 0.55, throats: [{ g: 1 }, { p: 1.009, g: 0.8, lag: 0.02, fm: 0.95, pan: -0.4 }, { p: 1.62, fm: 1.22, g: 0.4, lag: 0.05, sway: 0.02, pan: -0.75, jit: 0.1, shim: 0.6, br: 3, sub: 0.3 }, { p: 4.35, fm: 1.85, bw: 1.9, g: 0.28, lag: 0.03, sway: 0.03, pan: 0.75, jit: 0.012, br: 1.2, flat: 0.3, sub: 0, growl: 0 },
           { src: 'whisper', g: 0.5, lag: 0.16, sway: 0.05, pan: 0.95, fm: 1.1 }], swell: { f: 60, k: 1.5, g: 0.45, c: 0.05, air: 0.6 } } },
     };
-    return { SR, BOSS, line: (id, form, text, seed, k) => speak(form === 2 ? Object.assign({}, BOSS[id], BOSS[id].bare) : BOSS[id], text, seed, k) };
+    return { SR, BOSS, gib, line: (id, form, text, seed, k) => speak(form === 2 ? Object.assign({}, BOSS[id], BOSS[id].bare) : BOSS[id], text, seed, k) };
   };
   // what they say. * before a line: the game writes those words over the field itself (js/units/...), so only the voice is added. Several: taken in turn
   const LINES = {

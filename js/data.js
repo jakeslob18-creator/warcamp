@@ -47,7 +47,7 @@ G.UNITS = {
     ability: { id: 'charge', mana: 40, name: 'Charge', desc: 'Lunge forward and skewer for double damage.' } },
   hobbits: { name: 'Halfling Scrappers', race: 'Humans', rarity: 'common', count: 3, hp: 9, atk: 2, armor: 5,
     range: 10, speed: 30, aspd: 0.9, cost: 1, sprite: 'hobbit', weapon: 'dagger',
-    ability: { id: 'snack', mana: 50, name: 'Second Breakfast', desc: 'Eat a snack and heal 50% HP.' } },
+    ability: { id: 'snack', mana: 50, name: 'Packed Lunch', desc: 'Eat a snack and heal 50% HP.' } },
   militia_archers: { name: 'Militia Archers', race: 'Humans', rarity: 'common', count: 3, hp: 8, atk: 3, armor: 0,
     range: 115, speed: 28, aspd: 1.4, cost: 1, sprite: 'archer', ranged: true, kite: true, proj: 'arrow',
     ability: { id: 'aimed', mana: 50, name: 'Aimed Shot', desc: 'A careful shot for triple damage.' } },
@@ -224,7 +224,7 @@ G.tierStats = (def, tier) => {
 G.unitName = (def, tier) => (def && def.tierNames && def.tierNames[(tier || 1) - 1]) || (def ? def.name : '?');
 // The name written on a card's face: short enough to read at a glance (the art says the rest). The full name is in its details
 const CARD_NAMES = Object.fromEntries((
-  'Goblin Stabbers=Stabbers|Goblin Slingers=Slingers|Pitchfork Farmers=Farmers|Militia Farmers=Farmers|Scythe Reapers=Reapers|Halfling Scrappers=Scrappers|Halfling Adventurers=Adventurers|Mithral Halflings=Halflings|' +
+  'Goblin Stabbers=Stabbers|Goblin Slingers=Slingers|Pitchfork Farmers=Farmers|Militia Farmers=Farmers|Scythe Reapers=Reapers|Halfling Scrappers=Scrappers|Halfling Adventurers=Adventurers|Silvermail Halflings=Halflings|' +
   'Militia Archers=Archers|Royal Archers=Archers|Kobold Spearmen=Kobolds|Goblin Sneaks=Sneaks|Orc Berserker=Berserker|Elf Rangers=Rangers|Elf Pathfinders=Pathfinders|Elf Hawkmasters=Hawkmasters|' +
   'Inferno Magus=Magus|Elf Shadowblade=Shadowblade|Elf Nightblade=Nightblade|Elf Voidblade=Voidblade|Orc Warchief=Warchief|Forest Troll=Troll|' +
   'Goblin Bombers=Bombers|Orc Axe-Throwers=Axe-Throwers|Orc War-Drummers=Drummers|Hobgoblin Legionaries=Hobgoblins|Goblin Shaman=Shaman|Goblin Hexer=Hexer|Goblin Witch-Doctor=Witch-Doctor|' +
@@ -239,7 +239,7 @@ const CARD_NAMES = Object.fromEntries((
   'Ancient Ironjaw=Ironjaw|Giant Scorpion=Scorpion|Emperor Scorpion=Emperor|Animated Armors=Armors|Steel Construct=Construct|Fire Elemental=Elemental|Water Elemental=Elemental|Earth Elemental=Elemental|' +
   'Air Elemental=Elemental|Shambling Zombies=Zombies|Skeleton Warriors=Skeletons|Skeleton Archers=Skeletons|Plague Bearer=Plague Bearer|Skeleton Minotaur=Minotaur|King of the Undead=Undead King|Risen Skeleton=Skeleton|' +
   'Risen Minotaur=Minotaur|Skeleton Dragon=Bone Dragon|Hellhound Rider=Hound Rider|Gibbering Mouther=Mouther|Psionic Horror=Horror|Seraph of Mercy=Seraph|Wyvern Warlord=Warlord|Iron Tusk Riders=Iron Tusks|' +
-  'Black Orc Ironhide=Ironhide|Black Orc Warlord=Warlord|Skywatch Riders=Skywatchers|Gyrfalcon Riders=Gyrfalcons|High Arch Mage=High Mage|Starborn Arch Mage=Starborn|Merfolk Warriors=Merfolk|Tide Champions=Champions|' +
+  'Orc Ironplate=Ironplate|Orc Ironhide=Ironhide|Ironhide Warlord=Warlord|Skywatch Riders=Skywatchers|Gyrfalcon Riders=Gyrfalcons|High Arch Mage=High Mage|Starborn Arch Mage=Starborn|Merfolk Warriors=Merfolk|Tide Champions=Champions|' +
   'Merfolk Tidecaller=Tidecaller|Abyssal Tidecaller=Tidecaller|Kraken Tentacle=Tentacle|Elder Kraken Arm=Kraken Arm|Elder Dragon Turtle=Dragon Turtle|Ancient Dragon Turtle=Dragon Turtle|Pirate Deckhands=Deckhands|Pirate Musketeer=Musketeer|' +
   'Pirate Bosun=Bosun|Pirate Captain=Captain|Goblin Pickpockets=Pickpockets|Camp Paymaster=Paymaster|Orc Bounty Taker=Bounty Taker|Goblin Moneylender=Moneylender|Coinheart Golem=Coinheart|Gilded Coinheart=Coinheart|' +
   'Hoardheart Titan=Hoardheart|Thistle Darters=Darters|Thistle Slingers=Slingers|Thistle Snipers=Snipers|Gourd Guards=Gourds|Pumpkin Guards=Pumpkins|Ironrind Guards=Ironrinds|Elder Deathcaps=Deathcaps|' +

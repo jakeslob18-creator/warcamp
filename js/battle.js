@@ -520,7 +520,8 @@ G.Battle = function (cfg) {
     runPassive(u, 'onStart');
     return true;
   }
-  // ---------- the Facetaker (js/units/facetaker.js): it becomes a grey copy of somebody, with a share k of their health and blows and everything they can do ----------
+  // ---------- the Facetaker (js/units/facetaker.js): it becomes a grey copy of somebody, with everything they can do and its own health and blows (user, 26 Dec: it used to have a share of theirs, but never less than its own, which was nearly always the case) ----------
+  // k: the share it has of theirs, only when it is alone with a legend it copied (faceOff); o: { mend: how much of its health the change gives back, back: it has one more life in it }
   // The final bosses are copied as they are at first: their last form can't be, and what happens when they fall is theirs alone (js/finalboss.js)
   const FIRST = { miasmar_unmasked: 'miasmar', vharzul_reforged: 'vharzul', chain_queen2: 'chain_queen', omvara_unbound: 'omvara' }, ENDS = new Set(Object.values(FIRST));
   // whom it can copy: anybody with a body of its own (not an egg, nor one arm of a kraken)
@@ -533,19 +534,18 @@ G.Battle = function (cfg) {
     if (u.stuckW) dropStuck(u); u.arms = null; u.unarmed = u.oneLeft = u.disarmed = false; u.item = null; u.drawHook = null; u.pin = null;
     for (const q of ['def', 'spr', 'rad', 'wrad', 'big', 'heavy', 'foot', 'hover', 'range', 'aspd', 'manaMax', 'blocker', 'resist', 'revives', 'tier']) u[q] = n[q];
     u.speed = n.speed; u.alt = n.alt; u.z = Math.max(0, u.z); u.aloft = false; u.tk = u.sw = u.fm = null; u.grounded = 0; u.poiseD = 0; u.blockT = u.blockK = 0; u.invis = 0; u.stalk = 0; u.meleeMode = false; u.shotMul = 1; u.leapMul = 0; u.after = 0; u.aoe = null; u.fighting = false; }
-  function mimic(u, v, k) {
+  function mimic(u, v, k, o = {}) {
     const id = FIRST[v.def.id] || v.def.id, d = G.UNITS[id]; if (!d || !u.alive) return false; const T1 = Math.max(1, Math.min(3, v.asT || (v.card && v.card.tier) || v.tier || 1)), st = G.tierStats(d, T1);
     const less = (G.RAR[v.def.rarity] || {}).idx >= G.RAR.legendary.idx && noneBut(u, v) ? 0 : 1, own = { hp: u.maxhp * less, now: u.hp * less, dps: u.atk / u.aspd * less }, /* (less: one against one with a legend: js/battle.js faceOff) */ whole = Math.max(0.05, Math.min(1, v.hp / v.maxhp)), hp0 = v.maxhp, atk0 = v.atk * d.aspd / v.def.aspd, ar = Math.min(st.armor, 90) + Math.max(0, v.armor - (v.armorAdd || 0) - G.tierStats(v.def, T1).armor); // (of a boss in its last form: the look and the gifts of the first, the numbers of what stands there)
-    // (never weaker than the Facetaker itself: a copy of a goblin is a very hard goblin)
-    const hp = Math.max(hp0 * k * (u.hpMul || 1), own.hp), atk = Math.max(atk0 * k * (u.atkMul0 || 1), own.dps * d.aspd);
+    const hp = less ? own.hp : hp0 * k * (u.hpMul || 1), atk = less ? own.dps * d.aspd : atk0 * k * (u.atkMul0 || 1);
     const old = { def: u.def, spr: u.spr, hpMul: u.hpMul, atkMul0: u.atkMul0 }; reshape(u, id, T1);
-    u.asT = T1; u.copy = { of: id, by: old, k, v }; B.faces = B.faces || { t: 0 }; u.transformed = !!v.transformed; u.maxhp = hp * (1 + (u.shiftHeal || 0)); u.hp = Math.min(u.maxhp, Math.max(own.now, u.maxhp * whole)); /* (wounds and all; but it loses none of its own health by it) */ u.atk = atk; u.armor = ar + (u.armorAdd || 0); u.hpMul = u.maxhp / Math.max(1, st.hp); u.atkMul0 = atk / Math.max(0.01, st.atk);
+    u.asT = T1; u.copy = { of: id, by: old, k, v, duel: !less }; if (less && o.back && !u.shed) { u.shed = 1; u.shiftBack = (u.shiftBack || 0) + 1; } B.faces = B.faces || { t: 0 }; u.transformed = !!v.transformed; u.maxhp = hp * (1 + (u.shiftHeal || 0)); u.hp = Math.min(u.maxhp, less ? own.now + u.maxhp * (o.mend || 0) : u.maxhp * whole); u.atk = atk; u.armor = ar + (u.armorAdd || 0); u.hpMul = u.maxhp / Math.max(1, st.hp); u.atkMul0 = atk / Math.max(0.01, st.atk);
     u.ls = Math.max(u.ls || 0, d.lifesteal || 0); u.regen = Math.max(u.regen || 0, d.regen || 0); u.mana = 0; u.channel = null; u.pend = null; u.swing = 0; u.atkT = 0.5; u.stunImm = u.stunImm || !!v.stunImm; u.grey = 1; u.shape0 = { id: old.def.id, hpMul: old.hpMul, atkMul0: old.atkMul0, face: 1 };
     setReach(u); clearStatus(u); u.stun = 0; u.wounds.length = 0; clampU(u); runPassive(u, 'onStart'); return true;
   }
   // four Shapeshifters: slain in its second shape it falls back into its first, once, with 40% of its health. A Facetaker may then take another face; the others have had their turn
   function fallBack(u) {
-    const o = u.shape0, T1 = Math.max(1, Math.min(3, u.card.tier || 1)); if (!u.shiftBack || !o || !G.UNITS[o.id] || u.def.id === o.id) return false; u.shiftBack = 0;
+    const o = u.shape0, T1 = Math.max(1, Math.min(3, u.card.tier || 1)); if (!u.shiftBack || !o || !G.UNITS[o.id] || u.def.id === o.id || (u.copy && u.copy.duel)) return false; u.shiftBack--;
     const go = () => { const d = G.UNITS[o.id], st = G.tierStats(d, T1); reshape(u, o.id, T1); u.asT = null; u.copy = null; u.grey = 0; u.shape0 = null; u.transformed = !o.face; u.hpMul = o.hpMul || 1; u.atkMul0 = o.atkMul0 || 1; u.maxhp = st.hp * u.hpMul; u.hp = u.maxhp * 0.4; u.atk = st.atk * u.atkMul0; u.armor = st.armor + (u.armorAdd || 0);
       u.mana = 0; u.channel = null; u.pend = null; u.swing = 0; u.atkT = 0.5; setReach(u); clearStatus(u); u.stun = 0.45; u.wounds.length = 0; clampU(u); runPassive(u, 'onStart'); };
     if (u.copy && G.FaceFx) G.FaceFx.change(B, u, go, 0.55); else { go(); FX.smoke(u.x, u.y - 6); FX.smoke(u.x + 4, u.y - 10); FX.dust(u.x, u.y, 14); FX.ring(u.x, u.y, 22, '#e0b080'); }

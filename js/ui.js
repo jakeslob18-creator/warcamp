@@ -13,6 +13,9 @@ G.loadView = (c, x, y, k, t, words, size = 76) => {
   c.fillStyle = '#140c10'; c.fillRect(X - 2, Y - 2, w + 4, h + 4); c.fillStyle = '#7a5214'; c.fillRect(X - 1, Y - 1, w + 2, h + 2); c.fillStyle = '#1e1216'; c.fillRect(X, Y, w, h);
   if (f > 0) { c.fillStyle = '#c8461a'; c.fillRect(X + 1, Y + 1, f, h - 2); c.fillStyle = '#ff9a30'; c.fillRect(X + 1, Y + 1, f, 2); c.fillStyle = '#fff0a8'; c.fillRect(X + Math.max(1, f), Y + 1, 1, h - 2); }
   if (words) G.txt(c, words, x, Y + h + 11, '#e8c98a', 11, 'center', true); };
+// the back of a card, by the pack it comes out of (creatures red, magic blue, relics gold), painted once for each size: its canvas, with 4 px of air round it. The same for a pack being opened and for Snik's shelf (user, 25 Dec)
+G.PACK_COL = { relic: '#c8901c', spell: '#3d6bff', unit: '#c0402a' };
+G.backPic = (() => { const M = new Map(); if (G.Mem) G.Mem.add(() => M.clear()); return (kind, w, h) => { const k = G.S || 1, key = `${kind}|${w}|${h}|${k}|${G.CARD_FRAME}`; let cv = M.get(key); if (cv) return cv; cv = document.createElement('canvas'); cv.width = Math.ceil((w + 8) * k); cv.height = Math.ceil((h + 8) * k); const g = cv.getContext('2d'); g.scale(k, k); G.drawCardBack(g, 4, 4, w, h, G.PACK_COL[kind] || G.PACK_COL.unit); if (M.size > 8) M.clear(); M.set(key, cv); return cv; }; })();
 G.toast = (s, col = '#fff') => { G.toasts = (G.toasts || []).concat([{ s, col, t: 2 }]); };
 G.world = () => Math.min(3, Math.floor(((RN.s && RN.s.stage) || 0) / 3) + 1);
 G.setMusic = (name) => { try { G.Music && G.Music.setTrack(name); } catch (e) {} };
@@ -378,6 +381,8 @@ G.liftFx = (c, key, x, y, w, h, o, sil, paint) => {
   c.restore();
   return lift;
 };
+// a card somebody offers you (a cache, a strongbox, a hoard, a recruit): one that would evolve a copy of yours says so and glows, as in the shop
+G.drawOffer = (c, card, x, y, w, h, o = {}) => G.drawCardFx(c, card, x, y, w, h, RN.s && !o.taken && RN.canAdd(card) === 'merge' ? Object.assign({}, o, { label: 'EVOLVES', labelCol: '#7dff8a', halo: null }) : o);
 G.drawCardFx = (c, card, x, y, w, h, o = {}) => G.liftFx(c, o.key || card, x, y, w, h, o, !o.item && G.cardPath ? G.cardPath(G.cardDef(card).rarity, w, h) : null, (c2, X, Y) => { // (the card frame's own outline: js/cards.js)
   // a rarity halo rides the card's lift, tilt and scale; on a card, drawCard lays it along the frame's outline, under the frame
   if (o.halo && o.item) { c.globalAlpha = 0.4 + Math.sin(G.time * 5) * 0.3; c.strokeStyle = o.halo; c.lineWidth = 2; c.strokeRect(X - 3, Y - 3, w + 6, h + 6); c.globalAlpha = 1; }
@@ -781,7 +786,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.125', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.126', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -794,7 +799,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.125', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.126', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -841,12 +846,15 @@ G.PackScene = (kind, cards, o = {}) => {
   // where Take stands: two px and a bit under the lowest line of the chosen card, lifted and grown as liftFx has it (FB: how far its frame hangs below its box, shine: how far what shines round it goes beyond that)
   const takeY = (shine) => { if (FB[0] !== cw || FB[1] !== G.CARD_FRAME) FB = [cw, G.CARD_FRAME, G.frameBelow(cw)]; return Math.ceil(RY + ch * 1.02 - LIFT - 2.7 + (FB[2] + shine) * 1.04 + 3); };
   const isR = kind === 'relic', cdef = (cd) => (isR ? { name: G.RELICS[cd.id].name, desc: G.relicText(cd.id), rarity: 'legendary' } : G.cardDef(cd)), relCard = (c2, cd, X, Y, w, h, t) => { const r = G.RELICS[cd.id]; G.drawRelic(c2, r, X, Y, w, h, t); G.relicName(c2, r.name, X, Y, w, h); }; // (a relic pack: relics instead of cards)
-  const col = isR ? '#c8901c' : kind === 'spell' ? '#3d6bff' : '#c0402a', warm = isR ? '255,226,130' : kind === 'spell' ? '150,205,255' : '255,200,120';
+  const col = G.PACK_COL[isR ? 'relic' : kind], warm = isR ? '255,226,130' : kind === 'spell' ? '150,205,255' : '255,200,120';
   // the reveal: the open pack glides down (DOWN) until its mouth is under the row, each card slides up out of it, hidden by
   // the pack's front until it clears the lip (RISE), then sails to its place and turns over (FLY); STAG: between cards
   // the opening, s: it grows into its place, the blade goes through it from CUT on for SLASH, the strip springs off at POP and the mouth gapes for GAPE; at OPEN the cards come. Each sound is asked for a little ahead of its moment
   // (cue), so that it is heard when it is seen: a phone needs a tenth of a second and more to let one be heard, the screen some 20 ms to show a picture. The slice's bite comes 66 ms into its sound: as the blade is halfway
-  const CUT = 0.42, SLASH = 0.085, POP = 0.52, GAPE = 0.34, OPEN = 1.14, cued = {}, cue = (name, at) => { const s = at - G.Sfx.lag + 0.02; if (cued[name] || pt + 0.02 < s) return; cued[name] = 1; if (pt < at + 0.12 || name === 'pack') G.Sfx.play(name, { wait: Math.max(0, s - pt) }); };
+  const CUT = 0.42, SLASH = 0.085, POP = 0.52, GAPE = 0.34, OPEN = 1.14, cued = {}, cue = (name, at) => { const s = at - lead + 0.035; if (cued[name] || pt + 0.02 < s) return; cued[name] = 1; if (pt < at + 0.12 || name === 'pack') G.Sfx.play(name, { wait: Math.max(0, s - pt) }); };
+  // Nothing calls a sound back once it is asked for, so (user, 26 Dec: the cut was heard before it was seen) from the first one on the opening goes by the real clock, however long a picture takes: a frame that hangs makes it leap ahead, never fall behind its sounds.
+  // And the device's word on its delay is taken with care (lead): the least it has said since the pack appeared, only three quarters of that, and never more than a tenth of a second. A sound a few hundredths late still seems to belong to what is seen, one that comes before it never does
+  let lead = 9, was = 0, skip = false; const clock = (dt) => { const now = performance.now(), real = (now - was) / 1000; was = now; lead = Math.min(lead, G.Sfx.lag * 0.75, 0.1); return phase === 'pack' && cued.packSlice ? Math.max(dt, real) : dt; };
   const STAG = n <= 3 ? 0.155 : n <= 4 ? 0.14 : 0.125, DOWN = 0.24, RISE = 0.25, FLY = 0.36, T0 = (i) => DOWN * 0.8 + i * STAG, OUT = T0(cards.length - 1) + RISE, GONE = OUT + 0.42, END = OUT + FLY + 0.32;
   const HOVER = () => (foot ? 3 : 1.5); // how far a card rises under the mouse here (it stays clear of the title)
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
@@ -872,7 +880,7 @@ G.PackScene = (kind, cards, o = {}) => {
   // THE CARDS IN THE PACK stand in it one behind the other, only their edges showing in its mouth (js/cards.js drawPack): exactly as many as have not left yet. The front one goes first.
   // backPic: a card's back once painted, for all of them
   const gone = (i) => phase !== 'pack' && pt >= T0(i) + RISE * 0.03, leftIn = () => cards.reduce((a, _, i) => a + (gone(i) ? 0 : 1), 0);
-  const backPic = () => { const k = G.S || 1, key = `${bw}|${bh}|${k}`; if (BACK && BACK.key === key) return BACK; const cv = document.createElement('canvas'); cv.width = Math.ceil((bw + 8) * k); cv.height = Math.ceil((bh + 8) * k); const g = cv.getContext('2d'); g.scale(k, k); G.drawCardBack(g, 4, 4, bw, bh, col); return (BACK = { cv, key }); };
+  const backPic = () => { const k = G.S || 1, /* (the shop's shelf has the same: G.backPic) */ key = `${bw}|${bh}|${k}`; if (BACK && BACK.key === key) return BACK; const cv = document.createElement('canvas'); cv.width = Math.ceil((bw + 8) * k); cv.height = Math.ceil((bh + 8) * k); const g = cv.getContext('2d'); g.scale(k, k); G.drawCardBack(g, 4, 4, bw, bh, col); return (BACK = { cv, key }); };
   const drawBack = (c, x, y, w, h) => { const kx = w / bw, ky = h / bh, sm0 = c.imageSmoothingEnabled; c.imageSmoothingEnabled = true; c.drawImage(backPic().cv, x - 4 * kx, y - 4 * ky, w + 8 * kx, h + 8 * ky); c.imageSmoothingEnabled = sm0; };
   // the pack, drawn around its centre so it can sway, squash and sink smoothly
   const drawPackAt = (c, t, tear, a, dx, dy, rot, sc, sy, slash, pop) => {
@@ -893,7 +901,8 @@ G.PackScene = (kind, cards, o = {}) => {
         () => { for (const cd of cards) glow(G.RAR[cdef(cd).rarity].color); takeY(0); }, ...Array.from({ length: G.LOGO_STEPS || 0 }, (_, f) => () => G.logoStep(f))].map(at);
     },
     update(dt) {
-      pt += dt; if (popS >= 0) popS += dt; if (done && !G.fade && G.scene === this && performance.now() - doneAt > 1500) onward();
+      dt = clock(dt); pt += dt; if (popS >= 0) popS += dt; dt = Math.min(dt, 0.05); if (done && !G.fade && G.scene === this && performance.now() - doneAt > 1500) onward();
+      if (skip && phase === 'pack' && pt < OPEN && (!cued.packSlice || pt > POP + 0.12)) { pt = OPEN; if (!burst) { burst = true; spawnMotes(); } }
       if (phase === 'pack') { cue('packSlice', CUT - 0.024); cue('packPop', POP); cue('pack', OPEN); }
       if (phase === 'pack' && pt > POP + 0.25 && !burst) { burst = true; spawnMotes(); }
       if (phase === 'pack' && pt > OPEN) { phase = 'reveal'; pt = 0; }
@@ -928,7 +937,7 @@ G.PackScene = (kind, cards, o = {}) => {
         const squash = 1 - 0.045 * Math.sin(Math.PI * Math.max(0, Math.min(1, tr))), jolt = sl > 0 && sl < 1.6 ? Math.sin(Math.min(1.6, sl) / 1.6 * Math.PI) * 2 : 0; // the pack jolts with the cut
         drawPackAt(c, t, tear, intro, jolt, (1 - intro) * 36 - 6 * sm((pt - CUT - 0.08) / 0.48), sway, 0.86 + 0.14 * grow, squash, slash, pop);
         drawMotes(); if (flying) heads();
-        G.hit(0, 0, G.W, G.H, { click: () => { if (pt < OPEN) { pt = OPEN; if (!burst) { burst = true; spawnMotes(); } } } });
+        G.hit(0, 0, G.W, G.H, { click: () => { skip = true; } }); // (a tap goes straight to the cards; if the blade is on its way already it is seen through first, its sound can't be stopped)
         return;
       }
       if (sink < 1) drawPackAt(c, t, 1, 1, 0, packDY, 0, 1, 1); // the open pack stands under the row, then, empty, drops away
@@ -1225,7 +1234,7 @@ G.EventScene = (o = {}) => {
         const ly = F ? 108 : 162, cy = F ? 130 : 188, by = F ? 236 : 294; // (with the hand strip up: above it; the line sits clear of a picked card's lift and crest)
         if (F) G.txt(c, ev.type === 'scroll' ? 'Spell slots full: sell a spell below, then learn one' : 'Hand full: sell a card below, then take him on', G.W / 2, ly - 1, '#ffb070', G.bodyPx('body', 12), 'center');
         else G.txt(c, ev.type === 'scroll' ? 'Ancient scrolls: learn one spell' : 'A lone mercenary offers to join', G.W / 2, ly + 1, '#e0d8ea', G.bodyPx('body', 12), 'center');
-        opts.forEach((cd, i) => { const x = G.W / 2 - (opts.length * 80) / 2 + i * 80 + 4, y = cy; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd });
+        opts.forEach((cd, i) => { const x = G.W / 2 - (opts.length * 80) / 2 + i * 80 + 4, y = cy; G.drawOffer(c, cd, x, y, 72, 100, { time: t, sel: pick === cd, taken });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = cd; G.Sfx.play('cardSelect'); } }); });
         const px = pick && !F ? G.W / 2 - (opts.length * 80) / 2 + Math.max(0, opts.indexOf(pick)) * 80 - 8 : G.W / 2 - 60; if (pick) G.button(c, 'Take', px, by, F ? 120 : 96, 27, '#3d8b4a', () => { const r = G.Run.addCard(pick); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); return; } taken = true; G.handSel = null; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 17 });
         if (!F) G.button(c, 'Leave it', G.W / 2 - 55, 326, 110, 26, '#7a4a3a', back, { size: 12 });
@@ -1306,7 +1315,8 @@ G.boot = () => {
     G.input.topHit = G.findHit ? G.findHit() : null; G.input.hits = []; // (topHit: what the pointer was on as the last frame was drawn)
     if (G.moneyShown != null && RN.s) { G.moneyShown += (RN.s.money - G.moneyShown) * Math.min(1, dt * 8); if (Math.abs(G.moneyShown - RN.s.money) < 0.5) G.moneyShown = RN.s.money; }
     else if (RN.s) G.moneyShown = RN.s.money;
-    if (G.fade && G.fade.next && G.fade.t - dt <= 0 && making(c)) { G.input.hits = []; if (G.fade) G.fade.t = 0; dark(c); return; }
+    if (G.fade && G.fade.next && G.fade.t - dt <= 0) { if (making(c)) { G.input.hits = []; if (G.fade) G.fade.t = 0; dark(c); return; }
+      if (G.fade && G.fade.next) { G.scene = G.fade.next; G.popup = null; G.input.topHit = null; G.fade = { t: -0.0001, out: 0.25 + dt }; } } // (the new screen is there from this very picture on, still in the dark: the old one used to be drawn once more and flashed up through the black, user 26 Dec)
     if (G.runTrack) G.runTrack(dt); // run time and gold earned, for the end-of-run review (js/runend.js)
     safe(c, () => { if (G.scene.update && !G.overlay && !(G.popup && G.popup.hold)) G.scene.update(dt); }); const w1 = performance.now();
     c.fillStyle = '#0c070e'; c.fillRect(0, 0, G.W, G.H); // clean slate every frame (sizes can change)

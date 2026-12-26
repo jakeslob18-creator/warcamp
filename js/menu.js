@@ -167,6 +167,8 @@
     const pickInfo = new Map(); // one card object per unit + tier, so its hover details hold still
     const card = (it) => (it.spell ? { id: it.id, kind: 'spell', tier: st.tier, uid: 'cx_' + it.id } : { id: it.id, kind: 'unit', tier: st.tier, uid: 'cx_' + it.id });
     const groupOf = (it) => (it.kind ? it.grp : it.spell ? G.RAR[it.d.rarity].name : it.d.race); // section heads: race / spell rarity / item kind
+    // the credit that the free rules document's licence asks for: a few creatures' names are from it
+    const CREDIT_H = 50, CREDIT = ['This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at', 'https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0', 'International License available at https://creativecommons.org/licenses/by/4.0/legalcode.'];
     const rebuild = () => {
       builtW = G.W; COLS = Math.max(6, Math.floor((G.W - 20 + GAP) / (CW + GAP))); GX = Math.round((G.W - (COLS * CW + (COLS - 1) * GAP)) / 2);
       const src = L[st.tab]; items = st.tab === 'spells' || st.race === 'All' ? src : src.filter((u) => groupOf(u) === st.race);
@@ -176,7 +178,7 @@
         if (group !== lastRace && (st.race === 'All' || st.tab === 'spells')) { if (col) { y += CH + GAP; col = 0; } layout.push({ head: group, y, n: items.filter((u) => groupOf(u) === group).length }); y += 14 + up; lastRace = group; } else if (!i) y = up;
         layout.push({ i, x: GX + col * (CW + GAP), y }); col++; if (col >= COLS) { col = 0; y += CH + GAP; }
       });
-      contentH = y + (col ? CH + GAP : 0) + 6; st.scroll = Math.max(0, Math.min(st.scroll, contentH - (G.H - TOP)));
+      contentH = y + (col ? CH + GAP : 0) + 6; if (st.tab === 'units' && st.race === 'All' && !opts.pick) contentH += CREDIT_H; st.scroll = Math.max(0, Math.min(st.scroll, contentH - (G.H - TOP)));
     };
     rebuild();
     const maxScroll = () => Math.max(0, contentH - (G.H - TOP));
@@ -247,6 +249,7 @@
         if (hov && it.kind) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(L2.x - 3.5, y - 5.5, CW + 7, CH + 7); } // the hover outline goes down first: a tile's frame sits over it, never under it
         if (it.kind) drawItemTile(c, it, L2.x, y - (hov ? 2 : 0), CW, CH, t); else G.drawCard(c, card(it), L2.x, y - (hov ? 2 : 0), CW, CH, { time: t, ring: hov ? '#ffd23a' : null, soft: true }); // (a card's ring follows its frame, under it; soft: its figure may come a moment later)
       }
+      if (st.tab === 'units' && st.race === 'All' && !opts.pick && oy + contentH > TOP && oy + contentH - CREDIT_H < G.H) CREDIT.forEach((q, i) => G.txt(c, q, G.W / 2, oy + contentH - CREDIT_H + 10 + i * 11, '#8a80a0', G.fitPx(c, q, G.W - 40, 9), 'center')); // (at the very foot of the list)
       c.restore();
       // scroll bar
       const ms = maxScroll(), vh = G.H - TOP, bh = Math.max(24, vh * vh / contentH); if (ms > 0) { const by = TOP + (vh - bh) * (st.scroll / ms), hot = G.over(G.W - 14, TOP, 14, vh); c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(G.W - 8, TOP, 7, vh); c.fillStyle = '#140c10'; c.fillRect(G.W - 8, by, 7, bh); c.fillStyle = hot ? '#d8ae3e' : '#b08a2a'; c.fillRect(G.W - 7, by + 1, 5, bh - 2); c.fillStyle = 'rgba(255,240,180,0.55)'; c.fillRect(G.W - 7, by + 1, 1, bh - 2); }

@@ -1548,8 +1548,8 @@
     // --- rare ---
     goblin_chieftain: { name: 'Goblin Chieftain', race: 'Goblins', cls: 'support', rarity: 'rare', count: 1, hp: 60, atk: 8, armor: 15,
       range: 12, speed: 30, aspd: 1.0, cost: 3, sprite: 'goblin_chief', weapon: 'staff', foot: [2, 'bare'],
-      ability: { id: 'gob_rally', mana: 50, name: 'Rally the Horde', desc: 'All goblins +40% attack speed and +25% damage for 5s.',
-        up: ['T2: The rally also heals goblins 20%.', 'T3: Two goblin warriors rush in to join the fight.'] } },
+      ability: { id: 'gob_rally', mana: 50, name: 'Rally the Horde', desc: 'Your whole team gains +40% attack speed and +25% damage for 5s.',
+        up: ['T2: The rally also heals everyone 20%.', 'T3: Two goblin warriors rush in to join the fight.'] } },
     worg_riders: { name: 'Worg Rider', race: 'Goblins', cls: 'brawler', rarity: 'rare', count: 1, hp: 55, atk: 10, armor: 15,
       range: 16, speed: 52, aspd: 1.0, cost: 3, sprite: 'worg_rider', weapon: 'spear', rad: 9, foot: [3, 'paw'],
       transform: { at: 0, into: 'worg_rider_foot', heal: 1 },
@@ -1703,7 +1703,7 @@
     api.text(u.x, u.y - u.spr.h - 10, 'BLOODLUST', '#ff8a5a', 0.9); api.S.play('horn'); };
 
   AB.gob_rally = (api, u, t, T) => {
-    for (const v of api.allies(u)) if (v.def.race === 'Goblins') { api.buff(v, 'aspd', 1.4, 5); api.buff(v, 'atk', 1.25, 5); if (T >= 2) api.mend(u, v, 0.2); }
+    for (const v of api.allies(u)) { api.buff(v, 'aspd', 1.4, 5); api.buff(v, 'atk', 1.25, 5); if (T >= 2) api.mend(u, v, 0.2); }
     api.castFlash(u, '#7dff6a', 10); api.FX.ring(u.x, u.y, 90, '#7dff6a'); api.S.play('roar');
     if (T >= 3) summonAround(api, u, 'goblin_minion', 2, 2); };
 

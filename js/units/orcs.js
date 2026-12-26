@@ -891,7 +891,7 @@
     boar_rider_foot: { name: 'Unhorsed Orc', tierNames: ['Unhorsed Orc', 'Unhorsed Raider', 'Iron Tusk Footman'], race: 'Orcs', cls: 'brawler', rarity: 'uncommon', hidden: true, count: 1,
       hp: 7, atk: 3.4, armor: 15, range: 12, speed: 30, aspd: 1.05, cost: 2, tierMul: [1, 1.75, 2.9], sprite: 'boar_rider_orc', weapon: 'axe', foot: [2, 'boot'], passive: 'dismounted',
       fromMount: { sprite: 'boar_rider_mount', race: 'Beasts', body: 'quad', rad: 9, off: 5 } },
-    black_orc: { name: 'Black Orc Ironhide', tierNames: ['Black Orc', 'Black Orc Ironhide', 'Black Orc Warlord'], race: 'Orcs', cls: 'tank', rarity: 'epic', count: 1,
+    black_orc: { name: 'Orc Ironhide', tierNames: ['Orc Ironplate', 'Orc Ironhide', 'Ironhide Warlord'], race: 'Orcs', cls: 'tank', rarity: 'epic', count: 1,
       hp: 255, atk: 18, armor: 40, range: 14, speed: 24, aspd: 1.3, cost: 5, sprite: 'black_orc', weapon: 'greataxe', heavy: true, rad: 9, foot: [4, 'boot'], passive: 'black_orc', biomes: ['volcano', 'magma', 'caves'],
       ability: { id: 'iron_wall', mana: 70, name: 'Iron Wall', desc: 'Its swings cleave nearby enemies. Iron Wall: bellows a challenge that forces nearby enemies to attack it, and hardens its armour.',
         up: ['T2: Also heals 12% HP.', 'T3: A wider challenge, and it smashes the nearest enemy, stunning it.'] } },

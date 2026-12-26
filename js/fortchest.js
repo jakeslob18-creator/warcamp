@@ -109,7 +109,7 @@
         } else {
           const cd = ch.card, x = Math.round(cx - 36), y = ch.tame ? 92 : 148 + Math.min(D, 3); // (picked, its lift and crest stay clear of the line)
           G.txt(c, ch.tame ? 'Sell a card below, then take it along' : 'A prisoner in the cells offers to join you', cx, ch.tame ? 66 : 126 + Math.min(D, 11), '#e0d8ea', G.bodyPx(), 'center');
-          G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick });
+          G.drawOffer(c, cd, x, y, 72, 100, { time: t, sel: pick });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = !pick; G.Sfx.play('cardSelect'); } });
           const take = () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); leave(); };
           G.button(c, 'Take', cx + 46, y + 16, 100, 34, '#3d8b4a', take, { size: 18 });

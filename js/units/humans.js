@@ -913,18 +913,18 @@
     elf_druid: { name: 'Elf Druid', tierNames: ['Elf Druid', 'Moon Druid', 'Grove Archdruid'], race: 'Elves', cls: 'shapeshifter', rarity: 'rare', count: 1, hp: 40, atk: 8, armor: 5,
       range: 110, speed: 30, aspd: 1.2, cost: 3, sprite: 'edruid', ranged: true, kite: true, proj: 'bolt', projColor: '#cfe8ff', druid: true, foot: [2, 'bare'], biomes: ['forest', 'grotto'],
       transform: { at: 0.35, into: 'druid_stag', heal: 0.5 },
-      ability: { id: 'elf_moonfire', mana: 60, name: 'Moonfire', desc: 'Calls down a moonbeam that scorches enemies under it. Becomes a great stag at half health.', up: ['T2: The moonlight also heals allies near the beam 12%.', 'T3: Two moonbeams.'] } },
+      ability: { id: 'elf_moonfire', mana: 60, name: 'Moonfall', desc: 'Calls down a moonbeam that scorches enemies under it. Becomes a great stag at half health.', up: ['T2: The moonlight also heals allies near the beam 12%.', 'T3: Two moonbeams.'] } },
     druid_stag: { name: 'Stag Form', tierNames: ['Stag Form', 'Silver Stag', 'White Hart'], race: 'Elves', cls: 'shapeshifter', rarity: 'rare', count: 1, hp: 80, atk: 11, armor: 15,
       range: 14, speed: 48, aspd: 0.9, cost: 3, sprite: 'druid_stag', weapon: 'bite', hidden: true, druid: true, foot: [2, 'paw'],
       ability: { id: 'elf_antlercharge', mana: 45, name: 'Antler Charge', desc: 'Charges the target, goring it for 2× damage and knocking it back.', up: ['T2: The gore stuns for 0.8s.', 'T3: Gores everyone along the charge.'] } },
     elven_lifebinder: { name: 'Elven Lifebinder', tierNames: ['Elven Lifebinder', 'Grove Lifebinder', 'Bloomwarden'], race: 'Elves', cls: 'support', rarity: 'rare', count: 1, hp: 32, atk: 6, armor: 5,
       range: 105, speed: 30, aspd: 1.3, cost: 3, sprite: 'lifebinder', ranged: true, kite: true, proj: 'bolt', projColor: '#9aff9a', foot: [2, 'boot'], biomes: ['forest'],
-      ability: { id: 'elf_lifebloom', mana: 50, name: 'Lifebloom', desc: 'Blooms on the 3 most wounded allies: heals 6% now, then 3% per second for 5s.', up: ['T2: 4 allies at 3.5% per second, and the blooms grant +15 armor.', 'T3: 6 allies at 4% per second, cleansing burn and poison.'] } },
+      ability: { id: 'elf_lifebloom', mana: 50, name: 'Mending Blossoms', desc: 'Blooms on the 3 most wounded allies: heals 6% now, then 3% per second for 5s.', up: ['T2: 4 allies at 3.5% per second, and the blooms grant +15 armor.', 'T3: 6 allies at 4% per second, cleansing burn and poison.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
   // tier names on the original humans & elves (their gear already changes per tier)
-  const TN = { farmhands: ['Pitchfork Farmers', 'Militia Farmers', 'Scythe Reapers'], hobbits: ['Halfling Scrappers', 'Halfling Adventurers', 'Mithral Halflings'],
+  const TN = { farmhands: ['Pitchfork Farmers', 'Militia Farmers', 'Scythe Reapers'], hobbits: ['Halfling Scrappers', 'Halfling Adventurers', 'Silvermail Halflings'],
     militia_archers: ['Militia Archers', 'Longbowmen', 'Royal Archers'], footmen: ['Footmen', 'Men-at-Arms', 'Knights'], pyromancer: ['Pyromancer', 'Flamecaller', 'Inferno Magus'],
     archmage: ['Sky Mage', 'Storm Mage', 'Thunder Mage'], elf_scouts: ['Elf Scouts', 'Elf Wardens', 'Elf Lords'], elf_rangers: ['Elf Rangers', 'Elf Pathfinders', 'Elf Hawkmasters'],
     elf_shadowblade: ['Elf Shadowblade', 'Elf Nightblade', 'Elf Voidblade'] };

@@ -1208,6 +1208,9 @@ Balance: the Master of Bargains is weaker one against one: his chain heals him 3
 ## v0.9.125
 Tidal Surge waves run out instead of standing on the deck for good (js/units/sea.js); a stone picked off the ground does 55 percent of a blow (was 120; js/battle.js G.THROW.stone); the enemy army of a stop is kept in the save, so a fight entered again after closing the game has the same enemies (js/run.js armyFor); the Take button stands beside the cards when the hand's box is up (js/treasure.js); rider cards show rider and mount's face (js/cards.js CARD_ZOOM); Soulmonger and Fourfist balanced at all tiers; small card name Many Faces.
 
+## v0.9.126
+Going into a fight no longer flashes the screen before it (js/ui.js main loop: the new scene is in place before the first picture out of the black); the pack's cut is heard when it is seen (PackScene goes by the real clock once a sound is asked for, never leads by more than .1 s); reroll in the shop turns the old card over to the red or blue back of what comes, then to the new card; the final bosses speak a tongue of their own (js/voice.js gib); adult dragons fuller in the chest; the spectre has a ghost's face (js/eight/graves.js veil); rings and take-off dust are drawn at their own depth among the units (js/fx.js ringSlices); big bodies leave rocks they can't get to (js/props.js boundsOf, _noP); one chest is one big epic Mimic, three only in a trove (js/mimic.js); Infernal Contract +20 percent damage and fire on every hit; Goblin Chieftain rallies the whole team; the Facetaker's copy has his own health and damage, T2 mends 25 percent, T3 a second life; cards that evolve yours say so in caches, strongboxes and hoards (G.drawOffer); no gulls over the Styx; borrowed names changed and the SRD 5.1 credit at the foot of the encyclopedia.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

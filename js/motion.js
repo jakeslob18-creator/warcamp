@@ -172,7 +172,7 @@
   function wash(u, B, L, big) {
     if (!B || !B.parts || B.parts.length > 1200) return; const n = Math.round(clamp(L * 0.16, 5, 18) * (big ? 1.25 : 0.4)), v = (26 + L * 0.42) * (big ? 1 : 0.62), dc = B.T && B.T.dirtCol ? B.T.dirtCol() : [184, 160, 128], c1 = `rgb(${dc.map((q) => Math.min(255, q * 1.25 + 34) | 0).join()})`, gr = B.T && B.T.biome && B.T.biome.grass; // (blades of grass, flakes of snow or ash: whatever lies on this land)
     const a0 = Math.random() * 6.28; for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.283 + Math.random() * 0.3, c = Math.cos(a), s = Math.sin(a), r = (u.rad || 6) * 0.55, lf = gr && i % 4 === 1; // (a flat ring: half as deep as it is wide)
-      B.parts.push({ k: 'p', x: u.x + c * r, y: u.y + s * r * 0.45, z: 1, vx: c * v * (0.75 + Math.random() * 0.5), vy: s * v * 0.42, vz: lf ? 22 + Math.random() * 22 : 3 + Math.random() * 8, life: (lf ? 0.9 : 0.35) + Math.random() * 0.35, c: lf ? gr[(i >> 2) % gr.length] : c1, s: lf ? 1 : big ? 3 : 2, g: lf ? 46 : 0, fade: 1 }); }
+      B.parts.push({ k: 'p', x: u.x + c * r, y: u.y + s * r * 0.45, z: 1, vx: c * v * (0.75 + Math.random() * 0.5), vy: s * v * 0.42, vz: lf ? 22 + Math.random() * 22 : 3 + Math.random() * 8, life: (lf ? 0.9 : 0.35) + Math.random() * 0.35, c: lf ? gr[(i >> 2) % gr.length] : c1, s: lf ? 1 : big ? 3 : 2, g: lf ? 46 : 0, fade: 1, flat: 1 }); } // (flat: on the ground, drawn at its own depth: js/fx.js ringSlices)
   }
   // ---------- state: velocity, lean, turn, attack tracking, footfalls (battle clock) ----------
   function step(u, dt, B) {

@@ -971,7 +971,18 @@ G.ShopArt = (() => {
 G.ShopScene = (opts = {}) => {
   const RN = G.Run, s = RN.s; if (!s.shop) RN.newShop(false);
   s.resumeShop = true; RN.save(); G.townMusic();
-  let flip = 1, pick = null; // tap a slot to select it (Buy appears), hover / hold for details
+  // A REROLL TURNS THE CARDS OVER, one after the other, with the half-turn of a card out of a pack (js/ui.js G.PackScene): the old one goes round, its back is already that of the one to come
+  // (creatures red, magic blue), and out of that the new one turns up. turns[i]: { ph 'wait' | 'away' | 'back' | 'home', q: seconds in it, old: { cv, sold, price }, cv: the new one's picture }. (user, 25 Dec)
+  const HALF = 0.29, STEP = 0.075, REST = 0.03, AIR = 18, ease2 = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)); let turns = [];
+  const evo = (cd) => (RN.canAdd(cd) === 'merge' ? 'EVOLVES' : null), snap = (cd, label) => { const L = layout(), k = G.S || 1, cv = document.createElement('canvas'); cv.width = Math.ceil((L.cw + AIR * 2) * k); cv.height = Math.ceil((L.ch + AIR * 2) * k); const g = cv.getContext('2d'); g.scale(k, k); G.drawCard(g, cd, AIR, AIR, L.cw, L.ch, { time: G.time, label, labelCol: '#7dff8a' }); return cv; };
+  const shown = () => sh().slots.filter((o) => o.card).map((sl) => ({ sl, sold: !!sl.sold, price: sl.price, label: sl.sold ? null : evo(sl.card) }));
+  const turnOver = (was) => { const now = sh().slots.filter((o) => o.card); turns = now.map((sl, i) => { const T = turns[i], o = was[i] || { sold: true };
+    if (T && (T.ph === 'wait' || (T.ph === 'away'))) return Object.assign(T, { cv: null }); /* (still the first one that is seen) */ if (T && (T.ph === 'back' || T.q < HALF / 2)) return Object.assign(T, { ph: 'back', q: 0, cv: null });
+    const old = { sold: o.sold, price: o.price, cv: T ? T.cv : o.sold ? null : snap(o.sl.card, o.label) }; return T ? { ph: 'away', q: HALF - T.q, old, cv: null } : { ph: 'wait', q: -i * STEP, old, cv: null }; }); };
+  const turning = (dt) => { let made = 0; const now = sh().slots.filter((o) => o.card); turns.forEach((T, i) => { if (!T) return; T.q += dt; if (T.ph === 'wait' && T.q >= 0) T.ph = 'away'; if (T.ph === 'away' && T.q >= HALF) { T.ph = 'back'; T.q -= HALF; }
+      if (T.ph !== 'wait' && !T.cv && !made && now[i]) { const d = G.cardDef(now[i].card), k = now[i].card.kind; if (k === 'spell' || !d.sprite || !G.Easel || !G.Easel.on || G.Easel.face(d.sprite, now[i].card.tier || 1) || (T.ph === 'back' && T.q > 0.6)) { made = 1; T.cv = snap(now[i].card, evo(now[i].card)); } } // (one a frame, while the backs are up)
+      if (T.ph === 'back' && T.cv && T.q >= REST) { T.ph = 'home'; T.q = 0; G.Sfx.play('cardPlace', { i }); } if (T.ph === 'home' && T.q >= HALF) turns[i] = null; }); if (turns.length && !turns.some(Boolean)) turns = []; };
+  let pick = null; // tap a slot to select it (Buy appears), hover / hold for details
   const rel = { y: 0, max: 0, n: -1, box: [0, 0, 0, 0] }; // the relic window in the sidebar: how far it is scrolled, and how far it can be
   const relicPick = { relic: true }; // pick === relicPick: the shop's relic is selected
   let peek = null; // the Map button opens a look at this stage's node map, to plan the route or to march on from there
@@ -1004,7 +1015,7 @@ G.ShopScene = (opts = {}) => {
   const buyItem = (slot) => { if (s.money < slot.price) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(slot.price); slot.sold = true; RN.buyItem(slot.item); G.Sfx.play(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'buy'); RN.save();
     sold(slot.item.type === 'gem' ? 'gem' : slot.item.type === 'relic' ? 'relic' : 'horn');
     if (slot.item.type === 'gem') { const g = slot.item.rarity, fits = G.gemTargets(g).length > 0; G.gemSel = fits ? { gi: s.gems.length - 1, rar: g } : null; /* (nothing it could evolve: straight into the pouch, nothing picked up) */ G.toast(fits ? 'Tap a glowing card below to evolve it' : 'Gem saved in your pouch for later', '#ffd23a'); } };
-  const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); if (keepOne()) return; pay(cst); sh().rerolls++; RN.fillSlots(); flip = 0; G.Sfx.play('reroll');
+  const reroll = () => { const cst = RN.rerollCost(shop); if (s.money < cst) return deny('Not enough gold', 'broke'); if (keepOne()) return; const was = shown(); pay(cst); sh().rerolls++; RN.fillSlots(); pick = null; if (G.Easel && G.Easel.cards) G.Easel.cards(sh().slots.map((o) => o.card)); turnOver(was); G.Sfx.play('reroll');
     // he only remarks on the 1st, 4th and 8th reroll of a visit. More than ten in a row without buying a thing (s.snikDry, it
     // carries from shop to shop) and he has had enough: he says so, now and then again, and sulks until you buy something
     s.snikDry = (s.snikDry || 0) + 1; const n = sh().rerolls; RN.save();
@@ -1031,11 +1042,11 @@ G.ShopScene = (opts = {}) => {
   G.onSell = onSell; say(mad() ? 'madGreet' : opts.back === 'pack' ? 'packBack' : 'greet', { delay: 0.5 });
   const figs = G.Easel ? G.Easel.cards(shop.slots.map((o) => !o.sold && o.card).concat(s.hand)) : null;
   const me = {
-    ready() { const L = layout(); return (figs ? figs() : []).concat((sh().packs || []).filter((p) => !p.sold).map((p) => (c) => { c.save(); G.PackArt.rush = true; try { G.drawPack(c, p.kind, 0, 0, L.cw, L.ch, 0, { jumbo: p.jumbo || elite, elite }); } finally { G.PackArt.rush = false; c.restore(); } }), (c) => { if (!peek) this.draw(c, G.time); }); }, // (the figures on the cards, the packs' faces, and all that is made as it is first drawn, painted while the screen is black: js/ui.js making())
+    ready() { const L = layout(); return (figs ? figs() : []).concat((sh().packs || []).filter((p) => !p.sold).map((p) => (c) => { c.save(); G.PackArt.rush = true; try { G.drawPack(c, p.kind, 0, 0, L.cw, L.ch, 0, { jumbo: p.jumbo || elite, elite }); } finally { G.PackArt.rush = false; c.restore(); } }), elite ? [] : ['unit', 'spell'].map((k) => () => { const L = layout(); G.backPic(k, L.cw, L.ch); }), (c) => { if (!peek) this.draw(c, G.time); }); }, // (the figures on the cards, the packs' faces, and all that is made as it is first drawn, painted while the screen is black: js/ui.js making())
     relWin: () => ({ y: rel.y, max: rel.max, box: rel.box.slice() }),
     wheel(dy, x, y) { if (peek) { if (peek.wheel) peek.wheel(dy, x, y); return; } if (G.over(...rel.box)) rel.y = Math.max(0, Math.min(rel.max, rel.y + dy * 0.25)); },
     talkNow: () => talk && { cat: talk.cat, text: talk.text }, // (read-only, for the test scripts)
-    update(dt) { flip = Math.min(1, flip + dt * 3);
+    update(dt) { if (turns.length) turning(dt);
       if (talk) { talk.age += dt; if (!talk.voiced && talk.age >= 0) { talk.voiced = true; if (G.Voice) G.Voice.say(elite ? 'goblinElite' : 'goblin', talk.text, { cps: CPS }); } // babbles in step with the typing
         if (talk.age > talk.text.length / CPS + 2.6) talk = null; }
       else if (!peek && (idleT -= dt) <= 0) say(mad() ? 'mad' : 'idle'); },
@@ -1069,7 +1080,7 @@ G.ShopScene = (opts = {}) => {
       const light = ART.lantern(c, t, L, P); ART.awning(c, t, L, P); ART.sign(c, t, L, P); ART.glows(c, t, [light], P);
       // ---- sidebar ----
       G.panel(c, 6, 6, 140, 272 + EY - DH, '#2a1e30', '#140c10', elite ? '#ffc531' : null);
-      G.txt(c, elite ? 'ELITE MERCHANT' : 'MERCHANT', 86, 20, elite ? '#ffc531' : '#fff', 11, 'center', true, true); // (x 86: clear of the menu button, top-left)
+      { const q = elite ? 'ELITE MERCHANT' : 'MERCHANT'; c.font = `700 11px ${G.FONT_H}`; G.txt(c, q, Math.max(76, 32 + c.measureText(q).width / 2), 20, elite ? '#ffc531' : '#fff', 11, 'center', true, true); } // (in the middle of its board, 6 to 146; the elite one's longer name just clear of the menu button)
       G.txt(c, `Stage ${G.BIOMES[s.stage].stage}`, 16, 36, '#cfc6d8', 11, 'left');
       G.button(c, 'Map', 96, 27, 42, 17, '#5a4a6a', () => { if (!s.map) RN.genMap(); pick = null; peek = G.MapScene({ peek: true, close: () => { peek = null; say('mapBack'); }, march: next }); }, { size: 10 });
       G.panel(c, 12, 46, 128, 28, '#1a1220'); G.drawMoney(c, 22, 60, 15);
@@ -1116,16 +1127,17 @@ G.ShopScene = (opts = {}) => {
       // the shelf: the cards (elite: its 3-4 elite cards, centred)
       const cards = sh().slots.filter((o) => o.card), items = sh().slots.filter((o) => o.item);
       cards.forEach((sl, i) => {
-        const x = rx1(i), y = L.y1, k = Math.min(1, Math.max(0, flip * 1.6 - i * 0.15)), sx = Math.abs(Math.cos(k * Math.PI));
+        const x = rx1(i), y = L.y1, T = turns[i];
+        if (T) { const a = T.ph === 'wait' ? 0 : T.ph === 'away' ? ease2(T.q / HALF) : T.ph === 'back' ? 1 : 1 + ease2(T.q / HALF), front = a < 0.5 ? T.old.cv : a > 1.5 ? T.cv : null, back = a >= 0.5 && a <= 1.5, sx = Math.max(0.04, Math.abs(Math.cos(a * Math.PI))), sq = 1 + 0.07 * Math.abs(Math.sin(Math.PI * a));
+          if (T.old.sold && a < 1) soldOut(x, y); else shadow(x, y); const cv = back ? G.backPic(sl.card.kind === 'spell' ? 'spell' : 'unit', cw, ch) : front, m = back ? 4 : AIR;
+          if (cv) { const sm0 = c.imageSmoothingEnabled; c.save(); c.imageSmoothingEnabled = sx < 1; c.translate(x + cw / 2, y + ch / 2); c.scale(sx, sq); c.drawImage(cv, -cw / 2 - m, -ch / 2 - m, cw + m * 2, ch + m * 2); c.restore(); c.imageSmoothingEnabled = sm0; }
+          const pr = a < 1 ? T.old.price : sl.price; if (pr != null && !(a < 1 && T.old.sold)) ART.priceTag(c, x, plateY(y), cw, pr, s.money >= pr, y + ch); return; }
         if (sl.sold) { soldOut(x, y); return; }
         const on = pick === sl, nm = nameOf(sl.card), pk = () => { pick = sl; G.Sfx.play('cardSelect'); picked(sl.price, nm); };
         // EVOLVES (or why it can't be bought) rides on the card itself, at the foot of its art, inside the frame (js/cards.js)
         const stt = RN.canAdd(sl.card), label = stt === 'merge' ? 'EVOLVES' : on && stt !== 'ok' ? stt : null, labelCol = stt === 'merge' ? '#7dff8a' : '#ff9a8a';
         shadow(x, y);
-        if (k < 1) { c.save(); c.translate(x + cw / 2, 0); c.scale(Math.max(0.05, sx), 1);
-          if (k <= 0.5) G.drawCardBack(c, -cw / 2, y, cw, ch, '#6a4a8a'); else G.drawCard(c, sl.card, -cw / 2, y, cw, ch, { time: t, sel: on, label, labelCol });
-          c.restore(); }
-        else G.drawCardFx(c, sl.card, x, y, cw, ch, { time: t, sel: on, key: sl, liftPx: 8, label, labelCol });
+        G.drawCardFx(c, sl.card, x, y, cw, ch, { time: t, sel: on, key: sl, liftPx: 8, label, labelCol });
         G.hit(x, y, cw, ch, { info: sl.card, click: toggle(on, pk) });
         plate(x, y, sl.price, on, () => { pick = null; buyCard(sl); }, pk);
       });

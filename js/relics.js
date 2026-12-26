@@ -12,7 +12,7 @@
     kneebone:   { race: 'Giants', name: "Mountain's Knucklebone", desc: "Giants' melee blows shake the ground: enemies beside the target take 35% of the damage." },
     alphafang:  { race: 'Beasts', name: "Alpha's Fang", desc: 'Each kill by a Beast gives all your Beasts +5% damage for the rest of the battle (up to +50%).' },
     blackcandle:{ race: 'Undead', name: 'Black Candle', desc: 'The first 4 enemies your Undead slay in a battle rise and fight for you.' },
-    contract:   { race: 'Demons', name: 'Infernal Contract', desc: 'With a Demon on the field, enemies that die burning burst into flames and set those beside them alight.' },
+    contract:   { race: 'Demons', name: 'Infernal Contract', desc: 'Demons +20% damage, and whatever they hit catches fire. Enemies that die burning burst into flames and set those beside them alight.' },
     brokenhalo: { race: 'Angels', name: 'Broken Halo', desc: 'Angels +20% health. When an Angel falls, its light heals all your units for 25% of their health.' },
     whisperjar: { race: 'Aberrations', name: 'Jar of Whispers', desc: "Aberrations' hits have a 15% chance to stun for 0.8s, and their abilities are 20% stronger." },
     evercog:    { race: 'Constructs', name: 'Ever-Turning Cog', desc: 'Constructs mend themselves: 1% of their health every second.' },
@@ -36,6 +36,7 @@
       if (has('moonring')) { u.aspdMul *= 1.2; if (u.def.ranged) u.range *= 1.25; }
       if (has('dragoneye')) { u.atk *= 1.15; u.mana = Math.max(u.mana, u.manaMax * 0.5); }
       if (has('brokenhalo')) { u.maxhp *= 1.2; u.hp = u.maxhp; }
+      if (has('contract')) { u.atk *= 1.2; u.burnHit = Math.max(u.burnHit || 0, 2.5); } // (user, 26 Dec: weaker than the others. It was only the bursting, which three Demons' own bonus nearly has)
       if (has('whisperjar')) u.ap *= 1.2;
       if (has('evercog')) u.regen = Math.max(u.regen, 0) + 0.01;
       if (R.has('chalice')) u.ls += 0.07;

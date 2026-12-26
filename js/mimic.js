@@ -123,12 +123,11 @@
   G.Mimic = {
     paint, drawJaws, springAt, POSE, FRONT, LOOK, // (its art: the treasure screens, js/eight/bosses.js)
     tier: (st) => { const S = G.BEAST_DEN && G.BEAST_DEN.stages; return S ? S[Math.min(S.length - 1, st)][0] : 1; },
-    chests: CHESTS, loneId: 'mimic_big', cacheId: 'mimic_r', // (the lone Treasure Chest and the supply cache are both the plain wooden one)
-    // the fight: a '?' chest's mimic (a beast den's strength), or a treasure node's (js/treasure.js): a Treasure Chest's single
-    // big mimic, as strong as the den; a Treasure Trove's three, a chest each and all as strong as one another, about a third stronger
+    chests: CHESTS, loneId: 'mimic_big', cacheId: 'mimic_big', // (the lone Treasure Chest and the supply cache are both the plain wooden one)
+    // the fight: one chest is one big mimic, be it a Treasure Chest or a '?' supply cache (which used to be a rare one with a flock of mimiclings, far too strong for its frame in world 3: user, 26 Dec);
+    // a Treasure Trove's are three (js/treasure.js), a chest each and all as strong as one another, about a third stronger
     army() {
-      const mode = G.Treasure && G.Treasure.fightMode ? G.Treasure.fightMode() : null, base = G.Mimic.denArmy();
-      if (!mode) return base;
+      const mode = (G.Treasure && G.Treasure.fightMode && G.Treasure.fightMode()) || 'lone', base = G.Mimic.denArmy(); // (base: how strong a den would be here)
       const M = G.Mimic, st = G.Run.s.stage, tier = M.tier(st), w = st ? Math.min(3, 1 + Math.floor(st / 3)) : 0, D = totals(base), body = (id, uid, x, y) => ({ card: { id, kind: 'unit', tier, boss: true, uid }, x, y });
       const army = mode === 'lone' ? [body(M.loneId, 'm0', 470, 146)] : ROOM.map((k, i) => body(CHESTS[k], 'm' + i, i === 1 ? 500 : 466, 146 + (i - 1) * 62)); // (the trove's order, from the top of the field down, the gilded one a little behind)
       // so few bodies share the den's whole health; their bites grow only with the root of its damage (one huge bite a second would just overkill)
@@ -147,7 +146,7 @@
       // match a beast's toughness through armor too (effective health = hp / (1 - armor)), and its pack size (n: mimiclings per escort)
       const ehp = (q) => q.hp / Math.max(0.1, 1 - G.armorPct(q.armor) / 100);
       const match = (id, t, refDef) => { const m = G.tierStats(G.UNITS[id], t), r = refDef ? G.tierStats(refDef, t) : m; return [ehp(r) / Math.max(1, ehp(m)) * MIMIC_HP * MIMIC_K(), r.atk / Math.max(0.1, m.atk) * MIMIC_ATK * MIMIC_K(), r.count || 1]; };
-      const aid = G.Mimic.cacheId, [mh, ma] = match(aid, tier, ref(rar));
+      const aid = 'mimic_r', [mh, ma] = match(aid, tier, ref(rar));
       const army = [{ card: { id: aid, kind: 'unit', tier, boss: true, uid: 'm0', alphaHp: (aHp || 1) * mh, alphaAtk: (aAtk || 1) * ma }, x: 490, y: 146 }];
       const lo = G.RARITIES[Math.max(0, G.RAR[rar].idx - 1)].id;
       for (let i = 0; i < n; i++) { const [eh, ea, cnt] = match('mimicling', Math.min(3, escT), ref(lo));
@@ -216,7 +215,7 @@
         if (relic) { const R = G.RELICS[relic]; c.drawImage(G.icons[R.icon], cx + 16, by + 9, 32, 32); G.prizeName(c, R.name, 'Relic', cx + 56, by, bw - 56, '#ffc531', 12); G.hit(cx + 8, by, bw, 50, { info: { relic } }); }
         else { G.drawGem(c, gemR, cx + 16, by + 9, 32); G.txt(c, `${G.RAR[gemR].name} Gem`, cx + 56, by + 19, G.RAR[gemR].color, 12, 'left', true); G.txt(c, 'Evolves a card', cx + 56, by + 36, '#cfc6d8', 9, 'left'); G.hit(cx + 8, by, bw, 50, { info: { item: { type: 'gem', rarity: gemR } } }); }
         G.txt(c, 'Something still squirms in its belly: take one', cx, 119, '#e0d8ea', G.bodyPx('body', 12), 'center');
-        cards.forEach((cd, i) => { const x = cx - (cards.length * 84) / 2 + i * 84 + 6, y = 139; G.drawCardFx(c, cd, x, y, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
+        cards.forEach((cd, i) => { const x = cx - (cards.length * 84) / 2 + i * 84 + 6, y = 139; G.drawOffer(c, cd, x, y, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
           G.hit(x, y, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
           if (pick === cd) G.button(c, 'Take', x - 4, y + 109, 80, 27, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 16 }); });
         G.button(c, 'Onward', cx - 50, 300, 100, 24, '#7a4a3a', back, { size: 12 });

@@ -190,6 +190,9 @@
   const claimed = (o, u) => o.claim && o.claim !== u && o.claim.alive && o.claim.lift && o.claim.lift.o === o;
   const engaged = (api, u) => api.enemies(u).some((v) => !api.flying(v) && !(v.def.ranged && !v.meleeMode) && api.dist(u, v) < u.rad + v.rad + Math.max(v.range || 0, 14) + 6);
   const bounds = (T) => ({ x0: (T.campX || 0) + 10, x1: T.wallX ? T.wallX - 8 : T.W - 8, y0: T.Y0 != null ? T.Y0 + 2 : 28, y1: T.Y1 != null ? T.Y1 - 2 : T.H - 8 });
+  // (where this very body can go: a tall one stops well short of the top edge. It used to walk to a rock up there, stand under it with nothing to be done, give up after four seconds and go for the same rock again: user, 26 Dec)
+  const boundsOf = (api, u) => { const b = bounds(api.T), k = api.bounds ? api.bounds(u) : null; return k ? { x0: Math.max(b.x0, k[0]), x1: Math.min(b.x1, k[2]), y0: Math.max(b.y0, k[1]), y1: Math.min(b.y1, k[3]) } : b; };
+  const ARM = 9; // how far above or below its feet a thing may lie and still be picked up
   // something it can't otherwise reach: a flyer out of reach, or a shooter it has chased for a while without closing in
   const wantsThrow = (api, u, v, far) => alive(v) && api.dist(u, v) < P.THROW_MAX && ((api.flying(v) && !api.reachUp(u, v)) || (!api.flying(v) && v.def.ranged && !v.meleeMode)
     || (far && !api.flying(v) && api.dist(u, v) > u.range + u.rad + v.rad + 24 && !engaged(api, u))); // (far: still out of reach, and nobody on top of it)
@@ -203,9 +206,9 @@
     return null;
   };
   const choose = (api, u, tgt, goal, far) => {
-    const T = api.T, Bd = bounds(T); let best = null, bs = -1e9, D = tgt ? api.dist(u, tgt) : 0;
+    const T = api.T, Bd = boundsOf(api, u); let best = null, bs = -1e9, D = tgt ? api.dist(u, tgt) : 0;
     for (const c of T.pickables(u.x, u.y, goal === 'club' ? P.CLUB_R : tgt && api.flying(tgt) ? P.SEEK_FLY : P.SEEK_R, u.rad)) {
-      if (claimed(c.o, u) || (goal === 'club' && (c.kind !== 'tree' || c.mass < 6)) || (c.kind === 'tree' && NOTREE[u.def.id])) continue;
+      if (claimed(c.o, u) || c.y < Bd.y0 - ARM || c.y > Bd.y1 + ARM || (u._noP && u._noP.has(c.o)) || (goal === 'club' && (c.kind !== 'tree' || c.mass < 6)) || (c.kind === 'tree' && NOTREE[u.def.id])) continue;
       const off = u.rad * 0.55 + 3; if (c.x - off < Bd.x0 && c.x + off > Bd.x1) continue;
       const dd = Math.hypot(c.x - u.x, c.y - u.y); let s = -dd;
       if (goal === 'throw') { const dv = Math.hypot(c.x - tgt.x, c.y - tgt.y); if (dv > P.THROW_MAX - 20) continue;
@@ -257,10 +260,12 @@
       L.kind = info.kind; L.mass = info.mass;
       // (a flyer dipping in for a strike doesn't call it off at once: it'll be back up in a moment)
       if (L.goal === 'throw' ? !wantsThrow(api, u, L.tgt, L.far) : engaged(api, u)) { if ((L.bad = (L.bad || 0) + dt) > (L.goal === 'throw' && alive(L.tgt) ? 0.7 : 0.1)) { done(api, u, 1.2); return false; } } else L.bad = 0;
-      if (L.t > 4) { done(api, u, 2.5); return false; }
-      const Bd = bounds(T), off = u.rad * 0.55 + 3; let s = L.side, sx = o.x - s * off; if (sx < Bd.x0 || sx > Bd.x1) { s = -s; sx = o.x - s * off; L.side = s; }
+      if (L.t > 4) { (u._noP || (u._noP = new Set())).add(o); done(api, u, 2.5); return false; }
+      const Bd = boundsOf(api, u), off = u.rad * 0.55 + 3; let s = L.side, sx = o.x - s * off; if (sx < Bd.x0 || sx > Bd.x1) { s = -s; sx = o.x - s * off; L.side = s; }
       const sy = clamp(o.y + 0.5, Bd.y0, Bd.y1);
-      if (Math.hypot(sx - u.x, sy - u.y) > 4.5) { api.moveTo(u, sx, sy, 1.1, dt); return true; }
+      const gap = Math.hypot(sx - u.x, sy - u.y); if (gap > 4.5) { // (no nearer for a while, whatever is in the way: it lets that one be, for good, and fights on)
+        if (gap < (L.best == null ? 1e9 : L.best) - 1.5) { L.best = gap; L.stuck = 0; } else if ((L.stuck = (L.stuck || 0) + dt) > 0.8) { (u._noP || (u._noP = new Set())).add(o); done(api, u, 0.6); return false; }
+        api.moveTo(u, sx, sy, 1.1, dt); return true; }
       // there: tear it up
       api.faceTo(u, o.x); const H = T.takeProp(o); if (!H) { done(api, u, 1); return false; }
       L.held = H; L.kind = H.kind; L.mass = H.mass; L.phase = 'lift'; L.t = 0; L.dur = LIFT_T[H.kind] || 0.45; L.dx0 = Math.max(4, Math.abs(o.x - u.x)); L.gx = o.x; L.gy = o.y; L.look = u._look = { x: o.x, y: u.y, alive: true }; P.stats.picks++; // (it keeps its face to it)

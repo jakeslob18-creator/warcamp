@@ -1537,7 +1537,7 @@
     };
     let beats = 0;
     api.channel(u, 0.62, (a2, c, dt, el) => {
-      if (el > beats * 0.17 && beats < 3) { beats++; c.castVar = 'beat'; c.swing = 0.13; api.FX.ring(c.x + c.face * 4, c.y - c.spr.h * 0.55, 8 + beats * 3, '#e8dcc0'); }
+      if (el > beats * 0.17 && beats < 3) { beats++; c.castVar = 'beat'; c.swing = 0.13; api.FX.ring(c.x + c.face * 4, c.y + 0.5, 8 + beats * 3, '#e8dcc0', c.spr.h * 0.55); }
       if (el >= 0.56 && !c._apeLeap) { c._apeLeap = true; c.castVar = null;
         const v = t && t.alive && !api.flying(t) && api.dist(c, t) < 150 ? t : near(api, c, c.x, c.y, 150).sort((a, b) => api.dist(c, a) - api.dist(c, b))[0];
         if (v && api.dist(c, v) > c.rad + v.rad + 6) { leapTo(api, c, v, () => pound(c), 110); if (api.aoe) api.aoe(c, 'slam', 0.8); } /* (both fists over its head all through the leap) */ else pound(c); }
