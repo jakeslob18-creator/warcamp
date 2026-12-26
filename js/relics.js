@@ -57,7 +57,7 @@
     hit(api, u, t, eff, o) { // u's blow has landed on t for eff
       if (u.sr === 'quake' && !o.fire && !o.type && !o.explode && !o.sr && melee(u) && api.dist(u, t) < u.range + u.rad + t.rad + 14) {
         const near = api.enemies(u).filter((v) => v !== t && !api.flying(v) && Math.hypot(v.x - t.x, v.y - t.y) < 24 + v.rad); if (near.length) { api.FX.dust(t.x, t.y, 5); for (const v of near) api.damage(u, v, eff * 0.35, { sr: true }); } }
-      if (u.sr === 'jar' && !o.sr && t.alive && !t.stunImm && !(t._jar > api.B.time) && api.R() < 0.15) { t._jar = api.B.time + 2; t.stun = Math.max(t.stun, 0.8); api.FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 8, '?!', '#d0a0ff', 1.2); }
+      if (u.sr === 'jar' && !o.sr && !o.again && t.alive && !t.stunImm && !(t._jar > api.B.time) && api.R() < 0.15) { t._jar = api.B.time + 2; t.stun = Math.max(t.stun, 0.8); api.FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 8, '?!', '#d0a0ff', 1.2); }
     },
     // a deadly blow: true when the unit holds on (the Bloodied Tusk)
     deny(api, t, R) { const B = api.B, now = B.time;

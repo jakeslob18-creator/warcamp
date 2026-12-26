@@ -1,7 +1,7 @@
 // ===== WARCAMP — Undead family: unit data, sprites and abilities (see CONTRACT.md) =====
 // Zombies (infect), Plague Bearer, Skeleton Warriors, Skeleton Archers, Skeleton Minotaur, Draugr, Wraith, Spectre,
 // King of the Undead (id 'necromancer': summons skeletons → skeleton minotaurs → a skeleton dragon), the uncommon Necromancer
-// (id 'necromancer_adept'), the Death Knight (epic hybrid), the Lich (mythic) + hidden summon units.
+// (id 'necromancer_adept'), the Pallbearer (id 'death_knight', epic hybrid; painter: js/eight/pallbearer.js), the Lich (mythic) + hidden summon units.
 // Tier visuals: rags → rusty chain → black plate with runic blades (each unit has its own progression).
 (() => {
   const A = G.Art, K = G.SCALE, shade = A.shade;
@@ -961,12 +961,12 @@
       range: 105, speed: 26, aspd: 1.35, cost: 2, sprite: 'u_necro_adept', ranged: true, kite: true, proj: 'bolt', projColor: NECRO, weapon: 'staff', foot: [2, 'boot'], resist: { poison: 0.5 }, passive: 'u_necro', biomes: ['styx', 'caves', 'throne'],
       ability: { id: 'u_raise_minor', mana: 50, name: 'Raise Skeletons', desc: 'Raises a skeleton warrior from the earth to fight for it (no more than 4 at a time).',
         up: ['T2: Raises 2 skeletons.', 'T3: Raises 3 tougher skeletons.'] } },
-    death_knight: { name: 'Death Knight', race: 'Undead', cls: 'tank', rarity: 'epic', count: 1, hp: 210, atk: 15, armor: 35,
+    death_knight: { name: 'Pallbearer', tierNames: ['Pallbearer', 'Wakewarden', 'Lord of the Wake'], race: 'Undead', cls: 'tank', rarity: 'epic', count: 1, hp: 210, atk: 15, armor: 35,
       range: 105, speed: 27, aspd: 1.2, cost: 5, sprite: 'u_deathknight', ranged: true, proj: 'bolt', projColor: NECRO, weapon: 'greatsword', heavy: true, rad: 9, poise: 40, foot: [3, 'boot'],
-      // hybrid, like the Solar: necrotic bolts while enemies are far, the runic greatsword once one closes in
+      // hybrid, like the Solar: bolts of grave light while enemies are far, the shrouded greatsword once one closes in
       hybrid: { range: 15, on: 32, off: 62, shot: 0.75, melee: 1.3 }, passive: 'u_deathknight', resist: { poison: 1, frost: 0.5 }, biomes: ['styx', 'throne', 'tundra'],
-      ability: { id: 'u_dk_doom', mana: 60, name: 'Grave Toll', desc: 'At range, hurls a bolt of grave light that bursts on its target, poisoning everything around it. Up close, cleaves all around itself with its cursed blade and heals for 40% of the damage.',
-        up: ['T2: A wider burst, and a harder cleave that chills.', 'T3: Whatever the Death Knight slays rises as a skeleton warrior on its side.'] } },
+      ability: { id: 'u_dk_doom', mana: 60, name: 'Grave Toll', desc: 'From afar, it lifts its cracked mask and a bolt of grave light leaps out, bursts on its target and poisons everything around it. Up close, it whirls its shrouded sword all the way round: the wrappings fly out, strike every enemy near it and wind back, healing it for 40% of the damage.',
+        up: ['T2: A wider burst, and a wider, harder whirl that slows whatever it strikes.', 'T3: Whatever the Pallbearer slays gets up again as a skeleton warrior on its side.'] } },
     lich: { name: 'Lich', race: 'Undead', cls: 'mage', rarity: 'mythic', count: 1, hp: 930, atk: 66, armor: 30,
       range: 150, speed: 28, aspd: 1.3, cost: 9, sprite: 'u_lich', ranged: true, kite: true, proj: 'frost', projColor: '#8ae8ff', fly: true, hover: true, poise: 90, rad: 10, onHit: { status: 'frost', dur: 2, power: 1, chance: 0.5 }, // (frost on every bolt froze everything solid)
       passive: 'u_lich', resist: { poison: 1, frost: 1 }, biomes: ['styx', 'throne', 'tundra'],
@@ -1143,7 +1143,7 @@
     if (made) { api.text(u.x, head(u) - 10, 'RISE!', '#8aff6a', 1); api.S.play('thud'); }
     else if (t && t.alive) api.shoot(u, t, { kind: 'bolt', color: NECRO, size: 4, dmg: u.atk * 2.4 * (u.ap || 1), speed: 210, type: 'poison' });
   };
-  // the Death Knight: a death coil at range, a healing runic cleave up close
+  // the Pallbearer: a bolt out of the crack in his mask at range; close up his sword whirled all round, its wrappings flying (G.Pall: js/eight/pallbearer.js), which heals him
   AB.u_dk_doom = (api, u, t, tier) => {
     const tg = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tg) return;
     const close = u.meleeMode || api.dist(u, tg) < 32 + (tg.rad || 0) + (u.rad || 0);
@@ -1152,10 +1152,10 @@
       for (const v of near(api, u, api.enemies(u), r)) { if (api.flying(v) && (v.alt || 0) > 12) continue;
         tot += dmg(api, u, v, u.atk * (tier >= 2 ? 2.4 : 2) * (u.ap || 1), { knock: 40 }); if (tier >= 2) st(api, v, 'frost', 2, 1, u); }
       if (tot > 0) api.heal(u, tot * 0.4);
-      api.FX.ring(u.x, u.y, r, '#7ae8ff'); parts(api, 14, u.x, u.y - 6, '#bff4ff', 0, 0, r * 2); api.text(u.x, head(u) - 10, 'RUNIC CLEAVE', '#9af0ff', 1); api.S.play('swish');
+      api.FX.ring(u.x, u.y, r, '#6aea94'); parts(api, 14, u.x, u.y - 6, '#d8f8d0', 0, 0, r * 2); if (G.Pall) G.Pall.toll(api.B, u, r); api.text(u.x, head(u) - 10, 'UNWOUND', '#a8ffb8', 1); api.S.play('swish');
     } else {
       api.shoot(u, tg, { kind: 'bolt', color: NECRO, size: 5, dmg: u.atk * 2.2 * (u.ap || 1), speed: 190, aoe: tier >= 2 ? 30 : 24, type: 'poison', knock: 30 });
-      u.swingKind = 'shot'; u.swing = 0.25; api.text(u.x, head(u) - 10, 'DEATH COIL', '#8aff6a', 1); api.S.play('zap');
+      u.swingKind = 'shot'; u.swing = 0.25; api.text(u.x, head(u) - 10, 'GRAVE LIGHT', '#8aff6a', 1); api.S.play('zap');
     }
   };
   // the Lich: three great spells, cast in turn
@@ -1216,7 +1216,7 @@
   };
 
   // ---------- passives ----------
-  // the Death Knight (T3): whatever it slays rises as a skeleton warrior on its side (no more than 4 at a time)
+  // the Pallbearer (T3): whatever it slays rises as a skeleton warrior on its side (no more than 4 at a time)
   PAS.u_deathknight = { onKill(api, u, v) {
     if ((u.tier || 1) < 3 || !v || v.summoned && v.def && v.def.id === 'skeleton_minion' || !fn(api, 'summon')) return;
     u._risen = (u._risen || []).filter((m) => m && m.alive); if (u._risen.length >= 4) return;

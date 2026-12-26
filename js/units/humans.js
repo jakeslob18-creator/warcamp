@@ -890,7 +890,7 @@
       ability: { id: 'hum_maul', mana: 45, name: 'Maul', desc: 'A crushing swipe for 2.2× damage that stuns for 0.8s.', up: ['T2: Roars, weakening nearby enemies\u2019 attacks.', 'T3: Feral fury heals the bear 20%.'] } },
     human_cleric: { name: 'Human Cleric', tierNames: ['Acolyte', 'Cleric', 'High Cleric'], race: 'Humans', cls: 'support', rarity: 'uncommon', count: 1, hp: 28, atk: 4, armor: 15,
       range: 90, speed: 26, aspd: 1.3, cost: 2, sprite: 'cleric', ranged: true, kite: true, proj: 'radiant', projColor: '#fff0a0', foot: [2, 'boot'],
-      ability: { id: 'hum_mend', mana: 40, name: 'Divine Mend', desc: 'Heals the most wounded ally for 35% HP and cleanses burn, poison, frost and acid.', up: ['T2: Heals 45% and wraps them in a Radiant Shield (+30 armor, 4s).', 'T3: Heals 55% on two allies, and a holy pulse heals everyone nearby 10%.'] } },
+      ability: { id: 'hum_mend', mana: 40, name: 'Divine Mend', desc: 'Heals the most wounded ally for 27% HP and cleanses burn, poison, frost and acid.', up: ['T2: Heals 32% and wraps them in a Radiant Shield (+25 armor, 4s).', 'T3: Heals 38% on two allies, and a holy pulse heals everyone nearby 8%.'] } },
     war_elephant: { name: 'War Elephant', tierNames: ['War Elephant', 'Armored War Elephant', 'Siege Elephant'], race: 'Humans', cls: 'tank', rarity: 'epic', count: 1, hp: 250, atk: 18, armor: 30,
       range: 22, speed: 22, aspd: 1.6, cost: 5, sprite: 'war_elephant', weapon: 'fists', big: true, heavy: true, rad: [14, 15, 16], foot: [7, 'bare'], passive: 'hum_howdah',
       transform: { at: 0, into: 'elephant_crew', heal: 1 },
@@ -919,7 +919,7 @@
       ability: { id: 'elf_antlercharge', mana: 45, name: 'Antler Charge', desc: 'Charges the target, goring it for 2× damage and knocking it back.', up: ['T2: The gore stuns for 0.8s.', 'T3: Gores everyone along the charge.'] } },
     elven_lifebinder: { name: 'Elven Lifebinder', tierNames: ['Elven Lifebinder', 'Grove Lifebinder', 'Bloomwarden'], race: 'Elves', cls: 'support', rarity: 'rare', count: 1, hp: 32, atk: 6, armor: 5,
       range: 105, speed: 30, aspd: 1.3, cost: 3, sprite: 'lifebinder', ranged: true, kite: true, proj: 'bolt', projColor: '#9aff9a', foot: [2, 'boot'], biomes: ['forest'],
-      ability: { id: 'elf_lifebloom', mana: 50, name: 'Mending Blossoms', desc: 'Blooms on the 3 most wounded allies: heals 6% now, then 3% per second for 5s.', up: ['T2: 4 allies at 3.5% per second, and the blooms grant +15 armor.', 'T3: 6 allies at 4% per second, cleansing burn and poison.'] } },
+      ability: { id: 'elf_lifebloom', mana: 58, name: 'Mending Blossoms', desc: 'Blooms on the 3 most wounded allies: heals 4% now, then 2% per second for 5s.', up: ['T2: 2.4% per second, and the blooms grant +10 armor.', 'T3: 4 allies at 2.7% per second, cleansing burn and poison.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
@@ -966,13 +966,13 @@
     if (T >= 3) api.mend(u, u, 0.2);
   };
   ABI.hum_mend = (api, u, t, T) => {
-    const list = wounded(api, u, 170), heal = (T >= 3 ? 0.55 : T >= 2 ? 0.45 : 0.35) * u.ap;
+    const list = wounded(api, u, 170), heal = (T >= 3 ? 0.38 : T >= 2 ? 0.32 : 0.27) * u.ap;
     const picks = list.slice(0, T >= 3 ? 2 : 1); if (!picks.length) picks.push(u);
     for (const v of picks) {
       api.mend(u, v, heal * (v === u ? 0.5 : 1)); cleanse(v); if (v !== u) api.castTo(u, v.x, chest(v), '#ffe9a0', { r: 8 }); else api.castFlash(u, '#ffe9a0', 8); holyBeam(api, v, '#ffe9a0'); // a cleric mends others first; self-heals are halved
-      if (T >= 2) { api.buff(v, 'armor', 30, 4); api.FX.ring(v.x, v.y, 18, '#fff4c0'); }
+      if (T >= 2) { api.buff(v, 'armor', 25, 4); api.FX.ring(v.x, v.y, 18, '#fff4c0'); }
     }
-    if (T >= 3) { for (const v of api.allies(u)) if (api.dist(u, v) < 60) api.mend(u, v, 0.1); api.FX.ring(u.x, u.y, 60, '#ffe27a'); }
+    if (T >= 3) { for (const v of api.allies(u)) if (api.dist(u, v) < 60) api.mend(u, v, 0.08); api.FX.ring(u.x, u.y, 60, '#ffe27a'); }
     api.S.play('heal');
   };
   ABI.hum_trample = (api, u, t, T) => {
@@ -1042,10 +1042,10 @@
     if (gored) api.S.play('hit');
   };
   ABI.elf_lifebloom = (api, u, t, T) => {
-    const n = T >= 3 ? 6 : T >= 2 ? 4 : 3, rate = (T >= 3 ? 0.04 : T >= 2 ? 0.035 : 0.03) * u.ap;
+    const n = T >= 3 ? 4 : 3, rate = (T >= 3 ? 0.027 : T >= 2 ? 0.024 : 0.02) * u.ap;
     const list = wounded(api, u, 180).slice(0, n);
     for (const v of list) {
-      api.mend(u, v, 0.06 * u.ap); api.mendOver(u, v, rate, 5); if (T >= 2) api.buff(v, 'armor', 15, 5);
+      api.mend(u, v, 0.04 * u.ap); api.mendOver(u, v, rate, 5); if (T >= 2) api.buff(v, 'armor', 10, 5);
       if (T >= 3 && v.status) { delete v.status.poison; v.burn = 0; v.burnDps = 0; }
       if (v !== u) api.castBeam(u, v.x, chest(v), '#9aff9a', 1);
       api.FX.sparkle(v.x, chest(v), '#ff9ac8', 4); api.FX.sparkle(v.x, chest(v), '#9aff9a', 4); api.FX.ring(v.x, v.y, 10, '#9aff9a');

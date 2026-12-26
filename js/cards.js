@@ -697,13 +697,15 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     mimic_gold: { z: 1.5 },
     mimic_big: { z: 1.15 },
     cel_mouther: { z: 1.5 },
+    cel_broodwyrm: { z: [1.5, 1.42, 1.34], x: 1, y: [4, 4, 3] }, // (head, feelers and the bow of its neck)
     basilisk: { z: [1.55, 1.4, 1.22], x: [0, 0, 1], y: [3, 1, -2] }, // (the whole of its head, with crown and frill)
     bone_colossus: { z: [1.2, 1.2, 1.12], x: 0, y: [2, 2, 1] }, // (the crown of teeth, the horns, those on its shoulders)
     moonstag: { z: [1.2, 1.06, 0.95], x: [-4, -4, -4], y: [-11, -14, -17] }, // (its head and all of its antlers, the moon between them)
     thorn_mother: { z: [1.4, 1.22, 1.06], x: [2, 2, 1], y: [3, 2, 1] }, // (crown, face, arms and the first of her bells)
+    dm_glabrezu: { z: [1.62, 1.55, 1.36], x: 0, y: [3, 3, 0] }, // (the anvil whole, horn and fire, and the tongs beside it)
     facetaker: { z: [1.75, 1.65, 1.5], x: 1, y: [6, 6, 5] }, // (head, shoulders and the first of its masks)
     soulmonger: { z: [1.6, 1.5, 1.4], x: 0, y: [2, 2, 1] }, // (the lock, the lamps and the hand held out)
-    cel_beholder: { z: [1.55, 1.3, 1.02], y: [-5, -8, -11] }, // (tier by tier: room above for its eyestalks, below for its grin)
+    cel_beholder: { z: [1.9, 1.5, 1.35], x: [0, 0, 0], y: [2, 3, 5] }, // (hood, great eye and mouth, the first of its arms)
     elf_hawkrider_foot: { z: 3 },
     elf_eagleknight_foot: { z: 3 },
     wyvern_rider_orc: { z: 2.5 },

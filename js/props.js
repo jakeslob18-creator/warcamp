@@ -485,6 +485,7 @@
     if (cl && u.lift && u.lift.held && !u.lift.released) parts.length = 0;
     return (c, front, v) => { const t = c.getTransform(); c.setTransform(o.T0); if (sg < 0) c.scale(-1, 1); if (front === 0 && Hd && u.club) slung(c, u, fr, o); for (const [fr2, pic, x, y] of parts) if (fr2 === front) G.putPose(c, pic, x - pic.ax, y - pic.ay); if (front && v && v.length && caps.length && parts.some((q) => q[0])) { if (sg < 0) c.scale(-1, 1); const ga = c.globalAlpha; for (const w of v) { const q = armsOf(w, caps); c.globalAlpha = w.a; c.drawImage(q.c, (w.jx || 0) - q.ax, -q.ay); } c.globalAlpha = ga; } /* (the body as it was drawn, wounds, tints, flash and all) */ c.setTransform(t); };
   };
+  P.armsOf = armsOf; // (js/eight/hellfarrier.js)
   // ---------- someone seized ----------
   // he hangs from the fist that holds him, where that fist is in the very picture drawn (fr.grip.L; a trunk's tip: grip.R with one: 1), by the chest or, small, round
   // the middle; behind the body when that hand is the far one, else in front of it with the fingers closed over him. o: as for held. -> draw(c, front, v) or null
@@ -497,7 +498,7 @@
     const caps = [[p[0], p[1], p[0], p[1], gp.r + 1.4]];
     return (c, fr2, vs) => { if (fr2 !== front) return; const T1 = c.getTransform(), ga = c.globalAlpha; c.setTransform(o.T0); c.save(); c.translate(Math.round(p[0]), Math.round(p[1])); c.rotate(Math.round(W * 12) / 12); c.scale(-1, 1); // (he faces the one who has him)
       const dx = -Math.round(vf.ax + gx), dy = -Math.round(vf.ay - H * up); const sv = v.stuckW ? { a: 0, sg: 1, eight: false, K: G.trunkFor(v.spr, vf), c: null, roll: 1 } : null, wg = sv && G.Wounds && G.Wounds.geo(vf.c), st = (n) => { if (!sv || (wg && !n)) return; c.save(); c.translate(dx + Math.round(vf.ax), dy + Math.round(vf.ay)); if (wg) sv.list = G.Wounds.draw(c, v, vf.c, null) || []; G.drawStuck(c, v, sv, n); c.restore(); }; // (weapons stuck in him go along)
-      st(0); c.drawImage(pic, dx, dy); st(1); if (v.flash > 0) { c.globalAlpha = ga * Math.min(1, v.flash * 8); c.drawImage(G.whiteOf(vf.c), dx, dy); c.globalAlpha = ga; } c.restore();
+      st(0); c.drawImage(pic, dx, dy); if (v.scars) { c.translate(dx + Math.round(vf.ax), dy + Math.round(vf.ay)); G.Wounds.scars(c, v, vf.c, G.scarLook(v)); c.translate(-dx - Math.round(vf.ax), -dy - Math.round(vf.ay)); } st(1); if (v.flash > 0) { c.globalAlpha = ga * Math.min(1, v.flash * 8); c.drawImage(G.whiteOf(vf.c), dx, dy); c.globalAlpha = ga; } c.restore();
       if (front && vs) for (const w of vs) { const q = armsOf(w, caps); c.globalAlpha = w.a; c.drawImage(q.c, (w.jx || 0) - q.ax, -q.ay); } c.globalAlpha = ga; c.setTransform(T1); };
   };
   // a club kept while both hands heave up a rock: slung across the back, its top up behind the shoulder

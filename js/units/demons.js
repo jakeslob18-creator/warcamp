@@ -49,7 +49,7 @@
     balor: { name: 'Balor', race: 'Demons', cls: 'brawler', rarity: 'mythic', count: 1, hp: 1100, atk: 72, armor: 45,
       range: 28, speed: 26, aspd: 1.4, cost: 9, sprite: 'dm_balor', weapon: 'sword', fly: true, poise: 220, big: true, rad: 24, foot: [7, 'claw'],
       dmgType: 'fire', resist: { fire: 1, lightning: 0.5 }, passive: 'balor', biomes: ['throne', 'hell'],
-      ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, splits the sky with its lightning sword, lashes the field with its fire whip and lands in an explosion of flame. Wreathed in fire, and explodes when slain.',
+      ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, splits the sky with its lightning sword, lashes the field with its fire whip and lands in an explosion of flame. Wreathed in fire.',
         up: ['T2: More lightning jumps; the whip drags enemies in.', 'T3: A bigger landing explosion.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
@@ -249,7 +249,7 @@
     });
   };
 
-  // Balor: burning aura, takes wing when its target flies, death throes explosion
+  // Balor: burning aura, takes wing when its target flies (it burst when slain until v0.9.127: user, 26 Dec)
   PS.balor = {
     onStart(api, u) { u._auraT = 0; },
     onTick(api, u, dt) {
@@ -259,11 +259,6 @@
       if (!u.channel) u.hover = !!(u.tgt && u.tgt.alive && api.flying(u.tgt));
       if (u._auraT > 0) return; u._auraT = 1;
       for (const v of api.enemies(u)) if (api.dist(u, v) < 38 + v.rad) { api.damage(u, v, u.atk * 0.12, { type: 'fire', fire: true }); if (v.alive) stat(api, v, 'burn', 1.5, 2, u); }
-    },
-    onDeath(api, u) {
-      api.text(u.x, u.y - u.spr.h, 'DEATH THROES', '#ff6a1a', 1.4);
-      api.explode(u.x, u.y, 72, u.atk * 1.5, u, { ignite: 1, crater: true, knock: 90, type: 'fire' });
-      return false;
     },
   };
 
@@ -1092,10 +1087,10 @@
       dmgType: 'fire', resist: { fire: 1 }, passive: 'horned_devil', biomes: HELL,
       ability: { id: 'hellfork', mana: 55, name: 'Hellfire & Fork', desc: 'Flies on leathery wings, raining small fireballs that burst on whoever they hit, and swoops in to stab with its pitchfork up close. Its ability: at range, a big hellfire orb that bursts and sets the ground ablaze; up close, it impales its foe on the fork, hoists it into the air and flings it away burning.',
         up: ['T2: A bigger orb; the impaled foe is flung into its friends.', 'T3: The orb splits in three; the impaled foe is stunned for 1.5s.'] } },
-    glabrezu: { name: 'Glabrezu', race: 'Demons', cls: 'brawler', rarity: 'rare', count: 1, hp: 122, atk: 11, armor: 22, tierMul: [1, 1.75, 3.0],
-      range: 16, speed: 30, aspd: 1.3, cost: 3, sprite: 'dm_glabrezu', weapon: 'fists', rad: 11, foot: [5, 'claw'], body: 'biped', poise: 34, resist: { fire: 0.5 }, biomes: HELL,
-      ability: { id: 'pincer_crush', mana: 55, name: 'Pincer Crush', desc: 'Seizes its target in a giant pincer, hoists it overhead, crushes it and hurls it aside.',
-        up: ['T2: Crushes harder and hurls the victim into its friends.', 'T3: The second pincer seizes another enemy at the same time.'] } },
+    glabrezu: { name: 'Hellfarrier', tierNames: ['Hellfarrier', 'Brandsmith', 'Anvil Lord'], race: 'Demons', cls: 'brawler', rarity: 'rare', count: 1, hp: 122, atk: 11, armor: 22, tierMul: [1, 1.75, 3.0],
+      range: 16, speed: 30, aspd: 1.3, cost: 3, sprite: 'dm_glabrezu', weapon: 'fists', rad: 11, foot: [5, 'hoof'], body: 'biped', poise: 34, resist: { fire: 0.5 }, biomes: HELL,
+      ability: { id: 'pincer_crush', mana: 55, name: 'Red-Hot Shoeing', desc: 'Seizes its target in red-hot tongs, lays it across its own head, which is an anvil, strikes it for 2.2× damage and drops it at its feet. Whoever is too big to lift just gets the hammer.',
+        up: ['T2: Strikes for 2.8× damage, then swings the victim into its friends (0.9× damage, 0.5s stun).', 'T3: Tongs on both hands: a second enemy goes on the anvil at the same time.'] } },
     pit_fiend: { name: 'Pit Fiend', race: 'Demons', cls: 'mage', rarity: 'legendary', count: 1, hp: 215, atk: 19, armor: 30,
       tierMul: [0.92, 2.0, 4.35], // a lord of the Hells grows into its power: weak-ish as it arrives, a match for an adult dragon at T3
       range: 120, speed: 30, aspd: 1.3, cost: 6, sprite: 'dm_pitfiend', weapon: 'club', ranged: true, proj: 'firebolt', fly: true, hover: true, poise: 80, rad: 13, big: true, foot: [6, 'claw'], body: 'biped',
@@ -1146,8 +1141,8 @@
     for (const v of victims) if (!held.includes(v)) { api.damage(u, v, u.atk * u.ap * (tier >= 2 ? 2.6 : 2.1), { knock: 40 }); }
     if (!held.length) { api.S.play('slash'); return; }
     api.S.play('roar'); for (const v of held) { api.stun(v, 1.3); api.text(v.x, headY(v) - 6, 'SEIZED', '#ff9a6a', 0.9); }
-    let crushed = false, thrown = false; u.swing = 0.8; u._pinch = 1;
-    api.channel(u, 1.1, (api2, u2, dt, el) => {
+    let crushed = false, thrown = false; u.swing = 0.8; u._pinch = 1; const SH = G.Farrier; if (SH) SH.begin(api.B, u, held); // (how it looks: js/eight/hellfarrier.js)
+    api.channel(u, 1.1, (api2, u2, dt, el) => { if (SH) SH.tick(api2.B, u2, el);
       held.forEach((v, i) => { if (!v.alive) return; const up = Math.min(1, el / 0.4); v.z = Math.max(v.z || 0, (16 + i * 4) * up); v.vz = 0; v.vx = 0; v.vy = 0; v.x = u2.x + u2.face * (u2.rad + v.rad * 0.5 + 2 - i * 6); v.y = u2.y + (i ? -3 : 2); });
       if (!crushed && el > 0.55) { crushed = true; api2.S.play('thud');
         for (const v of held) if (v.alive) { api2.damage(u2, v, u2.atk * u2.ap * (tier >= 2 ? 2.8 : 2.2), { poise: 60 }); api2.FX.blood && api2.FX.blood(v.x, v.y - (v.z || 0) - 4, 6); } }

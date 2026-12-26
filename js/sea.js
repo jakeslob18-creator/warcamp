@@ -1402,7 +1402,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     goblin_cannon: { by: 'crew', at: [-4, -58], l: 6 }, goblin_mech: { keep: true }, goblin_stomper: { keep: true }, // (the gunner's own arm over the rim; in the machine's own fist)
     goblin_gyrocopter: { by: 'crew', at: [6, -18], l: 5 }, goblin_blimp: { by: 'crew', at: [14, -26], l: 5, len: 20 },
     giant_spiders: { by: 'lash' }, spiderling: { by: 'lash' }, spider_queen: { by: 'lash' }, // spun to the knee of a front leg with their own silk
-    intellect_devourer: { by: 'lash' }, giant_scorpion: { by: 'jaws' }, glabrezu: { by: 'jaws', at: [31, -31] },
+    intellect_devourer: { by: 'lash' }, giant_scorpion: { by: 'jaws' }, glabrezu: { by: 'jaws', at: [26, -32] },
     gibbering_mouther: { by: 'jaws', row: 0.42 },
     flytrap: { by: 'jaws' }, strangler_vine: { by: 'jaws' }, gorgebloom: { by: 'jaws', row: 0.44 }, ent: { by: 'paw' },
     plague_bearer: { reach: 1.5 }, // (out past its beak)

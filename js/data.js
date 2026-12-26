@@ -72,8 +72,8 @@ G.UNITS = {
     range: 14, speed: 30, aspd: 1.0, cost: 2, sprite: 'berserker', weapon: 'greataxe',
     ability: { id: 'whirlwind', mana: 50, name: 'Whirlwind', desc: 'Spin and hit everything nearby.' } },
   elf_rangers: { name: 'Elf Rangers', race: 'Elves', rarity: 'uncommon', count: 2, hp: 14, atk: 5, armor: 5,
-    range: 145, speed: 34, aspd: 1.1, cost: 2, sprite: 'elf_ranger', ranged: true, kite: true, proj: 'arrow',
-    ability: { id: 'volley', mana: 60, name: 'Volley', desc: 'Loose 4 arrows at once.' } },
+    range: 145, speed: 34, aspd: 1.1, cost: 2, sprite: 'elf_ranger', ranged: true, kite: true, proj: 'arrow', passive: 'falconer',
+    ability: { id: 'hunting_hawk', mana: 60, name: 'Hunting Hawk', desc: 'Whistles a hawk down on one enemy, archers and casters at the back first. Its claws hit for 2.5× damage, and whoever it strikes is marked for 5s: takes 20% more damage from everyone and can\u2019t hide.' } },
   dire_wolves: { name: 'Dire Wolves', race: 'Beasts', rarity: 'uncommon', count: 2, hp: 18, atk: 5, armor: 5,
     range: 11, speed: 50, aspd: 0.8, cost: 2, sprite: 'wolf', weapon: 'bite',
     ability: { id: 'pounce', mana: 40, name: 'Pounce', desc: 'Leap onto the weakest enemy in reach.' } },
@@ -238,7 +238,7 @@ const CARD_NAMES = Object.fromEntries((
   'Adult Black Dragon=Dragon|Giant Spiders=Spiders|Battered Villager=Villager|Cursed Wanderer=Wanderer|Half-Turned Hunter=Hunter|Vampire Noble=Vampire|Giant Crocodile=Crocodile|Elder Crocodile=Crocodile|' +
   'Ancient Ironjaw=Ironjaw|Giant Scorpion=Scorpion|Emperor Scorpion=Emperor|Animated Armors=Armors|Steel Construct=Construct|Fire Elemental=Elemental|Water Elemental=Elemental|Earth Elemental=Elemental|' +
   'Air Elemental=Elemental|Shambling Zombies=Zombies|Skeleton Warriors=Skeletons|Skeleton Archers=Skeletons|Plague Bearer=Plague Bearer|Skeleton Minotaur=Minotaur|King of the Undead=Undead King|Risen Skeleton=Skeleton|' +
-  'Risen Minotaur=Minotaur|Skeleton Dragon=Bone Dragon|Hellhound Rider=Hound Rider|Gibbering Mouther=Mouther|Psionic Horror=Horror|Seraph of Mercy=Seraph|Wyvern Warlord=Warlord|Iron Tusk Riders=Iron Tusks|' +
+  'Risen Minotaur=Minotaur|Skeleton Dragon=Bone Dragon|Hellhound Rider=Hound Rider|Gibbering Mouther=Mouther|Grand Stringmaster=Grandmaster|Seraph of Mercy=Seraph|Wyvern Warlord=Warlord|Iron Tusk Riders=Iron Tusks|' +
   'Orc Ironplate=Ironplate|Orc Ironhide=Ironhide|Ironhide Warlord=Warlord|Skywatch Riders=Skywatchers|Gyrfalcon Riders=Gyrfalcons|High Arch Mage=High Mage|Starborn Arch Mage=Starborn|Merfolk Warriors=Merfolk|Tide Champions=Champions|' +
   'Merfolk Tidecaller=Tidecaller|Abyssal Tidecaller=Tidecaller|Kraken Tentacle=Tentacle|Elder Kraken Arm=Kraken Arm|Elder Dragon Turtle=Dragon Turtle|Ancient Dragon Turtle=Dragon Turtle|Pirate Deckhands=Deckhands|Pirate Musketeer=Musketeer|' +
   'Pirate Bosun=Bosun|Pirate Captain=Captain|Goblin Pickpockets=Pickpockets|Camp Paymaster=Paymaster|Orc Bounty Taker=Bounty Taker|Goblin Moneylender=Moneylender|Coinheart Golem=Coinheart|Gilded Coinheart=Coinheart|' +
@@ -249,7 +249,7 @@ const CARD_NAMES = Object.fromEntries((
 ).split('|').map((s) => s.split('=')));
 // ...and where a card is too narrow even for that name at the size all names have: a shorter one still (else only its last word is written)
 G.CARD_SHORT = { 'Axe-Throwers': 'Throwers', 'Cannon Walker': 'Cannon', 'Vampire Count': 'Vampire', 'Vampire Lord': 'Vampire', 'Plague Bearer': 'Plaguer', 'Tempest Mage': 'Tempest', 'Tempest Lord': 'Tempest', 'Prickle Colossus': 'Prickle', 'Prickle Brute': 'Prickle', 'Mandrake King': 'Mandrake',
-  'Men-at-Arms': 'Armsmen', Hawkmasters: 'Hawks', 'Witch-Doctor': 'Doctor', 'Spirit-Talker': 'Talker', 'Spirit-Caller': 'Caller', Crossbowmen: 'Crossbows', Bloomwarden: 'Warden', Deathstalker: 'Stalker', Necromancer: 'Necro', 'Death Knight': 'Knight', 'Bounty Taker': 'Bounty', 'Elder Treant': 'Treant', 'Bronze Colossus': 'Colossus', 'War Colossus': 'Colossus',
+  'Men-at-Arms': 'Armsmen', Hawkmasters: 'Hawks', 'Witch-Doctor': 'Doctor', 'Spirit-Talker': 'Talker', 'Spirit-Caller': 'Caller', Crossbowmen: 'Crossbows', Bloomwarden: 'Warden', Deathstalker: 'Stalker', Necromancer: 'Necro', 'Lord of the Wake': 'Wake Lord', 'Bounty Taker': 'Bounty', 'Elder Treant': 'Treant', 'Bronze Colossus': 'Colossus', 'War Colossus': 'Colossus',
   'Healing Light': 'Healing', 'Lightning Strike': 'Lightning', 'Chain Lightning': 'Chain Bolt', 'Lesser Summoning': 'Summoning', 'Call of the Abyss': 'Abyss Call', 'Hex of Weakness': 'Weakness', 'Pact of the Pit': 'Pit Pact', 'Outer Dark Gate': 'Dark Gate', 'Divine Judgment': 'Judgment' };
 G.cardName = (def, tier) => { const n = G.unitName(def, tier); return (def && def.cardName) || CARD_NAMES[n] || n; };
 
@@ -277,6 +277,7 @@ G.ABILITY_UP = {
   shieldwall: ['T2: +45 armor for 5s.', 'T3: Nearby allies also gain +25 armor.'],
   firepot:    ['T2: Bigger splash, double damage.', 'T3: A huge blaze that scorches a wide area.'],
   volley:     ['T2: Looses 6 arrows.', 'T3: Looses 9 arrows.'],
+  hunting_hawk: ['T2: Two hawks at once, each on an enemy of its own.', 'T3: Three hawks, and their marks last 7s. They start every fight with a quarter of their mana.'], // (js/units/rangerhawk.js)
   vanish:     ['T2: Stays hidden 4s and heals 20%.', 'T3: The next backstab hits ×4 (or more with Assassins).'],
   whirlwind:  ['T2: Spins longer and harder.', 'T3: The spin drags nearby enemies in.'],
   pounce:     ['T2: 2.5× damage on landing.', 'T3: Chain-leaps to a second victim.'],
@@ -291,36 +292,37 @@ for (const k in G.UNITS) { const a = G.UNITS[k].ability; if (a) a.up = G.ABILITY
 // ===== TRAITS (TFT-style). Count = DISTINCT card types fielded with that trait. =====
 // vals[i] is the effect strength at level i+1 (read by battle.js).
 G.TRAITS = {
+  // (v0.9.127: each bonus measured with and without in 3,600 fights of one-species armies: Undead +64 points of margin, Goblins 46, Plants 43, Aberrations 42, Dragonkind 37, Elves 36, Angels 33, Giants 33, Beasts 32, Humans 31, Orcs 28, Constructs 27, Demons 25; brought closer together)
   // --- species: unique effects --- (mine: n: the player's alone from that level on, so that an enemy army of one kind doesn't get it: G.foeTraits)
-  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.3, 0.4], mine: 3, icon: 'coin', color: '#7cc24a',
-    levels: ['Goblins +15% attack speed.', 'Goblins +30% attack speed, and frenzy when an ally falls nearby.', 'Goblins +40% attack speed, frenzy, and every Goblin that falls drops a lit bomb.'] },
-  Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3, 5], vals: [0.3, 0.6, 0.7], mine: 3, icon: 'drum', color: '#5e8f3a',
-    levels: ['Bloodrage: Orcs below 50% HP deal +30% damage.', 'Bloodrage: Orcs below 50% HP deal +60% damage.', 'Bloodrage: Orcs below 65% HP deal +70% damage, and every kill heals them 10% HP.'] },
+  Goblins:    { name: 'Goblins', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.25, 0.31], mine: 3, icon: 'coin', color: '#7cc24a',
+    levels: ['Goblins +15% attack speed.', 'Goblins +25% attack speed, and frenzy when an ally falls nearby.', 'Goblins +31% attack speed, frenzy, and every Goblin that falls drops a lit bomb.'] },
+  Orcs:       { name: 'Orcs', kind: 'species', thresholds: [2, 3, 5], vals: [0.4, 0.75, 0.95], mine: 3, icon: 'drum', color: '#5e8f3a',
+    levels: ['Bloodrage: Orcs below 50% HP deal +40% damage.', 'Bloodrage: Orcs below 55% HP deal +75% damage.', 'Bloodrage: Orcs below 70% HP deal +95% damage, and every kill heals them 10% HP.'] },
   Humans:     { name: 'Humans', kind: 'species', thresholds: [2, 4, 6], vals: [5, 10, 20], icon: 'banner', color: '#d9a066',
     levels: ['Discipline: Humans +5 armor.', 'Discipline: Humans +10 armor.', 'Discipline: Humans +20 armor and regenerate 1.5% HP/s.'] },
-  Elves:      { name: 'Elves', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.3, 0.4], mine: 3, icon: 'clover', color: '#8fd6c8',
-    levels: ['Grace: Elves dodge 15% of attacks.', 'Grace: Elves dodge 30% of attacks.', 'Grace: Elves dodge 40% of attacks, and the next attack after a dodge is a critical hit (\u00d71.8).'] },
+  Elves:      { name: 'Elves', kind: 'species', thresholds: [2, 3, 5], vals: [0.15, 0.25, 0.32], mine: 3, icon: 'clover', color: '#8fd6c8',
+    levels: ['Grace: Elves dodge 15% of attacks.', 'Grace: Elves dodge 25% of attacks.', 'Grace: Elves dodge 32% of attacks, and the next attack after a dodge is a critical hit (\u00d71.8).'] },
   Dragonkind: { name: 'Dragonkind', kind: 'species', thresholds: [2, 3, 5], vals: [0.04, 0.08, 0.12], // (vals: what all of them gain; the elder's share is G.ELDER, js/battle.js)
     mine: 3, icon: 'crown', color: '#6a7bd8',
     about: 'Your strongest Dragonkind wears the crown of bones: it gains 25% of all the others\' attack and health.',
     levels: ['Dragonkind +4% attack and health.', 'Dragonkind +8% attack and health.', 'Dragonkind +12% attack and health.'] },
-  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2, 4], vals: [0.2, 0.4, 0.6], mine: 3, icon: 'stone', color: '#b07a52',
-    levels: ['Colossus: Giants +20% max HP.', 'Colossus: Giants +40% max HP and cannot be stunned.', 'Colossus: Giants +60% max HP, cannot be stunned, and their blows shake the ground: half the damage to every enemy round the target.'] },
-  Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4, 6], vals: [0.15, 0.3, 0.4], mine: 3, icon: 'paw', color: '#a08060',
-    levels: ['Pack hunger: Beasts heal 15% of damage dealt.', 'Pack hunger: Beasts heal 30% of damage dealt.', 'Pack hunger: Beasts heal 40% of damage dealt, and every kill drives the whole pack wild: +30% attack speed for 4s.'] },
+  Giants:     { name: 'Giants', kind: 'species', thresholds: [1, 2, 4], vals: [0.22, 0.5, 0.78], mine: 3, icon: 'stone', color: '#b07a52',
+    levels: ['Colossus: Giants +22% max HP.', 'Colossus: Giants +50% max HP and cannot be stunned.', 'Colossus: Giants +78% max HP, cannot be stunned, and their blows shake the ground: half the damage to every enemy round the target.'] },
+  Beasts:     { name: 'Beasts', kind: 'species', thresholds: [2, 4, 6], vals: [0.18, 0.36, 0.48], mine: 3, icon: 'paw', color: '#a08060',
+    levels: ['Pack hunger: Beasts heal 18% of damage dealt.', 'Pack hunger: Beasts heal 36% of damage dealt.', 'Pack hunger: Beasts heal 48% of damage dealt, and every kill drives the whole pack wild: +30% attack speed for 4s.'] },
   Plants:     { name: 'Plants', kind: 'species', thresholds: [2, 4, 6], vals: [0.3, 0.5, 0.65], mine: 3, icon: 'leaf', color: '#3fae7a',
     levels: ['Overgrowth: a withered Plant litters the ground with thorns. Enemies in them are slowed by 30% and pricked for 5s.', 'Overgrowth: thicker thorns (slow 50%, twice the damage), and Plants heal 2% HP/s while standing still.', 'Overgrowth: thorns slow by 65%, prick three times as hard and also fall round a Plant at half health; Plants heal 4% HP/s while standing still.'] },
-  Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4, 6], vals: [0.25, 0.45, 0.55], mine: 3, icon: 'skull', color: '#9ab890',
-    levels: ['Undying: each Undead rises once at 25% HP when slain.', 'Undying: Undead rise once at 45% HP and hit 15% harder.', 'Undying: Undead rise once at 55% HP and hit 20% harder, and the first 3 enemies they slay rise as skeletons on your side.'] },
-  Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3, 5], vals: [1.5, 3, 4.5], mine: 3, icon: 'flame', color: '#d8402a',
-    levels: ['Hellfire: Demon attacks set targets burning (1.5s).', 'Hellfire: longer burns (3s) and +20% damage to burning targets.', 'Hellfire: longer burns (4.5s), +30% damage to burning targets, and enemies that die burning burst and set fire to those around them.'] },
-  Angels:     { name: 'Angels', kind: 'species', thresholds: [1, 2, 3], vals: [0.01, 0.02, 0.035], icon: 'heart', color: '#ffe9a0',
-    levels: ['Radiance: allies near an Angel regenerate 1% HP/s.', 'Radiance: allies near an Angel regenerate 2% HP/s.', 'Radiance: allies near an Angel regenerate 3.5% HP/s.'] },
+  Undead:     { name: 'Undead', kind: 'species', thresholds: [2, 4, 6], vals: [0.25, 0.32, 0.36], mine: 3, icon: 'skull', color: '#9ab890',
+    levels: ['Undying: each Undead rises once at 25% HP when slain.', 'Undying: Undead rise once at 32% HP and hit 5% harder.', 'Undying: Undead rise once at 36% HP and hit 10% harder, and the first 3 enemies they slay rise as skeletons on your side.'] },
+  Demons:     { name: 'Demons', kind: 'species', thresholds: [2, 3, 5], vals: [2, 3.5, 5], mine: 3, icon: 'flame', color: '#d8402a',
+    levels: ['Hellfire: Demon attacks set targets burning (2s), +10% damage to burning targets.', 'Hellfire: longer burns (3.5s) and +30% damage to burning targets.', 'Hellfire: longer burns (5s), +45% damage to burning targets, and enemies that die burning burst and set fire to those around them.'] },
+  Angels:     { name: 'Angels', kind: 'species', thresholds: [1, 2, 3], vals: [0.014, 0.03, 0.05], icon: 'heart', color: '#ffe9a0',
+    levels: ['Radiance: allies near an Angel regenerate 1.4% HP/s.', 'Radiance: allies near an Angel regenerate 3% HP/s.', 'Radiance: allies near an Angel regenerate 5% HP/s.'] },
   Aberrations:{ name: 'Aberrations', kind: 'species', thresholds: [1, 2, 3], vals: [12, 25, 40], mine: 3, icon: 'question', color: '#c070ff',
     levels: ['Mind rot: Aberration hits drain 12 mana from the target.', 'Mind rot: hits drain 25 mana; Aberrations +20% ability power.', 'Mind rot: hits drain 40 mana; Aberrations +50% ability power; a mind drained empty is stunned for 1.5s.'] },
-  Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 4, 6], vals: [0.15, 0.3, 0.35], mine: 3, icon: 'shield', color: '#a8a8b8',
+  Constructs: { name: 'Constructs', kind: 'species', thresholds: [2, 4, 6], vals: [0.18, 0.35, 0.42], mine: 3, icon: 'shield', color: '#a8a8b8',
     about: 'Any unit\'s immunity (poison, fire and so on) holds until it has shrugged off 75% of the unit\'s max HP.',
-    levels: ['Plated: Constructs take 15% less damage.', 'Plated: Constructs take 30% less damage and are immune to poison.', 'Plated: Constructs take 35% less damage, are immune to poison and repair 0.7% HP/s.'] },
+    levels: ['Plated: Constructs take 18% less damage.', 'Plated: Constructs take 35% less damage and are immune to poison.', 'Plated: Constructs take 42% less damage, are immune to poison and repair 1% HP/s.'] },
   Mythic:     { name: 'Mythic', kind: 'species', thresholds: [1], vals: [0.2], icon: 'crown', color: '#ff3d5e',
     levels: ['Mythic might: unaligned Mythics +20% HP and damage.'] },
   // --- classes: simple stat bonuses ---

@@ -1245,6 +1245,16 @@ G.Ragdoll = (() => {
       const b = R.face * w.b, ce = Math.cos(w.e); L.push({ w, k, x: p.x - PT[k].cx, z: -p.y - PT[k].cz, b, nx: ce * Math.cos(b), nu: Math.sin(w.e), nz: ce * Math.sin(b), L: G.stuckLen(w, u.spr && u.spr.h) }); }
     R.stuck = L; R.blood = G.stuckBlood(u.def); return true;
   }
+  // the wounds weapons left in it (u.scars, js/wounds.js): each on the piece of the body it was in, dry by now
+  function mark(R, u, L) { const rig = R.rig, PT = rig.parts, WG = G.Wounds && G.Wounds.geo(R.f.c), look = G.scarLook(u); if (rig.broken || !WG || look[0] === 'spirit') return;
+    for (const s of L) { const q = s.at && G.Wounds.place(WG, s.at); if (!q || G.Wounds.openTo(WG, q) == null) continue; const X = Math.floor(q.x + rig.ax), Y = Math.floor(q.y + rig.ay), k = X >= 0 && Y >= 0 && X < rig.W && Y * rig.W + X < rig.own.length ? rig.own[Y * rig.W + X] : -1; if (!(k >= 0) || !PT[k] || !PT[k].n) continue; (R.marks || (R.marks = [])).push({ s, k, look, f: Math.max(0.35, q.nd), x: q.x - PT[k].cx, z: -q.y - PT[k].cz }); }
+    R._okey = null; }
+  function marksOn(R, x0, y0, w, h) { const [DX, DZ] = drawPos(R), S = SC.width; for (const m of R.marks) { const A = R.A[m.k], co = Math.cos(A), si = Math.sin(A), cx = DX[m.k] + m.x * co - m.z * si - x0, cy = -(DZ[m.k] + m.x * si + m.z * co) - y0, a = (m.s.j || 0) * 0.6, turn = (x, y) => [x * co + y * si, -x * si + y * co], at = (x, y) => { const X = Math.floor(cx + x), Y = Math.floor(cy + y); return X >= 0 && Y >= 0 && X < w && Y < h ? Y * S + X : -1; }, L = [];
+    G.Wounds.carve(m.s.k, m.look[0], m.look[1], turn(Math.sin(a) * m.f, Math.cos(a)), turn(Math.cos(a) * m.f, -Math.sin(a)), turn(0, 1), Math.max(0.65, Math.min(1.7, (m.s.n || 16) / 17)), ((m.s.j || 0) + 1) / 2, (x, y) => { const i = at(x, y); return i >= 0 && SD[i] ? SD[i] : 0xff808080; }, (x, y, c, o) => { const i = at(x, y); if (i >= 0 && SD[i]) L.push([o, i, c]); });
+    L.sort((p, q) => p[0] - q[0]); for (const [, i, c] of L) SD[i] = c; } }
+  // where weapon s of R.stuck is: [x on the field, how high]; and it is out (d: the body lies there for good: painted anew without it)
+  function whereIs(R, s) { const [DX, DZ] = drawPos(R), a = R.A[s.k], co = Math.cos(a), si = Math.sin(a); return [R.x0 + R.face * (DX[s.k] + s.x * co - s.z * si), Math.max(1, DZ[s.k] + s.x * si + s.z * co)]; }
+  function unstick(R, s, d) { if (R.stuck) { R.stuck = R.stuck.filter((q) => q !== s); if (!R.stuck.length) R.stuck = null; } R._okey = null; if (d) { const r = bake(R); if (r) d.r = r; } }
   const SQ = { x: 0, y: 0, ux: 0, uy: 0, bx: 0, by: -1, f: 0, hd: false };
   function drawStuck(c, R, front, bounds) {
     if (!R.stuck) return; const [DX, DZ] = drawPos(R);
@@ -1292,7 +1302,7 @@ G.Ragdoll = (() => {
     const x0 = Math.floor(b[0]) - 4, y0 = Math.floor(b[1]) - 4, w = Math.ceil(b[2]) - x0 + 5, h = Math.ceil(b[3]) - y0 + 5;
     if (!(w > 0 && h > 0) || w > 2000 || h > 2000) return null;
     if (!SC || SC.width < w || SC.height < h) { SC = new ImageData(Math.max(SC ? SC.width : 0, Math.ceil(w / 64) * 64), Math.max(SC ? SC.height : 0, Math.ceil(h / 64) * 64)); SD = new Uint32Array(SC.data.buffer); RA = new Int32Array(SC.height); RB = new Int32Array(SC.height); }
-    const S = SC.width; for (let y = 0; y < h; y++) SD.fill(0, y * S, y * S + w); RA.fill(1e9, 0, h); RB.fill(-1, 0, h); layParts(R, R.src, x0, y0, w, h);
+    const S = SC.width; for (let y = 0; y < h; y++) SD.fill(0, y * S, y * S + w); RA.fill(1e9, 0, h); RB.fill(-1, 0, h); layParts(R, R.src, x0, y0, w, h); if (R.marks) marksOn(R, x0, y0, w, h);
     // the line round the outside, whole again: where a turned part's edge lost a pixel of it, or a bent joint shows skin that lay inside
     if (R.rig.whole) { for (let y = 1; y < h - 1; y++) { let a = Math.min(RA[y], RA[y - 1], RA[y + 1]) - 1, e = Math.max(RB[y], RB[y - 1], RB[y + 1]) + 1; if (e < 0) continue; if (a < 1) a = 1; if (e > w - 2) e = w - 2; for (let x = a, i = y * S + a; x <= e; x++, i++) { if (SD[i]) continue; const l = SD[i - 1], r = SD[i + 1], u = SD[i - S], d = SD[i + S]; if ((l && l !== INK && lumOf(l) > 52) || (r && lumOf(r) > 52) || (u && u !== INK && lumOf(u) > 52) || (d && lumOf(d) > 52)) SD[i] = INK; } } }
     for (const [k, r, g, bl] of [[o && o.darken || 0, ...(R.mat === 'flesh' ? [40, 6, 6] : [10, 8, 12])], [o && o.white || 0, 255, 255, 255]]) if (k > 0) for (let y = 0; y < h; y++) for (let x = Math.max(0, RA[y] - 1), i = y * S + x, e = Math.min(w - 1, RB[y] + 1); x <= e; x++, i++) { const c = SD[i]; if (c) SD[i] = mixT(c, [r, g, bl, k]); }
@@ -1321,5 +1331,5 @@ G.Ragdoll = (() => {
   function bends(R) { return R.J.map((j) => ({ role: j.role, rel: R.A[j.b] - R.A[j.a], lo: j.lo, hi: j.hi })); }
   function gap(R) { let g = 0; for (const j of R.J) { const ca = Math.cos(R.A[j.a]), sa = Math.sin(R.A[j.a]), cb = Math.cos(R.A[j.b]), sb = Math.sin(R.A[j.b]);
     g = Math.max(g, Math.hypot(R.X[j.a] + j.rax * ca - j.raz * sa - R.X[j.b] - (j.rbx * cb - j.rbz * sb), R.Z[j.a] + j.rax * sa + j.raz * ca - R.Z[j.b] - (j.rbx * sb + j.rbz * cb))); } return g; }
-  return { ok: (body) => !!KIND[body], plan, rig: rigFor, wants, recipe, cook, give, warm, idOf, pick, make, stick, step, draw, bake, points, bends, gap };
+  return { ok: (body) => !!KIND[body], plan, rig: rigFor, wants, recipe, cook, give, warm, idOf, pick, make, stick, mark, whereIs, unstick, step, draw, bake, points, bends, gap };
 })();

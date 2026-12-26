@@ -98,7 +98,7 @@
     [ // 2-2 Rimeglass Grotto
       W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['dire_wolves', 1], ['wolves', 1]]),
       W('Court of the Frost Jarl', ['frost_giant', 2], [['cyclops', 1], ['hill_giant', 1], ['ogre', 2], ['ice_wolves', 2]]),
-      W('The Frozen Crown', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 1]]),
+      W('The Long Wake', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 1]]),
     ],
     [ // 2-3 Magma Veins
       W('The Molten Heart', ['lava_golem', 3], [['fire_elemental', 2], ['earth_elemental', 1], ['clay_golem', 2]]),

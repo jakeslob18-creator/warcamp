@@ -1243,9 +1243,10 @@
   }
 
   // lay (the frame's cut): paint every part on a sheet of its own instead and hand those back (whole, hidden halves too)
-  function drawHydra(pose, tier, n, lay) {
+  // (raw: { fw, up, sh, hp, br, tw, tm }: the trunk, legs and tail alone, standing so, as plain numbers: js/eight/winged.js paints the necks that are wound round something onto it)
+  function drawHydra(pose, tier, n, lay, raw) {
     const T = tier, k = [0.464, 0.517, 0.563][T - 1] * G.SCALE * G.artScale('hydra', T), OX = 19, OY = 27, W = Math.ceil((OX + 193) * k), Hh = Math.ceil((OY + 104) * k), N = W * Hh;
-    const S = hyPose(pose, n), gy = 98, bx = 62, TAU = Math.PI * 2, PO = lay ? hyOrder(n) : null; hyBuf(PO ? N * PO.n : N);
+    const S = hyPose(pose, n), gy = 98, bx = 62, TAU = Math.PI * 2, PO = lay ? hyOrder(n) : null; hyBuf(PO ? N * PO.n : N); if (raw) Object.assign(S, raw);
     const { H, X, Y, U, V, G: GR, M, C, h: th, x: tx, y: ty, u: tu, v: tv, g: tg, I } = HY, FORMS = []; // (FORMS: what it is made of, for js/hyart.js GEO; its legs by the numbers of the other views)
     const BODY = 1, TAIL = 2, LHF = 3, LFF = 4, LHN = 5, LFN = 6, SPN = 7, NK = 10; // groups (a neck: NK + 3i, its skull + 1, its jaw + 2)
     // ---- a tube through points [x, y, radius, z, group?] (design units), melted (mk px) into what it overlaps at the same height ----
@@ -1292,6 +1293,7 @@
       tube2([[x0 - (fore ? 1 : 2), top - (fore && near ? 5 : 3), fore && near ? 12.6 : 12.4 * s1, z - (fore && near ? 0.8 : 2.6)], [K1[0], K1[1], fore && near ? 8.6 : 8 * s1, z], [A1[0], A1[1], 5.2, z + 1], [F[0] - 0.5, F[1], 4.4, z + 1.5]], g, { mk: near ? (fore ? 6 : 4) : 2 });
       tube2([[F1[0], F1[1], 3.6, z + 1.5], [F2[0], F2[1], 3, z + 2]], g, { mk: 2 });
       for (let i = 0; i < 3; i++) { const [cx, cy] = px2(...tip(4.4 + i * 2.1, -1.4 - i * 0.2)); dot(cx, cy, (z + 6) * k, hyRamp(HPAL.claw, !near)[i === 2 ? 5 : 3], g, g); dot(cx + 1, cy + 0.4, (z + 6) * k, hyRamp(HPAL.claw, !near)[5], g, g); } }
+    if (raw) { spines(spine, Math.round(spine.length * 0.1), Math.round(spine.length * 0.84), T > 2 ? 7.5 : 6.5, (f) => (T === 1 ? 1 : T === 2 ? (f > 0.35 ? 2 : 1) : f > 0.55 ? 3 : f > 0.2 ? 2 : 1), hyRamp(T > 1 ? HPAL.horn : body0), SPN, -1); return { W, h: Hh, ax: Math.round((bx + OX) * k), ay: Math.round((gy + OY) * k), H, X, Y, U, V, G: GR, M, C }; }
     // ---- necks and heads ----
     const nS = HH.nS(S.nf), hs0 = HH.hs(S.nf), HD = [], PF = new Float32Array(NK + 24), PU = new Float32Array(NK + 24), DROP = []; // (PF: how much of a neck is new, pale skin, or (under 0) charred; PU: how far from its root that begins)
     const rootOf = (NN) => [NN.r[0] + S.fw, NN.r[1] + S.sh + S.up];
@@ -1387,6 +1389,7 @@
     return f;
   }
   const body0 = '#2a6656';
+  G.HydraSide = { body: (tier, n, raw) => drawHydra({ idle: 0 }, tier, n, null, raw), edge: (O, w, h) => hyEdge(O, w, h) };
   // the dragons' edges: a warm rim along the top, a darker foot; and one dark outline all round (one colour, so it can be told from the skin, in the gaps between the heads too)
   function hyEdge(O, w, h) { const src = O.slice(), lift = (v, k, a, b, c) => (0xff000000 | ((((v >>> 16) & 255) * (1 - k) + c * k) << 16) | ((((v >>> 8) & 255) * (1 - k) + b * k) << 8) | ((v & 255) * (1 - k) + a * k)) >>> 0;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const u = y > 0 ? src[i - w] : 0, d = y < h - 1 ? src[i + w] : 0, l = x > 0 ? src[i - 1] : 0, r = x < w - 1 ? src[i + 1] : 0;
@@ -1423,6 +1426,7 @@
     // A picture that isn't ready is painted at once, but never so often that painting takes more than about a sixth of the time: until then the last one stands (HW.cost: ms for one, on this machine)
     const get = (p, now) => { if (nk) p.nk = nk; const w8 = u._e8 && u._e8n, o = u._hyS; if (!now && o && o.f && o.p !== p) { const r = performance.now(); if (!(w8 ? G.Eight.ready('hydra_h' + n, s.tier, w8, Object.assign({ live: 1, unarmed: false }, p)) : hyHas(p, s.tier, n))) { if (r - HW.last < Math.max(24, Math.min(140, HW.cost * 6)) && o.w === (w8 || 'e')) return o.f; HW.last = r; } } const f = get1(p, now); u._hyS.f = f; return f; };
     const get1 = (p, now) => { u._hyS = { p, n, w: u._e8 ? u._e8n || 'e' : 'e', sx: u._e8 ? u._e8s || 1 : 0 }; return !now && u._e8 && !hyHas(p, s.tier, n) ? hydraLazy(p, s.tier, n) : hydraFrame(p, s.tier, n); };
+    if (u._cw) { const q = G.HydraCoil.live(u, nk); if (q) { e.hit = -1; e.sw = sw; e.mv = false; e.at = 'i'; e.i0 = now; return q.wr ? hydraWound(u, S) : get({ coil: q.coil }, 1); } } // (it winds its necks round something: js/units/hydracoil.js)
     if (u.tailWhip > 0 || (m && (m.spinOn || m.twOn || m.rollOn))) { e.hit = -1; e.sw = sw; return nk ? get({ idle: 0 }) : S.walk[0]; } // (spun round: the body turns, the pose holds)
     if (u.grab && !u.grab.carry && u.grab.ph !== 'slam' && u.grab.ph !== 'throw') { e.hit = -1; e.sw = sw; if (u.grab.air && u.grab.ph === 'lift' && u.grab.t < G.PLUCK.up0 + 0.1) return get({ hit: 3 + Math.min(2, Math.floor(u.grab.t / 0.05)) }, 1); /* (up at a flyer first, then back with it) */ return get({ grip: (now * 9 | 0) % 2 }, 1); }
     if (sw > e.sw + 0.02) { e.hit = 0; e.all = u._hyAll || 0; u._hyAll = 0; } else if (e.hit >= 0) e.hit += Math.max(0, Math.min(0.1, dt)); e.sw = sw;
@@ -1434,6 +1438,8 @@
     const j = ((Math.floor((now - e.i0) / HY.IT) % HY.NI) + HY.NI) % HY.NI; return get({ idle: j });
   }
   hydraLive.ahead = (S) => { const s = S.walk[0]._src, k = 'hydra_h' + (s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7)), L = [], N = HW.steps(); for (let i = 0; i < N; i++) L.push([k, { walk: i * 4 / N, gait: 1 }]); for (let i = 0; i < HY.NI; i++) L.push([k, { idle: i }]); for (const c of [0.35, 0.7, 1]) L.push([k, { coil: c }]); for (let i = 0; i < HY.NA; i++) L.push([k, { hit: i }]); return L; }; // (js/eight.js prewarm: its pictures from the other sides)
+  // the picture js/units/hydracoil.js has chosen (painted by js/eight/winged.js, from the side as well)
+  const hydraWound = (u, S) => { const { p, f, n, T, dir } = u._cw.pic, o = {}; u._hyS = { p, n, w: dir, sx: u._cw.sx, f: o }; for (const k of ['c', 'ax', 'h', 'face', 'hd', 'wrap', 'prey']) Object.defineProperty(o, k, { enumerable: true, get: () => f[k] }); Object.defineProperty(o, 'ay', { enumerable: true, get: () => S.walk[0].ay }); Object.defineProperty(o, '_src', { value: { key: 'hydra_h' + n, tier: T, pose: Object.assign({ tier: T }, p) }, enumerable: false, writable: true }); return o; };
   const hydraLimp = (S, u) => { const s = S.walk[0]._src, q = u && hyNecks(u); return q ? hydraFrame({ limp: true, nk: q.nk || undefined }, s.tier, q.n) : hydraFrame({ limp: true }, s.tier, s.key === 'hydra' ? HYDRA_HEADS[s.tier - 1] : +s.key.slice(7)); }; // (with its stumps, if it has any)
   const hydraLazy = (p, tier, n) => { const o = {}; let r = null; const R = () => r || (r = hydraFrame(p, tier, n)); for (const k of ['c', 'ax', 'h', 'face', 'hd', 'ragNeck']) Object.defineProperty(o, k, { enumerable: true, get: () => R()[k] }); Object.defineProperty(o, 'ay', { enumerable: true, get: () => (r || G.Art.sprite('hydra_h' + n, tier).walk[0]).ay }); // (how tall it stands, for its health bar: as in its first picture, until this one is really there)
     Object.defineProperty(o, '_src', { value: { key: 'hydra_h' + n, tier, pose: Object.assign({ tier }, p) }, enumerable: false, writable: true }); return o; };
@@ -1448,6 +1454,7 @@
       else if (s.c === 'b') c = 'b';
       if (c !== 'L') all = false; out += (i ? '.' : '') + c; });
     return { n: H.sl.length, nk: all ? null : out }; }
+  G.HydraNecks = (u) => { const q = hyNecks(u); return q && q.nk; };
   const HV = {
     start(u, n) { u._hyT = 0; u._hs = { sl: Array.from({ length: n }, () => ({ c: 'L' })), cuts: 0 }; },
     cut(api, u) { const H = u._hs; if (!H) return; const i = hyNext(H); if (i < 0) return; const s = H.sl[i], grown = s.c === 'L' || hyT(u) - s.t0 > HH.GT * 0.6; H.cuts++; if (grown && u._hy && u._hyS) { try { hyFall(api.B, u, i); } catch (e) { /* (only a picture) */ } } H.sl[i] = { c: 'r', t0: hyT(u), due: hyT(u) + 2.6 }; },
@@ -1463,7 +1470,7 @@
   const hyDead = (w, T, n, a) => { const pc = a.join(); return w === 'e' ? hydraFrame({ pc }, T, n) : G.Eight.frame('hydra_h' + n, T, 'e', { live: 1, unarmed: false, pc }); };
   function hyFall(B, u, i) { const L = u._hyS, T = u.tier > 3 ? 3 : u.spr.walk[0]._src.tier, t0 = B.time, x0 = u.x, y0 = u.y, up0 = (u.alt || 0) + (u.z || 0), sd = Math.floor(x0 * 7 + t0 * 60) + i * 31, R = (k) => hyRnd(sd, k), V = G.Eight.views[L.w] || G.Eight.views.e, N = HYN[i], LIE = 12, OUT = 2.2, BL = HH.BLOOD; let M = null, s0 = L.sx < 0 ? -1 : 1, sx = s0;
     const plan = () => { let f = null; if (!L.sx) s0 = sx = (G.Motion && u._mo ? G.Motion.faceOf(u) : u.face) < 0 ? -1 : 1; // (asked here, not while the battle is reckoned: it settles which way the unit is seen)
-      try { f = L.w === 'e' ? hydraFrame(L.p, T, L.n) : G.Eight.frame('hydra_h' + L.n, T, L.w, Object.assign({ live: 1, unarmed: false }, L.p)); } catch (e) { f = null; } const h = (f && f.hd && f.hd[i]) || [24, -20, 0, 0], side = L.w === 'e';
+      try { f = L.w === 'e' && !L.p.wr ? hydraFrame(L.p, T, L.n) : G.Eight.frame('hydra_h' + L.n, T, L.w, Object.assign({ live: 1, unarmed: false }, L.p)); } catch (e) { f = null; } const h = (f && f.hd && f.hd[i]) || [24, -20, 0, 0], side = L.w === 'e';
       const gy = Math.round(y0 + (side ? N.z * 0.28 : V.s * 9 + N.z * V.c * 0.28)), hh = Math.max(4, gy - (y0 - up0 + h[1])), v0 = 58 + 18 * R(1), t1 = (v0 + Math.sqrt(v0 * v0 + 860 * Math.max(0, hh - 6))) / 430, v1 = Math.min(66, (v0 + 430 * (t1 - v0 / 430)) * 0.27), t2 = 2 * v1 / 430, out = 26 + 16 * R(2);
       const g0 = Math.round((h[2] || 0) * 5) / 5, wide = Math.abs(V.c) < 0.1; if (wide) sx = h[0] * s0 < 0 ? -1 : 1; const yaw = side ? 0 : Math.round((V.a + (h[3] || 0) * sx * s0) * 4) / 4; // (yaw: which way it looked, on the ground. From the front or behind it falls out to its own side)
       M = { x: x0 + h[0] * s0, vx: (wide ? 0.8 : V.c) * out * sx, gy, hh, v0, t1, t2, v1, g0, yaw, th: Math.PI * 2 + 0.05, neck: [x0 + h[0] * s0 * 0.6, gy - hh * 0.9] }; M.water = !!(B.T && B.T.isWater && B.T.isWater(M.x + M.vx * (t1 + t2 * 0.45), gy));
@@ -1685,7 +1692,7 @@
     hydra: { name: 'Hydra', race: 'Dragonkind', cls: 'brawler', rarity: 'epic', count: 1, hp: 210, atk: 12, armor: 22,
       range: 18, speed: 24, aspd: 1.25, cost: 5, sprite: 'hydra', weapon: 'bite', swats: 0.9, grabCd: 3, /* (what flies it snatches with a mouth, and bites at in between, its necks are long enough: it never stops to throw boulders. User, 25 Dec) */ heavy: true, rad: [15, 16, 17.5], foot: [6, 'claw'], passive: 'hydra',
       resist: { poison: 0.5 }, biomes: ['styx', 'forest', 'grotto'],
-      ability: { id: 'hydra_frenzy', mana: 60, name: 'Many Maws', desc: 'Every head lunges at once. Heads (3/4/5) bite with each attack; a severed head grows back as two and heals it, unless burned, acid-seared or killed fast.',
+      ability: { id: 'hydra_frenzy', mana: 60, name: 'Many Maws', desc: 'Every head lunges at once. Heads (3/4/5) bite with each attack, or coil round larger prey and crush it; a severed head grows back as two and heals it, unless burned, acid-seared or killed fast.',
         up: ['T2: Venomous bites poison every victim.', 'T3: Instantly regrows a head and heals 12%.'] } },
   };
   for (const col in CHROMA) {
@@ -1869,6 +1876,7 @@
       }
       if (!seared && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * 0.006 * dt);
     },
+    onAct: (api, u, dt) => G.HydraCoil.think(api, u, dt), // (instead of a bite it may wind its necks round a larger one)
     onHit(api, u, t) { // the other heads bite too, spreading over enemies in reach
       const extra = (u._heads || 1) - 1; if (extra <= 0) return;
       const foes = api.enemies(u).filter((v) => !api.flying(v) && api.dist(u, v) < u.range + u.rad + v.rad + 16);

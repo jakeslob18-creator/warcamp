@@ -975,7 +975,6 @@ Object.assign(G.SPRITE_PAD, {
   berserker: [[0, 0, 0, 3], [0, 0, 1, 5], [0, 0, 5, 8]],
   black_orc: [null, null, [0, 0, 0, 4]],
   cel_beholder: [null, [0, 0, 0, 5], null],
-  cel_broodwyrm: [[0, 0, 6, 0], [0, 0, 7, 0], [0, 0, 7, 0]],
   cel_deva: [null, null, [0, 0, 0, 4]],
   cel_lightwarden: [null, [0, 0, 0, 2], [0, 0, 0, 5]],
   cel_mouther: [null, null, [0, 0, 0, 2]],

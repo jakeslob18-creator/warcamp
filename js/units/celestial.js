@@ -1,5 +1,5 @@
 // ===== WARCAMP — celestial & aberration family: Angels (Deva, Planetar, Solar), the Phoenix,
-// and the Aberrations (Gibbering Mouther, Brain Crawler, Watcher → Gazer → Evil Eye, Psionic Horror, Brood Wyrm).
+// and the Aberrations (Gibbering Mouther, Skull Hermits, Gibbet Squid → Gallows Squid → Hanging Judge, Mindspinner, Brood Wyrm).
 // Unit data, sprite generators and ability / passive code. See CONTRACT.md.
 (() => {
   const A = G.Art, sh = A.shade; let K = G.SCALE; // (let: shrunk() draws a big one at a smaller scale)
@@ -711,7 +711,7 @@
   // =====================================================================
   //  ABERRATIONS
   // =====================================================================
-  // The Evil Eye line: one card, three creatures (Watcher → Gazer → Evil Eye)
+  // The Gallows Squid line (id beholder). It is painted by js/eight/gallowsquid.js and js/watcher.js; this old rig only says how high it stands (measure())
   function beholder(pose, tier) {
     const T = tier, ph = pose.walk || 0, sw = Math.sin(ph * Math.PI / 2), atk = pose.atk || 0;
     const R = [7.5, 10, 13.5][T - 1], W = R * 4.6 + 8, H = R * 3.9 + 8, [c, g, P] = cv(W, H);
@@ -719,7 +719,6 @@
     const hide = T === 1 ? '#c8703a' : T === 2 ? '#7a5a8c' : '#8c4a5e', iris = T === 1 ? '#3aa0ff' : T === 2 ? '#ffb43a' : '#ff3a3a';
     // feeding tentacles (gazer)
     A.part(g, 'flat', { t: 1 }); if (T === 2) for (let i = 0; i < 4; i++) { const x0 = cx - R * 0.5 + i * R * 0.33; for (let s2 = 0; s2 < 6; s2++) P.e(x0 + Math.sin(s2 * 0.8 + ph + i) * 1.2, cy + R * 0.7 + s2 * 1.6, 1.1 - s2 * 0.12, 1.1, sh(hide, -0.15)); }
-    // (its eyestalks: js/watcher.js, over the bare body)
     // body sphere with 4-tone shading and chitin plates
     A.part(g, 'body', { zs: 1 }); P.e(cx, cy, R, R, sh(hide, -0.35)); P.e(cx - R * 0.08, cy - R * 0.1, R * 0.9, R * 0.88, hide); P.e(cx - R * 0.28, cy - R * 0.32, R * 0.55, R * 0.48, sh(hide, 0.14)); P.e(cx - R * 0.45, cy - R * 0.5, R * 0.22, R * 0.18, sh(hide, 0.32));
     if (T === 3) for (let i = 0; i < 5; i++) { const a = -2.6 + i * 0.5; P.l(cx + Math.cos(a) * R * 0.55, cy + Math.sin(a) * R * 0.55, cx + Math.cos(a) * R * 0.95, cy + Math.sin(a) * R * 0.95, 0.8, sh(hide, -0.4)); }
@@ -736,8 +735,8 @@
     P.p([[ex - er * 1.25, ey - er * 0.4], [ex + er * 1.25, ey - er * 0.6], [ex + er * 1.2, ey - er * 1.05], [ex - er * 1.2, ey - er * 1.0]], sh(hide, -0.05)); // brow lid
     A.finish(c, { seed: 300 + T * 11 + ph + atk * 7, noise: 0.1, outline: '#1a0a10' });
     glow(c, ex + er * 0.3, ey, er * (atk ? 2.6 : 1.6), T === 3 ? '#ff5a5a' : iris, atk ? 0.45 : 0.25);
-    const f = { c, ax: cx * K, ay: fy * K, h: (fy - cy + R * 1.9) * K, face: { x: ex * K, y: ey * K, r: er * 1.6 * K } }, geo = G.StalkEyes.geo(0, (cy - fy) * K, R * K, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 1, 0);
-    return G.StalkEyes.dress(f, T, geo, ph, atk === 2 ? 0.6 : 0);
+    const f = { c, ax: cx * K, ay: fy * K, h: (fy - cy + R * 1.9) * K, face: { x: ex * K, y: ey * K, r: er * 1.6 * K } };
+    return f;
   }
 
   // Mind flayer: tall robed humanoid, octopoid head with blank white eyes and four face-tentacles over the chest.
@@ -879,59 +878,16 @@
     return { c, ax: cx * K, ay: fy * K, h: (17.5 * k * squash + 2) * K, face: { x: (cx + 2 * k) * K, y: (fy - 9 * k) * K, r: 8 * k * K } };
   }
 
-  // Brood Wyrm: a huge pale, eyeless worm. It humps along the ground in slow waves, rears its front up like a cobra, coils
-  // back before a strike and lunges with its lamprey maw ringed by writhing feelers. Acid drips from the maw.
-  function broodwyrm(pose, tier) {
-    const T = tier, ph = pose.walk || 0, atk = pose.atk || 0, k = [1, 1.13, 1.26][T - 1];
-    const W = 78 * k, H = 44 * k, [c, g, P] = cv(W, H), R = A.rng(733 + T);
-    const fy = H - 2, step = ph * Math.PI / 2;
-    const skin = T === 3 ? '#8a7aa0' : T === 2 ? '#9a8aa6' : '#a898ae', dark = sh(skin, -0.34), belly = sh(skin, 0.26), ring = sh(skin, -0.22), pore = '#a6f02a';
-    const rad = (s) => (s < 0.18 ? 1.2 + s / 0.18 * 2.6 : s < 0.7 ? 3.8 + Math.sin((s - 0.18) / 0.52 * Math.PI) * 0.9 : 3.8 - (s - 0.7) / 0.3 * 0.6) * k; // tail → body → neck
-    // the spine: a ground section that humps in travelling waves, then a neck that rears up to the head
-    const coil = atk === 1, strike = atk === 2;
-    const gx0 = (coil ? 14 : 4) * k, gx1 = (coil ? 40 : strike ? 44 : 42) * k, pts = [];
-    for (let i = 0; i <= 34; i++) { const s = i / 34, x = gx0 + (gx1 - gx0) * s, wave = Math.sin(s * (coil ? 15 : 9) - step * 2 - (coil ? 1 : 0)), hump = Math.max(0, wave) * (coil ? 6 : 3.2) * k * Math.sin(s * Math.PI);
-      pts.push([x, fy - rad(s * 0.7) - hump, s * 0.7]); }
-    const nb = pts[pts.length - 1], hd = strike ? [68 * k, fy - 13 * k] : coil ? [50 * k, fy - 30 * k] : [60 * k, fy - 24 * k + Math.sin(step) * 1.2 * k];
-    const c1 = strike ? [nb[0] + 12 * k, nb[1] - 10 * k] : coil ? [nb[0] + 12 * k, nb[1] - 4 * k] : [nb[0] + 10 * k, nb[1] - 2 * k];
-    const c2 = strike ? [hd[0] - 8 * k, hd[1] - 2 * k] : coil ? [nb[0] + 16 * k, hd[1] + 6 * k] : [hd[0] - 4 * k, hd[1] + 9 * k];
-    for (let i = 1; i <= 16; i++) { const t = i / 16, u2 = 1 - t; pts.push([u2 * u2 * u2 * nb[0] + 3 * u2 * u2 * t * c1[0] + 3 * u2 * t * t * c2[0] + t * t * t * hd[0], u2 * u2 * u2 * nb[1] + 3 * u2 * u2 * t * c1[1] + 3 * u2 * t * t * c2[1] + t * t * t * hd[1], 0.7 + t * 0.3]); }
-    // the whole worm is one smooth body, tail to snout (flesh(), js/units/dragons.js): pale belly, soft rings, no line at the neck
-    const [hx, hy] = hd, ang = strike ? 0.35 : coil ? -0.25 : 0.1, hr = 5.8 * k, hq = (a, b) => [hx + a * Math.cos(ang) - b * Math.sin(ang), hy + a * Math.sin(ang) + b * Math.cos(ang)];
-    const F = G.DRAGON_ART.flesh(g, new Set(), K), trunk = F.tube('t', pts.map(([x, y, s]) => [x, y, rad(s) * 1.04]), { raw: true }), skull = F.tube('h', [[...hq(-1.6 * k, 0), hr * 0.8], [...hq(0.4 * k, 0), hr * 0.86], [...hq(1.8 * k, 0.1 * k), hr * 0.76]], { k: 4 * k });
-    F.build().light({ col: skin, belly: sh(belly, -0.1), vb: () => 0.4, seam: 3.1 * k, cut: 0.8, rings: () => 1.35, tex: 0.7, step: 3.6, relief: 0.85, th: [-0.1, 0.24, 0.52, 0.84], at: [0, fy] });
-    A.part(g, 'spine', { t: 1.2 }); if (T >= 2) for (let i = 6; i < pts.length - 6; i += 3) { const [x, y, s] = pts[i]; P.p([[x - 1.2 * k, y - rad(s) + 0.4], [x, y - rad(s) - (T === 3 ? 2.2 : 1.4) * k], [x + 1.2 * k, y - rad(s) + 0.4]], T === 3 ? '#d8c8b0' : '#c8b8a4'); } // bony ridge plates
-    A.part(g, 'body', { zs: 1 }); F.stamp((i) => { const j = F.idx(trunk, i); return F.D[i] < 0 && j >= 0 && trunk.sd[j] < 3 * K; });
-    A.part(g, 'body', { zs: 1 }); const porePts = []; if (T === 3) for (let i = 4; i < pts.length - 4; i += 4) porePts.push([pts[i][0], pts[i][1] + rad(pts[i][2]) * 0.1]);
-    for (const [x, y] of porePts) P.e(x, y, 0.8 * k, 0.6 * k, '#3a5a10');
-    // the head: a blunt eyeless snout, a round toothed maw at the front ringed by feelers
-    const gape = strike ? 1 : coil ? 0.2 : 0.35 + Math.abs(Math.sin(step)) * 0.15;
-    A.part(g, 'head'); F.stamp((i) => { const j = F.idx(skull, i); return F.D[i] < 0 && j >= 0 && skull.sd[j] < 1.5; }, 3); g.save(); g.translate(hx, hy); g.rotate(ang);
-    for (let i = 0; i < 3; i++) P.l((-2.6 + i * 1.6) * k, -hr * 0.78, (-2.2 + i * 1.6) * k, -hr * 0.2, 0.55, ring); // crown wrinkles
-    const mx = hr * 0.78, mr = (1.6 + gape * 1.6) * k;
-    A.part(g, 'eye1'); P.e(mx, 0.3 * k, mr + 0.7, mr + 0.7, dark); P.e(mx, 0.3 * k, mr, mr, '#2a0610'); P.e(mx + 0.3, 0.3 * k, mr * 0.55, mr * 0.55, '#7a1a2a');
-    for (let t = 0; t < 8; t++) { const a = t / 8 * Math.PI * 2; P.l(mx + Math.cos(a) * mr, 0.3 * k + Math.sin(a) * mr, mx + Math.cos(a) * mr * 0.62, 0.3 * k + Math.sin(a) * mr * 0.62, 0.6, '#f0e8d4'); } // a ring of teeth
-    for (let f = 0; f < 5; f++) { // feelers round the maw
-      const a0 = -1.3 + f * 0.65; let x = mx + Math.cos(a0) * (mr + 0.6), y = 0.3 * k + Math.sin(a0) * (mr + 0.6), a = a0 * 0.6;
-      for (let s2 = 0; s2 < 4; s2++) { a += Math.sin(step * 1.3 + f * 1.7 + s2) * 0.35 + (strike ? -0.05 : 0.12); const nx = x + Math.cos(a) * 1.5 * k, ny = y + Math.sin(a) * 1.5 * k; P.l(x, y, nx, ny, (1.0 - s2 * 0.18) * k, f % 2 ? sh(skin, -0.12) : sh(skin, 0.05)); x = nx; y = ny; } }
-    if (gape > 0.5) { P.l(mx, mr, mx + 0.4, mr + 2.4 * k, 0.8, pore); P.px(mx + 0.4, mr + 3 * k, '#d8ff7a'); } // acid drool
-    g.restore();
-    A.finish(c, { seed: 760 + ph + T * 5 + atk, noise: 0.1, outline: '#1a1020' });
-    if (T === 3) for (const [x, y] of porePts) glow(c, x, y, 1.6 * k, pore, 0.35);
-    if (strike) glow(c, hx + Math.cos(ang) * hr * 0.78, hy + Math.sin(ang) * hr * 0.78, 3 * k, '#c8ff5a', 0.3);
-    return { c, ax: 36 * k * K, ay: fy * K, h: (fy - (hy - hr)) * K, face: { x: hx * K, y: hy * K, r: hr * 1.3 * K } };
-  }
-
   A.register('cel_deva', (p, t) => angel('deva', p, t), { fly: true });
   A.register('cel_planetar', (p, t) => angel('planetar', p, t), { fly: true });
   A.register('cel_solar', (p) => shrunk('cel_solar', 3, () => solar(p)), { fly: true, shoot: true }); // its own hand-shaded art (solar() above)
   A.register('cel_lightwarden', (p, t) => lightwarden(p, t), { fly: true, shoot: true, atkVars: ['heal'] }); // the rare healer: staff raised (pose.atkVar 'heal'), holy blasts (shoot)
   A.register('cel_phoenix', (p, t) => shrunk('cel_phoenix', t, () => phoenix(p, t)), { fly: true });
-  A.register('cel_beholder', beholder);
+  A.register('cel_beholder', beholder, { portrait: (T) => { const f = G.Eight.frame('cel_beholder', T, 'se', { idle: 1, ii: 0, in: 24, card: 1 }); return f && Object.assign({}, f, { face: Object.assign({}, f.face) }); } }); // (its card: turned toward you, the great eye over the mouth)
   A.register('cel_mindflayer', mindflayer);
   A.register('cel_devourer', devourer);
   A.register('cel_mouther', mouther);
-  A.register('cel_broodwyrm', (p, t) => shrunk('cel_broodwyrm', t, () => broodwyrm(p, t)));
+  // (the Brood Wyrm: js/eight/broodwyrm.js)
 
   // =====================================================================
   //  UNIT DATA
@@ -940,21 +896,22 @@
     gibbering_mouther: { name: 'Gibbering Mouther', race: 'Aberrations', cls: 'tank', rarity: 'uncommon', count: 1, hp: 47, atk: 4.6, armor: 10,
       range: 12, speed: 18, aspd: 1.2, cost: 2, sprite: 'cel_mouther', weapon: 'bite', tierMul: [1, 1.5, 2.15], rad: [9, 10, 11], poise: 14, biomes: ['caves', 'styx'],
       ability: { id: 'gibber', mana: 50, name: 'Gibbering', desc: 'Babbles madness: nearby enemies are stunned briefly.', up: ['T2: Longer stun and a wider babble.', 'T3: Also spits acid that poisons everyone it babbles at.'] } },
-    intellect_devourer: { name: 'Brain Crawlers', race: 'Aberrations', cls: 'assassin', rarity: 'common', count: 3, hp: 12, atk: 3.2, armor: 10,
+    intellect_devourer: { name: 'Skull Hermits', tierNames: ['Skull Hermits', 'Horned Hermits', 'Crowned Hermits'], race: 'Aberrations', cls: 'assassin', rarity: 'common', count: 3, hp: 12, atk: 3.2, armor: 10,
       range: 10, speed: 44, aspd: 0.8, cost: 1, sprite: 'cel_devourer', weapon: 'bite', tierMul: [1, 1.42, 2.0], biomes: ['caves'],
-      ability: { id: 'devour_mind', mana: 50, name: 'Devour Mind', desc: 'Leaps onto the enemy with the most mana, mauls it and drains all its mana.', up: ['T2: Also stuns the victim for 1s.', 'T3: Heals on the bite; a victim it kills becomes a new Brain Crawler.'] } },
-    beholder: { name: 'Evil Eye', tierNames: ['Watcher', 'Gazer', 'Evil Eye'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 72, atk: 10, armor: 15,
+      ability: { id: 'devour_mind', mana: 50, name: 'Penny for Your Thoughts', desc: 'Tucks in and flies skull first at the enemy with the most mana, lands on its head and sips up all its mana.', up: ['T2: The skull hits so hard that the victim is stunned for 1s.', 'T3: The sip heals it for 30% of its health. If the hit kills, one more Skull Hermit crawls out.'] } },
+    beholder: { name: 'Gallows Squid', tierNames: ['Gibbet Squid', 'Gallows Squid', 'Hanging Judge'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 72, atk: 10, armor: 15,
       range: 115, speed: 18, aspd: 1.35, cost: 4, sprite: 'cel_beholder', ranged: true, proj: 'arcane', projColor: '#b8ff8a', hover: true, poise: 22, tierMul: [1, 1.75, 3.1], rad: [8, 10, 13], passive: 'beholder', biomes: ['caves', 'grotto'],
-      ability: { id: 'eye_rays', mana: 60, name: 'Eye Rays', desc: 'Fires eye rays at several enemies: disintegrate, frost, sleep or poison. Its central eye drains enemy mana in a cone.', up: ['T2 (Gazer): 3 rays, adds Charm, stronger mana drain.', 'T3 (Evil Eye): 5 rays, deadlier disintegration, its antimagic cone also slows spellcasting.'] } },
+      ability: { id: 'eye_rays', mana: 76, name: 'Eye Rays', desc: 'Fires eye rays at several enemies: withering, frost, sleep or poison. Its great eye drains enemy mana in a cone.', up: ['T2 (Gallows Squid): 3 rays, adds Charm, stronger mana drain.', 'T3 (Hanging Judge): 4 rays, deadlier withering, its draining cone also slows spellcasting.'] } },
     brood_wyrm: { name: 'Brood Wyrm', race: 'Aberrations', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 19, armor: 20,
       range: 20, speed: 26, aspd: 1.4, cost: 5, sprite: 'cel_broodwyrm', weapon: 'bite', tierMul: [1, 1.4, 1.82], body: 'serpent', rad: [12, 13, 15], poise: 40, resist: { acid: 1 }, passive: 'broodwyrm', biomes: ['caves', 'grotto'],
-      ability: { id: 'wyrm_acid', mana: 55, name: 'Acid Spew', desc: 'Rears back and spews a cone of acid. Everything caught is seared by acid: it burns over time and slows them. It slithers in humps and coils back before every strike.', up: ['T2: A longer, wider spew.', 'T3: The spew leaves pools of acid that keep burning anything standing in them.'] } },
-    mind_flayer: { name: 'Psionic Horror', race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 82, atk: 12, armor: 10,
+keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not slow; sweep: mobbed by small ones its head scythes across those before it)
+      ability: { id: 'wyrm_acid', mana: 55, name: 'Acid Spew', desc: 'Spews a cone of acid that burns for 4s and eats away 10 armor for 5s.', up: ['T2: A longer, wider cone. Eats away 15 armor.', 'T3: Eats away 20 armor, and leaves pools of acid for 5s that burn and eat the armor of anyone standing in them.'] } },
+    mind_flayer: { name: 'Mindspinner', tierNames: ['Mindspinner', 'Stringmaster', 'Grand Stringmaster'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 82, atk: 12, armor: 10,
       range: 95, speed: 26, aspd: 1.4, cost: 4, sprite: 'cel_mindflayer', ranged: true, kite: true, proj: 'arcane', projColor: '#c070ff', passive: 'mindflayer', biomes: ['caves'],
-      ability: { id: 'mind_blast', mana: 55, name: 'Mind Quake', desc: 'Psionic cone that damages and stuns. Grapples and extracts the brain of a nearly dead enemy, healing itself.', up: ['T2: Every other cast takes over the strongest enemy for 5s.', 'T3: Longer stuns, 8s domination, and brains are extracted below 35% health.'] } },
+      ability: { id: 'mind_blast', mana: 55, name: 'Pulled Strings', desc: 'Throws out a fan of threads: whoever it catches is hurt, loses half its mana and hangs stunned for 1.2s. An enemy close by with less than 25% health has its own strings cut: it drops dead, and its light heals the Mindspinner for 30% of its health.', up: ['T2: Every other cast ties threads to the strongest enemy, which fights for you for 4s.', 'T3: Longer stuns (1.5s) and longer threads, the strongest enemy dances for 5s, and strings are cut below 35% health.'] } },
     deva: { name: 'Deva', race: 'Angels', cls: 'support', rarity: 'epic', count: 1, hp: 130, atk: 13, armor: 25,
       range: 14, speed: 32, aspd: 1.1, cost: 4, sprite: 'cel_deva', weapon: 'club', fly: true, hover: true, poise: 26, passive: 'angel',
-      ability: { id: 'radiant_mend', mana: 55, name: 'Radiant Mend', desc: 'Heals the most wounded ally for 40% of its health (itself for 20%) and smites a nearby foe with radiant light.', up: ['T2: Heals the two most wounded allies.', 'T3: Heals every ally nearby for 30% and burns away their ailments.'] } },
+      ability: { id: 'radiant_mend', mana: 55, name: 'Radiant Mend', desc: 'Heals the most wounded ally for 34% of its health (itself for half as much) and smites a nearby foe with radiant light.', up: ['T2: Heals the two most wounded allies for 30%.', 'T3: Heals every ally nearby for 22% and burns away their ailments.'] } },
     planetar: { name: 'Planetar', race: 'Angels', cls: 'brawler', rarity: 'legendary', count: 1, hp: 360, atk: 33, armor: 35,
       range: 18, speed: 28, aspd: 1.3, cost: 6, sprite: 'cel_planetar', weapon: 'sword', fly: true, hover: true, poise: 70, rad: 10, passive: 'angel', sweep: 'slash', sweepAs: { min: 2, dmg: 0.75, slow: 1.15, any: true }, // (two foes before it, of any size: the greatsword goes through both, js/battle.js sweepTry)
       ability: { id: 'radiant_smite', mana: 60, name: 'Radiant Smite', desc: 'Calls a pillar of holy light onto its target, blasting enemies around it and healing nearby allies a little. Its greatsword cuts through all foes before it when there are two or more.', up: ['T2: The smite also stuns for 1s.', 'T3: Smites three targets at once and heals more.'] } },
@@ -967,7 +924,7 @@
       range: 105, speed: 32, aspd: 1.3, cost: 3, sprite: 'cel_lightwarden', ranged: true, proj: 'radiant', projColor: '#fff2a0', fly: true, hover: true, poise: 18, passive: 'lightwarden',
       tierMul: [1, 1.5, 1.72], // its mending scales with attack and Sanctuary scales by tier on its own (rare round robin: T1 53%, T3 51%)
       // heals first: its basic action mends the most wounded ally (PAS.lightwarden.onAct); it shoots holy blasts only when no one needs healing
-      ability: { id: 'lw_sanctuary', mana: 75, name: 'Sanctuary', desc: 'Heals before it fights: flies to the most wounded ally and mends it with lantern light, and shoots holy blasts only when no one is hurt. Sanctuary: a pillar of light that heals every nearby ally for 16% of their health.', up: ['T2: Heals 20% in a wider circle and blesses them with +12 armor for 4s.', 'T3: Heals 22%, cleanses burn, poison, frost and acid, and the blessing grows to +20 armor.'] } },
+      ability: { id: 'lw_sanctuary', mana: 75, name: 'Sanctuary', desc: 'Heals before it fights: flies to the most wounded ally and mends it with lantern light, and shoots holy blasts only when no one is hurt. Sanctuary: a pillar of light that heals every nearby ally for 11% of their health.', up: ['T2: Heals 12% in a wider circle and blesses them with +10 armor for 4s.', 'T3: Heals 13%, cleanses burn, poison, frost and acid, and the blessing grows to +16 armor.'] } },
     phoenix: { name: 'Phoenix', race: 'Humans', cls: 'mage', rarity: 'legendary', count: 1, hp: 280, atk: 30, armor: 20,
       range: 95, speed: 36, aspd: 1.2, cost: 6, sprite: 'cel_phoenix', ranged: true, kite: true, proj: 'firebolt', fly: true, hover: true, poise: 60, rad: 12,
       dmgType: 'fire', resist: { fire: 1 }, revive: [0.75, 0.25], passive: 'phoenix',
@@ -1002,65 +959,76 @@
     api.FX.ring(u.x, u.y, r, '#d880a0'); api.text(u.x, u.y - 22, '!?#@', '#ff9ad8', 0.9); api.S.play('roar');
     for (const v of api.enemies(u)) if (api.dist(u, v) < r + v.rad && !api.flying(v)) { C.stun(api, v, d); if (tier >= 3) C.status(api, v, 'poison', 4, C.ap(u) * 0.3, u); }
   };
-  // --- Brood Wyrm: Acid Spew (a cone from the maw), T3 leaves burning pools ---
+  // --- Brood Wyrm: Acid Spew. A swelling of acid climbs its throat, it rears, throws its head forward and pours it out over the ground before it, from one side to the other (painted in
+  // js/eight/broodwyrm.js, p.aoe 'spew'; the acid itself: G.BroodWyrm.spew there). Whoever it runs over is burnt, and it eats their armor. It never slows them (def.keenAcid: js/battle.js applyStatus) ---
+  // T: seconds from the first swelling to the end; it pours between the shares a and b of that; sweep: how far to either side its head turns, wide: half the width of the gush itself (radians); far: how far it runs, by tier;
+  // run, roll: seconds from the maw to the ground, and out to its end; yk: how much a step up or down the field counts (as js/motion.js turns it); per: of its attack, every `tick` seconds in the acid while it pours;
+  // burn: [seconds, of its attack a second]; melt: armor eaten, for `hold` seconds; pool: what Tier 3 leaves lying [seconds, of its attack every half second to whoever stands in it, however many of them]
+  const WA = (G.BROODWYRM = { T: 1.8, a: 0.29, b: 0.85, sweep: [0.24, 0.28, 0.32], wide: [0.34, 0.38, 0.42], far: [106, 128, 150], run: 0.28, roll: 0.3, yk: 1.5, tick: 0.15, per: [0.6, 0.45, 0.37], burn: [4, 0.06], melt: [10, 15, 20], hold: 5, pool: [5, 0.06] });
+  const waSee = (v) => v && v.alive && !v.gone && !v.held && !v.swallowed && !(v.invis > 0), waAt = (u, v) => [(v.x - u.x), (v.y - u.y) * WA.yk], waWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  // it eats armor: one hold on each victim, renewed and never piled up, by however many Wyrms; never more than there is -> how much
+  const waMelt = (api, v, amt, t) => { if (api.resist(v, 'acid') >= 1) return 0; const L = v.buffs, o = L.find((b) => b.src === 'wyrm_acid' && b.k === 'armor'); let have = v.armor; for (const b of L) if (b.k === 'armor' && b !== o) have += b.v; amt = Math.min(amt, Math.max(0, have)); if (amt < 0.5) return 0; if (o) { o.v = Math.min(o.v, -amt); o.t = Math.max(o.t, t); } else L.push({ k: 'armor', v: -amt, t, src: 'wyrm_acid' }); return amt; };
+  // where it does the most: at one of them, with as many of the others as can be -> the way, or null: nobody it could reach
+  const waAim = (api, u, i, t) => { const far = WA.far[i], half = WA.sweep[i] + WA.wide[i], all = api.enemies(u).filter((v) => waSee(v) && !(api.flying(v) && (v.alt || 0) > 30)); let dir = null, best = 0; for (const v of all) { const [dx, dy] = waAt(u, v), l = Math.hypot(dx, dy) - v.rad; if (l > far) continue; const a = Math.atan2(dy, dx); let w = (v === t ? 0.6 : 0) - Math.max(0, l / far - 0.6); for (const o of all) { const [ex, ey] = waAt(u, o), d = Math.hypot(ex, ey); if (d < far + o.rad && Math.abs(waWrap(Math.atan2(ey, ex) - a)) < half) w += 1; } if (w > best) { best = w; dir = a; } } return dir; };
   ABI.wyrm_acid = (api, u, t, tier) => {
-    const tg = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tg) return;
-    const len = [95, 120, 145][tier - 1], half = [0.42, 0.5, 0.58][tier - 1], per = [0.2, 0.22, 0.24][tier - 1], dur = 1.5;
-    const hit = new Map(); let tick = 0; api.S.play('roar'); api.text(u.x, u.y - (u.spr.h || 30) - 6, 'Acid Spew', '#c8ff5a', 0.9);
-    api.channel(u, dur, (api, u, dt, el) => {
-      const v0 = tg.alive ? tg : api.nearest(u, api.enemies(u)); if (!v0) return;
-      u.face = Math.sign(v0.x - u.x) || u.face; u.swing = 0.2;
-      const mx = u.x + u.face * u.rad * 1.3, mz = (u.spr.h || 30) * 0.55, dir = Math.atan2(v0.y - u.y, v0.x - mx) + Math.sin(el * 5) * half * 0.35;
-      for (let i = 0; i < 3 && api.B.parts.length < 1400; i++) { const a = dir + (Math.random() - 0.5) * half * 1.8, sp = 120 + Math.random() * 50, life = len / sp;
-        api.B.parts.push({ k: 'p', x: mx, y: u.y, z: mz, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: -mz / life * 0.9, life, c: ['#e8ff6a', '#a6f02a', '#6ab81a'][(Math.random() * 3) | 0], s: 1 + Math.random() * 1.5, g: 0, fade: 1 }); }
-      tick -= dt; if (tick > 0) return; tick = 0.15;
-      for (const v of api.enemies(u)) if (C.inCone({ x: mx, y: u.y, face: u.face }, v, len, half, dir) && !(api.flying(v) && (v.alt || 0) > 30)) {
-        api.damage(u, v, C.ap(u) * per, { type: 'acid', pierce: true });
-        const last = hit.get(v) || -9; if (v.alive && el - last >= 0.45) { hit.set(v, el); C.status(api, v, 'acid', 4, C.ap(u) * 0.06, u); } }
-      if (tier >= 3 && !u._spewPool && el > dur * 0.6) { u._spewPool = true; // pools along the cone
-        for (const s2 of [0.45, 0.75, 1.0]) (u._pools || (u._pools = [])).push({ x: mx + Math.cos(dir) * len * s2 * 0.85, y: u.y + Math.sin(dir) * len * s2 * 0.6, r: 14 + s2 * 6, t: 5, tick: 0 }); }
+    const B = api.B, i = tier - 1, far = WA.far[i], half = WA.sweep[i] + WA.wide[i], d0 = waAim(api, u, i, t); if (d0 == null) { u.mana = u.manaMax * 0.85; return; } // (it waits a moment)
+    const seen = new Set(), said = new Set(), P = (u._spew = { T: WA.T, el: 0, dir: d0, sg: 1, tier, far, on: 0, t0: 0, seg: [], wet: new Map() }); // (sg: drawn mirrored its head goes from the other side across; seg: when it was pouring, [from, to] by the battle's clock)
+    const face = (d) => { P.dir = d; P.sg = Math.cos(d) < -0.1 ? -1 : 1; u._look = { x: u.x + Math.cos(d) * 60, y: u.y + Math.sin(d) * 60 / WA.yk }; api.faceTo(u, u.x + (Math.abs(Math.cos(d)) < 0.1 ? u.face : Math.cos(d)) * 30); if (u._ao) u._ao = Object.assign({}, u._ao); }; // (a new _ao: js/motion.js holds the way it faced as that began)
+    P.yaw = (el) => (-1 + 2 * Math.max(0, Math.min(1, (el / WA.T - WA.a) / (WA.b - WA.a)))) * WA.sweep[i] * P.sg;
+    u.pend = null; api.aoe(u, 'spew', WA.T + 0.2, 0.05); face(d0); api.S.play('hiss', { pitch: -7, vol: 0.5 });
+    P.end = () => { if (u._spew !== P) return; u._spew = null; u._look = null; P.on = 2; if (u.aoe === 'spew' && !(u.status && u.status.frozen > 0)) { u.aoe = null; u.swing = 0; } }; let tick = 0, tick2 = 0, turn = 0.1;
+    api.channel(u, WA.T, (api, u, dt, el) => { P.el = el; const q = el / WA.T; if (q < WA.a) { if (q < WA.a - 0.05 && (turn -= dt) <= 0) { turn = 0.1; const d = waAim(api, u, i, u.tgt); if (d != null && Math.abs(waWrap(d - P.dir)) > 0.08) face(d); } return; } // (while it gathers itself it still follows them)
+      if (q > WA.b) { P.on = 2; if (q >= 0.985) P.end(); return; }
+      if (!P.on) { P.on = 1; P.t0 = B.time; if (G.BroodWyrm && G.BroodWyrm.spew) G.BroodWyrm.spew(api, u, P); api.S.play('splat', { pitch: -5 }); api.S.play('whoosh', { pitch: -4 }); } const s = P.seg[P.seg.length - 1]; if (s && B.time - s[1] < 0.06) s[1] = B.time; else P.seg.push([B.time, B.time]);
+      if ((tick2 -= dt) <= 0) { tick2 = 0.32; api.S.play('sizzle'); } if ((tick -= dt) > 0) return; tick = WA.tick;
+      const out = far * Math.min(1, (el - WA.a * WA.T) / (WA.run + WA.roll)), to = P.yaw(el) * P.sg + WA.wide[i]; // (it has to get there first; where it has been the acid still runs over the ground)
+      for (const v of api.enemies(u)) { if (!waSee(v) || (api.flying(v) && (v.alt || 0) > 30)) continue; const [dx, dy] = waAt(u, v), d = Math.hypot(dx, dy) - v.rad, b = waWrap(Math.atan2(dy, dx) - P.dir) * P.sg, m = d < u.rad + 10 ? 0.8 : Math.atan2(v.rad * 0.8, Math.max(10, d)); if (d > out || b > to + m || b < -half - m) continue;
+        api.damage(u, v, C.ap(u) * WA.per[i], { type: 'acid', pierce: true, again: seen.has(v) }); P.wet.set(v, B.time); const first = !seen.has(v); seen.add(v); if (!v.alive) continue;
+        C.status(api, v, 'acid', WA.burn[0], C.ap(u) * WA.burn[1], u); const got = waMelt(api, v, WA.melt[i], WA.hold), id = (v.card && v.card.uid) || v; if (first && got && !said.has(id)) { said.add(id); api.text(v.x, v.y - (v.alt || 0) - (v.z || 0) - v.spr.h - 12, '-' + Math.round(got) + ' ARMOR', '#d8ff5a', 0.9); } } // (once for a squad)
+      if (tier >= 3 && !P.pooled && q > 0.7) { P.pooled = 1; const L = u._pools || (u._pools = []); for (const s2 of [0.38, 0.64, 0.88]) { const pl = { x: u.x + Math.cos(P.dir) * far * s2, y: u.y + Math.sin(P.dir) * far * s2 / WA.yk, r: 14 + s2 * 6, t: WA.pool[0] }; L.push(pl); if (G.BroodWyrm && G.BroodWyrm.pool) G.BroodWyrm.pool(api, pl.x, pl.y, pl.r, pl.t); } }
     });
-    u._spewPool = false;
+    if (u.channel) { u.channel.foot = true; u.channel.aoe = 'spew'; P.ch = u.channel; }
   };
   PAS.broodwyrm = {
-    onStart(api, u) { u.big = (u.tier || 1) >= 2; u.heavy = true; },
+    onStart(api, u) { u.big = (u.tier || 1) >= 2; u.heavy = true; u.grabCD = 1e9; u._own = 1; }, // (it has nothing to seize anybody with; its pictures carry all of a blow: js/motion.js)
+    onDamaged(api, u, src, eff) { if (eff > u.maxhp * 0.06 && !(api.B.time - u._bwH < 1)) u._bwH = api.B.time; }, // (it jerks back: js/eight/broodwyrm.js)
     onTick(api, u, dt) {
-      const pools = u._pools; if (!pools || !pools.length) return;
-      for (const pl of pools) { pl.t -= dt; pl.tick -= dt;
-        if (api.B.parts.length < 1300 && Math.random() < dt * 14) { const a = Math.random() * 6.283, d = Math.random() * pl.r; api.B.parts.push({ k: 'p', x: pl.x + Math.cos(a) * d, y: pl.y + Math.sin(a) * d * 0.6, z: 0, vx: 0, vy: 0, vz: 8 + Math.random() * 8, life: 0.5, c: Math.random() < 0.5 ? '#a6f02a' : '#d8ff7a', s: 1, g: 0, fade: 1 }); }
-        if (pl.tick <= 0) { pl.tick = 0.5; for (const v of api.enemies(u)) if (!api.flying(v) && Math.hypot(v.x - pl.x, (v.y - pl.y) / 0.6) < pl.r + v.rad) { api.damage(u, v, C.ap(u) * 0.08, { type: 'acid', pierce: true }); C.status(api, v, 'acid', 2, C.ap(u) * 0.04, u); } } }
+      const P = u._spew; if (P && u.channel !== P.ch) P.end(); // (stopped in the middle of it)
+      if (!P && u.manaMax && u.mana > u.manaMax * 0.7 && !u._bwA) { u._bwA = 1; if (G.BroodWyrm && G.BroodWyrm.soon) G.BroodWyrm.soon(u); } else if (P) u._bwA = 0;
+      const pools = u._pools; if (!pools || !pools.length) return; u._poolT = (u._poolT || 0) - dt; for (const pl of pools) pl.t -= dt;
+      if (u._poolT <= 0) { u._poolT = 0.5; for (const v of api.enemies(u)) if (waSee(v) && !api.flying(v) && pools.some((pl) => pl.t > 0 && Math.hypot(v.x - pl.x, (v.y - pl.y) * WA.yk) < pl.r + v.rad * 0.7)) { api.damage(u, v, C.ap(u) * WA.pool[1], { type: 'acid', pierce: true, again: true }); if (!v.alive) continue; C.status(api, v, 'acid', 1.5, C.ap(u) * WA.burn[1] * 0.6, u); waMelt(api, v, WA.melt[2], 2); } } // (where two of them meet it burns no worse than in one)
       u._pools = pools.filter((pl) => pl.t > 0);
     },
   };
-  // --- Brain Crawler (id intellect_devourer) ---
+  // --- Skull Hermits (id intellect_devourer) --- (how the leap and the ride on the victim's head look: js/eight/skullhermits.js)
   ABI.devour_mind = (api, u, t, tier) => {
     const es = api.enemies(u).filter((v) => !api.flying(v) && !(v.invis > 0));
     const v = es.filter((e) => api.dist(u, e) < 170).sort((a, b) => (b.manaMax ? b.mana + 20 : 0) - (a.manaMax ? a.mana + 20 : 0))[0] || t; if (!v) return;
-    const sx = u.x, sy = u.y; let done = false;
+    const sx = u.x, sy = u.y, SK = G.SkullHermits; let done = false;
     api.channel(u, 0.42, (api, u, dt, el) => {
       const s = Math.min(1, el / 0.32); u.x = sx + (v.x - 6 * Math.sign(v.x - sx || 1) - sx) * s; u.y = sy + (v.y - sy) * s; u.z = Math.sin(s * Math.PI) * 14;
       if (!done && el >= 0.32) { done = true; u.z = 0; if (!v.alive) return;
-        const before = v.alive; api.damage(u, v, C.ap(u) * 2.2, { crit: 1 }); if (v.manaMax) v.mana = 0; C.burst(api, v.x, v.y, v.spr.h * 0.7, '#ff9ad8', 8);
+        const before = v.alive; api.damage(u, v, C.ap(u) * 2.2, { crit: 1 }); if (v.manaMax) v.mana = 0; C.burst(api, v.x, v.y, v.spr.h * 0.7, '#7ad8ff', 8);
         if (tier >= 2) C.stun(api, v, 1); if (tier >= 3) C.heal(api, u, u.maxhp * 0.3);
-        if (tier >= 3 && before && !v.alive && api.summon) api.summon(u, 'intellect_devourer', 1, v.x, v.y, {});
+        if (tier >= 3 && before && !v.alive && api.summon) { const w = api.summon(u, 'intellect_devourer', 1, v.x, v.y, {}); if (SK && w) SK.born(api.B, w); }
         api.S.play('splat'); }
-    });
+    }); if (SK && api.B) SK.hop(api.B, u, v);
   };
-  // --- Evil Eye line (id beholder): Watcher → Gazer → Evil Eye ---
-  const RAYS = { disintegrate: '#7dff5a', frost: '#9ae8ff', sleep: '#c8b0ff', poison: '#a8d040', charm: '#ff7ad8' };
+  // --- the Gallows Squid (id beholder): Gibbet Squid → Gallows Squid → Hanging Judge ---
+  const RAYS = { wither: '#7dff5a', frost: '#9ae8ff', sleep: '#c8b0ff', poison: '#a8d040', charm: '#ff7ad8' };
   function fireRay(api, u, v, kind, tier) {
     if (!v || !v.alive) return;
-    const a = [u.x + u.face * u.rad * 0.6, u.y, C.eyeZ(u)], b = [v.x, v.y, (v.alt || 0) + (v.z || 0) + v.spr.h * 0.5], w = kind === 'disintegrate' ? 3 : 2;
-    if (!G.StalkEyes || !G.StalkEyes.ray(api, u, a, b, RAYS[kind], w)) C.beam(api, ...a, ...b, RAYS[kind], w); // (seen, it leaves the very pupil of the great eye: js/watcher.js)
+    const a = [u.x + u.face * u.rad * 0.6, u.y, C.eyeZ(u)], b = [v.x, v.y, (v.alt || 0) + (v.z || 0) + v.spr.h * 0.5], w = kind === 'wither' ? 3 : 2;
+    if (!G.StalkEyes || !G.StalkEyes.ray(api, u, a, b, RAYS[kind], w)) C.beam(api, ...a, ...b, RAYS[kind], w); // (seen, it leaves the very pupil of the arm whose turn it is: js/watcher.js)
     const P = C.ap(u);
-    if (kind === 'disintegrate') { api.damage(u, v, P * (tier >= 3 ? 3.2 : 2.3), { pierce: true, explode: true, type: 'acid', dust: RAYS.disintegrate }); if (!v.alive) api.text(v.x, v.y - 18, 'DISINTEGRATED', '#9aff7a', 1.1); }
+    if (kind === 'wither') { api.damage(u, v, P * [2.2, 2, 2.4][tier - 1], { pierce: true, explode: true, type: 'acid', dust: RAYS.wither }); if (!v.alive) api.text(v.x, v.y - 18, 'WITHERED', '#9aff7a', 1.1); }
     else if (kind === 'frost') { api.damage(u, v, P * 0.7, { type: 'frost' }); C.status(api, v, 'frost', 3, 1, u); C.status(api, v, 'frost', 3, 1, u); }
-    else if (kind === 'sleep') { C.stun(api, v, tier >= 3 ? 3 : 2.2); api.text(v.x, v.y - 16, 'Zzz', '#d8c8ff', 0.9); }
+    else if (kind === 'sleep') { C.stun(api, v, [1.6, 1.3, 1.4][tier - 1]); api.text(v.x, v.y - 16, 'Zzz', '#d8c8ff', 0.9); }
     else if (kind === 'poison') { api.damage(u, v, P * 0.4, { type: 'poison' }); C.status(api, v, 'poison', 5, P * 0.3, u); }
-    else if (kind === 'charm') { C.charm(api, v, tier >= 3 ? 5 : 4, u); api.text(v.x, v.y - 16, 'CHARMED', '#ff9ad8', 1); }
+    else if (kind === 'charm') { C.charm(api, v, tier >= 3 ? 2.3 : 2, u); api.text(v.x, v.y - 16, 'CHARMED', '#ff9ad8', 1); }
   }
   ABI.eye_rays = (api, u, t, tier) => {
-    const n = [2, 3, 5][tier - 1], kinds = tier >= 2 ? ['disintegrate', 'frost', 'sleep', 'poison', 'charm'] : ['disintegrate', 'frost', 'sleep', 'poison'];
+    const n = [2, 3, 4][tier - 1], kinds = tier >= 2 ? ['wither', 'frost', 'sleep', 'poison', 'charm'] : ['wither', 'frost', 'sleep', 'poison'];
     const es = api.enemies(u).filter((v) => !(v.invis > 0)).sort((a, b) => api.dist(u, a) - api.dist(u, b)).slice(0, Math.max(n + 2, 4));
     if (!es.length) return;
     const shots = []; for (let i = 0; i < n; i++) shots.push([es[i % es.length], kinds[(Math.random() * kinds.length) | 0]]);
@@ -1070,47 +1038,54 @@
   PAS.beholder = {
     onTick(api, u, dt) {
       if (u.stun > 0) return;
-      const tier = u.tier || 1, drain = [6, 12, 20][tier - 1], r = [80, 95, 115][tier - 1];
-      u._cone = (u._cone || 0) - dt;
-      for (const v of api.enemies(u)) if (v.manaMax && C.inCone(u, v, r, 0.55)) { v.mana = Math.max(0, v.mana - drain * dt); if (tier >= 3) v.atkT = Math.max(v.atkT || 0, (v.atkT || 0) + dt * 0.25); }
+      const tier = u.tier || 1, drain = [4, 7, 9][tier - 1], r = [80, 95, 105][tier - 1];
+      u._cone = (u._cone || 0) - dt; let sip = false;
+      for (const v of api.enemies(u)) if (v.manaMax && C.inCone(u, v, r, 0.55)) { if (v.mana > 0) sip = true; v.mana = Math.max(0, v.mana - drain * dt); if (tier >= 3) v.atkT = Math.max(v.atkT || 0, (v.atkT || 0) + dt * 0.25); }
+      if (sip && G.StalkEyes) G.StalkEyes.drain(u, r); // (now and then that is seen: js/watcher.js)
       if (u._cone <= 0) { u._cone = 0.18; const a = (u.face > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 1.0, d = 20 + Math.random() * r;
         api.B.parts.length < 1400 && api.B.parts.push({ k: 'p', x: u.x + Math.cos(a) * d, y: u.y + Math.sin(a) * d * 0.6, z: C.eyeZ(u) * (1 - d / r * 0.7), vx: 0, vy: 0, vz: 0, life: 0.4, c: tier >= 3 ? '#ffb0b0' : '#e8e0ff', s: 1, g: 0, fade: 1 }); }
     },
     onHit(api, u, t) { if (t && t.alive && Math.random() < 0.25) { const ks = ['frost', 'poison', 'sleep']; const k = ks[(Math.random() * 3) | 0]; if (k === 'sleep') C.stun(api, t, 0.6); else C.status(api, t, k, 2.5, C.ap(u) * 0.2, u); } },
   };
-  // --- Psionic Horror (id mind_flayer) ---
-  function extractBrain(api, u, v, tier) {
-    let done = false; api.text(u.x, u.y - 26, 'Extract Brain', '#e0b0ff', 1); C.stun(api, v, 1.2);
+  // --- Mindspinner (id mind_flayer; its look and its threads: js/eight/mindspinner.js, G.SpinFx. Seen: threads; a fight nobody looks at runs as it always did) ---
+  const spun = (u) => (G.SpinFx && u._cp ? G.SpinFx : null);
+  function cutStrings(api, u, v, tier) {
+    const X = spun(u); let done = false; api.text(u.x, u.y - 26, 'Cut Strings', '#e0b0ff', 1); C.stun(api, v, 1.2); if (X) X.act(api.B, u, 'cut', 0.85 / G.SpinPoses.CUT);
     api.channel(u, 1.0, (api, u, dt, el) => {
-      if (v.alive) { v.x += (u.x + u.face * (u.rad + v.rad) - v.x) * Math.min(1, dt * 8); v.y += (u.y - v.y) * Math.min(1, dt * 8); if (Math.random() < 0.4) C.burst(api, v.x, v.y, v.spr.h * 0.8, '#c070ff', 2, 10); }
-      if (!done && el >= 0.85) { done = true; if (!v.alive) return;
-        api.damage(u, v, v.hp * 20 + 9999, { pierce: true }); api.FX.blood(v.x, v.y, v.spr.h * 0.8, 14, u.face, v);
-        C.heal(api, u, u.maxhp * 0.3); api.text(v.x, v.y - 20, 'BRAIN EXTRACTED', '#e0a0ff', 1.15); api.S.play('splat'); }
+      if (v.alive) { v.x += (u.x + u.face * (u.rad + v.rad) - v.x) * Math.min(1, dt * 8); v.y += (u.y - v.y) * Math.min(1, dt * 8); if (Math.random() < 0.4) C.burst(api, v.x, v.y, v.spr.h * 0.8, '#c070ff', X ? 1 : 2, 10); }
+      if (!done && el >= 0.85) { done = true; if (!v.alive) return; if (M) M.snip();
+        api.damage(u, v, v.hp * 20 + 9999, X ? { pierce: true, drop: true } : { pierce: true }); if (!X) api.FX.blood(v.x, v.y, v.spr.h * 0.8, 14, u.face, v);
+        C.heal(api, u, u.maxhp * 0.3); api.text(v.x, v.y - 20, 'STRINGS CUT', '#e0a0ff', 1.15); api.S.play(X ? 'thwip' : 'splat'); }
     });
+    const M = X && X.cut(api.B, u, v, 0.85);
     u._exCd = 7;
   }
-  function brainTarget(api, u, tier) {
+  function cutTarget(api, u, tier) {
     const lim = tier >= 3 ? 0.35 : 0.25;
     return api.enemies(u).filter((v) => !api.flying(v) && !v.big && v.hp < v.maxhp * lim && api.dist(u, v) < u.rad + v.rad + 26).sort((a, b) => a.hp - b.hp)[0];
   }
   ABI.mind_blast = (api, u, t, tier) => {
     u._casts = (u._casts || 0) + 1;
-    const low = brainTarget(api, u, tier); if (low) return extractBrain(api, u, low, tier);
-    if (tier >= 2 && u._casts % 2 === 0) { // Dominate Monster
+    const low = cutTarget(api, u, tier); if (low) return cutStrings(api, u, low, tier);
+    if (tier >= 2 && u._casts % 2 === 0) { // threads from above on the strongest of them
       const v = api.enemies(u).filter((e) => e.def.rarity !== 'mythic' && !(e.invis > 0) && api.dist(u, e) < 160).sort((a, b) => b.maxhp * b.atk - a.maxhp * a.atk)[0];
-      if (v) { const q = api.castPt(u); api.castFlash(u, '#c070ff', 9); C.beam(api, q.x, q.y, q.z, v.x, v.y, v.spr.h * 0.7, '#c070ff', 2, u); api.FX.ring(v.x, v.y, 16, '#c070ff'); C.charm(api, v, tier >= 3 ? 8 : 5, u); api.text(v.x, v.y - 20, 'DOMINATED', '#e0a0ff', 1.1); api.S.play('zap'); return; }
+      if (v) { const q = api.castPt(u), X = spun(u); if (X) X.act(api.B, u, 'cross', 1.2); else { api.castFlash(u, '#c070ff', 9); C.beam(api, q.x, q.y, q.z, v.x, v.y, v.spr.h * 0.7, '#c070ff', 2, u); } api.FX.ring(v.x, v.y, 16, '#c070ff'); C.charm(api, v, tier >= 3 ? 5 : 4, u); if (X) X.own(api.B, u, v); api.text(v.x, v.y - 20, 'ON STRINGS', '#e0a0ff', 1.1); api.S.play('zap'); return; }
     }
     const tgt = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tgt) return;
-    const dir = Math.atan2(tgt.y - u.y, tgt.x - u.x), r = tier >= 3 ? 105 : 85, d = [1.2, 1.6, 2.2][tier - 1];
-    const cp = api.castPt(u); api.castFlash(u, '#c070ff', 10); for (let i = 0; i < 26 && api.B.parts.length < 1400; i++) { const a = dir + (Math.random() - 0.5) * 1.1, v = 140 + Math.random() * 60; api.B.parts.push({ k: 'p', x: cp.x, y: cp.y, z: cp.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 0, life: r / v, c: i % 3 ? '#b070ff' : '#f0d0ff', s: 2, g: 0, fade: 1 }); }
+    const dir = Math.atan2(tgt.y - u.y, tgt.x - u.x), r = tier >= 3 ? 98 : 85, d = [1.2, 1.3, 1.5][tier - 1];
+    const X = spun(u), hung = []; if (X) X.act(api.B, u, 'fan', 0.95);
+    const cp = api.castPt(u); if (!X) api.castFlash(u, '#c070ff', 10); for (let i = X ? 16 : 0; i < 26 && api.B.parts.length < 1400; i++) { const a = dir + (Math.random() - 0.5) * 1.1, v = 140 + Math.random() * 60; api.B.parts.push({ k: 'p', x: cp.x, y: cp.y, z: cp.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 0, life: r / v, c: i % 3 ? '#b070ff' : '#f0d0ff', s: 2, g: 0, fade: 1 }); }
     api.S.play('zap');
-    for (const v of api.enemies(u)) if (C.inCone(u, v, r, 0.6, dir)) { api.damage(u, v, C.ap(u) * 1.1, {}); C.stun(api, v, d); if (v.manaMax) v.mana *= 0.5; }
+    for (const v of api.enemies(u)) if (C.inCone(u, v, r, 0.6, dir)) { api.damage(u, v, C.ap(u) * 1.1, {}); C.stun(api, v, d); if (v.manaMax) v.mana *= 0.5; if (X && v.alive) hung.push([v, d]); }
+    if (X) X.fan(api.B, u, hung, r, dir);
   };
   PAS.mindflayer = {
+    onDeath(api, u) { const X = spun(u); if (X) X.fell(api.B, u); },
     onTick(api, u, dt) {
+      if (u._cp && u._spW !== api.B && G.SpinFx) G.SpinFx.shots(api.B, u);
       u._exCd = (u._exCd || 2) - dt;
       if (u._exCd > 0 || u.channel || u.stun > 0) return;
-      const v = brainTarget(api, u, u.tier || 1); if (v) extractBrain(api, u, v, u.tier || 1); else u._exCd = 0.4;
+      const v = cutTarget(api, u, u.tier || 1); if (v) cutStrings(api, u, v, u.tier || 1); else u._exCd = 0.4;
     },
   };
   // --- Angels ---
@@ -1125,7 +1100,7 @@
   // --- Lightwarden: heals before it fights; Sanctuary ---
   // LW.heal: each mend = atk × heal (× ability power); LW.hurt: an ally below this share of its health needs mending
   // (or one missing at least a full mend); LW.near: how far it looks for patients (it flies to them)
-  const LW = G.LIGHTWARDEN = G.LIGHTWARDEN || { heal: 0.9, hurt: 0.9, near: 260, sanct: [0.16, 0.2, 0.22], bless: [0, 12, 20], blessT: [0, 4, 4] };
+  const LW = G.LIGHTWARDEN = G.LIGHTWARDEN || { heal: 0.55, hurt: 0.9, near: 260, sanct: [0.11, 0.12, 0.13], bless: [0, 10, 16], blessT: [0, 4, 4] };
   const lwChest = (v) => (v.alt || 0) + (v.z || 0) + v.spr.h * 0.6;
   const lwTip = (u) => { const f = G.unitFrame ? G.unitFrame(u, u.anim || 0) : null, tp = f && f.tip; // the lantern, in the world
     return tp ? [u.x + tp[0] * (u.face || 1), u.y, (u.alt || 0) + (u.z || 0) - tp[1]] : [u.x + (u.face || 1) * 6, u.y, (u.alt || 0) + u.spr.h * 0.9]; };
@@ -1184,7 +1159,7 @@
   ABI.radiant_mend = (api, u, t, tier) => {
     const al = api.allies(u).filter((a) => a.hp < a.maxhp).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp);
     const list = tier >= 3 ? api.allies(u).filter((a) => api.dist(u, a) < 90) : al.slice(0, tier >= 2 ? 2 : 1);
-    const cp = api.castPt(u); api.castFlash(u, '#fff2a0', 8); for (const a of list) { if (a !== u) C.beam(api, cp.x, cp.y, cp.z, a.x, a.y, a.spr.h * 0.6, '#fff2a0', 2, u); C.heal(api, a, a.maxhp * (tier >= 3 ? 0.3 : 0.4) * (a === u ? 0.5 : 1) * (u.ap || 1)); // (half as much on itself: a healer is there for the others)
+    const cp = api.castPt(u); api.castFlash(u, '#fff2a0', 8); for (const a of list) { if (a !== u) C.beam(api, cp.x, cp.y, cp.z, a.x, a.y, a.spr.h * 0.6, '#fff2a0', 2, u); C.heal(api, a, a.maxhp * [0.34, 0.3, 0.22][tier - 1] * (a === u ? 0.5 : 1) * (u.ap || 1)); // (half as much on itself: a healer is there for the others)
       if (tier >= 3) { a.burn = 0; if (a.status) for (const k in a.status) if (k !== 'buff') a.status[k] = 0; } }
     const foe = api.nearest(u, api.enemies(u).filter((v) => api.dist(u, v) < 90));
     if (foe) { C.beam(api, foe.x, foe.y, 90, foe.x, foe.y, 0, '#fff6c0', 3); api.damage(u, foe, C.ap(u) * 1.2, { type: 'radiant', dust: '#ffe680', sky: 1 }); }

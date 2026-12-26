@@ -1283,8 +1283,8 @@
       sprite: 'beast_werewolf_b', weapon: 'fists', rad: 8, hidden: true, lifesteal: 0.1,
       ability: { id: 'feral_rend', mana: 40, name: 'Feral Rend', desc: 'Leaps on its prey and tears it apart.', up: ['T2: 3× damage and the victim bleeds.', 'T3: 3.5× damage, then howls, buffing allies and terrifying enemies.'] } },
     vampire: { foot: [2, 'boot'], name: 'Vampire', race: 'Undead', cls: 'assassin', rarity: 'epic', count: 1, hp: 90, atk: 14, armor: 15, range: 12, speed: 40, aspd: 0.9, cost: 4,
-      sprite: 'beast_vampire', weapon: 'sword', rad: 5, lifesteal: 0.25, tierNames: ['Vampire Noble', 'Vampire Count', 'Vampire Lord'], biomes: ['styx', 'caves'],
-      ability: { id: 'mist_bite', mana: 55, name: 'Mist Form', desc: 'Dissolves into mist, reforms behind the weakest enemy and drinks deep (2.5× damage, healed in full).', up: ['T2: A swarm of bats bites the nearest enemies too, feeding the vampire.', 'T3: 3.5× bite; blood magic heals nearby allies for half the damage.'] } },
+      sprite: 'beast_vampire', weapon: 'sword', rad: 5, lifesteal: 0.2, passive: 'mist_walker', tierNames: ['Vampire Noble', 'Vampire Count', 'Vampire Lord'], biomes: ['styx', 'caves'],
+      ability: { id: 'mist_bite', mana: 55, name: 'Mist Form', desc: 'Opens every fight as mist. Dissolves, reforms behind the weakest enemy and drinks deep (2.5× damage, healed in full).', up: ['T2: A swarm of bats bites the nearest enemies too, feeding the vampire.', 'T3: 3.5× bite; blood magic heals nearby allies for half the damage.'] } },
     yeti: { foot: [7, 'bare'], name: 'Yeti', race: 'Beasts', cls: 'tank', rarity: 'epic', count: 1, hp: 240, atk: 20, armor: 20, range: 18, speed: 22, aspd: 1.5, cost: 5,
       sprite: 'beast_yeti', weapon: 'fists', rad: 13, heavy: true, tameable: true, biomes: ['tundra', 'grotto'], resist: { frost: 1 }, onHit: { status: 'frost', dur: 2.5, power: 1, chance: 0.4 },
       ability: { id: 'blizzard', mana: 60, name: 'Blizzard Roar', desc: 'A freezing roar chills nearby enemies (frost) and batters them.', up: ['T2: Wider roar that freezes enemies solid.', 'T3: Ice armor (+30 armor) and a storm of ice shards.'] } },
@@ -1412,6 +1412,8 @@
         for (const e of near(api, u, u.x, u.y, 50)) stun(e, 0.6); }
     }, 120);
   };
+  // v0.9.127: it used to walk round the enemy's line in the open and was shot dead on the way, half its fights without one blow (user, 26 Dec: the weak ones). Now the first thing it does is its mist
+  G.PASSIVES.mist_walker = { onStart(api, u) { if (!(api.B.time > 1) && u.manaMax) { u.mana = u.manaMax; u.stalk = 0; } } };
   AB.mist_bite = (api, u, t, tier) => {
     const es = api.enemies(u).filter((e) => !api.flying(e)).sort((a, b) => a.hp - b.hp);
     const v = es[0] || t; if (!v) return;

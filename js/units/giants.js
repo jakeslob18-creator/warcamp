@@ -801,7 +801,7 @@
       ability: { id: 'gi_magma_slam', mana: 65, name: 'Magma Slam', desc: 'Drives its blazing sword into the ground, exploding in fire at the target.', up: up('A bigger blast.', 'Opens a fissure of fire from the giant to its target.') } },
     storm_giant: { name: 'Storm Giant', race: 'Giants', cls: 'mage', rarity: 'legendary', foot: [9, 'boot'], count: 1, hp: 420, atk: 34, armor: 25,
       range: 26, speed: 20, aspd: 1.6, cost: 6, sprite: 'gi_storm_giant', weapon: 'spear', heavy: true, big: true, rad: 18, dmgType: 'lightning', resist: { lightning: 1 },
-      ability: { id: 'gi_thunderstrike', mana: 70, name: 'Thunderstrike', desc: 'Calls lightning down on 3 enemies.', up: up('Lightning strikes 5 enemies.', 'Lightning strikes 8 enemies and leaves them shocked.') } },
+      ability: { id: 'gi_thunderstrike', mana: 70, name: 'Thunderstrike', desc: 'Calls lightning down on 3 enemies, the greatest bolt on its own target.', up: up('Lightning strikes 5 enemies.', 'Lightning strikes 7 enemies and leaves them shocked.') } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
@@ -916,11 +916,11 @@
     if (tier >= 3) { const n = Math.max(2, Math.floor(api.dist(u, t) / 18)); for (let i = 1; i < n; i++) { const x = u.x + (t.x - u.x) * i / n, y = u.y + (t.y - u.y) * i / n; api.T.ignite(x, y, 8, 1); api.T.scorch(x, y, 6); for (const v of near(api, u, x, y, 10)) { api.damage(u, v, dmg * 0.4, { type: 'fire' }); st(api, v, 'burn', 3, 3, u); } api.FX.fireBit(x, y, 0, 3); } }
   };
   AB.gi_thunderstrike = (api, u, t, tier) => { if (t) api.castTo(u, u.x + u.face * 14, u.y - 150, '#cfe8ff', { r: 12, w: 4, lift: 0 }); // (thrown up into the clouds from its hand)
-    const n = tier >= 3 ? 8 : tier >= 2 ? 5 : 3, R = api.R, es = api.enemies(u).sort(() => R() - 0.5).slice(0, n);
-    for (const v of es) {
+    const n = tier >= 3 ? 7 : tier >= 2 ? 5 : 3, R = api.R, all = api.enemies(u).sort(() => R() - 0.5), es = (all.includes(t) ? [t].concat(all.filter((v) => v !== t)) : all).slice(0, n);
+    for (const v of es) { const k = v === es[0] ? 2.5 : 0.85; // (the first bolt, its own target's, is the great one; v0.9.127: all were 1.8 and 8 at Tier 3: +20 points in a mixed army, average one to one)
       const pts = [[v.x + (R() - 0.5) * 30, -10], [v.x + (R() - 0.5) * 16, v.y * 0.35], [v.x + (R() - 0.5) * 10, v.y * 0.7], [v.x, v.y - (v.alt || 0)]];
       if (api.B && api.B.bolts) api.B.bolts.push({ pts, t: 0.35 });
-      api.damage(u, v, u.atk * u.ap * 1.8, { type: 'lightning' }); st(api, v, 'lightning', 0.4, 1, u); if (tier >= 3) st(api, v, 'lightning', 0.4, 1, u);
+      api.damage(u, v, u.atk * u.ap * k, { type: 'lightning' }); st(api, v, 'lightning', 0.4, 1, u); if (tier >= 3) st(api, v, 'lightning', 0.4, 1, u);
       if (R() < 0.35) api.T.ignite(v.x, v.y, 5, 0.6);
     }
     if (api.B) api.B.shake = Math.max(api.B.shake || 0, 5); api.S.play('zap');

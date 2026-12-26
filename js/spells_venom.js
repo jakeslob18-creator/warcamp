@@ -145,6 +145,8 @@
   // drops that run down a body and off it: what clings to a victim
   const drip = (c, P, u, a, k, n = 4) => { if (!seen(u) || k <= 0) return; const h = u.spr ? u.spr.h : 20, w = u.rad || 6, base = u.y - (u.alt || 0) - (u.z || 0); for (let i = 0; i < n; i++) { const q = (a * (0.9 + 0.2 * (i % 3)) + i * 0.37) % 1, px = u.x + (hash(i * 7 + (u.rad | 0)) - 0.5) * w * 1.7, py = base - h * (0.85 - 0.8 * q); dot(c, px, py, i % 3 ? 1 : 2, i % 2 ? P.light : P.mid, k * (1 - q * 0.4)); dot(c, px, py - 2, 1, P.dark, k * 0.7); } c.globalAlpha = 1; };
 
+  V.acid = { ACID, liquid, eatenTex, soilOf, simmer, fumes, drip, bubble }; // (the Brood Wyrm spews the same stuff: js/eight/broodwyrm.js)
+
   // ==================================================================== SNAKES
   // A snake is a chain of round slices along a curve from its hole to its head: it sways, draws back and strikes wherever its victim stands
   const SN = { d: '#0c2016', L: '#9ae864', G: '#3fa84a', S: '#1c6a3c', B: '#ece29a', P: '#7a3a9a', Y: '#ffe04a', K: '#1a0a10', N: '#0c2016', M: '#7e2450', W: '#ffffff', T: '#e85a7a' };

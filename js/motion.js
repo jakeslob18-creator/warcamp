@@ -43,6 +43,7 @@
   const AST = { sweep: { W: [-1.5, 0, -0.05, 1, 1], S: [2.5, 0, 0.06, 1.03, 0.98] }, swipe: { W: [-1, -1, -0.07, 0.99, 1.02], S: [2.5, 0, 0.07, 1.03, 0.98] }, slam: { W: [-1, -1.5, -0.06, 0.97, 1.05], S: [1.5, 0.5, 0.06, 1.06, 0.92] },
     spin: { W: [0, 0.5, 0, 1.02, 0.97], S: [0, 0, 0, 1, 1] }, tail: { W: [1, 0, 0.04, 1, 1], S: [-1, 0, -0.05, 1.02, 0.98] }, stomp: { W: [-1, -1, -0.05, 0.98, 1.04], S: [0.5, 0.5, 0.03, 1.05, 0.93] },
     burst: { W: [-0.5, 0.8, 0, 1.03, 0.95], S: [0, -0.5, 0, 1.03, 1.02] }, wave: { W: [-1.5, 0, -0.05, 1, 1], S: [2.5, 0, 0.06, 1.03, 0.98] } }; // (arms thrown wide, both arms swept forward)
+  for (const k of ['m_R', 'm_L', 'm_dR', 'm_dL', 'm_turn', 'm_stomp']) AST[k] = { W: [0, 0, 0, 1, 1], S: [0, 0, 0, 1, 1] }; // (the siege mech's pictures carry all of its weight themselves: iron doesn't stretch)
   const CASTV = { gulp: 1, burst: 1 };
   AST.call = { W: [0, 0.5, 0, 1.02, 0.97], S: [0, -1, -0.03, 0.98, 1.03] }; // (something called down: straight up on its toes)
   const styleOf = (def, body, h, heavy) => {
@@ -77,7 +78,7 @@
       body, h, heavy, huge, small, quad, ghost: body === 'spirit',
       style: styleOf(def, body, h, heavy),
       // px of ground covered by one 4-frame walk cycle (two steps)
-      cyc: quad ? clamp(bw * 0.55, 12, 48) : body === 'serpent' ? clamp(bw * 0.3, 14, 40) : clamp(h * (small ? 0.75 : 0.8), 10, 40),
+      cyc: f.cyc || (quad ? clamp(bw * 0.55, 12, 48) : body === 'serpent' ? clamp(bw * 0.3, 14, 40) : clamp(h * (small ? 0.75 : 0.8), 10, 40)), // (cyc: how far one round of its walk carries it; its first picture may say so itself)
       bob: body === 'blob' ? 3 : body === 'serpent' ? 0 : heavy || huge ? (huge ? 2 : 1.5) : 1,
       lean: body === 'serpent' || body === 'blob' ? 0 : small ? 0.065 : heavy ? 0.022 : quad ? 0.02 : 0.04,
       rock: quad ? (huge || heavy ? 0.022 : 0.04) : body === 'bones' ? 0.035 : body === 'construct' ? 0.02 : 0,
@@ -260,9 +261,9 @@
   const TAU2 = Math.PI * 2, wrap = (a) => { a = (a + Math.PI) % TAU2; return (a < 0 ? a + TAU2 : a) - Math.PI; };
   function heading(u, m, P, dt, B, vx, vy, jump) {
     const kv = 1 - Math.exp(-dt * 7); if (!jump) { m.hx += (vx - m.hx) * kv; m.hy += (vy - m.hy) * kv; }
-    const sp = Math.hypot(m.hx, m.hy), t = u._look || (u.tgt && u.tgt.alive ? u.tgt : null), st = u.status || {}; // (_look: a spot it keeps its face on while it does something there: the Gorgebloom)
+    const sp = Math.hypot(m.hx, m.hy), t = u._look || (u.pullA && u.pullA.to) || (u.tgt && u.tgt.alive ? u.tgt : null), st = u.status || {}; // (_look: a spot it keeps its face on while it does something there: the Gorgebloom)
     let psi = 0, along = m.hx * m.face; // (along: moving the way it faces? A unit backing off keeps its eyes on its foe)
-    const strike = u.swing > 0 || !!u.channel || !!u.throwA, fight = t && (strike || m.ant > 0.1 || !u.moving);
+    const strike = u.swing > 0 || !!u.channel || !!u.throwA || !!u.pullA, fight = t && (strike || m.ant > 0.1 || !u.moving);
     if (sp > 6 && u.moving && (!strike || (u.sw && u.sw.k === 'pass')) && (along > -4 || !t) && !(t && B && u._eyes > B.time)) psi = Math.atan2(m.hy * 2.2, Math.abs(m.hx) + 0.001);
     else if (fight || (sp > 6 && t)) { const rt = u.def.rooted, dx = Math.max(Math.abs(t.x - u.x), rt ? 14 : 1), dy = (t.y - u.y) * (rt && t.y < u.y ? 0.45 : 1), d = Math.hypot(dx, dy); /* (a rooted one turns its back on you only for what stands well behind it) */ psi = d < 500 ? Math.atan2(dy * 1.5, dx) : 0; }
     if (u.def.noTurn || u.def.holeFight || m.rollOn || st.frozen > 0) psi = 0;
@@ -377,6 +378,9 @@
       else { let st = 0, wb = w; if (A.style === 'scoop' && t < T1) { const k = t / T1; st = k < 0.4 ? Math.sin(Math.PI * 0.5 * k / 0.4) : Math.max(0, 1 - (k - 0.4) / 0.2); wb = k < 0.4 ? 0 : ease((k - 0.4) / 0.6); }
         const lb = u.spr && u.spr.throw ? 0.07 : 0.13; O.rot += (0.26 * st - lb * wb + 0.16 * r) * rk; O.dy += 1.5 * st; O.dx += (-1.6 * wb + 2.8 * r) * tk; O.sy *= 1 - 0.06 * st + 0.03 * wb - 0.02 * r; O.sx *= 1 + 0.03 * r; }
     }
+    // its own weapon taken back out of somebody (battle.js pullTick): it bends in over the hilt, throws its weight back, twice, and staggers upright with it
+    if (u.pullA) { const A = u.pullA, q = A.t / A.T1, dn = A.v ? 1 : 1.7, jerk = q < 0.35 ? 0 : q < 0.6 ? Math.sin(Math.PI * (q - 0.35) / 0.25) * 0.6 : q < 0.75 ? 0 : (q - 0.75) / 0.25, e = smooth(Math.min(1, q / 0.3)), o = A.done ? Math.max(0, 1 - (A.t - A.T1) / Math.max(0.01, A.T2)) : 0;
+      if (!A.done) { O.rot += (0.2 * dn * e - 0.24 * jerk) * rk; O.dx += (2.4 * e - 3 * jerk) * tk; O.dy += 1.2 * dn * e; O.sy *= 1 - 0.05 * dn * e; } else { O.rot -= 0.14 * o * rk; O.dx -= 2 * o * tk; O.sy *= 1 + 0.03 * o; } }
     // a shot slams into the raised shield: rock back a pixel or two and lean away from it
     if (u.blockK > 0) { const q = u.blockK * u.blockK; O.dx -= 1.6 * q * tk; O.rot -= 0.07 * q * rk; }
     // landing squash

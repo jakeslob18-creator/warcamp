@@ -5,7 +5,7 @@
 //   u._bc: { g: how much it has gathered (0 .. 8), step: whole steps of it, k: how large it is drawn now, off: its clock has stopped }. Not kept through a change of shape (js/battle.js reshape takes all that
 //   begins with _): a Facetaker in its shape begins to gather anew. Its size is u.elderK (js/fx.js drawUnit), u.rad and u._bx with it.
 //   Nobody's body is used twice: a body it takes is marked v.eaten (whoever raises the dead leaves those alone); one that somebody else will raise it leaves alone:
-//   the plague and the candle (B.rises), the Undead bonus (B.bones), Miasmar (_plagued), the Dawnwyrm and the Death Knight (_taken: js/units/dawnwyrm.js, js/units/undead.js)
+//   the plague and the candle (B.rises), the Undead bonus (B.bones), Miasmar (_plagued), the Dawnwyrm and the Pallbearer (_taken: js/units/dawnwyrm.js, js/units/undead.js)
 (() => {
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {}), PI = Math.PI, TAU = PI * 2, YK = 1.5;
   // near: how far off a body may lie, by tier; wait: seconds from a death till the bones leave the body (it has fallen by then), late: till when it still counts if the Colossus only then comes near; fly: how long they fly

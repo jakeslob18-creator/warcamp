@@ -1538,17 +1538,17 @@
     goblin_shamans: { name: 'Goblin Shamans', race: 'Goblins', cls: 'support', rarity: 'uncommon', count: 1, hp: 20, atk: 4, armor: 0,
       range: 105, speed: 28, aspd: 1.4, cost: 2, sprite: 'goblin_shaman', ranged: true, kite: true, proj: 'poison', dmgType: 'poison', projColor: '#7dff6a', weapon: 'staff', foot: [2, 'bare'], passive: 'gob_healer',
       tierNames: ['Goblin Shaman', 'Goblin Hexer', 'Goblin Witch-Doctor'],
-      ability: { id: 'gob_mend', mana: 45, name: 'Swamp Mend', desc: 'Brews a healing fog over the most wounded allies: heals 25% HP and cleanses poison, burns and acid.',
-        up: ['T2: Heals 32%, and the fog curses nearby enemies with poison.', 'T3: Heals 40%, then keeps mending 2% HP/s for 4s; the curse becomes a lingering plague.'] } },
+      ability: { id: 'gob_mend', mana: 45, name: 'Swamp Mend', desc: 'Brews a healing fog over the most wounded allies: heals 23% HP and cleanses poison, burns and acid.',
+        up: ['T2: Heals 24%, and the fog curses nearby enemies with poison.', 'T3: Heals 32%, then keeps mending 2% HP/s for 4s; the curse becomes a lingering plague.'] } },
     orc_shamans: { name: 'Orc Shaman', race: 'Orcs', cls: 'support', rarity: 'rare', count: 1, hp: 70, atk: 7, armor: 10,
       range: 100, speed: 26, aspd: 1.3, cost: 3, sprite: 'orc_shaman', ranged: true, kite: true, proj: 'bolt', projColor: '#7af0e0', weapon: 'staff', foot: [3, 'bare'], passive: 'gob_healer',
       tierNames: ['Orc Shaman', 'Orc Spirit-Talker', 'Orc Spirit-Caller'],
-      ability: { id: 'orc_spirits', mana: 70, name: 'Ancestral Spirits', desc: 'Heals nearby allies 15% HP and sends them into a Bloodlust: +35% attack speed for 4s.',
-        up: ['T2: Spirit Link: heals 22%, and the Bloodlust adds +20% damage and 20% lifesteal.', 'T3: Spirits answer from afar: double the reach, and the link mends 1% HP/s for 5s.'] } },
+      ability: { id: 'orc_spirits', mana: 70, name: 'Ancestral Spirits', desc: 'Heals nearby allies 11% HP and sends them into a Bloodlust: +25% attack speed for 4s.',
+        up: ['T2: Spirit Link: heals 13%, and the Bloodlust adds +10% damage and 10% lifesteal.', 'T3: Spirits answer from afar: a longer reach, and the link mends 1% HP/s for 5s.'] } },
     // --- rare ---
     goblin_chieftain: { name: 'Goblin Chieftain', race: 'Goblins', cls: 'support', rarity: 'rare', count: 1, hp: 60, atk: 8, armor: 15,
       range: 12, speed: 30, aspd: 1.0, cost: 3, sprite: 'goblin_chief', weapon: 'staff', foot: [2, 'bare'],
-      ability: { id: 'gob_rally', mana: 50, name: 'Rally the Horde', desc: 'Your whole team gains +40% attack speed and +25% damage for 5s.',
+      ability: { id: 'gob_rally', mana: 50, name: 'Rally the Horde', desc: 'Your whole team gains +30% attack speed and +20% damage for 5s.',
         up: ['T2: The rally also heals everyone 20%.', 'T3: Two goblin warriors rush in to join the fight.'] } },
     worg_riders: { name: 'Worg Rider', race: 'Goblins', cls: 'brawler', rarity: 'rare', count: 1, hp: 55, atk: 10, armor: 15,
       range: 16, speed: 52, aspd: 1.0, cost: 3, sprite: 'worg_rider', weapon: 'spear', rad: 9, foot: [3, 'paw'],
@@ -1583,7 +1583,7 @@
     // --- mythic ---
     goblin_mech: { name: 'Goblin Siege Mech', tierNames: ['Goblin Siege Mech', 'Goblin War Colossus', 'Goblin Doom-Mech'], race: 'Goblins', cls: 'tank', rarity: 'mythic', count: 1, hp: 1280, atk: 74, armor: 50,
       range: 150, speed: 20, aspd: 1.5, cost: 9, sprite: 'goblin_mech', ranged: true, proj: 'boulder', weapon: 'fists', heavy: true, big: true, rad: 22, poise: 240, foot: [8, 'boot'], body: 'construct', material: 'metal',
-      hybrid: { range: 26, on: 40, off: 80, shot: 0.8, melee: 1.3 }, // shells from the shoulder cannons at range, the wrecking claws up close
+      hybrid: { range: 26, on: 40, off: 80, shot: 0.8, melee: 1.3 }, aoeLook: 'm_turn', grabCd: 7, // shells from the shoulder cannons at range, the wrecking claws up close (its moves there: js/eight/siegemech.js)
       ability: { id: 'gob_broadside', mana: 70, name: 'Full Broadside', desc: 'A goblin war-chief\'s iron colossus: it shells foes from its shoulder cannons and smashes anything that gets close with its claws. Full Broadside: 6 explosive shells into the enemy ranks, then a stamp that stuns everything around it.',
         up: ['T2: 8 incendiary shells.', 'T3: 10 incendiary shells and a wider stamp.'] } },
     // --- hidden summons ---
@@ -1673,7 +1673,7 @@
     let best = null, bs = -1;
     for (const c of al) { let sc = 0; for (const v of al) if (Math.hypot(v.x - c.x, v.y - c.y) < r) sc += hurt(v) * (v.def.big ? 1.3 : 1); if (sc > bs) { bs = sc; best = c; } }
     return best ? { x: best.x, y: best.y } : { x: u.x, y: u.y }; };
-  const plague = (api, u, x, y, r, T) => { const dur = T >= 3 ? 6 : 4, pw = AP(u) * (T >= 3 ? 0.8 : 0.55); let n = 0;
+  const plague = (api, u, x, y, r, T) => { const dur = T >= 3 ? 6 : 4, pw = AP(u) * (T >= 3 ? 0.7 : 0.4); let n = 0;
     for (const v of foes(api, u)) if (Math.hypot(v.x - x, v.y - y) < r + v.rad) { api.status(v, 'poison', dur, pw, u); n++; }
     for (let k = 0; k < (T >= 3 ? 8 : 4); k++) api.FX.smoke(x + (api.R() - 0.5) * r, y + (api.R() - 0.5) * r * 0.5);
     return n; };
@@ -1683,7 +1683,7 @@
       if (u._hT <= 0) { u._hT = 0.5; let miss = 0, n = 0; for (const v of api.allies(u)) if (!v.gone && api.dist(u, v) < 150) { miss += hurt(v); n++; } u._hNeed = n ? miss / n : 0; }
       u.mana = Math.min(u.manaMax, u.mana + dt * (1 + 6 * (u._hNeed || 0))); } };
   AB.gob_mend = (api, u, t, T) => {
-    const r = T >= 3 ? 58 : T >= 2 ? 50 : 42, pct = T >= 3 ? 0.4 : T >= 2 ? 0.32 : 0.25, sp = healSpot(api, u, 150, r);
+    const r = T >= 3 ? 58 : T >= 2 ? 50 : 42, pct = T >= 3 ? 0.32 : T >= 2 ? 0.24 : 0.23, sp = healSpot(api, u, 150, r);
     api.castTo(u, sp.x, sp.y - 6, '#7dff6a', { r: 8 }); api.FX.ring(sp.x, sp.y, r, '#7dff6a'); api.FX.ring(sp.x, sp.y, r * 0.55, '#c8ffb0'); api.S.play('heal');
     for (let k = 0; k < 6; k++) api.FX.smoke(sp.x + (api.R() - 0.5) * r, sp.y + (api.R() - 0.5) * r * 0.5);
     for (const v of api.allies(u)) if (!v.gone && Math.hypot(v.x - sp.x, v.y - sp.y) < r + v.rad) { api.mend(u, v, pct); cleanse(v); if (T >= 3) api.mendOver(u, v, 0.02, 4); }
@@ -1693,17 +1693,17 @@
   AB.gob_hex = (api, u, t, T) => { if (!t) return; const r = T >= 3 ? 50 : T >= 2 ? 40 : 30; plague(api, u, t.x, t.y, r, T); api.FX.ring(t.x, t.y, r, '#7dff6a'); api.S.play('zap'); };
 
   AB.orc_spirits = (api, u, t, T) => {
-    const r = T >= 3 ? 200 : 100, pct = T >= 2 ? 0.22 : 0.15; // v0.9.59: was 25 / 35 / 40% and 3% a second (72% of team fights won in his slot, the other supports about 60%)
+    const r = T >= 3 ? 125 : 85, pct = T >= 3 ? 0.13 : T >= 2 ? 0.13 : 0.11; // v0.9.59: was 25 / 35 / 40% and 3% a second (72% of team fights won in his slot, the other supports about 60%)
     for (const v of api.allies(u)) if (!v.gone && api.dist(u, v) < r + v.rad) {
-      api.mend(u, v, pct); api.buff(v, 'aspd', 1.35, 4);
-      if (T >= 2) { api.buff(v, 'atk', 1.2, 4); api.buff(v, 'ls', 0.2, 4); }
+      api.mend(u, v, pct); api.buff(v, 'aspd', T >= 3 ? 1.22 : 1.25, 4);
+      if (T >= 2) { api.buff(v, 'atk', 1.1, 4); api.buff(v, 'ls', 0.1, 4); }
       if (T >= 3) api.mendOver(u, v, 0.01, 5);
       if (v !== u) api.castBeam(u, v.x, v.y - v.spr.h * 0.5, '#7af0e0', 1); } api.castFlash(u, '#7af0e0', 10);
     api.FX.ring(u.x, u.y, Math.min(r, 120), '#7af0e0'); api.FX.ring(u.x, u.y, Math.min(r, 120) * 0.55, '#ff6a3a');
     api.text(u.x, u.y - u.spr.h - 10, 'BLOODLUST', '#ff8a5a', 0.9); api.S.play('horn'); };
 
   AB.gob_rally = (api, u, t, T) => {
-    for (const v of api.allies(u)) { api.buff(v, 'aspd', 1.4, 5); api.buff(v, 'atk', 1.25, 5); if (T >= 2) api.mend(u, v, 0.2); }
+    for (const v of api.allies(u)) { api.buff(v, 'aspd', 1.3, 5); api.buff(v, 'atk', 1.2, 5); if (T >= 2) api.mend(u, v, 0.2); }
     api.castFlash(u, '#7dff6a', 10); api.FX.ring(u.x, u.y, 90, '#7dff6a'); api.S.play('roar');
     if (T >= 3) summonAround(api, u, 'goblin_minion', 2, 2); };
 

@@ -92,7 +92,7 @@
     phoenix: { hp: 102, atk: 10.0, tierMul: [1, 1.72, 2.8], tierHp: undefined },
     purple_wurm: { hp: 1120, atk: 108, armor: 45, tierMul: [1, 1.55, 2.4], tierHp: undefined },
     goblin_mech: { hp: 950, atk: 58, armor: 45, tierMul: [1, 1.55, 2.4], tierHp: undefined },
-    balor: { hp: 840, atk: 39.5, armor: 40, tierMul: [1, 1.5, 2.2], tierHp: undefined },
+    balor: { hp: 865, atk: 40.7, armor: 40, tierMul: [1, 1.5, 2.2], tierHp: undefined },
     solar: { hp: 790, atk: 68, armor: 40, tierMul: [1, 1.55, 2.4], tierHp: undefined },
     lich: { hp: 540, atk: 35, armor: 25, tierMul: [1, 1.7, 2.75], tierHp: undefined },
     // ===== /BALANCE-LEAD =====
@@ -230,7 +230,7 @@
     giant_spiders: { tierMul: [1, 1.916, 3.883] },
     imp: { tierMul: [1, 1.336, 2.088] },
     goblin_slingers: { tierMul: [1, 1.597, 2.5] },
-    elf_rangers: { tierMul: [0.872, 1.491, 2.5] },
+    elf_rangers: { tierMul: [0.872, 1.491, 2.5] }, // (25 Dec: a hunting hawk instead of Volley, js/units/rangerhawk.js, its strength in N there: 95 / 95 / 97% against the Elf Scouts, 52 / 51 / 56% among the uncommons)
     coin_baron: { tierMul: [1, 1.821, 3.25] }, // econ: weaker by design, T3 lifted toward the cross rule
     hound_rider: { tierMul: [1, 1.685, 3.25] },
     air_elemental: { tierMul: [0.95, 1.62, 2.95] }, // it hovered out of melee reach and never came down to strike (now it dives like any melee flyer), and its T1 Cyclone flung whole T3 uncommon squads
@@ -345,7 +345,7 @@
   const RCX = {
     wolves: { tierMul: [0.92, 1.29, 1.4] }, // was [1, 1.37, 1.841]: 64 / 68 / 90%
     brown_bear: { tierMul: [1.1, 1.92, 2.92] }, // was the default: 31 / 17 / 19%
-    brood_wyrm: { tierMul: [0.95, 1.55, 2.38] }, // was [0.82, 1.414, 2.391]: 29 / 40 / 73%
+    brood_wyrm: { hp: 215, tierMul: [1, 1.63, 2.5], tierHp: [0.88, 0.94, 1] }, // was 250 health, [0.95, 1.55, 2.38], with the old breath (user, 26 Dec: far too much damage at Tier 3; js/units/celestial.js G.BROODWYRM)
     giant_crocodile: { tierMul: [0.825, 1.334, 2.088] }, // was 0.835 at T1: 69%
     storm_giant: { tierMul: [0.865, 1.51, 2.85] }, // was [1, 1.777, 2.85]: 70 / 78 / 55%
     spider_queen: { tierMul: [0.892, 1.49, 2.7] }, // was 1.567 at T2: 69%
@@ -418,13 +418,28 @@
   // ===== v0.9.126: the Giant Ape a touch weaker at every tier (user, 26 Dec: he seems strong). In the fights of a run he is, with Cerberus, the best of the epics tried (slot/slot.js: +41, others +25 to +33); in even mixed
   // armies he is average (species/evalmix.py: -5), so no more than 3% =====
   if (G.UNITS.giant_ape) G.UNITS.giant_ape.tierMul = [0.853, 1.39, 2.425]; // was [0.879, 1.433, 2.5]
+  // ===== v0.9.127 (user, 26 Dec: "rebalance ... look into species team buffs / nerfs ... 1v1's balanced similarly"): shares on health and attack by tier, for who stood out in 2,000 fights of MIXED armies (work/species, evalmix.py):
+  // the weak ones up, the strong ones down; whoever was strong by what it does to MANY (healers, the Storm Giant, the Evil Eye, the Mindspinner) got that part of its gift cut instead, so that it stays the same one to one =====
+  const REB = G.REB127 = {
+    vampire: [1.069, 1.112, 1.117], elf_shadowblade: [1.143, 1.248, 1.265], wyvern_rider: [1.147, 1.18, 1.259], chain_devil: [1.061, 1.071, 1.372], steel_construct: [1.081, 1.057, 1.11], goblin_blimp: [1.09, 1.248, 1.136], horned_devil: [1.02, 1.06, 1.08], goblin_king: [1.114, 1.092, 1.166],
+    earth_elemental: [1.094, 1.033, 1.135], intellect_devourer: [1.028, 1.137, 1.195], minotaur: [1.03, 1, 1.23], hellhound: [1.02, 1.02, 1.12], clay_golem: [1.006, 0.94, 1.158], sporecaps: [1.03, 1.08, 1.11], phoenix: [0.95, 0.96, 1.018], bone_colossus: [1, 1.06, 1.038], colossus: [1, 1, 1.028], green_dragon: [1.124, 1.102, 1],
+    black_dragon: [1.05, 1, 1], white_dragon: [1.05, 1.04, 1], red_dragon: [1.04, 1, 1], kobolds: [1, 1, 1.1], lemure: [1, 1, 1.08], animated_armor: [1, 1, 1.08], stone_golem: [1.043, 1.009, 1], air_elemental: [1.04, 1.09, 1.04], stormhoof: [1.02, 1.123, 1.113], shambling_mound: [1, 1.08, 1.05], lava_golem: [1, 1, 1.07],
+    chimera: [0.912, 1, 1.06], death_knight: [1.03, 1.103, 1.236], drake_rider: [1, 1, 1.07], giant_scorpion: [1.03, 1.07, 1.03], owlbear: [1.061, 1.113, 1.05], giant_crocodile: [1, 1.03, 1.04], draugr: [1, 1, 1.05], brown_bear: [1.06, 1, 1], goblin_bombers: [1, 0.892, 0.855], wyrmfiend: [0.979, 0.976, 0.956],
+    frost_giant: [1, 0.95, 0.93], blue_dragon: [0.941, 0.893, 0.839], thorn_mother: [0.965, 0.959, 0.911], roc: [1, 0.874, 0.98], moonstag: [0.95, 1, 1], primordial: [0.95, 1, 1], eagle_knight: [0.987, 0.926, 0.948], tempest_mage: [1, 0.95, 0.95], wraith: [0.97, 1, 0.97], storm_giant: [0.889, 0.896, 0.892],
+    mind_flayer: [1.179, 1.051, 0.873], war_elephant: [1.071, 1.092, 1.124], elf_scouts: [1.1, 1.08, 1.08], hobgoblins: [1.05, 1.113, 1.217], elf_outrider: [1.071, 1.091, 1.071], deva: [0.969, 0.979, 0.969], orc_warchief: [1, 0.997, 1.018], elven_spellweaver: [1, 1, 0.95], water_elemental: [1, 0.987, 1.02],
+    hound_rider: [0.93, 1, 1], yeti: [0.966, 1.02, 1.02], archmage: [1, 0.97, 0.96], elven_lifebinder: [0.81, 0.828, 0.828], beholder: [0.921, 0.92, 0.846], orc_shamans: [0.97, 0.97, 0.893], warlock: [1, 1, 0.95], strangler_vine: [1.03, 1.05, 1], skeleton_minotaur: [1, 1.05, 1.07], goblin_cannon: [1.03, 1, 1.06],
+    human_cleric: [1, 0.93, 0.95], black_orc: [1.02, 1.02, 1.06], gibbering_mouther: [1.08, 1, 0.97], cerberus: [1, 1, 0.96], quasit: [1, 1.08, 1.08], elf_archmage: [0.97, 0.97, 0.97], spectre: [0.95, 1, 0.95],
+  };
+  if (G.UNITS.beholder) G.UNITS.beholder.tierHp = [1.2, 1.6, 2.3]; if (G.UNITS.mind_flayer) G.UNITS.mind_flayer.tierHp = [1, 1.1, 1.3]; // (seldom struck in an army, where its rays were too much; one to one they need the health)
+  for (const id in REB) { const d = G.UNITS[id]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((m, i) => Math.round(m * REB[id][i] * 1000) / 1000); }
   // ===== v0.9.84: the most a unit of rare rarity or below can heal on ONE body in ONE cast, when its ability heals a share of someone's health (user, 23 Dec: such shares
   // are far too strong on tanks of many hundred health). By tier 1 / 2 / 3; 0: it heals nothing at that tier. v0.9.85 (user, 24 Dec): twice what it was at first, 36 / 60 / 96 for the Goblin Shaman, so that only the really big ones meet it.
   // js/battle.js mend / mendOver hold everyone to it (what mends over time counts in full), and the ability's text says it (G.abDesc). =====
+  // v0.9.127: a quarter less for the six healers of others below (they gave their side 11 to 24 points more than any other unit of their rarity).
   G.HEAL_MAX = {
     // healers of others
-    goblin_shamans: [36, 60, 96], human_cleric: [56, 96, 160], sunpetal: [52, 84, 136], human_druid: [24, 40, 64], plague_bearer: [0, 0, 64], hobgoblins: [0, 0, 48], orc_drummers: [0, 0, 36], orc_grunts: [0, 0, 40],
-    orc_shamans: [56, 92, 148], goblin_chieftain: [0, 72, 116], elven_lifebinder: [68, 108, 176], water_elemental: [48, 80, 128], lightwarden: [56, 92, 148], orc_warchief: [0, 0, 100], elf_druid: [0, 52, 88], merfolk_tidecaller: [0, 0, 88], siren: [0, 0, 72],
+    goblin_shamans: [36, 48, 76], human_cleric: [48, 68, 104], sunpetal: [40, 60, 92], human_druid: [24, 40, 64], plague_bearer: [0, 0, 64], hobgoblins: [0, 0, 48], orc_drummers: [0, 0, 36], orc_grunts: [0, 0, 40],
+    orc_shamans: [40, 60, 88], goblin_chieftain: [0, 72, 116], elven_lifebinder: [40, 58, 84], water_elemental: [48, 80, 128], lightwarden: [40, 58, 86], orc_warchief: [0, 0, 100], elf_druid: [0, 52, 88], merfolk_tidecaller: [0, 0, 88], siren: [0, 0, 72],
     // those who mend themselves (hobbits and the Clay Golem share at Tier 3)
     hobbits: [16, 28, 48], skeletons: [12, 20, 28], lemure: [16, 30, 48], imp: [0, 0, 16], sproutlings: [16, 28, 44], glade_sentinels: [10, 18, 30], goblin_sneaks: [0, 12, 20], goblin_pickpockets: [0, 10, 16], brown_bear: [0, 0, 96], druid_bear: [0, 0, 72],
     clay_golem: [50, 92, 170], forest_troll: [92, 180, 320], elf_shadowblade: [0, 40, 64],

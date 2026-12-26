@@ -24,7 +24,7 @@
     'The Long Winter Pack': 'icecrag', 'Frost Raiders': 'frosthall', 'The Howling Barrow': 'barrow',
     'Wings of Cinder': 'roost', "The Forge-Lord's March": 'forge', 'The Ashen Clans': 'orcfort',
     'The Many-Eyed Court': 'eyetower', "The Goblin King's Hall": 'goblinhall', 'Brood of the Deep': 'webcrag',
-    "The Glacier's Heart": 'icespire', 'Court of the Frost Jarl': 'frosthall', 'The Frozen Crown': 'deathkeep',
+    "The Glacier's Heart": 'icespire', 'Court of the Frost Jarl': 'frosthall', 'The Long Wake': 'deathkeep', 'The Frozen Crown': 'deathkeep', /* (its name in saves before 0.9.127) */
     'The Molten Heart': 'forge', 'The Foundry Giants': 'forge', 'The Hound Master': 'kennel',
     "The Pit's Vanguard": 'hellgate', 'The Chained Host': 'hellgate', 'Black Wings Over Avernus': 'roost',
     'The Bone Tide': 'necropolis', 'The Night Court': 'gothic', 'The Styx Serpent': 'sunken',
