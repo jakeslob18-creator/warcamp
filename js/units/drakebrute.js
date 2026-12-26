@@ -14,7 +14,7 @@
 
   // ---------- Haymaker ----------
   const here = (v) => v && v.alive && !v.gone && !v.held && !v.swallowed && !(v.invis > 0), low = (api, v) => !api.flying(v) && !(v.z > 6);
-  const inReach = (api, u, v, more = 0) => api.dist(u, v) < u.range + u.rad + v.rad + REACH + more;
+  const inReach = (api, u, v, more = 0) => api.gap(u, v) < u.range + u.rad + v.rad + REACH + more;
   const light = (v) => !v.big && !v.heavy && !v.pin && !v.stunImm && !(v.card && v.card.boss) && !v.def.holeFight && (v.wrad || v.rad) < 14;
   const mark = (api, u, t, not) => { if (here(t) && t !== not && low(api, t) && inReach(api, u, t)) return t; const L = api.enemies(u).filter((v) => v !== not && here(v) && low(api, v) && inReach(api, u, v)); return L.sort((a, b) => (light(b) ? 20 : 0) - api.dist(u, b) - (light(a) ? 20 : 0) + api.dist(u, a))[0] || null; };
   // where it comes down: on whoever stands behind it, the thickest knot of them or the archers; with nobody there, simply away

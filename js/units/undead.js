@@ -954,8 +954,8 @@
         up: ['T2: Wider wail, more damage.', 'T3: The wail also stuns.'] } },
     necromancer: { name: 'King of the Undead', material: 'bone', race: 'Undead', cls: 'summoner', rarity: 'legendary', count: 1, hp: 300, atk: 24, armor: 10,
       range: 120, speed: 26, aspd: 1.4, cost: 6, sprite: 'u_necro', ranged: true, kite: true, proj: 'arcane', projColor: '#8aff6a', weapon: 'staff', foot: [2, 'boot'], resist: { poison: 1 }, passive: 'u_necro', biomes: ['styx', 'throne', 'caves'],
-      ability: { id: 'u_raise', mana: 70, name: 'Raise Dead', desc: 'Raises 3 skeleton warriors from the earth.',
-        up: ['T2: Raises 2 skeleton minotaurs and 2 skeletons.', 'T3: Raises a skeleton dragon (once), then minotaurs.'] } },
+      ability: { id: 'u_raise', mana: 70, name: 'Raise Dead', desc: 'Raises 4 skeletons from the earth, no better than any other skeleton.',
+        up: ['T2: Raises 2 skeleton minotaurs and 3 skeletons.', 'T3: Raises a skeleton dragon (once), then minotaurs.'] } },
     // (v0.9.14) the plain Necromancer: an uncommon grave-acolyte who raises a skeleton or two ('necromancer' is the King of the Undead)
     necromancer_adept: { name: 'Necromancer', race: 'Undead', cls: 'summoner', rarity: 'uncommon', count: 1, hp: 30, atk: 5.2, armor: 0,
       range: 105, speed: 26, aspd: 1.35, cost: 2, sprite: 'u_necro_adept', ranged: true, kite: true, proj: 'bolt', projColor: NECRO, weapon: 'staff', foot: [2, 'boot'], resist: { poison: 0.5 }, passive: 'u_necro', biomes: ['styx', 'caves', 'throne'],
@@ -992,7 +992,7 @@
   const dmg = (api, src, t, amt, o) => { const r = api.damage(src, t, amt, o || {}); return typeof r === 'number' ? r : amt * (1 - G.armorPct(t.armor || 0) / 100); };
   const head = (u) => u.y - (u.alt || 0) - (u.z || 0) - u.spr.h * 0.6;
   const parts = (api, n, x, y, col, vx = 0, vy = 0, spread = 20) => { const P = api.B && api.B.parts; if (!P) return; for (let i = 0; i < n; i++) P.push({ k: 'p', x: x + (api.R() - 0.5) * 6, y, z: (api.R() * 6) | 0, vx: vx + (api.R() - 0.5) * spread, vy: vy + (api.R() - 0.5) * spread * 0.5, vz: 10 + api.R() * 20, life: 0.5 + api.R() * 0.5, c: col, s: 1 + (api.R() < 0.3 ? 1 : 0), g: 0, fade: 1 }); };
-  const near = (api, u, list, r) => list.filter((v) => api.dist(u, v) < r + (v.rad || 0));
+  const near = (api, u, list, r) => list.filter((v) => api.gap(u, v) < r + (v.rad || 0));
   const stun = (t, s) => { if (t && t.alive && !t.stunImm) t.stun = Math.max(t.stun || 0, s); };
   // a soul torn out of its victim: pale wisps stream from the victim's chest along a curling path into the feeder's
   // maw, drawn live over everything (both ends follow the two units); the victim blanches as it goes (fx.js tint)
@@ -1091,8 +1091,8 @@
     u._minions = (u._minions || []).filter((m) => m && m.alive);
     const dragon = tier >= 3 && !(u._dragonUnit && u._dragonUnit.alive) && !u._dragonUsed;
     const plan = dragon ? [['skeleton_dragon', 3]]
-      : tier >= 2 ? [['skeleton_minotaur_minion', tier], ['skeleton_minotaur_minion', tier], ['skeleton_minion', tier], ['skeleton_minion', tier]]
-      : [['skeleton_minion', 1], ['skeleton_minion', 1], ['skeleton_minion', 1]];
+      : tier >= 2 ? [['skeleton_minotaur_minion', tier], ['skeleton_minotaur_minion', tier], ['skeleton_minion', tier], ['skeleton_minion', tier], ['skeleton_minion', tier]]
+      : [['skeleton_minion', 1], ['skeleton_minion', 1], ['skeleton_minion', 1], ['skeleton_minion', 1]];
     const room = dragon ? 1 : Math.max(1, 8 - u._minions.length), list = plan.slice(0, room);
     let made = 0;
     list.forEach(([id, tr], i) => {
@@ -1146,7 +1146,7 @@
   // the Pallbearer: a bolt out of the crack in his mask at range; close up his sword whirled all round, its wrappings flying (G.Pall: js/eight/pallbearer.js), which heals him
   AB.u_dk_doom = (api, u, t, tier) => {
     const tg = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tg) return;
-    const close = u.meleeMode || api.dist(u, tg) < 32 + (tg.rad || 0) + (u.rad || 0);
+    const close = u.meleeMode || api.gap(u, tg) < 32 + (tg.rad || 0) + (u.rad || 0);
     if (close) {
       const r = tier >= 2 ? 31 : 26; u.spinFor = 0.3; u.spinRate = 20; u.spinTrail = 1; u.swingKind = 'melee'; u.swing = 0.25; let tot = 0;
       for (const v of near(api, u, api.enemies(u), r)) { if (api.flying(v) && (v.alt || 0) > 12) continue;
@@ -1236,6 +1236,6 @@
   PAS.u_necro = { onStart(api, u) { u.mana = Math.max(u.mana || 0, u.manaMax * 0.45); } };
   PAS.u_bonedragon = { onStart(api, u) { u.hover = true; u.alt = Math.max(u.alt || 0, 14); } };
   PAS.u_plaguedeath = { onDeath(api, u) { // bursts into a poison cloud when destroyed
-    for (const v of api.enemies(u)) if (api.dist(u, v) < 36 + (v.rad || 0)) st(api, v, 'poison', 3, u.atk * 0.6, u);
+    for (const v of api.enemies(u)) if (api.gap(u, v) < 36 + (v.rad || 0)) st(api, v, 'poison', 3, u.atk * 0.6, u);
     api.FX.ring(u.x, u.y, 36, '#7aff5a'); api.FX.smoke(u.x, u.y - 4); return false; } };
 })();

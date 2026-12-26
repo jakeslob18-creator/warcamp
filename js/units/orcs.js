@@ -1059,7 +1059,7 @@
       if ((u.axeT = (u.axeT || 0) - dt) > 0) return;
       const foes = foesIn(api, u, 120); if (!foes.length) { u.axeT = 0.5; return; }
       const t = api.nearest(u, foes);
-      if (api.dist(u, t) < u.rad + t.rad + 12) { u.axeT = 0.6; return; } // in melee: just chop
+      if (api.gap(u, t) < u.rad + t.rad + 12) { u.axeT = 0.6; return; } // in melee: just chop
       const o = { kind: 'weapon', dmg: u.atk * u.ap * 0.8, speed: 185, arc: 12 }; // (a fresh axe off his belt each time: nothing to fetch)
       if (!(api.throwAct && api.throwAct(u, t, o, { any: true, range: 130, wind: 0.26 }))) { api.shoot(u, t, o); u.swing = Math.max(u.swing || 0, 0.25); }
       u.axeT = [3.2, 2.8, 2.4][u.tier - 1];
@@ -1083,7 +1083,7 @@
       u.face = Math.sign(dx) || u.face; u.moving = true; u.anim = (u.anim || 0) + dt * 16;
       u.x += (dx / d) * 220 * dt; u.y += (dy / d) * 220 * dt * 0.8;
       if (api.R() < 0.6) api.FX.dust(u.x - u.face * 6, u.y, 2);
-      if (tier >= 2) for (const v of api.enemies(u)) if (v !== tgt && !trampled.has(v) && v.alive && !api.flying(v) && api.dist(u, v) < u.rad + v.rad + 2) { trampled.add(v); api.damage(u, v, u.atk * u.ap * 0.8, { knock: 40 }); }
+      if (tier >= 2) for (const v of api.enemies(u)) if (v !== tgt && !trampled.has(v) && v.alive && !api.flying(v) && api.gap(u, v) < u.rad + v.rad + 2) { trampled.add(v); api.damage(u, v, u.atk * u.ap * 0.8, { knock: 40 }); }
       if (d < u.rad + tgt.rad + 5) {
         hit = true; u.swing = 0.3;
         api.damage(u, tgt, u.atk * u.ap * [2.0, 2.3, 2.6][tier - 1], { knock: 80, crit: 1 });

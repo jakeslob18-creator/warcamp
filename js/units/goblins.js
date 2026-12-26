@@ -1574,12 +1574,12 @@
     // --- legendary ---
     goblin_blimp: { name: 'Goblin War-Blimp', tierNames: ['Goblin War-Blimp', 'Goblin Sky-Barge', 'Goblin Dread-Zeppelin'], race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 480, atk: 26, armor: 30,
       range: 34, speed: 16, aspd: 2.1, cost: 6, sprite: 'goblin_blimp', tierMul: [1, 1.75, 2.95], ranged: true, proj: 'pot', bowH: 0.1, weapon: 'fists', fly: true, hover: true, poise: 160, rad: 17, big: true, body: 'construct', material: 'metal', passive: 'gob_blimp',
-      ability: { id: 'gob_paradrop', mana: 60, name: 'Para-Drop', desc: 'A slow, tough airship that drifts over the enemy dropping bombs that burst on everyone below. Para-Drop: tips 2 goblin warriors over the rail onto the enemy line.',
-        up: ['T2: 3 goblins drop, one of them a bomber, and the bombs burst wider.', 'T3: 4 goblins (two bombers) and a cluster of fire bombs.'] } },
+      ability: { id: 'gob_paradrop', mana: 60, name: 'Para-Drop', desc: 'A slow, tough airship that drifts over the enemy dropping bombs that burst on everyone below. Para-Drop: tips 3 goblins over the rail onto the enemy line.',
+        up: ['T2: 4 goblins drop, one of them a bomber, and the bombs burst wider.', 'T3: 6 goblins (two bombers) and a cluster of fire bombs.'] } },
     goblin_king: { name: 'Goblin King', race: 'Goblins', cls: 'summoner', rarity: 'legendary', count: 1, hp: 330, atk: 24, armor: 25,
       range: 14, speed: 24, aspd: 1.3, cost: 6, sprite: 'goblin_king', weapon: 'staff', passive: 'gob_court', rad: 12, big: true, foot: [5, 'bare'],
-      ability: { id: 'gob_royal', mana: 55, name: 'Royal Summons', desc: 'Calls 3 goblin warriors whose gear matches the King\'s tier. Two guards start at his side.',
-        up: ['T2: Calls 4 warriors and a royal archer, and the King\'s goblins hit 25% harder.', 'T3: Musters a battle line: 4 warriors and a Hobgoblin captain in front, 3 royal archers behind.'] } },
+      ability: { id: 'gob_royal', mana: 55, name: 'Royal Summons', desc: 'Calls 4 goblins, no better than any other goblin, in gear that matches the King\'s tier. Two guards start at his side.',
+        up: ['T2: Calls 5 goblins and a royal archer.', 'T3: Three guards. Musters a battle line: 5 goblins and a Hobgoblin captain in front, 3 royal archers behind.'] } },
     // --- mythic ---
     goblin_mech: { name: 'Goblin Siege Mech', tierNames: ['Goblin Siege Mech', 'Goblin War Colossus', 'Goblin Doom-Mech'], race: 'Goblins', cls: 'tank', rarity: 'mythic', count: 1, hp: 1280, atk: 74, armor: 50,
       range: 150, speed: 20, aspd: 1.5, cost: 9, sprite: 'goblin_mech', ranged: true, proj: 'boulder', weapon: 'fists', heavy: true, big: true, rad: 22, poise: 240, foot: [8, 'boot'], body: 'construct', material: 'metal',
@@ -1621,18 +1621,18 @@
     api.explode(u.x, u.y, BOMB.r[T - 1], AP(u) * BOMB.mul[T - 1], u, { ignite: T >= 3 ? 0.9 : 0, knock: T >= 2 ? 120 : 60, crater: T >= 2 }); };
   PS.gob_bomber = {
     onTick(api, u, dt) { if (u.boomed && u.alive) { u._refuse = (u._refuse || 0) + (dt || 1 / 60); if (u._refuse > BOMB.again) { u.boomed = false; u._refuse = 0; } return; } if (!u.alive || u.stun > 0) return;
-      for (const v of foes(api, u)) if (!api.flying(v) && api.dist(u, v) <= u.range + u.rad + v.rad + 2) { bomberBlast(api, u); if (u.alive) api.damage(u, u, AP(u) * BOMB.mul[Math.min(3, u.tier || 1) - 1], { explode: true }); return; } },
+      for (const v of foes(api, u)) if (!api.flying(v) && api.gap(u, v) <= u.range + u.rad + v.rad + 2) { bomberBlast(api, u); if (u.alive) api.damage(u, u, AP(u) * BOMB.mul[Math.min(3, u.tier || 1) - 1], { explode: true }); return; } },
     onDeath(api, u) { bomberBlast(api, u); } };
   AB.gob_fuse = (api, u) => { api.buff(u, 'spd', 1.7, 2.2); api.label(u, 'Short fuse!'); };
   // ---- Goblin Gyrocopter: a burst of crossbow bolts ----
   AB.gob_strafe = (api, u, t, T) => { const es = foes(api, u); if (!es.length) return; const n = T >= 3 ? 10 : T >= 2 ? 8 : 6;
     for (let i = 0; i < n; i++) { const v = es[(api.R() * es.length) | 0]; api.shoot(u, v, { kind: 'arrow', dmg: AP(u) * 0.75, speed: 250 + i * 8, type: T >= 2 ? 'fire' : undefined }); }
-    if (T >= 3) for (const v of es) if (api.dist(u, v) < 48 + v.rad && !api.flying(v)) fling(api, u, v, 0.6);
+    if (T >= 3) for (const v of es) if (api.gap(u, v) < 48 + v.rad && !api.flying(v)) fling(api, u, v, 0.6);
     api.S.play('bow'); };
   // ---- Goblin War-Blimp: its bombs burst on whoever is below, and Para-Drop tips goblins over the rail ----
   PS.gob_blimp = { onHit(api, u, t) { if (!t) return; const T = u.tier || 1; api.explode(t.x, t.y, T >= 2 ? 26 : 20, AP(u) * 0.55, u, { ignite: T >= 3 ? 0.6 : 0, knock: 40 }); } };
   AB.gob_paradrop = (api, u, t, T) => {
-    const ids = T >= 3 ? ['goblin_minion', 'goblin_bombers', 'goblin_minion', 'goblin_bombers'] : T >= 2 ? ['goblin_minion', 'goblin_bombers', 'goblin_minion'] : ['goblin_minion', 'goblin_minion'];
+    const ids = T >= 3 ? ['goblin_minion', 'goblin_bombers', 'goblin_minion', 'goblin_minion', 'goblin_bombers', 'goblin_minion'] : T >= 2 ? ['goblin_minion', 'goblin_bombers', 'goblin_minion', 'goblin_minion'] : ['goblin_minion', 'goblin_minion', 'goblin_minion'];
     ids.forEach((id, i) => { const m = api.summon(u, id, T, u.x + (i - (ids.length - 1) / 2) * 11 + u.face * 6, u.y + (api.R() - 0.5) * 14); if (m) { m.z = Math.min(26, (u.alt || 20) + 4); m.vz = 8; } });
     if (T >= 3) { const es = foes(api, u); for (let k = 0; k < 4 && es.length; k++) { const v = es[(api.R() * es.length) | 0]; api.shoot(u, v, { kind: 'pot', dmg: AP(u) * 1.1, aoe: 20, ignite: 0.7, knock: 50, arc: 14, speed: 120 + k * 10, aim: { x: v.x + (api.R() - 0.5) * 14, y: v.y + (api.R() - 0.5) * 10 } }); } }
     api.FX.text(u.x, u.y - (u.alt || 20) - 30, 'Geronimooo!', '#ffd060', 1); api.S.play('horn'); };
@@ -1694,7 +1694,7 @@
 
   AB.orc_spirits = (api, u, t, T) => {
     const r = T >= 3 ? 125 : 85, pct = T >= 3 ? 0.13 : T >= 2 ? 0.13 : 0.11; // v0.9.59: was 25 / 35 / 40% and 3% a second (72% of team fights won in his slot, the other supports about 60%)
-    for (const v of api.allies(u)) if (!v.gone && api.dist(u, v) < r + v.rad) {
+    for (const v of api.allies(u)) if (!v.gone && api.gap(u, v) < r + v.rad) {
       api.mend(u, v, pct); api.buff(v, 'aspd', T >= 3 ? 1.22 : 1.25, 4);
       if (T >= 2) { api.buff(v, 'atk', 1.1, 4); api.buff(v, 'ls', 0.1, 4); }
       if (T >= 3) api.mendOver(u, v, 0.01, 5);
@@ -1718,7 +1718,7 @@
 
   const slam = (api, u, r, mul, power) => {
     api.T.crater(u.x + u.face * 10, u.y, 9 * power); api.T.trample(u.x, u.y, r * 0.7, 0.7); api.FX.dust(u.x, u.y, 18 * power); api.FX.ring(u.x, u.y, r, '#d8b070'); api.B.shake = Math.max(api.B.shake, 7 * power); api.S.play('boom');
-    for (const v of foes(api, u)) if (!api.flying(v) && api.dist(u, v) < r + v.rad) { api.damage(u, v, AP(u) * mul, {}); if (v.alive) { api.stun && api.stun(v, 0.8); if (power > 1) fling(api, u, v, 0.8); } } };
+    for (const v of foes(api, u)) if (!api.flying(v) && api.gap(u, v) < r + v.rad) { api.damage(u, v, AP(u) * mul, {}); if (v.alive) { api.stun && api.stun(v, 0.8); if (power > 1) fling(api, u, v, 0.8); } } };
   AB.gob_pistonslam = (api, u, t, T) => {
     slam(api, u, T >= 2 ? 58 : 48, 1.4, T >= 2 ? 1.2 : 1);
     if (T >= 3) { api.T.ignite(u.x, u.y, 26, 0.7); let done = false; api.channel(u, 0.75, (api2, uu, dt, el) => { if (!uu._slam2 && el >= 0.32) { uu._slam2 = 1; if (api2.aoe) api2.aoe(uu, 'slam', 0.6 - el); } if (!done && el >= 0.6) { done = true; uu._slam2 = 0; if (api2.aoeLand) api2.aoeLand(uu, 'slam'); slam(api2, uu, 62, 1.1, 1.2); } }); } };
@@ -1730,16 +1730,17 @@
       api.shoot(u, v, { kind: T >= 3 ? 'fireball' : 'boulder', dmg: AP(u) * 1.5, aoe: T >= 2 ? 22 : 18, ignite: T >= 3 ? 0.8 : 0, knock: 50, arc: 44, speed: 150 + i * 12, aim: { x: v.x + (api.R() - 0.5) * 16, y: v.y + (api.R() - 0.5) * 10 } }); }
     api.FX.smoke(u.x + u.face * 14, u.y - 30); api.S.play('boom'); };
 
-  // The Goblin King: two guards at his side from the start, and more on every Royal Summons
-  const royal = (api, u, n) => { const T = u.tier || 1, ms = summonAround(api, u, 'goblin_minion', T, n); if (T >= 2) for (const m of ms) api.buff(m, 'atk', 1.25, 999); return ms; };
-  PS.gob_court = { onStart(api, u) { royal(api, u, (u.tier || 1) >= 3 ? 3 : 2); } };
+  // The Goblin King: a few guards at his side from the start, and more on every Royal Summons
+  const royal = (api, u, n) => summonAround(api, u, 'goblin_minion', u.tier || 1, n);
+  PS.gob_court = { onStart(api, u) { royal(api, u, G.GOBCOURT.guards[(u.tier || 1) - 1]); } };
   const rank = (api, u, id, T, n, dx) => { const out = []; for (let i = 0; i < n; i++) { const m = api.summon(u, id, T, u.x + u.face * dx + (api.R() - 0.5) * 4, u.y + (i - (n - 1) / 2) * 13); if (m) out.push(m); } return out; };
+  // (v0.9.127b, user 26 Dec: "Goblin king's units are too strong. They're goblins after all": his goblins have the numbers of the goblins one can buy, js/balance.js LIKE; he himself as before, and only one more a call: user, 26 Dec; never above COURT.most at a time)
+  const COURT = G.GOBCOURT = { guards: [2, 2, 3], calls: [4, 5, 5], bows: [0, 1, 3], most: [9, 11, 14] };
   AB.gob_royal = (api, u, t, T) => {
+    const K = COURT, k = Math.max(1, Math.min(3, T)) - 1; let room = K.most[k] - api.allies(u).filter((v) => v.summoned && v.owner === u && v.alive).length; const some = (n) => { const m = Math.max(0, Math.min(n, room)); room -= m; return m; };
     if (T >= 3) { // a battle line: warriors and a Hobgoblin captain in front, royal archers behind
-      const vet = (m) => { api.buff(m, 'atk', 1.6, 999); m.maxhp *= 1.6; m.hp = m.maxhp; }; // the King's own veterans
-      for (const m of rank(api, u, 'goblin_minion', T, 4, 20)) vet(m);
-      if (G.UNITS.hobgoblins) for (const m of rank(api, u, 'hobgoblins', 3, 1, 30)) vet(m);
-      for (const m of rank(api, u, 'goblin_archer', T, 3, -16)) vet(m);
-    } else { royal(api, u, T >= 2 ? 4 : 3); if (T >= 2) for (const m of summonAround(api, u, 'goblin_archer', T, 1)) api.buff(m, 'atk', 1.25, 999); }
+      if (G.UNITS.hobgoblins) rank(api, u, 'hobgoblins', 3, some(1), 30);
+      rank(api, u, 'goblin_minion', T, some(K.calls[k]), 20); rank(api, u, 'goblin_archer', T, some(K.bows[k]), -16);
+    } else { royal(api, u, some(K.calls[k])); if (T >= 2) summonAround(api, u, 'goblin_archer', T, some(K.bows[k])); }
     api.castFlash(u, '#ffd860', 13); api.FX.ring(u.x, u.y, 40, '#f2c23a'); api.S.play('horn'); };
 })();

@@ -848,7 +848,7 @@
     api.channel(u, dur, (api, u, dt, el) => {
       const tg = u.tgt && u.tgt.alive ? u.tgt : null; if (!tg) return;
       u.swing = 0.12; u.face = Math.sign(tg.x - u.x) || u.face;
-      if (el >= next && api.dist(u, tg) < u.range + u.rad + tg.rad + 10) { next += 0.15; api.damage(u, tg, u.atk * u.ap * 0.45, { knock: 0 }); api.FX.dust(tg.x, tg.y, 2); api.S.play('clank'); }
+      if (el >= next && api.gap(u, tg) < u.range + u.rad + tg.rad + 10) { next += 0.15; api.damage(u, tg, u.atk * u.ap * 0.45, { knock: 0 }); api.FX.dust(tg.x, tg.y, 2); api.S.play('clank'); }
       if (el + dt >= dur) {
         if (tier >= 2) api.damage(u, tg, u.atk * u.ap * 0.8, { knock: 90 });
         if (tier >= 3) { if (api.aoeLand) api.aoeLand(u, 'burst'); for (const v of near(api, u, u.x, u.y, 40)) { api.damage(u, v, u.atk * u.ap, { type: 'fire' }); st(api, v, 'burn', 2, 3, u); } boom(api, u.x, u.y, 40, '#ff9a3a'); api.FX.smoke(u.x, u.y - 30); api.S.play('boom'); }

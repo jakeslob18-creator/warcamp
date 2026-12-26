@@ -901,7 +901,7 @@
       ability: { id: 'devour_mind', mana: 50, name: 'Penny for Your Thoughts', desc: 'Tucks in and flies skull first at the enemy with the most mana, lands on its head and sips up all its mana.', up: ['T2: The skull hits so hard that the victim is stunned for 1s.', 'T3: The sip heals it for 30% of its health. If the hit kills, one more Skull Hermit crawls out.'] } },
     beholder: { name: 'Gallows Squid', tierNames: ['Gibbet Squid', 'Gallows Squid', 'Hanging Judge'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 72, atk: 10, armor: 15,
       range: 115, speed: 18, aspd: 1.35, cost: 4, sprite: 'cel_beholder', ranged: true, proj: 'arcane', projColor: '#b8ff8a', hover: true, poise: 22, tierMul: [1, 1.75, 3.1], rad: [8, 10, 13], passive: 'beholder', biomes: ['caves', 'grotto'],
-      ability: { id: 'eye_rays', mana: 76, name: 'Eye Rays', desc: 'Fires eye rays at several enemies: withering, frost, sleep or poison. Its great eye drains enemy mana in a cone.', up: ['T2 (Gallows Squid): 3 rays, adds Charm, stronger mana drain.', 'T3 (Hanging Judge): 4 rays, deadlier withering, its draining cone also slows spellcasting.'] } },
+      ability: { id: 'eye_rays', mana: 72, name: 'Eye Rays', desc: 'One eye fires a disintegration beam at its target that cuts through half of any armor, another a ray of frost, sleep or poison at someone else. Its great eye drains enemy mana in a cone.', up: ['T2 (Gallows Squid): the beam and 2 rays, adds Charm, stronger mana drain.', 'T3 (Hanging Judge): a deadlier beam and 3 rays, and its draining cone also slows spellcasting.'] } },
     brood_wyrm: { name: 'Brood Wyrm', race: 'Aberrations', cls: 'brawler', rarity: 'epic', count: 1, hp: 250, atk: 19, armor: 20,
       range: 20, speed: 26, aspd: 1.4, cost: 5, sprite: 'cel_broodwyrm', weapon: 'bite', tierMul: [1, 1.4, 1.82], body: 'serpent', rad: [12, 13, 15], poise: 40, resist: { acid: 1 }, passive: 'broodwyrm', biomes: ['caves', 'grotto'],
 keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not slow; sweep: mobbed by small ones its head scythes across those before it)
@@ -957,7 +957,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
   ABI.gibber = (api, u, t, tier) => {
     const r = [36, 44, 54][tier - 1], d = [0.7, 1.0, 1.3][tier - 1];
     api.FX.ring(u.x, u.y, r, '#d880a0'); api.text(u.x, u.y - 22, '!?#@', '#ff9ad8', 0.9); api.S.play('roar');
-    for (const v of api.enemies(u)) if (api.dist(u, v) < r + v.rad && !api.flying(v)) { C.stun(api, v, d); if (tier >= 3) C.status(api, v, 'poison', 4, C.ap(u) * 0.3, u); }
+    for (const v of api.enemies(u)) if (api.gap(u, v) < r + v.rad && !api.flying(v)) { C.stun(api, v, d); if (tier >= 3) C.status(api, v, 'poison', 4, C.ap(u) * 0.3, u); }
   };
   // --- Brood Wyrm: Acid Spew. A swelling of acid climbs its throat, it rears, throws its head forward and pours it out over the ground before it, from one side to the other (painted in
   // js/eight/broodwyrm.js, p.aoe 'spew'; the acid itself: G.BroodWyrm.spew there). Whoever it runs over is burnt, and it eats their armor. It never slows them (def.keenAcid: js/battle.js applyStatus) ---
@@ -1018,20 +1018,20 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
   const RAYS = { wither: '#7dff5a', frost: '#9ae8ff', sleep: '#c8b0ff', poison: '#a8d040', charm: '#ff7ad8' };
   function fireRay(api, u, v, kind, tier) {
     if (!v || !v.alive) return;
-    const a = [u.x + u.face * u.rad * 0.6, u.y, C.eyeZ(u)], b = [v.x, v.y, (v.alt || 0) + (v.z || 0) + v.spr.h * 0.5], w = kind === 'wither' ? 3 : 2;
+    const a = [u.x + u.face * u.rad * 0.6, u.y, C.eyeZ(u)], b = [v.x, v.y, (v.alt || 0) + (v.z || 0) + v.spr.h * 0.5], w = kind === 'wither' ? 5 : 2;
     if (!G.StalkEyes || !G.StalkEyes.ray(api, u, a, b, RAYS[kind], w)) C.beam(api, ...a, ...b, RAYS[kind], w); // (seen, it leaves the very pupil of the arm whose turn it is: js/watcher.js)
     const P = C.ap(u);
-    if (kind === 'wither') { api.damage(u, v, P * [2.2, 2, 2.4][tier - 1], { pierce: true, explode: true, type: 'acid', dust: RAYS.wither }); if (!v.alive) api.text(v.x, v.y - 18, 'WITHERED', '#9aff7a', 1.1); }
+    if (kind === 'wither') { api.damage(u, v, P * [4.2, 4.6, 5.6][tier - 1], { pierce: true, explode: true, type: 'acid', dust: RAYS.wither }); if (!v.alive) api.text(v.x, v.y - 18, 'DISINTEGRATED', '#9aff7a', 1.1); }
     else if (kind === 'frost') { api.damage(u, v, P * 0.7, { type: 'frost' }); C.status(api, v, 'frost', 3, 1, u); C.status(api, v, 'frost', 3, 1, u); }
-    else if (kind === 'sleep') { C.stun(api, v, [1.6, 1.3, 1.4][tier - 1]); api.text(v.x, v.y - 16, 'Zzz', '#d8c8ff', 0.9); }
+    else if (kind === 'sleep') { C.stun(api, v, [2.1, 1.8, 1.5][tier - 1]); api.text(v.x, v.y - 16, 'Zzz', '#d8c8ff', 0.9); }
     else if (kind === 'poison') { api.damage(u, v, P * 0.4, { type: 'poison' }); C.status(api, v, 'poison', 5, P * 0.3, u); }
-    else if (kind === 'charm') { C.charm(api, v, tier >= 3 ? 2.3 : 2, u); api.text(v.x, v.y - 16, 'CHARMED', '#ff9ad8', 1); }
+    else if (kind === 'charm') { C.charm(api, v, tier >= 3 ? 2.3 : 2.6, u); api.text(v.x, v.y - 16, 'CHARMED', '#ff9ad8', 1); }
   }
   ABI.eye_rays = (api, u, t, tier) => {
-    const n = [2, 3, 4][tier - 1], kinds = tier >= 2 ? ['wither', 'frost', 'sleep', 'poison', 'charm'] : ['wither', 'frost', 'sleep', 'poison'];
+    const n = [2, 3, 4][tier - 1], kinds = tier >= 2 ? ['frost', 'sleep', 'poison', 'charm'] : ['frost', 'sleep', 'poison']; // (the beam always comes, on the one it is fighting: user, 26 Dec, "should have access to disintegration beam")
     const es = api.enemies(u).filter((v) => !(v.invis > 0)).sort((a, b) => api.dist(u, a) - api.dist(u, b)).slice(0, Math.max(n + 2, 4));
     if (!es.length) return;
-    const shots = []; for (let i = 0; i < n; i++) shots.push([es[i % es.length], kinds[(Math.random() * kinds.length) | 0]]);
+    const mark = t && t.alive && es.includes(t) ? t : es[0], rest = es.filter((v) => v !== mark), shots = [[mark, 'wither']]; for (let i = 1; i < n; i++) shots.push([rest.length ? rest[(i - 1) % rest.length] : mark, kinds[(Math.random() * kinds.length) | 0]]);
     let fired = 0; api.S.play('zap'); if (G.StalkEyes) G.StalkEyes.cast(u, shots);
     api.channel(u, 0.14 * n + 0.1, (api, u, dt, el) => { while (fired < n && el >= fired * 0.14) { const [v, k] = shots[fired++]; fireRay(api, u, v, k, tier); } });
   };
@@ -1062,7 +1062,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
   }
   function cutTarget(api, u, tier) {
     const lim = tier >= 3 ? 0.35 : 0.25;
-    return api.enemies(u).filter((v) => !api.flying(v) && !v.big && v.hp < v.maxhp * lim && api.dist(u, v) < u.rad + v.rad + 26).sort((a, b) => a.hp - b.hp)[0];
+    return api.enemies(u).filter((v) => !api.flying(v) && !v.big && v.hp < v.maxhp * lim && api.gap(u, v) < u.rad + v.rad + 26).sort((a, b) => a.hp - b.hp)[0];
   }
   ABI.mind_blast = (api, u, t, tier) => {
     u._casts = (u._casts || 0) + 1;
@@ -1177,10 +1177,10 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
     api.S.play('boom');
   };
   ABI.solar_wrath = (api, u, t, tier) => {
-    const near = api.enemies(u).filter((v) => api.dist(u, v) < 46 + v.rad);
+    const near = api.enemies(u).filter((v) => api.gap(u, v) < 46 + v.rad);
     if (near.length) { // flaming greatsword cleave
       u.swingKind = 'melee'; api.FX.ring(u.x, u.y, 50, '#ff9a2a'); for (let i = 0; i < 18; i++) api.FX.fireBit(u.x + (Math.random() - 0.5) * 80, u.y + (Math.random() - 0.5) * 40, 6, 2);
-      for (const v of api.enemies(u)) if (api.dist(u, v) < 50 + v.rad) { api.damage(u, v, C.ap(u) * 2.2, { type: 'fire', knock: 40 }); if (v.alive) { v.burn = Math.max(v.burn || 0, 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.15, u); } }
+      for (const v of api.enemies(u)) if (api.gap(u, v) < 50 + v.rad) { api.damage(u, v, C.ap(u) * 2.2, { type: 'fire', knock: 40 }); if (v.alive) { v.burn = Math.max(v.burn || 0, 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.15, u); } }
       api.T.ignite(u.x, u.y, 30, 0.6); api.S.play('whoosh'); api.text(u.x, u.y - 34, 'Sunblade', '#ffcf6a', 1);
       return;
     }
@@ -1209,7 +1209,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
       if (!down && el >= LOW) { down = true; api.FX.ring(u.x, u.y, r + 12, '#ffb04a'); api.FX.dust(u.x, u.y, 12); api.S.play('fire'); api.B.shake = Math.max(api.B.shake || 0, 3); } // (the ground flares where it comes down)
       if (el > RISE + 0.1) return;
       tick -= dt; if (tick <= 0) { tick = 0.08; api.T.ignite(u.x, u.y, tier >= 3 ? 12 : 7, 0.8);
-        for (const v of api.enemies(u)) if (!hit.has(v) && api.dist(u, v) < r + v.rad) { hit.add(v); api.damage(u, v, C.ap(u) * (tier >= 2 ? 1.8 : 1.4), { type: 'fire' }); if (v.alive) { v.burn = Math.max(v.burn || 0, tier >= 3 ? 4 : 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.2, u); } } }
+        for (const v of api.enemies(u)) if (!hit.has(v) && api.gap(u, v) < r + v.rad) { hit.add(v); api.damage(u, v, C.ap(u) * (tier >= 2 ? 1.8 : 1.4), { type: 'fire' }); if (v.alive) { v.burn = Math.max(v.burn || 0, tier >= 3 ? 4 : 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.2, u); } } }
     });
   };
   // Rises from its ashes (75%, then 25%). The revive itself is unchanged (same lives, same instant revive, targetable,
@@ -1303,7 +1303,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
       Pp.push({ k: 'p', x: u.x, y: u.y, z: z0 + 10, vx: side * Math.cos(a) * v, vy: 0, vz: Math.sin(a) * v + 20, life: 0.55 + i * 0.02, c: PHX[(i + 1) % PHX.length], s: 2, g: 0, fade: 1, flame: 1 }); }
     api.T.scorch(u.x, u.y, 24); api.T.ignite(u.x, u.y, 30, 0.9);
     // the shockwave of rebirth burns and hurls back nearby foes
-    for (const v of api.enemies(u)) if (api.dist(u, v) < 52 + v.rad) { api.damage(u, v, C.ap(u) * 1.5, { type: 'fire', knock: 60 }); if (v.alive) { v.burn = Math.max(v.burn || 0, 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.2, u); } }
+    for (const v of api.enemies(u)) if (api.gap(u, v) < 52 + v.rad) { api.damage(u, v, C.ap(u) * 1.5, { type: 'fire', knock: 60 }); if (v.alive) { v.burn = Math.max(v.burn || 0, 3); C.status(api, v, 'burn', 3, C.ap(u) * 0.2, u); } }
     api.text(u.x, u.y - 38, 'REBIRTH!', '#ffe680', 1.7); api.text(u.x, u.y - 26, (A.n === 1 ? 'I' : 'II') + ' · ' + Math.round(A.share * 100) + '%', '#ffb04a', 1);
     api.S.play('boom'); api.S.play('roar');
   }

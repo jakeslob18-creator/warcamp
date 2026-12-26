@@ -12,7 +12,7 @@
   const pick = (api, u) => { const R = NEAR + 14 * (api.B.time || 0) + u.rad; let best = null, bw = 0; for (const v of api.enemies(u)) { if (!api.copyable(v) || Math.hypot(v.x - u.x, v.y - u.y) - v.rad > R) continue; const w = api.faceWorth(v); if (w > bw) { bw = w; best = v; } } return best; };
   G.ABILITIES.take_face = (api, u, t, tier) => {
     const v0 = pick(api, u), B = api.B; if (!v0) { // (nobody with a face to take: a rake across whoever is before it)
-      if (t && t.alive && api.dist(u, t) < u.range + u.rad + t.rad + 14) { api.faceTo(u, t.x); u.swing = 0.35; api.damage(u, t, u.atk * (u.ap || 1) * 2, { knock: 30 }); } else u.mana = u.manaMax * 0.8; return; }
+      if (t && t.alive && api.gap(u, t) < u.range + u.rad + t.rad + 14) { api.faceTo(u, t.x); u.swing = 0.35; api.damage(u, t, u.atk * (u.ap || 1) * 2, { knock: 30 }); } else u.mana = u.manaMax * 0.8; return; }
     let v = v0, done = false; api.faceTo(u, v.x); api.aoe(u, 'take', REACH, 0.35); X.wisp(B, u, v, REACH + 0.02, api.copyOf(v)); api.S.play('whoosh');
     api.channel(u, REACH + CHANGE * 0.7, (api, u, dt, el) => { if (done || el < REACH) return; done = true; if (!api.copyable(v)) v = pick(api, u); if (!v) return;
       const [id, T] = api.copyOf(v), n = Math.max(0, Math.min(2, tier - 1)); X.change(B, u, () => { api.mimic(u, v, G.FACE.share[n], { mend: G.FACE.mend[n], back: tier >= G.FACE.back }); }, CHANGE); u.stun = Math.max(u.stun || 0, CHANGE * 0.7);

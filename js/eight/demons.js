@@ -521,7 +521,7 @@
       else if (u.grab && !u.grab.jaws) { const g = u.grab, t = g.ph === 'lift' ? g.t : g.ph === 'hold' ? 0.2 + Math.min(0.25, g.t) : g.ph === 'raise' ? 0.45 + g.t * 1.3 : g.ph === 'slam' ? 0.66 + g.t : 0.45; if (F.mv !== 'g') go('g', t); F.t = t; F.slam = g.ph === 'slam'; F.pre = 0; if (g.v && g.v.flash > 0) g.v.flash = Math.max(0, g.v.flash - dt); } // (he whom he holds is seen, not a white shape)
      
       else { F.t += dt; u._bw = 0; if (F.mv === 'g') { if (F.slam) { F.mv = F.last = 'c'; F.t = 0; F.in = 0; F.out = 0; } else F.out = Math.max(F.out, 0.01); F.slam = false; }
-        const foe = u.tgt, P = u.pend, near = foe && foe.alive && !(u.charm && u.charm.idle), ready = near && B.started && u.atkT > 0 && u.atkT < LEAD && api.dist(u, foe) < u.range + u.rad + foe.rad + 6;
+        const foe = u.tgt, P = u.pend, near = foe && foe.alive && !(u.charm && u.charm.idle), ready = near && B.started && u.atkT > 0 && u.atkT < LEAD && api.gap(u, foe) < u.range + u.rad + foe.rad + 6;
         if (u.aoe === 'sweep' && u._ao && sw > 0) { if (F.mv !== 's' || F.t > 0.3) go('s', 0); F.t = u._ao.t - u._ao.hit; F.pre = 0; }
         else if (P && !P.sweep) { if (fresh || !F.pre) { if (!F.pre && !(F.mv && F.t < 0)) go(BNEXT[F.last] || 'w', 0); F.pre = 1; } F.t = -P.t; F.out = 0; }
         else if (F.pre && F.t > -0.21 && !ready) { F.pre = 0; if (F.t < 0) F.t = 0; } // (it has landed)

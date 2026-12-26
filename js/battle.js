@@ -2035,7 +2035,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     buff: (u, k, v, t, src) => addBuff(u, k === 'hot' ? { k, v, t, by: CREDIT || ACTOR || undefined } : { k, v, t }, src === undefined ? abilSrc() : src), // heal-over-time remembers its healer (stats); the same ability's buff refreshes rather than stacks
     charm, swallow, burrow, fear,
     toss: (src, v, vx, vy, vz) => { if (!v || !v.alive || v.pin) return; v.vx = vx; v.vy = vy; v.vz = vz; v.z = Math.max(v.z, 1); v.tossBy = src || null; }, // hurl a unit: it crashes into its friends where it lands
-    enemies: enemiesOf, allies: alliesOf, dist, flying,
+    enemies: enemiesOf, allies: alliesOf, dist, gap: reachDist, flying, // (gap: how far apart for a blow. Two large bodies are kept apart by their length, not by their rad: whoever asks 'is it in my reach?' asks this, or a whirl beside a hydra cuts nothing, user 26 Dec)
     nearest: (u, list) => (list || []).reduce((b, v) => (!b || dist(u, v) < dist(u, b) ? v : b), null),
     text: (x, y, s, c, z) => FX.text(x, y, s, c || '#fff', z || 1),
     label: (u, s) => label(u, s), stun: (u, s) => stunU(u, s), resist: resistOf,

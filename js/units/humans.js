@@ -984,7 +984,7 @@
       u.x = clamp(u.x + vx * sp * dt, 12, 628); u.y = clamp(u.y + vy * sp * dt, 90, 262); u.moving = true;
       if (Math.random() < 0.7) api.FX.dust(u.x - u.face * 12, u.y, 2);
       if (api.T && api.T.trample) api.T.trample(u.x, u.y, 12, 0.5);
-      for (const v of api.enemies(u)) if (!hit.has(v) && !api.flying(v) && api.dist(u, v) < u.rad + v.rad + 5) {
+      for (const v of api.enemies(u)) if (!hit.has(v) && !api.flying(v) && api.gap(u, v) < u.rad + v.rad + 5) {
         hit.add(v); api.damage(u, v, u.atk * u.ap * (T >= 2 ? 1.8 : 1.5), { knock: 80 }); if (v.alive) api.stun(v, T >= 3 ? 1 : 0.6);
       }
       if (!done && el >= dur - dt * 0.5) {
@@ -1005,7 +1005,7 @@
   };
   ABI.elf_verdantguard = (api, u, t, T) => {
     api.buff(u, 'armor', T >= 3 ? 40 : T >= 2 ? 35 : 25, 4); api.mendOver(u, u, 0.03, 4); api.FX.ring(u.x, u.y, 12, '#5a9a3a'); api.FX.sparkle(u.x, chest(u), '#9adf5a', 5); api.S.play('clank');
-    if (T >= 3) for (const v of api.enemies(u)) if (!api.flying(v) && api.dist(u, v) < 28 + v.rad) { api.stun(v, 1); api.FX.splinters(v.x, v.y); }
+    if (T >= 3) for (const v of api.enemies(u)) if (!api.flying(v) && api.gap(u, v) < 28 + v.rad) { api.stun(v, 1); api.FX.splinters(v.x, v.y); }
   };
   ABI.elf_prismatic = (api, u, t, T) => {
     const foes = byNear(api, u, api.enemies(u)).slice(0, 7); if (!foes.length) return;
@@ -1034,7 +1034,7 @@
     const hit = new Set(); let gored = false; u.face = Math.sign(dx) || u.face; api.S.play('whoosh');
     api.channel(u, dur, (api, u, dt) => {
       u.x = clamp(u.x + vx * sp * dt, 12, 628); u.y = clamp(u.y + vy * sp * dt, 30, 262); u.moving = true; if (Math.random() < 0.5) api.FX.dust(u.x, u.y, 1);
-      for (const v of api.enemies(u)) if (!hit.has(v) && !api.flying(v) && api.dist(u, v) < u.rad + v.rad + 4 && (T >= 3 || v === tg)) {
+      for (const v of api.enemies(u)) if (!hit.has(v) && !api.flying(v) && api.gap(u, v) < u.rad + v.rad + 4 && (T >= 3 || v === tg)) {
         hit.add(v); api.damage(u, v, u.atk * u.ap * 2, { knock: 60, crit: 1 }); if (v.alive && T >= 2) api.stun(v, 0.8); api.FX.blood(v.x, v.y, 6, 5, u.face, v);
         if (v === tg) { gored = true; if (T < 3) u.channel = null; }
       }

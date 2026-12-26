@@ -1879,7 +1879,7 @@
     onAct: (api, u, dt) => G.HydraCoil.think(api, u, dt), // (instead of a bite it may wind its necks round a larger one)
     onHit(api, u, t) { // the other heads bite too, spreading over enemies in reach
       const extra = (u._heads || 1) - 1; if (extra <= 0) return;
-      const foes = api.enemies(u).filter((v) => !api.flying(v) && api.dist(u, v) < u.range + u.rad + v.rad + 16);
+      const foes = api.enemies(u).filter((v) => !api.flying(v) && api.gap(u, v) < u.range + u.rad + v.rad + 16);
       for (let i = 0; i < extra; i++) {
         const v = foes.length > 1 && i % 2 ? foes[(i + 1) % foes.length] : t && t.alive ? t : foes[0]; if (!v || !v.alive) continue;
         api.damage(u, v, u.atk * 0.38, {});
@@ -1889,7 +1889,7 @@
   };
   AB.hydra_frenzy = (api, u, t, tier) => {
     const n = Math.max(1, u._heads || HYDRA_HEADS0[tier - 1]); u._hyAll = 1; u.swing = 0.25; // (every head at once: hydraLive)
-    const foes = api.enemies(u).filter((v) => !api.flying(v) && api.dist(u, v) < u.range + u.rad + v.rad + 40).sort((a, b) => api.dist(u, a) - api.dist(u, b));
+    const foes = api.enemies(u).filter((v) => !api.flying(v) && api.gap(u, v) < u.range + u.rad + v.rad + 40).sort((a, b) => api.dist(u, a) - api.dist(u, b));
     if (!foes.length && t && t.alive) foes.push(t);
     for (let i = 0; i < n && foes.length; i++) {
       const v = foes[i % foes.length]; if (!v.alive) continue;
@@ -1924,7 +1924,7 @@
       u.face = Math.sign(dx) || u.face; u.moving = true; u.anim = (u.anim || 0) + dt * 14;
       u.x += (dx / d) * sp * dt; u.y += (dy / d) * sp * dt * 0.8;
       if (api.R() < 0.6) api.FX.dust(u.x - u.face * 8, u.y, 2);
-      if (tier >= 3) for (const v of api.enemies(u)) if (v !== tgt && !trampled.has(v) && !api.flying(v) && api.dist(u, v) < u.rad + v.rad + 2) { trampled.add(v); api.damage(u, v, u.atk * u.ap, { knock: 50 }); if (v.alive && !v.big && !v.stunImm) { v.vx += (v.y < u.y ? -1 : 1) * 10; v.vy += (v.y < u.y ? -60 : 60); } }
+      if (tier >= 3) for (const v of api.enemies(u)) if (v !== tgt && !trampled.has(v) && !api.flying(v) && api.gap(u, v) < u.rad + v.rad + 2) { trampled.add(v); api.damage(u, v, u.atk * u.ap, { knock: 50 }); if (v.alive && !v.big && !v.stunImm) { v.vx += (v.y < u.y ? -1 : 1) * 10; v.vy += (v.y < u.y ? -60 : 60); } }
       if (d < u.rad + tgt.rad + 6) {
         hit = true; u.swing = 0.3;
         api.damage(u, tgt, u.atk * u.ap * [2.4, 2.8, 3.2][tier - 1], { knock: 60, crit: 1 });

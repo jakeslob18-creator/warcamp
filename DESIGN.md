@@ -1216,6 +1216,9 @@ Going into a fight no longer flashes the screen before it (js/ui.js main loop: t
 ## v0.9.127
 New looks: the Evil Eye line is the Gallows Squid (js/eight/gallowsquid.js, js/watcher.js), the Psionic Horror the Mindspinner (js/eight/mindspinner.js), the Death Knight the Pallbearer (js/eight/pallbearer.js), the Glabrezu the Hellfarrier (js/eight/hellfarrier.js), the Brain Crawlers the Skull Hermits (js/eight/skullhermits.js); ids and gifts as before. The hydra winds its heads round large and flying prey (js/units/hydracoil.js); uncommon elven archers call hunting hawks (js/units/rangerhawk.js); the Brood Wyrm coils up, its acid comes from the mouth and eats armor (js/eight/broodwyrm.js); the Siege Mech has four close moves (js/eight/siegemech.js); throwers pull their weapon out of a victim within reach (js/battle.js, wounds by weapon and body in js/wounds.js); the Balor no longer bursts when slain. Balance: about 75 units at all tiers (js/balance.js REB127, HEAL_MAX), the species bonuses closer together (js/data.js TRAITS); work/BALANCE_NOTES.md.
 
+## v0.9.128
+Abilities round oneself reach long bodies again (api.gap: the Undefeated's Storm of Axes did nothing to a hydra); the Goblin King's goblins and archers and the King of the Undead's skeletons have the numbers of the goblins and skeletons one can buy (js/balance.js SUMMON_LIKE), one more a call; the Gallows Squid's every cast has a disintegration beam on its target; the final bosses' second forms have about three quarters of the first form's health (were 23 to 60 percent) and are stronger, aim 35 percent beaten without spells; first forms back to their old difficulty after the last balance update; the War-Blimp drops one goblin more.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

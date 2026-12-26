@@ -1332,7 +1332,7 @@
       uu.moving = true; uu.anim += dt * 14; uu.swing = 0.12;
       if (api.R() < 0.6) api.FX.dust(uu.x, uu.y, 2);
       if (api.T.trample && api.R() < 0.3) api.T.trample(uu.x, uu.y, uu.rad * 0.6, 0.3);
-      for (const v of api.enemies(uu)) if (!hit.has(v) && !api.flying(v) && api.dist(uu, v) < uu.rad + v.rad + 4) {
+      for (const v of api.enemies(uu)) if (!hit.has(v) && !api.flying(v) && api.gap(uu, v) < uu.rad + v.rad + 4) {
         hit.add(v); api.damage(uu, v, uu.atk * uu.ap * (v === t ? o.dmg : o.dmg * 0.6), { knock: o.knock });
         if (o.stun && v === t) stun(v, o.stun);
       }
@@ -1388,7 +1388,7 @@
       uu.face = Math.sign(t.x - uu.x) || uu.face;
       if (el > 0.2 + hits * 0.3 && hits < 3) {
         hits++; uu.swing = 0.2;
-        if (!t.alive || api.dist(uu, t) > uu.range + uu.rad + t.rad + 10) return;
+        if (!t.alive || api.gap(uu, t) > uu.range + uu.rad + t.rad + 10) return;
         const dealt = api.damage(uu, t, uu.atk * uu.ap * 1.1, { knock: hits === 3 ? 40 : 0 }) || 0;
         if (hits === 3) stun(t, 1);
         if (tier >= 3) { api.heal(uu, dealt * 0.3); status(api, t, 'poison', 3, uu.atk * 0.15, uu); }
@@ -1399,7 +1399,7 @@
     if (!t) return; const n = tier >= 3 ? 5 : tier >= 2 ? 4 : 3; let hits = 0;
     api.channel(u, 0.12 * n + 0.1, (api2, uu, dt, el) => {
       if (el > 0.05 + hits * 0.12 && hits < n) { hits++; uu.swing = 0.1; uu.face = Math.sign(t.x - uu.x) || uu.face;
-        if (t.alive && api.dist(uu, t) < uu.range + uu.rad + t.rad + 8) { api.damage(uu, t, uu.atk * uu.ap * 0.7, {}); if (tier >= 3) status(api, t, 'poison', 2, uu.atk * 0.1, uu); } }
+        if (t.alive && api.gap(uu, t) < uu.range + uu.rad + t.rad + 8) { api.damage(uu, t, uu.atk * uu.ap * 0.7, {}); if (tier >= 3) status(api, t, 'poison', 2, uu.atk * 0.1, uu); } }
     });
   };
   AB.feral_rend = (api, u, t, tier) => {
@@ -1451,7 +1451,7 @@
     const was = u._wasBurrow; u._wasBurrow = u.gone === 'burrow';
     if (!was || u.gone) return;
     for (const e of near(api, u, u.x, u.y, u.rad + 30)) status(api, e, 'acid', 3, u.atk * 0.08, u);
-    const v = api.enemies(u).filter((e) => !api.flying(e) && !e.gone && (e.wrad || e.rad) <= 7.5 && api.dist(u, e) < u.rad + 26).sort((a, b) => b.maxhp - a.maxhp)[0];
+    const v = api.enemies(u).filter((e) => !api.flying(e) && !e.gone && (e.wrad || e.rad) <= 7.5 && api.gap(u, e) < u.rad + 26).sort((a, b) => b.maxhp - a.maxhp)[0];
     if (v && api.swallow) api.swallow(u, v);
   } };
   AB.devour = (api, u, t, tier) => {
@@ -1470,7 +1470,7 @@
       gulp(smallNear(u.x, u.y));
     };
     const s0 = smallNear(u.x, u.y);
-    if (s0 && api.dist(u, s0) < u.rad + 22) { u.swing = 0.4; gulp(s0); return; }
+    if (s0 && api.gap(u, s0) < u.rad + 22) { u.swing = 0.4; gulp(s0); return; }
     if (api.burrow) { api.burrow(u, t.x, t.y); return; } // Systems tunnels and erupts; the wurm_gulp passive swallows prey on eruption
     // fallback tunnelling: sink, travel, erupt
     const tx = t.x, ty = t.y;
@@ -1511,7 +1511,7 @@
             if (tier >= 3) { if (v.alive) api.buff(v, 'armor', -20, 5); api.heal(c, dealt * 0.5); } } }
       });
     };
-    const reach = () => api.dist(u, v) <= u.range + u.rad + v.rad + 4;
+    const reach = () => api.gap(u, v) <= u.range + u.rad + v.rad + 4;
     if (reach()) { roll(u); return; }
     // a quick lunge across the gap, jaws first
     u.face = Math.sign(v.x - u.x) || u.face; api.S.play('swish');

@@ -22,7 +22,7 @@
   const deep = (u, v) => (u.team ? -v.x : v.x); // (how far back it stands behind its own lines)
   function mark(api, u, t) {
     const all = api.enemies(u).filter((v) => !(v.invis > 0) && !v.gone && !v.held), low = all.filter((v) => !api.flying(v)), es = low.length ? low : all; if (!es.length) return null; // (a flyer only where nobody else is left)
-    const near = es.filter((v) => api.dist(u, v) < REACH), far = near.filter((v) => api.dist(u, v) > HOP + v.rad), L = far.length ? far : near;
+    const near = es.filter((v) => api.gap(u, v) < REACH), far = near.filter((v) => api.dist(u, v) > HOP + v.rad), L = far.length ? far : near;
     if (!L.length) return t && es.includes(t) ? t : es.sort((a, b) => api.dist(u, a) - api.dist(u, b))[0];
     return L.sort((a, b) => deep(u, b) + (b.def.ranged ? 40 : 0) - deep(u, a) - (a.def.ranged ? 40 : 0))[0];
   }
@@ -46,9 +46,9 @@
       // down it comes: the blow, the dust, the beat of its wings
       u._glide = null; const v = g.v, T2 = g.tier >= 2, m = u.atk * (u.ap || 1); if (v && v.alive && !v.gone && !api.flying(v)) u.sw = { v, k: 'land', ph: 'stand', t: 0, n: 0, S: 1.8 + api.R() * 1.4, open: true }; /* (it stays down and fights on foot for a moment before it is up again) */ u.z = 0; u.vz = 0; u.vx *= 0.15; u.vy *= 0.15; u.atkT = Math.max(u.atkT || 0, 0.4);
       if (api.aoeLand) api.aoeLand(u, 'glide', 0.55); api.FX.dust(u.x, u.y, 14); api.S.play('thud'); if (api.T && api.T.trample) api.T.trample(u.x, u.y, 7, 0.6);
-      if (v && v.alive && !v.gone && api.dist(u, v) < u.range + u.rad + v.rad + 12) { u.face = Math.sign(v.x - u.x) || u.face; api.damage(u, v, m * 2, { knock: 30 }); api.S.play('slash'); }
+      if (v && v.alive && !v.gone && api.gap(u, v) < u.range + u.rad + v.rad + 12) { u.face = Math.sign(v.x - u.x) || u.face; api.damage(u, v, m * 2, { knock: 30 }); api.S.play('slash'); }
       if (T2) { const r = 32; beat(api, u, r); api.FX.ring(u.x, u.y, r, '#e8dcc0'); api.S.play('whoosh');
-        for (const w of api.enemies(u)) if (w.alive && !w.gone && w !== v && !api.flying(w) && !w.big && !w.heavy && w.rad <= 11 && !(w.card && w.card.boss) && api.dist(u, w) < r + w.rad) { const a = Math.atan2(w.y - u.y, w.x - u.x); w.vx = (w.vx || 0) + Math.cos(a) * 190; w.vy = (w.vy || 0) + Math.sin(a) * 90; w.vz = Math.max(w.vz || 0, 55); w.z = Math.max(w.z || 0, 0.5); } }
+        for (const w of api.enemies(u)) if (w.alive && !w.gone && w !== v && !api.flying(w) && !w.big && !w.heavy && w.rad <= 11 && !(w.card && w.card.boss) && api.gap(u, w) < r + w.rad) { const a = Math.atan2(w.y - u.y, w.x - u.x); w.vx = (w.vx || 0) + Math.cos(a) * 190; w.vy = (w.vy || 0) + Math.sin(a) * 90; w.vz = Math.max(w.vz || 0, 55); w.z = Math.max(w.z || 0, 0.5); } }
       if (g.tier >= 3) { api.buff(u, 'aspd', 1.4, 4); if (api.text) api.text(u.x, u.y - (u.spr ? u.spr.h : 40) - 12, 'OATHBOUND', '#ffd86a', 0.95); }
     },
   };

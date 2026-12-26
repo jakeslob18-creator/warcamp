@@ -61,7 +61,7 @@
   const handAt = (u) => { const L = G.Eight && u._e8 ? G.Eight.ropesOf(u) : null, h = L && L[0]; if (h) return [u.x + G.Motion.faceOf(u) * h.x, u.y - (u.alt || 0) - (u.z || 0) + h.y]; /* (the hand that holds her whip) */ const x = u.x + u.face * 10, y = u.y - (u.alt || 0) - (u.spr ? u.spr.h : 60) * 0.56; return G.Motion && G.Motion.hand ? G.Motion.hand(u, x, y) : [x, y]; };
   const hookable = (api, v) => v && v.alive && !v.gone && !(v.invis > 0) && !v.swallowed && !v.held;
   // the farthest enemies in reach (the back line first: archers and casters count as farther)
-  const farFoes = (api, u, n, maxD = 240) => api.enemies(u).filter((v) => hookable(api, v) && api.dist(u, v) < maxD && api.dist(u, v) > u.rad + (v.rad || 6) + 18)
+  const farFoes = (api, u, n, maxD = 240) => api.enemies(u).filter((v) => hookable(api, v) && api.dist(u, v) < maxD && api.gap(u, v) > u.rad + (v.rad || 6) + 18)
     .map((v) => [v, api.dist(u, v) + (api.rngd(v) ? 80 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, n).map((a) => a[0]);
 
   // a barbed hook flies out on its chain, bites, and drags the victim to her feet (the big are only stopped, not moved)
@@ -189,7 +189,7 @@
     u._auraT = (u._auraT || 0) - dt;
     if (api.R() < dt * (hot ? 14 : 5)) { const a = api.R() * 6.283; embers(api, u.x + Math.cos(a) * u.rad * 0.8, u.y + Math.sin(a) * 4, api.R() * (u.spr ? u.spr.h : 60) * (hot ? 0.8 : 0.25), 1, 12); }
     if (u._auraT > 0) return; u._auraT = 0.5;
-    for (const v of api.enemies(u)) if (v.alive && !api.flying(v) && api.dist(u, v) < r + (v.rad || 6)) {
+    for (const v of api.enemies(u)) if (v.alive && !api.flying(v) && api.gap(u, v) < r + (v.rad || 6)) {
       api.buff(v, 'spd', slow, 0.7, u);
       if (burn) api.damage(u, v, u.atk * burn, { type: 'fire', dot: true });
     }

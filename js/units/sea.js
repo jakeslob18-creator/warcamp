@@ -574,7 +574,7 @@
 
   // crushing coil: a tentacle wraps a foe, squeezes, then slams it to the planks
   G.ABILITIES.kraken_squeeze = (api, u, t, tier) => {
-    const B = api.B, reach = u.range + u.rad + 14, v = api.enemies(u).filter((q) => !q.gone && !api.flying(q) && api.dist(u, q) < reach + q.rad).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0] || null; if (!v) return;
+    const B = api.B, reach = u.range + u.rad + 14, v = api.enemies(u).filter((q) => !q.gone && !api.flying(q) && api.gap(u, q) < reach + q.rad).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0] || null; if (!v) return;
     u.swing = 0.3; api.label(u, 'Crushing Coil');
     const slam = () => { api.damage(u, v, u.atk * (tier >= 2 ? 1.7 : 1.4), { knock: 50 }); api.B.shake = Math.max(api.B.shake || 0, 4); api.FX.dust(v.x, v.y, 12); if (B.T.crack) B.T.crack(v.x, v.y);
       if (tier >= 3) for (const q of api.enemies(u)) if (q !== v && api.dist(q, v) < 30 && !api.flying(q)) api.stun(q, 0.6); };
@@ -589,7 +589,7 @@
       let run = [P[0]], k = 0; const end = () => { if (run.length > 1) { const p = R.limb(run, tr, { roll: dr * 1.4, t: time, into: slots[k] && slots[k].c }); if (p) { slots[k++] = p; (run[run.length - 1][3] ? arms.front : arms.back).push(p); } } }; for (let i = 1; i < P.length; i++) { if (P[i][3] !== run[run.length - 1][3]) { const j = run[run.length - 1]; end(); run = [[j[0], j[1], j[2], P[i][3]]]; } run.push(P[i]); } end(); };
     const life = () => hold.t < hold.T && v.alive && u.alive, lay = (L) => (c, time) => { wind(time); for (const p of L) c.drawImage(p.c, 0, 0, p.w, p.h, p.x, p.y, p.w, p.h); };
     fxList(B).push({ y: () => v.y - 0.3, life, draw: lay(arms.back) }, { y: () => v.y + 0.3, life, draw: lay(arms.front) });
-    tick(B, (dt) => { hold.t += dt; if (!u.alive || !v.alive || v.gone || v.held || v.team === u.team || api.dist(u, v) > reach + v.rad + 40) { if (v.coiled === u) v.coiled = null; hold.t = hold.T; /* (cut, dead, or its prey is out of its reach: swallowed, carried off, on its side now) */ if (v.alive) v.stun = Math.min(v.stun, 0.2); return false; }
+    tick(B, (dt) => { hold.t += dt; if (!u.alive || !v.alive || v.gone || v.held || v.team === u.team || api.gap(u, v) > reach + v.rad + 40) { if (v.coiled === u) v.coiled = null; hold.t = hold.T; /* (cut, dead, or its prey is out of its reach: swallowed, carried off, on its side now) */ if (v.alive) v.stun = Math.min(v.stun, 0.2); return false; }
       v.grounded = Math.max(v.grounded || 0, 0.12); if (v.z > 0) { v.z = Math.max(0, v.z - dt * 90); v.vz = Math.min(0, v.vz || 0); } v.vx = v.vy = 0; // (wound up tight, it is held down on the planks)
       v.stun = Math.max(v.stun, 0.15); api.damage(u, v, u.atk * (tier >= 2 ? 1.25 : 1.0) * dt, { knock: 0, dot: true });
       if (Math.random() < dt * 6) api.FX.blood(v.x, v.y, v.spr.h * 0.5, 2, 0, v);
@@ -629,7 +629,7 @@
     onTick: (api, u, dt) => { u.anim = (u.anim || 0) + dt * 2.4; u._mvHold = 0.2; u.vx = 0; u.vy = 0; },
     onAct: (api, u, dt) => { const B = api.B, T = B.T, K = G.KRAKEN_SHOT, S = u._shot; if (!T || !T.racks || !u.rail) return false; u._shotCd = Math.max(0, (u._shotCd == null ? api.R() * 1.6 : u._shotCd) - dt);
       const foes = api.enemies(u).filter((v) => v.alive && !v.gone && !v.held && !v.swallowed && !(v.invis > 0));
-      if (!S) { if (u.throwA || u.pend || u.channel || foes.some((v) => api.dist(u, v) < u.range + u.rad + v.rad + 6 && api.reachUp(u, v))) { u._far = 0; return false; }
+      if (!S) { if (u.throwA || u.pend || u.channel || foes.some((v) => api.gap(u, v) < u.range + u.rad + v.rad + 6 && api.reachUp(u, v))) { u._far = 0; return false; }
         if ((u._far = (u._far || 0) + dt) < K.wait || u._shotCd > 0 || !foes.length) return false; const r = T.racks.filter((q) => q.left > 0 && q.rail === u.rail && Math.abs(q.x - u.x) < K.reach).sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x))[0]; if (!r) return false;
         u._shot = { t: 0, r }; u.face = Math.sign(r.x - u.x) || -1; u.swing = 0.25; u.swingKind = 'melee'; return true; } // (it comes down on the rack)
       S.t += dt; if (S.t < K.aim * 0.7) u.face = Math.sign(S.r.x - u.x) || u.face; if (!S.got && S.t >= K.take) { S.got = true; if (S.r.left < 1) { u._shot = null; return false; } S.r.left--; u._tipBall = T.ball; api.S.play('clank'); // (drawn in the arm's own tip: js/fx.js heldRock)

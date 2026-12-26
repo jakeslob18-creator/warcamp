@@ -67,7 +67,7 @@
   // n: arrows in a volley, vol: volleys, gap: seconds between two, dmg: of one arrow (x attack), on: what is left of it for the second enemy (Tier 3), wide: how far apart the enemies of one group may stand
   const VO = (G.RIDE_VOLLEY = Object.assign({ n: [4, 5, 6], vol: [3, 3, 4], gap: 0.45, dmg: [0.6, 0.6, 0.54], on: 1, wide: 58, slow: 0.65 }, G.RIDE_VOLLEY || {}));
   function volley(api, u, V) {
-    const T = u.tier, R = u.range + u.rad + 30, all = api.enemies(u).filter(seen); let foes = all.filter((v) => api.dist(u, v) < R + v.rad); if (!foes.length) { const v = api.nearest(u, all); if (!v || api.dist(u, v) > R * 1.5) return false; foes = [v]; }
+    const T = u.tier, R = u.range + u.rad + 30, all = api.enemies(u).filter(seen); let foes = all.filter((v) => api.gap(u, v) < R + v.rad); if (!foes.length) { const v = api.nearest(u, all); if (!v || api.dist(u, v) > R * 1.5) return false; foes = [v]; }
     // the thickest knot of them (his target's, if there is nothing in it), and the arrows shared out among it from the middle out
     const near = (c) => foes.filter((v) => Math.hypot(v.x - c.x, v.y - c.y) < VO.wide); let mid = null, bn = -1; for (const c of foes) { const n = near(c).length + (c === u.tgt ? 0.5 : 0) - api.dist(u, c) / 900; if (n > bn) { bn = n; mid = c; } }
     const L = near(mid).sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y)), n = T3(VO.n, T), dmg = u.atk * (u.ap || 1) * T3(VO.dmg, T);

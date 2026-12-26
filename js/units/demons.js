@@ -258,7 +258,7 @@
       if (api.R() < dt * 10) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2.2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.9, 0, 2);
       if (!u.channel) u.hover = !!(u.tgt && u.tgt.alive && api.flying(u.tgt));
       if (u._auraT > 0) return; u._auraT = 1;
-      for (const v of api.enemies(u)) if (api.dist(u, v) < 38 + v.rad) { api.damage(u, v, u.atk * 0.12, { type: 'fire', fire: true }); if (v.alive) stat(api, v, 'burn', 1.5, 2, u); }
+      for (const v of api.enemies(u)) if (api.gap(u, v) < 38 + v.rad) { api.damage(u, v, u.atk * 0.12, { type: 'fire', fire: true }); if (v.alive) stat(api, v, 'burn', 1.5, 2, u); }
     },
   };
 
@@ -1136,7 +1136,7 @@
 
   AB.pincer_crush = (api, u, t, tier) => {
     if (!t || !t.alive) return;
-    const victims = [t]; if (tier >= 3) { const v2 = api.enemies(u).filter((v) => v !== t && v.alive && !api.flying(v) && api.dist(u, v) < 34 + v.rad).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0]; if (v2) victims.push(v2); }
+    const victims = [t]; if (tier >= 3) { const v2 = api.enemies(u).filter((v) => v !== t && v.alive && !api.flying(v) && api.gap(u, v) < 34 + v.rad).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0]; if (v2) victims.push(v2); }
     const held = victims.filter((v) => !v.stunImm && !v.big && (v.rad || 8) <= 16);
     for (const v of victims) if (!held.includes(v)) { api.damage(u, v, u.atk * u.ap * (tier >= 2 ? 2.6 : 2.1), { knock: 40 }); }
     if (!held.length) { api.S.play('slash'); return; }
@@ -1159,7 +1159,7 @@
       if (G.PitFight) G.PitFight.tick(api, u, dt); // (mace, claw and fire by turns: js/eight/demons.js)
       if (api.R() < dt * 6) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.8, 0, 1);
       u._pfT -= dt; if (u._pfT > 0 || (u.tier || 1) < 3) return; u._pfT = 1;
-      for (const v of api.enemies(u)) if (api.dist(u, v) < 46 + v.rad && !v.stunImm) { v.buffs.push({ k: 'atk', v: 0.85, t: 1.1 }); if (api.R() < 0.15) api.text(v.x, headY(v) - 6, 'afraid', '#c070ff', 0.6); }
+      for (const v of api.enemies(u)) if (api.gap(u, v) < 46 + v.rad && !v.stunImm) { v.buffs.push({ k: 'atk', v: 0.85, t: 1.1 }); if (api.R() < 0.15) api.text(v.x, headY(v) - 6, 'afraid', '#c070ff', 0.6); }
     },
     onHit(api, u, t) { if (t && u.def.ranged && !u.meleeMode && api.dist(u, t) > 40) fireBurst(api, u, t.x, t.y, 15, u.atk * 0.3, t); },
   };
@@ -1615,7 +1615,7 @@
       if (!u._goreLand || u.z > 0 || u.vz > 0) return;
       const tier = u._goreLand; u._goreLand = 0; api.aoeLand(u, 'slam');
       api.FX.dust(u.x, u.y, 14); api.FX.ring(u.x, u.y, tier >= 2 ? 34 : 22, '#c8784a'); api.B.shake = Math.max(api.B.shake || 0, 3); api.S.play('thud');
-      if (tier >= 2) for (const v of api.enemies(u)) if (!api.flying(v) && api.dist(u, v) < 30 + v.rad) {
+      if (tier >= 2) for (const v of api.enemies(u)) if (!api.flying(v) && api.gap(u, v) < 30 + v.rad) {
         const a = Math.atan2(v.y - u.y, v.x - u.x); v.vx = (v.vx || 0) + Math.cos(a) * 90; v.vy = (v.vy || 0) + Math.sin(a) * 40; api.stun(v, 0.8);
         if (v !== u.tgt) api.damage(u, v, AP(u) * 0.9, { knock: 30 }); }
       if (tier >= 3) { api.buff(u, 'aspd', 1.6, 5); api.buff(u, 'ls', 0.3, 5); api.text(u.x, midY(u) - 14, 'HOWL!', '#ff7a4a', 1); api.FX.ring(u.x, u.y, 18, '#ff4a2a'); }
@@ -1625,12 +1625,12 @@
   // --- Stormhoof: sparks that shock; a straight bolt at range, a charged tail spin up close ---
   PS.stormhoof = { onTick(api, u, dt) { if (G.StormThrow) G.StormThrow.tick(api, u, dt); }, /* (for the eye only: js/eight/beasts.js) */ onHit(api, u, t) { if (!u.meleeMode && Math.random() < 0.3) stat(api, t, 'shock', 0.4, 0, u); } }; // its thrown sparks can shock (its tail just cuts)
   AB.storm_lash = (api, u, t, tier) => {
-    const near = api.enemies(u).filter((v) => !api.flying(v) && api.dist(u, v) < 34 + v.rad);
+    const near = api.enemies(u).filter((v) => !api.flying(v) && api.gap(u, v) < 34 + v.rad);
     if (u.meleeMode || near.length) { // charged tail spin
       const r = tier >= 2 ? 46 : 36; u.spinFor = 0.5; u.swingKind = 'melee'; if (api.aoeLand) api.aoeLand(u, 'spin', 0.5); else u.swing = Math.max(u.swing || 0, 0.3); api.S.play('zap'); api.S.play('whoosh'); // (once round and more, the tail held straight out)
       api.FX.ring(u.x, u.y, r, '#9ad8ff'); api.FX.ring(u.x, u.y, r * 0.6, '#e8f8ff');
       for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + Math.random() * 0.5, y0 = midY(u) + 6; api.FX.bolt(u.x, y0, u.x + Math.cos(a) * r, y0 + Math.sin(a) * r * 0.5, i % 2 ? '#9ad8ff' : '#e8f8ff'); }
-      for (const v of api.enemies(u)) if (!api.flying(v) && api.dist(u, v) < r + v.rad) {
+      for (const v of api.enemies(u)) if (!api.flying(v) && api.gap(u, v) < r + v.rad) {
         api.damage(u, v, AP(u) * (tier >= 2 ? 1.4 : 1.15), { type: 'lightning', noStatus: true, knock: 30 }); stat(api, v, 'shock', 0.4, 0, u);
         if (tier >= 3 && v.alive) api.stun(v, 0.9); }
       return;
