@@ -1196,6 +1196,9 @@ Two new legendaries: The Undefeated (Orcs; js/units/undefeated.js, js/eight/unde
 ## v0.9.121
 Two more legendaries: the Soulmonger (Demons; js/units/soulmonger.js, js/eight/soulmonger.js: G.Souls, B.soulQ, u.soulOf; chains the strongest enemy, its soul fights for him; a leader's soul without its leader's strength) and the Moonstag (Elves, support; js/units/moonstag.js, js/eight/moonstag.js: moonlight where it treads heals its side; js/gait.js u._pace, u._onPrint; js/deaths.js then / soft; def.calmSpirit; js/eight.js live.first).
 
+## v0.9.122
+The Dragon Hermit's second shape moves anew (js/eight/hermit.js, js/units/hermit.js): five blows by turns (overhead, flat, from below, tail, bite), a standing loop with breath and smoke, the club on his shoulder as he walks, the change in 13 pictures, a heavier Last Flight. No numbers changed.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
