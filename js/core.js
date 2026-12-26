@@ -105,6 +105,11 @@ G.Kept = (() => {
 // ---------- fullscreen (needs a tap/click; some embedded viewers and iPhone Safari don't allow it) ----------
 G.isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 G.autoFullscreen = (v) => { try { if (v !== undefined) localStorage.setItem('warcamp_autofs', v ? '1' : '0'); return localStorage.getItem('warcamp_autofs') !== '0'; } catch (e) { return true; } };
+// PHONES WITH A BAR OF BUTTONS (back, home, recent apps; user, 25 Dec): the bar stays on the screen while the game fills the rest, unless the player hides it in the settings. In landscape it stands at the side: that is how it is
+// told from phones that are swiped (a camera's cutout takes less). Remembered, since in full screen there is nothing to measure
+const kept = (k, v) => { try { if (v !== undefined) localStorage.setItem(k, v); return localStorage.getItem(k); } catch (e) { return null; } }, FULLGAP = 12, BARGAP = 44;
+G.phoneBar = () => { if (!G.isFullscreen() && window.innerWidth > window.innerHeight) { const long = Math.max(screen.width || 0, screen.height || 0), touch = navigator.maxTouchPoints > 0; if (touch && long > 0 && long < 1400) { const gap = long - window.innerWidth; if (gap >= BARGAP && gap < 160) kept('warcamp_phonebar', '1'); else if (gap >= 0 && !G.standalone) kept('warcamp_phonebar', '0'); } } return kept('warcamp_phonebar') === '1'; };
+G.keepBar = (v) => { if (v !== undefined) kept('warcamp_keepbar', v ? '1' : '0'); return kept('warcamp_keepbar') !== '0'; };
 let fsAsk = -1e9, fsIn = -1e9; G.fsSettling = () => { const n = performance.now(); return n - fsAsk < 450 || n - fsIn < 130; }; // (asked for, or just come: the screen's size is about to change)
 G.toggleFullscreen = (quiet) => {
   const blocked = () => { fsAsk = -1e9; if (quiet !== true) G.fsBlocked(); };
@@ -114,13 +119,19 @@ G.toggleFullscreen = (quiet) => {
     if (quiet !== true) G._fsUserOff = false;
     const req = el.requestFullscreen || el.webkitRequestFullscreen;
     if (!req || d.fullscreenEnabled === false) { blocked(); return; }
-    const p = req.call(el, { navigationUI: 'hide' }); fsAsk = performance.now();
+    const p = req.call(el, { navigationUI: G.phoneBar() && G.keepBar() ? 'show' : 'hide' }); fsAsk = performance.now();
     const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} };
     if (p && p.then) p.then(lock, blocked); else lock();
   } catch (e) { blocked(); }
 };
 G.fsBlocked = () => G.toast && G.toast('Fullscreen is blocked here. Open the game in its own browser tab, or Add to Home Screen.', '#ffb070');
-['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => { fsAsk = -1e9; fsIn = performance.now(); window.dispatchEvent(new Event('resize')); }));
+// WHOEVER LEAVES FULL SCREEN STAYS OUT OF IT (user, 25 Dec: it came back at the next touch and took the phone's buttons away again, so that the game was hard to leave). Only what the system drops by itself, with the
+// page out of sight just before or after (another app, the screen locked), is asked for again at the next tap. Out of sight for ten minutes counts as a new sitting
+let visAt = -1e9, awayAt = 0; document.addEventListener('visibilitychange', () => { const n = performance.now(); visAt = n; if (document.hidden) awayAt = n; else if (awayAt && n - awayAt > 6e5) G._fsUserOff = false; });
+const leftFull = (say) => { const at = performance.now(); G._fsHold = at + 900; if (G._fsUserOff || document.hidden || at - visAt < 1500) return; setTimeout(() => { if (document.hidden || visAt > at || G.isFullscreen() || G._fsUserOff) return; G._fsUserOff = true; if (say && G.toast && G.input.ptype === 'touch') G.toast('Full screen is off. The menu\'s settings turn it back on.', '#cfe4ff'); }, 700); };
+['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => { fsAsk = -1e9; fsIn = performance.now(); if (!G.isFullscreen()) leftFull(true); window.dispatchEvent(new Event('resize')); }));
+{ // (an installed app fills the screen without being asked: there it is the bars coming back that tell it)
+  let full = false; const look = () => { const short = Math.min(screen.width || 0, screen.height || 0), now = short > 0 && window.innerHeight >= short - FULLGAP; if (full && !now && G.standalone && !G.isFullscreen()) leftFull(false); full = now && !G.isFullscreen(); G.phoneBar(); }; window.addEventListener('resize', look); window.addEventListener('pointerdown', look, true); setTimeout(look, 400); }
 
 // ---------- input: one code path for mouse and touch ----------
 G.input = { x: -99, y: -99, down: false, hits: [], drag: null };
@@ -173,16 +184,18 @@ G.initInput = (cv) => {
     if (I.drag && I.drag.move) I.drag.move(I.x, I.y);
   });
   cv.addEventListener('wheel', (e) => { e.preventDefault(); pos(e); const o = G.overlay; if (o) { if (o.wheel) o.wheel(e.deltaY, I.x, I.y); return; } if (G.scene && G.scene.wheel) G.scene.wheel(e.deltaY, I.x, I.y); }, { passive: false });
-  // Fullscreen is asked for on a finger lift (that counts as a user gesture on Android). The system drops it now and then
-  // (screen lock, app switch, the notification shade), so it is asked for again on the next tap whenever it was lost.
+  // Fullscreen is asked for on a finger lift (that counts as a user gesture on Android), of a tap only: never of a swipe, which may be the one from the edge that
+  // brings the phone's own buttons back. What the system dropped (screen lock, app switch) is asked for again on the next tap; what the player left, is not (leftFull, above).
   // An installed app is already fullscreen; it only asks when the system bars are covering the top of the screen.
   const fsWanted = () => {
-    if (!G.autoFullscreen() || G._fsUserOff || G.isFullscreen()) return false;
+    if (!G.autoFullscreen() || G._fsUserOff || G.isFullscreen() || performance.now() < (G._fsHold || 0)) return false;
     if (!G.standalone) return true;
-    const short = Math.min(screen.width || 0, screen.height || 0); return short > 0 && window.innerHeight < short - 12;
+    const short = Math.min(screen.width || 0, screen.height || 0); return short > 0 && window.innerHeight < short - FULLGAP;
   };
+  let tap0 = null; window.addEventListener('pointerdown', (e) => { tap0 = { x: e.clientX, y: e.clientY, id: e.pointerId, edge: Math.min(e.clientX, window.innerWidth - e.clientX, e.clientY, window.innerHeight - e.clientY) < 14 }; }, true);
+  const tapped = (e) => !!tap0 && !tap0.edge && tap0.id === e.pointerId && Math.hypot(e.clientX - tap0.x, e.clientY - tap0.y) < 14;
   const up = (e) => {
-    if (e.type === 'pointerup' && e.pointerType === 'touch' && fsWanted() && performance.now() - (G._fsAt || 0) > 500) { G._fsAt = performance.now(); G.toggleFullscreen(true); }
+    if (e.type === 'pointerup' && e.pointerType === 'touch' && tapped(e) && fsWanted() && performance.now() - (G._fsAt || 0) > 500) { G._fsAt = performance.now(); G.toggleFullscreen(true); }
     ptrs.delete(e.pointerId);
     if (I.pinch) { if (ptrs.size < 2) I.pinch = null; return; }
     if (I.down && !I.consumed && I.pid !== e.pointerId) return; // (some other finger)

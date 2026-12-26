@@ -781,7 +781,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.119', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.120', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -794,7 +794,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.119', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.120', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -861,7 +861,7 @@ G.PackScene = (kind, cards, o = {}) => {
   const glows = new Map(), glow = (col2) => { const S = G.S || 1, key = `${col2}|${cw}|${ch}|${S}`; let g = glows.get(key); if (!g) { const m = Math.ceil(26 / S), cv = document.createElement('canvas'); cv.width = Math.ceil((cw + m * 2) * S); cv.height = Math.ceil((ch + m * 2) * S); const x = cv.getContext('2d'); x.setTransform(S, 0, 0, S, 0, 0); x.shadowColor = x.fillStyle = col2; x.shadowBlur = 22; x.fillRect(m + 4, m + 4, cw - 8, ch - 8); glows.set(key, (g = { cv, m, w: cv.width / S, h: cv.height / S })); } return g; };
   function pack() { const pk = Math.min(1.4, 1 + Math.max(0, G.H - 360) / 240), pw = 116 * pk, ph = 164 * pk, cy = G.H / 2 - 8; return { pw, ph, cx: G.W / 2, cy, mouth: cy - ph / 2 + Math.max(5, ph * 0.09) }; }
   const spawnMotes = () => { const P = pack(); for (let i = 0; i < 28; i++) motes.push({ x: P.cx + (Math.random() - 0.5) * P.pw * 0.8, y: P.mouth + Math.random() * 4, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 80, life: 0.7 + Math.random() * 0.8, max: 1.5, s: Math.random() < 0.3 ? 2 : 1 }); };
-  const finish = () => { if (done) return; done = true; G.handSel = null; (o.after || (() => G.go(G.ShopScene())))(); };
+  let doneAt = 0; const onward = () => { doneAt = performance.now(); try { (o.after || (() => G.go(G.ShopScene())))(); } catch (e) { if (G.fault) G.fault(e, 'pack'); } }, finish = () => { if (done) return; done = true; G.handSel = null; onward(); }; // (onward: asked again if nothing came of it, see update)
   const take = (cd) => {
     if (isR) { if (done) return; RN.s.relics.push(cd.id); RN.gotRelic(cd.id); G.Sfx.play('relic'); G.toast(`${G.RELICS[cd.id].name} is yours`, '#ffd23a'); RN.save(); finish(); return; }
     const r = RN.addCard(cd);
@@ -893,7 +893,7 @@ G.PackScene = (kind, cards, o = {}) => {
         () => { for (const cd of cards) glow(G.RAR[cdef(cd).rarity].color); takeY(0); }, ...Array.from({ length: G.LOGO_STEPS || 0 }, (_, f) => () => G.logoStep(f))].map(at);
     },
     update(dt) {
-      pt += dt; if (popS >= 0) popS += dt;
+      pt += dt; if (popS >= 0) popS += dt; if (done && !G.fade && G.scene === this && performance.now() - doneAt > 1500) onward();
       if (phase === 'pack') { cue('packSlice', CUT - 0.024); cue('packPop', POP); cue('pack', OPEN); }
       if (phase === 'pack' && pt > POP + 0.25 && !burst) { burst = true; spawnMotes(); }
       if (phase === 'pack' && pt > OPEN) { phase = 'reveal'; pt = 0; }
@@ -1284,8 +1284,14 @@ G.boot = () => {
   // the animation it first appears in. What was made before costs next to nothing, so the black lasts longer only where there is something to make
   // A job with a weight (job.w) that returns true is not done yet and goes on in the next frame (job.k: how far it is, 0..1; job.w: how much of the bar it is, else 1). Where all this takes longer than a third of a second
   // the campfire is lit in the dark with a bar under it, and once it burns it stays for a moment: it never just flashes by
+  // A battlefield that can't be set up (user, 25 Dec: after the first card of a run nothing happened any more; the screen of before stood there, its work done) must never leave anybody standing: it is tried again three times,
+  // with all kept pictures let go; then the page starts over into the very same place (js/resume.js), which also fetches a file that never arrived; if that has just been done, the title, the run being kept
+  const broken = (F, e) => { F.bad = (F.bad || 0) + 1; if (G.fault) G.fault(e, 'setting up'); else setTimeout(() => { throw e; }); if (F.bad <= 3) { G.Mem.purge(true); if (F.lit == null) F.lit = performance.now(); F.wait = performance.now() + 200 * F.bad; return true; }
+    const s = RN.s, mk = F.next.mark && F.next.mark(), here = /claude\.ai|claudeusercontent|anthropic/.test(location.hostname); let again = false; if (s && s.started) { if (mk) s.at = mk; try { RN.save(); } catch (q) { /* as it was last kept */ } }
+    try { const n = +sessionStorage.getItem('warcamp_again') || 0; if (!here && s && s.started && Date.now() - n > 60000) { sessionStorage.setItem('warcamp_again', String(Date.now())); sessionStorage.setItem('warcamp_back', 'run'); again = true; } } catch (q) { /* no place to note it */ }
+    if (again) { location.reload(); F.wait = performance.now() + 8000; return true; } G.fade = null; G.popup = null; G.overlay = null; G.scene = G.TitleScene(); G.toast('The battle could not be set up. Your run is kept: reload the game and continue.', '#ffb070'); return false; };
   const LIT = 330, STAY = 400; const making = (c) => { const F = G.fade, now = performance.now(); if (F.at == null) { F.at = F.t0 = now; F.k = F.full = 0; if (F.next.later) { F.k0 = 0.3; if (G.fightMs == null ? G.LOW || G.sluggish() : G.fightMs > 400) F.lit = now; return true; } } // (the black is on the screen first)
-    if (F.next.later) { if (F.lit != null && now - F.lit < 130) return true; let sc = null; try { sc = F.next.later(); } catch (e) { G.fade = null; setTimeout(() => { throw e; }); return false; } if (G.fade !== F) return true; F.next = sc; F.at = performance.now(); G.fightMs = Math.max(F.at - now, (G.fightMs || 0) * 0.6); try { localStorage.setItem('warcamp_fight_ms', Math.round(G.fightMs)); } catch (e) { /* not kept */ } if (G.arrived) G.arrived(sc); if (F.lit == null && F.at - now > 500) F.lit = F.at; /* (slower than thought: the first look at the field will take its time as well) */ return true; }
+    if (F.next.later) { if (F.lit != null && now - F.lit < 130) return true; if (F.wait && now < F.wait) return true; let sc = null; try { sc = F.next.later(); } catch (e) { return broken(F, e); } if (G.fade !== F) return true; F.next = sc; F.at = performance.now(); G.fightMs = Math.max(F.at - now, (G.fightMs || 0) * 0.6); try { localStorage.setItem('warcamp_fight_ms', Math.round(G.fightMs)); } catch (e) { /* not kept */ } if (G.arrived) G.arrived(sc); if (F.lit == null && F.at - now > 500) F.lit = F.at; /* (slower than thought: the first look at the field will take its time as well) */ return true; }
     if (!F.jobs) { F.jobs = []; safe(c, () => { F.jobs = F.next.ready ? F.next.ready(c) || [] : []; }); F.all = F.jobs.reduce((a, j) => a + (j.w || 1), 0); if (!F.jobs.length) return false; }
     if (G.fsSettling && G.fsSettling() && now - F.at < 600) { F.jobs = F.next.ready(c) || []; F.all = F.jobs.reduce((a, j) => a + (j.w || 1), 0); return true; } // (the first tap also asks for the whole screen: everything is sized for what comes of that)
     if (!F.jobs.length || now - F.at > 2500) { F.jobs = []; return F.lit != null && (now - F.lit < STAY || !F.full++); } // (never longer than that; the bar is seen full before it goes)

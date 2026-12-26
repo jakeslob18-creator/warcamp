@@ -164,7 +164,7 @@
     ogre: 1, black_orc: 1, minotaur: 1, skeleton_minotaur: 1, ent: 1 }; // (big bodies with hands; the heavy ones only manage rocks)
   // who fights with a tree: the bare-fisted ones (a lava golem would only set it alight; machines keep their own fists)
   const CLUB = { cyclops: 1, giant_ape: 1, colossus: 1, stone_golem: 1, ice_golem: 1, steel_construct: 1, earth_elemental: 1 };
-  const NOTREE = { goblin_mech: 1, goblin_stomper: 1, hermit_dragon: 1 }; // machines grab rocks and logs, they don't strip trees (and the old dragon has a tree of his own)
+  const NOTREE = { goblin_mech: 1, goblin_stomper: 1, hermit_dragon: 1, undefeated: 1 }; // (the old champion never lays his two axes by for a tree) machines grab rocks and logs, they don't strip trees (and the old dragon has a tree of his own)
   P.canLift = (u) => !P.off && !!(LIFT[u.def.id] || u.def.liftProps) && !u.def.fly && !u.def.holeFight;
   // (and big weapon-wielders too: the user asked for it. They lay their own weapon by while they swing the trunk; js/fx.js
   // draws them empty-handed under it, and when it snaps they have their own again)

@@ -1190,6 +1190,9 @@ Immunity to a kind of damage ends once it has shrugged off 75% of the unit's max
 ## v0.9.119
 Card emblems (sword, shield, heart) on large cards are fitted into a third of the card in whole screen pixels (js/cards.js emblemK) instead of jumping from 1 to 2 at 104 px of width; the team banner grows evenly, too.
 
+## v0.9.120
+Two new legendaries: The Undefeated (Orcs; js/units/undefeated.js, js/eight/undefeated.js: grows with kills, last stand; js/fx.js u.clock, u.pips, u.lit; js/units/giants.js second weapon) and the Bone Colossus (Undead; js/units/bonecolossus.js, js/eight/bonecolossus.js: gathers the fallen, grows by u.elderK, falls into skeletons; js/deaths.js grown; _taken: a body used up). Full screen: whoever leaves it stays out (js/core.js leftFull); what the system dropped is asked for again at the next tap, never at a swipe; phones with a button bar (G.phoneBar) keep it on the screen (navigationUI 'show'; G.keepBar, a button in the settings). Nobody is left standing: a battle that can't be set up is tried again, then the page starts over into the run (js/ui.js broken), a pack asks again if nothing came of the choice, the page loads again when one of its files didn't arrive (index.html), sw.js never serves a file of another version.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

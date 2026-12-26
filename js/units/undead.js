@@ -1220,7 +1220,7 @@
   PAS.u_deathknight = { onKill(api, u, v) {
     if ((u.tier || 1) < 3 || !v || v.summoned && v.def && v.def.id === 'skeleton_minion' || !fn(api, 'summon')) return;
     u._risen = (u._risen || []).filter((m) => m && m.alive); if (u._risen.length >= 4) return;
-    const m = api.summon(u, 'skeleton_minion', 2, v.x, v.y, {}); if (!m) return;
+    const m = api.summon(u, 'skeleton_minion', 2, v.x, v.y, {}); if (!m) return; v._taken = 1; // (nobody else raises it or takes its bones: js/units/bonecolossus.js)
     u._risen.push(m); api.FX.ring(v.x, v.y, 12, NECRO); parts(api, 8, v.x, v.y, NECRO, 0, 0, 16); api.text(v.x, v.y - 18, 'RISEN', '#8aff6a', 0.9);
   } };
   // the Lich: it floats, starts a little charged, and its phylactery brings it back once

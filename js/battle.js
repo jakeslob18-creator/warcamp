@@ -1975,7 +1975,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     castPt: (u) => G.Cast.pt(u, B), castBeam: (u, x, y, col, w) => G.Cast.beam(B, u, x, y, col, w), castTo: (u, x, y, col, o) => G.Cast.to(B, u, x, y, col, o), castFlash: (u, col, r) => G.Cast.flash(B, u, col, r), // (from the head of its staff, or its hand: js/castfx.js)
     sweepKindOf: (u) => sweepKind(u), // (which swarm sweep a unit would use: slash / swipe / slam / tail / spin, or null)
     aoe: (u, k, hit, after) => aoe(u, k, hit, after), aoeLand: (u, k, after) => aoeLand(u, k, after), aoeHold: (u, k) => aoeHold(u, k), // how a blow that hits all around is shown: it lands `hit` seconds from now / now / goes on and on (called every step)
-    damage: (src, t, amt, o) => damage(src, t, amt, o || {}),
+    damage: (src, t, amt, o) => damage(src, t, amt, o || {}), kill: (u, src, o) => { if (u && u.alive) kill(u, src && src.alive ? src : null, u.maxhp * 0.1, o || {}); }, // (kill: its time is up: js/units/undefeated.js)
     heal: (u, amt) => heal(u, amt), mend, mendOver, mendRoom, // (mend(healer, who, share): capped by G.HEAL_MAX)
     status: applyStatus,
     shoot: (u, t, o) => shoot(u, t, Object.assign({ kind: 'bolt', dmg: u ? u.atk : 5 }, o || {})),

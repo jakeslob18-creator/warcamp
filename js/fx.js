@@ -1010,7 +1010,7 @@ G.headH = (f) => {
   return (f._hd = Math.max(6, (f.ay || c.height) - top));
 };
 // some carry wings, antlers or a crest far over their heads: their bar hangs over the head itself (measured in its own columns), not up there at the tips
-{ const HIGH = new Set(['balor', 'pit_fiend', 'horned_devil', 'red_dragon', 'omvara', 'omvara_unbound', 'chain_queen2', 'solar', 'planetar', 'roc', 'wyrmsworn', 'wyrmfiend', 'chimera', 'hermit_dragon', 'basilisk']);
+{ const HIGH = new Set(['balor', 'pit_fiend', 'horned_devil', 'red_dragon', 'omvara', 'omvara_unbound', 'chain_queen2', 'solar', 'planetar', 'roc', 'wyrmsworn', 'wyrmfiend', 'chimera', 'hermit_dragon', 'basilisk', 'undefeated']);
   G.barH = (u) => { const f = u.spr.walk[0], all = G.headH(f), id = u.def.id, F = f && f.face; if (!F || !HIGH.has(id)) return all; if (f._hc != null) return f._hc;
     let top = -1; try { const c = f.c, w = c.width, h = c.height, r = Math.max(4, F.r || 4) * 1.25, x0 = Math.max(0, Math.floor(F.x - r)), n = Math.min(w, Math.ceil(F.x + r) + 1) - x0, d = c.getContext('2d').getImageData(x0, 0, n, h).data;
       out: for (let y = 0; y < h; y++) { let q = 0; for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 60 && ++q >= 3) { top = y; break out; } } } catch (e) { top = -1; }
@@ -1215,24 +1215,25 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
   // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
   for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
-    const hb = u.elder ? Math.max(G.barH(u), u._crH || 0) * u.elderK + 2 : G.barH(u), large = u.big || hb > 34;
+    const hb = u.elder || u.elderK > 1 ? Math.max(G.barH(u), u._crH || 0) * u.elderK + 2 : G.barH(u), large = u.big || hb > 34;
     const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = skullOf(u);
     const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, caster = u.manaMax > 0 && !u.summoned && /^(mage|summoner|support)$/.test(u.def.cls), mH = u.manaMax ? (large || caster ? 2 : 1) : 0;
     let top = Math.round(u.y - u.alt - u.z - hb - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)
     if (B.viewTop != null) top = Math.max(top, Math.ceil(B.viewTop) + 3 + rows * 10 + (boss === 'boss' ? 11 : boss ? 7 : 0));
     const crest = u.team === 0 && !u.summoned && ((u.card.tier || 1) >= 2 || u.def.rarity === 'mythic') ? 2 : 0; // silver+ bars wear a crest on top
     if (u.hp < u.maxhp || boss || large || caster) { // (large creatures always show theirs, and so do those who live by their mana: a Necromancer at the back is seldom hurt, and his next spell is what you watch for)
-      const fw = Math.ceil(w * Math.max(0, u.hp) / u.maxhp);
+      const fw = Math.ceil(w * Math.max(0, u.hp) / u.maxhp), clk = u.clock; // (clock: nothing can put it down for a moment, and this is how long: a bar of light that runs out in place of its health, js/units/undefeated.js)
       barFrame(ctx, u, x, top, w, hpH + (mH ? mH + 1 : 0), boss);
       ctx.fillStyle = u.team ? '#4a1418' : '#123a1c'; ctx.fillRect(x, top, w, hpH); // the lost part stays visible, dark
       ctx.fillStyle = u.team ? '#ff3e50' : '#3ee070'; ctx.fillRect(x, top, fw, hpH);
       ctx.fillStyle = u.team ? '#ff9aa4' : '#a8ffbc'; ctx.fillRect(x, top, fw, 1);
-      if (G.CBC) G.CBC.bar(ctx, u, x, top, w, fw, hpH); // (colorblind modes: js/colorsafe.js)
+      if (clk != null) { const cw = Math.ceil(w * clk), hot = clk < 0.3 && ((time * 8) | 0) % 2; ctx.fillStyle = '#4a3410'; ctx.fillRect(x, top - 1, w, hpH + 1); ctx.fillStyle = hot ? '#ffffff' : '#ffd23a'; ctx.fillRect(x, top - 1, cw, hpH + 1); ctx.fillStyle = '#fff8d8'; ctx.fillRect(x, top - 1, cw, 1); } else if (G.CBC) G.CBC.bar(ctx, u, x, top, w, fw, hpH); // (colorblind modes: js/colorsafe.js)
       if (mH) { const my = top + hpH + 1; ctx.fillStyle = '#16223a'; ctx.fillRect(x, my, w, mH); ctx.fillStyle = G.CBC ? G.CBC.mana : '#4aa8ff'; ctx.fillRect(x, my, Math.ceil(w * u.mana / u.manaMax), mH); }
     }
+    const pp = u.pips ? 4 : 0; if (pp) { const [n, m] = u.pips, x0 = Math.round(u.x - (m * 3 - 1) / 2), y0 = top - 4 - crest; ctx.fillStyle = '#0a0608'; ctx.fillRect(x0 - 1, y0 - 1, m * 3 + 1, 4); for (let i = 0; i < m; i++) { ctx.fillStyle = i < n ? '#ffb45a' : '#4a3a34'; ctx.fillRect(x0 + i * 3, y0, 2, 2); } } // (pips: how many of its steps it has climbed)
     // status and buff icons in rows of up to six above the bar (a boss is marked by the skull on its bar, no crown)
     for (let r = 0; r < rows; r++) {
-      const row = icons.slice(r * per, r * per + per), sx = Math.round(u.x - (row.length * 10 - 1) / 2), iy = top - 12 - crest - r * 10;
+      const row = icons.slice(r * per, r * per + per), sx = Math.round(u.x - (row.length * 10 - 1) / 2), iy = top - 12 - crest - pp - r * 10;
       row.forEach(([k, pol], i) => { ctx.drawImage(G.statusIcon(k, pol), sx + i * 10, iy); B.iconHits.push({ x: sx + i * 10, y: iy, k, pol, u }); });
     }
   }
@@ -1414,6 +1415,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const pic = G.Wounds && G.Wounds.geo(bf0.c) ? bf0.c : b8.c, sv = u._sv || (u._sv = { c: null, sg: 1 }); sv.c = pic; sv.sg = (E ? E.sx : vf) < 0 ? -1 : 1; // (the picture it is seen in: js/wounds.js)
     const WG = u.stuckW && G.Wounds && G.Wounds.geo(pic), wl = u.stuckW ? (WG ? u.stuckW.filter((w) => !w.at) : u.stuckW) : null, sk = wl && wl.length ? stuckView(u, f, E, E1, LV ? LV.bare : bf0) : null; if (sk) { sk.list = wl; G.drawStuck(c, u, sk, 0); } // weapons stuck in it, on the side turned from you: behind the body, only what sticks out past it shows
     if (LV) G.StalkEyes.at(u, B, x, y + sinkPx, (E ? E.sx : vf) < 0 ? -1 : 1, eK, M ? (E1 ? Math.round(M.dx * E.V.c) : M.dx) : 0, M ? (E1 ? Math.round(M.dy + M.dx * E.V.s * 0.5) : M.dy) : 0, pR, pX, pY, M && M.br > 0.4 && !Math.round(-Y0 * (pY - 1)) ? 1 : 0); // (where its eyes are, for what they let fly)
+    if (u.lit && u.alive) { const [col, al] = u.lit, a0 = c.globalAlpha, v = whole ? G.pixPose(bf0.c, -X0, -Y0, pR, pX, pY, M ? M.br : 0, col) : null, t1 = c.getTransform(); c.globalAlpha = a0 * al; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { if (v) { c.setTransform(T0); c.translate(dx, dy); G.putPose(c, v, jx - v.ax, -v.ay); } else c.drawImage(G.tintOf(bf0.c, col), X0 + dx, Y0 + dy); } c.setTransform(t1); c.globalAlpha = a0; } // (lit: a rim of light round it)
     put(body); if (u.elder && u.alive) G.elderCrown(c, u, bf1, X0, Y0, time);
     if (u.gulp && G.WurmFx) G.WurmFx.drawGulp(c, u, f, 'front'); // the gulp sliding down its throat
     if (u.grab && u.grab.jaws && inJaws(u.grab.v)) { if (E1 && E1.f.face) drawPrey(c, u, E1.f, () => put(body), time); else if (f.face) { lean(); drawPrey(c, u, f, () => put(body), time); c.restore(); } }

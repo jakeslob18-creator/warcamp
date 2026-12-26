@@ -62,7 +62,8 @@
     G.txt(c, 'Auto fullscreen', PX + 46, y, '#f0e4c8', 12, 'left', true);
     const af = G.autoFullscreen ? G.autoFullscreen() : false;
     G.button(c, af ? 'On' : 'Off', sx, y - 12, 64, 24, af ? '#3d8b4a' : '#5a4a6a', () => G.autoFullscreen && G.autoFullscreen(!af), { size: 11 });
-    G.txt(c, 'phones only', sx + 74, y, '#9a90a8', 10, 'left');
+    if (G.phoneBar && G.phoneBar()) { const kb = G.keepBar(); G.button(c, kb ? 'Buttons stay' : 'Buttons hide', sx + 70, y - 12, 80, 24, kb ? '#3d8b4a' : '#5a4a6a', () => { G.keepBar(!kb); G.Sfx.play('cardHover'); if (G.isFullscreen()) G.toast(kb ? 'Hidden from the next full screen on' : 'Kept from the next full screen on', '#cfe4ff'); }, { size: 9.5 }); } /* (the bar with back, home and recent apps, while the game fills the screen: js/core.js) */
+    else G.txt(c, 'phones only', sx + 74, y, '#9a90a8', 10, 'left');
     y += step; // which card borders to use (js/pixframe.js)
     G.txt(c, 'Card borders', PX + 46, y, '#f0e4c8', 12, 'left', true);
     G.CARD_FRAMES.forEach(([id, name], i) => G.button(c, name, sx + i * 74, y - 12, 68, 24, G.CARD_FRAME === id ? '#3d8b4a' : '#5a4a6a', () => { G.setCardFrame(id); G.Sfx.play('cardHover'); }, { size: 9.5 }));
