@@ -641,12 +641,12 @@ G.Battle = function (cfg) {
     if (!t || !t.spr) { if (!o.aim && t) o.aim = { x: t.x, y: t.y }; if (!o.aim) return; t = { x: o.aim.x, y: o.aim.y, mvx: 0, mvy: 0, alt: 0, z: 0, spr: { h: 0 }, rad: 4, alive: false }; }
     const mz = u._stk && G.StalkEyes ? G.StalkEyes.fire(u, t) : null; if (mz) { o.eye = mz.col; o.ei = mz.i; } // (the Gallows Squid: seen to leave the very eye that fires, in its colour: js/watcher.js bolt; the shot itself goes as it would unseen)
     let sx = u.x + (u.saddle ? Math.sign(t.x - u.x) : u.face) * 4, sy = u.y, sz = u.alt + u.z + u.spr.h * (u.def.bowH || 0.6);
-    const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = Math.max(0.12, d / sp);
+    const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = Math.max(0.12, d / sp) + (o.lead ? Math.max(0, o.lead - 0.1) : 0); // (lead: a drawn-out throw, its def's shotBlow)
     const wa = o.kind === 'weapon' && !o.aim && t.alive && G.Wounds ? G.Wounds.aim(t) : null; if (wa) { o.ox = wa.x * (t._sv.sg < 0 ? -1 : 1); o.ad = wa.d; } // (a thrown weapon goes at some part of it, a wing as well as the chest: js/wounds.js)
     const tx = o.aim ? o.aim.x : t.x + t.mvx * fl + (wa ? o.ox : 0), ty = o.aim ? o.aim.y : t.y + t.mvy * fl;
     const tz = o.aim ? 0 : wa ? Math.max(2, t.alt + t.z - wa.y) : t.alt + t.z + t.spr.h * 0.5;
     // a caster's magic leaves the head of its staff, or its hand (js/castfx.js): it gathers there while the arm comes forward, then flies, and lands at the very moment it always did
-    let hold = 0; if (!mz && u._cp && o.kind !== 'weapon' && G.Cast.is(u.def)) { const q = G.Cast.pt(u, B); if (q.drawn) { sx = q.x; sz = q.z; hold = Math.min(o.basic ? 0.145 : 0.1, fl * 0.5); } }
+    let hold = 0; if (!mz && u._cp && o.kind !== 'weapon' && G.Cast.is(u.def)) { const q = G.Cast.pt(u, B); if (q.drawn) { sx = q.x; sz = q.z; hold = o.lead ? Math.min(o.lead, fl - 0.08) : Math.min(o.basic ? 0.145 : 0.1, fl * 0.5); } }
     if (u.rangerK && o.dmg && !o.aoe) o.dmg *= 1 + u.rangerK * Math.min(1, d / Math.max(1, u.range));
     B.proj.push(Object.assign({ x: sx, y: sy, z: sz, sx, sy, sz, tx, ty, tz, t: 0, T: fl, arc: o.arc != null ? o.arc : d * 0.12, src: u, tgt: t, spin: 0, hold }, o));
     S.play(o.kind === 'arrow' ? 'bow' : o.kind === 'needle' ? 'thwip' : o.kind === 'spore' ? 'puff' : ['arcane', 'firebolt', 'fireball', 'bolt', 'frost', 'lightning', 'eye', 'radiant', 'acid', 'poison', 'sunray'].includes(o.kind) ? 'zap' : 'throw');
@@ -947,7 +947,7 @@ G.Battle = function (cfg) {
     const shotHit = 0.9 * (t.blocker && !t.fighting ? 1 - (G.SHIELD_BLOCK || 0.75) * 0.7 : 1), aspd = Math.max(0.2, u.aspd);
     const dpsR = (u.atk * (h.shot || 1) * shotHit) / aspd, dpsM = (u.atk * (h.melee || 1)) / aspd;
     const H = Math.max(HY.horizon[0], Math.min(HY.horizon[1], t.hp / Math.max(1, dpsR)));
-    let mS = dpsM * Math.max(0, H - walkT); const rS = dpsR * H;
+    let mS = dpsM * Math.max(0, H - walkT) * (h.keen || 1); /* (keen: he would rather have it out with the blade: the Pallbearer) */ const rS = dpsR * H;
     if (!rngd(t)) { const theirs = (t.atk * (t.def.hybrid ? t.def.hybrid.melee || 1 : 1)) / Math.max(0.2, t.aspd); if (t.hp * theirs > 1.6 * u.hp * dpsM) mS *= 0.7; } // a brute that would win the slugging match: keep shooting (and back away)
     let crowd = 0; for (const v of B.units) if (v !== t && v.alive && !v.gone && v.team === t.team && !rngd(v) && !flying(v) && dist(v, t) < 40) crowd++; mS *= Math.pow(0.85, Math.min(4, crowd)); // walking into a pack
     const k = u.meleeMode && u._hyWhy === 'choice' ? HY.stayK : HY.enterK;
@@ -978,6 +978,9 @@ G.Battle = function (cfg) {
   // stop the moment it reaches the edge of its reach and set off again a frame later, every frame, its legs flickering
   // between a stride and the standing pose. Once it sets off it keeps walking until it is well inside reach while the
   // target retreats (just to the edge when it doesn't), and it only sets off again once the gap has really opened.
+  // How long a blow takes: a quarter of a second, or as long as its def says: blow (melee) / shotBlow (from afar): [seconds till it lands or leaves the hand, seconds of following through, 1: quicker the faster it strikes].
+  // How often it strikes, and so what it does a second, is the same either way
+  const blowOf = (u, shot, aspd) => { const b = shot ? u.def.shotBlow : u.def.blow; if (!b) return null; const k = b[2] ? Math.max(0.42, Math.min(1, aspd * 0.72 / (b[0] + b[1]))) : 1; return [b[0] * k, b[1] * k]; };
   function chasing(u, t, d, reach) {
     if (u._chT !== t) { u._chT = t; u._chase = d > reach * 0.95; }
     const away = ((t.mvx || 0) * (t.x - u.x) + (t.mvy || 0) * (t.y - u.y)) / (d || 1); // how fast the target is pulling away
@@ -1702,18 +1705,18 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       if (u.drainDip) u._dipT = G.DRAIN_DIP.linger; // (it lingers low while the drain lands)
       if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
       const late = u.sw && u.aloft ? 1 - u.atkT / aspd : 1, wait = u.sw && u.aloft ? clamp1(late, 1, FLT.catchUp) * FLT.kinds[diveKind(u)].blow : 1; if (u.sw) u.sw.n++; // (atkT runs on below 0 while it wheels round, ready: a blow after a wide turn is worth the wait)
-      u.atkT = aspd * (1 - Math.min(0.5, Math.max(0, late - FLT.catchUp))); /* (what it waited beyond that makes the next one come sooner: no single blow out of nowhere that does three times the harm. User, 25 Dec: a Tier 1 white dragon did over 90, 33 x 2.14 for the swoop x 1.5 on a frozen one) */ u.swing = u._lash && !rngd(u) ? 0.34 : u.def.blow && !rngd(u) ? u.def.blow[0] + u.def.blow[1] : 0.25; /* (def.blow: [seconds till it lands, seconds of following through]: a fighter whose blows are drawn out: the old Dragon Hermit's staff) */ if (!u.saddle) faceTo(u, t.x, 1); /* (from the saddle he shoots any way he likes, the horse goes on) */ u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
+      u.atkT = aspd * (1 - Math.min(0.5, Math.max(0, late - FLT.catchUp))); /* (what it waited beyond that makes the next one come sooner: no single blow out of nowhere that does three times the harm. User, 25 Dec: a Tier 1 white dragon did over 90, 33 x 2.14 for the swoop x 1.5 on a frozen one) */ const BL = u._lash && !rngd(u) ? null : blowOf(u, rngd(u), aspd); u._bw = BL ? BL[1] : null; u.swing = u._lash && !rngd(u) ? 0.34 : BL ? BL[0] + BL[1] : 0.25; /* (def.blow: [seconds till it lands, seconds of following through]: a fighter whose blows are drawn out: the old Dragon Hermit's staff) */ if (!u.saddle) faceTo(u, t.x, 1); /* (from the saddle he shoots any way he likes, the horse goes on) */ u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
       if (u.manaMax) gainMana(u, 10 * wait);
       const critRoll = (u.critC && R() < u.critC) || u.sure ? 1.8 : null; u.sure = false; // (sure: an Elf who has just dodged)
       const hy = u.def.hybrid;
       if (rngd(u)) {
         u.swingKind = 'shot';
-        shoot(u, t, { kind: u.def.proj || 'arrow', dmg: u.atk * u.shotMul * (hy ? hy.shot || 1 : 1), speed: u.def.proj === 'rock' ? 170 : 230, crit: critRoll || (u.shotMul > 1 ? 1 : null), type: u.def.dmgType, basic: true, color: u.def.projColor,
+        shoot(u, t, { kind: u.def.proj || 'arrow', dmg: u.atk * u.shotMul * (hy ? hy.shot || 1 : 1), speed: u.def.proj === 'rock' ? 170 : 230, lead: BL ? BL[0] : 0, crit: critRoll || (u.shotMul > 1 ? 1 : null), type: u.def.dmgType, basic: true, color: u.def.projColor,
           knock: u.shotKnock || (u.shotMul > 1 ? 50 : 0), stun: u.shotStun || 0, pierceLine: !!u.shotPierce });
         u.shotMul = 1; u.shotStun = 0; u.shotKnock = 0; u.shotPierce = false;
       } else {
         const back = stalking(u) && (behindOf(u, t) || !sneakRoom(u, t)); u.swingKind = 'melee';
-        u.pend = { t: u._lash ? 0.2 : u.def.blow ? u.def.blow[0] : 0.1, tgt: t, dmg: u.atk * wait * (onto ? FLT.kinds[diveKind(t)].meet : 1) * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : u.oneLeft && !u.club ? G.THROW.one : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club, saved: wait > 1.12 };
+        u.pend = { t: u._lash ? 0.2 : BL ? BL[0] : 0.1, tgt: t, dmg: u.atk * wait * (onto ? FLT.kinds[diveKind(t)].meet : 1) * u.shotMul * (hy ? hy.melee || 1 : 1) * (u.club && G.Props ? G.Props.dmgMul(u) : 1) * (u.unarmed && !u.club ? G.THROW.fist : u.oneLeft && !u.club ? G.THROW.one : 1), back, crit: back ? u.backMul + u.backBonus : critRoll, knock: u.heavy ? 70 : u.shotMul > 1 ? 40 : 0, club: !!u.club, saved: wait > 1.12 };
         if (back) { u.invis = 0; u.backBonus = 0; } u.stalk = 0; u.shotMul = 1; // (its first swing ends a stalk, from behind or not)
         const mv = !back && G.Blows && G.Blows[u.def.id]; if (mv && mv(B.api, u, t, aspd)) { /* it has moves of its own, and picks one: js/eight/siegemech.js */ }
         else if (back || !sweepTry(u, t, aspd)) { S.play(u.heavy ? 'swish' : 'slash'); // mobbed by small foes: a big unit sweeps them instead

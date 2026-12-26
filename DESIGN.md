@@ -1225,6 +1225,9 @@ Balance, last round of the big update: about 85 units at all tiers measured in m
 ## v0.9.130
 Late mimics have far less health than any final boss; the Hellfarrier really throws whoever he grabs; the Skull Hermits' leap takes half a second again; a Cyclops's den is easier; the Gallows Squid costs less to draw
 
+## v0.9.131
+The reroll turns the cards over as fast as the old flip (a third of a second); the Pallbearer walks in and fights with his sword; heavy new units' blows take as long as their weapons need; the Mindspinner's thread hooks its target
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

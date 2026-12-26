@@ -452,4 +452,9 @@
   const HEALS_MANY = new Set(['goblin_shamans', 'human_druid', 'plague_bearer', 'hobgoblins', 'orc_drummers', 'orc_grunts', 'orc_shamans', 'goblin_chieftain', 'elven_lifebinder', 'water_elemental', 'lightwarden', 'orc_warchief', 'elf_druid', 'merfolk_tidecaller', 'siren']);
   // (one that heals only itself and could never reach its ceiling does not mention it)
   G.abDesc = (def, tier = 1) => { const m = G.HEAL_MAX[def.id], v = m && m[tier - 1], many = HEALS_MANY.has(def.id) || (tier >= 3 && (def.id === 'human_cleric' || def.id === 'hobbits' || def.id === 'clay_golem')) || (tier >= 2 && def.id === 'sunpetal'); return def.ability.desc + (v && (many || v < G.tierStats(def, tier).hp) ? ` Heals at most ${v} health${many ? ' each' : ''} per cast.` : ''); };
+  // ===== v0.9.131 (user, 26 Dec: "Ensure pallbearer (and all new units) actually animate properly and their attacks have purpose. Pallbearer doesnt use sword as of now"): their thirteen pictures of a blow went by in a quarter of a second,
+  // a dagger's time, and the great sword was never seen. Now each has the time its weapon needs (js/battle.js blowOf: [till it lands or flies, following through, 1: quicker the faster it strikes]); how often they strike is as it was =====
+  const BLOWS = { death_knight: [0.3, 0.38], glabrezu: [0.27, 0.34], brood_wyrm: [0.26, 0.34], undefeated: [0.24, 0.32], fourarm: [0.24, 0.32], bone_colossus: [0.32, 0.4], primordial: [0.32, 0.4], drakebrute: [0.22, 0.3], basilisk: [0.24, 0.32], wyrmsworn: [0.17, 0.26], facetaker: [0.19, 0.26], intellect_devourer: [0.15, 0.21] },
+    SHOTS = { death_knight: [0.22, 0.3], mind_flayer: [0.24, 0.36], wyrmfiend: [0.2, 0.28], siren: [0.2, 0.3], spectre: [0.18, 0.26] };
+  for (const id in BLOWS) if (G.UNITS[id] && !G.UNITS[id].blow) G.UNITS[id].blow = BLOWS[id].concat(1); for (const id in SHOTS) if (G.UNITS[id]) G.UNITS[id].shotBlow = SHOTS[id].concat(1);
 })();

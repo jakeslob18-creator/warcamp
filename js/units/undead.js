@@ -963,8 +963,8 @@
         up: ['T2: Raises 2 skeletons.', 'T3: Raises 3 tougher skeletons.'] } },
     death_knight: { name: 'Pallbearer', tierNames: ['Pallbearer', 'Wakewarden', 'Lord of the Wake'], race: 'Undead', cls: 'tank', rarity: 'epic', count: 1, hp: 210, atk: 15, armor: 35,
       range: 105, speed: 27, aspd: 1.2, cost: 5, sprite: 'u_deathknight', ranged: true, proj: 'bolt', projColor: NECRO, weapon: 'greatsword', heavy: true, rad: 9, poise: 40, foot: [3, 'boot'],
-      // hybrid, like the Solar: bolts of grave light while enemies are far, the shrouded greatsword once one closes in
-      hybrid: { range: 15, on: 32, off: 62, shot: 0.75, melee: 1.3 }, passive: 'u_deathknight', resist: { poison: 1, frost: 0.5 }, biomes: ['styx', 'throne', 'tundra'],
+      // hybrid, like the Solar, but he'd rather use his sword (keen): a bolt or two of grave light on the way, then he walks in and strikes
+      hybrid: { range: 15, on: 48, off: 90, shot: 0.78, melee: 1.42, keen: 1.9 }, passive: 'u_deathknight', resist: { poison: 1, frost: 0.5 }, biomes: ['styx', 'throne', 'tundra'],
       ability: { id: 'u_dk_doom', mana: 60, name: 'Grave Toll', desc: 'From afar, it lifts its cracked mask and a bolt of grave light leaps out, bursts on its target and poisons everything around it. Up close, it whirls its shrouded sword all the way round: the wrappings fly out, strike every enemy near it and wind back, healing it for 40% of the damage.',
         up: ['T2: A wider burst, and a wider, harder whirl that slows whatever it strikes.', 'T3: Whatever the Pallbearer slays gets up again as a skeleton warrior on its side.'] } },
     lich: { name: 'Lich', race: 'Undead', cls: 'mage', rarity: 'mythic', count: 1, hp: 930, atk: 66, armor: 30,
