@@ -384,7 +384,7 @@
   const ELX = {
     goblin_pickpockets: { hp: 9, atk: 1.9, tierMul: [1, 1.55, 2.3], armyCost: 1 }, // was 11 / 2.7, x1.6 x2.7
     camp_paymaster: { hp: 18, atk: 3, tierMul: [1, 1.5, 2.2], armyCost: 1 }, // (v0.9.81, user: the ranged ones much weaker; was 36 / 7) was 42 / 8.4, x1.65 x2.9
-    orc_bounty_taker: { hp: 92, atk: 10.5, tierMul: [1, 1.55, 2.3], armyCost: 2 }, // was 124 / 12 at T1, 325 / 33 at T3
+    orc_bounty_taker: { hp: 112, atk: 10.5, tierMul: [1, 1.55, 2.3], armyCost: 2 }, // was 124 / 12 at T1, 325 / 33 at T3
     goblin_moneylender: { hp: 26, atk: 3.4, tierMul: [1, 1.5, 2.2], armyCost: 2 }, // (v0.9.81: was 54 / 7.6) was 72 / 11.5, x1.6 x2.7
     coin_baron: { hp: 70, atk: 7, tierMul: [1, 1.5, 2.2], armyCost: 2 }, // (v0.9.106, user: far too strong for one who earns) 70 / 105 / 154 health; was 160 / 248 / 376, 16 attack
     coinheart_golem: { hp: 250, atk: 32, tierMul: [1, 1.6, 2.5], armyCost: 4 }, // 250 / 400 / 625 health; was 315 / 572 / 1018
@@ -459,4 +459,6 @@
   for (const id in BLOWS) if (G.UNITS[id] && !G.UNITS[id].blow) G.UNITS[id].blow = BLOWS[id].concat(1); for (const id in SHOTS) if (G.UNITS[id]) G.UNITS[id].shotBlow = SHOTS[id].concat(1);
   // ===== v0.9.132: the Solar goes in with its greatsword where that does more (js/battle.js hyWeigh; user, 26 Dec), and cleaves: that made it win more, so it is a little lighter for it (duels 79 -> 88, armies 66 -> 76 before this) =====
   if (G.UNITS.solar) { G.UNITS.solar.hp = Math.round(G.UNITS.solar.hp * 0.95); G.UNITS.solar.atk = Math.round(G.UNITS.solar.atk * 0.93 * 10) / 10; }
+  // ===== v0.9.134: blows begin where the pictures meet (js/reach.js): two with short arms for their size have to walk farther up to the great ones, and get a little for it (duels: Cyclops 63 -> 54, Orc Warchief 43 -> 35) =====
+  for (const [id, h, a] of [['cyclops', 1.03, 1.03], ['orc_warchief', 1.04, 1.04]]) if (G.UNITS[id]) { G.UNITS[id].hp = Math.round(G.UNITS[id].hp * h); G.UNITS[id].atk = Math.round(G.UNITS[id].atk * a * 10) / 10; }
 })();

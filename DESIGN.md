@@ -1234,6 +1234,9 @@ The Solar flies in with its greatsword where that does more (a crowd to cleave, 
 ## v0.9.133
 The Skull Hermits wear real skulls: hollow sockets, a nose, cheekbones and teeth; the crab's own eyes come out from under them
 
+## v0.9.134
+Blows land only where weapon and body really meet: short arms walk right up to the great ones; stomps, whirls, blasts and storms now catch a big body that they visibly reach; the Bounty Taker and the Coinheart Golem no longer run from a fight
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

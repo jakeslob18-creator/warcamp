@@ -126,8 +126,8 @@
       ability: { id: 'econ_bonuspay', mana: 60, name: 'Bonus Pay', desc: 'The army\'s quartermaster, with a light crossbow and the strongbox. Wages: if he is alive when you win, he pays out $3 (+$1 per world). Bonus Pay: tosses coins to nearby allies for +25% attack speed for 4s.',
         up: ['T2: Wages $4. Bonus Pay +35% for 5s.', 'T3: Wages $6. Bonus Pay also gives +10 armor.'] } },
     orc_bounty_taker: { name: 'Orc Bounty Taker', race: 'Orcs', cls: 'brawler', rarity: 'rare', count: 1, hp: 88, atk: 9, armor: 10,
-      range: 12, speed: 28, aspd: 1.2, cost: 1, armyCost: 3, sprite: 'orc_bounty', weapon: 'axe', foot: [3, 'boot'], econ: 'bounty', passive: 'econ_bounty',
-      ability: { id: 'econ_mark', mana: 50, name: 'Mark the Bounty', desc: 'An orc who fights for pay. Every win pays $3 (+$1 per world), even if he falls. On top, every enemy he finishes is worth a $1 bounty ($2 for a big one or a boss): up to $3 a fight (+$1 per world), collected if he survives. Mark the Bounty: marks the toughest enemy and hunts it with +30% damage; if it falls within 8s, +$1.',
+      range: 12, speed: 28, aspd: 1.2, cost: 1, armyCost: 3, sprite: 'orc_bounty', weapon: 'axe', foot: [3, 'boot'], econ: 'bounty', brave: true, passive: 'econ_bounty', // (brave: he never runs; user, 26 Dec: "Ensure bounty hunter orc doesn't run away, as he needs kills to make money")
+      ability: { id: 'econ_mark', mana: 50, name: 'Mark the Bounty', desc: 'An orc who fights for pay and never runs from it. Every win pays $3 (+$1 per world), even if he falls. On top, every enemy he finishes is worth a $1 bounty ($2 for a big one or a boss): up to $3 a fight (+$1 per world), collected if he survives. Mark the Bounty: marks the toughest enemy and hunts it with +30% damage; if it falls within 8s, +$1.',
         up: ['T2: Every win pays $4, bounties up to $4. +50% damage on the hunt.', 'T3: Every win pays $5, bounties up to $6. A thrown bola stuns the mark for 1.5s.'] } },
     goblin_moneylender: { name: 'Goblin Moneylender', race: 'Goblins', cls: 'support', rarity: 'rare', count: 1, hp: 44, atk: 6, armor: 5,
       range: 92, speed: 26, aspd: 1.5, cost: 1, armyCost: 3, sprite: 'goblin_lender', ranged: true, kite: true, proj: 'bolt', projColor: GOLD, foot: [2, 'boot'], econ: 'lend',
@@ -138,7 +138,7 @@
       ability: { id: 'econ_hire', mana: 60, name: 'Hire Sellswords', desc: 'A merchant lord who would rather pay others to fight. Dividend: if he is alive when you win, he pays $6 (+$2 per world). Hire Sellswords: two sellswords join the fight on his coin.',
         up: ['T2: Dividend $8, and better-armed sellswords.', 'T3: Dividend $10, and three veteran sellswords.'] } },
     coinheart_golem: { name: 'Coinheart Golem', tierNames: ['Coinheart Golem', 'Gilded Coinheart', 'Hoardheart Titan'], race: 'Constructs', cls: 'tank', rarity: 'legendary', count: 1, hp: 300, atk: 16, armor: 30,
-      range: 16, speed: 15, aspd: 1.8, cost: 2, armyCost: 5, sprite: 'econ_golem', weapon: 'fists', heavy: true, rad: 13, poise: 120, foot: [7, 'bare'], resist: { poison: 1 }, econ: 'golem', passive: 'econ_golem',
+      range: 16, speed: 15, aspd: 1.8, cost: 2, armyCost: 5, sprite: 'econ_golem', weapon: 'fists', heavy: true, rad: 13, poise: 120, foot: [7, 'bare'], resist: { poison: 1 }, brave: true /* (user, 26 Dec: "Coinheart should also not run") */, econ: 'golem', passive: 'econ_golem',
       ability: { id: 'econ_coinburst', mana: 70, name: 'Coin Burst', desc: 'A slow golem of minted gold around a ruby heart. If it is standing when you win, it pays $3. On top, every 2nd blow it takes knocks a coin loose: up to $8 a fight (+$2 per world; usually $3–6), gathered if it survives. Coin Burst: blasts coins outward, hurting and throwing back nearby enemies.',
         up: ['T2: Pays $4, coins up to $12. The burst stuns for 0.8s.', 'T3: Pays $5. A coin with every blow, up to $18. The burst weighs enemies down with gold (slowed 3s) and shakes $2 loose.'] } },
     // the Coin Baron's hired help (a summon: never in shops, packs or enemy armies)
@@ -159,7 +159,10 @@
   const bigOne = (t) => !!(t.big || (t.card && t.card.boss) || (t.def && /legendary|mythic/.test(t.def.rarity)));
   PS.econ_bounty = {
     onKill(api, u, t) { if (u.team === 0 && t) EC.pocket(api.B, u, bigOne(t) ? 2 : 1, t.x, t.y, top(t) * 0.6); },
-    onTick(api, u, dt) { const m = u.econMark; if (!m) return; m.t -= dt;
+    onTick(api, u, dt) {
+      // a kill is a coin: with somebody at hand who will go down to a blow or two, he sees to that one first (not while he is on the hunt)
+      if (!u.econMark && !u.pend && !u.channel && !(u.stun > 0) && (u._bkT = (u._bkT || 0) - dt) <= 0) { u._bkT = 0.4; const hit = u.atk * 2.2; let b = null, bd = 34; for (const v of foes(api, u)) { if (api.flying(v) || v.hp > hit) continue; const d = api.dist(u, v) - u.rad - v.rad - u.range; if (d < bd) { bd = d; b = v; } } if (b && b !== u.tgt) { u.tgt = b; u.retarget = 1.2; } }
+      const m = u.econMark; if (!m) return; m.t -= dt;
       if (m.v && !m.v.alive && m.t > 0 && !m.paid) { m.paid = true; EC.pocket(api.B, u, 1, m.v.x, m.v.y, top(m.v) * 0.6); }
       if (m.t <= 0 || m.paid) u.econMark = null; },
     onDeath(api, u) { u.econMark = null; EC.spill(api.B, u); },

@@ -71,7 +71,20 @@ G.Battle = function (cfg) {
   // that counts. It is the gap of the two, the same for either: both strike across it, so nobody has gained any reach. (w: that much of it where one of them is small and stands at the other's feet)
   G.GIRTH = G.GIRTH || { k: 0.72, rad: 8.5, w: 0.45, most: 34, foe: 0.9, own: 0.3, step: 14 };
   const large = (u) => u.rad >= G.GIRTH.rad, low = (u) => !(u.alt > 6 || u.z > 4 || u.pin || u.sw && u.aloft || u.def.holeFight);
-  function girth(u, t) { const a = large(u), b = large(t); if ((!a && !b) || !low(u) || !low(t)) return 0; const g = Math.min(G.GIRTH.most, Math.max(0, bodyOf(u)[1] * G.GIRTH.k - u.rad) * (a ? 1 : 0) + Math.max(0, bodyOf(t)[1] * G.GIRTH.k - t.rad) * (b ? 1 : 0)); if (g <= 0) return 0; const dx = Math.abs(u.x - t.x), dy = Math.abs(u.y - t.y); return g * (a && b ? 1 : G.GIRTH.w) * (dx / (Math.hypot(dx, dy) || 1)); }
+  // WHERE TWO PICTURES MEET (js/reach.js: how far blow and body really go, row by row above the ground): the distance between their feet at which u's blow just gets into t, 0 if nobody knows (flyers, shooters, chains)
+  const RQ = G._reachQ || (G._reachQ = { p: {}, t: new Map(), n: 0 }), letters = (s) => Array.from(s, (ch) => { const v = ch.charCodeAt(0); return (v > 92 ? v - 36 : v - 35) * 2; });
+  const profOf = (u) => { if (u._rchD === u.def) return u._rch; const k = u.def.sprite + ':' + u.tier; let v = RQ.p[k]; if (v === undefined) { const q = G.REACH && G.REACH[k]; v = RQ.p[k] = q ? { i: ++RQ.n, m: Math.max(0, ...letters(q[0])), A: letters(q[0]), F: letters(q[1]), K: letters(q[2]) } : null; } u._rchD = u.def; return (u._rch = v); };
+  function strikeAt(u, t, behind) { if (u.def.holeFight || (u.def.ranged && !u.meleeMode) || !low(u) || !low(t)) return 0; const a = profOf(u), b = a && a.A.length ? profOf(t) : null; if (!b) return 0; const k = (a.i * 2048 + b.i) * 2 + (behind ? 1 : 0); let v = RQ.t.get(k);
+    if (v === undefined) { const T = behind ? b.K : b.F; v = 0; for (let r = 0; r < a.A.length; r++) { const f = Math.max(T[r - 1] || 0, T[r] || 0, T[r + 1] || 0); if (a.A[r] > 0 && f > 0) v = Math.max(v, a.A[r] + f); } RQ.t.set(k, v); } return v ? Math.max(8, v * ((u.elderK || 1) + (t.elderK || 1)) / 2 - 3 - Math.min(12, 0.2 * Math.max(0, v - a.m - 12))) : 0; } // (into a long neck a little deeper than into a shield)
+  // A big body is struck where it begins, not at its middle. So for an ability, a channel, a blast (atBody, nearX) a big foe counts as being where the nearest part of it is: a stomp in front of a hydra catches the hydra
+  // (measured to its middle, fifty abilities missed it from the very spot they were cast at). It is only set there while the ability looks around (v._sx: by how much), and whatever moves it then moves it from its own place
+  const LEAN = new WeakMap(), bodyTo = (v, side) => { const p = large(v) && low(v) ? profOf(v) : null; if (!p) return 0; let q = LEAN.get(p); if (!q) { const m = (T) => { let a = 0; for (let i = 0; i < 13 && i < T.length; i++) a = Math.max(a, T[i]); return a + 6; }; /* (a hand's breadth into it) */ LEAN.set(p, q = [m(p.F), m(p.K)]); } const e = q[side > 0 ? 0 : 1] * (v.elderK || 1) - v.rad; return e > 8 ? e : 0; };
+  const nearX = (v, x, own) => { const x0 = v.x - (v._sx || 0), dx = x - x0; return x0 + Math.sign(dx) * Math.min(bodyTo(v, dx * v.face), Math.max(0, Math.abs(dx) - v.rad - (own || 0))); }; // (own: how far the one who asks stands out in front himself: nothing is nearer to a dragon than its own snout)
+  const ownFront = (u) => { const p = profOf(u); if (!p) return bodyOf(u)[1] * G.GIRTH.k; let a = 0; for (const f of p.F) a = Math.max(a, f); return a * 0.8 * (u.elderK || 1); };
+  let SHF = false, bigT = -1, bigL = []; const bigs = () => { if (bigT !== B.time) { bigT = B.time; bigL = B.units.filter((v) => v.alive && v.rad >= G.GIRTH.rad && !v.gone); } return bigL; };
+  function atBody(u, fn) { if (SHF || !bigs().length) return fn(); let L = null, own = null; for (const v of bigL) if (v.alive && v.team !== u.team && !v.gone && !v.held && !v.swallowed) { if (own == null) own = ownFront(u); const s = nearX(v, u.x, own) - v.x; if (Math.abs(s) > 1) { v._sx = s; v.x += s; (L || (L = [])).push(v); } } if (!L) return fn();
+    const n0 = B.tickers ? B.tickers.length : 0; SHF = true; const r0 = u.range, rf = u._free != null && !rngd(u) && u._free > r0 ? (u.range = u._free) : null; try { return fn(); } finally { SHF = false; if (rf != null && u.range === rf) u.range = r0; for (const v of L) if (v._sx) { v.x -= v._sx; v._sx = 0; } if (B.tickers) for (let i = n0; i < B.tickers.length; i++) if (!B.tickers[i]._by) B.tickers[i]._by = u; } } // (what goes on after the cast, a storm or a burning circle, looks around the same way)
+  function girth(u, t) { const a = large(u) && !u._sx, b = large(t) && !t._sx; if ((!a && !b) || !low(u) || !low(t)) return 0; let g = Math.min(G.GIRTH.most, Math.max(0, bodyOf(u)[1] * G.GIRTH.k - u.rad) * (a ? 1 : 0) + Math.max(0, bodyOf(t)[1] * G.GIRTH.k - t.rad) * (b ? 1 : 0)); if (g <= 0) return 0; { const p = strikeAt(u, t), q = strikeAt(t, u), m = Math.min(p || 1e9, q || 1e9); if (m < 1e9) { g = Math.min(g, (m - 4 - (u.rad + t.rad) * 0.85) / (0.9 * (a && b ? 1 : G.GIRTH.w))); if (g <= 0) return 0; } } /* (never farther apart than the one with the shorter arms can strike) */ const dx = Math.abs(u.x - t.x), dy = Math.abs(u.y - t.y); return g * (a && b ? 1 : G.GIRTH.w) * (dx / (Math.hypot(dx, dy) || 1)); }
   const reachDist = (u, t) => (u.pin ? dist(u, t) : Math.max(0, Math.hypot(Math.min(t.x, Math.max(u.x, maxX(u))) - u.x, Math.max(t.y, yTopOf(u)) - u.y) - girth(u, t)));
   // of two large ones the one with the smaller picture stands a little nearer to us, or it would fight behind the other's back
   const pic = (u) => (u._pcS === u.spr ? u._pc : ((u._pcS = u.spr), (u._pc = u.spr.h * (bodyOf(u)[0] + bodyOf(u)[1])))), shorter = (u, t) => pic(u) < pic(t) * 0.94;
@@ -269,7 +282,7 @@ G.Battle = function (cfg) {
   function runPassive(u, hook, a, b) {
     if (!u || !u.def || !u.def.passive) return;
     const P = G.PASSIVES[u.def.passive]; if (!P || !P[hook]) return;
-    try { return withCtx('a', u, () => P[hook](B.api, u, a, b)); } catch (e) { warnOnce('passive:' + u.def.passive + '.' + hook, e); }
+    try { return withCtx('a', u, () => (hook === 'onTick' || hook === 'onHit' ? atBody(u, () => P[hook](B.api, u, a, b)) : P[hook](B.api, u, a, b))); } catch (e) { warnOnce('passive:' + u.def.passive + '.' + hook, e); }
   }
 
   // ---------- status effects: burn, poison, frost/freeze, lightning, acid ----------
@@ -425,6 +438,7 @@ G.Battle = function (cfg) {
     return eff;
   }
   function kill(t, src, eff, o) {
+    if (t._sx) { t.x -= t._sx; t._sx = 0; } // (it falls where it stands: atBody)
     o = o || {}; if (t.soulOf) o = Object.assign({}, o, { vanish: 1, dust: null }); /* (a soul the Soulmonger keeps: it only goes out, js/units/soulmonger.js) */ let pd = null; const sto = t.status && t.status.stone > 0 && G.Stone ? t.status.stoneBy || {} : null; /* (killed while it is of stone) */ const eaten = !!(t.swallowed || o.vanish); // (whoever is swallowed is gone for good: nothing brings it back)
     if (t.team === 0 && REL.size && !eaten && G.SR && G.SR.deny(B.api, t, REL)) return;
     const dz = o.dust && !eaten && G.Deaths ? o.dz || G.Deaths.dust(B, t, src, o, t.hp + eff) : null; // (a ray that leaves nothing but dust: js/deaths.js. Null in a fight that nobody sees)
@@ -643,6 +657,7 @@ G.Battle = function (cfg) {
   function shoot(u, t, o) {
     o = o || {}; if (o.kind === 'weapon' && !o.img && u.def && G.weaponImg && G.weaponImg(u)) { o = Object.assign({}, o, { img: G.weaponImg(u) }); if (!o.weapon) o.weapon = G.weaponOf(u); } // (thrown axes: the very ones it carries)
     if (!t || !t.spr) { if (!o.aim && t) o.aim = { x: t.x, y: t.y }; if (!o.aim) return; t = { x: o.aim.x, y: o.aim.y, mvx: 0, mvy: 0, alt: 0, z: 0, spr: { h: 0 }, rad: 4, alive: false }; }
+    if (t._sx && o.aim && Math.abs(o.aim.x - t.x) < 70) o.aim = { x: o.aim.x - t._sx * 0.7, y: o.aim.y }; // (thrown at a big body, about its middle: atBody)
     const mz = u._stk && G.StalkEyes ? G.StalkEyes.fire(u, t) : null; if (mz) { o.eye = mz.col; o.ei = mz.i; } // (the Gallows Squid: seen to leave the very eye that fires, in its colour: js/watcher.js bolt; the shot itself goes as it would unseen)
     let sx = u.x + (u.saddle ? Math.sign(t.x - u.x) : u.face) * 4, sy = u.y, sz = u.alt + u.z + u.spr.h * (u.def.bowH || 0.6);
     const d = Math.hypot(t.x - sx, t.y - sy), sp = o.speed || 220, fl = Math.max(0.12, d / sp) + (o.lead ? Math.max(0, o.lead - 0.1) : 0); // (lead: a drawn-out throw, its def's shotBlow)
@@ -760,7 +775,7 @@ G.Battle = function (cfg) {
       if (p.split) for (const s of [-1, 1]) { const a = Math.atan2(p.ty - p.sy, p.tx - p.sx) + s * 1.3; explode(p.tx + Math.cos(a) * p.aoe * 0.9, p.ty + Math.sin(a) * p.aoe * 0.6, p.aoe * 0.7, p.dmg * 0.6, p.src, p); }
       return;
     }
-    const t = p.tgt, hitPos = t && t.alive && Math.hypot(t.x - p.tx + (p.ox || 0), t.y - p.ty) < t.rad + 7;
+    const t = p.tgt, hitPos = t && t.alive && Math.hypot((t.rad >= G.GIRTH.rad ? nearX(t, p.tx - (p.ox || 0)) : t.x) - p.tx + (p.ox || 0), t.y - p.ty) < t.rad + 7;
     const hit = hitPos && (p.chance == null || R() < p.chance);
     const blocked = hit && canBlock(t), keep = blocked ? 1 - G.SHIELD_BLOCK : 1;
     if (hit && p.kind === 'arrow' && !blocked) S.play('arrowHit');
@@ -801,7 +816,7 @@ G.Battle = function (cfg) {
     if (o.ignite) { T.ignite(x, y, r * 0.9, o.ignite); T.scorch(x, y, r * 0.45); }
     if (o.crater) T.crater(x, y, r * 0.55);
     const ty = o.type ? normType(o.type) : null;
-    for (const v of B.units) if (v.alive && !v.gone && (src ? v.team !== src.team : v.team === 1) && Math.hypot(v.x - x, v.y - y) < r + v.rad) {
+    for (const v of B.units) if (v.alive && !v.gone && (src ? v.team !== src.team : v.team === 1) && Math.hypot((v.rad >= G.GIRTH.rad ? nearX(v, x) : v.x) - x, v.y - y) < r + v.rad) {
       damage(src, v, dmg, { explode: true, fire: !!o.ignite, knock: o.knock != null ? o.knock : 60, type: ty || undefined });
       if (o.ignite && v.alive) applyStatus(v, 'burn', 3, 0, src);
       if (ty && v.alive) hitStatus(src, v, ty, dmg);
@@ -818,7 +833,7 @@ G.Battle = function (cfg) {
       if (v.alive && (v.wrad || v.rad) < 14 && !v.stunImm) { const a = Math.atan2(v.y - u.y, v.x - u.x); v.vx = Math.cos(a) * 90 * power; v.vy = Math.sin(a) * 60 * power; v.vz = 150 * power; v.z = 1; stunU(v, 0.8); } } }
   }
   function leap(u, v, mul) { u.vx = (v.x - u.x) * 2.2; u.vy = (v.y - u.y) * 2.2; u.z = 1; u.vz = 120; u.tgt = v; u.leapMul = mul; }
-  function cast(u) { withCtx('a', u, () => castU(u)); }
+  function cast(u) { withCtx('a', u, () => atBody(u, () => castU(u))); }
   function castU(u) {
     const ab = u.def.ability, t = u.tgt, T2 = u.tier >= 2, T3 = u.tier >= 3, AP = u.atk * u.ap; u.mana = 0;
     label(u, ab.name + (u.tier > 1 ? (T3 ? ' III' : ' II') : '')); u._castV = B.time; u._hm = null; // (a caster thrusts its staff or its hand out with it: js/eight.js poseOf)
@@ -866,7 +881,7 @@ G.Battle = function (cfg) {
       case 'stomp': doStomp(u, 1, T2 ? 74 : 62); /* (wider than its swarm slam: the stomp is the real quake) */ if (T3) u.after = 0.8; break;
     }
   }
-  function channelTick(u, dt) { withCtx('a', u, () => channelTickU(u, dt)); }
+  function channelTick(u, dt) { withCtx('a', u, () => atBody(u, () => channelTickU(u, dt))); }
   function channelTickU(u, dt) {
     const c = u.channel; c.t -= dt; c.tick -= dt;
     if (c.fn) { c.el = (c.el || 0) + dt; try { withCtx('a', u, () => c.fn(B.api, u, dt, c.el)); } catch (e) { warnOnce('channel', e); u.channel = null; return; } if (c.t <= 0 && u.channel === c) u.channel = null; return; } // custom channel from a registered ability
@@ -923,7 +938,9 @@ G.Battle = function (cfg) {
   // And a long body is met where it begins: a foe in front of a crocodile strikes its jaws, not its middle. (how far ahead of its feet the head of the standing picture is)
   const FRONT = new WeakMap(), frontOf = (S) => { let v = FRONT.get(S); if (v == null) { const f = S.walk && S.walk[0], a = f && f.face; v = f && f.simFront != null ? f.simFront : f && f.front != null ? f.front : f && f.reach ? f.reach[1] : f && f.box && f.box[3] != null ? f.box[3] : a ? Math.max(0, (a.x - f.ax + (a.r || 4) * 0.7) * 0.92) : 0; FRONT.set(S, v); } return v; };
   function reachTick(u) { if (u.reachX == null) setReach(u); if (rngd(u)) return; const t = u.tgt; if (!t || !t.spr) { u.range = u.rangeB + u.reachX; return; }
-    const dx = t.x - u.x, d = Math.hypot(dx, t.y - u.y), c = d > 1 ? Math.abs(dx) / d : 1; u.range = u.rangeB + u.reachX * (0.4 + 0.6 * c) + (t.face * dx < 0 && !t.aloft ? Math.max(0, frontOf(t.spr) - t.rad) * c : 0); }
+    const dx = t.x - u.x, d = Math.hypot(dx, t.y - u.y), c = d > 1 ? Math.abs(dx) / d : 1; u.range = u.rangeB + u.reachX * (0.4 + 0.6 * c) + (t.face * dx < 0 && !t.aloft ? Math.max(0, frontOf(t.spr) - t.rad) * c : 0); u._free = u.range; u.range = capRange(u, t, u.range, c); }
+  // no farther than the pictures let it: a golem has to walk up to a hydra till its fist is in the necks (r: the range it would have; c: how much of the way to t goes along the field)
+  function capRange(u, t, r, c) { const at = strikeAt(u, t, t.face * (t.x - u.x) > 0); if (!at) return r; const g = girth(u, t), R2 = u.rad + t.rad, now = r + R2 + g, lim = at * c + now * (1 - c); return now <= lim ? r : Math.min(r, Math.max(1, Math.max(lim, R2 * 0.85 + g * 0.9 + 3) - R2 - g)); }
   function hybridMode(u) {
     const h = u.def.hybrid; if (u.rangeR == null) u.rangeR = u.range;
     let nd = 1e9, nv = null;
@@ -1491,7 +1508,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
   // dragons and wyverns mix tail smacks into their bites and claws: about one blow in four
   const TAILER = /^(dragon_(?!turtle)|wyvern)/;
   function tailTurn(u) { if (u.charm || u.grab || !TAILER.test(u.def.sprite || '')) return false; u._tailN = (u._tailN == null ? Math.floor(u.stride) : u._tailN) + 1; return u._tailN % 4 === 0; }
-  function sweepReach(u, v, k) { return u.range + u.rad + v.rad + (k === 'slam' ? 8 : k === 'tail' || k === 'spin' ? 5 : 3); }
+  function sweepReach(u, v, k) { const dx = Math.abs(v.x - u.x), d = Math.hypot(dx, v.y - u.y); return (u._free != null && !rngd(u) ? capRange(u, v, u._free, d > 1 ? dx / d : 1) : u.range) + u.rad + v.rad + (k === 'slam' ? 8 : k === 'tail' || k === 'spin' ? 5 : 3); }
   function sweepVictims(u, k) { // everyone the move reaches right now (a slash or swipe only in front; a spin, slam or tail all round)
     const out = [];
     for (const v of enemiesOf(u)) { if (!v.alive || v.gone || v.held || v.swallowed || flying(v) || v.alt > 6 || v.z > 8) continue;
@@ -1685,7 +1702,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     u.atkT -= dt * (rngd(u) && u._flee ? 0.75 : 1); // shooting while backpedalling is a bit slower too
     if (plucks(u) && !(u.grabCD > 0) && u.atkT <= 0.1 && !u.pend && !u.lift && !u.throwA && u.alt < 4 && u.z < 2 && pluckTick(u, t, aspd, dt)) { finishStep(u, ox, oy, dt); return; } // out of the air with it
     if (G.Props && G.Props.tick(B.api, u, t, d, reach, dt)) { finishStep(u, ox, oy, dt); return; } // big brutes tear up rocks / logs / trees to hurl or club with (js/props.js)
-    if (u.def.econ && saveSelf(u, dt)) { finishStep(u, ox, oy, dt); return; } // money folk look after themselves first
+    if (u.def.econ && !u.def.brave && saveSelf(u, dt)) { finishStep(u, ox, oy, dt); return; } // money folk look after themselves first (not the Bounty Taker, def.brave: his money is in his kills)
     // melee vs flyer → throw weapon / boulder
     if (!rngd(u) && u.alt < 6 && flying(t) && !reachUp(u, t)) {
       // a flyer swooping at this unit: brace instead of throwing, so the blade is ready when it comes down
@@ -1727,7 +1744,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       if (u.drainDip) u._dipT = G.DRAIN_DIP.linger; // (it lingers low while the drain lands)
       if (u.def.fly && !rngd(u) && !flying(t)) u.lowT = 0.45; // a melee flyer lingers low after its strike
       const late = u.sw && u.aloft ? 1 - u.atkT / aspd : 1, wait = u.sw && u.aloft ? clamp1(late, 1, FLT.catchUp) * FLT.kinds[diveKind(u)].blow : 1; if (u.sw) u.sw.n++; // (atkT runs on below 0 while it wheels round, ready: a blow after a wide turn is worth the wait)
-      u.atkT = aspd * (1 - Math.min(0.5, Math.max(0, late - FLT.catchUp))); /* (what it waited beyond that makes the next one come sooner: no single blow out of nowhere that does three times the harm. User, 25 Dec: a Tier 1 white dragon did over 90, 33 x 2.14 for the swoop x 1.5 on a frozen one) */ const BL = u._lash && !rngd(u) ? null : blowOf(u, rngd(u), aspd); u._bw = BL ? BL[1] : null; u.swing = u._lash && !rngd(u) ? 0.34 : BL ? BL[0] + BL[1] : 0.25; /* (def.blow: [seconds till it lands, seconds of following through]: a fighter whose blows are drawn out: the old Dragon Hermit's staff) */ if (!u.saddle) faceTo(u, t.x, 1); /* (from the saddle he shoots any way he likes, the horse goes on) */ u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
+      u.atkT = aspd * (1 - Math.min(0.5, Math.max(0, late - FLT.catchUp))); /* (what it waited beyond that makes the next one come sooner: no single blow out of nowhere that does three times the harm. User, 25 Dec: a Tier 1 white dragon did over 90, 33 x 2.14 for the swoop x 1.5 on a frozen one) */ const BL = u._lash && !rngd(u) ? null : blowOf(u, rngd(u), aspd); u._blw = BL ? BL[1] : null; u.swing = u._lash && !rngd(u) ? 0.34 : BL ? BL[0] + BL[1] : 0.25; /* (def.blow: [seconds till it lands, seconds of following through]: a fighter whose blows are drawn out: the old Dragon Hermit's staff) */ if (!u.saddle) faceTo(u, t.x, 1); /* (from the saddle he shoots any way he likes, the horse goes on) */ u.blockT = 0; // attacking drops the guard (a lashing whip / chain winds up longer)
       if (u.manaMax) gainMana(u, 10 * wait);
       const critRoll = (u.critC && R() < u.critC) || u.sure ? 1.8 : null; u.sure = false; // (sure: an Elf who has just dodged)
       const hy = u.def.hybrid;
@@ -1995,7 +2012,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
   B.update = (dt) => {
     if (!B.started) { T.update(dt); FX.update(dt); B.stepRopes(dt); return; }
     B.time += dt; T.update(dt);
-    if (B.tickers && B.tickers.length) B.tickers = B.tickers.filter((k) => { try { return k(dt) !== false; } catch (e) { warnOnce('ticker', e); return false; } }); // timed spell effects
+    if (B.tickers && B.tickers.length) B.tickers = B.tickers.filter((k) => { try { return (k._by ? atBody(k._by, () => k(dt)) : k(dt)) !== false; } catch (e) { warnOnce('ticker', e); return false; } }); // timed spell effects
     if (B.soulQ) G.Souls.step(B.api); // (js/units/soulmonger.js)
     if (B.hawks) G.HawkCall.step(B.api); // (js/units/rangerhawk.js)
     for (const u of B.units) if (u.alive) step(u, dt);
