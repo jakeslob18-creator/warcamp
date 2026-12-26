@@ -52,7 +52,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
   const FW = Math.max(640, Math.ceil(G.W)), FH = Math.max(272, G.FIELD_H), ZX = Math.round(G.ZONE_X * FW / 640), EDX = FW - 640, EKY = FH / 272;
   const TK = G.handK(), TCW = Math.round(G.HAND_W * TK), TCH = Math.round(G.HAND_H * TK), TY = FH + 82 - TCH, BT = TY - 10; // the velvet box, as at Snik's (js/ui.js G.drawHandStrip): its cards' size and top edge, and the box's own (its rail stands a little over the field)
   const TURN = keep ? [] : G.Traitor.turn(kind); // a recruit from the road who has gone over to them (js/traitor.js)
-  const enemies = (keep ? keep.foes : G.Traitor.place(RN.enemyArmy(kind, col), TURN)).map((e) => (keep ? Object.assign({}, e, { x: e.x * FW - EDX, y: e.y * FH / EKY }) : e)).map((e) => Object.assign({}, e, { x: e.x + EDX, y: Math.round(e.y * EKY) }));
+  const enemies = (keep ? keep.foes : G.Traitor.place(RN.armyFor(kind, col), TURN)).map((e) => (keep ? Object.assign({}, e, { x: e.x * FW - EDX, y: e.y * FH / EKY }) : e)).map((e) => Object.assign({}, e, { x: e.x + EDX, y: Math.round(e.y * EKY) }));
   for (const e of enemies) if (e.card && e.card.boss && e.card.skull == null) e.card.skull = G.skullFor ? G.skullFor(kind) : 'boss'; // the skull by its bar: world boss, miniboss or none (js/fx.js)
   const AMB = kind === 'ambush' && !keep && G.Ambush ? G.Ambush.make({ enemies, FW, FH, ZX }) : null; // ambush: hides the war party, then springs it (js/ambush.js)
   const SEAK = G.Sea && G.Sea.kinds && G.Sea.kinds[kind] ? kind : null; // a fight at sea, on the ship's deck (js/sea.js)

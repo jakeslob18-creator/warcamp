@@ -7,7 +7,7 @@
   const AB = (G.ABILITIES = G.ABILITIES || {}), PS = (G.PASSIVES = G.PASSIVES || {});
   // seconds: stooping and lifting (it comes loose at DIG), letting fly (at FLY), coming home. dm: a big thing's and a small one's damage, x attack x ability power (heft: times that to a great one); r: how wide they crash, push, stun: how far the small ones are thrown and how long they lie there.
   // roll: the great boulder of Tier 3. slam: damage, how wide, how often. far: the boulder from a distance
-  const N = { dig: 0.34, up: 0.34, fly: 0.22, home: 0.42, dm: [0.48, 0.26], heft: 2, r: [27, 20], push: [60, 45], stun: [0.25, 0.15], again: 1, roll: { dm: [3.2, 0.45], r: 24, far: 190 }, far: { dm: 1, cd: [6, 5.5, 5] }, twice: [1, 1.2, 1.3], /* (into somebody too big to be lifted the second pair of fists goes as well: so much of the blow on top) */
+  const N = { dig: 0.34, up: 0.34, fly: 0.22, home: 0.42, dm: [0.48, 0.26], heft: 2, r: [27, 20], push: [60, 45], stun: [0.25, 0.15], again: 1, roll: { dm: [3.2, 0.45], r: 24, far: 190 }, far: { dm: 1, cd: [6, 5.5, 5] }, twice: [1.15, 1.2, 1.3], /* (into somebody too big to be lifted the second pair of fists goes as well: so much of the blow on top) */
     // leap: seconds between, how far (from, to), what its landing does (damage, seconds stunned), seconds of gathering itself and of getting up
     leap: { cd: [9, 8.5, 8], far: [34, 165], dm: 0.5, heft: 2.8, stun: 0.25, wind: 0.24, land: 0.34 },
     // slam: damage (heft: times that to a great one), seconds stunned, how wide, how often (seconds; mob: how much faster that runs with one, two, three and more round it; a great one counts for two)
@@ -17,7 +17,7 @@
     grab: { n: [2, 3, 4], reach: 24, cd: [3, 3.1, 3.3], t: [0.26, 0.26], shake: [0.8, 0.5], clap: { t: [0.3, 0.34], dm: 0.55, stun: 0.4 }, dash: { t: [0.38, 0.4], dm: 0.55, stun: 0.4, ring: 0.25 }, hurl: { t: [0.17, 0.13], dm: 0.3, stun: 0.4, hit: 0.35, far: 185 } } };
 
   G.UNITS.fourarm = { id: 'fourarm', name: 'Fourfist', tierNames: ['Fourfist', 'Elder Fourfist', 'Quarry King'], race: 'Beasts', cls: 'brawler', rarity: 'legendary', count: 1,
-    hp: 435, atk: 34, armor: 25, tierMul: [0.8, 1.36, 2.5], range: 24, speed: 24, aspd: 1.4, cost: 6, sprite: 'fourarm', weapon: 'fists', body: 'biped', big: true, heavy: true, rad: [16, 17, 18], foot: [7, 'bare'], liftProps: true, passive: 'fourarm', grabP: 0.35, grabCd: 2.5, tameable: true, biomes: ['forest', 'caves', 'tundra'],
+    hp: 435, atk: 34, armor: 25, tierMul: [0.8, 1.35, 2.5], range: 24, speed: 24, aspd: 1.4, cost: 6, sprite: 'fourarm', weapon: 'fists', body: 'biped', big: true, heavy: true, rad: [16, 17, 18], foot: [7, 'bare'], liftProps: true, passive: 'fourarm', grabP: 0.35, grabCd: 2.5, tameable: true, biomes: ['forest', 'caves', 'tundra'],
     ability: { id: 'stone_rain', mana: 62, name: 'Stone Rain', desc: 'Tears four chunks out of the land and hurls them all at once. Also leaps over the front line, grabs up to 2 smaller enemies at a time to hurl or smash them, and slams the ground with all four fists.',
       up: ['T2: Hurls six chunks. Grabs up to 3 at a time.', 'T3: Grabs up to 4 at a time. Then heaves one enormous boulder that rolls on through the enemy ranks.'] } };
 

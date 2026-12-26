@@ -685,8 +685,12 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   // art the close-up rule doesn't suit (z: zoom on an 84-wide card; x, y: sprite px the focus moves off the face)
   const CARD_ZOOM = {
     elf_horserider: { z: 1.3, x: 7, y: 5 },
-    drake_rider: { z: 1.36, x: -9, y: -4 },
-    wyvern_rider: { z: 1.5, x: -9 },
+    // (whoever rides: the rider and the face of what he rides, both. User, 25 Dec)
+    drake_rider: { z: [1.4, 1.36, 1.3], x: [8, 9, 11], y: [6, 7, 7] },
+    wyvern_rider: { z: [1.5, 1.5, 1.3], x: [7, 10, 11], y: [8, 7, 6] },
+    worg_rider: { z: [1.5, 1.5, 1.4], x: [3, 8, 10], y: [6, 6, 6] },
+    boar_rider: { z: 1.5, x: [3, 3, 5], y: [5, 6, 9] },
+    dm_rider: { z: 1.6, x: 8, y: [10, 9, 8] },
     beast_wurm: { z: 1.5, x: 7 },
     mimic_wood: { z: 1.5 },
     mimic_iron: { z: 1.5 },

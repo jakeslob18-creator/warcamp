@@ -4,6 +4,7 @@
   // there is, a final boss in its first form too). SHARE: how much of the other's health and blows it has; it is never less than it was itself. NEAR: how far it looks, further the longer the fight goes on
   G.FACE = { share: [0.7, 0.8, 0.9], boss: [0.7, 0.8, 0.9], duel: [1.7, 0.55] }; // (duel: alone with the legend it copied: how hard that one hits it, and it that one; js/battle.js faceOff) (boss: of a final boss. The same as of everybody else: user, 25 Dec 10:32)
   const NEAR = 150, REACH = 0.4, CHANGE = 0.55;
+  Object.assign(G.CARD_SHORT || (G.CARD_SHORT = {}), { 'Facetaker of Many': 'Many Faces' }); // (on small cards; else it would read 'of Many')
   G.UNITS.facetaker = { id: 'facetaker', name: 'Facetaker', tierNames: ['Facetaker', 'Facetaker of Many', 'Crown of Faces'], race: 'Aberrations', cls: 'shapeshifter', rarity: 'legendary', count: 1,
     hp: 350, atk: 28, armor: 20, tierMul: [1, 2.1, 3.4], range: 18, speed: 30, aspd: 1.15, cost: 6, sprite: 'facetaker', weapon: 'claws', body: 'biped', rad: 8, foot: [4, 'bare'], poise: 60, biomes: ['caves', 'styx'],
     ability: { id: 'take_face', mana: 30, name: 'Take Face', desc: 'Becomes a grey copy of the strongest enemy near it, wounds and all, with 70% of its health and damage and everything it can do.' /* (what it can copy, a final boss too, and that a copy is never weaker than itself: the player's to find out. User, 25 Dec) */,

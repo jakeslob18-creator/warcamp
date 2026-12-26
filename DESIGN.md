@@ -1205,6 +1205,9 @@ Legendary plant: the Thorn Mother (js/units/thornmother.js, js/eight/thornmother
 ## v0.9.124
 Balance: the Master of Bargains is weaker one against one: his chain heals him 30 / 20 / 10 percent, tier 3 x3.5 instead of 3.85, his souls have 110 percent instead of 125, and every soul he wins at tier 3 heals him by half. The Quarry King line hits large enemies harder with its second pair of fists (100 / 120 / 130 percent of a blow), tiers 2 and 3 stronger (x1.36, x2.5). The Facetaker's copy takes over the wounds of the one it copied, and alone with a legend it copied it loses (js/battle.js faceOff, G.FACE.duel).
 
+## v0.9.125
+Tidal Surge waves run out instead of standing on the deck for good (js/units/sea.js); a stone picked off the ground does 55 percent of a blow (was 120; js/battle.js G.THROW.stone); the enemy army of a stop is kept in the save, so a fight entered again after closing the game has the same enemies (js/run.js armyFor); the Take button stands beside the cards when the hand's box is up (js/treasure.js); rider cards show rider and mount's face (js/cards.js CARD_ZOOM); Soulmonger and Fourfist balanced at all tiers; small card name Many Faces.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

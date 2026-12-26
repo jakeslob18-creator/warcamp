@@ -530,7 +530,9 @@
       const cw = 58, chh = 80, gap = 6, x0 = x - (P.cards.length * (cw + gap) - gap) / 2;
       P.cards.forEach((cd, k) => { const cx = x0 + k * (cw + gap), cy = y - 6; G.drawCardFx(c, cd, cx, cy, cw, chh, { time: tm, sel: sel[i] === k });
         G.hit(cx, cy, cw, chh, { info: cd, click: () => { sel[i] = sel[i] === k ? null : k; G.Sfx.play('cardSelect'); } }); });
-      if (sel[i] != null) G.button(c, 'Take', x - 42, y + chh + 3, 84, 28, '#3d8b4a', () => { const cd = P.cards[sel[i]], r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
+      // (under the cards; with your hand up at the foot of the screen there may be no room for it there: then beside them, toward the middle. User, 25 Dec)
+      const up = t.prizes.some((Q, q) => t.open[q] && full(Q)), room = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H) - 8 - Math.max(0, Math.round((G.H - 360) / 2)) - D, aside = up && y + chh + 31 > room, right = x <= G.W / 2 + 4, tx = !aside ? x - 42 : right ? x0 + P.cards.length * (cw + gap) + 6 : x0 - 96, ty = aside ? y + 30 : y + chh + 3;
+      if (sel[i] != null) G.button(c, 'Take', tx, ty, 84, 28, '#3d8b4a', () => { const cd = P.cards[sel[i]], r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
         P.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save(); }, { size: 16 });
       else if (P.extra) G.txt(c, `+$${P.extra}`, x, y + chh + 8, '#ffd23a', 10, 'center');
     }
@@ -592,7 +594,7 @@
           const cw = 72, k = H.cards.length, gx = cx - (k * 84) / 2;
           H.cards.forEach((cd, i) => { const x = gx + i * 84 + 6, y = 139; /* (a picked card's lift and crest stay clear of the line) */ G.drawCardFx(c, cd, x, y, cw, 100, { time: tm, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
             G.hit(x, y, cw, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
-            if (pick === cd) G.button(c, 'Take', x - 4, y + (strip ? 104 : 109), 80, 27, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
+            if (pick === cd) G.button(c, 'Take', x - 4, y + (strip ? 92 : 109), 80, strip ? 25 : 27, '#3d8b4a', () => { const r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
               t.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); RN.save(); back(); }, { size: 16 }); });
         }
         if (strip) G.button(c, 'Onward', cx + (H.cards.length * 84) / 2 + 12, 176, 92, 24, '#7a4a3a', back, { size: 12 }); else G.button(c, 'Onward', cx - 50, 294, 100, 26, '#7a4a3a', back, { size: 12 }); // (well below the Take button)

@@ -200,7 +200,7 @@ G.Battle = function (cfg) {
   // Big brutes would rather heave a boulder off the field (js/props.js: it hits harder) than throw their own weapon.
   // One weapon is one weapon: u.arms = { n: how many it has in its hands (two for a dual wielder, G.weaponCount), max, out: its own ones it has thrown and
   // not lost: { flying: true } while in the air, then the thing lying on the ground }. Only a throw takes one out of a hand, only picking it up puts it back.
-  for (const [k, v] of Object.entries({ one: 0.85, stone: 1.2, stoneChance: 0.55, fist: 0.6, sharp: 1.5, blunt: 1.0, wChance: 0.4, grav: 300, keep: 4, fetchFight: 10, stuckT: 0.8, fetchT: 5, stats: { throws: 0, hits: 0, misses: 0, stuck: 0, bounced: 0, fetched: 0, deflected: 0, boulders: 0, rocks: 0, waitedForProp: 0 } })) if (G.THROW[k] == null) G.THROW[k] = v; // (defaults: tunable from outside)
+  for (const [k, v] of Object.entries({ one: 0.85, stone: 0.55 /* (a little stone off the ground, whoever throws it: well below a blow with its weapon. User, 25 Dec) */, stoneChance: 0.55, fist: 0.6, sharp: 1.5, blunt: 1.0, wChance: 0.4, grav: 300, keep: 4, fetchFight: 10, stuckT: 0.8, fetchT: 5, stats: { throws: 0, hits: 0, misses: 0, stuck: 0, bounced: 0, fetched: 0, deflected: 0, boulders: 0, rocks: 0, waitedForProp: 0 } })) if (G.THROW[k] == null) G.THROW[k] = v; // (defaults: tunable from outside)
   G.SHARP_RE = /sword|axe|spear|lance|pike|pitchfork|trident|javelin|halberd|glaive|harpoon|shank|dagger|knife|blade|cleaver|sickle|scythe|scimitar|sabre|saber|rapier|katana|hatchet/;
   G.BLUNT_RE = /club|mace|hammer|mallet|staff|torch|maul|flail|cudgel|rod|scepter|sceptre|anchor|oar|pick/;
   G.weaponClass = (w) => (!w ? null : G.SHARP_RE.test(w) ? 'sharp' : G.BLUNT_RE.test(w) ? 'blunt' : null); // (bite, fists, claws, whips, chains, bows, wands: nothing to throw)
@@ -1637,7 +1637,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
         const W = G.THROW, wk = throwKind(u);
         if (wk && worthThrow(u, t, wk)) throwAct(u, t, { kind: 'weapon', weapon: wk.w, wcls: wk.cls, dmg: u.atk * W[wk.cls], chance: W.wChance, poise: u.atk * (wk.cls === 'blunt' ? 1.4 : 1.2), speed: 170, arc: 8, knock: wk.cls === 'blunt' ? 30 : 0 }, { unarm: true }); // cocks its own weapon back and hurls it (sharp + hit: gone; blunt, or a miss: it fetches it)
         else if (u.heavy) throwAct(u, t, { kind: 'boulder', dmg: u.atk * 0.9, chance: 0.55, poise: u.atk * 1.6, speed: 160, arc: 16 }); // a big body with nothing to throw stoops, tears a lump off the ground and heaves it
-        else if (G.weaponClass(u.def.weapon) && !u.def.fly) throwAct(u, t, { kind: 'rock', dmg: u.atk * W.stone, chance: W.stoneChance, poise: u.atk * 1.2, speed: 170, arc: 10 }, { wind: W.wind / 1.35 }); // it keeps its only weapon (or has lost it): it picks up a stone, and a fighter with hands throws one well
+        else if (G.weaponClass(u.def.weapon) && !u.def.fly) throwAct(u, t, { kind: 'rock', dmg: u.atk * W.stone, chance: W.stoneChance, poise: u.atk * 1.2, speed: 170, arc: 10 }, { wind: W.wind / 1.35 }); // it keeps its only weapon (or has lost it): it picks up a stone, and a fighter with hands throws one well: it seldom hurts much, but it can bring a flyer down
         else throwAct(u, t, { kind: 'rock', dmg: u.atk * 0.5, chance: 0.4, poise: u.atk, speed: 170, arc: 10 }); // fists / jaws: grabs a rock
       } else if (d > 90 && !u.def.holeFight) moveTo(u, t.x, t.y, 1, dt);
       finishStep(u, ox, oy, dt); return;

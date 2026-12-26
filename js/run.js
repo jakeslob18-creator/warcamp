@@ -390,6 +390,9 @@ G.Run = (() => {
     },
 
     // ---- enemy armies: an army in front, a bigger "boss" creature behind ----
+    // the army that waits at this stop: rolled once and kept in the save, so that closing the game in the middle of a fight brings back the very same enemies (user, 25 Dec). (The final boss keeps his own books: js/finalboss.js)
+    armyFor(kind, col) { const s = RN.s, key = [kind, col || 0, s.stage, s.node, s.visited.length, s.stats.wins].join('@'), last = s.stage >= G.BIOMES.length - 1 && kind === 'boss'; if (!last && s.foes && s.foes.key === key) { try { const a = JSON.parse(s.foes.army); if (a.length && a.every((e) => e.card && G.UNITS[e.card.id])) return a; } catch (e) { /* rolled anew */ } }
+      const a = RN.enemyArmy(kind, col); s.foes = null; if (!last && Array.isArray(a)) { let plain = true; const j = JSON.stringify(a, (k, v) => { if (typeof v === 'function' || (v && v.getContext)) plain = false; return v; }); if (plain) s.foes = { key, army: j }; } return a; },
     enemyArmy(kind, col, full) {
       const st = RN.s.stage, d = st + (col || 0) / 7;
       if (kind === 'tutorial') return [{ card: { id: 'goblin_stabbers', kind: 'unit', tier: 1, n: 2, uid: 'e0' }, x: 430, y: 146 }];
