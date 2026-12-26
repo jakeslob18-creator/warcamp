@@ -911,7 +911,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
       ability: { id: 'mind_blast', mana: 55, name: 'Pulled Strings', desc: 'Throws out a fan of threads: whoever it catches is hurt, loses half its mana and hangs stunned for 1.2s. An enemy close by with less than 25% health has its own strings cut: it drops dead, and its light heals the Mindspinner for 30% of its health.', up: ['T2: Every other cast ties threads to the strongest enemy, which fights for you for 4s.', 'T3: Longer stuns (1.5s) and longer threads, the strongest enemy dances for 5s, and strings are cut below 35% health.'] } },
     deva: { name: 'Deva', race: 'Angels', cls: 'support', rarity: 'epic', count: 1, hp: 130, atk: 13, armor: 25,
       range: 14, speed: 32, aspd: 1.1, cost: 4, sprite: 'cel_deva', weapon: 'club', fly: true, hover: true, poise: 26, passive: 'angel',
-      ability: { id: 'radiant_mend', mana: 55, name: 'Radiant Mend', desc: 'Heals the most wounded ally for 34% of its health (itself for half as much) and smites a nearby foe with radiant light.', up: ['T2: Heals the two most wounded allies for 30%.', 'T3: Heals every ally nearby for 22% and burns away their ailments.'] } },
+      ability: { id: 'radiant_mend', mana: 55, name: 'Radiant Mend', desc: 'Heals the most wounded ally for 30% of its health (itself for half as much) and smites a nearby foe with radiant light.', up: ['T2: Heals the two most wounded allies for 28%.', 'T3: Heals every ally nearby for 22% and burns away their ailments.'] } },
     planetar: { name: 'Planetar', race: 'Angels', cls: 'brawler', rarity: 'legendary', count: 1, hp: 360, atk: 33, armor: 35,
       range: 18, speed: 28, aspd: 1.3, cost: 6, sprite: 'cel_planetar', weapon: 'sword', fly: true, hover: true, poise: 70, rad: 10, passive: 'angel', sweep: 'slash', sweepAs: { min: 2, dmg: 0.75, slow: 1.15, any: true }, // (two foes before it, of any size: the greatsword goes through both, js/battle.js sweepTry)
       ability: { id: 'radiant_smite', mana: 60, name: 'Radiant Smite', desc: 'Calls a pillar of holy light onto its target, blasting enemies around it and healing nearby allies a little. Its greatsword cuts through all foes before it when there are two or more.', up: ['T2: The smite also stuns for 1s.', 'T3: Smites three targets at once and heals more.'] } },
@@ -1021,7 +1021,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
     const a = [u.x + u.face * u.rad * 0.6, u.y, C.eyeZ(u)], b = [v.x, v.y, (v.alt || 0) + (v.z || 0) + v.spr.h * 0.5], w = kind === 'wither' ? 5 : 2;
     if (!G.StalkEyes || !G.StalkEyes.ray(api, u, a, b, RAYS[kind], w)) C.beam(api, ...a, ...b, RAYS[kind], w); // (seen, it leaves the very pupil of the arm whose turn it is: js/watcher.js)
     const P = C.ap(u);
-    if (kind === 'wither') { api.damage(u, v, P * [4.2, 4.6, 5.6][tier - 1], { pierce: true, explode: true, type: 'acid', dust: RAYS.wither }); if (!v.alive) api.text(v.x, v.y - 18, 'DISINTEGRATED', '#9aff7a', 1.1); }
+    if (kind === 'wither') { api.damage(u, v, P * [4, 4.2, 4.8][tier - 1], { pierce: true, explode: true, type: 'acid', dust: RAYS.wither }); if (!v.alive) api.text(v.x, v.y - 18, 'DISINTEGRATED', '#9aff7a', 1.1); }
     else if (kind === 'frost') { api.damage(u, v, P * 0.7, { type: 'frost' }); C.status(api, v, 'frost', 3, 1, u); C.status(api, v, 'frost', 3, 1, u); }
     else if (kind === 'sleep') { C.stun(api, v, [2.1, 1.8, 1.5][tier - 1]); api.text(v.x, v.y - 16, 'Zzz', '#d8c8ff', 0.9); }
     else if (kind === 'poison') { api.damage(u, v, P * 0.4, { type: 'poison' }); C.status(api, v, 'poison', 5, P * 0.3, u); }
@@ -1159,7 +1159,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
   ABI.radiant_mend = (api, u, t, tier) => {
     const al = api.allies(u).filter((a) => a.hp < a.maxhp).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp);
     const list = tier >= 3 ? api.allies(u).filter((a) => api.dist(u, a) < 90) : al.slice(0, tier >= 2 ? 2 : 1);
-    const cp = api.castPt(u); api.castFlash(u, '#fff2a0', 8); for (const a of list) { if (a !== u) C.beam(api, cp.x, cp.y, cp.z, a.x, a.y, a.spr.h * 0.6, '#fff2a0', 2, u); C.heal(api, a, a.maxhp * [0.34, 0.3, 0.22][tier - 1] * (a === u ? 0.5 : 1) * (u.ap || 1)); // (half as much on itself: a healer is there for the others)
+    const cp = api.castPt(u); api.castFlash(u, '#fff2a0', 8); for (const a of list) { if (a !== u) C.beam(api, cp.x, cp.y, cp.z, a.x, a.y, a.spr.h * 0.6, '#fff2a0', 2, u); C.heal(api, a, a.maxhp * [0.3, 0.28, 0.22][tier - 1] * (a === u ? 0.5 : 1) * (u.ap || 1)); // (half as much on itself: a healer is there for the others)
       if (tier >= 3) { a.burn = 0; if (a.status) for (const k in a.status) if (k !== 'buff') a.status[k] = 0; } }
     const foe = api.nearest(u, api.enemies(u).filter((v) => api.dist(u, v) < 90));
     if (foe) { C.beam(api, foe.x, foe.y, 90, foe.x, foe.y, 0, '#fff6c0', 3); api.damage(u, foe, C.ap(u) * 1.2, { type: 'radiant', dust: '#ffe680', sky: 1 }); }

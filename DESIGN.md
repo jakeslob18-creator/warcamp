@@ -1219,6 +1219,9 @@ New looks: the Evil Eye line is the Gallows Squid (js/eight/gallowsquid.js, js/w
 ## v0.9.128
 Abilities round oneself reach long bodies again (api.gap: the Undefeated's Storm of Axes did nothing to a hydra); the Goblin King's goblins and archers and the King of the Undead's skeletons have the numbers of the goblins and skeletons one can buy (js/balance.js SUMMON_LIKE), one more a call; the Gallows Squid's every cast has a disintegration beam on its target; the final bosses' second forms have about three quarters of the first form's health (were 23 to 60 percent) and are stronger, aim 35 percent beaten without spells; first forms back to their old difficulty after the last balance update; the War-Blimp drops one goblin more.
 
+## v0.9.129
+Balance, last round of the big update: about 85 units at all tiers measured in mixed armies, one to one and species against species; species now win 43 to 57 percent against each other (28 to 70 before). The Goblin King is as strong as before with ordinary goblins: his call spurs every goblin on his side for 6 s, and each of his goblins that falls brings the next call nearer.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
