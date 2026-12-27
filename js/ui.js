@@ -786,7 +786,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.146', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.147', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -799,7 +799,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.146', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.147', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -847,6 +847,17 @@ G.PackScene = (kind, cards, o = {}) => {
   const takeY = (shine) => { if (FB[0] !== cw || FB[1] !== G.CARD_FRAME) FB = [cw, G.CARD_FRAME, G.frameBelow(cw)]; return Math.ceil(RY + ch * 1.02 - LIFT - 2.7 + (FB[2] + shine) * 1.04 + 3); };
   const isR = kind === 'relic', cdef = (cd) => (isR ? { name: G.RELICS[cd.id].name, desc: G.relicText(cd.id), rarity: 'legendary' } : G.cardDef(cd)), relCard = (c2, cd, X, Y, w, h, t) => { const r = G.RELICS[cd.id]; G.drawRelic(c2, r, X, Y, w, h, t); G.relicName(c2, r.name, X, Y, w, h); }; // (a relic pack: relics instead of cards)
   const col = G.PACK_COL[isR ? 'relic' : kind], warm = isR ? '255,226,130' : kind === 'spell' ? '150,205,255' : '255,200,120';
+  // SOMETHING SPECIAL INSIDE (user, 27 Dec: "Make it so the pack opens up with a special glow / sparkle of the respective color of it's highest rarity, but only if it is an epic or higher"): SPC 1 an epic, 2 a legendary, 3 a mythic, 0 the usual opening.
+  // The light that wells out of the cut is of that colour, shafts of it turn behind the pack, and stars of it twinkle up out of its mouth until the last card has left. The dearer, the more of it. (Relics have no rarity: theirs stays the usual gold)
+  const SPC = o.dry || isR ? 0 : Math.max(0, Math.max(...cards.map((cd) => G.RAR[cdef(cd).rarity].idx)) - 2), TINT = SPC ? G.RARITIES[SPC + 2].color : null, tint = SPC ? [1, 3, 5].map((i) => parseInt(TINT.slice(i, i + 2), 16)).join(',') : warm, stars = []; let owed = 0, mouthNow = 0, SHAFTS = null;
+  const shafts = () => { if (SHAFTS) return SHAFTS; const R = 230, cv = document.createElement('canvas'); cv.width = cv.height = R * 2; const x = cv.getContext('2d'), N = 9 + SPC * 2; x.translate(R, R);
+    for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2 + (i * 7 % 5) * 0.05, L = R * (0.7 + (i * 3 % 5) * 0.075), g = x.createRadialGradient(0, 0, 16, 0, 0, L); g.addColorStop(0, `rgba(${tint},0.3)`); g.addColorStop(0.4, `rgba(${tint},0.13)`); g.addColorStop(0.75, `rgba(${tint},0.035)`); g.addColorStop(1, `rgba(${tint},0)`); x.fillStyle = g; // (each fades out before its end, and its sides go from faint to full)
+      for (const q of [1.5, 1, 0.55]) { const w = (0.07 + (i * 5 % 4) * 0.028) * q; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a - w) * L, Math.sin(a - w) * L); x.lineTo(Math.cos(a + w) * L, Math.sin(a + w) * L); x.fill(); } } return (SHAFTS = { cv, R }); };
+  const starry = (dt) => { // new stars: out of the mouth, and some round the pack
+    for (const m of stars) { m.x += m.vx * dt; m.y += m.vy * dt; m.vx *= 1 - dt * 1.3; m.vy *= 1 - dt * 1.1; m.life -= dt; } for (let i = stars.length - 1; i >= 0; i--) if (stars[i].life <= 0) stars.splice(i, 1);
+    const on = phase === 'pack' ? pt > POP + 0.04 : pt < OUT, first = on && owed === 0, P = pack(); if (!on) return; owed += dt * (18 + SPC * 14) * (G.LOW ? 0.5 : 1) + (first ? 8 + SPC * 7 : 0);
+    for (; owed >= 1.001; owed--) { const rim = !first && Math.random() < 0.28, side = Math.random() < 0.5 ? -1 : 1, life = 0.6 + Math.random() * (0.6 + SPC * 0.15); stars.push(rim ? { x: P.cx + side * P.pw * (0.52 + Math.random() * 0.22), y: mouthNow - 14 + Math.random() * P.ph * 0.7, vx: side * 6, vy: -8, life: life * 0.7, T: life * 0.7, s: 1.5 + Math.random() * (1.2 + SPC * 0.5), ph: Math.random() * 6 } : { x: P.cx + (Math.random() - 0.5) * P.pw * 0.86, y: mouthNow + Math.random() * 4, vx: (Math.random() - 0.5) * (70 + SPC * 14), vy: -50 - Math.random() * (90 + SPC * 26), life, T: life, s: 1.4 + Math.random() * (2 + SPC * 0.6), ph: Math.random() * 6 }); } };
+  const drawStars = (c) => { for (const m of stars) { const q = m.life / m.T, a = Math.min(1, q * 2.2), r = Math.round(m.s * (0.45 + 0.55 * Math.abs(Math.sin(m.ph + m.life * 8))) * 2) / 2, x = Math.round(m.x * 2) / 2, y = Math.round(m.y * 2) / 2; c.fillStyle = `rgba(${tint},${a})`; c.fillRect(x - r - 0.5, y - 0.5, r * 2 + 1, 1); c.fillRect(x - 0.5, y - r - 0.5, 1, r * 2 + 1); if (r >= 2) c.fillRect(x - 1, y - 1, 2, 2); c.fillStyle = `rgba(255,255,255,${a})`; c.fillRect(x - 0.5, y - 0.5, 1, 1); } };
   // the reveal: the open pack glides down (DOWN) until its mouth is under the row, each card slides up out of it, hidden by
   // the pack's front until it clears the lip (RISE), then sails to its place and turns over (FLY); STAG: between cards
   // the opening, s: it grows into its place, the blade goes through it from CUT on for SLASH, the strip springs off at POP and the mouth gapes for GAPE; at OPEN the cards come. Each sound is asked for a little ahead of its moment
@@ -886,7 +897,7 @@ G.PackScene = (kind, cards, o = {}) => {
   const drawPackAt = (c, t, tear, a, dx, dy, rot, sc, sy, slash, pop) => {
     const P = pack(); if (a <= 0.01) return;
     c.save(); c.globalAlpha = a; c.translate(P.cx + dx, P.cy + dy); c.rotate(rot); c.scale(sc, sc * sy);
-    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, slash, pop, hover: true, jumbo: o.jumbo, elite: o.elite, n, left: leftIn(), deckW: bw / P.pw, at: sc });
+    if (G.drawPack) G.drawPack(c, kind, -P.pw / 2, -P.ph / 2, P.pw, P.ph, t, { tear, slash, pop, hover: true, jumbo: o.jumbo, elite: o.elite, n, left: leftIn(), deckW: bw / P.pw, at: sc, light: SPC ? tint : null });
     else G.drawCardBack(c, -P.pw / 2, -P.ph / 2, P.pw, P.ph, col, kind === 'spell' ? 'MAGIC' : 'CREATURE');
     c.restore();
   };
@@ -898,7 +909,7 @@ G.PackScene = (kind, cards, o = {}) => {
       lay(); const P = pack(), at = (f) => (c) => { c.save(); f(c); c.restore(); }, X = P.cx - P.pw / 2, Y = P.cy - P.ph / 2, k = { jumbo: o.jumbo, elite: o.elite, hover: true };
       return [() => backPic(), ...cards.map((cd, i) => (c) => (isR ? relCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, 0) : G.drawCard(c, cd, x0 + i * (cw + gap), RY, cw, ch, { time: 0 }))),
         (c) => G.drawHandStrip(c, G.time, G.H - 78, { noGems: true }), (c) => { if (G.drawPack) { G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 0, slash: 0 }, k)); G.drawPack(c, kind, X, Y, P.pw, P.ph, G.time, Object.assign({ tear: 1, slash: 1, pop: 0.5, n, left: n, deckW: bw / P.pw }, k)); } },
-        () => { for (const cd of cards) glow(G.RAR[cdef(cd).rarity].color); takeY(0); }, ...Array.from({ length: G.LOGO_STEPS || 0 }, (_, f) => () => G.logoStep(f))].map(at);
+        () => { for (const cd of cards) glow(G.RAR[cdef(cd).rarity].color); takeY(0); if (SPC && !G.LOW) shafts(); }, ...Array.from({ length: G.LOGO_STEPS || 0 }, (_, f) => () => G.logoStep(f))].map(at);
     },
     update(dt) {
       dt = clock(dt); pt += dt; if (popS >= 0) popS += dt; dt = Math.min(dt, 0.05); if (done && !G.fade && G.scene === this && performance.now() - doneAt > 1500) onward();
@@ -908,6 +919,7 @@ G.PackScene = (kind, cards, o = {}) => {
       if (phase === 'pack' && pt > OPEN) { phase = 'reveal'; pt = 0; }
       for (const m of motes) { m.x += m.vx * dt; m.y += m.vy * dt; m.vx *= 1 - dt * 1.5; m.vy = m.vy * (1 - dt * 1.2) + 10 * dt; m.life -= dt; }
       for (let i = motes.length - 1; i >= 0; i--) if (motes[i].life <= 0) motes.splice(i, 1);
+      if (SPC) starry(dt);
       cards.forEach((_, i) => { lift[i] += ((sel === i ? LIFT : 0) - lift[i]) * Math.min(1, dt * 14); });
     },
     draw(c, t) {
@@ -917,17 +929,18 @@ G.PackScene = (kind, cards, o = {}) => {
       for (let i = 0; i < 30; i++) { c.fillStyle = 'rgba(255,220,150,0.25)'; const yy = (i * 53 - t * 14 * (1 + i % 3)) % G.H; c.fillRect((i * 97 + t * 10) % G.W, yy < 0 ? yy + G.H : yy, 1, 1); }
       const P = pack(), e0 = phase === 'pack' ? 0 : sm(pt / DOWN), sink = phase === 'pack' ? 0 : Math.pow(Math.max(0, Math.min(1, (pt - OUT - 0.02) / 0.5)), 2);
       const lipRow = RY + ch + 10, bump = phase === 'pack' ? 0 : cards.reduce((a, _, i) => { const q = (pt - T0(i)) / RISE; return a + (q > 0 && q < 1 ? Math.sin(q * Math.PI) * 2.5 : 0); }, 0); // (the pack gives a little as each card leaves)
-      const packDY = phase === 'pack' ? 0 : -6 + (lipRow - P.mouth + 6) * e0 + bump + sink * (G.H + 40 - lipRow), mouthY = P.mouth + packDY;
+      const packDY = phase === 'pack' ? 0 : -6 + (lipRow - P.mouth + 6) * e0 + bump + sink * (G.H + 40 - lipRow), mouthY = P.mouth + packDY; mouthNow = mouthY;
       { // a warm bloom that swells as the pack opens and settles once the cards are out
-        const b = phase === 'pack' ? sm((pt - POP - 0.03) / 0.34) : 1 - 0.65 * sm(pt / 1.1);
+        const b = phase === 'pack' ? sm((pt - POP - 0.03) / 0.34) : SPC ? 1 - 0.75 * sm((pt - OUT + 0.25) / 0.7) : 1 - 0.65 * sm(pt / 1.1), k = SPC ? 1.7 + SPC * 0.25 : 1, fl = SPC && phase === 'pack' && pt > POP ? Math.pow(Math.max(0, 1 - (pt - POP) / 0.4), 2) : 0; // (fl: a flash as it springs open)
         if (b > 0.01) { const R = 200 * Math.max(1, G.H / 360), bl = c.createRadialGradient(P.cx, mouthY, 4, P.cx, mouthY, R);
-          bl.addColorStop(0, `rgba(${warm},${0.32 * b})`); bl.addColorStop(0.45, `rgba(${warm},${0.1 * b})`); bl.addColorStop(1, `rgba(${warm},0)`);
-          c.fillStyle = bl; c.fillRect(P.cx - R, mouthY - R, R * 2, R * 2); }
+          bl.addColorStop(0, `rgba(${tint},${Math.min(1, 0.32 * b * k + fl * 0.5)})`); bl.addColorStop(0.45, `rgba(${tint},${0.1 * b * k + fl * 0.2})`); bl.addColorStop(1, `rgba(${tint},0)`);
+          c.fillStyle = bl; c.fillRect(P.cx - R, mouthY - R, R * 2, R * 2);
+          const sk = !SPC || G.LOW ? 0 : phase === 'pack' ? b : 1 - sm((pt - OUT + 0.2) / 0.5); if (sk > 0.01) { const S = shafts(), z = (0.55 + 0.45 * sk) * (0.82 + SPC * 0.1) * Math.max(1, G.H / 360); c.save(); c.globalAlpha = sk * (0.5 + SPC * 0.14); c.globalCompositeOperation = 'lighter'; c.imageSmoothingEnabled = true; c.translate(P.cx, mouthY); c.rotate(t * 0.22); c.scale(z, z); c.drawImage(S.cv, -S.R, -S.R); c.restore(); } }
       }
       const titY = 11 + (foot ? Math.round((RY - 42) * 0.5) : 0), quote = !foot && sel >= 0 && !done && phase === 'reveal'; // (quote: the title makes room for the chosen card's flavor line)
       const heads = () => quote || G.txt(c, o.title || (isR ? 'Relic Pack' : `${o.elite ? 'Elite' : o.jumbo ? 'Jumbo' : 'Standard'} ${kind === 'spell' ? 'Magic' : 'Creature'} Pack`), G.W / 2, titY, o.elite ? '#d890ff' : o.jumbo || isR ? '#ffc531' : '#fff', 17, 'center', true, true);
       const flying = popS >= 0 && popS < (G.PACK_POP_T || 1); if (!flying) heads(); // (while the cut strip flies the titles are drawn over it, after the pack)
-      const drawMotes = () => { for (const m of motes) { const a = Math.min(1, m.life / 0.4); c.fillStyle = `rgba(255,${kind === 'spell' ? 235 : 225},${kind === 'spell' ? 255 : 160},${a})`; c.fillRect(m.x - m.s / 2, m.y - m.s / 2, m.s, m.s); } };
+      const drawMotes = () => { for (const m of motes) { const a = Math.min(1, m.life / 0.4); c.fillStyle = `rgba(255,${kind === 'spell' ? 235 : 225},${kind === 'spell' ? 255 : 160},${a})`; c.fillRect(m.x - m.s / 2, m.y - m.s / 2, m.s, m.s); } if (SPC) drawStars(c); };
       if (phase === 'pack') {
         const intro = sm(pt / 0.28), grow = back(pt / 0.36);
         const sway = Math.sin(Math.max(0, pt - 0.2) * 20) * 0.05 * sm((pt - 0.2) / 0.2) * (1 - sm((pt - CUT - 0.08) / 0.22)); // a gentle rocking that builds, then settles as it tears

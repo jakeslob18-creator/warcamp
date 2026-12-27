@@ -598,14 +598,15 @@
 
   // scalding steam: the dragon turtle breathes a long cone of steam
   G.ABILITIES.steam_breath = (api, u, t, tier) => {
-    const B = api.B, len = tier >= 2 ? 100 : 82, half = 0.46, dps = u.atk * (tier >= 2 ? 1.05 : 0.9); if (!t) return;
-    u.face = Math.sign(t.x - u.x) || u.face; api.label(u, 'Scalding Steam'); const ang = Math.atan2((t.y - u.y) * 1.6, t.x - u.x), hit = new Set(); let tick = 0.02;
+    const B = api.B, len = tier >= 2 ? 100 : 82, half = 0.46, dps = u.atk * (tier >= 2 ? 1.22 : 1.04); if (!t) return;
+    u.face = Math.sign(t.x - u.x) || u.face; const ang = Math.atan2((t.y - u.y) * 1.6, t.x - u.x), hit = new Set(), IN = 0.24, OUT = 1.24; let tick = 0;
     api.channel(u, 1.3, (a, uu, dt, el) => {
-      uu.swing = Math.max(uu.swing, 0.12);
-      const mx = uu.x + uu.face * uu.rad * 1.6, my = uu.y, vm = (G.mouthOf && G.mouthOf(uu, B, 0, ang)) || { x: mx, z: uu.spr.h * 0.42 }, mz = vm.z; // (its mouth as it is drawn)
-      for (let i = 0; i < 4; i++) { const aa = ang + (Math.random() - 0.5) * half * 1.6, sp = 90 + Math.random() * 60; parts(B, { k: 'p', x: vm.x, y: my, z: mz, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp * 0.6, vz: -mz / (len / sp) * 0.7 + Math.random() * 12, life: len / sp, c: Math.random() < 0.5 ? '#f4f8ff' : '#c8d8e4', s: 2 + (Math.random() * 2 | 0), g: 0, fade: 1, grow: 1 }); }
+      uu.swing = Math.max(uu.swing, 0.12); uu._stm = B.time; uu._stE = el; if (el < IN || el > OUT) return; // (its head goes back and its jaws open first: js/eight/oddities.js)
+      const vm = (G.mouthOf && G.mouthOf(uu, B, 0, ang)) || { x: uu.x + uu.face * uu.rad * 1.6, z: uu.spr.h * 0.42 }, z0 = vm.zr != null ? vm.zr : vm.z, mz = Math.max(z0, uu.spr.h * 0.24), my = uu.y + mz - z0; // (between its jaws as they are drawn; with its head toward you that is low on the screen: nearer to you, not down in the ground)
+      for (let i = 0; i < 6; i++) { const aa = ang + (Math.random() - 0.5) * half * 1.6, sp = 90 + Math.random() * 60, w = Math.random() * dt; parts(B, { k: 'p', x: vm.x + Math.cos(aa) * sp * w, y: my + Math.sin(aa) * sp * 0.6 * w, z: mz, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp * 0.6, vz: -mz / (len / sp) * 0.7 + Math.random() * 12, life: len / sp, c: Math.random() < 0.5 ? '#f4f8ff' : '#c8d8e4', s: 1 + (Math.random() * 2 | 0), g: 0, fade: 1, grow: 1 }); }
       if ((tick -= dt) > 0) return; const burst = 0.13; tick += burst; // (it scalds in puffs, as every other breath does, not anew with every picture: that was sixty little hits a second)
-      for (const v of api.enemies(uu)) { if (v.gone || api.flying(v)) continue; const dx = v.x - mx, dy = (v.y - my) * 1.6, d = Math.hypot(dx, dy); if (d > len + v.rad) continue;
+      const ox = uu.x + Math.cos(ang) * uu.rad * 0.6, oy = uu.y + Math.sin(ang) * uu.rad * 0.4, far = len + uu.rad; // (whoever stands right under its chin is in it too)
+      for (const v of api.enemies(uu)) { if (v.gone || api.flying(v)) continue; const dx = v.x - ox, dy = (v.y - oy) * 1.6, d = Math.hypot(dx, dy); if (d > far + v.rad) continue;
         let da = Math.atan2(dy, dx) - ang; while (da > PI) da -= 2 * PI; while (da < -PI) da += 2 * PI; if (Math.abs(da) > half) continue;
         api.damage(uu, v, dps * burst, { knock: 0, dot: true, type: 'fire' }); if (Math.random() < burst * 4) api.FX.mote(v.x, v.y, v.spr.h * 0.6, '#ffffff', 0.5);
         if (tier >= 3 && !hit.has(v)) { hit.add(v); api.stun(v, 0.5); } }

@@ -1036,7 +1036,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     // rising cut; then the cut-off strip pops off (o.pop 0..1, linear time; o.tear when not given) and flies as a real body:
     // a light upward kick and a push to the right from the blade, gravity, air drag and a tumble that slows, so it arcs up a
     // little, turns over and drops away past the pack's right side, fading as it falls.
-    const slash = Math.max(0, Math.min(1, o.slash == null ? (tear > 0 ? 1 : 0) : o.slash)), lc = el ? '235,200,255' : spell ? '190,230,255' : '255,236,180';
+    const slash = Math.max(0, Math.min(1, o.slash == null ? (tear > 0 ? 1 : 0) : o.slash)), lc = el ? '235,200,255' : spell ? '190,230,255' : '255,236,180', li = o.light || lc, lk = o.light ? 1.9 : 1; // (o.light 'r,g,b': the light that wells up out of it, when something special lies inside)
     if (tear > 0 && !o.stripOnly) { // the cut pouch: its two foil walls part. The back wall stands behind, showing its plain
       // silver lining, the tops of the cards sit in the dark between, and the printed front wall sags open in a soft lip
       const op = lipK, rise = w * 0.066 * op, dip = w * 0.046 * op, N = 24, X = (k) => 1 + (w - 2) * (k / N);
@@ -1057,7 +1057,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       const pitch = nAll > 1 ? (bot - top) * (G.packSlice(1, nAll) - G.packSlice(0, nAll)) : 9; // (many cards: thinner edges, so that each can still be told from the next)
       for (let k = 0; k < inPack; k++) { const ix = w * (dw + (nAll - 1 - k) * Math.min(0.012, 0.04 / nAll)), cy0 = top + (bot - top) * G.packSlice(k, nAll); ln = Math.min(1, pitch * 0.56), dk = Math.min(0.6, pitch * 0.4); c.fillStyle = '#100a0e'; c.fillRect(ix - 0.6, cy0 - dk, w - ix * 2 + 1.2, h * 0.2); c.fillStyle = k % 2 ? '#c89a3c' : '#e8c468'; c.fillRect(ix, cy0, w - ix * 2, ln); c.fillStyle = sh(deck, -0.45 + (nAll - inPack + k + 1) / nAll * 0.36); c.fillRect(ix, cy0 + ln, w - ix * 2, h * 0.2); }
       const shd = c.createLinearGradient(0, bot - 4, 0, bot + 1); shd.addColorStop(0, 'rgba(8,5,12,0)'); shd.addColorStop(1, 'rgba(8,5,12,0.6)'); c.fillStyle = shd; c.fillRect(0, bot - 4, w, 6);
-      const gl = c.createRadialGradient(w / 2, bot, 1, w / 2, bot, w * 0.5); gl.addColorStop(0, `rgba(${lc},${0.38 * op})`); gl.addColorStop(1, `rgba(${lc},0)`); c.fillStyle = gl; c.fillRect(0, top - 3, w, bot - top + 6);
+      const gl = c.createRadialGradient(w / 2, bot, 1, w / 2, bot, w * 0.5); gl.addColorStop(0, `rgba(${li},${0.38 * op * lk})`); gl.addColorStop(1, `rgba(${li},0)`); c.fillStyle = gl; c.fillRect(0, top - 3, w, bot - top + 6);
       c.restore();
       edge(yB, 0.35, '#ffffff', 0.7); // the back wall's cut edge catches the light
       // the front wall: soft folds running down from the sagging lip and in from the pinched corners
@@ -1068,7 +1068,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
       c.restore();
       edge(yF, 1.5, 'rgba(0,0,0,0.35)', 1); edge(yF, 0.5, '#f4f6fa', 1.1); edge(yF, -0.3, '#100a0e', 0.5); // the front lip: a sliver of bare silver where the blade went through, its thickness shadowed below
       c.restore();
-      const gr = c.createRadialGradient(w / 2, top, 1, w / 2, top, w * 0.44); gr.addColorStop(0, `rgba(${lc},${0.34 * op})`); gr.addColorStop(1, `rgba(${lc},0)`); // light welling up out of it
+      const gr = c.createRadialGradient(w / 2, top, 1, w / 2, top, w * 0.44); gr.addColorStop(0, `rgba(${li},${0.34 * op * lk})`); gr.addColorStop(1, `rgba(${li},0)`); // light welling up out of it
       c.save(); c.beginPath(); run(yB); c.lineTo(w, top - w); c.lineTo(0, top - w); c.closePath(); c.clip(); c.fillStyle = gr; c.fillRect(0, top - w, w, w + rise + 4); c.restore();
     }
     const pp = Math.max(0, Math.min(1, o.pop == null ? tear : o.pop));

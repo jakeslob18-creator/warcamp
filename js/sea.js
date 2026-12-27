@@ -1822,6 +1822,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     const L = SEA.loot(), kind = v.fought || v.kind, won = v.won !== false, soul = soulCrossing(); // (soul: off the shore of the Styx, its green water)
     let pick = null, took = !L.cards.length, t0 = 0;
     const fishCard = (v.haul || []).map((h) => h.card).find((cd) => cd) || null; let fishTook = !fishCard || v.fishCardTaken;
+    const noRoom = (cd) => !['ok', 'merge'].includes(RNr.canAdd(cd)), full = () => (won && kind !== 'fishing' ? !took && L.cards.length > 0 && L.cards.every(noRoom) : !fishTook && noRoom(fishCard)), MORE = ' — sell a card below to make room';
     G.townMusic();
     const title = kind === 'fishing' ? 'The Day\'s Catch' : !won ? (kind === 'turtle' ? (L.drowned ? 'Dragged Under' : 'It Got Away') : 'Driven Off') : kind === 'pirates' ? 'Plunder from the Pirates' : kind === 'merfolk' ? 'The Merfolk\'s Tribute' : 'The Dragon Turtle\'s Hoard';
     const sub = kind === 'fishing' ? 'Whatever the sea gave up' : !won ? (L.lines[0] ? L.lines[0][0] : '') : kind === 'merfolk' ? 'The kraken is gone; the merfolk hand over their treasure' : kind === 'pirates' ? 'Their captain\'s strongbox and a hold full of loot' : 'Pearls, wreck-gold and a gem from its gullet';
@@ -1831,18 +1832,19 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
         const gr = c.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, soul ? '#1c5a4a' : '#1e4a6a'); gr.addColorStop(1, soul ? '#0c1218' : '#0a1a28'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         for (let i = 0; i < 30; i++) { const x = ((i * 53 - t * (8 + i % 5)) % (G.W + 20) + G.W + 20) % (G.W + 20) - 10, y = 40 + (i * 37) % (G.H - 60); c.fillStyle = soul ? 'rgba(154,255,216,0.18)' : 'rgba(160,220,255,0.18)'; c.fillRect(Math.round(x), y, 6 + i % 7, 1); }
         G.midBlock(c, () => this.body(c, t));
+        if (full()) G.drawHandStrip(c, t, G.H - 78, { noGems: true }); // (no room for whoever wants to come along: your hand is up at the foot of the screen, to sell from. User, 27 Dec: "ensure the ability to sell units when selecting a unit from post ship event loot such as dragon turtle")
       },
       body(c, t) {
-        const cx = G.W / 2;
+        const cx = G.W / 2, strip = full();
         G.txt(c, title, cx, 24, won ? '#ffd23a' : '#ff9a7a', 20, 'center', true, true); G.txt(c, sub, cx, 44, '#e8d8b8', G.fitPx(c, sub, G.W - 24, G.bodyPx()), 'center');
         let y = 58;
         if (kind === 'fishing') { // the haul, item by item
           const hl = v.haul || [], tot = hl.reduce((a, h) => a + (h.gold || 0), 0);
           hl.forEach((h, i) => catchBox(c, h, cx - (hl.length * 156 - 6) / 2 + i * 156, y, 150, 46, t));
           if (!hl.length) G.txt(c, 'Not a nibble.', cx, y + 22, '#c8c0d0', 12, 'center');
-          y += 56; if (tot) { const s1 = `+$${tot} in all`; c.font = `700 13px ${G.FONT_H}`; const tw = c.measureText(s1).width, x0 = Math.round(cx - (tw + 26) / 2); c.drawImage(G.icons.coin, x0, y, 20, 20); G.txt(c, s1, x0 + 26, y + 11, '#ffd23a', 13, 'left', true, true); y += 30; } // (coin and sum centred together)
-          if (fishCard && !fishTook) { G.txt(c, 'The drowned recruit wants to join you:', cx, y, '#e0d8ea', G.bodyPx(), 'center'); const x = cx - 36; G.drawOffer(c, fishCard, x, y + 12, 72, 100, { time: t });
-            G.hit(x, y + 12, 72, 100, { info: fishCard }); G.button(c, 'Take', x - 4, y + 120, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
+          y += strip ? 48 : 56; if (tot) { const s1 = `+$${tot} in all`; c.font = `700 13px ${G.FONT_H}`; const tw = c.measureText(s1).width, x0 = Math.round(cx - (tw + 26) / 2); c.drawImage(G.icons.coin, x0, y, 20, 20); G.txt(c, s1, x0 + 26, y + 11, '#ffd23a', 13, 'left', true, true); y += strip ? 24 : 30; } // (coin and sum centred together)
+          if (fishCard && !fishTook) { G.txt(c, strip ? 'Sell a card below, then take the drowned recruit along:' : 'The drowned recruit wants to join you:', cx, y, '#e0d8ea', G.bodyPx(), 'center'); const x = cx - 36; G.drawOffer(c, fishCard, x, y + 12, 72, 100, { time: t });
+            G.hit(x, y + 12, 72, 100, { info: fishCard }); G.button(c, 'Take', strip ? x + 84 : x - 4, strip ? y + 48 : y + 120, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
         } else if (!won && L.drowned) { // whom the turtle took: the card, sinking a little and going dark under the water line, with bubbles
           const u = L.drowned, keep = (v.haul || []).length, k = clamp(t0 / 1.6, 0, 1), ez = k * k * (3 - 2 * k), ch = Math.min(132, G.H - y - (keep ? 26 : 8) - 50), cw = Math.round(ch * 0.72), fx = fishCard && !fishTook ? 64 : 0, x = Math.round(cx - fx - cw / 2), dy = Math.round(ez * ch * 0.1), wl = Math.round(y + 6 + ch * (1 - 0.72 * ez));
           G.drawCard(c, u, x, y + 6 + dy, cw, ch, { time: t }); G.hit(x, y + 6, cw, ch, { info: u });
@@ -1853,13 +1855,13 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
           c.restore();
           if (keep) G.txt(c, `You keep the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''}).`, cx, y + ch + 24, '#e0d8ea', G.bodyPx(), 'center');
           if (fx) { const x2 = cx + 30, yy = y + 6; G.drawOffer(c, fishCard, x2, yy, 72, 100, { time: t }); G.hit(x2, yy, 72, 100, { info: fishCard });
-            G.button(c, 'Take', x2 - 4, yy + 106, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
+            G.button(c, 'Take', x2 - 4, yy + 106, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
         } else if (!won) {
           G.panel(c, cx - 160, y, 320, 50, '#1a1220'); c.drawImage(G.icons.skull || G.icons.coin, cx - 150, y + 9, 32, 32);
           G.txt(c, L.lost ? `-$${L.lost}` : 'Nothing lost', cx - 108, y + 19, L.lost ? '#ff7a6a' : '#c8c0d0', 18, 'left', true, true); G.txt(c, L.lines[0] ? L.lines[0][0] : '', cx - 108, y + 37, '#cfc6d8', 9, 'left');
-          if ((v.haul || []).length) G.txt(c, `You keep the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''}).`, cx, y + 69, '#e0d8ea', G.bodyPx(), 'center');
-          if (fishCard && !fishTook) { const x = cx - 36, yy = y + 84; G.drawOffer(c, fishCard, x, yy, 72, 100, { time: t }); G.hit(x, yy, 72, 100, { info: fishCard });
-            G.button(c, 'Take', x - 4, yy + 108, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
+          if ((v.haul || []).length) G.txt(c, strip ? 'You keep the day\'s catch. Sell a card below to take the recruit along:' : `You keep the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''}).`, cx, strip ? y + 61 : y + 69, '#e0d8ea', G.bodyPx(), 'center');
+          if (fishCard && !fishTook) { const x = cx - 36, yy = y + (strip ? 78 : 84); G.drawOffer(c, fishCard, x, yy, 72, 100, { time: t }); G.hit(x, yy, 72, 100, { info: fishCard });
+            G.button(c, 'Take', strip ? x + 84 : x - 4, strip ? yy + 36 : yy + 108, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
         } else {
           const bw = 150, items = []; if (L.relic) items.push({ relic: L.relic }); if (L.gem) items.push({ gem: L.gem });
           const n = items.length + 1, wd = items.map((it) => { if (!it.relic) return bw; c.font = `700 12px ${G.FONT}`; return Math.max(bw, Math.ceil(c.measureText(G.RELICS[it.relic].name).width) + 48 + 12); }); // (a box as wide as its relic's name asks for)
@@ -1868,13 +1870,13 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
           items.forEach((it, i) => { const x = x0 + bw + 8 + wd.slice(0, i).reduce((a, q) => a + q + 8, 0), w = wd[i]; G.panel(c, x, y, w, 50, '#1a1220');
             if (it.relic) { const R = G.RELICS[it.relic]; c.drawImage(G.icons[R.icon], x + 8, y + 9, 32, 32); G.txt(c, R.name, x + 48, y + 19, '#ffc531', 12, 'left', true); G.txt(c, 'Relic', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, w, 50, { info: { relic: it.relic } }); }
             else { G.drawGem(c, it.gem, x + 8, y + 9, 32); G.txt(c, `${G.gemInfo(it.gem).name} Gem`, x + 48, y + 19, G.gemInfo(it.gem).color, 12, 'left', true); G.txt(c, 'Evolves a card', x + 48, y + 36, '#cfc6d8', 9, 'left'); G.hit(x, y, bw, 50, { info: { item: { type: 'gem', rarity: it.gem } } }); } });
-          if ((v.haul || []).length && kind === 'turtle') G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 60, '#cfe4ff', G.bodyPx('note', 10), 'center');
-          if (!took) { G.txt(c, kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, 134, '#e0d8ea', G.bodyPx('body', 12), 'center');
-            L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = 150; G.drawOffer(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
+          if ((v.haul || []).length && kind === 'turtle' && !strip) G.txt(c, `...on top of the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''})`, cx, y + 60, '#cfe4ff', G.bodyPx('note', 10), 'center');
+          if (!took) { G.txt(c, strip ? 'Your army is full: sell a card below, then take one of these' : kind === 'turtle' ? 'Something else washed up in its wake: take one' : 'And a recruit from among the prisoners: take one', cx, strip ? 116 : 134, '#e0d8ea', G.bodyPx('body', 12), 'center');
+            L.cards.forEach((cd, i) => { const x = cx - (L.cards.length * 84) / 2 + i * 84 + 6, yy = strip ? 138 : 150; G.drawOffer(c, cd, x, yy, 72, 100, { time: t, sel: pick === cd, halo: G.RAR[G.cardDef(cd).rarity].idx >= 3 ? G.RAR[G.cardDef(cd).rarity].color : null });
               G.hit(x, yy, 72, 100, { info: cd, click: () => { pick = pick === cd ? null : cd; G.Sfx.play('cardSelect'); } });
-              if (pick === cd) G.button(c, 'Take', x - 4, yy + 109, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(cd); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); took = true; L.cards = []; RNr.save(); }, { size: 16 }); }); }
+              if (pick === cd) G.button(c, 'Take', x - 4, yy + (strip ? 91 : 109), 80, strip ? 25 : 27, '#3d8b4a', () => { const r = G.Run.addCard(cd); if (!r.ok) { G.toast(r.msg + MORE, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); took = true; L.cards = []; RNr.save(); }, { size: 16 }); }); }
         }
-        G.button(c, 'Make landfall', cx - 64, 300, 128, 26, '#3d8b4a', () => SEA.arrive(), { size: 12 });
+        if (strip) G.button(c, 'Make landfall', G.W - 132, 8, 120, 26, '#7a4a3a', () => SEA.arrive(), { size: 12 }); /* (out of the way of your hand) */ else G.button(c, 'Make landfall', cx - 64, 300, 128, 26, '#3d8b4a', () => SEA.arrive(), { size: 12 });
       },
     };
   };

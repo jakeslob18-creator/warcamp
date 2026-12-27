@@ -1287,6 +1287,9 @@ Five dragons with one body, winning about 60 %; the Orc Warlock flies and throws
 - The Old Goblin's Coin: once the coin is down he shows how he takes it, as the words say: scowls and shoves the purse over, cackles and rakes the coins in, holds a relic out grudgingly, turns out an empty sack (a moth in it), or grins toothlessly at your relic and tucks it away (js/events.js drawGoblinCamp).
 - The contact rule of v0.9.144 reckoned about four times faster (js/battle.js strikeAng, girth).
 
+## v0.9.147
+Packs that hold an epic, legendary or mythic open with a glow, rays and sparkles in that rarity's color. After a sea fight or fishing, with a full army, you can sell a card right there to make room for the one you want. The dragon turtle rears its head back, opens its jaws and breathes its steam out of its mouth.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
