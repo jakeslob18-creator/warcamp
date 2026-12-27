@@ -732,7 +732,7 @@
       const gr = g2.createLinearGradient(0, 0, Math.min(w, 22), 0); gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, w, H);
       return c; } };
   const castleScene = (T0, E, lookName) => {
-    const { W, H, STYLE } = E, { memo, bannerCloth, smoke, flameC } = SA();
+    const { W, H, STYLE } = E, { memo, smoke, flameC } = SA();
     const { L, K, snow, WX, WT, WCX, GC, wallH, X0, Y0, DY } = castleDims(lookName, W, H);
     const built = memo(ckey(lookName, STYLE, W, H), () => finishBuild(lookName, W, H, ckey(lookName, STYLE, W, H)));
     const dS = prj(...built.door), brz = L.braz ? [[dS[0] - 15, dS[1] - 12], [dS[0] + 1, dS[1] + 18]] : []; // the fires stand either side of the road, up the field and down it
@@ -741,7 +741,7 @@
       if (kind === 'glow') { const a = 0.26 + Math.sin(time * 3 + ph + f[1]) * 0.06 + (Math.sin(time * 17 + ph) > 0.92 ? -0.08 : 0); E.glow(ctx, ox + f[1], oy + f[2], f[3], a, f[4] || K.win);
         ctx.fillStyle = `rgba(${f[4] || K.win},0.85)`; if (f[3] <= 12) ctx.fillRect((ox + f[1] - 1) | 0, (oy + f[2] - 2) | 0, 2, 3); return; }
       if (kind === 'torch') { E.glow(ctx, ox + f[1], oy + f[2] - 3, 15, 0.3 + Math.sin(time * 7 + f[1]) * 0.04, f[4] || '255,150,60'); flameC(ctx, E, ox + f[1], oy + f[2], 0.55, time, f[2], null); return; }
-      if (kind === 'flag') { if (!L.ban) return; const [c0, c1, mk2] = BAN[L.ban]; ctx.fillStyle = '#1a1210'; ctx.fillRect((ox + f[1]) | 0, (oy + f[2] - 12) | 0, 1, 12); bannerCloth(ctx, T0, (ox + f[1]) | 0, (oy + f[2] - 12) | 0, time, c0, c1, mk2, 9, 7); return; }
+      if (kind === 'flag') { if (!L.ban) return; G.CampFlag(ctx, 1, (ox + f[1]) | 0, (oy + f[2]) | 0, 13, T0, time, true); return; }
       if (kind === 'smoke') { smoke(ctx, ox + f[1], oy + f[2], time, f[3] === 2 ? 8 : 5, L.braz === 'g' ? '#1e241e' : f[3] === 2 ? '#2a2424' : '#3a3434', f[3] === 2 ? 0.42 : 0.3, f[3] === 2 ? 70 : 46, ph); return; }
       if (kind === 'eyes') { const a = 0.55 + Math.sin(time * 2.2 + ph) * 0.25, col = L.wisp || K.win; E.glow(ctx, ox + f[1], oy + f[2], f[5] || 6, a * 0.6, col); E.glow(ctx, ox + f[3], oy + f[4], f[5] || 6, a * 0.6, col);
         ctx.fillStyle = `rgba(${col},${a})`; const s = f[5] && f[5] > 3 ? 2 : 1; ctx.fillRect((ox + f[1] - s / 2) | 0, (oy + f[2]) | 0, s, s); ctx.fillRect((ox + f[3] - s / 2) | 0, (oy + f[4]) | 0, s, s); return; }

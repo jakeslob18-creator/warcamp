@@ -1255,6 +1255,9 @@ First battle: the two hints under the field no longer run into each other
 ## v0.9.140
 Pirates on the Styx: their gangplanks, ropes and hooks lie in the river's own light
 
+## v0.9.141
+The Shambling Mound heals half as much as a boss; the 2-1 bosses are closer together; the camps fly the flags of the title screen
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

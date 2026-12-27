@@ -1632,7 +1632,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     u.buffs = u.buffs.filter((b) => (b.t -= dt) > 0);
     for (const b of u.buffs) if (b.k === 'hot') { healQ(u, b.v * u.maxhp * dt, b.by || u); if (R() < dt * 4) FX.sparkle(u.x, u.y - u.spr.h * 0.6, '#7dff8a', 1); }
     if (u.regen) healQ(u, u.regen * u.maxhp * dt, u);
-    if (u.overgrowLv >= 2) { const st = u._ogX != null && Math.abs(u.x - u._ogX) + Math.abs(u.y - u._ogY) < 6 * dt; u._ogT = st ? (u._ogT || 0) + dt : 0; u._ogX = u.x; u._ogY = u.y; if (u._ogT > 0.4) healQ(u, (u.overgrowLv >= 3 ? G.OVERGROWTH.heal3 : G.OVERGROWTH.heal) * u.maxhp * dt, u); } // Overgrowth: a Plant standing still drinks from the ground
+    if (u.overgrowLv >= 2) { const st = u._ogX != null && Math.abs(u.x - u._ogX) + Math.abs(u.y - u._ogY) < 6 * dt; u._ogT = st ? (u._ogT || 0) + dt : 0; u._ogX = u.x; u._ogY = u.y; if (u._ogT > 0.4) healQ(u, Math.min(u.card && u.card.boss ? G.OVERGROWTH.boss : 1, u.overgrowLv >= 3 ? G.OVERGROWTH.heal3 : G.OVERGROWTH.heal) * u.maxhp * dt, u); } // Overgrowth: a Plant standing still drinks from the ground
     if (u.team === 0 && MED && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * MED * dt);
     if (u.invis > 0) u.invis -= dt;
     if (u.stalk > 0) u.stalk -= dt;

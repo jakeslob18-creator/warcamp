@@ -94,10 +94,10 @@
       W('The Ashen Clans', ['black_orc', 1], [['orc_warchief', 1], ['orc_berserker', 2], ['boar_riders', 1], ['orc_drummers', 1], ['orc_axethrowers', 2]], 1.09),
     ],
     [ // 2-1 Hollow Caves
-      W('The Many-Eyed Court', ['beholder', 2], [['mind_flayer', 1], ['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]], 0.93),
+      W('The Many-Eyed Court', ['beholder', 2], [['mind_flayer', 1], ['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]], 0.83), // (v0.9.141: it was the hardest of the four, 70 % beaten)
       W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]], 1.12, 1),
       W('Brood of the Deep', ['spider_queen', 2], [['giant_scorpion', 2], ['giant_spiders', 2], ['giant_spiders', 1], ['giant_rats', 2]], 1.15),
-      W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 2], ['thistle_darts', 2]]),
+      W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 2], ['thistle_darts', 2]], 1.07), // (v0.9.141: the Mound heals half as much, G.OVERGROWTH.boss; for it 7 % stronger)
     ],
     [ // 2-2 Rimeglass Grotto
       W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['dire_wolves', 1], ['wolves', 1]]),
@@ -113,7 +113,7 @@
       W('The Bone Tide', ['necromancer', 3], [['death_knight', 1], ['skeletons', 1], ['zombies', 1], ['skeleton_archers', 1], ['plague_bearer', 1]], 0.95),
       W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 2], ['draugr', 1], ['spectre', 2], ['skeletons', 2]], 1.08),
       W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 3], ['draugr', 2], ['zombies', 3], ['gibbering_mouther', 2], ['plague_bearer', 1], ['skeletons', 3]], 1.07),
-      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 1], ['sporecaps', 2], ['gourd_guards', 2]], 0.9),
+      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 1], ['sporecaps', 2], ['gourd_guards', 2]], 0.98), // (as in 2-1; it was 0.9)
     ],
     [ // 3-2 Avernus Wastes (it was 3-1: one escort a tier up; the Black Wings bring a hellhound more as well)
       W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 2], ['lemure', 3], ['glabrezu', 3], ['horned_devil', 3], ['dretch', 3], ['imp', 3]], 0.86),

@@ -401,7 +401,7 @@
     e = { c, ox: W / 2, oy: H / 2 }; TANGLE.set(key, e); return e; }
   // Overgrowth (the Plants trait): where one falls, the ground round it is strewn with its thorns; its enemies wade through them slowed and pricked. At most OG.max
   // patches a field; one that falls in a patch of its own side feeds that one. All numbers here.
-  const OG = G.OVERGROWTH = { dur: 5, max: 12, flat: 0.6, pct: 0.012, cap: 10, tick: 0.5, heal: 0.02, heal3: 0.04 }; // (a second in them costs flat + pct of its health, at most cap; twice that at the second level)
+  const OG = G.OVERGROWTH = { dur: 5, max: 12, flat: 0.6, pct: 0.012, cap: 10, tick: 0.5, heal: 0.02, heal3: 0.04, boss: 0.015 }; // (boss: the most a stage's boss gets, whose health is multiplied up as it is: with 4 % a second the Shambling Mound healed 40 to 65 % of itself in a fight on average, up to four times all it has, and whoever had lost his hitters could not end it any more: user, 26 Dec) // (a second in them costs flat + pct of its health, at most cap; twice that at the second level)
   G.overgrowth = (api, u) => { const B = api.B, lv = u.overgrowLv || 1, slow = u.overgrow || 0.3, r = Math.round(clamp(11 + (u.rad || 8) * 0.7, 14, 26) / 4) * 4, L = B.brambles || (B.brambles = []);
     const near = L.find((p) => p.team === u.team && p.t > 0 && Math.hypot(p.x - u.x, (p.y - u.y) * 1.6) < p.r * 0.6); if (near) { near.t = OG.dur; near.lv = Math.max(near.lv, lv); near.slow = Math.max(near.slow, slow); near.r = Math.max(near.r, r); return; }
     if (L.filter((p) => p.t > 0).length >= OG.max) { const o = L.filter((p) => p.t > 0.3).sort((a, b) => a.t - b.t)[0]; if (o) o.t = 0.3; }

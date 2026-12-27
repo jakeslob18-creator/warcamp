@@ -945,15 +945,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         const s = 2 + ph * 5; ctx.fillRect((pc.x + Math.sin(ph * 6 + k) * 3 + ph * 6 - s / 2) | 0, (pc.y - 12 - ph * 40) | 0, s | 0, s | 0); }
       ctx.globalAlpha = 1; return;
     }
-    if (pc.k === 'banner') {
-      ctx.fillStyle = '#4a3220'; ctx.fillRect(pc.x, pc.y - 34, 2, 34); ctx.fillStyle = '#ffd23a'; ctx.fillRect(pc.x - 1, pc.y - 36, 4, 2);
-      const wd = T.windAt(time), dd = wd < 0 ? -1 : 1, st = Math.min(1.4, Math.abs(wd)); // streams downwind, flaps harder in gusts
-      const fph = time * 2.6 + 2.4 * T.windDir * T.windDrift(time); // flap phase: the integral of the flap rate (time × a rate that changes with time sped up without end in a long session)
-      for (let i = 0; i < 14; i++) { const wv = Math.sin(fph - i * 0.5) * (0.7 + st) * (i / 14), x = dd > 0 ? pc.x + 2 + i : pc.x - 1 - i;
-        ctx.fillStyle = i < 2 ? '#2a4ab0' : '#3d6bff'; ctx.fillRect(x, (pc.y - 33 + wv) | 0, 1, 10 - (i > 10 ? (i - 10) * 2 : 0));
-        if (i > 4 && i < 9) { ctx.fillStyle = '#ffd23a'; ctx.fillRect(x, (pc.y - 30 + wv) | 0, 1, 3); } }
-      return;
-    }
+    if (pc.k === 'banner') { G.CampFlag(ctx, 0, pc.x, pc.y, 36, T, time); return; } // (our flag, as on the title: js/titleart.js)
     if (pc.k === 'torch') {
       ctx.fillStyle = CST.bone ? CST.stake : '#4a3220'; ctx.fillRect(pc.x, pc.y - 14, 2, 14); ctx.fillStyle = '#2a1a10'; ctx.fillRect(pc.x - 1, pc.y - 16, 4, 3);
       glow(ctx, pc.x + 1, pc.y - 18, 18, 0.28, STYLE === 'styx' ? '80,240,150' : '255,150,60'); flame(ctx, pc.x + 1, pc.y - 15, 0.7, time, pc.y); return;

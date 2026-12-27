@@ -219,8 +219,7 @@
       if (pc.k === 'fire') { const im = img('firering', 1); ctx.drawImage(im, (pc.x - im.width / 2) | 0, (pc.y - im.height) | 0);
         E.glow(ctx, pc.x, pc.y - 6, 34 + Math.sin(time * 9 + 1) * 2, 0.32, fireCol[0]); flameC(ctx, E, pc.x, pc.y - 5, 1.4, time, 2, fireCol[1]);
         smoke(ctx, pc.x, pc.y - 12, time, 5, '#4a4444', 0.35, 40, 0.37); return; }
-      if (pc.k === 'banner') { ctx.fillStyle = '#3a2618'; ctx.fillRect(pc.x, pc.y - 34, 2, 34); ctx.fillStyle = look === 'undead' ? BONE : '#8a8a92'; ctx.fillRect(pc.x - 1, pc.y - 36, 4, 2);
-        bannerCloth(ctx, T, pc.x, pc.y - 33, time, K.ban, K.banD, K.mark, 14, 10); return; }
+      if (pc.k === 'banner') { G.CampFlag(ctx, 1, pc.x, pc.y, 36, T, time); return; } // (theirs, as on the title: js/titleart.js)
       if (pc.k === 'torch') { ctx.fillStyle = '#3a2618'; ctx.fillRect(pc.x, pc.y - 14, 2, 14); ctx.fillStyle = '#2a1a10'; ctx.fillRect(pc.x - 1, pc.y - 16, 4, 3);
         E.glow(ctx, pc.x + 1, pc.y - 18, 18, 0.28, fireCol[0]); flameC(ctx, E, pc.x + 1, pc.y - 15, 0.7, time, pc.y, fireCol[1]); return; }
       if (pc.k === 'brazier') { ctx.fillStyle = '#2a2228'; ctx.fillRect(pc.x - 4, pc.y - 9, 8, 3); ctx.fillRect(pc.x - 1, pc.y - 6, 2, 6); ctx.fillRect(pc.x - 3, pc.y - 1, 6, 1);

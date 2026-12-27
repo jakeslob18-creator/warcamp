@@ -37,6 +37,14 @@ G.TitleArt = (() => {
   const NW = 24, waves = (cv, amp) => { const w = cv.width, h = cv.height, [c, g] = cvs(w * (NW + 1), h + 6); for (let f = 0; f <= NW; f++) for (let i = 0; i < w; i++) { const q = i / w; g.drawImage(cv, i, 0, 1, h, f * w + i, 2 + Math.round((f < NW ? Math.sin(f / NW * TAU - i * 0.42) * amp : 0) * Math.min(1, q * 1.8) + q * 1.2), 1, h); } return c; };
   const inFig = (F) => (w, h) => (u, v, x, y) => { const X = x - Math.round(w * 0.3) + (F[0].length >> 1), Y = y - Math.round(h / 2) + (F.length >> 1), q = F[Y] && F[Y][X]; return q === '#' ? '#ffd86a' : q === 'o' ? '#fff2c0' : q === '+' ? '#f08030' : null; };
   const FLAMEMARK = inFig(['....#....', '...##....', '...###...', '..##o##..', '..#ooo#..', '..#ooo#..', '#..#o#..#', '.##...##.', '...###...', '.##...##.', '#.......#']), SWORDS = inFig(['o.........o', 'oo.......oo', '.oo.....oo.', '..oo...oo..', '...oo.oo...', '....ooo....', '#..oo.oo..#', '.#oo...oo#.', '.+#.....#+.', '+..#...#..+']);
+  const FLAGS = [[ramp('#121c5c', '#1c34a0', '#2a52d8', '#4a78f8', '#f0cc70'), SWORDS], [ramp('#4a1016', '#7c1c22', '#aa2c2c', '#c84838', '#e8b84a'), FLAMEMARK]], unfurl = (i, w, h, amp, mk = FLAGS[i][1]) => waves(flag(w, h, FLAGS[i][0], mk(w, h)), amp);
+  // The same two flags fly over the camps in battle (user, 26 Dec: they are to match those here): i 0 the blue one with the swords, ours; 1 the red one with the flame, theirs. (x, y): the pole's left column and its
+  // foot, h how high it is; they stream downwind (T: the field's wind). small: the little ones on a fortress' towers, whose cloth has room for a spark of the flame only
+  const FLOWN = new Map(), SPARK = inFig(['..#.', '.##.', '#o##', '.##.']); if (G.Mem) G.Mem.add(() => FLOWN.clear());
+  G.CampFlag = (g, i, x, y, h, T, time, small) => { const id = i + (small ? 's' : ''), F = FLOWN.get(id) || FLOWN.set(id, small ? unfurl(i, 14, 8, 1, SPARK) : unfurl(i, 22, 13, 1.5)).get(id), w = F.width / (NW + 1), wd = T.windAt(time), top = y - h; x = Math.round(x); y = Math.round(y); const t0 = Math.round(top);
+    if (small) { g.fillStyle = '#1a1210'; g.fillRect(x, t0, 1, h); } else { g.fillStyle = '#120a10'; g.fillRect(x - 1, t0 - 3, 4, h + 3); g.fillStyle = '#e8c060'; g.fillRect(x, t0 - 2, 2, 2); g.fillStyle = '#7a6250'; g.fillRect(x + (i ? 0 : 1), t0, 1, h); g.fillStyle = '#4a3a3a'; g.fillRect(x + (i ? 1 : 0), t0, 1, h); }
+    const n = Math.floor((time * 3.4 + 2.4 * T.windDir * T.windDrift(time) + x * 0.13) / TAU * NW), f = ((n % NW) + NW) % NW, a = small ? 1 : 2;
+    if (wd < 0) { g.save(); g.translate(x + a - 1, 0); g.scale(-1, 1); g.drawImage(F, f * w, 0, w, F.height, 0, t0 - 1, w, F.height); g.restore(); } else g.drawImage(F, f * w, 0, w, F.height, x + a, t0 - 1, w, F.height); };
   // ---------- fire ----------
   // (the fire itself is the emblem's, grown to a bonfire: js/title.js G.Emblem.bonfire)
   const flick = (t, k = 0) => 0.78 + 0.1 * Math.sin(t * 9.1 + k) + 0.07 * Math.sin(t * 23.7 + 1.3 + k * 2) + 0.05 * Math.sin(t * 3.3 + k);
@@ -96,7 +104,7 @@ G.TitleArt = (() => {
       // the bonfire they all stand round, every step of its flames
       S.fire = G.Emblem.bonfire(); yield; for (let i = 0; i < S.fire.n; i++) { S.fire.pic(i); yield; }
       // the banners
-      S.flags = [flag(30, 17, ramp('#121c5c', '#1c34a0', '#2a52d8', '#4a78f8', '#f0cc70'), SWORDS(30, 17)), flag(30, 17, ramp('#4a1016', '#7c1c22', '#aa2c2c', '#c84838', '#e8b84a'), FLAMEMARK(30, 17))].map((cv) => waves(cv, 1.8)); yield;
+      S.flags = [unfurl(0, 30, 17, 1.8), unfurl(1, 30, 17, 1.8)]; yield;
       // the warband. Those behind the fire and beside it stand in its light; those before it are dark, their edges glowing (fr: how much before it, how much beside it)
       const AMB = [0.3, 0.34, 0.6], L = [], pets = []; S.men = L; const add1 = (key, dir, fl, x, y, o = {}) => { const tx = cx - x, ty = FY - 4 - y, d = Math.hypot(tx / 230, ty / 70), s = Math.sign(tx) || 1, fr = y > FY - 2 ? clamp(1.25 - Math.abs(tx) / 130) : 0, pw = (o.k || 1) * clamp(1.75 - d * 0.95, 0.3, 1.5); L.push({ x, y, j: L.length, pic: man(key, o.tier || 1, dir, fl, AMB, (X, Y, p, ax, ay) => { const u = clamp((X - ax) / 16, -1, 1) * s, e = edgeOf(p, X, Y, s), up = clamp((ay - Y) / Math.max(20, ay)); return pw * (fr * (e ? 1.1 : 0.06 + Math.max(0, u) * 0.18) + (1 - fr) * (0.36 + 0.46 * u + (e ? 0.55 : 0)) * (1.12 - up * 0.3)); }, { warm: [1.3, 0.84, 0.46] }) });
         if (G.Pet && G.Pet.isDog(key)) { const T = o.tier || 1, f = G.Art.sprite(key, T).walk[0]; pets.push((L[L.length - 1].pet = { key, T, way: dir, f, last: G.Eight.frame(key, T, dir, { idle: 1, ii: 0, in: 24 }) || f, w: f.c.width, h: f.ay || f.c.height, x, y, sx: fl ? -1 : 1 })); } }; // (whoever likes to be petted can be: js/pet.js)
