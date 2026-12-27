@@ -764,7 +764,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       // ---------- the living ----------
       const G0 = { x: at(0.335) + 6, y: L.RT + 1, gone: 0, t: rnd() * 9, on: !storm && !soul }, C0 = { woke: 0, t: rnd() * 11 }; let busy = 0, fl = rnd() * 9;
       const flies = (time, q) => { const p = fr(time * 0.13 + q.ph) * 7; return p < 4.2 ? ((time * 11 + q.ph * 8) | 0) % 8 : 1.5 + S0(time * 2 + q.ph) * 0.4 | 0; }; // (beats its wings a while, then glides)
-      const rope2 = (g, x0, y0, x1, y1, sag) => rp(g, x0, y0, x1, y1, sag, css(ROPE, 3), css(TAR, 0));
+      const RPC = [css(ROPE, 3), css(TAR, 0)].map((q) => (soul ? G.Hy.mix(q, '#084642', 0.36) : q)), rope2 = (g, x0, y0, x1, y1, sag) => rp(g, x0, y0, x1, y1, sag, RPC[0], RPC[1]); // (on the Styx in its light, like the rest of her gear)
 
       T.propPic = (kind) => get(kind === 'boulder' ? 'barrel' : 'keg').c; // what a brute with nothing at hand heaves on a ship (js/props.js Hold.lump asks for a picture; there is no rock to tear up): a cask, a keg
       return { MX, BS, GUNS, jobs,
@@ -970,10 +970,31 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     function rope(ctx, x1, y1, x2, y2, sag, col = '#b8986a', dark = '#2a1e12') {
       const n = Math.max(4, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2));
       for (let pass = 0; pass < 2; pass++) for (let i = 0; i <= n; i++) { const t = i / n, x = mix(x1, x2, t), y = mix(y1, y2, t) + Math.sin(t * PI) * sag; ctx.fillStyle = pass ? (i % 2 ? col : dark) : dark; if (pass) ctx.fillRect(Math.round(x), Math.round(y), 1, 1); else ctx.fillRect(Math.round(x) - 0, Math.round(y) + 1, 1, 1); } }
+    // On the Styx the boards lie in the same green light as our deck and carry its grain, seams and shade (user, 26 Dec: plain orange, they glowed there). Three weathered boards on
+    // cleats, from their rail (y1: it bobs with their ship) to our deck (y2), lit from the upper left; under them their shade on our rail, bulwark and deck. One picture per height of y1
+    const ghost = (c) => (SOUL ? G.Hy.mix(c, '#084642', 0.36) : c), GK = [ghost('#b8986a'), ghost('#2a1e12'), ghost('#1a1a20'), ghost('#8a8a96')]; // (as RIG dyes her own gear there)
+    const gangplank = (y1, y2, v) => fKeep(['gang', y1, v].join(), () => {
+      const n = y2 - y1, w = 30, cx = 11, [c, g] = A.canvas(w, n + 3), im = g.createImageData(w, n + 3), d = im.data, lit = (h) => rgb(ghost(h));
+      const BR = ['#a0703c', '#a87c4a', '#96683a'].map((h) => { const r = G.Hy.ramp(h); return Array.from(r, (z) => lit('#' + [0, 8, 16].map((k) => ((z >> k) & 255).toString(16).padStart(2, '0')).join(''))); }), LN = lit('#1a100a'), RT0 = L.RT - y1;
+      const px = (x, y, q, al = 255) => { const i = (y * w + x) * 4; d[i] = clamp(q[0], 0, 255); d[i + 1] = clamp(q[1], 0, 255); d[i + 2] = clamp(q[2], 0, 255); d[i + 3] = al; };
+      for (let y = 0; y < n + 3; y++) { const k = Math.min(1, y / (n - 1)), xa = cx - Math.round(5.8 + k * 2), xb = cx + Math.round(6.2 + k * 2 - 0.35); // (its two sides widen a few rows apart)
+        if (y >= RT0) { const o = Math.round(mix(6, 1, (y - RT0) / (n - RT0))) + (y >= n ? 1 : 0); for (let x = xa + o; x < xb + o; x++) if (x < w) px(x, y, [4, 18, 20], y >= n + 1 ? 46 : x === xb + o - 1 ? 52 : 104); } // their shade on our ship
+        if (y >= n) continue;
+        const cl = (n - 3 - y) % 6, fy = n - y; // the cleats are counted from the foot, which stays where it is
+        for (let x = xa; x < xb; x++) { const e = x - xa, m = xb - xa - 1; if (e === 0 || e === m || y === 0 || y === n - 1) { px(x, y, LN); continue; }
+          const u = (e - 0.5) / (m - 1) * 3, b = Math.min(2, Math.floor(u)), f = u - b, h0 = hash(b * 31 + v * 7 + (fy >> 3) * 5), gr = hash((x - cx + 40) * 13 + (fy >> 2) * 57 + v * 11);
+          let t = 4 + (b - 1) * -0.3 + (h0 - 0.5) * 0.6 + (gr < 0.2 ? -0.6 : gr > 0.88 ? 0.5 : 0); // the wood and its grain
+          if (f < 0.24 && b) t -= 1.2; if (e === 1) t += 1.1; if (e === m - 1) t -= 1.2; // the seams; the lit edge and the turned one
+          if (cl === 0) t = 5.5 - (e > m - 3 ? 1.2 : 0) + (e < 3 ? 0.5 : 0); else if (cl === 5) t = 1.6; // a cleat: its top, and the dark under it
+          if (cl === 0 && (e === 3 || e === m - 3)) t = 3; // nailed down
+          if (y > RT0 && y < RT0 + 3) t += 0.5; if (y > RT0 + 6) t -= 0.35; if (y < 3) t -= 0.8; // it catches the light where it lies on our rail, and is dimmer below it and under theirs
+          t = clamp(t, 0, 7.99); const i = Math.floor(t), q = t - i < 0.5 ? BR[b][i] : BR[b][i].map((z, j) => (z + BR[b][i + 1][j]) / 2); px(x, y, q); } }
+      g.putImageData(im, 0, 0); return { c, cx }; });
     function boardingGear(ctx, time) { // grappling lines and gangplanks over our far rail (drawn over the bulwark)
       const P = T.pirate, ry = P.rail + Math.sin(time * 1.1) * 1.2;
-      for (const hx of P.hooks) { const sw = Math.sin(time * 1.3 + hx) * 1.5; rope(ctx, hx + 8, ry + 1, hx, L.RT + 1, 3 + sw);
-        ctx.fillStyle = '#1a1a20'; ctx.fillRect(hx - 2, L.RT, 5, 3); ctx.fillStyle = '#8a8a96'; ctx.fillRect(hx - 2, L.RT + 2, 1, 2); ctx.fillRect(hx + 2, L.RT + 2, 1, 2); ctx.fillRect(hx, L.RT - 1, 1, 1); }
+      for (const hx of P.hooks) { const sw = Math.sin(time * 1.3 + hx) * 1.5; rope(ctx, hx + 8, ry + 1, hx, L.RT + 1, 3 + sw, GK[0], GK[1]);
+        ctx.fillStyle = GK[2]; ctx.fillRect(hx - 2, L.RT, 5, 3); ctx.fillStyle = GK[3]; ctx.fillRect(hx - 2, L.RT + 2, 1, 2); ctx.fillRect(hx + 2, L.RT + 2, 1, 2); ctx.fillRect(hx, L.RT - 1, 1, 1); }
+      if (SOUL) { P.planks.forEach((px, i) => { const y1 = Math.round(ry + 2), q = gangplank(y1, L.DK + 9, i); ctx.drawImage(q.c, px - q.cx, y1); }); return; }
       for (const px of P.planks) { const y1 = ry + 2, y2 = L.DK + 9; // a plank laid from their rail over ours, cleats across it
         ctx.fillStyle = '#2a1a0e'; ctx.beginPath(); ctx.moveTo(px - 6, y1); ctx.lineTo(px + 6, y1); ctx.lineTo(px + 8, y2); ctx.lineTo(px - 8, y2); ctx.fill();
         ctx.fillStyle = '#a87848'; ctx.beginPath(); ctx.moveTo(px - 5, y1 + 1); ctx.lineTo(px + 5, y1 + 1); ctx.lineTo(px + 7, y2 - 1); ctx.lineTo(px - 7, y2 - 1); ctx.fill();

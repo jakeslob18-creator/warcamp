@@ -1252,6 +1252,9 @@ The Balor fights with two burning blades: left, right and both by turns, and his
 ## v0.9.139
 First battle: the two hints under the field no longer run into each other
 
+## v0.9.140
+Pirates on the Styx: their gangplanks, ropes and hooks lie in the river's own light
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
