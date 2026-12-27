@@ -1325,6 +1325,9 @@ Mana works differently for everybody: a unit fills its ability by striking, slow
 - The five dragons' mouths have depth (js/eight/drakes.js mouthOf): two curved lips with the dark of the mouth between them, the corner drawn up; teeth are whole little wedges that move with the head as one row, in every animation and from the front too.
 - The white dragon has its long even snout back.
 
+## v0.9.157
+- The old blue dragon's second horn stands up behind the first, short and thick at the root, like a bull rhino's (js/eight/drakes.js headGear).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
