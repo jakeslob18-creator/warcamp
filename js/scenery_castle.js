@@ -741,7 +741,7 @@
       if (kind === 'glow') { const a = 0.26 + Math.sin(time * 3 + ph + f[1]) * 0.06 + (Math.sin(time * 17 + ph) > 0.92 ? -0.08 : 0); E.glow(ctx, ox + f[1], oy + f[2], f[3], a, f[4] || K.win);
         ctx.fillStyle = `rgba(${f[4] || K.win},0.85)`; if (f[3] <= 12) ctx.fillRect((ox + f[1] - 1) | 0, (oy + f[2] - 2) | 0, 2, 3); return; }
       if (kind === 'torch') { E.glow(ctx, ox + f[1], oy + f[2] - 3, 15, 0.3 + Math.sin(time * 7 + f[1]) * 0.04, f[4] || '255,150,60'); flameC(ctx, E, ox + f[1], oy + f[2], 0.55, time, f[2], null); return; }
-      if (kind === 'flag') { if (!L.ban) return; G.CampFlag(ctx, 1, (ox + f[1]) | 0, (oy + f[2]) | 0, 13, T0, time, true); return; }
+      if (kind === 'flag') { if (L.big && G.Story) { G.CampFlag(ctx, 0, (ox + f[1]) | 0, (oy + f[2]) | 0, 13, T0, time, true, 4); return; } /* (the emperor's: what is left of flags like ours, js/story.js) */ if (!L.ban) return; G.CampFlag(ctx, 1, (ox + f[1]) | 0, (oy + f[2]) | 0, 13, T0, time, true); return; }
       if (kind === 'smoke') { smoke(ctx, ox + f[1], oy + f[2], time, f[3] === 2 ? 8 : 5, L.braz === 'g' ? '#1e241e' : f[3] === 2 ? '#2a2424' : '#3a3434', f[3] === 2 ? 0.42 : 0.3, f[3] === 2 ? 70 : 46, ph); return; }
       if (kind === 'eyes') { const a = 0.55 + Math.sin(time * 2.2 + ph) * 0.25, col = L.wisp || K.win; E.glow(ctx, ox + f[1], oy + f[2], f[5] || 6, a * 0.6, col); E.glow(ctx, ox + f[3], oy + f[4], f[5] || 6, a * 0.6, col);
         ctx.fillStyle = `rgba(${col},${a})`; const s = f[5] && f[5] > 3 ? 2 : 1; ctx.fillRect((ox + f[1] - s / 2) | 0, (oy + f[2]) | 0, s, s); ctx.fillRect((ox + f[3] - s / 2) | 0, (oy + f[4]) | 0, s, s); return; }
@@ -778,7 +778,10 @@
       if (L.wisp) for (let k = 0; k < 5; k++) { const ph = time * 0.4 + k * 1.3, x = WX - 30 + Math.sin(ph * 0.7 + k) * 14, y = 60 + ((k * 53 + time * 6) % (H - 100)); ctx.globalAlpha = 0.25 + Math.sin(ph * 3) * 0.15; ctx.fillStyle = `rgb(${L.wisp})`; ctx.fillRect(x | 0, y | 0, 2, 2); ctx.globalAlpha = 0.12; ctx.fillRect((x - 1) | 0, (y - 1) | 0, 4, 4); }
       ctx.globalAlpha = 1;
     };
-    return { pieces: [{ y: GC - 100000, draw }].concat(built.over.map((o) => ({ y: o.yN, draw: drawOver(o) }))), back, WX, GC, L, H };
+    // before the emperor's castle stand the standards of those who came to slay the last one: battered flags like ours, one pole snapped, and what they left (user, 27 Dec: js/story.js)
+    const ours = L.big && G.Story ? [[-21, -62, 38, -0.09, 0], [-17, 58, 34, 0.12, 1], [-19, 96, 0, 0, 0]].filter(([, y]) => GC + y < H - 8).map(([dx, dy, h, lean, k]) => { const x = Math.round(WX - L.out * 0.2 + dx), y = Math.round(GC + dy), im = G.Story.relic(k); return { y: y - 4, draw: (ctx, time) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(x - 5, y, 15, 3.4, 0, 0, 7); ctx.fill(); if (h) { ctx.save(); ctx.translate(x, y); ctx.transform(1, 0, -lean, 1, 0, 0); G.CampFlag(ctx, 0, 0, 0, h, T0, time, false, 4); ctx.restore(); } else { ctx.fillStyle = '#120a10'; ctx.fillRect(x - 1, y - 14, 4, 14); ctx.fillStyle = '#7a6250'; ctx.fillRect(x, y - 14, 1, 14); ctx.fillStyle = '#4a3a3a'; ctx.fillRect(x + 1, y - 12, 1, 12); } ctx.drawImage(im, x - 19, y - 14); } }; }) : [];
+    return { pieces: [{ y: GC - 100000, draw }].concat(built.over.map((o) => ({ y: o.yN, draw: drawOver(o) })), ours), back, WX, GC, L, H };
   };
   // the boss's castle (js/scenery.js calls it, and moves every piece behind the bodies: the towers and the gatehouse ask for their own depth back)
   G.SceneryCastle = (T0, E, lookName) => { const { pieces, back, WX, GC, L, H } = castleScene(T0, E, lookName);

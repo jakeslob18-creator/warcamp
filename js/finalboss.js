@@ -17,7 +17,8 @@
 //   fallLine   'Miasmar falls. ...'    (optional) the Hall of Fame's first line
 //   race       'Demons'                (optional) the people her or his army is made of
 //   voice      'miasmar'               whose voice he speaks with (js/voice.js: THE FINAL BOSSES, his lines there too)
-//   intro      'FINAL BOSS · ...'      (optional) the battle header's title (default: 'FINAL BOSS · ' + the name up to a comma)
+//   lord       'Empress'               (optional) the title on the throne: Demon Emperor or Demon Empress (js/story.js)
+//   intro      'DEMON EMPRESS · ...'   (optional) the battle header's title (default: 'DEMON EMPEROR · ' + the name up to a comma)
 //   army(stage)  -> the whole enemy army for the 3-3 boss node, boss card included, DEMONS ONLY, in RN.enemyArmy's format:
 //                   [{ card: { id, kind: 'unit', tier, boss?, uid }, x?, y? }] (the boss: boss: true, uid: 'boss', x 585, y 146)
 //   army2()      -> the army when the game is reloaded mid-phase-2 (just the second form and a small escort, demons only)
@@ -81,8 +82,8 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
       const f = get(FB.current(s), 'scene'); return f ? f(getB, s, restart) : null;
     },
     revive(B, o) { const f = get(FB.current(), 'revive'); return f ? f(B, o || {}) : null; },
-    fallLine(s) { const f = FB.current(s); return (f && f.fallLine) || 'The Demon Lord falls. The land is yours.'; },
-    intro(s) { const f = FB.current(s); return f ? f.intro || 'FINAL BOSS · ' + String(f.name || f.id).split(',')[0] : null; }, // the battle header
+    fallLine(s) { const f = FB.current(s); return (f && f.fallLine) || 'The Demon Emperor falls. Long live the Demon Emperor.'; },
+    intro(s) { const f = FB.current(s); return f ? f.intro || `DEMON ${(f.lord || 'Emperor').toUpperCase()} · ` + String(f.name || f.id).split(',')[0] : null; }, // the battle header: whoever sits on the throne this run (js/story.js)
   };
 
   // ===================================================================================================================

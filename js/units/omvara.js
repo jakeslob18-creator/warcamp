@@ -244,7 +244,7 @@
   function army2() { const a = [{ card: { id: ID2, kind: 'unit', tier: 1, boss: true, uid: 'boss2', alphaHp: TUNE.hp2 / 1.25, alphaAtk: TUNE.atk2 / 1.15 }, x: G.BOSS_X, y: 146 }]; [['drakebrute', 2, 440, 146], ['dragonfolk', 2, 460, 92], ['dragonfolk', 2, 460, 200]].forEach(([id, tier, x, y], i) => { if (G.UNITS[id]) a.push({ card: { id, kind: 'unit', tier, uid: 'e' + i }, x, y }); }); return a; }
   function scene(getB, s, restart) { addWords(); const ctl = G.FinalBoss.controller(getB, s, restart, { phaseKey: PK, p1Key: P1K, revive, sprite2: 'omvara2', riseAt: 3.42, spawnAt: 2.2, col: { husk: '#0a1a20', a: PALE[2], b: PALE[1], core: '#ffffff', ring: PALE[3], tint: PALE[3] }, riseFx, cine: G.WinScenes.omvara, drawWorld }); API._ctl = ctl; return ctl; }
   const API = { id: ID, N, tune: TUNE, army, army2, scene, revive, eggPic, _ctl: null };
-  G.FinalBoss.register({ id: ID, name: 'Omvara, the First Mother', unit: ID, unit2: ID2, race: 'Dragonkind', phaseKey: PK, p1Key: P1K, voice: 'omvara', intro: 'FINAL BOSS · OMVARA, THE FIRST MOTHER', fallLine: 'Omvara falls, and every dragon in the world lifts its head. The land is yours.', tune: TUNE, army, army2, scene, revive, handSprite: (closed) => API.jaw(closed ? 0 : 1).c, // (js/eight/omvara.js)
+  G.FinalBoss.register({ id: ID, name: 'Omvara, the First Mother', unit: ID, unit2: ID2, race: 'Dragonkind', phaseKey: PK, p1Key: P1K, voice: 'omvara', lord: 'Empress', fallLine: 'Omvara falls, and every dragon in the world lifts its head, and looks at you.', tune: TUNE, army, army2, scene, revive, handSprite: (closed) => API.jaw(closed ? 0 : 1).c, // (js/eight/omvara.js)
     api: API });
   G.Omvara = API;
 })();

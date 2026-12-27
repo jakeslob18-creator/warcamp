@@ -296,14 +296,14 @@ G.Voice = (() => {
   };
   // what they say. * before a line: the game writes those words over the field itself (js/units/...), so only the voice is added. Several: taken in turn
   const LINES = {
-    miasmar: { tint: '#e4f7a0', enter: 'HUSH. THE SHEPHERD IS HERE.', cloud: 'BREATHE DEEP.', swarm: 'THEY ARE HUNGRY.', flock: '*COME, MY LAMBS.', herald: '*THE BELL IS ANSWERED.', toll: 'HEAR IT RING FOR YOU.', harvest: 'GIVE ME YOUR SICKNESS.', kill: 'ONE MORE FOR THE FLOCK.', hurt: 'YOU CANNOT KILL A SICKNESS.',
+    miasmar: { tint: '#e4f7a0', enter: 'HUSH. THE SHEPHERD IS HERE.', cloud: 'BREATHE DEEP.', swarm: 'THEY ARE HUNGRY.', flock: '*COME, MY LAMBS.', herald: '*THE BELL IS ANSWERED.', toll: 'HEAR IT RING FOR YOU.', harvest: 'GIVE ME YOUR SICKNESS.', kill: 'ONE MORE FOR THE FLOCK.', hurt: ['THAT FLAG. I KNEW THAT FLAG.', 'YOU CANNOT KILL A SICKNESS.'],
       fall: 'AT LAST... QUIET...', trap: '*YOUR DEAD ARE MINE.', rise: '*RISE, MY FLOCK.', alone: '*THE MASK IS BROKEN.', end: 'WHO WILL COUNT THEM NOW?', win: 'COUNT THEM WITH ME. ONE. TWO.', laugh: '*HEH. HEH HEH HEH.' },
-    vharzul: { tint: '#ffc070', enter: 'YOU WILL MAKE GOOD COALS.', magma: 'TASTE THE MOUNTAIN.', hounds: '*HOUNDS OF THE FORGE!', cerberus: '*CERBERUS, TO ME!', nova: 'BURN WITH ME.', kill: ['ONLY ASH.', 'TOO SOFT.'], hurt: 'HARDER. STRIKE HARDER.',
-      fall: 'THE FIRE... GOES OUT...', trap: '*INTO THE FORGE.', rise: 'NOW I AM THE FIRE.', end: 'THE FORGE... IS COLD...', win: 'THE FORGE IS FED.', laugh: '*HUH. HUH. HUH.' },
-    chainqueen: { tint: '#ffb870', enter: 'ANOTHER CHAMPION FOR MY CHAIN.', hook: '*COME HERE.', lash: 'DANCE FOR ME.', bound: '*TO ME, MY BOUND!', storm: 'NO ONE LEAVES.', brand: 'WEAR MY MARK.', kneel: '*KNEEL!', kill: 'MINE NOW.', hurt: 'YOU DARE BREAK MY CHAINS?',
+    vharzul: { tint: '#ffc070', enter: 'YOU WILL MAKE GOOD COALS.', magma: 'TASTE THE MOUNTAIN.', hounds: '*HOUNDS OF THE FORGE!', cerberus: '*CERBERUS, TO ME!', nova: 'BURN WITH ME.', kill: ['ONLY ASH.', 'TOO SOFT.'], hurt: ['I CARRIED THAT FLAG ONCE. IT BURNS WELL.', 'HARDER. STRIKE HARDER.'],
+      fall: 'THE FIRE... GOES OUT...', trap: '*INTO THE FORGE.', rise: 'NOW I AM THE FIRE.', end: 'THE THRONE... IS STILL WARM...', win: 'THE FORGE IS FED.', laugh: '*HUH. HUH. HUH.' },
+    chainqueen: { tint: '#ffb870', enter: 'ANOTHER CHAMPION FOR MY CHAIN.', hook: '*COME HERE.', lash: 'DANCE FOR ME.', bound: '*TO ME, MY BOUND!', storm: 'NO ONE LEAVES.', brand: 'WEAR MY MARK.', kneel: '*KNEEL!', kill: 'MINE NOW.', hurt: ['I KNELT UNDER THAT FLAG ONCE.', 'YOU DARE BREAK MY CHAINS?'],
       fall: 'NOT ON MY KNEES...', trap: '*KNEEL.', rise: 'NOTHING HOLDS ME NOW.', end: 'THE CHAINS ARE YOURS NOW.', win: 'LOOK. THEY KNEEL SO WELL.', laugh: '*HM HM HM. HAH HAH.' },
-    omvara: { tint: '#b8f0dc', enter: 'COME CLOSER, CHILD. WE ARE HUNGRY.', trine: 'ALL OF US AGREE.', brood: '*WAKE, LITTLE ONES.', tempest: 'THE SKY IS MINE.', call: '*COME TO ME.', kill: 'SO SMALL. SO WARM.', hurt: 'WE HAVE OUTLIVED MOUNTAINS.',
-      fall: 'LET ME SLEEP, CHILDREN.', trap: '*HOW SWEET. YOU THOUGHT THAT WAS ME.', rise: 'NOW MEET THEIR MOTHER.', end: 'EVERY EGG WILL REMEMBER YOU.', win: 'HUSH NOW. WE ARE FULL.', laugh: '*HAH HAH HAH HAH.' },
+    omvara: { tint: '#b8f0dc', enter: 'COME CLOSER, CHILD. WE ARE HUNGRY.', trine: 'ALL OF US AGREE.', brood: '*WAKE, LITTLE ONES.', tempest: 'THE SKY IS MINE.', call: '*COME TO ME.', kill: 'SO SMALL. SO WARM.', hurt: ['WE CAME HERE UNDER THAT FLAG.', 'WE HAVE OUTLIVED MOUNTAINS.'],
+      fall: 'LET ME SLEEP, CHILDREN.', trap: '*HOW SWEET. YOU THOUGHT THAT WAS ME.', rise: 'NOW MEET THEIR MOTHER.', end: 'SIT DOWN, CHILD. IT IS YOUR TURN.', win: 'HUSH NOW. WE ARE FULL.', laugh: '*HAH HAH HAH HAH.' },
   };
   // which of them can come up in the first form and in the second, the likely ones first (that is the order they are made ready in)
   const ONE = 'enter laugh cloud swarm flock magma hounds hook lash bound trine brood herald cerberus kill hurt fall trap win', TWO = 'rise alone laugh toll swarm cloud harvest nova magma hounds storm brand kneel lash bound tempest call cerberus kill hurt end win';

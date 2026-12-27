@@ -382,6 +382,6 @@
   const handSprite = (closed) => G.WinScenes.vharzul.art[closed ? 'right' : 'left']().c;
   G.Vharzul = { isFinal, army, army2, scene, revive, handSprite };
   FB.register({ id: 'vharzul', name: 'Vharzul, the Cinder Tyrant', unit: 'vharzul', unit2: 'vharzul_reforged', phaseKey: 'vzPhase', p1Key: 'vzP1',
-    fallLine: 'Vharzul falls. The forge goes cold. The land is yours.', voice: 'vharzul', isFinal, army, army2, scene, revive, handSprite,
+    fallLine: 'Vharzul falls. The forge goes cold. The throne does not.', voice: 'vharzul', isFinal, army, army2, scene, revive, handSprite,
     tune: TUNE, setBudget: (b) => { TUNE.budget = b; } });
 })();

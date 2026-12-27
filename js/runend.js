@@ -39,6 +39,9 @@
     runWin: [
       'Legends will be sung. Badly, by goblins, but sung.',
       'The land is yours. Please wipe your boots.',
+      'Somewhere in a forest, somebody is already sewing a flag.',
+      'The land is free of the Demon Emperor. Apart from you.',
+      'First decree: snacks for the whole Warband. Second decree: more doom.',
       'Bards will exaggerate this for centuries.',
       'Even the goblin across the street is impressed. He will never admit it.',
       'The demons will be talking about you in therapy.',
@@ -201,19 +204,21 @@
     if (!e) { if (E && E.has(q.key)) return; e = q.f; } if (!q.in) q.in = t; const al = Math.min(1, (t - q.in) / 0.35), up = fly ? 16 + Math.sin(t * 2 + q.ph * 6) * 2 : (q.D.structure ? 0 : hop * 5), z = Math.min(1, 96 * k / Math.max(1, q.h)), x = Math.round(q.x), y = Math.round(q.y);
     c.globalAlpha = 0.34 * al; c.fillStyle = '#0a0610'; const sw = Math.max(5, Math.min(30, q.w * 0.3 * z)); c.beginPath(); c.ellipse(x, y, sw, sw * 0.3, 0, 0, 7); c.fill(); c.globalAlpha = al;
     c.save(); c.translate(x, y - Math.round(up)); c.scale(q.sx * z, z); const sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = z < 1; c.drawImage(e.c, -e.ax, -e.ay); c.imageSmoothingEnabled = sm; c.restore(); c.globalAlpha = 1; }
+  G.Warband = { muster, stand }; // (the story's ending has them too: js/story.js)
   G.stageClearPage = (o) => {
     const s = RN.s, st = s.stats || {}, B = G.BIOMES, nb = B[o.st0 + 1], newWorld = (o.st0 + 1) % 3 === 0; let t0 = null, men = null, at = '';
     const facts = [st.wins ? `${st.wins} battle${st.wins === 1 ? '' : 's'} won` : null, st.kills ? `${fmtN(st.kills)} enemies slain` : null, st.time > 59 ? `${fmtT(st.time)} in the field` : null].filter(Boolean).join('  ·  ');
     return (c, t) => {
       if (t0 == null) t0 = t; const W = G.W, H = G.H, cx = Math.round(W / 2), k = Math.max(0.9, Math.min(1.35, W / 720, H / 360)), a = t - t0, ease = (d, l = 0.45) => { const u = Math.max(0, Math.min(1, (a - d) / l)); return 1 - (1 - u) ** 3; };
-      const ph = Math.round(118 * k), py = Math.round(Math.max(98 * k, Math.min(H * 0.29, 150)));
+      const tale = G.Story ? G.Story.line(o.st0) : '', rh = Math.round(52 * k), F = G.fitPx(c, facts || ' ', W - 60, G.bodyPx('body', 13 * k)), T = G.fitPx(c, tale || ' ', W - 60, G.bodyPx('body', 13 * k)), fy = Math.round(9 * k) + rh + 6 * k, ty0 = Math.round(facts ? fy + F * 1.45 + 3 * k : fy), ph = Math.round(118 * k), py = Math.round(Math.max(98 * k, Math.min(H * 0.29, 150), tale ? ty0 + T * 1.45 + 5 * k : 0));
       G.ShopBack.vista(c, o.st0 + 1, t, 0.62); c.fillStyle = 'rgba(12,6,18,0.22)'; c.fillRect(0, 0, W, H); if (at !== W + 'x' + H) { at = W + 'x' + H; men = muster(W, H, k, py + ph); }
       for (const q of men) (G.Pet && G.Pet.stand(c, q, t, k)) || stand(c, q, t, k); if (G.Pet) G.Pet.hits(c, t, men); // (tap a dog to pet it: js/pet.js)
       { const cols = ['#ffd23a', '#ff6a3a', '#3d8bff', '#4cc05a', '#ff7ad8', '#ffffff']; for (let i = 0, n = Math.round(W * H / 5200); i < n; i++) { const y = ((a * (26 + (i * 29) % 34) + (i * 97) % (H + 40)) % (H + 40)) - 20, x = ((i * 137.5) % W) + Math.sin(a * 2 + i) * 12; if (a * 60 < y) continue; c.fillStyle = cols[i % 6]; c.fillRect(x | 0, y | 0, 2 + (i % 2), Math.max(1, Math.round(4 * Math.abs(Math.cos(a * 4 + i))))); } }
       // the banner
-      const title = `Stage ${B[o.st0].stage} conquered!`, rw = Math.min(W - 150, 470 * k), rh = Math.round(52 * k), ry = Math.round(12 * k - (1 - ease(0)) * 80); ribbon(c, cx, ry, Math.round(rw), rh, ['#c8443a', '#a83028', '#7e2020', '#5a1518']);
+      const title = `Stage ${B[o.st0].stage} conquered!`, rw = Math.min(W - 150, 470 * k), ry = Math.round(9 * k - (1 - ease(0)) * 80); ribbon(c, cx, ry, Math.round(rw), rh, ['#c8443a', '#a83028', '#7e2020', '#5a1518']);
       G.txt(c, title, cx, ry + rh / 2 - 2 * k, '#fff2c0', G.fitPx(c, title, rw - 34, G.bodyPx('head', 32 * k), true, 14), 'center', true, true);
-      const F = G.fitPx(c, facts, W - 60, G.bodyPx('body', 13 * k)); if (facts) { c.globalAlpha = ease(0.25); c.font = `700 ${F}px ${G.FONT}`; const fw = c.measureText(facts).width + 28, fy = Math.round(12 * k) + rh + 10 * k; c.fillStyle = 'rgba(14,8,18,0.72)'; c.fillRect(Math.round(cx - fw / 2), Math.round(fy), Math.round(fw), Math.round(F * 1.5)); G.txt(c, facts, cx, Math.round(fy + F * 0.75), '#ffe9b8', F, 'center'); c.globalAlpha = 1; }
+      if (facts) { c.globalAlpha = ease(0.25); c.font = `700 ${F}px ${G.FONT}`; const fw = c.measureText(facts).width + 28; c.fillStyle = 'rgba(14,8,18,0.72)'; c.fillRect(Math.round(cx - fw / 2), Math.round(fy), Math.round(fw), Math.round(F * 1.45)); G.txt(c, facts, cx, Math.round(fy + F * 0.75), '#ffe9b8', F, 'center'); c.globalAlpha = 1; }
+      if (tale) { const y = ty0; c.globalAlpha = ease(0.6); c.font = `700 ${T}px ${G.FONT}`; const tw = c.measureText(tale).width + 28; c.fillStyle = 'rgba(14,8,18,0.72)'; c.fillRect(Math.round(cx - tw / 2), y, Math.round(tw), Math.round(T * 1.45)); G.txt(c, tale, cx, Math.round(y + T * 0.75), '#ffffff', T, 'center'); c.globalAlpha = 1; } // the march so far (js/story.js)
       // the plates
       const gap = 12 * k, pw = Math.round(o.prism ? Math.min(190 * k, (W - 28 - gap * 2) / 3.25) : 232 * k), mw = o.prism ? Math.round(pw * 1.25) : 0, full = pw * 2 + gap * (o.prism ? 2 : 6) + mw, lx = Math.round(cx - full / 2), rx = Math.round(cx + full / 2 - pw), big = G.bodyPx('head', 20 * k), body = G.bodyPx('body', 13 * k);
       const show = (d, fn) => { const e = ease(d); if (e <= 0) return; c.save(); c.globalAlpha = e; c.translate(0, Math.round((1 - e) * 14)); fn(); c.restore(); };
@@ -253,7 +258,7 @@
         // title
         const drop = Math.min(1, t / 0.6), ty = 40 - (1 - drop) * 30;
         c.globalAlpha = drop; G.txt(c, 'HALL OF FAME', cx, ty, '#ffd23a', 34, 'center', true, true); c.globalAlpha = 1;
-        if (t > 0.5) G.txt(c, G.FinalBoss ? G.FinalBoss.fallLine(s) : 'The Demon Lord falls. The land is yours.', cx, 70, '#fff', 13, 'center'); // (the final boss the run drew: js/finalboss.js)
+        if (t > 0.5) G.txt(c, G.FinalBoss ? G.FinalBoss.fallLine(s) : 'The Demon Emperor falls. Long live the Demon Emperor.', cx, 70, '#fff', 13, 'center'); // (the final boss the run drew: js/finalboss.js)
         // the review, line by line, numbers ticking up
         const lx = cx - 290, lw = 250;
         G.panel(c, lx - 10, 88, lw + 20, 30 + rows.length * RH, '#1c1424', '#0c070e', '#6a5a2a');

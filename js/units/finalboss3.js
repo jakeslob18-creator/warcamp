@@ -520,7 +520,7 @@
   }
   const handSprite = (closed) => G.WinScenes.chain_queen.art[closed ? 'shut' : 'open'](); // (her hand out of the rift: js/winscenes.js)
   const API = { id: ID, isFinal, army, army2, scene, revive, handSprite, _ctl: null };
-  const entry = { id: ID, name: 'Vexhara, the Chain Queen', unit: ID, unit2: ID2, phaseKey: PK, p1Key: P1K, voice: 'chainqueen', fallLine: 'Vexhara falls, and her chains go slack. The land is yours.', army, army2, scene, revive, handSprite, isFinal, api: API };
+  const entry = { id: ID, name: 'Vexhara, the Chain Queen', unit: ID, unit2: ID2, phaseKey: PK, p1Key: P1K, voice: 'chainqueen', lord: 'Empress', fallLine: 'Vexhara falls, and her chains go slack. You hold the other end now.', army, army2, scene, revive, handSprite, isFinal, api: API };
   if (G.FinalBoss && G.FinalBoss.register) G.FinalBoss.register(entry); else { const L = (G.FINAL_BOSSES = G.FINAL_BOSSES || []); const i = L.findIndex((x) => x.id === ID); if (i >= 0) L[i] = entry; else L.push(entry); }
   G.FinalBoss3 = API;
 })();

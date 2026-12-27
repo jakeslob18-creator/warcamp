@@ -946,7 +946,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
         const s = 2 + ph * 5; ctx.fillRect((pc.x + Math.sin(ph * 6 + k) * 3 + ph * 6 - s / 2) | 0, (pc.y - 12 - ph * 40) | 0, s | 0, s | 0); }
       ctx.globalAlpha = 1; return;
     }
-    if (pc.k === 'banner') { G.CampFlag(ctx, 0, pc.x, pc.y, 36, T, time); return; } // (our flag, as on the title: js/titleart.js)
+    if (pc.k === 'banner') { G.CampFlag(ctx, 0, pc.x, pc.y, 36, T, time, false, G.Story ? G.Story.wear() : 0); return; } // (our flag, as on the title: js/titleart.js; the deeper the march, the worse for wear: js/story.js)
     if (pc.k === 'torch') {
       ctx.fillStyle = CST.bone ? CST.stake : '#4a3220'; ctx.fillRect(pc.x, pc.y - 14, 2, 14); ctx.fillStyle = '#2a1a10'; ctx.fillRect(pc.x - 1, pc.y - 16, 4, 3);
       glow(ctx, pc.x + 1, pc.y - 18, 18, 0.28, STYLE === 'styx' ? '80,240,150' : '255,150,60'); flame(ctx, pc.x + 1, pc.y - 15, 0.7, time, pc.y); return;

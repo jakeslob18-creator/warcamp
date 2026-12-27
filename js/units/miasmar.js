@@ -241,6 +241,6 @@
 
   G.Miasmar = { isFinal, army, army2, scene, revive, fallen, crookArt, bellArt, FLOCK, TUNE };
   G.FinalBoss.register({ id: 'miasmar', name: 'Miasmar the Plague', unit: 'miasmar', unit2: 'miasmar_unmasked', phaseKey: 'plaguePhase', p1Key: 'plagueP1',
-    fallLine: 'Miasmar falls. The land can breathe again.', voice: 'miasmar', isFinal, army, army2, scene, revive, handSprite: () => crookArt().c,
+    fallLine: 'Miasmar falls. The land breathes again, under new management.', voice: 'miasmar', isFinal, army, army2, scene, revive, handSprite: () => crookArt().c,
     tune: TUNE, setBudget: (b) => { TUNE.budget = b; } });
 })();

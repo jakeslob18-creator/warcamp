@@ -569,6 +569,10 @@ G.ShopArt = (() => {
   const SK = { s: '#7cb84a', d: '#5a9034', dd: '#3e6a24', l: '#9cd468', o: '#16200e' };
   // ---- what Snik says. {name} = the card involved (a line with it is only used when there is one) ----
   const LINES = {
+    // in the third world he has seen marches like yours before (added to the others there: js/story.js)
+    greet3: ["Same flag as the last lot! Good customers, they were.", "Long way from the forest, eh? You look... taller.", "The last hero who shopped here wanted a crown. Never came back."],
+    idle3: ["The Emperor? Used to be a customer. Nice kid.", "Funny. Your eyes weren't that red back in the forest.", "I sell to both sides. It's always the same side in the end."],
+    leave3: ["If you end up on that throne, remember who sold you the gear!", "Greet the Emperor from me! Whoever it is this time."],
     greet: ["Welcome, welcome! Coin first, questions later.", "Ah, a customer! My favourite kind of person.", "Step right up! Everything's genuine. Mostly.", "Fresh off the road! Best prices in the realm!", "You look like someone with gold to spend!"],
     idle: ["Take your time... but not too much time.", "Everything's on sale! Prices are final.", "Psst. That one's my favourite.", "Touch it, you bought it. Kidding! Mostly.", "Fine wares for fine fighters!", "Don't mind the smell. That's the mule.", "No haggling. I always win anyway.", "Go on, treat yourself. I insist!"],
     buy: ["A steal! ...For me, anyway. Hehe.", "Great pick! Best one I had. Probably.", "Pleasure doing business! No refunds.", "Excellent taste! Expensive taste, too.", "Sold! You've got a merchant's eye, friend.", "Barely cursed, that one. You'll love it!", "Worth every coin! Every coin. Mine now.", "{name}! Fine soldiers. Slightly used."],
@@ -1026,7 +1030,7 @@ G.ShopScene = (opts = {}) => {
   // ---- Snik's chatter: one line at a time in a speech bubble, typed out (CPS letters a second); never the same line twice running ----
   const CPS = 40; let talk = null, idleT = 16 + Math.random() * 6, toyT = -1; const used = {}; // toyT: when his golden trinket was snatched away (s.snikToy: gone for the run)
   const line = (cat, name) => {
-    const pool = ((elite && ART.LINES_E[cat]) || ART.LINES[cat] || []).filter((q) => name || !q.includes('{name}'));
+    const pool = ((elite && ART.LINES_E[cat]) || ART.LINES[cat] || []).concat((G.world() === 3 && ART.LINES[cat + '3']) || []).filter((q) => name || !q.includes('{name}'));
     let l = pool.filter((q) => q !== used[cat] && !(talk && talk.raw === q)); if (!l.length) l = pool;
     const raw = l[(Math.random() * l.length) | 0] || ''; used[cat] = raw; return { raw, text: raw.replace('{name}', name || '') };
   };
