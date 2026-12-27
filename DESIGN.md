@@ -1321,6 +1321,10 @@ Mana works differently for everybody: a unit fills its ability by striking, slow
 - Dragons fly wider breath runs (js/battle.js G.BREATH_RUN): past the enemy line, round, and back with the flame lit all the way; 55 mana instead of 70. The flame burns longer and comes sooner, and is less fierce for it (js/balance.js BREATH_POWER). The same for the chimera and the skeleton dragon.
 - The five dragons' heads: a hollow bridge and a nose raised over the nostrils, small spines on the brow, a hooked upper lip, a barb at the chin; the pale line along the lip is gone. The grown ones' cards show the whole snout.
 
+## v0.9.156
+- The five dragons' mouths have depth (js/eight/drakes.js mouthOf): two curved lips with the dark of the mouth between them, the corner drawn up; teeth are whole little wedges that move with the head as one row, in every animation and from the front too.
+- The white dragon has its long even snout back.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
