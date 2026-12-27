@@ -1240,6 +1240,9 @@ Blows land only where weapon and body really meet: short arms walk right up to t
 ## v0.9.135
 Stage bosses of one stage are as hard as each other and every stage harder than the last; Summoner trait from two on, summoners made up for it; the Infernal Contract takes a life for a life; breaths strike once, not with every puff; webs fit the body; the Dragon Turtle fights where it landed; lines stay in until a cast; shots of whoever is turned away start behind his back; the Cannon Walker's shot leaves its gun; no more unit evolving with itself on a double tap
 
+## v0.9.136
+Final bosses stronger, above all their second forms: beaten in about 25 of 100 tests (it was 35)
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
