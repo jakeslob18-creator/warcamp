@@ -2017,7 +2017,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     const rs = u._ropes || (u._ropes = []);
     const X = Math.round(u.x), Y = Math.round(u.y - u.alt - u.z + G.hoverBob(u, B.time)), ground = u.y + 1, vf0 = G.Motion ? G.Motion.faceOf(u) : u.face;
     for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a) continue;
-      const [lx, ly] = L8 ? (a.s.live && G.BalorFight ? G.BalorFight.root(u, a, G.Motion.pose(u, B.time, B)) : a.s.vine && G.whirlSwap(u, B, vf0) ? [L[1 - i].x, L[1 - i].y] : [a.x, a.y]) : G.Motion ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, B.time, B) : [a.x - f.ax, a.y - f.ay], la = a.a + (G.Motion && u._mo ? G.Motion.pose(u, B.time, B).rot : 0); // hand follows the motion layer
+      const [lx, ly] = L8 ? (a.s.vine && G.whirlSwap(u, B, vf0) ? [L[1 - i].x, L[1 - i].y] : [a.x, a.y]) : G.Motion ? G.Motion.xf(u, a.x - f.ax, a.y - f.ay, B.time, B) : [a.x - f.ax, a.y - f.ay], la = a.a + (G.Motion && u._mo ? G.Motion.pose(u, B.time, B).rot : 0); // hand follows the motion layer
       const vf = G.Motion ? G.Motion.faceOf(u) : u.face, ax = X + vf * lx, ay = Y + ly, ang = vf > 0 ? la : Math.PI - la, as = G.ropeSpec(a.s); // the drawn facing (eases through a turn)
       let r = rs[i]; if (r && r.s !== as && G.ropeSpec(r.s.base || r.s) === G.ropeSpec(as.base || as)) r.s = as; if (!r || r.s !== as) { r = rs[i] = newRope(as, ax, ay, ang); r.hx = ax; r.hy = ay; r.hc = Math.cos(ang); r.hs = Math.sin(ang); }
       if (a.s.lash) u._lash = true; if (a.s.lash || a.s.kind === 'whip') { whipStep(r, u, ax, ay, ang, vf, ground, dt); ropeParts(r, u, a.s, dt, ground); continue; }

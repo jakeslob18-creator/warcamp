@@ -149,7 +149,7 @@ G.FLAVOR = {
     chain_devil: 'Bring your own bolt cutters.',
     soulmonger: 'Always read what you sign. Nobody does.',
     cerberus: 'Three heads, one appetite.',
-    balor: 'When the sky turns red and the whip cracks, run.',
+    balor: 'Two blades, one temper. When the sky turns red, run.',
     // ---- aberrations ----
     gibbering_mouther: 'All mouths, all eyes, all screaming.',
     intellect_devourer: 'Lovely little place. The last owner lost his head over it.',

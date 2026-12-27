@@ -1246,6 +1246,9 @@ Final bosses stronger, above all their second forms: beaten in about 25 of 100 t
 ## v0.9.137
 Phoenix: a new attack and hybrid fighting; the Mindspinner takes puppets; big units tear flyers out of the sky; deaths, sliding and teeth fixed
 
+## v0.9.138
+The Balor fights with two burning blades: left, right and both by turns, and his Wrath is a storm of cuts
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -49,8 +49,8 @@
     balor: { name: 'Balor', race: 'Demons', cls: 'brawler', rarity: 'mythic', count: 1, hp: 1100, atk: 72, armor: 45,
       range: 28, speed: 26, aspd: 1.4, cost: 9, sprite: 'dm_balor', weapon: 'sword', fly: true, poise: 220, big: true, rad: 24, foot: [7, 'claw'],
       dmgType: 'fire', resist: { fire: 1, lightning: 0.5 }, passive: 'balor', biomes: ['throne', 'hell'],
-      ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, splits the sky with its lightning sword, lashes the field with its fire whip and lands in an explosion of flame. Wreathed in fire.',
-        up: ['T2: More lightning jumps; the whip drags enemies in.', 'T3: A bigger landing explosion.'] } },
+      ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, crosses its burning blades and calls down lightning that leaps from foe to foe, then cuts a storm of fire with both blades and lands in an explosion of flame. Wreathed in fire.',
+        up: ['T2: More lightning jumps; the storm of blades drags enemies in.', 'T3: A bigger landing explosion.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
@@ -207,13 +207,16 @@
     u._hooked = false;
   };
 
+  // the fire a cut of his throws out before him: as wide as what it burns (80 px), and gone where it ends
+  function fireArc(api, u, ang, tier, k, x) { const B = api.B; if (!B.iconHits || !G.PhoenixWave) return; const t0 = B.time, x0 = u.x + Math.cos(ang) * 22, y0 = u.y + Math.sin(ang) * 14, z0 = (u.alt || 0) - (u._bdy || 0) + u.spr.h * 0.42, dx = Math.cos(ang), dy = Math.sin(ang), way = ((Math.round(Math.atan2(dy * 74 + z0 * 0.7, dx * 74) / (Math.PI / 8)) % 16) + 16) % 16, tilt = [0.3, -0.3, 0, 0.55][k]; if (k === 3 && !x) fireArc(api, u, ang, tier, 3, -1); // (the last one, both blades crossed: two of them, crossed as they were)
+    (B.airFx || (B.airFx = [])).push({ draw(c, now) { const q = (now - t0) / 0.3; if (q < 0) return true; if (q >= 1) return false; const e = 1 - (1 - q) * (1 - q), im = G.PhoenixWave.wave(2, way, Math.floor(now * 24 + (x ? 3 : 0)) % 6), S = 1.25 + e * (0.8 + tier * 0.12), w = Math.round(im.width * S), g = c.globalAlpha, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.globalAlpha = g * (q < 0.6 ? 0.95 : 0.95 * (1 - (q - 0.6) / 0.4)); c.save(); c.translate(Math.round(x0 + dx * 74 * e), Math.round(y0 + dy * 74 * e - z0 * (1 - 0.7 * e))); c.rotate(tilt * (x || 1) * (k === 3 ? 1 : 1 - e)); c.drawImage(im, -(w >> 1), -(w >> 1), w, w); c.restore(); c.globalAlpha = g; c.imageSmoothingEnabled = sm; return true; } }); }
   AB.balor_wrath = (api, u, t, tier) => {
-    let tickW = 0, lashT = 0, struck = false, landed = false, called = false; u._bw = 1; const tipOf = () => { const e = u._e8, q = e && e.tip; return q ? [u.x + (u._e8s || 1) * q[0], u.y - (u.alt || 0) + (u._bdy || 0) + q[1]] : [u.x + u.face * 30, u.y - (u.alt || 0) - u.spr.h * 0.75]; }; // (where the point of his sword is, as he is drawn)
+    u._bCut = -1; let tickW = 0, struck = false, landed = false, called = false; u._bw = 1; const tipOf = () => { const e = u._e8, q = e && e.tip; return q ? [u.x + (u._e8s || 1) * q[0], u.y - (u.alt || 0) + (u._bdy || 0) + q[1]] : [u.x + u.face * 30, u.y - (u.alt || 0) - u.spr.h * 0.75]; }; // (where the point of his right blade is, as he is drawn)
     api.S.play('roar');
     u.hover = true;
     api.channel(u, 2.6, (api, u, dt, el) => {
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u));
-      // nobody left where his whip could find him: he lets it sink and is done, instead of lashing the empty air to the end of it (user, 26 Dec: "Ensure balors rapid-whip animation doesnt keep whipping nothing if everything died already")
+      // nobody left where his blades could find him: he lets them sink and is done, instead of cutting the empty air to the end of it (user, 26 Dec: "Ensure balors rapid-whip animation doesnt keep whipping nothing if everything died already")
       if (el < 2.1 && el > 0.3 && !api.enemies(u).some((v) => v.alive && !v.gone && api.dist(u, v) - v.rad < 96)) { u.channel = null; u.hover = false; u._bSlam = 0; u.swing = 0; return; }
       if (tgt) u.face = Math.sign(tgt.x - u.x) || u.face;
       if (el < 2.1) u.swing = 0.2; else if (!u._bSlam) { u._bSlam = 1; api.aoe(u, 'slam', 2.3 - el); } // (at the end it comes down with the sword)
@@ -231,13 +234,12 @@
         if (api.B.bolts) api.B.bolts.push({ pts, t: 0.4 });
         api.S.play('zap'); api.B.shake = Math.max(api.B.shake || 0, 6);
       }
-      // fire whip lashes
-      if (el > 0.92 && el < 1.95 && tgt) { lashT -= dt; if (lashT <= 0) { lashT = 0.3; u._lashT = tgt; u._lashN = (u._lashN || 0) + 1; } } // (each crack of it is thrown a little ahead of its blow: js/battle.js whipStep)
+      // the storm of blades: four cuts, and off each of them a crescent of fire goes out over all it reaches
       if (el > 1.1 && el < 2.1) {
         tickW -= dt;
         if (tickW <= 0 && tgt) {
-          tickW = 0.3; api.S.play('whoosh');
-          const ang = Math.atan2(tgt.y - u.y, tgt.x - u.x);
+          tickW = 0.3; api.S.play('whoosh'); api.S.play('slash');
+          const ang = Math.atan2(tgt.y - u.y, tgt.x - u.x); fireArc(api, u, ang, tier, (u._bCut = ((u._bCut || 0) + 1) % 4));
           const hits = inCone(api, u, u.x, u.y, ang, 80, 0.85);
           for (const v of hits) { api.damage(u, v, u.atk * u.ap * 0.55, { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); } }
           if (tier >= 2) { const far = hits.filter((v) => !api.flying(v) && !v.stunImm).sort((a, b) => api.dist(u, b) - api.dist(u, a))[0]; if (far) { const d = api.dist(u, far) || 1; far.vx = (u.x - far.x) / d * 140; far.vy = (u.y - far.y) / d * 80; } }
@@ -255,7 +257,7 @@
   PS.balor = {
     onStart(api, u) { u._auraT = 0; },
     onTick(api, u, dt) {
-      if (G.BalorFight) G.BalorFight.tick(api, u, dt); // (his sword and whip by turns: js/eight/demons.js)
+      if (G.BalorFight) G.BalorFight.tick(api, u, dt); // (right blade, left blade, both: js/eight/demons.js)
       u._auraT = (u._auraT || 0) - dt;
       if (api.R() < dt * 10) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2.2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.9, 0, 2);
       if (!u.channel) u.hover = !!(u.tgt && u.tgt.alive && api.flying(u.tgt));
@@ -804,11 +806,8 @@
   // BALOR (mythic, adult-dragon sized): a hulking great demon of charred, coal-dark rock plates split by glowing lava
   // seams, seen side-on like every unit: deep chest thrust forward, striding digitigrade legs, the head pushed forward
   // with white-hot eyes and a dark coal ram horn; huge bat wings raised high behind with clawed tips.
-  // Lightning sword in the near hand, the FIRE WHIP in the far hand (far arm behind the torso). The whip itself is a
-  // physics rope (battle.js rope section) anchored to the far fist through frame.ropes.
+  // (This old side view only gives him his measures now; what is seen, and his twin blades, is js/eight/demons.js.)
   // ======================================================================================
-  const BALOR_WHIP = { kind: 'whip', len: Math.round(124 * G.artScale('dm_balor', 1)), segs: 24, back: true, width: 3, embers: 5, lash: true, live: 1,
-    colors: { out: '#3a0a04', a: '#ffe070', b: '#ff8a20' }, heat: ['#fff4c0', '#ffd450', '#ff9a26', '#f0601a', '#c83410'], glow: '#ff5a10' };
   // ---------------------------------------------------------------------------------------------------------------
   // BALOR (v5, built from scratch): a sculpted magma demon lord. Instead of flat shapes, the body is modelled as lit
   // 3D volumes (capsules and ellipsoids written into a depth / normal buffer), shaded with a top-left key light and a
@@ -1073,7 +1072,6 @@
       shF: NS, elF: NE, haF: NH, shB: FS, elB: FE, haB: FH, hipF: LG.near[0], knF: LG.near[1], ftF: LG.near[2], hipB: LG.far[0], knB: LG.far[1], ftB: LG.far[2],
       wpn: [hx - dx * 7, hy - dy * 7, hx + dx * (6 + BL), hy + dy * (6 + BL), 3], headX: hSeg(hornFar).concat(hSeg(hornPts)),
       wings: [[farW, false], [nearW, true]].map(([w, near]) => ({ at: w.J, near, segs: [[w.J[0], w.J[1], w.Wr[0], w.Wr[1], 5]].concat(w.F.concat([w.E]).map((t) => [w.Wr[0], w.Wr[1], t[0], t[1], 6])) })) });
-    fr.ropes = [{ x: FH[0] * k, y: FH[1] * k, a: Math.atan2(FH[1] - FE[1], FH[0] - FE[0]), s: BALOR_WHIP }];
     return fr;
   }
 
