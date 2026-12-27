@@ -1282,6 +1282,11 @@ Five dragons with one body, winning about 60 %; the Orc Warlock flies and throws
 - Buttons in a block that stands lower on the screen (chests, hoards, sea loot, tall screens) press down and light up again (G.blockY: js/ui.js midBlock / shiftBlock, js/core.js btnState).
 - The kraken's coil squeezes in four beats instead of hurting sixty times a second (the buzzing clank and the flinching are gone; same damage).
 
+## v0.9.146
+- The Minotaur charges horns first: head down over running legs, weapon trailing, and a toss of the head as it strikes (BLOW.gore in js/units/giants.js, goreAt in js/eight.js, u._gore in js/units/beasts.js).
+- The Old Goblin's Coin: once the coin is down he shows how he takes it, as the words say: scowls and shoves the purse over, cackles and rakes the coins in, holds a relic out grudgingly, turns out an empty sack (a moth in it), or grins toothlessly at your relic and tucks it away (js/events.js drawGoblinCamp).
+- The contact rule of v0.9.144 reckoned about four times faster (js/battle.js strikeAng, girth).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

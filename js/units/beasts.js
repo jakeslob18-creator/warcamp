@@ -1333,7 +1333,7 @@
       if (api.R() < 0.6) api.FX.dust(uu.x, uu.y, 2);
       if (api.T.trample && api.R() < 0.3) api.T.trample(uu.x, uu.y, uu.rad * 0.6, 0.3);
       for (const v of api.enemies(uu)) if (!hit.has(v) && !api.flying(v) && api.gap(uu, v) < uu.rad + v.rad + 4) {
-        hit.add(v); api.damage(uu, v, uu.atk * uu.ap * (v === t ? o.dmg : o.dmg * 0.6), { knock: o.knock });
+        hit.add(v); if (o.horns && uu._gore && uu._gore.hit == null) uu._gore.hit = api.B.time; api.damage(uu, v, uu.atk * uu.ap * (v === t ? o.dmg : o.dmg * 0.6), { knock: o.knock });
         if (o.stun && v === t) stun(v, o.stun);
         if (v === t && v.rad >= uu.rad * 0.75 && uu.channel) { end = Math.min(end, el + 0.1); uu.channel.t = Math.min(uu.channel.t, 0.1); } // (it comes to a stand at the one it was after, unless that one is far smaller: it used to push it on before it)
       }
@@ -1361,8 +1361,9 @@
   AB.tusk_charge = (api, u, t, tier) => { if (!t) return; charge(api, u, t, { speed: 230, dur: tier >= 3 ? 0.6 : 0.45, dmg: tier >= 3 ? 2.5 : 1.8, knock: 70, stun: tier >= 2 ? 0.9 : 0 }); };
   AB.gore_charge = (api, u, t, tier) => {
     if (!t) return;
-    charge(api, u, t, { speed: 280, dur: tier >= 2 ? 0.7 : 0.55, dmg: tier >= 2 ? 2.6 : 2.2, knock: 90, stun: tier >= 3 ? 1.5 : 1,
-      onEnd: () => { if (tier < 3) return; api.B.shake = Math.max(api.B.shake, 7); if (api.T.crater) api.T.crater(u.x + u.face * 10, u.y, 9); api.FX.dust(u.x + u.face * 10, u.y, 18); api.FX.ring(u.x + u.face * 10, u.y, 34, '#d8b070'); api.S.play('boom');
+    u._gore = { t0: api.B.time, hit: null }; // (head down, horns first: js/eight.js goreAt)
+    charge(api, u, t, { speed: 280, dur: tier >= 2 ? 0.7 : 0.55, dmg: tier >= 2 ? 2.6 : 2.2, knock: 90, stun: tier >= 3 ? 1.5 : 1, horns: 1,
+      onEnd: () => { if (u._gore && u._gore.hit == null) u._gore = null; if (tier < 3) return; u._gore = null; u.swing = 0.3; api.B.shake = Math.max(api.B.shake, 7); if (api.T.crater) api.T.crater(u.x + u.face * 10, u.y, 9); api.FX.dust(u.x + u.face * 10, u.y, 18); api.FX.ring(u.x + u.face * 10, u.y, 34, '#d8b070'); api.S.play('boom');
         for (const e of near(api, u, u.x + u.face * 10, u.y, 34)) api.damage(u, e, u.atk * u.ap * 1.4, { knock: 50 }); } });
   };
   AB.web = (api, u, t, tier) => {

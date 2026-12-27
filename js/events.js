@@ -107,7 +107,10 @@
   //  OLD GOBLIN'S COIN — a grey-bearded goblin by his campfire flips a coin. Money: win doubles your purse (at most +$50),
   //  lose and he takes it all. Relics: win a relic from his sack, lose one of yours. Fair 50/50.
   // =====================================================================================================================
-  const drawGoblinCamp = (g, t, state) => {
+  // m: how he takes it once the coin has landed, as the words beside him say (user, 26 Dec: "give the old goblin that does coinflips a reaction depending on the flavor text after the flip"): { k, t: seconds since, icon }.
+  //  hrmph: he has to pay: ears down, scowling past you, puffing, and shoves the purse over · grumble: the same, a relic held out to you at arm's length · empty: ears down, abashed, his sack turned inside out, a moth out of it
+  //  cackle: head shaking with laughter, eye squeezed shut, mouth wide open, raking your coins in · grin: ears up, a wide toothless grin at your relic in his hand
+  const drawGoblinCamp = (g, t, state, m) => { const k = m && m.k, glad = k === 'cackle' || k === 'grin', sore = k === 'hrmph' || k === 'grumble', abash = k === 'empty', up = m ? Math.min(1, m.t / 0.35) : 0, ed = Math.round((glad ? -3 : sore ? 4 : abash ? 5 : 0) * up);
     ell(g, 80, -6, 4, 4, '#efe6c8'); ell(g, 81, -7, 3, 3, '#f8f2dc'); px(g, 79, -5, '#d8ceb0'); // the moon over the camp
     sky(g, AW, 64, ['#1c1430', '#2a1a3e', '#43244a', '#6a3448', '#9a4a40', '#c46a3a'], 40); stars(g, AW, 40, t);
     pines(g, AW, 40, '#140e1c', 11, 12); ground(g, AW, 64, 41, '#2a2216', '#3a3020');
@@ -121,18 +124,21 @@
     fire(g, 50, 56, t);
     // the old goblin on his log, hunched toward the fire
     rect(g, 58, 55, 30, 4, '#5a3a22'); rect(g, 58, 55, 30, 1, '#7a5232'); ell(g, 88, 57, 1, 2, '#8a6a42');
-    const b = Math.sin(t * 1.6) > 0.6 ? 1 : 0, SK = '#8a9c62', SKD = '#64754a', SKL = '#a9b878', GR = ['#8c8c88', '#b4b4ae', '#d2d2ca', '#ecece4'];
+    const b = k === 'cackle' ? (Math.sin(m.t * 19) > 0 ? 1 : 0) - 1 : Math.sin(t * 1.6) > 0.6 ? 1 : 0, SK = '#8a9c62', SKD = '#64754a', SKL = '#a9b878', GR = ['#8c8c88', '#b4b4ae', '#d2d2ca', '#ecece4'];
     poly(g, [[59, 56], [63, 43 + b], [67, 39 + b], [78, 39 + b], [84, 45 + b], [87, 56]], '#4a3a2e'); poly(g, [[78, 39 + b], [84, 45 + b], [87, 56], [80, 56]], '#36281f'); line(g, 63, 44 + b, 60, 55, '#6a5540'); // cloak
     rect(g, 61, 54, 6, 2, '#2a1e16'); rect(g, 79, 54, 6, 2, '#241a13'); // his feet on the log's edge
     ell(g, 72, 33 + b, 9, 8, '#3e3024'); ell(g, 73, 33 + b, 8, 7, '#2c2119'); line(g, 65, 28 + b, 70, 25 + b, '#5e4a38'); // the hood, fallen back round his head
-    poly(g, [[66, 32 + b], [55, 29 + b], [58, 33 + b], [65, 37 + b]], SK); poly(g, [[65, 33 + b], [58, 31 + b], [64, 35 + b]], '#a8685a'); line(g, 56, 29 + b, 65, 32 + b, SKL); // big ragged ears, a nick in one and a ring in the other
-    px(g, 60, 30 + b, '#2a1a3e'); poly(g, [[78, 32 + b], [89, 30 + b], [86, 34 + b], [79, 37 + b]], SKD); poly(g, [[79, 33 + b], [86, 31 + b], [80, 35 + b]], '#7e4c44'); px(g, 86, 34 + b, '#ffd23a'); px(g, 86, 35 + b, '#c89a1a');
+    poly(g, [[66, 32 + b], [55, 29 + b + ed], [58, 33 + b + ed], [65, 37 + b]], SK); poly(g, [[65, 33 + b], [58, 31 + b + ed], [64, 35 + b]], '#a8685a'); line(g, 56, 29 + b + ed, 65, 32 + b, SKL); // big ragged ears, a nick in one and a ring in the other
+    if (!ed) px(g, 60, 30 + b, '#2a1a3e'); poly(g, [[78, 32 + b], [89, 30 + b + ed], [86, 34 + b + ed], [79, 37 + b]], SKD); poly(g, [[79, 33 + b], [86, 31 + b + ed], [80, 35 + b]], '#7e4c44'); px(g, 86, 34 + b + ed, '#ffd23a'); px(g, 86, 35 + b + ed, '#c89a1a');
     ell(g, 72, 33 + b, 7, 6, SK); ell(g, 70, 30 + b, 4, 2, SKL); poly(g, [[76, 28 + b], [79, 32 + b], [78, 38 + b], [75, 38 + b]], SKD); line(g, 69, 28 + b, 73, 28 + b, SKD); // the old bald head, a wrinkle on its brow
     // two eyes: one gleams at you, the other was put out long ago: shut, with a scar from brow to cheek
-    rect(g, 66, 32 + b, 4, 3, '#3c4629'); rect(g, 66, 32 + b, 4, 2, '#ffe27a'); rect(g, 67 + (Math.sin(t * 0.7) > 0.3 ? 1 : 0), 32 + b, 1, 2, '#1a1410'); if ((t * 0.31) % 1 > 0.97) rect(g, 66, 32 + b, 4, 2, SKD);
+    if (k === 'cackle') { rect(g, 65, 31 + b, 6, 4, SK); line(g, 65, 34 + b, 67, 32 + b, '#232b16'); line(g, 68, 32 + b, 70, 34 + b, '#232b16'); px(g, 64, 35 + b, SKD); px(g, 70, 35 + b, SKD); if (Math.sin(m.t * 5) > 0) px(g, 64, 36 + b, '#bfe4ff'); } // squeezed shut, a tear of laughter
+    else { rect(g, 66, 32 + b, 4, 3, '#3c4629'); rect(g, 66, 32 + b, 4, 2, '#ffe27a'); const lx = sore ? 0 : abash ? (Math.sin(t * 2.2) > 0 ? 0 : 3) : k === 'grin' ? 3 : 1 + (Math.sin(t * 0.7) > 0.3 ? 1 : 0); rect(g, 66 + lx, (abash ? 33 : 32) + b, 1, abash ? 1 : 2, '#1a1410'); if (sore) rect(g, 66, 32 + b, 4, 1, SKD); if (k === 'grin') { rect(g, 66, 34 + b, 4, 1, SKL); px(g, 69, 32 + b, '#ffffff'); } if ((t * 0.31) % 1 > 0.97) rect(g, 66, 32 + b, 4, 2, SKD); }
     rect(g, 74, 32 + b, 4, 2, '#76884f'); rect(g, 74, 34 + b, 4, 1, '#232b16'); px(g, 73, 33 + b, '#232b16'); px(g, 78, 33 + b, '#232b16'); px(g, 74, 35 + b, '#3c4629'); px(g, 77, 35 + b, '#3c4629');
     for (const [x, y] of [[77, 28], [77, 29], [76, 30], [76, 31], [76, 32], [75, 33], [75, 34], [75, 35], [74, 36], [74, 37]]) px(g, x, y + b, '#d8a08e'); for (const [x, y] of [[78, 29], [75, 31], [77, 32], [74, 34], [76, 35]]) px(g, x, y + b, '#8e5248');
-    rect(g, 65, 30 + b, 5, 1, GR[3]); px(g, 64, 31 + b, GR[2]); px(g, 70, 31 + b, GR[1]); rect(g, 73, 30 + b, 3, 1, GR[2]); rect(g, 78, 30 + b, 2, 1, GR[1]); // bushy brows, one of them parted by the scar
+    if (sore) { line(g, 64, 29 + b, 70, 31 + b, GR[3]); line(g, 64, 30 + b, 68, 31 + b, GR[2]); line(g, 73, 31 + b, 77, 29 + b, GR[2]); px(g, 71, 30 + b, SKD); px(g, 72, 29 + b, SKD); } // knit
+    else if (glad || abash) { const y = 28 + b; rect(g, 65, y + (abash ? 1 : 0), 4, 1, GR[3]); px(g, 64, y + (abash ? 2 : 1), GR[2]); px(g, 69, y + (abash ? 0 : 1), GR[2]); rect(g, 73, y + 1, 3, 1, GR[2]); rect(g, 78, y + 1, 2, 1, GR[1]); } // up
+    else { rect(g, 65, 30 + b, 5, 1, GR[3]); px(g, 64, 31 + b, GR[2]); px(g, 70, 31 + b, GR[1]); rect(g, 73, 30 + b, 3, 1, GR[2]); rect(g, 78, 30 + b, 2, 1, GR[1]); } // bushy brows, one of them parted by the scar
     // a wizard's beard: grey, thick and wavy, down past his lap, stirring as he breathes
     const w = Math.sin(t * 1.1) * 0.8;
     poly(g, [[64, 38 + b], [79, 38 + b], [81, 43 + b], [79, 49], [76 + w, 54], [73 + w, 59], [70 + w, 55], [66, 50], [63, 44 + b]], GR[1]);
@@ -141,10 +147,23 @@
     poly(g, [[71, 39 + b], [66, 39 + b], [62, 42 + b], [61, 45 + b], [66, 42 + b], [71, 41 + b], [77, 42 + b], [82, 45 + b], [81, 41 + b], [76, 39 + b]], GR[2]); line(g, 63, 42 + b, 69, 40 + b, GR[3]); line(g, 73, 40 + b, 79, 42 + b, GR[1]); // the drooping moustache over it
     // the long hooked nose, over the moustache
     poly(g, [[70, 32 + b], [73, 32 + b], [74, 37 + b], [73, 40 + b], [69, 41 + b], [67, 39 + b], [69, 37 + b]], '#4a5634'); poly(g, [[70, 32 + b], [72, 32 + b], [73, 37 + b], [72, 39 + b], [68, 39 + b], [69, 37 + b]], SK); line(g, 70, 33 + b, 69, 38 + b, SKL); px(g, 69, 40 + b, '#2c351d'); px(g, 71, 40 + b, '#2c351d');
-    // pipe and smoke, from the corner of his mouth
-    line(g, 65, 41 + b, 58, 43 + b, '#3a2414'); rect(g, 56, 41 + b, 3, 3, '#4a2e18'); rect(g, 56, 41 + b, 3, 1, Math.sin(t * 3) > 0 ? '#ff8a3a' : '#d8401a');
-    for (let i = 0; i < 4; i++) { const ph = (t * 0.35 + i * 0.25) % 1; const sx = 57 - ph * 9 + Math.sin(t * 1.3 + i) * 2, sy = 39 - ph * 22; if (ph < 0.9) ell(g, sx, sy, ph > 0.5 ? 2 : 1, 1, ph < 0.5 ? '#9a96a4' : '#6e6a7a'); }
-    poly(g, [[82, 45 + b], [86, 49], [84, 52], [81, 50]], '#3a2c22'); rect(g, 81, 49, 5, 2, SK); rect(g, 81, 49, 5, 1, SKL); if (state !== 'flipping') { ell(g, 84, 47, 2, 1, '#ffd23a'); px(g, 83, 46, '#fff6c0'); } // the coin on his palm
+    if (k === 'cackle') { const o = b < 0 ? 5 : 3; ell(g, 72, 44 + b, 5, o, '#2a0e12'); ell(g, 72, 44 + b + o - 2, 3, 1, '#a8423e'); rect(g, 74, 42 + b, 1, 2, '#e8dcb0'); line(g, 66, 41 + b, 69, 40 + b, GR[3]); line(g, 75, 40 + b, 79, 41 + b, GR[1]); } // wide open, with the one tooth left in it
+    if (k === 'grin') { line(g, 64, 40 + b, 67, 43 + b, '#2a0e12'); rect(g, 67, 43 + b, 10, 2, '#2a0e12'); line(g, 77, 43 + b, 80, 40 + b, '#2a0e12'); rect(g, 68, 43 + b, 8, 1, '#c67a74'); px(g, 63, 39 + b, SKL); px(g, 81, 39 + b, SKL); } // from ear to ear, all gums
+    if (sore) { line(g, 68, 44 + b, 71, 42 + b, '#2a1a16'); line(g, 71, 42 + b, 76, 44 + b, '#2a1a16'); }
+    // pipe and smoke, from the corner of his mouth (laughing, he has let it drop; sore, he puffs like a chimney)
+    if (k === 'cackle') { line(g, 61, 56, 67, 55, '#3a2414'); rect(g, 59, 54, 3, 3, '#4a2e18'); rect(g, 58, 56, 2, 1, '#ff8a3a'); }
+    else { line(g, 65, 41 + b, 58, 43 + b, '#3a2414'); rect(g, 56, 41 + b, 3, 3, '#4a2e18'); rect(g, 56, 41 + b, 3, 1, Math.sin(t * (sore ? 9 : 3)) > 0 ? '#ff8a3a' : '#d8401a'); }
+    if (sore) for (let i = 0; i < 4; i++) { const ph = (t * 0.8 + i * 0.25) % 1; if (ph < 0.92) ell(g, 57 - ph * 7 + Math.sin(t * 2 + i) * 1.5, 38 - ph * 24, ph > 0.4 ? 3 : 2, ph > 0.4 ? 2 : 1, ph < 0.5 ? '#aaa6b4' : '#6e6a7a'); }
+    else if (k !== 'cackle') for (let i = 0; i < 4; i++) { const ph = (t * 0.35 + i * 0.25) % 1; const sx = 57 - ph * 9 + Math.sin(t * 1.3 + i) * 2, sy = 39 - ph * 22; if (ph < 0.9) ell(g, sx, sy, ph > 0.5 ? 2 : 1, 1, ph < 0.5 ? '#9a96a4' : '#6e6a7a'); }
+    const CO = ['#ffd23a', '#c89a1a', '#fff6c0'], heap = (x, y, n) => { for (let i = 0; i < n; i++) { const r = i < n * 0.5 ? 0 : i < n * 0.8 ? 1 : 2; ell(g, x + ((i * 5) % 9) - 4 + r, y - r * 2, 1, 0, CO[i % 2]); } px(g, x + 1, y - 3, CO[2]); }, icon = (x, y, d) => { const ic = m.icon && G.icons[m.icon]; if (ic) { g.imageSmoothingEnabled = false; g.drawImage(ic, Math.round(x), Math.round(y), d, d); } };
+    // an arm out of the cloak: shoulder, elbow, hand (px)
+    const reach = (sx, sy, ex, ey, hx, hy) => { for (const [o, col] of [[1, '#241a13'], [0, '#4a3a2e']]) { poly(g, [[sx - 2 - o, sy], [sx + 2 + o, sy], [ex + 2 + o, ey + 1 + o], [ex - 2 - o, ey + 1 + o]], col); poly(g, [[ex, ey - 2 - o], [ex, ey + 2 + o], [hx, hy + 1 + o], [hx, hy - 1 - o]], col); } rect(g, hx - 3, hy - 1, 4, 3, SK); rect(g, hx - 3, hy - 1, 4, 1, SKL); };
+    if (!m) { poly(g, [[82, 45 + b], [86, 49], [84, 52], [81, 50]], '#3a2c22'); rect(g, 81, 49, 5, 2, SK); rect(g, 81, 49, 5, 1, SKL); if (state !== 'flipping') { ell(g, 84, 47, 2, 1, '#ffd23a'); px(g, 83, 46, '#fff6c0'); } } // the coin on his palm
+    else if (k === 'hrmph') { const x = 65 - Math.round(up * 5); reach(67, 45 + b, 67, 52, x + 5, 56); ell(g, x - 1, 57, 4, 3, '#5a3a20'); ell(g, x - 2, 56, 2, 1, '#8a6038'); rect(g, x - 2, 53, 3, 1, '#c8a060'); for (const [dx, dy] of [[-6, 60], [-3, 61], [3, 61]]) ell(g, x + dx, dy, 1, 0, CO[(dx + 9) & 1]); rect(g, x + 1, 55, 2, 1, SK); rect(g, x + 1, 57, 2, 1, SK); } // the purse, pushed across to you
+    else if (k === 'grumble') { const x = 58 - Math.round(up * 5), j = Math.sin(t * 9) > 0.4 ? 1 : 0; reach(66, 44 + b, 64, 50, x + 6, 48 + j); icon(x - 9, 41 + j, 14); rect(g, x + 1, 47 + j, 3, 1, SKL); rect(g, x + 1, 49 + j, 3, 1, SK); rect(g, x + 2, 51 + j, 2, 1, SKD); } // he'd rather not let go
+    else if (k === 'empty') { reach(67, 44 + b, 67, 50, 64, 44); g.save(); g.translate(7, 0); const w = Math.round(Math.sin(t * 3)); poly(g, [[51, 44], [57, 43], [59 + w, 55], [53 + w, 58], [48 + w, 55]], '#7a6242'); poly(g, [[52, 45], [55, 44], [55 + w, 55], [51 + w, 55]], '#96805a'); poly(g, [[48 + w, 54], [59 + w, 54], [57 + w, 58], [50 + w, 58]], '#3a2c1c'); const f = m.t * 0.6 % 1, mx = 48 - f * 18 + Math.sin(m.t * 7) * 3, my = 56 - f * 20 + Math.cos(m.t * 9) * 2, fl = Math.sin(m.t * 30) > 0; px(g, mx, my, '#d8d0c0'); px(g, mx - 1, my - (fl ? 1 : 0), '#b8b0a0'); px(g, mx + 1, my - (fl ? 1 : 0), '#b8b0a0'); g.restore(); rect(g, 61, 43, 3, 2, SKL); heap(72, 61, 7); } // turned inside out; a moth
+    else if (k === 'cackle') { const q = (m.t * 1.5) % 1, x = 48 + Math.round(12 * q); reach(65, 45 + b, 60, 51, x + 6, 58); if (m.t < 3) for (const [dx, dy, i] of [[0, 60, 0], [2, 58, 1], [-3, 61, 1], [3, 61, 0]]) ell(g, x + 2 + dx, dy, 1, 0, CO[i]); heap(68, 61, 8 + Math.min(14, Math.floor(m.t * 7))); } // raking them in
+    else if (k === 'grin') { const d = Math.max(0, Math.min(1, (m.t - 2.4) / 0.7)), y = 41 + b + Math.round(d * 7); if (d < 1) { icon(81 - d * 5, y - 1, 14); if (Math.sin(m.t * 6) > 0.7 && !d) { px(g, 93, y + 1, '#ffffff'); px(g, 92, y + 1, '#fff6c0'); px(g, 94, y + 1, '#fff6c0'); px(g, 93, y, '#fff6c0'); px(g, 93, y + 2, '#fff6c0'); } } poly(g, [[80, 45 + b], [86, 48 + b], [86 - d * 4, y + 13], [80, y + 12]], '#3a2c22'); { const hx = 83 - Math.round(d * 5), hy = y + 10; rect(g, hx, hy + 1, 7, 3, SK); rect(g, hx, hy + 1, 7, 1, SKL); if (d < 1) for (const q of [0, 2, 4, 6]) px(g, hx + q, hy, q % 4 ? SK : SKL); rect(g, hx, hy + 3, 7, 1, SKD); } } // he turns it in the firelight, then into the cloak it goes
     // his coins
     for (let i = 0; i < 6; i++) ell(g, 90 + (i % 3) * 3, 60 - ((i / 3) | 0) * 1, 1, 0, i % 2 ? '#ffd23a' : '#c89a1a');
   };
@@ -160,7 +179,7 @@
   const goblinScene = (force, keep) => {
     G.townMusic();
     const variant = (keep && keep.variant) || force || (RN.s.relics.length && rnd() < 0.5 ? 'relic' : 'money');
-    let phase = 'offer', call = null, side = null, won = false, ft = 0, msg = '', gained = 0, lostRelic = null, wonRelic = null;
+    let phase = 'offer', call = null, side = null, won = false, ft = 0, msg = '', gained = 0, lostRelic = null, wonRelic = null, rt0 = null; // (rt0: when the coin came to rest, for his face)
     if (keep) ({ phase, call, side, won, msg, gained, lostRelic, wonRelic } = keep); if (phase === 'result') ft = 9; // (a coin in the air comes down as it was going to)
     const flip = (c0) => { if (phase !== 'offer') return; call = c0; won = rnd() < RN.luck(0.5); side = won ? call : call === 'heads' ? 'tails' : 'heads'; /* (Loaded Dice: the coin favours you) */ phase = 'flipping'; ft = 0; G.Sfx.play('coin'); RN.save(); };
     const settle = () => {
@@ -179,10 +198,10 @@
       tick(dt) { if (phase === 'flipping') { ft += dt; if (ft > 1.5) settle(); } },
       body(c, t) {
         const L = frame(c, "The Old Goblin's Coin", '#ffd23a');
-        const e = art('gob', '#1c1430'); drawGoblinCamp(e.g, t, phase); blit(c, e, L.ax, L.ay, S);
+        const e = art('gob', '#1c1430'); if (phase === 'result') { if (rt0 == null) rt0 = t; } drawGoblinCamp(e.g, t, phase, phase === 'result' ? { k: won ? (variant === 'money' ? 'hrmph' : wonRelic ? 'grumble' : 'empty') : variant === 'money' ? 'cackle' : 'grin', t: t - rt0, icon: (wonRelic || lostRelic) && G.RELICS[wonRelic || lostRelic].icon } : null); blit(c, e, L.ax, L.ay, S);
         const fx = L.ax + 50 * S, fy = L.ay + (50 + OY) * S; clipArt(c, L, () => glow(c, fx, fy, 90 + Math.sin(t * 9) * 6, 'rgba(255,150,60,A)', 0.22)); // firelight
         if (phase === 'flipping' || phase === 'result') { // the coin: tossed from his hand, spinning high, then landing by the fire
-          const u = Math.min(1, ft / 1.35), x0 = L.ax + 84 * S, y0 = L.ay + (47 + OY) * S, x1 = L.ax + 62 * S, y1 = L.ay + (58 + OY) * S;
+          const u = Math.min(1, ft / 1.35), x0 = L.ax + 84 * S, y0 = L.ay + (47 + OY) * S, x1 = L.ax + 41 * S, y1 = L.ay + (60 + OY) * S; // (this side of the fire: what he does next is in front of him)
           const x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u - Math.sin(Math.PI * u) * 120, a = phase === 'result' ? 0 : ft * 26 * (1 - u * 0.6);
           coinFace(c, x, y, 7, phase === 'result' ? 0 : a, side === 'heads');
           if (phase === 'result') G.txt(c, side === 'heads' ? 'HEADS' : 'TAILS', x, y - 16, '#ffd23a', 11, 'center', true, true);
