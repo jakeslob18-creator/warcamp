@@ -342,7 +342,7 @@ G.TRAITS = {
   summoner: { name: 'Summoner', kind: 'class', thresholds: [2, 3], /* (from two on, not one: user, 26 Dec) */ vals: [0.3, 0.6], icon: 'scroll', color: '#8a6ad8',
     levels: ['Summons +30% HP and damage.', 'Summons +60% HP and damage; summoners start with 30% mana.'] },
   shapeshifter: { name: 'Shapeshifter', kind: 'class', thresholds: [2, 3, 4], vals: [0.15, 0.25, 0.3], mine: 3, icon: 'paw', color: '#c09060', // (the third: user, 25 Dec)
-    levels: ['Shapeshifters transform 15% earlier and heal 25% more when they do, past full health too (druids and Facetakers 10%).', 'Shapeshifters transform 25% earlier and heal 40% more, past full health too (druids and Facetakers 16%).', 'Shapeshifters transform 30% earlier and heal 50% more (druids and Facetakers 20%). Slain in its second shape, each falls back into its first one once, with 40% health.'] },
+    levels: ['Shapeshifters transform 15% earlier, heal 12% more when they do (past full health too) and hit 12% harder in their new shape (druids and Facetakers: half).', 'Shapeshifters transform 25% earlier, heal 20% more and hit 18% harder in their new shape (druids and Facetakers: half).', 'Shapeshifters transform 30% earlier, heal 25% more and hit 24% harder in their new shape (druids and Facetakers: half). Slain in its second shape, each falls back into its first one once, with 40% health.'] },
   support:  { name: 'Support', kind: 'class', thresholds: [1, 2], vals: [0.08, 0.15], icon: 'banner', color: '#7dff8a',
     levels: ['Allies near a Support +8% attack speed.', 'Allies near a Support +15% attack speed and +5 armor.'] },
 };

@@ -168,7 +168,7 @@ G.Battle = function (cfg) {
     if (c === 'assassin' && v.assassin) { u.critC = v.assassin; if (lv.assassin >= 2) u.backMul = 4; }
     if (c === 'mage' && v.mage) { u.ap = 1 + v.mage; u.mana = u.manaMax * (lv.mage >= 2 ? 0.5 : 0.3); }
     if (c === 'summoner' && lv.summoner >= 2) u.mana = Math.max(u.mana, u.manaMax * 0.3);
-    if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; u.shiftHeal = [0.25, 0.4, 0.5][Math.min(3, lv.shapeshifter) - 1] * (u.def.druid || u.def.id === 'facetaker' ? 0.4 : 1); /* druids, Facetakers: +10 / 16 / 20% */ if (u.def.id === 'facetaker') u.mana = u.manaMax * 2 * v.shapeshifter; /* (it turns by its mana, not by its health) */ u.shiftBack = lv.shapeshifter >= 3 ? 1 : 0; }
+    if (c === 'shapeshifter' && v.shapeshifter) { u.shiftEarly = v.shapeshifter; { const i = Math.min(3, lv.shapeshifter) - 1, k = u.def.druid || u.def.id === 'facetaker' ? 0.5 : 1; u.shiftHeal = [0.12, 0.2, 0.25][i] * k; u.shiftDmg = [0.12, 0.18, 0.24][i] * k; } /* (druids, Facetakers: half. Half of the health they had from it, 25 / 40 / 50 %, is harder blows in the new shape now: user, 26 Dec) */ if (u.def.id === 'facetaker') u.mana = u.manaMax * 2 * v.shapeshifter; /* (it turns by its mana, not by its health) */ u.shiftBack = lv.shapeshifter >= 3 ? 1 : 0; }
     if (c === 'support' && v.support) { u.supportAura = v.support; u.supportArmor = lv.support >= 2 ? 5 : 0; }
     if (u.apMul2) u.ap *= u.apMul2;
     if (u.team === 0 && REL.size && G.SR) G.SR.unit(u, REL); // the species relics (js/relics.js)
@@ -526,7 +526,7 @@ G.Battle = function (cfg) {
     if (u.arms && !(d2.fromMount && d2.weapon === u.def.weapon)) { u.arms = null; u.unarmed = u.oneLeft = u.disarmed = false; u.item = null; } // (a new body with arms of its own; but a rider thrown from the saddle has only the spear he had)
     if (!u.shape0 && u.def.cls === 'shapeshifter' && !d2.fromMount) u.shape0 = { id: u.def.id, hpMul: u.hpMul, atkMul0: u.atkMul0 }; // (fallBack)
     u.transformed = true; u.def = d2; u.spr = safeSprite(d2.sprite, tier);
-    u.maxhp = st.hp * (u.hpMul || 1); u.atk = st.atk * (u.atkMul0 || 1); u.armor = st.armor + (u.armorAdd || 0);
+    u.maxhp = st.hp * (u.hpMul || 1); u.atk = st.atk * (u.atkMul0 || 1) * (1 + (u.shape0 && !d2.fromMount ? u.shiftDmg || 0 : 0)); u.armor = st.armor + (u.armorAdd || 0); // (shiftDmg: the Shapeshifter bonus, for its second shape)
     u.range = d2.range * G.SCALE; u.speed = d2.speed * G.SCALE; u.aspd = d2.aspd;
     u.manaMax = d2.ability ? d2.ability.mana : 0; u.mana = Math.min(u.mana, u.manaMax);
     { const sk = d2.rad != null && G.artScale ? G.artScale(d2.sprite, tier) : 1; u.rad = (d2.rad != null ? tierVal(d2.rad, tier) : Math.max(u.rad, Math.max(3, u.spr.h * 0.28))) * sk; u.wrad = u.rad / sk; }
@@ -562,7 +562,7 @@ G.Battle = function (cfg) {
     const less = (G.RAR[v.def.rarity] || {}).idx >= G.RAR.legendary.idx && noneBut(u, v) ? 0 : 1, own = { hp: u.maxhp * less, now: u.hp * less, dps: u.atk / u.aspd * less }, /* (less: one against one with a legend: js/battle.js faceOff) */ whole = Math.max(0.05, Math.min(1, v.hp / v.maxhp)), hp0 = v.maxhp, atk0 = v.atk * d.aspd / v.def.aspd, ar = Math.min(st.armor, 90) + Math.max(0, v.armor - (v.armorAdd || 0) - G.tierStats(v.def, T1).armor); // (of a boss in its last form: the look and the gifts of the first, the numbers of what stands there)
     const hp = less ? own.hp : hp0 * k * (u.hpMul || 1), atk = less ? own.dps * d.aspd : atk0 * k * (u.atkMul0 || 1);
     const old = { def: u.def, spr: u.spr, hpMul: u.hpMul, atkMul0: u.atkMul0 }; reshape(u, id, T1);
-    u.asT = T1; u.copy = { of: id, by: old, k, v, duel: !less }; if (less && o.back && !u.shed) { u.shed = 1; u.shiftBack = (u.shiftBack || 0) + 1; } B.faces = B.faces || { t: 0 }; u.transformed = !!v.transformed; u.maxhp = hp * (1 + (u.shiftHeal || 0)); u.hp = Math.min(u.maxhp, less ? own.now + u.maxhp * (o.mend || 0) : u.maxhp * whole); u.atk = atk; u.armor = ar + (u.armorAdd || 0); u.hpMul = u.maxhp / Math.max(1, st.hp); u.atkMul0 = atk / Math.max(0.01, st.atk);
+    u.asT = T1; u.copy = { of: id, by: old, k, v, duel: !less }; if (less && o.back && !u.shed) { u.shed = 1; u.shiftBack = (u.shiftBack || 0) + 1; } B.faces = B.faces || { t: 0 }; u.transformed = !!v.transformed; u.maxhp = hp * (1 + (u.shiftHeal || 0)); u.hp = Math.min(u.maxhp, less ? own.now + u.maxhp * (o.mend || 0) : u.maxhp * whole); u.atk = atk * (1 + (u.shiftDmg || 0)); u.armor = ar + (u.armorAdd || 0); u.hpMul = u.maxhp / Math.max(1, st.hp); u.atkMul0 = atk / Math.max(0.01, st.atk);
     u.ls = Math.max(u.ls || 0, d.lifesteal || 0); u.regen = Math.max(u.regen || 0, d.regen || 0); u.mana = 0; u.channel = null; u.pend = null; u.swing = 0; u.atkT = 0.5; u.stunImm = u.stunImm || !!v.stunImm; u.grey = 1; u.shape0 = { id: old.def.id, hpMul: old.hpMul, atkMul0: old.atkMul0, face: 1 };
     setReach(u); clearStatus(u); u.stun = 0; u.wounds.length = 0; clampU(u); runPassive(u, 'onStart'); return true;
   }

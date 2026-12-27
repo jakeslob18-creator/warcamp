@@ -160,6 +160,13 @@
     let TC = null, TG = null; function ride(g, c, ox, oy, x, y, p) { const W = c.width, H = c.height, m = 16; if (!TC || TC.width < W || TC.height < H + m * 2) [TC, TG] = A.canvas(W, H + m * 2); x = Math.round(x); y = Math.round(y); if (Math.abs(p) * W < 1.5) { g.drawImage(c, x - ox, y - oy); return; }
       TG.clearRect(0, 0, TC.width, TC.height); for (let a = 0; a < W;) { const d = Math.round(-(a - ox) * p); let b = a + 1; while (b < W && Math.round(-(b - ox) * p) === d) b++; TG.drawImage(c, a, 0, b - a, H, a, m + d, b - a, H); a = b; }
       const HH = H + m * 2; for (let a = 0; a < HH;) { const d = Math.round((a - m - oy) * p); let b = a + 1; while (b < HH && Math.round((b - m - oy) * p) === d) b++; g.drawImage(TC, 0, a, W, b - a, x - ox + d, y - oy - m + a, W, b - a); a = b; } }
+    // The same, clean at any angle (user, 26 Dec: "weird, pulsating lines around the boat as the travel scene plays ... its got a wierd wave over the boat every now and again"): by whole pixels, the four or five places where the
+    // columns step ran through her from end to end with every nod, like a wave. So she is not drawn into the small picture any more, but between two layers of it, straight onto the screen: her own pixels made large (K times), and
+    // then turned as one piece, her edges smooth. layer: what has been painted so far goes onto the screen, and the small picture is empty again
+    const HI = {}, afloat = (c, kind, t, x, y, p, w, h) => { const src = ship(kind, t), f = SH[kind], m = c.getTransform ? c.getTransform() : null, K = G.LOW ? 2 : clamp(Math.ceil(m ? Math.hypot(m.a, m.b) : 3), 2, 4), H = HI[kind] && HI[kind].K === K ? HI[kind] : (HI[kind] = { K, f: null, cg: A.canvas(BOX.W * K, BOX.H * K) }), [hc, hg] = H.cg;
+      if (H.f !== f.f || H.lk !== f.lk) { H.f = f.f; H.lk = f.lk; hg.imageSmoothingEnabled = false; hg.clearRect(0, 0, hc.width, hc.height); hg.drawImage(src, 0, 0, hc.width, hc.height); }
+      c.save(); c.scale(G.W / w, G.H / h); c.translate(x, y); c.rotate(-p); c.imageSmoothingEnabled = true; c.drawImage(hc, -BOX.x, -BOX.y, BOX.W, BOX.H); c.restore(); }, layer = (c, lc, g, w, h) => { c.save(); c.imageSmoothingEnabled = false; c.drawImage(lc, 0, 0, w, h, 0, 0, G.W, G.H); c.restore(); g.clearRect(0, 0, w, h); };
+    if (G.Mem && G.Mem.add) G.Mem.add(() => { for (const k in HI) delete HI[k]; });
     // her likeness in the water: dark, upside down, broken into rows that slide on the swell
     function mirror(kind, col) { return keep('mir' + kind + col, () => { const q = hull(kind), h = 78, [c, g] = A.canvas(BOX.W, h); g.imageSmoothingEnabled = false; g.save(); g.scale(1, -0.48); g.drawImage(q.back, 0, -(BOX.y + 2)); g.drawImage(q.c, 0, -(BOX.y + 2)); q.D.sails.forEach((e, k) => { const p = sailPic(kind, k, 0); g.drawImage(p.c, BOX.x + p.x, p.y - 2); }); g.restore(); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, BOX.W, h); g.globalCompositeOperation = 'destination-out'; for (let y = 5; y < h; y++) for (let x = 0; x < BOX.W; x += 5) if (hash(y * 91 + (x >> 2) * 7) < (y - 4) / h * 0.8) g.fillRect(x, y, 5 + (hash(x + y) * 6 | 0), 1); return c; }); }
     const reflect = (g, kind, x, y, t, col) => { const c = mirror(kind, col); x = Math.round(x) - BOX.x; y = Math.round(y); for (let a = 0; a < c.height; a += 3) g.drawImage(c, 0, a, BOX.W, 3, x + Math.round(S0(a * 0.33 + t * 2.1) * (1 + a * 0.07)), y + a, BOX.W, 3); };
@@ -252,7 +259,7 @@
     function doing(t, t1, P, ph, hold = 1.3) { const up = ease((t - t1) / 1.5); const w = { up, sway: 1, rear: 0, slam: 0, grip: 0 }, q = t - t1 - 1.7 - ph; if (q < 0) return w; const c = q % P, a = ease(c / 0.55), b = ease((c - 0.72) / 0.17), d = ease((c - 0.95) / 0.3), e = ease((c - 0.95 - hold) / 0.9); w.rear = a * (1 - b); w.slam = b * (1 - d); w.grip = d * (1 - e) * (b); w.sway = 1 - a + e * a; const n = w.rear + w.slam + w.grip + w.sway; w.rear /= n; w.slam /= n; w.grip /= n; w.sway /= n; return w; }
     const struck = (t, t1, P, ph) => { const q = t - t1 - 1.7 - ph; return q < 0 ? -1 : q % P - 0.95; }; // seconds since its last blow landed (under 0: still to come)
 
-    return { spine, doing, struck, ramp, limb, sheet, drip, fig, jobs, ship, hull, sailPic, ready, more, ride, reflect, mirror, foam, bow, wake, froth, crown, strip, TILE, swell, sky, cloud, head, drawHead, flag, FLAGS, pen, line, jaws, BOX, SHIP, ARMS, keep, ease, fr, KEEP }; })();
+    return { spine, doing, struck, ramp, limb, sheet, drip, fig, jobs, ship, hull, sailPic, ready, more, ride, afloat, layer, reflect, mirror, foam, bow, wake, froth, crown, strip, TILE, swell, sky, cloud, head, drawHead, flag, FLAGS, pen, line, jaws, BOX, SHIP, ARMS, keep, ease, fr, KEEP }; })();
   G.Sea.Art = ART;
   // ART>>
 
@@ -1088,7 +1095,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     kinds: {
       pirates: { title: 'Pirate Raid!', won: 'Pirates repelled', reward: 8, lost: 'Overrun by pirates', lostSub: 'They plunder your coffers and sail off; the ship is still yours.' },
       merfolk: { title: 'Merfolk & the Kraken', won: 'Kraken driven off', reward: 8, lost: 'Driven from the rail', lostSub: 'The kraken batters the hull until it tires; gold goes overboard.' },
-      turtle: { title: 'Dragon Turtle!', won: 'Dragon Turtle slain', reward: 8, lost: 'The turtle slips away', lostSub: 'It drags itself back over the side and dives. You keep your catch.' },
+      turtle: { title: 'Dragon Turtle!', won: 'Dragon Turtle slain', reward: 8, lost: 'The turtle slips away', get lostSub() { const s = RN().s, may = s && s.hand && s.hand.some((cd) => cd.kind !== 'spell' && RN().canTake(cd)); return may ? 'It drags one of yours into the water with it. You keep your catch.' : 'It drags itself back over the side and dives. You keep your catch.'; } },
     },
     army(kind) {
       const st = RN().s.stage, rnd = RN().rnd, crewT = st <= 1 ? 1 : st <= 4 ? 2 : 3, out = [];
@@ -1236,7 +1243,12 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       else if (!v.won) {
         if (kind === 'pirates') { L.lost = Math.floor(s.money * 0.35); L.lines.push(['The pirates plunder your coffers', `-$${L.lost}`]); }
         else if (kind === 'merfolk') { L.lost = Math.floor(s.money * 0.2); L.lines.push(['Gold lost overboard as the kraken batters the hull', `-$${L.lost}`]); }
-        else L.lines.push(['The dragon turtle slides back into the deep', '']);
+        else { // the dragon turtle does not go alone (user, 26 Dec: "Losing to the dragon turtle causes you to lose a random unit, as they were 'dragged into the water and never seen again'"): any one of the
+          // warband, but never your only unit nor the last that can fight (canTake)
+          const may = s.hand.filter((cd) => cd.kind !== 'spell' && RN().canTake(cd)), u = may.length ? may[(rnd() * may.length) | 0] : null;
+          if (u) { s.hand.splice(s.hand.indexOf(u), 1); L.drowned = u; L.lines.push([`${G.unitName ? G.unitName(G.UNITS[u.id], u.tier) : G.UNITS[u.id].name} was dragged into the water and never seen again`, '']); }
+          else L.lines.push(['The dragon turtle slides back into the deep', '']);
+        }
         s.money -= L.lost;
       } else {
         L.gold = kind === 'pirates' ? 21 + 4 * st + ((rnd() * 9) | 0) : kind === 'merfolk' ? 18 + 4 * st + ((rnd() * 9) | 0) : 24 + 5 * st + ((rnd() * 10) | 0); // (v0.9.90: about a fifth less than before)
@@ -1330,12 +1342,12 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
           if (i === at - 1 && (mood.sun || mood.moon)) { const mx = w * 0.87; g.globalAlpha = 0.8; for (let j = 0; j < 34; j++) { const p = j / 34, y = hz + 2 + Math.pow(p, 1.6) * (wl - hz) * 0.95, l = (3 + p * 13) * (0.55 + 0.45 * S0(T * 2.6 + j * 2.1)); if (S0(T * 1.9 + j * 5) < -0.35) continue; g.fillStyle = mood.sun ? (j % 3 ? '#fff4c4' : '#ffe08a') : (j % 3 ? '#b8ccdc' : '#7e9cb4'); g.fillRect(Math.round(mx - l / 2 + S0(j * 7.3 + T * 0.8) * (2 + p * 12)), Math.round(y), Math.max(1, Math.round(l)), 1); } g.globalAlpha = 1; } }
         if (mood.soul) soulSea(g, T, 0, hz + 1, w, wl, 91, 1);
         // ---- behind her: the raider, or the kraken ----
-        if (pir && T > 2.0) { const px = Math.round(mix(-230, sx - 246, re)), py = wl - 8 + S0(T * 1.05 + 1.3) * 3, pp = S0(T * 1.05 + 0.4) * 0.022 + (1 - rk) * 0.012, B = R.BOX; R.wake(g, px - 88, py + 2, T + 3, 120, FO); R.ride(g, R.ship('pirates', T + 1.7), B.x, B.y, px, py, pp); R.bow(g, px + 88, Math.max(py, wl - 8) + 2, T + 0.4, 190, 0.75 + (1 - rk) * 0.5 + pp * 10, FO);
+        if (pir && T > 2.0) { const px = Math.round(mix(-230, sx - 246, re)), py = wl - 8 + S0(T * 1.05 + 1.3) * 3, pp = S0(T * 1.05 + 0.4) * 0.022 + (1 - rk) * 0.012; R.wake(g, px - 88, py + 2, T + 3, 120, FO); R.layer(c, lc, g, w, h); R.afloat(c, 'pirates', T + 1.7, px, py, pp, w, h); R.bow(g, px + 88, Math.max(py, wl - 8) + 2, T + 0.4, 190, 0.75 + (1 - rk) * 0.5 + pp * 10, FO);
           const gz = T - 3.55; if (gz > 0 && gz < 1.7) { const gx = px + 72, gy = py - 22; if (gz < 0.09) { g.fillStyle = '#fff4b0'; g.fillRect(gx, gy - 3, 13, 7); g.fillStyle = '#ffb040'; g.fillRect(gx + 9, gy - 1, 9, 3); } for (let i = 0; i < 9; i++) { const k = gz / 1.7, r = (2 + hash(i) * 4) * (1 - k) + 1.2; if (hash(i * 3) < k * 0.9) continue; R.foam(g, gx + 6 + (10 + hash(i * 7) * 26) * Math.sqrt(k), gy - k * 12 * hash(i * 5) + (hash(i * 9) - 0.5) * 9, r, ['#f0ece4', '#c4c0bc', '#8a8890']); } } // a shot across her stern
           R.crown(g, sx - 142, wl + 4, T - 3.95, 10, FO); rows._px = [px, py, pp]; }
         if (mer && T > 2.4) { const up = R.ease((T - 2.7) / 2.2), hx = sx + (w - sx > 330 ? 236 : 206), hy = wl - 2 + (1 - up) * 92 + S0(T * 0.9) * 2.5, clipY = wl - 1; if (up > 0.02) { const bl = (T * 0.23 + 0.3) % 1; g.save(); g.beginPath(); g.rect(0, 0, w, clipY); g.clip(); R.drawHead(g, hx, hy, tier, { open: up < 0.55 ? 0.25 : bl < 0.03 ? 0 : 1, look: -0.8 + S0(T * 0.6) * 0.25, angry: T > 4.6 }); g.restore(); const hw = 40 + 52 * up; R.sheet(g, hx - hw, hx + hw + 4, clipY + 4, (X) => { const u = (X - hx) / hw; return (2.2 + 2.2 * (0.5 + 0.5 * S0(X * 0.21 + T * 3.1)) + (1 - up) * 5) * Math.min(1, (1 - u * u) * 4); }, S0(T * 0.9) * 14, FO, 21); if (T < 5.4) { R.crown(g, hx - 30, clipY, T - 3.05, 13, FO); R.crown(g, hx + 26, clipY, T - 3.4, 15, FO); R.crown(g, hx - 4, clipY, T - 3.85, 12, FO); } } for (let i = 0; i < 3; i++) arm(g, i, sx, wl, T); }
         // ---- herself: wake, hull, the water torn along her side ----
-        R.wake(g, sx - 98, sy + 3, T, Math.min(260, sx), FO); const B = R.BOX; R.ride(g, R.ship('ours', T), B.x, B.y, sx, sy, pitch);
+        R.wake(g, sx - 98, sy + 3, T, Math.min(260, sx), FO); R.layer(c, lc, g, w, h); R.afloat(c, 'ours', T, sx, sy, pitch, w, h);
         if (pir && rows._px && T > 4.3) { grapnels(g, rows._px[0], rows._px[1], sx, sy, T, rows._px[2], pitch); swingers(g, rows._px[0], rows._px[1], sx, sy, T, rows._px[2], pitch); }
         // ---- the water in front: her likeness in it, then row after row ----
         for (let i = at; i < rows.length; i++) { rows[i].draw(g, w, T, -scr * 1.2); if (i === at) { R.reflect(g, 'ours', sx, wl + 9, T, G.Hy.mix(rows[i].base, '#04101a', 0.34)); R.bow(g, sx + 100, Math.max(sy, wl) + 2, T, 215, 0.45 + mood.chop * 0.25 - pitch * 22, FO); } if (mer && i === at) for (let j = 3; j < 5; j++) arm(g, j, sx, wl, T); if (mer && i === Math.min(rows.length - 1, at + 1)) for (let j = 0; j < SW.length; j++) swimmer(g, j, sx, wl, T); }
@@ -1344,7 +1356,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
         if (!mer && !mood.soul) for (let i = 0; i < (kind === 'fishing' ? 6 : 3); i++) { const gx = Math.round(((i * 142 + T * (24 + i * 8)) % (w + 60)) - 30), gy = Math.round(38 + i * 17 + S0(T * 1.3 + i) * 7), f = Math.floor(T * 5 + i * 1.7) % 4, a = f === 0 ? -3 : f === 2 ? 2 : 0; g.fillStyle = '#39424e'; for (const d of [-1, 1]) { R.line(g, gx, gy + 1, gx + d * 4, gy - 1 + a * 0.4 + 1, '#39424e'); R.line(g, gx + d * 4, gy + a * 0.4, gx + d * 8, gy + a + 1, '#39424e'); R.line(g, gx, gy, gx + d * 4, gy - 1 + a * 0.4, '#f6f6f2'); R.line(g, gx + d * 4, gy - 1 + a * 0.4, gx + d * 8, gy + a, '#c8d0d8'); } g.fillStyle = '#f6f6f2'; g.fillRect(gx - 1, gy, 4, 2); g.fillStyle = '#e8a030'; g.fillRect(gx + 3, gy, 1, 1); }
         else if (mer && !mood.soul) { g.fillStyle = '#8aa4bc'; for (let i = 0, n = low() ? 40 : 90; i < n; i++) { const q = R.fr(T * (1.7 + hash(i) * 0.6) + hash(i * 7)), x = hash(i * 13 + Math.floor(T * (1.7 + hash(i) * 0.6) + hash(i * 7)) * 5) * (w + 60) - 20 - q * 34, y = q * (h + 20) - 10, l = 4 + (i % 3) * 2; for (let j = 0; j < l; j += 2) g.fillRect(Math.round(x - j * 0.2), Math.round(y + j), 1, 2); } }
         R.more(pir ? ['ours', 'pirates'] : ['ours'], low() ? 2 : 4);
-        c.save(); c.imageSmoothingEnabled = false; c.drawImage(lc, 0, 0, w, h, 0, 0, G.W, G.H); c.restore();
+        R.layer(c, lc, g, w, h);
         G.midBlock(c, () => this.body(c, t));
       },
       body(c) {
@@ -1811,7 +1823,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     let pick = null, took = !L.cards.length, t0 = 0;
     const fishCard = (v.haul || []).map((h) => h.card).find((cd) => cd) || null; let fishTook = !fishCard || v.fishCardTaken;
     G.townMusic();
-    const title = kind === 'fishing' ? 'The Day\'s Catch' : !won ? (kind === 'turtle' ? 'It Got Away' : 'Driven Off') : kind === 'pirates' ? 'Plunder from the Pirates' : kind === 'merfolk' ? 'The Merfolk\'s Tribute' : 'The Dragon Turtle\'s Hoard';
+    const title = kind === 'fishing' ? 'The Day\'s Catch' : !won ? (kind === 'turtle' ? (L.drowned ? 'Dragged Under' : 'It Got Away') : 'Driven Off') : kind === 'pirates' ? 'Plunder from the Pirates' : kind === 'merfolk' ? 'The Merfolk\'s Tribute' : 'The Dragon Turtle\'s Hoard';
     const sub = kind === 'fishing' ? 'Whatever the sea gave up' : !won ? (L.lines[0] ? L.lines[0][0] : '') : kind === 'merfolk' ? 'The kraken is gone; the merfolk hand over their treasure' : kind === 'pirates' ? 'Their captain\'s strongbox and a hold full of loot' : 'Pearls, wreck-gold and a gem from its gullet';
     return {
       band: true, update(dt) { t0 += dt; },
@@ -1831,6 +1843,17 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
           y += 56; if (tot) { const s1 = `+$${tot} in all`; c.font = `700 13px ${G.FONT_H}`; const tw = c.measureText(s1).width, x0 = Math.round(cx - (tw + 26) / 2); c.drawImage(G.icons.coin, x0, y, 20, 20); G.txt(c, s1, x0 + 26, y + 11, '#ffd23a', 13, 'left', true, true); y += 30; } // (coin and sum centred together)
           if (fishCard && !fishTook) { G.txt(c, 'The drowned recruit wants to join you:', cx, y, '#e0d8ea', G.bodyPx(), 'center'); const x = cx - 36; G.drawOffer(c, fishCard, x, y + 12, 72, 100, { time: t });
             G.hit(x, y + 12, 72, 100, { info: fishCard }); G.button(c, 'Take', x - 4, y + 120, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
+        } else if (!won && L.drowned) { // whom the turtle took: the card, sinking a little and going dark under the water line, with bubbles
+          const u = L.drowned, keep = (v.haul || []).length, k = clamp(t0 / 1.6, 0, 1), ez = k * k * (3 - 2 * k), ch = Math.min(132, G.H - y - (keep ? 26 : 8) - 50), cw = Math.round(ch * 0.72), fx = fishCard && !fishTook ? 64 : 0, x = Math.round(cx - fx - cw / 2), dy = Math.round(ez * ch * 0.1), wl = Math.round(y + 6 + ch * (1 - 0.72 * ez));
+          G.drawCard(c, u, x, y + 6 + dy, cw, ch, { time: t }); G.hit(x, y + 6, cw, ch, { info: u });
+          c.save(); // (the sea across the whole screen, risen over the card)
+          const wg = c.createLinearGradient(0, wl, 0, y + 30 + ch); wg.addColorStop(0, soul ? 'rgba(60,170,120,0.40)' : 'rgba(44,128,180,0.40)'); wg.addColorStop(1, soul ? 'rgba(6,30,24,0.86)' : 'rgba(6,24,44,0.86)');
+          for (let i = -80; i < G.W + 80; i += 4) { const wy = wl + Math.round(Math.sin(t * 1.7 + i * 0.045) * 2 + Math.sin(t * 2.6 - i * 0.11)); c.fillStyle = wg; c.fillRect(i, wy, 4, G.H * 2); c.fillStyle = soul ? '#9affd8' : '#a8e0ff'; c.fillRect(i, wy, 4, 1); }
+          for (let i = 0; i < 7; i++) { const f = (t * (0.32 + (i % 3) * 0.09) + i * 0.37) % 1, bx = x + ((i * 29) % cw), by = y + 8 + ch + dy - f * (y + 8 + ch + dy - wl); c.strokeStyle = `rgba(220,245,255,${(0.75 * (1 - f * 0.6)).toFixed(2)})`; c.lineWidth = 1; const r = 1.5 + (i % 3); c.strokeRect(Math.round(bx + Math.sin(t * 3 + i) * 2) + 0.5, Math.round(by) + 0.5, r, r); }
+          c.restore();
+          if (keep) G.txt(c, `You keep the day's catch (${v.haul.length} item${v.haul.length > 1 ? 's' : ''}).`, cx, y + ch + 24, '#e0d8ea', G.bodyPx(), 'center');
+          if (fx) { const x2 = cx + 30, yy = y + 6; G.drawOffer(c, fishCard, x2, yy, 72, 100, { time: t }); G.hit(x2, yy, 72, 100, { info: fishCard });
+            G.button(c, 'Take', x2 - 4, yy + 106, 80, 27, '#3d8b4a', () => { const r = G.Run.addCard(fishCard); if (!r.ok) { G.toast(r.msg, '#ff7a7a'); G.Sfx.play('deny'); return; } G.Sfx.play(r.merged ? 'tierup' : 'buy'); v.fishCardTaken = true; fishTook = true; RNr.save(); }, { size: 16 }); }
         } else if (!won) {
           G.panel(c, cx - 160, y, 320, 50, '#1a1220'); c.drawImage(G.icons.skull || G.icons.coin, cx - 150, y + 9, 32, 32);
           G.txt(c, L.lost ? `-$${L.lost}` : 'Nothing lost', cx - 108, y + 19, L.lost ? '#ff7a6a' : '#c8c0d0', 18, 'left', true, true); G.txt(c, L.lines[0] ? L.lines[0][0] : '', cx - 108, y + 37, '#cfc6d8', 9, 'left');

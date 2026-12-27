@@ -475,6 +475,6 @@
   G.DRAGON_BODY = { hp: [310, 505, 1000], atk: [37, 58, 97] };
   Object.assign(G.BREATH_POWER, { blue_dragon: [1.1, 1.15, 1.1], green_dragon: [1.1, 1.45, 1.35], black_dragon: [2, 1.9, 1.85], red_dragon: [1.35, 1.4, 0.9], white_dragon: [0.8, 0.8, 0.72] });
   for (const id of ['red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon']) if (G.UNITS[id]) G.dragonMelee(id, G.DRAGON_BODY);
-  // v0.9.142 (user, 26 Dec): the Orc Warlock flies and throws orbs now, and won far more for it (duels 63 -> 78 %, armies 52 -> 59): a little lighter, most of all at Tier 1
-  { const d = G.UNITS.warlock, m = [0.86, 0.9, 0.96]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); }
+  // v0.9.142 (user, 26 Dec): the Orc Warlock flies and throws orbs now, and won far more for it (duels 63 -> 78 %, armies 52 -> 59): a little lighter, most of all at Tier 1. (v0.9.143: he no longer flies off from a single foe, and got some of it back)
+  { const d = G.UNITS.warlock, m = [0.875, 0.915, 1]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); }
 })();

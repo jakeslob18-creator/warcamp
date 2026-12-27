@@ -139,7 +139,7 @@
         roll(g, F1, -T * 8 + 200, wl - 48, w, 0.75);
         // ---- herself: on her course, or the helm turning by itself ----
         const sx = Math.round(w * 0.29 + S0(T * 0.4) * 4 + turn * Math.max(18, (rx - 150 - w * 0.29 - 150) * 0.6)), ch = Math.sqrt(mood.chop), jolt = lured && ot > 2.3 && ot < 5 ? Math.exp(-(ot - 2.3) * 2.4) * C0((ot - 2.3) * 9) : 0, sy = wl + S0(T * 1.05) * 3 * ch + turn * 2 + Math.abs(jolt) * 2, pitch = S0(T * 1.05 - 1.1) * 0.02 * ch + S0(T * 0.67) * 0.006 - turn * 0.012 + jolt * 0.02;
-        R.wake(g, sx - 98, sy + 3, T, Math.min(230, sx), FO); const B = R.BOX, hull = R.hull('ours'); R.ride(g, R.ship('ours', T), B.x, B.y, sx, sy, pitch);
+        R.wake(g, sx - 98, sy + 3, T, Math.min(230, sx), FO); const hull = R.hull('ours'); R.layer(c, lc, g, w, h); R.afloat(c, 'ours', T, sx, sy, pitch, w, h);
         const eyes = lured ? 1 : out ? clamp(0.5 - ot, 0, 1) : clamp((T - 2.2) / 5, 0, 0.55); CREWX.forEach((x, i) => { if (hash(i * 7 + 2) > eyes) return; const X = Math.round(sx + x + 1), Y = Math.round(sy + hull.rail(x) - x * pitch - 7); g.fillStyle = 'rgba(138,240,220,0.35)'; g.fillRect(X - 1, Y - 1, 4, 3); g.fillStyle = fr(T * 0.5 + i * 0.37) < 0.08 ? '#3a8a80' : '#d8fff4'; g.fillRect(X, Y, 2, 1); }); // (their eyes)
         // those who fly over: up off the rock, a few beats, down on the rail
         for (const [i, X, Y] of flown) { const k = clamp((ot - 1.1 - i * 0.25) / 1.15, 0, 1), dx = i ? -6 : 60, tx = sx + dx, ty = sy + hull.rail(dx) - dx * pitch + 3, e = ease(k), x = mix(X, tx, e), y = mix(Y, ty, e) - S0(k * PI) * 34; put(g, k < 1 ? sung(TI[i], 'e', [3, 4, 5, 6, 5, 4][Math.floor(ot * 13 + i) % 6]) : (Math.floor((ot * 7 + i * 6) / VERSE.length) % 2 ? calm(TI[i], 'e', Math.floor(T * 6.6 + i * 9)) : sung(TI[i], 'e', VERSE[Math.floor(ot * 7 + i * 6) % VERSE.length])), x, y, -1); }
@@ -156,7 +156,7 @@
         if (soul && SEA.soulSea) SEA.soulSea(g, T + 3, 0, wl + 14, w, h, 57, 1);
         roll(g, F2, T * 11, h * 0.72, w, 0.7); roll(g, F2, -T * 6 + 300, h * 0.86, w, 0.8);
         if (lured && ot < 1.2) { g.fillStyle = `rgba(138,240,220,${(0.3 * S0(ot / 1.2 * PI)).toFixed(3)})`; g.fillRect(0, 0, w, h); }
-        R.more(['ours'], low() ? 2 : 4); c.save(); c.imageSmoothingEnabled = false; c.drawImage(lc, 0, 0, w, h, 0, 0, G.W, G.H); c.restore();
+        R.more(['ours'], low() ? 2 : 4); R.layer(c, lc, g, w, h);
         G.midBlock(c, () => this.body(c, t));
       },
       body(c, t) {

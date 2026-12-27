@@ -776,9 +776,9 @@ G.ShopArt = (() => {
   // a paper price tag on a string, hung in a slot's plate box (x, y, w x 24)
   // cardB: the bottom of the card above it; the pin hangs just under that card's frame (its tab and bottom gem), never on it
   function priceTag(c, x, y, w, price, ok, cardB) {
-    const cx = Math.round(x + w / 2), tw = Math.max(30, Math.min(44, w - 18)), tx = cx - Math.floor(tw / 2), ty = y + 5, th = 18;
+    const cx = Math.round(x + w / 2), tw = Math.max(30, Math.min(44, w - 18)), tx = cx - Math.floor(tw / 2), ty = y + 3, th = 18; // (a short string: the lower row's tags hang clear of the UNITS and SPELLS plates)
     const pinY = cardB == null || !G.frameBelow ? y - 3 : Math.min(y + 1, Math.max(y - 3, Math.ceil(cardB + G.frameBelow(w) + 1)));
-    R(c, cx - 1, pinY, 3, 2, '#7a7a86'); R(c, cx, pinY + 2, 1, y + 5 - pinY, '#d8c8a0');
+    R(c, cx - 1, pinY, 3, 2, '#7a7a86'); R(c, cx, pinY + 2, 1, Math.max(0, ty - pinY), '#d8c8a0');
     // the tag: its corners rounded the same way top and bottom (outline, then card, then a darker lip along the bottom)
     R(c, tx + 2, ty - 1, tw - 4, th + 2, '#3a2414'); R(c, tx - 1, ty + 2, tw + 2, th - 4, '#3a2414'); R(c, tx, ty + 1, tw, th - 2, '#3a2414');
     R(c, tx + 2, ty, tw - 4, th, '#ecdcae'); R(c, tx, ty + 2, tw, th - 4, '#ecdcae'); R(c, tx + 1, ty + 1, tw - 2, th - 2, '#ecdcae');
@@ -1038,7 +1038,9 @@ G.ShopScene = (opts = {}) => {
     const ch = Math.max(56, Math.min(Math.round(80 * (1 + EY / 270)), Math.floor((bottom - y1 - 70) / 2), Math.floor((IX1 - IX0 - 48) / n / 0.73))), cw = Math.round(ch * 0.73);
     let gap = Math.min(34, Math.max(10, (IX1 - IX0 - 12 - n * cw) / (n - 1))), x0 = IX0 + (IX1 - IX0 - (n * cw + (n - 1) * gap)) / 2;
     if (x0 < RX + 23) { gap = 10; x0 = Math.min(RX + 23, IX1 - 2 - (n * cw + (n - 1) * gap)); } // (a tight stall: the row moves over so the lantern hangs free beside the first card)
-    const y2 = y1 + ch + 40 + Math.round(Math.max(0, bottom - y1 - 70 - 2 * ch) / 2);
+    // the lower row: a tag's height (26) and the lift under the upper one, and its own tags always 3 px and more over the brass plates (UNITS, SPELLS) of the box below, whose tops are at bottom - 4.5 (user, 26 Dec: "Ensure that the
+    // price tags dont ever touch the spell x/x UI in the shop. On pc it seems to be touching"): where there is little to spare (a PC's 16:9) it is the row that moves up
+    const free = Math.max(0, bottom - y1 - 70 - 2 * ch), y2 = y1 + ch + Math.min(40 + Math.round(free / 2), 36 + free);
     return { DH, EY, RX, MW, MX, IX0, IX1, AWB, y1, y2, TS: y2 + ch, ch, cw, n, gap, x0, col: (i) => Math.round(x0 + i * (cw + gap)) };
   };
   const onSell = (card) => { if (G.scene !== me || peek) return; say('sell', { name: nameOf(card) }); }; // from the hand strip's Sell (ui.js)
@@ -1111,9 +1113,9 @@ G.ShopScene = (opts = {}) => {
       else { const rc = RN.rerollCost(shop), ry = 192 + EY - DH; G.button(c, `Reroll $${rc}`, 16, ry, 120, 32, '#3d8b4a', reroll, { disabled: s.money < rc, size: 13 }); if (s.money < rc) G.hit(16, ry, 120, 32, { click: () => deny('Not enough gold', 'broke') }); }
       G.button(c, elite ? 'Leave' : 'Next Round', 16, 231 + EY - DH, 120, 34, '#c0602a', () => { if (performance.now() - (G.soldAt || -1e9) > 400) next(); /* (a quick second tap on Sell, whose place this takes) */ }, { size: 13 }); // (its words as large as the Reroll button's above it) // (clear of the hand box's UNITS plate below)
       // ---- the stock: one card size; a paper price tag under each slot, the green Buy once it is picked ----
-      const small = cw < 74, plateY = (yy) => yy + ch + 4;
+      const small = cw < 74, plateY = (yy) => yy + ch + 4, lift2 = Math.max(3, Math.min(8, Math.round((L.y2 - L.y1 - ch - 26 - 4) / 1.9))); // (lift2: how far a thing of the lower row rises, pointed at and picked: never over the tags above it)
       const plate = (x, yy, price, on, buyFn, pickFn) => {
-        if (on) { const bw = cw + Math.max(0, Math.min(26, L.gap - 6)), bx = Math.round(x + cw / 2 - bw / 2), by = plateY(yy) - (yy === L.y2 ? 6 : 3); /* (wider than the card, into the gaps beside it, so its words can be large; close under the lifted thing, clear of the box of your cards below) */ G.button(c, `Buy $${price}`, bx, by, bw, 25, '#3d8b4a', buyFn, { disabled: s.money < price, size: small ? 16 : 18 }); if (s.money < price) G.hit(bx, by, bw, 25, { click: () => deny('Not enough gold', 'broke') }); }
+        if (on) { const bw = cw + Math.max(0, Math.min(26, L.gap - 6)), bx = Math.round(x + cw / 2 - bw / 2), by = plateY(yy) - (yy === L.y2 ? 5 : 3); /* (wider than the card, into the gaps beside it, so its words can be large; close under the lifted thing, clear of the box of your cards below) */ G.button(c, `Buy $${price}`, bx, by, bw, 25, '#3d8b4a', buyFn, { disabled: s.money < price, size: small ? 16 : 18 }); if (s.money < price) G.hit(bx, by, bw, 25, { click: () => deny('Not enough gold', 'broke') }); }
         else { ART.priceTag(c, x, plateY(yy), cw, price, s.money >= price, yy + ch); G.hit(x, plateY(yy), cw, 24, { click: pickFn }); }
       };
       // a label laid over an item tile's top: inside its frame's opening, narrowed (and its type shrunk) to fit, never over the border
@@ -1125,8 +1127,8 @@ G.ShopScene = (opts = {}) => {
       const toggle = (on, pk) => () => { if (on) { pick = null; G.Sfx.play('cardSelect'); } else pk(); };
       // everything on the table is picked up just like the cards are: the same lift, tilt toward the pointer, shadow, sounds and white
       // edge when chosen (js/ui.js G.liftFx)
-      const lay = (key, x, on, paint) => G.liftFx(c, key, x, y2, cw, ch, { sel: on, liftPx: 8 }, null, (c2, X, Y) => { if (on) { c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeRect(X + 1, Y + 1, cw - 2, ch - 2); } paint(c2, X, Y); });
-      const packUp = (p, x, on, o) => G.liftFx(c, p, x, y2, cw, ch, { sel: on, liftPx: 8 }, G.packPath(cw, ch), (c2, X, Y) => { G.drawPack(c, p.kind, X, Y, cw, ch, t, Object.assign({ sel: on }, o));
+      const lay = (key, x, on, paint) => G.liftFx(c, key, x, y2, cw, ch, { sel: on, liftPx: lift2 }, null, (c2, X, Y) => { if (on) { c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round'; c.strokeRect(X + 1, Y + 1, cw - 2, ch - 2); } paint(c2, X, Y); });
+      const packUp = (p, x, on, o) => G.liftFx(c, p, x, y2, cw, ch, { sel: on, liftPx: lift2 }, G.packPath(cw, ch), (c2, X, Y) => { G.drawPack(c, p.kind, X, Y, cw, ch, t, Object.assign({ sel: on }, o));
         if (o.jumbo) { c.save(); c.translate(X + cw / 2, Y + Math.max(3, Math.round(ch * 0.045))); c.fillStyle = '#140c10'; c.fillRect(-21, -6, 42, 12); c.fillStyle = o.elite ? '#c070ff' : '#ffc531'; c.fillRect(-20, -5, 40, 10); G.txt(c, 'JUMBO', 0, 0.5, o.elite ? '#2a0a3a' : '#3a1a00', 8, 'center', false, true); c.restore(); } });
       // the shelf: the cards (elite: its 3-4 elite cards, centred)
       const cards = sh().slots.filter((o) => o.card), items = sh().slots.filter((o) => o.item);
@@ -1146,7 +1148,7 @@ G.ShopScene = (opts = {}) => {
         plate(x, y, sl.price, on, () => { pick = null; buyCard(sl); }, pk);
       });
       // the table: relic + booster packs (elite: its two items and a note about them)
-      const y2 = L.y2, col = L.col, plq = y2 - (L.y1 + ch + 31) >= 12;
+      const y2 = L.y2, col = L.col, plq = y2 - (L.y1 + ch + 29) >= 12;
       if (elite) {
         if (plq) ART.plaque(c, (col(0) + col(Math.max(0, items.length - 1)) + cw) / 2, y2 - 13, 'RARE GOODS');
         items.forEach((sl, i) => {

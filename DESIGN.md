@@ -1261,6 +1261,14 @@ The Shambling Mound heals half as much as a boss; the 2-1 bosses are closer toge
 ## v0.9.142
 Five dragons with one body, winning about 60 %; the Orc Warlock flies and throws purple orbs; the Balor's hellfire instead of lightning; Snik's pocket watch; Loaded Dice in the arm wrestle; card odds and the price of mythics
 
+## v0.9.143
+- Crossings: the ships (js/sea.js ART.afloat, layer; js/sirens.js) are no longer pitched by shifting pixel columns (their seams ran through the hull like a wave): each is drawn large, turned as one piece and laid between two layers of the sea.
+- Losing to the dragon turtle: a random unit is dragged under and gone (SEA.loot L.drowned; RN.canTake: never the only fighter); its card sinks on the loot screen.
+- Shop: the lower row and all price tags hang higher (layout y2, priceTag), always 3 px and more over the UNITS / SPELLS plates; things of the lower row rise less when picked, so they don't cover the tags above.
+- Spells: all damage x 0.9 (G.SPELL_DMG in js/spells.js); healing, buffs, stuns and summons unchanged.
+- Orc Warlock: never flies off from a single foe; only a mob of two and more on him when he is hurt sends him up, and he stays just over their heads. tierMul .86/.9/.96 -> .875/.915/1.
+- Shapeshifters: their class bonus gives 12 / 20 / 25 % health and 12 / 18 / 24 % damage in the new shape (was 25 / 40 / 50 % health).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

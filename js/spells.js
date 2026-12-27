@@ -13,9 +13,12 @@
   // An echo (the Echo Crystal's second cast, G.castEcho) does half of all a spell does: damage, healing, what it adds or takes away, its stuns.
   // Its reach and how long it lasts stay. A summoning answers with a creature one rarity lower instead (a common one as ever). T.e: 1, or 0.5
   let ECHO = 1; G.castEcho = (fn) => { ECHO = 0.5; try { return fn(); } finally { ECHO = 1; } };
+  // What every spell's damage is multiplied by, whatever its rarity, tier or kind (user, 26 Dec: "Lets nerf the damage of spells across the board by about 10 %"): T.p of the damage spells and of those marked hurts, and T.v where
+  // that is damage too (hurtsV: poison a second, Blight's share of health). Healing, buffs, stuns, armour taken away and what a spell summons stay. The powers in the lists below are the numbers before it
+  G.SPELL_DMG = 0.9;
   G.spellTier = (sp, tier) => {
-    const t = clamp(tier || 1, 1, 3), e = ECHO;
-    return { t, e, p: (sp.power || 0) * (sp.pm || PM)[t - 1] * e, r: sp.radius >= 200 ? sp.radius : (sp.radius || 0) * (sp.rm || RM)[t - 1], d: (sp.dur || 0) * (sp.dm || DM)[t - 1], n: sp.n ? sp.n[t - 1] : 0, v: sp.vals ? (sp.left ? 1 - (1 - sp.vals[t - 1]) * e : sp.vals[t - 1] * e) : 0 }; // (left: its value is what is left of a foe's speed)
+    const t = clamp(tier || 1, 1, 3), e = ECHO, D = G.SPELL_DMG, dp = sp.kind === 'dmg' || sp.hurts ? D : 1, dv = sp.hurtsV ? D : 1;
+    return { t, e, p: (sp.power || 0) * (sp.pm || PM)[t - 1] * e * dp, r: sp.radius >= 200 ? sp.radius : (sp.radius || 0) * (sp.rm || RM)[t - 1], d: (sp.dur || 0) * (sp.dm || DM)[t - 1], n: sp.n ? sp.n[t - 1] : 0, v: sp.vals ? (sp.left ? 1 - (1 - sp.vals[t - 1]) * e : sp.vals[t - 1] * e * dv) : 0 }; // (left: its value is what is left of a foe's speed)
   };
   G.spellLabel = (sp, tier) => (sp.lbl ? sp.lbl(G.spellTier(sp, tier)) : `DMG ${R0(G.spellTier(sp, tier).p)}`);
   G.spellText = (sp, tier) => (sp.txt ? sp.txt(G.spellTier(sp, tier)) : sp.desc);
@@ -151,7 +154,7 @@
         for (let k = 0; k <= T.n && cur; k++) { hit.add(cur); arc(from.x, from.y - (k ? (from.spr ? from.spr.h * 0.5 : 0) : 0), cur.x, cur.y - cur.spr.h * 0.5, '#9ab0ff'); api.damage(null, cur, dmg, { type: 'lightning' });
           from = cur; dmg *= 0.85; cur = foes.filter((v) => v.alive && !hit.has(v) && Math.hypot(v.x - from.x, v.y - from.y) < 70).sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]; }
         look('chain_lightning', api, x, y, T, { hits: [...hit] }); api.S.play('zap'); } },
-    poison_cloud: { name: 'Poison Cloud', rarity: 'uncommon', kind: 'debuff', element: 'poison', radius: 34, power: 6, dur: 5, bg: '#4a8a2a', col: '#b8ff8a', card: () => 'POISON', lbl: (T) => `POISON ${R0(T.p)}/s`,
+    poison_cloud: { name: 'Poison Cloud', rarity: 'uncommon', kind: 'debuff', hurts: 1, element: 'poison', radius: 34, power: 6, dur: 5, bg: '#4a8a2a', col: '#b8ff8a', card: () => 'POISON', lbl: (T) => `POISON ${R0(T.p)}/s`,
       txt: (T) => `A choking cloud hangs over the spot for ${T.d.toFixed(1).replace('.0', '')}s, poisoning enemies inside (${R0(T.p)} damage per second, and poisoned foes hit up to 30% weaker).`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t); let left = T.d, acc = 0;
         look('poison_cloud', api, x, y, T);
@@ -185,9 +188,9 @@
       card: () => 'ATTACK', // the card keeps it short; the description gives the armor, the reach (all allies) and the 7s
       txt: (T) => `A rousing hymn: all allies +${R0(T.v * 100)}% attack and +${R0(T.v * 40)} armor for 7s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = team(api, 0); look('battle_hymn', api, x, y, T, us); for (const u of us) { u.buffs.push({ k: 'atk', v: 1 + T.v, t: 7, sp: 1 }, { k: 'armor', v: R0(T.v * 40), t: 7 }); api.FX.sparkle(u.x, u.y - u.spr.h * 0.7, '#ffd23a', 3); } api.S.play('horn'); } },
-    holy_nova: { name: 'Dawnburst', rarity: 'rare', kind: 'heal', radius: 45, power: 30, bg: '#c8a030', col: '#fff0a0', lbl: (T) => `±${R0(T.p)}`, card: (T) => `NOVA ${R0(T.p)}`,
-      txt: (T) => `A burst of holy light: allies inside heal ${R0(T.p)} + 10% of their health, enemies inside take ${R0(T.p)} radiant damage.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = api.units.filter((u) => u.alive && !u.gone && near(u, x, y, T.r)); look('holy_nova', api, x, y, T, us); for (const u of us) { if (!u.alive || u.gone) continue; if (u.team === 0) api.heal(u, T.p + u.maxhp * 0.1 * T.e); else api.damage(null, u, T.p, { type: 'radiant' }); }
+    holy_nova: { name: 'Dawnburst', rarity: 'rare', kind: 'heal', radius: 45, power: 30, bg: '#c8a030', col: '#fff0a0', lbl: (T) => `+${R0(T.p)} / -${R0(T.p * G.SPELL_DMG)}`, card: (T) => `NOVA ${R0(T.p)}`,
+      txt: (T) => `A burst of holy light: allies inside heal ${R0(T.p)} + 10% of their health, enemies inside take ${R0(T.p * G.SPELL_DMG)} radiant damage.`,
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), us = api.units.filter((u) => u.alive && !u.gone && near(u, x, y, T.r)); look('holy_nova', api, x, y, T, us); for (const u of us) { if (!u.alive || u.gone) continue; if (u.team === 0) api.heal(u, T.p + u.maxhp * 0.1 * T.e); else api.damage(null, u, T.p * G.SPELL_DMG, { type: 'radiant' }); }
         api.S.play('heal'); } },
 
     // --- epic ---

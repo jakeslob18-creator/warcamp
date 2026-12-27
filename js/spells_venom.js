@@ -24,7 +24,7 @@
 
   const S = {
     // ==================================================================== POISON
-    venom_spit: { name: 'Venom Spit', rarity: 'common', element: 'poison', kind: 'dmg', radius: 35, power: 18, pm: [1, 1.6, 2.6], n: [3, 4, 5], vals: [4, 6.2, 8.5], bg: '#3a7a2e', col: '#b8ff8a', lbl: (T) => `DMG ${R0(T.p)} ×${T.n}`, card: (T) => `DMG ${R0(T.p)}`,
+    venom_spit: { name: 'Venom Spit', rarity: 'common', element: 'poison', kind: 'dmg', radius: 35, power: 18, pm: [1, 1.6, 2.6], n: [3, 4, 5], vals: [4, 6.2, 8.5], hurtsV: 1, bg: '#3a7a2e', col: '#b8ff8a', lbl: (T) => `DMG ${R0(T.p)} ×${T.n}`, card: (T) => `DMG ${R0(T.p)}`,
       txt: (T) => `A viper spits at up to ${T.n} enemies in the circle: ${R0(T.p)} damage each and strong poison for 5s (${n1(T.v)} damage per second, 20% weaker blows).`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time, vs = foes(api).filter((v) => !(v.invis > 0) && near(v, x, y, T.r)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, T.n);
         const from = { x: Math.max(16, x - 52), y: y + 4 }, L = []; for (let i = 0; i < T.n; i++) { const u = vs[i] || null, a = rnd() * 7, d = vs.length || !i ? 8 + rnd() * T.r * 0.7 : T.r * 0.6; L.push({ u, i, x: u ? u.x : x + Math.cos(a) * (i ? d : 0), y: u ? u.y : y + Math.sin(a) * (i ? d : 0) * 0.6, z: u ? (u.alt || 0) + u.spr.h * 0.5 : 0, at: 0.36 + i * 0.09, fly: 0.24 }); }
@@ -32,7 +32,7 @@
         tick(api, () => { const a = api.B.time - t0; let open = false; for (const q of L) { if (q.done) continue; if (q.u && q.u.alive && !q.u.gone) { q.x = q.u.x; q.y = q.u.y; q.z = (q.u.alt || 0) + q.u.spr.h * 0.5; } if (a < q.at + q.fly) { open = true; continue; } q.done = true;
             const v = q.u && q.u.alive && !q.u.gone ? q.u : foes(api).filter((w) => !got.has(w) && near(w, q.x, q.y, 9))[0]; if (v) { got.add(v); hit(api, v, T.p, 'poison'); if (v.alive) api.status(v, 'poison', 5, T.v, null); } api.S.play('splat'); } return open; }); } },
 
-    serpents_nest: { name: "Serpents' Nest", rarity: 'rare', element: 'poison', kind: 'dmg', radius: 44, power: 7.5, n: [4, 5, 6], vals: [2, 3.2, 4.4], bg: '#2e6a3a', col: '#a8f080', reach: 23, lbl: (T) => `DMG ${R0(T.p)} ×${T.n}`, card: () => 'SNAKES',
+    serpents_nest: { name: "Serpents' Nest", rarity: 'rare', element: 'poison', kind: 'dmg', radius: 44, power: 7.5, n: [4, 5, 6], vals: [2, 3.2, 4.4], hurtsV: 1, bg: '#2e6a3a', col: '#a8f080', reach: 23, lbl: (T) => `DMG ${R0(T.p)} ×${T.n}`, card: () => 'SNAKES',
       txt: (T) => `${T.n} snakes rise out of the ground for 6s. Each bites an enemy near it about every 1.3s: ${R0(T.p)} damage and poison (${n1(T.v)} per second a dose).${T.t === 3 ? ' The great one in the middle bites half again as hard.' : ''}`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time, W = api.T.W || 640, L = [], turn = rnd() * 7;
         for (let i = 0; i < T.n; i++) { const king = T.t === 3 && !i, a = turn + (i / (T.n - (T.t === 3 ? 1 : 0))) * Math.PI * 2, d = king ? 0 : T.r * 0.75; L.push({ i, king, x: clamp(x + Math.cos(a) * d, 8, W - 8), y: y + Math.sin(a) * d * 0.7, t0: 0.08 + i * 0.07, cd: 0.5 + i * 0.16, face: Math.cos(a) < 0 ? -1 : 1, st: -9, hx: 0, hy: 0, u: null }); }
@@ -43,7 +43,7 @@
             if (v && s.cd <= 0) { s.cd = 1.25 + rnd() * 0.2; s.st = a; s.u = v; s.bit = false; s.hx = v.x - s.x; s.hy = v.y - s.y - Math.min(v.spr.h * 0.45, 20); if (rnd() < 0.5) api.S.play('thwip'); } }
           return true; }); } },
 
-    plague_swarm: { name: 'Plague Swarm', rarity: 'epic', element: 'poison', kind: 'dmg', radius: 20, power: 13, pm: [1, 1.6, 2.5], rm: [1, 1.2, 1.4], vals: [1.6, 2.7, 4], bg: '#4a5a2a', col: '#d0f070', lbl: (T) => `DMG ${R0(T.p)}/s`,
+    plague_swarm: { name: 'Plague Swarm', rarity: 'epic', element: 'poison', kind: 'dmg', radius: 20, power: 13, pm: [1, 1.6, 2.5], rm: [1, 1.2, 1.4], vals: [1.6, 2.7, 4], hurtsV: 1, bg: '#4a5a2a', col: '#d0f070', lbl: (T) => `DMG ${R0(T.p)}/s`,
       txt: (T) => `A swarm of flies hunts for 7s: it covers an enemy and all close to it, ${R0(T.p)} damage per second and poison (${n1(T.v)} per second a dose), and flies on to the next as soon as that one dies.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time, W = { x, y, u: null, on: 0, hist: [], dead: [], END: 7 }; let last = t0, acc = 0, wait = 0.35;
         look('plague_swarm', api, x, y, T, W, sp); api.S.play('puff');
@@ -54,9 +54,9 @@
           acc += dt; if (acc >= 0.25) { acc -= 0.25; for (const v of vs) if (v.alive && near(v, W.x, W.y, T.r)) { hit(api, v, T.p * 0.25, 'poison'); if (v.alive) api.status(v, 'poison', 2, T.v, null); } }
           return true; }); } },
 
-    blight: { name: 'Blight', rarity: 'legendary', element: 'poison', kind: 'dmg', radius: 80, vals: [0.3, 0.45, 0.62], pow: [4, 6.4, 9.6], slow: [0.25, 0.3, 0.35], bg: '#5a4470', col: '#c8e890', lbl: (T) => `-${R0(T.v * 100)}% HEALTH`, card: (T) => `-${R0(T.v * 100)}% HP`,
+    blight: { name: 'Blight', rarity: 'legendary', element: 'poison', kind: 'dmg', radius: 80, vals: [0.3, 0.45, 0.62], hurtsV: 1, pow: [4, 6.4, 9.6], slow: [0.25, 0.3, 0.35], bg: '#5a4470', col: '#c8e890', lbl: (T) => `-${R0(T.v * 100)}% HEALTH`, card: (T) => `-${R0(T.v * 100)}% HP`,
       txt: (T) => `A blighted tree drains the life around it: for 6s enemies in the circle lose ${n1(T.v * 100 / 6)}% of their health per second, ${R0(T.v * 100)}% in all (large ones and bosses half of it), move and strike ${R0(G.SPELLS.blight.slow[T.t - 1] * T.e * 100)}% slower and are poisoned (up to 30% weaker blows). Whoever dies there leaves a poison cloud.`,
-      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time, pw = sp.pow[T.t - 1] * T.e, S = { in: [], clouds: [] }; let n = 0, was = []; const START = 0.6;
+      cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time, pw = sp.pow[T.t - 1] * T.e * G.SPELL_DMG, S = { in: [], clouds: [] }; let n = 0, was = []; const START = 0.6;
         look('blight', api, x, y, T, S, sp); api.S.play('creak'); api.S.play('roar');
         const cloud = (cx, cy) => { if (S.clouds.length > 19) return; const c0 = api.B.time; let k = 0; S.clouds.push({ x: cx, y: cy, t: c0 }); look('blight_cloud', api, cx, cy, T); tick(api, () => { const a = api.B.time - c0; if (a >= k * 0.5) { k++; for (const v of foes(api)) if (near(v, cx, cy, 18)) api.status(v, 'poison', 1.5, pw, null); } return a < 3; }); };
         tick(api, () => { const a = api.B.time - t0 - START; if (a < 0) return true; for (const u of was) if (!u.alive && !u._blt) { u._blt = 1; cloud(u.x, u.y); }
