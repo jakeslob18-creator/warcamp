@@ -12,7 +12,7 @@
     kneebone:   { race: 'Giants', name: "Mountain's Knucklebone", desc: "Giants' melee blows shake the ground: enemies beside the target take 35% of the damage." },
     alphafang:  { race: 'Beasts', name: "Alpha's Fang", desc: 'Each kill by a Beast gives all your Beasts +5% damage for the rest of the battle (up to +50%).' },
     blackcandle:{ race: 'Undead', name: 'Black Candle', desc: 'The first 4 enemies your Undead slay in a battle rise and fight for you.' },
-    contract:   { race: 'Demons', name: 'Infernal Contract', desc: 'Demons +20% damage, and whatever they hit catches fire. Enemies that die burning burst into flames and set those beside them alight.' },
+    contract:   { race: 'Demons', name: 'Infernal Contract', desc: 'Demons +20% damage. A life for a life: whoever slays one of your Demons pays for it on the spot, with 40% of that Demon\'s full health taken out of their own.' },
     brokenhalo: { race: 'Angels', name: 'Broken Halo', desc: 'Angels +20% health. When an Angel falls, its light heals all your units for 25% of their health.' },
     whisperjar: { race: 'Aberrations', name: 'Jar of Whispers', desc: "Aberrations' hits have a 15% chance to stun for 0.8s, and their abilities are 20% stronger." },
     evercog:    { race: 'Constructs', name: 'Ever-Turning Cog', desc: 'Constructs mend themselves: 1% of their health every second.' },
@@ -27,6 +27,7 @@
 
   // ---------- in battle ----------
   // the other battle relics are here too: G.SR.start when the horn sounds
+  G.PACT = { share: 0.4, most: 0.6, boss: 0.15 }; // the Infernal Contract: how much of the fallen Demon's full health its killer loses; at most this much of its own (a boss: far less)
   const KILLS = 10, melee = (u) => !u.def.ranged || u.def.hybrid;
   G.SR = {
     unit(u, R) { // (your units only)
@@ -36,7 +37,7 @@
       if (has('moonring')) { u.aspdMul *= 1.2; if (u.def.ranged) u.range *= 1.25; }
       if (has('dragoneye')) { u.atk *= 1.15; u.mana = Math.max(u.mana, u.manaMax * 0.5); }
       if (has('brokenhalo')) { u.maxhp *= 1.2; u.hp = u.maxhp; }
-      if (has('contract')) { u.atk *= 1.2; u.burnHit = Math.max(u.burnHit || 0, 2.5); } // (user, 26 Dec: weaker than the others. It was only the bursting, which three Demons' own bonus nearly has)
+      if (has('contract')) { u.atk *= 1.2; u.sr = 'pact'; } // (user, 26 Dec: "Infernal contract is the same as the trait buff, so give it uniqueness but keep the 20% dmg": no more fires, those are the Demons' own bonus; now somebody pays for every Demon that falls)
       if (has('whisperjar')) u.ap *= 1.2;
       if (has('evercog')) u.regen = Math.max(u.regen, 0) + 0.01;
       if (R.has('chalice')) u.ls += 0.07;
@@ -69,6 +70,10 @@
       const B = api.B, E = B.srE || (B.srE = { pack: 0, candle: 4 });
       if (t.team === 0) {
         if (t.sr === 'fuse') { t.sr = null; api.explode(t.x, t.y, 24, t.atk * 2.5, t, { knock: 40 }); }
+        else if (t.sr === 'pact') { t.sr = null; if (src && src.alive && !src.gone && src.team === 1) { // the forfeit: a red thread from the fallen to whoever did it
+          const x0 = t.x, y0 = t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.5, x1 = src.x, y1 = src.y - (src.alt || 0) - (src.z || 0) - src.spr.h * 0.5, due = Math.min(t.maxhp * G.PACT.share, src.maxhp * (src.card && src.card.boss ? G.PACT.boss : G.PACT.most));
+          api.FX.beam(x0, y0, x1, y1, '#ff4a1c', 2.5); api.FX.sparkle(x1, y1, '#ff8a2a', 7); api.FX.ring(src.x, src.y, src.rad + 9, '#ff4a1c'); if (due > src.maxhp * 0.08 && !(B._pactT > B.time)) { B._pactT = B.time + 0.35; api.FX.text(x1, y1 - src.spr.h * 0.5 - 12, 'PAID IN BLOOD', '#ff7a4a', 1.1); api.S.play('sizzle', { vol: 0.6 }); }
+          api.damage(null, src, due, { pierce: true, sr: true, noStatus: true, knock: 0 }); } }
         else if (t.sr === 'halo') { t.sr = null; api.FX.ring(t.x, t.y, 60, '#ffe9a0'); for (const v of B.units) if (v.alive && v.team === 0 && !v.gone) { api.heal(v, v.maxhp * 0.25); api.FX.sparkle(v.x, v.y - v.spr.h * 0.6, '#ffe9a0', 6); } }
         else if (t.sr === 'acorn' && !t.sprout && G.UNITS.sproutlings) { const x = t.x, y = t.y; t.sr = null; later(api, 0.7, () => { const u = api.summon(t, 'sproutlings', Math.max(1, t.tier || 1), x, y); if (u) { u.sprout = true; u.sr = null; api.FX.dust(x, y, 6); if (api.S) api.S.play('leaves'); } }); }
         return; }
@@ -76,9 +81,6 @@
         if (src.sr === 'pack' && E.pack < KILLS) { E.pack++; for (const v of B.units) if (v.alive && v.team === 0 && v.def.race === 'Beasts') { const k = 1 + 0.05 * (E.pack - 1); v.atk *= (k + 0.05) / k; if (E.pack % 2) api.FX.text(v.x, v.y - v.alt - v.spr.h - 8, 'PACK!', '#ffb060', 0.8); } }
         if (src.sr === 'candle' && E.candle > 0 && !t.eaten && !t.summoned && !['Constructs', 'Undead', 'Angels', 'Plants'].includes(t.def.race) && !t.def.hidden && (!t.def.enemyOnly || t.def.race === 'Humans') && !t.big) { E.candle--; B.rises.push({ t: 1.2, x: t.x, y: t.y, id: t.def.id, tier: t.tier, team: 0, uid: (src.card && src.card.uid) || 'z', u: t, by: 'candle' }); api.FX.text(t.x, t.y - t.spr.h - 8, 'RISE', '#8affb0', 1); }
       }
-      if (R.has('contract') && (t.burn > 0) && B.units.some((v) => v.alive && v.team === 0 && !v.gone && v.def.race === 'Demons')) {
-        const by = src && src.team === 0 ? src : B.units.find((v) => v.alive && v.team === 0 && v.def.race === 'Demons'), x = t.x, y = t.y, dmg = Math.min(90, t.maxhp * 0.12);
-        if (!(B._srBoom > 5)) { B._srBoom = (B._srBoom || 0) + 1; api.FX.explosion(x, y, 14); for (const v of B.units) if (v.alive && v.team === 1 && !v.gone && Math.hypot(v.x - x, v.y - y) < 26 + v.rad) { api.damage(by, v, dmg, { fire: true, sr: true }); api.status(v, 'burn', 2, 0, by); } B._srBoom--; } }
     },
   };
   const later = (api, dt, fn) => { const B = api.B, at = B.time + dt; (B.tickers || (B.tickers = [])).push(() => { if (B.time < at) return true; fn(); return false; }); };

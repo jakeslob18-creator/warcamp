@@ -1085,7 +1085,9 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
         for (let i = 0, n = st >= 5 ? 2 : 1; i < n; i++) add('merfolk_tidecaller', crewT, 540 + rnd() * 20, 120 + i * 50);
       } else if (SEA.armies && SEA.armies[kind]) { SEA.armies[kind](add, st, crewT, rnd); // (the sirens: js/sirens.js)
       } else if (kind === 'turtle') {
-        add('dragon_turtle', worldOf(st), 520, 150, { boss: true });
+        // before the mast, on the very planks it came down on when it was hauled aboard (landX, landY in G.FishingScene), as far as those are on its own side of the deck
+        // (user, 26 Dec: "Ensure dragon turtle starts in front of that wooden pillar in combat, looking like it does when it is first fished out of the water")
+        const W = Math.max(640, Math.ceil(G.W || 640)), mast = masts(W)[1], v = RN().s.voyage; add('dragon_turtle', worldOf(st), clamp((v && v.turtleX) || mast + 10, mast - 6, W * 0.79) - (W - 640), layout(W, 272).MID + 30, { boss: true });
       }
       return scale(out, kind);
     },
@@ -1692,6 +1694,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
     const drawFloat = (c, x, y, dip, free, time) => { x = Math.round(x); y = Math.round(y); const wet = free ? 0 : 2, top = y - (FLT.length - wet) + Math.round(dip || 0); if (!free) { c.fillStyle = 'rgba(6,26,40,0.42)'; c.fillRect(x - 3, y, 7, 2); c.fillRect(x - 2, y + 2, 5, 1); }
       FLT.forEach((row, j) => { if (!free && top + j >= y) return; for (let i = 0; i < 7; i++) if (FC[row[i]]) { c.fillStyle = FC[row[i]]; c.fillRect(x - 3 + i, top + j, 1, 1); } });
       if (!free) { const w = Math.round(Math.sin(time * 2.4 + x)); c.fillStyle = FF[0]; c.fillRect(x - 5 - (w > 0 ? 1 : 0), y, 3, 1); c.fillRect(x + 3 + (w < 0 ? 1 : 0), y, 3, 1); c.fillStyle = FF[1]; c.fillRect(x - 3, y + 1, 7, 1); } return [x, Math.min(y, top)]; };
+    const HANG = 15; // how far under the tip of a rod its float hangs while its line is in
     let st0 = 0, cast = null, msg = null, done = v.casts >= 3 || v.turtleCaught, last = null;
     const parts = [];
     const begin = () => { if (cast || done || G.overlay) return; const a = anglers[v.casts % anglers.length], res = rollCatch(RNr.rnd, st, !v.turtleCaught);
@@ -1699,7 +1702,7 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       cast = { a, res, t: 0, phase: 'cast', bx: sp[0], by: sp[1], wait: 1.2 + R() * 1.6 }; G.Sfx.play('swish'); };
     const land = () => { // the catch comes aboard: pay it out now (recorded on the voyage, so a reload can't pay twice)
       const r = cast.res; v.casts++;
-      if (r.id === 'turtle') { v.turtleCaught = true; v.step = 'turtle'; RNr.save(); return; }
+      if (r.id === 'turtle') { v.turtleCaught = true; v.turtleX = Math.round(landX(cast)); v.step = 'turtle'; RNr.save(); return; }
       if (r.gold) s.money += r.gold; if (r.gem) s.gems.push(r.gem);
       v.haul.push({ id: r.id, name: r.name, gold: r.gold || 0, gem: r.gem || null, card: r.card || null, note: r.id === 'bottle' ? (r.note = nextNote()) : undefined }); RNr.save();
       G.Sfx.play(r.id === 'boots' || r.id === 'kelp' ? 'thud' : r.id === 'gem' ? 'gem' : r.gold ? 'coin' : 'pickup'); last = { r, t: 0 }; if (r.note) readNote(r.note);
@@ -1745,12 +1748,13 @@ const p = Q.wet > 0.5 ? vn(x / 44, y / 7, s0 + 811) + ed * 0.05 : 0; if (p > 0.8
       draw(c, time) {
         const z = cam(), oy = 0; c.fillStyle = '#0a1a24'; c.fillRect(0, 0, G.W, G.H);
         c.save(); c.scale(z, z); { const q = quake(cast); c.translate(q[0], oy + q[1]); }
+        open(); // (where a float can lie is worked out as the screen opens, not in the middle of a cast)
         T.drawGround(c, time);
         const list = T.drawables(time); const TB = cast && cast.res.id === 'turtle' && /^(bite|reel|turtle)$/.test(cast.phase) && beast(cast, time); if (TB && TB.y >= 0) list.push(TB);
-        for (const a of anglers) list.push({ y: a.y, draw: (cc) => { // each angler leans on the rail, rod up, line in the water
+        for (const a of anglers) list.push({ y: a.y, draw: (cc) => { // each angler leans on the rail, rod up; the one that casts has its line in the water
           const [tx, ty] = rodTip(a), C = cast && cast.a === a ? cast : null; cc.save(); cc.translate(a.x + rockOf(a), a.y + bobOf(a)); a.g.time = time || 0.001; drawAngler(cc, a.g, a.q); cc.restore();
-          const hm = home(a); let bx = hm[0], by = hm[1] + Math.sin(time * 2 + a.x) * 0.7, dip = 0, free = false; if (C) { if (C.phase === 'cast') { const k = Math.min(1, C.t / 0.6), q = clamp((k - 0.5) * 2, 0, 1); bx = mix(tx, C.bx, q); by = mix(ty + 9, C.by, q) - Math.sin(q * PI) * 16; free = q < 1; } else if (C.phase === 'reel' || C.phase === 'turtle') { bx = tx; by = ty; } else { bx = C.bx; by = C.by + (C.phase === 'bite' ? 0 : Math.sin(time * 3) * 0.7); dip = C.phase === 'bite' ? 3 + Math.sin(C.t * 26) * 3 : 0; } }
-          const reel = C && C.phase === 'reel'; if (!C || C.phase !== 'turtle') { const end = reel ? [bx, by] : drawFloat(cc, bx, by, dip, free, time), pull = C && (C.phase === 'bite' || free); cc.strokeStyle = 'rgba(244,246,250,0.85)'; cc.lineWidth = 0.7; cc.beginPath(); cc.moveTo(tx, ty); cc.quadraticCurveTo((tx + end[0]) / 2, pull ? (ty + end[1]) / 2 : Math.min(Math.max(ty, end[1]) + 5, L.RT - 1 > ty ? L.RT - 1 : ty + 3), end[0] + 0.5, end[1]); cc.stroke(); }
+          let bx = tx + Math.sin(time * 1.7 + a.x) * 0.8, by = ty + HANG, dip = 0, free = !C; /* (nobody fishes till a line is cast: the float hangs off the end of the rod. User, 26 Dec) */ if (C) { if (C.phase === 'cast') { const k = Math.min(1, C.t / 0.6), q = clamp((k - 0.5) * 2, 0, 1); bx = mix(tx, C.bx, q); by = mix(ty + HANG, C.by, q) - Math.sin(q * PI) * 16; free = q < 1; } else if (C.phase === 'reel' || C.phase === 'turtle') { bx = tx; by = ty; } else { bx = C.bx; by = C.by + (C.phase === 'bite' ? 0 : Math.sin(time * 3) * 0.7); dip = C.phase === 'bite' ? 3 + Math.sin(C.t * 26) * 3 : 0; } }
+          const reel = C && C.phase === 'reel'; if (!C || C.phase !== 'turtle') { const end = reel ? [bx, by] : drawFloat(cc, bx, by, dip, free, time), pull = free || C.phase === 'bite'; cc.strokeStyle = 'rgba(244,246,250,0.85)'; cc.lineWidth = 0.7; cc.beginPath(); cc.moveTo(tx, ty); cc.quadraticCurveTo((tx + end[0]) / 2, pull ? (ty + end[1]) / 2 : Math.min(Math.max(ty, end[1]) + 5, L.RT - 1 > ty ? L.RT - 1 : ty + 3), end[0] + 0.5, end[1]); cc.stroke(); }
           if (C && C.phase === 'bite') { for (let k = 0; k < 2; k++) { const rr = ((C.t * 1.5 + k * 0.5) % 1) * 9; cc.strokeStyle = T.soul ? `rgba(170,255,215,${1 - rr / 9})` : `rgba(255,255,255,${1 - rr / 9})`; cc.lineWidth = 1; cc.beginPath(); cc.ellipse(C.bx, C.by + 1, rr + 3, (rr + 3) * 0.4, 0, 0, 7); cc.stroke(); } }
         } });
         list.sort((a, b) => a.y - b.y).forEach((o) => o.draw(c));

@@ -461,4 +461,8 @@
   if (G.UNITS.solar) { G.UNITS.solar.hp = Math.round(G.UNITS.solar.hp * 0.95); G.UNITS.solar.atk = Math.round(G.UNITS.solar.atk * 0.93 * 10) / 10; }
   // ===== v0.9.134: blows begin where the pictures meet (js/reach.js): two with short arms for their size have to walk farther up to the great ones, and get a little for it (duels: Cyclops 63 -> 54, Orc Warchief 43 -> 35) =====
   for (const [id, h, a] of [['cyclops', 1.03, 1.03], ['orc_warchief', 1.04, 1.04]]) if (G.UNITS[id]) { G.UNITS[id].hp = Math.round(G.UNITS[id].hp * h); G.UNITS[id].atk = Math.round(G.UNITS[id].atk * a * 10) / 10; }
+  // ===== v0.9.135 (user, 26 Dec: "Summoner trait should start at 2, not 1. Ensure to rebalance summoners after this change"): one alone no longer has +30% on what it calls. What they call stays what it is
+  // (goblins as goblins, skeletons as skeletons); they themselves, or how soon they call again, make up for it. By tier: [health and attack], and the mana of the ability =====
+  { const SUM = { necromancer_adept: [[1.15, 1.16, 1.2], 38], goblin_blimp: [[1.06, 1.08, 1.05]], soulmonger: [[1.12, 1.12, 1.08]], spider_queen: [[1.08, 1.05, 1.13]], necromancer: [[1.12, 1.18, 1.16], 62], goblin_king: [[1, 1, 1], 38] };
+    for (const id in SUM) { const d = G.UNITS[id], [m, mana] = SUM[id]; if (!d) continue; d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); if (mana) d.ability.mana = mana; } }
 })();

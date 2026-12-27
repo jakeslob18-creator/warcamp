@@ -139,6 +139,7 @@ G.Run = (() => {
     const sp = (c) => (c.kind === 'spell' ? 1 : 0), race = (c, d) => (c.kind === 'spell' ? '~spell' : d.race || '~');
     return ri(da) - ri(db) || sp(a) - sp(b) || race(a, da).localeCompare(race(b, db)) || String(a.id).localeCompare(String(b.id)) || (b.tier || 1) - (a.tier || 1);
   };
+  const TAKEN = new WeakMap(); // the cards on offer that have been taken: RN.addCard, RN.evolves
   const RN = {
     s: null,
     slots: SLOTS, get slot() { return slot; }, get runSlot() { return runSlot; },
@@ -184,7 +185,12 @@ G.Run = (() => {
     },
     // a copy takes a card up a tier: from the higher of the two (a Tier 2 beast tamed for your Tier 1 one makes a Tier 3)
     mergedTier: (same, card) => Math.min(3, Math.max(same.tier || 1, card.tier || 1) + 1),
-    addCard(card) {
+    // Taken is taken: the screen it lay on is still drawn while it fades out, with the card by now in your hand. So the very card you took doesn't say EVOLVES there (it did,
+    // on a unit you had just got your first copy of), and a second tap on Take within that moment doesn't take it again, which did make it a Tier 2 at once.
+    // (User, 26 Dec: "Ensure no immediate 'evolve' when you pick up a unit. I got that bug when opening a chest")
+    evolves: (card) => !TAKEN.has(card) && RN.canAdd(card) === 'merge', took: (card) => TAKEN.has(card),
+    addCard(card) { const was = TAKEN.get(card), now = performance.now(); if (was && now - was.t < 900) return was.r; const r = RN.addCard0(card); if (r.ok) TAKEN.set(card, { t: now, r }); return r; },
+    addCard0(card) {
       const r = RN.canAdd(card);
       if (r === 'merge') { const same = (card.kind === 'spell' ? RN.s.spells : RN.s.hand).find((c) => c.id === card.id && (c.tier || 1) < 3); if (same.oath) G.Traitor.joined(same, card); same.tier = RN.mergedTier(same, card); return { ok: true, merged: same }; }
       if (r !== 'ok') return { ok: false, msg: r };

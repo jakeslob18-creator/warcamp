@@ -115,7 +115,7 @@
     return [u.x + vf * lx, u.y, Math.max(1, (u.alt || 0) + (u.z || 0) - ly)];
   }
   function breathChannel(api, u, t, o) {
-    let tick = 0;
+    let tick = 0; const last = new Map(), due = (v, k, gap) => { const m = last.get(v) || last.set(v, {}).get(v); if (m[k] > api.B.time - gap) return false; m[k] = api.B.time; return true; }; // (one breath is not ten strikes of lightning: whoever stands in it is jolted, or poisoned a step further, only every so often. It held them stunned from its first moment to its last. User, 26 Dec: "Ensure no other breath attacks like the brood worm's are bugged")
     api.S.play('roar'); api.S.play('whoosh');
     api.channel(u, o.dur, (api, u, dt) => {
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u)); if (!tgt) return;
@@ -137,7 +137,7 @@
         for (const v of inCone(api, u, cx0, cy0, ang, o.len + back, o.half)) {
           api.damage(u, v, u.atk * u.ap * o.mul, { type: h.type === 'fire' ? 'fire' : h.type, fire: h.type === 'fire', pierce: true });
           if (h.type === 'fire') { if (v.alive) { v.burn = Math.max(v.burn || 0, o.burn); stat(api, v, 'burn', o.burn, 2 * u.ap, u); } }
-          else stat(api, v, h.type, h.type === 'lightning' ? 0.4 : 3, 2 * u.ap, u);
+          else if (due(v, h.type, h.type === 'lightning' ? 0.6 : 0.5)) stat(api, v, h.type, h.type === 'lightning' ? 0.4 : 3, 2 * u.ap, u);
         }
       });
     });
@@ -213,6 +213,8 @@
     u.hover = true;
     api.channel(u, 2.6, (api, u, dt, el) => {
       const tgt = u.tgt && u.tgt.alive ? u.tgt : api.nearest(u, api.enemies(u));
+      // nobody left where his whip could find him: he lets it sink and is done, instead of lashing the empty air to the end of it (user, 26 Dec: "Ensure balors rapid-whip animation doesnt keep whipping nothing if everything died already")
+      if (el < 2.1 && el > 0.3 && !api.enemies(u).some((v) => v.alive && !v.gone && api.dist(u, v) - v.rad < 96)) { u.channel = null; u.hover = false; u._bSlam = 0; u.swing = 0; return; }
       if (tgt) u.face = Math.sign(tgt.x - u.x) || u.face;
       if (el < 2.1) u.swing = 0.2; else if (!u._bSlam) { u._bSlam = 1; api.aoe(u, 'slam', 2.3 - el); } // (at the end it comes down with the sword)
       for (let i = 0; i < 2; i++) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.8, 0, 2);

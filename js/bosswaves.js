@@ -70,51 +70,55 @@
   G.THEME_BUDGET = { forest: 0.82, tundra: 0.76, volcano: 0.8, caves: 0.74, grotto: 0.7, magma: 0.7, hell: 0.88, styx: 0.88, throne: 1 }; // (BALANCE-2: world 2 eased ~8%: trimming the stat outliers the bot drafted cost its armies about 5 points of world-2 wins) // per-land budget factor for regular armies, calibrated in real battles (runbal bot). v0.9.17 (BALANCE-LEAD): world 1 a little tougher (its strongest T1 rares and epics were trimmed), worlds 2 and 3 a little easier (young dragons and mythics are weaker now)
   G.THEME_OFF = 0.15; // the share of picks that may wander in from elsewhere (never a denied one)
 
-  // ---- boss waves: [boss, tier] and the army, each [unit, tier] ----
-  const W = (name, boss, army) => ({ name, boss, army });
+  // ---- boss waves: [boss, tier] and the army, each [unit, tier]; k: how strong they all are, health and attack alike (1: as their cards say; the fine tuning, all of a
+  // stage's waves to one difficulty), kb: the boss himself, where he is to be told apart from his army ----
+  const W = (name, boss, army, k = 1, kb = k) => ({ name, boss, army, k, kb });
+  // v0.9.135 (user, 26 Dec: "Look into the balance of stage bosses other than the final boss, ensuring theyre all around the same difficulty as each other, with each stage more difficult than the last,
+  // having the final boss still be the hardest"): every wave fought by the teams 80 simulated runs had there, without spells (work/stageboss). Before, two of 3-2's were beaten by 16 and 33 % (the final bosses, for good: 19 %), the third by 62 %,
+  // 1-3's dragon by 60 % and its neighbours by over 90 %. Aimed at, stage by stage: 93, 90, 86, 83, 78, 72, 65, 55 % beaten. (The Goblin King himself is as he always is: kb 1)
   G.BOSS_WAVES = [
     [ // 1-1 Whisperwood
-      W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['goblin_slingers', 1], ['wolves', 1]]), // (v0.9.57: a second pack of stabbers; it was nearly a free win)
-      W('Under the Troll Bridge', ['forest_troll', 1], [['wolves', 1], ['wild_boars', 1]]), // (v0.9.56: one wolf pack less; it beat twice as many as the other three)
-      W('The Glade Wardens', ['elf_druid', 1], [['glade_sentinels', 1], ['elf_scouts', 1]]), // (v0.9.57: wolves for the bear, one team size less; the four now beat 4-6% of sensible bots each)
+      W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['goblin_slingers', 1], ['wolves', 1]], 0.91), // (v0.9.57: a second pack of stabbers; it was nearly a free win)
+      W('Under the Troll Bridge', ['forest_troll', 1], [['wolves', 1], ['wild_boars', 1]], 1.15), // (v0.9.56: one wolf pack less; it beat twice as many as the other three)
+      W('The Glade Wardens', ['elf_druid', 1], [['glade_sentinels', 1], ['elf_scouts', 1]], 0.95), // (v0.9.57: wolves for the bear, one team size less; the four now beat 4-6% of sensible bots each)
       W('The Overgrown Garden', ['flytrap', 1], [['sproutlings', 1], ['gourd_guards', 1], ['thistle_darts', 1]]),
     ],
     [ // 1-2 Frostfang Tundra
-      W('The Long Winter Pack', ['yeti', 1], [['ice_wolves', 1], ['wolves', 1], ['giant_rats', 1]]),
+      W('The Long Winter Pack', ['yeti', 1], [['ice_wolves', 1], ['wolves', 1], ['giant_rats', 1]], 0.9),
       W('Frost Raiders', ['frost_giant', 1], [['ogre', 1], ['ogre', 1], ['ice_wolves', 1]]),
       W('The Howling Barrow', ['draugr', 2], [['skeletons', 1], ['skeleton_archers', 1], ['zombies', 1]]),
     ],
     [ // 1-3 Cinderpeak
-      W('Wings of Cinder', ['red_dragon', 1], [['kobolds', 1], ['dragonfolk', 1], ['kobold_slingers', 1]]),
-      W("The Forge-Lord's March", ['fire_giant', 1], [['ogre', 1], ['kobolds', 2], ['fire_elemental', 1], ['kobolds', 1], ['kobold_slingers', 1]]),
-      W('The Ashen Clans', ['black_orc', 1], [['orc_warchief', 1], ['orc_berserker', 2], ['boar_riders', 1], ['orc_drummers', 1], ['orc_axethrowers', 2]]),
+      W('Wings of Cinder', ['red_dragon', 1], [['kobolds', 1], ['dragonfolk', 1], ['kobold_slingers', 1]], 0.8),
+      W("The Forge-Lord's March", ['fire_giant', 1], [['ogre', 1], ['kobolds', 2], ['fire_elemental', 1], ['kobolds', 1], ['kobold_slingers', 1]], 1.15),
+      W('The Ashen Clans', ['black_orc', 1], [['orc_warchief', 1], ['orc_berserker', 2], ['boar_riders', 1], ['orc_drummers', 1], ['orc_axethrowers', 2]], 1.09),
     ],
     [ // 2-1 Hollow Caves
-      W('The Many-Eyed Court', ['beholder', 2], [['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]]),
-      W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]]),
-      W('Brood of the Deep', ['spider_queen', 2], [['giant_scorpion', 1], ['giant_spiders', 2], ['giant_rats', 2]]),
-      W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 1]]),
+      W('The Many-Eyed Court', ['beholder', 2], [['mind_flayer', 1], ['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]], 0.93),
+      W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]], 1.12, 1),
+      W('Brood of the Deep', ['spider_queen', 2], [['giant_scorpion', 2], ['giant_spiders', 2], ['giant_spiders', 1], ['giant_rats', 2]], 1.15),
+      W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 2], ['thistle_darts', 2]]),
     ],
     [ // 2-2 Rimeglass Grotto
       W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['dire_wolves', 1], ['wolves', 1]]),
-      W('Court of the Frost Jarl', ['frost_giant', 2], [['cyclops', 1], ['hill_giant', 1], ['ogre', 2], ['ice_wolves', 2]]),
-      W('The Long Wake', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 1]]),
+      W('Court of the Frost Jarl', ['frost_giant', 2], [['cyclops', 1], ['hill_giant', 2], ['ogre', 2], ['ice_wolves', 2]], 1.07),
+      W('The Long Wake', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 2]], 1.23),
     ],
     [ // 2-3 Magma Veins
-      W('The Molten Heart', ['lava_golem', 3], [['fire_elemental', 2], ['earth_elemental', 1], ['clay_golem', 2]]),
-      W('The Foundry Giants', ['fire_giant', 2], [['lava_golem', 2], ['ogre', 2], ['drake_rider', 2], ['kobold_slingers', 2]]),
-      W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 2], ['lemure', 3], ['imp', 3]]), // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
+      W('The Molten Heart', ['lava_golem', 3], [['fire_elemental', 2], ['earth_elemental', 1], ['clay_golem', 2]], 0.94),
+      W('The Foundry Giants', ['fire_giant', 2], [['lava_golem', 2], ['ogre', 3], ['drake_rider', 2], ['kobold_slingers', 3]], 1.06),
+      W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 1], ['lemure', 3], ['imp', 3]], 0.95), // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
     ],
     [ // 3-1 River Styx (it was 3-2 until 24 Dec: one escort a tier down in all but the Serpent, so 3-1 is as hard as it was)
-      W('The Bone Tide', ['necromancer', 3], [['death_knight', 1], ['skeletons', 1], ['zombies', 1], ['skeleton_archers', 1], ['plague_bearer', 1]]),
-      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 2], ['draugr', 1], ['spectre', 2], ['skeletons', 2]]),
-      W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 3], ['draugr', 2], ['zombies', 3], ['gibbering_mouther', 2], ['plague_bearer', 1], ['skeletons', 3]]),
-      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 1], ['sporecaps', 2], ['gourd_guards', 2]]),
+      W('The Bone Tide', ['necromancer', 3], [['death_knight', 1], ['skeletons', 1], ['zombies', 1], ['skeleton_archers', 1], ['plague_bearer', 1]], 0.95),
+      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 2], ['draugr', 1], ['spectre', 2], ['skeletons', 2]], 1.08),
+      W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 3], ['draugr', 2], ['zombies', 3], ['gibbering_mouther', 2], ['plague_bearer', 1], ['skeletons', 3]], 1.07),
+      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 1], ['sporecaps', 2], ['gourd_guards', 2]], 0.9),
     ],
     [ // 3-2 Avernus Wastes (it was 3-1: one escort a tier up; the Black Wings bring a hellhound more as well)
-      W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 2], ['lemure', 3], ['glabrezu', 3], ['horned_devil', 3], ['dretch', 3], ['imp', 3]]),
-      W('The Chained Host', ['chain_devil', 3], [['glabrezu', 3], ['lemure', 3], ['chain_devil', 3], ['stormhoof', 3], ['hellhound', 3], ['imp', 3]]),
-      W('Black Wings Over Avernus', ['black_dragon', 2], [['dragonfolk', 3], ['wyrmsworn', 2], ['drakebrute', 3], ['kobolds', 3], ['hellhound', 3], ['imp', 3], ['hellhound', 3]]),
+      W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 2], ['lemure', 3], ['glabrezu', 3], ['horned_devil', 3], ['dretch', 3], ['imp', 3]], 0.86),
+      W('The Chained Host', ['chain_devil', 3], [['glabrezu', 2], ['lemure', 3], ['chain_devil', 2], ['stormhoof', 3], ['hellhound', 3], ['imp', 3]], 0.97),
+      W('Black Wings Over Avernus', ['black_dragon', 2], [['dragonfolk', 3], ['wyrmsworn', 2], ['drakebrute', 3], ['kobolds', 3], ['hellhound', 3], ['imp', 3], ['hellhound', 3]], 1.08),
     ],
   ];
   // which of the three waves this run meets at a stage: fixed by the run's seed (a reload never rerolls it)
@@ -130,8 +134,9 @@
   // the battle header's title for a boss fight ("2-2 · BOSS · The Bone March"); the final boss keeps its own intro
   G.bossTitle = (st) => { const w = st < G.BIOMES.length - 1 && RN.bossWave ? RN.bossWave(st) : null; return w ? 'BOSS · ' + w.name : null; };
   G.bossWaveArmy = (w) => {
-    const army = layout(w.army.filter(([id]) => G.UNITS[id]).map(([id, tier], i) => ({ card: { id, kind: 'unit', tier, uid: 'e' + i } })));
-    if (G.UNITS[w.boss[0]]) army.push({ card: { id: w.boss[0], kind: 'unit', tier: w.boss[1], boss: true, uid: 'boss' }, x: G.BOSS_X, y: 146 });
+    const wk = (card, k) => { if (k && k !== 1) card.wk = k; return card; };
+    const army = layout(w.army.filter(([id]) => G.UNITS[id]).map(([id, tier], i) => ({ card: wk({ id, kind: 'unit', tier, uid: 'e' + i }, w.k) })));
+    if (G.UNITS[w.boss[0]]) army.push({ card: wk({ id: w.boss[0], kind: 'unit', tier: w.boss[1], boss: true, uid: 'boss' }, w.kb), x: G.BOSS_X, y: 146 });
     return G.partAround(army);
   };
 

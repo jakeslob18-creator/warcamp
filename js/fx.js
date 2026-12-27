@@ -1120,6 +1120,7 @@ const PX = { a: 1, d: 1, e: 0, f: 0 }; // how the field lies on the screen while
 // where an Elf stepping aside is drawn: [x, y from where it stands, how far it leans, how much of the breath behind it is left, seconds since]; js/battle.js stepAside
 G.sidestep = (u, B) => { const d = u._dg, t = B.time - d.t0; if (t < 0 || t > 0.46 || !u.alive) { u._dg = null; return null; } if (d.at === B.time) return d.r; d.at = B.time; const s3 = (v) => v * v * (3 - 2 * v), o = 1 - Math.min(1, t / 0.1), q = t < 0.1 ? 1 - o * o : t < 0.19 ? 1 : 1 - s3((t - 0.19) / 0.27), k = Math.max(0.8, Math.min(1.7, ((u.spr && u.spr.h) || 26) / 27)), a = d.shot ? 2 : 5.5, b = (d.shot ? 5.5 : 2.5) * d.sd;
   return (d.r = [(d.ax * a - d.ay * b) * k * q, (d.ay * a + d.ax * b) * k * q * 0.72 - (t < 0.19 ? 1.2 * Math.sin(t / 0.19 * Math.PI) : 0), d.ax * (d.shot ? 0.09 : 0.17) * q, Math.max(0, 1 - t / 0.3), t]); };
+const BACKSHOT = new Set(['arcane', 'bolt', 'poison', 'frost', 'acid', 'eye', 'radiant', 'arrow', 'firebolt', 'fireball', 'lightning', 'needle', 'spore', 'sunray', 'web']); // (shots that lie behind the back of one who is turned away; what is thrown leaves a raised hand, over the head)
 G.drawBattle = (ctx, B, time, opts = {}) => {
   { const m = ctx.getTransform(), a = m.a || 1, d = m.d || 1; PX.a = a; PX.d = d; PX.e = m.e; PX.f = m.f; } // (units glide by the screen's own pixels, not by the field's: drawUnit)
   const T = B.T; B.iconHits = []; // where each overhead icon was drawn this frame (world space), for hover / hold
@@ -1170,6 +1171,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   if (B.beams) for (const b of B.beams) if (b.ge && G.StalkEyes.away(b.ge, b)) list.push({ y: b.ge.y - 0.2, draw: (c) => G.StalkEyes.beam(c, b) }); // (the Gallows Squid's eye looks away from you: its ray starts behind it)
   for (const u of B.units) if (u.alive && !u.gone) { const hp = u._hop && G.SkullHermits.at(u, B); list.push({ y: hp ? hp.y : u.pullA && u.pullA.v && u.y < u.pullA.v.y + 0.3 && u.y > u.pullA.v.y - 14 ? u.pullA.v.y + 0.3 : u.y, who: u.def.id, draw: (c) => drawUnit(c, u, time) }); } // whoever stands (or flies over ground) lower on the field is in front, always (wrenching its weapon out of somebody: before him)
   for (const u of B.units) if (u.alive && !u.gone && u.def.holeFight && G.WurmFx) list.push({ y: u.y + 0.5, draw: (c) => G.WurmFx.hole(c, u.x, u.y, 'front', T.dirtCol ? T.dirtCol() : [110, 80, 55]) }); // the burrow's near lip, over the wurm's base
+  for (const p of B.proj) { p._farS = shotBack(p); if (p._farS === 1) list.push({ y: p.src.y - 0.2, draw: () => drawShot(p) }); } // (shot away from you: behind the shooter's back)
   if (B.dying && G.WurmFx) for (const d of B.dying) if (d.hole) { G.WurmFx.hole(ctx, d.x, d.y, 'back', d.hole); list.push({ y: d.y + 0.5, draw: (c) => G.WurmFx.hole(c, d.x, d.y, 'front', d.hole) }); } // a dying wurm keeps its burrow
   if (B.dying) for (const d of B.dying) list.push({ y: d.y - 0.5, who: 'fallen', draw: (c) => drawDying(c, d) });
   if (B.sortFx && B.sortFx.length) { B.sortFx = B.sortFx.filter((o) => !(o.done && o.done(B.time))); for (const o of B.sortFx) list.push({ y: o.y, draw: (c) => o.draw(c, B.time, time) }); } // standing effects sorted into the field (the wurm's dive)
@@ -1183,10 +1185,60 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   G.sureAll(ctx, list.sort((a, b) => a.y - b.y), (o) => o.draw(ctx), 'field'); }, 'field'); G.sure(ctx, () => {
   if (B.airFx && B.airFx.length) B.airFx = B.airFx.filter((g) => g.draw(ctx, B.time, time) !== false); // spell light: pillars, beams, storms over the field
   // projectiles
-  for (const p of B.proj) {
+  for (const p of B.proj) if (!p._farS) drawShot(p);
+  }, 'shots'); G.sure(ctx, () => { // particles
+  for (const p of B.parts) {
+    if (p.gh || p.flat) continue; if (p.fade) ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
+    if (p.k === 'shard') { G.drawShard(ctx, p); continue; }
+    ctx.fillStyle = p.c; if (p.k === 'gib') ctx.fillRect(p.x | 0, (p.y - p.z) | 0, p.w, p.h); else ctx.fillRect((p.x - p.s / 2) | 0, (p.y - p.z - p.s / 2) | 0, p.s, p.s);
+    ctx.globalAlpha = 1;
+  }
+  if (T.drawAmbient) T.drawAmbient(ctx, time);
+  if (B.sweepFx && B.sweepFx.length) G.drawSweeps(ctx, B); // big units' swarm sweeps: slash arcs, claw swipes, tail dust, slam cracks
+  for (const r of B.rings) if (r.fill) { ctx.globalAlpha = Math.min(1, r.t * 3); ctx.fillStyle = r.c; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.55, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } // (the others lie on the ground among the units: ringSlices)
+  if (B.beams) for (const b of B.beams) { if (b.ge) { if (!G.StalkEyes.away(b.ge, b)) G.StalkEyes.beam(ctx, b); continue; } const k = Math.max(0, b.t / b.T); if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) { b.x1 = q.x; b.y1 = q.y - q.z; } } // (it stays on the staff it comes from)
+    ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = b.col; ctx.lineWidth = b.w * 2.4; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+    ctx.globalAlpha = k; ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, b.w * 0.35); ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.globalAlpha = 1; }
+  for (const b of B.bolts) { if (b.hid && B.time < b.hid) continue; /* (another way of drawing it: a thrown bolt, js/eight/beasts.js G.StormThrow) */ if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) b.pts[0] = [q.x, q.y - q.z]; } for (const [w, c] of [[3, b.col || '#6a8aff'], [1, '#fff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); b.pts.forEach(([x, y], i) => { const jx = i && i < b.pts.length - 1 ? (Math.random() - 0.5) * 6 : 0; i ? ctx.lineTo(x + jx, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
+  }, 'effects'); G.sure(ctx, () => { // bars
+  // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
+  // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
+  for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
+    const hb = u.elder || u.elderK > 1 ? Math.max(G.barH(u), u._crH || 0) * u.elderK + 2 : G.barH(u), large = u.big || hb > 34;
+    const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = skullOf(u);
+    const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, caster = u.manaMax > 0 && !u.summoned && /^(mage|summoner|support)$/.test(u.def.cls), mH = u.manaMax ? (large || caster ? 2 : 1) : 0;
+    let top = Math.round(u.y - u.alt - u.z - hb - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)
+    if (B.viewTop != null) top = Math.max(top, Math.ceil(B.viewTop) + 3 + rows * 10 + (boss === 'boss' ? 11 : boss ? 7 : 0));
+    const crest = u.team === 0 && !u.summoned && ((u.card.tier || 1) >= 2 || u.def.rarity === 'mythic') ? 2 : 0; // silver+ bars wear a crest on top
+    const swarm = u.team === 1 && !boss && (u._swm != null ? u._swm : (u._swm = u.summoned || (u.card.n || G.tierStats(u.def, u.tier).count || 1) > 1 ? 1 : 0)); // (the enemy's packs show theirs once they are hurt, however tall they stand: user, 26 Dec: "Enemy swarm troops' healthbars don't need to show up until damaged")
+    if (u.hp < u.maxhp || boss || ((large || caster) && !swarm)) { // (large creatures always show theirs, and so do those who live by their mana: a Necromancer at the back is seldom hurt, and his next spell is what you watch for)
+      const fw = Math.ceil(w * Math.max(0, u.hp) / u.maxhp), clk = u.clock; // (clock: nothing can put it down for a moment, and this is how long: a bar of light that runs out in place of its health, js/units/undefeated.js)
+      barFrame(ctx, u, x, top, w, hpH + (mH ? mH + 1 : 0), boss);
+      ctx.fillStyle = u.team ? '#4a1418' : '#123a1c'; ctx.fillRect(x, top, w, hpH); // the lost part stays visible, dark
+      ctx.fillStyle = u.team ? '#ff3e50' : '#3ee070'; ctx.fillRect(x, top, fw, hpH);
+      ctx.fillStyle = u.team ? '#ff9aa4' : '#a8ffbc'; ctx.fillRect(x, top, fw, 1);
+      if (clk != null) { const cw = Math.ceil(w * clk), hot = clk < 0.3 && ((time * 8) | 0) % 2; ctx.fillStyle = '#4a3410'; ctx.fillRect(x, top - 1, w, hpH + 1); ctx.fillStyle = hot ? '#ffffff' : '#ffd23a'; ctx.fillRect(x, top - 1, cw, hpH + 1); ctx.fillStyle = '#fff8d8'; ctx.fillRect(x, top - 1, cw, 1); } else if (G.CBC) G.CBC.bar(ctx, u, x, top, w, fw, hpH); // (colorblind modes: js/colorsafe.js)
+      if (mH) { const my = top + hpH + 1; ctx.fillStyle = '#16223a'; ctx.fillRect(x, my, w, mH); ctx.fillStyle = G.CBC ? G.CBC.mana : '#4aa8ff'; ctx.fillRect(x, my, Math.ceil(w * u.mana / u.manaMax), mH); }
+    }
+    const pp = u.pips ? 4 : 0; if (pp) { const [n, m] = u.pips, x0 = Math.round(u.x - (m * 3 - 1) / 2), y0 = top - 4 - crest; ctx.fillStyle = '#0a0608'; ctx.fillRect(x0 - 1, y0 - 1, m * 3 + 1, 4); for (let i = 0; i < m; i++) { ctx.fillStyle = i < n ? '#ffb45a' : '#4a3a34'; ctx.fillRect(x0 + i * 3, y0, 2, 2); } } // (pips: how many of its steps it has climbed)
+    // status and buff icons in rows of up to six above the bar (a boss is marked by the skull on its bar, no crown)
+    for (let r = 0; r < rows; r++) {
+      const row = icons.slice(r * per, r * per + per), sx = Math.round(u.x - (row.length * 10 - 1) / 2), iy = top - 12 - crest - pp - r * 10;
+      row.forEach(([k, pol], i) => { ctx.drawImage(G.statusIcon(k, pol), sx + i * 10, iy); B.iconHits.push({ x: sx + i * 10, y: iy, k, pol, u }); });
+    }
+    if (u.hawkT > B.time) G.HawkCall.sign(ctx, B, u, top - 3 - crest - pp - rows * 10); // (marked by a ranger's hawk)
+  }
+  }, 'bars'); G.sure(ctx, () => { ctx.textAlign = 'center';
+  for (const t of B.texts) { ctx.globalAlpha = Math.min(1, t.t * 3); G.txt(ctx, t.s, t.x, t.y, t.c, 7 * t.sz, 'center'); ctx.globalAlpha = 1; } }, 'words');
+  ctx.restore();
+
+  // one shot in flight
+  function drawShot(p) {
+    if (p.hold && p.t < p.hold && p.src && G.Cast.gun(p.src.def)) return; // (still in the barrel)
     const q0 = p.hold && p.t < p.hold && p.src && p.src.alive && G.Cast ? G.Cast.pt(p.src, B) : null, held = q0 && q0.drawn; let x = held ? q0.x : p.x, y = held ? q0.y - q0.z : p.y - p.z; // (still in the hand: just where the hand is drawn)
-    if (p.kind === 'arrow' && p.basic && !p.hold && p.src && p.src.alive && !p.look) { const l = Math.min(0.12, p.T * 0.42); if (p.t < l) continue; const s = Math.min(1, (p.t - l) / (p.T - l)); x = p.sx + (p.tx - p.sx) * s; y = p.sy + (p.ty - p.sy) * s - (p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s)); } // (seen from the moment the string is let go: until then it is the one on the bow, in the archer's own picture. It strikes when it always did)
-    if (p.look) { p.look(ctx, p, x, y, B.time); continue; } // a spell's own missile (js/spellfx.js)
+    if (p.kind === 'arrow' && p.basic && !p.hold && p.src && p.src.alive && !p.look) { const l = Math.min(0.12, p.T * 0.42); if (p.t < l) return; const s = Math.min(1, (p.t - l) / (p.T - l)); x = p.sx + (p.tx - p.sx) * s; y = p.sy + (p.ty - p.sy) * s - (p.sz + (p.tz - p.sz) * s + p.arc * 4 * s * (1 - s)); } // (seen from the moment the string is let go: until then it is the one on the bow, in the archer's own picture. It strikes when it always did)
+    if (p.look) { p.look(ctx, p, x, y, B.time); return; } // a spell's own missile (js/spellfx.js)
     switch (p.kind) {
       case 'arrow': { const a = Math.atan2((p.ty - p.tz) - (p.sy - p.sz), p.tx - p.sx); const cs = Math.cos(a), sn = Math.sin(a), ln = (d0, d1, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x - cs * d0, y - sn * d0); ctx.lineTo(x - cs * d1, y - sn * d1); ctx.stroke(); };
         ln(-1.8, 0, 1, '#2a1a12'); ln(0, 8.6, 1.9, '#2a1a12'); ln(-0.4, 1.6, 0.8, '#ffffff'); ln(1.6, 6.4, 0.8, '#c89a66'); ln(6.4, 8, 1.1, '#f0eade'); break; } // (a dark edge, or it is lost on snow: steel tip, shaft, feathers)
@@ -1220,51 +1272,15 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     }
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p.x - 1, p.y, 3, 1);
   }
-  }, 'shots'); G.sure(ctx, () => { // particles
-  for (const p of B.parts) {
-    if (p.gh || p.flat) continue; if (p.fade) ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
-    if (p.k === 'shard') { G.drawShard(ctx, p); continue; }
-    ctx.fillStyle = p.c; if (p.k === 'gib') ctx.fillRect(p.x | 0, (p.y - p.z) | 0, p.w, p.h); else ctx.fillRect((p.x - p.s / 2) | 0, (p.y - p.z - p.s / 2) | 0, p.s, p.s);
-    ctx.globalAlpha = 1;
+  // Whoever is turned away from you shoots away from you: his shot is on the far side of him, so it is drawn behind his back (1), and not at all while it would lie
+  // on his health bar (2), till it is clear of both. (User, 26 Dec: "Ensure pallbearers green circle upon charging his ranged attack doesn't overlap his face if he's facing away, clipping through his health")
+  function shotBack(p) {
+    const u = p.src; if (p._shClr || !u || !u.alive || u.gone || !u.spr || !BACKSHOT.has(p.kind) || p.look || p.eye || u._sf || !u._e8n || !(p.ty < p.sy - 2) || (u._e8n[0] !== 'n' && p.sy - p.ty < 0.5 * Math.hypot(p.tx - p.sx, p.ty - p.sy))) return 0; // (or about to turn that way)
+    const q0 = p.hold && p.t < p.hold && G.Cast ? G.Cast.pt(u, B) : null, held = q0 && q0.drawn, x = held ? q0.x : p.x, y = held ? q0.y - q0.z : p.y - p.z, r = p.kind === 'arrow' ? 6 : (p.size || (p.aoe ? 4 : 3)) + 2, dx = Math.abs(x - u.x);
+    const hb = G.barH(u), head = u.y - (u.alt || 0) - (u.z || 0) - hb, bar = head - 10, bw = Math.max(12, Math.min(48, u.rad * 2 + 4)) / 2 + 2, w = Math.max(u.rad + 3, Math.min(hb * 0.42, u.rad * 2));
+    if (y + r < bar || (dx > w + r && (dx > bw + r || y - r > head))) { p._shClr = 1; return 0; }
+    return y - r < head && dx < bw + r ? 2 : 1;
   }
-  if (T.drawAmbient) T.drawAmbient(ctx, time);
-  if (B.sweepFx && B.sweepFx.length) G.drawSweeps(ctx, B); // big units' swarm sweeps: slash arcs, claw swipes, tail dust, slam cracks
-  for (const r of B.rings) if (r.fill) { ctx.globalAlpha = Math.min(1, r.t * 3); ctx.fillStyle = r.c; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.55, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } // (the others lie on the ground among the units: ringSlices)
-  if (B.beams) for (const b of B.beams) { if (b.ge) { if (!G.StalkEyes.away(b.ge, b)) G.StalkEyes.beam(ctx, b); continue; } const k = Math.max(0, b.t / b.T); if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) { b.x1 = q.x; b.y1 = q.y - q.z; } } // (it stays on the staff it comes from)
-    ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = b.col; ctx.lineWidth = b.w * 2.4; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
-    ctx.globalAlpha = k; ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, b.w * 0.35); ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.globalAlpha = 1; }
-  for (const b of B.bolts) { if (b.hid && B.time < b.hid) continue; /* (another way of drawing it: a thrown bolt, js/eight/beasts.js G.StormThrow) */ if (b.u && b.u.alive && b.u._cp) { const q = G.Cast.pt(b.u, B); if (q.drawn) b.pts[0] = [q.x, q.y - q.z]; } for (const [w, c] of [[3, b.col || '#6a8aff'], [1, '#fff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); b.pts.forEach(([x, y], i) => { const jx = i && i < b.pts.length - 1 ? (Math.random() - 0.5) * 6 : 0; i ? ctx.lineTo(x + jx, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
-  }, 'effects'); G.sure(ctx, () => { // bars
-  // always just above the head (the top of the standing sprite, ignoring thin spear shafts and antennae), flyers at
-  // their altitude; only when that would leave the view (under the title bar, B.viewTop) are they held at its edge
-  for (const u of B.units) if (u.alive && !u.gone && !(u.invis > 0 && u.team === 1)) {
-    const hb = u.elder || u.elderK > 1 ? Math.max(G.barH(u), u._crH || 0) * u.elderK + 2 : G.barH(u), large = u.big || hb > 34;
-    const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = skullOf(u);
-    const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, caster = u.manaMax > 0 && !u.summoned && /^(mage|summoner|support)$/.test(u.def.cls), mH = u.manaMax ? (large || caster ? 2 : 1) : 0;
-    let top = Math.round(u.y - u.alt - u.z - hb - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)
-    if (B.viewTop != null) top = Math.max(top, Math.ceil(B.viewTop) + 3 + rows * 10 + (boss === 'boss' ? 11 : boss ? 7 : 0));
-    const crest = u.team === 0 && !u.summoned && ((u.card.tier || 1) >= 2 || u.def.rarity === 'mythic') ? 2 : 0; // silver+ bars wear a crest on top
-    if (u.hp < u.maxhp || boss || large || caster) { // (large creatures always show theirs, and so do those who live by their mana: a Necromancer at the back is seldom hurt, and his next spell is what you watch for)
-      const fw = Math.ceil(w * Math.max(0, u.hp) / u.maxhp), clk = u.clock; // (clock: nothing can put it down for a moment, and this is how long: a bar of light that runs out in place of its health, js/units/undefeated.js)
-      barFrame(ctx, u, x, top, w, hpH + (mH ? mH + 1 : 0), boss);
-      ctx.fillStyle = u.team ? '#4a1418' : '#123a1c'; ctx.fillRect(x, top, w, hpH); // the lost part stays visible, dark
-      ctx.fillStyle = u.team ? '#ff3e50' : '#3ee070'; ctx.fillRect(x, top, fw, hpH);
-      ctx.fillStyle = u.team ? '#ff9aa4' : '#a8ffbc'; ctx.fillRect(x, top, fw, 1);
-      if (clk != null) { const cw = Math.ceil(w * clk), hot = clk < 0.3 && ((time * 8) | 0) % 2; ctx.fillStyle = '#4a3410'; ctx.fillRect(x, top - 1, w, hpH + 1); ctx.fillStyle = hot ? '#ffffff' : '#ffd23a'; ctx.fillRect(x, top - 1, cw, hpH + 1); ctx.fillStyle = '#fff8d8'; ctx.fillRect(x, top - 1, cw, 1); } else if (G.CBC) G.CBC.bar(ctx, u, x, top, w, fw, hpH); // (colorblind modes: js/colorsafe.js)
-      if (mH) { const my = top + hpH + 1; ctx.fillStyle = '#16223a'; ctx.fillRect(x, my, w, mH); ctx.fillStyle = G.CBC ? G.CBC.mana : '#4aa8ff'; ctx.fillRect(x, my, Math.ceil(w * u.mana / u.manaMax), mH); }
-    }
-    const pp = u.pips ? 4 : 0; if (pp) { const [n, m] = u.pips, x0 = Math.round(u.x - (m * 3 - 1) / 2), y0 = top - 4 - crest; ctx.fillStyle = '#0a0608'; ctx.fillRect(x0 - 1, y0 - 1, m * 3 + 1, 4); for (let i = 0; i < m; i++) { ctx.fillStyle = i < n ? '#ffb45a' : '#4a3a34'; ctx.fillRect(x0 + i * 3, y0, 2, 2); } } // (pips: how many of its steps it has climbed)
-    // status and buff icons in rows of up to six above the bar (a boss is marked by the skull on its bar, no crown)
-    for (let r = 0; r < rows; r++) {
-      const row = icons.slice(r * per, r * per + per), sx = Math.round(u.x - (row.length * 10 - 1) / 2), iy = top - 12 - crest - pp - r * 10;
-      row.forEach(([k, pol], i) => { ctx.drawImage(G.statusIcon(k, pol), sx + i * 10, iy); B.iconHits.push({ x: sx + i * 10, y: iy, k, pol, u }); });
-    }
-    if (u.hawkT > B.time) G.HawkCall.sign(ctx, B, u, top - 3 - crest - pp - rows * 10); // (marked by a ranger's hawk)
-  }
-  }, 'bars'); G.sure(ctx, () => { ctx.textAlign = 'center';
-  for (const t of B.texts) { ctx.globalAlpha = Math.min(1, t.t * 3); G.txt(ctx, t.s, t.x, t.y, t.c, 7 * t.sz, 'center'); ctx.globalAlpha = 1; } }, 'words');
-  ctx.restore();
 
   function drawDying(c, d) {
     if (d.dz) { G.Deaths.draw(c, d); return; } if (d.hs || (d.u && d.u._felled)) return; // (js/deaths.js)

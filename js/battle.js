@@ -106,7 +106,7 @@ G.Battle = function (cfg) {
     const shrink = G.artScale ? G.artScale(def.sprite, tier) : 1; rad *= shrink; // the biggest are drawn a notch smaller (G.ART_SHRINK): so is their footprint
     const tut = cfg.tutorial && team === 1;
     const hover = def.hover != null ? !!def.hover : def.sprite === 'archmage';
-    const hp = tut ? 3 : st.hp * (card.boss ? 1.25 : 1) * (card.alphaHp || 1), atk = tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss ? 1.15 : 1) * (card.alphaAtk || 1); // alphaHp/Atk: a beast den's pack leader
+    const hp = tut ? 3 : st.hp * (card.boss ? 1.25 : 1) * (card.alphaHp || 1) * (card.wk || 1), atk = tut ? 0.5 : st.atk * (team === 0 ? cfg.atkMul || 1 : 1) * (card.boss ? 1.15 : 1) * (card.alphaAtk || 1) * (card.wk || 1); // alphaHp/Atk: a beast den's pack leader; wk: a boss wave's fine tuning (js/bosswaves.js)
     const armorAdd = team !== 0 ? 0 : REL.has('ironskin') ? 12 : REL.has('barkchips') ? 6 : 0;
     const fs0 = def.foot || FOOT[def.sprite] || [Math.max(2, Math.min(9, Math.round(rad / 3))), big ? 'claw' : 'boot'];
     // prints grow with the body: the set sizes fit the tier-1 sprite, so scale by how much taller this tier's sprite is

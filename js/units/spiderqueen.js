@@ -241,21 +241,32 @@
   const sortList = (api) => (api.B.sortFx = api.B.sortFx || []);
   const ground = (api) => (api.B.groundFx = api.B.groundFx || []);
 
-  // silk wound round a caught unit (drawn just over it, while the web holds)
+  // The outline of a body as it is drawn, row by row (4 px a row, from its feet up): [left, right] of its trunk, px from its feet; wings and long tails only as far as
+  // a thread would go round them. Read once from its picture for each way it faces, then kept
+  const OUTL = new Map();
+  function outline(v) {
+    const e = v._e8 || (v.spr.walk && v.spr.walk[0]); if (!e || !e.c) return null; const key = v.def.sprite + v.tier + (v._e8 ? v._e8n : ''); let o = OUTL.get(key); if (o !== undefined) return o;
+    o = null; try { const w = e.c.width, h = e.c.height, d = e.c.getContext('2d').getImageData(0, 0, w, h).data, ax = Math.round(e.ax), ay = Math.round(e.ay), tall = Math.max(8, G.barH(v)), lim = Math.max(v.rad * 1.6, tall * 0.27), R = [];
+      for (let q = 0; q * 4 < tall; q++) { let l = 1e9, r = -1e9; for (let y = ay - q * 4 - 4; y < ay - q * 4; y++) if (y >= 0 && y < h) for (let x = Math.max(0, Math.ceil(ax - lim)); x < Math.min(w, ax + lim); x++) if (d[(y * w + x) * 4 + 3] > 120) { if (x - ax < l) l = x - ax; if (x - ax + 1 > r) r = x - ax + 1; } R.push(r > l ? [l, r] : null); }
+      while (R.length && !R[R.length - 1]) R.pop(); for (let q = 0; q < R.length; q++) if (!R[q]) { let k = q + 1; while (k < R.length && !R[k]) k++; R[q] = (q ? R[q - 1] : R[k]).slice(); } if (R.length > 1) o = R.map((_, q) => [0, 1].map((k) => { let s = 0, n = 0; for (let j = q - 2; j <= q + 2; j++) if (R[j]) { s += R[j][k]; n++; } return s / n; })); } catch (er) { o = null; }
+    OUTL.set(key, o); return o;
+  }
+  // silk wound round a caught unit (drawn just over it, while the web holds): from edge to edge of its own outline, feet to shoulders, more turns of it the taller it is.
+  // (It was measured by its footprint, so a giant had it round the shins. User, 26 Dec: "Ensure when creatures are webbed, it fits the size of their model. Right now the balor is getting his legs webbed")
   function webOn(api, v, dur, heavy) {
     const B = api.B; v._sqWeb = Math.max(v._sqWeb || 0, B.time + dur); if (v._sqWebFx) { v._sqWebFx.heavy = v._sqWebFx.heavy || heavy; return; }
-    const seed = (v.x * 13 + v.y * 7) | 0, fx = { heavy, get y() { return v.y + 0.05; },
+    const seed = Math.abs((v.x * 13 + v.y * 7) | 0), rnd = (i, k) => { const q = Math.sin(seed * 0.37 + i * 12.9898 + k * 78.233) * 43758.5453; return q - Math.floor(q); }, fx = { heavy, get y() { return v.y + 0.05; },
       done: (bt) => !v.alive || v.gone || bt > v._sqWeb,
-      draw: (ctx, bt) => { const left = v._sqWeb - bt, al = Math.max(0, Math.min(1, left / 0.4)) * 0.8, h = v.spr.h * 0.85, w = v.rad * 1.5, x0 = v.x, y0 = v.y - (v.alt || 0) - (v.z || 0);
-        ctx.save(); ctx.globalAlpha = al; ctx.strokeStyle = '#f2eee6'; ctx.lineWidth = 1;
-        const n = fx.heavy ? 9 : 5;
-        if (fx.heavy) { ctx.fillStyle = '#f4f0e8'; ctx.globalAlpha = al * 0.28; ctx.beginPath(); ctx.ellipse(x0, y0 - h * 0.45, w * 0.95, h * 0.5, 0, 0, 7); ctx.fill(); ctx.globalAlpha = al; } // wrapped up: a pale cocoon
-        ctx.fillStyle = '#f4f0e8'; for (let i = 0; i < 3; i++) { const a = ((seed * (i + 5)) % 11) / 11, b = ((seed * (i + 2)) % 9) / 9; ctx.fillRect(Math.round(x0 - w * 0.7 + a * w * 1.4), Math.round(y0 - h * (0.2 + b * 0.6)), 2, 1); } // clots of silk
-        for (let i = 0; i < n; i++) { const a = ((seed * (i + 3)) % 17) / 17, b = ((seed * (i + 7)) % 13) / 13;
-          ctx.beginPath(); ctx.moveTo(Math.round(x0 - w + a * w * 2), Math.round(y0 - h * (0.15 + b * 0.75))); ctx.lineTo(Math.round(x0 + w - b * w * 2), Math.round(y0 - h * (0.1 + a * 0.6))); ctx.stroke(); }
-        ctx.globalAlpha = al * 0.7; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(Math.round(x0 + s * w * 0.6), Math.round(y0 - h * 0.4)); ctx.lineTo(Math.round(x0 + s * (w + 4)), Math.round(y0 + 1)); ctx.stroke(); } // anchor lines to the ground
-        ctx.fillStyle = '#ffffff'; ctx.globalAlpha = al; ctx.fillRect(Math.round(x0 - 1), Math.round(y0 - h * 0.5), 2, 2); ctx.restore();
-        void left; } };
+      draw: (ctx, bt) => { const left = v._sqWeb - bt, al = Math.max(0, Math.min(1, left / 0.4)) * 0.85, O = outline(v), ek = v.elderK || 1, sg = v._e8 ? Math.sign(v._e8s || 1) || 1 : v.face < 0 ? -1 : 1, x0 = v.x, y0 = v.y - (v.alt || 0) - (v.z || 0) + (v._bdy || 0);
+        const h = (O ? O.length * 4 : v.spr.h * 0.9) * ek, at = (f) => { const q = O ? O[Math.max(0, Math.min(O.length - 1, Math.floor(f * O.length)))] : [-v.rad * 1.3, v.rad * 1.3]; return sg > 0 ? [q[0] * ek, q[1] * ek] : [-q[1] * ek, -q[0] * ek]; }, X = (f, side) => x0 + at(f)[side], Y = (f) => y0 - h * f, big = h > 44;
+        ctx.save(); ctx.lineCap = 'round';
+        if (fx.heavy) { ctx.fillStyle = '#f4f0e8'; ctx.globalAlpha = al * 0.3; ctx.beginPath(); const N = 12, top = 0.8; for (let i = 0; i <= N; i++) { const f = 0.04 + top * i / N; i ? ctx.lineTo(X(f, 0), Y(f)) : ctx.moveTo(X(f, 0), Y(f)); } for (let i = N; i >= 0; i--) { const f = 0.04 + top * i / N; ctx.lineTo(X(f, 1), Y(f)); } ctx.closePath(); ctx.fill(); } // wrapped up: a pale cocoon in its own shape
+        const n = Math.round(Math.max(4, Math.min(15, 2.5 + h / 7.5)) * (fx.heavy ? 1.5 : 1)); ctx.strokeStyle = '#f2eee6';
+        for (let i = 0; i < n; i++) { const f = 0.08 + 0.78 * (i + 0.15 + rnd(i, 1) * 0.7) / n, g = Math.max(0.05, Math.min(0.9, f + (rnd(i, 2) * 0.24 + 0.05) * (i % 2 ? 1 : -1))), xa = X(f, 0), xb = X(g, 1), sag = (xb - xa) * 0.13; // each thread goes round the front of it and hangs a little
+          ctx.globalAlpha = al * (0.7 + 0.3 * rnd(i, 3)); ctx.lineWidth = big && i % 3 === 0 ? 1.6 : 1; ctx.beginPath(); ctx.moveTo(xa, Y(f)); ctx.quadraticCurveTo((xa + xb) / 2, (Y(f) + Y(g)) / 2 + sag, xb, Y(g)); ctx.stroke(); }
+        ctx.globalAlpha = al; ctx.fillStyle = '#fbf8f2'; for (let i = 0, k = 3 + Math.round(h / 22); i < k; i++) { const f = 0.14 + 0.66 * rnd(i, 4), q = at(f), s = big ? 3 : 2; ctx.fillRect(Math.round(x0 + q[0] + (q[1] - q[0]) * (0.2 + 0.6 * rnd(i, 5))), Math.round(Y(f)), s, s - 1); } // clots of silk
+        ctx.globalAlpha = al * 0.75; ctx.lineWidth = big ? 1.4 : 1; for (const s of [0, 1]) for (const f of big ? [0.22, 0.46] : [0.36]) { const xe = X(f, s), d = (s ? 1 : -1) * (4 + h * f * 0.42); ctx.beginPath(); ctx.moveTo(xe, Y(f)); ctx.lineTo(xe + d, y0 + 1); ctx.stroke(); } // anchor lines to the ground
+        ctx.restore(); } };
     v._sqWebFx = fx; sortList(api).push(fx);
     const clear = () => { if (v._sqWebFx === fx) v._sqWebFx = null; }; fx.done = ((d) => (bt) => { const r = d(bt); if (r) clear(); return r; })(fx.done);
   }

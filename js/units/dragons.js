@@ -1738,6 +1738,7 @@
       const src = z.src && z.src.alive ? z.src : null, foes = B.units.filter((v) => v.alive && !v.gone && v.team !== z.team && (v.alt || 0) < 8 && Math.hypot(v.x - z.x, (v.y - z.y) * 1.6) < z.r + v.rad);
       if (z.el === 'lightning') { const v = foes[(api.R() * foes.length) | 0]; if (v) { api.FX.bolt(v.x + (api.R() - 0.5) * 10, v.y - 90, v.x, v.y - v.spr.h * 0.5, '#bfe4ff'); api.damage(src, v, z.pw * 1.6, { type: 'lightning' }); stat(api, v, 'lightning', 0.4, z.pw, src); api.S.play('zap'); } continue; }
       for (const v of foes) {
+        const at = v._dkz || (v._dkz = {}); if (at[z.el] > B.time - 0.45) continue; at[z.el] = B.time; // (where two pools of one kind lie over each other it is still standing in one)
         api.damage(src, v, z.pw * 0.5, { type: z.el });
         if (z.el === 'frost') stat(api, v, 'frost', 2, 0, src);
         else if (z.el === 'poison') stat(api, v, 'poison', 3, z.pw * 0.25, src);

@@ -26,7 +26,7 @@ G.townMusic = () => G.setMusic('town' + G.world());
 // hold while a gem that fits it is picked up. Never for units on a battlefield, a den's beast, or a card in a book (noEvolve scenes)
 G.evolveTarget = (card, allowOwned) => {
   if (!RN.s || card.enemy) return null;
-  if (!allowOwned) { if (card.live || card.noEv || G.overlay || (G.scene && G.scene.noEvolve)) return null; allowOwned = !!(G.gemSel && RN.s.gems[G.gemSel.gi] === G.gemSel.rar && G.gemFits(G.gemSel.rar, card)); }
+  if (!allowOwned) { if (card.live || card.noEv || RN.took(card) || G.overlay || (G.scene && G.scene.noEvolve)) return null; allowOwned = !!(G.gemSel && RN.s.gems[G.gemSel.gi] === G.gemSel.rar && G.gemFits(G.gemSel.rar, card)); }
   if (card.kind === 'spell') { // spells evolve too: a copy of a spell you hold takes it up a tier
     if (!G.SPELLS[card.id]) return null;
     if (RN.s.spells.includes(card)) return allowOwned && (card.tier || 1) < 3 ? card : null;
@@ -382,7 +382,7 @@ G.liftFx = (c, key, x, y, w, h, o, sil, paint) => {
   return lift;
 };
 // a card somebody offers you (a cache, a strongbox, a hoard, a recruit): one that would evolve a copy of yours says so and glows, as in the shop
-G.drawOffer = (c, card, x, y, w, h, o = {}) => G.drawCardFx(c, card, x, y, w, h, RN.s && !o.taken && RN.canAdd(card) === 'merge' ? Object.assign({}, o, { label: 'EVOLVES', labelCol: '#7dff8a', halo: null }) : o);
+G.drawOffer = (c, card, x, y, w, h, o = {}) => G.drawCardFx(c, card, x, y, w, h, RN.s && !o.taken && RN.evolves(card) ? Object.assign({}, o, { label: 'EVOLVES', labelCol: '#7dff8a', halo: null }) : o);
 G.drawCardFx = (c, card, x, y, w, h, o = {}) => G.liftFx(c, o.key || card, x, y, w, h, o, !o.item && G.cardPath ? G.cardPath(G.cardDef(card).rarity, w, h) : null, (c2, X, Y) => { // (the card frame's own outline: js/cards.js)
   // a rarity halo rides the card's lift, tilt and scale; on a card, drawCard lays it along the frame's outline, under the frame
   if (o.halo && o.item) { c.globalAlpha = 0.4 + Math.sin(G.time * 5) * 0.3; c.strokeStyle = o.halo; c.lineWidth = 2; c.strokeRect(X - 3, Y - 3, w + 6, h + 6); c.globalAlpha = 1; }
@@ -786,7 +786,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.134', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.135', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -799,7 +799,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.134', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.135', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -967,9 +967,9 @@ G.PackScene = (kind, cards, o = {}) => {
           if (front && isR) relCard(c, cd, -cw / 2, -ch / 2, cw, ch, t); else if (front) G.drawCard(c, cd, -cw / 2, -ch / 2, cw, ch, { time: t, sel: sel === i }); else drawBack(c, -cw / 2, -ch / 2, cw, ch);
           c.restore();
         } else if (isR) { if (sel === i) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.strokeRect(fx - 2, y - 2, cw + 4, ch + 4); } G.liftFx(c, cd, fx, y, cw, ch, { sel: sel === i, liftPx: HOVER() }, null, (c2, X, Y) => relCard(c2, cd, X, Y, cw, ch, t)); }
-        else { const evolve = front && !done && RN.canAdd(cd) === 'merge'; G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER(), evolve, halo: front && !evolve && rar.idx >= 3 ? rar.color : null }); }
+        else { const evolve = front && !done && RN.evolves(cd); G.drawCardFx(c, cd, fx, y, cw, ch, { time: t, sel: sel === i, liftPx: HOVER(), evolve, halo: front && !evolve && rar.idx >= 3 ? rar.color : null }); }
         if (front && settled) {
-          if (!isR && !done && sel !== i && RN.canAdd(cd) === 'merge') G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + G.frameBelow(cw) + 9, '#7dff8a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
+          if (!isR && !done && sel !== i && RN.evolves(cd)) G.txt(c, 'EVOLVES!', fx + cw / 2, y + ch + G.frameBelow(cw) + 9, '#7dff8a', 11, 'center', true, true); // (once taken, the card is in the hand: don't flash a false 'evolves'; the chosen card's line below says it)
         }
         if (front && !done) G.hit(fx, y, cw, ch, { info: isR ? { relic: cd.id } : cd, click: () => { sel = sel === i ? -1 : i; G.handSel = null; G.Sfx.play('cardSelect'); } }); // (tap the chosen card again to put it down; one choice up at a time: the pick or a hand card to sell)
       }

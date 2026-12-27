@@ -490,7 +490,7 @@
     return {
       band: () => !spring, update(dt) { for (let i = 0; i < n; i++) ot[i] += dt; if (spring) spring.t += dt; },
       draw(c, tm) {
-        const picking = !spring && t.prizes.some((P, i) => t.open[i] && full(P)); D = drop(picking, 264); // a full hand: the strip is up, to sell a card and make room
+        const picking = !spring && t.prizes.some((P, i) => t.open[i] && full(P)); D = drop(picking, trove ? 280 : 270); // a full hand: the strip is up, to sell a card and make room
         G.treasureBackdrop(c, tm, t.kind, DN - D); // (its own nook / hoard chamber, dressed for the land)
         const gr = c.createRadialGradient(G.W / 2, G.H / 2 - 20, 5, G.W / 2, G.H / 2 - 20, 300); gr.addColorStop(0, `rgba(255,205,110,${trove ? 0.16 : 0.1})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, G.W, G.H);
         G.midBlock(c, () => this.body(c, tm));
@@ -527,12 +527,13 @@
         G.txt(c, gi.name, x, y + 30, gi.color, 11, 'center', true, true); if (P.extra) G.txt(c, `+$${P.extra}`, x, y + 44, '#ffd23a', 10, 'center'); return; }
       // cards: pick one (or leave them)
       if (P.taken) { G.txt(c, P.cards[0] && P.cards[0].kind === 'spell' ? 'Learned!' : 'Recruited!', x, y + 8, '#7dff8a', 12, 'center', true, true); return; }
-      const cw = 58, chh = 80, gap = 6, x0 = x - (P.cards.length * (cw + gap) - gap) / 2;
+      // The Take button lies right under its own cards, always; with your hand up at the foot of the screen the row moves up as far as that takes. (It used to go
+      // beside the cards, where the picks of the next chest lay over it. User, 26 Dec: "Look into this UI as well. Overlapping seems to bug")
+      const cw = 58, chh = 80, gap = 6, x0 = x - (P.cards.length * (cw + gap) - gap) / 2, up = t.prizes.some((Q, q) => t.open[q] && full(Q));
+      if (up) y = Math.min(y, G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H) - 12 - Math.max(0, Math.round((G.H - 360) / 2)) - D - chh - 31);
       P.cards.forEach((cd, k) => { const cx = x0 + k * (cw + gap), cy = y - 6; G.drawOffer(c, cd, cx, cy, cw, chh, { time: tm, sel: sel[i] === k });
-        G.hit(cx, cy, cw, chh, { info: cd, click: () => { sel[i] = sel[i] === k ? null : k; G.Sfx.play('cardSelect'); } }); });
-      // (under the cards; with your hand up at the foot of the screen there may be no room for it there: then beside them, toward the middle. User, 25 Dec)
-      const up = t.prizes.some((Q, q) => t.open[q] && full(Q)), room = G.H - 78 - (Math.round(G.HAND_H * G.handK()) - G.HAND_H) - 8 - Math.max(0, Math.round((G.H - 360) / 2)) - D, aside = up && y + chh + 31 > room, right = x <= G.W / 2 + 4, tx = !aside ? x - 42 : right ? x0 + P.cards.length * (cw + gap) + 6 : x0 - 96, ty = aside ? y + 30 : y + chh + 3;
-      if (sel[i] != null) G.button(c, 'Take', tx, ty, 84, 28, '#3d8b4a', () => { const cd = P.cards[sel[i]], r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
+        G.hit(cx, cy, cw, chh, { info: cd, click: () => { const was = sel[i] === k; for (let j = 0; j < n; j++) sel[j] = null; if (!was) sel[i] = k; /* (one card in hand at a time, whichever chest it lay in: so one Take on the screen) */ G.Sfx.play('cardSelect'); } }); });
+      if (sel[i] != null) G.button(c, 'Take', x - 42, y + chh + 3, 84, 28, '#3d8b4a', () => { const cd = P.cards[sel[i]], r = RN.addCard(cd); if (!r.ok) { G.toast(r.msg + ' — sell a card below to make room', '#ff7a7a'); G.Sfx.play('deny'); return; }
         P.taken = true; G.Sfx.play(r.merged ? 'tierup' : 'buy'); if (r.merged) G.toast(`${G.cardDef(r.merged).name} evolved to Tier ${r.merged.tier}!`, '#ffd23a'); RN.save(); }, { size: 16 });
       else if (P.extra) G.txt(c, `+$${P.extra}`, x, y + chh + 8, '#ffd23a', 10, 'center');
     }

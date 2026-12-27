@@ -1237,6 +1237,9 @@ The Skull Hermits wear real skulls: hollow sockets, a nose, cheekbones and teeth
 ## v0.9.134
 Blows land only where weapon and body really meet: short arms walk right up to the great ones; stomps, whirls, blasts and storms now catch a big body that they visibly reach; the Bounty Taker and the Coinheart Golem no longer run from a fight
 
+## v0.9.135
+Stage bosses of one stage are as hard as each other and every stage harder than the last; Summoner trait from two on, summoners made up for it; the Infernal Contract takes a life for a life; breaths strike once, not with every puff; webs fit the body; the Dragon Turtle fights where it landed; lines stay in until a cast; shots of whoever is turned away start behind his back; the Cannon Walker's shot leaves its gun; no more unit evolving with itself on a double tap
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
