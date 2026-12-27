@@ -1,5 +1,5 @@
 // ===== WARCAMP — procedural soundtrack (WebAudio, no audio files) =====
-// G.Music.unlock()            create/resume the AudioContext (call on every pointerdown)
+// G.Music.unlock()            create/resume the AudioContext (js/sound.js does it whenever the player touches something)
 // G.Music.setTrack(name|null) crossfade to: town1 town2 town3 battle1 battle2 battle3 boss final
 // G.Music.muted / toggle()    persisted in localStorage 'warcamp_music_mute'
 // G.Music.volume              master level, 0..0.35 (0.0875 when the game is first opened: 25% in the settings)
@@ -288,19 +288,17 @@ G.Music = (() => {
   }
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!E) return; try { document.hidden ? E.ctx.suspend() : E.ctx.resume(); } catch (e) {} });
 
+  // (a new context, js/sound.js: the same track goes on from the bar it was in)
+  G.Sound.add({ name: 'music', ctx: () => E && E.ctx, make: (c) => { const old = cur; E = makeEngine(c, true); cur = null; if (!timer) timer = setInterval(tick, 25); if (want) go(want); if (cur && old && old.name === cur.name) cur.bar = old.bar; } });
+
   return {
     TRACKS: Object.keys(TR),
-    unlock() {
-      try {
-        if (!E) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; E = makeEngine(new AC(), true); timer = setInterval(tick, 25); if (want) go(want); }
-        if (E.ctx.state === 'suspended' && !document.hidden) E.ctx.resume();
-      } catch (e) {}
-    },
+    unlock() { G.Sound.wake(true); },
     setTrack(name) { want = name || null; try { go(want); } catch (e) {} },
     get track() { return want; },
     get muted() { return muted; },
-    toggle() { muted = !muted; try { localStorage.setItem(LS, muted ? '1' : '0'); } catch (e) {} applyMaster(); },
-    get volume() { return vol; }, set volume(v) { vol = Math.max(0, Math.min(0.35, v)); applyMaster(); try { localStorage.setItem('warcamp_music_vol', String(vol)); } catch (e) {} }, // capped: above ~0.35 the mix can clip
+    toggle() { muted = !muted; try { localStorage.setItem(LS, muted ? '1' : '0'); } catch (e) {} applyMaster(); G.Sound.look(); },
+    get volume() { return vol; }, set volume(v) { vol = Math.max(0, Math.min(0.35, v)); applyMaster(); G.Sound.look(); try { localStorage.setItem('warcamp_music_vol', String(vol)); } catch (e) {} }, // capped: above ~0.35 the mix can clip
     duck(on) { duckF = on ? 0.5 : 1; applyMaster(); },
     _renderOffline(name, seconds = 8, volume) {
       const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; const sr = 44100;

@@ -151,7 +151,6 @@ G.initInput = (cv) => {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     if (e.isPrimary) letGo(); // (the first finger down: no other can still be there, whatever was last heard of it)
     ptrs.set(e.pointerId, lp(e));
-    G.Sfx.unlock(); if (G.Music) G.Music.unlock();
     if (ptrs.size > 1 && I.down && I.drag && I.drag.keep && I.moved) return; // (a card is being carried: another finger, or the palm of the hand, changes nothing)
     if (ptrs.size === 2) { // start pinch
       if (I.drag && I.drag.cancel) I.drag.cancel(); I.drag = null; I.pressHit = null; I.down = false; I.pinch = pinchState(); return;
@@ -305,7 +304,7 @@ G.Sfx = (() => {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.15;
     const m = ctx.createGain(); m.gain.value = 0.9 * vol; m.connect(comp); comp.connect(ctx.destination); return m;
   };
-  const unlock = () => { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = chain(ac); } catch (e) {} };
+  let born = 0; G.Sound.add({ name: 'effects', ctx: () => ac, make: (c) => { ac = c; master = chain(c); ends.length = 0; born = performance.now(); } }); const unlock = () => G.Sound.wake(true); // (when it starts and what wakes it again: js/sound.js)
   const NB = new WeakMap();
   const nbuf = (c) => { let b = NB.get(c); if (!b) { b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; NB.set(c, b); } return b; };
 
@@ -428,7 +427,7 @@ G.Sfx = (() => {
     set volume(v) { vol = Math.max(0, Math.min(1, v)); if (master) master.gain.value = 0.9 * vol; try { localStorage.setItem('warcamp_sfx_vol', String(vol)); } catch (e) {} },
     play(n, o = {}) {
       if (muted || vol <= 0 || G.Sfx.quiet || !ac || !SND[n]) return;
-      const now = performance.now(); if (now - (last[n] || 0) < (FAST[n] || 40)) return; last[n] = now;
+      const now = performance.now(); if (now - (last[n] || 0) < (FAST[n] || 40)) return; last[n] = now; if (ac.state !== 'running' && now - born > 1500) return; // (asleep: its clock stands still, and everything asked for meanwhile would come at once when it wakes)
       // voice cap for phones: drop combat sounds when lots are already ringing
       const t = ac.currentTime; while (ends.length && ends[0] < t) ends.shift();
       if (ends.length > 24 && !UI.has(n)) return;

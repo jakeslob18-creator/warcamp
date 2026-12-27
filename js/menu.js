@@ -49,6 +49,7 @@
     G.txt(c, M && !M.muted ? pct(M.volume / MUSIC_MAX) : 'Off', sx + sw + 12, y, '#cfc6d8', 11, 'left', true);
     y += step;
     G.txt(c, 'Sound effects', PX + 46, y, '#f0e4c8', 12, 'left', true);
+    { const s = G.Sound.state, say = s === 'asleep' ? 'asleep: tap the screen' : s === 'blocked' ? 'held back by this device' : G.Sound.heardOnSilent ? '' : 'silent with the ring switch'; if (say && !G.Sfx.muted) G.txt(c, say, PX + 46, y + 11, '#e0a860', 8.5, 'left'); } // (js/sound.js: why nothing is heard)
     muteBtn(c, PX + 16, y - 10, 'sfx', !G.Sfx.muted, () => G.Sfx.toggle());
     let lastPing = 0;
     G.slider(c, sx, y, sw, G.Sfx.volume, (v) => { G.Sfx.volume = v; if (G.Sfx.muted && v > 0) G.Sfx.toggle(); const n = performance.now(); if (n - lastPing > 120) { lastPing = n; G.Sfx.play('cardHover'); } }, { id: 'sfx', off: G.Sfx.muted });
