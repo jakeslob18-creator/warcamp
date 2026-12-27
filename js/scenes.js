@@ -352,6 +352,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     for (const p of placed) { c.strokeStyle = '#ffffff'; c.globalAlpha = 0.35 + Math.sin(t * 4) * 0.15; c.beginPath(); c.ellipse(p.x, p.y + 2, 16, 7, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
   }
   function drawDeploy(c, t) {
+    if (G.DREAD && G.FinalBoss && G.FinalBoss.isFinal(kind, s) && B.alone) { const n = B.units.filter((u) => u.team === 0 && u.alive && B.alone(u) > 0.4).length; if (n) { const w = 'Dread of the crown: units without a trait bonus are weak against the Emperor'.replace('Emperor', (G.FinalBoss.current(s) || {}).lord || 'Emperor'), z = G.fitPx(c, w, G.W - 300, G.bodyPx('note', 10)); c.font = `700 ${z}px ${G.FONT}`; const tw = c.measureText(w).width; c.fillStyle = 'rgba(16,6,26,0.7)'; c.fillRect(G.W / 2 - tw / 2 - 8, 40, tw + 16, z + 7); G.txt(c, w, G.W / 2, 44 + z / 2, '#d8a8ff', z, 'center'); } } // (js/battle.js alone())
     { const [zs] = toScreen(ZX, 0), [es] = toScreen(ZX + 40, 0); if (zs > 70) G.txt(c, 'YOUR SIDE', zs - 50, 33, '#9ac0ff', 10); if (es < G.W - 130) G.txt(c, 'ENEMY', G.W - 12, 33, '#ff9a9a', 10, 'right'); }
 
     // your units and your spells lie in the box; where the gem pouch is at Snik's stand the controls

@@ -173,7 +173,8 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     };
     // in the world (inside the camera): his fallen husk, then the rising
     ctl.drawWorld = (c, t) => {
-      const B = getB(); if (!B) return; ctl.M = c.getTransform(); if (VF) VF.tick(voice, B, ctl.stage); // (every frame, before the fight too)
+      const B = getB(); if (!B) return; ctl.M = c.getTransform();
+      if (B.alone && B.time < 6 && !B.over) { const k = B.time < 4.5 ? 1 : (6 - B.time) / 1.5; for (const u of B.units) if (u.team === 0 && u.alive && !u.summoned && B.alone(u) > 0.4) for (let i = 0; i < 3; i++) { const q = (t * 0.7 + i / 3 + (u.x * 0.13) % 1) % 1; c.globalAlpha = k * (1 - q) * 0.9; c.fillStyle = q < 0.4 ? '#c878ff' : '#7a2cc0'; c.fillRect(Math.round(u.x + Math.sin(q * 5 + i * 2 + u.y) * 5) - 1, Math.round(u.y - (u.alt || 0) - (u.spr ? u.spr.h : 20) * (0.55 + q * 0.6)), q < 0.4 ? 3 : 2, q < 0.4 ? 3 : 2); } c.globalAlpha = 1; } // (the dread of the crown on whoever stands alone: js/battle.js alone()) if (VF) VF.tick(voice, B, ctl.stage); // (every frame, before the fight too)
       // the true death: what was in the emperor goes looking for somebody new. The dark of the hells comes off the body and creeps over the field into our camp (js/story.js)
       if (ctl.stage === 2 && B.over && B.winner === 0 && G.Story && G.Story.seep) { if (ctl.dark == null) { ctl.dark = t; const u = B.units.find((q) => q.card && q.card.uid === 'boss2') || B.units.find((q) => q.team === 1 && q.card && q.card.boss); ctl.from = u ? [u.x, u.y - 14] : [500, 150]; } const a = t - ctl.dark - 0.3; if (a > 0) G.Story.seep(c, t, [ctl.from[0], ctl.from[1], 22, 12], [26, 150 + (((B.T && B.T.H) || 272) - 272) / 2], clamp01(a / 2.5), { n: 40, s: 0.17, big: 1.1 }); }
       if (spec.drawWorld && spec.drawWorld(c, t, ctl, B) === true) return;

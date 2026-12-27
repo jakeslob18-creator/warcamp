@@ -109,7 +109,7 @@ G.BEAST_DEN = { alphaHeal: 0.4, // v0.9.16: retuned for the new rarity odds (eac
   fights: {
     rare: [[1, 1.2, 1.1], [2, 2, 1.35], [4, 2, 1.35], [3, 2, 1.4], [4, 2.2, 1.5], [5, 2.5, 1.55], [4, 1.8, 1.45], [5, 2.3, 1.55], [5, 2.5, 1.6]],
     epic: [[0, 0], [1, 0], [2, 1.5, 1.2], [1, 0], [3, 1.2, 1.15], [4, 1.8, 1.4], [2, 0], [3, 1.6, 1.4], [3, 1.8, 1.45]],
-    legendary: [[0, 0], [0, 0], [1, 0], [0, 0], [1, 0], [2, 0], [2, 1, 1], [2, 1.35, 1.15], [2, 0]] /* (3-1, 3-2: a Tier 2 beast at the head of Tier 3 escorts, as hard as the stage's boss) */ },
+    legendary: [[0, 0.52, 0.62], [0, 0.72, 0.8], [1, 0], [0, 0], [1, 0.6, 0.7], [2, 0.6, 0.68], [2, 0.88, 0.9], [2, 1.05, 1], [2, 0.54, 0.6]] /* v0.9.161 (user, 27 Dec: his friend's lost run; work/comp): teams of the middle of the stage beat them 30 80 100 95 78 70 82 75 40 % of the time before */ /* (3-1, 3-2: a Tier 2 beast at the head of Tier 3 escorts, as hard as the stage's boss) */ },
   // the very first dens (1-1), by map column: a young warband has won only a fight or two. [the beast's health ×, attack ×, escorts fewer]
   young: { 2: [0.72, 0.85, 1], 3: [0.88, 0.94, 0] },
   alpha: { hill_giant: 0.7, forest_troll: 0.72, minotaur: 0.9, cyclops: 0.76, giant_ape: 0.85, cerberus: 0.9, giant_scorpion: 1.2, owlbear: 1.15, yeti: 1.2, spider_queen: 1.15 } };

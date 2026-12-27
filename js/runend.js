@@ -305,7 +305,7 @@
         if (t >= T_REVEAL) {
           confetti(c, tNow, t0 + T_REVEAL - skip);
           const qb = G.flavorText(c, `"${quip}"`, cx, quipY, W - 60, { size: 11, col: '#ffcf8a', lines: G.H - quipY > 76 ? 2 : 1 });
-          if (t > T_REVEAL + 1.4) G.button(c, 'New Run', cx - 70, Math.round(qb + 3), 140, 32, '#c0402a', () => { RN.clear(); G.go(G.TitleScene()); }, { size: 14 });
+          if (t > T_REVEAL + 1.4) G.button(c, G.Story ? 'Continue' : 'New Run', cx - 70, Math.round(qb + 3), 140, 32, '#c0402a', () => { const home = () => { RN.clear(); G.go(G.TitleScene()); }; if (G.Story) G.go(G.Story.thanks(home)); else home(); }, { size: 14 }); // (a last word from the throne first: js/story.js)
         }
       },
       get phase() { const t = (G.time - (t0 || G.time)) + skip; return t < T_DRUM ? 'review' : t < T_REVEAL ? 'drumroll' : 'mvp'; },

@@ -1337,6 +1337,9 @@ The story. A Demon Emperor holds every land from the forest to the Throne of Ash
 ## v0.9.160
 All four final bosses, in both of their forms, wear the emperor's crown: the very same battered one that waits on the throne and that you put on at the end (one point snapped off, one bent outward, a stone missing, the gold gone dull). And it is the dark of the hells that makes an emperor: it pours out of the throne in the prologue, leaves the slain boss on the last battlefield and creeps into your camp, and in the ending it gets into you over a hundred years on the throne, until you are what you came to slay. A few of the lines on the march hint at it as well.
 
+## v0.9.161
+Balance, on the enemy's side only. The final bosses go by your team now: with a species at its highest bonus and a few Tier 3 epics, a Tier 2 legendary or better, you can beat them; a mixed bag of cards can't, unless it holds two or more Tier 3 legendaries or mythics. For that they are lighter, but the crown spreads dread: units without a trait bonus deal up to 45% less damage to its wearer and take up to 45% more. The four are as hard as one another. The stage bosses on the way are fairer to a team that is growing into its comp (the Spider Queen's brood in 2-1, the Bone Tide and the Night Court in 3-1 most of all), and so are legendary beasts in their dens. The ending: the crown rises to meet your hand, all its power within your grasp, before the dark of the hells gets into you; and after the Hall of Fame there is a last word from the throne, with a button to share the game. The WANTED posters show the beast's face close up.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -720,6 +720,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     pl_mound: { z: 1.75, y: -2 },
     beast_chimera: { z: 1.6, x: [-13, -13, -14], y: [-9, -10, -10] }, // (all three heads)
   };
+  G.CARD_ZOOM = CARD_ZOOM; // (the wanted posters show the same close-up: js/bounty.js)
   function drawArt(c, card, def, ax, ay, aw, ah, t, big, aw0 = aw, soft) { // aw0: the window the art is sized for (a thicker frame doesn't shrink it)
     const tier = card.tier || 1;
     const base = G.RACES[def.race] || '#555';

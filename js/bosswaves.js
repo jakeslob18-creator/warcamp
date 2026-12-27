@@ -124,6 +124,9 @@
   // v0.9.135 (user, 26 Dec: "Look into the balance of stage bosses other than the final boss, ensuring theyre all around the same difficulty as each other, with each stage more difficult than the last,
   // having the final boss still be the hardest"): every wave fought by the teams 80 simulated runs had there, without spells (work/stageboss). Before, two of 3-2's were beaten by 16 and 33 % (the final bosses, for good: 19 %), the third by 62 %,
   // 1-3's dragon by 60 % and its neighbours by over 90 %. Aimed at, stage by stage: 93, 90, 86, 83, 78, 72, 65, 55 % beaten. (The Goblin King himself is as he always is: kb 1)
+  // v0.9.161 (user, 27 Dec: "ensure that a team built up into a winning team comp over time should be able to win against each boss building up to the final battle, unless they don't recieve enough of their build in time"): measured with teams on
+  // their way to a comp (work/comp: one species first, tiers and worth as the simulated runs have them there; with their first epic or legendary, or without), against the same worth of cards with nothing in common. Before, stage by
+  // stage: 99 95 95 88 90 81 75 95 % beaten by the first, 100 86 83 81 61 72 46 64 % by the others; the worst were the Brood of the Deep (the Spider Queen, 73-83), the Bone Tide (46-75) and the Night Court (58-70)
   G.BOSS_WAVES = [
     [ // 1-1 Whisperwood
       W('The Goblin Warband', ['goblin_chieftain', 1], [['goblin_stabbers', 1], ['goblin_slingers', 1], ['wolves', 1]], 0.91), // (v0.9.57: a second pack of stabbers; it was nearly a free win)
@@ -138,29 +141,29 @@
     ],
     [ // 1-3 Cinderpeak
       W('Wings of Cinder', ['red_dragon', 1], [['kobolds', 1], ['dragonfolk', 1], ['kobold_slingers', 1]], 0.8, 0.8), // (kb: the dragons are stronger since v0.9.142, their waves are not)
-      W("The Forge-Lord's March", ['fire_giant', 1], [['ogre', 1], ['kobolds', 2], ['fire_elemental', 1], ['kobolds', 1], ['kobold_slingers', 1]], 1.15),
-      W('The Ashen Clans', ['black_orc', 1], [['orc_warchief', 1], ['orc_berserker', 2], ['boar_riders', 1], ['orc_drummers', 1], ['orc_axethrowers', 2]], 1.09),
+      W("The Forge-Lord's March", ['fire_giant', 1], [['ogre', 1], ['kobolds', 2], ['fire_elemental', 1], ['kobolds', 1], ['kobold_slingers', 1]], 1.1),
+      W('The Ashen Clans', ['black_orc', 1], [['orc_warchief', 1], ['orc_berserker', 2], ['boar_riders', 1], ['orc_drummers', 1], ['orc_axethrowers', 2]], 1.02),
     ],
     [ // 2-1 Hollow Caves
-      W('The Many-Eyed Court', ['beholder', 2], [['mind_flayer', 1], ['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]], 0.85), // (v0.9.141: it was the hardest of the four, 70 % beaten; now 80)
-      W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]], 1.21, 1), // (1.12 until v0.9.153: he calls fewer goblins now)
-      W('Brood of the Deep', ['spider_queen', 2], [['giant_scorpion', 2], ['giant_spiders', 2], ['giant_spiders', 1], ['giant_rats', 2]], 1.15),
-      W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 2], ['sproutlings', 2]], 1.12), // (v0.9.141: the Mound heals half as much, G.OVERGROWTH.boss; for it 7 % stronger)
+      W('The Many-Eyed Court', ['beholder', 2], [['mind_flayer', 1], ['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]], 0.74), // (v0.9.141: it was the hardest of the four, 70 % beaten; now 80)
+      W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]], 1.08, 0.94), // (1.12 until v0.9.153: he calls fewer goblins now)
+      W('Brood of the Deep', ['spider_queen', 2], [['giant_scorpion', 2], ['giant_spiders', 2], ['giant_spiders', 1], ['giant_rats', 2]], 1, 0.92),
+      W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 2], ['sproutlings', 2]], 1.05), // (v0.9.141: the Mound heals half as much, G.OVERGROWTH.boss; for it 7 % stronger)
     ],
     [ // 2-2 Rimeglass Grotto
-      W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['ice_wolves', 1], ['wolves', 1]], 1, 0.9),
-      W('Court of the Frost Jarl', ['frost_giant', 2], [['frost_giant', 1], ['hill_giant', 2], ['ogre', 2], ['ice_wolves', 2]], 1.16),
-      W('The Long Wake', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 2]], 1.23),
+      W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['ice_wolves', 1], ['wolves', 1]], 0.95, 0.86),
+      W('Court of the Frost Jarl', ['frost_giant', 2], [['frost_giant', 1], ['hill_giant', 2], ['ogre', 2], ['ice_wolves', 2]], 1.13),
+      W('The Long Wake', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 2]], 1.11),
     ],
     [ // 2-3 Magma Veins
-      W('The Molten Heart', ['lava_golem', 3], [['fire_elemental', 2], ['earth_elemental', 1], ['clay_golem', 2]], 0.94),
-      W('The Foundry Giants', ['fire_giant', 2], [['lava_golem', 2], ['ogre', 3], ['drake_rider', 2], ['kobold_slingers', 3]], 1.06),
-      W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 1], ['lemure', 3], ['imp', 3]], 0.95), // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
+      W('The Molten Heart', ['lava_golem', 3], [['fire_elemental', 2], ['earth_elemental', 1], ['clay_golem', 2]], 0.86),
+      W('The Foundry Giants', ['fire_giant', 2], [['lava_golem', 2], ['ogre', 3], ['drake_rider', 2], ['kobold_slingers', 3]], 0.92),
+      W('The Hound Master', ['cerberus', 3], [['hellhound', 3], ['hound_rider', 1], ['lemure', 3], ['imp', 3]], 0.83), // (BALANCE-2: Molten Heart / Foundry Giants escorts up a tier and one Hound Master rider down one, after lava golem, fire giant and ogre T2/T3 were trimmed and the hound rider's T3 raised: 66/72/38% -> 50/47/50%)
     ],
     [ // 3-1 River Styx (it was 3-2 until 24 Dec: one escort a tier down in all but the Serpent, so 3-1 is as hard as it was)
-      W('The Bone Tide', ['necromancer', 3], [['death_knight', 1], ['skeletons', 1], ['zombies', 1], ['skeleton_archers', 1], ['plague_bearer', 1]], 0.95),
-      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 2], ['skeleton_minotaur', 1], ['spectre', 2], ['skeletons', 2]], 1.08),
-      W('The Styx Serpent', ['hydra', 3], [['skeleton_minotaur', 3], ['hydra', 3], ['spectre', 2], ['zombies', 3], ['gibbering_mouther', 2], ['plague_bearer', 1], ['skeletons', 3]], 1.07),
+      W('The Bone Tide', ['necromancer', 2], [['death_knight', 1], ['skeletons', 2], ['zombies', 2], ['skeleton_archers', 1], ['plague_bearer', 1]], 1.28, 1.45), // (v0.9.161: Tier 2: at Tier 3 he raises a dragon of bones as strong as a young one, and again and again; it stayed the hardest of all however weak he was himself)
+      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 2], ['skeleton_minotaur', 1], ['spectre', 2], ['skeletons', 2]], 0.89),
+      W('The Styx Serpent', ['hydra', 3], [['skeleton_minotaur', 3], ['hydra', 3], ['spectre', 2], ['zombies', 3], ['gibbering_mouther', 2], ['plague_bearer', 1], ['skeletons', 3]], 0.98),
       W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 1], ['sporecaps', 2], ['sporecaps', 2]], 0.98), // (as in 2-1; it was 0.9)
     ],
     [ // 3-2 Avernus Wastes (it was 3-1: one escort a tier up; the Black Wings bring a hellhound more as well)

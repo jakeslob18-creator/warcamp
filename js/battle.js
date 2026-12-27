@@ -401,6 +401,13 @@ G.Battle = function (cfg) {
   // a shroud over one that has only just got up (t.shroud { t0: since when, full: so long it keeps off all it can, over: then it thins out for so long, k: how much of every blow it takes, cap: and no blow is worth more than that share of its health }: Miasmar's flock, js/units/miasmar.js):
   // user, 27 Dec, a film of it: "Look into the revived units not immediately dying". What is left of a blow; nothing swallows it meanwhile
   const shrouded = (t, a) => { const s = t.shroud, q = B.time - s.t0 - s.full; if (q >= s.over) { t.shroud = null; return a; } return q <= 0 ? Math.min(a * (1 - s.k), t.maxhp * s.cap) : a * (1 - s.k * (1 - q / s.over)); };
+  // THE DREAD OF THE CROWN: what the emperor (a final boss, both forms: def.emperor, js/balance.js) has over those who stand alone. User, 27 Dec: "a team with 6/6 species trait / a good team comp should be able to beat the final boss with
+  // enough tier 3 epics or tier 2 and up legendary / legendaries ... A team with little to zero team comp built that also doesnt have multiple tier 3 legendaries or mythics, should NOT be able to beat the final boss, even with spells".
+  // Whoever has no trait bonus does less to him and is hurt more by him; the better its best trait (species or class, two of a kind at least), the less of that, none at its highest level. Two or more Tier 3 legendaries or mythics fear nothing.
+  // alone(u): 0 (one of a team) .. 1 (nobody's). Only the emperor himself, never his court; spells are nobody's: they do what they always do
+  const great = (v) => v.def.rarity === 'mythic' || (v.def.rarity === 'legendary' && ((v.card && v.card.tier) || 1) >= 3);
+  const alone = (u) => { if (u._al != null) return u._al; if (u.team === 1) return (u._al = 0); const d = u.def; let b = 0; if (great(u) && B.units.some((v) => v !== u && v.team === u.team && !v.summoned && v.def !== d && great(v))) b = 1; else for (const q of (B.traits && B.traits[u.team]) || []) if ((q.id === d.race || q.id === d.cls) && q.count > 1 && q.level > 0) b = Math.max(b, q.level / q.thresholds.length); return (u._al = 1 - b); };
+  B.alone = alone;
   function damage(src, t, amt, o = {}) {
     if (!t || !t.alive || t.gone || B.over) return 0; // (B.over: the fight is won or lost, nobody is hurt any more: user, 27 Dec)
     if (t.dodge && src && !o.fire && !o.explode && !o.type && (o.dr || dodges(t, src, src.x, src.y, false)) === 1) { if (t.riposte) t.sure = true; FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
@@ -427,6 +434,7 @@ G.Battle = function (cfg) {
         if (!(t._immT > B.time)) { t._immT = B.time + 0.5; B.texts.push({ x: t.x, y: t.y - (t.alt || 0) - (t.z || 0) - t.spr.h * 0.5 - 6, s: 'IMMUNE', c: '#7a7484', sz: 1, t: 0.9, vy: -22 }); }
         return 0; } }
     if (type === 'lightning' && t.alt < 4 && t.z < 3 && !o.noFire) T.ignite(t.x, t.y, 4, 0.45); // a lightning strike sets the grass alight
+    { const w = src || CREDIT || ACTOR; if (w && w.team !== t.team) { if (t.def.emperor) eff *= 1 - G.DREAD.less * alone(w); else if (w.def.emperor) eff *= 1 + G.DREAD.hurt * alone(t); } } // (the dread of the crown)
     if (t.dmgRed) eff *= 1 - t.dmgRed;
     if (t.shroud) eff = shrouded(t, eff);
     if (eff <= 0) return 0;
