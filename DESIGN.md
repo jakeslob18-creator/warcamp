@@ -1328,6 +1328,9 @@ Mana works differently for everybody: a unit fills its ability by striking, slow
 ## v0.9.157
 - The old blue dragon's second horn stands up behind the first, short and thick at the root, like a bull rhino's (js/eight/drakes.js headGear).
 
+## v0.9.158
+- The dragons' closed mouths look closed: a dark seam and the lower lip in shadow, in the colour of their own skin; the red inside only shows once the jaws open (js/eight/drakes.js mouthOf).
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
