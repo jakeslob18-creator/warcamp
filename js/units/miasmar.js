@@ -18,6 +18,9 @@
   const ICHOR = '#c8f04a', ICHOR_D = '#7a9a1e', PALE = '#f4ffc0', BRUISE = '#a06ab0', FLY = '#14100e';
   // the risen: 75% of the health and the bite they had, a little slower (they shamble)
   const FLOCK = { hp: 0.75, atk: 0.75, spd: 0.85 };
+  // his flies lie thick over each of them as it gets up, in the middle of those it fell among (user, 27 Dec, a film: one scream of a Mandrake King's, the Thorn Mother's roots and her bells had the whole flock dead again within a
+  // second): 85% of every blow is lost in them for 2.5 s, and none takes more than a tenth of its health, then they thin out
+  const SHROUD = (G.SHROUD = { k: 0.85, cap: 0.1, full: 2.5, over: 1.5 });
   // balance (work/miasmar/bal.js): budget: his court; hp2 / atk2: his second form's share of its card
   const TUNE = { budget: 0.4, hp2: 0.47, atk2: 0.45 };
 
@@ -28,7 +31,7 @@
     miasmar: { name: 'Miasmar the Plague', cardName: 'Miasmar', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1000, atk: 38, armor: 38,
       range: 32, speed: 21, aspd: 1.6, cost: 10, sprite: 'miasmar', weapon: 'club', big: true, rad: 22, poise: 400, foot: [6, 'bare'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'poison', resist: { poison: 1, frost: 0.5 }, passive: 'miasmar', biomes: ['throne'],
-      passiveDesc: 'Shepherd of the Dead: his flies settle on every one of your troops that falls. When his mask breaks, all of them rise again and fight for him, at 75% strength.',
+      passiveDesc: 'Shepherd of the Dead: his flies settle on every one of your troops that falls. When his mask breaks, all of them rise again and fight for him, at 75% strength, his flies thick about them: for their first moments on their feet little hurts them.',
       ability: { id: 'miasmar_censer', mana: 60, name: 'Censer of Plague', desc: 'Demon Lord of Pestilence. In turn: leaves a cloud of plague that hangs over your troops, sends swarms of flies that sicken whoever they find, and calls the damned to his side. Beware: every one of your troops that falls while he wears his mask will rise and fight for him, at 75% strength, once it breaks.' } },
     miasmar_unmasked: { name: 'Miasmar Unmasked', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1350, atk: 70, armor: 42,
       range: 34, speed: 24, aspd: 1.35, cost: 10, sprite: 'miasmar2', weapon: 'club', big: true, rad: 25, poise: 600, foot: [7, 'bare'], body: 'biped',
@@ -137,11 +140,16 @@
   const watch = (B) => { if (B._plagueWatch) return; B._plagueWatch = true; let T = 0; (B.tickers || (B.tickers = [])).push((dt) => { if ((T += dt) > 0.25) { T = 0; for (const v of B.units) if (!v._plagued && mine(v)) claim(B, v); }
     if (B.over && B.winner === 0 && !B._flock && B.finalPhase !== 2) { B._flock = fallen(B); for (const v of B.units) if (v.alive && v.status) v.status.poison = null; } // (the first phase is won: these are his dead, and the sickness lets go of the living)
     return B.finalPhase !== 2; }); };
+  // the flies over one of the risen, going round it behind and before, fewer and fewer as they thin out
+  function shroud(B, z) { const S = (z.shroud = { t0: B.time, full: SHROUD.full, over: SHROUD.over, k: SHROUD.k, cap: SHROUD.cap }), sd = (z.x * 13 + z.y * 7) % 97, n = Math.round(Math.max(16, Math.min(56, 12 + z.rad * 1.9)) * (G.LOW ? 0.6 : 1)), s = z.rad > 11 ? 2 : 1;
+    for (const near of [0, 1]) (B.sortFx || (B.sortFx = [])).push({ get y() { return z.y + (near ? 0.7 : -0.7); }, done: () => !z.alive || z.shroud !== S || B.time - S.t0 > S.full + S.over, draw(c, now) { if (z.gone) return; const q = now - S.t0, a = Math.min(1, q / 0.35) * (q > S.full ? 1 - (q - S.full) / S.over : 1), H = z.spr.h, W = z.rad * 1.15 + 5, x0 = z.x, y0 = z.y - (z.alt || 0) - (z.z || 0);
+      for (let i = 0; i < n; i++) { if ((i * 0.618) % 1 > a) continue; const w = now * (2.6 + (i % 5) * 0.7) * (i & 1 ? 1 : -1) + i * 2.4 + sd, d = Math.sin(w); if ((d > 0) !== !!near) continue; const r = W * (0.72 + 0.28 * Math.sin(i * 1.7 + now * 1.3)), h = H * (0.08 + 0.92 * ((i * 0.381) % 1)) + Math.sin(w * 1.9 + i) * 3; const X = Math.round(x0 + Math.cos(w) * r), Y = Math.round(y0 - h + d * r * 0.28); const f = (i + (now * 24 | 0)) & 1; c.fillStyle = i % 3 === 0 ? ICHOR : FLY; c.fillRect(X, Y, 2, s); c.fillStyle = i % 3 === 0 ? PALE : f ? '#b9c47a' : '#6f7a3c'; c.fillRect(X + (f ? 1 : 0), Y - 1, 1 + (s > 1 && f ? 1 : 0), 1); }
+      c.save(); c.globalAlpha = 0.6 * a; c.strokeStyle = '#a9cc3a'; c.lineWidth = 1 + s * 0.5; for (let k = 0; k < 4; k++) { const w = now * (1.9 + k * 0.4) * (k & 1 ? -1 : 1) + k * 1.9 + sd, h = H * (0.14 + 0.24 * k) + Math.sin(now * 2 + k) * 2, r = W * (0.96 - 0.09 * k); c.beginPath(); let on = 0; for (let j = 0; j <= 14; j++) { const v = w + j * 0.16, d = Math.sin(v); if ((d > 0) !== !!near) { on = 0; continue; } const X = x0 + Math.cos(v) * r, Y = y0 - h + d * r * 0.28 - j * 0.35; if (on) c.lineTo(X, Y); else c.moveTo(X, Y); on = 1; } c.stroke(); } c.restore(); } }); } // (wisps of the plague drawn round after them) (a dark body, and the glint of its wings every other moment)
   // they get up where they fell, one after another, nearest to him first
   function riseAll(B, u, first) {
     const L = (B._flock || fallen(B)).slice().sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)); if (!L.length) return 0; const step = Math.min(0.09, 2.4 / L.length);
     L.forEach((v, i) => { v._plagued = true;
-      B.rises.push({ t: first + i * step, x: v.x, y: v.y, id: v.def.id, tier: v.card && v.card.tier || v.tier || 1, team: u.team, uid: (v.card && v.card.uid) || 'z', k: FLOCK, u: v, late: 0.5, up: (z) => { v._risen = true; z.face = u.face; z.stun = Math.max(z.stun || 0, 0.5); z.flash = 0.3;
+      B.rises.push({ t: first + i * step, x: v.x, y: v.y, id: v.def.id, tier: v.card && v.card.tier || v.tier || 1, team: u.team, uid: (v.card && v.card.uid) || 'z', k: FLOCK, u: v, late: 0.5, up: (z) => { v._risen = true; z.face = u.face; z.stun = Math.max(z.stun || 0, 0.5); z.flash = 0.3; shroud(B, z);
         for (const K of ['dying', 'decals']) if (B[K]) B[K] = B[K].filter((d) => d.u !== v); // (the body itself gets up)
         B.api.FX.ring(z.x, z.y, 10 + z.rad, ICHOR); motes(B.api, z.x, z.y, 2, 7, ICHOR, 24); } }); });
     return L.length;

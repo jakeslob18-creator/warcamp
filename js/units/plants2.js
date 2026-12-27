@@ -298,7 +298,7 @@
 
   // ---------------------------------------------------------------- the flytrap: snapped up, tossed back, swallowed, digested ----------------------------------------------------------------
   const FT = (G.FLYTRAP = { lim: [8.6, 9.6, 11.6], dur: 3, dps: [0.85, 1.05, 1.3], pct: 0.07, heal: [0.5, 0.55, 0.65], clamp: 1.7, nip: 0.8, grow: 1.08, meals: 5 }); // lim: the weight class it can swallow; dps (of its attack) + pct (of the prey's health) a second
-  const canEat = (u, v, T) => here(v) && !v.big && (!v.heavy || T >= 3) && !(v.card && v.card.boss) && !(v.revives && v.revives.length) && (v.wrad || v.rad) <= FT.lim[T - 1] && G.matOf(v.def) !== 'spirit';
+  const canEat = (u, v, T) => here(v) && !v.shroud && !v.big && (!v.heavy || T >= 3) && !(v.card && v.card.boss) && !(v.revives && v.revives.length) && (v.wrad || v.rad) <= FT.lim[T - 1] && G.matOf(v.def) !== 'spirit';
   // the prey between the lobes: behind the trap, so its lashes lie over it; it slides in feet last
   function drawCatch(c, u, F, put, time) { const g = u.grab, v = g.v, m = F.maw; if (!m) return; const vf = G.unitFrame(v, time), q = clamp((g.t - 0.14) / 0.5, 0, 1), l = Math.hypot(m.dx, m.dy) || 1, h = vf.ay, wob = sin(g.t * 34) * 0.16 * (1 - q * 0.5), off = lerp(0.62, 0.12, q) * h;
     c.save(); c.translate(m.x, m.y); c.rotate(Math.atan2(m.dy, m.dx) - PI / 2 + wob); c.drawImage(vf.c, -Math.round(vf.ax), -Math.round(vf.ay) + Math.round(off)); c.restore(); put(); void l; } // (its feet point out of the mouth)

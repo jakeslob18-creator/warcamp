@@ -19,7 +19,7 @@
   const tier = (u) => clamp(u.asT || (u.card && u.card.tier) || u.tier || 1, 1, 3), here = (v) => v && v.alive && !v.gone && !v.held && !v.swallowed, low = (api, v) => !api.flying(v) && !(v.z > 6) && !(v.alt > 6), boss = (v) => !!(v.card && v.card.boss), top = (v) => v.y - (v.alt || 0) - (v.z || 0) - v.spr.h, wt = (v) => v.wrad || v.rad;
   const list = (B, k) => B[k] || (B[k] = []), tick = (api, f) => { let t = 0; list(api.B, 'tickers').push((dt) => { const d = typeof dt === 'number' && dt > 0 && dt < 0.2 ? dt : 1 / 60; t += d; return f(d, t); }); };
   const light = (v) => !v.big && !v.heavy && !v.pin && !v.stunImm && !boss(v) && !v.grab && !v.coiled && !v.snatch && !v.fall && !(v.def && (v.def.holeFight || v.def.rooted));
-  const canEat = (api, u, v) => here(v) && !v.big && !v.heavy && !boss(v) && !v.pin && !(v.revives && v.revives.length) && wt(v) <= N.eat.lim[tier(u) - 1] && !((G.RAR[v.def.rarity] || {}).idx >= 4) && G.matOf(v.def) !== 'spirit' && low(api, v) && !(v._tmFree > api.B.time) && v.team !== u.team;
+  const canEat = (api, u, v) => here(v) && !v.shroud && !v.big && !v.heavy && !boss(v) && !v.pin && !(v.revives && v.revives.length) && wt(v) <= N.eat.lim[tier(u) - 1] && !((G.RAR[v.def.rarity] || {}).idx >= 4) && G.matOf(v.def) !== 'spirit' && low(api, v) && !(v._tmFree > api.B.time) && v.team !== u.team;
   const roomIn = (u) => u._tm.prey.length < N.eat.cap[tier(u) - 1];
 
   // ---------- what is seen of it ----------

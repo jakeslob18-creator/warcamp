@@ -1299,6 +1299,10 @@ The Thorn Mother folds up like a bud and is drawn smoothly down through an openi
 ## v0.9.150
 Mana works differently for everybody: a unit fills its ability by striking, slowly over time, and by being hurt. Fighters and tanks get more from being hurt, archers and casters more from their shots. Goblins the Goblin King calls up no longer feed the abilities of whoever cuts them down, and their deaths no longer hurry his next call. New rare Beast: the Giant Eagle, which carries man-sized enemies up and drops them on their friends; dragons, wyverns, the Chimera and the Roc do so too. The great ones tear the wings off Horned Devils, Wyrmfiends, Wyrmsworn, eagles and any other flyer their next blow would kill. The Giant Ape is now the Goreback, redrawn in blood red, broader, without the lump on his chest. The five great dragons have new wings and faces at every tier. The Water Elemental rises out of a pool that lies flat on the ground and flows.
 
+## v0.9.151
+**Seized, not drawn in** (user, 27 Dec 09:09): whoever takes hold of somebody has to get its hand (claws, jaws) to him first. js/battle.js G.REACHING, reachFor / handTick (`u.rch`): it steps up with the arm going out, the fist closes where he is (G.HANDS in js/reach.js: where the fist is in every picture of the grab, measured by work/hands/gen.js), a tug, and he goes up in it by what it took hold of (g.up, g.hx); a miss is possible. Dragons, eagles and the Roc come down with their claws on him and carry him by them (clawAt); jaws lunge; the leap out of the sky steers to the flyer, and Goreback brings it down between his raised fists. Winged demons come down to a ground victim before they rise with him.
+**Miasmar's flock lives** (user, 27 Dec 09:25, a film): G.SHROUD: his flies lie thick over the risen for their first 2.5 s on their feet (85 % of every blow lost, none over a tenth of their health, thinning out over 1.5 s; nothing swallows them). His second form a touch weaker for it.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

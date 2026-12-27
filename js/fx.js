@@ -1400,7 +1400,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   }
   // Prey in the jaws: held crosswise at the bite, its middle between the teeth, limbs hanging out on both sides. The grabber draws
   // it: over its own lower jaw, then its upper jaw (everything of the head above the bite) comes down over it again
-  function inJaws(v) { const g = v.held, u = g && g.by; return !!(g && g.jaws && !g.carry && u && u.alive && u.grab === g && (g.ph === 'hold' || g.ph === 'raise' || (g.ph === 'lift' && g.t > 0.12))); };
+  function inJaws(v) { const g = v.held, u = g && g.by; return !!(g && g.jaws && !g.carry && u && u.alive && u.grab === g && (g.ph === 'hold' || g.ph === 'raise' || (g.ph === 'lift' && g.t > 0.11))); };
   function drawPrey(c, u, F, put, time) {
     const v = u.grab.v, fc = F.face; if (!fc) return; if (u.grab.draw) { u.grab.draw(c, u, F, put, time); return; } /* (its own way of holding it: the flytrap, js/units/plants2.js) */ const air = u.grab.air, vf = air ? v.spr.walk[(v.anim | 0) % 4] : G.unitFrame(v, time), /* (a flyer's wings fold in the bite) */ lv = G.hurtLvl(v), body = lv ? G.woundOf(vf.c, G.matOf(v.def), lv, G.bloodOf(v.def)) : vf.c, R = fc.r || 5;
     const mx = fc.x - F.ax + R * 0.78, my = fc.y - F.ay + R * (air ? -0.12 : 0.42), g = u.grab, h = vf.ay, wob = Math.sin((g.t || 0) * (air ? 28 : 38)) * (air ? 0.2 : 0.14), ga = c.globalAlpha;

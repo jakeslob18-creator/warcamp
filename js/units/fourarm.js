@@ -99,7 +99,7 @@
     M.lose = (g) => { const i = M.list.indexOf(g); if (i >= 0) M.list.splice(i, 1); };
     M.shown = (g) => !!(u.alive && u.grab === M && M.list.includes(g) && u.spr && u._e8 && u._e8.fists);
     M.hang = (uu, fr, o, time) => (G.Fourarm.hang ? G.Fourarm.hang(uu, fr, o, time) : null);
-    M.at = (g) => { const v = g.v, p = fistAt(u, g.i), e = Math.min(1, (api.B.time - g.t) / 0.1), z = Math.max(0, p[1] - (v.spr ? v.spr.h : 20) * 0.55); g.x = g.x0 + (p[0] - g.x0) * e; g.z = z * e; g.face = M.face; };
+    M.at = (g) => { const v = g.v, p = fistAt(u, g.i), e = Math.min(1, (api.B.time - g.t) / 0.1), z = Math.max(0, p[1] - (v.spr ? v.spr.h : 20) * 0.55); g.x = g.x0 + (p[0] - g.x0) * e; g.yo = (g.y0 - 0.6) * (1 - e); g.z = z * e; g.face = M.face; };
     const end = () => { for (const g of M.list.slice()) drop(g); u.grab = null; u._look = null; u._own = 0; u.swing = 0; u.aoe = null; u._gc = N.grab.cd[T - 1] * (0.85 + api.R() * 0.3); u.grabCD = Math.max(u.grabCD || 0, 1.5); }; M.end = end;
     const P = (dm) => u.atk * (u.ap || 1) * dm, charge = () => api.manaHit(u), B = api.B;
     // out of its fist and on his own again, from where it held him
@@ -121,7 +121,7 @@
     M.tick = (uu, m, dt) => { const now = B.time; if (now - M.last > 0.2 || u.stun > 0) { end(); return; } M.last = now; M.t += dt; u.face = M.face; u.atkT = Math.max(u.atkT, 0.35); u.swing = 0.12; u.aoe = null; u.swingKind = 'melee'; u._own = 1; u.moving = false;
       for (const g of M.list.slice()) { const v = g.v; if (!v.alive || v.held !== g || v.gone || v.swallowed) { letGo(g); continue; } if (v.team === u.team || v.big || v.heavy) { drop(g); continue; } if (api.R() < dt * 2.5) api.FX.blood(v.x, v.y, v.z + v.spr.h * 0.4, 2, M.face, v); }
       const span = (t) => { M.q = M.t < t[0] ? 0.5 * M.t / t[0] : Math.min(0.999, 0.5 + 0.5 * (M.t - t[0]) / t[1]); return M.t >= t[0] + t[1]; };
-      if (M.ph === 'reach') { const over = span(N.grab.t); if (!M.done && M.t >= N.grab.t[0]) { M.done = true; if (!seizeAll()) { end(); u._gc = 1.2; return; } M.next = plan(api, u, M); soon(u, LOOKS[M.next]); } if (over) go(u, M, M.list.length ? 'hold' : 'home', M.list.length ? 'clutch' : 'home'); if (M.ph === 'hold') M.for = N.grab.shake[0] + api.R() * N.grab.shake[1]; }
+      if (M.ph === 'reach') { if (!M.done) { const L = pick(); if (L.length) { const mx = L.reduce((a, v) => a + v.x, 0) / L.length, my = L.reduce((a, v) => a + v.y, 0) / L.length, dx = mx - u.x, dy = my - u.y, d = Math.hypot(dx, dy) || 1, far = d - (u.rad + 22); if (far > 1) { const m = Math.min(far, 120 * dt); u.x += dx / d * m; u.y += dy / d * m; u.moving = true; } } } /* (it goes to them with its hands out: they aren't drawn to it) */ const over = span(N.grab.t); if (!M.done && M.t >= N.grab.t[0]) { M.done = true; if (!seizeAll()) { end(); u._gc = 1.2; return; } M.next = plan(api, u, M); soon(u, LOOKS[M.next]); } if (over) go(u, M, M.list.length ? 'hold' : 'home', M.list.length ? 'clutch' : 'home'); if (M.ph === 'hold') M.for = N.grab.shake[0] + api.R() * N.grab.shake[1]; }
       else if (!M.list.length && !M.done && M.ph !== 'home') go(u, M, 'home', 'home'); // (they have all got away, or died of it)
       else if (M.ph === 'hold') { M.q = (M.t / 0.46) % 1; if (M.t >= M.for) { if (M.next === 'clap' && M.list.length < 2) M.next = 'dash'; if (M.next === 'hurl') { M.hit = new Set(); next(); } else go(u, M, M.next, M.next); } }
       else if (M.ph === 'home') { M.q = Math.min(0.999, M.t / 0.24); if (M.t >= 0.24) end(); }
