@@ -132,7 +132,8 @@
     brood_wyrm: { tierMul: [0.82, 1.55, 2.7] },
     mind_flayer: { tierMul: [1.25, 1.8, 3.0] },
     goblin_gyrocopter: { tierMul: [1, 1.6, 2.75] },
-    skeleton_dragon: { hp: 194, atk: 13.5 }, // (v0.9.154, user, 27 Dec: "Lets make the skeleton dragon the tier 3 necro summons have essentially the same power as the young dragons": 485 health like a Tier 2 dragon's, and as hard to beat; before 140 and 9)
+    skeleton_dragon: { hp: 194, atk: 11.4 }, // (13.5 until v0.9.154: its breath lasts longer since it flies wider, js/battle.js G.BREATH_RUN)
+    // (v0.9.154, user, 27 Dec: "Lets make the skeleton dragon the tier 3 necro summons have essentially the same power as the young dragons": 485 health like a Tier 2 dragon's, and as hard to beat; before 140 and 9)
     hound_rider: { tierMul: [1, 1.6, 2.7] },
     roc: { tierMul: [0.9, 1.6, 2.5] },
     goblin_pickpockets: { hp: 12, atk: 2.8, tierMul: [1, 1.6, 2.7] },
@@ -476,6 +477,9 @@
   G.DRAGON_BODY = { hp: [265, 485, 1000], atk: [33, 56, 97] }; // (v0.9.144, user 26 Dec: "dragon wyrmlings should be weaker than the normal tier 1 legendary. Tier 2 dragons should be pretty much in-line with other tier 2 legendaries, and then tier 3 should be the same as they currently are")
   Object.assign(G.BREATH_POWER, { blue_dragon: [1.1, 0.93, 1.1], green_dragon: [1.1, 1.18, 1.35], black_dragon: [2, 1.55, 1.85], red_dragon: [1.35, 1.13, 0.9], white_dragon: [0.8, 0.7, 0.72] });
   for (const id of ['red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon']) if (G.UNITS[id]) G.dragonMelee(id, G.DRAGON_BODY);
+  // v0.9.155 (user, 27 Dec: "so that they can use their breath attack more often / longer"): the first breath came at 12 to 17 s, and in half of the fights at Tier 3 never. 55 mana for 70; how they fly it: js/battle.js G.BREATH_RUN. The flame burns a third longer now and they are out of reach the while (duels +18 points), so it is less fierce; before: blue 1.1 / .93 / 1.1, green 1.1 / 1.18 / 1.35, black 2 / 1.55 / 1.85, red 1.35 / 1.13 / .9, white .8 / .7 / .72
+  Object.assign(G.BREATH_POWER, { blue_dragon: [0.95, 0.55, 0.72], green_dragon: [0.95, 0.77, 0.85], black_dragon: [1.4, 0.9, 1], red_dragon: [0.92, 0.64, 0.5], white_dragon: [0.58, 0.4, 0.45] });
+  for (const id of ['red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon']) if (G.UNITS[id]) G.UNITS[id].ability.mana = 55;
   // v0.9.142 (user, 26 Dec): the Orc Warlock flies and throws orbs now, and won far more for it (duels 63 -> 78 %, armies 52 -> 59): a little lighter, most of all at Tier 1. (v0.9.143: he no longer flies off from a single foe, and got some of it back)
   { const d = G.UNITS.warlock, m = [0.875, 0.915, 1]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); }
 })();

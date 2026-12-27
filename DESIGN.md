@@ -1317,6 +1317,10 @@ Mana works differently for everybody: a unit fills its ability by striking, slow
 - King of the Undead: the Tier 3 skeleton dragon is as strong as a young (Tier 2) dragon; he himself has a little less health.
 - Dragons: no more lines in the colour of their breath on their faces; the green and the black dragon have thinner, sharper snouts.
 
+## v0.9.155
+- Dragons fly wider breath runs (js/battle.js G.BREATH_RUN): past the enemy line, round, and back with the flame lit all the way; 55 mana instead of 70. The flame burns longer and comes sooner, and is less fierce for it (js/balance.js BREATH_POWER). The same for the chimera and the skeleton dragon.
+- The five dragons' heads: a hollow bridge and a nose raised over the nostrils, small spines on the brow, a hooked upper lip, a barb at the chin; the pale line along the lip is gone. The grown ones' cards show the whole snout.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -1182,7 +1182,11 @@ G.Battle = function (cfg) {
   // target's row, turn: bank time }. Returns { on, ang, dir, ox, oy }: on = the flame is lit this frame; ang = the cone's
   // axis on the ground plane, always within ~40 degrees of the way it faces; (ox, oy) = the cone's origin, a little behind
   // the jaws so a foe right under them still burns.
-  const BP_TILT = 0.7, BP_WAIT = 2.2; // the cone's most tilt off the way it faces; the most a breath waits (turning, closing in, flying clear) before it simply runs out
+  // How wide it flies (v0.9.155, user 27 Dec: "Dragons can fly further side to side when using their ability so that they can use their breath attack more often / longer, as when they couldnt aim it they wouldn't
+  // fire"): it used to turn as soon as the foes were behind its jaws, and so had them right under its nose again for a mere moment; the rest of the breath went by in turns, unlit. Now it flies on for `far` of the
+  // flame's length before it comes round, and has all of that way to breathe on them; lit, it flies a little slower, and it starts to the side that has the room.
+  G.BREATH_RUN = { far: 0.7, lit: 0.85, out: 2.3, wait: 3.8 };
+  const BP_TILT = 0.7, BP_WAIT = G.BREATH_RUN.wait; // the cone's most tilt off the way it faces; the most a breath waits (turning, closing in, flying clear) before it simply runs out
   function aheadOf(u, dir, mx, len) { // foes ahead of the jaws, nearest first
     const out = []; for (const v of enemiesOf(u)) { if (v.invis > 0 || v.gone || v.swallowed) continue; const ax = (v.x - mx) * dir; if (ax > -v.rad && ax < len + v.rad) out.push(v); }
     return out.sort((a, b) => Math.abs(a.x - mx) - Math.abs(b.x - mx));
@@ -1195,12 +1199,15 @@ G.Battle = function (cfg) {
       const r = score(1), l = score(-1); let dir = r > l ? 1 : l > r ? -1 : 0;
       if (!dir) { let cx = 0, n = 0; for (const v of enemiesOf(u)) if (!(v.invis > 0)) { cx += v.x; n++; } cx = n ? cx / n : t.x; // nothing ahead either way (it's over them): fly out of the crowd for a run-up
         dir = r > 0 ? (Math.sign(t.x - u.x) || u.face) : (Math.sign(u.x - cx) || -u.face); if ((dir > 0 ? maxX(u) - u.x : u.x - X0) < len * 0.6) dir = -dir; }
+      { // they are at its jaws, or close: is there room behind them for a run back? If the other side has more, it turns off that way first and comes at them from there
+        const L = enemiesOf(u).filter((v) => !(v.invis > 0) && !v.gone && !v.swallowed); if (L.length) { const need = mo + len * G.BREATH_RUN.far + 20, lo = Math.min(...L.map((v) => v.x - v.rad)), hi = Math.max(...L.map((v) => v.x + v.rad)), room = (q) => (q > 0 ? maxX(u) - hi : lo - X0), near = (dir > 0 ? lo - u.x : u.x - hi) - mo;
+          if (near < len * 0.35 && room(dir) < need && room(-dir) > room(dir) + 20) dir = -dir; } }
       P = u._bp = { c: u.channel, dir, bank: 0, flip: false, lane: t.y, runs: 0 };
       if (dir !== u.face) { P.bank = P.bank0 = turnT * 0.6; P.flip = true; P.from = -dir; P.dir = -dir; P.v0 = 0; } // already facing the wrong way: a quick turn first
     }
     const sp = Math.max(36, u.speed * (o.spd || 1.6)) * buff(u, 'spd') * (u.status.frost ? 0.6 : 1);
     const ahead0 = aheadOf(u, P.dir, u.x + P.dir * mo, len + 20), lead = ahead0.find((v) => v === t) || ahead0[0];
-    if (lead) P.lane += (lead.y - P.lane) * Math.min(1, dt * 1.5);
+    P.lane += ((lead || t).y - P.lane) * Math.min(1, dt * 1.5); // (on the way out, too: so it comes round already in line with whom it is after)
     if (P.bank > 0) { // banking round: it slows to a stop at the top of the turn and picks up the other way (no kink in
       // its path), the facing comes round half way through. u.bankV tells the motion layer (js/motion.js) to draw the
       // turn as a climbing wheel round, not a flip
@@ -1217,9 +1224,9 @@ G.Battle = function (cfg) {
     // once nothing is left ahead of the jaws it flies on (faster) until it is clear of them all by a jaw's length, so
     // that when it comes round they are all in front of it again; then it banks. The field's edge turns it too
     let behind = false, clear = true;
-    if (!ahead0.length) for (const v of enemiesOf(u)) { if (v.invis > 0 || v.gone || v.swallowed) continue; const bx = (u.x - v.x) * P.dir; if (bx > -v.rad) { behind = true; if (bx < mo + 12 + v.rad) clear = false; } }
+    if (!ahead0.length) for (const v of enemiesOf(u)) { if (v.invis > 0 || v.gone || v.swallowed) continue; const bx = (u.x - v.x) * P.dir; if (bx > -v.rad) { behind = true; if (bx < mo + Math.max(12, len * G.BREATH_RUN.far) + v.rad) clear = false; } }
     if ((!ahead0.length && behind && clear) || edge < 14 + u.rad) { P.bank = P.bank0 = turnT; P.flip = true; P.from = P.dir; P.v0 = Math.min(sp * 1.4, sp * (ahead0.length ? 1 : 2)); P.runs++; } // (it carries its speed into the turn)
-    u.x += P.dir * sp * (ahead0.length ? 1 : 2) * dt; // (flying clear of them, or closing in, it picks up speed)
+    u.x += P.dir * sp * (ahead0.length ? G.BREATH_RUN.lit : G.BREATH_RUN.out) * dt; // (flying clear of them, or closing in, it picks up speed)
     u.y += Math.sign(P.lane - u.y) * Math.min(Math.abs(P.lane - u.y), sp * 0.45 * dt); u.moving = true; clampU(u);
     if (!ahead0.length) { // nothing in reach ahead (closing in, or flying clear): the flame waits, and the breath waits with it
       if (u.channel && u.channel.t != null && (P.ext = (P.ext || 0) + dt) < BP_WAIT) u.channel.t += dt;
