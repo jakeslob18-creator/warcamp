@@ -1290,6 +1290,9 @@ Five dragons with one body, winning about 60 %; the Orc Warlock flies and throws
 ## v0.9.147
 Packs that hold an epic, legendary or mythic open with a glow, rays and sparkles in that rarity's color. After a sea fight or fishing, with a full army, you can sell a card right there to make room for the one you want. The dragon turtle rears its head back, opens its jaws and breathes its steam out of its mouth.
 
+## v0.9.148
+Fighters with a weapon in each hand keep both of them ready in front: the Minotaur and Skeleton Minotaur no longer carry the second axe behind their back, the Shadowblade and the goblins no longer fling the second blade out behind them, and at Tier 3 the Minotaur charges with both axes held low under his horns.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
