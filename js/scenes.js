@@ -382,8 +382,9 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (on) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(bx - 0.5, BY - 0.5, 21, 29); } });
     G.button(c, 'FIGHT!', mx + 88, TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32, CW - 95, 27, '#c0402a', () => { phase = 'fight'; remember(); B.start(); if (TURN.length) G.Traitor.shout(B); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
     goldPlate(c, t, G.W - 8 - 96, BT - 25, 96, 22);
-    if (kind === 'tutorial' && !placed.length) G.txt(c, 'Drag your card onto the blue zone', 150, BT - 9, '#ffd23a', 13);
-    if (cam.z === 1 && kind === 'tutorial') G.txt(c, 'Scroll or pinch to zoom · drag the ground to pan', G.W - 210, BT - 7, '#cfc6d8', 9, 'center');
+    if (kind === 'tutorial') { // what to do on the left, how to look about on the right; on a screen too narrow for both beside each other the second stands above the first (user, 26 Dec: they ran into each other on a PC, whose picture is only 640 wide)
+      const A = 'Drag your card onto the blue zone', a = placed.length ? '' : A, b = cam.z === 1 ? 'Scroll or pinch to zoom · drag the ground to pan' : '', wide = (q, z) => { c.font = `700 ${z}px ${G.FONT}`; return q ? c.measureText(q).width : 0; }, wa = wide(A, 13), wb = wide(b, 9), xb = Math.min(G.W - 10 - wb, G.W - 210 - wb / 2 + Math.max(0, 150 + wa + 24 - (G.W - 210 - wb / 2)));
+      if (a) G.txt(c, a, 150, BT - 9, '#ffd23a', 13); if (b) G.txt(c, b, xb, a && 150 + wa + 14 > xb ? BT - 24 : BT - 7, '#cfc6d8', 9); }
     if (ghost) {
       const [wx] = toWorld(ghost.x, ghost.y), ok = ghost.y < BT && wx < ZX;
       c.fillStyle = ok ? 'rgba(80,150,255,0.35)' : 'rgba(255,80,80,0.3)'; c.beginPath(); c.ellipse(ghost.x, ghost.y, 20 * cam.z, 9 * cam.z, 0, 0, 7); c.fill();

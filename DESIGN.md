@@ -1249,6 +1249,9 @@ Phoenix: a new attack and hybrid fighting; the Mindspinner takes puppets; big un
 ## v0.9.138
 The Balor fights with two burning blades: left, right and both by turns, and his Wrath is a storm of cuts
 
+## v0.9.139
+First battle: the two hints under the field no longer run into each other
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord
