@@ -1677,7 +1677,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     // altitude
     if (u.grounded > 0) { u.grounded -= dt; if (u.grounded <= 0 && (u.def.fly || u.hover) && u.alive && !u.held) { FX.dust(u.x, u.y, 10); label(u, 'Takes off!'); } } // airborne again
     let want = u.grounded > 0 ? 0 : u.channel && u.channel.id === 'breath' ? (u.big ? 46 : 30) : u.hover ? u.flyAlt || 24 : 0, arate = u.flyAlt ? 3.6 : 2.5; // (flyAlt: it flies at a height of its own choosing, the Arch Mage)
-    if ((u.def.fly || u.hover) && !rngd(u) && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } } // (hovering melee too: the Air Elemental dives to strike like any melee flyer, BALANCE-2)
+    if ((u.def.fly || u.hover) && !u.airHold && !rngd(u) && u.grounded <= 0 && !u.channel) { const fw = flyWant(u); if (fw) { want = fw[0]; arate = fw[1]; } } // (hovering melee too: the Air Elemental dives to strike like any melee flyer, BALANCE-2; airHold: it stays up there, the Orc Warlock)
     else if (u.drainDip && u.grounded <= 0 && !u.channel) { const dw = dipWant(u, dt); if (dw) { want = dw[0]; arate = dw[1]; } }
     if (winged(u)) { if (flightTick(u, want, arate, dt)) { faceTo(u, u.tgt && u.tgt.alive ? u.tgt.x : u.x); u.atkT = Math.max(0, u.atkT - dt); finishStep(u, ox, oy, dt); return; } } // (gathered for the jump)
     else u.alt += (want - u.alt) * Math.min(1, dt * arate * (u.spr.fly && G.flapSurge ? G.flapSurge(u) : 1));

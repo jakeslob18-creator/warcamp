@@ -89,18 +89,18 @@
       W('The Howling Barrow', ['draugr', 2], [['skeletons', 1], ['skeleton_archers', 1], ['zombies', 1]]),
     ],
     [ // 1-3 Cinderpeak
-      W('Wings of Cinder', ['red_dragon', 1], [['kobolds', 1], ['dragonfolk', 1], ['kobold_slingers', 1]], 0.8),
+      W('Wings of Cinder', ['red_dragon', 1], [['kobolds', 1], ['dragonfolk', 1], ['kobold_slingers', 1]], 0.8, 0.72), // (kb: the dragons are stronger since v0.9.142, their waves are not)
       W("The Forge-Lord's March", ['fire_giant', 1], [['ogre', 1], ['kobolds', 2], ['fire_elemental', 1], ['kobolds', 1], ['kobold_slingers', 1]], 1.15),
       W('The Ashen Clans', ['black_orc', 1], [['orc_warchief', 1], ['orc_berserker', 2], ['boar_riders', 1], ['orc_drummers', 1], ['orc_axethrowers', 2]], 1.09),
     ],
     [ // 2-1 Hollow Caves
-      W('The Many-Eyed Court', ['beholder', 2], [['mind_flayer', 1], ['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]], 0.83), // (v0.9.141: it was the hardest of the four, 70 % beaten)
+      W('The Many-Eyed Court', ['beholder', 2], [['mind_flayer', 1], ['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]], 0.85), // (v0.9.141: it was the hardest of the four, 70 % beaten; now 80)
       W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]], 1.12, 1),
       W('Brood of the Deep', ['spider_queen', 2], [['giant_scorpion', 2], ['giant_spiders', 2], ['giant_spiders', 1], ['giant_rats', 2]], 1.15),
       W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 2], ['thistle_darts', 2]], 1.07), // (v0.9.141: the Mound heals half as much, G.OVERGROWTH.boss; for it 7 % stronger)
     ],
     [ // 2-2 Rimeglass Grotto
-      W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['dire_wolves', 1], ['wolves', 1]]),
+      W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['dire_wolves', 1], ['wolves', 1]], 1, 0.9),
       W('Court of the Frost Jarl', ['frost_giant', 2], [['cyclops', 1], ['hill_giant', 2], ['ogre', 2], ['ice_wolves', 2]], 1.07),
       W('The Long Wake', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 2]], 1.23),
     ],
@@ -118,7 +118,7 @@
     [ // 3-2 Avernus Wastes (it was 3-1: one escort a tier up; the Black Wings bring a hellhound more as well)
       W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 2], ['lemure', 3], ['glabrezu', 3], ['horned_devil', 3], ['dretch', 3], ['imp', 3]], 0.86),
       W('The Chained Host', ['chain_devil', 3], [['glabrezu', 2], ['lemure', 3], ['chain_devil', 2], ['stormhoof', 3], ['hellhound', 3], ['imp', 3]], 0.97),
-      W('Black Wings Over Avernus', ['black_dragon', 2], [['dragonfolk', 3], ['wyrmsworn', 2], ['drakebrute', 3], ['kobolds', 3], ['hellhound', 3], ['imp', 3], ['hellhound', 3]], 1.08),
+      W('Black Wings Over Avernus', ['black_dragon', 2], [['dragonfolk', 3], ['wyrmsworn', 2], ['drakebrute', 3], ['kobolds', 3], ['hellhound', 3], ['imp', 3], ['hellhound', 3]], 1.08, 0.95),
     ],
   ];
   // which of the three waves this run meets at a stage: fixed by the run's seed (a reload never rerolls it)

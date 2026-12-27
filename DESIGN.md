@@ -1258,6 +1258,9 @@ Pirates on the Styx: their gangplanks, ropes and hooks lie in the river's own li
 ## v0.9.141
 The Shambling Mound heals half as much as a boss; the 2-1 bosses are closer together; the camps fly the flags of the title screen
 
+## v0.9.142
+Five dragons with one body, winning about 60 %; the Orc Warlock flies and throws purple orbs; the Balor's hellfire instead of lightning; Snik's pocket watch; Loaded Dice in the arm wrestle; card odds and the price of mythics
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

@@ -190,7 +190,7 @@
         if (phase === 'offer') { if (G.Voice) G.Voice.line('oldGoblin', variant === 'money' ? '"Heh heh... a little wager, warlord? Call the coin."' : '"Coins bore me. Let\'s play for trinkets!"');
           L.keep = variant === 'relic' ? 30 : 0; say(c, L, 'Old Grizzlebeard', (variant === 'money'
             ? `"Heh heh... a little wager, warlord? Call the coin. Right, and I double your purse (up to $50 more). Wrong, and every coin you carry is mine." You have $${RN.s.money}.`
-            : '"Coins bore me. Let\'s play for trinkets! Call it right and you get a relic from my sack. Call it wrong and I keep one of yours."') + (RN.has('dice') ? ' (Your Loaded Dice tip the coin your way.)' : ''));
+            : '"Coins bore me. Let\'s play for trinkets! Call it right and you get a relic from my sack. Call it wrong and I keep one of yours."') + (RN.has('dice') ? ` (Loaded Dice: ${Math.round(RN.luck(0.5) * 100)}% that it falls your way.)` : ''));
           if (variant === 'relic') RN.s.relics.forEach((r, i) => relicIcon(c, r, L.px + i * 22, L.ay + L.ah * S - 62, 18));
           const can = variant === 'relic' || RN.s.money > 0;
           choices(c, L, [{ label: 'Heads', fn: () => flip('heads'), disabled: !can }, { label: 'Tails', fn: () => flip('tails'), disabled: !can }, { label: 'Walk away', col: '#7a4a3a', fn: () => G.go(G.MapScene()) }]);
@@ -434,9 +434,10 @@
     strip: (c, t, x, res) => { if (!res && RN.canAdd(x.card) !== 'ok' && RN.canAdd(x.card) !== 'merge') G.drawHandStrip(c, t, G.H - 78, { noGems: true }); } });
 
   // ---- the rotten bridge (bad): pay the ferryman or lose a soldier ----
+  const HOLDS = 0.6, pct = (p) => `${Math.round(p * 100)}%`;
   const bridge = choiceEvent({ key: 'bridge', title: 'The Rotten Bridge', col: '#ff9a8a', sky: '#7a9ab8', top: '#141a22', bot: '#08080c', who: 'The ferryman',
     init: () => ({ cost: Math.max(6, Math.ceil(RN.s.money / 2)) }),
-    text: (x) => `The only bridge over the gorge is rotting through. "I'll row you across... for $${x.cost}," calls the ferryman below. Or you could risk the bridge (it holds more often than not; if it gives, your weakest unit falls).${RN.has('dice') ? ' Your Loaded Dice tip the odds your way.' : ''} You have $${RN.s.money}.`,
+    text: (x) => `The only bridge over the gorge is rotting through. "I'll row you across... for $${x.cost}," calls the ferryman below. Or you could risk the bridge (${pct(RN.luck(HOLDS))} it holds${RN.has('dice') ? ' with your Loaded Dice' : ''}; if it gives, your weakest unit falls). You have $${RN.s.money}.`,
     light: (c, L, t) => G.EventArtB && G.EventArtB.bridgeLight(c, L, t),
     art: (g, t, x, res) => { if (G.EventArtB) return G.EventArtB.bridge(g, t, x, res); sky(g, AW, 64, ['#7a9ab8', '#90acc4', '#a8c0d0', '#c0d0d8'], 30); pines(g, AW, 26, '#5a7a6a', 61, 10);
       rect(g, 22, 27, 56, 37, '#3a3028'); for (let y = 30; y < 58; y += 6) rect(g, 22, y, 56, 2, '#2e261f'); rect(g, 22, 27, 56, 3, '#4a3e32'); // the far wall of the gorge
@@ -447,7 +448,7 @@
       for (let xx = 25; xx < 75; xx += 4) { const yy = 27 + Math.round(Math.sin(((xx - 24) / 52) * Math.PI) * 4); if (xx < 42 || xx > 58 || (xx === 49 && !res)) rect(g, xx, yy, 3, 1, '#9a7a50'); else if (xx === 45) line(g, xx, yy, xx + 1, yy + 6, '#7a5a3a'); }
       if (G.EventArt) G.EventArt.ferry(g, t); else { rect(g, 44, 58, 12, 2, '#7a5a3a'); ell(g, 50, 55, 1, 1, '#c8a080'); rect(g, 49, 56, 2, 2, '#4a5a6a'); line(g, 52, 57, 55, 52, '#8a6a42'); } }, // the ferryman on his raft, far below
     options: (x) => [{ label: `Pay  $${x.cost}`, disabled: RN.s.money < x.cost, act: () => { if (RN.s.money < x.cost) return null; RN.s.money -= x.cost; G.Sfx.play('coin'); return { head: 'Across safely', msg: `The ferryman takes his $${x.cost} and rows your army across, one boatload at a time.`, bad: true }; } },
-      { label: 'Risk the bridge', col: '#9a5a3a', act: () => { const l = units(), v = weakest(l); if (!v || rnd() < RN.luck(0.6)) return { head: 'Made it!', msg: 'The planks groan and crack... but everyone makes it across.', good: true }; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); G.Sfx.play('thud'); return { head: 'The ropes snap!', msg: `Your ${nameOf(v)} ${vb(v, 'plunges', 'plunge')} into the gorge and ${vb(v, 'is', 'are')} swept away. (The card is lost.)`, bad: true, card: v }; } }] });
+      { label: 'Risk the bridge', col: '#9a5a3a', act: () => { const l = units(), v = weakest(l); if (!v || rnd() < RN.luck(HOLDS)) return { head: 'Made it!', msg: 'The planks groan and crack... but everyone makes it across.', good: true }; RN.s.hand.splice(RN.s.hand.indexOf(v), 1); G.Sfx.play('thud'); return { head: 'The ropes snap!', msg: `Your ${nameOf(v)} ${vb(v, 'plunges', 'plunge')} into the gorge and ${vb(v, 'is', 'are')} swept away. (The card is lost.)`, bad: true, card: v }; } }] });
 
   // ---- the blessed fountain (good): a random unit evolves ----
   const fountain = choiceEvent({ key: 'fountain', title: 'The Blessed Fountain', col: '#9ad8ff', sky: '#8ac0e8', top: '#121c26', bot: '#06080c',
@@ -487,7 +488,7 @@
   // ---- the drunk dwarf (risky): arm-wrestle with your strongest unit, $10 bet ----
   const dwarf = choiceEvent({ key: 'dwarf', title: 'The Drunk Dwarf', col: '#ffb070', sky: '#2a1a12', top: '#1a100a', bot: '#080404', who: 'Borin Ironbelly',
     init: () => { const l = units(); let best = null, ba = -1; for (const cd of l) { const a = G.tierStats(G.UNITS[cd.id], cd.tier || 1).atk; if (a > ba) { ba = a; best = cd; } } return { champ: best, chance: Math.max(0.3, Math.min(0.7, 0.3 + (best ? ba : 0) / 150)) }; },
-    text: (x) => `"HAH! Arm-wrestle me, warlord! Put up yer strongest. Ten gold says I win!" ${x.champ ? `Your champion: ${nameOf(x.champ)} (${Math.round(x.chance * 100)}% to win).` : 'You have no champion: you\'ll have to wrestle him yourself (30%).'} Win and he pays $25.`,
+    text: (x) => `"HAH! Arm-wrestle me, warlord! Put up yer strongest. Ten gold says I win!" ${x.champ ? `Your champion: ${nameOf(x.champ)} (${pct(RN.luck(x.chance))} to win${RN.has('dice') ? ' with your Loaded Dice' : ''}).` : `You have no champion: you'll have to wrestle him yourself (${pct(RN.luck(x.chance))}${RN.has('dice') ? ' with your Loaded Dice' : ''}).`} Win and he pays $25.`,
     art: (g, t, x, res) => { if (G.EventArtB) return G.EventArtB.dwarf(g, t, x, res); rect(g, 0, -16, AW, 80, '#3a2416'); for (let xx = 0; xx < AW; xx += 10) { rect(g, xx, -16, 1, 80, '#2a1a10'); rect(g, xx + 1, -16, 1, 80, '#46301e'); } rect(g, 0, 40, AW, 24, '#4a3020');
       // the tavern wall: a shelf of bottles, a battered round shield, a hanging lantern
       rect(g, 74, 4, 24, 2, '#5a3a22'); rect(g, 74, 6, 24, 1, '#2a1a10'); for (let i = 0; i < 5; i++) { const bx2 = 76 + i * 4, bh = 4 + (i % 3); rect(g, bx2, 4 - bh, 3, bh, ['#3a6a3a', '#7a3a2a', '#3a4a7a', '#8a6a2a', '#5a3a6a'][i]); px(g, bx2, 4 - bh, '#d8e8d0'); rect(g, bx2 + 1, 2 - bh, 1, 2, '#6a4a2a'); }
@@ -496,7 +497,7 @@
       if (G.EventArt) G.EventArt.dwarf(g, t, x, res); },
     light: (c, L, t) => G.EventArtB ? G.EventArtB.dwarfLight(c, L, t) : glow(c, L.ax + 28 * S, L.ay + (13 + L.oy) * S, 80 + Math.sin(t * 8) * 5, 'rgba(255,170,80,A)', 0.25),
     options: (x) => [{ label: 'Wrestle  $10', disabled: RN.s.money < 10, act: () => { if (RN.s.money < 10) return null; RN.s.money -= 10; G.Sfx.play('thud');
-      if (rnd() < x.chance) { RN.s.money += 35; G.Sfx.play('coin'); return { head: 'Victory!', msg: `${x.champ ? `Your ${G.UNITS[x.champ.id].name} ${vb(x.champ, 'slams', 'slam')}` : 'You slam'} his fist to the table! Borin roars with laughter and pays up: +$25.`, good: true }; }
+      if (rnd() < RN.luck(x.chance)) { RN.s.money += 35; G.Sfx.play('coin'); return { head: 'Victory!', msg: `${x.champ ? `Your ${G.UNITS[x.champ.id].name} ${vb(x.champ, 'slams', 'slam')}` : 'You slam'} his fist to the table! Borin roars with laughter and pays up: +$25.`, good: true }; }
       return { head: 'Slammed!', msg: 'Borin bends your arm flat and pockets your ten gold. "Again sometime!"', bad: true }; } },
       { label: 'Decline', col: '#7a4a3a', act: () => ({ head: 'You move on', msg: '"Bah! Cowards, the lot of ye!" he bellows after you.' }) }] });
 

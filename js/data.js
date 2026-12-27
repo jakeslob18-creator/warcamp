@@ -18,12 +18,12 @@ G.ABILITIES = G.ABILITIES || {}; // id -> (api, unit, target, tier) => {}  (see 
 G.PASSIVES = G.PASSIVES || {};   // id -> { onStart, onTick, onHit, onKill, onDeath }
 
 G.RARITIES = [
-  { id: 'common',    name: 'Common',    color: '#9aa0a6', weight: 50, price: 3 },
-  { id: 'uncommon',  name: 'Uncommon',  color: '#4cc05a', weight: 28, price: 5 },
-  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 15.6, price: 8 },
-  { id: 'epic',      name: 'Epic',      color: '#b04dff', weight: 5,  price: 12 },
+  { id: 'common',    name: 'Common',    color: '#9aa0a6', weight: 50.05, price: 3 },
+  { id: 'uncommon',  name: 'Uncommon',  color: '#4cc05a', weight: 28.5, price: 5 },
+  { id: 'rare',      name: 'Rare',      color: '#3d8bff', weight: 15.55, price: 8 },
+  { id: 'epic',      name: 'Epic',      color: '#b04dff', weight: 4.5, price: 12 },
   { id: 'legendary', name: 'Legendary', color: '#ffc531', weight: 1.25, price: 18 },
-  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 0.15, price: 30 }, // odds: 50 / 28 / 15.6 / 5 / 1.25 / 0.15 (legendaries v0.9.24: 1.75 -> 1.5, v0.9.81: -> 1.25; mythics v0.9.75: 0.25 -> 0.2, v0.9.81: -> 0.15; the difference went to the rares)
+  { id: 'mythic',    name: 'Mythic',    color: '#ff3d5e', weight: 0.15, price: 40 }, // odds: 50.05 / 28.5 / 15.55 / 4.5 / 1.25 / 0.15 (v0.9.142, user: epics 5 -> 4.5, to the uncommons; what the mythics gave up, 0.05, to the commons and no longer to the rares; legendaries v0.9.24: 1.75 -> 1.5, v0.9.81: -> 1.25; mythics v0.9.75: 0.25 -> 0.2, v0.9.81: -> 0.15; the difference went to the rares)
 ];
 G.RAR = Object.fromEntries(G.RARITIES.map((r, i) => [r.id, Object.assign(r, { idx: i })]));
 

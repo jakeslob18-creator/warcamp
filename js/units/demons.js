@@ -49,8 +49,8 @@
     balor: { name: 'Balor', race: 'Demons', cls: 'brawler', rarity: 'mythic', count: 1, hp: 1100, atk: 72, armor: 45,
       range: 28, speed: 26, aspd: 1.4, cost: 9, sprite: 'dm_balor', weapon: 'sword', fly: true, poise: 220, big: true, rad: 24, foot: [7, 'claw'],
       dmgType: 'fire', resist: { fire: 1, lightning: 0.5 }, passive: 'balor', biomes: ['throne', 'hell'],
-      ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, crosses its burning blades and calls down lightning that leaps from foe to foe, then cuts a storm of fire with both blades and lands in an explosion of flame. Wreathed in fire.',
-        up: ['T2: More lightning jumps; the storm of blades drags enemies in.', 'T3: A bigger landing explosion.'] } },
+      ability: { id: 'balor_wrath', mana: 70, name: "Balor's Wrath", desc: 'Takes wing, crosses its burning blades and sends hellfire racing over the ground: it leaps from foe to foe and bursts up in a pillar of flame under each. Then it cuts a storm of fire with both blades and lands in an explosion. Wreathed in fire.',
+        up: ['T2: The hellfire reaches 2 more foes; the storm of blades drags enemies in.', 'T3: A bigger landing explosion.'] } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
 
@@ -210,7 +210,23 @@
   // the fire a cut of his throws out before him: as wide as what it burns (80 px), and gone where it ends
   function fireArc(api, u, ang, tier, k, x) { const B = api.B; if (!B.iconHits || !G.PhoenixWave) return; const t0 = B.time, x0 = u.x + Math.cos(ang) * 22, y0 = u.y + Math.sin(ang) * 14, z0 = (u.alt || 0) - (u._bdy || 0) + u.spr.h * 0.42, dx = Math.cos(ang), dy = Math.sin(ang), way = ((Math.round(Math.atan2(dy * 74 + z0 * 0.7, dx * 74) / (Math.PI / 8)) % 16) + 16) % 16, tilt = [0.3, -0.3, 0, 0.55][k]; if (k === 3 && !x) fireArc(api, u, ang, tier, 3, -1); // (the last one, both blades crossed: two of them, crossed as they were)
     (B.airFx || (B.airFx = [])).push({ draw(c, now) { const q = (now - t0) / 0.3; if (q < 0) return true; if (q >= 1) return false; const e = 1 - (1 - q) * (1 - q), im = G.PhoenixWave.wave(2, way, Math.floor(now * 24 + (x ? 3 : 0)) % 6), S = 1.25 + e * (0.8 + tier * 0.12), w = Math.round(im.width * S), g = c.globalAlpha, sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.globalAlpha = g * (q < 0.6 ? 0.95 : 0.95 * (1 - (q - 0.6) / 0.4)); c.save(); c.translate(Math.round(x0 + dx * 74 * e), Math.round(y0 + dy * 74 * e - z0 * (1 - 0.7 * e))); c.rotate(tilt * (x || 1) * (k === 3 ? 1 : 1 - e)); c.drawImage(im, -(w >> 1), -(w >> 1), w, w); c.restore(); c.globalAlpha = g; c.imageSmoothingEnabled = sm; return true; } }); }
+  // hellfire bursting up out of the ground: n pictures of one pillar of flame, painted once. It shoots up, roars, tears loose from the ground and is gone (user, 26 Dec: "Ensure balor no longer uses lightning. sub that for some sort of fire attack")
+  const HF = { n: 15, w: 44, h: 92, life: 0.78, hop: 0.075 }; let hfP = null; if (G.Mem) G.Mem.add(() => { hfP = null; });
+  function pillars() { if (hfP) return hfP; const V = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, q = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, s = (t) => t * t * (3 - 2 * t), a = q(xi, yi), b = q(xi + 1, yi), c = q(xi, yi + 1), d = q(xi + 1, yi + 1); return a + (b - a) * s(fx) + (c - a) * s(fy) * (1 - s(fx)) + (d - b) * s(fx) * s(fy); };
+    const RAMP = ['#4a0c06', '#8e1c08', '#cf3a12', '#f86a1a', '#ffa62e', '#ffdc6a', '#fff6cf'].map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+    return (hfP = Array.from({ length: HF.n }, (_, f) => { const [c, g] = A.canvas(HF.w, HF.h), im = g.createImageData(HF.w, HF.h), q = f / (HF.n - 1), up = Math.min(1, q / 0.2), H = 84 * (0.35 + 0.65 * Math.sin(up * Math.PI / 2)), off = Math.max(0, (q - 0.5) / 0.5), W = (q < 0.2 ? 7 + 8 * up : 15 - 7 * off), cx = HF.w / 2;
+      for (let y = 0; y < HF.h; y++) for (let x = 0; x < HF.w; x++) { const h = HF.h - 4 - y, v = h / H; if (v > 1.05) continue; const sway = Math.sin(h * 0.09 - f * 0.9) * (1.5 + v * 3.5), foot = Math.max(0, 1 - Math.abs(h) / 7) * (5 - 3 * off), hw = W * (0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, Math.max(0, v) ** 0.7))) * (1 - Math.max(0, v) ** 3.2) + foot, d = Math.abs(x + 0.5 - cx - sway) / Math.max(0.5, hw); if (h < -3 || (h < 0 && Math.hypot((x + 0.5 - cx) / (W + 5), h / 3.4) > 1)) continue;
+        const n = V(x * 0.16 + 3, y * 0.09 + f * 1.05) * 0.65 + V(x * 0.36, y * 0.2 + f * 2.1 + 40) * 0.35, tear = off > 0 ? Math.max(0, off * 1.25 - v * 0.75) : 0; const heat = 1.12 - d * 0.95 - Math.max(0, v) * 0.32 + (n - 0.5) * 1.25 - tear * 1.15 - off * 0.25; if (heat <= 0.12) continue;
+        const k = Math.max(0, Math.min(6, Math.floor(heat * 6.2 + ((x + y) % 2 ? 0.22 : -0.22)))), i = (y * HF.w + x) * 4, C = RAMP[k]; im.data[i] = C[0]; im.data[i + 1] = C[1]; im.data[i + 2] = C[2]; im.data[i + 3] = 255; }
+      g.putImageData(im, 0, 0); return c; })); }
+  // under v, with all it lights up round it; big: under a great one
+  function pillar(api, x, y, big) { const B = api.B, t0 = B.time, P = pillars(), S = big ? 1.35 : 1, fl = B.sortFx || (B.sortFx = []); if (api.T && api.T.crater) api.T.crater(x, y, big ? 5 : 4); api.FX.dust(x, y, 5); api.FX.ring(x, y, 20 * S, '#ff8a2a');
+    fl.push({ y: y + 1.5, done: (t) => t - t0 > HF.life, draw(c, t) { const q = (t - t0) / HF.life; if (q < 0 || q >= 1) return; const im = P[Math.min(HF.n - 1, Math.floor(q * HF.n))], w = Math.round(HF.w * S), h = Math.round(HF.h * S), sm = c.imageSmoothingEnabled; c.imageSmoothingEnabled = false; c.drawImage(im, Math.round(x - w / 2), Math.round(y - h + 4 * S), w, h); c.imageSmoothingEnabled = sm; } });
+    for (let i = 0; i < 10; i++) part(api, { x: x + (Math.random() - 0.5) * 14, y, z: 4 + Math.random() * 14, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 24, vz: 60 + Math.random() * 90, life: 0.4 + Math.random() * 0.5, s: Math.random() < 0.4 ? 2 : 1, c: ['#ffdc6a', '#ff8a2a', '#cf3a12'][i % 3], g: 190 }); }
+  // the fire on its way over the ground, from one to the next
+  const runs = (api, a, b, q) => { for (let i = 0; i < 2; i++) { const k = Math.min(1, q + Math.random() * 0.25), x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k; api.FX.fireBit(x + (Math.random() - 0.5) * 5, y + (Math.random() - 0.5) * 3, 0, 2); part(api, { x, y, z: 2, vx: (Math.random() - 0.5) * 16, vz: 24 + Math.random() * 34, life: 0.3, s: 2, c: i ? '#ff8a2a' : '#ffdc6a', g: 60 }); } };
   AB.balor_wrath = (api, u, t, tier) => {
+    const hell = { L: [], i: 0 }; // (whom the hellfire runs to, in turn)
     u._bCut = -1; let tickW = 0, struck = false, landed = false, called = false; u._bw = 1; const tipOf = () => { const e = u._e8, q = e && e.tip; return q ? [u.x + (u._e8s || 1) * q[0], u.y - (u.alt || 0) + (u._bdy || 0) + q[1]] : [u.x + u.face * 30, u.y - (u.alt || 0) - u.spr.h * 0.75]; }; // (where the point of his right blade is, as he is drawn)
     api.S.play('roar');
     u.hover = true;
@@ -221,19 +237,13 @@
       if (tgt) u.face = Math.sign(tgt.x - u.x) || u.face;
       if (el < 2.1) u.swing = 0.2; else if (!u._bSlam) { u._bSlam = 1; api.aoe(u, 'slam', 2.3 - el); } // (at the end it comes down with the sword)
       for (let i = 0; i < 2; i++) api.FX.fireBit(u.x + (api.R() - 0.5) * u.rad * 2, u.y - (u.alt || 0) - api.R() * u.spr.h * 0.8, 0, 2);
-      if (!called && el > 0.44) { called = true; const q = tipOf(); if (api.B.bolts) api.B.bolts.push({ pts: [[q[0] + u.face * 14, q[1] - 120], [q[0] + u.face * 2, q[1] - 92], [q[0] + u.face * 13, q[1] - 74], [q[0] - u.face * 4, q[1] - 48], [q[0] + u.face * 6, q[1] - 30], [q[0] - u.face * 3, q[1] - 12], q], t: 0.16 }); } // (he calls it down into the lifted blade)
-      // lightning sword: chain lightning
+      if (el < 0.6) { const q = tipOf(); for (let i = 0; i < 2; i++) part(api, { x: q[0] + (Math.random() - 0.5) * 26, y: u.y, z: u.y - q[1] + (Math.random() - 0.5) * 22, vx: 0, vz: 18 + Math.random() * 30, life: 0.25 + Math.random() * 0.2, s: 2, c: ['#ffdc6a', '#ff8a2a', '#f86a1a'][i + (Math.random() < 0.5 ? 1 : 0)], g: -40 }); if (!called && el > 0.4) { called = true; api.S.play('whoosh'); api.FX.ring(q[0], q[1], 14, '#ffb04a'); } } // (it gathers between the lifted blades)
+      // hellfire: it strikes the ground before him and runs from foe to foe, and under each it bursts up
       if (!struck && el > 0.6 && tgt) {
-        struck = true;
-        let cur = tgt, dmg = u.atk * u.ap * 1.6; const hit = new Set(), pts = [tipOf()];
-        for (let k = 0; k < (tier >= 2 ? 7 : 5) && cur; k++) {
-          hit.add(cur); pts.push([cur.x, headY(cur)]);
-          api.damage(u, cur, dmg, { type: 'lightning' }); stat(api, cur, 'lightning', 0.4, 1, u);
-          dmg *= 0.85; cur = api.enemies(u).filter((v) => !hit.has(v) && api.dist(v, cur) < 90).sort((a, b) => api.dist(a, cur) - api.dist(b, cur))[0];
-        }
-        if (api.B.bolts) api.B.bolts.push({ pts, t: 0.4 });
-        api.S.play('zap'); api.B.shake = Math.max(api.B.shake || 0, 6);
-      }
+        struck = true; let cur = tgt, at = 0.6 + HF.hop; const hit = new Set(); let from = [u.x + u.face * 18, u.y + 2];
+        for (let k = 0; k < (tier >= 2 ? 7 : 5) && cur; k++) { hit.add(cur); hell.L.push({ v: cur, at, k, from }); from = [cur.x, cur.y]; at += HF.hop; cur = api.enemies(u).filter((v) => !hit.has(v) && api.dist(v, cur) < 90).sort((a, b) => api.dist(a, cur) - api.dist(b, cur))[0]; }
+        api.S.play('boom'); api.B.shake = Math.max(api.B.shake || 0, 6); }
+      while (hell.i < hell.L.length) { const q = hell.L[hell.i], v = q.v; runs(api, q.from, [v.x, v.y], 1 - Math.max(0, q.at - el) / HF.hop); if (el < q.at) break; hell.i++; if (!v.alive || v.gone) continue; const big = !!(v.big || v.rad > 14); pillar(api, v.x, v.y, big); if (q.k % 2) api.S.play('whoosh'); api.damage(u, v, u.atk * u.ap * 1.6 * Math.pow(0.85, q.k), { type: 'fire', fire: true }); if (v.alive) { v.burn = Math.max(v.burn || 0, 2.5); stat(api, v, 'burn', 2.5, 3 * u.ap, u); if (!v.stunImm) api.stun(v, 0.25); } }
       // the storm of blades: four cuts, and off each of them a crescent of fire goes out over all it reaches
       if (el > 1.1 && el < 2.1) {
         tickW -= dt;

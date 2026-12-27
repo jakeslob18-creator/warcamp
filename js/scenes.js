@@ -862,12 +862,14 @@ G.ShopArt = (() => {
     r(-3, -21 + b, 7, 23 - b, '#ece0c4'); r(-3, -21 + b, 1, 23 - b, '#c8bc9c');
     r(-4, -21 + b, 1, 23 - b, elite ? P.band : P.vestD); r(4, -21 + b, 1, 23 - b, elite ? P.band : P.vestD);
     r(-6, -14 + b, 1, 1, P.band); r(-6, -9 + b, 1, 1, P.band); r(6, -14 + b, 1, 1, P.band); r(6, -9 + b, 1, 1, P.band);
-    if (elite) { [[-9, -16], [-8, -14], [-7, -13], [-5, -12], [-3, -11]].forEach(([x, y]) => r(x, y + b, 1, 1, gold)); r(-3, -11 + b, 3, 3, gold); r(-2, -10 + b, 1, 1, '#5ad0ff'); }
     const h = st.rub;
     opg([[-15, -17 + b], [-10, -18 + b], [-10, -9], [-14, -8]], P.vestD); r(-14, -16 + b, 1, 6, P.vest);
     opg([[-14, -10], [-10, -11], [-2 + h, -6], [-3 + h, -4], [-8 + h, -4]], P.vestD); r(-12, -10, 3, 1, P.vest);
     opg([[15, -17 + b], [10, -18 + b], [10, -9], [14, -8]], P.vestD); r(13, -16 + b, 1, 6, P.vest);
     opg([[14, -10], [10, -11], [2 - h, -6], [3 - h, -4], [8 - h, -4]], P.vestD); r(9, -10, 3, 1, P.vest);
+    // his pocket watch, hung at the breast on a short chain (user, 26 Dec); its hand goes round, a step a second (in the cold his scarf hangs there: then it is on the other side, clear of the scarf's ends, and its chain goes up under them; the posh coat's old golden chain and brooch are gone for it)
+    { const q9 = st.cold, x = q9 ? 6 : -8, y = (q9 ? -15 : -17) + b, k = Math.floor(t) % 8, [hx, hy9] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]][k], in9 = q9 ? -1 : 1; r(x + 1, y - 2, 3, 1, O); r(x, y - 1, 5, 7, O); r(x - 1, y, 7, 5, O); r(x + 2, y - 2, 1, 1, '#c8902e'); r(x + 1, y - 1, 3, 1, gold); r(x, y, 5, 5, gold); r(x + 1, y + 5, 3, 1, '#a87820'); r(x + 4, y + 1, 1, 4, '#c8902e'); r(x, y + 4, 5, 1, '#c8902e'); r(x + 1, y + 1, 3, 3, '#fff8e4'); r(x + 2, y + 2, 1, 1, '#4a2a10'); r(x + 2 + hx, y + 2 + hy9, 1, 1, '#8a5a30');
+      for (const [cx, cy] of q9 ? [[1, -3], [2, -3], [3, -4], [4, -4]] : [[1, -3], [0, -4]]) r(x + 2 + cx * in9, y + cy, 1, 1, cy < -3 ? '#a87820' : gold); }
     r(-5, -26 + b, 11, 5, O); r(-4, -26 + b, 9, 5, SK.d); r(-4, -25 + b, 9, 1, SK.dd); r(-4, -24 + b, 2, 3, SK.s); // the neck, in the shade of his chin
     if (!st.cold) { r(-5, -23 + b, 11, 3, P.scarf); r(-5, -21 + b, 11, 1, P.scarfD); pg([[-2, -21 + b], [3, -21 + b], [1, -16 + b]], P.scarfD); }
     else { // in the cold (the snow, the ice caves) a knitted scarf instead of the neckerchief: once round the neck, snug under the chin,

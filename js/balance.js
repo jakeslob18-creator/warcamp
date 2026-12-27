@@ -469,4 +469,12 @@
   { const d = G.UNITS.fourarm; if (d) d.tierMul = (d.tierMul || G.TIER_MUL || [1, 1.6, 2.4]).map((v, i) => Math.round(v * [0.94, 0.95, 0.96][i] * 1000) / 1000); } // (v0.9.137: his leap drags flyers down now, and he won 59 % of his duels for 43 % before)
   // ===== v0.9.137 (user, 26 Dec: "Make it so the mindspinner can take control / puppet the enemy with his ability. Balance accordingly. Ensure it's not crazy strong 1v1"): he has puppets from Tier 1 on now, and is himself the weaker for it there. By tier: health and attack =====
   { const d = G.UNITS.mind_flayer, m = [0.84, 0.98, 1]; if (d) { d.tierMul = d.tierMul.map((v, i) => Math.round(v * m[i] * 1000) / 1000); d.tierHp = [1.28, 1.12, 1.3]; } }
+  // ===== v0.9.142 (user, 26 Dec: "Ensure that dragon's are still generally winning most of their matchups. If you need to have dragons at 1k hp at tier 3, that is ok. Also ensure all dragons generally have the same stats again. The blue dragon
+  // seems to have less hp"; "around 60-65%" at Tier 3): the touches above had pulled the five colours apart (blue 240 / 324 / 763 health, green 292 / 428 / 946). One body for all five again, health, bite and scales; what sets a colour apart is its
+  // breath (G.BREATH_POWER) =====
+  G.DRAGON_BODY = { hp: [310, 505, 1000], atk: [37, 58, 97] };
+  Object.assign(G.BREATH_POWER, { blue_dragon: [1.1, 1.15, 1.1], green_dragon: [1.1, 1.45, 1.35], black_dragon: [2, 1.9, 1.85], red_dragon: [1.35, 1.4, 0.9], white_dragon: [0.8, 0.8, 0.72] });
+  for (const id of ['red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon']) if (G.UNITS[id]) G.dragonMelee(id, G.DRAGON_BODY);
+  // v0.9.142 (user, 26 Dec): the Orc Warlock flies and throws orbs now, and won far more for it (duels 63 -> 78 %, armies 52 -> 59): a little lighter, most of all at Tier 1
+  { const d = G.UNITS.warlock, m = [0.86, 0.9, 0.96]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); }
 })();

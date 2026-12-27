@@ -166,7 +166,7 @@ G.Run = (() => {
     clear() { delete MEM[slot]; try { localStorage.removeItem(keyOf(slot)); } catch (e) {} },
     has: (r) => RN.s.relics.includes(r),
     // Loaded Dice: a chance-based event leans 25% your way. good: the chance of the outcome you want (x1.25, capped at 95%,
-    // never lowered); bad: the chance of the one you don't (x0.75). Contests of skill (the arm wrestle) don't use this.
+    // never lowered); bad: the chance of the one you don't (x0.75). The arm wrestle leans too (user, 26 Dec: it showed its odds and the dice did nothing for them).
     luck: (p, good = true) => !RN.s || !RN.s.relics.includes('dice') ? p : good ? Math.max(p, Math.min(0.95, p * 1.25)) : p * 0.75,
     teamMax: () => G.teamSizeForStage(RN.s.stage) + (RN.has('banner') ? 2 : RN.has('pennant') ? 1 : 0) + (RN.s.bonusTeam || 0),
     unitMax: () => 10, // the unit hand's slots (the count plate over the hand shows them)
@@ -214,7 +214,7 @@ G.Run = (() => {
     sell(card) { if (!RN.canLose(card)) return false; const L = card.kind === 'spell' ? RN.s.spells : RN.s.hand; const i = L.indexOf(card); if (i >= 0) { L.splice(i, 1); RN.s.money += G.sellPrice(card); } return true; },
 
     // ---- random cards with the rarity weights ----
-    // the odds of each rarity, in percent. Base 50 / 28 / 15.6 / 5 / 1.25 / 0.15 for every pack and shop. The special
+    // the odds of each rarity, in percent. Base 50.05 / 28.5 / 15.55 / 4.5 / 1.25 / 0.15 for every pack and shop. The special
     // (elite path) merchants triple the chance of epic, legendary and mythic, the Four-Leaf Clover doubles it (the
     // Three-Leaf one: half as much again), and the two stack (6x, 4.5x). The extra comes out of the lower rarities in proportion; special merchants still sell no commons.
     rarityOdds(mode) {
