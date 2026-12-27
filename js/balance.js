@@ -472,8 +472,8 @@
   // ===== v0.9.142 (user, 26 Dec: "Ensure that dragon's are still generally winning most of their matchups. If you need to have dragons at 1k hp at tier 3, that is ok. Also ensure all dragons generally have the same stats again. The blue dragon
   // seems to have less hp"; "around 60-65%" at Tier 3): the touches above had pulled the five colours apart (blue 240 / 324 / 763 health, green 292 / 428 / 946). One body for all five again, health, bite and scales; what sets a colour apart is its
   // breath (G.BREATH_POWER) =====
-  G.DRAGON_BODY = { hp: [310, 505, 1000], atk: [37, 58, 97] };
-  Object.assign(G.BREATH_POWER, { blue_dragon: [1.1, 1.15, 1.1], green_dragon: [1.1, 1.45, 1.35], black_dragon: [2, 1.9, 1.85], red_dragon: [1.35, 1.4, 0.9], white_dragon: [0.8, 0.8, 0.72] });
+  G.DRAGON_BODY = { hp: [265, 485, 1000], atk: [33, 56, 97] }; // (v0.9.144, user 26 Dec: "dragon wyrmlings should be weaker than the normal tier 1 legendary. Tier 2 dragons should be pretty much in-line with other tier 2 legendaries, and then tier 3 should be the same as they currently are")
+  Object.assign(G.BREATH_POWER, { blue_dragon: [1.1, 0.93, 1.1], green_dragon: [1.1, 1.18, 1.35], black_dragon: [2, 1.55, 1.85], red_dragon: [1.35, 1.13, 0.9], white_dragon: [0.8, 0.7, 0.72] });
   for (const id of ['red_dragon', 'white_dragon', 'green_dragon', 'blue_dragon', 'black_dragon']) if (G.UNITS[id]) G.dragonMelee(id, G.DRAGON_BODY);
   // v0.9.142 (user, 26 Dec): the Orc Warlock flies and throws orbs now, and won far more for it (duels 63 -> 78 %, armies 52 -> 59): a little lighter, most of all at Tier 1. (v0.9.143: he no longer flies off from a single foe, and got some of it back)
   { const d = G.UNITS.warlock, m = [0.875, 0.915, 1]; if (d) d.tierMul = (d.tierMul || [1, 1.6, 2.5]).map((v, i) => Math.round(v * m[i] * 1000) / 1000); }

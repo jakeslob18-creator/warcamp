@@ -17,7 +17,7 @@
   const RAMP = {
     common:    [OUT, '#2e1809', '#54301a', '#7d4c28', '#a4703e', '#c99559', '#ecc58a'],
     uncommon:  [OUT, '#2c2f38', '#4b505c', '#717784', '#979daa', '#bfc5cf', '#eaeef4'],
-    rare:      [OUT, '#3c1406', '#75300f', '#ab541f', '#d57e40', '#f2ac72', '#ffe0ba'],
+    rare:      [OUT, '#401107', '#7c2811', '#b54a20', '#df7443', '#f7a679', '#ffdfc6'], // (redder than the common wood: user, 26 Dec, "Make all rares look a bit more copper colored")
     epic:      [OUT, '#2a3048', '#525d7c', '#8290ae', '#b2bfd6', '#dde5f2', '#ffffff'],
     legendary: [OUT, '#4a2903', '#87560a', '#bf860f', '#e8b52a', '#ffdf62', '#fff8c4'],
     mythic:    [OUT, '#343d5e', '#6a7597', '#9daac8', '#cdd7ea', '#eef2fb', '#ffffff'],

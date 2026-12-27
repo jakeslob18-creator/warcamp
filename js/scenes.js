@@ -842,17 +842,16 @@ G.ShopArt = (() => {
         xs.sort((p, q) => p - q); for (let i = 0; i + 1 < xs.length; i += 2) { const xa = Math.round(xs[i]), xb = Math.round(xs[i + 1]); if (xb > xa) r(xa, y, xb - xa, 1, col); } } };
     const O = SK.o, b = st.bob, md = st.mood, gold = '#ffd23a';
     if (part === 'hands') {
-      const h = st.rub;
-      // a goblin hand resting on the counter: cuff, the back of the hand with its knuckles, three long bony fingers
-      // with pale claw-nails hanging over the edge, and a thumb turned in toward the other hand (d: which way is in)
-      const NAIL = '#e8dcc0', hand = (cx, ring, d) => {
-        r(cx - 3, -7, 7, 2, O); r(cx - 2, -6, 5, 1, P.cuff); // the cuff
-        r(cx - 3, -5, 7, 4, O); r(cx - 2, -4, 5, 2, SK.s); r(cx - 2, -4, 5, 1, SK.l); // the back of the hand
-        for (const k of [-2, 0, 2]) r(cx + k, -3, 1, 1, SK.l); // knuckles
-        r(cx - 3, -2, 7, 3, O); for (const k of [-2, 0, 2]) { r(cx + k, -2, 1, 2, SK.s); r(cx + k, 0, 1, 1, NAIL); } // fingers and claw tips
-        const tx = d > 0 ? cx + 4 : cx - 5; r(tx, -5, 2, 4, O); r(tx + (d > 0 ? 0 : 1), -4, 1, 2, SK.s); r(tx + (d > 0 ? 0 : 1), -2, 1, 1, NAIL); // the thumb
-        r(cx + (d > 0 ? -2 : 2), -2, 1, 1, ring); }; // (a ring on the outer finger)
-      hand(-4 + h, gold, 1); hand(4 - h, elite ? '#5ad0ff' : '#e83a5a', -1);
+      // two goblin hands on the counter, thumb to thumb: cuff, the back of the hand with its knuckles, three long bony fingers with pale claw-nails hanging over the edge, and a thumb along the inner side. They are one drawing, the second is the
+      // first in the mirror (sd: -1 on the left of the picture), and each keeps to its own half: when he rubs them one slides up along the other, then the other, and never over it. (User, 26 Dec: "a bit cleaner, so it doesnt look like he is
+      // spawning in that 2nd thumb": they used to slide into one another, and the thumbs went under)
+      const NAIL = '#e8dcc0', hand = (sd, dy, ring) => { const q = (x, y, w, h, col) => r(sd > 0 ? x : 1 - x - w, y + dy, w, h, col);
+        q(2, -7, 7, 2, O); q(3, -6, 5, 1, P.cuff); // the cuff
+        q(2, -5, 7, 4, O); q(3, -4, 5, 2, SK.s); q(3, -4, 5, 1, SK.l); for (const k of [3, 5, 7]) q(k, -3, 1, 1, SK.l); // the back of the hand, its knuckles
+        q(2, -2, 7, 3 - dy, O); for (const k of [3, 5, 7]) { q(k, -2, 1, 2, SK.s); q(k, 0, 1, 1, NAIL); } // fingers and claw tips
+        q(0, -5, 2, 4, O); q(1, -4, 1, 2, SK.l); q(1, -2, 1, 1, NAIL); // the thumb
+        q(7, -2, 1, 1, ring); }; // (a ring on the outer finger)
+      hand(-1, st.rub > 0 ? -1 : 0, gold); hand(1, st.rub < 0 ? -1 : 0, elite ? '#5ad0ff' : '#e83a5a');
       return;
     }
     // ---- torso: a coat over a shirt and neckerchief; outlined coat sleeves bend in toward his hands on the table ----
@@ -862,11 +861,10 @@ G.ShopArt = (() => {
     r(-3, -21 + b, 7, 23 - b, '#ece0c4'); r(-3, -21 + b, 1, 23 - b, '#c8bc9c');
     r(-4, -21 + b, 1, 23 - b, elite ? P.band : P.vestD); r(4, -21 + b, 1, 23 - b, elite ? P.band : P.vestD);
     r(-6, -14 + b, 1, 1, P.band); r(-6, -9 + b, 1, 1, P.band); r(6, -14 + b, 1, 1, P.band); r(6, -9 + b, 1, 1, P.band);
-    const h = st.rub;
-    opg([[-15, -17 + b], [-10, -18 + b], [-10, -9], [-14, -8]], P.vestD); r(-14, -16 + b, 1, 6, P.vest);
-    opg([[-14, -10], [-10, -11], [-2 + h, -6], [-3 + h, -4], [-8 + h, -4]], P.vestD); r(-12, -10, 3, 1, P.vest);
-    opg([[15, -17 + b], [10, -18 + b], [10, -9], [14, -8]], P.vestD); r(13, -16 + b, 1, 6, P.vest);
-    opg([[14, -10], [10, -11], [2 - h, -6], [3 - h, -4], [8 - h, -4]], P.vestD); r(9, -10, 3, 1, P.vest);
+    // his arms: one drawing, and the other its mirror image, dot for dot (user, 26 Dec: "make his right arm as clean as his left arm ... there seems to be a disconnect at the elbow": the slanted edges of the two were rounded each its own way)
+    for (const sd of [1, -1]) { const r0 = (x, y, w, h, col) => r(sd > 0 ? x : 1 - x - w, y, w, h, col), arm = (pts, col) => { let y0 = 1e9, y1 = -1e9; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) { const yc = y + 0.5, xs = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], q = pts[(i + 1) % pts.length]; if ((a[1] <= yc && q[1] > yc) || (q[1] <= yc && a[1] > yc)) xs.push(a[0] + ((yc - a[1]) / (q[1] - a[1])) * (q[0] - a[0])); } if (xs.length > 1) { const xa = Math.round(Math.min(...xs)), xb = Math.round(Math.max(...xs)); if (xb > xa) r0(xa, y, xb - xa, 1, col); } } };
+      const U = [[15, -17 + b], [10, -18 + b], [10, -9], [14, -8]], F = [[14, -10], [10, -11], [2, -6], [3, -4], [8, -4]], line = (pts) => { for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) arm(pts.map(([x, y]) => [x + dx, y + dy]), O); };
+      line(U); arm(U, P.vestD); r0(13, -16 + b, 1, 6, P.vest); line(F); arm(F, P.vestD); r0(9, -10, 3, 1, P.vest); }
     // his pocket watch, hung at the breast on a short chain (user, 26 Dec); its hand goes round, a step a second (in the cold his scarf hangs there: then it is on the other side, clear of the scarf's ends, and its chain goes up under them; the posh coat's old golden chain and brooch are gone for it)
     { const q9 = st.cold, x = q9 ? 6 : -8, y = (q9 ? -15 : -17) + b, k = Math.floor(t) % 8, [hx, hy9] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]][k], in9 = q9 ? -1 : 1; r(x + 1, y - 2, 3, 1, O); r(x, y - 1, 5, 7, O); r(x - 1, y, 7, 5, O); r(x + 2, y - 2, 1, 1, '#c8902e'); r(x + 1, y - 1, 3, 1, gold); r(x, y, 5, 5, gold); r(x + 1, y + 5, 3, 1, '#a87820'); r(x + 4, y + 1, 1, 4, '#c8902e'); r(x, y + 4, 5, 1, '#c8902e'); r(x + 1, y + 1, 3, 3, '#fff8e4'); r(x + 2, y + 2, 1, 1, '#4a2a10'); r(x + 2 + hx, y + 2 + hy9, 1, 1, '#8a5a30');
       for (const [cx, cy] of q9 ? [[1, -3], [2, -3], [3, -4], [4, -4]] : [[1, -3], [0, -4]]) r(x + 2 + cx * in9, y + cy, 1, 1, cy < -3 ? '#a87820' : gold); }
@@ -1075,7 +1073,7 @@ G.ShopScene = (opts = {}) => {
       const sc = L.MW >= 170 && L.TS - L.AWB - 100 >= 57 * 3 ? 3 : 2, ox = Math.round(L.MX + L.MW / 2), oy = L.TS - 6;
       const look = t % 2.3 < 0.5 ? [-1, 1, 0, 1, -1, 0, 1][Math.floor(t / 2.3) % 7] : Math.max(-1, Math.min(1, Math.round(((G.input.x || 0) - ox) / 70))); // darting eyes, else he eyes the pointer
       const st = { bob: Math.sin(t * 2.4) > 0.35 ? -1 : 0, blink: t % 3.9 < 0.13, look, mouth: typing ? ((t * 11) | 0) % 2 : 0, mood,
-        rub: mood === 'happy' || (t % 4.6 < 1.7 && !mad()) ? (((t * 9) | 0) % 2 ? 1 : -1) : 0, ear: mad() ? 4 : t % 5.3 < 0.18 ? -1 : 0, ear2: mad() ? 4 : t % 6.7 < 0.15 ? -1 : 0, cold: /^(tundra|grotto)$/.test(G.BIOME_KEYS[s.stage]) }; // (sulking, his ears hang)
+        rub: mood === 'happy' ? Math.round(Math.sin(t * 11)) : t % 4.6 < 1.713 && !mad() ? Math.round(Math.sin((t % 4.6) * 11)) : 0, /* (one hand up along the other, level, then the other; three rounds, and it ends level) */ ear: mad() ? 4 : t % 5.3 < 0.18 ? -1 : 0, ear2: mad() ? 4 : t % 6.7 < 0.15 ? -1 : 0, cold: /^(tundra|grotto)$/.test(G.BIOME_KEYS[s.stage]) }; // (sulking, his ears hang)
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'body');
       ART.shelfAndTable(c, t, L, P);
       ART.snik(c, t, ox, oy, sc, st, P, elite, 'hands');

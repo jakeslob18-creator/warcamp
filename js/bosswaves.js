@@ -62,10 +62,58 @@
         death_knight skeletons skeleton_minotaur necromancer dragonfolk red_dragon blue_dragon black_dragon fire_giant`),
       deny: any(race('Angels', 'Elves', 'Goblins', 'Orcs', 'Humans', 'Beasts', 'Aberrations', 'Plants'), not(ICE)) },
   };
-  // beasts of the ice don't den in the lands of fire, nor anywhere in the third world
-  G.coldIn = (bk, id) => ICE.has(id) && /^(volcano|magma|hell|styx|throne)$/.test(bk);
+  // WHERE EVERY CREATURE CAN BE MET AT ALL, as an enemy or in a den (user, 26 Dec: "Lets make sure that the general theme of units is fit to their environment. We tried this before, but I am in ryver styx seeing crocodiles, which doesnt make
+  // sense"). One list for everybody: before, whoever was not forbidden by race could wander in, and the crocodile was even at home there. A letter a land: forest, tundra, volcano, caves, grotto, magma, styx, hell, throne.
+  // Whoever is in a land's home list above and here is one of its own; whoever is only here now and then strays in (THEME_OFF); anybody else never comes. (A new unit without a line of its own follows the old rules by race)
+  const LET = { f: 'forest', t: 'tundra', v: 'volcano', c: 'caves', g: 'grotto', m: 'magma', s: 'styx', h: 'hell', r: 'throne' };
+  G.LANDS = {}; for (const [k, l] of Object.entries({
+    f: `farmhands hobbits hedge_witch human_druid war_elephant elf_scouts glade_sentinels elf_druid elven_lifebinder elven_spellweaver elf_shadowblade ent wild_boars giant_crocodile thistle_darts sunpetal prickleback gorgebloom`,
+    ft: `worg_riders militia_archers footmen crossbowmen human_cleric archmage colossus werewolf elf_rangers hawk_riders eagle_knight elf_outrider roc elf_archmage moonstag brown_bear dire_wolves worgs owlbear`,
+    ftv: `goblin_blimp wyvern_rider wyvern`,
+    ftvcgm: `ogre`,
+    ftvcm: `orc_grunts orc_berserker undefeated dragon_hermit cyclops`,
+    ftvg: `hill_giant`,
+    ftvm: `orc_warchief orc_axethrowers orc_drummers orc_shamans`,
+    ftc: `fourarm`,
+    ftg: `wolves`,
+    fv: `boar_riders`,
+    fvc: `hobgoblins`,
+    fvcm: `goblin_bombers goblin_stomper goblin_cannon goblin_gyrocopter`,
+    fvcmhr: `drakebrute`,
+    fc: `goblin_stabbers goblin_slingers goblin_sneaks goblin_shamans goblin_chieftain goblin_king green_dragon giant_spiders giant_ape spider_queen sproutlings gourd_guards thorn_mother`,
+    fcg: `basilisk forest_troll`,
+    fcgs: `hydra`,
+    fcs: `giant_rats sporecaps flytrap strangler_vine mandrake shambling_mound`,
+    fs: `bramble_lashers`,
+    tvcgm: `primordial`,
+    tcg: `stone_golem`,
+    tcgshr: `skeletons skeleton_archers spectre`,
+    tcsh: `zombies`,
+    tcr: `blue_dragon`,
+    tg: `tempest_mage white_dragon ice_wolves yeti ice_golem air_elemental frost_giant storm_giant draugr`,
+    tgshr: `death_knight`,
+    vcgm: `earth_elemental`,
+    vcm: `black_orc clay_golem`,
+    vcmsh: `minotaur`,
+    vcmshr: `wyrmfiend`,
+    vcmh: `warlock giant_scorpion`,
+    vcmhr: `kobolds kobold_slingers dragonfolk wyrmsworn`,
+    vcmr: `steel_construct`,
+    vm: `pyromancer torchbearers phoenix`,
+    vmh: `drake_rider`,
+    vmhr: `red_dragon chimera lava_golem fire_elemental fire_giant`,
+    cg: `intellect_devourer beholder brood_wyrm mind_flayer`,
+    cgs: `water_elemental gibbering_mouther facetaker`,
+    cgshr: `animated_armor wraith`,
+    csh: `plague_bearer`,
+    cshr: `black_dragon skeleton_minotaur necromancer necromancer_adept vampire bone_colossus`,
+    mshr: `imp hellhound hound_rider cerberus lemure quasit dretch stormhoof horned_devil pit_fiend`,
+    shr: `gorehowler glabrezu chain_devil soulmonger`,
+  })) for (const id of l.split(' ')) G.LANDS[id] = new Set([...k].map((c) => LET[c]));
+  G.livesIn = (bk, id) => { const L = G.LANDS[id]; return L ? L.has(bk) : !(ICE.has(id) && /^(volcano|magma|hell|styx|throne)$/.test(bk)); };
+  G.coldIn = (bk, id) => !G.livesIn(bk, id); // (whether a beast has no den there: js/run.js)
   // hard rule for a unit in a biome (an 'allow' list re-admits a few of a denied race: the Orc Warlock, who burns souls, goes down into hell for them)
-  G.themeDenied = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.deny(u) && !(T.allow && T.allow.has(u.id)); };
+  G.themeDenied = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && (G.LANDS[u.id] ? !G.LANDS[u.id].has(bk) : T.deny(u) && !(T.allow && T.allow.has(u.id))); };
   G.themeHome = (bk, u) => { const T = G.BIOME_THEME[bk]; return !!T && T.home.has(u.id) && !G.themeDenied(bk, u); };
   G.THEME_BUDGET = { forest: 0.82, tundra: 0.76, volcano: 0.8, caves: 0.74, grotto: 0.7, magma: 0.7, hell: 0.88, styx: 0.88, throne: 1 }; // (BALANCE-2: world 2 eased ~8%: trimming the stat outliers the bot drafted cost its armies about 5 points of world-2 wins) // per-land budget factor for regular armies, calibrated in real battles (runbal bot). v0.9.17 (BALANCE-LEAD): world 1 a little tougher (its strongest T1 rares and epics were trimmed), worlds 2 and 3 a little easier (young dragons and mythics are weaker now)
   G.THEME_OFF = 0.15; // the share of picks that may wander in from elsewhere (never a denied one)
@@ -84,12 +132,12 @@
       W('The Overgrown Garden', ['flytrap', 1], [['sproutlings', 1], ['gourd_guards', 1], ['thistle_darts', 1]]),
     ],
     [ // 1-2 Frostfang Tundra
-      W('The Long Winter Pack', ['yeti', 1], [['ice_wolves', 1], ['wolves', 1], ['giant_rats', 1]], 0.9),
+      W('The Long Winter Pack', ['yeti', 1], [['ice_wolves', 1], ['wolves', 1], ['wolves', 1]], 0.9),
       W('Frost Raiders', ['frost_giant', 1], [['ogre', 1], ['ogre', 1], ['ice_wolves', 1]]),
       W('The Howling Barrow', ['draugr', 2], [['skeletons', 1], ['skeleton_archers', 1], ['zombies', 1]]),
     ],
     [ // 1-3 Cinderpeak
-      W('Wings of Cinder', ['red_dragon', 1], [['kobolds', 1], ['dragonfolk', 1], ['kobold_slingers', 1]], 0.8, 0.72), // (kb: the dragons are stronger since v0.9.142, their waves are not)
+      W('Wings of Cinder', ['red_dragon', 1], [['kobolds', 1], ['dragonfolk', 1], ['kobold_slingers', 1]], 0.8, 0.8), // (kb: the dragons are stronger since v0.9.142, their waves are not)
       W("The Forge-Lord's March", ['fire_giant', 1], [['ogre', 1], ['kobolds', 2], ['fire_elemental', 1], ['kobolds', 1], ['kobold_slingers', 1]], 1.15),
       W('The Ashen Clans', ['black_orc', 1], [['orc_warchief', 1], ['orc_berserker', 2], ['boar_riders', 1], ['orc_drummers', 1], ['orc_axethrowers', 2]], 1.09),
     ],
@@ -97,11 +145,11 @@
       W('The Many-Eyed Court', ['beholder', 2], [['mind_flayer', 1], ['brood_wyrm', 1], ['intellect_devourer', 2], ['gibbering_mouther', 2], ['intellect_devourer', 1]], 0.85), // (v0.9.141: it was the hardest of the four, 70 % beaten; now 80)
       W("The Goblin King's Hall", ['goblin_king', 1], [['goblin_stabbers', 2], ['hobgoblins', 1], ['goblin_slingers', 1], ['goblin_shamans', 1]], 1.12, 1),
       W('Brood of the Deep', ['spider_queen', 2], [['giant_scorpion', 2], ['giant_spiders', 2], ['giant_spiders', 1], ['giant_rats', 2]], 1.15),
-      W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 2], ['thistle_darts', 2]], 1.07), // (v0.9.141: the Mound heals half as much, G.OVERGROWTH.boss; for it 7 % stronger)
+      W('The Rotting Garden', ['shambling_mound', 2], [['strangler_vine', 2], ['sproutlings', 2], ['sporecaps', 2], ['gourd_guards', 2], ['sproutlings', 2]], 1.12), // (v0.9.141: the Mound heals half as much, G.OVERGROWTH.boss; for it 7 % stronger)
     ],
     [ // 2-2 Rimeglass Grotto
-      W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['dire_wolves', 1], ['wolves', 1]], 1, 0.9),
-      W('Court of the Frost Jarl', ['frost_giant', 2], [['cyclops', 1], ['hill_giant', 2], ['ogre', 2], ['ice_wolves', 2]], 1.07),
+      W("The Glacier's Heart", ['white_dragon', 2], [['ice_golem', 2], ['yeti', 1], ['ice_wolves', 2], ['ice_wolves', 1], ['wolves', 1]], 1, 0.9),
+      W('Court of the Frost Jarl', ['frost_giant', 2], [['frost_giant', 1], ['hill_giant', 2], ['ogre', 2], ['ice_wolves', 2]], 1.16),
       W('The Long Wake', ['death_knight', 2], [['draugr', 1], ['skeletons', 2], ['skeleton_archers', 2]], 1.23),
     ],
     [ // 2-3 Magma Veins
@@ -111,9 +159,9 @@
     ],
     [ // 3-1 River Styx (it was 3-2 until 24 Dec: one escort a tier down in all but the Serpent, so 3-1 is as hard as it was)
       W('The Bone Tide', ['necromancer', 3], [['death_knight', 1], ['skeletons', 1], ['zombies', 1], ['skeleton_archers', 1], ['plague_bearer', 1]], 0.95),
-      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 2], ['draugr', 1], ['spectre', 2], ['skeletons', 2]], 1.08),
-      W('The Styx Serpent', ['hydra', 3], [['giant_crocodile', 3], ['hydra', 3], ['draugr', 2], ['zombies', 3], ['gibbering_mouther', 2], ['plague_bearer', 1], ['skeletons', 3]], 1.07),
-      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 1], ['sporecaps', 2], ['gourd_guards', 2]], 0.98), // (as in 2-1; it was 0.9)
+      W('The Night Court', ['vampire', 3], [['death_knight', 2], ['wraith', 2], ['skeleton_minotaur', 1], ['spectre', 2], ['skeletons', 2]], 1.08),
+      W('The Styx Serpent', ['hydra', 3], [['skeleton_minotaur', 3], ['hydra', 3], ['spectre', 2], ['zombies', 3], ['gibbering_mouther', 2], ['plague_bearer', 1], ['skeletons', 3]], 1.07),
+      W('The Drowned Wood', ['shambling_mound', 3], [['flytrap', 2], ['bramble_lashers', 3], ['strangler_vine', 3], ['mandrake', 1], ['sporecaps', 2], ['sporecaps', 2]], 0.98), // (as in 2-1; it was 0.9)
     ],
     [ // 3-2 Avernus Wastes (it was 3-1: one escort a tier up; the Black Wings bring a hellhound more as well)
       W("The Pit's Vanguard", ['horned_devil', 3], [['chain_devil', 2], ['lemure', 3], ['glabrezu', 3], ['horned_devil', 3], ['dretch', 3], ['imp', 3]], 0.86),

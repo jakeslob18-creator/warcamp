@@ -540,3 +540,5 @@ G.REACH = {
   'wyvern_rider_orc:2': ['32/-----+))\'%', '\'\'(*+*(&', '\'\'(())))\')*('],
   'wyvern_rider_orc:3': ['3333332/--)(\'%', '\'\'\')+++)', '\'\'(())))\'\'**\'']
 };
+// (the chests snap at the end of their hop: at the landing the lid is nearly shut again, so a blow goes some 8 px less far than its widest picture)
+for (const k in G.REACH) if (/^mimic_(big|gold|iron|wood):/.test(k)) G.REACH[k] = [Array.from(G.REACH[k][0], (ch) => { const v = ch.charCodeAt(0), n = Math.max(0, (v > 92 ? v - 36 : v - 35) - 4); return String.fromCharCode(n >= 57 ? n + 36 : n + 35); }).join(''), G.REACH[k][1], G.REACH[k][2]];

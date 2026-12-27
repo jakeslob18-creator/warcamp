@@ -1269,6 +1269,14 @@ Five dragons with one body, winning about 60 %; the Orc Warlock flies and throws
 - Orc Warlock: never flies off from a single foe; only a mob of two and more on him when he is hurt sends him up, and he stays just over their heads. tierMul .86/.9/.96 -> .875/.915/1.
 - Shapeshifters: their class bonus gives 12 / 20 / 25 % health and 12 / 18 / 24 % damage in the new shape (was 25 / 40 / 50 % health).
 
+## v0.9.144
+- Reach: a blow lands only where the two PICTURES touch, at every angle (js/battle.js strikeAng: reach.js rows laid over each other in the views both are drawn in). Whoever stands where its weapon can't touch steps round (roundTo). Tool: work/reach/contact.js.
+- Every creature lives somewhere (G.LANDS in js/bosswaves.js): armies, leaders, dens and packs only draw from those that fit the land; boss-wave escorts swapped where they didn't.
+- Dragons by tier: wyrmlings below the other Tier 1 legendaries, Tier 2 level with them, Tier 3 as before (G.DRAGON_BODY, BREATH_POWER).
+- Final bosses lose only half as much armour to acid spells (G.FINAL_MELT); Dissolution takes half of it, not all. Units' acid as before.
+- Rare cards: a redder copper, both border styles.
+- Snik: his two arms are one drawing and its mirror image; his hands lie thumb to thumb and slide along each other when he rubs them.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

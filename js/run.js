@@ -370,7 +370,8 @@ G.Run = (() => {
     // alpha of its pack, and lesser beasts of the pack run ahead of it (G.BEAST_DEN.fights) ----
     rollTame(st) { const o = G.tameOdds(st), x = rnd(); return x < o.legendary ? 'legendary' : x < o.legendary + o.epic ? 'epic' : 'rare'; },
     pickBeast(st, r0) {
-      const rar = r0 || RN.rollTame(st), bk = G.BIOME_KEYS[st] || 'forest', l = G.tameables().filter((d) => d.rarity === rar && !(G.coldIn && G.coldIn(bk, d.id)));
+      const rar = r0 || RN.rollTame(st), bk = G.BIOME_KEYS[st] || 'forest', here = G.tameables().filter((d) => !(G.coldIn && G.coldIn(bk, d.id))), at = (r) => here.filter((d) => d.rarity === r); let l = at(rar);
+      if (!l.length) for (const r of ['epic', 'rare', 'legendary']) if (!l.length) l = at(r); // (no beast of that rarity lives in this land: another of its own, never one from elsewhere)
       if (!l.length) return pick(G.tameables()).id;
       const fav = l.filter((d) => d.biomes && d.biomes.includes(bk));
       // legendary: every kind has the same chance, and the great dragons, five of them, are one kind; only then is it drawn which dragon it is (the land's own one half of the time). User, 25 Dec
@@ -389,7 +390,7 @@ G.Run = (() => {
       // per-beast evener: health × af, attack × √af (the hill giant hits far harder than its stats say; the yeti far softer)
       const army = [{ card: { id, kind: 'unit', tier, boss: true, tame: tier, uid: 'w0', alphaHp: aHp * af * Y[0], alphaAtk: aAtk * Math.sqrt(af) * Y[1] }, x: 490, y: 146, wild: true }], lair = r1 === 'legendary' && G.Lairs && G.Lairs.has(id); if (lair) army[0].x = G.Lairs.spot(id, tier); // (before its hideout, not in it)
       const lo = Math.max(0, G.RAR[r1].idx - 1), race = G.UNITS[id].race;
-      const bk = G.BIOME_KEYS[st] || 'forest', pool = G.tameables().filter((d) => G.RAR[d.rarity].idx === lo && d.id !== id && !(G.coldIn && G.coldIn(bk, d.id))), kin = pool.filter((d) => d.race === race);
+      const bk = G.BIOME_KEYS[st] || 'forest', pool = G.tameables().filter((d) => G.RAR[d.rarity].idx === lo && d.id !== id && !(G.coldIn && G.coldIn(bk, d.id))); if (pool.length < 2 && G.themeHome) pool.push(...Object.values(G.UNITS).filter((d) => /^(Beasts|Demons|Dragonkind)$/.test(d.race) && G.RAR[d.rarity].idx === lo && !d.ranged && !d.econ && !d.hidden && d.id !== id && !pool.includes(d) && G.themeHome(bk, d))); /* (few beasts live down there: hellhounds and their like run with it) */ const kin = pool.filter((d) => d.race === race);
       for (let i = 0; i < n; i++) { const e = pick(kin.length && rnd() < 0.6 ? kin : pool.length ? pool : [G.UNITS.dire_wolves]);
         army.push(lair ? { card: { id: e.id, kind: 'unit', tier: pack, uid: 'w' + (i + 1) }, x: Math.max(355, Math.min(404, army[0].x - 14) - (i >> 1) * 26 - rnd() * 10), y: Math.max(58, Math.min(226, 146 + (i % 2 ? -1 : 1) * (70 + (i >> 1) * 22) + (rnd() - 0.5) * 8)) } /* on both sides of it */ : { card: { id: e.id, kind: 'unit', tier: pack, uid: 'w' + (i + 1) }, x: 420 + rnd() * 16, y: 146 + (i - (n - 1) / 2) * Math.min(62, 200 / Math.max(1, n)) + (rnd() - 0.5) * 10 }); }
       return army;

@@ -17,7 +17,9 @@
   // the force of a hit: an element's own damage, but plain damage to those who shrug the element off
   const hit = (api, v, dmg, type, o) => api.damage(null, v, dmg, Object.assign(api.resist(v, type) > 0 ? {} : { type }, o));
   // melted armour: one buff for each spell, renewed and never piled up (all: of whatever armour it has at the moment, times amt: 1, an echo's 0.5)
-  const melt = (v, by, amt, t, all) => { const L = v.buffs, o = L.find((b) => b.src === by && b.k === 'armor'); if (all) amt *= Math.max(0, L.reduce((m, b) => (b.k === 'armor' && b.src !== by ? m + b.v : m), v.armor)); if (o) { o.v = all ? -amt : Math.min(o.v, -amt); o.t = Math.max(o.t, t); } else if (amt > 0) L.push({ k: 'armor', v: -amt, t, src: by }); };
+  // A final boss, in either form, loses only half of it (user, 26 Dec: "Final bosses are resistant to armor reduction from acid spells (not unit attacks with acid), and the legendary acid spell that reduces it is only 50% rather than all")
+  G.FINAL_MELT = 0.5; let finals = null; const finalOf = (v) => { if (!finals || !finals.size) finals = new Set((G.FINAL_BOSSES || []).flatMap((f) => [f.unit || f.id, f.unit2]).filter(Boolean)); return finals.has(v.def.id); };
+  const melt = (v, by, amt, t, all) => { if (finalOf(v)) amt *= G.FINAL_MELT; const L = v.buffs, o = L.find((b) => b.src === by && b.k === 'armor'); if (all) amt *= Math.max(0, L.reduce((m, b) => (b.k === 'armor' && b.src !== by ? m + b.v : m), v.armor)); if (o) { o.v = all ? -amt : Math.min(o.v, -amt); o.t = Math.max(o.t, t); } else if (amt > 0) L.push({ k: 'armor', v: -amt, t, src: by }); };
   // health lost outright, whatever armour and hide are worth
   const wither = (api, v, amt) => { const arm = G.armorPct(v.armor + v.buffs.reduce((m, b) => (b.k === 'armor' ? m + b.v : m), 0)); return hit(api, v, amt / Math.max(0.1, 1 - arm / 100) / Math.max(0.1, 1 - (v.dmgRed || 0)) / (v.status.frozen > 0 ? 1.5 : 1), 'poison'); };
   const secs = (v) => n1(v) + 's';
@@ -65,17 +67,17 @@
 
     // ==================================================================== ACID
     acid_flask: { name: 'Acid Flask', rarity: 'common', element: 'acid', kind: 'dmg', radius: 28, power: 20, vals: [15, 22, 30], bg: '#7a8a1e', col: '#e6ff6a',
-      txt: (T) => `A flask bursts in a splash of acid: ${R0(T.p)} damage, -${R0(T.v)} armor for 6s, and the acid burns and slows for 3s.`,
+      txt: (T) => `A flask bursts in a splash of acid: ${R0(T.p)} damage, -${R0(T.v)} armor for 6s (final bosses half), and the acid burns and slows for 3s.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; look('acid_flask', api, x, y, T, null, sp); api.S.play('whoosh');
         tick(api, () => { if (api.B.time - t0 < 0.5) return true; api.S.play('snap'); api.S.play('splat'); for (const v of foes(api)) if (near(v, x, y, T.r)) { hit(api, v, T.p, 'acid', { knock: 12 }); if (v.alive) { melt(v, 'flask', T.v, 6); api.status(v, 'acid', 3, T.p * 0.1, null); } } return false; }); } },
 
     corrosive_rain: { name: 'Corrosive Rain', rarity: 'uncommon', element: 'acid', kind: 'dmg', radius: 44, power: 11, pm: [1, 1.5, 2.1], dur: 4, vals: [18, 24, 30], bg: '#5a7a2a', col: '#d8ff6a', card: () => 'ACID', lbl: (T) => `${R0(T.p)} DMG/s`,
-      txt: (T) => `Acid rains down for ${secs(T.d)}: ${R0(T.p)} damage per second to enemies under it, and -${R0(T.v)} armor until 3s after. It slows them, too.`,
+      txt: (T) => `Acid rains down for ${secs(T.d)}: ${R0(T.p)} damage per second to enemies under it, and -${R0(T.v)} armor until 3s after (final bosses half). It slows them, too.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; let n = 0; const N = R0(T.d * 2); look('corrosive_rain', api, x, y, T, null, sp); api.S.play('whoosh'); api.S.play('sizzle');
         tick(api, () => { const a = api.B.time - t0 - 0.35; while (n < N && a >= n * 0.5) { n++; if (n % 2) api.S.play('sizzle'); for (const v of foes(api)) if (near(v, x, y, T.r)) { hit(api, v, T.p / 2, 'acid'); if (v.alive) { melt(v, 'rain', T.v, 3); api.status(v, 'acid', 1, T.e, null); } } } return n < N; }); } },
 
     acid_geyser: { name: 'Acid Geyser', rarity: 'rare', element: 'acid', kind: 'dmg', radius: 36, power: 40, pm: [1, 1.6, 2.6], vals: [20, 30, 40], bg: '#6a8a1a', col: '#e6ff6a',
-      txt: (T) => `Acid bursts out of the ground: ${R0(T.p)} damage, -${R0(T.v)} armor for 6s, and the acid burns and slows for 3s. All but the big ones are thrown into the air, stunned for ${n1(1.3 * T.e)}s, and lose 12% of their health in the fall.`,
+      txt: (T) => `Acid bursts out of the ground: ${R0(T.p)} damage, -${R0(T.v)} armor for 6s (final bosses half), and the acid burns and slows for 3s. All but the big ones are thrown into the air, stunned for ${n1(1.3 * T.e)}s, and lose 12% of their health in the fall.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; look('acid_geyser', api, x, y, T, null, sp); api.S.play('thud'); let done = false;
         tick(api, () => { if (done) return false; const a = api.B.time - t0; api.B.shake = Math.max(api.B.shake || 0, 1.5); if (a < 0.6) return true; done = true; api.B.shake = Math.max(api.B.shake || 0, 7); api.S.play('boom'); api.S.play('splat');
           for (const v of foes(api)) if (near(v, x, y, T.r)) { hit(api, v, T.p, 'acid'); if (!v.alive) continue; melt(v, 'geyser', T.v, 6); api.status(v, 'acid', 3, 2 * T.e, null); if (small(v) && !api.flying(v)) { const d = Math.hypot(v.x - x, v.y - y) || 1; api.toss(null, v, (v.x - x) / d * 26, (v.y - y) / d * 12, 165 + rnd() * 25); api.stun(v, 1.3 * T.e); } } return false; }); } },
@@ -83,14 +85,14 @@
     caustic_tide: { name: 'Caustic Tide', rarity: 'epic', element: 'acid', kind: 'dmg', radius: 75, power: 80, rm: [1, 1.1, 1.2], vals: [30, 40, 50], wide: 36, bg: '#4a7a1a', col: '#d8ff5a',
       reachTxt: (T) => `length ${R0(T.r * 2)}`,
       aim(c, x, y, T) { const L = T.r, h = this.wide * (0.9 + 0.1 * T.t), q = 16; c.moveTo(x - L + q, y - h); c.lineTo(x + L - q, y - h); c.quadraticCurveTo(x + L, y - h, x + L, y - h + q); c.lineTo(x + L, y + h - q); c.quadraticCurveTo(x + L, y + h, x + L - q, y + h); c.lineTo(x - L + q, y + h); c.quadraticCurveTo(x - L, y + h, x - L, y + h - q); c.lineTo(x - L, y - h + q); c.quadraticCurveTo(x - L, y - h, x - L + q, y - h); for (const k of [-0.45, 0.45]) { c.moveTo(x + k * L - 6, y - 8); c.lineTo(x + k * L + 6, y); c.lineTo(x + k * L - 6, y + 8); } }, // (its way, in place of the ring)
-      txt: (T) => `A wave of acid rolls over the spot toward the enemy: ${R0(T.p)} damage and -${R0(T.v)} armor for 8s to every enemy on the ground in its way, and the acid burns and slows for 4s. All but the big ones are swept along.`,
+      txt: (T) => `A wave of acid rolls over the spot toward the enemy: ${R0(T.p)} damage and -${R0(T.v)} armor for 8s (final bosses half) to every enemy on the ground in its way, and the acid burns and slows for 4s. All but the big ones are swept along.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time, x0 = x - T.r, len = T.r * 2, hw = sp.wide * (0.9 + 0.1 * T.t), W = { x0, x1: x0 + len, hw, t0: 0.3, t1: 1.6, X: x0 }, got = new Set(); let last = t0; look('caustic_tide', api, x, y, T, W, sp); api.S.play('whoosh');
         tick(api, () => { const now = api.B.time, a = now - t0, dt = now - last; last = now; if (a < W.t0) return true; const q = clamp((a - W.t0) / (W.t1 - W.t0), 0, 1), X = x0 + len * q, was = W.X; W.X = X; api.B.shake = Math.max(api.B.shake || 0, 2);
           for (const v of foes(api)) { if (api.flying(v) || Math.abs(v.y - y) > hw + v.rad * 0.4 || v.x - v.rad * 0.5 > X + 4 || v.x + v.rad < was - 8) continue; if (!got.has(v)) { got.add(v); hit(api, v, T.p, 'acid', { knock: 0 }); if (!v.alive) continue; melt(v, 'tide', T.v, 8); api.status(v, 'acid', 4, 2 * T.e, null); api.S.play('splat'); } if (small(v) && v.alive) { v.x = Math.min((api.T.W || 640) - 8, v.x + 62 * dt); } }
           return q < 1; }); } },
 
     dissolution: { name: 'Dissolution', rarity: 'legendary', element: 'acid', kind: 'dmg', radius: 63, power: 12.8, vals: [0.3, 0.35, 0.4], pm: [1, 1.65, 2.7], dur: 8, bg: '#8a9a1a', col: '#f0ff7a', lbl: (T) => `${R0(T.p)} DMG/s`,
-      txt: (T) => `The ground melts into a pool of acid for 8s: enemies on the ground in it take ${R0(T.p)} damage per second, lose all their armor and strike ${R0(T.v * 100)}% weaker as their weapons melt. It slows them, too.`,
+      txt: (T) => `The ground melts into a pool of acid for 8s: enemies on the ground in it take ${R0(T.p)} damage per second, lose all their armor (final bosses half) and strike ${R0(T.v * 100)}% weaker as their weapons melt. It slows them, too.`,
       cast(api, x, y, t, sp) { const T = G.spellTier(sp, t), t0 = api.B.time; let n = 0; const S = { in: [] }; look('dissolution', api, x, y, T, S, sp); api.S.play('whoosh');
         tick(api, () => { const a = api.B.time - t0 - 0.6; if (a < 0) return true; if (!n) { api.B.shake = Math.max(api.B.shake || 0, 7); api.S.play('boom'); api.S.play('splat'); } while (n < 16 && a >= n * 0.5) { n++; if (n % 3 === 0) api.S.play('sizzle'); const vs = foes(api).filter((v) => !api.flying(v) && near(v, x, y, T.r)); S.in = vs; for (const v of vs) { melt(v, 'dissolved', T.e, 0.7, true); { const o = v.buffs.find((q) => q.src === 'dissolved' && q.k === 'atk'); if (o) o.t = 0.7; else v.buffs.push({ k: 'atk', v: 1 - T.v, t: 0.7, src: 'dissolved' }); } hit(api, v, T.p / 2, 'acid'); if (v.alive) api.status(v, 'acid', 1, T.e, null); } } if (n >= 16) S.in = []; return n < 16; }); } },
   };

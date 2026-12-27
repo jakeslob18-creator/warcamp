@@ -57,7 +57,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
   const MAT = {
     common:    { name: 'wood',     stops: ['#c08a52', '#8a5a30', '#6a4220', '#3a2210'], lite: '#f0c08a', dark: '#2a1408', face: '#9a6638', shine: 0.6 },
     uncommon:  { name: 'stone',    stops: ['#c6cad2', '#9a9ea8', '#7c8088', '#4a4c54'], lite: '#f2f4f8', dark: '#2a2c32', face: '#a8acb4', acc: '#4e7e30', acc2: '#8cc050', shine: 0.7 },
-    rare:      { name: 'copper',   stops: ['#ffd2a8', '#e08a52', '#a8521e', '#5a2408'], lite: '#fff0dc', dark: '#3a1404', face: '#e49058', acc: '#2e8a78', acc2: '#7cd4bc', shine: 0.9 },
+    rare:      { name: 'copper',   stops: ['#ffc2a0', '#ee7443', '#bb3f1b', '#621a0a'], lite: '#ffe8da', dark: '#3e0e06', face: '#f07c4c', acc: '#2e8a78', acc2: '#7cd4bc', shine: 0.9 },
     epic:      { name: 'silver',   stops: ['#ffffff', '#d4dce8', '#9aa6b8', '#58627a'], lite: '#ffffff', dark: '#262c40', face: '#d0d8e4', shine: 1 },
     legendary: { name: 'gold',     stops: ['#fff6b8', '#f2c444', '#c08a14', '#6a4404'], lite: '#fffbe6', dark: '#3e2402', face: '#f6cc4c', shine: 1 },
     mythic:    { name: 'platinum', stops: ['#ffffff', '#e6ecfa', '#b8c2d8', '#7a86a2'], lite: '#ffffff', dark: '#323c56', face: '#e4eaf6', acc: '#d81c3a', acc2: '#ff9aac', shine: 1 },
