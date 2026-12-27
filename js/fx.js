@@ -1153,6 +1153,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
         bump(u.x, u.y + 1, 10, 4.2 * hv, sh(0.5)); bump(u.x, u.y - 0.5, 8.5, 3.6 * hv, sh(0.85)); bump(u.x - 1, u.y - 2.5 * hv, 5, 1.6, sh(1.15));
         ctx.fillStyle = sh(0.4); for (let k = 0; k < 4; k++) ctx.fillRect(Math.round(u.x - 6 + k * 4 + Math.sin(time * 9 + k) * 1.5), Math.round(u.y - 1 - (k % 2)), 1, 2); // cracks
         continue; }
+      if (u._tm && G.THORN && G.THORN.mound) { G.THORN.mound(ctx, u, T, time, B); continue; } // (the Thorn Mother's ridge: js/units/thornmother.js)
       const r = Math.max(5, u.rad * 0.8); ctx.fillStyle = '#5a4030'; ctx.beginPath(); ctx.ellipse(u.x, u.y, r, r * 0.45, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#7a5a40'; ctx.beginPath(); ctx.ellipse(u.x - 1, u.y - 2, r * 0.7, r * 0.3, 0, 0, 7); ctx.fill(); continue;
     }
@@ -1161,10 +1162,11 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const fly = u.alt + u.z;
     let hx = 0, hk = 1; if (u.def.hop && G.Motion) { const M = G.Motion.pose(u, time, B); hx = M.dx * G.Motion.faceOf(u); hk = 1 - Math.min(0.4, Math.max(0, -M.dy) / 28); } // a hopper: under the box as drawn, smaller while it's up
     if (u.pullA || u._lg) { const g = G.lungeOf(u, B); if (g) hx += g[0]; } let hy = 0; if (u._dg) { const g = G.sidestep(u, B); if (g) { hx += g[0]; hy = g[1]; if (!G.LOW && g[4] < 0.42) { const q = g[4] / 0.42, d = u._dg, col = ['#a8d890', '#dceca8', '#c0ecd4']; for (let i = 0; i < 3; i++) { const s = i - 1; ctx.globalAlpha = 0.75 * (1 - q) * (i === 1 ? 1 : 0.8); ctx.fillStyle = col[i]; ctx.fillRect(Math.round(u.x + s * 4 - d.ax * 5 * q + Math.sin(q * 5 + i * 2) * 2), Math.round(u.y - fly - 3 - i * 3 - 5 * Math.sin(q * 2.6) + s), 2, 1); } ctx.globalAlpha = 1; } } } // (a few leaves stirred up where it stood)
+    const sunk = u._tm && u._tm.sk > 0 ? Math.min(1, u._tm.sk * 1.6) : 0; if (sunk >= 1) continue; if (sunk) hk *= 1 - sunk; // (going into the ground: her shadow and the ring go with her)
     if (!u.def.holeFight) G.Kept.oval(ctx, u.x + hx, u.y + hy, u.rad * (fly > 4 ? 0.8 : 1) * hk, u.rad * 0.4 * hk, '#000', 0.28 * (0.5 + 0.5 * hk)); // (a burrow is its own shadow)
     if (u.invis > 0 && u.team === 1) continue;
-    if (G.CBC) { if (hy) ctx.translate(0, hy); G.CBC.ring(ctx, u, hx); if (hy) ctx.translate(0, -hy); } else G.Kept.oval(ctx, u.x + hx, u.y + hy, u.rad + 1.5, u.rad * 0.45 + 1, u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)', 1, 1);
-    if (u.elder) G.elderRing(ctx, u, time);
+    if (sunk) ctx.globalAlpha = 1 - sunk; if (G.CBC) { if (hy) ctx.translate(0, hy); G.CBC.ring(ctx, u, hx); if (hy) ctx.translate(0, -hy); } else G.Kept.oval(ctx, u.x + hx, u.y + hy, u.rad + 1.5, u.rad * 0.45 + 1, u.team ? 'rgba(255,70,60,0.75)' : 'rgba(70,140,255,0.8)', 1, 1);
+    if (sunk) ctx.globalAlpha = 1; if (u.elder) G.elderRing(ctx, u, time);
   } }, 'shadows'); G.sure(ctx, () => {
   // y-sorted world
   const list = T.drawables(time);
@@ -1208,7 +1210,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     const hb = u.elder || u.elderK > 1 ? Math.max(G.barH(u), u._crH || 0) * u.elderK + 2 : G.barH(u), large = u.big || hb > 34;
     const icons = G.unitIcons(u), per = 6, rows = Math.ceil(icons.length / per), boss = skullOf(u);
     const w = Math.max(12, Math.min(48, u.rad * 2 + 4)), x = (u.x - w / 2) | 0, hpH = large ? 3 : 2, caster = u.manaMax > 0 && !u.summoned && /^(mage|summoner|support)$/.test(u.def.cls), mH = u.manaMax ? (large || caster ? 2 : 1) : 0;
-    let top = Math.round(u.y - u.alt - u.z - hb - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)
+    let top = Math.round(u.y - u.alt - u.z - hb + (u._low || 0) - 3 - hpH - (mH ? mH + 1 : 0) - (u.lift && G.Props ? G.Props.barLift(u) : 0)); // (a rock held overhead lifts it)
     if (B.viewTop != null) top = Math.max(top, Math.ceil(B.viewTop) + 3 + rows * 10 + (boss === 'boss' ? 11 : boss ? 7 : 0));
     const crest = u.team === 0 && !u.summoned && ((u.card.tier || 1) >= 2 || u.def.rarity === 'mythic') ? 2 : 0; // silver+ bars wear a crest on top
     const swarm = u.team === 1 && !boss && (u._swm != null ? u._swm : (u._swm = u.summoned || (u.card.n || G.tierStats(u.def, u.tier).count || 1) > 1 ? 1 : 0)); // (the enemy's packs show theirs once they are hurt, however tall they stand: user, 26 Dec: "Enemy swarm troops' healthbars don't need to show up until damaged")

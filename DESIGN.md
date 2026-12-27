@@ -1293,6 +1293,9 @@ Packs that hold an epic, legendary or mythic open with a glow, rays and sparkles
 ## v0.9.148
 Fighters with a weapon in each hand keep both of them ready in front: the Minotaur and Skeleton Minotaur no longer carry the second axe behind their back, the Shadowblade and the goblins no longer fling the second blade out behind them, and at Tier 3 the Minotaur charges with both axes held low under his horns.
 
+## v0.9.149
+The Thorn Mother folds up like a bud and is drawn smoothly down through an opening in the earth, her roots slipping in after her, and unfolds again as she comes up. Balor, Pit Fiend, Horned Devil, Imp and Wyrmfiend beat their wings down past their side when they fly sideways. Nobody is hurt any more once a fight is decided: fire, poison and acid go out. The Cathedral of Bones is called Cathedral on its card.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

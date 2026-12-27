@@ -245,7 +245,7 @@ const CARD_NAMES = Object.fromEntries((
   'Hoardheart Titan=Hoardheart|Thistle Darters=Darters|Thistle Slingers=Slingers|Thistle Snipers=Snipers|Gourd Guards=Gourds|Pumpkin Guards=Pumpkins|Ironrind Guards=Ironrinds|Elder Deathcaps=Deathcaps|' +
   'Sunpetal Healer=Sunpetal|Sunpetal Priestess=Priestess|Sunpetal Oracle=Oracle|Bramble Lashers=Lashers|Thorn Lashers=Lashers|Rosethorn Lashers=Rosethorns|Flytrap Stalker=Flytrap|Flytrap Devourer=Flytrap|Flytrap Tyrant=Flytrap|' +
   'Strangler Vine=Strangler|Choking Vine=Choking Vine|Gallows Vine=Gallows Vine|Prickle Brute=Prickle Brute|Prickle Colossus=Prickle Colossus|Wailing Mandrake=Mandrake|Shambling Mound=Mound|Rotting Mound=Mound|Mire Mound=Mound|' +
-  'Gorgebloom Matriarch=Gorgebloom|Gorgebloom the World-Eater=Gorgebloom'
+  'Cathedral of Bones=Cathedral|Gorgebloom Matriarch=Gorgebloom|Gorgebloom the World-Eater=Gorgebloom'
 ).split('|').map((s) => s.split('=')));
 // ...and where a card is too narrow even for that name at the size all names have: a shorter one still (else only its last word is written)
 G.CARD_SHORT = { 'Axe-Throwers': 'Throwers', 'Cannon Walker': 'Cannon', 'Vampire Count': 'Vampire', 'Vampire Lord': 'Vampire', 'Plague Bearer': 'Plaguer', 'Tempest Mage': 'Tempest', 'Tempest Lord': 'Tempest', 'Prickle Colossus': 'Prickle', 'Prickle Brute': 'Prickle', 'Mandrake King': 'Mandrake',

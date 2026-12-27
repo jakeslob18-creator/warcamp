@@ -393,7 +393,7 @@ G.Battle = function (cfg) {
   const dodges = (t, src, fx, fy, shot) => { if (R() >= t.dodge) return 2; stepAside(t, fx, fy, shot); return 1; };
   function stepAside(t, fx, fy, shot) { if (t.def.race !== 'Elves' || t.stun > 0 || t.held || t.grab || t.def.rooted || (t.status && t.status.frozen > 0) || (t._dg && B.time - t._dg.t0 < 0.3)) return; const dx = t.x - fx, dy = t.y - fy, l = Math.hypot(dx, dy) || 1; t._dgN = -(t._dgN || (t.id % 2 ? 1 : -1)); t._dg = { t0: B.time, ax: dx / l, ay: dy / l, sd: t._dgN, shot: !!shot }; }
   function damage(src, t, amt, o = {}) {
-    if (!t || !t.alive || t.gone) return 0;
+    if (!t || !t.alive || t.gone || B.over) return 0; // (B.over: the fight is won or lost, nobody is hurt any more: user, 27 Dec)
     if (t.dodge && src && !o.fire && !o.explode && !o.type && (o.dr || dodges(t, src, src.x, src.y, false)) === 1) { if (t.riposte) t.sure = true; FX.text(t.x, t.y - t.alt - t.z - t.spr.h - 4, 'dodge', '#bff4e8', 0.9); return 0; }
     if (src && src.dazzled > B.time && G.Dawnlight && G.Dawnlight.miss(B, src, t, o)) return 0; // (blinded by the Dawnwyrm's light: js/units/dawnwyrm.js)
     if (B.onHit) B.onHit(t, src, o); // (js/critters.js: anything small caught in the blow; reads only)
@@ -1637,7 +1637,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     }
     if (u.gone === 'burrow') {
       const bt = u.burrowTo, dx = bt.x - u.x, dy = bt.y - u.y, d = Math.hypot(dx, dy), sp = (u.def.holeFight ? Math.max(u.speed * 1.8, 92) : u.speed * 1.8) * dt; // (the wurm's dive already carried it a body-length on its way)
-      if (d <= sp + 1 || (u.burrowT += dt) > 9) { u.x = bt.x; u.y = bt.y; if (u._trail) u._trail.add(u.x, u.y); erupt(u); } else { u.x += (dx / d) * sp; u.y += (dy / d) * sp; u.face = Math.sign(dx) || u.face; if (R() < dt * (u.def.holeFight ? 22 : 12)) FX.dust(u.x, u.y, 2); if (R() < dt * 4) T.trample(u.x, u.y, Math.max(3, u.rad * 0.5), 0.5); if (u._trail) u._trail.add(u.x, u.y); }
+      if (d <= sp + 1 || (u.burrowT += dt) > 9) { u.x = bt.x; u.y = bt.y; if (u._trail) u._trail.add(u.x, u.y); erupt(u); } else { u.x += (dx / d) * sp; u.y += (dy / d) * sp; u.face = Math.sign(dx) || u.face; if (R() < dt * (u.def.holeFight ? 22 : 12)) FX.dust(u.x, u.y, 2); if (u._tm) { const q = u._tm; if (!q.tx || Math.hypot(u.x - q.tx[0], u.y - q.tx[1]) > 7) { q.tx = [u.x, u.y]; T.trample(u.x, u.y + 1, Math.max(3, u.rad * 0.3), 0.5); } } /* (the Thorn Mother's ridge leaves one even furrow) */ else if (R() < dt * 4) T.trample(u.x, u.y, Math.max(3, u.rad * 0.5), 0.5); if (u._trail) u._trail.add(u.x, u.y); }
       finishStep(u, ox, oy, dt); return;
     }
     if (u.gulp) { const g = u.gulp; g.t += dt; u.swing = 0; // clamped, lifted, swallowed: the gulp plays out before it does anything else
@@ -1657,7 +1657,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     // fire
     // (user, 26 Dec: "ensure creatures standing in fire for more than 2 seconds, or a creature standing in a lava pool catch fire"): right in the flames at once; with flames anywhere under its body, a big one's most of all, after two
     // seconds; in a lava pool at once, for as long as it stands there. (The fireproof wade through lava as they please)
-    if (u.alt < 4 && u.z < 2) { if (T.fireAt(u.x, u.y)) u.burn = Math.max(u.burn, 2.5);
+    if (u.alt < 4 && u.z < 2 && !B.over) { if (T.fireAt(u.x, u.y)) u.burn = Math.max(u.burn, 2.5);
       else if (T.lava && B.started && T.isLava(u.x, u.y) && resistOf(u, 'fire') < G.FIREWISE.resist) { if (!(u.burn > 0)) { S.play('sizzle'); FX.smoke(u.x, u.y); } u.burn = Math.max(u.burn, 2.5); }
       let hot = false; if (!(u.burn > 1) && T.burningCount && T.burningCount() > 0) { const rx = Math.max(4, u.rad * 0.95), ry = rx * 0.55; for (let k = 0; k < 8 && !hot; k++) hot = T.fireAt(u.x + Math.cos(k * 0.785) * rx, u.y + Math.sin(k * 0.785) * ry) || T.fireAt(u.x + Math.cos(k * 0.785) * rx * 0.5, u.y + Math.sin(k * 0.785) * ry * 0.5); }
       if (hot) { u._hotT = (u._hotT || 0) + dt; if (u._hotT > 2) { u._hotT = 0; u.burn = Math.max(u.burn, 3); } } else if (u._hotT > 0) u._hotT = Math.max(0, u._hotT - dt * 0.5); }
@@ -1824,7 +1824,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
     finishStep(u, ox, oy, dt);
   }
   function damageTick(u, amt, src) {
-    if (!u.alive || amt <= 0) return; { const d = Math.min(amt, Math.max(0, u.hp)); statHit(src || null, u, d, d); } u.hp -= amt;
+    if (!u.alive || amt <= 0 || B.over) return; { const d = Math.min(amt, Math.max(0, u.hp)); statHit(src || null, u, d, d); } u.hp -= amt;
     if (u.def.transform && !u.transformed && u.hp > 0) { const tr = u.def.transform; if (u.hp <= u.maxhp * ((tr.at != null ? tr.at : 0.5) + (u.shiftEarly || 0))) { doTransform(u, tr.into, { heal: (tr.heal != null ? tr.heal : 1) + (u.shiftHeal || 0) }); return; } }
     if (u.hp <= 0) kill(u, src && src.alive ? src : null, amt, { fire: true });
   }
@@ -2127,7 +2127,7 @@ G.ELDER = 0.25; // the Elder Wyrm's share of the other Dragonkind's attack and h
       const home = (u) => (u.charm ? u.charm.team : u.team);
       const a = B.units.some((u) => u.alive && home(u) === 0), e = B.units.some((u) => u.alive && home(u) === 1);
       if (!a || !e) { B.over = true; B.draw = !a && !e; B.winner = a ? 0 : 1; B.endT = 1.8; S.play(B.winner === 0 ? 'win' : 'lose'); // (both sides wiped out together: a draw, which is still your loss)
-        for (const u of B.units) if (u.charm) { u.team = u.charm.team; u.charm = null; u.tgt = null; } } // the spell breaks: survivors stand with their own side
+        for (const u of B.units) { if (u.charm) { u.team = u.charm.team; u.charm = null; u.tgt = null; } /* the spell breaks: survivors stand with their own side */ if (u.alive) { u.burn = 0; u.burnDps = 0; if (u.status) u.status.poison = u.status.acid = null; } } } // (and whatever burned or gnawed at them goes out)
     } else B.endT -= dt;
   };
   B.survivingCards = () => { const set = new Set(); for (const u of B.units) if (u.alive && (u.charm ? u.charm.team : u.team) === 0) set.add(u.card.uid); return set; };
