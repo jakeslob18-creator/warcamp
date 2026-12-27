@@ -174,6 +174,8 @@ G.finalPick = (seed, n) => { let h = Math.imul(seed | 0, 2654435761) >>> 0; h = 
     // in the world (inside the camera): his fallen husk, then the rising
     ctl.drawWorld = (c, t) => {
       const B = getB(); if (!B) return; ctl.M = c.getTransform(); if (VF) VF.tick(voice, B, ctl.stage); // (every frame, before the fight too)
+      // the true death: what was in the emperor goes looking for somebody new. The dark of the hells comes off the body and creeps over the field into our camp (js/story.js)
+      if (ctl.stage === 2 && B.over && B.winner === 0 && G.Story && G.Story.seep) { if (ctl.dark == null) { ctl.dark = t; const u = B.units.find((q) => q.card && q.card.uid === 'boss2') || B.units.find((q) => q.team === 1 && q.card && q.card.boss); ctl.from = u ? [u.x, u.y - 14] : [500, 150]; } const a = t - ctl.dark - 0.3; if (a > 0) G.Story.seep(c, t, [ctl.from[0], ctl.from[1], 22, 12], [26, 150 + (((B.T && B.T.H) || 272) - 272) / 2], clamp01(a / 2.5), { n: 40, s: 0.17, big: 1.1 }); }
       if (spec.drawWorld && spec.drawWorld(c, t, ctl, B) === true) return;
       const f = B.finalFall, r = ctl.rise;
       if (f && f.spr && (!r || r.t < 1.2)) { // the husk: on his knees, slumped, dark and smoking

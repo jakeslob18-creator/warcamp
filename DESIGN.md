@@ -1334,6 +1334,9 @@ Mana works differently for everybody: a unit fills its ability by striking, slow
 ## v0.9.159
 The story. A Demon Emperor holds every land from the forest to the Throne of Ash: a new prologue shows them on their throne, once per save (and again, a little different, after every run you win). You take the land back stage by stage: your flag now stands on every place you have taken on the map, the enemy's over the stage's boss, and each cleared stage has a line of its own about the march. The final boss is the Demon Emperor or Empress. Look closely at their castle: battered flags just like yours, a split shield and a helm lie before the wall, and more of them hang on the towers. Your own flag wears out on the way too, the last lord knows it, and Snik has seen armies like yours before. After the final battle there is a new ending on the throne, before the Hall of Fame.
 
+## v0.9.160
+All four final bosses, in both of their forms, wear the emperor's crown: the very same battered one that waits on the throne and that you put on at the end (one point snapped off, one bent outward, a stone missing, the gold gone dull). And it is the dark of the hells that makes an emperor: it pours out of the throne in the prologue, leaves the slain boss on the last battlefield and creeps into your camp, and in the ending it gets into you over a hundred years on the throne, until you are what you came to slay. A few of the lines on the march hint at it as well.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

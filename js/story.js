@@ -7,7 +7,9 @@
 //   the march         a line on every stage-clear page (CHRONICLE), brighter at first, uneasier the deeper it goes; our flag stands on every fight won on the map
 //   the hints         our own flag wears out on the way (wear), until it looks like the ones at the emperor's castle: broken standards of ours before its wall and on its towers
 //                     (js/scenery_castle.js); the emperor knows the flag (js/voice.js: their `hurt` lines)
-//   the ending        after the last form has fallen: the land is clean; the throne is empty, the crown still warm; we sit down... and the picture is the one the prologue began with
+//   the dark          User, 27 Dec: "Essentially, the dark energy of the hells corrupts the player and turns them into the demon emperor they had just slain over time". It pours out of the throne in the prologue; it leaves
+//                     the slain emperor on the field and creeps into our camp (js/finalboss.js); and on the throne it goes into us, year after year (seep)
+//   the ending        after the last form has fallen: the land is clean; the throne is empty, the crown still warm; we sit down to keep watch, and in a hundred years we are what we came to slay: the picture the prologue began with
 // Whoever the run's final boss is (js/finalboss.js) IS the Demon Emperor or Empress of that run; every one of them came here to slay the last.
 //
 //   G.Story.prologue(next)  the scene, or null if this save has seen it      G.Story.ending(next)  a page: draw(c, t), .done
@@ -29,10 +31,10 @@ G.Story = (() => {
     'The ice is ours. The snow falls white now, not black.',
     "The Emperor's last lands under the sun are ours. The rest lie below.",
     'The caves are ours. An old flag hung down here. It looked a lot like ours.',
-    'The water runs clear again. Nobody sings on the march anymore, though.',
+    'The water runs clear again. Nobody saw where the dark in it went.',
     'The deep is ours. The flag got a little burnt. Nobody minded.',
-    'We crossed the Styx. The dead on the far bank saluted us. Odd.',
-    'One march left. The demons have started to bow when we pass.',
+    'We crossed the Styx. The dead on the far bank saluted you. Odd.',
+    'One march left. The demons bow when you pass now. It feels right.',
   ];
   const line = (st) => CHRONICLE[st] || '';
   const lord = () => { const f = G.FinalBoss && G.FinalBoss.current ? G.FinalBoss.current() : null; return (f && f.lord) || 'Emperor'; };
@@ -96,7 +98,7 @@ G.Story = (() => {
     // the head: a closed helm; the crown and its horns
     L([[-9, 76], [-10, 92], [-7, 102], [7, 102], [10, 92], [9, 76], [4, 71], [-4, 71]], S(0.42)); L([[-1, 74], [-1.6, 90], [1.6, 90], [1, 74]], S(0.95)); p.rect(X - 7, Y - 92, 6, 3, '#060203'); p.rect(X + 2, Y - 92, 6, 3, '#060203');
     for (const s of [-1, 1]) { let px = s * 8, py = 98; for (let i = 0; i <= 16; i++) { const u = i / 16, x = s * (8 + Math.sin(u * 2.1) * 17), y = 97 + u * 27, r = 3.6 * (1 - u * 0.82); p.ell(X + x, Y - y, r, r, (a, b) => dith(ramp('#120809', '#2a1a16', '#54382c', '#8a6448'), 0.62 - u * 0.2 - (a - X - x) * 0.05 * s + ((i % 3) < 1 ? -0.18 : 0), a, b)); px = x; py = y; } }
-    L([[-11, 98], [-11, 104], [11, 104], [11, 98]], (x, y) => dith(ramp('#5a3410', '#a8701e', '#e8b84a', '#fff0b0'), 0.75 - Math.abs(x - X) * 0.04, x, y)); for (const [a, h] of [[-9, 111], [-4.5, 113], [0, 118], [4.5, 113], [9, 111]]) L([[a - 2.6, 103], [a, h], [a + 2.6, 103]], (x) => C(x - X < a ? '#ffe08a' : '#c08a2e')); for (const a of [-6, 0, 6]) p.rect(X + a - 1, Y - 102, 2, 2, '#c01818');
+    crown(p, X, Y - 98);
     backlit(p, '#a03c16', '#ffa848', 0.8); return { cv: p.canvas(), ax: X, ay: Y, eyes: [[-4.5, 91], [4.5, 91]] }; }
 
   // US, from behind: a steel helm, the blue cloak with the swords on it. step 0..3: a stride of two feet
@@ -105,8 +107,12 @@ G.Story = (() => {
     L([[-13, 52], [-16, 28], [-20 + sw, 5], [-8 + sw, 2], [4 + sw, 4], [19 + sw, 5], [16, 28], [13, 52]], (x, y) => dith(BLUE, 0.52 + 0.32 * Math.sin((x - X - sw * (y - Y + 60) * 0.02) * 0.62) + (nz(x * 0.2, y * 0.1) - 0.5) * 0.24 - (y - Y + 50) * 0.004, x, y)); for (let x = -19; x <= 18; x++) { p.set(X + x + sw, Y - 5 - up + (Math.abs(x) < 9 ? 2 : 0), HEM); p.set(X + x + sw, Y - 6 - up + (Math.abs(x) < 9 ? 2 : 0), '#b8842c'); }
     G.flagSwords(p, X, Y - 31 - up, 8); for (const s of [-1, 1]) { p.ball(X + s * 12, Y - 51 - up, 7.5, 6, STEEL); L([[s * 6, 49], [s * 18, 46], [s * 17, 44], [s * 7, 47]], STEEL[1]); } p.ball(X, Y - 60 - up, 7, 8, STEEL); p.rect(X - 1, Y - 68 - up, 2, 14, STEEL[4]); p.rect(X - 6, Y - 54 - up, 13, 2, STEEL[1]); L([[-1, 68], [-2, 74], [3, 73], [4, 62], [1, 60]], '#c83a2a');
     p.outline('#0a0508'); return { cv: p.canvas(), ax: X, ay: Y }; }
-  // the crown by itself, on the seat
-  function crownArt() { const p = new Pix(23, 15), R = ramp('#5a3410', '#a8701e', '#e8b84a', '#fff0b0'); p.ell(11, 11, 9, 3, C('#3a1c08')); for (const [a, h] of [[2, 4], [6.5, 2], [11, 0.5], [15.5, 2], [20, 4]]) p.poly([[a - 2.4, 11], [a, h], [a + 2.4, 11]], (x) => C(x < a ? '#ffe08a' : '#c08a2e')); p.poly([[1, 9], [1, 12], [5, 14], [17, 14], [21, 12], [21, 9], [17, 11], [5, 11]], (x, y) => dith(R, 0.8 - Math.abs(x - 9) * 0.05, x, y)); for (const x of [5, 11, 17]) p.rect(x - 1, 11, 2, 2, '#c01818'); p.outline('#120608'); return p.canvas(); }
+  // THE CROWN: one for every emperor there ever was, so the bosses wear it too (js/eight/bosses.js crownOn: the same dents). Seen from the front, its band's foot in the middle at (X, Y): the point left of the middle one snapped
+  // off, the outer right one bent outward, a stone gone, the gold gone dull in patches
+  const GOLD = ramp('#4a260a', '#8a5616', '#c08a2e', '#e8b84a', '#ffe08a', '#fff0b0'), dull = (x, y) => (hash(x >> 1, y >> 1, 23) > 0.78 ? -0.3 : 0) + (hash(x, y, 5) - 0.5) * 0.06;
+  function crown(p, X, Y) { const L = (pts, k) => p.poly(pts.map(([a, b]) => [X + a, Y - b]), (x, y) => dith(GOLD, k(x - X) + dull(x, y), x, y)); L([[-7.4, 5], [-7, 10], [-5, 8.6], [-3.6, 10.4], [-2.2, 5]], () => 0.5); for (const [a, b, h, w] of [[-9, -9.6, 13, 2.6], [0, 0, 20, 3], [4.6, 4.9, 14.6, 2.6]]) L([[a - w, 5], [b, h], [a + w, 5]], (x) => (x < a ? 0.86 : 0.42)); L([[6.6, 5], [10.4, 10], [15, 11.4], [11.4, 7.4], [11.2, 4]], (x) => (x < 10 ? 0.8 : 0.45)); L([[-11, 0], [-11, 6], [2, 5.4], [5, 4.4], [8, 5.6], [11, 6], [11, 0]], (x) => 0.74 - Math.abs(x + 3) * 0.035); p.line(X + 3, Y - 4, X + 6, Y - 1, GOLD[0]); p.line(X - 9, Y - 5, X - 7, Y - 3, GOLD[1]); p.rect(X - 7, Y - 4, 2, 2, '#2a1006'); for (const a of [-1, 6]) { p.rect(X + a, Y - 4, 2, 2, '#a01414'); p.set(X + a, Y - 4, '#ff5a4a'); } }
+  // ...and by itself, on the seat
+  function crownArt() { const p = new Pix(32, 25); crown(p, 14, 23); p.outline('#120608'); return p.canvas(); }
 
   let HALL = null, FIG = null; if (G.Mem) G.Mem.add(() => { HALL = null; FIG = null; });
   const size = () => [Math.ceil(G.W), Math.ceil(G.H)];
@@ -122,8 +128,14 @@ G.Story = (() => {
     for (const s of [-1, 1]) { const x = cx + s * 176, y = gy + 46; c.fillStyle = '#0a0406'; c.fillRect(x - 9, y - 26, 18, 5); c.fillRect(x - 7, y - 21, 14, 2); c.fillRect(x - 2, y - 19, 4, 17); c.fillRect(x - 8, y - 2, 16, 3); c.fillStyle = '#5a2c1c'; c.fillRect(x - 9, y - 26, 18, 1); glow(c, x, y - 32, 60, '255,120,40', 0.34 * fl); flame(c, x, y - 26, 1.9, t, s * 2); }
     for (let i = 0; i < 22; i++) { const u = (t * (0.05 + hash(i, 1) * 0.06) + hash(i, 2)) % 1, x = cx + (hash(i, 3) - 0.5) * 360 + Math.sin(t + i) * 8, y = gy + 40 - u * (gy + 20); c.fillStyle = u < 0.5 ? '#ffb040' : '#c04a14'; c.globalAlpha = (1 - u) * 0.8; c.fillRect(Math.round(x), Math.round(y), 1 + (i % 3 === 0 ? 1 : 0), 1); } c.globalAlpha = 1; }
   const seated = (c, h, q, t, lit, a = 1) => { c.globalAlpha = a; c.drawImage(q.cv, h.cx - q.ax, h.gy + 4 - q.ay); if (lit > 0) for (const [ex, ey] of q.eyes) { const x = Math.round(h.cx + ex), y = Math.round(h.gy + 4 - ey); c.globalAlpha = a * lit; glow(c, x, y, 13 + Math.sin(t * 3) * 1.5, '255,50,20', 0.7); c.fillStyle = '#ff3a14'; c.fillRect(x - 3, y - 1, 6, 2); c.fillStyle = '#ffd08a'; c.fillRect(x - 1, y - 1, 2, 1); } c.globalAlpha = 1; };
+  // THE DARK OF THE HELLS: wisps that come off A ([x, y, how wide, how high]) and are drawn into B ([x, y]). k 0..1: how much of it; o: { n, s: how fast, big }. Each wisp is a head and the tail it drags along
+  const DARK = ['#c878ff', '#8a34cc', '#5c1c94', '#3a0e64', '#240842'];
+  function seep(c, t, A, B, k, o = {}) { const n = Math.round((o.n || 34) * k), J = G.LOW ? 7 : 13, st = (G.LOW ? 0.02 : 0.0115) * clamp(190 / Math.hypot(B[0] - A[0], B[1] - A[1]), 0.42, 1), d = o.big || 1; /* (the longer the way, the closer the beads of its tail) */ for (let i = 0; i < n; i++) { const u0 = (t * (o.s || 0.16) * (0.75 + 0.5 * hash(i, 1)) + hash(i, 2)) % 1, x0 = A[0] + (hash(i, 3) - 0.5) * 2 * A[2], y0 = A[1] + (hash(i, 4) - 0.5) * 2 * A[3], sw = 10 + hash(i, 5) * 22, ph = hash(i, 6) * 6.28, up = 26 + hash(i, 7) * 46;
+      for (let j = J - 1; j >= 0; j--) { const u = u0 - j * st; if (u <= 0) continue; const e = u * u * (1.6 - 0.6 * u), m = Math.sin(u * PI), x = x0 + (B[0] - x0) * e + Math.sin(u * 7 + ph) * sw * m, y = y0 + (B[1] - y0) * e - up * m * (1 - u) + Math.cos(u * 6 + ph) * 5 * m, f = j / J, w = Math.max(1, Math.round((j ? 6.6 * (1 - f) : 3) * (0.45 + 0.75 * m) * d)); c.globalAlpha = Math.min(1, u * 6) * (u > 0.94 ? (1 - u) / 0.06 : 1) * (j ? 0.9 - f * 0.45 : 0.95); c.fillStyle = DARK[j ? Math.min(4, 1 + Math.floor(f * 4.6)) : 0]; c.fillRect(Math.round(x - w / 2), Math.round(y - w / 2), w, w); } } c.globalAlpha = 1; }
+  // the sky behind the throne goes from day to night and back while the years pass (slowly enough for anybody's eyes)
+  const nights = (c, h, a) => { if (a <= 0) return; const { cx, gy } = h, top = 12, spr = Math.round(gy * 0.42); c.fillStyle = `rgba(14,4,34,${a})`; c.beginPath(); c.moveTo(cx - 86, gy - 5); c.lineTo(cx - 86, spr); c.quadraticCurveTo(cx - 70, top + 26, cx, top); c.quadraticCurveTo(cx + 70, top + 26, cx + 86, spr); c.lineTo(cx + 86, gy - 5); c.fill(); };
   const BARS = [20, 52], bars = (c, k = 1) => { c.fillStyle = '#050204'; c.fillRect(0, 0, G.W, Math.round(BARS[0] * k)); c.fillRect(0, G.H - Math.round(BARS[1] * k), G.W, Math.round(BARS[1] * k) + 1); };
-  const say = (c, s, a, col = '#f4e6cc') => { if (!s || a <= 0) return; c.globalAlpha = clamp(a); G.txt(c, s, G.W / 2, G.H - BARS[1] / 2 - 3, col, G.fitPx(c, s, G.W - 40, G.bodyPx('head', 16)), 'center', true); c.globalAlpha = 1; };
+  const say = (c, s, a, col = '#f4e6cc', side = 20) => { if (!s || a <= 0) return; c.globalAlpha = clamp(a); G.txt(c, s, G.W / 2, G.H - BARS[1] / 2 - 3, col, G.fitPx(c, s, G.W - side * 2, G.bodyPx('head', 16)), 'center', true); c.globalAlpha = 1; };
   const hint = (c, t) => { c.globalAlpha = 0.55 + 0.25 * Math.sin(t * 3); G.txt(c, 'Tap', G.W - 26, G.H - 11, '#a89a90', 10, 'center'); c.globalAlpha = 1; };
 
   // what lies at the foot of the broken standards before the emperor's castle (js/scenery_castle.js): a shield of ours, split; a helm and a sword
@@ -142,33 +154,37 @@ G.Story = (() => {
 
   // ---------- the prologue ----------
   function prologue(next) { const d = read(); if (d.seen >= d.wins) return null; const n = d.wins, T = 5.2, gone = () => { const q = read(); q.seen = q.wins; write(q); next(); };
-    const hall = (c, t, k) => { const h = paint(10); if (!h) { black(c, 1); return; } room(c, t, h); seated(c, h, FIG.old, t, 1); }, S = n ? [n > 1 ? 'Once more, the throne did not stay empty.' : 'The throne did not stay empty.', 'The last hero who marched under our flag sits there now.', 'Raise it anyway. This time will be different.'] : ['The Demon Emperor rules every land from the forest to the Throne of Ash.', 'Whatever grows there is on fire, hungry, or both.', 'Raise your flag. Take the land back, march on the throne, and end this.'];
+    const hall = (c, t, k, dark) => { const h = paint(10); if (!h) { black(c, 1); return; } room(c, t, h); if (n) seep(c, t, [h.cx, h.gy + 60, 230, 26], [h.cx, h.gy - 58], dark); seated(c, h, FIG.old, t, 1); if (!n) for (const s of [-1, 1]) seep(c, t + s, [h.cx + s * 6, h.gy - 50, 14, 22], [h.cx + s * (G.W / 2 + 20), h.gy + 40], dark, { n: 34, s: 0.13 }); }, S = n ? [n > 1 ? 'Once more, the throne did not stay empty.' : 'The throne did not stay empty.', 'The dark of the hells got into the last hero who marched under our flag.', 'Raise it anyway. This time will be different.'] : ['The Demon Emperor rules every land from the forest to the Throne of Ash.', 'The dark of the hells pours out of that throne, and the land rots under it.', 'Raise your flag. Take the land back, march on the throne, and end this.'];
     const flagUp = (c, t, k) => { G.ShopBack.vista(c, 0, t, 0.6); const f = ease((k - 0.3) / 1.6); G.greatFlag(c, G.W / 2 - 20, G.H - BARS[1] - 14, 190, 84, 50, t, 0, f); };
-    const R = reel([{ s: S[0], d: T, draw: (c, t, k) => { hall(c, t, k); black(c, 1 - k / 1.2); } }, { s: S[1], d: T, draw: (c, t, k, a) => { hall(c, t, k); black(c, (a - 0.92) / 0.08); } }, { s: S[2], go: () => G.Sfx.play('horn'), draw: (c, t, k) => { flagUp(c, t, k); black(c, 1 - k / 0.5); }, btnAt: 1.2, btn: (c) => G.button(c, 'March', G.W - 176, Math.round(G.H - BARS[1] - 48), 150, 34, '#c0402a', gone, { size: 15 }) }]);
+    const R = reel([{ s: S[0], d: T, draw: (c, t, k) => { hall(c, t, k, 0); black(c, 1 - k / 1.2); } }, { s: S[1], d: T + 0.6, draw: (c, t, k, a) => { hall(c, t, k, clamp(k / 1.6)); black(c, (a - 0.92) / 0.08); } }, { s: S[2], go: () => G.Sfx.play('horn'), draw: (c, t, k) => { flagUp(c, t, k); black(c, 1 - k / 0.5); }, btnAt: 1.2, btn: (c) => G.button(c, 'March', G.W - 176, Math.round(G.H - BARS[1] - 48), 150, 34, '#c0402a', gone, { size: 15 }) }]);
     return { story: R, ready: () => [() => paint(1e4), () => paint(1e4)], draw(c, t) { R.draw(c, t); } }; }
 
   // ---------- the ending ----------
   function ending(next) { let men = null, key = ''; const who = lord(), crowd = (H, W) => { if (key !== W + 'x' + H) { key = W + 'x' + H; men = G.Warband ? G.Warband.muster(W, H, 1, 110) : []; for (const q of men) { q.x0 = q.x; q.y0 = q.y; } } return men; };
     const field = (c, t, k) => { const W = G.W, H = G.H; G.ShopBack.vista(c, 0, t, 0.6); { const g = c.createLinearGradient(0, 0, 0, H * 0.6); g.addColorStop(0, 'rgba(255,226,150,0.34)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); } G.greatFlag(c, W / 2 - 24, H - BARS[1] - 26, 176, 84, 50, t, wear(8)); for (const q of crowd(H, W)) { q.x = q.x0; q.y = q.y0 - 40; q.way = 'se'; q.sx = q.x0 < W / 2 ? 1 : -1; G.Warband.stand(c, q, t, 0.9); } };
     // the hall: how far we have come (0..1 up the steps), sat (0..1), turned (0..1: what the crown has made of us)
-    const hall = (c, t, o) => { const h = paint(12); if (!h) { black(c, 1); return; } const W = G.W, H = G.H, { cx, gy } = h, sat = o.sat || 0, turn = o.turn || 0; room(c, t, h);
-      if (sat > 0) { if (turn < 1) seated(c, h, FIG.us, t, 0, sat); if (turn > 0) seated(c, h, FIG.old, t, turn, turn); } else { c.drawImage(FIG.crown, cx - 11, gy - 48); const g = Math.sin(t * 2.6); if (o.warm) glow(c, cx, gy - 40, 26 + g * 3, '255,60,20', 0.3 * o.warm); if ((t * 1.3) % 2 < 0.16) { c.fillStyle = '#fff'; c.fillRect(cx - 5, gy - 44, 1, 5); c.fillRect(cx - 7, gy - 42, 5, 1); } }
+    const hall = (c, t, o) => { const h = paint(12); if (!h) { black(c, 1); return; } const W = G.W, H = G.H, { cx, gy } = h, sat = o.sat || 0, turn = o.turn || 0; room(c, t, h); if (o.years) nights(c, h, o.years * (0.5 - 0.5 * Math.cos(t * 5.4)) * 0.62);
+      if (o.dark && sat > 0) seep(c, t, [cx, gy + 66, 250, 24], [cx, gy - 62], o.dark, { n: 62, s: o.years ? 0.26 : 0.17 });
+      if (o.dark && sat > 0) glow(c, cx, gy - 60, 92 + Math.sin(t * 1.7) * 5, '96,24,170', 0.42 * o.dark);
+      if (sat > 0) { if (turn < 1) seated(c, h, FIG.us, t, 0, sat); if (turn > 0) seated(c, h, FIG.old, t, turn, turn); } else { c.drawImage(FIG.crown, cx - 14, gy - 57); const g = Math.sin(t * 2.6); if (o.warm) glow(c, cx, gy - 40, 26 + g * 3, '255,60,20', 0.3 * o.warm); if ((t * 1.3) % 2 < 0.16) { c.fillStyle = '#fff'; c.fillRect(cx - 5, gy - 44, 1, 5); c.fillRect(cx - 7, gy - 42, 5, 1); } }
       { const fx = cx + 92, fy = gy + 62, up = o.flag == null ? 1 : o.flag; if (up > 0) { c.globalAlpha = up * (1 - turn); if (turn < 1) G.greatFlag(c, fx, fy, 104, 54, 32, t, wear(8)); c.globalAlpha = up * turn; if (turn > 0) G.greatFlag(c, fx, fy, 104, 54, 32, t * (1 - turn * 0.5), 4); c.globalAlpha = 1; } }
       for (const q of crowd(H, W)) { const s = q.x0 < W / 2 ? -1 : 1, u = clamp((Math.abs(q.x0 - W / 2) - 70) / Math.max(1, W / 2 - 92)); q.x = W / 2 + s * (166 + u * (W / 2 - 190)); q.y = gy + 40 + clamp((q.y0 - H * 0.7) / (H * 0.26)) * (H - BARS[1] - 8 - gy - 40); q.way = turn > 0.45 ? 'se' : 'ne'; q.sx = -s; G.Warband.stand(c, q, t, 0.86); if (turn > 0.45 && q.last && q.last.face) { const e = q.last, z = Math.min(1, 96 * 0.86 / Math.max(1, q.h)), ex = q.x + (e.face.x - e.ax) * q.sx * z, ey = q.y + (e.face.y - e.ay) * z - (q.up || 0), a = clamp((turn - 0.45) / 0.3); c.globalAlpha = a; glow(c, ex, ey, clamp(q.h * z * 0.1, 4, 9), '255,40,20', 0.6); c.fillStyle = '#ff5a30'; c.fillRect(Math.round(ex) - 2, Math.round(ey), 1, 1); c.fillRect(Math.round(ex) + 1, Math.round(ey), 1, 1); c.globalAlpha = 1; } }
+      if (o.dark && !sat) seep(c, t, [cx, gy + 70, 240, 22], [cx, gy - 46], o.dark, { n: 52, s: 0.13 });
       if (o.climb != null) { const u = ease(o.climb), y = H - BARS[1] + 30 - u * (H - BARS[1] + 30 - gy - 14), F = FIG.walk[o.climb < 1 ? Math.floor(t * 5) % 4 : 1]; c.globalAlpha = o.fade == null ? 1 : o.fade; c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(cx, y - 1, 18, 5, 0, 0, 7); c.fill(); c.drawImage(F.cv, Math.round(cx - F.ax), Math.round(y - F.ay)); c.globalAlpha = 1; }
       if (turn > 0) { const g = c.createRadialGradient(cx, gy - 40, 60, cx, gy - 40, W * 0.62); g.addColorStop(0, 'rgba(60,0,4,0)'); g.addColorStop(1, `rgba(40,0,4,${0.62 * turn})`); c.fillStyle = g; c.fillRect(0, 0, W, H); } };
     const quake = (k) => (k < 0.5 ? Math.sin(k * 80) * 4 * (1 - k / 0.5) : 0);
     const R = reel([
       { s: `The Demon ${who} is dead.`, d: 4, go: () => { G.setMusic('town1'); }, draw: (c, t, k) => { field(c, t, k); black(c, 1 - k / 1.1); } },
       { s: 'From the forest to the Throne of Ash, the land is clean again.', d: 5, draw: (c, t, k, a) => { field(c, t, k); black(c, (a - 0.9) / 0.1); } },
-      { s: 'Only the throne is left. Somebody should keep an eye on it.', d: 5.4, go: () => { G.setMusic('town3'); }, draw: (c, t, k, a) => { hall(c, t, { climb: a / 0.86, flag: clamp((a - 0.55) * 6) }); black(c, 1 - k / 0.8); } },
-      { s: 'The crown is still warm.', d: 4, draw: (c, t, k, a) => { hall(c, t, { climb: 1, warm: clamp(k / 1.5) }); black(c, (a - 0.86) / 0.14); } },
-      { s: 'It fits.', d: 3.4, go: () => G.Sfx.play('thud'), draw: (c, t, k) => { hall(c, t, { sat: 1 }); black(c, 1 - k / 1); } },
-      { s: 'The old flags on the walls look familiar. They were always ours.', d: 6.6, go: () => { G.Sfx.play('roar'); }, draw: (c, t, k, a) => { hall(c, t, { sat: 1, turn: ease(k / 4.4) }); const p = clamp(1 - Math.abs((k % 1.1) - 0.12) / 0.12) * 0.12; c.fillStyle = `rgba(160,10,10,${p})`; c.fillRect(0, 0, G.W, G.H); } },
-      { noBars: true, go: () => { G.setMusic('final'); G.Sfx.play('boom'); G.Sfx.play('horn'); won(); }, btnAt: 1.4, draw: (c, t, k) => { c.save(); c.translate(Math.round(quake(k)), 0); hall(c, t, { sat: 1, turn: 1 }); c.restore(); bars(c); const z = 1 + (1 - ease(k / 0.22)) * 0.7, a = clamp(k / 0.15); c.save(); c.globalAlpha = a; c.translate(G.W / 2, 52); c.scale(z, z); const s = `LONG LIVE THE DEMON EMPEROR`; G.txt(c, s, 0, 0, '#ff4a2a', G.fitPx(c, s, G.W - 40, 34, true, 14), 'center', true, true); c.restore(); say(c, k > 0.9 ? "That's you." : '', (k - 0.9) / 0.5, '#ffcf8a'); },
+      { s: 'Only the dark of the hells is left. Somebody has to stay and watch over it.', d: 5.8, go: () => { G.setMusic('town3'); }, draw: (c, t, k, a) => { hall(c, t, { climb: a / 0.86, flag: clamp((a - 0.55) * 6), dark: 0.3 * clamp(k / 2) }); black(c, 1 - k / 0.8); } },
+      { s: 'The crown is still warm.', d: 4, draw: (c, t, k, a) => { hall(c, t, { climb: 1, warm: clamp(k / 1.5), dark: 0.3 + 0.4 * clamp(k / 2) }); black(c, (a - 0.86) / 0.14); } },
+      { s: 'The first year, the dark only whispers.', d: 4.4, go: () => G.Sfx.play('thud'), draw: (c, t, k) => { hall(c, t, { sat: 1, dark: 0.45 * clamp(k / 2) }); black(c, 1 - k / 1); } },
+      { s: 'The tenth year, it speaks with your voice.', d: 5, draw: (c, t, k, a) => { hall(c, t, { sat: 1, dark: 0.45 + 0.25 * a, years: clamp(Math.min(k, 5 - k) * 1.4), turn: 0.42 * ease(a) }); } },
+      { s: 'The hundredth year, you are what you came here to slay.', d: 6, go: () => { G.Sfx.play('roar'); }, draw: (c, t, k, a) => { hall(c, t, { sat: 1, dark: 0.7 + 0.3 * a, years: clamp(Math.min(k + 0.4, 6 - k) * 1.4), turn: 0.42 + 0.58 * ease(k / 4.6) }); } },
+      { noBars: true, go: () => { G.setMusic('final'); G.Sfx.play('boom'); G.Sfx.play('horn'); won(); }, btnAt: 1.4, draw: (c, t, k) => { c.save(); c.translate(Math.round(quake(k)), 0); hall(c, t, { sat: 1, turn: 1, dark: 1 }); c.restore(); bars(c); const z = 1 + (1 - ease(k / 0.22)) * 0.7, a = clamp(k / 0.15); c.save(); c.globalAlpha = a; c.translate(G.W / 2, 52); c.scale(z, z); const s = `LONG LIVE THE DEMON EMPEROR`; G.txt(c, s, 0, 0, '#ff4a2a', G.fitPx(c, s, G.W - 40, 34, true, 14), 'center', true, true); c.restore(); say(c, k > 1 ? 'Far away, in a small forest, somebody raises a flag.' : '', (k - 1) / 0.5, '#ffcf8a', 168); },
         btn: (c) => { if (R.over) return; G.button(c, 'Hall of Fame', G.W - 156, G.H - 43, 142, 32, '#8a1c1c', () => { R.over = true; G.setMusic('town1'); next(); }, { size: 13 }); } },
     ]);
     return R; }
 
-  return { prologue, ending, wear, line, lord, won, read, write, hang, paint, relic, get art() { return FIG; } };
+  return { prologue, ending, seep, wear, line, lord, won, read, write, hang, paint, relic, get art() { return FIG; } };
 })();
