@@ -1307,6 +1307,10 @@ Mana works differently for everybody: a unit fills its ability by striking, slow
 **Seizing and tearing, smoother** (user, 27 Dec 09:39: "Make the grab and rip wings off animation look a bit smoother ... Keep it a similar speed though"): js/props.js G.Hold: a pose has a way into it (`in`) and out of it (`out`) for every body, the lift goes in twentieths; the tearing (G.TEAR pull .13, let .4, end .58; torn()) draws him in between both hands while his wings open, strains further and further, flies apart in six steps, and the arms sink as the wings sail off from just where they were (js/battle.js tearFx).
 **Hands** (user, 27 Dec 09:47: "Ensure hand animations are proper when grabbing"): the fingers are spread while the hand goes out (`op`) and shut round him once it has him (G.Hold.shut), for the four-armed one, Goreback, the Dawn Keeper's hermit, the chain queen, Vharzul, Miasmar and the siege mech as well; the fists lie over the wings they tear (G.Props.fistsOver). Whoever is held no longer turns see-through when his grabber is hit (js/fx.js).
 
+## v0.9.153
+**Special packs** (user, 27 Dec 10:01: "Lets change the special card pack opening color to come out of the pack rather than surrounding it. Also make it a little more subtle"): js/ui.js PackScene wells(): a soft fan of the rarity's color with a few narrow, swaying rays rises from between the lips of the pack and nowhere else, behind the front lip; fewer and smaller stars, all of them out of the mouth; no bloom and no wheel of rays round the pack any more.
+**The map's chest** (user, 27 Dec 10:03: "Simplify the chest icon node a tiny bit to match the others more"): a 16 x 16 mark of its own (js/art.js icon 'lonechest'): oak, two iron straps, a brass lock.
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

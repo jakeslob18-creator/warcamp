@@ -821,6 +821,8 @@ G.Art = (() => {
       case 'gem': P.p([[8, 2], [14, 7], [8, 14], [2, 7]], col); P.p([[8, 2], [11, 7], [8, 9], [5, 7]], shade(col, 0.4)); break;
       case 'scroll': P.r(3, 4, 10, 8, '#e8d8a8'); P.e(3, 8, 1.6, 4.2, '#c8b080'); P.e(13, 8, 1.6, 4.2, '#c8b080'); P.r(5, 6, 6, 1, '#7a5a34'); P.r(5, 9, 5, 1, '#7a5a34'); break;
       case 'chest': P.r(2, 6, 12, 8, '#8a5a2a'); P.e(8, 6, 6, 3, '#9a6a34'); P.r(2, 8, 12, 1, '#e0b040'); P.r(7, 8, 2, 3, '#e0b040'); break;
+      case 'lonechest': { // the map's treasure (user, 27 Dec: "Simplify the chest icon node a tiny bit to match the others more"): the chest of the treasure screens in the plain shapes of the other marks: oak, two iron straps, a brass lock
+        P.r(3, 3, 10, 1, '#b87c42'); P.r(2, 4, 12, 3, '#a56a36'); P.r(2, 7, 12, 1, '#3a2010'); P.r(2, 8, 12, 5, '#8c5729'); P.r(2, 10, 12, 1, '#7a4a22'); for (const x of [4, 11]) { P.r(x, 3, 1, 10, '#b4bac6'); P.px(x, 7, '#5a5e6a'); } P.r(7, 6, 2, 4, '#f2c23e'); P.px(8, 9, '#b8861e'); P.r(7, 8, 2, 1, '#3a2408'); break; }
       case 'clover': for (const [x, y] of [[6, 5], [10, 5], [6, 9], [10, 9]]) P.e(x, y, 2.6, 2.6, '#4cc05a'); P.l(8, 9, 10, 15, 1, '#2e8a3a'); break;
       case 'banner': P.r(3, 1, 1, 14, '#6b4a2e'); P.p([[4, 2], [14, 2], [12, 6], [14, 10], [4, 10]], '#3d6bff'); P.e(9, 6, 2, 2, '#ffc531'); break;
       case 'stone': P.e(8, 9, 6, 3.4, '#8a8a92'); P.l(3, 6, 13, 6, 1, '#cfd4dc'); break;

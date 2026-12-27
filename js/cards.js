@@ -1036,7 +1036,7 @@ G.tierStar = (c, x, y, r, rarity) => { const R2 = r * 0.46, col = G.CBC ? (G.RAR
     // rising cut; then the cut-off strip pops off (o.pop 0..1, linear time; o.tear when not given) and flies as a real body:
     // a light upward kick and a push to the right from the blade, gravity, air drag and a tumble that slows, so it arcs up a
     // little, turns over and drops away past the pack's right side, fading as it falls.
-    const slash = Math.max(0, Math.min(1, o.slash == null ? (tear > 0 ? 1 : 0) : o.slash)), lc = el ? '235,200,255' : spell ? '190,230,255' : '255,236,180', li = o.light || lc, lk = o.light ? 1.9 : 1; // (o.light 'r,g,b': the light that wells up out of it, when something special lies inside)
+    const slash = Math.max(0, Math.min(1, o.slash == null ? (tear > 0 ? 1 : 0) : o.slash)), lc = el ? '235,200,255' : spell ? '190,230,255' : '255,236,180', li = o.light || lc, lk = o.light ? 1.45 : 1; // (o.light 'r,g,b': the light that wells up out of it, when something special lies inside)
     if (tear > 0 && !o.stripOnly) { // the cut pouch: its two foil walls part. The back wall stands behind, showing its plain
       // silver lining, the tops of the cards sit in the dark between, and the printed front wall sags open in a soft lip
       const op = lipK, rise = w * 0.066 * op, dip = w * 0.046 * op, N = 24, X = (k) => 1 + (w - 2) * (k / N);

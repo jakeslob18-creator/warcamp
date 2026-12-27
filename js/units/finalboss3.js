@@ -32,7 +32,7 @@
     chain_queen2: { name: 'Vexhara Unchained', race: 'Demons', cls: null, rarity: 'mythic', count: 1, hp: 1500, atk: 70, armor: 42,
       range: 46, speed: 28, aspd: 1.25, cost: 10, sprite: 'chainqueen2', weapon: 'whip', big: true, rad: 25, poise: 560, foot: [8, 'boot'], body: 'biped',
       hidden: true, enemyOnly: true, dmgType: 'fire', resist: { fire: 1, frost: 0.6 }, passive: 'chain_queen2', biomes: ['throne'],
-      ability: { id: 'chain_queen_doom', mana: 48, name: 'Unchained', desc: 'Her chains broken, she burns. In turn: Chain Storm (burning chains burst out all round her and haul everyone in), a Hellfire Brand under the thickest crowd, three hooks that drag the back line to her, and her greater bound. Her lashes splash wider and set her foes alight.' } },
+      ability: { id: 'chain_queen_doom', mana: 48, name: 'Unchained', desc: 'Her chains broken, she burns. In turn: Chain Storm (burning chains burst out all around her and haul everyone in), a Hellfire Brand under the thickest crowd, three hooks that drag the back line to her, and her greater bound. Her lashes splash wider and set her foes alight.' } },
   };
   for (const k in U) G.UNITS[k] = Object.assign(U[k], { id: k });
   const addFlavor = () => { const F = G.FLAVOR && G.FLAVOR.u; if (!F) return;
@@ -124,7 +124,7 @@
     FBm().say(api, u, 'bound'); api.text(u.x, headY(u) - 20, 'TO ME, MY BOUND!', HOT, 1.25); api.S.play('roar'); api.FX.ring(u.x, u.y, 70, BRAND);
     return true;
   }
-  // Chain Storm (Unchained): burning chains burst out all round her, then haul everyone they caught back in
+  // Chain Storm (Unchained): burning chains burst out all around her, then haul everyone they caught back in
   function chainStorm(api, u) {
     const R = 104, n = 7, spec = Object.assign({}, HOOK2, { len: R, segs: 14, g: 0, damp: 0.88 }), a0 = api.R() * 6.283;
     for (let k = 0; k < n; k++) { const a = a0 + (k * 6.283) / n;

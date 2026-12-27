@@ -255,9 +255,9 @@
 
   // ---------- art: map icons, and the chests on the treasure screen ----------
   { const mk0 = G.makeIcons; G.makeIcons = () => { mk0(); const A = G.Art;
-      // every chest icon is the chest of the treasure screens itself (paintChest, below) on a patch of shade: the map's treasure, the chest fished up from the sea (js/sea.js)
+      // every chest icon is the chest of the treasure screens itself (paintChest, below) on a patch of shade: the chest fished up from the sea (js/sea.js)
       const pic = () => { const [c, g] = A.canvas(38, 38), q = chestArt(0, 1.5), y = 33 - q.body.height; g.fillStyle = 'rgba(14,8,6,0.5)'; g.fillRect(3, 32, 34, 3); g.fillRect(6, 35, 27, 1); g.drawImage(q.body, 1, y); g.drawImage(q.lid, 1, y - q.LY); return c; };
-      for (const k of ['chest', 'lonechest']) G.lazy(G.icons, k, pic); // (each made on first use: G.lazy)
+      G.lazy(G.icons, 'chest', pic); G.lazy(G.icons, 'lonechest', () => A.icon('lonechest')); // (each made on first use: G.lazy. The map's own is a plain one, 16 x 16 like the other marks there: js/art.js icon)
     }; }
   // the chests on the treasure screens
   const ART = [], INK = '#1a0c08';
