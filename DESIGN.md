@@ -1243,6 +1243,9 @@ Stage bosses of one stage are as hard as each other and every stage harder than 
 ## v0.9.136
 Final bosses stronger, above all their second forms: beaten in about 25 of 100 tests (it was 35)
 
+## v0.9.137
+Phoenix: a new attack and hybrid fighting; the Mindspinner takes puppets; big units tear flyers out of the sky; deaths, sliding and teeth fixed
+
 ## Next up / ideas
 - More spells and relics, and more map events
 - Real boss fights for each stage and the demon lord

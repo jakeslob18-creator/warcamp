@@ -594,7 +594,7 @@ G.drawRake = (c, u, B, x, y, R, view, at, wind) => {
     if (R.k < 4) { u._rk = { W: R.tips.map(at), root: at(R.root), view, now, age: 0 }; return; } // the paw is up: only remember where
     if (R.k < 7) {
       if (!s || s.over || s.view !== view) { const w = wind(); if (w) s = u._rk = { W: w.tips.map(at), root: at(w.root), view, now, age: s && !s.over ? s.age : 0 }; else s = null; }
-      if (s) { s.w = R.w; if (R.k < 6) { s.C = R.tips.map(at); s.root = at(R.root); s.E = null; } else s.E = R.tips.map(at); s.path = null; }
+      if (s) { s.w = R.w; s.hot = R.hot; if (R.k < 6) { s.C = R.tips.map(at); s.root = at(R.root); s.E = null; } else s.E = R.tips.map(at); s.path = null; }
     } else if (s) s.over = 1;
   } else if (s) s.over = 1;
   if (!s) return; if (!(u.hitStop > 0)) s.age += Math.max(0, now - s.now); s.now = now;
@@ -605,8 +605,8 @@ G.drawRake = (c, u, B, x, y, R, view, at, wind) => {
     const w = Math.max(1, s.w * Math.min(1, e * 1.7, (1 - e) * 2.2 + 0.25) * (1 - 0.5 * q)), tone = e < 0.3 ? 1 : e < 0.6 ? 2 : 3;
     for (let j = 0; j < Math.round(w); j++) { const o = j - (Math.round(w) - 1) / 2, k = Math.floor(lx + nx * o) + ',' + Math.floor(ly + ny * o); if (!(px.get(k) >= tone)) px.set(k, tone); } } }
   const g0 = c.globalAlpha, dim = u.invis > 0 ? 0.3 : 1, edge = new Set(); for (const [k, t] of px) { if (t < 2) continue; const [i, j] = k.split(',').map(Number); for (const n of [(i - 1) + ',' + j, (i + 1) + ',' + j, i + ',' + (j - 1), i + ',' + (j + 1)]) if (!px.has(n)) edge.add(n); } // a thin dark edge, so they show on snow and on a pale hide too
-  c.fillStyle = '#2a1420'; c.globalAlpha = g0 * al * 0.42 * dim; for (const k of edge) { const [i, j] = k.split(','); c.fillRect(x + +i, y + +j, 1, 1); }
-  for (const [k, t] of px) { const [i, j] = k.split(','); c.globalAlpha = g0 * al * (t === 1 ? 0.6 : 1) * dim; c.fillStyle = t === 3 ? '#fffaf0' : t === 2 ? '#f2e6d2' : '#d8c8ae'; c.fillRect(x + +i, y + +j, 1, 1); } c.globalAlpha = g0;
+  c.fillStyle = s.hot ? '#8c1606' : '#2a1420'; c.globalAlpha = g0 * al * (s.hot ? 0.7 : 0.42) * dim; for (const k of edge) { const [i, j] = k.split(','); c.fillRect(x + +i, y + +j, 1, 1); }
+  for (const [k, t] of px) { const [i, j] = k.split(','); c.globalAlpha = g0 * al * (t === 1 ? 0.6 : 1) * dim; c.fillStyle = s.hot ? (t === 3 ? '#fff6c8' : t === 2 ? '#ffb82e' : '#f0581a') : t === 3 ? '#fffaf0' : t === 2 ? '#f2e6d2' : '#d8c8ae'; /* (hot: talons of fire) */ c.fillRect(x + +i, y + +j, 1, 1); } c.globalAlpha = g0;
 };
 // the ways its claws went: one line of [x, y, and which way is across it] for each. The paw swings about the shoulder, so its way is an arc
 G.rakePath = (s) => {
@@ -1074,7 +1074,7 @@ G.statusInfo = (u, k, pol) => {
     'acid0': ['Acid', `Eaten by acid: takes ${st.acid ? st.acid.dps.toFixed(1) + ' acid damage a second' : 'acid damage over time'}${st.acid && !(st.acid.slow > 0) ? '' : ` and moves ${Math.round((1 - (R.acidSlow || 0.7)) * 100)}% slower`}${st.acid ? secs(st.acid.t) : ''}.${troll ? ' An acid-burned troll heals 50% less.' : ''}`],
     'stun0': (u.held || u.fall) && !(u.stun > 0) ? ['Helpless', 'Grabbed or dropped from the sky: can\'t act until it lands.'] : ['Stunned', `Can't move or attack${secs(u.stun)}.`],
     'bleed0': ['Bleeding', u._bleed ? `An open wound: loses ${u._bleed.dps.toFixed(1)} health a second, half of any armor ignored${secs(u._bleed.t)}.` : 'Loses health over time.'],
-    'charm0': ['Charmed', `Bewitched: fights for the other side${u.charm ? secs(u.charm.t) : ''}.`],
+    'charm0': u.charm && u.charm.own ? ['On strings', `A Mindspinner's puppet: ${u.charm.idle ? 'hangs there helpless' : 'fights for the other side'}${secs(u.charm.t / (u.charm.idle && u.charm.fast ? u.charm.fast : 1))}.`] : ['Charmed', `Bewitched: fights for the other side${u.charm ? secs(u.charm.t) : ''}.`],
     'aura1': ['Support aura', `A nearby Support ally${u.auraBy && u.auraBy.def ? ' (' + u.auraBy.def.name + ')' : ''} speeds its attacks by ${pct(prod2('aspd'))}%${bs.some((b) => b.aura && b.k === 'armor') ? ' and gives +' + Math.round(bs.filter((b) => b.aura && b.k === 'armor').reduce((m, b) => m + b.v, 0)) + ' armor' : ''}. (The Support class trait: allies take only the strongest aura near them.)`],
     'skull0': ['Undead thrall', 'Raised from the dead to fight on: weaker than it was in life.'],
   }[k + pol] || [k, ''];
@@ -1275,8 +1275,8 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
   // Whoever is turned away from you shoots away from you: his shot is on the far side of him, so it is drawn behind his back (1), and not at all while it would lie
   // on his health bar (2), till it is clear of both. (User, 26 Dec: "Ensure pallbearers green circle upon charging his ranged attack doesn't overlap his face if he's facing away, clipping through his health")
   function shotBack(p) {
-    const u = p.src; if (p._shClr || !u || !u.alive || u.gone || !u.spr || !BACKSHOT.has(p.kind) || p.look || p.eye || u._sf || !u._e8n || !(p.ty < p.sy - 2) || (u._e8n[0] !== 'n' && p.sy - p.ty < 0.5 * Math.hypot(p.tx - p.sx, p.ty - p.sy))) return 0; // (or about to turn that way)
-    const q0 = p.hold && p.t < p.hold && G.Cast ? G.Cast.pt(u, B) : null, held = q0 && q0.drawn, x = held ? q0.x : p.x, y = held ? q0.y - q0.z : p.y - p.z, r = p.kind === 'arrow' ? 6 : (p.size || (p.aoe ? 4 : 3)) + 2, dx = Math.abs(x - u.x);
+    const u = p.src; if (p._shClr || !u || !u.alive || u.gone || !u.spr || !BACKSHOT.has(p.kind) || (p.look && !u.def.shotLook) || p.eye || u._sf || !u._e8n || !(p.ty < p.sy - 2) || (u._e8n[0] !== 'n' && p.sy - p.ty < 0.5 * Math.hypot(p.tx - p.sx, p.ty - p.sy))) return 0; // (or about to turn that way)
+    const q0 = p.hold && p.t < p.hold && G.Cast ? G.Cast.pt(u, B) : null, held = q0 && q0.drawn, x = held ? q0.x : p.x, y = held ? q0.y - q0.z : p.y - p.z, r = p.kind === 'arrow' ? 6 : p.look ? 9 : (p.size || (p.aoe ? 4 : 3)) + 2, dx = Math.abs(x - u.x);
     const hb = G.barH(u), head = u.y - (u.alt || 0) - (u.z || 0) - hb, bar = head - 10, bw = Math.max(12, Math.min(48, u.rad * 2 + 4)) / 2 + 2, w = Math.max(u.rad + 3, Math.min(hb * 0.42, u.rad * 2));
     if (y + r < bar || (dx > w + r && (dx > bw + r || y - r > head))) { p._shClr = 1; return 0; }
     return y - r < head && dx < bw + r ? 2 : 1;
@@ -1413,7 +1413,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (u.held && !u.held.jaws && G.Props && G.Props.preyIn(u)) return; // (drawn in the hand that holds it: js/props.js prey)
     if (u._frrBy && G.Farrier && G.Farrier.holds(u)) return; // (drawn in the Hellfarrier's tongs: js/eight/hellfarrier.js)
     const f = G.unitFrame(u, time), lvl = G.hurtLvl(u), mat = G.matOf(u.def);
-    const bob = G.hoverBob(u, time), grounded = u.alt < 4 && u.z < 2 && !u.aloft;
+    const bob = G.hoverBob(u, time) - (u.charm && u.charm.own && G.SpinFx ? G.SpinFx.bob(u, B.time) : 0), grounded = u.alt < 4 && u.z < 2 && !u.aloft;
     const walkV = u.walkVis != null ? u.walkVis : u.moving; // brief pauses hold the stride (no stand/walk flicker)
     const limp = lvl >= 2 && walkV && grounded && mat !== 'spirit' ? (u.spr._gait ? ((((u.anim + 3) % 4) + 4) % 4 < 2 ? 1 : 0) : (u.anim | 0) % 2 ? 1 : 0) : 0; // (it gives on one leg)
     const fl = u.flinch > 0 && !u.def.rooted ? Math.round(2 * Math.min(1, u.flinch / 0.1)) * (u.flinchDir || -u.face) : 0;
@@ -1489,7 +1489,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (st.poison && !sto) tint('#6aff4a', 0.2 + 0.05 * st.poison.n);
     if (st.acid && !sto) tint('#d8ff3a', 0.25);
     if (st.jolt > 0 && (time * 30 | 0) % 2) tint('#ffffff', 0.5); // the jolt flickers; the longer SHOCKED shows as its icon
-    if (u.charm) tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1);
+    if (u.charm) { if (u.charm.own) tint('#c88aff', 0.2 + Math.sin(time * 6) * 0.07); else tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1); } // (own: on the Mindspinner's strings)
     if (u.flash > 0) { c.globalAlpha = Math.min(u.def.rooted || u.def.softFlash ? 0.35 : 1, u.flash * 8); /* (a house-high plant doesn't blink white at every scratch) */ if (LV) put(G.StalkEyes.tint(LV, '#ffffff')); else put(bf0.c, '#ffffff'); }
     if (PY) PY(c, 1, PV); if (CW) CW(c, PV); // (CW: whom it has in its coils, and what of them is in front of him)
     if (HD) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; HD(c, 1, PV); } // and what is in front of it, with its fingers over it

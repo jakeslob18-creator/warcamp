@@ -988,7 +988,7 @@
       if (!tgt.alive) { if (u.channel) u.channel.t = 0; return; }
       const dx = tgt.x - u.x, dy = tgt.y - u.y, d = Math.hypot(dx, dy) || 1;
       u.face = Math.sign(dx) || u.face; u.moving = true;
-      if (d > u.rad + tgt.rad + 4) { u.x += (dx / d) * 220 * dt; u.y += (dy / d) * 220 * dt * 0.85; if (api.R() < 0.3) api.FX.dust(u.x, u.y, 2); return; }
+      if (api.gap(u, tgt) > u.rad + tgt.rad + 4) { u.x += (dx / d) * 220 * dt; u.y += (dy / d) * 220 * dt * 0.85; if (api.R() < 0.3) api.FX.dust(u.x, u.y, 2); return; }
       hit = true; u.swing = 0.35;
       api.damage(u, tgt, u.atk * u.ap * [2.2, 2.5, 2.8][tier - 1], { crit: 1, knock: 40 });
       stat(api, tgt, 'poison', 5, u.atk * u.ap * 0.3, u);
@@ -1084,7 +1084,7 @@
       u.x += (dx / d) * 220 * dt; u.y += (dy / d) * 220 * dt * 0.8;
       if (api.R() < 0.6) api.FX.dust(u.x - u.face * 6, u.y, 2);
       if (tier >= 2) for (const v of api.enemies(u)) if (v !== tgt && !trampled.has(v) && v.alive && !api.flying(v) && api.gap(u, v) < u.rad + v.rad + 2) { trampled.add(v); api.damage(u, v, u.atk * u.ap * 0.8, { knock: 40 }); }
-      if (d < u.rad + tgt.rad + 5) {
+      if (api.gap(u, tgt) < u.rad + tgt.rad + 5) { // (gap: a big body is met at its flank; measured to its middle the charge never landed, and pushed it over half the field)
         hit = true; u.swing = 0.3;
         api.damage(u, tgt, u.atk * u.ap * [2.0, 2.3, 2.6][tier - 1], { knock: 80, crit: 1 });
         if (tier >= 3 && tgt.alive && !tgt.big) api.stun(tgt, 0.8);

@@ -1926,7 +1926,7 @@
       u.x += (dx / d) * sp * dt; u.y += (dy / d) * sp * dt * 0.8;
       if (api.R() < 0.6) api.FX.dust(u.x - u.face * 8, u.y, 2);
       if (tier >= 3) for (const v of api.enemies(u)) if (v !== tgt && !trampled.has(v) && !api.flying(v) && api.gap(u, v) < u.rad + v.rad + 2) { trampled.add(v); api.damage(u, v, u.atk * u.ap, { knock: 50 }); if (v.alive && !v.big && !v.stunImm) { v.vx += (v.y < u.y ? -1 : 1) * 10; v.vy += (v.y < u.y ? -60 : 60); } }
-      if (d < u.rad + tgt.rad + 6) {
+      if (api.gap(u, tgt) < u.rad + tgt.rad + 6) { // (gap: a big body is met at its flank; measured to its middle the charge never landed)
         hit = true; u.swing = 0.3;
         api.damage(u, tgt, u.atk * u.ap * [2.4, 2.8, 3.2][tier - 1], { knock: 60, crit: 1 });
         if (tgt.alive && !tgt.big) api.stun(tgt, 0.7);

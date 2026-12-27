@@ -908,7 +908,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
       ability: { id: 'wyrm_acid', mana: 55, name: 'Acid Spew', desc: 'Spews a cone of acid that burns for 4s and eats away 10 armor for 5s.', up: ['T2: A longer, wider cone. Eats away 15 armor.', 'T3: Eats away 20 armor, and leaves pools of acid for 5s that burn and eat the armor of anyone standing in them.'] } },
     mind_flayer: { name: 'Mindspinner', tierNames: ['Mindspinner', 'Stringmaster', 'Grand Stringmaster'], race: 'Aberrations', cls: 'mage', rarity: 'epic', count: 1, hp: 82, atk: 12, armor: 10,
       range: 95, speed: 26, aspd: 1.4, cost: 4, sprite: 'cel_mindflayer', ranged: true, kite: true, proj: 'arcane', projColor: '#c070ff', passive: 'mindflayer', biomes: ['caves'],
-      ability: { id: 'mind_blast', mana: 55, name: 'Pulled Strings', desc: 'Throws out a fan of threads: whoever it catches is hurt, loses half its mana and hangs stunned for 1.2s. An enemy close by with less than 25% health has its own strings cut: it drops dead, and its light heals the Mindspinner for 30% of its health.', up: ['T2: Every other cast ties threads to the strongest enemy, which fights for you for 4s.', 'T3: Longer stuns (1.5s) and longer threads, the strongest enemy dances for 5s, and strings are cut below 35% health.'] } },
+      ability: { id: 'mind_blast', mana: 55, name: 'Pulled Strings', desc: 'Throws out a fan of threads: whoever it catches is hurt, loses half its mana and hangs stunned for 1.2s. The strongest one below half health becomes a puppet instead and fights for you for 2.5s (big and Legendary units half as long, bosses and Mythic units never). An enemy with less than 25% health has its strings cut if it is close by, or when its time as a puppet is up: it drops dead, and its light heals the Mindspinner for 30% of its health.', up: ['T2: A puppet fights for you for 3.5s.', 'T3: Two puppets at once, for 4.5s. Longer stuns (1.5s) and longer threads, and strings are cut below 35% health.'] } },
     deva: { name: 'Deva', race: 'Angels', cls: 'support', rarity: 'epic', count: 1, hp: 130, atk: 13, armor: 25,
       range: 14, speed: 32, aspd: 1.1, cost: 4, sprite: 'cel_deva', weapon: 'club', fly: true, hover: true, poise: 26, passive: 'angel',
       ability: { id: 'radiant_mend', mana: 55, name: 'Radiant Mend', desc: 'Heals the most wounded ally for 30% of its health (itself for half as much) and smites a nearby foe with radiant light.', up: ['T2: Heals the two most wounded allies for 28%.', 'T3: Heals every ally nearby for 22% and burns away their ailments.'] } },
@@ -926,7 +926,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
       // heals first: its basic action mends the most wounded ally (PAS.lightwarden.onAct); it shoots holy blasts only when no one needs healing
       ability: { id: 'lw_sanctuary', mana: 75, name: 'Sanctuary', desc: 'Heals before it fights: flies to the most wounded ally and mends it with lantern light, and shoots holy blasts only when no one is hurt. Sanctuary: a pillar of light that heals every nearby ally for 11% of their health.', up: ['T2: Heals 12% in a wider circle and blesses them with +10 armor for 4s.', 'T3: Heals 13%, cleanses burn, poison, frost and acid, and the blessing grows to +16 armor.'] } },
     phoenix: { name: 'Phoenix', race: 'Humans', cls: 'mage', rarity: 'legendary', count: 1, hp: 280, atk: 30, armor: 20,
-      range: 95, speed: 36, aspd: 1.2, cost: 6, sprite: 'cel_phoenix', ranged: true, kite: true, proj: 'firebolt', fly: true, hover: true, poise: 60, rad: 12,
+      range: 95, speed: 36, aspd: 1.2, cost: 6, sprite: 'cel_phoenix', weapon: 'claw', ranged: true, hybrid: { range: 14, on: 24, off: 44, shot: 1, melee: 1.3, keen: 0.6 }, shotLook: (u) => G.PhoenixWave.look(u), proj: 'firebolt', fly: true, hover: true, poise: 60, rad: 12,
       dmgType: 'fire', resist: { fire: 1 }, revive: [0.75, 0.25], passive: 'phoenix',
       ability: { id: 'phoenix_flare', mana: 60, name: 'Firestorm Dive', desc: 'Dives through the enemy line in a streak of flame, burning everything in its path. Rises from its ashes twice (75%, then 25%).', up: ['T2: Wider, hotter dive.', 'T3: Leaves a long burning trail and heals 10% as it dives.'] } },
   };
@@ -1055,29 +1055,42 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
       if (v.alive) { v.x += (u.x + u.face * (u.rad + v.rad) - v.x) * Math.min(1, dt * 8); v.y += (u.y - v.y) * Math.min(1, dt * 8); if (Math.random() < 0.4) C.burst(api, v.x, v.y, v.spr.h * 0.8, '#c070ff', X ? 1 : 2, 10); }
       if (!done && el >= 0.85) { done = true; if (!v.alive) return; if (M) M.snip();
         api.damage(u, v, v.hp * 20 + 9999, X ? { pierce: true, drop: true } : { pierce: true }); if (!X) api.FX.blood(v.x, v.y, v.spr.h * 0.8, 14, u.face, v);
-        C.heal(api, u, u.maxhp * 0.3); api.text(v.x, v.y - 20, 'STRINGS CUT', '#e0a0ff', 1.15); api.S.play(X ? 'thwip' : 'splat'); }
+        C.heal(api, u, u.maxhp * SP.heal); api.text(v.x, v.y - 20, 'STRINGS CUT', '#e0a0ff', 1.15); api.S.play(X ? 'thwip' : 'splat'); }
     });
     const M = X && X.cut(api.B, u, v, 0.85);
     u._exCd = 7;
   }
+  // HIS PUPPETS (user, 26 Dec: "Make it so the mindspinner can take control / puppet the enemy with his ability ... it can only puppeteer units that are below half health"): the strongest of those his threads catch, once it is
+  // below half its health, fights for him until its time is up (js/battle.js charm). If it is nearly dead by then its strings are cut and it drops. Alone against him it only hangs there, and its time runs out sooner
+  const SP = G.SPIN = { below: 0.5, time: [2.5, 3.5, 4.5], max: [1, 1, 2], half: 0.5, reach: 160, rest: 5, cut: [0.25, 0.25, 0.35], alone: 1.4, heal: 0.3 }; // (half: Legendary ones, and big ones by charm() itself; reach: how far off a weak one may be for him to turn his threads on it; rest: seconds of peace once it is free again)
+  const puppets = (u) => (u._pups = (u._pups || []).filter((K) => K.v.alive && K.v.charm === K));
+  const tieable = (api, v) => v.alive && !v.gone && !v.held && !v.swallowed && !v.pin && !v.charm && v.def.rarity !== 'mythic' && !(v.card && v.card.boss) && !(api.finalOne && api.finalOne(v.def.id)) && !/^mimic|^kraken_tentacle/.test(v.def.id) && !(v._unstr > api.B.time);
+  const worth = (v) => v.atk / Math.max(0.3, v.aspd || 1) * Math.sqrt(Math.max(1, v.hp)) * (v.big || v.def.rarity === 'legendary' ? 0.6 : 1), dearest = (L) => L.sort((a, b) => worth(b) - worth(a));
+  function tie(api, u, v, tier) {
+    v.stun = Math.max(Math.min(v.stun || 0, 0.3), v.stunImm ? 0 : 0.3); v.flinch = 0.15; // (a tug, and it is up again)
+    api.charm(v, SP.time[tier - 1] * (v.def.rarity === 'legendary' && !v.big ? SP.half : 1), u, { own: u, fast: SP.alone, off: untie, say: 'ON STRINGS', col: '#d8a0ff' });
+    const K = v.charm; if (!K) return false; K.v = v; puppets(u).push(K); const X = spun(u); if (X) X.own(api.B, u, v); return true;
+  }
+  function untie(api, v, K) {
+    const u = K.own; v._unstr = api.B.time + SP.rest; if (!u || !u.alive || u.gone || u.charm || v.gone || v.big || !(v.hp < v.maxhp * SP.cut[(u.tier || 1) - 1])) return;
+    const X = spun(u); if (X) X.cut(api.B, u, v, 0, 1); api.damage(u, v, v.hp * 20 + 9999, X ? { pierce: true, drop: true } : { pierce: true }); if (v.alive) return;
+    C.heal(api, u, u.maxhp * SP.heal); api.text(v.x, v.y - 20, 'STRINGS CUT', '#e0a0ff', 1.15); api.S.play(X ? 'thwip' : 'splat');
+  }
   function cutTarget(api, u, tier) {
-    const lim = tier >= 3 ? 0.35 : 0.25;
-    return api.enemies(u).filter((v) => !api.flying(v) && !v.big && v.hp < v.maxhp * lim && api.gap(u, v) < u.rad + v.rad + 26).sort((a, b) => a.hp - b.hp)[0];
+    const lim = SP.cut[tier - 1];
+    return api.enemies(u).filter((v) => !v.charm && !api.flying(v) && !v.big && v.hp < v.maxhp * lim && api.gap(u, v) < u.rad + v.rad + 26).sort((a, b) => a.hp - b.hp)[0];
   }
   ABI.mind_blast = (api, u, t, tier) => {
-    u._casts = (u._casts || 0) + 1;
-    const low = cutTarget(api, u, tier); if (low) return cutStrings(api, u, low, tier);
-    if (tier >= 2 && u._casts % 2 === 0) { // threads from above on the strongest of them
-      const v = api.enemies(u).filter((e) => e.def.rarity !== 'mythic' && !(e.invis > 0) && api.dist(u, e) < 160).sort((a, b) => b.maxhp * b.atk - a.maxhp * a.atk)[0];
-      if (v) { const q = api.castPt(u), X = spun(u); if (X) X.act(api.B, u, 'cross', 1.2); else { api.castFlash(u, '#c070ff', 9); C.beam(api, q.x, q.y, q.z, v.x, v.y, v.spr.h * 0.7, '#c070ff', 2, u); } api.FX.ring(v.x, v.y, 16, '#c070ff'); C.charm(api, v, tier >= 3 ? 5 : 4, u); if (X) X.own(api.B, u, v); api.text(v.x, v.y - 20, 'ON STRINGS', '#e0a0ff', 1.1); api.S.play('zap'); return; }
-    }
+    let n = SP.max[tier - 1] - puppets(u).length; const low = cutTarget(api, u, tier); if (low && (n <= 0 || !tieable(api, low) || api.enemies(u).length < 2)) return cutStrings(api, u, low, tier); // (worth more to him dancing than dead)
     const tgt = t && t.alive ? t : api.nearest(u, api.enemies(u)); if (!tgt) return;
-    const dir = Math.atan2(tgt.y - u.y, tgt.x - u.x), r = tier >= 3 ? 98 : 85, d = [1.2, 1.3, 1.5][tier - 1];
-    const X = spun(u), hung = []; if (X) X.act(api.B, u, 'fan', 0.95);
+    let dir = Math.atan2(tgt.y - u.y, tgt.x - u.x), far = null; const r = tier >= 3 ? 98 : 85, d = [1.2, 1.3, 1.5][tier - 1], hurt = C.ap(u) * 1.1;
+    if (n > 0) { const L = api.enemies(u).filter((v) => tieable(api, v) && !(v.invis > 0) && v.hp - hurt * 0.8 < v.maxhp * SP.below && api.dist(u, v) < SP.reach); if (L.length && !L.some((v) => C.inCone(u, v, r, 0.6, dir))) { far = dearest(L)[0]; dir = Math.atan2(far.y - u.y, far.x - u.x); } } // (nobody weak enough before him: he turns to one who is, and one long thread gets there)
+    const X = spun(u), hung = [], weak = []; if (X) X.act(api.B, u, 'fan', 0.95);
     const cp = api.castPt(u); if (!X) api.castFlash(u, '#c070ff', 10); for (let i = X ? 16 : 0; i < 26 && api.B.parts.length < 1400; i++) { const a = dir + (Math.random() - 0.5) * 1.1, v = 140 + Math.random() * 60; api.B.parts.push({ k: 'p', x: cp.x, y: cp.y, z: cp.z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 0, life: r / v, c: i % 3 ? '#b070ff' : '#f0d0ff', s: 2, g: 0, fade: 1 }); }
     api.S.play('zap');
-    for (const v of api.enemies(u)) if (C.inCone(u, v, r, 0.6, dir)) { api.damage(u, v, C.ap(u) * 1.1, {}); C.stun(api, v, d); if (v.manaMax) v.mana *= 0.5; if (X && v.alive) hung.push([v, d]); }
-    if (X) X.fan(api.B, u, hung, r, dir);
+    for (const v of api.enemies(u)) if (v === far || C.inCone(u, v, r, 0.6, dir)) { api.damage(u, v, hurt, {}); if (v.manaMax) v.mana *= 0.5; if (!v.alive) continue; if (n > 0 && v.hp < v.maxhp * SP.below && tieable(api, v)) weak.push(v); hung.push([v, d]); }
+    const P = dearest(weak).slice(0, n); for (const [v] of hung) if (!P.includes(v)) C.stun(api, v, d); for (const v of P) tie(api, u, v, tier);
+    if (X) X.fan(api.B, u, hung.filter((q) => !P.includes(q[0])), r, dir);
   };
   PAS.mindflayer = {
     onDeath(api, u) { const X = spun(u); if (X) X.fell(api.B, u); },
@@ -1205,7 +1218,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
       u.alt = el < UP ? a0 + 13 * sm(el / UP) : el < LOW ? a0 + 13 + (FLOOR - a0 - 13) * ((el - UP) / (LOW - UP)) ** 1.6 : el < RISE ? FLOOR + Math.sin(el * 30) * 0.6 : FLOOR + (Math.max(20, a0) - FLOOR) * sm((el - RISE) / (END - RISE));
       u.x = sx + (ex - sx) * s; u.y = sy + (ey - sy) * s; u.face = Math.sign(ex - sx) || u.face;
       for (let i = 0; i < 4; i++) api.FX.fireBit(u.x + (Math.random() - 0.5) * r, u.y + (Math.random() - 0.5) * r * 0.5, (u.alt || 0) * Math.random(), 2);
-      if (el < UP) return; if (el >= LOW && el < RISE) u.swing = Math.max(u.swing || 0, 0.2);
+      if (el < UP) return; if (el >= LOW && el < RISE) { u.swingKind = 'melee'; u.swing = Math.max(u.swing || 0, 0.2); }
       if (!down && el >= LOW) { down = true; api.FX.ring(u.x, u.y, r + 12, '#ffb04a'); api.FX.dust(u.x, u.y, 12); api.S.play('fire'); api.B.shake = Math.max(api.B.shake || 0, 3); } // (the ground flares where it comes down)
       if (el > RISE + 0.1) return;
       tick -= dt; if (tick <= 0) { tick = 0.08; api.T.ignite(u.x, u.y, tier >= 3 ? 12 : 7, 0.8);
@@ -1274,6 +1287,7 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
       if (u._reborn > 0) { u._reborn -= dt; if (u._reborn <= 0) { u.dmgRed = u._dr0 || 0; u._dr0 = null; } } // the near-invulnerable 1.4s of the rebirth
     },
     onAct(api, u) { if (u._ash) return true; }, // ash doesn't fly or fight
+    onHit(api, u, t) { if (u.swingKind === 'melee') C.status(api, t, 'burn', 1.5, 0, u); phxStrike(api, u, t); }, // (its talons burn as its blades of fire do)
     onDeath(api, u) {
       const lives = u.revives || (u._lives = u._lives || (u.def.revive || []).slice());
       const B = api.B, Pp = B.parts, z0 = u.alt || 0;
@@ -1308,4 +1322,27 @@ keenAcid: true, sweep: 'swipe', softFlash: true, // (keenAcid: its acid does not
     api.S.play('boom'); api.S.play('roar');
   }
   const PHX = ['#ffffff', '#fff2a0', '#ffd23a', '#ff9a2a', '#ff5a1a'];
+  // Its shot (user, 26 Dec: "Give the phoenix a cooler base attack animation. He should be a hybrid fighter as well"): both wings swept down and forward throw a blade of fire as wide as the wings that threw it.
+  // Tier 1 a crescent; tier 2 wider, its horns drawn out; tier 3 a bird of fire itself, neck and tail and all. Painted once for each of sixteen ways and six licks of the flames, kept, and only laid down after that
+  const WAVE = new Map(), WN = 6, WC = ['#8c1606', '#d63c0c', '#ff7a14', '#ffc02e', '#fff2a4', '#ffffff']; if (G.Mem && G.Mem.addGone) G.Mem.addGone(() => WAVE.clear());
+  function wave(T, way, k) { const key = T * 1000 + way * 10 + k; let im = WAVE.get(key); if (im) return im;
+    const H = [10, 12.5, 15][T - 1], S = Math.ceil(H * 2.1) * 2 + 1, c = S >> 1, a = way / 16 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), ph = k / WN * Math.PI * 2, sn = Math.sin; im = document.createElement('canvas'); im.width = im.height = S; const g = im.getContext('2d'), D = new Int8Array(S * S).fill(-1);
+    const front = (t) => H * (0.62 * (1 - t * t) + (T > 1 ? 0.1 * (1 - Math.abs(t)) : 0) + (T > 2 ? 0.42 * Math.exp(-((t / 0.13) ** 2)) : 0)), // (its edge, from horn to horn; at tier 3 the head runs out before it)
+      thick = (t) => H * (0.5 * Math.pow(Math.max(0, 1 - t * t), 0.62) + (T > 2 ? 0.3 * Math.exp(-((t / 0.16) ** 2)) : 0)), lick = (t) => H * (0.26 + 0.24 * sn(t * 9.5 + ph) + 0.16 * sn(t * 17 - ph * 2 + 1)) * Math.pow(Math.max(0, 1 - t * t), 0.4) + (T > 1 ? H * (T > 2 ? 0.95 : 0.5) * Math.exp(-(((t - 0.05 * sn(ph)) / 0.17) ** 2)) : 0);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const X = x - c, Y = y - c, u = X * ca + Y * sa + H * 0.1, t = (-X * sa + Y * ca) / H; if (Math.abs(t) >= 1) continue; const d = front(t) - u; if (d < 0) continue; const th = thick(t), l = Math.max(0, lick(t)); if (d > th + l) continue;
+      const q = d < th ? d / th * 0.62 : 0.62 + 0.38 * (d - th) / l, w = 1 - Math.abs(t) * 0.45; D[y * S + x] = Math.max(0, Math.min(5, Math.round((1 - q) * 5.6 * w + T * 0.22 - 0.2))); }
+    for (let i = 0; i < D.length; i++) if (D[i] >= 0) { g.fillStyle = WC[D[i]]; g.fillRect(i % S, (i / S) | 0, 1, 1); } WAVE.set(key, im); return im; }
+  const waveLook = (T) => (c, p, x, y, time) => { if (p.hold && p.t < p.hold) return; const f = (p.t - (p.hold || 0)) / Math.max(0.01, p.T - (p.hold || 0)), dx = p.tx - p.sx, dy = (p.ty - p.tz) - (p.sy - p.sz), a = Math.atan2(dy, dx), way = ((Math.round(a / (Math.PI / 8)) % 16) + 16) % 16, k = Math.floor(time * 20) % WN, im = wave(T, way, k), s = Math.min(1, 0.45 + f * 4), w = Math.round(im.width * s), g0 = c.globalAlpha, sm = c.imageSmoothingEnabled, r = [10, 12.5, 15][T - 1];
+    c.imageSmoothingEnabled = false; c.globalAlpha = g0 * 0.16; c.fillStyle = '#ff8a2a'; c.beginPath(); c.arc(x, y, r * 1.25 * s, 0, 7); c.fill(); c.globalAlpha = g0;
+    const ux = Math.cos(a), uy = Math.sin(a); for (let i = 0; i < 6 + T * 3; i++) { const h = Math.abs(Math.sin(i * 12.98 + Math.floor(time * 14 + i * 0.37) * 78.2) * 43758.5) % 1, q = (time * 3.2 + i * 0.41) % 1, b = r * (0.5 + 2.1 * q), l = (((i * 7) % 11) / 5.5 - 1) * r * (0.95 - 0.35 * q); if (b > r + Math.hypot(x - p.sx, y - (p.sy - p.sz))) continue; c.globalAlpha = g0 * (q < 0.6 ? 1 : 0.6); c.fillStyle = q < 0.3 ? '#ffd860' : q < 0.62 ? '#ff8a1e' : '#c83a0c'; c.fillRect(Math.round(x - ux * b - uy * l), Math.round(y - uy * b + ux * l - q * 3 - h * 2), q < 0.35 && T > 1 ? 2 : 1, q < 0.35 ? 2 : 1); } // (what it leaves behind: sparks blown back)
+    c.globalAlpha = g0; c.drawImage(im, Math.round(x - w / 2), Math.round(y - w / 2), w, w); c.imageSmoothingEnabled = sm; c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(Math.round(p.x - r * 0.6), Math.round(p.y), Math.round(r * 1.2), 1); };
+  const LOOK = [1, 2, 3].map(waveLook); G.PhoenixWave = { look: (u) => LOOK[Math.max(1, Math.min(3, u.tier || 1)) - 1], wave, cache: WAVE };
+  // where it strikes: the blade breaks over them and its flames run on; talons only throw sparks
+  function phxStrike(api, u, t) { const Pp = api.B.parts; if (!Pp) return; const melee = u.swingKind === 'melee', T = u.tier || 1, z = (t.alt || 0) + (t.z || 0) + t.spr.h * 0.5, d = Math.sign(t.x - u.x) || 1, a0 = Math.atan2((t.y - u.y) * 0.6, t.x - u.x), n = melee ? 9 : 10 + T * 4;
+    for (let i = 0; i < n && Pp.length < 1300; i++) { const a = a0 + (i / (n - 1) - 0.5) * (melee ? 1.6 : 2.5), v = (melee ? 34 : 56) + ((i * 37) % 30); Pp.push({ k: 'p', x: t.x - d * 2, y: t.y + 1, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.45, vz: 6 + ((i * 23) % 34), life: 0.26 + ((i * 13) % 20) / 90, c: PHX[i % 5], s: i % 3 ? 1 : 2, g: 40, fade: 1, flame: 1 }); }
+    if (!melee && T > 1) api.FX.ring(t.x, t.y, 10 + T * 3, '#ffb040'); if (melee) talons(api.B, t, d, z, T); }
+  // three burning strokes where its talons went through: drawn down across the one it struck, then eaten away from where they began
+  function talons(B, t, d, z, T) { const t0 = B.time, x0 = t.x, y0 = t.y, L = 15 + T * 3, gap = 4 + T * 0.5, wd = T > 1 ? 3 : 2; (B.airFx || (B.airFx = [])).push({ draw(c, time) { const q = (time - t0) / 0.32; if (q < 0) return true; if (q >= 1) return false; const e = Math.min(1, q / 0.22), s = Math.max(0, (q - 0.4) / 0.6);
+    for (let j = -1; j <= 1; j++) { const l = L * (j ? 0.8 : 1), ox = j * gap * d * 0.8, oy = -Math.abs(j) - j * gap * 0.55; for (let i = Math.floor(l * s); i <= l * e; i++) { const v = i / l, w = Math.max(1, Math.round(wd * Math.sin(Math.PI * Math.min(1, 0.16 + v * 0.8)) * (1 - 0.5 * s))), X = Math.round(x0 + ox + d * (v - 0.5) * l * 0.85), Y = Math.round(y0 - z + oy + (v - 0.5) * l - Math.sin(v * Math.PI) * 2.5);
+      c.fillStyle = '#b32a08'; c.fillRect(X - 1, Y, w + 2, 1); c.fillStyle = q < 0.3 ? '#fff6d0' : q < 0.55 ? '#ffd050' : '#ff8a1e'; c.fillRect(X, Y, w, 1); } } return true; } }); }
 })();

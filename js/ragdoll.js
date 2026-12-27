@@ -967,12 +967,12 @@ G.Ragdoll = (() => {
     if (o.ranged) { V *= 0.55; U *= 0.35; }
     if (air) U = 8;
     V /= sq; U /= sq;
-    if (!rig.horiz && !air && !o.explode && rig.size > 80) V = Math.max(V, 0.5 * (rig.top || rig.size)); // (a huge upright body (a final boss) still has to topple in a second or two, not stand dead for three)
+    if (!rig.horiz && !o.explode && rig.size > 80) V = Math.max(V, 0.5 * (rig.top || rig.size)); // (a huge upright body (a final boss) still has to topple in a second or two, not stand dead for three)
     const mom = clamp((o.mvx || 0) * face, -60, 60) * 0.55, zTop = rig.top || 1;
     let cx = 0, cz = 0, M = 0, xMax = -1e9, xMin = 1e9;
     PT.forEach((p) => { if (!p.n) return; cx += p.cx * p.m; cz += p.cz * p.m; M += p.m; xMax = Math.max(xMax, p.cx); xMin = Math.min(xMin, p.cx); }); cx /= M || 1; cz /= M || 1;
     const rnd = () => Math.random() - 0.5, sgn = Math.random() < 0.5 ? -1 : 1;
-    const spin = o.body === 'spider' ? -o.kd * 8.5 / Math.pow(Math.max(1, m), 1.3) : air ? sgn * (1.8 + Math.random() * 1.6) / Math.sqrt(sq) : 0;
+    const spin = o.body === 'spider' ? -o.kd * 8.5 / Math.pow(Math.max(1, m), 1.3) : air ? sgn * (1.8 + Math.random() * 1.6) / Math.sqrt(sq) * (rig.size > 60 ? Math.max(0.12, 1 - (rig.size - 60) / 50) : 1) : 0; // (one as tall as a house that hung a little over the ground comes down and topples; it doesn't turn a somersault: Vexhara)
     // upright bodies die one of three ways: thrown back by the blow, lurching forward onto the face, or crumpling at the knees
     let kd = o.kd, style = 'back';
     if (!rig.horiz && !rig.broken && !air && !o.heavy) { const q = Math.random(); if (q < 0.28) { style = 'crumple'; V *= 0.15; U = 0; } else if (q < 0.5) { style = 'fwd'; kd = -kd; V *= 0.75; } }
@@ -1005,19 +1005,22 @@ G.Ragdoll = (() => {
     const J = rig.joints.map((j) => Object.assign({}, j, { tt: j.tt * toneT * (style === 'crumple' && (j.role === 'knee' || j.role === 'hip') ? 0.05 : 1),
       sl: rig.broken ? 0 : j.nk ? -55 : rig.horiz ? (o.body === 'quad' && j.front != null ? (j.role === 'hip' ? (j.front ? 70 : -70) : j.role === 'knee' ? (j.front ? -90 : 90) : 0) : 0) // a four-legged body: the legs splay and buckle under it
         : (SL[j.role] || 0) * crum }));
-    const lo = face > 0 ? o.wl - x0 : x0 - o.wr, hi = face > 0 ? o.wr - x0 : x0 - o.wl;
+    let lo = face > 0 ? o.wl - x0 : x0 - o.wr, hi = face > 0 ? o.wr - x0 : x0 - o.wl;
     // solid things in this body's plane (a palisade, a castle wall), in local space: { a..b along x, up to height h }
     // (sd: which way, in the world, the field lies; anything landing on top is shed back that way)
     const walls = (o.walls || []).filter((w) => w.h >= rig.size * 0.15) // (a wall under a sixth of a huge body's height (a final boss at a palisade): it falls across it)
       .map((w) => (face > 0 ? { a: w.x0 - x0, b: w.x1 - x0, h: w.h, sd: (w.side || 0) * face } : { a: x0 - w.x1, b: x0 - w.x0, h: w.h, sd: (w.side || 0) * face }));
     // a body that dies with a limb reaching into a wall (a big unit swinging over a palisade) starts clear of it
-    if (!rig.anchor) for (const w of walls) { let pen = 0; const left = cx < (w.a + w.b) / 2;
+    // (always back onto the field, whichever side most of it is seen on. User, 26 Dec: "watched the final dragon boss fly across the arena and glitch into the castle after her phase 2 death": with half of her long body in front of the castle she was put
+    // behind it, thrown back at the field's edge, and drawn in again. One so huge that its tail or a wing lay across the wall while it lived isn't moved at all: for that body the wall, and the field's edge, begin where it ends)
+    if (!rig.anchor) for (const w of walls) { let pen = 0; const left = w.sd ? w.sd < 0 : cx < (w.a + w.b) / 2;
       for (let k = 0; k < n; k++) { const p = PT[k]; if (!p.n) continue; for (let i = 0; i < p.hull.length; i += 2) { const hx = X[k] + p.hull[i], hz = Z[k] + p.hull[i + 1];
         if (hz >= w.h || (left ? hx <= w.a : hx >= w.b)) continue; pen = Math.max(pen, left ? hx - w.a : w.b - hx); } } // (into the wall, or right through it)
-      if (pen > 0) { const sh = (left ? -1 : 1) * (pen + 0.5); for (let k = 0; k < n; k++) { X[k] += sh; PX[k] += sh; } } }
+      if (pen > Math.max(12, rig.size * 0.14)) { const sh = (left ? 1 : -1) * (pen + 0.5); w.a += sh; w.b += sh; } else if (pen > 0) { const sh = (left ? -1 : 1) * (pen + 0.5); for (let k = 0; k < n; k++) { X[k] += sh; PX[k] += sh; } } }
+    if (!rig.anchor) for (let k = 0; k < n; k++) { const p = PT[k]; if (p.n) for (let i = 0; i < p.hull.length; i += 2) { const hx = X[k] + p.hull[i]; if (hx < lo) lo = hx; else if (hx > hi) hi = hx; } }
     let Mt = 0; for (const p of PT) if (p.n) Mt += p.pm;
     if (rig.anchor) { const k = 0; PX[k] = X[k]; PZ[k] = Z[k]; PA[k] = 0; im[k] = 0; iI[k] = 0; }
-    return { fixed: rig.anchor ? 0 : -1, rig, P: rig, n, X, Z, A, wt: Mt * GRAV * rig.size, PX, PZ, PA, im, iI, J, face, x0, y: o.y, src: o.src, f: o.f, mat: o.mat, big: !!o.big, m, toneT, kd0: kd, sunk: rig.whole && !rig.broken ? PT.map((p) => (rig.horiz ? (o.body === 'quad' && /^(thigh|shin|wing)$/.test(p.role) ? -rig.size * (p.role === 'wing' ? 0.05 : 0.1) : 0) : /^(uarm|farm|prop)$/.test(p.role) ? -rig.size * 0.1 : /^(thigh|shin)$/.test(p.role) ? -rig.size * 0.05 : 0)) : null, legs: rig.horiz ? null : PT.map((p) => (/^(thigh|shin)$/.test(p.role) ? 1 : 0)), /* (limbs slide out from under a dead body, and lie a little nearer to you than its trunk: they never hold it up) */ age: 0, still: 0, acc: 0, lo, hi, walls, hits: 0, hitCD: new Float64Array(n), vz0: new Float64Array(n), wallT: -9, touch: new Uint8Array(n), air: lift,
+    return { fixed: rig.anchor ? 0 : -1, rig, P: rig, n, X, Z, A, wt: Mt * GRAV * rig.size, PX, PZ, PA, im, iI, J, face, x0, y: o.y, src: o.src, f: o.f, mat: o.mat, big: !!o.big, m, toneT, kd0: kd, sunk: rig.whole && !rig.broken ? PT.map((p) => (rig.horiz ? (o.body === 'quad' && /^(thigh|shin|wing)$/.test(p.role) ? -rig.size * (p.role === 'wing' ? 0.05 : 0.1) : 0) : /^(uarm|farm|prop)$/.test(p.role) ? -rig.size * 0.1 : /^(thigh|shin)$/.test(p.role) ? -rig.size * 0.05 : 0)) : null, legs: rig.horiz ? null : PT.map((p) => (/^(thigh|shin)$/.test(p.role) ? 1 : 0)), /* (limbs slide out from under a dead body, and lie a little nearer to you than its trunk: they never hold it up) */ slow: !o.explode && rig.size > 100 ? 1.7 * H : 0, /* (a house-high body keels over like a tree: no part of it whips round) */ age: 0, still: 0, acc: 0, lo, hi, walls, hits: 0, hitCD: new Float64Array(n), vz0: new Float64Array(n), wallT: -9, touch: new Uint8Array(n), air: lift,
       upT: rig.horiz || rig.broken || o.explode ? -1 : PT.findIndex((p) => p.role === 'torso'), upZ: 0 };
   }
 
@@ -1125,7 +1128,7 @@ G.Ragdoll = (() => {
     const up = R.upT >= 0 && R.age < 4 && Z[R.upT] > R.upZ * 0.55 && Math.abs(A[R.upT] - R.upA) < 0.9, t0 = R.upT >= 0 ? R.settleAt || 0 : 0; // (upright: the trunk still high and near vertical)
     if (R.upT >= 0 && up) R.settleAt = Math.max(0, R.age - 1.1); // (the clock to rest starts once it is down)
     const late = !up && R.age - t0 > 1.1 && R.air < 2, frz = late && R.age - t0 > 1.7, dl = frz ? 0.9 : late ? 0.986 : 0.999, da = frz ? 0.88 : late ? 0.975 : 0.997, dz = frz ? 0.97 : late ? 0.995 : 0.999;
-    let z0 = 0, w0 = 0, u0 = 0, xs = 0; for (let k = 0; k < n; k++) { if (k === R.fixed || !PT[k].n) continue; const vx = (X[k] - PX[k]) * dl, vz = (Z[k] - PZ[k]) * dz, va = (A[k] - PA[k]) * da; PX[k] = X[k]; PZ[k] = Z[k]; PA[k] = A[k]; R.vz0[k] = vz; z0 += PT[k].pm * PZ[k]; w0 += PT[k].pm * vz; u0 += PT[k].pm * vx; xs += PT[k].pm * PX[k]; X[k] += vx; Z[k] += vz - GRAV * H * H; A[k] += va; }
+    let z0 = 0, w0 = 0, u0 = 0, xs = 0; for (let k = 0; k < n; k++) { if (k === R.fixed || !PT[k].n) continue; const vx = (X[k] - PX[k]) * dl, vz = (Z[k] - PZ[k]) * dz; let va = (A[k] - PA[k]) * da; if (R.slow && Math.abs(va) > R.slow) va = Math.sign(va) * (R.slow + (Math.abs(va) - R.slow) * 0.6); PX[k] = X[k]; PZ[k] = Z[k]; PA[k] = A[k]; R.vz0[k] = vz; z0 += PT[k].pm * PZ[k]; w0 += PT[k].pm * vz; u0 += PT[k].pm * vx; xs += PT[k].pm * PX[k]; X[k] += vx; Z[k] += vz - GRAV * H * H; A[k] += va; }
     // joints are a little stiff with friction: the two parts' spin evens out a touch each step (their total spin kept)
     const jf = R.age > R.toneT ? 0.08 : 0.04;
     for (const j of R.J) { const a = j.a, bb = j.b, wa = A[a] - PA[a], wb = A[bb] - PA[bb], Ia = PT[a].pI, Ib = PT[bb].pI, dd = (wb - wa) * jf;

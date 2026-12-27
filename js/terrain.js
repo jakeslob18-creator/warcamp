@@ -21,7 +21,7 @@ G.Terrain = function (biomeIdx, seed, opts = {}) {
   // castle's curtain wall. Corpses knocked into them slide down their faces; ones landing on top slide off
   T.solidsAt = (y) => { const out = [];
     if (T.camp !== false && y >= 54 && y <= 232 + DY && !(y > 131 + DY / 2 && y < 165 + DY / 2)) out.push({ x0: T.campX - 6, x1: T.campX, h: 24, side: 1 }); // a little above the stakes' tips: nothing tumbles in over them
-    if (T.wallX != null) out.push({ x0: T.wallX, x1: T.wallX + 24, h: 400, side: -1 }); // the castle stands to the field's edge: nothing goes over it
+    if (T.wallX != null) out.push({ x0: T.baseAt ? Math.min(T.wallX, T.baseAt(y)) : T.wallX, x1: T.wallX + 24, h: 400, side: -1 }); // the castle stands to the field's edge: nothing goes over it, nor into the gatehouse that stands out before its wall (user, 26 Dec: "glitch into the castle after her phase 2 death")
     if (T.sceneSolids) for (const q of T.sceneSolids) if (y >= q.y0 && y <= q.y1 && !(q.gap && y > q.gap[0] && y < q.gap[1])) out.push(q); // the enemy's palisade / den rock / boss castle (js/scenery.js)
     return out; };
   // the front of the enemy's base at depth y: the wall, with its gatehouse standing out from it (x gx between depths g0 and

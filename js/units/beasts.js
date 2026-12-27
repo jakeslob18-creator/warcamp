@@ -1302,7 +1302,7 @@
       ability: { id: 'death_roll', mana: 55, name: 'Death Roll', desc: 'Lunges at its target, clamps its jaws on it and rolls, wrenching it about helplessly for heavy damage.', up: ['T2: A longer, harder roll that leaves the victim bleeding.', 'T3: The iron jaw crushes the victim\'s armor (−20 for 5s) and the crocodile heals for half the damage.'] } },
     giant_ape: { foot: [7, 'bare'], name: 'Giant Ape', tierNames: ['Giant Ape', 'Silverback', 'Ape King'], race: 'Beasts', cls: 'brawler', rarity: 'epic', count: 1, hp: 278, atk: 24, armor: 19, range: 20, speed: 30, aspd: 1.5, cost: 5,
       sprite: 'beast_ape', weapon: 'fists', rad: 15, big: true, heavy: true, body: 'quad', tameable: true, biomes: ['forest', 'caves'],
-      ability: { id: 'ape_pound', mana: 60, name: 'Chest-Beat Pound', desc: 'Beats its chest with a roar (+30% damage for 5s), then leaps onto its target and pounds the ground, battering and flinging everything nearby.', up: ['T2: The roar terrifies nearby enemies (stunned 0.8s).', 'T3: A wider shockwave that throws enemies into the air.'] } },
+      ability: { id: 'ape_pound', mana: 60, name: 'Chest-Beat Pound', desc: 'Beats its chest with a roar (+30% damage for 5s), then leaps onto its target and pounds the ground, battering and flinging everything nearby. Against nothing but flyers it leaps up, grabs one out of the sky and drags it to the ground.', up: ['T2: The roar terrifies nearby enemies (stunned 0.8s).', 'T3: A wider shockwave that throws enemies into the air.'] } },
     giant_scorpion: { foot: [1, 'claw'], name: 'Giant Scorpion', tierNames: ['Giant Scorpion', 'Deathstalker', 'Emperor Scorpion'], race: 'Beasts', cls: 'tank', rarity: 'rare', count: 1, hp: 85, atk: 10, armor: 25, range: 14, speed: 32, aspd: 1.15, cost: 3,
       sprite: 'beast_scorpion', weapon: 'bite', rad: 10, body: 'spider', tameable: true, biomes: ['volcano', 'caves'], onHit: { status: 'poison', dur: 3, power: 1.2, chance: 0.25 },
       ability: { id: 'venom_sting', mana: 50, name: 'Venom Sting', desc: 'Drives its sting into the target: 2× damage, a heavy dose of poison and a brief stun.', up: ['T2: The venom bursts out, poisoning enemies around the victim.', 'T3: Seizes the victim in its pincers first, then stings it three times.'] } },
@@ -1325,7 +1325,7 @@
   }
   // charge in a line; hits each enemy once
   function charge(api, u, t, o) {
-    const a = Math.atan2(t.y - u.y, t.x - u.x), hit = new Set(); u.face = Math.cos(a) >= 0 ? 1 : -1;
+    const a = Math.atan2(t.y - u.y, t.x - u.x), hit = new Set(); let end = o.dur; u.face = Math.cos(a) >= 0 ? 1 : -1;
     api.S.play('roar');
     api.channel(u, o.dur, (api2, uu, dt, el) => {
       uu.x += Math.cos(a) * o.speed * dt; uu.y += Math.sin(a) * o.speed * dt; clampXY(uu);
@@ -1335,8 +1335,9 @@
       for (const v of api.enemies(uu)) if (!hit.has(v) && !api.flying(v) && api.gap(uu, v) < uu.rad + v.rad + 4) {
         hit.add(v); api.damage(uu, v, uu.atk * uu.ap * (v === t ? o.dmg : o.dmg * 0.6), { knock: o.knock });
         if (o.stun && v === t) stun(v, o.stun);
+        if (v === t && v.rad >= uu.rad * 0.75 && uu.channel) { end = Math.min(end, el + 0.1); uu.channel.t = Math.min(uu.channel.t, 0.1); } // (it comes to a stand at the one it was after, unless that one is far smaller: it used to push it on before it)
       }
-      if (el >= o.dur - dt * 1.5 && o.onEnd && !uu._chEnd) { uu._chEnd = true; o.onEnd(hit); }
+      if (el >= end - dt * 1.5 && o.onEnd && !uu._chEnd) { uu._chEnd = true; o.onEnd(hit); }
     });
     u._chEnd = false;
   }
@@ -1486,6 +1487,7 @@
   // ---------------- beasts2 abilities ----------------
   // DEATH ROLL (giant crocodile): lunge to the target if it is a step away, clamp, then roll: both bodies spin, the victim is
   // dragged into the jaws (unless it is far bigger) and helpless while the jaws wrench at it
+  const jaws = (c, v) => Math.max(c.rad + v.rad * 0.5, c.rad + (c.rangeB || c.range) + (c.reachX || 0) - v.rad * 0.4); // (how far ahead of its feet the middle of its catch is held: between its teeth)
   AB.death_roll = (api, u, t, tier) => {
     const pick = () => { const es = api.enemies(u).filter((e) => !api.flying(e) && e.alive); const v0 = t && t.alive && !api.flying(t) ? t : null;
       return v0 && api.dist(u, v0) < 90 ? v0 : es.filter((e) => api.dist(u, e) < 90).sort((a, b) => api.dist(u, a) - api.dist(u, b))[0]; };
@@ -1499,7 +1501,7 @@
       api.channel(uu, dur, (a2, c, dt, el) => {
         if (!v.alive) { if (c.channel) c.channel.t = 0; return; }
         c.face = Math.sign(v.x - c.x) || c.face;
-        if (!big) { const jx = c.x + c.face * (c.rad + v.rad * 0.5), jy = c.y; v.x += (jx - v.x) * Math.min(1, dt * 10); v.y += (jy - v.y) * Math.min(1, dt * 10); clampXY(v); }
+        if (!big) api.hug(c, v, c.x + c.face * jaws(c, v), c.y, dt * 10); // (on the spot: battle.js hug)
         if (api.R() < 0.6) api.FX.dust(c.x + c.face * c.rad * 0.6, c.y, 2);
         if (Math.floor(el * 11 / Math.PI) > half) { half = Math.floor(el * 11 / Math.PI); // each half turn slaps the ground: a splash in water, a burst of dust on land
           const Pp = a2.B && a2.B.parts, wet = a2.T && a2.T.isWater && a2.T.isWater(c.x, c.y);
@@ -1542,7 +1544,8 @@
       if (el > beats * 0.17 && beats < 3) { beats++; c.castVar = 'beat'; c.swing = 0.13; api.FX.ring(c.x + c.face * 4, c.y + 0.5, 8 + beats * 3, '#e8dcc0', c.spr.h * 0.55); }
       if (el >= 0.56 && !c._apeLeap) { c._apeLeap = true; c.castVar = null;
         const v = t && t.alive && !api.flying(t) && api.dist(c, t) < 150 ? t : near(api, c, c.x, c.y, 150).sort((a, b) => api.dist(c, a) - api.dist(c, b))[0];
-        if (v && api.dist(c, v) > c.rad + v.rad + 6) { leapTo(api, c, v, () => pound(c), 110); if (api.aoe) api.aoe(c, 'slam', 0.8); } /* (both fists over its head all through the leap) */ else pound(c); }
+        const w = v ? null : api.skyPrey(c, 150); if (w) { api.S.play('whoosh'); api.skyLeap(c, w); api.channel(c, 1.6, (a3, uu, dt2, e2) => { if (uu.z <= 0 && e2 > 0.02 && !uu._landed) { uu._landed = true; pound(uu); uu.channel.t = 0; } }); c._landed = false; if (api.aoe) api.aoe(c, 'slam', 0.8); } // (nobody left on the ground: up at one that flies, and down with it, js/battle.js skyLeap)
+        else if (v && api.dist(c, v) > c.rad + v.rad + 6) { leapTo(api, c, v, () => pound(c), 110); if (api.aoe) api.aoe(c, 'slam', 0.8); } /* (both fists over its head all through the leap) */ else pound(c); }
     });
     u._apeLeap = false;
   };
