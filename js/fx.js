@@ -1493,7 +1493,7 @@ G.drawBattle = (ctx, B, time, opts = {}) => {
     if (st.jolt > 0 && (time * 30 | 0) % 2) tint('#ffffff', 0.5); // the jolt flickers; the longer SHOCKED shows as its icon
     if (u.charm) { if (u.charm.own) tint('#c88aff', 0.2 + Math.sin(time * 6) * 0.07); else tint('#ff7aff', 0.25 + Math.sin(time * 6) * 0.1); } // (own: on the Mindspinner's strings)
     if (u.flash > 0) { c.globalAlpha = Math.min(u.def.rooted || u.def.softFlash ? 0.35 : 1, u.flash * 8); /* (a house-high plant doesn't blink white at every scratch) */ if (LV) put(G.StalkEyes.tint(LV, '#ffffff')); else put(bf0.c, '#ffffff'); }
-    if (PY) PY(c, 1, PV); if (CW) CW(c, PV); // (CW: whom it has in its coils, and what of them is in front of him)
+    if (PY || CW) c.globalAlpha = u.invis > 0 ? 0.25 : 1; /* (not as faint as the white of a blow it has just taken) */ if (PY) PY(c, 1, PV); if (CW) CW(c, PV); // (CW: whom it has in its coils, and what of them is in front of him)
     if (HD) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; HD(c, 1, PV); } // and what is in front of it, with its fingers over it
     if (WG) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; G.Wounds.draw(c, u, pic, G.stuckBlood(u.def)); c.globalAlpha = 1; } // (each in the spot it hit, behind whatever of the body is nearer)
     if (sk) { c.globalAlpha = u.invis > 0 ? 0.25 : 1; G.drawStuck(c, u, sk, 1); } // and the ones on the side toward you (battle.js stickWeapon)
