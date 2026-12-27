@@ -121,7 +121,8 @@
         const foot = 74, step = Math.min(34, Math.floor((G.H - 16 - 58 - foot) / (ROWS - 1))), PW = 316, PH = 58 + step * (ROWS - 1) + foot, PX = Math.round((G.W - PW) / 2), PY = Math.round((G.H - PH) / 2);
         panelFrame(c, PX, PY, PW, PH, 'Settings');
         const y = settingsRows(c, PX, PY + 58, PW, step);
-        G.button(c, 'Done', PX + PW / 2 - 70, y + 27, 140, 31, '#3d8b4a', () => (G.overlay = null), { size: 13 });
+        if (G.Guide) { const on = G.Guide.on(); G.button(c, on ? 'Tutorial: next run' : 'Tutorial: off', PX + 20, y + 27, 142, 31, on ? '#b08a2a' : '#5a4a6a', () => { G.Guide.again(!on); G.Sfx.play('cardSelect'); if (!on) G.toast('Nib will show you around when you start your next run', '#c8f0a0'); }, { size: 12 }); } // (js/guide.js)
+        G.button(c, 'Done', G.Guide ? PX + PW - 20 - 126 : PX + PW / 2 - 70, y + 27, G.Guide ? 126 : 140, 31, '#3d8b4a', () => (G.overlay = null), { size: 13 });
       },
     };
   }

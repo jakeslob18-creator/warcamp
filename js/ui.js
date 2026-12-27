@@ -780,7 +780,7 @@ G.TitleScene = () => {
       G.drawLogo(c, G.W / 2, y - 6, { w: 484, t });
       G.txt(c, 'Claim the land, card by card', G.W / 2, y + 50, '#f0e4c8', 14, 'center');
       const drop = () => { const d = RN.peek(); if (d && G.Records) G.Records.close(d, d.at && d.at.k === 'over' ? 'lost' : 'left', RN.slot); }; // (a run given up still counts for the save's records)
-      const has = RN.hasSave(), startNew = () => { confirmNew = false; drop(); RN.fresh(); RN.clear(); const open = () => G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.fight('tutorial')); } })), told = G.Story && G.Story.prologue(open); if (told) G.go(told); else open(); }; // (what all this is about, once a save and after every won run: js/story.js) // saved from the starter pack on: quitting in the opening battle keeps the run
+      const has = RN.hasSave(), startNew = () => { confirmNew = false; drop(); if (G.Guide) G.Guide.start(); RN.fresh(); RN.clear(); const open = () => G.go(G.PackScene('unit', RN.starterPack(), { free: true, title: 'Free Starter Pack', after: () => { RN.s.started = true; RN.s.opening = true; RN.save(); G.go(G.fight('tutorial')); } })), told = G.Story && G.Story.prologue(open); if (told) G.go(told); else open(); }; // (what all this is about, once a save and after every won run: js/story.js) // saved from the starter pack on: quitting in the opening battle keeps the run
       if (confirmNew && has) { // starting over deletes the run in progress: say so, and make keeping it the easy choice
         const info = RN.saveInfo(), PW = 340, PH = 142, PX = Math.round(G.W / 2 - PW / 2), PY = Math.round(G.H / 2 - PH / 2);
         c.fillStyle = 'rgba(6,3,8,0.72)'; c.fillRect(0, 0, G.W, G.H); G.hit(0, 0, G.W, G.H, { click: () => {} }); // (eats clicks behind the panel)
@@ -789,7 +789,7 @@ G.TitleScene = () => {
         G.prose(c, `Your current run${info ? ` (at ${info.where}, ${info.units} unit${info.units === 1 ? '' : 's'}, $${info.money})` : ''} will be deleted. This can't be undone.`, PX + 18, PY + 45, PW - 36, { col: '#f0e4c8', h: 54 });
         G.button(c, 'Keep my run', PX + 18, PY + PH - 50, 147, 38, '#3d6bff', () => { confirmNew = false; }, { size: 15 });
         G.button(c, 'Start new', PX + PW - 165, PY + PH - 50, 147, 38, '#c0402a', startNew, { size: 15 });
-        G.txt(c, 'v0.9.161', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
+        G.txt(c, 'v0.9.162', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); return;
       }
       if (has) { // a run in progress: Continue is the big button; New Run sits apart below it, smaller, and asks first
         G.button(c, 'Continue', G.W / 2 - 90, 182 + oy, 180, 36, '#3d6bff', () => G.continueRun(), { size: 15 }); // (js/resume.js)
@@ -802,7 +802,7 @@ G.TitleScene = () => {
       // the three saves, bottom right: small tabs like those of the records page; over them what the chosen one holds
       { const w = 62, h = 22, y = G.H - h - 9; let x = G.W - 8 - RN.slots * (w + 4) + 4; const I = RN.saveInfo(), note = I ? (I.over ? `Fallen at ${I.where}` : `${I.where} · ${I.units} unit${I.units === 1 ? '' : 's'} · $${I.money}`) : 'Empty'; G.txt(c, note, G.W - 9, y - 9, I ? '#e8dcc0' : '#a89cb4', G.bodyPx('note', 10), 'right');
         for (let k = 1; k <= RN.slots; k++, x += w + 4) { const on = k === RN.slot; G.button(c, `Save ${k}`, x, y, w, h, on ? '#b08a2a' : '#4a3e58', () => { if (!on) RN.useSlot(k); }, { size: 11 }); if (!on && RN.hasSave(k)) { c.fillStyle = '#140c10'; c.fillRect(x + w - 8, y - 2, 6, 6); c.fillStyle = '#ffd23a'; c.fillRect(x + w - 7, y - 1, 4, 4); } } } // (a gold stud: a run waits in there)
-      G.txt(c, 'v0.9.161', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
+      G.txt(c, 'v0.9.162', G.W / 2, G.H - 12, '#a098b0', 10, 'center'); if (G.Menu.slow) G.hit(G.W / 2 - 34, G.H - 22, 68, 22, { click: () => G.Menu.slow() }); // (js/slowlog.js)
     },
   };
 };
@@ -997,6 +997,7 @@ G.PackScene = (kind, cards, o = {}) => {
       }
       drawMotes();
       if (G.handSel && G.handSel !== lastHS) sel = -1; lastHS = G.handSel; // picking a hand card to sell puts the pack's pick down
+      if (o.free && G.Guide && pt > GONE && !done) G.Guide.at('pack', { cards: [x0, RY, n * cw + (n - 1) * gap, ch], card: [x0, RY, cw, ch], flag: [x0 + cw * 0.72, RY + ch * 0.04, cw * 0.24, ch * 0.17], keep: [[x0, RY, n * cw + (n - 1) * gap, ch]] });
       const clear = pt > GONE, y0 = takeY(5.8) + TAKE + 2, h = endY - y0, yc = foot ? y0 + h * 0.36 : y0 - 7, w = G.W - 40, touch = G.input.ptype && G.input.ptype !== 'mouse'; // (the lines and buttons under the row wait until the pack has dropped away)
       if (sel >= 0 && !done) { // what the chosen card does, and under it what the encyclopedia says of it
         const cd = cards[sel], def = cdef(cd), ev = isR ? null : G.evolveTarget(cd), tcx = x0 + sel * (cw + gap) + cw / 2, tbw = Math.min(cw + 10, 108);
@@ -1117,7 +1118,7 @@ G.MapScene = (o = {}) => {
         edges: RN.s.map.edges.map(([a, b]) => { const na = nodes.find((n) => n.id === a), nb = nodes.find((n) => n.id === b); return na && nb ? P0(na).concat(P0(nb)) : null; }).filter(Boolean) }; }
     return geoV; };
   G.WarMap.prep(RN.s.stage, MX, MY, MW, MH, mapGeo()); // (painted in slices while the last scene fades)
-  return {
+  return { isMap: true,
     resize: lay,
     draw(c, t) {
       lay();
@@ -1166,6 +1167,7 @@ G.MapScene = (o = {}) => {
       }
       // whose land it is: our flag on every place taken, theirs over the stage's boss. Over the very last one flies one that used to be ours (js/story.js)
       if (G.CampFlag && G.Story) for (const n of nodes) { const own = RN.s.visited.includes(n.id) && RN.s.inBattle !== n.id && (n.type !== 'boss' || RN.s.bossCleared); if (!own && n.type !== 'boss') continue; const [x, y] = pos(n), r = n.type === 'boss' ? 19 : 14, end = RN.s.stage >= G.BIOMES.length - 1; G.CampFlag(c, own || end ? 0 : 1, x + (own ? r * 0.62 : -r * 0.8), y - r * 0.45, own ? 17 : 24, AIR, t + n.col * 0.7 + n.y * 3, own, own ? G.Story.wear() : end ? 4 : 0); }
+      if (!peek && G.Guide && G.scene.isMap) { const N = {}; for (const n of nodes) { if (n.id === RN.s.node || RN.s.visited.includes(n.id)) continue; const [x, y] = pos(n), r = n.type === 'boss' ? 21 : 16, w = next.has(n.id) ? -9 : n.col; if (!N[n.type] || w < N[n.type].w) { N[n.type] = [x - r, y - r, r * 2, r * 2]; N[n.type].w = w; } } G.Guide.at('map', { nodes: N, board: [MX, MY, MW, MH] }); } // (js/guide.js)
       // labels last, on top, each where it covers no other node or label (placeTags); a tag can be tapped like its node
       for (const L of labels) { const den = L.den; L.lab = labOf(L.n); L.lc = den ? G.RAR[G.UNITS[den.id].rarity].color : '#fff'; }
       for (const N of notes) { G.Bounty.note(c, N.x, N.y, N.b, N.dim); G.hit(N.x, N.y, N.w, N.h, N.click ? { click: N.click, info: N.den } : { info: N.den }); }
@@ -1347,7 +1349,7 @@ G.boot = () => {
     if (G.fade && G.fade.next && G.fade.t - dt <= 0) { if (making(c)) { G.input.hits = []; if (G.fade) G.fade.t = 0; dark(c); return; }
       if (G.fade && G.fade.next) { G.scene = G.fade.next; G.popup = null; G.input.topHit = null; G.fade = { t: -0.0001, out: 0.25 + dt }; } } // (the new screen is there from this very picture on, still in the dark: the old one used to be drawn once more and flashed up through the black, user 26 Dec)
     if (G.runTrack) G.runTrack(dt); // run time and gold earned, for the end-of-run review (js/runend.js)
-    safe(c, () => { if (G.scene.update && !G.overlay && !(G.popup && G.popup.hold)) G.scene.update(dt); }); const w1 = performance.now();
+    safe(c, () => { if (G.scene.update && !G.overlay && !(G.popup && G.popup.hold) && !(G.Guide && G.Guide.holds())) G.scene.update(dt); }); const w1 = performance.now();
     c.fillStyle = '#0c070e'; c.fillRect(0, 0, G.W, G.H); // clean slate every frame (sizes can change)
     if (!(G.overlay && G.overlay.covers)) safe(c, () => G.scene.draw(c, G.time)); safe(c, () => G.bandButton(c)); // (covers: it fills the whole screen, the encyclopedia: nobody sees the scene behind it, so it isn't drawn)
     safe(c, () => {
@@ -1359,6 +1361,7 @@ G.boot = () => {
     G.toasts.forEach((o, i) => { c.globalAlpha = Math.min(1, o.t * 3); const ty = 64 + i * 20 - (2 - o.t) * 6; // on a dark pill, so a toast never reads as text piled on the screen under it
       c.font = `700 14px ${G.FONT}`; const tw = c.measureText(o.s).width + 20; c.fillStyle = 'rgba(14,8,16,0.88)'; c.beginPath(); c.roundRect ? c.roundRect(G.W / 2 - tw / 2, ty - 10, tw, 20, 6) : c.rect(G.W / 2 - tw / 2, ty - 10, tw, 20); c.fill();
       G.txt(c, o.s, G.W / 2, ty, o.col, 14, 'center'); c.globalAlpha = 1; });
+    if (G.Guide) safe(c, () => G.Guide.draw(c, G.time, dt)); // (Nib, for whoever plays for the first time: js/guide.js)
     safe(c, () => G.Menu.button(c));
     if (G.fade) { G.fade.t -= dt; const a = G.fade.t > 0 ? 1 - G.fade.t / 0.25 : 0; if (G.fade.t <= 0 && G.fade.next) { G.scene = G.fade.next; G.popup = null; G.fade = { t: -0.0001, out: 0.25 }; }
       if (G.fade.out != null) { G.fade.out -= dt; c.fillStyle = `rgba(8,4,10,${Math.max(0, G.fade.out / 0.25)})`; c.fillRect(0, 0, G.W, G.H); if (G.fade.out <= 0) G.fade = null; }

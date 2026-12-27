@@ -386,6 +386,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
       if (on) { c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(bx - 0.5, BY - 0.5, 21, 29); } });
     G.button(c, 'FIGHT!', mx + 88, TY - 2 + Math.min(TCH + 4, FH + 81 - TY + 2) - 32, CW - 95, 27, '#c0402a', () => { phase = 'fight'; remember(); B.start(); if (TURN.length) G.Traitor.shout(B); }, { disabled: !placed.length, size: 15 }); // (no Auto button: place your units yourself)
     goldPlate(c, t, G.W - 8 - 96, BT - 25, 96, 22);
+    if (kind === 'tutorial' && G.Guide) { const [z0, z1] = [toScreen((B.T.campX || 6) + 2, 26), toScreen(ZX, FH - 8)]; G.Guide.at('deploy', { team: [mx - 3, TY - 2, CW, 32], pay: [mx + 2, TY - 2 + 30, CW - 10, 14], zone: [Math.max(4, z0[0]), Math.max(26, z0[1]), z1[0] - Math.max(4, z0[0]), Math.min(BT - 6, z1[1]) - Math.max(26, z0[1])], placed: placed.length, keep: [[mx - 3, TY - 6, CW + 10, TCH + 12], [0, TY - 6, 40 + hand.length * (TCW + 6), TCH + 12]] }); }
     if (kind === 'tutorial') { // what to do on the left, how to look about on the right; on a screen too narrow for both beside each other the second stands above the first (user, 26 Dec: they ran into each other on a PC, whose picture is only 640 wide)
       const A = 'Drag your card onto the blue zone', a = placed.length ? '' : A, b = cam.z === 1 ? 'Scroll or pinch to zoom · drag the ground to pan' : '', wide = (q, z) => { c.font = `700 ${z}px ${G.FONT}`; return q ? c.measureText(q).width : 0; }, wa = wide(A, 13), wb = wide(b, 9), xb = Math.min(G.W - 10 - wb, G.W - 210 - wb / 2 + Math.max(0, 150 + wa + 24 - (G.W - 210 - wb / 2)));
       if (a) G.txt(c, a, 150, BT - 9, '#ffd23a', 13); if (b) G.txt(c, b, xb, a && 150 + wa + 14 > xb ? BT - 24 : BT - 7, '#cfc6d8', 9); }
@@ -533,6 +534,7 @@ G.BattleScene = (kind, col = 0, keep = null) => {
     res.lines.slice(0, res.shown).forEach(([l, v], i) => { G.txt(c, l, x + 24, y + 58 + i * LS, '#f0e4c8', fs); G.txt(c, `+$${v}`, x + w - 24, y + 58 + i * LS, '#ffd23a', Math.max(fs, G.bodyMin(12)), 'right'); });
     const done = res.shown >= res.lines.length;
     if (done && res.lines.length) G.txt(c, `Total  +$${res.total}`, x + w - 24, y + 62 + res.lines.length * LS, '#fff', 15, 'right');
+    if (done && res.lines.length && kind === 'tutorial' && G.Guide) G.Guide.at('result', { lines: [x + 14, y + 46, w - 28, 30 + res.lines.length * LS] });
     if (done && G.quip && !noQuip && !(res.tame && res.t <= res.lines.length * 0.35 + 1.2)) quipAt(y + yQuip);
     if (done && res.tame) {
       const ty = y + yTame, rolled = res.t > res.lines.length * 0.35 + 1.2;
@@ -1231,6 +1233,7 @@ G.ShopScene = (opts = {}) => {
           plate(x, y2, p.price, on, () => { pick = null; buy(); }, pk);
         });
       }
+      if (!elite && G.scene === me && G.Guide) { const u = sh().slots.findIndex((q) => q.card && !q.sold && q.card.kind !== 'spell'); G.Guide.at('shop', { cards: [L.x0 - 4, L.y1 - 4, L.n * L.cw + (L.n - 1) * L.gap + 8, L.ch + 8], card: u >= 0 ? [L.col(u % L.n), u < L.n ? L.y1 : L.y2, L.cw, L.ch] : null }); }
       // ---- Snik's speech bubble over his head ----
       if (talking) { const dur = talk.text.length / CPS + 2.6; ART.bubble(c, L, talk.text, Math.floor(talk.age * CPS), Math.min(1, (dur - talk.age) / 0.3, talk.age / 0.08), ox - 2 * sc, oy - 58 * sc - 3); }
       G.drawHandStrip(c, t, 284 + EY);
